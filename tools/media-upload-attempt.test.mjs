@@ -46,11 +46,27 @@ test('扁平化宿主只接受本画板、类型与尺寸一致的静态图片�
     return Response.json(body.purpose === 'file-import-begin' ? { importToken: 'lease' } : reply)
   })
   const port = createFlattenUpload({ metadata: { persistent: true, conversationId: id }, document: {}, host: {}, format: 'png' })
-  const good = await port.begin({ signal: new AbortController().signal }).upload(rendered)
+  const good = await port.begin({ signal: new AbortController().signal, fileCount: 1 }).upload(rendered)
   assert.equal(good.src, reply.src)
   for (const patch of [{ src: `/c/${other}/assets/a.png` }, { w: 101 }, { mimeType: 'image/svg+xml' }, { isAnimated: true }, { src: `/c/${id}/assets/%2e%2e/a.png` }, { src: `/c/${id}/assets/a.png?evil` }, { src: `/c/${id}/assets/synthetic.png` }, { src: `/c/${id}/assets/synthetic-media-import-flat.svg` }]) {
     reply = { ...good, ...patch }
-    await assert.rejects(port.begin({ signal: new AbortController().signal }).upload(rendered), /回执/)
+    await assert.rejects(port.begin({ signal: new AbortController().signal, fileCount: 1 }).upload(rendered), /回执/)
   }
   assert.ok(calls.filter(row => row.purpose === 'file-import').every(row => row.dataUrl === 'data:image/png;base64,iVBORw=='))
+})
+
+test('#236扁平化N张共用一次上传凭证：开始一次、数量等于张数，越界数量在任何请求前拒绝', async t => {
+  const id = '11111111-1111-4111-8111-111111111111', calls = []
+  t.mock.method(globalThis, 'fetch', async (_url, options) => {
+    const body = JSON.parse(options.body); calls.push(body)
+    return Response.json(body.purpose === 'file-import-begin' ? { importToken: 'lease' } : { src: `/c/${id}/assets/synthetic-media-import-n${calls.length}.png`, mimeType: 'image/png', w: 100, h: 60, isAnimated: false })
+  })
+  const port = createFlattenUpload({ metadata: { persistent: true, conversationId: id }, document: {}, host: {}, format: 'png' })
+  for (const fileCount of [0, 101, 1.5, undefined]) assert.throws(() => port.begin({ signal: new AbortController().signal, fileCount }), /数量无效/)
+  assert.equal(calls.length, 0)
+  const attempt = port.begin({ signal: new AbortController().signal, fileCount: 3 }), rendered = { mime: 'image/png', bytes: new Uint8Array([137, 80, 78, 71]), width: 100, height: 60 }
+  for (let n = 0; n < 3; n++) await attempt.upload(rendered)
+  await attempt.abort()
+  assert.deepEqual(calls.map(row => row.purpose), ['file-import-begin', 'file-import', 'file-import', 'file-import', 'file-import-abort'])
+  assert.equal(calls[0].fileCount, 3); assert.ok(calls.slice(1).every(row => row.importToken === 'lease'))
 })

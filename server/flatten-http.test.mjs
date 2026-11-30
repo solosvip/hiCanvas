@@ -8,10 +8,13 @@ import { createEditorSession, createCanvasInteraction } from '../engine/index.js
 import { createFlattenUpload } from '../tools/renderer-preview/flatten-upload.js'
 import { rasterFiles } from '../tools/renderer-preview/image-fixtures.js'
 
-async function setup(t, mode = '') {
+// Default: one source. #236 cases pass several far-apart sources (one image each).
+async function setup(t, mode = '', sources = [{ id: 'shape:source', x: 20, y: 30 }]) {
   const f = await fixture(t), { id } = await f.workspace.open(), actor = 'ui:flatten-http', query = `?conversation=${id}`
   const initial = await f.workspace.read(id)
-  await f.workspace.submitCommands(id, initial.revision, 'fixture', () => [{ type: 'create_shape', id: 'shape:source', shapeType: 'geo', x: 20, y: 30, props: { w: 160, h: 90 } }])
+  await f.workspace.submitCommands(id, initial.revision, 'fixture', () => sources.map(({ id, x, y }) => ({ type: 'create_shape', id, shapeType: 'geo', x, y, props: { w: 160, h: 90 } })))
+  let uploads = 0
+  const files = []
   const call = async (path, method, body) => {
     const reply = await f.api(path + query, method, body, { 'x-hicanvas-actor': actor })
     if (reply.status !== 200) throw Object.assign(new Error(reply.body.error), { code: reply.status === 409 ? 'conflict' : 'transport' })
@@ -39,21 +42,22 @@ async function setup(t, mode = '') {
     const body = options?.body && JSON.parse(options.body)
     if (body?.purpose === 'file-import-begin') importToken = (await response.clone().json()).importToken
     if (body?.purpose === 'file-import') {
-      saved = await response.clone().json()
+      saved = await response.clone().json(); files.push(saved)
+      if (mode === 'lost-last-upload' && ++uploads === sources.length) throw new Error('合成最后一张上传回执丢失')
       if (mode === 'cancel-first') { entered(); await gate }
       if (mode === 'lost-upload') throw new Error('合成上传回执丢失')
     }
     return response
   })
   const host = createFlattenUpload({ metadata: { persistent: true, conversationId: id, actor }, document: {}, host: {}, format: 'png' })
-  const bounds = { x: 20, y: 30, w: 160, h: 90 }
+  const boxes = Object.fromEntries(sources.map(({ id, x, y }) => [id, { x, y, w: 160, h: 90 }])), bounds = options => boxes[options.ids[0]]
   const interaction = createCanvasInteraction({ session, viewport: { w: 1000, h: 800 }, flatten: {
-    ...host, preflight: () => ({ status: 'ready', bounds, width: 320, height: 180, scale: 2 }),
-    render: async () => ({ status: 'complete', bounds, width: 320, height: 180, scale: 2, mime: 'image/png', bytes: new Uint8Array(Buffer.from(rasterFiles.png.base64, 'base64')) }),
+    ...host, preflight: (_snapshot, options) => ({ status: 'ready', bounds: bounds(options), width: 320, height: 180, scale: 2 }),
+    render: async (_snapshot, options) => ({ status: 'complete', bounds: bounds(options), width: 320, height: 180, scale: 2, mime: 'image/png', bytes: new Uint8Array(Buffer.from(rasterFiles.png.base64, 'base64')) }),
   } })
   f.beforeClose(() => { release(); interaction.dispose(); session.dispose() })
   interaction.select('all')
-  return { ...f, id, interaction, session, reached, release, abortUpload: () => call('/api/canvas/reference', 'POST', { purpose: 'file-import-abort', importToken }), saved: () => saved, commits: () => commits }
+  return { ...f, id, interaction, session, reached, release, abortUpload: () => call('/api/canvas/reference', 'POST', { purpose: 'file-import-abort', importToken }), saved: () => saved, files: () => files, commits: () => commits }
 }
 
 test('真实HTTP：上传后一次替换、一次撤销重做，清理租约不删历史引用文件', async t => {
@@ -62,12 +66,13 @@ test('真实HTTP：上传后一次替换、一次撤销重做，清理租约不�
   assert.equal(result.status, 'complete'); assert.equal(f.commits(), 1)
   let current = await f.workspace.read(f.id)
   assert.equal(current.snapshot.store['shape:source'], undefined)
-  assert.equal(current.snapshot.store[result.shapeId].props.assetId, result.assetId)
+  assert.equal(result.shapeIds.length, 1)
+  assert.equal(current.snapshot.store[result.shapeIds[0]].props.assetId, result.assetIds[0])
   await access(f.saved().assetPath)
   await f.session.undo(); current = await f.workspace.read(f.id)
   assert.deepEqual(current.snapshot.store, before.snapshot.store)
   await access(f.saved().assetPath)
-  await f.session.redo(); assert.ok((await f.workspace.read(f.id)).snapshot.store[result.shapeId]); await access(f.saved().assetPath)
+  await f.session.redo(); assert.ok((await f.workspace.read(f.id)).snapshot.store[result.shapeIds[0]]); await access(f.saved().assetPath)
 })
 
 for (const mode of ['cancel-first', 'save-first']) test(`真实HTTP：${mode}交错时源项和文件遵守提交截止边界`, async t => {
@@ -122,4 +127,27 @@ for (const mode of ['conflict', 'lost-upload', 'lost-save']) test(`真实HTTP：
     assert.deepEqual(await readdir(await f.workspace.assetsDir(f.id)), [])
     if (mode === 'conflict') assert.ok(current.snapshot.store['shape:remote'])
   }
+})
+
+const far = [{ id: 'shape:left', x: 20, y: 30 }, { id: 'shape:right', x: 1200, y: 30 }]
+test('#236真实HTTP：两张图一次保存、一次撤销重做，文件都保留', async t => {
+  const f = await setup(t, '', far), before = await f.workspace.read(f.id)
+  const result = await f.interaction.flatten({ type: 'start' })
+  assert.equal(result.status, 'complete'); assert.equal(f.commits(), 1); assert.equal(result.shapeIds.length, 2)
+  let current = await f.workspace.read(f.id)
+  for (const id of ['shape:left', 'shape:right']) assert.equal(current.snapshot.store[id], undefined)
+  result.shapeIds.forEach((id, n) => assert.equal(current.snapshot.store[id].props.assetId, result.assetIds[n]))
+  assert.equal(f.files().length, 2); for (const file of f.files()) await access(file.assetPath)
+  await f.session.undo(); current = await f.workspace.read(f.id)
+  assert.deepEqual(current.snapshot.store, before.snapshot.store)
+  await f.session.redo(); current = await f.workspace.read(f.id)
+  assert.ok(result.shapeIds.every(id => current.snapshot.store[id])); for (const file of f.files()) await access(file.assetPath)
+})
+
+test('#236真实HTTP：最后一张上传回执丢失，零提交，前面已上传的文件也清掉', async t => {
+  const f = await setup(t, 'lost-last-upload', far), before = await f.workspace.read(f.id)
+  await assert.rejects(f.interaction.flatten({ type: 'start' }), /最后一张上传回执丢失/)
+  assert.equal(f.commits(), 0); assert.equal(f.files().length, 2)
+  assert.deepEqual(await f.workspace.read(f.id), before)
+  assert.deepEqual(await readdir(await f.workspace.assetsDir(f.id)), [])
 })

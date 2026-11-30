@@ -1,5 +1,5 @@
 import { CanvasEditError } from '../errors.js'
-import { flattenPlan, validateFlattenImage } from '../flatten-plan.js'
+import { flattenPlan, flattenRenderSnapshot, validateFlattenImage } from '../flatten-plan.js'
 import { createSnapshotOutput } from './snapshot-output.js'
 import { canvasOwnsFocus } from './keyboard-input.js'
 import { matchesCanvasShortcut } from './shortcuts.js'
@@ -28,7 +28,7 @@ export function createFlatten(context, port) {
   function get() {
     if (disposed || !port) return Object.freeze({ status: 'unavailable', reason: disposed ? 'disposed' : 'unsupported' })
     if (active) return Object.freeze({ status: 'unavailable', reason: 'busy', phase: active.committing ? 'committing' : 'preparing' })
-    try { const plan = flattenPlan(session.store.getStoreSnapshot('document'), read().selectedIds, { render: false }); return Object.freeze({ status: plan.status, ...(plan.reason && { reason: plan.reason }) }) }
+    try { const plan = flattenPlan(session.store.getStoreSnapshot('document'), read().selectedIds); return Object.freeze({ status: plan.status, ...(plan.reason && { reason: plan.reason }) }) }
     catch (error) { return Object.freeze({ status: 'unavailable', reason: error.code, message: error.message }) }
   }
   async function start({ origin = 'canvas', signal } = {}) {
@@ -45,30 +45,46 @@ export function createFlatten(context, port) {
         token.document = JSON.stringify(snapshot.store)
         const plan = flattenPlan(snapshot, selected), format = port.format, scale = format === 'svg' ? 1 : format === 'png' ? 2 : 0
         if (!scale) throw new Error('扁平化格式未配置。')
-        const options = { scope: 'selection', ids: plan.ids, format, scale, padding: 0, background: null, signal: renderSignal }
-        const preflight = port.preflight(plan.renderSnapshot, options)
-        if (preflight.status === 'empty') return preflight
-        if (!validBox(preflight.bounds)) throw new Error('扁平化输出范围回执无效。')
+        const options = ids => ({ scope: 'selection', ids, format, scale, padding: 0, background: null, signal: renderSignal })
+        // Every part passes preflight before the first render or upload, so an
+        // empty or invalid part never leaves files behind for the other parts.
+        const boxes = []
+        for (const part of plan.parts) {
+          const preflight = port.preflight(flattenRenderSnapshot(snapshot, part), options(part.ids))
+          if (preflight.status === 'empty') return preflight
+          if (!validBox(preflight.bounds)) throw new Error('扁平化输出范围回执无效。')
+          boxes.push(preflight.bounds)
+        }
         let attempt, complete = false
         try {
-          phase('rendering')
-          const result = await port.render(plan.renderSnapshot, options)
-          check(); checkFlattenBasis(context, token)
-          if (result.status !== 'complete' || result.mime !== (format === 'svg' ? 'image/svg+xml' : 'image/png') || !(result.bytes instanceof Uint8Array) || !result.bytes.length || result.width !== preflight.bounds.w * scale || result.height !== preflight.bounds.h * scale || JSON.stringify(result.bounds) !== JSON.stringify(preflight.bounds)) throw new Error('扁平化渲染回执无效。')
-          phase('uploading'); attempt = port.begin({ signal: renderSignal })
-          const image = await attempt.upload(result)
-          check(); checkFlattenBasis(context, token)
-          validateFlattenImage(image, result.bounds)
-          if (image.mimeType !== result.mime || image.w !== result.width || image.h !== result.height) throw new Error('扁平化上传回执无效。')
-          const id = `shape:${globalThis.crypto.randomUUID()}`, assetId = `asset:${globalThis.crypto.randomUUID()}`
+          const parts = [], warnings = []
+          // One upload attempt for all parts; parts render and upload one at a
+          // time, so at most one bitmap is held. Nothing is committed until all
+          // receipts are in, and any failure aborts the attempt's files.
+          attempt = port.begin({ signal: renderSignal, fileCount: plan.parts.length })
+          for (const [n, part] of plan.parts.entries()) {
+            phase('rendering')
+            const result = await port.render(flattenRenderSnapshot(snapshot, part), options(part.ids))
+            check(); checkFlattenBasis(context, token)
+            if (result.status !== 'complete' || result.mime !== (format === 'svg' ? 'image/svg+xml' : 'image/png') || !(result.bytes instanceof Uint8Array) || !result.bytes.length || result.width !== boxes[n].w * scale || result.height !== boxes[n].h * scale || JSON.stringify(result.bounds) !== JSON.stringify(boxes[n])) throw new Error('扁平化渲染回执无效。')
+            phase('uploading')
+            const image = await attempt.upload(result)
+            check(); checkFlattenBasis(context, token)
+            validateFlattenImage(image, result.bounds)
+            if (image.mimeType !== result.mime || image.w !== result.width || image.h !== result.height) throw new Error('扁平化上传回执无效。')
+            const { warnings: imageWarnings = [], ...saved } = image
+            warnings.push(...(result.warnings || []), ...imageWarnings)
+            parts.push({ ids: part.ids, bounds: result.bounds, image: saved, id: `shape:${globalThis.crypto.randomUUID()}`, assetId: `asset:${globalThis.crypto.randomUUID()}` })
+          }
           // Cancellation stops at this boundary. Runtime commits once and
           // refreshes an uncertain reply; it never retries this transaction.
           check(); checkFlattenBasis(context, token); token.committing = true; phase('committing')
-          try { await session.commitCommands([{ type: 'flatten_shapes', ids: plan.ids, bounds: result.bounds, image, id, assetId }], { expectedRevision: token.revision }) }
+          try { await session.commitCommands([{ type: 'flatten_shapes', ids: plan.ids, parts }], { expectedRevision: token.revision }) }
           catch (error) { throw new CanvasEditError(error.code === 'conflict' ? '画板版本已变化，未重发扁平化，请重新操作。' : `扁平化提交结果不确定，已刷新核对，未重发：${error.message}`, error.code || 'flatten-uncertain') }
           complete = true
-          if (!disposed) change({ selectedIds: [id], lastError: null })
-          return { status: 'complete', shapeId: id, assetId, warnings: [...(result.warnings || []), ...(image.warnings || [])] }
+          const shapeIds = parts.map(part => part.id), assetIds = parts.map(part => part.assetId)
+          if (!disposed) change({ selectedIds: [...shapeIds, ...plan.kept], lastError: null })
+          return { status: 'complete', shapeIds, assetIds, warnings: [...new Set(warnings)] }
         } finally {
           // Even a lost save receipt can be cleaned safely: the shared save
           // path protects files referenced by the document and undo history.
