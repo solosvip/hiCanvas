@@ -7,7 +7,7 @@ const commands = [shape('a', 100, 100), shape('b', 600, 300), shape('c', 760, 30
 const key = (f, name, extra = {}, type = 'down') => f.input({ type: `key_${type}`, key: name, ...extra })
 const scope = f => ({ ids: f.selected(), group: f.state().focusedGroupId, camera: f.state().camera })
 
-for (const owner of ['form', 'menu', 'text-editing']) test(`${owner} 内全选、Esc、Tab、Enter 不进入选择工具，回到画布后恢复`, async () => {
+for (const owner of ['form', 'menu', 'text-editing', 'text-tools']) test(`${owner} 内全选、Esc、Tab、Enter 不进入选择工具，回到画布后恢复`, async () => {
   const f = await selectionFixture(commands)
   try {
     await f.doubleClick(620, 320)
@@ -57,7 +57,7 @@ test('快捷键关闭阻止全选与空闲 Esc，活动 Esc 仍取消；重新�
   } finally { f.close() }
 })
 
-for (const context of [{ owner: 'form' }, { owner: 'menu' }, { owner: 'text-editing' }, { owner: 'canvas', isComposing: true }]) test(`Tab/Enter 按下后转入 ${JSON.stringify(context)} 再回来，松键不推进或进入组`, async () => {
+for (const context of [{ owner: 'form' }, { owner: 'menu' }, { owner: 'text-editing' }, { owner: 'text-tools' }, { owner: 'canvas', isComposing: true }]) test(`Tab/Enter 按下后转入 ${JSON.stringify(context)} 再回来，松键不推进或进入组`, async () => {
   const f = await selectionFixture(commands)
   try {
     for (const name of ['Tab', 'Enter']) {

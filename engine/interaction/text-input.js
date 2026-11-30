@@ -1,5 +1,6 @@
 import { screenToCanvas } from '../../renderer/geometry.js'
 import { frameTitleAtPoint } from './frame-title-hit.js'
+import { textOwnsFocus } from './keyboard-input.js'
 
 // Shared frame input and completion policy. No native event, view or DOM is
 // accepted here. The adapter supplies focus/composition through #122.
@@ -59,7 +60,8 @@ export function createTextInput(context, editing) {
       const input = read().inputContext
       // Failed saves retain the existing draft/conflict and reported error.
       // Focus adapters need not own an asynchronous save's rejection.
-      if (input.owner !== 'text-editing' && !input.isComposing) return Promise.resolve(editing.blur()).catch(() => false)
+      // The format bar belongs to the text it edits; its own keys stay with it.
+      if (!textOwnsFocus(input) && !input.isComposing) return Promise.resolve(editing.blur()).catch(() => false)
     },
     dispose() { disposed = true; pending = null } }
 }

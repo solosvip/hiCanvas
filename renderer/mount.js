@@ -9,6 +9,7 @@ import { CanvasOverlays, checkedOverlays } from './overlays.js'
 import { CanvasGrid } from './grid.js'
 import { createTextEditingView } from './text-editing-view.js'
 import { textEditingStyle } from './text-editing-style.js'
+import { textToolbarStyle } from './text-toolbar-style.js'
 import { createEraserPreview } from './eraser-preview.js'
 import { ShapeLinks, createShapeLinkState, shapeLinkHitSize } from './shape-links.js'
 
@@ -42,7 +43,7 @@ export function mountCanvasRenderer(element, { store, camera, pageId, loadGenera
     finally { try { flushSync(() => root.unmount()) } finally { try { scene.eraserPreview.dispose(); scene.dispose() } finally { host.remove() } } }
   }
   try { flushSync(() => root.render(createElement(Fragment, null,
-    createElement('style', null, textEditingStyle),
+    createElement('style', null, textEditingStyle + textToolbarStyle),
     createElement('style', null, '[data-canvas-renderer] [contenteditable] { text-spacing-trim: space-all; text-autospace: no-autospace; word-break: normal; overflow-wrap: break-word; white-space: pre-wrap; tab-size: 2; }'),
     createElement(CanvasGrid, { camera: view, overlays }), createElement(CanvasWorld, { scene, camera: view }), createElement(CanvasOverlays, { camera: view, overlays, reduceMotion: scene.reduceMotion }), createElement(ShapeLinks, { camera: view, links: links.state })))) }
   catch (error) { unmount(); throw error }

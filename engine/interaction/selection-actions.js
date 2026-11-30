@@ -1,6 +1,7 @@
 import { canvasActions, planCanvasAction } from '../actions/index.js'
 import { CanvasEditError } from '../errors.js'
 import { findCanvasShortcut, matchesCanvasShortcut } from './shortcuts.js'
+import { textOwnsFocus } from './keyboard-input.js'
 
 const changed = diff => Object.values(diff).some(records => Object.keys(records).length)
 const unavailable = reason => ({ status: 'unavailable', reason })
@@ -17,7 +18,7 @@ export function createSelectionActions({ session, targets, selection, duplicates
   function reason(allowHeld = false) {
     if (disposed) return 'disposed'
     if (session.state.get().isSubmitting) return 'submitting'
-    if (read().inputContext.owner === 'text-editing') return 'text-editing'
+    if (textOwnsFocus(read().inputContext)) return 'text-editing'
     if (read().croppingId) return 'cropping'
     if (read().mode !== 'idle' || session.state.get().isGestureActive && !(allowHeld && held)) return 'pointer-gesture'
     return null

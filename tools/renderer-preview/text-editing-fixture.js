@@ -21,7 +21,13 @@ export function createTextEditingFixture(formatted = false) {
     { type: 'create_shape', id: 'shape:arrow', shapeType: 'arrow', x: 100, y: 500, text: 'Arrow label', props: { end: { x: 400, y: 0 } } },
     { type: 'create_shape', id: 'shape:frame', shapeType: 'frame', x: 900, y: 200, props: { w: 300, h: 220, name: 'Board' } },
   ]
-  const snapshot = executeCanvasCommands(createCanvasSnapshot(), commands).snapshot
+  return fixture(commands)
+}
+// Format checks bring their own objects: one synthetic command list per case.
+export const createTextFormatFixture = commands => fixture(JSON.parse(commands || '[]'))
+
+function fixture(commands) {
+  const snapshot = commands.length ? executeCanvasCommands(createCanvasSnapshot(), commands).snapshot : createCanvasSnapshot()
   const currentPageId = Object.values(snapshot.store).find(record => record.typeName === 'page').id
   return { snapshot, textEditingFixture: true, count: commands.length, counts: {}, assetCount: 0, viewState: { currentPageId, camera: { x: 0, y: 0, z: 1 } } }
 }

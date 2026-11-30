@@ -56,7 +56,7 @@ export function createSelectionTool(context) {
     const state = read(), point = screenToCanvas(input.point, state.camera)
     if (!gesture) {
       const overlay = state.overlays.find(o => o.kind === 'selection'), handle = hitSelectionHandle(overlay, point, state.camera.z, handleMetrics)
-      change({ hoveredId: handle ? null : targets.hitTest(point, 4 / state.camera.z, state.focusedGroupId), handleCursor: selectionHandleCursor(handle, overlay?.rotation || 0) }); return
+      change({ hoveredId: handle ? null : targets.hitTest(point, 4 / state.camera.z, state.focusedGroupId), handleCursor: selectionHandleCursor(handle, overlay?.rotation || 0) || (!handle && context.textLinks.at(input.point) ? 'pointer' : null) }); return
     }
     if (input.pointerId !== gesture.pointerId) return
     if (gesture.kind === 'pointing' && Math.hypot(input.point.x - gesture.startScreen.x, input.point.y - gesture.startScreen.y) <= threshold) return
@@ -129,6 +129,7 @@ export function createSelectionTool(context) {
       else if (previous.toggle) change({ selectedIds: read().selectedIds.filter(id => id !== previous.hit) })
     }
     change({ mode: 'idle', marquee: null, scribble: null, needsFrame: false, ...(previous.kind === 'pointing' && !previous.hit && { focusedGroupId: targets.pageId }) })
+    if (previous.kind === 'pointing' && input.point) context.textLinks.open(input)
     if (previous.kind === 'dragging' && session.state.get().isGestureActive) return previous.frames.commit(previous.copy?.starts || previous.starts).then(reply => {
       if (previous.copy) context.duplicates.remember(previous.selectedIds, previous.copy.idMap, previous.delta)
       return reply

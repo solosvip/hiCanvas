@@ -2,6 +2,7 @@ import { creationStyles, freezeStyles, initialStyles } from './style-definitions
 import { checkedStyles, planStyles } from './style-actions.js'
 import { queryStyles, styleShapes } from './style-query.js'
 import { findCanvasShortcut } from './shortcuts.js'
+import { textOwnsFocus } from './keyboard-input.js'
 import { CanvasEditError } from '../errors.js'
 
 export function createStyleSession({ read, change, targets, session, report, textEditing, creation }) {
@@ -17,7 +18,7 @@ export function createStyleSession({ read, change, targets, session, report, tex
     if (session.state.get().isSubmitting) return 'submitting'
     if (read().croppingId) return 'cropping'
     if (read().textEditing) return null
-    if (read().inputContext.owner === 'text-editing') return 'text-editing'
+    if (textOwnsFocus(read().inputContext)) return 'text-editing'
     if (read().mode !== 'idle' || session.state.get().isGestureActive) return 'pointer-gesture'
     return null
   }

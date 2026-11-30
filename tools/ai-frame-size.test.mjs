@@ -235,7 +235,7 @@ test('已有手势、文字事务或文字焦点拒绝尺寸，保留原操作',
     await assert.rejects(f.edit({ type: 'preset', preset: '1:1' }))
     assert.deepEqual(f.interaction.state.get().textEditing, text); assert.equal(f.session.state.get().isGestureActive, true)
     await f.interaction.editText({ type: 'cancel' })
-    f.interaction.setInputContext({ owner: 'text-editing' })
+    for (const owner of ['text-tools', 'text-editing']) { f.interaction.setInputContext({ owner }); assert.equal(f.get().reason, 'text-editing') }
     await assert.rejects(f.edit({ type: 'start' })); assert.equal(f.commits.length, 0)
   } finally { f.close() }
 })

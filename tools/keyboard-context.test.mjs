@@ -55,7 +55,7 @@ test('样式快捷键不截走表单、菜单、文字、组字或禁用输入�
     f.interaction.select('all')
     const before = f.interaction.getStyles().next
     const keys = [['†', { code: 'KeyT', altKey: true }], ['ƒ', { code: 'KeyF', altKey: true }], ['F', { code: 'KeyF', altKey: true, shiftKey: true }]]
-    for (const owner of ['form', 'menu', 'text-editing']) {
+    for (const owner of ['form', 'menu', 'text-editing', 'text-tools']) {
       f.interaction.setInputContext({ owner })
       for (const [key, extra] of keys) assert.equal(await f.key(key, extra), false)
     }
@@ -78,7 +78,7 @@ test('样式快捷键不截走表单、菜单、文字、组字或禁用输入�
   } finally { f.close() }
 })
 
-for (const owner of ['form', 'menu', 'text-editing']) test(`输入归 ${owner} 时，工具、视角及撤销按键都不落到画布；切回后恢复`, async () => {
+for (const owner of ['form', 'menu', 'text-editing', 'text-tools']) test(`输入归 ${owner} 时，工具、视角及撤销按键都不落到画布；切回后恢复`, async () => {
   const f = await fixture({ reduceMotion: true })
   try {
     f.interaction.setInputContext({ owner })

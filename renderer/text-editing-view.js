@@ -5,12 +5,14 @@ import { getShapeTextLayout, shapeToPagePoint, createConnectionContext } from '.
 import { listDigit } from './text.js'
 import { colorPaint, noteLabelPaint } from './palette.js'
 import { measureFrameTitle } from './frame-title-measure.js'
+import { createTextToolbar } from './text-toolbar.js'
 
 // A view owns its live document/selection. update() seeds it only on entry;
 // later calls reposition it without setContent, remounting, focus or selection.
 export function createTextEditingView(element, store, callbacks = {}) {
   const doc = element.ownerDocument
   let current = null, connections = null
+  const toolbar = createTextToolbar(element, { openLink: callbacks.onOpenLink, onInputContext: callbacks.onInputContext })
   const stop = store.addHistoryInterceptor(({ changes }) => {
     connections?.applyChanges(changes)
     if (current) queueMicrotask(() => { if (current?.description) update(current.description, current.camera) })
@@ -18,7 +20,8 @@ export function createTextEditingView(element, store, callbacks = {}) {
   function close() {
     if (!current) return
     const previous = current; current = null
-    const focused = previous.node.contains(doc.activeElement)
+    const focused = previous.node.contains(doc.activeElement) || toolbar.hasFocus()
+    toolbar.detach()
     try { previous.editor?.destroy() }
     finally {
       previous.node.remove()
@@ -50,7 +53,7 @@ export function createTextEditingView(element, store, callbacks = {}) {
       const original = structuredClone(value.content)
       try {
         view.editor = new Editor({
-          element: node, content: original, extensions: canvasTextExtensions(original), injectCSS: false, enableContentCheck: true,
+          element: node, content: original, extensions: canvasTextExtensions(original, { editLink: toolbar.openPanel }), injectCSS: false, enableContentCheck: true,
           editorProps: { attributes: { spellcheck: 'false', 'aria-label': '编辑画布文字' }, handleKeyDown: (_view, event) => event.defaultPrevented },
           onUpdate: ({ editor }) => {
             if (current !== view) return
@@ -58,10 +61,14 @@ export function createTextEditingView(element, store, callbacks = {}) {
             callbacks.onChange?.(JSON.stringify(content) === seeded ? structuredClone(original) : content, selection(editor))
           },
           onSelectionUpdate: ({ editor }) => { if (current === view) callbacks.onSelection?.(selection(editor)) },
+          // Formats, the selection and where the text ends up all move the bar.
+          onTransaction: () => { if (current === view) toolbar.refresh() },
           onContentError: ({ error }) => { throw error },
         })
         seeded = JSON.stringify(view.editor.getJSON())
-        queueMicrotask(() => { if (current === view) view.editor.commands.focus('all', { scrollIntoView: false }) })
+        toolbar.attach(view.editor, node)
+        // Entered with everything selected, as Mod+A selects it (legacy, 2026-11-30).
+        queueMicrotask(() => { if (current === view) view.editor.chain().selectAll().focus(null, { scrollIntoView: false }).run() })
       } catch (error) { close(); callbacks.onError?.(error); throw error }
     }
   }
@@ -71,6 +78,7 @@ export function createTextEditingView(element, store, callbacks = {}) {
     const view = current, shape = store.get(value.id) || view.shape
     if (view.editor) {
       if (view.editor.isEditable === Boolean(value.isSaving)) view.editor.setEditable(!value.isSaving, false)
+      toolbar.setEditable(!value.isSaving && !value.conflict)
     } else view.node.readOnly = Boolean(value.isSaving)
     if (!shape) return
     view.shape = shape
@@ -101,6 +109,7 @@ export function createTextEditingView(element, store, callbacks = {}) {
     // lines sit where the layout puts them.
     view.node.toggleAttribute('data-fit', Boolean(layout.fit))
     view.node.dataset.textConflict = value.conflict?.type || ''
+    if (view.editor) toolbar.refresh()
   }
-  return { update, dispose() { stop(); close() } }
+  return { update, dispose() { stop(); close(); toolbar.dispose() } }
 }

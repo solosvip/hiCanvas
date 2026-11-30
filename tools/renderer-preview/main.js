@@ -10,7 +10,7 @@ import { createNoteGallery } from './note-fixtures.js'
 import { createSelectionGallery } from './selection-fixture.js'
 import { createFrameTitleFixture } from './frame-title-fixture.js'
 import { createCreationFixture } from './creation-fixture.js'
-import { createTextEditingFixture } from './text-editing-fixture.js'
+import { createTextEditingFixture, createTextFormatFixture } from './text-editing-fixture.js'
 import { createConnectionEditingFixture } from './connection-fixture.js'
 import { createNoteEditingFixture } from './note-editing-fixture.js'
 import { createSnappingFixture } from './snapping-fixture.js'
@@ -128,6 +128,7 @@ try {
   else if (gallery === 'connection-editing') metadata = createConnectionEditingFixture()
   else if (gallery === 'note-editing') metadata = createNoteEditingFixture()
   else if (gallery === 'snapping') metadata = createSnappingFixture(params.get('snapCase'))
+  else if (gallery === 'text-format') metadata = createTextFormatFixture(params.get('commands'))
   else if (['text-editing', 'text-formatted'].includes(gallery)) metadata = createTextEditingFixture(gallery === 'text-formatted')
   else if (gallery === 'selection-semantics') metadata = createSelectionGallery()
   else if (['frame-performance', 'frame-performance-plain'].includes(gallery)) metadata = createFrameTitleFixture(await (await fetch('/__renderer_fixture?count=5000')).json(), gallery === 'frame-performance')
@@ -175,13 +176,15 @@ try {
     : createBookmarkMetadataClient({ fetch: bookmarkNetwork.fetch })
   if (metadata.bookmarkMetadataFixture && !metadata.bookmarkMediaFixture) Object.defineProperty(window, '__HICANVAS_BOOKMARK_NETWORK__', { value: Object.freeze({ release: () => bookmarkNetwork.release() }) })
   const flattenPort = metadata.flattenFixture ? createFlattenUpload({ metadata, document, host, format: params.get('flattenFormat') || 'png' }) : undefined
-  interaction = createCanvasInteraction({ session, flatten: flattenPort, output: { run: options => canvasOutput?.run(options) ?? { status: 'unavailable', reason: 'output-unavailable' }, availability: options => canvasOutput ? canvasOutput.availability(options) : 'output-unavailable' }, clipboard: clipboardAdapter.port, bookmarkMetadata: bookmarkClient, boardId: metadata.conversationId || '', snapping: { enabled: params.get('snapping') === '1', grid: params.get('grid') === '1' }, displayName: params.get('displayName'), onRequestFocus: target => { if (target === 'canvas') host.focus({ preventScroll: true }) }, toolIds: trailTools ? (params.get('limited') === '1' ? ['select'] : trailTools) : metadata.focusFixture || metadata.annotationFixture || gallery === 'creation' || metadata.textEditingFixture || metadata.connectionEditingFixture || metadata.noteEditingFixture ? Object.keys(canvasToolRegistry) : ['select', 'hand', 'draw', 'highlight'], camera, pageId: metadata.viewState.currentPageId, viewport: { w: host.clientWidth, h: host.clientHeight }, inputDevice: params.get('device') || null, invertZoom: params.get('invertZoom') === '1', reduceMotion: params.get('reduceMotion') === '1', edgeScrolling: params.get('edgeScrolling') !== '0', shortcutsEnabled: params.get('shortcuts') !== '0', controlPointSnapping: params.get('controlSnapping') === '1', measureFrameTitle, handleMetrics: { cornerHit: handleCornerHitSize / 2, edgeHit: handleEdgeHitSize / 2, rotationOffset: handleRotationOffset, rotationRadius: handleRotationRadius } })
+  const openLink = url => { window.open(url, '_blank', 'noopener,noreferrer') }
+  interaction = createCanvasInteraction({ session, flatten: flattenPort, output: { run: options => canvasOutput?.run(options) ?? { status: 'unavailable', reason: 'output-unavailable' }, availability: options => canvasOutput ? canvasOutput.availability(options) : 'output-unavailable' }, clipboard: clipboardAdapter.port, bookmarkMetadata: bookmarkClient, boardId: metadata.conversationId || '', snapping: { enabled: params.get('snapping') === '1', grid: params.get('grid') === '1' }, displayName: params.get('displayName'), onRequestFocus: target => { if (target === 'canvas') host.focus({ preventScroll: true }) }, openLink, toolIds: trailTools ? (params.get('limited') === '1' ? ['select'] : trailTools) : metadata.focusFixture || metadata.annotationFixture || gallery === 'creation' || metadata.textEditingFixture || metadata.connectionEditingFixture || metadata.noteEditingFixture ? Object.keys(canvasToolRegistry) : ['select', 'hand', 'draw', 'highlight'], camera, pageId: metadata.viewState.currentPageId, viewport: { w: host.clientWidth, h: host.clientHeight }, inputDevice: params.get('device') || null, invertZoom: params.get('invertZoom') === '1', reduceMotion: params.get('reduceMotion') === '1', edgeScrolling: params.get('edgeScrolling') !== '0', shortcutsEnabled: params.get('shortcuts') !== '0', controlPointSnapping: params.get('controlSnapping') === '1', measureFrameTitle, handleMetrics: { cornerHit: handleCornerHitSize / 2, edgeHit: handleEdgeHitSize / 2, rotationOffset: handleRotationOffset, rotationRadius: handleRotationRadius } })
   if (metadata.clipboardFixture) Object.defineProperty(window, '__HICANVAS_EXTERNAL_CLIPBOARD_PROBE__', { value: createExternalClipboardProbe({ session, interaction, document, onError: showError }) })
   disposers.push(() => interaction.dispose())
   renderer = mountCanvasRenderer(host, { store: session.store, camera, pageId: metadata.viewState.currentPageId, loadGeneratedFrame, reduceMotion: params.get('reduceMotion') === '1', onVideoInput: value => interaction.videoInput(value), onEmbedInput: value => interaction.embed(value), textEditing: {
     onChange: (content, selection) => interaction.editText({ type: 'update', content, selection }),
     onSelection: selection => interaction.editText({ type: 'selection', selection }),
     onInputContext: value => interaction.setInputContext(value),
+    onOpenLink: openLink,
     onError: error => { failure = error.message; status.textContent = `文字视图失败：${error.message}` },
   } })
   disposers.push(() => renderer.unmount())
