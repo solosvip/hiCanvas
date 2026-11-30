@@ -1,7 +1,8 @@
 import { Editor } from '@tiptap/core'
 import { canvasTextExtensions } from './text-schema.js'
-import { canvasFontStyle } from './font-families.js'
+import { canvasFontStyle, canvasFontFamily } from './font-families.js'
 import { getShapeTextLayout, shapeToPagePoint, createConnectionContext } from './geometry.js'
+import { listDigit } from './text.js'
 import { colorPaint, noteLabelPaint } from './palette.js'
 import { measureFrameTitle } from './frame-title-measure.js'
 
@@ -90,9 +91,15 @@ export function createTextEditingView(element, store, callbacks = {}) {
       fontFamily: layout.font ? canvasFontStyle(layout.font).fontFamily : 'system-ui',
       fontSize: `${layout.size}px`, lineHeight: `${layout.lineHeight}px`,
       textAlign: layout.align?.includes('middle') ? 'center' : layout.align?.startsWith('end') ? 'end' : 'start',
+      justifyContent: layout.align?.includes('middle') ? 'center' : layout.align?.startsWith('end') ? 'flex-end' : 'flex-start',
       color: shape.type === 'note' ? noteLabelPaint(shape.props) : paint.text,
     })
     for (const [name, weight, italic] of [['bold', 700, 'normal'], ['italic', 400, 'italic'], ['bold-italic', 700, 'italic']]) view.node.style.setProperty(`--canvas-text-${name}-axes`, canvasFontStyle(layout.font, weight, italic).fontVariationSettings)
+    view.node.style.setProperty('--canvas-text-code-family', canvasFontFamily('mono'))
+    view.node.style.setProperty('--canvas-text-digit', `${listDigit(layout.font)}em`)
+    // Label text boxes are only as wide as their text, so lists and right-to-left
+    // lines sit where the layout puts them.
+    view.node.toggleAttribute('data-fit', Boolean(layout.fit))
     view.node.dataset.textConflict = value.conflict?.type || ''
   }
   return { update, dispose() { stop(); close() } }

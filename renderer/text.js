@@ -1,27 +1,104 @@
-import { measureText } from './text-measure.js'
+import { fontMetrics, lineBaseline, measureText } from './text-measure.js'
 import { wrapText } from './text-wrap.js'
-import { richTextRuns, lineTextRuns } from './text-runs.js'
+import { HEADING_MARGIN, HEADING_SCALE, lineTextRuns, richTextRuns, runFace, sameMetrics, splitByDirection } from './text-runs.js'
+import { bidiLevels, hasRightToLeft, visualOrder } from './text-bidi.js'
 
 const cached = new WeakMap()
-const layoutKeys = ['size', 'scale', 'autoSize', 'w', 'font', 'richText']
+const layoutKeys = ['size', 'scale', 'autoSize', 'w', 'font', 'richText', 'textAlign']
 export const plainText = node => richTextRuns(node).text
+export const LINE_HEIGHT = 1.35
+// Chromium stacks lines in whole 1/64 px, so that is where they are painted.
+const stackedHeight = size => Math.floor(size * LINE_HEIGHT * 64) / 64
+// Legacy lists are indented by 2.25 digits plus the digits of the item count. A
+// digit is 0.68em wide in the hand-drawn font and 0.6em in the others.
+export const listDigit = font => font === 'draw' ? 0.68 : 0.6
+export const listIndent = (digits, digitWidth) => (digits + 2.25) * digitWidth
+
+// Width of formatted text. Runs that differ only in colour or decoration are
+// shaped together, so kerning crosses them exactly as it does in the browser.
+export function measureRuns(runs, { size, font = 'sans', weight, style }, offset = 0, unknown) {
+  let width = 0
+  for (let i = 0; i < runs.length;) {
+    let text = runs[i].text, next = i + 1
+    while (next < runs.length && sameMetrics(runs[i], runs[next])) text += runs[next++].text
+    const result = measureText(text, { ...runFace(runs[i], font), size, offset: offset + width, base: { font, weight, style } })
+    width += result.width; result.unknown.forEach(c => unknown?.add(c))
+    i = next
+  }
+  return width
+}
+
+// Chromium draws outside list markers from the list font's ascent, next to the
+// baseline of the item's first line. Number markers have a line box of their own
+// and digits of equal width.
+function placeMarker(marker, indents, line, size, font) {
+  const left = indents.slice(0, marker.depth).reduce((sum, value) => sum + value, 0)
+  const metrics = fontMetrics({ font, size }), baseline = line.top + line.baseline
+  if (marker.kind === 'decimal') {
+    const height = size * LINE_HEIGHT, width = measureText(`${marker.text} `, { font, size, tabular: true }).width
+    return { kind: 'decimal', text: marker.text, x: left - width, top: baseline - lineBaseline(height, metrics), baseline: lineBaseline(height, metrics), width, height, size }
+  }
+  const third = Math.floor(metrics.ascent * 2 / 3), side = Math.floor((third + 1) / 2)
+  return { kind: marker.kind, x: left - third - 7, top: baseline - metrics.ascent + Math.floor(3 * (metrics.ascent - third) / 2), side }
+}
 
 // All lengths are unscaled CSS pixels. Bounds apply shape scale exactly once.
+// `unit` scales the fixed heading margins of labels whose size is already scaled.
 export function layoutText(text, options = {}) {
-  const { size = 24, width = Infinity, runs = [{ text, start: 0, end: text.length, weight: options.weight || 400, style: options.style || 'normal' }] } = options
+  const { size = 24, width = Infinity, font = 'sans', unit = 1, roundLine = false } = options
+  const { runs = [{ text, start: 0, end: text.length, weight: options.weight || 400, style: options.style || 'normal' }] } = options
+  const { blocks = [{ start: 0, end: text.length, heading: 0, lists: [], markers: [], direction: 'ltr' }] } = options
   if (!(width > 0)) throw new Error('排版宽度需要正数或 Infinity。')
-  const unknown = new Set()
-  const measure = (start, end, hyphenated = false) => {
-    let width = 0
-    for (const run of lineTextRuns(runs, start, end, hyphenated)) {
-      const result = measureText(run.text, { ...options, size, weight: run.weight, style: run.style, offset: width })
-      width += result.width; result.unknown.forEach(c => unknown.add(c))
-    }
-    return { width }
+  const unknown = new Set(), lines = [], digit = listDigit(font) * size
+  // Sizes are added up before multiplying, so equal lines stay bit-identical to
+  // lines × size × 1.35 in Node and in the browser.
+  let sizes = 0, stacked = 0, gaps = 0, margin = 0
+  for (const block of blocks) {
+    const lineSize = size * HEADING_SCALE[block.heading], height = stackedHeight(lineSize)
+    const indents = block.lists.map(list => listIndent(list.digits, digit)), indent = indents.reduce((sum, value) => sum + value, 0)
+    const available = Math.max(0.01, width - indent), value = text.slice(block.start, block.end)
+    const weight = block.heading ? 700 : options.weight || 400
+    // Nothing rests on the baseline of an empty line, so empty text needs no fonts.
+    const baseline = value || block.markers.length ? lineBaseline(height, fontMetrics({ font, size: lineSize, weight, style: options.style })) : 0
+    const levels = block.direction === 'rtl' || hasRightToLeft(value) ? bidiLevels(value, block.direction) : null
+    const parts = levels ? splitByDirection(runs, value, levels, block.start) : runs
+    const measure = (start, end, hyphenated) => ({ width: measureRuns(lineTextRuns(parts, start, end, hyphenated), { size: lineSize, font, weight, style: options.style }, 0, unknown) })
+    gaps += Math.max(margin, block.heading ? HEADING_MARGIN.top * unit : 0)
+    margin = block.heading ? HEADING_MARGIN.bottom * unit : 0
+    wrapText(value, available, (start, end, hyphenated) => measure(start + block.start, end + block.start, hyphenated)).forEach((part, i) => {
+      const start = part.start + block.start, end = part.end + block.start, trimmed = part.text.replace(/[ \t]+$/u, '')
+      // Spaces at a soft wrap hang past the edge: they neither move an aligned
+      // line nor count towards its width. Elsewhere only overflowing ones do.
+      const hangs = trimmed.length < part.text.length && (part.wrapped || part.width > available)
+      const inkEnd = hangs ? start + trimmed.length : end
+      const line = { text: part.text, start, end, width: part.width, hyphenated: Boolean(part.hyphenated), wrapped: Boolean(part.wrapped), runs: lineTextRuns(parts, start, end, part.hyphenated),
+        top: stacked + gaps, height, size: lineSize, weight, baseline, indent, inkEnd, alignWidth: hangs ? measure(start, inkEnd).width : part.width, direction: block.direction, list: block.lists.length > 0 }
+      if (levels) line.order = visualOrder(value, levels, block.direction, start - block.start, inkEnd - block.start).map(run => ({ ...run, start: run.start + block.start, end: run.end + block.start }))
+      if (!i && block.markers.length) line.markers = block.markers.map(marker => placeMarker(marker, indents, line, size, font))
+      lines.push(line); sizes += lineSize; stacked += height
+    })
   }
-  const lines = wrapText(text, width, measure).map(line => ({ ...line, runs: lineTextRuns(runs, line.start, line.end, line.hyphenated) }))
-  return { lines, size, lineHeight: size * 1.35, w: Math.max(0, ...lines.map(line => line.width)), h: lines.length * size * 1.35, unknown: [...unknown] }
+  return { lines, size, lineHeight: stackedHeight(size), w: Math.max(0, ...lines.map(line => line.indent + line.alignWidth)), h: (roundLine ? stacked : sizes * LINE_HEIGHT) + gaps + margin, unknown: [...unknown] }
 }
+
+// Puts every line between `left` and `right`. `fit` is for labels, whose text box
+// shrinks to its natural width unless a line wrapped: lists start at the left of
+// that box whatever the alignment, and right-to-left text ends at its right.
+export function placeLines(layout, { left = 0, right, top = 0, align, fit = false }) {
+  const side = align?.startsWith('middle') ? 'middle' : align?.startsWith('end') ? 'end' : 'start'
+  const box = fit && !layout.lines.some(line => line.wrapped) ? Math.min(right - left, layout.w) : right - left
+  const boxLeft = side === 'start' ? left : side === 'end' ? right - box : (left + right - box) / 2
+  return layout.lines.map(line => {
+    const towardsLeft = (side === 'end') === (line.direction === 'rtl')
+    const x = line.list ? boxLeft + line.indent
+      : side === 'middle' ? (left + right - line.alignWidth) / 2
+        : towardsLeft ? boxLeft : (side === 'end' ? right : boxLeft + box) - line.alignWidth
+    return { ...line, left: x, top: top + line.top, ...(line.markers && { markers: line.markers.map(marker => ({ ...marker, x: boxLeft + marker.x, top: top + marker.top })) }) }
+  })
+}
+
+export const moveLines = (lines, x, y) => lines.map(line => ({ ...line, left: line.left + x, top: line.top + y,
+  ...(line.markers && { markers: line.markers.map(marker => ({ ...marker, x: marker.x + x, top: marker.top + y })) }) }))
 
 export function textLayout(props) {
   const values = layoutKeys.map(key => props[key]), previous = cached.get(props)
@@ -29,8 +106,9 @@ export function textLayout(props) {
   const size = { s: 18, m: 24, l: 36, xl: 44 }[props.size] || 24
   const content = richTextRuns(props.richText), scale = props.scale || 1
   const width = props.autoSize ? Infinity : Math.max(1, props.w || 100)
-  const layout = layoutText(content.text, { font: props.font || 'sans', size, width, runs: content.runs })
-  const result = { ...layout, scale, w: (props.autoSize ? Math.max(1, layout.w) : width) * scale, h: layout.h * scale, unsupported: content.unsupported }
+  const layout = layoutText(content.text, { font: props.font || 'sans', size, width, runs: content.runs, blocks: content.blocks })
+  const w = props.autoSize ? Math.max(1, layout.w) : width
+  const result = { ...layout, lines: placeLines(layout, { right: w, align: props.textAlign }), scale, w: w * scale, h: layout.h * scale, unsupported: content.unsupported }
   cached.set(props, { values, result })
   return result
 }

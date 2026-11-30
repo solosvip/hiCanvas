@@ -21,7 +21,7 @@ const contracts = [
   ['snappingOnly', 'snapping', 'gallery=snapping&snapping=1&edgeScrolling=0', [['snapping']]],
   ['notesOnly', 'note-editing', 'gallery=note-editing&edgeScrolling=0', [['notes']]],
   ['connectionsOnly', 'connection-editing', 'gallery=connection-editing&edgeScrolling=0', [['connections']]],
-  ['textEditingOnly', 'text-editing', 'gallery=text-editing&edgeScrolling=0', [['textEditing']]],
+  ['textEditingOnly', 'text-editing', 'gallery=text-editing&edgeScrolling=0', [['textEditing'], ['richText']]],
   ['actionsOnly', 'selection-actions', 'gallery=selection-actions&edgeScrolling=0&reduceMotion=1', [['actions'], ['duplicates']]],
   ['lasersOnly', 'laser', 'gallery=laser&edgeScrolling=0', [['laser']], ['runtime', 'sourceHash']],
   ['erasersOnly', 'eraser', 'gallery=eraser&edgeScrolling=0', [['eraser']]],

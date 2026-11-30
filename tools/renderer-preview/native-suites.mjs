@@ -7,6 +7,7 @@ import { snappingSmoke } from './snapping-smoke.mjs'
 import { noteSmoke } from './note-smoke.mjs'
 import { connectionSmoke } from './connection-smoke.mjs'
 import { textEditingSmoke } from './text-editing-smoke.mjs'
+import { richTextSmoke } from './rich-text-smoke.mjs'
 import { actionsSmoke } from './actions-smoke.mjs'
 import { duplicateSmoke } from './duplicate-smoke.mjs'
 import { laserSmoke } from './laser-smoke.mjs'
@@ -118,7 +119,7 @@ const suites = [
   suite('snappingOnly', 'snapping', 'gallery=snapping&snapping=1&edgeScrolling=0', [sample('snapping', snappingSmoke)]),
   suite('notesOnly', 'note-editing', 'gallery=note-editing&edgeScrolling=0', [sample('notes', noteSmoke)]),
   suite('connectionsOnly', 'connection-editing', 'gallery=connection-editing&edgeScrolling=0', [sample('connections', connectionSmoke)]),
-  suite('textEditingOnly', 'text-editing', 'gallery=text-editing&edgeScrolling=0', [sample('textEditing', textEditingSmoke)]),
+  suite('textEditingOnly', 'text-editing', 'gallery=text-editing&edgeScrolling=0', [sample('textEditing', textEditingSmoke), sample('richText', richTextSmoke)]),
   suite('actionsOnly', 'selection-actions', 'gallery=selection-actions&edgeScrolling=0&reduceMotion=1', [sample('actions', actionsSmoke), sample('duplicates', duplicateSmoke)]),
   suite('lasersOnly', 'laser', 'gallery=laser&edgeScrolling=0', [sample('laser', laserSmoke)], source),
   suite('erasersOnly', 'eraser', 'gallery=eraser&edgeScrolling=0', [sample('eraser', eraserSmoke, context => [context.manifest.eraserColorOnly])]),

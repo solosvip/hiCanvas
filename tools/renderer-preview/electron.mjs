@@ -24,6 +24,7 @@ import { checkShapeCompositing } from './compositing-guard.mjs'
 import { checkCameraGeometry } from './camera-geometry-guard.mjs'
 import { checkOpaqueBorderCut } from './clip-negative-guard.mjs'
 import { noteSmoke } from './note-smoke.mjs'
+import { richTextSmoke } from './rich-text-smoke.mjs'
 import { svgImportSmoke, svgSecuritySmoke } from './svg-smoke.mjs'
 import { mediaCleanupSmoke } from './media-cleanup-smoke.mjs'
 import { embedsSmoke, prepareEmbedsProbe } from './embeds-smoke.mjs'
@@ -219,7 +220,7 @@ async function run() {
       const pan = await until(async () => { const value = await state(); return value.camera.x !== initial.camera.x && value })
       window.webContents.sendInputEvent({ type: 'mouseWheel', x: 640, y: 400, deltaX: 0, deltaY: -40, modifiers: ['control'], canScroll: true })
       const zoom = await until(async () => { const value = await state(); return value.camera.z !== pan.camera.z && value })
-      let lifecycle, cameraLayout, text, fonts, textLayout, frameTitles, scalingDispatch, compositing
+      let lifecycle, cameraLayout, text, fonts, textLayout, richText, frameTitles, scalingDispatch, compositing
       if (count === 5000) {
         cameraLayout = { empty: await cameraLayoutProbe(), selected: await cameraLayoutProbe(true) }
         await evaluate(`window.__HICANVAS_RENDERER_PREVIEW__.resetCamera(${JSON.stringify(initial.camera)});void 0`)
@@ -232,12 +233,13 @@ async function run() {
         text = await evaluate("import('/tools/renderer-preview/text-probe.js').then(module => module.runTextProbe())")
         fonts = await evaluate("import('/tools/renderer-preview/font-probe.js').then(module => module.runFontProbe())")
         textLayout = await evaluate(`import('/tools/renderer-preview/text-layout-probe.js').then(module => module.runTextLayoutProbe(${JSON.stringify(nodeTextCorpus)}))`)
+        richText = await richTextSmoke(window, manifest.output)
       }
       const camera = count === 500 ? await cameraSmoke(window, manifest.output) : undefined
       const selection = count === 500 ? await selectionSmoke(window, manifest.output) : undefined
       const minimap = count === 500 ? await minimapSmoke(window, manifest.output) : undefined
       const keyboard = count === 500 ? await keyboardSmoke(window, manifest.output) : undefined
-      samples.push({ count, initial, pan: pan.camera, zoom: zoom.camera, lifecycle, cameraLayout, text, fonts, textLayout, selection, frameTitles, camera, minimap, scalingDispatch, keyboard, compositing, cameraGeometry, opaqueBorderCut })
+      samples.push({ count, initial, pan: pan.camera, zoom: zoom.camera, lifecycle, cameraLayout, text, fonts, textLayout, richText, selection, frameTitles, camera, minimap, scalingDispatch, keyboard, compositing, cameraGeometry, opaqueBorderCut })
       console.log(`${count} 元素与 ${initial.decodedImages} 张图片通过；真实滚轮平移/缩放通过。`)
       window.destroy(); window = undefined
     }

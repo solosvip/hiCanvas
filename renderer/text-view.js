@@ -2,33 +2,22 @@ import { createElement as h, useMemo, useRef } from 'react'
 import { textLayout, plainText } from './text.js'
 import { colorPaint, FRAME_TITLE_PAINT } from './palette.js'
 import { useValue } from '@tldraw/state-react'
-import { canvasFontStyle } from './font-families.js'
+import { TextLines } from './text-paint.js'
 import { measureFrameTitle } from './frame-title-measure.js'
 import { geoLabelLayout } from './geo-label.js'
-
-// Shape data supplies dimensions and font size. Each calculated line is kept
-// intact; the browser only paints glyphs, never chooses another line break.
-export function TextLines({ layout, font, align = 'start' }) {
-  return layout.lines.map((line, i) => h('div', { key: i, 'data-text-line': i, style: {
-    ...canvasFontStyle(font),
-    position: 'absolute', left: 0, top: i * layout.lineHeight, width: '100%', height: layout.lineHeight,
-    fontSize: layout.size, lineHeight: `${layout.lineHeight}px`, whiteSpace: 'pre', tabSize: 2,
-    textAlign: align === 'middle' ? 'center' : align, textSpacingTrim: 'space-all', textAutospace: 'no-autospace',
-  } }, line.runs.map((run, j) => h('span', { key: j, style: canvasFontStyle(font, run.weight, run.style) }, run.text))))
-}
 
 export function Text({ props }) {
   const layout = textLayout(props)
   return h('div', { 'data-shape-text': '', style: { width: layout.w, height: layout.h, color: colorPaint(props).text } },
     h('div', { style: { position: 'relative', width: layout.w / layout.scale, height: layout.h / layout.scale, transformOrigin: '0 0', transform: `scale(${layout.scale})` } },
-      h(TextLines, { layout, font: props.font, align: props.textAlign })))
+      h(TextLines, { lines: layout.lines, font: props.font })))
 }
 
 export function GeoLabel({ props }) {
   if (!plainText(props.richText).trim()) return null
   const layout = geoLabelLayout(props)
   if (!layout.lines.some(line => line.text.trim())) return null
-  return h('div', { 'data-shape-text': '', 'data-geo-label': '', style: { position: 'absolute', left: layout.x, top: layout.y, width: layout.w, height: layout.h, color: colorPaint({ color: props.labelColor || props.color }).text } }, h(TextLines, { layout, font: props.font, align: props.align }))
+  return h('div', { 'data-shape-text': '', 'data-geo-label': '', style: { position: 'absolute', left: layout.x, top: layout.y, width: layout.w, height: layout.h, color: colorPaint({ color: props.labelColor || props.color }).text } }, h(TextLines, { lines: layout.lines, font: props.font }))
 }
 
 export function FrameTitle({ text, width, camera }) {

@@ -6,10 +6,10 @@ import { noteLayout } from './note-layout.js'
 // Pure local-coordinate text placement, shared by painting and editing.
 // Title natural width is a host measurement (ADR0011), never saved geometry.
 export function getShapeTextLayout(shape, context, { zoom = 1, titleWidth } = {}) {
-  if (shape.type === 'geo') return geoLabelLayout(shape.props)
+  if (shape.type === 'geo') return { ...geoLabelLayout(shape.props), fit: true }
   if (shape.type === 'note') {
     const layout = noteLayout(shape.props)
-    return { ...layout, x: 16, y: layout.lines[0]?.top ?? 16, w: layout.paperWidth - 32, h: layout.lines.length * layout.lineHeight, font: shape.props.font, align: shape.props.align, autoSize: false }
+    return { ...layout, x: layout.padding, y: layout.textTop, w: layout.paperWidth - layout.padding * 2, h: layout.textHeight, font: shape.props.font, autoSize: false, fit: true }
   }
   if (shape.type === 'text') {
     const layout = textLayout(shape.props)

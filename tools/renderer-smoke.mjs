@@ -31,11 +31,12 @@ try {
     childClosed = new Promise(resolve => child.once('close', resolve))
     // Each merged gallery adds settled native captures (#139), and the full
     // geometry/color-response ABA checks add more (#104); a loaded machine pushed
-    // the run past 120 s. Keep every assertion, allow the complete run to finish.
+    // the run past 120 s, and the formatted text comparison (#262) adds about 20 s.
+    // Keep every assertion, allow the complete run to finish.
     let timedOut = false
-    const timer = setTimeout(() => { timedOut = true; child.kill('SIGKILL') }, 240000)
+    const timer = setTimeout(() => { timedOut = true; child.kill('SIGKILL') }, 300000)
     child.once('error', error => { clearTimeout(timer); reject(error) })
-    child.once('close', code => { clearTimeout(timer); timedOut ? reject(new Error('离屏验证超过 240 秒。')) : accept(code) })
+    child.once('close', code => { clearTimeout(timer); timedOut ? reject(new Error('离屏验证超过 300 秒。')) : accept(code) })
   })
   if (code !== 0) throw new Error(`离屏验证失败（${code}），详见 ${join(output, 'result.json')}。`)
   console.log(`结果、三档画板与两张图鉴截图：${output}`)

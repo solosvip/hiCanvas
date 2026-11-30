@@ -19,12 +19,21 @@ const values = Object.entries(numericTokens).map(([name, token]) => {
   return `export const ${name} = ${value}\n`
 }).join('')
 const js = '// 从 DESIGN.md 经同一次官方 CSS 导出生成；运行 npm run design:tokens 更新。\n' + values
-for (const [file, content] of [['tokens.css', css], ['tokens.js', js]]) {
-  const target = new URL(`../src/styles/${file}`, import.meta.url)
+// Exported pictures have no page stylesheet, and layout has no DOM: canvas text
+// reads the same tokens as plain data.
+const textTokens = { textHighlightColor: 'color-text-highlight', textLinkColor: 'color-text-link', textHighlightRadius: 'radius-text-highlight', textHeadingBefore: 'spacing-text-heading-before', textHeadingAfter: 'spacing-text-heading-after' }
+const text = '// 从 DESIGN.md 经同一次官方 CSS 导出生成；运行 npm run design:tokens 更新。\n' + Object.entries(textTokens).map(([name, token]) => {
+  const value = css.match(new RegExp(`--${token}:\\s*([^;]+);`))?.[1]
+  const valid = token.startsWith('color-') ? /^#[0-9a-f]{6}$/i.test(value) : /^[0-9.]+px$/.test(value) && Number.parseFloat(value) > 0
+  if (!valid) throw new Error(`画布文字令牌无效：${token}`)
+  return `export const ${name} = ${token.startsWith('color-') ? `'${value}'` : Number.parseFloat(value)}\n`
+}).join('')
+for (const [file, content] of [['src/styles/tokens.css', css], ['src/styles/tokens.js', js], ['renderer/text-tokens.js', text]]) {
+  const target = new URL(`../${file}`, import.meta.url)
   if (process.argv.includes('--check')) {
     if (readFileSync(target, 'utf8') !== content) throw new Error(`设计令牌 ${file} 与 DESIGN.md 不一致，请运行 npm run design:tokens。`)
   } else {
-    mkdirSync(new URL('../src/styles/', import.meta.url), { recursive: true })
+    mkdirSync(new URL('./', target), { recursive: true })
     writeFileSync(target, content)
   }
 }

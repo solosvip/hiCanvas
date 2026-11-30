@@ -183,7 +183,7 @@
 | E07 | 自动宽度/固定宽度 | 创建文本时点击或拖动；拖文本横边；编辑 → 自动大小 | 固定宽度时换行；自动大小动作恢复随内容增长 | `T/shapes/text/toolStates/Pointing.ts#Pointing`；`T/shapes/text/TextShapeUtil.tsx#TextShapeUtil(onResize)`；`U/context/actions.tsx#ActionsProvider(toggle-auto-size)` | 是（H1、H4、H6） |
 | E08 | 粗体 | 选中文字 → 浮动栏 B；Mod+B | 对选择或后续输入切换粗体 | `U/components/Toolbar/DefaultRichTextToolbarContent.tsx#DefaultRichTextToolbarContent(bold)`；`T/utils/text/richText.ts#tipTapDefaultExtensions` | 是（H1、H6） |
 | E09 | 斜体 | 选中文字 → 浮动栏斜体；Mod+I | 切换斜体 | `U/components/Toolbar/DefaultRichTextToolbarContent.tsx#DefaultRichTextToolbarContent(italic)`；`T/utils/text/richText.ts#tipTapDefaultExtensions` | 是（H1、H6） |
-| E10 | 行内代码 | 浮动栏 code；Mod+E | 切换行内代码；默认 Code 扩展排斥其他文字标记，不以粗体/高亮叠加作为验收预期 | `U/components/Toolbar/DefaultRichTextToolbarContent.tsx#DefaultRichTextToolbarContent(code)`；`T/utils/text/richText.ts#tipTapDefaultExtensions`；`node_modules/@tiptap/extension-code/src/code.ts#Code(excludes)` | 是（H1、H6） |
+| E10 | 行内代码 | 浮动栏 code；Mod+E | 切换行内代码；2026-11-29 实测旧版保留同一段文字上的粗体、斜体、高亮、删除线、下划线和链接，验收以叠加显示为准 | `U/components/Toolbar/DefaultRichTextToolbarContent.tsx#DefaultRichTextToolbarContent(code)`；`T/utils/text/richText.ts#tipTapDefaultExtensions`；`node_modules/@tiptap/extension-code/src/code.ts#Code(excludes)` | 是（H1、H6） |
 | E11 | 文字高亮 | 浮动栏高亮；Mod+Shift+H | 切换文字背景高亮 | `U/components/Toolbar/DefaultRichTextToolbarContent.tsx#DefaultRichTextToolbarContent(highlight)`；`T/utils/text/richText.ts#tipTapDefaultExtensions` | 是（H1、H6） |
 | E12 | 删除线 | Mod+Shift+S | 切换删除线；默认浮动栏没有删除线按钮 | `T/utils/text/richText.ts#tipTapDefaultExtensions`；`node_modules/@tiptap/extension-strike/src/strike.ts#Strike` | 是（H1） |
 | E13 | 下划线 | Mod+U（文字编辑时） | 切换下划线；不是默认浮动栏按钮，画布非编辑态的 Mod+U 是插入媒体 | `T/utils/text/richText.ts#tipTapDefaultExtensions`；`node_modules/@tiptap/starter-kit/src/starter-kit.ts#StarterKit`；`node_modules/@tiptap/extension-underline/src/underline.ts#Underline` | 是（H1） |
@@ -467,9 +467,45 @@ H27 的全部 locale：`id, ms, ca, cs, da, de, en, es, tl, fr, gl, hr, it, hu, 
 | B29、E04 | 画框标题使用单行input写name；箭头标签使用共享视图写richText，沿路径既有标签位置进入 | 同上；标题点中由宿主注入自然宽测量，守住祖先裁切和遮挡 |
 | D07–D11 | 四档字号、四类字体；普通文字水平对齐、几何标签水平和垂直对齐，其他目标禁用不适用选项；样式动作遵守祖先锁及隐藏 | `tools/text-editing.test.mjs`、`tools/renderer-text-editing.test.mjs`、原生文字守卫 |
 | E07 | T点击自动宽、长拖固定宽；自动大小动作；编辑内切换及输入一次撤销，空新文字不留历史，已有普通文字清空删除 | 同上；旧版700px长拖为独立正例，新版短拖沿用通用创建4px门槛，未把它当作旧版文字阈值 |
-| E08–E19（数据保留部分） | 进入、退出及实际改字保留完整MIT schema节点/标记/属性，不随每次预览重建视图 | 原生文字守卫；格式工具栏/精确富文本排版/链接/列表/编辑中粘贴归#150，画布文本粘贴归#136 |
+| E08–E19（数据保留部分） | 进入、退出及实际改字保留完整MIT schema节点/标记/属性，不随每次预览重建视图 | 原生文字守卫；排版与显示见 #262 一节，格式工具栏/链接编辑/列表操作/编辑中粘贴归#150，画布文本粘贴归#136 |
 
 旧版E21未在原生或显式Meta/Ctrl协议得到完成编辑正例，按清单提供Mod+Enter，留用户集中验证。字体沿用#103公开作者字体，其手写拟合差异仍按上文D08记录；新文字默认draw。编辑时浏览器断行，退出使用统一字宽；远端改文字或删除时保留草稿并停自动提交，远端只改其他字段携最新版本叠文字一次。正式冲突选择界面尚未接入。
+
+## 新编辑底座带格式文字的排版与显示（#262）
+
+粗体、斜体、行内代码、高亮、删除线、下划线、链接、六级标题、两种列表和从右往左的文字，由统一排版算出断行、宽高和每个字的位置；文字对象、几何标签、箭头标签和便签共用，画面、编辑中、导出的 SVG/PNG 都照这份结果画。格式命令、快捷键、浮动栏、链接编辑和粘贴归 #150。链接只有样子，不能点，导出里也不写出地址。
+
+旧版读数（2026-11-29／30，v0.0.106，合成画板、离屏、断外网，只读画面、公开记录和计算样式）：
+
+- 标题 1–6 级是正文字号的 2、1.5、1.17、1、0.83、0.67 倍，粗体，行高是自身字号的 1.35 倍；上边距 5、下边距 10，不随字号变，图形和箭头标签随缩放；相邻取大的，首尾计入高度。
+- 列表每层缩进（位数 + 2.25）× 数字宽，数字宽是字号的 0.68（手写体）或 0.6 倍；位数看这一层的项数（10 项 2 位、100 项 3 位），和起始编号无关，无序列表按 1 位。符号依次是实心圆、空心圆、方块，再深仍是方块；编号永远是等宽的阿拉伯数字，起始编号可以是负数。
+- 列表文字永远靠左。图形、便签和箭头的标签先收窄到自然宽度再整块对齐；有折行时占满可用宽度。
+- 行内代码换成等宽字体，没有底色和边距，能和其他格式叠加。高亮底色 rgb(253,221,0)、圆角 2，折行处不圆角。链接 rgb(49,130,237) 带下划线。标题里的粗体和标题同一个字形。
+- 每段按第一个有方向的字决定方向，记录里写明的方向优先；列表的符号永远在左。
+- 每行从 1/64 像素的整数倍处开始。
+
+和旧版的 309 个样例（四种字体、四档字号、两种缩放、换行、三种对齐、四类对象，共 1153 行）逐行比对：行数全部相同，另外三种字体的行首、行尾和上下位置差不超过 0.05 像素，例外见下。
+
+与旧版的有意差异：
+
+- **手写体里的行内代码不撑高行**：旧版一行 24 号字从 32.4 变成 33.4，每折一行多 1 像素；新版统一 1.35 倍行高。
+- **自动宽度的从右往左文字贴着外框右边**：旧版外框比文字宽 1–2 像素，文字跟着右移 1–2 像素。
+- **手写体的行尾最多差 0.5 像素**，48 号粗体标题「H1 Hag 中文 AV12」差 0.9：字体文件与旧版不同（见上文 D08）。
+- **引用块、代码块、分割线按普通段落显示**，排版结果的 `unsupported` 写明；旧版遇到这些记录整页崩溃。
+- **嵌入方向控制符（U+202A–202E、U+2066–2069）不解释**，文字照记录保留，`unsupported` 写明。
+- **标题后不自动补空段落**：旧版编辑后自动加，归 #150 核对。
+
+| 条目 | 新底座行为 | 永久回归入口 |
+| --- | --- | --- |
+| E08–E13、E18（显示） | 粗体、斜体、代码、高亮、删除线、下划线、链接任意叠加；高亮按段合并，折行和混排不露缝 | `tools/renderer-rich-text.test.mjs`、`tools/renderer-rich-paint.test.mjs` |
+| E14（显示） | 六级标题的字号、行高和边距 | `tools/renderer-rich-text.test.mjs` |
+| E15–E17（显示） | 两种列表的缩进、符号、编号、嵌套、折行和对齐 | 同上 |
+| E19（显示） | 双向算法、括号镜像、希伯来与阿拉伯文字宽度、方向与对齐 | `tools/renderer-text-bidi.test.mjs` |
+| 三处一致 | Node 与浏览器 472 组排版逐位相同；画面、真实编辑视图、SVG 导出 1180 例逐字比位置；六张截图比像素 | `tools/renderer-preview/rich-text-smoke.mjs`（`text-check.mjs` 与 `renderer:smoke` 都跑） |
+
+| AI 已自测及防止的问题 | 需用户验证（操作 → 期望） |
+| --- | --- |
+| 单元回归 44 条，56 处故意改坏全部变红。原生：3681 行、49560 个字母，画面与编辑视图左右差不超过 0.11 像素、上下不超过 1/64 像素，导出不超过 0.09 像素；导出的下划线、删除线、圆点和高亮与画面落在同一像素。 | 正式接入后：打开有标题、列表、代码、高亮、链接的画板 → 和旧版看起来一样；双击进入编辑、再退出 → 文字不跳动；导出 PNG → 和画面一样。希伯来、阿拉伯文字用系统字体，在别的 macOS 版本上看一眼宽度是否合适。 |
 
 ## 新编辑底座连接线覆盖（#134）
 
