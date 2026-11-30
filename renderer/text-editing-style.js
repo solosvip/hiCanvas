@@ -1,6 +1,15 @@
+import { HEADING_SCALE } from './text-runs.js'
+import { listIndent } from './text.js'
+
+const editor = '[data-canvas-text-editor]'
+const headings = [1, 2, 3, 4, 5, 6]
+const within = (...names) => names.map(name => `${editor} ${name}`).join(', ')
+
 // Shared token-only editor stylesheet. Kept as data so Node can import the
 // public renderer facade without a CSS loader or evaluating any DOM code.
-export const textEditingStyle = `[data-canvas-text-editor] {
+// Sizes and indents come from the layout itself, so a format looks the same
+// while it is edited, on the board and in exports.
+export const textEditingStyle = `${editor} {
   position: absolute;
   transform-origin: top left;
   pointer-events: auto;
@@ -16,18 +25,36 @@ export const textEditingStyle = `[data-canvas-text-editor] {
   overflow-wrap: break-word;
   text-spacing-trim: space-all;
   text-autospace: no-autospace;
+  tab-size: 2;
   box-sizing: border-box;
 }
-[data-canvas-text-editor] .tiptap { outline: none; min-width: inherit; }
-[data-canvas-text-editor] p, [data-canvas-text-editor] h1, [data-canvas-text-editor] h2,
-[data-canvas-text-editor] h3, [data-canvas-text-editor] h4,
-[data-canvas-text-editor] h5, [data-canvas-text-editor] h6 {
+${editor} .tiptap { outline: none; min-width: inherit; }
+${editor}[data-fit] { display: flex; }
+${editor}[data-fit] .tiptap::before { content: ''; position: absolute; inset: var(--spacing-none); z-index: -1; }
+${within('p', ...headings.map(level => `h${level}`), 'ul', 'ol')} {
   margin: var(--spacing-none);
   padding: var(--spacing-none);
 }
-[data-canvas-text-editor] strong { font-variation-settings: var(--canvas-text-bold-axes); }
-[data-canvas-text-editor] em { font-variation-settings: var(--canvas-text-italic-axes); }
-[data-canvas-text-editor] strong em, [data-canvas-text-editor] em strong { font-variation-settings: var(--canvas-text-bold-italic-axes); }
+${within(...headings.map(level => `h${level}`))} {
+  margin-block: var(--spacing-text-heading-before) var(--spacing-text-heading-after);
+  font-weight: 700;
+  font-variation-settings: var(--canvas-text-bold-axes);
+  line-height: 1.35;
+}
+${headings.map(level => `${editor} h${level} { font-size: ${HEADING_SCALE[level]}em; }`).join('\n')}
+${within('ul', 'ol', 'li')} { direction: ltr; text-align: left; }
+${within('ul', 'ol')} { padding-left: calc(var(--canvas-text-digit) * ${listIndent(1, 1)}); }
+${[2, 3, 4].map(digits => `${editor} ol:has(> li:nth-child(${10 ** (digits - 1)})) { padding-left: calc(var(--canvas-text-digit) * ${listIndent(digits, 1)}); }`).join('\n')}
+${editor} ul { list-style: disc outside; }
+${editor} :is(ul, ol) ul { list-style-type: circle; }
+${editor} :is(ul, ol) :is(ul, ol) ul { list-style-type: square; }
+${editor} ol { list-style: decimal outside; }
+${editor} strong { font-weight: 700; font-variation-settings: var(--canvas-text-bold-axes); }
+${editor} em { font-variation-settings: var(--canvas-text-italic-axes); }
+${editor} strong em, ${editor} em strong, ${headings.map(level => `${editor} h${level} em`).join(', ')} { font-variation-settings: var(--canvas-text-bold-italic-axes); }
+${editor} code { font-family: var(--canvas-text-code-family); font-size: inherit; font-variation-settings: normal; line-height: 0; }
+${editor} mark { color: inherit; background: var(--color-text-highlight) !important; border-radius: var(--radius-text-highlight); }
+${editor} a { color: var(--color-text-link); text-decoration: underline; }
 [data-shape-editing-text] > [data-shape-text],
 [data-shape-editing-text] > [data-frame-title-root],
 [data-shape-editing-text] [data-note-line],

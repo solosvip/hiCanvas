@@ -39,7 +39,7 @@ test('非空弧线标签保持修正前的实际布局和原记录', () => {
   // Read from the unchanged renderer before replacing its empty-label fallback.
   for (const [key, expected] of Object.entries({ x: 99.67, y: 22.475889030523888, w: 100.66, h: 27, size: 20, lineHeight: 27, scale: 1 })) assert.ok(Math.abs(layout[key] - expected) < 1e-9, key)
   assert.equal(layout.text, 'Alpha Beta')
-  assert.deepEqual(layout.lines, ['Alpha Beta'])
+  assert.deepEqual(layout.lines.map(line => line.text), ['Alpha Beta'])
   assert.equal(layout.align, 'middle')
   assert.equal(layout.autoSize, true)
   assert.deepEqual(shape, before)

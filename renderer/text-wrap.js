@@ -48,7 +48,7 @@ export function wrapText(text, maxWidth, measure) {
       const value = paragraph.slice(start, end)
       const hyphenated = end < paragraph.length && value.endsWith('\u00ad')
       const result = measure(start + offset, end + offset, hyphenated)
-      lines.push({ text: value, start: start + offset, end: end + offset, width: result.width, hyphenated })
+      lines.push({ text: value, start: start + offset, end: end + offset, width: result.width, hyphenated, wrapped: end < paragraph.length })
       start = end
     }
   }

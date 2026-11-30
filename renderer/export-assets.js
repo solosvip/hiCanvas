@@ -1,5 +1,5 @@
 import { canvasFontFaces } from './fonts/manifest.js'
-import { plainText } from './text.js'
+import { richTextRuns } from './text-runs.js'
 import { CANVAS_EXPORT_LIMITS, exportSize } from './export-bounds.js'
 
 // Check container-declared dimensions before handing bytes to an image decoder.
@@ -157,7 +157,13 @@ export function createExportAssets({ document: doc, signal, readAsset = readResp
       return load(source)
     },
     async fonts(shapes) {
-      const families = new Set(shapes.filter(s => ['text', 'geo', 'note', 'arrow'].includes(s.type) && plainText(s.props.richText).trim()).map(s => s.props.font || (s.type === 'note' ? 'draw' : 'sans')))
+      const families = new Set()
+      for (const { type, props } of shapes) if (['text', 'geo', 'note', 'arrow'].includes(type)) {
+        const { text, runs } = richTextRuns(props.richText)
+        if (!text.trim()) continue
+        families.add(props.font || (type === 'note' ? 'draw' : 'sans'))
+        if (runs.some(run => run.code)) families.add('mono')
+      }
       const rules = []
       for (const face of canvasFontFaces) if (families.has(face.key)) {
         const url = await load(face.url, true)

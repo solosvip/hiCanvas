@@ -39,7 +39,7 @@ export async function runFontProbe() {
     for (const font of ['draw', 'sans', 'serif', 'mono']) {
       const family = canvasFontFamily(font)
       const text = host.querySelector(`[data-shape-id="shape:font-${font}-text"] [style*="font-family"]`)
-      const arrow = host.querySelector(`[data-shape-id="shape:font-${font}-arrow"] [data-connection-label]`)
+      const arrow = host.querySelector(`[data-shape-id="shape:font-${font}-arrow"] [data-connection-label] tspan`)
       const note = host.querySelector(`[data-shape-id="shape:font-${font}-note"] [data-note-line]`)
       check(getComputedStyle(text).fontFamily === family && getComputedStyle(arrow).fontFamily === family && getComputedStyle(note).fontFamily === family, `${font}文字/箭头/便签未使用本地字体`)
       const range = document.createRange(); range.selectNodeContents(note)

@@ -15,6 +15,8 @@
   --color-shape-link-background: #f9fafb;
   --color-shape-link-ink: #2e2e2e;
   --color-shape-link-selected: #3182ed;
+  --color-text-highlight: #fddd00;
+  --color-text-link: #3182ed;
   --color-secondary: #596170;
   --color-tertiary: #0ea5e9;
   --color-neutral: #f7f5ef;
@@ -30,6 +32,7 @@
   --text-body-md: 14px;
   --text-label-md: 13px;
   --font-weight-label-md: 500;
+  --radius-text-highlight: 2px;
   --radius-xs: 4px;
   --radius-sm: 6px;
   --radius-md: 8px;
@@ -55,6 +58,8 @@
   --spacing-minimap-height: 88px;
   --spacing-minimap-breakpoint: 840px;
   --spacing-text-editor-min-width: 1px;
+  --spacing-text-heading-before: 5px;
+  --spacing-text-heading-after: 10px;
   --spacing-grid-dot-radius: 1px;
   --spacing-grid-dot-offset: 0.5px;
   --spacing-grid-l1-fade-start: 7px;

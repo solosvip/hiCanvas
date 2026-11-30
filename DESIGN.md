@@ -17,6 +17,8 @@ colors:
   shape-link-background: "#f9fafb"
   shape-link-ink: "#2e2e2e"
   shape-link-selected: "#3182ed"
+  text-highlight: "#fddd00"
+  text-link: "#3182ed"
   secondary: "#596170"
   tertiary: "#0ea5e9"
   neutral: "#f7f5ef"
@@ -56,6 +58,8 @@ spacing:
   minimap-height: 88px
   minimap-breakpoint: 840px
   text-editor-min-width: 1px
+  text-heading-before: 5px
+  text-heading-after: 10px
   grid-dot-radius: 1px
   grid-dot-offset: 0.5px
   grid-l1-fade-start: 7px
@@ -73,6 +77,7 @@ spacing:
   lg: 16px
   xl: 24px
 rounded:
+  text-highlight: 2px
   xs: 4px
   sm: 6px
   md: 8px
@@ -142,6 +147,8 @@ Cowart 与 tldraw 的既有组件是本轮沿用的上游界面。`src/styles/co
 画笔与荧光笔的合成编辑预览沿用既有工具按钮、焦点和禁用样式；当前工具用已有按下态标示。检测到触控笔后露出「退出手写笔模式」按钮，退出即隐藏；笔画颜色、粗细、压力与荧光叠色是画板文档数据，复用既有笔迹渲染，不新增应用界面令牌。
 
 画布文字编辑区沿用形状自身的字体、字号、颜色和对齐，透明背景、无额外边框；插入点及选区使用浏览器原生反馈，不增加另一套浮栏。普通正文、几何标签和箭头标签由同一个富文本视图承载；画框标题用单行输入框，保留既有固定屏幕字号和标题位置。编辑区最小宽度只用于让空文字能放置插入点，采用 text-editor-min-width。编辑时浏览器断行，退出后使用画板统一排版。
+
+带格式的画布文字沿用 2026-11-29 旧版实测：高亮用 text-highlight 底色和圆角，链接用 text-link 色加下划线，标题上下边距用 text-heading-before/after；这几个值由 generate-tokens 同时写进 renderer/text-tokens.js，画面、编辑区和导出共用。标题字号倍数、列表缩进和符号位置随字体与字号算出，属于排版规则，写在 renderer/text-runs.js 与 renderer/text.js，不作令牌。
 
 文字合成预览的字号、字体、适用对齐及自动大小控件复用创建工具栏的按钮和禁用状态；按钮显示当前值，点击顺序切换，不支持的对齐禁用，保存期间全部禁用，编辑区暂时只读，失败后恢复编辑。
 

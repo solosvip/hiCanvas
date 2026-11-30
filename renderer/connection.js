@@ -1,5 +1,5 @@
 import { createElement as h, useCallback, useId, useSyncExternalStore } from 'react'
-import { canvasFontStyle } from './font-families.js'
+import { svgLines } from './text-svg.js'
 import { connectionView } from './connection-view.js'
 import { colorPaint } from './palette.js'
 import { PATTERN_METRICS, dashLayout } from './geo-metrics.js'
@@ -25,7 +25,7 @@ export function Connection({ scene, shape }) {
   const geometry = useSyncExternalStore(subscribe, read, read)
   if (!geometry) return null
   const props = shape.props, { path, heads, label, bounds: b, width } = geometry
-  const paint = colorPaint(props), patterned = props.fill === 'pattern'
+  const paint = colorPaint(props), labelPaint = colorPaint({ color: props.labelColor }).text, patterned = props.fill === 'pattern'
   const fill = props.fill === 'none' ? 'none' : patterned ? `url(#${patternId})` : props.fill === 'lined-fill' ? paint.lined : paint[props.fill] || paint.solid
   const stroke = { stroke: paint.stroke, strokeWidth: width, strokeLinecap: 'round', strokeLinejoin: 'round' }
   // Dash geometry follows the shared renderer contract; draw's irregular stroke
@@ -43,6 +43,5 @@ export function Connection({ scene, shape }) {
         label ? h('rect', { x: label.bounds.x - gap, y: label.bounds.y - gap, width: label.bounds.w + gap * 2, height: label.bounds.h + gap * 2, rx: width, fill: 'black' }) : null)),
     h('path', { 'data-connection-body': '', d: path.d, fill: 'none', ...stroke, strokeDasharray: dash?.array.join(' '), strokeDashoffset: dash?.offset, mask: `url(#${maskId})` }),
     heads.map((head, i) => h('path', { key: i, 'data-connection-head': head.kind, d: head.d, fill: head.closed ? fill : 'none', ...stroke })),
-    label ? h('g', { 'data-connection-label': '', 'aria-label': label.text, fill: colorPaint({ color: props.labelColor }).text, fontFamily: label.font, fontSize: label.size, textAnchor: 'start' },
-      label.textLines.map((line, i) => h('text', { key: i, y: label.bounds.y + (i + .5) * label.lineHeight, dominantBaseline: 'central', style: { whiteSpace: 'pre', textSpacingTrim: 'space-all', textAutospace: 'no-autospace' } }, line.positionedRuns.map((run, j) => h('tspan', { key: j, x: label.center.x - line.width / 2 + run.left, style: canvasFontStyle(props.font || 'sans', run.weight, run.style) }, run.text))))) : null)
+    label ? h('g', { 'data-connection-label': '', 'aria-label': label.text, fill: labelPaint, textAnchor: 'start' }, svgLines(label.lines, label.font, labelPaint)) : null)
 }
