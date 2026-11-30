@@ -1,7 +1,7 @@
 import { matchesCanvasShortcut } from './shortcuts.js'
 
 const controls = new Set(['button', 'toolbar-button', 'menu-trigger', 'anchor'])
-const owners = new Set(['canvas', 'text-editing', 'form', 'menu', 'select', ...controls])
+const owners = new Set(['canvas', 'text-editing', 'text-tools', 'form', 'menu', 'select', ...controls])
 export function checkedInputContext(value = { owner: 'canvas' }) {
   if (!value || !owners.has(value.owner)) throw new Error('输入上下文需要已登记的焦点类别。')
   return Object.freeze({ owner: value.owner, isComposing: Boolean(value.isComposing), expanded: value.owner === 'menu-trigger' && Boolean(value.expanded), ownsArrows: Boolean(value.ownsArrows) })
@@ -12,6 +12,10 @@ export function checkedInputContext(value = { owner: 'canvas' }) {
 export function canvasOwnsFocus(context) {
   return Boolean(context) && !context.expanded && (context.owner === 'canvas' || controls.has(context.owner))
 }
+
+// The text view and its format bar: whatever has the focus there, the text is
+// still being edited.
+export const textOwnsFocus = context => ['text-editing', 'text-tools'].includes(context?.owner)
 
 // Hosts report focus/composition; this module owns routing, including future
 // #132 text editing. No host event or document record enters this state.

@@ -165,7 +165,9 @@ export async function showRichSheet(type, font) {
         const editor = createTextEditingView(host, store, {}); editors.push(editor)
         editor.update({ id: command.id, epoch: 1, kind: 'rich', content: richText }, { x: 0, y: 0, z: 1 })
       }
-      await settle(); document.activeElement?.blur(); getSelection().removeAllRanges(); await settle()
+      await settle(); document.activeElement?.blur(); getSelection().removeAllRanges()
+      // Text only: every one of these views would show its own format bar.
+      host.querySelectorAll('[data-text-toolbar]').forEach(bar => bar.remove()); await settle()
     },
     async export() {
       const { bytes, mime } = await renderCanvasExport(snapshot, { format: 'svg', document, host, bounds: { x: 0, y: 0, w: innerWidth, h: innerHeight }, scale: 1 }), url = URL.createObjectURL(new Blob([bytes], { type: mime }))

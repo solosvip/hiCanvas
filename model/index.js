@@ -3,6 +3,7 @@ import { createTLSchema } from '@tldraw/tlschema'
 export { getEmbedService, getEmbedServiceConstraints, resolveEmbedUrl, EMBED_SERVICES } from './embed-services.js'
 export { normalizeGistId, parseGistUrl } from './gist.js'
 export { normalizeHttpUrl, MAX_HTTP_URL_BYTES } from './http-url.js'
+export { normalizeTextLink, textLinkFromInput } from './text-link.js'
 export { cleanBookmarkText, normalizeBookmarkMetadata } from './bookmark-metadata.js'
 export { normalizeBookmarkMedia } from './bookmark-media.js'
 

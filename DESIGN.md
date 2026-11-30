@@ -19,6 +19,15 @@ colors:
   shape-link-selected: "#3182ed"
   text-highlight: "#fddd00"
   text-link: "#3182ed"
+  text-link-target: "#2f80ed40"
+  text-toolbar-surface: "#fcfcfc"
+  text-toolbar-ink: "#2e2e2e"
+  text-toolbar-tile: "#0000000b"
+  text-toolbar-placeholder: "#6e7477"
+  text-toolbar-disabled: "#b4b8ba"
+  text-toolbar-rim: "#ffffff"
+  text-toolbar-shadow-near: "#00000047"
+  text-toolbar-shadow-far: "#00000024"
   secondary: "#596170"
   tertiary: "#0ea5e9"
   neutral: "#f7f5ef"
@@ -60,6 +69,16 @@ spacing:
   text-editor-min-width: 1px
   text-heading-before: 5px
   text-heading-after: 10px
+  text-toolbar-button: 40px
+  text-toolbar-overlap: 4px
+  text-toolbar-icon: 16px
+  text-toolbar-icon-stroke: 1.5px
+  text-toolbar-link-input: 148px
+  text-toolbar-rim: 1px
+  text-toolbar-shadow-near-y: 1px
+  text-toolbar-shadow-near-blur: 2px
+  text-toolbar-shadow-far-y: 2px
+  text-toolbar-shadow-far-blur: 6px
   grid-dot-radius: 1px
   grid-dot-offset: 0.5px
   grid-l1-fade-start: 7px
@@ -78,6 +97,7 @@ spacing:
   xl: 24px
 rounded:
   text-highlight: 2px
+  text-toolbar: 9px
   xs: 4px
   sm: 6px
   md: 8px
@@ -146,7 +166,9 @@ Cowart 与 tldraw 的既有组件是本轮沿用的上游界面。`src/styles/co
 
 画笔与荧光笔的合成编辑预览沿用既有工具按钮、焦点和禁用样式；当前工具用已有按下态标示。检测到触控笔后露出「退出手写笔模式」按钮，退出即隐藏；笔画颜色、粗细、压力与荧光叠色是画板文档数据，复用既有笔迹渲染，不新增应用界面令牌。
 
-画布文字编辑区沿用形状自身的字体、字号、颜色和对齐，透明背景、无额外边框；插入点及选区使用浏览器原生反馈，不增加另一套浮栏。普通正文、几何标签和箭头标签由同一个富文本视图承载；画框标题用单行输入框，保留既有固定屏幕字号和标题位置。编辑区最小宽度只用于让空文字能放置插入点，采用 text-editor-min-width。编辑时浏览器断行，退出后使用画板统一排版。
+画布文字编辑区沿用形状自身的字体、字号、颜色和对齐，透明背景、无额外边框；插入点及选区使用浏览器原生反馈。普通正文、几何标签和箭头标签由同一个富文本视图承载；画框标题用单行输入框，保留既有固定屏幕字号和标题位置。编辑区最小宽度只用于让空文字能放置插入点，采用 text-editor-min-width。编辑时浏览器断行，退出后使用画板统一排版。
+
+编辑画布文字并选中字时，选区上方出现格式浮动栏，编辑画框标题时没有。外观沿用 2026-11-30 旧版实测：浅底、9px 圆角、两层投影加一圈内侧白边；六个 40px 按钮相互重叠 4px，整条 220×40；悬停与按下是按钮内缩 4px 的同一块浅灰。位置在选区上方 8px、左右居中，落在整像素上，离画布四边至少 16px；上方放不下就放到选区下方，不压住文字。链接面板接在浮动栏原位，地址框 148px，不能作链接的地址用 error 色。图标自己画在 16px 方格上、线宽 1.5px，直线落在四分之一像素处，两倍屏上边缘锐利。尺寸、颜色、投影、圆角都是 text-toolbar-* 令牌，间距复用 xs/sm/md/lg；填地址时被作用的文字用 text-link-target 标出。
 
 带格式的画布文字沿用 2026-11-29 旧版实测：高亮用 text-highlight 底色和圆角，链接用 text-link 色加下划线，标题上下边距用 text-heading-before/after；这几个值由 generate-tokens 同时写进 renderer/text-tokens.js，画面、编辑区和导出共用。标题字号倍数、列表缩进和符号位置随字体与字号算出，属于排版规则，写在 renderer/text-runs.js 与 renderer/text.js，不作令牌。
 

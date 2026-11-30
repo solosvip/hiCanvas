@@ -93,6 +93,11 @@ test('已有标签改字独立撤销，组字不误完成；标注失焦保存�
     await f.key('Enter', { metaKey: true, isComposing: true })
     assert.equal(f.interaction.state.get().textEditing.id, id); assert.equal(f.commits.length, 1)
     f.interaction.setInputContext({ owner: 'text-editing', isComposing: false })
+    // The format bar is part of the text: typing a link address does not end it.
+    await f.interaction.setInputContext({ owner: 'text-tools' })
+    assert.equal(f.interaction.state.get().textEditing.id, id); assert.equal(f.commits.length, 1)
+    for (const key of ['Escape', 'Enter', 'Delete', 'z']) await f.key(key, { metaKey: key === 'z' })
+    assert.equal(f.interaction.state.get().textEditing.id, id); assert.equal(f.commits.length, 1)
     await f.interaction.setInputContext({ owner: 'form' })
     assert.equal(f.interaction.state.get().textEditing, null)
     assert.equal(f.interaction.state.get().inputContext.owner, 'form')

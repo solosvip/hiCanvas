@@ -1,4 +1,5 @@
 import { CanvasEditError } from '../errors.js'
+import { textOwnsFocus } from './keyboard-input.js'
 
 const presets = Object.freeze([
   ['1:1', 512, 512], ['3:2', 768, 512], ['2:3', 512, 768],
@@ -27,7 +28,7 @@ export function createAiFrameSize({ session, read, targets, selection, change, r
   let active = null, pending = null, disposed = false
   function blocked(state) {
     if (session.state.get().isSubmitting) return 'submitting'
-    if (state.textEditing || state.inputContext.owner === 'text-editing') return 'text-editing'
+    if (state.textEditing || textOwnsFocus(state.inputContext)) return 'text-editing'
     if (state.croppingId) return 'cropping'
     if (state.imageAltEditing || state.interactingVideoId) return 'other-editing'
     if (state.mode !== 'idle' || session.state.get().isGestureActive) return 'pointer-gesture'

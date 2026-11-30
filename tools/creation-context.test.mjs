@@ -10,7 +10,7 @@ const creationState = f => {
   return { toolId, creation, camera, mode, selectedIds }
 }
 
-for (const owner of ['form', 'menu', 'text-editing']) test(`${owner} 拦住全部创建快捷键，返回画布后恢复`, async () => {
+for (const owner of ['form', 'menu', 'text-editing', 'text-tools']) test(`${owner} 拦住全部创建快捷键，返回画布后恢复`, async () => {
   const f = await creationFixture()
   try {
     f.interaction.setInputContext({ owner })

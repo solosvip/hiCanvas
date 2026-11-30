@@ -4,6 +4,7 @@ import { isEqual } from '@tldraw/utils'
 import { captureCreationParent } from './creation-parent.js'
 import { getShapeTextLayout } from '../../renderer/geometry.js'
 import { createNoteAuthor } from './note-author.js'
+import { textOwnsFocus } from './keyboard-input.js'
 import { checkedStyles, planStyles } from './style-actions.js'
 import { styledCreation, styleDefinitions, supportsStyle, styleValue } from './style-definitions.js'
 
@@ -55,7 +56,7 @@ export function createTextEditing(context) {
     session.preview(styledCreation({ type: 'create_shape', id, shapeType: 'text', ...parent.pose(point), props: { w: 1, autoSize: true } }, context.creationStyles('text')))
     return begin(id, true)
   }
-  function releaseContext() { if (read().inputContext.owner === 'text-editing') inputContext({ owner: 'canvas' }) }
+  function releaseContext() { if (textOwnsFocus(read().inputContext)) inputContext({ owner: 'canvas' }) }
   function update(content, selection = null) {
     if (!active) throw new CanvasEditError('没有进行中的文字编辑。')
     const previous = { content: active.content, selection: active.selection }

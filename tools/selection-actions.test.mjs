@@ -76,7 +76,7 @@ test('输入上下文门禁及程序调用拒绝：文字、指针、提交中�
   const f = await selectionFixture(undefined, { beforeCommit: () => new Promise(resolve => { release = resolve }) })
   try {
     await f.click(120, 120)
-    for (const owner of ['form', 'menu', 'text-editing']) {
+    for (const owner of ['form', 'menu', 'text-editing', 'text-tools']) {
       f.interaction.setInputContext({ owner }); key(f, 'Delete'); key(f, 'ArrowRight'); await key(f, 'ArrowRight', {}, 'up')
       assert.equal(f.commits.length, 0); assert.ok(f.session.store.has('shape:a'))
     }

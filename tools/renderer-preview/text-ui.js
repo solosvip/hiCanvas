@@ -1,4 +1,5 @@
-// Synthetic host controls for the public text actions. Formatting UI is #150.
+// Synthetic host controls for the public text actions. The format bar belongs to
+// the text view itself (renderer/text-toolbar.js).
 export function attachTextUi(toolbar, interaction, store, onError) {
   const doc = toolbar.ownerDocument, group = doc.createElement('span'), controls = new Map(), disposers = []
   group.dataset.textStyles = ''; group.setAttribute('role', 'group'); group.setAttribute('aria-label', '文字样式')

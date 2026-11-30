@@ -17,7 +17,7 @@ test('默认工具表只开放选择和手形，D/B/X/Shift+D均不切换工具'
   } finally { f.close() }
 })
 
-for (const owner of ['form', 'menu', 'text-editing']) test(`${owner}、IME和快捷键关闭时不切画笔，重启后D/B/X/Shift+D经公共输入入口选择工具`, async () => {
+for (const owner of ['form', 'menu', 'text-editing', 'text-tools']) test(`${owner}、IME和快捷键关闭时不切画笔，重启后D/B/X/Shift+D经公共输入入口选择工具`, async () => {
   const f = await drawFixture()
   try {
     f.interaction.setInputContext({ owner })
