@@ -1,10 +1,11 @@
 import {readFile} from 'node:fs/promises'
 import {createHash} from 'node:crypto'
 import {fileURLToPath} from 'node:url'
+import {resolve} from 'node:path'
 import {CHILD_ASSETS} from '../content-channel/index.js'
 
 const directory=new URL('../content-channel/',import.meta.url)
-const compiled=new Map()
+const compiled=new Map(),bundledFiles=new Set()
 let assets
 const bundles={
   'offline-slides.js':{format:'iife',files:['offline-slides.js','slides.js','content-policy.js','protocol.js']},
@@ -26,7 +27,8 @@ async function bundledAsset(name,source){
     // Source/dev only; esbuild is already a locked dependency. Builds are local
     // and deterministic: no network access, timestamps or absolute source paths.
     const {build}=await import('esbuild')
-    const result=await build({entryPoints:[fileURLToPath(new URL(name,directory))],bundle:true,external:config.external,write:false,platform:'browser',format:config.format||'esm',target:'es2022',minify:true,legalComments:'inline',logLevel:'silent'})
+    const result=await build({entryPoints:[fileURLToPath(new URL(name,directory))],bundle:true,external:config.external,write:false,platform:'browser',format:config.format||'esm',target:'es2022',minify:true,legalComments:'inline',metafile:true,logLevel:'silent'})
+    for(const path of Object.keys(result.metafile.inputs))bundledFiles.add(resolve(path))
     return Buffer.concat([Buffer.from('// hiCanvas '+label+' sha256:'+key+'\n'),result.outputFiles[0].contents])
   })())
   return compiled.get(key)
@@ -37,4 +39,11 @@ export function readChannelAssets(){
     const source=await readFile(new URL(name,directory))
     return [name,bundles[name]?await bundledAsset(name,source):source]
   })).catch(error=>{assets=undefined;throw error})
+}
+
+// Source files inside the generated assets; the desktop packer lists their
+// packages. Empty in the installed app, where nothing is generated.
+export async function channelBundleFiles(){
+  await readChannelAssets()
+  return [...bundledFiles]
 }

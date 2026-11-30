@@ -114,6 +114,10 @@ npm run desktop:pack
 
 产物为 `build/desktop/hiCanvas-darwin-arm64/hiCanvas.app` 与 `build/hiCanvas-版本号-mac-arm64.zip`。签名使用 `Developer ID Application: Feng Shu (5QS2RDW5AK)`；没有该证书时停止打包，不生成未签名交付物。本机试用包未做公证和自动更新。`npm run check` 包含桌面服务/MCP 代码的独立打包检查，实际 `.app` 的签名和启动需在 Mac 上验证；打包命令最后自动运行 `npm run desktop:smoke`，使用隔离资料、本机模拟生图接口和应用自带 MCP 冷启动服务，断言脱离源码运行、占位排版、断开后生成与画板恢复。
 
+应用菜单「第三方许可声明…」打开随包的声明：每个打进应用的软件包的名称、版本、许可、源码地址和许可原文，加上 `LICENSE`、`licenses/` 里的原文、包源码里带的版权声明，以及 Electron 和 Chromium 自己的许可。声明在打包时生成：`npm run build` 记下网页用到的文件（`build/bundled-web-files.json`），`npm run desktop:bundle` 加上桌面、服务、MCP 和内容脚本用到的文件，按锁定的版本写出 `build/third-party-licenses/`，打包时放进应用的 `Contents/Resources/third-party-licenses/`。
+
+许可核对表是 `tools/third-party-reviewed.json`，一个包一行，记许可和许可原文的指纹。新增依赖、许可变了、原文变了、缺原文、缺源码地址、MPL 的包没写这个版本的源码地址，`npm run check` 和打包都会报红，并给出核对后该登记的那一行；先读许可原文再登记。`text` 指明包里没有的原文，`declared` 记包里写法不标准的许可名，`source` 指明源码地址（`{version}` 换成版本号），`embeds` 列出已经编进这个包里的别的包。
+
 桌面版默认资料位置与源码版一致，也可在 `~/Library/Application Support/hiCanvas/connection.json` 保存连接；MCP 启动器读取同一份配置。文件只包含地址和目录，不放模型密钥：
 
 ```json

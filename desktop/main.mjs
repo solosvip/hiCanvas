@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
 import { createSkillSetup } from './skill-setup.mjs'
+import { createLicenseWindow } from './license-window.mjs'
 import { app, BrowserWindow, Menu, dialog, shell, ipcMain, clipboard } from 'electron'
 import { ensureService } from '../mcp/startup.mjs'
 import { loadConnection, connectionEnv, desktopConfigDir, parseDeepLink } from '../mcp/connection.mjs'
@@ -16,6 +17,7 @@ if (!locked) app.quit()
 let window
 let connection
 let skillSetup
+const showLicenses = createLicenseWindow({ BrowserWindow, directory: join(process.resourcesPath, 'third-party-licenses'), openExternal: url => shell.openExternal(url) })
 let quitting = false
 let pendingLink
 let opening = Promise.resolve()
@@ -33,7 +35,7 @@ app.on('second-instance', (_event, argv) => {
 })
 function installMenu() {
   Menu.setApplicationMenu(Menu.buildFromTemplate([
-    { label: 'hiCanvas', submenu: [{ label: '关于 hiCanvas', role: 'about' }, { label: 'AI 接入…', click: () => skillSetup.showConnection().catch(report) }, { type: 'separator' }, { label: '隐藏 hiCanvas', role: 'hide' }, { label: '隐藏其他应用', role: 'hideOthers' }, { label: '显示全部', role: 'unhide' }, { type: 'separator' }, { label: '退出 hiCanvas', role: 'quit' }] },
+    { label: 'hiCanvas', submenu: [{ label: '关于 hiCanvas', role: 'about' }, { label: 'AI 接入…', click: () => skillSetup.showConnection().catch(report) }, { label: '第三方许可声明…', click: () => showLicenses().catch(report) }, { type: 'separator' }, { label: '隐藏 hiCanvas', role: 'hide' }, { label: '隐藏其他应用', role: 'hideOthers' }, { label: '显示全部', role: 'unhide' }, { type: 'separator' }, { label: '退出 hiCanvas', role: 'quit' }] },
     { label: '编辑', submenu: [{ label: '撤销', role: 'undo' }, { label: '重做', role: 'redo' }, { type: 'separator' }, { label: '剪切', role: 'cut' }, { label: '复制', role: 'copy' }, { label: '粘贴', role: 'paste' }, { label: '全选', role: 'selectAll' }] },
     { label: '视图', submenu: [{ label: '重新加载画板', role: 'reload' }, { label: '实际大小', role: 'resetZoom' }, { label: '放大', role: 'zoomIn' }, { label: '缩小', role: 'zoomOut' }, { type: 'separator' }, { label: '进入全屏', role: 'togglefullscreen' }] },
     { label: '窗口', submenu: [{ label: '最小化', role: 'minimize' }, { label: '缩放', role: 'zoom' }, { label: '关闭窗口', role: 'close' }] }

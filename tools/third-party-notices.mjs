@@ -1,0 +1,148 @@
+import { createHash } from 'node:crypto'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
+import { mkdir, rm, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { bundledFiles, bundledPackages, packageDirectory } from './bundled-packages.mjs'
+
+export const NOTICES_DIRECTORY = 'third-party-licenses'
+// Electron ships these next to the app; the archive holds only the app, so the
+// packer copies them inside.
+export const RUNTIME_LICENSES = { electron: 'LICENSE.electron.txt', chromium: 'LICENSES.chromium.html' }
+const LICENSE_FILE = /^(?:licen[cs]e|copying|notice|unlicense)(?:[.-][^/]*)?$/i
+const read = path => readFileSync(path, 'utf8')
+const json = path => JSON.parse(read(path))
+const hash = text => createHash('sha256').update(text).digest('hex').slice(0, 16)
+const normalize = text => text.replace(/\r\n?/g, '\n').trim()
+
+export function sourceUrl(repository) {
+  const value = typeof repository === 'string' ? repository : repository?.url
+  if (!value) return null
+  if (/^[\w.-]+\/[\w.-]+$/.test(value)) return `https://github.com/${value}`
+  const url = value.replace(/^git\+/, '').replace(/^(?:ssh:\/\/)?git@([^/:]+)[/:]/, 'https://$1/').replace(/^git:/, 'https:').replace(/^http:/, 'https:').replace(/^github:/, 'https://github.com/').replace(/\.git(#.*)?$/, '')
+  return url.startsWith('https://') ? url : null
+}
+
+// One entry per bundled package directory, checked against the reviewed list.
+// problems is empty only when every license was read and matches the review.
+export function collectNotices(root, directories, reviewed) {
+  const lock = json(join(root, 'package-lock.json')).packages, problems = [], entries = []
+  // A Set keeps growing while it is walked: some packages carry others' code in
+  // their built files (embeds), which no bundler reports.
+  const pending = new Set(directories)
+  for (const directory of pending) {
+    const pkg = json(join(root, directory, 'package.json')), locked = lock[directory], known = reviewed[pkg.name]
+    const id = `${pkg.name} ${pkg.version}`
+    for (const name of known?.embeds || []) pending.add(`node_modules/${name}`)
+    if (locked?.version !== pkg.version) problems.push(`${id}：安装的版本和 package-lock.json 锁定的 ${locked?.version || '（没有）'} 不一致。`)
+    const files = readdirSync(join(root, directory)).filter(name => LICENSE_FILE.test(name)).sort()
+    const texts = files.map(name => normalize(read(join(root, directory, name))))
+    // Some packages ship no text, or only a link to it.
+    if (known?.text) texts.push(normalize(read(join(root, known.text))))
+    const declared = (typeof pkg.license === 'string' ? pkg.license : pkg.license?.type) || null, license = known?.license || declared
+    const fingerprint = hash(texts.join('\n\n'))
+    if (!texts.length) problems.push(`${id}：包里没有许可原文，需要在核对表用 text 指明原文位置。`)
+    else if (!known) problems.push(`${id}：许可还没核对过。核对后登记：${JSON.stringify(pkg.name)}: ${JSON.stringify({ license: declared, hash: fingerprint })}`)
+    else if ((known.declared ?? known.license) !== (declared ?? known.license)) problems.push(`${id}：声明的许可 ${declared} 和核对过的 ${known.declared ?? known.license} 不同。`)
+    else if (known.hash !== fingerprint) problems.push(`${id}：许可原文和核对时不同，重新核对后把 hash 改为 ${fingerprint}。`)
+    const source = known?.source?.replaceAll('{version}', pkg.version) || sourceUrl(pkg.repository) || sourceUrl(pkg.homepage)
+    if (!source) problems.push(`${id}：找不到源码地址，需要在核对表用 source 指明。`)
+    // MPL asks for the source of exactly this version, not just the project page.
+    if (/MPL/i.test(license || '') && !source?.includes(pkg.version)) problems.push(`${id}：${license} 要求写明这个版本的源码地址。`)
+    entries.push({ name: pkg.name, version: pkg.version, license, source, archive: locked?.resolved || null, texts })
+  }
+  const order = (a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : a.version < b.version ? -1 : a.version > b.version ? 1 : 0
+  const unique = new Map(entries.sort(order).map(entry => [`${entry.name}@${entry.version}`, entry]))
+  return { entries: [...unique.values()], problems }
+}
+
+// Packages also carry other people's code with a notice in the source, which
+// minifying drops. Every such comment in a bundled file is kept once.
+export function sourceNotices(root, files) {
+  const notices = new Map()
+  for (const file of bundledFiles(root, files)) {
+    if (!/\.(?:[cm]?[jt]sx?|css)$/.test(file)) continue
+    const source = normalize(read(join(root, file))), name = json(join(root, packageDirectory(root, file), 'package.json')).name
+    for (const [block] of source.matchAll(/\/\*[\s\S]*?\*\/|(?:^[ \t]*\/\/.*\n?)+/gm)) {
+      if (!/copyright:?\s*(?:\(c\)|©|\d{4})|@license|licensed under|license:/i.test(block)) continue
+      const text = normalize(block.replace(/^[ \t]*\/?\*+!?\/?|^[ \t]*\/\/|\*+\/$/gm, '').replace(/^ /gm, ''))
+      if (!notices.has(text)) notices.set(text, new Set())
+      notices.get(text).add(name)
+    }
+  }
+  return [...notices].map(([text, names]) => ({ text, names: [...names].sort() })).sort((a, b) => a.names[0] < b.names[0] ? -1 : a.names[0] > b.names[0] ? 1 : a.text < b.text ? -1 : 1)
+}
+
+const escape = text => String(text).replace(/[&<>"]/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[char])
+const link = url => url ? `<a href="${escape(url)}">${escape(url)}</a>` : ''
+
+export function renderNotices({ version, entries, license, originals, notices, tokens }) {
+  const texts = new Map()
+  for (const entry of entries) {
+    const text = entry.texts.join('\n\n')
+    if (!texts.has(text)) texts.set(text, [])
+    texts.get(text).push(entry)
+  }
+  const anchors = new Map([...texts.keys()].map((text, index) => [text, `license-${index + 1}`]))
+  const rows = entries.map(entry => `<tr><td>${escape(entry.name)}</td><td>${escape(entry.version)}</td><td><a href="#${anchors.get(entry.texts.join('\n\n'))}">${escape(entry.license)}</a></td><td>${link(entry.source)}${entry.archive ? `<br>此版本：${link(entry.archive)}` : ''}</td></tr>`)
+  return `<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>hiCanvas 第三方许可声明</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<style>
+${tokens}
+body{margin:0 auto;padding:var(--spacing-xl);max-width:min(100%,70rem);box-sizing:border-box;background:var(--color-surface);color:var(--color-on-surface);font:var(--text-body-md)/1.6 var(--font-body-md)}
+table{width:100%;border-collapse:collapse}
+th,td{padding:var(--spacing-sm);border:thin solid var(--color-outline);text-align:left;vertical-align:top;overflow-wrap:anywhere}
+td:nth-child(-n+2){white-space:nowrap}
+pre{padding:var(--spacing-md);border:thin solid var(--color-outline);border-radius:var(--radius-md);white-space:pre-wrap;overflow-wrap:anywhere;font-size:var(--text-label-md)}
+a{color:inherit}
+</style></head><body>
+<h1>第三方许可声明</h1>
+<p>hiCanvas ${escape(version)} 随附以下第三方软件。每一项都列出版本、许可和源码地址，许可原文在页面下方。</p>
+<h2>运行环境</h2>
+<ul><li><a href="${RUNTIME_LICENSES.electron}">Electron 许可</a></li><li><a href="${RUNTIME_LICENSES.chromium}">Chromium 及其组件的许可</a></li></ul>
+<h2>软件包</h2>
+<table><thead><tr><th>名称</th><th>版本</th><th>许可</th><th>源码地址</th></tr></thead><tbody>
+${rows.join('\n')}
+</tbody></table>
+<h2>hiCanvas 自身与上游 Cowart</h2>
+<pre>${escape(license)}</pre>
+<h2>字体与其他原文</h2>
+${originals.map(({ name, text }) => `<h3>${escape(name)}</h3>\n<pre>${escape(text)}</pre>`).join('\n')}
+<h2>源码里的声明</h2>
+${notices.map(({ names, text }) => `<h3>${escape(names.join('、'))}</h3>\n<pre>${escape(text)}</pre>`).join('\n')}
+<h2>软件包的许可原文</h2>
+${[...texts].map(([text, owners]) => `<p id="${anchors.get(text)}">${owners.map(owner => escape(`${owner.name} ${owner.version}`)).join('、')}</p>\n<pre>${escape(text)}</pre>`).join('\n')}
+</body></html>
+`
+}
+
+export async function writeNotices(root, files, out) {
+  const { entries, problems } = collectNotices(root, bundledPackages(root, files), json(join(root, 'tools/third-party-reviewed.json')))
+  if (problems.length) throw new Error(`第三方许可没有核对完：\n${problems.map(line => `- ${line}`).join('\n')}`)
+  const originals = readdirSync(join(root, 'licenses')).sort().map(name => ({ name, text: normalize(read(join(root, 'licenses', name))) }))
+  const { version } = json(join(root, 'package.json'))
+  await rm(out, { recursive: true, force: true })
+  await mkdir(out, { recursive: true })
+  await writeFile(join(out, 'packages.json'), JSON.stringify(entries.map(({ texts, ...entry }) => entry), null, 2) + '\n')
+  await writeFile(join(out, 'index.html'), renderNotices({ version, entries, license: normalize(read(join(root, 'LICENSE'))), originals, notices: sourceNotices(root, files), tokens: read(join(root, 'src/styles/tokens.css')) }))
+  return entries
+}
+
+// Reads the finished directory, not the generator's memory: what is missing here
+// is missing for the person who installs the app.
+export function checkNotices(root, directory, { runtime = false } = {}) {
+  const problems = [], page = join(directory, 'index.html'), list = join(directory, 'packages.json')
+  if (!existsSync(page) || !existsSync(list)) return ['缺少第三方许可声明。']
+  const html = read(page), lock = json(join(root, 'package-lock.json')).packages, entries = json(list)
+  const { version } = json(join(root, 'package.json'))
+  if (!html.includes(`hiCanvas ${version} `)) problems.push(`声明不是 ${version} 版的。`)
+  if (!entries.length) problems.push('依赖清单是空的。')
+  const locked = new Set(Object.entries(lock).filter(([path]) => path).map(([path, entry]) => `${path.split('node_modules/').at(-1)}@${entry.version}`))
+  for (const entry of entries) {
+    if (!locked.has(`${entry.name}@${entry.version}`)) problems.push(`${entry.name} ${entry.version} 不是锁定的版本。`)
+    if (!html.includes(`<td>${escape(entry.name)}</td><td>${escape(entry.version)}</td>`)) problems.push(`声明里没有 ${entry.name} ${entry.version}。`)
+  }
+  for (const name of ['LICENSE', ...readdirSync(join(root, 'licenses')).map(file => `licenses/${file}`)]) if (!html.includes(escape(normalize(read(join(root, name)))))) problems.push(`声明里缺少 ${name} 的原文。`)
+  if (runtime) for (const file of Object.values(RUNTIME_LICENSES)) if (!existsSync(join(directory, file)) || !read(join(directory, file)).trim()) problems.push(`缺少运行环境的许可文件 ${file}。`)
+  return problems
+}
