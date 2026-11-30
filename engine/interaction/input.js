@@ -2,15 +2,18 @@
 // CSS screen coordinates relative to the canvas host; never raw host events.
 // pointer_*: point, pointerId, pointerType, pressure, button, buttons, modifiers.
 // key_*: key, code, repeat, modifiers. wheel: point, delta in CSS pixels, modifiers.
+// pointer_leave: the pointer is no longer over the board (it left, or is over some
+// interface on it); nothing is hovered until it moves over the board again. Never
+// sent for a captured pointer. It carries no position.
 // clickCount is editor-derived after normalization (click-count.js); hosts do not supply it.
 // double_click is only for the minimap widget: the host forwards the native dblclick there
 // so the OS double-click speed applies. Canvas tools must use clickCount instead.
-const types = new Set(['pointer_down', 'pointer_move', 'pointer_up', 'pointer_cancel', 'key_down', 'key_up', 'wheel', 'frame', 'double_click'])
+const types = new Set(['pointer_down', 'pointer_move', 'pointer_up', 'pointer_cancel', 'pointer_leave', 'key_down', 'key_up', 'wheel', 'frame', 'double_click'])
 export function normalizeInput(input) {
   if (!input || !types.has(input.type)) throw new Error('未知画布输入。')
   if (!Number.isFinite(input.time) || input.time < 0) throw new Error('输入时间需要非负有限毫秒。')
   const result = { type: input.type, time: input.time }
-  if (input.type === 'frame') return result
+  if (input.type === 'frame' || input.type === 'pointer_leave') return result
   if (input.target !== undefined && !['canvas', 'minimap'].includes(input.target)) throw new Error('未知画布输入目标。')
   result.target = input.target || 'canvas'
   if (input.canvasPoint) {

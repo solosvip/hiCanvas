@@ -13,9 +13,9 @@ export function describeSelection(selection, ids, rotation) {
   if (!frame) return null
   const transformable = frame.w > 0 && frame.h > 0
   const handles = []
-  const capability = selection.capability(ids)
+  const capability = selection.capability(ids), canRotate = selection.canRotate(ids)
   if (transformable && capability.canScale && !capability.hideResizeHandles) for (const [id, [x, y]] of Object.entries(resizeHandles)) handles.push({ id, kind: 'resize', x: x * frame.w, y: y * frame.h, corner: x !== .5 && y !== .5 })
-  for (const [id, [x, y]] of Object.entries(resizeHandles)) if (selection.canRotate(ids) && x !== .5 && y !== .5) handles.push({ id, kind: 'rotate', x: x * frame.w, y: y * frame.h, directionX: x === 0 ? -1 : 1, directionY: y === 0 ? -1 : 1 })
+  for (const [id, [x, y]] of Object.entries(resizeHandles)) if (canRotate && x !== .5 && y !== .5) handles.push({ id, kind: 'rotate', x: x * frame.w, y: y * frame.h, directionX: x === 0 ? -1 : 1, directionY: y === 0 ? -1 : 1 })
   return { kind: 'selection', id: ids.join(','), bounds: { x: frame.x, y: frame.y, w: frame.w, h: frame.h }, rotation: frame.rotation, handles }
 }
 

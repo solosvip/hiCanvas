@@ -15,7 +15,7 @@ export function createCameraPan({ read, change, motion, cancelTool, navigate, re
     if (input.type === 'pointer_down' && !drag && [0, 1].includes(input.button)) {
       motion.stop()
       drag = { id: input.pointerId, start: input.point, camera: read().camera, previous: input.point, time: input.time, velocity: { x: 0, y: 0 }, moved: false }
-      change({ mode: 'panning', hoveredId: null }); return true
+      change({ mode: 'panning' }); return true
     }
     if (!drag || input.pointerId !== drag.id) return false
     if (input.type === 'pointer_cancel') { cancel(); return true }

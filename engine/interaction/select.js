@@ -40,7 +40,7 @@ export function createSelectionTool(context) {
     let selectedIds = before
     if (hit && !before.includes(hit)) selectedIds = input.shiftKey ? [...before, hit] : [hit]
     if (!hit && !input.shiftKey) selectedIds = []
-    change({ mode: 'pointing', focusedGroupId: picked.focusedGroupId, selectedIds, hoveredId: hit, lastError: null })
+    change({ mode: 'pointing', focusedGroupId: picked.focusedGroupId, selectedIds, hoveredId: input.pointerType === 'touch' ? null : hit, lastError: null })
     // Keep local origins for ordinary drags and page origins across containers.
     const selected = new Set(selectedIds)
     gesture.starts = selectedIds.filter(id => {
@@ -52,11 +52,16 @@ export function createSelectionTool(context) {
     gesture.selectedIds = [...selectedIds]
     gesture.restoreDuplicate = context.duplicates.checkpoint()
   }
+  // A finger rests on nothing: touch input never hovers.
+  function hoverAt(input, state, overlay) {
+    const point = screenToCanvas(input.point, state.camera), handle = hitSelectionHandle(overlay, point, state.camera.z, handleMetrics)
+    return { handle, hoveredId: handle || input.pointerType === 'touch' ? null : targets.hitTest(point, 4 / state.camera.z, state.focusedGroupId) }
+  }
   function move(input) {
     const state = read(), point = screenToCanvas(input.point, state.camera)
     if (!gesture) {
-      const overlay = state.overlays.find(o => o.kind === 'selection'), handle = hitSelectionHandle(overlay, point, state.camera.z, handleMetrics)
-      change({ hoveredId: handle ? null : targets.hitTest(point, 4 / state.camera.z, state.focusedGroupId), handleCursor: selectionHandleCursor(handle, overlay?.rotation || 0) || (!handle && context.textLinks.at(input.point) ? 'pointer' : null) }); return
+      const overlay = state.overlays.find(o => o.kind === 'selection'), { handle, hoveredId } = hoverAt(input, state, overlay)
+      change({ hoveredId, handleCursor: selectionHandleCursor(handle, overlay?.rotation || 0) || (!handle && context.textLinks.at(input.point) ? 'pointer' : null) }); return
     }
     if (input.pointerId !== gesture.pointerId) return
     if (gesture.kind === 'pointing' && Math.hypot(input.point.x - gesture.startScreen.x, input.point.y - gesture.startScreen.y) <= threshold) return
@@ -141,7 +146,7 @@ export function createSelectionTool(context) {
       if (hit) change({ selectedIds: [hit] })
     }
   }
-  return { cancel, refreshSnapping() { if(handles.active)handles.refreshSnapping();else if(gesture?.kind==='dragging')move(gesture.lastInput) }, get needsFrame() { return Boolean(gesture?.stroke?.needsFrame) }, frame(time) { if (gesture?.stroke) { const scribble = gesture.stroke.age(time); change({ scribble, needsFrame: gesture.stroke.needsFrame }) } }, dispatch(input) {
+  return { cancel, get handlePressed() { return Boolean(handles.active) }, hoverAt, refreshSnapping() { if(handles.active)handles.refreshSnapping();else if(gesture?.kind==='dragging')move(gesture.lastInput) }, get needsFrame() { return Boolean(gesture?.stroke?.needsFrame) }, frame(time) { if (gesture?.stroke) { const scribble = gesture.stroke.age(time); change({ scribble, needsFrame: gesture.stroke.needsFrame }) } }, dispatch(input) {
     if (handles.active) return handles.dispatch(input)
     if (gesture?.lastInput && matchesCanvasShortcut('selection-modifiers', input)) return move({ ...gesture.lastInput, ...input, type: 'pointer_move', point: gesture.lastInput.point, pointerId: gesture.pointerId })
     if (input.type === 'pointer_down') return down(input)

@@ -2,6 +2,7 @@ import './test-sandbox.mjs'
 import './renderer-test-fonts.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { createSelectionFrame } from '../engine/interaction/selection-frame.js'
 import { createCanvasSnapshot } from '../model/index.js'
 import { createEditorSession, createCanvasInteraction, executeCanvasCommands, getShapeScalingCapabilities } from '../engine/index.js'
 // Independently convert an observed selection box into native input points.
@@ -146,7 +147,8 @@ test('单个、多选、组及框内的旋转逐帧吸附15度，一次保存且
       const end = angle => ({ x: center.x + (from.x - center.x) * Math.cos(angle) - (from.y - center.y) * Math.sin(angle), y: center.y + (from.x - center.x) * Math.sin(angle) + (from.y - center.y) * Math.cos(angle) })
       const middle = end(Math.PI / 12), to = end(Math.PI / 6)
       f.pointer('down', from.x, from.y); f.pointer('move', middle.x, middle.y, { shiftKey: true })
-      closeTo(selection(f).rotation, initialAngle + Math.PI / 12)
+      closeTo(f.interaction.state.get().selectionRotation, initialAngle + Math.PI / 12)
+      assert.equal(selection(f), undefined, '旋转中不画选择框')
       await f.pointer('up', to.x, to.y, { shiftKey: true })
       const rotated = f.session.store.get(kind === 'group' ? 'shape:g' : 'shape:a')
       closeTo(rotated.rotation, Math.PI / 6)
@@ -299,4 +301,10 @@ test('局部零高度但页面外框非零的旋转箭头仍可使用现有旋�
     closeTo(shape(f).rotation, Math.PI / 4 + Math.PI / 6)
     assert.equal(f.commits.length, 1)
   } finally { f.close() }
+})
+
+test('选择里有祖先的不算：隔一层、隔几层都不算，同级的都算', () => {
+  const record = (id, parentId, more) => ({ id, typeName: 'shape', type: 'frame', parentId, index: 'a1', x: 0, y: 0, rotation: 0, props: { w: 10, h: 10, name: '' }, ...more }), page = { id: 'page:page', typeName: 'page' }
+  const frame = createSelectionFrame([page, record('shape:a', 'page:page'), record('shape:b', 'shape:a'), record('shape:c', 'shape:b'), record('shape:d', 'shape:a')], null)
+  assert.deepEqual(frame.roots(['shape:c', 'shape:a']), ['shape:a']); assert.deepEqual(frame.roots(['shape:b', 'shape:a']), ['shape:a']); assert.deepEqual(frame.roots(['shape:c', 'shape:d']), ['shape:c', 'shape:d']); assert.deepEqual(frame.roots(['shape:none', 'shape:c']), ['shape:none', 'shape:c'])
 })

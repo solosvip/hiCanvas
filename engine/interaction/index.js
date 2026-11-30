@@ -4,7 +4,8 @@ import { checkedCamera, createSpatialIndex, screenToCanvas } from '../../rendere
 import { normalizeInput } from './input.js'
 import { createSelectionTool } from './select.js'
 import { createSelectionFrame } from './selection-frame.js'
-import { describeSelection, checkedHandleMetrics } from './selection-handles.js'
+import { checkedHandleMetrics } from './selection-handles.js'
+import { createSelectionChrome, selectionChrome } from './selection-chrome.js'
 import { createSelectionTargets } from './targets.js'
 import { createSelectionNavigation } from './selection-navigation.js'
 import { createSelectionShortcuts } from './selection-shortcuts.js'
@@ -51,6 +52,10 @@ import { createShapeLinkEditing } from './shape-links.js'
 import { createBookmarkEditing } from './bookmarks.js'
 import { createFlatten } from './flatten.js'
 
+const same = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b)
+const sameList = (a, b) => a.length === b.length && a.every((item, i) => same(item, b[i]))
+const seal = overlay => Object.freeze({ ...overlay, bounds: Object.freeze({ ...overlay.bounds }), ...(overlay.handles && { handles: Object.freeze(overlay.handles.map(h => Object.freeze(h))) }) })
+
 // Input contract: every event has time (monotonic host milliseconds) and modifier
 // booleans. Pointer events carry CSS host-relative point, pointerId/type, pressure,
 // button/buttons; key events carry key/code/repeat/isComposing and optional IME
@@ -71,9 +76,13 @@ export function createCanvasInteraction({ session, camera, pageId, toolIds = ['s
   const initial = session.store.allRecords(), activePage = pageId || initial.find(r => r.typeName === 'page')?.id
   const index = createSpatialIndex(initial, activePage), targets = createSelectionTargets(index, activePage, initial)
   const duplicates = createDuplicateMemory(index)
-  const content = createCameraContent(initial, index, activePage), selection = createSelectionFrame(initial, index)
+  const content = createCameraContent(initial, index, activePage), selection = createSelectionFrame(initial, index), chromes = createSelectionChrome({ index, selection })
   const state = atom('canvas interaction', Object.freeze({ toolId: toolIds[0], focusedGroupId: activePage, isWrapMode: false, isPenMode: false, selectedIds: Object.freeze([]), selectionRotation: null, hoveredId: null, handleCursor: null, marquee: null, scribble: null, textEditing: null, interactingVideoId: null, interactingEmbedId: null, videoPlayback: Object.freeze({}), camera: Object.freeze(checkedCamera(camera)), mode: 'idle', viewport: checkedViewport(viewport), contentOffscreen: false, edgeScrolling: Boolean(edgeScrolling), needsFrame: false, temporaryTool: null, inputContext: checkedInputContext(inputContext), shortcutsEnabled: Boolean(shortcutsEnabled), overlays: Object.freeze([]), lastError: null, lastNotice: null }))
   let disposed = false, tool, laserTool, switchingTool = false, navigation, minimap, keyboard, cropTool, connectionEditing, noteEditing, videoInput, imageAlt, embeds, bookmarks, aiFrameSize, selectionKeys, actions, snaps, clipboard, flatten, lastTime = -Infinity
+  // revision counts document changes; checked is the last one the selection was
+  // filtered at. pointer is the last pointer input over the board, hovered
+  // what the object under it was last looked up with.
+  let revision = 0, checked = -1, pointer = null, hovered = null
   function read() { return state.get() }
   function change(patch = {}) {
     if (disposed) return
@@ -86,17 +95,26 @@ export function createCanvasInteraction({ session, camera, pageId, toolIds = ['s
     next.laserTrails = Object.freeze((next.laserTrails || []).map(s => Object.freeze({ ...s, points: Object.freeze(s.points.map(p => Object.freeze({ ...p }))), bounds: Object.freeze({ ...s.bounds }) })))
     if (snaps) next.snappingPreferences = snaps.preferences()
     next.focusedGroupId = targets.validScope(next.focusedGroupId)
-    next.selectedIds = Object.freeze([...next.selectedIds].filter(id => targets.isSelectable(id)))
+    // The same list while it holds the same ids: thousands of them are neither
+    // filtered nor compared again on every step of the pointer or the camera.
+    if (next.selectedIds !== previous.selectedIds || revision !== checked) {
+      const ids = [...next.selectedIds].filter(id => targets.isSelectable(id))
+      next.selectedIds = sameList(ids, previous.selectedIds) ? previous.selectedIds : Object.freeze(ids)
+      checked = revision
+    }
     flatten?.sync(next)
     next.aiFrameSizeEditing = aiFrameSize?.sync(next) || null
     duplicates.selectionChanged(next.selectedIds)
-    if (JSON.stringify(next.selectedIds) !== JSON.stringify(previous.selectedIds) && !Object.hasOwn(patch, 'selectionRotation')) next.selectionRotation = null
+    if (next.selectedIds !== previous.selectedIds && !Object.hasOwn(patch, 'selectionRotation')) next.selectionRotation = null
     if (next.hoveredId && !targets.isSelectable(next.hoveredId)) next.hoveredId = null
     if (next.interactingVideoId && (next.toolId !== 'select' || !next.selectedIds.includes(next.interactingVideoId) || !targets.isSelectable(next.interactingVideoId) || session.store.get(next.interactingVideoId)?.type !== 'video')) next.interactingVideoId = null
     next.interactingEmbedId = embeds?.sync(next, patch) || null
     if (next.interactingEmbedId) next.interactingVideoId = null
     if (next.imageAltEditing && (next.toolId !== 'select' || next.selectedIds.length !== 1 || next.selectedIds[0] !== next.imageAltEditing.id || !targets.isSelectable(next.imageAltEditing.id))) next.imageAltEditing = null
-    next.camera = Object.freeze(checkedCamera(next.camera))
+    if (next.camera !== previous.camera) {
+      const { x, y, z } = previous.camera, camera = checkedCamera(next.camera)
+      next.camera = camera.x === x && camera.y === y && camera.z === z ? previous.camera : Object.freeze(camera)
+    }
     next.contentOffscreen = content.offscreen(next.camera, next.viewport)
     next.minimap = minimap?.describe(next) || null
     next.needsFrame = Boolean(next.needsFrame || tool?.needsFrame || laserTool?.needsFrame || connectionEditing?.needsFrame)
@@ -104,8 +122,14 @@ export function createCanvasInteraction({ session, camera, pageId, toolIds = ['s
     next.marquee = next.marquee && Object.freeze({ ...next.marquee })
     if (next.croppingId && !targets.isSelectable(next.croppingId)) { next.croppingId = null; next.mode = 'idle'; next.handleCursor = null }
     next.cropZoom = next.croppingId ? cropTool?.zoom(next.croppingId) || 0 : 0
-    const selected = next.textEditing ? null : next.croppingId ? cropTool?.describe(next) : describeSelection(selection, next.selectedIds, next.selectionRotation), overlays = selected ? [selected] : []
-    const connection = !next.textEditing && !next.croppingId && connectionEditing?.describe(next)
+    const chrome = selectionChrome(next, tool?.handlePressed), box = chromes.box(next, chrome, revision), overlays = []
+    // Whatever moved, the board or an object, what is under a resting pointer is
+    // what is hovered. Gestures keep theirs until they end.
+    const basis = pointer && chrome.hover && next.mode === 'idle' ? [revision, next.camera, next.selectedIds, next.focusedGroupId] : null
+    if (basis && !Object.hasOwn(patch, 'hoveredId') && !basis.every((value, i) => value === hovered?.[i])) next.hoveredId = tool?.hoverAt?.(pointer, next, box).hoveredId ?? null
+    hovered = basis
+    const crop = next.croppingId && cropTool?.describe(next), outline = chromes.outline(next, chrome, revision)
+    const connection = chrome.handles && connectionEditing?.describe(next)
     if (connection) overlays.push(connection)
     const note = noteEditing?.describe(next)
     if (note) overlays.push(note)
@@ -114,8 +138,8 @@ export function createCanvasInteraction({ session, camera, pageId, toolIds = ['s
     if (next.scribble) overlays.push(next.scribble)
     if (next.eraser) overlays.push(next.eraser)
     overlays.push(...next.laserTrails)
-    next.overlays = Object.freeze(overlays.map(o => Object.freeze({ ...o, bounds: Object.freeze({ ...o.bounds }), ...(o.handles && { handles: Object.freeze(o.handles.map(h => Object.freeze(h))) }) })))
-    if (JSON.stringify(next) !== JSON.stringify(previous)) state.set(Object.freeze(next))
+    next.overlays = Object.freeze([...(crop ? [seal(crop)] : box ? [box] : []), ...(outline ? [outline] : []), ...overlays.map(seal)])
+    if (Object.keys(next).some(key => key === 'overlays' ? !sameList(next.overlays, previous.overlays) : !same(next[key], previous[key]))) state.set(Object.freeze(next))
     bookmarks?.pulse()
   }
   function report(error) { change({ lastError: Object.freeze({ code: error.code || 'interaction', message: error.message }) }) }
@@ -180,7 +204,7 @@ export function createCanvasInteraction({ session, camera, pageId, toolIds = ['s
   const stop = session.store.addHistoryInterceptor(({ changes }) => {
     const checkBasis = !session.state.get().isGestureActive && read().selectionRotation !== null
     const before = checkBasis && selection.expected(read().selectedIds)
-    index.applyChanges(changes); targets.apply(changes); content.apply(changes); selection.apply(changes)
+    index.applyChanges(changes); targets.apply(changes); content.apply(changes); selection.apply(changes); revision++
     links.applyChanges(changes)
     connectionEditing.applyChanges(changes); videoInput.applyChanges(changes); embeds.applyChanges(changes); bookmarks.applyChanges(); tool?.applyChanges?.(changes)
     const after = checkBasis && selection.expected(read().selectedIds)
@@ -336,7 +360,10 @@ export function createCanvasInteraction({ session, camera, pageId, toolIds = ['s
       assertActive()
       let input = normalizeInput(value)
       if (input.time < lastTime) throw new Error('输入时间必须单调递增。')
-      lastTime = input.time; clipboard.observeKeys(input)
+      lastTime = input.time
+      if (input.type === 'pointer_leave') { pointer = null; change({ hoveredId: null }); return }
+      if (input.type.startsWith('pointer_') && input.point && input.target === 'canvas') pointer = input
+      clipboard.observeKeys(input)
       try {
         const linkEdited = links.beforeKeyboard(input)
         if (linkEdited.handled) return linkEdited.result ?? true

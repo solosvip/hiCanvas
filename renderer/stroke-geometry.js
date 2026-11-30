@@ -16,7 +16,8 @@ function readonlyGeometry(value) {
   if (!value) return value
   for (const point of value.outline) Object.freeze(point)
   for (const path of value.outlines) Object.freeze(path)
-  for (const key of ['outline', 'outlines', 'fill', 'decorations', 'bounds']) Object.freeze(value[key])
+  for (const point of value.center) Object.freeze(point)
+  for (const key of ['outline', 'outlines', 'fill', 'decorations', 'bounds', 'center']) Object.freeze(value[key])
   return Object.freeze(value)
 }
 
@@ -35,7 +36,7 @@ export function getStrokeGeometry(shape) {
     const entry = shared.get(key); shared.delete(key); shared.set(key, entry); value = entry.value
   } else {
     value = readonlyGeometry(buildStrokeGeometry(shape))
-    const points = value?.outline.length || 0
+    const points = value ? value.outline.length + value.center.length : 0
     if (key && key.length <= sharedKeyLimit && points <= sharedPointLimit) {
       shared.set(key, { value, points }); sharedPoints += points
       while (shared.size > sharedLimit || sharedPoints > sharedPointLimit) {
@@ -93,10 +94,10 @@ function buildStrokeGeometry(shape) {
   const width = (INK_WIDTHS[props.size] || INK_WIDTHS.m) * Math.abs(props.scale || 1)
   const dashed = shape.type === 'draw' && ['dashed', 'dotted'].includes(props.dash)
   const outlines = dashed ? dashedOutlines(points, width / 2, props.dash) : strokeOutlines(points, radii, closed)
-  const fill = closed && props.fill !== 'none' ? points.map(({ x, y }) => ({ x, y })) : []
+  const center = points.map(({ x, y }) => ({ x, y })), fill = closed && props.fill !== 'none' ? center : []
   const outline = [...outlines.flat(), ...fill]
   const bounds = outline.reduce((b, p) => ({ x: Math.min(b.x, p.x), y: Math.min(b.y, p.y), right: Math.max(b.right, p.x), bottom: Math.max(b.bottom, p.y) }), { x: Infinity, y: Infinity, right: -Infinity, bottom: -Infinity })
-  return { outline, outlines, decorations: [], ellipse: null, fill, bounds: { x: bounds.x, y: bounds.y, w: bounds.right - bounds.x, h: bounds.bottom - bounds.y } }
+  return { outline, outlines, decorations: [], ellipse: null, fill, center, closed, bounds: { x: bounds.x, y: bounds.y, w: bounds.right - bounds.x, h: bounds.bottom - bounds.y } }
 }
 
 function inPolygon(points, point, tolerance) {

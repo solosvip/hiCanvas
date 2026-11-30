@@ -53,6 +53,6 @@ test('scaleX/Y=1 的三份笔迹图鉴几何与改动前一致（精确到万分
     ['stroke-highlights', '4622f667f8ac80ed0e4bc8327921ff8d8b74b051a1ec5edc17470c0485cd34e7'],
   ]) {
     const shapes = Object.values(createStrokeGallery(gallery).snapshot.store).filter(s => ['draw', 'highlight'].includes(s.type))
-    assert.equal(createHash('sha256').update(JSON.stringify(shapes.map(getStrokeGeometry), rounded)).digest('hex'), expected, gallery)
+    assert.equal(createHash('sha256').update(JSON.stringify(shapes.map(getStrokeGeometry).map(({ outline, outlines, decorations, ellipse, fill, bounds }) => ({ outline, outlines, decorations, ellipse, fill, bounds })), rounded)).digest('hex'), expected, gallery)
   }
 })

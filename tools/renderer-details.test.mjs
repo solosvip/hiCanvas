@@ -360,7 +360,7 @@ test('导出的嵌入和书签：投影在最下面，跟着对象在画板上�
 
 test('选框、裁剪框和连接柄用自己的蓝，不再借用界面主色', () => {
   const bounds = { x: 0, y: 0, w: 10, h: 10 }
-  for (const item of [{ kind: 'selection', bounds, handles: [{ id: 'top-left', kind: 'resize', x: 0, y: 0 }] }, { kind: 'crop', bounds, image: { src: 'data:,', x: 0, y: 0, w: 10, h: 10 }, handles: [] }, ...['connection', 'snap', 'note'].map(kind => ({ kind, bounds, handles: [{ id: 'a', kind: 'vertex', x: 0, y: 0 }] }))]) {
+  for (const item of [{ kind: 'selection', bounds, handles: [{ id: 'top-left', kind: 'resize', corner: true, x: 0, y: 0 }] }, { kind: 'crop', bounds, image: { src: 'data:,', x: 0, y: 0, w: 10, h: 10 }, handles: [] }, ...['connection', 'snap', 'note'].map(kind => ({ kind, bounds, handles: [{ id: 'a', kind: 'vertex', x: 0, y: 0 }] }))]) {
     const text = markup(CanvasOverlays, { camera: atom('camera', { x: 0, y: 0, z: 1 }), overlays: atom('items', checkedOverlays([item])) })
     assert.match(text, /var\(--color-overlay-selection\)/, item.kind); assert.doesNotMatch(text, /--color-primary/, item.kind)
   }

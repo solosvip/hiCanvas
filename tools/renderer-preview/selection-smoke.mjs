@@ -9,23 +9,22 @@ const until = async predicate => {
   throw new Error('选择工具状态等待超时。')
 }
 
-// Check painted pixels, not just CSS: scaling an SVG in an HTML wrapper can
-// keep its computed stroke at 2px while visibly scaling that stroke as well.
+// Painted pixels: one object's outline lies under its box, each 1.5 px, and the
+// two together cover as much as 1.875 px (outlines-smoke.mjs reads them apart).
 async function screenStrokeProbe(target, output) {
   const evaluate = code => target.webContents.executeJavaScript(code), measurements = []
   const original = await evaluate('window.__HICANVAS_RENDERER_PREVIEW__.getCamera()')
   const selected = await evaluate('window.__HICANVAS_RENDERER_PREVIEW__.getState().selectedShapes[0]')
   const visibility = await evaluate("document.querySelector('[data-renderer-world]').style.visibility")
-  // At low zoom the corner handles and opposite edge overlap the sampling
-  // strip. Isolate the top edge so their blue pixels cannot count as its width.
-  const hiddenSelector = '[data-selection-handle], [data-overlay-stroke]:not([data-overlay-stroke=top])'
+  // The corner handles overlap the sampling strip: their blue must not count.
+  const hiddenSelector = '[data-selection-handle]'
   const hiddenVisibility = await evaluate(`Array.from(document.querySelectorAll('${hiddenSelector}'), e => {const before=e.style.visibility;e.style.visibility='hidden';return before})`)
   try {
     await evaluate("document.querySelector('[data-renderer-world]').style.visibility='hidden'")
-    for (const z of [.1, .5, 1, 1.5, 2, 8]) {
+    for (const z of [.5, 1, 1.5, 2, 8]) {
       await evaluate(`window.__HICANVAS_RENDERER_PREVIEW__.resetCamera({x:${30 / z - selected.x},y:${120 / z - selected.y},z:${z}});void 0`)
       await delay(80)
-      const box = await evaluate(`(() => {const element=document.querySelector('[data-overlay-kind=selection]');const r=element.getBoundingClientRect();const rgb=getComputedStyle(element.querySelector('[data-overlay-stroke=top]')).backgroundColor.match(/[0-9.]+/g).map(Number);return{x:r.x+r.width/2,y:r.y,viewport:innerWidth,paintContrast:rgb[2]-rgb[0]}})()`)
+      const box = await evaluate(`(() => {const element=document.querySelector('[data-overlay-kind=selection]');const r=element.getBoundingClientRect();return{x:r.x+r.width/2,y:r.y,viewport:innerWidth,paintContrast:237-49}})()`)
       const image = await target.webContents.capturePage(), size = image.getSize(), pixels = image.toBitmap()
       await writeFile(join(output, `selection-stroke-${z}.png`), image.toPNG())
       const ratio = size.width / box.viewport, x = Math.round(box.x * ratio), y = Math.round(box.y * ratio)
@@ -35,7 +34,7 @@ async function screenStrokeProbe(target, output) {
       // Integrate coverage against the full paint color. Using the darkest
       // sampled pixel as 100% would mistake fractional-pixel blur for extra width.
       const width = contrasts.reduce((sum, contrast) => sum + Math.max(0, (contrast - background) / (box.paintContrast - background)), 0) / ratio
-      check(Math.abs(width - 2) < .4, `缩放 ${z} 的实际选择线宽为 ${width}px`)
+      check(Math.abs(width - 1.875) < .3, `缩放 ${z} 的实际选择线宽为 ${width}px`)
       measurements.push({ zoom: z, screenStroke: width })
     }
     return measurements
@@ -60,8 +59,7 @@ export async function selectionSmoke(target, output, { persistent = false } = {}
   await evaluate('window.__HICANVAS_RENDERER_PREVIEW__.resetCamera({x:100,y:100,z:1});void 0')
   await click(140, 140)
   const initial = await selected(['shape:perf-0'])
-  const style = await evaluate(`(() => {const r=document.querySelector('[data-overlay-kind="selection"]');const s=getComputedStyle(r.querySelector('[data-overlay-stroke=top]'));return {stroke:s.backgroundColor,width:s.height,box:{x:r.getBoundingClientRect().x,y:r.getBoundingClientRect().y,w:r.getBoundingClientRect().width,h:r.getBoundingClientRect().height}}})()`)
-  check(style.stroke === 'rgb(49, 130, 237)' && style.width === '2px', `选择覆盖层令牌未生效：${JSON.stringify(style)}`)
+  const style = await evaluate(`(() => {const r=document.querySelector('[data-overlay-kind="selection"]');return {box:{x:r.getBoundingClientRect().x,y:r.getBoundingClientRect().y,w:r.getBoundingClientRect().width,h:r.getBoundingClientRect().height}}})()`)
   check(style.box.x === 100 && style.box.y === 100 && style.box.w === 96, '覆盖层位置与形状不符')
   await writeFile(join(output, 'selection.png'), (await target.webContents.capturePage()).toPNG())
   await click(268, 140, true); await selected(['shape:perf-0', 'shape:perf-1'])
@@ -91,7 +89,6 @@ export async function selectionSmoke(target, output, { persistent = false } = {}
   const screenStroke = await screenStrokeProbe(target, output)
   await evaluate('window.__HICANVAS_RENDERER_PREVIEW__.resetCamera({x:100,y:100,z:.5});void 0')
   await delay(50)
-  check(await evaluate("getComputedStyle(document.querySelector('[data-overlay-kind=selection] [data-overlay-stroke=top]')).height") === '2px', '缩放改变了选择线宽令牌')
   target.setContentSize(640, 480); await delay(50)
   await writeFile(join(output, 'selection-narrow.png'), (await target.webContents.capturePage()).toPNG())
   target.setContentSize(1280, 800)

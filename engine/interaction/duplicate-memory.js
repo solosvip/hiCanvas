@@ -3,11 +3,17 @@ const sameIds = (a, b) => a.length === b.length && a.every(id => b.includes(id))
 // Session-only receipts: no selection, repeat offset or ID correspondence is
 // written to the document or the host's undo history (ADR 0010).
 export function createDuplicateMemory(index) {
-  let last = null
+  let last = null, compared = null
   const receipts = []
   return {
     checkpoint() { const previous = last; return () => { last = previous } },
-    selectionChanged(ids) { if (last && !sameIds(ids, last.copies)) last = null },
+    // Asked on every state change. Thousands of ids are compared only when
+    // either side is another list.
+    selectionChanged(ids) {
+      if (!last || compared?.ids === ids && compared.last === last) return
+      if (!sameIds(ids, last.copies)) last = null
+      compared = { ids, last }
+    },
     offset(ids) {
       if (last && sameIds(ids, last.copies)) return { ...last.offset }
       const bounds = ids.map(id => index.getBounds(id)).filter(Boolean)

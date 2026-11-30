@@ -498,6 +498,8 @@ GitHub Gist（#220）只接受 `https://gist.github.com/<十六进制ID>` 或 `/
 
 画面细节（#269）：画框边线、文字描边、书签和嵌入的投影、缺图占位在画面、SVG、PNG 三处相同。合成图鉴为 `/?gallery=details&detailsCase=frames|text|cards|media|many`。登记专用端口并设置已有 `HICANVAS_TEST_ELECTRON` 后，运行 `HICANVAS_DETAILS_PORT=43394 node tools/renderer-preview/details-check.mjs`，两套主题逐像素比三处，证据在 `.scratch/details-smoke/`。PNG 由 SVG 按原大解码、画到大画布上得到：让 SVG 自己放大，Chromium 会丢掉不同格式之间的字距。
 
+悬停与选中的线（#273）：编辑层每次变化给一条 `kind:'outline'` 的覆盖层描述（选中的、只描文字框的、悬停的编号和组的虚线框），渲染层用画对象的同一份几何描在一块画布上，选择框也在这块画布上。宿主在指针离开画板、移到画板上的界面时发 `pointer_leave`，按着拖出去不发。合成图鉴为 `/?gallery=outlines&outlinesCase=board|edges|groups|bound`。登记专用端口并设置已有 `HICANVAS_TEST_ELECTRON` 后，运行 `HICANVAS_OUTLINES_PORT=43394 node tools/renderer-preview/outlines-check.mjs`，逐像素核对每种状态，证据在 `.scratch/outlines-smoke/`。读画布像素先复制到另一块：直接读会让浏览器改用另一种画法，之后的像素都不一样。
+
 打印（#212）也在这个合成预览：按 Mod+P（没有菜单项）打印选中的对象，没选就打印整页。画面是 #210 的同一份 SVG，始终浅色透明底、垫白纸，下载的背景开关不影响它；范围是对象外框四周加 32，只有一张图片或一个框时不加，框裁掉的部分不算；声明尺寸超过输出上限时自动缩小。宿主传可选端口 `print(result,{signal})`，去向 `destination:'print'` 只接受 SVG，和下载、复制共用忙碌与取消；没有端口时动作不可用。
 
 浏览器端口是 `tools/renderer-preview/print-host.js` 的 `createBrowserPrint({document,timeout,invoke})`：把 SVG 放进一个不能运行脚本、不联网的隐藏页，四周 10 毫米、等比放大或缩小到一页居中，再调用系统打印；`invoke(frame)` 可替换。系统通知打印结束就清掉隐藏页，没通知的由下一次打印或 `dispose()` 清。浏览器不会告知纸有没有打出来，交给系统就算完成。

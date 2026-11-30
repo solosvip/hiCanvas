@@ -30,7 +30,10 @@ export function createSelectionFrame(initial, index) {
   }
   function roots(ids) {
     const selected = new Set(ids)
-    return ids.filter(id => !lineage(id).slice(1).some(r => selected.has(r.id)))
+    return ids.filter(id => {
+      for (let r = records[records[id]?.parentId]; r?.typeName === 'shape'; r = records[r.parentId]) if (selected.has(r.id)) return false
+      return true
+    })
   }
   function expanded(ids, includeGroups = false) {
     const result = [], pending = [...roots(ids)], seen = new Set()
