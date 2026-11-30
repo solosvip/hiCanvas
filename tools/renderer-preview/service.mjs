@@ -12,6 +12,7 @@ import { prepareFixture } from '../perf/prepare.mjs'
 import { createClipboardFixture } from './clipboard-fixture.js'
 import { createSlidesFixture, slidesFixtureCases } from './slides-fixture.js'
 import { createFlattenFixture, flattenFixtureCases } from './flatten-fixture.js'
+import { createBookmarkMediaFixture, createBookmarkMediaBoundary } from './bookmark-media-fixtures.mjs'
 
 const root = fileURLToPath(new URL('../../', import.meta.url))
 // Separate development host: production service and user data are never used.
@@ -28,21 +29,22 @@ export async function startInteractionPreview({ port = 0, dataDir = resolve(root
   const [{ createConversations }, { createCanvasMiddleware }, { getCanvasEvents }, { requireLocalRead, requireLocalRequest, jsonBody }, { sendJson }] = await Promise.all([
     import('../../server/conversations.mjs'), import('../../server/routes.mjs'), import('../../server/events.mjs'), import('../../server/local-request.mjs'), import('../../server/protocol.mjs'),
   ])
-  const workspace = createConversations(paths.CANVAS_DIR), canvas = createCanvasMiddleware({ workspace, settingsDir: paths.SETTINGS_DIR }), events = getCanvasEvents(workspace)
+  const bookmarkMedia = createBookmarkMediaBoundary()
+  const workspace = createConversations(paths.CANVAS_DIR), canvas = createCanvasMiddleware({ workspace, settingsDir: paths.SETTINGS_DIR, bookmarkOptions: { boundary: bookmarkMedia.boundary } }), events = getCanvasEvents(workspace)
   const boards = new Map(), queues = new Map()
   const serial = (id, task) => {
     const next = (queues.get(id) || Promise.resolve()).then(task)
     queues.set(id, next.catch(() => {})); return next
   }
   async function fixture(count) {
-    if (![500, 2000, 5000, 'videos', 'image-import', ...slidesFixtureCases.map(name => `slides-${name}`), ...flattenFixtureCases.map(name => `flatten-${name}`)].includes(count)) throw new Error('合成规模无效。')
+    if (![500, 2000, 5000, 'videos', 'image-import', 'bookmark-media', ...slidesFixtureCases.map(name => `slides-${name}`), ...flattenFixtureCases.map(name => `flatten-${name}`)].includes(count)) throw new Error('合成规模无效。')
     if (!boards.has(count)) boards.set(count, (async () => {
       const title = `交互合成 ${count}`, existing = (await workspace.list()).find(b => b.title === title)
       const board = existing || await workspace.open({ createNew: true, title })
       let current = await workspace.read(board.id)
-      const data = String(count).startsWith('flatten-') ? createFlattenFixture(current.snapshot, count.slice(8)) : String(count).startsWith('slides-') ? createSlidesFixture(current.snapshot, count.slice(7)) : count === 'videos' ? createVideoFixture(current.snapshot) : count === 'image-import' ? createImageImportFixture(current.snapshot) : createFixture(count, current.snapshot)
+      const data = count === 'bookmark-media' ? createBookmarkMediaFixture(current.snapshot) : String(count).startsWith('flatten-') ? createFlattenFixture(current.snapshot, count.slice(8)) : String(count).startsWith('slides-') ? createSlidesFixture(current.snapshot, count.slice(7)) : count === 'videos' ? createVideoFixture(current.snapshot) : count === 'image-import' ? createImageImportFixture(current.snapshot) : createFixture(count, current.snapshot)
       if (!existing) current = await prepareFixture(workspace, board.id, current, data.snapshot)
-      return { count: data.count || count, ...(data.flattenFixture && { flattenFixture: data.flattenFixture }), ...(data.videoFixture && { videoFixture: true }), ...(data.imageImportFixture && { imageImportFixture: true }), ...(data.slidesFixture && { slidesFixture: true, fixtureCase: data.fixtureCase }), counts: data.counts, assetCount: data.assetCount, targetId: data.targetId, viewState: data.viewState, conversationId: board.id, persistent: true }
+      return { count: data.count || count, ...(data.flattenFixture && { flattenFixture: data.flattenFixture }), ...(data.videoFixture && { videoFixture: true }), ...(data.imageImportFixture && { imageImportFixture: true }), ...(data.slidesFixture && { slidesFixture: true, fixtureCase: data.fixtureCase }), ...(data.bookmarkMediaFixture && { bookmarkMediaFixture: true, bookmarkMetadataFixture: true, embedsFixture: true, clipboardFixture: true }), counts: data.counts, assetCount: data.assetCount, targetId: data.targetId, viewState: data.viewState, conversationId: board.id, persistent: true }
     })())
     return boards.get(count)
   }
@@ -63,6 +65,19 @@ export async function startInteractionPreview({ port = 0, dataDir = resolve(root
   async function handle(req, res) {
     const url = new URL(req.url, 'http://127.0.0.1'), path = url.pathname
     try {
+      if (path === '/__bookmark_media_status') {
+        requireLocalRead(req); requireLocalRequest(req)
+        if (req.method !== 'GET') { res.writeHead(405); res.end(); return }
+        return sendJson(res, 200, bookmarkMedia.inspect())
+      }
+      if (path === '/__bookmark_media_variant') {
+        requireLocalRead(req); requireLocalRequest(req)
+        if (req.method !== 'POST') { res.writeHead(405); res.end(); return }
+        const body = await jsonBody(req)
+        if (Object.keys(body).length !== 2) throw new Error('固定夹具变更无效。')
+        bookmarkMedia.variant(body.name, body.variant)
+        return sendJson(res, 200, { ok: true })
+      }
       if (path === '/__export_resource') {
         // Fixed synthetic pixels only. The native harness redirects its one
         // declared remote image here before any external connection is made.
@@ -89,8 +104,8 @@ export async function startInteractionPreview({ port = 0, dataDir = resolve(root
       }
       if (path === '/__renderer_fixture') {
         if (req.method !== 'GET') { res.writeHead(405); res.end(); return }
-        const gallery = url.searchParams.get('gallery'), count = gallery === 'flatten' ? `flatten-${url.searchParams.get('case') || 'static'}` : gallery === 'slides' ? `slides-${url.searchParams.get('case') || 'base'}` : ['videos', 'image-import'].includes(gallery) ? gallery : Number(url.searchParams.get('count'))
-        if (![500, 2000, 5000, 'videos', 'image-import', ...slidesFixtureCases.map(name => `slides-${name}`), ...flattenFixtureCases.map(name => `flatten-${name}`)].includes(count)) { res.writeHead(400); res.end(); return }
+        const gallery = url.searchParams.get('gallery'), count = gallery === 'flatten' ? `flatten-${url.searchParams.get('case') || 'static'}` : gallery === 'slides' ? `slides-${url.searchParams.get('case') || 'base'}` : ['videos', 'image-import', 'bookmark-media'].includes(gallery) ? gallery : Number(url.searchParams.get('count'))
+        if (![500, 2000, 5000, 'videos', 'image-import', 'bookmark-media', ...slidesFixtureCases.map(name => `slides-${name}`), ...flattenFixtureCases.map(name => `flatten-${name}`)].includes(count)) { res.writeHead(400); res.end(); return }
         return sendJson(res, 200, await fixture(count))
       }
       if (path.startsWith('/__interaction/')) {
@@ -112,7 +127,7 @@ export async function startInteractionPreview({ port = 0, dataDir = resolve(root
       if (path.startsWith('/api/')) {
         const mutations = ['/api/canvas/undo', '/api/canvas/redo', '/api/canvas/reference', '/api/canvas/clipboard/copy', '/api/canvas/clipboard/paste']
         if (mutations.includes(path) && !(await Promise.all(boards.values())).some(board => board.conversationId === url.searchParams.get('conversation'))) { res.writeHead(404); res.end(); return }
-        const exportRoutes = ['/api/health', '/api/content-host/instances']
+        const exportRoutes = ['/api/health', '/api/content-host/instances', '/api/bookmark/metadata', '/api/bookmark/preview']
         if (![...mutations, ...exportRoutes, '/api/canvas', '/api/canvas-events', '/api/view-state'].includes(path) || ['/api/canvas', '/api/health'].includes(path) && req.method !== 'GET') { res.writeHead(403); res.end(); return }
         return canvas(req, res, () => { res.writeHead(404); res.end() })
       }
@@ -130,7 +145,7 @@ export async function startInteractionPreview({ port = 0, dataDir = resolve(root
   // A read-only diagnostic snapshot lets checks distinguish no watchers from a
   // broken update connection. Do not expose the mutable Vite server or watcher.
   return { url: `http://127.0.0.1:${http.address().port}`, getWatchedPaths: () => Object.keys(vite.watcher.getWatched()), async close() {
-    await vite.close(); await canvas.close(); http.closeAllConnections(); await new Promise((yes, no) => http.close(error => error ? no(error) : yes()))
+    await vite.close(); await canvas.close(); bookmarkMedia.close(); http.closeAllConnections(); await new Promise((yes, no) => http.close(error => error ? no(error) : yes()))
   } }
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

@@ -153,7 +153,7 @@ export function createCanvasInteraction({ session, camera, pageId, toolIds = ['s
   connectionEditing = createConnectionEditing(context)
   videoInput = createVideoInteraction({ ...context, prepare: prepareText })
   imageAlt = createImageAlt({ ...context, prepare: prepareText })
-  bookmarks = createBookmarkEditing({ ...context, prepare: prepareText }, bookmarkMetadata)
+  bookmarks = createBookmarkEditing({ ...context, boardId, prepare: prepareText }, bookmarkMetadata)
   context.bookmarks = bookmarks
   change({ bookmarkJobs: Object.freeze([]), bookmarkEditing: null })
   embeds = createEmbedEditing({ ...context, prepare: prepareText })

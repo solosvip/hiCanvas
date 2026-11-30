@@ -91,7 +91,7 @@ export function createConversations(root = defaultRoot) {
     }
     const entries = Object.entries(snapshot.store).map(([key, record]) => {
       if (record.typeName === 'asset' && record.props) {
-        return [key, { ...record, props: Object.fromEntries(Object.entries(record.props).map(([field, value]) => [field, ['src', 'favicon'].includes(field) ? resource(value) : value])) }]
+        return [key, { ...record, props: Object.fromEntries(Object.entries(record.props).map(([field, value]) => [field, ['src', 'favicon', 'image'].includes(field) ? resource(value) : value])) }]
       }
       if (record.typeName === 'shape' && record.props && 'url' in record.props) return [key, { ...record, props: { ...record.props, url: resource(record.props.url) } }]
       if (record.typeName === 'user') return [key, { ...record, imageUrl: resource(record.imageUrl) }]

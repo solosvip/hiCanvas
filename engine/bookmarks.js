@@ -1,4 +1,4 @@
-import { normalizeHttpUrl, normalizeBookmarkMetadata } from '../model/index.js'
+import { normalizeHttpUrl, normalizeBookmarkMetadata, normalizeBookmarkMedia } from '../model/index.js'
 import { CanvasEditError } from './errors.js'
 
 // The same eligibility/basis is used by the command and asynchronous intent.
@@ -24,12 +24,17 @@ export function bookmarkPlan(store, command) {
   const url = changingUrl ? normalizeHttpUrl(command.url) : shape.props.url
   if (!url) throw new CanvasEditError('请输入不带凭据的完整 HTTP(S) 网址。')
   const metadata = command.metadata === null && changingUrl ? null : normalizeBookmarkMetadata(command.metadata)
+  const media = command.media === undefined ? {} : normalizeBookmarkMedia(command.media)
   if (changingUrl && url === shape.props.url) return null
-  if (!changingUrl && !metadata.title && !metadata.description) return null
+  if (!changingUrl && !metadata.title && !metadata.description && !Object.keys(media).length) return null
   const src = new URL(metadata?.url || url); src.hash = ''
   const props = changingUrl
-    ? { ...asset.props, src: src.href, title: metadata?.title || '', description: metadata?.description || '', image: '', favicon: '' }
-    : { ...asset.props, src: src.href, title: metadata.title || asset.props.title, description: metadata.description || asset.props.description }
-  if (!changingUrl && Object.keys(props).every(key => props[key] === asset.props[key])) return null
-  return { shape, asset, props, url }
+    ? { ...asset.props, src: src.href, title: metadata?.title || '', description: metadata?.description || '', image: '', favicon: '', ...media }
+    : { ...asset.props, src: src.href, title: metadata.title || asset.props.title, description: metadata.description || asset.props.description, ...media }
+  // The old card recorded 300×320 even for a broken image. Grow only when a
+  // new local preview is saved and the currently stored size is 300×46.
+  const grow = media.image && media.image !== asset.props.image && shape.props.w === 300 && shape.props.h === 46
+  const height = grow ? 320 : shape.props.h
+  if (!changingUrl && !grow && Object.keys(props).every(key => props[key] === asset.props[key])) return null
+  return { shape, asset, props, url, height }
 }

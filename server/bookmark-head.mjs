@@ -60,7 +60,7 @@ function attributes(token) {
 }
 
 class HeadScanner {
-  constructor(collect = true) { this.collect = collect }
+  constructor(collect = true, preview = false) { this.collect = collect; this.preview = preview }
   done = false
   mode = 'data'
   token = ''
@@ -73,6 +73,7 @@ class HeadScanner {
   tags = 0
   fields = new Map()
   canonical = []
+  candidates = []
   charsets = []
   templateDepth = 0
 
@@ -162,9 +163,26 @@ class HeadScanner {
       }
       const property = (attrs.get('property') || attrs.get('name') || '').toLowerCase()
       if (['og:title','og:description','description'].includes(property)) this.store(property, attrs.get('content') || '', property === 'og:title' ? 300 : 1000)
+      if (this.preview && ['og:image','og:image:secure_url','twitter:image'].includes(property)) {
+        this.mediaCandidate(property, attrs.get('content'))
+      }
     } else if (name === 'link') {
       if ((attrs.get('rel') || '').toLowerCase().split(/\s+/).includes('canonical') && attrs.has('href')) this.canonical.push(attrs.get('href'))
+      const rel = (attrs.get('rel') || '').toLowerCase().split(/\s+/)
+      if (this.preview) {
+        const kind = rel.includes('icon') ? (rel.includes('shortcut') ? 'shortcut icon' : 'icon')
+          : rel.includes('apple-touch-icon') ? 'apple-touch-icon' : null
+        if (kind) this.mediaCandidate(kind, attrs.get('href'))
+      }
     } else this.done = true // A non-head element begins the implicit body.
+  }
+
+  mediaCandidate(kind, raw) {
+    if (!raw) return
+    const sameKind = this.candidates.filter(candidate => candidate.kind === kind)
+    if (sameKind.length >= 2) return
+    const value = text(raw, 8192)
+    if (value && !sameKind.some(candidate => candidate.value === value)) this.candidates.push({ kind, value })
   }
 
   end() {
@@ -173,8 +191,8 @@ class HeadScanner {
   }
 }
 
-export function createBookmarkHead(contentType, finalUrl) {
-  const scan = new HeadScanner()
+export function createBookmarkHead(contentType, finalUrl, { preview = false } = {}) {
+  const scan = new HeadScanner(true, preview)
   let pending = Buffer.alloc(0)
   let probe = new HeadScanner(false)
   let probed = 0
@@ -223,7 +241,8 @@ export function createBookmarkHead(contentType, finalUrl) {
           if (normalized.origin === new URL(finalUrl).origin) { url = normalized.href; break }
         } catch { /* Invalid/cross-origin canonical is data, never a request. */ }
       }
-      return normalizeBookmarkMetadata({ title:scan.fields.get('og:title') || scan.fields.get('title') || '', description:scan.fields.get('og:description') || scan.fields.get('description') || '', url })
+      const metadata = normalizeBookmarkMetadata({ title:scan.fields.get('og:title') || scan.fields.get('title') || '', description:scan.fields.get('og:description') || scan.fields.get('description') || '', url })
+      return preview ? { metadata, candidates: scan.candidates, finalUrl } : metadata
     },
   }
 }

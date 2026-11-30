@@ -19,6 +19,7 @@ import { handleSmoke } from './handle-smoke.mjs'
 import { cameraSmoke } from './camera-smoke.mjs'
 import { createGistFixtureAdapter } from './gist-fixtures.mjs'
 import { gistSecuritySmoke } from './gist-security-smoke.mjs'
+import { bookmarkMediaSmoke, prepareBookmarkMediaProbe } from './bookmark-media-smoke.mjs'
 
 const sample = (key, run, args = () => []) => ({
   [key]: context => run(context.window, context.manifest.output, ...args(context)),
@@ -82,6 +83,14 @@ const suites = [
   // Its existing branch owns clipboard proofs and its richer report. Register
   // the optional Gist extension here without migrating that control flow.
   { ...legacy('embedsOnly'), windowAdapter: createGistFixtureAdapter, gist: gistSecuritySmoke },
+  suite('bookmarkMediaOnly', 'bookmark-media', 'gallery=bookmark-media&edgeScrolling=0', [sample('bookmarkMedia', bookmarkMediaSmoke, context => [context.prepared])], {
+    ...source, reportBefore: ['pid'],
+    open: async context => {
+      const prepared = await prepareBookmarkMediaProbe(context)
+      return { window: prepared.window, prepared }
+    },
+    guardCalls: context => context.prepared.calls,
+  }),
   suite('focusOnly', 'focus-keys', 'gallery=focus-keys&edgeScrolling=0', [sample('focus', focusSmoke)], source),
   suite('slidesOnly', 'slides', 'gallery=slides&edgeScrolling=0', [{
     ...sample('slides', slidesSmoke), guards: context => context.prepared.negative,

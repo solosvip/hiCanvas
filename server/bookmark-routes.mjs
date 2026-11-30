@@ -54,7 +54,7 @@ export function createBookmarkRoutes(options) {
   const active=new Set()
   return {
     close(){for(const controller of active)controller.abort();fetcher.close()},
-    async handle(req,res){
+    async handle(req,res,{preview=false}={}){
       const controller=new AbortController()
       const disconnected=()=>{if(!res.writableEnded)controller.abort()}
       req.once('aborted',disconnected);res.once('close',disconnected)
@@ -63,7 +63,7 @@ export function createBookmarkRoutes(options) {
       try {
         if(req.method!=='POST')throw new BookmarkError('invalid_request',405)
         const url=await body(req,controller.signal)
-        const result=await fetcher.fetch(url,{signal:controller.signal})
+        const result=await fetcher[preview?'preview':'fetch'](url,{signal:controller.signal})
         if(!controller.signal.aborted && !res.destroyed)sendJson(res,200,result)
       }catch(error){
         if(controller.signal.aborted || res.destroyed || error?.code==='metadata_cancelled')return res.destroy()

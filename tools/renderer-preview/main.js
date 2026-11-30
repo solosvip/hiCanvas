@@ -48,6 +48,7 @@ import { createEmbedsFixture } from './embeds-fixture.js'
 import { createShapeLinksFixture } from './shape-links-fixture.js'
 import { attachShapeLinksUi } from './shape-links-ui.js'
 import { createBookmarkMetadataClient } from './bookmark-metadata-client.js'
+import { createBookmarkMediaClient } from './bookmark-media-client.js'
 import { createBookmarkMetadataFixture, createBookmarkMetadataNetwork } from './bookmark-metadata-fixture.js'
 import { attachBookmarksUi } from './bookmarks-ui.js'
 import { createFlattenUpload } from './flatten-upload.js'
@@ -72,7 +73,7 @@ const getState = () => {
     imageAltEditing: state?.imageAltEditing && structuredClone(state.imageAltEditing),
     embedEditing: state?.embedEditing && structuredClone(state.embedEditing),
     bookmarkEditing: state?.bookmarkEditing && structuredClone(state.bookmarkEditing), bookmarkJobs: state?.bookmarkJobs && structuredClone(state.bookmarkJobs),
-    ...(metadata?.bookmarkMetadataFixture && { bookmarkRequests: bookmarkNetwork?.inspect() }),
+    ...(metadata?.bookmarkMetadataFixture && !metadata.bookmarkMediaFixture && { bookmarkRequests: bookmarkNetwork?.inspect() }),
     interactingEmbedId: state?.interactingEmbedId || null,
     linkEditing: state?.linkEditing && structuredClone(state.linkEditing),
     ...(metadata?.shapeLinksFixture && interaction && !failure && { linkRecords: structuredClone(session.store.allRecords().filter(r => ['shape', 'asset'].includes(r.typeName))), links: structuredClone(interaction.getLinks()) }),
@@ -108,7 +109,7 @@ try {
     if (!response.ok) throw new Error('本机校准日志写入失败。')
   } })
   const params = new URLSearchParams(location.search), gallery = params.get('gallery')
-  if (['videos', 'image-import'].includes(gallery)) { const response = await fetch(`/__renderer_fixture?gallery=${gallery}`); if (!response.ok) throw new Error('媒体夹具不可用。'); metadata = await response.json() }
+  if (['videos', 'image-import', 'bookmark-media'].includes(gallery)) { const response = await fetch(`/__renderer_fixture?gallery=${gallery}`); if (!response.ok) throw new Error('媒体夹具不可用。'); metadata = await response.json() }
   else if (gallery === 'flatten') { const response = await fetch(`/__renderer_fixture?gallery=flatten&case=${encodeURIComponent(params.get('case') || 'static')}`); if (!response.ok) throw new Error('扁平化夹具不可用。'); metadata = await response.json() }
   else if (gallery === 'clipboard') metadata = await (await fetch(`/__clipboard_fixture?board=${params.get('board') === 'target' ? 'target' : 'source'}`)).json()
   else if (gallery === 'embed-editing') metadata = params.get('embedCase') === 'bookmarks' ? createBookmarkMetadataFixture() : createEmbedsFixture(params.get('embedCase'))
@@ -168,8 +169,10 @@ try {
   const trailTools = metadata.shapeLinksFixture ? Object.keys(canvasToolRegistry) : metadata.eraserFixture ? ['select', 'hand', 'draw', 'highlight', 'eraser'] : metadata.laserFixture ? ['select', 'hand', 'draw', 'eraser', 'laser', 'text'] : null
   bookmarkNetwork = createBookmarkMetadataNetwork({ empty: !metadata.bookmarkMetadataFixture })
   disposers.push(() => bookmarkNetwork.dispose())
-  const bookmarkClient = createBookmarkMetadataClient({ fetch: bookmarkNetwork.fetch })
-  if (metadata.bookmarkMetadataFixture) Object.defineProperty(window, '__HICANVAS_BOOKMARK_NETWORK__', { value: Object.freeze({ release: () => bookmarkNetwork.release() }) })
+  const bookmarkClient = metadata.bookmarkMediaFixture
+    ? createBookmarkMediaClient({ boardId: metadata.conversationId, actor, document, onNotice: message => showError(new Error(message)) })
+    : createBookmarkMetadataClient({ fetch: bookmarkNetwork.fetch })
+  if (metadata.bookmarkMetadataFixture && !metadata.bookmarkMediaFixture) Object.defineProperty(window, '__HICANVAS_BOOKMARK_NETWORK__', { value: Object.freeze({ release: () => bookmarkNetwork.release() }) })
   const flattenPort = metadata.flattenFixture ? createFlattenUpload({ metadata, document, host, format: params.get('flattenFormat') || 'png' }) : undefined
   interaction = createCanvasInteraction({ session, flatten: flattenPort, output: { run: options => canvasOutput?.run(options) ?? { status: 'unavailable', reason: 'output-unavailable' }, availability: options => canvasOutput ? canvasOutput.availability(options) : 'output-unavailable' }, clipboard: clipboardAdapter.port, bookmarkMetadata: bookmarkClient, boardId: metadata.conversationId || '', snapping: { enabled: params.get('snapping') === '1', grid: params.get('grid') === '1' }, displayName: params.get('displayName'), onRequestFocus: target => { if (target === 'canvas') host.focus({ preventScroll: true }) }, toolIds: trailTools ? (params.get('limited') === '1' ? ['select'] : trailTools) : metadata.focusFixture || metadata.annotationFixture || gallery === 'creation' || metadata.textEditingFixture || metadata.connectionEditingFixture || metadata.noteEditingFixture ? Object.keys(canvasToolRegistry) : ['select', 'hand', 'draw', 'highlight'], camera, pageId: metadata.viewState.currentPageId, viewport: { w: host.clientWidth, h: host.clientHeight }, inputDevice: params.get('device') || null, invertZoom: params.get('invertZoom') === '1', reduceMotion: params.get('reduceMotion') === '1', edgeScrolling: params.get('edgeScrolling') !== '0', shortcutsEnabled: params.get('shortcuts') !== '0', controlPointSnapping: params.get('controlSnapping') === '1', measureFrameTitle, handleMetrics: { cornerHit: handleCornerHitSize / 2, edgeHit: handleEdgeHitSize / 2, rotationOffset: handleRotationOffset, rotationRadius: handleRotationRadius } })
   if (metadata.clipboardFixture) Object.defineProperty(window, '__HICANVAS_EXTERNAL_CLIPBOARD_PROBE__', { value: createExternalClipboardProbe({ session, interaction, document, onError: showError }) })

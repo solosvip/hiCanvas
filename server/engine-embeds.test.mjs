@@ -154,7 +154,12 @@ test('同ID两向互转保留旋转父链中心、组、层序、opacity/meta及
 })
 
 test('书签转嵌入同事务删除孤立资源，一步撤销逐字段还原并可重做', () => {
-  const initial = engine.executeCanvasCommands(conversionFixture(), [{ type: 'convert_url_shape', id: 'shape:target', to: 'bookmark' }]).snapshot
+  let initial = engine.executeCanvasCommands(conversionFixture(), [{ type: 'convert_url_shape', id: 'shape:target', to: 'bookmark' }]).snapshot
+  const target = initial.store['shape:target']
+  initial = engine.executeCanvasCommands(initial, [{ type: 'set_bookmark_metadata', id: target.id, assetId: target.props.assetId, sourceUrl: target.props.url,
+    metadata: { title: '带本地双图的书签', description: '', url: target.props.url },
+    media: { image: '/c/synthetic-board/assets/one-media-import-image.png', favicon: '/c/synthetic-board/assets/one-media-import-icon.png' },
+  }]).snapshot
   const assetId = initial.store['shape:target'].props.assetId, before = structuredClone(initial)
   const result = engine.executeCanvasCommands(initial, [{ type: 'convert_url_shape', id: 'shape:target', to: 'embed' }])
   assert.equal(result.snapshot.store['shape:target'].type, 'embed')
@@ -189,7 +194,9 @@ test('两个书签共用资源时只转换当前形状，共用资源及锁定�
   const target = bookmark.store['shape:target'], asset = bookmark.store[target.props.assetId]
   const initial = engine.executeCanvasCommands(bookmark, [
     { type: 'put', record: { ...target, id: 'shape:shared-bookmark', index: 'a9', isLocked: true, meta: { synthetic: 'shared' } } },
-    { type: 'put', record: { ...asset, props: { ...asset.props, title: '共享的合成书签信息' } } },
+    { type: 'put', record: { ...asset, props: { ...asset.props, title: '共享的合成书签信息',
+      image: '/c/synthetic-board/assets/shared-media-import-image.png', favicon: '/c/synthetic-board/assets/shared-media-import-icon.png',
+    } } },
   ]).snapshot
   const result = engine.executeCanvasCommands(initial, [{ type: 'convert_url_shape', id: target.id, to: 'embed' }])
   assert.equal(result.snapshot.store[target.id].type, 'embed')
