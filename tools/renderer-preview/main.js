@@ -40,7 +40,7 @@ import { attachExportUi } from './export-ui.js'
 import { createCopyImageClipboard } from './copy-image-clipboard.js'
 import { createBrowserPrint } from './print-host.js'
 import { installExportProbe } from './export-probe.js'
-import { getShapeTextLayout, createConnectionContext } from '../../renderer/geometry.js'
+import { readBoard } from './board-state.js'
 import { createPreviewClipboard } from './clipboard.js'
 import { observeEditorTarget } from '../perf/editor-observation.js'
 import { createExternalClipboardProbe } from './external-clipboard-probe.js'
@@ -64,8 +64,6 @@ const cleanup = () => { clearTimeout(cameraTimer); for (const dispose of dispose
 const host = document.querySelector('#canvas'), status = document.querySelector('#status')
 const getState = () => {
   const state = interaction?.state.get()
-  const textShapes = metadata?.textEditingFixture ? session.store.allRecords().filter(record => record.typeName === 'shape') : null
-  const textContext = textShapes && createConnectionContext(textShapes)
   return Object.freeze({ ready, error: failure, count: metadata?.count || 0, counts: metadata ? Object.freeze({ ...metadata.counts }) : null, camera: state ? { ...state.camera } : null,
     focusedGroupId: state?.focusedGroupId, isWrapMode: state?.isWrapMode, selectedIds: state ? [...state.selectedIds] : [], hoveredId: state?.hoveredId || null, mode: state?.mode || 'idle', toolId: state?.toolId, temporaryTool: state?.temporaryTool, contentOffscreen: state?.contentOffscreen, needsFrame: state?.needsFrame, edgeScrolling: state?.edgeScrolling, shortcutsEnabled: state?.shortcutsEnabled, inputContext: state ? { ...state.inputContext } : null,
     creation: state?.creation && structuredClone(state.creation),
@@ -77,23 +75,9 @@ const getState = () => {
     ...(metadata?.bookmarkMetadataFixture && !metadata.bookmarkMediaFixture && { bookmarkRequests: bookmarkNetwork?.inspect() }),
     interactingEmbedId: state?.interactingEmbedId || null,
     linkEditing: state?.linkEditing && structuredClone(state.linkEditing),
-    ...(metadata?.shapeLinksFixture && interaction && !failure && { linkRecords: structuredClone(session.store.allRecords().filter(r => ['shape', 'asset'].includes(r.typeName))), links: structuredClone(interaction.getLinks()) }),
-    ...(metadata?.embedsFixture && { embedRecords: structuredClone(session.store.allRecords().filter(record => ['shape', 'asset'].includes(record.typeName))) }),
-    ...(metadata?.imageImportFixture && session && { imageRecords: structuredClone(session.store.allRecords().filter(r => ['shape', 'asset'].includes(r.typeName))) }),
-    ...(metadata?.connectionEditingFixture && { connectionRecords: structuredClone(session.store.allRecords().filter(record => ['shape', 'binding'].includes(record.typeName))) }),
-    ...(metadata?.noteEditingFixture && { noteRecords: structuredClone(session.store.allRecords().filter(record => ['shape', 'user'].includes(record.typeName))) }),
-    ...(textShapes && { textShapes: structuredClone(textShapes), textLayouts: Object.fromEntries(textShapes.filter(shape => shape.type !== 'frame').map(shape => [shape.id, getShapeTextLayout(shape, textContext)])) }),
     interactingVideoId: state?.interactingVideoId || null, videoPlayback: state?.videoPlayback && structuredClone(state.videoPlayback),
-    ...(metadata?.videoFixture && metadata.videoGallery && session && { videoRecords: session.store.allRecords().filter(r => r.typeName === 'shape' || r.typeName === 'asset').map(r => structuredClone(r)) }),
     croppingId: state?.croppingId || null, cropZoom: state?.cropZoom || 0, isPenMode: state?.isPenMode || false,
-    ...(metadata?.drawInput && { strokes: session ? session.store.allRecords().filter(r => ['draw', 'highlight'].includes(r.type)).map(r => structuredClone(r)) : [] }),
-    ...(metadata?.selectionActions && { actionShapes: session.store.allRecords().filter(r => r.typeName === 'shape').map(r => structuredClone(r)), actions: interaction.getActions() }),
-    ...(metadata?.frameInteractionFixture && { frameRecords: structuredClone(session.store.allRecords().filter(r => r.typeName === 'shape')) }),
-    ...(metadata?.slidesFixture && session && { slidesRecords: structuredClone(session.store.allRecords()), boardId: metadata.conversationId }),
-    ...(metadata?.eraserFixture && { erasingIds: [...state.erasingIds], eraser: state.eraser && structuredClone(state.eraser), eraserRecords: structuredClone(session.store.allRecords().filter(r => r.typeName === 'shape')) }),
-    ...(metadata?.laserFixture && { laserRecords: structuredClone(session.store.allRecords().filter(r => r.typeName === 'shape')), laserDocument: structuredClone(session.store.allRecords().sort((a, b) => a.id.localeCompare(b.id))) }),
-    ...(metadata?.focusFixture && { focusRecords: structuredClone(session.store.allRecords().filter(r => r.typeName === 'shape')) }),
-    selectedShapes: (state?.selectedIds || []).map(id => { const r = session.store.get(id); return r && { id, type: r.type, parentId: r.parentId, x: r.x, y: r.y, rotation: r.rotation, w: r.props.w, h: r.props.h, props: structuredClone(r.props), meta: structuredClone(r.meta), ...(r.type === 'image' && { crop: structuredClone(r.props.crop), flipX: r.props.flipX, flipY: r.props.flipY, assetId: r.props.assetId }) } }).filter(Boolean),
+    selectedShapes: [], ...readBoard(metadata, session, interaction, failure),
     revision: session?.state.get().revision, commitCalls: transport?.getCommitCount?.() ?? null, submitting: session?.state.get().isSubmitting || false, pasteAtCursor: state?.pasteAtCursor, clipboardBusy: state?.clipboardBusy || false, privateClipboard: clipboardAdapter?.inspect(), lastError: state?.lastError || visibleRuntimeError() || null, lastNotice: state?.lastNotice || null,
     minimap: state?.minimap ? structuredClone(state.minimap) : null,
     overlays: state ? structuredClone(state.overlays) : [], snapshotReads, renderedShapes: host.querySelectorAll('[data-shape-id]').length, imageCount: host.querySelectorAll('img').length, decodedImages })

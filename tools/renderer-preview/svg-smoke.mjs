@@ -71,10 +71,15 @@ export async function svgImportSmoke(window, output, files) {
     const b = (await wc.capturePage({ x: Math.floor(box.x + (x + .5) * box.w / 320), y: Math.floor(box.y + (y + .5) * box.h / 180), width: 1, height: 1 })).toBitmap()
     return [b[2], b[1], b[0]]
   }
-  const green = await pixel(25, 25), gradient = await pixel(160, 50), arrow = await pixel(240, 104)
-  check(green[1] > 240 && green[0] < 10 && green[2] < 10, `SVG use图块无绿色像素：${green}`)
-  check(gradient[0] > 80 && gradient[0] < 180 && gradient[2] > 80 && gradient[2] < 180, `SVG类样式渐变不符：${gradient}`)
-  check(arrow[2] > 240 && arrow[0] < 10 && arrow[1] < 10, `SVG marker箭头三角形未绘制：${arrow}`)
+  // Decoding and compositing finish on different frames in offscreen Chromium:
+  // until the image is painted, the pixel still belongs to what lies beneath it.
+  const painted = async (x, y, matches, message) => {
+    const end = Date.now() + 15000
+    for (let color; ; await delay(30)) { color = await pixel(x, y); if (matches(color)) return color; if (Date.now() > end) throw new Error(`${message}：${color}`) }
+  }
+  const green = await painted(25, 25, ([r, g, b]) => g > 240 && r < 10 && b < 10, 'SVG use图块无绿色像素')
+  const gradient = await painted(160, 50, ([r, , b]) => r > 80 && r < 180 && b > 80 && b < 180, 'SVG类样式渐变不符')
+  const arrow = await painted(240, 104, ([r, g, b]) => b > 240 && r < 10 && g < 10, 'SVG marker箭头三角形未绘制')
   await writeFile(join(output, 'svg-renderer-pixels.png'), (await wc.capturePage()).toPNG())
   for (const sample of svgDimensions) {
     const [shape] = await insert([files['svg-' + sample.name]])
