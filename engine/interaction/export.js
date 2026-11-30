@@ -2,22 +2,55 @@ import { createSnapshotOutput } from './snapshot-output.js'
 
 // Read-only output owns no document transaction. Browser and desktop adapters
 // receive a complete result only after the fixed snapshot has finished rendering.
-export function createCanvasExport({ session, interaction, render, download, background }) {
+export function createCanvasExport({ session, interaction, render, download, copy, background }) {
   if (!session?.store || !interaction?.state || typeof render !== 'function' || typeof download !== 'function' || typeof background !== 'string' || !background.trim()) throw new Error('画布输出需要会话、交互、渲染、下载与背景颜色。')
   const output = createSnapshotOutput({ session, interaction })
   let withBackground = true
-  async function run({ format = 'png', scope = 'selection', origin = 'canvas', signal, ...options } = {}) {
-    if (!['svg', 'png'].includes(format) || !['selection', 'all'].includes(scope) || !['canvas', 'toolbar'].includes(origin)) throw new Error('输出格式、范围或动作来源无效。')
+  if (copy !== undefined && typeof copy !== 'function') throw new Error('图片剪贴板需要写入端口。')
+  const availability = ({ origin = 'canvas', destination = 'download' } = {}) => output.availability(origin) || (destination === 'clipboard' && !copy ? 'clipboard-unavailable' : null)
+  async function run({ format = 'png', scope = 'selection', destination = 'download', targetId, origin = 'canvas', signal, ...options } = {}) {
+    if (!['svg', 'png'].includes(format) || !['selection', 'all'].includes(scope) || !['download', 'clipboard'].includes(destination) || !['canvas', 'toolbar'].includes(origin)) throw new Error('输出格式、范围、去向或动作来源无效。')
+    const timeout = options.timeout ?? 30000
+    if (destination === 'clipboard' && (!Number.isSafeInteger(timeout) || timeout <= 0 || timeout > 2147483647)) throw new Error('剪贴板写入时限无效。')
+    const reason = availability({ origin, destination })
+    if (reason) return { status: 'unavailable', reason }
     return output.run({ origin, signal }, async ({ snapshot, selected, signal, check }) => {
-      const result = await render(snapshot, { ...options, format, ids: scope === 'selection' && selected.length ? selected : undefined, background: withBackground ? background : null, signal })
+      if (targetId != null && (destination !== 'clipboard' || scope !== 'selection' || snapshot.store[targetId]?.typeName !== 'shape')) return { status: 'unavailable', reason: 'output-target-unavailable' }
+      const ids = targetId != null ? [targetId] : scope === 'selection' && selected.length ? selected : undefined
+      const result = await render(snapshot, { ...options, format, ids, background: withBackground ? background : null, signal })
       check()
       if (result.status === 'empty') return result
       if (result.status !== 'complete' || !(result.bytes instanceof Uint8Array) || !result.bytes.length) throw new Error('输出结果不完整。')
-      await download(result, { filename: `hiCanvas.${format}`, signal })
+      if (destination === 'clipboard') {
+        const delivered = await writeCopy(result, { format, signal, timeout })
+        if (delivered) return delivered
+      } else await download(result, { filename: `hiCanvas.${format}`, signal })
       return result
     })
   }
-  return Object.freeze({ state: Object.freeze({ get: () => Object.freeze({ ...output.read(), background: withBackground }) }), run, cancel: output.cancel,
+  // Clipboard APIs cannot undo an in-flight write. Release our lifetime on
+  // cancellation/timeout, but never label that unknown external result success
+  // or read the previous clipboard to try to roll it back. Late results are
+  // consumed by Promise.race and cannot change the returned outcome.
+  async function writeCopy(result, { format, signal, timeout }) {
+    let timer, abort, interruption, started = false
+    const writingController = new AbortController()
+    const interrupted = new Promise((_, reject) => {
+      const stop = message => { interruption = new Error(message); writingController.abort(interruption); reject(interruption) }
+      abort = () => stop('复制已中断，剪贴板写入结果未知。')
+      signal.addEventListener('abort', abort, { once: true })
+      timer = setTimeout(() => stop('复制超时，剪贴板写入结果未知。'), timeout)
+    })
+    try {
+      const writing = Promise.resolve().then(() => { signal.throwIfAborted(); started = true; return copy(result, { format, signal: writingController.signal }) })
+      await Promise.race([writing, interrupted])
+      if (interruption) return { status: 'unknown', message: interruption.message }
+    } catch (error) {
+      if (started && interruption) return { status: 'unknown', message: interruption.message }
+      throw error
+    } finally { clearTimeout(timer); signal.removeEventListener('abort', abort) }
+  }
+  return Object.freeze({ state: Object.freeze({ get: () => Object.freeze({ ...output.read(), background: withBackground }) }), run, availability, cancel: output.cancel,
     setBackground(value) { output.assertActive(); if (typeof value !== 'boolean') throw new Error('背景开关需要布尔值。'); withBackground = value },
     dispose: output.dispose,
   })

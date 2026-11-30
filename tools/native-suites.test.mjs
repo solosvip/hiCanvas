@@ -231,6 +231,19 @@ test('资源冲突专项独立入表、懒加载，并先准备原生守卫再�
   assert.match(probe, /return prepareShapeLinksProbe\(context\)/)
 })
 
+test('copyImageOnly先装私有写入守卫，使用输出夹具且不改变旧入口间顺序', () => {
+  const selected = selectNativeSuite({ copyImageOnly: true, recordConflictsOnly: true, shapeLinksOnly: true })
+  assert.equal(selected.flag, 'copyImageOnly')
+  assert.equal(selected.key, 'copy-image')
+  assert.equal(selected.query, 'gallery=export&case=static&edgeScrolling=0&reduceMotion=1')
+  assert.equal(typeof selected.open, 'function')
+  assert.deepEqual(selected.samples.map(sample => Object.keys(sample)), [['copyImage']])
+  assert.deepEqual(selected.reportBefore, ['pid', 'fingerprint'])
+  assert.equal(selected.guardKey, 'native')
+  assert.deepEqual(selected.guardCalls({ prepared: { blocked: ['denied'] } }), ['denied'])
+  assert.equal(selectNativeSuite({ recordConflictsOnly: true, shapeLinksOnly: true }).flag, 'recordConflictsOnly')
+})
+
 test('特殊open先装守卫再建首窗，准备结果交给原sample，不能重复开窗或准备', async t => {
   const f = await fixture(t), prepared = { blocked: [] }
   f.suite.open = async context => {

@@ -18,6 +18,11 @@ const scalable = context => Boolean(context.frame && context.canScale !== false)
 // Two-selection menu has stretch/pack; stack/distribute first appear at three.
 export const canvasActions = Object.freeze([
   ...[['copy', '复制', 'c'], ['cut', '剪切', 'x'], ['paste', '粘贴', 'v']].map(([id, label, key]) => entry(id, label, id === 'paste' ? 0 : 1, context => ({ clipboard: id, selectedIds: context.ids }), shortcut([key], { mod: true, ...(id === 'paste' && { shift: undefined }) }))),
+  // #211 legacy v0.0.106: offscreen native input and a private clipboard
+  // recorded two PNG writes on key repeat. Keep the binding and write once.
+  ...['svg', 'png'].map(format => Object.freeze({ ...entry(`copy-as-${format}`, `复制为 ${format.toUpperCase()}`, 0,
+    () => ({ output: { destination: 'clipboard', format, scope: 'selection' } }), format === 'png' ? shortcut(['c'], { mod: true, shift: true }) : null,
+    context => pageShapes(context.records, context.pageId).length > 0), allowLocked: true })),
   entry('paste-at-cursor', '粘贴至光标处', 0, () => ({ clipboard: 'paste-at-cursor' })),
   entry('duplicate', '复制副本', 1, context => {
     const offset = context.duplicateOffset || { x: Math.abs(context.frame.w * Math.cos(context.frame.rotation || 0)) + Math.abs(context.frame.h * Math.sin(context.frame.rotation || 0)) + 10, y: 0 }

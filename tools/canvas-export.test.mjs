@@ -4,6 +4,20 @@ import assert from 'node:assert/strict'
 import { creationFixture } from './creation-test-fixture.mjs'
 import { createCanvasExport } from '../engine/index.js'
 
+test('下载和复制交付同一个完整产物，单次动作只渲染一次且不另造字节', async () => {
+  const f = await creationFixture(), result = Object.freeze({ status: 'complete', bytes: new Uint8Array([1, 2, 3]), mime: 'image/png' })
+  const ports = []; let renders = 0
+  const exporter = createCanvasExport({ session: f.session, interaction: f.interaction, background: '#fff', render: async () => { renders++; return result },
+    download: value => ports.push(['download', value]), copy: value => ports.push(['clipboard', value]) })
+  try {
+    assert.equal(await exporter.run(), result); assert.equal(renders, 1)
+    assert.equal(await exporter.run({ destination: 'clipboard' }), result); assert.equal(renders, 2)
+    assert.deepEqual(ports.map(([destination]) => destination), ['download', 'clipboard'])
+    for (const [, delivered] of ports) { assert.equal(delivered, result); assert.equal(delivered.bytes, result.bytes) }
+    assert.equal(f.commits.length, 0)
+  } finally { exporter.dispose(); f.close() }
+})
+
 test('导出动作固定目标、背景只属于会话，空选回退整页而全部忽略选择', async () => {
   const f = await creationFixture({ commands: [{ type: 'create_shape', id: 'shape:a', shapeType: 'geo' }] })
   const output = [], saved = []

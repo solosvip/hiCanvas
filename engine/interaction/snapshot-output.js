@@ -41,7 +41,7 @@ export function createSnapshotOutput({ session, interaction }) {
       if (active === controller) active = null
     }
   }
-  return { run, cancel, read: () => Object.freeze({ busy: !!active, lastError }),
+  return { run, cancel, availability: (origin = 'canvas') => unavailable(origin), read: () => Object.freeze({ busy: !!active, lastError }),
     assertActive() { if (disposed) throw new Error('输出会话已关闭。') },
     dispose() { if (!disposed) { disposed = true; cancel() } },
   }

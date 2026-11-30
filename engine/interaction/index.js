@@ -1,6 +1,6 @@
 import { matchesCanvasShortcut } from './shortcuts.js'
 import { atom } from '@tldraw/state'
-import { checkedCamera, createSpatialIndex } from '../../renderer/geometry.js'
+import { checkedCamera, createSpatialIndex, screenToCanvas } from '../../renderer/geometry.js'
 import { normalizeInput } from './input.js'
 import { createSelectionTool } from './select.js'
 import { createSelectionFrame } from './selection-frame.js'
@@ -61,7 +61,7 @@ export const canvasToolRegistry = Object.freeze({ select: createSelectionTool, h
 // Optional handleMetrics are screen CSS pixels: cornerHit/edgeHit are
 // half-extents, rotationOffset is per-axis, rotationRadius is a radius.
 // Hosts may supply design tokens; the engine validates and copies the values.
-export function createCanvasInteraction({ session, camera, pageId, toolIds = ['select', 'hand'], viewport, inputDevice = null, invertZoom = false, reduceMotion = false, edgeScrolling = true, handleMetrics, shortcutsEnabled = true, inputContext, measureFrameTitle, controlPointSnapping = false, snapping = {}, snapModifier = 'meta', displayName = null, clipboard: clipboardPort, flatten: flattenPort, boardId = '', onRequestFocus, bookmarkMetadata }) {
+export function createCanvasInteraction({ session, camera, pageId, toolIds = ['select', 'hand'], viewport, inputDevice = null, invertZoom = false, reduceMotion = false, edgeScrolling = true, handleMetrics, shortcutsEnabled = true, inputContext, measureFrameTitle, controlPointSnapping = false, snapping = {}, snapModifier = 'meta', displayName = null, clipboard: clipboardPort, output, flatten: flattenPort, boardId = '', onRequestFocus, bookmarkMetadata }) {
   if (!session?.store || !toolIds.length || toolIds.some(id => !Object.hasOwn(canvasToolRegistry, id))) throw new Error('交互模块需要运行时和已登记工具。')
   const metrics = checkedHandleMetrics(handleMetrics)
   if (typeof controlPointSnapping !== 'boolean') throw new Error('控制点吸附需要布尔值。')
@@ -135,7 +135,7 @@ export function createCanvasInteraction({ session, camera, pageId, toolIds = ['s
     creation.toolChanged(id)
     return tool
   }
-  const context = { session, index, targets, selection, duplicates, handleMetrics: metrics, controlPointSnapping, snapModifier, displayName, read, change, report, measureFrameTitle, pageId: activePage, returnToSelect: () => { if (!disposed && toolIds.includes('select')) setTool('select') } }
+  const context = { session, index, targets, selection, duplicates, output, handleMetrics: metrics, controlPointSnapping, snapModifier, displayName, read, change, report, measureFrameTitle, pageId: activePage, returnToSelect: () => { if (!disposed && toolIds.includes('select')) setTool('select') } }
   snaps = createSnapping(context, snapping); context.snapping = snaps
   const creation = createCreationControls({ read, change, switchTool: setTool, canUseTool: id => toolIds.includes(id), setGeo: geo => styles.setCreationGeo(geo) })
   context.creation = creation
@@ -273,6 +273,15 @@ export function createCanvasInteraction({ session, camera, pageId, toolIds = ['s
     },
     runAction(id, options) { assertActive(); return actions.run(id, options) },
     getActions() { assertActive(); return actions.describe() },
+    // A visible locked shape can be an output target without becoming editable.
+    getImageCopyTarget(point) {
+      assertActive()
+      if (!Number.isFinite(point?.x) || !Number.isFinite(point?.y)) return null
+      const { camera, focusedGroupId, selectedIds } = read()
+      const [hit] = index.hitsAtPoint(screenToCanvas(point, camera), 0, { geoInterior: true })
+      if (!hit || targets.lineage(hit).some(record => selectedIds.includes(record.id))) return null
+      return targets.target(hit, targets.scopeFor(hit, targets.validScope(focusedGroupId)))
+    },
     // Immutable {source,next,selectionCount,styles}; Mixed/unsupported omit value.
     // Group queries include locked descendants, so Mixed can remain after a set.
     getStyles() { assertActive(); return styles.get() },

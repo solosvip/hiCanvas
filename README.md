@@ -453,16 +453,24 @@ GitHub Gist（#220）只接受 `https://gist.github.com/<十六进制ID>` 或 `/
 
 ### 新编辑底座的画布输出（#210，独立合成预览）
 
-正式应用暂沿用旧编辑器。合成预览 `/?gallery=export&case=static` 提供选择/全部的 SVG、PNG 下载和背景开关；`case=text|media|empty|animation|decorations|external|network` 覆盖文字、媒体、空画板、当前动画、标题/书签及两类网络边界。没有系统剪贴板、打印或扁平化入口。背景颜色从现有 `--color-surface` 令牌读取，透明开关只存在本编辑会话，不保存画板或撤销事务。
+正式应用暂沿用旧编辑器。合成预览 `/?gallery=export&case=static` 提供选择/全部的 SVG、PNG 下载和背景开关；`case=text|media|empty|animation|decorations|external|network` 覆盖文字、媒体、空画板、当前动画、标题/书签及两类网络边界。打印入口仍待后续工单，扁平化用单独的合成预览（见 #213 一节）。背景颜色从现有 `--color-surface` 令牌读取，透明开关只存在本编辑会话，不保存画板或撤销事务。
 
 - `renderer/index.js` 的 `preflightCanvasExport(snapshot, options)` 预检固定快照的世界范围与尺寸；`renderCanvasExport(snapshot, options)` 返回独立 `Uint8Array bytes`、MIME、bounds、width/height、scale及资源计数。`ids`省略表示整页，显式空列表表示空结果；可传pageId、显式bounds、非负padding、正scale、普通background颜色、AbortSignal及最长30秒timeout。SVG默认1倍、PNG默认2倍；SVG声明尺寸和返回元数据一致，PNG不读取相机或设备像素比。小数范围向外取整。
 - 浏览器宿主提供document；传入对应画板的host可读取已挂载媒体的当前画面。图片先冻结并内联；生成网页/影片/幻灯片只经公开内容通道截图，不访问隔离DOM。未挂载时创建临时实例：影片暂停并取第0帧，视频取第0帧，幻灯片取当前内容页。已有播放实例不seek、不暂停。未知外部嵌入缺少截图通道时明确失败。SVG静态几何仍为矢量；文字使用共享排版输出SVG text并内联随应用分发的字体。中文、表情、系统标题和署名的后备字体取决于打开文件的系统。
-- `engine/index.js` 的 `createCanvasExport({session,interaction,render,download,background})` 决定选择/整页及输入门禁。`run({format,scope,origin,signal,...options})` 的scope为selection或all；空选回退整页，all忽略选择，空画板返回empty。默认origin=canvas；明确由工具栏点击的宿主可传toolbar，允许按钮获得焦点后的form归属，仍拒绝文字编辑、菜单、输入法组合、手势及提交中的动作。`setBackground(boolean)`只改本会话，`cancel()/dispose()`阻止尚未交付的输出下载。宿主下载端口必须在产生外部作用前再次检查signal。
+- `engine/index.js` 的 `createCanvasExport({session,interaction,render,download,copy,background})` 决定选择/整页及输入门禁。`run({format,scope,destination,origin,signal,...options})` 的scope为selection或all；空选回退整页，all忽略选择，空画板返回empty。默认origin=canvas；明确由工具栏点击的宿主可传toolbar，允许按钮获得焦点后的form归属，仍拒绝文字编辑、菜单、输入法组合、手势及提交中的动作。`setBackground(boolean)`只改本会话，`cancel()/dispose()`阻止尚未交付的输出下载。宿主下载端口必须在产生外部作用前再次检查signal。
 - 分配PNG之前限制每边8192、总像素1600万；源图片先检查容器声明尺寸，仍需浏览器成功解码，不保证编解码器私有工作内存。输出文件与素材累计各限64MB。隔离网页截图另外遵守内容通道已有4096边长/1600万像素限制。图片只读快照授权的本机asset/page-assets或内联图，字体只读随应用分发的清单。外链图片及书签预览/图标在读取、解码前换成占位，返回一条汇总warnings，blockedResources计份数；其他异常带blockedResources/failedResources，整次失败不返回半个文件。画框标题复用浏览器的共享测量，书签复用既有组件和截图画法，SVG导出包含它们时也需浏览器宿主。
 - 生成网页、影片和幻灯片的导出与显示使用同一个隔离网络边界；内容自己的外部资源可能再次加载。导出不赋予画板来源权限，不承诺完全离线；完全离线输出另行实现。原生专项分别记录父页、本机测试服务及内容来源的请求；画板素材外部请求必须为0，内容导出外部目标必须是同夹具显示时目标的子集。测试中唯一声明的外部图片在发出连接前重定向为自有合成像素，其他外连仍拒绝；这只是测试边界，不是生产禁网策略。
 - 共享普通截图（包括AI参考图、网页和幻灯片）现在也冻结当前动画计算值，保留暂停位置及已播完入场动画的最终状态；只作用于捕获克隆，不改变正在显示内容的播放或进度。影片专用逐帧路径沿用原有冻结行为。
 
 原生专项：设置 `HICANVAS_TEST_ELECTRON` 指向既有Electron可执行文件后，运行 `HICANVAS_EXPORT_PORT=43392 node tools/renderer-preview/export-check.mjs`，输出在 `.scratch/export-smoke/`；该专项也接入 `npm run renderer:smoke`。平台先用14项拒绝/1项成功验证剪贴板、打印、弹窗、外连与下载边界及子框安装回执，再跑原生下载、真实SVG/PNG像素、媒体初始/当前画面及取消/销毁/超时。只允许本次scratch下载，不打开保存对话框。离线回归是 `tools/canvas-export.test.mjs` 和两组 `renderer-export*.test.mjs`，由统一检查入口自动发现。
+
+复制为图像（#211）也在这个合成预览：用右键或“编辑 → 复制为 → SVG/PNG”，PNG另可按 Mod+Shift+C。右键点到选区之外的对象时只复制该目标，包括锁定对象，不改变画板原有选择。无选择且没有指定对象时复制本页全部对象，空页禁用；背景开关和下载共用。菜单可用 Enter、方向键与 Esc；文字输入、展开菜单、select 和输入法组字时不触发画布快捷键。正式 Cowart 界面尚未切换。
+
+输出控制器的 `destination` 默认 `download`，传 `clipboard` 才调用可选 `copy(result,{format,signal})` 端口；每次仅渲染一次，完整同一结果交给一个去向。SVG用 `writeText` 写完整SVG文本（text/plain），PNG仅写标准image/png；不写旧版同字节的自定义PNG类型。普通对象复制和粘贴解析保持原入口，不增加跨动作对象缓存或混合对象MIME；复制成图片后能否从系统剪贴板再粘回先前对象不在本单保证范围。旧版私有事件仍触发系统读取的交错粘贴四格受限，实际粘贴结果未知。
+
+复制与下载共用忙碌/取消门禁，不开编辑事务。实际写入完成才提示成功，失败一次即反馈、不自动重试；默认写入时限30秒。写入前取消不调用剪贴板；写入开始后取消或超时提示“剪贴板写入结果未知”，不读旧剪贴板回滚，迟到结果不改成成功。时限和渲染时限分段计；外部写入是否完成只能由系统决定。
+
+独立原生复制检查：登记检查机及专用端口后，用已有运行时运行 `HICANVAS_TEST_ELECTRON="<既有Electron可执行文件>" HICANVAS_COPY_IMAGE_PORT=43397 node tools/renderer-preview/copy-image-check.mjs`，证据在 `.scratch/copy-image-smoke/`。该入口登记为copyImageOnly；当前完整浏览器入口仍执行原#210下载专项，交付另串行执行本独立复制专项。检查先证明主进程、页面及子框守卫和私有写入，再以原生菜单/键盘验完整MIME/字节、重复键、焦点、失败恢复及取消未知结果；不读写系统剪贴板，不下载、不打开外站。永久Node回归由 `npm test` 自动发现。真实系统权限、跨应用SVG/PNG粘贴、真实IME及最终视觉需用户集中验证。
 
 Slides 容器（#142）在正式编辑事务收尾时整理直接图片/自有 HTML 页，按局部横向中心、同中心按父级 index 排序。默认留白12、间距32；非空框按内容重算且至少1048×600，可以缩回，空框保留大小。页自己的旋转归零，容器及祖先旋转保留。普通元素、组及组内作品不拆成页；显式换父优先于旧提示，只有本次新建且未指定父级的页可自动收纳。锁页需要补位时整笔拒绝，返回 `slides-layout-locked`；不动锁页的后方追加仍可完成。极端负间距按不反转页中心的边界夹住，保存的meta不变；非有限最终几何整笔拒绝。
 

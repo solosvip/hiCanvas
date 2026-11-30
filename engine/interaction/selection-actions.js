@@ -7,7 +7,8 @@ const unavailable = reason => ({ status: 'unavailable', reason })
 
 // The only action-to-runtime adapter. Menus and keyboard use the same planner
 // and preview/commit path; held arrow keys merely extend this same transaction.
-export function createSelectionActions({ session, targets, selection, duplicates, snapping, clipboard, read, change, report, pageId }) {
+export function createSelectionActions({ session, targets, selection, duplicates, snapping, clipboard, output, read, change, report, pageId }) {
+  if (output && (typeof output.run !== 'function' || typeof output.availability !== 'function')) throw new Error('画布输出端口需要执行与可用性查询。')
   let held = null, disposed = false
   function context() {
     const state = read()
@@ -40,6 +41,11 @@ export function createSelectionActions({ session, targets, selection, duplicates
     if (blocked) return unavailable(blocked)
     const plan = planAction(id, options)
     if (!plan.available) return unavailable(plan.reason)
+    if (plan.output) {
+      const targetId = options?.targetId
+      if (targetId != null && targets.lineage(targetId).at(-1)?.parentId !== pageId) return unavailable('output-target-unavailable')
+      return output?.run({ ...options, ...plan.output }) ?? unavailable('output-unavailable')
+    }
     if (plan.clipboard) return clipboard.run(plan.clipboard, plan.selectedIds)
     const previous = [...read().selectedIds]
     try {
@@ -94,7 +100,7 @@ export function createSelectionActions({ session, targets, selection, duplicates
       const blocked = reason(), value = context()
       return canvasActions.map(({ id, label }) => {
         const plan = blocked ? { available: false, reason: blocked } : planCanvasAction(id, value)
-        const reason = plan.reason || (plan.clipboard && clipboard.availability(plan.clipboard)) || null
+        const reason = plan.reason || (plan.clipboard && clipboard.availability(plan.clipboard)) || (plan.output && (output?.availability(plan.output) ?? (output ? null : 'output-unavailable'))) || null
         return { id, label, available: plan.available && !reason, reason }
       })
     },

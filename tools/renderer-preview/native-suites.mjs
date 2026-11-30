@@ -40,6 +40,17 @@ const suites = [
     },
     reportBefore: ['pid', 'fingerprint'], guardKey: 'native', guardCalls: context => context.prepared.blocked,
   }),
+  suite('copyImageOnly', 'copy-image', 'gallery=export&case=static&edgeScrolling=0&reduceMotion=1', [{
+    copyImage: async context => (await import('./copy-image-smoke.mjs')).copyImageSmoke(context.window, context.manifest.output, context.prepared, context.manifest.url),
+  }], {
+    open: async context => {
+      const { prepareCopyImageProbe } = await import('./copy-image-smoke.mjs')
+      const prepared = await prepareCopyImageProbe(context)
+      return { window: prepared.window, prepared }
+    },
+    reportBefore: ['pid', 'fingerprint'], guardKey: 'native',
+    guardCalls: context => context.prepared.blocked,
+  }),
   suite('recordConflictsOnly', 'record-conflicts', 'gallery=image-import&edgeScrolling=0&reduceMotion=1', [{
     recordConflicts: async context => (await import('./record-conflicts-smoke.mjs')).recordConflictsSmoke(context.window, context.manifest.output, context.prepared, context.manifest.url),
   }], {
