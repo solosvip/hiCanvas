@@ -28,6 +28,6 @@ export function Video({ scene, shape }) {
   }, [src, current.time, current.playing])
   const report = event => scene.onVideoInput?.({ type: 'playback', event: event.type, id: shape.id, assetId: shape.props.assetId, time: event.currentTarget.currentTime, playing: !event.currentTarget.paused })
   const broken = !src || failed === src
-  return h('div', { 'data-video-state': broken ? 'missing' : 'ready', ...(interacting && { 'data-canvas-input-owner': 'video' }), style: { position: 'relative', width: shape.props.w, height: shape.props.h, overflow: 'hidden', pointerEvents: interacting ? 'auto' : 'none', background: 'var(--color-minimap-background)', color: 'var(--color-secondary)' } },
+  return h('div', { 'data-video-state': broken ? 'missing' : 'ready', ...(interacting && { 'data-canvas-input-owner': 'video' }), style: { position: 'relative', width: shape.props.w, height: shape.props.h, overflow: 'hidden', pointerEvents: interacting ? 'auto' : 'none', background: 'var(--color-placeholder-surface)', color: 'var(--color-canvas-ink)' } },
     broken ? h('span', { role: 'img', 'aria-label': '视频不可用' }, '视频不可用') : h('video', { key: src, ref, src, muted: true, loop: true, playsInline: true, controls: interacting, preload: 'metadata', disablePictureInPicture: true, disableRemotePlayback: true, 'aria-label': shape.props.altText || asset.props.name || '视频', style: { display: 'block', width: '100%', height: '100%', objectFit: 'cover' }, onError: () => setFailed(src), onPlay: report, onPause: report, onSeeked: report, onTimeUpdate: report }))
 }

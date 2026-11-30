@@ -68,6 +68,6 @@ ${bar} svg {
   outline: none;
 }
 [data-text-link-input]::placeholder { color: var(--color-text-toolbar-placeholder); opacity: 1; }
-[data-text-link-input][aria-invalid='true'] { color: var(--color-error); }
+[data-text-link-input][aria-invalid='true'] { color: var(--color-canvas-error); }
 ::highlight(canvas-text-link-target) { background-color: var(--color-text-link-target); }
 `

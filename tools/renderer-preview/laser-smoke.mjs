@@ -50,7 +50,7 @@ export async function laserSmoke(window, output) {
   async function load(mode = 'empty', query = '') {
     await window.loadURL(`${origin}/?gallery=laser&laserCase=${mode}&edgeScrolling=0${query}`)
     await until(s => s?.ready)
-    await evaluate(`document.querySelector('#canvas').style.backgroundColor='#ffffff';document.querySelector('#canvas').focus();
+    await evaluate(`document.querySelector('[data-canvas-renderer]').style.backgroundColor='#ffffff';document.querySelector('#canvas').focus();
       window.__laserRuntimeErrors=[];window.__laserEvents=[];window.__laserExpectedTokenErrors=[];
       window.addEventListener('error',e=>{if(window.__laserExpectTokenError&&/^(?:Uncaught )?(?:Error: )?激光绘制缺少有效颜色和宽度设计令牌。$/.test(e.message)){window.__laserExpectedTokenErrors.push(e.message);e.preventDefault()}else window.__laserRuntimeErrors.push(e.message)});
       window.addEventListener('unhandledrejection',e=>window.__laserRuntimeErrors.push(String(e.reason)));
@@ -149,7 +149,7 @@ export async function laserSmoke(window, output) {
     // Two independent legacy captures for each background; expectations are
     // literal composite RGB, never inferred from the implementation's alpha.
     for (const background of ['white', 'black']) for (const z of [.5, 1, 2]) {
-      await load(); await evaluate(`document.querySelector('#canvas').style.backgroundColor=${JSON.stringify(background)};window.__HICANVAS_RENDERER_PREVIEW__.resetCamera({x:0,y:0,z:${z}});void 0`)
+      await load(); await evaluate(`document.querySelector('[data-canvas-renderer]').style.backgroundColor=${JSON.stringify(background)};window.__HICANVAS_RENDERER_PREVIEW__.resetCamera({x:0,y:0,z:${z}});void 0`)
       await key('K'); await trace(440, false)
       const expected = background === 'white' ? [255, 77, 77] : [178, 0, 0]
       const [center, adjacent] = await capture(`${background}-zoom-${z}`, [[280, 440], [420, 440]], { x: 280, y: 440, background, expected })

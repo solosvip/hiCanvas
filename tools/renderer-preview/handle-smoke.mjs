@@ -37,7 +37,7 @@ export async function handleSmoke(target, output) {
     await evaluate(`window.__HICANVAS_RENDERER_PREVIEW__.resetCamera({x:${120 / z},y:${120 / z},z:${z}});void 0`)
     await delay(80)
     const style = await evaluate(`(()=>{const e=document.querySelector('[data-selection-handle=top_left]'),r=e.getBoundingClientRect(),s=getComputedStyle(e);return {w:r.width,h:r.height,border:s.borderTopWidth,color:s.borderTopColor,fill:s.backgroundColor,count:document.querySelectorAll('[data-selection-handle]').length}})()`)
-    check(near(style.w, 10) && near(style.h, 10) && style.border === '2px' && style.color === 'rgb(47, 128, 237)' && style.fill === 'rgb(255, 255, 255)' && style.count === 4, `手柄尺寸/令牌错误：${JSON.stringify(style)}`)
+    check(near(style.w, 10) && near(style.h, 10) && style.border === '2px' && style.color === 'rgb(47, 128, 237)' && style.fill === 'rgb(249, 250, 251)' && style.count === 4, `手柄尺寸/令牌错误：${JSON.stringify(style)}`)
     // DOM and compositing finish on different frames in offscreen Chromium.
     // Wait for the actual paint, then assert pixels; never accept CSS alone.
     let image

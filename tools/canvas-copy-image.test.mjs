@@ -11,7 +11,7 @@ async function fixture(options = {}) {
   const f = await creationFixture({ commands: [{ type: 'create_shape', id: 'shape:a', shapeType: 'geo' }, { type: 'create_shape', id: 'shape:offscreen', shapeType: 'geo', x: 3000 }],
     output: { run: value => exporter.run(value), availability: value => exporter.availability(value) }, ...options })
   const renders = [], downloads = [], copies = []
-  exporter = createCanvasExport({ session: f.session, interaction: f.interaction, background: '#fff', render: async (snapshot, value) => { const result = complete(value.format); renders.push({ snapshot, value, result }); return result }, download: result => downloads.push(result), copy: result => copies.push(result) })
+  exporter = createCanvasExport({ session: f.session, interaction: f.interaction, render: async (snapshot, value) => { const result = complete(value.format); renders.push({ snapshot, value, result }); return result }, download: result => downloads.push(result), copy: result => copies.push(result) })
   return { ...f, exporter, renders, downloads, copies, close() { exporter.dispose(); f.close() } }
 }
 
@@ -91,7 +91,7 @@ test('图片动作不替代普通对象copy/paste端口或加入跨动作对象�
 test('共享busy覆盖渲染和实际写入，等write完成才成功；不同控制器互不取消', async () => {
   const f = await creationFixture(), write = deferred(), entered = deferred()
   let downloads = 0, writes = 0
-  const setup = { session: f.session, interaction: f.interaction, background: '#fff', render: async () => complete('png'), download: () => downloads++ }
+  const setup = { session: f.session, interaction: f.interaction, render: async () => complete('png'), download: () => downloads++ }
   const a = createCanvasExport({ ...setup, copy: () => { writes++; entered.resolve(); return write.promise } }), b = createCanvasExport({ ...setup, copy: async () => {} })
   try {
     const pending = a.run({ destination: 'clipboard' }); await entered.promise
@@ -105,7 +105,7 @@ test('共享busy覆盖渲染和实际写入，等write完成才成功；不同�
 test('写入前取消0调用；写入开始后取消立即返回结果未知，迟到结果不提示成功', async () => {
   const f = await creationFixture(), render = deferred(), write = deferred(), entered = deferred()
   let writing = false, writes = 0
-  const a = createCanvasExport({ session: f.session, interaction: f.interaction, background: '#fff', render: () => writing ? Promise.resolve(complete('png')) : render.promise, download: () => assert.fail('copy downloaded'), copy: () => { writes++; entered.resolve(); return write.promise } })
+  const a = createCanvasExport({ session: f.session, interaction: f.interaction, render: () => writing ? Promise.resolve(complete('png')) : render.promise, download: () => assert.fail('copy downloaded'), copy: () => { writes++; entered.resolve(); return write.promise } })
   try {
     const first = a.run({ destination: 'clipboard' }); a.cancel(); render.resolve(complete('png'))
     assert.equal((await first).status, 'cancelled'); assert.equal(writes, 0)
@@ -119,7 +119,7 @@ test('写入前取消0调用；写入开始后取消立即返回结果未知，�
 
 test('写入错误不重试，忙状态释放且可重新尝试；缺能力不先渲染', async () => {
   const f = await creationFixture(); let renders = 0, writes = 0, fail = true
-  const setup = { session: f.session, interaction: f.interaction, background: '#fff', render: async () => { renders++; return complete('png') }, download: () => assert.fail('copy downloaded') }
+  const setup = { session: f.session, interaction: f.interaction, render: async () => { renders++; return complete('png') }, download: () => assert.fail('copy downloaded') }
   const a = createCanvasExport({ ...setup, copy: () => { writes++; if (fail) throw new DOMException('Denied', 'NotAllowedError') } }), missing = createCanvasExport(setup)
   try {
     assert.equal((await missing.run({ destination: 'clipboard' })).reason, 'clipboard-unavailable'); assert.equal(renders, 0)
@@ -131,7 +131,7 @@ test('写入错误不重试，忙状态释放且可重新尝试；缺能力不�
 test('写入超时返回未知，拒绝非法时限，不留下busy或重试', async t => {
   t.mock.timers.enable({ apis: ['setTimeout'] })
   const f = await creationFixture(), entered = deferred(), late = deferred(); let writes = 0, successful = 0, writeSignal
-  const a = createCanvasExport({ session: f.session, interaction: f.interaction, background: '#fff', render: async () => complete('png'), download: () => assert.fail(), copy: async (_result, { signal }) => { writes++; writeSignal = signal; entered.resolve(); await late.promise; signal.throwIfAborted(); successful++ } })
+  const a = createCanvasExport({ session: f.session, interaction: f.interaction, render: async () => complete('png'), download: () => assert.fail(), copy: async (_result, { signal }) => { writes++; writeSignal = signal; entered.resolve(); await late.promise; signal.throwIfAborted(); successful++ } })
   try {
     const pending = a.run({ destination: 'clipboard', timeout: 20 }); await entered.promise; t.mock.timers.tick(20)
     assert.equal((await pending).status, 'unknown'); assert.equal(writes, 1); assert.equal(a.state.get().busy, false)

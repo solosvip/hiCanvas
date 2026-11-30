@@ -1,6 +1,7 @@
 import { getContentChannel, renderContentCapture } from '../content-channel/index.js'
 import { createElement as h } from 'react'
-import { Bookmark } from './bookmark.js'
+import { Bookmark, bookmarkRadius } from './bookmark.js'
+import { cardPaint } from './palette.js'
 import { describeEmbed, loadEmbedHtml } from './embed-content.js'
 import { loadGeneratedFrame } from './content-host.js'
 import { videoSource } from './video-source.js'
@@ -38,7 +39,15 @@ async function imagePixels(source, doc, signal) {
   } finally { image.removeAttribute('src'); if (canvas) canvas.width = canvas.height = 0 }
 }
 
-async function captureEmbed(shape, { document: doc, instances, signal, scale, cleanups }) {
+// A capture is opaque, so a rounded card would bring its own square of white.
+function roundCorners(canvas, { w, h }, radius) {
+  const context = canvas.getContext('2d')
+  context.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0)
+  context.globalCompositeOperation = 'destination-in'
+  context.beginPath(); context.roundRect(0, 0, w, h, radius); context.fill()
+}
+
+async function captureEmbed(shape, { document: doc, instances, signal, scale, cleanups, radius = 0 }) {
   requireDocument(doc)
   const description = describeEmbed(shape)
   if (!description.source) throw new Error('外部嵌入不提供隔离截图通道，无法输出此对象。')
@@ -87,6 +96,7 @@ async function captureEmbed(shape, { document: doc, instances, signal, scale, cl
   try {
     signal.throwIfAborted()
     if (!owned && (!iframe.isConnected || iframe.getAttribute('src') !== initial.src)) throw new Error('输出中的内容实例已更换。')
+    if (radius) roundCorners(canvas, shape.props, radius)
     return canvas.toDataURL('image/png')
   }
   finally { canvas.width = canvas.height = 0 }
@@ -119,23 +129,25 @@ async function captureVideo(shape, asset, { document: doc, instances, signal, sc
   } finally { canvas.width = canvas.height = 0; if (owned) video.pause() }
 }
 
-async function captureBookmark(shape, scene, { document: doc, assets, signal, cleanups, ...options }) {
+async function captureBookmark(shape, scene, { document: doc, assets, signal, cleanups, theme, ...options }) {
   requireDocument(doc)
   exportSize({ x: 0, y: 0, w: shape.props.w, h: shape.props.h }, { scale: options.scale })
   const asset = scene.records[shape.props.assetId], records = { ...scene.records }
   if (asset) {
     const props = { ...asset.props }
-    for (const name of ['image', 'favicon']) if (props[name]) props[name] = await assets.image(props[name]) || exportImagePlaceholder
+    for (const name of ['image', 'favicon']) if (props[name]) props[name] = await assets.image(props[name]) || exportImagePlaceholder(theme)
     records[asset.id] = { ...asset, props }
   }
   const tokens = doc.defaultView.getComputedStyle(options.host || doc.documentElement)
-  const style = Object.fromEntries(['--color-surface', '--color-on-surface', '--font-body-md'].map(name => [name, tokens.getPropertyValue(name)]))
+  const style = { '--font-body-md': tokens.getPropertyValue('--font-body-md') }
   const { renderToStaticMarkup } = await waitExport(import('react-dom/server.browser'), signal)
-  const html = '<!doctype html>' + renderToStaticMarkup(h('html', { style }, h('body', { style: { margin: 0, overflow: 'hidden' } }, h(Bookmark, { shape, scene: { store: { get: id => records[id] } } }))))
+  const html = '<!doctype html>' + renderToStaticMarkup(h('html', { style }, h('body', { style: { margin: 0, overflow: 'hidden', background: cardPaint(theme).border } }, h(Bookmark, { shape, scene: { store: { get: id => records[id] } }, theme, flat: true }))))
+  // The page around the card has the border's colour: nothing lighter or darker
+  // is blended into the rounded edge before the corners are cut off.
   // Reuse the component's full card layout through the same isolated public
   // capture channel as generated content. No parent-side child DOM access.
   const draft = { ...shape, type: 'embed', props: { w: shape.props.w, h: shape.props.h, url: 'data:text/html;charset=utf-8,' + encodeURIComponent(html) }, meta: { cowartHtmlDraft: true } }
-  return captureEmbed(draft, { ...options, document: doc, signal, cleanups, instances: new Map() })
+  return captureEmbed(draft, { ...options, document: doc, signal, cleanups, instances: new Map(), radius: bookmarkRadius })
 }
 
 export async function prepareExportMedia(scene, options) {
@@ -154,7 +166,7 @@ export async function prepareExportMedia(scene, options) {
       if (shape.type === 'image') {
         const asset = scene.records[shape.props.assetId]
         const source = await assets.image(asset?.props.src)
-        media.set(shape.id, source === null ? exportImagePlaceholder : await imagePixels(source, options.document, signal))
+        media.set(shape.id, source === null ? exportImagePlaceholder(options.theme) : await imagePixels(source, options.document, signal))
       } else if (shape.type === 'embed') media.set(shape.id, await captureEmbed(shape, options))
       else if (shape.type === 'video') media.set(shape.id, await captureVideo(shape, scene.records[shape.props.assetId], options))
       else if (shape.type === 'bookmark') media.set(shape.id, await captureBookmark(shape, scene, options))

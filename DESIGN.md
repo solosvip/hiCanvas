@@ -3,31 +3,63 @@ name: hiCanvas — Cowart baseline
 description: 沿用用户选定的 Cowart 画板；本次导入保持原有视觉与组件，不做风格合并或重新设计。
 colors:
   primary: "#2f80ed"
-  overlay-brush-stroke: "#0000001a"
-  overlay-brush-fill: "#0000000a"
+  canvas-background: "#f9fafb"
+  canvas-background-dark: "#101011"
+  canvas-ink: "#2e2e2e"
+  canvas-ink-dark: "#d9d9d9"
+  canvas-error: "#c2410c"
+  canvas-error-dark: "#ff8787"
+  placeholder-surface: "#edf0f2"
+  placeholder-surface-dark: "#1a1a1c"
+  overlay-handle-fill: "#f9fafb"
+  overlay-handle-fill-dark: "#101011"
+  overlay-brush-stroke: "#8d8d8d40"
+  overlay-brush-fill: "#9393931a"
   minimap-background: "#edf0f2"
+  minimap-background-dark: "#1a1a1c"
   minimap-shape: "#6e7477"
+  minimap-shape-dark: "#bdc0c2"
+  minimap-selected: "#3182ed"
+  minimap-selected-dark: "#4387f4"
   minimap-viewport: "#0000001a"
+  minimap-viewport-dark: "#ffffff1a"
   overlay-crop-ghost: "#0000001a"
   overlay-scribble-stroke: "#2f80ed52"
   overlay-eraser-preview: "#00000052"
-  overlay-eraser-stroke: "#0000000a"
+  overlay-eraser-stroke: "#92929215"
   overlay-laser-stroke: "#ff0000b3"
   grid-dot: "#6e6e6e"
   shape-link-background: "#f9fafb"
+  shape-link-background-dark: "#101011"
   shape-link-ink: "#2e2e2e"
+  shape-link-ink-dark: "#d9d9d9"
   shape-link-selected: "#3182ed"
+  shape-link-selected-dark: "#4387f4"
+  text-caret: "#000000"
+  text-caret-dark: "#f9fafb"
+  text-selection: "#3182ed"
+  text-selection-dark: "#4387f4"
+  text-selection-ink: "#ffffff"
   text-highlight: "#fddd00"
+  text-highlight-dark: "#d1b500"
   text-link: "#3182ed"
   text-link-target: "#2f80ed40"
   text-toolbar-surface: "#fcfcfc"
+  text-toolbar-surface-dark: "#202025"
   text-toolbar-ink: "#2e2e2e"
+  text-toolbar-ink-dark: "#d9d9d9"
   text-toolbar-tile: "#0000000b"
+  text-toolbar-tile-dark: "#ffffff0d"
   text-toolbar-placeholder: "#6e7477"
+  text-toolbar-placeholder-dark: "#bdc0c2"
   text-toolbar-disabled: "#b4b8ba"
+  text-toolbar-disabled-dark: "#6f7074"
   text-toolbar-rim: "#ffffff"
+  text-toolbar-rim-dark: "#353442"
   text-toolbar-shadow-near: "#00000047"
+  text-toolbar-shadow-near-dark: "#00000080"
   text-toolbar-shadow-far: "#00000024"
+  text-toolbar-shadow-far-dark: "#00000080"
   secondary: "#596170"
   tertiary: "#0ea5e9"
   neutral: "#f7f5ef"
@@ -77,8 +109,10 @@ spacing:
   text-toolbar-rim: 1px
   text-toolbar-shadow-near-y: 1px
   text-toolbar-shadow-near-blur: 2px
+  text-toolbar-shadow-near-blur-dark: 3px
   text-toolbar-shadow-far-y: 2px
   text-toolbar-shadow-far-blur: 6px
+  text-toolbar-shadow-far-blur-dark: 12px
   grid-dot-radius: 1px
   grid-dot-offset: 0.5px
   grid-l1-fade-start: 7px
@@ -128,6 +162,12 @@ Cowart 与 tldraw 的既有组件是本轮沿用的上游界面。`src/styles/co
 
 画布外层使用原有暖色底板，浮层和工具栏保持原有表面、文字与焦点色。成功、错误与禁用状态沿用来源组件的反馈；不得用品牌色重染用户画出的形状。
 
+新编辑器的画布有浅色和深色两套。令牌名以 `-dark` 结尾的，是同名令牌在深色画板上的取值：生成时统一写进 `[data-canvas-theme="dark"]`，渲染层按当前主题给画板元素标上 light 或 dark，样式只引用不带 `-dark` 的名字；只有 `-dark` 而没有同名浅色令牌时生成报错。没有 `-dark` 的令牌两套相同。没有标记主题的页面（旧编辑器、设置、对话）不受影响。两套值都是 2026-11-30 在隔离旧版同一张合成画板上逐像素读到的。
+
+画板底色是 canvas-background，画布里的界面文字用 canvas-ink，出错提示用 canvas-error，缺图缺视频和还没载入的内容用 placeholder-surface 打底。四角手柄里面填的是画板底色（overlay-handle-fill），选择框、框选、涂抹、橡皮、激光、吸附线、网格两套相同：框选和橡皮的灰用半透明中灰写成，浅底深底都看得见。
+
+十三种颜色的描边、填充、图案、荧光笔，便签、画框和书签卡片属于作品颜色，跟着主题取，不作令牌，两套都在 `renderer/palette.js`；画框的底、边线和标题只随主题，不随画框自己的颜色。导出图片、复制成图片和扁平化按当前主题取色，底色是这套主题的画板底色；打印和给 AI 看的标注截图固定用浅色。
+
 ## Typography
 
 字体沿用系统无衬线字体序列。标注按钮的字号、字重和行高直接取自 Cowart。tldraw 自带的字体、形状文字与编辑器内部尺寸由其组件维护。
@@ -162,23 +202,23 @@ Cowart 与 tldraw 的既有组件是本轮沿用的上游界面。`src/styles/co
 
 选择动作的合成预览将无快捷键的拉伸、堆排、紧凑排布、全部解锁和适配画框按钮放进既有视角工具栏，沿用现有按钮、禁用、焦点与间距令牌。可用状态由编辑层提供，不新增正式菜单或视觉令牌。
 
-橡皮擦预览不改作品透明度记录：命中根的渲染透明度为原记录透明度乘 overlay-eraser-preview 的 alpha，普通绘制树与荧光背景树同步，避免后代重复淡化。alpha在挂载时读取八位十六进制CSS令牌、第一次显示淡化时解析，修改令牌后重新挂载生效；只展示不编辑的宿主不加载编辑令牌也能挂载；不对零尺寸组使用mask。尾迹使用 overlay-eraser-stroke 屏幕宽度、圆头；点列有界并随时间收短，停住保留末点，松手短暂收尾后消失。旧版精确寿命、尖尾及缓动未证实，本轮使用100ms和圆头折线近似，作为有意差异集中验收。尾迹色值由2026-11-27两组独立旧版白底截图与新版同位置对照确定：旧版头部合成RGB(246,246,246)，新版(245,245,245)，逐通道差1；使用overlay-eraser-stroke色令牌，永久原生守卫允许逐通道最多差3，不以Canvas反预乘RGBA推断色值。
+橡皮擦预览不改作品透明度记录：命中根的渲染透明度为原记录透明度乘 overlay-eraser-preview 的 alpha，普通绘制树与荧光背景树同步，避免后代重复淡化。alpha在挂载时读取八位十六进制CSS令牌、第一次显示淡化时解析，修改令牌后重新挂载生效；只展示不编辑的宿主不加载编辑令牌也能挂载；不对零尺寸组使用mask。尾迹使用 overlay-eraser-stroke 屏幕宽度、圆头；点列有界并随时间收短，停住保留末点，松手短暂收尾后消失。旧版精确寿命、尖尾及缓动未证实，本轮使用100ms和圆头折线近似，作为有意差异集中验收。尾迹色值由2026-11-27两组独立旧版白底截图（头部合成RGB(246,246,246)）和2026-11-30浅底、深底各一组旧版像素反算确定，两套同一个值；使用overlay-eraser-stroke色令牌，永久原生守卫允许逐通道最多差3，不以Canvas反预乘RGBA推断色值。
 
 画笔与荧光笔的合成编辑预览沿用既有工具按钮、焦点和禁用样式；当前工具用已有按下态标示。检测到触控笔后露出「退出手写笔模式」按钮，退出即隐藏；笔画颜色、粗细、压力与荧光叠色是画板文档数据，复用既有笔迹渲染，不新增应用界面令牌。
 
-画布文字编辑区沿用形状自身的字体、字号、颜色和对齐，透明背景、无额外边框；插入点及选区使用浏览器原生反馈。普通正文、几何标签和箭头标签由同一个富文本视图承载；画框标题用单行输入框，保留既有固定屏幕字号和标题位置。编辑区最小宽度只用于让空文字能放置插入点，采用 text-editor-min-width。编辑时浏览器断行，退出后使用画板统一排版。
+画布文字编辑区沿用形状自身的字体、字号、颜色和对齐，透明背景、无额外边框；插入点用 text-caret，选中的字用 text-selection 底、text-selection-ink 字，两套主题各有取值；其余反馈是浏览器原生的。普通正文、几何标签和箭头标签由同一个富文本视图承载；画框标题用单行输入框，保留既有固定屏幕字号和标题位置。编辑区最小宽度只用于让空文字能放置插入点，采用 text-editor-min-width。编辑时浏览器断行，退出后使用画板统一排版。
 
-编辑画布文字并选中字时，选区上方出现格式浮动栏，编辑画框标题时没有。外观沿用 2026-11-30 旧版实测：浅底、9px 圆角、两层投影加一圈内侧白边；六个 40px 按钮相互重叠 4px，整条 220×40；悬停与按下是按钮内缩 4px 的同一块浅灰。位置在选区上方 8px、左右居中，落在整像素上，离画布四边至少 16px；上方放不下就放到选区下方，不压住文字。链接面板接在浮动栏原位，地址框 148px，不能作链接的地址用 error 色。图标自己画在 16px 方格上、线宽 1.5px，直线落在四分之一像素处，两倍屏上边缘锐利。尺寸、颜色、投影、圆角都是 text-toolbar-* 令牌，间距复用 xs/sm/md/lg；填地址时被作用的文字用 text-link-target 标出。
+编辑画布文字并选中字时，选区上方出现格式浮动栏，编辑画框标题时没有。外观沿用 2026-11-30 旧版实测：浅底（深色画板上是深灰底）、9px 圆角、两层投影加一圈内侧边；六个 40px 按钮相互重叠 4px，整条 220×40；悬停与按下是按钮内缩 4px 的同一块浅灰。位置在选区上方 8px、左右居中，落在整像素上，离画布四边至少 16px；上方放不下就放到选区下方，不压住文字。链接面板接在浮动栏原位，地址框 148px，不能作链接的地址用 error 色。图标自己画在 16px 方格上、线宽 1.5px，直线落在四分之一像素处，两倍屏上边缘锐利。尺寸、颜色、投影、圆角都是 text-toolbar-* 令牌，间距复用 xs/sm/md/lg；填地址时被作用的文字用 text-link-target 标出。
 
-带格式的画布文字沿用 2026-11-29 旧版实测：高亮用 text-highlight 底色和圆角，链接用 text-link 色加下划线，标题上下边距用 text-heading-before/after；这几个值由 generate-tokens 同时写进 renderer/text-tokens.js，画面、编辑区和导出共用。标题字号倍数、列表缩进和符号位置随字体与字号算出，属于排版规则，写在 renderer/text-runs.js 与 renderer/text.js，不作令牌。
+带格式的画布文字沿用 2026-11-29 旧版实测：高亮用 text-highlight 底色和圆角，链接用 text-link 色加下划线（两套主题同一个蓝），标题上下边距用 text-heading-before/after；这几个值由 generate-tokens 同时写进 renderer/text-tokens.js，画面、编辑区和导出共用。标题字号倍数、列表缩进和符号位置随字体与字号算出，属于排版规则，写在 renderer/text-runs.js 与 renderer/text.js，不作令牌。
 
 文字合成预览的字号、字体、适用对齐及自动大小控件复用创建工具栏的按钮和禁用状态；按钮显示当前值，点击顺序切换，不支持的对齐禁用，保存期间全部禁用，编辑区暂时只读，失败后恢复编辑。
 
-小地图沿用隔离旧版的运行画面：152×88 CSS 像素，灰色矩形代表形状（选中用主色），约 10% 黑色的圆角视口填充盖在形状上，背景为冷灰；不重复绘制照片或文字。地图按钮控制展开／收起，窗口宽度不超过 840px 时隐藏（2026-11-26 逐像素调整旧版窗口，840px 隐藏、841px 显示），恢复宽窗口后保留展开偏好。尺寸和配色置信度高，圆角约 4px，沿用 xs 令牌。取景是内容与视口并集、完整等比居中，不添加缩略图内边距。
+小地图沿用隔离旧版的运行画面：152×88 CSS 像素，灰色矩形代表形状（选中用 minimap-selected），约 10% 的圆角视口填充盖在形状上（浅色是黑、深色是白），背景为冷灰；小地图自己也画两套，切换主题时重新取色；不重复绘制照片或文字。地图按钮控制展开／收起，窗口宽度不超过 840px 时隐藏（2026-11-26 逐像素调整旧版窗口，840px 隐藏、841px 显示），恢复宽窗口后保留展开偏好。尺寸和配色置信度高，圆角约 4px，沿用 xs 令牌。取景是内容与视口并集、完整等比居中，不添加缩略图内边距。
 
-2026-11-25 对照运行中的旧版测量，沿用既有观感，不是新设计：选择框使用主色、屏幕线宽约 2px；框选矩形使用约 10% 黑色描边、约 4% 黑色填充，屏幕线宽约 1px；覆盖层线宽不随画布缩放变化。规范没有线宽分组，画布覆盖层的线宽作为尺寸放在 spacing 里，名字以 overlay- 开头；只用于覆盖层，不用于间距。
+2026-11-25 对照运行中的旧版测量，沿用既有观感，不是新设计：选择框使用主色、屏幕线宽约 2px；框选矩形的描边和填充用 overlay-brush-stroke、overlay-brush-fill（2026-11-30 分别在浅色和深色旧版画板上读像素反算，两套同一个值），屏幕线宽约 1px；覆盖层线宽不随画布缩放变化。规范没有线宽分组，画布覆盖层的线宽作为尺寸放在 spacing 里，名字以 overlay- 开头；只用于覆盖层，不用于间距。
 
-2026-11-25 在隔离旧版 tldraw 5.1.1 合成画板中，以原生鼠标和 overlay canvas 截图像素测量：四角手柄外径 10px（含 2px 主色边框、白色内部），角点命中范围中心左右上下各 6px，边线命中范围各 4px；旋转区域不画图标，位于每个角向外两个方向各 7px 处、半径约 6px。像素尺寸置信度高，旋转命中圆来自鼠标光标网格观察、置信度中。尺寸及命中范围均为屏幕 CSS 像素，不随视角缩放变化；overlay- 前缀的 spacing 只用于覆盖层尺寸和输入命中，不用于页面间距。
+2026-11-25 在隔离旧版 tldraw 5.1.1 合成画板中，以原生鼠标和 overlay canvas 截图像素测量：四角手柄外径 10px（含 2px 主色边框，里面是画板底色），角点命中范围中心左右上下各 6px，边线命中范围各 4px；旋转区域不画图标，位于每个角向外两个方向各 7px 处、半径约 6px。像素尺寸置信度高，旋转命中圆来自鼠标光标网格观察、置信度中。尺寸及命中范围均为屏幕 CSS 像素，不随视角缩放变化；overlay- 前缀的 spacing 只用于覆盖层尺寸和输入命中，不用于页面间距。
 
 基础画板、拖动手柄、标注工具、颜色与样式面板、图片工具栏、AI 框及生成面板、HTML 编辑工具栏、Slides 工具栏与演示层均复用上游组件。默认、悬停、焦点、选中、禁用、加载、错误状态沿用已有实现。
 

@@ -1,27 +1,27 @@
 import { createElement as h, useMemo, useRef } from 'react'
 import { textLayout, plainText } from './text.js'
-import { colorPaint, FRAME_TITLE_PAINT } from './palette.js'
+import { colorPaint, framePaint } from './palette.js'
 import { useValue } from '@tldraw/state-react'
 import { TextLines } from './text-paint.js'
 import { measureFrameTitle } from './frame-title-measure.js'
 import { geoLabelLayout } from './geo-label.js'
 
-export function Text({ props }) {
+export function Text({ props, theme }) {
   const layout = textLayout(props)
-  return h('div', { 'data-shape-text': '', style: { width: layout.w, height: layout.h, color: colorPaint(props).text } },
+  return h('div', { 'data-shape-text': '', style: { width: layout.w, height: layout.h, color: colorPaint(props, theme).text } },
     h('div', { style: { position: 'relative', width: layout.w / layout.scale, height: layout.h / layout.scale, transformOrigin: '0 0', transform: `scale(${layout.scale})` } },
-      h(TextLines, { lines: layout.lines, font: props.font })))
+      h(TextLines, { lines: layout.lines, font: props.font, theme })))
 }
 
-export function GeoLabel({ props }) {
+export function GeoLabel({ props, theme }) {
   if (!plainText(props.richText).trim()) return null
   const layout = geoLabelLayout(props)
   if (!layout.lines.some(line => line.text.trim())) return null
-  return h('div', { 'data-shape-text': '', 'data-geo-label': '', style: { position: 'absolute', left: layout.x, top: layout.y, width: layout.w, height: layout.h, color: colorPaint({ color: props.labelColor || props.color }).text } }, h(TextLines, { lines: layout.lines, font: props.font }))
+  return h('div', { 'data-shape-text': '', 'data-geo-label': '', style: { position: 'absolute', left: layout.x, top: layout.y, width: layout.w, height: layout.h, color: colorPaint({ color: props.labelColor || props.color }, theme).text } }, h(TextLines, { lines: layout.lines, font: props.font, theme }))
 }
 
-export function FrameTitle({ text, width, camera }) {
-  const { z } = useValue(camera)
+export function FrameTitle({ text, width, camera, theme }) {
+  const { z } = useValue(camera), paint = framePaint(theme)
   const label = text || 'Frame'
   const naturalWidth = useMemo(() => measureFrameTitle(label), [label])
   const desiredWidth = Math.min(naturalWidth, width * z + 16)
@@ -38,8 +38,8 @@ export function FrameTitle({ text, width, camera }) {
   // 不把缩放CSS变量继承给整张画板；文字过长省略，显式换行保留。
   // Explicit size + containment prevents title width changes propagating a
   // document-wide layout. Measuring a new label never runs on camera updates.
-  return h('div', { 'data-frame-title-root': '', style: { position: 'absolute', left: 0, top: 0, width: naturalWidth, height: 28, contain: 'strict', transformOrigin: '0 0', transform: `scale(${1 / z}) translate(-7px, -28px)`, fontFamily: 'system-ui', fontSize: 12, color: FRAME_TITLE_PAINT.text, textSpacingTrim: 'space-all', textAutospace: 'no-autospace' } },
+  return h('div', { 'data-frame-title-root': '', style: { position: 'absolute', left: 0, top: 0, width: naturalWidth, height: 28, contain: 'strict', transformOrigin: '0 0', transform: `scale(${1 / z}) translate(-7px, -28px)`, fontFamily: 'system-ui', fontSize: 12, color: paint.title, textSpacingTrim: 'space-all', textAutospace: 'no-autospace' } },
     h('div', { 'data-frame-title': '', style: { width: viewport.current.width, height: 28, boxSizing: 'border-box', paddingBottom: 4, overflow: 'hidden' } },
-      h('div', { style: { height: 24, display: 'flex', alignItems: 'center', borderRadius: 4, background: FRAME_TITLE_PAINT.background, boxShadow: `inset 0 0 0 1px ${FRAME_TITLE_PAINT.background}` } },
+      h('div', { style: { height: 24, display: 'flex', alignItems: 'center', borderRadius: 4, background: paint.titleBackground, boxShadow: `inset 0 0 0 1px ${paint.titleBackground}` } },
         h('span', { title: label, style: { padding: '0 6px', whiteSpace: 'pre', overflow: 'hidden', textOverflow: 'ellipsis' } }, label))))
 }

@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { Geometry } from '../renderer/geo.js'
 
 const record = props => ({ type: 'geo', props: { geo: 'rectangle', w: 100, h: 40, size: 'm', scale: 1, fill: 'none', color: 'black', dash: 'solid', ...props } })
-const render = props => renderToStaticMarkup(createElement(Geometry, { shape: record(props) }))
+const render = props => renderToStaticMarkup(createElement(Geometry, { shape: record(props), theme: 'light' }))
 const attributes = markup => Object.fromEntries([...markup.matchAll(/([\w-]+)="([^"]*)"/g)].map(([, name, value]) => [name, value]))
 const strokes = markup => [...markup.matchAll(/<path data-geo-stroke=""[^>]*>/g)].map(([path]) => attributes(path))
 const near = (actual, expected, message) => assert.ok(Math.abs(actual - expected) < 1e-8, `${message}: ${actual} ≠ ${expected}`)
@@ -70,7 +70,7 @@ test('斜纹每格三个独立圆头短划，线宽和间距随文档 scale 同�
   for (const scale of [1, 2]) {
     const markup = render({ fill: 'pattern', scale })
     assert.match(markup, new RegExp(`patternUnits="userSpaceOnUse" width="${8 * scale}" height="${8 * scale}"`))
-    const patternPath = attributes(markup.match(/<path d="[^"]*" stroke="#484848"[^>]*>/)[0])
+    const patternPath = attributes(markup.match(/<path d="[^"]*" stroke="#494949"[^>]*>/)[0])
     assert.equal(Number(patternPath['stroke-width']), 1.25 * scale)
     assert.equal(patternPath['stroke-linecap'], 'round')
     const marks = [...patternPath.d.matchAll(/M([\d.e+-]+),([\d.e+-]+) L([\d.e+-]+),([\d.e+-]+)/g)]

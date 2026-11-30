@@ -1,13 +1,9 @@
 import { createElement as h, useId } from 'react'
 import { getStrokeGeometry } from './stroke-geometry.js'
-import { colorPaint } from './palette.js'
+import { colorPaint, highlighterPaint } from './palette.js'
 import { PATTERN_METRICS } from './geo-metrics.js'
 import { strokePath } from './stroke-path.js'
 export { strokePath } from './stroke-path.js'
-
-// 2026-11-25 对照运行中的旧版画面测量：13 色合成荧光笔；黑色回退黄色。
-// Background alpha .82 and foreground alpha .35 form two ordered page layers.
-const highlights = Object.freeze({ black: '#fddd00', grey: '#cbe7f1', 'light-violet': '#ff88ff', violet: '#c77cff', blue: '#10acff', 'light-blue': '#00f4ff', yellow: '#fddd00', orange: '#ffa500', green: '#00ffc8', 'light-green': '#65f641', 'light-red': '#ff7fa3', red: '#ff636e', white: '#ffffff' })
 
 function Pattern({ id, scale, paint }) {
   // Same observed document-unit tile as geometry fills. Kept local to the new
@@ -22,11 +18,11 @@ function Pattern({ id, scale, paint }) {
     h('path', { d, stroke: paint.pattern, strokeWidth: PATTERN_METRICS.lineWidth * scale, strokeLinecap: 'round', fill: 'none' })))
 }
 
-export function Stroke({ shape, background = false }) {
+export function Stroke({ shape, background = false, theme }) {
   const id = useId(), geometry = getStrokeGeometry(shape)
   if (!geometry) return null
-  const props = shape.props, highlight = shape.type === 'highlight', paint = colorPaint(props)
-  const color = highlight ? highlights[props.color] || highlights.yellow : paint.stroke
+  const props = shape.props, highlight = shape.type === 'highlight', paint = colorPaint(props, theme)
+  const color = highlight ? highlighterPaint(props, theme) : paint.stroke
   const patterned = geometry.fill.length > 0 && props.fill === 'pattern'
   const fill = patterned ? `url(#${id})` : props.fill === 'lined-fill' ? paint.lined : paint[props.fill] || paint.solid
   return h('svg', { 'data-stroke-layer': highlight ? background ? 'background' : 'foreground' : 'ink', width: geometry.bounds.w, height: geometry.bounds.h, overflow: 'visible', style: { display: 'block' } },

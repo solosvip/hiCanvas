@@ -1,0 +1,183 @@
+import { writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { setTimeout as delay } from 'node:timers/promises'
+import { themeBoard, themeFrame, themePaper, themeReadings } from './theme-readings.js'
+
+const rgb = hex => [1, 3, 5].map(i => Number.parseInt(hex.slice(i, i + 2), 16))
+const blend = (under, over, alpha) => under.map((value, i) => value + (over[i] - value) * alpha)
+const css = hex => `rgb(${rgb(hex).join(', ')})`
+
+// Native keys, clicks and a real change of the computer's theme (this test
+// process only). Pixels are read from the window and from a real export.
+export async function themeSmoke(target, output) {
+  const { nativeImage, nativeTheme } = await import('electron')
+  const contents = target.webContents, evaluate = code => contents.executeJavaScript(code), shots = [], results = { pixels: 0, exported: 0 }
+  const flush = () => evaluate('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))')
+  const state = () => evaluate('window.__HICANVAS_RENDERER_PREVIEW__.getState()')
+  const check = (value, message) => { if (!value) throw new Error(message) }
+  const equal = (actual, expected, message) => check(JSON.stringify(actual) === JSON.stringify(expected), `${message}：应为 ${JSON.stringify(expected)}，实为 ${JSON.stringify(actual)}`)
+  async function until(predicate, label) {
+    const end = Date.now() + 10000
+    while (Date.now() < end) { const value = await state(); if (value?.error) throw new Error(value.error); if (value && predicate(value)) return value; await delay(20) }
+    throw new Error(`深浅画面等待超时：${label}`)
+  }
+  const mouse = async (type, x, y, modifiers = []) => { contents.sendInputEvent({ type, x: Math.round(x), y: Math.round(y), button: 'left', clickCount: 1, modifiers }); await flush() }
+  const click = async (x, y) => { await mouse('mouseMove', x, y); await mouse('mouseDown', x, y); await mouse('mouseUp', x, y) }
+  const key = async (keyCode, modifiers = []) => { for (const type of ['keyDown', 'keyUp']) contents.sendInputEvent({ type, keyCode, modifiers }); await flush() }
+  const style = (selector, ...names) => evaluate(`(()=>{const n=document.querySelector(${JSON.stringify(selector)});if(!n)return null;const s=getComputedStyle(n);return ${JSON.stringify(names)}.map(k=>s.getPropertyValue(k))})()`)
+  // The window's own capture enlarges a 1x surface, which rings beside every edge.
+  // The compositor's screenshot at 2x holds the pixels themselves.
+  async function capture(name) {
+    await flush(); await delay(150)
+    const { data } = await contents.debugger.sendCommand('Page.captureScreenshot', { format: 'png' }), png = Buffer.from(data, 'base64')
+    const image = nativeImage.createFromBuffer(png, { scaleFactor: 1 }), bitmap = image.toBitmap(), { width } = image.getSize(), ratio = width / 1280
+    equal(ratio, 2, '截图倍数')
+    if (name) { shots.push(name); await writeFile(join(output, `${name}.png`), png) }
+    return (x, y) => { const at = (Math.round(y * ratio) * width + Math.round(x * ratio)) * 4; return [bitmap[at + 2], bitmap[at + 1], bitmap[at]] }
+  }
+  const near = (actual, expected, message, tolerance = 1) => { results.pixels++; check(actual.every((value, i) => Math.abs(value - expected[i]) <= tolerance), `${message}：应为 ${expected.map(Math.round)}，实为 ${actual}`) }
+  // What must be on the page, and in a picture of it, at each flat place.
+  function checkBoard(color, cells, theme, where) {
+    const readings = Object.fromEntries(themeReadings(theme).map(row => [row.color, row])), board = rgb(themeBoard[theme]), frame = themeFrame[theme]
+    for (const cell of cells) {
+      const row = readings[cell.color], label = `${where} ${theme} ${cell.color}`
+      if (cell.note) near(color(cell.x, cell.y), rgb(row.note), `${label} 便签`, 3)
+      else if (cell.highlight) near(color(cell.x, cell.y), blend(blend(board, rgb(row.highlighter), .82), rgb(row.highlighter), .35), `${label} 荧光笔`, 2)
+      else {
+        near(color(cell.edge.x, cell.edge.y), rgb(row.ink), `${label} ${cell.fill} 描边`)
+        if (cell.fill !== 'pattern') near(color(cell.x, cell.y), { none: board, solid: rgb(row.solid), semi: rgb(themePaper[theme]), fill: rgb(row.ink), 'lined-fill': rgb(row.lined) }[cell.fill], `${label} ${cell.fill}`)
+        else {
+          // Between the marks lies the paper, on them the pattern colour.
+          const seen = []
+          for (let dx = -8; dx <= 8; dx++) for (let dy = -8; dy <= 8; dy++) seen.push(color(cell.x + dx, cell.y + dy))
+          for (const [name, hex] of [['底', themePaper[theme]], ['斜线', row.pattern]]) { const distance = value => Math.max(...value.map((channel, i) => Math.abs(channel - rgb(hex)[i]))); near(seen.reduce((best, value) => distance(value) < distance(best) ? value : best), rgb(hex), `${label} 图案${name}`, 3) }
+        }
+      }
+    }
+    for (const [name, x] of [['黑', 880], ['红', 1080]]) { near(color(x + 130, 120), rgb(frame.fill), `${where} ${theme} ${name}画框底`); near(color(x, 100), rgb(frame.stroke), `${where} ${theme} ${name}画框边线`) }
+    near(color(1270, 780), board, `${where} ${theme} 画板底`)
+    near(color(960, 520), rgb({ light: '#fcfcfc', dark: '#202025' }[theme]), `${where} ${theme} 书签底`)
+  }
+  async function load(query = 'theme=light') {
+    const url = new URL(contents.getURL()); url.search = `?gallery=theme&edgeScrolling=0&${query}`
+    await target.loadURL(url.href); const value = await until(value => value.ready, '就绪')
+    await evaluate("document.head.append(Object.assign(document.createElement('style'),{textContent:'body > :not(#canvas){visibility:hidden}'}));document.querySelector('#canvas').focus();void 0")
+    return value
+  }
+  async function exported(theme, cells) {
+    const data = await evaluate(`(async()=>{
+      const [{renderCanvasExport},{createThemeFixture}]=await Promise.all([import('/renderer/index.js'),import('/tools/renderer-preview/theme-fixture.js')]),{snapshot}=createThemeFixture()
+      const ids=Object.values(snapshot.store).filter(r=>r.typeName==='shape'&&r.parentId.startsWith('page:')&&!['shape:missing-video','shape:embed'].includes(r.id)).map(r=>r.id)
+      const {bytes}=await renderCanvasExport(snapshot,{theme:${JSON.stringify(theme)},background:'board',format:'png',scale:1,ids,bounds:{x:0,y:0,w:1280,h:800},document,host:document.querySelector('#canvas')})
+      const bitmap=await createImageBitmap(new Blob([bytes])),canvas=new OffscreenCanvas(1280,800),context=canvas.getContext('2d');context.drawImage(bitmap,0,0)
+      let binary='';for(let i=0;i<bytes.length;i+=32768)binary+=String.fromCharCode(...bytes.subarray(i,i+32768))
+      return {png:btoa(binary),pixels:Array.from(context.getImageData(0,0,1280,800).data)}})()`)
+    shots.push(`theme-export-${theme}`); await writeFile(join(output, `theme-export-${theme}.png`), Buffer.from(data.png, 'base64'))
+    const color = (x, y) => data.pixels.slice((y * 1280 + x) * 4, (y * 1280 + x) * 4 + 3)
+    checkBoard(color, cells, theme, '导出'); results.exported++
+    // Rounded corners of the card show the board, not a light sheet behind it.
+    for (const [x, y] of [[880, 420], [1049, 420], [880, 599], [1049, 599]]) near(color(x, y), rgb(themeBoard[theme]), `导出 ${theme} 书签圆角外 ${x},${y}`)
+    // And no shadow is painted inside it.
+    const card = rgb({ light: '#fcfcfc', dark: '#202025' }[theme]), border = rgb({ light: '#ffffff', dark: '#353442' }[theme])
+    for (const y of [470, 560]) for (const [x, expected] of [[880, border], [881, card], [884, card], [1048, card], [1049, border], [1050, rgb(themeBoard[theme])]]) near(color(x, y), expected, `导出 ${theme} 书签边缘 ${x},${y}`)
+  }
+  contents.debugger.attach('1.3')
+  const painting = setInterval(() => contents.invalidate(), 30)
+  try {
+    await contents.debugger.sendCommand('Emulation.setFocusEmulationEnabled', { enabled: true })
+    await contents.debugger.sendCommand('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 2, mobile: false })
+
+    // Both themes, pixel for pixel, switched by the real key and back again.
+    const { themeCells } = await load(), before = await state()
+    for (const [theme, name] of [['light', 'theme-light'], ['dark', 'theme-dark'], ['light', null]]) {
+      const now = await state(); equal([now.theme, now.themePreference], [theme, theme], '偏好与画面')
+      equal(await style('[data-canvas-renderer]', 'background-color'), [css(themeBoard[theme])], '画板底色')
+      checkBoard(await capture(name), themeCells, theme, '画面')
+      // What the page draws around the objects, and only there.
+      const ui = { light: ['#edf0f2', '#2e2e2e', '#c2410c', '#f9fafb'], dark: ['#1a1a1c', '#d9d9d9', '#ff8787', '#101011'] }[theme], [placeholder, ink, error, board] = ui.map(css)
+      equal(await style('[data-video-state=missing]', 'background-color', 'color'), [placeholder, ink], `${theme} 缺视频占位`)
+      equal([...await style('[data-generation-status]', 'color'), ...await style('[data-generation-status] small', 'color')], [ink, error], `${theme} 生成状态`)
+      equal([...await style('[data-shape-link]', 'color'), ...await style('[data-shape-link] > span', 'background-color')], [ink, board], `${theme} 链接图标`)
+      for (const id of ['black', 'red']) equal(await style(`[data-shape-id="shape:frame-${id}"] [data-frame-title-root]`, 'color'), [css(themeFrame[theme].title)], `${theme} 画框标题`)
+      if (name) await key('/', ['meta'])
+    }
+    const after = await state()
+    equal([after.revision, after.camera, after.selectedIds, after.snapshotReads], [before.revision, before.camera, before.selectedIds, before.snapshotReads], '切换不碰画板、视角和选择，也不读快照')
+    for (const theme of ['light', 'dark']) await exported(theme, themeCells)
+
+    // The page is in one theme while an export of the other is made.
+    equal((await state()).theme, 'light', '导出不改画面')
+
+    // Selection handles show the board, brush and links their own colours.
+    for (const theme of ['light', 'dark']) {
+      await click(110, 36); equal((await state()).selectedIds, ['shape:black-solid'], '选中')
+      equal(await style('[data-selection-handle]', 'background-color'), [css(themeBoard[theme])], `${theme} 选框手柄`)
+      await capture(`theme-selected-${theme}`)
+      await mouse('mouseMove', 1260, 700); await mouse('mouseDown', 1260, 700); await mouse('mouseMove', 1160, 640, ['leftButtonDown'])
+      near((await capture(`theme-brush-${theme}`))(1210, 670), blend(rgb(themeBoard[theme]), [147, 147, 147], 26 / 255), `${theme} 框选底色`)
+      await mouse('mouseUp', 1160, 640); await key('/', ['meta'])
+    }
+    equal((await state()).theme, 'light', '切两次回到浅色')
+
+    // The computer's own theme, followed until somebody chooses.
+    nativeTheme.themeSource = 'light'; await load('theme=system'); equal([(await state()).theme, (await state()).themePreference], ['light', 'system'], '跟随系统，浅色')
+    nativeTheme.themeSource = 'dark'; await until(value => value.theme === 'dark', '跟随系统变深')
+    checkBoard(await capture(), themeCells, 'dark', '跟随系统')
+    await key('/', ['meta']); equal([(await state()).theme, (await state()).themePreference], ['light', 'light'], '选过之后')
+    nativeTheme.themeSource = 'light'; await flush(); nativeTheme.themeSource = 'dark'; await delay(200); equal((await state()).theme, 'light', '选过之后不再跟随')
+
+    // A switch while text is edited changes its colours and nothing else.
+    for (const [id, x, y, light, dark] of [['shape:text', 1112, 203, '#1d1d1d', '#f2f2f2'], ['shape:geo', 1175, 335, '#e03131', '#e03131'], ['shape:note', 960, 270, '#000000', '#f2f2f2'], ['shape:frame-red', 1100, 26, '#000000', '#f2f2f2']]) {
+      nativeTheme.themeSource = 'light'; await load('theme=system')
+      await click(x, y); await click(x, y); await until(value => value.textEditing?.id === id, `编辑 ${id}`); await flush()
+      const editor = '[data-canvas-text-editor]'
+      await key('End'); await evaluate(`window.__node=document.querySelector('${editor}');void 0`)
+      const read = () => evaluate(`(()=>{const n=document.querySelector('${editor}'),s=getComputedStyle(n),f=n.querySelector('.tiptap');return {same:n===window.__node,focus:n.contains(document.activeElement),text:f?f.textContent:n.value,at:f?[getSelection().anchorOffset,getSelection().focusOffset]:[n.selectionStart,n.selectionEnd],ink:s.color,caret:s.caretColor,mark:f?.querySelector('mark')?getComputedStyle(f.querySelector('mark')).backgroundColor:null}})()`)
+      const was = await read(); check(id !== 'shape:frame-red' ? was.at[0] === was.at[1] : true, `${id} 光标没有收拢`); equal([was.same, was.focus, was.ink, was.caret], [true, true, css(light), css('#000000')], `${id} 浅色编辑`)
+      nativeTheme.themeSource = 'dark'; await until(value => value.theme === 'dark', '编辑中变深')
+      const now = await read()
+      equal([now.same, now.focus, now.text, now.at, now.ink, now.caret], [true, true, was.text, was.at, css(dark), css('#f9fafb')], `${id} 编辑中切换`)
+      if (was.mark) equal([was.mark, now.mark], [css('#fddd00'), css('#d1b500')], `${id} 高亮`)
+      await capture(`theme-editing-${id.slice(6)}`)
+      await key('Escape'); await until(value => !value.textEditing, '退出编辑'); equal((await state()).revision, before.revision, `${id} 没有改动`)
+    }
+
+    // The format bar and the selected words, both themes.
+    for (const theme of ['light', 'dark']) {
+      await load(`theme=${theme}`); await click(1112, 203); await click(1112, 203); await until(value => value.textEditing, '编辑'); await flush()
+      const expected = { light: ['rgb(46, 46, 46)', 'rgb(252, 252, 252)', 'rgba(0, 0, 0, 0.28) 0px 1px 2px 0px, rgba(0, 0, 0, 0.14) 0px 2px 6px 0px, rgb(255, 255, 255) 0px 0px 0px 1px inset'], dark: ['rgb(217, 217, 217)', 'rgb(32, 32, 37)', 'rgba(0, 0, 0, 0.5) 0px 1px 3px 0px, rgba(0, 0, 0, 0.5) 0px 2px 12px 0px, rgb(53, 52, 66) 0px 0px 0px 1px inset'] }[theme]
+      equal(await style('[data-canvas-text-editor]', 'color'), [{ light: 'rgb(29, 29, 29)', dark: 'rgb(242, 242, 242)' }[theme]], `${theme} 直接打开后编辑`)
+      equal(await style('[data-text-toolbar]', 'color', 'background-color', 'box-shadow'), expected, `${theme} 格式栏`)
+      equal(await evaluate(`(()=>{const s=getComputedStyle(document.querySelector('.tiptap p'),'::selection');return [s.color,s.backgroundColor]})()`), ['rgb(255, 255, 255)', css({ light: '#3182ed', dark: '#4387f4' }[theme])], `${theme} 选中文字`)
+      await capture(`theme-toolbar-${theme}`); await key('Escape')
+    }
+
+    // The minimap is a canvas of its own: its colours are read again.
+    await load('theme=light'); await evaluate("document.querySelector('[data-action=\"minimap\"]').click()"); await until(value => value.minimap, '小地图')
+    const map = async () => { await flush(); await delay(100); return evaluate(`(()=>{const c=document.querySelector('[data-minimap-canvas]'),d=c.getContext('2d').getImageData(0,0,c.width,c.height).data,seen={};for(let i=0;i<d.length;i+=4){const k=[d[i],d[i+1],d[i+2]].join();seen[k]=(seen[k]||0)+1}return seen})()`) }
+    await click(110, 36); for (const [theme, ...colors] of [['light', '237,240,242', '110,116,119', '49,130,237'], ['dark', '26,26,28', '189,192,194', '67,135,244']]) {
+      const seen = await map(), view = theme === 'light' ? [0, 0, 0] : [255, 255, 255]
+      // Everything is inside the view here, so its veil lies on each colour.
+      for (const color of colors) { const veiled = blend(color.split(',').map(Number), view, 26 / 255); check(Object.keys(seen).some(value => value.split(',').every((channel, i) => Math.abs(channel - veiled[i]) <= 2)) || seen[color], `${theme} 小地图缺少 ${color}：${JSON.stringify(Object.entries(seen).sort((a, b) => b[1] - a[1]).slice(0, 8))}`) }
+      await evaluate("document.querySelector('#canvas').focus();void 0"); await key('/', ['meta'])
+    }
+    // A host mounts in either theme, is refused a third one, and gets its element back unmarked.
+    const mounted = await evaluate(`(async()=>{
+      const [{mountCanvasRenderer},{createCanvasStore,createCanvasSnapshot}]=await Promise.all([import('/renderer/index.js'),import('/model/index.js')]),seen=[]
+      for(const theme of [undefined,'light','dark','system']){
+        const element=document.body.appendChild(document.createElement('div')),store=createCanvasStore();store.loadStoreSnapshot(createCanvasSnapshot())
+        try{const view=mountCanvasRenderer(element,{store,theme});seen.push(element.dataset.canvasTheme);try{view.setTheme('system')}catch{seen.push('refused')}seen.push(element.dataset.canvasTheme);view.unmount()}catch{seen.push('refused')}
+        seen.push(element.dataset.canvasTheme??'unmarked',element.childElementCount);element.remove()
+      }
+      return seen})()`)
+    // The ink changes with the theme itself, whatever else the host does or does not update.
+    const inks = await evaluate(`(async()=>{
+      const [{mountCanvasRenderer},{createCanvasStore},{createThemeFixture}]=await Promise.all([import('/renderer/index.js'),import('/model/index.js'),import('/tools/renderer-preview/theme-fixture.js')])
+      const element=document.body.appendChild(document.createElement('div')),store=createCanvasStore();store.loadStoreSnapshot(createThemeFixture().snapshot)
+      const view=mountCanvasRenderer(element,{store,textEditing:{onChange(){}}}),ink=()=>getComputedStyle(element.querySelector('[data-canvas-text-editor]')).color
+      view.setTextEditing({id:'shape:note',epoch:1,kind:'note',content:store.get('shape:note').props.richText});const seen=[ink()];view.setTheme('dark');seen.push(ink());view.unmount();element.remove();return seen})()`)
+    equal(inks, ['rgb(0, 0, 0)', 'rgb(242, 242, 242)'], '单独切换主题')
+    equal(mounted, ['light', 'refused', 'light', 'unmarked', 0, 'light', 'refused', 'light', 'unmarked', 0, 'dark', 'refused', 'dark', 'unmarked', 0, 'refused', 'unmarked', 0], '挂载、拒绝与卸载')
+    return { ...results, shots }
+  } finally { clearInterval(painting); nativeTheme.themeSource = 'system'; await contents.debugger.sendCommand('Emulation.clearDeviceMetricsOverride').catch(() => {}); contents.debugger.detach() }
+}

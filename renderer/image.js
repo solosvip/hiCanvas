@@ -23,7 +23,7 @@ export function StaticFrame({ src, alt, width, height, style }) {
     image.src = src
     return () => { image.onload = image.onerror = null; image.removeAttribute('src') }
   }, [src])
-  if (failed && failed.src === src) return h('div', { role:'img', 'aria-label': `图片加载失败${alt ? `：${alt}` : ''}`, 'data-image-error':'', style:{width,height,color:'var(--color-secondary)',background:'var(--color-surface)',...style} }, '图片加载失败')
+  if (failed && failed.src === src) return h('div', { role:'img', 'aria-label': `图片加载失败${alt ? `：${alt}` : ''}`, 'data-image-error':'', style:{width,height,color:'var(--color-canvas-ink)',background:'var(--color-placeholder-surface)',...style} }, '图片加载失败')
   return h('canvas', { ref, role: 'img', 'aria-label': alt, 'data-image-static': 'loading', style: { width, height, ...style } })
 }
 

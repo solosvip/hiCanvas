@@ -3,8 +3,9 @@ import { printRange } from './print-range.js'
 
 // Read-only output owns no document transaction. Browser and desktop adapters
 // receive a complete result only after the fixed snapshot has finished rendering.
-export function createCanvasExport({ session, interaction, render, download, copy, print, background }) {
-  if (!session?.store || !interaction?.state || typeof render !== 'function' || typeof download !== 'function' || typeof background !== 'string' || !background.trim()) throw new Error('画布输出需要会话、交互、渲染、下载与背景颜色。')
+// The picture shows the theme on screen, and its background is that theme's board.
+export function createCanvasExport({ session, interaction, render, download, copy, print }) {
+  if (!session?.store || !interaction?.state || typeof render !== 'function' || typeof download !== 'function') throw new Error('画布输出需要会话、交互、渲染与下载。')
   const output = createSnapshotOutput({ session, interaction })
   let withBackground = true
   if (copy !== undefined && typeof copy !== 'function') throw new Error('图片剪贴板需要写入端口。')
@@ -22,7 +23,7 @@ export function createCanvasExport({ session, interaction, render, download, cop
       // #212 legacy: print is always the light transparent picture; the download
       // background switch, dark theme and grid do not reach the paper.
       const range = destination === 'print' ? printRange(snapshot, ids) : null
-      const result = await render(snapshot, { ...options, ...range, format, ids, background: withBackground && !range ? background : null, signal })
+      const result = await render(snapshot, { ...options, ...range, format, ids, theme: range ? 'light' : interaction.state.get().theme, background: withBackground && !range ? 'board' : null, signal })
       check()
       if (result.status === 'empty') return result
       if (result.status !== 'complete' || !(result.bytes instanceof Uint8Array) || !result.bytes.length) throw new Error('输出结果不完整。')

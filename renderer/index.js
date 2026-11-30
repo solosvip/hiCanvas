@@ -1,5 +1,7 @@
-// Framework-neutral mount: mountCanvasRenderer(element, {store,camera?,pageId?,loadGeneratedFrame?,reduceMotion?})
-// returns setCamera/getCamera, hitTest, setOverlays, setReduceMotion and unmount.
+// Framework-neutral mount: mountCanvasRenderer(element, {store,camera?,pageId?,loadGeneratedFrame?,theme?,reduceMotion?})
+// returns setCamera/getCamera, hitTest, setOverlays, setTheme, setReduceMotion and unmount.
+// theme is 'light' or 'dark' and only picks paints: it marks element and is never
+// stored with the board. renderCanvasExport takes it too, light unless given.
 // setOverlays takes selection/marquee/crop/connection/snap-guides/grid descriptions
 // in canvas units; guide points/ticks are rendered with constant CSS thickness.
 // A grid has positive spacing in canvas units and paints below the shape world.

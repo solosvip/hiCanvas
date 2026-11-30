@@ -7,7 +7,7 @@ import { createCanvasExport } from '../engine/index.js'
 test('下载和复制交付同一个完整产物，单次动作只渲染一次且不另造字节', async () => {
   const f = await creationFixture(), result = Object.freeze({ status: 'complete', bytes: new Uint8Array([1, 2, 3]), mime: 'image/png' })
   const ports = []; let renders = 0
-  const exporter = createCanvasExport({ session: f.session, interaction: f.interaction, background: '#fff', render: async () => { renders++; return result },
+  const exporter = createCanvasExport({ session: f.session, interaction: f.interaction, render: async () => { renders++; return result },
     download: value => ports.push(['download', value]), copy: value => ports.push(['clipboard', value]) })
   try {
     assert.equal(await exporter.run(), result); assert.equal(renders, 1)
@@ -21,14 +21,14 @@ test('下载和复制交付同一个完整产物，单次动作只渲染一次�
 test('导出动作固定目标、背景只属于会话，空选回退整页而全部忽略选择', async () => {
   const f = await creationFixture({ commands: [{ type: 'create_shape', id: 'shape:a', shapeType: 'geo' }] })
   const output = [], saved = []
-  const exp = createCanvasExport({ session: f.session, interaction: f.interaction, background: 'rgb(249,250,251)', render: async (snapshot, options) => {
+  const exp = createCanvasExport({ session: f.session, interaction: f.interaction, render: async (snapshot, options) => {
     output.push({ snapshot, options }); return { status: 'complete', bytes: new Uint8Array([1]), mime: 'image/png' }
   }, download: async data => saved.push(data) })
   try {
     const before = f.current()
     await exp.run({ format: 'png' })
     assert.equal(output[0].options.ids, undefined)
-    assert.equal(output[0].options.background, 'rgb(249,250,251)')
+    assert.equal(output[0].options.background, 'board')
     f.interaction.select('all'); exp.setBackground(false)
     await exp.run({ format: 'svg' }); await exp.run({ scope: 'all', format: 'png' })
     assert.deepEqual(output[1].options.ids, ['shape:a']); assert.equal(output[1].options.background, null)
@@ -42,7 +42,7 @@ test('导出动作固定目标、背景只属于会话，空选回退整页而�
 
 test('焦点在普通按钮、工具栏按钮、链接或收起的菜单按钮上时，导出照常可用（#209 与 #210 合并）', async () => {
   const f = await creationFixture({ commands: [{ type: 'create_shape', id: 'shape:a', shapeType: 'geo' }] })
-  const exp = createCanvasExport({ session: f.session, interaction: f.interaction, background: '#ffffff', render: async () => ({ status: 'complete', bytes: new Uint8Array([1]), mime: 'image/png' }), download: async () => {} })
+  const exp = createCanvasExport({ session: f.session, interaction: f.interaction, render: async () => ({ status: 'complete', bytes: new Uint8Array([1]), mime: 'image/png' }), download: async () => {} })
   try {
     for (const owner of ['button', 'toolbar-button', 'anchor', 'menu-trigger']) {
       f.interaction.setInputContext({ owner })
@@ -64,7 +64,7 @@ test('焦点在普通按钮、工具栏按钮、链接或收起的菜单按钮�
 test('导出期间固定快照与选择；重复动作、文字输入和手势不争用；销毁后不下载', async () => {
   const f = await creationFixture({ commands: [{ type: 'create_shape', id: 'shape:a', shapeType: 'geo' }] })
   let finish, received, writes = 0
-  const exp = createCanvasExport({ session: f.session, interaction: f.interaction, background: '#ffffff', render: (snapshot, options) => {
+  const exp = createCanvasExport({ session: f.session, interaction: f.interaction, render: (snapshot, options) => {
     received = { snapshot, options }; return new Promise(resolve => { finish = resolve })
   }, download: () => { writes++ } })
   try {
@@ -84,7 +84,7 @@ test('导出期间固定快照与选择；重复动作、文字输入和手势�
 test('渲染与下载失败不写事务，空画板不调用下载，忙状态在失败后释放', async () => {
   const f = await creationFixture(), before = f.current()
   let mode = 'empty', downloads = 0
-  const exp = createCanvasExport({ session: f.session, interaction: f.interaction, background: '#fff', render: async () => {
+  const exp = createCanvasExport({ session: f.session, interaction: f.interaction, render: async () => {
     if (mode === 'fail') throw Object.assign(new Error('Synthetic capture failed'), { blockedResources: 2 })
     return mode === 'empty' ? { status: 'empty' } : { status: 'complete', bytes: new Uint8Array([1]) }
   }, download: () => { downloads++; throw new Error('Synthetic download refused') } })
@@ -103,7 +103,7 @@ test('渲染与下载失败不写事务，空画板不调用下载，忙状态�
 test('共用生命周期保留取消信号与下载边界，普通输出不受另一控制器取消影响', async () => {
   const f = await creationFixture({ commands: [{ type: 'create_shape', id: 'shape:a', shapeType: 'geo' }] })
   let release, writes = 0
-  const options = { session: f.session, interaction: f.interaction, background: '#fff', download: (_result, { filename, signal }) => { signal.throwIfAborted(); assert.equal(filename, 'hiCanvas.png'); writes++ } }
+  const options = { session: f.session, interaction: f.interaction, download: (_result, { filename, signal }) => { signal.throwIfAborted(); assert.equal(filename, 'hiCanvas.png'); writes++ } }
   const a = createCanvasExport({ ...options, render: () => new Promise(resolve => { release = resolve }) })
   const b = createCanvasExport({ ...options, render: async () => ({ status: 'complete', bytes: new Uint8Array([1]) }) })
   try {

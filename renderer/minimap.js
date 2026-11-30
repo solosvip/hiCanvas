@@ -1,14 +1,15 @@
 import { createMinimapScene } from './minimap-scene.js'
+import { checkedTheme } from './palette.js'
 
 // Drawing only. The host forwards normalized input to engine/interaction and
 // supplies its layout; this module never computes or changes the main camera.
 // Native legacy output uses solid gray AABBs, selected blue, then a translucent
 // rounded viewport. Cache the box bitmap while the framing/selection is stable:
 // 5000 unchanged records do not need 5000 redraws on every pan or zoom frame.
-export function mountCanvasMinimap(element, { store, pageId } = {}) {
+export function mountCanvasMinimap(element, { store, pageId, theme = 'light' } = {}) {
   if (!element?.ownerDocument || !store?.addHistoryInterceptor) throw new Error('小地图需要页面元素和模型 Store。')
   const doc = element.ownerDocument, win = doc.defaultView, canvas = doc.createElement('canvas'), bitmap = doc.createElement('canvas')
-  canvas.className = 'hicanvas-minimap-canvas'; canvas.dataset.minimapCanvas = ''
+  canvas.className = 'hicanvas-minimap-canvas'; canvas.dataset.minimapCanvas = ''; canvas.dataset.canvasTheme = checkedTheme(theme)
   canvas.setAttribute('aria-label', '画板小地图，拖动或双击定位，方向键平移'); canvas.tabIndex = 0
   element.append(canvas)
   const context = canvas.getContext('2d'), cache = bitmap.getContext('2d')
@@ -27,7 +28,7 @@ export function mountCanvasMinimap(element, { store, pageId } = {}) {
     if (canvas.width !== w || canvas.height !== h) { canvas.width = bitmap.width = w; canvas.height = bitmap.height = h; cacheKey = null }
     if (!colors) {
       const style = win.getComputedStyle(canvas), token = name => style.getPropertyValue(name).trim()
-      colors = { shape: token('--color-minimap-shape'), selected: token('--color-primary'), viewport: token('--color-minimap-viewport'), background: token('--color-minimap-background'), radius: parseFloat(token('--radius-xs')) }
+      colors = { shape: token('--color-minimap-shape'), selected: token('--color-minimap-selected'), viewport: token('--color-minimap-viewport'), background: token('--color-minimap-background'), radius: parseFloat(token('--radius-xs')) }
       if (Object.values(colors).some(value => !value && value !== 0)) throw new Error('小地图缺少设计令牌。')
     }
     const boxes = scene.boxes(), key = JSON.stringify([view.pageBounds, view.scale, view.offset, selected])
@@ -54,6 +55,12 @@ export function mountCanvasMinimap(element, { store, pageId } = {}) {
     setView(layout, selectedIds = []) {
       if (!active) throw new Error('小地图已卸载。')
       view = layout && structuredClone(layout); selected = [...selectedIds]; schedule()
+    },
+    // Colours are read again, and the cached boxes drawn again, on the next frame.
+    setTheme(value) {
+      if (!active) throw new Error('小地图已卸载。')
+      if (checkedTheme(value) === canvas.dataset.canvasTheme) return
+      canvas.dataset.canvasTheme = value; colors = undefined; cacheKey = null; schedule()
     },
     unmount() { if (!active) return; active = false; if (scheduled !== null) win.cancelAnimationFrame(scheduled); scene.dispose(); canvas.remove() },
   })

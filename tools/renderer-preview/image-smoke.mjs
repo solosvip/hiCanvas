@@ -33,8 +33,8 @@ export async function imageSmoke(window, output) {
   same(color(420, 140), [0, 255, 0], 'C14 水平镜像左上必须为绿色')
   same(color(720, 140), [0, 0, 255], 'C15 垂直镜像左上必须为蓝色')
   same(color(200, 400), [0, 255, 0], 'F13 裁剪必须按原图范围取景')
-  same(color(401, 381), [247, 245, 239], 'F15 圆形裁剪角落必须透明')
-  same(color(440, 400), [247, 245, 239], '非正方形圆形裁剪也应为椭圆，不能变成胶囊')
+  same(color(401, 381), [249, 250, 251], 'F15 圆形裁剪角落必须透明')
+  same(color(440, 400), [249, 250, 251], '非正方形圆形裁剪也应为椭圆，不能变成胶囊')
   // The old drawing was exactly a plain <img width height>. Compare every
   // original-image pixel with that independent baseline on every smoke run.
   const original = (await contents.capturePage({ x:100, y:120, width:240, height:180 })).toBitmap()

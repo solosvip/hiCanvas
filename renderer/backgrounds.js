@@ -1,6 +1,7 @@
 import { createElement as h, memo, useMemo } from 'react'
 import { computed } from '@tldraw/state'
 import { useValue } from '@tldraw/state-react'
+import { useCanvasTheme } from './theme.js'
 
 const empty = Object.freeze([])
 const placement = record => ({ parentId: record.parentId, index: record.index, type: record.type })
@@ -51,13 +52,14 @@ const BackgroundChildren = memo(function BackgroundChildren({ scene, drawings, t
 })
 
 const BackgroundShape = memo(function BackgroundShape({ scene, drawings, tree, id }) {
+  const theme = useCanvasTheme()
   const record = useValue('background record', () => scene.store.get(id), [scene, id])
   const erasing = useValue('background erase preview', () => scene.eraserPreview?.read(id) || false, [scene, id])
   if (!record || record.opacity === 0) return null
   const Drawing = drawings[record.type]?.background
   // Shared ancestors retain the normal tree's opacity-compositing boundary.
   return h('div', { 'data-renderer-background': id, ...(erasing && { 'data-erasing': '' }), style: { position: 'absolute', left: 0, top: 0, transform: `translate(${record.x}px, ${record.y}px) rotate(${record.rotation || 0}rad)`, transformOrigin: '0 0', opacity: scene.eraserPreview.opacity(id, record.opacity ?? 1) } },
-    Drawing ? h(Drawing, { shape: record, background: true }) : null,
+    Drawing ? h(Drawing, { shape: record, background: true, theme }) : null,
     h(BackgroundChildren, { scene, drawings, tree, parentId: id }))
 })
 

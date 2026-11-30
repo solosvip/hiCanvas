@@ -5,9 +5,16 @@ import { fileURLToPath } from 'node:url'
 const root = fileURLToPath(new URL('../', import.meta.url))
 const cli = fileURLToPath(new URL('../node_modules/@google/design.md/dist/index.js', import.meta.url))
 const exported = execFileSync(process.execPath, [cli, 'export', '--format', 'css-tailwind', 'DESIGN.md'], { cwd: root, encoding: 'utf8' })
-const css = '/* 从 DESIGN.md 经官方 CLI 导出；运行 npm run design:tokens 更新。 */\n' + exported
+const base = exported
   .replace('@theme', ':root')
   .replace(/(--font-[\w-]+:\s*)("(?:[^"\\]|\\.)*")/g, (_, prefix, value) => prefix + JSON.parse(value))
+// A token named X-dark is what X becomes on a dark board. It takes effect where
+// the renderer marks the board dark; a page that never does stays as it was.
+const dark = [...base.matchAll(/--([a-z]+)-([\w-]+)-dark:/g)].map(([, group, name]) => {
+  if (!new RegExp(`--${group}-${name}:`).test(base)) throw new Error(`深色令牌没有对应的浅色令牌：${group}-${name}`)
+  return `  --${group}-${name}: var(--${group}-${name}-dark);\n`
+}).join('')
+const css = '/* 从 DESIGN.md 经官方 CLI 导出；运行 npm run design:tokens 更新。 */\n' + base + `\n[data-canvas-theme="dark"] {\n${dark}}\n`
 const numericTokens = {
   handleCornerHitSize: 'overlay-handle-hit', handleEdgeHitSize: 'overlay-edge-hit',
   handleRotationOffset: 'overlay-rotate-offset', handleRotationRadius: 'overlay-rotate-radius',
@@ -20,14 +27,17 @@ const values = Object.entries(numericTokens).map(([name, token]) => {
 }).join('')
 const js = '// 从 DESIGN.md 经同一次官方 CSS 导出生成；运行 npm run design:tokens 更新。\n' + values
 // Exported pictures have no page stylesheet, and layout has no DOM: canvas text
-// reads the same tokens as plain data.
-const textTokens = { textHighlightColor: 'color-text-highlight', textLinkColor: 'color-text-link', textHighlightRadius: 'radius-text-highlight', textHeadingBefore: 'spacing-text-heading-before', textHeadingAfter: 'spacing-text-heading-after' }
-const text = '// 从 DESIGN.md 经同一次官方 CSS 导出生成；运行 npm run design:tokens 更新。\n' + Object.entries(textTokens).map(([name, token]) => {
+// and the board read the same tokens as plain data. A token with a dark value is
+// written as both.
+const textTokens = { canvasBackgrounds: 'color-canvas-background', textHighlightColors: 'color-text-highlight', textLinkColor: 'color-text-link', textHighlightRadius: 'radius-text-highlight', textHeadingBefore: 'spacing-text-heading-before', textHeadingAfter: 'spacing-text-heading-after' }
+const plain = token => {
   const value = css.match(new RegExp(`--${token}:\\s*([^;]+);`))?.[1]
   const valid = token.startsWith('color-') ? /^#[0-9a-f]{6}$/i.test(value) : /^[0-9.]+px$/.test(value) && Number.parseFloat(value) > 0
   if (!valid) throw new Error(`画布文字令牌无效：${token}`)
-  return `export const ${name} = ${token.startsWith('color-') ? `'${value}'` : Number.parseFloat(value)}\n`
-}).join('')
+  return token.startsWith('color-') ? `'${value}'` : Number.parseFloat(value)
+}
+const text = '// 从 DESIGN.md 经同一次官方 CSS 导出生成；运行 npm run design:tokens 更新。\n' + Object.entries(textTokens).map(([name, token]) =>
+  `export const ${name} = ${base.includes(`--${token}-dark:`) ? `Object.freeze({ light: ${plain(token)}, dark: ${plain(`${token}-dark`)} })` : plain(token)}\n`).join('')
 for (const [file, content] of [['src/styles/tokens.css', css], ['src/styles/tokens.js', js], ['renderer/text-tokens.js', text]]) {
   const target = new URL(`../${file}`, import.meta.url)
   if (process.argv.includes('--check')) {

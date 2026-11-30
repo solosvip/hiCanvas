@@ -61,7 +61,7 @@ export function createFlatten(context, port) {
         token.intent = { type: 'flatten_target', ids: plan.ids }; token.basis = captureBasis(snapshot, token.intent)
         const format = port.format, scale = format === 'svg' ? 1 : format === 'png' ? 2 : 0
         if (!scale) throw new Error('扁平化格式未配置。')
-        const options = ids => ({ scope: 'selection', ids, format, scale, padding: 0, background: null, signal: renderSignal })
+        const { theme } = read(), options = ids => ({ scope: 'selection', ids, format, scale, padding: 0, theme, background: null, signal: renderSignal })
         // Every part passes preflight before the first render or upload, so an
         // empty or invalid part never leaves files behind for the other parts.
         const boxes = []
