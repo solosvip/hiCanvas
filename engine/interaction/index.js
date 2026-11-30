@@ -330,7 +330,7 @@ export function createCanvasInteraction({ session, camera, pageId, toolIds = ['s
       assertActive()
       let input = normalizeInput(value)
       if (input.time < lastTime) throw new Error('输入时间必须单调递增。')
-      lastTime = input.time
+      lastTime = input.time; clipboard.observeKeys(input)
       try {
         const linkEdited = links.beforeKeyboard(input)
         if (linkEdited.handled) return linkEdited.result ?? true

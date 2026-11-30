@@ -1,7 +1,10 @@
-import { Extension, Node } from '@tiptap/core'
+import { Extension, Node, getSchema } from '@tiptap/core'
+import { DOMParser, Fragment, Slice } from '@tiptap/pm/model'
+import { Plugin } from '@tiptap/pm/state'
 import StarterKit from '@tiptap/starter-kit'
 import Highlight from '@tiptap/extension-highlight'
 import Code from '@tiptap/extension-code'
+import { normalizeTextLink } from '../model/index.js'
 
 // Independently configured from public TipTap 3 schema / extend-extension docs.
 // These blocks do not exist in the old editor. A record that has them keeps
@@ -11,6 +14,23 @@ const retainedBlocks = {
   blockquote: { content: 'block+', group: 'block', defining: true, renderHTML: () => ['blockquote', 0] },
   codeBlock: { content: 'text*', marks: '', group: 'block', code: true, defining: true, renderHTML: () => ['pre', ['code', 0]] },
   horizontalRule: { group: 'block', renderHTML: () => ['hr'] },
+}
+
+// Pasted links keep nothing but their address, and only one that may be opened;
+// classes, titles and targets of other pages do not reach the record. A list
+// number or kind that no browser would take is as good as none.
+function cleanPasted(fragment, { link }) {
+  const nodes = []
+  fragment.forEach(node => {
+    const mark = link.isInSet(node.marks)
+    if (node.type.name === 'orderedList') {
+      const { start, type } = node.attrs
+      node = node.type.create({ ...node.attrs, start: Number.isSafeInteger(start) && Math.abs(start) <= 1e9 ? start : 1, type: ['1', 'a', 'A', 'i', 'I'].includes(type) ? type : null }, node.content, node.marks)
+    }
+    if (mark) node = node.mark(normalizeTextLink(mark.attrs.href) ? link.create({ href: mark.attrs.href }).addToSet(node.marks) : mark.removeFromSet(node.marks))
+    nodes.push(node.isLeaf ? node : node.copy(cleanPasted(node.content, { link })))
+  })
+  return Fragment.from(nodes)
 }
 
 // Legacy native keys, 2026-11-29/30. In a list Tab nests the touched items below
@@ -39,6 +59,11 @@ function canvasKeys(editLink) {
     }
   } })
 }
+
+const canvasPaste = Extension.create({ name: 'canvasTextPaste', addProseMirrorPlugins() {
+  const { marks } = this.editor.schema
+  return [new Plugin({ props: { transformPasted: slice => new Slice(cleanPasted(slice.content, marks), slice.openStart, slice.openEnd) } })]
+} })
 
 export function canvasTextExtensions(content, { editLink = () => {} } = {}) {
   const attributes = new Map(), types = new Set()
@@ -72,6 +97,22 @@ export function canvasTextExtensions(content, { editLink = () => {} } = {}) {
     StarterKit.configure({ code: false, blockquote: false, codeBlock: false, horizontalRule: false, trailingNode: false, link: { openOnClick: false } }),
     ...Object.entries(retainedBlocks).filter(([name]) => types.has(name)).map(([name, config]) => Node.create({ name, ...config })),
     // The old editor keeps code together with every other mark.
-    Code.extend({ excludes: '' }), Highlight, retained, direction, canvasKeys(editLink),
+    Code.extend({ excludes: '' }), Highlight, retained, direction, canvasPaste, canvasKeys(editLink),
   ]
+}
+
+const boardSchema = getSchema(canvasTextExtensions(null))
+// HTML from outside, parsed into an inert element by the host, as a document of
+// the same formats that pasting into text being edited makes. A break at the end
+// of a block only says the block has ended, as in the page it came from.
+export function readTextHtml(element) {
+  const trim = node => {
+    const content = node.content?.map(trim)
+    if (['paragraph', 'heading'].includes(node.type) && content?.at(-1)?.type === 'hardBreak') content.pop()
+    const { content: _content, ...rest } = node
+    return { ...rest, ...(content?.length && { content }) }
+  }
+  const doc = DOMParser.fromSchema(boardSchema).parse(element)
+  // Written out and read back: nodes of one document share their attributes.
+  return trim(JSON.parse(JSON.stringify(doc.copy(cleanPasted(doc.content, boardSchema.marks)))))
 }

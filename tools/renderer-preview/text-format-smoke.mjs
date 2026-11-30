@@ -4,6 +4,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { prepareNodeTextLayout } from '../../server/text-layout.mjs'
 import { getShapeTextLayout } from '../../renderer/geometry.js'
 import { doc, formatCases, h, link, p, pasteCases, show, t } from './text-format-cases.js'
+import { formattedPastes } from './clipboard-formats.js'
 
 // Nothing may open: new windows and navigations are recorded and refused.
 export async function prepareTextFormatProbe(window) {
@@ -92,6 +93,14 @@ export async function textFormatSmoke(target, output, { opened }) {
       await start(richText, selection)
       await evaluate(`(()=>{const data=new DataTransfer();for(const [type,value] of Object.entries(${JSON.stringify(types)}))data.setData(type,value);document.querySelector('.tiptap').dispatchEvent(new ClipboardEvent('paste',{clipboardData:data,bubbles:true,cancelable:true}))})();void 0`)
       await flush(); equal(await content(), result, `粘贴：${name}`); await layoutsMatch(name); cases.push(`粘贴：${name}`)
+    }
+    // The same HTML becomes the same content as it does on the board. Blocks are
+    // pasted between two others, where none of them joins what was there before.
+    for (const [name, html, onBoard, result = onBoard] of formattedPastes) {
+      const blocks = /^<(?:p|h\d|ul|ol|li|dl|div|table|blockquote|pre|details)\b/.test(html), data = blocks ? `<p>s</p>${html}<p>e</p>` : html
+      await start(doc(blocks ? p(t('XY')) : p()), 'end')
+      await evaluate(`(()=>{const data=new DataTransfer();data.setData('text/html',${JSON.stringify(data)});document.querySelector('.tiptap').dispatchEvent(new ClipboardEvent('paste',{clipboardData:data,bubbles:true,cancelable:true}))})();void 0`)
+      await flush(); equal(await content(), blocks ? `p("XYs") ${result} p("e")` : result, `粘贴，和画布一致：${name}`); await layoutsMatch(name); cases.push(`粘贴，和画布一致：${name}`)
     }
     check(!await evaluate('window.__pwned'), '粘贴执行了脚本')
     await start(doc(p(t('Alpha Beta'))), 'all'); await key('Mod+B'); await key('Escape')

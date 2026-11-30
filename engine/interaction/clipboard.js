@@ -2,6 +2,7 @@ import { CanvasEditError } from '../errors.js'
 import { createClipboardContent } from '../clipboard/content.js'
 import { encodeClipboardContent, decodeClipboardContent } from '../clipboard/format.js'
 import { planClipboardPaste } from '../clipboard/placement.js'
+import { styleExternalText } from '../clipboard/external-text.js'
 import { validateClipboardContent } from '../clipboard/validate.js'
 import { screenToCanvas } from '../../renderer/geometry.js'
 import { matchesCanvasShortcut } from './shortcuts.js'
@@ -21,8 +22,8 @@ function noticeData(value) {
 
 // The port carries ordinary formats/content only. No event, clipboard API or
 // filesystem enters the editing layer. Pending IO never opens a preview gesture.
-export function createClipboardActions({ session, read, change, report, boardId, bookmarks }, port) {
-  let pending = null, disposed = false, point = null
+export function createClipboardActions({ session, read, change, report, boardId, bookmarks, creationStyles }, port) {
+  let pending = null, disposed = false, point = null, shift = false
   function reason({ own = false, menu = false } = {}) {
     const state = read(), runtime = session.state.get()
     if (disposed) return 'disposed'
@@ -33,7 +34,7 @@ export function createClipboardActions({ session, read, change, report, boardId,
     if (runtime.isGestureActive || state.mode !== 'idle' || state.temporaryTool) return 'pointer-gesture'
     return null
   }
-  function cancel() { if (pending) pending.cancelled = true }
+  function cancel() { shift = false; if (pending) pending.cancelled = true }
   function check(token) {
     if (token.cancelled || reason({ own: true }) || JSON.stringify(read().selectedIds) !== token.selection) throw new CanvasEditError('剪贴板操作期间会话、输入归属或画板已变化。', 'conflict')
     if (token.recordBasis) {
@@ -52,6 +53,7 @@ export function createClipboardActions({ session, read, change, report, boardId,
     const state = { ...read(), selectedIds: [...read().selectedIds] }, screenPoint = point || { x: state.viewport.w / 2, y: state.viewport.h / 2 }
     const worldPoint = screenToCanvas(screenPoint, state.camera)
     const viewport = { x: -state.camera.x, y: -state.camera.y, w: state.viewport.w / state.camera.z, h: state.viewport.h / state.camera.z }
+    const plainText = shift
     pending = token; change({ clipboardBusy: true, lastError: null })
     return (async () => {
       try {
@@ -68,17 +70,19 @@ export function createClipboardActions({ session, read, change, report, boardId,
           if (!disposed) change({ selectedIds: [], lastError: null })
           return { status: 'applied', reply }
         }
-        const formats = await port.read()
+        // Legacy reading, 2026-11-30: with Shift held only the plain text is pasted.
+        const formats = await port.read({ plainText })
         check(token)
         const external = formats?.kind === 'external-content'
         const notice = external ? noticeData(formats.notice) : null
-        if (external && !['default', 'viewport-page'].includes(formats.placement)) throw new CanvasEditError('外部剪贴板落点策略无效。')
+        if (external && !['text', 'viewport-page'].includes(formats.placement)) throw new CanvasEditError('外部剪贴板落点策略无效。')
         if (external && formats.content === null) {
           change({ lastNotice: notice || noticeData({ source: 'clipboard', message: '没有可导入的内容', counts: {} }) })
           return { status: 'empty' }
         }
-        const content = external ? validateClipboardContent(formats.content) : decodeClipboardContent(formats)
+        let content = external ? validateClipboardContent(formats.content) : decodeClipboardContent(formats)
         if (!content) return unavailable('external-content')
+        if (external && formats.placement === 'text') content = styleExternalText(content, { styles: creationStyles('text'), viewport })
         const plan = planClipboardPaste(snapshot, content, { strategy: external ? formats.placement : 'default', boardId, viewport, point: worldPoint, atCursor: state.pasteAtCursor, selectedIds: state.selectedIds, focusedGroupId: state.focusedGroupId === Object.values(snapshot.store).find(r => r.typeName === 'page')?.id ? null : state.focusedGroupId })
         token.commands = [{ type: 'paste_content', content, ...plan }]
         token.recordBasis = captureRecordBasis(snapshot, getRecordDependencies(snapshot, token.commands))
@@ -104,6 +108,9 @@ export function createClipboardActions({ session, read, change, report, boardId,
       // them must not disable a button merely because it holds native focus.
       return reason({ menu: true }) || (action !== 'paste-at-cursor' && typeof port?.[action === 'paste' ? 'read' : 'write'] !== 'function' ? 'unsupported' : null)
     },
+    // Every input says which keys are held, also one that another part takes or
+    // that is refused while saving: a Shift let go there must not stay behind.
+    observeKeys(input) { if (input.type !== 'frame') shift = input.shiftKey },
     observe(input) {
       if (input.type.startsWith('pointer_') && input.point) point = { ...input.point }
       if (input.type === 'key_down' && matchesCanvasShortcut('escape-folded', input)) cancel()

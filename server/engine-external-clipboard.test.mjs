@@ -22,14 +22,12 @@ test('外部段落经公开构造器获得合法文本内容，保留粗斜体�
   assert.deepEqual(board, before)
 })
 
-test('编辑层重新校验宿主DTO，拒绝格式越权、方向未支持、原型字段和资源超限', () => {
+test('编辑层重新校验宿主DTO，拒绝格式越权、原型字段和资源超限', () => {
   const text = value => ({ type: 'text', richText: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: value }] }] } })
   const shape = { geo: 'rectangle', x: 0, y: 0, w: 10, h: 10, rotation: 0, size: 'm', color: 'black', fill: 'none', dash: 'solid', opacity: 1 }
   const bad = [
     { ...text('safe'), commands: [{ type: 'delete', ids: ['shape:real'] }] },
-    text('مرحبا'), text('A'.repeat(100001)),
-    { type: 'text', richText: { type: 'doc', content: [{ type: 'heading', content: [] }] } },
-    { type: 'text', richText: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'link', marks: [{ type: 'link', attrs: { href: 'https://example.invalid' } }] }] }] } },
+    text('A'.repeat(100001)),
     JSON.parse('{"type":"text","__proto__":{},"richText":{}}'),
     { type: 'excalidraw', shapes: [{ ...shape, geo: 'star' }] },
     { type: 'excalidraw', shapes: [{ ...shape, x: Infinity }] },
