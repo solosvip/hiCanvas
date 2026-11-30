@@ -18,14 +18,14 @@ function Pattern({ id, props, paint }) {
     h('path', { d, stroke: paint.pattern, strokeWidth: PATTERN_METRICS.lineWidth * scale, strokeLinecap: 'round', fill: 'none' }))
 }
 
-export function Connection({ scene, shape }) {
+export function Connection({ scene, shape, theme }) {
   const view = connectionView(scene.store), id = shape.id, maskId = useId(), patternId = useId()
   const subscribe = useCallback(notify => view.subscribe(id, notify), [view, id])
   const read = useCallback(() => view.get(id), [view, id])
   const geometry = useSyncExternalStore(subscribe, read, read)
   if (!geometry) return null
   const props = shape.props, { path, heads, label, bounds: b, width } = geometry
-  const paint = colorPaint(props), labelPaint = colorPaint({ color: props.labelColor }).text, patterned = props.fill === 'pattern'
+  const paint = colorPaint(props, theme), labelPaint = colorPaint({ color: props.labelColor }, theme).text, patterned = props.fill === 'pattern'
   const fill = props.fill === 'none' ? 'none' : patterned ? `url(#${patternId})` : props.fill === 'lined-fill' ? paint.lined : paint[props.fill] || paint.solid
   const stroke = { stroke: paint.stroke, strokeWidth: width, strokeLinecap: 'round', strokeLinejoin: 'round' }
   // Dash geometry follows the shared renderer contract; draw's irregular stroke
@@ -43,5 +43,5 @@ export function Connection({ scene, shape }) {
         label ? h('rect', { x: label.bounds.x - gap, y: label.bounds.y - gap, width: label.bounds.w + gap * 2, height: label.bounds.h + gap * 2, rx: width, fill: 'black' }) : null)),
     h('path', { 'data-connection-body': '', d: path.d, fill: 'none', ...stroke, strokeDasharray: dash?.array.join(' '), strokeDashoffset: dash?.offset, mask: `url(#${maskId})` }),
     heads.map((head, i) => h('path', { key: i, 'data-connection-head': head.kind, d: head.d, fill: head.closed ? fill : 'none', ...stroke })),
-    label ? h('g', { 'data-connection-label': '', 'aria-label': label.text, fill: labelPaint, textAnchor: 'start' }, svgLines(label.lines, label.font, labelPaint)) : null)
+    label ? h('g', { 'data-connection-label': '', 'aria-label': label.text, fill: labelPaint, textAnchor: 'start' }, svgLines(label.lines, label.font, labelPaint, theme)) : null)
 }

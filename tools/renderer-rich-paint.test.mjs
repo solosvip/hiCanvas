@@ -14,7 +14,7 @@ import { svgLines } from '../renderer/text-svg.js'
 import { moveLines } from '../renderer/text.js'
 import { canvasTextExtensions } from '../renderer/text-schema.js'
 import { textEditingStyle } from '../renderer/text-editing-style.js'
-import { textHighlightColor, textLinkColor } from '../renderer/text-tokens.js'
+import { textHighlightColors, textLinkColor } from '../renderer/text-tokens.js'
 import { readFile } from 'node:fs/promises'
 
 const mark = value => typeof value === 'string' ? { type: value } : value
@@ -24,8 +24,8 @@ const li = (...content) => ({ type: 'listItem', content })
 const doc = (...content) => ({ type: 'doc', content })
 const link = { type: 'link', attrs: { href: 'https://example.invalid/secret' } }
 const layout = (richText, rest) => textLayout({ font: 'sans', size: 'm', scale: 1, autoSize: true, w: 200, richText, ...rest })
-const page = (richText, rest) => renderToStaticMarkup(createElement(TextLines, { lines: layout(richText, rest).lines, font: 'sans' }))
-const svg = (richText, rest) => renderToStaticMarkup(createElement('svg', null, svgLines(layout(richText, rest).lines, 'sans', '#123456')))
+const page = (richText, rest) => renderToStaticMarkup(createElement(TextLines, { lines: layout(richText, rest).lines, font: 'sans', theme: 'light' }))
+const svg = (richText, rest) => renderToStaticMarkup(createElement('svg', null, svgLines(layout(richText, rest).lines, 'sans', '#123456', 'light')))
 const count = (markup, pattern) => (markup.match(pattern) || []).length
 const tags = (markup, name) => [...markup.matchAll(new RegExp(`<${name}\\b[^>]*>`, 'g'))].map(([tag]) => tag)
 const value = (tag, name) => Number(tag.match(new RegExp(`\\s${name}="([^"]*)"`))[1])
@@ -42,7 +42,7 @@ test('画面上的格式逐层嵌套：链接、粗斜体与线条、代码、�
   assert.equal(spans.length, 3)
   assert.match(spans[0], new RegExp(`color:${textLinkColor}`)); assert.match(spans[0], /text-decoration-line:underline/); assert.match(spans[0], /font-weight:400/)
   assert.match(spans[1], /font-weight:700;font-style:italic/); assert.match(spans[1], /text-decoration-line:underline line-through/); assert.match(spans[1], /hiCanvas Sans/)
-  assert.match(spans[2], /hiCanvas Mono/); assert.match(spans[2], /line-height:0/); assert.match(spans[2], new RegExp(`background:${textHighlightColor};border-radius:2px 2px 2px 2px`))
+  assert.match(spans[2], /hiCanvas Mono/); assert.match(spans[2], /line-height:0/); assert.match(spans[2], new RegExp(`background:${textHighlightColors.light};border-radius:2px 2px 2px 2px`))
   assert.doesNotMatch(spans[2], /text-decoration/)
 })
 
@@ -96,7 +96,7 @@ test('导出的高亮落在整像素上，移动文字时基线、标记和高�
   const [moved] = moveLines(lines, 10.3, 20.6)
   assert.equal(moved.left, lines[0].left + 10.3); assert.equal(moved.top, lines[0].top + 20.6)
   assert.equal(moved.markers[0].x, lines[0].markers[0].x + 10.3); assert.equal(moved.markers[0].top, lines[0].markers[0].top + 20.6)
-  const markup = renderToStaticMarkup(createElement('svg', null, svgLines([moved], 'sans', '#000')))
+  const markup = renderToStaticMarkup(createElement('svg', null, svgLines([moved], 'sans', '#000', 'light')))
   const [path] = tags(markup, 'path'), numbers = path.match(/d="([^"]+)"/)[1].match(/-?\d+(?:\.\d+)?/g).map(Number)
   assert.ok(numbers.every(Number.isInteger), path)
   const [circle] = tags(markup, 'circle'); assert.ok(Number.isInteger(value(circle, 'cx') - value(circle, 'r')))

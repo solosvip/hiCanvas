@@ -40,6 +40,7 @@ import { createArrowTool, createLineTool } from './create-connection.js'
 import { createConnectionEditing } from './connection-editing.js'
 import { createNoteTool } from './create-note.js'
 import { createNoteEditing } from './note-editing.js'
+import { createThemeSession } from './theme.js'
 import { createSnapping } from './snapping.js'
 import { createVideoInteraction } from './video.js'
 import { createImageAlt } from './image-alt.js'
@@ -62,7 +63,7 @@ export const canvasToolRegistry = Object.freeze({ select: createSelectionTool, h
 // Optional handleMetrics are screen CSS pixels: cornerHit/edgeHit are
 // half-extents, rotationOffset is per-axis, rotationRadius is a radius.
 // Hosts may supply design tokens; the engine validates and copies the values.
-export function createCanvasInteraction({ session, camera, pageId, toolIds = ['select', 'hand'], viewport, inputDevice = null, invertZoom = false, reduceMotion = false, edgeScrolling = true, handleMetrics, shortcutsEnabled = true, inputContext, measureFrameTitle, controlPointSnapping = false, snapping = {}, snapModifier = 'meta', displayName = null, clipboard: clipboardPort, output, flatten: flattenPort, boardId = '', onRequestFocus, openLink, bookmarkMetadata }) {
+export function createCanvasInteraction({ session, camera, pageId, toolIds = ['select', 'hand'], viewport, inputDevice = null, invertZoom = false, reduceMotion = false, theme, edgeScrolling = true, handleMetrics, shortcutsEnabled = true, inputContext, measureFrameTitle, controlPointSnapping = false, snapping = {}, snapModifier = 'meta', displayName = null, clipboard: clipboardPort, output, flatten: flattenPort, boardId = '', onRequestFocus, openLink, bookmarkMetadata }) {
   if (!session?.store || !toolIds.length || toolIds.some(id => !Object.hasOwn(canvasToolRegistry, id))) throw new Error('交互模块需要运行时和已登记工具。')
   const metrics = checkedHandleMetrics(handleMetrics)
   if (typeof controlPointSnapping !== 'boolean') throw new Error('控制点吸附需要布尔值。')
@@ -138,6 +139,7 @@ export function createCanvasInteraction({ session, camera, pageId, toolIds = ['s
   }
   const context = { session, index, targets, selection, duplicates, output, handleMetrics: metrics, controlPointSnapping, snapModifier, displayName, read, change, report, measureFrameTitle, pageId: activePage, returnToSelect: () => { if (!disposed && toolIds.includes('select')) setTool('select') } }
   snaps = createSnapping(context, snapping); context.snapping = snaps
+  const themes = createThemeSession(context, theme)
   context.textLinks = createTextLinks({ ...context, openLink })
   const creation = createCreationControls({ read, change, switchTool: setTool, canUseTool: id => toolIds.includes(id), setGeo: geo => styles.setCreationGeo(geo) })
   context.creation = creation
@@ -196,6 +198,8 @@ export function createCanvasInteraction({ session, camera, pageId, toolIds = ['s
       const selected = [...read().selectedIds]
       return session[input.shiftKey ? 'redo' : 'undo']().then(result => { const ids = duplicates.followHistory(result.changes, selected); change({ lastError: null, ...(ids && { selectedIds: ids }) }); return result }).catch(error => { report(error); throw error })
     }
+    // A preference owns no gesture and no transaction, so it never waits for one.
+    if (themes.handle(input)) return true
     if (session.state.get().isSubmitting) {
       // Laser owns no document gesture: a pending undo must not swallow its
       // physical release/cancel, leaving a permanently held session overlay.
@@ -265,6 +269,8 @@ export function createCanvasInteraction({ session, camera, pageId, toolIds = ['s
   }
   return Object.freeze({
     state: Object.freeze({ get: read }),
+    // Only what is passed changes: { preference, system }. state.theme is the result.
+    setTheme(patch) { assertActive(); themes.set(patch) },
     getSnappingPreferences() { assertActive(); return snaps.preferences() },
     setSnappingPreferences(patch) {
       assertActive(); snaps.setPreferences(patch)

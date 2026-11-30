@@ -9,7 +9,7 @@ import { runNativeSuite } from './renderer-preview/native-suite-runner.mjs'
 
 // The priority and report contracts below come from the pre-refactor entry,
 // not from iterating the new registry and accepting whatever it contains.
-const priority = ['shapeLinksOnly', 'embedsOnly', 'focusOnly', 'slidesOnly', 'framesOnly', 'imagesOnly', 'videosOnly', 'snappingOnly', 'notesOnly', 'connectionsOnly', 'textEditingOnly', 'textFormatOnly', 'actionsOnly', 'lasersOnly', 'erasersOnly', 'drawOnly', 'creationOnly', 'selectionSemanticsOnly', 'keyboardOnly', 'handlesOnly', 'contentFilmOnly', 'contentCaptureOnly', 'contentChannelOnly', 'contentSecurityOnly', 'cameraOnly', 'selectionOnly']
+const priority = ['shapeLinksOnly', 'embedsOnly', 'focusOnly', 'slidesOnly', 'framesOnly', 'imagesOnly', 'videosOnly', 'snappingOnly', 'notesOnly', 'connectionsOnly', 'textEditingOnly', 'textFormatOnly', 'themeOnly', 'actionsOnly', 'lasersOnly', 'erasersOnly', 'drawOnly', 'creationOnly', 'selectionSemanticsOnly', 'keyboardOnly', 'handlesOnly', 'contentFilmOnly', 'contentCaptureOnly', 'contentChannelOnly', 'contentSecurityOnly', 'cameraOnly', 'selectionOnly']
 const legacy = new Set(['embedsOnly', 'imagesOnly', 'contentFilmOnly', 'contentCaptureOnly', 'contentChannelOnly', 'contentSecurityOnly', 'selectionOnly'])
 const contracts = [
   ['resourceConflictsOnly', 'resource-conflicts', 'gallery=image-import&edgeScrolling=0&reduceMotion=1&resourceConflicts=1', [['resourceConflicts']]],
@@ -23,6 +23,7 @@ const contracts = [
   ['connectionsOnly', 'connection-editing', 'gallery=connection-editing&edgeScrolling=0', [['connections']]],
   ['textEditingOnly', 'text-editing', 'gallery=text-editing&edgeScrolling=0', [['textEditing'], ['richText']]],
   ['textFormatOnly', 'text-format', 'gallery=text-format&edgeScrolling=0', [['textFormat']]],
+  ['themeOnly', 'theme', 'gallery=theme&theme=light&edgeScrolling=0', [['theme']]],
   ['actionsOnly', 'selection-actions', 'gallery=selection-actions&edgeScrolling=0&reduceMotion=1', [['actions'], ['duplicates']]],
   ['lasersOnly', 'laser', 'gallery=laser&edgeScrolling=0', [['laser']], ['runtime', 'sourceHash']],
   ['erasersOnly', 'eraser', 'gallery=eraser&edgeScrolling=0', [['eraser']]],

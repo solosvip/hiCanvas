@@ -9,7 +9,7 @@ export function createCanvasAnnotationCapture({ session, interaction, preflight,
   async function run({ targetId, origin = 'canvas', signal } = {}) {
     if (typeof targetId !== 'string' || !targetId) throw new Error('标注截图需要明确的目标ID。')
     return output.run({ origin, signal }, async ({ snapshot, signal, check }) => {
-      const plan = annotationPlan(snapshot, targetId), options = { ids: plan.ids, pageId: plan.pageId, bounds: plan.bounds, padding: plan.padding, scale: plan.scale, format: 'png', background: 'white', signal }
+      const plan = annotationPlan(snapshot, targetId), options = { ids: plan.ids, pageId: plan.pageId, bounds: plan.bounds, padding: plan.padding, scale: plan.scale, format: 'png', theme: 'light', background: 'white', signal }
       let size
       try { size = preflight(snapshot, options) }
       catch (error) {

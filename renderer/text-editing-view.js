@@ -3,13 +3,19 @@ import { canvasTextExtensions } from './text-schema.js'
 import { canvasFontStyle, canvasFontFamily } from './font-families.js'
 import { getShapeTextLayout, shapeToPagePoint, createConnectionContext } from './geometry.js'
 import { listDigit } from './text.js'
-import { colorPaint, noteLabelPaint } from './palette.js'
+import { colorPaint, framePaint, noteLabelPaint } from './palette.js'
 import { measureFrameTitle } from './frame-title-measure.js'
 import { createTextToolbar } from './text-toolbar.js'
 
+function textPaint({ type, props }, theme) {
+  if (type === 'frame') return framePaint(theme).title
+  if (type === 'note') return noteLabelPaint(props, theme)
+  return colorPaint({ color: ['geo', 'arrow'].includes(type) ? props.labelColor : props.color }, theme).text
+}
+
 // A view owns its live document/selection. update() seeds it only on entry;
 // later calls reposition it without setContent, remounting, focus or selection.
-export function createTextEditingView(element, store, callbacks = {}) {
+export function createTextEditingView(element, store, callbacks = {}, theme = 'light') {
   const doc = element.ownerDocument
   let current = null, connections = null
   const toolbar = createTextToolbar(element, { openLink: callbacks.onOpenLink, onInputContext: callbacks.onInputContext })
@@ -90,7 +96,6 @@ export function createTextEditingView(element, store, callbacks = {}) {
     const originScale = shape.type === 'note' ? scale : 1
     const origin = shapeToPagePoint({ store: records }, shape.id, { x: (geo ? layout.padding : layout.x) * originScale, y: layout.y * originScale })
     const angle = Object.values(records).reduce((sum, record) => sum + (record.rotation || 0), 0)
-    const paint = colorPaint({ color: ['geo', 'arrow'].includes(shape.type) ? shape.props.labelColor : shape.props.color })
     Object.assign(view.node.style, {
       ...canvasFontStyle(layout.font),
       left: `${(origin.x + camera.x) * camera.z}px`, top: `${(origin.y + camera.y) * camera.z}px`,
@@ -100,7 +105,7 @@ export function createTextEditingView(element, store, callbacks = {}) {
       fontSize: `${layout.size}px`, lineHeight: `${layout.lineHeight}px`,
       textAlign: layout.align?.includes('middle') ? 'center' : layout.align?.startsWith('end') ? 'end' : 'start',
       justifyContent: layout.align?.includes('middle') ? 'center' : layout.align?.startsWith('end') ? 'flex-end' : 'flex-start',
-      color: shape.type === 'note' ? noteLabelPaint(shape.props) : paint.text,
+      color: textPaint(shape, theme),
     })
     for (const [name, weight, italic] of [['bold', 700, 'normal'], ['italic', 400, 'italic'], ['bold-italic', 700, 'italic']]) view.node.style.setProperty(`--canvas-text-${name}-axes`, canvasFontStyle(layout.font, weight, italic).fontVariationSettings)
     view.node.style.setProperty('--canvas-text-code-family', canvasFontFamily('mono'))
@@ -111,5 +116,7 @@ export function createTextEditingView(element, store, callbacks = {}) {
     view.node.dataset.textConflict = value.conflict?.type || ''
     if (view.editor) toolbar.refresh()
   }
-  return { update, dispose() { stop(); close(); toolbar.dispose() } }
+  // Only the ink changes; the document, its selection and focus stay.
+  function setTheme(value) { theme = value; if (current?.shape) current.node.style.color = textPaint(current.shape, theme) }
+  return { update, setTheme, dispose() { stop(); close(); toolbar.dispose() } }
 }

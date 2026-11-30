@@ -3,6 +3,8 @@ import { exportBounds, exportSize, CANVAS_EXPORT_LIMITS } from './export-bounds.
 import { createExportAssets, waitExport } from './export-assets.js'
 import { exportRaster } from './export-raster.js'
 import { prepareExportMedia } from './export-media.js'
+import { canvasBackgrounds } from './text-tokens.js'
+import { checkedTheme } from './palette.js'
 export { CANVAS_EXPORT_LIMITS } from './export-bounds.js'
 
 export function preflightCanvasExport(snapshot, options = {}) {
@@ -10,10 +12,13 @@ export function preflightCanvasExport(snapshot, options = {}) {
   return exportSize(scene.shapes.length ? options.bounds || exportBounds(scene, options.measure) : null, { ...options, scale: options.scale ?? (options.format === 'svg' ? 1 : 2) })
 }
 
+// `theme` picks the paints, light unless the caller says otherwise. Background
+// 'board' is the board colour of that theme; null leaves the picture transparent.
 export async function renderCanvasExport(snapshot, options = {}) {
+  const theme = checkedTheme(options.theme ?? 'light'), background = options.background === 'board' ? canvasBackgrounds[theme] : options.background
   const format = options.format || 'png'
   if (!['svg', 'png'].includes(format)) throw new Error('输出格式仅支持SVG或PNG。')
-  if (options.background != null && !/^(?:#[0-9a-f]{3,8}|rgba?\([\d.,%\s/]+\)|hsla?\([\d.,%\s/]+\)|white|black|transparent)$/i.test(options.background)) throw new Error('输出背景需要普通颜色。')
+  if (background != null && !/^(?:#[0-9a-f]{3,8}|rgba?\([\d.,%\s/]+\)|hsla?\([\d.,%\s/]+\)|white|black|transparent)$/i.test(background)) throw new Error('输出背景需要普通颜色。')
   options.signal?.throwIfAborted()
   const scene = createExportScene(snapshot, options)
   const size = exportSize(scene.shapes.length ? options.bounds || exportBounds(scene, options.measure) : null, { ...options, scale: options.scale ?? (format === 'svg' ? 1 : 2) })
@@ -27,13 +32,13 @@ export async function renderCanvasExport(snapshot, options = {}) {
   const assets = createExportAssets({ ...options, document: options.document || globalThis.document, signal })
   let failure
   try {
-    const media = await prepareExportMedia(scene, { ...options, scale: size.scale, document: options.document || globalThis.document, assets, stats: assets.stats, signal, cleanups })
+    const media = await prepareExportMedia(scene, { ...options, theme, scale: size.scale, document: options.document || globalThis.document, assets, stats: assets.stats, signal, cleanups })
     // Pin mounted media before any await. Load the CJS serializer only for an
     // actual export, so the old application's unused output stays tree-shaken.
     const { renderToStaticMarkup } = await waitExport(import('react-dom/server.browser'), signal)
     const fontCss = await assets.fonts(scene.shapes)
     signal.throwIfAborted()
-    const svg = serializeExportScene(scene, size, { background: options.background, media, fontCss, renderToStaticMarkup })
+    const svg = serializeExportScene(scene, size, { background, theme, media, fontCss, renderToStaticMarkup })
     const bytes = format === 'svg' ? new TextEncoder().encode(svg) : await exportRaster(svg, size, { document: options.document || globalThis.document, signal })
     signal.throwIfAborted()
     if (bytes.length > CANVAS_EXPORT_LIMITS.bytes) throw new Error('输出文件超过64MB上限。')

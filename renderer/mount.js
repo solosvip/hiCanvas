@@ -12,18 +12,23 @@ import { textEditingStyle } from './text-editing-style.js'
 import { textToolbarStyle } from './text-toolbar-style.js'
 import { createEraserPreview } from './eraser-preview.js'
 import { ShapeLinks, createShapeLinkState, shapeLinkHitSize } from './shape-links.js'
+import { checkedTheme } from './palette.js'
+import { ThemeProvider } from './theme.js'
 
 // The caller owns the Store and input events. Coordinates are CSS pixels
 // relative to element's upper-left corner. This mount never writes to the Store.
-export function mountCanvasRenderer(element, { store, camera, pageId, loadGeneratedFrame, reduceMotion = false, textEditing, onVideoInput, onEmbedInput } = {}) {
+export function mountCanvasRenderer(element, { store, camera, pageId, loadGeneratedFrame, theme = 'light', reduceMotion = false, textEditing, onVideoInput, onEmbedInput } = {}) {
   if (!element?.ownerDocument || !store?.getStoreSnapshot) throw new Error('渲染器需要页面元素和模型 Store。')
   if (typeof reduceMotion !== 'boolean') throw new Error('减少动画偏好需要布尔值。')
   const view = atom('renderer camera', checkedCamera(camera)), overlays = atom('renderer overlays', checkedOverlays([]))
+  const paints = atom('renderer theme', checkedTheme(theme))
   const links = createShapeLinkState(() => shapeLinkHitSize(element))
   const eraserPreview = createEraserPreview(store, element.ownerDocument.defaultView.getComputedStyle(element).getPropertyValue('--color-overlay-eraser-preview'))
   const host = element.ownerDocument.createElement('div')
-  Object.assign(host.style, { position: 'relative', width: '100%', height: '100%', overflow: 'hidden', pointerEvents: 'none', textSpacingTrim: 'space-all', textAutospace: 'no-autospace' })
+  Object.assign(host.style, { position: 'relative', width: '100%', height: '100%', overflow: 'hidden', background: 'var(--color-canvas-background)', pointerEvents: 'none', textSpacingTrim: 'space-all', textAutospace: 'no-autospace' })
   host.dataset.canvasRenderer = ''
+  // Marks everything drawn in the element, text editing and its toolbar included.
+  element.dataset.canvasTheme = theme
   element.append(host)
   const scene = createScene(store, pageId), root = createRoot(host)
   scene.editingId = atom('renderer editing text', null)
@@ -32,7 +37,7 @@ export function mountCanvasRenderer(element, { store, camera, pageId, loadGenera
   scene.embedInteraction = atom('renderer embed interaction', null)
   scene.onEmbedInput = onEmbedInput
   scene.eraserPreview = eraserPreview
-  const textView = createTextEditingView(element, store, textEditing)
+  const textView = createTextEditingView(element, store, textEditing, theme)
   scene.loadGeneratedFrame = loadGeneratedFrame
   scene.reduceMotion = atom('renderer image motion', reduceMotion)
   let active = true, editingDescription = null
@@ -40,12 +45,12 @@ export function mountCanvasRenderer(element, { store, camera, pageId, loadGenera
     if (!active) return
     active = false
     try { textView.dispose() }
-    finally { try { flushSync(() => root.unmount()) } finally { try { scene.eraserPreview.dispose(); scene.dispose() } finally { host.remove() } } }
+    finally { try { flushSync(() => root.unmount()) } finally { try { scene.eraserPreview.dispose(); scene.dispose() } finally { host.remove(); delete element.dataset.canvasTheme } } }
   }
   try { flushSync(() => root.render(createElement(Fragment, null,
     createElement('style', null, textEditingStyle + textToolbarStyle),
     createElement('style', null, '[data-canvas-renderer] [contenteditable] { text-spacing-trim: space-all; text-autospace: no-autospace; word-break: normal; overflow-wrap: break-word; white-space: pre-wrap; tab-size: 2; }'),
-    createElement(CanvasGrid, { camera: view, overlays }), createElement(CanvasWorld, { scene, camera: view }), createElement(CanvasOverlays, { camera: view, overlays, reduceMotion: scene.reduceMotion }), createElement(ShapeLinks, { camera: view, links: links.state })))) }
+    createElement(CanvasGrid, { camera: view, overlays }), createElement(ThemeProvider, { theme: paints }, createElement(CanvasWorld, { scene, camera: view })), createElement(CanvasOverlays, { camera: view, overlays, reduceMotion: scene.reduceMotion }), createElement(ShapeLinks, { camera: view, links: links.state })))) }
   catch (error) { unmount(); throw error }
   const assertActive = () => { if (!active) throw new Error('渲染器已卸载。') }
   return Object.freeze({
@@ -63,6 +68,7 @@ export function mountCanvasRenderer(element, { store, camera, pageId, loadGenera
     setEmbedInteraction(id) { assertActive(); if (id !== null && typeof id !== 'string') throw new Error('嵌入互动需要对象ID或null。'); scene.embedInteraction.set(id) },
     setShapeLinks(value) { assertActive(); links.set(value) },
     setOverlays(value) { assertActive(); const next = checkedOverlays(value); scene.eraserPreview.set(next); overlays.set(next) },
+    setTheme(value) { assertActive(); const next = checkedTheme(value); if (next === paints.get()) return; element.dataset.canvasTheme = next; textView.setTheme(next); paints.set(next) },
     setReduceMotion(value) { assertActive(); if (typeof value !== 'boolean') throw new Error('减少动画偏好需要布尔值。'); scene.reduceMotion.set(value) },
     hitTest(point) { assertActive(); return hitTestCanvas(store.getStoreSnapshot(), point, view.get(), scene.pageId) },
     unmount

@@ -74,7 +74,7 @@ export function CanvasOverlays({ camera, overlays, reduceMotion }) {
         }),
         (item.handles || []).filter(handle => handle.kind === 'resize' && handle.corner).map(handle => h('div', { key: `handle:${handle.id}`, 'data-selection-handle': handle.id, style: {
           ...itemStyle, width: 'var(--spacing-overlay-handle-size)', height: 'var(--spacing-overlay-handle-size)',
-          boxSizing: 'border-box', border: 'var(--spacing-overlay-handle-stroke) solid var(--color-primary)', backgroundColor: 'var(--color-surface)',
+          boxSizing: 'border-box', border: 'var(--spacing-overlay-handle-stroke) solid var(--color-primary)', backgroundColor: 'var(--color-overlay-handle-fill)',
           transform: `translate3d(${handle.x}px,${handle.y}px,0) scale(${1 / view.z}) translate(-50%,-50%)` } })))
     }))
 }

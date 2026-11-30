@@ -31,10 +31,10 @@ function DashedStroke({ points, closed, props, stroke }) {
     strokeDasharray: layout.array.join(' '), strokeDashoffset: layout.offset })
 }
 
-export function Geometry({ shape }) {
+export function Geometry({ shape, theme }) {
   const id = useId(), contour = getShapeContour(shape), bounds = getShapeBounds(shape)
   if (!contour || !bounds) return null
-  const props = shape.props, paint = colorPaint(props), patterned = props.fill === 'pattern'
+  const props = shape.props, paint = colorPaint(props, theme), patterned = props.fill === 'pattern'
   const fill = props.fill === 'none' ? 'none' : patterned ? `url(#${id})` : props.fill === 'lined-fill' ? paint.lined : paint[props.fill] || paint.solid
   const stroke = { stroke: paint.stroke, strokeWidth: strokeWidth(props), strokeLinecap: 'round', strokeLinejoin: 'round' }
   const hand = getHandDrawnContour(shape)

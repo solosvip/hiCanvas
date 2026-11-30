@@ -15,6 +15,7 @@ export const textEditingStyle = `${editor} {
   pointer-events: auto;
   user-select: text;
   color: inherit;
+  caret-color: var(--color-text-caret);
   background: transparent;
   border: var(--spacing-none);
   outline: none;
@@ -28,6 +29,7 @@ export const textEditingStyle = `${editor} {
   tab-size: 2;
   box-sizing: border-box;
 }
+${editor}::selection, ${editor} *::selection { color: var(--color-text-selection-ink); background: var(--color-text-selection); }
 ${editor} .tiptap { outline: none; min-width: inherit; }
 ${editor}[data-fit] { display: flex; }
 ${editor}[data-fit] .tiptap::before { content: ''; position: absolute; inset: var(--spacing-none); z-index: -1; }

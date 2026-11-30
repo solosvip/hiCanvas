@@ -84,7 +84,7 @@ test('四类非输入控件焦点可截图，展开菜单、select和组字仍�
 test('取消/销毁和外部signal不交付残余截图，不取消别的普通输出动作',async()=>{
   const f=await creationFixture({commands:[target]});let release,writes=0
   const action=capture(f,(snapshot,options)=>new Promise(resolve=>{release=()=>resolve(complete(snapshot,options))}))
-  const exp=createCanvasExport({session:f.session,interaction:f.interaction,background:'#fff',render:complete,download:()=>{writes++}})
+  const exp=createCanvasExport({session:f.session,interaction:f.interaction,render:complete,download:()=>{writes++}})
   try{
     for(const stop of ['cancel','signal','dispose']){
       const controller=new AbortController(),pending=action.run({targetId:'shape:target',signal:controller.signal})

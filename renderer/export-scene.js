@@ -30,7 +30,7 @@ export function createExportScene(snapshot, { pageId, ids } = {}) {
   return { snapshot: fixed, records, page, children, included, wrappers, shapes }
 }
 
-export function serializeExportScene(scene, size, { background, media = new Map(), fontCss = '', renderToStaticMarkup } = {}) {
+export function serializeExportScene(scene, size, { background, theme, media = new Map(), fontCss = '', renderToStaticMarkup } = {}) {
   const store = { allRecords: () => Object.values(scene.records), get: id => scene.records[id] }
   const defs = [], clipIds = new Map()
   for (const shape of Object.values(scene.records)) if (scene.wrappers.has(shape.id) && shape.type === 'frame') {
@@ -41,7 +41,7 @@ export function serializeExportScene(scene, size, { background, media = new Map(
   const visit = (shape, backgroundPass) => {
     if (backgroundPass && shape.type === 'frame') return null
     const selected = scene.included.has(shape.id), isFrame = shape.type === 'frame'
-    const body = selected && (backgroundPass ? shape.type === 'highlight' : true) ? exportShape(shape, { scene, store, media, background: backgroundPass }) : null
+    const body = selected && (backgroundPass ? shape.type === 'highlight' : true) ? exportShape(shape, { scene, store, media, background: backgroundPass, theme }) : null
     const children = isFrame
       ? h('g', { clipPath: `url(#${clipIds.get(shape.id)})` }, visitChildren(shape.id, true), visitChildren(shape.id, false))
       : visitChildren(shape.id, backgroundPass)

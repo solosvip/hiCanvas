@@ -30,6 +30,7 @@ import { createFrameFixture } from './frame-fixture.js'
 import { createEraserFixture } from './eraser-fixture.js'
 import { createLaserFixture } from './laser-fixture.js'
 import { createFocusFixture } from './focus-fixture.js'
+import { createThemeFixture } from './theme-fixture.js'
 import { attachActionsUi } from './actions-ui.js'
 import { memoryTransport, previewTransport } from './transport.js'
 import { createExportFixture } from './export-fixture.js'
@@ -74,6 +75,8 @@ const getState = () => {
     bookmarkEditing: state?.bookmarkEditing && structuredClone(state.bookmarkEditing), bookmarkJobs: state?.bookmarkJobs && structuredClone(state.bookmarkJobs),
     ...(metadata?.bookmarkMetadataFixture && !metadata.bookmarkMediaFixture && { bookmarkRequests: bookmarkNetwork?.inspect() }),
     interactingEmbedId: state?.interactingEmbedId || null,
+    theme: state?.theme, themePreference: state?.themePreference,
+    ...(metadata?.themeFixture && { themeCells: metadata.cells }),
     linkEditing: state?.linkEditing && structuredClone(state.linkEditing),
     interactingVideoId: state?.interactingVideoId || null, videoPlayback: state?.videoPlayback && structuredClone(state.videoPlayback),
     croppingId: state?.croppingId || null, cropZoom: state?.cropZoom || 0, isPenMode: state?.isPenMode || false,
@@ -112,6 +115,7 @@ try {
   else if (gallery === 'connection-editing') metadata = createConnectionEditingFixture()
   else if (gallery === 'note-editing') metadata = createNoteEditingFixture()
   else if (gallery === 'snapping') metadata = createSnappingFixture(params.get('snapCase'))
+  else if (gallery === 'theme') metadata = createThemeFixture()
   else if (gallery === 'text-format') metadata = createTextFormatFixture(params.get('commands'))
   else if (['text-editing', 'text-formatted'].includes(gallery)) metadata = createTextEditingFixture(gallery === 'text-formatted')
   else if (gallery === 'selection-semantics') metadata = createSelectionGallery()
@@ -161,10 +165,14 @@ try {
   if (metadata.bookmarkMetadataFixture && !metadata.bookmarkMediaFixture) Object.defineProperty(window, '__HICANVAS_BOOKMARK_NETWORK__', { value: Object.freeze({ release: () => bookmarkNetwork.release() }) })
   const flattenPort = metadata.flattenFixture ? createFlattenUpload({ metadata, document, host, format: params.get('flattenFormat') || 'png' }) : undefined
   const openLink = url => { window.open(url, '_blank', 'noopener,noreferrer') }
-  interaction = createCanvasInteraction({ session, flatten: flattenPort, output: { run: options => canvasOutput?.run(options) ?? { status: 'unavailable', reason: 'output-unavailable' }, availability: options => canvasOutput ? canvasOutput.availability(options) : 'output-unavailable' }, clipboard: clipboardAdapter.port, bookmarkMetadata: bookmarkClient, boardId: metadata.conversationId || '', snapping: { enabled: params.get('snapping') === '1', grid: params.get('grid') === '1' }, displayName: params.get('displayName'), onRequestFocus: target => { if (target === 'canvas') host.focus({ preventScroll: true }) }, openLink, toolIds: trailTools ? (params.get('limited') === '1' ? ['select'] : trailTools) : metadata.focusFixture || metadata.annotationFixture || gallery === 'creation' || metadata.textEditingFixture || metadata.connectionEditingFixture || metadata.noteEditingFixture ? Object.keys(canvasToolRegistry) : ['select', 'hand', 'draw', 'highlight'], camera, pageId: metadata.viewState.currentPageId, viewport: { w: host.clientWidth, h: host.clientHeight }, inputDevice: params.get('device') || null, invertZoom: params.get('invertZoom') === '1', reduceMotion: params.get('reduceMotion') === '1', edgeScrolling: params.get('edgeScrolling') !== '0', shortcutsEnabled: params.get('shortcuts') !== '0', controlPointSnapping: params.get('controlSnapping') === '1', measureFrameTitle, handleMetrics: { cornerHit: handleCornerHitSize / 2, edgeHit: handleEdgeHitSize / 2, rotationOffset: handleRotationOffset, rotationRadius: handleRotationRadius } })
+  // A check never depends on how the computer is set: light unless asked otherwise.
+  const darkSystem = window.matchMedia('(prefers-color-scheme: dark)'), systemTheme = () => darkSystem.matches ? 'dark' : 'light'
+  interaction = createCanvasInteraction({ session, theme: { preference: params.get('theme') || 'light', system: systemTheme() }, flatten: flattenPort, output: { run: options => canvasOutput?.run(options) ?? { status: 'unavailable', reason: 'output-unavailable' }, availability: options => canvasOutput ? canvasOutput.availability(options) : 'output-unavailable' }, clipboard: clipboardAdapter.port, bookmarkMetadata: bookmarkClient, boardId: metadata.conversationId || '', snapping: { enabled: params.get('snapping') === '1', grid: params.get('grid') === '1' }, displayName: params.get('displayName'), onRequestFocus: target => { if (target === 'canvas') host.focus({ preventScroll: true }) }, openLink, toolIds: trailTools ? (params.get('limited') === '1' ? ['select'] : trailTools) : metadata.focusFixture || metadata.annotationFixture || gallery === 'creation' || metadata.textEditingFixture || metadata.connectionEditingFixture || metadata.noteEditingFixture ? Object.keys(canvasToolRegistry) : ['select', 'hand', 'draw', 'highlight'], camera, pageId: metadata.viewState.currentPageId, viewport: { w: host.clientWidth, h: host.clientHeight }, inputDevice: params.get('device') || null, invertZoom: params.get('invertZoom') === '1', reduceMotion: params.get('reduceMotion') === '1', edgeScrolling: params.get('edgeScrolling') !== '0', shortcutsEnabled: params.get('shortcuts') !== '0', controlPointSnapping: params.get('controlSnapping') === '1', measureFrameTitle, handleMetrics: { cornerHit: handleCornerHitSize / 2, edgeHit: handleEdgeHitSize / 2, rotationOffset: handleRotationOffset, rotationRadius: handleRotationRadius } })
   if (metadata.clipboardFixture) Object.defineProperty(window, '__HICANVAS_EXTERNAL_CLIPBOARD_PROBE__', { value: createExternalClipboardProbe({ session, interaction, document, onError: showError }) })
   disposers.push(() => interaction.dispose())
-  renderer = mountCanvasRenderer(host, { store: session.store, camera, pageId: metadata.viewState.currentPageId, loadGeneratedFrame, reduceMotion: params.get('reduceMotion') === '1', onVideoInput: value => interaction.videoInput(value), onEmbedInput: value => interaction.embed(value), textEditing: {
+  const followSystem = () => interaction.setTheme({ system: systemTheme() })
+  darkSystem.addEventListener('change', followSystem); disposers.push(() => darkSystem.removeEventListener('change', followSystem))
+  renderer = mountCanvasRenderer(host, { store: session.store, camera, pageId: metadata.viewState.currentPageId, loadGeneratedFrame, theme: interaction.state.get().theme, reduceMotion: params.get('reduceMotion') === '1', onVideoInput: value => interaction.videoInput(value), onEmbedInput: value => interaction.embed(value), textEditing: {
     onChange: (content, selection) => interaction.editText({ type: 'update', content, selection }),
     onSelection: selection => interaction.editText({ type: 'selection', selection }),
     onInputContext: value => interaction.setInputContext(value),
@@ -221,7 +229,7 @@ try {
     // Reclaim only the former frame's focus. An outside form already focused
     // by its native pointer/default action keeps its own input context.
     if (endedEmbed && document.activeElement?.dataset.embedContent === endedEmbed) host.focus({ preventScroll: true })
-    renderer.setCamera(state.camera); renderer.setOverlays(state.overlays); renderer.setTextEditing(state.textEditing); renderer.setVideoInteraction(state); renderer.setEmbedInteraction(state.interactingEmbedId)
+    renderer.setTheme(state.theme); renderer.setCamera(state.camera); renderer.setOverlays(state.overlays); renderer.setTextEditing(state.textEditing); renderer.setVideoInteraction(state); renderer.setEmbedInteraction(state.interactingEmbedId)
     renderer.setShapeLinks(interaction.getLinks().items); linksUi.update(state, session.state.get().isSubmitting)
     navigation.update(state); videos?.update(state); images?.update(state); creationUi?.update(state, session.state.get().isSubmitting); textUi?.update(state, session.state.get().isSubmitting); actionsUi?.update(); canvasOutput?.update(); controls?.wake()
     minimap.update(state)

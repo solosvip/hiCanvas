@@ -19,7 +19,7 @@ const build = (commands, edit) => { const { snapshot } = executeCanvasCommands(c
 // The exact options the print destination hands to the renderer.
 async function range(snapshot, ids) {
   const f = await creationFixture(); let options
-  const exporter = createCanvasExport({ session: { ...f.session, store: { getStoreSnapshot: () => snapshot } }, interaction: { state: { get: () => ({ ...f.interaction.state.get(), selectedIds: ids || [] }) } }, background: '#fff', download() {},
+  const exporter = createCanvasExport({ session: { ...f.session, store: { getStoreSnapshot: () => snapshot } }, interaction: { state: { get: () => ({ ...f.interaction.state.get(), selectedIds: ids || [] }) } }, download() {},
     render: async (_snapshot, value) => { options = value; return { status: 'complete', bytes: new Uint8Array([1]), mime: 'image/svg+xml' } }, print() {} })
   try { await exporter.run({ destination: 'print', format: 'svg' }) } finally { exporter.dispose(); f.close() }
   return preflightCanvasExport(snapshot, options)

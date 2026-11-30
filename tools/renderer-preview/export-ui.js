@@ -13,7 +13,6 @@ export function attachExportUi(toolbar, host, session, interaction, onError, { c
   const copies = [], prints = [], menu = doc.createElement('div'), submenu = doc.createElement('div'), copyButtons = []
   let disposed = false, menuRevision, targetId
   const exporter = createCanvasExport({ session, interaction,
-    background: doc.defaultView.getComputedStyle(host).getPropertyValue('--color-surface').trim(),
     render: (snapshot, options) => renderCanvasExport(snapshot, { ...options, document: doc, host }),
     ...(clipboard && { async copy(result, options) {
       await clipboard.write(result, options)

@@ -12,7 +12,7 @@ import { strokeWidth } from '../renderer/geo-metrics.js'
 import { createFixture } from './perf/fixture.mjs'
 import { createGallery } from './renderer-preview/gallery.js'
 
-const render = shape => renderToStaticMarkup(createElement(Geometry, { shape }))
+const render = shape => renderToStaticMarkup(createElement(Geometry, { shape, theme: 'light' }))
 
 function assertClipEnclosesInk(shape) {
   const markup = render(shape), svg = markup.match(/^<svg\b[^>]*>/)?.[0]

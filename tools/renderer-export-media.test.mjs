@@ -52,6 +52,8 @@ test('书签外链预览和图标在交给内容宿主前均换成占位', async
     const document = { defaultView: { getComputedStyle: () => ({ getPropertyValue: () => '' }) }, createElement() { throw new Error('Synthetic iframe boundary reached') } }
     await assert.rejects(renderCanvasExport(snapshot, { format: 'svg', ids: ['shape:external-card'], document, readAsset() { assetCalls++; throw new Error('禁止素材请求') } }), error => /iframe boundary/.test(error.message) && error.blockedResources === 2)
     assert.equal((registered.match(/<img[^>]+src="data:image\/svg\+xml,/g) || []).length, 2)
+    // Around the card lies its border's colour, and no shadow: both would show in the picture.
+    assert.match(registered, /<body style="[^"]*background:#ffffff/); assert.match(registered, /data-bookmark="[^"]+" style="[^"]*box-shadow:none/)
     assert.doesNotMatch(registered, /export-observation\.example\.invalid/)
     assert.equal(assetCalls, 0); assert.equal(externalCalls, 0); assert.deepEqual(snapshot, before)
   } finally { globalThis.fetch = previousFetch; globalThis.location = previousLocation }

@@ -70,7 +70,7 @@ export async function selectionSmoke(target, output, { persistent = false } = {}
   await pointer('mouseDown', 30, 80); await pointer('mouseMove', 120, 120)
   await selected(['shape:perf-0'])
   const brush = await evaluate(`(() => {const r=document.querySelector('[data-overlay-kind="marquee"]');const s=getComputedStyle(r.querySelector('[data-overlay-stroke=top]'));return {stroke:s.backgroundColor,fill:getComputedStyle(r).backgroundColor,width:s.height}})()`)
-  check(brush.width === '1px' && Math.abs(Number(brush.fill.match(/,\s*([\d.]+)\)$/)?.[1]) - 10 / 255) < .005 && Math.abs(Number(brush.stroke.match(/,\s*([\d.]+)\)$/)?.[1]) - 26 / 255) < .005, `框选令牌未生效：${JSON.stringify(brush)}`)
+  check(brush.width === '1px' && brush.stroke === 'rgba(141, 141, 141, 0.25)' && brush.fill === 'rgba(147, 147, 147, 0.1)', `框选令牌未生效：${JSON.stringify(brush)}`)
   await writeFile(join(output, 'marquee.png'), (await target.webContents.capturePage()).toPNG())
   await pointer('mouseUp', 120, 120)
   check((await state()).revision === initial.revision, '点选或框选被保存为事务')

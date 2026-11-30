@@ -10,7 +10,7 @@ export function attachMinimapUi(toolbar, host, interaction, { store, pageId, dis
   button.setAttribute('aria-controls', 'preview-minimap'); button.setAttribute('aria-expanded', 'false')
   panel.id = 'preview-minimap'; panel.className = 'minimap-panel'; panel.hidden = true
   toolbar.append(button, panel)
-  let wanted = false, view = null, stops = [], disposed = false
+  let wanted = false, view = null, theme = interaction.state.get().theme, stops = [], disposed = false
   const captured = new Set()
   const modifiers = event => Object.fromEntries(['shiftKey', 'altKey', 'ctrlKey', 'metaKey'].map(key => [key, Boolean(event[key])]))
   function send(event, type) {
@@ -22,7 +22,7 @@ export function attachMinimapUi(toolbar, host, interaction, { store, pageId, dis
     captured.clear()
   }
   function mount() {
-    view = mountCanvasMinimap(panel, { store, pageId })
+    view = mountCanvasMinimap(panel, { store, pageId, theme })
     const element = view.element
     // The minimap lives in the navigation panel, outside the canvas host; its
     // keys still belong to the canvas input context (#122), except the arrows,
@@ -76,7 +76,10 @@ export function attachMinimapUi(toolbar, host, interaction, { store, pageId, dis
   let pending = null
   const resize = new win.ResizeObserver(() => { if (pending === null) pending = win.setTimeout(() => { pending = null; safeSync() }, 0) }); resize.observe(host); safeSync()
   return {
-    update(state) { if (view && state.minimap) { view.setView(state.minimap.layout, state.selectedIds); view.element.dataset.dragging = String(state.minimap.dragging) } },
+    update(state) {
+      if (state.theme !== theme) { theme = state.theme; view?.setTheme(theme) }
+      if (view && state.minimap) { view.setView(state.minimap.layout, state.selectedIds); view.element.dataset.dragging = String(state.minimap.dragging) }
+    },
     dispose() {
       if (disposed) return
       disposed = true; resize.disconnect(); if (pending !== null) win.clearTimeout(pending); release(); interaction.setMinimap(null)

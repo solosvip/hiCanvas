@@ -11,7 +11,7 @@ async function fixture({ render, print, commands, ...options } = {}) {
   const f = await creationFixture({ commands: commands || [{ type: 'create_shape', id: 'shape:a', shapeType: 'geo', props: { fill: 'solid' } }, { type: 'create_shape', id: 'shape:offscreen', shapeType: 'geo', x: 3000 }],
     output: { run: value => exporter.run(value), availability: value => exporter.availability(value) }, ...options })
   const renders = [], prints = []
-  exporter = createCanvasExport({ session: f.session, interaction: f.interaction, background: '#abcdef',
+  exporter = createCanvasExport({ session: f.session, interaction: f.interaction,
     render: async (snapshot, value) => { renders.push({ snapshot, value }); return render ? render(snapshot, value) : complete() },
     download: () => assert.fail('打印触发了下载'), copy: () => assert.fail('打印写了剪贴板'),
     ...(print !== null && { print: async (result, value) => { prints.push({ result, value }); return print?.(result, value) } }) })
@@ -132,7 +132,7 @@ test('宿主没有打印能力时不准备画面；端口必须是函数，格�
   try {
     assert.equal(f.interaction.getActions().find(a => a.id === 'print').available, false)
     assert.equal((await f.exporter.run({ destination: 'print', format: 'svg' })).reason, 'print-unavailable'); assert.equal(f.renders.length, 0)
-    const setup = { session: f.session, interaction: f.interaction, background: '#fff', render: async () => complete(), download() {} }
+    const setup = { session: f.session, interaction: f.interaction, render: async () => complete(), download() {} }
     assert.throws(() => createCanvasExport({ ...setup, print: true }), /端口/)
   } finally { f.close() }
   const g = await fixture()

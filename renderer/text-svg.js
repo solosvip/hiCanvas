@@ -2,7 +2,7 @@ import { createElement as h } from 'react'
 import { bullet, formatLayers, highlightCorners, markerStyle } from './text-format.js'
 import { fontMetrics } from './text-measure.js'
 import { lineHighlights, linePieces } from './text-pieces.js'
-import { textHighlightColor, textLinkColor } from './text-tokens.js'
+import { textHighlightColors, textLinkColor } from './text-tokens.js'
 
 // Where Chromium draws lines across text, in whole pixels from the baseline. SVG
 // text would draw them thicker and between pixels.
@@ -19,11 +19,11 @@ function marker(item, font, paint, key) {
     : h('g', named, bullet(item, Math.round(item.x), Math.round(item.top), paint))
 }
 
-function highlight({ left, top, width, height, starts, ends }, line, key) {
+function highlight({ left, top, width, height, starts, ends }, line, theme, key) {
   const x = Math.round(line.left + left), y = Math.round(line.top + top), right = Math.round(line.left + left + width), bottom = Math.round(line.top + top + height)
   const [a, b, c, d] = highlightCorners(starts, ends).map(value => Math.min(value, (right - x) / 2, (bottom - y) / 2))
   const arc = (r, px, py) => r ? `A${r},${r} 0 0 1 ${px},${py}` : ''
-  return h('path', { key, 'data-text-highlight': '', fill: textHighlightColor, d: `M${x + a},${y}H${right - b}${arc(b, right, y + b)}V${bottom - c}${arc(c, right - c, bottom)}H${x + d}${arc(d, x, bottom - d)}V${y + a}${arc(a, x + a, y)}Z` })
+  return h('path', { key, 'data-text-highlight': '', fill: textHighlightColors[theme], d: `M${x + a},${y}H${right - b}${arc(b, right, y + b)}V${bottom - c}${arc(c, right - c, bottom)}H${x + d}${arc(d, x, bottom - d)}V${y + a}${arc(a, x + a, y)}Z` })
 }
 
 // One group, shaped as a whole from its first letter.
@@ -52,12 +52,12 @@ function strikes(group, line, font, key) {
 // Lines of text in an SVG document: explicit baselines and group positions, for SVG
 // treats tabs as spaces and has no inline backgrounds. Everything but letters rests
 // on whole pixels of the shape, which is where the page paints it.
-export function svgLines(lines, font, paint) {
+export function svgLines(lines, font, paint, theme) {
   return lines.map((line, i) => {
     const placed = linePieces(line, font), groups = placed.filter(group => !group.tab)
     return h('g', { key: i, 'data-text-line': i },
       line.markers?.map((item, j) => marker(item, font, paint, `marker-${j}`)),
-      lineHighlights(line, font, placed).map((area, j) => highlight(area, line, `highlight-${j}`)),
+      lineHighlights(line, font, placed).map((area, j) => highlight(area, line, theme, `highlight-${j}`)),
       groups.flatMap((group, j) => underlines(group, line, font, `underline-${j}`)),
       groups.map((group, j) => words(group, line, font, { key: `text-${j}`, y: line.top + line.baseline })),
       groups.flatMap((group, j) => strikes(group, line, font, `strike-${j}`)))

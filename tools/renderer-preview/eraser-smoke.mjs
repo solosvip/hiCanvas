@@ -34,7 +34,7 @@ export async function eraserSmoke(window, output, colorOnly = false) {
   const load = async (mode = 'multi', query = '') => {
     await window.loadURL(`${origin}/?gallery=eraser&eraseCase=${mode}&edgeScrolling=0${query}`)
     await until(s => s?.ready)
-    await evaluate("document.querySelector('#canvas').style.backgroundColor='#fff';document.querySelector('#canvas').focus();void 0")
+    await evaluate("document.querySelector('[data-canvas-renderer]').style.backgroundColor='#fff';document.querySelector('#canvas').focus();void 0")
     await flush(); held = false
   }
   const ids = s => s.eraserRecords.map(r => r.id).sort()
