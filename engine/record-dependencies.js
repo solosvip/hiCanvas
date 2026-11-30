@@ -73,18 +73,32 @@ export function getRecordDependencies(snapshot, commands) {
     const removed = new Set(copyTree(selected).map(record => record.id))
     const parents = new Set([...removed].map(id => snapshot.store[id].parentId))
     for (const id of removed) deletingBindings(id, removed)
+    // Replays reconcileGroups (group-consistency.js) on ids only; keep both in
+    // sync. A dissolved inner group hands its last child to the parent, so the
+    // parent is judged by the children it finally has, and it may be visited
+    // again after an earlier check, exactly like the executor's queue.
+    const current = new Map(), parentOf = new Map()
+    const remainingIn = id => {
+      if (!current.has(id)) current.set(id, new Set((children.get(id) || []).map(record => record.id).filter(child => !removed.has(child))))
+      return current.get(id)
+    }
     for (const id of parents) {
+      parents.delete(id)
       const group = snapshot.store[id]
-      if (group?.type !== 'group') continue
+      if (group?.type !== 'group' || removed.has(id)) continue
       member('children', id)
-      const remaining = (children.get(id) || []).filter(record => !removed.has(record.id))
-      if (remaining.length > 1) continue
+      const remaining = remainingIn(id)
+      if (remaining.size > 1) continue
+      const parentId = parentOf.get(id) || group.parentId, outside = remainingIn(parentId)
       lineage(id)
-      for (const child of remaining) lineage(child.id)
+      for (const child of remaining) lineage(child)
       // Automatic ungrouping reads the outside indices before restoring order.
-      member('children', group.parentId)
-      for (const sibling of children.get(group.parentId) || []) ids.add(sibling.id)
-      removed.add(id); deletingBindings(id, removed); parents.add(group.parentId)
+      member('children', parentId)
+      for (const sibling of children.get(parentId) || []) ids.add(sibling.id)
+      for (const sibling of outside) ids.add(sibling)
+      removed.add(id); outside.delete(id)
+      for (const child of remaining) { outside.add(child); parentOf.set(child, parentId) }
+      deletingBindings(id, removed); parents.add(parentId)
     }
   }
   function replacingHolder(anchor) {
