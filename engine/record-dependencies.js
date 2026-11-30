@@ -3,10 +3,11 @@ import { MAX_TRANSACTION_COMMANDS } from './execute.js'
 import { isSlidesContainer } from './slides-layout.js'
 import { collectCopyTree } from './clipboard/tree.js'
 import { getMediaTarget } from './media-target.js'
+import { flattenPlan } from './flatten-plan.js'
 
 // Semantic read dependencies live here, not in the dialog or HTTP adapters.
 export function getRecordDependencies(snapshot, commands) {
-  if (!Array.isArray(commands) || !commands.length || commands.length > MAX_TRANSACTION_COMMANDS || commands.some(command => !['insert_url', 'convert_url_shape', 'set_image_alt_text', 'set_shape_link', 'copy_content', 'delete', 'paste_content', 'media_import_target', 'insert_image', 'insert_video', 'replace_image', 'replace_video'].includes(command?.type))) throw new CanvasEditError('此命令尚不支持记录前置条件。', 'unsupported-record-basis')
+  if (!Array.isArray(commands) || !commands.length || commands.length > MAX_TRANSACTION_COMMANDS || commands.some(command => !['insert_url', 'convert_url_shape', 'set_image_alt_text', 'set_shape_link', 'copy_content', 'delete', 'paste_content', 'media_import_target', 'flatten_target', 'flatten_shapes', 'insert_image', 'insert_video', 'replace_image', 'replace_video'].includes(command?.type))) throw new CanvasEditError('此命令尚不支持记录前置条件。', 'unsupported-record-basis')
   const ids = new Set(), memberships = new Map()
   const values = Object.values(snapshot.store)
   const children = new Map(), outgoing = new Map(), incoming = new Map()
@@ -69,7 +70,9 @@ export function getRecordDependencies(snapshot, commands) {
       if (!removed.has(binding.fromId) && binding.type === 'arrow') geometry(binding.fromId)
     }
   }
-  function deleting(selected) {
+  // added: parent → placeholder ids of shapes the command creates there. They
+  // count as children when a group is judged, but have no stored record yet.
+  function deleting(selected, added = new Map()) {
     const removed = new Set(copyTree(selected).map(record => record.id))
     const parents = new Set([...removed].map(id => snapshot.store[id].parentId))
     for (const id of removed) deletingBindings(id, removed)
@@ -79,7 +82,7 @@ export function getRecordDependencies(snapshot, commands) {
     // again after an earlier check, exactly like the executor's queue.
     const current = new Map(), parentOf = new Map()
     const remainingIn = id => {
-      if (!current.has(id)) current.set(id, new Set((children.get(id) || []).map(record => record.id).filter(child => !removed.has(child))))
+      if (!current.has(id)) current.set(id, new Set([...(children.get(id) || []).map(record => record.id).filter(child => !removed.has(child)), ...added.get(id) || []]))
       return current.get(id)
     }
     for (const id of parents) {
@@ -91,15 +94,29 @@ export function getRecordDependencies(snapshot, commands) {
       if (remaining.size > 1) continue
       const parentId = parentOf.get(id) || group.parentId, outside = remainingIn(parentId)
       lineage(id)
-      for (const child of remaining) lineage(child)
+      for (const child of remaining) if (snapshot.store[child]) lineage(child)
       // Automatic ungrouping reads the outside indices before restoring order.
       member('children', parentId)
       for (const sibling of children.get(parentId) || []) ids.add(sibling.id)
-      for (const sibling of outside) ids.add(sibling)
+      for (const sibling of outside) if (snapshot.store[sibling]) ids.add(sibling)
       removed.add(id); outside.delete(id)
       for (const child of remaining) { outside.add(child); parentOf.set(child, parentId) }
       deletingBindings(id, removed); parents.add(parentId)
     }
+  }
+  // Everything the images are rendered from, and everything replacing them
+  // changes. Unselected siblings are left out on purpose: they are not drawn or
+  // modified, and the plan is recomputed on the current board, so a late sibling
+  // between the sources still refuses while any other edit goes through.
+  function flattening(selected) {
+    let plan
+    try { plan = flattenPlan(snapshot, selected) } catch (error) { throw new CanvasEditError(error.message, 'conflict') }
+    if (plan.status !== 'ready') throw new CanvasEditError('扁平化的目标已变化。', 'conflict')
+    const added = new Map()
+    plan.parts.forEach((part, n) => added.set(part.parentId, [...added.get(part.parentId) || [], `new:${n}`]))
+    deleting(plan.parts.flatMap(part => part.ids), added)
+    // Lone images stay, but their position decides which shapes share an image.
+    if (plan.kept.length) copyTree(plan.kept)
   }
   function replacingHolder(anchor) {
     const removed = new Set([anchor.id])
@@ -157,6 +174,10 @@ export function getRecordDependencies(snapshot, commands) {
     if (['replace_image', 'replace_video'].includes(command.type)) {
       lineage(command.id)
       if (command.assetId !== undefined) ids.add(command.assetId)
+      continue
+    }
+    if (['flatten_target', 'flatten_shapes'].includes(command.type)) {
+      flattening(command.ids)
       continue
     }
     if (command.type === 'copy_content') {
