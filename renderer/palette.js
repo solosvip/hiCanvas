@@ -1,5 +1,5 @@
 import { DefaultColorStyle } from '@tldraw/tlschema'
-import { canvasBackgrounds } from './text-tokens.js'
+import { canvasBackgrounds, cardPaints } from './text-tokens.js'
 
 // 对照运行中的旧版画面取色，未参照任何源码：2026-11-25 浅色截图取样，2026-11-30
 // 深浅两套逐色重读（合成对象，离屏窗口；画面像素和对象自己的颜色属性逐个相同，
@@ -59,11 +59,6 @@ const FRAMES = frozen({
   light: { fill: '#ffffff', stroke: '#717171', title: '#000000', titleBackground: canvasBackgrounds.light },
   dark: { fill: '#0c0c0c', stroke: '#5c5c5c', title: '#f2f2f2', titleBackground: canvasBackgrounds.dark },
 })
-// 书签卡片是文档内容，导出时在没有页面样式的隔离页里画，因此取色不经页面令牌。
-const CARDS = frozen({
-  light: { background: '#fcfcfc', border: '#ffffff', ink: '#2e2e2e' },
-  dark: { background: '#202025', border: '#353442', ink: '#d9d9d9' },
-})
 export const NOTE_SHADOW = Object.freeze({ near: 'rgba(15,23,31,.6)', far: 'rgba(15,23,31,.4)', inset: 'rgba(15,23,44,.025)' })
 
 // The theme is always named by the caller: a paint that forgot it would stay
@@ -78,5 +73,6 @@ export const colorPaint = (props, theme) => named(set(PALETTES, theme), props.co
 export const highlighterPaint = (props, theme) => named(set(HIGHLIGHTERS, theme), props.color, 'yellow')
 export const notePaint = theme => set(NOTES, theme)
 export const framePaint = theme => set(FRAMES, theme)
-export const cardPaint = theme => set(CARDS, theme)
+// 书签卡片导出成 SVG，不带页面的样式：取生成好的数值，不经页面上的令牌。
+export const cardPaint = theme => set(cardPaints, theme)
 export const noteLabelPaint = (props, theme) => props.labelColor === 'black' || !Object.hasOwn(set(PALETTES, theme), props.labelColor) ? notePaint(theme).text : PALETTES[theme][props.labelColor].text

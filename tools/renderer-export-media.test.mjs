@@ -5,6 +5,8 @@ import assert from 'node:assert/strict'
 import { createCanvasSnapshot } from '../model/index.js'
 import { executeCanvasCommands } from '../engine/index.js'
 import { renderCanvasExport } from '../renderer/index.js'
+import { createExportScene } from '../renderer/export-scene.js'
+import { prepareExportMedia } from '../renderer/export-media.js'
 import { rasterFiles, animatedImage } from './renderer-preview/image-fixtures.js'
 import { createExternalExportFixture } from './renderer-preview/export-fixture.js'
 
@@ -18,7 +20,7 @@ test('外链图片不请求或分配，输出占位和一条提示且固定快�
   assert.equal(result.status, 'complete'); assert.equal(result.blockedResources, 1); assert.equal(result.failedResources, 0)
   assert.equal(result.warnings.length, 1); assert.match(result.warnings[0], /外部图片.*占位/)
   const xml = new TextDecoder().decode(result.bytes)
-  assert.match(xml, /data:image\/svg\+xml/); assert.doesNotMatch(xml, /example\.invalid/)
+  assert.match(xml, /data-media-placeholder="image"/); assert.doesNotMatch(xml, /example\.invalid/)
   assert.equal(requested, false); assert.deepEqual(snapshot, before)
 })
 
@@ -33,30 +35,40 @@ test('外网、其他本机端口和内网地址一律只占位，不借导出�
   assert.equal(calls, 0)
 })
 
-test('书签外链预览和图标在交给内容宿主前均换成占位', async () => {
-  const snapshot = createExternalExportFixture(), before = structuredClone(snapshot)
-  const previousFetch = globalThis.fetch, previousLocation = globalThis.location
-  let registered, assetCalls = 0, externalCalls = 0
-  globalThis.location = { origin: 'http://127.0.0.1:43300', search: '' }
+test('书签外链预览和图标都不读取：图的位置留灰底，图标换成默认的，排版也见不到外链', async () => {
+  const snapshot = createExternalExportFixture(), before = structuredClone(snapshot), previousFetch = globalThis.fetch
+  let markup, assetCalls = 0, externalCalls = 0
+  globalThis.fetch = async () => { externalCalls++; throw new Error('禁止外部请求') }
+  const measureCard = (_doc, _host, text) => { markup = text; return { area: { x: 1, y: 1, right: 299, bottom: 200, kind: 'blank' }, copy: { x: 1, y: 200, right: 299, bottom: 319 }, icons: [{ kind: 'link', x: 13, y: 290, right: 28, bottom: 305 }], texts: [] } }
   try {
-    globalThis.fetch = async (url, init = {}) => {
-      if (url.startsWith('data:')) return previousFetch(url, init)
-      if (url === '/api/health') return Response.json({ contentHost: { port: 12345 } })
-      if (url !== '/api/content-host/instances') { externalCalls++; throw new Error('禁止外部请求') }
-      if (init.method === 'POST') {
-        registered = JSON.parse(init.body).html
-        return Response.json({ id: 'a'.repeat(48), url: `http://${'a'.repeat(48)}.localhost:12345/document.html`, revokeToken: 'b'.repeat(48), leaseMs: 1800000 })
-      }
-      return Response.json({ ok: true })
-    }
-    const document = { defaultView: { getComputedStyle: () => ({ getPropertyValue: () => '' }) }, createElement() { throw new Error('Synthetic iframe boundary reached') } }
-    await assert.rejects(renderCanvasExport(snapshot, { format: 'svg', ids: ['shape:external-card'], document, readAsset() { assetCalls++; throw new Error('禁止素材请求') } }), error => /iframe boundary/.test(error.message) && error.blockedResources === 2)
-    assert.equal((registered.match(/<img[^>]+src="data:image\/svg\+xml,/g) || []).length, 2)
-    // Around the card lies its border's colour, and no shadow: both would show in the picture.
-    assert.match(registered, /<body style="[^"]*background:#ffffff/); assert.match(registered, /data-bookmark="[^"]+" style="[^"]*box-shadow:none/)
-    assert.doesNotMatch(registered, /export-observation\.example\.invalid/)
+    const result = await renderCanvasExport(snapshot, { format: 'svg', ids: ['shape:external-card'], measureCard, readAsset() { assetCalls++; throw new Error('禁止素材请求') } })
+    assert.equal(result.status, 'complete'); assert.equal(result.blockedResources, 2); assert.equal(result.warnings.length, 1)
+    assert.match(markup, /data-bookmark-preview="blank"/); assert.match(markup, /data-bookmark-link-icon/); assert.doesNotMatch(markup, /<img/)
+    const xml = new TextDecoder().decode(result.bytes)
+    assert.match(xml, /data-bookmark-link-icon/); assert.doesNotMatch(xml, /<image|export-observation|https:/)
+    assert.doesNotMatch(markup, /export-observation/)
     assert.equal(assetCalls, 0); assert.equal(externalCalls, 0); assert.deepEqual(snapshot, before)
-  } finally { globalThis.fetch = previousFetch; globalThis.location = previousLocation }
+  } finally { globalThis.fetch = previousFetch }
+})
+
+test('书签的图和图标各自决定：读不到的图留灰底，读不到的图标只换图标，解不开的当作没有，取消照样取消', async () => {
+  const cancelled = new AbortController()
+  const doc = { createElement: name => name === 'img' ? { removeAttribute() {}, decode() { return new Promise((resolve, reject) => setTimeout(() => { if (/cancel/.test(this.src)) cancelled.abort(new Error('取消')); /good/.test(this.src) ? resolve() : reject(new Error('解不开')) })) }, naturalWidth: 2, naturalHeight: 2 } : { getContext: () => ({ drawImage() {} }), toDataURL: () => 'data:image/png;base64,AA==' } }
+  const area = text => text.match(/data-bookmark-preview="(\w+)"/)?.[1] ?? null, good = 'data:image/png;base64,good', broken = 'data:image/png;base64,broken'
+  const prepare = async (image, favicon, signal = new AbortController().signal) => {
+    const snapshot = createExternalExportFixture(), id = snapshot.store['shape:external-card'].props.assetId
+    Object.assign(snapshot.store[id].props, { title: '标题', image, favicon })
+    let markup
+    const media = await prepareExportMedia(createExportScene(snapshot, { ids: ['shape:external-card'] }), { document: doc, host: null, signal, theme: 'light', scale: 1, cleanups: [], assets: { stats: {}, image: async src => src === 'outside' ? null : src }, measureCard: (_doc, _host, text) => { markup = text; return {} } })
+    const { image: picture, favicon: icon } = media.get('shape:external-card')
+    return [area(markup), Boolean(picture), Boolean(icon)]
+  }
+  assert.deepEqual(await prepare(good, good), ['image', true, true])
+  assert.deepEqual(await prepare('outside', good), ['blank', false, true])
+  assert.deepEqual(await prepare('', 'outside'), [null, false, false])
+  assert.deepEqual(await prepare(broken, good), [null, false, true])
+  assert.deepEqual(await prepare(good, broken), ['image', true, false])
+  await assert.rejects(prepare('data:image/png;base64,cancel', good, cancelled.signal), /取消/)
 })
 
 test('字体等待中超时或取消不返回半文件，失败后下一次输出可正常完成', async () => {

@@ -27,7 +27,7 @@ function letters(root) {
   const found = [], walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
   while (walker.nextNode()) {
     const node = walker.currentNode
-    if (node.parentElement.closest('[data-text-marker],[data-text-underline]')) continue
+    if (node.parentElement.closest('[data-text-marker],[data-text-underline],tspan[fill="none"]')) continue
     for (const { segment, index } of graphemeSegments(node.data)) {
       const range = document.createRange(); range.setStart(node, index); range.setEnd(node, index + segment.length)
       const boxes = [...range.getClientRects()], box = boxes.filter(rect => rect.width).at(-1) || boxes.at(-1)
@@ -130,7 +130,7 @@ export async function runRichTextProbe(expectedCorpus) {
         const { snapshot, store } = boardOf(cases), view = mountCanvasRenderer(host, { store })
         const exported = await renderCanvasExport(snapshot, { format: 'svg', document, host })
         const svg = document.importNode(new DOMParser().parseFromString(new TextDecoder().decode(exported.bytes), 'image/svg+xml').documentElement, true)
-        svg.querySelectorAll('style').forEach(node => node.remove()); scratch.append(svg)
+        svg.querySelectorAll('style,[data-text-outline-copy]').forEach(node => node.remove()); scratch.append(svg)
         await settle()
         const box = svg.getBoundingClientRect(), [x, y] = svg.getAttribute('viewBox').split(' ').map(Number), offset = { x: box.x - x, y: box.y - y }
         for (const { command, name, w, align } of cases) compareShape(`${font}/${type}/${name}/${w || '自动'}/${align} `, store.get(command.id), store, host, svg, offset, refused.has(name))

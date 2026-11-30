@@ -3,6 +3,8 @@ import { svgLines } from './text-svg.js'
 import { connectionView } from './connection-view.js'
 import { colorPaint } from './palette.js'
 import { PATTERN_METRICS, dashLayout } from './geo-metrics.js'
+import { exportOutline, pageOutline } from './text-outline.js'
+import { plainId } from './export-ids.js'
 
 // Existing geo drawing is outside #71's edit scope. Keep this private painter
 // on the shared metrics; extraction across shape painters belongs to that seam.
@@ -18,7 +20,7 @@ function Pattern({ id, props, paint }) {
     h('path', { d, stroke: paint.pattern, strokeWidth: PATTERN_METRICS.lineWidth * scale, strokeLinecap: 'round', fill: 'none' }))
 }
 
-export function Connection({ scene, shape, theme }) {
+export function Connection({ scene, shape, theme, exported = false }) {
   const view = connectionView(scene.store), id = shape.id, maskId = useId(), patternId = useId()
   const subscribe = useCallback(notify => view.subscribe(id, notify), [view, id])
   const read = useCallback(() => view.get(id), [view, id])
@@ -43,5 +45,5 @@ export function Connection({ scene, shape, theme }) {
         label ? h('rect', { x: label.bounds.x - gap, y: label.bounds.y - gap, width: label.bounds.w + gap * 2, height: label.bounds.h + gap * 2, rx: width, fill: 'black' }) : null)),
     h('path', { 'data-connection-body': '', d: path.d, fill: 'none', ...stroke, strokeDasharray: dash?.array.join(' '), strokeDashoffset: dash?.offset, mask: `url(#${maskId})` }),
     heads.map((head, i) => h('path', { key: i, 'data-connection-head': head.kind, d: head.d, fill: head.closed ? fill : 'none', ...stroke })),
-    label ? h('g', { 'data-connection-label': '', 'aria-label': label.text, fill: labelPaint, textAnchor: 'start' }, svgLines(label.lines, label.font, labelPaint, theme)) : null)
+    label ? h('g', { 'data-connection-label': '', 'aria-label': label.text, fill: labelPaint, textAnchor: 'start' }, svgLines(label.lines, label.font, labelPaint, theme, exported ? exportOutline(theme, plainId(shape)) : pageOutline(theme))) : null)
 }

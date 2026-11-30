@@ -15,9 +15,10 @@ import { CanvasWorld } from '../renderer/shapes.js'
 import { ThemeProvider } from '../renderer/theme.js'
 import { cardPaint, checkedTheme, colorPaint, framePaint, highlighterPaint, notePaint } from '../renderer/palette.js'
 import { exportShape } from '../renderer/export-shapes.js'
-import { exportImagePlaceholder } from '../renderer/export-assets.js'
+import { exportPlaceholder } from '../renderer/media-placeholder.js'
+import { exportBookmark } from '../renderer/export-bookmark.js'
 import { Bookmark } from '../renderer/bookmark.js'
-import { themeFrame, themePaper, themeReadings } from './renderer-preview/theme-readings.js'
+import { themeBoard, themeCard, themeFrame, themePaper, themePlaceholder, themeReadings } from './renderer-preview/theme-readings.js'
 
 // The store coalesces its notifications into frames.
 globalThis.requestAnimationFrame = callback => setTimeout(callback, 0)
@@ -37,6 +38,9 @@ function page(snapshot, theme) {
   scene.eraserPreview = { read: () => false, opacity: (_id, value) => value }
   try { return renderToStaticMarkup(h(ThemeProvider, { theme: atom('theme', theme) }, h(CanvasWorld, { scene, camera: atom('theme camera', { x: 0, y: 0, z: 1 }) }))) } finally { scene.dispose() }
 }
+// Letters outside notes have an outline in the board colour. On the page that is a
+// rule for all of them (renderer-details.test.mjs), in an export copies of each.
+const outlined = (name, theme) => name === '导出' ? [themeBoard[theme]] : []
 // Both painters: what the page shows and what an export holds.
 const painters = { '画面': (snapshot, theme) => page(snapshot, theme), '导出': (snapshot, theme) => picture(snapshot, { theme }) }
 const colors = markup => new Set([...markup.matchAll(/#[0-9a-f]{6}\b/g)].map(match => match[0]))
@@ -68,7 +72,7 @@ test('笔迹、线条、箭头、正文、几何标签和箭头标签都按主�
       shape('text', 'text', { color, richText: doc(p(t('Text'))) }, { y: 200 }),
       shape('arrow', 'arrow', { color, labelColor: color, fill: 'none', end: { x: 200, y: 0 }, richText: doc(p(t('Arrow'))) }, { y: 300 }),
       shape('geo', 'geo', { color, labelColor: color, fill: 'none', dash: 'solid', w: 120, h: 80, richText: doc(p(t('Label'))) }, { y: 400 }))
-    for (const [name, paint] of Object.entries(painters)) assert.deepEqual(colors(await paint(snapshot, theme)), new Set([expected]), `${name} ${theme} ${color}`)
+    for (const [name, paint] of Object.entries(painters)) assert.deepEqual(colors(await paint(snapshot, theme)), new Set([expected, ...outlined(name, theme)]), `${name} ${theme} ${color}`)
   }
 })
 
@@ -79,7 +83,7 @@ test('标签颜色和图形颜色分开取；便签的黑字浅色是纯黑、�
     const geo = board(shape('geo', 'geo', { color: 'red', labelColor: 'blue', fill: 'none', dash: 'solid', richText: doc(p(t('Label'))) }))
     const note = labelColor => board(shape('note', 'note', { color: 'blue', labelColor, richText: doc(p(t('Note'))) }))
     for (const [name, paint] of Object.entries(painters)) {
-      for (const labelled of [geo, arrow]) assert.deepEqual(colors(await paint(labelled, theme)), new Set([inks.red, inks.blue]), `${name} ${theme}`)
+      for (const labelled of [geo, arrow]) assert.deepEqual(colors(await paint(labelled, theme)), new Set([inks.red, inks.blue, ...outlined(name, theme)]), `${name} ${theme}`)
       assert.ok((await paint(note('black'), theme)).includes(black), `${name} ${theme} 黑`)
       // Orange has an ink of its own in each theme.
       const orange = await paint(note('orange'), theme)
@@ -124,20 +128,23 @@ test('画框的底、边线和标题只随主题，不随画框颜色', () => {
         assert.deepEqual(colors(markup), new Set(Object.values(themeFrame[theme])), `${theme} ${color}`)
         const { fill, stroke, title, titleBackground } = themeFrame[theme], shown = page(frame, theme)
         assert.deepEqual(colors(shown), new Set([fill, stroke, title, titleBackground]), `画面 ${theme} ${color}`)
-        assert.match(shown, new RegExp(`<rect [^>]*fill="${fill}" stroke="${stroke}"`))
+        assert.match(shown, new RegExp(`data-frame-line="" [^>]*background:${stroke};.*<rect width="100" height="80" fill="${fill}">`))
       } finally { if (document) globalThis.document = document; else delete globalThis.document }
     }
   }
 })
 
-test('书签卡片在画面和隔离截图里都带着自己的颜色，不依赖页面令牌；缺图占位也分两套', () => {
-  const card = { light: ['#fcfcfc', '#ffffff', '#2e2e2e'], dark: ['#202025', '#353442', '#d9d9d9'] }
+test('书签卡片在画面和导出里都带着自己的颜色，不依赖页面令牌；缺图缺视频占位也分两套', () => {
+  const layout = { area: { x: 1, y: 1, right: 299, bottom: 200, kind: 'blank' }, copy: { x: 1, y: 200, right: 299, bottom: 319 }, tile: { x: 260, y: 8, right: 292, bottom: 40 }, icons: [{ kind: 'link', x: 10, y: 10, right: 25, bottom: 25 }], texts: [{ x: 13, y: 230, size: 12, weight: '400', family: 'sans-serif', text: 'a' }] }
+  const opaque = color => color.slice(0, 7)
   for (const theme of themes) {
+    const { background, border, ink, line, muted, copy } = themeCard[theme], all = [background, border, ink, line, muted, copy]
+    assert.deepEqual({ ...cardPaint(theme) }, { background, border, ink, line, muted, copy })
     const markup = renderToStaticMarkup(h(Bookmark, { shape: { id: 'shape:b', props: { w: 300, h: 320, url: 'https://example.invalid/', assetId: null } }, scene: { store: { get: () => null } }, theme }))
-    assert.deepEqual(colors(markup), new Set(card[theme])); assert.doesNotMatch(markup, /var\(--color/); assert.match(markup, /box-shadow:0 2px 4px/)
-    assert.deepEqual(Object.values(cardPaint(theme)), card[theme])
-    const placeholder = decodeURIComponent(exportImagePlaceholder(theme))
-    assert.deepEqual(colors(placeholder), new Set({ light: ['#f9fafb', '#9fa8b2'], dark: ['#101011', '#9398b0'] }[theme]))
+    assert.deepEqual(new Set(markup.replace(/box-shadow:0px[^;"]*/, '').match(/#[0-9a-f]{6,8}\b/g)), new Set(all)); assert.doesNotMatch(markup, /var\(--color/)
+    assert.deepEqual(colors(renderToStaticMarkup(exportBookmark({ layout }, { w: 300, h: 320 }, 'b', theme))), new Set(all.map(opaque)))
+    const { surface, border: edge, ink: sign } = themePlaceholder[theme]
+    for (const kind of ['image', 'video']) assert.deepEqual(colors(renderToStaticMarkup(exportPlaceholder(kind, { w: 100, h: 80 }, theme))), new Set([surface, edge, sign]))
   }
 })
 

@@ -85,6 +85,31 @@ for (const paint of [{ boxShadow: '20px 0px 0px 4px black' }, { textShadow: '20p
   assert.ok(metadata.opaqueBoxes.some(box => covers(box, point)), JSON.stringify(metadata.opaqueBoxes))
 })
 
+const outlined = (parent, paint, options) => {
+  const element = new Element({ parent, paint, ...options })
+  element.closest = selector => selector === '[data-text-outline]' ? element : null
+  element.offsetWidth = 40
+  return element
+}
+test('the outline of a label reaches as far as its copies and no further', () => {
+  const { metadata, target } = probe(parent => outlined(parent, { textShadow: 'rgb(249, 250, 251) 0px -1.5px 0px, rgb(249, 250, 251) 1px 1px 0px' }))
+  // The label is drawn at twice its size: 1.5 units are three pixels.
+  const { x, y, width, height } = target.box, point = (px, py) => metadata.opaqueBoxes.some(box => covers(box, { x: px, y: py }))
+  assert.deepEqual([point(x - 2.9, y - 2.9), point(x + width + 2.9, y + height + 2.9), point(x - 3.1, y), point(x, y + height + 3.1), point(farPoint.x, farPoint.y)], [true, true, false, false, false])
+})
+for (const [name, paint] of [['blur', { textShadow: 'black 1px 1px 2px' }], ['other shadow', { textShadow: 'black 1px 1px 0px', boxShadow: '1px 1px black' }], ['filter', { textShadow: 'black 1px 1px 0px', filter: 'blur(1px)' }], ['unknown form', { textShadow: 'black 1px 1px' }]]) test(`a label outline with ${name} stays rejected`, () => {
+  const { metadata } = probe(parent => outlined(parent, paint))
+  assert.equal(metadata.opaqueBoxes.some(box => covers(box, farPoint)), true)
+})
+test('the same shadow outside the labels of a board stays rejected', () => {
+  const { metadata } = probe(parent => Object.assign(outlined(parent, { textShadow: 'black 1px 1px 0px' }), { closest: () => null }))
+  assert.equal(metadata.opaqueBoxes.some(box => covers(box, farPoint)), true)
+})
+for (const box of [{ x: 40, y: 50, width: 0, height: 60 }, { x: 40, y: 50, width: 0, height: 0 }]) test(`a label outline of unknown scale stays rejected: ${box.width}x${box.height}`, () => {
+  const { metadata } = probe(parent => outlined(parent, { textShadow: 'black 1px 1px 0px' }, { box }))
+  assert.equal(metadata.opaqueBoxes.some(value => covers(value, farPoint)), true)
+})
+
 test('a visible layer without effects does not blanket the viewport', () => {
   const { metadata } = probe(parent => new Element({ parent }))
   assert.equal(metadata.opaqueBoxes.some(box => covers(box, farPoint)), false)

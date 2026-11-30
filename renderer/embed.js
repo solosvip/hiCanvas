@@ -4,23 +4,24 @@ import { describeEmbed, loadEmbedHtml, resolveExternalEmbed, EMBED_FRAME_ATTRIBU
 import { Bookmark } from './bookmark.js'
 import {loadGeneratedFrame,loadGistFrame} from './content-host.js'
 import {resolveEmbedUrl} from '../model/index.js'
+import { useCardShadow } from './card-shadow.js'
 
-export function ContentPlaceholder({ shape, title, message }) {
-  return h('div', { 'data-content-placeholder': '', role: 'status', style: { width: shape.props.w, height: shape.props.h, boxSizing: 'border-box', display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 'var(--spacing-sm)', padding: 'var(--spacing-md)', overflow: 'hidden', overflowWrap: 'anywhere', borderRadius: 'var(--radius-md)', background: 'var(--color-placeholder-surface)', color: 'var(--color-canvas-ink)', fontFamily: 'var(--font-body-md)', fontSize: 'var(--text-body-md)' } },
+export function ContentPlaceholder({ shape, title, message, shadow }) {
+  return h('div', { 'data-content-placeholder': '', role: 'status', style: { width: shape.props.w, height: shape.props.h, boxSizing: 'border-box', display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 'var(--spacing-sm)', padding: 'var(--spacing-md)', overflow: 'hidden', overflowWrap: 'anywhere', borderRadius: 'var(--radius-md)', boxShadow: shadow, background: 'var(--color-placeholder-surface)', color: 'var(--color-canvas-ink)', fontFamily: 'var(--font-body-md)', fontSize: 'var(--text-body-md)' } },
     h('strong', null, title), h('span', null, message))
 }
 
-function InteractiveFrame({ shape, scene, interacting, frame, serviceId, title }) {
+function InteractiveFrame({ shape, scene, interacting, frame, serviceId, title, shadow }) {
   const src = frame.src || frame.attributes.src
   return h('iframe', { ...EMBED_FRAME_ATTRIBUTES, ...frame.attributes, key: src, src, 'data-embed-content': shape.id, 'data-external-service': serviceId, ...(interacting && { 'data-canvas-input-owner': 'embed' }), tabIndex: interacting ? 0 : -1, title,
     onLoad: event => { if (event.currentTarget.isConnected) scene.onEmbedInput?.({ type: 'frame-load', id: shape.id, url: shape.props.url }) },
     onError: event => { if (event.currentTarget.isConnected) scene.onEmbedInput?.({ type: 'frame-error', id: shape.id, url: shape.props.url }) },
-    width: shape.props.w, height: shape.props.h, style: { display: 'block', pointerEvents: interacting ? 'auto' : 'none', borderRadius: 'var(--radius-md)', background: 'var(--color-surface)' } })
+    width: shape.props.w, height: shape.props.h, style: { display: 'block', pointerEvents: interacting ? 'auto' : 'none', borderRadius: 'var(--radius-md)', boxShadow: shadow, background: 'var(--color-surface)' } })
 }
 
 export function Embed({ shape, scene, theme }) {
   const interacting = useValue('embed interaction', () => scene.embedInteraction?.get() === shape.id, [scene, shape.id])
-  const { kind, source, draft } = describeEmbed(shape)
+  const { kind, source, draft } = describeEmbed(shape), shadow = useCardShadow(scene, shape)
   const duration=Number(shape.meta?.cowartFilmDuration)
   const filmDuration=Number.isFinite(duration)&&duration>0?Math.min(120,Math.max(1,duration)):15
   const external = !source && !draft ? resolveExternalEmbed(shape.props.url) : null
@@ -49,11 +50,11 @@ export function Embed({ shape, scene, theme }) {
     if (gist && current?.error) scene.onEmbedInput?.({ type: 'frame-error', id: shape.id, url: shape.props.url })
   }, [gist?.gistId, current?.error, scene, shape.id, shape.props.url])
   if (gist) return current?.frame
-    ? h(InteractiveFrame, { shape, scene, interacting, frame: current.frame, serviceId: 'G16', title: 'GitHub Gist' })
-    : h(ContentPlaceholder, { shape, title: 'GitHub Gist', message: current?.error || '内容加载中' })
+    ? h(InteractiveFrame, { shape, scene, interacting, frame: current.frame, serviceId: 'G16', title: 'GitHub Gist', shadow })
+    : h(ContentPlaceholder, { shape, title: 'GitHub Gist', message: current?.error || '内容加载中', shadow })
   if (!source && !draft) return external
-    ? h(InteractiveFrame, { shape, scene, interacting, frame: external, serviceId: external.service.id, title: external.service.name })
+    ? h(InteractiveFrame, { shape, scene, interacting, frame: external, serviceId: external.service.id, title: external.service.name, shadow })
     : h(Bookmark, { shape, scene, theme })
-  if (current?.html) return h('iframe', { ...EMBED_FRAME_ATTRIBUTES, 'data-embed-content': shape.id, title: kind, ...current.frame.attributes, onLoad:event=>current.frame.bind(event.currentTarget,{film:kind==='影片',duration:filmDuration,muted:shape.meta?.cowartFilmMuted===true}), allow: kind === '影片' ? 'autoplay' : undefined, width: shape.props.w, height: shape.props.h, style: { display: 'block', pointerEvents: 'none', borderRadius: 'var(--radius-md)', background: 'var(--color-surface)' } })
-  return h(ContentPlaceholder, { shape, title: kind, message: current?.error || (source ? '内容加载中' : draft ? '内容暂不可用' : '外部内容占位') })
+  if (current?.html) return h('iframe', { ...EMBED_FRAME_ATTRIBUTES, 'data-embed-content': shape.id, title: kind, ...current.frame.attributes, onLoad:event=>current.frame.bind(event.currentTarget,{film:kind==='影片',duration:filmDuration,muted:shape.meta?.cowartFilmMuted===true}), allow: kind === '影片' ? 'autoplay' : undefined, width: shape.props.w, height: shape.props.h, style: { display: 'block', pointerEvents: 'none', borderRadius: 'var(--radius-md)', boxShadow: shadow, background: 'var(--color-surface)' } })
+  return h(ContentPlaceholder, { shape, title: kind, message: current?.error || (source ? '内容加载中' : draft ? '内容暂不可用' : '外部内容占位'), shadow })
 }

@@ -28,16 +28,21 @@ const values = Object.entries(numericTokens).map(([name, token]) => {
 const js = '// 从 DESIGN.md 经同一次官方 CSS 导出生成；运行 npm run design:tokens 更新。\n' + values
 // Exported pictures have no page stylesheet, and layout has no DOM: canvas text
 // and the board read the same tokens as plain data. A token with a dark value is
-// written as both.
-const textTokens = { canvasBackgrounds: 'color-canvas-background', textHighlightColors: 'color-text-highlight', textLinkColor: 'color-text-link', textHighlightRadius: 'radius-text-highlight', textHeadingBefore: 'spacing-text-heading-before', textHeadingAfter: 'spacing-text-heading-after' }
+// written as both, and a set of paints once per theme.
+const textTokens = { canvasBackgrounds: 'color-canvas-background', textHighlightColors: 'color-text-highlight', textLinkColor: 'color-text-link', textHighlightRadius: 'radius-text-highlight', textHeadingBefore: 'spacing-text-heading-before', textHeadingAfter: 'spacing-text-heading-after', cardShadowNear: 'color-card-shadow-near', cardShadowFar: 'color-card-shadow-far', embedRadius: 'radius-md', cardRadius: 'radius-sm' }
+const paintTokens = { cardPaints: ['card', 'background', 'border', 'ink', 'line', 'muted', 'copy'], placeholderPaints: ['placeholder', 'surface', 'border', 'ink'] }
 const plain = token => {
   const value = css.match(new RegExp(`--${token}:\\s*([^;]+);`))?.[1]
-  const valid = token.startsWith('color-') ? /^#[0-9a-f]{6}$/i.test(value) : /^[0-9.]+px$/.test(value) && Number.parseFloat(value) > 0
+  const valid = token.startsWith('color-') ? /^#(?:[0-9a-f]{6}|[0-9a-f]{8})$/i.test(value) : /^[0-9.]+px$/.test(value) && Number.parseFloat(value) > 0
   if (!valid) throw new Error(`画布文字令牌无效：${token}`)
   return token.startsWith('color-') ? `'${value}'` : Number.parseFloat(value)
 }
 const text = '// 从 DESIGN.md 经同一次官方 CSS 导出生成；运行 npm run design:tokens 更新。\n' + Object.entries(textTokens).map(([name, token]) =>
   `export const ${name} = ${base.includes(`--${token}-dark:`) ? `Object.freeze({ light: ${plain(token)}, dark: ${plain(`${token}-dark`)} })` : plain(token)}\n`).join('')
+  + Object.entries(paintTokens).map(([name, [group, ...paints]]) => {
+    const set = suffix => `Object.freeze({ ${paints.map(paint => `${paint}: ${plain(`color-${group}-${paint}${suffix}`)}`).join(', ')} })`
+    return `export const ${name} = Object.freeze({\n  light: ${set('')},\n  dark: ${set('-dark')},\n})\n`
+  }).join('')
 for (const [file, content] of [['src/styles/tokens.css', css], ['src/styles/tokens.js', js], ['renderer/text-tokens.js', text]]) {
   const target = new URL(`../${file}`, import.meta.url)
   if (process.argv.includes('--check')) {

@@ -1,10 +1,12 @@
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
-import { themeBoard, themeFrame, themePaper, themeReadings } from './theme-readings.js'
+import { detailsReadings } from './details-fixture.js'
+import { themeBoard, themeCard, themeFrame, themePaper, themeReadings } from './theme-readings.js'
 
 const rgb = hex => [1, 3, 5].map(i => Number.parseInt(hex.slice(i, i + 2), 16))
 const blend = (under, over, alpha) => under.map((value, i) => value + (over[i] - value) * alpha)
+const cardCopy = { light: detailsReadings.light.card.copy, dark: detailsReadings.dark.card.copy }
 const css = hex => `rgb(${rgb(hex).join(', ')})`
 
 // Native keys, clicks and a real change of the computer's theme (this test
@@ -54,9 +56,9 @@ export async function themeSmoke(target, output) {
         }
       }
     }
-    for (const [name, x] of [['黑', 880], ['红', 1080]]) { near(color(x + 130, 120), rgb(frame.fill), `${where} ${theme} ${name}画框底`); near(color(x, 100), rgb(frame.stroke), `${where} ${theme} ${name}画框边线`) }
+    for (const [name, x] of [['黑', 880], ['红', 1080]]) { near(color(x + 130, 120), rgb(frame.fill), `${where} ${theme} ${name}画框底`); near(color(x - 1, 100), rgb(frame.stroke), `${where} ${theme} ${name}画框边线`) }
     near(color(1270, 780), board, `${where} ${theme} 画板底`)
-    near(color(960, 520), rgb({ light: '#fcfcfc', dark: '#202025' }[theme]), `${where} ${theme} 书签底`)
+    near(color(960, 520), rgb(cardCopy[theme]), `${where} ${theme} 书签底`)
   }
   async function load(query = 'theme=light') {
     const url = new URL(contents.getURL()); url.search = `?gallery=theme&edgeScrolling=0&${query}`
@@ -75,11 +77,11 @@ export async function themeSmoke(target, output) {
     shots.push(`theme-export-${theme}`); await writeFile(join(output, `theme-export-${theme}.png`), Buffer.from(data.png, 'base64'))
     const color = (x, y) => data.pixels.slice((y * 1280 + x) * 4, (y * 1280 + x) * 4 + 3)
     checkBoard(color, cells, theme, '导出'); results.exported++
-    // Rounded corners of the card show the board, not a light sheet behind it.
-    for (const [x, y] of [[880, 420], [1049, 420], [880, 599], [1049, 599]]) near(color(x, y), rgb(themeBoard[theme]), `导出 ${theme} 书签圆角外 ${x},${y}`)
-    // And no shadow is painted inside it.
-    const card = rgb({ light: '#fcfcfc', dark: '#202025' }[theme]), border = rgb({ light: '#ffffff', dark: '#353442' }[theme])
-    for (const y of [470, 560]) for (const [x, expected] of [[880, border], [881, card], [884, card], [1048, card], [1049, border], [1050, rgb(themeBoard[theme])]]) near(color(x, y), expected, `导出 ${theme} 书签边缘 ${x},${y}`)
+    // Outside the rounded corners of the card lies its shadow on the board, never a
+    // light sheet behind it. And no shadow is painted inside it.
+    for (const [x, y] of [[880, 420], [1049, 420], [880, 599], [1049, 599], [1050, 470], [1050, 560]]) { results.pixels++; check(color(x, y).every((value, i) => value <= rgb(themeBoard[theme])[i] + 1), `导出 ${theme} 书签外 ${x},${y} 比画板亮：${color(x, y)}`) }
+    const card = rgb(cardCopy[theme]), border = rgb(themeCard[theme].border)
+    for (const y of [470, 560]) for (const [x, expected] of [[880, border], [881, card], [884, card], [1048, card], [1049, border]]) near(color(x, y), expected, `导出 ${theme} 书签边缘 ${x},${y}`)
   }
   contents.debugger.attach('1.3')
   const painting = setInterval(() => contents.invalidate(), 30)
@@ -95,7 +97,7 @@ export async function themeSmoke(target, output) {
       checkBoard(await capture(name), themeCells, theme, '画面')
       // What the page draws around the objects, and only there.
       const ui = { light: ['#edf0f2', '#2e2e2e', '#c2410c', '#f9fafb'], dark: ['#1a1a1c', '#d9d9d9', '#ff8787', '#101011'] }[theme], [placeholder, ink, error, board] = ui.map(css)
-      equal(await style('[data-video-state=missing]', 'background-color', 'color'), [placeholder, ink], `${theme} 缺视频占位`)
+      equal([...await style('[data-video-state=missing] [data-media-placeholder] > rect', 'fill'), ...await style('[data-video-state=missing] [data-media-placeholder] > svg', 'stroke')], [placeholder, css(detailsReadings[theme].placeholder.ink)], `${theme} 缺视频占位`)
       equal([...await style('[data-generation-status]', 'color'), ...await style('[data-generation-status] small', 'color')], [ink, error], `${theme} 生成状态`)
       equal([...await style('[data-shape-link]', 'color'), ...await style('[data-shape-link] > span', 'background-color')], [ink, board], `${theme} 链接图标`)
       for (const id of ['black', 'red']) equal(await style(`[data-shape-id="shape:frame-${id}"] [data-frame-title-root]`, 'color'), [css(themeFrame[theme].title)], `${theme} 画框标题`)

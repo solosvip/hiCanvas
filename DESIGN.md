@@ -11,6 +11,25 @@ colors:
   canvas-error-dark: "#ff8787"
   placeholder-surface: "#edf0f2"
   placeholder-surface-dark: "#1a1a1c"
+  placeholder-border: "#e7ebee"
+  placeholder-border-dark: "#171a1c"
+  placeholder-ink: "#6e7477"
+  placeholder-ink-dark: "#bdc0c2"
+  card-background: "#fcfcfc"
+  card-background-dark: "#202025"
+  card-border: "#ffffff"
+  card-border-dark: "#353442"
+  card-ink: "#2e2e2e"
+  card-ink-dark: "#d9d9d9"
+  card-line: "#e8e8e8"
+  card-line-dark: "#33333d"
+  card-muted: "#0000000b"
+  card-muted-dark: "#ffffff0d"
+  card-copy: "#00000005"
+  card-copy-dark: "#ffffff05"
+  card-shadow-near: "#00000029"
+  card-shadow-far: "#0000001f"
+  overlay-selection: "#3182ed"
   overlay-handle-fill: "#f9fafb"
   overlay-handle-fill-dark: "#101011"
   overlay-brush-stroke: "#8d8d8d40"
@@ -164,9 +183,9 @@ Cowart 与 tldraw 的既有组件是本轮沿用的上游界面。`src/styles/co
 
 新编辑器的画布有浅色和深色两套。令牌名以 `-dark` 结尾的，是同名令牌在深色画板上的取值：生成时统一写进 `[data-canvas-theme="dark"]`，渲染层按当前主题给画板元素标上 light 或 dark，样式只引用不带 `-dark` 的名字；只有 `-dark` 而没有同名浅色令牌时生成报错。没有 `-dark` 的令牌两套相同。没有标记主题的页面（旧编辑器、设置、对话）不受影响。两套值都是 2026-11-30 在隔离旧版同一张合成画板上逐像素读到的。
 
-画板底色是 canvas-background，画布里的界面文字用 canvas-ink，出错提示用 canvas-error，缺图缺视频和还没载入的内容用 placeholder-surface 打底。四角手柄里面填的是画板底色（overlay-handle-fill），选择框、框选、涂抹、橡皮、激光、吸附线、网格两套相同：框选和橡皮的灰用半透明中灰写成，浅底深底都看得见。
+画板底色是 canvas-background，画布里的界面文字用 canvas-ink，出错提示用 canvas-error，还没载入的内容用 placeholder-surface 打底。缺图、缺视频的占位是 placeholder-surface 底、placeholder-border 边（1 宽，画在框里，跟着画布缩放）、正中一个 15 见方的 placeholder-ink 图标，框装不下时图标跟着缩小；图标自己画在 15px 方格上。四角手柄里面填的是画板底色（overlay-handle-fill），选择框、框选、涂抹、橡皮、激光、吸附线、网格两套相同：选择框和手柄的描边是 overlay-selection，与界面主色差一点，是旧版画布上的蓝；框选和橡皮的灰用半透明中灰写成，浅底深底都看得见。
 
-十三种颜色的描边、填充、图案、荧光笔，便签、画框和书签卡片属于作品颜色，跟着主题取，不作令牌，两套都在 `renderer/palette.js`；画框的底、边线和标题只随主题，不随画框自己的颜色。导出图片、复制成图片和扁平化按当前主题取色，底色是这套主题的画板底色；打印和给 AI 看的标注截图固定用浅色。
+十三种颜色的描边、填充、图案、荧光笔，便签和画框属于作品颜色，跟着主题取，不作令牌，两套都在 `renderer/palette.js`；画框的底、边线和标题只随主题，不随画框自己的颜色；边线紧贴画框外缘，任何缩放都是屏幕 1 像素。书签卡片用 card-* 令牌：card-background 底、card-border 边、card-ink 字，图和文字之间一条 card-line，没有预览图的地方铺 card-muted，文字区铺 card-copy，圆角是 sm。导出要在没有样式表的 SVG 里用同样的值，generate-tokens 把 card-*、placeholder-* 一并写进 renderer/text-tokens.js。导出图片、复制成图片和扁平化按当前主题取色，底色是这套主题的画板底色；打印和给 AI 看的标注截图固定用浅色。
 
 ## Typography
 
@@ -182,6 +201,8 @@ Cowart 与 tldraw 的既有组件是本轮沿用的上游界面。`src/styles/co
 
 沿用上游浮层、菜单和演示层的阴影与层级；本轮不改变原有阴影与透明度组合。
 
+画布上的书签卡片和嵌入有两层投影：card-shadow-near 落 2、模糊 4，card-shadow-far 落 3、模糊 6，两套主题同一个值，跟着画布缩放。投影永远落向屏幕正下方，对象或父框转了角度也不跟着转。导出画同样的投影，输出范围把它包进去。便签的投影另有自己的规则。
+
 ## Shapes
 
 保留 Cowart/tldraw 的圆角、图标与标注箭头。标注箭头的默认曲率、文本位置与连续标注交互保持不变。
@@ -196,9 +217,9 @@ Cowart 与 tldraw 的既有组件是本轮沿用的上游界面。`src/styles/co
 
 对象吸附提示线复用 error（接近旧版截图的红色）与 overlay-brush-stroke 细线，叉形锚点和等间距中点刻度复用 xs 长度；线宽与标记尺寸固定为屏幕 CSS 像素，位置使用画布坐标。旧版精确颜色和线宽未取得可确认读数，本轮沿用这些既有令牌，作为功能清单中的有意差异。提示仅在变换手势中显示，松手、取消、切换工具和失焦时清除；不增加正式设置界面。
 
-便签四边中点显示相邻续建的「+」柄，屏幕尺寸固定，复用 overlay-handle-size、overlay-handle-stroke、overlay-rotate-radius、primary、surface、full 圆角令牌；十字由两条既有线宽和半径尺寸的主色短线组成。编辑时只隐藏纸面文字，保留纸面和署名；便签编辑区复用统一富文本视图、原字体、标签颜色和16px文档内边距，不新增应用浮栏。
+便签四边中点显示相邻续建的「+」柄，屏幕尺寸固定，复用 overlay-handle-size、overlay-handle-stroke、overlay-rotate-radius、overlay-selection、surface、full 圆角令牌；十字由两条既有线宽和半径尺寸的同色短线组成。编辑时只隐藏纸面文字，保留纸面和署名；便签编辑区复用统一富文本视图、原字体、标签颜色和16px文档内边距，不新增应用浮栏。
 
-线条和连接箭头的选中态显示圆形端点与段间控制柄，复用 overlay-handle-size、overlay-handle-stroke、primary、surface 和 full 圆角令牌；尺寸及点击范围保持屏幕 CSS 像素。单选连接线使用这些控制柄，多选仍用共同选择框。控制点吸附的临时指示使用同尺寸主色圆点，松手或取消即消失，不写入画板。
+线条和连接箭头的选中态显示圆形端点与段间控制柄，复用 overlay-handle-size、overlay-handle-stroke、overlay-selection、surface 和 full 圆角令牌；尺寸及点击范围保持屏幕 CSS 像素。单选连接线使用这些控制柄，多选仍用共同选择框。控制点吸附的临时指示使用同尺寸 overlay-selection 圆点，松手或取消即消失，不写入画板。
 
 选择动作的合成预览将无快捷键的拉伸、堆排、紧凑排布、全部解锁和适配画框按钮放进既有视角工具栏，沿用现有按钮、禁用、焦点与间距令牌。可用状态由编辑层提供，不新增正式菜单或视觉令牌。
 
@@ -212,17 +233,19 @@ Cowart 与 tldraw 的既有组件是本轮沿用的上游界面。`src/styles/co
 
 带格式的画布文字沿用 2026-11-29 旧版实测：高亮用 text-highlight 底色和圆角，链接用 text-link 色加下划线（两套主题同一个蓝），标题上下边距用 text-heading-before/after；这几个值由 generate-tokens 同时写进 renderer/text-tokens.js，画面、编辑区和导出共用。标题字号倍数、列表缩进和符号位置随字体与字号算出，属于排版规则，写在 renderer/text-runs.js 与 renderer/text.js，不作令牌。
 
+正文、几何标签和箭头标签的字四周有一圈画板底色（canvas-background），压在线条和图形上也读得清：六份不模糊的副本，上、下和四角，错开 1 个文字自己的单位；放大超过 2 倍后固定为屏幕 2 像素，缩到 0.35 以下不画；缩放途中粗细不变，停下 0.12 秒后才跟上。便签和高亮里的字没有。下划线、删除线、列表符号同样有一圈，画的次序是下划线的描边、字的描边、下划线、字、删除线的描边、删除线，所以描边不会盖住别的字和线。导出按原大（1 个单位）画同一圈。
+
 文字合成预览的字号、字体、适用对齐及自动大小控件复用创建工具栏的按钮和禁用状态；按钮显示当前值，点击顺序切换，不支持的对齐禁用，保存期间全部禁用，编辑区暂时只读，失败后恢复编辑。
 
 小地图沿用隔离旧版的运行画面：152×88 CSS 像素，灰色矩形代表形状（选中用 minimap-selected），约 10% 的圆角视口填充盖在形状上（浅色是黑、深色是白），背景为冷灰；小地图自己也画两套，切换主题时重新取色；不重复绘制照片或文字。地图按钮控制展开／收起，窗口宽度不超过 840px 时隐藏（2026-11-26 逐像素调整旧版窗口，840px 隐藏、841px 显示），恢复宽窗口后保留展开偏好。尺寸和配色置信度高，圆角约 4px，沿用 xs 令牌。取景是内容与视口并集、完整等比居中，不添加缩略图内边距。
 
-2026-11-25 对照运行中的旧版测量，沿用既有观感，不是新设计：选择框使用主色、屏幕线宽约 2px；框选矩形的描边和填充用 overlay-brush-stroke、overlay-brush-fill（2026-11-30 分别在浅色和深色旧版画板上读像素反算，两套同一个值），屏幕线宽约 1px；覆盖层线宽不随画布缩放变化。规范没有线宽分组，画布覆盖层的线宽作为尺寸放在 spacing 里，名字以 overlay- 开头；只用于覆盖层，不用于间距。
+2026-11-25 对照运行中的旧版测量，沿用既有观感，不是新设计：选择框使用 overlay-selection、屏幕线宽约 2px；框选矩形的描边和填充用 overlay-brush-stroke、overlay-brush-fill（2026-11-30 分别在浅色和深色旧版画板上读像素反算，两套同一个值），屏幕线宽约 1px；覆盖层线宽不随画布缩放变化。规范没有线宽分组，画布覆盖层的线宽作为尺寸放在 spacing 里，名字以 overlay- 开头；只用于覆盖层，不用于间距。
 
-2026-11-25 在隔离旧版 tldraw 5.1.1 合成画板中，以原生鼠标和 overlay canvas 截图像素测量：四角手柄外径 10px（含 2px 主色边框，里面是画板底色），角点命中范围中心左右上下各 6px，边线命中范围各 4px；旋转区域不画图标，位于每个角向外两个方向各 7px 处、半径约 6px。像素尺寸置信度高，旋转命中圆来自鼠标光标网格观察、置信度中。尺寸及命中范围均为屏幕 CSS 像素，不随视角缩放变化；overlay- 前缀的 spacing 只用于覆盖层尺寸和输入命中，不用于页面间距。
+2026-11-25 在隔离旧版 tldraw 5.1.1 合成画板中，以原生鼠标和 overlay canvas 截图像素测量：四角手柄外径 10px（含 2px overlay-selection 边框，里面是画板底色），角点命中范围中心左右上下各 6px，边线命中范围各 4px；旋转区域不画图标，位于每个角向外两个方向各 7px 处、半径约 6px。像素尺寸置信度高，旋转命中圆来自鼠标光标网格观察、置信度中。尺寸及命中范围均为屏幕 CSS 像素，不随视角缩放变化；overlay- 前缀的 spacing 只用于覆盖层尺寸和输入命中，不用于页面间距。
 
 基础画板、拖动手柄、标注工具、颜色与样式面板、图片工具栏、AI 框及生成面板、HTML 编辑工具栏、Slides 工具栏与演示层均复用上游组件。默认、悬停、焦点、选中、禁用、加载、错误状态沿用已有实现。
 
-图片裁剪复用主色选择框与现有手柄尺寸；边中点加短柄，屏幕尺寸不随画布缩放变化。裁剪框外的原图按约 10% 显示，对照旧版合成图片的裁剪状态取样；`overlay-crop-ghost` 的透明度用于原图预览的透明蒙版。裁剪控件沿用浮层、按钮、间距、焦点与禁用令牌，不增加永久侧栏。
+图片裁剪复用选择框与现有手柄的颜色和尺寸；边中点加短柄，屏幕尺寸不随画布缩放变化。裁剪框外的原图按约 10% 显示，对照旧版合成图片的裁剪状态取样；`overlay-crop-ghost` 的透明度用于原图预览的透明蒙版。裁剪控件沿用浮层、按钮、间距、焦点与禁用令牌，不增加永久侧栏。
 2026-11-26 隔离旧版原生 Alt 拖动观察：涂抹轨迹使用约 12 CSS px 主色笔迹、透明度约 32%，线端圆润，停住时留下末端圆点；轨迹随时间缩短，已经选中的对象不随轨迹消失。像素尺寸与透明度置信度高；尾迹寿命按逐帧观察约 100ms 近似，置信度中。颜色与线宽分别放入 overlay-scribble-stroke 色彩、尺寸令牌，屏幕线宽不随缩放变化。
 
 ## Do's and Don'ts

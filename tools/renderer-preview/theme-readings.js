@@ -38,3 +38,9 @@ export const themeReadings = theme => readings[theme].trim().split('\n').map(lin
 export const themePaper = { light: '#fcfffe', dark: '#010403' }
 export const themeBoard = { light: '#f9fafb', dark: '#101011' }
 export const themeFrame = { light: { fill: '#ffffff', stroke: '#717171', title: '#000000', titleBackground: '#f9fafb' }, dark: { fill: '#0c0c0c', stroke: '#5c5c5c', title: '#f2f2f2', titleBackground: '#101011' } }
+// Bookmark cards and what stands for a missing picture or video.
+export const themeCard = {
+  light: { background: '#fcfcfc', border: '#ffffff', ink: '#2e2e2e', line: '#e8e8e8', muted: '#0000000b', copy: '#00000005' },
+  dark: { background: '#202025', border: '#353442', ink: '#d9d9d9', line: '#33333d', muted: '#ffffff0d', copy: '#ffffff05' },
+}
+export const themePlaceholder = { light: { surface: '#edf0f2', border: '#e7ebee', ink: '#6e7477' }, dark: { surface: '#1a1a1c', border: '#171a1c', ink: '#bdc0c2' } }

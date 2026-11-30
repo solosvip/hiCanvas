@@ -14,6 +14,7 @@ import { createEraserPreview } from './eraser-preview.js'
 import { ShapeLinks, createShapeLinkState, shapeLinkHitSize } from './shape-links.js'
 import { checkedTheme } from './palette.js'
 import { ThemeProvider } from './theme.js'
+import { TextOutline, nextOutlineBoard } from './text-outline.js'
 
 // The caller owns the Store and input events. Coordinates are CSS pixels
 // relative to element's upper-left corner. This mount never writes to the Store.
@@ -27,6 +28,7 @@ export function mountCanvasRenderer(element, { store, camera, pageId, loadGenera
   const host = element.ownerDocument.createElement('div')
   Object.assign(host.style, { position: 'relative', width: '100%', height: '100%', overflow: 'hidden', background: 'var(--color-canvas-background)', pointerEvents: 'none', textSpacingTrim: 'space-all', textAutospace: 'no-autospace' })
   host.dataset.canvasRenderer = ''
+  const board = host.dataset.textOutline = nextOutlineBoard()
   // Marks everything drawn in the element, text editing and its toolbar included.
   element.dataset.canvasTheme = theme
   element.append(host)
@@ -50,6 +52,7 @@ export function mountCanvasRenderer(element, { store, camera, pageId, loadGenera
   try { flushSync(() => root.render(createElement(Fragment, null,
     createElement('style', null, textEditingStyle + textToolbarStyle),
     createElement('style', null, '[data-canvas-renderer] [contenteditable] { text-spacing-trim: space-all; text-autospace: no-autospace; word-break: normal; overflow-wrap: break-word; white-space: pre-wrap; tab-size: 2; }'),
+    createElement(TextOutline, { camera: view, board }),
     createElement(CanvasGrid, { camera: view, overlays }), createElement(ThemeProvider, { theme: paints }, createElement(CanvasWorld, { scene, camera: view })), createElement(CanvasOverlays, { camera: view, overlays, reduceMotion: scene.reduceMotion }), createElement(ShapeLinks, { camera: view, links: links.state })))) }
   catch (error) { unmount(); throw error }
   const assertActive = () => { if (!active) throw new Error('渲染器已卸载。') }

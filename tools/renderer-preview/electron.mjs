@@ -58,7 +58,7 @@ const check = (condition, message) => { if (!condition) throw new Error(message)
 async function cameraLayoutProbe(selected = false) {
   const contents = window.webContents
   await evaluate('window.__HICANVAS_RENDERER_PREVIEW__.resetCamera({x:100,y:100,z:1});void 0')
-  await evaluate('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))')
+  await delay(300) // The outline of labels follows once the zoom has rested.
   const x = selected ? 140 : 50, y = selected ? 140 : 50
   for (const type of ['mouseDown', 'mouseUp']) contents.sendInputEvent({ type, x, y, button: 'left', clickCount: 1 })
   await until(async () => (await state()).selectedIds.length === Number(selected))

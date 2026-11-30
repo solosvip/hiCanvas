@@ -1,16 +1,14 @@
+import { grown, paintsOutside } from './paint-extent.js'
+
 const boxOf = node => { const b = node.getBoundingClientRect(); return { x: b.x, y: b.y, width: b.width, height: b.height } }
 export const opaquePaintIntersectsPixel = (box, point) => point.cssX + point.cssSize > box.x && point.cssX < box.x + box.width && point.cssY + point.cssSize > box.y && point.cssY < box.y + box.height
 const opacityOf = node => { let value = 1; for (let p = node; p; p = p.parentElement) value *= Number(getComputedStyle(p).opacity); return value }
-const effects = node => {
-  const style = getComputedStyle(node)
-  return [style.boxShadow, style.textShadow, style.filter].some(value => value && value !== 'none')
-}
-
 function paintBoxes(node) {
   const boxes = []
   for (const element of [node, ...node.querySelectorAll('*')]) {
-    if (effects(element)) return [{ x: 0, y: 0, width: innerWidth, height: innerHeight }]
-    if (element instanceof HTMLElement) boxes.push(boxOf(element))
+    const outside = paintsOutside(element)
+    if (outside === Infinity) return [grown(boxOf(element), outside)]
+    if (element instanceof HTMLElement || outside) boxes.push(grown(boxOf(element), outside))
     if (!(element instanceof SVGSVGElement)) continue
     const box = boxOf(element), clip = element.style.clipPath.match(/^inset\((-?[\d.]+)px\)$/)
     if (clip) {
@@ -31,7 +29,7 @@ export function readOpaqueEdgeCandidates(points) {
   const shapes = nodes.flatMap(node => {
     const svg = node.querySelector(':scope > svg')
     if (node.dataset.shapeType !== 'geo' || !svg || opacityOf(svg) !== 1 || node.querySelector('[data-shape-id]')) return []
-    if ([node, svg].some(effects)) return []
+    if ([node, svg].some(paintsOutside)) return []
     const bounds = boxOf(svg)
     return bounds.width > 0 && bounds.height > 0 ? [{ node, shape: { id: node.dataset.shapeId, opacity: 1, bounds } }] : []
   })

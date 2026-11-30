@@ -38,7 +38,10 @@ export async function renderCanvasExport(snapshot, options = {}) {
     const { renderToStaticMarkup } = await waitExport(import('react-dom/server.browser'), signal)
     const fontCss = await assets.fonts(scene.shapes)
     signal.throwIfAborted()
-    const svg = serializeExportScene(scene, size, { background, theme, media, fontCss, renderToStaticMarkup })
+    // A document that enlarges itself loses the kerning between formats where Chromium
+    // 146 draws it on a canvas: for a picture it keeps its own size, the canvas enlarges.
+    const shown = format === 'svg' ? size : { ...size, width: size.bounds.w, height: size.bounds.h }
+    const svg = serializeExportScene(scene, shown, { background, theme, media, fontCss, renderToStaticMarkup })
     const bytes = format === 'svg' ? new TextEncoder().encode(svg) : await exportRaster(svg, size, { document: options.document || globalThis.document, signal })
     signal.throwIfAborted()
     if (bytes.length > CANVAS_EXPORT_LIMITS.bytes) throw new Error('输出文件超过64MB上限。')
