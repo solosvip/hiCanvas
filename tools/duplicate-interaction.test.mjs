@@ -4,6 +4,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createCanvasSnapshot } from '../model/index.js'
 import { createEditorSession, createCanvasInteraction, executeCanvasCommands } from '../engine/index.js'
+import { createDuplicateMemory } from '../engine/interaction/duplicate-memory.js'
 import { memoryTransport } from './renderer-preview/transport.js'
 import { shape } from './selection-fixture.mjs'
 
@@ -217,4 +218,13 @@ test('TL-B10 已有Alt复制偏移在下一次Alt预览取消、松键移动或�
       await f.duplicate(); assert.deepEqual(pose(f, f.selected()[0]), finish === 'alt-up' ? [260, 290] : [240, 280], finish)
     } finally { f.close() }
   }
+})
+
+test('换了选择就忘掉复制的间距；同一份选择、同一次复制只比一次，两样各换一样都要再比', () => {
+  const memory = createDuplicateMemory({ getBounds: () => ({ x: 0, y: 0, w: 100, h: 80 }) }), sources = ['shape:a'], fresh = { x: 110, y: 0 }
+  let reads = 0; const watched = list => new Proxy(list, { get: (target, key) => { if (key === 'every') reads++; return target[key] } })
+  const copies = watched(memory.remember(sources, { 'shape:a': 'shape:b' }, { x: 7, y: 3 }))
+  memory.selectionChanged(copies); const once = reads; memory.selectionChanged(copies); assert.equal(reads, once); assert.deepEqual(memory.offset(copies), { x: 7, y: 3 })
+  memory.selectionChanged(sources); assert.deepEqual(memory.offset(copies), fresh, '另一份选择')
+  memory.remember(sources, { 'shape:a': 'shape:b' }, { x: 7, y: 3 }); memory.selectionChanged(sources); assert.deepEqual(memory.offset(copies), fresh, '另一次复制')
 })

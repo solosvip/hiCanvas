@@ -1,0 +1,85 @@
+import { createElement as h, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useValue } from '@tldraw/state-react'
+import { connectionView } from './connection-view.js'
+import { createOutlinePainter } from './outline-painter.js'
+import { connected, createOutlinePaths, outlineIds } from './outline-paths.js'
+
+// The lines around selected and hovered objects, and the selection box.
+// 2026-11-30, isolated legacy, its own overlay canvas read back (D22–D26), the
+// same on a light and a dark board: rgb(49,130,237), 1.5 screen px wide at every
+// zoom from 5% to 800% and never snapped to a pixel row (on a whole position two
+// rows of 191/255), round joins and caps. Every outline is in one path stroked
+// once: where two objects meet the line is no stronger, and hovering a selected
+// object changes nothing. The box is a stroke of its own over them (239 where it
+// lies on an outline). A group has its box dashed instead, selected or hovered:
+// each side is floor(length / 8) dashes of 4 px, evenly apart, beginning and
+// ending with half a one, so that corners are always covered.
+// One canvas for all of it: 5000 outlines are a single stroke, where an element
+// per object would be 5000 more layers to move on every step. It is painted in
+// the commit that moves the board, so the lines never trail what they go round.
+const canvasStyle = Object.freeze({ position: 'absolute', left: 'var(--spacing-none)', top: 'var(--spacing-none)', pointerEvents: 'none', visibility: 'hidden' })
+const empty = Object.freeze([])
+const outlineOf = items => items.find(item => item.kind === 'outline')
+const boxOf = items => items.find(item => item.kind === 'selection' && item.edges !== false)
+
+const checkedIds = new WeakSet()
+// Copies of thousands of ids on every pointer step would be the slowest part of
+// hovering. The caller hands over frozen lists and keeps them while they hold.
+function idList(value) {
+  if (checkedIds.has(value)) return value
+  if (!Array.isArray(value) || value.some(id => typeof id !== 'string')) throw new Error('描边需要对象ID列表。')
+  const list = Object.isFrozen(value) ? value : Object.freeze([...value])
+  checkedIds.add(list)
+  return list
+}
+export function checkedOutline(item) {
+  const groups = item.groups || empty
+  if (item.hoveredId !== undefined && item.hoveredId !== null && typeof item.hoveredId !== 'string') throw new Error('悬停描边需要对象ID或null。')
+  if (!Array.isArray(groups) || groups.some(f => !f || ![f.x, f.y, f.w, f.h, f.rotation].every(Number.isFinite) || f.w < 0 || f.h < 0)) throw new Error('编组框需要有效的画布外框。')
+  return Object.freeze({ kind: 'outline', ids: idList(item.ids || empty), labelIds: idList(item.labelIds || empty), hoveredId: item.hoveredId ?? null, groups: Object.freeze(groups.map(f => Object.freeze({ x: f.x, y: f.y, w: f.w, h: f.h, rotation: f.rotation }))) })
+}
+
+const sameBox = (a, b) => a === b || Boolean(a && b && a.rotation === b.rotation && ['x', 'y', 'w', 'h'].every(key => a.bounds[key] === b.bounds[key]))
+const sameGroups = (a, b) => a === b || a.length === b.length && a.every((frame, i) => ['x', 'y', 'w', 'h', 'rotation'].every(key => frame[key] === b[i][key]))
+const sameOutline = (a, b) => a === b || Boolean(a && b && a.ids === b.ids && a.labelIds === b.labelIds && a.hoveredId === b.hoveredId)
+// Overlays are described afresh on every input. Keeping the previous value while
+// it says the same spares both the geometry and the paint.
+function useKept(value, same) {
+  const kept = useRef(value)
+  if (!same(kept.current, value)) kept.current = value
+  return kept.current
+}
+
+export function CanvasOutlines({ scene, camera, overlays }) {
+  const view = useValue(camera), items = useValue(overlays), ref = useRef(null), painter = useRef(null)
+  const item = useKept(outlineOf(items), sameOutline), groups = useKept(outlineOf(items)?.groups || empty, sameGroups), box = useKept(boxOf(items), sameBox)
+  const [read] = useState(() => createOutlinePaths(scene.store)), [routes] = useState(() => ({ version: 0 }))
+  // A bound arrow moves with its target, which is in none of these records.
+  const subscribe = useCallback(notify => {
+    const connections = connectionView(scene.store), changed = () => { routes.version++; notify() }
+    const ids = item ? [...outlineIds(item)].filter(id => connected.has(scene.store.get(id)?.type)) : []
+    const stops = ids.map(id => connections.subscribe(id, changed))
+    // Routes are only kept current while something listens to them: what was read
+    // before this is read again.
+    if (ids.length) routes.version++
+    return () => stops.forEach(stop => stop())
+  }, [scene, item, routes])
+  const version = useSyncExternalStore(subscribe, () => routes.version, () => 0)
+  const entries = useValue('outlines', () => read(item), [read, item, version])
+  useLayoutEffect(() => {
+    const canvas = ref.current, host = canvas.parentElement, window = canvas.ownerDocument.defaultView
+    painter.current = createOutlinePainter(canvas)
+    const measure = (w = host.clientWidth, h = host.clientHeight) => painter.current.resize({ w, h, ratio: window.devicePixelRatio || 1 })
+    const observer = new window.ResizeObserver(([change]) => measure(change.contentRect.width, change.contentRect.height))
+    // A window moved to a finer screen keeps its size in CSS pixels, and nothing
+    // says it was resized: only the query for the old scale stops matching.
+    let scale = null
+    const watch = () => { scale = window.matchMedia(`(resolution: ${window.devicePixelRatio || 1}dppx)`); scale.addEventListener('change', rescale, { once: true }) }
+    const rescale = () => { measure(); watch() }
+    observer.observe(host); watch()
+    return () => { observer.disconnect(); scale.removeEventListener('change', rescale); painter.current = null }
+  }, [])
+  useLayoutEffect(() => { painter.current.paint({ view, entries, groups, box }) })
+  useEffect(() => () => { read(null) }, [read])
+  return h('canvas', { ref, 'data-canvas-outlines': '', 'aria-hidden': true, style: canvasStyle })
+}

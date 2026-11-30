@@ -182,7 +182,7 @@ export async function detailsSmoke(target, output) {
       await load('frames', theme)
       for (const type of ['mouseMove', 'mouseDown', 'mouseUp']) contents.sendInputEvent({ type, x: 310, y: 160, button: 'left', clickCount: 1 })
       for (const end = Date.now() + 5000; (await state()).selectedIds.join() !== 'shape:f'; await delay(20)) check(Date.now() < end, '没有选中画框')
-      equal(await evaluate("(()=>{const read=(s,k)=>getComputedStyle(document.querySelector(s))[k];return [read('[data-overlay-kind=selection] [data-overlay-stroke]','backgroundColor'),read('[data-selection-handle]','borderTopColor')]})()"), ['rgb(49, 130, 237)', 'rgb(49, 130, 237)'], `${theme} 选框蓝`)
+      equal(await evaluate("getComputedStyle(document.querySelector('[data-selection-handle]')).borderTopColor"), 'rgb(49, 130, 237)', `${theme} 手柄蓝`)
     }
     // A board full of cards with pictures is exported in one go.
     await load('many', 'light')

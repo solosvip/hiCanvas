@@ -2,8 +2,12 @@
 // returns setCamera/getCamera, hitTest, setOverlays, setTheme, setReduceMotion and unmount.
 // theme is 'light' or 'dark' and only picks paints: it marks element and is never
 // stored with the board. renderCanvasExport takes it too, light unless given.
-// setOverlays takes selection/marquee/crop/connection/snap-guides/grid descriptions
+// setOverlays takes outline/selection/marquee/crop/connection/snap-guides/grid descriptions
 // in canvas units; guide points/ticks are rendered with constant CSS thickness.
+// An outline has ids, the one hoveredId, labelIds (arrows reduced to the box of
+// their label) and groups (dashed boxes); frozen id lists are kept as they
+// are, so pass the same list while the selection holds. selection.edges === false
+// leaves only its handles.
 // A grid has positive spacing in canvas units and paints below the shape world.
 // An eraser has shape ids, 0..256 tail points and tailScale (0..1). Preview
 // masks both shape passes without editing opacity records; point queries can

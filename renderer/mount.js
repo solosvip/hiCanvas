@@ -7,6 +7,7 @@ import { createScene } from './scene.js'
 import { CanvasWorld } from './shapes.js'
 import { CanvasOverlays, checkedOverlays } from './overlays.js'
 import { CanvasGrid } from './grid.js'
+import { CanvasOutlines } from './outlines.js'
 import { createTextEditingView } from './text-editing-view.js'
 import { textEditingStyle } from './text-editing-style.js'
 import { textToolbarStyle } from './text-toolbar-style.js'
@@ -53,7 +54,7 @@ export function mountCanvasRenderer(element, { store, camera, pageId, loadGenera
     createElement('style', null, textEditingStyle + textToolbarStyle),
     createElement('style', null, '[data-canvas-renderer] [contenteditable] { text-spacing-trim: space-all; text-autospace: no-autospace; word-break: normal; overflow-wrap: break-word; white-space: pre-wrap; tab-size: 2; }'),
     createElement(TextOutline, { camera: view, board }),
-    createElement(CanvasGrid, { camera: view, overlays }), createElement(ThemeProvider, { theme: paints }, createElement(CanvasWorld, { scene, camera: view })), createElement(CanvasOverlays, { camera: view, overlays, reduceMotion: scene.reduceMotion }), createElement(ShapeLinks, { camera: view, links: links.state })))) }
+    createElement(CanvasGrid, { camera: view, overlays }), createElement(ThemeProvider, { theme: paints }, createElement(CanvasWorld, { scene, camera: view })), createElement(CanvasOutlines, { scene, camera: view, overlays }), createElement(CanvasOverlays, { camera: view, overlays, reduceMotion: scene.reduceMotion }), createElement(ShapeLinks, { camera: view, links: links.state })))) }
   catch (error) { unmount(); throw error }
   const assertActive = () => { if (!active) throw new Error('渲染器已卸载。') }
   return Object.freeze({

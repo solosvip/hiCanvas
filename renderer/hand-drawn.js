@@ -149,8 +149,10 @@ export function getHandDrawnContour(shape) {
   const points = contour.continuous ? smoothSamples(nominal, spacing) : roundedPolygon(nominal, width, spacing)
   const mean = (means[props.geo]?.[sizes.indexOf(props.size)] || width / scale * 1.16) * scale
   const result = brush(points, width, mean, phase)
-  const decorationPaths = contour.decorations.map((line, i) => brush(roundedPolygon(line, width, spacing, false), width, width * 1.16, phase + i + 1, false).strokePath)
-  const value = Object.freeze({ ...result, decorationPaths: Object.freeze(decorationPaths) })
+  const marks = contour.decorations.map(line => roundedPolygon(line, width, spacing, false))
+  const decorationPaths = marks.map((line, i) => brush(line, width, width * 1.16, phase + i + 1, false).strokePath)
+  // The same lines before the pen moves off them: what a selection line follows.
+  const value = Object.freeze({ ...result, decorationPaths: Object.freeze(decorationPaths), center: Object.freeze(points), marks: Object.freeze(marks) })
   cache.set(props, { signature, value })
   return value
 }

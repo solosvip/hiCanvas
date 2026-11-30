@@ -37,8 +37,11 @@ export function attachPreviewInput(host, interaction, { onError = () => {} } = {
     wake()
     return result
   }
+  // Off the board, or over some interface lying on it. A captured pointer is
+  // still dragging whatever it took hold of.
+  const leave = event => { if (!captured.size) send({ type: 'pointer_leave', time: event.timeStamp }) }
   const pointer = type => event => {
-    if (event.target?.closest?.('[data-canvas-input-owner="text-editing"], [data-canvas-input-owner="text-tools"], [data-canvas-input-owner="video"], [data-canvas-input-owner="embed"]')) return
+    if (event.target?.closest?.('[data-canvas-input-owner="text-editing"], [data-canvas-input-owner="text-tools"], [data-canvas-input-owner="video"], [data-canvas-input-owner="embed"]')) { if (type === 'pointer_move') leave(event); return }
     if (type === 'pointer_down') {
       if (![0, 1].includes(event.button) || event.pointerType !== 'touch' && captured.size && !captured.has(event.pointerId)) return
       host.focus?.({ preventScroll: true }); host.setPointerCapture?.(event.pointerId); captured.add(event.pointerId)
@@ -85,7 +88,7 @@ export function attachPreviewInput(host, interaction, { onError = () => {} } = {
     if (!interaction.state.get().interactingEmbedId || host.contains(event.target) || event.target?.closest?.('[data-embed-action="finish-interaction"]')) return
     interaction.embed({ type: 'finish-interaction' })
   }
-  const pointerListeners = { pointerdown: pointer('pointer_down'), pointermove: pointer('pointer_move'), pointerup: pointer('pointer_up'), pointercancel: pointer('pointer_cancel'), lostpointercapture: lost }
+  const pointerListeners = { pointerdown: pointer('pointer_down'), pointermove: pointer('pointer_move'), pointerup: pointer('pointer_up'), pointercancel: pointer('pointer_cancel'), pointerleave: leave, lostpointercapture: lost }
   const keyListeners = { keydown: key('key_down'), keyup: key('key_up'), focus, focusin: focus, focusout, compositionstart: composition(true), compositionend: composition(false), blur, resize }
   for (const [type, listener] of Object.entries(pointerListeners)) host.addEventListener(type, listener)
   for (const [type, listener] of Object.entries(keyListeners)) keys.addEventListener(type, listener, { capture: type.startsWith('key') })

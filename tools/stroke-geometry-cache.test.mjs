@@ -57,6 +57,8 @@ test('不同记录的相同笔迹参数共用轮廓，修改其中一条不影�
   const filled = getStrokeGeometry(left)
   assert.throws(() => { filled.fill[0].x = 1000 }, TypeError)
   assert.throws(() => { filled.fill.push({ x: 1000, y: 1000 }) }, TypeError)
+  assert.throws(() => { initial.center[0].x = 1000 }, TypeError)
+  assert.throws(() => { initial.center.push({ x: 1000, y: 1000 }) }, TypeError)
 })
 
 test('共享轮廓禁止调用方改坏点、外框或填充，后续点中不受污染', () => {
