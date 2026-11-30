@@ -2,6 +2,8 @@ import './test-sandbox.mjs'
 import './renderer-test-fonts.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { createCanvasSnapshot } from '../model/index.js'
+import { executeCanvasCommands } from '../engine/index.js'
 import { creationFixture } from './creation-test-fixture.mjs'
 
 const commands = [{ type: 'create_shape', id: 'shape:source', shapeType: 'geo', x: 20, y: 30 }]
@@ -53,16 +55,54 @@ for (const cancel of ['escape', 'selection', 'tool', 'signal', 'timeout', 'dispo
   assert.deepEqual(f.current(), before)
 })
 
-test('准备期间目标被锁或版本变化整次拒绝，坏回执也不提交', async t => {
-  for (const mode of ['lock', 'version', 'bad-receipt']) {
+test('准备期间目标被锁、被改或新增绑定整次拒绝，坏回执也不提交', async t => {
+  for (const mode of ['lock', 'move', 'binding', 'bad-receipt']) {
     const gate = deferred(), f = await setup(t, { uploadGate: gate, ...(mode === 'bad-receipt' ? { port: { begin: () => ({ upload: async () => ({ src: 'https://external.invalid/a.png' }), abort: async () => ({ remaining: 0 }) }) } } : {}) })
     const pending = f.interaction.flatten({ type: 'start' })
     if (mode === 'bad-receipt') { await assert.rejects(pending, /回执/); continue }
     await f.reached
-    await f.remote(mode === 'lock' ? [{ type: 'toggle_lock', ids: ['shape:source'] }] : [{ type: 'create_shape', id: 'shape:remote', shapeType: 'geo' }])
+    await f.remote({
+      lock: [{ type: 'toggle_lock', ids: ['shape:source'] }], move: [{ type: 'update', id: 'shape:source', changes: { x: 25 } }],
+      binding: [{ type: 'create_shape', id: 'shape:arrow', shapeType: 'arrow', x: 600 }, { type: 'put', record: { id: 'binding:late', typeName: 'binding', type: 'arrow', fromId: 'shape:arrow', toId: 'shape:source', props: { terminal: 'end', normalizedAnchor: { x: .5, y: .5 }, isExact: false, isPrecise: true, snap: 'none' }, meta: {} } }],
+    }[mode])
     gate.resolve(); await assert.rejects(pending, /变化|锁定/)
     assert.equal(f.commits.length, 0); assert.ok(f.current().store['shape:source'])
   }
+})
+
+for (const refresh of [true, false]) test(`#245：准备期间无关改动（${refresh ? '已' : '未'}收到刷新）照样成功，一次撤销只退扁平化`, async t => {
+  const gate = deferred(), f = await setup(t, { uploadGate: gate }), pending = f.interaction.flatten({ type: 'start' })
+  await f.reached
+  await f.remote([{ type: 'create_shape', id: 'shape:remote', shapeType: 'geo', x: 3000 }], refresh)
+  const before = structuredClone(f.current().store)
+  gate.resolve(); assert.equal((await pending).status, 'complete')
+  assert.equal(f.commits.length, 1); assert.ok(f.current().store['shape:remote']); assert.equal(f.current().store['shape:source'], undefined)
+  await f.session.undo(); assert.deepEqual(f.current().store, before)
+})
+
+test('#245：准备期间自己改选区仍算取消，不因为无关的远端改动变成冲突', async t => {
+  const gate = deferred(), f = await setup(t, { uploadGate: gate }), pending = f.interaction.flatten({ type: 'start' })
+  await f.reached
+  await f.remote([{ type: 'create_shape', id: 'shape:remote', shapeType: 'geo', x: 3000 }])
+  f.interaction.select('clear'); gate.resolve()
+  assert.equal((await pending).status, 'cancelled'); assert.equal(f.commits.length, 0); assert.equal(f.cleanups(), 1)
+})
+
+test('#245：选区大到装不下记录条件时，退回比较整板版本，不是不能扁平化', async t => {
+  // 20000 conditions is the shared limit; every selected shape needs four.
+  const seed = executeCanvasCommands(createCanvasSnapshot(), commands).snapshot.store['shape:source']
+  const key = n => 'a' + String(n).split('').map(digit => 'BCDEFGHIJK'[digit]).join('').padStart(4, 'B')
+  const many = Array.from({ length: 5200 }, (_, n) => ({ type: 'put', record: { ...structuredClone(seed), id: `shape:n${n}`, index: key(n), x: n % 70 * 20, y: (n / 70 | 0) * 20 } }))
+  const guards = [], abort = async () => ({ remaining: 0 }), gates = [deferred(), deferred()]
+  let uploads = 0
+  const f = await setup(t, { commands: many, port: { begin: ({ guard }) => { guards.push(guard); return { upload: async () => { const n = uploads++; gates[n].entered?.(); await gates[n].promise; return { src: '/c/11111111-1111-4111-8111-111111111111/assets/synthetic-media-import-flat.png', w: 404, h: 244, mimeType: 'image/png', isAnimated: false } }, abort } } } })
+  const reached = n => new Promise(resolve => { gates[n].entered = resolve })
+  const first = reached(0), refused = f.interaction.flatten({ type: 'start' })
+  await first; await f.remote([{ type: 'create_shape', id: 'shape:remote', shapeType: 'geo', x: 9000 }])
+  gates[0].resolve(); await assert.rejects(refused, /变化/); assert.equal(f.commits.length, 0)
+  const second = reached(1), accepted = f.interaction.flatten({ type: 'start' })
+  await second; gates[1].resolve()
+  assert.equal((await accepted).status, 'complete'); assert.equal(f.commits[0].recordBasis, undefined); assert.deepEqual(guards, [undefined, undefined])
 })
 
 for (const late of ['signal', 'timeout', 'dispose']) test(`提交发出后迟到${late}不能声称回滚，也不重发`, async t => {

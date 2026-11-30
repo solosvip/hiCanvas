@@ -27,8 +27,8 @@ async function setup(t, mode = '', sources = [{ id: 'shape:source', x: 20, y: 30
     async commit(request) {
       commits++
       if (mode === 'abort-before-save') { entered(); await gate }
-      if (mode === 'conflict') { const latest = await f.workspace.read(id); await f.workspace.submitCommands(id, latest.revision, 'remote', () => [{ type: 'create_shape', id: 'shape:remote', shapeType: 'geo' }]) }
-      const reply = await call('/api/canvas/operations', 'POST', { expectedRevision: request.expectedRevision, operations: request.commands })
+      if (mode === 'conflict') { const latest = await f.workspace.read(id); await f.workspace.submitCommands(id, latest.revision, 'remote', () => [{ type: 'create_shape', id: 'shape:remote', shapeType: 'geo' }, { type: 'update', id: sources[0].id, changes: { x: sources[0].x + 5 } }]) }
+      const reply = await call('/api/canvas/operations', 'POST', { expectedRevision: request.expectedRevision, operations: request.commands, recordBasis: request.recordBasis })
       if (['save-first', 'save-before-abort'].includes(mode)) { entered(); await gate }
       if (mode === 'lost-save') throw new Error('合成保存回执丢失')
       return reply
@@ -101,7 +101,7 @@ for (const mode of ['abort-before-save', 'save-before-abort']) test(`真实HTTP�
   const aborted = await f.abortUpload()
   assert.equal(aborted.remaining, 0)
   if (mode === 'abort-before-save') {
-    const rejected = assert.rejects(pending, /版本已变化/)
+    const rejected = assert.rejects(pending, /内容已变化，未重发/)
     f.release(); await rejected
     assert.deepEqual(await f.workspace.read(f.id), before)
     assert.deepEqual(await readdir(await f.workspace.assetsDir(f.id)), [])
@@ -115,7 +115,7 @@ for (const mode of ['abort-before-save', 'save-before-abort']) test(`真实HTTP�
 
 for (const mode of ['conflict', 'lost-upload', 'lost-save']) test(`真实HTTP：${mode}不重发，失败清理与已保存保护各自成立`, async t => {
   const f = await setup(t, mode)
-  await assert.rejects(f.interaction.flatten({ type: 'start' }), mode === 'conflict' ? /版本已变化/ : mode === 'lost-save' ? /结果不确定.*已刷新.*未重发/ : /上传回执丢失/)
+  await assert.rejects(f.interaction.flatten({ type: 'start' }), mode === 'conflict' ? /内容已变化，未重发/ : mode === 'lost-save' ? /结果不确定.*已刷新.*未重发/ : /上传回执丢失/)
   const current = await f.workspace.read(f.id), shapes = Object.values(current.snapshot.store).filter(r => r.typeName === 'shape')
   assert.equal(f.commits(), mode === 'lost-upload' ? 0 : 1)
   if (mode === 'lost-save') {

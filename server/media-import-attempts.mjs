@@ -11,6 +11,15 @@ export const mediaImportLimits = Object.freeze({ leaseMs: 300000, perBoard: 8, p
 const managers = new Map()
 const boardDir = (root, id) => id === 'legacy' ? root : join(root, 'conversations', id)
 const boardLock = (root, id, operation) => withFileLock(join(root, 'conversations', `${id}.lock`), operation)
+// A guarded token re-checks this intent's record basis before every file write.
+// The set is closed: each intent has its own dependency rule in the engine.
+function intentValid(intent) {
+  if (!intent || typeof intent !== 'object') return false
+  const only = keys => Object.keys(intent).every(key => ['type', ...keys].includes(key))
+  if (intent.type === 'media_import_target') return only(['pageId', 'replaceId']) && typeof intent.pageId === 'string' && (intent.replaceId === undefined || typeof intent.replaceId === 'string')
+  if (intent.type === 'flatten_target') return only(['ids']) && Array.isArray(intent.ids) && intent.ids.length > 0 && intent.ids.every(id => typeof id === 'string')
+  return false
+}
 function resourceUrls(snapshot, id) {
   const urls = new Set()
   function add(value) {
@@ -115,7 +124,7 @@ export function createMediaImportAttempts(workspace) {
       actorValid(actor); await workspace.requireConversation(id)
       if (!Number.isInteger(expectedFiles) || expectedFiles < 1 || expectedFiles > mediaImportLimits.files) throw httpError('媒体文件数量必须在1到100之间。')
       if (guard !== undefined) {
-        if (!guard || Object.keys(guard).length !== 3 || !['expectedRevision', 'recordBasis', 'intent'].every(key => Object.hasOwn(guard, key)) || !guard.recordBasis || guard.intent?.type !== 'media_import_target' || typeof guard.intent.pageId !== 'string' || guard.intent.replaceId !== undefined && typeof guard.intent.replaceId !== 'string' || Object.keys(guard.intent).some(key => !['type', 'pageId', 'replaceId'].includes(key))) throw httpError('媒体导入条件不完整或意图无效。')
+        if (!guard || Object.keys(guard).length !== 3 || !['expectedRevision', 'recordBasis', 'intent'].every(key => Object.hasOwn(guard, key)) || !guard.recordBasis || !intentValid(guard.intent)) throw httpError('媒体导入条件不完整或意图无效。')
         guard = structuredClone(guard)
       }
       const begin = () => {

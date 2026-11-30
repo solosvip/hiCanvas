@@ -1,5 +1,5 @@
 import { createCanvasSnapshot } from '../model/index.js'
-import { createCanvasInteraction, canvasToolRegistry, createEditorSession, executeCanvasCommands, recordCanvasTransaction, undoCanvasTransaction, redoCanvasTransaction } from '../engine/index.js'
+import { assertRecordBasis, getRecordDependencies, createCanvasInteraction, canvasToolRegistry, createEditorSession, executeCanvasCommands, recordCanvasTransaction, undoCanvasTransaction, redoCanvasTransaction } from '../engine/index.js'
 
 // An in-memory host boundary, using the same public command/history contracts
 // as HTTP. Tests drive the public interaction API and inspect saved records.
@@ -13,7 +13,9 @@ export async function creationFixture({ commands = [], beforeCommit, ...options 
     commit: async request => {
       commits.push(structuredClone(request))
       await beforeCommit?.(request)
-      if (request.expectedRevision !== String(revision)) throw Object.assign(new Error('Synthetic revision conflict'), { code: 'conflict' })
+      // Same order as the host: a record basis replaces the whole-board check.
+      if (request.recordBasis) assertRecordBasis(current, request.recordBasis, getRecordDependencies(current, request.commands))
+      else if (request.expectedRevision !== String(revision)) throw Object.assign(new Error('Synthetic revision conflict'), { code: 'conflict' })
       const result = executeCanvasCommands(current, request.commands)
       history = recordCanvasTransaction(history, request.actor, result.changes)
       return accept(result)

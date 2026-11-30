@@ -2,17 +2,32 @@ import { CanvasEditError } from '../errors.js'
 import { flattenPlan, flattenRenderSnapshot, validateFlattenImage } from '../flatten-plan.js'
 import { createSnapshotOutput } from './snapshot-output.js'
 import { canvasOwnsFocus } from './keyboard-input.js'
+import { assertRecordBasis, captureRecordBasis } from '../record-basis.js'
+import { getRecordDependencies } from '../record-dependencies.js'
 import { matchesCanvasShortcut } from './shortcuts.js'
 
 const changed = () => { throw new CanvasEditError('扁平化期间画板、目标、工具或选区已变化，请重新操作。', 'conflict') }
 const validBox = bounds => bounds && ['x', 'y', 'w', 'h'].every(key => Number.isSafeInteger(bounds[key])) && bounds.w > 0 && bounds.h > 0
 
-// Kept in one seam for #231: every asynchronous stage uses the SAME fixed
-// revision and target/selection basis. Never replay against a newer document.
+// #245: the targets, what they are drawn from and what replacing them changes are
+// fixed at start. Remote edits to anything else may land meanwhile. A selection
+// too large for a record basis keeps comparing the whole-board revision.
+function captureBasis(snapshot, intent) {
+  try { return captureRecordBasis(snapshot, getRecordDependencies(snapshot, [intent])) }
+  catch (error) { if (error.code === 'limit') return null; throw error }
+}
+function holds(session, token) {
+  if (!token.basis) return session.state.get().revision === token.revision
+  const snapshot = session.store.getStoreSnapshot('document')
+  try { assertRecordBasis(snapshot, token.basis, getRecordDependencies(snapshot, [token.intent])); return true }
+  catch { return false }
+}
+// Every asynchronous stage uses the SAME fixed basis and selection. Never replay
+// against a newer document.
 function checkFlattenBasis({ session, read }, token) {
   token.controller.signal.throwIfAborted()
   const state = read(), runtime = session.state.get()
-  if (runtime.revision !== token.revision || runtime.isGestureActive || runtime.isSubmitting || state.mode !== 'idle' || state.textEditing || state.croppingId || state.inputContext.isComposing || state.toolId !== token.tool || JSON.stringify(state.selectedIds) !== token.selected || JSON.stringify(session.store.getStoreSnapshot('document').store) !== token.document || !canvasOwnsFocus(state.inputContext) && !(token.origin === 'toolbar' && state.inputContext.owner === 'form')) changed()
+  if (runtime.isGestureActive || runtime.isSubmitting || state.mode !== 'idle' || state.textEditing || state.croppingId || state.inputContext.isComposing || state.toolId !== token.tool || JSON.stringify(state.selectedIds) !== token.selected || !canvasOwnsFocus(state.inputContext) && !(token.origin === 'toolbar' && state.inputContext.owner === 'form') || !holds(session, token)) changed()
 }
 
 export function createFlatten(context, port) {
@@ -42,8 +57,9 @@ export function createFlatten(context, port) {
     active = token
     try {
       const result = await output.run({ origin, signal: token.controller.signal }, async ({ snapshot, selected, signal: renderSignal, check }) => {
-        token.document = JSON.stringify(snapshot.store)
-        const plan = flattenPlan(snapshot, selected), format = port.format, scale = format === 'svg' ? 1 : format === 'png' ? 2 : 0
+        const plan = flattenPlan(snapshot, selected)
+        token.intent = { type: 'flatten_target', ids: plan.ids }; token.basis = captureBasis(snapshot, token.intent)
+        const format = port.format, scale = format === 'svg' ? 1 : format === 'png' ? 2 : 0
         if (!scale) throw new Error('扁平化格式未配置。')
         const options = ids => ({ scope: 'selection', ids, format, scale, padding: 0, background: null, signal: renderSignal })
         // Every part passes preflight before the first render or upload, so an
@@ -61,7 +77,9 @@ export function createFlatten(context, port) {
           // One upload attempt for all parts; parts render and upload one at a
           // time, so at most one bitmap is held. Nothing is committed until all
           // receipts are in, and any failure aborts the attempt's files.
-          attempt = port.begin({ signal: renderSignal, fileCount: plan.parts.length })
+          // The same basis guards the upload token: once a target changes, the
+          // host stops writing files for this flatten.
+          attempt = port.begin({ signal: renderSignal, fileCount: plan.parts.length, ...(token.basis && { guard: { expectedRevision: token.revision, recordBasis: token.basis, intent: token.intent } }) })
           for (const [n, part] of plan.parts.entries()) {
             phase('rendering')
             const result = await port.render(flattenRenderSnapshot(snapshot, part), options(part.ids))
@@ -79,8 +97,8 @@ export function createFlatten(context, port) {
           // Cancellation stops at this boundary. Runtime commits once and
           // refreshes an uncertain reply; it never retries this transaction.
           check(); checkFlattenBasis(context, token); token.committing = true; phase('committing')
-          try { await session.commitCommands([{ type: 'flatten_shapes', ids: plan.ids, parts }], { expectedRevision: token.revision }) }
-          catch (error) { throw new CanvasEditError(error.code === 'conflict' ? '画板版本已变化，未重发扁平化，请重新操作。' : `扁平化提交结果不确定，已刷新核对，未重发：${error.message}`, error.code || 'flatten-uncertain') }
+          try { await session.commitCommands([{ type: 'flatten_shapes', ids: plan.ids, parts }], token.basis ? { recordBasis: token.basis } : { expectedRevision: token.revision }) }
+          catch (error) { throw new CanvasEditError(error.code === 'conflict' ? '目标或相关内容已变化，未重发扁平化，请重新操作。' : `扁平化提交结果不确定，已刷新核对，未重发：${error.message}`, error.code || 'flatten-uncertain') }
           complete = true
           const shapeIds = parts.map(part => part.id), assetIds = parts.map(part => part.assetId)
           if (!disposed) change({ selectedIds: [...shapeIds, ...plan.kept], lastError: null })
@@ -114,7 +132,7 @@ export function createFlatten(context, port) {
       if (state.toolId !== active.tool) cancel()
       // A refresh may filter a newly locked/deleted target out of selection.
       // Keep that as a basis conflict, rather than mislabel it user cancellation.
-      else if (JSON.stringify(state.selectedIds) !== active.selected && (!active.document || JSON.stringify(session.store.getStoreSnapshot('document').store) === active.document)) cancel()
+      else if (JSON.stringify(state.selectedIds) !== active.selected && (!active.intent || holds(session, active))) cancel()
     },
     handle(input) {
       if (matchesCanvasShortcut('escape', input) && cancel()) return { handled: true, result: true }

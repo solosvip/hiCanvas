@@ -9,9 +9,9 @@ export function createFlattenUpload({ metadata, document, host, format }) {
     preflight: preflightCanvasExport,
     render: (snapshot, options) => renderCanvasExport(snapshot, { ...options, document, host }),
     // One attempt (one import token) covers every part of a flatten.
-    begin({ signal, fileCount }) {
+    begin({ signal, fileCount, guard }) {
       if (!Number.isSafeInteger(fileCount) || fileCount < 1 || fileCount > 100) throw new Error('扁平化上传数量无效。')
-      const attempt = createMediaUploadAttempt({ metadata, fileCount, signal })
+      const attempt = createMediaUploadAttempt({ metadata, fileCount, signal, beginFields: () => guard })
       return Object.freeze({
         async upload(result) {
           signal.throwIfAborted()

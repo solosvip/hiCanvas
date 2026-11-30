@@ -87,7 +87,9 @@ for (const modify of [
 })
 test('不支持的动作仍拒绝，粘贴和插图纳入目标，删除祖先/目标仍冲突', () => {
   const snapshot = initial(), basis = capture(snapshot)
-  for (const type of ['put', 'flatten_shapes']) assert.throws(() => capture(snapshot, [{ type }]), { code: 'unsupported-record-basis' })
+  for (const type of ['put', 'group_shapes']) assert.throws(() => capture(snapshot, [{ type }]), { code: 'unsupported-record-basis' })
+  // #245: flattening is supported; without a live target it is a conflict.
+  for (const type of ['flatten_target', 'flatten_shapes']) for (const ids of [undefined, [], ['shape:missing']]) assert.throws(() => capture(snapshot, [{ type, ids }]), { code: 'conflict' })
   const paste = { type: 'paste_content', parentId: 'shape:parent' }
   const image = { type: 'insert_image', args: { anchorShapeId: 'shape:target', avoidOverlap: false } }
   for (const [command, target] of [[paste, 'shape:parent'], [image, 'shape:target']]) {
