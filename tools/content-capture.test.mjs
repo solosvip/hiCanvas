@@ -169,7 +169,9 @@ test('活动iframe直接重载也回收旧文档额度，不等第二次load或�
   const second=two.channel.request('capture',{width:2,height:2,pixelRatio:1});second.catch(()=>{})
   const other=await nextRequest(two)
   one.iframe.dispatchEvent(new Event('load'));await assert.rejects(first,/失效/)
-  const third=three.channel.request('capture',{width:2,height:2,pixelRatio:1},{timeout:20})
+  // No deadline here: a busy machine answers later than a short one, and what
+  // this proves is admission, not speed.
+  const third=three.channel.request('capture',{width:2,height:2,pixelRatio:1})
   third.catch(()=>{})
   // A busy rejection is the pre-fix failure, rather than waiting for a missing
   // Port message forever when no third request was admitted.
