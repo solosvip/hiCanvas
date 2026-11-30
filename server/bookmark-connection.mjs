@@ -43,7 +43,7 @@ function sameAddress(actual, selected) {
 // OS seams are constructor-only, never request fields or production settings.
 // This is the sole outgoing socket owner; all policy is always production code.
 export function createBookmarkConnection({ createResolver = () => new Resolver(), connectTcp = createConnection, connectTls = tlsConnect } = {}) {
-  return async function open(url, signal) {
+  return async function open(url, signal, { accept = 'text/html' } = {}) {
     const selected = await resolveTarget(url,signal,createResolver)
     if (signal.aborted) throw aborted(signal)
     const secure = url.protocol === 'https:'
@@ -102,7 +102,7 @@ export function createBookmarkConnection({ createResolver = () => new Resolver()
       return await new Promise((resolve,reject) => {
         rejectPending = reject
         request = transport.request(url,{ method:'GET', agent, maxHeaderSize:16*1024,
-          headers:{ Host:url.host, Accept:'text/html', 'Accept-Encoding':'identity',
+          headers:{ Host:url.host, Accept:accept, 'Accept-Encoding':'identity',
             'User-Agent':'Mozilla/5.0 (compatible; hiCanvas-bookmark)', Connection:'close' } }, incoming => {
           response = incoming
           // Until the caller installs its bounded consumer, don't flow a body.

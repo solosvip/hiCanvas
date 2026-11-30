@@ -2,7 +2,7 @@ import '../tools/test-sandbox.mjs'
 import '../tools/renderer-test-fonts.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createCanvasSnapshot, normalizeBookmarkMetadata } from '../model/index.js'
+import { createCanvasSnapshot, normalizeBookmarkMetadata, normalizeBookmarkMedia } from '../model/index.js'
 import { executeCanvasCommands, recordCanvasTransaction, undoCanvasTransaction, redoCanvasTransaction } from '../engine/index.js'
 
 const originalUrl = 'https://old.example.invalid/path#user-fragment'
@@ -124,4 +124,82 @@ test('DTO统一复用HTTP网址规范化，并只为书签删除fragment', () =>
   for (const url of ['https://user:secret@example.invalid/', 'javascript:alert(1)', '//example.invalid/']) {
     assert.throws(() => normalizeBookmarkMetadata({ title: '', description: '', url }))
   }
+})
+
+test('只更新一格本地媒体也能保存，缺省的失败格保留旧值，一次撤销还原', () => {
+  const f = fixture({ shared: true }), image = '/c/synthetic-board/assets/new-media-import-preview.png'
+  const result = run(f.snapshot, command(f, 'set_bookmark_metadata', {
+    metadata: { title: '', description: '', url: originalUrl }, media: { image },
+  }))
+  const shape = result.snapshot.store[f.target.id], asset = result.snapshot.store[shape.props.assetId]
+  assert.notEqual(asset.id, f.asset.id)
+  assert.equal(asset.props.image, image)
+  assert.equal(asset.props.favicon, f.asset.props.favicon)
+  assert.equal(asset.props.title, f.asset.props.title)
+  assert.deepEqual(result.snapshot.store[f.asset.id], f.asset)
+  const history = recordCanvasTransaction(null, 'ui:media', result.changes)
+  assert.deepEqual(undoCanvasTransaction(result.snapshot, history, 'ui:media').snapshot, f.snapshot)
+})
+
+test('本地预览图和默认卡片长高同次保存，撤销和重做同时恢复资源与尺寸', () => {
+  const f = fixture(), image = '/c/synthetic-board/assets/new-media-import-preview.png'
+  const result = run(f.snapshot, command(f, 'set_bookmark_metadata', { media: { image } }))
+  const target = result.snapshot.store[f.target.id]
+  assert.deepEqual(target, { ...f.target, props: { ...f.target.props, h: 320 } })
+  assert.equal(result.snapshot.store[f.asset.id].props.image, image)
+  const history = recordCanvasTransaction(null, 'ui:media', result.changes)
+  const undo = undoCanvasTransaction(result.snapshot, history, 'ui:media')
+  assert.deepEqual(undo.snapshot, f.snapshot)
+  assert.deepEqual(redoCanvasTransaction(undo.snapshot, undo.history, 'ui:media').snapshot, result.snapshot)
+  const cleared = run(result.snapshot, command(f, 'set_bookmark_metadata', { media: { image: '' } }))
+  assert.equal(cleared.snapshot.store[f.asset.id].props.image, '')
+  assert.deepEqual(cleared.snapshot.store[f.target.id], target)
+})
+
+test('自定义宽或高不动；默认卡仅保存图标也不长高', () => {
+  const f = fixture(), image = '/c/synthetic-board/assets/new-media-import-preview.png'
+  for (const props of [{ w: 380 }, { h: 160 }]) {
+    const snapshot = run(f.snapshot, { type: 'update', id: f.target.id, changes: { props } }).snapshot
+    const result = run(snapshot, command(f, 'set_bookmark_url', { url: nextUrl, metadata, media: { image } }))
+    assert.deepEqual(result.snapshot.store[f.target.id].props, { ...snapshot.store[f.target.id].props, url: nextUrl })
+  }
+  const icon = run(f.snapshot, command(f, 'set_bookmark_metadata', { media: { favicon: image } }))
+  assert.deepEqual(icon.snapshot.store[f.target.id], f.target)
+})
+
+test('曾经改过但当前记录已回到 300×46 时按默认卡处理', () => {
+  const f = fixture(), updateWidth = (snapshot, w) => run(snapshot, { type: 'update', id: f.target.id, changes: { props: { w } } }).snapshot
+  const restored = updateWidth(updateWidth(f.snapshot, 380), 300)
+  const image = '/c/synthetic-board/assets/new-media-import-preview.png'
+  const result = run(restored, command(f, 'set_bookmark_metadata', { media: { image } }))
+  assert.equal(result.snapshot.store[f.target.id].props.h, 320)
+})
+
+test('明确缺项只清对应格；改网址可以保存一格成功结果而不会继承旧站另一格', () => {
+  const f = fixture()
+  const cleared = run(f.snapshot, command(f, 'set_bookmark_metadata', { media: { image: '' } }))
+  assert.equal(cleared.snapshot.store[f.asset.id].props.image, '')
+  assert.equal(cleared.snapshot.store[f.asset.id].props.favicon, f.asset.props.favicon)
+  const favicon = '/c/synthetic-board/assets/new-media-import-icon.png'
+  const changed = run(f.snapshot, command(f, 'set_bookmark_url', { url: nextUrl, metadata, media: { favicon } }))
+  assert.equal(changed.snapshot.store[f.asset.id].props.image, '')
+  assert.equal(changed.snapshot.store[f.asset.id].props.favicon, favicon)
+})
+
+test('新媒体只接受同一画板上传回执；坏路径和额外字段整批拒绝，同址无操作也不豁免', () => {
+  const f = fixture(), good = '/c/synthetic-board/assets/new-media-import-preview.png'
+  const bad = [null, [], { image: 'https://external.invalid/x.png' }, { image: 'data:image/png;base64,AAAA' },
+    { image: '//host/x.png' }, { image: '/c/synthetic-board/assets/../other-media-import-x.png' },
+    { image: '/c/synthetic-board/assets/%2e%2e-media-import-x.png' }, { image: good + '?secret=1' },
+    { image: good + '#x' }, { image: good, favicon: '/c/another-board/assets/new-media-import-icon.png' },
+    { image: good, guard: {} }, { image: 4 }]
+  for (const media of bad) {
+    assert.throws(() => executeCanvasCommands(f.snapshot, [
+      { type: 'create_shape', shapeType: 'geo', id: 'shape:no-leak' },
+      command(f, 'set_bookmark_url', { url: originalUrl, metadata: null, media }),
+    ]))
+    assert.equal(f.snapshot.store['shape:no-leak'], undefined)
+  }
+  assert.throws(() => normalizeBookmarkMedia({ image: good }, 'another-board'))
+  assert.deepEqual(normalizeBookmarkMedia({ image: good, favicon: '' }, 'synthetic-board'), { image: good, favicon: '' })
 })

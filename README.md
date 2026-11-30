@@ -79,6 +79,12 @@ export PATH="/opt/homebrew/opt/node@24/bin:$PATH"
 
 定向回归：`node --test server/bookmark-address.test.mjs server/bookmark-head.test.mjs server/bookmark-fetch.test.mjs server/bookmark-routes.test.mjs`（Node24）。测试只替换 DNS、底层套接字及时间，保留生产地址策略和真实 HTTP 解析器；检查拒绝地址零目标连接、固定IP/Host/SNI、跳转、超时与取消、限流、HTML 解析及原父服务门禁。完整检查仍用下方统一入口；交付前还须独立运行 `npm run renderer:smoke`。
 
+有上传能力的新底座可改用 `POST /api/bookmark/preview`，请求及门禁相同。响应包括 `metadata`、`media.image`、`media.favicon` 和 `notices`。媒体分为已校验的 `ready`（附数据 URL）、确认未声明的 `absent`、读取或校验失败的 `failed`；不返回外站图片地址。两接口共用并发和频率额度，每个任务总限时五秒。图片逐跳复核，备选共用所在格的字节预算：预览图 2 MiB，图标 256 KiB。
+
+预览图依次尝试 `og:image:secure_url`、`og:image`、`twitter:image`；图标依次尝试 `icon`、`shortcut icon`、`apple-touch-icon`。同类最多尝试网页先列出的两个不同地址。ICO 不支持，SVG 必须通过净化。
+
+浏览器验证像素后才上传；同一批任一上传失败，媒体都不写入书签。刷新时，确认没有候选才清空对应格，读取失败保留原图。保存预览图时，仍为 300×46 的默认卡在同一次保存中变成 300×320；其他尺寸不变，清除图片不自动缩小。撤销同时恢复图片与尺寸。
+
 ## 画板保存在哪里
 
 默认在 `~/Documents/hiCanvas/canvas/`。画板索引在 `conversations/index.json`，各画板的 `state.json` 一起保存画板文档与版本；图片、选择项、视角也归各自画板。保存锁由 Node 24 内置 SQLite 管理，进程异常退出后自动释放，不需安装数据库；画板内容仍保存在 JSON。备份时复制整个 `canvas/` 文件夹。
@@ -450,6 +456,14 @@ GitHub Gist（#220）只接受 `https://gist.github.com/<十六进制ID>` 或 `/
 合成书签图鉴为 `/?gallery=embed-editing&embedCase=bookmarks`，显式注入可控fetch响应，提供刷新、编辑网址和取消按钮；其他合成图鉴注入空文字响应，均不读取真实网站。上述原生入口在原18+23阶段之后执行书签专项，材料增加 `bookmark-metadata-native.json` 及截图。定向命令为 `node --test server/engine-bookmarks.test.mjs server/editor-bookmarks.test.mjs server/editor-bookmark-jobs.test.mjs tools/bookmark-metadata-client.test.mjs`；统一完整检查及独立 `renderer:smoke` 仍须执行。没有重新观察旧版修改书签网址的保存时机；线上兼容性和真实跨应用粘贴留用户集中验证。
 
 同一专项还运行Gist固定发布、CSP/sandbox、父接口二道门、相邻实例隔离、无消息能力及回收检查，证据为 `gist-native.json`。精确官方脚本和样式URL由本次独立session本地满足，报告分别列尝试、拒绝和本地满足的指纹；其他HTTPS及Node出站拒绝。通用 `renderer:smoke` 的18格external图鉴用Gist相似域名作拒绝对照，合法Gist只在上述专项验证，不能用通用图鉴代替。Electron 42.5.0的离屏/隐藏跨进程子框无法由原生点击聚焦，子目标鼠标/insertText会崩溃；专项明确区分“原生双击+真实DOM聚焦+原生字符”与获审定的“DOM焦点+父原生快捷键拒绝”后备证据，实际鼠标聚焦和子页可信打字需在真实窗口由用户验收。
+
+### 书签本地图片专项（#204，新底座合成预览）
+
+独立入口：指定已有的 `HICANVAS_TEST_ELECTRON` 后运行 `HICANVAS_BOOKMARK_MEDIA_PORT=43396 node tools/renderer-preview/bookmark-media-check.mjs`，先按白板规则核对当前全量时段并登记端口。入口沿用原生登记表，既有 embeds 专项另行执行，不修改共享 Electron 入口。
+
+合成预览 `/?gallery=bookmark-media` 经过真实预览接口、浏览器解码、上传凭证和画板历史；服务只替换出站 DNS/套接字，所有目标都是固定假网页和图片，不访问真实网站。系统剪贴板先做报错桩红例，自动补齐使用明确标注的合成粘贴事件。证据保存在 `.scratch/bookmark-media-smoke/`，同时核对源码指纹、进程身份和连接关闭。
+
+定向回归：`node --test server/bookmark-preview.test.mjs server/bookmark-preview-routes.test.mjs server/bookmark-media-cleanup.test.mjs server/engine-bookmarks.test.mjs server/editor-bookmark-jobs.test.mjs tools/bookmark-media-client.test.mjs`。它们防住逐格失败、上传整批回收、取消和冲突后孤立文件、历史资源被误删及跨画板路径。独立 `npm run renderer:smoke`、完整检查、构建和真实提交钩子仍须另跑；真实网站兼容性及用户窗口观感留集中验收。
 
 ### 新编辑底座的画布输出（#210，独立合成预览）
 

@@ -1,5 +1,6 @@
 import { react } from '@tldraw/state'
 import { bookmarkTarget, bookmarkPlan } from '../bookmarks.js'
+import { normalizeBookmarkMedia } from '../../model/index.js'
 
 const messages = {
   target_not_public: '此网址不在公开网络上，不能读取信息。', invalid_url: '网址无效。',
@@ -14,12 +15,12 @@ export const bookmarkFailure = error => ({ code: Object.hasOwn(messages, error?.
 
 // The preparation queue is bounded and session-local. A ready result waits for
 // user gestures, then submits exactly once at the latest confirmed revision.
-export function createBookmarkJobs({ session, pageId, read, change, port, onEvent }) {
+export function createBookmarkJobs({ session, pageId, boardId, read, change, port, onEvent }) {
   const jobs = new Map()
   let disposed = false, scheduled = false
-  const notice = message => change({ lastNotice: Object.freeze({ source: 'bookmark', message }) })
+  const notice = message => { if (!disposed) change({ lastNotice: Object.freeze({ source: 'bookmark', message }) }) }
   const notify = () => { if (!disposed) change({ bookmarkJobs: Object.freeze([...jobs.values()].map(job => Object.freeze({ id: job.id, phase: job.phase, kind: job.kind }))) }) }
-  function current(job) { return !disposed && jobs.get(job.id) === job }
+  function current(job) { return jobs.get(job.id) === job && (!disposed || job.phase === 'submitting') }
   function valid(job) {
     try {
       const target = bookmarkTarget(session.store, job.id, pageId)
@@ -29,7 +30,11 @@ export function createBookmarkJobs({ session, pageId, read, change, port, onEven
   function finish(job, status, data = {}) {
     if (!current(job)) return
     jobs.delete(job.id)
-    job.resolve({ status, ...data })
+    clearTimeout(job.timer)
+    void Promise.resolve().then(() => job.release?.()).then(() => job.resolve({ status, ...data }), () => {
+      if (!disposed) notice(`${data.message || job.mediaNotice || '书签处理已结束'}；本次临时文件未完全清理，请稍后重试。`)
+      job.resolve({ status, ...data, cleanupFailed: true })
+    })
     onEvent?.(job, status, data); notify()
   }
   function cancel(id) {
@@ -50,11 +55,14 @@ export function createBookmarkJobs({ session, pageId, read, change, port, onEven
     if (!valid(job)) { cancel(job.id); return }
     try {
       if (!bookmarkPlan(session.store, job.command)) {
-        finish(job, 'unchanged'); if (job.kind !== 'auto') notice('页面未提供新信息，书签保持原样。'); return
+        finish(job, 'unchanged'); if (job.mediaNotice) notice(job.mediaNotice)
+        else if (job.kind !== 'auto') notice('页面未提供新信息，书签保持原样。')
+        return
       }
       job.phase = 'submitting'; onEvent?.(job, 'submitting'); notify()
       const reply = await session.commitCommands([job.command], { expectedRevision: session.state.get().revision })
       finish(job, 'applied', { reply })
+      if (job.mediaNotice) notice(job.mediaNotice)
     } catch (error) {
       if (current(job)) {
         const failure = bookmarkFailure(error), committing = job.phase === 'submitting'
@@ -75,14 +83,45 @@ export function createBookmarkJobs({ session, pageId, read, change, port, onEven
     let resolve
     const promise = new Promise(yes => { resolve = yes })
     const job = { id, kind, controller, resolve, basis: JSON.stringify(target.records), phase: 'fetching' }
+    job.timer = setTimeout(() => {
+      if (!current(job) || job.phase === 'submitting') return
+      controller.abort()
+      const failure = bookmarkFailure({ code: 'metadata_timeout' })
+      finish(job, 'failed', { ...failure, stage: 'prepare' }); notice(failure.message)
+    }, 60000)
+    job.timer.unref?.()
     const command = { type: kind === 'url' ? 'set_bookmark_url' : 'set_bookmark_metadata', id, assetId: target.asset.id, sourceUrl: target.shape.props.url, ...(kind === 'url' && { url }) }
     jobs.set(id, job); onEvent?.(job, 'fetching'); notify()
     void (async () => {
       try {
-        const result = metadata === null && kind === 'url' ? null : await port.fetchMetadata(url || target.shape.props.url, { signal: controller.signal })
-        if (!current(job)) return
+        const preparing = metadata !== null && typeof port.prepareMetadata === 'function'
+        const result = metadata === null && kind === 'url' ? null : await port[preparing ? 'prepareMetadata' : 'fetchMetadata'](url || target.shape.props.url, { signal: controller.signal })
+        if (!current(job)) {
+          // The host may complete despite AbortSignal. Its private cleanup
+          // still runs, but a late result must not replace a newer UI notice.
+          if (preparing) await Promise.resolve().then(() => result?.release?.()).catch(() => {})
+          return
+        }
+        let media
+        if (preparing) {
+          if (typeof result?.release !== 'function') throw new TypeError('Invalid bookmark preparation')
+          job.release = result.release
+          if (result.media === null) job.mediaNotice = '书签文字已读取，图片未能保存。'
+          if (result.media !== null) {
+            if (!result.media || Object.keys(result.media).length !== 2) throw new TypeError('Invalid bookmark preparation')
+            const patch = {}
+            for (const key of ['image', 'favicon']) {
+              const item = result.media[key]
+              if (item?.status === 'ready') patch[key] = item.src
+              else if (item?.status === 'absent') patch[key] = ''
+              else if (item?.status === 'failed') job.mediaNotice = '书签文字已读取，部分图片未能读取。'
+              else throw new TypeError('Invalid bookmark preparation')
+            }
+            media = normalizeBookmarkMedia(patch, boardId || undefined)
+          }
+        }
         if (!valid(job)) { cancel(id); return }
-        job.command = { ...command, metadata: result }; job.phase = 'ready'
+        job.command = { ...command, metadata: preparing ? result.metadata : result, ...(media && { media }) }; job.phase = 'ready'
         onEvent?.(job, 'ready'); notify(); pulse()
       } catch (error) {
         if (!current(job)) return
@@ -99,7 +138,10 @@ export function createBookmarkJobs({ session, pageId, read, change, port, onEven
       if (disposed) return
       stop()
       for (const job of [...jobs.values()]) {
-        job.controller.abort(); jobs.delete(job.id); job.resolve({ status: 'cancelled' })
+        // The host may already have accepted this transaction. Only its final
+        // result determines which uploaded files are protected for history.
+        if (job.phase === 'submitting') continue
+        job.controller.abort(); finish(job, 'cancelled')
       }
       disposed = true
     },

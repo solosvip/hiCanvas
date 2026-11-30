@@ -33,6 +33,34 @@ const contracts = [
   ['cameraOnly', 'camera', 'count=500', [['camera']], []],
 ]
 
+test('书签媒体独立入口登记，不替代既有embeds；纯Node选择不加载Electron', () => {
+  const selected = selectNativeSuite({ bookmarkMediaOnly: true })
+  assert.equal(selected?.key, 'bookmark-media')
+  assert.equal(selected.query, 'gallery=bookmark-media&edgeScrolling=0')
+  assert.deepEqual(selected.samples.map(sample => Object.keys(sample)), [['bookmarkMedia']])
+  assert.deepEqual(selected.report, ['runtime', 'sourceHash'])
+  assert.equal(selectNativeSuite({ bookmarkMediaOnly: true, embedsOnly: true }).flag, 'embedsOnly')
+})
+
+test('书签媒体登记的open将准备对象交给runner及守卫，不丢失prepared', async t => {
+  const f = await fixture(t), selected = selectNativeSuite({ bookmarkMediaOnly: true })
+  // Interface-only fixture: these values do not prove real browser guards.
+  f.context.clipboard = { readText() { assert.fail('native read') }, writeText() { assert.fail('native write') } }
+  f.window.webContents.debugger = { isAttached: () => true, on() {}, async sendCommand() { return { identifier: 'fixture' } } }
+  f.window.webContents.executeJavaScript = async code => code.includes('getState()')
+    ? { ready: true } : { blocked: 2, violations: 2, childBlocked: 1, childViolations: 1 }
+  const suite = { ...selected, samples: [{ bookmarkMedia: async context => {
+    assert.equal(context.window, f.window)
+    assert.deepEqual(context.prepared.mainProof, ['readText'])
+    assert.equal(context.prepared.browserProof.childBlocked, 1)
+    assert.deepEqual(selected.guardCalls(context), [])
+    return { preparedDelivered: true }
+  } }] }
+  assert.equal(await runNativeSuite(suite, f.context), true)
+  assert.deepEqual((await f.report()).samples, [{ bookmarkMedia: { preparedDelivered: true } }])
+  assert.equal(f.events.filter(event => event[0] === 'create').length, 1)
+})
+
 test('所有原入口保持一热分派；保留分支作为优先级锚点返回', () => {
   for (const flag of priority) {
     const selected = selectNativeSuite({ [flag]: true })

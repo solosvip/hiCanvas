@@ -9,13 +9,13 @@ import { memoryHost } from './fixtures/editor-session-fixture.mjs'
 const url = 'https://site.example.invalid/old', info = { title: '新标题', description: '描述', url }
 const tick = () => new Promise(resolve => setImmediate(resolve))
 const deferred = () => { let resolve, reject; const promise = new Promise((yes, no) => { resolve = yes; reject = no }); return { promise, resolve, reject } }
-async function setup(t) {
+async function setup(t, prepared = false) {
   const snapshot = executeCanvasCommands(createCanvasSnapshot(), [
     ...Array.from({ length: 5 }, (_, n) => ({ type: 'insert_url', id: `shape:b${n}`, url })),
     { type: 'create_shape', shapeType: 'geo', id: 'shape:unrelated' },
   ]).snapshot
   const host = memoryHost(snapshot), session = await createEditorSession({ transport: host.transport, actor: 'ui:bookmarks' }), calls = []
-  const ui = createCanvasInteraction({ session, boardId: 'synthetic:one', viewport: { w: 1000, h: 700 }, bookmarkMetadata: { fetchMetadata(value, options) {
+  const ui = createCanvasInteraction({ session, boardId: 'synthetic-one', viewport: { w: 1000, h: 700 }, bookmarkMetadata: { [prepared ? 'prepareMetadata' : 'fetchMetadata'](value, options) {
     const gate = deferred(); calls.push({ url: value, ...options, ...gate }); return gate.promise
   } } })
   t.after(() => { ui.dispose(); session.dispose() })
@@ -134,4 +134,85 @@ test('空结果和重复结果零提交；多个就绪结果依次使用最新�
   const duplicate = ui.bookmark({ type: 'refresh', id: 'shape:b0' })
   calls[3].resolve(info); assert.equal((await duplicate).status, 'unchanged')
   assert.equal(own(host).length, 2)
+})
+
+test('可选媒体准备端口只提交本地媒体补丁；释放句柄不进命令且成功后只释放一次', async t => {
+  const { ui, session, calls, host } = await setup(t, true)
+  let released = 0
+  const pending = ui.bookmark({ type: 'refresh', id: 'shape:b0' })
+  assert.equal(calls.length, 1)
+  calls[0].resolve({ metadata: info, media: { image: { status: 'ready', src: '/c/synthetic-one/assets/new-media-import-preview.png' }, favicon: { status: 'failed' } }, release: async () => { released++ } })
+  assert.equal((await pending).status, 'applied')
+  const asset = session.store.get(session.store.get('shape:b0').props.assetId)
+  assert.equal(asset.props.image, '/c/synthetic-one/assets/new-media-import-preview.png')
+  assert.equal(released, 1)
+  assert.deepEqual(own(host)[0].commands[0].media, { image: '/c/synthetic-one/assets/new-media-import-preview.png' })
+  assert.equal(Object.hasOwn(own(host)[0].commands[0], 'release'), false)
+  ui.dispose(); await tick(); assert.equal(released, 1)
+})
+
+const preparedInfo = release => ({ metadata: info, media: { image: { status: 'absent' }, favicon: { status: 'failed' } }, release })
+for (const end of ['cancel-before-ready', 'cancel-ready', 'stale', 'unchanged', 'conflict']) test(`媒体释放覆盖${end}，不增加清图事务`, async t => {
+  const { ui, session, calls, host } = await setup(t, true)
+  let released = 0
+  const pending = ui.bookmark({ type: 'refresh', id: 'shape:b0' })
+  if (end === 'cancel-before-ready') ui.bookmark({ type: 'cancel', id: 'shape:b0' })
+  if (end === 'cancel-ready') session.beginGesture()
+  if (end === 'stale') { await host.remote([{ type: 'update', id: 'shape:b0', changes: { x: 20 } }]); await session.refresh() }
+  if (end === 'conflict') await host.remote([{ type: 'update', id: 'shape:unrelated', changes: { x: 20 } }], { broadcast: false })
+  const result = preparedInfo(async () => { released++ })
+  if (end === 'unchanged') result.metadata = { title: '', description: '', url }
+  calls[0].resolve(result); await tick()
+  if (end === 'cancel-ready') { ui.bookmark({ type: 'cancel', id: 'shape:b0' }); session.cancelGesture() }
+  await pending; await tick()
+  assert.equal(released, 1)
+  assert.equal(own(host).length, 0)
+})
+
+test('销毁窗口时不抢先释放提交中的资源，等待本机保存最终结果再收尾', async t => {
+  const { ui, calls, host } = await setup(t, true), reached = deferred(), gate = deferred()
+  const commit = host.transport.commit
+  host.transport.commit = async request => { reached.resolve(); await gate.promise; return commit(request) }
+  t.after(() => gate.resolve())
+  let released = 0
+  const pending = ui.bookmark({ type: 'refresh', id: 'shape:b0' })
+  calls[0].resolve(preparedInfo(async () => { released++ }))
+  await reached.promise; ui.dispose(); await tick()
+  assert.equal(released, 0)
+  gate.resolve(); assert.equal((await pending).status, 'applied')
+  assert.equal(released, 1); assert.equal(own(host).length, 1)
+})
+
+test('媒体失败只给固定合并提示，成功文字/另一格仍一次保存；上传失败则两格不写', async t => {
+  for (const uploadFailed of [false, true]) {
+    const { ui, calls, host } = await setup(t, true)
+    const pending = ui.bookmark({ type: 'refresh', id: 'shape:b0' })
+    calls[0].resolve({ ...preparedInfo(async () => {}), media: uploadFailed ? null : { image: { status: 'ready', src: '/c/synthetic-one/assets/new-media-import-preview.png' }, favicon: { status: 'failed' } }, notices: uploadFailed ? ['upload_failed'] : ['media_unavailable'] })
+    assert.equal((await pending).status, 'applied')
+    assert.match(ui.state.get().lastNotice.message, uploadFailed ? /图片未能保存/ : /部分图片未能读取/)
+    assert.equal(own(host).length, 1)
+    assert.deepEqual(own(host)[0].commands[0].media, uploadFailed ? undefined : { image: '/c/synthetic-one/assets/new-media-import-preview.png' })
+  }
+})
+test('准备与ready等待共用一分钟，到期只清准备文件、不截断用户手势', async t => {
+  const { ui, session, calls, host } = await setup(t, true)
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  let released = 0
+  session.beginGesture()
+  const pending = ui.bookmark({ type: 'refresh', id: 'shape:b0' })
+  calls[0].resolve(preparedInfo(async () => { released++ })); await tick()
+  t.mock.timers.tick(60000)
+  assert.equal((await pending).status, 'failed'); assert.equal(released, 1)
+  assert.equal(calls[0].signal.aborted, true); assert.equal(session.state.get().isGestureActive, true)
+  assert.equal(own(host).length, 0); session.cancelGesture()
+})
+test('主机已保存但回执丢失时只释放凭证，不额外发清图或重试写入', async t => {
+  const { ui, session, calls, host } = await setup(t, true), commit = host.transport.commit
+  let released = 0, requests = 0
+  host.transport.commit = async request => { requests++; await commit(request); throw new TypeError('lost acknowledgement') }
+  const pending = ui.bookmark({ type: 'refresh', id: 'shape:b0' })
+  calls[0].resolve(preparedInfo(async () => { released++ }))
+  assert.equal((await pending).status, 'failed'); assert.equal(released, 1); assert.equal(requests, 1)
+  assert.equal(own(host).length, 1); assert.equal(session.state.get().revision, 'v1')
+  assert.match(ui.state.get().lastNotice.message, /保存结果未能确认/)
 })

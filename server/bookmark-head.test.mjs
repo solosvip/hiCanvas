@@ -10,10 +10,33 @@ function read(html, type = 'text/html; charset=utf-8', url = 'https://site.examp
   return head.finish()
 }
 
+test('preview收集有界头部候选，旧metadata仍只返回三字段；不执行base或模板中的图片', () => {
+  const html = '<head><base href="https://evil.net/"><template><meta property="og:image" content="hidden.png"></template><script>"<link rel=icon href=script.ico>"</script><meta property="og:image" content="/one.png?a=1&amp;b=2"><meta property="og:image:secure_url" content="https://cdn.net/secure.png"><meta name="twitter:image" content="twitter.png"><link rel="shortcut icon" href="icon.png"><link rel="apple-touch-icon" href="apple.png"></head><meta property="og:image" content="body.png">'
+  const head = createBookmarkHead('text/html', 'https://site.example.net/final', { preview: true })
+  for (const byte of Buffer.from(html)) head.write(Buffer.from([byte]))
+  const result = head.finish()
+  assert.deepEqual(result.metadata, { title: '', description: '', url: 'https://site.example.net/final' })
+  assert.deepEqual(result.candidates, [
+    { kind: 'og:image', value: '/one.png?a=1&b=2' },
+    { kind: 'og:image:secure_url', value: 'https://cdn.net/secure.png' },
+    { kind: 'twitter:image', value: 'twitter.png' },
+    { kind: 'shortcut icon', value: 'icon.png' }, { kind: 'apple-touch-icon', value: 'apple.png' },
+  ])
+  assert.deepEqual(read(html), { title: '', description: '', url: 'https://site.example.net/dir/final' })
+})
+
 test('head fields use independent nonempty priorities and decode entities once', () => {
   assert.deepEqual(read('<!doctype html><html><head><title>fallback</title><meta name=description content="fallback desc"><meta property="OG:TITLE" content=" &nbsp; "><meta property=og:title content="A &amp;lt;b&amp;gt; &copy;"><meta property=og:description content="  hello&#10; world  "><link rel=canonical href="../page#top"></head><body>'), {
     title:'A &lt;b&gt; ©', description:'hello world', url:'https://site.example.net/page',
   })
+})
+
+test('each media kind collects at most two distinct candidates in document order', () => {
+  const head = createBookmarkHead('text/html', 'https://site.example.net/final', { preview: true })
+  head.write(Buffer.from('<head><link rel=icon href="/a"><link rel=icon href="/a"><link rel=icon href="/b"><link rel=icon href="/c"><link rel=apple-touch-icon href="/d"></head>'))
+  assert.deepEqual(head.finish().candidates, [
+    { kind: 'icon', value: '/a' }, { kind: 'icon', value: '/b' }, { kind: 'apple-touch-icon', value: '/d' },
+  ])
 })
 
 test('comments, scripts, style and body cannot forge head metadata', () => {
