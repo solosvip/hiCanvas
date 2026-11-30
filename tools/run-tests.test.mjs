@@ -6,6 +6,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { watchdogLimits } from './test-watchdog.mjs'
 
 function fixture(t) {
   const dir = mkdtempSync(join(tmpdir(), 'hicanvas-gate-'))
@@ -101,4 +102,38 @@ test('空文件不能代替测试执行，真实断言失败仍非零退出', t 
   assert.equal(bad.status, 1, bad.stdout + bad.stderr)
   assert.match(bad.stdout, /expected failure/)
   assert.match(bad.stdout, /最终汇总报告失败/)
+})
+
+test('测试都跑完但进程退不出去：限时内结束它、报文件名与退出阶段，检查失败', t => {
+  const make = fixture(t)
+  // The real hang (#248) was a worker-thread join after exit() had begun; a
+  // blocked exit listener stops the process at the same stage, without CPU.
+  const stuck = make('stuck-exit.mjs', `import test from 'node:test'
+    test('passes',()=>{})
+    process.on('exit',()=>Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0))`)
+  const good = make('fine.mjs', `import test from 'node:test'; test('fine',()=>{})`)
+  const result = run([entry, stuck, good], { env: { HICANVAS_TEST_EXIT_LIMIT_MS: '1000' } })
+  assert.equal(result.status, 1, result.stdout + result.stderr)
+  assert.match(result.stdout + result.stderr, /stuck-exit\.mjs.*卡在退出阶段/)
+  assert.match(result.stdout, /✔ fine/, '其他文件照常跑完并报告')
+})
+
+test('测试文件超过整体时限还没结束：结束它并报文件名，不冒充退出阶段', t => {
+  const make = fixture(t)
+  const busy = make('busy.mjs', `import test from 'node:test'
+    test('never yields',()=>{ Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0) })`)
+  const result = run([entry, busy], { env: { HICANVAS_TEST_FILE_LIMIT_MS: '1500' } })
+  assert.equal(result.status, 1, result.stdout + result.stderr)
+  assert.match(result.stdout + result.stderr, /busy\.mjs.*超过单个文件时限/)
+  assert.equal(/卡在退出阶段/.test(result.stdout + result.stderr), false)
+})
+
+test('时限只能调短不能调长，非法值按默认；正常文件不受影响', t => {
+  const make = fixture(t)
+  const good = make('fine.mjs', `import test from 'node:test'; test('fine',()=>{})`)
+  for (const value of ['', 'abc', '-1', '0', 'Infinity', '999999999']) assert.deepEqual(watchdogLimits({ HICANVAS_TEST_EXIT_LIMIT_MS: value, HICANVAS_TEST_FILE_LIMIT_MS: value }), watchdogLimits({}))
+  const result = run([entry, good])
+  assert.equal(result.status, 0, result.stdout + result.stderr)
+  assert.match(result.stdout, /看门狗：最慢的测试文件是 .*fine\.mjs，约 [\d.]+ 秒（单个文件时限 300 秒）/)
+  assert.equal(/卡在退出阶段|超过单个文件时限/.test(result.stdout + result.stderr), false)
 })
