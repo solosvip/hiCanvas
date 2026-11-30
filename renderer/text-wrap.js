@@ -23,17 +23,19 @@ export function wrapText(text, maxWidth, measure) {
   const lines = []
   for (const { text: paragraph, offset } of paragraphs(text)) {
     if (!paragraph) { lines.push({ text: '', start: offset, end: offset, width: 0 }); continue }
-    const graphemes = textSegments(paragraph), ends = graphemes.map(g => g.end), boundaries = new Set(ends)
+    // Everything fits on a line without a limit. Trying each break of a long
+    // paragraph one after the other would take the square of its length.
+    if (maxWidth === Infinity) { lines.push({ text: paragraph, start: offset, end: offset + paragraph.length, width: measure(offset, offset + paragraph.length, false).width, hyphenated: false, wrapped: false }); continue }
+    const ends = textSegments(paragraph).map(g => g.end), boundaries = new Set(ends)
     const breaker = new LineBreaker(paragraph), allowed = []
     let next
     while ((next = breaker.nextBreak())) if (boundaries.has(next.position)) allowed.push(next.position)
     if (allowed.at(-1) !== paragraph.length) allowed.push(paragraph.length)
-    let start = 0
-    const fit = (candidates, hanging) => {
+    let start = 0, word = 0, letter = 0
+    const fit = (candidates, first, hanging) => {
       let end = 0
-      for (const stop of candidates) {
-        if (stop <= start) continue
-        const value = paragraph.slice(start, stop), visible = hanging ? value.replace(/[ \t]+$/, '') : value
+      for (let i = first; i < candidates.length; i++) {
+        const stop = candidates[i], value = paragraph.slice(start, stop), visible = hanging ? value.replace(/[ \t]+$/, '') : value
         const hyphenated = stop < paragraph.length && paragraph[stop - 1] === '\u00ad'
         if (measure(start + offset, start + offset + visible.length, hyphenated).width <= maxWidth) end = stop
         // A taken soft hyphen can be wider than the following unbroken tail.
@@ -44,7 +46,9 @@ export function wrapText(text, maxWidth, measure) {
       return end
     }
     while (start < paragraph.length) {
-      const end = fit(allowed, true) || fit(ends, false) || ends.find(stop => stop > start)
+      while (allowed[word] <= start) word++
+      while (ends[letter] <= start) letter++
+      const end = fit(allowed, word, true) || fit(ends, letter, false) || ends[letter]
       const value = paragraph.slice(start, end)
       const hyphenated = end < paragraph.length && value.endsWith('\u00ad')
       const result = measure(start + offset, end + offset, hyphenated)

@@ -53,7 +53,7 @@ function withinClippingFrames(snapshot, parent, point) {
 export function planClipboardPaste(snapshot, input, { viewport, point, atCursor = false, boardId = '', selectedIds = [], focusedGroupId = null, strategy = 'default' } = {}) {
   const content = validateClipboardContent(input), bounds = boundsOf(content)
   if (!viewport || ![viewport.x, viewport.y, viewport.w, viewport.h].every(Number.isFinite) || viewport.w <= 0 || viewport.h <= 0) throw new CanvasEditError('粘贴需要有效的画布视口。')
-  if (!['default', 'viewport-page'].includes(strategy)) throw new CanvasEditError('不支持的粘贴落点策略。')
+  if (!['default', 'text', 'viewport-page'].includes(strategy)) throw new CanvasEditError('不支持的粘贴落点策略。')
   const page = Object.values(snapshot.store).find(r => r.typeName === 'page')
   if (!page) throw new CanvasEditError('找不到粘贴画布。')
   const center = { x: bounds.x + bounds.w / 2, y: bounds.y + bounds.h / 2 }
@@ -74,9 +74,19 @@ export function planClipboardPaste(snapshot, input, { viewport, point, atCursor 
     if (parents.size === 1) parent = usableParent(snapshot, [...parents][0], page.id)
   }
   parent ||= page
+  // Text from outside has no place of its own. Legacy readings, 2026-11-30: it is
+  // centred on the cursor or in the view, at least 40 below the top of the view,
+  // in the focused group or the frame its top left corner lies in.
+  if (strategy === 'text' && !selectedSlides) {
+    const middle = atCursor ? point : { x: viewport.x + viewport.w / 2, y: viewport.y + viewport.h / 2 }
+    const destination = { x: middle.x, y: Math.max(middle.y, viewport.y + 40 + bounds.h / 2) }, corner = { x: destination.x - bounds.w / 2, y: destination.y - bounds.h / 2 }
+    const group = usableParent(snapshot, focusedGroupId, page.id)
+    const owner = group && group !== page && withinClippingFrames(snapshot, group, corner) ? group : frameAtPoint(snapshot, corner, page.id) || page
+    return { parentId: owner.id, offset: { x: destination.x - center.x, y: destination.y - center.y } }
+  }
   let destination = center
   if (atCursor) destination = point
-  else if (bounds.x + bounds.w < viewport.x || bounds.y + bounds.h < viewport.y || bounds.x > viewport.x + viewport.w || bounds.y > viewport.y + viewport.h) {
+  else if (strategy === 'default' && (bounds.x + bounds.w < viewport.x || bounds.y + bounds.h < viewport.y || bounds.x > viewport.x + viewport.w || bounds.y > viewport.y + viewport.h)) {
     destination = { x: viewport.x + viewport.w / 2, y: viewport.y + viewport.h / 2 }
   } else if (parent.type === 'frame' && (selectedSlides || content.rootIds.some(id => selectedIds.includes(id)))) {
     const box = getShapeBounds(parent, snapshot)

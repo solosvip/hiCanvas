@@ -2,6 +2,8 @@ import { app, BrowserWindow, clipboard, Menu } from 'electron'
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
+import { prepareNodeTextLayout } from '../../server/text-layout.mjs'
+import { getShapeTextLayout } from '../../renderer/geometry.js'
 
 const manifest = JSON.parse(await readFile(process.argv.at(-1), 'utf8'))
 const origin = new URL(manifest.url).origin
@@ -56,7 +58,9 @@ async function open(board) {
 const inspectExternal = () => evaluate('window.__HICANVAS_EXTERNAL_CLIPBOARD_PROBE__.inspect()')
 async function externalPaste(fixture) {
   const before = await inspectExternal(), stateBefore = await state(), requests = pasteRequests.length, outside = externalRequests.length
+  if (fixture.shift) await input({ type: 'keyDown', keyCode: 'Shift', modifiers: ['shift'] })
   const sent = await evaluate(`window.__HICANVAS_EXTERNAL_CLIPBOARD_PROBE__.paste(${JSON.stringify(fixture.name)})`)
+  if (fixture.shift) await input({ type: 'keyUp', keyCode: 'Shift' })
   check(!sent.trusted && sent.prevented, `${fixture.name}: 未经过私有合成事件。`)
   const s = await until(value => value.privateClipboard.reads === stateBefore.privateClipboard.reads + 1 && !value.clipboardBusy && !value.submitting)
   const after = await inspectExternal()
@@ -68,11 +72,20 @@ async function externalPaste(fixture) {
     if (fixture.rejected) check(s.lastError?.message.includes(fixture.rejected) && !s.lastNotice, `${fixture.name}: 错误提示或错误/通知互斥不正确。`)
     else check(!s.lastError && s.lastNotice?.message.includes('没有可导入的内容') && !after.status.includes('操作失败'), `${fixture.name}: 全跳过未显示普通通知。`)
   } else {
-    check(after.count === before.count + fixture.count && after.revision !== before.revision && pasteRequests.length === requests + 1, `${fixture.name}: 没有整批一次提交。`)
+    check(after.count === before.count + fixture.count && after.revision !== before.revision && pasteRequests.length === requests + 1, `${fixture.name}: 没有整批一次提交。${s.lastError?.message || ""}`)
     check(s.selectedShapes.length === fixture.count, `${fixture.name}: 新对象未被选择。`)
     if (fixture.shapeType) {
       const shape = s.selectedShapes[0]
       check(shape.type === fixture.shapeType && shape.props.url === fixture.url && JSON.stringify([shape.w, shape.h]) === JSON.stringify(fixture.size), `${fixture.name}: 书签类型、原网址或默认宽高不符。`)
+    }
+    if (fixture.shown) {
+      check(JSON.stringify(after.shown) === JSON.stringify([fixture.shown]), `${fixture.name}：应为 ${fixture.shown}，实为 ${after.shown}`)
+      check(after.links.every(attrs => JSON.stringify(attrs) === JSON.stringify({ href: attrs.href, target: '_blank', rel: 'noopener noreferrer nofollow', class: null, title: null })), `${fixture.name}：链接带进了别的属性 ${JSON.stringify(after.links)}`)
+      // Centred in the view of 1000 × 700, at least 40 below its top, as wide as the room at most.
+      const [bounds] = after.bounds, record = s.selectedShapes[0], blocks = record.props.richText.content
+      check(Math.abs(bounds.x + bounds.w / 2 - 500) < 1e-6 && Math.abs(bounds.y + bounds.h / 2 - 350) < 1e-6 && bounds.w <= 900, `${fixture.name}：落点或宽度不符 ${JSON.stringify(bounds)}`)
+      check(record.parentId === 'page:page' && record.props.textAlign === (record.props.autoSize && blocks.length === 1 && ['paragraph', 'heading'].includes(blocks[0].type) && !fixture.shown.includes('br()') ? 'middle' : 'start'), `${fixture.name}：对齐不符 ${record.props.textAlign}`)
+      check(JSON.stringify(getShapeTextLayout(record)) === JSON.stringify(after.layouts[0]), `${fixture.name}：Node 与浏览器的断行、宽高不同`)
     }
     if (fixture.text !== undefined) check(JSON.stringify(after.selectedText) === JSON.stringify([fixture.text]), `${fixture.name}: 正文/段落不匹配。`)
     if (fixture.marks) {
@@ -90,7 +103,9 @@ async function externalPaste(fixture) {
   return { before, after, state: s }
 }
 
+const shots = ['html-marks', 'excal-convert-skip', 'format-seven', 'format-blocks', 'format-right-to-left', 'format-long', 'format-code-block']
 async function externalSmoke() {
+  prepareNodeTextLayout()
   const cases = await evaluate('window.__HICANVAS_EXTERNAL_CLIPBOARD_PROBE__.cases()')
   await key('A', [mod]); await until(s => s.selectedIds.length === 2)
   const failCommit = async () => {
@@ -122,7 +137,7 @@ async function externalSmoke() {
   for (const fixture of cases) {
     const { before, after } = await externalPaste(fixture)
     if (fixture.rejected || fixture.empty) continue
-    if (['html-marks', 'excal-convert-skip'].includes(fixture.name)) {
+    if (shots.includes(fixture.name)) {
       const camera = (await state()).camera
       if (fixture.name === 'html-marks') await evaluate('window.__HICANVAS_RENDERER_PREVIEW__.resetCamera({x:160,y:140,z:1})')
       await flush()

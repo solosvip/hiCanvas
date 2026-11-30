@@ -16,7 +16,7 @@ await access(executable, constants.X_OK); await mkdir(output, { recursive: true 
 const run = await mkdtemp(join(output, 'run-'))
 async function sourceFingerprint() {
   const hash = createHash('sha256')
-  for (const path of ['engine/index.js', 'engine/interaction/index.js', 'engine/interaction/clipboard.js', 'engine/clipboard/external-content.js', 'engine/clipboard/placement.js', 'tools/renderer-preview/main.js', ...['clipboard.js', 'clipboard-check.mjs', 'clipboard-smoke.mjs', 'clipboard-fixture.js', 'clipboard-external.js', 'clipboard-html.js', 'clipboard-excalidraw.js', 'external-clipboard-probe.js'].map(name => `tools/renderer-preview/${name}`)]) hash.update(path).update(await readFile(join(root, path)))
+  for (const path of ['engine/index.js', 'engine/interaction/index.js', 'engine/interaction/clipboard.js', 'engine/clipboard/external-content.js', 'engine/clipboard/external-text.js', 'renderer/text-schema.js', 'tools/renderer-preview/clipboard-formats.js', 'engine/clipboard/placement.js', 'tools/renderer-preview/main.js', ...['clipboard.js', 'clipboard-check.mjs', 'clipboard-smoke.mjs', 'clipboard-fixture.js', 'clipboard-external.js', 'clipboard-html.js', 'clipboard-excalidraw.js', 'external-clipboard-probe.js'].map(name => `tools/renderer-preview/${name}`)]) hash.update(path).update(await readFile(join(root, path)))
   return hash.digest('hex')
 }
 const fingerprint = await sourceFingerprint()

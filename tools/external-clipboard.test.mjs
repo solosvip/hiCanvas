@@ -9,8 +9,8 @@ import { createCanvasSnapshot } from '../model/index.js'
 test('宿主纯文本解析保留段落和字面HTML，先识别自有格式且坏自有格式不得降级', () => {
   const result = parseExternalClipboard({ 'text/plain': 'Hello\r\n\r\n<script>literal</script>' })
   assert.equal(result.kind, 'external-content')
-  assert.equal(result.placement, 'default')
-  assert.deepEqual(result.content.shapes[0].props.richText.content.map(p => p.content.map(t => t.text || '').join('')), ['Hello', '', '<script>literal</script>'])
+  assert.equal(result.placement, 'text')
+  assert.deepEqual(result.content.shapes[0].props.richText.content.map(p => (p.content || []).map(t => t.text || '').join('')), ['Hello', '', '<script>literal</script>'])
   const source = executeCanvasCommands(createCanvasSnapshot(), [{ type: 'create_shape', id: 'shape:internal', shapeType: 'geo' }]).snapshot
   const formats = encodeClipboardContent(createClipboardContent(source, ['shape:internal']))
   assert.deepEqual(parseExternalClipboard(formats), formats)

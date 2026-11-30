@@ -17,7 +17,7 @@ const content = () => createExternalClipboardContent({ type: 'text', richText: {
 const notice = { source: 'clipboard', message: '1 个元素类型暂不支持，已跳过', counts: { unsupportedTypes: 1 } }
 
 test('净化内容沿同一paste事务一次提交，通知独立于错误且下一动作清除', async t => {
-  let value = { kind: 'external-content', content: content(), placement: 'default', notice }
+  let value = { kind: 'external-content', content: content(), placement: 'text', notice }
   const { host, session, ui } = await editor(t, async () => value)
   const result = await ui.runAction('paste')
   assert.equal(result.status, 'applied')
@@ -42,7 +42,7 @@ test('净化内容沿同一paste事务一次提交，通知独立于错误且下
   assert.throws(() => ui.cropImage({ type: 'start', id: 'shape:missing' }))
   assert.equal(ui.state.get().lastNotice, null)
   assert.ok(ui.state.get().lastError)
-  value = { kind: 'external-content', content: { invalid: true }, placement: 'default', notice: null }
+  value = { kind: 'external-content', content: { invalid: true }, placement: 'text', notice: null }
   await assert.rejects(ui.runAction('paste'))
   assert.equal(ui.state.get().lastNotice, null)
   assert.ok(ui.state.get().lastError)
@@ -63,7 +63,7 @@ test('外部内容读取期间Esc、选择、焦点、目标画布变化和释�
     if (mode === 'focus') { ui.setInputContext({ owner: 'form' }); ui.setInputContext({ owner: 'canvas' }) }
     if (mode === 'revision') { await host.remote([{ type: 'update', id: session.store.allRecords().find(r => r.typeName === 'page').id, changes: { name: 'Changed target' } }]); await session.refresh() }
     if (mode === 'dispose') ui.dispose()
-    resolve({ kind: 'external-content', content: content(), placement: 'default', notice })
+    resolve({ kind: 'external-content', content: content(), placement: 'text', notice })
     await assert.rejects(pending, error => error.code === 'conflict')
     assert.equal(host.commits.filter(c => c.actor === 'ui:external').length, 0)
     assert.equal(ui.state.get().lastNotice, null)

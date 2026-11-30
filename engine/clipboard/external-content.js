@@ -2,6 +2,7 @@ import { createCanvasSnapshot } from '../../model/index.js'
 import { executeCanvasCommands } from '../execute.js'
 import { CanvasEditError } from '../errors.js'
 import { createClipboardContent } from './content.js'
+import { checkExternalText } from './external-text.js'
 
 export const EXTERNAL_CLIPBOARD_LIMITS = Object.freeze({
   plainBytes: 256 * 1024, htmlBytes: 1024 * 1024, jsonBytes: 4 * 1024 * 1024,
@@ -49,34 +50,6 @@ function plainData(input) {
   return JSON.parse(json)
 }
 
-function textData(node) {
-  let points = 0, text = ''
-  const visit = (item, expected) => {
-    keys(item, ['type', 'content', 'attrs', 'text', 'marks'])
-    if (expected && item.type !== expected) fail('外部文字结构无效。')
-    if (item.attrs) {
-      keys(item.attrs, ['dir'])
-      if (!['auto', 'ltr'].includes(item.attrs.dir)) fail('从右往左的文字需要 #150 支持。')
-    }
-    if (item.type === 'text') {
-      keys(item, ['type', 'text', 'marks'])
-      if (typeof item.text !== 'string') fail('外部文字结构无效。')
-      if (/[\u0590-\u08ff\u200e\u200f\u202a-\u202e\u2066-\u2069\ufb1d-\ufdff\ufe70-\ufefc]/u.test(item.text)) fail('从右往左的文字需要 #150 支持。')
-      points += [...item.text].length; text += item.text
-      if (points > EXTERNAL_CLIPBOARD_LIMITS.textPoints) fail('外部文字超过码点上限。')
-      if (item.marks !== undefined && (!Array.isArray(item.marks) || item.marks.some(mark => !mark || Object.keys(mark).length !== 1 || !['bold', 'italic'].includes(mark.type)))) fail('这种文字格式需要 #150 支持。')
-    } else if (item.type === 'hardBreak') keys(item, ['type'])
-    else {
-      keys(item, ['type', 'content', 'attrs'])
-      if (!['doc', 'paragraph'].includes(item.type) || !Array.isArray(item.content)) fail('这种文字格式需要 #150 支持。')
-      for (const child of item.content) visit(child, item.type === 'doc' ? 'paragraph' : null)
-      if (item.type === 'paragraph' && item.content.some(child => !['text', 'hardBreak'].includes(child.type))) fail('外部段落结构无效。')
-    }
-  }
-  visit(node, 'doc')
-  return text.trim() ? node : null
-}
-
 function geometryData(shape) {
   keys(shape, ['geo', 'x', 'y', 'w', 'h', 'rotation', 'size', 'color', 'fill', 'dash', 'opacity'])
   if (!['rectangle', 'ellipse', 'diamond'].includes(shape.geo) || !['x', 'y', 'w', 'h', 'rotation', 'opacity'].every(key => Number.isFinite(shape[key])) || shape.w <= 0 || shape.h <= 0 || shape.opacity < 0 || shape.opacity > 1) fail('外部几何数据无效。')
@@ -95,7 +68,7 @@ export function createExternalClipboardContent(input) {
     commands = [{ type: 'insert_url', id: 'shape:external-url', url: input.url, source: input.source }]
   } else if (input?.type === 'text') {
     keys(input, ['type', 'richText'])
-    const richText = textData(input.richText)
+    const richText = checkExternalText(input.richText, EXTERNAL_CLIPBOARD_LIMITS.textPoints)
     if (!richText) return null
     commands = [{ type: 'create_shape', id: 'shape:external-text', shapeType: 'text', props: { richText } }]
   }

@@ -1,5 +1,6 @@
 import { createCanvasSnapshot } from '../../model/index.js'
 import { executeCanvasCommands } from '../../engine/index.js'
+import { formattedPastes } from './clipboard-formats.js'
 
 export function createClipboardFixture({ empty = false } = {}) {
   const snapshot = empty ? createCanvasSnapshot() : executeCanvasCommands(createCanvasSnapshot(), [
@@ -29,13 +30,15 @@ export function externalClipboardCases(origin) {
     { name: 'html-inert-resources', formats: html(`<p>SAFE <b>B</b><i>I</i></p><script>${execute}</script><style>@import url("${trap('css')}");body{background:url("${trap('background')}")}</style><link rel="stylesheet" href="${trap('link')}"><base href="${trap('base')}"><meta http-equiv="refresh" content="0;url=${trap('meta')}"><img src="${trap('img')}" srcset="${trap('srcset')} 2x" onerror="${execute}"><object data="${trap('object')}">HIDDEN</object>`), count: 1, text: 'SAFE BI' },
     { name: 'html-foreign-namespaces', formats: html(`<p>SAFE</p><svg xmlns="http://www.w3.org/2000/svg" onload="${execute}"><image href="${trap('svg')}"></image><foreignObject><p>HIDDEN</p></foreignObject></svg><math xmlns="http://www.w3.org/1998/Math/MathML"><mtext>HIDDEN</mtext></math>`), count: 1, text: 'SAFE' },
     { name: 'html-dangerous-links', formats: html('<p><a href="javascript:alert(1)">JS</a><a href="jav&#x09;ascript:alert(1)">TAB</a><a href="data:text/html,x">DATA</a><a href="file:///not-read">FILE</a><a href="/relative">REL</a><a href="//example.invalid">PROTO</a></p>'), count: 1, text: 'JSTABDATAFILERELPROTO' },
-    ...['https://example.invalid', 'http://example.invalid', 'mailto:synthetic@example.invalid'].map((href, i) => ({ name: `html-valid-link-${i}`, formats: html(`<p><a href="${href}">link</a></p>`), rejected: '#150' })),
+    ...formattedPastes.map(([name, value, shown]) => ({ name: `format-${name}`, formats: html(value), count: 1, shown })),
+    ...['<a href="https://example.invalid/l">only</a>', '<meta charset="utf-8"><!--x--><a href="https://example.invalid/l"><p>a</p><img src="data:,x"></a>\n'].map((value, i) => ({ name: `html-lone-link-${i}`, formats: html(value), count: 1, shapeType: 'bookmark', url: 'https://example.invalid/l', size: [300, 46], noExternal: true })),
+    ...['', '<br>', '<p> </p>', '<p>&nbsp;</p>', '<style>p{}</style>'].map((value, i) => ({ name: `html-blank-${i}`, formats: { 'text/html': value, 'text/plain': '  fall\tback\n' }, count: 1, shown: 'p("fall  back")' })),
+    { name: 'html-with-shift', shift: true, formats: { 'text/html': '<h1>H <b>b</b></h1>', 'text/plain': 'plain' }, count: 1, shown: 'p("plain")' },
+    { name: 'html-only-with-shift', shift: true, formats: { 'text/html': '<h1>H <b>b</b></h1>' }, count: 1, shown: 'h1("H " "b":B)' },
     { name: 'html-iframe-srcdoc', formats: html(`<iframe src="https://clipboard-frame.example.invalid/" srcdoc="&lt;script&gt;${execute}&lt;/script&gt;&lt;img src='${trap('srcdoc')}'&gt;"></iframe>`), count: 1, shapeType: 'bookmark', url: 'https://clipboard-frame.example.invalid/', size: [300, 46], notice: true, noExternal: true },
     { name: 'html-iframe-script-only', formats: html(`<iframe srcdoc="&lt;script&gt;${execute}&lt;/script&gt;"></iframe>`), rejected: 'iframe src', noExternal: true },
-    { name: 'html-heading', formats: html('<h1>Heading</h1>'), rejected: '#150' },
-    { name: 'html-list', formats: html('<ul><li>List</li></ul>'), rejected: '#150' },
-    { name: 'html-rtl', formats: html('<p dir="rtl">ABC</p>'), rejected: '#150' },
-    { name: 'plain-rtl', formats: { 'text/plain': 'Invoice مرحبا 42' }, rejected: '#150' },
+    { name: 'plain-rtl', formats: { 'text/plain': 'Invoice مرحبا 42' }, count: 1, shown: 'p("Invoice مرحبا 42")' },
+    { name: 'plain-blank', formats: { 'text/plain': ' \n\t' }, empty: true, notice: true },
     { name: 'legacy-data-tldraw', formats: html('<div DATA-TLDRAW="true">legacy</div>'), rejected: '旧版' },
     { name: 'internal-broken-reordered', formats: { 'text/plain': '{"version":1,"type":"hicanvas/clipboard","shapes":[' }, rejected: '内部' },
     { name: 'plain-utf8-limit', formats: { 'text/plain': '中'.repeat(88000) }, rejected: '上限' },

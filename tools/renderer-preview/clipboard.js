@@ -9,20 +9,20 @@ export function createPreviewClipboard({ host, transport, sandbox = false, onErr
   const readTransfer = transfer => Object.fromEntries(['text/plain', 'text/html'].filter(type => transfer.types.includes(type)).map(type => [type, transfer.getData(type)]))
   const port = {
     copyContent: transport.copyContent || (({ snapshot, ids, boardId }) => createClipboardContent(snapshot, ids, { boardId })),
-    async read() {
+    async read({ plainText = false } = {}) {
       reads++
-      if (active?.clipboardData) return parseExternalClipboard(readTransfer(active.clipboardData), { document: doc })
-      if (sandbox) return parseExternalClipboard(structuredClone(formats), { document: doc })
+      if (active?.clipboardData) return parseExternalClipboard(readTransfer(active.clipboardData), { document: doc, plainText })
+      if (sandbox) return parseExternalClipboard(structuredClone(formats), { document: doc, plainText })
       const clipboard = view.navigator.clipboard
       if (!clipboard) throw new Error('此窗口不支持读取剪贴板。')
-      if (!clipboard.read) return parseExternalClipboard({ 'text/plain': await clipboard.readText() }, { document: doc })
+      if (!clipboard.read) return parseExternalClipboard({ 'text/plain': await clipboard.readText() }, { document: doc, plainText })
       const result = {}
       for (const item of await clipboard.read()) for (const type of ['text/plain', 'text/html']) if (item.types.includes(type)) {
         const blob = await item.getType(type)
         if (blob.size > MAX_CLIPBOARD_BYTES * (type === 'text/html' ? 6 : 1)) throw new Error('剪贴板内容超过大小上限。')
         result[type] = await blob.text()
       }
-      return parseExternalClipboard(result, { document: doc })
+      return parseExternalClipboard(result, { document: doc, plainText })
     },
     async write(value) {
       writes++

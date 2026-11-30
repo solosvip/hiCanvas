@@ -22,7 +22,7 @@ export function show(node) {
   const inner = (node.content || []).map(show).join(' ')
   if (node.type === 'doc') return inner
   const { start, level, dir } = node.attrs || {}
-  return `${names[node.type] || (node.type === 'heading' ? `h${level}` : node.type)}${start > 1 ? start : ''}${dir && dir !== 'auto' ? `[${dir}]` : ''}(${inner})`
+  return `${names[node.type] || (node.type === 'heading' ? `h${level}` : node.type)}${start === undefined || start === 1 ? '' : start}${dir && dir !== 'auto' ? `[${dir}]` : ''}(${inner})`
 }
 
 const list = doc(ul(li(p(t('one'))), li(p(t('two'))), li(p(t('three')))))
@@ -92,7 +92,7 @@ export const pasteCases = [
   ['块与换行', { 'text/html': '<div>one</div><div>two<br>three</div><div><br></div><div>four</div>' }, 'p("XYone") p("two" br() "three") p("four")'],
   ['表格取文字', { 'text/html': '<table><tr><td>a</td><td>b</td></tr><tr><td>c</td><td>d</td></tr></table>' }, 'p("XYabcd")'],
   ['图片、脚本、样式不进来', { 'text/html': '<p>x<img src="https://example.invalid/i.png" alt="alt">y</p><script>window.__pwned=1</script><style>p{color:red}</style>' }, 'p("XYxy")'],
-  ['危险链接去掉，其余保留', { 'text/html': '<a href="javascript:alert(1)">j</a> <a href="data:text/html,x">d</a> <a href="mailto:a@example.invalid">m</a> <a href="/rel">r</a> <a href="file:///etc/x">f</a> <a href="tel:123">t</a> <a href="http://example.invalid/h" target="_self" rel="x" class="c">h</a>' }, 'p("XYj d " "m":L(mailto:a@example.invalid) " " "r":L(/rel) " f " "t":L(tel:123) " " "h":L(http://example.invalid/h))'],
+  ['危险链接去掉，其余保留', { 'text/html': '<a href="javascript:alert(1)">j</a> <a href="data:text/html,x">d</a> <a href="mailto:a@example.invalid">m</a> <a href="/rel">r</a> <a href="file:///etc/x">f</a> <a href="tel:123">t</a> <a href="http://example.invalid/h" target="_self" rel="x" class="c">h</a>' }, 'p("XYj d " "m":L(mailto:a@example.invalid) " r f " "t":L(tel:123) " " "h":L(http://example.invalid/h))'],
   ['写明的方向保留', { 'text/html': '<p dir="rtl">abc</p><p dir="ltr">שלום</p>' }, 'p("XYabc") p[ltr]("שלום")'],
   ['高亮不带颜色', { 'text/html': '<p><mark style="background-color:#ff0000" data-color="#ff0000">c</mark></p>' }, 'p("XY" "c":H)'],
   ['任务列表取文字', { 'text/html': '<ul data-type="taskList"><li data-type="taskItem" data-checked="true">x</li></ul>' }, 'p("XYx")'],
