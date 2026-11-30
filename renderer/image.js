@@ -1,12 +1,14 @@
 import { createElement as h, useEffect, useRef, useState } from 'react'
 import { useValue } from '@tldraw/state-react'
+import { MediaPlaceholder } from './media-placeholder.js'
 
-export function StaticFrame({ src, alt, width, height, style }) {
-  const ref = useRef(null)
-  const [failed, setFailed] = useState(null)
+const failedLabel = alt => `图片加载失败${alt ? `：${alt}` : ''}`
+
+export function StaticFrame({ src, alt, width, height, style, onError }) {
+  const ref = useRef(null), report = useRef(onError)
+  report.current = onError
   useEffect(() => {
     const canvas = ref.current, image = canvas.ownerDocument.createElement('img')
-    setFailed(null)
     // Clear immediately on a new source, including while it loads or fails.
     canvas.width = canvas.height = 0
     canvas.dataset.imageStatic = 'loading'
@@ -19,11 +21,10 @@ export function StaticFrame({ src, alt, width, height, style }) {
       canvas.getContext('2d').drawImage(image, 0, 0)
       canvas.dataset.imageStatic = 'ready'
     }
-    image.onerror = () => { setFailed({ src }) }
+    image.onerror = () => report.current?.()
     image.src = src
     return () => { image.onload = image.onerror = null; image.removeAttribute('src') }
   }, [src])
-  if (failed && failed.src === src) return h('div', { role:'img', 'aria-label': `图片加载失败${alt ? `：${alt}` : ''}`, 'data-image-error':'', style:{width,height,color:'var(--color-canvas-ink)',background:'var(--color-placeholder-surface)',...style} }, '图片加载失败')
   return h('canvas', { ref, role: 'img', 'aria-label': alt, 'data-image-static': 'loading', style: { width, height, ...style } })
 }
 
@@ -38,10 +39,13 @@ export function ImageShape({ scene, props }) {
   const width = props.w / (b.x - a.x), height = props.h / (b.y - a.y)
   const reflected = props.flipX || props.flipY
   const style = { ...(crop && { position: 'absolute', left: -a.x * width, top: -a.y * height }), ...(reflected && { transform: `scale(${props.flipX ? -1 : 1},${props.flipY ? -1 : 1})` }) }
-  const source = asset?.props.src, alt = props.altText || ''
+  const source = asset?.props.src, alt = props.altText || '', [failed, setFailed] = useState(null)
+  // Nothing to show: the box is drawn as it is, without the picture's crop or turn.
+  const missing = !source || failed === source
+  if (missing) return h(MediaPlaceholder, { kind: 'image', label: source ? failedLabel(alt) : alt || '图片不可用', w: props.w, h: props.h })
   const image = asset?.props.isAnimated && (reduceMotion || !props.playing)
-    ? h(StaticFrame, { src: source, alt, width, height, style })
-    : h('img', { src: source || undefined, alt, width, height, draggable: false, decoding: 'async', ...((crop || reflected) && { style }) })
+    ? h(StaticFrame, { src: source, alt, width, height, style, onError: () => setFailed(source) })
+    : h('img', { src: source, alt, width, height, draggable: false, decoding: 'async', onError: () => setFailed(source), ...((crop || reflected) && { style }) })
   // The ordinary-image path retains the old element and attributes byte for
   // byte, so enabling crop support does not change its baseline/border pixels.
   // This is document geometry: each radius is half its own viewport axis.

@@ -28,6 +28,12 @@ async function countPixels(result, doc, regions, colour) {
 
 export function installExportProbe({ host, session, interaction, transport, output }) {
   const doc = host.ownerDocument
+  // Points of the picture from points of an object in it, in pixels of the picture:
+  // what a card casts around itself belongs to the picture. From the far corner if negative.
+  const onShape = (result, id, points) => {
+    const shape = session.store.get(id)
+    return points.map(([x, y]) => [(shape.x - result.bounds.x) * result.scale + (x < 0 ? shape.props.w * result.scale + x : x), (shape.y - result.bounds.y) * result.scale + (y < 0 ? shape.props.h * result.scale + y : y)].map(Math.round))
+  }
   const mediaReady = () => session.store.allRecords().filter(record => record.typeName === 'shape' && record.type === 'embed').every(shape => {
     const iframe = [...host.querySelectorAll('iframe[data-embed-content]')].find(node => node.dataset.embedContent === shape.id)
     return iframe && !!getContentChannel(iframe)
@@ -75,11 +81,11 @@ export function installExportProbe({ host, session, interaction, transport, outp
       const sampled = await pixels(rendered, doc, [point])
       insist(sampled[0].join() === '244,218,219,255', '短标题底板遮住了下层对象')
       const card = await render({ ids: ['shape:export-card'] })
-      const element = host.querySelector('[data-bookmark="shape:export-card"]'), box = element.getBoundingClientRect(), regions = []
+      const element = host.querySelector('[data-bookmark="shape:export-card"]'), box = element.getBoundingClientRect(), [[left, top]] = onShape({ ...card, scale: 1 }, 'shape:export-card', [[0, 0]]), regions = []
       for (const [selector, lineHeight, lines] of [['[data-bookmark-title]', 25.6, 2], ['[data-bookmark-description]', 18, 3]]) {
         const rect = element.querySelector(selector).getBoundingClientRect()
         insist(rect.height > lineHeight * (lines - 1), '书签夹具未实际换行')
-        for (let i = 0; i < lines; i++) regions.push([rect.x - box.x, rect.y - box.y + i * lineHeight, rect.width, lineHeight])
+        for (let i = 0; i < lines; i++) regions.push([left + rect.x - box.x, top + rect.y - box.y + i * lineHeight, rect.width, lineHeight])
       }
       const ink = await countPixels(card, doc, regions)
       insist(ink.every(count => count > 30), `书签可见文字行丢失：${ink}`)
@@ -92,21 +98,23 @@ export function installExportProbe({ host, session, interaction, transport, outp
         insist(result.status === 'complete' && result.blockedResources === expected && result.failedResources === 0, '外链素材没有明确替换')
         insist(result.warnings.length === 1 && /占位/.test(result.warnings[0]), '外链素材缺少一条汇总提示')
       }
-      const placeholder = await countPixels(image, doc, [[0, 0, 160, 160]], [159, 168, 178])
-      const icon = await countPixels(card, doc, [[12, 288, 18, 22]], [159, 168, 178])
-      insist(placeholder[0] > 100 && icon[0] > 10, '外链图片或书签图标没有实际占位像素')
+      // A picture that may not be read is the placeholder; on a card it leaves its
+      // place grey, and the icon gives way to the plain one.
+      const placeholder = [...await countPixels(image, doc, [[0, 0, 160, 160]], [237, 240, 242]), ...await countPixels(image, doc, [[70, 70, 20, 20]], [110, 116, 119])]
+      const icon = [...await countPixels(card, doc, [[6, 3, 320, 230]], [241, 241, 241]), ...await countPixels(card, doc, [[18, 292, 18, 18]], [46, 46, 46])]
+      insist(placeholder[0] > 90000 && placeholder[1] > 20 && icon[0] > 200000 && icon[1] > 20, `外链图片或书签图标没有实际占位像素：${placeholder}；${icon}`)
       insist(fixed === JSON.stringify(candidate), '外链占位改写了快照')
       results.push({ case: 'external', placeholder, icon, warnings: [image.warnings, card.warnings], blockedResources: [image.blockedResources, card.blockedResources] })
     } else if (kind === 'network') {
       for (const mounted of [true, false]) {
         const rendered = await render({ ids: ['shape:export-network'], ...(!mounted && { host: null }) })
-        const sampled = await pixels(rendered, doc, [[220, 220]])
+        const sampled = await pixels(rendered, doc, onShape(rendered, 'shape:export-network', [[220, 220]]))
         insist(sampled[0].join() === '32,239,96,255', `内容网络夹具${mounted ? '当前' : '初始'}画面缺少替身像素`)
         results.push({ case: 'content-network', mounted, sampled })
       }
     } else if (kind === 'animation') {
       const entrance = await render({ ids: ['shape:export-entrance'] })
-      const final = await pixels(entrance, doc, [[200, 200]])
+      const final = await pixels(entrance, doc, onShape(entrance, 'shape:export-entrance', [[200, 200]]))
       const iframe = host.querySelector('iframe[data-embed-content="shape:export-film"]'), channel = getContentChannel(iframe)
       insist(channel, '影片通道未挂载')
       let status
@@ -120,14 +128,14 @@ export function installExportProbe({ host, session, interaction, transport, outp
         }
         const beforePlayback = JSON.stringify(status)
         const frame = await render({ ids: ['shape:export-film'] })
-        const moving = await pixels(frame, doc, [[160, 160], [20, 160]])
+        const moving = await pixels(frame, doc, onShape(frame, 'shape:export-film', [[160, 160], [20, 160]]))
         const failures = []
         if (final[0].join() !== '32,239,96,255') failures.push(`入场动画最终状态未输出：${JSON.stringify(final)}`)
         if (moving[0].join() !== '32,239,96,255' || moving[1].join() !== '185,32,48,255') failures.push(`WAAPI非零暂停帧回到初始位置：${JSON.stringify(moving)}`)
         insist(!failures.length, failures.join('；'))
         insist(JSON.stringify(status) === beforePlayback, `输出改变影片当前时刻或播放状态：${beforePlayback} → ${JSON.stringify(status)}`)
         const initial = await render({ ids: ['shape:export-film'], host: null })
-        const initialPixels = await pixels(initial, doc, [[160, 160], [20, 160]])
+        const initialPixels = await pixels(initial, doc, onShape(initial, 'shape:export-film', [[160, 160], [20, 160]]))
         insist(initialPixels[0].join() === '185,32,48,255' && initialPixels[1].join() === '32,239,96,255', `未挂载影片未取第0帧：${JSON.stringify(initialPixels)}`)
         insist(JSON.stringify(status) === beforePlayback, '临时初始影片改变了已挂载影片状态')
         results.push({ case: 'animation', final, moving, initialPixels, playback: status })
@@ -145,7 +153,7 @@ export function installExportProbe({ host, session, interaction, transport, outp
           } finally { canvas.width = canvas.height = 0 }
         }
         const rendered = await render({ ids: [`shape:export-${id}`] })
-        const sampled = await pixels(rendered, doc, [[20, 100], [rendered.width - 20, rendered.height - 20], [160, 100]])
+        const sampled = await pixels(rendered, doc, onShape(rendered, `shape:export-${id}`, [[20, 100], [-20, -20], [160, 100]]))
         if (id === 'web' || id === 'slide') insist(sampled[0].join() === '28,72,112,255' && sampled[1].join() === '239,56,0,255', '网页/幻灯片是占位或错误画面')
         if (id === 'film') insist(sampled[1].join() === '185,32,48,255', '影片画面未输出')
         if (id === 'image') insist(sampled[2].join() === '255,0,0,255', '非对称裁剪与翻转顺序不符')

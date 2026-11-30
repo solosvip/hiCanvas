@@ -13,10 +13,12 @@ export function formatLayers(run, line, font, { underline = true, strike = true 
   const kerning = run.hebrew && { fontKerning: 'none' }
   const own = { ...canvasFontStyle(font, run.weight, run.style), ...kerning, ...(lines && { textDecorationLine: lines }) }
   const code = run.code && { ...canvasFontStyle('mono', run.weight, run.style), ...kerning }, linked = run.link !== undefined
+  // Marked words lie on a colour of their own, without an outline (text-outline.js).
+  const unlined = run.highlight && { textShadow: 'none' }
   return [
     ...(linked ? [{ link: true, style: { ...canvasFontStyle(font, line.weight), ...(underline && { textDecorationLine: 'underline' }) } }] : []),
-    ...(!code || lines ? [{ style: own }] : []),
-    ...(code ? [{ style: code }] : []),
+    ...(!code || lines ? [{ style: { ...own, ...(!code && unlined) } }] : []),
+    ...(code ? [{ style: { ...code, ...unlined } }] : []),
   ]
 }
 

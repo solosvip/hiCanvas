@@ -44,7 +44,9 @@ export async function runTitleFrames({ hidden = false, frames = 120, prepared = 
   const changes = new Set(), observer = new MutationObserver(records => records.forEach(record => {
     const element = record.target.nodeType === Node.ELEMENT_NODE ? record.target : record.target.parentElement
     if (element.matches('[data-frame-title]') && record.attributeName === 'style') titleWidthWrites++
-    if (!element.closest('[data-frame-title-root]') && !element.matches('[data-renderer-world], [data-canvas-overlays]')) changes.add(element.closest('[data-shape-id]')?.dataset.shapeId || element.tagName)
+    // A frame's line is one screen pixel at any zoom; it follows by its style alone.
+    const line = record.type === 'attributes' && record.attributeName === 'style' && element.matches('[data-frame-line]')
+    if (!line && !element.closest('[data-frame-title-root]') && !element.matches('[data-renderer-world], [data-canvas-overlays]')) changes.add(element.closest('[data-shape-id]')?.dataset.shapeId || element.tagName)
   }))
   observer.observe(workload.host, { attributes: true, childList: true, characterData: true, subtree: true })
   const times = []

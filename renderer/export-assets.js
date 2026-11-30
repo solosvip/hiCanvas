@@ -1,8 +1,6 @@
 import { canvasFontFaces } from './fonts/manifest.js'
 import { richTextRuns } from './text-runs.js'
 import { CANVAS_EXPORT_LIMITS, exportSize } from './export-bounds.js'
-import { colorPaint } from './palette.js'
-import { canvasBackgrounds } from './text-tokens.js'
 
 // Check container-declared dimensions before handing bytes to an image decoder.
 // This bounds normal source bitmaps, not the codec's private working memory.
@@ -75,10 +73,6 @@ export const toDataUrl = (bytes, type) => {
   let binary = ''
   for (let i = 0; i < bytes.length; i += 32768) binary += String.fromCharCode(...bytes.subarray(i, i + 32768))
   return `data:${type};base64,${btoa(binary)}`
-}
-export function exportImagePlaceholder(theme) {
-  const ink = colorPaint({ color: 'grey' }, theme).stroke
-  return 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><path fill="${canvasBackgrounds[theme]}" stroke="${ink}" d="M1 1H63V63H1Z"/><path fill="none" stroke="${ink}" stroke-width="3" d="M12 48L26 32L36 42L46 26L56 48ZM12 12L52 52"/><circle cx="22" cy="20" r="5" fill="${ink}"/></svg>`)
 }
 
 function localAsset(value, origin) {

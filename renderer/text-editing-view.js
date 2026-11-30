@@ -6,6 +6,7 @@ import { listDigit } from './text.js'
 import { colorPaint, framePaint, noteLabelPaint } from './palette.js'
 import { measureFrameTitle } from './frame-title-measure.js'
 import { createTextToolbar } from './text-toolbar.js'
+import { textOutline } from './text-outline.js'
 
 function textPaint({ type, props }, theme) {
   if (type === 'frame') return framePaint(theme).title
@@ -18,6 +19,8 @@ function textPaint({ type, props }, theme) {
 export function createTextEditingView(element, store, callbacks = {}, theme = 'light') {
   const doc = element.ownerDocument
   let current = null, connections = null
+  // As on the board: notes and frame titles have none.
+  const outline = (shape, zoom) => ['text', 'geo', 'arrow'].includes(shape.type) ? textOutline(theme, zoom) : 'none'
   const toolbar = createTextToolbar(element, { openLink: callbacks.onOpenLink, onInputContext: callbacks.onInputContext })
   const stop = store.addHistoryInterceptor(({ changes }) => {
     connections?.applyChanges(changes)
@@ -105,7 +108,7 @@ export function createTextEditingView(element, store, callbacks = {}, theme = 'l
       fontSize: `${layout.size}px`, lineHeight: `${layout.lineHeight}px`,
       textAlign: layout.align?.includes('middle') ? 'center' : layout.align?.startsWith('end') ? 'end' : 'start',
       justifyContent: layout.align?.includes('middle') ? 'center' : layout.align?.startsWith('end') ? 'flex-end' : 'flex-start',
-      color: textPaint(shape, theme),
+      color: textPaint(shape, theme), textShadow: outline(shape, camera.z),
     })
     for (const [name, weight, italic] of [['bold', 700, 'normal'], ['italic', 400, 'italic'], ['bold-italic', 700, 'italic']]) view.node.style.setProperty(`--canvas-text-${name}-axes`, canvasFontStyle(layout.font, weight, italic).fontVariationSettings)
     view.node.style.setProperty('--canvas-text-code-family', canvasFontFamily('mono'))
@@ -117,6 +120,9 @@ export function createTextEditingView(element, store, callbacks = {}, theme = 'l
     if (view.editor) toolbar.refresh()
   }
   // Only the ink changes; the document, its selection and focus stay.
-  function setTheme(value) { theme = value; if (current?.shape) current.node.style.color = textPaint(current.shape, theme) }
+  function setTheme(value) {
+    theme = value
+    if (current?.shape) Object.assign(current.node.style, { color: textPaint(current.shape, theme), textShadow: outline(current.shape, current.camera.z) })
+  }
   return { update, setTheme, dispose() { stop(); close(); toolbar.dispose() } }
 }

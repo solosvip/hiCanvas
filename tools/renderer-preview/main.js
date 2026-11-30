@@ -31,6 +31,7 @@ import { createEraserFixture } from './eraser-fixture.js'
 import { createLaserFixture } from './laser-fixture.js'
 import { createFocusFixture } from './focus-fixture.js'
 import { createThemeFixture } from './theme-fixture.js'
+import { createDetailsFixture } from './details-fixture.js'
 import { attachActionsUi } from './actions-ui.js'
 import { memoryTransport, previewTransport } from './transport.js'
 import { createExportFixture } from './export-fixture.js'
@@ -116,6 +117,7 @@ try {
   else if (gallery === 'note-editing') metadata = createNoteEditingFixture()
   else if (gallery === 'snapping') metadata = createSnappingFixture(params.get('snapCase'))
   else if (gallery === 'theme') metadata = createThemeFixture()
+  else if (gallery === 'details') metadata = createDetailsFixture(params.get('detailsCase') || 'frames')
   else if (gallery === 'text-format') metadata = createTextFormatFixture(params.get('commands'))
   else if (['text-editing', 'text-formatted'].includes(gallery)) metadata = createTextEditingFixture(gallery === 'text-formatted')
   else if (gallery === 'selection-semantics') metadata = createSelectionGallery()

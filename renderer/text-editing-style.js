@@ -55,7 +55,7 @@ ${editor} strong { font-weight: 700; font-variation-settings: var(--canvas-text-
 ${editor} em { font-variation-settings: var(--canvas-text-italic-axes); }
 ${editor} strong em, ${editor} em strong, ${headings.map(level => `${editor} h${level} em`).join(', ')} { font-variation-settings: var(--canvas-text-bold-italic-axes); }
 ${editor} code { font-family: var(--canvas-text-code-family); font-size: inherit; font-variation-settings: normal; line-height: 0; }
-${editor} mark { color: inherit; background: var(--color-text-highlight) !important; border-radius: var(--radius-text-highlight); }
+${editor} mark { color: inherit; text-shadow: none; background: var(--color-text-highlight) !important; border-radius: var(--radius-text-highlight); }
 ${editor} a { color: var(--color-text-link); text-decoration: underline; }
 [data-shape-editing-text] > [data-shape-text],
 [data-shape-editing-text] > [data-frame-title-root],

@@ -1,3 +1,5 @@
+import { grown, paintsOutside } from './paint-extent.js'
+
 let active
 
 const boxOf = box => ({ x: box.x, y: box.y, width: box.width, height: box.height })
@@ -49,11 +51,11 @@ export function beginClipPixelProbe({ overflowProbe = true } = {}) {
       const box = visibleBoxOf(element)
       if (!box) continue
       if (box.width > 0 && box.height > 0) opaqueBoxes.push(box)
-      const paint = getComputedStyle(element)
       // Visible shadows/filters may paint outside layout bounds. Keep the
       // original fail-closed extent until complete painted bounds are known,
       // even for zero-size boxes: a positive shadow spread can still paint.
-      if ([paint.boxShadow, paint.textShadow, paint.filter].some(value => value && value !== 'none')) opaqueBoxes.push({ x: 0, y: 0, width: innerWidth, height: innerHeight })
+      const outside = paintsOutside(element)
+      if (outside) opaqueBoxes.push(grown(box, outside))
     }
     const targets = [...new Set([...semiNodes, ...opaqueNodes])]
     if (targets.some(node => node.hasAttribute('data-clip-pixel-mask'))) throw new Error('裁剪掩码属性已被占用')

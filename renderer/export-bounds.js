@@ -2,6 +2,7 @@ import { getShapeBounds, getShapeContour, shapeToPagePoint, getHandDrawnContour,
 import { strokeWidth } from './geo-metrics.js'
 import { geoLabelLayout } from './geo-label.js'
 import { boxPolygon, clipPolygon } from './polygon-clip.js'
+import { cardShadowBoxes, pageRotation } from './card-shadow.js'
 
 export const CANVAS_EXPORT_LIMITS = Object.freeze({ edge: 8192, pixels: 16_000_000, bytes: 64_000_000, timeout: 30_000 })
 const union = boxes => {
@@ -22,6 +23,10 @@ function inkBox(shape, context) {
     result = { x: ink.x - margin, y: ink.y - margin, w: ink.w + margin * 2, h: ink.h + margin * 2 }
     const label = geoLabelLayout(shape.props)
     if (label.lines.some(line => line.text.trim())) result = union([result, label])
+  } else if (shape.type === 'text') {
+    // Letters may touch the box, and their outline lies around them.
+    const margin = shape.props.scale || 1
+    result = { x: box.x - margin, y: box.y - margin, w: box.w + margin * 2, h: box.h + margin * 2 }
   } else if (['line', 'arrow'].includes(shape.type)) {
     const margin = getConnectionGeometry(shape, context).width / 2
     result = { x: box.x - margin, y: box.y - margin, w: box.w + margin * 2, h: box.h + margin * 2 }
@@ -32,6 +37,8 @@ function inkBox(shape, context) {
     // Reserve paper decoration clearance outside the note's content box.
     const scale = shape.props.scale || 1
     result = { x: -4 * scale, y: -4 * scale, w: box.w + 8 * scale, h: box.h + 12 * scale }
+  } else if (['bookmark', 'embed'].includes(shape.type)) {
+    result = union([box, ...cardShadowBoxes(shape.props, pageRotation(id => context.store[id], shape))])
   }
   return result
 }

@@ -496,6 +496,8 @@ GitHub Gist（#220）只接受 `https://gist.github.com/<十六进制ID>` 或 `/
 
 深浅两套画面（#144）：编辑层 `createCanvasInteraction({ theme: { preference, system } })` 收主题偏好（`light`、`dark`、`system`）和电脑当前的深浅，`interaction.setTheme({ preference?, system? })` 更新，`state.theme` 是正在用的那一套；宿主负责监听系统深浅、把 `state.theme` 交给 `renderer.setTheme` 和小地图的 `setTheme`，以及把偏好存在画板以外。Mod+/ 由编辑层处理。`renderCanvasExport` 的 `theme` 默认浅色，`background: 'board'` 是这套主题的画板底色。预览用 `?theme=light|dark|system`（默认浅色，不看电脑设置），图鉴 `?gallery=theme`；登记端口后运行 `HICANVAS_THEME_PORT=43386 node tools/renderer-preview/theme-check.mjs`，结果和截图在 `.scratch/theme-smoke/`。
 
+画面细节（#269）：画框边线、文字描边、书签和嵌入的投影、缺图占位在画面、SVG、PNG 三处相同。合成图鉴为 `/?gallery=details&detailsCase=frames|text|cards|media|many`。登记专用端口并设置已有 `HICANVAS_TEST_ELECTRON` 后，运行 `HICANVAS_DETAILS_PORT=43394 node tools/renderer-preview/details-check.mjs`，两套主题逐像素比三处，证据在 `.scratch/details-smoke/`。PNG 由 SVG 按原大解码、画到大画布上得到：让 SVG 自己放大，Chromium 会丢掉不同格式之间的字距。
+
 打印（#212）也在这个合成预览：按 Mod+P（没有菜单项）打印选中的对象，没选就打印整页。画面是 #210 的同一份 SVG，始终浅色透明底、垫白纸，下载的背景开关不影响它；范围是对象外框四周加 32，只有一张图片或一个框时不加，框裁掉的部分不算；声明尺寸超过输出上限时自动缩小。宿主传可选端口 `print(result,{signal})`，去向 `destination:'print'` 只接受 SVG，和下载、复制共用忙碌与取消；没有端口时动作不可用。
 
 浏览器端口是 `tools/renderer-preview/print-host.js` 的 `createBrowserPrint({document,timeout,invoke})`：把 SVG 放进一个不能运行脚本、不联网的隐藏页，四周 10 毫米、等比放大或缩小到一页居中，再调用系统打印；`invoke(frame)` 可替换。系统通知打印结束就清掉隐藏页，没通知的由下一次打印或 `dispose()` 清。浏览器不会告知纸有没有打出来，交给系统就算完成。

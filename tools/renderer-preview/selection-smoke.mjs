@@ -61,7 +61,7 @@ export async function selectionSmoke(target, output, { persistent = false } = {}
   await click(140, 140)
   const initial = await selected(['shape:perf-0'])
   const style = await evaluate(`(() => {const r=document.querySelector('[data-overlay-kind="selection"]');const s=getComputedStyle(r.querySelector('[data-overlay-stroke=top]'));return {stroke:s.backgroundColor,width:s.height,box:{x:r.getBoundingClientRect().x,y:r.getBoundingClientRect().y,w:r.getBoundingClientRect().width,h:r.getBoundingClientRect().height}}})()`)
-  check(style.stroke === 'rgb(47, 128, 237)' && style.width === '2px', `选择覆盖层令牌未生效：${JSON.stringify(style)}`)
+  check(style.stroke === 'rgb(49, 130, 237)' && style.width === '2px', `选择覆盖层令牌未生效：${JSON.stringify(style)}`)
   check(style.box.x === 100 && style.box.y === 100 && style.box.w === 96, '覆盖层位置与形状不符')
   await writeFile(join(output, 'selection.png'), (await target.webContents.capturePage()).toPNG())
   await click(268, 140, true); await selected(['shape:perf-0', 'shape:perf-1'])

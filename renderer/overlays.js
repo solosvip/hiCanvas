@@ -62,19 +62,19 @@ export function CanvasOverlays({ camera, overlays, reduceMotion }) {
         style: { ...itemStyle, width: item.bounds.w, height: item.bounds.h, transform: `translate3d(${item.bounds.x}px,${item.bounds.y}px,0) rotate(${item.rotation || 0}rad)`, backgroundColor: brush ? 'var(--color-overlay-brush-fill)' : undefined } },
         item.kind === 'crop' && h(CropSource, { image: item.image, reduceMotion: still }),
         item.kind === 'crop' && (item.handles || []).filter(handle => handle.kind === 'resize' && !handle.corner).map(handle => h('div', { key: `crop-edge:${handle.id}`, 'data-crop-handle': handle.id, style: { ...itemStyle,
-          width: `var(--spacing-overlay-handle-${['top', 'bottom'].includes(handle.id) ? 'size' : 'stroke'})`, height: `var(--spacing-overlay-handle-${['top', 'bottom'].includes(handle.id) ? 'stroke' : 'size'})`, backgroundColor: 'var(--color-primary)',
+          width: `var(--spacing-overlay-handle-${['top', 'bottom'].includes(handle.id) ? 'size' : 'stroke'})`, height: `var(--spacing-overlay-handle-${['top', 'bottom'].includes(handle.id) ? 'stroke' : 'size'})`, backgroundColor: 'var(--color-overlay-selection)',
           transform: `translate3d(${handle.x}px,${handle.y}px,0) scale(${1 / view.z}) translate(-50%,-50%)` } })),
         ['top', 'bottom', 'left', 'right'].map(edge => {
           const horizontal = edge === 'top' || edge === 'bottom'
           return h('div', { key: edge, 'data-overlay-stroke': edge, style: { ...itemStyle,
             left: edge === 'right' ? '100%' : 'var(--spacing-none)', top: edge === 'bottom' ? '100%' : 'var(--spacing-none)',
             width: horizontal ? '100%' : stroke, height: horizontal ? stroke : '100%',
-            backgroundColor: brush ? 'var(--color-overlay-brush-stroke)' : 'var(--color-primary)',
+            backgroundColor: brush ? 'var(--color-overlay-brush-stroke)' : 'var(--color-overlay-selection)',
             transform: horizontal ? `scaleY(${1 / view.z}) translateY(-50%)` : `scaleX(${1 / view.z}) translateX(-50%)` } })
         }),
         (item.handles || []).filter(handle => handle.kind === 'resize' && handle.corner).map(handle => h('div', { key: `handle:${handle.id}`, 'data-selection-handle': handle.id, style: {
           ...itemStyle, width: 'var(--spacing-overlay-handle-size)', height: 'var(--spacing-overlay-handle-size)',
-          boxSizing: 'border-box', border: 'var(--spacing-overlay-handle-stroke) solid var(--color-primary)', backgroundColor: 'var(--color-overlay-handle-fill)',
+          boxSizing: 'border-box', border: 'var(--spacing-overlay-handle-stroke) solid var(--color-overlay-selection)', backgroundColor: 'var(--color-overlay-handle-fill)',
           transform: `translate3d(${handle.x}px,${handle.y}px,0) scale(${1 / view.z}) translate(-50%,-50%)` } })))
     }))
 }

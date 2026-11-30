@@ -1,0 +1,195 @@
+import { writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { setTimeout as delay } from 'node:timers/promises'
+import { detailsPicture, detailsReadings } from './details-fixture.js'
+import { outlineRest } from '../../renderer/text-outline.js'
+import { themeBoard, themeFrame, themeReadings } from './theme-readings.js'
+
+const rgb = hex => [0, 2, 4].map(i => Number.parseInt(hex.replace('#', '').slice(i, i + 2), 16))
+const apart = (a, b) => Math.max(...a.map((value, i) => Math.abs(value - b[i])))
+const VIEW = { width: 1280, height: 800 }
+
+// Pixels of the window, of real exports and of the legacy board, side by side.
+export async function detailsSmoke(target, output) {
+  const { nativeImage } = await import('electron')
+  const contents = target.webContents, evaluate = code => contents.executeJavaScript(code), shots = [], results = { lines: 0, outlines: 0, readings: 0, compared: [], manyMs: 0 }
+  const flush = () => evaluate('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))')
+  const state = () => evaluate('window.__HICANVAS_RENDERER_PREVIEW__?.getState()')
+  const check = (value, message) => { if (!value) throw new Error(message) }
+  const equal = (actual, expected, message) => check(JSON.stringify(actual) === JSON.stringify(expected), `${message}：应为 ${JSON.stringify(expected)}，实为 ${JSON.stringify(actual)}`)
+  const near = (actual, hex, message, tolerance = 1) => { results.readings++; check(apart(actual, rgb(hex)) <= tolerance, `${message}：应为 ${rgb(hex)}，实为 ${actual}`) }
+  const metrics = scale => contents.debugger.sendCommand('Emulation.setDeviceMetricsOverride', { ...VIEW, deviceScaleFactor: scale, mobile: false })
+  // The compositor's screenshot holds the pixels themselves, at any density.
+  async function capture(name, scale = 2) {
+    await flush(); await delay(150)
+    const { data } = await contents.debugger.sendCommand('Page.captureScreenshot', { format: 'png' }), png = Buffer.from(data, 'base64')
+    const image = nativeImage.createFromBuffer(png, { scaleFactor: 1 }), bitmap = image.toBitmap(), { width, height } = image.getSize()
+    equal([width, height], [VIEW.width * scale, VIEW.height * scale], '截图大小')
+    if (name) { shots.push(name); await writeFile(join(output, `${name}.png`), png) }
+    return { width, height, bitmap, scale, at: (x, y) => { const i = (y * width + x) * 4; return [bitmap[i + 2], bitmap[i + 1], bitmap[i]] } }
+  }
+  async function load(name, theme) {
+    const url = new URL(contents.getURL()); url.search = `?gallery=details&detailsCase=${name}&theme=${theme}&edgeScrolling=0&reduceMotion=1`
+    await target.loadURL(url.href)
+    for (const end = Date.now() + 15000; ;) { const value = await state(); if (value?.error) throw new Error(value.error); if (value?.ready) break; check(Date.now() < end, `${name} 未就绪`); await delay(20) }
+    await evaluate("document.head.append(Object.assign(document.createElement('style'),{textContent:'body > :not(#canvas):not([data-details-export]){visibility:hidden}'}));document.querySelector('#canvas').focus();void 0")
+    await delay(300)
+  }
+  const camera = async (x, y, z) => { await evaluate(`window.__HICANVAS_RENDERER_PREVIEW__.resetCamera({x:${x},y:${y},z:${z}});void 0`); await flush() }
+  // A picture of the board laid over the page, so that both go through one capture.
+  async function exported(name, theme, format, scale, shown = 2) {
+    const done = await evaluate(`(async()=>{
+      const [{renderCanvasExport},{createDetailsFixture}]=await Promise.all([import('/renderer/index.js'),import('/tools/renderer-preview/details-fixture.js')]),{snapshot}=createDetailsFixture(${JSON.stringify(name)})
+      const ids=Object.values(snapshot.store).filter(r=>r.typeName==='shape'&&r.parentId.startsWith('page:')&&r.id!=='shape:unknown').map(r=>r.id),start=performance.now()
+      const out=await renderCanvasExport(snapshot,{theme:${JSON.stringify(theme)},background:'board',format:${JSON.stringify(format)},scale:${scale},ids,bounds:{x:0,y:0,w:${VIEW.width},h:${VIEW.height}},document,host:document.querySelector('#canvas')}),ms=performance.now()-start
+      document.querySelector('[data-details-export]')?.remove()
+      const image=new Image();image.dataset.detailsExport='';image.src=URL.createObjectURL(new Blob([out.bytes],{type:out.mime}));image.style.cssText='position:fixed;left:0;top:0;width:${VIEW.width}px;height:${VIEW.height}px;z-index:9999';await image.decode();document.body.append(image)
+      return {ms,width:out.width,height:out.height,text:${JSON.stringify(format)}==='svg'?new TextDecoder().decode(out.bytes):''}})()`)
+    if (format === 'png') equal([done.width, done.height], [VIEW.width * scale, VIEW.height * scale], '导出大小')
+    await metrics(shown); const image = await capture(`details-${name}-${theme}-${format}${scale}`, shown); await metrics(2)
+    return { ...done, image }
+  }
+  const uncover = () => evaluate("document.querySelector('[data-details-export]')?.remove();void 0")
+  function compare(label, a, b, regions, { max, over = 0, floor = 16 }) {
+    for (const [name, x0, y0, x1, y1] of regions) {
+      let worst = 0, count = 0, where
+      for (let y = y0 * a.scale; y < y1 * a.scale; y++) for (let x = x0 * a.scale; x < x1 * a.scale; x++) { const d = apart(a.at(x, y), b.at(x, y)); if (d > worst) { worst = d; where = [x / a.scale, y / a.scale] } if (d > floor) count++ }
+      results.compared.push([`${label} ${name}`, worst, count])
+      check(worst <= max && count <= over, `${label} ${name}：差得最多 ${worst}（${where}），超过 ${floor} 的有 ${count} 个像素`)
+    }
+  }
+  contents.debugger.attach('1.3')
+  const painting = setInterval(() => contents.invalidate(), 30)
+  try {
+    await contents.debugger.sendCommand('Emulation.setFocusEmulationEnabled', { enabled: true }); await metrics(2)
+    for (const theme of ['light', 'dark']) {
+      const board = rgb(themeBoard[theme]), reading = detailsReadings[theme]
+
+      // A frame's line: outside its edge, one screen pixel at any zoom, also when selected.
+      await load('frames', theme)
+      const fill = rgb(themeFrame[theme].fill), stroke = rgb(themeFrame[theme].stroke)
+      for (const z of [.05, .1, .25, .5, 1, 1.5, 2, 4, 8]) {
+        await camera(400 / z - 200, 300 / z - 160, z)
+        const image = await capture(z === 1 ? `details-frames-${theme}` : null), y = Math.round(600 + Math.min(10, 80 * z) * 2), x = Math.round(800 + Math.min(10, 110 * z) * 2)
+        for (const [side, at] of [['左', d => image.at(800 + d, y)], ['上', d => image.at(x, 600 + d)]]) {
+          const label = `${theme} 缩放 ${z} 画框${side}边线`
+          equal([-4, -3, -2, -1, 0, 1].map(at), [board, board, stroke, stroke, fill, fill], label); results.lines++
+        }
+        if (z > 2) continue
+        const right = 800 + Math.round(440 * z), bottom = 600 + Math.round(320 * z)
+        for (const [side, at] of [['右', d => image.at(right + d, 600 + Math.round(260 * z))], ['下', d => image.at(800 + Math.round(220 * z), bottom + d)]]) if (440 * z % 1 === 0 && 320 * z % 1 === 0) equal([-2, -1, 0, 1, 2, 3].map(at), [fill, fill, stroke, stroke, board, board], `${theme} 缩放 ${z} 画框${side}边线`)
+        // What lies inside is cut at the edge and covers the line nowhere.
+        if (z === 1) equal([-1, 0, 1, 2].map(d => image.at(right + d, 600 + 180)), [rgb(themeReadings(theme).find(row => row.color === 'red').ink), stroke, stroke, board], `${theme} 画框裁切`)
+        // A turned one: as much line along every straight path across its lower edge.
+        if (z === 1) {
+          const [sin, cos] = [Math.sin(Math.PI / 6), Math.cos(Math.PI / 6)]; let amount = 0
+          for (let u = 40; u < 180; u += 2) for (let d = -4; d < 6; d += .1) { const value = image.at(...[820 + u * cos - (160 + d) * sin, 340 + u * sin + (160 + d) * cos].map(v => Math.floor(v * 2))), under = d < .5 ? fill : board; amount += apart(value, under) / apart(stroke, under) * .1 / 70 }
+          check(Math.abs(amount - 1) < .12, `${theme} 转过的画框边线有 ${amount} 像素`)
+        }
+      }
+      await camera(0, 0, 1); await uncover()
+      const page = await capture()
+      for (const [format, scale] of [['svg', 1], ['png', 2]]) compare(`${theme} 画框 ${format}`, page, (await exported('frames', theme, format, scale)).image, [['直', 198, 158, 422, 322], ['斜', 500, 205, 850, 490]], { max: 48, over: 40 })
+      for (const scale of [1, 3]) { const { image } = await exported('frames', theme, 'png', scale, scale); equal([-scale - 1, -scale, -1, 0].map(d => image.at(200 * scale + d, 300 * scale)), [board, stroke, stroke, fill], `${theme} 导出 ${scale} 倍画框边线`) }
+      await uncover()
+
+      // The outline of letters: one unit, two screen pixels past a zoom of 2, none when small.
+      await load('text', theme)
+      const inks = { light: { geo: '#dce1f8', letter: '#1d1d1d' }, dark: { geo: '#262d40', letter: '#f2f2f2' } }[theme]
+      // Along a line through the straight stem of an "l": what lies beside it.
+      const stem = (image, y, x0, x1, ink = inks.letter) => {
+        const row = Array.from({ length: x1 - x0 }, (_, i) => image.at(x0 + i, y)), dark = row.map((value, i) => apart(value, rgb(ink)) < 24 ? i : -1).filter(i => i >= 0)
+        check(dark.length > 1, `${theme} 没有找到字：${y}`)
+        const run = (from, step) => { let count = 0; for (let i = from + step; i >= 0 && i < row.length; i += step) { if (apart(row[i], board) <= 3) count++; else if (count) break; else if (Math.abs(i - from) > 2) break } return count }
+        return [run(dark[0], -1), run(dark.at(-1), 1)]
+      }
+      for (const z of [.3, .34, .36, .5, 1, 1.5, 2, 3, 4, 8]) {
+        await camera(400 / z - 250, 300 / z - 180, z); await delay(outlineRest)
+        const image = await capture(z === 1 ? `details-text-${theme}` : null), seen = stem(image, 600 + Math.round(-2 * z), 800 - Math.round(60 * z), 800 + Math.round(60 * z)), expected = z < .35 ? 0 : 2 * Math.min(z, 2)
+        check(seen.every(count => Math.abs(count - expected) <= (z < .35 ? 0 : 1)), `${theme} 缩放 ${z} 描边 ${seen}，应为 ${expected}`); results.outlines++
+      }
+      // While the zoom goes on the labels are left alone, and they follow once it has
+      // rested, though the board is moved on.
+      const follow = await evaluate(`(async()=>{
+        const preview=window.__HICANVAS_RENDERER_PREVIEW__,rule=[...document.querySelectorAll('style')].find(s=>s.textContent.startsWith('[data-text-outline=')),frame=()=>new Promise(requestAnimationFrame)
+        preview.resetCamera({x:0,y:0,z:3});await new Promise(r=>setTimeout(r,${outlineRest * 2}))
+        const before=rule.textContent;let held=0;for(let i=0;i<20;i++){preview.resetCamera({x:0,y:0,z:3+i/10});await frame();if(rule.textContent===before)held++}
+        const start=performance.now();let x=0;while(rule.textContent===before&&performance.now()-start<3000){preview.resetCamera({x:x++,y:0,z:4.9});await frame()}
+        return {held,waited:Math.round(performance.now()-start),unit:rule.textContent.match(/--canvas-text-outline: ([^;]+);/)[1]}})()`)
+      check(follow.held === 20 && follow.waited >= outlineRest - 30 && follow.waited < 1000 && follow.unit === `${2 / 4.9}px`, `${theme} 缩放停下才改描边：${JSON.stringify(follow)}`); results.rested = follow.waited
+      await camera(0, 0, 1); await delay(outlineRest)
+      const text = await capture(), regions = [['几何', 98, 98, 402, 262], ['正文', 455, 95, 545, 190], ['放大的正文', 555, 95, 660, 200], ['箭头', 95, 310, 405, 350], ['格式', 722, 62, 1078, 378], ['从右往左', 722, 422, 1078, 618], ['手写与等宽', 102, 422, 398, 618], ['带格式的箭头标签', 95, 680, 1005, 740]]
+      for (const [format, scale] of [['svg', 1], ['png', 2]]) compare(`${theme} 文字 ${format}`, text, (await exported('text', theme, format, scale)).image, regions, { max: 110, over: 800 })
+      const plain = await exported('text', theme, 'svg', 1); check(!/text-shadow:(?! *none)/.test(plain.text), '导出不靠文字投影')
+      // Whatever the size of the picture, its outline is one unit wide.
+      for (const scale of [3]) { const { image } = await exported('text', theme, 'png', scale, scale), seen = stem(image, 178 * scale, 190 * scale, 310 * scale); check(seen.every(count => Math.abs(count - scale) <= 1) && seen.every(Boolean), `${theme} 导出 ${scale} 倍描边 ${seen}`); results.outlines++ }
+      await uncover()
+      // Notes have none, and text being edited has the same as text at rest.
+      equal(await evaluate("[...document.querySelectorAll('[data-shape-id=\"shape:note\"] *')].every(n=>getComputedStyle(n).textShadow==='none')"), true, `${theme} 便签没有描边`)
+      const rest = await evaluate("getComputedStyle(document.querySelector('[data-shape-id=\"shape:geo\"] [data-shape-text]')).textShadow")
+      for (const z of [.3, 1, 4]) {
+        await camera(400 / z - 250, 300 / z - 180, z)
+        for (const type of ['mouseMove', 'mouseDown', 'mouseUp', 'mouseDown', 'mouseUp']) { contents.sendInputEvent({ type, x: 400, y: 300, button: 'left', clickCount: 1 }); await flush() }
+        for (const end = Date.now() + 5000; !(await state()).textEditing; await delay(20)) check(Date.now() < end, '没有进入编辑')
+        await flush(); await delay(100 + outlineRest)
+        const [edited, shape] = await evaluate("[getComputedStyle(document.querySelector('[data-canvas-text-editor] .tiptap p')).textShadow,getComputedStyle(document.querySelector('[data-shape-id=\"shape:text\"] [data-shape-text]')).textShadow]")
+        equal(edited, shape, `${theme} 缩放 ${z} 编辑中的描边`); check(z === 1 ? edited === rest && rest.split('rgb').length === 7 : z < 1 ? edited === 'none' : edited.includes('0.5px'), `${theme} 缩放 ${z} 描边 ${edited}`)
+        for (const type of ['keyDown', 'keyUp']) contents.sendInputEvent({ type, keyCode: 'Escape' })
+        for (const end = Date.now() + 5000; (await state()).textEditing; await delay(20)) check(Date.now() < end, `缩放 ${z} 没有退出编辑`)
+      }
+
+      // Cards, flat places first, then the shadow around them half a unit at a time.
+      await load('cards', theme)
+      const cards = await capture(`details-cards-${theme}`), at = (x, y) => cards.at(Math.round(x * 2), Math.round(y * 2))
+      for (const [name, x, y, color] of [['图', 200, 120, detailsPicture], ['边', 60, 250, reading.card.border], ['文字区', 352, 366, reading.card.copy], ['灰区', 900, 150, reading.card.blank], ['灰区下', 745, 372, reading.card.copy]]) near(at(x, y), color, `${theme} 书签${name}`)
+      // One line between the gray area and the words, none above words alone.
+      const column = (x, from, to) => Array.from({ length: (to - from) * 2 }, (_, i) => cards.at(x * 2, from * 2 + i))
+      check(column(900, 200, 375).some(value => apart(value, rgb(reading.card.blankDivider)) <= 4), `${theme} 书签分隔线`)
+      await metrics(4)
+      const large = await capture(null, 4), profile = (text, read, label) => text.split(' ').forEach((hex, i) => { const pair = [read(2 * i), read(2 * i + 1)]; near(pair[0].map((value, channel) => Math.round((value + pair[1][channel]) / 2)), hex, `${theme} ${label}投影 ${i / 2}`, 4) })
+      profile(reading.shadow.below, d => large.at(2200, 161 * 4 + d), '书签下'); profile(reading.shadow.above, d => large.at(2200, 239 - d), '书签上'); profile(reading.shadow.left, d => large.at(1599 - d, 440), '书签左')
+      // A turned card: its shadow still falls straight down on the screen.
+      profile(reading.shadow.below.split(' ').slice(0, 10).join(' '), d => large.at(1170 * 4, 590 * 4 + d), '转过的书签下')
+      await metrics(2)
+      const cardRegions = [['带图', 50, 50, 370, 395], ['没图', 390, 50, 710, 175], ['没资料', 730, 50, 1050, 395], ['只有地址', 390, 210, 710, 285], ['只有图', 50, 420, 370, 760], ['多种文字', 390, 420, 710, 760], ['一行', 730, 420, 1050, 490], ['窄', 730, 510, 870, 735], ['矮', 890, 510, 1030, 605], ['转过', 1080, 420, 1260, 605]]
+      for (const [format, scale] of [['svg', 1], ['png', 2]]) compare(`${theme} 书签 ${format}`, cards, (await exported('cards', theme, format, scale)).image, cardRegions, { max: 120, over: 260 })
+      await uncover()
+
+      // What stands for a missing picture or video, and the shadow of embedded pages.
+      await load('media', theme)
+      const media = await capture(`details-media-${theme}`), seen = (x, y) => media.at(Math.round(x * 2), Math.round(y * 2))
+      for (const [name, x, y, w, height] of [['图', 60, 60, 220, 160], ['小图', 320, 60, 10, 10], ['影片', 260, 260, 160, 120], ['小影片', 460, 260, 10, 10], ['翻过的图', 720, 260, 160, 120]]) {
+        near(seen(x + 1, y + 1), reading.placeholder.surface, `${theme} ${name}占位底`)
+        for (const [side, px, py] of [['左', x, y + height / 2], ['右', x + w - .5, y + height / 2], ['上', x + w / 2, y], ['下', x + w / 2, y + height - .5]]) near(seen(px, py), reading.placeholder.border, `${theme} ${name}占位${side}边`)
+        near(seen(x - .5, y + height / 2), themeBoard[theme], `${theme} ${name}占位外`)
+        // The icon: 15 units (or what fits) across, in the very middle.
+        const size = Math.min(15, w - 2, height - 2), box = [Infinity, Infinity, -Infinity, -Infinity]
+        for (let py = (y + 1.5) * 2; py < (y + height - 1.5) * 2; py++) for (let px = (x + 1.5) * 2; px < (x + w - 1.5) * 2; px++) if (apart(media.at(px, py), rgb(reading.placeholder.surface)) > 24) { box[0] = Math.min(box[0], px); box[1] = Math.min(box[1], py); box[2] = Math.max(box[2], px + 1); box[3] = Math.max(box[3], py + 1) }
+        const middle = [(box[0] + box[2]) / 4 - x, (box[1] + box[3]) / 4 - y], across = (box[2] - box[0]) / 2
+        check(Math.abs(middle[0] - w / 2) <= .5 && Math.abs(middle[1] - height / 2) <= .5, `${theme} ${name}图标不在正中：${middle}`)
+        check(Math.abs(across - size * 13 / 15) <= 1, `${theme} ${name}图标宽 ${across}`)
+      }
+      // A crop belongs to the picture: what stands for it fills the box.
+      near(seen(62, 262), reading.placeholder.surface, `${theme} 圆形裁切的占位角上`)
+      await metrics(4); const fine = await capture(null, 4)
+      reading.shadow.below.split(' ').forEach((hex, i) => { for (const [label, x, y] of [['没法嵌入的', 120, 520], ['嵌入网页', 340, 540]]) { const pair = [0, 1].map(d => fine.at(x * 4, y * 4 + 2 * i + d)); near(pair[0].map((value, channel) => Math.round((value + pair[1][channel]) / 2)), hex, `${theme} ${label}投影 ${i / 2}`, 4) } })
+      await metrics(2)
+      near(seen(340, 490), detailsPicture, `${theme} 嵌入网页的内容`)
+      for (const [format, scale] of [['svg', 1], ['png', 2]]) compare(`${theme} 占位 ${format}`, media, (await exported('media', theme, format, scale)).image, [['图', 50, 50, 340, 230], ['小图与转过的图', 350, 50, 700, 240], ['第二排', 50, 250, 900, 390], ['嵌入', 240, 430, 440, 560]], { max: 80, over: 120 })
+      await uncover()
+
+      // The selection's own blue, the same in both themes.
+      await load('frames', theme)
+      for (const type of ['mouseMove', 'mouseDown', 'mouseUp']) contents.sendInputEvent({ type, x: 310, y: 160, button: 'left', clickCount: 1 })
+      for (const end = Date.now() + 5000; (await state()).selectedIds.join() !== 'shape:f'; await delay(20)) check(Date.now() < end, '没有选中画框')
+      equal(await evaluate("(()=>{const read=(s,k)=>getComputedStyle(document.querySelector(s))[k];return [read('[data-overlay-kind=selection] [data-overlay-stroke]','backgroundColor'),read('[data-selection-handle]','borderTopColor')]})()"), ['rgb(49, 130, 237)', 'rgb(49, 130, 237)'], `${theme} 选框蓝`)
+    }
+    // A board full of cards with pictures is exported in one go.
+    await load('many', 'light')
+    const many = await capture('details-many'), done = await exported('many', 'light', 'png', 2); results.manyMs = Math.round(done.ms)
+    check(done.ms < 10000, `四十张书签导出用了 ${Math.round(done.ms)} 毫秒`)
+    compare('四十张书签', many, done.image, [['全部', 10, 10, 1270, 790]], { max: 120, over: 2500 })
+    near([0, 1, 2].map(i => many.at(60 * 2, 60 * 2)[i]), detailsPicture, '书签图片')
+    return { ...results, shots }
+  } finally { clearInterval(painting); await contents.debugger.sendCommand('Emulation.clearDeviceMetricsOverride').catch(() => {}); contents.debugger.detach() }
+}

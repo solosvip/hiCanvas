@@ -38,9 +38,9 @@ export async function runImagePlayingProbe() {
     const priorCanvas = await wait(() => host.querySelector('[data-image-static="ready"]'))
     const asset = store.get('asset:image-animation')
     store.put([{...asset,props:{...asset.props,src:'data:image/gif;base64,AA=='}}])
-    await wait(() => host.querySelector('[data-image-error]'))
+    const placeholder = await wait(() => host.querySelector('[data-media-placeholder="image"]'))
     if (priorCanvas.width || priorCanvas.height) throw new Error('换源后遗留上一张图片像素')
-    if (!host.textContent.includes('图片加载失败')) throw new Error('失效动图没有错误提示')
+    if (!placeholder.getAttribute('aria-label').includes('图片加载失败')) throw new Error('失效动图没有错误提示')
     store.put([asset]); await wait(() => host.querySelector('[data-image-static="ready"]'))
     const fractional = executeCanvasCommands(createImageGallery(undefined,true).snapshot,[{type:'crop_image',id:'shape:image-0',operation:'zoom',value:99}]).snapshot
     store.loadStoreSnapshot(fractional)
