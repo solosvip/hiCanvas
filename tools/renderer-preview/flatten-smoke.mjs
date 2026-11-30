@@ -157,10 +157,18 @@ export async function flattenSmoke(window, output, probe) {
     check(await evaluate('window.__HICANVAS_FLATTEN_GUARD__.intact()'), '主框保护失效')
     return read()
   }
-  for (const kind of ['static', 'text', 'media', 'group-all', 'group-sibling', 'frame']) {
+  // #236: image counts are worked out from the fixture coordinates here, not
+  // taken from the plan under test. static/text each have two groups > 128 apart.
+  const counts = { static: 2, text: 2, media: 1, 'group-all': 1, 'group-sibling': 1, frame: 1, 'cross-frame': 2, 'frame-root': 2, 'selected-interleave': 2 }
+  const others = { 'group-sibling': 2, 'cross-frame': 2, 'frame-root': 1 }
+  for (const kind of Object.keys(counts)) {
     console.log(`FLATTEN_STAGE case-${kind}`)
     const before = await load(kind), original = await capture()
-    await key('a', [mod])
+    if (['cross-frame', 'frame-root'].includes(kind)) {
+      const [first, second] = kind === 'cross-frame' ? [[200, 260], [700, 260]] : [[200, 260], [760, 250]]
+      await click(...first); await click(...second, ['shift'])
+      check(JSON.stringify([...(await read()).state.selectedIds].sort()) === JSON.stringify(['shape:flat-a', 'shape:flat-b']), `跨父选区准备错误：${kind}`)
+    } else await key('a', [mod])
     if (kind === 'group-sibling') {
       await key('Enter')
       const group = before.document.store['shape:flat-group'], sibling = before.document.store['shape:flat-sibling']
@@ -174,9 +182,11 @@ export async function flattenSmoke(window, output, probe) {
     console.log('FLATTEN_ACTION ' + JSON.stringify(await evaluate(`(()=>{const p=window.__HICANVAS_FLATTEN_PROBE__.read(),s=window.__HICANVAS_RENDERER_PREVIEW__.getState();return{selected:p.state.selectedIds,phase:p.state.flattenStatus,tool:p.state.toolId,mode:p.state.mode,input:p.state.inputContext,availability:p.availability,commits:p.commits,error:s.lastError,notice:s.lastNotice}})()`)))
     const after = await until(async () => { const value = await read(); if (value.state.lastError) throw new Error(value.state.lastError.message); return !value.submitting && value.state.flattenStatus?.phase === 'idle' && value.commits === before.commits + 1 && value }, `替换${kind}`)
     const shapes = Object.values(after.document.store).filter(r => r.typeName === 'shape')
-    const image = shapes.find(shape => shape.type === 'image' && !before.document.store[shape.id])
-    check(image && after.state.selectedIds.length === 1 && after.state.selectedIds[0] === image.id && shapes.length === (kind === 'group-sibling' ? 3 : 1), '未合成一张选中图片')
-    if (kind === 'group-sibling') for (const id of ['shape:flat-group', 'shape:flat-sibling']) check(JSON.stringify(after.document.store[id]) === JSON.stringify(before.document.store[id]), '组或未选兄弟被改变')
+    const images = shapes.filter(shape => shape.type === 'image' && !before.document.store[shape.id])
+    check(images.length === counts[kind] && JSON.stringify([...after.state.selectedIds].sort()) === JSON.stringify(images.map(shape => shape.id).sort()) && shapes.length === images.length + (others[kind] || 0), `图片张数或选区不符：${kind} ${images.length}`)
+    if (kind === 'cross-frame') check(JSON.stringify(images.map(shape => shape.parentId).sort()) === JSON.stringify(['shape:flat-frame', 'shape:flat-frame2']), '跨框没有各回原框')
+    if (kind === 'frame-root') check(images.map(shape => shape.parentId === 'shape:flat-frame').sort().join() === 'false,true', '框内和根级没有各回原父级')
+    for (const id of { 'group-sibling': ['shape:flat-group', 'shape:flat-sibling'], 'cross-frame': ['shape:flat-frame', 'shape:flat-frame2'], 'frame-root': ['shape:flat-frame'] }[kind] || []) check(JSON.stringify(after.document.store[id]) === JSON.stringify(before.document.store[id]), '组或未选兄弟被改变')
     const final = await capture(), left = nativeImage.createFromBuffer(Buffer.from(original.base64, 'base64')), right = nativeImage.createFromBuffer(Buffer.from(final.base64, 'base64'))
     check(left.getSize().width === right.getSize().width && left.getSize().height === right.getSize().height, '像素画布尺寸变化')
     const a = left.toBitmap(), b = right.toBitmap(); let changed = 0, ink = 0, delta = 0
@@ -192,7 +202,7 @@ export async function flattenSmoke(window, output, probe) {
     await until(() => evaluate('window.__HICANVAS_FLATTEN_PROBE__.mediaReady()'), '撤销后媒体通道')
     await probe.assertGuards()
     await key('z', [mod, 'shift']); await until(async () => snapshot(await read()) === snapshot(after), '一次重做')
-    samples.push({ kind, oneCommit: true, oneUndoRedo: true, changedPixels: changed, sourceInk: ink, normalizedDelta: delta / (ink * 255), image, original: { ...original, base64: undefined }, final: { ...final, base64: undefined } })
+    samples.push({ kind, oneCommit: true, oneUndoRedo: true, changedPixels: changed, sourceInk: ink, normalizedDelta: delta / (ink * 255), images, original: { ...original, base64: undefined }, final: { ...final, base64: undefined } })
     await probe.save('flatten-progress.json', JSON.stringify({ samples, proof: probe.proof, frames: probe.frames }, null, 2))
     await probe.assertGuards()
   }

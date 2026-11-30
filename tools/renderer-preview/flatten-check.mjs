@@ -58,7 +58,7 @@ export async function runFlattenSmoke({ port = Number(process.env.HICANVAS_FLATT
     const report = JSON.parse(await readFile(result, 'utf8'))
     assert.equal(report.sourceHash, source); assert.deepEqual(report.errors, []); assert.deepEqual(report.blocked, [])
     assert.equal(report.samples[0].flatten.proof.length, 17)
-    assert.ok(report.samples[0].flatten.samples.length >= 5)
+    assert.deepEqual(report.samples[0].flatten.samples.map(row => row.kind), ['static', 'text', 'media', 'group-all', 'group-sibling', 'frame', 'cross-frame', 'frame-root', 'selected-interleave'])
     assert.equal(network.filter(row => row.external).length, 0, '合成服务出现外部请求。')
     assert.equal(await fingerprint(), source)
     await writeFile(join(output, 'service-network.json'), JSON.stringify(network, null, 2))

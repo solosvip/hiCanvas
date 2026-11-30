@@ -100,3 +100,53 @@ test('清理失败提示不被原上传错误覆盖，原错误仍可读且忙�
   assert.equal(f.interaction.getFlatten().status, 'ready')
   assert.equal(f.commits.length, 0)
 })
+
+// #236: three shapes far apart flatten into three images through one attempt.
+async function multi(t, { failAt, failStage = 'upload', renderGate } = {}) {
+  const begins = [], uploads = [], renders = [], aborts = []
+  const box = n => ({ x: n * 1000 - 1, y: 29, w: 202, h: 122 })
+  const image = n => ({ src: `/c/11111111-1111-4111-8111-111111111111/assets/synthetic-media-import-part${n}.png`, w: 404, h: 244, mimeType: 'image/png', isAnimated: false })
+  const part = options => Number(options.ids[0].slice(10))
+  const port = { format: 'png',
+    preflight: (_snapshot, options) => ({ status: 'ready', bounds: box(part(options)), width: 404, height: 244, scale: 2 }),
+    render: async (snapshot, options) => {
+      const n = renders.push(options.ids) - 1
+      await renderGate?.(n)
+      if (failStage === 'render' && n === failAt) throw new Error('合成第二张渲染失败')
+      return { status: 'complete', bounds: box(part(options)), width: 404, height: 244, scale: 2, mime: 'image/png', bytes: new Uint8Array([1]) }
+    },
+    begin: options => {
+      begins.push(options.fileCount)
+      return { upload: async result => { const n = uploads.push(result) - 1; if (failStage === 'upload' && n === failAt) throw new Error('合成上传失败'); if (failStage === 'receipt' && n === failAt) return { src: 'https://external.invalid/a.png' }; return image(result.bounds.x === -1 ? 0 : (result.bounds.x + 1) / 1000) }, abort: async () => { aborts.push(true); return { remaining: 0 } } }
+    },
+  }
+  const f = await creationFixture({ commands: [0, 1, 2].map(n => ({ type: 'create_shape', id: `shape:part${n}`, shapeType: 'geo', x: n * 1000 })), flatten: port })
+  f.interaction.select('all'); t.after(() => f.close())
+  return { ...f, begins, uploads, renders, aborts }
+}
+test('#236三张图：一次开始上传（数量3）、逐张渲染上传、全部收齐后一次提交，选中全部新图，一步撤销', async t => {
+  const f = await multi(t), result = await f.interaction.flatten({ type: 'start' })
+  assert.equal(result.status, 'complete'); assert.equal(result.shapeIds.length, 3); assert.equal(result.assetIds.length, 3)
+  assert.deepEqual(f.begins, [3]); assert.equal(f.uploads.length, 3); assert.deepEqual(f.renders, [['shape:part0'], ['shape:part1'], ['shape:part2']])
+  assert.equal(f.commits.length, 1); assert.equal(f.commits[0].commands.length, 1); assert.equal(f.commits[0].commands[0].parts.length, 3)
+  assert.deepEqual(f.aborts, [])
+  assert.deepEqual(f.shapes().map(shape => shape.type), ['image', 'image', 'image'])
+  assert.deepEqual(f.interaction.state.get().selectedIds, result.shapeIds)
+  await f.session.undo(); assert.deepEqual(f.current().store, f.initial.store)
+})
+for (const [failStage, failAt] of [['render', 1], ['upload', 2], ['receipt', 1]]) test(`#236第${failAt + 1}张${failStage}失败：零提交、只清理一次、画板不变`, async t => {
+  const f = await multi(t, { failStage, failAt }), before = structuredClone(f.current())
+  await assert.rejects(f.interaction.flatten({ type: 'start' }), /失败|回执/)
+  assert.equal(f.commits.length, 0); assert.deepEqual(f.aborts, [true]); assert.deepEqual(f.begins, [3])
+  assert.deepEqual(f.current(), before); assert.equal(f.interaction.getFlatten().status, 'ready')
+})
+test('#236渲染第二张期间远端改动目标：整次拒绝，不上传后续、不提交', async t => {
+  let gate
+  const f = await multi(t, { renderGate: async n => { if (n === 1) await gate } })
+  let release; gate = new Promise(resolve => { release = resolve })
+  const pending = f.interaction.flatten({ type: 'start' })
+  while (f.renders.length < 2) await new Promise(resolve => setTimeout(resolve, 1))
+  await f.remote([{ type: 'update', id: 'shape:part2', changes: { x: 2500 } }])
+  release(); await assert.rejects(pending, /变化/)
+  assert.equal(f.commits.length, 0); assert.equal(f.uploads.length, 1); assert.deepEqual(f.aborts, [true])
+})

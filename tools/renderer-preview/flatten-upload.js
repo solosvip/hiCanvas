@@ -8,8 +8,10 @@ export function createFlattenUpload({ metadata, document, host, format }) {
   return Object.freeze({ format,
     preflight: preflightCanvasExport,
     render: (snapshot, options) => renderCanvasExport(snapshot, { ...options, document, host }),
-    begin({ signal }) {
-      const attempt = createMediaUploadAttempt({ metadata, fileCount: 1, signal })
+    // One attempt (one import token) covers every part of a flatten.
+    begin({ signal, fileCount }) {
+      if (!Number.isSafeInteger(fileCount) || fileCount < 1 || fileCount > 100) throw new Error('扁平化上传数量无效。')
+      const attempt = createMediaUploadAttempt({ metadata, fileCount, signal })
       return Object.freeze({
         async upload(result) {
           signal.throwIfAborted()

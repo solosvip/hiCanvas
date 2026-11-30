@@ -2,7 +2,7 @@ import { createCanvasSnapshot } from '../../model/index.js'
 import { executeCanvasCommands } from '../../engine/index.js'
 import { createExportFixture } from './export-fixture.js'
 
-export const flattenFixtureCases = Object.freeze(['static', 'text', 'media', 'group-all', 'group-sibling', 'frame', 'cross-parent', 'interleaved', 'image', 'locked'])
+export const flattenFixtureCases = Object.freeze(['static', 'text', 'media', 'group-all', 'group-sibling', 'frame', 'cross-parent', 'cross-frame', 'frame-root', 'interleaved', 'selected-interleave', 'image', 'locked'])
 export function createFlattenFixture(initial = createCanvasSnapshot(), kind = 'static') {
   if (!flattenFixtureCases.includes(kind)) throw new Error('未知扁平化合成画板。')
   let data
@@ -17,6 +17,17 @@ export function createFlattenFixture(initial = createCanvasSnapshot(), kind = 's
     if (kind === 'frame' || kind === 'cross-parent') {
       commands.push(shape('frame', 'frame', 140, 180, { props: { w: 400, h: 240, name: 'Clipped 合成' } }), { type: 'update', id: 'shape:flat-a', changes: { parentId: 'shape:flat-frame', x: 20, y: 60 } })
       if (kind === 'frame') commands.push({ type: 'update', id: 'shape:flat-b', changes: { parentId: 'shape:flat-frame', x: 350, y: 160 } }, { type: 'update', id: 'shape:flat-frame', changes: { rotation: .15, opacity: .5 } })
+    }
+    // #236: two frames (one child each), a framed child plus a root shape, and
+    // two near pairs whose layers interleave across the pairs.
+    if (kind === 'cross-frame' || kind === 'frame-root') {
+      commands.push(shape('frame', 'frame', 100, 150, { props: { w: 300, h: 240, name: 'One 合成' } }), { type: 'update', id: 'shape:flat-a', changes: { parentId: 'shape:flat-frame', x: 40, y: 60 } })
+      if (kind === 'cross-frame') commands.push(shape('frame2', 'frame', 600, 150, { props: { w: 300, h: 240, name: 'Two 合成' } }), { type: 'update', id: 'shape:flat-b', changes: { parentId: 'shape:flat-frame2', x: 40, y: 60 } })
+      else commands.push({ type: 'update', id: 'shape:flat-b', changes: { x: 700, y: 200 } })
+    }
+    if (kind === 'selected-interleave') {
+      commands.splice(1, 1)
+      commands.push({ type: 'update', id: 'shape:flat-a', changes: { x: 150, y: 200 } }, shape('b', 'geo', 700, 200, { props: { w: 120, h: 100, fill: 'solid', color: 'blue' } }), shape('c', 'geo', 180, 230, { props: { w: 120, h: 100, fill: 'solid', color: 'green' } }), shape('d', 'geo', 730, 230, { props: { w: 120, h: 100, fill: 'solid', color: 'yellow' } }))
     }
     if (kind === 'interleaved') commands.push(shape('middle', 'geo', 700, 230), ...[['a', 'a1'], ['middle', 'a2'], ['b', 'a3']].map(([id, index]) => ({ type: 'update', id: `shape:flat-${id}`, changes: { index } })))
     if (kind === 'image') {
