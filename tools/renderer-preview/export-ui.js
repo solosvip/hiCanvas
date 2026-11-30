@@ -1,9 +1,16 @@
 import { createCanvasExport } from '../../engine/index.js'
 import { renderCanvasExport } from '../../renderer/index.js'
 
-export function attachExportUi(toolbar, host, session, interaction, onError, { clipboard } = {}) {
+const wording = {
+  download: { name: '输出', busy: '正在输出…', done: '输出完成', empty: '画板为空，没有输出图像。', refused: '输出不可用' },
+  clipboard: { name: '复制', busy: '正在复制…', done: '复制完成', empty: '画板为空，没有输出图像。', refused: '当前无法复制图像。' },
+  // The browser never reports whether paper came out: handing over is the end.
+  print: { name: '打印', busy: '正在准备打印…', done: '已交给系统打印', empty: '没有可打印的内容。', refused: '当前无法打印。' },
+}
+
+export function attachExportUi(toolbar, host, session, interaction, onError, { clipboard, printer } = {}) {
   const doc = host.ownerDocument, buttons = [], listeners = [], history = []
-  const copies = [], menu = doc.createElement('div'), submenu = doc.createElement('div'), copyButtons = []
+  const copies = [], prints = [], menu = doc.createElement('div'), submenu = doc.createElement('div'), copyButtons = []
   let disposed = false, menuRevision, targetId
   const exporter = createCanvasExport({ session, interaction,
     background: doc.defaultView.getComputedStyle(host).getPropertyValue('--color-surface').trim(),
@@ -12,6 +19,10 @@ export function attachExportUi(toolbar, host, session, interaction, onError, { c
       await clipboard.write(result, options)
       options.signal.throwIfAborted()
       copies.push({ mime: result.mime, bytes: result.bytes.length, width: result.width, height: result.height })
+    } }),
+    ...(printer && { async print(result, options) {
+      await printer.print(result, options)
+      prints.push({ mime: result.mime, bytes: result.bytes.length, width: result.width, height: result.height, failedResources: result.failedResources })
     } }),
     async download(result, { filename, signal }) {
       signal.throwIfAborted()
@@ -38,16 +49,16 @@ export function attachExportUi(toolbar, host, session, interaction, onError, { c
   }
   const listen = (element, type, handler) => { element.addEventListener(type, handler); listeners.push(() => element.removeEventListener(type, handler)) }
   const run = async options => {
-    const copying = options.destination === 'clipboard'
+    const { name, busy, done, empty, refused } = wording[options.destination] || wording.download, copying = options.destination === 'clipboard'
     try {
       const reason = availability(options)
-      if (reason) { status.textContent = copying ? '当前无法复制图像。' : '输出不可用'; return { status: 'unavailable', reason } }
-      const pending = exporter.run(options); update(); status.textContent = copying ? '正在复制…' : '正在输出…'
+      if (reason) { status.textContent = refused; return { status: 'unavailable', reason } }
+      const pending = exporter.run(options); update(); status.textContent = busy
       const result = await pending
-      if (!disposed) status.textContent = result.status === 'empty' ? '画板为空，没有输出图像。' : result.status === 'complete' ? [copying ? '复制完成' : '输出完成', ...(result.warnings || [])].join('；') : result.message || (result.status === 'cancelled' ? '输出已取消。' : '输出不可用')
+      if (!disposed) status.textContent = result.status === 'empty' ? empty : result.status === 'complete' ? [done, ...(result.warnings || [])].join('；') : result.message || (result.status === 'cancelled' ? '输出已取消。' : '输出不可用')
       return result
     }
-    catch (error) { if (!disposed) { status.textContent = `${copying ? '复制失败' : '输出失败'}：${error.message}（拦截 ${error.blockedResources || 0}，失败 ${error.failedResources || 0}）`; if (!copying) onError(error) }; return { status: 'failed', message: error.message } }
+    catch (error) { if (!disposed) { status.textContent = `${name}失败：${error.message}（拦截 ${error.blockedResources || 0}，失败 ${error.failedResources || 0}）`; if (!copying) onError(error) }; return { status: 'failed', message: error.message } }
     finally { update() }
   }
   for (const [scope, format, label] of [['selection', 'svg', '下载 SVG'], ['selection', 'png', '下载 PNG'], ['all', 'svg', '全部 SVG'], ['all', 'png', '全部 PNG']]) {
@@ -106,5 +117,5 @@ export function attachExportUi(toolbar, host, session, interaction, onError, { c
   })
   listen(doc, 'pointerdown', event => { if (!menu.hidden && !menu.contains(event.target) && event.target !== trigger) closeMenu(false) })
   listen(doc, 'focusin', event => { if (!menu.hidden && !menu.contains(event.target) && event.target !== trigger) closeMenu(false) })
-  return { run, availability, update, inspect: () => ({ ...exporter.state.get(), history: structuredClone(history), copies: structuredClone(copies), message: status.textContent }), dispose() { disposed = true; exporter.dispose(); for (const stop of listeners) stop(); for (const node of [...buttons, menu, cancel, status]) node.remove() } }
+  return { run, availability, update, inspect: () => ({ ...exporter.state.get(), history: structuredClone(history), copies: structuredClone(copies), prints: structuredClone(prints), message: status.textContent }), dispose() { disposed = true; exporter.dispose(); printer?.dispose(); for (const stop of listeners) stop(); for (const node of [...buttons, menu, cancel, status]) node.remove() } }
 }

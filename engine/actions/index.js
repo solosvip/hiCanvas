@@ -23,6 +23,11 @@ export const canvasActions = Object.freeze([
   ...['svg', 'png'].map(format => Object.freeze({ ...entry(`copy-as-${format}`, `复制为 ${format.toUpperCase()}`, 0,
     () => ({ output: { destination: 'clipboard', format, scope: 'selection' } }), format === 'png' ? shortcut(['c'], { mod: true, shift: true }) : null,
     context => pageShapes(context.records, context.pageId).length > 0), allowLocked: true })),
+  // #212 legacy v0.0.106: offscreen native Mod+P with a recording window.print.
+  // Meta or Control prints the selection, or the whole page without one; Shift
+  // and Alt variants, forms and text editing do not. The main menu has no item.
+  Object.freeze({ ...entry('print', '打印', 0, () => ({ output: { destination: 'print', format: 'svg', scope: 'selection' } }), shortcut(['p'], { mod: true }),
+    context => pageShapes(context.records, context.pageId).length > 0), allowLocked: true }),
   entry('paste-at-cursor', '粘贴至光标处', 0, () => ({ clipboard: 'paste-at-cursor' })),
   entry('duplicate', '复制副本', 1, context => {
     const offset = context.duplicateOffset || { x: Math.abs(context.frame.w * Math.cos(context.frame.rotation || 0)) + Math.abs(context.frame.h * Math.sin(context.frame.rotation || 0)) + 10, y: 0 }

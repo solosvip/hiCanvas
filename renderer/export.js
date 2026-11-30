@@ -7,7 +7,7 @@ export { CANVAS_EXPORT_LIMITS } from './export-bounds.js'
 
 export function preflightCanvasExport(snapshot, options = {}) {
   const scene = createExportScene(snapshot, options)
-  return exportSize(scene.shapes.length ? options.bounds || exportBounds(scene) : null, { ...options, scale: options.scale ?? (options.format === 'svg' ? 1 : 2) })
+  return exportSize(scene.shapes.length ? options.bounds || exportBounds(scene, options.measure) : null, { ...options, scale: options.scale ?? (options.format === 'svg' ? 1 : 2) })
 }
 
 export async function renderCanvasExport(snapshot, options = {}) {
@@ -16,7 +16,7 @@ export async function renderCanvasExport(snapshot, options = {}) {
   if (options.background != null && !/^(?:#[0-9a-f]{3,8}|rgba?\([\d.,%\s/]+\)|hsla?\([\d.,%\s/]+\)|white|black|transparent)$/i.test(options.background)) throw new Error('输出背景需要普通颜色。')
   options.signal?.throwIfAborted()
   const scene = createExportScene(snapshot, options)
-  const size = exportSize(scene.shapes.length ? options.bounds || exportBounds(scene) : null, { ...options, scale: options.scale ?? (format === 'svg' ? 1 : 2) })
+  const size = exportSize(scene.shapes.length ? options.bounds || exportBounds(scene, options.measure) : null, { ...options, scale: options.scale ?? (format === 'svg' ? 1 : 2) })
   if (size.status === 'empty') return size
   const duration = options.timeout ?? CANVAS_EXPORT_LIMITS.timeout
   if (!Number.isFinite(duration) || duration <= 0 || duration > CANVAS_EXPORT_LIMITS.timeout) throw new Error('输出超时时间无效。')

@@ -52,6 +52,17 @@ const suites = [
     reportBefore: ['pid', 'fingerprint'], guardKey: 'native',
     guardCalls: context => context.prepared.blocked,
   }),
+  suite('printOnly', 'print', 'gallery=export&case=static&edgeScrolling=0&reduceMotion=1', [{
+    print: async context => (await import('./print-smoke.mjs')).printSmoke(context),
+  }], {
+    open: async context => {
+      const { preparePrintProbe } = await import('./print-smoke.mjs')
+      const prepared = await preparePrintProbe(context)
+      return { window: prepared.window, prepared }
+    },
+    reportBefore: ['pid', 'fingerprint'], guardKey: 'native',
+    guardCalls: context => context.prepared.blocked,
+  }),
   suite('recordConflictsOnly', 'record-conflicts', 'gallery=image-import&edgeScrolling=0&reduceMotion=1', [{
     recordConflicts: async context => (await import('./record-conflicts-smoke.mjs')).recordConflictsSmoke(context.window, context.manifest.output, context.prepared, context.manifest.url),
   }], {
