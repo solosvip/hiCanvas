@@ -52,3 +52,6 @@ html, body { margin: var(--spacing-none); overflow: hidden; background: var(--co
 .shape-link-dialog form { display: grid; gap: var(--spacing-sm); }
 .shape-link-dialog input { width: 100%; box-sizing: border-box; }
 .shape-link-dialog [aria-invalid="true"] { outline: var(--spacing-overlay-selection-stroke) solid var(--color-error); }
+.copy-image-menu { position: fixed; padding: var(--spacing-sm); background: var(--color-surface); color: var(--color-on-surface); border-radius: var(--radius-md); box-shadow: var(--spacing-none) var(--spacing-sm) var(--spacing-xl) var(--color-scrim); max-width: calc(100% - var(--spacing-xl)); }
+.copy-image-menu:not([hidden]), .copy-image-menu [role='menu']:not([hidden]) { display: grid; gap: var(--spacing-xs); }
+.copy-image-menu[hidden], .copy-image-menu [hidden] { display: none; }

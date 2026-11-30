@@ -26,7 +26,7 @@ export async function runCanvasExportSmoke({ port = Number(process.env.HICANVAS_
   process.once('SIGINT', interrupt); process.once('SIGTERM', interrupt)
   async function fingerprint() {
     const hash = createHash('sha256')
-    const files = ['renderer/index.js', 'renderer/bookmark.js', 'renderer/frame-title-measure.js', 'content-channel/capture.js', 'engine/index.js', 'engine/interaction/export.js', ...['export.js', 'export-bounds.js', 'export-scene.js', 'export-shapes.js', 'export-text.js', 'export-media.js', 'export-assets.js', 'export-raster.js'].map(name => `renderer/${name}`), ...['export-fixture.js', 'export-ui.js', 'export-probe.js', 'export-check.mjs', 'export-smoke.mjs', 'main.js', 'service.mjs'].map(name => `tools/renderer-preview/${name}`)]
+    const files = ['renderer/index.js', 'renderer/bookmark.js', 'renderer/frame-title-measure.js', 'content-channel/capture.js', 'engine/index.js', 'engine/actions/index.js', 'engine/interaction/index.js', 'engine/interaction/selection-actions.js', 'engine/interaction/snapshot-output.js', 'engine/interaction/export.js', ...['export.js', 'export-bounds.js', 'export-scene.js', 'export-shapes.js', 'export-text.js', 'export-media.js', 'export-assets.js', 'export-raster.js'].map(name => `renderer/${name}`), ...['export-fixture.js', 'export-ui.js', 'copy-image-clipboard.js', 'export-probe.js', 'export-check.mjs', 'export-smoke.mjs', 'main.js', 'service.mjs'].map(name => `tools/renderer-preview/${name}`)]
     for (const file of files) hash.update(file).update(await readFile(join(root, file)))
     return hash.digest('hex')
   }

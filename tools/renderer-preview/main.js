@@ -37,6 +37,7 @@ import { createAnnotationFixture } from './annotation-fixture.js'
 import { attachAnnotationUi } from './annotation-ui.js'
 import { installAnnotationProbe } from './annotation-probe.js'
 import { attachExportUi } from './export-ui.js'
+import { createCopyImageClipboard } from './copy-image-clipboard.js'
 import { installExportProbe } from './export-probe.js'
 import { getShapeTextLayout, createConnectionContext } from '../../renderer/geometry.js'
 import { createPreviewClipboard } from './clipboard.js'
@@ -54,7 +55,7 @@ import { attachFlattenUi } from './flatten-ui.js'
 import { installFlattenProbe } from './flatten-probe.js'
 import { installResourceConflictsProbe } from './resource-conflicts-probe.js'
 
-let ready = false, renderer, controls, metadata, interaction, session, transport, clipboardAdapter, bookmarkNetwork, cameraTimer, failure = null, decodedImages = 0, snapshotReads = 0, dismissedRuntimeError = null
+let ready = false, renderer, controls, metadata, interaction, session, transport, clipboardAdapter, canvasOutput, bookmarkNetwork, cameraTimer, failure = null, decodedImages = 0, snapshotReads = 0, dismissedRuntimeError = null
 const visibleRuntimeError = () => { const error = session?.state.get().lastError; return error !== dismissedRuntimeError ? error : null }
 const disposers = []
 const cleanup = () => { clearTimeout(cameraTimer); for (const dispose of disposers.splice(0).reverse()) { try { dispose() } catch { /* Continue releasing remaining preview resources. */ } } }
@@ -170,7 +171,7 @@ try {
   const bookmarkClient = createBookmarkMetadataClient({ fetch: bookmarkNetwork.fetch })
   if (metadata.bookmarkMetadataFixture) Object.defineProperty(window, '__HICANVAS_BOOKMARK_NETWORK__', { value: Object.freeze({ release: () => bookmarkNetwork.release() }) })
   const flattenPort = metadata.flattenFixture ? createFlattenUpload({ metadata, document, host, format: params.get('flattenFormat') || 'png' }) : undefined
-  interaction = createCanvasInteraction({ session, flatten: flattenPort, clipboard: clipboardAdapter.port, bookmarkMetadata: bookmarkClient, boardId: metadata.conversationId || '', snapping: { enabled: params.get('snapping') === '1', grid: params.get('grid') === '1' }, displayName: params.get('displayName'), onRequestFocus: target => { if (target === 'canvas') host.focus({ preventScroll: true }) }, toolIds: trailTools ? (params.get('limited') === '1' ? ['select'] : trailTools) : metadata.focusFixture || metadata.annotationFixture || gallery === 'creation' || metadata.textEditingFixture || metadata.connectionEditingFixture || metadata.noteEditingFixture ? Object.keys(canvasToolRegistry) : ['select', 'hand', 'draw', 'highlight'], camera, pageId: metadata.viewState.currentPageId, viewport: { w: host.clientWidth, h: host.clientHeight }, inputDevice: params.get('device') || null, invertZoom: params.get('invertZoom') === '1', reduceMotion: params.get('reduceMotion') === '1', edgeScrolling: params.get('edgeScrolling') !== '0', shortcutsEnabled: params.get('shortcuts') !== '0', controlPointSnapping: params.get('controlSnapping') === '1', measureFrameTitle, handleMetrics: { cornerHit: handleCornerHitSize / 2, edgeHit: handleEdgeHitSize / 2, rotationOffset: handleRotationOffset, rotationRadius: handleRotationRadius } })
+  interaction = createCanvasInteraction({ session, flatten: flattenPort, output: { run: options => canvasOutput?.run(options) ?? { status: 'unavailable', reason: 'output-unavailable' }, availability: options => canvasOutput ? canvasOutput.availability(options) : 'output-unavailable' }, clipboard: clipboardAdapter.port, bookmarkMetadata: bookmarkClient, boardId: metadata.conversationId || '', snapping: { enabled: params.get('snapping') === '1', grid: params.get('grid') === '1' }, displayName: params.get('displayName'), onRequestFocus: target => { if (target === 'canvas') host.focus({ preventScroll: true }) }, toolIds: trailTools ? (params.get('limited') === '1' ? ['select'] : trailTools) : metadata.focusFixture || metadata.annotationFixture || gallery === 'creation' || metadata.textEditingFixture || metadata.connectionEditingFixture || metadata.noteEditingFixture ? Object.keys(canvasToolRegistry) : ['select', 'hand', 'draw', 'highlight'], camera, pageId: metadata.viewState.currentPageId, viewport: { w: host.clientWidth, h: host.clientHeight }, inputDevice: params.get('device') || null, invertZoom: params.get('invertZoom') === '1', reduceMotion: params.get('reduceMotion') === '1', edgeScrolling: params.get('edgeScrolling') !== '0', shortcutsEnabled: params.get('shortcuts') !== '0', controlPointSnapping: params.get('controlSnapping') === '1', measureFrameTitle, handleMetrics: { cornerHit: handleCornerHitSize / 2, edgeHit: handleEdgeHitSize / 2, rotationOffset: handleRotationOffset, rotationRadius: handleRotationRadius } })
   if (metadata.clipboardFixture) Object.defineProperty(window, '__HICANVAS_EXTERNAL_CLIPBOARD_PROBE__', { value: createExternalClipboardProbe({ session, interaction, document, onError: showError }) })
   disposers.push(() => interaction.dispose())
   renderer = mountCanvasRenderer(host, { store: session.store, camera, pageId: metadata.viewState.currentPageId, loadGeneratedFrame, reduceMotion: params.get('reduceMotion') === '1', onVideoInput: value => interaction.videoInput(value), onEmbedInput: value => interaction.embed(value), textEditing: {
@@ -189,7 +190,8 @@ try {
     disposers.push(installFlattenProbe({ host, session, interaction, transport }))
   }
   if (metadata.exportFixture) {
-    const output = attachExportUi(navigation.element, host, session, interaction, showError)
+    const output = canvasOutput = attachExportUi(navigation.element, host, session, interaction, showError, { clipboard: createCopyImageClipboard() })
+    output.update()
     disposers.push(() => output.dispose())
     disposers.push(installExportProbe({ host, session, interaction, transport, output }))
   }
@@ -230,7 +232,7 @@ try {
     if (endedEmbed && document.activeElement?.dataset.embedContent === endedEmbed) host.focus({ preventScroll: true })
     renderer.setCamera(state.camera); renderer.setOverlays(state.overlays); renderer.setTextEditing(state.textEditing); renderer.setVideoInteraction(state); renderer.setEmbedInteraction(state.interactingEmbedId)
     renderer.setShapeLinks(interaction.getLinks().items); linksUi.update(state, session.state.get().isSubmitting)
-    navigation.update(state); videos?.update(state); images?.update(state); creationUi?.update(state, session.state.get().isSubmitting); textUi?.update(state, session.state.get().isSubmitting); actionsUi?.update(); controls?.wake()
+    navigation.update(state); videos?.update(state); images?.update(state); creationUi?.update(state, session.state.get().isSubmitting); textUi?.update(state, session.state.get().isSubmitting); actionsUi?.update(); canvasOutput?.update(); controls?.wake()
     minimap.update(state)
     embedsUi.update(state, session.state.get().isSubmitting)
     bookmarksUi.update(state)
