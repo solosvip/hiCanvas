@@ -2,7 +2,9 @@ import '../tools/test-sandbox.mjs'
 import '../tools/renderer-test-fonts.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { captureRecordBasis, getRecordDependencies, createEditorSession, createCanvasInteraction } from '../engine/index.js'
+import { readFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { captureRecordBasis, getRecordDependencies, createEditorSession, createCanvasInteraction, executeCanvasCommands } from '../engine/index.js'
 import { fixture } from './test-helpers.mjs'
 import { httpSessionTransport } from './fixtures/editor-session-http-fixture.mjs'
 
@@ -175,4 +177,62 @@ test('带记录条件的回执必须给实际保存快照；缺失时只刷新�
   await assert.rejects(f.submit(), { code: 'invalid-record-basis' })
   assert.equal(attempts, 1)
   assert.deepEqual(f.session.store.getStoreSnapshot(), (await f.workspace.read(f.id)).snapshot)
+})
+
+// #246. Two single-target deletes in one batch: each collector run sees the
+// group survive, but together they dissolve it and move the last child, so the
+// executor updates a record nobody compared. No first-party caller sends this
+// batch (cut puts every id in one delete); rejecting it every time is intended
+// and widening the collector stays a separate change.
+async function uncovered(t, { binding = false } = {}) {
+  const f = await setup(t)
+  await f.remote([
+    { type: 'create_shape', id: 'shape:group', shapeType: 'group' },
+    ...['a', 'b', 'c'].map((name, i) => ({ type: 'create_shape', id: `shape:${name}`, shapeType: 'geo', parentId: 'shape:group', x: i * 300 })),
+    ...(binding ? [{ type: 'create_shape', id: 'shape:arrow', shapeType: 'arrow', x: 2000 }, { type: 'put', record: { id: 'binding:group', typeName: 'binding', type: 'arrow', fromId: 'shape:arrow', toId: 'shape:group', props: { terminal: 'end', normalizedAnchor: { x: .5, y: .5 }, isExact: false, isPrecise: true, snap: 'none' }, meta: {} } }] : []),
+  ])
+  const initial = await f.workspace.read(f.id)
+  return { ...f, initial, split: [{ type: 'delete', ids: ['shape:a'] }, { type: 'delete', ids: ['shape:b'] }], joint: [{ type: 'delete', ids: ['shape:a', 'shape:b'] }] }
+}
+const stored = f => readFile(join(f.workspace.root, 'conversations', f.id, 'state.json'), 'utf8')
+
+for (const binding of [false, true]) test(`写入兜底：依赖漏收的${binding ? '绑定' : '成员'}被实际修改时整次409，画板、文件和历史不变`, async t => {
+  const f = await uncovered(t, { binding }), dependencies = getRecordDependencies(f.initial.snapshot, f.split), { changes } = executeCanvasCommands(f.initial.snapshot, f.split)
+  const missed = [...Object.keys(changes.updated), ...Object.keys(changes.removed)].filter(id => !dependencies.ids.includes(id))
+  assert.ok(missed.includes('shape:c'), '夹具前提：执行器改到了依赖没有收的既有记录')
+  assert.equal(missed.includes('binding:group'), binding)
+  const recordBasis = captureRecordBasis(f.initial.snapshot, dependencies), before = await stored(f)
+  for (const basis of [recordBasis, { ...recordBasis, records: [...recordBasis.records, ...missed.map(id => [id, f.initial.snapshot.store[id]])] }]) {
+    const reply = await f.post({ expectedRevision: f.initial.revision, operations: f.split, recordBasis: basis })
+    assert.equal(reply.status, 409, JSON.stringify(reply.body))
+    assert.match(reply.body.error, /服务端依赖未覆盖/); assert.match(reply.body.error, /shape/)
+    assert.equal(/binding/.test(reply.body.error), binding)
+    assert.equal(/shape:|binding:/.test(reply.body.error), false, '诊断只给类别，不带记录编号')
+    assert.equal(await stored(f), before)
+  }
+  let resources = 0
+  await assert.rejects(f.workspace.submitCommands(f.id, f.initial.revision, 'ui:basis', () => f.split, { recordBasis, prepareResources: () => { resources++ } }), error => error.code === 'conflict')
+  assert.equal(resources, 0); assert.equal(await stored(f), before)
+  const undo = await f.api(`/api/canvas/undo?conversation=${f.id}`, 'POST', { expectedRevision: f.initial.revision }, { 'x-hicanvas-actor': 'ui:basis' })
+  assert.notEqual(undo.status, 200, '被拒绝的写入没有撤销历史')
+})
+
+test('写入兜底：同样目标合成一条完整收集的删除照常保存，资源回调一次，一次撤销恢复', async t => {
+  const f = await uncovered(t, { binding: true }), recordBasis = basisFor(f.initial.snapshot, f.joint)
+  let resources = 0
+  const saved = await f.workspace.submitCommands(f.id, f.initial.revision, 'ui:basis', () => f.joint, { recordBasis, prepareResources: () => { resources++ } })
+  assert.equal(resources, 1); assert.equal(saved.snapshot.store['shape:group'], undefined)
+  assert.deepEqual((await f.workspace.read(f.id)).snapshot, saved.snapshot)
+  assert.deepEqual((await f.workspace.undo(f.id, saved.revision, 'ui:basis')).snapshot, f.initial.snapshot)
+})
+
+test('写入兜底：不带基线的旧调用照旧，只比整板版本；新建记录不受限', async t => {
+  const f = await uncovered(t)
+  const stale = await f.post({ expectedRevision: 'stale-revision', operations: f.split })
+  assert.equal(stale.status, 409); assert.equal(/服务端依赖未覆盖/.test(stale.body.error), false)
+  const insert = [{ type: 'insert_url', pageId: Object.values(f.initial.snapshot.store).find(r => r.typeName === 'page').id, url: 'https://example.invalid/new-record' }]
+  const added = await f.post({ expectedRevision: f.initial.revision, operations: insert, recordBasis: basisFor(f.initial.snapshot, insert) })
+  assert.equal(added.status, 200, JSON.stringify(added.body)); assert.equal(added.body.results.length, 1)
+  const okay = await f.post({ expectedRevision: added.body.revision, operations: f.split })
+  assert.equal(okay.status, 200, JSON.stringify(okay.body)); assert.equal((await f.workspace.read(f.id)).snapshot.store['shape:group'], undefined)
 })

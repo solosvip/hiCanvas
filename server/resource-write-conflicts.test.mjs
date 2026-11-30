@@ -254,15 +254,9 @@ for (const remove of [false, true]) test(`真实HTTP：同组${remove ? '删除'
   assert.equal(reply.status, 409, JSON.stringify(reply.body)); assert.deepEqual(await f.read(), before); assert.deepEqual(await f.files(), files)
 })
 
-test('通用不变量：替换执行实际更新或删除的既有记录必须全部进入依赖', () => {
-  const media = { src: '/c/synthetic/assets/image.png', w: 320, h: 180, mimeType: 'image/png' }, covered = []
-  function verify(snapshot, commands, label) {
-    const dependencies = new Set(getRecordDependencies(snapshot, commands).ids), { changes } = executeCanvasCommands(snapshot, commands)
-    for (const id of [...Object.keys(changes.updated), ...Object.keys(changes.removed)]) {
-      if (snapshot.store[id]) assert.ok(dependencies.has(id), `${label}遗漏实际修改的既有记录${id}`)
-    }
-    covered.push(label)
-  }
+// Both the pure invariant and the real save path below replay these 20 boards.
+function replacementFixtures(verify) {
+  const media = { src: '/c/synthetic/assets/image.png', w: 320, h: 180, mimeType: 'image/png' }
   for (const config of [
     { label: '页内无标注' }, { label: '页内保留标注', annotations: 1 },
     { label: '组内两个子项', depth: 1, peer: true }, { label: '组内两个子项及标注', depth: 1, peer: true, annotations: 1 },
@@ -302,5 +296,33 @@ test('通用不变量：替换执行实际更新或删除的既有记录必须�
     ]).snapshot
     verify(snapshot, [{ type: `replace_${kind}`, id, [kind]: { ...item, w: 160, h: 320 } }], `${kind}既有媒体-${parent}`)
   }
+}
+
+test('通用不变量：替换执行实际更新或删除的既有记录必须全部进入依赖', () => {
+  const covered = []
+  replacementFixtures((snapshot, commands, label) => {
+    const dependencies = new Set(getRecordDependencies(snapshot, commands).ids), { changes } = executeCanvasCommands(snapshot, commands)
+    for (const id of [...Object.keys(changes.updated), ...Object.keys(changes.removed)]) {
+      if (snapshot.store[id]) assert.ok(dependencies.has(id), `${label}遗漏实际修改的既有记录${id}`)
+    }
+    covered.push(label)
+  })
   assert.equal(covered.length, 20)
+})
+
+// #246: the guard must not reject any write the collectors already describe.
+test('写入兜底正对照：20个替换夹具带基线经真实保存全部放行，一次撤销恢复', async t => {
+  const cases = []
+  replacementFixtures((snapshot, commands, label) => cases.push({ snapshot, commands, label }))
+  assert.equal(cases.length, 20)
+  const f = await fixture(t)
+  for (const { snapshot, commands, label } of cases) {
+    const { id } = await f.workspace.open({ createNew: true, title: label }), first = await f.workspace.read(id)
+    const local = JSON.parse(JSON.stringify(snapshot).replaceAll('/c/synthetic/', `/c/${id}/`))
+    const seeded = await f.workspace.replaceLegacySnapshot(id, first.revision, local)
+    const input = JSON.parse(JSON.stringify(commands).replaceAll('/c/synthetic/', `/c/${id}/`))
+    const saved = await f.workspace.submitCommands(id, 'an-older-revision', 'ui:guard', () => input, { recordBasis: basisFor(seeded.snapshot, input) })
+    assert.ok(Object.keys(saved.changes.updated).length + Object.keys(saved.changes.removed).length + Object.keys(saved.changes.added).length > 0, label)
+    assert.deepEqual((await f.workspace.undo(id, saved.revision, 'ui:guard')).snapshot, seeded.snapshot, label)
+  }
 })

@@ -1,5 +1,5 @@
 import { createCanvasSnapshot } from '../model/index.js'
-import { executeCanvasCommands, getRecordDependencies, assertRecordBasis } from '../engine/index.js'
+import { CanvasEditError, executeCanvasCommands, getRecordDependencies, assertRecordBasis } from '../engine/index.js'
 import { isEqual } from '@tldraw/utils'
 import { documentRecordTypes } from './canvas-documents.mjs'
 import { createHash, randomUUID } from 'node:crypto'
@@ -14,6 +14,18 @@ import { checkMediaImportFiles, protectMediaImportFiles } from './media-import-a
 function readOnly(value) {
   for (const child of Object.values(value)) if (child && typeof child === 'object') readOnly(child)
   return Object.freeze(value)
+}
+
+// A guarded write may only touch existing records the server itself compared
+// in full. If a command's collector misses a side effect, fail closed instead
+// of overwriting someone else's change. Membership lists and extra entries in
+// the client's basis grant nothing; records created by this write are free.
+function assertDependencyCoverage(snapshot, changes, { ids }) {
+  const covered = new Set(ids), kinds = new Set()
+  for (const id of [...Object.keys(changes.updated), ...Object.keys(changes.removed)]) {
+    if (Object.hasOwn(snapshot.store, id) && !covered.has(id)) kinds.add(snapshot.store[id].typeName)
+  }
+  if (kinds.size) throw new CanvasEditError(`服务端依赖未覆盖本次实际修改的既有记录（类别 ${[...kinds].sort().join('、')}）；画板未改动。`, 'conflict')
 }
 
 export function createConversations(root = defaultRoot) {
@@ -151,8 +163,9 @@ export function createConversations(root = defaultRoot) {
     if (typeof expectedRevision !== 'string' || !expectedRevision) throw httpError('写入前必须读取画板并提供版本。', 428)
     if (recordBasis === undefined && expectedRevision !== revision) throw httpError('画板已被其他操作更新。请读取最新版本后合并修改。', 409, { storage: 'revision-conflict', revision })
     const commands = structuredClone(await createCommands(snapshot))
-    if (recordBasis !== undefined) assertRecordBasis(snapshot, recordBasis, getRecordDependencies(snapshot, commands))
-    return commands
+    const dependencies = recordBasis === undefined ? null : getRecordDependencies(snapshot, commands)
+    if (dependencies) assertRecordBasis(snapshot, recordBasis, dependencies)
+    return { commands, dependencies }
   }
   async function inspectCommands(id, expectedRevision, createCommands, inspect, { recordBasis } = {}) {
     validId(id)
@@ -160,7 +173,7 @@ export function createConversations(root = defaultRoot) {
     return lock(id, async () => {
       await requireConversation(id)
       const current = await readState(id), snapshot = readOnly(structuredClone(current.snapshot))
-      const commands = await prepareCommands(snapshot, current.revision, expectedRevision, createCommands, basis)
+      const { commands } = await prepareCommands(snapshot, current.revision, expectedRevision, createCommands, basis)
       return inspect(snapshot, commands, current.revision)
     })
   }
@@ -212,18 +225,22 @@ export function createConversations(root = defaultRoot) {
   return {
     root, open, requireConversation, read, sidecar, inspectCommands,
     submitCommands(id, expectedRevision, actor, createCommands, { recordBasis, prepareResources } = {}) {
-      let commands
+      let commands, edit
       const basis = recordBasis === undefined ? undefined : structuredClone(recordBasis)
       // Only semantic commands can opt in; arbitrary snapshot/history callbacks
       // never bypass the existing whole-board revision check.
       const checkCurrent = async (snapshot, revision) => {
-        commands = await prepareCommands(snapshot, revision, expectedRevision, createCommands, basis)
-        if (prepareResources) {
-          executeCanvasCommands(snapshot, commands)
-          await prepareResources(snapshot, commands)
-        }
+        const prepared = await prepareCommands(snapshot, revision, expectedRevision, createCommands, basis)
+        commands = prepared.commands
+        if (prepared.dependencies) {
+          // The checked execution is the one that is saved: generated ids stay
+          // the same, and nothing is written before the coverage check passes.
+          edit = executeCanvasCommands(snapshot, commands)
+          assertDependencyCoverage(snapshot, edit.changes, prepared.dependencies)
+        } else if (prepareResources) executeCanvasCommands(snapshot, commands)
+        await prepareResources?.(snapshot, commands)
       }
-      return commit(id, expectedRevision, actor, async snapshot => executeCanvasCommands(snapshot, commands ?? await createCommands(snapshot)), checkCurrent)
+      return commit(id, expectedRevision, actor, snapshot => edit ?? executeCanvasCommands(snapshot, commands), checkCurrent)
     },
     undo(id, expectedRevision, actor) { return commit(id, expectedRevision, actor, snapshot => history.undo(id, actor, snapshot)) },
     redo(id, expectedRevision, actor) { return commit(id, expectedRevision, actor, snapshot => history.redo(id, actor, snapshot)) },
