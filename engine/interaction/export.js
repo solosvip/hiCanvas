@@ -1,15 +1,17 @@
 import { createSnapshotOutput } from './snapshot-output.js'
+import { printRange } from './print-range.js'
 
 // Read-only output owns no document transaction. Browser and desktop adapters
 // receive a complete result only after the fixed snapshot has finished rendering.
-export function createCanvasExport({ session, interaction, render, download, copy, background }) {
+export function createCanvasExport({ session, interaction, render, download, copy, print, background }) {
   if (!session?.store || !interaction?.state || typeof render !== 'function' || typeof download !== 'function' || typeof background !== 'string' || !background.trim()) throw new Error('画布输出需要会话、交互、渲染、下载与背景颜色。')
   const output = createSnapshotOutput({ session, interaction })
   let withBackground = true
   if (copy !== undefined && typeof copy !== 'function') throw new Error('图片剪贴板需要写入端口。')
-  const availability = ({ origin = 'canvas', destination = 'download' } = {}) => output.availability(origin) || (destination === 'clipboard' && !copy ? 'clipboard-unavailable' : null)
+  if (print !== undefined && typeof print !== 'function') throw new Error('打印需要宿主端口。')
+  const availability = ({ origin = 'canvas', destination = 'download' } = {}) => output.availability(origin) || (destination === 'clipboard' && !copy ? 'clipboard-unavailable' : destination === 'print' && !print ? 'print-unavailable' : null)
   async function run({ format = 'png', scope = 'selection', destination = 'download', targetId, origin = 'canvas', signal, ...options } = {}) {
-    if (!['svg', 'png'].includes(format) || !['selection', 'all'].includes(scope) || !['download', 'clipboard'].includes(destination) || !['canvas', 'toolbar'].includes(origin)) throw new Error('输出格式、范围、去向或动作来源无效。')
+    if (!['svg', 'png'].includes(format) || !['selection', 'all'].includes(scope) || !['download', 'clipboard', 'print'].includes(destination) || destination === 'print' && format !== 'svg' || !['canvas', 'toolbar'].includes(origin)) throw new Error('输出格式、范围、去向或动作来源无效。')
     const timeout = options.timeout ?? 30000
     if (destination === 'clipboard' && (!Number.isSafeInteger(timeout) || timeout <= 0 || timeout > 2147483647)) throw new Error('剪贴板写入时限无效。')
     const reason = availability({ origin, destination })
@@ -17,14 +19,18 @@ export function createCanvasExport({ session, interaction, render, download, cop
     return output.run({ origin, signal }, async ({ snapshot, selected, signal, check }) => {
       if (targetId != null && (destination !== 'clipboard' || scope !== 'selection' || snapshot.store[targetId]?.typeName !== 'shape')) return { status: 'unavailable', reason: 'output-target-unavailable' }
       const ids = targetId != null ? [targetId] : scope === 'selection' && selected.length ? selected : undefined
-      const result = await render(snapshot, { ...options, format, ids, background: withBackground ? background : null, signal })
+      // #212 legacy: print is always the light transparent picture; the download
+      // background switch, dark theme and grid do not reach the paper.
+      const range = destination === 'print' ? printRange(snapshot, ids) : null
+      const result = await render(snapshot, { ...options, ...range, format, ids, background: withBackground && !range ? background : null, signal })
       check()
       if (result.status === 'empty') return result
       if (result.status !== 'complete' || !(result.bytes instanceof Uint8Array) || !result.bytes.length) throw new Error('输出结果不完整。')
       if (destination === 'clipboard') {
         const delivered = await writeCopy(result, { format, signal, timeout })
         if (delivered) return delivered
-      } else await download(result, { filename: `hiCanvas.${format}`, signal })
+      } else if (destination === 'print') await print(result, { signal })
+      else await download(result, { filename: `hiCanvas.${format}`, signal })
       return result
     })
   }

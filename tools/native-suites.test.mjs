@@ -272,6 +272,22 @@ test('copyImageOnly先装私有写入守卫，使用输出夹具且不改变旧�
   assert.equal(selectNativeSuite({ recordConflictsOnly: true, shapeLinksOnly: true }).flag, 'recordConflictsOnly')
 })
 
+test('printOnly先装守卫和打印替身；替身没装上就拒绝调用，其余打印入口仍一律拒绝', async () => {
+  const selected = selectNativeSuite({ printOnly: true, recordConflictsOnly: true })
+  assert.equal(selected.flag, 'printOnly'); assert.equal(selected.key, 'print')
+  assert.equal(typeof selected.open, 'function'); assert.deepEqual(selected.samples.map(sample => Object.keys(sample)), [['print']])
+  assert.deepEqual(selected.reportBefore, ['pid', 'fingerprint']); assert.equal(selected.guardKey, 'native')
+  assert.deepEqual(selected.guardCalls({ prepared: { blocked: ['denied'] } }), ['denied'])
+  const read = name => readFile(new URL(`./renderer-preview/${name}`, import.meta.url), 'utf8')
+  const probe = await read('print-smoke.mjs'), guard = probe.indexOf('refusing to call print'), call = probe.indexOf('frame.contentWindow.print();')
+  assert.ok(guard > 0 && call > guard)
+  assert.match(probe, /prepareCopyImageProbe\(\{ \.\.\.context, printSandbox: SANDBOX \}\)/)
+  // The product reaches the print frame only through the guarded getter.
+  const host = (await read('print-host.js')).replace(/^\s*\/\/.*$/gm, '')
+  assert.match(host, /invoke = frame => frame\.contentWindow\.print\(\)/); assert.doesNotMatch(host, /defaultView\.print|window\.print|frames\[|\.open\(/)
+  assert.match(host, new RegExp(`'${/SANDBOX = '([^']+)'/.exec(probe)[1]}'`))
+})
+
 test('特殊open先装守卫再建首窗，准备结果交给原sample，不能重复开窗或准备', async t => {
   const f = await fixture(t), prepared = { blocked: [] }
   f.suite.open = async context => {

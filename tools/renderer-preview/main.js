@@ -38,6 +38,7 @@ import { attachAnnotationUi } from './annotation-ui.js'
 import { installAnnotationProbe } from './annotation-probe.js'
 import { attachExportUi } from './export-ui.js'
 import { createCopyImageClipboard } from './copy-image-clipboard.js'
+import { createBrowserPrint } from './print-host.js'
 import { installExportProbe } from './export-probe.js'
 import { getShapeTextLayout, createConnectionContext } from '../../renderer/geometry.js'
 import { createPreviewClipboard } from './clipboard.js'
@@ -193,7 +194,7 @@ try {
     disposers.push(installFlattenProbe({ host, session, interaction, transport }))
   }
   if (metadata.exportFixture) {
-    const output = canvasOutput = attachExportUi(navigation.element, host, session, interaction, showError, { clipboard: createCopyImageClipboard() })
+    const output = canvasOutput = attachExportUi(navigation.element, host, session, interaction, showError, { clipboard: createCopyImageClipboard(), printer: createBrowserPrint({ document: host.ownerDocument }) })
     output.update()
     disposers.push(() => output.dispose())
     disposers.push(installExportProbe({ host, session, interaction, transport, output }))

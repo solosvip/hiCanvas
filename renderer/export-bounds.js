@@ -36,9 +36,25 @@ function inkBox(shape, context) {
   return result
 }
 
-export function exportBounds(scene) {
+function geometryBox(shape, { snapshot, records }) {
+  let polygon = getShapeContour(shape, snapshot)?.outline.map(point => shapeToPagePoint(snapshot, shape.id, point)) || []
+  for (let parent = records[shape.parentId]; parent?.typeName === 'shape'; parent = records[parent.parentId]) {
+    if (parent.type === 'frame') polygon = clipPolygon(polygon, boxPolygon(getShapeBounds(parent)).map(point => shapeToPagePoint(snapshot, parent.id, point)))
+  }
+  return polygon.length ? envelope(polygon) : null
+}
+
+// 'ink' follows strokes and decorations; 'geometry' is the page box of each shape
+// (used by print), where only what frames cut off is left out.
+export function exportBounds(scene, measure = 'ink') {
+  if (!['ink', 'geometry'].includes(measure)) throw new Error('输出范围的量法仅支持墨迹或几何。')
   const boxes = []
   for (const shape of scene.shapes) {
+    if (measure === 'geometry') {
+      const box = geometryBox(shape, scene)
+      if (box) boxes.push(box)
+      continue
+    }
     const box = inkBox(shape, scene.snapshot)
     if (!box) continue
     let polygon = boxPolygon(box).map(p => shapeToPagePoint(scene.snapshot, shape.id, p))
@@ -52,12 +68,15 @@ export function exportBounds(scene) {
   return union(boxes)
 }
 
-export function exportSize(bounds, { padding = 0, scale = 2 } = {}) {
+// fit lowers the scale until the size is allowed instead of refusing.
+export function exportSize(bounds, { padding = 0, scale = 2, fit = false } = {}) {
   if (!Number.isFinite(padding) || padding < 0 || !Number.isFinite(scale) || scale <= 0) throw new Error('输出留白与倍率需要有效的非负留白和正数倍率。')
   if (!bounds) return { status: 'empty' }
   if (![bounds.x, bounds.y, bounds.w, bounds.h].every(Number.isFinite) || bounds.w <= 0 || bounds.h <= 0) throw new Error('输出范围需要有限坐标和正数宽高。')
   const x = Math.floor(bounds.x - padding), y = Math.floor(bounds.y - padding)
   const w = Math.ceil(bounds.x + bounds.w + padding) - x, h = Math.ceil(bounds.y + bounds.h + padding) - y
+  // Rounding up both sides may pass the pixel limit by less than one percent.
+  if (fit) scale = Math.min(scale, CANVAS_EXPORT_LIMITS.edge / w, CANVAS_EXPORT_LIMITS.edge / h, Math.sqrt(CANVAS_EXPORT_LIMITS.pixels * .99 / (w * h)))
   const width = Math.ceil(w * scale), height = Math.ceil(h * scale)
   if (!Number.isSafeInteger(width) || !Number.isSafeInteger(height) || width > CANVAS_EXPORT_LIMITS.edge || height > CANVAS_EXPORT_LIMITS.edge || width * height > CANVAS_EXPORT_LIMITS.pixels) throw Object.assign(new Error('输出超过8192边长或1600万像素上限。'), { code: 'export-size-limit', width, height, limits: CANVAS_EXPORT_LIMITS })
   return Object.freeze({ status: 'ready', bounds: Object.freeze({ x, y, w, h }), width, height, scale })

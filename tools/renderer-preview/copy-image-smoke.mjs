@@ -18,7 +18,9 @@ function functions(object) {
 
 // This is serialized before page scripts in every renderer target. The only
 // writes go into private memory; no original browser clipboard getter is read.
-function pageBoundary() {
+// The print suite records one kind of frame (its exact sandbox, which no other
+// frame has) instead of denying it; every other print stays denied.
+function pageBoundary(printSandbox) {
   if (window.__COPY_IMAGE_BOUNDARY__) return
   const send = globalThis.__copyImageBoundary
   const record = name => send(JSON.stringify({ denied: name }))
@@ -49,7 +51,8 @@ function pageBoundary() {
   // A throw inside a listener never reaches the caller; it only becomes an
   // unrelated uncaught error. Listeners cancel the event and report the denial.
   for (const type of ['copy', 'cut', 'paste']) document.addEventListener(type, event => { if (event.isTrusted) { event.preventDefault(); event.stopImmediatePropagation(); record(`trusted.${type}`) } }, true)
-  for (const name of ['print', 'alert', 'confirm', 'prompt', 'open', 'showOpenFilePicker', 'showSaveFilePicker', 'showDirectoryPicker', 'Worker', 'SharedWorker']) set(window, name, function () { return denied(`window.${name}`) })
+  const recorded = printSandbox && location.href === 'about:srcdoc' && window.frameElement?.getAttribute('sandbox') === printSandbox
+  for (const name of [...recorded ? [] : ['print'], 'alert', 'confirm', 'prompt', 'open', 'showOpenFilePicker', 'showSaveFilePicker', 'showDirectoryPicker', 'Worker', 'SharedWorker']) set(window, name, function () { return denied(`window.${name}`) })
   if (typeof HTMLInputElement.prototype.showPicker === 'function') set(HTMLInputElement.prototype, 'showPicker', () => denied('file-picker'))
   document.addEventListener('click', event => {
     if (event.target?.closest?.('a[download],input[type=file]')) { event.preventDefault(); event.stopImmediatePropagation(); record('file-or-download') }
@@ -66,7 +69,7 @@ function pageBoundary() {
   send(JSON.stringify({ ready: true, url: location.href }))
 }
 
-export async function prepareCopyImageProbe({ createWindow, errors, manifest }) {
+export async function prepareCopyImageProbe({ createWindow, errors, manifest, printSandbox = null }) {
   const blocked = [], frames = [], proof = [], pending = new Set()
   const denied = name => { blocked.push(name); throw new Error(`COPY_IMAGE_DENIED:${name}`) }
   const block = (object, prefix, names = functions(object)) => { for (const name of names) lock(object, name, () => denied(`${prefix}.${name}`)) }
@@ -99,7 +102,7 @@ export async function prepareCopyImageProbe({ createWindow, errors, manifest }) 
   async function setup(sessionId) {
     const send = (method, params = {}) => debug.sendCommand(method, params, sessionId)
     await send('Runtime.enable'); await send('Page.enable'); await send('Runtime.addBinding', { name: '__copyImageBoundary' })
-    const source = `try{(${pageBoundary.toString()})()}catch(error){__copyImageBoundary(JSON.stringify({error:'boundary installation:'+error}));window.stop();throw error}`
+    const source = `try{(${pageBoundary.toString()})(${JSON.stringify(printSandbox)})}catch(error){__copyImageBoundary(JSON.stringify({error:'boundary installation:'+error}));window.stop();throw error}`
     const registered = await send('Page.addScriptToEvaluateOnNewDocument', { source, runImmediately: true })
     await send('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: true, flatten: true, filter: [{ type: 'iframe' }, { exclude: true }] })
     if (sessionId) { check(registered.identifier, 'Child boundary not registered'); await send('Runtime.runIfWaitingForDebugger'); frames.find(row => row.id === sessionId).resumed = true }
