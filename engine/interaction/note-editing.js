@@ -1,6 +1,7 @@
 import { adjacentNote, noteGeometry, noteIsRtl } from './note-geometry.js'
 import { canvasOwnsFocus } from './keyboard-input.js'
 import { hoveredPoint, pointUnder } from './point-handles.js'
+import { holdsCommand } from './modifiers.js'
 
 export function createNoteEditing(context, editing) {
   const { index, targets, read, change, session } = context
@@ -58,20 +59,27 @@ export function createNoteEditing(context, editing) {
     const direction = horizontal ? reverse ? 'left' : 'right' : reverse ? 'top' : 'bottom'
     return { handled: true, result: input.type === 'key_down' && !input.repeat ? continueEditing(direction) : true }
   }
+  const far = ({ point }) => Math.hypot(point.x - pressed.press.point.x, point.y - pressed.press.point.y) > 4
   function handle(input) {
     if (input.type === 'pointer_down' && input.button === 0) {
       const target = hit(input)
       if (!target) return { handled: false }
-      pressed = { ...target, pointerId: input.pointerId, point: input.point, expected: JSON.stringify(index.getRecord(target.id)) }
+      pressed = { ...target, press: input, brushes: holdsCommand(input, context), expected: JSON.stringify(index.getRecord(target.id)) }
       change({ hoveredId: null })
       return { handled: true }
     }
     if (!pressed) return { handled: false }
     if (input.type === 'pointer_cancel' || input.type === 'key_down' && input.key === 'Escape') { pressed = null; change({ mode: 'idle' }); return { handled: true } }
-    if (input.pointerId !== pressed.pointerId) return { handled: false }
+    if (input.pointerId !== pressed.press.pointerId) return { handled: false }
+    if (pressed.brushes && far(input)) {
+      const { press } = pressed
+      pressed = null
+      context.brushFrom(press, input)
+      return { handled: true }
+    }
     if (input.type === 'pointer_up') {
-      const previous = pressed; pressed = null
-      if (JSON.stringify(index.getRecord(previous.id)) !== previous.expected || Math.hypot(input.point.x - previous.point.x, input.point.y - previous.point.y) > 4) return { handled: true }
+      const previous = pressed, moved = far(input); pressed = null
+      if (JSON.stringify(index.getRecord(previous.id)) !== previous.expected || moved) return { handled: true }
       const adjacent = adjacentNote(context, index.getRecord(previous.id), previous.direction)
       if (!adjacent.commands.length) return { handled: true, result: editing.begin(adjacent.id) }
       session.beginGesture(); session.preview(adjacent.commands); editing.adopt(adjacent.id)
@@ -79,5 +87,5 @@ export function createNoteEditing(context, editing) {
     }
     return { handled: input.type === 'pointer_move' }
   }
-  return { describe, beforeKeyboard, handle, candidate: input => pressed || input.type === 'pointer_down' && !input.afterText && hit(input), cancel() { generation++; pressed = null }, dispose() { disposed = true; generation++; pressed = null } }
+  return { describe, beforeKeyboard, handle, candidate: input => pressed || input.type === 'pointer_down' && !input.afterText && !(input.altKey && holdsCommand(input, context)) && hit(input), cancel() { generation++; pressed = null }, dispose() { disposed = true; generation++; pressed = null } }
 }

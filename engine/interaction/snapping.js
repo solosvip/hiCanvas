@@ -3,6 +3,7 @@ import { createObjectSnapping } from './object-snapping.js';
 import { snapConnectionPoint } from './control-point-snap.js';
 import { gridDescription, gridMove, gridPoint } from './grid-snapping.js';
 import { snapResize } from './resize-snapping.js';
+import { holdsCommand } from './modifiers.js';
 function checkedPreferences(patch, previous) {
   if (!patch || typeof patch !== 'object' || Array.isArray(patch) || Object.entries(patch).some(([key, value]) => !['enabled', 'controlPoints', 'grid'].includes(key) || typeof value !== 'boolean')) throw new Error('吸附偏好需要已登记的布尔选项。');
   return Object.freeze({
@@ -72,7 +73,7 @@ export function createSnapping(context, options) {
     },
     resize(ids, frame, handle, start, point, options, input) {
       clear();
-      const modifier = Boolean(input[context.snapModifier === 'meta' ? 'metaKey' : 'ctrlKey']);
+      const modifier = holdsCommand(input, context);
       const objectEnabled = preferences.enabled !== modifier, gridEnabled = preferences.grid && !modifier;
       if (!objectEnabled && !gridEnabled) return point;
       const proposed = gridEnabled ? gridPoint(point) : point;
@@ -85,7 +86,7 @@ export function createSnapping(context, options) {
       clear();
       const noted = notes.preview(starts, delta);
       if (notes.indicator()) return noted;
-      const modifier = Boolean(input[context.snapModifier === 'meta' ? 'metaKey' : 'ctrlKey']);
+      const modifier = holdsCommand(input, context);
       // Native legacy control: raw309 -> object303 even though grid310 is
       // closer; grid alone ->310. Preserve an exactly aligned (zero delta) axis.
       const grid = preferences.grid && !modifier ? gridMove(starts, delta, input) : delta;

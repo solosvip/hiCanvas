@@ -38,7 +38,7 @@ test('完全包含按组的完整外框判断；画框必须包住，局部框�
   } finally { f.close() }
 })
 
-test('Alt 涂抹检查整段路径、累积命中；取消恢复选择，松手不写画板', async () => {
+test('Alt 涂抹检查整段路径、累积命中；取消回到按下以后的选择，松手不写画板', async () => {
   const f = await selectionFixture()
   try {
     await f.click(220, 240)
@@ -48,7 +48,9 @@ test('Alt 涂抹检查整段路径、累积命中；取消恢复选择，松手�
     assert.ok(f.state().overlays.some(o => o.kind === 'scribble'))
     f.pointer('move', 50, 130, { altKey: true }); assert.equal(f.selected().length, 2)
     f.pointer('cancel', 50, 130)
-    assert.deepEqual(f.selected(), ['shape:c']); assert.equal(f.state().scribble, null)
+    assert.deepEqual(f.selected(), []); assert.equal(f.state().scribble, null)
+    await f.click(220, 240); f.pointer('down', 50, 130, { altKey: true, shiftKey: true }); f.pointer('move', 450, 130, { altKey: true, shiftKey: true }); f.pointer('cancel', 50, 130)
+    assert.deepEqual(f.selected(), ['shape:c'])
     await brush(f, [50, 130], [450, 130], { altKey: true, shiftKey: true })
     assert.deepEqual(new Set(f.selected()), new Set(['shape:a', 'shape:b', 'shape:c']))
     assert.equal(f.state().scribble, null)

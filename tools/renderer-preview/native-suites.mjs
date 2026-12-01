@@ -11,6 +11,7 @@ import { richTextSmoke } from './rich-text-smoke.mjs'
 import { prepareTextFormatProbe, textFormatSmoke } from './text-format-smoke.mjs'
 import { reclickSmoke } from './reclick-smoke.mjs'
 import { typingPressSmoke } from './typing-press-smoke.mjs'
+import { commandSmoke } from './command-smoke.mjs'
 import { themeSmoke } from './theme-smoke.mjs'
 import { detailsSmoke } from './details-smoke.mjs'
 import { hintsSmoke } from './hints-smoke.mjs'
@@ -130,6 +131,7 @@ const suites = [
   suite('textEditingOnly', 'text-editing', 'gallery=text-editing&edgeScrolling=0', [sample('textEditing', textEditingSmoke), sample('richText', richTextSmoke)]),
   suite('textFormatOnly', 'text-format', 'gallery=text-format&edgeScrolling=0', [sample('textFormat', textFormatSmoke, context => [context.prepared])], { prepare: context => prepareTextFormatProbe(context.window) }),
   suite('typingOnly', 'typing', 'gallery=text-format&edgeScrolling=0', [sample('reclick', reclickSmoke), sample('typingPress', typingPressSmoke)]),
+  suite('commandOnly', 'command', 'gallery=text-format&edgeScrolling=0', [sample('command', commandSmoke)]),
   suite('themeOnly', 'theme', 'gallery=theme&theme=light&edgeScrolling=0', [sample('theme', themeSmoke)]),
   suite('detailsOnly', 'details', 'gallery=details&theme=light&edgeScrolling=0', [sample('details', detailsSmoke)]),
   suite('outlinesOnly', 'outlines', 'gallery=outlines&theme=light&edgeScrolling=0', [sample('outlines', outlinesSmoke), sample('hints', hintsSmoke)]),

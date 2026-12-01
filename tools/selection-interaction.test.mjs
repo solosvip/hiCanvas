@@ -133,7 +133,7 @@ test('分组命中提升由选择工具决定；索引更新后覆盖层跟随�
   } finally { f.close() }
 })
 
-test('往返拖动不保存空事务；取消框选恢复原选择；只响应活动指针，输入时间可直接注入', async () => {
+test('往返拖动不保存空事务；取消框选回到按下以后的选择；只响应活动指针，输入时间可直接注入', async () => {
   const f = await setup()
   try {
     await f.click(50, 50)
@@ -142,8 +142,8 @@ test('往返拖动不保存空事务；取消框选恢复原选择；只响应�
     f.pointer('down', 0, 0); f.pointer('move', 220, 50)
     assert.equal(f.interaction.state.get().selectedIds.length, 2)
     f.key({ type: 'key_down', key: 'Escape' })
-    assert.deepEqual(f.interaction.state.get().selectedIds, ['shape:a'])
-    f.pointer('down', 50, 50); f.pointer('move', 150, 100, { pointerId: 2 }); await f.pointer('up', 150, 100, { pointerId: 2 })
+    assert.deepEqual(f.interaction.state.get().selectedIds, [])
+    await f.click(50, 50); f.pointer('down', 50, 50); f.pointer('move', 150, 100, { pointerId: 2 }); await f.pointer('up', 150, 100, { pointerId: 2 })
     assert.equal(f.session.store.get('shape:a').x, 20)
     f.pointer('cancel', 50, 50)
     assert.throws(() => f.interaction.dispatch({ type: 'key_down', key: 'Escape', time: -1 }), /时间/)

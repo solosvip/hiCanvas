@@ -34,7 +34,7 @@ test('没有字的对象再点一下不打开', async () => {
 
 test('按着 Shift、Ctrl、Cmd 不写字，Alt 写；选了几个时只选点中的那个，移过 4 像素是拖动，松开的地方算数', async () => {
   await board([geo('a', 300, 200, 300, 240), geo('b', 700, 200)], async ({ f, click, seen, editing, calm, press, drag, pointer }) => {
-    for (const [extra, left] of [[{ shiftKey: true }, []], [{ ctrlKey: true }, ['a']], [{ metaKey: true }, ['a']]]) { f.interaction.select('clear'); await click(330, 230); await click(450, 320, extra); assert.deepEqual([editing(), seen()[0]], [null, left], JSON.stringify(extra)) }
+    for (const [extra, left] of [[{ shiftKey: true }, []], [{ ctrlKey: true }, ['a']], [{ metaKey: true }, []]]) { f.interaction.select('clear'); await click(330, 230); await click(450, 320, extra); assert.deepEqual([editing(), seen()[0]], [null, left], JSON.stringify(extra)) }
     f.interaction.select('clear'); await click(330, 230); await click(450, 320, { altKey: true }); assert.equal(editing(), 'a', 'Alt'); await calm()
     f.interaction.select('all'); await click(450, 320); assert.deepEqual([editing(), seen()[0]], [null, ['a']], '选了两个'); await click(450, 320); assert.equal(editing(), 'a'); await calm()
     press(450, 320); drag(455, 320); await pointer('up', 455, 320); assert.equal(editing(), null, '拖动')

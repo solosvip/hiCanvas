@@ -4,6 +4,7 @@ import { clamp, connectionCoordinates, constrainConnectionPoint, distance, lineP
 import { connectionMiddle, describeConnection } from './connection-handles.js'
 import { captureBindingTargets, createTerminalBinding } from './connection-binding.js'
 import { hoveredPoint, pointUnder } from './point-handles.js'
+import { holdsCommand } from './modifiers.js'
 
 // A connection gesture owns only its captured records. Runtime owns the
 // transaction, revision conflict and undo. No routing or label session here.
@@ -30,6 +31,7 @@ export function createConnectionEditing(context) {
     g.lastInput = input
     g.moved ||= distance(input.point, g.screen) > 4
     if (!g.moved) return
+    if (g.brushes) { gesture = null; session.cancelGesture(); context.brushFrom(g.press, input); return }
     const page = screenToCanvas(input.point, read().camera), point = g.coordinates.local(page)
     const props = {}, commands = [], handle = g.handle
     context.snapping.clear()
@@ -66,7 +68,7 @@ export function createConnectionEditing(context) {
   }
   function candidate(input) {
     if (gesture) return true
-    if (input.type !== 'pointer_down' || input.afterText) return null
+    if (input.type !== 'pointer_down' || input.afterText || input.altKey && holdsCommand(input, context)) return null
     const state = read(), overlay = describeConnection(context, state)
     if (!overlay || state.textEditing || state.croppingId || state.temporaryTool || input.button !== 0) return false
     const page = screenToCanvas(input.point, state.camera)
@@ -77,11 +79,11 @@ export function createConnectionEditing(context) {
     const shape = index.getRecord(id), coordinates = connectionCoordinates(index, id)
     return { shape, coordinates, local: coordinates.local(page), geometry: getConnectionGeometry(shape, targets.records), handle }
   }
-  function start(input, picked) {
+  function start(input, picked, brushes) {
     if (!picked) return false
     const { shape, coordinates, local, geometry, handle } = picked
     session.beginGesture()
-    gesture = { pointerId: input.pointerId, screen: input.point, local, handle, shape, geometry, coordinates, moved: false,
+    gesture = { press: input, brushes, pointerId: input.pointerId, screen: input.point, local, handle, shape, geometry, coordinates, moved: false,
       expected: JSON.stringify(shape), bindings: JSON.stringify(targets.records.bindingsFrom(shape.id)),
       targetsMatch: captureBindingTargets(context, shape.id),
       binding: shape.type === 'arrow' && handle.kind === 'vertex' ? createTerminalBinding(context, shape.id, handle.id) : null }
@@ -90,6 +92,7 @@ export function createConnectionEditing(context) {
   }
   function up(input) {
     preview(input)
+    if (!gesture) return
     const current = gesture; gesture = null; context.snapping.clear()
     change({ mode: 'idle', handleCursor: null })
     if (current.moved) return session.commitGesture()
@@ -116,13 +119,13 @@ export function createConnectionEditing(context) {
   // Taken over from the select tool, which saw the press and the first move.
   function dragLabel(press, id, input) {
     change({ selectedIds: [id], focusedGroupId: targets.scopeFor(id, id) })
-    start(press, describeGrip(id, screenToCanvas(press.point, read().camera), { id: 'label', kind: 'label' }))
+    start(press, describeGrip(id, screenToCanvas(press.point, read().camera), { id: 'label', kind: 'label' }), false)
     preview(input)
   }
   return { cancel, candidate, describe, dragLabel, get pressed() { return gesture !== null }, refreshSnapping:()=>{if(gesture?.lastInput)preview(gesture.lastInput)}, applyChanges: changes => gesture?.targetsMatch.apply(changes),
     get needsFrame() { return Boolean(gesture?.moved && gesture.binding?.needsFrame) },
     handle(input, picked) {
-      if (input.type === 'pointer_down' && !gesture) return { handled: start(input, picked) }
+      if (input.type === 'pointer_down' && !gesture) return { handled: start(input, picked, holdsCommand(input, context)) }
       if (!gesture) return { handled: false }
       if (input.type === 'key_down' && input.key === 'Escape' || input.type === 'pointer_cancel' && input.pointerId === gesture.pointerId) { cancel(); return { handled: true } }
       if (input.type === 'frame') { if (gesture.lastInput) preview({ ...gesture.lastInput, time: input.time }); return { handled: true } }

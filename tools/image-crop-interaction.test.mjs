@@ -74,7 +74,7 @@ test('F15 比例裁剪后的边柄保持比例；双击边界复位，双击图�
   } finally { f.close() }
 })
 
-test('裁剪中只有两次点在同一条边上才复位：单击、双击里面、第二下拖动、换指针、Ctrl 临时裁剪都不复位', async () => {
+test('裁剪中只有两次点在同一条边上才复位：单击、双击里面、第二下拖动、换指针、Command 临时裁剪都不复位', async () => {
   const cropped = async run => {
     const f = await setup()
     try {
@@ -87,7 +87,7 @@ test('裁剪中只有两次点在同一条边上才复位：单击、双击里�
   await cropped(async (f, width) => { await f.click(280, 210); f.pointer('down', 280, 210); await f.pointer('up', 260, 210); assert.deepEqual([width(), f.commits.length], [160, 2], '第二下拖走') })
   await cropped(async (f, width) => { await f.click(280, 210); f.pointer('down', 280, 210); f.pointer('move', 270, 210); await f.pointer('up', 280, 210); assert.deepEqual([width(), f.interaction.state.get().mode], [180, 'cropping'], '第二下拖走又回来') })
   await cropped(async (f, width) => { await f.click(280, 210); f.pointer('down', 280, 210); f.pointer('up', 280, 210, { pointerId: 2 }); assert.equal(width(), 180, '别的指针松开'); await f.pointer('up', 280, 210); assert.equal(width(), 240) })
-  await cropped(async (f, width) => { f.crop({ type: 'finish' }); for (let i = 0; i < 2; i++) { f.pointer('down', 280, 210, { ctrlKey: true }); await f.pointer('up', 280, 210, { ctrlKey: true }) } assert.deepEqual([width(), f.commits.length, f.interaction.state.get().croppingId], [180, 1, null], 'Ctrl') })
+  await cropped(async (f, width) => { f.crop({ type: 'finish' }); for (let i = 0; i < 2; i++) { f.pointer('down', 280, 210, { metaKey: true }); await f.pointer('up', 280, 210, { metaKey: true }) } assert.deepEqual([width(), f.commits.length, f.interaction.state.get().croppingId], [180, 1, null], 'Command') })
 })
 
 test('双击来自两次真实点击，超过400毫秒或16屏幕像素重新计数', async () => {
@@ -123,13 +123,13 @@ test('保存期间被忽略的点击不参与计数，保存结束后的单击�
   } finally { resume?.(); await saving?.catch(()=>{}); f.close() }
 })
 
-test('F13 Ctrl 拖选中图片边柄临时裁剪，松手一次提交并回到选择', async () => {
+test('F13 Command 拖选中图片边柄临时裁剪，松手一次提交并回到选择', async () => {
   const f = await setup()
   try {
     await f.click(220,210)
-    f.pointer('down',340,210,{ctrlKey:true}); f.pointer('move',280,210,{ctrlKey:true})
+    f.pointer('down',340,210,{metaKey:true}); f.pointer('move',280,210,{metaKey:true})
     assert.equal(f.shape().props.w,180); assert.equal(f.shape().props.crop.bottomRight.x,.75)
-    await f.pointer('up',280,210,{ctrlKey:true})
+    await f.pointer('up',280,210,{metaKey:true})
     assert.equal(f.commits.length,1); assert.equal(f.interaction.state.get().croppingId,null)
   } finally { f.close() }
 })
