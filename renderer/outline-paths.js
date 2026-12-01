@@ -3,8 +3,9 @@ import { getLabelOutline, getShapeOutline } from './shape-outline.js'
 
 const empty = Object.freeze([])
 export const connected = new Set(['line', 'arrow'])
-// Every object an outline description names, each once.
-export const outlineIds = item => new Set([...item.ids, ...item.labelIds, ...(item.hoveredId ? [item.hoveredId] : [])])
+// Every object an outline description names, and what an arrow would hold on to,
+// each once.
+export const outlineIds = (item, targetId = null) => new Set([...(item ? [...item.ids, ...item.labelIds] : []), ...(item?.hoveredId ? [item.hoveredId] : []), ...(targetId ? [targetId] : [])])
 
 function chainOf(store, id) {
   const chain = [], seen = new Set()
@@ -51,9 +52,9 @@ export function createOutlinePaths(store) {
     cache.set(id, { chain, geometry, labelOnly, value })
     return value
   }
-  return item => {
-    if (!item) { cache.clear(); return empty }
-    const labels = new Set(item.labelIds), ids = outlineIds(item)
+  return (item, targetId = null) => {
+    if (!item && !targetId) { cache.clear(); return empty }
+    const labels = new Set(item?.labelIds), ids = outlineIds(item, targetId)
     for (const id of cache.keys()) if (!ids.has(id)) cache.delete(id)
     return [...ids].map(id => read(id, labels.has(id))).filter(Boolean)
   }

@@ -3,3 +3,6 @@ export const handleCornerHitSize = 12
 export const handleEdgeHitSize = 8
 export const handleRotationOffset = 7
 export const handleRotationRadius = 6
+export const pointHitSize = 24
+export const touchHitSize = 44
+export const touchRotationOffset = 15.75

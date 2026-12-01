@@ -32,6 +32,13 @@ colors:
   overlay-selection: "#3182ed"
   overlay-handle-fill: "#f9fafb"
   overlay-handle-fill-dark: "#101011"
+  overlay-point-fill: "#ffffff"
+  overlay-halo: "#1f8fff3d"
+  overlay-halo-dark: "#2497ff33"
+  overlay-anchor: "#00000029"
+  overlay-anchor-dark: "#f9fafb29"
+  overlay-group: "#0000007f"
+  overlay-group-dark: "#f9fafb7f"
   overlay-brush-stroke: "#8d8d8d40"
   overlay-brush-fill: "#9393931a"
   minimap-background: "#edf0f2"
@@ -117,6 +124,23 @@ spacing:
   overlay-edge-hit: 8px
   overlay-rotate-offset: 7px
   overlay-rotate-radius: 6px
+  overlay-corner-size: 8px
+  overlay-hint-stroke: 2.5px
+  overlay-group-stroke: 1px
+  overlay-point-radius: 4px
+  overlay-point-radius-small: 3px
+  overlay-point-hit: 24px
+  overlay-halo-radius: 12px
+  overlay-halo-radius-touch: 20px
+  overlay-touch-hit: 44px
+  overlay-touch-rotate-offset: 15.75px
+  overlay-touch-rotate-radius: 4.5px
+  overlay-touch-bar-width: 4px
+  overlay-touch-bar-length: 18px
+  overlay-anchor-stroke: 2px
+  overlay-anchor-inset: 4px
+  overlay-anchor-cross: 3px
+  overlay-anchor-ring: 4px
   minimap-width: 152px
   minimap-height: 88px
   minimap-breakpoint: 840px
@@ -220,9 +244,9 @@ Cowart 与 tldraw 的既有组件是本轮沿用的上游界面。`src/styles/co
 
 对象吸附提示线复用 error（接近旧版截图的红色）与 overlay-brush-stroke 细线，叉形锚点和等间距中点刻度复用 xs 长度；线宽与标记尺寸固定为屏幕 CSS 像素，位置使用画布坐标。旧版精确颜色和线宽未取得可确认读数，本轮沿用这些既有令牌，作为功能清单中的有意差异。提示仅在变换手势中显示，松手、取消、切换工具和失焦时清除；不增加正式设置界面。
 
-便签四边中点显示相邻续建的「+」柄，屏幕尺寸固定，复用 overlay-handle-size、overlay-handle-stroke、overlay-rotate-radius、overlay-selection、surface、full 圆角令牌；十字由两条既有线宽和半径尺寸的同色短线组成。编辑时只隐藏纸面文字，保留纸面和署名；便签编辑区复用统一富文本视图、原字体、标签颜色和16px文档内边距，不新增应用浮栏。
+便签选中后四边中点各有一个相邻续建的控制点：朝外的半个圆点，半径 overlay-point-radius-small，颜色是 overlay-selection，没有描边；便签在屏幕上不到 96px 时只剩下面一个。编辑时只隐藏纸面文字，保留纸面和署名；便签编辑区复用统一富文本视图、原字体、标签颜色和16px文档内边距，不新增应用浮栏。
 
-线条和连接箭头的选中态显示圆形端点与段间控制柄，复用 overlay-handle-size、overlay-handle-stroke、overlay-selection、surface 和 full 圆角令牌；尺寸及点击范围保持屏幕 CSS 像素。单选连接线使用这些控制柄，多选仍用共同选择框。控制点吸附的临时指示使用同尺寸 overlay-selection 圆点，松手或取消即消失，不写入画板。
+单选的线条和箭头用圆形控制点代替选择框：半径 overlay-point-radius，描边和选择框同色同宽，里面是 overlay-point-fill，两套主题都是白的。线条段间能加的点只在指针移上去时出现；箭头身长不到 48px、折线中间那段不到 24px 时没有中点。指针下和按住的那个点有一圈光晕：overlay-halo、半径 overlay-halo-radius，在轮廓上面、圆点下面；拖动时都收起。多选仍用共同选择框。点的尺寸和点击范围（overlay-point-hit）都是屏幕像素，不随缩放变。控制点吸附的临时指示是 overlay-handle-size 大小的 overlay-selection 圆点，松手或取消即消失，不写入画板。
 
 选择动作的合成预览将无快捷键的拉伸、堆排、紧凑排布、全部解锁和适配画框按钮放进既有视角工具栏，沿用现有按钮、禁用、焦点与间距令牌。可用状态由编辑层提供，不新增正式菜单或视觉令牌。
 
@@ -244,11 +268,15 @@ Cowart 与 tldraw 的既有组件是本轮沿用的上游界面。`src/styles/co
 
 2026-11-30 读旧版画布的像素，沿用既有观感，不是新设计：选中和悬停的对象沿自己的轮廓描一圈 overlay-selection，选择框另描一层，两者线宽都是 overlay-outline-stroke（1.5px），任何缩放、浅色深色都一样，不向整像素靠。所有轮廓合成一条线只描一次，对象挨着的地方不加重；选择框叠在轮廓上时会略深。组没有自己的轮廓，用虚线框：每条边分成 floor(长 ÷ overlay-outline-period) 段，每段长 overlay-outline-dash，首尾各半段，转角总是连着的。移动、缩放、旋转中和其他工具下都不画，选择仍在。overlay-selection-stroke（2px）只用于焦点框和图标，不用于选择框。框选矩形的描边和填充用 overlay-brush-stroke、overlay-brush-fill（分别在浅色和深色旧版画板上读像素反算，两套同一个值），屏幕线宽约 1px（2026-11-25 测量）；覆盖层线宽不随画布缩放变化。规范没有线宽分组，画布覆盖层的线宽作为尺寸放在 spacing 里，名字以 overlay- 开头；只用于覆盖层，不用于间距。
 
-2026-11-25 在隔离旧版 tldraw 5.1.1 合成画板中，以原生鼠标和 overlay canvas 截图像素测量：四角手柄外径 10px（含 2px overlay-selection 边框，里面是画板底色），角点命中范围中心左右上下各 6px，边线命中范围各 4px；旋转区域不画图标，位于每个角向外两个方向各 7px 处、半径约 6px。像素尺寸置信度高，旋转命中圆来自鼠标光标网格观察、置信度中。尺寸及命中范围均为屏幕 CSS 像素，不随视角缩放变化；overlay- 前缀的 spacing 只用于覆盖层尺寸和输入命中，不用于页面间距。
+四角手柄是 overlay-corner-size（8px）的方块，里面是画板底色，描边和选择框同色同宽、骑在边上，外缘 9.5px，跟着对象转、不向整像素靠。选择框两边都不到 16px 时只剩左上角，一边不到时剩左上和右下，不画的角照样能拖。命中范围：角在中心左右上下各 6px，边各 4px，旋转区在每个角向外两个方向各 7px 处、半径 6px，不画图标（2026-11-25 鼠标光标网格，旋转区置信度中）。尺寸及命中范围都是屏幕像素，不随缩放变；overlay- 前缀的 spacing 只用于覆盖层尺寸和输入命中，不用于页面间距。
+
+用手指选中时：框上方中间外 overlay-touch-rotate-offset 处有一个圆形旋转柄（半径 overlay-touch-rotate-radius，画板底色、同样的描边），框窄于 32px 时在左边中间，再矮就没有；单张图片和视频在下方，倒过来时回到上方；文字对象高 46px 起两侧各有一条竖条（overlay-touch-bar-width × overlay-touch-bar-length，圆头）改宽度。线条能加的点一直画，用小一号的圆；按住点的光晕是 overlay-halo-radius-touch。手指的点击范围不小于 overlay-touch-hit（44px）；角往框里只到边长的四分之一，小对象中间留给移动。
+
+操作提示（2026-11-30、12-01 读旧版画布的像素）：箭头要连的对象，和悬停一样沿轮廓描一圈；要放进去的画框描 overlay-hint-stroke（2.5px）。选中的箭头绑定了对象时，从尖到锚点有一段虚线：overlay-anchor 色、overlay-anchor-stroke 宽、圆头，两头各留 overlay-anchor-inset，分段规则写在 `renderer/anchor-painter.js`；移动时锚点画记号，对着一个点是边长 overlay-anchor-cross 的叉，对着对象是半径 overlay-anchor-ring 的圈。正在里面的组有一个虚线外框，overlay-group 色、overlay-group-stroke（1px）、圆头，画在组里、成员的下面，分段规则写在 `renderer/group-frame.js`。光晕、锚点虚线、组的外框两套主题取值不同，其余相同。
 
 基础画板、拖动手柄、标注工具、颜色与样式面板、图片工具栏、AI 框及生成面板、HTML 编辑工具栏、Slides 工具栏与演示层均复用上游组件。默认、悬停、焦点、选中、禁用、加载、错误状态沿用已有实现。
 
-图片裁剪复用选择框与现有手柄的颜色和尺寸，裁剪框线宽也是 overlay-outline-stroke；边中点加短柄，屏幕尺寸不随画布缩放变化。裁剪框外的原图按约 10% 显示，对照旧版合成图片的裁剪状态取样；`overlay-crop-ghost` 的透明度用于原图预览的透明蒙版。裁剪控件沿用浮层、按钮、间距、焦点与禁用令牌，不增加永久侧栏。
+图片裁剪框的线和选择框同色同宽，角柄是 overlay-handle-size（10px）的方块、overlay-handle-stroke（2px）边，边中点加短柄，屏幕尺寸不随画布缩放变化。裁剪框外的原图按约 10% 显示，对照旧版合成图片的裁剪状态取样；`overlay-crop-ghost` 的透明度用于原图预览的透明蒙版。裁剪控件沿用浮层、按钮、间距、焦点与禁用令牌，不增加永久侧栏。
 2026-11-26 隔离旧版原生 Alt 拖动观察：涂抹轨迹使用约 12 CSS px 主色笔迹、透明度约 32%，线端圆润，停住时留下末端圆点；轨迹随时间缩短，已经选中的对象不随轨迹消失。像素尺寸与透明度置信度高；尾迹寿命按逐帧观察约 100ms 近似，置信度中。颜色与线宽分别放入 overlay-scribble-stroke 色彩、尺寸令牌，屏幕线宽不随缩放变化。
 
 ## Do's and Don'ts

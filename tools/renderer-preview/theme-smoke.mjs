@@ -2,6 +2,7 @@ import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { detailsReadings } from './details-fixture.js'
+import { selectionCorner } from './outlines-probe.mjs'
 import { themeBoard, themeCard, themeFrame, themePaper, themeReadings } from './theme-readings.js'
 
 const rgb = hex => [1, 3, 5].map(i => Number.parseInt(hex.slice(i, i + 2), 16))
@@ -113,7 +114,7 @@ export async function themeSmoke(target, output) {
     // Selection handles show the board, brush and links their own colours.
     for (const theme of ['light', 'dark']) {
       await click(110, 36); equal((await state()).selectedIds, ['shape:black-solid'], '选中')
-      equal(await style('[data-selection-handle]', 'background-color'), [css(themeBoard[theme])], `${theme} 选框手柄`)
+      equal(`rgb(${(await selectionCorner(evaluate)).fill.join(', ')})`, css(themeBoard[theme]), `${theme} 选框手柄`)
       await capture(`theme-selected-${theme}`)
       await mouse('mouseMove', 1260, 700); await mouse('mouseDown', 1260, 700); await mouse('mouseMove', 1160, 640, ['leftButtonDown'])
       near((await capture(`theme-brush-${theme}`))(1210, 670), blend(rgb(themeBoard[theme]), [147, 147, 147], 26 / 255), `${theme} 框选底色`)

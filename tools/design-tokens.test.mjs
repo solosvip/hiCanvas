@@ -17,7 +17,7 @@ test('官方同次导出生成CSS与宿主数值令牌；任一产物漂移都�
     const cssPath = join(root, 'src/styles/tokens.css'), jsPath = join(root, 'src/styles/tokens.js')
     const css = await readFile(cssPath, 'utf8'), js = await readFile(jsPath, 'utf8')
     const values = JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e', "import('./src/styles/tokens.js').then(values => process.stdout.write(JSON.stringify(values)))"], { cwd: root, encoding: 'utf8' }))
-    const mapping = { handleCornerHitSize: 'overlay-handle-hit', handleEdgeHitSize: 'overlay-edge-hit', handleRotationOffset: 'overlay-rotate-offset', handleRotationRadius: 'overlay-rotate-radius' }
+    const mapping = { handleCornerHitSize: 'overlay-handle-hit', handleEdgeHitSize: 'overlay-edge-hit', handleRotationOffset: 'overlay-rotate-offset', handleRotationRadius: 'overlay-rotate-radius', pointHitSize: 'overlay-point-hit', touchHitSize: 'overlay-touch-hit', touchRotationOffset: 'overlay-touch-rotate-offset' }
     for (const [name, token] of Object.entries(mapping)) assert.equal(values[name], Number(css.match(new RegExp(`--spacing-${token}:\\s*([0-9.]+)px;`))[1]))
     assert.equal(values.handleCornerHitSize, 18, '改DESIGN必须同时改变数值产物')
     const textPath = join(root, 'renderer/text-tokens.js'), text = await readFile(textPath, 'utf8')

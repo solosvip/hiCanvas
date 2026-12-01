@@ -1,21 +1,30 @@
-import { screenToCanvas } from '../../renderer/geometry.js'
 import { adjacentNote, noteGeometry, noteIsRtl } from './note-geometry.js'
 import { canvasOwnsFocus } from './keyboard-input.js'
+import { hoveredPoint, pointUnder } from './point-handles.js'
 
 export function createNoteEditing(context, editing) {
   const { index, targets, read, change, session } = context
   let pressed = null, continuing = false, disposed = false, generation = 0
-  function describe(state) {
-    if (state.toolId !== 'select' || state.temporaryTool || !canvasOwnsFocus(state.inputContext) || state.inputContext.isComposing || state.textEditing || state.croppingId || state.selectedIds.length !== 1 || !['idle', 'pointing'].includes(state.mode)) return null
+  // 2026-12-01, the legacy overlay canvas read back: half a dot of 3 px outside the
+  // middle of each side, on a note under about 96 screen px only below it (90 px had
+  // the one, 100 px all four), at any zoom; a halo within 12 px, as around the points
+  // of a connection. None for a finger.
+  const allSides = 96
+  function points(shape, state) {
+    const { w, h, handles } = noteGeometry(index, shape)
+    return handles.filter(handle => (handle.id === 'bottom' || Math.min(w, h) * state.camera.z >= allSides) && index.isPointVisible(shape.id, handle))
+  }
+  function describe(state, pointer) {
+    if (state.toolId !== 'select' || state.temporaryTool || !canvasOwnsFocus(state.inputContext) || state.inputContext.isComposing || state.textEditing || state.croppingId || state.selectedIds.length !== 1 || state.isCoarsePointer || !['idle', 'pointing'].includes(state.mode)) return null
     const shape = index.getRecord(state.selectedIds[0])
     if (shape?.type !== 'note') return null
-    return { kind: 'note', id: shape.id, bounds: { x: 0, y: 0, w: 0, h: 0 }, handles: noteGeometry(index, shape).handles.filter(handle => index.isPointVisible(shape.id, handle)) }
+    const handles = points(shape, state), activeId = pressed ? pressed.direction : hoveredPoint(handles, pointer, state.camera, context.handleMetrics)?.id
+    return { kind: 'note', id: shape.id, bounds: { x: 0, y: 0, w: 0, h: 0 }, ...(activeId && { activeId }), handles }
   }
   function hit(input) {
     const overlay = describe(read())
     if (!overlay || !input.point) return null
-    const point = screenToCanvas(input.point, read().camera), radius = context.handleMetrics.cornerHit / read().camera.z
-    const handle = overlay.handles.find(h => Math.hypot(h.x - point.x, h.y - point.y) <= radius)
+    const handle = pointUnder(overlay.handles, input, read().camera, context.handleMetrics)
     return handle && { id: overlay.id, direction: handle.id }
   }
   async function continueEditing(direction) {
@@ -54,6 +63,7 @@ export function createNoteEditing(context, editing) {
       const target = hit(input)
       if (!target) return { handled: false }
       pressed = { ...target, pointerId: input.pointerId, point: input.point, expected: JSON.stringify(index.getRecord(target.id)) }
+      change({ hoveredId: null })
       return { handled: true }
     }
     if (!pressed) return { handled: false }

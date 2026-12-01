@@ -8,6 +8,7 @@ import { useCanvasTheme } from './theme.js'
 import { Embed } from './embed.js'
 import { Bookmark } from './bookmark.js'
 import { FrameState } from './frame-state.js'
+import { GroupFrame } from './group-frame.js'
 import { Note } from './note.js'
 import { Connection } from './connection.js'
 import { Stroke } from './stroke.js'
@@ -41,6 +42,7 @@ const Shape = memo(function Shape({ scene, id, camera }) {
   else {
     if (connectionTypes[shape.type]) body = h(connectionTypes[shape.type], { scene, shape, theme, key: 'body' })
     else if (getShapeBounds(shape)) body = shape.type === 'note' ? h(Note, { scene, shape, theme, key: 'body' }) : shape.type === 'bookmark' ? h(Bookmark, { shape, scene, theme, key: 'body' }) : shape.type === 'embed' ? h(Embed, { shape, scene, theme, key: 'body' }) : shape.type === 'video' ? h(Video, { scene, shape, key: 'body' }) : shape.type === 'image' ? h(Image, { scene, props, key: 'body' }) : shape.type === 'text' ? h(Text, { props, theme, key: 'body' }) : drawings[shape.type]?.body ? h(drawings[shape.type].body, { shape, theme, key: 'body' }) : shape.type === 'geo' ? h(Geometry, { shape, theme, key: 'body' }) : null
+    if (shape.type === 'group') body = h(GroupFrame, { scene, id, camera, key: 'frame' })
     body = [body, h(Children, { scene, parentId: id, camera, key: 'children' })]
     if (shape.type === 'geo') body.push(h(GeoLabel, { key: 'label', props, theme }))
   }

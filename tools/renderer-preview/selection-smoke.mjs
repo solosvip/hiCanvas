@@ -1,6 +1,7 @@
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
+import { selectionCorner } from './outlines-probe.mjs'
 
 const check = (value, message) => { if (!value) throw new Error(message) }
 const until = async predicate => {
@@ -16,15 +17,12 @@ async function screenStrokeProbe(target, output) {
   const original = await evaluate('window.__HICANVAS_RENDERER_PREVIEW__.getCamera()')
   const selected = await evaluate('window.__HICANVAS_RENDERER_PREVIEW__.getState().selectedShapes[0]')
   const visibility = await evaluate("document.querySelector('[data-renderer-world]').style.visibility")
-  // The corner handles overlap the sampling strip: their blue must not count.
-  const hiddenSelector = '[data-selection-handle]'
-  const hiddenVisibility = await evaluate(`Array.from(document.querySelectorAll('${hiddenSelector}'), e => {const before=e.style.visibility;e.style.visibility='hidden';return before})`)
   try {
     await evaluate("document.querySelector('[data-renderer-world]').style.visibility='hidden'")
     for (const z of [.5, 1, 1.5, 2, 8]) {
       await evaluate(`window.__HICANVAS_RENDERER_PREVIEW__.resetCamera({x:${30 / z - selected.x},y:${120 / z - selected.y},z:${z}});void 0`)
       await delay(80)
-      const box = await evaluate(`(() => {const element=document.querySelector('[data-overlay-kind=selection]');const r=element.getBoundingClientRect();return{x:r.x+r.width/2,y:r.y,viewport:innerWidth,paintContrast:237-49}})()`)
+      const corner = await selectionCorner(evaluate), box = { x: corner.box.x + corner.box.w / 2, y: corner.box.y, viewport: await evaluate('innerWidth'), paintContrast: 237 - 49 }
       const image = await target.webContents.capturePage(), size = image.getSize(), pixels = image.toBitmap()
       await writeFile(join(output, `selection-stroke-${z}.png`), image.toPNG())
       const ratio = size.width / box.viewport, x = Math.round(box.x * ratio), y = Math.round(box.y * ratio)
@@ -39,7 +37,6 @@ async function screenStrokeProbe(target, output) {
     }
     return measurements
   } finally {
-    await evaluate(`document.querySelectorAll('${hiddenSelector}').forEach((e,i)=>{e.style.visibility=${JSON.stringify(hiddenVisibility)}[i]});void 0`)
     await evaluate(`document.querySelector('[data-renderer-world]').style.visibility=${JSON.stringify(visibility)};window.__HICANVAS_RENDERER_PREVIEW__.resetCamera(${JSON.stringify(original)});void 0`)
     await delay(30)
   }
@@ -59,8 +56,8 @@ export async function selectionSmoke(target, output, { persistent = false } = {}
   await evaluate('window.__HICANVAS_RENDERER_PREVIEW__.resetCamera({x:100,y:100,z:1});void 0')
   await click(140, 140)
   const initial = await selected(['shape:perf-0'])
-  const style = await evaluate(`(() => {const r=document.querySelector('[data-overlay-kind="selection"]');return {box:{x:r.getBoundingClientRect().x,y:r.getBoundingClientRect().y,w:r.getBoundingClientRect().width,h:r.getBoundingClientRect().height}}})()`)
-  check(style.box.x === 100 && style.box.y === 100 && style.box.w === 96, '覆盖层位置与形状不符')
+  const style = await selectionCorner(evaluate)
+  check(style.box.x === 100 && style.box.y === 100 && style.box.w === 96 && style.visible === 'visible' && style.share > .7, `覆盖层位置与形状不符：${JSON.stringify(style)}`)
   await writeFile(join(output, 'selection.png'), (await target.webContents.capturePage()).toPNG())
   await click(268, 140, true); await selected(['shape:perf-0', 'shape:perf-1'])
   await click(140, 140, true); await selected(['shape:perf-1'])

@@ -4,6 +4,7 @@ import { createScribble } from './scribble.js'
 import { createHandleGesture } from './handle-gesture.js'
 import { hitSelectionHandle, inSelectionBox, selectionHandleCursor } from './selection-handles.js'
 import { connectionCoordinates } from './connection-coordinates.js'
+import { isTouch } from './point-handles.js'
 import { matchesCanvasShortcut } from './shortcuts.js'
 import { createFrameDrag } from './frame-interaction.js'
 
@@ -42,7 +43,7 @@ export function createSelectionTool(context) {
     if (gesture || handles.active || session.state.get().isSubmitting || ![0, 2].includes(input.button)) return
     const state = read(), start = screenToCanvas(input.point, state.camera), overlay = state.overlays.find(o => o.kind === 'selection')
     if (input.button === 2) return menu(start, state, overlay)
-    const handle = hitSelectionHandle(overlay, start, state.camera.z, handleMetrics)
+    const handle = hitSelectionHandle(overlay, start, state.camera.z, handleMetrics, isTouch(input))
     if (handle) return handles.begin(input, handle, { ...overlay.bounds, rotation: overlay.rotation })
     const picked = pick.at(start, state), hit = picked.id, before = state.selectedIds
     const inside = hit ? null : pick.selected(start, state), boxed = inBox(start, state, overlay)
@@ -82,14 +83,15 @@ export function createSelectionTool(context) {
   }
   // A finger rests on nothing: touch input never hovers.
   function hoverAt(input, state, overlay) {
-    const point = screenToCanvas(input.point, state.camera), handle = hitSelectionHandle(overlay, point, state.camera.z, handleMetrics)
+    if (context.pointAt(input)) return { handle: null, point: true, hoveredId: null }
+    const point = screenToCanvas(input.point, state.camera), handle = hitSelectionHandle(overlay, point, state.camera.z, handleMetrics, isTouch(input))
     return { handle, hoveredId: handle || input.pointerType === 'touch' ? null : pick.at(point, state).id }
   }
   function move(input) {
     const state = read(), point = screenToCanvas(input.point, state.camera)
     if (!gesture) {
-      const overlay = state.overlays.find(o => o.kind === 'selection'), { handle, hoveredId } = hoverAt(input, state, overlay)
-      change({ hoveredId, handleCursor: selectionHandleCursor(handle, overlay?.rotation || 0) || (!handle && context.textLinks.at(input.point) ? 'pointer' : null) }); return
+      const overlay = state.overlays.find(o => o.kind === 'selection'), { handle, point: onPoint, hoveredId } = hoverAt(input, state, overlay)
+      change({ hoveredId, handleCursor: onPoint ? 'grab' : selectionHandleCursor(handle, overlay?.rotation || 0) || (!handle && context.textLinks.at(input.point) ? 'pointer' : null) }); return
     }
     if (input.pointerId !== gesture.pointerId) return
     if (gesture.kind === 'pointing' && Math.hypot(input.point.x - gesture.startScreen.x, input.point.y - gesture.startScreen.y) <= threshold) return
@@ -145,10 +147,10 @@ export function createSelectionTool(context) {
       const commands = updates(gesture.copy?.starts || gesture.starts, delta)
       if (commands.length) gesture.frames.preview(commands)
     }
-    gesture.frames.contain(gesture.copy?.starts || gesture.starts, point)
+    const dropFrameId = gesture.frames.contain(gesture.copy?.starts || gesture.starts, point)
     gesture.delta = delta
     gesture.expected = captureRecords([...gesture.starts, ...(gesture.copy?.starts || [])])
-    change({ mode: 'dragging' })
+    change({ mode: 'dragging', dropFrameId })
   }
   function up(input) {
     if (!gesture || input.pointerId !== gesture.pointerId) return

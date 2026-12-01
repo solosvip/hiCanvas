@@ -1,16 +1,13 @@
+import { paintAnchors } from './anchor-painter.js'
+import { paintPoints, paintSelectionHandles } from './handle-painter.js'
+import { readOverlayTokens } from './overlay-tokens.js'
+
 const empty = Object.freeze([])
+const layers = ['view', 'entries', 'groups', 'box', 'handles', 'points', 'taking', 'anchors', 'marks', 'targets', 'theme']
 
 export function createOutlinePainter(canvas) {
   const context = canvas.getContext('2d')
-  let paint = null, size = { w: 0, h: 0, ratio: 1 }, last = null, joined = { visible: empty, path: null, origin: null }, blank = true
-  // Read when there is something to draw: hosts which only show boards load no
-  // editing tokens.
-  function tokens() {
-    const style = canvas.ownerDocument.defaultView.getComputedStyle(canvas), length = name => parseFloat(style.getPropertyValue(`--spacing-overlay-outline-${name}`))
-    const value = { color: style.getPropertyValue('--color-overlay-selection').trim(), stroke: length('stroke'), dash: length('dash'), period: length('period') }
-    if (!value.color || ![value.stroke, value.dash, value.period].every(n => n > 0)) throw new Error('描边缺少有效的颜色和线宽设计令牌。')
-    return value
-  }
+  let paint = null, painted, size = { w: 0, h: 0, ratio: 1 }, last = null, joined = { visible: empty, path: null, origin: null }, blank = true
   // Where the canvas sits never changes while panning, and what is in view seldom
   // does: the joined path is kept until it would contain something else.
   function join(entries, view) {
@@ -21,10 +18,10 @@ export function createOutlinePainter(canvas) {
     for (const entry of visible) path.addPath(entry.path, { e: entry.origin.x - origin.x, f: entry.origin.y - origin.y })
     return (joined = { visible, path, origin })
   }
-  const place = (view, { x, y, rotation = 0 }) => {
+  const place = (view, { x, y, rotation = 0 }, width = paint.stroke) => {
     const k = view.z * size.ratio, cos = Math.cos(rotation) * k, sin = Math.sin(rotation) * k
     context.setTransform(cos, sin, -sin, cos, (x + view.x) * k, (y + view.y) * k)
-    context.lineWidth = paint.stroke / view.z
+    context.lineWidth = width / view.z
   }
   function dashed(view, frame) {
     place(view, frame)
@@ -46,25 +43,30 @@ export function createOutlinePainter(canvas) {
     context.fillRect(-half, -half, w + width, width); context.fillRect(-half, h - half, w + width, width)
     context.fillRect(-half, half, width, inner); context.fillRect(w - half, half, width, inner)
   }
-  function draw({ view, entries, groups, box }) {
-    const something = (entries.length || groups.length || box) && size.w > 0 && size.h > 0
+  function draw({ view, entries, groups, box, handles, points, taking = empty, anchors = empty, marks, targets = empty, theme }) {
+    const something = (entries.length || groups.length || box || handles || points || taking.length || anchors.length || targets.length) && size.w > 0 && size.h > 0
     if (!something) {
       if (blank) return
       blank = true; context.setTransform(1, 0, 0, 1, 0, 0); context.clearRect(0, 0, canvas.width, canvas.height); canvas.style.visibility = 'hidden'
       return
     }
-    paint ||= tokens()
+    if (!paint || theme !== painted) { paint = readOverlayTokens(canvas); painted = theme }
     if (blank) { blank = false; canvas.style.visibility = '' }
     context.setTransform(1, 0, 0, 1, 0, 0); context.clearRect(0, 0, canvas.width, canvas.height)
+    const step = { view, ratio: size.ratio, paint }
+    if (anchors.length) paintAnchors(context, step, anchors, marks)
     Object.assign(context, { strokeStyle: paint.color, fillStyle: paint.color, lineJoin: 'round', lineCap: 'round' })
     const { visible, path, origin } = join(entries, view)
     if (visible.length) { place(view, origin); context.stroke(path) }
-    for (const frame of groups) dashed(view, frame)
+    for (const frame of [...groups, ...targets]) dashed(view, frame)
+    for (const entry of taking) { place(view, entry.origin, paint.hint); context.stroke(entry.path) }
     if (box) edges(view, box)
+    if (handles) paintSelectionHandles(context, step, handles)
+    if (points) paintPoints(context, step, points)
   }
   return {
     paint(next) {
-      if (last && last.view === next.view && last.entries === next.entries && last.groups === next.groups && last.box === next.box) return
+      if (last && layers.every(key => last[key] === next[key])) return
       last = next; draw(next)
     },
     resize(next) {

@@ -3,7 +3,8 @@ import { screenToCanvas } from '../../renderer/geometry.js'
 import { CanvasEditError } from '../errors.js'
 import { captureCreationParent } from './creation-parent.js'
 import { connectionCoordinates, constrainConnectionPoint, distance, linePoints } from './connection-coordinates.js'
-import { captureBindingTargets, createTerminalBinding } from './connection-binding.js'
+import { bindingTargetAt, captureBindingTargets, createTerminalBinding } from './connection-binding.js'
+import { isTouch } from './point-handles.js'
 import { styledCreation } from './style-definitions.js'
 
 export const createArrowTool = context => createConnectionTool(context, 'arrow')
@@ -15,7 +16,7 @@ function createConnectionTool(context, type) {
   function cancel() {
     const current = gesture; gesture = null
     if (current && session.state.get().isGestureActive && !session.state.get().isSubmitting) session.cancelGesture()
-    if (current) change({ mode: 'idle', selectedIds: current.before, needsFrame: false })
+    if (current) change({ mode: 'idle', selectedIds: current.before, bindingTargetId: null, needsFrame: false })
     source = 'canvas'; context.creation.endToolbar()
   }
   function preview(input) {
@@ -42,8 +43,14 @@ function createConnectionTool(context, type) {
     if (commands.length) session.preview(commands)
     g.expected = JSON.stringify(index.getRecord(g.id)); g.bindings = JSON.stringify(context.targets.records.bindingsFrom(g.id))
     g.targetsMatch = captureBindingTargets(context, g.id, g.targetsMatch)
-    change({ selectedIds: [g.id], mode: g.moved ? 'dragging' : 'pointing' })
+    change({ selectedIds: [g.id], mode: g.moved ? 'dragging' : 'pointing', bindingTargetId: g.endBinding?.targetId || null })
   }
+  // Before anything is pressed, what an arrow would start on. A finger is over nothing.
+  function hoverAt(input, state) {
+    if (type !== 'arrow' || isTouch(input)) return {}
+    return { bindingTargetId: bindingTargetAt(context, null, screenToCanvas(input.point, state.camera), input).targetId }
+  }
+  function hover(input) { change({ bindingTargetId: null, ...hoverAt(input, read()) }) }
   function down(input) {
     if (input.button !== 0 || gesture) return
     const last = continuation && index.getRecord(continuation.id), continuing = type === 'line' && input.shiftKey && last?.type === 'line' && context.targets.isSelectable(last.id)
@@ -78,10 +85,10 @@ function createConnectionTool(context, type) {
       return result
     }).catch(error => { if (current.generation === context.creation.generation()) change({ selectedIds: current.before }); report(error); throw error })
   }
-  return { cancel, applyChanges: changes => gesture?.targetsMatch.apply(changes), get needsFrame() { return Boolean(gesture?.moved && gesture.endBinding?.needsFrame) },
+  return { cancel, hoverAt, applyChanges: changes => gesture?.targetsMatch.apply(changes), get needsFrame() { return Boolean(gesture?.moved && gesture.endBinding?.needsFrame) },
     frame(time) { if (gesture?.lastInput) preview({ ...gesture.lastInput, time }) }, dispatch(input) {
     if (input.type === 'pointer_down') return down(input)
-    if (input.type === 'pointer_move') return preview(input)
+    if (input.type === 'pointer_move') return gesture ? preview(input) : hover(input)
     if (input.type === 'pointer_up' && input.pointerId === gesture?.pointerId) return up(input)
     if (input.type === 'pointer_cancel' && input.pointerId === gesture?.pointerId || input.type === 'key_down' && input.key === 'Escape') { const idle = !gesture; cancel(); if (idle) context.returnToSelect() }
     else if ((input.type.startsWith('key_') || input.type === 'frame') && gesture?.lastInput) preview({ ...gesture.lastInput, time: input.time, ...(input.type.startsWith('key_') && { shiftKey: input.shiftKey, altKey: input.altKey, ctrlKey: input.ctrlKey, metaKey: input.metaKey }) })

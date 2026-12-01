@@ -1,9 +1,10 @@
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
+import { selectionCorner } from './outlines-probe.mjs'
 
 const check = (value, message) => { if (!value) throw new Error(message) }
-const near = (a, b) => Math.abs(a - b) < .001
+const near = (a, b, within = .001) => Math.abs(a - b) < within
 
 // Native events enter the same preview shell as a mouse/keyboard. Observation
 // is read-only; this probe never reads a Store or calls editing commands.
@@ -36,8 +37,9 @@ export async function handleSmoke(target, output) {
   for (const z of [.25, 1, 2, 8]) {
     await evaluate(`window.__HICANVAS_RENDERER_PREVIEW__.resetCamera({x:${120 / z},y:${120 / z},z:${z}});void 0`)
     await delay(80)
-    const style = await evaluate(`(()=>{const e=document.querySelector('[data-selection-handle=top_left]'),r=e.getBoundingClientRect(),s=getComputedStyle(e);return {w:r.width,h:r.height,border:s.borderTopWidth,color:s.borderTopColor,fill:s.backgroundColor,count:document.querySelectorAll('[data-selection-handle]').length}})()`)
-    check(near(style.w, 10) && near(style.h, 10) && style.border === '2px' && style.color === 'rgb(49, 130, 237)' && style.fill === 'rgb(249, 250, 251)' && style.count === 4, `手柄尺寸/令牌错误：${JSON.stringify(style)}`)
+    // 8 px with a line of 1.5 astride its edge: 4.75 px out, at every zoom.
+    const style = await selectionCorner(evaluate)
+    check(near(style.share, .75, .04) && style.fill.join() === '249,250,251' && near(style.reach[0], 191, 8) && style.reach[1] === 0, `手柄尺寸/令牌错误：${JSON.stringify(style)}`)
     // DOM and compositing finish on different frames in offscreen Chromium.
     // Wait for the actual paint, then assert pixels; never accept CSS alone.
     let image

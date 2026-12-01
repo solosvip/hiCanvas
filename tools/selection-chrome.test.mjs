@@ -46,8 +46,8 @@ test('每种状态画什么：轮廓、悬停、选择框、手柄', () => {
 })
 
 test('选择的角度变了框才换；不该有悬停的时候、正在打字的那个，都不描悬停', () => {
-  const selection = { get: (ids, rotation) => ({ x: 0, y: 0, w: 10, h: 10, rotation: rotation || 0 }), capability: () => ({ canScale: true }), canRotate: () => true }
-  const chromes = createSelectionChrome({ index: { getRecord: id => ({ id, type: 'geo' }) }, selection }), selectedIds = Object.freeze(['shape:a']), state = { selectedIds, hoveredId: 'shape:b', selectionRotation: null }
+  const selection = { get: (ids, rotation) => ({ x: 0, y: 0, w: 20, h: 20, rotation: rotation || 0 }), capability: () => ({ canScale: true }), canRotate: () => true }
+  const chromes = createSelectionChrome({ index: { getRecord: id => ({ id, type: 'geo' }) }, selection }), selectedIds = Object.freeze(['shape:a']), state = { selectedIds, hoveredId: 'shape:b', selectionRotation: null, camera: { x: 0, y: 0, z: 1 } }
   const on = { outlines: true, hover: true, box: false, handles: false }, seen = (more, chrome = on) => chromes.outline({ ...state, ...more }, chrome, 1)
   assert.equal(seen().hoveredId, 'shape:b'); assert.equal(seen({}, { ...on, hover: false }).hoveredId, null, '不该有悬停'); assert.equal(seen({ textEditing: { id: 'shape:b', kind: 'geo' } }).hoveredId, null, '正在打字的那个没被选中'); assert.equal(seen({}, { ...on, outlines: false }), null)
   const boxed = (more, handles = true, version = 1) => chromes.box({ ...state, ...more }, { ...on, box: true, handles }, version), first = boxed(); assert.equal(boxed(), first); assert.equal(boxed({ selectionRotation: .5 }).rotation, .5); assert.deepEqual(boxed({}, false).handles, []); assert.ok(boxed().handles.length); assert.notEqual(boxed({}, true, 2), first)

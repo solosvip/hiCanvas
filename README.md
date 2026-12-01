@@ -500,7 +500,9 @@ GitHub Gist（#220）只接受 `https://gist.github.com/<十六进制ID>` 或 `/
 
 画面细节（#269）：画框边线、文字描边、书签和嵌入的投影、缺图占位在画面、SVG、PNG 三处相同。合成图鉴为 `/?gallery=details&detailsCase=frames|text|cards|media|many`。登记专用端口并设置已有 `HICANVAS_TEST_ELECTRON` 后，运行 `HICANVAS_DETAILS_PORT=43394 node tools/renderer-preview/details-check.mjs`，两套主题逐像素比三处，证据在 `.scratch/details-smoke/`。PNG 由 SVG 按原大解码、画到大画布上得到：让 SVG 自己放大，Chromium 会丢掉不同格式之间的字距。
 
-悬停与选中的线（#273）：编辑层每次变化给一条 `kind:'outline'` 的覆盖层描述（选中的、只描文字框的、悬停的编号和组的虚线框），渲染层用画对象的同一份几何描在一块画布上，选择框也在这块画布上。宿主在指针离开画板、移到画板上的界面时发 `pointer_leave`，按着拖出去不发。合成图鉴为 `/?gallery=outlines&outlinesCase=board|edges|groups|bound`。登记专用端口并设置已有 `HICANVAS_TEST_ELECTRON` 后，运行 `HICANVAS_OUTLINES_PORT=43394 node tools/renderer-preview/outlines-check.mjs`，逐像素核对每种状态，证据在 `.scratch/outlines-smoke/`。读画布像素先复制到另一块：直接读会让浏览器改用另一种画法，之后的像素都不一样。
+悬停与选中的线（#273）：编辑层每次变化给一条 `kind:'outline'` 的覆盖层描述（选中的、只描文字框的、悬停的编号和组的虚线框），渲染层用画对象的同一份几何描在一块画布上，选择框也在这块画布上。宿主在指针离开画板、移到画板上的界面时发 `pointer_leave`，按着拖出去不发。合成图鉴为 `/?gallery=outlines&outlinesCase=board|edges|groups|bound|handles|anchors|targets|frames|focus1`。登记专用端口并设置已有 `HICANVAS_TEST_ELECTRON` 后，运行 `HICANVAS_OUTLINES_PORT=43394 node tools/renderer-preview/outlines-check.mjs`，逐像素核对每种状态，证据在 `.scratch/outlines-smoke/`。读画布像素先复制到另一块：直接读会让浏览器改用另一种画法，之后的像素都不一样。
+
+操作提示和手柄（#277）：画在同一块画布上的还有 `kind:'selection'`（带 `handles`：`hidden` 不画、`bar` 是文字两侧的横条、`touch` 是手指的旋转柄）、`kind:'connection'|'note'` 的控制点（`activeId` 是有光晕的那个，`touch` 用手指的尺寸）和 `kind:'hints'`（`targetId` 箭头要连的对象、`frameId` 要放进去的画框、`arrowId` 要画虚线的箭头、`marks` 锚点记号、`groups` 目标是组时的虚线框）；`kind:'focused-group'` 是正在里面的组，画在组自己里面。会话状态 `isCoarsePointer` 表示上一次按下的是手指或笔，`bindingTargetId`、`dropFrameId` 是当前提示的对象。宿主换主题走 `setTheme`，画布会重读令牌。真机检查和上面同一条命令。
 
 点中规则（#276）：全在 `engine/interaction/pick.js`，要改规则只改它。合成图鉴为 `/?gallery=pick`。登记专用端口并设置已有 `HICANVAS_TEST_ELECTRON` 后，运行 `HICANVAS_SELECTION_PORT=43394 node tools/renderer-preview/selection-semantics-check.mjs`，先跑选择规则、再跑点中规则（三档缩放、鼠标、笔和手指），证据在 `.scratch/selection-semantics/`。
 

@@ -3,6 +3,7 @@ import { CanvasEditError } from '../errors.js'
 import { clamp, connectionCoordinates, constrainConnectionPoint, distance, linePoints, projectPath } from './connection-coordinates.js'
 import { connectionMiddle, describeConnection } from './connection-handles.js'
 import { captureBindingTargets, createTerminalBinding } from './connection-binding.js'
+import { hoveredPoint, pointUnder } from './point-handles.js'
 
 // A connection gesture owns only its captured records. Runtime owns the
 // transaction, revision conflict and undo. No routing or label session here.
@@ -12,12 +13,13 @@ import { captureBindingTargets, createTerminalBinding } from './connection-bindi
 export function createConnectionEditing(context) {
   const { session, index, targets, read, change } = context
   let gesture = null
+  const cursor = handle => handle.kind === 'label' ? 'move' : 'grabbing'
   function cancel() {
     const active = gesture; gesture = null
     if (!active) return
     context.snapping.clear()
     if (session.state.get().isGestureActive && !session.state.get().isSubmitting) session.cancelGesture()
-    change({ mode: 'idle', handleCursor: null, needsFrame: false })
+    change({ mode: 'idle', handleCursor: null, bindingTargetId: null, needsFrame: false })
   }
   function preview(input) {
     const g = gesture
@@ -55,15 +57,15 @@ export function createConnectionEditing(context) {
     session.preview(commands)
     g.expected = JSON.stringify(index.getRecord(g.shape.id)); g.bindings = JSON.stringify(targets.records.bindingsFrom(g.shape.id))
     g.targetsMatch = captureBindingTargets(context, g.shape.id, g.targetsMatch)
-    change({ mode: 'dragging', handleCursor: 'move' })
+    change({ mode: 'dragging', handleCursor: cursor(handle), bindingTargetId: g.binding?.targetId || null })
   }
   function candidate(input) {
     if (gesture) return true
     if (input.type !== 'pointer_down') return null
     const state = read(), overlay = describeConnection(context, state)
     if (!overlay || state.textEditing || state.croppingId || state.temporaryTool || input.button !== 0) return false
-    const page = screenToCanvas(input.point, state.camera), radius = context.handleMetrics.cornerHit / state.camera.z
-    let handle = overlay.handles.find(h => distance(h, page) <= radius)
+    const page = screenToCanvas(input.point, state.camera)
+    let handle = pointUnder(overlay.handles, input, state.camera, context.handleMetrics)
     const shape = index.getRecord(overlay.id), coordinates = connectionCoordinates(index, shape.id), local = coordinates.local(page)
     const geometry = getConnectionGeometry(shape, targets.records), label = geometry.label?.bounds
     if (!handle && label && local.x >= label.x && local.y >= label.y && local.x <= label.x + label.w && local.y <= label.y + label.h) handle = { id: 'label', kind: 'label' }
@@ -78,7 +80,7 @@ export function createConnectionEditing(context) {
       expected: JSON.stringify(shape), bindings: JSON.stringify(targets.records.bindingsFrom(shape.id)),
       targetsMatch: captureBindingTargets(context, shape.id),
       binding: shape.type === 'arrow' && handle.kind === 'vertex' ? createTerminalBinding(context, shape.id, handle.id) : null }
-    change({ mode: 'pointing', handleCursor: 'move' })
+    change({ mode: 'pointing', handleCursor: cursor(handle), bindingTargetId: gesture.binding?.look(screenToCanvas(input.point, read().camera), input) || null })
     return true
   }
   function up(input) {
@@ -97,7 +99,15 @@ export function createConnectionEditing(context) {
     }
     return context.textEditing.begin(current.shape.id)
   }
-  return { cancel, candidate, refreshSnapping:()=>{if(gesture?.lastInput)preview(gesture.lastInput)}, applyChanges: changes => gesture?.targetsMatch.apply(changes), describe: state => describeConnection(context, state),
+  // Pressed or under the mouse a point has a halo; one a line could get is only
+  // drawn then, unless there is a finger, which is over nothing until it presses.
+  function describe(state, pointer) {
+    const item = describeConnection(context, state)
+    if (!item) return null
+    const activeId = gesture ? gesture.handle.id : hoveredPoint(item.handles, pointer, state.camera, context.handleMetrics)?.id
+    return { ...item, ...(item.handles.some(handle => handle.id === activeId) && { activeId }), handles: item.handles.map(handle => handle.kind === 'create' && !item.touch && handle.id !== activeId ? { ...handle, hidden: true } : handle) }
+  }
+  return { cancel, candidate, describe, get pressed() { return gesture !== null }, refreshSnapping:()=>{if(gesture?.lastInput)preview(gesture.lastInput)}, applyChanges: changes => gesture?.targetsMatch.apply(changes),
     get needsFrame() { return Boolean(gesture?.moved && gesture.binding?.needsFrame) },
     handle(input, picked) {
       if (input.type === 'pointer_down' && !gesture) return { handled: start(input, picked) }
