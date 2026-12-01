@@ -73,6 +73,7 @@ test('F19 双击进入、外点与 Escape 退出，播放状态只在会话，�
     assert.equal(interaction.videoInput({ type: 'playback', id: 'shape:video-0', assetId: 'asset:video-0', time: 3.3, playing: true }), true)
     assert.deepEqual(snapshot, before); assert.equal(commits, 0)
     assert.equal(interaction.state.get().videoPlayback['shape:video-0'].time, 3.3)
+    await click(202, 152); assert.equal(interaction.state.get().interactingVideoId, 'shape:video-0', '点它自己不退出')
     assert.equal(interaction.videoInput({ type: 'playback', id: 'shape:video-0', assetId: 'asset:stale', time: 4, playing: false }), false)
     await click(1100, 600)
     assert.equal(interaction.state.get().interactingVideoId, null)

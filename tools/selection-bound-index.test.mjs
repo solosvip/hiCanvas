@@ -4,7 +4,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createCanvasSnapshot } from '../model/index.js'
 import { createEditorSession, createCanvasInteraction, executeCanvasCommands } from '../engine/index.js'
-import { hitTestCanvas, createSpatialIndex } from '../renderer/geometry.js'
+import { createSpatialIndex } from '../renderer/geometry.js'
+import { topAt } from './top-at.mjs'
 import { createConnectionGallery } from './renderer-preview/arrow-gallery.js'
 
 async function setup(commands = [], before = []) {
@@ -37,7 +38,7 @@ test('只移动绑定目标后，选择索引在新线身点中箭头，箭头�
     const target = f.session.store.get('shape:target')
     await f.remote([{ ...target, x: 900 }])
     // Exact center binding: page start (0,200), end (950,140), midpoint (475,170).
-    assert.equal(hitTestCanvas(f.session.store.getStoreSnapshot(), { x: 475, y: 170 }), arrow.id, '共享连接几何在该处确实有线身')
+    assert.equal(topAt(f.session.store.getStoreSnapshot(), { x: 475, y: 170 }), arrow.id, '共享连接几何在该处确实有线身')
     f.pointer('move', 475, 170)
     assert.equal(f.interaction.state.get().hoveredId, arrow.id)
     assert.deepEqual(f.session.store.get(arrow.id), arrow)
@@ -101,7 +102,7 @@ test('500条无关记录不重建：目标及其箭头各更新一次，并清�
     assert.deepEqual(new Set(stats.updatedIds), new Set([target.id, 'shape:arrow']))
     assert.equal(stats.totalUpdates, 2)
     assert.deepEqual(index.getBounds('shape:arrow'), { x: -450, y: -60, w: 450, h: 260 })
-    assert.equal(index.hitTest({ x: -225, y: 70 }), 'shape:arrow')
+    assert.equal((index.hitsAtPoint({ x: -225, y: 70 })[0] || null), 'shape:arrow')
     assert.ok(index.query({ x: -230, y: 65, w: 10, h: 10 }).includes('shape:arrow'))
     assert.ok(!index.query({ x: 440, y: 135, w: 20, h: 10 }).includes('shape:arrow'))
     assert.throws(() => stats.updatedIds.push('shape:fake'), TypeError)
@@ -154,7 +155,7 @@ test('同一事务移动双端目标时，绑定箭头去重后只更新一次',
     assert.deepEqual(new Set(index.getUpdateStats().updatedIds), new Set([target.id, other.id, 'shape:arrow']))
     assert.equal(index.getUpdateStats().totalUpdates, 3)
     assert.deepEqual(index.getBounds('shape:arrow'), { x: -950, y: 140, w: 1900, h: 0 })
-    assert.equal(index.hitTest({ x: 100, y: 140 }), 'shape:arrow')
+    assert.equal((index.hitsAtPoint({ x: 100, y: 140 })[0] || null), 'shape:arrow')
   } finally { f.close() }
 })
 

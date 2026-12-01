@@ -3,7 +3,8 @@ import './renderer-test-fonts.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { describeEmbed, loadEmbedHtml, EMBED_FRAME_ATTRIBUTES } from '../renderer/embed-content.js'
-import { getShapeBounds, hitTestCanvas, shapeToPagePoint } from '../renderer/geometry.js'
+import { getShapeBounds, shapeToPagePoint } from '../renderer/geometry.js'
+import { topAt } from './top-at.mjs'
 import { createCanvasStore } from '../model/index.js'
 import { createEmbedGallery } from './renderer-preview/embed-gallery.js'
 import { createElement } from 'react'
@@ -68,9 +69,9 @@ test('嵌入与书签复用记录的尺寸、旋转、透明度和点中查询',
   for (const type of ['embed', 'bookmark']) {
     const record = { ...shape(), type }, snapshot = { store: { 'page:one': { id: 'page:one', typeName: 'page' }, [record.id]: record } }
     assert.deepEqual(getShapeBounds(record), { x: 0, y: 0, w: 640, h: 360 })
-    assert.equal(hitTestCanvas(snapshot, shapeToPagePoint(snapshot, record.id, { x: 320, y: 180 })), record.id)
+    assert.equal(topAt(snapshot, shapeToPagePoint(snapshot, record.id, { x: 320, y: 180 })), record.id)
     snapshot.store[record.id] = { ...record, opacity: 0 }
-    assert.equal(hitTestCanvas(snapshot, { x: 100, y: 100 }), null)
+    assert.equal(topAt(snapshot, { x: 100, y: 100 }), null)
   }
 })
 

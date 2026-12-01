@@ -82,7 +82,7 @@ test('选择工具下松手打开链接，同时照常选中；字的其他部�
       f.pointer('down', point.x, point.y); assert.deepEqual(f.opened, [], '按下还不打开')
       await f.pointer('up', point.x, point.y)
       assert.deepEqual(f.opened, [A], type)
-      assert.deepEqual(f.interaction.state.get().selectedIds, type === 'geo' ? f.interaction.state.get().selectedIds : ['shape:it'])
+      assert.deepEqual(f.interaction.state.get().selectedIds, ['shape:it'])
       assert.equal(f.interaction.state.get().textEditing, null)
       const before = f.at('shape:it', -.4)
       f.pointer('down', 1200, 780); await f.pointer('up', 1200, 780)

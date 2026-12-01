@@ -12,7 +12,7 @@ const toLocal = (point, r) => {
 export const createDrawTool = context => createStrokeTool(context, 'draw')
 export const createHighlightTool = context => createStrokeTool(context, 'highlight')
 
-function createStrokeTool({ session, index, targets, read, change, report, creationStyles }, type) {
+function createStrokeTool({ session, index, targets, pick, read, change, report, creationStyles }, type) {
   let gesture = null, continuation = null, generation = 0
   function releaseKey(key) { if (key === 'Shift') { continuation = null; generation++ } }
   function cancel() {
@@ -52,7 +52,7 @@ function createStrokeTool({ session, index, targets, read, change, report, creat
     } else {
       // Legacy frame-start→outside stays in that frame; outside→inside stays
       // on page. Choose once in paint order, then retain local coordinates.
-      const parentId = index.hitsAtPoint(page, 0).map(id => index.getRecord(id)).find(r => r.type === 'frame' && targets.isSelectable(r.id))?.id || state.focusedGroupId
+      const parentId = pick.frameAt(page) || state.focusedGroupId
       const origin = targets.lineage(parentId).reverse().reduce(toLocal, page)
       const siblings = targets.records.childIds(parentId).map(id => index.getRecord(id)?.index).filter(Boolean).sort()
       const styles = creationStyles(type)

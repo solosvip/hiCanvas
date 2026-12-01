@@ -1,5 +1,6 @@
 import { screenToCanvas } from '../../renderer/geometry.js'
 import { createEraserTargets } from './eraser-targets.js'
+import { hitTolerance } from './pick.js'
 import { CanvasEditError } from '../errors.js'
 import { appendTrailPoint, describeTrail } from './pointer-trail.js'
 
@@ -37,14 +38,14 @@ export function createEraserTool({ session, index, targets, read, change, report
     tail = null
     const state = read(), point = screenToCanvas(input.point, state.camera)
     gesture = { pointerId: input.pointerId, start: input.point, last: point, dragging: false, invalid: null, basis: { roots: new Set(), deleted: new Set(), expected: new Map() } }
-    publish(hits.point(point, 8 / state.camera.z, state.focusedGroupId, input.metaKey || input.ctrlKey), 'pointing')
+    publish(hits.point(point, hitTolerance / state.camera.z, state.focusedGroupId, input.metaKey || input.ctrlKey), 'pointing')
   }
   function move(input) {
     if (!gesture || gesture.invalid || input.pointerId !== gesture.pointerId) return
     if (!gesture.dragging && Math.hypot(input.point.x - gesture.start.x, input.point.y - gesture.start.y) <= 4) return
     gesture.dragging = true
     const state = read(), point = screenToCanvas(input.point, state.camera)
-    const ids = hits.segment(gesture.last, point, 8 / state.camera.z, state.focusedGroupId)
+    const ids = hits.segment(gesture.last, point, hitTolerance / state.camera.z, state.focusedGroupId)
     if (!tail) tail = { points: [], ended: null, scale: 1 }
     if (!tail.points.length || point.x !== gesture.last.x || point.y !== gesture.last.y) appendTrailPoint(tail.points, { ...point, time: input.time }, maxPoints)
     age(input.time)

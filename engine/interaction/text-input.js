@@ -1,11 +1,10 @@
 import { screenToCanvas } from '../../renderer/geometry.js'
-import { frameTitleAtPoint } from './frame-title-hit.js'
 import { textOwnsFocus } from './keyboard-input.js'
 
 // Shared frame input and completion policy. No native event, view or DOM is
 // accepted here. The adapter supplies focus/composition through #122.
 export function createTextInput(context, editing) {
-  const { session, index, targets, read, change, replay, canCreate, prepare } = context
+  const { session, index, pick, read, change, replay, canCreate, prepare } = context
   let pending = null, disposed = false
   function beforeKeyboard(input) {
     if (pending && input.type.startsWith('pointer_')) {
@@ -39,9 +38,7 @@ export function createTextInput(context, editing) {
     // resize, Enter must neither finish the gesture nor open an editor (TL-B27).
     if (input.type === 'key_down' && input.key === 'Enter' && state.mode === 'idle' && !input.repeat && !input.metaKey && !input.ctrlKey && !input.altKey && !input.shiftKey && state.selectedIds.length === 1 && editing.canBegin(state.selectedIds[0])) return { handled: true, result: editing.begin(state.selectedIds[0]) }
     if (input.type !== 'pointer_up' || input.button !== 0 || input.clickCount !== 2 || state.mode !== 'pointing') return { handled: false }
-    const point = screenToCanvas(input.point, state.camera), raw = index.hitsAtPoint(point, 4 / state.camera.z, { geoInterior: true }).find(targets.isSelectable)
-    const title = frameTitleAtPoint(context, point)
-    const id = title || raw && targets.target(raw, targets.scopeFor(raw, state.focusedGroupId)), shape = index.getRecord(id)
+    const point = screenToCanvas(input.point, state.camera), id = pick.target(point), shape = index.getRecord(id)
     if (input.altKey && shape?.type === 'geo' && ['rectangle', 'check-box'].includes(shape.props.geo) && !shape.isLocked) {
       // A38 remained unconfirmed with Alt on key and pointer events, both
       // preselected/unselected boxes (2026-11-26). Follow inventory A38;
@@ -51,7 +48,7 @@ export function createTextInput(context, editing) {
       change({ selectedIds: [id], mode: 'idle' })
       return { handled: true, result: session.commitGesture() }
     }
-    if (editing.canBegin(id) && (shape.type !== 'frame' || title)) return { handled: true, result: editing.begin(id) }
+    if (editing.canBegin(id)) return { handled: true, result: editing.begin(id) }
     if (!id && canCreate()) return { handled: true, result: editing.create(point) }
     return { handled: false }
   }

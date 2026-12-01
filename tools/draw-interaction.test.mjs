@@ -2,7 +2,8 @@ import './test-sandbox.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { drawFixture, points } from './draw-fixture.mjs'
-import { getStrokeGeometry, hitTestCanvas } from '../renderer/geometry.js'
+import { getStrokeGeometry } from '../renderer/geometry.js'
+import { topAt } from './top-at.mjs'
 
 for (const tool of ['draw', 'highlight']) test(`${tool} 起手样式只取一次；Shift续段保持原ID和样式，新笔迹才取新默认`, async () => {
   const f = await drawFixture()
@@ -50,7 +51,7 @@ for (const tool of ['draw', 'highlight']) test(`${tool} 逐帧预览保存全部
     assert.equal(f.commits.length, 1); assert.equal(f.commits[0].commands.length, 1); assert.equal(f.depth(), 1)
     assert.equal(f.state().mode, 'idle'); assert.deepEqual(f.state().selectedIds, [])
     assert.ok(!JSON.stringify(f.commits).includes('isPenMode'))
-    assert.equal(hitTestCanvas(f.saved(), { x: 140, y: 120 }, f.state().camera), shape.id)
+    assert.equal(topAt(f.saved(), { x: 140, y: 120 }, f.state().camera), shape.id)
     await f.key('z', { metaKey: true }); assert.equal(f.shapes().length, 0)
     await f.key('z', { metaKey: true, shiftKey: true }); assert.deepEqual(f.shapes(), [shape])
   } finally { f.close() }

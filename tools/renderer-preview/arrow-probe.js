@@ -2,6 +2,7 @@ import { createCanvasStore } from '../../model/index.js'
 import { mountCanvasRenderer } from '../../renderer/index.js'
 import { getConnectionGeometry, shapeToPagePoint, canvasToScreen } from '../../renderer/geometry.js'
 import { createConnectionGallery } from './arrow-gallery.js'
+import { topAt } from '../top-at.mjs'
 
 const settled = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
 const check = (condition, message) => { if (!condition) throw new Error(message) }
@@ -63,10 +64,10 @@ export async function runConnectionProbe() {
     check(changes[0] > 0 && changes.slice(1).every(n => n === 0), `移动目标重画了无关箭头：${changes}`)
     check(body(0).getAttribute('d') !== before[0], '绑定箭头没有跟随目标')
     const arrow = store.get('shape:bound-0'), g = getConnectionGeometry(arrow, store.getStoreSnapshot())
-    const labelPoint = { x: arrow.x + g.label.center.x, y: arrow.y + g.label.center.y + 11 }
-    check(renderer.hitTest(labelPoint) === arrow.id, '标签外缘未命中绑定箭头')
-    check(renderer.hitTest({ x: arrow.x + 20, y: arrow.y }) === arrow.id, '线身未命中')
-    check(renderer.hitTest({ x: arrow.x + 20, y: arrow.y + 30 }) === null, '外框空白被当成线身')
+    const at = point => topAt(store.getStoreSnapshot(), point, renderer.getCamera(), fixture.viewState.currentPageId), labelPoint = { x: arrow.x + g.label.center.x, y: arrow.y + g.label.center.y + 11 }
+    check(at(labelPoint) === arrow.id, '标签外缘未命中绑定箭头')
+    check(at({ x: arrow.x + 20, y: arrow.y }) === arrow.id, '线身未命中')
+    check(at({ x: arrow.x + 20, y: arrow.y + 30 }) === null, '外框空白被当成线身')
     const frame = store.get('shape:binding-frame'); store.put([{ ...frame, x: frame.x + 40 }]); await settled()
     check(changes[1] === 0 && changes[2] === 0 && changes[3] > 0, '框祖先变化没有局部重画内层目标的箭头')
     const oldBinding = store.get('binding:connection-0')

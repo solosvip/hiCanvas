@@ -1,6 +1,7 @@
 import { createCanvasStore } from '../../model/index.js'
 import { mountCanvasRenderer } from '../../renderer/index.js'
 import { getIndexAbove } from '@tldraw/utils'
+import { topAt } from '../top-at.mjs'
 
 const settle = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
 const check = (condition, message) => { if (!condition) throw new Error(message) }
@@ -52,7 +53,7 @@ export async function runLifecycleProbe() {
     await settle()
     check(reads.size === 0, '平移缩放不应重新读取形状')
     check(view.getCamera().x === 8, '相机不能保留外部可变引用')
-    check(view.hitTest({ x: 56, y: 58 }) === first.id, '挂载接口的查询未应用相机')
+    check(topAt(raw.getStoreSnapshot(), { x: 56, y: 58 }, view.getCamera()) === first.id, '挂载接口的查询未应用相机')
     const topIndex = getIndexAbove(raw.get('shape:perf-499').index)
     const frame = { ...first, id: 'shape:probe-frame', type: 'frame', index: topIndex, props: { w: 100, h: 80, name: '合成框', color: 'blue' } }
     const child = { ...first, id: 'shape:probe-child', parentId: frame.id, x: 80, y: 10, index: 'a1' }

@@ -2,7 +2,8 @@ import './test-sandbox.mjs'
 import './renderer-test-fonts.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { getShapeBounds, getShapePageBounds, hitTestCanvas, pointInShape } from '../renderer/geometry.js'
+import { getShapeBounds, getShapePageBounds, pointInShape } from '../renderer/geometry.js'
+import { topAt } from './top-at.mjs'
 import { createNoteGallery } from './renderer-preview/note-fixtures.js'
 
 const note = () => Object.values(createNoteGallery('note-colors').snapshot.store).find(r => r.type === 'note')
@@ -60,8 +61,8 @@ test('长便签在旋转画框内缩放后，页面外框与带相机的点中�
   assert.ok(Math.abs(bounds.y - 60) < 1e-8)
   assert.ok(Math.abs(bounds.w - 194.125) < 1e-8)
   assert.ok(Math.abs(bounds.h - 100) < 1e-8)
-  assert.equal(hitTestCanvas(snapshot, { x: 200, y: 220 }, { x: 200, y: 0, z: 2 }), child.id)
-  assert.equal(hitTestCanvas(snapshot, { x: 140, y: 220 }, { x: 200, y: 0, z: 2 }), frame.id)
+  assert.equal(topAt(snapshot, { x: 200, y: 220 }, { x: 200, y: 0, z: 2 }), child.id)
+  assert.equal(topAt(snapshot, { x: 140, y: 220 }, { x: 200, y: 0, z: 2 }), frame.id)
 })
 
 

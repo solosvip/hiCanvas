@@ -4,7 +4,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createCanvasSnapshot } from '../model/index.js'
 import { executeCanvasCommands, recordCanvasTransaction, undoCanvasTransaction, redoCanvasTransaction, createEditorSession, CanvasEditError } from '../engine/index.js'
-import { getShapeBounds, getShapePageBounds, shapeToPagePoint, hitTestCanvas } from '../renderer/geometry.js'
+import { getShapeBounds, getShapePageBounds, shapeToPagePoint } from '../renderer/geometry.js'
+import { topAt } from '../tools/top-at.mjs'
 import { memoryHost, snapshotOf as sessionSnapshot } from './fixtures/editor-session-fixture.mjs'
 
 const shape = (id, fields = {}) => ({ type: 'create_shape', id: `shape:${id}`, shapeType: 'geo', ...fields })
@@ -120,7 +121,7 @@ test('旋转的嵌套组取全部子孙范围并集，命中查询返回实际�
   close(getShapePageBounds(before, 'shape:outer'), expected)
   close(getShapePageBounds(before, 'shape:inner'), a)
   const center = shapeToPagePoint(before, 'shape:a', { x: 15, y: 10 })
-  assert.equal(hitTestCanvas(before, center), 'shape:a')
+  assert.equal(topAt(before, center), 'shape:a')
 })
 
 test('活存储每帧同样清理失去子形状的组，不读取完整快照；取消和提交保留事务语义', async t => {

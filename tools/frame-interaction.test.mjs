@@ -54,13 +54,14 @@ test('锁定目标不收纳；移动框圈住静止对象不收纳；祖先和�
     assert.equal(record(f, 'a').parentId, 'page:page')
     await f.session.undo()
     await f.remote([{ type: 'toggle_lock', ids: ['shape:target'] }])
-    f.pointer('down', 700, 400); await f.pointer('up', 400, 200)
+    await f.click(402, 300); f.pointer('down', 700, 400); await f.pointer('up', 400, 200)
+    assert.equal(record(f, 'target').x, 100)
     assert.equal(record(f, 'a').parentId, 'page:page')
   } finally { f.close() }
   for (const locked of ['a', 'f']) {
     const g = await creationFixture({ commands: [frame(), shape('a', { parentId: 'shape:f', x: 40, y: 40 }), { type: 'toggle_lock', ids: [`shape:${locked}`] }] })
     try {
-      const before = record(g, 'a'); g.pointer('down', 290, 250); await g.pointer('up', 700, 600)
+      const before = record(g, 'a'); await g.click(222, 400); g.pointer('down', 290, 250); await g.pointer('up', 700, 600)
       assert.deepEqual(record(g, 'a'), before)
     } finally { g.close() }
   }
@@ -150,7 +151,7 @@ test('远端锁目标或过期版本在共享写入口整次拒绝，界面不�
 for (const [handle, [hx, hy]] of Object.entries(handles)) for (const rotation of [0, .37]) test(`裁框${handle} 旋转${rotation}：锁子跟随，未锁子画布姿态固定，键切换/Esc/撤销完整`, async () => {
   const f = await creationFixture({ commands: [frame('f', { rotation }), shape('a', { parentId: 'shape:f', x: 60, y: 60 }), shape('locked', { parentId: 'shape:f', x: 200, y: 100 }), { type: 'toggle_lock', ids: ['shape:locked'] }] })
   try {
-    const at = localPoint(record(f, 'f'), { x: 320, y: 220 })
+    const at = localPoint(record(f, 'f'), { x: 360, y: 200 })
     await f.click(at.x, at.y)
     assert.deepEqual(f.interaction.state.get().selectedIds, ['shape:f'])
     const a = world(f, 'a'), locked = structuredClone(record(f, 'locked')), startFrame = record(f, 'f')
@@ -172,7 +173,7 @@ for (const [handle, [hx, hy]] of Object.entries(handles)) for (const rotation of
 for (const enabled of [false, true]) for (const grid of [false, true]) test(`同一个Mod先算吸附再裁框，对象${enabled}网格${grid}`, async () => {
   const f = await creationFixture({ snapping: { enabled, grid }, commands: [frame(), shape('a', { parentId: 'shape:f', x: 60, y: 60 }), shape('guide', { x: 253, y: 500, props: { w: 100, h: 80 } })] })
   try {
-    await f.click(540, 400)
+    await f.click(580, 400)
     const before = world(f, 'a')
     f.pointer('down', 220, 310); f.pointer('move', 247, 310)
     close(record(f, 'f'), { x: enabled ? 253 : grid ? 250 : 247 })
@@ -187,7 +188,7 @@ for (const enabled of [false, true]) for (const grid of [false, true]) test(`同
 for (const [handle, x, y, expected] of [['left', 220, 310, { x: 280, y: 180, w: 300, h: 260 }], ['bottom_right', 580, 440, { x: 220, y: 180, w: 420, h: 300 }]]) test(`第二击按住拖动${handle}转普通缩框，不执行适配`, async () => {
   const f = await creationFixture({ commands: [frame(), shape('a', { parentId: 'shape:f', x: 60, y: 60 })] })
   try {
-    await f.click(550, 420); await f.click(x, y)
+    await f.click(480, 180); await f.click(x, y)
     f.pointer('down', x, y); f.pointer('move', x + 60, y + 40)
     await f.pointer('up', x + 60, y + 40)
     close(record(f, 'f'), { x: expected.x, y: expected.y }); close(record(f, 'f').props, { w: expected.w, h: expected.h })
@@ -199,7 +200,7 @@ for (const [handle, x, y, expected] of [['left', 220, 310, { x: 280, y: 180, w: 
 for (const [handle, [hx, hy]] of Object.entries(handles)) test(`真实两次点击${handle}：单轴或双轴适配，锁子不移，一次撤销全还原`, async () => {
   const f = await creationFixture({ commands: [frame(), shape('a', { parentId: 'shape:f', x: -30, y: -20 }), shape('b', { parentId: 'shape:f', x: 220, y: 160, props: { w: 100, h: 70 } }), { type: 'toggle_lock', ids: ['shape:b'] }] })
   try {
-    await f.click(550, 420)
+    await f.click(480, 180)
     const before = world(f, 'a'), b = world(f, 'b'), x = 220 + hx * 360, y = 180 + hy * 260
     await f.click(x, y); await f.click(x, y)
     const fitted = record(f, 'f')
@@ -212,7 +213,7 @@ for (const [handle, [hx, hy]] of Object.entries(handles)) test(`真实两次点�
 test('裁框冲突不覆盖远端孩子，普通缩框允许无关子项更新且指针帧不读整份快照', async () => {
   const f = await creationFixture({ commands: [frame(), shape('a', { parentId: 'shape:f', x: 60, y: 60 })] })
   try {
-    await f.click(540, 400); f.pointer('down', 220, 310)
+    await f.click(480, 180); f.pointer('down', 220, 310)
     await f.remote([{ type: 'update', id: 'shape:a', changes: { x: 80 } }])
     const snapshot = f.session.store.getStoreSnapshot
     f.session.store.getStoreSnapshot = () => { throw new Error('禁止指针帧全板快照') }
@@ -234,7 +235,7 @@ for (const zoom of [.5, 2]) test(`旋转父链及嵌套子框，Alt中心裁框�
   try {
     const snapshot = { store: Object.fromEntries(f.previewShapes().map(r => [r.id, r])) }
     const p = v => ({ x: v.x * zoom, y: v.y * zoom })
-    const at = p(shapeToPagePoint(snapshot, 'shape:f', { x: 320, y: 220 }))
+    const at = p(shapeToPagePoint(snapshot, 'shape:f', { x: 360, y: 220 }))
     await f.click(at.x, at.y)
     const before = world(f, 'a'), nested = world(f, 'nested')
     const from = p(shapeToPagePoint(snapshot, 'shape:f', { x: 0, y: 130 }))

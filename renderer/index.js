@@ -1,5 +1,5 @@
 // Framework-neutral mount: mountCanvasRenderer(element, {store,camera?,pageId?,loadGeneratedFrame?,theme?,reduceMotion?})
-// returns setCamera/getCamera, hitTest, setOverlays, setTheme, setReduceMotion and unmount.
+// returns setCamera/getCamera, setOverlays, setTheme, setReduceMotion and unmount.
 // theme is 'light' or 'dark' and only picks paints: it marks element and is never
 // stored with the board. renderCanvasExport takes it too, light unless given.
 // setOverlays takes outline/selection/marquee/crop/connection/snap-guides/grid descriptions
@@ -13,7 +13,7 @@
 // masks both shape passes without editing opacity records; point queries can
 // opt into includeTransparent, retaining frame clipping and default visibility.
 // Overlay descriptions and camera are copied; mounting/drawing never edits Store.
-export { canvasToScreen, screenToCanvas, hitTestCanvas } from './geometry.js'
+export { canvasToScreen, screenToCanvas } from './geometry.js'
 export { mountCanvasRenderer } from './mount.js'
 export { prepareCanvasFonts } from './fonts/prepare.js'
 export { canvasFontStyle } from './font-families.js'

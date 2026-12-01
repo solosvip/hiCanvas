@@ -50,11 +50,11 @@ export function captureBindingTargets(context, shapeId, previous) {
 // policy within that observed interval, not an asserted legacy constant.
 export function createTerminalBinding(context, shapeId, terminal) {
   let candidate = null, entered = 0
-  const { index, targets } = context
+  const { index, targets, pick } = context
   const original = targets.records.bindingsFrom(shapeId).find(binding => binding.props.terminal === terminal)
   let bindingId = original?.id || null
   function commands(point, input) {
-    const hit = !input.ctrlKey && index.hitsAtPoint(point, 0, { geoInterior: true }).find(id => {
+    const hit = !input.ctrlKey && pick.within(point).find(id => {
       const record = index.getRecord(id)
       return id !== shapeId && !['line', 'arrow', 'draw', 'highlight'].includes(record?.type) && targets.isSelectable(id)
         && !targets.lineage(shapeId).some(r => r.id === id) && !targets.lineage(id).some(r => r.id === shapeId) && containsTarget(context, id, point)

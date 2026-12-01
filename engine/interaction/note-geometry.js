@@ -16,7 +16,7 @@ export function noteGeometry(index, shape) {
 export function adjacentNote(context, source, direction, id = `shape:${globalThis.crypto.randomUUID()}`) {
   const geometry = noteGeometry(context.index, source), offset = geometry.offsets[direction]
   const center = geometry.coordinates.page({ x: offset.x + geometry.w / 2, y: offset.y + 100 * (source.props.scale || 1) })
-  const existing = context.index.hitsAtPoint(center).find(candidate => candidate !== source.id && context.index.getRecord(candidate)?.type === 'note' && context.index.getRecord(candidate).parentId === source.parentId && context.targets.isSelectable(candidate))
+  const existing = context.pick.within(center).find(candidate => candidate !== source.id && context.index.getRecord(candidate)?.type === 'note' && context.index.getRecord(candidate).parentId === source.parentId && context.targets.isSelectable(candidate))
   if (existing) return { id: existing, commands: [] }
   const c = Math.cos(source.rotation), s = Math.sin(source.rotation)
   return { id, commands: styledCreation({ type: 'create_shape', id, shapeType: 'note', parentId: source.parentId, rotation: source.rotation,

@@ -2,6 +2,7 @@ import { createCanvasStore } from '../../model/index.js'
 import { mountCanvasRenderer, loadGeneratedFrame } from '../../renderer/index.js'
 import { createEmbedGallery, inlinePage } from './embed-gallery.js'
 import { EMBED_FRAME_ATTRIBUTES } from '../../renderer/embed-content.js'
+import { topAt } from '../top-at.mjs'
 
 const settle = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
 const check = (condition, message) => { if (!condition) throw new Error(message) }
@@ -85,7 +86,7 @@ export async function runEmbedProbe() {
     const expectedWidth = (600 * Math.cos(.3) + 340 * Math.sin(.3)) * 1.5
     check(Math.abs(box.width - expectedWidth) < .1, '屏幕外框没有按旋转及视角缩放')
     const center = { x: (90 + 300 * Math.cos(.3) - 170 * Math.sin(.3) + 12) * 1.5, y: (110 + 300 * Math.sin(.3) + 170 * Math.cos(.3) + 23) * 1.5 }
-    check(renderer.hitTest(center) === webId, '点中 HTML 未返回形状')
+    check(topAt(raw.getStoreSnapshot(), center, renderer.getCamera()) === webId, '点中 HTML 未返回形状')
     raw.put([{ ...raw.get(webId), props: { ...first.props, url: inlinePage('内容已替换') } }])
     await until(async() => (await observation(iframe(webId)))?.title === '内容已替换')
     check(await instance(iframe(filmId)) === filmInstance && loadCounts.get(film)===filmLoads, '内容更新重载了相邻影片')

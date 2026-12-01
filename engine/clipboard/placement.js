@@ -1,5 +1,5 @@
 import { CanvasEditError } from '../errors.js'
-import { createConnectionContext, getShapePageBounds, getShapeBounds, hitTestCanvas, shapeToPagePoint, pageToShapePoint } from '../../renderer/geometry.js'
+import { createConnectionContext, createSpatialIndex, getShapePageBounds, getShapeBounds, shapeToPagePoint, pageToShapePoint } from '../../renderer/geometry.js'
 import { validateClipboardContent } from './validate.js'
 import { isSlidesContainer, isSlidesPage } from '../slides-layout.js'
 
@@ -27,7 +27,7 @@ function usableParent(snapshot, id, pageId) {
 }
 
 function frameAtPoint(snapshot, point, pageId) {
-  let id = hitTestCanvas(snapshot, point, { x: 0, y: 0, z: 1 }, pageId)
+  let [id] = createSpatialIndex(Object.values(snapshot.store), pageId).hitsAtPoint(point, 4)
   while (snapshot.store[id]?.typeName === 'shape') {
     const record = snapshot.store[id]
     if (record.type === 'frame' && usableParent(snapshot, id, pageId)) return record

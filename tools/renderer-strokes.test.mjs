@@ -3,7 +3,8 @@ import './renderer-test-fonts.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { b64Vecs } from '@tldraw/tlschema'
-import { getShapeBounds, getShapeContour, pointInShape, hitTestCanvas, getShapePageBounds } from '../renderer/geometry.js'
+import { getShapeBounds, getShapeContour, pointInShape, getShapePageBounds } from '../renderer/geometry.js'
+import { topAt } from './top-at.mjs'
 import { createFixture } from './perf/fixture.mjs'
 import { addStrokeLoad } from './renderer-preview/stroke-fixtures.js'
 
@@ -15,6 +16,7 @@ test('画笔直线按实际轮廓命中，含负坐标的圆头进入外框，�
   const shape = stroke()
   assert.equal(pointInShape(shape, { x: 50, y: 0 }), true)
   assert.equal(pointInShape(shape, { x: 50, y: 30 }), false)
+  assert.equal(pointInShape(shape, { x: 50, y: 10 }), false); assert.equal(pointInShape(shape, { x: 50, y: 10 }, 8), true, '余量从墨边算')
   assert.equal(pointInShape(shape, { x: -0.25, y: 0 }), true)
   const bounds = getShapeBounds(shape)
   assert.ok(bounds.x < 0 && bounds.y < 0 && bounds.w > 100 && bounds.h > 0)
@@ -76,8 +78,8 @@ test('非等比镜像、父子旋转、画框裁切和相机换算仍按笔迹�
   const shape = stroke({}, 'draw', { parentId: 'shape:frame', x: 20, y: 10, rotation: Math.PI / 2 })
   const frame = { ...stroke(), id: 'shape:frame', type: 'frame', x: 100, y: 50, rotation: 0, props: { w: 80, h: 80 } }
   const snapshot = { store: { [frame.id]: frame, [shape.id]: shape } }, camera = { x: -10, y: 20, z: 2 }
-  assert.equal(hitTestCanvas(snapshot, { x: 220, y: 220 }, camera, 'page:one'), shape.id)
-  assert.equal(hitTestCanvas(snapshot, { x: 220, y: 320 }, camera, 'page:one'), null)
+  assert.equal(topAt(snapshot, { x: 220, y: 220 }, camera, 'page:one'), shape.id)
+  assert.equal(topAt(snapshot, { x: 220, y: 320 }, camera, 'page:one'), null)
   const bounds = getShapePageBounds(snapshot, shape.id)
   assert.ok(Math.abs(bounds.x - 117.75) < 0.01 && Math.abs(bounds.h - 104.5) < 0.01)
 })

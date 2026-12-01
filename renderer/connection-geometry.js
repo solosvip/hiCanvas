@@ -1,9 +1,10 @@
-import { linePath, arcPath, pointBounds, segmentDistance, mul, distance } from './connection-path.js'
+import { linePath, arcPath, pointBounds, mul, distance } from './connection-path.js'
+import { pathDistance } from './shape-hit.js'
 import { connectionContext } from './connection-records.js'
 import { boundTerminal, terminalContact } from './connection-binding.js'
 import { boundElbowPath } from './connection-elbow.js'
 import { arrowHead } from './connection-heads.js'
-import { connectionLabel } from './connection-label.js'
+import { connectionLabel, connectionLabelPadding } from './connection-label.js'
 import { connectionWidth, CONNECTION_METRICS as m } from './connection-metrics.js'
 
 const corners = b => [{ x: b.x, y: b.y }, { x: b.x + b.w, y: b.y }, { x: b.x + b.w, y: b.y + b.h }, { x: b.x, y: b.y + b.h }]
@@ -40,9 +41,11 @@ export function getConnectionGeometry(shape, context) {
   return { type: shape.type, path, width, contacts, terminals, heads, label, bounds,
     contour: { outline: [...path.points, ...heads.flatMap(h => h.points), ...(label ? corners(label.bounds) : [])], decorations: [], ellipse: null },
     hit(point, tolerance = 0) {
-      if (label && inBox(point, label.bounds, tolerance)) return true
-      const margin = Math.max(width / 2, tolerance)
-      return [path.points, ...heads.map(h => h.closed ? [...h.points, h.points[0]] : h.points)].some(points => points.some((p, i) => i > 0 && segmentDistance(point, points[i - 1], p) <= margin))
+      return Boolean(label && inBox(point, label.bounds, tolerance)) || this.measure(point).distance <= Math.max(width / 2, tolerance)
+    },
+    measure(point) {
+      const distance = Math.min(pathDistance(point, path.points), ...heads.map(head => pathDistance(point, head.points, head.closed)))
+      return { distance, inside: false, filled: false, ink: distance <= width / 2, label: Boolean(label) && inBox(point, label.bounds, connectionLabelPadding * (props.scale || 1)) }
     },
   }
 }

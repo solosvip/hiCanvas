@@ -23,6 +23,7 @@ export function readBoard(metadata, session, interaction, failure = null) {
     ...(metadata.frameInteractionFixture && { frameRecords: copies('shape') }),
     ...(metadata.slidesFixture && { slidesRecords: structuredClone(all()), boardId: metadata.conversationId }),
     ...(metadata.eraserFixture && { erasingIds: [...state.erasingIds], eraser: state.eraser && structuredClone(state.eraser), eraserRecords: copies('shape') }),
+    ...(metadata.pickFixture && { erasingIds: [...state.erasingIds] }),
     ...(metadata.laserFixture && { laserRecords: copies('shape'), laserDocument: structuredClone(all().sort((a, b) => a.id.localeCompare(b.id))) }),
     ...(metadata.focusFixture && { focusRecords: copies('shape') }),
   }

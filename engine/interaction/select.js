@@ -2,17 +2,26 @@ import { screenToCanvas } from '../../renderer/geometry.js'
 import { CanvasEditError } from '../errors.js'
 import { createScribble } from './scribble.js'
 import { createHandleGesture } from './handle-gesture.js'
-import { hitSelectionHandle, selectionHandleCursor } from './selection-handles.js'
+import { hitSelectionHandle, inSelectionBox, selectionHandleCursor } from './selection-handles.js'
 import { connectionCoordinates } from './connection-coordinates.js'
 import { matchesCanvasShortcut } from './shortcuts.js'
 import { createFrameDrag } from './frame-interaction.js'
 
 // Screen CSS pixels, independent of zoom. 2026-11-25 对照运行中的旧版逐帧观察。
 const threshold = 4
+// Pressing, isolated legacy with native input, 2026-11-30 (H02, H03, H07-H11). What
+// is under the pointer is selected at once, except where the selection is held: on
+// a selected object or on something in a selected frame or group; inside a selected
+// frame or unfilled shape; anywhere in the box of several objects, also on a third
+// one in it; on nothing in the box of a single one, unless it is a line or an arrow.
+// Dragging then moves the selection as it is, and only a click turns to what was
+// under the pointer: that object alone, or with Shift added or taken away.
+// A click on nothing takes the unfilled shape whose label is there, else the frame
+// or shape whose inside it was, else lets the selection go.
 const boxBetween = (a, b) => ({ x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(a.x - b.x), h: Math.abs(a.y - b.y) })
 
 export function createSelectionTool(context) {
-  const { session, index, targets, handleMetrics, read, change, report } = context
+  const { session, index, targets, pick, handleMetrics, read, change, report } = context
   const handles = createHandleGesture(context)
   let gesture = null
   function cancel() {
@@ -30,17 +39,20 @@ export function createSelectionTool(context) {
     return expected
   }
   function down(input) {
-    if (gesture || handles.active || session.state.get().isSubmitting || input.button !== 0) return
-    const state = read(), start = screenToCanvas(input.point, state.camera)
-    const overlay = state.overlays.find(o => o.kind === 'selection'), handle = hitSelectionHandle(overlay, start, state.camera.z, handleMetrics)
+    if (gesture || handles.active || session.state.get().isSubmitting || ![0, 2].includes(input.button)) return
+    const state = read(), start = screenToCanvas(input.point, state.camera), overlay = state.overlays.find(o => o.kind === 'selection')
+    if (input.button === 2) return menu(start, state, overlay)
+    const handle = hitSelectionHandle(overlay, start, state.camera.z, handleMetrics)
     if (handle) return handles.begin(input, handle, { ...overlay.bounds, rotation: overlay.rotation })
-    const picked = targets.hit(start, 4 / state.camera.z, state.focusedGroupId), hit = picked.id, before = state.selectedIds
+    const picked = pick.at(start, state), hit = picked.id, before = state.selectedIds
+    const inside = hit ? null : pick.selected(start, state), boxed = inBox(start, state, overlay)
+    const held = hit ? isWithin(hit, before) || before.length > 1 && boxed : boxed
     session.beginGesture()
-    gesture = { scope: picked.focusedGroupId, lastInput: input, alt: input.altKey, kind: 'pointing', pointerId: input.pointerId, startScreen: input.point, start, before, hit, toggle: input.shiftKey && before.includes(hit), additive: input.shiftKey }
+    gesture = { scope: picked.focusedGroupId, lastInput: input, alt: input.altKey, kind: 'pointing', pointerId: input.pointerId, startScreen: input.point, start, before, hit, inside, moves: Boolean(hit) || held, additive: input.shiftKey }
     let selectedIds = before
-    if (hit && !before.includes(hit)) selectedIds = input.shiftKey ? [...before, hit] : [hit]
-    if (!hit && !input.shiftKey) selectedIds = []
-    change({ mode: 'pointing', focusedGroupId: picked.focusedGroupId, selectedIds, hoveredId: input.pointerType === 'touch' ? null : hit, lastError: null })
+    if (!held && hit) selectedIds = input.shiftKey ? [...before, hit] : [hit]
+    if (!held && !hit && !input.shiftKey) selectedIds = []
+    change({ mode: 'pointing', focusedGroupId: held ? state.focusedGroupId : picked.focusedGroupId, selectedIds, hoveredId: input.pointerType === 'touch' ? null : hit, lastError: null })
     // Keep local origins for ordinary drags and page origins across containers.
     const selected = new Set(selectedIds)
     gesture.starts = selectedIds.filter(id => {
@@ -52,10 +64,26 @@ export function createSelectionTool(context) {
     gesture.selectedIds = [...selectedIds]
     gesture.restoreDuplicate = context.duplicates.checkpoint()
   }
+  const isWithin = (id, ids) => targets.lineage(id).some(record => ids.includes(record.id))
+  const inBox = (point, { selectedIds }, overlay) => inSelectionBox(overlay, point) && !(selectedIds.length === 1 && ['line', 'arrow'].includes(index.getRecord(selectedIds[0])?.type))
+  // Pressing the right button on the selection keeps it for the menu.
+  function menu(point, state, overlay) {
+    if (state.textEditing || inBox(point, state, overlay)) return
+    const { id, focusedGroupId } = pick.menu(point, state)
+    if (!id || !state.selectedIds.includes(id)) change({ selectedIds: id ? [id] : [], focusedGroupId: id ? focusedGroupId : targets.pageId, lastError: null })
+  }
+  // Where a click ends that did not become a drag.
+  function clicked({ start, before, hit, inside, moves, additive, scope }) {
+    const picked = hit ? { id: hit, focusedGroupId: scope } : pick.label(start, read()), id = picked.id || inside
+    const focusedGroupId = picked.id ? picked.focusedGroupId : id || additive && moves ? read().focusedGroupId : targets.pageId
+    if (!additive) return { selectedIds: id ? [id] : [], focusedGroupId }
+    if (!id) return { focusedGroupId }
+    return { selectedIds: before.includes(id) ? before.filter(other => other !== id) : [...before.filter(other => !isWithin(id, [other])), id], focusedGroupId }
+  }
   // A finger rests on nothing: touch input never hovers.
   function hoverAt(input, state, overlay) {
     const point = screenToCanvas(input.point, state.camera), handle = hitSelectionHandle(overlay, point, state.camera.z, handleMetrics)
-    return { handle, hoveredId: handle || input.pointerType === 'touch' ? null : targets.hitTest(point, 4 / state.camera.z, state.focusedGroupId) }
+    return { handle, hoveredId: handle || input.pointerType === 'touch' ? null : pick.at(point, state).id }
   }
   function move(input) {
     const state = read(), point = screenToCanvas(input.point, state.camera)
@@ -65,7 +93,7 @@ export function createSelectionTool(context) {
     }
     if (input.pointerId !== gesture.pointerId) return
     if (gesture.kind === 'pointing' && Math.hypot(input.point.x - gesture.startScreen.x, input.point.y - gesture.startScreen.y) <= threshold) return
-    if (!gesture.hit) {
+    if (!gesture.moves) {
       gesture.lastInput = input
       let ids, marquee = null, scribble = null
       if (gesture.alt) {
@@ -129,20 +157,17 @@ export function createSelectionTool(context) {
     if (input.point) move(input)
     gesture = null
     context.snapping.clear()
-    if (previous.kind === 'pointing' && previous.hit) {
-      if (!previous.additive) change({ selectedIds: [previous.hit] })
-      else if (previous.toggle) change({ selectedIds: read().selectedIds.filter(id => id !== previous.hit) })
-    }
-    change({ mode: 'idle', marquee: null, scribble: null, needsFrame: false, ...(previous.kind === 'pointing' && !previous.hit && { focusedGroupId: targets.pageId }) })
+    change({ mode: 'idle', marquee: null, scribble: null, needsFrame: false, ...(previous.kind === 'pointing' && clicked(previous)) })
     if (previous.kind === 'pointing' && input.point) context.textLinks.open(input)
     if (previous.kind === 'dragging' && session.state.get().isGestureActive) return previous.frames.commit(previous.copy?.starts || previous.starts).then(reply => {
       if (previous.copy) context.duplicates.remember(previous.selectedIds, previous.copy.idMap, previous.delta)
       return reply
     }).catch(error => { if (previous.cloned) { previous.restoreDuplicate(); change({ selectedIds: previous.selectedIds }) }; report(error); throw error })
     if (session.state.get().isGestureActive) session.cancelGesture()
-    if (previous.kind === 'pointing' && previous.hit && input.clickCount === 2 && index.getRecord(previous.hit)?.type === 'group') {
-      context.select('enter')
-      const state = read(), hit = targets.hitTest(screenToCanvas(input.point, state.camera), 4 / state.camera.z, state.focusedGroupId)
+    if (previous.kind === 'pointing' && input.clickCount === 2) {
+      const point = screenToCanvas(input.point, read().camera)
+      if (index.getRecord(pick.target(point))?.type !== 'group' || !context.select('enter')) return
+      const hit = pick.target(point)
       if (hit) change({ selectedIds: [hit] })
     }
   }

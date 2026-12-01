@@ -2,7 +2,8 @@ import './test-sandbox.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { drawFixture, points } from './draw-fixture.mjs'
-import { getStrokeGeometry, hitTestCanvas } from '../renderer/geometry.js'
+import { getStrokeGeometry } from '../renderer/geometry.js'
+import { topAt } from './top-at.mjs'
 
 const frame = (id = 'frame', extra = {}) => ({ type: 'create_shape', id: `shape:${id}`, shapeType: 'frame', x: 100, y: 100, props: { w: 200, h: 200 }, ...extra })
 
@@ -49,8 +50,8 @@ test('起笔画框决定归属，框外部分裁剪；旋转父坐标正确，�
     f.key('d'); f.pointer('down', 150, 150); f.pointer('move', 250, 150); await f.pointer('up', 350, 150)
     const inside = f.shapes()[0]
     assert.equal(inside.parentId, 'shape:frame'); assert.equal(inside.x, 50); assert.equal(inside.y, 50)
-    assert.equal(hitTestCanvas(f.saved(), { x: 250, y: 150 }, f.state().camera), inside.id)
-    assert.notEqual(hitTestCanvas(f.saved(), { x: 350, y: 150 }, f.state().camera), inside.id)
+    assert.equal(topAt(f.saved(), { x: 250, y: 150 }, f.state().camera), inside.id)
+    assert.notEqual(topAt(f.saved(), { x: 350, y: 150 }, f.state().camera), inside.id)
     f.pointer('down', 50, 200); await f.pointer('up', 150, 200)
     assert.equal(f.shapes()[1].parentId, 'page:page')
     f.pointer('down', 550, 150); await f.pointer('up', 550, 200)
@@ -155,7 +156,7 @@ test('当前组内新笔画扩张组边界时跟随本地坐标整理，不把�
     f.pointer('down', 200, 200); f.pointer('move', 50, 250); f.pointer('move', 10, 300); await f.pointer('up', 10, 350)
     const shape = f.shapes()[0]
     assert.equal(shape.parentId, 'shape:g')
-    assert.equal(hitTestCanvas(f.saved(), { x: 10, y: 325 }, f.state().camera), shape.id)
+    assert.equal(topAt(f.saved(), { x: 10, y: 325 }, f.state().camera), shape.id)
     assert.equal(f.commits.length, 1); await f.key('z', { metaKey: true }); assert.deepEqual(f.saved(), f.initial)
   } finally { f.close() }
 })

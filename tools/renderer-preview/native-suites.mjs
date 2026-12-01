@@ -19,6 +19,7 @@ import { eraserSmoke } from './eraser-smoke.mjs'
 import { drawSmoke } from './draw-smoke.mjs'
 import { creationSmoke } from './creation-smoke.mjs'
 import { selectionSemanticsSmoke } from './selection-semantics-smoke.mjs'
+import { pickSmoke } from './pick-smoke.mjs'
 import { keyboardSmoke } from './keyboard-smoke.mjs'
 import { handleSmoke } from './handle-smoke.mjs'
 import { cameraSmoke } from './camera-smoke.mjs'
@@ -135,7 +136,7 @@ const suites = [
   suite('creationOnly', 'creation', 'gallery=creation&edgeScrolling=0', [sample('creation', creationSmoke)]),
   // The original shared branch prefers selectionSemanticsOnly when both flags
   // are truthy. Their adjacent rows preserve that choice and all other ranks.
-  suite('selectionSemanticsOnly', 'selection-semantics', 'gallery=selection-semantics', [sample('selectionSemantics', selectionSemanticsSmoke)]),
+  suite('selectionSemanticsOnly', 'selection-semantics', 'gallery=selection-semantics', [sample('selectionSemantics', selectionSemanticsSmoke), sample('pick', pickSmoke)]),
   suite('keyboardOnly', 'keyboard', 'count=500', [sample('keyboard', keyboardSmoke)]),
   suite('handlesOnly', 'handles', 'count=500', [{
     ...sample('handles', handleSmoke), cameraLayout: context => context.cameraLayoutProbe(true),

@@ -7,6 +7,7 @@ import { createSelectionFrame } from './selection-frame.js'
 import { checkedHandleMetrics } from './selection-handles.js'
 import { createSelectionChrome, selectionChrome } from './selection-chrome.js'
 import { createSelectionTargets } from './targets.js'
+import { createPicking } from './pick.js'
 import { createSelectionNavigation } from './selection-navigation.js'
 import { createSelectionShortcuts } from './selection-shortcuts.js'
 import { createSelectionActions } from './selection-actions.js'
@@ -162,6 +163,7 @@ export function createCanvasInteraction({ session, camera, pageId, toolIds = ['s
     return tool
   }
   const context = { session, index, targets, selection, duplicates, output, handleMetrics: metrics, controlPointSnapping, snapModifier, displayName, read, change, report, measureFrameTitle, pageId: activePage, returnToSelect: () => { if (!disposed && toolIds.includes('select')) setTool('select') } }
+  const pick = context.pick = createPicking(context)
   snaps = createSnapping(context, snapping); context.snapping = snaps
   const themes = createThemeSession(context, theme)
   context.textLinks = createTextLinks({ ...context, openLink })
@@ -310,7 +312,7 @@ export function createCanvasInteraction({ session, camera, pageId, toolIds = ['s
       assertActive()
       if (!Number.isFinite(point?.x) || !Number.isFinite(point?.y)) return null
       const { camera, focusedGroupId, selectedIds } = read()
-      const [hit] = index.hitsAtPoint(screenToCanvas(point, camera), 0, { geoInterior: true })
+      const [hit] = pick.within(screenToCanvas(point, camera))
       if (!hit || targets.lineage(hit).some(record => selectedIds.includes(record.id))) return null
       return targets.target(hit, targets.scopeFor(hit, targets.validScope(focusedGroupId)))
     },

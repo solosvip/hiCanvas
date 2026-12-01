@@ -73,7 +73,7 @@ export async function startRendererPreview({ port = 0, geometryFixtures = false,
     if (!geometryFixtures || id !== resolve(root, 'renderer/bounds.js')) return
     const source = await readFile(id, 'utf8'), anchor = 'const geometryByType = Object.freeze({'
     if (!source.includes(anchor)) throw new Error('合成几何注册入口已变化，请更新绘制分派守卫。')
-    return source.replace(anchor, anchor + '\n  synthetic_geometry_only: { hit: legacyHit, bounds: stored, contour: shape => box(stored(shape)) },')
+    return source.replace(anchor, anchor + '\n  synthetic_geometry_only: boxType(stored),')
   } }] }) } catch (error) { http.close(); await content.close(); throw error }
   return { url: `http://127.0.0.1:${http.address().port}`, async close() {
     await server.close()

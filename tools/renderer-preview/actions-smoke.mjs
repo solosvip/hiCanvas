@@ -106,7 +106,7 @@ export async function actionsSmoke(target, output) {
   s = await edit(() => button('unlock-all')); check(!s.selectedIds.length && s.actionShapes.every(r => !r.isLocked), '全部解锁或选择策略错误')
   await remember('group-lock-unlock')
 
-  await reset(); await click(1180, 400)
+  await reset(); await click(1180, 440)
   check((await state()).selectedIds[0] === 'shape:action-frame', '没有选中框')
   s = await edit(() => button('fit-frame')); const frame = shape(s, 'frame')
   check(same([frame.x, frame.y, frame.props.w, frame.props.h], [950, 220, 160, 140]), '适配框未留50或内容跳位')

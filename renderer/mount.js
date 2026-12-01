@@ -2,7 +2,7 @@ import { createElement, Fragment } from 'react'
 import { createRoot } from 'react-dom/client'
 import { flushSync } from 'react-dom'
 import { atom } from '@tldraw/state'
-import { checkedCamera, hitTestCanvas } from './geometry.js'
+import { checkedCamera } from './geometry.js'
 import { createScene } from './scene.js'
 import { CanvasWorld } from './shapes.js'
 import { CanvasOverlays, checkedOverlays } from './overlays.js'
@@ -74,7 +74,6 @@ export function mountCanvasRenderer(element, { store, camera, pageId, loadGenera
     setOverlays(value) { assertActive(); const next = checkedOverlays(value); scene.eraserPreview.set(next); overlays.set(next) },
     setTheme(value) { assertActive(); const next = checkedTheme(value); if (next === paints.get()) return; element.dataset.canvasTheme = next; textView.setTheme(next); paints.set(next) },
     setReduceMotion(value) { assertActive(); if (typeof value !== 'boolean') throw new Error('减少动画偏好需要布尔值。'); scene.reduceMotion.set(value) },
-    hitTest(point) { assertActive(); return hitTestCanvas(store.getStoreSnapshot(), point, view.get(), scene.pageId) },
     unmount
   })
 }

@@ -31,7 +31,7 @@ const contracts = [
   ['erasersOnly', 'eraser', 'gallery=eraser&edgeScrolling=0', [['eraser']]],
   ['drawOnly', 'draw-input', 'gallery=draw-input', [['draw']]],
   ['creationOnly', 'creation', 'gallery=creation&edgeScrolling=0', [['creation']]],
-  ['selectionSemanticsOnly', 'selection-semantics', 'gallery=selection-semantics', [['selectionSemantics']]],
+  ['selectionSemanticsOnly', 'selection-semantics', 'gallery=selection-semantics', [['selectionSemantics'], ['pick']]],
   ['keyboardOnly', 'keyboard', 'count=500', [['keyboard']]],
   ['handlesOnly', 'handles', 'count=500', [['handles', 'cameraLayout']]],
   ['cameraOnly', 'camera', 'count=500', [['camera']], []],
