@@ -32,7 +32,7 @@ export const textEditingStyle = `${editor} {
 ${editor}::selection, ${editor} *::selection { color: var(--color-text-selection-ink); background: var(--color-text-selection); }
 ${editor} .tiptap { outline: none; min-width: inherit; }
 ${editor}[data-fit] { display: flex; }
-${editor}[data-fit] .tiptap::before { content: ''; position: absolute; inset: var(--spacing-none); z-index: -1; }
+${editor}[data-fit]:not([data-entering]) .tiptap::before { content: ''; position: absolute; inset: var(--spacing-none); z-index: -1; }
 ${within('p', ...headings.map(level => `h${level}`), 'ul', 'ol')} {
   margin: var(--spacing-none);
   padding: var(--spacing-none);

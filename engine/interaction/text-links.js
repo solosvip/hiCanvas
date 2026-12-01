@@ -21,9 +21,10 @@ export function createTextLinks({ index, targets, pick, read, report, openLink }
     return null
   }
   function open(input) {
-    if (input.shiftKey || input.altKey || input.clickCount > 1) return
+    if (input.shiftKey || input.altKey || input.clickCount > 1) return false
     const url = at(input.point)
     try { if (url) openLink?.(url) } catch (error) { report(error) }
+    return Boolean(url)
   }
   return { at, open }
 }

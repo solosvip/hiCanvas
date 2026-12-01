@@ -160,7 +160,7 @@ async function externalSmoke() {
     check((await inspectExternal()).signature === before.signature, `${fixture.name}: 下一夹具前未恢复初态。`)
   }
   await evaluate('window.__HICANVAS_EXTERNAL_CLIPBOARD_PROBE__.prepareContainers()')
-  await click(120, 120); await click(120, 120)
+  await click(120, 120); await delay(430); await click(120, 120)
   await until(s => s.focusedGroupId === 'shape:external-group')
   const button = await evaluate('(()=>{const r=document.querySelector("[data-selection-action=paste-at-cursor]").getBoundingClientRect();return{x:r.x+r.width/2,y:r.y+r.height/2}})()')
   if (!(await state()).pasteAtCursor) await click(Math.round(button.x), Math.round(button.y))

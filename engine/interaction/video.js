@@ -10,7 +10,7 @@ export function createVideoInteraction({ session, index, targets, pick, read, ch
     prepare(); change({ interactingVideoId: id, selectedIds: [id], mode: 'idle' }); return true
   }
   return {
-    finish,
+    begin, finish,
     applyChanges(changes) {
       let playback = read().videoPlayback
       for (const [before, after] of Object.values(changes.updated)) {
@@ -58,11 +58,6 @@ export function createVideoInteraction({ session, index, targets, pick, read, ch
         if (hit !== read().interactingVideoId) finish()
       }
       return false
-    },
-    handle(input) {
-      const state = read()
-      if (state.textEditing || state.toolId !== 'select' || state.mode !== 'pointing' || input.type !== 'pointer_up' || input.button !== 0 || input.clickCount !== 2) return false
-      return begin(pick.target(screenToCanvas(input.point, state.camera)))
     },
   }
 }

@@ -121,7 +121,7 @@ export async function printSmoke({ window, manifest, prepared }) {
     check((await prints()).length === before && !(await outputState()).busy, `${label} printed`)
   }
   const initial = await state()
-  await pointClick({ x: 300, y: 280 }); await until(async () => (await state()).selectedIds.length === 1, 'selection')
+  await pointClick({ x: 230, y: 265 }); await until(async () => (await state()).selectedIds.length === 1, 'selection')
   const selected = (await state()).selectedIds, single = await print()
   check(/<svg[^>]*width="264"[^>]*height="164"[^>]*viewBox="168 208 264 164"/.test(single.svg), 'Selection print included another object')
   check(single.image.complete && JSON.stringify(single.image.natural) === '[264,164]', 'Picture was not decoded before printing')
@@ -140,15 +140,15 @@ export async function printSmoke({ window, manifest, prepared }) {
 
   for (const [tag, html] of [['input', ''], ['select', '<option>x</option>'], ['div', '']]) {
     await evaluate(`(()=>{const e=document.createElement(${JSON.stringify(tag)});e.innerHTML=${JSON.stringify(html)};e.id='print-focus';${tag === 'div' ? "e.contentEditable='true';" : ''}document.body.append(e);e.focus();return true})()`)
-    await refuses(`${tag} focus`, () => key('P', [mod])); await evaluate('document.querySelector("#print-focus").remove();true'); await pointClick({ x: 300, y: 280 })
+    await refuses(`${tag} focus`, () => key('P', [mod])); await evaluate('document.querySelector("#print-focus").remove();true'); await pointClick({ x: 230, y: 265 })
   }
-  await click('[data-copy-image=edit]'); await refuses('Open menu', () => key('P', [mod])); await key('Escape'); await pointClick({ x: 300, y: 280 })
+  await click('[data-copy-image=edit]'); await refuses('Open menu', () => key('P', [mod])); await key('Escape'); await pointClick({ x: 230, y: 265 })
   await record('focus-owners')
 
-  await click('[data-export=background]'); await pointClick({ x: 300, y: 280 })
+  await click('[data-export=background]'); await pointClick({ x: 230, y: 265 })
   const transparent = await print()
   check(transparent.svg === single.svg, 'The download background switch changed the print'); await record('background-switch')
-  await click('[data-export=background]'); await pointClick({ x: 300, y: 280 })
+  await click('[data-export=background]'); await pointClick({ x: 230, y: 265 })
 
   await key('Escape'); await until(async () => (await state()).selectedIds.length === 0, 'no selection')
   window.setContentSize(580, 800); await flush()
@@ -160,7 +160,7 @@ export async function printSmoke({ window, manifest, prepared }) {
   await key('D'); check((await state()).toolId === 'draw', 'Draw tool premise missing')
   await print(); check((await state()).toolId === 'draw', 'Printing left the draw tool'); await key('V'); await record('draw-tool')
 
-  await pointClick({ x: 300, y: 280 })
+  await pointClick({ x: 230, y: 265 })
   await evaluate("__PRINT_BOUNDARY__.configure({fault:'合成系统拒绝打印'});true")
   await print(); check((await outputState()).message.startsWith('打印失败：合成系统拒绝打印') && await frames() === 0, 'Refusal was not reported or left its frame'); await record('system-refusal')
   await writeFile(join(output, 'refused.png'), (await wc.capturePage()).toPNG())
@@ -172,7 +172,7 @@ export async function printSmoke({ window, manifest, prepared }) {
   check((await outputState()).history.length === 0 && (await outputState()).copies.length === 0, 'Printing downloaded or copied')
   // A second click on the already selected shape would begin something else.
   await key('Escape'); await until(async () => (await state()).selectedIds.length === 0, 'lock premise')
-  await pointClick({ x: 300, y: 280 }); await key('L', ['shift'])
+  await pointClick({ x: 230, y: 265 }); await key('L', ['shift'])
   await until(async () => { const now = await state(); return now.commitCalls === before.commitCalls + 1 && !now.submitting && now.selectedIds.length === 0 }, 'lock fixture')
   const locked = await print(); check(locked.svg === all.svg, 'Locked objects were left out of the page'); await record('locked')
 
@@ -198,7 +198,7 @@ export async function printSmoke({ window, manifest, prepared }) {
   await record('paper')
 
   await window.loadURL(`${url}/?gallery=export&case=empty&edgeScrolling=0`)
-  await until(async () => (await state())?.ready, 'empty fixture'); await pointClick({ x: 300, y: 280 })
+  await until(async () => (await state())?.ready, 'empty fixture'); await pointClick({ x: 230, y: 265 })
   await refuses('Empty page', () => key('P', [mod])); check(await frames() === 0, 'Empty page created a frame'); await record('empty-page')
   check(!prepared.pending.size && prepared.frames.every(row => row.ready && row.resumed), 'Child guards were not acknowledged')
   return { stages: stages.length, papers, proof: prepared.proof, native: prepared.blocked, manual: ['real system print dialog', 'real paper and printer', 'Safari'] }

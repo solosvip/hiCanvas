@@ -21,7 +21,7 @@ export function createHandleGesture(context) {
     if (gesture || session.state.get().isSubmitting) return
     const ids = selection.roots(read().selectedIds)
     session.beginGesture()
-    const fit = input.clickCount === 2 && frameFitCommand(index, ids, handle)
+    const fit = input.clickCount === 2 && selection.children(ids[0]).length > 0 && frameFitCommand(index, ids, handle)
     gesture = { beforeRotation: read().selectionRotation, ids, handle, frame, fit, pointerId: input.pointerId, startScreen: input.point, start: screenToCanvas(input.point, read().camera), originals: selection.capture(ids), expected: selection.expected(ids), contents: handle.kind === 'resize' && !fit ? captureFrameResize(context, ids) : null, point: input.point, changed: false }
     // A recognized fit owns the second click through pointer_up, including
     // when a child label overlaps the handle and could otherwise start editing.
@@ -76,10 +76,11 @@ export function createHandleGesture(context) {
     if (!gesture || input.pointerId !== gesture.pointerId) return
     preview(input)
     if (gesture.fit) { session.preview([gesture.fit]); gesture.changed = true }
-    const changed = gesture.changed; gesture = null; snapping.clear()
+    const { changed, ids, handle } = gesture; gesture = null; snapping.clear()
     change({ mode: 'idle' })
     if (changed && session.state.get().isGestureActive) return session.commitGesture().catch(error => { report(error); throw error })
     if (session.state.get().isGestureActive) session.cancelGesture()
+    if (input.clickCount === 2) return context.doubleClick.handle(input, ids, handle)
   }
   return {
     begin, cancel, refreshSnapping(){if(gesture?.lastInput)preview(gesture.lastInput)}, get active() { return gesture !== null },

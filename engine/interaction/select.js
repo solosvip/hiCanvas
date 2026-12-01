@@ -19,6 +19,12 @@ const threshold = 4
 // under the pointer: that object alone, or with Shift added or taken away.
 // A click on nothing takes the unfilled shape whose label is there, else the frame
 // or shape whose inside it was, else lets the selection go.
+// Clicking what is selected (isolated legacy, 2026-12-01, J01-J12): on the words of
+// the only selected object, or where they would be, the click edits them, judged by
+// where it is released; not with Shift, Ctrl or Cmd. In a selected group it selects
+// the member, or the group in it, that is there. On a member's link it only opens.
+// Dragging an arrow by its words moves them along it, selected or not, in a group
+// or not; on purpose also when the first move is already past them.
 const boxBetween = (a, b) => ({ x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(a.x - b.x), h: Math.abs(a.y - b.y) })
 
 export function createSelectionTool(context) {
@@ -32,7 +38,7 @@ export function createSelectionTool(context) {
     const previous = gesture; gesture = null
     if (session.state.get().isGestureActive && !session.state.get().isSubmitting) session.cancelGesture()
     if (previous.cloned) previous.restoreDuplicate()
-    change({ mode: 'idle', marquee: null, scribble: null, needsFrame: false, ...(previous.cloned && { selectedIds: previous.selectedIds }), ...(['marquee', 'scribble'].includes(previous.kind) && { selectedIds: previous.before, focusedGroupId: previous.scope }) })
+    change({ mode: 'idle', marquee: null, scribble: null, needsFrame: false, ...(previous.cloned && { selectedIds: previous.selectedIds }), ...(['marquee', 'scribble'].includes(previous.kind) && { selectedIds: previous.before, focusedGroupId: previous.picked.focusedGroupId }) })
   }
   function captureRecords(starts) {
     const expected = new Map()
@@ -49,11 +55,12 @@ export function createSelectionTool(context) {
     const inside = hit ? null : pick.selected(start, state), boxed = inBox(start, state, overlay)
     const held = hit ? isWithin(hit, before) || before.length > 1 && boxed : boxed
     session.beginGesture()
-    gesture = { scope: picked.focusedGroupId, lastInput: input, alt: input.altKey, kind: 'pointing', pointerId: input.pointerId, startScreen: input.point, start, before, hit, inside, moves: Boolean(hit) || held, additive: input.shiftKey }
+    const label = hit && index.getRecord(picked.object).type === 'arrow' && pick.words(picked.object, start) ? picked.object : null
+    gesture = { picked, label, press: input, lastInput: input, alt: input.altKey, kind: 'pointing', pointerId: input.pointerId, startScreen: input.point, start, before, hit, inside, moves: Boolean(hit) || held, additive: input.shiftKey }
     let selectedIds = before
     if (!held && hit) selectedIds = input.shiftKey ? [...before, hit] : [hit]
     if (!held && !hit && !input.shiftKey) selectedIds = []
-    change({ mode: 'pointing', focusedGroupId: held ? state.focusedGroupId : picked.focusedGroupId, selectedIds, hoveredId: input.pointerType === 'touch' ? null : hit, lastError: null })
+    change({ mode: 'pointing', focusedGroupId: held ? state.focusedGroupId : picked.focusedGroupId, selectedIds, hoveredId: input.pointerType === 'touch' ? null : before.includes(hit) ? picked.object : hit, lastError: null })
     // Keep local origins for ordinary drags and page origins across containers.
     const selected = new Set(selectedIds)
     gesture.starts = selectedIds.filter(id => {
@@ -74,18 +81,22 @@ export function createSelectionTool(context) {
     if (!id || !state.selectedIds.includes(id)) change({ selectedIds: id ? [id] : [], focusedGroupId: id ? focusedGroupId : targets.pageId, lastError: null })
   }
   // Where a click ends that did not become a drag.
-  function clicked({ start, before, hit, inside, moves, additive, scope }) {
-    const picked = hit ? { id: hit, focusedGroupId: scope } : pick.label(start, read()), id = picked.id || inside
+  function clicked({ start, before, picked: pressed, inside, moves, additive }) {
+    const picked = pressed.id ? pressed : pick.label(start, read()), id = picked.id || inside
+    if (picked.id && before.includes(picked.id) && index.getRecord(picked.id).type === 'group') {
+      const others = additive ? before.filter(other => other !== picked.id) : []
+      return { selectedIds: [...others, targets.target(picked.object, picked.id)], focusedGroupId: others.length ? read().focusedGroupId : picked.id }
+    }
     const focusedGroupId = picked.id ? picked.focusedGroupId : id || additive && moves ? read().focusedGroupId : targets.pageId
     if (!additive) return { selectedIds: id ? [id] : [], focusedGroupId }
     if (!id) return { focusedGroupId }
-    return { selectedIds: before.includes(id) ? before.filter(other => other !== id) : [...before.filter(other => !isWithin(id, [other])), id], focusedGroupId }
+    return { selectedIds: before.includes(id) ? before.filter(other => other !== id) : [...before.filter(other => !isWithin(id, [other]) && !isWithin(other, [id])), id], focusedGroupId }
   }
   // A finger rests on nothing: touch input never hovers.
   function hoverAt(input, state, overlay) {
     if (context.pointAt(input)) return { handle: null, point: true, hoveredId: null }
     const point = screenToCanvas(input.point, state.camera), handle = hitSelectionHandle(overlay, point, state.camera.z, handleMetrics, isTouch(input))
-    return { handle, hoveredId: handle || input.pointerType === 'touch' ? null : pick.at(point, state).id }
+    return { handle, hoveredId: handle || input.pointerType === 'touch' ? null : pick.hover(point, state) }
   }
   function move(input) {
     const state = read(), point = screenToCanvas(input.point, state.camera)
@@ -95,16 +106,21 @@ export function createSelectionTool(context) {
     }
     if (input.pointerId !== gesture.pointerId) return
     if (gesture.kind === 'pointing' && Math.hypot(input.point.x - gesture.startScreen.x, input.point.y - gesture.startScreen.y) <= threshold) return
+    if (gesture.label) {
+      const { label, press } = gesture
+      gesture = null; session.cancelGesture()
+      return context.connections.dragLabel(press, label, input)
+    }
     if (!gesture.moves) {
       gesture.lastInput = input
       let ids, marquee = null, scribble = null
       if (gesture.alt) {
         gesture.kind = 'scribble'
-        gesture.stroke ||= createScribble(targets, gesture.scope, gesture.start, input.time)
+        gesture.stroke ||= createScribble(targets, gesture.picked.focusedGroupId, gesture.start, input.time)
         const result = gesture.stroke.move(point, input.time); ids = result.ids; scribble = result.overlay
       } else {
         gesture.kind = 'marquee'; marquee = boxBetween(gesture.start, point)
-        ids = targets.query(marquee, gesture.scope, state.isWrapMode !== input.ctrlKey)
+        ids = targets.query(marquee, gesture.picked.focusedGroupId, state.isWrapMode !== input.ctrlKey)
       }
       change({ mode: gesture.kind, marquee, scribble, selectedIds: [...new Set([...(gesture.additive ? gesture.before : []), ...ids])] }); return
     }
@@ -156,22 +172,22 @@ export function createSelectionTool(context) {
     if (!gesture || input.pointerId !== gesture.pointerId) return
     const previous = gesture
     // Pointerup can carry the last coalesced position even without a move frame.
-    if (input.point) move(input)
+    move(input)
+    if (!gesture) return context.connections.handle(input).result
     gesture = null
     context.snapping.clear()
-    change({ mode: 'idle', marquee: null, scribble: null, needsFrame: false, ...(previous.kind === 'pointing' && clicked(previous)) })
-    if (previous.kind === 'pointing' && input.point) context.textLinks.open(input)
+    const click = previous.kind === 'pointing', { before } = previous
+    change({ mode: 'idle', marquee: null, scribble: null, needsFrame: false, ...(click && clicked(previous)) })
+    const followed = click && context.textLinks.open(input)
     if (previous.kind === 'dragging' && session.state.get().isGestureActive) return previous.frames.commit(previous.copy?.starts || previous.starts).then(reply => {
       if (previous.copy) context.duplicates.remember(previous.selectedIds, previous.copy.idMap, previous.delta)
       return reply
     }).catch(error => { if (previous.cloned) { previous.restoreDuplicate(); change({ selectedIds: previous.selectedIds }) }; report(error); throw error })
     if (session.state.get().isGestureActive) session.cancelGesture()
-    if (previous.kind === 'pointing' && input.clickCount === 2) {
-      const point = screenToCanvas(input.point, read().camera)
-      if (index.getRecord(pick.target(point))?.type !== 'group' || !context.select('enter')) return
-      const hit = pick.target(point)
-      if (hit) change({ selectedIds: [hit] })
-    }
+    if (click && input.clickCount === 2) return context.doubleClick.at(input)
+    const { selectedIds: [id], camera } = read()
+    if (!click || followed || input.shiftKey || input.ctrlKey || input.metaKey) return
+    if (before.length === 1 && before[0] === id && pick.words(id, screenToCanvas(input.point, camera))) return context.textEditing.begin(id, false, input.point)
   }
   return { cancel, get handlePressed() { return Boolean(handles.active) }, hoverAt, refreshSnapping() { if(handles.active)handles.refreshSnapping();else if(gesture?.kind==='dragging')move(gesture.lastInput) }, get needsFrame() { return Boolean(gesture?.stroke?.needsFrame) }, frame(time) { if (gesture?.stroke) { const scribble = gesture.stroke.age(time); change({ scribble, needsFrame: gesture.stroke.needsFrame }) } }, dispatch(input) {
     if (handles.active) return handles.dispatch(input)

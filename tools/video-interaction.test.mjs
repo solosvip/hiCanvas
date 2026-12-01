@@ -107,7 +107,7 @@ test('替换提交失败恢复旧资源的暂停进度，不能把原视频退�
     assert.deepEqual(interaction.state.get().videoPlayback['shape:video-0'], { assetId: 'asset:video-0', time: 3.3, playing: false })
   } finally { interaction.dispose(); session.dispose() }
 })
-test('组内视频首次双击先进入组，已聚焦组的双击才进入原生控件', async () => {
+test('双击组内视频进组并进入原生控件，点一下只进组', async () => {
   const snapshot = executeCanvasCommands(createVideoFixture().snapshot, [{ type: 'group_shapes', ids: ['shape:video-0', 'shape:video-1'] }]).snapshot
   const group = Object.values(snapshot.store).find(r => r.type === 'group')
   const session = await createEditorSession({ actor: 'group-video', transport: { read: async () => ({ snapshot, revision: '0' }), subscribe: () => () => {}, commit: async () => { throw new Error('双击不应保存') } } })
@@ -115,10 +115,11 @@ test('组内视频首次双击先进入组，已聚焦组的双击才进入原�
   let time = 0
   const click = async () => { for (const type of ['pointer_down', 'pointer_up']) await interaction.dispatch({ type, time: ++time, pointerId: 1, button: 0, buttons: type === 'pointer_down' ? 1 : 0, point: { x: 200, y: 150 } }) }
   try {
-    await click(); await click()
+    await click(); time += 500; await click()
     assert.equal(interaction.state.get().interactingVideoId, null)
     assert.equal(interaction.state.get().focusedGroupId, group.id)
+    interaction.select('clear'); interaction.select('clear'); assert.equal(interaction.state.get().focusedGroupId, 'page:page')
     time += 500; await click(); await click()
-    assert.equal(interaction.state.get().interactingVideoId, 'shape:video-0')
+    assert.equal(interaction.state.get().interactingVideoId, 'shape:video-0'); assert.equal(interaction.state.get().focusedGroupId, group.id)
   } finally { interaction.dispose(); session.dispose() }
 })

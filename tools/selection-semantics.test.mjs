@@ -102,11 +102,10 @@ test('增量关系索引：移动、移出组、锁定和删除组后不保留�
   } finally { f.close() }
 })
 
-test('双击组进入一层并点选所在子形状；嵌套组再进入和退出仍保持层级', async () => {
+test('点选中的组进入一层并点选所在子形状；嵌套组再进入和退出仍保持层级', async () => {
   const f = await selectionFixture(groups)
   try {
-    await f.click(620, 320)
-    await f.doubleClick(620, 320)
+    await f.enter(620, 320)
     assert.equal(f.state().focusedGroupId, 'shape:outer'); assert.deepEqual(f.selected(), ['shape:e'])
     await f.click(620, 520)
     assert.deepEqual(f.selected(), ['shape:inner'])
@@ -153,7 +152,7 @@ test('组拖动往返后的一次点击不被算成双击，拖动不净变化�
   try {
     f.pointer('down', 620, 320); f.pointer('move', 640, 340); f.pointer('move', 620, 320); await f.pointer('up', 620, 320)
     f.pointer('down', 620, 320); await f.pointer('up', 620, 320)
-    assert.equal(f.state().focusedGroupId, 'page:page'); assert.deepEqual(f.selected(), ['shape:outer'])
+    assert.equal(f.state().focusedGroupId, 'shape:outer'); assert.deepEqual(f.selected(), ['shape:e']); assert.equal(f.state().textEditing, null)
     assert.equal(f.commits.length, 0)
   } finally { f.close() }
 })

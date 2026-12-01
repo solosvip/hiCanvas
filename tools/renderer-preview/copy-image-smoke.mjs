@@ -197,7 +197,7 @@ export async function copyImageSmoke(window, output, prepared, url) {
     return { row, bytes, sha256: createHash('sha256').update(bytes).digest('hex') }
   }
   const initial = await state()
-  await pointClick({ x: 300, y: 280 }); await until(async () => (await state()).selectedIds.length === 1, 'selection')
+  await pointClick({ x: 230, y: 265 }); await until(async () => (await state()).selectedIds.length === 1, 'selection')
   const svg = await copy('svg'); check(/width="204"/.test(svg.bytes.toString()), 'Selection SVG unexpectedly included the other object'); await record('menu-svg-selection')
   await copy('png', true); await record('context-png-selection')
   const beforeKey = (await memory()).writes.length
@@ -209,19 +209,19 @@ export async function copyImageSmoke(window, output, prepared, url) {
   for (const [tag, attributes] of [['input', ''], ['select', '<option>x</option>'], ['div', '']]) {
     await evaluate(`(()=>{const e=document.createElement(${JSON.stringify(tag)});e.id='copy-focus';e.innerHTML=${JSON.stringify(attributes)};${tag === 'div' ? "e.contentEditable='true'" : ''};document.body.append(e);e.focus();return true})()`)
     const count = (await memory()).writes.length; await key('C', [mod, 'shift']); check((await memory()).writes.length === count, `${tag} focus copied an image`)
-    await evaluate('document.querySelector("#copy-focus").remove();true'); await pointClick({ x: 300, y: 280 })
+    await evaluate('document.querySelector("#copy-focus").remove();true'); await pointClick({ x: 230, y: 265 })
   }
   await click('[data-copy-image=edit]'); const menuCount = (await memory()).writes.length
   await key('C', [mod, 'shift']); check((await memory()).writes.length === menuCount, 'Expanded menu shortcut leaked'); await key('Escape')
   await click('[data-copy-image=edit]'); await key('Enter'); await key('Enter')
   await until(async () => (await memory()).writes.length === menuCount + 1 && !(await outputState()).busy, 'keyboard menu')
   await record('focus-and-keyboard-menu')
-  await pointClick({ x: 300, y: 280 }); await click('[data-export=background]')
+  await pointClick({ x: 230, y: 265 }); await click('[data-export=background]')
   const transparent = await copy('png', false, true), image = nativeImage.createFromBuffer(transparent.bytes)
   check(image.getSize().width === 408 && image.getSize().height === 208 && image.toBitmap()[3] === 0, 'Transparent PNG dimensions/corner incorrect')
   await record('transparent-png'); await click('[data-export=background]')
   // The checkbox owns form input; return focus to the canvas before Escape.
-  await pointClick({ x: 300, y: 280 }); await key('Escape'); await until(async () => (await state()).selectedIds.length === 0, 'no-selection premise')
+  await pointClick({ x: 230, y: 265 }); await key('Escape'); await until(async () => (await state()).selectedIds.length === 0, 'no-selection premise')
   window.setContentSize(580, 800); await flush()
   const { camera } = await state()
   check(await evaluate('innerWidth') < (620 + camera.x) * camera.z, 'One object must be outside the viewport')
@@ -240,7 +240,7 @@ export async function copyImageSmoke(window, output, prepared, url) {
   await writeFile(join(output, 'success.png'), (await wc.capturePage()).toPNG())
   await evaluate('__COPY_IMAGE_BOUNDARY__.configure({hold:true});true')
   const heldBefore = (await memory()).writes.length, completedBefore = (await outputState()).copies.length
-  await pointClick({ x: 300, y: 280 }); await key('C', [mod, 'shift'])
+  await pointClick({ x: 230, y: 265 }); await key('C', [mod, 'shift'])
   await until(async () => (await memory()).writes.length === heldBefore + 1, 'held write')
   const busy = await outputState(); check(busy.busy && busy.message === '正在复制…' && busy.copies.length === completedBefore, 'Success reported before write fulfilled')
   check(await evaluate('[...document.querySelectorAll("[data-export]:not([data-export=cancel])")].every(b=>b.disabled)'), 'Download did not share the busy gate')
@@ -254,7 +254,7 @@ export async function copyImageSmoke(window, output, prepared, url) {
   check((await outputState()).history.length === 0, 'Image copying invoked download')
   // Only fixture setup edits the private board. Copying the now unselectable
   // object must neither alter selection nor fall back to the full page.
-  await pointClick({ x: 300, y: 280 }); await key('L', ['shift'])
+  await pointClick({ x: 230, y: 265 }); await key('L', ['shift'])
   await until(async () => { const current = await state(); return current.commitCalls === final.commitCalls + 1 && !current.submitting && current.selectedIds.length === 0 }, 'lock fixture')
   const locked = await state(), copiedLock = await copy('svg', true)
   check(/width="204"/.test(copiedLock.bytes.toString()), 'Right-clicking a locked shape copied other shapes')

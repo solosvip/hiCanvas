@@ -136,7 +136,7 @@ for (const [name, text, commands, parent, act] of [
   ['指针处粘贴进指针下的画框', doc(p(t('aa'))), [frame(650, 380)], 'shape:frame', ui => { move(ui, 700, 420); ui.runAction('paste-at-cursor') }],
   ['只选中画框不改变去处', doc(p(t('aa'))), [frame(650, 380)], 'page:page', ui => ui.select('all')], ['锁住的画框不进', doc(p(t('aa'))), [frame(390, 200, 500, 400), { type: 'update', id: 'shape:frame', changes: { isLocked: true } }], 'page:page'],
   ['正在编辑的组优先', doc(p(t('aa'))), [...group, { type: 'group_shapes', ids: ['shape:g1', 'shape:g2'], groupId: 'shape:group' }], 'shape:group', async ui => {
-    for (let i = 0; i < 2; i++) for (const type of ['pointer_down', 'pointer_up']) await ui.dispatch({ type, time: 1 + i * 100, point: { x: 150, y: 150 }, pointerId: 1, button: 0, buttons: type === 'pointer_down' ? 1 : 0 })
+    for (let i = 0; i < 2; i++) for (const type of ['pointer_down', 'pointer_up']) await ui.dispatch({ type, time: 1 + i * 1000, point: { x: 150, y: 150 }, pointerId: 1, button: 0, buttons: type === 'pointer_down' ? 1 : 0 })
     assert.equal(ui.state.get().focusedGroupId, 'shape:group')
   }],
 ]) test(`贴到画布的去处：${name}`, async run => {

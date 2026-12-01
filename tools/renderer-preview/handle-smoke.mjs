@@ -30,7 +30,7 @@ export async function handleSmoke(target, output) {
   const selected = async () => until(async () => { const s = await state(); return s.selectedIds.length === 1 && s.selectedIds[0] === 'shape:perf-0' && s })
   try {
   await evaluate('window.__HICANVAS_RENDERER_PREVIEW__.resetCamera({x:100,y:100,z:1});void 0')
-  for (const type of ['mouseMove', 'mouseDown', 'mouseUp']) await pointer(type, 140, 140)
+  for (const type of ['mouseMove', 'mouseDown', 'mouseUp']) await pointer(type, 112, 112)
   const initial = await selected(), start = initial.selectedShapes[0], revision = initial.revision
   check(start.w === 96 && start.h === 72, '手柄探针需要全新合成画板')
   const paint = []
@@ -77,7 +77,7 @@ export async function handleSmoke(target, output) {
   const reloaded = new Promise(resolve => contents.once('did-finish-load', resolve))
   contents.reload(); await reloaded; await until(async () => { const v = await state(); return v?.ready })
   await evaluate('window.__HICANVAS_RENDERER_PREVIEW__.resetCamera({x:100,y:100,z:1});void 0')
-  for (const type of ['mouseMove', 'mouseDown', 'mouseUp']) await pointer(type, 140, 140)
+  for (const type of ['mouseMove', 'mouseDown', 'mouseUp']) await pointer(type, 112, 112)
   s = await selected(); check(s.selectedShapes[0].w === start.w && near(s.selectedShapes[0].rotation, 0) && !s.lastError, '真实撤销后的磁盘数据/刷新恢复错误')
   return { nativeResizeEscapeShiftAltRotate: true, commitRequests, actorUndoAndReload: true, snapshotReadsDuringPreview: 0, paint }
   } finally { contents.session.webRequest.onSendHeaders(null) }

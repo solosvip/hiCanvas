@@ -10,10 +10,12 @@ import { hoveredPoint, pointUnder } from './point-handles.js'
 // Legacy observations used isolated native offscreen pointers and public
 // getShapeHandles/record readbacks (2026-11-26): a 400px horizontal arrow's
 // middle pulled down 100px stores bend=100, without moving its origin.
+// A label dragged to less than this many screen pixels along its arrow from the
+// middle is put there, at any zoom and on arrows of every kind (legacy, J09).
+const labelSnap = 10
 export function createConnectionEditing(context) {
   const { session, index, targets, read, change } = context
   let gesture = null
-  const cursor = handle => handle.kind === 'label' ? 'move' : 'grabbing'
   function cancel() {
     const active = gesture; gesture = null
     if (!active) return
@@ -52,12 +54,15 @@ export function createConnectionEditing(context) {
       const at = value => connectionMiddle(getConnectionGeometry({ ...g.shape, props: { ...g.shape.props, elbowMidPoint: value } }, targets.records), 'elbow')
       const a = at(0), b = at(1), dx = b.x - a.x, dy = b.y - a.y, denominator = dx * dx + dy * dy
       props.elbowMidPoint = denominator ? clamp((g.shape.props.elbowMidPoint ?? .5) + ((point.x - g.local.x) * dx + (point.y - g.local.y) * dy) / denominator) : g.shape.props.elbowMidPoint
-    } else props.labelPosition = clamp(projectPath(g.geometry.path, { x: g.geometry.label.center.x + point.x - g.local.x, y: g.geometry.label.center.y + point.y - g.local.y }).position)
+    } else {
+      const { path, label: { center } } = g.geometry, { position } = projectPath(path, { x: center.x + point.x - g.local.x, y: center.y + point.y - g.local.y })
+      props.labelPosition = Math.abs(position - .5) * path.length * read().camera.z < labelSnap ? .5 : position
+    }
     commands.push({ type: 'update', id: g.shape.id, changes: { props } })
     session.preview(commands)
     g.expected = JSON.stringify(index.getRecord(g.shape.id)); g.bindings = JSON.stringify(targets.records.bindingsFrom(g.shape.id))
     g.targetsMatch = captureBindingTargets(context, g.shape.id, g.targetsMatch)
-    change({ mode: 'dragging', handleCursor: cursor(handle), bindingTargetId: g.binding?.targetId || null })
+    change({ mode: 'dragging', handleCursor: 'grabbing', bindingTargetId: g.binding?.targetId || null })
   }
   function candidate(input) {
     if (gesture) return true
@@ -65,12 +70,12 @@ export function createConnectionEditing(context) {
     const state = read(), overlay = describeConnection(context, state)
     if (!overlay || state.textEditing || state.croppingId || state.temporaryTool || input.button !== 0) return false
     const page = screenToCanvas(input.point, state.camera)
-    let handle = pointUnder(overlay.handles, input, state.camera, context.handleMetrics)
-    const shape = index.getRecord(overlay.id), coordinates = connectionCoordinates(index, shape.id), local = coordinates.local(page)
-    const geometry = getConnectionGeometry(shape, targets.records), label = geometry.label?.bounds
-    if (!handle && label && local.x >= label.x && local.y >= label.y && local.x <= label.x + label.w && local.y <= label.y + label.h) handle = { id: 'label', kind: 'label' }
-    if (!handle) return null
-    return { shape, coordinates, local, geometry, handle }
+    const handle = pointUnder(overlay.handles, input, state.camera, context.handleMetrics)
+    return handle && describeGrip(overlay.id, page, handle)
+  }
+  function describeGrip(id, page, handle) {
+    const shape = index.getRecord(id), coordinates = connectionCoordinates(index, id)
+    return { shape, coordinates, local: coordinates.local(page), geometry: getConnectionGeometry(shape, targets.records), handle }
   }
   function start(input, picked) {
     if (!picked) return false
@@ -80,7 +85,7 @@ export function createConnectionEditing(context) {
       expected: JSON.stringify(shape), bindings: JSON.stringify(targets.records.bindingsFrom(shape.id)),
       targetsMatch: captureBindingTargets(context, shape.id),
       binding: shape.type === 'arrow' && handle.kind === 'vertex' ? createTerminalBinding(context, shape.id, handle.id) : null }
-    change({ mode: 'pointing', handleCursor: cursor(handle), bindingTargetId: gesture.binding?.look(screenToCanvas(input.point, read().camera), input) || null })
+    change({ mode: 'pointing', handleCursor: 'grabbing', bindingTargetId: gesture.binding?.look(screenToCanvas(input.point, read().camera), input) || null })
     return true
   }
   function up(input) {
@@ -89,7 +94,8 @@ export function createConnectionEditing(context) {
     change({ mode: 'idle', handleCursor: null })
     if (current.moved) return session.commitGesture()
     session.cancelGesture()
-    if (input.clickCount !== 2 || current.shape.type !== 'arrow') return
+    if (input.clickCount !== 2) return
+    if (current.shape.type === 'line') return context.doubleClick.at(input)
     if (current.handle.kind === 'vertex') {
       // E22 inventory contract. Native + CDP observations entered text
       // editing instead; no reliable legacy cap-cycling positive was found.
@@ -107,7 +113,14 @@ export function createConnectionEditing(context) {
     const activeId = gesture ? gesture.handle.id : hoveredPoint(item.handles, pointer, state.camera, context.handleMetrics)?.id
     return { ...item, ...(item.handles.some(handle => handle.id === activeId) && { activeId }), handles: item.handles.map(handle => handle.kind === 'create' && !item.touch && handle.id !== activeId ? { ...handle, hidden: true } : handle) }
   }
-  return { cancel, candidate, describe, get pressed() { return gesture !== null }, refreshSnapping:()=>{if(gesture?.lastInput)preview(gesture.lastInput)}, applyChanges: changes => gesture?.targetsMatch.apply(changes),
+  // Taken over from the select tool, which saw the press and the first move.
+  function dragLabel(press, id, input) {
+    const group = targets.lineage(id).slice(1).find(record => record.type === 'group')
+    change({ selectedIds: [id], focusedGroupId: group ? group.id : targets.pageId })
+    start(press, describeGrip(id, screenToCanvas(press.point, read().camera), { id: 'label', kind: 'label' }))
+    preview(input)
+  }
+  return { cancel, candidate, describe, dragLabel, get pressed() { return gesture !== null }, refreshSnapping:()=>{if(gesture?.lastInput)preview(gesture.lastInput)}, applyChanges: changes => gesture?.targetsMatch.apply(changes),
     get needsFrame() { return Boolean(gesture?.moved && gesture.binding?.needsFrame) },
     handle(input, picked) {
       if (input.type === 'pointer_down' && !gesture) return { handled: start(input, picked) }
