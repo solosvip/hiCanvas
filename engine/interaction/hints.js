@@ -25,9 +25,7 @@ export function createHints({ index, targets, selection }) {
   function describe(state, pointPressed) {
     const targetId = state.bindingTargetId || null, frameId = state.dropFrameId || null, arrowId = anchorsId(state, pointPressed)
     if (!targetId && !frameId && !arrowId) return null
-    const box = targetId && type(targetId) === 'group' ? selection.get([targetId]) : null
-    const groups = box ? [Object.freeze({ x: box.x, y: box.y, w: box.w, h: box.h, rotation: box.rotation })] : []
-    return Object.freeze({ kind: 'hints', targetId, frameId, arrowId, marks: Boolean(arrowId && state.mode === 'dragging'), groups: Object.freeze(groups) })
+    return Object.freeze({ kind: 'hints', targetId, frameId, arrowId, marks: Boolean(arrowId && state.mode === 'dragging') })
   }
   // The group one is inside is framed by dashes of its own, drawn with the group and
   // so under its members, in every tool and while they move (I05). The frame is in

@@ -23,12 +23,14 @@ export function getConnectionGeometry(shape, context) {
     const full = props.kind === 'elbow'
       ? boundElbowPath(start, end, props)
       : arcPath(start.point, end.point, props.bend || 0)
-    const a = terminalContact(full, 'start', start), b = terminalContact(full, 'end', end)
+    const elbow = props.kind === 'elbow', a = terminalContact(full, 'start', start, elbow), b = terminalContact(full, 'end', end, elbow)
     contacts = { start: a.point, end: b.point }
     // 2026-11-25 legacy rectangle/ellipse samples: no cap touches the contour;
     // capped, non-exact ends leave 10 + half the two stroke widths (m:13.5).
-    const gap = (descriptor, kind) => !descriptor.binding || descriptor.binding.props.isExact || ['none', 'pipe'].includes(kind) ? 0 : m.bindingGap * (props.scale || 1) + (width + connectionWidth(descriptor.target.props)) / 2
-    let from = a.distance + gap(start, props.arrowheadStart), to = b.distance - gap(end, props.arrowheadEnd)
+    // From one place on an object to another, without leaving it, there is none.
+    const same = start.target?.id === end.target?.id
+    const gap = (descriptor, kind, { meets }) => !descriptor.binding || descriptor.binding.props.isExact || same && !meets || ['none', 'pipe'].includes(kind) ? 0 : m.bindingGap * (props.scale || 1) + (width + connectionWidth(descriptor.target.props)) / 2
+    let from = a.distance + gap(start, props.arrowheadStart, a), to = b.distance - gap(end, props.arrowheadEnd, b)
     if (from > to) { const middle = (a.distance + b.distance) / 2; from = middle; to = middle }
     path = from === 0 && to === full.length ? full : full.slice(from, to)
     // From the tip along the route to the anchor, for an end that holds on to

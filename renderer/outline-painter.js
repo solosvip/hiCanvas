@@ -3,7 +3,7 @@ import { paintPoints, paintSelectionHandles } from './handle-painter.js'
 import { readOverlayTokens } from './overlay-tokens.js'
 
 const empty = Object.freeze([])
-const layers = ['view', 'entries', 'groups', 'box', 'handles', 'points', 'taking', 'anchors', 'marks', 'targets', 'theme']
+const layers = ['view', 'entries', 'groups', 'box', 'handles', 'points', 'taking', 'anchors', 'marks', 'theme']
 
 export function createOutlinePainter(canvas) {
   const context = canvas.getContext('2d')
@@ -43,8 +43,8 @@ export function createOutlinePainter(canvas) {
     context.fillRect(-half, -half, w + width, width); context.fillRect(-half, h - half, w + width, width)
     context.fillRect(-half, half, width, inner); context.fillRect(w - half, half, width, inner)
   }
-  function draw({ view, entries, groups, box, handles, points, taking = empty, anchors = empty, marks, targets = empty, theme }) {
-    const something = (entries.length || groups.length || box || handles || points || taking.length || anchors.length || targets.length) && size.w > 0 && size.h > 0
+  function draw({ view, entries, groups, box, handles, points, taking = empty, anchors = empty, marks, theme }) {
+    const something = (entries.length || groups.length || box || handles || points || taking.length || anchors.length) && size.w > 0 && size.h > 0
     if (!something) {
       if (blank) return
       blank = true; context.setTransform(1, 0, 0, 1, 0, 0); context.clearRect(0, 0, canvas.width, canvas.height); canvas.style.visibility = 'hidden'
@@ -58,7 +58,7 @@ export function createOutlinePainter(canvas) {
     Object.assign(context, { strokeStyle: paint.color, fillStyle: paint.color, lineJoin: 'round', lineCap: 'round' })
     const { visible, path, origin } = join(entries, view)
     if (visible.length) { place(view, origin); context.stroke(path) }
-    for (const frame of [...groups, ...targets]) dashed(view, frame)
+    for (const frame of groups) dashed(view, frame)
     for (const entry of taking) { place(view, entry.origin, paint.hint); context.stroke(entry.path) }
     if (box) edges(view, box)
     if (handles) paintSelectionHandles(context, step, handles)

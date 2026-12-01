@@ -48,7 +48,7 @@ function createConnectionTool(context, type) {
   // Before anything is pressed, what an arrow would start on. A finger is over nothing.
   function hoverAt(input, state) {
     if (type !== 'arrow' || isTouch(input)) return {}
-    return { bindingTargetId: bindingTargetAt(context, null, screenToCanvas(input.point, state.camera), input).targetId }
+    return { bindingTargetId: bindingTargetAt(context, screenToCanvas(input.point, state.camera), input, state).targetId }
   }
   function hover(input) { change({ bindingTargetId: null, ...hoverAt(input, read()) }) }
   function down(input) {
