@@ -28,6 +28,6 @@ export const createTextFormatFixture = commands => fixture(JSON.parse(commands |
 
 function fixture(commands) {
   const snapshot = commands.length ? executeCanvasCommands(createCanvasSnapshot(), commands).snapshot : createCanvasSnapshot()
-  const currentPageId = Object.values(snapshot.store).find(record => record.typeName === 'page').id
-  return { snapshot, textEditingFixture: true, count: commands.length, counts: {}, assetCount: 0, viewState: { currentPageId, camera: { x: 0, y: 0, z: 1 } } }
+  const records = Object.values(snapshot.store), currentPageId = records.find(record => record.typeName === 'page').id
+  return { snapshot, textEditingFixture: true, count: records.filter(record => record.typeName === 'shape').length, counts: {}, assetCount: 0, viewState: { currentPageId, camera: { x: 0, y: 0, z: 1 } } }
 }

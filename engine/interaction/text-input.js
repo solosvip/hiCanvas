@@ -17,7 +17,8 @@ export function createTextInput(context, editing) {
       pending = [input]
       const result = editing.finish().then(async saved => {
         const inputs = pending; pending = null
-        if (saved && !disposed && !read().textEditing) for (const event of inputs) await replay(event)
+        // afterText: whatever there was to grab of the object was not there for this press.
+        if (saved && !disposed && !read().textEditing) for (const event of inputs) await replay(event === input ? { ...event, afterText: true } : event)
         return saved
       }).finally(() => { pending = null })
       return { handled: true, result }

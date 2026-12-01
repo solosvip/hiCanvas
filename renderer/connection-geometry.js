@@ -4,7 +4,7 @@ import { connectionContext } from './connection-records.js'
 import { boundTerminal, terminalContact } from './connection-binding.js'
 import { boundElbowPath } from './connection-elbow.js'
 import { arrowHead } from './connection-heads.js'
-import { connectionLabel, connectionLabelPadding } from './connection-label.js'
+import { connectionLabel } from './connection-label.js'
 import { connectionWidth, CONNECTION_METRICS as m } from './connection-metrics.js'
 
 const corners = b => [{ x: b.x, y: b.y }, { x: b.x + b.w, y: b.y }, { x: b.x + b.w, y: b.y + b.h }, { x: b.x, y: b.y + b.h }]
@@ -53,7 +53,7 @@ export function getConnectionGeometry(shape, context) {
     },
     measure(point) {
       const distance = Math.min(pathDistance(point, path.points), ...heads.map(head => pathDistance(point, head.points, head.closed)))
-      return { distance, inside: false, filled: false, ink: distance <= width / 2, label: Boolean(label) && inBox(point, label.bounds, connectionLabelPadding * (props.scale || 1)) }
+      return { distance, inside: false, filled: false, ink: distance <= width / 2, label: Boolean(label) && inBox(point, label.box) }
     },
   }
 }

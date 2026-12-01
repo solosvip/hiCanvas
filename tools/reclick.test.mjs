@@ -2,31 +2,12 @@ import './test-sandbox.mjs'
 import './renderer-test-fonts.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { creationFixture } from './creation-test-fixture.mjs'
+import { arrow, board, card, create, doc, frame, geo, group, line, name } from './words-fixture.mjs'
 import { pointOnWords, textLayout, getConnectionGeometry, createConnectionContext, getShapeTextLayout } from '../renderer/geometry.js'
 
 // Clicking what is selected, double clicks and arrows dragged by their words. Every
 // expectation was read from the isolated legacy editor with native input, 2026-12-01
 // (J01-J13), except where "on purpose" says otherwise.
-const doc = text => ({ type: 'doc', content: [{ type: 'paragraph', ...(text && { content: [{ type: 'text', text }] }) }] })
-const create = (id, shapeType, x, y, props = {}, extra = {}) => ({ type: 'create_shape', id: `shape:${id}`, shapeType, x, y, props, ...extra })
-const geo = (id, x, y, w = 200, h = 160, props, extra) => create(id, 'geo', x, y, { w, h, fill: 'solid', ...props }, extra)
-const frame = (id, x, y, w = 300, h = 200, extra) => create(id, 'frame', x, y, { w, h, name: id }, extra)
-const arrow = (id, x, y, w, h = 0, props) => create(id, 'arrow', x, y, { start: { x: 0, y: 0 }, end: { x: w, y: h }, richText: doc('Lab'), ...props })
-const line = (id, x, y) => create(id, 'line', x, y, { points: { a1: { id: 'a1', index: 'a1', x: 0, y: 0 }, a2: { id: 'a2', index: 'a2', x: 200, y: 0 } } })
-const card = { type: 'put', record: { id: 'shape:a', typeName: 'shape', type: 'bookmark', parentId: 'page:page', index: 'a1', x: 300, y: 200, rotation: 0, isLocked: false, opacity: 1, meta: {}, props: { w: 300, h: 320, assetId: null, url: 'https://example.invalid' } } }
-const group = (id, ...ids) => ({ type: 'group_shapes', ids: ids.map(value => `shape:${value}`), groupId: `shape:${id}` })
-const name = id => id && id.replace('shape:', '')
-
-async function board(commands, run, options = {}) {
-  const f = await creationFixture({ commands, measureFrameTitle: text => text.length * 7 + 12, ...options }), state = () => f.interaction.state.get()
-  const click = async (x, y, extra) => { f.wait(); f.pointer('move', x, y, { buttons: 0 }); return f.click(x, y, extra) }
-  const double = async (x, y, extra) => { await click(x, y, extra); await f.click(x, y, extra) }
-  const press = (x, y, extra) => { f.wait(); f.pointer('down', x, y, extra) }, drag = (x, y, extra) => f.pointer('move', x, y, extra)
-  const seen = () => [state().selectedIds.map(name), name(state().focusedGroupId)], editing = () => name(state().textEditing?.id) || null
-  try { return await run({ ...f, f, state, click, double, press, drag, seen, editing, calm: () => f.interaction.editText({ type: 'finish' }), shape: id => f.shapes().find(shape => shape.id === `shape:${id}`), now: id => f.session.store.get(`shape:${id}`), hover: (x, y) => { f.pointer('move', x, y, { buttons: 0 }); return name(state().hoveredId) } }) } finally { f.close() }
-}
-
 test('再点一下选中的对象，点在它的字上就写字，光标给松开的地方', async () => {
   for (const [what, command, on, off] of [['图形', geo('a', 300, 200, 300, 240, { richText: doc('Label') }), [450, 320], [330, 230]], ['空图形', geo('a', 300, 200, 300, 240), [450, 320], [330, 230]], ['空心', geo('a', 300, 200, 300, 240, { fill: 'none' }), [450, 320], [330, 230]],
     ['文字', create('a', 'text', 300, 250, { richText: doc('Plenty words'), autoSize: true }), [360, 265], null], ['便签', create('a', 'note', 300, 200), [400, 300], [320, 220]], ['箭头', arrow('a', 300, 300, 400), [484, 305], [380, 300]], ['画框', frame('a', 300, 250), [305, 236], [450, 250]]]) await board([command], async ({ state, click, editing, calm, f }) => {

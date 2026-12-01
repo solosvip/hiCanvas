@@ -25,10 +25,9 @@ export function noteLayout(props) {
 
 // The place of the words on the paper. Isolated legacy, 2026-12-01 (J08): the text
 // with its inset; where nothing is written yet one line, 100 wide.
-export function pointOnNoteLabel(props, point) {
+export function noteLabelBox(props) {
   const { scale, textTop, wordsWidth, textHeight, align } = noteLayout(props)
   const w = richTextRuns(props.richText).text.trim() ? wordsWidth + padding * 2 : paperWidth / 2
   const x = align.startsWith('start') ? 0 : align.startsWith('end') ? paperWidth - w : (paperWidth - w) / 2
-  const top = textTop - padding, bottom = textTop + textHeight + padding
-  return point.x >= x * scale && point.x <= (x + w) * scale && point.y >= top * scale && point.y <= bottom * scale
+  return { x: x * scale, y: (textTop - padding) * scale, w: w * scale, h: (textHeight + padding * 2) * scale }
 }

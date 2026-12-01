@@ -7,8 +7,9 @@ import { fileURLToPath } from 'node:url'
 import { startRendererPreview } from '../renderer-preview.mjs'
 
 // --format: editing formats, the format bar and links instead of plain editing.
-const format = process.argv.includes('--format')
-const root = fileURLToPath(new URL('../../', import.meta.url)), output = join(root, format ? '.scratch/text-format-smoke' : '.scratch/text-smoke')
+// --typing: clicks that begin editing, and presses while it lasts.
+const [name, flag] = process.argv.includes('--format') ? ['text-format', 'textFormatOnly'] : process.argv.includes('--typing') ? ['typing', 'typingOnly'] : ['text', 'textEditingOnly']
+const root = fileURLToPath(new URL('../../', import.meta.url)), output = join(root, `.scratch/${name}-smoke`)
 const executable = process.env.HICANVAS_TEST_ELECTRON
 if (!executable) throw new Error('先设置 HICANVAS_TEST_ELECTRON，复用已有 Electron，不下载运行时。')
 await access(executable, constants.X_OK); await mkdir(output, { recursive: true })
@@ -17,10 +18,10 @@ let preview
 try {
   preview = await startRendererPreview({ port: Number(process.env.HICANVAS_TEXT_PORT || 43386), watch: false })
   const manifest = join(run, 'manifest.json')
-  await writeFile(manifest, JSON.stringify({ url: preview.url, profile: join(run, 'profile'), output, result: join(output, 'result.json'), [format ? 'textFormatOnly' : 'textEditingOnly']: true }))
+  await writeFile(manifest, JSON.stringify({ url: preview.url, profile: join(run, 'profile'), output, result: join(output, 'result.json'), [flag]: true }))
   const code = await new Promise((yes, no) => {
     const child = spawnElectron(executable, [resolve(root, 'tools/renderer-preview/electron.mjs'), manifest], { cwd: root })
-    const timer = setTimeout(() => { child.kill('SIGKILL'); no(new Error('文字离屏验证超时。')) }, 240000)
+    const timer = setTimeout(() => { child.kill('SIGKILL'); no(new Error('文字离屏验证超时。')) }, name === 'typing' ? 540000 : 240000)
     child.once('error', error => { clearTimeout(timer); no(error) }); child.once('exit', code => { clearTimeout(timer); yes(code) })
   })
   if (code !== 0) throw new Error(`文字离屏验证失败，见 ${join(output, 'result.json')}。`)

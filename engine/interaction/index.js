@@ -373,7 +373,7 @@ export function createCanvasInteraction({ session, camera, pageId, toolIds = ['s
       let input = normalizeInput(value)
       if (input.time < lastTime) throw new Error('输入时间必须单调递增。')
       lastTime = input.time
-      if (input.type === 'pointer_leave') { pointer = null; change({ hoveredId: null, ...(read().mode === 'idle' && { bindingTargetId: null }) }); return }
+      if (input.type === 'pointer_leave') { pointer = null; change({ hoveredId: null, handleCursor: null, ...(read().mode === 'idle' && { bindingTargetId: null }) }); return }
       if (input.type.startsWith('pointer_') && input.point && input.target === 'canvas') pointer = input
       if (input.type.startsWith('key_') && pointer) pointer = { ...pointer, ctrlKey: input.ctrlKey }
       // Pressed with a finger or a pen, until a mouse is pressed again: what it is

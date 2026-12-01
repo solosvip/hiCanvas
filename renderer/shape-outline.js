@@ -2,7 +2,6 @@ import { getShapeBounds } from './bounds.js'
 import { getGeoContour } from './geo-contours.js'
 import { getHandDrawnContour } from './hand-drawn.js'
 import { getStrokeGeometry } from './stroke-geometry.js'
-import { connectionLabelPadding } from './connection-label.js'
 
 // The line a selected or hovered object gets, in its own coordinates. Nothing
 // here measures a shape again: every point comes from the geometry it is drawn
@@ -72,16 +71,11 @@ function outside(points, regions) {
   return result
 }
 
-function labelBox(shape, { label, width }) {
-  const padding = connectionLabelPadding * (shape.props.scale || 1), b = label.bounds
-  return roundedBox({ x: b.x - padding, y: b.y - padding, w: b.w + padding * 2, h: b.h + padding * 2 }, width)
-}
-
 const boxed = shape => { const size = getShapeBounds(shape); return size && size.w > 0 && size.h > 0 ? [closed(box(size))] : [] }
 const connection = {
   line: (_shape, geometry) => [open(geometry.path.points)],
   arrow(shape, geometry) {
-    const label = geometry.label && labelBox(shape, geometry), heads = geometry.heads
+    const label = geometry.label && roundedBox(geometry.label.box, geometry.width), heads = geometry.heads
     const body = outside(geometry.path.points, [...heads.filter(head => head.closed).map(head => head.points), ...(label ? [label] : [])])
     return [...body, ...heads.map(head => ({ points: head.points, closed: head.closed })), ...(label ? [closed(label)] : [])]
   },
@@ -113,4 +107,4 @@ export function getShapeOutline(shape, geometry) {
 }
 
 // An arrow whose label is being typed shows only the label's box.
-export const getLabelOutline = (shape, geometry) => geometry?.label ? [closed(labelBox(shape, geometry))] : []
+export const getLabelOutline = (shape, geometry) => geometry?.label ? [closed(roundedBox(geometry.label.box, geometry.width))] : []

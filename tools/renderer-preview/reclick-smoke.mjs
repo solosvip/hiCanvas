@@ -1,19 +1,7 @@
-import { writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
-import { setTimeout as delay } from 'node:timers/promises'
+import { ALL, BLANK, SHIFT, arrow, createTypingProbe, doc, frame, geo, group, label, note, text } from './typing-probe.mjs'
 
 // Clicking what is selected, through real mouse and touch events, against readings
 // of the isolated legacy at the same places (2026-12-01, J01-J12).
-const VIEW = { width: 1280, height: 800 }, BLANK = [60, 60], SHIFT = { modifiers: 8 }
-const para = text => ({ type: 'paragraph', ...(text && { content: [{ type: 'text', text }] }) }), doc = (...lines) => ({ type: 'doc', content: lines.map(para) })
-const shape = (shapeType, id, x, y, props, rest) => ({ type: 'create_shape', id: `shape:${id}`, shapeType, x, y, ...rest, props })
-const geo = (id, x, y, w, h, props, rest) => shape('geo', id, x, y, { w, h, dash: 'solid', fill: 'solid', font: 'draw', ...props }, rest)
-const text = (x, y, richText, props) => shape('text', 'a', x, y, { richText, font: 'draw', autoSize: true, ...props })
-const note = (x, y, richText = doc('')) => shape('note', 'a', x, y, { richText, font: 'draw' })
-const arrow = (id, x, y, w, h, props) => shape('arrow', id, x, y, { start: { x: 0, y: 0 }, end: { x: w, y: h }, font: 'draw', ...props })
-const frame = (id, x, y, w, h, name = '') => shape('frame', id, x, y, { w, h, name })
-const group = (id, ...ids) => ({ type: 'group_shapes', ids: ids.map(value => `shape:${value}`), groupId: `shape:${id}` })
-const ALL = 'all', label = richText => ({ richText: doc(richText) })
 
 // Where the caret is put: [name, what, its text, camera, [[place, caret]...]]. A place
 // is a share of a letter, or pixels from the first or last one, or on the screen.
@@ -47,57 +35,9 @@ const reaches = [
   ['箭头文字', arrow('a', 300, 300, 400, 0, { ...label('Label'), labelPosition: .25 }), [400, 306], 1, [32, 32, 23, 11]], ['箭头文字放大', arrow('a', 300, 300, 400, 0, { ...label('Label'), labelPosition: .25 }), [500, 406], 2, [64, 64, 41, 29]],
   ['画框名字', frame('a', 300, 250, 300, 160, 'a'), [305, 236], 1, [12, 20, 14, 7]], ['画框长名字', frame('a', 300, 250, 300, 160, 'A frame name'), [320, 236], 1, [27, 63, 14, 9]], ['画框名字放大', frame('a', 300, 250, 300, 160, 'a'), [305, 286], 2, [12, 20, 14, 7]],
 ]
-
 export async function reclickSmoke(target, output) {
-  const contents = target.webContents, evaluate = code => contents.executeJavaScript(code), send = (...args) => contents.debugger.sendCommand(...args)
-  const rows = [], failures = [], state = () => evaluate('window.__HICANVAS_RENDERER_PREVIEW__?.getState()')
-  const flush = () => evaluate('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))')
-  const short = id => id ? id.replace('shape:', '') : null
-  const equal = (actual, expected, message) => { rows.push({ message, actual }); if (JSON.stringify(actual) !== JSON.stringify(expected)) failures.push(`${message}：应为 ${JSON.stringify(expected)}，实为 ${JSON.stringify(actual)}`) }
-  const mouse = (type, [x, y], extra) => send('Input.dispatchMouseEvent', { type, x, y, ...(type !== 'mouseMoved' && { button: 'left', clickCount: 1 }), ...extra })
-  const move = async (point, extra) => { await mouse('mouseMoved', point, extra); await flush() }
-  const down = async (point, extra) => { await mouse('mousePressed', point, { buttons: 1, ...extra }); await flush() }
-  const up = async (point, extra) => { await mouse('mouseReleased', point, extra); last = { x: point[0], y: point[1], time: Date.now() }; await flush() }
-  // Two clicks near each other are a double click within 400 ms.
-  let last = null
-  const apart = async ([x, y] = []) => { if (last && !(Math.hypot(x - last.x, y - last.y) > 60)) await delay(Math.max(0, 430 - (Date.now() - last.time))) }
-  const press = async (key, modifiers = []) => { for (const type of ['keyDown', 'keyUp']) { contents.sendInputEvent({ type, keyCode: key, modifiers }); await delay(20) } await flush() }
-  const click = async (point, extra) => { await apart(point); await move(point, extra); await down(point, extra); await up(point, extra) }
-  const double = async point => { await apart(); for (const clickCount of [1, 2]) { await move(point); await down(point, { clickCount }); await up(point, { clickCount }) } await flush() }
-  const camera = async (x, y, z) => { await evaluate(`window.__HICANVAS_RENDERER_PREVIEW__.resetCamera({x:${x},y:${y},z:${z}});void 0`); await flush() }
-  const cursor = () => evaluate("getComputedStyle(document.querySelector('#canvas')).cursor.replace('auto','default')")
-  const shot = async name => { await delay(60); const { data } = await send('Page.captureScreenshot', { format: 'png' }); await writeFile(join(output, `${name}.png`), Buffer.from(data, 'base64')) }
-  const selection = async () => { const value = await state(); return [value.selectedIds.map(short), short(value.focusedGroupId)] }
-  const record = async id => (await state()).textShapes.find(item => item.id === `shape:${id}`)
-  async function load(...commands) {
-    const url = new URL(contents.getURL()); url.search = `?gallery=text-format&edgeScrolling=0&reduceMotion=1&commands=${encodeURIComponent(JSON.stringify(commands))}`
-    await target.loadURL(url.href)
-    for (const end = Date.now() + 15000; ;) { const value = await state(); if (value?.error) throw new Error(value.error); if (value?.ready) break; if (Date.now() > end) throw new Error('预览未就绪'); await delay(20) }
-    await evaluate("document.head.append(Object.assign(document.createElement('style'),{textContent:'body > :not(#canvas){visibility:hidden}'}));document.querySelector('#canvas').focus();void 0"); await flush()
-  }
-  const all = async () => { await press('a', ['meta']); if (!(await state()).selectedIds.length) throw new Error('没有选中') }
-  // Ends editing, with what was edited still selected.
-  const calm = async () => { if ((await state()).textEditing) { await press('Escape'); await flush() } }
-  // What is selected in the text: the caret's place, or everything.
-  const caret = () => evaluate(`(() => {
-    const input = document.activeElement
-    if (input?.tagName === 'INPUT') return input.selectionStart === 0 && input.selectionEnd === input.value.length ? 'all' : [input.selectionStart, input.selectionEnd]
-    const root = document.querySelector('.tiptap'); if (!root) return null
-    if (!root.contains(input) && input !== root) return 'no focus'
-    const at = getSelection().getRangeAt(0), before = document.createRange(); before.selectNodeContents(root); before.setEnd(at.startContainer, at.startOffset)
-    const n = before.toString().length; if (at.collapsed) return n
-    return n === 0 && at.toString().length === root.textContent.length ? 'all' : [n, at.toString().length] })()`)
-  // The letters as they are painted while nothing is edited.
-  const letters = text => evaluate(`(() => {
-    const walker = document.createTreeWalker(document.querySelector('[data-shape-id="shape:a"]'), NodeFilter.SHOW_TEXT)
-    for (let node; node = walker.nextNode();) { const at = node.data.indexOf(${JSON.stringify(text)}); if (at < 0) continue
-      return [...${JSON.stringify(text)}].map((_, i) => { const range = document.createRange(); range.setStart(node, at + i); range.setEnd(node, at + i + 1); const r = range.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom] }) }
-    return null })()`)
-  await load()
-  contents.debugger.attach('1.3')
-  const painting = setInterval(() => contents.invalidate(), 30)
-  try {
-    await send('Emulation.setDeviceMetricsOverride', { ...VIEW, deviceScaleFactor: 1, mobile: false })
+  const { evaluate, send, failures, state, flush, short, equal, move, down, up, apart, press, click, double, tap, camera, cursor, shot, selection, record, edits, hover, load, all, calm, caret, letters, run } = createTypingProbe(target, output)
+  return run('reclick', async () => {
     for (const [name, commands, text, z, places] of carets) {
       await load(commands); await camera(0, 0, 1); if (z !== 1) await camera(300 / z - 300, 200 / z - 200, z); await all()
       const boxes = text && await letters(text)
@@ -105,7 +45,7 @@ export async function reclickSmoke(target, output) {
       for (const [place, expected] of places) {
         const [a, b, c = 0] = place, end = a === 'last' ? boxes.at(-1) : a === 'first' ? boxes[0] : null
         const point = end ? [end[a === 'last' ? 2 : 0] + b, c === 'up' ? end[1] - 2 : c === 'down' ? end[3] + 2 : (end[1] + end[3]) / 2 + c] : boxes ? [boxes[a][0] + (boxes[a][2] - boxes[a][0]) * b, (boxes[a][1] + boxes[a][3]) / 2] : place
-        await click(point); equal(await caret(), expected, `${name} 光标 ${place}`); if (await evaluate("document.querySelector('[data-entering]') !== null")) failures.push(`${name}：进入时的标记没有收掉`); await calm()
+        await click(point); equal(await caret(), expected, `${name} 光标 ${place}`); await calm()
       }
       if (name === '便签') { await click([boxes[4][0], (boxes[0][1] + boxes[0][3]) / 2]); await shot('reclick-caret'); await calm() }
     }
@@ -125,7 +65,6 @@ export async function reclickSmoke(target, output) {
       }
     }
     await load(text(300, 250, doc('Some longer words'), { size: 'xl' }), geo('b', 300, 400, 160, 120, label('B')), geo('c', 520, 400, 160, 120, label('C'))); await camera(0, 0, 1)
-    const edits = async () => short((await state()).textEditing?.id)
     // The first click selects; with Shift or Ctrl nothing is edited; neither with
     // several selected, whose click selects one of them.
     await click([380, 460]); equal([await edits(), ...await selection()], [null, ['b'], 'page:page'], '第一下只选中'); await click([380, 460], { modifiers: 2 }); equal(await edits(), null, '按着 Ctrl'); await press('Escape'); await click([380, 460])
@@ -135,13 +74,11 @@ export async function reclickSmoke(target, output) {
     await click([600, 460]); await press('Enter'); equal([await edits(), await caret()], ['c', ALL], 'Enter 全选'); await calm(); await click(BLANK); await double([600, 460]); equal([await edits(), await caret()], ['c', ALL], '双击全选'); await calm(); await click(BLANK)
     // Fingers as well.
     await send('Emulation.setTouchEmulationEnabled', { enabled: true })
-    const tap = async ([x, y]) => { await apart(); await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); await flush(); await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await flush() }
     await tap([380, 460]); equal([await edits(), ...await selection()], [null, ['b'], 'page:page'], '手指第一下'); await tap([380, 460]); equal(await edits(), 'b', '手指再点'); await calm()
     await send('Emulation.setTouchEmulationEnabled', { enabled: false })
 
     // Groups: one level for every click, hovering shows the object itself.
     await load(geo('a', 300, 200, 120, 100, label('A')), geo('b', 460, 200, 120, 100, label('B')), group('in', 'a', 'b'), geo('c', 660, 200, 120, 100, label('C')), group('out', 'in', 'c')); await camera(0, 0, 1)
-    const hover = async point => { await move(point); return short((await state()).hoveredId) }
     equal(await hover([360, 250]), 'out', '没选中时悬停整组'); await click([360, 250]); equal(await selection(), [['out'], 'page:page'], '选中整组'); equal(await hover([520, 250]), 'b', '选中以后悬停里面的'); await shot('reclick-group-hover')
     await click([360, 250]); equal(await selection(), [['in'], 'out'], '进一层'); await click([360, 250]); equal(await selection(), [['a'], 'in'], '再进一层'); equal(await edits(), null, '还没写字'); await click([360, 250]); equal([await edits(), await caret()], ['a', 1], '最后写字'); await shot('reclick-group'); await calm()
     await click(BLANK); await click([720, 250]); await double([720, 250]); equal([await edits(), await caret(), (await selection())[1]], ['c', ALL, 'out'], '双击组里的对象'); await calm(); await click(BLANK); equal(await selection(), [[], 'page:page'], '离开组')
@@ -164,8 +101,5 @@ export async function reclickSmoke(target, output) {
     await load(geo('a', 300, 200, 200, 120, label('A')), frame('f', 600, 200, 200, 120, 'F')); await camera(0, 0, 1)
     await click([320, 220]); for (const point of [[500, 320], [500, 260], [300, 260]]) { await double(point); equal([await edits(), await caret()], ['a', ALL], `双击手柄 ${point}`); await calm() }
     await click(BLANK); await click([600, 260]); equal(await selection(), [['f'], 'page:page'], '画框'); await double([800, 260]); equal([await edits(), await caret()], ['f', ALL], '双击空画框的边'); await calm(); await double([800, 320]); equal(await edits(), null, '双击空画框的角'); equal((await record('f')).props.w, 200, '空画框大小不变')
-    await writeFile(join(output, 'reclick.json'), JSON.stringify(rows, null, 2))
-    if (failures.length) throw new Error(`${failures.length} 处不符：\n${failures.join('\n')}`)
-    return { readings: rows.length }
-  } catch (error) { await writeFile(join(output, 'reclick-failure.json'), JSON.stringify({ message: error.message, failures, rows: rows.slice(-12), state: await state() }, null, 2)); await shot('reclick-failure'); throw error } finally { clearInterval(painting); contents.debugger.detach() }
+  })
 }

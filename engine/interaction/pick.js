@@ -1,4 +1,4 @@
-import { getShapeHit, getShapeTextLayout, pointOnGeoLabel, pointOnWords } from '../../renderer/geometry.js'
+import { getShapeHit, getShapeTextLayout, pointOnGeoLabel, pointOnLines, pointOnWords } from '../../renderer/geometry.js'
 
 // What a pointer is on: the only place that decides it. Read from the isolated
 // legacy editor with native mouse, pen and touch, 2026-11-30: every row a fresh
@@ -90,11 +90,12 @@ export function createPicking({ index, targets, read, measureFrameTitle }) {
     const shape = index.getRecord(id), local = index.toLocal(id, point)
     return shape.type === 'frame' ? onTitle(shape, local, zoom, 0) : pointOnWords(shape, local, records)
   }
+  const written = (id, point) => pointOnLines(index.getRecord(id), index.toLocal(id, point), records)
   // Every object the point is in, whatever it is filled with. Containers, link
   // covers, connection ends and copies of what lies under the pointer ask this.
   const within = point => index.hitsAtPoint(point, 0, { geoInterior: true })
   return {
-    at, label, selected, words, within,
+    at, label, selected, words, written, within,
     // Hovering goes into a selected group, as far as the object itself.
     hover(point, state) { const { id, object } = at(point, state); return state.selectedIds.includes(id) ? object : id },
     // A double click: what is pressed, or held by its inside, or by its label.

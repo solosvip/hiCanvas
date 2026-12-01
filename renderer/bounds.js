@@ -1,10 +1,10 @@
 import { strokeWidth } from './geo-metrics.js'
-import { noteLayout, pointOnNoteLabel } from './note-layout.js'
+import { noteLabelBox, noteLayout } from './note-layout.js'
 import { textLayout } from './text.js'
 import { getGeoContour, getGeoSize } from './geo-contours.js'
 import { getConnectionGeometry } from './connection-geometry.js'
 import { getStrokeGeometry, measureStroke, pointInStroke } from './stroke-geometry.js'
-import { pointOnGeoLabel, pointOnGeoText } from './geo-label.js'
+import { geoLabelBox, pointOnGeoText } from './geo-label.js'
 import { measureBox, pathDistance, pointInPolygon } from './shape-hit.js'
 
 const stored = shape => ({ w: shape.props.w || 0, h: shape.props.h || 0 })
@@ -27,9 +27,9 @@ const connection = {
 }
 const stroke = { hit: pointInStroke, measure: measureStroke, bounds: shape => getStrokeGeometry(shape)?.bounds, contour: getStrokeGeometry }
 const geometryByType = Object.freeze({
-  geo: { hit: hitGeo, measure: measureGeo, words: (shape, point) => pointOnGeoLabel(shape.props, point), bounds: shape => getGeoSize(shape.props), contour: shape => getGeoContour(shape.props) },
-  note: { ...boxType(noteSize), words: (shape, point) => pointOnNoteLabel(shape.props, point) },
-  text: { ...boxType(textSize), words: (shape, point) => measureBox(point, textSize(shape)).inside },
+  geo: { hit: hitGeo, measure: measureGeo, words: shape => geoLabelBox(shape.props), bounds: shape => getGeoSize(shape.props), contour: shape => getGeoContour(shape.props) },
+  note: { ...boxType(noteSize), words: shape => noteLabelBox(shape.props) },
+  text: { ...boxType(textSize), words: shape => ({ x: 0, y: 0, ...textSize(shape) }) },
   image: boxType(stored),
   video: boxType(stored),
   frame: boxType(stored, false),
@@ -37,7 +37,7 @@ const geometryByType = Object.freeze({
   highlight: stroke,
   group: { hit: () => false, measure: () => null, bounds: () => null, contour: () => null },
   line: connection,
-  arrow: { ...connection, words: (shape, point, context) => connection.measure(shape, point, context).label },
+  arrow: { ...connection, words: (shape, context) => getConnectionGeometry(shape, context).label?.box },
   embed: boxType(stored),
   bookmark: boxType(stored),
 })
@@ -60,10 +60,15 @@ export function getShapeHit(shape, point, context) {
   return geometryByType[shape.type]?.measure(shape, point, context) || null
 }
 
-// Whether the point is on the place of an object's words: exactly their box, also
-// where nothing is written yet. What is no text of the board has none.
-export function pointOnWords(shape, point, context) {
-  return geometryByType[shape.type]?.words?.(shape, point, context) || false
+// The place of an object's words: exactly their box, also where nothing is written
+// yet. What is no text of the board has none; a frame's name is of the screen.
+export function getWordsBox(shape, context) {
+  return geometryByType[shape.type]?.words?.(shape, context) || null
+}
+
+export function pointOnWords(shape, { x, y }, context) {
+  const box = getWordsBox(shape, context)
+  return Boolean(box) && x >= box.x && y >= box.y && x <= box.x + box.w && y <= box.y + box.h
 }
 
 function measureGeo(shape, point) {
