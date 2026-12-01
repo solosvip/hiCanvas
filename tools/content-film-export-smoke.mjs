@@ -1,5 +1,5 @@
 import './test-sandbox.mjs'
-import {spawn} from 'node:child_process'
+import {spawnElectron} from './electron-launch.mjs'
 import {mkdir,mkdtemp,readFile,writeFile,rm,access} from 'node:fs/promises'
 import {constants} from 'node:fs'
 import {join} from 'node:path'
@@ -14,7 +14,7 @@ await mkdir(output,{recursive:true})
 const runtime=await mkdtemp(join(output,'runtime-')),distDir=join(runtime,'dist')
 async function runElectron(executable,args,timeout=180000){
   await new Promise((resolve,reject)=>{
-    const child=spawn(executable,args,{env:{...process.env,ELECTRON_RUN_AS_NODE:undefined},stdio:'inherit'})
+    const child=spawnElectron(executable,args)
     let expired=false,forceTimer
     const timer=setTimeout(()=>{expired=true;child.kill('SIGTERM');forceTimer=setTimeout(()=>child.kill('SIGKILL'),5000)},timeout)
     const cleanup=()=>{clearTimeout(timer);clearTimeout(forceTimer)}

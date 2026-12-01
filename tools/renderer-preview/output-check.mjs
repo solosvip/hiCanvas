@@ -1,5 +1,5 @@
 import '../test-sandbox.mjs'
-import { spawn } from 'node:child_process'
+import { spawnElectron } from '../electron-launch.mjs'
 import { access, mkdir, mkdtemp, readdir, readFile, writeFile, rm } from 'node:fs/promises'
 import { constants } from 'node:fs'
 import { join } from 'node:path'
@@ -65,7 +65,7 @@ export async function runOutputCheck({ name, label, flag, sample, port, minStage
     let childPid
     const code = await new Promise((yes, no) => {
       stop.signal.throwIfAborted()
-      child = spawn(executable, [join(root, 'tools/renderer-preview/electron.mjs'), manifest], { cwd: root, env: { ...process.env, ELECTRON_RUN_AS_NODE: undefined }, stdio: 'inherit' })
+      child = spawnElectron(executable, [join(root, 'tools/renderer-preview/electron.mjs'), manifest], { cwd: root })
       childPid = child.pid; childClosed = new Promise(resolve => child.once('close', resolve))
       let timedOut = false
       const timer = setTimeout(() => { timedOut = true; child.kill('SIGKILL') }, 180000)

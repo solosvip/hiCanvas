@@ -1,5 +1,5 @@
 import './test-sandbox.mjs'
-import {spawn} from 'node:child_process'
+import {spawnElectron} from './electron-launch.mjs'
 import {mkdir,mkdtemp,readFile,writeFile,rm,access,cp} from 'node:fs/promises'
 import {constants} from 'node:fs'
 import {join,resolve,sep} from 'node:path'
@@ -23,7 +23,7 @@ async function electron(executable,config){
   await rm(config.result,{force:true})
   const manifest=join(runtime,'manifest.json');await writeFile(manifest,JSON.stringify(config))
   await new Promise((resolve,reject)=>{
-    const child=spawn(executable,[join(root,'tools/content-host/slides-electron.mjs'),manifest],{env:{...process.env,ELECTRON_RUN_AS_NODE:undefined},stdio:'inherit'})
+    const child=spawnElectron(executable,[join(root,'tools/content-host/slides-electron.mjs'),manifest])
     let force
     const timer=setTimeout(()=>{child.kill('SIGTERM');force=setTimeout(()=>child.kill('SIGKILL'),5000)},180000)
     child.once('error',error=>{clearTimeout(timer);clearTimeout(force);reject(error)})

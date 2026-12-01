@@ -1,5 +1,5 @@
 import './test-sandbox.mjs'
-import {spawn} from 'node:child_process'
+import {spawnElectron} from './electron-launch.mjs'
 import {mkdir,mkdtemp,readFile,writeFile,cp,rm,access} from 'node:fs/promises'
 import {constants} from 'node:fs'
 import {join} from 'node:path'
@@ -48,7 +48,7 @@ try{
     const result=join(output,key+'.json'),manifest=join(runtime,'manifest.json')
     await writeFile(manifest,JSON.stringify({url,output,result,profile:join(runtime,'profile-'+key),contentChannelOnly:true,contentSecurityOnly:true,contentPort:health.contentHost.port,scriptUrl:url,conversationId:conversation.id,html:content,variant}))
     await new Promise((resolve,reject)=>{
-      const child=spawn(executable,[join(root,'tools/renderer-preview/electron.mjs'),manifest],{env:{...process.env,ELECTRON_RUN_AS_NODE:undefined},stdio:'inherit'})
+      const child=spawnElectron(executable,[join(root,'tools/renderer-preview/electron.mjs'),manifest])
       const timer=setTimeout(()=>{child.kill();reject(new Error('实例通道原生冒烟超时'))},60000)
       child.once('error',error=>{clearTimeout(timer);reject(error)})
       child.once('exit',code=>{clearTimeout(timer);code===0?resolve():reject(new Error('实例通道原生冒烟失败：'+result))})

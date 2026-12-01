@@ -8,6 +8,7 @@ import {setTimeout as delay} from 'node:timers/promises'
 import {packager} from '@electron/packager'
 import {build} from 'esbuild'
 import {workspaceIdentity} from '../server/workspace-identity.mjs'
+import {electronArgs} from './electron-launch.mjs'
 import {launchDesktopProcess} from './content-host/desktop-process.mjs'
 
 const root=fileURLToPath(new URL('../',import.meta.url)),output=join(root,'.scratch/content-desktop-smoke')
@@ -77,7 +78,7 @@ try{
   assert.equal(health.workspace,workspaceIdentity(canvas))
   await new Promise((resolve,reject)=>{script.once('error',reject);script.listen(0,'127.0.0.1',resolve)})
   let inspectorUrl
-  appProcess=launchDesktopProcess(executable,['--inspect-brk=127.0.0.1:0'],{env,stdio:['ignore','ignore','pipe']});appProcess.child.stderr.on('data',data=>{logs.push(data.toString());inspectorUrl ||= logs.join('').match(/ws:\/\/127\.0\.0\.1:\d+\/[^\s]+/)?.[0]})
+  appProcess=launchDesktopProcess(executable,electronArgs(['--inspect-brk=127.0.0.1:0']),{env,stdio:['ignore','ignore','pipe']});appProcess.child.stderr.on('data',data=>{logs.push(data.toString());inspectorUrl ||= logs.join('').match(/ws:\/\/127\.0\.0\.1:\d+\/[^\s]+/)?.[0]})
   await until(()=>inspectorUrl);inspector=await connectInspector(inspectorUrl)
   await inspector.request('Runtime.enable');await inspector.request('Debugger.enable')
   const paused=inspector.event('Debugger.paused');await inspector.request('Runtime.runIfWaitingForDebugger');const pause=await paused

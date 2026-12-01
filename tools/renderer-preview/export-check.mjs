@@ -1,6 +1,6 @@
 import '../test-sandbox.mjs'
 import assert from 'node:assert/strict'
-import { spawn } from 'node:child_process'
+import { spawnElectron } from '../electron-launch.mjs'
 import { access, mkdir, mkdtemp, readFile, writeFile, rm } from 'node:fs/promises'
 import { constants } from 'node:fs'
 import { basename, join, resolve } from 'node:path'
@@ -54,7 +54,7 @@ export async function runCanvasExportSmoke({ port = Number(process.env.HICANVAS_
       const manifest = join(run, `${mode}.json`), result = join(run, `${mode}-result.json`)
       await writeFile(manifest, JSON.stringify({ url: preview.url, mode, fingerprint: source, output, result, profile: join(run, `profile-${mode}`) }))
       const code = await new Promise((yes, no) => {
-        child = spawn(executable, [resolve(root, 'tools/renderer-preview/export-smoke.mjs'), manifest], { cwd: root, env: { ...process.env, ELECTRON_RUN_AS_NODE: undefined }, stdio: 'inherit' })
+        child = spawnElectron(executable, [resolve(root, 'tools/renderer-preview/export-smoke.mjs'), manifest], { cwd: root })
         closed = new Promise(resolve => child.once('close', resolve))
         let timedOut = false
         const timer = setTimeout(() => { timedOut = true; child.kill('SIGKILL') }, 160000)

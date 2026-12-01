@@ -1,6 +1,6 @@
 import '../test-sandbox.mjs'
 import assert from 'node:assert/strict'
-import { spawn } from 'node:child_process'
+import { spawnElectron } from '../electron-launch.mjs'
 import { createHash } from 'node:crypto'
 import { mkdir, readFile, writeFile, access } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
@@ -42,7 +42,7 @@ try {
   await writeFile(manifest, JSON.stringify({ baseUrl: preview.url, origins: [preview.url], cases, durationMs: 2500, outputDir, resultPath }))
   const loadBefore = os.loadavg(), startedAt = new Date().toISOString()
   await new Promise((yes, no) => {
-    child = spawn(executable, [join(root, 'tools/perf/electron.mjs'), manifest], { cwd: root, env: { ...process.env, ELECTRON_RUN_AS_NODE: undefined }, stdio: 'inherit' })
+    child = spawnElectron(executable, [join(root, 'tools/perf/electron.mjs'), manifest], { cwd: root })
     closed = new Promise(resolve => child.once('close', resolve))
     const timer = setTimeout(() => child.kill('SIGKILL'), 300000)
     child.once('error', no); child.once('close', code => { clearTimeout(timer); code === 0 ? yes() : no(new Error(`视频性能驱动失败：${code}`)) })

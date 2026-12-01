@@ -1,6 +1,6 @@
 import '../test-sandbox.mjs'
 import assert from 'node:assert/strict'
-import { spawn } from 'node:child_process'
+import { spawnElectron } from '../electron-launch.mjs'
 import { createHash } from 'node:crypto'
 import { constants } from 'node:fs'
 import { access, mkdir, mkdtemp, readFile, realpath, writeFile, rm } from 'node:fs/promises'
@@ -48,7 +48,7 @@ try {
   await writeFile(manifest, JSON.stringify({ url: preview.url, profile: join(output, 'profile'), output, result, sourceHash, baselineHash, baseline, camera }))
   // Cancellation may arrive while either startup or manifest I/O is awaited.
   stop.signal.throwIfAborted()
-  child = spawn(executable, [join(root, 'tools/renderer-preview/clip-visibility-electron.mjs'), manifest], { cwd: root, env: { ...process.env, ELECTRON_RUN_AS_NODE: undefined }, stdio: 'inherit', detached: true })
+  child = spawnElectron(executable, [join(root, 'tools/renderer-preview/clip-visibility-electron.mjs'), manifest], { cwd: root, detached: true })
   closed = new Promise(resolve => child.once('close', resolve))
   const timer = setTimeout(() => { timedOut = true; kill('SIGKILL') }, 180000)
   let code

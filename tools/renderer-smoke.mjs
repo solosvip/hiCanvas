@@ -1,5 +1,5 @@
 import './test-sandbox.mjs'
-import { spawn } from 'node:child_process'
+import { spawnElectron } from './electron-launch.mjs'
 import { access, mkdir, mkdtemp, readFile, writeFile, rm } from 'node:fs/promises'
 import { constants } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -27,7 +27,7 @@ try {
   const manifest = join(runtime, 'manifest.json')
   await writeFile(manifest, JSON.stringify({ url: preview.url, profile: join(runtime, 'profile'), output, result: join(output, 'result.json') }))
   const code = await new Promise((accept, reject) => {
-    child = spawn(executable, [resolve(root, 'tools/renderer-preview/electron.mjs'), manifest], { cwd: root, env: { ...process.env, ELECTRON_RUN_AS_NODE: undefined }, stdio: 'inherit' })
+    child = spawnElectron(executable, [resolve(root, 'tools/renderer-preview/electron.mjs'), manifest], { cwd: root })
     childClosed = new Promise(resolve => child.once('close', resolve))
     // Each merged gallery adds settled native captures (#139), and the full
     // geometry/color-response ABA checks add more (#104); a loaded machine pushed

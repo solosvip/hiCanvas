@@ -1,5 +1,5 @@
 import '../test-sandbox.mjs'
-import { spawn } from 'node:child_process'
+import { spawnElectron } from '../electron-launch.mjs'
 import { access, mkdir, mkdtemp, writeFile, readFile, rm } from 'node:fs/promises'
 import { constants } from 'node:fs'
 import { resolve, join } from 'node:path'
@@ -19,7 +19,7 @@ try {
   const manifest = join(profile, 'manifest.json'), result = join(output, process.argv.includes('--performance') ? 'performance.json' : 'smoke.json')
   await writeFile(manifest, JSON.stringify({ url: preview.url, profile: join(profile, 'profile'), output, result, performance: process.argv.includes('--performance') }))
   const code = await new Promise((yes, no) => {
-    const child = spawn(executable, [join(root, 'tools/renderer-preview/minimap-electron.mjs'), manifest], { cwd: root, env: { ...process.env, ELECTRON_RUN_AS_NODE: undefined }, stdio: 'inherit' })
+    const child = spawnElectron(executable, [join(root, 'tools/renderer-preview/minimap-electron.mjs'), manifest], { cwd: root })
     const timer = setTimeout(() => { child.kill('SIGKILL'); no(new Error('小地图验证超时')) }, 180000)
     child.once('error', error => { clearTimeout(timer); no(error) }); child.once('exit', code => { clearTimeout(timer); yes(code) })
   })
