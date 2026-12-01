@@ -66,6 +66,7 @@ export function createOutlinesFixture(name = 'board') {
     shape('free', 'arrow', 520, 500, { dash: 'solid', start: { x: 0, y: 0 }, end: { x: 200, y: 0 } })
     solid('g1', 800, 200, { w: 60, h: 60 }); solid('g2', 940, 300, { w: 60, h: 60 })
     commands.push({ type: 'group_shapes', ids: ['shape:g1', 'shape:g2'], groupId: 'shape:g' })
+    shape('L', 'line', 300, 620, { dash: 'solid', points: { a1: { id: 'a1', index: 'a1', x: 0, y: 0 }, a2: { id: 'a2', index: 'a2', x: 160, y: 0 } } })
   } else if (name === 'frames') {
     shape('F', 'frame', 400, 200, { w: 300, h: 240, name: '' }); solid('a', 200, 260, { w: 60, h: 60 })
     shape('I', 'frame', 60, 120, { w: 120, h: 100, name: '' }, { parentId: 'shape:F' })

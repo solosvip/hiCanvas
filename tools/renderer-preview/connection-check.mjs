@@ -18,7 +18,7 @@ try {
   await writeFile(manifest, JSON.stringify({ url: preview.url, profile: join(run, 'profile'), output, result: join(output, 'result.json'), connectionsOnly: true }))
   const code = await new Promise((yes, no) => {
     const child = spawnElectron(executable, [resolve(root, 'tools/renderer-preview/electron.mjs'), manifest], { cwd: root })
-    const timer = setTimeout(() => { child.kill('SIGKILL'); no(new Error('连接线离屏验证超时。')) }, 120000)
+    const timer = setTimeout(() => { child.kill('SIGKILL'); no(new Error('连接线离屏验证超时。')) }, 300000)
     child.once('error', error => { clearTimeout(timer); no(error) }); child.once('exit', code => { clearTimeout(timer); yes(code) })
   })
   if (code !== 0) throw new Error('连接线离屏验证失败，见 .scratch/connection-smoke/result.json。')

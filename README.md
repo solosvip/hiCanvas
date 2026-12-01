@@ -502,9 +502,9 @@ GitHub Gist（#220）只接受 `https://gist.github.com/<十六进制ID>` 或 `/
 
 悬停与选中的线（#273）：编辑层每次变化给一条 `kind:'outline'` 的覆盖层描述（选中的、只描文字框的、悬停的编号和组的虚线框），渲染层用画对象的同一份几何描在一块画布上，选择框也在这块画布上。宿主在指针离开画板、移到画板上的界面时发 `pointer_leave`，按着拖出去不发。合成图鉴为 `/?gallery=outlines&outlinesCase=board|edges|groups|bound|handles|anchors|targets|frames|focus1`。登记专用端口并设置已有 `HICANVAS_TEST_ELECTRON` 后，运行 `HICANVAS_OUTLINES_PORT=43394 node tools/renderer-preview/outlines-check.mjs`，逐像素核对每种状态，证据在 `.scratch/outlines-smoke/`。读画布像素先复制到另一块：直接读会让浏览器改用另一种画法，之后的像素都不一样。
 
-操作提示和手柄（#277）：画在同一块画布上的还有 `kind:'selection'`（带 `handles`：`hidden` 不画、`bar` 是文字两侧的横条、`touch` 是手指的旋转柄）、`kind:'connection'|'note'` 的控制点（`activeId` 是有光晕的那个，`touch` 用手指的尺寸）和 `kind:'hints'`（`targetId` 箭头要连的对象、`frameId` 要放进去的画框、`arrowId` 要画虚线的箭头、`marks` 锚点记号、`groups` 目标是组时的虚线框）；`kind:'focused-group'` 是正在里面的组，画在组自己里面。会话状态 `isCoarsePointer` 表示上一次按下的是手指或笔，`bindingTargetId`、`dropFrameId` 是当前提示的对象。宿主换主题走 `setTheme`，画布会重读令牌。真机检查和上面同一条命令。
+操作提示和手柄（#277）：画在同一块画布上的还有 `kind:'selection'`（带 `handles`：`hidden` 不画、`bar` 是文字两侧的横条、`touch` 是手指的旋转柄）、`kind:'connection'|'note'` 的控制点（`activeId` 是有光晕的那个，`touch` 用手指的尺寸）和 `kind:'hints'`（`targetId` 箭头要连的对象、`frameId` 要放进去的画框、`arrowId` 要画虚线的箭头、`marks` 锚点记号）；`kind:'focused-group'` 是正在里面的组，画在组自己里面。会话状态 `isCoarsePointer` 表示上一次按下的是手指或笔，`bindingTargetId`、`dropFrameId` 是当前提示的对象。宿主换主题走 `setTheme`，画布会重读令牌。真机检查和上面同一条命令。
 
-点中规则（#276）：全在 `engine/interaction/pick.js`，要改规则只改它。合成图鉴为 `/?gallery=pick`。登记专用端口并设置已有 `HICANVAS_TEST_ELECTRON` 后，运行 `HICANVAS_SELECTION_PORT=43394 node tools/renderer-preview/selection-semantics-check.mjs`，先跑选择规则、再跑点中规则（三档缩放、鼠标、笔和手指），证据在 `.scratch/selection-semantics/`。
+点中规则（#276）：全在 `engine/interaction/pick.js`，要改规则只改它；箭头连得到什么也在里面（`hold`，#285），连到对象的哪条线、箭头停在哪在 `renderer/connection-binding.js`。合成图鉴为 `/?gallery=pick`。登记专用端口并设置已有 `HICANVAS_TEST_ELECTRON` 后，运行 `HICANVAS_SELECTION_PORT=43394 node tools/renderer-preview/selection-semantics-check.mjs`，先跑选择规则、再跑点中规则（三档缩放、鼠标、笔和手指），证据在 `.scratch/selection-semantics/`。
 
 打印（#212）也在这个合成预览：按 Mod+P（没有菜单项）打印选中的对象，没选就打印整页。画面是 #210 的同一份 SVG，始终浅色透明底、垫白纸，下载的背景开关不影响它；范围是对象外框四周加 32，只有一张图片或一个框时不加，框裁掉的部分不算；声明尺寸超过输出上限时自动缩小。宿主传可选端口 `print(result,{signal})`，去向 `destination:'print'` 只接受 SVG，和下载、复制共用忙碌与取消；没有端口时动作不可用。
 

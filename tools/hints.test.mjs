@@ -17,10 +17,10 @@ test('箭头工具停在能连的东西上就描它，离开、换工具、按 C
   const f = await fixture(geo('a', 300, 200), geo('b', 600, 200, { props: { fill: 'none' } }), { type: 'create_shape', id: 'shape:line', shapeType: 'line', x: 300, y: 500, props: { points: { a1: { id: 'a1', index: 'a1', x: 0, y: 0 }, a2: { id: 'a2', index: 'a2', x: 200, y: 0 } } } }, geo('locked', 900, 200), { type: 'toggle_lock', ids: ['shape:locked'] })
   try {
     f.pointer('move', 380, 260); assert.equal(f.hints(), null, '选择工具'); f.tool('arrow'); assert.equal(f.target(), 'shape:a', '换到箭头工具时指针就在上面')
-    for (const [x, y, id] of [[460, 260, 'shape:a'], [461, 260, null], [680, 260, 'shape:b'], [400, 500, null], [980, 260, null], [100, 100, null]]) { f.pointer('move', x, y); assert.equal(f.target(), id, `${x},${y}`) }
-    f.pointer('move', 380, 260); const kept = f.hints(); f.pointer('move', 390, 262); assert.equal(f.hints(), kept, '没变就是同一份'); assert.ok(Object.isFrozen(kept) && Object.isFrozen(kept.groups)); assert.deepEqual(kept.groups, [])
+    for (const [x, y, id] of [[460, 260, 'shape:a'], [461, 260, null], [680, 260, 'shape:b'], [400, 500, 'shape:line'], [400, 509, null], [980, 260, null], [100, 100, null]]) { f.pointer('move', x, y); assert.equal(f.target(), id, `${x},${y}`) }
+    f.pointer('move', 380, 260); const kept = f.hints(); f.pointer('move', 390, 262); assert.equal(f.hints(), kept, '没变就是同一份'); assert.ok(Object.isFrozen(kept))
     f.key('Control', { ctrlKey: true }); assert.equal(f.target(), null); f.key('Control', {}, 'key_up'); assert.equal(f.target(), 'shape:a')
-    for (const extra of [{ shiftKey: true }, { altKey: true }, { metaKey: true }]) { f.pointer('move', 380, 260, extra); assert.equal(f.target(), 'shape:a', JSON.stringify(extra)) }
+    for (const extra of [{ shiftKey: true }, { altKey: true }]) { f.pointer('move', 380, 260, extra); assert.equal(f.target(), 'shape:a', JSON.stringify(extra)) }
     f.interaction.setCamera({ x: 400, y: 0, z: 1 }); assert.equal(f.target(), null, '画板移走'); f.interaction.setCamera({ x: 0, y: 0, z: 1 }); assert.equal(f.target(), 'shape:a')
     await f.remote([{ type: 'delete', ids: ['shape:a'] }]); assert.equal(f.target(), null, '目标被别处删掉')
     f.pointer('move', 680, 260); assert.equal(f.target(), 'shape:b'); f.pointer('leave', 0, 0); assert.equal(f.target(), null, '离开画板'); f.key('Control', { ctrlKey: true }); f.key('Control', {}, 'key_up'); assert.equal(f.target(), null, '离开以后按键也不描')
@@ -28,13 +28,13 @@ test('箭头工具停在能连的东西上就描它，离开、换工具、按 C
   } finally { f.close() }
 })
 
-test('画箭头时描当前这一头的目标，放下、取消就收；编组描虚线框', async () => {
+test('画箭头时描当前这一头的目标，放下、取消就收；编组描指针下的那个成员', async () => {
   const f = await fixture(geo('a', 300, 200), geo('b', 600, 260), geo('g1', 100, 500, { props: { w: 60, h: 60 } }), geo('g2', 300, 600, { props: { w: 60, h: 60 } }), { type: 'group_shapes', ids: ['shape:g1', 'shape:g2'], groupId: 'shape:g' })
   try {
     f.tool('arrow'); f.pointer('down', 380, 260); assert.equal(f.target(), 'shape:a', '按下'); f.drag(392, 264); assert.equal(f.target(), 'shape:a'); f.drag(520, 280); assert.equal(f.target(), null); assert.deepEqual([f.arrow() !== null, f.marks()], [true, true]); f.drag(640, 300); assert.equal(f.target(), 'shape:b')
     f.key('Control', { ctrlKey: true }); assert.equal(f.target(), null, '按着 Ctrl'); f.key('Control', {}, 'key_up'); assert.equal(f.target(), 'shape:b'); f.pointer('leave', 640, 300); assert.equal(f.target(), 'shape:b', '拖着离开画板'); f.drag(640, 300); f.pointer('leave', 640, 300); f.key('Escape'); assert.equal(f.target(), null); await f.pointer('up', 640, 300)
     f.tool('arrow'); f.pointer('down', 380, 260); f.drag(400, 264); f.drag(640, 300); await f.pointer('up', 640, 300); assert.equal(f.target(), null, '放下'); assert.equal(f.state().toolId, 'select')
-    f.tool('arrow'); f.pointer('move', 130, 530); assert.deepEqual([f.target(), f.hints().groups], ['shape:g', [{ x: 100, y: 500, w: 260, h: 160, rotation: 0 }]])
+    f.tool('arrow'); f.pointer('move', 130, 530); assert.equal(f.target(), 'shape:g1'); f.pointer('move', 230, 580); assert.equal(f.target(), null, '组的空隙')
   } finally { f.close() }
 })
 

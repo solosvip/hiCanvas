@@ -209,6 +209,7 @@ test('绑定组的后代移动及成员增删都使旧控制柄几何失效', as
   const initial = [
     { type: 'create_shape', id: 'shape:group', shapeType: 'group', x: 600, y: 200 },
     target({ parentId: 'shape:group', x: 0, y: 0 }), arrow(),
+    { type: 'put', record: { id: 'binding:group', typeName: 'binding', type: 'arrow', fromId: 'shape:arrow', toId: 'shape:group', meta: {}, props: { terminal: 'end', normalizedAnchor: { x: 1 / 3, y: .2 }, isPrecise: true, isExact: true, snap: 'none' } } },
   ]
   for (const change of [
     { type: 'update', id: 'shape:target', changes: { x: 100 } },
@@ -217,14 +218,13 @@ test('绑定组的后代移动及成员增删都使旧控制柄几何失效', as
   ]) {
     const f = await creationFixture({ commands: initial })
     try {
-      await f.click(350,450); await drag(f, [600,450], [650,230], { altKey: true })
-      assert.equal(bindings(f)[0].toId, 'shape:group')
+      await f.click(312.5, 395)
       const middle = f.interaction.state.get().overlays.find(o => o.kind === 'connection').handles.find(h => h.id === 'middle')
       f.pointer('down', middle.x, middle.y); f.pointer('move', middle.x, middle.y + 20)
       await f.remote([change])
       assert.throws(() => f.pointer('move', middle.x, middle.y + 30), /改变|冲突/)
       assert.equal(f.session.state.get().isGestureActive, false)
-      assert.equal(f.commits.length, 1)
+      assert.equal(f.commits.length, 0)
     } finally { f.close() }
   }
 })

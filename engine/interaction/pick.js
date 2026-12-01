@@ -1,4 +1,4 @@
-import { getShapeHit, getShapeTextLayout, pointOnGeoLabel, pointOnLines, pointOnWords } from '../../renderer/geometry.js'
+import { getConnectionTarget, getShapeHit, getShapeTextLayout, pathDistance, pointInPolygon, pointOnGeoLabel, pointOnLines, pointOnWords, polygonArea } from '../../renderer/geometry.js'
 
 // What a pointer is on: the only place that decides it. Read from the isolated
 // legacy editor with native mouse, pen and touch, 2026-11-30: every row a fresh
@@ -23,8 +23,10 @@ import { getShapeHit, getShapeTextLayout, pointOnGeoLabel, pointOnLines, pointOn
 // has a gap there); and a marker is measured from its painted edge, which legacy
 // puts up to half a unit further out.
 export const hitTolerance = 8
+// On an edge, however the place on it was calculated.
+const onEdge = 1e-8
 // A name of a letter or two is as wide as this (H03, J08), though not painted so.
-const titleTop = 28, titleLeft = 7, titleReach = 44, titleLeast = 32
+const titleTop = 28, titleGap = 4, titleLeft = 7, titleReach = 44, titleLeast = 32
 
 export function createPicking({ index, targets, read, measureFrameTitle }) {
   const records = targets.records
@@ -35,9 +37,9 @@ export function createPicking({ index, targets, read, measureFrameTitle }) {
   }
   // ADR0011: only the host measures system-ui title width. No DOM or saved
   // geometry depends on it.
-  function onTitle(shape, local, zoom, margin = hitTolerance) {
+  function onTitle(shape, local, zoom, margin = hitTolerance, bottom = margin) {
     const x = local.x * zoom, y = local.y * zoom
-    if (!measureFrameTitle || y > margin || y < -titleTop - margin || x < -titleLeft - margin) return false
+    if (!measureFrameTitle || y > bottom || y < -titleTop - margin || x < -titleLeft - margin) return false
     const { w } = getShapeTextLayout(shape, null, { zoom, titleWidth: measureFrameTitle(shape.props.name) })
     return x <= Math.max(w * zoom, titleLeast) - titleLeft + margin
   }
@@ -58,6 +60,37 @@ export function createPicking({ index, targets, read, measureFrameTitle }) {
       else if (near && hit.distance < nearest) { outline = id; nearest = hit.distance }
     }
     return outline
+  }
+  // What an end of an arrow holds on to (K01-K10): the object itself, also one in a
+  // group, in whatever is locked or in the frame the arrow is in; but no arrow, and
+  // nothing that is locked itself. Lines and open pen lines as far around as above,
+  // everything else from inside only, a frame by its name as well. In what is not
+  // filled it counts whether the point is less than 8 units off its edge: there it is
+  // as above, deeper inside only if there is no body beneath, and then the smallest
+  // of several. Beneath a frame nothing counts. Lines drawn within an outline do not.
+  // Different on purpose: around a line that is neither level nor upright legacy
+  // counts only what is in its box, at places not even a pixel beside it; and what
+  // cannot be seen is not held on to.
+  function hold(point, zoom) {
+    const tolerance = hitTolerance / zoom
+    let outline = null, nearest = hitTolerance, inner = null, smallest = Infinity
+    for (const id of index.near(point, tolerance, measureFrameTitle ? titleReach / zoom : tolerance)) {
+      const shape = index.getRecord(id), { type, props } = shape
+      if (type === 'arrow' || !targets.isHoldable(id) || !index.isPointVisible(id, point)) continue
+      const local = index.toLocal(id, point)
+      if (type === 'frame' && onTitle(shape, local, zoom, 0, -titleGap)) return id
+      const target = getConnectionTarget(shape, records)
+      if (!target) continue
+      const { lines, open, painted } = target, away = Math.min(...lines.map(line => pathDistance(local, line, !open)))
+      if (open) { if (away < tolerance) return id; continue }
+      if (away > onEdge && !lines.some(line => pointInPolygon(local, line))) continue
+      if (type === 'frame') return outline || away >= hitTolerance && inner || id
+      if (painted || props.fill !== 'none') return outline || id
+      if (getShapeHit(shape, local, records).label) return id
+      if (away < nearest) { outline = id; nearest = away }
+      else if (polygonArea(lines[0]) < smallest) { inner = id; smallest = polygonArea(lines[0]) }
+    }
+    return outline || inner
   }
   // Hovering and pressing.
   function at(point, state) { return scoped(look(point, state.camera.z), state.focusedGroupId) }
@@ -95,7 +128,7 @@ export function createPicking({ index, targets, read, measureFrameTitle }) {
   // covers, connection ends and copies of what lies under the pointer ask this.
   const within = point => index.hitsAtPoint(point, 0, { geoInterior: true })
   return {
-    at, label, selected, words, written, within,
+    at, label, selected, words, written, within, hold,
     // Hovering goes into a selected group, as far as the object itself.
     hover(point, state) { const { id, object } = at(point, state); return state.selectedIds.includes(id) ? object : id },
     // A double click: what is pressed, or held by its inside, or by its label.

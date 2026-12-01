@@ -6,6 +6,7 @@ import { mediaCleanupSmoke } from './media-cleanup-smoke.mjs'
 import { snappingSmoke } from './snapping-smoke.mjs'
 import { noteSmoke } from './note-smoke.mjs'
 import { connectionSmoke } from './connection-smoke.mjs'
+import { targetsSmoke } from './targets-smoke.mjs'
 import { textEditingSmoke } from './text-editing-smoke.mjs'
 import { richTextSmoke } from './rich-text-smoke.mjs'
 import { prepareTextFormatProbe, textFormatSmoke } from './text-format-smoke.mjs'
@@ -127,7 +128,7 @@ const suites = [
   ], { prepare: context => prepareVideoProbe(context.window) }),
   suite('snappingOnly', 'snapping', 'gallery=snapping&snapping=1&edgeScrolling=0', [sample('snapping', snappingSmoke)]),
   suite('notesOnly', 'note-editing', 'gallery=note-editing&edgeScrolling=0', [sample('notes', noteSmoke)]),
-  suite('connectionsOnly', 'connection-editing', 'gallery=connection-editing&edgeScrolling=0', [sample('connections', connectionSmoke)]),
+  suite('connectionsOnly', 'connection-editing', 'gallery=connection-editing&edgeScrolling=0', [sample('connections', connectionSmoke), sample('targets', targetsSmoke)]),
   suite('textEditingOnly', 'text-editing', 'gallery=text-editing&edgeScrolling=0', [sample('textEditing', textEditingSmoke), sample('richText', richTextSmoke)]),
   suite('textFormatOnly', 'text-format', 'gallery=text-format&edgeScrolling=0', [sample('textFormat', textFormatSmoke, context => [context.prepared])], { prepare: context => prepareTextFormatProbe(context.window) }),
   suite('typingOnly', 'typing', 'gallery=text-format&edgeScrolling=0', [sample('reclick', reclickSmoke), sample('typingPress', typingPressSmoke)]),

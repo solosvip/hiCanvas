@@ -111,7 +111,7 @@ export function createCanvasInteraction({ session, camera, pageId, toolIds = ['s
     duplicates.selectionChanged(next.selectedIds)
     if (next.selectedIds !== previous.selectedIds && !Object.hasOwn(patch, 'selectionRotation')) next.selectionRotation = null
     if (next.hoveredId && !targets.isSelectable(next.hoveredId)) next.hoveredId = null
-    if (next.bindingTargetId && (next.toolId !== previous.toolId || !targets.isSelectable(next.bindingTargetId))) next.bindingTargetId = null
+    if (next.bindingTargetId && (next.toolId !== previous.toolId || !targets.isHoldable(next.bindingTargetId))) next.bindingTargetId = null
     if (next.mode !== 'dragging') next.dropFrameId = null
     if (next.interactingVideoId && (next.toolId !== 'select' || !next.selectedIds.includes(next.interactingVideoId) || !targets.isSelectable(next.interactingVideoId) || session.store.get(next.interactingVideoId)?.type !== 'video')) next.interactingVideoId = null
     next.interactingEmbedId = embeds?.sync(next, patch) || null
@@ -132,7 +132,7 @@ export function createCanvasInteraction({ session, camera, pageId, toolIds = ['s
     // Whatever moved, the board or an object, what is under a resting pointer is
     // what is hovered, or what an arrow would hold on to. Gestures keep theirs until
     // they end.
-    const basis = pointer && (chrome.hover || next.toolId === 'arrow') && next.mode === 'idle' ? [revision, next.camera, next.selectedIds, next.focusedGroupId, next.toolId, pointer.ctrlKey] : null
+    const basis = pointer && (chrome.hover || next.toolId === 'arrow') && next.mode === 'idle' ? [revision, next.camera, next.selectedIds, next.focusedGroupId, next.toolId, pointer.ctrlKey, pointer.metaKey] : null
     if (basis && !['hoveredId', 'bindingTargetId'].some(key => Object.hasOwn(patch, key)) && !basis.every((value, i) => value === hovered?.[i])) {
       const under = tool?.hoverAt?.(pointer, next, box)
       next.hoveredId = under?.hoveredId ?? null; next.bindingTargetId = under?.bindingTargetId ?? null
@@ -377,7 +377,7 @@ export function createCanvasInteraction({ session, camera, pageId, toolIds = ['s
       lastTime = input.time
       if (input.type === 'pointer_leave') { pointer = null; change({ hoveredId: null, handleCursor: null, ...(read().mode === 'idle' && { bindingTargetId: null }) }); return }
       if (input.type.startsWith('pointer_') && input.point && input.target === 'canvas') pointer = input
-      if (input.type.startsWith('key_') && pointer) pointer = { ...pointer, ctrlKey: input.ctrlKey }
+      if (input.type.startsWith('key_') && pointer) pointer = { ...pointer, ctrlKey: input.ctrlKey, metaKey: input.metaKey }
       // Pressed with a finger or a pen, until a mouse is pressed again: what it is
       // moved over in between says nothing (I09, I11).
       if (input.type === 'pointer_down' && read().isCoarsePointer !== isTouch(input)) change({ isCoarsePointer: isTouch(input) })

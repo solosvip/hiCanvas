@@ -1,25 +1,37 @@
 import { getShapeBounds, getShapeContour } from './bounds.js'
 import { fromPage, toPage } from './connection-records.js'
 import { sub, lerp, distance, pointBounds } from './connection-path.js'
+import { pointInPolygon } from './shape-hit.js'
 
+// What an arrow holds on to, in the object's own coordinates (isolated legacy,
+// 2026-12-01, K04, K09): the path of a line, and the middle of a pen line, which is
+// open unless the pen came back to where it began; what is painted of a marker and
+// of a dot of the pen; the outline of everything else. A group is the box around
+// what is in it. An arrow is bound to the object itself now, but boards may hold
+// one bound to a group.
+const isDot = ({ center }) => { const { w, h } = pointBounds(center); return w < 1 && h < 1 }
 function targetOutline(context, target, visiting = new Set()) {
   if (visiting.has(target.id)) return null
   visiting.add(target.id)
   const contour = getShapeContour(target)
-  if (contour?.outline?.length) return { bounds: getShapeBounds(target), points: contour.outline }
+  if (contour?.center) {
+    const painted = target.type === 'highlight' || isDot(contour)
+    return painted ? { bounds: contour.bounds, lines: contour.outlines, open: false, painted } : { bounds: pointBounds(contour.center), lines: [contour.center], open: !contour.closed, painted }
+  }
+  if (contour?.outline?.length) return { bounds: getShapeBounds(target), lines: [contour.outline], open: target.type === 'line', painted: false }
   if (target.type !== 'group') return null
   const points = context.childIds(target.id).flatMap(id => {
     const child = context.getRecord(id), outline = child && targetOutline(context, child, visiting)
-    return outline ? outline.points.map(p => fromPage(context, target, toPage(context, child, p))) : []
+    return outline ? outline.lines.flat().map(p => fromPage(context, target, toPage(context, child, p))) : []
   })
   if (!points.length) return null
   const b = pointBounds(points)
-  return { bounds: b, points: [{ x: b.x, y: b.y }, { x: b.x + b.w, y: b.y }, { x: b.x + b.w, y: b.y + b.h }, { x: b.x, y: b.y + b.h }] }
+  return { bounds: b, lines: [[{ x: b.x, y: b.y }, { x: b.x + b.w, y: b.y }, { x: b.x + b.w, y: b.y + b.h }, { x: b.x, y: b.y + b.h }]], open: false, painted: false }
 }
 
-// Editing normalizes anchors against exactly the same local box as drawing,
-// including groups whose box is derived from their descendants.
-export function getConnectionTargetBounds(target, context) { return targetOutline(context, target)?.bounds || null }
+// Editing normalizes anchors against exactly the same local box as drawing, and
+// asks the same outline what is open: an arrow goes to the place on it.
+export function getConnectionTarget(target, context) { return targetOutline(context, target) }
 
 export function boundTerminal(shape, terminal, context) {
   const binding = context.bindingsFrom(shape.id).find(b => b.props.terminal === terminal)
@@ -30,11 +42,11 @@ export function boundTerminal(shape, terminal, context) {
   const b = outline.bounds, anchor = binding.props.isPrecise ? binding.props.normalizedAnchor : { x: .5, y: .5 }
   const local = { x: b.x + b.w * anchor.x, y: b.y + b.h * anchor.y }
   const convert = p => fromPage(context, shape, toPage(context, target, p))
-  const polygon = outline.points.map(convert), point = convert(local)
+  const lines = outline.lines.map(line => line.map(convert)), point = convert(local)
   const distances = [anchor.x * b.w, anchor.y * b.h, (1 - anchor.x) * b.w, (1 - anchor.y) * b.h]
   const edge = distances.indexOf(Math.min(...distances)), normals = [{ x: -1, y: 0 }, { x: 0, y: -1 }, { x: 1, y: 0 }, { x: 0, y: 1 }]
   const normal = sub(convert({ x: local.x + normals[edge].x, y: local.y + normals[edge].y }), point)
-  return { point, binding, target, polygon, bounds: pointBounds(polygon), normal: binding.props.isPrecise && (anchor.x !== .5 || anchor.y !== .5) ? cardinalDirection({ x: 0, y: 0 }, normal) : null }
+  return { point, binding, target, lines, open: outline.open, bounds: pointBounds(lines.flat()), normal: binding.props.isPrecise && (anchor.x !== .5 || anchor.y !== .5) ? cardinalDirection({ x: 0, y: 0 }, normal) : null }
 }
 
 const cross = (a, b) => a.x * b.y - a.y * b.x
@@ -47,20 +59,30 @@ function intersection(a, b, c, d) {
 
 // Intersect the actual route with the target contour. The shared contour's
 // ellipse tolerance is <=.1; route subdivision is <=.025 canvas units.
-export function terminalContact(path, terminal, descriptor) {
-  const start = terminal === 'start', fallback = start ? 0 : path.length
-  if (!descriptor.binding || descriptor.binding.props.isExact) return { point: path.at(start ? 0 : 1), distance: fallback }
+// An arrow ends where, coming from its other end, it first meets the object, also
+// one that it crosses several times (K05, K07, K11). What meets the other end itself
+// does not count; from inside it is where the arrow comes back in, and where it does
+// not, it has met nothing. An elbow still ends at the crossing closest to its own
+// end: its way around the object is not settled.
+export function terminalContact(path, terminal, descriptor, elbow = false) {
+  const start = terminal === 'start', own = start ? 0 : path.length, far = path.length - own
+  if (!descriptor.binding || descriptor.binding.props.isExact) return { point: path.at(start ? 0 : 1), distance: own, meets: false }
   const contacts = []
   for (let i = 1; i < path.points.length; i++) {
     const a = path.points[i - 1], b = path.points[i]
-    for (let j = 0; j < descriptor.polygon.length; j++) {
-      const t = intersection(a, b, descriptor.polygon[j], descriptor.polygon[(j + 1) % descriptor.polygon.length])
-      if (t !== null) contacts.push({ point: lerp(a, b, t), distance: path.lengths[i - 1] + distance(a, b) * t })
+    for (const line of descriptor.lines) for (let j = descriptor.open ? 1 : 0; j < line.length; j++) {
+      const t = intersection(a, b, line[(j + line.length - 1) % line.length], line[j])
+      if (t !== null) contacts.push({ point: lerp(a, b, t), distance: path.lengths[i - 1] + distance(a, b) * t, meets: true })
     }
   }
-  contacts.sort((a, b) => a.distance - b.distance)
-  return (start ? contacts[0] : contacts.at(-1)) || { point: { ...descriptor.point }, distance: fallback }
+  const from = elbow ? own : far, away = contact => Math.abs(contact.distance - from), along = (a, b) => away(a) - away(b)
+  const met = (elbow ? contacts : contacts.filter(contact => away(contact) > 1e-6)).sort(along)
+  if (!elbow && !descriptor.open && met.length && inside(descriptor.lines, path.atDistance((from + met[0].distance) / 2))) {
+    return met.find(contact => away(contact) - away(met[0]) > 1e-6) || { ...met[0], meets: false }
+  }
+  return met[0] || { point: { ...descriptor.point }, distance: own, meets: false }
 }
+const inside = (lines, point) => lines.some(line => pointInPolygon(point, line))
 
 export function cardinalDirection(a, b) {
   const d = sub(b, a)

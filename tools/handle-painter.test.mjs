@@ -107,16 +107,16 @@ test('虚线 2 像素圆头，任何缩放一样粗；记号只在移动时画�
 }))
 
 test('操作提示：列表和编号查一遍；目标算在轮廓里，只算一次', () => {
-  const hints = checkedHints({ kind: 'hints', targetId: 'shape:a', arrowId: 'shape:r', marks: true, groups: [{ x: 0, y: 0, w: 9, h: 9, rotation: 0, more: 1 }] })
-  assert.deepEqual(hints, { kind: 'hints', targetId: 'shape:a', frameId: null, arrowId: 'shape:r', marks: true, groups: [{ x: 0, y: 0, w: 9, h: 9, rotation: 0 }] }); assert.ok(Object.isFrozen(hints) && Object.isFrozen(hints.groups[0])); assert.deepEqual(checkedHints({ kind: 'hints' }), { kind: 'hints', targetId: null, frameId: null, arrowId: null, marks: false, groups: [] })
-  for (const wrong of [{ targetId: 3 }, { frameId: {} }, { arrowId: 1 }, { marks: 1 }, { groups: [{ x: 0, y: 0, w: -1, h: 1, rotation: 0 }] }, { groups: 'a' }]) assert.throws(() => checkedHints({ kind: 'hints', ...wrong }), Error, JSON.stringify(wrong))
+  const hints = checkedHints({ kind: 'hints', targetId: 'shape:a', arrowId: 'shape:r', marks: true, more: 1 })
+  assert.deepEqual(hints, { kind: 'hints', targetId: 'shape:a', frameId: null, arrowId: 'shape:r', marks: true }); assert.ok(Object.isFrozen(hints)); assert.deepEqual(checkedHints({ kind: 'hints' }), { kind: 'hints', targetId: null, frameId: null, arrowId: null, marks: false })
+  for (const wrong of [{ targetId: 3 }, { frameId: {} }, { arrowId: 1 }, { marks: 1 }]) assert.throws(() => checkedHints({ kind: 'hints', ...wrong }), Error, JSON.stringify(wrong))
   const outline = { ids: ['shape:a', 'shape:b'], labelIds: [], hoveredId: 'shape:c' }; assert.deepEqual([...outlineIds(outline, 'shape:a')], ['shape:a', 'shape:b', 'shape:c']); assert.deepEqual([...outlineIds(outline, 'shape:d')], ['shape:a', 'shape:b', 'shape:c', 'shape:d']); assert.deepEqual([...outlineIds(undefined, 'shape:d')], ['shape:d']); assert.deepEqual([...outlineIds(null)], [])
   const note = { kind: 'note', id: 'shape:n', bounds: { x: 0, y: 0, w: 0, h: 0 }, activeId: 'top', handles: [{ id: 'top', kind: 'create', x: 1, y: 2, angle: 1 }] }, line = { ...note, kind: 'connection', touch: true, activeId: undefined, handles: [{ id: 'a', kind: 'vertex', x: 1, y: 2, hidden: true }] }, group = { kind: 'focused-group', id: 'shape:G', bounds: { x: 0, y: 0, w: 5, h: 5 } }
   const [first, second, third, fourth] = checkedOverlays([note, line, group, { kind: 'hints' }]); assert.deepEqual(first, note); assert.deepEqual(second, { kind: 'connection', id: 'shape:n', touch: true, bounds: line.bounds, handles: line.handles }); assert.deepEqual([third.kind, third.id, third.bounds], ['focused-group', 'shape:G', group.bounds]); assert.equal(fourth.kind, 'hints')
   for (const wrong of [{ ...note, handles: [{ ...note.handles[0], angle: undefined }] }, { ...line, handles: [{ ...line.handles[0], kind: 'corner' }] }, { ...group, bounds: { x: 0, y: 0, w: NaN, h: 1 } }]) assert.throws(() => checkedOverlays([wrong]), /覆盖层/)
 })
 
-test('虚线在轮廓下面；画框提示 2.5 像素，在轮廓上面；手柄、圆点最上面；目标是组时描虚线框；换主题重读令牌', () => {
+test('虚线在轮廓下面；画框提示 2.5 像素，在轮廓上面；手柄、圆点最上面；选中的组描虚线框；换主题重读令牌', () => {
   globalThis.Path2D = class { addPath() {} moveTo() {} lineTo() {} closePath() {} }
   const names = { color: '--color-overlay-selection', handleFill: '--color-overlay-handle-fill', pointFill: '--color-overlay-point-fill', halo: '--color-overlay-halo', anchor: '--color-overlay-anchor' }
   const numbers = { stroke: 'outline-stroke', dash: 'outline-dash', period: 'outline-period', hint: 'hint-stroke', corner: 'corner-size', point: 'point-radius', pointSmall: 'point-radius-small', haloRadius: 'halo-radius', haloTouch: 'halo-radius-touch', rotateOffset: 'touch-rotate-offset', rotateRadius: 'touch-rotate-radius', barWidth: 'touch-bar-width', barLength: 'touch-bar-length', anchorStroke: 'anchor-stroke', anchorInset: 'anchor-inset', anchorCross: 'anchor-cross', anchorRing: 'anchor-ring' }
@@ -124,15 +124,15 @@ test('虚线在轮廓下面；画框提示 2.5 像素，在轮廓上面；手柄
   const r = recorder(1), canvas = { width: 0, height: 0, style: {}, getContext: () => r.context, ownerDocument: { defaultView: { getComputedStyle: () => { reads++; const current = values(); return { getPropertyValue: name => current[name] ?? '' } } } } }
   Object.assign(r.context, { clearRect() {} }); const painter = createOutlinePainter(canvas); painter.resize({ w: 800, h: 600, ratio: 1 })
   const entry = { path: new globalThis.Path2D(), origin: { x: 0, y: 0 }, left: 0, top: 0, right: 50, bottom: 50 }, frame = { x: 0, y: 0, w: 80, h: 40, rotation: 0 }
-  const next = { view: { x: 0, y: 0, z: 1 }, entries: [entry], groups: [], targets: [frame], box: { bounds: { x: 0, y: 0, w: 9, h: 9 } }, taking: [entry], marks: false, theme: 'light',
+  const next = { view: { x: 0, y: 0, z: 1 }, entries: [entry], groups: [frame], box: { bounds: { x: 0, y: 0, w: 9, h: 9 } }, taking: [entry], marks: false, theme: 'light',
     anchors: [{ origin: { x: 0, y: 0 }, path: { length: 100, slice: () => ({ points: [{ x: 0, y: 0 }, { x: 1, y: 0 }] }) }, anchor: { x: 100, y: 0 }, precise: false, angle: 0 }],
     handles: { bounds: { x: 0, y: 0 }, handles: [{ id: 'top_left', kind: 'resize', corner: true, x: 0, y: 0 }] }, points: { kind: 'connection', handles: [{ id: 'a', kind: 'vertex', x: 5, y: 5 }], activeId: 'a' } }
   painter.paint(next)
   assert.deepEqual(r.take().map(mark => mark.slice(0, 3).filter(part => ['string', 'number'].includes(typeof part)).join(' ')), ['stroke grey-light 2', 'stroke blue-light 1.5', ...Array(4).fill('stroke blue-light 1.5'), 'stroke blue-light 2.5', ...Array(4).fill('fillRect blue-light'), 'fillRect board-light', 'strokeRect blue-light', 'fill halo-light', 'fill white-light', 'stroke blue-light 1.5'])
   painter.paint({ ...next, view: { x: 1, y: 0, z: 1 } }); assert.equal(reads, 1, '移动画布不重读'); r.take(); theme = 'dark'; painter.paint({ ...next, theme: 'dark' }); assert.equal(reads, 2); assert.ok(r.take().some(mark => mark[1] === 'board-dark'))
   // Each of them alone is enough to show the canvas, and to repaint it.
-  const bare = { ...next, entries: [], targets: [], taking: [], anchors: [], handles: null, points: null, box: null, theme: 'dark' }
-  for (const key of ['targets', 'taking', 'anchors', 'handles', 'points', 'box', 'entries']) { painter.paint(bare); assert.equal(canvas.style.visibility, 'hidden', key); r.take(); painter.paint({ ...bare, [key]: next[key] }); assert.equal(canvas.style.visibility, '', key); assert.ok(r.take().length, key) }
+  const bare = { ...next, entries: [], groups: [], taking: [], anchors: [], handles: null, points: null, box: null, theme: 'dark' }
+  for (const key of ['groups', 'taking', 'anchors', 'handles', 'points', 'box', 'entries']) { painter.paint(bare); assert.equal(canvas.style.visibility, 'hidden', key); r.take(); painter.paint({ ...bare, [key]: next[key] }); assert.equal(canvas.style.visibility, '', key); assert.ok(r.take().length, key) }
   painter.paint({ ...next, theme: 'dark' }); r.take(); theme = 'light'; painter.paint({ ...next, theme: 'light' }); assert.ok(r.take().some(mark => mark[1] === 'board-light'), '只换主题也重画'); theme = 'dark'
   painter.paint({ ...next, marks: true, theme: 'dark' }); const count = r.take().length; painter.paint({ ...next, marks: false, theme: 'dark' }); assert.equal(r.take().length, count - 1, '记号变了要重画')
 })

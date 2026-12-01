@@ -19,6 +19,10 @@ export function pointInPolygon(point, points) {
   return inside
 }
 
+export function polygonArea(points) {
+  return Math.abs(points.reduce((sum, a, i) => { const b = points[(i + 1) % points.length]; return sum + a.x * b.y - b.x * a.y }, 0)) / 2
+}
+
 // How a point lies to a box from 0,0 to w,h; its edges belong to it.
 export function measureBox(point, { w, h }) {
   const { x, y } = point, inside = x >= 0 && y >= 0 && x <= w && y <= h

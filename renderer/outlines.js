@@ -50,9 +50,9 @@ export function checkedOutline(item) {
   return Object.freeze({ kind: 'outline', ids: idList(item.ids || empty), labelIds: idList(item.labelIds || empty), hoveredId: item.hoveredId ?? null, groups: groupFrames(item.groups) })
 }
 export function checkedHints(item) {
-  const { targetId = null, frameId = null, arrowId = null, marks = false, groups } = item
+  const { targetId = null, frameId = null, arrowId = null, marks = false } = item
   if (![targetId, frameId, arrowId].every(maybeId) || typeof marks !== 'boolean') throw new Error('操作提示需要对象ID或null。')
-  return Object.freeze({ kind: 'hints', targetId, frameId, arrowId, marks, groups: groupFrames(groups) })
+  return Object.freeze({ kind: 'hints', targetId, frameId, arrowId, marks })
 }
 
 const sameBox = (a, b) => a === b || Boolean(a && b && a.rotation === b.rotation && ['x', 'y', 'w', 'h'].every(key => a.bounds[key] === b.bounds[key]))
@@ -100,7 +100,7 @@ export function CanvasOutlines({ scene, camera, overlays, theme }) {
     observer.observe(host); watch()
     return () => { observer.disconnect(); scale.removeEventListener('change', rescale); painter.current = null }
   }, [])
-  useLayoutEffect(() => { painter.current.paint({ view, entries, groups, box, handles, points, taking, anchors, marks: Boolean(hints?.marks), targets: hints?.groups || empty, theme: colors }) })
+  useLayoutEffect(() => { painter.current.paint({ view, entries, groups, box, handles, points, taking, anchors, marks: Boolean(hints?.marks), theme: colors }) })
   useEffect(() => () => { read(null); readFrame(null); readAnchors(null) }, [read, readFrame, readAnchors])
   return h('canvas', { ref, 'data-canvas-outlines': '', 'aria-hidden': true, style: canvasStyle })
 }
