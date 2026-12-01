@@ -359,14 +359,14 @@ test('双击：点中的、已选中的里面、放标签的地方都能进去�
   })
 })
 
-test('双击组：点中的或标签处的成员都能进组并选中它', async () => {
+test('双击组：点中的或标签处的成员都能进组并编辑它，按着 Shift 只选中', async () => {
   const members = [hollow('h', 200, 200, 300, 240), solid('s', 700, 200), { type: 'group_shapes', groupId: 'shape:g', ids: ['shape:h', 'shape:s'] }]
   for (const [point, expected] of [[[720, 220], 's'], [[350, 320], 'h'], [[500, 300], 'h']]) await board(members, async ({ double, selected, state }) => {
-    await double(point); assert.deepEqual([selected(), state().focusedGroupId], [[expected], 'shape:g'])
+    const editing = await double(point); assert.deepEqual([editing?.id, selected(), state().focusedGroupId], [`shape:${expected}`, [expected], 'shape:g'])
   })
   // Between the members there is nothing to enter by.
   await board(members, async h => { await h.select('g'); await h.double([600, 320]); assert.notEqual(h.state().focusedGroupId, 'shape:g') })
-  await board(members, async h => { await h.double([720, 220], { shiftKey: true }); assert.deepEqual([h.selected(), h.state().focusedGroupId], [[], 'page:page'], 'Shift 双击：加上又去掉') })
+  await board(members, async h => { assert.equal(await h.double([720, 220], { shiftKey: true }), null); assert.deepEqual([h.selected(), h.state().focusedGroupId], [['s'], 'shape:g']) })
 })
 
 test('右键：选择框里保持；否则选中点中的、标签处的、所在的画框；空白处取消', async () => {
@@ -380,9 +380,9 @@ test('右键：选择框里保持；否则选中点中的、标签处的、所�
     assert.deepEqual(await right([250, 520]), ['h'], '空心的标签处'); h.clear(); assert.deepEqual(await right([120, 420]), [], '空心的角')
     assert.deepEqual(await right([750, 250]), ['f'], '画框里面'); assert.deepEqual(await right([1000, 700]), [])
   })
-  await board([solid('a', 100, 100), solid('b', 300, 100), { type: 'group_shapes', groupId: 'shape:g', ids: ['shape:a', 'shape:b'] }], async ({ at, selected, double, state }) => {
+  await board([solid('a', 100, 100), solid('b', 300, 100), { type: 'group_shapes', groupId: 'shape:g', ids: ['shape:a', 'shape:b'] }], async ({ at, selected, click, state }) => {
     at('down', [96, 140], { button: 2, buttons: 2 }); await at('up', [96, 140], { button: 2 }); assert.deepEqual(selected(), ['g'])
-    await double([120, 120]); assert.equal(state().focusedGroupId, 'shape:g')
+    await click([120, 120]); await click([120, 120]); assert.equal(state().focusedGroupId, 'shape:g')
     at('down', [900, 700], { button: 2, buttons: 2 }); await at('up', [900, 700], { button: 2 })
     assert.deepEqual([selected(), state().focusedGroupId], [[], 'page:page'])
   })
@@ -399,7 +399,7 @@ test('右键：选了几个以后点其中一个的边也保持；正在写字�
 
 test('组里：选中的空心成员按里面不离开组，Shift 点选择框空处也不离开', async () => {
   await board([hollow('h', 200, 200, 300, 240), solid('s', 700, 200), { type: 'group_shapes', groupId: 'shape:g', ids: ['shape:h', 'shape:s'] }], async h => {
-    await h.double([500, 300]); assert.deepEqual([h.selected(), h.state().focusedGroupId], [['h'], 'shape:g'])
+    await h.click([499, 300]); await h.click([499, 300]); assert.deepEqual([h.selected(), h.state().focusedGroupId], [['h'], 'shape:g'])
     assert.deepEqual([await h.click([230, 230]), h.state().focusedGroupId], [['h'], 'shape:g'])
     await h.click([720, 220], { shiftKey: true }); assert.deepEqual(h.selected(), ['h', 's'])
     assert.deepEqual([await h.click([600, 250], { shiftKey: true }), h.state().focusedGroupId], [['h', 's'], 'shape:g'])
@@ -409,12 +409,12 @@ test('组里：选中的空心成员按里面不离开组，Shift 点选择框�
 
 test('组里选了两个，按住它们中间的外人：还在组里拖；点它才离开组', async () => {
   await board([solid('a', 100, 100), solid('b', 500, 100), { type: 'group_shapes', groupId: 'shape:g', ids: ['shape:a', 'shape:b'] }, solid('out', 300, 120, 60, 40)], async h => {
-    const enter = async () => { await h.double([120, 120]); await h.click([520, 120], { shiftKey: true }); assert.deepEqual([h.selected(), h.state().focusedGroupId], [['a', 'b'], 'shape:g']) }
+    const enter = async () => { await h.click([120, 120]); await h.click([120, 120]); await h.click([520, 120], { shiftKey: true }); assert.deepEqual([h.selected(), h.state().focusedGroupId], [['a', 'b'], 'shape:g']) }
     await enter(); const moved = await h.drag([320, 140]); assert.deepEqual([moved.pressed, moved.mode, h.state().focusedGroupId], [['a', 'b'], 'dragging', 'shape:g'])
     assert.deepEqual([await h.click([320, 140]), h.state().focusedGroupId], [['out'], 'page:page'])
   })
   await board([solid('a', 100, 100), solid('b', 500, 100), { type: 'group_shapes', groupId: 'shape:g', ids: ['shape:a', 'shape:b'] }, solid('far', 300, 400, 60, 40)], async h => {
-    await h.double([120, 120]); assert.equal(h.state().focusedGroupId, 'shape:g')
+    await h.click([120, 120]); await h.click([120, 120]); assert.equal(h.state().focusedGroupId, 'shape:g')
     const moved = await h.drag([320, 420]); assert.deepEqual([moved.pressed, moved.mode, h.state().focusedGroupId], [['far'], 'dragging', 'page:page'], '没按在选择上：马上离开组')
   })
 })

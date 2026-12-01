@@ -1,4 +1,4 @@
-import { getShapeHit, getShapeTextLayout, pointOnGeoLabel } from '../../renderer/geometry.js'
+import { getShapeHit, getShapeTextLayout, pointOnGeoLabel, pointOnWords } from '../../renderer/geometry.js'
 
 // What a pointer is on: the only place that decides it. Read from the isolated
 // legacy editor with native mouse, pen and touch, 2026-11-30: every row a fresh
@@ -23,22 +23,23 @@ import { getShapeHit, getShapeTextLayout, pointOnGeoLabel } from '../../renderer
 // has a gap there); and a marker is measured from its painted edge, which legacy
 // puts up to half a unit further out.
 export const hitTolerance = 8
-const titleTop = 28, titleLeft = 7, titleReach = 44
+// A name of a letter or two is as wide as this (H03, J08), though not painted so.
+const titleTop = 28, titleLeft = 7, titleReach = 44, titleLeast = 32
 
 export function createPicking({ index, targets, read, measureFrameTitle }) {
   const records = targets.records
   const usable = (id, point) => targets.isSelectable(id) && index.isPointVisible(id, point)
   const scoped = (id, scope) => {
     const focusedGroupId = id ? targets.scopeFor(id, targets.validScope(scope)) : targets.validScope(scope)
-    return { id: id && targets.target(id, focusedGroupId), focusedGroupId }
+    return { id: id && targets.target(id, focusedGroupId), object: id, focusedGroupId }
   }
   // ADR0011: only the host measures system-ui title width. No DOM or saved
   // geometry depends on it.
-  function onTitle(shape, local, zoom) {
+  function onTitle(shape, local, zoom, margin = hitTolerance) {
     const x = local.x * zoom, y = local.y * zoom
-    if (!measureFrameTitle || y > hitTolerance || y < -titleTop - hitTolerance || x < -titleLeft - hitTolerance) return false
+    if (!measureFrameTitle || y > margin || y < -titleTop - margin || x < -titleLeft - margin) return false
     const { w } = getShapeTextLayout(shape, null, { zoom, titleWidth: measureFrameTitle(shape.props.name) })
-    return x <= w * zoom - titleLeft + hitTolerance
+    return x <= Math.max(w * zoom, titleLeast) - titleLeft + margin
   }
   function look(point, zoom) {
     const tolerance = hitTolerance / zoom
@@ -84,11 +85,18 @@ export function createPicking({ index, targets, read, measureFrameTitle }) {
       return hit && hit.inside && !hit.filled
     }) || null
   }
+  // Exactly on the words of an object, or where they would be: nothing around them.
+  function words(id, point, zoom = read().camera.z) {
+    const shape = index.getRecord(id), local = index.toLocal(id, point)
+    return shape.type === 'frame' ? onTitle(shape, local, zoom, 0) : pointOnWords(shape, local, records)
+  }
   // Every object the point is in, whatever it is filled with. Containers, link
   // covers, connection ends and copies of what lies under the pointer ask this.
   const within = point => index.hitsAtPoint(point, 0, { geoInterior: true })
   return {
-    at, label, selected, within,
+    at, label, selected, words, within,
+    // Hovering goes into a selected group, as far as the object itself.
+    hover(point, state) { const { id, object } = at(point, state); return state.selectedIds.includes(id) ? object : id },
     // A double click: what is pressed, or held by its inside, or by its label.
     target(point, state = read()) { return at(point, state).id || selected(point, state) || label(point, state).id },
     // A right press. Nothing under the pointer: the frame it is in.

@@ -37,6 +37,19 @@ export function createTextEditingView(element, store, callbacks = {}, theme = 'l
       if (focused) { element.focus({ preventScroll: true }); callbacks.onInputContext?.({ owner: 'canvas' }) }
     }
   }
+  // Legacy, 2026-11-30 and 12-01 (J04, J05): entered with everything selected, as
+  // Mod+A selects it; but by a click on the words, with the caret where it was. Only
+  // inside their box, which is all of a text and as wide as its lines in a label.
+  // In one empty line there is nothing to select.
+  function select({ node, editor }, pointer) {
+    const { view } = editor, { left, top } = element.getBoundingClientRect(), at = pointer && { left: left + pointer.x, top: top + pointer.y }
+    // Without the room around a label, where its editor takes clicks later on.
+    node.toggleAttribute('data-entering', true)
+    const found = at && view.dom.contains(view.root.elementFromPoint(at.left, at.top)) && view.posAtCoords(at)
+    node.toggleAttribute('data-entering', false)
+    if (found || view.state.doc.content.size === 2) return editor.chain().setTextSelection(found ? found.pos : 1)
+    return editor.chain().selectAll()
+  }
   function enter(value) {
     close()
     connections ||= createConnectionContext(store.allRecords())
@@ -76,8 +89,7 @@ export function createTextEditingView(element, store, callbacks = {}, theme = 'l
         })
         seeded = JSON.stringify(view.editor.getJSON())
         toolbar.attach(view.editor, node)
-        // Entered with everything selected, as Mod+A selects it (legacy, 2026-11-30).
-        queueMicrotask(() => { if (current === view) view.editor.chain().selectAll().focus(null, { scrollIntoView: false }).run() })
+        queueMicrotask(() => { if (current === view) select(view, value.pointer).focus(null, { scrollIntoView: false }).run() })
       } catch (error) { close(); callbacks.onError?.(error); throw error }
     }
   }

@@ -25,7 +25,7 @@ export function createTextEditing(context) {
   const { session, index, targets, read, change, report, prepare, inputContext } = context
   const noteAuthor = createNoteAuthor(context.displayName)
   let active = null, epoch = 0
-  const publish = () => change({ textEditing: active && freeze(structuredClone({ id: active.id, kind: active.kind, epoch: active.epoch, content: active.content, selection: active.selection, conflict: active.conflict, isSaving: Boolean(active.saving) })), mode: active ? 'text-editing' : 'idle' })
+  const publish = () => change({ textEditing: active && freeze(structuredClone({ id: active.id, kind: active.kind, epoch: active.epoch, content: active.content, selection: active.selection, pointer: active.pointer, conflict: active.conflict, isSaving: Boolean(active.saving) })), mode: active ? 'text-editing' : 'idle' })
   const canBegin = id => supported.has(index.getRecord(id)?.type) && targets.isSelectable(id)
   function canContinue() {
     const chain = targets.lineage(active.id)
@@ -33,7 +33,8 @@ export function createTextEditing(context) {
     // relaxing locks or visibility on an ancestor or another object.
     return Boolean(chain.length && chain.at(-1).parentId === targets.pageId && chain.every(record => !record.isLocked && (record.opacity !== 0 || record.id === active.id && active.previewedOpacity === 0)))
   }
-  function begin(id, adopt = false) {
+  // pointer: the screen point of the click which asked for it, for the caret.
+  function begin(id, adopt = false, pointer = null) {
     if (active) throw new CanvasEditError('请先结束当前文字编辑。', 'busy')
     const shape = index.getRecord(id)
     // Only the creation hand-off may edit its own zero-opacity preview. Saved
@@ -42,7 +43,7 @@ export function createTextEditing(context) {
     const hiddenCreation = chain && chain.at(-1)?.parentId === targets.pageId && chain.every(record => !record.isLocked && (record.opacity !== 0 || record.id === id))
     if (!canBegin(id) && !(hiddenCreation && supported.has(shape.type))) return false
     if (!adopt) { prepare(); session.beginGesture() }
-    active = { id, kind: shape.type, annotation: shape.type === 'arrow' && shape.meta?.cowartAnnotationArrow === true, epoch: ++epoch, content: structuredClone(contentOf(shape)), original: structuredClone(contentOf(shape)), previewed: structuredClone(contentOf(shape)), originalAuthor: shape.props.textFirstEditedBy ?? null, previewedAuthor: shape.props.textFirstEditedBy ?? null, revision: session.state.get().revision, authorExisted: session.store.has(noteAuthor.recordId), selection: null, conflict: null, styles: {}, originalStyles: {}, previewedOpacity: shape.opacity }
+    active = { id, kind: shape.type, annotation: shape.type === 'arrow' && shape.meta?.cowartAnnotationArrow === true, epoch: ++epoch, content: structuredClone(contentOf(shape)), original: structuredClone(contentOf(shape)), previewed: structuredClone(contentOf(shape)), originalAuthor: shape.props.textFirstEditedBy ?? null, previewedAuthor: shape.props.textFirstEditedBy ?? null, revision: session.state.get().revision, authorExisted: session.store.has(noteAuthor.recordId), selection: null, pointer, conflict: null, styles: {}, originalStyles: {}, previewedOpacity: shape.opacity }
     active.annotationSeed = adopt && active.annotation ? { record: structuredClone(shape), parents: targets.lineage(id).slice(1).map(record => [record.id, JSON.stringify(record)]) } : null
     change({ selectedIds: [id] }); publish()
     inputContext({ owner: 'text-editing' })
@@ -51,9 +52,10 @@ export function createTextEditing(context) {
   function create(point) {
     if (active) throw new CanvasEditError('请先结束当前文字编辑。', 'busy')
     prepare()
-    const id = `shape:${globalThis.crypto.randomUUID()}`, parent = captureCreationParent(context, point)
+    const id = `shape:${globalThis.crypto.randomUUID()}`, scope = read().focusedGroupId, parent = captureCreationParent(context, point, null, scope)
     session.beginGesture()
     session.preview(styledCreation({ type: 'create_shape', id, shapeType: 'text', ...parent.pose(point), props: { w: 1, autoSize: true } }, context.creationStyles('text')))
+    change({ focusedGroupId: targets.scopeFor(id, scope) })
     return begin(id, true)
   }
   function releaseContext() { if (textOwnsFocus(read().inputContext)) inputContext({ owner: 'canvas' }) }

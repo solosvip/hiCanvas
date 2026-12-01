@@ -9,6 +9,7 @@ import { connectionSmoke } from './connection-smoke.mjs'
 import { textEditingSmoke } from './text-editing-smoke.mjs'
 import { richTextSmoke } from './rich-text-smoke.mjs'
 import { prepareTextFormatProbe, textFormatSmoke } from './text-format-smoke.mjs'
+import { reclickSmoke } from './reclick-smoke.mjs'
 import { themeSmoke } from './theme-smoke.mjs'
 import { detailsSmoke } from './details-smoke.mjs'
 import { hintsSmoke } from './hints-smoke.mjs'
@@ -126,7 +127,7 @@ const suites = [
   suite('notesOnly', 'note-editing', 'gallery=note-editing&edgeScrolling=0', [sample('notes', noteSmoke)]),
   suite('connectionsOnly', 'connection-editing', 'gallery=connection-editing&edgeScrolling=0', [sample('connections', connectionSmoke)]),
   suite('textEditingOnly', 'text-editing', 'gallery=text-editing&edgeScrolling=0', [sample('textEditing', textEditingSmoke), sample('richText', richTextSmoke)]),
-  suite('textFormatOnly', 'text-format', 'gallery=text-format&edgeScrolling=0', [sample('textFormat', textFormatSmoke, context => [context.prepared])], { prepare: context => prepareTextFormatProbe(context.window) }),
+  suite('textFormatOnly', 'text-format', 'gallery=text-format&edgeScrolling=0', [sample('textFormat', textFormatSmoke, context => [context.prepared]), sample('reclick', reclickSmoke)], { prepare: context => prepareTextFormatProbe(context.window) }),
   suite('themeOnly', 'theme', 'gallery=theme&theme=light&edgeScrolling=0', [sample('theme', themeSmoke)]),
   suite('detailsOnly', 'details', 'gallery=details&theme=light&edgeScrolling=0', [sample('details', detailsSmoke)]),
   suite('outlinesOnly', 'outlines', 'gallery=outlines&theme=light&edgeScrolling=0', [sample('outlines', outlinesSmoke), sample('hints', hintsSmoke)]),

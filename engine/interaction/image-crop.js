@@ -7,7 +7,7 @@ import { pointInFrame } from './selection-frame.js'
 import { resizedImageCrop } from './crop-resize.js'
 
 export function createImageCrop(context) {
-  const { session, selection, targets, pick, read, change, report, handleMetrics } = context
+  const { session, selection, targets, read, change, report, handleMetrics } = context
   let gesture = null
   const current = () => session.store.get(read().croppingId)
   function describe(state) {
@@ -70,7 +70,10 @@ export function createImageCrop(context) {
   function up(input) {
     if (!gesture || input.pointerId !== gesture.pointerId) return
     move(input)
-    return endGesture()
+    // 2026-11-26, legacy tldraw 5.1.1, offscreen native down/up pairs:
+    // a cropped width180 stays180 on the second edge down, resets240 on up.
+    const { changed, handle, temporary } = gesture, ended = endGesture()
+    return input.clickCount === 2 && handle && !changed && !temporary ? ended.then(() => action({ type: 'reset' })) : ended
   }
   function endGesture() {
     if (!gesture) return Promise.resolve()
@@ -86,49 +89,31 @@ export function createImageCrop(context) {
     session.beginGesture()
     gesture = { kind, shape, expected: selection.expected([shape.id]) }
   }
-  return { describe, cancel, finish, begin, zoom: id => { const shape = session.store.get(id); return shape?.type === 'image' ? imageCropZoom(shape) : 0 },
-    action(action) {
-      if (action?.type === 'start') return begin(action.id)
-      if (action?.type === 'finish') return finish()
-      if (action?.type === 'cancel') return gesture ? cancel() : finish()
-      if (action?.type === 'zoom_begin') return actionGesture('zoom')
-      if (action?.type === 'zoom') {
-        if (gesture?.kind !== 'zoom') throw new CanvasEditError('请先开始缩放取景。')
-        preview({ operation: 'zoom', value: action.value }); gesture.changed = true; return
-      }
-      if (action?.type === 'zoom_end') return endGesture()
-      if (action?.type === 'aspect' || action?.type === 'reset') {
-        actionGesture('command')
-        preview({ operation: action.type, preset: action.preset }); gesture.changed = true
-        const ratio = action.type === 'aspect' && action.preset !== 'original' ? current().props.w / current().props.h : null
-        return endGesture().then(() => change({ cropAspectRatio: ratio }))
-      }
-      throw new CanvasEditError('未知裁剪交互。')
-    },
+  function action(action) {
+    if (action?.type === 'start') return begin(action.id)
+    if (action?.type === 'finish') return finish()
+    if (action?.type === 'cancel') return gesture ? cancel() : finish()
+    if (action?.type === 'zoom_begin') return actionGesture('zoom')
+    if (action?.type === 'zoom') {
+      if (gesture?.kind !== 'zoom') throw new CanvasEditError('请先开始缩放取景。')
+      preview({ operation: 'zoom', value: action.value }); gesture.changed = true; return
+    }
+    if (action?.type === 'zoom_end') return endGesture()
+    if (action?.type === 'aspect' || action?.type === 'reset') {
+      actionGesture('command')
+      preview({ operation: action.type, preset: action.preset }); gesture.changed = true
+      const ratio = action.type === 'aspect' && action.preset !== 'original' ? current().props.w / current().props.h : null
+      return endGesture().then(() => change({ cropAspectRatio: ratio }))
+    }
+    throw new CanvasEditError('未知裁剪交互。')
+  }
+  return { describe, cancel, finish, begin, action, zoom: id => { const shape = session.store.get(id); return shape?.type === 'image' ? imageCropZoom(shape) : 0 },
     dispatch(input) {
       if (gesture && !read().croppingId) cancel()
       if (!read().croppingId && input.type === 'pointer_down' && input.ctrlKey && input.button === 0 && read().toolId === 'select' && read().selectedIds.length === 1) {
         const id = read().selectedIds[0], point = screenToCanvas(input.point, read().camera)
         const handle = session.store.get(id)?.type === 'image' && hitSelectionHandle(describeSelection(selection, [id]), point, read().camera.z, handleMetrics)
         if (handle?.kind === 'resize') { begin(id); down(input, true); return { handled: true } }
-      }
-      // 2026-11-26, legacy tldraw 5.1.1, offscreen native down/up pairs:
-      // crop entry is false after the second down and true after its up;
-      // a cropped width180 stays180 on the second edge down, resets240 on up.
-      if (input.type === 'pointer_up' && input.clickCount === 2 && input.button === 0 && read().toolId === 'select') {
-        const point = screenToCanvas(input.point, read().camera)
-        if (read().croppingId) {
-          if (gesture && !gesture.changed && gesture.pointerId === input.pointerId && Math.hypot(input.point.x - gesture.startScreen.x, input.point.y - gesture.startScreen.y) <= 4) {
-            const handle = hitSelectionHandle(describe(read()), point, read().camera.z, handleMetrics), temporary = gesture.temporary
-            return { handled: true, result: Promise.resolve(up(input)).then(() => handle && !temporary && this.action({ type: 'reset' })) }
-          }
-        } else if (read().mode === 'pointing') {
-          const id = pick.target(point)
-          if (session.store.get(id)?.type === 'image') return { handled: false, after: () => {
-            // The selection tool must first finish/cancel its click gesture.
-            if (!session.state.get().isGestureActive && !session.state.get().isSubmitting && read().mode === 'idle' && read().selectedIds.length === 1 && read().selectedIds[0] === id) begin(id)
-          } }
-        }
       }
       const shortcutState = { ...read(), selectionType: read().selectedIds.length === 1 ? session.store.get(read().selectedIds[0])?.type : null }
       if (matchesCanvasShortcut('crop-enter', input, shortcutState) && read().toolId === 'select') {

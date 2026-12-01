@@ -9,16 +9,16 @@ import { canvasOwnsFocus } from './keyboard-input.js'
 
 // Dialog drafts are session state. Only submit crosses the command boundary;
 // opening, choosing a provider, typing, back and cancellation never write Store.
-export function createEmbedEditing({ session, pageId, index, targets, pick, read, change, report, prepare, bookmarks }) {
-  let basis = null, pending = null, disposed = false, interactionBasis = null, press = null
+export function createEmbedEditing({ session, pageId, index, targets, read, change, report, prepare, bookmarks }) {
+  let basis = null, pending = null, disposed = false, interactionBasis = null
   const external = id => {
     const shape = session.store.get(id)
     return shape?.type === 'embed' && !shape.meta?.cowartHtmlDraft && !shape.meta?.cowartHtmlDraftAssetUrl && resolveEmbedUrl(shape.props.url) && targets.isSelectable(id)
   }
   function finish() { interactionBasis = null; if (read().interactingEmbedId) change({ interactingEmbedId: null }) }
-  function interact(id, click = false) {
+  function interact(id) {
     const state = read(), runtime = session.state.get()
-    if (disposed || pending || runtime.isSubmitting || (!click && runtime.isGestureActive) || state.toolId !== 'select' || !['idle', ...(click ? ['pointing'] : [])].includes(state.mode) || state.temporaryTool || state.clipboardBusy || state.textEditing || state.imageAltEditing || state.croppingId || state.embedEditing || state.inputContext.isComposing || state.inputContext.owner === 'text-editing' || !external(id) || targets.target(id, state.focusedGroupId) !== id) return false
+    if (disposed || pending || runtime.isSubmitting || runtime.isGestureActive || state.toolId !== 'select' || state.mode !== 'idle' || state.temporaryTool || state.clipboardBusy || state.textEditing || state.imageAltEditing || state.croppingId || state.embedEditing || state.inputContext.isComposing || state.inputContext.owner === 'text-editing' || !external(id) || targets.target(id, state.focusedGroupId) !== id) return false
     // Validate before releasing another owner. Preparation cancels only the
     // pointing gesture, not video playback or the frame's own document state.
     prepare()
@@ -79,6 +79,7 @@ export function createEmbedEditing({ session, pageId, index, targets, pick, read
   const api = {
     cancel,
     finish,
+    interact,
     sync(next, patch) {
       const id = next.interactingEmbedId
       if (!id) return null
@@ -135,16 +136,6 @@ export function createEmbedEditing({ session, pageId, index, targets, pick, read
       return { handled: false }
     },
     handle(input) {
-      const state = read()
-      if (input.type === 'pointer_down') press = input.button === 0 ? { id: input.pointerId, point: input.point } : null
-      if (input.type === 'pointer_cancel') press = null
-      const released = input.type === 'pointer_up' ? press : null
-      if (input.type === 'pointer_up') press = null
-      // A coalesced final position can cross select's drag threshold without
-      // a move event. Let select process that release as an ordinary drag.
-      if (released && released.id === input.pointerId && Math.hypot(input.point.x - released.point.x, input.point.y - released.point.y) <= 4 && state.toolId === 'select' && state.mode === 'pointing' && input.type === 'pointer_up' && input.button === 0 && input.clickCount === 2 && !input.isComposing && input.keyCode !== 229) {
-        if (interact(pick.target(screenToCanvas(input.point, state.camera)), true)) return true
-      }
       if (!matchesCanvasShortcut('embed-open', input) || blocked() || read().embedEditing) return false
       api.action({ type: 'open' }); return true
     },

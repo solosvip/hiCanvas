@@ -259,12 +259,13 @@ test('#206 锁定、隐藏、删除目标立即结束；无效目标不能重新
   }
 })
 
-test('#206 已聚焦组的嵌入可互动；父链移动/锁定/隐藏/删除均结束互动', async t => {
+test('#206 组里的嵌入双击就能互动，点一下只进组；父链移动/锁定/隐藏/删除均结束互动', async t => {
   for (const changes of [{ x: 100 }, { isLocked: true }, { opacity: 0 }, null]) {
     const f = await interactionFixture(t, [{ type: 'group_shapes', ids: ['shape:embed-a', 'shape:embed-b'], groupId: 'shape:embed-group' }])
-    await f.click(); await f.click()
+    await f.click(); f.gap(); await f.click()
     assert.equal(f.active(), null); assert.equal(f.ui.state.get().focusedGroupId, 'shape:embed-group')
-    f.gap(); await f.click(); await f.click(); assert.equal(f.active(), 'shape:embed-a')
+    f.ui.select('clear'); f.ui.select('clear'); assert.equal(f.ui.state.get().focusedGroupId, 'page:page')
+    f.gap(); await f.click(); await f.click(); assert.equal(f.active(), 'shape:embed-a'); assert.equal(f.ui.state.get().focusedGroupId, 'shape:embed-group')
     await f.host.remote(changes ? [{ type: 'update', id: 'shape:embed-group', changes }] : [{ type: 'delete', ids: ['shape:embed-group'] }]); await f.session.refresh()
     assert.equal(f.active(), null)
   }

@@ -50,7 +50,7 @@ test('网格保留Shift轴锁、Alt中心及等比约束；微移失焦和远端
   try {
     f.pointer('down', 130, 130); f.pointer('move', 177, 133, { shiftKey: true })
     assert.deepEqual([moving(f).x, moving(f).y], [150, 107])
-    f.key('Escape'); await f.click(130, 130)
+    f.key('Escape'); await f.pointer('up', 177, 133)
     f.key('ArrowRight'); assert.equal(moving(f).x, 113)
     f.interaction.setInputContext({ owner: 'form' }); assert.equal(moving(f).x, 103)
     f.interaction.setInputContext({ owner: 'canvas' }); f.key('ArrowRight')
@@ -63,7 +63,7 @@ test('网格保留Shift轴锁、Alt中心及等比约束；微移失焦和远端
     await r.click(175, 230); r.pointer('down', 250, 230); r.pointer('move', 387, 230, { altKey: true })
     assert.equal(moving(r).x + moving(r).props.w / 2, 175)
     assert.equal(moving(r).x + moving(r).props.w, 390)
-    r.key('Escape'); await r.click(175, 230)
+    r.key('Escape'); await r.pointer('up', 387, 230)
     r.pointer('down', 250, 280); r.pointer('move', 387, 350, { shiftKey: true })
     assert.ok(Math.abs(moving(r).props.w / moving(r).props.h - 1.5) < 1e-7)
     assert.equal(moving(r).props.w, 290)

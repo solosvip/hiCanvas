@@ -38,6 +38,7 @@ import { createTextEditing } from './text-editing.js'
 import { createTextTool } from './create-text.js'
 import { createAnnotationTool } from './create-annotation.js'
 import { createTextInput } from './text-input.js'
+import { createDoubleClick } from './double-click.js'
 import { createTextLinks } from './text-links.js'
 import { createArrowTool, createLineTool } from './create-connection.js'
 import { createConnectionEditing } from './connection-editing.js'
@@ -187,19 +188,21 @@ export function createCanvasInteraction({ session, camera, pageId, toolIds = ['s
   const styles = createStyleSession({ ...context, textEditing })
   aiFrameSize = createAiFrameSize(context)
   noteEditing = createNoteEditing(context, textEditing)
-  connectionEditing = createConnectionEditing(context)
+  connectionEditing = createConnectionEditing(context); context.connections = connectionEditing
   // The point of a connection or a note the pointer is at, if there are any.
   context.pointAt = input => { const { camera, overlays } = read(), item = overlays.find(o => ['connection', 'note'].includes(o.kind)); return item ? hoveredPoint(item.handles, input, camera, metrics) : null }
-  videoInput = createVideoInteraction({ ...context, prepare: prepareText })
+  context.crop = cropTool
+  videoInput = createVideoInteraction({ ...context, prepare: prepareText }); context.video = videoInput
   imageAlt = createImageAlt({ ...context, prepare: prepareText })
   bookmarks = createBookmarkEditing({ ...context, boardId, prepare: prepareText }, bookmarkMetadata)
   context.bookmarks = bookmarks
   change({ bookmarkJobs: Object.freeze([]), bookmarkEditing: null })
-  embeds = createEmbedEditing({ ...context, prepare: prepareText })
+  embeds = createEmbedEditing({ ...context, prepare: prepareText }); context.embeds = embeds
   const links = createShapeLinkEditing({ ...context, initial, prepare: prepareText })
-  const textInput = createTextInput({ ...context, prepare: prepareText, replay: dispatchCore, canCreate: () => toolIds.includes('text') }, textEditing)
+  const textInput = createTextInput({ ...context, replay: dispatchCore }, textEditing)
   const selectionNavigation = createSelectionNavigation(context)
   context.select = selectionNavigation.run
+  context.doubleClick = createDoubleClick({ ...context, canCreate: () => toolIds.includes('text') })
   clipboard = createClipboardActions({ ...context, boardId }, clipboardPort); context.clipboard = clipboard
   flatten = createFlatten(context, flattenPort)
   change({ pasteAtCursor: false, clipboardBusy: false })
@@ -264,7 +267,6 @@ export function createCanvasInteraction({ session, camera, pageId, toolIds = ['s
       const connected = routed.handled && !routed.replay && input.type !== 'frame' ? { handled: true } : connectionEditing.handle(routed.replay || input, connectionTarget)
       if (connected.handled) { navigation.finishFrame(); return connected.result ?? (input.type.startsWith('key_') ? true : undefined) }
     }
-    if (videoInput.handle(input)) { navigation.finishFrame(); return true }
     const edited = textInput.handle(input)
     if (edited.handled) { navigation.finishFrame(); return edited.result ?? true }
     const flattened = flatten.handle(input)
@@ -296,7 +298,6 @@ export function createCanvasInteraction({ session, camera, pageId, toolIds = ['s
     const event = routed.replay || input
     const cropped = !routed.handled || routed.replay ? cropTool.dispatch(event) : { handled: false }
     const result = cropped.handled ? cropped.result : routed.replay ? tool.dispatch(routed.replay) : routed.handled ? undefined : tool.dispatch(input)
-    cropped.after?.()
     navigation.finishFrame()
     // The host uses the synchronous acknowledgement only to prevent browser
     // defaults. History/commit promises retain their normal error contract.

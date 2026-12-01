@@ -10,7 +10,7 @@ const scope = f => ({ ids: f.selected(), group: f.state().focusedGroupId, camera
 for (const owner of ['form', 'menu', 'text-editing', 'text-tools']) test(`${owner} 内全选、Esc、Tab、Enter 不进入选择工具，回到画布后恢复`, async () => {
   const f = await selectionFixture(commands)
   try {
-    await f.doubleClick(620, 320)
+    await f.enter(620, 320)
     const before = scope(f)
     f.interaction.setInputContext({ owner })
     for (const [name, extra] of [['a', { metaKey: true }], ['a', { ctrlKey: true }], ['Escape', {}], ['Tab', {}], ['Enter', {}]]) {
@@ -76,13 +76,13 @@ for (const context of [{ owner: 'form' }, { owner: 'menu' }, { owner: 'text-edit
   } finally { f.close() }
 })
 
-test('逗号虚拟指针也经过共用计数：两次完整点击进入组，失焦取消未松开的手势', async () => {
+test('逗号虚拟指针也经过共用计数：两次完整点击进入组里的文字，失焦取消未松开的手势', async () => {
   const f = await selectionFixture(commands)
   try {
     f.pointer('move', 620, 320, { buttons: 0 })
     key(f, ','); await key(f, ',', {}, 'up'); assert.deepEqual(f.selected(), ['shape:g'])
-    key(f, ','); await key(f, ',', {}, 'up'); assert.equal(f.state().focusedGroupId, 'shape:g'); assert.deepEqual(f.selected(), ['shape:b'])
-    key(f, 'Escape'); key(f, 'Escape')
+    key(f, ','); await key(f, ',', {}, 'up'); assert.equal(f.state().focusedGroupId, 'shape:g'); assert.equal(f.state().textEditing?.id, 'shape:b')
+    await key(f, 'Escape'); assert.equal(f.state().textEditing, null); assert.deepEqual(f.selected(), ['shape:b']); f.interaction.setInputContext({ owner: 'canvas' }); key(f, 'Escape'); key(f, 'Escape')
     f.pointer('move', 120, 120, { buttons: 0 }); key(f, ',')
     f.pointer('move', 150, 130, { buttons: 0 }); assert.equal(f.state().mode, 'dragging')
     f.interaction.setInputContext({ owner: 'form' }); assert.equal(f.state().mode, 'idle'); assert.equal(f.session.store.get('shape:a').x, 100)
@@ -105,7 +105,7 @@ test('画布 double_click 不作为组双击；小地图专用的原生事件不
 test('逗号活动手势的 Esc 只取消预览，不额外清选择或退出当前组', async () => {
   const f = await selectionFixture(commands)
   try {
-    await f.doubleClick(620, 320)
+    await f.enter(620, 320)
     const before = scope(f)
     f.pointer('move', 630, 330, { buttons: 0 }); key(f, ',')
     key(f, 'Escape'); key(f, ',', {}, 'up')
@@ -122,17 +122,19 @@ for (const end of ['focus', 'Escape']) test(`逗号按下被 ${end} 取消，400
     else key(f, 'Escape')
     key(f, ',', {}, 'up')
     f.pointer('down', 620, 320); await f.pointer('up', 620, 320)
-    assert.equal(f.state().focusedGroupId, 'page:page'); assert.deepEqual(f.selected(), ['shape:g'])
+    // The group was selected by the press: this click goes into it, and no more.
+    assert.equal(f.state().focusedGroupId, 'shape:g'); assert.deepEqual(f.selected(), ['shape:b']); assert.equal(f.state().textEditing, null)
     assert.equal(f.commits.length, 0)
   } finally { f.close() }
 })
 
-test('普通指针 Esc 取消后，400ms内同点单击不进入组', async () => {
+test('普通指针 Esc 取消后，400ms内同点单击不算双击', async () => {
   const f = await selectionFixture(commands)
   try {
     f.pointer('down', 620, 320); key(f, 'Escape'); await f.pointer('up', 620, 320)
     f.pointer('down', 620, 320); await f.pointer('up', 620, 320)
-    assert.equal(f.state().focusedGroupId, 'page:page'); assert.deepEqual(f.selected(), ['shape:g'])
+    // The group was selected by the press: this click goes into it, and no more.
+    assert.equal(f.state().focusedGroupId, 'shape:g'); assert.deepEqual(f.selected(), ['shape:b']); assert.equal(f.state().textEditing, null)
     assert.equal(f.commits.length, 0)
   } finally { f.close() }
 })

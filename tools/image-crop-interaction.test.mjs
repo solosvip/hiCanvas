@@ -74,6 +74,22 @@ test('F15 比例裁剪后的边柄保持比例；双击边界复位，双击图�
   } finally { f.close() }
 })
 
+test('裁剪中只有两次点在同一条边上才复位：单击、双击里面、第二下拖动、换指针、Ctrl 临时裁剪都不复位', async () => {
+  const cropped = async run => {
+    const f = await setup()
+    try {
+      await f.click(220, 210); f.crop({ type: 'start' }); f.pointer('down', 340, 210); f.pointer('move', 280, 210); await f.pointer('up', 280, 210); f.pause(401)
+      await run(f, () => Math.round(f.shape().props.w))
+    } finally { f.close() }
+  }
+  await cropped(async (f, width) => { await f.click(280, 210); assert.equal(width(), 180, '单击'); f.pointer('down', 280, 210); assert.equal(width(), 180, '第二下按住'); await f.pointer('up', 283, 210); assert.equal(width(), 240, '松开差 3 像素'); assert.equal(f.commits.length, 2); assert.equal(f.interaction.state.get().croppingId, 'shape:image-0', '还在裁剪') })
+  await cropped(async (f, width) => { await f.click(200, 210); await f.click(200, 210); assert.deepEqual([width(), f.commits.length], [180, 1], '里面') })
+  await cropped(async (f, width) => { await f.click(280, 210); f.pointer('down', 280, 210); await f.pointer('up', 260, 210); assert.deepEqual([width(), f.commits.length], [160, 2], '第二下拖走') })
+  await cropped(async (f, width) => { await f.click(280, 210); f.pointer('down', 280, 210); f.pointer('move', 270, 210); await f.pointer('up', 280, 210); assert.deepEqual([width(), f.interaction.state.get().mode], [180, 'cropping'], '第二下拖走又回来') })
+  await cropped(async (f, width) => { await f.click(280, 210); f.pointer('down', 280, 210); f.pointer('up', 280, 210, { pointerId: 2 }); assert.equal(width(), 180, '别的指针松开'); await f.pointer('up', 280, 210); assert.equal(width(), 240) })
+  await cropped(async (f, width) => { f.crop({ type: 'finish' }); for (let i = 0; i < 2; i++) { f.pointer('down', 280, 210, { ctrlKey: true }); await f.pointer('up', 280, 210, { ctrlKey: true }) } assert.deepEqual([width(), f.commits.length, f.interaction.state.get().croppingId], [180, 1, null], 'Ctrl') })
+})
+
 test('双击来自两次真实点击，超过400毫秒或16屏幕像素重新计数', async () => {
   for (const change of ['time','distance','button','pointerType']) {
     const f=await setup()

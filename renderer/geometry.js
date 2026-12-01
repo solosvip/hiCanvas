@@ -19,7 +19,7 @@ export { prepareTextLayout, measureText, getTextLayoutStats } from './text-measu
 export { textLayout, layoutText } from './text.js'
 export { getShapeTextLayout } from './text-editing-layout.js'
 export { getTextLinkAt } from './text-link-hit.js'
-export { getShapeBounds, getShapeContour, getShapeHit } from './bounds.js'
+export { getShapeBounds, getShapeContour, getShapeHit, pointOnWords } from './bounds.js'
 export { pointOnGeoLabel } from './geo-label.js'
 export { getConnectionGeometry } from './connection-geometry.js'
 export { getConnectionTargetBounds } from './connection-binding.js'

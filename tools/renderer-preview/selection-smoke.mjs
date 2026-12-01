@@ -54,7 +54,7 @@ export async function selectionSmoke(target, output, { persistent = false } = {}
   const click = async (x, y, shift = false) => { await pointer('mouseMove', x, y, shift); await pointer('mouseDown', x, y, shift); await pointer('mouseUp', x, y, shift) }
   const selected = ids => until(async () => { const value = await state(); return JSON.stringify([...value.selectedIds].sort()) === JSON.stringify([...ids].sort()) && value })
   await evaluate('window.__HICANVAS_RENDERER_PREVIEW__.resetCamera({x:100,y:100,z:1});void 0')
-  await click(140, 140)
+  await click(112, 112)
   const initial = await selected(['shape:perf-0'])
   const style = await selectionCorner(evaluate)
   check(style.box.x === 100 && style.box.y === 100 && style.box.w === 96 && style.visible === 'visible' && style.share > .7, `覆盖层位置与形状不符：${JSON.stringify(style)}`)

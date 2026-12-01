@@ -74,7 +74,7 @@ test('一条箭头或线条没有框，多条才有；单个组的框是虚线�
     await f.click(100, 300, { shiftKey: true }); assert.deepEqual(f.state().selectedIds, ['shape:l', 'shape:r']); assert.ok(!('edges' in f.of('selection'))); assert.ok(!f.of('connection'))
     await f.click(500, 600); f.pointer('move', 50, 40); const frame = { x: 0, y: 0, w: 300, h: 80, rotation: 0 }
     assert.deepEqual(f.of('outline'), outline([], 'shape:g', { groups: [frame] }))
-    await f.click(50, 40); assert.deepEqual(f.state().selectedIds, ['shape:g']); assert.deepEqual(f.of('outline'), outline(['shape:g'], null, { groups: [frame] })); assert.equal(f.of('selection').edges, false); assert.ok(f.of('selection').handles.length)
+    await f.click(50, 40); assert.deepEqual(f.state().selectedIds, ['shape:g']); assert.deepEqual(f.of('outline'), outline(['shape:g'], 'shape:a', { groups: [frame] })); assert.equal(f.of('selection').edges, false); assert.ok(f.of('selection').handles.length)
     await f.click(100, 300, { shiftKey: true }); assert.ok(!('edges' in f.of('selection'))); assert.deepEqual(f.of('outline').groups, [frame]); f.pointer('move', 500, 600)
   } finally { f.close() }
 })

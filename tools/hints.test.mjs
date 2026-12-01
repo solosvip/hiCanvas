@@ -74,7 +74,7 @@ test('正在里面的组：外框按组自己的坐标，跟着成员变；换�
   const f = await fixture(geo('a', 300, 200, { props: { w: 80, h: 60 } }), geo('b', 460, 320, { props: { w: 80, h: 60 } }), { type: 'group_shapes', ids: ['shape:a', 'shape:b'], groupId: 'shape:g' })
   const box = () => f.of('focused-group')?.bounds || null
   try {
-    assert.equal(box(), null); await f.click(340, 230); assert.equal(box(), null, '只选中组'); await f.click(340, 230); assert.equal(f.state().focusedGroupId, 'shape:g'); assert.deepEqual(box(), { x: 0, y: 0, w: 240, h: 180 }); const kept = f.of('focused-group')
+    assert.equal(box(), null); await f.click(340, 230); assert.equal(box(), null, '只选中组'); f.wait(); await f.click(340, 230); assert.equal(f.state().focusedGroupId, 'shape:g'); assert.deepEqual(box(), { x: 0, y: 0, w: 240, h: 180 }); const kept = f.of('focused-group')
     f.pointer('move', 350, 240); assert.equal(f.of('focused-group'), kept, '没变就是同一份'); f.tool('draw'); assert.deepEqual(box(), kept.bounds); f.tool('select')
     f.pointer('down', 340, 230); f.drag(350, 240); f.drag(360, 250); assert.ok(box().w < 240 && box().h < 180, '成员移动时跟着'); f.key('Escape'); await f.pointer('up', 360, 250); assert.deepEqual(box(), kept.bounds)
     await f.remote([{ type: 'update', id: 'shape:g', changes: { rotation: .6, x: 900 } }]); const { x, y, w, h } = box(); assert.deepEqual([x, y, w, h].map(value => Math.round(value * 1e6) / 1e6 + 0), [0, 0, 240, 180], '组转了、挪了，自己坐标里不变')

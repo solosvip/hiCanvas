@@ -128,7 +128,7 @@ export async function hintsSmoke(target, output) {
     // Its halo is wider, and there only while it presses.
     await finger(1, 340, 200); equal((await overlay('connection')).activeId ?? null, null, '手指还没按'); await touch('touchStart', [[300, 200]]); equal((await overlay('connection')).activeId, 'a1', '手指按住端点'); check((await alphas([[300, 182], [300, 178], [281, 200]])).map(value => value > 40).join() === 'true,false,true', '手指的光晕半径 20'); await shot('hints-touch-halo'); await touch('touchEnd', []); equal((await overlay('connection')).activeId ?? null, null, '松开后没有')
     // A mouse takes it all back when it presses, not before.
-    await finger(0, 400, 280); await fingers(false); await move(...BOARD); equal((await overlay('selection')).handles.some(handle => handle.touch), true, '鼠标只移动'); await click(400, 280); equal((await overlay('selection')).handles.some(handle => handle.touch), false, '鼠标按下后没有旋转手柄')
+    await finger(0, 400, 280); await fingers(false); await move(...BOARD); equal((await overlay('selection')).handles.some(handle => handle.touch), true, '鼠标只移动'); await click(340, 230); equal((await overlay('selection')).handles.some(handle => handle.touch), false, '鼠标按下后没有旋转手柄')
     return results
   })
 }
