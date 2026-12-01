@@ -79,5 +79,5 @@ export function createNoteEditing(context, editing) {
     }
     return { handled: input.type === 'pointer_move' }
   }
-  return { describe, beforeKeyboard, handle, candidate: input => pressed || input.type === 'pointer_down' && hit(input), cancel() { generation++; pressed = null }, dispose() { disposed = true; generation++; pressed = null } }
+  return { describe, beforeKeyboard, handle, candidate: input => pressed || input.type === 'pointer_down' && !input.afterText && hit(input), cancel() { generation++; pressed = null }, dispose() { disposed = true; generation++; pressed = null } }
 }

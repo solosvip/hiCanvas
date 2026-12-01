@@ -1,7 +1,7 @@
 import { Editor } from '@tiptap/core'
 import { canvasTextExtensions } from './text-schema.js'
 import { canvasFontStyle, canvasFontFamily } from './font-families.js'
-import { getShapeTextLayout, shapeToPagePoint, createConnectionContext } from './geometry.js'
+import { getShapeTextLayout, getWordsBox, shapeToPagePoint, createConnectionContext } from './geometry.js'
 import { listDigit } from './text.js'
 import { colorPaint, framePaint, noteLabelPaint } from './palette.js'
 import { measureFrameTitle } from './frame-title-measure.js'
@@ -41,14 +41,23 @@ export function createTextEditingView(element, store, callbacks = {}, theme = 'l
   // Mod+A selects it; but by a click on the words, with the caret where it was. Only
   // inside their box, which is all of a text and as wide as its lines in a label.
   // In one empty line there is nothing to select.
-  function select({ node, editor }, pointer) {
+  function select({ editor }, pointer) {
     const { view } = editor, { left, top } = element.getBoundingClientRect(), at = pointer && { left: left + pointer.x, top: top + pointer.y }
-    // Without the room around a label, where its editor takes clicks later on.
-    node.toggleAttribute('data-entering', true)
     const found = at && view.dom.contains(view.root.elementFromPoint(at.left, at.top)) && view.posAtCoords(at)
-    node.toggleAttribute('data-entering', false)
     if (found || view.state.doc.content.size === 2) return editor.chain().setTextSelection(found ? found.pos : 1)
     return editor.chain().selectAll()
+  }
+  // The rest of the place of the words belongs to the editing too: pressed there,
+  // everything is selected and nothing is dragged (J14-J16).
+  function createRoom(view) {
+    const room = doc.createElement('div')
+    room.dataset.textRoom = ''
+    room.addEventListener('mousedown', event => {
+      event.preventDefault()
+      if (event.button === 0 && !view.editor.view.composing) select(view).focus(null, { scrollIntoView: false }).run()
+    })
+    view.node.prepend(room)
+    return room
   }
   function enter(value) {
     close()
@@ -60,8 +69,9 @@ export function createTextEditingView(element, store, callbacks = {}, theme = 'l
     node.addEventListener('focusin', () => callbacks.onInputContext?.({ owner: 'text-editing' }))
     for (const active of [true, false]) node.addEventListener(active ? 'compositionstart' : 'compositionend', () => callbacks.onInputContext?.({ owner: 'text-editing', isComposing: active }))
     // Native caret/selection/scrolling belongs to the text view; its pointer
-    // events must not be captured and translated into canvas gestures.
-    for (const type of ['pointerdown', 'pointermove', 'pointerup', 'wheel']) node.addEventListener(type, event => event.stopPropagation())
+    // events must not be captured and translated into canvas gestures. Moves are
+    // left to the host, for which the pointer is no longer over the board here.
+    for (const type of ['pointerdown', 'pointerup', 'wheel']) node.addEventListener(type, event => event.stopPropagation())
     element.append(node)
     const view = current = { id: value.id, epoch: value.epoch, node, editor: null, shape: store.get(value.id) }
     const selection = editor => ({ from: editor.state.selection.from, to: editor.state.selection.to })
@@ -88,6 +98,7 @@ export function createTextEditingView(element, store, callbacks = {}, theme = 'l
           onContentError: ({ error }) => { throw error },
         })
         seeded = JSON.stringify(view.editor.getJSON())
+        view.room = createRoom(view)
         toolbar.attach(view.editor, node)
         queueMicrotask(() => { if (current === view) select(view, value.pointer).focus(null, { scrollIntoView: false }).run() })
       } catch (error) { close(); callbacks.onError?.(error); throw error }
@@ -108,8 +119,8 @@ export function createTextEditingView(element, store, callbacks = {}, theme = 'l
     for (let record = shape; record?.typeName === 'shape'; record = store.get(record.parentId)) records[record.id] = record
     const layout = getShapeTextLayout(shape, connections, { zoom: camera.z, titleWidth: shape.type === 'frame' ? measureFrameTitle(shape.props.name) : undefined })
     const geo = shape.type === 'geo', scale = layout.scale || 1
-    const originScale = shape.type === 'note' ? scale : 1
-    const origin = shapeToPagePoint({ store: records }, shape.id, { x: (geo ? layout.padding : layout.x) * originScale, y: layout.y * originScale })
+    const originScale = shape.type === 'note' ? scale : 1, start = { x: (geo ? layout.padding : layout.x) * originScale, y: layout.y * originScale }
+    const origin = shapeToPagePoint({ store: records }, shape.id, start)
     const angle = Object.values(records).reduce((sum, record) => sum + (record.rotation || 0), 0)
     Object.assign(view.node.style, {
       ...canvasFontStyle(layout.font),
@@ -125,6 +136,9 @@ export function createTextEditingView(element, store, callbacks = {}, theme = 'l
     for (const [name, weight, italic] of [['bold', 700, 'normal'], ['italic', 400, 'italic'], ['bold-italic', 700, 'italic']]) view.node.style.setProperty(`--canvas-text-${name}-axes`, canvasFontStyle(layout.font, weight, italic).fontVariationSettings)
     view.node.style.setProperty('--canvas-text-code-family', canvasFontFamily('mono'))
     view.node.style.setProperty('--canvas-text-digit', `${listDigit(layout.font)}em`)
+    const words = view.room && getWordsBox(shape, connections)
+    if (view.room) view.room.hidden = !words
+    if (words) Object.assign(view.room.style, { left: `${(words.x - start.x) / scale}px`, top: `${(words.y - start.y) / scale}px`, width: `${words.w / scale}px`, height: `${words.h / scale}px` })
     // Label text boxes are only as wide as their text, so lists and right-to-left
     // lines sit where the layout puts them.
     view.node.toggleAttribute('data-fit', Boolean(layout.fit))

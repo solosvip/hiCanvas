@@ -4,7 +4,7 @@ import { richTextRuns } from './text-runs.js'
 
 // The box of an arrow's label is this much larger all round than its lines: it
 // is what gets outlined (shape-outline.js) and what a pointer is on.
-export const connectionLabelPadding = 4.25
+const boxPadding = 4.25
 
 // Same deterministic shaping as standalone text; no per-glyph ASCII estimates.
 export function connectionLabel(props, path) {
@@ -23,5 +23,6 @@ export function connectionLabel(props, path) {
   const position = Math.max(0, Math.min(1, props.labelPosition ?? .5)) * path.length
   const center = path.atDistance(min > max ? path.length / 2 : Math.max(min, Math.min(max, position)))
   const bounds = { x: center.x - w / 2, y: center.y - h / 2, w, h }
-  return { text, lines: placeLines(layout, { left: bounds.x, right: bounds.x + w, top: bounds.y, align: 'middle' }), size, lineHeight, font: props.font || 'sans', center, bounds }
+  const padding = boxPadding * scale, box = { x: bounds.x - padding, y: bounds.y - padding, w: w + padding * 2, h: h + padding * 2 }
+  return { text, box, lines: placeLines(layout, { left: bounds.x, right: bounds.x + w, top: bounds.y, align: 'middle' }), size, lineHeight, font: props.font || 'sans', center, bounds }
 }

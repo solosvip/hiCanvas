@@ -23,6 +23,11 @@ const threshold = 4
 // the only selected object, or where they would be, the click edits them, judged by
 // where it is released; not with Shift, Ctrl or Cmd. In a selected group it selects
 // the member, or the group in it, that is there. On a member's link it only opens.
+// While words are edited (J15-J20): nothing is there to be grabbed, so that a press
+// on a handle moves the object. A click on the words of any object, or where they
+// would be, also one in a group, edits those, judged by where it is pressed and with
+// whatever keys are held but Ctrl; dragged, that object moves. Over what is written
+// the cursor is that of text.
 // Dragging an arrow by its words moves them along it, selected or not, in a group
 // or not; on purpose also when the first move is already past them.
 const boxBetween = (a, b) => ({ x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(a.x - b.x), h: Math.abs(a.y - b.y) })
@@ -49,14 +54,16 @@ export function createSelectionTool(context) {
     if (gesture || handles.active || session.state.get().isSubmitting || ![0, 2].includes(input.button)) return
     const state = read(), start = screenToCanvas(input.point, state.camera), overlay = state.overlays.find(o => o.kind === 'selection')
     if (input.button === 2) return menu(start, state, overlay)
-    const handle = hitSelectionHandle(overlay, start, state.camera.z, handleMetrics, isTouch(input))
+    const handle = !input.afterText && hitSelectionHandle(overlay, start, state.camera.z, handleMetrics, isTouch(input))
     if (handle) return handles.begin(input, handle, { ...overlay.bounds, rotation: overlay.rotation })
-    const picked = pick.at(start, state), hit = picked.id, before = state.selectedIds
+    const found = pick.at(start, state), { object } = found
+    const words = input.afterText && !input.ctrlKey && context.textEditing.canBegin(object) && pick.words(object, start)
+    const picked = words ? { id: object, object, focusedGroupId: targets.scopeFor(object, object) } : found, hit = picked.id, before = words ? [] : state.selectedIds
     const inside = hit ? null : pick.selected(start, state), boxed = inBox(start, state, overlay)
     const held = hit ? isWithin(hit, before) || before.length > 1 && boxed : boxed
     session.beginGesture()
     const label = hit && index.getRecord(picked.object).type === 'arrow' && pick.words(picked.object, start) ? picked.object : null
-    gesture = { picked, label, press: input, lastInput: input, alt: input.altKey, kind: 'pointing', pointerId: input.pointerId, startScreen: input.point, start, before, hit, inside, moves: Boolean(hit) || held, additive: input.shiftKey }
+    gesture = { picked, words, label, press: input, lastInput: input, alt: input.altKey, kind: 'pointing', pointerId: input.pointerId, startScreen: input.point, start, before, hit, inside, moves: Boolean(hit) || held, additive: input.shiftKey }
     let selectedIds = before
     if (!held && hit) selectedIds = input.shiftKey ? [...before, hit] : [hit]
     if (!held && !hit && !input.shiftKey) selectedIds = []
@@ -96,13 +103,14 @@ export function createSelectionTool(context) {
   function hoverAt(input, state, overlay) {
     if (context.pointAt(input)) return { handle: null, point: true, hoveredId: null }
     const point = screenToCanvas(input.point, state.camera), handle = hitSelectionHandle(overlay, point, state.camera.z, handleMetrics, isTouch(input))
-    return { handle, hoveredId: handle || input.pointerType === 'touch' ? null : pick.hover(point, state) }
+    const { object } = state.textEditing ? pick.at(point, state) : {}
+    return { handle, text: Boolean(object) && pick.written(object, point), hoveredId: handle || input.pointerType === 'touch' ? null : pick.hover(point, state) }
   }
   function move(input) {
     const state = read(), point = screenToCanvas(input.point, state.camera)
     if (!gesture) {
-      const overlay = state.overlays.find(o => o.kind === 'selection'), { handle, point: onPoint, hoveredId } = hoverAt(input, state, overlay)
-      change({ hoveredId, handleCursor: onPoint ? 'grab' : selectionHandleCursor(handle, overlay?.rotation || 0) || (!handle && context.textLinks.at(input.point) ? 'pointer' : null) }); return
+      const overlay = state.overlays.find(o => o.kind === 'selection'), { handle, text, point: onPoint, hoveredId } = hoverAt(input, state, overlay)
+      change({ hoveredId, handleCursor: onPoint ? 'grab' : selectionHandleCursor(handle, overlay?.rotation || 0) || (!handle && context.textLinks.at(input.point) ? 'pointer' : text ? 'text' : null) }); return
     }
     if (input.pointerId !== gesture.pointerId) return
     if (gesture.kind === 'pointing' && Math.hypot(input.point.x - gesture.startScreen.x, input.point.y - gesture.startScreen.y) <= threshold) return
@@ -186,7 +194,9 @@ export function createSelectionTool(context) {
     if (session.state.get().isGestureActive) session.cancelGesture()
     if (click && input.clickCount === 2) return context.doubleClick.at(input)
     const { selectedIds: [id], camera } = read()
-    if (!click || followed || input.shiftKey || input.ctrlKey || input.metaKey) return
+    if (!click || followed) return
+    if (previous.words) return context.textEditing.begin(id, false, input.point)
+    if (input.shiftKey || input.ctrlKey || input.metaKey) return
     if (before.length === 1 && before[0] === id && pick.words(id, screenToCanvas(input.point, camera))) return context.textEditing.begin(id, false, input.point)
   }
   return { cancel, get handlePressed() { return Boolean(handles.active) }, hoverAt, refreshSnapping() { if(handles.active)handles.refreshSnapping();else if(gesture?.kind==='dragging')move(gesture.lastInput) }, get needsFrame() { return Boolean(gesture?.stroke?.needsFrame) }, frame(time) { if (gesture?.stroke) { const scribble = gesture.stroke.age(time); change({ scribble, needsFrame: gesture.stroke.needsFrame }) } }, dispatch(input) {

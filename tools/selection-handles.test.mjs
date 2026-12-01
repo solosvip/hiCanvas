@@ -168,7 +168,7 @@ test('手柄冲突不覆盖远端目标或新增组成员，无关记录更新�
     await f.remote([{ type: 'update', id: 'shape:a', changes: { x: 40 } }])
     assert.throws(() => f.pointer('move', 170, 140), error => error.code === 'conflict')
     closeTo(shape(f).x, 40); assert.equal(f.commits.length, 0)
-    await f.click(70, 50); f.pointer('down', 140, 100)
+    await f.click(70, 30); f.pointer('down', 140, 100)
     await f.remote([{ type: 'update', id: 'shape:b', changes: { x: 300 } }])
     const original = f.session.store.getStoreSnapshot
     f.session.store.getStoreSnapshot = () => { throw new Error('禁止指针帧整份快照') }

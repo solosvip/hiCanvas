@@ -66,7 +66,7 @@ export function createConnectionEditing(context) {
   }
   function candidate(input) {
     if (gesture) return true
-    if (input.type !== 'pointer_down') return null
+    if (input.type !== 'pointer_down' || input.afterText) return null
     const state = read(), overlay = describeConnection(context, state)
     if (!overlay || state.textEditing || state.croppingId || state.temporaryTool || input.button !== 0) return false
     const page = screenToCanvas(input.point, state.camera)
@@ -115,8 +115,7 @@ export function createConnectionEditing(context) {
   }
   // Taken over from the select tool, which saw the press and the first move.
   function dragLabel(press, id, input) {
-    const group = targets.lineage(id).slice(1).find(record => record.type === 'group')
-    change({ selectedIds: [id], focusedGroupId: group ? group.id : targets.pageId })
+    change({ selectedIds: [id], focusedGroupId: targets.scopeFor(id, id) })
     start(press, describeGrip(id, screenToCanvas(press.point, read().camera), { id: 'label', kind: 'label' }))
     preview(input)
   }
