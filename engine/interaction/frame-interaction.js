@@ -40,6 +40,7 @@ export function createFrameDrag({ session, index, targets, pick }, starts) {
   }
   starts.forEach(start => capture(start.id, true))
   starts.forEach(start => captureSlides(start.parentId))
+  let taking = null
   function preview(commands) {
     if (!commands.length) return
     const result = session.preview(commands)
@@ -66,6 +67,9 @@ export function createFrameDrag({ session, index, targets, pick }, starts) {
     }
     for (const parentId of groups.keys()) capture(parentId)
     preview([...groups].map(([parentId, ids]) => ({ type: 'reparent_shapes', ids, parentId })))
+    // The frame which took something in, until the pointer leaves it.
+    taking = target && (target === taking || groups.has(target)) ? target : null
+    return taking
   }
   return {
     preview, contain,

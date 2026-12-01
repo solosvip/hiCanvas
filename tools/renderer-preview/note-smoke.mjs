@@ -44,10 +44,9 @@ export async function noteSmoke(target, output) {
     await key('Escape');await remember('fixed-paper-drag')
 
     await load();await click(400,400)
-    check(await evaluate("document.querySelectorAll('[data-note-handle]').length")===4,'没有显示四个便签+柄')
-    check(await evaluate("Array.from(document.querySelectorAll('[data-note-handle]')).every(n=>{const b=n.getBoundingClientRect();return Array.from(n.children).length===2&&Array.from(n.children).every(c=>{const r=c.getBoundingClientRect();return Math.abs(r.x+r.width/2-b.x-b.width/2)<.01&&Math.abs(r.y+r.height/2-b.y-b.height/2)<.01})})"),'便签+的两条笔画没有在圆柄中心交叉')
-    await click(500,400);s=await until(s=>s.textEditing?.id!=='shape:note'&&s.textEditing?.kind==='note','右侧+创建')
-    id=s.textEditing.id;check(record(s,id).x===510&&record(s,id).y===300,'右侧+未按10间隔创建相邻便签')
+    check((await state()).overlays.find(item=>item.kind==='note')?.handles.length===4,'没有显示四个便签控制点')
+    await click(500,400);s=await until(s=>s.textEditing?.id!=='shape:note'&&s.textEditing?.kind==='note','右侧控制点创建')
+    id=s.textEditing.id;check(record(s,id).x===510&&record(s,id).y===300,'右侧控制点未按10间隔创建相邻便签')
     await text('Neighbour');await key('Escape');await until(s=>s.revision==='1'&&!s.textEditing,'相邻便签保存')
     await key('Z',['meta']);s=await until(s=>s.revision==='2','撤销相邻便签');check(s.noteRecords.filter(r=>r.type==='note').length===4,'一次撤销没有移除整张相邻便签')
     await remember('plus-edit-undo')

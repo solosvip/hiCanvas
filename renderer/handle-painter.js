@@ -1,0 +1,57 @@
+// Corners, the rotate handle and the bars of a selection box, and the points of
+// connections and notes. 2026-11-30 and 12-01, isolated legacy, its overlay canvas
+// read back at one and four pixels to the CSS pixel, at zooms from 25% to 400%, on a
+// light and a dark board: the same screen size at every zoom, never snapped to a
+// pixel, all in the blue of the outlines.
+// - Corner: 8 px square, filled with the colour of the board, its 1.5 px line astride
+//   the edge (9.5 across); turned with the object. No line of the box shows inside.
+// - Rotate handle, for a finger: ring of 4.5 px radius filled likewise, its centre
+//   15.75 px out. Bar of a text, for a finger: 4 by 18 px, round ends.
+// - Point: ring of 4 px radius, white inside on either board; where a finger could
+//   add one to a line, 3 px. Note: half a disc of 3 px outside its edge, no line.
+// - Under the mouse or pressed, a halo of 12 px radius over the outline and under
+//   the point. Legacy drew one of 20 px around the point a finger had let go of, and
+//   none while it was pressed; ours is there while it is pressed.
+const turn = Math.PI * 2
+
+export function paintSelectionHandles(context, { view, ratio, paint }, { bounds, rotation = 0, handles }) {
+  const cos = Math.cos(rotation), sin = Math.sin(rotation)
+  // One CSS pixel is one unit, with the handle at the origin and the box upright.
+  const at = ({ x, y }, dx = 0, dy = 0) => {
+    const px = (bounds.x + x * cos - y * sin + view.x) * view.z, py = (bounds.y + x * sin + y * cos + view.y) * view.z
+    context.setTransform(cos * ratio, sin * ratio, -sin * ratio, cos * ratio, (px + dx * cos - dy * sin) * ratio, (py + dx * sin + dy * cos) * ratio)
+  }
+  Object.assign(context, { strokeStyle: paint.color, lineWidth: paint.stroke, lineJoin: 'miter' })
+  for (const handle of handles) {
+    if (handle.hidden) continue
+    if (handle.corner) {
+      at(handle)
+      context.fillStyle = paint.handleFill; context.fillRect(-paint.corner / 2, -paint.corner / 2, paint.corner, paint.corner)
+      context.strokeRect(-paint.corner / 2, -paint.corner / 2, paint.corner, paint.corner)
+    } else if (handle.bar) {
+      at(handle)
+      context.fillStyle = paint.color; context.beginPath(); context.roundRect(-paint.barWidth / 2, -paint.barLength / 2, paint.barWidth, paint.barLength, paint.barWidth / 2); context.fill()
+    } else if (handle.touch) {
+      at(handle, handle.directionX * paint.rotateOffset, handle.directionY * paint.rotateOffset)
+      ring(context, paint, paint.rotateRadius, paint.handleFill)
+    }
+  }
+}
+
+function ring(context, paint, radius, fill) {
+  context.beginPath(); context.arc(0, 0, radius, 0, turn)
+  context.fillStyle = fill; context.fill()
+  context.strokeStyle = paint.color; context.lineWidth = paint.stroke; context.stroke()
+}
+
+export function paintPoints(context, { view, ratio, paint }, { kind, handles, activeId, touch }) {
+  const at = ({ x, y }) => context.setTransform(ratio, 0, 0, ratio, (x + view.x) * view.z * ratio, (y + view.y) * view.z * ratio)
+  const active = handles.find(handle => handle.id === activeId)
+  if (active) { at(active); context.fillStyle = paint.halo; context.beginPath(); context.arc(0, 0, touch ? paint.haloTouch : paint.haloRadius, 0, turn); context.fill() }
+  for (const handle of handles) {
+    if (handle.hidden) continue
+    at(handle)
+    if (kind === 'note') { context.fillStyle = paint.color; context.beginPath(); context.arc(0, 0, paint.pointSmall, handle.angle - turn / 4, handle.angle + turn / 4); context.fill() }
+    else ring(context, paint, handle.kind === 'create' && touch ? paint.pointSmall : paint.point, paint.pointFill)
+  }
+}

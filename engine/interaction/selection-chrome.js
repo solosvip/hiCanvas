@@ -1,4 +1,4 @@
-import { describeSelection } from './selection-handles.js'
+import { describeSelection, fitSelection, fittedHandles } from './selection-handles.js'
 
 // What is drawn around selected and hovered objects in each state. 2026-11-30,
 // isolated legacy with native input, its overlay canvas read back after every
@@ -33,7 +33,7 @@ const empty = Object.freeze([])
 export function createSelectionChrome({ index, selection }) {
   // Camera and pointer steps leave both the selection and the document as they
   // are; with thousands selected, describing them again is what would cost.
-  const kept = { selection: null, outline: null }
+  const kept = { described: null, selection: null, outline: null }
   const keep = (slot, key, describe) => {
     const before = kept[slot]
     if (before && key.length === before.key.length && key.every((value, i) => value === before.key[i])) return before.value
@@ -46,11 +46,15 @@ export function createSelectionChrome({ index, selection }) {
   const boxless = ids => ids.length === 1 && ['arrow', 'line', 'group'].includes(type(ids[0]))
   function box(state, chrome, version) {
     if (!chrome.box) return null
-    const { selectedIds, selectionRotation } = state
-    return keep('selection', [selectedIds, selectionRotation, version, chrome.handles], () => {
+    const { selectedIds, selectionRotation } = state, only = selectedIds.length === 1 ? type(selectedIds[0]) : null
+    const described = keep('described', [selectedIds, selectionRotation, version, chrome.handles], () => {
       const overlay = describeSelection(selection, selectedIds, selectionRotation)
       return overlay && frozen({ ...overlay, ...(!chrome.handles && { handles: [] }), ...(boxless(selectedIds) && { edges: false }) })
     })
+    if (!described) return null
+    // A connection is turned by its points, by a finger too.
+    const { corners, rotate, bars } = fitSelection(described, state.camera.z, state.isCoarsePointer && !['line', 'arrow'].includes(only) ? only || 'several' : null)
+    return keep('selection', [described, corners, rotate, bars], () => corners === 4 && !rotate && !bars ? described : frozen({ ...described, handles: fittedHandles(described, { corners, rotate, bars }) }))
   }
   function outline(state, chrome, version) {
     if (!chrome.outlines) return null

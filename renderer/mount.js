@@ -34,6 +34,7 @@ export function mountCanvasRenderer(element, { store, camera, pageId, loadGenera
   element.dataset.canvasTheme = theme
   element.append(host)
   const scene = createScene(store, pageId), root = createRoot(host)
+  scene.focusedGroup = atom('renderer focused group', null)
   scene.editingId = atom('renderer editing text', null)
   scene.videoState = atom('renderer video state', null)
   scene.onVideoInput = onVideoInput
@@ -44,6 +45,10 @@ export function mountCanvasRenderer(element, { store, camera, pageId, loadGenera
   scene.loadGeneratedFrame = loadGeneratedFrame
   scene.reduceMotion = atom('renderer image motion', reduceMotion)
   let active = true, editingDescription = null
+  function setFocusedGroup(items) {
+    const next = items.find(item => item.kind === 'focused-group') || null, { id, bounds } = scene.focusedGroup.get() || {}
+    if (id !== next?.id || next && ['x', 'y', 'w', 'h'].some(key => bounds[key] !== next.bounds[key])) scene.focusedGroup.set(next)
+  }
   const unmount = () => {
     if (!active) return
     active = false
@@ -54,7 +59,7 @@ export function mountCanvasRenderer(element, { store, camera, pageId, loadGenera
     createElement('style', null, textEditingStyle + textToolbarStyle),
     createElement('style', null, '[data-canvas-renderer] [contenteditable] { text-spacing-trim: space-all; text-autospace: no-autospace; word-break: normal; overflow-wrap: break-word; white-space: pre-wrap; tab-size: 2; }'),
     createElement(TextOutline, { camera: view, board }),
-    createElement(CanvasGrid, { camera: view, overlays }), createElement(ThemeProvider, { theme: paints }, createElement(CanvasWorld, { scene, camera: view })), createElement(CanvasOutlines, { scene, camera: view, overlays }), createElement(CanvasOverlays, { camera: view, overlays, reduceMotion: scene.reduceMotion }), createElement(ShapeLinks, { camera: view, links: links.state })))) }
+    createElement(CanvasGrid, { camera: view, overlays }), createElement(ThemeProvider, { theme: paints }, createElement(CanvasWorld, { scene, camera: view })), createElement(CanvasOutlines, { scene, camera: view, overlays, theme: paints }), createElement(CanvasOverlays, { camera: view, overlays, reduceMotion: scene.reduceMotion }), createElement(ShapeLinks, { camera: view, links: links.state })))) }
   catch (error) { unmount(); throw error }
   const assertActive = () => { if (!active) throw new Error('渲染器已卸载。') }
   return Object.freeze({
@@ -71,7 +76,7 @@ export function mountCanvasRenderer(element, { store, camera, pageId, loadGenera
     setVideoInteraction(value) { assertActive(); scene.videoState.set(value) },
     setEmbedInteraction(id) { assertActive(); if (id !== null && typeof id !== 'string') throw new Error('嵌入互动需要对象ID或null。'); scene.embedInteraction.set(id) },
     setShapeLinks(value) { assertActive(); links.set(value) },
-    setOverlays(value) { assertActive(); const next = checkedOverlays(value); scene.eraserPreview.set(next); overlays.set(next) },
+    setOverlays(value) { assertActive(); const next = checkedOverlays(value); scene.eraserPreview.set(next); setFocusedGroup(next); overlays.set(next) },
     setTheme(value) { assertActive(); const next = checkedTheme(value); if (next === paints.get()) return; element.dataset.canvasTheme = next; textView.setTheme(next); paints.set(next) },
     setReduceMotion(value) { assertActive(); if (typeof value !== 'boolean') throw new Error('减少动画偏好需要布尔值。'); scene.reduceMotion.set(value) },
     unmount

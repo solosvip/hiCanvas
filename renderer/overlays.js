@@ -2,12 +2,12 @@ import { createElement as h } from 'react'
 import { useValue } from '@tldraw/state-react'
 import { StaticFrame } from './image.js'
 import { checkedScribble, ScribbleOverlay } from './scribble-overlay.js'
-import { checkedConnectionOverlay, ConnectionOverlay } from './connection-overlay.js'
+import { checkedConnectionOverlay, SnapPoint } from './connection-overlay.js'
 import { checkedSnapGuides, SnapGuides } from './snap-guides.js'
 import { checkedGrid } from './grid.js'
 import { checkedEraser, EraserOverlay } from './eraser-overlay.js'
 import { checkedLaser, LaserOverlay } from './laser-overlay.js'
-import { checkedOutline } from './outlines.js'
+import { checkedHints, checkedOutline } from './outlines.js'
 const overlayStyle = Object.freeze({ position: 'absolute', inset: 'var(--spacing-none)', pointerEvents: 'none', transformOrigin: '0 0' })
 const itemStyle = Object.freeze({ position: 'absolute', left: 'var(--spacing-none)', top: 'var(--spacing-none)', transformOrigin: '0 0' })
 
@@ -27,9 +27,10 @@ export function checkedOverlays(value) {
     if (item?.kind === 'snap-guides') return checkedSnapGuides(item)
     if (item?.kind === 'grid') return checkedGrid(item)
     if (item?.kind === 'outline') return checkedOutline(item)
+    if (item?.kind === 'hints') return checkedHints(item)
     if (['connection', 'snap', 'note'].includes(item?.kind)) return checkedConnectionOverlay(item)
     const b = item?.bounds
-    if (!['selection', 'marquee', 'crop'].includes(item?.kind) || !b || ![b.x, b.y, b.w, b.h].every(Number.isFinite) || b.w < 0 || b.h < 0) throw new Error('覆盖层描述需要有效种类和画布外框。')
+    if (!['selection', 'marquee', 'crop', 'focused-group'].includes(item?.kind) || !b || ![b.x, b.y, b.w, b.h].every(Number.isFinite) || b.w < 0 || b.h < 0) throw new Error('覆盖层描述需要有效种类和画布外框。')
     const image = item.image
     if (item.kind === 'crop' && (!image || typeof image.src !== 'string' || ![image.x, image.y, image.w, image.h].every(Number.isFinite) || image.w <= 0 || image.h <= 0)) throw new Error('裁剪覆盖层需要有效的原图描述。')
     if (item.rotation !== undefined && !Number.isFinite(item.rotation)) throw new Error('覆盖层旋转需要有限弧度。')
@@ -54,14 +55,16 @@ export function CanvasOverlays({ camera, overlays, reduceMotion }) {
   // pixels before the outer scale, so they cannot keep a constant screen width.
   return h('div', { style: { ...overlayStyle, transform: `scale(${view.z}) translate3d(${view.x}px,${view.y}px,0)` }, 'data-canvas-overlays': '', 'aria-hidden': true },
     items.map((item, i) => {
-      if (item.kind === 'grid' || item.kind === 'outline') return null // Grid lives below the shape world, outlines on their own canvas.
+      // The grid lives below the shape world, a focused group's frame in it, lines,
+      // handles and hints on a canvas of their own.
+      if (['grid', 'outline', 'hints', 'selection', 'connection', 'note', 'focused-group'].includes(item.kind)) return null
       if (item.kind === 'scribble') return h(ScribbleOverlay, { key: `scribble:${i}`, item, zoom: view.z })
       if (item.kind === 'eraser') return h(EraserOverlay, { key: `eraser:${i}`, item, zoom: view.z })
       if (item.kind === 'laser') return h(LaserOverlay, { key: `laser:${item.id}`, item, zoom: view.z })
       if (item.kind === 'snap-guides') return h(SnapGuides, { key: `snap-guides:${i}`, item, zoom: view.z })
-      if (['connection', 'snap', 'note'].includes(item.kind)) return h(ConnectionOverlay, { key: `${item.kind}:${item.id || i}`, item, zoom: view.z })
-      // The box of a selection is on the outlines' canvas. A crop frame lies over
-      // its picture: 3 px at half size, as 1.5 alone would be rounded to a pixel.
+      if (item.kind === 'snap') return h(SnapPoint, { key: `snap:${i}`, item, zoom: view.z })
+      // A crop frame lies over its picture: 3 px at half size, as 1.5 alone would be
+      // rounded to a pixel.
       const brush = item.kind === 'marquee', stroke = brush ? 'var(--spacing-overlay-brush-stroke)' : 'calc(var(--spacing-overlay-outline-stroke) * 2)', thin = (brush ? 1 : .5) / view.z
       return h('div', { key: `${item.kind}:${item.id || i}`, 'data-overlay-kind': item.kind, 'data-overlay-id': item.id,
         style: { ...itemStyle, width: item.bounds.w, height: item.bounds.h, transform: `translate3d(${item.bounds.x}px,${item.bounds.y}px,0) rotate(${item.rotation || 0}rad)`, backgroundColor: brush ? 'var(--color-overlay-brush-fill)' : undefined } },
@@ -69,7 +72,7 @@ export function CanvasOverlays({ camera, overlays, reduceMotion }) {
         item.kind === 'crop' && (item.handles || []).filter(handle => handle.kind === 'resize' && !handle.corner).map(handle => h('div', { key: `crop-edge:${handle.id}`, 'data-crop-handle': handle.id, style: { ...itemStyle,
           width: `var(--spacing-overlay-handle-${['top', 'bottom'].includes(handle.id) ? 'size' : 'stroke'})`, height: `var(--spacing-overlay-handle-${['top', 'bottom'].includes(handle.id) ? 'stroke' : 'size'})`, backgroundColor: 'var(--color-overlay-selection)',
           transform: `translate3d(${handle.x}px,${handle.y}px,0) scale(${1 / view.z}) translate(-50%,-50%)` } })),
-        item.kind !== 'selection' && ['top', 'bottom', 'left', 'right'].map(edge => {
+        ['top', 'bottom', 'left', 'right'].map(edge => {
           const horizontal = edge === 'top' || edge === 'bottom'
           return h('div', { key: edge, 'data-overlay-stroke': edge, style: { ...itemStyle,
             left: edge === 'right' ? '100%' : 'var(--spacing-none)', top: edge === 'bottom' ? '100%' : 'var(--spacing-none)',

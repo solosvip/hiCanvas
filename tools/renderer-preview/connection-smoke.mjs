@@ -55,9 +55,8 @@ export async function connectionSmoke(target, output) {
     check(s.renderedShapes === 1, '撤销箭头创建没有整次移除新对象')
 
     await load(); await click(350,450)
-    check(await evaluate("document.querySelectorAll('[data-connection-handle]').length") === 3, '专用控制柄未显示')
-    const endBox = await evaluate("(()=>{const r=document.querySelector('[data-connection-handle=end]').getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()")
-    check(Math.abs(endBox.x - 600) < 1e-8 && Math.abs(endBox.y - 450) < 1e-8, '显示的端柄与页面命中坐标不一致')
+    const { handles } = (await state()).overlays.find(item => item.kind === 'connection') || { handles: [] }, end = handles.find(handle => handle.id === 'end')
+    check(handles.filter(handle => !handle.hidden).length === 3 && Math.abs(end.x - 600) < 1e-8 && Math.abs(end.y - 450) < 1e-8, '专用控制柄未显示，或端柄不在端点上')
     await drag([400,450],[400,550]); s = await until(s => s.revision === '1', '弧度提交')
     check(shape(s,'shape:arrow').props.bend === 100, '弧度下拉100没有写bend100')
     await key('Z',['meta']); await until(s => s.revision === '2', '撤销弧度')

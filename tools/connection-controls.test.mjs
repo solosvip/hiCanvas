@@ -237,7 +237,8 @@ test('自身非邻接直线段可吸附；曲线加点保留既有样式', async
     await drag(f, [600,650], [300,453])
     assert.deepEqual(points(f.shapes()[0]).at(-1), { id: 'a4', index: 'a4', x: 100, y: 0 })
     await transact(f, [{ type: 'update', id: 'shape:line', changes: { props: { spline: 'cubic' } } }])
-    const handle = f.interaction.state.get().overlays.find(o => o.kind === 'connection').handles.find(h => h.kind === 'create')
+    // The first one now lies under a4, which is taken before it.
+    const handle = f.interaction.state.get().overlays.find(o => o.kind === 'connection').handles.findLast(h => h.kind === 'create')
     await drag(f, [handle.x, handle.y], [handle.x, handle.y - 50])
     assert.equal(f.shapes()[0].props.spline, 'cubic')
     assert.equal(points(f.shapes()[0]).length, 5)

@@ -18,6 +18,7 @@ const css = '/* 从 DESIGN.md 经官方 CLI 导出；运行 npm run design:token
 const numericTokens = {
   handleCornerHitSize: 'overlay-handle-hit', handleEdgeHitSize: 'overlay-edge-hit',
   handleRotationOffset: 'overlay-rotate-offset', handleRotationRadius: 'overlay-rotate-radius',
+  pointHitSize: 'overlay-point-hit', touchHitSize: 'overlay-touch-hit', touchRotationOffset: 'overlay-touch-rotate-offset',
 }
 const values = Object.entries(numericTokens).map(([name, token]) => {
   const match = css.match(new RegExp(`--spacing-${token}:\\s*([0-9.]+)px;`))

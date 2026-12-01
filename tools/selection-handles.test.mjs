@@ -223,7 +223,8 @@ test('负局部坐标箭头的选择框/旋转中心正确，带growY形状往�
     const o = selection(arrow)
     assert.deepEqual(o.bounds, { x: 150, y: 170, w: 150, h: 110 })
     assert.ok(o.handles.every(h => h.kind === 'rotate'))
-    const from = { x: 307, y: 287 }, center = { x: 225, y: 225 }
+    // Past the end of the arrow, which reaches 12 px from the same corner.
+    const from = { x: 310, y: 290 }, center = { x: 225, y: 225 }
     arrow.pointer('down', from.x, from.y)
     await arrow.pointer('up', center.x - (from.y - center.y), center.y + (from.x - center.x), { shiftKey: true })
     closeTo(shape(arrow).rotation, Math.PI / 2)
@@ -296,7 +297,7 @@ test('局部零高度但页面外框非零的旋转箭头仍可使用现有旋�
     await f.click(230, 230)
     const o = selection(f), frame = { ...o.bounds, rotation: o.rotation }
     assert.ok(o.handles.some(h => h.kind === 'rotate')); assert.ok(o.handles.every(h => h.kind !== 'resize'))
-    const from = framePoint(frame, { x: frame.w + 7, y: frame.h + 7 }), center = framePoint(frame, { x: frame.w / 2, y: frame.h / 2 }), dx = from.x - center.x, dy = from.y - center.y, angle = Math.PI / 6
+    const from = framePoint(frame, { x: frame.w + 10, y: frame.h + 10 }), center = framePoint(frame, { x: frame.w / 2, y: frame.h / 2 }), dx = from.x - center.x, dy = from.y - center.y, angle = Math.PI / 6
     f.pointer('down', from.x, from.y); await f.pointer('up', center.x + dx * Math.cos(angle) - dy * Math.sin(angle), center.y + dx * Math.sin(angle) + dy * Math.cos(angle), { shiftKey: true })
     closeTo(shape(f).rotation, Math.PI / 4 + Math.PI / 6)
     assert.equal(f.commits.length, 1)

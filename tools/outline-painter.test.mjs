@@ -26,10 +26,12 @@ globalThis.Path2D = class {
   closePath() { this.closed++ }
   addPath(path, { e, f }) { this.parts.push([path, e, f]) }
 }
-const tokens = { '--color-overlay-selection': ' blue ', '--spacing-overlay-outline-stroke': '1.5px', '--spacing-overlay-outline-dash': '4px', '--spacing-overlay-outline-period': '8px' }
+const tokens = { '--color-overlay-selection': ' blue ', '--spacing-overlay-outline-stroke': '1.5px', '--spacing-overlay-outline-dash': '4px', '--spacing-overlay-outline-period': '8px', '--spacing-overlay-hint-stroke': '2.5px',
+  ...Object.fromEntries(['handle-fill', 'point-fill', 'halo', 'anchor'].map(name => [`--color-overlay-${name}`, name])),
+  ...Object.fromEntries(Object.entries({ 'corner-size': 8, 'point-radius': 4, 'point-radius-small': 3, 'halo-radius': 12, 'halo-radius-touch': 20, 'touch-rotate-offset': 15.75, 'touch-rotate-radius': 4.5, 'touch-bar-width': 4, 'touch-bar-length': 18, 'anchor-stroke': 2, 'anchor-inset': 4, 'anchor-cross': 3, 'anchor-ring': 4 }).map(([name, value]) => [`--spacing-overlay-${name}`, `${value}px`])) }
 function fake(values = tokens) {
-  const calls = [], context = { setTransform: (...t) => { context.transform = t }, clearRect: (...r) => calls.push(['clear', ...r]), stroke: path => calls.push(['stroke', path, context.transform, context.lineWidth, context.dash || [], context.lineDashOffset, context.from && [...context.from, ...context.to]]),
-    fillRect: (...r) => calls.push(['fill', ...r, context.transform]), setLineDash: dash => { context.dash = dash }, beginPath() {}, moveTo: (x, y) => { context.from = [x, y] }, lineTo: (x, y) => { context.to = [x, y] } }
+  const calls = [], context = { setTransform: (...t) => { context.transform = t }, clearRect: (...r) => calls.push(['clear', ...r]), stroke: path => calls.push(['stroke', path, context.transform, context.lineWidth, context.dash || [], context.lineDashOffset, context.from && [...context.from, ...context.to], context.strokeStyle]),
+    fillRect: (...r) => calls.push(['fill', ...r, context.transform, context.fillStyle]), setLineDash: dash => { context.dash = dash }, beginPath() {}, moveTo: (x, y) => { context.from = [x, y] }, lineTo: (x, y) => { context.to = [x, y] }, arc: (...a) => { context.round = a }, roundRect: (...a) => { context.round = a }, fill: () => calls.push(['disc', context.round, context.transform, context.fillStyle]) }
   const canvas = { width: 0, height: 0, style: {}, getContext: () => context, ownerDocument: { defaultView: { getComputedStyle: () => ({ getPropertyValue: name => values[name] ?? '' }) } } }
   return { canvas, context, calls, take: () => calls.splice(0) }
 }

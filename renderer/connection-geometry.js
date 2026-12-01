@@ -15,7 +15,7 @@ const inBox = (p, b, tolerance = 0) => p.x >= b.x - tolerance && p.x <= b.x + b.
 // contacts sit on the target contour; body terminals preserve observed spacing.
 export function getConnectionGeometry(shape, context) {
   const props = shape.props, width = connectionWidth(props)
-  let path, contacts = null, terminals = null, heads = [], label = null
+  let path, contacts = null, terminals = null, heads = [], label = null, anchorLine = () => null
   if (shape.type === 'line') path = linePath(props)
   else {
     const reader = connectionContext(context), start = boundTerminal(shape, 'start', reader), end = boundTerminal(shape, 'end', reader)
@@ -31,6 +31,14 @@ export function getConnectionGeometry(shape, context) {
     let from = a.distance + gap(start, props.arrowheadStart), to = b.distance - gap(end, props.arrowheadEnd)
     if (from > to) { const middle = (a.distance + b.distance) / 2; from = middle; to = middle }
     path = from === 0 && to === full.length ? full : full.slice(from, to)
+    // From the tip along the route to the anchor, for an end that holds on to
+    // something without reaching it.
+    anchorLine = terminal => {
+      const atStart = terminal === 'start', { binding } = atStart ? start : end
+      if (!binding || binding.props.isExact) return null
+      const { points } = atStart ? full.slice(0, from) : full.slice(to, full.length), { x, y } = full.tangent(atStart ? 0 : 1)
+      return { points: atStart ? [...points].reverse() : points, precise: Boolean(binding.props.isPrecise), angle: Math.atan2(y, x) }
+    }
     const length = Math.min(width * m.headFactor, path.length / 3), points = path.points
     // Legacy bound elbows shorten caps to half the terminal leg (l/xl samples).
     const capLength = start => props.kind === 'elbow' && points.length > 1 ? Math.min(length, distance(points[start ? 0 : points.length - 1], points[start ? 1 : points.length - 2]) / 2) : length
@@ -38,7 +46,7 @@ export function getConnectionGeometry(shape, context) {
     label = connectionLabel(props, path)
   }
   const bounds = pointBounds([...path.points, ...heads.flatMap(h => h.points), ...(label ? corners(label.bounds) : [])])
-  return { type: shape.type, path, width, contacts, terminals, heads, label, bounds,
+  return { type: shape.type, path, width, contacts, terminals, heads, label, bounds, anchorLine,
     contour: { outline: [...path.points, ...heads.flatMap(h => h.points), ...(label ? corners(label.bounds) : [])], decorations: [], ellipse: null },
     hit(point, tolerance = 0) {
       return Boolean(label && inBox(point, label.bounds, tolerance)) || this.measure(point).distance <= Math.max(width / 2, tolerance)

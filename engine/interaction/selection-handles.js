@@ -1,12 +1,15 @@
 import { pointInFrame } from './selection-frame.js'
 import { resizeHandles } from './selection-transform.js'
 
-// 2026-11-25, isolated tldraw 5.1.1, native pointer + overlay-canvas pixels:
-// corners paint a 10px square including a 2px border; resize hits ±6px,
-// edge hits ±4px. Invisible rotation regions are 6px-radius circles centered
-// 7px outside each corner in both axes (cursor grid and actual drag checked).
-// These are screen CSS pixels, independent of document zoom; DESIGN owns paint.
-export const selectionHandleMetrics = Object.freeze({ cornerHit: 6, edgeHit: 4, rotationOffset: 7, rotationRadius: 6 })
+// Half-extents and radii in screen CSS pixels, the same at every zoom; DESIGN owns
+// what is painted. The mouse, isolated legacy with native input: corners take hold
+// ±6 px and edges ±4 px, and a circle of 6 px radius 7 px outside each corner in
+// both axes turns (2026-11-25, cursor grid and actual drags). Points of connections
+// and notes are taken within 12 px (2026-12-01: 13 is past them). A finger: its
+// rotate handle stands 15.75 px off; corners, points and that handle were taken
+// within 20 px, edges not at all. Ours reach 22 px: 44 px is the least a finger
+// should have to hit.
+export const selectionHandleMetrics = Object.freeze({ cornerHit: 6, edgeHit: 4, rotationOffset: 7, rotationRadius: 6, pointHit: 12, touchHit: 22, touchRotationOffset: 15.75 })
 
 export function describeSelection(selection, ids, rotation) {
   const frame = selection.get(ids, rotation)
@@ -19,6 +22,35 @@ export function describeSelection(selection, ids, rotation) {
   return { kind: 'selection', id: ids.join(','), bounds: { x: frame.x, y: frame.y, w: frame.w, h: frame.h }, rotation: frame.rotation, handles }
 }
 
+// What of it is drawn depends on its size on the screen. 2026-12-01, isolated
+// legacy, its overlay canvas read back at one and four pixels to the CSS pixel:
+// a box under 16 px both ways keeps only its top left corner, under 16 px one way
+// only that and the bottom right one, whatever was turned or flipped. Selected with
+// a finger it has a rotate handle over the middle of its top, or left of it when
+// narrower than 32 px, or none when lower than that too; a text object from about
+// 46 px up has a bar on each side to widen it (44.5 had none, 47.5 had). Corners
+// which are not drawn can still be taken. A single picture or video has the rotate
+// handle under its bottom instead, but turned between two and three fifths of a full
+// turn over its top again (144° under, 145° and 215° over, 216° under).
+const cornerMinimum = 16, rotateMinimum = 32, barMinimum = 46, turn = Math.PI * 2
+export function fitSelection({ bounds: { w, h }, rotation = 0, handles }, zoom, touch) {
+  const small = [w, h].filter(size => size * zoom < cornerMinimum).length
+  const under = ['image', 'video'].includes(touch) && Math.abs((rotation % turn + turn) % turn / turn - .5) >= .1 - 1e-9
+  return {
+    corners: small === 2 ? 1 : small ? 2 : 4,
+    rotate: touch && handles.some(handle => handle.kind === 'rotate') ? w * zoom >= rotateMinimum ? under ? 'bottom' : 'top' : h * zoom >= rotateMinimum ? 'left' : null : null,
+    bars: touch === 'text' && h * zoom >= barMinimum,
+  }
+}
+const drawnCorners = { 1: ['top_left'], 2: ['top_left', 'bottom_right'] }
+export function fittedHandles({ bounds: { w, h }, handles }, { corners, rotate, bars }) {
+  const fitted = handles.map(handle => handle.corner && drawnCorners[corners] && !drawnCorners[corners].includes(handle.id) ? { ...handle, hidden: true }
+    : bars && ['left', 'right'].includes(handle.id) ? { ...handle, bar: true } : handle)
+  const [x, y, directionX, directionY] = { top: [w / 2, 0, 0, -1], bottom: [w / 2, h, 0, 1], left: [0, h / 2, -1, 0] }[rotate] || []
+  if (rotate) fitted.push({ id: 'touch', kind: 'rotate', touch: true, x, y, directionX, directionY })
+  return fitted
+}
+
 export function checkedHandleMetrics(value) {
   if (value !== undefined && (!value || typeof value !== 'object' || Array.isArray(value))) throw new Error('手柄命中尺寸需要数值配置。')
   const result = { ...selectionHandleMetrics, ...value }
@@ -26,16 +58,32 @@ export function checkedHandleMetrics(value) {
   return Object.freeze(result)
 }
 
-export function hitSelectionHandle(overlay, point, zoom, metrics = selectionHandleMetrics) {
+// A finger takes the nearest of what it is drawn. Inside the box a corner reaches
+// a quarter across, so that the middle of a small object still moves it.
+function touchedHandle({ bounds: { w, h }, handles }, local, zoom, { cornerHit, touchHit, touchRotationOffset }) {
+  let found = null, nearest = Infinity
+  const inward = size => Math.min(touchHit, Math.max(cornerHit, size * zoom / 4))
+  for (const handle of handles) {
+    const { corner, bar, touch } = handle
+    if (!corner && !bar && !touch) continue
+    const x = (local.x - handle.x) * zoom - (touch ? handle.directionX * touchRotationOffset : 0), y = (local.y - handle.y) * zoom - (touch ? handle.directionY * touchRotationOffset : 0)
+    const inX = touch ? touchHit : (handle.x === 0 ? x : -x) > 0 ? inward(w) : touchHit, inY = corner && (handle.y === 0 ? y : -y) > 0 ? inward(h) : touchHit
+    if (Math.abs(x) <= inX && Math.abs(y) <= inY && Math.hypot(x, y) < nearest) { found = handle; nearest = Math.hypot(x, y) }
+  }
+  return found
+}
+
+export function hitSelectionHandle(overlay, point, zoom, metrics = selectionHandleMetrics, touch = false) {
   if (!overlay) return null
   const frame = { ...overlay.bounds, rotation: overlay.rotation }, local = pointInFrame(frame, point)
+  if (touch) return touchedHandle(overlay, local, zoom, metrics)
   const { cornerHit, edgeHit, rotationOffset, rotationRadius } = metrics
   for (const h of overlay.handles.filter(h => h.kind === 'resize' && h.corner)) if (Math.abs(local.x - h.x) * zoom <= cornerHit && Math.abs(local.y - h.y) * zoom <= cornerHit) return h
   for (const h of overlay.handles.filter(h => h.kind === 'resize' && !h.corner)) {
     const horizontal = h.id === 'top' || h.id === 'bottom'
     if (horizontal && local.x >= 0 && local.x <= frame.w && Math.abs(local.y - h.y) * zoom <= edgeHit || !horizontal && local.y >= 0 && local.y <= frame.h && Math.abs(local.x - h.x) * zoom <= edgeHit) return h
   }
-  for (const h of overlay.handles.filter(h => h.kind === 'rotate')) if (Math.hypot((local.x - h.x) * zoom - h.directionX * rotationOffset, (local.y - h.y) * zoom - h.directionY * rotationOffset) <= rotationRadius) return h
+  for (const h of overlay.handles.filter(h => h.kind === 'rotate' && !h.touch)) if (Math.hypot((local.x - h.x) * zoom - h.directionX * rotationOffset, (local.y - h.y) * zoom - h.directionY * rotationOffset) <= rotationRadius) return h
   return null
 }
 

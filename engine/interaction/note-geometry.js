@@ -10,7 +10,11 @@ export function noteGeometry(index, shape) {
   const coordinates = connectionCoordinates(index, shape.id)
   const offsets = { top: { x: 0, y: -(200 + 10) * scale }, right: { x: w + 10 * scale, y: 0 }, bottom: { x: 0, y: h + 10 * scale }, left: { x: -(200 + 10) * scale, y: 0 } }
   const midpoints = { top: { x: w / 2, y: 0 }, right: { x: w, y: h / 2 }, bottom: { x: w / 2, y: h }, left: { x: 0, y: h / 2 } }
-  return { w, h, coordinates, offsets, handles: Object.entries(midpoints).map(([id, point]) => ({ id, kind: 'create', ...coordinates.page(point) })) }
+  const middle = coordinates.page({ x: w / 2, y: h / 2 })
+  return { w, h, coordinates, offsets, handles: Object.entries(midpoints).map(([id, point]) => {
+    const { x, y } = coordinates.page(point)
+    return { id, kind: 'create', x, y, angle: Math.atan2(y - middle.y, x - middle.x) }
+  }) }
 }
 
 export function adjacentNote(context, source, direction, id = `shape:${globalThis.crypto.randomUUID()}`) {

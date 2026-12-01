@@ -3,8 +3,10 @@ import { useValue } from '@tldraw/state-react'
 import { connectionView } from './connection-view.js'
 import { createOutlinePainter } from './outline-painter.js'
 import { connected, createOutlinePaths, outlineIds } from './outline-paths.js'
+import { createAnchorLines } from './anchor-painter.js'
 
-// The lines around selected and hovered objects, and the selection box.
+// The lines around selected and hovered objects, the selection box, its handles and
+// what a gesture is about to do.
 // 2026-11-30, isolated legacy, its own overlay canvas read back (D22–D26), the
 // same on a light and a dark board: rgb(49,130,237), 1.5 screen px wide at every
 // zoom from 5% to 800% and never snapped to a pixel row (on a whole position two
@@ -14,6 +16,9 @@ import { connected, createOutlinePaths, outlineIds } from './outline-paths.js'
 // lies on an outline). A group has its box dashed instead, selected or hovered:
 // each side is floor(length / 8) dashes of 4 px, evenly apart, beginning and
 // ending with half a one, so that corners are always covered.
+// The line around what an arrow would hold on to is another outline. A frame about to
+// take in what is moved has 2.5 px instead, centred on its edge like the rest (64 and
+// 255 on a whole position), at every zoom, light and dark (I03, I04).
 // One canvas for all of it: 5000 outlines are a single stroke, where an element
 // per object would be 5000 more layers to move on every step. It is painted in
 // the commit that moves the board, so the lines never trail what they go round.
@@ -21,6 +26,9 @@ const canvasStyle = Object.freeze({ position: 'absolute', left: 'var(--spacing-n
 const empty = Object.freeze([])
 const outlineOf = items => items.find(item => item.kind === 'outline')
 const boxOf = items => items.find(item => item.kind === 'selection' && item.edges !== false)
+const handlesOf = items => items.find(item => item.kind === 'selection' && item.handles?.length) || null
+const pointsOf = items => items.find(item => ['connection', 'note'].includes(item.kind)) || null
+const hintsOf = items => items.find(item => item.kind === 'hints') || null
 
 const checkedIds = new WeakSet()
 // Copies of thousands of ids on every pointer step would be the slowest part of
@@ -32,16 +40,25 @@ function idList(value) {
   checkedIds.add(list)
   return list
 }
-export function checkedOutline(item) {
-  const groups = item.groups || empty
-  if (item.hoveredId !== undefined && item.hoveredId !== null && typeof item.hoveredId !== 'string') throw new Error('悬停描边需要对象ID或null。')
+function groupFrames(groups = empty) {
   if (!Array.isArray(groups) || groups.some(f => !f || ![f.x, f.y, f.w, f.h, f.rotation].every(Number.isFinite) || f.w < 0 || f.h < 0)) throw new Error('编组框需要有效的画布外框。')
-  return Object.freeze({ kind: 'outline', ids: idList(item.ids || empty), labelIds: idList(item.labelIds || empty), hoveredId: item.hoveredId ?? null, groups: Object.freeze(groups.map(f => Object.freeze({ x: f.x, y: f.y, w: f.w, h: f.h, rotation: f.rotation }))) })
+  return Object.freeze(groups.map(f => Object.freeze({ x: f.x, y: f.y, w: f.w, h: f.h, rotation: f.rotation })))
+}
+const maybeId = value => value === undefined || value === null || typeof value === 'string'
+export function checkedOutline(item) {
+  if (!maybeId(item.hoveredId)) throw new Error('悬停描边需要对象ID或null。')
+  return Object.freeze({ kind: 'outline', ids: idList(item.ids || empty), labelIds: idList(item.labelIds || empty), hoveredId: item.hoveredId ?? null, groups: groupFrames(item.groups) })
+}
+export function checkedHints(item) {
+  const { targetId = null, frameId = null, arrowId = null, marks = false, groups } = item
+  if (![targetId, frameId, arrowId].every(maybeId) || typeof marks !== 'boolean') throw new Error('操作提示需要对象ID或null。')
+  return Object.freeze({ kind: 'hints', targetId, frameId, arrowId, marks, groups: groupFrames(groups) })
 }
 
 const sameBox = (a, b) => a === b || Boolean(a && b && a.rotation === b.rotation && ['x', 'y', 'w', 'h'].every(key => a.bounds[key] === b.bounds[key]))
 const sameGroups = (a, b) => a === b || a.length === b.length && a.every((frame, i) => ['x', 'y', 'w', 'h', 'rotation'].every(key => frame[key] === b[i][key]))
 const sameOutline = (a, b) => a === b || Boolean(a && b && a.ids === b.ids && a.labelIds === b.labelIds && a.hoveredId === b.hoveredId)
+const alike = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b)
 // Overlays are described afresh on every input. Keeping the previous value while
 // it says the same spares both the geometry and the paint.
 function useKept(value, same) {
@@ -50,22 +67,26 @@ function useKept(value, same) {
   return kept.current
 }
 
-export function CanvasOutlines({ scene, camera, overlays }) {
+export function CanvasOutlines({ scene, camera, overlays, theme }) {
   const view = useValue(camera), items = useValue(overlays), ref = useRef(null), painter = useRef(null)
   const item = useKept(outlineOf(items), sameOutline), groups = useKept(outlineOf(items)?.groups || empty, sameGroups), box = useKept(boxOf(items), sameBox)
-  const [read] = useState(() => createOutlinePaths(scene.store)), [routes] = useState(() => ({ version: 0 }))
+  const handles = useKept(handlesOf(items), alike), points = useKept(pointsOf(items), alike), hints = useKept(hintsOf(items), alike), colors = useValue('outline theme', () => theme?.get() ?? null, [theme])
+  const targetId = hints?.targetId ?? null, frameId = hints?.frameId ?? null, arrowId = hints?.arrowId ?? null
+  const [read] = useState(() => createOutlinePaths(scene.store)), [readFrame] = useState(() => createOutlinePaths(scene.store)), [readAnchors] = useState(() => createAnchorLines(scene.store)), [routes] = useState(() => ({ version: 0 }))
   // A bound arrow moves with its target, which is in none of these records.
   const subscribe = useCallback(notify => {
     const connections = connectionView(scene.store), changed = () => { routes.version++; notify() }
-    const ids = item ? [...outlineIds(item)].filter(id => connected.has(scene.store.get(id)?.type)) : []
+    const ids = [...new Set([...outlineIds(item, targetId), ...(arrowId ? [arrowId] : [])])].filter(id => connected.has(scene.store.get(id)?.type))
     const stops = ids.map(id => connections.subscribe(id, changed))
     // Routes are only kept current while something listens to them: what was read
     // before this is read again.
     if (ids.length) routes.version++
     return () => stops.forEach(stop => stop())
-  }, [scene, item, routes])
+  }, [scene, item, targetId, arrowId, routes])
   const version = useSyncExternalStore(subscribe, () => routes.version, () => 0)
-  const entries = useValue('outlines', () => read(item), [read, item, version])
+  const entries = useValue('outlines', () => read(item, targetId), [read, item, targetId, version])
+  const taking = useValue('taking frame', () => readFrame(null, frameId), [readFrame, frameId])
+  const anchors = useValue('anchor lines', () => readAnchors(arrowId), [readAnchors, arrowId, version])
   useLayoutEffect(() => {
     const canvas = ref.current, host = canvas.parentElement, window = canvas.ownerDocument.defaultView
     painter.current = createOutlinePainter(canvas)
@@ -79,7 +100,7 @@ export function CanvasOutlines({ scene, camera, overlays }) {
     observer.observe(host); watch()
     return () => { observer.disconnect(); scale.removeEventListener('change', rescale); painter.current = null }
   }, [])
-  useLayoutEffect(() => { painter.current.paint({ view, entries, groups, box }) })
-  useEffect(() => () => { read(null) }, [read])
+  useLayoutEffect(() => { painter.current.paint({ view, entries, groups, box, handles, points, taking, anchors, marks: Boolean(hints?.marks), targets: hints?.groups || empty, theme: colors }) })
+  useEffect(() => () => { read(null); readFrame(null); readAnchors(null) }, [read, readFrame, readAnchors])
   return h('canvas', { ref, 'data-canvas-outlines': '', 'aria-hidden': true, style: canvasStyle })
 }

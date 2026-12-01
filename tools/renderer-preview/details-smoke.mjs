@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { detailsPicture, detailsReadings } from './details-fixture.js'
 import { outlineRest } from '../../renderer/text-outline.js'
+import { selectionCorner } from './outlines-probe.mjs'
 import { themeBoard, themeFrame, themeReadings } from './theme-readings.js'
 
 const rgb = hex => [0, 2, 4].map(i => Number.parseInt(hex.replace('#', '').slice(i, i + 2), 16))
@@ -182,7 +183,7 @@ export async function detailsSmoke(target, output) {
       await load('frames', theme)
       for (const type of ['mouseMove', 'mouseDown', 'mouseUp']) contents.sendInputEvent({ type, x: 310, y: 160, button: 'left', clickCount: 1 })
       for (const end = Date.now() + 5000; (await state()).selectedIds.join() !== 'shape:f'; await delay(20)) check(Date.now() < end, '没有选中画框')
-      equal(await evaluate("getComputedStyle(document.querySelector('[data-selection-handle]')).borderTopColor"), 'rgb(49, 130, 237)', `${theme} 手柄蓝`)
+      { const corner = await selectionCorner(evaluate); check(corner.share > .7, `${theme} 手柄蓝：${JSON.stringify(corner)}`) }
     }
     // A board full of cards with pictures is exported in one go.
     await load('many', 'light')
