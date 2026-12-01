@@ -1,5 +1,5 @@
 import './test-sandbox.mjs'
-import {spawn} from 'node:child_process'
+import {spawnElectron} from './electron-launch.mjs'
 import {createServer,get} from 'node:http'
 import {mkdtemp,mkdir,readFile,writeFile,rm,access} from 'node:fs/promises'
 import {constants} from 'node:fs'
@@ -53,7 +53,7 @@ export async function runContentHostSmoke(){
       const result=join(output,key+'.json'),manifest=join(runtime,'manifest.json')
       await writeFile(manifest,JSON.stringify({url,profile:join(runtime,'profile-'+key),output,result,contentSecurityOnly:true,contentPort:health.contentHost.port,scriptUrl:`http://127.0.0.1:${script.address().port}/third-party.js`}))
       await new Promise((resolve,reject)=>{
-        const child=spawn(executable,[join(root,'tools/renderer-preview/electron.mjs'),manifest],{env:{...process.env,ELECTRON_RUN_AS_NODE:undefined},stdio:'inherit'})
+        const child=spawnElectron(executable,[join(root,'tools/renderer-preview/electron.mjs'),manifest])
         const timer=setTimeout(()=>{child.kill();reject(new Error('内容宿主浏览器门禁超时'))},30000)
         child.once('error',error=>{clearTimeout(timer);reject(error)})
         child.once('exit',code=>{clearTimeout(timer);code===0?resolve():reject(new Error(`内容安全门禁失败(${code})：${result}`))})

@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url'
 import { benchmarkViewport, isolatedDirectories, parseOptions, repositoryRoot, scratchPath, makeDirectories, measurementPlan } from './perf/config.mjs'
 import { prepareFixture } from './perf/prepare.mjs'
 import { comparisonSummary, isFormalComparison } from './perf/comparison.mjs'
+import { electronArgs } from './electron-launch.mjs'
 import { runStrokeProcess as runBrowserProcess } from './perf/strokes-process.mjs'
 
 // No application module may be loaded before this guard: some modules resolve
@@ -82,7 +83,7 @@ try {
   const env = { ...process.env }
   delete env.ELECTRON_RUN_AS_NODE
   const logs = []
-  await runBrowserProcess({ command: electron, args: [fileURLToPath(new URL('./perf/electron.mjs', import.meta.url)), manifestPath], env, signal: controller.signal,
+  await runBrowserProcess({ command: electron, args: electronArgs([fileURLToPath(new URL('./perf/electron.mjs', import.meta.url)), manifestPath]), env, signal: controller.signal,
     timeoutMs: cases.length * 90000 + 30000,
     onStdout: bytes => { logs.push(bytes); process.stdout.write(bytes) },
     onStderr: bytes => { logs.push(bytes); process.stderr.write(bytes) },

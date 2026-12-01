@@ -1,5 +1,5 @@
 import '../test-sandbox.mjs'
-import { spawn } from 'node:child_process'
+import { spawnElectron } from '../electron-launch.mjs'
 import { access, mkdir, mkdtemp, readFile, writeFile, rm } from 'node:fs/promises'
 import { resolve, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -33,7 +33,7 @@ try {
   const manifest = join(runtime, 'manifest.json')
   await writeFile(manifest, JSON.stringify({ url: preview.url, profile: join(runtime, 'profile'), output, result: join(output, 'result.json'), videosOnly: true, videoFiles: files }))
   await new Promise((yes, no) => {
-    child = spawn(executable, [join(root, 'tools/renderer-preview/electron.mjs'), manifest], { cwd: root, env: { ...process.env, ELECTRON_RUN_AS_NODE: undefined }, stdio: 'inherit' })
+    child = spawnElectron(executable, [join(root, 'tools/renderer-preview/electron.mjs'), manifest], { cwd: root })
     closed = new Promise(resolve => child.once('close', resolve))
     const timer = setTimeout(() => child.kill('SIGKILL'), 180000)
     child.once('error', no); child.once('close', code => { clearTimeout(timer); code === 0 ? yes() : no(new Error(`视频原生回归失败：${code}；${output}/result.json`)) })

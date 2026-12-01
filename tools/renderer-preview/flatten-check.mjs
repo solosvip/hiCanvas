@@ -1,6 +1,6 @@
 import '../test-sandbox.mjs'
 import assert from 'node:assert/strict'
-import { spawn } from 'node:child_process'
+import { spawnElectron } from '../electron-launch.mjs'
 import { access, mkdir, mkdtemp, readFile, writeFile, readdir, rm } from 'node:fs/promises'
 import { constants } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -49,7 +49,7 @@ export async function runFlattenSmoke({ port = Number(process.env.HICANVAS_FLATT
     controller.signal.throwIfAborted()
     const code = await new Promise((yes, no) => {
       controller.signal.throwIfAborted()
-      child = spawn(executable, [join(root, 'tools/renderer-preview/electron.mjs'), '--host-resolver-rules=MAP *.localhost 127.0.0.1, MAP localhost 127.0.0.1', manifest], { cwd: root, env: { ...process.env, ELECTRON_RUN_AS_NODE: undefined }, stdio: 'inherit' })
+      child = spawnElectron(executable, [join(root, 'tools/renderer-preview/electron.mjs'), '--host-resolver-rules=MAP *.localhost 127.0.0.1, MAP localhost 127.0.0.1', manifest], { cwd: root })
       closed = new Promise(resolve => child.once('close', resolve))
       const timer = setTimeout(() => { child.kill('SIGKILL'); no(new Error('扁平化原生检查超过240秒。')) }, 240000)
       child.once('error', error => { clearTimeout(timer); no(error) }); child.once('close', value => { clearTimeout(timer); yes(value) })

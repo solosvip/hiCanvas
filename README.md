@@ -268,6 +268,8 @@ npm run renderer:check
 npm run renderer:smoke
 ```
 
+启动 Electron 一律用 `tools/electron-launch.mjs`：它让系统不恢复上次的窗口，崩溃或被强制结束之后再启动不弹框、不卡住。绕过它的脚本由 `npm run check` 报红。
+
 原生专项的共用入口由 `tools/renderer-preview/native-suites.mjs` 登记，`native-suite-runner.mjs` 统一执行；原有 check 命令及结果格式保持。新增普通专项时，在登记模块导入它的检查函数并加一项，例如 `suite('exampleOnly', 'example', 'gallery=example&edgeScrolling=0', [sample('example', exampleSmoke)])`，不再给 `electron.mjs` 加分支。普通登记项的 `prepare` 在导航前执行；shapeLinks 的 `open` 复用原准备函数，在首个窗口前安装守卫，再交回窗口及准备结果；`samples` 数组声明结果分组，对象里的字段依次求值，每个完整 sample 完成后立即保留；`report` 声明原有附加字段，camera 保持不带 runtime，focus/slides/laser 保留 sourceHash。slides 的剪贴板准备和 calls 核对、视频的两阶段媒体检查及手柄的相机布局检查也由登记项表达。
 
 表中同时保留专用入口的优先级位置；embeds、images、selection 与四种 content 协议继续走原分支。多个 manifest 标志同时启用时仍按原顺序选择，selectionSemantics 优先于 keyboard；`shapeLinksOnly` 在 embeds 前执行，保留原 pid/fingerprint 报告前缀及 native 守卫核对。runner 不负责退出应用，失败交回原入口保存已有阶段和失败截图。永久回归在 `tools/native-suites.test.mjs`，随 `npm test` 执行；迁移前后对照是 `.scratch/native-registry/` 内的一次性材料，差异字段和结论写进交付报告，不新增长期工具或替代完整 `npm run renderer:smoke`。

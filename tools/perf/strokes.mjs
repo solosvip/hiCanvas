@@ -9,6 +9,7 @@ import os from 'node:os'
 import {benchmarkViewport,parseOptions,measurementPlan,isolatedDirectories,makeDirectories,repositoryRoot,scratchPath,directoryVariables} from './config.mjs'
 import {prepareFixture} from './prepare.mjs'
 import {strokeSummary,assertStrokeBudget,isFormalStrokeRun} from './strokes-report.mjs'
+import {electronArgs} from '../electron-launch.mjs'
 import {runStrokeProcess} from './strokes-process.mjs'
 
 if(process.argv.includes('--help')){
@@ -77,7 +78,7 @@ try{
   await writeFile(join(outputDir,'environment.json'),JSON.stringify(metadata,null,2))
   const logs=[]
   try{
-    await runStrokeProcess({command:executable,args:[fileURLToPath(new URL('./strokes-electron.mjs',import.meta.url)),manifestPath],env:{...process.env,ELECTRON_RUN_AS_NODE:undefined},signal:cancellation.signal,timeoutMs:(cases.length+retests.length)*90000,onStdout:bytes=>{logs.push(bytes);process.stdout.write(bytes)},onStderr:bytes=>{logs.push(bytes);process.stderr.write(bytes)}})
+    await runStrokeProcess({command:executable,args:electronArgs([fileURLToPath(new URL('./strokes-electron.mjs',import.meta.url)),manifestPath]),env:{...process.env,ELECTRON_RUN_AS_NODE:undefined},signal:cancellation.signal,timeoutMs:(cases.length+retests.length)*90000,onStdout:bytes=>{logs.push(bytes);process.stdout.write(bytes)},onStderr:bytes=>{logs.push(bytes);process.stderr.write(bytes)}})
   }finally{await writeFile(join(outputDir,'electron.log'),Buffer.concat(logs))}
   const measured=JSON.parse(await readFile(resultPath,'utf8')),summary=strokeSummary(measured.samples,options)
   const report={metadata:{...metadata,finishedAt:new Date().toISOString(),loadAfter:os.loadavg()},...measured,...summary}

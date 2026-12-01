@@ -1,6 +1,6 @@
 import '../test-sandbox.mjs'
 import assert from 'node:assert/strict'
-import { spawn } from 'node:child_process'
+import { spawnElectron } from '../electron-launch.mjs'
 import { access, mkdir, mkdtemp, readFile, writeFile, rm } from 'node:fs/promises'
 import { constants } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -38,7 +38,7 @@ async function run() {
     if (interrupted) throw new Error('Slides 原生检查已中断。')
     const manifest = join(run, 'manifest.json')
     const code = await launchSlidesBrowser({ manifest, data: JSON.stringify({ url: preview.url, profile: join(run, 'profile'), output, result, slidesOnly: true, sourceHash }), signal: cancellation.signal, launch: () => new Promise((resolve, reject) => {
-      child = spawn(executable, [join(root, 'tools/renderer-preview/electron.mjs'), manifest], { cwd: root, detached: true, env: { ...process.env, ELECTRON_RUN_AS_NODE: undefined }, stdio: 'inherit' })
+      child = spawnElectron(executable, [join(root, 'tools/renderer-preview/electron.mjs'), manifest], { cwd: root, detached: true })
       closed = new Promise(resolve => child.once('close', resolve))
       let timeout = false
       const timer = setTimeout(() => { timeout = true; kill() }, 180000)
