@@ -192,6 +192,8 @@ export function createCanvasInteraction({ session, camera, pageId, toolIds = ['s
   // The point of a connection or a note the pointer is at, if there are any.
   context.pointAt = input => { const { camera, overlays } = read(), item = overlays.find(o => ['connection', 'note'].includes(o.kind)); return item ? hoveredPoint(item.handles, input, camera, metrics) : null }
   context.crop = cropTool
+  // Pressed with Command on a point, and dragged: that point's press brushes instead.
+  context.brushFrom = (press, input) => { tool.brush(press); tool.dispatch(input) }
   videoInput = createVideoInteraction({ ...context, prepare: prepareText }); context.video = videoInput
   imageAlt = createImageAlt({ ...context, prepare: prepareText })
   bookmarks = createBookmarkEditing({ ...context, boardId, prepare: prepareText }, bookmarkMetadata)

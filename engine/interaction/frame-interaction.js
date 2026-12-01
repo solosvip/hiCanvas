@@ -4,6 +4,7 @@ import { CanvasEditError } from '../errors.js'
 import { connectionCoordinates } from './connection-coordinates.js'
 import { MAX_REPLAYS } from '../runtime/index.js'
 import { isSlidesContainer } from '../slides-layout.js'
+import { holdsCommand } from './modifiers.js'
 
 const empty = () => ({ added: {}, updated: {}, removed: {} })
 const commandsFor = diff => [
@@ -116,7 +117,8 @@ export function frameFitCommand(index, ids, handle) {
 
 // Capture direct unlocked children only. A nested frame compensates as a whole;
 // locked children follow the frame, matching the isolated native observation.
-export function captureFrameResize({ index, selection, snapModifier }, ids) {
+export function captureFrameResize(context, ids) {
+  const { index, selection } = context
   const frames = selection.capture(ids).filter(record => record.type === 'frame')
   const children = frames.flatMap(frame => selection.children(frame.id).filter(record => !record.isLocked))
   const original = new Map(children.map(record => [record.id, record]))
@@ -129,14 +131,14 @@ export function captureFrameResize({ index, selection, snapModifier }, ids) {
   let expected = new Map(children.map(record => [record.id, JSON.stringify(record)])), compensated = false, touched = false
   return {
     restore(input) {
-      const crop = Boolean(input[snapModifier === 'meta' ? 'metaKey' : 'ctrlKey'])
+      const crop = holdsCommand(input, context)
       touched = crop || compensated
       if (!crop && !compensated) return []
       if (membership() !== members || [...expected].some(([id, value]) => JSON.stringify(index.getRecord(id)) !== value)) throw new CanvasEditError('画框内容已被其他操作更改，本次裁框已取消。', 'conflict')
       return children.map(record => ({ type: 'put', record: original.get(record.id) }))
     },
     compensate(input) {
-      const crop = Boolean(input[snapModifier === 'meta' ? 'metaKey' : 'ctrlKey'])
+      const crop = holdsCommand(input, context)
       const commands = crop ? children.map(record => {
         const parent = connectionCoordinates(index, record.parentId)
         const rotation = selection.lineage(record.parentId).reduce((sum, r) => sum + r.rotation, 0)

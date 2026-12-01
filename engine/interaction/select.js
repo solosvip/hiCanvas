@@ -1,11 +1,12 @@
 import { screenToCanvas } from '../../renderer/geometry.js'
 import { CanvasEditError } from '../errors.js'
-import { createScribble } from './scribble.js'
+import { createBrush } from './brush.js'
 import { createHandleGesture } from './handle-gesture.js'
 import { hitSelectionHandle, inSelectionBox, selectionHandleCursor } from './selection-handles.js'
 import { connectionCoordinates } from './connection-coordinates.js'
 import { isTouch } from './point-handles.js'
 import { matchesCanvasShortcut } from './shortcuts.js'
+import { holdsCommand } from './modifiers.js'
 import { createFrameDrag } from './frame-interaction.js'
 
 // Screen CSS pixels, independent of zoom. 2026-11-25 对照运行中的旧版逐帧观察。
@@ -28,9 +29,11 @@ const threshold = 4
 // would be, also one in a group, edits those, judged by where it is pressed and with
 // whatever keys are held but Ctrl; dragged, that object moves. Over what is written
 // the cursor is that of text.
+// With Command (J22-J28) the press selects nothing: a click adds or takes away as
+// with Shift, and a drag selects by a box, from handles and points as well, from a
+// handle at once. What is held as the press begins decides between box and moving.
 // Dragging an arrow by its words moves them along it, selected or not, in a group
 // or not; on purpose also when the first move is already past them.
-const boxBetween = (a, b) => ({ x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(a.x - b.x), h: Math.abs(a.y - b.y) })
 
 export function createSelectionTool(context) {
   const { session, index, targets, pick, handleMetrics, read, change, report } = context
@@ -43,7 +46,7 @@ export function createSelectionTool(context) {
     const previous = gesture; gesture = null
     if (session.state.get().isGestureActive && !session.state.get().isSubmitting) session.cancelGesture()
     if (previous.cloned) previous.restoreDuplicate()
-    change({ mode: 'idle', marquee: null, scribble: null, needsFrame: false, ...(previous.cloned && { selectedIds: previous.selectedIds }), ...(['marquee', 'scribble'].includes(previous.kind) && { selectedIds: previous.before, focusedGroupId: previous.picked.focusedGroupId }) })
+    change({ mode: 'idle', marquee: null, scribble: null, needsFrame: false, selectedIds: previous.base })
   }
   function captureRecords(starts) {
     const expected = new Map()
@@ -54,20 +57,24 @@ export function createSelectionTool(context) {
     if (gesture || handles.active || session.state.get().isSubmitting || ![0, 2].includes(input.button)) return
     const state = read(), start = screenToCanvas(input.point, state.camera), overlay = state.overlays.find(o => o.kind === 'selection')
     if (input.button === 2) return menu(start, state, overlay)
+    const command = holdsCommand(input, context)
     const handle = !input.afterText && hitSelectionHandle(overlay, start, state.camera.z, handleMetrics, isTouch(input))
+    if (handle && command && !cropsFrame(handle, state)) { brush(input); return move(input) }
     if (handle) return handles.begin(input, handle, { ...overlay.bounds, rotation: overlay.rotation })
     const found = pick.at(start, state), { object } = found
     const words = input.afterText && !input.ctrlKey && context.textEditing.canBegin(object) && pick.words(object, start)
     const picked = words ? { id: object, object, focusedGroupId: targets.scopeFor(object, object) } : found, hit = picked.id, before = words ? [] : state.selectedIds
     const inside = hit ? null : pick.selected(start, state), boxed = inBox(start, state, overlay)
     const held = hit ? isWithin(hit, before) || before.length > 1 && boxed : boxed
+    const brushes = command && !words, chosen = Boolean(hit) && !held && !brushes
     session.beginGesture()
     const label = hit && index.getRecord(picked.object).type === 'arrow' && pick.words(picked.object, start) ? picked.object : null
-    gesture = { picked, words, label, press: input, lastInput: input, alt: input.altKey, kind: 'pointing', pointerId: input.pointerId, startScreen: input.point, start, before, hit, inside, moves: Boolean(hit) || held, additive: input.shiftKey }
+    gesture = { picked, words, label, chosen, press: input, lastInput: input, kind: 'pointing', pointerId: input.pointerId, startScreen: input.point, start, before, scope: brushes ? state.focusedGroupId : picked.focusedGroupId, hit, inside, moves: brushes ? held && !hit && !inside : Boolean(hit) || held }
     let selectedIds = before
-    if (!held && hit) selectedIds = input.shiftKey ? [...before, hit] : [hit]
-    if (!held && !hit && !input.shiftKey) selectedIds = []
-    change({ mode: 'pointing', focusedGroupId: held ? state.focusedGroupId : picked.focusedGroupId, selectedIds, hoveredId: input.pointerType === 'touch' ? null : before.includes(hit) ? picked.object : hit, lastError: null })
+    if (chosen) selectedIds = input.shiftKey ? [...before, hit] : [hit]
+    if (!held && !hit && !input.shiftKey && !brushes) selectedIds = []
+    gesture.base = selectedIds
+    change({ mode: 'pointing', focusedGroupId: held ? state.focusedGroupId : gesture.scope, selectedIds, hoveredId: input.pointerType === 'touch' ? null : before.includes(hit) ? picked.object : hit, lastError: null })
     // Keep local origins for ordinary drags and page origins across containers.
     const selected = new Set(selectedIds)
     gesture.starts = selectedIds.filter(id => {
@@ -76,7 +83,6 @@ export function createSelectionTool(context) {
     }).map(id => { const r = index.getRecord(id); return { id, parentId: r.parentId, x: r.x, y: r.y, bounds: index.getBounds(id), page: connectionCoordinates(index, id).page({ x: 0, y: 0 }) } })
     gesture.frames = createFrameDrag(context, gesture.starts)
     gesture.expected = captureRecords(gesture.starts)
-    gesture.selectedIds = [...selectedIds]
     gesture.restoreDuplicate = context.duplicates.checkpoint()
   }
   const isWithin = (id, ids) => targets.lineage(id).some(record => ids.includes(record.id))
@@ -87,14 +93,24 @@ export function createSelectionTool(context) {
     const { id, focusedGroupId } = pick.menu(point, state)
     if (!id || !state.selectedIds.includes(id)) change({ selectedIds: id ? [id] : [], focusedGroupId: id ? focusedGroupId : targets.pageId, lastError: null })
   }
-  // Where a click ends that did not become a drag.
-  function clicked({ start, before, picked: pressed, inside, moves, additive }) {
+  // With Command only the empty place in the box of several objects or of a group is
+  // dragged; frames are the one thing it reaches a handle of, to crop them (#135).
+  const cropsFrame = (handle, { selectedIds: [id, other] }) => !other && handle.kind === 'resize' && index.getRecord(id).type === 'frame'
+  function brush(press) {
+    const { selectedIds, focusedGroupId, camera } = read()
+    session.beginGesture()
+    gesture = { kind: 'brush', pointerId: press.pointerId, start: screenToCanvas(press.point, camera), base: selectedIds, scope: focusedGroupId }
+  }
+  // Where a click ends that did not become a drag: what counts are the keys held when
+  // it is released, unless the press has selected already.
+  function clicked({ start, before, chosen, press, picked: pressed, inside }, input) {
+    const additive = chosen ? press.shiftKey : input.shiftKey || holdsCommand(input, context)
     const picked = pressed.id ? pressed : pick.label(start, read()), id = picked.id || inside
     if (picked.id && before.includes(picked.id) && index.getRecord(picked.id).type === 'group') {
       const others = additive ? before.filter(other => other !== picked.id) : []
       return { selectedIds: [...others, targets.target(picked.object, picked.id)], focusedGroupId: others.length ? read().focusedGroupId : picked.id }
     }
-    const focusedGroupId = picked.id ? picked.focusedGroupId : id || additive && moves ? read().focusedGroupId : targets.pageId
+    const focusedGroupId = picked.id ? picked.focusedGroupId : id || additive ? read().focusedGroupId : targets.pageId
     if (!additive) return { selectedIds: id ? [id] : [], focusedGroupId }
     if (!id) return { focusedGroupId }
     return { selectedIds: before.includes(id) ? before.filter(other => other !== id) : [...before.filter(other => !isWithin(id, [other]) && !isWithin(other, [id])), id], focusedGroupId }
@@ -114,23 +130,17 @@ export function createSelectionTool(context) {
     }
     if (input.pointerId !== gesture.pointerId) return
     if (gesture.kind === 'pointing' && Math.hypot(input.point.x - gesture.startScreen.x, input.point.y - gesture.startScreen.y) <= threshold) return
-    if (gesture.label) {
+    if (gesture.label && !holdsCommand(input, context)) {
       const { label, press } = gesture
       gesture = null; session.cancelGesture()
       return context.connections.dragLabel(press, label, input)
     }
+    if (gesture.label) Object.assign(gesture, { label: null, moves: false, base: [...new Set([...gesture.base, gesture.label])] })
     if (!gesture.moves) {
       gesture.lastInput = input
-      let ids, marquee = null, scribble = null
-      if (gesture.alt) {
-        gesture.kind = 'scribble'
-        gesture.stroke ||= createScribble(targets, gesture.picked.focusedGroupId, gesture.start, input.time)
-        const result = gesture.stroke.move(point, input.time); ids = result.ids; scribble = result.overlay
-      } else {
-        gesture.kind = 'marquee'; marquee = boxBetween(gesture.start, point)
-        ids = targets.query(marquee, gesture.picked.focusedGroupId, state.isWrapMode !== input.ctrlKey)
-      }
-      change({ mode: gesture.kind, marquee, scribble, selectedIds: [...new Set([...(gesture.additive ? gesture.before : []), ...ids])] }); return
+      gesture.kind = 'brush'
+      gesture.brush ||= createBrush(context, gesture)
+      return change(gesture.brush.move(input, point))
     }
     // A refresh before the first preview has no runtime diff to conflict with.
     // Verify only captured targets/ancestors before using their old start poses;
@@ -156,17 +166,17 @@ export function createSelectionTool(context) {
     })
     if (input.altKey && !gesture.copy) {
       gesture.frames.reset()
-      const preview = gesture.frames.preview([{ type: 'duplicate_shapes', ids: gesture.selectedIds, offset: delta }])
+      const preview = gesture.frames.preview([{ type: 'duplicate_shapes', ids: gesture.base, offset: delta }])
       const idMap = preview.results.at(-1).idMap
       gesture.copy = { idMap, starts: gesture.starts.map(start => ({ ...start, id: idMap[start.id] })) }
       gesture.cloned = true
-      change({ selectedIds: gesture.selectedIds.map(id => idMap[id]) })
+      change({ selectedIds: gesture.base.map(id => idMap[id]) })
     } else if (!input.altKey && gesture.copy) {
       gesture.frames.reset()
       gesture.frames.preview(updates(gesture.starts, delta))
       gesture.copy = null
       gesture.restoreDuplicate()
-      change({ selectedIds: gesture.selectedIds })
+      change({ selectedIds: gesture.base })
     } else {
       const commands = updates(gesture.copy?.starts || gesture.starts, delta)
       if (commands.length) gesture.frames.preview(commands)
@@ -185,21 +195,21 @@ export function createSelectionTool(context) {
     gesture = null
     context.snapping.clear()
     const click = previous.kind === 'pointing', { before } = previous
-    change({ mode: 'idle', marquee: null, scribble: null, needsFrame: false, ...(click && clicked(previous)) })
+    change({ mode: 'idle', marquee: null, scribble: null, needsFrame: false, ...(click && clicked(previous, input)) })
     const followed = click && context.textLinks.open(input)
     if (previous.kind === 'dragging' && session.state.get().isGestureActive) return previous.frames.commit(previous.copy?.starts || previous.starts).then(reply => {
-      if (previous.copy) context.duplicates.remember(previous.selectedIds, previous.copy.idMap, previous.delta)
+      if (previous.copy) context.duplicates.remember(previous.base, previous.copy.idMap, previous.delta)
       return reply
-    }).catch(error => { if (previous.cloned) { previous.restoreDuplicate(); change({ selectedIds: previous.selectedIds }) }; report(error); throw error })
+    }).catch(error => { if (previous.cloned) { previous.restoreDuplicate(); change({ selectedIds: previous.base }) }; report(error); throw error })
     if (session.state.get().isGestureActive) session.cancelGesture()
-    if (click && input.clickCount === 2) return context.doubleClick.at(input)
+    if (click && input.clickCount === 2 && !holdsCommand(input, context)) return context.doubleClick.at(input)
     const { selectedIds: [id], camera } = read()
     if (!click || followed) return
     if (previous.words) return context.textEditing.begin(id, false, input.point)
     if (input.shiftKey || input.ctrlKey || input.metaKey) return
     if (before.length === 1 && before[0] === id && pick.words(id, screenToCanvas(input.point, camera))) return context.textEditing.begin(id, false, input.point)
   }
-  return { cancel, get handlePressed() { return Boolean(handles.active) }, hoverAt, refreshSnapping() { if(handles.active)handles.refreshSnapping();else if(gesture?.kind==='dragging')move(gesture.lastInput) }, get needsFrame() { return Boolean(gesture?.stroke?.needsFrame) }, frame(time) { if (gesture?.stroke) { const scribble = gesture.stroke.age(time); change({ scribble, needsFrame: gesture.stroke.needsFrame }) } }, dispatch(input) {
+  return { cancel, brush, get handlePressed() { return Boolean(handles.active) }, hoverAt, refreshSnapping() { if(handles.active)handles.refreshSnapping();else if(gesture?.kind==='dragging')move(gesture.lastInput) }, get needsFrame() { return Boolean(gesture?.brush?.needsFrame) }, frame(time) { const scribble = gesture?.brush?.frame(time); if (scribble) change({ scribble }) }, dispatch(input) {
     if (handles.active) return handles.dispatch(input)
     if (gesture?.lastInput && matchesCanvasShortcut('selection-modifiers', input)) return move({ ...gesture.lastInput, ...input, type: 'pointer_move', point: gesture.lastInput.point, pointerId: gesture.pointerId })
     if (input.type === 'pointer_down') return down(input)
