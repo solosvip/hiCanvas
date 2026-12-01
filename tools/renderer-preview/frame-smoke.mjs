@@ -53,7 +53,7 @@ export async function frameSmoke(target, output) {
   for (const kind of ['crop', 'crop-rotated']) for (const [handle, [hx, hy]] of Object.entries(handles)) {
     before = await load(kind)
     const f = at(before, 'f'), a = world(before, 'a'), locked = at(before, 'b')
-    await click(point(f, 320, 220))
+    await click(point(f, 320, 260))
     await until(async () => (await state()).selectedIds[0] === 'shape:f')
     const from = point(f, hx * f.props.w, hy * f.props.h)
     const to = point(f, hx * f.props.w + (hx === .5 ? 0 : 44), hy * f.props.h + (hy === .5 ? 0 : 32))
@@ -74,7 +74,7 @@ export async function frameSmoke(target, output) {
   }
   for (const enabled of [false, true]) for (const grid of [false, true]) {
     before = await load('crop', `${enabled ? '&snapping=1' : ''}${grid ? '&grid=1' : ''}`)
-    await click({ x: 540, y: 400 }); await pointer('mouseDown', { x: 220, y: 310 }); await pointer('mouseMove', { x: 247, y: 310 })
+    await click({ x: 540, y: 440 }); await pointer('mouseDown', { x: 220, y: 310 }); await pointer('mouseMove', { x: 247, y: 310 })
     s = await state(); check(close(at(s, 'f').x, enabled ? 253 : grid ? 250 : 247), '普通对象/网格优先级错误')
     await keyEvent('keyDown', 'Meta', ['meta']); s = await state()
     check(close(at(s, 'f').x, enabled ? 247 : 253) && samePoint(world(s, 'a'), world(before, 'a')), '吸附翻转/网格绕过与裁框没有同时生效')
@@ -84,7 +84,7 @@ export async function frameSmoke(target, output) {
   }
   for (const [handle, x, y, expected] of [['left', 220, 310, { x: 280, y: 180, w: 300, h: 260 }], ['bottom_right', 580, 440, { x: 220, y: 180, w: 420, h: 300 }]]) {
     before = await load('crop')
-    await click({ x: 540, y: 400 }); await click({ x, y })
+    await click({ x: 540, y: 440 }); await click({ x, y })
     await pointer('mouseDown', { x, y }); await pointer('mouseMove', { x: x + 60, y: y + 40 }); await pointer('mouseUp', { x: x + 60, y: y + 40 })
     await until(async () => !(await state()).submitting)
     s = await state()
@@ -96,7 +96,7 @@ export async function frameSmoke(target, output) {
   for (const kind of ['fit', 'fit-rotated']) for (const [handle, [hx, hy]] of Object.entries(handles)) {
     before = await load(kind)
     const f = at(before, 'f'), a = world(before, 'a'), b = world(before, 'b')
-    await click(point(f, 330, 240)); await until(async () => (await state()).selectedIds[0] === 'shape:f')
+    await click(point(f, 330, 260)); await until(async () => (await state()).selectedIds[0] === 'shape:f')
     const p = point(f, hx * f.props.w, hy * f.props.h)
     await click(p); await click(p)
     await until(async () => !(await state()).submitting && (await state()).revision !== before.revision)

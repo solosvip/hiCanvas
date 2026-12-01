@@ -8,7 +8,7 @@ const layoutKeys = ['size', 'scale', 'autoSize', 'w', 'font', 'richText', 'textA
 export const plainText = node => richTextRuns(node).text
 export const LINE_HEIGHT = 1.35
 // Chromium stacks lines in whole 1/64 px, so that is where they are painted.
-const stackedHeight = size => Math.floor(size * LINE_HEIGHT * 64) / 64
+export const stackedHeight = size => Math.floor(size * LINE_HEIGHT * 64) / 64
 // Legacy lists are indented by 2.25 digits plus the digits of the item count. A
 // digit is 0.68em wide in the hand-drawn font and 0.6em in the others.
 export const listDigit = font => font === 'draw' ? 0.68 : 0.6

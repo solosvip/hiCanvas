@@ -160,6 +160,6 @@ for (const count of [1, 2]) test(`${count}端绑定箭头随目标缩放后，�
   assert.ok(index.getUpdateStats().updatedIds.includes(subject))
   // The exact-bound straight body joins (300,250)/(0,100) to (1000,460).
   const point = count === 2 ? { x: 500, y: 280 } : { x: 650, y: 355 }
-  assert.equal(index.hitTest(point), subject)
-  if (count === 1) assert.notEqual(index.hitTest({ x: 475, y: 320 }), subject)
+  assert.equal((index.hitsAtPoint(point)[0] || null), subject)
+  if (count === 1) assert.notEqual((index.hitsAtPoint({ x: 475, y: 320 })[0] || null), subject)
 })

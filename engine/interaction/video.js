@@ -2,7 +2,7 @@ import { screenToCanvas } from '../../renderer/geometry.js'
 
 // Native controls report transient playback. Neither progress nor interaction
 // ownership belongs to document records, history, or the transport.
-export function createVideoInteraction({ session, index, targets, read, change, prepare }) {
+export function createVideoInteraction({ session, index, targets, pick, read, change, prepare }) {
   const assetPlayback = new Map()
   const finish = () => { if (read().interactingVideoId) change({ interactingVideoId: null }) }
   function begin(id) {
@@ -54,7 +54,7 @@ export function createVideoInteraction({ session, index, targets, read, change, 
       if (!read().interactingVideoId) return false
       if (input.type === 'key_down' && input.key === 'Escape' && !input.isComposing) { finish(); return true }
       if (input.type === 'pointer_down') {
-        const hit = index.hitsAtPoint(screenToCanvas(input.point, read().camera), 0, { geoInterior: true })[0]
+        const [hit] = pick.within(screenToCanvas(input.point, read().camera))
         if (hit !== read().interactingVideoId) finish()
       }
       return false
@@ -62,9 +62,7 @@ export function createVideoInteraction({ session, index, targets, read, change, 
     handle(input) {
       const state = read()
       if (state.textEditing || state.toolId !== 'select' || state.mode !== 'pointing' || input.type !== 'pointer_up' || input.button !== 0 || input.clickCount !== 2) return false
-      const raw = index.hitsAtPoint(screenToCanvas(input.point, state.camera), 4 / state.camera.z, { geoInterior: true }).find(targets.isSelectable)
-      const id = raw && targets.target(raw, targets.scopeFor(raw, state.focusedGroupId))
-      return begin(id)
+      return begin(pick.target(screenToCanvas(input.point, state.camera)))
     },
   }
 }

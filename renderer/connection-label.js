@@ -2,6 +2,10 @@ import { layoutText, placeLines } from './text.js'
 import { connectionWidth } from './connection-metrics.js'
 import { richTextRuns } from './text-runs.js'
 
+// The box of an arrow's label is this much larger all round than its lines: it
+// is what gets outlined (shape-outline.js) and what a pointer is on.
+export const connectionLabelPadding = 4.25
+
 // Same deterministic shaping as standalone text; no per-glyph ASCII estimates.
 export function connectionLabel(props, path) {
   const { text, runs, blocks } = richTextRuns(props.richText)

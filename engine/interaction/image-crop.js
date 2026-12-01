@@ -7,7 +7,7 @@ import { pointInFrame } from './selection-frame.js'
 import { resizedImageCrop } from './crop-resize.js'
 
 export function createImageCrop(context) {
-  const { session, selection, targets, read, change, report, handleMetrics } = context
+  const { session, selection, targets, pick, read, change, report, handleMetrics } = context
   let gesture = null
   const current = () => session.store.get(read().croppingId)
   function describe(state) {
@@ -123,7 +123,7 @@ export function createImageCrop(context) {
             return { handled: true, result: Promise.resolve(up(input)).then(() => handle && !temporary && this.action({ type: 'reset' })) }
           }
         } else if (read().mode === 'pointing') {
-          const id = targets.hitTest(point, 0, read().focusedGroupId)
+          const id = pick.target(point)
           if (session.store.get(id)?.type === 'image') return { handled: false, after: () => {
             // The selection tool must first finish/cancel its click gesture.
             if (!session.state.get().isGestureActive && !session.state.get().isSubmitting && read().mode === 'idle' && read().selectedIds.length === 1 && read().selectedIds[0] === id) begin(id)

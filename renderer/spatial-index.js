@@ -107,14 +107,18 @@ export function createSpatialIndex(initial, pageId) {
     }
     return left.length - right.length
   }
+  // Topmost first. Frames have a reach of their own: their titles stand above them.
+  function near(point, reach = 0, frameReach = reach) {
+    const around = r => ({ x: point.x - r, y: point.y - r, w: r * 2, h: r * 2 }), ids = new Set(candidates(around(reach)))
+    if (frameReach > reach) for (const id of candidates(around(frameReach))) if (records[id].type === 'frame') ids.add(id)
+    return [...ids].sort(paintOrder).reverse()
+  }
   function hitsAtPoint(point, tolerance = 0, { geoInterior = false, includeTransparent = false } = {}) {
-    const ids = candidates({ x: point.x - tolerance, y: point.y - tolerance, w: tolerance * 2, h: tolerance * 2 }).sort(paintOrder).reverse()
-    return ids.filter(id => {
+    return near(point, tolerance).filter(id => {
       const record = records[id], shape = geoInterior && record.type === 'geo' ? { ...record, props: { ...record.props, fill: 'solid' } } : record
       return visible(id, includeTransparent) && visiblePoint(id, point) && pointInShape(shape, pageToShapePoint(snapshot, id, point), tolerance, connections)
     })
   }
-  function hitTest(point, tolerance = 0) { return hitsAtPoint(point, tolerance)[0] || null }
   function query(box, { ordered = false, includeTransparent = false } = {}) {
     const area = boxPolygon(box)
     const result = candidates(box).filter(id => visible(id, includeTransparent) && clipPolygon(entries.get(id).polygon, area).length > 0)
@@ -154,11 +158,12 @@ export function createSpatialIndex(initial, pageId) {
   }
   for (const record of initial) { records[record.id] = record; link(record, true) }
   for (const record of initial) if (record.typeName === 'shape') reindex(record.id)
-  return Object.freeze({ applyChanges, hitTest, hitsAtPoint, query, getBounds: id => { const box = getBounds(id); return box && { ...box } }, getRecord: id => records[id],
+  return Object.freeze({ applyChanges, near, hitsAtPoint, query, getBounds: id => { const box = getBounds(id); return box && { ...box } }, getLocalBounds: id => getShapeBounds(records[id], connections), getRecord: id => records[id],
     // Cached with the clipped polygon, so snapping can reject hidden anchors
     // without querying every anchor or recomputing frame clipping per pointer.
     getVisibleBounds: id => { const box = visible(id) && entries.get(id)?.visibleBounds; return box ? { ...box } : null },
     isPointVisible: (id, point) => visible(id) && visiblePoint(id, point),
+    toLocal: (id, point) => pageToShapePoint(snapshot, id, point),
     // Read-only diagnostics count refreshed entries, excluding initial build.
     getUpdateStats: () => Object.freeze({ updatedIds: Object.freeze([...lastUpdatedIds]), removedIds: Object.freeze([...lastRemovedIds]), totalUpdates }),
     // Convert a page displacement to the selected record's parent coordinates.

@@ -3,7 +3,9 @@ import { noteLayout } from './note-layout.js'
 import { textLayout } from './text.js'
 import { getGeoContour, getGeoSize } from './geo-contours.js'
 import { getConnectionGeometry } from './connection-geometry.js'
-import { getStrokeGeometry, pointInStroke } from './stroke-geometry.js'
+import { getStrokeGeometry, measureStroke, pointInStroke } from './stroke-geometry.js'
+import { pointOnGeoText } from './geo-label.js'
+import { measureBox, pathDistance, pointInPolygon } from './shape-hit.js'
 
 const stored = shape => ({ w: shape.props.w || 0, h: shape.props.h || 0 })
 // One registration per supported type. Text shares deterministic line geometry;
@@ -11,25 +13,33 @@ const stored = shape => ({ w: shape.props.w || 0, h: shape.props.h || 0 })
 const box = ({ w, h }) => ({ outline: [{ x: 0, y: 0 }, { x: w, y: 0 }, { x: w, y: h }, { x: 0, y: h }], decorations: [], ellipse: null })
 const textSize = shape => { const { w, h } = textLayout(shape.props); return { w, h } }
 const noteSize = shape => { const { w, h } = noteLayout(shape.props); return { w, h } }
+// Reports the body, the line around it and the label separately: distance is to
+// the line a pointer's reach counts from, ink whether the point is on the drawn
+// one, filled whether the inside belongs to the body. A frame's does not.
+const boxType = (size, filled = true) => ({ bounds: size, contour: shape => box(size(shape)),
+  measure: (shape, point) => ({ ...measureBox(point, size(shape)), filled, ink: false, label: false }),
+  hit: (shape, point) => measureBox(point, size(shape)).inside })
 const connection = {
   bounds: (shape, context) => getConnectionGeometry(shape, context).bounds,
   contour: (shape, context) => getConnectionGeometry(shape, context).contour,
   hit: (shape, point, tolerance, context) => getConnectionGeometry(shape, context).hit(point, tolerance),
+  measure: (shape, point, context) => getConnectionGeometry(shape, context).measure(point),
 }
+const stroke = { hit: pointInStroke, measure: measureStroke, bounds: shape => getStrokeGeometry(shape)?.bounds, contour: getStrokeGeometry }
 const geometryByType = Object.freeze({
-  geo: { hit: legacyHit, bounds: shape => getGeoSize(shape.props), contour: shape => getGeoContour(shape.props) },
-  note: { hit: legacyHit, bounds: noteSize, contour: shape => box(noteSize(shape)) },
-  text: { hit: legacyHit, bounds: textSize, contour: shape => box(textSize(shape)) },
-  image: { hit: legacyHit, bounds: stored, contour: shape => box(stored(shape)) },
-  video: { hit: legacyHit, bounds: stored, contour: shape => box(stored(shape)) },
-  frame: { hit: legacyHit, bounds: stored, contour: shape => box(stored(shape)) },
-  draw: { hit: pointInStroke, bounds: shape => getStrokeGeometry(shape)?.bounds, contour: getStrokeGeometry },
-  highlight: { hit: pointInStroke, bounds: shape => getStrokeGeometry(shape)?.bounds, contour: getStrokeGeometry },
-  group: { hit: legacyHit, bounds: () => null, contour: () => null },
+  geo: { hit: hitGeo, measure: measureGeo, bounds: shape => getGeoSize(shape.props), contour: shape => getGeoContour(shape.props) },
+  note: boxType(noteSize),
+  text: boxType(textSize),
+  image: boxType(stored),
+  video: boxType(stored),
+  frame: boxType(stored, false),
+  draw: stroke,
+  highlight: stroke,
+  group: { hit: () => false, measure: () => null, bounds: () => null, contour: () => null },
   line: connection,
   arrow: connection,
-  embed: { hit: legacyHit, bounds: stored, contour: shape => box(stored(shape)) },
-  bookmark: { hit: legacyHit, bounds: stored, contour: shape => box(stored(shape)) },
+  embed: boxType(stored),
+  bookmark: boxType(stored),
 })
 
 export function getShapeBounds(shape, context) {
@@ -45,30 +55,20 @@ export function hitTestShape(shape, point, tolerance = 0, context) {
   return geometryByType[shape.type]?.hit(shape, point, tolerance, context) || false
 }
 
-function legacyHit(shape, point, tolerance = 0) {
-  const bounds = getShapeBounds(shape)
-  if (!bounds) return false
-  const { w, h } = bounds
-  if (w <= 0 || h <= 0) return false
-  const contour = getShapeContour(shape)
-  if (!contour) return false
-  const margin = shape.type === 'geo' ? Math.max(strokeWidth(shape.props) / 2, tolerance) : 0
-  const edgeHit = (points, closed) => points.some((end, i) => (i || closed) && segmentDistance(point, points[(i + points.length - 1) % points.length], end) <= margin)
-  return ((shape.type !== 'geo' || shape.props.fill !== 'none') && pointInPolygon(point, contour.outline))
-    || edgeHit(contour.outline, true) || contour.decorations.some(line => edgeHit(line, false))
+// null for what cannot be pointed at itself: a group, an object without a size.
+export function getShapeHit(shape, point, context) {
+  return geometryByType[shape.type]?.measure(shape, point, context) || null
 }
 
-function segmentDistance(point, a, b) {
-  const dx = b.x - a.x, dy = b.y - a.y, length = dx * dx + dy * dy
-  const t = length ? Math.max(0, Math.min(1, ((point.x - a.x) * dx + (point.y - a.y) * dy) / length)) : 0
-  return Math.hypot(point.x - a.x - t * dx, point.y - a.y - t * dy)
+function measureGeo(shape, point) {
+  const { props } = shape, contour = getGeoContour(props)
+  if (!contour) return null
+  const { outline, decorations } = contour, filled = props.fill !== 'none'
+  const distance = Math.min(pathDistance(point, outline, true), ...decorations.map(line => pathDistance(point, line)))
+  return { distance, inside: pointInPolygon(point, outline), filled, ink: distance <= strokeWidth(props) / 2, get label() { return pointOnGeoText(props, point) } }
 }
 
-function pointInPolygon(point, points) {
-  let inside = false
-  for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
-    const a = points[i], b = points[j]
-    if ((a.y > point.y) !== (b.y > point.y) && point.x < (b.x - a.x) * (point.y - a.y) / (b.y - a.y) + a.x) inside = !inside
-  }
-  return inside
+function hitGeo(shape, point, tolerance = 0) {
+  const hit = measureGeo(shape, point)
+  return Boolean(hit) && (hit.filled && hit.inside || hit.distance <= Math.max(strokeWidth(shape.props) / 2, tolerance))
 }

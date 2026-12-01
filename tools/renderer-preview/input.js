@@ -43,7 +43,7 @@ export function attachPreviewInput(host, interaction, { onError = () => {} } = {
   const pointer = type => event => {
     if (event.target?.closest?.('[data-canvas-input-owner="text-editing"], [data-canvas-input-owner="text-tools"], [data-canvas-input-owner="video"], [data-canvas-input-owner="embed"]')) { if (type === 'pointer_move') leave(event); return }
     if (type === 'pointer_down') {
-      if (![0, 1].includes(event.button) || event.pointerType !== 'touch' && captured.size && !captured.has(event.pointerId)) return
+      if (![0, 1, 2].includes(event.button) || event.pointerType !== 'touch' && captured.size && !captured.has(event.pointerId)) return
       host.focus?.({ preventScroll: true }); host.setPointerCapture?.(event.pointerId); captured.add(event.pointerId)
     }
     let inputType = type

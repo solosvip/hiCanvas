@@ -19,7 +19,8 @@ export { prepareTextLayout, measureText, getTextLayoutStats } from './text-measu
 export { textLayout, layoutText } from './text.js'
 export { getShapeTextLayout } from './text-editing-layout.js'
 export { getTextLinkAt } from './text-link-hit.js'
-export { getShapeBounds, getShapeContour } from './bounds.js'
+export { getShapeBounds, getShapeContour, getShapeHit } from './bounds.js'
+export { pointOnGeoLabel } from './geo-label.js'
 export { getConnectionGeometry } from './connection-geometry.js'
 export { getConnectionTargetBounds } from './connection-binding.js'
 export { createConnectionContext, getBoundArrowIds } from './connection-records.js'
@@ -45,35 +46,8 @@ function toLocal(point, shape) {
   return { x: dx * c + dy * s, y: -dx * s + dy * c }
 }
 
-function inBox(point, w, h, margin = 0) {
-  return point.x >= -margin && point.y >= -margin && point.x <= w + margin && point.y <= h + margin
-}
-
 export function pointInShape(shape, point, tolerance = 0, context) {
   return hitTestShape(shape, point, tolerance, context)
-}
-
-// point is relative to the mounted viewport, in CSS pixels. No DOM, Store,
-// React or editor dependency; the input snapshot is never modified.
-export function hitTestCanvas(snapshot, point, camera, pageId) {
-  const view = checkedCamera(camera)
-  const records = Object.values(snapshot.store || {})
-  const context = createConnectionContext(records)
-  const page = pageId || records.find(r => r.typeName === 'page')?.id
-  const children = orderedChildren(records), visited = new Set()
-  const visit = (parentId, parentPoint) => {
-    for (const shape of [...(children.get(parentId) || [])].reverse()) {
-      if (visited.has(shape.id) || shape.opacity === 0) continue
-      visited.add(shape.id)
-      const local = toLocal(parentPoint, shape), bounds = getShapeBounds(shape, context)
-      if (shape.type === 'frame' && !inBox(local, bounds.w, bounds.h)) continue
-      const child = visit(shape.id, local)
-      if (child) return child
-      if (pointInShape(shape, local, 4 / view.z, context)) return shape.id
-    }
-    return null
-  }
-  return visit(page, screenToCanvas(point, view))
 }
 
 function ancestors(snapshot, shapeId) {

@@ -3,7 +3,8 @@ import './renderer-test-fonts.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { GeoShapeGeoStyle } from '@tldraw/tlschema'
-import { getShapeContour, getShapeBounds, pointInShape, hitTestCanvas } from '../renderer/geometry.js'
+import { getShapeContour, getShapeBounds, pointInShape } from '../renderer/geometry.js'
+import { topAt } from './top-at.mjs'
 
 const shape = (geo, props = {}, extra = {}) => ({ id: 'shape:test', typeName: 'shape', type: 'geo', parentId: 'page:one', index: 'a1', x: 0, y: 0, rotation: 0, opacity: 1, props: { geo, w: 200, h: 120, growY: 0, scale: 1, size: 'm', fill: 'solid', dash: 'solid', ...props }, ...extra })
 
@@ -44,7 +45,7 @@ test('凹形缺口不按外框误命中，层级查询穿透缺口找到下面�
     assert.equal(pointInShape(record, point), false, geo)
     const bottom = shape('rectangle', {}, { id: 'shape:bottom', index: 'a0' })
     const snapshot = { store: { 'page:one': { id: 'page:one', typeName: 'page' }, [record.id]: record, [bottom.id]: bottom } }
-    assert.equal(hitTestCanvas(snapshot, point), bottom.id, geo)
+    assert.equal(topAt(snapshot, point), bottom.id, geo)
   }
 })
 

@@ -14,7 +14,7 @@ const commandsFor = diff => [
 
 // Pointer policy uses the existing ordered spatial index, never a board scan.
 // One pointer target serves the whole selection; only intersecting roots enter.
-export function createFrameDrag({ session, index, targets }, starts) {
+export function createFrameDrag({ session, index, targets, pick }, starts) {
   let changes = empty()
   const expected = new Map()
   function descendants(id) {
@@ -51,7 +51,7 @@ export function createFrameDrag({ session, index, targets }, starts) {
   }
   function contain(starts, point) {
     const moving = new Set(starts.map(start => start.id))
-    const target = index.hitsAtPoint(point).find(id => index.getRecord(id)?.type === 'frame' && targets.isSelectable(id) && !targets.lineage(id).some(record => moving.has(record.id)))
+    const target = pick.frameAt(point, id => !targets.lineage(id).some(record => moving.has(record.id)))
     const intersections = target ? new Set(starts.filter(start => { const bounds = index.getBounds(start.id); return bounds && index.query(bounds).includes(target) }).map(start => start.id)) : new Set()
     const groups = new Map()
     for (const start of starts) {

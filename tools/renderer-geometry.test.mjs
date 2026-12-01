@@ -2,7 +2,8 @@ import './test-sandbox.mjs'
 import './renderer-test-fonts.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { canvasToScreen, screenToCanvas, hitTestCanvas, getShapeBounds, getShapePageBounds, shapeToPagePoint, pageToShapePoint, pointInShape } from '../renderer/geometry.js'
+import { canvasToScreen, screenToCanvas, getShapeBounds, getShapePageBounds, shapeToPagePoint, pageToShapePoint, pointInShape } from '../renderer/geometry.js'
+import { topAt } from './top-at.mjs'
 
 test('相机平移缩放下屏幕坐标与画布坐标可往返，拒绝无效缩放', () => {
   const camera = { x: 10, y: -20, z: 2 }
@@ -13,7 +14,7 @@ test('相机平移缩放下屏幕坐标与画布坐标可往返，拒绝无效�
 
 const shape = (id, props = {}, extra = {}) => ({ id, typeName: 'shape', type: 'geo', parentId: 'page:one', index: 'a1', x: 0, y: 0, rotation: 0, opacity: 1, props: { w: 100, h: 80, geo: 'rectangle', fill: 'solid', ...props }, ...extra })
 const snapshot = (...shapes) => ({ store: Object.fromEntries([{ id: 'page:one', typeName: 'page' }, ...shapes].map(r => [r.id, r])) })
-const pick = (data, x, y, camera) => hitTestCanvas(data, { x, y }, camera)
+const pick = (data, x, y, camera) => topAt(data, { x, y }, camera)
 
 test('几何查询按父子层级和二进制 index 顺序找顶层；无填充矩形内部可穿透', () => {
   const bottom = shape('shape:bottom', {}, { index: 'aA' })
@@ -47,7 +48,7 @@ test('隐藏、其他页面及不支持的形状不拦截；坏父子环不会�
   assert.equal(pick(snapshot(bottom, shape('shape:hidden', {}, { index: 'a2', opacity: 0 })), 50, 40), bottom.id)
   assert.equal(pick(snapshot(bottom, shape('shape:other', {}, { parentId: 'page:other', index: 'a2' })), 50, 40), bottom.id)
   assert.equal(pick(snapshot(bottom, shape('shape:unsupported', { geo: 'unsupported-geo' }, { index: 'a2' })), 50, 40), bottom.id)
-  assert.equal(pick(snapshot(shape('shape:cycle', {}, { parentId: 'shape:cycle' })), 50, 40), null)
+  assert.throws(() => pick(snapshot(shape('shape:cycle', {}, { parentId: 'shape:cycle' })), 50, 40), /形状父子关系存在环/)
 })
 
 test('各类型独立计算外框，嵌套旋转的世界外框和局部坐标可供无界面的编辑命令复用', () => {

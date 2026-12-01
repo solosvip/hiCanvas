@@ -1,6 +1,7 @@
 import { decodeStrokePoints } from './stroke-points.js'
 import { sampleSegments, strokeOutline, strokeOutlines } from './stroke-outline.js'
 import { INK_WIDTHS, strokeRadii } from './stroke-metrics.js'
+import { pathDistance } from './shape-hit.js'
 
 const mix = (a, b, t) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, z: a.z + (b.z - a.z) * t })
 const distance = (a, b) => Math.hypot(b.x - a.x, b.y - a.y)
@@ -100,12 +101,10 @@ function buildStrokeGeometry(shape) {
   return { outline, outlines, decorations: [], ellipse: null, fill, center, closed, bounds: { x: bounds.x, y: bounds.y, w: bounds.right - bounds.x, h: bounds.bottom - bounds.y } }
 }
 
-function inPolygon(points, point, tolerance) {
+function inPolygon(points, point) {
   let winding = 0
   for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
-    const a = points[j], b = points[i], dx = b.x - a.x, dy = b.y - a.y
-    const length = dx * dx + dy * dy, t = length ? Math.max(0, Math.min(1, ((point.x - a.x) * dx + (point.y - a.y) * dy) / length)) : 0
-    if (Math.hypot(point.x - a.x - t * dx, point.y - a.y - t * dy) <= tolerance) return true
+    const a = points[j], b = points[i]
     const cross = (b.x - a.x) * (point.y - a.y) - (point.x - a.x) * (b.y - a.y)
     if (a.y <= point.y && b.y > point.y && cross > 0) winding++
     if (a.y > point.y && b.y <= point.y && cross < 0) winding--
@@ -115,5 +114,15 @@ function inPolygon(points, point, tolerance) {
 
 export function pointInStroke(shape, point, tolerance = 0) {
   const geometry = getStrokeGeometry(shape)
-  return !!geometry && (inPolygon(geometry.fill, point, tolerance) || geometry.outlines.some(points => inPolygon(points, point, tolerance)))
+  return !!geometry && [geometry.fill, ...geometry.outlines].some(points => points.length > 0 && (inPolygon(points, point) || pathDistance(point, points, true) <= tolerance))
+}
+
+// A pen line is reached from the line down its middle, however thick; a marker
+// from its edge.
+export function measureStroke(shape, point) {
+  const geometry = getStrokeGeometry(shape)
+  if (!geometry) return null
+  const { center, closed, fill, outlines } = geometry, ink = outlines.some(points => inPolygon(points, point))
+  const distance = shape.type === 'highlight' ? Math.min(...outlines.map(points => pathDistance(point, points, true))) : pathDistance(point, center)
+  return { distance, inside: closed && inPolygon(center, point), closed, filled: fill.length > 0, ink, label: false }
 }

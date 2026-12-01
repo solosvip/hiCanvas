@@ -3,7 +3,8 @@ import './renderer-test-fonts.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createConnectionGallery } from './renderer-preview/arrow-gallery.js'
-import { getConnectionGeometry, createConnectionContext, getBoundArrowIds, hitTestCanvas, getShapePageBounds, pointInShape, shapeToPagePoint, pageToShapePoint } from '../renderer/geometry.js'
+import { getConnectionGeometry, createConnectionContext, getBoundArrowIds, getShapePageBounds, pointInShape, shapeToPagePoint, pageToShapePoint } from '../renderer/geometry.js'
+import { topAt } from './top-at.mjs'
 
 const close = (a, b, tolerance = .05) => assert.ok(Math.abs(a - b) <= tolerance, `${a} != ${b}`)
 const geometry = (mode, id) => { const { snapshot } = createConnectionGallery(mode); return getConnectionGeometry(snapshot.store[id], snapshot) }
@@ -13,6 +14,8 @@ test('线条按 index 顺序连线，曲线穿过顶点，线身命中不填满�
   const g = getConnectionGeometry(record)
   assert.equal(g.hit({ x: 50, y: 50 }), true)
   assert.equal(g.hit({ x: 110, y: 0 }), false)
+  const thick = getConnectionGeometry({ ...record, props: { ...record.props, size: 'xl', dash: 'solid', spline: 'line', points: { a: { id: 'a', index: 'a1', x: 0, y: 0 }, b: { id: 'b', index: 'a2', x: 100, y: 0 } } } })
+  assert.equal(thick.hit({ x: 50, y: thick.width / 2 - .1 }), true, '线身按画出来的粗细'); assert.equal(thick.hit({ x: 50, y: thick.width / 2 + .1 }), false)
   const curve = geometry('lines', 'shape:line-1-1')
   assert.ok(curve.path.d.includes('C'))
   assert.equal(curve.hit({ x: 100, y: 100 }), true)
@@ -132,7 +135,7 @@ test('统一登记入口按上下文查询绑定线身和标签，外框含负�
   const { snapshot, viewState } = createConnectionGallery('bindings'), arrow = snapshot.store['shape:bound-0']
   snapshot.store['shape:target-0'].x = 900
   const point = { x: arrow.x + 650, y: arrow.y }
-  assert.equal(hitTestCanvas(snapshot, point, { x: 0, y: 0, z: 1 }, viewState.currentPageId), arrow.id)
+  assert.equal(topAt(snapshot, point, { x: 0, y: 0, z: 1 }, viewState.currentPageId), arrow.id)
   assert.equal(pointInShape(arrow, { x: 650, y: 0 }, 0, snapshot), true)
   const box = getShapePageBounds(snapshot, arrow.id)
   assert.ok(box.x + box.w > 880)

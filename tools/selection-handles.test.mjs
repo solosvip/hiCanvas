@@ -100,7 +100,7 @@ test('混选含图片时整份选择等比，组展开缩放，框缩边界保�
   ])
   try {
     const before = shape(f)
-    await f.click(450, 300)
+    await f.click(450, 200)
     f.pointer('down', 500, 360); f.pointer('move', 550, 400); await f.pointer('up', 550, 400)
     assert.deepEqual(shape(f), before)
     closeTo(f.session.store.get('shape:f').props.w, 250)

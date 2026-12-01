@@ -9,7 +9,7 @@ import { canvasOwnsFocus } from './keyboard-input.js'
 
 // Dialog drafts are session state. Only submit crosses the command boundary;
 // opening, choosing a provider, typing, back and cancellation never write Store.
-export function createEmbedEditing({ session, pageId, index, targets, read, change, report, prepare, bookmarks }) {
+export function createEmbedEditing({ session, pageId, index, targets, pick, read, change, report, prepare, bookmarks }) {
   let basis = null, pending = null, disposed = false, interactionBasis = null, press = null
   const external = id => {
     const shape = session.store.get(id)
@@ -143,9 +143,7 @@ export function createEmbedEditing({ session, pageId, index, targets, read, chan
       // A coalesced final position can cross select's drag threshold without
       // a move event. Let select process that release as an ordinary drag.
       if (released && released.id === input.pointerId && Math.hypot(input.point.x - released.point.x, input.point.y - released.point.y) <= 4 && state.toolId === 'select' && state.mode === 'pointing' && input.type === 'pointer_up' && input.button === 0 && input.clickCount === 2 && !input.isComposing && input.keyCode !== 229) {
-        const raw = index.hitsAtPoint(screenToCanvas(input.point, state.camera), 4 / state.camera.z, { geoInterior: true }).find(targets.isSelectable)
-        const id = raw && targets.target(raw, targets.scopeFor(raw, state.focusedGroupId))
-        if (interact(id, true)) return true
+        if (interact(pick.target(screenToCanvas(input.point, state.camera)), true)) return true
       }
       if (!matchesCanvasShortcut('embed-open', input) || blocked() || read().embedEditing) return false
       api.action({ type: 'open' }); return true

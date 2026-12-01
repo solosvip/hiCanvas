@@ -3,6 +3,7 @@ import { mountCanvasRenderer } from '../../renderer/index.js'
 import { getShapeBounds, getTextLayoutStats, measureText } from '../../renderer/geometry.js'
 import { createNoteGallery, noteProps } from './note-fixtures.js'
 import { toRichText } from '@tldraw/tlschema'
+import { topAt } from '../top-at.mjs'
 
 const settle = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
 const check = (condition, message) => { if (!condition) throw new Error(message) }
@@ -77,7 +78,7 @@ export async function runNoteProbe() {
       check(node('shape:note-layout-1') === neighbor && neighbor.innerHTML === neighborMarkup, '相邻便签被改动')
       check(near(body(first.id).getBoundingClientRect().height, 388.25), '十二行便签没有即时增高')
       // y=220 is below the original 200px note, before the next gallery row.
-      check(view.hitTest({ x: 100, y: 220 }) === first.id, '增长的便签下半部无法点中')
+      check(topAt(raw.getStoreSnapshot(), { x: 100, y: 220 }, view.getCamera()) === first.id, '增长的便签下半部无法点中')
       check(getComputedStyle(node(first.id).querySelector('[data-note-line]')).color === 'rgb(224, 49, 49)', '标签颜色没有更新')
       reads.clear(); changes.clear()
       const beforeCamera = getTextLayoutStats()

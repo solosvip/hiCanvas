@@ -2,6 +2,7 @@ import { getShapeBounds } from './bounds.js'
 import { getGeoContour } from './geo-contours.js'
 import { getHandDrawnContour } from './hand-drawn.js'
 import { getStrokeGeometry } from './stroke-geometry.js'
+import { connectionLabelPadding } from './connection-label.js'
 
 // The line a selected or hovered object gets, in its own coordinates. Nothing
 // here measures a shape again: every point comes from the geometry it is drawn
@@ -20,7 +21,7 @@ import { getStrokeGeometry } from './stroke-geometry.js'
 // One deliberate difference. Legacy circles a single dot, but the size of that
 // circle differs from object to object (two m dots: 5.75 and 6.1 across; two m
 // highlights: 23.6 and 28.25). It is the edge of the dot here.
-const labelPadding = 4.25, cornerSteps = 8
+const cornerSteps = 8
 
 const box = ({ w, h }) => [{ x: 0, y: 0 }, { x: w, y: 0 }, { x: w, y: h }, { x: 0, y: h }]
 const closed = points => ({ points, closed: true }), open = points => ({ points, closed: false })
@@ -72,7 +73,7 @@ function outside(points, regions) {
 }
 
 function labelBox(shape, { label, width }) {
-  const padding = labelPadding * (shape.props.scale || 1), b = label.bounds
+  const padding = connectionLabelPadding * (shape.props.scale || 1), b = label.bounds
   return roundedBox({ x: b.x - padding, y: b.y - padding, w: b.w + padding * 2, h: b.h + padding * 2 }, width)
 }
 

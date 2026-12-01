@@ -34,7 +34,7 @@ export async function runScaleRenderProbe() {
       if (record.type === 'video') check(node.querySelector('[data-video-state="missing"]') && !node.querySelector('video'), '视频缺资源时应显示占位')
       else check(node.childElementCount === 0, `${record.type} 没有绘制器却被画出了图形`)
       check(index.query({ x: record.x + 20, y: 20, w: 1, h: 1 }).includes(record.id), `${record.type} 无法按范围查询`)
-      check(view.hitTest({ x: record.x + 20, y: 20 }) === record.id, `${record.type} 空白外框无法点选`)
+      check(index.hitsAtPoint({ x: record.x + 20, y: 20 })[0] === record.id, `${record.type} 空白外框无法点选`)
     }
     check(host.querySelector('[data-shape-id="shape:geo-probe"] [data-geo-outline]'), 'geo 绘制分派丢失')
     return { videoPlaceholder: true, geometryOnlyBodyEmpty: true, storedGeometryQueryable: true, blankBoundsSelectable: true, geoStillDraws: true }

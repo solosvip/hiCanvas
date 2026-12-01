@@ -72,7 +72,7 @@ test('涂抹不按几何外框误选空心形状，不穿过旋转画框的裁�
     f.pointer('down', 490, 110, { altKey: true }); f.pointer('move', 590, 110, { altKey: true })
     assert.equal(f.state().mode, 'scribble'); assert.deepEqual(f.selected(), ['shape:frame'])
     await f.pointer('up', 590, 110, { altKey: true })
-    await brush(f, [870, 140], [880, 160], { altKey: true }); assert.deepEqual(f.selected(), ['shape:arrow'])
+    await brush(f, [870, 130], [880, 160], { altKey: true }); assert.deepEqual(f.selected(), ['shape:arrow'])
     assert.equal(f.commits.length, 0); assert.deepEqual(f.current(), f.initial)
   } finally { f.close() }
 })

@@ -138,7 +138,7 @@ export async function outlinesSmoke(target, output) {
     await reset(); await move(905, 230); equal((await state()).hoveredId, 'shape:tilt', '转过的对象'); near([await ink(700, 100, 1120, 400)], [2 * (160 + 100) * 1.5], '转过的轮廓', 4)
     await camera(.5, .5, 1); await move(201, 171); near(await across(200, 120, 0, 1, 6), [0, 0, 64, 255, 64, 0], '半个像素处不取整', 2)
     for (const z of [.05, .1, .25, .5, 1, 2, 4, 8]) {
-      await camera(400 / z - 120, 300 / z - 120, z); await move(Math.round(400 + 60 * z), Math.round(300 + 50 * z)); equal((await state()).hoveredId, 'shape:rect', `缩放 ${z} 悬停`)
+      await camera(400 / z - 120, 300 / z - 120, z); await move(395, 297); equal((await state()).hoveredId, 'shape:rect', `缩放 ${z} 悬停`)
       const x = Math.min(1200, Math.round(400 + 80 * z)), line = await across(x, 300, 0, 1, 8); near([line[3], line[4]], [LINE, LINE], `缩放 ${z} 线宽`); results.zooms.push([z, line.slice(2, 6)])
     }
 

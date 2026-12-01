@@ -8,6 +8,7 @@ import { createConnectionGallery } from './arrow-gallery.js'
 import { createStrokeGallery, addStrokeLoad } from './stroke-fixtures.js'
 import { createNoteGallery } from './note-fixtures.js'
 import { createSelectionGallery } from './selection-fixture.js'
+import { createPickFixture } from './pick-fixture.js'
 import { createFrameTitleFixture } from './frame-title-fixture.js'
 import { createCreationFixture } from './creation-fixture.js'
 import { createTextEditingFixture, createTextFormatFixture } from './text-editing-fixture.js'
@@ -123,6 +124,7 @@ try {
   else if (gallery === 'text-format') metadata = createTextFormatFixture(params.get('commands'))
   else if (['text-editing', 'text-formatted'].includes(gallery)) metadata = createTextEditingFixture(gallery === 'text-formatted')
   else if (gallery === 'selection-semantics') metadata = createSelectionGallery()
+  else if (gallery === 'pick') metadata = createPickFixture()
   else if (['frame-performance', 'frame-performance-plain'].includes(gallery)) metadata = createFrameTitleFixture(await (await fetch('/__renderer_fixture?count=5000')).json(), gallery === 'frame-performance')
   else if (['arrows', 'routes', 'lines', 'bindings', 'bound-elbows'].includes(gallery)) metadata = createConnectionGallery(gallery)
   else if (gallery === 'images') metadata = createImageGallery()

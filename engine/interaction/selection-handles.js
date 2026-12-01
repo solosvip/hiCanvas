@@ -39,6 +39,12 @@ export function hitSelectionHandle(overlay, point, zoom, metrics = selectionHand
   return null
 }
 
+export function inSelectionBox(overlay, point) {
+  if (!overlay) return false
+  const { x, y } = pointInFrame({ ...overlay.bounds, rotation: overlay.rotation }, point), { w, h } = overlay.bounds
+  return x >= 0 && y >= 0 && x <= w && y <= h
+}
+
 export function selectionHandleCursor(handle, rotation) {
   if (!handle) return null
   if (handle.kind === 'rotate') return 'crosshair'

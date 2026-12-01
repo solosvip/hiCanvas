@@ -89,7 +89,7 @@ export async function slidesSmoke(target, output) {
   check(!record(after, 'b') && record(after, 'c').x === 284, '键盘删除未补位')
   await cycle(before, after); samples.push({ case: 'delete-middle', oneUndo: true })
   before = await state()
-  await click(500, 300); await key('d', [mod]); after = await saved(before)
+  await click(500, 350); await key('d', [mod]); after = await saved(before)
   const clone = after.selectedIds[0], clonePages = after.slidesRecords.filter(r => r.parentId === clone)
   check(clone !== 'shape:d' && clonePages.length === 3, '整套Mod+D副本缺页')
   check(clonePages.find(r => r.meta.cowartAiSlidesParentShapeId)?.meta.cowartAiSlidesParentShapeId === clone, '整套复制hint仍指原框')
@@ -97,7 +97,7 @@ export async function slidesSmoke(target, output) {
   await cycle(before, after); samples.push({ case: 'whole-Mod-D', sourcePages: 3, copiedPages: 3 })
   // ClipboardEvent is private, untrusted input. No OS clipboard is involved.
   const event = (type, formats = {}) => evaluate(`(()=>{const data=new DataTransfer();for(const [type,text] of Object.entries(${JSON.stringify(formats)}))data.setData(type,text);const e=new ClipboardEvent(${JSON.stringify(type)},{clipboardData:data,bubbles:true,cancelable:true});document.dispatchEvent(e);return {trusted:e.isTrusted,prevented:e.defaultPrevented}})()`)
-  before = await state(); await click(500, 300)
+  before = await state(); await click(400, 350)
   check(!(await event('copy')).trusted, '复制事件不应是系统剪贴板事件')
   const copied = await until(s => s.privateClipboard.writes > 0 && !s.clipboardBusy)
   check((await event('paste', copied.privateClipboard.formats)).prevented, '私有粘贴未经过正式处理器')
@@ -120,8 +120,8 @@ export async function slidesSmoke(target, output) {
   samples.push({ case: 'locked-refusal', reason: after.lastError.code })
   for (const kind of ['rotated', 'group']) {
     before = await load(kind)
-    // Pick the container's clear bottom area, away from page handles.
-    await click(kind === 'group' ? 480 : 450, 300)
+    // A frame is picked by its edge: the bottom one, away from page handles.
+    await (kind === 'group' ? click(418, 401) : click(376, 406))
     await key('Right'); after = await saved(before)
     check(record(after, 'd').rotation === record(before, 'd').rotation, '平移改变容器旋转')
     check(record(after, 'a').parentId === 'shape:d', '组/旋转操作拆开了页树')

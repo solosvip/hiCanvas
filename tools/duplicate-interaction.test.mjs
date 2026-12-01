@@ -136,7 +136,7 @@ test('TL-B09 组与画框只复制一次全部后代，原件不动，整次撤�
       { type: 'put', record: { id: 'binding:inside', typeName: 'binding', type: 'arrow', fromId: 'shape:arrow', toId: 'shape:b', props: { terminal: 'end', normalizedAnchor: { x: .5, y: .5 }, isExact: true, isPrecise: true, snap: 'none' }, meta: {} } },
     ])
     try {
-      await f.select(type === 'frame' ? 390 : 130, type === 'frame' ? 350 : 230)
+      await f.select(type === 'frame' ? 399 : 130, type === 'frame' ? 350 : 230)
       assert.deepEqual(f.selected(), ['shape:container'])
       const start = type === 'frame' ? [390, 350] : [130, 230]
       f.pointer('down', ...start, { altKey: true }); f.pointer('move', start[0] + 70, start[1] + 40, { altKey: true })

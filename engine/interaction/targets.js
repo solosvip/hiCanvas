@@ -48,12 +48,6 @@ export function createSelectionTargets(index, pageId, initial = []) {
     const selected = new Set(ids)
     return ids.filter(id => !lineage(id).slice(1).some(r => selected.has(r.id)))
   }
-  function hit(point, tolerance, scope = pageId) {
-    const id = index.hitsAtPoint(point, tolerance).find(isSelectable)
-    if (!id) return { id: null, focusedGroupId: validScope(scope) }
-    const focusedGroupId = scopeFor(id, validScope(scope))
-    return { id: target(id, focusedGroupId), focusedGroupId }
-  }
   function query(box, scope = pageId, wrap = false) {
     const ids = [...new Set(index.query(box).filter(id => isSelectable(id) && inside(id, scope)).map(id => target(id, scope)))]
     // 2026-11-26 native legacy brush: a frame itself requires full enclosure;
@@ -92,6 +86,5 @@ export function createSelectionTargets(index, pageId, initial = []) {
     // Connection index bounds describe the center path. Expand the coarse query
     // by the incrementally cached widest half-stroke, then test exact geometry.
     candidates: (box, scope) => index.query({ x: box.x - padding, y: box.y - padding, w: box.w + padding * 2, h: box.h + padding * 2 }).filter(id => isSelectable(id) && inside(id, scope)),
-    hit, hitTest: (point, tolerance, scope) => hit(point, tolerance, scope).id,
   }
 }
