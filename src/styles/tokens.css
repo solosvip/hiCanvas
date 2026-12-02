@@ -132,6 +132,7 @@
   --spacing-overlay-point-radius-small: 3px;
   --spacing-overlay-point-hit: 24px;
   --spacing-overlay-halo-radius: 12px;
+  --spacing-overlay-halo-radius-small: 8px;
   --spacing-overlay-halo-radius-touch: 20px;
   --spacing-overlay-touch-hit: 44px;
   --spacing-overlay-touch-rotate-offset: 15.75px;

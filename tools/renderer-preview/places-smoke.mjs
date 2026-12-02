@@ -24,10 +24,13 @@ export async function placesSmoke(target, output) {
       await open([B, C], { kind }); await to([300, 420]); await to([430, 230]); equal(await end(), centre, `${kind} 快着到`); await to([432, 232]); equal(await end(), centre, `${kind} 再动`)
       await delay(420); await flush(); equal(await end(), 'b 0.16,0.2 precise none', `${kind} 停到时候，不用再动`); await to([440, 240]); equal(await end(), 'b 0.2,0.25 precise none', `${kind} 跟着走`)
       await to([720, 230]); equal(await end(), 'c 0.5,0.5 center', `${kind} 快着到另一个`); await to([300, 420]); equal(await end(), '-', `${kind} 离开`); await to([430, 230]); equal(await end(), centre, `${kind} 快着回来`); await done([430, 230])
-      await open([B, beside], { kind }); await to([380, 250]); await slowly(382, 398, 250); await delay(60); await slowly(400, 406, 250); equal(await end(), 'b 0.03,0.3125 precise none', `${kind} 慢着到`); await to([596, 250]); await delay(80); await slowly(597, 607, 250); equal(await end(), 'c 0.07,0.5 precise none', `${kind} 慢着到旁边那个`); await done([607, 250])
-      // The middle, with Alt, and beside another end of its own.
-      await open([B], { kind }); await to([300, 420]); await to([430, 230]); await delay(420); for (const [x, y, expected] of [[515, 280, 'b 0.5,0.5 precise center'], [516, 280, 'b 0.58,0.5 precise none'], [500, 265, 'b 0.5,0.5 precise center'], [500, 264, 'b 0.5,0.4 precise none'], [489, 291, 'b 0.5,0.5 precise center'], [488, 292, 'b 0.44,0.575 precise none']]) { await to([x, y]); equal(await end(), expected, `${kind} 正中间 ${x},${y}`) }
-      await done([488, 292])
+      await open([B, beside], { kind }); await to([380, 250]); await slowly(382, 398, 250); await delay(60); await slowly(400, 406, 250); equal(await end(), kind === 'elbow' ? 'b 0,0.3125 precise edge' : 'b 0.03,0.3125 precise none', `${kind} 慢着到`); await to([596, 250]); await delay(80); await slowly(597, 607, 250); equal(await end(), kind === 'elbow' ? 'c 0,0.5 precise edge-point' : 'c 0.07,0.5 precise none', `${kind} 慢着到旁边那个`); await done([607, 250])
+      // The middle, with Alt, and beside another end of its own; an elbow's middle
+      // reaches further (elbow-smoke.mjs).
+      if (kind === 'arc') {
+        await open([B], { kind }); await to([300, 420]); await to([430, 230]); await delay(420); for (const [x, y, expected] of [[515, 280, 'b 0.5,0.5 precise center'], [516, 280, 'b 0.58,0.5 precise none'], [500, 265, 'b 0.5,0.5 precise center'], [500, 264, 'b 0.5,0.4 precise none'], [489, 291, 'b 0.5,0.5 precise center'], [488, 292, 'b 0.44,0.575 precise none']]) { await to([x, y]); equal(await end(), expected, `${kind} 正中间 ${x},${y}`) }
+        await done([488, 292])
+      }
       await open([B], { kind }); await to([300, 420]); await to([502, 282], 1); equal(await end(), 'b 0.51,0.5125 precise exact none', `${kind} Option`); await done([502, 282])
     }
     await open([line]); await to([300, 420]); await to([482, 276]); equal(await end(), 'b 0.5125,0 precise edge', '线条'); await done([482, 276])

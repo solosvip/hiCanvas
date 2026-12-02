@@ -54,6 +54,8 @@ export function createOutlinesFixture(name = 'board') {
     picture('20', at(20) + 200, 360, 200, 160, { index: 'a0W', rotation: Math.PI })
     solid('21a', at(21), 200, { w: 60, h: 60 }); solid('21b', at(21) + 140, 300, { w: 60, h: 60 })
     commands.push({ type: 'group_shapes', ids: ['shape:21a', 'shape:21b'], groupId: 'shape:21' })
+  } else if (name === 'elbow') {
+    solid('B', 400, 200, { w: 200, h: 160 }); shape('X', 'arrow', 200, 620, { kind: 'elbow', dash: 'solid', start: { x: 0, y: 0 }, end: { x: 40, y: 0 } })
   } else if (name === 'anchors') {
     // One arrow to a hollow square, aimed at a spot of it or at all of it.
     anchors.forEach(([x, precise, from = [200, 300], by = [100, 0]], k) => {

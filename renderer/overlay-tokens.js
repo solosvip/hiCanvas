@@ -3,7 +3,7 @@
 const colors = { color: 'selection', handleFill: 'handle-fill', pointFill: 'point-fill', halo: 'halo', anchor: 'anchor' }
 const lengths = {
   stroke: 'outline-stroke', dash: 'outline-dash', period: 'outline-period', hint: 'hint-stroke',
-  corner: 'corner-size', point: 'point-radius', pointSmall: 'point-radius-small', haloRadius: 'halo-radius', haloTouch: 'halo-radius-touch',
+  corner: 'corner-size', point: 'point-radius', pointSmall: 'point-radius-small', haloRadius: 'halo-radius', haloSmall: 'halo-radius-small', haloTouch: 'halo-radius-touch',
   rotateOffset: 'touch-rotate-offset', rotateRadius: 'touch-rotate-radius', barWidth: 'touch-bar-width', barLength: 'touch-bar-length',
   anchorStroke: 'anchor-stroke', anchorInset: 'anchor-inset', anchorCross: 'anchor-cross', anchorRing: 'anchor-ring',
 }

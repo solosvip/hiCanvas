@@ -20,7 +20,7 @@ const contracts = [
   ['videosOnly', 'videos', 'gallery=videos&edgeScrolling=0', [['videos'], ['mediaCleanup']]],
   ['snappingOnly', 'snapping', 'gallery=snapping&snapping=1&edgeScrolling=0', [['snapping']]],
   ['notesOnly', 'note-editing', 'gallery=note-editing&edgeScrolling=0', [['notes']]],
-  ['connectionsOnly', 'connection-editing', 'gallery=connection-editing&edgeScrolling=0', [['connections'], ['targets'], ['places']]],
+  ['connectionsOnly', 'connection-editing', 'gallery=connection-editing&edgeScrolling=0', [['connections'], ['targets'], ['places'], ['elbow']]],
   ['textEditingOnly', 'text-editing', 'gallery=text-editing&edgeScrolling=0', [['textEditing'], ['richText']]],
   ['textFormatOnly', 'text-format', 'gallery=text-format&edgeScrolling=0', [['textFormat']]],
   ['typingOnly', 'typing', 'gallery=text-format&edgeScrolling=0', [['reclick'], ['typingPress']]],

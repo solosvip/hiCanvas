@@ -81,7 +81,7 @@ export function createCanvasInteraction({ session, camera, pageId, toolIds = ['s
   const index = createSpatialIndex(initial, activePage), targets = createSelectionTargets(index, activePage, initial)
   const duplicates = createDuplicateMemory(index)
   const content = createCameraContent(initial, index, activePage), selection = createSelectionFrame(initial, index), chromes = createSelectionChrome({ index, selection }), hints = createHints({ index, targets, selection })
-  const state = atom('canvas interaction', Object.freeze({ toolId: toolIds[0], focusedGroupId: activePage, isWrapMode: false, isPenMode: false, selectedIds: Object.freeze([]), selectionRotation: null, hoveredId: null, bindingTargetId: null, dropFrameId: null, isCoarsePointer: false, handleCursor: null, marquee: null, scribble: null, textEditing: null, interactingVideoId: null, interactingEmbedId: null, videoPlayback: Object.freeze({}), camera: Object.freeze(checkedCamera(camera)), mode: 'idle', viewport: checkedViewport(viewport), contentOffscreen: false, edgeScrolling: Boolean(edgeScrolling), needsFrame: false, temporaryTool: null, inputContext: checkedInputContext(inputContext), shortcutsEnabled: Boolean(shortcutsEnabled), overlays: Object.freeze([]), lastError: null, lastNotice: null }))
+  const state = atom('canvas interaction', Object.freeze({ toolId: toolIds[0], focusedGroupId: activePage, isWrapMode: false, isPenMode: false, selectedIds: Object.freeze([]), selectionRotation: null, hoveredId: null, bindingTargetId: null, bindingPlaces: null, dropFrameId: null, isCoarsePointer: false, handleCursor: null, marquee: null, scribble: null, textEditing: null, interactingVideoId: null, interactingEmbedId: null, videoPlayback: Object.freeze({}), camera: Object.freeze(checkedCamera(camera)), mode: 'idle', viewport: checkedViewport(viewport), contentOffscreen: false, edgeScrolling: Boolean(edgeScrolling), needsFrame: false, temporaryTool: null, inputContext: checkedInputContext(inputContext), shortcutsEnabled: Boolean(shortcutsEnabled), overlays: Object.freeze([]), lastError: null, lastNotice: null }))
   let disposed = false, tool, laserTool, switchingTool = false, navigation, minimap, keyboard, cropTool, connectionEditing, noteEditing, videoInput, imageAlt, embeds, bookmarks, aiFrameSize, selectionKeys, actions, snaps, clipboard, flatten, lastTime = -Infinity
   // revision counts document changes; checked is the last one the selection was
   // filtered at. pointer is the last pointer input over the board, hovered
@@ -112,6 +112,7 @@ export function createCanvasInteraction({ session, camera, pageId, toolIds = ['s
     if (next.selectedIds !== previous.selectedIds && !Object.hasOwn(patch, 'selectionRotation')) next.selectionRotation = null
     if (next.hoveredId && !targets.isSelectable(next.hoveredId)) next.hoveredId = null
     if (next.bindingTargetId && (next.toolId !== previous.toolId || !targets.isHoldable(next.bindingTargetId))) next.bindingTargetId = null
+    if (!next.bindingTargetId) next.bindingPlaces = null
     if (next.mode !== 'dragging') next.dropFrameId = null
     if (next.interactingVideoId && (next.toolId !== 'select' || !next.selectedIds.includes(next.interactingVideoId) || !targets.isSelectable(next.interactingVideoId) || session.store.get(next.interactingVideoId)?.type !== 'video')) next.interactingVideoId = null
     next.interactingEmbedId = embeds?.sync(next, patch) || null
@@ -132,10 +133,10 @@ export function createCanvasInteraction({ session, camera, pageId, toolIds = ['s
     // Whatever moved, the board or an object, what is under a resting pointer is
     // what is hovered, or what an arrow would hold on to. Gestures keep theirs until
     // they end.
-    const basis = pointer && (chrome.hover || next.toolId === 'arrow') && next.mode === 'idle' ? [revision, next.camera, next.selectedIds, next.focusedGroupId, next.toolId, pointer.ctrlKey, pointer.metaKey] : null
+    const basis = pointer && (chrome.hover || next.toolId === 'arrow') && next.mode === 'idle' ? [revision, next.camera, next.selectedIds, next.focusedGroupId, next.toolId, pointer.altKey, pointer.ctrlKey, pointer.metaKey] : null
     if (basis && !['hoveredId', 'bindingTargetId'].some(key => Object.hasOwn(patch, key)) && !basis.every((value, i) => value === hovered?.[i])) {
       const under = tool?.hoverAt?.({ ...pointer, time: lastTime }, next, box)
-      next.hoveredId = under?.hoveredId ?? null; next.bindingTargetId = under?.bindingTargetId ?? null
+      next.hoveredId = under?.hoveredId ?? null; next.bindingTargetId = under?.bindingTargetId ?? null; next.bindingPlaces = under?.bindingPlaces ?? null
     }
     hovered = basis
     const crop = next.croppingId && cropTool?.describe(next), outline = chromes.outline(next, chrome, revision)
@@ -375,9 +376,9 @@ export function createCanvasInteraction({ session, camera, pageId, toolIds = ['s
       let input = normalizeInput(value)
       if (input.time < lastTime) throw new Error('输入时间必须单调递增。')
       lastTime = input.time
-      if (input.type === 'pointer_leave') { pointer = null; change({ hoveredId: null, handleCursor: null, ...(read().mode === 'idle' && { bindingTargetId: null }) }); return }
+      if (input.type === 'pointer_leave') { pointer = null; tool.hoverEnd?.(); change({ hoveredId: null, handleCursor: null, ...(read().mode === 'idle' && { bindingTargetId: null }) }); return }
       if (input.type.startsWith('pointer_') && input.point && input.target === 'canvas') pointer = input
-      if (input.type.startsWith('key_') && pointer) pointer = { ...pointer, ctrlKey: input.ctrlKey, metaKey: input.metaKey }
+      if (input.type.startsWith('key_') && pointer) pointer = { ...pointer, altKey: input.altKey, ctrlKey: input.ctrlKey, metaKey: input.metaKey }
       // Pressed with a finger or a pen, until a mouse is pressed again: what it is
       // moved over in between says nothing (I09, I11).
       if (input.type === 'pointer_down' && read().isCoarsePointer !== isTouch(input)) change({ isCoarsePointer: isTouch(input) })

@@ -64,7 +64,7 @@ export function createConnectionEditing(context) {
     session.preview(commands)
     g.expected = JSON.stringify(index.getRecord(g.shape.id)); g.bindings = JSON.stringify(targets.records.bindingsFrom(g.shape.id))
     g.targetsMatch = captureBindingTargets(context, g.shape.id, g.targetsMatch)
-    change({ mode: 'dragging', handleCursor: 'grabbing', bindingTargetId: g.binding?.targetId || null })
+    change({ mode: 'dragging', handleCursor: 'grabbing', ...g.binding?.shown })
   }
   function candidate(input) {
     if (gesture) return true
@@ -87,7 +87,7 @@ export function createConnectionEditing(context) {
       expected: JSON.stringify(shape), bindings: JSON.stringify(targets.records.bindingsFrom(shape.id)),
       targetsMatch: captureBindingTargets(context, shape.id),
       binding: shape.type === 'arrow' && handle.kind === 'vertex' ? createTerminalBinding(context, shape.id, handle.id, input) : null }
-    change({ mode: 'pointing', handleCursor: 'grabbing', bindingTargetId: gesture.binding?.look(screenToCanvas(input.point, read().camera), input) || null })
+    change({ mode: 'pointing', handleCursor: 'grabbing', ...gesture.binding?.look(screenToCanvas(input.point, read().camera), input) })
     return true
   }
   function up(input) {
