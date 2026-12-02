@@ -13,6 +13,7 @@ import { createClipboardFixture } from './clipboard-fixture.js'
 import { createSlidesFixture, slidesFixtureCases } from './slides-fixture.js'
 import { createFlattenFixture, flattenFixtureCases } from './flatten-fixture.js'
 import { createBookmarkMediaFixture, createBookmarkMediaBoundary } from './bookmark-media-fixtures.mjs'
+import { previewCacheDir } from './native-lane.mjs'
 
 const root = fileURLToPath(new URL('../../', import.meta.url))
 // Separate development host: production service and user data are never used.
@@ -140,7 +141,7 @@ export async function startInteractionPreview({ port = 0, dataDir = resolve(root
   try {
     // Keep the Vite connection on this HTTP port; disabling its watcher stops
     // updates without making the browser retry a missing WebSocket server.
-    vite = await createViteServer({ root, configFile: false, publicDir: false, appType: 'mpa', optimizeDeps: { entries: ['tools/renderer-preview/index.html'], noDiscovery: true, include: [...captureLibraryImports, 'react', 'react-dom', 'react-dom/client', 'react-dom/server.browser', '@tldraw/state', '@tldraw/state-react', '@tldraw/store', '@tldraw/tlschema', '@tldraw/utils', 'fontkit/core', 'fontkit/formats/WOFF2Font', 'fontkit/shapers/DefaultShaper', 'linebreak', 'unicode-segmenter/grapheme', 'unicode-segmenter/emoji'] }, server: { middlewareMode: true, ...(!watch && { watch: null }), hmr: { server: http, host: '127.0.0.1', clientPort: http.address().port } } })
+    vite = await createViteServer({ root, cacheDir: previewCacheDir(root, 'interaction'), configFile: false, publicDir: false, appType: 'mpa', optimizeDeps: { entries: ['tools/renderer-preview/index.html'], noDiscovery: true, include: [...captureLibraryImports, 'react', 'react-dom', 'react-dom/client', 'react-dom/server.browser', '@tldraw/state', '@tldraw/state-react', '@tldraw/store', '@tldraw/tlschema', '@tldraw/utils', 'fontkit/core', 'fontkit/formats/WOFF2Font', 'fontkit/shapers/DefaultShaper', 'linebreak', 'unicode-segmenter/grapheme', 'unicode-segmenter/emoji'] }, server: { middlewareMode: true, ...(!watch && { watch: null }), hmr: { server: http, host: '127.0.0.1', clientPort: http.address().port } } })
   } catch (error) { http.closeAllConnections(); http.close(); throw error }
   // A read-only diagnostic snapshot lets checks distinguish no watchers from a
   // broken update connection. Do not expose the mutable Vite server or watcher.

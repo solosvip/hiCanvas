@@ -8,9 +8,11 @@ import { runContentHostSmoke } from './content-host-smoke.mjs'
 import { startRendererPreview } from './renderer-preview.mjs'
 import { runCanvasExportSmoke } from './renderer-preview/export-check.mjs'
 import { runFlattenSmoke } from './renderer-preview/flatten-check.mjs'
+import { partFolder } from './renderer-preview/native-part.mjs'
+import { smokeShare } from './renderer-preview/smoke-sections.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
-const output = join(root, '.scratch/renderer-smoke')
+const output = partFolder(join(root, '.scratch/renderer-smoke')), share = smokeShare()
 // Resolve an already installed runtime directly. The npm launcher may otherwise
 // download Electron on first execution, which this verification must not do.
 const electronDir = join(root, 'node_modules/electron')
@@ -20,26 +22,29 @@ await mkdir(output, { recursive: true })
 const runtime = await mkdtemp(join(output, 'runtime-'))
 let preview, child, childClosed
 try {
-  await runContentHostSmoke()
-  await runCanvasExportSmoke()
-  await runFlattenSmoke()
-  preview = await startRendererPreview({ geometryFixtures: true, watch: false })
-  const manifest = join(runtime, 'manifest.json')
-  await writeFile(manifest, JSON.stringify({ url: preview.url, profile: join(runtime, 'profile'), output, result: join(output, 'result.json') }))
-  const code = await new Promise((accept, reject) => {
-    child = spawnElectron(executable, [resolve(root, 'tools/renderer-preview/electron.mjs'), manifest], { cwd: root })
-    childClosed = new Promise(resolve => child.once('close', resolve))
-    // Each merged gallery adds settled native captures (#139), and the full
-    // geometry/color-response ABA checks add more (#104); a loaded machine pushed
-    // the run past 120 s, and the formatted text comparison (#262) adds about 20 s.
-    // Keep every assertion, allow the complete run to finish.
-    let timedOut = false
-    const timer = setTimeout(() => { timedOut = true; child.kill('SIGKILL') }, 300000)
-    child.once('error', error => { clearTimeout(timer); reject(error) })
-    child.once('close', code => { clearTimeout(timer); timedOut ? reject(new Error('离屏验证超过 300 秒。')) : accept(code) })
-  })
-  if (code !== 0) throw new Error(`离屏验证失败（${code}），详见 ${join(output, 'result.json')}。`)
-  console.log(`结果、三档画板与两张图鉴截图：${output}`)
+  // A share runs only its sections (#321); the whole check runs them all.
+  if (share.content) await runContentHostSmoke()
+  if (share.export) await runCanvasExportSmoke()
+  if (share.flatten) await runFlattenSmoke()
+  if (share.window) {
+    preview = await startRendererPreview({ geometryFixtures: true, watch: false })
+    const manifest = join(runtime, 'manifest.json')
+    await writeFile(manifest, JSON.stringify({ url: preview.url, profile: join(runtime, 'profile'), output, result: join(output, 'result.json'), ...share.manifest }))
+    const code = await new Promise((accept, reject) => {
+      child = spawnElectron(executable, [resolve(root, 'tools/renderer-preview/electron.mjs'), manifest], { cwd: root })
+      childClosed = new Promise(resolve => child.once('close', resolve))
+      // Each merged gallery adds settled native captures (#139), and the full
+      // geometry/color-response ABA checks add more (#104); a loaded machine pushed
+      // the run past 120 s, and the formatted text comparison (#262) adds about 20 s.
+      // Keep every assertion, allow the complete run to finish.
+      let timedOut = false
+      const timer = setTimeout(() => { timedOut = true; child.kill('SIGKILL') }, 300000)
+      child.once('error', error => { clearTimeout(timer); reject(error) })
+      child.once('close', code => { clearTimeout(timer); timedOut ? reject(new Error('离屏验证超过 300 秒。')) : accept(code) })
+    })
+    if (code !== 0) throw new Error(`离屏验证失败（${code}），详见 ${join(output, 'result.json')}。`)
+    console.log(`结果与截图：${output}`)
+  }
 } finally {
   if (child && child.exitCode === null && child.signalCode === null) child.kill('SIGKILL')
   await childClosed

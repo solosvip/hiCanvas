@@ -110,14 +110,16 @@ export async function detailsSmoke(target, output) {
         check(seen.every(count => Math.abs(count - expected) <= (z < .35 ? 0 : 1)), `${theme} 缩放 ${z} 描边 ${seen}，应为 ${expected}`); results.outlines++
       }
       // While the zoom goes on the labels are left alone, and they follow once it has
-      // rested, though the board is moved on.
-      const follow = await evaluate(`(async()=>{
+      // rested, though the board is moved on. A busy machine (#321) can leave so long between
+      // two frames that the zoom has in truth rested: such a round is read again.
+      let follow, rounds = 0
+      for (; rounds < 5 && !(follow?.gap < outlineRest / 2); rounds++) follow = await evaluate(`(async()=>{
         const preview=window.__HICANVAS_RENDERER_PREVIEW__,rule=[...document.querySelectorAll('style')].find(s=>s.textContent.startsWith('[data-text-outline=')),frame=()=>new Promise(requestAnimationFrame)
-        preview.resetCamera({x:0,y:0,z:3});await new Promise(r=>setTimeout(r,${outlineRest * 2}))
-        const before=rule.textContent;let held=0;for(let i=0;i<20;i++){preview.resetCamera({x:0,y:0,z:3+i/10});await frame();if(rule.textContent===before)held++}
+        const prior=rule.textContent,from=performance.now();preview.resetCamera({x:0,y:0,z:3});while(rule.textContent===prior&&performance.now()-from<3000)await frame();await new Promise(r=>setTimeout(r,${outlineRest * 2}))
+        const before=rule.textContent;let held=0,gap=0,last=performance.now();for(let i=0;i<20;i++){const now=performance.now();if(i)gap=Math.max(gap,now-last);last=now;preview.resetCamera({x:0,y:0,z:3+i/10});await frame();if(rule.textContent===before)held++}
         const start=performance.now();let x=0;while(rule.textContent===before&&performance.now()-start<3000){preview.resetCamera({x:x++,y:0,z:4.9});await frame()}
-        return {held,waited:Math.round(performance.now()-start),unit:rule.textContent.match(/--canvas-text-outline: ([^;]+);/)[1]}})()`)
-      check(follow.held === 20 && follow.waited >= outlineRest - 30 && follow.waited < 1000 && follow.unit === `${2 / 4.9}px`, `${theme} 缩放停下才改描边：${JSON.stringify(follow)}`); results.rested = follow.waited
+        return {held,gap:Math.round(gap),waited:Math.round(performance.now()-start),unit:rule.textContent.match(/--canvas-text-outline: ([^;]+);/)[1]}})()`)
+      check(follow.held === 20 && follow.waited >= outlineRest - 30 && follow.waited < 1000 && follow.unit === `${2 / 4.9}px`, `${theme} 缩放停下才改描边：${JSON.stringify(follow)}`); results.rested = follow.waited; results.restRounds = (results.restRounds || 0) + rounds
       await camera(0, 0, 1); await delay(outlineRest)
       const text = await capture(), regions = [['几何', 98, 98, 402, 262], ['正文', 455, 95, 545, 190], ['放大的正文', 555, 95, 660, 200], ['箭头', 95, 310, 405, 350], ['格式', 722, 62, 1078, 378], ['从右往左', 722, 422, 1078, 618], ['手写与等宽', 102, 422, 398, 618], ['带格式的箭头标签', 95, 680, 1005, 740]]
       for (const [format, scale] of [['svg', 1], ['png', 2]]) compare(`${theme} 文字 ${format}`, text, (await exported('text', theme, format, scale)).image, regions, { max: 110, over: 800 })
@@ -158,7 +160,10 @@ export async function detailsSmoke(target, output) {
 
       // What stands for a missing picture or video, and the shadow of embedded pages.
       await load('media', theme)
-      const media = await capture(`details-media-${theme}`), seen = (x, y) => media.at(Math.round(x * 2), Math.round(y * 2))
+      // The embedded page paints in a frame of its own, on a busy machine after the board (#321).
+      const embedded = [340, 490], pixel = (image, [x, y]) => image.at(Math.round(x * 2), Math.round(y * 2))
+      for (const end = Date.now() + 5000; Date.now() < end && apart(pixel(await capture(null), embedded), rgb(detailsPicture)) > 1;) await delay(50)
+      const media = await capture(`details-media-${theme}`), seen = (x, y) => pixel(media, [x, y])
       for (const [name, x, y, w, height] of [['图', 60, 60, 220, 160], ['小图', 320, 60, 10, 10], ['影片', 260, 260, 160, 120], ['小影片', 460, 260, 10, 10], ['翻过的图', 720, 260, 160, 120]]) {
         near(seen(x + 1, y + 1), reading.placeholder.surface, `${theme} ${name}占位底`)
         for (const [side, px, py] of [['左', x, y + height / 2], ['右', x + w - .5, y + height / 2], ['上', x + w / 2, y], ['下', x + w / 2, y + height - .5]]) near(seen(px, py), reading.placeholder.border, `${theme} ${name}占位${side}边`)
@@ -175,7 +180,7 @@ export async function detailsSmoke(target, output) {
       await metrics(4); const fine = await capture(null, 4)
       reading.shadow.below.split(' ').forEach((hex, i) => { for (const [label, x, y] of [['没法嵌入的', 120, 520], ['嵌入网页', 340, 540]]) { const pair = [0, 1].map(d => fine.at(x * 4, y * 4 + 2 * i + d)); near(pair[0].map((value, channel) => Math.round((value + pair[1][channel]) / 2)), hex, `${theme} ${label}投影 ${i / 2}`, 4) } })
       await metrics(2)
-      near(seen(340, 490), detailsPicture, `${theme} 嵌入网页的内容`)
+      near(seen(...embedded), detailsPicture, `${theme} 嵌入网页的内容`)
       for (const [format, scale] of [['svg', 1], ['png', 2]]) compare(`${theme} 占位 ${format}`, media, (await exported('media', theme, format, scale)).image, [['图', 50, 50, 340, 230], ['小图与转过的图', 350, 50, 700, 240], ['第二排', 50, 250, 900, 390], ['嵌入', 240, 430, 440, 560]], { max: 80, over: 120 })
       await uncover()
 

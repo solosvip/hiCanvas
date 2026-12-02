@@ -21,7 +21,9 @@ export async function textEditingSmoke(target, output) {
   const key = async (keyCode, modifiers = []) => { for (const type of ['keyDown', 'keyUp']) contents.sendInputEvent({ type, keyCode: keyCode.replace(/^Arrow/, ''), modifiers }); await flush() }
   const mouse = async (type, x, y, modifiers = []) => { contents.sendInputEvent({ type, x, y, button: 'left', clickCount: 1, modifiers: type === 'mouseMove' ? ['leftButtonDown', ...modifiers] : modifiers }); await flush() }
   const click = async (x, y, modifiers) => { await mouse('mouseDown', x, y, modifiers); await mouse('mouseUp', x, y, modifiers) }
-  const double = async (x, y, modifiers) => { await click(x, y, modifiers); await click(x, y, modifiers) }
+  // Both clicks sent at once: each event has the time it was sent, so they are a double
+  // click however long a busy machine then takes over them (#321).
+  const double = async (x, y, modifiers = []) => { for (const type of ['mouseDown', 'mouseUp', 'mouseDown', 'mouseUp']) contents.sendInputEvent({ type, x, y, button: 'left', clickCount: 1, modifiers }); await flush() }
   const insert = async value => { contents.insertText(value); await flush() }
   const box = selector => evaluate(`(()=>{const r=document.querySelector(${JSON.stringify(selector)})?.getBoundingClientRect();return r&&{x:r.x,y:r.y,w:r.width,h:r.height}})()`)
   async function load(gallery = 'text-editing', extra = '') {

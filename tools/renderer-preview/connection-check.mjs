@@ -5,8 +5,9 @@ import { constants } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { startRendererPreview } from '../renderer-preview.mjs'
+import { partFolder } from './native-part.mjs'
 
-const root = fileURLToPath(new URL('../../', import.meta.url)), output = join(root, '.scratch/connection-smoke')
+const root = fileURLToPath(new URL('../../', import.meta.url)), output = partFolder(join(root, '.scratch/connection-smoke'))
 const executable = process.env.HICANVAS_TEST_ELECTRON
 if (!executable) throw new Error('先设置 HICANVAS_TEST_ELECTRON，复用已有 Electron。')
 await access(executable, constants.X_OK); await mkdir(output, { recursive: true })
@@ -21,6 +22,6 @@ try {
     const timer = setTimeout(() => { child.kill('SIGKILL'); no(new Error('连接线离屏验证超时。')) }, 300000)
     child.once('error', error => { clearTimeout(timer); no(error) }); child.once('exit', code => { clearTimeout(timer); yes(code) })
   })
-  if (code !== 0) throw new Error('连接线离屏验证失败，见 .scratch/connection-smoke/result.json。')
+  if (code !== 0) throw new Error(`连接线离屏验证失败，见 ${join(output, 'result.json')}。`)
   console.log(await readFile(join(output, 'result.json'), 'utf8'))
 } finally { try { await preview?.close() } finally { await rm(run, { recursive: true, force: true }) } }

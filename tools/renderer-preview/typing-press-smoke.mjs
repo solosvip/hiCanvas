@@ -41,90 +41,95 @@ const others = [
   ['组里的', [geo('b', 500, 200, 300, 160, plenty), geo('c', 850, 200, 60, 60), group('g', 'b', 'c')], [[3, 3, 'g']]],
 ]
 
-export async function typingPressSmoke(target, output) {
+export async function typingPressSmoke(target, output, half) {
+  if (![1, 2].includes(half)) throw new Error(`打字按下分前后两半，第 1 或第 2 半，现在是 ${half}`)
   const { send, equal, state, flush, move, down, up, apart, all, evaluate, press, type, click, double, tap, camera, cursorAt, shot, selection, record, edits, hover, load, calm, caret, letters, run } = createTypingProbe(target, output)
   // Holds a press in place, so that nothing is a double click.
   const pressed = async (point, extra) => { await apart(point); await move(point, extra); await down(point, extra) }
   const dragged = async ([x, y]) => { await pressed([x, y]); for (const n of [10, 20, 30, 40]) await move([x + n, y + n / 2], { buttons: 1, button: 'left' }); const { mode } = await state(); await up([x + 40, y + 20]); return mode }
   const room = () => evaluate("(r => [r.x, r.y, r.width, r.height].map(v => Math.round(v * 10) / 10))(document.querySelector('[data-text-room]').getBoundingClientRect())")
-  return run('typing-press', async () => {
-    for (const [name, shape, word, expected] of beside) {
-      await load(shape); await camera(0, 0, 1)
-      const row = await letters(word), [a, z] = [row[0], row.at(-1)], y = (a[1] + a[3]) / 2, x = { first: a[0], last: z[2], middle: (a[0] + z[2]) / 2 }
-      for (const [i, [side, dx, dy]] of spots.entries()) for (const how of ['鼠标', '手指']) {
-        if (how === '手指' && name !== '图形') continue
-        await click([x.middle, y]); if (!await edits()) await click([x.middle, y]); await move([x[side] + dx, y + dy])
-        if (how === '手指') { await send('Emulation.setTouchEmulationEnabled', { enabled: true }); await tap([x[side] + dx, y + dy]); await send('Emulation.setTouchEmulationEnabled', { enabled: false }) } else await click([x[side] + dx, y + dy])
-        equal([await edits(), await caret()], expected[i] === null ? [null, null] : ['a', expected[i]], `${name} ${how} ${side} ${dx},${dy}`); if (i === 1 && name === '图形' && how === '鼠标') await shot('typing-press-room')
-        await calm(); await click(BLANK)
+  // Two halves that can run at the same time (#321), each from a board of its own.
+  return run(half === 1 ? 'typing-press' : 'typing-press-2', async () => {
+    if (half === 1) {
+      for (const [name, shape, word, expected] of beside) {
+        await load(shape); await camera(0, 0, 1)
+        const row = await letters(word), [a, z] = [row[0], row.at(-1)], y = (a[1] + a[3]) / 2, x = { first: a[0], last: z[2], middle: (a[0] + z[2]) / 2 }
+        for (const [i, [side, dx, dy]] of spots.entries()) for (const how of ['鼠标', '手指']) {
+          if (how === '手指' && name !== '图形') continue
+          await click([x.middle, y]); if (!await edits()) await click([x.middle, y]); await move([x[side] + dx, y + dy])
+          if (how === '手指') { await send('Emulation.setTouchEmulationEnabled', { enabled: true }); await tap([x[side] + dx, y + dy]); await send('Emulation.setTouchEmulationEnabled', { enabled: false }) } else await click([x[side] + dx, y + dy])
+          equal([await edits(), await caret()], expected[i] === null ? [null, null] : ['a', expected[i]], `${name} ${how} ${side} ${dx},${dy}`); if (i === 1 && name === '图形' && how === '鼠标') await shot('typing-press-room')
+          await calm(); await click(BLANK)
+        }
       }
-    }
-    // Pressing there neither drags the object nor is kept as a step of the history.
-    await load(geo('a', 300, 200, 300, 160, plenty), other); await camera(0, 0, 1); await click([330, 230]); await press('Enter'); await type('X')
-    for (const spot of [[450, 258], [490, 280]]) { equal([await dragged(spot), await edits(), (await record('a')).x], ['text-editing', 'a', 300], `在字旁边拖 ${spot}`); await click(spot, SHIFT); equal([await edits(), await caret()], ['a', ALL], `按着 Shift ${spot}`) }
-    await type('Y'); await calm(); equal((await record('a')).props.richText.content[0].content[0].text, 'Y', '全选以后打字换掉'); await press('z', ['meta']); equal((await record('a')).props.richText.content[0].content[0].text, 'Plenty', '一次撤销')
-    // On the words themselves the caret is put there; other buttons and a word that is
-    // just being composed leave everything as it was; a link is taken over first.
-    await load(geo('a', 300, 200, 300, 160, plenty)); await camera(0, 0, 1); await click([330, 230]); await press('Enter')
-    { const row = await letters('Plenty', 'a', true), at = i => [(row[i][0] * 3 + row[i][2]) / 4, (row[i][1] + row[i][3]) / 2], ring = [450, 305]
-      await click(at(3)); equal([await edits(), await caret()], ['a', 3], '点自己的字'); await click(ring, { button: 'right', buttons: 2 }); equal([await edits(), await caret()], ['a', 3], '在字旁边按右键')
-      await send('Input.imeSetComposition', { text: 'ni', selectionStart: 2, selectionEnd: 2 }); await flush(); await click(ring); equal([await edits(), await caret()], ['a', 5], '正在组字'); await send('Input.insertText', { text: 'N' }); await flush(); equal((await record('a')).props.richText.content[0].content[0].text, 'PleNnty', '组完字'); await click(ring); equal(await caret(), ALL, '组完字以后')
-      const link = await evaluate("(r => [r.x + r.width / 2, r.y + r.height / 2])(document.querySelector('[data-text-format=link]').getBoundingClientRect())"); await click(link); await delay(300); await type('example.invalid/a'); await click(ring); await delay(100)
-      equal([await edits(), await caret(), (await record('a')).props.richText.content[0].content[0].marks?.[0]?.attrs?.href], ['a', ALL, 'https://example.invalid/a'], '链接面板开着'); await calm() }
-    // The place of the words, also in a note of another size; none is left when an arrow has
-    // no words any more. Nothing is scrolled to them.
-    for (const [name, commands, expected] of [['图形', geo('a', 300, 200, 300, 160, plenty), [397.5, 249.2, 104.9, 61.7]], ['便签放大', note(300, 200, doc('Plenty'), 'a', { scale: 2 }), [395, 338.3, 209.9, 123.4]], ['箭头', arrow('a', 300, 300, 400, 0, plenty), [462.6, 282.3, 74.8, 35.5]], ['文字', text(300, 250, doc('Plenty')), [300, 250, 79.6, 32.4]]]) {
-      await load(commands); await camera(0, 0, 1); await all(); await press('Enter'); equal(await room(), expected, `${name} 的位置`)
-      if (name === '箭头') { await press('Backspace'); equal(await evaluate("document.querySelector('[data-text-room]').getBoundingClientRect().width"), 0, '箭头的字删空'); await click([534, 300]); equal([await edits(), (await selection())[0]], [null, ['a']], '箭头的字删空以后') } else await calm()
-    }
-    // A bound arrow has its words where it is drawn, not where its own points are.
-    const bound = (terminal, id) => ({ type: 'put', record: { id: `binding:${terminal}`, typeName: 'binding', type: 'arrow', fromId: 'shape:a', toId: `shape:${id}`, props: { terminal, normalizedAnchor: { x: .5, y: .5 }, isExact: false, isPrecise: false, snap: 'none' }, meta: {} } })
-    await load(geo('b', 500, 500, 100, 100), geo('c', 900, 500, 100, 100), arrow('a', 500, 100, 400, 0, plenty), bound('start', 'b'), bound('end', 'c')); await camera(0, 0, 1); await click([650, 550])
-    { const row = await letters('Plenty'), middle = (row[0][0] + row.at(-1)[2]) / 2; await press('Enter'); const [x, y, w, h] = await room(); equal([await edits(), Math.abs(x + w / 2 - middle) < 1, y, w, h], ['a', true, 532.3, 74.8, 35.5], '接上的箭头的位置'); await click([row[0][0] - 3, 550]); equal([await edits(), await caret()], ['a', ALL], '接上的箭头在字旁边'); await calm() }
-    await load(geo('a', 300, 721, 300, 160, plenty)); await camera(0, 0, 1); await click([330, 740]); await press('Enter'); await click([450, 776]); equal([await edits(), await caret(), await evaluate("[...document.querySelectorAll('*')].filter(n => n.scrollTop || n.scrollLeft).length")], ['a', ALL, 0], '画面没有滚动'); await calm()
-    // Larger and turned, the room is where the words are.
-    await load(geo('a', 300, 200, 300, 160, plenty, { rotation: Math.PI / 2 })); await camera(100, 60, 1.5)
-    { const row = await letters('Plenty'), at = [(row[0][0] + row[0][2]) / 2, row[0][1] - 18]; await click([row[3][0] + 2, row[3][1] + 4]); if (!await edits()) await click([row[3][0] + 2, row[3][1] + 4]); equal(await cursorAt(at), 'default', '转过以后的光标'); await click(at); equal([await edits(), await caret()], ['a', ALL], '转过、放大'); await shot('typing-press-turned'); await click([at[0] + 80, (row[2][1] + row[2][3]) / 2]); equal(await edits(), null, '转过以后的外面') }
-
-    // Where the pointer shows the cursor of text: on what is edited, and on what is
-    // written in others.
-    for (const [name, shapes, places] of cursors) {
-      await load(first, ...shapes); await camera(0, 0, 1); await click([120, 220]); await press('Enter'); if (await edits() !== 'a') throw new Error(`${name} 没有进入编辑`)
-      for (const [place, expected] of [...places, [[200, 280], 'text'], [[200, 258], 'default']]) { const row = typeof place === 'number' ? await letters('Plenty', 'b') : null; await hover([900, 600]); const at = row ? [row[place][0] + 1, (row[0][1] + row[0][3]) / 2] : place; await hover(at); equal(await cursorAt(at), expected, `${name} 光标 ${place}`) }
-      // From there straight onto what is edited: nothing is hovered any more.
-      if (places[0][1] === 'text') { const row = await letters('Plenty', 'b'); await hover([row[3][0] + 1, (row[0][1] + row[0][3]) / 2]); equal(await hover([200, 258]), null, `${name} 回到自己的字旁边`) }
-    }
-    for (const [name, shape, places] of handles) {
-      await load(shape, other); await camera(0, 0, 1); const before = await record('a')
-      const begin = async () => { if (name === '画框') { await double([305, 236]) } else { await press('Escape'); await click(BLANK); await click(name === '箭头' ? [350, 300] : name === '文字' ? [340, 265] : [330, 230]); await press('Enter') } if (await edits() !== 'a') throw new Error(`${name} 没有进入编辑`) }
-      await begin(); for (const [place, , hovered] of places) { equal([await hover(place), await cursorAt(place)], [hovered, String(place) === '305,236' || String(place) === '373,265' ? 'text' : 'default'], `${name} 悬停 ${place}`); if (String(place) === '600,360') await shot('typing-press-corner') }
-      for (const [place, what] of places) {
-        if (await edits() !== 'a') await begin()
-        await pressed(place); await up(place); equal([await edits(), (await selection())[0], (await state()).mode], what === 'edits' ? ['a', ['a'], 'text-editing'] : [null, what ? ['a'] : [], 'idle'], `${name} 点 ${place}`)
-        if (await edits() !== 'a') await begin()
-        const mode = await dragged(place), { x, y, props } = await record('a'); equal([mode, x - before.x, y - before.y, props.w, props.h, props.end, await edits()], [what === 'edits' ? 'text-editing' : what ? 'dragging' : 'marquee', what === 'a' ? 40 : 0, what === 'a' ? 20 : 0, before.props.w, before.props.h, before.props.end, what === 'edits' ? 'a' : null], `${name} 拖 ${place}`)
-        if (what === 'a') { await press('z', ['meta']); await flush() }
+      // Pressing there neither drags the object nor is kept as a step of the history.
+      await load(geo('a', 300, 200, 300, 160, plenty), other); await camera(0, 0, 1); await click([330, 230]); await press('Enter'); await type('X')
+      for (const spot of [[450, 258], [490, 280]]) { equal([await dragged(spot), await edits(), (await record('a')).x], ['text-editing', 'a', 300], `在字旁边拖 ${spot}`); await click(spot, SHIFT); equal([await edits(), await caret()], ['a', ALL], `按着 Shift ${spot}`) }
+      await type('Y'); await calm(); equal((await record('a')).props.richText.content[0].content[0].text, 'Y', '全选以后打字换掉'); await press('z', ['meta']); equal((await record('a')).props.richText.content[0].content[0].text, 'Plenty', '一次撤销')
+      // On the words themselves the caret is put there; other buttons and a word that is
+      // just being composed leave everything as it was; a link is taken over first.
+      await load(geo('a', 300, 200, 300, 160, plenty)); await camera(0, 0, 1); await click([330, 230]); await press('Enter')
+      { const row = await letters('Plenty', 'a', true), at = i => [(row[i][0] * 3 + row[i][2]) / 4, (row[i][1] + row[i][3]) / 2], ring = [450, 305]
+        await click(at(3)); equal([await edits(), await caret()], ['a', 3], '点自己的字'); await click(ring, { button: 'right', buttons: 2 }); equal([await edits(), await caret()], ['a', 3], '在字旁边按右键')
+        await send('Input.imeSetComposition', { text: 'ni', selectionStart: 2, selectionEnd: 2 }); await flush(); await click(ring); equal([await edits(), await caret()], ['a', 5], '正在组字'); await send('Input.insertText', { text: 'N' }); await flush(); equal((await record('a')).props.richText.content[0].content[0].text, 'PleNnty', '组完字'); await click(ring); equal(await caret(), ALL, '组完字以后')
+        const link = await evaluate("(r => [r.x + r.width / 2, r.y + r.height / 2])(document.querySelector('[data-text-format=link]').getBoundingClientRect())"); await click(link); await delay(300); await type('example.invalid/a'); await click(ring); await delay(100)
+        equal([await edits(), await caret(), (await record('a')).props.richText.content[0].content[0].marks?.[0]?.attrs?.href], ['a', ALL, 'https://example.invalid/a'], '链接面板开着'); await calm() }
+      // The place of the words, also in a note of another size; none is left when an arrow has
+      // no words any more. Nothing is scrolled to them.
+      for (const [name, commands, expected] of [['图形', geo('a', 300, 200, 300, 160, plenty), [397.5, 249.2, 104.9, 61.7]], ['便签放大', note(300, 200, doc('Plenty'), 'a', { scale: 2 }), [395, 338.3, 209.9, 123.4]], ['箭头', arrow('a', 300, 300, 400, 0, plenty), [462.6, 282.3, 74.8, 35.5]], ['文字', text(300, 250, doc('Plenty')), [300, 250, 79.6, 32.4]]]) {
+        await load(commands); await camera(0, 0, 1); await all(); await press('Enter'); equal(await room(), expected, `${name} 的位置`)
+        if (name === '箭头') { await press('Backspace'); equal(await evaluate("document.querySelector('[data-text-room]').getBoundingClientRect().width"), 0, '箭头的字删空'); await click([534, 300]); equal([await edits(), (await selection())[0]], [null, ['a']], '箭头的字删空以后') } else await calm()
       }
+      // A bound arrow has its words where it is drawn, not where its own points are.
+      const bound = (terminal, id) => ({ type: 'put', record: { id: `binding:${terminal}`, typeName: 'binding', type: 'arrow', fromId: 'shape:a', toId: `shape:${id}`, props: { terminal, normalizedAnchor: { x: .5, y: .5 }, isExact: false, isPrecise: false, snap: 'none' }, meta: {} } })
+      await load(geo('b', 500, 500, 100, 100), geo('c', 900, 500, 100, 100), arrow('a', 500, 100, 400, 0, plenty), bound('start', 'b'), bound('end', 'c')); await camera(0, 0, 1); await click([650, 550])
+      { const row = await letters('Plenty'), middle = (row[0][0] + row.at(-1)[2]) / 2; await press('Enter'); const [x, y, w, h] = await room(); equal([await edits(), Math.abs(x + w / 2 - middle) < 1, y, w, h], ['a', true, 532.3, 74.8, 35.5], '接上的箭头的位置'); await click([row[0][0] - 3, 550]); equal([await edits(), await caret()], ['a', ALL], '接上的箭头在字旁边'); await calm() }
+      await load(geo('a', 300, 721, 300, 160, plenty)); await camera(0, 0, 1); await click([330, 740]); await press('Enter'); await click([450, 776]); equal([await edits(), await caret(), await evaluate("[...document.querySelectorAll('*')].filter(n => n.scrollTop || n.scrollLeft).length")], ['a', ALL, 0], '画面没有滚动'); await calm()
+      // Larger and turned, the room is where the words are.
+      await load(geo('a', 300, 200, 300, 160, plenty, { rotation: Math.PI / 2 })); await camera(100, 60, 1.5)
+      { const row = await letters('Plenty'), at = [(row[0][0] + row[0][2]) / 2, row[0][1] - 18]; await click([row[3][0] + 2, row[3][1] + 4]); if (!await edits()) await click([row[3][0] + 2, row[3][1] + 4]); equal(await cursorAt(at), 'default', '转过以后的光标'); await click(at); equal([await edits(), await caret()], ['a', ALL], '转过、放大'); await shot('typing-press-turned'); await click([at[0] + 80, (row[2][1] + row[2][3]) / 2]); equal(await edits(), null, '转过以后的外面') }
     }
-    for (const [point, kept] of [[[600, 360], 0], [[330, 230], 0], [[900, 600], 1]]) { await load(geo('a', 300, 200, 300, 160, plenty), other); await camera(0, 0, 1); await click([330, 230]); await press('Enter'); await click(point, SHIFT); equal([await edits(), (await selection())[0]], [null, kept ? ['a'] : []], `按着 Shift 点 ${point}`) }
-    await load(geo('a', 300, 200, 300, 160, plenty), other); await camera(0, 0, 1); await click([330, 230]); await press('Enter'); await send('Emulation.setTouchEmulationEnabled', { enabled: true })
-    for (const point of [[600, 360], [612, 372]]) { await tap(point); equal([await edits(), (await selection())[0]], [null, point[0] === 600 ? ['a'] : []], `手指点 ${point}`); if (point[0] === 600) await press('Enter') }
-    await send('Emulation.setTouchEmulationEnabled', { enabled: false })
-    // The next press has the handles again.
-    await load(geo('a', 300, 200, 300, 160, plenty)); await camera(0, 0, 1); await click([330, 230]); await press('Enter'); await click([600, 360]); equal(await dragged([600, 360]), 'resizing', '退出以后手柄又在'); equal((await record('a')).props.w, 340, '拉大了')
+    if (half === 2) {
+      // Where the pointer shows the cursor of text: on what is edited, and on what is
+      // written in others.
+      for (const [name, shapes, places] of cursors) {
+        await load(first, ...shapes); await camera(0, 0, 1); await click([120, 220]); await press('Enter'); if (await edits() !== 'a') throw new Error(`${name} 没有进入编辑`)
+        for (const [place, expected] of [...places, [[200, 280], 'text'], [[200, 258], 'default']]) { const row = typeof place === 'number' ? await letters('Plenty', 'b') : null; await hover([900, 600]); const at = row ? [row[place][0] + 1, (row[0][1] + row[0][3]) / 2] : place; await hover(at); equal(await cursorAt(at), expected, `${name} 光标 ${place}`) }
+        // From there straight onto what is edited: nothing is hovered any more.
+        if (places[0][1] === 'text') { const row = await letters('Plenty', 'b'); await hover([row[3][0] + 1, (row[0][1] + row[0][3]) / 2]); equal(await hover([200, 258]), null, `${name} 回到自己的字旁边`) }
+      }
+      for (const [name, shape, places] of handles) {
+        await load(shape, other); await camera(0, 0, 1); const before = await record('a')
+        const begin = async () => { if (name === '画框') { await double([305, 236]) } else { await press('Escape'); await click(BLANK); await click(name === '箭头' ? [350, 300] : name === '文字' ? [340, 265] : [330, 230]); await press('Enter') } if (await edits() !== 'a') throw new Error(`${name} 没有进入编辑`) }
+        await begin(); for (const [place, , hovered] of places) { equal([await hover(place), await cursorAt(place)], [hovered, String(place) === '305,236' || String(place) === '373,265' ? 'text' : 'default'], `${name} 悬停 ${place}`); if (String(place) === '600,360') await shot('typing-press-corner') }
+        for (const [place, what] of places) {
+          if (await edits() !== 'a') await begin()
+          await pressed(place); await up(place); equal([await edits(), (await selection())[0], (await state()).mode], what === 'edits' ? ['a', ['a'], 'text-editing'] : [null, what ? ['a'] : [], 'idle'], `${name} 点 ${place}`)
+          if (await edits() !== 'a') await begin()
+          const mode = await dragged(place), { x, y, props } = await record('a'); equal([mode, x - before.x, y - before.y, props.w, props.h, props.end, await edits()], [what === 'edits' ? 'text-editing' : what ? 'dragging' : 'marquee', what === 'a' ? 40 : 0, what === 'a' ? 20 : 0, before.props.w, before.props.h, before.props.end, what === 'edits' ? 'a' : null], `${name} 拖 ${place}`)
+          if (what === 'a') { await press('z', ['meta']); await flush() }
+        }
+      }
+      for (const [point, kept] of [[[600, 360], 0], [[330, 230], 0], [[900, 600], 1]]) { await load(geo('a', 300, 200, 300, 160, plenty), other); await camera(0, 0, 1); await click([330, 230]); await press('Enter'); await click(point, SHIFT); equal([await edits(), (await selection())[0]], [null, kept ? ['a'] : []], `按着 Shift 点 ${point}`) }
+      await load(geo('a', 300, 200, 300, 160, plenty), other); await camera(0, 0, 1); await click([330, 230]); await press('Enter'); await send('Emulation.setTouchEmulationEnabled', { enabled: true })
+      for (const point of [[600, 360], [612, 372]]) { await tap(point); equal([await edits(), (await selection())[0]], [null, point[0] === 600 ? ['a'] : []], `手指点 ${point}`); if (point[0] === 600) await press('Enter') }
+      await send('Emulation.setTouchEmulationEnabled', { enabled: false })
+      // The next press has the handles again.
+      await load(geo('a', 300, 200, 300, 160, plenty)); await camera(0, 0, 1); await click([330, 230]); await press('Enter'); await click([600, 360]); equal(await dragged([600, 360]), 'resizing', '退出以后手柄又在'); equal((await record('a')).props.w, 340, '拉大了')
 
-    for (const [name, shapes, places] of others) for (const [place, expected, scope = 'page:page'] of places) {
-      await load(first, ...shapes); await camera(0, 0, 1); const row = typeof place === 'number' ? await letters('Plenty', 'b') : null, point = row ? [row[place][0] + 1, (row[0][1] + row[0][3]) / 2] : place
-      const begin = async () => { await press('Escape'); await click(BLANK); await click([120, 220]); await press('Enter'); if (await edits() !== 'a') throw new Error(`${name} 没有进入编辑`) }
-      await begin(); equal(await hover(point), name === '组里的' ? 'g' : 'b', `${name} 悬停 ${place}`)
-      await pressed(point); equal([await edits(), (await selection())[0]], [null, ['b']], `${name} 按下 ${place}`); await up(point); equal([await edits(), await caret(), ...await selection()], [expected === null ? null : 'b', expected, ['b'], scope], `${name} 点 ${place}`); if (expected === ALL && name === '图形') await shot('typing-press-other'); await calm()
-      await begin(); const { x } = await record('b'), mode = await dragged(point); equal([mode, await edits(), await selection()], ['dragging', null, [['b'], scope]], `${name} 拖 ${place}`); if (name !== '箭头' || expected === null) equal((await record('b')).x - x, 40, `${name} 拖动 ${place}`)
+      for (const [name, shapes, places] of others) for (const [place, expected, scope = 'page:page'] of places) {
+        await load(first, ...shapes); await camera(0, 0, 1); const row = typeof place === 'number' ? await letters('Plenty', 'b') : null, point = row ? [row[place][0] + 1, (row[0][1] + row[0][3]) / 2] : place
+        const begin = async () => { await press('Escape'); await click(BLANK); await click([120, 220]); await press('Enter'); if (await edits() !== 'a') throw new Error(`${name} 没有进入编辑`) }
+        await begin(); equal(await hover(point), name === '组里的' ? 'g' : 'b', `${name} 悬停 ${place}`)
+        await pressed(point); equal([await edits(), (await selection())[0]], [null, ['b']], `${name} 按下 ${place}`); await up(point); equal([await edits(), await caret(), ...await selection()], [expected === null ? null : 'b', expected, ['b'], scope], `${name} 点 ${place}`); if (expected === ALL && name === '图形') await shot('typing-press-other'); await calm()
+        await begin(); const { x } = await record('b'), mode = await dragged(point); equal([mode, await edits(), await selection()], ['dragging', null, [['b'], scope]], `${name} 拖 ${place}`); if (name !== '箭头' || expected === null) equal((await record('b')).x - x, 40, `${name} 拖动 ${place}`)
+      }
+      await load(first, geo('b', 500, 200, 300, 160, plenty)); await camera(0, 0, 1); const row = await letters('Plenty', 'b'), words = [row[3][0] + 1, (row[0][1] + row[0][3]) / 2]
+      for (const [modifiers, name, expected] of [[8, 'Shift', 3], [4, 'Cmd', 3], [1, 'Option', 3], [2, 'Ctrl', null]]) { await press('Escape'); await click(BLANK); await click([120, 220]); await press('Enter'); await click(words, { modifiers }); equal([await edits(), await caret(), (await selection())[0]], [expected === null ? null : 'b', expected, ['b']], `按着 ${name}`); await calm() }
+      // What was written before is saved by itself.
+      await press('Escape'); await click(BLANK); await click([120, 220]); await press('Enter'); await type('X'); await click(words); equal([await edits(), (await record('a')).props.richText.content[0].content[0].text], ['b', 'X'], '原来写的先存'); await type('Y'); await calm(); await press('z', ['meta']); equal([(await record('a')).props.richText.content[0].content[0].text, (await record('b')).props.richText.content[0].content[0].text], ['X', 'Plenty'], '各自撤销')
+      // Fingers, and words that were never written.
+      await send('Emulation.setTouchEmulationEnabled', { enabled: true }); await click([120, 220]); await press('Enter'); await tap(words); equal([await edits(), await caret()], ['b', 3], '手指点另一个的字'); await calm(); await send('Emulation.setTouchEmulationEnabled', { enabled: false })
     }
-    await load(first, geo('b', 500, 200, 300, 160, plenty)); await camera(0, 0, 1); const row = await letters('Plenty', 'b'), words = [row[3][0] + 1, (row[0][1] + row[0][3]) / 2]
-    for (const [modifiers, name, expected] of [[8, 'Shift', 3], [4, 'Cmd', 3], [1, 'Option', 3], [2, 'Ctrl', null]]) { await press('Escape'); await click(BLANK); await click([120, 220]); await press('Enter'); await click(words, { modifiers }); equal([await edits(), await caret(), (await selection())[0]], [expected === null ? null : 'b', expected, ['b']], `按着 ${name}`); await calm() }
-    // What was written before is saved by itself.
-    await press('Escape'); await click(BLANK); await click([120, 220]); await press('Enter'); await type('X'); await click(words); equal([await edits(), (await record('a')).props.richText.content[0].content[0].text], ['b', 'X'], '原来写的先存'); await type('Y'); await calm(); await press('z', ['meta']); equal([(await record('a')).props.richText.content[0].content[0].text, (await record('b')).props.richText.content[0].content[0].text], ['X', 'Plenty'], '各自撤销')
-    // Fingers, and words that were never written.
-    await send('Emulation.setTouchEmulationEnabled', { enabled: true }); await click([120, 220]); await press('Enter'); await tap(words); equal([await edits(), await caret()], ['b', 3], '手指点另一个的字'); await calm(); await send('Emulation.setTouchEmulationEnabled', { enabled: false })
   })
 }
