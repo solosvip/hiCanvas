@@ -7,10 +7,12 @@
 // change touches. Each check's output and evidence stay under
 // .scratch/native-checks and its own .scratch folder; only the results are printed.
 import { spawn } from 'node:child_process'
-import { appendFileSync, createWriteStream, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { appendFileSync, createWriteStream, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { availableParallelism } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { coverageStore, markFull, readCoverage, recordingEnv, recordPath, saveRecord, snapshot } from './native-coverage.mjs'
+import { selectChecks } from './native-select.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 
@@ -87,14 +89,29 @@ function chosen() {
   return shard(checks, measured(), index, count)
 }
 
+// What a local check runs on the Mac is recorded every time it runs, for choosing by the
+// change (#322): a check runs only when something it ran has changed, and its record then
+// moves on to the code it has now passed on. Recording slows a check by about half. A
+// record is kept when its check passes, and dropped if it cannot be read, so that the
+// check runs next time.
+async function record(check, folder, store, before) {
+  try {
+    saveRecord(store, check.id, root, await readCoverage(root, folder), before)
+  } catch (error) {
+    rmSync(recordPath(store, check.id), { force: true })
+    console.log(`    ${check.id} 的执行记录没存下（${error.message}），下次按改动挑时它一定会跑。`)
+  } finally { rmSync(folder, { recursive: true, force: true }) }
+}
+
 // Its output goes to its own file: some checks print what cuts GitHub's log short.
-function run(check, env) {
+function run(check, env, recording) {
   const script = check.file === 'renderer-smoke' ? 'tools/renderer-smoke.mjs' : `tools/renderer-preview/${check.file}-check.mjs`
   const args = check.args.flatMap(arg => arg === '--port' ? [arg, env.HICANVAS_NATIVE_PORT] : [arg])
   const started = performance.now()
   return new Promise(resolve => {
     const log = createWriteStream(join(logs, `${check.id}.log`))
-    const child = spawn(process.execPath, [script, ...args], { cwd: root, env: { ...env, ...check.part && { HICANVAS_NATIVE_PART: check.part } }, stdio: ['ignore', 'pipe', 'pipe'] })
+    const recorded = recording ? recordingEnv(recording, env) : {}
+    const child = spawn(process.execPath, [script, ...args], { cwd: root, env: { ...env, ...recorded, ...check.part && { HICANVAS_NATIVE_PART: check.part } }, stdio: ['ignore', 'pipe', 'pipe'] })
     child.stdout.pipe(log, { end: false }); child.stderr.pipe(log, { end: false })
     // A check that hangs is a failure, not a stuck machine.
     const timer = setTimeout(() => child.kill('SIGKILL'), 10 * 60 * 1000)
@@ -105,8 +122,16 @@ function run(check, env) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const checks = chosen()
-  if (process.argv.includes('--list')) { console.log(checks.map(check => check.id).join(' ')); process.exit(0) }
+  let checks = chosen()
+  // On the Mac the local ones run as the change needs, unless --all (#322).
+  const store = system === 'mac' && !process.env.CI ? coverageStore(root) : null, localChecks = nativeChecks.filter(check => !check.cloud)
+  if (store && option('--where') === 'local' && !option('--only') && !option('--shard') && !process.argv.includes('--all')) {
+    const { ids, lines } = selectChecks(root, store, checks)
+    console.log(`按改动挑本机真机检查（--all 全跑）：\n${lines.map(line => `  ${line}`).join('\n')}\n要跑：${ids.length ? ids.join('、') : '不用跑'}\n`)
+    checks = checks.filter(check => ids.includes(check.id))
+  }
+  if (process.argv.includes('--list') || !checks.length) { console.log(checks.map(check => check.id).join(' ')); process.exit(0) }
+  const full = localChecks.every(check => checks.includes(check)), before = store && snapshot(root)
   const base = Number(option('--port') || 43400), count = laneCount(checks, { lanes: option('--lanes'), shard: option('--shard') })
   if (!(Number.isInteger(count) && count >= 1)) throw new Error('--lanes 写成同时跑几路，比如 4。')
   const electron = process.env.HICANVAS_TEST_ELECTRON || join(root, 'node_modules/electron/dist', readFileSync(join(root, 'node_modules/electron/path.txt'), 'utf8').trim())
@@ -116,7 +141,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const port = String(base + i)
     const env = { ...process.env, HICANVAS_TEST_ELECTRON: electron, HICANVAS_NATIVE_PORT: port, ...plan.length > 1 && { HICANVAS_NATIVE_LANE: String(i + 1) }, ...Object.fromEntries(ports.map(name => [`HICANVAS_${name}_PORT`, port])) }
     for (const check of lane) {
-      const result = await run(check, env)
+      const recording = store && !check.cloud ? join(root, '.scratch/native-coverage-run', check.id) : null
+      const result = await run(check, env, recording)
+      if (recording && result.code === 0) await record(check, recording, store, before); else if (recording) rmSync(recording, { recursive: true, force: true })
       results.push(result)
       writeFileSync(join(logs, 'results.json'), JSON.stringify({ system, results }, null, 2))
       console.log(`NATIVE ${result.id} ${result.code === 0 ? '通过' : '失败'} ${result.seconds} 秒${plan.length > 1 ? `（第 ${i + 1} 路）` : ''}`)
@@ -126,5 +153,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const failed = results.filter(result => result.code !== 0), total = results.reduce((sum, result) => sum + result.seconds, 0)
   console.log(`\n真机检查 ${results.length} 项，失败 ${failed.length} 项，共 ${total} 秒${plan.length > 1 ? `，分 ${plan.length} 路同时跑，实际 ${Math.round((performance.now() - started) / 1000)} 秒` : ''}。`)
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `| 检查 | 结果 | 秒 |\n| --- | --- | --- |\n${results.map(r => `| ${r.id} | ${r.code === 0 ? '通过' : '**失败**'} | ${r.seconds} |`).join('\n')}\n`)
+  // All the local ones passed in one go: the next 24 hours choose by the change.
+  if (store && full && !failed.length) markFull(store)
   process.exitCode = failed.length ? 1 : 0
 }
