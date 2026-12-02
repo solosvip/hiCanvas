@@ -5,16 +5,15 @@
 // with the version of every file in it.
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
-import { dirname, join, relative, sep } from 'node:path'
+import { join, relative, sep } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { mainScratch } from './scratch-prune.mjs'
 
 const git = (root, args, options = {}) => execFileSync('git', ['-c', 'core.quotePath=false', ...args], { cwd: root, encoding: 'utf8', maxBuffer: 64 << 20, ...options })
 
 // The records are kept by the main checkout, for every worktree to use: each holds the
 // version of what it ran, so one made on other code is matched against it line by line.
-export function coverageStore(root) {
-  return join(dirname(git(root, ['rev-parse', '--path-format=absolute', '--git-common-dir']).trim()), '.scratch/native-coverage')
-}
+export const coverageStore = root => join(mainScratch(root), 'native-coverage')
 export const recordPath = (store, id) => join(store, `${id}.json`)
 export const readRecord = (store, id) => existsSync(recordPath(store, id)) ? JSON.parse(readFileSync(recordPath(store, id), 'utf8')) : null
 // When all the local checks last passed in one go.
