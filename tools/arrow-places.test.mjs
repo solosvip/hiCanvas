@@ -51,7 +51,7 @@ const run = (from, to, speed, y = 250) => { const steps = []; for (let x = from;
 test('走得多快：每毫秒不到半个像素，碰上就是那一点；更快先连对象，0.32 秒以后才是那一点，停不停都一样', async () => {
   for (const kind of ['arc', 'elbow']) for (const z of [.5, 1, 2]) {
     const big = geo('b', 400, 200, 400 / z, 400 / z), X = arrow({ kind }, 300 - 60 / z, 200 + 100 / z, 20 / z), edge = 300 + 100 * z, into = speed => [...run(edge - 120, edge + 1, speed, 300), [[edge + 3, 300, 3 / speed]]], anchorX = x => round((x - edge) / 400)
-    for (const speed of [.1, .3, .45]) await drag([big, X], [...into(speed), [[edge + 5, 300, 2 / speed], `b ${anchorX(edge + 5)},0.25 precise none`, `${kind} z${z} ${speed}`]], { z })
+    for (const speed of [.1, .3, .45]) await drag([big, X], [...into(speed), [[edge + 5, 300, 2 / speed], kind === 'elbow' ? 'b 0,0.25 precise edge' : `b ${anchorX(edge + 5)},0.25 precise none`, `${kind} z${z} ${speed}`]], { z })
     for (const speed of [.55, 1, 3]) await drag([big, X], [...into(speed), [[edge + 40, 300, 20], centre, `${kind} z${z} ${speed}`], [200, centre], [[edge + 44, 300, 10], centre, '慢下来也还不算'], [140, `b ${anchorX(edge + 44)},0.25 precise none`]], { z })
   }
   // From the first moment on it: 319 ms, and 320.

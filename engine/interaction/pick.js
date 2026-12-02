@@ -71,10 +71,10 @@ export function createPicking({ index, targets, read, measureFrameTitle }) {
   // Different on purpose: around a line that is neither level nor upright legacy
   // counts only what is in its box, at places not even a pixel beside it; and what
   // cannot be seen is not held on to.
-  function hold(point, zoom) {
-    const tolerance = hitTolerance / zoom
+  function hold(point, zoom, around = 0) {
+    const tolerance = hitTolerance / zoom, far = Math.max(tolerance, around)
     let outline = null, nearest = hitTolerance, inner = null, smallest = Infinity
-    for (const id of index.near(point, tolerance, measureFrameTitle ? titleReach / zoom : tolerance)) {
+    for (const id of index.near(point, far, measureFrameTitle ? titleReach / zoom : far)) {
       const shape = index.getRecord(id), { type, props } = shape
       if (type === 'arrow' || !targets.isHoldable(id) || !index.isPointVisible(id, point)) continue
       const local = index.toLocal(id, point)
@@ -83,7 +83,7 @@ export function createPicking({ index, targets, read, measureFrameTitle }) {
       if (!target) continue
       const { lines, open, painted } = target, away = Math.min(...lines.map(line => pathDistance(local, line, !open)))
       if (open) { if (away < tolerance) return id; continue }
-      if (away > onEdge && !lines.some(line => pointInPolygon(local, line))) continue
+      if (away > Math.max(onEdge, around) && !lines.some(line => pointInPolygon(local, line))) continue
       if (type === 'frame') return outline || away >= hitTolerance && inner || id
       if (painted || props.fill !== 'none') return outline || id
       if (getShapeHit(shape, local, records).label) return id

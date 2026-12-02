@@ -304,7 +304,7 @@ npm run renderer:smoke
 
 连接线合成图鉴用 `/?gallery=connection-editing`，空白创建用 `/?gallery=creation`。在 `createCanvasInteraction` 的 `toolIds` 显式开放 `line`、`arrow` 后，可从工具栏创建，L 选择线条（A 继续用于 AI 图片）。拖端点移动或绑定，Alt 精确绑定、Ctrl 忽略绑定；拖中柄调整弧度或折肘，拖线条段间圆点加顶点。按住标签拖，不用先选中，标签沿路径移动，离正中 10 个屏幕像素内回到正中，双击继续使用同一文字会话；双击箭头端点在 none/arrow 间切换。线条点击创建后可 Shift 连续点击延伸；Q 保持工具后，拖画的线条也可继续加点。每次手势单次撤销，Esc 取消活动预览。
 
-可选 `controlPointSnapping: boolean` 默认 false，Ctrl 在当前手势中反转它；吸附自身非邻接顶点/线段及其他可见几何控制点和轮廓，指示只在会话覆盖层。该兼容参数用于初始化统一入口的 `controlPoints` 偏好。什么时候按指针所在的那一点算在 `engine/interaction/connection-binding.js`，落在哪一点（吸到正中间、线上最近的一点）在 `landing.js`，指针快慢在 `pointer-pace.js`，箭头工具的起点在 `create-connection.js`（#296）；控制点吸附半径为8 CSS px，落在旧版原生样本测得的7.62–8.54px区间内，精确阈值未断言。绑定对象移动/缩放后连接跟随，删除时保留可见端点，撤销恢复绑定；独立无界面命令宿主须先按下文准备字体，尤其是删除文字、便签或含文字组的绑定目标时，真实轮廓依赖其排版。
+可选 `controlPointSnapping: boolean` 默认 false，Ctrl 在当前手势中反转它；吸附自身非邻接顶点/线段及其他可见几何控制点和轮廓，指示只在会话覆盖层。该兼容参数用于初始化统一入口的 `controlPoints` 偏好。什么时候按指针所在的那一点算在 `engine/interaction/connection-binding.js`，落在哪一点（吸到正中间、折角箭头的接点和边、线上最近的一点）在 `landing.js`，指针快慢在 `pointer-pace.js`，箭头工具的起点在 `create-connection.js`（#296）；控制点吸附半径为8 CSS px，落在旧版原生样本测得的7.62–8.54px区间内，精确阈值未断言。绑定对象移动/缩放后连接跟随，删除时保留可见端点，撤销恢复绑定；独立无界面命令宿主须先按下文准备字体，尤其是删除文字、便签或含文字组的绑定目标时，真实轮廓依赖其排版。
 
 吸附（#128/#171）：宿主传 `snapping: { enabled: boolean, controlPoints: boolean, grid: boolean }`（字段可省，默认均 false；`controlPoints` 省略时沿用兼容参数）。`getSnappingPreferences()` 返回不可变副本，`setSnappingPreferences(patch)` 原子校验并立即重算活动手势；偏好只属于这个交互会话，不写画板、不进撤销。移动/缩放可对齐可见对象的边、中线及等间距，包含8 CSS px边界，随视角反向换算。网格开启时，移动优先吸对象，未吸住的轴落到10画布单位格点；缩放先把指针落格，再施加中心/等比等原约束并判断对象半径，半径内对象可覆盖格点。方向键及公开微移动作改为10、Shift/largeStep为50，保留原有非格点偏移，关闭网格仍为1/10。`snapModifier: 'meta' | 'control'` 由宿主按平台显式选择，默认 Mac 的 Command；按下及释放均立即反转对象偏好，并在按住时绕过网格。控制点继续由 Ctrl 反转自己的偏好；便签邻位继续优先采用上述局部规则。
 
@@ -502,7 +502,7 @@ GitHub Gist（#220）只接受 `https://gist.github.com/<十六进制ID>` 或 `/
 
 悬停与选中的线（#273）：编辑层每次变化给一条 `kind:'outline'` 的覆盖层描述（选中的、只描文字框的、悬停的编号和组的虚线框），渲染层用画对象的同一份几何描在一块画布上，选择框也在这块画布上。宿主在指针离开画板、移到画板上的界面时发 `pointer_leave`，按着拖出去不发。合成图鉴为 `/?gallery=outlines&outlinesCase=board|edges|groups|bound|handles|anchors|targets|frames|focus1`。登记专用端口并设置已有 `HICANVAS_TEST_ELECTRON` 后，运行 `HICANVAS_OUTLINES_PORT=43394 node tools/renderer-preview/outlines-check.mjs`，逐像素核对每种状态，证据在 `.scratch/outlines-smoke/`。读画布像素先复制到另一块：直接读会让浏览器改用另一种画法，之后的像素都不一样。
 
-操作提示和手柄（#277）：画在同一块画布上的还有 `kind:'selection'`（带 `handles`：`hidden` 不画、`bar` 是文字两侧的横条、`touch` 是手指的旋转柄）、`kind:'connection'|'note'` 的控制点（`activeId` 是有光晕的那个，`touch` 用手指的尺寸）和 `kind:'hints'`（`targetId` 箭头要连的对象、`frameId` 要放进去的画框、`arrowId` 要画虚线的箭头、`marks` 锚点记号）；`kind:'focused-group'` 是正在里面的组，画在组自己里面。会话状态 `isCoarsePointer` 表示上一次按下的是手指或笔，`bindingTargetId`、`dropFrameId` 是当前提示的对象。宿主换主题走 `setTheme`，画布会重读令牌。真机检查和上面同一条命令。
+操作提示和手柄（#277）：画在同一块画布上的还有 `kind:'selection'`（带 `handles`：`hidden` 不画、`bar` 是文字两侧的横条、`touch` 是手指的旋转柄）、`kind:'connection'|'note'` 的控制点（`activeId` 是有光晕的那个，`touch` 用手指的尺寸）和 `kind:'hints'`（`targetId` 箭头要连的对象、`frameId` 要放进去的画框、`arrowId` 要画虚线的箭头、`places` 折角箭头的接点和光晕（`points` 接点、`at` 光晕在哪、`edge` 是不是小的那一圈；没有就是 `null`）、`marks` 锚点记号）；`kind:'focused-group'` 是正在里面的组，画在组自己里面。会话状态 `isCoarsePointer` 表示上一次按下的是手指或笔，`bindingTargetId`、`dropFrameId` 是当前提示的对象。宿主换主题走 `setTheme`，画布会重读令牌。真机检查和上面同一条命令。
 
 点中规则（#276）：全在 `engine/interaction/pick.js`，要改规则只改它；箭头连得到什么也在里面（`hold`，#285），连到对象的哪条线、箭头停在哪在 `renderer/connection-binding.js`。合成图鉴为 `/?gallery=pick`。登记专用端口并设置已有 `HICANVAS_TEST_ELECTRON` 后，运行 `HICANVAS_SELECTION_PORT=43394 node tools/renderer-preview/selection-semantics-check.mjs`，先跑选择规则、再跑点中规则（三档缩放、鼠标、笔和手指），证据在 `.scratch/selection-semantics/`。
 

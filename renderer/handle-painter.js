@@ -12,6 +12,8 @@
 // - Under the mouse or pressed, a halo of 12 px radius over the outline and under
 //   the point. Legacy drew one of 20 px around the point a finger had let go of, and
 //   none while it was pressed; ours is there while it is pressed.
+// - Where an elbow's end can be put on an object: the same points, and the halo around
+//   the one it is at. Anywhere else on the edge there is only a halo, of 8 px (L12).
 const turn = Math.PI * 2
 
 export function paintSelectionHandles(context, { view, ratio, paint }, { bounds, rotation = 0, handles }) {
@@ -44,10 +46,20 @@ function ring(context, paint, radius, fill) {
   context.strokeStyle = paint.color; context.lineWidth = paint.stroke; context.stroke()
 }
 
+function halo(context, paint, radius) {
+  context.fillStyle = paint.halo; context.beginPath(); context.arc(0, 0, radius, 0, turn); context.fill()
+}
+
+export function paintPlaces(context, { view, ratio, paint }, { points, at, edge }) {
+  const to = ({ x, y }) => context.setTransform(ratio, 0, 0, ratio, (x + view.x) * view.z * ratio, (y + view.y) * view.z * ratio)
+  if (at) { to(at); halo(context, paint, edge ? paint.haloSmall : paint.haloRadius) }
+  for (const point of points) { to(point); ring(context, paint, paint.point, paint.pointFill) }
+}
+
 export function paintPoints(context, { view, ratio, paint }, { kind, handles, activeId, touch }) {
   const at = ({ x, y }) => context.setTransform(ratio, 0, 0, ratio, (x + view.x) * view.z * ratio, (y + view.y) * view.z * ratio)
   const active = handles.find(handle => handle.id === activeId)
-  if (active) { at(active); context.fillStyle = paint.halo; context.beginPath(); context.arc(0, 0, touch ? paint.haloTouch : paint.haloRadius, 0, turn); context.fill() }
+  if (active) { at(active); halo(context, paint, touch ? paint.haloTouch : paint.haloRadius) }
   for (const handle of handles) {
     if (handle.hidden) continue
     at(handle)

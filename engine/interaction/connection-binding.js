@@ -1,6 +1,6 @@
 import { getConnectionTarget } from '../../renderer/geometry.js'
 import { connectionCoordinates } from './connection-coordinates.js'
-import { centred, landing } from './landing.js'
+import { centred, edgePoints, landing } from './landing.js'
 import { holdsCommand } from './modifiers.js'
 import { createPace } from './pointer-pace.js'
 
@@ -33,10 +33,13 @@ export function captureBindingTargets(context, shapeId, previous) {
 
 // What a connection's end would hold on to at a point. The line around it says so
 // while an arrow can be drawn, and while one of its ends is pressed or dragged.
-// Nothing with Ctrl or Command (K01).
-export function bindingTargetAt(context, point, input, { camera } = context.read()) {
-  const targetId = input.ctrlKey || holdsCommand(input, context) ? null : context.pick.hold(point, camera.z)
-  return { targetId, ...(targetId && getConnectionTarget(context.index.getRecord(targetId), context.targets.records)) }
+// Nothing with Ctrl or Command (K01). An elbow also to what is up to 8 away from it on
+// the board (L06).
+const around = 8
+const refuses = (input, context) => input.ctrlKey || holdsCommand(input, context)
+const targetOf = (context, targetId) => ({ targetId, ...(targetId && getConnectionTarget(context.index.getRecord(targetId), context.targets.records)) })
+export function bindingTargetAt(context, point, input, { camera, elbow }) {
+  return targetOf(context, refuses(input, context) ? null : context.pick.hold(point, camera.z, elbow ? around : 0))
 }
 
 // Where an end holds on to an object (isolated legacy, 2026-12-01, K01-L13): first to
@@ -52,24 +55,38 @@ export function bindingTargetAt(context, point, input, { camera } = context.read
 // the start by a twentieth of the width. Different on purpose: where it is the start
 // that is dragged, the end goes back to its place as soon as it can.
 const slow = .5, apart = .05
+export const noTarget = Object.freeze({ bindingTargetId: null, bindingPlaces: null })
 export const dwell = 320
+// What is shown of it (L12): for an elbow the points of the object its end can be at,
+// around which it is, and where on the edge. None of that with Alt.
+export function targetShown(context, target, point, { exact, counts, elbow, zoom }) {
+  const { targetId } = target
+  if (!targetId) return noTarget
+  if (!elbow || exact) return { bindingTargetId: targetId, bindingPlaces: null }
+  const { local, page } = connectionCoordinates(context.index, targetId), landed = counts || target.open ? landing(target, local(point), { exact, zoom, elbow }) : centred
+  const edge = landed.snap === 'edge', at = edge || landed.snap === 'edge-point' ? Object.freeze(page(landed.point)) : null
+  return { bindingTargetId: targetId, bindingPlaces: Object.freeze({ points: Object.freeze(edgePoints(target, zoom).map(({ point }) => Object.freeze(page(point)))), at, edge }) }
+}
 export function createTerminalBinding(context, shapeId, terminal, press, grip) {
   const { index, targets } = context, pace = createPace(press)
   const bindingAt = end => targets.records.bindingsFrom(shapeId).find(({ props }) => (props.terminal === terminal) === end)
   const original = bindingAt(true), beside = bindingAt(false)
   let bindingId = original?.id || null
   let { targetId: candidate, counts, since } = grip || { targetId: original?.toId ?? null, counts: Boolean(original?.props.isPrecise), since: null }
+  let shown = noTarget
+  const isElbow = () => index.getRecord(shapeId)?.props.kind === 'elbow'
   const matches = (a, b) => a.x === b.x && a.y === b.y
   const beyond = ({ x, y }) => ({ x: x + apart, y })
   function commands(point, input) {
-    const target = bindingTargetAt(context, point, input), { targetId } = target, exact = Boolean(input.altKey)
+    const { camera } = context.read(), elbow = isElbow(), target = bindingTargetAt(context, point, input, { camera, elbow }), { targetId } = target, exact = Boolean(input.altKey)
     pace.add(input)
     if (candidate !== targetId) { candidate = targetId; counts = pace.speed <= slow; since = null }
     since ??= input.time
     counts ||= input.time - since >= dwell
     const existing = targets.records.bindingsFrom(shapeId).filter(b => b.props.terminal === terminal), other = bindingAt(false), shared = targetId && other?.toId === targetId
     const isPrecise = Boolean(exact || target.open || counts || shared && other.props.isPrecise)
-    const { anchor, snap } = targetId && isPrecise ? landing(target, connectionCoordinates(index, targetId).local(point), { exact, zoom: context.read().camera.z }) : centred
+    const { anchor, snap } = targetId && isPrecise ? landing(target, connectionCoordinates(index, targetId).local(point), { exact, zoom: camera.z, elbow }) : centred
+    shown = targetShown(context, target, point, { exact, counts: isPrecise, zoom: camera.z, elbow })
     const result = []
     if (terminal === 'start' && beside && other?.id === beside.id) {
       const own = beside.props.normalizedAnchor, normalizedAnchor = shared && matches(own, anchor) ? beyond(own) : own
@@ -84,5 +101,11 @@ export function createTerminalBinding(context, shapeId, terminal, press, grip) {
       props: { ...previous?.props, terminal, normalizedAnchor, isExact: exact, isPrecise, snap },
     } }]
   }
-  return { commands, look: (point, input) => bindingTargetAt(context, point, input).targetId, get targetId() { return candidate }, get needsFrame() { return Boolean(candidate && !counts) } }
+  // Pressed and not dragged yet: what it is on, and where if that counted, whether it
+  // is going to or not. An end that is not held on to anything says nothing (L18, L19).
+  function look(point, input) {
+    const target = targetOf(context, refuses(input, context) ? null : candidate)
+    return targetShown(context, target, point, { exact: input.altKey, counts: true, zoom: context.read().camera.z, elbow: isElbow() })
+  }
+  return { commands, look, get shown() { return shown }, get needsFrame() { return Boolean(candidate && !counts) } }
 }

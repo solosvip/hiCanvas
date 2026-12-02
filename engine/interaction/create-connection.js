@@ -3,7 +3,7 @@ import { screenToCanvas } from '../../renderer/geometry.js'
 import { CanvasEditError } from '../errors.js'
 import { captureCreationParent } from './creation-parent.js'
 import { connectionCoordinates, constrainConnectionPoint, distance, linePoints } from './connection-coordinates.js'
-import { bindingTargetAt, captureBindingTargets, createTerminalBinding } from './connection-binding.js'
+import { bindingTargetAt, captureBindingTargets, createTerminalBinding, noTarget, targetShown } from './connection-binding.js'
 import { isTouch } from './point-handles.js'
 import { styledCreation } from './style-definitions.js'
 
@@ -16,6 +16,7 @@ export const createLineTool = context => createConnectionTool(context, 'line')
 
 function createConnectionTool(context, type) {
   const { session, index, read, change, report } = context
+  const isElbow = () => context.creationStyles(type).props.kind === 'elbow'
   let gesture = null, source = context.creation.takeSource(type), continuation = null, over = null
   function cancel() {
     const current = gesture; gesture = null
@@ -47,14 +48,15 @@ function createConnectionTool(context, type) {
     if (commands.length) session.preview(commands)
     g.expected = JSON.stringify(index.getRecord(g.id)); g.bindings = JSON.stringify(context.targets.records.bindingsFrom(g.id))
     g.targetsMatch = captureBindingTargets(context, g.id, g.targetsMatch)
-    change({ selectedIds: [g.id], mode: g.moved ? 'dragging' : 'pointing', bindingTargetId: (g.started ? g.endBinding.targetId : g.endBinding?.look(g.point, input)) || null })
+    change({ selectedIds: [g.id], mode: g.moved ? 'dragging' : 'pointing', ...!g.endBinding ? noTarget : g.started ? g.endBinding.shown : g.startBinding.look(g.point, input) })
   }
   // Before anything is pressed, what an arrow would start on. A finger is over nothing.
   function hoverAt(input, state) {
     if (type !== 'arrow' || isTouch(input)) return {}
-    const { targetId } = bindingTargetAt(context, screenToCanvas(input.point, state.camera), input, state)
+    const elbow = isElbow(), point = screenToCanvas(input.point, state.camera), target = bindingTargetAt(context, point, input, { camera: state.camera, elbow }), { targetId } = target
     if (over?.targetId !== targetId) over = { targetId, since: input.time }
-    return { bindingTargetId: targetId }
+    over.input = input; over.waits = Boolean(elbow && targetId && input.time - over.since < rest)
+    return targetShown(context, target, point, { exact: input.altKey, counts: !over.waits, zoom: state.camera.z, elbow })
   }
   function hover(input) { change({ bindingTargetId: null, ...hoverAt(input, read()) }) }
   function down(input) {
@@ -68,7 +70,7 @@ function createConnectionTool(context, type) {
     const replace = continuing && continuation.seed
     const origin = continuing ? points.at(replace ? -2 : -1) : { x: 0, y: 0 }, endId = continuing ? replace ? points.at(-1).id : getIndexAbove(points.at(-1).index) : 'a2'
     const id = continuing ? last.id : `shape:${globalThis.crypto.randomUUID()}`
-    const start = type === 'arrow' ? bindingTargetAt(context, point, input).targetId : null, counts = !isTouch(input) && over?.targetId === start && input.time - over.since >= rest
+    const start = type === 'arrow' ? bindingTargetAt(context, point, input, { camera: read().camera, elbow: isElbow() }).targetId : null, counts = !isTouch(input) && over?.targetId === start && input.time - over.since >= rest
     session.beginGesture()
     gesture = { id, pointerId: input.pointerId, point, screen: input.point, styles: continuing ? null : context.creationStyles(type), before: [...read().selectedIds], parent, coordinates, continuing, origin, endId,
       points: continuing ? last.props.points : { a1: { id: 'a1', index: 'a1', x: 0, y: 0 } },
@@ -93,8 +95,11 @@ function createConnectionTool(context, type) {
       return result
     }).catch(error => { if (current.generation === context.creation.generation()) change({ selectedIds: current.before }); report(error); throw error })
   }
-  return { cancel, hoverAt, applyChanges: changes => gesture?.targetsMatch.apply(changes), get needsFrame() { return Boolean(gesture?.moved && gesture.endBinding?.needsFrame) },
-    frame(time) { if (gesture?.lastInput) preview({ ...gesture.lastInput, time }) }, dispatch(input) {
+  return { cancel, hoverAt, hoverEnd: () => { over = null }, applyChanges: changes => gesture?.targetsMatch.apply(changes), get needsFrame() { return gesture ? Boolean(gesture.moved && gesture.endBinding?.needsFrame) : Boolean(over?.waits) },
+    frame(time) {
+      if (gesture?.lastInput) preview({ ...gesture.lastInput, time })
+      else if (over?.waits && read().mode === 'idle' && time - over.since >= rest) hover({ ...over.input, time })
+    }, dispatch(input) {
     if (input.type === 'pointer_down') return down(input)
     if (input.type === 'pointer_move') return gesture ? preview(input) : hover(input)
     if (input.type === 'pointer_up' && input.pointerId === gesture?.pointerId) return up(input)

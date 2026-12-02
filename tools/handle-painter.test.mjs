@@ -10,14 +10,14 @@ import { executeCanvasCommands } from '../engine/index.js'
 import { createConnectionContext, getConnectionGeometry } from '../renderer/geometry.js'
 import { connectionView } from '../renderer/connection-view.js'
 import { createAnchorLines, dashesOf, paintAnchors } from '../renderer/anchor-painter.js'
-import { paintPoints, paintSelectionHandles } from '../renderer/handle-painter.js'
+import { paintPlaces, paintPoints, paintSelectionHandles } from '../renderer/handle-painter.js'
 import { GroupFrame } from '../renderer/group-frame.js'
 import { checkedHints } from '../renderer/outlines.js'
 import { createOutlinePainter } from '../renderer/outline-painter.js'
 import { createOutlinePaths, outlineIds } from '../renderer/outline-paths.js'
 import { checkedOverlays } from '../renderer/overlays.js'
 
-const paint = Object.freeze({ color: 'blue', handleFill: 'board', pointFill: 'white', halo: 'halo', anchor: 'grey', stroke: 1.5, dash: 4, period: 8, hint: 2.5, corner: 8, point: 4, pointSmall: 3, haloRadius: 12, haloTouch: 20, rotateOffset: 15.75, rotateRadius: 4.5, barWidth: 4, barLength: 18, anchorStroke: 2, anchorInset: 4, anchorCross: 3, anchorRing: 4 })
+const paint = Object.freeze({ color: 'blue', handleFill: 'board', pointFill: 'white', halo: 'halo', anchor: 'grey', stroke: 1.5, dash: 4, period: 8, hint: 2.5, corner: 8, point: 4, pointSmall: 3, haloRadius: 12, haloSmall: 8, haloTouch: 20, rotateOffset: 15.75, rotateRadius: 4.5, barWidth: 4, barLength: 18, anchorStroke: 2, anchorInset: 4, anchorCross: 3, anchorRing: 4 })
 const round = (value, by = 1e6) => Math.round(value * by) / by + 0
 // Records every mark with where it lands on the screen, in CSS pixels of the canvas.
 function recorder(ratio) {
@@ -108,7 +108,7 @@ test('虚线 2 像素圆头，任何缩放一样粗；记号只在移动时画�
 
 test('操作提示：列表和编号查一遍；目标算在轮廓里，只算一次', () => {
   const hints = checkedHints({ kind: 'hints', targetId: 'shape:a', arrowId: 'shape:r', marks: true, more: 1 })
-  assert.deepEqual(hints, { kind: 'hints', targetId: 'shape:a', frameId: null, arrowId: 'shape:r', marks: true }); assert.ok(Object.isFrozen(hints)); assert.deepEqual(checkedHints({ kind: 'hints' }), { kind: 'hints', targetId: null, frameId: null, arrowId: null, marks: false })
+  assert.deepEqual(hints, { kind: 'hints', targetId: 'shape:a', frameId: null, arrowId: 'shape:r', places: null, marks: true }); assert.ok(Object.isFrozen(hints)); assert.deepEqual(checkedHints({ kind: 'hints' }), { kind: 'hints', targetId: null, frameId: null, arrowId: null, places: null, marks: false })
   for (const wrong of [{ targetId: 3 }, { frameId: {} }, { arrowId: 1 }, { marks: 1 }]) assert.throws(() => checkedHints({ kind: 'hints', ...wrong }), Error, JSON.stringify(wrong))
   const outline = { ids: ['shape:a', 'shape:b'], labelIds: [], hoveredId: 'shape:c' }; assert.deepEqual([...outlineIds(outline, 'shape:a')], ['shape:a', 'shape:b', 'shape:c']); assert.deepEqual([...outlineIds(outline, 'shape:d')], ['shape:a', 'shape:b', 'shape:c', 'shape:d']); assert.deepEqual([...outlineIds(undefined, 'shape:d')], ['shape:d']); assert.deepEqual([...outlineIds(null)], [])
   const note = { kind: 'note', id: 'shape:n', bounds: { x: 0, y: 0, w: 0, h: 0 }, activeId: 'top', handles: [{ id: 'top', kind: 'create', x: 1, y: 2, angle: 1 }] }, line = { ...note, kind: 'connection', touch: true, activeId: undefined, handles: [{ id: 'a', kind: 'vertex', x: 1, y: 2, hidden: true }] }, group = { kind: 'focused-group', id: 'shape:G', bounds: { x: 0, y: 0, w: 5, h: 5 } }
@@ -116,23 +116,39 @@ test('操作提示：列表和编号查一遍；目标算在轮廓里，只算�
   for (const wrong of [{ ...note, handles: [{ ...note.handles[0], angle: undefined }] }, { ...line, handles: [{ ...line.handles[0], kind: 'corner' }] }, { ...group, bounds: { x: 0, y: 0, w: NaN, h: 1 } }]) assert.throws(() => checkedOverlays([wrong]), /覆盖层/)
 })
 
-test('虚线在轮廓下面；画框提示 2.5 像素，在轮廓上面；手柄、圆点最上面；选中的组描虚线框；换主题重读令牌', () => {
+test('接点：四个白底蓝边的圆点，光晕在它们下面，吸住接点时半径 12、在边上 8；没有点时只有光晕', () => every((step, z, r) => {
+  const spot = ({ x, y }) => [round((x + 20) * z), round((y - 30) * z)], circle = (at, radius) => ({ at: spot(at), r: radius, from: 0, to: round(Math.PI * 2) }), brief = () => r.take().map(mark => [mark[0], mark[1], ...(mark[0] === 'stroke' ? [mark[2], ...mark[3]] : mark[2])])
+  const points = [{ x: 60, y: 20 }, { x: 60, y: 80 }, { x: 10.5, y: 50.25 }, { x: 110, y: 50 }], rings = points.flatMap(point => [['fill', 'white', circle(point, 4)], ['stroke', 'blue', 1.5, circle(point, 4)]])
+  paintPlaces(r.context, step, { points, at: null, edge: false }); assert.deepEqual(brief(), rings)
+  paintPlaces(r.context, step, { points, at: points[2], edge: false }); assert.deepEqual(brief(), [['fill', 'halo', circle(points[2], 12)], ...rings])
+  paintPlaces(r.context, step, { points, at: { x: 10, y: 31 }, edge: true }); assert.deepEqual(brief(), [['fill', 'halo', circle({ x: 10, y: 31 }, 8)], ...rings])
+  paintPlaces(r.context, step, { points: [], at: { x: 10, y: 31 }, edge: true }); assert.deepEqual(brief(), [['fill', 'halo', circle({ x: 10, y: 31 }, 8)]])
+}))
+
+test('接点的坐标必须是有限数，是另一份、不能改', () => {
+  const places = { points: [{ x: 1, y: 2 }], at: { x: 3, y: 4 }, edge: true }, checked = checkedHints({ kind: 'hints', targetId: 'shape:a', places })
+  assert.deepEqual(checked.places, places); assert.notEqual(checked.places.points, places.points); for (const part of [checked.places, checked.places.points, checked.places.points[0], checked.places.at]) assert.ok(Object.isFrozen(part))
+  assert.equal(checkedHints({ kind: 'hints' }).places, null); assert.equal(checkedHints({ kind: 'hints', places: { points: [], at: null, edge: false } }).places.at, null)
+  for (const wrong of [{ ...places, points: null }, { ...places, points: [{ x: 1, y: NaN }] }, { ...places, points: [null] }, { ...places, at: { x: Infinity, y: 1 } }, { ...places, edge: undefined }]) assert.throws(() => checkedHints({ kind: 'hints', places: wrong }), /接点/)
+})
+
+test('虚线在轮廓下面；画框提示 2.5 像素，在轮廓上面；接点又在上面，手柄、圆点最上面；选中的组描虚线框；换主题重读令牌', () => {
   globalThis.Path2D = class { addPath() {} moveTo() {} lineTo() {} closePath() {} }
   const names = { color: '--color-overlay-selection', handleFill: '--color-overlay-handle-fill', pointFill: '--color-overlay-point-fill', halo: '--color-overlay-halo', anchor: '--color-overlay-anchor' }
-  const numbers = { stroke: 'outline-stroke', dash: 'outline-dash', period: 'outline-period', hint: 'hint-stroke', corner: 'corner-size', point: 'point-radius', pointSmall: 'point-radius-small', haloRadius: 'halo-radius', haloTouch: 'halo-radius-touch', rotateOffset: 'touch-rotate-offset', rotateRadius: 'touch-rotate-radius', barWidth: 'touch-bar-width', barLength: 'touch-bar-length', anchorStroke: 'anchor-stroke', anchorInset: 'anchor-inset', anchorCross: 'anchor-cross', anchorRing: 'anchor-ring' }
+  const numbers = { stroke: 'outline-stroke', dash: 'outline-dash', period: 'outline-period', hint: 'hint-stroke', corner: 'corner-size', point: 'point-radius', pointSmall: 'point-radius-small', haloRadius: 'halo-radius', haloSmall: 'halo-radius-small', haloTouch: 'halo-radius-touch', rotateOffset: 'touch-rotate-offset', rotateRadius: 'touch-rotate-radius', barWidth: 'touch-bar-width', barLength: 'touch-bar-length', anchorStroke: 'anchor-stroke', anchorInset: 'anchor-inset', anchorCross: 'anchor-cross', anchorRing: 'anchor-ring' }
   let theme = 'light', reads = 0; const values = () => ({ ...Object.fromEntries(Object.entries(names).map(([key, name]) => [name, `${paint[key]}-${theme}`])), ...Object.fromEntries(Object.entries(numbers).map(([key, name]) => [`--spacing-overlay-${name}`, `${paint[key]}px`])) })
   const r = recorder(1), canvas = { width: 0, height: 0, style: {}, getContext: () => r.context, ownerDocument: { defaultView: { getComputedStyle: () => { reads++; const current = values(); return { getPropertyValue: name => current[name] ?? '' } } } } }
   Object.assign(r.context, { clearRect() {} }); const painter = createOutlinePainter(canvas); painter.resize({ w: 800, h: 600, ratio: 1 })
   const entry = { path: new globalThis.Path2D(), origin: { x: 0, y: 0 }, left: 0, top: 0, right: 50, bottom: 50 }, frame = { x: 0, y: 0, w: 80, h: 40, rotation: 0 }
-  const next = { view: { x: 0, y: 0, z: 1 }, entries: [entry], groups: [frame], box: { bounds: { x: 0, y: 0, w: 9, h: 9 } }, taking: [entry], marks: false, theme: 'light',
+  const next = { view: { x: 0, y: 0, z: 1 }, entries: [entry], groups: [frame], box: { bounds: { x: 0, y: 0, w: 9, h: 9 } }, taking: [entry], places: { points: [{ x: 7, y: 7 }], at: { x: 8, y: 8 }, edge: true }, marks: false, theme: 'light',
     anchors: [{ origin: { x: 0, y: 0 }, path: { length: 100, slice: () => ({ points: [{ x: 0, y: 0 }, { x: 1, y: 0 }] }) }, anchor: { x: 100, y: 0 }, precise: false, angle: 0 }],
     handles: { bounds: { x: 0, y: 0 }, handles: [{ id: 'top_left', kind: 'resize', corner: true, x: 0, y: 0 }] }, points: { kind: 'connection', handles: [{ id: 'a', kind: 'vertex', x: 5, y: 5 }], activeId: 'a' } }
   painter.paint(next)
-  assert.deepEqual(r.take().map(mark => mark.slice(0, 3).filter(part => ['string', 'number'].includes(typeof part)).join(' ')), ['stroke grey-light 2', 'stroke blue-light 1.5', ...Array(4).fill('stroke blue-light 1.5'), 'stroke blue-light 2.5', ...Array(4).fill('fillRect blue-light'), 'fillRect board-light', 'strokeRect blue-light', 'fill halo-light', 'fill white-light', 'stroke blue-light 1.5'])
+  assert.deepEqual(r.take().map(mark => mark.slice(0, 3).filter(part => ['string', 'number'].includes(typeof part)).join(' ')), ['stroke grey-light 2', 'stroke blue-light 1.5', ...Array(4).fill('stroke blue-light 1.5'), 'stroke blue-light 2.5', ...Array(4).fill('fillRect blue-light'), 'fill halo-light', 'fill white-light', 'stroke blue-light 1.5', 'fillRect board-light', 'strokeRect blue-light', 'fill halo-light', 'fill white-light', 'stroke blue-light 1.5'])
   painter.paint({ ...next, view: { x: 1, y: 0, z: 1 } }); assert.equal(reads, 1, '移动画布不重读'); r.take(); theme = 'dark'; painter.paint({ ...next, theme: 'dark' }); assert.equal(reads, 2); assert.ok(r.take().some(mark => mark[1] === 'board-dark'))
   // Each of them alone is enough to show the canvas, and to repaint it.
-  const bare = { ...next, entries: [], groups: [], taking: [], anchors: [], handles: null, points: null, box: null, theme: 'dark' }
-  for (const key of ['groups', 'taking', 'anchors', 'handles', 'points', 'box', 'entries']) { painter.paint(bare); assert.equal(canvas.style.visibility, 'hidden', key); r.take(); painter.paint({ ...bare, [key]: next[key] }); assert.equal(canvas.style.visibility, '', key); assert.ok(r.take().length, key) }
+  const bare = { ...next, entries: [], groups: [], taking: [], anchors: [], handles: null, points: null, places: null, box: null, theme: 'dark' }
+  for (const key of ['groups', 'taking', 'places', 'anchors', 'handles', 'points', 'box', 'entries']) { painter.paint(bare); assert.equal(canvas.style.visibility, 'hidden', key); r.take(); painter.paint({ ...bare, [key]: next[key] }); assert.equal(canvas.style.visibility, '', key); assert.ok(r.take().length, key) }
   painter.paint({ ...next, theme: 'dark' }); r.take(); theme = 'light'; painter.paint({ ...next, theme: 'light' }); assert.ok(r.take().some(mark => mark[1] === 'board-light'), '只换主题也重画'); theme = 'dark'
   painter.paint({ ...next, marks: true, theme: 'dark' }); const count = r.take().length; painter.paint({ ...next, marks: false, theme: 'dark' }); assert.equal(r.take().length, count - 1, '记号变了要重画')
 })

@@ -18,7 +18,8 @@ import { createAnchorLines } from './anchor-painter.js'
 // ending with half a one, so that corners are always covered.
 // The line around what an arrow would hold on to is another outline. A frame about to
 // take in what is moved has 2.5 px instead, centred on its edge like the rest (64 and
-// 255 on a whole position), at every zoom, light and dark (I03, I04).
+// 255 on a whole position), at every zoom, light and dark (I03, I04). Where an elbow's end can
+// be put on its target is marked by points, over the lines and under the arrow's own.
 // One canvas for all of it: 5000 outlines are a single stroke, where an element
 // per object would be 5000 more layers to move on every step. It is painted in
 // the commit that moves the board, so the lines never trail what they go round.
@@ -50,9 +51,10 @@ export function checkedOutline(item) {
   return Object.freeze({ kind: 'outline', ids: idList(item.ids || empty), labelIds: idList(item.labelIds || empty), hoveredId: item.hoveredId ?? null, groups: groupFrames(item.groups) })
 }
 export function checkedHints(item) {
-  const { targetId = null, frameId = null, arrowId = null, marks = false } = item
+  const { targetId = null, frameId = null, arrowId = null, places = null, marks = false } = item
   if (![targetId, frameId, arrowId].every(maybeId) || typeof marks !== 'boolean') throw new Error('操作提示需要对象ID或null。')
-  return Object.freeze({ kind: 'hints', targetId, frameId, arrowId, marks })
+  if (places && (!Array.isArray(places.points) || ![...places.points, ...places.at ? [places.at] : []].every(point => Number.isFinite(point?.x) && Number.isFinite(point.y)) || typeof places.edge !== 'boolean')) throw new Error('接点需要画布上的有限坐标。')
+  return Object.freeze({ kind: 'hints', targetId, frameId, arrowId, places: places && Object.freeze({ points: Object.freeze(places.points.map(({ x, y }) => Object.freeze({ x, y }))), at: places.at ? Object.freeze({ x: places.at.x, y: places.at.y }) : null, edge: places.edge }), marks })
 }
 
 const sameBox = (a, b) => a === b || Boolean(a && b && a.rotation === b.rotation && ['x', 'y', 'w', 'h'].every(key => a.bounds[key] === b.bounds[key]))
@@ -100,7 +102,7 @@ export function CanvasOutlines({ scene, camera, overlays, theme }) {
     observer.observe(host); watch()
     return () => { observer.disconnect(); scale.removeEventListener('change', rescale); painter.current = null }
   }, [])
-  useLayoutEffect(() => { painter.current.paint({ view, entries, groups, box, handles, points, taking, anchors, marks: Boolean(hints?.marks), theme: colors }) })
+  useLayoutEffect(() => { painter.current.paint({ view, entries, groups, box, handles, points, taking, places: hints?.places || null, anchors, marks: Boolean(hints?.marks), theme: colors }) })
   useEffect(() => () => { read(null); readFrame(null); readAnchors(null) }, [read, readFrame, readAnchors])
   return h('canvas', { ref, 'data-canvas-outlines': '', 'aria-hidden': true, style: canvasStyle })
 }

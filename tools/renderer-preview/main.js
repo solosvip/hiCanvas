@@ -92,7 +92,7 @@ Object.defineProperty(window, '__HICANVAS_RENDERER_PREVIEW__', { value: Object.f
   if (!controls) throw new Error('预览尚未挂载。')
   controls.resetCamera(camera)
   if (clearSelection) interaction.select('clear')
-} }), writable: false, configurable: false })
+}, setStyles: patch => interaction.setStyles(patch) }), writable: false, configurable: false })
 
 try {
   await prepareCanvasFonts(document, { onWarning: async diagnostic => {

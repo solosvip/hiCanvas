@@ -131,6 +131,7 @@ spacing:
   overlay-point-radius-small: 3px
   overlay-point-hit: 24px
   overlay-halo-radius: 12px
+  overlay-halo-radius-small: 8px
   overlay-halo-radius-touch: 20px
   overlay-touch-hit: 44px
   overlay-touch-rotate-offset: 15.75px
@@ -272,7 +273,7 @@ Cowart 与 tldraw 的既有组件是本轮沿用的上游界面。`src/styles/co
 
 用手指选中时：框上方中间外 overlay-touch-rotate-offset 处有一个圆形旋转柄（半径 overlay-touch-rotate-radius，画板底色、同样的描边），框窄于 32px 时在左边中间，再矮就没有；单张图片和视频在下方，倒过来时回到上方；文字对象高 46px 起两侧各有一条竖条（overlay-touch-bar-width × overlay-touch-bar-length，圆头）改宽度。线条能加的点一直画，用小一号的圆；按住点的光晕是 overlay-halo-radius-touch。手指的点击范围不小于 overlay-touch-hit（44px）；角往框里只到边长的四分之一，小对象中间留给移动。
 
-操作提示（2026-11-30、12-01 读旧版画布的像素）：箭头要连的对象，和悬停一样沿轮廓描一圈；要放进去的画框描 overlay-hint-stroke（2.5px）。选中的箭头绑定了对象时，从尖到锚点有一段虚线：overlay-anchor 色、overlay-anchor-stroke 宽、圆头，两头各留 overlay-anchor-inset，分段规则写在 `renderer/anchor-painter.js`；移动时锚点画记号，对着一个点是边长 overlay-anchor-cross 的叉，对着对象是半径 overlay-anchor-ring 的圈。正在里面的组有一个虚线外框，overlay-group 色、overlay-group-stroke（1px）、圆头，画在组里、成员的下面，分段规则写在 `renderer/group-frame.js`。光晕、锚点虚线、组的外框两套主题取值不同，其余相同。
+操作提示（2026-11-30、12-01 读旧版画布的像素）：箭头要连的对象，和悬停一样沿轮廓描一圈；要放进去的画框描 overlay-hint-stroke（2.5px）。折角箭头要连的对象，它的中线和轮廓相交的地方各有一个接点，画得和控制点一样（overlay-point-radius、overlay-point-fill、同样的描边）；终点吸在接点上时那里多一圈 overlay-halo、半径 overlay-halo-radius，落在边上别的地方时那一圈是 overlay-halo-radius-small（8px）、没有圆点，落在正中间或里面没有光晕。选中的箭头绑定了对象时，从尖到锚点有一段虚线：overlay-anchor 色、overlay-anchor-stroke 宽、圆头，两头各留 overlay-anchor-inset，分段规则写在 `renderer/anchor-painter.js`；移动时锚点画记号，对着一个点是边长 overlay-anchor-cross 的叉，对着对象是半径 overlay-anchor-ring 的圈。正在里面的组有一个虚线外框，overlay-group 色、overlay-group-stroke（1px）、圆头，画在组里、成员的下面，分段规则写在 `renderer/group-frame.js`。光晕、锚点虚线、组的外框两套主题取值不同，其余相同。
 
 基础画板、拖动手柄、标注工具、颜色与样式面板、图片工具栏、AI 框及生成面板、HTML 编辑工具栏、Slides 工具栏与演示层均复用上游组件。默认、悬停、焦点、选中、禁用、加载、错误状态沿用已有实现。
 
