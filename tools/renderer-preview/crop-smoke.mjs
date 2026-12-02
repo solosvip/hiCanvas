@@ -55,6 +55,9 @@ export async function cropSmoke(target, output) {
     // and ends the crop; panning the board keeps it, and Escape then ends it.
     await load('crops'); await open(0, 400, 280); await move(600, 240); await down(600, 240); equal([(await state()).croppingId, (await state()).selectedIds], [null, ['shape:b']], '按在别的对象上')
     await drag([[620, 250], [640, 260]]); await up(640, 260); await saved(); equal([(await shape()).x, (await shape()).y], [600, 220], '别的对象跟着走')
+    const outside = async (name, extra, after) => { await open(0, 400, 280); await move(280, 180); await down(280, 180, extra); const pressed = await state(); await up(280, 180, extra); equal([pressed.croppingId, (await state()).croppingId, (await state()).selectedIds], after, name) }
+    await outside('右键按框外', { button: 'right', buttons: 2 }, ['shape:0', 'shape:0', ['shape:0']]); await outside('Shift 按框外', { modifiers: 8 }, [null, null, ['shape:0']]); await outside('按框外', {}, [null, null, []])
+    await open(0, 400, 280); await move(280, 180); await down(280, 180); await drag([[300, 190], [320, 195]]); equal([(await state()).croppingId, (await state()).mode], [null, 'marquee'], '框外拖是框选'); await up(320, 195)
     const sight = async () => { const { topLeft } = (await shape()).crop; return [topLeft.x, topLeft.y].map(value => Math.round(value * 10000) / 10000) }
     await load('crops'); await open(0, 400, 280); await move(400, 280); await down(400, 280); for (const [x, y] of [[410, 286], [420, 292]]) await move(x, y, { button: 'left', buttons: 1, modifiers: 8 })
     equal(await sight(), [.2, .25], 'Shift 拖图只走横的'); await key('keyUp', 'Shift'); equal(await sight(), [.2, .2125], '放开 Shift'); await key('keyDown', 'Shift', ['shift']); equal(await sight(), [.2, .25], '按下 Shift')
@@ -84,6 +87,7 @@ export async function cropSmoke(target, output) {
       await reopen(); await touch('touchStart', [at]); await touch('touchMove', [[at[0] + dx / 2, at[1] + dy / 2]]); await touch('touchMove', [[at[0] + dx, at[1] + dy]]); const { mode } = await state(); near([await ink()], [0], `手指拖${name}`, 0); await touch('touchEnd', []); await saved()
       const after = await shape(), moved = mode === 'crop-moving' ? 'move' : after.rotation ? 'turn' : [after.x !== 300 && 'left', after.y !== 200 && 'top', after.x + after.w !== 500 && 'right', after.y + after.h !== 360 && 'bottom'].filter(Boolean).join(' '); equal(moved, part, `手指按${name}`); equal((await state()).croppingId, 'shape:0', `手指按${name}后`)
     }
+    await reopen(); await tap(250, 150); equal([(await state()).croppingId, (await state()).selectedIds], [null, []], '手指点框外')
     await fingers(false); await flush()
     return results
   })

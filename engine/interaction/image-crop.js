@@ -61,9 +61,10 @@ export function createImageCrop(context) {
   }
   const handleAt = (input, overlay = describe(read())) => hitSelectionHandle(overlay, screenToCanvas(input.point, read().camera), read().camera.z, handleMetrics, isTouch(input))
   const frameOf = overlay => ({ ...overlay.bounds, rotation: overlay.rotation })
-  function outside(input) {
+  // Outside the frame and on none of its handles, which is what was found under the press.
+  function outside(input, handle) {
     const overlay = describe(read())
-    if (!overlay || handleAt(input, overlay)) return false
+    if (!overlay || handle) return false
     const frame = frameOf(overlay), local = pointInFrame(frame, screenToCanvas(input.point, read().camera))
     return local.x < 0 || local.y < 0 || local.x > frame.w || local.y > frame.h
   }
@@ -73,13 +74,13 @@ export function createImageCrop(context) {
     const handle = handleAt(input, overlay), frame = frameOf(overlay)
     if (handle?.kind === 'rotate') return turn.begin(input, handle, frame)
     session.beginGesture()
-    gesture = { shape, frame, handle, temporary, pointerId: input.pointerId, start: pointInFrame(frame, point), startPoint: point, startScreen: input.point, expected: selection.expected([shape.id]) }
+    gesture = { shape, frame, handle, temporary, pointerId: input.pointerId, start: pointInFrame(frame, point), startCanvas: point, startScreen: input.point, expected: selection.expected([shape.id]) }
   }
   // Shift keeps the picture on the screen axis it has gone further on, ties horizontal.
-  function along(gesture, point, shiftKey) {
-    if (gesture.handle || !shiftKey) return point
-    const dx = point.x - gesture.startPoint.x, dy = point.y - gesture.startPoint.y
-    return Math.abs(dx) >= Math.abs(dy) ? { x: point.x, y: gesture.startPoint.y } : { x: gesture.startPoint.x, y: point.y }
+  function onOneAxis(drag, point, shiftKey) {
+    if (drag.handle || !shiftKey) return point
+    const from = drag.startCanvas, dx = point.x - from.x, dy = point.y - from.y
+    return Math.abs(dx) >= Math.abs(dy) ? { x: point.x, y: from.y } : { x: from.x, y: point.y }
   }
   function move(input) {
     const overlay = describe(read()), point = screenToCanvas(input.point, read().camera)
@@ -89,7 +90,7 @@ export function createImageCrop(context) {
     if (input.pointerId !== gesture.pointerId) return
     gesture.lastInput = input
     if (Math.hypot(input.point.x - gesture.startScreen.x, input.point.y - gesture.startScreen.y) <= 4 && !gesture.changed) return
-    const local = pointInFrame(gesture.frame, along(gesture, point, input.shiftKey)), delta = { x: local.x - gesture.start.x, y: local.y - gesture.start.y }
+    const local = pointInFrame(gesture.frame, onOneAxis(gesture, point, input.shiftKey)), delta = { x: local.x - gesture.start.x, y: local.y - gesture.start.y }
     if (!gesture.handle) preview({ operation: 'move', delta })
     else {
       const shape = gesture.shape, ratio = read().cropAspectRatio || (input.shiftKey ? shape.props.w / shape.props.h : null)
@@ -166,7 +167,7 @@ export function createImageCrop(context) {
         const command = holdsCommand(input, context), handle = handleAt(input)
         // With Command anything but a handle is pressed as if nothing were cropped,
         // and a handle crops once. Outside the frame the crop ends and the press goes on.
-        if (command && handle?.kind !== 'resize' || outside(input)) { finish(); return { handled: false } }
+        if ((command && handle?.kind !== 'resize') || outside(input, handle)) { finish(); return { handled: false } }
         return { handled: true, result: down(input, command) }
       }
       if (input.type === 'pointer_down') return { handled: true, result: down(input) }

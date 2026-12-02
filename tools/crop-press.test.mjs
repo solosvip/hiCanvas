@@ -39,7 +39,7 @@ test('裁剪中按在框外：先结束裁剪，这一下照普通按下处理�
   await cropping(async ({ drag }) => { const r = await drag([280, 180], [330, 230], alt); assert.deepEqual([r.dragged[0], r.dragged[1], r.released.slice(1)], ['scribble', null, [null, ['a']]]) })
   await cropping(async ({ drag }) => { const r = await drag([280, 180], [330, 230], shift); assert.deepEqual([r.pressed.slice(1), r.dragged, r.released.slice(1)], [[null, ['a']], ['marquee', null, ['a']], [null, ['a']]]) })
   // Another object is chosen and goes with the pointer; a member of a group chooses the group.
-  await cropping(async ({ drag, at, seen }) => { const before = seen(), r = await drag([600, 240], [640, 260]); assert.deepEqual([r.pressed.slice(1), r.released.slice(1), at('b'), seen()], [[null, ['b']], [null, ['b']], [600, 220], before]) })
+  await cropping(async ({ f, drag, at, seen }) => { const before = seen(), commits = f.commits.length, r = await drag([600, 240], [640, 260]); assert.deepEqual([r.pressed.slice(1), r.released.slice(1), at('b'), seen(), f.commits.length - commits], [[null, ['b']], [null, ['b']], [600, 220], before, 1]) })
   await cropping(async ({ drag, at }) => { const r = await drag([340, 450], [370, 470]); assert.deepEqual([r.pressed.slice(1), r.released.slice(1), at('grp')], [[null, ['grp']], [null, ['grp']], [330, 440]]) })
   await cropping(async ({ drag, at }) => { const r = await drag([600, 240], [640, 260], shift); assert.deepEqual([r.pressed.slice(1), r.released.slice(1), at('a'), at('b')], [[null, ['a', 'b']], [null, ['a', 'b']], [340, 200], [600, 200]]) })
   // A finger, the same.
@@ -80,6 +80,12 @@ test('拖图途中按下、放开 Shift 马上变，之后的移动照新的算�
     ])
     assert.deepEqual(readings, [[.2, .2125], [.2, .25], [.1975, .25], [.1975, .2125], [.195, .2125]])
     await f.pointer('up', 422, 292)
+  })
+  // On purpose, not read from the legacy editor: on a corner too Shift counts at once, as in every other drag here.
+  await cropping(async ({ f, seen }) => {
+    f.wait(); f.pointer('move', 300, 200, { buttons: 0 }); f.pointer('down', 300, 200); f.pointer('move', 310, 206); f.pointer('move', 340, 212)
+    const readings = [seen().slice(0, 4)]; f.key('Shift', shift); readings.push(seen().slice(0, 4)); f.key('Shift', {}, 'key_up'); readings.push(seen().slice(0, 4))
+    assert.deepEqual(readings, [[340, 212, 160, 148], [340, 232, 160, 128], [340, 212, 160, 148]]); await f.pointer('up', 340, 212)
   })
   await cropping(async ({ f, seen, crop, ids }) => {
     const before = seen(), commits = f.commits.length
