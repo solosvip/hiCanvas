@@ -61,7 +61,7 @@ export async function imageSmoke(window, output) {
   check((await state()).croppingId === 'shape:image-0','真实两次按下松开未进入裁剪')
   await control('finish'); await control('crop')
   check((await state()).croppingId === 'shape:image-0', '裁剪按钮未进入编辑层状态')
-  check(await evaluate('document.querySelectorAll("[data-crop-handle]").length') === 4, '未画出四条边柄')
+  check((await state()).overlays.find(item => item.kind === 'crop').handles.filter(handle => handle.edge && !handle.hidden).length === 4, '未画出四条边柄')
   const revision = (await state()).revision, snapshotReads = (await state()).snapshotReads
   await pointer('mouseMove',340,210); await pointer('mouseDown',340,210)
   await pointer('mouseMove',320,210); check((await state()).selectedShapes[0].w === 220, '右边柄第一帧不跟手')

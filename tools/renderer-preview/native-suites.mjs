@@ -18,6 +18,7 @@ import { commandSmoke } from './command-smoke.mjs'
 import { themeSmoke } from './theme-smoke.mjs'
 import { detailsSmoke } from './details-smoke.mjs'
 import { hintsSmoke } from './hints-smoke.mjs'
+import { cropSmoke } from './crop-smoke.mjs'
 import { outlinesSmoke } from './outlines-smoke.mjs'
 import { actionsSmoke } from './actions-smoke.mjs'
 import { duplicateSmoke } from './duplicate-smoke.mjs'
@@ -137,7 +138,7 @@ const suites = [
   suite('commandOnly', 'command', 'gallery=text-format&edgeScrolling=0', [sample('command', commandSmoke)]),
   suite('themeOnly', 'theme', 'gallery=theme&theme=light&edgeScrolling=0', [sample('theme', themeSmoke)]),
   suite('detailsOnly', 'details', 'gallery=details&theme=light&edgeScrolling=0', [sample('details', detailsSmoke)]),
-  suite('outlinesOnly', 'outlines', 'gallery=outlines&theme=light&edgeScrolling=0', [sample('outlines', outlinesSmoke), sample('hints', hintsSmoke)]),
+  suite('outlinesOnly', 'outlines', 'gallery=outlines&theme=light&edgeScrolling=0', [sample('outlines', outlinesSmoke), sample('hints', hintsSmoke), sample('crop', cropSmoke)]),
   suite('actionsOnly', 'selection-actions', 'gallery=selection-actions&edgeScrolling=0&reduceMotion=1', [sample('actions', actionsSmoke), sample('duplicates', duplicateSmoke)]),
   suite('lasersOnly', 'laser', 'gallery=laser&edgeScrolling=0', [sample('laser', laserSmoke)], source),
   suite('erasersOnly', 'eraser', 'gallery=eraser&edgeScrolling=0', [sample('eraser', eraserSmoke, context => [context.manifest.eraserColorOnly])]),

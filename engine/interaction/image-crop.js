@@ -2,28 +2,41 @@ import { matchesCanvasShortcut } from './shortcuts.js'
 import { screenToCanvas } from '../../renderer/geometry.js'
 import { CanvasEditError } from '../errors.js'
 import { editableImage, imageCrop, imageSourceSize, imageCropZoom } from '../commands/crop-image.js'
-import { describeSelection, hitSelectionHandle, selectionHandleCursor } from './selection-handles.js'
+import { describeSelection, fitCrop, fittedHandles, hitSelectionHandle, selectionHandleCursor } from './selection-handles.js'
+import { createHandleGesture } from './handle-gesture.js'
+import { isTouch } from './point-handles.js'
 import { pointInFrame } from './selection-frame.js'
 import { resizedImageCrop } from './crop-resize.js'
 import { holdsCommand } from './modifiers.js'
 
+const dragging = new Set(['crop-resizing', 'crop-moving'])
+// 2026-12-01, isolated legacy with native input (N03-N07). The frame is there while a
+// handle or the picture is pressed, not while it is dragged; the rest of the picture
+// shows through all the time. Turning works as on a selected object, from the press
+// on without either of them, and leaves it cropped; two clicks there show all of the
+// picture again. With Command only the corners and sides are taken.
 export function createImageCrop(context) {
   const { session, selection, targets, read, change, report, handleMetrics } = context
+  const turn = createHandleGesture(context)
   let gesture = null
   const current = () => session.store.get(read().croppingId)
   function describe(state) {
     const shape = session.store.get(state.croppingId)
-    if (shape?.type !== 'image' || !targets.isSelectable(shape.id)) return null
+    if (shape?.type !== 'image' || !targets.isSelectable(shape.id) || turn.active) return null
+    const bare = dragging.has(state.mode)
     const overlay = describeSelection(selection, [shape.id]), size = imageSourceSize(shape), crop = imageCrop(shape)
     const asset = session.store.get(shape.props.assetId)
-    return { ...overlay, kind: 'crop', handles: overlay.handles.filter(h => h.kind === 'resize'), image: Object.freeze({ src: asset?.props.src || '', w: size.w, h: size.h, x: -crop.topLeft.x * size.w, y: -crop.topLeft.y * size.h, flipX: shape.props.flipX, flipY: shape.props.flipY, isAnimated: Boolean(asset?.props.isAnimated), playing: shape.props.playing }) }
+    return { ...overlay, kind: 'crop', ...(bare && { edges: false }), handles: bare ? [] : fittedHandles(overlay, fitCrop(overlay, state.camera.z, state.isCoarsePointer)), image: Object.freeze({ src: asset?.props.src || '', w: size.w, h: size.h, x: -crop.topLeft.x * size.w, y: -crop.topLeft.y * size.h, flipX: shape.props.flipX, flipY: shape.props.flipY, isAnimated: Boolean(asset?.props.isAnimated), playing: shape.props.playing }) }
   }
+  const movesPicture = ({ kind, handle }) => !kind && !handle
+  const rest = () => change({ mode: read().croppingId ? 'cropping' : 'idle' })
   function cancel() {
+    if (turn.active) { turn.cancel(); return rest() }
     if (!gesture) return
-    const temporary = gesture.temporary
+    const { temporary } = gesture, cursor = movesPicture(gesture) && { handleCursor: null }
     gesture = null
     if (session.state.get().isGestureActive && !session.state.get().isSubmitting) session.cancelGesture()
-    change({ ...(temporary && { croppingId: null }), mode: !temporary && read().croppingId ? 'cropping' : 'idle' })
+    change({ ...cursor, ...(temporary && { croppingId: null }), mode: !temporary && read().croppingId ? 'cropping' : 'idle' })
   }
   function finish() { cancel(); change({ croppingId: null, mode: 'idle', handleCursor: null }) }
   function begin(id = read().selectedIds.length === 1 ? read().selectedIds[0] : null) {
@@ -40,14 +53,15 @@ export function createImageCrop(context) {
     verify()
     session.preview([{ type: 'put', record: gesture.shape }, { type: 'crop_image', id: gesture.shape.id, ...command }])
     gesture.expected = selection.expected([gesture.shape.id])
-    change({ mode: gesture.kind === 'zoom' ? 'crop-zooming' : gesture.handle ? 'crop-resizing' : 'crop-moving' })
+    change({ mode: gesture.kind === 'zoom' ? 'crop-zooming' : gesture.handle ? 'crop-resizing' : 'crop-moving', ...(movesPicture(gesture) && { handleCursor: 'move' }) })
   }
-  const handleAt = input => hitSelectionHandle(describe(read()), screenToCanvas(input.point, read().camera), read().camera.z, handleMetrics)
+  const handleAt = (input, overlay = describe(read())) => hitSelectionHandle(overlay, screenToCanvas(input.point, read().camera), read().camera.z, handleMetrics, isTouch(input))
   function down(input, temporary = false) {
     if (gesture || input.button !== 0) return
     const shape = current(), overlay = describe(read()), point = screenToCanvas(input.point, read().camera)
-    const handle = handleAt(input)
+    const handle = handleAt(input, overlay)
     const frame = { ...overlay.bounds, rotation: overlay.rotation }, local = pointInFrame(frame, point)
+    if (handle?.kind === 'rotate') return turn.begin(input, handle, frame)
     if (!handle && (local.x < 0 || local.y < 0 || local.x > frame.w || local.y > frame.h)) { finish(); return }
     session.beginGesture()
     gesture = { shape, frame, handle, temporary, pointerId: input.pointerId, start: local, startScreen: input.point, expected: selection.expected([shape.id]) }
@@ -55,8 +69,7 @@ export function createImageCrop(context) {
   function move(input) {
     const overlay = describe(read()), point = screenToCanvas(input.point, read().camera)
     if (!gesture) {
-      const handle = handleAt(input)
-      change({ handleCursor: selectionHandleCursor(handle, overlay?.rotation || 0) || 'move' }); return
+      change({ handleCursor: selectionHandleCursor(handleAt(input, overlay), overlay?.rotation || 0) }); return
     }
     if (input.pointerId !== gesture.pointerId) return
     if (Math.hypot(input.point.x - gesture.startScreen.x, input.point.y - gesture.startScreen.y) <= 4 && !gesture.changed) return
@@ -79,14 +92,14 @@ export function createImageCrop(context) {
   }
   function endGesture() {
     if (!gesture) return Promise.resolve()
-    const { changed, temporary } = gesture; gesture = null
-    change({ mode: temporary ? 'idle' : 'cropping', ...(temporary && { croppingId: null }) })
+    const { changed, temporary } = gesture, cursor = movesPicture(gesture) && { handleCursor: null }; gesture = null
+    change({ ...cursor, mode: temporary ? 'idle' : 'cropping', ...(temporary && { croppingId: null }) })
     if (changed && session.state.get().isGestureActive) return session.commitGesture().catch(error => { report(error); throw error })
     if (session.state.get().isGestureActive) session.cancelGesture()
     return Promise.resolve()
   }
   function actionGesture(kind) {
-    if (gesture || !read().croppingId) throw new CanvasEditError('请先进入裁剪并结束当前手势。', 'busy')
+    if (gesture || turn.active || !read().croppingId) throw new CanvasEditError('请先进入裁剪并结束当前手势。', 'busy')
     const shape = editableImage(session.store, read().croppingId)
     session.beginGesture()
     gesture = { kind, shape, expected: selection.expected([shape.id]) }
@@ -94,7 +107,7 @@ export function createImageCrop(context) {
   function action(action) {
     if (action?.type === 'start') return begin(action.id)
     if (action?.type === 'finish') return finish()
-    if (action?.type === 'cancel') return gesture ? cancel() : finish()
+    if (action?.type === 'cancel') return gesture || turn.active ? cancel() : finish()
     if (action?.type === 'zoom_begin') return actionGesture('zoom')
     if (action?.type === 'zoom') {
       if (gesture?.kind !== 'zoom') throw new CanvasEditError('请先开始缩放取景。')
@@ -111,7 +124,12 @@ export function createImageCrop(context) {
   }
   return { describe, cancel, finish, begin, action, zoom: id => { const shape = session.store.get(id); return shape?.type === 'image' ? imageCropZoom(shape) : 0 },
     dispatch(input) {
-      if (gesture && !read().croppingId) cancel()
+      if ((gesture || turn.active) && !read().croppingId) cancel()
+      if (turn.active) {
+        const result = turn.dispatch(input)
+        if (!turn.active) rest()
+        return { handled: true, result }
+      }
       if (!read().croppingId && input.type === 'pointer_down' && holdsCommand(input, context) && input.button === 0 && read().toolId === 'select' && read().selectedIds.length === 1) {
         const id = read().selectedIds[0], point = screenToCanvas(input.point, read().camera)
         const handle = session.store.get(id)?.type === 'image' && hitSelectionHandle(describeSelection(selection, [id]), point, read().camera.z, handleMetrics)
@@ -127,7 +145,7 @@ export function createImageCrop(context) {
       if (!read().croppingId) return { handled: false }
       if (input.type === 'key_down' && matchesCanvasShortcut('escape', input)) { if (gesture) cancel(); else finish(); return { handled: true } }
       // With Command anything but a handle is pressed as if nothing were cropped.
-      if (input.type === 'pointer_down' && input.button === 0 && !gesture && holdsCommand(input, context) && !handleAt(input)) { finish(); return { handled: false } }
+      if (input.type === 'pointer_down' && input.button === 0 && !gesture && holdsCommand(input, context) && handleAt(input)?.kind !== 'resize') { finish(); return { handled: false } }
       if (input.type === 'pointer_down') return { handled: true, result: down(input) }
       if (input.type === 'pointer_move') return { handled: true, result: move(input) }
       if (input.type === 'pointer_up') return { handled: true, result: up(input) }

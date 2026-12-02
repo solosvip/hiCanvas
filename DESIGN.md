@@ -119,12 +119,14 @@ spacing:
   overlay-eraser-stroke: 12px
   overlay-laser-stroke: 4px
   overlay-handle-size: 10px
-  overlay-handle-stroke: 2px
   overlay-handle-hit: 12px
   overlay-edge-hit: 8px
   overlay-rotate-offset: 7px
   overlay-rotate-radius: 6px
   overlay-corner-size: 8px
+  overlay-crop-width: 2.667px
+  overlay-crop-arm: 8px
+  overlay-crop-bar: 16px
   overlay-hint-stroke: 2.5px
   overlay-group-stroke: 1px
   overlay-point-radius: 4px
@@ -277,7 +279,7 @@ Cowart 与 tldraw 的既有组件是本轮沿用的上游界面。`src/styles/co
 
 基础画板、拖动手柄、标注工具、颜色与样式面板、图片工具栏、AI 框及生成面板、HTML 编辑工具栏、Slides 工具栏与演示层均复用上游组件。默认、悬停、焦点、选中、禁用、加载、错误状态沿用已有实现。
 
-图片裁剪框的线和选择框同色同宽，角柄是 overlay-handle-size（10px）的方块、overlay-handle-stroke（2px）边，边中点加短柄，屏幕尺寸不随画布缩放变化。裁剪框外的原图按约 10% 显示，对照旧版合成图片的裁剪状态取样；`overlay-crop-ghost` 的透明度用于原图预览的透明蒙版。裁剪控件沿用浮层、按钮、间距、焦点与禁用令牌，不增加永久侧栏。
+图片裁剪框和选择框画在同一块画布上，线同色同宽，用 overlay-selection 实心画：四角外面各一个 L，宽 overlay-crop-width，沿两边各伸 overlay-crop-arm；四边正中外面各一条短条，同样宽，长 overlay-crop-bar。任意一边在屏幕上不到 40px 时只剩左上和右下的 L。都是屏幕像素，跟着图片转，不向整像素靠，深浅两套相同（2026-12-01 读旧版画布的像素）。按住拖动时不画，松手再画；转图片时连框外的原图也不画。角、边、旋转区的点击范围和选中时一样；用手指时下面有同样的旋转柄，边从头到尾都能按。裁剪框外的原图按约 10% 显示，对照旧版合成图片的裁剪状态取样；`overlay-crop-ghost` 的透明度用于原图预览的透明蒙版。裁剪控件沿用浮层、按钮、间距、焦点与禁用令牌，不增加永久侧栏。
 2026-11-26 隔离旧版原生 Alt 拖动观察：涂抹轨迹使用约 12 CSS px 主色笔迹、透明度约 32%，线端圆润，停住时留下末端圆点；轨迹随时间缩短，已经选中的对象不随轨迹消失。像素尺寸与透明度置信度高；尾迹寿命按逐帧观察约 100ms 近似，置信度中。颜色与线宽分别放入 overlay-scribble-stroke 色彩、尺寸令牌，屏幕线宽不随缩放变化。
 
 ## Do's and Don'ts

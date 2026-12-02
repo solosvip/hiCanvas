@@ -7,6 +7,9 @@
 //   the edge (9.5 across); turned with the object. No line of the box shows inside.
 // - Rotate handle, for a finger: ring of 4.5 px radius filled likewise, its centre
 //   15.75 px out. Bar of a text, for a finger: 4 by 18 px, round ends.
+// - While a picture is cropped: outside each corner of its box an L 8/3 px wide, which
+//   runs 8 px along both sides; in the middle of each side a bar as wide, 16 px long.
+//   Plain blue, no ring of its own colour, turned with the picture (N01, N02).
 // - Point: ring of 4 px radius, white inside on either board; where a finger could
 //   add one to a line, 3 px. Note: half a disc of 3 px outside its edge, no line.
 // - Under the mouse or pressed, a halo of 12 px radius over the outline and under
@@ -16,7 +19,18 @@
 //   the one it is at. Anywhere else on the edge there is only a halo, of 8 px (L12).
 const turn = Math.PI * 2
 
-export function paintSelectionHandles(context, { view, ratio, paint }, { bounds, rotation = 0, handles }) {
+// One path: two bars would be darker where their faint edges cross.
+function cropCorner(context, { cropWidth: wide, cropArm: arm }, outX, outY) {
+  context.beginPath()
+  for (const [x, y] of [[wide, wide], [-arm, wide], [-arm, 0], [0, 0], [0, -arm], [wide, -arm]]) context.lineTo(x * outX, y * outY)
+  context.closePath(); context.fill()
+}
+const sides = { top: [0, -1], right: [1, 0], bottom: [0, 1], left: [-1, 0] }
+function cropSide(context, { cropWidth: wide, cropBar: long }, [outX, outY]) {
+  context.fillRect(outX ? Math.min(0, wide * outX) : -long / 2, outY ? Math.min(0, wide * outY) : -long / 2, outX ? wide : long, outY ? wide : long)
+}
+
+export function paintSelectionHandles(context, { view, ratio, paint }, { kind, bounds, rotation = 0, handles }) {
   const cos = Math.cos(rotation), sin = Math.sin(rotation)
   // One CSS pixel is one unit, with the handle at the origin and the box upright.
   const at = ({ x, y }, dx = 0, dy = 0) => {
@@ -26,7 +40,12 @@ export function paintSelectionHandles(context, { view, ratio, paint }, { bounds,
   Object.assign(context, { strokeStyle: paint.color, lineWidth: paint.stroke, lineJoin: 'miter' })
   for (const handle of handles) {
     if (handle.hidden) continue
-    if (handle.corner) {
+    if (kind === 'crop' && !handle.touch) {
+      if (handle.kind !== 'resize') continue
+      at(handle); context.fillStyle = paint.color
+      if (handle.corner) cropCorner(context, paint, handle.x ? 1 : -1, handle.y ? 1 : -1)
+      else cropSide(context, paint, sides[handle.id])
+    } else if (handle.corner) {
       at(handle)
       context.fillStyle = paint.handleFill; context.fillRect(-paint.corner / 2, -paint.corner / 2, paint.corner, paint.corner)
       context.strokeRect(-paint.corner / 2, -paint.corner / 2, paint.corner, paint.corner)

@@ -358,10 +358,10 @@ test('导出的嵌入和书签：投影在最下面，跟着对象在画板上�
   }
 })
 
-test('裁剪框和吸附点用自己的蓝，不再借用界面主色', () => {
+test('吸附点用自己的蓝，不再借用界面主色；裁剪框不在页面元素上', () => {
   const bounds = { x: 0, y: 0, w: 10, h: 10 }
-  for (const item of [{ kind: 'crop', bounds, image: { src: 'data:,', x: 0, y: 0, w: 10, h: 10 }, handles: [] }, { kind: 'snap', bounds, handles: [{ id: 'a', kind: 'vertex', x: 0, y: 0 }] }]) {
-    const text = markup(CanvasOverlays, { camera: atom('camera', { x: 0, y: 0, z: 1 }), overlays: atom('items', checkedOverlays([item])) })
-    assert.match(text, /var\(--color-overlay-selection\)/, item.kind); assert.doesNotMatch(text, /--color-primary/, item.kind)
-  }
+  const show = item => markup(CanvasOverlays, { camera: atom('camera', { x: 0, y: 0, z: 1 }), overlays: atom('items', checkedOverlays([item])) })
+  const snap = show({ kind: 'snap', bounds, handles: [{ id: 'a', kind: 'vertex', x: 0, y: 0 }] })
+  assert.match(snap, /var\(--color-overlay-selection\)/); assert.doesNotMatch(snap, /--color-primary/)
+  assert.doesNotMatch(show({ kind: 'crop', bounds, image: { src: 'data:,', x: 0, y: 0, w: 10, h: 10 }, handles: [{ id: 'top', kind: 'resize', x: 5, y: 0 }] }), /--color-overlay-selection|data-(crop|selection)-handle/)
 })
