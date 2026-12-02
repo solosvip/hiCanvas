@@ -136,11 +136,12 @@ test('按在手柄、点上拖出的框从按下的地方起，放大、挪过�
   })
 })
 
-test('没按 Command：Option 还是拖点、长便签，按着拖便签的圆点什么也不做；裁剪中右键照旧', async () => {
+// Legacy N09 (#292): with Option a press on the dot of a note is one on the note.
+test('没按 Command：Option 还是拖点，便签的圆点算便签本身，拖圆点长出一张；裁剪中右键照旧', async () => {
   const held = { altKey: true }
   await holding([arrow('a', 300, 300, 240, 0, { richText: doc('') }), z], ['a'], async found => { await found.pull([540, 300], held); const { x, props } = found.shape('a'); assert.deepEqual([found.shapes().length, x, props.end.x], [2, 300, 270], 'Option 拖端点') })
-  await holding([note, z], ['a'], async found => { await found.tap([500, 300], held); assert.equal(found.state().textEditing.kind, 'note') })
-  await holding([note, z], ['a'], async found => { const before = found.places(); found.press(500, 300); found.f.pointer('move', 530, 320); assert.equal(found.mode(), 'idle', '拖着圆点'); await found.f.pointer('up', 530, 320); assert.deepEqual([found.places() === before, found.mode(), found.editing()], [true, 'idle', null], '拖圆点') })
+  await holding([note, z], ['a'], async found => { await found.tap([500, 300], held); assert.deepEqual([found.state().textEditing, found.shapes().length], [null, 2], 'Option 点圆点') })
+  await holding([note, z], ['a'], async found => { const before = found.places(); found.press(500, 300); found.f.pointer('move', 530, 320); assert.equal(found.mode(), 'dragging', '拖着圆点'); await found.f.pointer('up', 530, 320); assert.deepEqual([found.places() === before, found.state().textEditing.kind, found.state().textEditing.id === 'shape:a'], [true, 'note', false], '拖圆点写新的一张') })
   await holding([note, z], ['a'], async found => { found.press(500, 300, meta); found.f.key('Shift', shift); found.f.key('Shift', meta, 'key_up'); found.f.pointer('move', 530, 320, meta); assert.equal(found.mode(), 'marquee', '按着圆点再按别的键'); await found.f.pointer('up', 530, 320, meta) })
   await holding([note, z], ['a'], async found => { found.press(500, 300, meta); found.f.pointer('move', 540, 300, { ...meta, pointerId: 7 }); assert.notEqual(found.mode(), 'marquee', '别的指针'); await found.f.pointer('up', 500, 300, meta) })
   await holding([image, z], ['a'], async found => { found.f.interaction.cropImage({ type: 'start' }); found.f.wait(); found.f.pointer('down', 400, 280, { ...meta, button: 2, buttons: 2 }); assert.equal(name(found.state().croppingId), 'a'); await found.f.pointer('up', 400, 280, { ...meta, button: 2 }) })

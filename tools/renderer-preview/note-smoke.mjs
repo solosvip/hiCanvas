@@ -51,6 +51,25 @@ export async function noteSmoke(target, output) {
     await key('Z',['meta']);s=await until(s=>s.revision==='2','撤销相邻便签');check(s.noteRecords.filter(r=>r.type==='note').length===4,'一次撤销没有移除整张相邻便签')
     await remember('plus-edit-undo')
 
+    // #292 legacy N08-N10: past 4 px the dot makes a new note under the pointer that follows it.
+    const notes=s=>s.noteRecords.filter(r=>r.type==='note').length
+    await load();await click(400,400);const before=notes(await state())
+    await mouse('mouseDown',500,400);await mouse('mouseMove',503,401);s=await state();check(notes(s)===before&&s.mode!=='dragging','不到4像素不该长出便签')
+    await mouse('mouseMove',506,403);s=await until(s=>s.mode==='dragging','拖圆点');id=s.selectedIds[0]
+    check(id!=='shape:note'&&notes(s)===before+1&&record(s,id).x===406&&record(s,id).y===303&&!s.overlays.some(o=>o.kind==='note'),`拖圆点没有在指针下长出：${JSON.stringify(record(s,id))}`)
+    await mouse('mouseMove',650,450);await delay(120);await writeFile(join(output,'dot-drag.png'),(await contents.capturePage()).toPNG())
+    await mouse('mouseUp',650,450);s=await until(s=>s.textEditing?.id===id,'松手写新便签')
+    check(record(s,id).x===550&&record(s,id).y===350&&s.revision==='0','拖出的便签没跟到松手处或提前保存')
+    await text('Dragged');await key('Escape');await until(s=>s.revision==='1'&&!s.textEditing,'拖出便签保存')
+    await key('Z',['meta']);s=await until(s=>s.revision==='2','撤销拖出便签');check(notes(s)===before,'一次撤销没有拿走拖出的便签')
+    await load();await click(400,400);await mouse('mouseDown',500,400);await mouse('mouseMove',506,403);await mouse('mouseMove',600,420);id=(await state()).selectedIds[0]
+    await key('Escape');s=await until(s=>s.revision==='1','Esc 留下');await mouse('mouseUp',620,430);s=await state()
+    check(record(s,id).x===500&&record(s,id).y===320&&!s.textEditing&&s.selectedIds[0]===id&&s.mode==='idle','Esc 后新便签应留在原处、选着、不写字')
+    await load();await click(400,400)
+    for(const type of ['mouseDown','mouseUp']){contents.sendInputEvent({type,x:500,y:400,button:'left',clickCount:1,modifiers:['alt']});await delay(35)}
+    s=await state();check(notes(s)===before&&!s.textEditing&&s.revision==='0','按住 Option 点圆点不该长出便签')
+    await remember('dot-drag')
+
     await load();await click(400,400);await click(400,400);await until(s=>s.textEditing?.id==='shape:note','源编辑')
     await text('Source native');await key('Tab');s=await until(s=>s.revision==='1'&&s.textEditing?.id!=='shape:note','Tab续建')
     id=s.textEditing.id;check(record(s,id).x===510,'Tab不是向右续建')

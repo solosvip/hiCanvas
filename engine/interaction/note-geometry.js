@@ -23,9 +23,21 @@ export function adjacentNote(context, source, direction, id = `shape:${globalThi
   const existing = context.pick.within(center).find(candidate => candidate !== source.id && context.index.getRecord(candidate)?.type === 'note' && context.index.getRecord(candidate).parentId === source.parentId && context.targets.isSelectable(candidate))
   if (existing) return { id: existing, commands: [] }
   const c = Math.cos(source.rotation), s = Math.sin(source.rotation)
-  return { id, commands: styledCreation({ type: 'create_shape', id, shapeType: 'note', parentId: source.parentId, rotation: source.rotation,
-    x: source.x + c * offset.x - s * offset.y, y: source.y + s * offset.x + c * offset.y,
-    props: { ...source.props, growY: 0, textFirstEditedBy: null, richText: { type: 'doc', content: [{ type: 'paragraph' }] }, url: '' } }, { props: {}, opacity: source.opacity }) }
+  return { id, commands: noteLike(source, id, source.x + c * offset.x - s * offset.y, source.y + s * offset.x + c * offset.y) }
+}
+
+// A note pulled out of a dot has its middle where the dot was pressed (#292;
+// legacy N08, 2026-12-01: at any zoom, size and turn, in a frame or a group).
+export function noteCentredAt(context, source, point, id) {
+  const half = 100 * (source.props.scale || 1), c = Math.cos(source.rotation), s = Math.sin(source.rotation)
+  const local = connectionCoordinates(context.index, source.parentId).local(point)
+  return noteLike(source, id, local.x - c * half + s * half, local.y - s * half - c * half)
+}
+
+// Empty, square, and otherwise as the source, in the same parent and turned alike.
+function noteLike(source, id, x, y) {
+  return styledCreation({ type: 'create_shape', id, shapeType: 'note', parentId: source.parentId, rotation: source.rotation, x, y,
+    props: { ...source.props, growY: 0, textFirstEditedBy: null, richText: { type: 'doc', content: [{ type: 'paragraph' }] }, url: '' } }, { props: {}, opacity: source.opacity })
 }
 
 // First strong letter, respecting an explicit rich-text direction. Native

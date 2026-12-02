@@ -298,7 +298,7 @@ npm run renderer:smoke
 
 文字合成图鉴用 `/?gallery=text-editing`，完整格式保留样本用 `/?gallery=text-formatted`：双击文字、几何、便签、箭头标签或画框标题进入编辑，选中后 Enter、或再点一下它的字也可进入（点进去光标在点的地方，其余全部选中）；双击空白直接写字，T 点击自动宽、长拖固定宽。Esc、Mod+Enter 和画布外部点击保存当前会话，画框标题也支持普通 Enter；组字期间不完成。清空普通文字会删除它，清空标签或标题只清字段；新空文字退出不留历史。一次编辑、样式切换和自动大小合为一次画板撤销；编辑内撤销由文本视图处理。保存等待期间只读，失败恢复草稿。这里的 Esc 保存与画笔 Esc 丢弃分别遵循各自事务。
 
-便签合成图鉴用 `/?gallery=note-editing`，空白创建用 `/?gallery=creation`。在 `createCanvasInteraction` 的 `toolIds` 显式开放 `note` 后，N 或工具栏创建固定纸面便签，双击编辑。选中便签四边的「+」在邻位创建并编辑；编辑时 Tab/Shift+Tab 横向续建（尊重 RTL），Mod+Enter/Mod+Shift+Enter 向下/上续建，已有邻居直接复用。源文与一次键盘续建合为一次提交/撤销；下一张便签的输入另算一次。拖动单张便签时，在同层、同角度、同比例便签的相邻位置局部吸附，半径严格小于10 CSS px，Esc 取消移动及指示；这项既有局部策略不受对象吸附偏好或 Ctrl/Meta 影响。
+便签合成图鉴用 `/?gallery=note-editing`，空白创建用 `/?gallery=creation`。在 `createCanvasInteraction` 的 `toolIds` 显式开放 `note` 后，N 或工具栏创建固定纸面便签，双击编辑。选中便签四边的「+」在邻位创建并编辑，拖它过 4 个屏幕像素则长出一张跟着指针的便签、松手编辑，Esc 留在原处；编辑时 Tab/Shift+Tab 横向续建（尊重 RTL），Mod+Enter/Mod+Shift+Enter 向下/上续建，已有邻居直接复用。源文与一次键盘续建合为一次提交/撤销；下一张便签的输入另算一次。拖动单张便签时，在同层、同角度、同比例便签的相邻位置局部吸附，半径严格小于10 CSS px，Esc 取消移动及指示；这项既有局部策略不受对象吸附偏好或 Ctrl/Meta 影响。
 
 宿主可传 `displayName: string | null`；第一次实际输入（含空格）才写入首位编辑者，显示首名、提示完整名，清空移除署名。仅查看已有无署名文字不会认领；后续编辑保留已有作者。缺少显示名保持空值，编辑层不查询账号、系统或运行时身份。预览可用 `displayName` 查询参数传合成姓名。登记专用端口并设置已有 `HICANVAS_TEST_ELECTRON` 后，运行 `HICANVAS_NOTE_PORT=43386 node tools/renderer-preview/note-check.mjs`；原生创建、署名、续建、缩放布局和吸附守卫写入 `.scratch/note-smoke/`，也纳入 `npm run renderer:smoke`。`npm run check` 自动执行便签事务回归。正式应用尚未切换，署名 SVG 导出不在本单。
 

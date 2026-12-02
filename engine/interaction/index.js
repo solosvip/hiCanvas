@@ -195,6 +195,8 @@ export function createCanvasInteraction({ session, camera, pageId, toolIds = ['s
   context.crop = cropTool
   // Pressed with Command on a point, and dragged: that point's press brushes instead.
   context.brushFrom = (press, input) => { tool.brush(press); tool.dispatch(input) }
+  // Dragged from the dot of a note: a new note is made and dragged on (#292).
+  context.carryFrom = (press, input, commands, id) => { tool.carry(press, commands, id); tool.dispatch(input) }
   videoInput = createVideoInteraction({ ...context, prepare: prepareText }); context.video = videoInput
   imageAlt = createImageAlt({ ...context, prepare: prepareText })
   bookmarks = createBookmarkEditing({ ...context, boardId, prepare: prepareText }, bookmarkMetadata)

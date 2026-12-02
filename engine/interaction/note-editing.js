@@ -1,4 +1,5 @@
-import { adjacentNote, noteGeometry, noteIsRtl } from './note-geometry.js'
+import { screenToCanvas } from '../../renderer/geometry.js'
+import { adjacentNote, noteCentredAt, noteGeometry, noteIsRtl } from './note-geometry.js'
 import { canvasOwnsFocus } from './keyboard-input.js'
 import { hoveredPoint, pointUnder } from './point-handles.js'
 import { holdsCommand } from './modifiers.js'
@@ -77,9 +78,17 @@ export function createNoteEditing(context, editing) {
       context.brushFrom(press, input)
       return { handled: true }
     }
+    // Past 4 px a new note is made under the pointer and dragged on (legacy N08-N10, #292).
+    if (['pointer_move', 'pointer_up'].includes(input.type) && far(input)) {
+      const { id, press, expected } = pressed, source = index.getRecord(id), made = `shape:${globalThis.crypto.randomUUID()}`
+      pressed = null
+      if (JSON.stringify(source) !== expected || !targets.isSelectable(id)) return { handled: true }
+      context.carryFrom(press, input, noteCentredAt(context, source, screenToCanvas(press.point, read().camera), made), made)
+      return { handled: true }
+    }
     if (input.type === 'pointer_up') {
-      const previous = pressed, moved = far(input); pressed = null
-      if (JSON.stringify(index.getRecord(previous.id)) !== previous.expected || moved) return { handled: true }
+      const previous = pressed; pressed = null
+      if (JSON.stringify(index.getRecord(previous.id)) !== previous.expected) return { handled: true }
       const adjacent = adjacentNote(context, index.getRecord(previous.id), previous.direction)
       if (!adjacent.commands.length) return { handled: true, result: editing.begin(adjacent.id) }
       session.beginGesture(); session.preview(adjacent.commands); editing.adopt(adjacent.id)
@@ -87,5 +96,5 @@ export function createNoteEditing(context, editing) {
     }
     return { handled: input.type === 'pointer_move' }
   }
-  return { describe, beforeKeyboard, handle, candidate: input => pressed || input.type === 'pointer_down' && !input.afterText && !(input.altKey && holdsCommand(input, context)) && hit(input), cancel() { generation++; pressed = null }, dispose() { disposed = true; generation++; pressed = null } }
+  return { describe, beforeKeyboard, handle, candidate: input => pressed || input.type === 'pointer_down' && !input.afterText && !input.altKey && hit(input), cancel() { generation++; pressed = null }, dispose() { disposed = true; generation++; pressed = null } }
 }
