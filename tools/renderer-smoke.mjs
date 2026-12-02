@@ -43,7 +43,7 @@ try {
       child.once('close', code => { clearTimeout(timer); timedOut ? reject(new Error('离屏验证超过 300 秒。')) : accept(code) })
     })
     if (code !== 0) throw new Error(`离屏验证失败（${code}），详见 ${join(output, 'result.json')}。`)
-    console.log(`结果、三档画板与两张图鉴截图：${output}`)
+    console.log(`结果与截图：${output}`)
   }
 } finally {
   if (child && child.exitCode === null && child.signalCode === null) child.kill('SIGKILL')

@@ -59,7 +59,12 @@ export function shard(checks, times, index, count) {
 // On the Mac several run at once (#321), in lanes balanced the same way, each lane with a
 // port of its own counted up from --port and its own prebundled dependencies. As many lanes
 // as the machine has cores, less two for the system and the rest: 8 on an M1 Max, where
-// the whole lot then took 143 s and checks timed by frames still passed.
+// the whole lot then took 143 s and checks timed by frames still passed. Only the Mac ones
+// were proven side by side; the cloud ones keep one lane unless --lanes says otherwise.
+export function laneCount(checks, { lanes, shard } = {}, cores = availableParallelism()) {
+  if (lanes) return Number(lanes)
+  return !shard && checks.every(check => !check.cloud) ? Math.max(1, cores - 2) : 1
+}
 export function lanes(checks, times, count) {
   const used = Math.min(count, checks.length)
   return Array.from({ length: used }, (_, i) => shard(checks, times, i + 1, used))
@@ -102,7 +107,7 @@ function run(check, env) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const checks = chosen()
   if (process.argv.includes('--list')) { console.log(checks.map(check => check.id).join(' ')); process.exit(0) }
-  const base = Number(option('--port') || 43400), count = Number(option('--lanes') || (option('--shard') ? 1 : Math.max(1, availableParallelism() - 2)))
+  const base = Number(option('--port') || 43400), count = laneCount(checks, { lanes: option('--lanes'), shard: option('--shard') })
   if (!(Number.isInteger(count) && count >= 1)) throw new Error('--lanes 写成同时跑几路，比如 4。')
   const electron = process.env.HICANVAS_TEST_ELECTRON || join(root, 'node_modules/electron/dist', readFileSync(join(root, 'node_modules/electron/path.txt'), 'utf8').trim())
   const plan = lanes(checks, measured(), count), started = performance.now(), results = []

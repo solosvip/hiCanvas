@@ -2,7 +2,7 @@ import './test-sandbox.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
-import { lanes, nativeChecks, shard } from './run-native-checks.mjs'
+import { laneCount, lanes, nativeChecks, shard } from './run-native-checks.mjs'
 import { selectNativeSuite } from './renderer-preview/native-suites.mjs'
 import { sectionsOf, smokeSections, smokeShare } from './renderer-preview/smoke-sections.mjs'
 import { shareOf } from './run-test-shard.mjs'
@@ -48,6 +48,15 @@ test('本机同时跑几路：合起来正好是本机的全部，不漏不重�
     const loads = ids.map(lane => lane.reduce((sum, id) => sum + localTimes[id], 0)), longest = Math.max(...local.map(check => localTimes[check.id]))
     assert.ok(Math.max(...loads) - Math.min(...loads) <= longest, `${count} 路：${loads}`)
   }
+})
+
+test('默认几路：只有本机实测过能并排跑的才默认分路，核数减 2；带云端检查或 --shard 时一路；--lanes 说了算 (#321)', () => {
+  const local = nativeChecks.filter(check => !check.cloud), cloud = nativeChecks.filter(check => check.cloud)
+  assert.equal(laneCount(local, {}, 10), 8)
+  assert.equal(laneCount(local.slice(0, 1), {}, 2), 1)
+  assert.equal(laneCount([...local, cloud[0]], {}, 10), 1)
+  assert.equal(laneCount(local, { shard: '1/2' }, 10), 1)
+  assert.equal(laneCount(cloud, { lanes: '3' }, 10), 3)
 })
 
 test('拆成几份的真机检查：份数从 1 数到总份数，每份都分得到东西，不会什么都不跑也算通过 (#321)', () => {

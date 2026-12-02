@@ -35,7 +35,7 @@ import { resolveEmbedUrl } from '../../model/index.js'
 import { prepareNodeTextLayout } from '../../server/text-layout.mjs'
 import { measureText, layoutText } from '../../renderer/geometry.js'
 import { textLayoutCorpus } from './text-layout-corpus.js'
-import { elementCounts, galleryCounts, strokeGalleries } from './smoke-sections.mjs'
+import { editingGalleries, elementCounts, galleryCounts, strokeGalleries } from './smoke-sections.mjs'
 prepareNodeTextLayout()
 const nodeTextCorpus = textLayoutCorpus(measureText, layoutText)
 
@@ -303,28 +303,31 @@ async function run() {
 
       window.destroy(); window = undefined
     }
-    if (!manifest.galleries || manifest.galleries.includes('creation')) {
+    // A share of the regression opens only its own galleries (#321). Each is named in
+    // smoke-sections.mjs, or a split run would leave it out: one that is not stops the run.
+    const opens = gallery => { if (!editingGalleries.includes(gallery)) throw new Error(`${gallery} 没有登记在 smoke-sections.mjs`); return !manifest.galleries || manifest.galleries.includes(gallery) }
+    if (opens('creation')) {
       window = createWindow('creation')
       await window.loadURL(`${manifest.url}/?gallery=creation&edgeScrolling=0`)
       await until(async () => { const s = await state(); if (s?.error) throw new Error(s.error); return s?.ready })
       samples.push({ creation: await creationSmoke(window, manifest.output) })
       window.destroy(); window = undefined
     }
-    if (!manifest.galleries || manifest.galleries.includes('connection-editing')) {
+    if (opens('connection-editing')) {
       window = createWindow('connection-editing')
       await window.loadURL(`${manifest.url}/?gallery=connection-editing&edgeScrolling=0`)
       await until(async () => { const s = await state(); if (s?.error) throw new Error(s.error); return s?.ready })
       samples.push({ connections: await connectionSmoke(window, manifest.output) })
       window.destroy(); window = undefined
     }
-    if (!manifest.galleries || manifest.galleries.includes('note-editing')) {
+    if (opens('note-editing')) {
       window = createWindow('note-editing')
       await window.loadURL(`${manifest.url}/?gallery=note-editing&edgeScrolling=0`)
       await until(async () => { const s = await state(); if (s?.error) throw new Error(s.error); return s?.ready })
       samples.push({ notes: await noteSmoke(window, manifest.output) })
       window.destroy(); window = undefined
     }
-    if (!manifest.galleries || manifest.galleries.includes('videos')) {
+    if (opens('videos')) {
       window = createWindow('videos')
       await prepareVideoProbe(window)
       await window.loadURL(`${manifest.url}/?gallery=videos&edgeScrolling=0`)

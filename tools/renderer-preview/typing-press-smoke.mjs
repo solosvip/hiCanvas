@@ -41,15 +41,16 @@ const others = [
   ['组里的', [geo('b', 500, 200, 300, 160, plenty), geo('c', 850, 200, 60, 60), group('g', 'b', 'c')], [[3, 3, 'g']]],
 ]
 
-export async function typingPressSmoke(target, output, half = 0) {
+export async function typingPressSmoke(target, output, half) {
+  if (![1, 2].includes(half)) throw new Error(`打字按下分前后两半，第 1 或第 2 半，现在是 ${half}`)
   const { send, equal, state, flush, move, down, up, apart, all, evaluate, press, type, click, double, tap, camera, cursorAt, shot, selection, record, edits, hover, load, calm, caret, letters, run } = createTypingProbe(target, output)
   // Holds a press in place, so that nothing is a double click.
   const pressed = async (point, extra) => { await apart(point); await move(point, extra); await down(point, extra) }
   const dragged = async ([x, y]) => { await pressed([x, y]); for (const n of [10, 20, 30, 40]) await move([x + n, y + n / 2], { buttons: 1, button: 'left' }); const { mode } = await state(); await up([x + 40, y + 20]); return mode }
   const room = () => evaluate("(r => [r.x, r.y, r.width, r.height].map(v => Math.round(v * 10) / 10))(document.querySelector('[data-text-room]').getBoundingClientRect())")
-  // Two halves that can run at the same time (#321), each from a board of its own; 0 is both.
-  return run(half === 2 ? 'typing-press-2' : 'typing-press', async () => {
-    if (half !== 2) {
+  // Two halves that can run at the same time (#321), each from a board of its own.
+  return run(half === 1 ? 'typing-press' : 'typing-press-2', async () => {
+    if (half === 1) {
       for (const [name, shape, word, expected] of beside) {
         await load(shape); await camera(0, 0, 1)
         const row = await letters(word), [a, z] = [row[0], row.at(-1)], y = (a[1] + a[3]) / 2, x = { first: a[0], last: z[2], middle: (a[0] + z[2]) / 2 }
@@ -88,7 +89,7 @@ export async function typingPressSmoke(target, output, half = 0) {
       await load(geo('a', 300, 200, 300, 160, plenty, { rotation: Math.PI / 2 })); await camera(100, 60, 1.5)
       { const row = await letters('Plenty'), at = [(row[0][0] + row[0][2]) / 2, row[0][1] - 18]; await click([row[3][0] + 2, row[3][1] + 4]); if (!await edits()) await click([row[3][0] + 2, row[3][1] + 4]); equal(await cursorAt(at), 'default', '转过以后的光标'); await click(at); equal([await edits(), await caret()], ['a', ALL], '转过、放大'); await shot('typing-press-turned'); await click([at[0] + 80, (row[2][1] + row[2][3]) / 2]); equal(await edits(), null, '转过以后的外面') }
     }
-    if (half !== 1) {
+    if (half === 2) {
       // Where the pointer shows the cursor of text: on what is edited, and on what is
       // written in others.
       for (const [name, shapes, places] of cursors) {
