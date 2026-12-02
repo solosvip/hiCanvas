@@ -50,6 +50,16 @@ export async function targetsSmoke(target, output) {
     await open([big('b')]); equal(await over([450, 250]), 'b', '连着')
     for (const [name, bit] of [['Meta', 4], ['Control', 2]]) { await key(name, true, bit); equal(await hint(), null, `按下 ${name}`); await key(name, false, 0); equal(await hint(), 'b', `放开 ${name}`) }
     await key('Alt', true, 1); equal(await hint(), 'b', 'Option 还连着'); await key('Alt', false, 0); await press('Escape'); await up([450, 250])
+    // #298 (legacy N21): Option held as the end of the selected arrow is pressed copies the
+    // whole arrow and moves the copy; pressed once the end is dragged, the end goes on.
+    const ids = () => evaluate("[...document.querySelectorAll('[data-shape-id]')].map(n => n.dataset.shapeId.replace('shape:', '')).map(id => id.length > 1 ? 'A' : id).join(' ')")
+    const near = async ([x, y]) => { const [a, b] = await tip(); return Math.hypot(a - x, b - y) < 3 }, alt = { ...held, modifiers: 1 }
+    await load(big('b'), arrow('x', 200, 620, 40, 0, { dash: 'solid', size: 'm' })); await camera(0, 0, 1); await click([220, 620]); equal((await selection())[0], ['x'], '选中箭头')
+    await key('Alt', true, 1); await move([240, 620], { modifiers: 1 }); await down([240, 620], { modifiers: 1 }); await move([246, 623], alt); await move([300, 660], alt); await up([300, 660], { modifiers: 1 }); await key('Alt', false, 0)
+    equal([await ids(), await near([240, 620]), (await selection())[0].length], ['b x A', true, 1], 'Option 按着按在端点上：复制整条，原来的不动')
+    await shot('targets-option-copy'); await press('z', ['meta']); equal([await ids(), (await selection())[0]], ['b x', ['x']], '撤销一次复制的没了')
+    await move([240, 620]); await down([240, 620]); await move([246, 623], held); await key('Alt', true, 1); await move([300, 660], alt); await up([300, 660], { modifiers: 1 }); await key('Alt', false, 0)
+    equal([await ids(), await near([300, 660])], ['b x', true], '拖着端点途中才按 Option：还是拖端点')
     await apart(); equal(readings.length > 60, true, '读数够多')
   })
 }

@@ -65,7 +65,11 @@ export function createSelectionTool(context) {
     const handle = !input.afterText && hitSelectionHandle(overlay, start, state.camera.z, handleMetrics, isTouch(input))
     if (handle && command && !cropsFrame(handle, state)) { brush(input); return move(input) }
     if (handle) return handles.begin(input, handle, { ...overlay.bounds, rotation: overlay.rotation })
-    const found = pick.at(start, state), { object } = found
+    // Option held on a point of the selected arrow or line takes that arrow or line, to be
+    // copied, even where the point is inside what it is bound to (legacy N21). Selected,
+    // it is in the scope already. Pressed to stop writing, there were no points (J14-J17).
+    const owner = input.altKey && !input.afterText && context.connections.pointOwner(input)
+    const found = owner ? { id: owner, object: owner, focusedGroupId: state.focusedGroupId } : pick.at(start, state), { object } = found
     const words = input.afterText && !input.ctrlKey && context.textEditing.canBegin(object) && pick.words(object, start)
     const picked = words ? { id: object, object, focusedGroupId: targets.scopeFor(object, object) } : found, hit = picked.id, before = words ? [] : state.selectedIds
     const inside = hit ? null : pick.selected(start, state), boxed = inBox(start, state, overlay)
