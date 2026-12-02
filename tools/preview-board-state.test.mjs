@@ -9,7 +9,7 @@ import { memoryTransport } from './renderer-preview/transport.js'
 
 const rows = {
   shapeLinksFixture: ['linkRecords', 'links'], embedsFixture: ['embedRecords'], imageImportFixture: ['imageRecords'], connectionEditingFixture: ['connectionRecords'],
-  noteEditingFixture: ['noteRecords'], textEditingFixture: ['textShapes', 'textLayouts'], videoFixture: ['videoRecords'], drawInput: ['strokes'],
+  noteEditingFixture: ['noteRecords'], textEditingFixture: ['textShapes', 'textLayouts', 'textBindings'], videoFixture: ['videoRecords'], drawInput: ['strokes'],
   selectionActions: ['actionShapes', 'actions'], frameInteractionFixture: ['frameRecords'], slidesFixture: ['slidesRecords', 'boardId'],
   eraserFixture: ['erasingIds', 'eraser', 'eraserRecords'], laserFixture: ['laserRecords', 'laserDocument'], focusFixture: ['focusRecords'],
 }

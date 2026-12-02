@@ -1,6 +1,8 @@
 import { getConnectionTarget } from '../../renderer/geometry.js'
-import { clamp, connectionCoordinates, nearestOn } from './connection-coordinates.js'
+import { connectionCoordinates } from './connection-coordinates.js'
+import { centred, landing } from './landing.js'
 import { holdsCommand } from './modifiers.js'
+import { createPace } from './pointer-pace.js'
 
 export function captureBindingTargets(context, shapeId, previous) {
   const ids = [...new Set(context.targets.records.bindingsFrom(shapeId).map(binding => binding.toId))].sort(), targetIds = JSON.stringify(ids)
@@ -37,31 +39,50 @@ export function bindingTargetAt(context, point, input, { camera } = context.read
   return { targetId, ...(targetId && getConnectionTarget(context.index.getRecord(targetId), context.targets.records)) }
 }
 
-// Where an end holds on to an object. Native synthetic rectangles, 2026-11-26: Alt
-// AFTER handle-down makes it exact/precise. Precise dwell was false at 200ms and
-// true at 300ms. 300ms is our explicit policy within that observed interval, not an
-// asserted legacy constant. On a line or a pen line it is at once the place on it
-// that is closest to the pointer, with Alt the pointer's own (K04, K09).
-export function createTerminalBinding(context, shapeId, terminal) {
-  let candidate = null, entered = 0
-  const { index, targets } = context
-  const original = targets.records.bindingsFrom(shapeId).find(binding => binding.props.terminal === terminal)
+// Where an end holds on to an object (isolated legacy, 2026-12-01, K01-L13): first to
+// the object as such, so that the arrow points at its middle. The place that is
+// pointed at counts
+// - if the pointer comes onto it no faster than half a screen pixel per millisecond;
+//   coming off another object it is the same;
+// - once it has been on it for 320 ms, wherever it was meanwhile;
+// - when it was held on to at such a place and the pointer has not been off it since;
+// - when the other end is at such a place on the same object;
+// - on lines and with Alt.
+// With both ends in one place there would be nothing to draw: the end keeps away from
+// the start by a twentieth of the width. Different on purpose: where it is the start
+// that is dragged, the end goes back to its place as soon as it can.
+const slow = .5, apart = .05
+export const dwell = 320
+export function createTerminalBinding(context, shapeId, terminal, press, grip) {
+  const { index, targets } = context, pace = createPace(press)
+  const bindingAt = end => targets.records.bindingsFrom(shapeId).find(({ props }) => (props.terminal === terminal) === end)
+  const original = bindingAt(true), beside = bindingAt(false)
   let bindingId = original?.id || null
+  let { targetId: candidate, counts, since } = grip || { targetId: original?.toId ?? null, counts: Boolean(original?.props.isPrecise), since: null }
+  const matches = (a, b) => a.x === b.x && a.y === b.y
+  const beyond = ({ x, y }) => ({ x: x + apart, y })
   function commands(point, input) {
-    const { targetId, bounds, open, lines } = bindingTargetAt(context, point, input)
-    if (candidate !== targetId) { candidate = targetId; entered = input.time }
-    const existing = targets.records.bindingsFrom(shapeId).filter(b => b.props.terminal === terminal)
-    if (!targetId) return existing.map(b => ({ type: 'delete', ids: [b.id] }))
-    const edge = open && !input.altKey, precise = edge || input.altKey || input.time - entered >= 300
-    const local = connectionCoordinates(index, targetId).local(point), place = edge ? nearestOn(lines[0], local).point : local
-    const along = (value, from, size) => size ? clamp((value - from) / size) : 0
-    const normalizedAnchor = precise ? { x: along(place.x, bounds.x, bounds.w), y: along(place.y, bounds.y, bounds.h) } : { x: .5, y: .5 }
+    const target = bindingTargetAt(context, point, input), { targetId } = target, exact = Boolean(input.altKey)
+    pace.add(input)
+    if (candidate !== targetId) { candidate = targetId; counts = pace.speed <= slow; since = null }
+    since ??= input.time
+    counts ||= input.time - since >= dwell
+    const existing = targets.records.bindingsFrom(shapeId).filter(b => b.props.terminal === terminal), other = bindingAt(false), shared = targetId && other?.toId === targetId
+    const isPrecise = Boolean(exact || target.open || counts || shared && other.props.isPrecise)
+    const { anchor, snap } = targetId && isPrecise ? landing(target, connectionCoordinates(index, targetId).local(point), { exact, zoom: context.read().camera.z }) : centred
+    const result = []
+    if (terminal === 'start' && beside && other?.id === beside.id) {
+      const own = beside.props.normalizedAnchor, normalizedAnchor = shared && matches(own, anchor) ? beyond(own) : own
+      if (!matches(normalizedAnchor, other.props.normalizedAnchor)) result.push({ type: 'put', record: { ...other, props: { ...other.props, normalizedAnchor } } })
+    }
+    if (!targetId) return [...result, ...existing.map(b => ({ type: 'delete', ids: [b.id] }))]
+    const normalizedAnchor = terminal === 'end' && shared && matches(other.props.normalizedAnchor, anchor) ? beyond(anchor) : anchor
     bindingId ||= existing[0]?.id || `binding:${globalThis.crypto.randomUUID()}`
     const previous = existing.find(binding => binding.id === bindingId) || original
-    return [...existing.filter(b => b.id !== bindingId).map(b => ({ type: 'delete', ids: [b.id] })), { type: 'put', record: {
+    return [...result, ...existing.filter(b => b.id !== bindingId).map(b => ({ type: 'delete', ids: [b.id] })), { type: 'put', record: {
       ...previous, id: bindingId, typeName: 'binding', type: 'arrow', fromId: shapeId, toId: targetId, meta: previous?.meta || {},
-      props: { ...previous?.props, terminal, normalizedAnchor, isExact: input.altKey, isPrecise: precise, snap: edge ? 'edge' : precise ? 'none' : 'center' },
+      props: { ...previous?.props, terminal, normalizedAnchor, isExact: exact, isPrecise, snap },
     } }]
   }
-  return { commands, look: (point, input) => bindingTargetAt(context, point, input).targetId, get targetId() { return candidate }, get needsFrame() { return Boolean(candidate) } }
+  return { commands, look: (point, input) => bindingTargetAt(context, point, input).targetId, get targetId() { return candidate }, get needsFrame() { return Boolean(candidate && !counts) } }
 }

@@ -134,7 +134,7 @@ export function createCanvasInteraction({ session, camera, pageId, toolIds = ['s
     // they end.
     const basis = pointer && (chrome.hover || next.toolId === 'arrow') && next.mode === 'idle' ? [revision, next.camera, next.selectedIds, next.focusedGroupId, next.toolId, pointer.ctrlKey, pointer.metaKey] : null
     if (basis && !['hoveredId', 'bindingTargetId'].some(key => Object.hasOwn(patch, key)) && !basis.every((value, i) => value === hovered?.[i])) {
-      const under = tool?.hoverAt?.(pointer, next, box)
+      const under = tool?.hoverAt?.({ ...pointer, time: lastTime }, next, box)
       next.hoveredId = under?.hoveredId ?? null; next.bindingTargetId = under?.bindingTargetId ?? null
     }
     hovered = basis

@@ -304,7 +304,7 @@ npm run renderer:smoke
 
 连接线合成图鉴用 `/?gallery=connection-editing`，空白创建用 `/?gallery=creation`。在 `createCanvasInteraction` 的 `toolIds` 显式开放 `line`、`arrow` 后，可从工具栏创建，L 选择线条（A 继续用于 AI 图片）。拖端点移动或绑定，Alt 精确绑定、Ctrl 忽略绑定；拖中柄调整弧度或折肘，拖线条段间圆点加顶点。按住标签拖，不用先选中，标签沿路径移动，离正中 10 个屏幕像素内回到正中，双击继续使用同一文字会话；双击箭头端点在 none/arrow 间切换。线条点击创建后可 Shift 连续点击延伸；Q 保持工具后，拖画的线条也可继续加点。每次手势单次撤销，Esc 取消活动预览。
 
-可选 `controlPointSnapping: boolean` 默认 false，Ctrl 在当前手势中反转它；吸附自身非邻接顶点/线段及其他可见几何控制点和轮廓，指示只在会话覆盖层。该兼容参数用于初始化统一入口的 `controlPoints` 偏好。停留约 300ms 转精确锚点；控制点吸附半径为8 CSS px，落在旧版原生样本测得的7.62–8.54px区间内，精确阈值未断言。绑定对象移动/缩放后连接跟随，删除时保留可见端点，撤销恢复绑定；独立无界面命令宿主须先按下文准备字体，尤其是删除文字、便签或含文字组的绑定目标时，真实轮廓依赖其排版。
+可选 `controlPointSnapping: boolean` 默认 false，Ctrl 在当前手势中反转它；吸附自身非邻接顶点/线段及其他可见几何控制点和轮廓，指示只在会话覆盖层。该兼容参数用于初始化统一入口的 `controlPoints` 偏好。什么时候按指针所在的那一点算在 `engine/interaction/connection-binding.js`，落在哪一点（吸到正中间、线上最近的一点）在 `landing.js`，指针快慢在 `pointer-pace.js`，箭头工具的起点在 `create-connection.js`（#296）；控制点吸附半径为8 CSS px，落在旧版原生样本测得的7.62–8.54px区间内，精确阈值未断言。绑定对象移动/缩放后连接跟随，删除时保留可见端点，撤销恢复绑定；独立无界面命令宿主须先按下文准备字体，尤其是删除文字、便签或含文字组的绑定目标时，真实轮廓依赖其排版。
 
 吸附（#128/#171）：宿主传 `snapping: { enabled: boolean, controlPoints: boolean, grid: boolean }`（字段可省，默认均 false；`controlPoints` 省略时沿用兼容参数）。`getSnappingPreferences()` 返回不可变副本，`setSnappingPreferences(patch)` 原子校验并立即重算活动手势；偏好只属于这个交互会话，不写画板、不进撤销。移动/缩放可对齐可见对象的边、中线及等间距，包含8 CSS px边界，随视角反向换算。网格开启时，移动优先吸对象，未吸住的轴落到10画布单位格点；缩放先把指针落格，再施加中心/等比等原约束并判断对象半径，半径内对象可覆盖格点。方向键及公开微移动作改为10、Shift/largeStep为50，保留原有非格点偏移，关闭网格仍为1/10。`snapModifier: 'meta' | 'control'` 由宿主按平台显式选择，默认 Mac 的 Command；按下及释放均立即反转对象偏好，并在按住时绕过网格。控制点继续由 Ctrl 反转自己的偏好；便签邻位继续优先采用上述局部规则。
 

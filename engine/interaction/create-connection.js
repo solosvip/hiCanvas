@@ -7,12 +7,16 @@ import { bindingTargetAt, captureBindingTargets, createTerminalBinding } from '.
 import { isTouch } from './point-handles.js'
 import { styledCreation } from './style-definitions.js'
 
+// Where an arrow starts on an object, the place counts if the tool has been over it for
+// 600 ms, moving or not, or pressed there for 320 before it is dragged (L10).
+const rest = 600
+const held = (a, b) => ({ altKey: a.altKey || b.altKey, ctrlKey: a.ctrlKey || b.ctrlKey, metaKey: a.metaKey || b.metaKey })
 export const createArrowTool = context => createConnectionTool(context, 'arrow')
 export const createLineTool = context => createConnectionTool(context, 'line')
 
 function createConnectionTool(context, type) {
   const { session, index, read, change, report } = context
-  let gesture = null, source = context.creation.takeSource(type), continuation = null
+  let gesture = null, source = context.creation.takeSource(type), continuation = null, over = null
   function cancel() {
     const current = gesture; gesture = null
     if (current && session.state.get().isGestureActive && !session.state.get().isSubmitting) session.cancelGesture()
@@ -32,23 +36,25 @@ function createConnectionTool(context, type) {
     const commands = g.expected ? [{ type: 'update', id: g.id, changes: { props } }] : styledCreation({
       type: 'create_shape', id: g.id, shapeType: type, ...g.parent.pose(g.point), props,
     }, g.styles)
-    if (type === 'arrow') {
-      if (!g.expected) {
-        // First create the record so candidate filtering can see its ancestry.
-        session.preview(commands.splice(0))
-        commands.push(...g.startBinding.commands(g.point, g.startInput))
-      }
+    // It holds on to things from when it is dragged; keys pressed before count for the
+    // start, then or at the press (L14, L15). The end has to know what the start does:
+    // they can be on the same object.
+    if (type === 'arrow' && g.moved) {
+      if (!g.started) session.preview([...commands.splice(0), ...g.startBinding.commands(g.point, { ...input, ...held(g.startInput, input) })])
+      g.started = true
       commands.push(...g.endBinding.commands({ x: g.point.x + point.x, y: g.point.y + point.y }, input))
     }
     if (commands.length) session.preview(commands)
     g.expected = JSON.stringify(index.getRecord(g.id)); g.bindings = JSON.stringify(context.targets.records.bindingsFrom(g.id))
     g.targetsMatch = captureBindingTargets(context, g.id, g.targetsMatch)
-    change({ selectedIds: [g.id], mode: g.moved ? 'dragging' : 'pointing', bindingTargetId: g.endBinding?.targetId || null })
+    change({ selectedIds: [g.id], mode: g.moved ? 'dragging' : 'pointing', bindingTargetId: (g.started ? g.endBinding.targetId : g.endBinding?.look(g.point, input)) || null })
   }
   // Before anything is pressed, what an arrow would start on. A finger is over nothing.
   function hoverAt(input, state) {
     if (type !== 'arrow' || isTouch(input)) return {}
-    return { bindingTargetId: bindingTargetAt(context, screenToCanvas(input.point, state.camera), input, state).targetId }
+    const { targetId } = bindingTargetAt(context, screenToCanvas(input.point, state.camera), input, state)
+    if (over?.targetId !== targetId) over = { targetId, since: input.time }
+    return { bindingTargetId: targetId }
   }
   function hover(input) { change({ bindingTargetId: null, ...hoverAt(input, read()) }) }
   function down(input) {
@@ -62,14 +68,16 @@ function createConnectionTool(context, type) {
     const replace = continuing && continuation.seed
     const origin = continuing ? points.at(replace ? -2 : -1) : { x: 0, y: 0 }, endId = continuing ? replace ? points.at(-1).id : getIndexAbove(points.at(-1).index) : 'a2'
     const id = continuing ? last.id : `shape:${globalThis.crypto.randomUUID()}`
+    const start = type === 'arrow' ? bindingTargetAt(context, point, input).targetId : null, counts = !isTouch(input) && over?.targetId === start && input.time - over.since >= rest
     session.beginGesture()
     gesture = { id, pointerId: input.pointerId, point, screen: input.point, styles: continuing ? null : context.creationStyles(type), before: [...read().selectedIds], parent, coordinates, continuing, origin, endId,
       points: continuing ? last.props.points : { a1: { id: 'a1', index: 'a1', x: 0, y: 0 } },
       moved: false, expected: continuing ? JSON.stringify(last) : null, bindings: JSON.stringify(context.targets.records.bindingsFrom(id)),
       targetsMatch: captureBindingTargets(context, id),
-      startBinding: type === 'arrow' && createTerminalBinding(context, id, 'start'), endBinding: type === 'arrow' && createTerminalBinding(context, id, 'end'), startInput: input,
+      started: false, ...type === 'arrow' && { startBinding: createTerminalBinding(context, id, 'start', input, { targetId: start, counts, since: input.time }), endBinding: createTerminalBinding(context, id, 'end', input) }, startInput: input,
       generation: context.creation.generation() }
     preview(input)
+    over = null
   }
   function up(input) {
     preview(input)
