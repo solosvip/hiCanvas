@@ -25,12 +25,15 @@ test('Shift 框选只追加且不减选；Shift 点击仍逐个增减', async ()
   } finally { f.close() }
 })
 
-test('完全包含按组的完整外框判断；画框必须包住，局部框选只选可见子形状', async () => {
+// Legacy N14-N15 (#293): enclosing one member is enough for its group, with the
+// preference and with Command alike; a member only touched is not.
+test('完全包含时圈住组里一个成员就是整个组；画框必须包住，局部框选只选可见子形状', async () => {
   const f = await selectionFixture([shape('a', 100, 100), shape('b', 300, 100), { type: 'group_shapes', ids: ['shape:a', 'shape:b'], groupId: 'shape:g' }, shape('frame', 600, 100, { shapeType: 'frame', props: { w: 200, h: 200 } }), shape('child', 20, 20, { parentId: 'shape:frame' })])
   try {
     await brush(f, [50, 50], [200, 200]); assert.deepEqual(f.selected(), ['shape:g'])
     f.interaction.setWrapMode(true)
-    await brush(f, [50, 50], [200, 200]); assert.deepEqual(f.selected(), [])
+    await brush(f, [50, 50], [200, 200]); assert.deepEqual(f.selected(), ['shape:g'])
+    await brush(f, [320, 50], [400, 200]); assert.deepEqual(f.selected(), [])
     await brush(f, [50, 50], [400, 200]); assert.deepEqual(f.selected(), ['shape:g'])
     f.interaction.setWrapMode(false)
     await brush(f, [590, 110], [640, 140]); assert.deepEqual(f.selected(), ['shape:child'])

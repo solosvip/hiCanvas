@@ -31,14 +31,16 @@ test('组内全选、进入和退出一层、父子导航共用当前组；无�
   } finally { f.close() }
 })
 
-test('框选不越出当前组；空白单击才退出；点外部形状回到公共组', async () => {
+// Legacy N13 (#293) replaced the 2026-11-26 rule that a box stays in the entered group.
+test('从组里框选也找到组外的，松手按最后那层再算；空白单击才退出；点外部形状回到公共组', async () => {
   const f = await selectionFixture(groups)
   try {
     await f.click(620, 320); f.interaction.select('enter')
     f.pointer('down', 50, 50); f.pointer('move', 710, 420)
-    assert.deepEqual(f.selected(), ['shape:e'])
-    assert.equal(f.state().focusedGroupId, 'shape:outer')
+    assert.deepEqual(f.selected(), ['shape:a', 'shape:b', 'shape:e'])
+    assert.equal(f.state().focusedGroupId, 'page:page')
     await f.pointer('up', 710, 420)
+    assert.deepEqual(f.selected(), ['shape:a', 'shape:b', 'shape:outer'])
     await f.click(120, 120)
     assert.equal(f.state().focusedGroupId, 'page:page')
     assert.deepEqual(f.selected(), ['shape:a'])

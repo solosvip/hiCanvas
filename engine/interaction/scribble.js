@@ -4,6 +4,7 @@ import { segmentHitsShape } from './selection-geometry.js'
 // short visual trail shrinks away; holding still retains its final marker.
 // Keep at most 128 points / 100ms of visible tail, independent of accumulated hits.
 const lifetime = 100, maxPoints = 128
+// What it crosses counts as seen from where the selection is at that moment (N13).
 export function createScribble(targets, scope, start, time) {
   const hitIds = new Set(), points = [{ ...start, time }]
   let last = start
@@ -18,11 +19,12 @@ export function createScribble(targets, scope, start, time) {
   return {
     move(point, now) {
       const box = { x: Math.min(last.x, point.x), y: Math.min(last.y, point.y), w: Math.max(1e-6, Math.abs(last.x - point.x)), h: Math.max(1e-6, Math.abs(last.y - point.y)) }
-      for (const id of targets.candidates(box, scope)) if (segmentHitsShape(id, last, point, targets)) hitIds.add(targets.target(id, scope))
+      for (const id of targets.candidates(box)) if (segmentHitsShape(id, last, point, targets)) hitIds.add(targets.target(id, targets.scopeFor(id, scope())))
       if (point.x !== last.x || point.y !== last.y) points.push({ ...point, time: now })
       if (points.length > maxPoints) points.splice(0, points.length - maxPoints)
       last = point
-      return { ids: targets.roots([...hitIds]), overlay: age(now) }
+      // Members and their group may both be here; the brush keeps only the outermost.
+      return { ids: [...hitIds], overlay: age(now) }
     },
     age, get needsFrame() { return points.length > 1 },
   }
