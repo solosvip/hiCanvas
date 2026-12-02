@@ -66,14 +66,20 @@ export function createConnectionEditing(context) {
     g.targetsMatch = captureBindingTargets(context, g.shape.id, g.targetsMatch)
     change({ mode: 'dragging', handleCursor: 'grabbing', ...g.binding?.shown })
   }
+  // The point of the selected arrow or line under a press, if any.
+  function pointAt(input) {
+    const state = read(), overlay = describeConnection(context, state)
+    if (!overlay || state.textEditing || state.croppingId || state.temporaryTool || input.button !== 0) return null
+    const handle = pointUnder(overlay.handles, input, state.camera, context.handleMetrics)
+    return handle ? { id: overlay.id, page: screenToCanvas(input.point, state.camera), handle } : null
+  }
   function candidate(input) {
     if (gesture) return true
-    if (input.type !== 'pointer_down' || input.afterText || input.altKey && holdsCommand(input, context)) return null
-    const state = read(), overlay = describeConnection(context, state)
-    if (!overlay || state.textEditing || state.croppingId || state.temporaryTool || input.button !== 0) return false
-    const page = screenToCanvas(input.point, state.camera)
-    const handle = pointUnder(overlay.handles, input, state.camera, context.handleMetrics)
-    return handle && describeGrip(overlay.id, page, handle)
+    // Option held at the press copies the whole arrow or line (select takes it, see
+    // pointOwner); Option pressed once dragging keeps dragging the point (legacy N21).
+    if (input.type !== 'pointer_down' || input.afterText || input.altKey) return null
+    const point = pointAt(input)
+    return point && describeGrip(point.id, point.page, point.handle)
   }
   function describeGrip(id, page, handle) {
     const shape = index.getRecord(id), coordinates = connectionCoordinates(index, id)
@@ -122,7 +128,7 @@ export function createConnectionEditing(context) {
     start(press, describeGrip(id, screenToCanvas(press.point, read().camera), { id: 'label', kind: 'label' }), false)
     preview(input)
   }
-  return { cancel, candidate, describe, dragLabel, get pressed() { return gesture !== null }, refreshSnapping:()=>{if(gesture?.lastInput)preview(gesture.lastInput)}, applyChanges: changes => gesture?.targetsMatch.apply(changes),
+  return { cancel, candidate, describe, dragLabel, pointOwner: input => pointAt(input)?.id ?? null, get pressed() { return gesture !== null }, refreshSnapping:()=>{if(gesture?.lastInput)preview(gesture.lastInput)}, applyChanges: changes => gesture?.targetsMatch.apply(changes),
     get needsFrame() { return Boolean(gesture?.moved && gesture.binding?.needsFrame) },
     handle(input, picked) {
       if (input.type === 'pointer_down' && !gesture) return { handled: start(input, picked, holdsCommand(input, context)) }
