@@ -56,3 +56,15 @@ test('CI 跑的就是完整检查的全部：规则与构建、每一份单元�
   // The rules job also runs check.mjs, which npm test begins with.
   assert.match(scripts['check:rules'], /node tools\/check\.mjs$/)
 })
+
+test('缓存：每台机器的 npm 缓存不看版本号，main 上存的 Electron 缓存和真机检查用的是同一份 (#318)', () => {
+  const key = `jq 'del(.version, .packages[""].version)' package-lock.json > .scratch/npm-cache-key.json`
+  for (const name of ['rules', 'tests', 'native']) {
+    const block = job(name)
+    assert.ok(block.indexOf(key) !== -1 && block.indexOf(key) < block.indexOf('actions/setup-node'), `${name} 先算好不含版本号的缓存认法`)
+    assert.ok(block.includes('cache-dependency-path: .scratch/npm-cache-key.json'), `${name} 用这个认法`)
+  }
+  const electron = block => block.slice(block.indexOf('path: |', block.indexOf('id: electron'))).split('\n').slice(0, 4).join('\n')
+  assert.equal(electron(job('rules')), electron(job('native')))
+  assert.match(electron(job('native')), /key: electron-/)
+})
