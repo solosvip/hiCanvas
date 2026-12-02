@@ -50,6 +50,23 @@ export async function cropSmoke(target, output) {
       await load('crops'); await open(0, 400, 280); await move(...at); await down(...at); await inks(full(200, 160), `按住${name}`); await drag([[at[0] + 3, at[1] + 1], to]); equal((await state()).mode, mode, name); near([await ink()], [0], `拖${name}`, 0); check(await ghost(), `拖${name}时原图还在`); if (mode === 'crop-moving') equal(await cursor(), 'move', '拖图的光标')
       await up(...to); await saved(); const { x, y, w, h } = await shape(); equal([x - 0, y, w, h].map(Math.round), left, name); await inks(full(w, h), `放下${name}`); equal((await state()).croppingId, 'shape:0', '还在裁剪')
     }
+    // #301 (legacy N31–N33): outside the frame the crop ends and the press goes on; Shift keeps
+    // the picture on one screen axis, pressed or let go at once; Command on a corner crops once
+    // and ends the crop; panning the board keeps it, and Escape then ends it.
+    await load('crops'); await open(0, 400, 280); await move(600, 240); await down(600, 240); equal([(await state()).croppingId, (await state()).selectedIds], [null, ['shape:b']], '按在别的对象上')
+    await drag([[620, 250], [640, 260]]); await up(640, 260); await saved(); equal([(await shape()).x, (await shape()).y], [600, 220], '别的对象跟着走')
+    const sight = async () => { const { topLeft } = (await shape()).crop; return [topLeft.x, topLeft.y].map(value => Math.round(value * 10000) / 10000) }
+    await load('crops'); await open(0, 400, 280); await move(400, 280); await down(400, 280); for (const [x, y] of [[410, 286], [420, 292]]) await move(x, y, { button: 'left', buttons: 1, modifiers: 8 })
+    equal(await sight(), [.2, .25], 'Shift 拖图只走横的'); await key('keyUp', 'Shift'); equal(await sight(), [.2, .2125], '放开 Shift'); await key('keyDown', 'Shift', ['shift']); equal(await sight(), [.2, .25], '按下 Shift')
+    await up(420, 292, { modifiers: 8 }); await key('keyUp', 'Shift'); await saved(); equal([(await state()).croppingId, await sight()], ['shape:0', [.2, .25]], 'Shift 拖完还在裁剪')
+    await load('crops'); await open(0, 400, 280); await key('keyDown', 'Meta', ['meta']); await move(300, 200, { modifiers: 4 }); await down(300, 200, { modifiers: 4 })
+    for (const [x, y] of [[310, 206], [320, 212], [321, 212]]) await move(x, y, { button: 'left', buttons: 1, modifiers: 4 })
+    await up(321, 212, { modifiers: 4 }); await key('keyUp', 'Meta'); await saved(); const commanded = await shape(), after = await state()
+    equal([after.croppingId, after.selectedIds, ...[commanded.x, commanded.y, commanded.w, commanded.h].map(Math.round)], [null, ['shape:0'], 321, 212, 179, 148], 'Command 拖角')
+    await load('crops'); await open(0, 400, 280); const camera = (await state()).camera; await move(250, 560); await key('keyDown', 'Space'); await down(250, 560); await drag([[275, 575], [300, 590]]); await up(300, 590); await key('keyUp', 'Space')
+    const panned = await state(); equal([panned.croppingId, panned.mode, panned.camera.x - camera.x, panned.camera.y - camera.y], ['shape:0', 'cropping', 50, 30], '空格拖画板')
+    await press('Escape'); equal([(await state()).croppingId, (await state()).selectedIds], [null, ['shape:0']], '拖画板以后 Esc')
+
     // Turning: from the press on without the frame; afterwards it goes on being cropped.
     await load('crops'); await open(0, 400, 280); const { revision } = await state()
     await move(290, 190); await down(290, 190); equal((await state()).mode, 'pointing', '按住旋转区'); near([await ink()], [0], '按住旋转区', 0); check(!await ghost(), '按住旋转区时没有原图'); await drag([[310, 170], [330, 150]]); equal((await state()).mode, 'rotating', '转'); near([await ink()], [0], '转', 0); equal(await evaluate("document.querySelectorAll('[data-overlay-kind=crop]').length"), 0, '转的时候没有原图'); await shot('crop-turning')

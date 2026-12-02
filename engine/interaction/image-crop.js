@@ -15,6 +15,10 @@ const dragging = new Set(['crop-resizing', 'crop-moving'])
 // shows through all the time. Turning works as on a selected object, from the press
 // on without either of them, and leaves it cropped; two clicks there show all of the
 // picture again. With Command only the corners and sides are taken.
+// 2026-12-02, the same legacy (N31-N33, #301): a press outside the frame ends the crop
+// and is then an ordinary press, a right press there changes nothing. Shift moves the
+// picture along the screen axis it went further on. Command on a corner or side crops
+// once and ends the crop on release, or on Escape. Panning the board keeps it.
 export function createImageCrop(context) {
   const { session, selection, targets, read, change, report, handleMetrics } = context
   const turn = createHandleGesture(context)
@@ -56,15 +60,26 @@ export function createImageCrop(context) {
     change({ mode: gesture.kind === 'zoom' ? 'crop-zooming' : gesture.handle ? 'crop-resizing' : 'crop-moving', ...(movesPicture(gesture) && { handleCursor: 'move' }) })
   }
   const handleAt = (input, overlay = describe(read())) => hitSelectionHandle(overlay, screenToCanvas(input.point, read().camera), read().camera.z, handleMetrics, isTouch(input))
+  const frameOf = overlay => ({ ...overlay.bounds, rotation: overlay.rotation })
+  function outside(input) {
+    const overlay = describe(read())
+    if (!overlay || handleAt(input, overlay)) return false
+    const frame = frameOf(overlay), local = pointInFrame(frame, screenToCanvas(input.point, read().camera))
+    return local.x < 0 || local.y < 0 || local.x > frame.w || local.y > frame.h
+  }
   function down(input, temporary = false) {
     if (gesture || input.button !== 0) return
     const shape = current(), overlay = describe(read()), point = screenToCanvas(input.point, read().camera)
-    const handle = handleAt(input, overlay)
-    const frame = { ...overlay.bounds, rotation: overlay.rotation }, local = pointInFrame(frame, point)
+    const handle = handleAt(input, overlay), frame = frameOf(overlay)
     if (handle?.kind === 'rotate') return turn.begin(input, handle, frame)
-    if (!handle && (local.x < 0 || local.y < 0 || local.x > frame.w || local.y > frame.h)) { finish(); return }
     session.beginGesture()
-    gesture = { shape, frame, handle, temporary, pointerId: input.pointerId, start: local, startScreen: input.point, expected: selection.expected([shape.id]) }
+    gesture = { shape, frame, handle, temporary, pointerId: input.pointerId, start: pointInFrame(frame, point), startPoint: point, startScreen: input.point, expected: selection.expected([shape.id]) }
+  }
+  // Shift keeps the picture on the screen axis it has gone further on, ties horizontal.
+  function along(gesture, point, shiftKey) {
+    if (gesture.handle || !shiftKey) return point
+    const dx = point.x - gesture.startPoint.x, dy = point.y - gesture.startPoint.y
+    return Math.abs(dx) >= Math.abs(dy) ? { x: point.x, y: gesture.startPoint.y } : { x: gesture.startPoint.x, y: point.y }
   }
   function move(input) {
     const overlay = describe(read()), point = screenToCanvas(input.point, read().camera)
@@ -72,8 +87,9 @@ export function createImageCrop(context) {
       change({ handleCursor: selectionHandleCursor(handleAt(input, overlay), overlay?.rotation || 0) }); return
     }
     if (input.pointerId !== gesture.pointerId) return
+    gesture.lastInput = input
     if (Math.hypot(input.point.x - gesture.startScreen.x, input.point.y - gesture.startScreen.y) <= 4 && !gesture.changed) return
-    const local = pointInFrame(gesture.frame, point), delta = { x: local.x - gesture.start.x, y: local.y - gesture.start.y }
+    const local = pointInFrame(gesture.frame, along(gesture, point, input.shiftKey)), delta = { x: local.x - gesture.start.x, y: local.y - gesture.start.y }
     if (!gesture.handle) preview({ operation: 'move', delta })
     else {
       const shape = gesture.shape, ratio = read().cropAspectRatio || (input.shiftKey ? shape.props.w / shape.props.h : null)
@@ -144,8 +160,15 @@ export function createImageCrop(context) {
       }
       if (!read().croppingId) return { handled: false }
       if (input.type === 'key_down' && matchesCanvasShortcut('escape', input)) { if (gesture) cancel(); else finish(); return { handled: true } }
-      // With Command anything but a handle is pressed as if nothing were cropped.
-      if (input.type === 'pointer_down' && input.button === 0 && !gesture && holdsCommand(input, context) && handleAt(input)?.kind !== 'resize') { finish(); return { handled: false } }
+      // A modifier pressed or let go mid-drag counts at once, where the pointer is.
+      if (gesture?.lastInput && ['key_down', 'key_up'].includes(input.type) && input.key === 'Shift') return { handled: true, result: move({ ...gesture.lastInput, shiftKey: input.shiftKey }) }
+      if (input.type === 'pointer_down' && input.button === 0 && !gesture) {
+        const command = holdsCommand(input, context), handle = handleAt(input)
+        // With Command anything but a handle is pressed as if nothing were cropped,
+        // and a handle crops once. Outside the frame the crop ends and the press goes on.
+        if (command && handle?.kind !== 'resize' || outside(input)) { finish(); return { handled: false } }
+        return { handled: true, result: down(input, command) }
+      }
       if (input.type === 'pointer_down') return { handled: true, result: down(input) }
       if (input.type === 'pointer_move') return { handled: true, result: move(input) }
       if (input.type === 'pointer_up') return { handled: true, result: up(input) }
