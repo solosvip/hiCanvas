@@ -3,8 +3,10 @@ name: hiCanvas checks
 # The whole check, split over machines that run at once (#316): rules and build on one,
 # the tests in two shares, the native checks in ten. Pushes to main run the first two:
 # the pull request already ran everything on the merged result.
-# The npm cache is keyed on the lock file without its version lines: every pull request
-# bumps the version, and keyed on the whole file no pull request found its cache (#318).
+# The installed dependencies are cached as they are, keyed on the lock file without its
+# version lines: every pull request bumps the version, and keyed on the whole file no pull
+# request found its cache (#318). Restoring them takes less than installing (#327); main
+# saves them, a pull request that changes them installs its own.
 on:
   push:
     branches: [main]
@@ -31,9 +33,20 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: '24'
-          cache: npm
-          cache-dependency-path: .scratch/npm-cache-key.json
-      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - uses: actions/cache/restore@v6
+        id: modules
+        with:
+          path: node_modules
+          key: modules-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.scratch/npm-cache-key.json') }}
+      - if: steps.modules.outputs.cache-hit != 'true'
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      # Saved by main for the pull requests (and by a manual run for its branch), as installed
+      # and before Electron is added to it.
+      - if: github.event_name != 'pull_request' && steps.modules.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: node_modules
+          key: ${{ steps.modules.outputs.cache-primary-key }}
       # Pull requests can restore caches made on main but not each other's, and main
       # runs no native checks: keep Electron there, downloading it only when missing.
       - if: github.event_name == 'push'
@@ -65,9 +78,13 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: '24'
-          cache: npm
-          cache-dependency-path: .scratch/npm-cache-key.json
-      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - uses: actions/cache/restore@v6
+        id: modules
+        with:
+          path: node_modules
+          key: modules-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.scratch/npm-cache-key.json') }}
+      - if: steps.modules.outputs.cache-hit != 'true'
+        run: npm ci --ignore-scripts --no-audit --no-fund
       - run: node tools/run-test-shard.mjs ${{ matrix.part }}/2
 
   native:
@@ -85,9 +102,13 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: '24'
-          cache: npm
-          cache-dependency-path: .scratch/npm-cache-key.json
-      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - uses: actions/cache/restore@v6
+        id: modules
+        with:
+          path: node_modules
+          key: modules-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.scratch/npm-cache-key.json') }}
+      - if: steps.modules.outputs.cache-hit != 'true'
+        run: npm ci --ignore-scripts --no-audit --no-fund
       - uses: actions/cache@v6
         id: electron
         with:

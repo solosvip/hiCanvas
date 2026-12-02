@@ -111,13 +111,21 @@ test('CI 跑的就是完整检查的全部：规则与构建、每一份单元�
   assert.match(scripts['check:rules'], /node tools\/check\.mjs$/)
 })
 
-test('缓存：每台机器的 npm 缓存不看版本号，main 上存的 Electron 缓存和真机检查用的是同一份 (#318)', () => {
+test('缓存：每台机器直接恢复装好的依赖，认法不看版本号，只在没恢复到时安装、只由 main 存；main 上存的 Electron 缓存和真机检查用的是同一份 (#318, #327)', () => {
   const key = `jq 'del(.version, .packages[""].version)' package-lock.json > .scratch/npm-cache-key.json`
+  const restore = block => block.slice(block.indexOf('actions/cache/restore'), block.indexOf('npm ci'))
   for (const name of ['rules', 'tests', 'native']) {
     const block = job(name)
-    assert.ok(block.indexOf(key) !== -1 && block.indexOf(key) < block.indexOf('actions/setup-node'), `${name} 先算好不含版本号的缓存认法`)
-    assert.ok(block.includes('cache-dependency-path: .scratch/npm-cache-key.json'), `${name} 用这个认法`)
+    assert.ok(block.indexOf(key) !== -1 && block.indexOf(key) < block.indexOf('actions/cache/restore'), `${name} 先算好不含版本号的缓存认法`)
+    assert.match(restore(block), /id: modules[\s\S]*path: node_modules[\s\S]*key: modules-\$\{\{ runner\.os \}\}-\$\{\{ runner\.arch \}\}-\$\{\{ hashFiles\('\.scratch\/npm-cache-key\.json'\) \}\}/, `${name} 用这个认法恢复`)
+    assert.equal(restore(block), restore(job('rules')), `${name} 和 rules 恢复同一份`)
+    assert.match(block, /- if: steps\.modules\.outputs\.cache-hit != 'true'\n\s+run: npm ci /, `${name} 没恢复到才安装`)
+    assert.doesNotMatch(block, /cache: npm/, `${name} 不再另存 npm 下载缓存`)
+    assert.equal(block.includes('actions/cache/save'), name === 'rules', `只有 rules 存`)
   }
+  const rules = job('rules'), save = rules.slice(rules.indexOf('actions/cache/save') - 120, rules.indexOf('actions/cache/save'))
+  assert.match(save, /github\.event_name != 'pull_request' && steps\.modules\.outputs\.cache-hit != 'true'/, 'PR 不存，main 或手动跑才存')
+  assert.ok(rules.indexOf('actions/cache/save') < rules.indexOf('electron/install.js'), '存在装 Electron 之前，存的是只装了依赖的样子')
   const electron = block => block.slice(block.indexOf('path: |', block.indexOf('id: electron'))).split('\n').slice(0, 4).join('\n')
   assert.equal(electron(job('rules')), electron(job('native')))
   assert.match(electron(job('native')), /key: electron-/)
