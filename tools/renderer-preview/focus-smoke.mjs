@@ -3,13 +3,17 @@ import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { keyboardSmoke } from './keyboard-smoke.mjs'
 import { minimapSmoke } from './minimap-smoke.mjs'
-import { caseClock } from './native-part.mjs'
+import { caseClock, nativePart } from './native-part.mjs'
 
 // Programmatic setup only creates/focuses temporary controls. Canvas edits,
 // shortcuts, native activation and text use trusted Chromium input throughout.
 export async function focusSmoke(target, output) {
   const wc = target.webContents, samples = [], navigation = [], clock = caseClock('focus')
-  let loads = 0
+  // Several machines can share the cases (#328): each takes every n-th; every case begins
+  // with a page of its own.
+  const share = nativePart()
+  let loads = 0, cases = 0, keyboard = null, minimap = null
+  const mine = () => share.mine(cases++)
   let assertions = 0, failure = null
   const check = (value, label) => { assertions++; if (!value) throw new Error(label) }
   const evaluate = code => wc.executeJavaScript(code)
@@ -80,6 +84,7 @@ export async function focusSmoke(target, output) {
   }
   try {
     for (const kind of ['button', 'toolbar', 'anchor', 'trigger']) {
+      if (!mine()) continue
       await load(); await selectA(); await control(kind)
       for (const [code, modifiers, tool] of [
         ['H', [], 'hand'], ['D', [], 'draw'], ['B', [], 'draw'], ['X', [], 'draw'], ['E', [], 'eraser'],
@@ -171,11 +176,13 @@ export async function focusSmoke(target, output) {
     }
 
     for (const kind of ['span', 'svg', 'anchor-empty']) {
+      if (!mine()) continue
       await load(); await control(kind); await key('K', [], 'k')
       check((await state()).toolId === 'laser', `${kind}没有找到控件祖先`)
       await remember(`nested-${kind}`)
     }
     for (const kind of ['select', 'input', 'textarea', 'editable', 'menu', 'dialog', 'listbox', 'text-owner', 'video-owner']) {
+      if (!mine()) continue
       await load(); await selectA(); await control(kind)
       const before = await state()
       check(!await key('K', [], 'k'), `${kind}没有保留K默认输入`)
@@ -185,43 +192,48 @@ export async function focusSmoke(target, output) {
       if (['input', 'textarea', 'editable'].includes(kind)) check((await evaluate('document.activeElement.value??document.activeElement.textContent')).includes('k'), `${kind}字符没有真实插入`)
       await remember(`protected-${kind}`)
     }
-    await load(); await control('canvas-owner')
-    check(await key('K', [], 'k') && (await state()).toolId === 'laser', '显式canvas按钮必须保留K契约')
-    check(await key('Space', [], ' '), '显式canvas按钮仍把Space交给画布')
-    await remember('explicit-canvas-control')
-    await load(); await selectA(); await control('trigger', true)
-    check(!await key('K', [], 'k') && (await state()).toolId === 'select', '展开触发器没有保护K')
-    await remember('expanded-trigger')
+    if (mine()) {
+      await load(); await control('canvas-owner')
+      check(await key('K', [], 'k') && (await state()).toolId === 'laser', '显式canvas按钮必须保留K契约')
+      check(await key('Space', [], ' '), '显式canvas按钮仍把Space交给画布')
+      await remember('explicit-canvas-control')
+      await load(); await selectA(); await control('trigger', true)
+      check(!await key('K', [], 'k') && (await state()).toolId === 'select', '展开触发器没有保护K')
+      await remember('expanded-trigger')
 
-    // Actual TipTap, not merely a contenteditable marker.
-    await load(); await click(330, 465); await click(330, 465)
-    await until(s => s.textEditing?.id === 'shape:focus-text', 'TipTap')
-    await key('K', [], 'k'); await key('Space', [], ' ')
-    check((await state()).textEditing?.id === 'shape:focus-text' && (await state()).toolId === 'select', '真实文字K/Space被画布抢走')
-    check((await evaluate('document.activeElement.textContent')).includes('k '), 'TipTap未保留字符/空格')
-    await remember('actual-tiptap-k-space')
+      // Actual TipTap, not merely a contenteditable marker.
+      await load(); await click(330, 465); await click(330, 465)
+      await until(s => s.textEditing?.id === 'shape:focus-text', 'TipTap')
+      await key('K', [], 'k'); await key('Space', [], ' ')
+      check((await state()).textEditing?.id === 'shape:focus-text' && (await state()).toolId === 'select', '真实文字K/Space被画布抢走')
+      check((await evaluate('document.activeElement.textContent')).includes('k '), 'TipTap未保留字符/空格')
+      await remember('actual-tiptap-k-space')
 
-    // Decoded local synthetic video with its real native controls active.
-    await load('gallery=focus-keys&focusCase=video'); await click(700, 240); await click(700, 240)
-    await until(s => s.interactingVideoId === 'shape:focus-video', 'video controls')
-    await evaluate("document.querySelector('video').focus();void 0")
-    check(await evaluate('document.querySelector("video").readyState>=2&&document.querySelector("video").paused'), '视频保护需要已解码且暂停的前提')
-    await key('K', [], 'k'); await key('Space', [], ' ')
-    check((await state()).toolId === 'select' && (await state()).temporaryTool === null, '真实视频K/Space泄漏画布')
-    await until(() => evaluate('!document.querySelector("video").paused'), 'video native Space')
-    check((await state()).revision === '0', '播放进度不应修改画板')
-    await remember('actual-video-k-space')
+      // Decoded local synthetic video with its real native controls active.
+      await load('gallery=focus-keys&focusCase=video'); await click(700, 240); await click(700, 240)
+      await until(s => s.interactingVideoId === 'shape:focus-video', 'video controls')
+      await evaluate("document.querySelector('video').focus();void 0")
+      check(await evaluate('document.querySelector("video").readyState>=2&&document.querySelector("video").paused'), '视频保护需要已解码且暂停的前提')
+      await key('K', [], 'k'); await key('Space', [], ' ')
+      check((await state()).toolId === 'select' && (await state()).temporaryTool === null, '真实视频K/Space泄漏画布')
+      await until(() => evaluate('!document.querySelector("video").paused'), 'video native Space')
+      check((await state()).revision === '0', '播放进度不应修改画板')
+      await remember('actual-video-k-space')
+    }
 
-    await load('count=500')
-    const keyboard = await keyboardSmoke(target, output)
-    await load('count=500')
-    await evaluate('window.__HICANVAS_RENDERER_PREVIEW__.resetCamera({x:0,y:0,z:1});void 0'); await flush()
-    await click(40, 40)
-    check((await state()).selectedIds.length === 1, '真实小地图保护须先选中可微移对象')
-    const minimap = await minimapSmoke(target, output)
-    clock.done('keyboard-minimap')
-    check(Boolean(keyboard.form && keyboard.nativeImeEvents && keyboard.lostKeyUp && minimap), '原样键盘/小地图回归未返回断言结果')
-    return { assertions, samples: samples.length, keyboard, minimap, navigation, realOsIme: 'not tested', nativeSelectPopup: 'not tested: offscreen confinement unknown' }
+    if (mine()) {
+      await load('count=500')
+      keyboard = await keyboardSmoke(target, output)
+      await load('count=500')
+      await evaluate('window.__HICANVAS_RENDERER_PREVIEW__.resetCamera({x:0,y:0,z:1});void 0'); await flush()
+      await click(40, 40)
+      check((await state()).selectedIds.length === 1, '真实小地图保护须先选中可微移对象')
+      minimap = await minimapSmoke(target, output)
+      clock.done('keyboard-minimap')
+      check(Boolean(keyboard.form && keyboard.nativeImeEvents && keyboard.lostKeyUp && minimap), '原样键盘/小地图回归未返回断言结果')
+    }
+    check(samples.length > 0 || keyboard, '这一份什么都没跑')
+    return { assertions, samples: samples.length, keyboard, minimap, ranKeyboard: Boolean(keyboard), navigation, realOsIme: 'not tested', nativeSelectPopup: 'not tested: offscreen confinement unknown' }
   } catch (error) {
     failure = error
     console.error(error)
