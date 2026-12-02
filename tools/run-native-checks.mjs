@@ -153,8 +153,11 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       const result = await run(check, env, recording)
       if (recording && result.code === 0) await record(check, recording, store, before); else if (recording) rmSync(recording, { recursive: true, force: true })
       results.push(result)
-      // On the cloud machines, how long each case took (#328).
-      if (process.env.CI) for (const line of readFileSync(join(logs, `${result.id}.log`), 'utf8').split('\n')) if (line.startsWith('NATIVE-CASE ')) console.log(`  ${result.id} ${line.slice(12)}`)
+      // Every screenshot taken again (#331), and on the cloud machines how long each case
+      // took (#328).
+      for (const line of readFileSync(join(logs, `${result.id}.log`), 'utf8').split('\n')) {
+        if (line.startsWith('NATIVE-RETRY ') || (process.env.CI && line.startsWith('NATIVE-CASE '))) console.log(`  ${result.id} ${line.slice(line.indexOf(' ') + 1)}`)
+      }
       writeFileSync(join(logs, 'results.json'), JSON.stringify({ system, results }, null, 2))
       console.log(`NATIVE ${result.id} ${result.code === 0 ? '通过' : '失败'} ${result.seconds} 秒${plan.length > 1 ? `（第 ${i + 1} 路）` : ''}`)
       if (result.code !== 0) console.log(`${tail(result.id)}\n    （全部输出：.scratch/native-checks/${result.id}.log）`)

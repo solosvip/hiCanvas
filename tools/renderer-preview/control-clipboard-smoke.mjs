@@ -1,6 +1,7 @@
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
+import { installCaptureRetry } from './capture-retry.mjs'
 
 // Fail quietly before Electron can turn an uncaught entry error into a dialog.
 let app, target, manifest, finishing = false
@@ -26,6 +27,7 @@ async function finish(error) {
 process.on('uncaughtException', finish); process.on('unhandledRejection', finish)
 const electron = await import('electron')
 app = electron.app
+installCaptureRetry(app)
 manifest = JSON.parse(await readFile(process.argv.at(-1), 'utf8'))
 const origin = new URL(manifest.url).origin
 if (!origin.startsWith('http://127.0.0.1:')) throw new Error('仅允许本机隔离宿主。')

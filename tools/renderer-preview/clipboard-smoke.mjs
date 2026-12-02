@@ -1,9 +1,11 @@
 import { app, BrowserWindow, clipboard, Menu } from 'electron'
+import { installCaptureRetry } from './capture-retry.mjs'
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { prepareNodeTextLayout } from '../../server/text-layout.mjs'
 import { getShapeTextLayout } from '../../renderer/geometry.js'
+installCaptureRetry(app)
 
 const manifest = JSON.parse(await readFile(process.argv.at(-1), 'utf8'))
 const origin = new URL(manifest.url).origin

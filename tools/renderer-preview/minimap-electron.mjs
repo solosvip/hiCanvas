@@ -1,9 +1,11 @@
 import { app, BrowserWindow } from 'electron'
+import { installCaptureRetry } from './capture-retry.mjs'
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { minimapSmoke } from './minimap-smoke.mjs'
 import { measureMinimapPerformance } from './minimap-performance.mjs'
+installCaptureRetry(app)
 
 const manifest = JSON.parse(await readFile(process.argv.at(-1))), origin = new URL(manifest.url).origin
 if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(origin)) throw new Error('小地图验证只允许隔离本机合成服务。')

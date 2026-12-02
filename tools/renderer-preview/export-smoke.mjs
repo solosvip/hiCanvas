@@ -1,4 +1,5 @@
 import { app, BrowserWindow, clipboard, dialog, shell, Menu, net as electronNet } from 'electron'
+import { installCaptureRetry } from './capture-retry.mjs'
 import { readFileSync, writeFileSync, mkdirSync, realpathSync, lstatSync, existsSync, statSync } from 'node:fs'
 import { resolve, join, relative, isAbsolute, dirname, sep } from 'node:path'
 import http from 'node:http'
@@ -6,6 +7,7 @@ import https from 'node:https'
 import net from 'node:net'
 import tls from 'node:tls'
 import { setTimeout as delay } from 'node:timers/promises'
+installCaptureRetry(app)
 
 let target, ending = false, report = () => {}, deadline
 function stop(error) {
