@@ -146,7 +146,7 @@ const suites = [
   suite('creationOnly', 'creation', 'gallery=creation&edgeScrolling=0', [sample('creation', creationSmoke)]),
   // The original shared branch prefers selectionSemanticsOnly when both flags
   // are truthy. Their adjacent rows preserve that choice and all other ranks.
-  suite('selectionSemanticsOnly', 'selection-semantics', 'gallery=selection-semantics', [sample('selectionSemantics', selectionSemanticsSmoke), sample('pick', pickSmoke)]),
+  suite('selectionSemanticsOnly', 'selection-semantics', 'gallery=selection-semantics', [sample('selectionSemantics', selectionSemanticsSmoke), sample('pick', pickSmoke)], { shares: true }),
   suite('keyboardOnly', 'keyboard', 'count=500', [sample('keyboard', keyboardSmoke)]),
   suite('handlesOnly', 'handles', 'count=500', [{
     ...sample('handles', handleSmoke), cameraLayout: context => context.cameraLayoutProbe(true),

@@ -55,7 +55,7 @@ try {
   const exit = await completion
   if (expired || interrupted || exit.code !== 0) throw new Error(`焦点原生检查失败、中断或超时：${JSON.stringify(exit)}；证据 ${run}`)
   const result = JSON.parse(await readFile(resultFile, 'utf8'))
-  if (result.sourceHash !== sourceHash || !result.samples?.[0]?.focus?.assertions || !result.samples[0].focus.keyboard?.nativeImeEvents || !result.samples[0].focus.minimap?.documentUnchanged) throw new Error('焦点报告缺少当前源码身份、原样键盘或小地图断言。')
+  if (result.sourceHash !== sourceHash || !result.samples?.[0]?.focus?.assertions || (result.samples[0].focus.ranKeyboard && (!result.samples[0].focus.keyboard?.nativeImeEvents || !result.samples[0].focus.minimap?.documentUnchanged))) throw new Error('焦点报告缺少当前源码身份、原样键盘或小地图断言。')
   const effects = JSON.parse(await readFile(join(run, 'native-side-effects.json'), 'utf8'))
   if (effects.blocked.length) throw new Error(`检查中出现了原生副作用：${effects.blocked.join(', ')}`)
   console.log(JSON.stringify({ run, ...result }, null, 2))

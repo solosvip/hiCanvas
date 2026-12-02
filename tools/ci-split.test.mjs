@@ -62,7 +62,7 @@ test('默认几路：只有本机实测过能并排跑的才默认分路，核�
 test('拆成几份的真机检查：份数从 1 数到总份数，每份都分得到东西，不会什么都不跑也算通过 (#321)', () => {
   const groups = Map.groupBy(nativeChecks.filter(check => check.part), check => [check.file, ...check.args].join(' '))
   // Suites shared sample by sample, and a check whose cases are shared one by one.
-  const suites = { outlines: 'outlinesOnly', connection: 'connectionsOnly', 'text --typing': 'typingOnly' }, byCase = ['text --command']
+  const suites = { outlines: 'outlinesOnly', connection: 'connectionsOnly', 'text --typing': 'typingOnly', 'selection-semantics': 'selectionSemanticsOnly' }, byCase = ['text --command', 'focus']
   for (const [name, checks] of groups) {
     const parts = checks.map(check => check.part.split('/').map(Number)), count = parts[0][1]
     assert.deepEqual(parts, Array.from({ length: count }, (_, i) => [i + 1, count]), name)

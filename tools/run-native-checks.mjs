@@ -24,14 +24,15 @@ const root = fileURLToPath(new URL('../', import.meta.url))
 // red-green proof rather than a regression.
 const local = new Set(['text', 'text-format', 'typing-1', 'typing-2', 'typing-3', 'outlines-1', 'outlines-2', 'outlines-3', 'details', 'laser', 'renderer-smoke-1', 'renderer-smoke-2', 'renderer-smoke-3'])
 export const nativeChecks = [
-  ['selection-semantics'], ['outlines-1', 'outlines', [], '1/3'], ['outlines-2', 'outlines', [], '2/3'], ['outlines-3', 'outlines', [], '3/3'], ['details'], ['theme'], ['image', 'image', ['--port']],
+  ['selection-semantics-1', 'selection-semantics', [], '1/2'], ['selection-semantics-2', 'selection-semantics', [], '2/2'], ['outlines-1', 'outlines', [], '1/3'], ['outlines-2', 'outlines', [], '2/3'], ['outlines-3', 'outlines', [], '3/3'], ['details'], ['theme'], ['image', 'image', ['--port']],
   ['text'], ['text-format', 'text', ['--format']], ['typing-1', 'text', ['--typing'], '1/3'], ['typing-2', 'text', ['--typing'], '2/3'], ['typing-3', 'text', ['--typing'], '3/3'],
-  // The longest, in shares that can run on several machines at once.
-  ['command-1', 'text', ['--command'], '1/3'], ['command-2', 'text', ['--command'], '2/3'], ['command-3', 'text', ['--command'], '3/3'],
+  // The longest, in shares that can run on several machines at once, by the cloud's times
+  // for each case (#328).
+  ['command-1', 'text', ['--command'], '1/4'], ['command-2', 'text', ['--command'], '2/4'], ['command-3', 'text', ['--command'], '3/4'], ['command-4', 'text', ['--command'], '4/4'],
   ['note'], ['minimap'], ['frame'], ['embeds'], ['bookmark-media'], ['shape-links'],
-  ['connection-1', 'connection', [], '1/2'], ['connection-2', 'connection', [], '2/2'], ['eraser'],
+  ['connection-1', 'connection', [], '1/4'], ['connection-2', 'connection', [], '2/4'], ['connection-3', 'connection', [], '3/4'], ['connection-4', 'connection', [], '4/4'], ['eraser'],
   ['laser'], ['snapping'], ['draw'], ['video', 'video', ['--port']], ['copy-image'], ['print'], ['annotation'],
-  ['slides'], ['actions'], ['focus'], ['clipboard'], ['control-clipboard'], ['record-conflicts'], ['resource-conflicts'],
+  ['slides'], ['actions'], ['focus-1', 'focus', [], '1/2'], ['focus-2', 'focus', [], '2/2'], ['clipboard'], ['control-clipboard'], ['record-conflicts'], ['resource-conflicts'],
   ['renderer-smoke-1', 'renderer-smoke', [], '1/3'], ['renderer-smoke-2', 'renderer-smoke', [], '2/3'], ['renderer-smoke-3', 'renderer-smoke', [], '3/3'],
 ].map(([id, file = id, args = [], part]) => ({ id, file, args, part, cloud: !local.has(id) }))
 
@@ -152,6 +153,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       const result = await run(check, env, recording)
       if (recording && result.code === 0) await record(check, recording, store, before); else if (recording) rmSync(recording, { recursive: true, force: true })
       results.push(result)
+      // On the cloud machines, how long each case took (#328).
+      if (process.env.CI) for (const line of readFileSync(join(logs, `${result.id}.log`), 'utf8').split('\n')) if (line.startsWith('NATIVE-CASE ')) console.log(`  ${result.id} ${line.slice(12)}`)
       writeFileSync(join(logs, 'results.json'), JSON.stringify({ system, results }, null, 2))
       console.log(`NATIVE ${result.id} ${result.code === 0 ? '通过' : '失败'} ${result.seconds} 秒${plan.length > 1 ? `（第 ${i + 1} 路）` : ''}`)
       if (result.code !== 0) console.log(`${tail(result.id)}\n    （全部输出：.scratch/native-checks/${result.id}.log）`)

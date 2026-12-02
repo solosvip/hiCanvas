@@ -1,8 +1,8 @@
 name: hiCanvas checks
 
-# The whole check, split over machines that run at once (#316): rules and build on one,
-# the tests in two shares, the native checks in ten. Pushes to main run the first two:
-# the pull request already ran everything on the merged result.
+# The whole check, split over machines that run at once (#316, #328): rules and build on
+# one, the tests in three shares, the native checks on eighteen. Pushes to main run the
+# first two: the pull request already ran everything on the merged result.
 # The installed dependencies are cached as they are, keyed on the lock file without its
 # version lines: every pull request bumps the version, and keyed on the whole file no pull
 # request found its cache (#318). Restoring them takes less than installing (#327); main
@@ -65,13 +65,13 @@ jobs:
           HICANVAS_CHECK_BASE: ${{ github.event.pull_request.base.sha || github.event.before || github.sha }}
 
   tests:
-    name: 单元测试 ${{ matrix.part }}/2
+    name: 单元测试 ${{ matrix.part }}/3
     runs-on: ubuntu-latest
     timeout-minutes: 5
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2]
+        part: [1, 2, 3]
     steps:
       - uses: actions/checkout@v7
       - run: mkdir -p .scratch && jq 'del(.version, .packages[""].version)' package-lock.json > .scratch/npm-cache-key.json
@@ -85,17 +85,17 @@ jobs:
           key: modules-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.scratch/npm-cache-key.json') }}
       - if: steps.modules.outputs.cache-hit != 'true'
         run: npm ci --ignore-scripts --no-audit --no-fund
-      - run: node tools/run-test-shard.mjs ${{ matrix.part }}/2
+      - run: node tools/run-test-shard.mjs ${{ matrix.part }}/3
 
   native:
-    name: 真机检查 ${{ matrix.part }}/10
+    name: 真机检查 ${{ matrix.part }}/18
     if: github.event_name != 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 8
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
     steps:
       - uses: actions/checkout@v7
       - run: mkdir -p .scratch && jq 'del(.version, .packages[""].version)' package-lock.json > .scratch/npm-cache-key.json
@@ -120,7 +120,7 @@ jobs:
         run: node node_modules/electron/install.js
       # Chromium's sandbox stays on: the checks verify sandboxed pages.
       - run: sudo chown root:root node_modules/electron/dist/chrome-sandbox && sudo chmod 4755 node_modules/electron/dist/chrome-sandbox
-      - run: xvfb-run -a --server-args="-screen 0 1920x1080x24" node tools/run-native-checks.mjs --where cloud --shard ${{ matrix.part }}/10
+      - run: xvfb-run -a --server-args="-screen 0 1920x1080x24" node tools/run-native-checks.mjs --where cloud --shard ${{ matrix.part }}/18
       - if: failure()
         uses: actions/upload-artifact@v7
         with:
