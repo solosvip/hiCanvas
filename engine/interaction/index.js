@@ -55,6 +55,7 @@ import { createEmbedEditing } from './embeds.js'
 import { createShapeLinkEditing } from './shape-links.js'
 import { createBookmarkEditing } from './bookmarks.js'
 import { createFlatten } from './flatten.js'
+import { createLongPress } from './long-press.js'
 
 const same = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b)
 const sameList = (a, b) => a.length === b.length && a.every((item, i) => same(item, b[i]))
@@ -87,6 +88,7 @@ export function createCanvasInteraction({ session, camera, pageId, toolIds = ['s
   // filtered at. pointer is the last pointer input over the board, hovered
   // what the object under it was last looked up with.
   let revision = 0, checked = -1, pointer = null, hovered = null
+  const longPress = createLongPress()
   function read() { return state.get() }
   function change(patch = {}) {
     if (disposed) return
@@ -124,7 +126,7 @@ export function createCanvasInteraction({ session, camera, pageId, toolIds = ['s
     }
     next.contentOffscreen = content.offscreen(next.camera, next.viewport)
     next.minimap = minimap?.describe(next) || null
-    next.needsFrame = Boolean(next.needsFrame || tool?.needsFrame || laserTool?.needsFrame || connectionEditing?.needsFrame)
+    next.needsFrame = Boolean(next.needsFrame || tool?.needsFrame || laserTool?.needsFrame || connectionEditing?.needsFrame || longPress.waiting)
     next.scribble = next.scribble && Object.freeze({ ...next.scribble, bounds: Object.freeze({ ...next.scribble.bounds }), points: Object.freeze(next.scribble.points.map(p => Object.freeze({ ...p }))) })
     next.marquee = next.marquee && Object.freeze({ ...next.marquee })
     if (next.croppingId && !targets.isSelectable(next.croppingId)) { next.croppingId = null; next.mode = 'idle'; next.handleCursor = null }
@@ -156,7 +158,7 @@ export function createCanvasInteraction({ session, camera, pageId, toolIds = ['s
   function cancelTool() {
     // Context loss cancels real and comma pointers together. Recreate the
     // shared counter so neither a previous click nor an unreleased press leaks.
-    countClicks = createClickCounter(); clipboard?.cancel(); actions?.cancel(); selectionKeys?.cancel(); connectionEditing?.cancel(); noteEditing?.cancel(); snaps?.clear()
+    countClicks = createClickCounter(); clipboard?.cancel(); actions?.cancel(); selectionKeys?.cancel(); connectionEditing?.cancel(); noteEditing?.cancel(); snaps?.clear(); longPress.cancel()
     if (switchingTool && tool === laserTool) laserTool.leave(Math.max(0, lastTime))
     else tool?.cancel()
   }
@@ -250,6 +252,8 @@ export function createCanvasInteraction({ session, camera, pageId, toolIds = ['s
       if (input.type === 'frame') navigation.finishFrame()
       return
     }
+    // Held still for half a second with the select tool, a press is dragged as if moved (#299).
+    if (input.type === 'frame' && longPress.due(input.time)) dispatchCore({ ...pointer, type: 'pointer_move', time: input.time, longPress: true })
     // Count only input that reaches the canvas: a rejected click must not
     // prime a later double click (#139). The minimap keeps native dblclick.
     input = countClicks(input)
@@ -380,6 +384,7 @@ export function createCanvasInteraction({ session, camera, pageId, toolIds = ['s
       lastTime = input.time
       if (input.type === 'pointer_leave') { pointer = null; tool.hoverEnd?.(); change({ hoveredId: null, handleCursor: null, ...(read().mode === 'idle' && { bindingTargetId: null }) }); return }
       if (input.type.startsWith('pointer_') && input.point && input.target === 'canvas') pointer = input
+      if (input.type.startsWith('pointer_')) longPress.observe(input, read().toolId === 'select')
       if (input.type.startsWith('key_') && pointer) pointer = { ...pointer, altKey: input.altKey, ctrlKey: input.ctrlKey, metaKey: input.metaKey }
       // Pressed with a finger or a pen, until a mouse is pressed again: what it is
       // moved over in between says nothing (I09, I11).

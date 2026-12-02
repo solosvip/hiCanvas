@@ -81,19 +81,27 @@ export function createSelectionTool(context) {
     let selectedIds = before
     if (chosen) selectedIds = input.shiftKey ? [...before, hit] : [hit]
     if (!held && !hit && !input.shiftKey && !brushes) selectedIds = []
-    gesture.base = selectedIds
     change({ mode: 'pointing', focusedGroupId: held ? state.focusedGroupId : gesture.scope, selectedIds, hoveredId: input.pointerType === 'touch' ? null : before.includes(hit) ? picked.object : hit, lastError: null })
-    // Keep local origins for ordinary drags and page origins across containers.
+    prepare(selectedIds)
+    gesture.restoreDuplicate = context.duplicates.checkpoint()
+  }
+  // What a drag of the gesture moves. Keep local origins for ordinary drags and page
+  // origins across containers.
+  function prepare(selectedIds) {
     const selected = new Set(selectedIds)
+    gesture.base = selectedIds
     gesture.starts = selectedIds.filter(id => {
       for (let r = index.getRecord(index.getRecord(id)?.parentId); r?.typeName === 'shape'; r = index.getRecord(r.parentId)) if (selected.has(r.id)) return false
       return targets.isSelectable(id)
     }).map(id => { const r = index.getRecord(id); return { id, parentId: r.parentId, x: r.x, y: r.y, bounds: index.getBounds(id), page: connectionCoordinates(index, id).page({ x: 0, y: 0 }) } })
     gesture.frames = createFrameDrag(context, gesture.starts)
     gesture.expected = captureRecords(gesture.starts)
-    gesture.restoreDuplicate = context.duplicates.checkpoint()
   }
   const isWithin = (id, ids) => targets.lineage(id).some(record => ids.includes(record.id))
+  function take(id) {
+    if (!gesture.before.length) change({ selectedIds: [id], focusedGroupId: gesture.picked.focusedGroupId })
+    gesture.moves = true; prepare(gesture.before.length ? gesture.before : [id])
+  }
   const inBox = (point, { selectedIds }, overlay) => inSelectionBox(overlay, point) && !(selectedIds.length === 1 && ['line', 'arrow'].includes(index.getRecord(selectedIds[0])?.type))
   // Pressing the right button on the selection keeps it for the menu.
   function menu(point, state, overlay) {
@@ -151,7 +159,14 @@ export function createSelectionTool(context) {
       change({ hoveredId, handleCursor: onPoint ? 'grab' : selectionHandleCursor(handle, overlay?.rotation || 0) || (!handle && context.textLinks.at(input.point) ? 'pointer' : text ? 'text' : null) }); return
     }
     if (input.pointerId !== gesture.pointerId) return
-    if (gesture.kind === 'pointing' && Math.hypot(input.point.x - gesture.startScreen.x, input.point.y - gesture.startScreen.y) <= threshold) return
+    if (gesture.kind === 'pointing' && Math.hypot(input.point.x - gesture.startScreen.x, input.point.y - gesture.startScreen.y) <= threshold) {
+      // Held still, what a drag would move is dragged: with Command what is selected, or
+      // what is pressed if nothing is; an arrow's words move the arrow (legacy N23-N29).
+      // A press on nothing stays a press.
+      if (!input.longPress || !gesture.moves && !gesture.hit && !gesture.inside) return
+      if (!gesture.moves) take(gesture.hit)
+      gesture.label = null
+    }
     if (gesture.label && !holdsCommand(input, context)) {
       const { label, press } = gesture
       gesture = null; session.cancelGesture()

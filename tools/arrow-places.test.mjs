@@ -76,7 +76,10 @@ test('换到别的对象上、离开再回来重新看；原来就连着那一�
   // A bound end: where its middle is the arrow stops at the edge, and is pulled in.
   const inside = [arrow({}, 200, 280, 100), B], at = [[456, 250], 'b 0.28,0.3125 precise none']
   await drag([...inside, bind('end', 'b', .2, .25)], [at, [[300, 420], '-'], [[456, 250], centre]]); await drag([...inside, beside, bind('end', 'b', .2, .25)], [at, [[620, 220], 'c 0.5,0.5 center']])
-  for (const held of [0, 500]) await drag([...inside, bind('end', 'b', .5, .5, loose)], [[[456, 250], centre, `按了 ${held}`], [319, centre], [1, 'b 0.28,0.3125 precise none']], { held })
+  // Pressed and not yet dragged, the time does not count; held half a second, the drag
+  // has begun there (#299, N23-N25), and it counts from then.
+  for (const held of [0, 450]) await drag([...inside, bind('end', 'b', .5, .5, loose)], [[[456, 250], centre, `按了 ${held}`], [319, centre], [1, 'b 0.28,0.3125 precise none']], { held })
+  await drag([...inside, bind('end', 'b', .5, .5, loose)], [[[456, 250], centre, '按住半秒'], [218, centre], [1, 'b 0.28,0.3125 precise none']], { held: 600 })
 })
 
 test('按着 Option 就是指针所在的那一点，不吸；松开再看；按 Ctrl、Command 不连，松开重新看', async () => {

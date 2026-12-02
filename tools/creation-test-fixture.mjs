@@ -31,6 +31,8 @@ export async function creationFixture({ commands = [], beforeCommit, ...options 
     click: async (x, y, extra) => { pointer('down', x, y, extra); return pointer('up', x, y, extra) },
     // Clicks this far apart are not the two of a double click.
     wait: (ms = 1000) => { time += ms },
+    // A frame from the host, ms after the last input.
+    frame: (ms = 0) => { time += ms; return interaction.dispatch({ type: 'frame', time }) },
     current: () => current,
     shapes: () => Object.values(current.store).filter(record => record.typeName === 'shape').sort((a,b) => a.index < b.index ? -1 : a.index > b.index ? 1 : 0),
     previewShapes: () => session.store.allRecords().filter(record => record.typeName === 'shape'),
