@@ -44,6 +44,10 @@ export function createSelectionTool(context) {
     handles.cancel()
     if (!gesture) return
     const previous = gesture; gesture = null
+    if (previous.made && session.state.get().isGestureActive && !session.state.get().isSubmitting) {
+      change({ mode: 'idle', marquee: null, needsFrame: false, selectedIds: [previous.made] })
+      return session.commitGesture().catch(report)
+    }
     if (session.state.get().isGestureActive && !session.state.get().isSubmitting) session.cancelGesture()
     if (previous.cloned) previous.restoreDuplicate()
     change({ mode: 'idle', marquee: null, scribble: null, needsFrame: false, selectedIds: previous.base })
@@ -96,6 +100,20 @@ export function createSelectionTool(context) {
   // With Command only the empty place in the box of several objects or of a group is
   // dragged; frames are the one thing it reaches a handle of, to crop them (#135).
   const cropsFrame = (handle, { selectedIds: [id, other] }) => !other && handle.kind === 'resize' && index.getRecord(id).type === 'frame'
+  // A note pulled out of the dot of another (#292): made at once and dragged as the
+  // one selected object, though Option makes no copy of it. Let go, its words are
+  // edited, and making, moving and the first words are undone together; Escape
+  // leaves it where it is, selected (legacy N08-N10, 2026-12-01).
+  function carry(press, commands, id) {
+    session.beginGesture(); session.preview(commands)
+    const record = index.getRecord(id)
+    gesture = { press, lastInput: press, kind: 'pointing', pointerId: press.pointerId, startScreen: press.point, start: screenToCanvas(press.point, read().camera), before: [id], base: [id], moves: true, made: id, restoreDuplicate() {} }
+    gesture.starts = [{ id, parentId: record.parentId, x: record.x, y: record.y, bounds: index.getBounds(id), page: connectionCoordinates(index, id).page({ x: 0, y: 0 }) }]
+    gesture.frames = createFrameDrag(context, gesture.starts)
+    gesture.expected = captureRecords(gesture.starts)
+    change({ mode: 'pointing', selectedIds: [id], hoveredId: null, lastError: null })
+  }
+  const keep = id => context.textEditing.adopt(id) || session.commitGesture().catch(error => { report(error); throw error })
   function brush(press) {
     const { selectedIds, focusedGroupId, camera } = read()
     session.beginGesture()
@@ -164,7 +182,7 @@ export function createSelectionTool(context) {
       const local = connectionCoordinates(index, index.getRecord(start.id).parentId).local({ x: start.page.x + offset.x, y: start.page.y + offset.y })
       return { type: 'update', id: start.id, changes: local }
     })
-    if (input.altKey && !gesture.copy) {
+    if (input.altKey && !gesture.copy && !gesture.made) {
       gesture.frames.reset()
       const preview = gesture.frames.preview([{ type: 'duplicate_shapes', ids: gesture.base, offset: delta }])
       const idMap = preview.results.at(-1).idMap
@@ -197,6 +215,7 @@ export function createSelectionTool(context) {
     const click = previous.kind === 'pointing', { before } = previous
     change({ mode: 'idle', marquee: null, scribble: null, needsFrame: false, ...(click && clicked(previous, input)) })
     const followed = click && context.textLinks.open(input)
+    if (previous.made && session.state.get().isGestureActive) return keep(previous.made)
     if (previous.kind === 'dragging' && session.state.get().isGestureActive) return previous.frames.commit(previous.copy?.starts || previous.starts).then(reply => {
       if (previous.copy) context.duplicates.remember(previous.base, previous.copy.idMap, previous.delta)
       return reply
@@ -209,7 +228,7 @@ export function createSelectionTool(context) {
     if (input.shiftKey || input.ctrlKey || input.metaKey) return
     if (before.length === 1 && before[0] === id && pick.words(id, screenToCanvas(input.point, camera))) return context.textEditing.begin(id, false, input.point)
   }
-  return { cancel, brush, get handlePressed() { return Boolean(handles.active) }, hoverAt, refreshSnapping() { if(handles.active)handles.refreshSnapping();else if(gesture?.kind==='dragging')move(gesture.lastInput) }, get needsFrame() { return Boolean(gesture?.brush?.needsFrame) }, frame(time) { const scribble = gesture?.brush?.frame(time); if (scribble) change({ scribble }) }, dispatch(input) {
+  return { cancel, brush, carry, get handlePressed() { return Boolean(handles.active) }, hoverAt, refreshSnapping() { if(handles.active)handles.refreshSnapping();else if(gesture?.kind==='dragging')move(gesture.lastInput) }, get needsFrame() { return Boolean(gesture?.brush?.needsFrame) }, frame(time) { const scribble = gesture?.brush?.frame(time); if (scribble) change({ scribble }) }, dispatch(input) {
     if (handles.active) return handles.dispatch(input)
     if (gesture?.lastInput && matchesCanvasShortcut('selection-modifiers', input)) return move({ ...gesture.lastInput, ...input, type: 'pointer_move', point: gesture.lastInput.point, pointerId: gesture.pointerId })
     if (input.type === 'pointer_down') return down(input)
