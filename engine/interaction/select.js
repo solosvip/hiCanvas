@@ -50,7 +50,7 @@ export function createSelectionTool(context) {
     }
     if (session.state.get().isGestureActive && !session.state.get().isSubmitting) session.cancelGesture()
     if (previous.cloned) previous.restoreDuplicate()
-    change({ mode: 'idle', marquee: null, scribble: null, needsFrame: false, selectedIds: previous.base })
+    change({ mode: 'idle', marquee: null, scribble: null, needsFrame: false, selectedIds: previous.base, ...(previous.brush && previous.base.length && { focusedGroupId: targets.commonScope(previous.base) }) })
   }
   function captureRecords(starts) {
     const expected = new Map()

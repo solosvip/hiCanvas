@@ -25,11 +25,11 @@ export function createSelectionTargets(index, pageId, initial = []) {
     return result
   }
   const isShown = chain => Boolean(chain.length) && chain.at(-1).parentId === pageId && chain.every(r => r.opacity !== 0)
-  function isSelectable(id) { const chain = lineage(id); return isShown(chain) && chain.every(r => !r.isLocked) }
+  const selectable = chain => isShown(chain) && chain.every(r => !r.isLocked)
+  function isSelectable(id) { return selectable(lineage(id)) }
   // An arrow can hold on to it: what it is in may be locked, only it itself may not.
   function isHoldable(id) { const chain = lineage(id); return isShown(chain) && !chain[0].isLocked }
   function validScope(id) { return id !== pageId && index.getRecord(id)?.type === 'group' && isSelectable(id) ? id : pageId }
-  function inside(id, scope) { return scope === pageId || lineage(id).some(r => r.parentId === scope) }
   function target(id, scope = pageId) {
     let result = id
     for (const record of lineage(id)) {
@@ -48,11 +48,28 @@ export function createSelectionTargets(index, pageId, initial = []) {
     const selected = new Set(ids)
     return ids.filter(id => !lineage(id).slice(1).some(r => selected.has(r.id)))
   }
+  // What a box touches, or with wrap encloses, anywhere on the page: each as itself
+  // or as the group it is in, seen from the innermost group of the scope that has it
+  // (isolated legacy, 2026-12-01, N13-N14): from inside a group what is outside it is
+  // found too, and an enclosed member counts for its group. A frame itself must be
+  // enclosed; its children may be touched, at page scope too (2026-11-26).
   function query(box, scope = pageId, wrap = false) {
-    const ids = [...new Set(index.query(box).filter(id => isSelectable(id) && inside(id, scope)).map(id => target(id, scope)))]
-    // 2026-11-26 native legacy brush: a frame itself requires full enclosure;
-    // its visible children can be partially intersected, including at page scope.
-    return roots(ids.filter(id => (!wrap && index.getRecord(id).type !== 'frame') || contains(box, index.getBounds(id))))
+    const within = new Set(lineage(scope).map(r => r.id)), found = new Set()
+    for (const id of index.query(box)) {
+      const chain = lineage(id)
+      if (!selectable(chain) || (wrap || chain[0].type === 'frame') && !contains(box, index.getBounds(id))) continue
+      // As target(id, scopeFor(id, scope)), the chain walked once: up to where it
+      // meets what the scope is in, the outermost group passed is what counts.
+      let result = id
+      for (const record of chain) { if (within.has(record.id)) break; if (record.type === 'group') result = record.id }
+      found.add(result)
+    }
+    return [...found]
+  }
+  // Where a selection is: the innermost group that has all of it in it, or the page.
+  function commonScope(ids) {
+    for (const record of ids.length ? lineage(ids[0]).slice(1) : []) if (record.type === 'group' && ids.every(id => lineage(id).slice(1).some(r => r.id === record.id))) return record.id
+    return pageId
   }
   // 2026-11-26 native Tab/Shift+Tab observations: vertically overlapping items
   // form transitive rows, then run left-to-right (tall-frame overlap included).
@@ -78,13 +95,13 @@ export function createSelectionTargets(index, pageId, initial = []) {
       .filter(r => (r.point[axis] - origin[axis]) * sign > 0)
       .sort((a, b) => Math.hypot(a.point.x - origin.x, a.point.y - origin.y) - Math.hypot(b.point.x - origin.x, b.point.y - origin.y))[0]?.id || null
   }
-  return { pageId, records, lineage, isSelectable, isHoldable, validScope, scopeFor, children, roots, target, query, readingOrder, neighbor,
+  return { pageId, records, lineage, isSelectable, isHoldable, validScope, scopeFor, commonScope, children, roots, target, query, readingOrder, neighbor,
     apply(changes) {
       records.applyChanges(changes)
       for (const id of new Set([...Object.keys(changes.added || {}), ...Object.keys(changes.updated || {}), ...Object.keys(changes.removed || {})])) if (index.getRecord(id)?.typeName === 'shape' || widths.has(id)) updateWidth(id, index.getRecord(id))
     },
     // Connection index bounds describe the center path. Expand the coarse query
     // by the incrementally cached widest half-stroke, then test exact geometry.
-    candidates: (box, scope) => index.query({ x: box.x - padding, y: box.y - padding, w: box.w + padding * 2, h: box.h + padding * 2 }).filter(id => isSelectable(id) && inside(id, scope)),
+    candidates: box => index.query({ x: box.x - padding, y: box.y - padding, w: box.w + padding * 2, h: box.h + padding * 2 }).filter(isSelectable),
   }
 }

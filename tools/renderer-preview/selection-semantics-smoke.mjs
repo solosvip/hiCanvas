@@ -63,6 +63,19 @@ export async function selectionSemanticsSmoke(target, output) {
     await click(120, 120); await key('Right', ['meta']); await selected(['shape:c']); await key('Up', ['meta']); await selected(['shape:a'])
     await key('Tab'); await selected(['shape:d']); await key('Escape'); await selected([])
     await remember('groups-and-keyboard')
+    // #293 legacy N13-N15: from inside a group a box finds what is outside it too and
+    // leaves the group; let go, a member found counts as its group. Command enclosing
+    // one member from outside selects the whole group.
+    await click(620, 320); await delay(430); await click(620, 320); await selected(['shape:e'])
+    await mouse('mouseDown', 560, 290); await mouse('mouseMove', 550, 280); await mouse('mouseMove', 250, 240)
+    let reach = await selected(['shape:c']); check(reach.focusedGroupId === 'page:page', '组里框到组外的没有离开组'); await mouse('mouseUp', 250, 240); await selected(['shape:c'])
+    await click(620, 320); await delay(430); await click(620, 320); await selected(['shape:e'])
+    await mouse('mouseDown', 650, 380); await mouse('mouseMove', 640, 370); await mouse('mouseMove', 250, 240); await selected(['shape:c', 'shape:e'])
+    await mouse('mouseUp', 250, 240); reach = await selected(['shape:c', 'shape:outer']); check(reach.focusedGroupId === 'page:page', '松手时组员没有换成整个组')
+    await key('Escape'); await selected([])
+    await mouse('mouseDown', 590, 290, ['meta']); await mouse('mouseMove', 600, 300, ['meta']); await mouse('mouseMove', 690, 370, ['meta']); await selected(['shape:outer']); await mouse('mouseUp', 690, 370, ['meta'])
+    await key('Escape'); await selected([])
+    await remember('group-reach')
     await mouse('mouseDown', 620, 320); await mouse('mouseMove', 640, 340); await mouse('mouseMove', 620, 320); await mouse('mouseUp', 620, 320)
     await click(620, 320)
     const afterDrag = await selected(['shape:e']); check(!afterDrag.textEditing && afterDrag.focusedGroupId === 'shape:outer', '拖动往返后的一次原生点击被误认成双击')
