@@ -28,6 +28,8 @@ import { richTextSmoke } from './rich-text-smoke.mjs'
 import { svgImportSmoke, svgSecuritySmoke } from './svg-smoke.mjs'
 import { mediaCleanupSmoke } from './media-cleanup-smoke.mjs'
 import { embedsSmoke, prepareEmbedsProbe } from './embeds-smoke.mjs'
+import { resizeWindow } from './resize-window.mjs'
+import { collectAfterEachLoad } from './renderer-memory.mjs'
 import { resolveEmbedUrl } from '../../model/index.js'
 
 import { prepareNodeTextLayout } from '../../server/text-layout.mjs'
@@ -37,6 +39,7 @@ prepareNodeTextLayout()
 const nodeTextCorpus = textLayoutCorpus(measureText, layoutText)
 
 const manifest = JSON.parse(await readFile(process.argv.at(-1), 'utf8'))
+collectAfterEachLoad(app)
 const origin = new URL(manifest.url).origin
 if (!origin.startsWith('http://127.0.0.1:')) throw new Error('仅允许本机合成预览。')
 app.setName('hiCanvas renderer smoke')
@@ -290,7 +293,7 @@ async function run() {
       const bookmarks = gallery === 'bookmarks' ? await evaluate("import('/tools/renderer-preview/bookmark-probe.js').then(module => module.runBookmarkProbe())") : undefined
       const external = gallery === 'external' ? await evaluate("import('/tools/renderer-preview/external-probe.js').then(module => module.runExternalProbe())") : undefined
       if (['embeds', 'bookmarks', 'external'].includes(gallery)) {
-        window.setContentSize(390, 800)
+        await resizeWindow(window, 390, 800)
         await evaluate(`window.__HICANVAS_RENDERER_PREVIEW__.resetCamera({x: 15, y: 180, z: ${gallery === 'external' ? .13 : .26}})`)
         await delay(100)
         await writeFile(join(manifest.output, `${gallery}-narrow.png`), (await window.webContents.capturePage()).toPNG())

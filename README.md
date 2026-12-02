@@ -251,7 +251,11 @@ npm run check
 git config core.hooksPath .githooks
 ```
 
-提交前跑快检查，CI 跑完整入口。仓库为公开仓库，GitHub Actions 使用云端 Ubuntu 检查机运行完整入口。本地检查通过后仍需核对 PR 的远程检查结果。
+提交前检查只跑几秒钟的规则检查（`npm run check:staged`：文件位置、行数、私人文件、样式字面量），单元测试和真机检查交给 CI。
+
+整轮检查在 GitHub 云端的 Ubuntu 机器上同时跑（`.github/workflows/checks.yml`，#316）：一台跑规则与构建（`npm run check:rules`），两台分跑单元测试（`node tools/run-test-shard.mjs 1/2`），十台分跑真机检查（`npm run check:native -- --where cloud --shard 1/10`）。真机检查按 `tools/native-check-times.json` 里在云端实测的秒数分配，最长的先分给当前最空的机器。最长的两项拆开跑：「按着 Command」按用例拆成三份（`command-1` 到 `command-3`），连接线按四段拆成两份（`connection-1`、`connection-2`，套件标 `shares`）；份数由 `HICANVAS_NATIVE_PART` 传入，写错直接报错。新增检查或某项明显变慢时更新这张表，`tools/ci-split.test.mjs` 拦住没登记时间、分份漏项或工作流和机器数对不上。推送到 main 只跑规则与构建和单元测试，真机检查已在 PR 上对合并结果跑过。
+
+本机只跑改到的几项：单元测试用 `node tools/run-tests.mjs <文件>`，真机检查用 `npm run check:native -- --only <名字,名字>`（`--list` 列出名字）。还没搬上云端的真机检查用 `npm run check:native -- --where local` 一次跑完，合并前必须跑：它们在 Linux 上的字体排版、像素或 Command 键与 Mac 不同，逐项改到能在云端通过后再搬（#316）。同一个窗口反复打开页面时，每次页面打开后都主动回收一次页面进程的内存（`renderer-memory.mjs`）：不回收的话，Linux 的共享内存到二十几次就快满了，下一个页面会停在「正在加载」。`clip-visibility` 不在清单里：它对照只存在本机的修复前版本，是一次性的红绿证明，不是回归检查。每项的完整输出在 `.scratch/native-checks/<名字>.log`，失败时屏幕上只显示最后十几行；CI 上失败时整个 `.scratch` 作为附件保留 5 天。本机跑真机检查前先在占用白板登记全量时段和端口（默认 43394，可用 `--port` 换）。
 
 新渲染层的合成开发预览单独启动，不加载真实资料。原 `npm run renderer:preview` 仅在内存里临时编辑，刷新还原。先登记专用端口，再运行：
 
