@@ -29,6 +29,8 @@ export function createConnectionEditing(context) {
     if (!g || input.pointerId !== g.pointerId) return
     if (!session.state.get().isGestureActive || !g.coordinates.parentsMatch() || !g.targetsMatch() || JSON.stringify(index.getRecord(g.shape.id)) !== g.expected || JSON.stringify(targets.records.bindingsFrom(g.shape.id)) !== g.bindings) throw new CanvasEditError('连接线或绑定已被其他编辑改变。', 'conflict')
     g.lastInput = input
+    // Held still, the point is dragged, even with Command (legacy N23-N26).
+    if (input.longPress) Object.assign(g, { moved: true, brushes: false })
     g.moved ||= distance(input.point, g.screen) > 4
     if (!g.moved) return
     if (g.brushes) { gesture = null; session.cancelGesture(); context.brushFrom(g.press, input); return }

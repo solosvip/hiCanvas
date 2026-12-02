@@ -78,8 +78,9 @@ export function createNoteEditing(context, editing) {
       context.brushFrom(press, input)
       return { handled: true }
     }
-    // Past 4 px a new note is made under the pointer and dragged on (legacy N08-N10, #292).
-    if (['pointer_move', 'pointer_up'].includes(input.type) && far(input)) {
+    // Past 4 px, or held still for half a second, a new note is made under the pointer and
+    // dragged on (legacy N08-N10, N23, #292).
+    if (['pointer_move', 'pointer_up'].includes(input.type) && (far(input) || input.longPress)) {
       const { id, press, expected } = pressed, source = index.getRecord(id), made = `shape:${globalThis.crypto.randomUUID()}`
       pressed = null
       if (JSON.stringify(source) !== expected || !targets.isSelectable(id)) return { handled: true }

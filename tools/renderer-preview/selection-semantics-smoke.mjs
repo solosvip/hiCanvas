@@ -96,6 +96,15 @@ export async function selectionSemanticsSmoke(target, output) {
     await key('Escape'); await mouse('mouseUp', 160, 150)
     const final = await remember('cancel-axis-drag')
     check(final.revision === initial.revision && final.snapshotReads === initial.snapshotReads, '纯选择或取消拖动保存了事务／查询整份快照')
+    // #299 legacy N23-N25: held still for half a second the press is a drag, with real
+    // frames; let go there, nothing is saved; moved then, it moves from the press.
+    await delay(450); await mouse('mouseMove', 130, 130); await mouse('mouseDown', 130, 130); await delay(210)
+    check((await state()).mode === 'pointing', '按住不到半秒就开始拖了'); await delay(400)
+    const longPress = await state(); check(longPress.mode === 'dragging' && longPress.selectedIds.join() === 'shape:a' && !longPress.needsFrame, `按住半秒没开始拖：${longPress.mode}`)
+    await mouse('mouseUp', 130, 130); check((await state()).revision === initial.revision, '按住不动松手保存了')
+    await delay(450); await mouse('mouseDown', 130, 130); await delay(650); await mouse('mouseMove', 170, 150); await mouse('mouseUp', 170, 150)
+    const [was, now] = [initial.selectedShapes[0], (await state()).selectedShapes[0]]; check(now.x === was.x + 40 && now.y === was.y + 20, `按住半秒再挪没有跟着挪：${now.x},${now.y}`)
+    await key('z', ['meta']); await delay(100); check((await state()).selectedShapes[0].x === was.x, '撤销一次没回去')
     const strokes = []
     for (const z of [.5, 1, 2]) {
       await camera({ x: 0, y: -2000, z })

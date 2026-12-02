@@ -31,7 +31,7 @@ export function createHandleGesture(context) {
     if (!gesture || input.pointerId !== gesture.pointerId) return
     gesture.point = input.point
     const distance = Math.hypot(input.point.x - gesture.startScreen.x, input.point.y - gesture.startScreen.y)
-    if (!gesture.fit && !gesture.changed && distance <= 4) return
+    if (!gesture.fit && !gesture.changed && distance <= 4 && !input.longPress) return
     const current = selection.expected(gesture.ids)
     if (!session.state.get().isGestureActive || current.size !== gesture.expected.size || [...gesture.expected].some(([id, value]) => current.get(id) !== value)) throw new CanvasEditError('手柄目标已被其他操作更改，本次拖动已取消。', 'conflict')
     if (gesture.fit) {

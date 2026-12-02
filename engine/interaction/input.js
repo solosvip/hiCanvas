@@ -6,6 +6,7 @@
 // interface on it); nothing is hovered until it moves over the board again. Never
 // sent for a captured pointer. It carries no position.
 // clickCount is editor-derived after normalization (click-count.js); hosts do not supply it.
+// longPress marks a pointer_move the editor makes itself when a press is held still (long-press.js).
 // double_click is only for the minimap widget: the host forwards the native dblclick there
 // so the OS double-click speed applies. Canvas tools must use clickCount instead.
 const types = new Set(['pointer_down', 'pointer_move', 'pointer_up', 'pointer_cancel', 'pointer_leave', 'key_down', 'key_up', 'wheel', 'frame', 'double_click'])
