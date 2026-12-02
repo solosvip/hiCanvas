@@ -37,6 +37,15 @@ export async function targetsSmoke(target, output) {
       await shot(`targets-${{ 线条: 'line', 折线: 'zigzag', 三折: 'legs' }[name] || 'group'}`)
       await press('z', ['meta']); equal((await state()).selectedIds, ['shape:x'], `${name} 撤销`)
     }
+    // #295 (legacy K03, N16): drawn from one member of a group to another, the arrow is in
+    // the group, just above the higher one and under w, in the group above them, and under
+    // z, above the group; and it is there while the end is still held.
+    const painted = () => evaluate("[...document.querySelectorAll('[data-shape-id]')].map(n => n.dataset.shapeId.replace('shape:', '')).filter(id => id !== 'g').map(id => id.length > 1 ? 'A' : id).join(' ')")
+    await load(...pair, geo('w', 720, 200, 100, 100), geo('z', 300, 330, 560, 60), group('g', 'b', 'c', 'w')); await camera(0, 0, 1); equal(await painted(), 'b c w z', '画之前')
+    await evaluate("document.querySelector('[data-creation-toolbar] [data-tool=arrow]').click()"); await flush()
+    await move([450, 250]); await down([450, 250]); await move([460, 254], held); await move([600, 250], held); await move([610, 250], held)
+    equal(await painted(), 'b c A w z', '拖着时箭头已经夹在 c 和 w 之间'); await up([610, 250]); equal(await painted(), 'b c A w z', '松手后箭头夹在 c 和 w 之间')
+    await shot('targets-layer'); await press('z', ['meta']); equal(await painted(), 'b c w z', '撤销一次箭头没了')
     // Command and Control, pressed on the way and let go again; Option.
     await open([big('b')]); equal(await over([450, 250]), 'b', '连着')
     for (const [name, bit] of [['Meta', 4], ['Control', 2]]) { await key(name, true, bit); equal(await hint(), null, `按下 ${name}`); await key(name, false, 0); equal(await hint(), 'b', `放开 ${name}`) }

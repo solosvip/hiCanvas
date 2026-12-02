@@ -96,7 +96,9 @@ test('虚线从箭头尖沿走线走到锚点；精确的记方向；没有绑�
 })
 
 test('虚线按父级和自己的旋转换到页面上；没变就是同一份，走线或父级变了才重算', () => {
-  const b = board(geo('a', 300, 0), arrow(0, 40, 200), bind('a'), geo('g', 0, 300), { type: 'group_shapes', ids: ['shape:r', 'shape:g'], groupId: 'shape:G' })
+  // An arrow in a group bound to something outside it is as a board from before #295
+  // has it; binding it by an edit now would take it out of the group.
+  const b = board(geo('a', 300, 0), arrow(0, 40, 200), geo('g', 0, 300), { type: 'group_shapes', ids: ['shape:r', 'shape:g'], groupId: 'shape:G' }); b.store.put([bind('a').record])
   const first = b.line(); assert.deepEqual([round(first[0].origin.x + first[0].anchor.x), round(first[0].origin.y + first[0].anchor.y)], [350, 40]); assert.equal(b.line(), first)
   const stop = connectionView(b.store).subscribe('shape:r', () => {}); const kept = b.line(); assert.equal(b.line(), kept)
   b.store.update('shape:G', record => ({ ...record, rotation: .3, x: record.x + 40 })); const turned = b.line()[0]; assert.notEqual(turned, kept[0])

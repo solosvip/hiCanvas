@@ -87,8 +87,9 @@ test('旋转父级里的端点使用形状本地坐标；创建保持页面轴�
     assert.ok(Math.abs(f.current().store['shape:arrow'].props.end.y + 50) < 1e-9)
     f.interaction.setTool('arrow')
     await drag(f, [300, 300], [450, 350])
+    // Both ends on the frame itself: the arrow is outside it (legacy K03, #295).
     const created = f.shapes().find(s => !['shape:frame','shape:arrow'].includes(s.id))
-    assert.equal(created.parentId, 'shape:frame')
+    assert.equal(created.parentId, 'page:page')
     const result = shapeToPagePoint(f.current(), created.id, created.props.end)
     assert.ok(Math.hypot(result.x - 450, result.y - 350) < 1e-9)
   } finally { f.close() }
