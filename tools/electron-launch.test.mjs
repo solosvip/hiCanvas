@@ -29,6 +29,22 @@ test('启动的是应用而不是 Node：其余环境、选项和退出都照传
   assert.deepEqual(await run({ cwd: dir }), [3, `${args}inherited|${place}`])
 })
 
+test('记录检查执行的代码时，入口照旧，记录器在入口之前加载，原有的 NODE_OPTIONS 保留', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'electron-launch-')), program = join(dir, 'app')
+  t.after(() => rm(dir, { recursive: true }))
+  await writeFile(program, '#!/bin/sh\nprintf "%s|%s" "$1" "$NODE_OPTIONS"\n', { mode: 0o755 })
+  const run = async env => {
+    const child = spawnElectron(program, ['entry.mjs', 'manifest.json'], { cwd: dir, stdio: ['ignore', 'pipe', 'inherit'], env: { PATH: process.env.PATH, ...env } })
+    let text = ''; child.stdout.on('data', data => { text += data })
+    await new Promise((yes, no) => { child.once('error', no); child.once('close', yes) })
+    return text.split('|')
+  }
+  assert.deepEqual(await run({}), ['entry.mjs', ''])
+  const [entry, options] = await run({ HICANVAS_NATIVE_COVERAGE: join(dir, 'page'), NODE_OPTIONS: '--max-old-space-size=4096' })
+  assert.equal(entry, 'entry.mjs')
+  assert.match(options, /^--max-old-space-size=4096 --import=file:\/\/\S+\/tools\/renderer-preview\/coverage-main\.mjs$/)
+})
+
 test('绕过它启动 Electron 的脚本报红', () => {
   for (const source of [
     "import { spawn } from 'node:child_process'\nspawn(executable, [entry, manifest])",
