@@ -57,6 +57,8 @@ export function createOutlinesFixture(name = 'board') {
   } else if (name === 'crops') {
     const crop = { topLeft: { x: .25, y: .25 }, bottomRight: { x: .75, y: .75 } }
     ;[[200, 160], [40, 40], [39, 39], [200, 39], [39, 160], [8, 8], [200, 160, { rotation: .3 }], [200, 160, {}, { flipX: true, flipY: true }], [200, 160, {}, { crop: { ...crop, isCircle: true } }]].forEach(([w, h, rest, props], k) => picture(String(k), 300 + k * 1000, 200, w, h, { index: `a${k + 1}`, ...rest }, { crop, ...props }))
+    // Beside the first picture, to be pressed while it is cropped (#301).
+    solid('b', 560, 200, { w: 100, h: 100 })
   } else if (name === 'elbow') {
     solid('B', 400, 200, { w: 200, h: 160 }); shape('X', 'arrow', 200, 620, { kind: 'elbow', dash: 'solid', start: { x: 0, y: 0 }, end: { x: 40, y: 0 } })
   } else if (name === 'anchors') {

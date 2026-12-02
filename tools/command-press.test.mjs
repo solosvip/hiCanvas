@@ -213,8 +213,9 @@ test('裁剪中按住 Command：手柄还是裁剪，图里、图外、别的对
     await start(point, async found => { assert.deepEqual(await found.tap(point, meta), [['a'], clicked], `${what} 点`); assert.equal(cropping(found), null, what) })
     for (const [extra, left] of [[meta, []], [shift, kept]]) await start(point, async found => { const before = found.places(); assert.deepEqual([await found.pull(point, extra), found.places() === before, cropping(found)], [['marquee', left], true, null], `${what} 拖`) })
   }
+  // With Command the handle crops once and the crop ends on release (legacy N31, #301).
   for (const extra of [meta, shift, alt]) {
-    await start(null, async found => { found.f.wait(); found.f.pointer('down', 500, 280, extra); found.f.pointer('move', 470, 280, extra); await found.f.pointer('up', 470, 280, extra); assert.deepEqual([cropping(found), found.shape('a').props.w], ['a', 170]) })
+    await start(null, async found => { found.f.wait(); found.f.pointer('down', 500, 280, extra); found.f.pointer('move', 470, 280, extra); await found.f.pointer('up', 470, 280, extra); assert.deepEqual([cropping(found), found.shape('a').props.w, found.ids()], [null, 170, ['a']]) })
     await holding([image, z], ['a'], async found => { found.f.wait(); found.f.pointer('down', 500, 280, extra); found.f.pointer('move', 470, 280, extra); await found.f.pointer('up', 470, 280, extra); assert.deepEqual([cropping(found), found.shape('a').props.w, found.ids()], [null, 170, ['a']], '没在裁剪') })
   }
   // Without it a press in the picture moves what is seen of it.

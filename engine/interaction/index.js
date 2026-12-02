@@ -130,6 +130,8 @@ export function createCanvasInteraction({ session, camera, pageId, toolIds = ['s
     next.scribble = next.scribble && Object.freeze({ ...next.scribble, bounds: Object.freeze({ ...next.scribble.bounds }), points: Object.freeze(next.scribble.points.map(p => Object.freeze({ ...p }))) })
     next.marquee = next.marquee && Object.freeze({ ...next.marquee })
     if (next.croppingId && !targets.isSelectable(next.croppingId)) { next.croppingId = null; next.mode = 'idle'; next.handleCursor = null }
+    // Panning or a new camera ends what the tool was doing, not the crop (#301).
+    else if (next.croppingId && next.mode === 'idle') next.mode = 'cropping'
     next.cropZoom = next.croppingId ? cropTool?.zoom(next.croppingId) || 0 : 0
     const chrome = selectionChrome(next, tool?.handlePressed), box = chromes.box(next, chrome, revision), overlays = []
     // Whatever moved, the board or an object, what is under a resting pointer is
