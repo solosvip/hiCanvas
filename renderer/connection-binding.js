@@ -33,13 +33,17 @@ function targetOutline(context, target, visiting = new Set()) {
 // asks the same outline what is open: an arrow goes to the place on it.
 export function getConnectionTarget(target, context) { return targetOutline(context, target) }
 
+const kept = value => Math.min(Math.max(value, .001), .999)
 export function boundTerminal(shape, terminal, context) {
   const binding = context.bindingsFrom(shape.id).find(b => b.props.terminal === terminal)
   const target = binding && context.getRecord(binding.toId)
   if (!target || target.id === shape.id) return { point: { ...shape.props[terminal] } }
   const outline = targetOutline(context, target)
   if (!outline?.bounds) return { point: { ...shape.props[terminal] } }
-  const b = outline.bounds, anchor = binding.props.isPrecise ? binding.props.normalizedAnchor : { x: .5, y: .5 }
+  // What is saved, on purpose: an elbow's anchor can be outside, that of the others is
+  // kept a thousandth inside; with both ends on one object theirs is always used.
+  const b = outline.bounds, elbow = shape.props.kind === 'elbow', shared = context.bindingsFrom(shape.id).some(other => other.props.terminal !== terminal && other.toId === target.id)
+  const { x, y } = binding.props.isPrecise || shared && !elbow ? binding.props.normalizedAnchor : { x: .5, y: .5 }, anchor = elbow ? { x, y } : { x: kept(x), y: kept(y) }
   const local = { x: b.x + b.w * anchor.x, y: b.y + b.h * anchor.y }
   const convert = p => fromPage(context, shape, toPage(context, target, p))
   const lines = outline.lines.map(line => line.map(convert)), point = convert(local)

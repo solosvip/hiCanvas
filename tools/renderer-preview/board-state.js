@@ -16,7 +16,7 @@ export function readBoard(metadata, session, interaction, failure = null) {
     ...(metadata.imageImportFixture && { imageRecords: copies('shape', 'asset') }),
     ...(metadata.connectionEditingFixture && { connectionRecords: copies('shape', 'binding') }),
     ...(metadata.noteEditingFixture && { noteRecords: copies('shape', 'user') }),
-    ...(metadata.textEditingFixture && textState(copies('shape'))),
+    ...(metadata.textEditingFixture && { ...textState(copies('shape')), textBindings: copies('binding') }),
     ...(metadata.videoFixture && metadata.videoGallery && { videoRecords: copies('shape', 'asset') }),
     ...(metadata.drawInput && { strokes: structuredClone(all().filter(record => ['draw', 'highlight'].includes(record.type))) }),
     ...(metadata.selectionActions && { actionShapes: copies('shape'), actions: interaction.getActions() }),

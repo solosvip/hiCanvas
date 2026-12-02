@@ -86,7 +86,7 @@ export function createConnectionEditing(context) {
     gesture = { press: input, brushes, pointerId: input.pointerId, screen: input.point, local, handle, shape, geometry, coordinates, moved: false,
       expected: JSON.stringify(shape), bindings: JSON.stringify(targets.records.bindingsFrom(shape.id)),
       targetsMatch: captureBindingTargets(context, shape.id),
-      binding: shape.type === 'arrow' && handle.kind === 'vertex' ? createTerminalBinding(context, shape.id, handle.id) : null }
+      binding: shape.type === 'arrow' && handle.kind === 'vertex' ? createTerminalBinding(context, shape.id, handle.id, input) : null }
     change({ mode: 'pointing', handleCursor: 'grabbing', bindingTargetId: gesture.binding?.look(screenToCanvas(input.point, read().camera), input) || null })
     return true
   }
