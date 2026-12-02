@@ -5,8 +5,9 @@ import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { Session } from 'node:inspector/promises'
 import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { runInThisContext } from 'node:vm'
-import { executedLines, fullStamp, markFull, packLines, readCoverage, recordingEnv, sameLines, saveRecord, unpackLines } from './native-coverage.mjs'
+import { executedLines, fullStamp, markFull, packLines, readCoverage, recordingEnv, sameLines, saveRecord, servesFunctionText, snapshot, unpackLines } from './native-coverage.mjs'
 import { inert, parseHunks, selectChecks } from './native-select.mjs'
 import { selectRules } from './native-select-rules.mjs'
 
@@ -14,7 +15,7 @@ import { selectRules } from './native-select-rules.mjs'
 // lets a broken change through unseen, so these hold every way of choosing to "run it"
 // whenever it is not known that the change cannot reach the check.
 for (const key of Object.keys(process.env)) if (key.startsWith('GIT_')) delete process.env[key]
-const scratch = new URL('../.scratch/', import.meta.url).pathname
+const scratch = new URL('../.scratch/', import.meta.url).pathname, repo = new URL('../', import.meta.url).pathname
 const git = (root, ...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim()
 function repository(files) {
   const root = mkdtempSync(join(scratch, 'native-select-'))
@@ -91,6 +92,10 @@ test('改动的段落：读出每段删了哪几行、加了哪几行', t => {
   const hunks = parseHunks(diff)
   assert.deepEqual(hunks.map(({ oldStart, oldCount, newStart, newCount }) => [oldStart, oldCount, newStart, newCount]), [[3, 1, 3, 1], [6, 0, 7, 2], [9, 1, 10, 0]])
   assert.deepEqual(hunks[1].added, ['new a', 'new b'])
+  // A line of code that itself begins with "++" shows as "+++" in the diff.
+  writeFileSync(join(root, 'now'), `${['++n', ...old.slice(1)].join('\n')}\n`)
+  try { git(root, 'diff', '--no-index', '-U0', 'old', 'now') } catch (error) { diff = error.stdout }
+  assert.deepEqual(parseHunks(diff).map(hunk => [hunk.removed, hunk.added]), [[['line 1'], ['++n']]])
 })
 
 test('只改注释或空白不算改动；字符串和模板里的空行、代码都算', () => {
@@ -223,6 +228,32 @@ test('执行记录：有进程没写下记录、或记下了出错，整份记�
   for (const path of ['content-channel/child.js', 'content-channel/capture-render.js', 'content-channel/film-video-frames.js']) assert.ok(unknown.has(path), path)
   writeFileSync(join(folder, 'page', 'failed-7.txt'), 'connect 超时\n')
   await assert.rejects(readCoverage(root, folder), /connect 超时/)
+})
+
+test('执行记录：检查当文字塞进页面运行的函数，那几行算执行过；页面代码这样做就整份算；检查自己打包的脚本按打包里注明的文件整份算，对不上就作废；跑的过程中改过的文件不记', async t => {
+  const root = mkdtempSync(join(scratch, 'native-select-own-')), folder = join(root, 'run')
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  git(root, 'init', '-q', '-b', 'main')
+  const guard = "export const guard = () => {\n  const denied = name => { throw new Error(name) }\n  globalThis.fetch = () => denied('network')\n}\nexport const source = `(${guard})()`\n"
+  write(root, { 'lib/guard.mjs': guard, 'lib/film.js': 'export const film = run => `<script>(${run.toString()})()</script>`\n', 'lib/other.js': 'export const other = 1\n', 'lib/probe.js': 'export const probe = 1\n' })
+  // Run for real, recorded as the checks are: the guard's body only ever becomes text.
+  execFileSync(process.execPath, ['--input-type=module', '-e', `import { source } from ${JSON.stringify(pathToFileURL(join(root, 'lib/guard.mjs')).href)}; if (!source.includes('denied')) process.exit(1)`], { env: { ...process.env, ...recordingEnv(folder) } })
+  writeFileSync(join(folder, 'page', 'started-7'), '')
+  const page = (scripts = []) => writeFileSync(join(folder, 'page', 'page-7-1.json'), JSON.stringify({ scripts, lost: [], failures: [], content: 0 }))
+  page()
+  const ran = await readCoverage(root, folder)
+  assert.deepEqual([...ran.files.get('lib/guard.mjs')].sort((a, b) => a - b), [1, 2, 3, 4, 5], '函数体变成文字在页面里跑，每一行都算')
+  const served = (path, text) => ({ url: `http://127.0.0.1:1/${path}`, text, takes: [[{ ranges: [{ startOffset: 0, endOffset: text.length, count: 1 }] }]] })
+  page([served('lib/film.js', readFileSync(join(root, 'lib/film.js'), 'utf8')), served('lib/other.js', 'export const other = 1\n')])
+  assert.deepEqual([...(await readCoverage(root, folder)).unknown], ['lib/film.js'], '页面代码把函数变成文字，整份算')
+  page([{ url: 'http://127.0.0.1:1/probe.js', text: '// lib/probe.js\nvar probe = 1;\n', takes: [[]] }])
+  assert.deepEqual([...(await readCoverage(root, folder)).unknown], ['lib/probe.js'])
+  page([{ url: `http://127.0.0.1:1/@fs${root}/.scratch/built.js`, text: 'var built = 1;\n', takes: [[]] }])
+  await assert.rejects(readCoverage(root, folder), /对不上仓库文件的脚本/)
+  const store = join(root, '.scratch/native-coverage'), before = snapshot(root)
+  write(root, { 'lib/guard.mjs': `${guard}// edited while it ran\n` })
+  assert.throws(() => saveRecord(store, 'x', root, ran, before), /跑的过程中这些文件改过：lib\/guard\.mjs/)
+  assert.deepEqual(['src/filmExport.js', 'tools/renderer-preview/flatten-smoke.mjs', 'tools/renderer-preview/gist-fixtures.mjs', 'tools/renderer-preview/laser-smoke.mjs'].filter(path => !servesFunctionText(readFileSync(join(repo, path), 'utf8'))), [], '仓库里已知的写法都认得出')
 })
 
 test('规则表：每条「全跑」的规则都还对得上仓库里的文件（改名后不会悄悄失去保护）', () => {

@@ -11,7 +11,7 @@ import { appendFileSync, createWriteStream, mkdirSync, readFileSync, rmSync, wri
 import { availableParallelism } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { coverageStore, markFull, readCoverage, recordingEnv, recordPath, saveRecord } from './native-coverage.mjs'
+import { coverageStore, markFull, readCoverage, recordingEnv, recordPath, saveRecord, snapshot } from './native-coverage.mjs'
 import { selectChecks } from './native-select.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
@@ -94,9 +94,9 @@ function chosen() {
 // moves on to the code it has now passed on. Recording slows a check by about half. A
 // record is kept when its check passes, and dropped if it cannot be read, so that the
 // check runs next time.
-async function record(check, folder, store) {
+async function record(check, folder, store, before) {
   try {
-    saveRecord(store, check.id, root, await readCoverage(root, folder))
+    saveRecord(store, check.id, root, await readCoverage(root, folder), before)
   } catch (error) {
     rmSync(recordPath(store, check.id), { force: true })
     console.log(`    ${check.id} 的执行记录没存下（${error.message}），下次按改动挑时它一定会跑。`)
@@ -131,7 +131,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     checks = checks.filter(check => ids.includes(check.id))
   }
   if (process.argv.includes('--list') || !checks.length) { console.log(checks.map(check => check.id).join(' ')); process.exit(0) }
-  const full = localChecks.every(check => checks.includes(check))
+  const full = localChecks.every(check => checks.includes(check)), before = store && snapshot(root)
   const base = Number(option('--port') || 43400), count = laneCount(checks, { lanes: option('--lanes'), shard: option('--shard') })
   if (!(Number.isInteger(count) && count >= 1)) throw new Error('--lanes 写成同时跑几路，比如 4。')
   const electron = process.env.HICANVAS_TEST_ELECTRON || join(root, 'node_modules/electron/dist', readFileSync(join(root, 'node_modules/electron/path.txt'), 'utf8').trim())
@@ -143,7 +143,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     for (const check of lane) {
       const recording = store && !check.cloud ? join(root, '.scratch/native-coverage-run', check.id) : null
       const result = await run(check, env, recording)
-      if (recording && result.code === 0) await record(check, recording, store); else if (recording) rmSync(recording, { recursive: true, force: true })
+      if (recording && result.code === 0) await record(check, recording, store, before); else if (recording) rmSync(recording, { recursive: true, force: true })
       results.push(result)
       writeFileSync(join(logs, 'results.json'), JSON.stringify({ system, results }, null, 2))
       console.log(`NATIVE ${result.id} ${result.code === 0 ? '通过' : '失败'} ${result.seconds} 秒${plan.length > 1 ? `（第 ${i + 1} 路）` : ''}`)

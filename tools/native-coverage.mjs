@@ -72,10 +72,37 @@ export const packLines = lines => [...lines].sort((a, b) => a - b).reduce((runs,
 }, []).map(([a, b]) => a === b ? `${a}` : `${a}-${b}`).join(',')
 export const unpackLines = text => new Set(text ? text.split(',').flatMap(run => { const [a, b = a] = run.split('-').map(Number); return Array.from({ length: b - a + 1 }, (_, i) => a + i) }) : [])
 
-const ownPath = (root, file) => { const path = relative(root, file); return !path.startsWith('..') && !path.split(sep).includes('node_modules') && existsSync(file) ? path.split(sep).join('/') : null }
+// A file of the project: not a package, not what a check made under .scratch.
+const ownPath = (root, file) => { const path = relative(root, file).split(sep); return path[0] !== '..' && path[0] !== '.scratch' && !path.includes('node_modules') && existsSync(file) ? path.join('/') || null : null }
 
-// The project file a preview server served at this address.
-const served = (root, url) => { const pathname = decodeURIComponent(new URL(url).pathname); return ownPath(root, pathname.startsWith('/@fs/') ? pathname.slice(4) : join(root, pathname)) }
+// The project file a preview server served at this address; null for none (a page's own
+// address), false for a script that is no file of the project (a check's own build).
+const served = (root, url) => {
+  const pathname = decodeURIComponent(new URL(url).pathname)
+  return ownPath(root, pathname.startsWith('/@fs/') ? pathname.slice(4) : join(root, pathname)) ?? (/\.(m?js|cjs|jsx|tsx?)$/.test(pathname) ? false : null)
+}
+// What a bundle a check built and served holds: the files esbuild notes before each
+// module (`// path`, from the project root), or that its source map lists.
+function bundleSources(root, text) {
+  const paths = new Set([...text.matchAll(/^\/\/ (\S+\.(?:m?js|cjs|jsx|tsx?|json|css))$/gm)].map(match => match[1]))
+  const map = /\/\/# sourceMappingURL=data:application\/json;(?:charset=[^;,]+;)?base64,([A-Za-z0-9+/=]+)\s*$/.exec(text)
+  if (map) try { for (const source of JSON.parse(Buffer.from(map[1], 'base64').toString()).sources) paths.add(source.replace(/^(\.\.?\/)+/, '')) } catch { /* no usable map */ }
+  return [...paths].map(path => ownPath(root, join(root, path))).filter(Boolean)
+}
+// Page code that turns a function into code text to run elsewhere (`(${fn})(` or
+// `${fn.toString()}`): what runs there is not this page's, so the file counts as a whole.
+// The checks' own Node code needs no such guess (coverage-main.mjs notes every such text).
+export const servesFunctionText = text => /\$\{\s*[A-Za-z_$][\w$.]*\.toString\(\)\s*\}|\(\$\{\s*[A-Za-z_$][\w$.]*\s*\}\)\s*\(|\.toString\(\)\s*\}\)\s*\(/.test(text)
+
+// The lines of a file that a text taken from it covers, wherever it is in it.
+function linesOf(own, text) {
+  const lines = []
+  for (let at = own.indexOf(text); at !== -1; at = own.indexOf(text, at + 1)) {
+    const first = own.slice(0, at).split('\n').length, last = first + text.split('\n').length - 1
+    for (let line = first; line <= last; line++) lines.push(line)
+  }
+  return lines
+}
 
 // What one check ran, from the folder its recording was written to. A process that left
 // no record, or noted that something went wrong, makes the whole of it untrusted.
@@ -87,15 +114,22 @@ export async function readCoverage(root, folder) {
     const lines = files.get(path) || files.set(path, new Set()).get(path)
     for (const line of executedLines(text, functions)) lines.add(line)
   }
-  const nodes = list('node'), lostNodes = nodes.filter(name => name.startsWith('started-')).map(name => name.slice(8)).filter(pid => !nodes.some(name => name.startsWith(`coverage-${pid}-`)))
+  const nodes = list('node'), nodePaths = new Set(), lostNodes = nodes.filter(name => name.startsWith('started-')).map(name => name.slice(8)).filter(pid => !nodes.some(name => name.startsWith(`coverage-${pid}-`)))
   // A process killed before it could write what it ran.
   if (lostNodes.length) throw new Error(`${lostNodes.length} 个进程没写下执行记录`)
   for (const name of nodes.filter(name => name.startsWith('coverage-'))) {
     for (const { url, functions } of JSON.parse(readFileSync(join(folder, 'node', name), 'utf8')).result) {
       if (!url.startsWith('file:')) continue
       const path = ownPath(root, fileURLToPath(url))
-      if (path) add(path, readFileSync(join(root, path), 'utf8'), functions)
+      if (path) { add(path, readFileSync(join(root, path), 'utf8'), functions); nodePaths.add(path) }
     }
+  }
+  // Functions turned into text to run in a page ran there, every line of them.
+  const texts = new Set(nodes.filter(name => name.startsWith('strings-')).flatMap(name => readFileSync(join(folder, 'node', name), 'utf8').split('\n').filter(Boolean).map(line => JSON.parse(line))))
+  if (texts.size) for (const path of nodePaths) {
+    if (!files.has(path)) continue
+    const own = readFileSync(join(root, path), 'utf8'), lines = files.get(path)
+    for (const text of texts) for (const line of linesOf(own, text)) lines.add(line)
   }
   const pages = list('page'), started = pages.filter(name => name.startsWith('started-')).map(name => name.slice(8))
   const failed = pages.find(name => name.startsWith('failed-')), missing = started.filter(pid => !pages.some(name => name.startsWith(`page-${pid}-`)))
@@ -103,16 +137,22 @@ export async function readCoverage(root, folder) {
   if (failed) throw new Error(readFileSync(join(folder, 'page', failed), 'utf8').trim())
   if (missing.length) throw new Error(`${missing.length} 个窗口进程没留下记录`)
   let content = 0
+  const foreign = (url, text) => {
+    const sources = text ? bundleSources(root, text) : []
+    if (!sources.length) throw new Error(`页面加载了对不上仓库文件的脚本：${url}`)
+    for (const path of sources) unknown.add(path)
+  }
   for (const name of pages.filter(name => name.startsWith('page-'))) {
     const page = JSON.parse(readFileSync(join(folder, 'page', name), 'utf8'))
     if (page.failures.length) throw new Error(`页面没记全：${page.failures[0].error}`)
     content += page.content
     // Loaded, but gone before what it ran could be taken: as a whole.
-    for (const url of page.lost) { const path = served(root, url); if (path) unknown.add(path) }
+    for (const url of page.lost) { const path = served(root, url); if (path) unknown.add(path); else if (path === false) foreign(url, null) }
     for (const { url, text, takes } of page.scripts) {
       const path = served(root, url)
+      if (path === false) foreign(url, text)
       if (!path) continue
-      if (text === null) { unknown.add(path); continue }
+      if (text === null || servesFunctionText(text)) { unknown.add(path); continue }
       for (const functions of takes) add(path, text, functions)
     }
   }
@@ -125,15 +165,25 @@ async function contentSide(root) {
   return [...CHILD_ASSETS.map(name => join(root, 'content-channel', name)), ...await channelBundleFiles()].map(file => ownPath(root, file)).filter(Boolean)
 }
 
+// The version of every file of the project now, to hold a record to the code that ran.
+export function snapshot(root) {
+  const paths = git(root, ['ls-files', '-co', '--exclude-standard', '-z']).split('\0').filter(path => path && existsSync(join(root, path)))
+  const blobs = paths.length ? git(root, ['hash-object', '--stdin-paths'], { input: paths.join('\n') }).trim().split('\n') : []
+  return new Map(paths.map((path, i) => [path, blobs[i]]))
+}
+
 // The record of a check: for each file it ran, which lines ('*': the whole file), and the
 // file as it was then, kept by git as a blob so that later versions can be compared with
 // it line by line (git keeps a blob no commit holds for two weeks; records are renewed
 // daily). Also the commit it was made on and what was changed on top of it, for the files
-// it does not hold.
-export function saveRecord(store, check, root, { files, unknown }) {
+// it does not hold. A file that changed since the run began (before, from snapshot) may
+// not be what ran: then there is no record.
+export function saveRecord(store, check, root, { files, unknown }, before = null) {
   mkdirSync(store, { recursive: true })
   const paths = [...new Set([...files.keys(), ...unknown])].sort()
   const blobs = paths.length ? git(root, ['hash-object', '-w', '--stdin-paths'], { input: paths.join('\n') }).trim().split('\n') : []
+  const moved = before ? paths.filter((path, i) => before.get(path) !== blobs[i]) : []
+  if (moved.length) throw new Error(`跑的过程中这些文件改过：${moved.slice(0, 3).join('、')}${moved.length > 3 ? ` 等 ${moved.length} 个` : ''}`)
   const dirty = [...git(root, ['diff', '--name-only', '-z', 'HEAD']).split('\0'), ...git(root, ['ls-files', '--others', '--exclude-standard', '-z']).split('\0')].filter(Boolean)
   const record = { check, measured: new Date().toISOString(), commit: git(root, ['rev-parse', 'HEAD']).trim(), dirty, files: {} }
   paths.forEach((path, i) => { record.files[path] = { blob: blobs[i], lines: unknown.has(path) ? '*' : packLines(files.get(path)) } })

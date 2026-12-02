@@ -16,14 +16,18 @@ import { fullStamp, packLines, readRecord, unpackLines } from './native-coverage
 const day = 24 * 60 * 60 * 1000
 const git = (root, args, options = {}) => execFileSync('git', ['-c', 'core.quotePath=false', ...args], { cwd: root, encoding: 'utf8', maxBuffer: 64 << 20, stdio: ['pipe', 'pipe', 'ignore'], ...options })
 
-// The hunks of a `git diff -U0`: which old lines went, which new lines came.
+// The hunks of a `git diff -U0`: which old lines went, which new lines came, read by the
+// counts in each hunk's head (a line of code can itself begin with "+++" or "---").
 export function parseHunks(diff) {
   const hunks = []
+  let removing = 0, adding = 0
   for (const line of diff.split('\n')) {
-    const head = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/.exec(line)
-    if (head) hunks.push({ oldStart: +head[1], oldCount: head[2] === undefined ? 1 : +head[2], newStart: +head[3], newCount: head[4] === undefined ? 1 : +head[4], removed: [], added: [] })
-    else if (hunks.length && line.startsWith('-') && !line.startsWith('---')) hunks.at(-1).removed.push(line.slice(1))
-    else if (hunks.length && line.startsWith('+') && !line.startsWith('+++')) hunks.at(-1).added.push(line.slice(1))
+    const head = !removing && !adding && /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/.exec(line)
+    if (head) {
+      hunks.push({ oldStart: +head[1], oldCount: head[2] === undefined ? 1 : +head[2], newStart: +head[3], newCount: head[4] === undefined ? 1 : +head[4], removed: [], added: [] })
+      removing = hunks.at(-1).oldCount; adding = hunks.at(-1).newCount
+    } else if (removing && line.startsWith('-')) { hunks.at(-1).removed.push(line.slice(1)); removing-- }
+    else if (adding && line.startsWith('+')) { hunks.at(-1).added.push(line.slice(1)); adding-- }
   }
   return hunks
 }
@@ -55,7 +59,7 @@ function workspace(root) {
     // the commit is gone. A move is the old path gone and the new one come.
     changedSince: commit => memo(changes, commit, () => {
       try {
-        const fields = git(root, ['diff', '--name-status', '-z', '-M', commit]).split('\0').filter(Boolean), list = []
+        const fields = git(root, ['diff', '--no-ext-diff', '--name-status', '-z', '-M', commit]).split('\0').filter(Boolean), list = []
         for (let i = 0; i < fields.length;) {
           const status = fields[i++][0]
           if (status === 'R') list.push({ path: fields[i++], status: 'D' }, { path: fields[i++], status: 'A' })
@@ -74,7 +78,7 @@ function workspace(root) {
     blob: path => blobs.get(path),
     read: path => readFileSync(join(root, path), 'utf8'),
     text: blob => git(root, ['cat-file', 'blob', blob]),
-    hunks: (from, to) => memo(diffs, `${from}:${to}`, () => parseHunks(git(root, ['diff', '-U0', '--no-color', from, to]))),
+    hunks: (from, to) => memo(diffs, `${from}:${to}`, () => parseHunks(git(root, ['diff', '--no-ext-diff', '--no-textconv', '-U0', '--no-color', from, to]))),
     onlyVersion: (commit, path) => { try { const before = versionless(git(root, ['show', `${commit}:${path}`])); return before !== null && before === versionless(readFileSync(join(root, path), 'utf8')) } catch { return false } },
   }
 }

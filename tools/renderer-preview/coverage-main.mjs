@@ -3,7 +3,8 @@
 // --import, from tools/native-coverage.mjs recordingEnv); the entry then runs as it always
 // does. Each marks itself as started next to the coverage Node writes at its end, so a
 // process that ends without writing it is seen; one stopped by SIGTERM that has no handler
-// of its own ends normally instead, writing it. An Electron one also records its pages.
+// of its own ends normally instead, writing it. Each notes the functions turned into text to
+// run in a page. An Electron one also records its pages.
 //
 // The browser is opened for debugging on a port of its own, so the check's own use of
 // webContents.debugger is left alone; tools/renderer-preview/coverage-helper.mjs, a process
@@ -12,7 +13,7 @@
 // window goes, and at exit. Whatever goes wrong is written down, so that the record is not
 // trusted.
 import { spawn } from 'node:child_process'
-import { writeFileSync } from 'node:fs'
+import { appendFileSync, writeFileSync } from 'node:fs'
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { createInterface } from 'node:readline'
@@ -22,6 +23,15 @@ const folder = process.env.HICANVAS_NATIVE_COVERAGE, coverage = process.env.NODE
 if (coverage) {
   writeFileSync(join(coverage, `started-${process.pid}`), '')
   if (process.type !== 'browser') process.on('SIGTERM', () => { if (process.listenerCount('SIGTERM') === 1) process.exit(143) })
+  // A function a check turns into text (fn.toString(), `${fn}`, String(fn): all of them
+  // ask this) runs elsewhere, in a page: here only the line it is declared on ran. Each
+  // text is written down once, as it is made, and the lines it came from count as run.
+  const texts = new Set(), file = join(coverage, `strings-${process.pid}.ndjson`)
+  Function.prototype.toString = new Proxy(Function.prototype.toString, { apply(target, self, args) {
+    const text = Reflect.apply(target, self, args)
+    if (!texts.has(text) && !text.endsWith('{ [native code] }')) { texts.add(text); appendFileSync(file, `${JSON.stringify(text)}\n`) }
+    return text
+  } })
 }
 if (process.type === 'browser' && folder) record((await import('electron')).app)
 
