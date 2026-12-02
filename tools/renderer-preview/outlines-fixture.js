@@ -12,9 +12,9 @@ export const anchors = [[0, true], [.015, true], [.035, true], [.04, true], [.05
 export function createOutlinesFixture(name = 'board') {
   const commands = [], shape = (id, shapeType, x, y, props, rest) => commands.push({ type: 'create_shape', id: `shape:${id}`, shapeType, x, y, props, ...rest })
   const solid = (id, x, y, props, rest) => shape(id, 'geo', x, y, { w: 160, h: 100, dash: 'solid', fill: 'solid', ...props }, rest)
-  const picture = (id, x, y, w, h, rest) => {
+  const picture = (id, x, y, w, h, rest, props) => {
     if (!commands.some(command => command.record?.typeName === 'asset')) commands.push({ type: 'put', record: { id: 'asset:picture', typeName: 'asset', type: 'image', meta: {}, props: { name: 'p', src: pictureSource, w: 160, h: 120, mimeType: 'image/svg+xml', isAnimated: false } } })
-    commands.push({ type: 'put', record: { id: `shape:${id}`, typeName: 'shape', type: 'image', parentId: 'page:page', index: 'a8', x, y, rotation: 0, isLocked: false, opacity: 1, meta: {}, props: { w, h, assetId: 'asset:picture', playing: false, url: '', crop: null, flipX: false, flipY: false, altText: '' }, ...rest } })
+    commands.push({ type: 'put', record: { id: `shape:${id}`, typeName: 'shape', type: 'image', parentId: 'page:page', index: 'a8', x, y, rotation: 0, isLocked: false, opacity: 1, meta: {}, props: { w, h, assetId: 'asset:picture', playing: false, url: '', crop: null, flipX: false, flipY: false, altText: '', ...props }, ...rest } })
   }
   if (name === 'board') {
     solid('rect', 120, 120); solid('ell', 340, 120, { geo: 'ellipse' }); solid('star', 560, 120, { geo: 'star' })
@@ -54,6 +54,9 @@ export function createOutlinesFixture(name = 'board') {
     picture('20', at(20) + 200, 360, 200, 160, { index: 'a0W', rotation: Math.PI })
     solid('21a', at(21), 200, { w: 60, h: 60 }); solid('21b', at(21) + 140, 300, { w: 60, h: 60 })
     commands.push({ type: 'group_shapes', ids: ['shape:21a', 'shape:21b'], groupId: 'shape:21' })
+  } else if (name === 'crops') {
+    const crop = { topLeft: { x: .25, y: .25 }, bottomRight: { x: .75, y: .75 } }
+    ;[[200, 160], [40, 40], [39, 39], [200, 39], [39, 160], [8, 8], [200, 160, { rotation: .3 }], [200, 160, {}, { flipX: true, flipY: true }], [200, 160, {}, { crop: { ...crop, isCircle: true } }]].forEach(([w, h, rest, props], k) => picture(String(k), 300 + k * 1000, 200, w, h, { index: `a${k + 1}`, ...rest }, { crop, ...props }))
   } else if (name === 'elbow') {
     solid('B', 400, 200, { w: 200, h: 160 }); shape('X', 'arrow', 200, 620, { kind: 'elbow', dash: 'solid', start: { x: 0, y: 0 }, end: { x: 40, y: 0 } })
   } else if (name === 'anchors') {

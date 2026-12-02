@@ -17,7 +17,7 @@ import { createOutlinePainter } from '../renderer/outline-painter.js'
 import { createOutlinePaths, outlineIds } from '../renderer/outline-paths.js'
 import { checkedOverlays } from '../renderer/overlays.js'
 
-const paint = Object.freeze({ color: 'blue', handleFill: 'board', pointFill: 'white', halo: 'halo', anchor: 'grey', stroke: 1.5, dash: 4, period: 8, hint: 2.5, corner: 8, point: 4, pointSmall: 3, haloRadius: 12, haloSmall: 8, haloTouch: 20, rotateOffset: 15.75, rotateRadius: 4.5, barWidth: 4, barLength: 18, anchorStroke: 2, anchorInset: 4, anchorCross: 3, anchorRing: 4 })
+const paint = Object.freeze({ color: 'blue', handleFill: 'board', pointFill: 'white', halo: 'halo', anchor: 'grey', stroke: 1.5, dash: 4, period: 8, hint: 2.5, corner: 8, point: 4, pointSmall: 3, haloRadius: 12, haloSmall: 8, haloTouch: 20, cropWidth: 8 / 3, cropArm: 8, cropBar: 16, rotateOffset: 15.75, rotateRadius: 4.5, barWidth: 4, barLength: 18, anchorStroke: 2, anchorInset: 4, anchorCross: 3, anchorRing: 4 })
 const round = (value, by = 1e6) => Math.round(value * by) / by + 0
 // Records every mark with where it lands on the screen, in CSS pixels of the canvas.
 function recorder(ratio) {
@@ -26,7 +26,7 @@ function recorder(ratio) {
   const scale = () => round(Math.hypot(matrix[0], matrix[1]) / ratio)
   const context = { dash: [], setTransform: (...values) => { matrix = values }, setLineDash: values => { context.dash = [...values] },
     beginPath() { path = [] }, moveTo: (x, y) => path.push(place(x, y)), lineTo: (x, y) => path.push(place(x, y)), arc: (x, y, r, from, to) => path.push({ at: place(x, y), r: round(r * scale()), from: round(from), to: round(to) }), roundRect: (x, y, w, h, r) => path.push({ bar: place(x + w / 2, y + h / 2), w, h, r, way: round(Math.atan2(matrix[1], matrix[0])) }),
-    fill: () => marks.push(['fill', context.fillStyle, path]), stroke: () => marks.push(['stroke', context.strokeStyle, round(context.lineWidth * scale()), path, context.dash.map(length => round(length * scale())), round((context.lineDashOffset || 0) * scale()), context.lineCap, context.lineJoin]),
+    closePath() { path.closed = true }, fill: () => marks.push(['fill', context.fillStyle, path]), stroke: () => marks.push(['stroke', context.strokeStyle, round(context.lineWidth * scale()), path, context.dash.map(length => round(length * scale())), round((context.lineDashOffset || 0) * scale()), context.lineCap, context.lineJoin]),
     fillRect: (x, y, w, h) => marks.push(['fillRect', context.fillStyle, place(x + w / 2, y + h / 2), round(w * scale()), round(h * scale()), round(Math.atan2(matrix[1], matrix[0]))]), strokeRect: (x, y, w, h) => marks.push(['strokeRect', context.strokeStyle, place(x + w / 2, y + h / 2), round(w * scale()), round(context.lineWidth * scale()), context.lineJoin]) }
   return { context, take: () => marks.splice(0) }
 }
@@ -46,6 +46,19 @@ test('手指的旋转柄在框外 15.75 像素，跟着转；文字的横条 4×
   const [fill, stroke] = r.take(); assert.deepEqual(fill, ['fill', 'board', [ring]]); assert.deepEqual(stroke.slice(0, 4), ['stroke', 'blue', 1.5, [ring]])
   box([{ id: 'touch', kind: 'rotate', touch: true, x: 0, y: 20, directionX: -1, directionY: 0 }]); assert.deepEqual(r.take()[0][2][0].at, [round((-20 * Math.sin(rotation) + 20) * z - 15.75 * Math.cos(rotation)), round((20 * Math.cos(rotation) - 30) * z - 15.75 * Math.sin(rotation))], '左边的')
   box([{ id: 'left', kind: 'resize', bar: true, x: 0, y: 30 }]); assert.deepEqual(r.take(), [['fill', 'blue', [{ bar: [round((-30 * Math.sin(rotation) + 20) * z), round((30 * Math.cos(rotation) - 30) * z)], w: 4, h: 18, r: 2, way: round(rotation) }]]])
+}))
+
+test('裁剪框：角外一个 L，宽 8/3、沿两边伸 8，一条路径；边中间一条 16 长的；不描边、不填底，跟着转；藏起来的和旋转区不画', () => every((step, z, r) => {
+  const rotation = .4, w = 80, h = 40, spot = (x, y, dx = 0, dy = 0) => [round((100 + x * Math.cos(rotation) - y * Math.sin(rotation) + 20) * z + dx * Math.cos(rotation) - dy * Math.sin(rotation)), round((60 + x * Math.sin(rotation) + y * Math.cos(rotation) - 30) * z + dx * Math.sin(rotation) + dy * Math.cos(rotation))]
+  const draw = (...handles) => { paintSelectionHandles(r.context, step, { kind: 'crop', bounds: { x: 100, y: 60 }, rotation, handles }); return r.take() }, corner = (id, x, y) => ({ id, kind: 'resize', corner: true, x, y }), side = (id, x, y) => ({ id, kind: 'resize', corner: false, edge: true, x, y })
+  const wide = 8 / 3, arm = 8
+  for (const [id, x, y, ox, oy] of [['top_left', 0, 0, -1, -1], ['top_right', w, 0, 1, -1], ['bottom_right', w, h, 1, 1], ['bottom_left', 0, h, -1, 1]]) {
+    const [[fill, color, path], ...more] = draw(corner(id, x, y)); assert.deepEqual([fill, color, path.closed, more], ['fill', 'blue', true, []], id)
+    assert.deepEqual([...path], [[wide, wide], [-arm, wide], [-arm, 0], [0, 0], [0, -arm], [wide, -arm]].map(([dx, dy]) => spot(x, y, dx * ox, dy * oy)), id)
+  }
+  for (const [id, x, y, dx, dy, sizes] of [['top', w / 2, 0, 0, -wide / 2, [16, wide]], ['bottom', w / 2, h, 0, wide / 2, [16, wide]], ['left', 0, h / 2, -wide / 2, 0, [wide, 16]], ['right', w, h / 2, wide / 2, 0, [wide, 16]]]) assert.deepEqual(draw(side(id, x, y)), [['fillRect', 'blue', spot(x, y, dx, dy), ...sizes.map(v => round(v)), rotation]], id)
+  assert.deepEqual(draw({ ...corner('top_left', 0, 0), hidden: true }, { ...side('top', w / 2, 0), hidden: true }, { id: 'top_left', kind: 'rotate', x: 0, y: 0, directionX: -1, directionY: -1 }), [])
+  const ring = draw({ id: 'touch', kind: 'rotate', touch: true, x: w / 2, y: h, directionX: 0, directionY: 1 }); assert.deepEqual(ring.map(mark => mark.slice(0, 2)), [['fill', 'board'], ['stroke', 'blue']]); assert.deepEqual(ring[0][2][0].at, spot(w / 2, h, 0, 15.75))
 }))
 
 test('圆点：半径 4 白底蓝边；光晕在最下面；手指的光晕更大、能加的点更小；便签是朝外的半圆', () => every((step, z, r) => {
@@ -135,7 +148,7 @@ test('接点的坐标必须是有限数，是另一份、不能改', () => {
 test('虚线在轮廓下面；画框提示 2.5 像素，在轮廓上面；接点又在上面，手柄、圆点最上面；选中的组描虚线框；换主题重读令牌', () => {
   globalThis.Path2D = class { addPath() {} moveTo() {} lineTo() {} closePath() {} }
   const names = { color: '--color-overlay-selection', handleFill: '--color-overlay-handle-fill', pointFill: '--color-overlay-point-fill', halo: '--color-overlay-halo', anchor: '--color-overlay-anchor' }
-  const numbers = { stroke: 'outline-stroke', dash: 'outline-dash', period: 'outline-period', hint: 'hint-stroke', corner: 'corner-size', point: 'point-radius', pointSmall: 'point-radius-small', haloRadius: 'halo-radius', haloSmall: 'halo-radius-small', haloTouch: 'halo-radius-touch', rotateOffset: 'touch-rotate-offset', rotateRadius: 'touch-rotate-radius', barWidth: 'touch-bar-width', barLength: 'touch-bar-length', anchorStroke: 'anchor-stroke', anchorInset: 'anchor-inset', anchorCross: 'anchor-cross', anchorRing: 'anchor-ring' }
+  const numbers = { stroke: 'outline-stroke', dash: 'outline-dash', period: 'outline-period', hint: 'hint-stroke', corner: 'corner-size', point: 'point-radius', pointSmall: 'point-radius-small', haloRadius: 'halo-radius', haloSmall: 'halo-radius-small', haloTouch: 'halo-radius-touch', cropWidth: 'crop-width', cropArm: 'crop-arm', cropBar: 'crop-bar', rotateOffset: 'touch-rotate-offset', rotateRadius: 'touch-rotate-radius', barWidth: 'touch-bar-width', barLength: 'touch-bar-length', anchorStroke: 'anchor-stroke', anchorInset: 'anchor-inset', anchorCross: 'anchor-cross', anchorRing: 'anchor-ring' }
   let theme = 'light', reads = 0; const values = () => ({ ...Object.fromEntries(Object.entries(names).map(([key, name]) => [name, `${paint[key]}-${theme}`])), ...Object.fromEntries(Object.entries(numbers).map(([key, name]) => [`--spacing-overlay-${name}`, `${paint[key]}px`])) })
   const r = recorder(1), canvas = { width: 0, height: 0, style: {}, getContext: () => r.context, ownerDocument: { defaultView: { getComputedStyle: () => { reads++; const current = values(); return { getPropertyValue: name => current[name] ?? '' } } } } }
   Object.assign(r.context, { clearRect() {} }); const painter = createOutlinePainter(canvas); painter.resize({ w: 800, h: 600, ratio: 1 })

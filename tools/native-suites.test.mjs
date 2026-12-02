@@ -27,7 +27,7 @@ const contracts = [
   ['commandOnly', 'command', 'gallery=text-format&edgeScrolling=0', [['command']]],
   ['themeOnly', 'theme', 'gallery=theme&theme=light&edgeScrolling=0', [['theme']]],
   ['detailsOnly', 'details', 'gallery=details&theme=light&edgeScrolling=0', [['details']]],
-  ['outlinesOnly', 'outlines', 'gallery=outlines&theme=light&edgeScrolling=0', [['outlines'], ['hints']]],
+  ['outlinesOnly', 'outlines', 'gallery=outlines&theme=light&edgeScrolling=0', [['outlines'], ['hints'], ['crop']]],
   ['actionsOnly', 'selection-actions', 'gallery=selection-actions&edgeScrolling=0&reduceMotion=1', [['actions'], ['duplicates']]],
   ['lasersOnly', 'laser', 'gallery=laser&edgeScrolling=0', [['laser']], ['runtime', 'sourceHash']],
   ['erasersOnly', 'eraser', 'gallery=eraser&edgeScrolling=0', [['eraser']]],

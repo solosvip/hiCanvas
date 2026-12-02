@@ -8,7 +8,8 @@ import { screenToCanvas } from '../../renderer/geometry.js'
 // inside of the one the click went into is entered, no more than that. With Shift
 // an object is only selected.
 // A selection handle opens the object it belongs to, not what lies under it: none
-// for several or a group, and not the corners of a frame, which fit it (#135).
+// for several or a group, and not the corners of a frame, which fit it (#135). Where
+// a picture being cropped is turned, all of it is shown again (N07).
 const swapped = { rectangle: 'check-box', 'check-box': 'rectangle' }
 export function createDoubleClick(context) {
   const { session, index, pick, read, change, canCreate } = context
@@ -22,7 +23,7 @@ export function createDoubleClick(context) {
       session.preview([{ type: 'update', id, changes: { props: { geo: swapped[props.geo] } } }])
       return session.commitGesture()
     }
-    if (type === 'image') return context.crop.begin(id) ?? true
+    if (type === 'image') return (read().croppingId === id ? context.crop.action({ type: 'reset' }) : context.crop.begin(id)) ?? true
     if (type === 'video') return context.video.begin(id)
     if (type === 'embed') return context.embeds.interact(id)
     return context.textEditing.begin(id)

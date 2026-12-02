@@ -120,12 +120,14 @@
   --spacing-overlay-eraser-stroke: 12px;
   --spacing-overlay-laser-stroke: 4px;
   --spacing-overlay-handle-size: 10px;
-  --spacing-overlay-handle-stroke: 2px;
   --spacing-overlay-handle-hit: 12px;
   --spacing-overlay-edge-hit: 8px;
   --spacing-overlay-rotate-offset: 7px;
   --spacing-overlay-rotate-radius: 6px;
   --spacing-overlay-corner-size: 8px;
+  --spacing-overlay-crop-width: 2.667px;
+  --spacing-overlay-crop-arm: 8px;
+  --spacing-overlay-crop-bar: 16px;
   --spacing-overlay-hint-stroke: 2.5px;
   --spacing-overlay-group-stroke: 1px;
   --spacing-overlay-point-radius: 4px;

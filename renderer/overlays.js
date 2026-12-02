@@ -63,26 +63,17 @@ export function CanvasOverlays({ camera, overlays, reduceMotion }) {
       if (item.kind === 'laser') return h(LaserOverlay, { key: `laser:${item.id}`, item, zoom: view.z })
       if (item.kind === 'snap-guides') return h(SnapGuides, { key: `snap-guides:${i}`, item, zoom: view.z })
       if (item.kind === 'snap') return h(SnapPoint, { key: `snap:${i}`, item, zoom: view.z })
-      // A crop frame lies over its picture: 3 px at half size, as 1.5 alone would be
-      // rounded to a pixel.
-      const brush = item.kind === 'marquee', stroke = brush ? 'var(--spacing-overlay-brush-stroke)' : 'calc(var(--spacing-overlay-outline-stroke) * 2)', thin = (brush ? 1 : .5) / view.z
-      return h('div', { key: `${item.kind}:${item.id || i}`, 'data-overlay-kind': item.kind, 'data-overlay-id': item.id,
-        style: { ...itemStyle, width: item.bounds.w, height: item.bounds.h, transform: `translate3d(${item.bounds.x}px,${item.bounds.y}px,0) rotate(${item.rotation || 0}rad)`, backgroundColor: brush ? 'var(--color-overlay-brush-fill)' : undefined } },
-        item.kind === 'crop' && h(CropSource, { image: item.image, reduceMotion: still }),
-        item.kind === 'crop' && (item.handles || []).filter(handle => handle.kind === 'resize' && !handle.corner).map(handle => h('div', { key: `crop-edge:${handle.id}`, 'data-crop-handle': handle.id, style: { ...itemStyle,
-          width: `var(--spacing-overlay-handle-${['top', 'bottom'].includes(handle.id) ? 'size' : 'stroke'})`, height: `var(--spacing-overlay-handle-${['top', 'bottom'].includes(handle.id) ? 'stroke' : 'size'})`, backgroundColor: 'var(--color-overlay-selection)',
-          transform: `translate3d(${handle.x}px,${handle.y}px,0) scale(${1 / view.z}) translate(-50%,-50%)` } })),
+      const { kind, bounds } = item, place = { ...itemStyle, width: bounds.w, height: bounds.h, transform: `translate3d(${bounds.x}px,${bounds.y}px,0) rotate(${item.rotation || 0}rad)` }
+      // The frame itself is with the other lines; this is the rest of the picture.
+      if (kind === 'crop') return h('div', { key: `crop:${item.id || i}`, 'data-overlay-kind': kind, 'data-overlay-id': item.id, style: place }, h(CropSource, { image: item.image, reduceMotion: still }))
+      const stroke = 'var(--spacing-overlay-brush-stroke)', thin = 1 / view.z
+      return h('div', { key: `${kind}:${item.id || i}`, 'data-overlay-kind': kind, 'data-overlay-id': item.id, style: { ...place, backgroundColor: 'var(--color-overlay-brush-fill)' } },
         ['top', 'bottom', 'left', 'right'].map(edge => {
           const horizontal = edge === 'top' || edge === 'bottom'
           return h('div', { key: edge, 'data-overlay-stroke': edge, style: { ...itemStyle,
             left: edge === 'right' ? '100%' : 'var(--spacing-none)', top: edge === 'bottom' ? '100%' : 'var(--spacing-none)',
-            width: horizontal ? '100%' : stroke, height: horizontal ? stroke : '100%',
-            backgroundColor: brush ? 'var(--color-overlay-brush-stroke)' : 'var(--color-overlay-selection)',
+            width: horizontal ? '100%' : stroke, height: horizontal ? stroke : '100%', backgroundColor: 'var(--color-overlay-brush-stroke)',
             transform: horizontal ? `scaleY(${thin}) translateY(-50%)` : `scaleX(${thin}) translateX(-50%)` } })
-        }),
-        (item.handles || []).filter(handle => handle.kind === 'resize' && handle.corner).map(handle => h('div', { key: `handle:${handle.id}`, 'data-selection-handle': handle.id, style: {
-          ...itemStyle, width: 'var(--spacing-overlay-handle-size)', height: 'var(--spacing-overlay-handle-size)',
-          boxSizing: 'border-box', border: 'var(--spacing-overlay-handle-stroke) solid var(--color-overlay-selection)', backgroundColor: 'var(--color-overlay-handle-fill)',
-          transform: `translate3d(${handle.x}px,${handle.y}px,0) scale(${1 / view.z}) translate(-50%,-50%)` } })))
+        }))
     }))
 }

@@ -28,7 +28,7 @@ globalThis.Path2D = class {
 }
 const tokens = { '--color-overlay-selection': ' blue ', '--spacing-overlay-outline-stroke': '1.5px', '--spacing-overlay-outline-dash': '4px', '--spacing-overlay-outline-period': '8px', '--spacing-overlay-hint-stroke': '2.5px',
   ...Object.fromEntries(['handle-fill', 'point-fill', 'halo', 'anchor'].map(name => [`--color-overlay-${name}`, name])),
-  ...Object.fromEntries(Object.entries({ 'corner-size': 8, 'point-radius': 4, 'point-radius-small': 3, 'halo-radius': 12, 'halo-radius-small': 8, 'halo-radius-touch': 20, 'touch-rotate-offset': 15.75, 'touch-rotate-radius': 4.5, 'touch-bar-width': 4, 'touch-bar-length': 18, 'anchor-stroke': 2, 'anchor-inset': 4, 'anchor-cross': 3, 'anchor-ring': 4 }).map(([name, value]) => [`--spacing-overlay-${name}`, `${value}px`])) }
+  ...Object.fromEntries(Object.entries({ 'corner-size': 8, 'point-radius': 4, 'point-radius-small': 3, 'halo-radius': 12, 'halo-radius-small': 8, 'halo-radius-touch': 20, 'crop-width': 2.667, 'crop-arm': 8, 'crop-bar': 16, 'touch-rotate-offset': 15.75, 'touch-rotate-radius': 4.5, 'touch-bar-width': 4, 'touch-bar-length': 18, 'anchor-stroke': 2, 'anchor-inset': 4, 'anchor-cross': 3, 'anchor-ring': 4 }).map(([name, value]) => [`--spacing-overlay-${name}`, `${value}px`])) }
 function fake(values = tokens) {
   const calls = [], context = { setTransform: (...t) => { context.transform = t }, clearRect: (...r) => calls.push(['clear', ...r]), stroke: path => calls.push(['stroke', path, context.transform, context.lineWidth, context.dash || [], context.lineDashOffset, context.from && [...context.from, ...context.to], context.strokeStyle]),
     fillRect: (...r) => calls.push(['fill', ...r, context.transform, context.fillStyle]), setLineDash: dash => { context.dash = dash }, beginPath() {}, moveTo: (x, y) => { context.from = [x, y] }, lineTo: (x, y) => { context.to = [x, y] }, arc: (...a) => { context.round = a }, roundRect: (...a) => { context.round = a }, fill: () => calls.push(['disc', context.round, context.transform, context.fillStyle]) }
@@ -164,12 +164,12 @@ test('线条也有轮廓；对方动了，箭头自己的记录没变也重算�
   } finally { for (const stop of stops) stop() }
 })
 
-test('选择框不再画在页面元素上；轮廓不占页面元素；裁剪框三像素缩一半，框选一像素', () => {
+test('选择框、裁剪框不画在页面元素上，只有裁剪时的原图在；轮廓不占页面元素；框选一像素', () => {
   const bounds = { x: 0, y: 0, w: 60, h: 40 }, show = (...items) => renderToStaticMarkup(h(CanvasOverlays, { camera: atom('camera', at(0, 0, 2)), overlays: atom('items', checkedOverlays(items)) }))
   assert.doesNotMatch(show({ kind: 'selection', bounds }), /data-overlay-stroke/); assert.equal((show({ kind: 'outline', ids: ['shape:a'], groups: [{ ...bounds, rotation: 0 }] }).match(/<div/g) || []).length, 1)
-  const crop = show({ kind: 'crop', bounds, image: { src: 'data:image/png;base64,AA', x: 0, y: 0, w: 60, h: 40 } }), marquee = show({ kind: 'marquee', bounds })
-  assert.match(crop, /data-overlay-stroke="top" style="[^"]*height:calc\(var\(--spacing-overlay-outline-stroke\) \* 2\);[^"]*transform:scaleY\(0\.25\)/); assert.match(crop, /data-overlay-stroke="left" style="[^"]*transform:scaleX\(0\.25\)/)
-  assert.match(marquee, /data-overlay-stroke="top" style="[^"]*height:var\(--spacing-overlay-brush-stroke\);[^"]*transform:scaleY\(0\.5\)/)
+  const crop = show({ kind: 'crop', id: 'shape:a', bounds: { ...bounds, x: 5, y: 6 }, rotation: .5, handles: [{ id: 'top_left', kind: 'resize', corner: true, x: 0, y: 0 }], image: { src: 'data:image/png;base64,AA', x: 0, y: 0, w: 60, h: 40 } }), marquee = show({ kind: 'marquee', bounds })
+  assert.match(crop, /<div data-overlay-kind="crop" data-overlay-id="shape:a" style="[^"]*width:60px;height:40px;transform:translate3d\(5px,6px,0\) rotate\(0\.5rad\)"><img [^>]*width="60" height="40"[^>]*\/><\/div>/); assert.doesNotMatch(crop, /data-overlay-stroke|background-color/)
+  assert.match(marquee, /data-overlay-stroke="top" style="[^"]*height:var\(--spacing-overlay-brush-stroke\);[^"]*background-color:var\(--color-overlay-brush-stroke\);transform:scaleY\(0\.5\)/); assert.match(marquee, /data-overlay-kind="marquee" style="[^"]*width:60px;height:40px;[^"]*background-color:var\(--color-overlay-brush-fill\)"/)
 })
 
 test('只有自己、父级或走线变了的对象才重算；取消选择的不留着', () => {

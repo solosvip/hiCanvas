@@ -26,8 +26,10 @@ import { createAnchorLines } from './anchor-painter.js'
 const canvasStyle = Object.freeze({ position: 'absolute', left: 'var(--spacing-none)', top: 'var(--spacing-none)', pointerEvents: 'none', visibility: 'hidden' })
 const empty = Object.freeze([])
 const outlineOf = items => items.find(item => item.kind === 'outline')
-const boxOf = items => items.find(item => item.kind === 'selection' && item.edges !== false)
-const handlesOf = items => items.find(item => item.kind === 'selection' && item.handles?.length) || null
+const boxed = item => item.kind === 'selection' || item.kind === 'crop'
+const boxOf = items => items.find(item => boxed(item) && item.edges !== false)
+// Not the picture of a crop: what changed is told by comparing the text of this.
+const handlesOf = items => { const { kind, bounds, rotation, handles } = items.find(item => boxed(item) && item.handles?.length) || {}; return handles ? { kind, bounds, rotation, handles } : null }
 const pointsOf = items => items.find(item => ['connection', 'note'].includes(item.kind)) || null
 const hintsOf = items => items.find(item => item.kind === 'hints') || null
 

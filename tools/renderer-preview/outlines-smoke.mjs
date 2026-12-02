@@ -77,10 +77,9 @@ export async function outlinesSmoke(target, output) {
     await reset(); await click(129, 290); await press('Enter'); for (const end = Date.now() + 3000; !(await state()).textEditing; await delay(20)) check(Date.now() < end, '没有编辑箭头文字')
     await move(...BOARD); const label = await ink(); check(label > 150 && label < 320, `编辑箭头只画文字框，墨量 ${label}`); near(await alphas([[125, 292]]), [0], '编辑箭头时没有箭身', 0); await press('Escape'); await delay(80)
 
-    // Cropping has its own frame, as thin as the others, and nothing else.
+    // Cropping has its own frame (crop-smoke.mjs), its lines as thin as the others.
     await reset(); await click(700, 360); await press('Enter'); for (const end = Date.now() + 3000; !(await state()).croppingId; await delay(20)) check(Date.now() < end, '没有进入裁剪')
-    await move(...BOARD); near([await ink()], [0], '裁剪时没有轮廓', 0); await shot('outlines-crop')
-    equal(await evaluate("[...document.querySelectorAll('[data-overlay-kind=crop] [data-overlay-stroke]')].map(e=>{const r=e.getBoundingClientRect();return Math.min(r.width,r.height)})"), [1.5, 1.5, 1.5, 1.5], '裁剪框线宽'); await press('Escape'); await delay(50)
+    await move(...BOARD); await box([620, 300, 160, 120], LINE, '裁剪框', { at: .25 }); await shot('outlines-crop'); await press('Escape'); await delay(50)
 
     // A turned object, and lines between pixels.
     await reset(); await move(905, 230); equal((await state()).hoveredId, 'shape:tilt', '转过的对象'); near([await ink(700, 100, 1120, 400)], [2 * (160 + 100) * 1.5], '转过的轮廓', 4)

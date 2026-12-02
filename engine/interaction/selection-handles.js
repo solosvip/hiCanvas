@@ -42,9 +42,18 @@ export function fitSelection({ bounds: { w, h }, rotation = 0, handles }, zoom, 
     bars: touch === 'text' && h * zoom >= barMinimum,
   }
 }
+// Cropping (N01, N02, N05, N06): a corner and the middle of every side, but under 40 px
+// either way only the top left and the bottom right corner. A finger has the rotate
+// handle of a selected picture.
+const cropMinimum = 40
+export function fitCrop(overlay, zoom, touch) {
+  const { w, h } = overlay.bounds, small = Math.min(w, h) * zoom < cropMinimum - 1e-6
+  return { corners: small ? 2 : 4, rotate: fitSelection(overlay, zoom, touch && 'image').rotate, edges: small ? 'hidden' : 'drawn' }
+}
 const drawnCorners = { 1: ['top_left'], 2: ['top_left', 'bottom_right'] }
-export function fittedHandles({ bounds: { w, h }, handles }, { corners, rotate, bars }) {
+export function fittedHandles({ bounds: { w, h }, handles }, { corners, rotate, bars, edges }) {
   const fitted = handles.map(handle => handle.corner && drawnCorners[corners] && !drawnCorners[corners].includes(handle.id) ? { ...handle, hidden: true }
+    : edges && handle.kind === 'resize' && !handle.corner ? { ...handle, edge: true, ...(edges === 'hidden' && { hidden: true }) }
     : bars && ['left', 'right'].includes(handle.id) ? { ...handle, bar: true } : handle)
   const [x, y, directionX, directionY] = { top: [w / 2, 0, 0, -1], bottom: [w / 2, h, 0, 1], left: [0, h / 2, -1, 0] }[rotate] || []
   if (rotate) fitted.push({ id: 'touch', kind: 'rotate', touch: true, x, y, directionX, directionY })
@@ -59,16 +68,25 @@ export function checkedHandleMetrics(value) {
 }
 
 // A finger takes the nearest of what it is drawn. Inside the box a corner reaches
-// a quarter across, so that the middle of a small object still moves it.
+// a quarter across, so that the middle of a small object still moves it. While
+// cropping it takes a side as well, all along, unless a corner is there; against the
+// rotate handle in front of it, it is how far out the finger is that counts.
 function touchedHandle({ bounds: { w, h }, handles }, local, zoom, { cornerHit, touchHit, touchRotationOffset }) {
-  let found = null, nearest = Infinity
+  let found = null, nearest = Infinity, out = Infinity
   const inward = size => Math.min(touchHit, Math.max(cornerHit, size * zoom / 4))
   for (const handle of handles) {
     const { corner, bar, touch } = handle
     if (!corner && !bar && !touch) continue
     const x = (local.x - handle.x) * zoom - (touch ? handle.directionX * touchRotationOffset : 0), y = (local.y - handle.y) * zoom - (touch ? handle.directionY * touchRotationOffset : 0)
     const inX = touch ? touchHit : (handle.x === 0 ? x : -x) > 0 ? inward(w) : touchHit, inY = corner && (handle.y === 0 ? y : -y) > 0 ? inward(h) : touchHit
-    if (Math.abs(x) <= inX && Math.abs(y) <= inY && Math.hypot(x, y) < nearest) { found = handle; nearest = Math.hypot(x, y) }
+    if (Math.abs(x) <= inX && Math.abs(y) <= inY && Math.hypot(x, y) < nearest) { found = handle; nearest = Math.hypot(x, y); out = Math.abs(handle.directionX ? x : y) }
+  }
+  if (found?.corner) return found
+  for (const handle of handles) {
+    if (!handle.edge) continue
+    const across = ['top', 'bottom'].includes(handle.id), along = across ? local.x : local.y, off = (across ? local.y - handle.y : local.x - handle.x) * zoom
+    const inside = (across ? handle.y : handle.x) === 0 ? off > 0 : off < 0, gap = Math.abs(off)
+    if (along >= 0 && along <= (across ? w : h) && gap <= (inside ? inward(across ? h : w) : touchHit) && gap < out) { found = handle; out = gap }
   }
   return found
 }
