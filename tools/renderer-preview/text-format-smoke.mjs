@@ -58,7 +58,10 @@ export async function textFormatSmoke(target, output, { opened }) {
   }
   const shape = (shapeType, richText, rest = {}) => ({ type: 'create_shape', id: 'shape:it', shapeType, x: 400, y: 400, ...rest, props: { richText, font: 'sans', ...rest.props } })
   async function edit(x, y) {
-    await click(x, y); await click(x, y); await until(value => value.textEditing, '进入编辑'); await flush()
+    // Both clicks sent at once: each event has the time it was sent, so they are a double
+    // click however long a busy machine then takes over them (#321).
+    for (const type of ['mouseDown', 'mouseUp', 'mouseDown', 'mouseUp']) contents.sendInputEvent({ type, x: Math.round(x), y: Math.round(y), button: 'left', clickCount: 1, modifiers: [] })
+    await until(value => value.textEditing, '进入编辑'); await flush()
   }
   const open = async (richText, rest) => { await load(shape('text', richText, rest)); const at = rest || {}; await edit((at.x ?? 400) + 14, (at.y ?? 400) + 15) }
   const layoutsMatch = async label => {
