@@ -131,7 +131,7 @@ const suites = [
   ], { prepare: context => prepareVideoProbe(context.window) }),
   suite('snappingOnly', 'snapping', 'gallery=snapping&snapping=1&edgeScrolling=0', [sample('snapping', snappingSmoke)]),
   suite('notesOnly', 'note-editing', 'gallery=note-editing&edgeScrolling=0', [sample('notes', noteSmoke)]),
-  suite('connectionsOnly', 'connection-editing', 'gallery=connection-editing&edgeScrolling=0', [sample('connections', connectionSmoke), sample('targets', targetsSmoke), sample('places', placesSmoke), sample('elbow', elbowSmoke)]),
+  suite('connectionsOnly', 'connection-editing', 'gallery=connection-editing&edgeScrolling=0', [sample('connections', connectionSmoke), sample('targets', targetsSmoke), sample('places', placesSmoke), sample('elbow', elbowSmoke)], { shares: true }),
   suite('textEditingOnly', 'text-editing', 'gallery=text-editing&edgeScrolling=0', [sample('textEditing', textEditingSmoke), sample('richText', richTextSmoke)]),
   suite('textFormatOnly', 'text-format', 'gallery=text-format&edgeScrolling=0', [sample('textFormat', textFormatSmoke, context => [context.prepared])], { prepare: context => prepareTextFormatProbe(context.window) }),
   suite('typingOnly', 'typing', 'gallery=text-format&edgeScrolling=0', [sample('reclick', reclickSmoke), sample('typingPress', typingPressSmoke)]),

@@ -1,6 +1,7 @@
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
+import { resizeWindow } from './resize-window.mjs'
 
 const check = (value, message) => { if (!value) throw new Error(message) }
 const canonical = value => Array.isArray(value) ? value.map(canonical) : value && typeof value === 'object' ? Object.fromEntries(Object.keys(value).sort().map(key => [key, canonical(value[key])])) : value
@@ -60,10 +61,10 @@ export async function bookmarkMetadataSmoke(window, output) {
   await record('refresh-undo-redo')
 
   await action('open'); await until(s => !!s.bookmarkEditing, '改网址对话框')
-  window.setContentSize(520, 780); await flush()
+  await resizeWindow(window, 520, 780); await flush()
   check(await evaluate('(()=>{const r=document.querySelector("dialog[open]").getBoundingClientRect();return r.x>=0&&r.right<=innerWidth&&r.y>=0&&r.bottom<=innerHeight})()'), '窄窗改网址对话框越界')
   await writeFile(join(output, 'bookmark-url-narrow.png'), (await wc.capturePage()).toPNG())
-  window.setContentSize(1280, 800); await flush(); await record('narrow-dialog')
+  await resizeWindow(window, 1280, 800); await flush(); await record('narrow-dialog')
   await evaluate(`(()=>{const input=document.querySelector('[data-bookmark-action=url]');window.__bookmarkIme=[];input.addEventListener('keydown',event=>window.__bookmarkIme.push({key:event.key,composing:event.isComposing}));input.focus();input.setSelectionRange(input.value.length,input.value.length)})();void 0`)
   // The clipboard guard owns this connection across navigations. Reuse it;
   // attaching twice throws, and detaching it would remove the guard's owner.

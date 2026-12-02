@@ -11,7 +11,8 @@ export async function focusSmoke(target, output) {
   let assertions = 0, failure = null
   const check = (value, label) => { assertions++; if (!value) throw new Error(label) }
   const evaluate = code => wc.executeJavaScript(code)
-  const state = () => evaluate('window.__HICANVAS_RENDERER_PREVIEW__.getState()')
+  // Right after a load the page may not have set up the preview yet: wait, do not throw.
+  const state = () => evaluate('window.__HICANVAS_RENDERER_PREVIEW__?.getState()')
   const flush = () => evaluate('new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))')
   const until = async (predicate, label) => {
     const end = Date.now() + 15000
@@ -23,7 +24,7 @@ export async function focusSmoke(target, output) {
   wc.setWindowOpenHandler(({ url }) => { navigation.push(url); return { action: 'deny' } })
   async function load(query = 'gallery=focus-keys') {
     const url = new URL(wc.getURL()); url.search = `?${query}&edgeScrolling=0&reduceMotion=1`
-    await target.loadURL(url.href); await until(s => s.ready, 'ready')
+    await target.loadURL(url.href); await until(s => s?.ready, 'ready')
     await evaluate(`document.querySelector('#canvas').focus();window.__focusEvents=[];window.__focusLast=null;
       for(const type of ['keydown','keyup','click','input','change']) document.addEventListener(type,e=>{
         if(type==='keydown')window.__focusLast=e;

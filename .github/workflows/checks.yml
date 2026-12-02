@@ -1,5 +1,8 @@
 name: hiCanvas checks
 
+# The whole check, split over machines that run at once (#316): rules and build on one,
+# the tests in two shares, the native checks in ten. Pushes to main run the first two:
+# the pull request already ran everything on the merged result.
 on:
   push:
     branches: [main]
@@ -14,8 +17,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  repository-checks:
-    name: 基础检查
+  rules:
+    name: 规则与构建
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -27,6 +30,59 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci --ignore-scripts --no-audit --no-fund
-      - run: npm run check -- --base "$HICANVAS_CHECK_BASE"
+      - run: npm run check:rules -- --base "$HICANVAS_CHECK_BASE"
         env:
           HICANVAS_CHECK_BASE: ${{ github.event.pull_request.base.sha || github.event.before || github.sha }}
+
+  tests:
+    name: 单元测试 ${{ matrix.part }}/2
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: node tools/run-test-shard.mjs ${{ matrix.part }}/2
+
+  native:
+    name: 真机检查 ${{ matrix.part }}/10
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - uses: actions/cache@v6
+        id: electron
+        with:
+          path: |
+            node_modules/electron/dist
+            node_modules/electron/path.txt
+          key: electron-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('node_modules/electron/package.json') }}
+      - if: steps.electron.outputs.cache-hit != 'true'
+        run: node node_modules/electron/install.js
+      # Chromium's sandbox stays on: the checks verify sandboxed pages.
+      - run: sudo chown root:root node_modules/electron/dist/chrome-sandbox && sudo chmod 4755 node_modules/electron/dist/chrome-sandbox
+      - run: xvfb-run -a --server-args="-screen 0 1920x1080x24" node tools/run-native-checks.mjs --where cloud --shard ${{ matrix.part }}/10
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: native-${{ matrix.part }}
+          path: .scratch
+          include-hidden-files: true
+          retention-days: 5

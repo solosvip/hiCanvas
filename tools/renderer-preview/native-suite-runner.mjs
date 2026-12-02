@@ -1,5 +1,6 @@
 import { writeFile } from 'node:fs/promises'
 import { setTimeout as delay } from 'node:timers/promises'
+import { nativePart } from './native-part.mjs'
 
 async function waitUntilReady(contents) {
   const end = Date.now() + 30000
@@ -29,7 +30,11 @@ export async function runNativeSuite(suite, context) {
   const { window } = execution
   await window.loadURL(`${manifest.url}/?${suite.query}`)
   await waitUntilReady(window.webContents)
-  for (const fields of suite.samples) {
+  // A suite marked shares runs every n-th of its samples on each machine (#316); each
+  // of those opens its own board.
+  const share = suite.shares ? nativePart() : null
+  for (const [index, fields] of suite.samples.entries()) {
+    if (share && !share.mine(index)) continue
     const sample = {}
     for (const [key, run] of Object.entries(fields)) sample[key] = await run(execution)
     // Push each completed sample now. Never lose an earlier successful stage

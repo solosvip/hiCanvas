@@ -8,7 +8,8 @@ export async function snappingSmoke(target, output) {
   const contents = target.webContents,
     samples = [];
   const evaluate = code => contents.executeJavaScript(code);
-  const state = () => evaluate('window.__HICANVAS_RENDERER_PREVIEW__.getState()');
+  // Right after a load the page may not have set up the preview yet: wait, do not throw.
+  const state = () => evaluate('window.__HICANVAS_RENDERER_PREVIEW__?.getState()');
   const check = (ok, message) => {
     if (!ok) throw new Error(message);
   };
@@ -16,7 +17,7 @@ export async function snappingSmoke(target, output) {
     const end = Date.now() + 10000;
     while (Date.now() < end) {
       const s = await state();
-      if (s.error || s.lastError) throw new Error(JSON.stringify(s.error || s.lastError));
+      if (s?.error || s?.lastError) throw new Error(JSON.stringify(s.error || s.lastError));
       if (predicate(s)) return s;
       await delay(20);
     }
@@ -58,7 +59,7 @@ export async function snappingSmoke(target, output) {
     const url = new URL(contents.getURL());
     url.search = `?gallery=snapping&snapCase=${mode}&snapping=${Number(enabled)}&grid=${Number(grid)}&edgeScrolling=0`;
     await target.loadURL(url.href);
-    await until(s => s.ready, '就绪');
+    await until(s => s?.ready, '就绪');
     await evaluate(`window.__HICANVAS_RENDERER_PREVIEW__.resetCamera({x:0,y:0,z:${zoom}});document.querySelector('#canvas').focus();void 0`);
     await delay(60);
     check((await state()).snappingPreferences.enabled === enabled, '吸附偏好没有传到会话');

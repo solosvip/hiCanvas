@@ -4,6 +4,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { externalSamples } from './external-samples.js'
 import { embedsInteractionSmoke } from './embeds-interaction-smoke.mjs'
 import { bookmarkMetadataSmoke } from './bookmark-metadata-smoke.mjs'
+import { resizeWindow } from './resize-window.mjs'
 
 const check = (condition, message) => { if (!condition) throw new Error(message) }
 export async function prepareEmbedsProbe(window) {
@@ -90,9 +91,9 @@ export async function embedsSmoke(window, output, { createWindow, runGist } = {}
   await until(s => s.embedEditing && !s.embedEditing.serviceId, '打开列表')
   check(await evaluate('document.querySelectorAll("[data-embed-action^=service-]").length===18 && !document.querySelector("[data-embed-action=service-G16]").disabled'), '服务列表或Gist状态错误')
   await capture('services-wide')
-  window.setContentSize(520, 780); await flush(); await capture('services-narrow')
+  await resizeWindow(window, 520, 780); await flush(); await capture('services-narrow')
   check(await evaluate('(()=>{const d=document.querySelector("dialog[open]"),r=d.getBoundingClientRect();return r.x>=0&&r.right<=innerWidth&&r.y>=0&&r.bottom<=innerHeight})()'), '窄窗对话框越界')
-  window.setContentSize(1280, 800); await flush()
+  await resizeWindow(window, 1280, 800); await flush()
   await click('[data-embed-action=service-G06]'); await until(s => s.embedEditing?.serviceId === 'G06', '选择Figma')
   await click('[data-embed-action=back]'); await until(s => s.embedEditing && !s.embedEditing.serviceId, '返回列表')
   await click('[data-embed-action=cancel]'); await until(s => !s.embedEditing, '取消')
