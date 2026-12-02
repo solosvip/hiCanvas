@@ -1,4 +1,5 @@
 import { app, BrowserWindow, nativeImage, clipboard } from 'electron'
+import { installCaptureRetry } from './capture-retry.mjs'
 import { selectNativeSuite } from './native-suites.mjs'
 import { runNativeSuite } from './native-suite-runner.mjs'
 import { allowGistFixtureRequest } from './gist-fixtures.mjs'
@@ -36,6 +37,7 @@ import { prepareNodeTextLayout } from '../../server/text-layout.mjs'
 import { measureText, layoutText } from '../../renderer/geometry.js'
 import { textLayoutCorpus } from './text-layout-corpus.js'
 import { editingGalleries, elementCounts, galleryCounts, strokeGalleries } from './smoke-sections.mjs'
+installCaptureRetry(app)
 prepareNodeTextLayout()
 const nodeTextCorpus = textLayoutCorpus(measureText, layoutText)
 

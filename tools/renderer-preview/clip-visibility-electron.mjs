@@ -1,4 +1,5 @@
 import { app, BrowserWindow, clipboard } from 'electron'
+import { installCaptureRetry } from './capture-retry.mjs'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { readFile, writeFile } from 'node:fs/promises'
@@ -7,6 +8,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { checkClipPixels } from './clip-pixel-guard.mjs'
 import { prepareEmbedsProbe } from './embeds-smoke.mjs'
 import { parseClipZoom, measureClipRestoration, readClipRestorationState } from './clip-restoration.mjs'
+installCaptureRetry(app)
 
 const manifest = JSON.parse(await readFile(process.argv.at(-1), 'utf8')), origin = new URL(manifest.url).origin
 const camera = { x: 20, y: 25, z: parseClipZoom(['--zoom', String(manifest.camera?.z ?? 1)]) }
