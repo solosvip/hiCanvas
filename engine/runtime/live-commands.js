@@ -5,6 +5,7 @@ import { commandHandlers } from '../commands/index.js'
 import { validateRelationships } from '../relationships.js'
 import { netChanges } from './changes.js'
 import { reconcileGroups, previousRecords } from '../group-consistency.js'
+import { reconcileArrows } from '../arrow-layers.js'
 
 /**
  * Store.atomic 只负责批处理；这里在同一批次内明确倒放失败帧。
@@ -14,11 +15,15 @@ import { reconcileGroups, previousRecords } from '../group-consistency.js'
 export function executeLiveCommands(store, pageId, commands) {
   if (!Array.isArray(commands) || !commands.length || commands.length > MAX_TRANSACTION_COMMANDS) throw new CanvasEditError(`每批需要 1 至 ${MAX_TRANSACTION_COMMANDS} 个操作。`)
   const input = structuredClone(commands)
+  const bound = new Map()
   const commandStore = new Proxy(store, {
     get(target, key) {
       if (key === 'put') return records => { for (const record of records) target.put([record]) }
       const value = Reflect.get(target, key, target)
-      return typeof value === 'function' ? value.bind(target) : value
+      if (typeof value !== 'function') return value
+      // Bound once: what runs over many records reads through here each time.
+      if (!bound.has(key)) bound.set(key, value.bind(target))
+      return bound.get(key)
     },
   })
   const results = []
@@ -32,7 +37,11 @@ export function executeLiveCommands(store, pageId, commands) {
         if (!handler) throw new CanvasEditError('未知的画板操作。')
         results.push(handler(commandStore, command) ?? null)
       }
+      // As the host finalizes a commit: a bound arrow is shown in its layer at once (#295).
+      reconcileArrows(commandStore, journal)
+      const grouped = journal.length
       reconcileGroups(commandStore, journal.flatMap(previousRecords))
+      reconcileArrows(commandStore, journal.slice(grouped))
       validateRelationships(store, pageId)
     } catch (error) {
       stop()

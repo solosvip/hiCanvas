@@ -151,8 +151,11 @@ test('组合内容经编解码粘贴保留新父子及内部绑定，外部端�
     shape('frame', { shapeType: 'frame', x: 100, y: 100, rotation: .4 }),
     shape('a', { parentId: 'shape:frame', x: 30, y: 40 }),
     shape('arrow', { shapeType: 'arrow', parentId: 'shape:frame', x: 230, y: 100 }),
-    shape('outside', { x: 700, y: 300 }), bind('internal', 'start', 'shape:a'), bind('external', 'end', 'shape:outside'),
+    shape('outside', { x: 700, y: 300 }), bind('internal', 'start', 'shape:a'),
   ])
+  // A board from before #295: the arrow in the frame is still bound to something
+  // outside it (an edit binding it now would take it out to the page).
+  source.store['binding:external'] = bind('external', 'end', 'shape:outside').record
   const before = structuredClone(source), content = decodeClipboardContent(encodeClipboardContent(createClipboardContent(source, ['shape:frame', 'shape:a'])))
   const target = createCanvasSnapshot(), result = executeCanvasCommands(target, [{ type: 'paste_content', content }]), map = result.results[0].idMap
   assert.deepEqual(result.results[0].rootIds, [map['shape:frame']])

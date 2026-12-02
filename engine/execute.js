@@ -5,6 +5,7 @@ import { commandHandlers } from './commands/index.js'
 import { validateRelationships } from './relationships.js'
 import { reconcileGroups, previousRecords } from './group-consistency.js'
 import { reconcileSlides } from './slides-consistency.js'
+import { reconcileArrows } from './arrow-layers.js'
 
 // MCP 在自己的工具参数中限制 500 条；HTTP 请求另有 50 MB 上限，编辑器的大手势允许一次提交。
 export const MAX_TRANSACTION_COMMANDS = 20000
@@ -48,8 +49,14 @@ export function executeCanvasTransaction(snapshot, commands, { finalize = false 
         }
       }
       // 倒放历史恢复当时的原值，不再次执行组的编辑规则。
+      // Arrows first: one that leaves a group may leave it with one child. A group
+      // undone then may have moved what an arrow is bound to, so arrows once more,
+      // for what undoing groups changed.
       if (finalize) {
+        reconcileArrows(store, journal)
+        const grouped = journal.length
         reconcileGroups(store, journal.flatMap(previousRecords))
+        reconcileArrows(store, journal.slice(grouped))
         reconcileSlides(store, journal, implicitParents)
       }
       validateRelationships(store, loaded.pageId)

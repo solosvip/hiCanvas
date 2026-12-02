@@ -83,7 +83,7 @@ const unrelated = [
   ['external', '远处对象被改', move('far', 5000)], ['arrow', '远处对象被改', move('far', 5000)], ['deck', '幻灯片外对象被改', move('far', 5000)],
 ]
 const related = [
-  ['root', '源项移动', move('a', 10)], ['root', '源项被锁', [{ type: 'toggle_lock', ids: ['shape:b'] }]], ['root', '源项被删', [{ type: 'delete', ids: ['shape:b'] }]], ['root', '源项新增绑定', [make('line', 'arrow', { x: 3000 }), bind('late', 'line', 'a')]],
+  ['root', '源项移动', move('a', 10)], ['root', '源项被锁', [{ type: 'toggle_lock', ids: ['shape:b'] }]], ['root', '源项被删', [{ type: 'delete', ids: ['shape:b'] }]], ['root', '源项新增绑定', [make('line', 'arrow', { x: 3000 }), bind('late', 'line', 'b')]],
   ['frame', '父框移动', move('frame', 200)], ['frame', '父框被锁', [{ type: 'toggle_lock', ids: ['shape:frame'] }]],
   ['wholeFrame', '选中框内的孩子被改', move('in', 40)], ['wholeFrame', '选中框内新增孩子', [geo('new', 60, 60, inside('frame'))]],
   ['group', '父组移动', move('group', 30)],

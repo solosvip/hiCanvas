@@ -38,8 +38,11 @@ test('嵌套框及子孙只复制一次，内部绑定指向副本，外部绑�
     shape('image', { shapeType: 'image', parentId: 'shape:inner', x: 50, props: { assetId: asset.id } }),
     shape('arrow', { shapeType: 'arrow', parentId: 'shape:outer', props: { start: { x: 10, y: 20 }, end: { x: 80, y: 90 } } }),
     shape('outside'), shape('incoming', { shapeType: 'arrow' }),
-    binding('internal', 'arrow', 'image'), binding('outgoing', 'arrow', 'outside', 'start'), binding('incoming', 'incoming', 'image')
+    binding('internal', 'arrow', 'image'), binding('incoming', 'incoming', 'image')
   ])
+  // A board from before #295: an arrow in a frame still bound to something outside
+  // it (an edit binding it now would take it out to the page).
+  snapshot.store['binding:outgoing'] = binding('outgoing', 'arrow', 'outside', 'start').record
   const result = executeCanvasCommands(snapshot, [{ type: 'duplicate_shapes', ids: ['shape:inner', 'shape:outer', 'shape:outer', 'shape:image'], offset: { x: 60, y: 70 } }])
   const map = result.results[0].idMap, records = result.snapshot.store
   assert.deepEqual(Object.keys(map).sort(), ['shape:outer', 'shape:inner', 'shape:image', 'shape:arrow', 'binding:internal'].sort())

@@ -109,12 +109,17 @@ test('#236审定：单独成组的已有图片保留，混在组里的图片一�
 test('#236：组的范围按后代合并，和几何入口一致；旋转、嵌套、绑定箭头都算在内', () => {
   // A nested rotated group and an arrow bound across groups: the plan's reused
   // indices must give the same 128 edge as the public geometry entry.
-  const build = x => snapshot([
-    rect('end', x + 400, 230), shape('outer', 'group', { x: 100, y: 100, rotation: .35 }), rect('a', 0, 0, { parentId: 'shape:outer' }),
-    shape('inner', 'group', { parentId: 'shape:outer', x: 60, y: 120, rotation: .2 }), rect('b', 0, 0, { parentId: 'shape:inner' }), rect('c', 220, 10, { parentId: 'shape:inner' }),
-    rect('far', x, 100), shape('arrow', 'arrow', { x: 0, y: 900, props: { start: { x: 0, y: 0 }, end: { x: 10, y: 10 } } }),
-    { type: 'put', record: { id: 'binding:arrow', typeName: 'binding', type: 'arrow', fromId: 'shape:arrow', toId: 'shape:end', props: { terminal: 'end', normalizedAnchor: { x: .5, y: .5 }, isExact: false, isPrecise: true, snap: 'none' }, meta: {} } },
-  ])
+  // The binding is as a board from before #295 has it: an edit binding the arrow now
+  // would put it just above 'end', away from 'far'.
+  const build = x => {
+    const built = snapshot([
+      rect('end', x + 400, 230), shape('outer', 'group', { x: 100, y: 100, rotation: .35 }), rect('a', 0, 0, { parentId: 'shape:outer' }),
+      shape('inner', 'group', { parentId: 'shape:outer', x: 60, y: 120, rotation: .2 }), rect('b', 0, 0, { parentId: 'shape:inner' }), rect('c', 220, 10, { parentId: 'shape:inner' }),
+      rect('far', x, 100), shape('arrow', 'arrow', { x: 0, y: 900, props: { start: { x: 0, y: 0 }, end: { x: 10, y: 10 } } }),
+    ])
+    built.store['binding:arrow'] = { id: 'binding:arrow', typeName: 'binding', type: 'arrow', fromId: 'shape:arrow', toId: 'shape:end', props: { terminal: 'end', normalizedAnchor: { x: .5, y: .5 }, isExact: false, isPrecise: true, snap: 'none' }, meta: {} }
+    return built
+  }
   const bounds = getShapePageBounds(build(5000), 'shape:outer'), edge = bounds.x + bounds.w
   assert.deepEqual(partsOf(build(edge + 127.9), ['outer', 'far']), [['outer', 'far']])
   assert.deepEqual(partsOf(build(edge + 128.5), ['outer', 'far']), [['outer'], ['far']])
