@@ -1,36 +1,38 @@
 #!/usr/bin/env node
-// Native checks: offscreen Electron driven with real input events, run one after another.
+// Native checks: offscreen Electron driven with real input events.
 // Those marked cloud run on GitHub's Linux machines, split over several with --shard 2/4
 // and balanced by the measured times in tools/native-check-times.json; the rest still
-// run on the Mac that does the work, until they pass on Linux (#316). While working,
-// --only runs the few a change touches. Each check's output and evidence stay under
+// run on the Mac that does the work, several at once balanced by tools/native-local-times.json,
+// until they move to GitHub's Mac machines (#316). While working, --only runs the few a
+// change touches. Each check's output and evidence stay under
 // .scratch/native-checks and its own .scratch folder; only the results are printed.
 import { spawn } from 'node:child_process'
 import { appendFileSync, createWriteStream, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { availableParallelism } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 
-// [id, check file in tools/renderer-preview, arguments, runs in the cloud]; renderer-smoke
+// [id, check file in tools/renderer-preview, arguments, which share of it]; renderer-smoke
 // is the browser regression. Not cloud yet: on Linux their text, pixels, Command key or
 // captures differ from the Mac they were read on (#316). clip-visibility is not here: it
 // compares with a copy from before its fix that is kept only locally, a one-time
 // red-green proof rather than a regression.
-const local = new Set(['text', 'text-format', 'typing', 'outlines', 'details', 'laser', 'renderer-smoke'])
+const local = new Set(['text', 'text-format', 'typing-1', 'typing-2', 'typing-3', 'outlines-1', 'outlines-2', 'outlines-3', 'details', 'laser', 'renderer-smoke-1', 'renderer-smoke-2', 'renderer-smoke-3'])
 export const nativeChecks = [
-  ['selection-semantics'], ['outlines'], ['details'], ['theme'], ['image', 'image', ['--port']],
-  ['text'], ['text-format', 'text', ['--format']], ['typing', 'text', ['--typing']],
+  ['selection-semantics'], ['outlines-1', 'outlines', [], '1/3'], ['outlines-2', 'outlines', [], '2/3'], ['outlines-3', 'outlines', [], '3/3'], ['details'], ['theme'], ['image', 'image', ['--port']],
+  ['text'], ['text-format', 'text', ['--format']], ['typing-1', 'text', ['--typing'], '1/3'], ['typing-2', 'text', ['--typing'], '2/3'], ['typing-3', 'text', ['--typing'], '3/3'],
   // The longest, in shares that can run on several machines at once.
   ['command-1', 'text', ['--command'], '1/3'], ['command-2', 'text', ['--command'], '2/3'], ['command-3', 'text', ['--command'], '3/3'],
   ['note'], ['minimap'], ['frame'], ['embeds'], ['bookmark-media'], ['shape-links'],
   ['connection-1', 'connection', [], '1/2'], ['connection-2', 'connection', [], '2/2'], ['eraser'],
   ['laser'], ['snapping'], ['draw'], ['video', 'video', ['--port']], ['copy-image'], ['print'], ['annotation'],
   ['slides'], ['actions'], ['focus'], ['clipboard'], ['control-clipboard'], ['record-conflicts'], ['resource-conflicts'],
-  ['renderer-smoke'],
+  ['renderer-smoke-1', 'renderer-smoke', [], '1/3'], ['renderer-smoke-2', 'renderer-smoke', [], '2/3'], ['renderer-smoke-3', 'renderer-smoke', [], '3/3'],
 ].map(([id, file = id, args = [], part]) => ({ id, file, args, part, cloud: !local.has(id) }))
 
-// One port for all of them: they run one at a time.
+// One port for all the checks of a lane: they run one after another in it.
 const ports = ['SELECTION', 'DETAILS', 'OUTLINES', 'THEME', 'BOOKMARK_MEDIA', 'ACTION', 'ANNOTATION', 'CLIPBOARD', 'CONNECTION', 'CLIP',
   'EMBED', 'COPY_IMAGE', 'DRAW', 'ERASER', 'EXPORT', 'FLATTEN', 'SHAPE_LINK', 'LASER', 'PRINT', 'FRAME', 'MINIMAP', 'SLIDES', 'FOCUS',
   'SNAPPING', 'NOTE', 'TEXT', 'CONTROL_CLIPBOARD', 'RECORD_CONFLICTS', 'RESOURCE_CONFLICTS']
@@ -54,6 +56,17 @@ export function shard(checks, times, index, count) {
   return checks.filter(check => loads[index - 1].ids.includes(check.id))
 }
 
+// On the Mac several run at once (#321), in lanes balanced the same way, each lane with a
+// port of its own counted up from --port and its own prebundled dependencies. As many lanes
+// as the machine has cores, less two for the system and the rest: 8 on an M1 Max, where
+// the whole lot then took 143 s and checks timed by frames still passed.
+export function lanes(checks, times, count) {
+  const used = Math.min(count, checks.length)
+  return Array.from({ length: used }, (_, i) => shard(checks, times, i + 1, used))
+}
+// Seconds each took: the cloud ones on GitHub's Linux machines, the rest on the Mac.
+const measured = () => ({ ...JSON.parse(readFileSync(join(root, 'tools/native-check-times.json'), 'utf8')), ...JSON.parse(readFileSync(join(root, 'tools/native-local-times.json'), 'utf8')) })
+
 function chosen() {
   const only = option('--only'), part = option('--shard'), where = option('--where')
   if (where && !['cloud', 'local'].includes(where)) throw new Error('--where 只能是 cloud 或 local。')
@@ -66,14 +79,12 @@ function chosen() {
   if (!part) return checks
   const [index, count] = part.split('/').map(Number)
   if (!(count >= 1 && index >= 1 && index <= count)) throw new Error('--shard 写成「第几份/共几份」，比如 2/4。')
-  // Seconds each took on one of GitHub's Linux machines, where the shards run.
-  const times = JSON.parse(readFileSync(join(root, 'tools/native-check-times.json'), 'utf8'))
-  return shard(checks, times, index, count)
+  return shard(checks, measured(), index, count)
 }
 
 // Its output goes to its own file: some checks print what cuts GitHub's log short.
 function run(check, env) {
-  const script = check.id === 'renderer-smoke' ? 'tools/renderer-smoke.mjs' : `tools/renderer-preview/${check.file}-check.mjs`
+  const script = check.file === 'renderer-smoke' ? 'tools/renderer-smoke.mjs' : `tools/renderer-preview/${check.file}-check.mjs`
   const args = check.args.flatMap(arg => arg === '--port' ? [arg, env.HICANVAS_NATIVE_PORT] : [arg])
   const started = performance.now()
   return new Promise(resolve => {
@@ -91,20 +102,24 @@ function run(check, env) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const checks = chosen()
   if (process.argv.includes('--list')) { console.log(checks.map(check => check.id).join(' ')); process.exit(0) }
-  const port = option('--port') || '43394'
+  const base = Number(option('--port') || 43400), count = Number(option('--lanes') || (option('--shard') ? 1 : Math.max(1, availableParallelism() - 2)))
+  if (!(Number.isInteger(count) && count >= 1)) throw new Error('--lanes 写成同时跑几路，比如 4。')
   const electron = process.env.HICANVAS_TEST_ELECTRON || join(root, 'node_modules/electron/dist', readFileSync(join(root, 'node_modules/electron/path.txt'), 'utf8').trim())
-  const env = { ...process.env, HICANVAS_TEST_ELECTRON: electron, HICANVAS_NATIVE_PORT: port, ...Object.fromEntries(ports.map(name => [`HICANVAS_${name}_PORT`, port])) }
-  const results = []
+  const plan = lanes(checks, measured(), count), started = performance.now(), results = []
   mkdirSync(logs, { recursive: true })
-  for (const check of checks) {
-    const result = await run(check, env)
-    results.push(result)
-    writeFileSync(join(logs, 'results.json'), JSON.stringify({ system, results }, null, 2))
-    console.log(`NATIVE ${result.id} ${result.code === 0 ? '通过' : '失败'} ${result.seconds} 秒`)
-    if (result.code !== 0) console.log(`${tail(result.id)}\n    （全部输出：.scratch/native-checks/${result.id}.log）`)
-  }
-  const failed = results.filter(result => result.code !== 0)
-  console.log(`\n真机检查 ${results.length} 项，失败 ${failed.length} 项，共 ${results.reduce((sum, result) => sum + result.seconds, 0)} 秒。`)
+  await Promise.all(plan.map(async (lane, i) => {
+    const port = String(base + i)
+    const env = { ...process.env, HICANVAS_TEST_ELECTRON: electron, HICANVAS_NATIVE_PORT: port, ...plan.length > 1 && { HICANVAS_NATIVE_LANE: String(i + 1) }, ...Object.fromEntries(ports.map(name => [`HICANVAS_${name}_PORT`, port])) }
+    for (const check of lane) {
+      const result = await run(check, env)
+      results.push(result)
+      writeFileSync(join(logs, 'results.json'), JSON.stringify({ system, results }, null, 2))
+      console.log(`NATIVE ${result.id} ${result.code === 0 ? '通过' : '失败'} ${result.seconds} 秒${plan.length > 1 ? `（第 ${i + 1} 路）` : ''}`)
+      if (result.code !== 0) console.log(`${tail(result.id)}\n    （全部输出：.scratch/native-checks/${result.id}.log）`)
+    }
+  }))
+  const failed = results.filter(result => result.code !== 0), total = results.reduce((sum, result) => sum + result.seconds, 0)
+  console.log(`\n真机检查 ${results.length} 项，失败 ${failed.length} 项，共 ${total} 秒${plan.length > 1 ? `，分 ${plan.length} 路同时跑，实际 ${Math.round((performance.now() - started) / 1000)} 秒` : ''}。`)
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `| 检查 | 结果 | 秒 |\n| --- | --- | --- |\n${results.map(r => `| ${r.id} | ${r.code === 0 ? '通过' : '**失败**'} | ${r.seconds} |`).join('\n')}\n`)
   process.exitCode = failed.length ? 1 : 0
 }

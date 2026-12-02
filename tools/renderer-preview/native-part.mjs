@@ -8,3 +8,10 @@ export function nativePart() {
   if (!(Number.isInteger(part) && Number.isInteger(parts) && part >= 1 && part <= parts)) throw new Error(`HICANVAS_NATIVE_PART 写成「第几份/共几份」，比如 2/3，现在是 ${text}。`)
   return { part, parts, mine: index => index % parts === part - 1 }
 }
+
+// Shares of one check that run on the same machine at once (#321) each keep their
+// output, results and screenshots, in a folder of their own.
+export function partFolder(path) {
+  const { part, parts } = nativePart()
+  return parts > 1 ? `${path}-${part}-of-${parts}` : path
+}

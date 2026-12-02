@@ -2,7 +2,9 @@ import './test-sandbox.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
-import { nativeChecks, shard } from './run-native-checks.mjs'
+import { lanes, nativeChecks, shard } from './run-native-checks.mjs'
+import { selectNativeSuite } from './renderer-preview/native-suites.mjs'
+import { sectionsOf, smokeSections, smokeShare } from './renderer-preview/smoke-sections.mjs'
 import { shareOf } from './run-test-shard.mjs'
 
 // The whole check runs on several CI machines at once (#316). These keep the shares
@@ -11,6 +13,7 @@ import { shareOf } from './run-test-shard.mjs'
 const workflow = readFileSync(new URL('../.github/workflows/checks.yml', import.meta.url), 'utf8')
 const scripts = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).scripts
 const times = JSON.parse(readFileSync(new URL('./native-check-times.json', import.meta.url), 'utf8'))
+const localTimes = JSON.parse(readFileSync(new URL('./native-local-times.json', import.meta.url), 'utf8'))
 const job = name => workflow.split(/\n {2}(?=[a-z]+:\n)/).find(block => block.startsWith(`${name}:`))
 const parts = name => job(name).match(/part: \[([\d, ]+)\]/)[1].split(',').map(Number)
 
@@ -27,12 +30,54 @@ test('真机检查：分到几台机器的合起来正好是全部上云端的�
 test('真机检查：名字不重，检查文件都在，上云端的都有实测时间，时间表里没有多余的', () => {
   const ids = nativeChecks.map(check => check.id)
   assert.equal(new Set(ids).size, ids.length)
-  for (const check of nativeChecks) assert.ok(check.id === 'renderer-smoke' || existsSync(new URL(`./renderer-preview/${check.file}-check.mjs`, import.meta.url)), check.id)
+  for (const check of nativeChecks) assert.ok(check.file === 'renderer-smoke' || existsSync(new URL(`./renderer-preview/${check.file}-check.mjs`, import.meta.url)), check.id)
   assert.deepEqual(Object.keys(times).sort(), nativeChecks.filter(check => check.cloud).map(check => check.id).sort())
+  assert.deepEqual(Object.keys(localTimes).sort(), nativeChecks.filter(check => !check.cloud).map(check => check.id).sort())
   // Every check script in the folder is one of them, or said why not.
   const files = readdirSync(new URL('./renderer-preview/', import.meta.url)).filter(name => name.endsWith('-check.mjs')).map(name => name.replace('-check.mjs', ''))
   const used = new Set(nativeChecks.map(check => check.file)), parts = ['export', 'flatten', 'output'], kept = ['clip-visibility']
   assert.deepEqual(files.filter(name => !used.has(name) && !parts.includes(name) && !kept.includes(name)), [])
+})
+
+test('本机同时跑几路：合起来正好是本机的全部，不漏不重；每路和最多的那路差不到一项；路数多过检查就按检查数 (#321)', () => {
+  const local = nativeChecks.filter(check => !check.cloud)
+  for (const count of [1, 3, 6, 8, 40]) {
+    const plan = lanes(local, localTimes, count), ids = plan.map(lane => lane.map(check => check.id))
+    assert.equal(plan.length, Math.min(count, local.length), `${count} 路`)
+    assert.deepEqual(ids.flat().sort(), local.map(check => check.id).sort(), `${count} 路`)
+    const loads = ids.map(lane => lane.reduce((sum, id) => sum + localTimes[id], 0)), longest = Math.max(...local.map(check => localTimes[check.id]))
+    assert.ok(Math.max(...loads) - Math.min(...loads) <= longest, `${count} 路：${loads}`)
+  }
+})
+
+test('拆成几份的真机检查：份数从 1 数到总份数，每份都分得到东西，不会什么都不跑也算通过 (#321)', () => {
+  const groups = Map.groupBy(nativeChecks.filter(check => check.part), check => [check.file, ...check.args].join(' '))
+  // Suites shared sample by sample, and a check whose cases are shared one by one.
+  const suites = { outlines: 'outlinesOnly', connection: 'connectionsOnly', 'text --typing': 'typingOnly' }, byCase = ['text --command']
+  for (const [name, checks] of groups) {
+    const parts = checks.map(check => check.part.split('/').map(Number)), count = parts[0][1]
+    assert.deepEqual(parts, Array.from({ length: count }, (_, i) => [i + 1, count]), name)
+    if (name === 'renderer-smoke') for (let part = 1; part <= count; part++) assert.ok(sectionsOf(part, count).size > 0, `${name} 第 ${part} 份`)
+    else if (suites[name]) { const suite = selectNativeSuite({ [suites[name]]: true }); assert.ok(suite.shares && suite.samples.length >= count, name) }
+    else assert.ok(byCase.includes(name), `${name} 拆份方式没有登记`)
+  }
+})
+
+test('渲染总回归拆成几份：合起来正好是全部各段，不漏不重；不拆就是原来的整组 (#321)', () => {
+  const all = smokeSections().map(section => section.id), saved = process.env.HICANVAS_NATIVE_PART
+  assert.equal(new Set(all).size, all.length)
+  try {
+    for (const count of [1, 2, 3, 5]) {
+      const shares = Array.from({ length: count }, (_, i) => [...sectionsOf(i + 1, count)])
+      assert.deepEqual(shares.flat().sort(), [...all].sort(), `${count} 份`)
+    }
+    delete process.env.HICANVAS_NATIVE_PART
+    assert.deepEqual(smokeShare(), { content: true, export: true, flatten: true, window: true, manifest: {} })
+    process.env.HICANVAS_NATIVE_PART = '2/3'
+    const share = smokeShare(), mine = sectionsOf(2, 3)
+    assert.deepEqual([...share.manifest.counts.map(count => `count-${count}`), ...share.manifest.galleries].sort(), [...mine].filter(id => !['content', 'export', 'flatten'].includes(id)).sort())
+    assert.deepEqual([share.content, share.export, share.flatten], ['content', 'export', 'flatten'].map(id => mine.has(id)))
+  } finally { if (saved === undefined) delete process.env.HICANVAS_NATIVE_PART; else process.env.HICANVAS_NATIVE_PART = saved }
 })
 
 test('单元测试：几份合起来正好是全部测试文件，不漏不重', () => {

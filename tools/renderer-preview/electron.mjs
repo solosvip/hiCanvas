@@ -35,6 +35,7 @@ import { resolveEmbedUrl } from '../../model/index.js'
 import { prepareNodeTextLayout } from '../../server/text-layout.mjs'
 import { measureText, layoutText } from '../../renderer/geometry.js'
 import { textLayoutCorpus } from './text-layout-corpus.js'
+import { elementCounts, galleryCounts, strokeGalleries } from './smoke-sections.mjs'
 prepareNodeTextLayout()
 const nodeTextCorpus = textLayoutCorpus(measureText, layoutText)
 
@@ -210,7 +211,7 @@ async function run() {
       await writeFile(manifest.result, JSON.stringify({ samples, errors, blocked, runtime: process.versions }, null, 2))
       window.destroy(); app.exit(0); return
     }
-    for (const count of manifest.counts || (manifest.galleries ? [] : [500, 2000, 5000])) {
+    for (const count of manifest.counts || (manifest.galleries ? [] : elementCounts)) {
       window = createWindow(count)
       await window.loadURL(`${manifest.url}/?count=${count}`)
       const initial = await until(async () => { const value = await state(); if (value?.error) throw new Error(value.error); return value?.ready && value })
@@ -246,7 +247,6 @@ async function run() {
       console.log(`${count} 元素与 ${initial.decodedImages} 张图片通过；真实滚轮平移/缩放通过。`)
       window.destroy(); window = undefined
     }
-    const galleryCounts = { images: 6, shapes: 20, styles: 82, metrics: 22, 'metrics-long': 22, 'metrics-curves': 10, embeds: null, bookmarks: null, external: null, arrows: null, routes: null, lines: null, bindings: null, 'bound-elbows': null, draw: 16, 'draw-filled': 16, 'note-colors': 13, 'note-text': 12, 'note-layout': 15, 'note-fonts': 4, 'note-whitespace': 4, 'frame-titles': 7 }
     for (const [gallery, count] of Object.entries(galleryCounts)) {
       if (manifest.galleries && !manifest.galleries.includes(gallery)) continue
       window = createWindow(gallery)
@@ -331,7 +331,7 @@ async function run() {
       await until(async () => { const s = await state(); if (s?.error) throw new Error(s.error); return s?.ready })
       samples.push({ videos: await videoSmoke(window, manifest.output) }); window.destroy(); window = undefined
     }
-    for (const gallery of ['stroke-styles', 'stroke-details', 'stroke-highlights', 'stroke-transforms']) {
+    for (const gallery of strokeGalleries) {
       if (manifest.galleries && !manifest.galleries.includes(gallery)) continue
       window = createWindow(gallery)
       await window.loadURL(`${manifest.url}/?gallery=${gallery}`)

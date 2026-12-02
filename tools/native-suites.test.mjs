@@ -23,7 +23,7 @@ const contracts = [
   ['connectionsOnly', 'connection-editing', 'gallery=connection-editing&edgeScrolling=0', [['connections'], ['targets'], ['places'], ['elbow']]],
   ['textEditingOnly', 'text-editing', 'gallery=text-editing&edgeScrolling=0', [['textEditing'], ['richText']]],
   ['textFormatOnly', 'text-format', 'gallery=text-format&edgeScrolling=0', [['textFormat']]],
-  ['typingOnly', 'typing', 'gallery=text-format&edgeScrolling=0', [['reclick'], ['typingPress']]],
+  ['typingOnly', 'typing', 'gallery=text-format&edgeScrolling=0', [['reclick'], ['typingPress'], ['typingPressMore']]],
   ['commandOnly', 'command', 'gallery=text-format&edgeScrolling=0', [['command']]],
   ['themeOnly', 'theme', 'gallery=theme&theme=light&edgeScrolling=0', [['theme']]],
   ['detailsOnly', 'details', 'gallery=details&theme=light&edgeScrolling=0', [['details']]],

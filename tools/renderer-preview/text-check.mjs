@@ -5,12 +5,13 @@ import { constants } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { startRendererPreview } from '../renderer-preview.mjs'
+import { partFolder } from './native-part.mjs'
 
 // --format: editing formats, the format bar and links instead of plain editing.
 // --typing: clicks that begin editing, and presses while it lasts. --command: with
 // the Command key held.
 const [name, flag] = process.argv.includes('--format') ? ['text-format', 'textFormatOnly'] : process.argv.includes('--typing') ? ['typing', 'typingOnly'] : process.argv.includes('--command') ? ['command', 'commandOnly'] : ['text', 'textEditingOnly']
-const root = fileURLToPath(new URL('../../', import.meta.url)), output = join(root, `.scratch/${name}-smoke`)
+const root = fileURLToPath(new URL('../../', import.meta.url)), output = partFolder(join(root, `.scratch/${name}-smoke`))
 const executable = process.env.HICANVAS_TEST_ELECTRON
 if (!executable) throw new Error('先设置 HICANVAS_TEST_ELECTRON，复用已有 Electron，不下载运行时。')
 await access(executable, constants.X_OK); await mkdir(output, { recursive: true })
