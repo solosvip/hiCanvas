@@ -7,12 +7,12 @@
 // change touches. Each check's output and evidence stay under
 // .scratch/native-checks and its own .scratch folder; only the results are printed.
 import { spawn } from 'node:child_process'
-import { appendFileSync, createWriteStream, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { appendFileSync, createWriteStream, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { availableParallelism } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { coverageStore, readCoverage, saveRecord } from './native-coverage.mjs'
-import { markFull, selectChecks } from './native-select.mjs'
+import { coverageStore, markFull, readCoverage, recordingEnv, recordPath, saveRecord } from './native-coverage.mjs'
+import { selectChecks } from './native-select.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 
@@ -89,15 +89,16 @@ function chosen() {
   return shard(checks, measured(), index, count)
 }
 
-// What a local check ran on the Mac is recorded for choosing by the change (#322): when all
-// of them run, and for one that has no record. Recording slows the checks by about half,
-// so the runs that choose do not record. A record is kept when its check passes, and
-// dropped if it cannot be read, so that the check runs next time.
+// What a local check runs on the Mac is recorded every time it runs, for choosing by the
+// change (#322): a check runs only when something it ran has changed, and its record then
+// moves on to the code it has now passed on. Recording slows a check by about half. A
+// record is kept when its check passes, and dropped if it cannot be read, so that the
+// check runs next time.
 async function record(check, folder, store) {
   try {
     saveRecord(store, check.id, root, await readCoverage(root, folder))
   } catch (error) {
-    rmSync(join(store, `${check.id}.json`), { force: true })
+    rmSync(recordPath(store, check.id), { force: true })
     console.log(`    ${check.id} 的执行记录没存下（${error.message}），下次按改动挑时它一定会跑。`)
   } finally { rmSync(folder, { recursive: true, force: true }) }
 }
@@ -109,8 +110,7 @@ function run(check, env, recording) {
   const started = performance.now()
   return new Promise(resolve => {
     const log = createWriteStream(join(logs, `${check.id}.log`))
-    if (recording) for (const part of ['node', 'page']) mkdirSync(join(recording, part), { recursive: true })
-    const recorded = recording ? { NODE_V8_COVERAGE: join(recording, 'node'), HICANVAS_NATIVE_COVERAGE: join(recording, 'page') } : {}
+    const recorded = recording ? recordingEnv(recording, env) : {}
     const child = spawn(process.execPath, [script, ...args], { cwd: root, env: { ...env, ...recorded, ...check.part && { HICANVAS_NATIVE_PART: check.part } }, stdio: ['ignore', 'pipe', 'pipe'] })
     child.stdout.pipe(log, { end: false }); child.stderr.pipe(log, { end: false })
     // A check that hangs is a failure, not a stuck machine.
@@ -124,15 +124,14 @@ function run(check, env, recording) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   let checks = chosen()
   // On the Mac the local ones run as the change needs, unless --all (#322).
-  const store = system === 'mac' && !process.env.CI ? coverageStore(root) : null, local = nativeChecks.filter(check => !check.cloud)
+  const store = system === 'mac' && !process.env.CI ? coverageStore(root) : null, localChecks = nativeChecks.filter(check => !check.cloud)
   if (store && option('--where') === 'local' && !option('--only') && !option('--shard') && !process.argv.includes('--all')) {
     const { ids, lines } = selectChecks(root, store, checks)
     console.log(`按改动挑本机真机检查（--all 全跑）：\n${lines.map(line => `  ${line}`).join('\n')}\n要跑：${ids.length ? ids.join('、') : '不用跑'}\n`)
     checks = checks.filter(check => ids.includes(check.id))
   }
   if (process.argv.includes('--list') || !checks.length) { console.log(checks.map(check => check.id).join(' ')); process.exit(0) }
-  const full = local.every(check => checks.includes(check))
-  const recorded = check => store && !check.cloud && (full || !existsSync(join(store, `${check.id}.json`)))
+  const full = localChecks.every(check => checks.includes(check))
   const base = Number(option('--port') || 43400), count = laneCount(checks, { lanes: option('--lanes'), shard: option('--shard') })
   if (!(Number.isInteger(count) && count >= 1)) throw new Error('--lanes 写成同时跑几路，比如 4。')
   const electron = process.env.HICANVAS_TEST_ELECTRON || join(root, 'node_modules/electron/dist', readFileSync(join(root, 'node_modules/electron/path.txt'), 'utf8').trim())
@@ -142,7 +141,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const port = String(base + i)
     const env = { ...process.env, HICANVAS_TEST_ELECTRON: electron, HICANVAS_NATIVE_PORT: port, ...plan.length > 1 && { HICANVAS_NATIVE_LANE: String(i + 1) }, ...Object.fromEntries(ports.map(name => [`HICANVAS_${name}_PORT`, port])) }
     for (const check of lane) {
-      const recording = recorded(check) ? join(root, '.scratch/native-coverage-run', check.id) : null
+      const recording = store && !check.cloud ? join(root, '.scratch/native-coverage-run', check.id) : null
       const result = await run(check, env, recording)
       if (recording && result.code === 0) await record(check, recording, store); else if (recording) rmSync(recording, { recursive: true, force: true })
       results.push(result)
@@ -155,6 +154,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   console.log(`\n真机检查 ${results.length} 项，失败 ${failed.length} 项，共 ${total} 秒${plan.length > 1 ? `，分 ${plan.length} 路同时跑，实际 ${Math.round((performance.now() - started) / 1000)} 秒` : ''}。`)
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `| 检查 | 结果 | 秒 |\n| --- | --- | --- |\n${results.map(r => `| ${r.id} | ${r.code === 0 ? '通过' : '**失败**'} | ${r.seconds} |`).join('\n')}\n`)
   // All the local ones passed in one go: the next 24 hours choose by the change.
-  if (store && full && !failed.length) markFull(store, root)
+  if (store && full && !failed.length) markFull(store)
   process.exitCode = failed.length ? 1 : 0
 }

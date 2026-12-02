@@ -1,7 +1,9 @@
-// Records which code the pages of a native check run (#322), for choosing the checks a
-// change needs. tools/electron-launch.mjs loads this before the check's own Electron entry
-// (NODE_OPTIONS --import) when HICANVAS_NATIVE_COVERAGE names a folder; the entry then runs
-// as it always does. Processes started from it get the same option and are left alone.
+// Records which code a native check runs (#322), for choosing the checks a change needs.
+// Every Node and Electron process of a recorded check loads this first (NODE_OPTIONS
+// --import, from tools/native-coverage.mjs recordingEnv); the entry then runs as it always
+// does. Each marks itself as started next to the coverage Node writes at its end, so a
+// process that ends without writing it is seen; one stopped by SIGTERM that has no handler
+// of its own ends normally instead, writing it. An Electron one also records its pages.
 //
 // The browser is opened for debugging on a port of its own, so the check's own use of
 // webContents.debugger is left alone; tools/renderer-preview/coverage-helper.mjs, a process
@@ -16,7 +18,11 @@ import { join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
 
-const folder = process.env.HICANVAS_NATIVE_COVERAGE
+const folder = process.env.HICANVAS_NATIVE_COVERAGE, coverage = process.env.NODE_V8_COVERAGE
+if (coverage) {
+  writeFileSync(join(coverage, `started-${process.pid}`), '')
+  if (process.type !== 'browser') process.on('SIGTERM', () => { if (process.listenerCount('SIGTERM') === 1) process.exit(143) })
+}
 if (process.type === 'browser' && folder) record((await import('electron')).app)
 
 function record(app) {

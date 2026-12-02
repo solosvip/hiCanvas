@@ -9,7 +9,7 @@ import { createInterface } from 'node:readline'
 
 const folder = process.env.HICANVAS_NATIVE_COVERAGE
 const sessions = new Map(), pages = [], taken = new Map(), failures = [], replies = new Map()
-let socket, next = 0, frames = 0
+let socket, next = 0, content = 0
 
 // Nothing may hold a check up: what does not answer in time is given up, and noted.
 const within = (promise, ms, what) => Promise.race([promise, new Promise((resolve, reject) => setTimeout(() => reject(new Error(`${what} 超时`)), ms))])
@@ -28,8 +28,9 @@ const own = url => /^http:\/\/127\.0\.0\.1:\d+\//.test(url) && !/\/(node_modules
 // answers only once its renderer runs, which for a window loaded later is later, so
 // everything is sent at once, taken in order, and waited for without a limit: a page that
 // has not answered has run nothing. A frame of its own is a content instance, each in a
-// process that ends with it, often before anything could be taken: only counted, and the
-// record then holds the content side as a whole.
+// process that ends with it, often before anything could be taken: only counted, as is a
+// script a page loads from the content host; the record then holds the content side as a
+// whole.
 //
 // What a document ran goes with it when it is left or removed, and while a page moves to a
 // new document the browser holds what is sent to it for the new one: a page that leaves by
@@ -38,7 +39,7 @@ const own = url => /^http:\/\/127\.0\.0\.1:\d+\//.test(url) && !/\/(node_modules
 // take ever saw is recorded as run as a whole.
 async function attached({ sessionId, targetInfo, waitingForDebugger }) {
   const steps = [], page = { url: targetInfo.url, frame: targetInfo.targetId, on: false, document: 0, loaded: new Map(), seen: new Set() }
-  if (targetInfo.type === 'iframe') frames++
+  if (targetInfo.type === 'iframe') content++
   // A page that ran before it could be held, or a worker (none so far), runs what is not recorded.
   if (/worker/.test(targetInfo.type) || (targetInfo.type === 'page' && !waitingForDebugger)) failures.push({ when: 'start', url: targetInfo.url, error: `${targetInfo.type} 没能从头记录` })
   if (targetInfo.type === 'page') {
@@ -58,6 +59,7 @@ function event({ method, params, sessionId }) {
   else if (!page) return
   else if (method === 'Runtime.executionContextCreated' && params.context.auxData?.isDefault && params.context.auxData.frameId === page.frame) page.document++
   else if (method === 'Debugger.scriptParsed' && own(params.url)) page.loaded.set(`${page.document}:${params.scriptId}`, params.url)
+  else if (method === 'Debugger.scriptParsed' && /^https?:\/\/[^/]+\.localhost[:/]/.test(params.url)) content++
 }
 
 async function connect({ port, path }) {
@@ -92,7 +94,7 @@ async function write() {
     }
   }))
   const lost = [...new Set(pages.flatMap(page => [...page.loaded].filter(([key]) => !page.seen.has(key)).map(([, url]) => url)))]
-  await writeFile(join(folder, `page-${process.ppid}-${Date.now()}.json`), JSON.stringify({ scripts, lost, failures, frames }))
+  await writeFile(join(folder, `page-${process.ppid}-${Date.now()}.json`), JSON.stringify({ scripts, lost, failures, content }))
 }
 
 const work = { connect, take, write }
