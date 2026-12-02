@@ -9,6 +9,16 @@ export function nativePart() {
   return { part, parts, mine: index => index % parts === part - 1 }
 }
 
+// How long each case of a check takes, in its output (NATIVE-CASE <check> <case> <seconds>),
+// to split the long ones evenly over machines (#328); tools/run-native-checks.mjs shows them
+// on the cloud machines. A case runs from its start to the next one's start, or to done(),
+// which may name it once it is known what it was.
+export function caseClock(check) {
+  let current = null, since = 0
+  const done = name => { if (current !== null) console.log(`NATIVE-CASE ${check} ${name ?? current} ${((performance.now() - since) / 1000).toFixed(1)}`); current = null }
+  return { start: name => { done(); current = name; since = performance.now() }, done }
+}
+
 // Shares of one check that run on the same machine at once (#321) each keep their
 // output, results and screenshots, in a folder of their own.
 export function partFolder(path) {

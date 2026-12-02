@@ -1,6 +1,6 @@
 import { writeFile } from 'node:fs/promises'
 import { setTimeout as delay } from 'node:timers/promises'
-import { nativePart } from './native-part.mjs'
+import { caseClock, nativePart } from './native-part.mjs'
 
 async function waitUntilReady(contents) {
   const end = Date.now() + 30000
@@ -32,15 +32,17 @@ export async function runNativeSuite(suite, context) {
   await waitUntilReady(window.webContents)
   // A suite marked shares runs every n-th of its samples on each machine (#316); each
   // of those opens its own board.
-  const share = suite.shares ? nativePart() : null
+  const share = suite.shares ? nativePart() : null, clock = caseClock(suite.key)
   for (const [index, fields] of suite.samples.entries()) {
     if (share && !share.mine(index)) continue
+    clock.start(`${index}:${Object.keys(fields).join(',')}`)
     const sample = {}
     for (const [key, run] of Object.entries(fields)) sample[key] = await run(execution)
     // Push each completed sample now. Never lose an earlier successful stage
     // when a later one fails, nor publish half an object before all its fields.
     samples.push(sample)
   }
+  clock.done()
   const failures = { errors, blocked }
   if (suite.guardCalls) failures[suite.guardKey || 'calls'] = suite.guardCalls(execution)
   if (Object.values(failures).some(calls => calls.length)) throw new Error(JSON.stringify(failures))

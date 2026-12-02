@@ -3,11 +3,13 @@ import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { keyboardSmoke } from './keyboard-smoke.mjs'
 import { minimapSmoke } from './minimap-smoke.mjs'
+import { caseClock } from './native-part.mjs'
 
 // Programmatic setup only creates/focuses temporary controls. Canvas edits,
 // shortcuts, native activation and text use trusted Chromium input throughout.
 export async function focusSmoke(target, output) {
-  const wc = target.webContents, samples = [], navigation = []
+  const wc = target.webContents, samples = [], navigation = [], clock = caseClock('focus')
+  let loads = 0
   let assertions = 0, failure = null
   const check = (value, label) => { assertions++; if (!value) throw new Error(label) }
   const evaluate = code => wc.executeJavaScript(code)
@@ -23,6 +25,7 @@ export async function focusSmoke(target, output) {
   wc.on('will-navigate', preventNavigation)
   wc.setWindowOpenHandler(({ url }) => { navigation.push(url); return { action: 'deny' } })
   async function load(query = 'gallery=focus-keys') {
+    clock.start(`load-${loads++}`)
     const url = new URL(wc.getURL()); url.search = `?${query}&edgeScrolling=0&reduceMotion=1`
     await target.loadURL(url.href); await until(s => s?.ready, 'ready')
     await evaluate(`document.querySelector('#canvas').focus();window.__focusEvents=[];window.__focusLast=null;
@@ -72,6 +75,7 @@ export async function focusSmoke(target, output) {
     const events = await evaluate('window.__focusEvents.splice(0)')
     check(events.filter(e => ['keydown', 'keyup', 'click', 'input', 'change'].includes(e.type)).every(e => e.trusted), `${label}包含伪造输入`)
     samples.push({ label, state: s, active, events, ...extra })
+    clock.done(label)
     await writeFile(join(output, 'focus-cases.json'), JSON.stringify({ assertions, samples, navigation }, null, 2))
   }
   try {
@@ -215,6 +219,7 @@ export async function focusSmoke(target, output) {
     await click(40, 40)
     check((await state()).selectedIds.length === 1, '真实小地图保护须先选中可微移对象')
     const minimap = await minimapSmoke(target, output)
+    clock.done('keyboard-minimap')
     check(Boolean(keyboard.form && keyboard.nativeImeEvents && keyboard.lostKeyUp && minimap), '原样键盘/小地图回归未返回断言结果')
     return { assertions, samples: samples.length, keyboard, minimap, navigation, realOsIme: 'not tested', nativeSelectPopup: 'not tested: offscreen confinement unknown' }
   } catch (error) {

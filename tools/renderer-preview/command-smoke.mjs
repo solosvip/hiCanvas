@@ -1,5 +1,5 @@
 import { BLANK, SHIFT, arrow, createTypingProbe, doc, frame, geo, group, label, note, text } from './typing-probe.mjs'
-import { nativePart } from './native-part.mjs'
+import { caseClock, nativePart } from './native-part.mjs'
 
 // Pressing and dragging with the real Command key held, against readings of the
 // isolated legacy at the same places (2026-12-01, J06, J22-J27).
@@ -37,9 +37,9 @@ export async function commandSmoke(target, output) {
   const pulled = async (point, held, buttons = { buttons: 1, button: 'left', modifiers: held }) => { for (const [dx, dy] of [[5, 4], [15, 10], [30, 20]]) await move([point[0] + dx, point[1] + dy], buttons) }
   // Several machines can share the cases (#316): each takes every n-th, all of them
   // begin with a board of their own.
-  const share = nativePart()
+  const share = nativePart(), clock = caseClock('command')
   let cases = 0
-  const mine = () => share.mine(cases++)
+  const mine = () => { const index = cases++; if (!share.mine(index)) return false; clock.start(index); return true }
   return run('command', async () => {
     for (const [name, shapes, clicks, point, down1, clicked, dragged, kept] of rows) {
       if (!mine()) continue
@@ -67,7 +67,7 @@ export async function commandSmoke(target, output) {
       if (name === '便签') { await flush(); equal([(await state()).renderedShapes - count, await edits() !== 'a' && Boolean(await edits())], [1, true], `${name} ${spot} 点一下长出一个`) } else equal([await ids(), await places() === before], [['a'], true], `${name} ${spot} 点`)
     }
     // The rest go one after another on one board or another: one share takes them all.
-    if (!mine()) return
+    if (!mine()) { clock.done(); return }
     // The empty place in the box of several and of a group is dragged as without it.
     for (const [name, shapes, clicks, left] of [['几个', two, [[320, 220], [480, 220]], ['a', 'b']], ['组', grouped, [[320, 220]], ['g']]]) { await open(shapes, clicks); await hold('meta'); await pressed([440, 250], 4); await pulled([440, 250], 4); equal([await mode(), await ids()], ['dragging', left], `${name} 的空处`); await up([470, 270], { modifiers: 4 }); await letGo('meta'); equal((await record(left[0] === 'g' ? 'z' : 'a')).x, left[0] === 'g' ? 700 : 330, `${name} 移动了`); await hold('meta'); await pressed([470, 270], 4); await up([470, 270], { modifiers: 4 }); await letGo('meta'); equal(await ids(), left, `${name} 的空处点一下`) }
     // Only what is held as the press begins decides; the box asks on the way.
@@ -83,5 +83,6 @@ export async function commandSmoke(target, output) {
     // Away from the format bar, which is over the top left of what is edited.
     for (const [point, left] of [[[330, 345], []], [[500, 360], []], [[640, 640], ['a']], [Z, ['a', 'z']]]) { await open([solid, z], [[320, 220]]); await press('Enter'); equal(await edits(), 'a', '编辑中'); await hold('meta'); await pressed(point, 4); await up(point, { modifiers: 4 }); await letGo('meta'); const words = point === Z; equal([await edits(), await ids()], words ? ['z', ['z']] : [null, left], `编辑中点 ${point}`) }
     await open([solid, z], [[320, 220]]); await press('Enter'); await hold('meta'); await pressed(Z, 4); await pulled(Z, 4); equal([await mode(), await ids()], ['dragging', ['z']], '编辑中拖另一个的字'); await up([770, 560], { modifiers: 4 }); await letGo('meta')
+    clock.done()
   })
 }
