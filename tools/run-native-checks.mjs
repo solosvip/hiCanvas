@@ -13,6 +13,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { coverageStore, markFull, readCoverage, recordingEnv, recordPath, saveRecord, snapshot } from './native-coverage.mjs'
 import { selectChecks } from './native-select.mjs'
+import { due, mainScratch } from './scratch-prune.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 
@@ -132,6 +133,12 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   }
   if (process.argv.includes('--list') || !checks.length) { console.log(checks.map(check => check.id).join(' ')); process.exit(0) }
   const full = localChecks.every(check => checks.includes(check)), before = store && snapshot(root)
+  // Once a day the main checkout's .scratch is cleared by its rules (#325), beside the checks.
+  const pruned = store && due(mainScratch(root)) ? new Promise(resolve => {
+    const child = spawn(process.execPath, [join(root, 'tools/scratch-prune.mjs'), '--daily'], { cwd: root, stdio: ['ignore', 'pipe', 'pipe'] }), out = []
+    child.stdout.on('data', part => out.push(part)); child.stderr.on('data', part => out.push(part))
+    child.once('error', error => resolve(`清理主目录 .scratch 没跑成：${error.message}`)); child.once('close', code => resolve(`${Buffer.concat(out).toString().trim()}${code ? `\n清理主目录 .scratch 出错（退出码 ${code}），这次没清完。` : ''}`))
+  }) : null
   const base = Number(option('--port') || 43400), count = laneCount(checks, { lanes: option('--lanes'), shard: option('--shard') })
   if (!(Number.isInteger(count) && count >= 1)) throw new Error('--lanes 写成同时跑几路，比如 4。')
   const electron = process.env.HICANVAS_TEST_ELECTRON || join(root, 'node_modules/electron/dist', readFileSync(join(root, 'node_modules/electron/path.txt'), 'utf8').trim())
@@ -155,5 +162,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `| 检查 | 结果 | 秒 |\n| --- | --- | --- |\n${results.map(r => `| ${r.id} | ${r.code === 0 ? '通过' : '**失败**'} | ${r.seconds} |`).join('\n')}\n`)
   // All the local ones passed in one go: the next 24 hours choose by the change.
   if (store && full && !failed.length) markFull(store)
+  const cleared = await pruned
+  if (cleared) console.log(`\n${cleared}`)
   process.exitCode = failed.length ? 1 : 0
 }
