@@ -17,6 +17,7 @@ export const selectRules = [
   [/^(LICENSE|\.gitignore|\.gitattributes)$/, 'none', '仓库设置'],
   [/^\.github\//, 'none', '云端检查的设置'],
   [/^\.githooks\//, 'none', '提交前检查'],
+  [/^\.claude\//, 'none', 'AI 会话设置'],
   [/^(tools|server)\/[^/]+\.test\.mjs$/, 'none', '单元测试'],
   [/^tools\/upstream-styles\.json$/, 'none', '样式检查的基线'],
 ]

@@ -1,0 +1,102 @@
+#!/usr/bin/env node
+// The one way a pull request goes into main (#336): node tools/merge-pr.mjs <number>.
+// Nothing in GitHub stops a merge here (the repository is not protected, and its rules
+// are not ours to change), so this checks, in order, what used to rest on whoever merged
+// remembering it, and stops at the first that fails, saying what is missing:
+//   1. every cloud check on the pull request's last commit passed;
+//   2. the branch's worktree is at that commit with nothing uncommitted, and choosing the
+//      local native checks by the change finds none left to run (#322: they ran and passed
+//      on this code, and all of them passed within 24 hours);
+//   3. it adds the entry of its version to 版本管理.md, and that version is above main's.
+// Then it merges (a merge commit, only if the head is still that commit), tags the version,
+// and removes the branch and its worktree. tools/merge-guard.mjs stops a merge by hand.
+import { execFileSync } from 'node:child_process'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { coverageStore } from './native-coverage.mjs'
+import { selectChecks } from './native-select.mjs'
+import { nativeChecks } from './run-native-checks.mjs'
+
+const passed = new Set(['SUCCESS', 'SKIPPED', 'NEUTRAL'])
+
+// What GitHub says of the checks on the head commit: null when all passed.
+export function cloudVerdict(rollup) {
+  if (!rollup?.length) return '云端检查还没开始（这个提交上没有任何检查），等它跑完再合并。'
+  const pending = rollup.filter(check => (check.status ?? 'COMPLETED') !== 'COMPLETED' || check.state === 'PENDING')
+  if (pending.length) return `云端检查还没跑完：${pending.map(check => check.name ?? check.context).join('、')}。`
+  const failed = rollup.filter(check => !passed.has(check.conclusion ?? check.state))
+  return failed.length ? `云端检查没全过：${failed.map(check => `${check.name ?? check.context}（${check.conclusion ?? check.state}）`).join('、')}。` : null
+}
+
+// The worktree of the branch and what choosing by the change found there: null when ready.
+export function localVerdict({ worktree, head, oid, dirty, selection }) {
+  if (!worktree) return '这个分支在本机没有工作区，本机真机检查没法核对；在它的工作区里跑完再合并。'
+  if (head !== oid) return `工作区 ${worktree} 在 ${head.slice(0, 7)}，PR 在 ${oid.slice(0, 7)}：两边对不上，先同步。`
+  if (dirty) return `工作区 ${worktree} 有没提交的改动：\n${dirty}`
+  if (selection.ids.length) return `本机真机检查还没在这份代码上跑过：${selection.ids.join('、')}。在工作区里运行 npm run check:native -- --where local，通过后再合并。\n${selection.lines.map(line => `  ${line}`).join('\n')}`
+  return null
+}
+
+const newer = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i]; return false }
+const entry = (log, version) => log.split('\n').find(line => line.startsWith(`## v${version}｜`)) ?? null
+// The version the pull request brings: null when it is in order.
+export function versionVerdict({ version, mainVersion, log, mainLog }) {
+  if (!newer(version, mainVersion)) return `package.json 的版本 ${version} 不比 main 的 ${mainVersion} 大：先用 npm version <新版本> --no-git-tag-version 升版本。`
+  if (!entry(log, version)) return `版本管理.md 里没有 v${version} 的条目（「## v${version}｜日期｜标题」），和功能同一次提交写上。`
+  if (entry(mainLog, version)) return `main 的版本管理.md 里已经有 v${version}，换一个版本号。`
+  return null
+}
+
+// The worktree that has the branch out, from git worktree list --porcelain.
+export function worktreeOf(list, branch) {
+  for (const block of list.split('\n\n')) {
+    const lines = block.split('\n'), path = lines.find(line => line.startsWith('worktree '))?.slice(9)
+    if (lines.includes(`branch refs/heads/${branch}`)) return path
+  }
+  return null
+}
+
+// run(program, args, { cwd }) → its output; every step goes through it.
+export async function mergePr(number, { run, root, log = console.log, select = (worktree) => selectChecks(worktree, coverageStore(worktree), nativeChecks.filter(check => !check.cloud)) }) {
+  const json = (program, args, cwd = root) => JSON.parse(run(program, args, { cwd }))
+  const pr = json('gh', ['pr', 'view', String(number), '--json', 'number,state,baseRefName,headRefName,headRefOid,isCrossRepository,mergeable,headRepositoryOwner,statusCheckRollup'])
+  const stop = message => { throw new Error(`#${number} 不合并：${message}`) }
+  if (pr.state !== 'OPEN') stop(`PR 的状态是 ${pr.state}。`)
+  if (pr.baseRefName !== 'main' || pr.isCrossRepository) stop('只合并本仓库分支进 main 的 PR。')
+  if (pr.mergeable === 'CONFLICTING') stop('和 main 有冲突，先在分支上解决。')
+  const cloud = cloudVerdict(pr.statusCheckRollup)
+  if (cloud) stop(cloud)
+  const worktree = worktreeOf(run('git', ['worktree', 'list', '--porcelain'], { cwd: root }), pr.headRefName)
+  const local = localVerdict(worktree ? { worktree, oid: pr.headRefOid, head: run('git', ['rev-parse', 'HEAD'], { cwd: worktree }).trim(), dirty: run('git', ['status', '--porcelain'], { cwd: worktree }).trim(), selection: select(worktree) } : {})
+  if (local) stop(local)
+  run('git', ['fetch', '-q', 'origin', 'main'], { cwd: root })
+  const show = (ref, path) => run('git', ['show', `${ref}:${path}`], { cwd: root })
+  const version = JSON.parse(show(pr.headRefOid, 'package.json')).version, notes = show(pr.headRefOid, '版本管理.md')
+  const versioned = versionVerdict({ version, mainVersion: JSON.parse(show('origin/main', 'package.json')).version, log: notes, mainLog: show('origin/main', '版本管理.md') })
+  if (versioned) stop(versioned)
+  log(`#${number}：云端全绿，本机真机检查已在这份代码上通过，版本 v${version} 已登记。合并…`)
+  run('gh', ['pr', 'merge', String(number), '--merge', '--match-head-commit', pr.headRefOid, '--subject', `Merge pull request #${number} from ${pr.headRepositoryOwner.login}/${pr.headRefName}`], { cwd: root })
+  const merged = json('gh', ['pr', 'view', String(number), '--json', 'state,mergeCommit'])
+  if (merged.state !== 'MERGED') stop(`合并后状态是 ${merged.state}。`)
+  const commit = merged.mergeCommit.oid
+  run('git', ['fetch', '-q', 'origin', 'main'], { cwd: root })
+  run('git', ['tag', '-a', `v${version}`, '-m', entry(notes, version).slice(3), commit], { cwd: root })
+  run('git', ['push', '-q', 'origin', `refs/tags/v${version}`], { cwd: root })
+  log(`已合并（${commit.slice(0, 7)}），打好标签 v${version}。`)
+  // The main checkout follows main when it is on it with nothing changed.
+  const mainCheckout = dirname(resolve(root, run('git', ['rev-parse', '--git-common-dir'], { cwd: root }).trim()))
+  if (run('git', ['branch', '--show-current'], { cwd: mainCheckout }).trim() === 'main' && !run('git', ['status', '--porcelain', '--untracked-files=no'], { cwd: mainCheckout }).trim()) run('git', ['merge', '-q', '--ff-only', 'origin/main'], { cwd: mainCheckout })
+  else log(`主工作区不在 main 或有改动，没有跟上 main。`)
+  run('git', ['worktree', 'remove', '--force', worktree], { cwd: mainCheckout })
+  run('git', ['branch', '-D', pr.headRefName], { cwd: mainCheckout })
+  run('git', ['push', '-q', 'origin', '--delete', pr.headRefName], { cwd: mainCheckout })
+  log(`已删除分支 ${pr.headRefName} 和工作区 ${worktree}。`)
+  return { version, commit }
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const number = Number(process.argv[2])
+  if (!Number.isInteger(number) || number < 1) { console.error('用法：node tools/merge-pr.mjs <PR 号>'); process.exit(2) }
+  const run = (program, args, options) => execFileSync(program, args, { encoding: 'utf8', maxBuffer: 64 << 20, stdio: ['ignore', 'pipe', 'pipe'], ...options })
+  try { await mergePr(number, { run, root: process.cwd() }) } catch (error) { console.error(error.stderr ? `${error.message}\n${error.stderr}` : error.message); process.exit(1) }
+}
