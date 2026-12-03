@@ -30,7 +30,8 @@ export async function textFormatSmoke(target, output, { opened }) {
     while (Date.now() < end) { const value = await state(); if (value?.error) throw new Error(value.error); if (value && predicate(value)) return value; await delay(20) }
     throw new Error(`格式回归等待超时：${label}`)
   }
-  const names = { Mod: 'meta', Shift: 'shift', Alt: 'alt' }
+  // Mod is Command on the Mac and Control elsewhere, as the editor reads it (#316).
+  const names = { Mod: process.platform === 'darwin' ? 'meta' : 'control', Shift: 'shift', Alt: 'alt' }
   async function key(keys) {
     const [name, ...held] = keys.split('+').reverse(), modifiers = held.map(value => names[value]), keyCode = { Enter: 'Return', ArrowRight: 'Right' }[name] || name
     contents.sendInputEvent({ type: 'keyDown', keyCode, modifiers })

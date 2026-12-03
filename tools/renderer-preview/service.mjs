@@ -14,6 +14,7 @@ import { createSlidesFixture, slidesFixtureCases } from './slides-fixture.js'
 import { createFlattenFixture, flattenFixtureCases } from './flatten-fixture.js'
 import { createBookmarkMediaFixture, createBookmarkMediaBoundary } from './bookmark-media-fixtures.mjs'
 import { previewCacheDir } from './native-lane.mjs'
+import { fontWarningPath, takeFontWarning } from './font-warning.mjs'
 
 const root = fileURLToPath(new URL('../../', import.meta.url))
 // Separate development host: production service and user data are never used.
@@ -66,6 +67,7 @@ export async function startInteractionPreview({ port = 0, dataDir = resolve(root
   async function handle(req, res) {
     const url = new URL(req.url, 'http://127.0.0.1'), path = url.pathname
     try {
+      if (path === fontWarningPath) return takeFontWarning(req, res, root)
       if (path === '/__bookmark_media_status') {
         requireLocalRead(req); requireLocalRequest(req)
         if (req.method !== 'GET') { res.writeHead(405); res.end(); return }

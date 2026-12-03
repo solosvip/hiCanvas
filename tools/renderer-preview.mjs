@@ -7,9 +7,9 @@ import { readFile } from 'node:fs/promises'
 import { createVideoFixture } from './renderer-preview/video-fixtures.js'
 import { createFixture } from './perf/fixture.mjs'
 import {createContentRoutes} from '../server/content-routes.mjs'
-import { appendFile, mkdir } from 'node:fs/promises'
-import { requireLocalRequest, requireLocalRead, jsonBody } from '../server/local-request.mjs'
+import { requireLocalRequest, requireLocalRead } from '../server/local-request.mjs'
 import { previewCacheDir } from './renderer-preview/native-lane.mjs'
+import { fontWarningPath, takeFontWarning } from './renderer-preview/font-warning.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 export function createRendererFixture(count, { dash = 'solid' } = {}) {
@@ -32,19 +32,7 @@ export async function startRendererPreview({ port = 0, geometryFixtures = false,
   try { server = await createServer({ root, cacheDir: previewCacheDir(root, 'renderer'), configFile: false, publicDir: false, appType: 'mpa', optimizeDeps: { entries: ['tools/renderer-preview/index.html'], noDiscovery: true, include: [...captureLibraryImports, 'react', 'react-dom', 'react-dom/client', 'react-dom/server.browser', '@tldraw/state', '@tldraw/state-react', '@tldraw/store', '@tldraw/tlschema', '@tldraw/utils', 'fontkit/core', 'fontkit/formats/WOFF2Font', 'fontkit/shapers/DefaultShaper', 'linebreak', 'unicode-segmenter/grapheme', 'unicode-segmenter/emoji'] }, server: { middlewareMode: true, hmr: { server: http, host: '127.0.0.1', clientPort: http.address().port }, ...(!watch && { watch: null }) }, plugins: [{ name: 'readonly-renderer-preview', configureServer(vite) {
     vite.middlewares.use(async (request, response, next) => {
       const url = new URL(request.url, 'http://127.0.0.1')
-      if (url.pathname === '/__renderer_font_warning') {
-        try {
-          requireLocalRequest(request)
-          if (request.method !== 'POST') { response.writeHead(405); response.end(); return }
-          const data = await jsonBody(request)
-          if (data.kind !== 'text-layout-calibration' || !Array.isArray(data.warnings) || data.warnings.length > 96
-            || data.warnings.some(w => !['sans', 'serif', 'mono', 'draw'].includes(w.font) || ![400, 700].includes(w.weight) || !['normal', 'italic'].includes(w.style) || !['天', 'あ', 'ｱ', '한', '😀', '。'].includes(w.sample) || !Number.isFinite(w.actual) || !Number.isFinite(w.expected))) throw new Error('Invalid calibration data')
-          await mkdir(resolve(root, '.scratch'), { recursive: true })
-          await appendFile(resolve(root, '.scratch/renderer-font-calibration.log'), JSON.stringify({ at: new Date().toISOString(), ...data }) + '\n')
-          response.writeHead(204); response.end()
-        } catch { response.writeHead(400); response.end() }
-        return
-      }
+      if (url.pathname === fontWarningPath) return takeFontWarning(request, response, root)
       if (url.pathname === '/api/health' || url.pathname === '/api/content-host/instances') {
         try {
           requireLocalRead(request)
