@@ -25,7 +25,7 @@ const root = fileURLToPath(new URL('../', import.meta.url))
 // captures differ from the Mac they were read on (#316). clip-visibility is not here: it
 // compares with a copy from before its fix that is kept only locally, a one-time
 // red-green proof rather than a regression.
-const local = new Set(['text', 'text-format', 'typing-1', 'typing-2', 'typing-3', 'outlines-1', 'outlines-2', 'outlines-3', 'details', 'laser', 'renderer-smoke-1', 'renderer-smoke-2', 'renderer-smoke-3'])
+const local = new Set(['text', 'typing-1', 'typing-2', 'typing-3', 'outlines-1', 'outlines-2', 'outlines-3', 'details', 'renderer-smoke-1', 'renderer-smoke-2', 'renderer-smoke-3'])
 export const nativeChecks = [
   ['selection-semantics-1', 'selection-semantics', [], '1/2'], ['selection-semantics-2', 'selection-semantics', [], '2/2'], ['outlines-1', 'outlines', [], '1/3'], ['outlines-2', 'outlines', [], '2/3'], ['outlines-3', 'outlines', [], '3/3'], ['details'], ['theme'], ['image', 'image', ['--port']],
   ['text'], ['text-format', 'text', ['--format']], ['typing-1', 'text', ['--typing'], '1/3'], ['typing-2', 'text', ['--typing'], '2/3'], ['typing-3', 'text', ['--typing'], '3/3'],
