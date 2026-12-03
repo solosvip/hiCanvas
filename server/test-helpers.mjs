@@ -26,7 +26,8 @@ export async function fixture(t) {
     await closed
     // 断开 HTTP/SSE 连接并不会取消服务端已经进入的异步处理。
     // 先停订阅和接收请求，再等这些处理结束，最后删目录，避免迟到的读重建锁目录。
-    const handled = await Promise.allSettled(pending)
+    // 生图任务在请求答复后继续跑，显示完成时最后一次落盘和画板写入可能还没结束（#354）。
+    const handled = await Promise.allSettled([...pending, images.waitForIdle()])
     await rm(root, { recursive: true, force: true })
     const errors = [...disposed, ...handled].filter(result => result.status === 'rejected').map(result => result.reason)
     if (errors.length) throw new AggregateError(errors, '隔离测试服务未能正常收尾。')

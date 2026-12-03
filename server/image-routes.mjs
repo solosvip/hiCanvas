@@ -14,7 +14,9 @@ export function createImageMiddleware({ settingsDir, assetsDir, workspace = conv
   const models = createModelStore(settingsDir || imageSettingsDirectory())
   const jobs = createImageJobs(workspace, models)
   const legacyResults = createImageResults(assetsDir || join(process.env.HICANVAS_CANVAS_DIR || join(projectDir, 'canvas'), 'assets'))
-  return async (req, res, next) => {
+  // waitForIdle: background jobs go on after a request is answered; whoever closes the
+  // service and removes its folder waits for them first (#354).
+  return Object.assign(async (req, res, next) => {
     const url = new URL(req.url, 'http://localhost')
     const pathname = url.pathname
     if (!pathname.startsWith('/api/image-models') && !pathname.startsWith('/api/images')) return next()
@@ -55,7 +57,7 @@ export function createImageMiddleware({ settingsDir, assetsDir, workspace = conv
     } catch (error) {
       sendJson(res, error.status || 500, { error: error.status ? error.message : '本机操作失败，请检查资料目录是否可写。', storage: error.storage, revision: error.revision })
     }
-  }
+  }, { waitForIdle: jobs.waitForIdle })
 }
 
 export function imageToolsPlugin(options = {}) {
