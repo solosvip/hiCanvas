@@ -5,7 +5,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from 'no
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { kept, retryingAgain, settle, withRun } from './cloud-records.mjs'
+import { kept, retriesFile, retryingAgain, settle, withRun } from './cloud-records.mjs'
 import { decide } from './main-alarm.mjs'
 import { cloudRules, selectRules } from './native-select-rules.mjs'
 import { selectChecks } from './native-select.mjs'
@@ -30,17 +30,20 @@ test('云端按改动挑：取不到 main 的记录就全跑', () => {
   } finally { rmSync(store, { recursive: true, force: true }) }
 })
 
-test('main 的记录：各台的重试次数并进历史、只留最近几次，记下全部通过；同一项最近 5 次里有 3 次要重试就报', () => {
+test('main 的记录：各台的重试次数并进历史（Linux 和 Mac 同号的两台各记各的）、只留最近几次，记下全部通过；同一项最近 5 次里有 3 次要重试就报', () => {
   const folder = mkdtempSync(join(tmpdir(), 'cloud-records-'))
   try {
-    writeFileSync(join(folder, 'retries-1.json'), '{"embeds": 1, "frame": 0}'); writeFileSync(join(folder, 'retries-2.json'), '{"note": 0}')
+    assert.notEqual(retriesFile('linux', '1/24'), retriesFile('mac', '1/3'), 'Linux 第 1 台和 Mac 第 1 台不能写同一个文件 (#369)')
+    writeFileSync(join(folder, retriesFile('linux', '1/24')), '{"embeds": 1, "frame": 0}')
+    writeFileSync(join(folder, retriesFile('linux', '2/24')), '{"note": 0}')
+    writeFileSync(join(folder, retriesFile('mac', '1/3')), '{"outlines-2": 0}')
     writeFileSync(join(folder, 'retry-history.json'), JSON.stringify([{ commit: 'a', retries: { embeds: 1 } }, { commit: 'b', retries: { embeds: 0 } }]))
     assert.deepEqual(settle(folder, { commit: 'c', now: new Date('2026-12-02T00:00:00Z') }), [])
     const history = JSON.parse(readFileSync(join(folder, 'retry-history.json'), 'utf8'))
-    assert.deepEqual(history.at(-1), { commit: 'c', at: '2026-12-02T00:00:00.000Z', retries: { embeds: 1, frame: 0, note: 0 } })
-    assert.ok(!existsSync(join(folder, 'retries-1.json')), '并进去的就删掉')
+    assert.deepEqual(history.at(-1), { commit: 'c', at: '2026-12-02T00:00:00.000Z', retries: { embeds: 1, frame: 0, note: 0, 'outlines-2': 0 } })
+    assert.ok(!existsSync(join(folder, retriesFile('linux', '1/24'))), '并进去的就删掉')
     assert.ok(existsSync(join(folder, 'last-full.json')), '记下全部通过，24 小时内按改动挑')
-    writeFileSync(join(folder, 'retries-1.json'), '{"embeds": 1}')
+    writeFileSync(join(folder, retriesFile('linux', '1/24')), '{"embeds": 1}')
     assert.deepEqual(settle(folder, { commit: 'd' }), [{ id: 'embeds', times: 3, of: 4 }])
   } finally { rmSync(folder, { recursive: true, force: true }) }
   const runs = Array.from({ length: 12 }, (_, i) => ({ commit: String(i), retries: { x: i < 9 ? 1 : 0 } }))

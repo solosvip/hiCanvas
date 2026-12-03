@@ -13,16 +13,18 @@ import { shareOf } from './run-test-shard.mjs'
 const workflow = readFileSync(new URL('../.github/workflows/checks.yml', import.meta.url), 'utf8')
 const scripts = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).scripts
 const times = JSON.parse(readFileSync(new URL('./native-check-times.json', import.meta.url), 'utf8'))
-const job = name => workflow.split(/\n {2}(?=[a-z]+:\n)/).find(block => block.startsWith(`${name}:`))
+const job = name => workflow.split(/\n {2}(?=[a-z-]+:\n)/).find(block => block.startsWith(`${name}:`))
 const parts = name => job(name).match(/part: \[([\d, ]+)\]/)[1].split(',').map(Number)
 
-test('真机检查：分到几台机器的合起来正好是全部上云端的，不漏不重；每台和最多的那台差不到一项', () => {
-  const cloud = nativeChecks.filter(check => check.cloud)
-  for (const count of [1, 3, 8, 12]) {
-    const shares = Array.from({ length: count }, (_, i) => shard(cloud, times, i + 1, count).map(check => check.id))
-    assert.deepEqual(shares.flat().sort(), cloud.map(check => check.id).sort(), `${count} 台`)
-    const loads = shares.map(ids => ids.reduce((sum, id) => sum + times[id], 0)), longest = Math.max(...cloud.map(check => times[check.id]))
-    assert.ok(Math.max(...loads) - Math.min(...loads) <= longest, `${count} 台：${loads}`)
+test('真机检查：Linux 和 Mac 各自分到几台机器的合起来正好是那边的全部，不漏不重；每台和最多的那台差不到一项', () => {
+  for (const where of ['linux', 'mac']) {
+    const cloud = nativeChecks.filter(check => check.where === where)
+    for (const count of [1, 3, 8, 12]) {
+      const shares = Array.from({ length: count }, (_, i) => shard(cloud, times, i + 1, count).map(check => check.id))
+      assert.deepEqual(shares.flat().sort(), cloud.map(check => check.id).sort(), `${where} ${count} 台`)
+      const loads = shares.map(ids => ids.reduce((sum, id) => sum + times[id], 0)), longest = Math.max(...cloud.map(check => times[check.id]))
+      assert.ok(Math.max(...loads) - Math.min(...loads) <= longest, `${where} ${count} 台：${loads}`)
+    }
   }
 })
 
@@ -30,11 +32,11 @@ test('真机检查：名字不重，检查文件都在，上云端的都有实�
   const ids = nativeChecks.map(check => check.id)
   assert.equal(new Set(ids).size, ids.length)
   for (const check of nativeChecks) assert.ok(check.file === 'renderer-smoke' || existsSync(new URL(`./renderer-preview/${check.file}-check.mjs`, import.meta.url)), check.id)
-  assert.deepEqual(Object.keys(times).sort(), nativeChecks.filter(check => check.cloud).map(check => check.id).sort())
+  assert.deepEqual(Object.keys(times).sort(), nativeChecks.filter(check => check.where !== 'local').map(check => check.id).sort())
   // The Mac's own table: its checks apart from the browser regression, whose shares are
   // timed by their sections (#368).
   const localTimes = JSON.parse(readFileSync(new URL('./native-local-times.json', import.meta.url), 'utf8'))
-  const local = nativeChecks.filter(check => !check.cloud && check.file !== 'renderer-smoke').map(check => check.id)
+  const local = nativeChecks.filter(check => check.where === 'local' && check.file !== 'renderer-smoke').map(check => check.id)
   assert.deepEqual(Object.keys(localTimes).sort(), local.sort())
   // Every check script in the folder is one of them, or said why not.
   const files = readdirSync(new URL('./renderer-preview/', import.meta.url)).filter(name => name.endsWith('-check.mjs')).map(name => name.replace('-check.mjs', ''))
@@ -43,14 +45,14 @@ test('真机检查：名字不重，检查文件都在，上云端的都有实�
 })
 
 test('本机按用时从长到短排队，全部都在、各一次；每项都有用时，渲染总回归各份按分到的各段加出来 (#368)', () => {
-  const local = nativeChecks.filter(check => !check.cloud), times = checkTimes(), order = queueOrder(local, times)
+  const local = nativeChecks.filter(check => check.where === 'local'), times = checkTimes(), order = queueOrder(local, times)
   assert.deepEqual(order.map(check => check.id).sort(), local.map(check => check.id).sort())
   for (const check of local) assert.ok(times[check.id] > 0, `${check.id} 没有用时`)
   assert.ok(order.every((check, i) => !i || times[order[i - 1].id] >= times[check.id]), order.map(check => `${check.id} ${times[check.id]}`).join('、'))
 })
 
 test('默认几路：只有本机实测过能并排跑的才默认分路，核数减 2；带云端检查或 --shard 时一路；--lanes 说了算 (#321)', () => {
-  const local = nativeChecks.filter(check => !check.cloud), cloud = nativeChecks.filter(check => check.cloud)
+  const local = nativeChecks.filter(check => check.where === 'local'), cloud = nativeChecks.filter(check => check.where !== 'local')
   assert.equal(laneCount(local, {}, 10), 8)
   assert.equal(laneCount(local.slice(0, 1), {}, 2), 1)
   assert.equal(laneCount([...local, cloud[0]], {}, 10), 1)
@@ -101,15 +103,25 @@ test('CI 跑的就是完整检查的全部：规则与构建、每一份单元�
   assert.equal(scripts.check, 'npm test && npm run check:rules --')
   assert.equal(scripts.test, 'node tools/check.mjs && node tools/run-tests.mjs')
   assert.match(workflow, /npm run check:rules -- --base/)
-  const tests = parts('tests'), native = parts('native'), counting = list => Array.from({ length: list.length }, (_, i) => i + 1)
+  const tests = parts('tests'), native = parts('native'), mac = parts('native-mac'), counting = list => Array.from({ length: list.length }, (_, i) => i + 1)
   assert.deepEqual(tests, counting(tests))
   assert.ok(job('tests').includes(`node tools/run-test-shard.mjs \${{ matrix.part }}/${tests.length}\n`))
   assert.ok(job('tests').includes(`name: 单元测试 \${{ matrix.part }}/${tests.length}\n`))
   assert.deepEqual(native, counting(native))
+  assert.deepEqual(mac, counting(mac))
   assert.ok(job('native').includes(`name: 真机检查 \${{ matrix.part }}/${native.length}\n`))
-  // Each machine lists its own share (chosen by the change on a pull request) and runs that.
-  assert.ok(job('native').includes(`node tools/run-native-checks.mjs --where cloud --shard \${{ matrix.part }}/${native.length} `))
-  assert.ok(job('native').includes(`node tools/run-native-checks.mjs --only \${{ steps.pick.outputs.ids }} --shard \${{ matrix.part }}/${native.length} `))
+  assert.ok(job('native-mac').includes(`name: 真机检查 Mac \${{ matrix.part }}/${mac.length}\n`))
+  assert.ok(mac.length <= 5, 'GitHub 同时最多开 5 台 Mac')
+  // Each machine lists its own share of its place's checks (chosen by the change on a pull
+  // request) and runs that, one of as many shares as its job has machines; the Macs run the
+  // very same steps (#369).
+  assert.ok(job('native').includes('node tools/run-native-checks.mjs --where "$NATIVE_WHERE" --shard "$NATIVE_SHARE" $NATIVE_SELECT --list '))
+  assert.ok(job('native').includes('node tools/run-native-checks.mjs --only "$NATIVE_IDS" --shard "$NATIVE_SHARE" $NATIVE_RECORD\n'))
+  assert.equal(job('native').split('NATIVE_SHARE: ${{ matrix.part }}/${{ strategy.job-total }}\n').length, 3, '挑的和跑的是同一份')
+  assert.ok(job('native').includes('NATIVE_IDS: ${{ steps.pick.outputs.ids }}\n'), '挑出的名字经环境变量传，不拼进命令')
+  assert.match(job('native'), /\n\s+runs-on: ubuntu-latest\n[\s\S]*\n\s+NATIVE_WHERE: linux\n[\s\S]*\n\s+steps: &native-steps\n/)
+  assert.match(job('native-mac'), /\n\s+runs-on: macos-[\d.]+\n[\s\S]*\n\s+NATIVE_WHERE: mac\n[\s\S]*\n\s+steps: \*native-steps\n/)
+  assert.deepEqual([...new Set(nativeChecks.map(check => check.where))].sort(), ['linux', 'local', 'mac'])
   // The rules job also runs check.mjs, which npm test begins with.
   assert.match(scripts['check:rules'], /node tools\/check\.mjs$/)
 })
@@ -124,8 +136,11 @@ test('缓存：每台机器直接恢复装好的依赖，认法不看版本号�
     assert.equal(restore(block), restore(job('rules')), `${name} 和 rules 恢复同一份`)
     assert.match(block, /- if: steps\.modules\.outputs\.cache-hit != 'true'\n\s+run: npm ci /, `${name} 没恢复到才安装`)
     assert.doesNotMatch(block, /cache: npm/, `${name} 不再另存 npm 下载缓存`)
-    assert.equal(block.includes('actions/cache/save'), name === 'rules', `只有 rules 存`)
+    assert.equal(block.includes('actions/cache/save'), name !== 'tests', 'rules 存 Linux 的，Mac 的由真机检查存')
   }
+  const own = job('native'), macSave = own.slice(own.indexOf('actions/cache/save') - 160, own.indexOf('actions/cache/save'))
+  const macOnly = /- if: runner\.os == 'macOS' && github\.event_name != 'pull_request' && steps\.modules\.outputs\.cache-hit != 'true'\n\s+uses: $/
+  assert.match(macSave, macOnly, 'Linux 的由 rules 存')
   const rules = job('rules'), save = rules.slice(rules.indexOf('actions/cache/save') - 120, rules.indexOf('actions/cache/save'))
   assert.match(save, /github\.event_name != 'pull_request' && steps\.modules\.outputs\.cache-hit != 'true'/, 'PR 不存，main 或手动跑才存')
   assert.ok(!rules.includes('electron'), 'main 也跑真机检查，Electron 由它缓存')
@@ -137,21 +152,30 @@ test('云端按改动挑 (#329)：PR 按 main 的记录挑，main 全跑并记�
   const native = job('native')
   assert.match(native, /fetch-depth: \$\{\{ env\.NATIVE_MODE == 'select' && '0' \|\| '1' \}\}/, '挑的时候要和记录的提交比，取完整历史')
   assert.match(native, /- if: env\.NATIVE_MODE == 'select'\n\s+uses: actions\/cache\/restore@v6\n\s+with:\n\s+path: \.scratch\/cloud-records\n\s+key: native-records-\$\{\{ github\.event\.pull_request\.base\.sha \|\| github\.sha \}\}\n\s+restore-keys: native-records-\n/)
-  assert.match(native, /\$\{\{ env\.NATIVE_MODE == 'select' && '--select \.scratch\/cloud-records' \|\| '' \}\} --list/)
-  assert.match(native, /\$\{\{ env\.NATIVE_MODE == 'record' && '--record \.scratch\/cloud-records' \|\| '' \}\}\n/)
+  assert.match(native, /NATIVE_SELECT: \$\{\{ env\.NATIVE_MODE == 'select' && '--select \.scratch\/cloud-records' \|\| '' \}\}\n/)
+  assert.match(native, /NATIVE_RECORD: \$\{\{ env\.NATIVE_MODE == 'record' && '--record \.scratch\/cloud-records' \|\| '' \}\}\n/)
   const after = native.slice(native.indexOf('id: pick'))
-  for (const step of ['actions/cache@v6', 'electron/install.js', 'chrome-sandbox', 'xvfb-run']) assert.match(after.slice(0, after.indexOf(step)), /- if: steps\.pick\.outputs\.ids != ''[^\n]*\n[^\n]*$/, `${step} 只在有要跑的时候`)
-  assert.match(native, /- if: env\.NATIVE_MODE == 'record'\n\s+uses: actions\/upload-artifact@v7\n\s+with:\n\s+name: native-records-\$\{\{ matrix\.part \}\}/)
+  // Linux only: Chromium's sandbox set up, and a virtual screen.
+  const sandbox = /- if: steps\.pick\.outputs\.ids != '' && runner\.os == 'Linux'\n\s+run: sudo chown root:root node_modules\/electron\/dist\/chrome-sandbox/
+  assert.match(native, sandbox)
+  const screen = /\n\s+wrap=\(\); \[ "\$RUNNER_OS" = Linux \] && wrap=\(xvfb-run [^\n]+\)\n\s+"\$\{wrap\[@\]\}" node tools\/run-native-checks\.mjs --only /
+  assert.match(native, screen)
+  for (const step of ['actions/cache@v6', 'electron/install.js', 'chrome-sandbox', 'run: |\n          wrap=']) {
+    assert.match(after.slice(0, after.indexOf(step)), /- if: steps\.pick\.outputs\.ids != ''[^\n]*\n[^\n]*$/, `${step} 只在有要跑的时候`)
+  }
+  const upload = new RegExp([/- if: env\.NATIVE_MODE == 'record'\n\s+uses: actions\/upload-artifact@v7\n\s+with:\n/,
+    /\s+name: native-records-\$\{\{ env\.NATIVE_WHERE \}\}-\$\{\{ matrix\.part \}\}\n/].map(part => part.source).join(''))
+  assert.match(native, upload, 'Linux 和 Mac 同号的两台不重名')
   const records = job('records'), alarm = job('alarm')
-  assert.match(records, /needs: native\n\s+if: github\.event_name == 'push' \|\| inputs\.mode == 'record'\n/, '真机检查全过才存记录')
+  assert.match(records, /needs: \[native, native-mac\]\n\s+if: github\.event_name == 'push' \|\| inputs\.mode == 'record'\n/, '真机检查全过才存记录')
   assert.match(records, /pattern: native-records-\*[\s\S]*merge-multiple: true[\s\S]*node tools\/cloud-records\.mjs settle \.scratch\/cloud-records[\s\S]*actions\/cache\/save@v6[\s\S]*key: native-records-\$\{\{ github\.sha \}\}/)
-  assert.match(alarm, /needs: \[rules, tests, native, records\]\n\s+if: always\(\) && github\.event_name == 'push'\n/)
+  assert.match(alarm, /needs: \[rules, tests, native, native-mac, records\]\n\s+if: always\(\) && github\.event_name == 'push'\n/)
   assert.match(alarm, /issues: write[\s\S]*node tools\/main-alarm\.mjs "\$NEEDS"\n\s+env:\n\s+NEEDS: \$\{\{ toJSON\(needs\) \}\}/)
 })
 
 test('试跑 (#345)：手动点名几项真机检查，只开一台试跑机器跑它们，整轮的机器都不开；Linux 套虚拟屏幕，遇到没过就停，不论成败都留现场', () => {
   assert.match(workflow, /workflow_dispatch:\n\s+inputs:[\s\S]*\n\s+try:\n\s+description: [^\n]+\n\s+type: string\n[\s\S]*\n\s+runner:\n[\s\S]*options: \[ubuntu-latest, macos-26, macos-15\][\s\S]*\n\s+repeat:\n[^\n]+\n\s+type: number\n/)
-  for (const name of ['rules', 'tests', 'native']) assert.match(job(name), /\n\s+if: \$\{\{ !inputs\.try \}\}\n/, `${name} 试跑时不开`)
+  for (const name of ['rules', 'tests', 'native', 'native-mac']) assert.match(job(name), /\n\s+if: \$\{\{ !inputs\.try \}\}\n/, `${name} 试跑时不开`)
   const trial = job('try')
   assert.match(trial, /\n\s+if: \$\{\{ inputs\.try \}\}\n\s+runs-on: \$\{\{ inputs\.runner \}\}\n/)
   assert.match(trial, /wrap=\(\); \[ "\$RUNNER_OS" = Linux \] && wrap=\(xvfb-run [^\n]+\)\n/)
