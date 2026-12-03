@@ -1,16 +1,17 @@
 #!/usr/bin/env node
 // Native checks: offscreen Electron driven with real input events.
-// Those marked cloud run on GitHub's Linux machines, split over several with --shard 2/4
-// and balanced by the measured times in tools/native-check-times.json; the rest do not pass
-// on GitHub's machines and run on the Mac that does the work (#316, #368), several at once,
-// longest first by tools/native-local-times.json. While working, --only runs the few a
-// change touches. Each check's output and evidence stay under
+// Most run on GitHub's Linux machines and a few on its Macs (#369), split over several with
+// --where linux --shard 2/4 and balanced by the times measured there in
+// tools/native-check-times.json; the rest pass on neither and run on the Mac that does the
+// work (#316, #368), several at once, longest first by tools/native-local-times.json.
+// While working, --only runs the few a change touches. Each check's output and evidence stay under
 // .scratch/native-checks and its own .scratch folder; only the results are printed.
 import { spawn } from 'node:child_process'
 import { appendFileSync, createWriteStream, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { availableParallelism } from 'node:os'
 import { basename, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { retriesFile } from './cloud-records.mjs'
 import { holdMachine, localConfig } from './native-lease.mjs'
 import { coverageStore, fingerprint, markFull, readCoverage, recordingEnv, recordPath, saveRecord, snapshot } from './native-coverage.mjs'
 import { selectChecks } from './native-select.mjs'
@@ -23,8 +24,10 @@ import { due, mainScratch } from './scratch-prune.mjs'
 const root = fileURLToPath(new URL('../', import.meta.url))
 
 // [id, check file in tools/renderer-preview, arguments, which share of it]; renderer-smoke
-// is the browser regression. Not cloud yet: on Linux their text, pixels, Command key or
-// captures differ from the Mac they were read on (#316). clip-visibility is not here: it
+// is the browser regression. Where each runs: on GitHub's Linux machines unless named here.
+// On GitHub's Macs those whose corners read otherwise on Linux; on the Mac that does the
+// work those whose text, pixels or timing differ on both (tried 2026-12-03, #368, #369).
+// clip-visibility is not here: it
 // compares with a copy from before its fix that is kept only locally, a one-time
 // red-green proof rather than a regression.
 // The browser regression in shares about as long as its longest section (#368), by the
@@ -32,7 +35,8 @@ const root = fileURLToPath(new URL('../', import.meta.url))
 // checks run, so more shares only add their start-up: with the queue 6 kept every lane busy.
 const smokeShares = 6
 const smokeIds = Array.from({ length: smokeShares }, (_, i) => `renderer-smoke-${i + 1}`)
-const local = new Set(['text', 'outlines-1', 'outlines-2', 'outlines-3', 'details', ...smokeIds])
+const places = { mac: ['outlines-1', 'outlines-2', 'outlines-3'], local: ['text', 'details', ...smokeIds] }
+const placeOf = id => Object.keys(places).find(where => places[where].includes(id)) ?? 'linux'
 export const nativeChecks = [
   ['selection-semantics-1', 'selection-semantics', [], '1/2'], ['selection-semantics-2', 'selection-semantics', [], '2/2'], ['outlines-1', 'outlines', [], '1/3'], ['outlines-2', 'outlines', [], '2/3'], ['outlines-3', 'outlines', [], '3/3'], ['details'], ['theme'], ['image', 'image', ['--port']],
   ['text'], ['text-format', 'text', ['--format']], ...[1, 2, 3, 4, 5, 6, 7].map(part => [`typing-${part}`, 'text', ['--typing'], `${part}/7`]),
@@ -44,7 +48,7 @@ export const nativeChecks = [
   ['laser'], ['snapping'], ['draw'], ['video', 'video', ['--port']], ['copy-image'], ['print'], ['annotation'],
   ['slides'], ['actions'], ['focus-1', 'focus', [], '1/2'], ['focus-2', 'focus', [], '2/2'], ['clipboard'], ['control-clipboard'], ['record-conflicts'], ['resource-conflicts'],
   ...smokeIds.map((id, i) => [id, 'renderer-smoke', [], `${i + 1}/${smokeShares}`]),
-].map(([id, file = id, args = [], part]) => ({ id, file, args, part, cloud: !local.has(id) }))
+].map(([id, file = id, args = [], part]) => ({ id, file, args, part, where: placeOf(id) }))
 
 // One port for all the checks of a lane: they run one after another in it.
 const ports = ['SELECTION', 'DETAILS', 'OUTLINES', 'THEME', 'BOOKMARK_MEDIA', 'ACTION', 'ANNOTATION', 'CLIPBOARD', 'CONNECTION', 'CLIP',
@@ -73,18 +77,18 @@ export function shard(checks, times, index, count) {
 // On the Mac several run at once (#321), each lane with a port of its own counted up from
 // --port and its own prebundled dependencies, taking the next check when it is free (#368). As many lanes
 // as the machine has cores, less two for the system and the rest: 8 on an M1 Max, where
-// the whole lot then took 143 s and checks timed by frames still passed. Only the Mac ones
+// the whole lot then took 143 s and checks timed by frames still passed. Only the local ones
 // were proven side by side; the cloud ones keep one lane unless --lanes says otherwise.
 export function laneCount(checks, { lanes, shard } = {}, cores = availableParallelism()) {
   if (lanes) return Number(lanes)
-  return !shard && checks.every(check => !check.cloud) ? Math.max(1, cores - 2) : 1
+  return !shard && checks.every(check => check.where === 'local') ? Math.max(1, cores - 2) : 1
 }
 // Longest first (#368): the lanes take the next from here as each comes free, so one that
 // finishes early is not left idle while another still has two to run.
 export function queueOrder(checks, times) {
   return [...checks].sort((a, b) => (times[b.id] ?? 60) - (times[a.id] ?? 60) || a.id.localeCompare(b.id))
 }
-// Seconds each took: the cloud ones on GitHub's Linux machines, the rest on the Mac.
+// Seconds each took: the cloud ones on the GitHub machine each runs on, the rest on the Mac.
 // The browser regression's shares take what their sections take (#368).
 const smokeTimes = () => Object.fromEntries(nativeChecks.filter(check => check.file === 'renderer-smoke')
   .map(check => [check.id, shareSeconds(...check.part.split('/').map(Number))]))
@@ -96,13 +100,13 @@ export const checkTimes = () => ({
 
 function chosen() {
   const only = option('--only'), part = option('--shard'), where = option('--where')
-  if (where && !['cloud', 'local'].includes(where)) throw new Error('--where 只能是 cloud 或 local。')
+  if (where && !['linux', 'mac', 'local'].includes(where)) throw new Error('--where 只能是 linux、mac 或 local。')
   if (only) {
     const ids = only.split(','), unknown = ids.filter(id => !nativeChecks.some(check => check.id === id))
     if (unknown.length) throw new Error(`没有这些真机检查：${unknown.join('、')}`)
     return nativeChecks.filter(check => ids.includes(check.id))
   }
-  const checks = where ? nativeChecks.filter(check => check.cloud === (where === 'cloud')) : nativeChecks
+  const checks = where ? nativeChecks.filter(check => check.where === where) : nativeChecks
   if (!part) return checks
   const [index, count] = part.split('/').map(Number)
   if (!(count >= 1 && index >= 1 && index <= count)) throw new Error('--shard 写成「第几份/共几份」，比如 2/4。')
@@ -175,7 +179,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   // pull request's run so by the records main's run left there (--select, #329). Records
   // are kept by the Mac for its local ones, and by main's run on the cloud for all it ran
   // (--record).
-  const store = system === 'mac' && !process.env.CI ? coverageStore(root) : null, localChecks = nativeChecks.filter(check => !check.cloud)
+  const store = system === 'mac' && !process.env.CI ? coverageStore(root) : null, localChecks = nativeChecks.filter(check => check.where === 'local')
   const cloud = option('--select'), keep = option('--record') ?? store
   if ((cloud || store && option('--where') === 'local' && !option('--shard')) && !option('--only') && !process.argv.includes('--all')) {
     const { ids, lines } = selectChecks(root, cloud ?? store, checks, cloud ? { rules: cloudRules } : {})
@@ -213,7 +217,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       ...process.env, HICANVAS_TEST_ELECTRON: electron, HICANVAS_NATIVE_PORT: port, ...used > 1 && { HICANVAS_NATIVE_LANE: String(i + 1) },
       ...Object.fromEntries(ports.map(name => [`HICANVAS_${name}_PORT`, port])),
     }
-    const recording = keep && (option('--record') || !check.cloud) ? join(root, '.scratch/native-coverage-run', check.id) : null
+    const recording = keep && (option('--record') || check.where === 'local') ? join(root, '.scratch/native-coverage-run', check.id) : null
     const { result, output } = await attempt(check, env, recording, { fallback: Boolean(option('--record')) })
     if (recording && result.code === 0 && !result.unrecorded) await record(check, recording, keep, before)
     else if (recording) rmSync(recording, { recursive: true, force: true })
@@ -244,7 +248,11 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (store && full && !failed.length) { const code = fingerprint(before); markFull(store, code === fingerprint(snapshot(root)) ? code : null) }
   // How often each retried its screenshots or ran again, for main's run to count over its
   // last runs (#337, tools/cloud-records.mjs).
-  if (option('--record')) mkdirSync(keep, { recursive: true }), writeFileSync(join(keep, `retries-${(option('--shard') ?? '1/1').split('/')[0]}.json`), JSON.stringify(Object.fromEntries(results.map(result => [result.id, (result.retries ?? 0) + (result.rerun && !result.unrecorded ? 1 : 0)]))))
+  if (option('--record')) {
+    const retried = Object.fromEntries(results.map(result => [result.id, (result.retries ?? 0) + (result.rerun && !result.unrecorded ? 1 : 0)]))
+    mkdirSync(keep, { recursive: true })
+    writeFileSync(join(keep, retriesFile(system, option('--shard') ?? undefined)), JSON.stringify(retried))
+  }
   const cleared = await pruned
   if (cleared) console.log(`\n${cleared}`)
   process.exitCode = failed.length ? 1 : 0

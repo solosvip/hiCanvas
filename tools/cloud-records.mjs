@@ -14,6 +14,11 @@ import { markFull } from './native-coverage.mjs'
 
 export const kept = 10, window = 5, limit = 3
 
+// Each machine's tally of retries in a file of its own: a Linux machine and a Mac with the
+// same share number would otherwise write over each other (#369).
+export const retriesFile = (system, shard = '1/1') => `retries-${system}-${shard.split('/')[0]}.json`
+const retriesFiles = /^retries-[a-z]+-\d+\.json$/
+
 // The history with this run added, newest last.
 export const withRun = (history, run) => [...history, run].slice(-kept)
 // The checks that retried in at least `limit` of the last `window` runs.
@@ -25,7 +30,10 @@ export function retryingAgain(history) {
 
 export function settle(folder, { commit = process.env.GITHUB_SHA ?? '', now = new Date() } = {}) {
   const file = join(folder, 'retry-history.json'), history = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : [], retries = {}
-  for (const name of readdirSync(folder).filter(name => /^retries-\d+\.json$/.test(name))) { Object.assign(retries, JSON.parse(readFileSync(join(folder, name), 'utf8'))); rmSync(join(folder, name)) }
+  for (const name of readdirSync(folder).filter(name => retriesFiles.test(name))) {
+    Object.assign(retries, JSON.parse(readFileSync(join(folder, name), 'utf8')))
+    rmSync(join(folder, name))
+  }
   const next = withRun(history, { commit, at: now.toISOString(), retries })
   writeFileSync(file, JSON.stringify(next, null, 1))
   markFull(folder)

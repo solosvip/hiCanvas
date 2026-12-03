@@ -1,7 +1,8 @@
 name: hiCanvas checks
 
 # The whole check, split over machines that run at once (#316, #328, #329): rules and build
-# on one, the tests in six shares, the native checks on twenty-four. A pull request's native
+# on one, the tests in six shares, the native checks on twenty-four Linux machines and the
+# few that only pass on a Mac on three of GitHub's Macs (#369). A pull request's native
 # checks run only what its change touches, by the records main's run left of what each
 # check ran (tools/native-select.mjs): a machine with nothing to run stops in seconds.
 # Main runs every one, recording, as the net for what that choice missed: when it fails an
@@ -102,16 +103,21 @@ jobs:
         run: npm ci --ignore-scripts --no-audit --no-fund
       - run: node tools/run-test-shard.mjs ${{ matrix.part }}/6
 
+  # The Linux machines' native checks; native-mac below runs the same steps on the Macs
+  # (#369). Each machine lists its share of the checks for its place (--where), one of as
+  # many shares as its job has machines.
   native:
     name: 真机检查 ${{ matrix.part }}/24
     if: ${{ !inputs.try }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    env:
+      NATIVE_WHERE: linux
     strategy:
       fail-fast: false
       matrix:
         part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24]
-    steps:
+    steps: &native-steps
       # Choosing compares with the commit main's records were made on: the whole history.
       - uses: actions/checkout@v7
         with:
@@ -129,6 +135,12 @@ jobs:
           key: modules-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.scratch/npm-cache-key.json') }}
       - if: steps.modules.outputs.cache-hit != 'true'
         run: npm ci --ignore-scripts --no-audit --no-fund
+      # Linux's are saved by rules; the Macs save their own, as rules does.
+      - if: runner.os == 'macOS' && github.event_name != 'pull_request' && steps.modules.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: node_modules
+          key: ${{ steps.modules.outputs.cache-primary-key }}
       # Main's records, of the commit the pull request was based on or else the latest; none
       # found, everything runs.
       - if: env.NATIVE_MODE == 'select'
@@ -141,8 +153,11 @@ jobs:
       # found other records than the next can drop only its own.
       - id: pick
         run: |
-          node tools/run-native-checks.mjs --where cloud --shard ${{ matrix.part }}/24 ${{ env.NATIVE_MODE == 'select' && '--select .scratch/cloud-records' || '' }} --list | tee .scratch/pick.txt
+          node tools/run-native-checks.mjs --where "$NATIVE_WHERE" --shard "$NATIVE_SHARE" $NATIVE_SELECT --list | tee .scratch/pick.txt
           echo "ids=$(tail -n 1 .scratch/pick.txt | tr ' ' ',')" >> "$GITHUB_OUTPUT"
+        env:
+          NATIVE_SHARE: ${{ matrix.part }}/${{ strategy.job-total }}
+          NATIVE_SELECT: ${{ env.NATIVE_MODE == 'select' && '--select .scratch/cloud-records' || '' }}
       - if: steps.pick.outputs.ids != ''
         uses: actions/cache@v6
         id: electron
@@ -153,25 +168,47 @@ jobs:
           key: electron-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('node_modules/electron/package.json') }}
       - if: steps.pick.outputs.ids != '' && steps.electron.outputs.cache-hit != 'true'
         run: node node_modules/electron/install.js
-      # Chromium's sandbox stays on: the checks verify sandboxed pages.
-      - if: steps.pick.outputs.ids != ''
+      # Chromium's sandbox stays on: the checks verify sandboxed pages. Linux has no screen: a
+      # virtual one. The Mac has both.
+      - if: steps.pick.outputs.ids != '' && runner.os == 'Linux'
         run: sudo chown root:root node_modules/electron/dist/chrome-sandbox && sudo chmod 4755 node_modules/electron/dist/chrome-sandbox
       - if: steps.pick.outputs.ids != ''
-        run: xvfb-run -a --server-args="-screen 0 1920x1080x24" node tools/run-native-checks.mjs --only ${{ steps.pick.outputs.ids }} --shard ${{ matrix.part }}/24 ${{ env.NATIVE_MODE == 'record' && '--record .scratch/cloud-records' || '' }}
+        run: |
+          wrap=(); [ "$RUNNER_OS" = Linux ] && wrap=(xvfb-run -a --server-args="-screen 0 1920x1080x24")
+          "${wrap[@]}" node tools/run-native-checks.mjs --only "$NATIVE_IDS" --shard "$NATIVE_SHARE" $NATIVE_RECORD
+        env:
+          NATIVE_IDS: ${{ steps.pick.outputs.ids }}
+          NATIVE_SHARE: ${{ matrix.part }}/${{ strategy.job-total }}
+          NATIVE_RECORD: ${{ env.NATIVE_MODE == 'record' && '--record .scratch/cloud-records' || '' }}
       - if: env.NATIVE_MODE == 'record'
         uses: actions/upload-artifact@v7
         with:
-          name: native-records-${{ matrix.part }}
+          name: native-records-${{ env.NATIVE_WHERE }}-${{ matrix.part }}
           path: .scratch/cloud-records
           retention-days: 1
           if-no-files-found: error
       - if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: native-${{ matrix.part }}
+          name: native-${{ env.NATIVE_WHERE }}-${{ matrix.part }}
           path: .scratch
           include-hidden-files: true
           retention-days: 5
+
+  # GitHub's Macs, for the checks that pass there but not on Linux (#369): their machine
+  # count shares them out, as for Linux; GitHub runs at most five of its Macs at once.
+  native-mac:
+    name: 真机检查 Mac ${{ matrix.part }}/3
+    if: ${{ !inputs.try }}
+    runs-on: macos-26
+    timeout-minutes: 10
+    env:
+      NATIVE_WHERE: mac
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
+    steps: *native-steps
 
   # One machine for the checks named by hand (#345): to move the Mac's checks to the cloud
   # one by one, or to chase one that fails now and then. The rest of the run is left out.
@@ -226,7 +263,7 @@ jobs:
   # check retried a screenshot over main's last runs (tools/cloud-records.mjs).
   records:
     name: 执行记录
-    needs: native
+    needs: [native, native-mac]
     if: github.event_name == 'push' || inputs.mode == 'record'
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -256,7 +293,7 @@ jobs:
   # Main's run failing opens an issue that stops other merges; passing again closes it.
   alarm:
     name: main 兜底
-    needs: [rules, tests, native, records]
+    needs: [rules, tests, native, native-mac, records]
     if: always() && github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 3
