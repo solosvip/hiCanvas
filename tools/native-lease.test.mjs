@@ -1,0 +1,76 @@
+import './test-sandbox.mjs'
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { holdMachine, localConfig, localConfigPath } from './native-lease.mjs'
+import { pruneList } from './scratch-prune.mjs'
+
+// The local native checks queue on this Mac's whiteboard themselves (#335): a fake
+// whiteboard answers like the real one and keeps what it was asked.
+function whiteboard({ views = [], refuse = null, late = null } = {}) {
+  const calls = []
+  const board = (verb, ...args) => {
+    const resource = args[args.indexOf('--资源') + 1]
+    calls.push(verb === '查看' ? verb : `${verb} ${resource}`)
+    if (verb === '查看') return { code: 0, out: views.shift() ?? '' }
+    if (verb === '申请' && resource === refuse) return { code: 1, out: '资源名不对' }
+    if (verb === '申请') return { code: 0, out: `${resource}：${resource === late ? '还没轮到，前面还有 1 个' : '轮到你了，可以开始'}\n` }
+    if (verb === '等待' && resource === late) return { code: 2, out: `${resource}：等了 1 分钟还没轮到` }
+    return { code: 0, out: '' }
+  }
+  return { board, calls }
+}
+const run = (board, more = {}) => holdMachine({
+  config: { board: ['whiteboard'], yieldTo: ['other 全量检查'] }, board, name: 'hiCanvas 检查 wt', resources: ['hiCanvas 全量检查', 'hiCanvas 端口 43400-43401'],
+  ports: [43400, 43401], minutes: 10, note: '本机真机检查', wait: 0, log: () => {}, portFree: async () => true, ...more,
+})
+
+test('本机检查：先等要让路的项目，再登记、排到再跑，跑完释放；释放两次也只释放一次', async () => {
+  const { board, calls } = whiteboard({ views: ['other 全量检查：himind 占用中，到 12:08\n', 'other 全量检查：himind 占用中，到 12:08\nmine 全量检查：x 占用中', 'mine 全量检查：x 占用中\n'] })
+  const lines = [], release = await run(board, { log: line => lines.push(line) })
+  assert.deepEqual(calls, ['查看', '查看', '查看', '申请 hiCanvas 全量检查', '申请 hiCanvas 端口 43400-43401', '等待 hiCanvas 全量检查', '等待 hiCanvas 端口 43400-43401'])
+  assert.equal(lines.length, 1, '等让路只说一次'); assert.match(lines[0], /himind 占用中/)
+  release(); release()
+  assert.deepEqual(calls.slice(7), ['释放 hiCanvas 全量检查', '释放 hiCanvas 端口 43400-43401'])
+})
+
+test('本机检查：登记不成、排不到、等让路等太久、端口一直被占，都不跑并放回已登记的', async () => {
+  let board = whiteboard({ refuse: 'hiCanvas 端口 43400-43401' })
+  await assert.rejects(run(board.board), /登记「hiCanvas 端口 43400-43401」没成/)
+  assert.deepEqual(board.calls.slice(-1), ['释放 hiCanvas 全量检查'])
+  board = whiteboard({ late: 'hiCanvas 全量检查' })
+  const lines = []
+  await assert.rejects(run(board.board, { log: line => lines.push(line) }), /没轮到/)
+  assert.match(lines[0], /^排队：.*还没轮到/)
+  assert.deepEqual(board.calls.slice(-2), ['释放 hiCanvas 全量检查', '释放 hiCanvas 端口 43400-43401'])
+  board = whiteboard({ views: Array(9).fill('other 全量检查：himind 占用中\n') })
+  await assert.rejects(run(board.board, { patience: 0 }), /还被占着/)
+  assert.ok(!board.calls.some(call => call.startsWith('申请')), '没轮到让路就不登记')
+  board = whiteboard()
+  await assert.rejects(run(board.board, { portFree: async port => port !== 43401, portPatience: 0 }), /端口 43401 被别的程序占着/)
+  assert.deepEqual(board.calls.slice(-2), ['释放 hiCanvas 全量检查', '释放 hiCanvas 端口 43400-43401'])
+})
+
+test('本机检查：端口暂时被占就等它空出来；这台电脑写明没人共用时不碰白板、照样核对端口', async () => {
+  let checks = 0
+  const { board } = whiteboard(), release = await run(board, { portFree: async () => ++checks > 2 })
+  assert.equal(checks, 4); release()
+  const free = []
+  const none = await holdMachine({ config: { board: false, yieldTo: [] }, ports: [43400], wait: 0, log: () => {}, portFree: async port => { free.push(port); return true } })
+  assert.deepEqual(free, [43400]); none()
+})
+
+test('本机检查：没有这台电脑的配置就不跑，配置写错也不跑；自动清理不会删掉它', () => {
+  const scratch = mkdtempSync(join(tmpdir(), 'native-lease-'))
+  try {
+    assert.throws(() => localConfig(scratch), /native-local\.json 不在/)
+    writeFileSync(localConfigPath(scratch), '{"board": "python3"}')
+    assert.throws(() => localConfig(scratch), /board 要么是白板命令/)
+    writeFileSync(localConfigPath(scratch), '{"board": false}')
+    assert.deepEqual(localConfig(scratch), { board: false, yieldTo: [] })
+    const pruned = pruneList(scratch, { named: () => new Set(), closed: new Set(Array.from({ length: 9999 }, (_, i) => i)), now: Date.now() + 365 * 864e5 })
+    assert.deepEqual(pruned, [])
+  } finally { rmSync(scratch, { recursive: true, force: true }) }
+})
