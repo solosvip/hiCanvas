@@ -6,24 +6,10 @@ import { executeCanvasCommands, recordCanvasTransaction, undoCanvasTransaction, 
 import { shapeToPagePoint } from '../renderer/geometry.js'
 import { getIndicesBetween } from '@tldraw/utils'
 import { creationFixture } from './creation-test-fixture.mjs'
+import { geo, frame, arrow, bind, both, reparent, reorder, run, layers } from './layer-order-fixture.mjs'
 
 // Which layer a bound arrow is in and where in it, as the isolated legacy app has it
 // (#295; 2026-12-01, K01, K03, N16-N20). Read as "parent: children from the bottom".
-const geo = (id, x, y, extra = {}) => ({ type: 'create_shape', id: `shape:${id}`, shapeType: 'geo', x, y, props: { w: 100, h: 100, fill: 'solid' }, ...extra })
-const frame = (id, x, y, extra = {}) => ({ type: 'create_shape', id: `shape:${id}`, shapeType: 'frame', x, y, props: { w: 600, h: 560 }, ...extra })
-const arrow = (id, x = 200, y = 350, extra = {}) => ({ type: 'create_shape', id: `shape:${id}`, shapeType: 'arrow', x, y, props: { start: { x: 0, y: 0 }, end: { x: 200, y: 0 } }, ...extra })
-const bind = (from, terminal, to, id = `${from}-${terminal}`) => ({ type: 'put', record: { id: `binding:${id}`, typeName: 'binding', type: 'arrow', fromId: `shape:${from}`, toId: `shape:${to}`, meta: {}, props: { terminal, normalizedAnchor: { x: .5, y: .5 }, isExact: false, isPrecise: false, snap: 'none' } } })
-const both = (from, start, end) => [bind(from, 'start', start), bind(from, 'end', end)]
-const reparent = (ids, parent) => ({ type: 'reparent_shapes', ids: ids.map(id => `shape:${id}`), parentId: parent === 'page' ? 'page:page' : `shape:${parent}` })
-const reorder = (ids, operation) => ({ type: 'reorder_shapes', ids: ids.map(id => `shape:${id}`), operation })
-const name = id => id.replace('shape:', '').replace(/^page:.*/, 'page')
-function layers(snapshot) {
-  const shapes = Object.values(snapshot.store).filter(r => r.typeName === 'shape'), rows = []
-  const walk = parent => { const kids = shapes.filter(r => r.parentId === parent).sort((a, b) => a.index < b.index ? -1 : 1); if (kids.length) rows.push(`${name(parent)}: ${kids.map(r => name(r.id)).join(' ')}`); kids.forEach(r => walk(r.id)) }
-  walk(Object.values(snapshot.store).find(r => r.typeName === 'page').id)
-  return rows.join(' | ')
-}
-const run = (snapshot, ...commands) => executeCanvasCommands(snapshot, commands.flat()).snapshot
 // F at the bottom, then B, Y, C, Z, D from the bottom up; B and C side by side.
 const start = (...more) => run(createCanvasSnapshot(), frame('F', 650, 100), geo('B', 100, 300), geo('Y', 100, 500), geo('C', 400, 300), geo('Z', 250, 250), geo('D', 400, 550), ...more)
 const drawn = (...more) => run(start(...more), arrow('A'), both('A', 'B', 'C'))
@@ -218,7 +204,7 @@ test('拖着连接点一路滑：中途有对象插到箭头和连着的对象�
 test('用箭头工具画：按下在组里的对象上就进了组，拖到同组的另一个上还在组里，松手一次保存，一次撤销连箭头一起回去', async () => {
   const f = await creationFixture({ commands: [geo('Y', 100, 600), geo('B', 100, 300), geo('C', 400, 300), geo('Z', 250, 250), { type: 'group_shapes', ids: ['shape:B', 'shape:C'], groupId: 'shape:g' }] })
   try {
-    const made = () => f.previewShapes().find(record => record.type === 'arrow'), kids = (snapshot, parent) => Object.values(snapshot.store).filter(r => r.parentId === parent).sort((a, b) => a.index < b.index ? -1 : 1).map(r => r.type === 'arrow' ? 'A' : name(r.id)).join(' ')
+    const made = () => f.previewShapes().find(record => record.type === 'arrow'), kids = (snapshot, parent) => Object.values(snapshot.store).filter(r => r.parentId === parent).sort((a, b) => a.index < b.index ? -1 : 1).map(r => r.type === 'arrow' ? 'A' : r.id.replace('shape:', '')).join(' ')
     f.interaction.setTool('arrow'); f.pointer('move', 150, 350, { buttons: 0 }); f.pointer('down', 150, 350); f.pointer('move', 160, 354)
     // Both ends still on B, which is in g (legacy K03: an arrow from an object to itself).
     assert.equal(made().parentId, 'shape:g')
@@ -232,4 +218,42 @@ test('用箭头工具画：按下在组里的对象上就进了组，拖到同�
     await f.session.undo()
     assert.equal(kids(f.current(), 'shape:g'), 'B C')
   } finally { f.close() }
+})
+
+// Already above what it is bound to with only arrows between, an arrow stays; a line or
+// any other shape between, it goes just above (#309; isolated legacy 2026-12-03, AL13,
+// AL14, AL20, AL21). C at the top here.
+const onTop = (...more) => run(createCanvasSnapshot(), geo('B', 100, 300), geo('Y', 100, 500), geo('Z', 250, 250), geo('D', 400, 550), geo('C', 400, 300), ...more)
+test('已经在连着的对象上面、中间只隔着箭头（连没连都算）：原地不动；隔着别的对象或线条：挪到紧贴', () => {
+  const first = onTop(arrow('A1'), both('A1', 'B', 'C'))
+  assert.equal(layers(first), 'page: B Y Z D C A1')
+  assert.equal(layers(run(first, arrow('A2', 900, 700), bind('A2', 'end', 'C'))), 'page: B Y Z D C A1 A2')
+  assert.equal(layers(run(first, geo('X', 900, 100), arrow('A2', 900, 700), bind('A2', 'end', 'C'))), 'page: B Y Z D C A2 A1 X')
+  assert.equal(layers(run(onTop(arrow('A1', 900, 700), arrow('A2', 900, 600)), bind('A2', 'end', 'C'))), 'page: B Y Z D C A1 A2')
+  const line = { type: 'create_shape', id: 'shape:L', shapeType: 'line', x: 900, y: 500 }
+  assert.equal(layers(run(onTop(line, arrow('A1', 900, 700)), bind('A1', 'end', 'C'))), 'page: B Y Z D C A1 L')
+})
+
+// Drawn, an arrow is bound at its start first and at its end when let go: each time it
+// is put as above (legacy AL1, AL16-AL19).
+test('画箭头：先连起点、松手连终点，两次各按上面的规则摆', async () => {
+  const draw = async (f, from, to) => { f.interaction.setTool('arrow'); f.pointer('down', ...from); for (let i = 1; i <= 8; i++) f.pointer('move', from[0] + (to[0] - from[0]) * i / 8, from[1] + (to[1] - from[1]) * i / 8); await f.pointer('up', ...to) }
+  const madeLast = f => Object.values(f.current().store).filter(r => r.typeName === 'shape' && r.type === 'arrow' && r.id !== 'shape:A1')[0].id
+  const cTop = [geo('B', 100, 300), geo('Y', 100, 500), geo('Z', 250, 250), geo('D', 400, 550), geo('C', 400, 300)]
+  const bTop = [geo('Y', 100, 500), geo('Z', 250, 250), geo('D', 400, 550), geo('C', 400, 300), geo('B', 100, 300)]
+  for (const [what, board, on, from, to, expected] of [
+    ['C 在最上，已有 B 到 C，再画 B 到 C', cTop, both('A1', 'B', 'C'), [130, 320], [470, 380], 'page: B Y Z D C A2 A1'],
+    ['B 在最上、上面有连着 B 的箭头，画 B 到 C', bTop, [bind('A1', 'end', 'B')], [160, 370], [450, 350], 'page: Y Z D C B A1 A2'],
+    ['B 在最上、上面有连着 B 的箭头，画 C 到 B', bTop, [bind('A1', 'end', 'B')], [450, 350], [160, 370], 'page: Y Z D C B A2 A1'],
+    ['C 在最上、上面有连着 C 的箭头，画 B 到 C', cTop, [bind('A1', 'end', 'C')], [150, 350], [460, 370], 'page: B Y Z D C A2 A1'],
+    ['C 在最上、上面有连着 C 的箭头，画 C 到 B', cTop, [bind('A1', 'end', 'C')], [460, 370], [150, 350], 'page: B Y Z D C A1 A2'],
+  ]) {
+    const f = await creationFixture({ commands: [...board, arrow('A1', 900, 700), ...on] })
+    try {
+      await draw(f, from, to)
+      const id = madeLast(f), names = new Map([[id, 'A2']])
+      assert.equal(layers(f.current(), names), expected, what)
+      assert.equal(Object.values(f.current().store).filter(r => r.typeName === 'binding' && r.fromId === id).length, 2, `${what} 两头都连上`)
+    } finally { f.close() }
+  }
 })

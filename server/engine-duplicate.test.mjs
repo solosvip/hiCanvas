@@ -87,7 +87,7 @@ function pose(records, id) {
 }
 function close(actual, expected) { for (const key of Object.keys(expected)) assert.ok(Math.abs(actual[key] - expected[key]) < 1e-9, `${key}: ${actual[key]} 应接近 ${expected[key]}`) }
 
-test('不同旋转父容器内的副本统一按画布坐标平移，各组在同级最上方且保留原顺序', () => {
+test('不同旋转父容器内的副本统一按画布坐标平移，每个紧贴在原件正上方（#309）', () => {
   const snapshot = initial([
     shape('parent', { shapeType: 'frame', x: 100, y: 200, rotation: Math.PI / 2 }),
     shape('nested', { shapeType: 'group', parentId: 'shape:parent', rotation: 0.3 }),
@@ -103,9 +103,8 @@ test('不同旋转父容器内的副本统一按画布坐标平移，各组在�
     assert.equal(records[copied].parentId, snapshot.store[id].parentId)
   }
   for (const prefix of ['', 'page-']) {
-    const a = records[map[`shape:${prefix}a`]], b = records[map[`shape:${prefix}b`]]
-    assert.ok(snapshot.store[`shape:${prefix}top`].index < a.index)
-    assert.ok(a.index < b.index)
+    const at = id => records[id].index, a = at(map[`shape:${prefix}a`]), b = at(map[`shape:${prefix}b`])
+    assert.ok(at(`shape:${prefix}a`) < a && a < at(`shape:${prefix}b`) && at(`shape:${prefix}b`) < b && b < at(`shape:${prefix}top`), prefix || 'nested')
   }
 })
 

@@ -4,20 +4,21 @@ import { updateRecord } from './commands/update.js'
 
 const higher = (a, b) => a.index < b.index ? 1 : a.index > b.index ? -1 : a.id < b.id ? 1 : a.id > b.id ? -1 : 0
 
-// The lowest place above `below` taken in `layer` by anything but `except`, read off the
-// store's indexes of places and parents. Each index stays the same object until a shape
-// changes place or parent, so while neither does (an end slid along its object, frame
-// by frame) the answer found last time still holds.
+// The lowest place above `below` taken in `layer` by anything but `except`, or with
+// `solid` by anything but `except` and arrows, read off the store's indexes of places and
+// parents. Each index stays the same object until a shape changes place or parent, so
+// while neither does (an end slid along its object, frame by frame) the answer found last
+// time still holds.
 const found = new WeakMap()
-function placeAbove(store, layer, below, except) {
+function placeAbove(store, layer, below, except, solid = false) {
   const places = store.query.index('shape', 'index').get(), parents = store.query.index('shape', 'parentId').get()
   let known = found.get(places)
   if (known?.parents !== parents) found.set(places, known = { parents, answers: new Map() })
-  const key = `${layer} ${below} ${except}`
+  const key = `${layer} ${below} ${except} ${solid}`
   if (known.answers.has(key)) return known.answers.get(key)
   let above
   for (const place of places.keys()) {
-    if (place > below && (above === undefined || place < above) && [...places.get(place)].some(id => id !== except && store.get(id).parentId === layer)) above = place
+    if (place > below && (above === undefined || place < above) && [...places.get(place)].some(id => id !== except && store.get(id).parentId === layer && !(solid && store.get(id).type === 'arrow'))) above = place
   }
   known.answers.set(key, above)
   return above
@@ -34,8 +35,11 @@ function placeAbove(store, layer, below, except) {
  *   another place in its layer; and when a group or frame that has that object comes
  *   to be in another layer. That group or frame only put in front or behind, it stays
  *   (N19). Restyled, moved without changing layer, or let go at one end, it stays.
- *   Already just above, it stays. So an arrow grouped alone with what it is not bound
- *   to comes out again.
+ *   Already above it with nothing but arrows between, bound or not, it stays; a line
+ *   or anything else between, it goes just above (2026-12-03, AL13, AL14, AL20, AL21).
+ *   Drawn, it is bound at its start first and at its end when let go, put each time;
+ *   copied, it starts just above its original (AR1-AR8, AL6-AL12, #309). So an arrow
+ *   grouped alone with what it is not bound to comes out again.
  * - Arrows put in one go are taken from the highest down, so those that go above the
  *   same object keep their order among themselves.
  * Only this batch's net changes are read; a board as it was opened is left as it is.
@@ -77,9 +81,9 @@ export function reconcileArrows(store, journal) {
     if (!layer || lineage(arrow.id).some(record => record.isLocked) || lineage(layer).some(record => record.isLocked)) continue
     const top = targets.map(target => lineage(target.id).find(record => record.parentId === layer)).filter(Boolean).sort(higher)[0]
     if (!top) continue
-    const above = placeAbove(store, layer, top.index, arrow.id)
-    if (arrow.parentId === layer && arrow.index > top.index && (above === undefined || arrow.index < above)) continue
-    const [index] = getIndicesBetween(top.index, above, 1)
+    const wall = placeAbove(store, layer, top.index, arrow.id, true)
+    if (arrow.parentId === layer && arrow.index > top.index && (wall === undefined || arrow.index < wall)) continue
+    const [index] = getIndicesBetween(top.index, placeAbove(store, layer, top.index, arrow.id), 1)
     updateRecord(store, { id: arrow.id, changes: { index, ...(arrow.parentId !== layer && { parentId: layer, ...reparentPose(snapshot, arrow, layer) }) } })
   }
 }
