@@ -7,6 +7,7 @@ import { parse } from '@babel/parser'
 import { checkElectronLaunch } from './check-electron-launch.mjs'
 import {checkContentIsolation} from './check-content-isolation.mjs'
 import { checkIconLibrary } from './check-icon-library.mjs'
+import { countLines, isSourcePath, lineProblem } from './file-lines.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const staged = process.argv.includes('--staged')
@@ -42,10 +43,6 @@ function read(path) {
   return staged ? git(['show', `:${path}`]) : readFileSync(join(root, path), 'utf8')
 }
 
-function lines(content) {
-  return content === '' ? 0 : content.split('\n').length - Number(content.endsWith('\n'))
-}
-
 function resolveBaseline() {
   const index = process.argv.indexOf('--base')
   const requested = index === -1 ? undefined : process.argv[index + 1]
@@ -60,18 +57,15 @@ function resolveBaseline() {
 }
 
 function checkSource(path, content) {
-  if (!/\.(?:[cm]?js|jsx|tsx?|py|sh|swift|rs|css)$/.test(path)) return
-  const count = lines(content)
-  if (count > 900) errors.push(`${path}：${count} 行，超过源码 900 行上限。`)
-  if (!baseline) return
+  if (!isSourcePath(path)) return
+  let previous
   try {
-    const previous = lines(git(['show', `${baseline}:${path}`]))
-    if (previous > 500 && count > previous) {
-      errors.push(`${path}：原文件已超过 500 行，本次仍在增长。`)
-    }
+    if (baseline) previous = countLines(git(['show', `${baseline}:${path}`]))
   } catch {
     // 新文件在基点中没有可比较的旧版本。
   }
+  const problem = lineProblem(countLines(content), previous)
+  if (problem) errors.push(`${path}：${problem}`)
 }
 
 function checkLicenseWatermark(path, content) {
