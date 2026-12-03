@@ -1,0 +1,46 @@
+import './test-sandbox.mjs'
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { stopped } from './merge-guard.mjs'
+import { fingerprint, fullStamp, markFull } from './native-coverage.mjs'
+import { asRollup, releaseVerdict } from './release-gate.mjs'
+
+// A release is held to a full local pass on exactly its code and a green cloud on its
+// commit, checked by the tools rather than remembered (#338).
+const green = asRollup([{ name: '规则与构建', status: 'completed', conclusion: 'success' }, { name: '真机检查 1/18', status: 'completed', conclusion: 'skipped' }])
+
+test('发版闸门：有没提交的改动、没全部通过过、全部通过是在别的代码上、云端没全绿，都不发版', () => {
+  const stamp = { at: '2026-12-02T20:00:00.000Z', code: 'abc' }
+  assert.equal(releaseVerdict({ dirty: '', stamp, code: 'abc', checks: green }), null)
+  assert.match(releaseVerdict({ dirty: ' M package.json', stamp, code: 'abc', checks: green }), /没提交的改动/)
+  assert.match(releaseVerdict({ dirty: '', stamp: null, code: 'abc', checks: green }), /还没有在这份代码上全部通过过/)
+  assert.match(releaseVerdict({ dirty: '', stamp: { at: stamp.at }, code: 'abc', checks: green }), /还没有在这份代码上全部通过过/, '旧记录没有指纹')
+  assert.match(releaseVerdict({ dirty: '', stamp, code: 'abd', checks: green }), /是在别的代码上/)
+  assert.match(releaseVerdict({ dirty: '', stamp, code: 'abc', checks: [] }), /当前提交上云端检查还没开始.*再发版/)
+  assert.match(releaseVerdict({ dirty: '', stamp, code: 'abc', checks: asRollup([{ name: '单元测试 2/3', status: 'completed', conclusion: 'failure' }]) }), /没全过：单元测试 2\/3/)
+  assert.match(releaseVerdict({ dirty: '', stamp, code: 'abc', checks: asRollup([{ name: '规则与构建', status: 'in_progress', conclusion: null }]) }), /没跑完/)
+})
+
+test('发版闸门：全部通过的记录带上那份代码的指纹——和文件先后无关，任何一个文件变了就不同', () => {
+  const files = new Map([['a.js', '1'], ['b.js', '2']])
+  assert.equal(fingerprint(files), fingerprint(new Map([['b.js', '2'], ['a.js', '1']])))
+  assert.notEqual(fingerprint(files), fingerprint(new Map([['a.js', '1'], ['b.js', '3']])))
+  assert.notEqual(fingerprint(files), fingerprint(new Map([['a.js', '1']])))
+  const store = mkdtempSync(join(tmpdir(), 'release-gate-'))
+  try {
+    markFull(store, 'abc'); assert.equal(JSON.parse(readFileSync(fullStamp(store), 'utf8')).code, 'abc')
+    markFull(store); assert.equal(JSON.parse(readFileSync(fullStamp(store), 'utf8')).code, undefined, '跑的过程中代码变了就不记指纹')
+  } finally { rmSync(store, { recursive: true, force: true }) }
+})
+
+test('发版闸门：打包先过闸门；会话里手动建 GitHub 发布也先过闸门', () => {
+  const scripts = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).scripts
+  assert.match(scripts['desktop:pack'], /^node tools\/release-gate\.mjs && /)
+  const branch = () => 'main'
+  assert.match(stopped('gh release create v0.1.0 --notes x', branch, () => '本机还没有在这份代码上全部通过过真机检查'), /^不发版：本机还没有/)
+  assert.equal(stopped('gh release create v0.1.0 --notes x', branch, () => null), null)
+  assert.equal(stopped('gh release view v0.1.0', branch, () => 'x'), null, '只看不拦')
+})

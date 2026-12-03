@@ -4,6 +4,7 @@
 // (tools/renderer-preview/coverage-main.mjs); this turns it into a record per check, kept
 // with the version of every file in it.
 import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -16,11 +17,14 @@ const git = (root, args, options = {}) => execFileSync('git', ['-c', 'core.quote
 export const coverageStore = root => join(mainScratch(root), 'native-coverage')
 export const recordPath = (store, id) => join(store, `${id}.json`)
 export const readRecord = (store, id) => existsSync(recordPath(store, id)) ? JSON.parse(readFileSync(recordPath(store, id), 'utf8')) : null
-// When all the local checks last passed in one go.
+// When all the local checks last passed in one go, and on what code: the fingerprint of the
+// version of every file then (snapshot below), which a release is held to (#338,
+// tools/release-gate.mjs). None when the code changed while they ran.
 export const fullStamp = store => join(store, 'last-full.json')
-export function markFull(store) {
+export const fingerprint = files => createHash('sha256').update([...files].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([path, blob]) => `${path} ${blob}`).join('\n')).digest('hex')
+export function markFull(store, code = null) {
   mkdirSync(store, { recursive: true })
-  writeFileSync(fullStamp(store), JSON.stringify({ at: new Date().toISOString() }))
+  writeFileSync(fullStamp(store), JSON.stringify({ at: new Date().toISOString(), ...code && { code } }))
 }
 
 // The folder one check's run is recorded in, and what its processes are given for it: Node

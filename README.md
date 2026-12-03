@@ -112,6 +112,8 @@ npm ci
 npm run desktop:pack
 ```
 
+打包先过发版闸门（`tools/release-gate.mjs`，#338），不满足就不打包：代码都已提交；本机真机检查在这份代码上全部通过过一次（`npm run check:native -- --where local --all`，全部通过时记下当时每个文件版本的指纹，代码一变就对不上）；云端在当前提交上的检查全部通过。Claude Code 会话里手动 `gh release create` 也先过同一道闸门（`tools/merge-guard.mjs`）。
+
 产物为 `build/desktop/hiCanvas-darwin-arm64/hiCanvas.app` 与 `build/hiCanvas-版本号-mac-arm64.zip`。签名使用 `Developer ID Application: Feng Shu (5QS2RDW5AK)`；没有该证书时停止打包，不生成未签名交付物。本机试用包未做公证和自动更新。`npm run check` 包含桌面服务/MCP 代码的独立打包检查，实际 `.app` 的签名和启动需在 Mac 上验证；打包命令最后自动运行 `npm run desktop:smoke`，使用隔离资料、本机模拟生图接口和应用自带 MCP 冷启动服务，断言脱离源码运行、占位排版、断开后生成与画板恢复。
 
 应用菜单「第三方许可声明…」打开随包的声明：每个打进应用的软件包的名称、版本、许可、源码地址和许可原文，加上 `LICENSE`、`licenses/` 里的原文、包源码里带的版权声明，以及 Electron 和 Chromium 自己的许可。声明在打包时生成：`npm run build` 记下网页用到的文件（`build/bundled-web-files.json`），`npm run desktop:bundle` 加上桌面、服务、MCP 和内容脚本用到的文件，按锁定的版本写出 `build/third-party-licenses/`，打包时放进应用的 `Contents/Resources/third-party-licenses/`。
