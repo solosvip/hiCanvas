@@ -6,6 +6,7 @@
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { createInterface } from 'node:readline'
+import { runQueue } from '../work-queue.mjs'
 
 const folder = process.env.HICANVAS_NATIVE_COVERAGE
 const sessions = new Map(), pages = [], taken = new Map(), failures = [], replies = new Map()
@@ -86,13 +87,11 @@ async function write() {
   await take()
   // The files as the page got them, a few at a time: all at once, with every lane busy,
   // the preview server answers some too late, and those would count as run as a whole.
-  const queue = [...taken], scripts = []
-  await Promise.all(Array.from({ length: 6 }, async () => {
-    for (let item; (item = queue.shift());) {
-      const [url, takes] = item, text = await within(fetch(url).then(response => response.ok ? response.text() : null), 30000, url).catch(() => null)
-      scripts.push({ url, text, takes })
-    }
-  }))
+  const scripts = []
+  await runQueue([...taken], 6, async ([url, takes]) => {
+    const text = await within(fetch(url).then(response => response.ok ? response.text() : null), 30000, url).catch(() => null)
+    scripts.push({ url, text, takes })
+  })
   const lost = [...new Set(pages.flatMap(page => [...page.loaded].filter(([key]) => !page.seen.has(key)).map(([, url]) => url)))]
   await writeFile(join(folder, `page-${process.ppid}-${Date.now()}.json`), JSON.stringify({ scripts, lost, failures, content }))
 }

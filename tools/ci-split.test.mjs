@@ -2,7 +2,7 @@ import './test-sandbox.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
-import { laneCount, lanes, nativeChecks, shard } from './run-native-checks.mjs'
+import { checkTimes, laneCount, nativeChecks, queueOrder, shard } from './run-native-checks.mjs'
 import { selectNativeSuite } from './renderer-preview/native-suites.mjs'
 import { sectionsOf, smokeSections, smokeShare } from './renderer-preview/smoke-sections.mjs'
 import { shareOf } from './run-test-shard.mjs'
@@ -13,7 +13,6 @@ import { shareOf } from './run-test-shard.mjs'
 const workflow = readFileSync(new URL('../.github/workflows/checks.yml', import.meta.url), 'utf8')
 const scripts = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).scripts
 const times = JSON.parse(readFileSync(new URL('./native-check-times.json', import.meta.url), 'utf8'))
-const localTimes = JSON.parse(readFileSync(new URL('./native-local-times.json', import.meta.url), 'utf8'))
 const job = name => workflow.split(/\n {2}(?=[a-z]+:\n)/).find(block => block.startsWith(`${name}:`))
 const parts = name => job(name).match(/part: \[([\d, ]+)\]/)[1].split(',').map(Number)
 
@@ -32,22 +31,22 @@ test('真机检查：名字不重，检查文件都在，上云端的都有实�
   assert.equal(new Set(ids).size, ids.length)
   for (const check of nativeChecks) assert.ok(check.file === 'renderer-smoke' || existsSync(new URL(`./renderer-preview/${check.file}-check.mjs`, import.meta.url)), check.id)
   assert.deepEqual(Object.keys(times).sort(), nativeChecks.filter(check => check.cloud).map(check => check.id).sort())
-  assert.deepEqual(Object.keys(localTimes).sort(), nativeChecks.filter(check => !check.cloud).map(check => check.id).sort())
+  // The Mac's own table: its checks apart from the browser regression, whose shares are
+  // timed by their sections (#368).
+  const localTimes = JSON.parse(readFileSync(new URL('./native-local-times.json', import.meta.url), 'utf8'))
+  const local = nativeChecks.filter(check => !check.cloud && check.file !== 'renderer-smoke').map(check => check.id)
+  assert.deepEqual(Object.keys(localTimes).sort(), local.sort())
   // Every check script in the folder is one of them, or said why not.
   const files = readdirSync(new URL('./renderer-preview/', import.meta.url)).filter(name => name.endsWith('-check.mjs')).map(name => name.replace('-check.mjs', ''))
   const used = new Set(nativeChecks.map(check => check.file)), parts = ['export', 'flatten', 'output'], kept = ['clip-visibility']
   assert.deepEqual(files.filter(name => !used.has(name) && !parts.includes(name) && !kept.includes(name)), [])
 })
 
-test('本机同时跑几路：合起来正好是本机的全部，不漏不重；每路和最多的那路差不到一项；路数多过检查就按检查数 (#321)', () => {
-  const local = nativeChecks.filter(check => !check.cloud)
-  for (const count of [1, 3, 6, 8, 40]) {
-    const plan = lanes(local, localTimes, count), ids = plan.map(lane => lane.map(check => check.id))
-    assert.equal(plan.length, Math.min(count, local.length), `${count} 路`)
-    assert.deepEqual(ids.flat().sort(), local.map(check => check.id).sort(), `${count} 路`)
-    const loads = ids.map(lane => lane.reduce((sum, id) => sum + localTimes[id], 0)), longest = Math.max(...local.map(check => localTimes[check.id]))
-    assert.ok(Math.max(...loads) - Math.min(...loads) <= longest, `${count} 路：${loads}`)
-  }
+test('本机按用时从长到短排队，全部都在、各一次；每项都有用时，渲染总回归各份按分到的各段加出来 (#368)', () => {
+  const local = nativeChecks.filter(check => !check.cloud), times = checkTimes(), order = queueOrder(local, times)
+  assert.deepEqual(order.map(check => check.id).sort(), local.map(check => check.id).sort())
+  for (const check of local) assert.ok(times[check.id] > 0, `${check.id} 没有用时`)
+  assert.ok(order.every((check, i) => !i || times[order[i - 1].id] >= times[check.id]), order.map(check => `${check.id} ${times[check.id]}`).join('、'))
 })
 
 test('默认几路：只有本机实测过能并排跑的才默认分路，核数减 2；带云端检查或 --shard 时一路；--lanes 说了算 (#321)', () => {
