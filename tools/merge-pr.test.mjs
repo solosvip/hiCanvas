@@ -2,7 +2,7 @@ import './test-sandbox.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { cloudVerdict, localVerdict, mainVerdict, mergePr, versionVerdict, worktreeOf } from './merge-pr.mjs'
+import { listedSelection, cloudVerdict, localVerdict, mainVerdict, mergePr, versionVerdict, worktreeOf } from './merge-pr.mjs'
 import { stopped } from './merge-guard.mjs'
 
 // A pull request goes into main only through tools/merge-pr.mjs, which checks what used to
@@ -37,7 +37,7 @@ test('合并闸门：版本号没升、没写版本条目、条目 main 上已�
 })
 
 // A fake gh and git that answer like the real ones and keep what they were asked.
-function repo({ rollup = [{ name: '规则', ...ok }], selection = { ids: [], lines: [] }, version = '0.0.173', head = 'c'.repeat(40), broken = [], closing = [] } = {}) {
+function repo({ listed, rollup = [{ name: '规则', ...ok }], selection = { ids: [], lines: [] }, version = '0.0.173', head = 'c'.repeat(40), broken = [], closing = [] } = {}) {
   const calls = []
   const run = (program, args, { cwd }) => {
     const call = `${program} ${args.join(' ')}`; calls.push(`${cwd}: ${call}`)
@@ -52,9 +52,11 @@ function repo({ rollup = [{ name: '规则', ...ok }], selection = { ids: [], lin
     if (call === 'git show origin/main:package.json') return JSON.stringify({ version: '0.0.172' })
     if (call === `git show ${'c'.repeat(40)}:版本管理.md`) return `## v0.0.172｜a｜b\n\n## v${version}｜2026-12-02｜合并闸门\n`
     if (call === 'git show origin/main:版本管理.md') return '## v0.0.172｜a｜b\n'
+    if (program === process.execPath && args.join(' ') === 'tools/run-native-checks.mjs --where local --list') return listed
     return ''
   }
-  return { calls, merge: () => mergePr(9, { run, root: '/repo', log: () => {}, select: () => selection }) }
+  // listed: what the branch's own tool prints, taken instead of a given selection (#349).
+  return { calls, merge: () => mergePr(9, { run, root: '/repo', log: () => {}, ...listed === undefined && { select: () => selection } }) }
 }
 
 test('合并闸门：都满足才合并，合并后打标签、跟上 main、删分支和工作区；任何一条不满足就停在合并之前', async () => {
@@ -94,3 +96,15 @@ test('合并闸门：main 上的整轮检查没过、工单开着时，只合并
   assert.match(mainVerdict([{ number: 50 }, { number: 51 }], [50]), /#51/)
 })
 
+
+test('合并闸门：本机检查按分支自己的名单和规则挑——在分支工作区里运行它的 run-native-checks，读它列出的结果；不按主工作区的 (#349)', async () => {
+  const none = '按改动挑本机真机检查（--all 全跑）：\n  tools/run-native-checks.mjs：不跑（只影响怎么分路）\n要跑：不用跑\n\n\n'
+  const some = '按改动挑本机真机检查（--all 全跑）：\n  renderer/text.js：text、typing-1（执行过的行变了）\n  README.md：不跑（文档）\n要跑：text、typing-1\n\ntext typing-1\n'
+  assert.deepEqual(listedSelection(none), { ids: [], lines: ['tools/run-native-checks.mjs：不跑（只影响怎么分路）'] })
+  assert.deepEqual(listedSelection(some), { ids: ['text', 'typing-1'], lines: ['renderer/text.js：text、typing-1（执行过的行变了）', 'README.md：不跑（文档）'] })
+  assert.throws(() => listedSelection('text typing-1\n'), /没有按改动挑/)
+  const ready = repo({ listed: none })
+  await ready.merge()
+  assert.ok(ready.calls.includes(`/wt/a: ${process.execPath} tools/run-native-checks.mjs --where local --list`), '在分支工作区里用它自己的工具')
+  await assert.rejects(repo({ listed: some }).merge(), /还没在这份代码上跑过：text、typing-1[\s\S]*renderer\/text\.js/)
+})
