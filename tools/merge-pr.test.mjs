@@ -1,0 +1,86 @@
+import './test-sandbox.mjs'
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { cloudVerdict, localVerdict, mergePr, versionVerdict, worktreeOf } from './merge-pr.mjs'
+import { stopped } from './merge-guard.mjs'
+
+// A pull request goes into main only through tools/merge-pr.mjs, which checks what used to
+// rest on whoever merged remembering it (#336).
+const ok = { status: 'COMPLETED', conclusion: 'SUCCESS' }
+
+test('合并闸门：云端检查没开始、没跑完、没全过都不合并；跳过的算过', () => {
+  assert.match(cloudVerdict([]), /还没开始/)
+  assert.match(cloudVerdict([{ name: '规则', ...ok }, { name: '真机检查 3/18', status: 'IN_PROGRESS' }]), /没跑完：真机检查 3\/18/)
+  assert.match(cloudVerdict([{ name: '规则', ...ok }, { name: '单元测试 1/3', status: 'COMPLETED', conclusion: 'FAILURE' }]), /没全过：单元测试 1\/3（FAILURE）/)
+  assert.equal(cloudVerdict([{ name: '规则', ...ok }, { name: '真机检查 1/18', status: 'COMPLETED', conclusion: 'SKIPPED' }, { context: '外部', state: 'SUCCESS' }]), null)
+})
+
+test('合并闸门：本机没有工作区、工作区不在 PR 的提交上、有没提交的改动、还有真机检查没跑，都不合并', () => {
+  const ready = { worktree: '/wt', head: 'a'.repeat(40), oid: 'a'.repeat(40), dirty: '', selection: { ids: [], lines: [] } }
+  assert.equal(localVerdict(ready), null)
+  assert.match(localVerdict({}), /没有工作区/)
+  assert.match(localVerdict({ ...ready, head: 'b'.repeat(40) }), /对不上/)
+  assert.match(localVerdict({ ...ready, dirty: ' M README.md' }), /没提交的改动/)
+  assert.match(localVerdict({ ...ready, selection: { ids: ['text', 'laser'], lines: ['超过 24 小时，全跑。'] } }), /还没在这份代码上跑过：text、laser[\s\S]*超过 24 小时/)
+  const list = 'worktree /repo\nHEAD 1\nbranch refs/heads/main\n\nworktree /wt/a\nHEAD 2\nbranch refs/heads/feat/a\n'
+  assert.equal(worktreeOf(list, 'feat/a'), '/wt/a'); assert.equal(worktreeOf(list, 'feat/b'), null)
+})
+
+test('合并闸门：版本号没升、没写版本条目、条目 main 上已有，都不合并', () => {
+  const log = '# 版本\n\n## v0.0.173｜2026-12-02｜合并闸门\n', mainLog = '## v0.0.172｜2026-12-02｜排队\n'
+  assert.equal(versionVerdict({ version: '0.0.173', mainVersion: '0.0.172', log, mainLog }), null)
+  assert.equal(versionVerdict({ version: '0.1.0', mainVersion: '0.0.172', log: '## v0.1.0｜x｜y', mainLog }), null)
+  assert.match(versionVerdict({ version: '0.0.172', mainVersion: '0.0.172', log, mainLog }), /不比 main 的 0\.0\.172 大/)
+  assert.match(versionVerdict({ version: '0.0.174', mainVersion: '0.0.172', log, mainLog }), /没有 v0\.0\.174 的条目/)
+  assert.match(versionVerdict({ version: '0.0.173', mainVersion: '0.0.172', log, mainLog: `${mainLog}## v0.0.173｜x｜y\n` }), /已经有 v0\.0\.173/)
+})
+
+// A fake gh and git that answer like the real ones and keep what they were asked.
+function repo({ rollup = [{ name: '规则', ...ok }], selection = { ids: [], lines: [] }, version = '0.0.173', head = 'c'.repeat(40) } = {}) {
+  const calls = []
+  const run = (program, args, { cwd }) => {
+    const call = `${program} ${args.join(' ')}`; calls.push(`${cwd}: ${call}`)
+    if (call.startsWith('gh pr view 9 --json number')) return JSON.stringify({ number: 9, state: 'OPEN', baseRefName: 'main', headRefName: 'feat/a', headRefOid: 'c'.repeat(40), isCrossRepository: false, mergeable: 'MERGEABLE', headRepositoryOwner: { login: 'owner' }, statusCheckRollup: rollup })
+    if (call.startsWith('gh pr view 9 --json state')) return JSON.stringify({ state: 'MERGED', mergeCommit: { oid: 'd'.repeat(40) } })
+    if (call === 'git worktree list --porcelain') return 'worktree /repo\nHEAD 1\nbranch refs/heads/main\n\nworktree /wt/a\nHEAD c\nbranch refs/heads/feat/a\n'
+    if (call === 'git rev-parse HEAD') return `${head}\n`
+    if (call === 'git rev-parse --git-common-dir') return '/repo/.git\n'
+    if (call === 'git branch --show-current') return 'main\n'
+    if (call === `git show ${'c'.repeat(40)}:package.json`) return JSON.stringify({ version })
+    if (call === 'git show origin/main:package.json') return JSON.stringify({ version: '0.0.172' })
+    if (call === `git show ${'c'.repeat(40)}:版本管理.md`) return `## v0.0.172｜a｜b\n\n## v${version}｜2026-12-02｜合并闸门\n`
+    if (call === 'git show origin/main:版本管理.md') return '## v0.0.172｜a｜b\n'
+    return ''
+  }
+  return { calls, merge: () => mergePr(9, { run, root: '/repo', log: () => {}, select: () => selection }) }
+}
+
+test('合并闸门：都满足才合并，合并后打标签、跟上 main、删分支和工作区；任何一条不满足就停在合并之前', async () => {
+  const good = repo()
+  assert.deepEqual(await good.merge(), { version: '0.0.173', commit: 'd'.repeat(40) })
+  const after = good.calls.slice(good.calls.findIndex(call => call.includes('gh pr merge')))
+  assert.deepEqual(after.map(call => call.replace(/[cd]{40}/g, sha => sha[0])), [
+    '/repo: gh pr merge 9 --merge --match-head-commit c --subject Merge pull request #9 from owner/feat/a',
+    '/repo: gh pr view 9 --json state,mergeCommit', '/repo: git fetch -q origin main',
+    '/repo: git tag -a v0.0.173 -m v0.0.173｜2026-12-02｜合并闸门 d', '/repo: git push -q origin refs/tags/v0.0.173', '/repo: git rev-parse --git-common-dir',
+    '/repo: git branch --show-current', '/repo: git status --porcelain --untracked-files=no', '/repo: git merge -q --ff-only origin/main',
+    '/repo: git worktree remove --force /wt/a', '/repo: git branch -D feat/a', '/repo: git push -q origin --delete feat/a',
+  ])
+  for (const [bad, message] of [[{ rollup: [] }, /云端检查还没开始/], [{ head: 'e'.repeat(40) }, /对不上/], [{ selection: { ids: ['text'], lines: [] } }, /还没在这份代码上跑过/], [{ version: '0.0.172' }, /不比 main/]]) {
+    const pr = repo(bad)
+    await assert.rejects(pr.merge(), message)
+    assert.ok(!pr.calls.some(call => call.includes('gh pr merge')), '没合并')
+  }
+})
+
+test('合并闸门：会话钩子拦住手动合并、推 main、推版本标签，放行合并命令和平常的推送', () => {
+  const onMain = () => 'main', onBranch = () => 'feat/a'
+  for (const command of ['gh pr merge 9 --merge', 'cd /repo && gh pr merge 9', 'GH_TOKEN=x gh pr merge 9', 'gh api -X PUT repos/o/r/pulls/9/merge', 'git push origin main', 'git push -q origin HEAD:main', 'git push -q origin v0.0.173', 'git push origin --tags', 'git push origin refs/tags/v1'])
+    assert.ok(stopped(command, onBranch), command)
+  assert.ok(stopped('git push', onMain)); assert.ok(stopped('git push -q origin', onMain))
+  for (const command of ['node tools/merge-pr.mjs 9', 'git push -q -u origin feat/a', 'git push -q -f origin feat/main-thing 2>&1 | tail -1', 'git push -q origin --delete feat/a', 'git push', 'gh pr view 9', 'echo "说明里写 gh pr merge 不算"'])
+    assert.equal(stopped(command, onBranch), null, command)
+  const settings = JSON.parse(readFileSync(new URL('../.claude/settings.json', import.meta.url), 'utf8'))
+  assert.ok(settings.hooks.PreToolUse.some(entry => entry.matcher === 'Bash' && entry.hooks.some(hook => hook.command.includes('tools/merge-guard.mjs'))), '钩子接在每条命令前')
+})

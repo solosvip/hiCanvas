@@ -162,8 +162,8 @@ test('按改动挑：拿不准就跑——依赖（只改版本号不算）、�
   reset(); git(root, 'mv', 'b.js', 'c.js')
   assert.deepEqual(choose(), ['y'], '挪走等于删掉')
   reset(); git(root, 'reset', '-q', '--hard')
-  write(root, { 'README.md': '# changed\n', 'new.js': 'export const n = 1\n', 'tools/x.test.mjs': 'x\n' })
-  assert.deepEqual(choose(), [], '文档、新文件（要被改动的代码引用才执行）、单元测试')
+  write(root, { 'README.md': '# changed\n', 'new.js': 'export const n = 1\n', 'tools/x.test.mjs': 'x\n', '.claude/settings.json': '{}\n' })
+  assert.deepEqual(choose(), [], '文档、新文件（要被改动的代码引用才执行）、单元测试、AI 会话设置')
   assert.ok(why().includes('README.md：不跑（文档）'), why().join('\n'))
 })
 
