@@ -14,7 +14,8 @@ import { execFileSync } from 'node:child_process'
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { countLines, isSourcePath, lineProblem } from './file-lines.mjs'
+import { countLines, isSourcePath, lineProblem, widthProblems } from './file-lines.mjs'
+import { addedLines } from './git-diff.mjs'
 import { analyzeCommand } from './shell-git.mjs'
 
 const HOOK = '提交前拷问'
@@ -116,6 +117,10 @@ function questionsFor(top, changes) {
     const problem = lineProblem(count, previous)
     if (problem) problems.push(`${change.path}：${problem}`)
   }
+  // As the commit check: before the first commit there are no old lines to tell new ones from.
+  const first = tryGit(top, ['rev-parse', '-q', '--verify', 'HEAD']) === null
+  const diff = first ? '' : git(top, ['-c', 'core.quotePath=false', 'diff', '--cached', '-U0', '--no-color', '--no-ext-diff', '-M', 'HEAD'])
+  const wide = widthProblems(addedLines(diff))
   const asked = changes.some(change => change.status !== 'D' && isInterface(change.path)) ? [...questions, interfaceQuestion] : questions
   return [
     `【${HOOK}】hiCanvas 的提交先停一下（#360）。`,
@@ -124,6 +129,7 @@ function questionsFor(top, changes) {
     ...(rows.length ? rows : ['  （没有新增或修改的源码文件）']),
     ...(others.length ? ['其他暂存的改动：', ...others] : []),
     problems.length ? `\n行数检查不通过（提交前检查也会拦）：${problems.join('')}先按职责拆开。` : '\n行数检查：通过。',
+    wide.length ? `行宽检查不通过（提交前检查也会拦）：${wide.join('')}拆成几行，不要把几条语句或几个属性挤进一行。` : '行宽检查：通过。',
     '',
     '请逐条回答，写进给用户的交付报告，然后原样再执行一次这条提交命令（暂存内容不变时第二次放行）。',
     '每一问都要说出具体内容（文件名、职责、搜过的关键词、测试名），不能只答「是」「否」或「已检查」：',

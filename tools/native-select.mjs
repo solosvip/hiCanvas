@@ -12,25 +12,11 @@ import { join } from 'node:path'
 import { transformSync } from 'esbuild'
 import { packageFiles, scriptPattern, selectRules } from './native-select-rules.mjs'
 import { fullStamp, packLines, readRecord, unpackLines } from './native-coverage.mjs'
+import { parseHunks } from './git-diff.mjs'
 
 const day = 24 * 60 * 60 * 1000
 const git = (root, args, options = {}) => execFileSync('git', ['-c', 'core.quotePath=false', ...args], { cwd: root, encoding: 'utf8', maxBuffer: 64 << 20, stdio: ['pipe', 'pipe', 'ignore'], ...options })
 
-// The hunks of a `git diff -U0`: which old lines went, which new lines came, read by the
-// counts in each hunk's head (a line of code can itself begin with "+++" or "---").
-export function parseHunks(diff) {
-  const hunks = []
-  let removing = 0, adding = 0
-  for (const line of diff.split('\n')) {
-    const head = !removing && !adding && /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/.exec(line)
-    if (head) {
-      hunks.push({ oldStart: +head[1], oldCount: head[2] === undefined ? 1 : +head[2], newStart: +head[3], newCount: head[4] === undefined ? 1 : +head[4], removed: [], added: [] })
-      removing = hunks.at(-1).oldCount; adding = hunks.at(-1).newCount
-    } else if (removing && line.startsWith('-')) { hunks.at(-1).removed.push(line.slice(1)); removing-- }
-    else if (adding && line.startsWith('+')) { hunks.at(-1).added.push(line.slice(1)); adding-- }
-  }
-  return hunks
-}
 // A hunk that changes only comments or spacing changes nothing that runs: the old file
 // with only this hunk applied reads the same once esbuild drops comments and spacing (text
 // in strings and templates stays, so a blank line there still counts). A file that does

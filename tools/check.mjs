@@ -7,7 +7,8 @@ import { parse } from '@babel/parser'
 import { checkElectronLaunch } from './check-electron-launch.mjs'
 import {checkContentIsolation} from './check-content-isolation.mjs'
 import { checkIconLibrary } from './check-icon-library.mjs'
-import { countLines, isSourcePath, lineProblem } from './file-lines.mjs'
+import { countLines, isSourcePath, lineProblem, widthProblems } from './file-lines.mjs'
+import { addedLines } from './git-diff.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const staged = process.argv.includes('--staged')
@@ -15,7 +16,7 @@ const errors = []
 let baseline
 
 function git(args) {
-  return execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
+  return execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 256 * 1024 * 1024 })
 }
 
 function walk(directory = root) {
@@ -66,6 +67,20 @@ function checkSource(path, content) {
   }
   const problem = lineProblem(countLines(content), previous)
   if (problem) errors.push(`${path}：${problem}`)
+}
+
+// Source lines written or changed since the baseline (the staged ones before a commit; in the
+// cloud, the whole pull request) may be at most 160 characters; untouched long lines are not reported.
+// Without a baseline (a first commit or first push) there is nothing to tell new lines from old ones.
+function checkWidths() {
+  const added = addedLines(git(['-c', 'core.quotePath=false', 'diff', '-U0', '--no-color', '--no-ext-diff', '-M',
+    ...(staged ? ['--cached'] : []), baseline]))
+  if (!staged) {
+    for (const path of git(['ls-files', '--others', '--exclude-standard', '-z']).split('\0').filter(isSourcePath)) {
+      readFileSync(join(root, path), 'utf8').split('\n').forEach((text, index) => added.push({ path, line: index + 1, text }))
+    }
+  }
+  for (const problem of widthProblems(added)) errors.push(`${problem}拆成几行，不要把几条语句或几个属性挤进一行。`)
 }
 
 function checkLicenseWatermark(path, content) {
@@ -253,6 +268,7 @@ try {
     }
   }
   checkRules(files, contents)
+  if (baseline) checkWidths()
   if (contents.has('package.json')) errors.push(...checkIconLibrary(JSON.parse(contents.get('package.json'))))
   if (files.includes('tools/check-restricted-imports.mjs')) {
     try {

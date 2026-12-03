@@ -8,7 +8,7 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { runInThisContext } from 'node:vm'
 import { executedLines, fullStamp, markFull, packLines, readCoverage, recordingEnv, sameLines, saveRecord, servesFunctionText, snapshot, unpackLines } from './native-coverage.mjs'
-import { inert, parseHunks, selectChecks } from './native-select.mjs'
+import { inert, selectChecks } from './native-select.mjs'
 import { selectRules } from './native-select-rules.mjs'
 
 // Choosing the local native checks by the change (#322). A check that is wrongly left out
@@ -79,23 +79,6 @@ test('执行记录：页面拿到的文件只改了导入路径时按行对得�
   assert.ok(!sameLines("export const b = 2\nimport x from \"/x.js\"\n", "export const b = 1\nimport x from './x.js'\n"), '不是导入的行变了')
   for (const lines of [[], [1], [1, 2, 3, 7, 9, 10]]) assert.deepEqual([...unpackLines(packLines(new Set(lines)))], lines)
   assert.equal(packLines(new Set([3, 1, 2, 7])), '1-3,7')
-})
-
-test('改动的段落：读出每段删了哪几行、加了哪几行', t => {
-  const root = mkdtempSync(join(scratch, 'native-select-diff-'))
-  t.after(() => rmSync(root, { recursive: true, force: true }))
-  const old = Array.from({ length: 10 }, (_, i) => `line ${i + 1}`)
-  const now = [...old.slice(0, 2), 'changed 3', ...old.slice(3, 6), 'new a', 'new b', old[6], old[7], old[9]]
-  writeFileSync(join(root, 'old'), `${old.join('\n')}\n`); writeFileSync(join(root, 'now'), `${now.join('\n')}\n`)
-  let diff = ''
-  try { git(root, 'diff', '--no-index', '-U0', 'old', 'now') } catch (error) { diff = error.stdout }
-  const hunks = parseHunks(diff)
-  assert.deepEqual(hunks.map(({ oldStart, oldCount, newStart, newCount }) => [oldStart, oldCount, newStart, newCount]), [[3, 1, 3, 1], [6, 0, 7, 2], [9, 1, 10, 0]])
-  assert.deepEqual(hunks[1].added, ['new a', 'new b'])
-  // A line of code that itself begins with "++" shows as "+++" in the diff.
-  writeFileSync(join(root, 'now'), `${['++n', ...old.slice(1)].join('\n')}\n`)
-  try { git(root, 'diff', '--no-index', '-U0', 'old', 'now') } catch (error) { diff = error.stdout }
-  assert.deepEqual(parseHunks(diff).map(hunk => [hunk.removed, hunk.added]), [[['line 1'], ['++n']]])
 })
 
 test('只改注释或空白不算改动；字符串和模板里的空行、代码都算', () => {

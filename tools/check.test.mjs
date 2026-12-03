@@ -29,7 +29,13 @@ function fixture(run) {
     write('AGENTS.md', '# Fixture rules\n')
     mkdirSync(join(root, 'tools'))
     // 临时仓库复用正式检查器所用的解析器，不另装环境或软链依赖。
-    for(const name of ['check.mjs','check-content-isolation.mjs','check-electron-launch.mjs','check-icon-library.mjs','file-lines.mjs'])write('tools/'+name, readFileSync(join(dirname(checker),name), 'utf8').replace("from '@babel/parser'", `from '${import.meta.resolve('@babel/parser')}'`))
+    const parser = `from '${import.meta.resolve('@babel/parser')}'`
+    for (const name of ['check.mjs', 'check-content-isolation.mjs', 'check-electron-launch.mjs', 'check-icon-library.mjs', 'file-lines.mjs', 'git-diff.mjs']) {
+      write(`tools/${name}`, readFileSync(join(dirname(checker), name), 'utf8').replace("from '@babel/parser'", parser))
+    }
+    // Like a real repository, the checker's own files are already history, so their old long lines are not new ones.
+    git('add', '.')
+    git('-c', 'user.name=hiCanvas Test', '-c', 'user.email=test@example.invalid', 'commit', '--no-gpg-sign', '--no-verify', '-q', '-m', 'start')
     run({ root, git, write, check })
   } finally {
     rmSync(root, { recursive: true, force: true })
@@ -94,6 +100,44 @@ for (const [name, path, content, reason] of [
     assert.ok(result.output.includes(reason), result.output)
   }))
 }
+
+test('拦住新写和改到的超宽源码行，原有长行不动不拦，网址这类拆不开的放过', () => fixture(({ git, write, check }) => {
+  const commit = () => git('-c', 'user.name=hiCanvas Test', '-c', 'user.email=test@example.invalid', 'commit', '--no-gpg-sign', '--no-verify', '-q', '-m', 'x')
+  const wide = `export const packed = [${'1, '.repeat(60)}1]\n`
+  write('src/old.js', `// keep\n${wide}`)
+  git('add', '.')
+  commit()
+  const start = git('rev-parse', 'HEAD')
+  assert.equal(check().status, 0, '原有长行不动不拦')
+  write('src/old.js', `// changed\n${wide}`)
+  assert.equal(check().status, 0, '只改了别的行')
+  write('src/old.js', `// keep\n${wide.replace('packed', 'changed')}`)
+  let result = check()
+  assert.equal(result.status, 1, result.output)
+  assert.match(result.output, /src\/old\.js 第 2 行：\d+ 个字符，超过行宽 160。拆成几行/)
+  write('src/old.js', `// keep\n${wide}`)
+  write('src/new.js', wide)
+  result = check()
+  assert.ok(result.output.includes('src/new.js 第 1 行：'), '还没加进 Git 的新文件也查')
+  assert.equal(check('--staged').status, 0, '提交前检查只看暂存的')
+  git('add', 'src/new.js')
+  assert.equal(check('--staged').status, 1)
+  write('src/new.js', `const url = 'https://example.com/${'a'.repeat(200)}'\nconst image = 'data:image/png;base64,${'A'.repeat(200)}'\n// ${'中'.repeat(157)}\n`)
+  git('add', 'src/new.js')
+  assert.equal(check('--staged').status, 0, '网址、data: 数据放过，160 个字按字数算不按字节')
+  write('src/old.js', `// keep\n${wide.replace('packed', 'unstaged')}`)
+  assert.equal(check('--staged').status, 0, '没暂存的改动不算进提交前检查')
+  assert.equal(check().status, 1)
+  write('src/old.js', `// keep\n${wide}`)
+  write('src/new.js', wide)
+  git('add', 'src/new.js')
+  commit()
+  write('src/new.js', '// 排短了\n')
+  git('add', 'src/new.js')
+  commit()
+  assert.equal(check('--base', start).status, 0, '云端看整个 PR 的结果：中间压过行、后面排好了不拦')
+  assert.match(check('--base', start, '--staged').output, /基础检查通过/)
+}))
 
 test('提交前检查读取暂存区，忽略尚未暂存的修改', () => fixture(({ git, write, check }) => {
   write('src/file.js', '// valid\n')
