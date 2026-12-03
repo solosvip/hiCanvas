@@ -1,7 +1,7 @@
 name: hiCanvas checks
 
 # The whole check, split over machines that run at once (#316, #328, #329): rules and build
-# on one, the tests in six shares, the native checks on eighteen. A pull request's native
+# on one, the tests in six shares, the native checks on twenty-four. A pull request's native
 # checks run only what its change touches, by the records main's run left of what each
 # check ran (tools/native-select.mjs): a machine with nothing to run stops in seconds.
 # Main runs every one, recording, as the net for what that choice missed: when it fails an
@@ -103,14 +103,14 @@ jobs:
       - run: node tools/run-test-shard.mjs ${{ matrix.part }}/6
 
   native:
-    name: 真机检查 ${{ matrix.part }}/18
+    name: 真机检查 ${{ matrix.part }}/24
     if: ${{ !inputs.try }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
+        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24]
     steps:
       # Choosing compares with the commit main's records were made on: the whole history.
       - uses: actions/checkout@v7
@@ -141,7 +141,7 @@ jobs:
       # found other records than the next can drop only its own.
       - id: pick
         run: |
-          node tools/run-native-checks.mjs --where cloud --shard ${{ matrix.part }}/18 ${{ env.NATIVE_MODE == 'select' && '--select .scratch/cloud-records' || '' }} --list | tee .scratch/pick.txt
+          node tools/run-native-checks.mjs --where cloud --shard ${{ matrix.part }}/24 ${{ env.NATIVE_MODE == 'select' && '--select .scratch/cloud-records' || '' }} --list | tee .scratch/pick.txt
           echo "ids=$(tail -n 1 .scratch/pick.txt | tr ' ' ',')" >> "$GITHUB_OUTPUT"
       - if: steps.pick.outputs.ids != ''
         uses: actions/cache@v6
@@ -157,7 +157,7 @@ jobs:
       - if: steps.pick.outputs.ids != ''
         run: sudo chown root:root node_modules/electron/dist/chrome-sandbox && sudo chmod 4755 node_modules/electron/dist/chrome-sandbox
       - if: steps.pick.outputs.ids != ''
-        run: xvfb-run -a --server-args="-screen 0 1920x1080x24" node tools/run-native-checks.mjs --only ${{ steps.pick.outputs.ids }} --shard ${{ matrix.part }}/18 ${{ env.NATIVE_MODE == 'record' && '--record .scratch/cloud-records' || '' }}
+        run: xvfb-run -a --server-args="-screen 0 1920x1080x24" node tools/run-native-checks.mjs --only ${{ steps.pick.outputs.ids }} --shard ${{ matrix.part }}/24 ${{ env.NATIVE_MODE == 'record' && '--record .scratch/cloud-records' || '' }}
       - if: env.NATIVE_MODE == 'record'
         uses: actions/upload-artifact@v7
         with:
