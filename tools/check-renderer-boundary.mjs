@@ -1,5 +1,6 @@
 import { build } from 'esbuild'
 import { parse } from '@babel/parser'
+import { importSpecifiers } from './source-imports.mjs'
 import { readFile, readdir, realpath } from 'node:fs/promises'
 import { builtinModules } from 'node:module'
 import { dirname, extname, relative, resolve } from 'node:path'
@@ -52,18 +53,11 @@ export async function checkRendererBoundary({ root = projectRoot, geometry = fal
   }
   let shared=[]
   try{shared=await sharedFiles(channelRoot)}catch(error){if(error.code!=='ENOENT')throw error}
-  for(const file of shared){
-    const ast=parse(await readFile(resolve(channelRoot,file),'utf8'),{sourceType:'module'})
-    const walk=node=>{
-      if(!node||typeof node!=='object')return
-      const imported=/^(?:ImportDeclaration|ExportAllDeclaration|ExportNamedDeclaration|ImportExpression)$/.test(node.type)?node.source:node.type==='CallExpression'&&node.callee?.type==='Import'?node.arguments[0]:null
-      if(imported){
-        const target=typeof imported.value==='string'&&imported.value.startsWith('.')?relative(channelRoot,resolve(channelRoot,dirname(file),imported.value)):null
-        if((!target||target.startsWith('..')||target.startsWith('/'))&&!captureImports[file]?.includes(imported.value))throw new Error(`内容通道越界引用：${file}`)
-      }
-      for(const value of Object.values(node))if(Array.isArray(value))value.forEach(walk);else if(value&&typeof value==='object')walk(value)
+  for (const file of shared) {
+    for (const specifier of importSpecifiers(await readFile(resolve(channelRoot, file), 'utf8'), { dynamic: true })) {
+      const target = specifier?.startsWith('.') ? relative(channelRoot, resolve(channelRoot, dirname(file), specifier)) : null
+      if ((!target || target.startsWith('..') || target.startsWith('/')) && !captureImports[file]?.includes(specifier)) throw new Error(`内容通道越界引用：${file}`)
     }
-    walk(ast.program)
   }
   const entry = geometry ? 'renderer/geometry.js' : 'renderer/index.js'
   const result = await build({

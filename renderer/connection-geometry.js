@@ -12,13 +12,15 @@ const inBox = (p, b, tolerance = 0) => p.x >= b.x - tolerance && p.x <= b.x + b.
 
 // Pure drawing geometry in the connection's LOCAL coordinates. Context is a
 // snapshot or {getRecord,childIds,bindingsFrom,bindingsTo}; it is never modified.
-// contacts sit on the target contour; body terminals preserve observed spacing.
-export function getConnectionGeometry(shape, context) {
+// contacts sit on the target contour; body terminals preserve observed spacing. `shapes`
+// measures what an arrow is bound to; ./bounds.js gives it and passes this on.
+export function connectionGeometry(shape, context, shapes) {
   const props = shape.props, width = connectionWidth(props)
   let path, contacts = null, terminals = null, heads = [], label = null, anchorLine = () => null
   if (shape.type === 'line') path = linePath(props)
   else {
-    const reader = connectionContext(context), start = boundTerminal(shape, 'start', reader), end = boundTerminal(shape, 'end', reader)
+    const reader = connectionContext(context)
+    const start = boundTerminal(shape, 'start', reader, shapes), end = boundTerminal(shape, 'end', reader, shapes)
     terminals = { start: start.point, end: end.point }
     const full = props.kind === 'elbow'
       ? boundElbowPath(start, end, props)

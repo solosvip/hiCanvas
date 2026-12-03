@@ -50,6 +50,10 @@ test('共用通道只经公开入口使用，内部不得反向依赖旧界面�
       await writeFile(join(root,'content-channel/protocol.js'),`import ${JSON.stringify(dependency)}`)
       await assert.rejects(checkRendererBoundary({root}),/内容通道越界/,dependency)
     }
+    for(const source of ["export { x } from 'react'","const load=()=>import('react')","const load=name=>import(name)"]){
+      await writeFile(join(root,'content-channel/protocol.js'),source)
+      await assert.rejects(checkRendererBoundary({root}),/内容通道越界/,source)
+    }
     await writeFile(join(root,'content-channel/protocol.js'),'export const protocol=1')
     // The exception is both filename- and exact-path-specific, never a package
     // prefix allowlist that could later admit unrelated internals.

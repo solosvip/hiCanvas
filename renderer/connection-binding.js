@@ -1,4 +1,3 @@
-import { getShapeBounds, getShapeContour } from './bounds.js'
 import { fromPage, toPage } from './connection-records.js'
 import { sub, lerp, distance, pointBounds } from './connection-path.js'
 import { pointInPolygon } from './shape-hit.js'
@@ -8,20 +7,21 @@ import { pointInPolygon } from './shape-hit.js'
 // open unless the pen came back to where it began; what is painted of a marker and
 // of a dot of the pen; the outline of everything else. A group is the box around
 // what is in it. An arrow is bound to the object itself now, but boards may hold
-// one bound to a group.
+// one bound to a group. `shapes` measures the object: { bounds, contour } of every type,
+// given by ./bounds.js, which also measures arrows (an arrow may hold on to a line).
 const isDot = ({ center }) => { const { w, h } = pointBounds(center); return w < 1 && h < 1 }
-function targetOutline(context, target, visiting = new Set()) {
+function targetOutline(context, target, shapes, visiting = new Set()) {
   if (visiting.has(target.id)) return null
   visiting.add(target.id)
-  const contour = getShapeContour(target)
+  const contour = shapes.contour(target)
   if (contour?.center) {
     const painted = target.type === 'highlight' || isDot(contour)
     return painted ? { bounds: contour.bounds, lines: contour.outlines, open: false, painted } : { bounds: pointBounds(contour.center), lines: [contour.center], open: !contour.closed, painted }
   }
-  if (contour?.outline?.length) return { bounds: getShapeBounds(target), lines: [contour.outline], open: target.type === 'line', painted: false }
+  if (contour?.outline?.length) return { bounds: shapes.bounds(target), lines: [contour.outline], open: target.type === 'line', painted: false }
   if (target.type !== 'group') return null
   const points = context.childIds(target.id).flatMap(id => {
-    const child = context.getRecord(id), outline = child && targetOutline(context, child, visiting)
+    const child = context.getRecord(id), outline = child && targetOutline(context, child, shapes, visiting)
     return outline ? outline.lines.flat().map(p => fromPage(context, target, toPage(context, child, p))) : []
   })
   if (!points.length) return null
@@ -31,14 +31,14 @@ function targetOutline(context, target, visiting = new Set()) {
 
 // Editing normalizes anchors against exactly the same local box as drawing, and
 // asks the same outline what is open: an arrow goes to the place on it.
-export function getConnectionTarget(target, context) { return targetOutline(context, target) }
+export function connectionTarget(target, context, shapes) { return targetOutline(context, target, shapes) }
 
 const kept = value => Math.min(Math.max(value, .001), .999)
-export function boundTerminal(shape, terminal, context) {
+export function boundTerminal(shape, terminal, context, shapes) {
   const binding = context.bindingsFrom(shape.id).find(b => b.props.terminal === terminal)
   const target = binding && context.getRecord(binding.toId)
   if (!target || target.id === shape.id) return { point: { ...shape.props[terminal] } }
-  const outline = targetOutline(context, target)
+  const outline = targetOutline(context, target, shapes)
   if (!outline?.bounds) return { point: { ...shape.props[terminal] } }
   // What is saved, on purpose: an elbow's anchor can be outside, that of the others is
   // kept a thousandth inside; with both ends on one object theirs is always used.

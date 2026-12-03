@@ -1,6 +1,6 @@
 import { textLayout } from './text.js'
 import { geoLabelLayout } from './geo-label.js'
-import { getConnectionGeometry } from './connection-geometry.js'
+import { getConnectionGeometry } from './bounds.js'
 import { noteLayout } from './note-layout.js'
 
 // Pure local-coordinate text placement, shared by painting and editing.

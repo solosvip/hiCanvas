@@ -1,4 +1,6 @@
-import { getShapePageBounds, pageToShapePoint, pointInShape, getShapeBounds, shapeToPagePoint, createConnectionContext, getBoundArrowIds } from './geometry.js'
+import { getShapePageBounds, pageToShapePoint, pointInShape, shapeToPagePoint } from './page-geometry.js'
+import { getShapeBounds } from './bounds.js'
+import { createConnectionContext, getBoundArrowIds } from './connection-records.js'
 
 import { strokeWidth } from './geo-metrics.js'
 import { clipPolygon, boxPolygon } from './polygon-clip.js'

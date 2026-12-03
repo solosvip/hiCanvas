@@ -31,7 +31,7 @@ function fixture(run) {
     // 临时仓库复用正式检查器所用的解析器，不另装环境或软链依赖。
     const parser = `from '${import.meta.resolve('@babel/parser')}'`
     const checks = ['check.mjs', 'check-content-isolation.mjs', 'check-electron-launch.mjs', 'check-icon-library.mjs']
-    for (const name of [...checks, 'file-lines.mjs', 'git-diff.mjs', 'commit-lines.mjs']) {
+    for (const name of [...checks, 'check-import-cycles.mjs', 'source-imports.mjs', 'file-lines.mjs', 'git-diff.mjs', 'commit-lines.mjs']) {
       write(`tools/${name}`, readFileSync(join(dirname(checker), name), 'utf8').replace("from '@babel/parser'", parser))
     }
     // Like a real repository, the checker's own files are already history, so their old long lines are not new ones.
@@ -150,6 +150,14 @@ test('拦住新写和改到的超宽源码行，原有长行不动不拦，网�
   assert.equal(result.status, 0, result.output)
   assert.match(result.output, /行数例外放行（用户已同意）：提交 [0-9a-f]{7}「生成的表」：行数例外：表由脚本生成（用户已同意）/)
   assert.equal(check().status, 0, '放行过的文件不再改，本机检查也不报')
+}))
+
+test('拦住模块互相引用（循环依赖）', () => fixture(({ write, check }) => {
+  write('src/a.js', "import { b } from './b.js'\nexport const a = () => b")
+  write('src/b.js', "import { a } from './a.js'\nexport const b = () => a")
+  const result = check()
+  assert.equal(result.status, 1, result.output)
+  assert.ok(result.output.includes('模块互相引用（循环依赖）：src/a.js → src/b.js → src/a.js。'), result.output)
 }))
 
 test('提交前检查读取暂存区，忽略尚未暂存的修改', () => fixture(({ git, write, check }) => {

@@ -1,4 +1,4 @@
-import { checkedCamera } from './geometry.js'
+import { checkedCamera } from './camera.js'
 
 const box = value => Object.freeze({ x: value.x || 0, y: value.y || 0, w: value.w, h: value.h })
 function size(value) {

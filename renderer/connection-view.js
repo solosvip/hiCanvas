@@ -1,5 +1,5 @@
 import { createConnectionContext, getBoundArrowIds } from './connection-records.js'
-import { getConnectionGeometry } from './connection-geometry.js'
+import { getConnectionGeometry } from './bounds.js'
 
 // One relationship index/subscription per Store, shared by mounted connections.
 // Last unsubscribe releases it. A target/ancestor change invalidates only the
