@@ -15,9 +15,6 @@
 import { execFileSync } from 'node:child_process'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { coverageStore } from './native-coverage.mjs'
-import { selectChecks } from './native-select.mjs'
-import { nativeChecks } from './run-native-checks.mjs'
 
 const passed = new Set(['SUCCESS', 'SKIPPED', 'NEUTRAL'])
 
@@ -64,8 +61,19 @@ export function worktreeOf(list, branch) {
   return null
 }
 
+// The branch's own choice of local native checks (#349): its list and its rules, as its
+// worktree prints them with node tools/run-native-checks.mjs --where local --list. Taken
+// from this checkout, a pull request that moves a check to the cloud or changes the rules
+// would be judged by main's.
+export function listedSelection(output) {
+  const lines = output.split('\n'), at = lines.findIndex(line => line.startsWith('要跑：'))
+  if (at === -1) throw new Error(`分支的本机真机检查没有按改动挑：\n${output.trim()}`)
+  const listed = lines[at].slice(3)
+  return { ids: listed === '不用跑' ? [] : listed.split('、'), lines: lines.slice(0, at).filter(line => line.startsWith('  ')).map(line => line.slice(2)) }
+}
+
 // run(program, args, { cwd }) → its output; every step goes through it.
-export async function mergePr(number, { run, root, log = console.log, select = (worktree) => selectChecks(worktree, coverageStore(worktree), nativeChecks.filter(check => !check.cloud)) }) {
+export async function mergePr(number, { run, root, log = console.log, select = worktree => listedSelection(run(process.execPath, ['tools/run-native-checks.mjs', '--where', 'local', '--list'], { cwd: worktree })) }) {
   const json = (program, args, cwd = root) => JSON.parse(run(program, args, { cwd }))
   const pr = json('gh', ['pr', 'view', String(number), '--json', 'number,state,baseRefName,headRefName,headRefOid,isCrossRepository,mergeable,headRepositoryOwner,statusCheckRollup,closingIssuesReferences'])
   const stop = message => { throw new Error(`#${number} 不合并：${message}`) }
