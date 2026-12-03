@@ -9,8 +9,9 @@
 import { spawn } from 'node:child_process'
 import { appendFileSync, createWriteStream, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { availableParallelism } from 'node:os'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { holdMachine, localConfig } from './native-lease.mjs'
 import { coverageStore, markFull, readCoverage, recordingEnv, recordPath, saveRecord, snapshot } from './native-coverage.mjs'
 import { selectChecks } from './native-select.mjs'
 import { due, mainScratch } from './scratch-prune.mjs'
@@ -133,17 +134,27 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     checks = checks.filter(check => ids.includes(check.id))
   }
   if (process.argv.includes('--list') || !checks.length) { console.log(checks.map(check => check.id).join(' ')); process.exit(0) }
-  const full = localChecks.every(check => checks.includes(check)), before = store && snapshot(root)
+  const full = localChecks.every(check => checks.includes(check))
+  const base = Number(option('--port') || 43400), count = laneCount(checks, { lanes: option('--lanes'), shard: option('--shard') })
+  if (!(Number.isInteger(count) && count >= 1)) throw new Error('--lanes 写成同时跑几路，比如 4。')
+  const plan = lanes(checks, measured(), count), times = measured()
+  // Off the cloud the run queues on this machine's whiteboard first and lets it go however
+  // it ends (#335, tools/native-lease.mjs).
+  const config = process.env.CI ? null : localConfig(mainScratch(root)), longest = Math.max(...plan.map(lane => lane.reduce((sum, check) => sum + (times[check.id] ?? 60), 0)))
+  const release = config && await holdMachine({
+    config, name: `hiCanvas 检查 ${basename(root).replace(/-{2,}/g, '-')}`, resources: ['hiCanvas 全量检查', `hiCanvas 端口 ${base}-${base + plan.length - 1}`],
+    ports: plan.map((_, i) => base + i), minutes: Math.min(60, Math.max(10, Math.ceil(longest * 2 / 60))), note: `真机检查 ${checks.length} 项，${plan.length} 路`,
+  })
+  if (release) { process.once('exit', release); for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.once(signal, () => { release(); process.exit(130) }) }
+  const before = store && snapshot(root)
   // Once a day the main checkout's .scratch is cleared by its rules (#325), beside the checks.
   const pruned = store && due(mainScratch(root)) ? new Promise(resolve => {
     const child = spawn(process.execPath, [join(root, 'tools/scratch-prune.mjs'), '--daily'], { cwd: root, stdio: ['ignore', 'pipe', 'pipe'] }), out = []
     child.stdout.on('data', part => out.push(part)); child.stderr.on('data', part => out.push(part))
     child.once('error', error => resolve(`清理主目录 .scratch 没跑成：${error.message}`)); child.once('close', code => resolve(`${Buffer.concat(out).toString().trim()}${code ? `\n清理主目录 .scratch 出错（退出码 ${code}），这次没清完。` : ''}`))
   }) : null
-  const base = Number(option('--port') || 43400), count = laneCount(checks, { lanes: option('--lanes'), shard: option('--shard') })
-  if (!(Number.isInteger(count) && count >= 1)) throw new Error('--lanes 写成同时跑几路，比如 4。')
-  const electron = process.env.HICANVAS_TEST_ELECTRON || join(root, 'node_modules/electron/dist', readFileSync(join(root, 'node_modules/electron/path.txt'), 'utf8').trim())
-  const plan = lanes(checks, measured(), count), started = performance.now(), results = []
+  const electron = process.env.HICANVAS_TEST_ELECTRON || config?.electron || join(root, 'node_modules/electron/dist', readFileSync(join(root, 'node_modules/electron/path.txt'), 'utf8').trim())
+  const started = performance.now(), results = []
   mkdirSync(logs, { recursive: true })
   await Promise.all(plan.map(async (lane, i) => {
     const port = String(base + i)
