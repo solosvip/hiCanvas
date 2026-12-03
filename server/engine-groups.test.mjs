@@ -42,7 +42,12 @@ for (const rotatedParent of [false, true]) test(`组合解组保留全部记录�
   }
   reversible(before, grouped)
   const ungrouped = executeCanvasCommands(grouped.snapshot, [{ type: 'ungroup_shapes', ids: [group.id] }])
-  assert.deepEqual(ungrouped.snapshot, before)
+  // Undone, a and b are where the group was, above what was between them (#308); all
+  // else of every record is as it was.
+  const order = snapshot => Object.values(snapshot.store).filter(r => r.typeName === 'shape' && r.parentId === (parentId ?? 'page:page')).sort((x, y) => x.index < y.index ? -1 : 1).map(r => r.id.replace('shape:', '')).join(' ')
+  assert.equal(order(ungrouped.snapshot), 'between a b above')
+  const indexless = snapshot => Object.fromEntries(Object.entries(snapshot.store).map(([id, record]) => [id, { ...record, index: ['shape:a', 'shape:b'].includes(id) ? null : record.index }]))
+  assert.deepEqual(indexless(ungrouped.snapshot), indexless(before))
   reversible(grouped.snapshot, ungrouped)
 })
 

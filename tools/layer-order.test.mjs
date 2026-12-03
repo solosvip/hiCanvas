@@ -3,10 +3,11 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createCanvasSnapshot } from '../model/index.js'
 import { executeCanvasCommands } from '../engine/index.js'
-import { geo, frame, arrow, both, run, layers } from './layer-order-fixture.mjs'
+import { geo, frame, arrow, both, reorder, run, layers } from './layer-order-fixture.mjs'
 
-// Where a copy goes, as the isolated legacy app has it (#309; 2026-12-03, D01-D21,
-// AR1-AR8, AL6-AL12). A copy is read as its original's name with a prime.
+// Where a copy goes and where the members of a group go when it is undone, as the
+// isolated legacy app has it (#308, #309; 2026-12-03, D01-D21, G01-G17, AR1-AR8,
+// AL6-AL12). A copy is read as its original's name with a prime.
 const five = parent => ['P', 'Q', 'R', 'S', 'T'].map((id, i) => geo(id, 150 + 70 * i, 200 + 40 * i, parent ? { parentId: `shape:${parent}` } : {}))
 const page = (...more) => ({ snapshot: run(createCanvasSnapshot(), five(), ...more), names: new Map() })
 const framed = () => ({ snapshot: run(createCanvasSnapshot(), geo('A', 40, 640), frame('F', 100, 100, { props: { w: 760, h: 500 } }), five('F'), geo('Z', 900, 640)), names: new Map() })
@@ -19,6 +20,7 @@ function copy(board, names, offset) {
   return { snapshot: result.snapshot, names: given }
 }
 const order = board => layers(board.snapshot, board.names)
+const apply = (board, ...commands) => ({ snapshot: run(board.snapshot, ...commands), names: board.names })
 
 test('复制：每个副本紧贴在自己的原件正上方，同一层里；组里、画框里、跨层、连续复制都一样', () => {
   for (const [names, expected] of [
@@ -55,4 +57,30 @@ test('复制连着的箭头：副本连着副本，先放在原箭头正上方�
     [cTop, ['C', 'A'], 'page: B Y Z D C C′ A A′'],
     [bTop, ['B', 'A'], 'page: Y Z D C B B′ A A′'],
   ]) assert.equal(order(copy(board, names)), expected, `${order(board)} 复制 ${names.join()}`)
+})
+
+test('编组放在选中的最上面那个的位置；解组（含删到只剩一个自动解散）时成员按组里的先后放回组所在的位置', () => {
+  const G = ids => ({ type: 'group_shapes', ids: ids.map(id => `shape:${id}`), groupId: 'shape:G' }), U = id => ({ type: 'ungroup_shapes', ids: [`shape:${id}`] }), X = id => ({ type: 'delete', ids: [`shape:${id}`] })
+  const grouped = apply(page(), G(['P', 'R', 'T']))
+  assert.equal(order(grouped), 'page: Q S G | G: P R T')
+  assert.equal(order(apply(grouped, U('G'))), 'page: Q S P R T')
+  assert.equal(order(apply(page(), G(['T', 'R', 'P']), U('G'))), 'page: Q S P R T')
+  assert.equal(order(apply(page(), G(['Q', 'R']))), 'page: P G S T | G: Q R')
+  assert.equal(order(apply(page(), G(['Q', 'R']), U('G'))), 'page: P Q R S T')
+  assert.equal(order(apply(page(), G(['P', 'T']), U('G'))), 'page: Q R S P T')
+  assert.equal(order(apply(grouped, X('R'), X('T'))), 'page: Q S P', '删到只剩一个')
+  assert.equal(order(apply(grouped, X('T'), X('R'))), 'page: Q S P')
+  assert.equal(order(apply(grouped, X('R'), U('G'))), 'page: Q S P T')
+  assert.equal(order(apply(grouped, { type: 'update', id: 'shape:G', changes: { x: 200, y: 150 } }, U('G'))), 'page: Q S P R T', '移动以后')
+  assert.equal(order(apply(grouped, { type: 'update', id: 'shape:G', changes: { rotation: Math.PI / 6 } }, U('G'))), 'page: Q S P R T', '转过以后')
+  assert.equal(order(apply(grouped, reorder(['G'], 'back'), U('G'))), 'page: P R T Q S', '放到最下以后')
+  assert.equal(order(apply(page(), G(['P', 'Q', 'S']), reorder(['G'], 'front'), U('G'))), 'page: R T P Q S')
+  assert.equal(order(apply(grouped, reorder(['P'], 'front'), U('G'))), 'page: Q S R T P', '组里换过先后')
+  const inFrame = apply(framed(), G(['P', 'R', 'T']))
+  assert.equal(order(inFrame), 'page: A F Z | F: Q S G | G: P R T')
+  assert.equal(order(apply(inFrame, U('G'))), 'page: A F Z | F: Q S P R T')
+  const nested = apply(page(), { type: 'group_shapes', ids: ['shape:P', 'shape:R'], groupId: 'shape:G1' }, { type: 'group_shapes', ids: ['shape:G1', 'shape:S'], groupId: 'shape:G2' })
+  assert.equal(order(nested), 'page: Q G2 T | G2: G1 S | G1: P R')
+  assert.equal(order(apply(nested, U('G2'))), 'page: Q G1 S T | G1: P R')
+  assert.equal(order(apply(nested, U('G1'))), 'page: Q G2 T | G2: P R S')
 })

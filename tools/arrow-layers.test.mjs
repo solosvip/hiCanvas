@@ -150,9 +150,8 @@ test('把连着别处的箭头和别的对象编组：箭头回原层，组里�
   const group = ids => ({ type: 'group_shapes', ids: ids.map(id => `shape:${id}`), groupId: 'shape:g' })
   assert.equal(layers(run(drawn(), group(['A', 'Z']))), 'page: F B Y C A Z D')
   assert.equal(layers(run(drawn(), group(['A', 'D']))), 'page: F B Y C A Z D')
-  // Legacy has B where the group was (F Y C B A Z D); here the group undone puts B
-  // back where it was before, as ungrouping does (#308). The arrow is just above C.
-  assert.equal(layers(run(drawn(), group(['A', 'B']))), 'page: F B Y C A Z D')
+  // B is left alone in the group, which goes by itself: B is where the group was (#308).
+  assert.equal(layers(run(drawn(), group(['A', 'B']))), 'page: F Y C B A Z D')
   assert.equal(layers(run(drawn(), group(['A', 'B', 'Y']))), 'page: F C g A Z D | g: B Y')
   const oneEnd = run(start(), arrow('A'), bind('A', 'start', 'B'))
   assert.equal(layers(oneEnd), 'page: F B A Y C Z D')
@@ -161,19 +160,19 @@ test('把连着别处的箭头和别的对象编组：箭头回原层，组里�
   assert.equal(layers(run(drawn(), group(['B', 'C', 'Y']))), 'page: F g Z D | g: B Y C A')
 })
 
-test('组只剩一个自动解散后，连着的对象换了位置，箭头再摆一次', () => {
+test('组只剩一个自动解散后，剩下的放在组原来的位置（#308），箭头跟着再摆一次', () => {
   const s = run(createCanvasSnapshot(), geo('C', 400, 300), geo('B', 100, 300), geo('Y', 100, 500), geo('Z', 250, 250), { type: 'group_shapes', ids: ['shape:B', 'shape:Z'], groupId: 'shape:g' }, arrow('A'), both('A', 'B', 'C'))
   assert.equal(layers(s), 'page: C Y g A | g: B Z')
-  assert.equal(layers(run(s, { type: 'delete', ids: ['shape:Z'] })), 'page: C B A Y')
+  assert.equal(layers(run(s, { type: 'delete', ids: ['shape:Z'] })), 'page: C Y B A')
 })
 
 test('拖着时的预览和松手保存的一样：组自动解散后箭头也马上摆好', async () => {
   const f = await creationFixture({ commands: [geo('C', 400, 300), geo('B', 100, 300), geo('Y', 100, 500), geo('Z', 250, 250), { type: 'group_shapes', ids: ['shape:B', 'shape:Z'], groupId: 'shape:g' }, arrow('A'), ...both('A', 'B', 'C')] })
   try {
     f.session.beginGesture(); f.session.preview([{ type: 'delete', ids: ['shape:Z'] }])
-    assert.equal(layers({ store: Object.fromEntries(f.session.store.allRecords().map(record => [record.id, record])) }), 'page: C B A Y')
+    assert.equal(layers({ store: Object.fromEntries(f.session.store.allRecords().map(record => [record.id, record])) }), 'page: C Y B A')
     await f.session.commitGesture()
-    assert.equal(layers(f.current()), 'page: C B A Y')
+    assert.equal(layers(f.current()), 'page: C Y B A')
   } finally { f.close() }
 })
 
