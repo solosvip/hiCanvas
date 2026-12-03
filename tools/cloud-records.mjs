@@ -3,8 +3,9 @@
 // ran records the code it ran (tools/run-native-checks.mjs --record), each machine its own;
 // once all of them passed, this puts them together as one set, kept in GitHub's cache for
 // the pull requests to choose their checks by (--select). It also keeps how often each
-// check retried a screenshot in main's last runs (#337): one that keeps retrying run after
-// run fails main's run, though every single run stayed within what one run allows.
+// check retried a screenshot or ran again (tools/run-native-checks.mjs attempt) in main's
+// last runs (#337): one that keeps needing it run after run fails main's run, though every
+// single run stayed within what one run allows.
 //   node tools/cloud-records.mjs settle <folder>
 import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -37,7 +38,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const again = settle(folder), records = readdirSync(folder).filter(name => name.endsWith('.json') && !['retry-history.json', 'last-full.json'].includes(name))
   console.log(`main 的执行记录：${records.length} 项真机检查。`)
   if (again.length) {
-    console.error(again.map(({ id, times, of }) => `${id} 在 main 最近 ${of} 次整轮里有 ${times} 次截图要重试，不像机器忙的偶发：页面可能真画不出来，要查。`).join('\n'))
+    console.error(again.map(({ id, times, of }) => `${id} 在 main 最近 ${of} 次整轮里有 ${times} 次要截图重试或整项重跑，不像偶发：要查。`).join('\n'))
     process.exit(1)
   }
 }
