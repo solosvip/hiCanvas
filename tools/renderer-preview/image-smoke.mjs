@@ -150,7 +150,12 @@ export async function imageImportSmoke(window, output, files) {
     check(!box.disabled, `图片控件不可用：${id}`); await click(box.x, box.y)
   }
   const stages = [], record = async label => { const value = await state(); stages.push({ label, state: value }); await writeFile(join(output, 'image-native.json'), JSON.stringify(stages, null, 2)); return value }
+  // An import that failed shows its message before it has cleaned up (media-upload.js
+  // finally); until then it is busy and ignores the next files (#324). The import button
+  // is disabled exactly while busy, submitting or cropping: every intake waits for it.
+  const settled = () => until(() => evaluate(`!document.querySelector('[data-image-action="import"]').disabled`), '上一批导入收尾')
   const chooser = async (paths, replace = false) => {
+    await settled()
     let listener, timer
     const chosen = new Promise((resolve, reject) => {
       timer = setTimeout(() => reject(new Error('图片文件选择器未打开。')), 5000)
@@ -160,12 +165,14 @@ export async function imageImportSmoke(window, output, files) {
     try { await control(replace ? 'replace' : 'import'); await chosen }
     finally { clearTimeout(timer); debug.removeListener('message', listener) }
   }
-  const drop = async (paths, x = 550, y = 420) => {
+  const dropNow = async (paths, x = 550, y = 420) => {
     for (const type of ['dragEnter', 'dragOver', 'drop']) await debug.sendCommand('Input.dispatchDragEvent', { type, x, y, data: { items: [], files: paths, dragOperationsMask: 1 } })
   }
+  const drop = async (...args) => { await settled(); await dropNow(...args) }
   // ClipboardEvent/DataTransfer are private synthetic inputs, never OS paste.
   // They enter exactly the shared public host adapter, with hostile HTML too.
   const pasteFiles = async (paths, selector = '#canvas') => {
+    await settled()
     const entries = await Promise.all(paths.map(async path => ({ bytes: (await readFile(path)).toString('base64'), mime: path.endsWith('.webm') ? 'video/webm' : 'image/png', name: path.endsWith('.webm') ? 'synthetic.webm' : 'synthetic.png' })))
     return evaluate(`(() => {const dt=new DataTransfer();for(const file of ${JSON.stringify(entries)})dt.items.add(new File([Uint8Array.from(atob(file.bytes),c=>c.charCodeAt(0))],file.name,{type:file.mime}));dt.setData('text/html','<p>不得创建这段HTML</p>');const host=document.querySelector(${JSON.stringify(selector)});host.focus();const event=new ClipboardEvent('paste',{bubbles:true,cancelable:true,clipboardData:dt});host.dispatchEvent(event);return event.defaultPrevented})()`)
   }
@@ -196,7 +203,7 @@ export async function imageImportSmoke(window, output, files) {
   try {
     await key('Return')
     await until(() => evaluate('window.__imageSaveWaiting'), '受控保存已暂停', true)
-    await drop([files.png])
+    await dropNow([files.png]) // while the save is held on purpose
     await until(() => evaluate("document.querySelector('#status').textContent.includes('请先结束当前操作')"), '保存中导入错误可见', true)
     await evaluate('window.__HICANVAS_RENDERER_PREVIEW__.resetCamera({x:1,y:0,z:1});void 0'); await delay(60)
     check((await state()).submitting && (await state()).camera.x === 1, '没有在受控保存期间触发实际刷新')
@@ -283,6 +290,8 @@ export async function imageImportSmoke(window, output, files) {
   await drop([files.png, files.text]); await until(async () => shapes(await state()).length === count + 2, '有效文件与TXT混合过滤')
   await until(() => evaluate("document.querySelector('#status').textContent.includes('已过滤')"), '混合格式提示被成功状态吞掉')
   const failedCount = shapes(await state()).length
+  // Cleanup after the failure answers late, as on a busy machine: the next drop must wait.
+  await evaluate(`window.__imageAbortFetch=fetch;window.fetch=(url,options)=>typeof options?.body==='string'&&JSON.parse(options.body).purpose==='file-import-abort'?new Promise(r=>setTimeout(r,400)).then(()=>window.__imageAbortFetch(url,options)):window.__imageAbortFetch(url,options);void 0`)
   await drop([files.png, files.bad]); await until(() => evaluate("document.querySelector('#status').textContent.includes('损坏')"), '损坏文件提示')
   check(shapes(await state()).length === failedCount, '损坏的第二项留下半批图片')
   await evaluate(`window.__imageRealFetch=fetch;window.__imageUploads=0;window.fetch=(url,options)=>{const args=typeof options?.body==='string'?JSON.parse(options.body):{};return new URL(url,location.href).pathname==='/api/canvas/reference'&&args.dataUrl&&args.purpose!=='file-import-prepare'&&++window.__imageUploads===2?Promise.resolve(Response.json({error:'合成上传失败'},{status:503})):window.__imageRealFetch(url,options)};void 0`)
