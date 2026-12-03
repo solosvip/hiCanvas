@@ -11,8 +11,13 @@ export function ungroupShape(store, group) {
   const outside = new Set(records.filter(record => record.typeName === 'shape' && record.parentId === group.parentId && record.id !== group.id).map(record => record.index))
   const originalIndices = moved.map(({ id }) => store.get(id).index)
   const { preserveIndices, positions } = restoreGrouping(group, moved.map(({ id }) => store.get(id)))
-  // 同父组合沿用原索引；没有碰撞时解组逐值还原，不扰动未参与的同级记录。
-  const preserve = preserveIndices && new Set(originalIndices).size === originalIndices.length && originalIndices.every(index => !outside.has(index))
+  // Members go where the group is, in their order in it, as the legacy editor puts them
+  // when a group is undone or goes by itself (#308; isolated legacy 2026-12-03, G01-G17).
+  // Their own indexes are kept when that is the same order, so a group undone at once
+  // gives back every value and leaves the others as they were.
+  const lowest = originalIndices.reduce((low, index) => index < low ? index : low, originalIndices[0])
+  const together = [...outside].every(index => index < lowest || index > group.index)
+  const preserve = preserveIndices && together && new Set(originalIndices).size === originalIndices.length && originalIndices.every(index => !outside.has(index))
   for (const change of moved) updateRecord(store, { ...change, changes: { ...change.changes, ...positions.get(change.id), ...(preserve && { index: store.get(change.id).index }) } })
   deleteRecords(store, { ids: [group.id] })
 }
