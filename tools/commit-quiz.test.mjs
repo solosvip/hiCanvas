@@ -48,7 +48,7 @@ test('第一次提交拦下并列出行数和拷问，原样再提交放行，�
   assert.equal(first.event, '拷问')
   assert.match(first.message, /new\.js：新文件 → 4 行/)
   assert.match(first.message, /kept\.js：3 行 → 5 行/)
-  assert.match(first.message, /行数检查：通过/)
+  assert.match(first.message, /行数检查：通过。\n行宽检查：通过。/)
   for (const [index, question] of questions.entries()) assert.ok(first.message.includes(`${index + 1}. ${question}`), question)
   assert.ok(!first.message.includes(interfaceQuestion), '没改界面时不问界面')
   assert.match(first.message, /钩子登记册\.md 本钩子名下追加一行/)
@@ -59,13 +59,15 @@ test('第一次提交拦下并列出行数和拷问，原样再提交放行，�
   assert.match(ask('git commit -m "加一个文件"').message, /new\.js：新文件 → 6 行/, '暂存变了重新拦')
 }))
 
-test('行数超限和改名写进拷问，改了界面多问一条', () => fixture(({ repo, put, ask }) => {
+test('行数超限、行宽超限和改名写进拷问，改了界面多问一条', () => fixture(({ repo, put, ask }) => {
+  put(repo, 'wide.js', `const ok = 1\nconst packed = [${'1, '.repeat(60)}1]\n`)
   put(repo, 'long.js', lines(601))
   put(repo, 'huge.js', lines(901))
   put(repo, 'look.css', 'a { color: red }\n')
   const result = ask('git commit -m x')
   assert.match(result.message, /long\.js：原文件已超过 500 行，本次仍在增长。/)
   assert.match(result.message, /huge\.js：901 行，超过源码 900 行上限。/)
+  assert.match(result.message, /行宽检查不通过（提交前检查也会拦）：wide\.js 第 2 行：\d+ 个字符，超过行宽 160。拆成几行/)
   assert.ok(result.message.includes(`${questions.length + 1}. ${interfaceQuestion}`))
   execFileSync('git', ['mv', 'kept.js', 'moved.js'], { cwd: repo, env })
   writeFileSync(join(repo, 'notes.md'), '说明\n')
