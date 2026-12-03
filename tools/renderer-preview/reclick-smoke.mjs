@@ -35,9 +35,14 @@ const reaches = [
   ['箭头文字', arrow('a', 300, 300, 400, 0, { ...label('Label'), labelPosition: .25 }), [400, 306], 1, [32, 32, 23, 11]], ['箭头文字放大', arrow('a', 300, 300, 400, 0, { ...label('Label'), labelPosition: .25 }), [500, 406], 2, [64, 64, 41, 29]],
   ['画框名字', frame('a', 300, 250, 300, 160, 'a'), [305, 236], 1, [12, 20, 14, 7]], ['画框长名字', frame('a', 300, 250, 300, 160, 'A frame name'), [320, 236], 1, [27, 63, 14, 9]], ['画框名字放大', frame('a', 300, 250, 300, 160, 'a'), [305, 286], 2, [12, 20, 14, 7]],
 ]
-export async function reclickSmoke(target, output) {
+// Three parts that can run at the same time (#351), each from a board of its own: where the
+// caret is put; how far a click reaches, in two, every other one; with the second what else
+// a click does.
+export async function reclickSmoke(target, output, part) {
+  if (![1, 2, 3].includes(part)) throw new Error(`再点一下分三份，第 1 到第 3 份，现在是 ${part}`)
   const { evaluate, send, failures, state, flush, short, equal, move, down, up, apart, press, click, double, tap, camera, cursor, shot, selection, record, edits, hover, load, all, calm, caret, letters, run } = createTypingProbe(target, output)
-  return run('reclick', async () => {
+  return run(`reclick-${part}`, async () => {
+    if (part === 1) {
     for (const [name, commands, text, z, places] of carets) {
       await load(commands); await camera(0, 0, 1); if (z !== 1) await camera(300 / z - 300, 200 / z - 200, z); await all()
       const boxes = text && await letters(text)
@@ -56,14 +61,29 @@ export async function reclickSmoke(target, output) {
     // Where the board does not begin at the corner of the window.
     await load(geo('a', 300, 200, 300, 160, label('Plenty'))); await evaluate("document.querySelector('#canvas').style.inset='30px 0 0 50px';void 0"); await flush(); await camera(0, 0, 1); await all()
     { const row = await letters('Plenty'); equal([Math.round(row[0][0]) > 440, Math.round(row[0][1]) > 270], [true, true], '画板移开了'); for (const [i, share, expected] of [[0, .25, 0], [2, .75, 3], [5, .75, 6]]) { await click([row[i][0] + (row[i][2] - row[i][0]) * share, (row[i][1] + row[i][3]) / 2]); equal(await caret(), expected, `画板不在左上角 光标 ${i}`); await calm() } }
-    for (const [name, commands, [x, y], z, limits] of reaches) {
+    }
+    if (part >= 2) {
+    for (const [index, [name, commands, [x, y], z, limits]] of reaches.entries()) {
+      if (index % 2 !== part - 2) continue
       await load(commands); await camera(0, 0, 1); if (z !== 1) await camera(300 / z - 300, 200 / z - 200, z); await all()
-      for (const extra of [0, 1]) for (const [i, [dx, dy]] of [[-1, 0], [1, 0], [0, -1], [0, 1]].entries()) if (limits[i] !== null) {
-        const d = limits[i] + extra, expected = extra ? null : 'a'
+      // A frame's name is as wide as the system font draws it (ADR 0011), wider on Linux
+      // than on the Mac the legacy readings came from (#316). Its click reaches to the
+      // right as far as the painted name does, at least 32 pixels from its left
+      // (engine/interaction/pick.js titleLeast); on the Mac that is still the reading.
+      const reach = [...limits]
+      if (name.startsWith('画框')) {
+        const [left, right] = await evaluate(`(() => { const b = document.querySelector('[data-frame-title-root]').getBoundingClientRect(); return [b.left, b.right] })()`)
+        reach[1] = Math.floor(Math.max(right, left + 32)) - x
+        if (process.platform === 'darwin') equal(reach[1], limits[1], `${name} 右边到画出的名字为止，对得上旧版`)
+      }
+      for (const extra of [0, 1]) for (const [i, [dx, dy]] of [[-1, 0], [1, 0], [0, -1], [0, 1]].entries()) if (reach[i] !== null) {
+        const d = reach[i] + extra, expected = extra ? null : 'a'
         if (!(await state()).selectedIds.length) await all()
         await click([x + dx * d, y + dy * d]); equal(short((await state()).textEditing?.id), expected, `${name} 方向 ${dx},${dy} 距离 ${d}`); await calm()
       }
     }
+    }
+    if (part === 3) {
     await load(text(300, 250, doc('Some longer words'), { size: 'xl' }), geo('b', 300, 400, 160, 120, label('B')), geo('c', 520, 400, 160, 120, label('C'))); await camera(0, 0, 1)
     // The first click selects; with Shift or Ctrl nothing is edited; neither with
     // several selected, whose click selects one of them.
@@ -101,5 +121,6 @@ export async function reclickSmoke(target, output) {
     await load(geo('a', 300, 200, 200, 120, label('A')), frame('f', 600, 200, 200, 120, 'F')); await camera(0, 0, 1)
     await click([320, 220]); for (const point of [[500, 320], [500, 260], [300, 260]]) { await double(point); equal([await edits(), await caret()], ['a', ALL], `双击手柄 ${point}`); await calm() }
     await click(BLANK); await click([600, 260]); equal(await selection(), [['f'], 'page:page'], '画框'); await double([800, 260]); equal([await edits(), await caret()], ['f', ALL], '双击空画框的边'); await calm(); await double([800, 320]); equal(await edits(), null, '双击空画框的角'); equal((await record('f')).props.w, 200, '空画框大小不变')
+    }
   })
 }
