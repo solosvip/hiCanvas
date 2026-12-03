@@ -24,6 +24,8 @@ function send(method, params = {}, sessionId, ms = 20000) {
 }
 // Only the project's own files, as the preview servers serve them.
 const own = url => /^http:\/\/127\.0\.0\.1:\d+\//.test(url) && !/\/(node_modules|@vite|@id|@react-refresh)\//.test(url)
+// A script a page loads from the content host.
+const contentHost = /^https?:\/\/[^/]+\.localhost[:/]/
 
 // Every page is held at its start: coverage goes on before its first script. A page
 // answers only once its renderer runs, which for a window loaded later is later, so
@@ -35,9 +37,10 @@ const own = url => /^http:\/\/127\.0\.0\.1:\d+\//.test(url) && !/\/(node_modules
 //
 // What a document ran goes with it when it is left or removed, and while a page moves to a
 // new document the browser holds what is sent to it for the new one: a page that leaves by
-// itself cannot be taken first. Every script a page loads is noted as it loads, by the
-// document it came in (a new top document starts a new one) and its id there; one that no
-// take ever saw is recorded as run as a whole.
+// itself cannot be taken first. Every script a page gets is noted as it arrives, by the
+// document it came in (a new top document starts a new one) and its address; one that no
+// take ever saw there is recorded as run as a whole. The page's network says which scripts
+// arrive, for less than the debugger, which says which were parsed (#370).
 async function attached({ sessionId, targetInfo, waitingForDebugger }) {
   const steps = [], page = { url: targetInfo.url, frame: targetInfo.targetId, on: false, document: 0, loaded: new Map(), seen: new Set() }
   if (targetInfo.type === 'iframe') content++
@@ -46,7 +49,7 @@ async function attached({ sessionId, targetInfo, waitingForDebugger }) {
   if (targetInfo.type === 'page') {
     sessions.set(sessionId, page); pages.push(page)
     steps.push(send('Profiler.enable', {}, sessionId, 0), send('Profiler.startPreciseCoverage', { callCount: false, detailed: true }, sessionId, 0).then(() => { page.on = true }),
-      send('Runtime.enable', {}, sessionId, 0), send('Debugger.enable', {}, sessionId, 0), send('Debugger.setSkipAllPauses', { skip: true }, sessionId, 0),
+      send('Runtime.enable', {}, sessionId, 0), send('Network.enable', { maxTotalBufferSize: 0, maxResourceBufferSize: 0 }, sessionId, 0),
       send('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: true, flatten: true }, sessionId, 0))
   }
   if (waitingForDebugger) steps.push(send('Runtime.runIfWaitingForDebugger', {}, sessionId, 0))
@@ -59,8 +62,12 @@ function event({ method, params, sessionId }) {
   else if (method === 'Target.detachedFromTarget') sessions.delete(params.sessionId)
   else if (!page) return
   else if (method === 'Runtime.executionContextCreated' && params.context.auxData?.isDefault && params.context.auxData.frameId === page.frame) page.document++
-  else if (method === 'Debugger.scriptParsed' && own(params.url)) page.loaded.set(`${page.document}:${params.scriptId}`, params.url)
-  else if (method === 'Debugger.scriptParsed' && /^https?:\/\/[^/]+\.localhost[:/]/.test(params.url)) content++
+  // A script that came, by where it came from after any redirect; one with an error status never runs.
+  else if (method === 'Network.responseReceived' && params.type === 'Script' && params.response.status < 400) arrived(page, params.response.url)
+}
+function arrived(page, url) {
+  if (own(url)) page.loaded.set(`${page.document} ${url}`, url)
+  else if (contentHost.test(url)) content++
 }
 
 async function connect({ port, path }) {
@@ -78,7 +85,11 @@ async function take() {
   await Promise.all([...sessions].filter(([, page]) => page.on).map(async ([sessionId, page]) => {
     try {
       const { result } = await send('Profiler.takePreciseCoverage', {}, sessionId)
-      for (const { scriptId, url, functions } of result) if (own(url)) { page.seen.add(`${page.document}:${scriptId}`); taken.set(url, [...taken.get(url) || [], functions]) }
+      for (const { url, functions } of result) {
+        if (!own(url)) continue
+        page.seen.add(`${page.document} ${url}`)
+        taken.set(url, [...taken.get(url) || [], functions])
+      }
     } catch (error) { if (sessions.has(sessionId)) failures.push({ when: 'take', url: page.url, error: error.message }) }
   }))
 }

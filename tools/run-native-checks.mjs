@@ -45,7 +45,7 @@ export const nativeChecks = [
   ['command-1', 'text', ['--command'], '1/4'], ['command-2', 'text', ['--command'], '2/4'], ['command-3', 'text', ['--command'], '3/4'], ['command-4', 'text', ['--command'], '4/4'],
   ['note'], ['minimap'], ['frame'], ['embeds'], ['bookmark-media'], ['shape-links'],
   ['connection-1', 'connection', [], '1/4'], ['connection-2', 'connection', [], '2/4'], ['connection-3', 'connection', [], '3/4'], ['connection-4', 'connection', [], '4/4'], ['eraser'],
-  ['laser'], ['snapping'], ['draw'], ['video', 'video', ['--port']], ['copy-image'], ['print'], ['annotation'],
+  ['laser'], ['snapping'], ['draw'], ['video', 'video', ['--port']], ['copy-image'], ['print'], ['annotation'], ['recorder'],
   ['slides'], ['actions'], ['focus-1', 'focus', [], '1/2'], ['focus-2', 'focus', [], '2/2'], ['clipboard'], ['control-clipboard'], ['record-conflicts'], ['resource-conflicts'],
   ...smokeIds.map((id, i) => [id, 'renderer-smoke', [], `${i + 1}/${smokeShares}`]),
 ].map(([id, file = id, args = [], part]) => ({ id, file, args, part, where: placeOf(id) }))
