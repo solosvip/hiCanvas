@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url'
 import { holdMachine, localConfig } from './native-lease.mjs'
 import { coverageStore, markFull, readCoverage, recordingEnv, recordPath, saveRecord, snapshot } from './native-coverage.mjs'
 import { selectChecks } from './native-select.mjs'
+import { allowedRetries, retriesIn } from './renderer-preview/capture-retry.mjs'
 import { due, mainScratch } from './scratch-prune.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
@@ -106,6 +107,14 @@ async function record(check, folder, store, before) {
   } finally { rmSync(folder, { recursive: true, force: true }) }
 }
 
+// A check whose screenshots had to be taken again more than once in the run failed, whatever
+// it said itself (#337): one retry is the busy machine, more a page to look at.
+export function settle(result, output) {
+  const retries = retriesIn(output)
+  if (!retries) return result
+  return retries > allowedRetries && result.code === 0 ? { ...result, code: 1, retries } : { ...result, retries }
+}
+
 // Its output goes to its own file: some checks print what cuts GitHub's log short.
 function run(check, env, recording) {
   const script = check.file === 'renderer-smoke' ? 'tools/renderer-smoke.mjs' : `tools/renderer-preview/${check.file}-check.mjs`
@@ -118,7 +127,7 @@ function run(check, env, recording) {
     child.stdout.pipe(log, { end: false }); child.stderr.pipe(log, { end: false })
     // A check that hangs is a failure, not a stuck machine.
     const timer = setTimeout(() => child.kill('SIGKILL'), 10 * 60 * 1000)
-    const done = code => { clearTimeout(timer); log.end(); resolve({ id: check.id, code, seconds: Math.round((performance.now() - started) / 1000) }) }
+    const done = code => { clearTimeout(timer); log.end(() => resolve({ id: check.id, code, seconds: Math.round((performance.now() - started) / 1000) })) }
     child.once('error', error => { log.write(`${error.stack}\n`); done(1) })
     child.once('close', code => done(code ?? 1))
   })
@@ -161,17 +170,17 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const env = { ...process.env, HICANVAS_TEST_ELECTRON: electron, HICANVAS_NATIVE_PORT: port, ...plan.length > 1 && { HICANVAS_NATIVE_LANE: String(i + 1) }, ...Object.fromEntries(ports.map(name => [`HICANVAS_${name}_PORT`, port])) }
     for (const check of lane) {
       const recording = store && !check.cloud ? join(root, '.scratch/native-coverage-run', check.id) : null
-      const result = await run(check, env, recording)
+      const ran = await run(check, env, recording), output = readFileSync(join(logs, `${check.id}.log`), 'utf8'), result = settle(ran, output)
       if (recording && result.code === 0) await record(check, recording, store, before); else if (recording) rmSync(recording, { recursive: true, force: true })
       results.push(result)
       // Every screenshot taken again (#331), and on the cloud machines how long each case
       // took (#328).
-      for (const line of readFileSync(join(logs, `${result.id}.log`), 'utf8').split('\n')) {
+      for (const line of output.split('\n')) {
         if (line.startsWith('NATIVE-RETRY ') || (process.env.CI && line.startsWith('NATIVE-CASE '))) console.log(`  ${result.id} ${line.slice(line.indexOf(' ') + 1)}`)
       }
       writeFileSync(join(logs, 'results.json'), JSON.stringify({ system, results }, null, 2))
       console.log(`NATIVE ${result.id} ${result.code === 0 ? '通过' : '失败'} ${result.seconds} 秒${plan.length > 1 ? `（第 ${i + 1} 路）` : ''}`)
-      if (result.code !== 0) console.log(`${tail(result.id)}\n    （全部输出：.scratch/native-checks/${result.id}.log）`)
+      if (result.code !== 0) console.log(`${result.retries > allowedRetries ? `    截图重试了 ${result.retries} 次（一次运行里最多容 ${allowedRetries} 次），不像机器忙的偶发：页面可能真画不出来，要查。\n` : ''}${tail(result.id)}\n    （全部输出：.scratch/native-checks/${result.id}.log）`)
     }
   }))
   const failed = results.filter(result => result.code !== 0), total = results.reduce((sum, result) => sum + result.seconds, 0)

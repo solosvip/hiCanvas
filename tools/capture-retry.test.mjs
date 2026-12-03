@@ -45,3 +45,30 @@ test('真机检查起的每个 Electron 入口都装了截图重试', () => {
   assert.ok(entries.has('electron.mjs') && entries.size >= 5, [...entries].join(' '))
   for (const entry of entries) assert.match(readFileSync(new URL(entry, folder), 'utf8'), /\ninstallCaptureRetry\(app\)\n/, entry)
 })
+
+test('一次运行里同一项截图重试超过 1 次就判失败，1 次照常通过并记下；本来就失败的不变 (#337)', async () => {
+  const { settle } = await import('./run-native-checks.mjs')
+  const { retriesIn } = await import('./renderer-preview/capture-retry.mjs')
+  const line = 'NATIVE-RETRY 截图遇到 UnknownVizError，重画后再截（第 1 次）', passed = { id: 'embeds', code: 0, seconds: 50 }
+  assert.equal(retriesIn(`a\n${line}\nb\n  ${line}\n`), 1, '只数行首的')
+  assert.equal(settle(passed, 'all good\n'), passed)
+  assert.deepEqual(settle(passed, `${line}\n`), { ...passed, retries: 1 })
+  assert.deepEqual(settle(passed, `${line}\nx\n${line}\n`), { ...passed, code: 1, retries: 2 })
+  assert.deepEqual(settle({ ...passed, code: 3 }, `${line}\n${line}\n`), { ...passed, code: 3, retries: 2 })
+})
+
+test('起 Electron 的地方都把它的输出交给检查日志，重试的行才数得到 (#337)', () => {
+  const files = [...readdirSync(new URL('./renderer-preview/', import.meta.url)).map(name => `renderer-preview/${name}`), ...readdirSync(new URL('./', import.meta.url))].filter(name => name.endsWith('.mjs') && !name.endsWith('.test.mjs'))
+  let calls = 0
+  for (const name of files) {
+    const text = readFileSync(new URL(`./${name}`, import.meta.url), 'utf8')
+    if (name === 'electron-launch.mjs' || !text.includes('spawnElectron(')) continue
+    calls++
+    const spawns = [...text.matchAll(/spawnElectron\(/g)].map(({ index }) => { const rest = text.slice(index, index + 800), end = rest.indexOf('})'); return end === -1 ? rest : rest.slice(0, end) }).join('\n')
+    for (const [, stdio] of spawns.matchAll(/stdio\s*:\s*(\[[^\]]*\]|'[^']*'|"[^"]*")/g)) {
+      const parts = stdio.startsWith('[') ? stdio.slice(1, -1).split(',').map(part => part.trim().replace(/['"]/g, '')) : [stdio.replace(/['"]/g, '')]
+      assert.equal(parts.length === 1 ? parts[0] : parts[1], 'inherit', `${name}：${stdio}`)
+    }
+  }
+  assert.ok(calls >= 20, `只找到 ${calls} 个起 Electron 的文件`)
+})

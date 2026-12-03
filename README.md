@@ -261,7 +261,7 @@ git config core.hooksPath .githooks
 
 合并进 main（#336）：只用 `node tools/merge-pr.mjs <PR 号>`。它按顺序核对，哪条不满足就停下、说清缺什么：PR 最新提交上的云端检查全部通过；该分支在本机的工作区就在这个提交、没有未提交的改动，且按改动挑本机真机检查的结果是「不用跑」（跑过且通过、24 小时内全部通过过一次）；PR 写了 `版本管理.md` 里和 `package.json` 一致的新版本条目，版本号比 main 的大。都过了才合并（合并提交，PR 在核对之后又有新提交就不合并），然后自动打同名版本标签并推送、让主工作区跟上 main、删本地和远端分支及工作区。Claude Code 会话里手动 `gh pr merge`、推 main 或推版本标签会被项目钩子（`.claude/settings.json` → `tools/merge-guard.mjs`）拦下，登记见 `docs/agents/钩子登记册.md`。
 
-真机检查截图时，Chromium 偶尔因为机器忙、画面还没准备好而报 `UnknownVizError`（#331）：每个检查的 Electron 入口都装了截图重试（`tools/renderer-preview/capture-retry.mjs`），遇到它就重画后再截，最多再截两次，别的错误照常报出；每次重试都会在该项检查结果下面打出一行 `截图遇到 UnknownVizError，重画后再截`，同一项总在重试就该查。新加 Electron 入口时也要装上，`tools/capture-retry.test.mjs` 会拦住没装的。
+真机检查截图时，Chromium 偶尔因为机器忙、画面还没准备好而报 `UnknownVizError`（#331）：每个检查的 Electron 入口都装了截图重试（`tools/renderer-preview/capture-retry.mjs`），遇到它就重画后再截，最多再截两次，别的错误照常报出；每次重试都会在该项检查结果下面打出一行 `截图遇到 UnknownVizError，重画后再截`。一次运行里同一项检查重试超过 1 次，就判这项失败（#337）：一次是机器忙，再多就是页面可能真画不出来，不让重试把它盖住；跨几次运行的统计随 #329 放进云端缓存。新加 Electron 入口时也要装上，`tools/capture-retry.test.mjs` 会拦住没装的。
 
 主工作区的 `.scratch` 不会一直涨（#325）：本机跑真机检查时，每天顺带按规则清一次，和检查同时进行、不占检查时间，跑完列出删了什么。规则：旧版对照的观察记录（`<名字>-observation/runs/<某次>`）超过 7 天、main 上没有文件提到它就删；工单的证据（`证据/<名字>-<号>`）和以工单号结尾的文件夹或文件，工单或 PR 关了就删；main 上提到的、7 天内的、工单还开着的、名字里没有工单号的都留。问不到 GitHub 时这次不删工单的东西。清完还超过 2 GB 就报黄，列出最大的几项给人看。`node tools/scratch-prune.mjs --dry` 只列不删，不带参数立即清；规则在 `tools/scratch-prune.mjs`。
 
