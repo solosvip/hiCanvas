@@ -30,7 +30,8 @@ function fixture(run) {
     mkdirSync(join(root, 'tools'))
     // 临时仓库复用正式检查器所用的解析器，不另装环境或软链依赖。
     const parser = `from '${import.meta.resolve('@babel/parser')}'`
-    for (const name of ['check.mjs', 'check-content-isolation.mjs', 'check-electron-launch.mjs', 'check-icon-library.mjs', 'file-lines.mjs', 'git-diff.mjs']) {
+    const checks = ['check.mjs', 'check-content-isolation.mjs', 'check-electron-launch.mjs', 'check-icon-library.mjs']
+    for (const name of [...checks, 'file-lines.mjs', 'git-diff.mjs', 'commit-lines.mjs']) {
       write(`tools/${name}`, readFileSync(join(dirname(checker), name), 'utf8').replace("from '@babel/parser'", parser))
     }
     // Like a real repository, the checker's own files are already history, so their old long lines are not new ones.
@@ -135,8 +136,20 @@ test('拦住新写和改到的超宽源码行，原有长行不动不拦，网�
   write('src/new.js', '// 排短了\n')
   git('add', 'src/new.js')
   commit()
-  assert.equal(check('--base', start).status, 0, '云端看整个 PR 的结果：中间压过行、后面排好了不拦')
+  result = check('--base', start)
+  assert.equal(result.status, 1, '云端逐个提交比：中间压过行、后面排好了也点名那个提交')
+  assert.match(result.output, /✗ 提交 [0-9a-f]{7}「x」：src\/new\.js 第 1 行：\d+ 个字符，超过行宽 160。/)
   assert.match(check('--base', start, '--staged').output, /基础检查通过/)
+  const fixed = git('rev-parse', 'HEAD')
+  write('src/new.js', wide)
+  write('src/table.js', '// row\n'.repeat(901))
+  git('add', 'src')
+  git('-c', 'user.name=hiCanvas Test', '-c', 'user.email=test@example.invalid', 'commit', '--no-gpg-sign', '--no-verify', '-q',
+    '-m', '生成的表\n\n行数例外：表由脚本生成（用户已同意）')
+  result = check('--base', fixed)
+  assert.equal(result.status, 0, result.output)
+  assert.match(result.output, /行数例外放行（用户已同意）：提交 [0-9a-f]{7}「生成的表」：行数例外：表由脚本生成（用户已同意）/)
+  assert.equal(check().status, 0, '放行过的文件不再改，本机检查也不报')
 }))
 
 test('提交前检查读取暂存区，忽略尚未暂存的修改', () => fixture(({ git, write, check }) => {

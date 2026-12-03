@@ -1,5 +1,5 @@
-// Reading `git diff -U0` output: the hunks of one file, and every line a diff of several
-// files adds, with its file and its number in the new file. Each hunk is read by the counts
+// Reading git diff output: the files a diff lists; the hunks of one file in a `-U0` diff,
+// and every line a diff of several files adds, with its file and its number in the new file. Each hunk is read by the counts
 // in its head, so a line of code that itself begins with "+++" or "---" is not taken for a
 // file's header. The local native checks choose by the hunks (tools/native-select.mjs, #322);
 // the line width rule reads the added lines (tools/file-lines.mjs, #361).
@@ -41,4 +41,14 @@ export function addedLines(diff) {
     for (const hunk of parseHunks(part)) hunk.added.forEach((text, index) => added.push({ path, line: hunk.newStart + index, text }))
   }
   return added
+}
+
+// The files `git diff --name-status -z -M` lists: { status, path } and, for a rename or a copy, `from`.
+export function parseNameStatus(text) {
+  const parts = text.split('\0').filter(Boolean), list = []
+  for (let i = 0; i < parts.length;) {
+    const status = parts[i++][0]
+    list.push(status === 'R' || status === 'C' ? { status, from: parts[i++], path: parts[i++] } : { status, path: parts[i++] })
+  }
+  return list
 }
