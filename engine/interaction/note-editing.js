@@ -92,7 +92,10 @@ export function createNoteEditing(context, editing) {
       if (JSON.stringify(index.getRecord(previous.id)) !== previous.expected) return { handled: true }
       const adjacent = adjacentNote(context, index.getRecord(previous.id), previous.direction)
       if (!adjacent.commands.length) return { handled: true, result: editing.begin(adjacent.id) }
-      session.beginGesture(); session.preview(adjacent.commands); editing.adopt(adjacent.id)
+      // Locked from elsewhere between the press and here, the new note cannot be written
+      // in: nothing is made, and the gesture is closed again (#306).
+      session.beginGesture(); session.preview(adjacent.commands)
+      if (!editing.adopt(adjacent.id)) session.cancelGesture()
       return { handled: true }
     }
     return { handled: input.type === 'pointer_move' }

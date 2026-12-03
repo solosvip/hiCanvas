@@ -153,8 +153,9 @@ test('画框里的便签拖出的一张先在画框里，拖出画框归到画�
 
 test('按下以后来源便签或它的画框被别处改了、锁上，拖不出新便签；来源改了也点不出', async () => {
   const framed = [{ type: 'create_shape', id: 'shape:f', shapeType: 'frame', x: 0, y: 0, props: { w: 900, h: 700, name: 'f' } }, putNote('a', 300, 200, {}, { parentId: 'shape:f' })]
-  // A click while the frame is locked leaves its gesture open (#306).
-  for (const [id, changes, moves] of [['a', { props: { color: 'red' } }, []], ['a', { props: { color: 'red' } }, [[510, 305], [600, 330]]], ['a', { isLocked: true }, [[510, 305], [600, 330]]], ['f', { isLocked: true }, [[510, 305], [600, 330]]]]) {
+  // A click while the frame is locked left its gesture open, and nothing could be pressed
+  // after it (#306).
+  for (const [id, changes, moves] of [['a', { props: { color: 'red' } }, []], ['a', { props: { color: 'red' } }, [[510, 305], [600, 330]]], ['a', { isLocked: true }, [[510, 305], [600, 330]]], ['f', { isLocked: true }, [[510, 305], [600, 330]]], ['f', { isLocked: true }, []]]) {
     const f = await creationFixture({ commands: framed })
     try {
       await f.click(400, 300)
@@ -163,7 +164,9 @@ test('按下以后来源便签或它的画框被别处改了、锁上，拖不�
       for (const [x, y] of moves) f.pointer('move', x, y)
       await f.pointer('up', ...(moves.at(-1) || [500, 300])); await settled(f)
       const what = `${id} ${JSON.stringify(changes)} ${moves.length ? '拖' : '点'}`
-      assert.deepEqual([made(f).length, f.interaction.state.get().textEditing], [0, null], what)
+      assert.deepEqual([made(f).length, f.interaction.state.get().textEditing, f.session.state.get().isGestureActive], [0, null, false], what)
+      await f.click(100, 650)
+      assert.deepEqual([f.interaction.state.get().lastError, f.session.state.get().isGestureActive], [null, false], `${what} 之后再点`)
     } finally { f.close() }
   }
 })
