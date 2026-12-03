@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // Native checks: offscreen Electron driven with real input events.
 // Those marked cloud run on GitHub's Linux machines, split over several with --shard 2/4
-// and balanced by the measured times in tools/native-check-times.json; the rest still
-// run on the Mac that does the work, several at once balanced by tools/native-local-times.json,
-// until they move to GitHub's Mac machines (#316). While working, --only runs the few a
+// and balanced by the measured times in tools/native-check-times.json; the rest do not pass
+// on GitHub's machines and run on the Mac that does the work (#316, #368), several at once,
+// longest first by tools/native-local-times.json. While working, --only runs the few a
 // change touches. Each check's output and evidence stay under
 // .scratch/native-checks and its own .scratch folder; only the results are printed.
 import { spawn } from 'node:child_process'
@@ -16,6 +16,8 @@ import { coverageStore, fingerprint, markFull, readCoverage, recordingEnv, recor
 import { selectChecks } from './native-select.mjs'
 import { cloudRules } from './native-select-rules.mjs'
 import { allowedRetries, retriesIn } from './renderer-preview/capture-retry.mjs'
+import { shareSeconds } from './renderer-preview/smoke-sections.mjs'
+import { runQueue } from './work-queue.mjs'
 import { due, mainScratch } from './scratch-prune.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
@@ -25,7 +27,12 @@ const root = fileURLToPath(new URL('../', import.meta.url))
 // captures differ from the Mac they were read on (#316). clip-visibility is not here: it
 // compares with a copy from before its fix that is kept only locally, a one-time
 // red-green proof rather than a regression.
-const local = new Set(['text', 'outlines-1', 'outlines-2', 'outlines-3', 'details', 'renderer-smoke-1', 'renderer-smoke-2', 'renderer-smoke-3'])
+// The browser regression in shares about as long as its longest section (#368), by the
+// times in tools/renderer-preview/smoke-sections.mjs. The Mac's CPU is full while the local
+// checks run, so more shares only add their start-up: with the queue 6 kept every lane busy.
+const smokeShares = 6
+const smokeIds = Array.from({ length: smokeShares }, (_, i) => `renderer-smoke-${i + 1}`)
+const local = new Set(['text', 'outlines-1', 'outlines-2', 'outlines-3', 'details', ...smokeIds])
 export const nativeChecks = [
   ['selection-semantics-1', 'selection-semantics', [], '1/2'], ['selection-semantics-2', 'selection-semantics', [], '2/2'], ['outlines-1', 'outlines', [], '1/3'], ['outlines-2', 'outlines', [], '2/3'], ['outlines-3', 'outlines', [], '3/3'], ['details'], ['theme'], ['image', 'image', ['--port']],
   ['text'], ['text-format', 'text', ['--format']], ...[1, 2, 3, 4, 5, 6, 7].map(part => [`typing-${part}`, 'text', ['--typing'], `${part}/7`]),
@@ -36,7 +43,7 @@ export const nativeChecks = [
   ['connection-1', 'connection', [], '1/4'], ['connection-2', 'connection', [], '2/4'], ['connection-3', 'connection', [], '3/4'], ['connection-4', 'connection', [], '4/4'], ['eraser'],
   ['laser'], ['snapping'], ['draw'], ['video', 'video', ['--port']], ['copy-image'], ['print'], ['annotation'],
   ['slides'], ['actions'], ['focus-1', 'focus', [], '1/2'], ['focus-2', 'focus', [], '2/2'], ['clipboard'], ['control-clipboard'], ['record-conflicts'], ['resource-conflicts'],
-  ['renderer-smoke-1', 'renderer-smoke', [], '1/3'], ['renderer-smoke-2', 'renderer-smoke', [], '2/3'], ['renderer-smoke-3', 'renderer-smoke', [], '3/3'],
+  ...smokeIds.map((id, i) => [id, 'renderer-smoke', [], `${i + 1}/${smokeShares}`]),
 ].map(([id, file = id, args = [], part]) => ({ id, file, args, part, cloud: !local.has(id) }))
 
 // One port for all the checks of a lane: they run one after another in it.
@@ -63,8 +70,8 @@ export function shard(checks, times, index, count) {
   return checks.filter(check => loads[index - 1].ids.includes(check.id))
 }
 
-// On the Mac several run at once (#321), in lanes balanced the same way, each lane with a
-// port of its own counted up from --port and its own prebundled dependencies. As many lanes
+// On the Mac several run at once (#321), each lane with a port of its own counted up from
+// --port and its own prebundled dependencies, taking the next check when it is free (#368). As many lanes
 // as the machine has cores, less two for the system and the rest: 8 on an M1 Max, where
 // the whole lot then took 143 s and checks timed by frames still passed. Only the Mac ones
 // were proven side by side; the cloud ones keep one lane unless --lanes says otherwise.
@@ -72,12 +79,20 @@ export function laneCount(checks, { lanes, shard } = {}, cores = availableParall
   if (lanes) return Number(lanes)
   return !shard && checks.every(check => !check.cloud) ? Math.max(1, cores - 2) : 1
 }
-export function lanes(checks, times, count) {
-  const used = Math.min(count, checks.length)
-  return Array.from({ length: used }, (_, i) => shard(checks, times, i + 1, used))
+// Longest first (#368): the lanes take the next from here as each comes free, so one that
+// finishes early is not left idle while another still has two to run.
+export function queueOrder(checks, times) {
+  return [...checks].sort((a, b) => (times[b.id] ?? 60) - (times[a.id] ?? 60) || a.id.localeCompare(b.id))
 }
 // Seconds each took: the cloud ones on GitHub's Linux machines, the rest on the Mac.
-const measured = () => ({ ...JSON.parse(readFileSync(join(root, 'tools/native-check-times.json'), 'utf8')), ...JSON.parse(readFileSync(join(root, 'tools/native-local-times.json'), 'utf8')) })
+// The browser regression's shares take what their sections take (#368).
+const smokeTimes = () => Object.fromEntries(nativeChecks.filter(check => check.file === 'renderer-smoke')
+  .map(check => [check.id, shareSeconds(...check.part.split('/').map(Number))]))
+export const checkTimes = () => ({
+  ...JSON.parse(readFileSync(join(root, 'tools/native-check-times.json'), 'utf8')),
+  ...JSON.parse(readFileSync(join(root, 'tools/native-local-times.json'), 'utf8')),
+  ...smokeTimes(),
+})
 
 function chosen() {
   const only = option('--only'), part = option('--shard'), where = option('--where')
@@ -91,7 +106,7 @@ function chosen() {
   if (!part) return checks
   const [index, count] = part.split('/').map(Number)
   if (!(count >= 1 && index >= 1 && index <= count)) throw new Error('--shard 写成「第几份/共几份」，比如 2/4。')
-  return shard(checks, measured(), index, count)
+  return shard(checks, checkTimes(), index, count)
 }
 
 // What a local check runs on the Mac is recorded every time it runs, for choosing by the
@@ -171,13 +186,15 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const full = localChecks.every(check => checks.includes(check))
   const base = Number(option('--port') || 43400), count = laneCount(checks, { lanes: option('--lanes'), shard: option('--shard') })
   if (!(Number.isInteger(count) && count >= 1)) throw new Error('--lanes 写成同时跑几路，比如 4。')
-  const plan = lanes(checks, measured(), count), times = measured()
+  const times = checkTimes(), order = queueOrder(checks, times), used = Math.min(count, checks.length)
   // Off the cloud the run queues on this machine's whiteboard first and lets it go however
   // it ends (#335, tools/native-lease.mjs).
-  const config = process.env.CI ? null : localConfig(mainScratch(root)), longest = Math.max(...plan.map(lane => lane.reduce((sum, check) => sum + (times[check.id] ?? 60), 0)))
+  const config = process.env.CI ? null : localConfig(mainScratch(root)), seconds = order.map(check => times[check.id] ?? 60)
+  const longest = Math.max(...seconds, seconds.reduce((sum, value) => sum + value, 0) / used)
   const release = config && await holdMachine({
-    config, name: `hiCanvas 检查 ${basename(root).replace(/-{2,}/g, '-')}`, resources: ['hiCanvas 全量检查', `hiCanvas 端口 ${base}-${base + plan.length - 1}`],
-    ports: plan.map((_, i) => base + i), minutes: Math.min(60, Math.max(10, Math.ceil(longest * 2 / 60))), note: `真机检查 ${checks.length} 项，${plan.length} 路`,
+    config, name: `hiCanvas 检查 ${basename(root).replace(/-{2,}/g, '-')}`, resources: ['hiCanvas 全量检查', `hiCanvas 端口 ${base}-${base + used - 1}`],
+    ports: Array.from({ length: used }, (_, i) => base + i), minutes: Math.min(60, Math.max(10, Math.ceil(longest * 2 / 60))),
+    note: `真机检查 ${checks.length} 项，${used} 路`,
   })
   if (release) { process.once('exit', release); for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.once(signal, () => { release(); process.exit(130) }) }
   const before = keep && snapshot(root)
@@ -190,28 +207,38 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const electron = process.env.HICANVAS_TEST_ELECTRON || config?.electron || join(root, 'node_modules/electron/dist', readFileSync(join(root, 'node_modules/electron/path.txt'), 'utf8').trim())
   const started = performance.now(), results = []
   mkdirSync(logs, { recursive: true })
-  await Promise.all(plan.map(async (lane, i) => {
+  await runQueue(order, used, async (check, i) => {
     const port = String(base + i)
-    const env = { ...process.env, HICANVAS_TEST_ELECTRON: electron, HICANVAS_NATIVE_PORT: port, ...plan.length > 1 && { HICANVAS_NATIVE_LANE: String(i + 1) }, ...Object.fromEntries(ports.map(name => [`HICANVAS_${name}_PORT`, port])) }
-    for (const check of lane) {
-      const recording = keep && (option('--record') || !check.cloud) ? join(root, '.scratch/native-coverage-run', check.id) : null
-      const { result, output } = await attempt(check, env, recording, { fallback: Boolean(option('--record')) })
-      if (recording && result.code === 0 && !result.unrecorded) await record(check, recording, keep, before); else if (recording) rmSync(recording, { recursive: true, force: true })
-      results.push(result)
-      if (result.unrecorded) console.log(`  ${result.id} 边记录边跑两次都没过，不记录跑${result.code === 0 ? '通过：跟时机有关，这次没存它的记录，PR 上照跑它' : '也没过'}（记录时的输出在 .scratch/native-checks/${result.id}-recorded*.log）`)
-      else if (result.rerun) console.log(`  ${result.id} 边记录边跑没过，又跑了一次${result.code === 0 ? '，通过' : '，还是没过'}（第一次的输出在 .scratch/native-checks/${result.id}-recorded.log）`)
-      // Every screenshot taken again (#331), and on the cloud machines how long each case
-      // took (#328).
-      for (const line of output.split('\n')) {
-        if (line.startsWith('NATIVE-RETRY ') || (process.env.CI && line.startsWith('NATIVE-CASE '))) console.log(`  ${result.id} ${line.slice(line.indexOf(' ') + 1)}`)
-      }
-      writeFileSync(join(logs, 'results.json'), JSON.stringify({ system, results }, null, 2))
-      console.log(`NATIVE ${result.id} ${result.code === 0 ? '通过' : '失败'} ${result.seconds} 秒${plan.length > 1 ? `（第 ${i + 1} 路）` : ''}`)
-      if (result.code !== 0) console.log(`${result.retries > allowedRetries ? `    截图重试了 ${result.retries} 次（一次运行里最多容 ${allowedRetries} 次），不像机器忙的偶发：页面可能真画不出来，要查。\n` : ''}${tail(result.id)}\n    （全部输出：.scratch/native-checks/${result.id}.log）`)
+    const env = {
+      ...process.env, HICANVAS_TEST_ELECTRON: electron, HICANVAS_NATIVE_PORT: port, ...used > 1 && { HICANVAS_NATIVE_LANE: String(i + 1) },
+      ...Object.fromEntries(ports.map(name => [`HICANVAS_${name}_PORT`, port])),
     }
-  }))
+    const recording = keep && (option('--record') || !check.cloud) ? join(root, '.scratch/native-coverage-run', check.id) : null
+    const { result, output } = await attempt(check, env, recording, { fallback: Boolean(option('--record')) })
+    if (recording && result.code === 0 && !result.unrecorded) await record(check, recording, keep, before)
+    else if (recording) rmSync(recording, { recursive: true, force: true })
+    results.push(result)
+    const passed = result.code === 0, logged = `.scratch/native-checks/${result.id}-recorded`
+    if (result.unrecorded) {
+      console.log(`  ${result.id} 边记录边跑两次都没过，不记录跑${passed ? '通过：跟时机有关，这次没存它的记录，PR 上照跑它' : '也没过'}（记录时的输出在 ${logged}*.log）`)
+    } else if (result.rerun) console.log(`  ${result.id} 边记录边跑没过，又跑了一次${passed ? '，通过' : '，还是没过'}（第一次的输出在 ${logged}.log）`)
+    // Every screenshot taken again (#331), and on the cloud machines how long each case
+    // took (#328).
+    for (const line of output.split('\n')) {
+      const shown = line.startsWith('NATIVE-RETRY ') || (process.env.CI && line.startsWith('NATIVE-CASE '))
+      if (shown) console.log(`  ${result.id} ${line.slice(line.indexOf(' ') + 1)}`)
+    }
+    writeFileSync(join(logs, 'results.json'), JSON.stringify({ system, results }, null, 2))
+    console.log(`NATIVE ${result.id} ${result.code === 0 ? '通过' : '失败'} ${result.seconds} 秒${used > 1 ? `（第 ${i + 1} 路）` : ''}`)
+    if (result.code !== 0) {
+      const retried = result.retries > allowedRetries
+        ? `    截图重试了 ${result.retries} 次（一次运行里最多容 ${allowedRetries} 次），不像机器忙的偶发：页面可能真画不出来，要查。\n` : ''
+      console.log(`${retried}${tail(result.id)}\n    （全部输出：.scratch/native-checks/${result.id}.log）`)
+    }
+  })
   const failed = results.filter(result => result.code !== 0), total = results.reduce((sum, result) => sum + result.seconds, 0)
-  console.log(`\n真机检查 ${results.length} 项，失败 ${failed.length} 项，共 ${total} 秒${plan.length > 1 ? `，分 ${plan.length} 路同时跑，实际 ${Math.round((performance.now() - started) / 1000)} 秒` : ''}。`)
+  const together = used > 1 ? `，分 ${used} 路同时跑，实际 ${Math.round((performance.now() - started) / 1000)} 秒` : ''
+  console.log(`\n真机检查 ${results.length} 项，失败 ${failed.length} 项，共 ${total} 秒${together}。`)
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `| 检查 | 结果 | 秒 |\n| --- | --- | --- |\n${results.map(r => `| ${r.id} | ${r.code === 0 ? '通过' : '**失败**'} | ${r.seconds} |`).join('\n')}\n`)
   // All the local ones passed in one go: the next 24 hours choose by the change.
   if (store && full && !failed.length) { const code = fingerprint(before); markFull(store, code === fingerprint(snapshot(root)) ? code : null) }

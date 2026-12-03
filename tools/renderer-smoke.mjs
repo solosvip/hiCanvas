@@ -8,7 +8,7 @@ import { runContentHostSmoke } from './content-host-smoke.mjs'
 import { startRendererPreview } from './renderer-preview.mjs'
 import { runCanvasExportSmoke } from './renderer-preview/export-check.mjs'
 import { runFlattenSmoke } from './renderer-preview/flatten-check.mjs'
-import { partFolder } from './renderer-preview/native-part.mjs'
+import { caseClock, partFolder } from './renderer-preview/native-part.mjs'
 import { smokeShare } from './renderer-preview/smoke-sections.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
@@ -23,10 +23,15 @@ const runtime = await mkdtemp(join(output, 'runtime-'))
 let preview, child, childClosed
 try {
   // A share runs only its sections (#321); the whole check runs them all.
-  if (share.content) await runContentHostSmoke()
-  if (share.export) await runCanvasExportSmoke()
-  if (share.flatten) await runFlattenSmoke()
+  // The sections outside the gallery window say how long they took (#368); the window's
+  // own sections are timed inside it, and `window` is the whole of it, start-up included.
+  const clock = caseClock('renderer-smoke')
+  if (share.content) { clock.start('content'); await runContentHostSmoke() }
+  if (share.export) { clock.start('export'); await runCanvasExportSmoke() }
+  if (share.flatten) { clock.start('flatten'); await runFlattenSmoke() }
+  clock.done()
   if (share.window) {
+    clock.start('window')
     preview = await startRendererPreview({ geometryFixtures: true, watch: false })
     const manifest = join(runtime, 'manifest.json')
     await writeFile(manifest, JSON.stringify({ url: preview.url, profile: join(runtime, 'profile'), output, result: join(output, 'result.json'), ...share.manifest }))
@@ -43,6 +48,7 @@ try {
       child.once('close', code => { clearTimeout(timer); timedOut ? reject(new Error('离屏验证超过 300 秒。')) : accept(code) })
     })
     if (code !== 0) throw new Error(`离屏验证失败（${code}），详见 ${join(output, 'result.json')}。`)
+    clock.done()
     console.log(`结果与截图：${output}`)
   }
 } finally {

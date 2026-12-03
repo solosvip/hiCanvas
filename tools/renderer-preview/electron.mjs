@@ -37,11 +37,15 @@ import { prepareNodeTextLayout } from '../../server/text-layout.mjs'
 import { measureText, layoutText } from '../../renderer/geometry.js'
 import { textLayoutCorpus } from './text-layout-corpus.js'
 import { editingGalleries, elementCounts, galleryCounts, strokeGalleries } from './smoke-sections.mjs'
+import { caseClock } from './native-part.mjs'
 installCaptureRetry(app)
 prepareNodeTextLayout()
 const nodeTextCorpus = textLayoutCorpus(measureText, layoutText)
 
 const manifest = JSON.parse(await readFile(process.argv.at(-1), 'utf8'))
+// Each section of the browser regression says how long it took, from opening its window
+// (#368), so the shares can be balanced by what they take on the Mac.
+const clock = caseClock('renderer-smoke')
 collectAfterEachLoad(app)
 const origin = new URL(manifest.url).origin
 if (!origin.startsWith('http://127.0.0.1:')) throw new Error('仅允许本机合成预览。')
@@ -214,6 +218,7 @@ async function run() {
       window.destroy(); app.exit(0); return
     }
     for (const count of manifest.counts || (manifest.galleries ? [] : elementCounts)) {
+      clock.start(`count-${count}`)
       window = createWindow(count)
       await window.loadURL(`${manifest.url}/?count=${count}`)
       const initial = await until(async () => { const value = await state(); if (value?.error) throw new Error(value.error); return value?.ready && value })
@@ -251,6 +256,7 @@ async function run() {
     }
     for (const [gallery, count] of Object.entries(galleryCounts)) {
       if (manifest.galleries && !manifest.galleries.includes(gallery)) continue
+      clock.start(gallery)
       window = createWindow(gallery)
       await window.loadURL(`${manifest.url}/?gallery=${gallery}`)
       const initial = await until(async () => { const value = await state(); if (value?.error) throw new Error(value.error); return value?.ready && value })
@@ -307,7 +313,12 @@ async function run() {
     }
     // A share of the regression opens only its own galleries (#321). Each is named in
     // smoke-sections.mjs, or a split run would leave it out: one that is not stops the run.
-    const opens = gallery => { if (!editingGalleries.includes(gallery)) throw new Error(`${gallery} 没有登记在 smoke-sections.mjs`); return !manifest.galleries || manifest.galleries.includes(gallery) }
+    const opens = gallery => {
+      if (!editingGalleries.includes(gallery)) throw new Error(`${gallery} 没有登记在 smoke-sections.mjs`)
+      const mine = !manifest.galleries || manifest.galleries.includes(gallery)
+      if (mine) clock.start(gallery)
+      return mine
+    }
     if (opens('creation')) {
       window = createWindow('creation')
       await window.loadURL(`${manifest.url}/?gallery=creation&edgeScrolling=0`)
@@ -338,6 +349,7 @@ async function run() {
     }
     for (const gallery of strokeGalleries) {
       if (manifest.galleries && !manifest.galleries.includes(gallery)) continue
+      clock.start(gallery)
       window = createWindow(gallery)
       await window.loadURL(`${manifest.url}/?gallery=${gallery}`)
       const initial = await until(async () => { const value = await state(); if (value?.error) throw new Error(value.error); return value?.ready && value })
@@ -359,6 +371,7 @@ async function run() {
       samples.push({ gallery, initial, strokes, overlaps, cameraGeometry })
       window.destroy(); window = undefined
     }
+    clock.done()
     check(errors.length === 0 && blocked.length === 0, `浏览器错误：${errors.join('; ')}；外部请求：${blocked.join('; ')}`)
     await writeFile(manifest.result, JSON.stringify({ samples, errors, blocked, simulated, runtime: process.versions }, null, 2))
     app.exit(0)
