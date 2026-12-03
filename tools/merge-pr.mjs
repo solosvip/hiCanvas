@@ -20,8 +20,8 @@ import { nativeChecks } from './run-native-checks.mjs'
 const passed = new Set(['SUCCESS', 'SKIPPED', 'NEUTRAL'])
 
 // What GitHub says of the checks on the head commit: null when all passed.
-export function cloudVerdict(rollup) {
-  if (!rollup?.length) return '云端检查还没开始（这个提交上没有任何检查），等它跑完再合并。'
+export function cloudVerdict(rollup, then = '合并') {
+  if (!rollup?.length) return `云端检查还没开始（这个提交上没有任何检查），等它跑完再${then}。`
   const pending = rollup.filter(check => (check.status ?? 'COMPLETED') !== 'COMPLETED' || check.state === 'PENDING')
   if (pending.length) return `云端检查还没跑完：${pending.map(check => check.name ?? check.context).join('、')}。`
   const failed = rollup.filter(check => !passed.has(check.conclusion ?? check.state))

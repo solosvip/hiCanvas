@@ -12,7 +12,7 @@ import { availableParallelism } from 'node:os'
 import { basename, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { holdMachine, localConfig } from './native-lease.mjs'
-import { coverageStore, markFull, readCoverage, recordingEnv, recordPath, saveRecord, snapshot } from './native-coverage.mjs'
+import { coverageStore, fingerprint, markFull, readCoverage, recordingEnv, recordPath, saveRecord, snapshot } from './native-coverage.mjs'
 import { selectChecks } from './native-select.mjs'
 import { allowedRetries, retriesIn } from './renderer-preview/capture-retry.mjs'
 import { due, mainScratch } from './scratch-prune.mjs'
@@ -187,7 +187,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   console.log(`\n真机检查 ${results.length} 项，失败 ${failed.length} 项，共 ${total} 秒${plan.length > 1 ? `，分 ${plan.length} 路同时跑，实际 ${Math.round((performance.now() - started) / 1000)} 秒` : ''}。`)
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `| 检查 | 结果 | 秒 |\n| --- | --- | --- |\n${results.map(r => `| ${r.id} | ${r.code === 0 ? '通过' : '**失败**'} | ${r.seconds} |`).join('\n')}\n`)
   // All the local ones passed in one go: the next 24 hours choose by the change.
-  if (store && full && !failed.length) markFull(store)
+  if (store && full && !failed.length) { const code = fingerprint(before); markFull(store, code === fingerprint(snapshot(root)) ? code : null) }
   const cleared = await pruned
   if (cleared) console.log(`\n${cleared}`)
   process.exitCode = failed.length ? 1 : 0
