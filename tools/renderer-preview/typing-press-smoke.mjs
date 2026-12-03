@@ -41,17 +41,19 @@ const others = [
   ['组里的', [geo('b', 500, 200, 300, 160, plenty), geo('c', 850, 200, 60, 60), group('g', 'b', 'c')], [[3, 3, 'g']]],
 ]
 
-export async function typingPressSmoke(target, output, half) {
-  if (![1, 2].includes(half)) throw new Error(`打字按下分前后两半，第 1 或第 2 半，现在是 ${half}`)
+export async function typingPressSmoke(target, output, part) {
+  if (![1, 2, 3, 4].includes(part)) throw new Error(`打字按下分四份，第 1 到第 4 份，现在是 ${part}`)
   const { send, equal, state, flush, move, down, up, apart, all, evaluate, press, type, click, double, tap, camera, cursorAt, shot, selection, record, edits, hover, load, calm, caret, letters, run } = createTypingProbe(target, output)
   // Holds a press in place, so that nothing is a double click.
   const pressed = async (point, extra) => { await apart(point); await move(point, extra); await down(point, extra) }
   const dragged = async ([x, y]) => { await pressed([x, y]); for (const n of [10, 20, 30, 40]) await move([x + n, y + n / 2], { buttons: 1, button: 'left' }); const { mode } = await state(); await up([x + 40, y + 20]); return mode }
   const room = () => evaluate("(r => [r.x, r.y, r.width, r.height].map(v => Math.round(v * 10) / 10))(document.querySelector('[data-text-room]').getBoundingClientRect())")
-  // Two halves that can run at the same time (#321), each from a board of its own.
-  return run(half === 1 ? 'typing-press' : 'typing-press-2', async () => {
-    if (half === 1) {
-      for (const [name, shape, word, expected] of beside) {
+  // Four parts that can run at the same time (#321, #351), each from a board of its own:
+  // the presses beside the words in two, every other one; the cursors and handles; the rest.
+  return run(`typing-press-${part}`, async () => {
+    if (part <= 2) {
+      for (const [index, [name, shape, word, expected]] of beside.entries()) {
+        if (index % 2 !== part - 1) continue
         await load(shape); await camera(0, 0, 1)
         const row = await letters(word), [a, z] = [row[0], row.at(-1)], y = (a[1] + a[3]) / 2, x = { first: a[0], last: z[2], middle: (a[0] + z[2]) / 2 }
         for (const [i, [side, dx, dy]] of spots.entries()) for (const how of ['鼠标', '手指']) {
@@ -62,6 +64,8 @@ export async function typingPressSmoke(target, output, half) {
           await calm(); await click(BLANK)
         }
       }
+    }
+    if (part === 4) {
       // Pressing there neither drags the object nor is kept as a step of the history.
       await load(geo('a', 300, 200, 300, 160, plenty), other); await camera(0, 0, 1); await click([330, 230]); await press('Enter'); await type('X')
       for (const spot of [[450, 258], [490, 280]]) { equal([await dragged(spot), await edits(), (await record('a')).x], ['text-editing', 'a', 300], `在字旁边拖 ${spot}`); await click(spot, SHIFT); equal([await edits(), await caret()], ['a', ALL], `按着 Shift ${spot}`) }
@@ -89,7 +93,7 @@ export async function typingPressSmoke(target, output, half) {
       await load(geo('a', 300, 200, 300, 160, plenty, { rotation: Math.PI / 2 })); await camera(100, 60, 1.5)
       { const row = await letters('Plenty'), at = [(row[0][0] + row[0][2]) / 2, row[0][1] - 18]; await click([row[3][0] + 2, row[3][1] + 4]); if (!await edits()) await click([row[3][0] + 2, row[3][1] + 4]); equal(await cursorAt(at), 'default', '转过以后的光标'); await click(at); equal([await edits(), await caret()], ['a', ALL], '转过、放大'); await shot('typing-press-turned'); await click([at[0] + 80, (row[2][1] + row[2][3]) / 2]); equal(await edits(), null, '转过以后的外面') }
     }
-    if (half === 2) {
+    if (part === 3) {
       // Where the pointer shows the cursor of text: on what is edited, and on what is
       // written in others.
       for (const [name, shapes, places] of cursors) {
@@ -110,6 +114,8 @@ export async function typingPressSmoke(target, output, half) {
           if (what === 'a') { await press('z', ['meta']); await flush() }
         }
       }
+    }
+    if (part === 4) {
       for (const [point, kept] of [[[600, 360], 0], [[330, 230], 0], [[900, 600], 1]]) { await load(geo('a', 300, 200, 300, 160, plenty), other); await camera(0, 0, 1); await click([330, 230]); await press('Enter'); await click(point, SHIFT); equal([await edits(), (await selection())[0]], [null, kept ? ['a'] : []], `按着 Shift 点 ${point}`) }
       await load(geo('a', 300, 200, 300, 160, plenty), other); await camera(0, 0, 1); await click([330, 230]); await press('Enter'); await send('Emulation.setTouchEmulationEnabled', { enabled: true })
       for (const point of [[600, 360], [612, 372]]) { await tap(point); equal([await edits(), (await selection())[0]], [null, point[0] === 600 ? ['a'] : []], `手指点 ${point}`); if (point[0] === 600) await press('Enter') }

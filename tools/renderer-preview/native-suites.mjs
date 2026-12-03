@@ -134,7 +134,7 @@ const suites = [
   suite('connectionsOnly', 'connection-editing', 'gallery=connection-editing&edgeScrolling=0', [sample('connections', connectionSmoke), sample('targets', targetsSmoke), sample('places', placesSmoke), sample('elbow', elbowSmoke)], { shares: true }),
   suite('textEditingOnly', 'text-editing', 'gallery=text-editing&edgeScrolling=0', [sample('textEditing', textEditingSmoke), sample('richText', richTextSmoke)]),
   suite('textFormatOnly', 'text-format', 'gallery=text-format&edgeScrolling=0', [sample('textFormat', textFormatSmoke, context => [context.prepared])], { prepare: context => prepareTextFormatProbe(context.window) }),
-  suite('typingOnly', 'typing', 'gallery=text-format&edgeScrolling=0', [sample('reclick', reclickSmoke), sample('typingPress', typingPressSmoke, () => [1]), sample('typingPress2', typingPressSmoke, () => [2])], { shares: true }),
+  suite('typingOnly', 'typing', 'gallery=text-format&edgeScrolling=0', [...[1, 2, 3].map(part => sample(`reclick${part}`, reclickSmoke, () => [part])), ...[1, 2, 3, 4].map(part => sample(`typingPress${part}`, typingPressSmoke, () => [part]))], { shares: true }),
   suite('commandOnly', 'command', 'gallery=text-format&edgeScrolling=0', [sample('command', commandSmoke)]),
   suite('themeOnly', 'theme', 'gallery=theme&theme=light&edgeScrolling=0', [sample('theme', themeSmoke)]),
   suite('detailsOnly', 'details', 'gallery=details&theme=light&edgeScrolling=0', [sample('details', detailsSmoke)]),
