@@ -27,3 +27,7 @@ export const selectRules = [
 // data from disk) is not recorded at all, so a change to it runs every check unless a rule
 // above says not. A worker fails the recording (tools/renderer-preview/coverage-helper.mjs).
 export const scriptPattern = /\.(m?js|cjs|jsx)$/
+
+// On the cloud the workflow decides how the checks run, so a change to it runs them all
+// there (#329); everything else as on the Mac.
+export const cloudRules = [[/^\.github\//, 'all', '云端检查的设置'], ...selectRules]

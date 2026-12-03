@@ -53,8 +53,13 @@ function record(app) {
   }).then(error => { if (error) failed ||= error })
 
   // The entry waits for ready; it now also waits for the helper to be connected.
+  // Chromium writes the port file a moment after ready, at times after it (seen on Linux,
+  // #329): wait for it, up to 5 s.
+  const portFile = async (file, until = Date.now() + 5000) => {
+    for (;;) { try { return await readFile(file, 'utf8') } catch (error) { if (error.code !== 'ENOENT' || Date.now() > until) throw error; await new Promise(resolve => setTimeout(resolve, 50)) } }
+  }
   const ready = app.whenReady().then(async () => {
-    const [port, path] = (await readFile(join(app.getPath('userData'), 'DevToolsActivePort'), 'utf8')).trim().split('\n')
+    const [port, path] = (await portFile(join(app.getPath('userData'), 'DevToolsActivePort'))).trim().split('\n')
     await ask('connect', { port, path })
   }).catch(error => { failed ||= error.message })
   app.whenReady = () => ready

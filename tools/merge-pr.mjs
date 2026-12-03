@@ -7,7 +7,9 @@
 //   2. the branch's worktree is at that commit with nothing uncommitted, and choosing the
 //      local native checks by the change finds none left to run (#322: they ran and passed
 //      on this code, and all of them passed within 24 hours);
-//   3. it adds the entry of its version to 版本管理.md, and that version is above main's.
+//   3. it adds the entry of its version to 版本管理.md, and that version is above main's;
+//   4. main's own full run is not failing (an open main-broken issue, tools/main-alarm.mjs),
+//      or this is the pull request that closes it (#329).
 // Then it merges (a merge commit, only if the head is still that commit), tags the version,
 // and removes the branch and its worktree. tools/merge-guard.mjs stops a merge by hand.
 import { execFileSync } from 'node:child_process'
@@ -26,6 +28,12 @@ export function cloudVerdict(rollup, then = '合并') {
   if (pending.length) return `云端检查还没跑完：${pending.map(check => check.name ?? check.context).join('、')}。`
   const failed = rollup.filter(check => !passed.has(check.conclusion ?? check.state))
   return failed.length ? `云端检查没全过：${failed.map(check => `${check.name ?? check.context}（${check.conclusion ?? check.state}）`).join('、')}。` : null
+}
+
+// Main's full run failing stops every merge but the one that mends it: null when free.
+export function mainVerdict(open, closing) {
+  const left = open.filter(issue => !closing.includes(issue.number))
+  return left.length ? `main 上的整轮检查没过（${left.map(issue => `#${issue.number}`).join('、')}）：先修好或撤销出问题的那次合并，那个 PR 写上 Closes #${left[0].number}；只有它能合并。` : null
 }
 
 // The worktree of the branch and what choosing by the change found there: null when ready.
@@ -59,13 +67,15 @@ export function worktreeOf(list, branch) {
 // run(program, args, { cwd }) → its output; every step goes through it.
 export async function mergePr(number, { run, root, log = console.log, select = (worktree) => selectChecks(worktree, coverageStore(worktree), nativeChecks.filter(check => !check.cloud)) }) {
   const json = (program, args, cwd = root) => JSON.parse(run(program, args, { cwd }))
-  const pr = json('gh', ['pr', 'view', String(number), '--json', 'number,state,baseRefName,headRefName,headRefOid,isCrossRepository,mergeable,headRepositoryOwner,statusCheckRollup'])
+  const pr = json('gh', ['pr', 'view', String(number), '--json', 'number,state,baseRefName,headRefName,headRefOid,isCrossRepository,mergeable,headRepositoryOwner,statusCheckRollup,closingIssuesReferences'])
   const stop = message => { throw new Error(`#${number} 不合并：${message}`) }
   if (pr.state !== 'OPEN') stop(`PR 的状态是 ${pr.state}。`)
   if (pr.baseRefName !== 'main' || pr.isCrossRepository) stop('只合并本仓库分支进 main 的 PR。')
   if (pr.mergeable === 'CONFLICTING') stop('和 main 有冲突，先在分支上解决。')
   const cloud = cloudVerdict(pr.statusCheckRollup)
   if (cloud) stop(cloud)
+  const broken = mainVerdict(json('gh', ['issue', 'list', '--label', 'main-broken', '--state', 'open', '--json', 'number']), (pr.closingIssuesReferences ?? []).map(issue => issue.number))
+  if (broken) stop(broken)
   const worktree = worktreeOf(run('git', ['worktree', 'list', '--porcelain'], { cwd: root }), pr.headRefName)
   const local = localVerdict(worktree ? { worktree, oid: pr.headRefOid, head: run('git', ['rev-parse', 'HEAD'], { cwd: worktree }).trim(), dirty: run('git', ['status', '--porcelain'], { cwd: worktree }).trim(), selection: select(worktree) } : {})
   if (local) stop(local)

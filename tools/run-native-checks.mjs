@@ -7,13 +7,14 @@
 // change touches. Each check's output and evidence stay under
 // .scratch/native-checks and its own .scratch folder; only the results are printed.
 import { spawn } from 'node:child_process'
-import { appendFileSync, createWriteStream, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { appendFileSync, createWriteStream, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { availableParallelism } from 'node:os'
 import { basename, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { holdMachine, localConfig } from './native-lease.mjs'
 import { coverageStore, fingerprint, markFull, readCoverage, recordingEnv, recordPath, saveRecord, snapshot } from './native-coverage.mjs'
 import { selectChecks } from './native-select.mjs'
+import { cloudRules } from './native-select-rules.mjs'
 import { allowedRetries, retriesIn } from './renderer-preview/capture-retry.mjs'
 import { due, mainScratch } from './scratch-prune.mjs'
 
@@ -115,6 +116,26 @@ export function settle(result, output) {
   return retries > allowedRetries && result.code === 0 ? { ...result, code: 1, retries } : { ...result, retries }
 }
 
+// A check run while recording what it runs is slowed by about half, and one that hangs on
+// timing can then fail where it passes unrecorded (#329). So a recorded check that fails is
+// run once more, recording again, and that run decides; the first one's output is kept
+// beside (<id>-recorded.log). A check that needs it often is caught over main's runs
+// (tools/cloud-records.mjs); one that is broken fails twice. Some cannot pass recorded at
+// all: how fast the pointer came and how long it rested decide where a connection holds,
+// and recording stretches both. On main's cloud run (fallback) one that failed twice so
+// runs a third time unrecorded, as a pull request runs it, and that decides: no record is
+// kept, so pull requests always run it. Not on the Mac, whose merges want a record.
+export async function attempt(check, env, recording, { fallback = false, start = run, read = id => readFileSync(join(logs, `${id}.log`), 'utf8'), aside = (id, name) => renameSync(join(logs, `${id}.log`), join(logs, `${id}-${name}.log`)), clear = folder => rmSync(folder, { recursive: true, force: true }) } = {}) {
+  const first = await start(check, env, recording), output = read(check.id), result = settle(first, output)
+  if (!recording || result.code === 0) return { result, output }
+  aside(check.id, 'recorded'); clear(recording)
+  const second = await start(check, env, recording), again = read(check.id), next = settle(second, again)
+  if (next.code === 0 || !fallback) return { result: { ...next, seconds: result.seconds + second.seconds, rerun: true }, output: again }
+  aside(check.id, 'recorded-again'); clear(recording)
+  const third = await start(check, env, null), last = read(check.id)
+  return { result: { ...settle(third, last), seconds: result.seconds + second.seconds + third.seconds, rerun: true, unrecorded: true }, output: last }
+}
+
 // Its output goes to its own file: some checks print what cuts GitHub's log short.
 function run(check, env, recording) {
   const script = check.file === 'renderer-smoke' ? 'tools/renderer-smoke.mjs' : `tools/renderer-preview/${check.file}-check.mjs`
@@ -135,11 +156,15 @@ function run(check, env, recording) {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   let checks = chosen()
-  // On the Mac the local ones run as the change needs, unless --all (#322).
+  // On the Mac the local ones run as the change needs, unless --all (#322); on the cloud a
+  // pull request's run so by the records main's run left there (--select, #329). Records
+  // are kept by the Mac for its local ones, and by main's run on the cloud for all it ran
+  // (--record).
   const store = system === 'mac' && !process.env.CI ? coverageStore(root) : null, localChecks = nativeChecks.filter(check => !check.cloud)
-  if (store && option('--where') === 'local' && !option('--only') && !option('--shard') && !process.argv.includes('--all')) {
-    const { ids, lines } = selectChecks(root, store, checks)
-    console.log(`按改动挑本机真机检查（--all 全跑）：\n${lines.map(line => `  ${line}`).join('\n')}\n要跑：${ids.length ? ids.join('、') : '不用跑'}\n`)
+  const cloud = option('--select'), keep = option('--record') ?? store
+  if ((cloud || store && option('--where') === 'local' && !option('--shard')) && !option('--only') && !process.argv.includes('--all')) {
+    const { ids, lines } = selectChecks(root, cloud ?? store, checks, cloud ? { rules: cloudRules } : {})
+    console.log(`按改动挑${cloud ? '云端' : '本机'}真机检查（--all 全跑）：\n${lines.map(line => `  ${line}`).join('\n')}\n要跑：${ids.length ? ids.join('、') : '不用跑'}\n`)
     checks = checks.filter(check => ids.includes(check.id))
   }
   if (process.argv.includes('--list') || !checks.length) { console.log(checks.map(check => check.id).join(' ')); process.exit(0) }
@@ -155,7 +180,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     ports: plan.map((_, i) => base + i), minutes: Math.min(60, Math.max(10, Math.ceil(longest * 2 / 60))), note: `真机检查 ${checks.length} 项，${plan.length} 路`,
   })
   if (release) { process.once('exit', release); for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.once(signal, () => { release(); process.exit(130) }) }
-  const before = store && snapshot(root)
+  const before = keep && snapshot(root)
   // Once a day the main checkout's .scratch is cleared by its rules (#325), beside the checks.
   const pruned = store && due(mainScratch(root)) ? new Promise(resolve => {
     const child = spawn(process.execPath, [join(root, 'tools/scratch-prune.mjs'), '--daily'], { cwd: root, stdio: ['ignore', 'pipe', 'pipe'] }), out = []
@@ -169,10 +194,12 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const port = String(base + i)
     const env = { ...process.env, HICANVAS_TEST_ELECTRON: electron, HICANVAS_NATIVE_PORT: port, ...plan.length > 1 && { HICANVAS_NATIVE_LANE: String(i + 1) }, ...Object.fromEntries(ports.map(name => [`HICANVAS_${name}_PORT`, port])) }
     for (const check of lane) {
-      const recording = store && !check.cloud ? join(root, '.scratch/native-coverage-run', check.id) : null
-      const ran = await run(check, env, recording), output = readFileSync(join(logs, `${check.id}.log`), 'utf8'), result = settle(ran, output)
-      if (recording && result.code === 0) await record(check, recording, store, before); else if (recording) rmSync(recording, { recursive: true, force: true })
+      const recording = keep && (option('--record') || !check.cloud) ? join(root, '.scratch/native-coverage-run', check.id) : null
+      const { result, output } = await attempt(check, env, recording, { fallback: Boolean(option('--record')) })
+      if (recording && result.code === 0 && !result.unrecorded) await record(check, recording, keep, before); else if (recording) rmSync(recording, { recursive: true, force: true })
       results.push(result)
+      if (result.unrecorded) console.log(`  ${result.id} 边记录边跑两次都没过，不记录跑${result.code === 0 ? '通过：跟时机有关，这次没存它的记录，PR 上照跑它' : '也没过'}（记录时的输出在 .scratch/native-checks/${result.id}-recorded*.log）`)
+      else if (result.rerun) console.log(`  ${result.id} 边记录边跑没过，又跑了一次${result.code === 0 ? '，通过' : '，还是没过'}（第一次的输出在 .scratch/native-checks/${result.id}-recorded.log）`)
       // Every screenshot taken again (#331), and on the cloud machines how long each case
       // took (#328).
       for (const line of output.split('\n')) {
@@ -188,6 +215,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `| 检查 | 结果 | 秒 |\n| --- | --- | --- |\n${results.map(r => `| ${r.id} | ${r.code === 0 ? '通过' : '**失败**'} | ${r.seconds} |`).join('\n')}\n`)
   // All the local ones passed in one go: the next 24 hours choose by the change.
   if (store && full && !failed.length) { const code = fingerprint(before); markFull(store, code === fingerprint(snapshot(root)) ? code : null) }
+  // How often each retried its screenshots or ran again, for main's run to count over its
+  // last runs (#337, tools/cloud-records.mjs).
+  if (option('--record')) mkdirSync(keep, { recursive: true }), writeFileSync(join(keep, `retries-${(option('--shard') ?? '1/1').split('/')[0]}.json`), JSON.stringify(Object.fromEntries(results.map(result => [result.id, (result.retries ?? 0) + (result.rerun && !result.unrecorded ? 1 : 0)]))))
   const cleared = await pruned
   if (cleared) console.log(`\n${cleared}`)
   process.exitCode = failed.length ? 1 : 0

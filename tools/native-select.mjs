@@ -85,12 +85,12 @@ function workspace(root) {
 
 // Why one check needs to run, by path: [{ path, why }] to run, [{ path, note }] for a path
 // looked at that does not need it.
-export function needs(record, tree) {
+export function needs(record, tree, rules = selectRules) {
   const found = [], changes = tree.changedSince(record.commit)
   if (!changes) return [{ path: '（全部）', why: '记录时的提交找不到了' }]
   for (const { path, status } of [...changes, ...(record.dirty ?? []).map(path => ({ path, status: 'M' }))]) {
     if (record.files[path]) continue
-    const rule = selectRules.find(([pattern]) => pattern.test(path))
+    const rule = rules.find(([pattern]) => pattern.test(path))
     if (packageFiles.test(path) && status === 'M' && tree.onlyVersion(record.commit, path)) found.push({ path, note: '只改了版本号' })
     else if (rule) found.push({ path, [rule[1] === 'all' ? 'why' : 'note']: rule[2] })
     else if (!scriptPattern.test(path)) found.push({ path, why: '不是代码的文件，检查可能读它而不留记录' })
@@ -115,7 +115,7 @@ export function needs(record, tree) {
 }
 
 // The checks to run, and why, one line per path looked at.
-export function selectChecks(root, store, checks, { now = Date.now() } = {}) {
+export function selectChecks(root, store, checks, { now = Date.now(), rules = selectRules } = {}) {
   const ids = checks.map(check => check.id), all = why => ({ ids, lines: [why] })
   const stamp = existsSync(fullStamp(store)) ? JSON.parse(readFileSync(fullStamp(store), 'utf8')) : null
   if (!stamp) return all('还没有全部通过过一次，全跑。')
@@ -124,7 +124,7 @@ export function selectChecks(root, store, checks, { now = Date.now() } = {}) {
   for (const id of ids) {
     const record = readRecord(store, id)
     if (!record) { chosen.add(id); lines.push(`${id}：没有执行记录，要跑`); continue }
-    for (const { path, label = path, why, note, loose } of needs(record, tree)) {
+    for (const { path, label = path, why, note, loose } of needs(record, tree, rules)) {
       const entry = paths.get(path) || paths.set(path, { label, ids: [], whys: new Set(), notes: new Set(), loose: new Set() }).get(path)
       if (why) { chosen.add(id); entry.ids.push(id); entry.whys.add(why); entry.label = label } else { entry[loose ? 'loose' : 'notes'].add(note); if (!loose) entry.label = label }
     }

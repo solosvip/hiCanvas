@@ -105,13 +105,17 @@ test('CI 跑的就是完整检查的全部：规则与构建、每一份单元�
   const tests = parts('tests'), native = parts('native'), counting = list => Array.from({ length: list.length }, (_, i) => i + 1)
   assert.deepEqual(tests, counting(tests))
   assert.ok(job('tests').includes(`node tools/run-test-shard.mjs \${{ matrix.part }}/${tests.length}\n`))
+  assert.ok(job('tests').includes(`name: 单元测试 \${{ matrix.part }}/${tests.length}\n`))
   assert.deepEqual(native, counting(native))
-  assert.ok(job('native').includes(`run-native-checks.mjs --where cloud --shard \${{ matrix.part }}/${native.length}\n`))
+  assert.ok(job('native').includes(`name: 真机检查 \${{ matrix.part }}/${native.length}\n`))
+  // Each machine lists its own share (chosen by the change on a pull request) and runs that.
+  assert.ok(job('native').includes(`node tools/run-native-checks.mjs --where cloud --shard \${{ matrix.part }}/${native.length} `))
+  assert.ok(job('native').includes(`node tools/run-native-checks.mjs --only \${{ steps.pick.outputs.ids }} --shard \${{ matrix.part }}/${native.length} `))
   // The rules job also runs check.mjs, which npm test begins with.
   assert.match(scripts['check:rules'], /node tools\/check\.mjs$/)
 })
 
-test('缓存：每台机器直接恢复装好的依赖，认法不看版本号，只在没恢复到时安装、只由 main 存；main 上存的 Electron 缓存和真机检查用的是同一份 (#318, #327)', () => {
+test('缓存：每台机器直接恢复装好的依赖，认法不看版本号，只在没恢复到时安装、只由 main 存；Electron 由真机检查自己缓存 (#318, #327, #329)', () => {
   const key = `jq 'del(.version, .packages[""].version)' package-lock.json > .scratch/npm-cache-key.json`
   const restore = block => block.slice(block.indexOf('actions/cache/restore'), block.indexOf('npm ci'))
   for (const name of ['rules', 'tests', 'native']) {
@@ -125,8 +129,23 @@ test('缓存：每台机器直接恢复装好的依赖，认法不看版本号�
   }
   const rules = job('rules'), save = rules.slice(rules.indexOf('actions/cache/save') - 120, rules.indexOf('actions/cache/save'))
   assert.match(save, /github\.event_name != 'pull_request' && steps\.modules\.outputs\.cache-hit != 'true'/, 'PR 不存，main 或手动跑才存')
-  assert.ok(rules.indexOf('actions/cache/save') < rules.indexOf('electron/install.js'), '存在装 Electron 之前，存的是只装了依赖的样子')
-  const electron = block => block.slice(block.indexOf('path: |', block.indexOf('id: electron'))).split('\n').slice(0, 4).join('\n')
-  assert.equal(electron(job('rules')), electron(job('native')))
-  assert.match(electron(job('native')), /key: electron-/)
+  assert.ok(!rules.includes('electron'), 'main 也跑真机检查，Electron 由它缓存')
+  assert.match(job('native'), /uses: actions\/cache@v6\n\s+id: electron\n\s+with:\n\s+path: \|\n\s+node_modules\/electron\/dist\n\s+node_modules\/electron\/path\.txt\n\s+key: electron-/)
+})
+
+test('云端按改动挑 (#329)：PR 按 main 的记录挑，main 全跑并记下、合起来存进缓存，失败自动开工单；什么都不跑的机器不装 Electron', () => {
+  assert.match(workflow, /NATIVE_MODE: \$\{\{ github\.event_name == 'push' && 'record' \|\| github\.event_name == 'pull_request' && 'select' \|\| inputs\.mode \|\| 'full' \}\}/)
+  const native = job('native')
+  assert.match(native, /fetch-depth: \$\{\{ env\.NATIVE_MODE == 'select' && '0' \|\| '1' \}\}/, '挑的时候要和记录的提交比，取完整历史')
+  assert.match(native, /- if: env\.NATIVE_MODE == 'select'\n\s+uses: actions\/cache\/restore@v6\n\s+with:\n\s+path: \.scratch\/cloud-records\n\s+key: native-records-\$\{\{ github\.event\.pull_request\.base\.sha \|\| github\.sha \}\}\n\s+restore-keys: native-records-\n/)
+  assert.match(native, /\$\{\{ env\.NATIVE_MODE == 'select' && '--select \.scratch\/cloud-records' \|\| '' \}\} --list/)
+  assert.match(native, /\$\{\{ env\.NATIVE_MODE == 'record' && '--record \.scratch\/cloud-records' \|\| '' \}\}\n/)
+  const after = native.slice(native.indexOf('id: pick'))
+  for (const step of ['actions/cache@v6', 'electron/install.js', 'chrome-sandbox', 'xvfb-run']) assert.match(after.slice(0, after.indexOf(step)), /- if: steps\.pick\.outputs\.ids != ''[^\n]*\n[^\n]*$/, `${step} 只在有要跑的时候`)
+  assert.match(native, /- if: env\.NATIVE_MODE == 'record'\n\s+uses: actions\/upload-artifact@v7\n\s+with:\n\s+name: native-records-\$\{\{ matrix\.part \}\}/)
+  const records = job('records'), alarm = job('alarm')
+  assert.match(records, /needs: native\n\s+if: github\.event_name == 'push' \|\| inputs\.mode == 'record'\n/, '真机检查全过才存记录')
+  assert.match(records, /pattern: native-records-\*[\s\S]*merge-multiple: true[\s\S]*node tools\/cloud-records\.mjs settle \.scratch\/cloud-records[\s\S]*actions\/cache\/save@v6[\s\S]*key: native-records-\$\{\{ github\.sha \}\}/)
+  assert.match(alarm, /needs: \[rules, tests, native, records\]\n\s+if: always\(\) && github\.event_name == 'push'\n/)
+  assert.match(alarm, /issues: write[\s\S]*node tools\/main-alarm\.mjs "\$NEEDS"\n\s+env:\n\s+NEEDS: \$\{\{ toJSON\(needs\) \}\}/)
 })
