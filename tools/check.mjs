@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { parse } from '@babel/parser'
 import { checkElectronLaunch } from './check-electron-launch.mjs'
 import {checkContentIsolation} from './check-content-isolation.mjs'
+import { checkIconLibrary } from './check-icon-library.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const staged = process.argv.includes('--staged')
@@ -258,6 +259,7 @@ try {
     }
   }
   checkRules(files, contents)
+  if (contents.has('package.json')) errors.push(...checkIconLibrary(JSON.parse(contents.get('package.json'))))
   if (files.includes('tools/check-restricted-imports.mjs')) {
     try {
       execFileSync(process.execPath, ['tools/check-restricted-imports.mjs', ...(staged ? ['--staged'] : []), ...(baseline ? ['--base', baseline] : [])], { cwd: root, stdio: 'pipe' })

@@ -120,6 +120,7 @@
   "lodash.isequalwith": {"license":"MIT","hash":"95da58f9567fa875"},
   "lodash.throttle": {"license":"MIT","hash":"95da58f9567fa875"},
   "lodash.uniq": {"license":"MIT","hash":"95da58f9567fa875"},
+  "lucide": {"license":"ISC","hash":"ee35498e6684b30c"},
   "lucide-react": {"license":"ISC","hash":"ee35498e6684b30c"},
   "lz-string": {"license":"MIT","hash":"ceec5825cd62e4fb"},
   "mediabunny": {"license":"MPL-2.0","hash":"86cf9656479f1edb","source":"https://github.com/Vanilagy/mediabunny/tree/v{version}"},

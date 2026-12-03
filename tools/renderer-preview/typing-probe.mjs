@@ -1,6 +1,7 @@
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
+import { cursorName } from './cursor-name.mjs'
 
 // Real mouse and keys on boards of objects with words, and what is read back of them.
 const VIEW = { width: 1280, height: 800 }
@@ -40,9 +41,9 @@ export function createTypingProbe(target, output) {
     last = { x: point[0], y: point[1], time: Date.now() }; await flush()
   }
   const camera = async (x, y, z) => { await evaluate(`window.__HICANVAS_RENDERER_PREVIEW__.resetCamera({x:${x},y:${y},z:${z}});void 0`); await flush() }
-  const cursor = () => evaluate("getComputedStyle(document.querySelector('#canvas')).cursor.replace('auto','default')")
+  const cursor = async () => cursorName(await evaluate("getComputedStyle(document.querySelector('#canvas')).cursor"))
   // What the pointer shows over whatever is there.
-  const cursorAt = ([x, y]) => evaluate(`getComputedStyle(document.elementFromPoint(${x},${y})).cursor.replace('auto','default')`)
+  const cursorAt = async ([x, y]) => cursorName(await evaluate(`getComputedStyle(document.elementFromPoint(${x},${y})).cursor`))
   const shot = async name => { await delay(60); const { data } = await send('Page.captureScreenshot', { format: 'png' }); await writeFile(join(output, `${name}.png`), Buffer.from(data, 'base64')) }
   const selection = async () => { const value = await state(); return [value.selectedIds.map(short), short(value.focusedGroupId)] }
   const edits = async () => short((await state()).textEditing?.id)

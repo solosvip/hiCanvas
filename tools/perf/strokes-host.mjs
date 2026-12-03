@@ -8,7 +8,7 @@ export async function startStrokePreview(fixtures,port){
   const http=createServer((req,res)=>vite?vite.middlewares(req,res):res.writeHead(503).end())
   await new Promise((resolve,reject)=>{http.once('error',reject);http.listen(port,'127.0.0.1',resolve)})
   try{
-    vite=await createViteServer({root:repositoryRoot,configFile:false,publicDir:false,appType:'mpa',optimizeDeps:{entries:['tools/perf/strokes-preview.html'],noDiscovery:true,include:['react','react-dom','react-dom/client','@tldraw/state','@tldraw/state-react','@tldraw/store','@tldraw/tlschema','@tldraw/utils']},server:{middlewareMode:true,hmr:{server:http,host:'127.0.0.1',clientPort:http.address().port}},plugins:[{name:'synthetic-stroke-fixtures',configureServer(server){server.middlewares.use((req,res,next)=>{
+    vite=await createViteServer({root:repositoryRoot,configFile:false,publicDir:false,appType:'mpa',optimizeDeps:{entries:['tools/perf/strokes-preview.html'],noDiscovery:true,include:['react','react-dom','react-dom/client','@tldraw/state','@tldraw/state-react','@tldraw/store','@tldraw/tlschema','@tldraw/utils','lucide']},server:{middlewareMode:true,hmr:{server:http,host:'127.0.0.1',clientPort:http.address().port}},plugins:[{name:'synthetic-stroke-fixtures',configureServer(server){server.middlewares.use((req,res,next)=>{
       const url=new URL(req.url,'http://localhost')
       if(url.pathname==='/')req.url='/tools/perf/strokes-preview.html'+url.search
       if(url.pathname!=='/fixture')return next()

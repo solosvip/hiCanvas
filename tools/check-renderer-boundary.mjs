@@ -9,6 +9,8 @@ const projectRoot = fileURLToPath(new URL('../', import.meta.url))
 const dataPackages = /^@tldraw\/(?:store|tlschema|state|state-react|utils|validate)(?:\/|$)/
 const textPackages = /^(?:fontkit|linebreak|unicode-segmenter)(?:\/|$)/
 const reactPackages = /^(?:react|react-dom)(?:\/|$)/
+// The canvas's one icon family as plain data (DESIGN.md「图标」), the exact package only.
+const iconPackages = /^lucide$/
 const captureImports={
   'film-video-frames.js':['mediabunny'],
   'capture-render.js':['html2canvas/dist/lib/dom/document-cloner.js','html2canvas/dist/lib/render/font-metrics.js'],
@@ -81,7 +83,7 @@ export async function checkRendererBoundary({ root = projectRoot, geometry = fal
           const versionMetadata = importer === 'renderer/text-variable-metrics.js' && target === 'node_modules/fontkit/package.json'
           const allowed = importer.startsWith('model/') ? target.startsWith('model/') : target.startsWith('renderer/') || target === 'model/index.js' || target === 'content-channel/index.js' || versionMetadata
           if (!allowed) throw new Error(`渲染层越界引用：${target}`)
-        } else if (!dataPackages.test(specifier) && (importer.startsWith('model/') || (!reactPackages.test(specifier) && !textPackages.test(specifier) && !(textViewImporters.has(importer) && textViewPackages.test(specifier))))) throw new Error(`渲染层未允许的依赖：${specifier}`)
+        } else if (!dataPackages.test(specifier) && (importer.startsWith('model/') || (!reactPackages.test(specifier) && !textPackages.test(specifier) && !iconPackages.test(specifier) && !(textViewImporters.has(importer) && textViewPackages.test(specifier))))) throw new Error(`渲染层未允许的依赖：${specifier}`)
       })
       if (geometry) builder.onLoad({ filter: /\.[cm]?[jt]sx?$/ }, async args => {
         const contents = await readFile(args.path, 'utf8')

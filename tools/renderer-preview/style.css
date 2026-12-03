@@ -10,10 +10,6 @@ html, body { margin: var(--spacing-none); overflow: hidden; background: var(--co
 #navigation button[aria-pressed='true'], #creation button[aria-pressed='true'], #creation select[aria-pressed='true'] { background: var(--color-on-neutral); color: var(--color-surface); }
 #navigation button:disabled, #creation button:disabled, #creation select:disabled { color: var(--color-secondary); cursor: default; }
 #navigation button[data-visible='false'] { visibility: hidden; }
-#canvas[data-cursor='grab'] { cursor: grab; }
-#canvas[data-cursor='grabbing'] { cursor: grabbing; }
-#canvas[data-cursor='zoom-in'] { cursor: zoom-in; }
-#canvas[data-cursor='crosshair'] { cursor: crosshair; }
 #navigation button[data-action='return-content'] { position: absolute; bottom: calc(100% + var(--spacing-sm)); left: var(--spacing-none); }
 .minimap-panel { position: absolute; bottom: calc(100% + var(--spacing-sm)); left: var(--spacing-none); padding: var(--spacing-sm); border-radius: var(--radius-sm); background: var(--color-minimap-background); }
 .hicanvas-minimap-canvas { display: block; width: var(--spacing-minimap-width); height: var(--spacing-minimap-height); border-radius: var(--radius-xs); touch-action: none; cursor: grab; }
@@ -31,7 +27,6 @@ html, body { margin: var(--spacing-none); overflow: hidden; background: var(--co
 #image-tools input[type='checkbox'] { accent-color: var(--color-primary); }
 
 #creation { position: fixed; top: calc(var(--spacing-xl) + var(--spacing-xl) + var(--spacing-lg)); left: var(--spacing-sm); display: flex; flex-wrap: wrap; gap: var(--spacing-xs); padding: var(--spacing-sm); border-radius: var(--radius-md); background: var(--color-surface); max-width: calc(100% - var(--spacing-xl)); }
-#canvas[data-creation-tool='true'][data-cursor='default'] { cursor: crosshair; }
 .embed-dialog { font: inherit; color: var(--color-on-surface); background: var(--color-surface); border: none; border-radius: var(--radius-lg); padding: var(--spacing-xl); width: calc(var(--spacing-xl) * 24); max-width: calc(100% - var(--spacing-xl) * 2); max-height: calc(100% - var(--spacing-xl) * 2); box-sizing: border-box; }
 /* Closed dialogs must not declare shadow paint outside their empty boxes. */
 .embed-dialog:open { box-shadow: var(--spacing-none) var(--spacing-sm) var(--spacing-xl) var(--color-scrim); }

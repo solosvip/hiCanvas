@@ -29,6 +29,9 @@ colors:
   card-copy-dark: "#ffffff05"
   card-shadow-near: "#00000029"
   card-shadow-far: "#0000001f"
+  cursor-ink: "#000000"
+  cursor-rim: "#ffffff"
+  cursor-shadow: "#00000073"
   overlay-selection: "#3182ed"
   overlay-handle-fill: "#f9fafb"
   overlay-handle-fill-dark: "#101011"
@@ -154,6 +157,9 @@ spacing:
   text-toolbar-overlap: 4px
   text-toolbar-icon: 16px
   text-toolbar-icon-stroke: 1.5px
+  cursor-rim: 1.5px
+  cursor-shadow-blur: 1px
+  cursor-shadow-offset: 1px
   text-toolbar-link-input: 148px
   text-toolbar-rim: 1px
   text-toolbar-shadow-near-y: 1px
@@ -235,7 +241,7 @@ Cowart 与 tldraw 的既有组件是本轮沿用的上游界面。`src/styles/co
 
 ## Shapes
 
-保留 Cowart/tldraw 的圆角、图标与标注箭头。标注箭头的默认曲率、文本位置与连续标注交互保持不变。
+保留 Cowart/tldraw 的圆角与标注箭头；图标按下面「图标」一段陆续换成 Lucide。标注箭头的默认曲率、文本位置与连续标注交互保持不变。
 
 ## Components
 
@@ -281,6 +287,10 @@ Cowart 与 tldraw 的既有组件是本轮沿用的上游界面。`src/styles/co
 
 图片裁剪框和选择框画在同一块画布上，线同色同宽，用 overlay-selection 实心画：四角外面各一个 L，宽 overlay-crop-width，沿两边各伸 overlay-crop-arm；四边正中外面各一条短条，同样宽，长 overlay-crop-bar。任意一边在屏幕上不到 40px 时只剩左上和右下的 L。都是屏幕像素，跟着图片转，不向整像素靠，深浅两套相同（2026-12-01 读旧版画布的像素）。按住拖动时不画，松手再画；转图片时连框外的原图也不画。角、边、旋转区的点击范围和选中时一样；用手指时下面有同样的旋转柄，边从头到尾都能按。裁剪框外的原图按约 10% 显示，对照旧版合成图片的裁剪状态取样；`overlay-crop-ghost` 的透明度用于原图预览的透明蒙版。裁剪控件沿用浮层、按钮、间距、焦点与禁用令牌，不增加永久侧栏。
 2026-11-26 隔离旧版原生 Alt 拖动观察：涂抹轨迹使用约 12 CSS px 主色笔迹、透明度约 32%，线端圆润，停住时留下末端圆点；轨迹随时间缩短，已经选中的对象不随轨迹消失。像素尺寸与透明度置信度高；尾迹寿命按逐帧观察约 100ms 近似，置信度中。颜色与线宽分别放入 overlay-scribble-stroke 色彩、尺寸令牌，屏幕线宽不随缩放变化。
+
+图标（2026-12-03 用户定）：整个画板只用一套图标 Lucide（ISC），界面用 `lucide-react`，画布和鼠标光标用同一套图标的数据版 `lucide`，两者锁定同一个确切版本；引入别的图标库，基础检查报错（`tools/check-icon-library.mjs`）。照 Lucide 自己的规范：24 格、线宽 2、圆头圆角、离边至少 1、部件间隔至少 2，按 24 的原大显示时线条落在整像素上。Lucide 没有的图标，按同一规范补画在 `renderer/icons.js`，格式和 `lucide` 的图标一样；不另画同一种东西的第二个版本，能转的就取一张转。原有界面里 Cowart 自己画的图标和 tldraw 的图标，陆续换成 Lucide。
+
+画布上的鼠标光标（#302）全部是 Lucide 的图标，按 24px 原大放在 32px 方格正中：先垫一层白边 cursor-rim（每边宽 cursor-rim），再画图标本身的黑线 cursor-ink；箭头（mouse-pointer）是实心的，其余都是线，Lucide 的线不是为填色画的，填白会露出缝。投影用 Mac 系统光标自己的设定：往下 cursor-shadow-offset、模糊 cursor-shadow-blur、颜色 cursor-shadow（45% 黑）。深浅两套画板同一个样子。共八种：箭头（热点在尖上）、改大小（move-horizontal，一张两头箭头，按角度转）、旋转（Lucide 没有，`renderer/icons.js` 的 RotateCorner：朝角外拱的四分之一弧，两头各一个折线箭头）、移动（move）、十字（plus）、放大镜（zoom-in，热点在镜片中心）、张开的手（hand）、握住的手（hand-grab）；其余热点都在正中。文字上和链接上用系统的文字光标和小手。改大小和旋转跟着对象转到任意角度，不取最近的四个方向：改大小沿着从中心穿过手柄的方向；旋转在左上角时弧朝左上，每换一个角顺时针转 90 度，拖着旋转时跟着转。选择工具下看指针下面是什么：角和边是改大小，角外是旋转，拖着对象是移动，线条、箭头和便签的点是张开的手、按住拖是握住的手，其余是箭头；抓手工具张开、拖动时握住，放大镜工具是放大镜，其余画东西的工具都是十字。旧版在 2026-12-03 量过（隔离旧版，C01–C19）：它也全是自己画的、同样的热点和转法，深色画板上也不变。画法在 `renderer/cursors.js`，换不了图时退回最接近的系统光标。
 
 ## Do's and Don'ts
 
