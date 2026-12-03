@@ -2,6 +2,7 @@ import { screenToCanvas } from '../../renderer/geometry.js'
 import { CanvasEditError } from '../errors.js'
 import { resizeTransform, rotationTransform } from './selection-transform.js'
 import { captureFrameResize, frameFitCommand } from './frame-interaction.js'
+import { selectionHandleCursor } from './selection-handles.js'
 
 // One runtime transaction for the entire drag. Each frame restores only this
 // gesture's captured targets before issuing an absolute transform; unrelated
@@ -70,7 +71,8 @@ export function createHandleGesture(context) {
     if (compensation.length) session.preview(compensation)
     gesture.contents?.accept()
     gesture.expected = selection.expected(ids); gesture.changed = true
-    change({ mode: handle.kind === 'rotate' ? 'rotating' : 'resizing', selectionRotation })
+    // The turn cursor follows the turn as it is made (isolated legacy C13).
+    change({ mode: handle.kind === 'rotate' ? 'rotating' : 'resizing', selectionRotation, ...(handle.kind === 'rotate' && selectionHandleCursor(handle, selectionRotation)) })
   }
   function up(input) {
     if (!gesture || input.pointerId !== gesture.pointerId) return

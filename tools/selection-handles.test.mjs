@@ -5,6 +5,9 @@ import assert from 'node:assert/strict'
 import { createSelectionFrame } from '../engine/interaction/selection-frame.js'
 import { createCanvasSnapshot } from '../model/index.js'
 import { createEditorSession, createCanvasInteraction, executeCanvasCommands, getShapeScalingCapabilities } from '../engine/index.js'
+
+// A handle's cursor as its kind and its angle on the screen in whole degrees.
+const look = state => ['resize', 'rotate'].includes(state.handleCursor) ? `${state.handleCursor} ${Math.round(state.cursorRotation * 180 / Math.PI) % 360}` : state.handleCursor
 // Independently convert an observed selection box into native input points.
 const framePoint = (f, p) => ({ x: f.x + p.x * Math.cos(f.rotation) - p.y * Math.sin(f.rotation), y: f.y + p.x * Math.sin(f.rotation) + p.y * Math.cos(f.rotation) })
 
@@ -261,15 +264,15 @@ test('宿主传入的命中尺寸取代默认值，屏幕边界内外、旋转�
   try {
     metrics.cornerHit = 99
     await f.click(50, 50)
-    f.pointer('move', 17, 17); assert.equal(f.interaction.state.get().handleCursor, 'nwse-resize')
-    f.pointer('move', 16, 16); assert.equal(f.interaction.state.get().handleCursor, null)
-    f.pointer('move', 70, 18); assert.equal(f.interaction.state.get().handleCursor, 'ns-resize')
-    f.pointer('move', 70, 17); assert.equal(f.interaction.state.get().handleCursor, null)
-    f.pointer('move', -2, 0); assert.equal(f.interaction.state.get().handleCursor, 'crosshair')
-    f.pointer('move', -3, 0); assert.equal(f.interaction.state.get().handleCursor, null)
+    f.pointer('move', 17, 17); assert.equal(look(f.interaction.state.get()), 'resize 45')
+    f.pointer('move', 16, 16); assert.equal(look(f.interaction.state.get()), null)
+    f.pointer('move', 70, 18); assert.equal(look(f.interaction.state.get()), 'resize 90')
+    f.pointer('move', 70, 17); assert.equal(look(f.interaction.state.get()), null)
+    f.pointer('move', -2, 0); assert.equal(look(f.interaction.state.get()), 'rotate 0')
+    f.pointer('move', -3, 0); assert.equal(look(f.interaction.state.get()), null)
     f.interaction.setCamera({ x: 0, y: 0, z: 2 })
-    f.pointer('move', 37, 37); assert.equal(f.interaction.state.get().handleCursor, 'nwse-resize')
-    f.pointer('move', 36, 36); assert.equal(f.interaction.state.get().handleCursor, null)
+    f.pointer('move', 37, 37); assert.equal(look(f.interaction.state.get()), 'resize 45')
+    f.pointer('move', 36, 36); assert.equal(look(f.interaction.state.get()), null)
     assert.throws(() => createCanvasInteraction({ session: f.session, handleMetrics: { edgeHit: 0 } }), /有限正数/)
     assert.throws(() => createCanvasInteraction({ session: f.session, handleMetrics: null }), /数值配置/)
   } finally { f.close() }

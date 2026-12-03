@@ -85,7 +85,7 @@ export function createImageCrop(context) {
   function move(input) {
     const overlay = describe(read()), point = screenToCanvas(input.point, read().camera)
     if (!gesture) {
-      change({ handleCursor: selectionHandleCursor(handleAt(input, overlay), overlay?.rotation || 0) }); return
+      change(selectionHandleCursor(handleAt(input, overlay), overlay?.rotation || 0)); return
     }
     if (input.pointerId !== gesture.pointerId) return
     gesture.lastInput = input

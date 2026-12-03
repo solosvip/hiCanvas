@@ -30,7 +30,7 @@ const js = '// 从 DESIGN.md 经同一次官方 CSS 导出生成；运行 npm ru
 // Exported pictures have no page stylesheet, and layout has no DOM: canvas text
 // and the board read the same tokens as plain data. A token with a dark value is
 // written as both, and a set of paints once per theme.
-const textTokens = { canvasBackgrounds: 'color-canvas-background', textHighlightColors: 'color-text-highlight', textLinkColor: 'color-text-link', textHighlightRadius: 'radius-text-highlight', textHeadingBefore: 'spacing-text-heading-before', textHeadingAfter: 'spacing-text-heading-after', cardShadowNear: 'color-card-shadow-near', cardShadowFar: 'color-card-shadow-far', embedRadius: 'radius-md', cardRadius: 'radius-sm' }
+const textTokens = { canvasBackgrounds: 'color-canvas-background', textHighlightColors: 'color-text-highlight', textLinkColor: 'color-text-link', textHighlightRadius: 'radius-text-highlight', textHeadingBefore: 'spacing-text-heading-before', textHeadingAfter: 'spacing-text-heading-after', cursorInk: 'color-cursor-ink', cursorRim: 'color-cursor-rim', cursorShadow: 'color-cursor-shadow', cursorRimWidth: 'spacing-cursor-rim', cursorShadowBlur: 'spacing-cursor-shadow-blur', cursorShadowOffset: 'spacing-cursor-shadow-offset', cardShadowNear: 'color-card-shadow-near', cardShadowFar: 'color-card-shadow-far', embedRadius: 'radius-md', cardRadius: 'radius-sm' }
 const paintTokens = { cardPaints: ['card', 'background', 'border', 'ink', 'line', 'muted', 'copy'], placeholderPaints: ['placeholder', 'surface', 'border', 'ink'] }
 const plain = token => {
   const value = css.match(new RegExp(`--${token}:\\s*([^;]+);`))?.[1]

@@ -1,6 +1,7 @@
 import { setTimeout as delay } from 'node:timers/promises'
 import { anchors } from './outlines-fixture.js'
 import { BOARD, createOutlinesProbe, LINE } from './outlines-probe.mjs'
+import { cursorName } from './cursor-name.mjs'
 
 // Handles, points and what a gesture is about to do, against pixels of the isolated
 // legacy's overlay canvas (cases I01–I15, 2026-11-30 and 12-01), colour and all.
@@ -22,7 +23,7 @@ export async function hintsSmoke(target, output) {
   const probe = createOutlinesProbe(target, output), { contents, evaluate, flush, state, check, equal, near, metrics, move, down, up, click, drag, key, press, alphas, ink, row, strengths, drawn, blank, shows, reset, load, shot, seen, touch, tap, fingers, results } = probe
   const look = async k => { await reset(); await probe.camera(-1000 * k, 0, 1) }
   const pick = async (k, x, y) => { await look(k); await click(x, y); await move(...BOARD); equal((await state()).selectedIds, [`shape:${k}`], `选中 ${k}`) }
-  const cursor = () => evaluate("getComputedStyle(document.querySelector('#canvas')).cursor")
+  const cursor = async () => cursorName(await evaluate("getComputedStyle(document.querySelector('#canvas')).cursor"))
   const tool = async name => { await evaluate(`document.querySelector('[data-creation-toolbar] [data-tool=${name}]').click()`); await flush(); equal((await state()).toolId, name, '工具') }
   const overlay = async kind => (await state()).overlays.find(item => item.kind === kind) || null
   return probe.attached(async () => {

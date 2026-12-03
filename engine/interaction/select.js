@@ -45,12 +45,12 @@ export function createSelectionTool(context) {
     if (!gesture) return
     const previous = gesture; gesture = null
     if (previous.made && session.state.get().isGestureActive && !session.state.get().isSubmitting) {
-      change({ mode: 'idle', marquee: null, needsFrame: false, selectedIds: [previous.made] })
+      change({ mode: 'idle', marquee: null, needsFrame: false, selectedIds: [previous.made], handleCursor: null })
       return session.commitGesture().catch(report)
     }
     if (session.state.get().isGestureActive && !session.state.get().isSubmitting) session.cancelGesture()
     if (previous.cloned) previous.restoreDuplicate()
-    change({ mode: 'idle', marquee: null, scribble: null, needsFrame: false, selectedIds: previous.base, ...(previous.brush && previous.base.length && { focusedGroupId: targets.commonScope(previous.base) }) })
+    change({ mode: 'idle', marquee: null, scribble: null, needsFrame: false, selectedIds: previous.base, ...(previous.kind === 'dragging' && { handleCursor: null }), ...(previous.brush && previous.base.length && { focusedGroupId: targets.commonScope(previous.base) }) })
   }
   function captureRecords(starts) {
     const expected = new Map()
@@ -156,7 +156,7 @@ export function createSelectionTool(context) {
     const state = read(), point = screenToCanvas(input.point, state.camera)
     if (!gesture) {
       const overlay = state.overlays.find(o => o.kind === 'selection'), { handle, text, point: onPoint, hoveredId } = hoverAt(input, state, overlay)
-      change({ hoveredId, handleCursor: onPoint ? 'grab' : selectionHandleCursor(handle, overlay?.rotation || 0) || (!handle && context.textLinks.at(input.point) ? 'pointer' : text ? 'text' : null) }); return
+      change({ hoveredId, ...handle ? selectionHandleCursor(handle, overlay?.rotation || 0) : { handleCursor: onPoint ? 'grab' : context.textLinks.at(input.point) ? 'pointer' : text ? 'text' : null } }); return
     }
     if (input.pointerId !== gesture.pointerId) return
     if (gesture.kind === 'pointing' && Math.hypot(input.point.x - gesture.startScreen.x, input.point.y - gesture.startScreen.y) <= threshold) {
@@ -221,7 +221,8 @@ export function createSelectionTool(context) {
     const dropFrameId = gesture.frames.contain(gesture.copy?.starts || gesture.starts, point)
     gesture.delta = delta
     gesture.expected = captureRecords([...gesture.starts, ...(gesture.copy?.starts || [])])
-    change({ mode: 'dragging', dropFrameId })
+    // What is dragged shows the move cursor until it is let go (isolated legacy C14).
+    change({ mode: 'dragging', dropFrameId, handleCursor: 'move' })
   }
   function up(input) {
     if (!gesture || input.pointerId !== gesture.pointerId) return
@@ -232,7 +233,7 @@ export function createSelectionTool(context) {
     gesture = null
     context.snapping.clear()
     const click = previous.kind === 'pointing', { before } = previous
-    change({ mode: 'idle', marquee: null, scribble: null, needsFrame: false, ...(click && clicked(previous, input)) })
+    change({ mode: 'idle', marquee: null, scribble: null, needsFrame: false, ...(previous.kind === 'dragging' && { handleCursor: null }), ...(click && clicked(previous, input)) })
     const followed = click && context.textLinks.open(input)
     if (previous.made && session.state.get().isGestureActive) return keep(previous.made)
     if (previous.kind === 'dragging' && session.state.get().isGestureActive) return previous.frames.commit(previous.copy?.starts || previous.starts).then(reply => {

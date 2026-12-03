@@ -111,10 +111,15 @@ export function inSelectionBox(overlay, point) {
   return x >= 0 && y >= 0 && x <= w && y <= h
 }
 
+// The cursor of a handle turns with what it turns: a resize cursor lies along the
+// line from the middle through the handle, a turn cursor bows out of its corner, both
+// at any angle, not snapped (isolated legacy 2026-12-03, C01, C02, C12, C13). The
+// angle is on the screen, from x towards y; 0 is the right edge, or the top left
+// corner for a turn. A resize cursor points both ways, so its angle is below π.
 export function selectionHandleCursor(handle, rotation) {
-  if (!handle) return null
-  if (handle.kind === 'rotate') return 'crosshair'
-  const [x, y] = resizeHandles[handle.id]
-  const angle = Math.atan2(y - .5, x - .5) + rotation
-  return ['ew-resize', 'nwse-resize', 'ns-resize', 'nesw-resize'][(Math.round(angle / (Math.PI / 4)) % 4 + 4) % 4]
+  if (!handle) return { handleCursor: null }
+  // A finger's turn handle is not on a corner; it never shows a cursor.
+  const [x, y] = resizeHandles[handle.id] || [0, 0]
+  const turn = handle.kind === 'rotate', angle = Math.atan2(y - .5, x - .5) + rotation + (turn ? Math.PI * 3 / 4 : 0), period = turn ? Math.PI * 2 : Math.PI
+  return { handleCursor: turn ? 'rotate' : 'resize', cursorRotation: (angle % period + period) % period }
 }

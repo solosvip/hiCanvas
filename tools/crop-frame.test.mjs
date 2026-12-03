@@ -5,6 +5,9 @@ import { createCanvasSnapshot } from '../model/index.js'
 import { createCanvasInteraction, createEditorSession, executeCanvasCommands } from '../engine/index.js'
 import { describeSelection, fitCrop, fitSelection, fittedHandles, hitSelectionHandle } from '../engine/interaction/selection-handles.js'
 
+// A handle's cursor as its kind and its angle on the screen in whole degrees.
+const look = state => ['resize', 'rotate'].includes(state.handleCursor) ? `${state.handleCursor} ${Math.round(state.cursorRotation * 180 / Math.PI) % 360}` : state.handleCursor
+
 // What the frame of a cropped picture is made of and what it can be held by. Positions
 // are those of the isolated legacy editor with native input (2026-12-01, N01-N07).
 const whole = { topLeft: { x: .25, y: .25 }, bottomRight: { x: .75, y: .75 } }
@@ -25,7 +28,7 @@ async function board(commands, run, { camera } = {}) {
     // Corners, sides, the finger's rotate handle: what of it there is to see.
     seen: () => (b.frame()?.handles || []).filter(handle => !handle.hidden && (handle.kind === 'resize' || handle.touch)).map(handle => handle.id),
     press: (x, y, extra) => { b.pause(); pointer('move', x, y, extra); pointer('down', x, y, extra) }, drag: (x, y, extra = {}) => pointer('move', x, y, { held: true, ...extra }), release: (x, y, extra) => pointer('up', x, y, extra),
-    over: (x, y, extra) => { pointer('move', x, y, extra); return state().handleCursor } }
+    over: (x, y, extra) => { pointer('move', x, y, extra); return look(state()) } }
   try { b.crop(); await run(b) } finally { interaction.dispose(); session.dispose() }
 }
 const corners = ['top_left', 'top_right', 'bottom_right', 'bottom_left'], sides = ['top', 'right', 'bottom', 'left'], sorted = list => [...list].sort()
@@ -54,14 +57,14 @@ test('手指裁剪：和选中的图片一样有旋转柄，下面；倒过来�
 
 test('鼠标：角 ±6、边 ±4、角外的圆转动，和选中时一样；里面、外面都是普通箭头，拖图时是移动', async () => {
   await board([picture()], async b => {
-    for (const [x, y, cursor] of [[294, 194, 'nwse-resize'], [306, 206, 'nwse-resize'], [307, 206, null], [506, 194, 'nesw-resize'], [400, 196, 'ns-resize'], [400, 204, 'ns-resize'], [400, 205, null], [400, 195, null], [296, 280, 'ew-resize'], [295, 280, null], [504, 280, 'ew-resize'], [290, 190, 'crosshair'], [510, 370, 'crosshair'], [400, 280, null], [700, 600, null]]) assert.equal(b.over(x, y), cursor, `${x},${y}`)
+    for (const [x, y, cursor] of [[294, 194, 'resize 45'], [306, 206, 'resize 45'], [307, 206, null], [506, 194, 'resize 135'], [400, 196, 'resize 90'], [400, 204, 'resize 90'], [400, 205, null], [400, 195, null], [296, 280, 'resize 0'], [295, 280, null], [504, 280, 'resize 0'], [290, 190, 'rotate 0'], [510, 370, 'rotate 180'], [400, 280, null], [700, 600, null]]) assert.equal(b.over(x, y), cursor, `${x},${y}`)
     b.press(400, 280); assert.equal(b.state().handleCursor, null); b.drag(410, 285); assert.equal(b.state().handleCursor, 'move'); await b.release(410, 285); assert.equal(b.state().handleCursor, null)
     b.press(400, 280); b.drag(410, 285); b.key('Escape'); assert.equal(b.state().handleCursor, null, '取消'); await b.release(410, 285)
-    b.press(400, 200); b.drag(400, 190); assert.equal(b.state().handleCursor, 'ns-resize'); await b.release(400, 190)
+    b.press(400, 200); b.drag(400, 190); assert.equal(look(b.state()), 'resize 90'); await b.release(400, 190)
   })
-  await board([picture(200, 160, { rotation: Math.PI / 2 })], b => { assert.equal(b.over(300, 300), 'ew-resize'); assert.equal(b.over(300, 200), 'nesw-resize'); assert.equal(b.over(310, 190), 'crosshair') })
+  await board([picture(200, 160, { rotation: Math.PI / 2 })], b => { assert.equal(b.over(300, 300), 'resize 0'); assert.equal(b.over(300, 200), 'resize 135'); assert.equal(b.over(310, 190), 'rotate 90') })
   // Smaller than what is drawn for it: still taken where it was.
-  await board([picture(30, 30)], b => { assert.equal(b.over(330, 200), 'nesw-resize'); assert.equal(b.over(315, 200), 'ns-resize') })
+  await board([picture(30, 30)], b => { assert.equal(b.over(330, 200), 'resize 135'); assert.equal(b.over(315, 200), 'resize 90') })
 })
 
 test('手指：角外 22 像素、边从头到尾外 22 像素都算，里面到边长的四分之一、最多 22；角在边前面', async () => {
@@ -92,7 +95,7 @@ test('按住手柄或图里还看得见裁剪框；拖起来就收，原图还�
     assert.deepEqual([b.state().mode, b.seen().length, b.frame().edges, b.commits.length], ['cropping', 8, undefined, end === 'release' ? 1 : 0])
   })
   await board([picture()], async b => { b.interaction.cropImage({ type: 'zoom_begin' }); b.interaction.cropImage({ type: 'zoom', value: 20 }); assert.deepEqual([b.state().mode, b.seen().length, b.state().handleCursor], ['crop-zooming', 8, null], '滑块缩放时还在'); await b.interaction.cropImage({ type: 'zoom_end' }) })
-  await board([picture()], async b => { b.interaction.cropImage({ type: 'finish' }); b.press(500, 280, meta); assert.equal(b.seen().length, 8, 'Command 按住'); b.drag(470, 280, meta); assert.deepEqual([b.state().mode, b.frame().handles], ['crop-resizing', []]); await b.release(470, 280, meta); assert.deepEqual([b.frame(), b.state().mode, b.state().handleCursor], [undefined, 'idle', 'ew-resize']) })
+  await board([picture()], async b => { b.interaction.cropImage({ type: 'finish' }); b.press(500, 280, meta); assert.equal(b.seen().length, 8, 'Command 按住'); b.drag(470, 280, meta); assert.deepEqual([b.state().mode, b.frame().handles], ['crop-resizing', []]); await b.release(470, 280, meta); assert.deepEqual([b.frame(), b.state().mode, look(b.state())], [undefined, 'idle', 'resize 0']) })
 })
 
 test('裁剪中转图片：角外按住就收起裁剪框，绕中心转，裁剪的范围不变，一次提交，松手还在裁剪', async () => {

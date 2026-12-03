@@ -1,5 +1,6 @@
 import { setTimeout as delay } from 'node:timers/promises'
 import { BOARD, createOutlinesProbe } from './outlines-probe.mjs'
+import { cursorName } from './cursor-name.mjs'
 
 // The frame of a picture being cropped, against pixels of the isolated legacy's overlay
 // canvas, and what it can be held by (cases N01–N07, 2026-12-01).
@@ -11,7 +12,7 @@ export async function cropSmoke(target, output) {
   const probe = createOutlinesProbe(target, output), { evaluate, flush, state, check, near, metrics, move, down, up, click, drag, key, press, alphas, ink, row, strengths, load, shot, seen, touch, tap, fingers, results } = probe
   const equal = (...values) => { results.states++; return probe.equal(...values) }
   const shape = async () => (await state()).selectedShapes[0], overlay = async () => (await state()).overlays.find(item => item.kind === 'crop') || null
-  const cursor = () => evaluate("getComputedStyle(document.querySelector('#canvas')).cursor")
+  const cursor = async () => cursorName(await evaluate("getComputedStyle(document.querySelector('#canvas')).cursor"))
   const until = async (done, message) => { for (const end = Date.now() + 3000; !await done(); await delay(20)) check(Date.now() < end, `${message}：${JSON.stringify(await state()).slice(0, 400)}`) }
   const saved = () => until(async () => !(await state()).submitting, '没有保存完')
   const open = async (k, x, y) => { if ((await state()).croppingId) await press('Enter'); await probe.reset(); await probe.camera(-1000 * k, 0, 1); await click(x, y); equal((await state()).selectedIds, [`shape:${k}`], `选中 ${k}`); await press('Enter'); await until(async () => (await state()).croppingId, `没有进入裁剪 ${k}`); await move(...BOARD) }
@@ -43,8 +44,8 @@ export async function cropSmoke(target, output) {
 
     // Under the mouse, pressed, dragged, let go.
     await load('crops'); await open(0, 400, 280)
-    for (const [x, y, name] of [[300, 200, 'nwse-resize'], [294, 194, 'nwse-resize'], [500, 200, 'nesw-resize'], [400, 196, 'ns-resize'], [300, 280, 'ew-resize'], [290, 190, 'crosshair'], [510, 370, 'crosshair']]) { await move(x, y); equal(await cursor(), name, `光标 ${x},${y}`) }
-    const rest = []; for (const point of [[400, 280], [700, 600]]) { await move(...point); rest.push(await cursor()) } check(!rest.some(name => /resize|move|crosshair/.test(name)), `里面和外面的光标：${rest}`)
+    for (const [x, y, name] of [[300, 200, 'resize 45'], [294, 194, 'resize 45'], [500, 200, 'resize 135'], [400, 196, 'resize 90'], [300, 280, 'resize 0'], [290, 190, 'rotate 0'], [510, 370, 'rotate 180']]) { await move(x, y); equal(await cursor(), name, `光标 ${x},${y}`) }
+    const rest = []; for (const point of [[400, 280], [700, 600]]) { await move(...point); rest.push(await cursor()) } check(!rest.some(name => /resize|move|rotate|cross/.test(name)), `里面和外面的光标：${rest}`)
     const ghost = async () => { const [red, , blue] = seen(await shot('crop-step'), 260, 280); return Math.abs(red - blue) > 8 }
     for (const [name, at, to, mode, left] of [['角', [300, 200], [320, 212], 'crop-resizing', [320, 212, 180, 148]], ['边', [400, 200], [400, 212], 'crop-resizing', [300, 212, 200, 148]], ['右边', [500, 280], [470, 280], 'crop-resizing', [300, 200, 170, 160]], ['图', [400, 280], [420, 290], 'crop-moving', [300, 200, 200, 160]]]) {
       await load('crops'); await open(0, 400, 280); await move(...at); await down(...at); await inks(full(200, 160), `按住${name}`); await drag([[at[0] + 3, at[1] + 1], to]); equal((await state()).mode, mode, name); near([await ink()], [0], `拖${name}`, 0); check(await ghost(), `拖${name}时原图还在`); if (mode === 'crop-moving') equal(await cursor(), 'move', '拖图的光标')

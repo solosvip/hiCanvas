@@ -1,5 +1,6 @@
 import { HEADING_SCALE } from './text-runs.js'
 import { listIndent } from './text.js'
+import { canvasCursorStyle } from './cursors.js'
 
 const editor = '[data-canvas-text-editor]'
 const headings = [1, 2, 3, 4, 5, 6]
@@ -34,7 +35,7 @@ ${editor}::selection, ${editor} *::selection { color: var(--color-text-selection
 ${editor} .tiptap { outline: none; min-width: inherit; }
 ${editor}[data-fit] { display: flex; pointer-events: none; }
 ${editor}[data-fit] .tiptap, ${editor} [data-text-room] { pointer-events: auto; }
-${editor} [data-text-room] { position: absolute; z-index: -1; cursor: default; user-select: none; }
+${editor} [data-text-room] { position: absolute; z-index: -1; cursor: ${canvasCursorStyle({ kind: 'default' })}; user-select: none; }
 ${within('p', ...headings.map(level => `h${level}`), 'ul', 'ol')} {
   margin: var(--spacing-none);
   padding: var(--spacing-none);

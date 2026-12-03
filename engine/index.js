@@ -5,6 +5,7 @@ export { recordCanvasTransaction, undoCanvasTransaction, redoCanvasTransaction }
 export { pageFor, getMediaTarget } from './media-target.js'
 export { createEditorSession } from './runtime/index.js'
 export { createCanvasInteraction, canvasToolRegistry } from './interaction/index.js'
+export { canvasCursor } from './interaction/canvas-cursor.js'
 export { getShapeScalingCapabilities } from './shape-scaling.js'
 export { canvasActions, planCanvasAction } from './actions/index.js'
 export { maxVideoBytes } from './media-limits.js'

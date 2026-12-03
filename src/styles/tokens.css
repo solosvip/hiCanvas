@@ -27,6 +27,9 @@
   --color-card-copy-dark: #ffffff05;
   --color-card-shadow-near: #00000029;
   --color-card-shadow-far: #0000001f;
+  --color-cursor-ink: #000000;
+  --color-cursor-rim: #ffffff;
+  --color-cursor-shadow: #00000073;
   --color-overlay-selection: #3182ed;
   --color-overlay-handle-fill: #f9fafb;
   --color-overlay-handle-fill-dark: #101011;
@@ -155,6 +158,9 @@
   --spacing-text-toolbar-overlap: 4px;
   --spacing-text-toolbar-icon: 16px;
   --spacing-text-toolbar-icon-stroke: 1.5px;
+  --spacing-cursor-rim: 1.5px;
+  --spacing-cursor-shadow-blur: 1px;
+  --spacing-cursor-shadow-offset: 1px;
   --spacing-text-toolbar-link-input: 148px;
   --spacing-text-toolbar-rim: 1px;
   --spacing-text-toolbar-shadow-near-y: 1px;

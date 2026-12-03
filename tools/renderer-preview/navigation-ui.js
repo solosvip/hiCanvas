@@ -1,3 +1,6 @@
+import { canvasCursor } from '../../engine/index.js'
+import { canvasCursorStyle } from '../../renderer/index.js'
+
 // A preview shell for the common interaction API; it owns no camera rules.
 export function attachNavigationUi(host, interaction, onError, navigate) {
   const doc = host.ownerDocument, toolbar = doc.createElement('nav')
@@ -35,8 +38,10 @@ export function attachNavigationUi(host, interaction, onError, navigate) {
       buttons.get('return-content').dataset.visible = String(state.contentOffscreen)
       buttons.get('return-content').disabled = !state.contentOffscreen
       buttons.get('return-content').setAttribute('aria-hidden', String(!state.contentOffscreen))
-      host.style.cursor = state.toolId === 'select' && !state.temporaryTool && state.mode !== 'panning' ? state.handleCursor || '' : ''
-      host.dataset.cursor = state.mode === 'panning' ? 'grabbing' : state.temporaryTool === 'zoom' ? 'zoom-in' : state.toolId === 'hand' || state.temporaryTool === 'hand' ? 'grab' : ['draw', 'highlight'].includes(state.toolId) ? 'crosshair' : 'default'
+      // What the interaction says, drawn by the renderer (#302).
+      const cursor = canvasCursor(state)
+      host.dataset.cursor = cursor.kind
+      host.style.cursor = canvasCursorStyle(cursor)
     },
     dispose() { for (const stop of listeners) stop(); toolbar.remove() },
   }
