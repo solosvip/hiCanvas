@@ -9,11 +9,12 @@ import {checkContentIsolation} from './check-content-isolation.mjs'
 import { checkIconLibrary } from './check-icon-library.mjs'
 import { countLines, isSourcePath, lineProblem, widthProblems } from './file-lines.mjs'
 import { addedLines } from './git-diff.mjs'
+import { checkCommits } from './commit-lines.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const staged = process.argv.includes('--staged')
 const errors = []
-let baseline
+let baseline, changed
 
 function git(args) {
   return execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 256 * 1024 * 1024 })
@@ -57,8 +58,16 @@ function resolveBaseline() {
   }
 }
 
+// Only files changed since the baseline answer to the line rules, so a file the user once let
+// past them (「行数例外」, tools/commit-lines.mjs) is not reported again until it is changed again.
+function changedSince() {
+  const listed = git(['-c', 'core.quotePath=false', 'diff', '--name-only', '-z', '--no-renames', ...(staged ? ['--cached'] : []), baseline])
+  const untracked = staged ? '' : git(['ls-files', '--others', '--exclude-standard', '-z'])
+  return new Set(`${listed}\0${untracked}`.split('\0').filter(Boolean))
+}
+
 function checkSource(path, content) {
-  if (!isSourcePath(path)) return
+  if (!isSourcePath(path) || (changed && !changed.has(path))) return
   let previous
   try {
     if (baseline) previous = countLines(git(['show', `${baseline}:${path}`]))
@@ -252,6 +261,9 @@ function checkRules(files, contents) {
 
 try {
   baseline = resolveBaseline()
+  // In the cloud (a --base given) the line rules are checked commit by commit instead.
+  const perCommit = Boolean(baseline) && !staged && process.argv.includes('--base')
+  if (baseline && !perCommit) changed = changedSince()
   const files = listFiles()
   const contents = new Map()
   for (const path of files) {
@@ -260,7 +272,7 @@ try {
     if (/\.(?:[cm]?js|jsx|tsx?|py|sh|swift|rs|css|html|md|json|ya?ml)$/.test(path)) {
       const content = read(path)
       contents.set(path, content)
-      checkSource(path, content)
+      if (!perCommit) checkSource(path, content)
       checkLicenseWatermark(path, content)
       checkTestSandbox(path, content)
       checkCommandWrites(path, content)
@@ -268,7 +280,10 @@ try {
     }
   }
   checkRules(files, contents)
-  if (baseline) checkWidths()
+  if (baseline && !perCommit) checkWidths()
+  const excepted = perCommit ? checkCommits(root, baseline) : { errors: [], excepted: [] }
+  errors.push(...excepted.errors)
+  for (const commit of excepted.excepted) process.stdout.write(`行数例外放行（用户已同意）：${commit}\n`)
   if (contents.has('package.json')) errors.push(...checkIconLibrary(JSON.parse(contents.get('package.json'))))
   if (files.includes('tools/check-restricted-imports.mjs')) {
     try {

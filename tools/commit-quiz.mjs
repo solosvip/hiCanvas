@@ -15,7 +15,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, realp
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { countLines, isSourcePath, lineProblem, widthProblems } from './file-lines.mjs'
-import { addedLines } from './git-diff.mjs'
+import { addedLines, parseNameStatus } from './git-diff.mjs'
 import { analyzeCommand } from './shell-git.mjs'
 
 const HOOK = '提交前拷问'
@@ -88,16 +88,6 @@ export function quiz(command, cwd, project, now = Date.now()) {
   mkdirSync(markers, { recursive: true })
   writeFileSync(marker, String(now))
   return stop('拷问', `暂存 ${changes.length} 个文件（${fingerprint.slice(0, 8)}）`, questionsFor(top, changes))
-}
-
-// git diff --name-status -z: a status and a path, or for a rename or copy a status, the old path and the new.
-function parseNameStatus(text) {
-  const parts = text.split('\0').filter(Boolean), list = []
-  for (let i = 0; i < parts.length;) {
-    const status = parts[i++][0]
-    list.push(status === 'R' || status === 'C' ? { status, from: parts[i++], path: parts[i++] } : { status, path: parts[i++] })
-  }
-  return list
 }
 
 const isInterface = path => /\.(?:jsx|tsx|css)$/.test(path) || /^(?:renderer|src\/styles)\//.test(path)
