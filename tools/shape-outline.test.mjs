@@ -6,12 +6,11 @@ import { b64Vecs } from '@tldraw/tlschema'
 import { createCanvasSnapshot } from '../model/index.js'
 import { executeCanvasCommands } from '../engine/index.js'
 import { createConnectionContext } from '../renderer/connection-records.js'
-import { getConnectionGeometry } from '../renderer/connection-geometry.js'
 import { getGeoContour } from '../renderer/geo-contours.js'
 import { getHandDrawnContour } from '../renderer/hand-drawn.js'
 import { getStrokeGeometry } from '../renderer/stroke-geometry.js'
 import { canvasFontFaces } from '../renderer/fonts/manifest.js'
-import { prepareTextLayout } from '../renderer/geometry.js'
+import { getConnectionGeometry, prepareTextLayout } from '../renderer/geometry.js'
 import { getLabelOutline, getShapeOutline } from '../renderer/shape-outline.js'
 
 await prepareTextLayout(await Promise.all(canvasFontFaces.map(async face => ({ ...face, bytes: new Uint8Array(await readFile(face.url)) }))))

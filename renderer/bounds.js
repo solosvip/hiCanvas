@@ -2,10 +2,21 @@ import { strokeWidth } from './geo-metrics.js'
 import { noteLabelBox, noteLayout } from './note-layout.js'
 import { textLayout } from './text.js'
 import { getGeoContour, getGeoSize } from './geo-contours.js'
-import { getConnectionGeometry } from './connection-geometry.js'
+import { connectionGeometry } from './connection-geometry.js'
+import { connectionTarget } from './connection-binding.js'
 import { getStrokeGeometry, measureStroke, pointInStroke } from './stroke-geometry.js'
 import { geoLabelBox, pointOnGeoText } from './geo-label.js'
 import { measureBox, pathDistance, pointInPolygon } from './shape-hit.js'
+
+// An arrow is drawn to the object it is bound to, which this same table measures (it may
+// be a line, itself a connection), so the connection modules are handed the table here
+// rather than importing it back.
+const shapes = {
+  bounds: (shape, context) => getShapeBounds(shape, context),
+  contour: (shape, context) => getShapeContour(shape, context),
+}
+export const getConnectionGeometry = (shape, context) => connectionGeometry(shape, context, shapes)
+export const getConnectionTarget = (target, context) => connectionTarget(target, context, shapes)
 
 const stored = shape => ({ w: shape.props.w || 0, h: shape.props.h || 0 })
 // One registration per supported type. Text shares deterministic line geometry;

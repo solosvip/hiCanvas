@@ -10,6 +10,7 @@ import { checkIconLibrary } from './check-icon-library.mjs'
 import { countLines, isSourcePath, lineProblem, widthProblems } from './file-lines.mjs'
 import { addedLines } from './git-diff.mjs'
 import { checkCommits } from './commit-lines.mjs'
+import { checkImportCycles } from './check-import-cycles.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const staged = process.argv.includes('--staged')
@@ -280,6 +281,7 @@ try {
     }
   }
   checkRules(files, contents)
+  errors.push(...checkImportCycles(contents))
   if (baseline && !perCommit) checkWidths()
   const excepted = perCommit ? checkCommits(root, baseline) : { errors: [], excepted: [] }
   errors.push(...excepted.errors)
