@@ -1,4 +1,4 @@
-import { getIndicesAbove } from '@tldraw/utils'
+import { getIndicesBetween } from '@tldraw/utils'
 import { CanvasEditError } from '../errors.js'
 import { collectCopyTree, copyAncestors } from '../clipboard/tree.js'
 
@@ -10,13 +10,15 @@ export function duplicateShapes(store, { ids, offset = { x: DEFAULT_DUPLICATE_OF
   const idMap = Object.fromEntries([...originals, ...bindings].map(record => [record.id, `${record.typeName}:${globalThis.crypto.randomUUID()}`]))
   const rootPositions = new Map()
   for (const parentId of new Set(roots.map(record => record.parentId))) {
-    const siblings = children.get(parentId) || []
-    const group = roots.filter(record => record.parentId === parentId)
-    const indices = getIndicesAbove(siblings.map(record => record.index).sort().at(-1), group.length)
-    for (const [i, record] of group.entries()) {
+    const places = (children.get(parentId) || []).map(record => record.index).sort()
+    for (const record of roots.filter(record => record.parentId === parentId)) {
+      // Each copy just above its own original, in the same layer, as the legacy editor puts
+      // them with Cmd+D and Option (#309; isolated legacy 2026-12-03, D01-D21). A copied
+      // arrow is put again after, as any arrow bound anew (arrow-layers.js).
+      const [index] = getIndicesBetween(record.index, places.find(place => place > record.index), 1)
       // 位移以画布坐标给出；只平移根副本，子孙沿用各自的局部坐标。
       const angle = copyAncestors(store, record).reduce((rotation, parent) => rotation + parent.rotation, 0)
-      rootPositions.set(record.id, { index: indices[i], x: record.x + Math.cos(angle) * offset.x + Math.sin(angle) * offset.y, y: record.y - Math.sin(angle) * offset.x + Math.cos(angle) * offset.y })
+      rootPositions.set(record.id, { index, x: record.x + Math.cos(angle) * offset.x + Math.sin(angle) * offset.y, y: record.y - Math.sin(angle) * offset.x + Math.cos(angle) * offset.y })
     }
   }
   for (const record of originals) {
