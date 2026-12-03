@@ -2,7 +2,7 @@ import './test-sandbox.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { cloudVerdict, localVerdict, mergePr, versionVerdict, worktreeOf } from './merge-pr.mjs'
+import { cloudVerdict, localVerdict, mainVerdict, mergePr, versionVerdict, worktreeOf } from './merge-pr.mjs'
 import { stopped } from './merge-guard.mjs'
 
 // A pull request goes into main only through tools/merge-pr.mjs, which checks what used to
@@ -37,11 +37,12 @@ test('合并闸门：版本号没升、没写版本条目、条目 main 上已�
 })
 
 // A fake gh and git that answer like the real ones and keep what they were asked.
-function repo({ rollup = [{ name: '规则', ...ok }], selection = { ids: [], lines: [] }, version = '0.0.173', head = 'c'.repeat(40) } = {}) {
+function repo({ rollup = [{ name: '规则', ...ok }], selection = { ids: [], lines: [] }, version = '0.0.173', head = 'c'.repeat(40), broken = [], closing = [] } = {}) {
   const calls = []
   const run = (program, args, { cwd }) => {
     const call = `${program} ${args.join(' ')}`; calls.push(`${cwd}: ${call}`)
-    if (call.startsWith('gh pr view 9 --json number')) return JSON.stringify({ number: 9, state: 'OPEN', baseRefName: 'main', headRefName: 'feat/a', headRefOid: 'c'.repeat(40), isCrossRepository: false, mergeable: 'MERGEABLE', headRepositoryOwner: { login: 'owner' }, statusCheckRollup: rollup })
+    if (call.startsWith('gh pr view 9 --json number')) return JSON.stringify({ number: 9, state: 'OPEN', baseRefName: 'main', headRefName: 'feat/a', headRefOid: 'c'.repeat(40), isCrossRepository: false, mergeable: 'MERGEABLE', headRepositoryOwner: { login: 'owner' }, statusCheckRollup: rollup, closingIssuesReferences: closing.map(number => ({ number })) })
+    if (call.startsWith('gh issue list --label main-broken')) return JSON.stringify(broken.map(number => ({ number })))
     if (call.startsWith('gh pr view 9 --json state')) return JSON.stringify({ state: 'MERGED', mergeCommit: { oid: 'd'.repeat(40) } })
     if (call === 'git worktree list --porcelain') return 'worktree /repo\nHEAD 1\nbranch refs/heads/main\n\nworktree /wt/a\nHEAD c\nbranch refs/heads/feat/a\n'
     if (call === 'git rev-parse HEAD') return `${head}\n`
@@ -67,7 +68,8 @@ test('合并闸门：都满足才合并，合并后打标签、跟上 main、删
     '/repo: git branch --show-current', '/repo: git status --porcelain --untracked-files=no', '/repo: git merge -q --ff-only origin/main',
     '/repo: git worktree remove --force /wt/a', '/repo: git branch -D feat/a', '/repo: git push -q origin --delete feat/a',
   ])
-  for (const [bad, message] of [[{ rollup: [] }, /云端检查还没开始/], [{ head: 'e'.repeat(40) }, /对不上/], [{ selection: { ids: ['text'], lines: [] } }, /还没在这份代码上跑过/], [{ version: '0.0.172' }, /不比 main/]]) {
+  assert.deepEqual(await repo({ broken: [50], closing: [50] }).merge(), { version: '0.0.173', commit: 'd'.repeat(40) }, '修 main 的那个 PR 照常合并')
+  for (const [bad, message] of [[{ broken: [50] }, /main 上的整轮检查没过（#50）/], [{ rollup: [] }, /云端检查还没开始/], [{ head: 'e'.repeat(40) }, /对不上/], [{ selection: { ids: ['text'], lines: [] } }, /还没在这份代码上跑过/], [{ version: '0.0.172' }, /不比 main/]]) {
     const pr = repo(bad)
     await assert.rejects(pr.merge(), message)
     assert.ok(!pr.calls.some(call => call.includes('gh pr merge')), '没合并')
@@ -84,3 +86,11 @@ test('合并闸门：会话钩子拦住手动合并、推 main、推版本标签
   const settings = JSON.parse(readFileSync(new URL('../.claude/settings.json', import.meta.url), 'utf8'))
   assert.ok(settings.hooks.PreToolUse.some(entry => entry.matcher === 'Bash' && entry.hooks.some(hook => hook.command.includes('tools/merge-guard.mjs'))), '钩子接在每条命令前')
 })
+
+test('合并闸门：main 上的整轮检查没过、工单开着时，只合并写了 Closes 那张工单的 PR (#329)', () => {
+  assert.equal(mainVerdict([], []), null)
+  assert.match(mainVerdict([{ number: 50 }], []), /没过（#50）.*Closes #50/)
+  assert.equal(mainVerdict([{ number: 50 }], [50]), null)
+  assert.match(mainVerdict([{ number: 50 }, { number: 51 }], [50]), /#51/)
+})
+

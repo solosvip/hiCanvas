@@ -1,8 +1,11 @@
 name: hiCanvas checks
 
-# The whole check, split over machines that run at once (#316, #328): rules and build on
-# one, the tests in three shares, the native checks on eighteen. Pushes to main run the
-# first two: the pull request already ran everything on the merged result.
+# The whole check, split over machines that run at once (#316, #328, #329): rules and build
+# on one, the tests in six shares, the native checks on eighteen. A pull request's native
+# checks run only what its change touches, by the records main's run left of what each
+# check ran (tools/native-select.mjs): a machine with nothing to run stops in seconds.
+# Main runs every one, recording, as the net for what that choice missed: when it fails an
+# issue opens and nothing else merges until it is mended (tools/main-alarm.mjs).
 # The installed dependencies are cached as they are, keyed on the lock file without its
 # version lines: every pull request bumps the version, and keyed on the whole file no pull
 # request found its cache (#318). Restoring them takes less than installing (#327); main
@@ -12,9 +15,18 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      mode:
+        description: 真机检查怎么跑：full 全跑；record 全跑并记下执行记录（只给这个分支用）；select 按这个分支的记录挑着跑
+        type: choice
+        options: [full, record, select]
+        default: full
 
 permissions:
   contents: read
+
+env:
+  NATIVE_MODE: ${{ github.event_name == 'push' && 'record' || github.event_name == 'pull_request' && 'select' || inputs.mode || 'full' }}
 
 concurrency:
   group: checks-${{ github.ref }}
@@ -40,38 +52,25 @@ jobs:
           key: modules-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.scratch/npm-cache-key.json') }}
       - if: steps.modules.outputs.cache-hit != 'true'
         run: npm ci --ignore-scripts --no-audit --no-fund
-      # Saved by main for the pull requests (and by a manual run for its branch), as installed
-      # and before Electron is added to it.
+      # Saved by main for the pull requests (and by a manual run for its branch), as installed:
+      # Electron is cached apart, by the native checks.
       - if: github.event_name != 'pull_request' && steps.modules.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
           path: node_modules
           key: ${{ steps.modules.outputs.cache-primary-key }}
-      # Pull requests can restore caches made on main but not each other's, and main
-      # runs no native checks: keep Electron there, downloading it only when missing.
-      - if: github.event_name == 'push'
-        id: electron
-        uses: actions/cache@v6
-        with:
-          lookup-only: true
-          path: |
-            node_modules/electron/dist
-            node_modules/electron/path.txt
-          key: electron-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('node_modules/electron/package.json') }}
-      - if: github.event_name == 'push' && steps.electron.outputs.cache-hit != 'true'
-        run: node node_modules/electron/install.js
       - run: npm run check:rules -- --base "$HICANVAS_CHECK_BASE"
         env:
           HICANVAS_CHECK_BASE: ${{ github.event.pull_request.base.sha || github.event.before || github.sha }}
 
   tests:
-    name: 单元测试 ${{ matrix.part }}/3
+    name: 单元测试 ${{ matrix.part }}/6
     runs-on: ubuntu-latest
     timeout-minutes: 5
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3]
+        part: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@v7
       - run: mkdir -p .scratch && jq 'del(.version, .packages[""].version)' package-lock.json > .scratch/npm-cache-key.json
@@ -85,19 +84,23 @@ jobs:
           key: modules-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.scratch/npm-cache-key.json') }}
       - if: steps.modules.outputs.cache-hit != 'true'
         run: npm ci --ignore-scripts --no-audit --no-fund
-      - run: node tools/run-test-shard.mjs ${{ matrix.part }}/3
+      - run: node tools/run-test-shard.mjs ${{ matrix.part }}/6
 
   native:
     name: 真机检查 ${{ matrix.part }}/18
-    if: github.event_name != 'push'
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
         part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
     steps:
+      # Choosing compares with the commit main's records were made on: the whole history.
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: ${{ env.NATIVE_MODE == 'select' && '0' || '1' }}
+      - if: env.NATIVE_MODE == 'select'
+        run: git fetch -q --no-tags origin main
       - run: mkdir -p .scratch && jq 'del(.version, .packages[""].version)' package-lock.json > .scratch/npm-cache-key.json
       - uses: actions/setup-node@v7
         with:
@@ -109,18 +112,42 @@ jobs:
           key: modules-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.scratch/npm-cache-key.json') }}
       - if: steps.modules.outputs.cache-hit != 'true'
         run: npm ci --ignore-scripts --no-audit --no-fund
-      - uses: actions/cache@v6
+      # Main's records, of the commit the pull request was based on or else the latest; none
+      # found, everything runs.
+      - if: env.NATIVE_MODE == 'select'
+        uses: actions/cache/restore@v6
+        with:
+          path: .scratch/cloud-records
+          key: native-records-${{ github.event.pull_request.base.sha || github.sha }}
+          restore-keys: native-records-
+      # Each machine keeps its share of every check whatever is chosen, so that one that
+      # found other records than the next can drop only its own.
+      - id: pick
+        run: |
+          node tools/run-native-checks.mjs --where cloud --shard ${{ matrix.part }}/18 ${{ env.NATIVE_MODE == 'select' && '--select .scratch/cloud-records' || '' }} --list | tee .scratch/pick.txt
+          echo "ids=$(tail -n 1 .scratch/pick.txt | tr ' ' ',')" >> "$GITHUB_OUTPUT"
+      - if: steps.pick.outputs.ids != ''
+        uses: actions/cache@v6
         id: electron
         with:
           path: |
             node_modules/electron/dist
             node_modules/electron/path.txt
           key: electron-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('node_modules/electron/package.json') }}
-      - if: steps.electron.outputs.cache-hit != 'true'
+      - if: steps.pick.outputs.ids != '' && steps.electron.outputs.cache-hit != 'true'
         run: node node_modules/electron/install.js
       # Chromium's sandbox stays on: the checks verify sandboxed pages.
-      - run: sudo chown root:root node_modules/electron/dist/chrome-sandbox && sudo chmod 4755 node_modules/electron/dist/chrome-sandbox
-      - run: xvfb-run -a --server-args="-screen 0 1920x1080x24" node tools/run-native-checks.mjs --where cloud --shard ${{ matrix.part }}/18
+      - if: steps.pick.outputs.ids != ''
+        run: sudo chown root:root node_modules/electron/dist/chrome-sandbox && sudo chmod 4755 node_modules/electron/dist/chrome-sandbox
+      - if: steps.pick.outputs.ids != ''
+        run: xvfb-run -a --server-args="-screen 0 1920x1080x24" node tools/run-native-checks.mjs --only ${{ steps.pick.outputs.ids }} --shard ${{ matrix.part }}/18 ${{ env.NATIVE_MODE == 'record' && '--record .scratch/cloud-records' || '' }}
+      - if: env.NATIVE_MODE == 'record'
+        uses: actions/upload-artifact@v7
+        with:
+          name: native-records-${{ matrix.part }}
+          path: .scratch/cloud-records
+          retention-days: 1
+          if-no-files-found: error
       - if: failure()
         uses: actions/upload-artifact@v7
         with:
@@ -128,3 +155,51 @@ jobs:
           path: .scratch
           include-hidden-files: true
           retention-days: 5
+
+  # Main's records put together, kept in the cache for the pull requests, and how often each
+  # check retried a screenshot over main's last runs (tools/cloud-records.mjs).
+  records:
+    name: 执行记录
+    needs: native
+    if: github.event_name == 'push' || inputs.mode == 'record'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - uses: actions/cache/restore@v6
+        with:
+          path: .scratch/cloud-records
+          key: native-records-${{ github.sha }}
+          restore-keys: native-records-
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: native-records-*
+          path: .scratch/cloud-records
+          merge-multiple: true
+      - id: settle
+        run: node tools/cloud-records.mjs settle .scratch/cloud-records
+      - if: always() && steps.settle.outcome != 'skipped'
+        uses: actions/cache/save@v6
+        with:
+          path: .scratch/cloud-records
+          key: native-records-${{ github.sha }}
+
+  # Main's run failing opens an issue that stops other merges; passing again closes it.
+  alarm:
+    name: main 兜底
+    needs: [rules, tests, native, records]
+    if: always() && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+      - run: node tools/main-alarm.mjs "$NEEDS"
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+          GH_TOKEN: ${{ github.token }}
