@@ -20,6 +20,14 @@ async function until(read, done, what, ms = 30000) {
   }
 }
 const api = async path => (await fetch(`${manifest.base}${path}?conversation=${manifest.board}`, { headers: { 'x-hicanvas-client': '1' } })).json()
+// What is saved beside the board (#396), without the time it was saved.
+const beside = async kind => {
+  const { updatedAt, ...value } = (await api(`/api/${kind}`))[kind === 'selection' ? 'selection' : 'viewState'] || {}
+  return updatedAt ? value : null
+}
+const selected = value => value?.selectedShapes?.map(shape => shape.id).join() ?? null
+// Writes to the board itself, leaving out what is saved beside it.
+const toBoard = list => list.filter(write => !/ \/api\/(selection|view-state)$/.test(write))
 // Where the local service keeps a shape now, as the check's board was drawn.
 async function saved(id) {
   const shape = (await api('/api/canvas')).snapshot.store[id]
@@ -57,18 +65,21 @@ app.whenReady().then(async () => {
     const canvases = await count('.hicanvas-new-editor-canvas')
     const focused = await run(`document.activeElement?.className ?? ''`)
     report.newEditor = { shapes, canvases, focused, oldEditor: await count('.tl-container') }
-    report.openWrites = writes.splice(0)
+    // Opening saves beside the board at once what is selected (nothing), and soon the view.
+    report.newEditor.openedSelection = selected(await until(() => beside('selection'), Boolean, '打开时存下选中'))
+    report.newEditor.openedCamera = (await until(() => beside('view-state'), Boolean, '打开时存下视角')).camera
+    report.openWrites = toBoard(writes.splice(0))
     writeFileSync(join(manifest.output, 'new-editor.png'), (await page.capturePage()).toPNG())
     // The first rectangle's left edge (it is hollow: inside, a press starts a selection box).
     press([101, 140], [[131, 160], [191, 200], [251, 240]])
     report.newEditor.dragged = await until(() => saved('shape:a'), at => at[0] !== 100, '拖动存进本机服务')
-    report.newEditor.dragWrites = writes.splice(0)
+    report.newEditor.dragWrites = toBoard(writes.splice(0))
     writeFileSync(join(manifest.output, 'new-editor-dragged.png'), (await page.capturePage()).toPNG())
     page.sendInputEvent({ type: 'keyDown', keyCode: 'z', modifiers: ['meta'] })
     page.sendInputEvent({ type: 'keyUp', keyCode: 'z', modifiers: ['meta'] })
     report.newEditor.undone = await until(() => saved('shape:a'), at => at[0] === 100, '撤销存进本机服务')
-    report.newEditor.undoWrites = writes.splice(0)
-    // Selecting and moving the view are not the board's: nothing is written for them. The
+    report.newEditor.undoWrites = toBoard(writes.splice(0))
+    // Selecting and moving the view are not the board's: they are saved beside it. The
     // selection is drawn on a canvas: its handles change the pixels around the rectangle.
     const second = '[data-shape-id="shape:b"]', around = { x: 380, y: 100, width: 140, height: 120 }
     page.sendInputEvent({ type: 'mouseMove', x: 401, y: 160 })
@@ -79,13 +90,30 @@ app.whenReady().then(async () => {
     const target = await place(second)
     page.sendInputEvent({ type: 'mouseWheel', x: 600, y: 400, deltaX: 0, deltaY: -120, canScroll: true })
     await until(() => place(second), at => at[0] !== target[0] || at[1] !== target[1], '滚轮移动画面')
-    await wait(500)
-    report.newEditor.viewWrites = writes.splice(0)
+    const selection = await until(() => beside('selection'), value => selected(value) === 'shape:b', '存下选中')
+    const { camera } = await until(() => beside('view-state'), value => value?.camera.y !== 0, '存下视角')
+    await wait(600)
+    const sideWrites = writes.splice(0)
+    report.newEditor.viewWrites = toBoard(sideWrites)
+    report.newEditor.beside = { camera, saved: ['PUT /api/selection', 'PUT /api/view-state'].filter(write => sideWrites.includes(write)) }
+    // Opened again, the board comes back as it was left.
+    const left = await place(second)
+    await open('new')
+    report.newEditor.reopened = await until(() => place(second), at => at?.[0] === left[0] && at?.[1] === left[1], '再打开回到上次的视角')
+    writes.splice(0)
     await open('old')
     report.oldEditor = { shapes: await until(() => count('.tl-shape'), n => n === 3, '旧编辑器画出三个形状') }
     report.oldEditor.newEditor = await count('.hicanvas-new-editor')
-    // Where the old editor opens a board that has no saved view: it saves that view at once.
-    report.oldEditor.camera = (await until(() => api('/api/view-state'), value => value.viewState, '旧编辑器存下视角')).viewState.camera
+    // The old editor opens at the view the new one left and saves it as it is (its first save,
+    // at 100 ms, can still be its own start view); selecting the same rectangle there saves the
+    // same description the new editor saved.
+    const same = value => value?.camera.x === camera.x && value?.camera.y === camera.y && value?.camera.z === camera.z
+    await until(() => writes.includes('PUT /api/view-state'), Boolean, '旧编辑器存下视角')
+    report.oldEditor.camera = (await until(() => beside('view-state'), same, '旧编辑器存下新编辑器留下的视角', 3000)).camera
+    const at = ([x, y]) => [Math.round((x + camera.x) * camera.z), Math.round((y + camera.y) * camera.z)]
+    press(at([401, 160]))
+    report.oldEditor.selection = await until(() => beside('selection'), value => selected(value) === 'shape:b', '旧编辑器存下选中')
+    report.newEditor.selection = selection
   } catch (error) { report.error = String(error?.stack || error) }
   writeFileSync(join(manifest.output, 'report.json'), JSON.stringify(report, null, 2))
   app.exit(report.error ? 1 : 0)

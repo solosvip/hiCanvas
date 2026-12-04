@@ -52,11 +52,18 @@ try {
   assert.deepEqual(report.errors, [])
   // Opening the page binds the board (twice: development mounts twice); nothing else is written.
   assert.ok(report.openWrites.length && report.openWrites.every(write => write === 'POST /api/conversations/open'), report.openWrites.join())
-  assert.deepEqual(report.newEditor, {
-    shapes: 3, canvases: 1, focused: 'hicanvas-new-editor-canvas', oldEditor: 0, dragged: [250, 200], undone: [100, 100],
-    dragWrites: ['POST /api/canvas/operations'], undoWrites: ['POST /api/canvas/undo'], viewWrites: [],
+  const { selection, beside, reopened, ...newEditor } = report.newEditor
+  assert.deepEqual(newEditor, {
+    shapes: 3, canvases: 1, focused: 'hicanvas-new-editor-canvas', oldEditor: 0, openedSelection: '', openedCamera: { x: 0, y: 0, z: 1 },
+    dragged: [250, 200], undone: [100, 100], dragWrites: ['POST /api/canvas/operations'], undoWrites: ['POST /api/canvas/undo'], viewWrites: [],
   })
-  assert.deepEqual(report.oldEditor, { shapes: 3, newEditor: 0, camera: { x: 0, y: 0, z: 1 } })
+  assert.deepEqual(beside.saved, ['PUT /api/selection', 'PUT /api/view-state'])
+  assert.ok(beside.camera.y !== 0 && beside.camera.z === 1, JSON.stringify(beside.camera))
+  assert.ok(reopened, '再打开回到上次的视角')
+  const { selection: oldSelection, camera, ...oldEditor } = report.oldEditor
+  assert.deepEqual(oldEditor, { shapes: 3, newEditor: 0 })
+  assert.deepEqual(camera, beside.camera, '旧编辑器打开在新编辑器留下的视角')
+  assert.deepEqual(selection, oldSelection, '选中同一个矩形，新旧存下的描述一样')
   // Built as `npm run build` does, in a process of its own: the development server above has
   // already put this one in development mode, and a build here would keep the switch.
   const dist = join(output, 'dist'), assets = join(dist, 'app-assets'), { NODE_ENV, ...env } = process.env
