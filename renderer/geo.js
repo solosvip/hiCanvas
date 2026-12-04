@@ -1,10 +1,11 @@
 import { createElement as h, useId } from 'react'
 import { getShapeBounds, getShapeContour } from './bounds.js'
 import { dashLayout, strokeWidth, PATTERN_METRICS } from './geo-metrics.js'
+import { getGeoDashes } from './geo-contours.js'
 import { getHandDrawnContour } from './hand-drawn.js'
 import { colorPaint } from './palette.js'
 
-const pathOf = (points, close = false) => points.map((p, i) => `${i ? 'L' : 'M'}${p.x},${p.y}`).join(' ') + (close ? ' Z' : '')
+const pathOf = points => points.map((p, i) => `${i ? 'L' : 'M'}${p.x},${p.y}`).join(' ')
 
 function Pattern({ id, props, paint }) {
   const scale = props.scale || 1, cell = PATTERN_METRICS.cell * scale
@@ -20,15 +21,11 @@ function Pattern({ id, props, paint }) {
     h('path', { d, stroke: paint.pattern, strokeWidth: PATTERN_METRICS.lineWidth * scale, strokeLinecap: 'round', fill: 'none' })))
 }
 
-const pathLength = (points, closed) => points.reduce((sum, point, i) => {
-  const next = points[(i + 1) % points.length]
-  return !closed && i === points.length - 1 ? sum : sum + Math.hypot(next.x - point.x, next.y - point.y)
-}, 0)
-
-function DashedStroke({ points, d, closed, props, stroke }) {
-  const layout = dashLayout(props, pathLength(points, closed), closed)
-  return h('path', { 'data-geo-stroke': '', d: d || pathOf(points, closed), fill: 'none', ...stroke,
-    strokeDasharray: layout.array.join(' '), strokeDashoffset: layout.offset })
+// Each piece of a dashed shape is its own path with its own dashes (#379).
+function DashedStroke({ piece, props, stroke }) {
+  const layout = dashLayout(props, piece.length, piece.ends)
+  return h('path', { 'data-geo-stroke': '', d: piece.d, fill: 'none', ...stroke,
+    strokeDasharray: layout?.array.join(' '), strokeDashoffset: layout?.offset })
 }
 
 export function Geometry({ shape, theme }) {
@@ -39,17 +36,13 @@ export function Geometry({ shape, theme }) {
   const stroke = { stroke: paint.stroke, strokeWidth: strokeWidth(props), strokeLinecap: 'round', strokeLinejoin: 'round' }
   const hand = getHandDrawnContour(shape)
   const dashed = ['dashed', 'dotted'].includes(props.dash)
-  const edges = !dashed ? [] : contour.continuous ? [contour.outline] : contour.outline.map((point, i) => [point, contour.outline[(i + 1) % contour.outline.length]])
   // Bound compositing work while leaving room for displaced ink and round caps.
   const clipMargin = Math.max(stroke.strokeWidth * 4, ...(hand?.outline.map(point => point.width * 2) || []))
   return h('svg', { width: bounds.w, height: bounds.h, overflow: 'visible', style: { clipPath: `inset(-${clipMargin}px)` } },
     patterned ? h(Pattern, { id, props, paint }) : null,
     h('path', { 'data-geo-outline': '', d: hand?.fillPath || contour.path, fill, ...stroke, stroke: hand || dashed ? 'none' : stroke.stroke }),
     hand ? h('path', { 'data-geo-hand-ink': '', d: hand.strokePath, fill: paint.stroke, fillRule: 'nonzero' }) : null,
-    dashed ? edges.map((points, i) => h(DashedStroke, {
-      key: `edge-${i}`, points, d: contour.continuous && contour.path, closed: !!contour.continuous, props, stroke
-    })) : null,
-    hand ? hand.decorationPaths.map((d, i) => h('path', { key: i, 'data-geo-decoration': '', d, fill: paint.stroke, fillRule: 'nonzero' })) : contour.decorations.map((line, i) => dashed
-      ? h(DashedStroke, { key: i, points: line, closed: false, props, stroke })
-      : h('path', { key: i, 'data-geo-decoration': '', d: pathOf(line), fill: 'none', ...stroke })))
+    dashed ? getGeoDashes(props).map((piece, i) => h(DashedStroke, { key: i, piece, props, stroke })) : null,
+    hand ? hand.decorationPaths.map((d, i) => h('path', { key: i, 'data-geo-decoration': '', d, fill: paint.stroke, fillRule: 'nonzero' }))
+      : dashed ? null : contour.decorations.map((line, i) => h('path', { key: i, 'data-geo-decoration': '', d: pathOf(line), fill: 'none', ...stroke })))
 }

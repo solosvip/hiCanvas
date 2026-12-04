@@ -1,5 +1,6 @@
-import { CURVE_METRICS } from './geo-metrics.js'
+import { CURVE_METRICS, DASH_ENDS } from './geo-metrics.js'
 import { flattenCubic, pathPoint } from './connection-path.js'
+import { dashPiece, dashPieces, edges } from './dash-pieces.js'
 
 const point = (x, y) => ({ x, y })
 const polygon = coordinates => coordinates.map(([x, y]) => point(x, y))
@@ -58,12 +59,14 @@ const KAPPA = 4 * (Math.SQRT2 - 1) / 3 // A quarter turn as one cubic: 27.6142 o
 // It is drawn as the exact curves (`path`); `points` follow them to within the tolerance, for
 // hits, snaps and bindings.
 // As in the legacy drawing, Z closes a straight last side and a curve simply ends at the start.
+// `segments` keeps every piece, a straight side of no length too, for the dashes (#379).
 function run(w, h, start, pieces) {
   const limit = Math.max(CURVE_METRICS.minimumTolerance, Math.max(w, h) * CURVE_METRICS.relativeTolerance)
-  const points = [], words = [`M${pathPoint(point(...start))}`]
+  const points = [], words = [`M${pathPoint(point(...start))}`], segments = []
   let from = point(...start), closing = ''
   for (const piece of pieces) {
     const at = piece.map(([x, y]) => point(x, y)), end = at[at.length - 1]
+    segments.push([from, ...at])
     if (at.length === 3) {
       const chords = [from]
       flattenCubic(from, at[0], at[1], end, chords, limit)
@@ -76,7 +79,7 @@ function run(w, h, start, pieces) {
     }
     from = end
   }
-  return { points, path: words.join(' ') + closing }
+  return { points, path: words.join(' ') + closing, segments }
 }
 
 // The ellipse: four quarter turns from the middle of the left side, over the top.
@@ -111,12 +114,19 @@ const HEART = [
 const heart = (w, h) => run(w, h, [w / 2, h], HEART.map(piece => piece.map(([x, y]) => [x * w, y * h])))
 
 // The cross runs corner to corner; the tick sits in the square on the shorter side, centred.
+// Dashed, the cross is four arms from the corners to the middle, each starting clear of its
+// corner; the tick is one open line of two segments (legacy, #379).
 const TICK = [[0.295, 0.5164], [0.459, 0.7624], [0.7624, 0.2704]]
 const cross = (w, h) => [[point(0, 0), point(w, h)], [point(w, 0), point(0, h)]]
 function tick(w, h) {
   const side = Math.min(w, h), x = (w - side) / 2, y = (h - side) / 2
   return [TICK.map(([u, v]) => point(x + u * side, y + v * side))]
 }
+const arms = lines => lines.flatMap(([a, b]) => {
+  const middle = point((a.x + b.x) / 2, (a.y + b.y) / 2)
+  return [a, b].map(corner => dashPiece([[corner, middle]], [DASH_ENDS.clear, DASH_ENDS.joined]))
+})
+const chains = lines => lines.flatMap(points => dashPieces(edges(points).map(segment => [segment]), false))
 
 // The cloud differs from the legacy one on purpose: there its bumps are random, seeded by the
 // shape's id, and how is not readable from outside. This is an independent silhouette, the
@@ -136,10 +146,11 @@ function cloud() {
 }
 
 const normalized = factory => (w, h) => fit(factory(), w, h)
-// Adding a geometric kind is one registration; callers never switch on kind.
+// Adding a geometric kind is one registration; callers never switch on kind. A curved outline
+// is dashed in runs of so many of its pieces (`dashRuns`), the cloud whole; any other side by side.
 const contours = Object.freeze({
   rectangle: { outline: normalized(rectangle) },
-  ellipse: { outline: ellipse, ellipse: true, continuous: true },
+  ellipse: { outline: ellipse, ellipse: true, continuous: true, dashRuns: [2, 2] },
   triangle: { outline: normalized(() => polygon([[0.5, 0], [1, 1], [0, 1]])) },
   diamond: { outline: normalized(() => polygon([[0.5, 0], [1, 0.5], [0.5, 1], [0, 0.5]])) },
   pentagon: { outline: normalized(() => regular(5)) },
@@ -148,16 +159,16 @@ const contours = Object.freeze({
   star: { outline: star },
   rhombus: { outline: rhombus },
   'rhombus-2': { outline: rhombusLeft },
-  oval: { outline: oval, continuous: true },
+  oval: { outline: oval, continuous: true, dashRuns: [2, 1, 2, 1] },
   trapezoid: { outline: trapezoid },
   'arrow-right': { outline: arrow('right') },
   'arrow-left': { outline: arrow('left') },
   'arrow-up': { outline: arrow('up') },
   'arrow-down': { outline: arrow('down') },
-  'x-box': { outline: normalized(rectangle), marks: cross },
-  'check-box': { outline: normalized(rectangle), marks: tick },
-  cloud: { outline: normalized(cloud), continuous: true },
-  heart: { outline: heart, continuous: true }
+  'x-box': { outline: normalized(rectangle), marks: cross, markDashes: arms },
+  'check-box': { outline: normalized(rectangle), marks: tick, markDashes: chains },
+  cloud: { outline: normalized(cloud), continuous: true, dashRuns: 'whole' },
+  heart: { outline: heart, continuous: true, dashRuns: [1, 1, 1, 1] }
 })
 const cache = new WeakMap()
 export function getGeoSize(props) {
@@ -183,5 +194,24 @@ export function getGeoContour(props) {
     ellipse: registration.ellipse ? Object.freeze({ rx: w / 2, ry: h / 2 }) : null
   })
   cache.set(props, { signature, value })
+  return value
+}
+
+// The pieces a dashed or dotted shape is drawn in, outline and marks (#379).
+const dashCache = new WeakMap()
+export function getGeoDashes(props) {
+  const contour = getGeoContour(props)
+  if (!contour) return null
+  if (dashCache.has(contour)) return dashCache.get(contour)
+  const { w, h } = getGeoSize(props), registration = contours[props.geo], drawn = registration.outline(w, h)
+  const segments = drawn.segments || edges(contour.outline, true)
+  let runs = segments.map(segment => [segment])
+  if (registration.dashRuns === 'whole') runs = [segments]
+  else if (registration.dashRuns) {
+    let next = 0
+    runs = registration.dashRuns.map(count => segments.slice(next, next += count))
+  }
+  const value = Object.freeze([...dashPieces(runs, true), ...(registration.markDashes?.(contour.decorations) || [])])
+  dashCache.set(contour, value)
   return value
 }

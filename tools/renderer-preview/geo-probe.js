@@ -54,7 +54,8 @@ export async function runGeoProbe() {
     const dashed = await update({ dash: 'dashed', size: 'm' })
     check(dashed.querySelectorAll('[data-geo-stroke]').length === 4, '多边形虚线未按边铺设')
     const dash = dashed.querySelector('[data-geo-stroke]').getAttribute('stroke-dasharray').split(' ').map(Number)
-    check(Math.abs(dash[0] + dash[1] - 160 / 11) < 1e-9, '虚线未按边长对齐拐角')
+    // Legacy (#379): the 160 side reaches 3.5 past both corners, 167 long: 11 dashes and 10 gaps.
+    check(Math.abs(dash[0] - 167 / 22) < 1e-9 && Math.abs(dash[1] - 167 / 20) < 1e-9, '虚线没有按旧版每边单独排')
     const draw = await update({ dash: 'draw' })
     check(draw.querySelector('[data-geo-hand-ink]') && draw.querySelector('[data-geo-outline]').getAttribute('stroke') === 'none', 'draw 未接独立手绘笔触')
     const before = (await update({ color: 'blue', size: 's', dash: 'solid', scale: 1 })).querySelector('[data-geo-outline]')
@@ -62,7 +63,8 @@ export async function runGeoProbe() {
     const after = await update({ color: 'red', size: 'xl', dash: 'dotted', scale: 2 }, 0.4)
     const path = after.querySelector('[data-geo-stroke]')
     check(path.getAttribute('stroke') !== blue && Number(path.getAttribute('stroke-width')) > thin, '颜色或线宽没有随记录更新')
-    check(path.getAttribute('stroke-dasharray') === '0 53.333333333333336' && after.style.opacity === '0.4', '圆点间距或透明度没有更新')
+    // A 20 pen aims at dots of 0.2 every 40: 4 dots on the 160.2 run (#379).
+    check(path.getAttribute('stroke-dasharray') === '0.20024999999999998 53.133' && after.style.opacity === '0.4', '圆点间距或透明度没有更新')
     await update({}, 0)
     check(!host.querySelector(`[data-shape-id="${id}"]`), '透明度为零仍绘制形状')
     return { sharedContours: 20, fillModes: 6, growY: true, recordStyles: true, opacity: true }

@@ -77,14 +77,15 @@ export function linePath(props) {
   // 2026-11-25, running legacy synthetic 2/3/4-point lines: end controls
   // coincide with vertices; interior controls advance 5/24 of the neighbour span.
   const controls = points.map((p, i) => i && i < points.length - 1 ? mul(sub(points[i + 1], points[i - 1]), 5 / 24) : { x: 0, y: 0 })
-  const flattened = [points[0]]
+  const flattened = [points[0]], pieces = []
   let d = `M${pathPoint(points[0])}`
   for (let i = 1; i < points.length; i++) {
     const a = points[i - 1], b = add(a, controls[i - 1]), end = points[i], c = sub(end, controls[i])
     d += ` C${[b, c, end].map(pathPoint).join(' ')}`
+    pieces.push([a, b, c, end])
     flattenCubic(a, b, c, end, flattened)
   }
-  return polyline(flattened, d)
+  return { ...polyline(flattened, d), pieces }
 }
 
 // 2026-12-04, isolated legacy (#377): drawn bodies of unbound arrows, 2 to 1000 long, bends
