@@ -91,6 +91,20 @@ test('导入的测试归到入口文件，套件、子测试和跳过计数一�
   assert.match(result.stdout, /登记 6，完成 6（测试 5，套件 1）/)
 })
 
+test('测试和 npm run dev 一样跑在开发模式：外面设成正式模式也一样，交给画板的对象被冻结（#412）', t => {
+  const make = fixture(t), model = JSON.stringify(pathToFileURL(resolve('model/index.js')).href)
+  const file = make('mode.mjs', `import test from 'node:test'; import assert from 'node:assert/strict'
+    import { createCanvasStore } from ${model}
+    test('mode', () => {
+      assert.equal(process.env.NODE_ENV, 'development')
+      const page = { id: 'page:mode', typeName: 'page', name: 'mode', index: 'a1', meta: {} }
+      createCanvasStore().put([page])
+      assert.ok(Object.isFrozen(page))
+    })`)
+  const result = run([entry, file], { env: { NODE_ENV: 'production' } })
+  assert.equal(result.status, 0, result.stdout + result.stderr)
+})
+
 test('空文件不能代替测试执行，真实断言失败仍非零退出', t => {
   const make = fixture(t)
   const empty = make('empty.mjs', '')

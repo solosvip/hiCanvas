@@ -19,7 +19,11 @@ let child
 function run(list) {
   const watchdog = createTestWatchdog(), scratch = mkdtempSync(join(tmpdir(), 'hicanvas-tests-'))
   const verdictFile = join(scratch, 'verdict.json')
-  const env = { ...process.env, ...watchdog.env, HICANVAS_TEST_ENTRY_FILES: JSON.stringify(list), HICANVAS_TEST_RESULT_FILE: verdictFile }
+  // Always in development, as `npm run dev` serves the app: the MIT store then freezes what it is
+  // given, so code that changes an object after handing it to a store fails here too (#412).
+  const env = {
+    ...process.env, NODE_ENV: 'development', ...watchdog.env, HICANVAS_TEST_ENTRY_FILES: JSON.stringify(list), HICANVAS_TEST_RESULT_FILE: verdictFile,
+  }
   delete env.NODE_TEST_CONTEXT // 回归测试可以创建独立运行器，不能继承当前 worker 标记。
   child = spawn(process.execPath, [
     '--import', resolve(root, 'tools/test-sandbox.mjs'),

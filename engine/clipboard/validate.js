@@ -39,9 +39,12 @@ export function validateClipboardContent(value) {
     if (shape.props?.assetId && !assets.has(shape.props.assetId)) throw new CanvasEditError('剪贴板缺少所引用的资源。')
   }
   for (const binding of content.bindings) if (!shapes.has(binding.fromId) || !shapes.has(binding.toId)) throw new CanvasEditError('剪贴板绑定引用不完整。')
+  // Copies go into the store: in development the store freezes what it holds, and callers
+  // still rewrite the returned content's resource addresses (#412).
   const store = createCanvasStore()
   try {
-    store.put([{ id: CLIPBOARD_PAGE, typeName: 'page', name: 'Clipboard', index: 'a1', meta: {} }, ...content.assets, ...content.shapes, ...content.bindings])
+    const records = structuredClone([...content.assets, ...content.shapes, ...content.bindings])
+    store.put([{ id: CLIPBOARD_PAGE, typeName: 'page', name: 'Clipboard', index: 'a1', meta: {} }, ...records])
     validateRelationships(store, CLIPBOARD_PAGE)
   } catch (error) { throw new CanvasEditError(String(error?.message || error).split('\n')[0]) }
   finally { store.dispose() }
