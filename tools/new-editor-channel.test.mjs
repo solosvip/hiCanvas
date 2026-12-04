@@ -219,3 +219,38 @@ test('订阅：每次保存都通知；每次连上（含断线重连）也通�
   assert.equal(source.closed, true)
   assert.equal(source.listeners['canvas-changed'], undefined)
 })
+
+test('画板被删：听着的时候马上通知；连接断了就读一次画板，删了才通知，只是连不上不通知（#399）', async () => {
+  const sources = []
+  class FakeSource {
+    constructor(url) { this.url = url; this.listeners = {}; this.closed = false; sources.push(this) }
+    addEventListener(type, listener) { this.listeners[type] = listener }
+    removeEventListener(type) { delete this.listeners[type] }
+    close() { this.closed = true }
+  }
+  let deleted = 0
+  const { calls, fetch } = scripted([() => { throw new TypeError('fetch failed') }, { status: 410, body: { error: '画板已删除' } }])
+  const channel = createCanvasChannel({ url: path => `/board${path}`, fetch, EventSource: FakeSource, onDeleted: () => { deleted++ } })
+  const stop = channel.subscribe(() => {})
+  const [source] = sources
+  source.listeners['canvas-deleted']({ data: '{}' })
+  assert.equal(deleted, 1)
+  source.listeners.error({})
+  await new Promise(resolve => setTimeout(resolve, 20))
+  assert.equal(deleted, 1, '本机服务只是没回应')
+  source.listeners.error({})
+  await new Promise(resolve => setTimeout(resolve, 20))
+  assert.equal(deleted, 2, '读画板得到 410')
+  assert.deepEqual(calls.map(call => [call.method, call.url]), [['GET', '/board/api/canvas'], ['GET', '/board/api/canvas']])
+  stop()
+  assert.deepEqual([source.closed, Object.keys(source.listeners)], [true, []])
+})
+
+test('读画板请求的状态：只读，取回请求列表（#399）', async () => {
+  const { calls, fetch } = scripted([{ status: 200, body: { requests: [{ id: 'a', status: 'working' }] } }, { status: 200, body: {} }])
+  const channel = createCanvasChannel({ url: path => `/board${path}`, fetch, ...quiet })
+  assert.deepEqual(await channel.agentRequests(), [{ id: 'a', status: 'working' }])
+  assert.deepEqual(await channel.agentRequests(), [])
+  const read = ['GET', '/board/api/agent/requests', undefined]
+  assert.deepEqual(calls.map(call => [call.method, call.url, call.body]), [read, read])
+})

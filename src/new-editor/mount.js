@@ -9,6 +9,8 @@ import { createWindowClipboard } from './clipboard.js'
 import { createBookmarkMediaClient } from './bookmark-media-client.js'
 import { guardSaves, noticeShows } from './save-guard.js'
 import { offerConflictBackup } from './conflict-backup.js'
+import { createToasts } from './toasts.js'
+import { followRequests } from './request-feedback.js'
 
 // The new editor on one board (#395): the runtime on the product's channel, the
 // window-free interaction, the renderer and the window's input. The board's element is
@@ -16,8 +18,8 @@ import { offerConflictBackup } from './conflict-backup.js'
 // `signal` is aborted it stops at its next step and takes down what it had built (React
 // mounts twice in development and drops the first).
 // `onStatus` hears what went wrong or what the editor wants to say, as { error, notice }; the
-// notice of what is not saved yet goes into `notices`.
-export async function mountNewEditor(host, { channel, actor, boardId, signal, notices = host, onStatus = () => {} }) {
+// notice of what is not saved yet goes into `notices`, short notices into the list `toasts`.
+export async function mountNewEditor(host, { channel, actor, boardId, signal, notices = host, toasts = host, onStatus = () => {} }) {
   const document = host.ownerDocument, view = document.defaultView, disposers = []
   const dispose = () => {
     for (const release of disposers.splice(0).reverse()) { try { release() } catch { /* 其余的照样收掉。 */ } }
@@ -97,6 +99,10 @@ export async function mountNewEditor(host, { channel, actor, boardId, signal, no
     disposers.push(() => saveGuard.dispose())
     // Work the service will not take: back it up, then load the latest board (#398).
     disposers.push(offerConflictBackup({ notices, session, forgetHistory: () => channel.forgetHistory(actor) }))
+    // What became of the board's requests to the Agent (#399).
+    const shortNotices = createToasts(toasts)
+    disposers.push(() => shortNotices.dispose())
+    disposers.push(followRequests({ read: channel.agentRequests, toasts: shortNotices }))
     sideState = keepSideState({ interaction, store: session.store, channel, pageId, keepView: savedView.unread, onStatus: saveGuard.report })
     disposers.push(() => sideState.stop())
     canvas.focus({ preventScroll: true })

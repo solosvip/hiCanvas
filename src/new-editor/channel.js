@@ -66,15 +66,28 @@ export function createCanvasChannel({
     readView: async () => (await request('/api/view-state')).viewState ?? null,
     saveView: view => request('/api/view-state', { method: 'PUT', body: view }),
     saveSelection: selection => request('/api/selection', { method: 'PUT', body: selection }),
+    // The board's latest requests to the Agent and what became of them (#399).
+    agentRequests: async () => (await request('/api/agent/requests')).requests ?? [],
     // Every change the service saves, from this window or anyone else. The service also
     // says so each time the connection is (re)made: what changed before the editor
     // listened, or while it was cut off, is read then (the old app reloads on it too,
-    // src/conversations/canvasLifecycle.js).
+    // src/conversations/canvasLifecycle.js). The board deleted while listening is said at
+    // once; when the connection is lost (as it is for a board deleted meanwhile), reading the
+    // board tells whether it is gone, like the old app's check (#399).
     subscribe(listener) {
       const events = new EventSource(url('/api/canvas-events'))
       const changed = () => listener()
+      const deleted = () => onDeleted()
+      const lost = () => { void request('/api/canvas').catch(() => {}) }
       events.addEventListener('canvas-changed', changed)
-      return () => { events.removeEventListener('canvas-changed', changed); events.close() }
+      events.addEventListener('canvas-deleted', deleted)
+      events.addEventListener('error', lost)
+      return () => {
+        events.removeEventListener('canvas-changed', changed)
+        events.removeEventListener('canvas-deleted', deleted)
+        events.removeEventListener('error', lost)
+        events.close()
+      }
     },
   }
 }

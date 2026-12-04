@@ -60,7 +60,7 @@ try {
   assert.deepEqual(beside.saved, ['PUT /api/selection', 'PUT /api/view-state'])
   assert.ok(beside.camera.y !== 0 && beside.camera.z === 1, JSON.stringify(beside.camera))
   assert.ok(reopened, '再打开回到上次的视角')
-  const { selection: oldSelection, camera, placed, left, unsaved: oldUnsaved, conflict: oldConflict, ...oldEditor } = report.oldEditor
+  const { selection: oldSelection, camera, placed, left, unsaved: oldUnsaved, conflict: oldConflict, requestLooks, ...oldEditor } = report.oldEditor
   assert.deepEqual(oldEditor, { shapes: 3, newEditor: 0 })
   // #397: while the service does not answer, the old app's notice (the same in both), tried again
   // by itself, waiting longer each time (the old one every 500 ms), a failed undo's error line
@@ -124,6 +124,24 @@ try {
     cutTaken: true, afterCut: 3, cutWrites: ['POST /api/canvas/clipboard/copy', 'POST /api/canvas/operations'],
     textTaken: true, text: ['text'], textWrites: ['POST /api/canvas/clipboard/paste'],
   })
+  // #399: what became of the board's requests to the Agent, where the old app shows it (right edge
+  // 8 from the window's, bottom 64 from its bottom) and in its words. One not kept open goes 4 s
+  // after it is shown; a failure is read out at once and stays until 「关闭」, which keeps to the
+  // right edge however short the words. The waiting one is still sliding in when first seen, so
+  // only its words count.
+  const { looks: requestNotice, ...requests } = report.requests
+  const [waiting] = requests.waiting
+  assert.deepEqual([waiting.words, waiting.role], [['等待 Agent 连接', '请求已保存在本对话。从 REX 中让 Agent 重新连接这个画板，即可继续处理。'], 'status'])
+  assert.deepEqual(requests.working, [{ words: ['Agent 正在制作', '可继续编辑画板，结果会回到本对话。'], role: 'status', box: [1192, 736, 306, 65], closeRight: 1192 }])
+  assert.deepEqual(requests.failed, [{ words: ['画板任务未完成', '合成失败原因。'], role: 'alert', box: [1192, 736, 200, 65], closeRight: 1192 }])
+  assert.deepEqual(requests.closed, [])
+  // It looks as the old app's: the same places for its words and 「关闭」, type, colours and shadow.
+  assert.deepEqual(requestNotice, requestLooks)
+  assert.ok(report.timing.requestToast >= 3800 && report.timing.requestToast <= 4600, `提示停了 ${report.timing.requestToast} 毫秒`)
+  // Someone else's change shows at once, and the board deleted elsewhere while it is open takes
+  // the window to the start page, which says so (H16).
+  assert.equal(report.live, 40)
+  assert.deepEqual(report.deleted, { home: '画板已删除', editor: 0 })
   // Built as `npm run build` does, in a process of its own: the development server above has
   // already put this one in development mode, and a build here would keep the switch.
   const dist = join(output, 'dist'), assets = join(dist, 'app-assets'), { NODE_ENV, ...env } = process.env

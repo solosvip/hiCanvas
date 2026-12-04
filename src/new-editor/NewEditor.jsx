@@ -12,7 +12,7 @@ const tabStorage = () => { try { return window.sessionStorage } catch { return n
 // mounted at all. Opening, failing to open and failing to save look as they do in the old
 // app (.cowart-status, .hicanvas-save-feedback); notices that stay up stack in one column.
 export default function NewEditor() {
-  const host = useRef(null), notices = useRef(null)
+  const host = useRef(null), notices = useRef(null), toasts = useRef(null)
   const [status, setStatus] = useState({ opening: true })
   const [attempt, setAttempt] = useState(0)
   useEffect(() => {
@@ -21,14 +21,21 @@ export default function NewEditor() {
     const boardId = currentConversationId()
     setStatus({ opening: true })
     mountNewEditor(host.current, {
-      channel: createCanvasChannel(), actor: editorActor(boardId, tabStorage()), boardId, signal: abandoned.signal, notices: notices.current,
+      channel: createCanvasChannel(), actor: editorActor(boardId, tabStorage()), boardId, signal: abandoned.signal,
+      notices: notices.current, toasts: toasts.current,
       onStatus: next => { if (!abandoned.signal.aborted) setStatus(next) },
     }).then(release => {
       if (abandoned.signal.aborted) return release()
       dispose = release
       setStatus(current => current.opening ? {} : current)
     }, error => { if (!abandoned.signal.aborted) setStatus({ failed: error }) })
-    return () => { abandoned.abort(); dispose?.() }
+    // The editor draws with its own React root, which it takes down at once. Done while this app
+    // is still taking the editor away (the board deleted, #399), React warns of a race; so the
+    // editor is let go of just after.
+    return () => {
+      abandoned.abort()
+      if (dispose) queueMicrotask(dispose)
+    }
   }, [attempt])
   return (
     <main className="hicanvas-new-editor" aria-label="hiCanvas 无限画布">
@@ -45,6 +52,7 @@ export default function NewEditor() {
         {status.error && <p className="hicanvas-save-feedback" role="alert">操作失败：{status.error.message}</p>}
       </div>
       {status.notice && <p className="hicanvas-new-editor-notice" role="status">{status.notice.message}</p>}
+      <ol className="hicanvas-new-editor-toasts" ref={toasts} aria-label="通知" />
     </main>
   )
 }

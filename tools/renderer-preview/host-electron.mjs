@@ -46,6 +46,12 @@ async function elsewhere(operations) {
   if (!reply.ok) throw new Error(`别处的改动没存上：${reply.status}`)
 }
 
+// The board's requests to the Agent (#399), as an Agent would take and finish them. The check
+// never connects an Agent, so a new request waits for one.
+const agent = async (path, method, body) => (await fetch(`${manifest.base}/api/agent/requests${path}?conversation=${manifest.board}`, {
+  method, body: JSON.stringify(body), headers: { 'x-hicanvas-client': '1', 'content-type': 'application/json' },
+})).json()
+
 app.whenReady().then(async () => {
   const report = { errors: [], timing: {} }, writes = []
   // Requests ("METHOD /path") that get no answer, as when the local service is gone (#397), and
@@ -160,6 +166,25 @@ app.whenReady().then(async () => {
     })(document.querySelector(${JSON.stringify(selector)}))`)
     const centre = selector => run(`(r => [Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)])(
       document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect())`)
+    // How a request's notice is laid out and drawn (#399): where its words and 「关闭」 sit, their
+    // type and colours, and the notice's own. `part` is its parts' class with 'title' or
+    // 'description' added.
+    const toastLooks = part => run(`(([title, description]) => {
+      const toast = title.closest('li'), close = toast.querySelector('button')
+      const box = r => [r.left, r.top, r.width, r.height].map(Math.round)
+      const words = element => {
+        const range = document.createRange()
+        range.selectNodeContents(document.createTreeWalker(element, NodeFilter.SHOW_TEXT).nextNode())
+        return box(range.getBoundingClientRect())
+      }
+      const type = element => (s => [s.fontFamily, s.fontSize, s.fontWeight, s.lineHeight, s.color, s.webkitFontSmoothing, s.textRendering]
+        .join(' | '))(getComputedStyle(element))
+      return {
+        toast: [box(toast.getBoundingClientRect()), (s => [s.backgroundColor, s.borderRadius, s.boxShadow].join(' | '))(getComputedStyle(toast))],
+        title: [words(title), type(title)], description: [words(description), type(description)],
+        close: [box(close.getBoundingClientRect()), words(close), type(close.firstElementChild || close)],
+      }
+    })(['title', 'description'].map(name => document.querySelector(${JSON.stringify(part)} + name)))`)
     // Backs up, loads the latest board, then undoes: what each step showed.
     async function resolveConflict(selector, shape) {
       const step = {}
@@ -217,6 +242,16 @@ app.whenReady().then(async () => {
     await open('old')
     report.oldEditor = { shapes: await until(() => count('.tl-shape'), n => n === 3, '旧编辑器画出三个形状') }
     report.oldEditor.newEditor = await count('.hicanvas-new-editor')
+    // The old app's notice of a request taken by an Agent (#399), to set the new editor's beside;
+    // the request is then finished, so neither editor tells of it again.
+    const oldRequest = (await agent('', 'POST', { prompt: '旧版的合成请求' })).request
+    await until(() => count('.tlui-toast__title'), n => n === 1, '旧编辑器提示等待 Agent', 10000)
+    await agent('/claim', 'POST', { claimBy: 'host-check', requestId: oldRequest.id })
+    const oldTitle = () => run(`document.querySelector('.tlui-toast__title')?.textContent`)
+    await until(oldTitle, title => title === 'Agent 正在制作', '旧编辑器提示正在制作', 10000)
+    await wait(600)
+    report.oldEditor.requestLooks = await toastLooks('.tlui-toast__')
+    await agent(`/${oldRequest.id}`, 'PUT', { claimBy: 'host-check', status: 'completed' })
     // The old editor opens at the view the new one left: the second rectangle where the new one
     // showed it. Once it has settled, it has saved that view as it is.
     const same = at => at?.[0] === left[0] && at?.[1] === left[1]
@@ -335,6 +370,47 @@ app.whenReady().then(async () => {
     // Then the upload's pass is given back, which clears what the board did not take (#204).
     await until(() => toBoard(writes).length, n => n >= 5, '书签上传收尾')
     report.bookmark.writes = toBoard(writes.splice(0))
+    // Someone else's change shows at once, with nothing done in the window (H16, #399): the third
+    // rectangle moved 40 to the right elsewhere.
+    const third = '[data-shape-id="shape:c"]', before = await place(third)
+    await elsewhere([{ type: 'update', id: 'shape:c', changes: { x: (await saved('shape:c'))[0] + 40 } }])
+    report.live = (await until(() => place(third), at => at[0] !== before[0], '别处的改动画上来', 5000))[0] - before[0]
+    // What became of the board's requests to the Agent (#399), as the old app shows it: at the
+    // bottom right, the words of each state, and how long each stays. The pointer is kept off them.
+    const toasts = () => run(`[...document.querySelectorAll('.hicanvas-toast')].map(toast => ({
+      words: [...toast.querySelectorAll('p')].map(line => line.textContent), role: toast.getAttribute('role'),
+      box: (r => [r.right, r.bottom, r.width, r.height].map(Math.round))(toast.getBoundingClientRect()),
+      closeRight: Math.round(toast.querySelector('button').getBoundingClientRect().right),
+    }))`)
+    page.sendInputEvent({ type: 'mouseMove', x: 300, y: 300 })
+    const working = (await agent('', 'POST', { prompt: '合成请求' })).request
+    report.requests = { waiting: await until(toasts, list => list.length === 1, '提示等待 Agent') }
+    await agent('/claim', 'POST', { claimBy: 'host-check', requestId: working.id })
+    report.requests.working = await until(toasts, list => list[0]?.words[0] === 'Agent 正在制作', '提示正在制作')
+    const shown = Date.now()
+    await wait(600)
+    writeFileSync(join(manifest.output, 'request-working.png'), (await page.capturePage()).toPNG())
+    report.requests.looks = await toastLooks('.hicanvas-toast-')
+    await until(toasts, list => list.length === 0, '正在制作的提示自己收走', 10000)
+    report.timing.requestToast = Date.now() - shown
+    const failing = (await agent('', 'POST', { prompt: '合成请求二' })).request
+    await until(toasts, list => list.length === 1, '第二个请求等待 Agent')
+    await agent('/claim', 'POST', { claimBy: 'host-check', requestId: failing.id })
+    await agent(`/${failing.id}`, 'PUT', { claimBy: 'host-check', status: 'failed', message: '合成失败原因。' })
+    report.requests.failed = await until(toasts, list => list[0]?.words[0] === '画板任务未完成', '提示没有完成')
+    await wait(600)
+    writeFileSync(join(manifest.output, 'request-failed.png'), (await page.capturePage()).toPNG())
+    press(await centre('.hicanvas-toast-close'))
+    report.requests.closed = await until(toasts, list => list.length === 0, '按「关闭」收走')
+    // The board deleted elsewhere while it is open (H16): the new editor hears it at once and the
+    // start page says so.
+    const home = () => run(`document.querySelector('.hc-board-home h1')?.textContent ?? null`)
+    const deleted = await fetch(`${manifest.base}/api/conversations/${manifest.board}`, {
+      method: 'DELETE', body: JSON.stringify({ expectedRevision: (await api('/api/canvas')).revision }),
+      headers: { 'x-hicanvas-client': '1', 'content-type': 'application/json' },
+    })
+    if (!deleted.ok) throw new Error(`删除画板没成功：${deleted.status}`)
+    report.deleted = { home: await until(home, Boolean, '删除后回到起始页', 5000), editor: await count('.hicanvas-new-editor') }
   } catch (error) { report.error = String(error?.stack || error) }
   writeFileSync(join(manifest.output, 'report.json'), JSON.stringify(report, null, 2))
   app.exit(report.error ? 1 : 0)
