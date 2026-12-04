@@ -3,7 +3,7 @@ import './renderer-test-fonts.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { GeoShapeGeoStyle } from '@tldraw/tlschema'
-import { getShapeContour, getShapeBounds, pointInShape } from '../renderer/geometry.js'
+import { getShapeContour, getShapeBounds, getShapeBox, pointInShape } from '../renderer/geometry.js'
 import { topAt } from './top-at.mjs'
 
 const shape = (geo, props = {}, extra = {}) => ({ id: 'shape:test', typeName: 'shape', type: 'geo', parentId: 'page:one', index: 'a1', x: 0, y: 0, rotation: 0, opacity: 1, props: { geo, w: 200, h: 120, growY: 0, scale: 1, size: 'm', fill: 'solid', dash: 'solid', ...props }, ...extra })
@@ -31,7 +31,8 @@ for (const geo of GeoShapeGeoStyle.values) test(`${geo}：宽高决定闭合轮�
   assert.ok(contour.outline.every(point => Number.isFinite(point.x) && Number.isFinite(point.y)))
   const next = i => contour.outline[(i + 1) % contour.outline.length]
   assert.ok(contour.outline.every((p, i) => p.x !== next(i).x || p.y !== next(i).y), `${geo} 轮廓上有重复的相邻点`)
-  assert.deepEqual(getShapeBounds(record), { x: 0, y: 0, w: 200, h: 120 })
+  assert.deepEqual(getShapeBox(record), { x: 0, y: 0, w: 200, h: 120 })
+  if (!reach[geo]) assert.deepEqual(getShapeBounds(record), { x: 0, y: 0, w: 200, h: 120 })
   const [left, top, right, bottom] = reach[geo] || [0, 0, 200, 120]
   assert.ok(Math.abs(Math.min(...contour.outline.map(p => p.x)) - left) < 0.1, `${geo} left`)
   assert.ok(Math.abs(Math.max(...contour.outline.map(p => p.x)) - right) < 0.1, `${geo} right`)

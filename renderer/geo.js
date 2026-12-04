@@ -1,5 +1,5 @@
 import { createElement as h, useId } from 'react'
-import { getShapeBounds, getShapeContour } from './bounds.js'
+import { getShapeBox, getShapeContour } from './bounds.js'
 import { dashLayout, strokeWidth, PATTERN_METRICS } from './geo-metrics.js'
 import { getGeoDashes } from './geo-contours.js'
 import { getHandDrawnContour } from './hand-drawn.js'
@@ -29,8 +29,8 @@ function DashedStroke({ piece, props, stroke }) {
 }
 
 export function Geometry({ shape, theme }) {
-  const id = useId(), contour = getShapeContour(shape), bounds = getShapeBounds(shape)
-  if (!contour || !bounds) return null
+  const id = useId(), contour = getShapeContour(shape), box = getShapeBox(shape)
+  if (!contour || !box) return null
   const props = shape.props, paint = colorPaint(props, theme), patterned = props.fill === 'pattern'
   const fill = props.fill === 'none' ? 'none' : patterned ? `url(#${id})` : props.fill === 'lined-fill' ? paint.lined : paint[props.fill] || paint.solid
   const stroke = { stroke: paint.stroke, strokeWidth: strokeWidth(props), strokeLinecap: 'round', strokeLinejoin: 'round' }
@@ -38,7 +38,7 @@ export function Geometry({ shape, theme }) {
   const dashed = ['dashed', 'dotted'].includes(props.dash)
   // Bound compositing work while leaving room for displaced ink and round caps.
   const clipMargin = Math.max(stroke.strokeWidth * 4, ...(hand?.outline.map(point => point.width * 2) || []))
-  return h('svg', { width: bounds.w, height: bounds.h, overflow: 'visible', style: { clipPath: `inset(-${clipMargin}px)` } },
+  return h('svg', { width: box.w, height: box.h, overflow: 'visible', style: { clipPath: `inset(-${clipMargin}px)` } },
     patterned ? h(Pattern, { id, props, paint }) : null,
     h('path', { 'data-geo-outline': '', d: hand?.fillPath || contour.path, fill, ...stroke, stroke: hand || dashed ? 'none' : stroke.stroke }),
     hand ? h('path', { 'data-geo-hand-ink': '', d: hand.strokePath, fill: paint.stroke, fillRule: 'nonzero' }) : null,

@@ -1,4 +1,4 @@
-import { createConnectionContext, getShapeBounds, getShapePageBounds, shapeToPagePoint } from '../../renderer/geometry.js'
+import { createConnectionContext, getShapeBox, getShapePageBounds, shapeToPagePoint } from '../../renderer/geometry.js'
 import { CanvasEditError } from '../errors.js'
 import { getShapeScalingRule, resizeShapeProps } from '../shape-scaling.js'
 import { pageRotation } from '../layout-resize.js'
@@ -69,7 +69,9 @@ export function scaleShapes(store, { ids, origin, scale, lockAspectRatio, mode =
       const next = placeShapeAtPagePoint(snapshot, shape, { x: origin.x + (point.x - origin.x) * factors.x, y: origin.y + (point.y - origin.y) * factors.y })
       return { ...next, props: resizeShapeProps(shape, local, { mode, handle, bindings: connections.bindingsFrom(shape.id) }), rotation }
     }
-    const bounds = getShapeBounds(shape)
+    // The kept box is carried, scaled by how the selection's seen box changed: a star or heart
+    // flipped upside down keeps its top flush with the box's, as in legacy (#380).
+    const bounds = getShapeBox(shape)
     const center = shapeToPagePoint(snapshot, shape.id, { x: bounds.w / 2, y: bounds.h / 2 })
     const shift = position === 'center' ? displacement(shape) : { x: 0, y: 0 }
     const nextCenter = { x: origin.x + (center.x - origin.x) * factors.x + shift.x, y: origin.y + (center.y - origin.y) * factors.y + shift.y }
