@@ -5,7 +5,7 @@
 // (2026-12-03, C01-C19); here one resize icon turns. Lucide has no turn cursor; ours
 // (./icons.js) is drawn to its rules. Text and links keep the system's cursors.
 import { Hand, HandGrab, MousePointer, Move, MoveHorizontal, Plus, ZoomIn } from 'lucide'
-import { RotateCorner } from './icons.js'
+import { RotateCorner, svgAddress } from './icons.js'
 import { cursorInk, cursorRim, cursorShadow, cursorRimWidth, cursorShadowBlur, cursorShadowOffset } from './text-tokens.js'
 
 const SIZE = 32, ICON = 24, MIDDLE = SIZE / 2, LINE = 2
@@ -38,8 +38,6 @@ export const canvasCursorKinds = Object.freeze([...Object.keys(pictures), ...sys
 
 const opacity = (parseInt(cursorShadow.slice(7) || 'ff', 16) / 255).toFixed(3)
 const shadow = `<filter id="s" x="-25%" y="-25%" width="150%" height="150%"><feDropShadow dx="0" dy="${cursorShadowOffset}" stdDeviation="${cursorShadowBlur}" flood-color="${cursorShadow.slice(0, 7)}" flood-opacity="${opacity}"/></filter>`
-// Parentheses and quotes are escaped as well: the value stays one token for CSS.
-const encode = svg => encodeURIComponent(svg).replace(/[()']/g, c => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)
 const RESIZE = ['ew-resize', 'nwse-resize', 'ns-resize', 'nesw-resize'], turns = new Set(['resize', 'rotate'])
 const cache = new Map()
 
@@ -53,7 +51,7 @@ export function canvasCursorStyle({ kind, rotation = 0 }) {
   if (cache.has(key)) return cache.get(key)
   const fallback = picture.fallback ?? RESIZE[Math.round(degrees / 45) % 4]
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${SIZE}" height="${SIZE}" viewBox="0 0 ${SIZE} ${SIZE}" data-cursor="${kind}"><defs>${shadow}</defs><g filter="url(#s)"><g transform="rotate(${degrees} ${MIDDLE} ${MIDDLE})">${picture.body}</g></g></svg>`
-  const style = `url("data:image/svg+xml,${encode(svg)}") ${picture.hot[0]} ${picture.hot[1]}, ${fallback}`
+  const style = `url("${svgAddress(svg)}") ${picture.hot[0]} ${picture.hot[1]}, ${fallback}`
   cache.set(key, style)
   return style
 }

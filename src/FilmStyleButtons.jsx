@@ -1,3 +1,5 @@
+import { ALargeSmall, Atom, Clapperboard, Rocket, Workflow } from 'lucide'
+import { FlowPacket } from '../renderer/icons.js'
 import { FILM_STYLES } from './filmConfig.js'
 
 export function FilmStyleButtons({ styleId, disabled, onChange }) {
@@ -14,69 +16,51 @@ export function FilmStyleButtons({ styleId, disabled, onChange }) {
   )
 }
 
-// Small, semantic SVG parts let each hover gesture describe its film style.
+// Each film style is a Lucide icon (DESIGN.md「图标」, #359) whose parts carry the
+// classes its hover gesture moves; the parts are listed by their place in the icon. The
+// data form of Lucide is used here, as lucide-react gives no hold on single parts.
 // Animation belongs to the button in CSS; the icon stays decorative for AT.
+const part = {
+  flame: 'cowart-film-icon-flame',
+  main: 'cowart-film-icon-type-main',
+  small: 'cowart-film-icon-type-small',
+  orbits: 'cowart-film-icon-orbits',
+  clapper: 'cowart-film-icon-clapper',
+  target: 'cowart-film-icon-flow-target',
+  packet: 'cowart-film-icon-flow-packet',
+}
+// The dot of the data flow style runs along the icon's own line.
+const flowLine = Workflow.find(([tag]) => tag === 'path')[1].d
+const pictures = {
+  'product-launch': { icon: Rocket, group: 'cowart-film-icon-rocket', parts: [, part.flame] },
+  'kinetic-type': { icon: ALargeSmall, parts: [part.small, part.small, part.main, part.main] },
+  'abstract-physics': { icon: Atom, parts: [, part.orbits, part.orbits] },
+  'editorial-story': { icon: Clapperboard, parts: [part.clapper, part.clapper, , part.clapper] },
+  'data-flow': { icon: [...Workflow, ...FlowPacket], parts: [, , part.target, part.packet], styles: { [part.packet]: { offsetPath: `path('${flowLine}')` } } },
+}
+
+// Parts that move together are drawn as one group, where the first of them was, so the
+// gesture turns about the group's own outline (cowart-3.css).
 function FilmStyleIcon({ styleId }) {
-  let drawing
-  switch (styleId) {
-    case 'product-launch':
-      drawing = (
-        <g className="cowart-film-icon-rocket">
-          <path d="M9 12H4l2-4 5-1M12 15v5l4-2 1-5" />
-          <path d="m9 12 3 3c5-2 9-6 9-12-6 0-10 4-12 9Z" />
-          <circle cx="16" cy="8" r="1.5" />
-          <path className="cowart-film-icon-flame" d="M7 17c-2-1-3 1-3.5 3.5C6 20 8 19 7 17Z" />
-        </g>
-      )
-      break
-    case 'kinetic-type':
-      drawing = (
-        <>
-          <path className="cowart-film-icon-type-main" d="M3 6h12M9 6v13" />
-          <path className="cowart-film-icon-type-small" d="M15 11h6M18 11v8" />
-        </>
-      )
-      break
-    case 'abstract-physics':
-      drawing = (
-        <>
-          <g className="cowart-film-icon-orbits">
-            <ellipse cx="12" cy="12" rx="9.5" ry="3.8" transform="rotate(45 12 12)" />
-            <ellipse cx="12" cy="12" rx="9.5" ry="3.8" transform="rotate(-45 12 12)" />
-          </g>
-          <circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none" />
-        </>
-      )
-      break
-    case 'editorial-story':
-      drawing = (
-        <>
-          <path d="M3 10.5V19a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-8.5" />
-          <g className="cowart-film-icon-clapper">
-            <path d="M3 6.5h18v4H3Z" />
-            <path d="m8 6.5-2 4m8-4-2 4m8-4-2 4" />
-          </g>
-        </>
-      )
-      break
-    case 'data-flow':
-      drawing = (
-        <>
-          <path d="M7 5.5h3a2 2 0 0 1 2 2v9a2 2 0 0 0 2 2h3" />
-          <rect x="2" y="3" width="5" height="5" rx="1.2" />
-          <rect className="cowart-film-icon-flow-target" x="17" y="16" width="5" height="5" rx="1.2" />
-          <circle className="cowart-film-icon-flow-packet" cx="7" cy="5.5" r="1.4" fill="currentColor" stroke="none" />
-        </>
-      )
-      break
-    default:
-      return null
+  const picture = pictures[styleId]
+  if (!picture) return null
+  const order = [], members = new Map()
+  picture.icon.forEach((_, index) => {
+    const name = picture.parts[index] ?? index
+    if (!members.has(name)) { members.set(name, []); order.push(name) }
+    members.get(name).push(index)
+  })
+  const draw = index => {
+    const [Tag, attributes] = picture.icon[index]
+    return <Tag key={index} {...attributes} />
   }
+  const group = name => <g key={name} className={name} style={picture.styles?.[name]}>{members.get(name).map(draw)}</g>
+  const parts = order.map(name => typeof name === 'number' ? draw(name) : group(name))
   return (
     <svg aria-hidden="true" focusable="false" className="cowart-film-style-icon"
       viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
-      strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-      {drawing}
+      strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      {picture.group ? <g className={picture.group}>{parts}</g> : parts}
     </svg>
   )
 }

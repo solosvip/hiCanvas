@@ -1,20 +1,12 @@
+import { Bold, Code, ExternalLink, Highlighter, Italic, Link, List, Trash2 } from 'lucide'
 import { textLinkFromInput, normalizeTextLink } from '../model/index.js'
 import { isFormatActive, linkTarget, setLink, textFormats, toggleFormat } from './text-formatting.js'
 import { placeTextToolbar } from './text-toolbar-position.js'
+import { iconFrame } from './icons.js'
 
 const svg = 'http://www.w3.org/2000/svg'
-// Drawn for this project on a square of 16 with strokes of 1.5. Straight lines are
-// centred on quarter units, so on a 2x display their edges fall on whole pixels.
-const icons = {
-  bold: 'M4.25 2.75H8.5a2.5 2.5 0 0 1 0 5H4.25zM4.25 7.75H9.25a2.75 2.75 0 0 1 0 5.5H4.25zM5.25 2.75v10.5',
-  italic: 'M6.75 2.75h5.5M3.75 13.25h5.5M9.5 2.75l-3 10.5',
-  code: 'M5 4.5 1.5 8 5 11.5M11 4.5 14.5 8 11 11.5M9.25 2.75l-2.5 10.5',
-  link: 'M6.75 8.75a3.25 3.25 0 0 0 4.6 0l2-2a3.25 3.25 0 0 0-4.6-4.6l-1 1M9.25 7.25a3.25 3.25 0 0 0-4.6 0l-2 2a3.25 3.25 0 0 0 4.6 4.6l1-1',
-  bulletList: [3.25, 7.75, 12.25].map(y => `M6.25 ${y}h8M1.75 ${y - .5}h1v1h-1z`).join(''),
-  highlight: 'M10.5 1.75 14 5.25l-6.25 6.25h-3.5V8zM8 4.25 11.5 7.75M2.25 14.25h11.5',
-  visit: 'M9.25 2.75h4v4M13.25 2.75 7.75 8.25M11.75 9.25v2.5a1.5 1.5 0 0 1-1.5 1.5h-6a1.5 1.5 0 0 1-1.5-1.5v-6a1.5 1.5 0 0 1 1.5-1.5h2.5',
-  remove: 'M2.25 4.25h11.5M5.75 4.25v-1.5a1 1 0 0 1 1-1h2.5a1 1 0 0 1 1 1v1.5M3.75 4.25v8.5a1.5 1.5 0 0 0 1.5 1.5h5.5a1.5 1.5 0 0 0 1.5-1.5v-8.5M6.75 7.25v3.5M9.25 7.25v3.5',
-}
+// Lucide's icons (DESIGN.md「图标」, #359), at the bar's icon size.
+const icons = { bold: Bold, italic: Italic, code: Code, link: Link, bulletList: List, highlight: Highlighter, visit: ExternalLink, remove: Trash2 }
 
 // Format bar of the text view: it belongs to the text being edited and works on
 // that view's live editor. Shown while text is selected and no pointer is down
@@ -30,8 +22,14 @@ export function createTextToolbar(element, { openLink = () => {}, onInputContext
   const isMac = /mac|iphone|ipad/i.test(view.navigator?.platform || '')
   const keyHint = keys => isMac ? `⌘${keys.replace('Shift+', '⇧')}` : `Ctrl+${keys}`
   function button(id, label, run) {
-    const icon = doc.createElementNS(svg, 'svg'), path = doc.createElementNS(svg, 'path')
-    icon.setAttribute('viewBox', '0 0 16 16'); icon.setAttribute('aria-hidden', 'true'); path.setAttribute('d', icons[id]); icon.append(path)
+    const icon = doc.createElementNS(svg, 'svg')
+    for (const [name, value] of Object.entries(iconFrame)) icon.setAttribute(name, value)
+    icon.setAttribute('aria-hidden', 'true')
+    for (const [tag, attributes] of icons[id]) {
+      const part = doc.createElementNS(svg, tag)
+      for (const [name, value] of Object.entries(attributes)) part.setAttribute(name, value)
+      icon.append(part)
+    }
     const node = make('button', { type: 'button', 'data-text-format': id, 'aria-label': label, title: label }, icon)
     node.addEventListener('click', run); return node
   }

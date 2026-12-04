@@ -245,13 +245,15 @@
   pointer-events: none;
 }
 .cowart-film-style-icon * { transform-box: view-box; }
-.cowart-film-icon-flame { transform-origin: 6px 18px; }
-.cowart-film-icon-type-main { transform-origin: 9px 19px; }
-.cowart-film-icon-type-small { transform-origin: 18px 19px; }
-.cowart-film-icon-orbits { transform-origin: 12px 12px; }
-.cowart-film-icon-clapper { transform-origin: 3px 10.5px; }
-.cowart-film-icon-flow-target { transform-origin: 19.5px 18.5px; }
-.cowart-film-icon-flow-packet { opacity: 0; }
+/* Pivots are taken from each part's own outline, so they follow Lucide's drawings (#359):
+   where the flame leaves the rocket, the letters' baseline, the orbits' middle, the
+   clapper's hinge and the middle of the second box. */
+.cowart-film-icon-flame { transform-box: fill-box; transform-origin: 80% 20%; }
+.cowart-film-icon-type-main, .cowart-film-icon-type-small { transform-box: fill-box; transform-origin: center bottom; }
+.cowart-film-icon-orbits { transform-box: fill-box; transform-origin: center; }
+.cowart-film-icon-clapper { transform-box: fill-box; transform-origin: 5% 100%; }
+.cowart-film-icon-flow-target { transform-box: fill-box; transform-origin: center; }
+.cowart-film-icon-flow-packet { transform-box: fill-box; transform-origin: center; offset-rotate: 0deg; opacity: 0; }
 /* Only icon parts move; each finite gesture settles while the label stays put.
    focus-visible provides the same feedback for keyboard users. */
 @media (prefers-reduced-motion: no-preference) {
@@ -261,8 +263,8 @@
   .cowart-film-styles button:not(:disabled):focus-visible .cowart-film-icon-type-small { animation: cowart-icon-type-follow 460ms 70ms cubic-bezier(.22, 1, .36, 1); }
   .cowart-film-styles button:not(:disabled):focus-visible .cowart-film-icon-orbits { animation: cowart-icon-orbit 620ms cubic-bezier(.22, 1, .36, 1); }
   .cowart-film-styles button:not(:disabled):focus-visible .cowart-film-icon-clapper { animation: cowart-icon-clap 580ms ease-in-out; }
-  .cowart-film-styles button:not(:disabled):focus-visible .cowart-film-icon-flow-packet { animation: cowart-icon-flow 620ms linear; }
   .cowart-film-styles button:not(:disabled):focus-visible .cowart-film-icon-flow-target { animation: cowart-icon-receive 620ms ease-out; }
+  .cowart-film-styles button:not(:disabled):focus-visible .cowart-film-icon-flow-packet { animation: cowart-icon-flow 620ms linear; }
 }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .cowart-film-styles button:not(:disabled):hover .cowart-film-icon-rocket { animation: cowart-icon-launch 540ms cubic-bezier(.22, 1, .36, 1); }
@@ -271,8 +273,8 @@
   .cowart-film-styles button:not(:disabled):hover .cowart-film-icon-type-small { animation: cowart-icon-type-follow 460ms 70ms cubic-bezier(.22, 1, .36, 1); }
   .cowart-film-styles button:not(:disabled):hover .cowart-film-icon-orbits { animation: cowart-icon-orbit 620ms cubic-bezier(.22, 1, .36, 1); }
   .cowart-film-styles button:not(:disabled):hover .cowart-film-icon-clapper { animation: cowart-icon-clap 580ms ease-in-out; }
-  .cowart-film-styles button:not(:disabled):hover .cowart-film-icon-flow-packet { animation: cowart-icon-flow 620ms linear; }
   .cowart-film-styles button:not(:disabled):hover .cowart-film-icon-flow-target { animation: cowart-icon-receive 620ms ease-out; }
+  .cowart-film-styles button:not(:disabled):hover .cowart-film-icon-flow-packet { animation: cowart-icon-flow 620ms linear; }
 }
 @media (prefers-reduced-motion: reduce) {
   .cowart-film-styles button { transition: none; }
@@ -309,14 +311,12 @@
   68% { transform: rotate(0); }
   80% { transform: rotate(-2deg); }
 }
+/* The dot runs along the workflow line it is given in FilmStyleButtons.jsx, into the box. */
 @keyframes cowart-icon-flow {
-  0% { transform: translate(0, 0); opacity: 0; }
-  10% { transform: translate(0, 0); opacity: 1; }
-  28% { transform: translate(4.5px, 0); }
-  36% { transform: translate(5px, 2px); }
-  66% { transform: translate(5px, 11px); }
-  76% { transform: translate(7px, 13px); opacity: 1; }
-  92%, 100% { transform: translate(12.5px, 13px); opacity: 0; }
+  0% { offset-distance: 0%; opacity: 0; }
+  10% { offset-distance: 0%; opacity: 1; }
+  80% { opacity: 1; }
+  92%, 100% { offset-distance: 100%; opacity: 0; }
 }
 @keyframes cowart-icon-receive {
   0%, 70%, 100% { transform: scale(1); }

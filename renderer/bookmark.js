@@ -3,6 +3,8 @@ import { useValue } from '@tldraw/state-react'
 import { cardPaint } from './palette.js'
 import { useCardShadow } from './card-shadow.js'
 import { cardRadius } from './text-tokens.js'
+import { ExternalLink } from 'lucide'
+import { Icon } from './icon-element.js'
 
 function linkUrl(value) {
   try { const url = new URL(value); return ['https:', 'http:'].includes(url.protocol) ? url : null } catch { return null }
@@ -21,7 +23,7 @@ const clamp = lines => ({ display: '-webkit-box', WebkitBoxOrient: 'vertical', W
 const linkStyle = { display: 'flex', minWidth: 0, color: 'inherit', textDecoration: 'none' }
 
 export function LinkIcon(props) {
-  return h('svg', { 'data-bookmark-link-icon': '', width: 15, height: 15, viewBox: '0 0 20 20', fill: 'none', stroke: 'currentColor', strokeWidth: 1.5, 'aria-hidden': true, style: { flexShrink: 0 }, ...props }, h('path', { d: 'M8 4H4v12h12v-4M11 3h6v6M17 3l-9 9' }))
+  return h(Icon, { icon: ExternalLink, 'data-bookmark-link-icon': '', width: 15, height: 15, stroke: 'currentColor', style: { flexShrink: 0 }, ...props })
 }
 
 function Favicon({ src }) {
