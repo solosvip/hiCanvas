@@ -22,7 +22,8 @@ export async function runOutputCheck({ name, label, flag, sample, port, minStage
   async function fingerprint() {
     const hash = createHash('sha256'), files = ['package-lock.json', 'tools/test-sandbox.mjs']
     // Explicit first-party roots only. Never inspect the old SDK or its bundles.
-    for (const directory of ['engine', 'renderer', 'model', 'tools/renderer-preview']) {
+    // The preview page also runs what it takes from the product host (src/new-editor).
+    for (const directory of ['engine', 'renderer', 'model', 'src/new-editor', 'tools/renderer-preview']) {
       const entries = await readdir(join(root, directory), { recursive: true, withFileTypes: true })
       for (const entry of entries) if (entry.isFile() && /\.(js|mjs|css|html)$/.test(entry.name)) files.push(join(entry.parentPath, entry.name).slice(root.length))
     }

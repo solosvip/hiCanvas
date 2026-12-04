@@ -6,7 +6,7 @@ import { mkdir, readdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fixture } from './test-helpers.mjs'
 import { rasterFiles } from '../tools/renderer-preview/image-fixtures.js'
-import { createBookmarkMediaClient } from '../tools/renderer-preview/bookmark-media-client.js'
+import { createBookmarkMediaClient } from '../src/new-editor/bookmark-media-client.js'
 import { decodeImageUpload } from './image-upload.mjs'
 
 const url = 'https://www.youtube.com/watch?v=synthetic204', actor = 'ui:bookmarks'

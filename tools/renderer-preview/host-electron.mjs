@@ -10,6 +10,8 @@ const manifest = JSON.parse(readFileSync(process.argv.at(-1), 'utf8'))
 app.setPath('userData', manifest.profile)
 app.setPath('sessionData', manifest.profile)
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
+// A picture one pixel across, for a web page's preview.
+const PIXEL = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
 async function until(read, done, what, ms = 30000) {
   const end = Date.now() + ms
   for (;;) {
@@ -227,6 +229,31 @@ app.whenReady().then(async () => {
     const pasted = await until(onBoard, list => list.length === 4, '贴进别处的文字')
     report.clipboard.text = pasted.filter(shape => JSON.stringify(shape.props.richText ?? '').includes('别处的文字')).map(shape => shape.type)
     report.clipboard.textWrites = toBoard(writes.splice(0))
+    // A pasted web address becomes a card that reads the page's title, description and picture
+    // (#410). The page answers its own request for the page's preview, so no website is asked;
+    // the picture is still saved with the board by the local service. The address's name can
+    // never be looked up (.invalid): should that stand-in be missed, no website is reached either.
+    await run(`(() => {
+      const real = window.fetch
+      window.fetch = (input, init) => {
+        if (String(input) !== '/api/bookmark/preview') return real(input, init)
+        const metadata = { title: '合成网页', description: '合成网页的描述', url: JSON.parse(init.body).url }
+        const media = { image: { status: 'ready', dataUrl: 'data:image/png;base64,${PIXEL}' }, favicon: { status: 'absent' } }
+        return Promise.resolve(new Response(JSON.stringify({ metadata, media, notices: [] }), { headers: { 'content-type': 'application/json' } }))
+      }
+    })()`)
+    report.bookmark = { taken: await send('paste', JSON.stringify({ 'text/plain': 'https://hicanvas-check.invalid/' })) }
+    const card = async () => {
+      const store = (await api('/api/canvas')).snapshot.store
+      const shape = Object.values(store).find(record => record.typeName === 'shape' && record.type === 'bookmark')
+      return shape && { size: [shape.props.w, shape.props.h], ...store[shape.props.assetId]?.props }
+    }
+    const { title, description, image, favicon, size } = await until(card, value => value?.title === '合成网页', '书签补上标题和描述')
+    const boardPicture = new RegExp(`^/c/${manifest.board}/assets/[\\w-]+-media-import-`)
+    report.bookmark.card = { title, description, image: boardPicture.test(image), favicon, size }
+    // Then the upload's pass is given back, which clears what the board did not take (#204).
+    await until(() => toBoard(writes).length, n => n >= 5, '书签上传收尾')
+    report.bookmark.writes = toBoard(writes.splice(0))
   } catch (error) { report.error = String(error?.stack || error) }
   writeFileSync(join(manifest.output, 'report.json'), JSON.stringify(report, null, 2))
   app.exit(report.error ? 1 : 0)

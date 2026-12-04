@@ -75,6 +75,15 @@ try {
   assert.deepEqual(oldUnsaved, {
     notices: [notice], leave: 'Failed to fetch', saved: [300, 400], after: [], logged: ['TypeError: Failed to fetch'],
   })
+  // #410: a pasted web address's card gets the page's title, description and picture, the
+  // picture saved with the board and the card grown to hold it (#204); the card goes in with the
+  // paste, the picture is saved, then the details in one more write, and the upload's pass is
+  // given back.
+  assert.deepEqual(report.bookmark, {
+    taken: true, card: { title: '合成网页', description: '合成网页的描述', image: true, favicon: '', size: [300, 320] },
+    writes: ['POST /api/canvas/clipboard/paste', 'POST /api/canvas/reference', 'POST /api/canvas/reference', 'POST /api/canvas/operations',
+      'POST /api/canvas/reference'],
+  })
   assert.deepEqual(placed, left, '旧编辑器打开在新编辑器留下的视角')
   assert.deepEqual(camera, beside.camera, '旧编辑器照原样存下这个视角')
   assert.deepEqual(selection.selectedShapes.map(shape => shape.id), ['shape:b', 'shape:c'])

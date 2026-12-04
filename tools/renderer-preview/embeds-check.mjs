@@ -30,7 +30,7 @@ async function sourceFingerprint() {
     'model/gist.js', 'renderer/content-host.js', 'content-channel/content-policy.js', 'server/content-gist.mjs', 'server/content-host.mjs',
     'server/content-routes.mjs', 'tools/renderer-preview/gist-fixtures.mjs', 'tools/renderer-preview/gist-security-smoke.mjs'
   ]) hash.update(path).update(await readFile(join(root, path)))
-  for (const path of ['model/bookmark-media.js', 'tools/renderer-preview/bookmark-media-client.js', 'tools/renderer-preview/image-decode.js']) {
+  for (const path of ['model/bookmark-media.js', 'src/new-editor/bookmark-media-client.js', 'src/new-editor/image-decode.js']) {
     hash.update(path).update(await readFile(join(root, path)))
   }
   return hash.digest('hex')

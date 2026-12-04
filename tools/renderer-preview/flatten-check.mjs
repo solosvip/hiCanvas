@@ -28,7 +28,8 @@ export async function runFlattenSmoke({ port = Number(process.env.HICANVAS_FLATT
         else if (/\.(?:js|mjs|css|json)$/.test(path)) hash.update(path).update(await readFile(join(root, path)))
       }
     }
-    for (const directory of ['engine', 'renderer', 'model', 'server', 'content-channel', 'tools/renderer-preview']) await visit(directory)
+    // The preview page also runs what it takes from the product host (src/new-editor).
+    for (const directory of ['engine', 'renderer', 'model', 'server', 'content-channel', 'src/new-editor', 'tools/renderer-preview']) await visit(directory)
     return hash.digest('hex')
   }
   const source = await fingerprint()
