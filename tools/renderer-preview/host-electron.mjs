@@ -37,6 +37,8 @@ async function saved(id) {
 
 app.whenReady().then(async () => {
   const report = { errors: [] }, writes = []
+  // While set, the board's saves get no answer, as when the local service is gone (#397).
+  let unanswered = false
   try {
     const window = new BrowserWindow({
       show: false, width: 1200, height: 800, useContentSize: true,
@@ -45,8 +47,10 @@ app.whenReady().then(async () => {
     const page = window.webContents, run = script => page.executeJavaScript(script)
     // Every write the page sends to the local service, as "METHOD /path".
     page.session.webRequest.onBeforeRequest((details, callback) => {
-      if (details.url.startsWith(manifest.base) && details.method !== 'GET') writes.push(`${details.method} ${new URL(details.url).pathname}`)
-      callback({})
+      if (!details.url.startsWith(manifest.base) || details.method === 'GET') return callback({})
+      const write = `${details.method} ${new URL(details.url).pathname}`
+      writes.push(write)
+      callback({ cancel: unanswered && write === 'POST /api/canvas/operations' })
     })
     page.on('console-message', detail => { if (detail.level === 'error') report.errors.push(detail.message.slice(0, 500)) })
     const count = selector => run(`document.querySelectorAll(${JSON.stringify(selector)}).length`)
@@ -80,6 +84,25 @@ app.whenReady().then(async () => {
     page.sendInputEvent({ type: 'keyUp', keyCode: 'z', modifiers: ['meta'] })
     report.newEditor.undone = await until(() => saved('shape:a'), at => at[0] === 100, '撤销存进本机服务')
     report.newEditor.undoWrites = toBoard(writes.splice(0))
+    // #397: while the service does not answer, an edit (the selected first rectangle's left edge
+    // pulled 50 to the right) stays on screen under the old app's notice and leaving is held
+    // back; once the service answers, the edit is saved by itself and the notice goes.
+    const notices = () => run(`[...document.querySelectorAll('.hicanvas-save-feedback')].map(notice => notice.textContent)`)
+    const leave = () => run(`window.hiCanvasPrepareNavigation().then(() => '放行', error => error.message)`)
+    unanswered = true
+    press([101, 140], [[121, 140], [151, 140]])
+    await until(notices, list => list.length > 0, '出现尚未保存的提示')
+    await wait(300)
+    // One notice: the editor's own error line leaves the unanswered save to it.
+    report.unsaved = { notices: await notices() }
+    writeFileSync(join(manifest.output, 'unsaved.png'), (await page.capturePage()).toPNG())
+    report.unsaved.leave = await leave()
+    report.unsaved.held = await saved('shape:a')
+    unanswered = false
+    report.unsaved.saved = await until(() => saved('shape:a'), at => at[0] === 150, '服务答复后自动存上')
+    report.unsaved.after = await until(notices, list => list.length === 0, '提示消失')
+    report.unsaved.leaveAfter = await leave()
+    writes.splice(0)
     // Selecting and moving the view are not the board's: they are saved beside it. The
     // selection is drawn on a canvas: its handles change the pixels around the rectangle.
     const second = '[data-shape-id="shape:b"]', around = { x: 380, y: 100, width: 140, height: 120 }

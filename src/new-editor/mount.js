@@ -5,6 +5,7 @@ import { canvasHandleMetrics } from './handle-metrics.js'
 import { drawInteraction } from './draw-interaction.js'
 import { attachCanvasInput } from './input.js'
 import { keepSideState, readSavedView, openingCamera } from './side-state.js'
+import { guardSaves } from './save-guard.js'
 
 // The new editor on one board (#395): the runtime on the product's channel, the
 // window-free interaction, the renderer and the window's input. The board's element is
@@ -21,10 +22,8 @@ export async function mountNewEditor(host, { channel, actor, boardId, signal, on
   // Only when what to say changes: the interaction's state moves with every pointer move.
   let said = { error: null, notice: null }
   const say = next => { if (next.error !== said.error || next.notice !== said.notice) onStatus(said = next) }
-  // What the window's input or the text view reported stays up until the next save lands; a
-  // selection or view that failed to save, until it is saved.
+  // What the window's input or the text view reported stays up until the next save lands.
   let hostError = null, savedAt = null
-  const sideErrors = new Map()
   try {
     await prepareCanvasFonts(document)
     stillWanted()
@@ -50,8 +49,10 @@ export async function mountNewEditor(host, { channel, actor, boardId, signal, on
     })
     disposers.push(() => interaction.dispose())
     const speak = () => {
-      const state = interaction.state.get(), runtime = session.state.get(), side = sideErrors.values().next().value
-      say({ error: state.lastError || runtime.lastError || hostError || side || null, notice: state.lastNotice || null })
+      const state = interaction.state.get(), runtime = session.state.get()
+      // Work the service did not answer for is the save notice's to show (save-guard.js).
+      const unanswered = runtime.pending?.reason === 'unsaved' && runtime.lastError?.message === runtime.pending.error?.message
+      say({ error: state.lastError || (unanswered ? null : runtime.lastError) || hostError || null, notice: state.lastNotice || null })
     }
     const followSystem = () => interaction.setTheme({ system: system() })
     dark.addEventListener('change', followSystem)
@@ -77,14 +78,12 @@ export async function mountNewEditor(host, { channel, actor, boardId, signal, on
       if (runtime.revision !== savedAt) { savedAt = runtime.revision; hostError = null }
       speak()
     }))
-    disposers.push(keepSideState({
-      interaction, store: session.store, channel, pageId, keepView: savedView.unread,
-      onStatus: (kind, error) => {
-        if (error) sideErrors.set(kind, error)
-        else sideErrors.delete(kind)
-        speak()
-      },
-    }))
+    // What is not saved yet, its retry and the guards before leaving (#397).
+    let side = null
+    const saves = guardSaves({ host, session, onRetry: () => side?.saveNow() })
+    disposers.push(() => saves.dispose())
+    side = keepSideState({ interaction, store: session.store, channel, pageId, keepView: savedView.unread, onStatus: saves.report })
+    disposers.push(() => side.stop())
     canvas.focus({ preventScroll: true })
     return dispose
   } catch (error) {

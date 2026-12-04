@@ -62,6 +62,11 @@ try {
   assert.ok(reopened, '再打开回到上次的视角')
   const { selection: oldSelection, camera, placed, left, ...oldEditor } = report.oldEditor
   assert.deepEqual(oldEditor, { shapes: 3, newEditor: 0 })
+  // #397: the old app's notice while the service does not answer, leaving held back, then saved by itself.
+  assert.deepEqual(report.unsaved, {
+    notices: ['画板修改尚未保存。请保持页面打开，检查本机服务后重试。重试保存'], leave: '画板修改尚未保存：本机服务没有回应，改动先留在窗口里。',
+    held: [100, 100], saved: [150, 100], after: [], leaveAfter: '放行',
+  })
   assert.deepEqual(placed, left, '旧编辑器打开在新编辑器留下的视角')
   assert.deepEqual(camera, beside.camera, '旧编辑器照原样存下这个视角')
   assert.deepEqual(selection.selectedShapes.map(shape => shape.id), ['shape:b', 'shape:c'])

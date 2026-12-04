@@ -50,8 +50,9 @@ const sameRecords = (a, b) => Boolean(a && b && a.length === b.length && a.every
 // `interaction` gives the selection and camera, `store` the board's records, `channel` the two
 // saves. `onStatus(kind, error)` hears when saving a kind ('selection', 'view') starts failing,
 // with an error to show, and null once nothing of it is left unsaved. With `keepView` (the
-// saved view could not be read) the view is not written over until it moves. Returns the
-// function that stops it, saving the view once more.
+// saved view could not be read) the view is not written over until it moves. Returns
+// { saveNow, stop }: `saveNow` checks both at once (the 「重试保存」 button), `stop` stops it,
+// saving the view once more.
 export function keepSideState({ interaction, store, channel, pageId, keepView = false, onStatus = () => {} }) {
   let stopped = false, records = null, selection = { value: null, text: '' }
   const life = { onStatus, closed: () => stopped }
@@ -77,12 +78,18 @@ export function keepSideState({ interaction, store, channel, pageId, keepView = 
   void checkSelection()
   const beats = [setInterval(checkSelection, SELECTION_EVERY_MS), setInterval(checkView, VIEW_EVERY_MS)]
   const first = setTimeout(checkView, FIRST_VIEW_MS)
-  return () => {
-    if (stopped) return
-    stopped = true
-    for (const beat of beats) clearInterval(beat)
-    clearTimeout(first)
-    void checkView.flush()
+  return {
+    saveNow() {
+      void checkSelection()
+      void checkView()
+    },
+    stop() {
+      if (stopped) return
+      stopped = true
+      for (const beat of beats) clearInterval(beat)
+      clearTimeout(first)
+      void checkView.flush()
+    },
   }
 }
 
