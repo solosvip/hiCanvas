@@ -55,14 +55,14 @@ function harness(t, options = {}) {
     if (service.failing) throw new Error('没有回应')
     saves.push([kind, value])
   }
-  const stop = keepSideState({
+  const side = keepSideState({
     interaction: { state: { get: () => state } }, store: { get: id => records[id] }, pageId: 'page:page', ...options,
     channel: { saveSelection: save('selection'), saveView: save('view') },
     onStatus: (kind, error) => heard.push(error ? [kind, error.message] : [kind, 'ok']),
   })
-  t.after(stop)
+  t.after(side.stop)
   const tick = async ms => { t.mock.timers.tick(ms); await settle() }
-  return { records, saves, heard, service, stop, tick, set: patch => { state = { ...state, ...patch } } }
+  return { records, saves, heard, service, stop: side.stop, saveNow: side.saveNow, tick, set: patch => { state = { ...state, ...patch } } }
 }
 const brief = saves => saves.map(([kind, value]) => [kind, kind === 'view' ? value.camera : value.selectedShapes.map(item => item.id)])
 
@@ -110,11 +110,16 @@ test('存的时候又变了：这次存完马上存最新的；存不上只报�
   side.service.failing = true
   side.set({ camera: { x: 5, y: 5, z: 2 } })
   await side.tick(2000)
-  assert.deepEqual(side.heard, [['view', '视角尚未保存：没有回应']], '服务一直不答复，每次都一样失败，只说一次')
+  assert.deepEqual(side.heard, [['view', '没有回应']], '服务一直不答复，每次都一样失败，只说一次')
   side.service.failing = false
   await side.tick(500)
   assert.deepEqual(brief(side.saves).at(-1), ['view', { x: 5, y: 5, z: 2 }])
   assert.deepEqual(side.heard.at(-1), ['view', 'ok'])
+  // The 「重试保存」 button (#397) checks both at once, not at their next beats.
+  side.set({ selectedIds: ['shape:f'], camera: { x: 6, y: 6, z: 2 } })
+  side.saveNow()
+  await settle()
+  assert.deepEqual(brief(side.saves).slice(-2), [['selection', ['shape:f']], ['view', { x: 6, y: 6, z: 2 }]])
 })
 
 test('存不上之后又回到上次存上的样子：没有没存的了，提示收起，不必再存', async t => {
@@ -124,7 +129,7 @@ test('存不上之后又回到上次存上的样子：没有没存的了，提�
   side.service.failing = true
   side.set({ selectedIds: ['shape:f'] })
   await side.tick(250)
-  assert.deepEqual(side.heard, [['selection', '选择状态尚未保存：没有回应']])
+  assert.deepEqual(side.heard, [['selection', '没有回应']])
   side.set({ selectedIds: [] })
   await side.tick(250)
   assert.deepEqual(side.heard.at(-1), ['selection', 'ok'])

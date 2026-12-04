@@ -10,9 +10,9 @@ const tabStorage = () => { try { return window.sessionStorage } catch { return n
 // The open board in the new editor (#395), behind the development switch. Only this
 // writes the board while it is shown: the old editor and its whole-board saves are not
 // mounted at all. Opening, failing to open and failing to save look as they do in the old
-// app (.cowart-status, .hicanvas-save-feedback).
+// app (.cowart-status, .hicanvas-save-feedback); notices that stay up stack in one column.
 export default function NewEditor() {
-  const host = useRef(null)
+  const host = useRef(null), notices = useRef(null)
   const [status, setStatus] = useState({ opening: true })
   const [attempt, setAttempt] = useState(0)
   useEffect(() => {
@@ -21,7 +21,7 @@ export default function NewEditor() {
     const boardId = currentConversationId()
     setStatus({ opening: true })
     mountNewEditor(host.current, {
-      channel: createCanvasChannel(), actor: editorActor(boardId, tabStorage()), boardId, signal: abandoned.signal,
+      channel: createCanvasChannel(), actor: editorActor(boardId, tabStorage()), boardId, signal: abandoned.signal, notices: notices.current,
       onStatus: next => { if (!abandoned.signal.aborted) setStatus(next) },
     }).then(release => {
       if (abandoned.signal.aborted) return release()
@@ -40,7 +40,10 @@ export default function NewEditor() {
           <button type="button" onClick={() => setAttempt(value => value + 1)}>重试</button>
         </p>
       )}
-      {status.error && <p className="hicanvas-save-feedback" role="alert">操作失败：{status.error.message}</p>}
+      <div className="hicanvas-new-editor-alerts">
+        <div className="hicanvas-new-editor-alert-slot" ref={notices} />
+        {status.error && <p className="hicanvas-save-feedback" role="alert">操作失败：{status.error.message}</p>}
+      </div>
       {status.notice && <p className="hicanvas-new-editor-notice" role="status">{status.notice.message}</p>}
     </main>
   )

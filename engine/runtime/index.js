@@ -78,7 +78,9 @@ export async function createEditorSession({ transport, actor }) {
       checked = structuredClone(loaded.store.getStoreSnapshot())
     } finally { loaded.store.dispose() }
     let display = checked
-    let conflict = null
+    // `reported`: what the state says went wrong. Work stuck in a conflict carries the very same
+    // object, so a host tells its own notice's error from any other by identity.
+    let conflict = null, reported = null
     // Work the server already holds (its reply was lost) is saved, not in conflict.
     if (pending && alreadySaved(checked.store, pending.changes)) pending = null
     // Unsaved work first, then the gesture on top. Work stuck in a conflict keeps the
@@ -90,7 +92,8 @@ export async function createEditorSession({ transport, actor }) {
         pending = { ...pending, changes: replay.changes, reason: 'unsaved' }
       } catch (cause) {
         conflict = conflictOf(cause, '没保存上的改动')
-        pending = { ...pending, reason: 'conflict', error: errorData(conflict) }
+        reported = errorData(conflict)
+        pending = { ...pending, reason: 'conflict', error: reported }
       }
     }
     if (gesture && changedIds(gesture).length && !stuck()) {
@@ -100,13 +103,14 @@ export async function createEditorSession({ transport, actor }) {
         gesture = replay.changes
       } catch (cause) {
         conflict = conflictOf(cause, '手势')
+        reported = errorData(conflict)
         gesture = null
       }
     }
     confirmed = { snapshot: checked, revision: value.revision }
     pageId = Object.values(checked.store).find(record => record.typeName === 'page').id
     if (!stuck()) restore(display)
-    status({ revision: value.revision, isGestureActive: gesture !== null, ...(conflict && { lastError: errorData(conflict) }) })
+    status({ revision: value.revision, isGestureActive: gesture !== null, ...(reported && { lastError: reported }) })
     return conflict
   }
   async function refreshNow() {
@@ -196,10 +200,11 @@ export async function createEditorSession({ transport, actor }) {
   async function settle(error, carried) {
     if (error.code === 'conflict' || error.code === 'limit') {
       const outcome = carried && pending && (stuck() || error.code !== 'conflict') ? 'kept' : 'dropped'
-      if (outcome === 'kept') pending = { changes: unsavedWork(), reason: error.code === 'conflict' ? 'conflict' : 'rejected', error: errorData(error) }
+      const reported = errorData(error)
+      if (outcome === 'kept') pending = { changes: unsavedWork(), reason: error.code === 'conflict' ? 'conflict' : 'rejected', error: reported }
       else if (gesture) revert(gesture)
       gesture = null
-      status({ isGestureActive: false, lastError: errorData(error) })
+      status({ isGestureActive: false, lastError: reported })
       return outcome
     }
     const unsaved = unsavedWork(), stuckReason = stuck() && pending.reason, unanswered = error.code === 'unreachable'

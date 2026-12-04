@@ -1,6 +1,6 @@
 {
   "name": "hicanvas",
-  "version": "0.0.210",
+  "version": "0.0.211",
   "private": true,
   "description": "Standalone canvas based on Cowart. Conversation isolation, custom image providers and MCP.",
   "type": "module",

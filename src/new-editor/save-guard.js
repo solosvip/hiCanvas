@@ -1,0 +1,87 @@
+import { react } from '@tldraw/state'
+import { createPersistenceFeedback } from '../persistenceFeedback.js'
+import { offerNavigationGuard, CHANGED_WHILE_SAVING } from '../canvasNavigation.js'
+
+// While something is not saved, the old app's notice and its 「重试保存」 button
+// (src/persistenceFeedback.js), and the same guards before leaving (#397). Measured in the old app
+// beside the new one (tools/renderer-preview/host-check.mjs, the service not answering): the same
+// notice, and a failed board save tried again every 500 ms (503 and 505 ms apart) until it goes
+// through; here the wait grows after each failure (ADR 0020). As src/editor/App.jsx does, while the
+// board is in a version conflict 「重试保存」 leaves the board alone and leaving is refused.
+// The selection and the view fail and recover on their own beats (side-state.js); closing the
+// window asks first while anything is unsaved (beforeunload); the desktop app's
+// window.hiCanvasPrepareNavigation waits for the board to be saved before it switches boards or
+// closes, and refuses while it is not.
+const RETRY_AFTER_MS = 500
+// A service that answers every save with an error is not asked twice a second for ever: after
+// each retry that fails, the next waits twice as long, up to this.
+const RETRY_AT_MOST_MS = 5000
+// The old app's words: its save refuses while the board is in a version conflict.
+const CONFLICT_FIRST = '请先处理画板版本冲突。'
+
+// Whether the save notice already says what the runtime's error says: work held back carries
+// the very same error object the runtime reports (engine/runtime), so others keep their line.
+export const noticeShows = runtime => runtime.pending !== null && runtime.lastError === runtime.pending.error
+
+// `session` is the editor runtime; the notice goes into `notices`; `onRetry` saves the selection
+// and view again at once. Returns { report(kind, error), dispose }: `report` hears how the
+// selection ('selection') and view ('view') saves go, an error while one fails, null once saved.
+export function guardSaves({ host, notices = host, session, onRetry = () => {} }) {
+  const view = host.ownerDocument.defaultView
+  let timer = null, retries = 0, disposed = false
+  const unsaved = () => {
+    const { pending, isSubmitting, isGestureActive } = session.state.get()
+    return pending !== null || isSubmitting || isGestureActive
+  }
+  // Only work kept because the service did not answer is sent again; work that no longer fits
+  // the server's version waits for the backup first (#398).
+  const unanswered = () => session.state.get().pending?.reason === 'unsaved'
+  function retryBoard() {
+    if (disposed || !unanswered()) return
+    try { session.retry().catch(() => {}) } catch { /* 手势进行中：松手时一起存。 */ }
+  }
+  function retryLater() {
+    timer = null
+    retries++
+    retryBoard()
+  }
+  const feedback = createPersistenceFeedback(notices, () => { retryBoard(); onRetry() }, unsaved)
+  const stopWatching = react('new editor save feedback', () => {
+    const { pending, isSubmitting, isGestureActive } = session.state.get()
+    if (pending) feedback.failed('canvas')
+    else {
+      feedback.saved('canvas')
+      retries = 0
+    }
+    // Set once per wait: other people's changes arriving meanwhile do not push it back.
+    if (pending?.reason !== 'unsaved' || isSubmitting || isGestureActive) {
+      clearTimeout(timer)
+      timer = null
+    } else if (timer === null) timer = setTimeout(retryLater, Math.min(RETRY_AFTER_MS * 2 ** retries, RETRY_AT_MOST_MS))
+  })
+  async function prepareNavigation() {
+    await session.whenIdle()
+    if (unanswered()) {
+      try { await session.retry() } catch { /* 还没存上：下面照实说。 */ }
+      await session.whenIdle()
+    }
+    const { pending, isGestureActive } = session.state.get()
+    if (isGestureActive) throw new Error(CHANGED_WHILE_SAVING)
+    if (pending?.reason === 'unsaved') throw new Error(`画板修改尚未保存：${pending.error?.message || '本机服务没有答复'}`)
+    if (pending) throw new Error(CONFLICT_FIRST)
+  }
+  const withdraw = offerNavigationGuard(view, prepareNavigation)
+  return {
+    report(kind, error) {
+      if (error) feedback.failed(kind)
+      else feedback.saved(kind)
+    },
+    dispose() {
+      disposed = true
+      stopWatching()
+      clearTimeout(timer)
+      feedback.dispose()
+      withdraw()
+    },
+  }
+}
