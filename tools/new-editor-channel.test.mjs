@@ -38,7 +38,10 @@ const quiet = { EventSource: class { addEventListener() {} removeEventListener()
 
 test('新编辑器经产品通道在真的本机服务上保存、撤销、重做，别人的改动刷新后进来', async t => {
   const host = await service(t)
-  const session = await createEditorSession({ transport: createCanvasChannel({ url: host.url, ...quiet }), actor: 'ui:channel-test' })
+  const channel = createCanvasChannel({ url: host.url, ...quiet }), read = channel.read
+  let reads = 0
+  channel.read = () => { reads++; return read() }
+  const session = await createEditorSession({ transport: channel, actor: 'ui:channel-test' })
   t.after(() => session.dispose())
   await session.commitCommands([shape('a')], { expectedRevision: session.state.get().revision })
   assert.ok((await host.saved())['shape:a'])
@@ -46,9 +49,12 @@ test('新编辑器经产品通道在真的本机服务上保存、撤销、重�
   assert.equal((await host.saved())['shape:a'], undefined)
   await session.redo()
   assert.ok((await host.saved())['shape:a'])
-  // Nothing left to redo: refused as empty, with no error for the window to show (#415).
+  // Nothing left to redo: refused as empty, with no error for the window to show and no read
+  // back (the window is already on the latest board, #415).
+  const readsBefore = reads
   await assert.rejects(session.redo(), error => error.code === 'history-empty')
   assert.equal(session.state.get().lastError, null)
+  assert.equal(reads, readsBefore)
   const { revision } = await host.api(`/api/canvas?conversation=${host.id}`)
   await host.api(`/api/canvas/operations?conversation=${host.id}`, 'POST', { expectedRevision: revision, operations: [shape('other')] })
   await session.refresh()

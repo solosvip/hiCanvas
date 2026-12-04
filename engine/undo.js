@@ -159,7 +159,7 @@ function moveHistory(snapshot, history, actor, direction) {
   }
 }
 
-/** 返回 { snapshot, changes, history }；失败抛 conflict，所有输入保持不变。 */
+/** 返回 { snapshot, changes, history }；没有可撤销的抛 history-empty，撤不了的抛 conflict（#415），所有输入保持不变。 */
 export function undoCanvasTransaction(snapshot, history, actor) {
   return moveHistory(snapshot, history, actor, 'undo')
 }

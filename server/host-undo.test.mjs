@@ -50,7 +50,7 @@ test('交错操作者各撤各的，同名操作者在其他画板没有历史',
   const { body } = await f.api('/api/conversations/open', 'POST', { createNew: true })
   const current = (await f.api(`/api/canvas?conversation=${body.conversation.id}`)).body
   const other = await f.api(`/api/canvas/undo?conversation=${body.conversation.id}`, 'POST', { actor: 'ui:A', expectedRevision: current.revision })
-  assert.equal(other.status, 409)
+  assert.deepEqual([other.status, other.body.code], [409, 'history-empty'])
   assert.match(other.body.error, /没有可撤销/)
 })
 
@@ -65,7 +65,7 @@ test('放弃没存上的改动后只清掉这个窗口的撤销重做：画板�
   assert.deepEqual(await f.read(), before)
   for (const [direction, words] of [['undo', /没有可撤销/], ['redo', /没有可重做/]]) {
     const refused = await f.move(direction, 'ui:A')
-    assert.equal(refused.status, 409)
+    assert.deepEqual([refused.status, refused.body.code], [409, 'history-empty'])
     assert.match(refused.body.error, words)
   }
   assert.equal((await f.move('undo', 'ai:B')).status, 200)
