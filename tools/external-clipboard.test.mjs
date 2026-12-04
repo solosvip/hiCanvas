@@ -2,7 +2,7 @@ import './test-sandbox.mjs'
 import './renderer-test-fonts.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { parseExternalClipboard } from './renderer-preview/clipboard-external.js'
+import { parseExternalClipboard } from '../src/new-editor/clipboard-external.js'
 import { createClipboardContent, encodeClipboardContent, executeCanvasCommands, planClipboardPaste } from '../engine/index.js'
 import { createCanvasSnapshot } from '../model/index.js'
 

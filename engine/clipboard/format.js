@@ -18,7 +18,8 @@ export function decodeClipboardContent(formats) {
   let json = plain
   if (marked) {
     if (html.length > MAX_CLIPBOARD_BYTES * 6) throw new CanvasEditError('剪贴板内容超过大小上限。')
-    const match = html.match(/^\s*<div data-hicanvas-clipboard="1">([\s\S]*)<\/div>\s*$/)
+    // Read back from the system clipboard, the browser may put charset tags in front (#404).
+    const match = html.match(/^\s*(?:<meta\b[^>]*>\s*)*<div data-hicanvas-clipboard="1">([\s\S]*)<\/div>\s*$/)
     if (!match) throw new CanvasEditError('内部剪贴板HTML封装无效。')
     json = unescape(match[1])
   }

@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { createCanvasSnapshot } from '../model/index.js'
 import { createCanvasInteraction, createEditorSession, executeCanvasCommands, createClipboardContent, encodeClipboardContent } from '../engine/index.js'
 import { memoryTransport } from '../tools/renderer-preview/transport.js'
-import { parseExternalClipboard } from '../tools/renderer-preview/clipboard-external.js'
+import { parseExternalClipboard } from '../src/new-editor/clipboard-external.js'
 
 const oldUrl = 'https://old.example.invalid/page', newUrl = 'https://new.example.invalid/page'
 const tick = () => new Promise(resolve => setImmediate(resolve))

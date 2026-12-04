@@ -66,6 +66,14 @@ try {
   assert.deepEqual(camera, beside.camera, '旧编辑器照原样存下这个视角')
   assert.deepEqual(selection.selectedShapes.map(shape => shape.id), ['shape:b', 'shape:c'])
   assert.deepEqual(selection, oldSelection, '依次选中同样两个矩形，新旧存下的描述一样，顺序也一样')
+  // #404: copying writes the board's own and plain text to the clipboard; pasting it saves a copy through the paste route;
+  // cutting the copy takes it away; plain text from another app becomes a text.
+  assert.deepEqual(report.clipboard, {
+    copyTaken: true, copied: ['text/html', 'text/plain'], pasteTaken: true, shapes: 4,
+    writes: ['POST /api/canvas/clipboard/copy', 'POST /api/canvas/clipboard/paste'],
+    cutTaken: true, afterCut: 3, cutWrites: ['POST /api/canvas/clipboard/copy', 'POST /api/canvas/operations'],
+    textTaken: true, text: ['text'], textWrites: ['POST /api/canvas/clipboard/paste'],
+  })
   // Built as `npm run build` does, in a process of its own: the development server above has
   // already put this one in development mode, and a build here would keep the switch.
   const dist = join(output, 'dist'), assets = join(dist, 'app-assets'), { NODE_ENV, ...env } = process.env

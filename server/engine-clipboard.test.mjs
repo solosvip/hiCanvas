@@ -96,6 +96,11 @@ test('自有剪贴板格式保留Unicode和HTML字面内容，外部内容留给
   assert.equal(decodeClipboardContent({ 'text/plain': '普通文本' }), null)
   assert.equal(decodeClipboardContent({ 'text/html': '<div data-tldraw>{}</div>' }), null)
   assert.throws(() => decodeClipboardContent({ 'text/html': '<div data-hicanvas-clipboard="1">broken</div>' }))
+  // Read back from the system clipboard (#404), the browser may put a charset tag in front and
+  // write the text again with only &, < and > escaped.
+  const reread = `<meta charset='utf-8'>${formats['text/html'].replaceAll('&quot;', '"').replaceAll('&#39;', "'")}`
+  assert.deepEqual(decodeClipboardContent({ 'text/html': reread }), content)
+  assert.throws(() => decodeClipboardContent({ 'text/html': `<p>前面</p>${formats['text/html']}` }), /封装无效/)
 })
 
 test('粘贴拒绝重复ID、伪造根、缺失资源和不受支持的格式，整批目标不变', () => {

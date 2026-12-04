@@ -46,7 +46,7 @@ import { createCopyImageClipboard } from './copy-image-clipboard.js'
 import { createBrowserPrint } from './print-host.js'
 import { installExportProbe } from './export-probe.js'
 import { readBoard } from './board-state.js'
-import { createPreviewClipboard } from './clipboard.js'
+import { createWindowClipboard } from '../../src/new-editor/clipboard.js'
 import { observeEditorTarget } from '../perf/editor-observation.js'
 import { createExternalClipboardProbe } from './external-clipboard-probe.js'
 import { attachEmbedsUi } from './embeds-ui.js'
@@ -155,7 +155,10 @@ try {
   const camera = await transport.loadCamera?.() || metadata.viewState.camera
   let hostError = null, wasSubmitting = false, wasClipboardBusy = false, lastEmbedId = null
   const showError = error => { hostError = error; status.textContent = `操作失败：${error.message}` }
-  clipboardAdapter = createPreviewClipboard({ host, transport, sandbox: metadata.clipboardFixture === true || metadata.slidesFixture === true || params.get('resourceConflicts') === '1' && metadata.imageImportFixture === true, onError: showError })
+  // Fixtures keep the clipboard in memory: the system's is never touched.
+  const sandbox = metadata.clipboardFixture === true || metadata.slidesFixture === true
+    || params.get('resourceConflicts') === '1' && metadata.imageImportFixture === true
+  clipboardAdapter = createWindowClipboard({ host, transport, sandbox, onError: showError })
   disposers.push(installResourceConflictsProbe({ params, metadata, transport, clipboardAdapter }))
   session = await createEditorSession({ transport, actor })
   disposers.push(() => session.dispose())
