@@ -27,6 +27,23 @@ export function assertUnchanged(records, changes) {
   }
 }
 
+// The server already holds this work: what it added or changed is there as written,
+// what it removed is gone. A reply lost after saving looks like this.
+export function alreadySaved(records, changes) {
+  const written = [...Object.values(changes.added), ...Object.values(changes.updated).map(([, after]) => after)]
+  return changedIds(changes).length > 0 && Object.keys(changes.removed).every(id => !Object.hasOwn(records, id))
+    && written.every(record => isEqual(records[record.id], record))
+}
+
+// Lays `changes` again onto `snapshot`: the records they touch must be as they found
+// them, and they may not reach any other record.
+export function replayOnto(snapshot, changes, execute) {
+  assertUnchanged(snapshot.store, changes)
+  const replay = execute(snapshot, changesToCommands(changes)), allowed = new Set(changedIds(changes))
+  if (changedIds(replay.changes).some(id => !allowed.has(id))) throw new CanvasEditError('手势重放会连带修改别人的记录。', 'conflict')
+  return { snapshot: replay.snapshot, changes: netChanges([replay.changes]) }
+}
+
 export function errorData(error) {
   return Object.freeze({ code: error.code || 'error', message: String(error.message || error).split('\n')[0] })
 }
