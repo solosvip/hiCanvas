@@ -4,6 +4,10 @@ export const mul = (p, n) => ({ x: p.x * n, y: p.y * n })
 export const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y)
 export const lerp = (a, b, t) => add(a, mul(sub(b, a), t))
 export const unit = p => mul(p, 1 / (Math.hypot(p.x, p.y) || 1))
+// Curves are written with four decimals, as legacy writes them (#376): the same numbers fill the
+// same pixels, where full precision tips an edge pixel by a quarter now and then.
+export const pathNumber = value => +value.toFixed(4)
+export const pathPoint = p => `${pathNumber(p.x)},${pathNumber(p.y)}`
 export const pathOf = (points, close = false) => points.map((p, i) => `${i ? 'L' : 'M'}${p.x},${p.y}`).join(' ') + (close ? ' Z' : '')
 export function pointBounds(points) {
   if (!points.length) return { x: 0, y: 0, w: 0, h: 0 }
@@ -52,10 +56,10 @@ export function linePath(props) {
   // coincide with vertices; interior controls advance 5/24 of the neighbour span.
   const controls = points.map((p, i) => i && i < points.length - 1 ? mul(sub(points[i + 1], points[i - 1]), 5 / 24) : { x: 0, y: 0 })
   const flattened = [points[0]]
-  let d = pathOf([points[0]])
+  let d = `M${pathPoint(points[0])}`
   for (let i = 1; i < points.length; i++) {
     const a = points[i - 1], b = add(a, controls[i - 1]), end = points[i], c = sub(end, controls[i])
-    d += ` C${b.x},${b.y} ${c.x},${c.y} ${end.x},${end.y}`
+    d += ` C${[b, c, end].map(pathPoint).join(' ')}`
     flattenCubic(a, b, c, end, flattened)
   }
   return polyline(flattened, d)

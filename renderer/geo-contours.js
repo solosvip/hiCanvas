@@ -1,5 +1,5 @@
 import { CURVE_METRICS } from './geo-metrics.js'
-import { flattenCubic } from './connection-path.js'
+import { flattenCubic, pathPoint } from './connection-path.js'
 
 const point = (x, y) => ({ x, y })
 const polygon = coordinates => coordinates.map(([x, y]) => point(x, y))
@@ -60,7 +60,7 @@ const KAPPA = 4 * (Math.SQRT2 - 1) / 3 // A quarter turn as one cubic: 27.6142 o
 // As in the legacy drawing, Z closes a straight last side and a curve simply ends at the start.
 function run(w, h, start, pieces) {
   const limit = Math.max(CURVE_METRICS.minimumTolerance, Math.max(w, h) * CURVE_METRICS.relativeTolerance)
-  const points = [], words = [`M${start[0]},${start[1]}`]
+  const points = [], words = [`M${pathPoint(point(...start))}`]
   let from = point(...start), closing = ''
   for (const piece of pieces) {
     const at = piece.map(([x, y]) => point(x, y)), end = at[at.length - 1]
@@ -68,10 +68,10 @@ function run(w, h, start, pieces) {
       const chords = [from]
       flattenCubic(from, at[0], at[1], end, chords, limit)
       points.push(...chords.slice(0, -1))
-      words.push(`C${at.map(p => `${p.x},${p.y}`).join(' ')}`)
+      words.push(`C${at.map(pathPoint).join(' ')}`)
     } else if (end.x !== from.x || end.y !== from.y) {
       points.push(from)
-      if (end.x !== start[0] || end.y !== start[1]) words.push(`L${end.x},${end.y}`)
+      if (end.x !== start[0] || end.y !== start[1]) words.push(`L${pathPoint(end)}`)
       else closing = ' Z'
     }
     from = end

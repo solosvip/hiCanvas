@@ -25,26 +25,33 @@ const connection = (type, props) => { const shape = make(type, props); return [s
 const box = (w, h) => [{ points: [{ x: 0, y: 0 }, { x: w, y: 0 }, { x: w, y: h }, { x: 0, y: h }], closed: true }]
 const geos = ['rectangle', 'triangle', 'diamond', 'pentagon', 'hexagon', 'octagon', 'star', 'rhombus', 'rhombus-2', 'oval', 'trapezoid', 'arrow-right', 'arrow-left', 'arrow-up', 'arrow-down', 'x-box', 'check-box', 'heart', 'cloud']
 
-test('图形的轮廓就是画它的那份外形，虚线和点线也是整条；椭圆是真椭圆', () => {
-  for (const geo of geos) for (const dash of ['solid', 'dashed', 'dotted']) {
+test('图形的轮廓就是画它的那份外形，虚线和点线也是整条；曲线图形照画它的曲线描', () => {
+  for (const geo of [...geos, 'ellipse']) for (const dash of ['solid', 'dashed', 'dotted']) {
     const shape = make('geo', { geo, w: 160, h: 100, dash }), contour = getGeoContour(shape.props), [line, ...marks] = getShapeOutline(shape)
     assert.equal(line.points, contour.outline, `${geo} 不另算一份`); assert.equal(line.closed, true)
+    assert.equal(line.d, contour.continuous ? contour.path : undefined, `${geo} 的曲线`)
     assert.deepEqual(marks, contour.decorations.map(points => ({ points, closed: false })), geo)
     assert.equal(marks.length > 0, ['x-box', 'check-box'].includes(geo), geo)
   }
-  assert.deepEqual(getShapeOutline(make('geo', { geo: 'ellipse', w: 160, h: 100, dash: 'solid' })), [{ ellipse: { x: 80, y: 50, rx: 80, ry: 50 } }])
 })
 
 test('手绘图形跟着圆角走，不跟着抖动走', () => {
   for (const geo of ['rectangle', 'x-box', 'ellipse', 'heart']) {
     const shape = make('geo', { geo, w: 160, h: 100, dash: 'draw' }), drawn = getHandDrawnContour(shape), [line, ...marks] = getShapeOutline(shape)
-    assert.equal(line.points, drawn.center, geo); assert.equal(line.closed, true)
+    assert.equal(line.points, drawn.center, geo)
+    assert.equal(line.closed, true)
+    assert.equal(line.d, drawn.centerPath, geo)
     assert.deepEqual(marks.map(mark => mark.points), drawn.marks, geo); assert.ok(marks.every(mark => !mark.closed))
+    assert.deepEqual(marks.map(mark => mark.d), drawn.markPaths, geo)
     assert.equal(marks.length, geo === 'x-box' ? 2 : 0)
   }
   for (const geo of ['x-box', 'check-box']) {
     const { props } = make('geo', { geo, w: 160, h: 100, dash: 'draw' }), { marks } = getHandDrawnContour({ type: 'geo', props })
-    for (const [i, line] of getGeoContour(props).decorations.entries()) for (const end of [0, -1]) assert.deepEqual([marks[i].at(end).x, marks[i].at(end).y], [line.at(end).x, line.at(end).y], `${geo} 的记号两头不圆`)
+    // A hand-drawn cross stops 0.62 pen widths (m: 3.5) short of each corner.
+    const inset = geo === 'x-box' ? .62 * 3.5 : 0, inward = (value, side) => value + (value < side / 2 ? inset : -inset)
+    for (const [i, line] of getGeoContour(props).decorations.entries()) for (const end of [0, -1]) {
+      assert.deepEqual([marks[i].at(end).x, marks[i].at(end).y], [inward(line.at(end).x, 160), inward(line.at(end).y, 100)], `${geo} 的记号两头不圆`)
+    }
   }
   const { center } = getHandDrawnContour(make('geo', { geo: 'rectangle', w: 160, h: 100, dash: 'draw' }))
   for (const p of center) {
@@ -85,7 +92,7 @@ test('笔迹、荧光笔走中线；闭合的接上；只有一个点的是墨�
 
 test('线条走中线，箭头画身和头：身在闭合的头和文字框前停下，开口的头不挡', () => {
   const [line, path] = connection('line', { dash: 'solid', points: { a1: { id: 'a1', index: 'a1', x: 0, y: 0 }, a2: { id: 'a2', index: 'a2', x: 160, y: 60 } } })
-  assert.deepEqual(getShapeOutline(line, path), [{ points: path.path.points, closed: false }])
+  assert.deepEqual(getShapeOutline(line, path), [{ points: path.path.points, closed: false, d: path.path.d }])
   const arrow = props => connection('arrow', { start: { x: 0, y: 0 }, end: { x: 300, y: 0 }, bend: 0, dash: 'solid', size: 'l', arrowheadStart: 'none', arrowheadEnd: 'none', ...props })
   const [bare, bareGeometry] = arrow({}); assert.deepEqual(getShapeOutline(bare, bareGeometry), [{ points: bareGeometry.path.points, closed: false }])
   for (const head of ['triangle', 'square', 'dot', 'diamond', 'inverted']) {

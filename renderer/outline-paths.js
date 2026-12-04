@@ -27,7 +27,13 @@ function buildPath(lines, chain) {
     bounds.left = Math.min(bounds.left, x); bounds.right = Math.max(bounds.right, x); bounds.top = Math.min(bounds.top, y); bounds.bottom = Math.max(bounds.bottom, y)
     return { x, y }
   }
-  for (const { points, closed, ellipse } of lines) {
+  for (const { points, closed, ellipse, d } of lines) {
+    if (d) {
+      // Turned as a whole; `points` follow the curves closely enough to bound them.
+      for (const point of points) place(point)
+      path.addPath(new Path2D(d), { a: cos, b: sin, c: -sin, d: cos, e: 0, f: 0 })
+      continue
+    }
     if (ellipse) {
       const { x, y, rx, ry } = ellipse, center = place({ x, y })
       for (const dx of [-rx, rx]) for (const dy of [-ry, ry]) place({ x: x + dx, y: y + dy })

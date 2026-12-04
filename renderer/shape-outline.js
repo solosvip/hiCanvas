@@ -9,10 +9,12 @@ import { getStrokeGeometry } from './stroke-geometry.js'
 // at 400%, one object at a time.
 // - Shapes: the plain outline, also when the pen line is dashed. A hand-drawn
 //   one follows the same rounded corners but not the wobble. The marks of an
-//   x-box and a check-box belong to it.
+//   x-box and a check-box belong to it. Curves are drawn as the curves (`d`, in
+//   the shape's own coordinates), as legacy does (#376); `points` only bound them.
 // - Text, note, image, video, frame, bookmark, embed: the box, also when the
 //   picture is cropped or missing. Cropped to a circle: the ellipse.
-// - Pen, highlight and line: the line down the middle, not its edges.
+// - Pen, highlight and line: the line down the middle, not its edges. A curved
+//   line is its exact curves, hand-drawn too (#376).
 // - Arrow: its body and heads. The body stops at a closed head and at the label;
 //   the label has a box of its own, 4.25 larger all round (24.3/27/32.4/37.8 high
 //   labels measured 32.8/35.5/40.9/46.3; twice that at scale 2), as round as
@@ -24,7 +26,8 @@ const cornerSteps = 8
 
 const box = ({ w, h }) => [{ x: 0, y: 0 }, { x: w, y: 0 }, { x: w, y: h }, { x: 0, y: h }]
 const closed = points => ({ points, closed: true }), open = points => ({ points, closed: false })
-// Drawn as a real ellipse too: sampled, it would show its corners at 800%.
+const curved = (points, isClosed, d) => ({ points, closed: isClosed, d })
+// A circle-cropped picture: drawn as a real ellipse, sampled it would show its corners at 800%.
 const round = ({ rx, ry }) => ({ ellipse: { x: rx, y: ry, rx, ry } })
 
 function roundedBox({ x, y, w, h }, radius) {
@@ -73,7 +76,7 @@ function outside(points, regions) {
 
 const boxed = shape => { const size = getShapeBounds(shape); return size && size.w > 0 && size.h > 0 ? [closed(box(size))] : [] }
 const connection = {
-  line: (_shape, geometry) => [open(geometry.path.points)],
+  line: (_shape, geometry) => [curved(geometry.path.points, false, geometry.path.d)],
   arrow(shape, geometry) {
     const label = geometry.label && roundedBox(geometry.label.box, geometry.width), heads = geometry.heads
     const body = outside(geometry.path.points, [...heads.filter(head => head.closed).map(head => head.points), ...(label ? [label] : [])])
@@ -83,10 +86,10 @@ const connection = {
 const outlines = Object.freeze({
   geo(shape) {
     const drawn = getHandDrawnContour(shape)
-    if (drawn) return [closed(drawn.center), ...drawn.marks.map(open)]
+    if (drawn) return [curved(drawn.center, true, drawn.centerPath), ...drawn.marks.map((mark, i) => curved(mark, false, drawn.markPaths[i]))]
     const contour = getGeoContour(shape.props)
     if (!contour) return []
-    return [contour.ellipse ? round(contour.ellipse) : closed(contour.outline), ...contour.decorations.map(open)]
+    return [contour.continuous ? curved(contour.outline, true, contour.path) : closed(contour.outline), ...contour.decorations.map(open)]
   },
   image: shape => shape.props.crop?.isCircle ? boxed(shape).map(() => round({ rx: shape.props.w / 2, ry: shape.props.h / 2 })) : boxed(shape),
   text: boxed, note: boxed, video: boxed, frame: boxed, bookmark: boxed, embed: boxed,

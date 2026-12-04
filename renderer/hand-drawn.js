@@ -1,5 +1,6 @@
+import { pathPoint } from './connection-path.js'
 import { getGeoContour } from './geo-contours.js'
-import { strokeWidth } from './geo-metrics.js'
+import { CURVE_METRICS, strokeWidth } from './geo-metrics.js'
 
 // 2026-11-25 对照运行中的旧版画面测量，未参照任何源码。
 // Synthetic 160 × 100 shapes, stable IDs shape:hand-{kind}-{size}; 400%, DPR 2
@@ -28,25 +29,58 @@ function phaseOf(id) {
   return hash / 2 ** 32 * tau
 }
 
-function roundedPolygon(points, width, spacing, closed = true) {
+// 2026-12-03, isolated legacy (#376): the hover and selection line of a hand-drawn shape, read
+// from its public indicator path for 280 shapes (sixteen kinds, four boxes, four pen sizes, scale
+// 1 and 2); every number agrees to 0.0001. Each corner is one quadratic curve whose control
+// point is the corner. It leaves each side as far from the corner as twice the pen width times
+// the corner's angle over a right angle (twice the pen width at a right angle or wider), but no
+// more than a quarter of that side. The two ends of an open line are not rounded. The pen
+// wobbles about this line; the selection line is this line, drawn as the curves (`path`).
+function cornerOf(previous, vertex, next, width) {
+  const a = Math.atan2(previous.y - vertex.y, previous.x - vertex.x), b = Math.atan2(next.y - vertex.y, next.x - vertex.x)
+  const angle = Math.PI - Math.abs(Math.PI - Math.abs(a - b)), most = 2 * width * Math.min(1, angle / (Math.PI / 2))
+  const toward = side => {
+    const length = distance(vertex, side)
+    return length ? mix(vertex, side, Math.min(most, length / 4) / length) : vertex
+  }
+  return { vertex, in: toward(previous), out: toward(next) }
+}
+
+const word = (letter, ...points) => `${letter}${points.map(pathPoint).join(' ')}`
+
+// Chords that stay within `tolerance` of the quadratic: its bend is the same all along, so even
+// steps are enough. At least eight keep the pen's wobble round in a small corner.
+function curveSteps({ in: from, vertex, out }, tolerance) {
+  const bend = Math.hypot(from.x - 2 * vertex.x + out.x, from.y - 2 * vertex.y + out.y)
+  return Math.max(8, Math.ceil(Math.sqrt(bend / (4 * tolerance))))
+}
+
+// Written as the legacy line is: a closed one from where the first corner ends, round to it; an
+// open one from its first point to its last.
+function cornerPath(corners, closed) {
+  const turn = corner => `${word('L', corner.in)} ${word('Q', corner.vertex, corner.out)}`
+  if (closed) return [word('M', corners[0].out), ...corners.slice(1).map(turn), turn(corners[0])].join(' ')
+  const middle = corners.slice(1, -1).map(turn)
+  return [word('M', corners[0].vertex), ...middle, word('L', corners.at(-1).vertex)].join(' ')
+}
+
+function roundedPolygon(points, width, spacing, tolerance, closed = true) {
   const result = [], length = points.length
-  const entries = points.map((p, i) => {
-    const previous = points[(i + length - 1) % length], next = points[(i + 1) % length]
-    const trim = !closed && (i === 0 || i === length - 1) ? 0 : Math.min(width * 2, distance(previous, p) * .28, distance(next, p) * .28)
-    return { vertex: p, in: mix(p, previous, trim / (distance(previous, p) || 1)), out: mix(p, next, trim / (distance(next, p) || 1)) }
-  })
+  const corners = points.map((p, i) => !closed && (i === 0 || i === length - 1)
+    ? { vertex: p, in: p, out: p }
+    : cornerOf(points[(i + length - 1) % length], p, points[(i + 1) % length], width))
   for (let i = 0; i < length; i++) {
-    const corner = entries[i]
+    const corner = corners[i]
     result.push(corner.in)
-    if (distance(corner.in, corner.out) > 0) for (let step = 1; step <= 8; step++) {
-      const t = step / 8
+    if (distance(corner.in, corner.out) > 0) for (let step = 1, steps = curveSteps(corner, tolerance); step <= steps; step++) {
+      const t = step / steps
       result.push(mix(mix(corner.in, corner.vertex, t), mix(corner.vertex, corner.out, t), t))
     }
     if (!closed && i === length - 1) continue
-    const next = entries[(i + 1) % length].in, segments = Math.min(32, Math.ceil(distance(corner.out, next) / spacing))
+    const next = corners[(i + 1) % length].in, segments = Math.min(32, Math.ceil(distance(corner.out, next) / spacing))
     for (let step = 1; step < segments; step++) result.push(mix(corner.out, next, step / segments))
   }
-  return result
+  return { points: result, path: cornerPath(corners, closed) }
 }
 
 function smoothSamples(points, spacing) {
@@ -58,19 +92,6 @@ function smoothSamples(points, spacing) {
     while (edge < lengths.length - 1 && start + lengths[edge] < target) start += lengths[edge++]
     return mix(points[edge], points[(edge + 1) % points.length], (target - start) / (lengths[edge] || 1))
   })
-}
-
-function measuredStar(w, h) {
-  // Raster intersections give half-radius inner vertices (e.g. x=55.3,
-  // y=32.9 for the upper-left notch at 160×100). This is draw-only;
-  // the pre-existing nominal query contour and all other dash styles stay put.
-  const points = Array.from({ length: 10 }, (_, i) => {
-    const angle = i * Math.PI / 5 - Math.PI / 2, radius = i % 2 ? .5 : 1
-    return { x: Math.cos(angle) * radius, y: Math.sin(angle) * radius }
-  })
-  const minX = Math.min(...points.map(p => p.x)), minY = Math.min(...points.map(p => p.y))
-  const dx = Math.max(...points.map(p => p.x)) - minX, dy = Math.max(...points.map(p => p.y)) - minY
-  return points.map(p => ({ x: (p.x - minX) / dx * w, y: (p.y - minY) / dy * h }))
 }
 
 function insidePolygon(point, points) {
@@ -134,6 +155,17 @@ function brush(points, width, mean, phase, closed = true) {
   return { outline: Object.freeze(outline.map(({ normal: _normal, ...p }) => Object.freeze(p))), fillPath: path(outline), strokePath }
 }
 
+// Legacy (#376, same reading): a hand-drawn cross stops 0.62 pen widths short of each corner,
+// across and down, never past the far side; the drawn cross does too. The tick is where it is
+// in a plain check-box.
+const CROSS_INSET = .62
+function markLines(geo, decorations, w, h, width) {
+  if (geo !== 'x-box') return decorations
+  const inset = CROSS_INSET * width
+  const inward = (value, side) => Math.min(side, Math.max(0, value + (value < side / 2 ? inset : -inset)))
+  return decorations.map(mark => mark.map(p => ({ x: inward(p.x, w), y: inward(p.y, h) })))
+}
+
 // Local document geometry only. Camera, translation, time and drawing order are
 // deliberately absent from both the seed and cache signature. Cache is weak and
 // keyed by document props, so removed records can be collected.
@@ -145,14 +177,24 @@ export function getHandDrawnContour(shape) {
   const previous = cache.get(props)
   if (previous?.signature === signature) return previous.value
   const width = strokeWidth(props), scale = props.scale || 1, phase = phaseOf(shape.id || ''), spacing = 12 * scale
-  const nominal = props.geo === 'star' ? measuredStar(props.w, props.h + (props.growY || 0)) : contour.outline
-  const points = contour.continuous ? smoothSamples(nominal, spacing) : roundedPolygon(nominal, width, spacing)
+  const w = props.w, h = props.h + (props.growY || 0)
+  const tolerance = Math.max(CURVE_METRICS.minimumTolerance, Math.max(w, h) * CURVE_METRICS.relativeTolerance)
+  // Curved kinds keep their exact curves; the pen follows even samples of them.
+  const line = contour.continuous ? { points: contour.outline, path: contour.path } : roundedPolygon(contour.outline, width, spacing, tolerance)
+  const points = contour.continuous ? smoothSamples(contour.outline, spacing) : line.points
   const mean = (means[props.geo]?.[sizes.indexOf(props.size)] || width / scale * 1.16) * scale
   const result = brush(points, width, mean, phase)
-  const marks = contour.decorations.map(line => roundedPolygon(line, width, spacing, false))
-  const decorationPaths = marks.map((line, i) => brush(line, width, width * 1.16, phase + i + 1, false).strokePath)
+  const marks = markLines(props.geo, contour.decorations, w, h, width).map(mark => roundedPolygon(mark, width, spacing, tolerance, false))
+  const decorationPaths = marks.map((mark, i) => brush(mark.points, width, width * 1.16, phase + i + 1, false).strokePath)
   // The same lines before the pen moves off them: what a selection line follows.
-  const value = Object.freeze({ ...result, decorationPaths: Object.freeze(decorationPaths), center: Object.freeze(points), marks: Object.freeze(marks) })
+  const value = Object.freeze({
+    ...result,
+    decorationPaths: Object.freeze(decorationPaths),
+    center: Object.freeze(line.points),
+    centerPath: line.path,
+    marks: Object.freeze(marks.map(mark => Object.freeze(mark.points))),
+    markPaths: Object.freeze(marks.map(mark => mark.path)),
+  })
   cache.set(props, { signature, value })
   return value
 }
