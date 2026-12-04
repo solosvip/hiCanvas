@@ -246,6 +246,36 @@ test('画板被删：听着的时候马上通知；连接断了就读一次画�
   assert.deepEqual([source.closed, Object.keys(source.listeners)], [true, []])
 })
 
+test('连接断了只读一次画板，读着时又断就读完再补一次；不听以后不读也不通知（#399）', async () => {
+  const sources = []
+  class FakeSource {
+    constructor() { this.listeners = {}; sources.push(this) }
+    addEventListener(type, listener) { this.listeners[type] = listener }
+    removeEventListener(type) { delete this.listeners[type] }
+    close() {}
+  }
+  const answers = [], calls = []
+  const fetch = async (url, init) => { calls.push(url); return new Promise(resolve => answers.push(resolve)).then(reply => answer(reply, init)) }
+  let deleted = 0
+  const channel = createCanvasChannel({ url: path => `/board${path}`, fetch, EventSource: FakeSource, onDeleted: () => { deleted++ } })
+  const stop = channel.subscribe(() => {})
+  const [source] = sources, lost = source.listeners.error, gone = source.listeners['canvas-deleted']
+  lost({})
+  lost({})
+  lost({})
+  assert.equal(calls.length, 1)
+  answers[0]({ status: 200, body: { revision: '1', snapshot: {} } })
+  await new Promise(resolve => setTimeout(resolve, 20))
+  assert.equal(calls.length, 2, '读着时又断过，补读一次')
+  answers[1]({ status: 200, body: { revision: '1', snapshot: {} } })
+  await new Promise(resolve => setTimeout(resolve, 20))
+  assert.equal(calls.length, 2)
+  stop()
+  lost({})
+  gone({})
+  assert.deepEqual([calls.length, deleted], [2, 0])
+})
+
 test('读画板请求的状态：只读，取回请求列表（#399）', async () => {
   const { calls, fetch } = scripted([{ status: 200, body: { requests: [{ id: 'a', status: 'working' }] } }, { status: 200, body: {} }])
   const channel = createCanvasChannel({ url: path => `/board${path}`, fetch, ...quiet })

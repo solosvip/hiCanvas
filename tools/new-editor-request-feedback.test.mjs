@@ -62,6 +62,27 @@ test('打开时已经结束的不提；每个请求每换一个状态提一次�
   f.stop()
 })
 
+test('上一次还没读回来，到点也不再读，读回来的按先后', async () => {
+  const reads = []
+  const timers = []
+  const shown = []
+  const stop = followRequests({
+    read: () => new Promise(resolve => { reads.push(resolve) }), toasts: { show: notice => shown.push(notice.title) },
+    setTimer: fn => { timers.push(fn); return 1 }, clearTimer: () => {},
+  })
+  await timers[0]()
+  await timers[0]()
+  assert.equal(reads.length, 1)
+  reads[0]([request('a', 'pending', 'waiting')])
+  await settle()
+  void timers[0]()
+  assert.equal(reads.length, 2)
+  reads[1]([request('a', 'working', 'waiting')])
+  await settle()
+  assert.deepEqual(shown, ['等待 Agent 连接', 'Agent 正在制作'])
+  stop()
+})
+
 test('读不到时什么都不说，下次照常；只看最近 20 个；停下以后不再提', async () => {
   const many = Array.from({ length: 25 }, (_, i) => request(`r${i}`, 'pending', 'waiting'))
   const f = setup([new Error('本机服务没有回应'), many, many])

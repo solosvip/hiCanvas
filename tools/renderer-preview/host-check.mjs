@@ -126,14 +126,14 @@ try {
   })
   // #399: what became of the board's requests to the Agent, where the old app shows it (right edge
   // 8 from the window's, bottom 64 from its bottom) and in its words. One not kept open goes 4 s
-  // after it is shown; a failure is read out at once and stays until 「关闭」, which keeps to the
-  // right edge however short the words. The waiting one is still sliding in when first seen, so
+  // after it is shown; a failure stays until 「关闭」, which keeps to the right edge however short
+  // the words. The list is read out at once whenever a notice comes or changes. The waiting one is still sliding in when first seen, so
   // only its words count.
   const { looks: requestNotice, ...requests } = report.requests
   const [waiting] = requests.waiting
-  assert.deepEqual([waiting.words, waiting.role], [['等待 Agent 连接', '请求已保存在本对话。从 REX 中让 Agent 重新连接这个画板，即可继续处理。'], 'status'])
-  assert.deepEqual(requests.working, [{ words: ['Agent 正在制作', '可继续编辑画板，结果会回到本对话。'], role: 'status', box: [1192, 736, 306, 65], closeRight: 1192 }])
-  assert.deepEqual(requests.failed, [{ words: ['画板任务未完成', '合成失败原因。'], role: 'alert', box: [1192, 736, 200, 65], closeRight: 1192 }])
+  assert.deepEqual([waiting.words, waiting.live], [['等待 Agent 连接', '请求已保存在本对话。从 REX 中让 Agent 重新连接这个画板，即可继续处理。'], 'assertive'])
+  assert.deepEqual(requests.working, [{ words: ['Agent 正在制作', '可继续编辑画板，结果会回到本对话。'], live: 'assertive', box: [1192, 736, 306, 65], closeRight: 1192 }])
+  assert.deepEqual(requests.failed, [{ words: ['画板任务未完成', '合成失败原因。'], live: 'assertive', box: [1192, 736, 200, 65], closeRight: 1192 }])
   assert.deepEqual(requests.closed, [])
   // It looks as the old app's: the same places for its words and 「关闭」, type, colours and shadow.
   assert.deepEqual(requestNotice, requestLooks)

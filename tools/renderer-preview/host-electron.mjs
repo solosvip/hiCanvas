@@ -378,7 +378,7 @@ app.whenReady().then(async () => {
     // What became of the board's requests to the Agent (#399), as the old app shows it: at the
     // bottom right, the words of each state, and how long each stays. The pointer is kept off them.
     const toasts = () => run(`[...document.querySelectorAll('.hicanvas-toast')].map(toast => ({
-      words: [...toast.querySelectorAll('p')].map(line => line.textContent), role: toast.getAttribute('role'),
+      words: [...toast.querySelectorAll('p')].map(line => line.textContent), live: toast.parentElement.getAttribute('aria-live'),
       box: (r => [r.right, r.bottom, r.width, r.height].map(Math.round))(toast.getBoundingClientRect()),
       closeRight: Math.round(toast.querySelector('button').getBoundingClientRect().right),
     }))`)

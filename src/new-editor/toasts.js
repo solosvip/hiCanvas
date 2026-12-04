@@ -13,29 +13,32 @@ export const TOAST_TIME = 4000
 const icons = { info: iconMarkup(Info), error: iconMarkup(CircleX) }
 
 // `list` is the element the notices go into. Returns show({ id, title, description, severity,
-// keepOpen }), remove(id) and dispose().
+// keepOpen }), remove(id) and dispose(). The list is read out as soon as a notice comes or
+// changes, urgently, as the old app's are; the notices stay plain list items.
 export function createToasts(list, { setTimer = setTimeout, clearTimer = clearTimeout, now = Date.now } = {}) {
   const document = list.ownerDocument, shown = new Map()
+  list.setAttribute('aria-live', 'assertive')
   const part = (tag, className, text) => {
     const element = document.createElement(tag)
     element.className = className
     if (text !== undefined) element.textContent = text
     return element
   }
-  function remove(id) {
-    const toast = shown.get(id)
-    if (!toast) return
+  // A notice taken away hears nothing more: its element still gets the focus it loses as it
+  // goes, and a new notice may have its id by then.
+  const current = toast => shown.get(toast.id) === toast
+  function drop(toast) {
     clearTimer(toast.timer)
+    shown.delete(toast.id)
     toast.element.remove()
-    shown.delete(id)
   }
   // Counts down what is left of its time; stops while the pointer or the keyboard is on it.
   function run(toast) {
     clearTimer(toast.timer)
     toast.timer = null
-    if (toast.keepOpen || toast.held.size) return
+    if (!current(toast) || toast.keepOpen || toast.held.size) return
     toast.started = now()
-    toast.timer = setTimer(() => remove(toast.id), toast.left)
+    toast.timer = setTimer(() => drop(toast), toast.left)
   }
   function hold(toast, reason) {
     if (toast.timer) toast.left = Math.max(0, toast.left - (now() - toast.started))
@@ -47,28 +50,25 @@ export function createToasts(list, { setTimer = setTimeout, clearTimer = clearTi
     run(toast)
   }
   function build(toast) {
-    const element = part('li', 'hicanvas-toast')
-    const close = part('button', 'hicanvas-toast-close', '关闭')
+    const element = part('li', 'hicanvas-toast'), icon = part('span', 'hicanvas-toast-icon')
+    const text = part('div', 'hicanvas-toast-text'), close = part('button', 'hicanvas-toast-close', '关闭')
+    icon.setAttribute('aria-hidden', 'true')
     close.type = 'button'
-    close.addEventListener('click', () => remove(toast.id))
+    close.addEventListener('click', () => drop(toast))
     element.addEventListener('pointerenter', () => hold(toast, 'pointer'))
     element.addEventListener('pointerleave', () => release(toast, 'pointer'))
     element.addEventListener('focusin', () => hold(toast, 'focus'))
     element.addEventListener('focusout', () => release(toast, 'focus'))
-    toast.element = element
-    toast.close = close
+    element.append(icon, text, close)
+    Object.assign(toast, { element, icon, text })
     return element
   }
+  // Only the icon and the words change: 「关闭」 stays put, keeping the keyboard if it is on it.
   function fill(toast, { title, description, severity }) {
-    const icon = part('span', 'hicanvas-toast-icon')
-    icon.setAttribute('aria-hidden', 'true')
-    icon.innerHTML = icons[severity] ?? icons.info
-    const text = part('div', 'hicanvas-toast-text')
-    text.append(part('p', 'hicanvas-toast-title', title))
-    if (description) text.append(part('p', 'hicanvas-toast-description', description))
+    toast.icon.innerHTML = icons[severity] ?? icons.info
+    toast.text.replaceChildren(part('p', 'hicanvas-toast-title', title))
+    if (description) toast.text.append(part('p', 'hicanvas-toast-description', description))
     toast.element.dataset.severity = severity
-    toast.element.setAttribute('role', severity === 'error' ? 'alert' : 'status')
-    toast.element.replaceChildren(icon, text, toast.close)
   }
   function show({ id, title, description = '', severity = 'info', keepOpen = false }) {
     let toast = shown.get(id)
@@ -83,7 +83,7 @@ export function createToasts(list, { setTimer = setTimeout, clearTimer = clearTi
   }
   return {
     show,
-    remove,
-    dispose() { for (const id of [...shown.keys()]) remove(id) },
+    remove(id) { if (shown.has(id)) drop(shown.get(id)) },
+    dispose() { for (const toast of [...shown.values()]) drop(toast) },
   }
 }

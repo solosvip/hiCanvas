@@ -3,7 +3,8 @@
 // (src/editor/AgentRequestFeedback.jsx, same words). Requests already finished when the
 // window first reads them are not told again; a request's notice is replaced as it moves on.
 // Waiting for an Agent and failing stay up until closed. A failed read says nothing: saving
-// problems have their own notice.
+// problems have their own notice. A read still out when the next is due is waited for, so
+// answers come in order (the old app does not wait).
 export const REQUEST_READ_EVERY = 2000
 
 // The notice for a request in its current state.
@@ -21,10 +22,12 @@ export function requestNotice(request) {
 // Returns the function that stops reading.
 export function followRequests({ read, toasts, setTimer = setInterval, clearTimer = clearInterval }) {
   const told = new Map()
-  let stopped = false
+  let stopped = false, reading = false
   async function check() {
+    if (reading) return
     let requests
-    try { requests = await read() } catch { return }
+    reading = true
+    try { requests = await read() } catch { return } finally { reading = false }
     if (stopped) return
     for (const request of requests.slice(-20)) {
       const state = `${request.status}/${request.delivery?.status}`

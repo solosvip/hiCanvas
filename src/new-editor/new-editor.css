@@ -61,7 +61,8 @@
   text-rendering: optimizeLegibility;
   animation: hicanvas-toast-in 200ms ease-in-out;
 }
-/* It slides in from beyond the window's right edge. */
+/* It slides in from beyond the window's right edge. Design tokens have no durations yet: the
+   time is written in DESIGN.md's words (#422). */
 @keyframes hicanvas-toast-in {
   from { transform: translateX(calc(100% + var(--spacing-sm))); }
 }

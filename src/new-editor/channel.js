@@ -76,13 +76,25 @@ export function createCanvasChannel({
     // board tells whether it is gone, like the old app's check (#399).
     subscribe(listener) {
       const events = new EventSource(url('/api/canvas-events'))
+      let closed = false, checking = false, again = false
       const changed = () => listener()
-      const deleted = () => onDeleted()
-      const lost = () => { void request('/api/canvas').catch(() => {}) }
+      const deleted = () => { if (!closed) onDeleted() }
+      // One read at a time, and one more if the connection was lost again meanwhile; none once
+      // the window stops listening.
+      const lost = () => {
+        if (closed) return
+        if (checking) { again = true; return }
+        checking = true
+        void request('/api/canvas').catch(() => {}).finally(() => {
+          checking = false
+          if (again) { again = false; lost() }
+        })
+      }
       events.addEventListener('canvas-changed', changed)
       events.addEventListener('canvas-deleted', deleted)
       events.addEventListener('error', lost)
       return () => {
+        closed = true
         events.removeEventListener('canvas-changed', changed)
         events.removeEventListener('canvas-deleted', deleted)
         events.removeEventListener('error', lost)
