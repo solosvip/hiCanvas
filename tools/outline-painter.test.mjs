@@ -12,6 +12,7 @@ import { CanvasOverlays, checkedOverlays } from '../renderer/overlays.js'
 import { checkedOutline, CanvasOutlines } from '../renderer/outlines.js'
 import { createOutlinePainter } from '../renderer/outline-painter.js'
 import { createOutlinePaths } from '../renderer/outline-paths.js'
+import { getGeoContour } from '../renderer/geo-contours.js'
 import { canvasFontFaces } from '../renderer/fonts/manifest.js'
 import { prepareTextLayout } from '../renderer/geometry.js'
 
@@ -20,11 +21,12 @@ await prepareTextLayout(await Promise.all(canvasFontFaces.map(async face => ({ .
 // Records what is drawn; nothing here knows what it should look like.
 globalThis.Path2D = class {
   parts = []; points = []; moves = []; closed = 0
+  constructor(d) { this.d = d }
   moveTo(x, y) { this.points.push([x, y]); this.moves.push([x, y]) }
   lineTo(x, y) { this.points.push([x, y]) }
   ellipse(...values) { this.round = values }
   closePath() { this.closed++ }
-  addPath(path, { e, f }) { this.parts.push([path, e, f]) }
+  addPath(path, matrix) { this.parts.push([path, matrix.e, matrix.f, matrix]) }
 }
 const tokens = { '--color-overlay-selection': ' blue ', '--spacing-overlay-outline-stroke': '1.5px', '--spacing-overlay-outline-dash': '4px', '--spacing-overlay-outline-period': '8px', '--spacing-overlay-hint-stroke': '2.5px',
   ...Object.fromEntries(['handle-fill', 'point-fill', 'halo', 'anchor'].map(name => [`--color-overlay-${name}`, name])),
@@ -57,7 +59,7 @@ test('所有轮廓合成一条路径只描一次，线宽在任何缩放下都�
     painter.resize({ w: 800, h: 600, ratio }); painter.paint({ view: at(5, 7, z), entries: [a, b], groups: [], box: null })
     const strokes = f.take().filter(c => c[0] === 'stroke'); assert.equal(strokes.length, 1)
     const [, path, transform, width] = strokes[0]
-    assert.deepEqual(path.parts, [[a.path, 0, 0], [b.path, 50, 10]], '从第一个对象的位置量起')
+    assert.deepEqual(path.parts.map(part => part.slice(0, 3)), [[a.path, 0, 0], [b.path, 50, 10]], '从第一个对象的位置量起')
     assert.deepEqual(transform, [z * ratio, 0, -0, z * ratio, 15 * (z * ratio), 27 * (z * ratio)])
     assert.ok(Math.abs(width * transform[0] - 1.5 * ratio) < 1e-9)
     assert.equal(f.context.strokeStyle, 'blue'); assert.equal(f.context.lineJoin, 'round'); assert.equal(f.context.lineCap, 'round')
@@ -136,10 +138,14 @@ test('路径相对对象自己的位置；父级和自己的旋转、位移都�
   const store = createStore([{ type: 'create_shape', id: 'shape:f', shapeType: 'frame', x: 1000, y: 500, rotation: Math.PI / 2, props: { w: 400, h: 300, name: '' } }, geo('a', 10, 20, { rest: { parentId: 'shape:f' } }), geo('b', 5e6, 7, { props: { geo: 'ellipse' }, rest: { rotation: Math.PI / 2 } })])
   const [a, b] = createOutlinePaths(store)(outline(['shape:a', 'shape:b'])), round = value => Math.round(value * 1e6) / 1e6
   assert.deepEqual([round(a.origin.x), round(a.origin.y)], [980, 510])
-  assert.equal(a.path.moves.length, 1, '一笔连到底'); assert.deepEqual(b.path.moves.map(p => p.map(round)), [[b.path.round[0] + 50 * Math.cos(Math.PI / 2), b.path.round[1] + 50].map(round)], '椭圆从自己的边上起笔')
+  assert.equal(a.path.moves.length, 1, '一笔连到底')
   assert.deepEqual(a.path.points.map(p => p.map(round)), [[0, 0], [0, 100], [-80, 100], [-80, 0]].map(p => p.map(v => v + 0))); assert.equal(a.path.closed, 1)
   assert.deepEqual([a.left, a.top, a.right, a.bottom].map(round), [900, 510, 980, 610])
-  assert.ok(Math.abs(b.path.round[0]) <= 100 && Math.abs(b.path.round[1]) <= 100, '画板再远，路径里的数也不大'); assert.deepEqual(b.path.round.slice(2).map(round), [50, 40, round(Math.PI / 2), 0, round(Math.PI * 2)])
+  // The ellipse is its own four curves, in its own coordinates, turned as a whole.
+  const [[curves, , , turn]] = b.path.parts
+  assert.equal(curves.d, getGeoContour({ geo: 'ellipse', w: 100, h: 80 }).path, '椭圆照画它的曲线描')
+  assert.ok(curves.d.match(/-?[\d.]+/g).every(n => Math.abs(n) <= 100), '画板再远，路径里的数也不大')
+  assert.deepEqual([turn.a, turn.b, turn.c, turn.d, turn.e, turn.f].map(round), [0, 1, -1, 0, 0, 0], '跟着对象转')
   assert.deepEqual([b.left, b.right, b.top, b.bottom].map(round), [5e6 - 80, 5e6, 7, 107])
 })
 
