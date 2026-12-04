@@ -12,7 +12,7 @@ const tabStorage = () => { try { return window.sessionStorage } catch { return n
 // mounted at all. Opening, failing to open and failing to save look as they do in the old
 // app (.cowart-status, .hicanvas-save-feedback); notices that stay up stack in one column.
 export default function NewEditor() {
-  const host = useRef(null), notices = useRef(null), toasts = useRef(null)
+  const area = useRef(null), host = useRef(null), notices = useRef(null), toasts = useRef(null)
   const [status, setStatus] = useState({ opening: true })
   const [attempt, setAttempt] = useState(0)
   useEffect(() => {
@@ -22,7 +22,7 @@ export default function NewEditor() {
     setStatus({ opening: true })
     mountNewEditor(host.current, {
       channel: createCanvasChannel(), actor: editorActor(boardId, tabStorage()), boardId, signal: abandoned.signal,
-      notices: notices.current, toasts: toasts.current,
+      notices: notices.current, toasts: toasts.current, dropArea: area.current,
       onStatus: next => { if (!abandoned.signal.aborted) setStatus(next) },
     }).then(release => {
       if (abandoned.signal.aborted) return release()
@@ -38,7 +38,7 @@ export default function NewEditor() {
     }
   }, [attempt])
   return (
-    <main className="hicanvas-new-editor" aria-label="hiCanvas 无限画布">
+    <main className="hicanvas-new-editor" aria-label="hiCanvas 无限画布" ref={area}>
       <div className="hicanvas-new-editor-host" ref={host} />
       {status.opening && <p className="cowart-status hicanvas-new-editor-cover" aria-live="polite">正在加载画布…</p>}
       {status.failed && (

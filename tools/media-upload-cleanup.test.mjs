@@ -8,7 +8,7 @@ import { setImmediate as turn } from 'node:timers/promises'
 import { createConversations } from '../server/conversations.mjs'
 import { createCanvasMedia } from '../server/canvas-media.mjs'
 import { createEditorSession } from '../engine/index.js'
-import { createMediaUpload } from './renderer-preview/media-upload.js'
+import { createMediaUpload } from '../src/new-editor/media-upload.js'
 import { decodeImageUpload } from '../server/image-upload.mjs'
 import { rasterFiles } from './renderer-preview/image-fixtures.js'
 

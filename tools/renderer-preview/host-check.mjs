@@ -60,7 +60,8 @@ try {
   assert.deepEqual(beside.saved, ['PUT /api/selection', 'PUT /api/view-state'])
   assert.ok(beside.camera.y !== 0 && beside.camera.z === 1, JSON.stringify(beside.camera))
   assert.ok(reopened, '再打开回到上次的视角')
-  const { selection: oldSelection, camera, placed, left, unsaved: oldUnsaved, conflict: oldConflict, requestLooks, ...oldEditor } = report.oldEditor
+  const { selection: oldSelection, camera, placed, left, unsaved: oldUnsaved, conflict: oldConflict, requestLooks, media: oldMedia, ...oldEditor } =
+    report.oldEditor
   assert.deepEqual(oldEditor, { shapes: 3, newEditor: 0 })
   // #397: while the service does not answer, the old app's notice (the same in both), tried again
   // by itself, waiting longer each time (the old one every 500 ms), a failed undo's error line
@@ -148,6 +149,21 @@ try {
   // the window to the start page, which says so (H16).
   assert.equal(report.live, 40)
   assert.deepEqual(report.deleted, { home: '画板已删除', editor: 0 })
+  // #400: pictures chosen with ⌘U, dropped and pasted land where the old app puts them, told by
+  // the top left corners of the 64 by 48 pictures: one dropped is centred where it is let go, two
+  // side by side; chosen and pasted ones go to the middle of the view. The chooser is the old one's.
+  // A file neither can take adds nothing; this one says so in Chinese (feature list).
+  const { refused, ...media } = report.media, { refused: oldRefused, ...oldPictures } = oldMedia
+  assert.deepEqual(media, oldPictures)
+  assert.deepEqual([media.dropped, media.droppedTwo, media.chosen, media.pasted], [[[268, 576]], [[836, 276], [900, 276]], [[568, 376]], [[568, 376]]])
+  assert.deepEqual([media.refusedTaken, media.refusedAdded, refused, oldRefused], [true, 0, '操作失败：文件格式暂不支持，未导入。', 'File type is not allowed'])
+  // A middle press in the corner leaves the words with the keys (a letter typed goes in); a right press on them ends the
+  // writing, the words kept, and it stays selected; on a Mac, Control with the main button selects
+  // what is under it and drags nothing.
+  assert.deepEqual(report.presses, {
+    middleEditing: true, pressedOn: 'text-editing', editing: false, words: 'Hix', selected: ['shape:c'],
+    ...process.platform === 'darwin' && { controlSelected: ['shape:b'], controlDragged: false },
+  })
   // Built as `npm run build` does, in a process of its own: the development server above has
   // already put this one in development mode, and a build here would keep the switch.
   const dist = join(output, 'dist'), assets = join(dist, 'app-assets'), { NODE_ENV, ...env } = process.env

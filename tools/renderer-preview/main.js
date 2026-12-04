@@ -18,14 +18,13 @@ import { createNoteEditingFixture } from './note-editing-fixture.js'
 import { createSnappingFixture } from './snapping-fixture.js'
 import { attachCreationUi } from './creation-ui.js'
 import { attachTextUi } from './text-ui.js'
-import { attachCanvasInput } from '../../src/new-editor/input.js'
+import { attachCanvasInput, controlClickIsRight, isRightPress } from '../../src/new-editor/input.js'
 import { attachNavigationUi } from './navigation-ui.js'
 import { attachMinimapUi } from './minimap-ui.js'
 import { createImageGallery } from './image-fixtures.js'
 import { attachImageUi } from './image-ui.js'
 import { addVideoLoad } from './video-fixtures.js'
 import { attachVideoUi } from './video-ui.js'
-import { createMediaUpload } from './media-upload.js'
 import { createDrawGallery } from './draw-fixture.js'
 import { createActionsGallery } from './actions-fixture.js'
 import { createFrameFixture } from './frame-fixture.js'
@@ -208,6 +207,7 @@ try {
     onInputContext: value => interaction.setInputContext(value),
     onOpenLink: openLink,
     onError: error => { failure = error.message; status.textContent = `文字视图失败：${error.message}` },
+    isBoardPress: event => isRightPress(event, controlClickIsRight(window)),
   } })
   disposers.push(() => renderer.unmount())
   const instructions = `${metadata.count} 个合成元素 · D/B/X 画笔 · ⇧D 荧光笔 · Shift 接直线 · Shift 点击增减／框选追加 · Ctrl 反转框选 · Alt 涂抹 · Shift 拖动锁轴 · Enter/Esc 组导航 · Tab 顺序选择 · 拖动移动 · 角点／边线缩放 · 角外旋转 · Shift 等比／15° · Alt 中心缩放 · H 手形／空格平移 · Z 缩放 · ⇧0/1/2 · ⌘/Ctrl Z 撤销 · Esc 取消${metadata.persistent ? ' · 松手保存' : ' · 临时预览，刷新还原'}`
@@ -237,9 +237,7 @@ try {
   if (videos) disposers.push(() => videos.dispose())
   const images = ['images', 'image-import'].includes(gallery) ? attachImageUi(host, interaction, session, renderer, showError, params.get('reduceMotion') === '1', metadata) : null
   if (images) disposers.push(() => images.dispose())
-  const videoPaste = videos ? createMediaUpload({ session, interaction, metadata, document, onError: showError }) : null
-  if (videoPaste) disposers.push(() => videoPaste.dispose())
-  disposers.push(clipboardAdapter.attach(interaction, { onFiles: images?.importFiles || videoPaste?.importFiles }))
+  disposers.push(clipboardAdapter.attach(interaction, { onFiles: (images ?? videos)?.paste }))
   const creationUi = gallery === 'creation' || metadata.textEditingFixture || metadata.connectionEditingFixture || metadata.noteEditingFixture || metadata.annotationFixture || metadata.outlinesFixture ? attachCreationUi(host, interaction, () => controls, showError, { annotation: Boolean(metadata.annotationFixture) }) : null
   if (creationUi) disposers.push(() => creationUi.dispose())
   const actionsUi = gallery === 'selection-actions' || metadata.clipboardFixture ? attachActionsUi(navigation.element, host, interaction, showError, metadata.clipboardFixture) : null

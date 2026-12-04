@@ -1,5 +1,5 @@
 import { preflightCanvasExport, renderCanvasExport } from '../../renderer/index.js'
-import { createMediaUploadAttempt } from './media-upload-attempt.js'
+import { createMediaUploadAttempt } from '../../src/new-editor/media-upload-attempt.js'
 
 // Format is one capability setting, shared by preflight, rendering and upload.
 // Its final value follows the separately measured SVG sanitizer pixel evidence.

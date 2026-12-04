@@ -1,4 +1,5 @@
-import { createMediaUpload } from './media-upload.js'
+import { IMAGE_TYPES } from '../../src/new-editor/media-upload.js'
+import { createMediaIntake } from '../../src/new-editor/media-intake.js'
 
 // Temporary host: DOM/file I/O only, all document intent goes to the engine.
 export function attachImageUi(host, interaction, session, renderer, onError, reduceMotion = false, metadata = null) {
@@ -6,7 +7,11 @@ export function attachImageUi(host, interaction, session, renderer, onError, red
   panel.id = 'image-tools'; panel.setAttribute('role', 'toolbar'); panel.setAttribute('aria-label', '图片与裁剪')
   const controls = new Map(), listeners = []
   let state = interaction.state.get(), zooming = false, busy = false, disposed = false, pendingId = null
-  const upload = createMediaUpload({ session, interaction, document: doc, metadata: metadata || { viewState: { currentPageId: session.store.allRecords().find(r => r.typeName === 'page').id } }, onError, onBusy: value => { busy = value; update(state) } })
+  // Dropping, pasting and choosing files are the editor's own (media-intake.js); replacing is this toolbar's.
+  const media = createMediaIntake({
+    area: host, canvas: host, session, interaction, onError, onBusy: value => { busy = value; update(state) },
+    metadata: metadata || { viewState: { currentPageId: session.store.allRecords().find(r => r.typeName === 'page').id } },
+  })
   function listen(element, type, fn) { element.addEventListener(type, fn); listeners.push(() => element.removeEventListener(type, fn)) }
   const failed = error => { if (!disposed) onError(error) }
   const attempt = fn => { try { Promise.resolve(fn()).catch(failed) } catch (error) { failed(error) } }
@@ -24,11 +29,13 @@ export function attachImageUi(host, interaction, session, renderer, onError, red
   const selected = () => state.selectedIds.length === 1 ? session.store.get(state.selectedIds[0]) : null
   button('crop', '裁剪', () => interaction.cropImage({ type: 'start' }))
   for (const [axis, label] of [['x', '水平镜像'], ['y', '垂直镜像']]) button(`flip-${axis}`, label, () => command({ type: 'flip_shapes', ids: state.selectedIds, axis }))
-  const file = doc.createElement('input'); file.type = 'file'; file.accept = 'image/png,image/jpeg,image/webp,image/gif,image/apng,image/avif,image/svg+xml'; file.hidden = true; panel.append(file)
-  button('import', '导入图片', () => { pendingId = null; file.multiple = true; file.value = ''; file.click() })
-  button('replace', '替换图片', () => { pendingId = selected()?.id; file.multiple = false; file.value = ''; file.click() })
+  const file = doc.createElement('input')
+  Object.assign(file, { type: 'file', accept: IMAGE_TYPES.join(','), hidden: true })
+  panel.append(file)
+  button('import', '导入图片', () => media.choose())
+  button('replace', '替换图片', () => { pendingId = selected()?.id; file.value = ''; file.click() })
   listen(file, 'change', () => attempt(async () => {
-    await upload.importFiles([...file.files], { x: host.clientWidth / 2, y: host.clientHeight / 2 }, pendingId)
+    await media.replace([...file.files], pendingId)
     focus()
   }))
   const alt = doc.createElement('input'); alt.type = 'text'; alt.maxLength = 10000; alt.hidden = true; alt.dataset.imageAction = 'alt-text'; alt.setAttribute('aria-label', '图片替代文字')
@@ -86,12 +93,16 @@ export function attachImageUi(host, interaction, session, renderer, onError, red
     alt.hidden = !state.imageAltEditing; alt.disabled = busy || submitting
     if (state.imageAltEditing && alt.value !== state.imageAltEditing.text) alt.value = state.imageAltEditing.text
   }
-  const drag = event => { if ([...event.dataTransfer.types].includes('Files')) event.preventDefault() }
-  const drop = event => {
-    const files = [...event.dataTransfer.files]; if (!files.length) return
-    event.preventDefault(); const box = host.getBoundingClientRect()
-    void upload.importFiles(files, { x: event.clientX - box.left, y: event.clientY - box.top })
+  return {
+    update, paste: media.paste,
+    dispose() {
+      disposed = true
+      media.dispose()
+      interaction.imageAlt({ type: 'cancel' })
+      observer.disconnect()
+      if (zooming) crop({ type: 'cancel' })
+      for (const stop of listeners) stop()
+      panel.remove()
+    },
   }
-  listen(host, 'dragover', drag); listen(host, 'drop', drop)
-  return { update, importFiles: (...args) => upload.importFiles(...args), dispose() { disposed = true; upload.dispose(); interaction.imageAlt({ type: 'cancel' }); observer.disconnect(); if (zooming) crop({ type: 'cancel' }); for (const stop of listeners) stop(); panel.remove() } }
 }
