@@ -24,6 +24,9 @@ import { exportBookmark } from '../renderer/export-bookmark.js'
 import { CanvasOverlays, checkedOverlays } from '../renderer/overlays.js'
 import { cardPaints, placeholderPaints } from '../renderer/text-tokens.js'
 import { themeBoard, themeFrame } from './renderer-preview/theme-readings.js'
+import { noteShadow, noteShadowReach } from '../renderer/note-shadow.js'
+import { exportFrameTitle } from '../renderer/export-frame-title.js'
+import { colorPaint, NOTE_SHADOW } from '../renderer/palette.js'
 
 const themes = ['light', 'dark'], around = [[0, -1], [0, 1], [-1, -1], [1, -1], [1, 1], [-1, 1]]
 const p = (...content) => ({ type: 'paragraph', content }), t = (text, ...marks) => ({ type: 'text', text, marks: marks.map(type => ({ type, ...(type === 'link' && { attrs: { href: 'https://example.invalid/' } }) })) })
@@ -350,7 +353,10 @@ test('导出的嵌入和书签：投影在最下面，跟着对象在画板上�
   const group = { id: 'shape:g', typeName: 'shape', type: 'group', parentId: 'page:page', index: 'a1', x: 0, y: 0, rotation: 0, isLocked: false, opacity: 1, meta: {}, props: {} }
   const layout = { copy: { x: 1, y: 1, right: 99, bottom: 79 }, icons: [], texts: [] }
   for (const turn of [0, 1]) for (const [type, radius, media] of [['embed', 8, image], ['bookmark', 6, { layout }]]) {
-    const snapshot = board({ type: 'put', record: { ...group, rotation: turn } }, put('a', type, { w: 100, h: 80, url: 'https://example.invalid/', ...(type === 'bookmark' && { assetId: null }) }, { parentId: 'shape:g', rotation: .5 }))
+    // A page of the board's own: an address nothing takes would be drawn as a card (#274).
+    const own = type === 'embed' && { meta: { cowartHtmlDraft: true } }
+    const props = { w: 100, h: 80, url: 'https://example.invalid/', ...(type === 'bookmark' && { assetId: null }) }
+    const snapshot = board({ type: 'put', record: { ...group, rotation: turn } }, put('a', type, props, { parentId: 'shape:g', rotation: .5, ...own }))
     const xml = serializeExportScene(createExportScene(snapshot), { width: 100, height: 100, bounds: { x: 0, y: 0, w: 100, h: 100 } }, { theme: 'light', media: new Map([['shape:a', media]]), renderToStaticMarkup })
     const shadow = markup(ShadowSvg, { id: 'sa', w: 100, h: 80, radius, rotation: turn + .5 })
     assert.ok(xml.includes(shadow), type); assert.ok(xml.indexOf(shadow) < xml.indexOf(type === 'embed' ? '<image' : 'data-bookmark'))
@@ -364,4 +370,33 @@ test('吸附点用自己的蓝，不再借用界面主色；裁剪框不在页�
   const snap = show({ kind: 'snap', bounds, handles: [{ id: 'a', kind: 'vertex', x: 0, y: 0 }] })
   assert.match(snap, /var\(--color-overlay-selection\)/); assert.doesNotMatch(snap, /--color-primary/)
   assert.doesNotMatch(show({ kind: 'crop', bounds, image: { src: 'data:,', x: 0, y: 0, w: 10, h: 10 }, handles: [{ id: 'top', kind: 'resize', x: 5, y: 0 }] }), /--color-overlay-selection|data-(crop|selection)-handle/)
+})
+
+test('便签导出带着画面的投影：两层在纸下、内阴影在纸上，范围包进投影，跟着倍率（#274）', () => {
+  // The page's shadow is what the legacy board showed on 2026-11-25; the export draws the same layers.
+  assert.equal(noteShadow, `0 4px 5px -5px ${NOTE_SHADOW.near}, 0 11px 13px -10px ${NOTE_SHADOW.far}, 0 48px 10px -10px ${NOTE_SHADOW.inset} inset`)
+  // Each layer reaches as far as its blur past the paper moved down and shrunk by its spread.
+  assert.deepEqual(noteShadowReach(200, 200), { x: -3, y: 0, w: 206, h: 214 })
+  for (const scale of [1, 1.5]) {
+    const snapshot = board(shape('n', 'note', { color: 'yellow', scale, richText: doc(p()) })), xml = svg(snapshot)
+    assert.deepEqual(exportBounds(createExportScene(snapshot)), { x: -3 * scale, y: 0, w: 206 * scale, h: 214 * scale }, `${scale}`)
+    const paper = xml.indexOf(`fill="${colorPaint({ color: 'yellow' }, 'light').note}"`)
+    const under = xml.indexOf('id="sn-note-shadow-0"'), on = xml.indexOf('id="sn-note-inset"')
+    assert.ok(under >= 0 && under < paper && paper < on, xml)
+    assert.match(xml, /<filter id="sn-note-shadow-1" filterUnits="userSpaceOnUse"[^>]*><feGaussianBlur stdDeviation="6.5">/)
+    assert.match(xml, /<rect x="10" y="21" width="180" height="180" rx="0" fill="rgb\(15,23,31\)" fill-opacity="0.4" filter="url\(#sn-note-shadow-1\)">/)
+    assert.match(xml, new RegExp(`<g transform="scale\\(${scale}\\)">`))
+  }
+})
+
+test('画框标题导出：按画面量好的每行写出，切在省略号前，空格原样保留（#274）', () => {
+  const draw = lines => renderToStaticMarkup(h('svg', null, exportFrameTitle({ width: 96, lines }, 'sf', 'light')))
+  const whole = draw([{ x: 6, y: 16, text: 'two  spaces' }])
+  assert.match(whole, /^<svg><svg x="-7" y="-28" width="96" height="28" overflow="hidden"><rect width="96" height="24" rx="4" fill="#f9fafb"><\/rect>/)
+  assert.match(whole, /<text [^>]*x="6" y="16"[^>]*>two  spaces<\/text>/); assert.match(whole, /xml:space="preserve"/); assert.doesNotMatch(whole, /clipPath|…/)
+  const cut = draw([{ x: 6, y: 9, text: 'line one is long', cut: 70.5 }, { x: 6, y: 24, text: 'two' }])
+  assert.match(cut, /<clipPath id="sf-title-0"><rect width="70.5" height="28"><\/rect><\/clipPath>/)
+  assert.match(cut, /<g clip-path="url\(#sf-title-0\)"><text [^>]*>line one is long<\/text><\/g>/)
+  assert.match(cut, /<text [^>]*x="70.5" y="9"[^>]*>…<\/text>/); assert.equal(cut.match(/…/g).length, 1)
+  assert.match(cut, /<text [^>]*x="6" y="24"[^>]*>two<\/text>/)
 })

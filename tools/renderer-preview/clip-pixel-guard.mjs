@@ -10,7 +10,30 @@ import { classifyOpaqueEdges } from './opaque-edge-rules.mjs'
 const modulePath = '/tools/renderer-preview/clip-pixel-mask.js'
 const intersects = (box, x, y, scale) => box.width > 0 && box.height > 0 && (x + 1) / scale > box.x && x / scale < box.x + box.width && (y + 1) / scale > box.y && y / scale < box.y + box.height
 
-export async function checkClipPixels(contents, evidence) {
+// The control is the same frame drawn twice. Where the graphics card draws it differently,
+// a failed round says nothing about clipping (#283): it is taken again, and if it never
+// holds still the guard says so, apart from "clipping changed the picture". A round that
+// passes passes; no threshold or region is widened.
+export async function checkClipPixels(contents, evidence, { rounds = 3 } = {}) {
+  const controls = []
+  for (let round = 1; ; round++) {
+    try { return await checkClipRound(contents, evidence) } catch (error) {
+      const result = error.clipPixels
+      if (!result || error.evidenceError || !controlMoved(result)) throw error
+      controls.push(result.repeated)
+      if (round < rounds) continue
+      const failure = new Error(`画面自己不稳，不能判断裁剪是否改变画面：同一画面重画两次，连续 ${rounds} 轮都不一样；`
+        + `每轮对照差值 ${JSON.stringify(controls)}；最后一轮：${error.message}`, { cause: error })
+      failure.clipPixels = result
+      failure.unstable = true
+      throw failure
+    }
+  }
+}
+
+const controlMoved = result => Object.values(result.repeated).some(region => region.changedPixels > 0)
+
+async function checkClipRound(contents, evidence) {
   const call = (name, argument) => contents.executeJavaScript(`import(${JSON.stringify(modulePath)}).then(module => module.${name}(${argument === undefined ? '' : JSON.stringify(argument)}))`)
   const settle = async (quietMs = 100) => {
     await contents.executeJavaScript('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))')

@@ -3,25 +3,7 @@ import { LinkIcon } from './bookmark.js'
 import { cardRadius } from './text-tokens.js'
 import { cardPaint } from './palette.js'
 import { alphaFill } from './card-shadow.js'
-
-const inherited = ['--font-body-md', 'letter-spacing', 'word-spacing', 'text-spacing-trim', 'text-autospace', 'word-break', 'line-break', 'font-style', 'font-kerning', 'font-feature-settings', 'font-variant', 'text-align', 'text-transform', 'direction']
-const graphemes = text => [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(text)]
-
-// The lines the browser broke the text of `node` into, where each begins, and how
-// far each letter reaches. Spaces it collapsed have no width and are left out.
-function brokenLines(node, doc) {
-  const range = doc.createRange(), lines = []
-  for (const { segment, index } of graphemes(node.data)) {
-    range.setStart(node, index); range.setEnd(node, index + segment.length)
-    const rect = range.getClientRects()[0]
-    if (!rect?.width) continue
-    let line = lines.at(-1)
-    if (!line || rect.top > line.top + 1) lines.push(line = { top: rect.top, left: rect.left, letters: [] })
-    line.left = Math.min(line.left, rect.left)
-    line.letters.push({ text: /\s/u.test(segment) ? ' ' : segment, right: rect.right })
-  }
-  return lines
-}
+import { brokenLines, INHERITED_TEXT } from './dom-lines.js'
 
 // What the card looks like once the browser has laid it out, in the card's own
 // pixels. The browser moves boxes and baselines to whole ones, and so do we.
@@ -29,7 +11,7 @@ export function measureBookmark(doc, host, markup, { w, h: height }) {
   const source = doc.defaultView.getComputedStyle(host?.querySelector?.('[data-canvas-renderer]') || host || doc.documentElement)
   const container = doc.createElement('div')
   container.setAttribute('aria-hidden', 'true'); container.inert = true
-  for (const name of inherited) container.style.setProperty(name, source.getPropertyValue(name))
+  for (const name of INHERITED_TEXT) container.style.setProperty(name, source.getPropertyValue(name))
   Object.assign(container.style, { position: 'fixed', left: '0', top: '0', width: `${w}px`, height: `${height}px`, overflow: 'hidden', visibility: 'hidden', pointerEvents: 'none', contain: 'strict' })
   container.innerHTML = markup
   doc.body.append(container)

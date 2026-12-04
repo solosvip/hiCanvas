@@ -1,6 +1,6 @@
 import { createElement as h, useEffect, useState } from 'react'
 import { useValue } from '@tldraw/state-react'
-import { describeEmbed, loadEmbedHtml, resolveExternalEmbed, EMBED_FRAME_ATTRIBUTES } from './embed-content.js'
+import { describeEmbed, embedAsCard, loadEmbedHtml, resolveExternalEmbed, EMBED_FRAME_ATTRIBUTES } from './embed-content.js'
 import { Bookmark } from './bookmark.js'
 import {loadGeneratedFrame,loadGistFrame} from './content-host.js'
 import {resolveEmbedUrl} from '../model/index.js'
@@ -52,9 +52,10 @@ export function Embed({ shape, scene, theme }) {
   if (gist) return current?.frame
     ? h(InteractiveFrame, { shape, scene, interacting, frame: current.frame, serviceId: 'G16', title: 'GitHub Gist', shadow })
     : h(ContentPlaceholder, { shape, title: 'GitHub Gist', message: current?.error || '内容加载中', shadow })
-  if (!source && !draft) return external
-    ? h(InteractiveFrame, { shape, scene, interacting, frame: external, serviceId: external.service.id, title: external.service.name, shadow })
-    : h(Bookmark, { shape, scene, theme })
+  if (embedAsCard(shape)) return h(Bookmark, { shape, scene, theme })
+  if (!source && !draft) {
+    return h(InteractiveFrame, { shape, scene, interacting, frame: external, serviceId: external.service.id, title: external.service.name, shadow })
+  }
   if (current?.html) return h('iframe', { ...EMBED_FRAME_ATTRIBUTES, 'data-embed-content': shape.id, title: kind, ...current.frame.attributes, onLoad:event=>current.frame.bind(event.currentTarget,{film:kind==='影片',duration:filmDuration,muted:shape.meta?.cowartFilmMuted===true}), allow: kind === '影片' ? 'autoplay' : undefined, width: shape.props.w, height: shape.props.h, style: { display: 'block', pointerEvents: 'none', borderRadius: 'var(--radius-md)', boxShadow: shadow, background: 'var(--color-surface)' } })
   return h(ContentPlaceholder, { shape, title: kind, message: current?.error || (source ? '内容加载中' : draft ? '内容暂不可用' : '外部内容占位'), shadow })
 }

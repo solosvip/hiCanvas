@@ -3,6 +3,7 @@ import { strokeWidth } from './geo-metrics.js'
 import { geoLabelLayout } from './geo-label.js'
 import { boxPolygon, clipPolygon } from './polygon-clip.js'
 import { cardShadowBoxes, pageRotation } from './card-shadow.js'
+import { noteShadowReach } from './note-shadow.js'
 
 export const CANVAS_EXPORT_LIMITS = Object.freeze({ edge: 8192, pixels: 16_000_000, bytes: 64_000_000, timeout: 30_000 })
 const union = boxes => {
@@ -34,9 +35,9 @@ function inkBox(shape, context) {
     // Titles are export decorations in world units, independent of camera.
     result = { x: -7, y: -28, w: box.w + 16, h: box.h + 29 }
   } else if (shape.type === 'note') {
-    // Reserve paper decoration clearance outside the note's content box.
-    const scale = shape.props.scale || 1
-    result = { x: -4 * scale, y: -4 * scale, w: box.w + 8 * scale, h: box.h + 12 * scale }
+    // The paper and as far as its shadow can be seen (./note-shadow.js).
+    const scale = shape.props.scale || 1, reach = noteShadowReach(box.w / scale, box.h / scale)
+    result = { x: reach.x * scale, y: reach.y * scale, w: reach.w * scale, h: reach.h * scale }
   } else if (['draw', 'highlight'].includes(shape.type)) {
     // Measured as a line without width (#378); the ink lies around it.
     const stroke = getShapeContour(shape)

@@ -51,6 +51,23 @@ test('书签外链预览和图标都不读取：图的位置留灰底，图标�
   } finally { globalThis.fetch = previousFetch }
 })
 
+test('认不出网址的嵌入导出成和画面一样的卡片，认得出的外部嵌入仍然拒绝（#274）', async () => {
+  const record = url => ({ id: 'shape:e', typeName: 'shape', type: 'embed', parentId: 'page:page', index: 'a1', x: 0, y: 0, rotation: 0, isLocked: false,
+    opacity: 1, meta: {}, props: { w: 300, h: 200, url } })
+  const embed = url => executeCanvasCommands(createCanvasSnapshot(), [{ type: 'put', record: record(url) }]).snapshot
+  let measured = 0
+  const measureCard = () => {
+    measured++
+    return { copy: { x: 1, y: 1, right: 299, bottom: 199 }, icons: [{ kind: 'link', x: 13, y: 170, right: 28, bottom: 185 }], texts: [] }
+  }
+  const result = await renderCanvasExport(embed('https://unknown.example.invalid/'), { format: 'svg', measureCard, readAsset() { throw new Error('禁止读取') } })
+  const xml = new TextDecoder().decode(result.bytes)
+  assert.equal(result.status, 'complete'); assert.equal(measured, 1)
+  assert.match(xml, /data-bookmark-link-icon/); assert.doesNotMatch(xml, /<image|unknown\.example/)
+  await assert.rejects(renderCanvasExport(embed('https://youtu.be/demo'), { format: 'svg', measureCard, document: {} }), /外部嵌入不提供隔离截图通道/)
+  assert.equal(measured, 1)
+})
+
 test('书签的图和图标各自决定：读不到的图留灰底，读不到的图标只换图标，解不开的当作没有，取消照样取消', async () => {
   const cancelled = new AbortController()
   const doc = { createElement: name => name === 'img' ? { removeAttribute() {}, decode() { return new Promise((resolve, reject) => setTimeout(() => { if (/cancel/.test(this.src)) cancelled.abort(new Error('取消')); /good/.test(this.src) ? resolve() : reject(new Error('解不开')) })) }, naturalWidth: 2, naturalHeight: 2 } : { getContext: () => ({ drawImage() {} }), toDataURL: () => 'data:image/png;base64,AA==' } }
