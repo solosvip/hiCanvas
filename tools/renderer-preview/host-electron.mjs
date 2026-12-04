@@ -231,7 +231,8 @@ app.whenReady().then(async () => {
     report.clipboard.textWrites = toBoard(writes.splice(0))
     // A pasted web address becomes a card that reads the page's title, description and picture
     // (#410). The page answers its own request for the page's preview, so no website is asked;
-    // the picture is still saved with the board by the local service.
+    // the picture is still saved with the board by the local service. The address's name can
+    // never be looked up (.invalid): should that stand-in be missed, no website is reached either.
     await run(`(() => {
       const real = window.fetch
       window.fetch = (input, init) => {
@@ -241,7 +242,7 @@ app.whenReady().then(async () => {
         return Promise.resolve(new Response(JSON.stringify({ metadata, media, notices: [] }), { headers: { 'content-type': 'application/json' } }))
       }
     })()`)
-    report.bookmark = { taken: await send('paste', JSON.stringify({ 'text/plain': 'https://example.com/hicanvas-check' })) }
+    report.bookmark = { taken: await send('paste', JSON.stringify({ 'text/plain': 'https://hicanvas-check.invalid/' })) }
     const card = async () => {
       const store = (await api('/api/canvas')).snapshot.store
       const shape = Object.values(store).find(record => record.typeName === 'shape' && record.type === 'bookmark')
