@@ -7,6 +7,7 @@ import { attachCanvasInput } from './input.js'
 import { keepSideState, readSavedView, openingCamera } from './side-state.js'
 import { createWindowClipboard } from './clipboard.js'
 import { createBookmarkMediaClient } from './bookmark-media-client.js'
+import { createMediaIntake } from './media-intake.js'
 import { guardSaves, noticeShows } from './save-guard.js'
 import { offerConflictBackup } from './conflict-backup.js'
 import { createToasts } from './toasts.js'
@@ -55,11 +56,14 @@ export async function mountNewEditor(host, { channel, actor, boardId, signal, no
     // was seen on synthetic pages for #203 and #204, feature list F11). Temporary files left
     // behind are told by the editor's own notice (engine/interaction/bookmark-jobs.js).
     const bookmarkMetadata = createBookmarkMediaClient({ boardId, actor, document })
+    // Pictures and videos dropped, pasted or chosen with ⌘U (#400); made once the editor is.
+    let media = null
     const interaction = createCanvasInteraction({
       session, camera, pageId, toolIds: Object.keys(canvasToolRegistry), boardId, reduceMotion, measureFrameTitle, clipboard: clipboard.port, bookmarkMetadata,
       handleMetrics: canvasHandleMetrics, viewport: { w: canvas.clientWidth, h: canvas.clientHeight },
       theme: { preference: 'system', system: system() }, openLink,
       onRequestFocus: target => { if (target === 'canvas') canvas.focus({ preventScroll: true }) },
+      chooseMedia: () => media?.choose(),
     })
     disposers.push(() => interaction.dispose())
     const speak = () => {
@@ -86,7 +90,10 @@ export async function mountNewEditor(host, { channel, actor, boardId, signal, no
     disposers.push(() => renderer.unmount())
     const input = attachCanvasInput(canvas, interaction, { onError: report })
     disposers.push(() => input.dispose())
-    disposers.push(clipboard.attach(interaction))
+    const metadata = { persistent: true, conversationId: boardId, actor, viewState: { currentPageId: pageId } }
+    media = createMediaIntake({ host, canvas, session, interaction, metadata, onError: report })
+    disposers.push(() => media.dispose())
+    disposers.push(clipboard.attach(interaction, { onFiles: media.paste }))
     disposers.push(react('new editor view', () => {
       const runtime = session.state.get()
       drawInteraction(renderer, interaction)

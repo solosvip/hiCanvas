@@ -1,10 +1,12 @@
 // The window's input for the new editor, in the product (#395) and the preview page alike.
 // Only host normalization and scheduling live here. Decisions, camera physics
 // and tool transitions remain in the window-free interaction module.
-export function attachCanvasInput(host, interaction, { onError = () => {} } = {}) {
+// `mac` says whether Control with the main button is a right press, as on a Mac.
+export function attachCanvasInput(host, interaction, { onError = () => {}, mac } = {}) {
   const keys = host.ownerDocument?.defaultView || host
   const document = host.ownerDocument
-  const captured = new Set()
+  const captured = new Set(), asRight = new Set()
+  mac ??= /Mac/.test(keys.navigator?.platform ?? '')
   let lastTime = 0, animation = null, disposed = false, composing = false
   const owner = target => {
     if (target?.closest?.('[data-canvas-input-owner="video"], [data-canvas-input-owner="embed"]')) return { owner: 'form' }
@@ -41,8 +43,21 @@ export function attachCanvasInput(host, interaction, { onError = () => {} } = {}
   // Off the board, or over some interface lying on it. A captured pointer is
   // still dragging whatever it took hold of.
   const leave = event => { if (!captured.size) send({ type: 'pointer_leave', time: event.timeStamp }) }
+  // On a Mac, Control held as the main button goes down makes it a right press until it is let
+  // go, as in the old app (seen 2026-12-04, #400): it selects for the menu and drags nothing.
+  const right = event => event.button === 2 || mac && event.button === 0 && event.ctrlKey && event.pointerType !== 'touch'
+  const buttons = (type, event) => {
+    if (type === 'pointer_down' && event.button === 0 && right(event)) asRight.add(event.pointerId)
+    if (!asRight.has(event.pointerId)) return { button: event.button, buttons: event.buttons }
+    if (['pointer_up', 'pointer_cancel'].includes(type)) asRight.delete(event.pointerId)
+    return { button: type === 'pointer_move' ? event.button : 2, buttons: event.buttons && 2 }
+  }
+  // A right press on the words being edited is the board's: it ends the editing first (#290).
+  const onWords = event => event.target?.closest?.('[data-canvas-input-owner="text-editing"]')
   const pointer = type => event => {
-    if (event.target?.closest?.('[data-canvas-input-owner="text-editing"], [data-canvas-input-owner="text-tools"], [data-canvas-input-owner="video"], [data-canvas-input-owner="embed"]')) { if (type === 'pointer_move') leave(event); return }
+    const others = event.target?.closest?.(
+      '[data-canvas-input-owner="text-editing"], [data-canvas-input-owner="text-tools"], [data-canvas-input-owner="video"], [data-canvas-input-owner="embed"]')
+    if (others && !(type === 'pointer_down' && onWords(event) && right(event))) { if (type === 'pointer_move') leave(event); return }
     if (type === 'pointer_down') {
       if (![0, 1, 2].includes(event.button) || event.pointerType !== 'touch' && captured.size && !captured.has(event.pointerId)) return
       host.focus?.({ preventScroll: true }); host.setPointerCapture?.(event.pointerId); captured.add(event.pointerId)
@@ -53,12 +68,16 @@ export function attachCanvasInput(host, interaction, { onError = () => {} } = {}
       if (target && !host.contains(target)) inputType = 'pointer_cancel'
     }
     event.preventDefault()
-    send({ type: inputType, time: event.timeStamp, ...(Number.isFinite(event.clientX) && { point: point(event) }), pointerId: event.pointerId, pointerType: event.pointerType, pressure: event.pressure, button: event.button, buttons: event.buttons, ...modifiers(event) })
+    send({
+      type: inputType, time: event.timeStamp, ...(Number.isFinite(event.clientX) && { point: point(event) }),
+      pointerId: event.pointerId, pointerType: event.pointerType, pressure: event.pressure, ...buttons(type, event), ...modifiers(event),
+    })
     if (['pointer_up', 'pointer_cancel'].includes(type) && captured.delete(event.pointerId)) {
       if (host.hasPointerCapture?.(event.pointerId)) host.releasePointerCapture(event.pointerId)
     }
   }
   const lost = event => {
+    asRight.delete(event.pointerId)
     if (!captured.delete(event.pointerId)) return
     send({ type: 'pointer_cancel', time: event.timeStamp, pointerId: event.pointerId, pointerType: event.pointerType })
   }
@@ -79,7 +98,7 @@ export function attachCanvasInput(host, interaction, { onError = () => {} } = {}
       if (host.hasPointerCapture?.(id)) host.releasePointerCapture(id)
       send({ type: 'pointer_cancel', time: 0, pointerId: id })
     }
-    captured.clear(); composing = false; interaction.setInputContext({ owner: 'form' })
+    captured.clear(); asRight.clear(); composing = false; interaction.setInputContext({ owner: 'form' })
   }
   const focus = event => reportContext(event.target === keys ? document?.activeElement || host : event.target)
   const focusout = event => reportContext(event.relatedTarget || document?.body)

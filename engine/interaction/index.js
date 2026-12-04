@@ -73,7 +73,12 @@ export const canvasToolRegistry = Object.freeze({ select: createSelectionTool, h
 // Optional handleMetrics are screen CSS pixels: cornerHit/edgeHit are
 // half-extents, rotationOffset is per-axis, rotationRadius is a radius.
 // Hosts may supply design tokens; the engine validates and copies the values.
-export function createCanvasInteraction({ session, camera, pageId, toolIds = ['select', 'hand'], viewport, inputDevice = null, invertZoom = false, reduceMotion = false, theme, edgeScrolling = true, handleMetrics, shortcutsEnabled = true, inputContext, measureFrameTitle, controlPointSnapping = false, snapping = {}, snapModifier = 'meta', displayName = null, clipboard: clipboardPort, output, flatten: flattenPort, boardId = '', onRequestFocus, openLink, bookmarkMetadata }) {
+export function createCanvasInteraction({
+  session, camera, pageId, toolIds = ['select', 'hand'], viewport, inputDevice = null, invertZoom = false, reduceMotion = false, theme,
+  edgeScrolling = true, handleMetrics, shortcutsEnabled = true, inputContext, measureFrameTitle, controlPointSnapping = false, snapping = {},
+  snapModifier = 'meta', displayName = null, clipboard: clipboardPort, output, flatten: flattenPort, boardId = '', onRequestFocus, openLink,
+  bookmarkMetadata, chooseMedia,
+}) {
   if (!session?.store || !toolIds.length || toolIds.some(id => !Object.hasOwn(canvasToolRegistry, id))) throw new Error('交互模块需要运行时和已登记工具。')
   const metrics = checkedHandleMetrics(handleMetrics)
   if (typeof controlPointSnapping !== 'boolean') throw new Error('控制点吸附需要布尔值。')
@@ -269,6 +274,8 @@ export function createCanvasInteraction({ session, camera, pageId, toolIds = ['s
     // prime a later double click (#139). The minimap keeps native dblclick.
     input = countClicks(input)
     if (embeds.handle(input)) return true
+    // ⌘U: the host lets the user choose pictures or videos (old app, #400); not mid-gesture.
+    if (chooseMedia && matchesCanvasShortcut('media-choose', input) && read().mode === 'idle') { chooseMedia(); return true }
     // Physical-pointer Escape cancels through tool.dispatch below; clear its
     // click sequence too, before a later ordinary click can become click #2.
     if (input.type === 'key_down' && matchesCanvasShortcut('escape', input)) countClicks = createClickCounter()
