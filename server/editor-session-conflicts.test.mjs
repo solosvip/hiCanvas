@@ -56,7 +56,7 @@ test('本地删父形状期间别人新建子形状，重放不能级联删除�
   assert.deepEqual(snapshotOf(session), host.current().snapshot)
 })
 
-test('提交回执丢失时重新读取已保存结果，不重复提交', async t => {
+test('提交回执丢失时重新读取已保存结果，不重复提交，算作存上（#394）', async t => {
   const host = memoryHost()
   const commit = host.transport.commit
   host.transport.commit = async request => { await commit(request); throw new Error('模拟回执丢失') }
@@ -64,12 +64,14 @@ test('提交回执丢失时重新读取已保存结果，不重复提交', async
   t.after(() => session.dispose())
   session.beginGesture()
   session.preview([shape('saved')])
-  await assert.rejects(session.commitGesture(), /模拟回执丢失/)
+  const reply = await session.commitGesture()
+  assert.equal(reply.unsaved, undefined)
   assert.equal(host.commits.length, 1)
   assert.deepEqual(snapshotOf(session), host.current().snapshot)
   assert.ok(session.store.has('shape:saved'))
   assert.equal(session.state.get().isGestureActive, false)
-  assert.match(session.state.get().lastError.message, /模拟回执丢失/)
+  assert.equal(session.state.get().pending, null)
+  assert.equal(session.state.get().lastError, null)
 })
 
 test('提交期间阻止交错写入，关闭后取消订阅，迟到的回执不再改状态', async t => {

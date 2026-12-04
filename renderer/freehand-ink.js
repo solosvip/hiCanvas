@@ -111,7 +111,9 @@ function filled(points, parameters) {
   const pieces = partition(points, radii)
   const shaped = pieces.map((piece, i) => {
     const final = i === pieces.length - 1, prepared = pieces.length > 1 ? preparePiece(piece, size, final) : piece
-    return edges(prepared, size, final ? 0.4 * size : 0)
+    // The end leaves out points within 0.4 of the ink's own width (not the stylus's
+    // larger size) of it (#390: an extra-large stylus line kept a point 5.6 from its end).
+    return edges(prepared, size, final ? 0.4 * parameters.base : 0)
   })
   return { kind: 'fill', pieces: shaped, paths: [shaped.map(edgePath).join('')] }
 }
