@@ -252,7 +252,7 @@ app.whenReady().then(async () => {
     const boardPicture = new RegExp(`^/c/${manifest.board}/assets/[\\w-]+-media-import-`)
     report.bookmark.card = { title, description, image: boardPicture.test(image), favicon, size }
     // Then the upload's pass is given back, which clears what the board did not take (#204).
-    await until(() => writes.length, n => n >= 5, '书签上传收尾')
+    await until(() => toBoard(writes).length, n => n >= 5, '书签上传收尾')
     report.bookmark.writes = toBoard(writes.splice(0))
   } catch (error) { report.error = String(error?.stack || error) }
   writeFileSync(join(manifest.output, 'report.json'), JSON.stringify(report, null, 2))
