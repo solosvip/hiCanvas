@@ -80,7 +80,8 @@ test('笔迹、荧光笔走中线；闭合的接上；只有一个点的是墨�
   const points = [{ x: 0, y: 0 }, { x: 40, y: 30 }, { x: 90, y: 0 }]
   for (const type of ['draw', 'highlight']) for (const dash of ['draw', 'solid', 'dashed', 'dotted']) {
     const shape = stroke(type, points, { dash }), geometry = getStrokeGeometry(shape), outline = getShapeOutline(shape)
-    assert.deepEqual(outline, [{ points: geometry.center, closed: false }], `${type} ${dash}`)
+    assert.deepEqual(outline, [{ points: geometry.center, closed: false, d: geometry.centerPath }], `${type} ${dash}`)
+    assert.ok(geometry.centerPath.startsWith('M0,0 Q'), '悬停线是旧版的中线曲线（#378）')
     assert.ok(geometry.center.length > 2 && Math.hypot(geometry.center.at(-1).x - 90, geometry.center.at(-1).y) < 1)
   }
   const shut = stroke('draw', [{ x: 0, y: 0 }, { x: 80, y: 0 }, { x: 80, y: 80 }, { x: 0, y: 1 }], { isClosed: true })

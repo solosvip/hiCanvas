@@ -37,6 +37,10 @@ function inkBox(shape, context) {
     // Reserve paper decoration clearance outside the note's content box.
     const scale = shape.props.scale || 1
     result = { x: -4 * scale, y: -4 * scale, w: box.w + 8 * scale, h: box.h + 12 * scale }
+  } else if (['draw', 'highlight'].includes(shape.type)) {
+    // Measured as a line without width (#378); the ink lies around it.
+    const stroke = getShapeContour(shape)
+    result = envelope([...stroke.outlines.flat(), ...stroke.measured])
   } else if (['bookmark', 'embed'].includes(shape.type)) {
     result = union([box, ...cardShadowBoxes(shape.props, pageRotation(id => context.store[id], shape))])
   }

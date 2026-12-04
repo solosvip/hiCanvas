@@ -1,35 +1,7 @@
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y)
-const mix = (a, b, t) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, z: a.z + (b.z - a.z) * t })
 
-// Quadratic midpoint smoothing is an independent geometric construction.
-// Straight (Shift) segments keep their endpoints and never bend at a corner.
-export function sampleSegments(segments) {
-  const result = []
-  const append = p => { const before = result.at(-1); if (!before || distance(before, p) > 1e-7) result.push(p); else before.z = p.z }
-  for (const { type, points } of segments) {
-    if (!points.length) continue
-    append({ ...points[0] })
-    if (type === 'straight' || points.length < 3) {
-      for (let i = 1; i < points.length; i++) {
-        const a = points[i - 1], b = points[i], steps = Math.max(1, Math.ceil(distance(a, b) / 4))
-        for (let step = 1; step <= steps; step++) append(mix(a, b, step / steps))
-      }
-    } else {
-      let start = points[0]
-      for (let i = 1; i < points.length; i++) {
-        const control = points[i - 1], end = i === points.length - 1 ? points[i] : mix(control, points[i], 0.5)
-        const steps = Math.max(1, Math.ceil((distance(start, control) + distance(control, end)) / 4))
-        for (let step = 1; step <= steps; step++) {
-          const t = step / steps
-          append(mix(mix(start, control, t), mix(control, end, t), t))
-        }
-        start = end
-      }
-    }
-  }
-  return result
-}
-
+// The outline of a line of even width with round ends, for hit testing (#378 draws the
+// line itself as an SVG stroke).
 const arc = (p, radius, angle, sweep) => Array.from({ length: 33 }, (_, i) => ({ x: p.x + Math.cos(angle + sweep * i / 32) * radius, y: p.y + Math.sin(angle + sweep * i / 32) * radius }))
 
 export function strokeOutline(points, radii, closed = false) {

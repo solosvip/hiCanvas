@@ -12,7 +12,11 @@ const create = (id, shapeType, x, y, props = {}, extra = {}) => ({ type: 'create
 const solid = (id, x, y, w = 100, h = 80, extra) => create(id, 'geo', x, y, { w, h, fill: 'solid' }, extra)
 const hollow = (id, x, y, w = 100, h = 80, props, extra) => create(id, 'geo', x, y, { w, h, fill: 'none', ...props }, extra)
 const frame = (id, x, y, w = 300, h = 200, extra) => create(id, 'frame', x, y, { w, h, name: id }, extra)
-const path = (points, type = 'straight') => [{ type, path: b64Vecs.encodePoints(points.map(([x, y]) => ({ x, y, z: .5 }))) }]
+// Straight: one piece per side, as Shift-drawing records it (legacy draws a straight piece
+// from its first point to its second only, #378).
+const encode = points => b64Vecs.encodePoints(points.map(([x, y]) => ({ x, y, z: .5 })))
+const path = (points, type = 'straight') => type === 'straight' && points.length > 2
+  ? points.slice(1).map((p, i) => ({ type, path: encode([points[i], p]) })) : [{ type, path: encode(points) }]
 let last = 0
 const put = (id, type, x, y, props) => ({ type: 'put', record: { id: `shape:${id}`, typeName: 'shape', type, parentId: 'page:page', index: `a${++last + 100}V`, x, y, rotation: 0, isLocked: false, opacity: 1, meta: {}, props } })
 const ink = (id, type, x, y, points, props) => put(id, type, x, y, { color: 'black', size: 'm', segments: path(points), isComplete: true, isPen: false, scale: 1, scaleX: 1, scaleY: 1, ...(type === 'draw' && { dash: 'solid', fill: 'none', isClosed: false }), ...props })
@@ -86,8 +90,8 @@ for (const z of [.25, 1, 4]) test(`线、箭头和笔迹从中线算 8 个屏幕
       assert.equal(await hit(200 * z, 8.2), false, kind)
       assert.equal(await hit(-7.9, 0), true, `${kind} 端点外`); assert.equal(await hit(-8.2, 0), false, `${kind} 端点外`)
     } else {
-      // The painted band reaches 10.08 (legacy counts from half a unit further).
-      const edge = 10.08 * z + 8
+      // Legacy counts from the marker's outline, half a unit past the painted 10.08 (#378).
+      const edge = 10.58 * z + 8
       assert.equal(await hit(200 * z, edge - .1), true); assert.equal(await hit(200 * z, edge + .2), false)
     }
   }, { camera: { x: 200 / z, y: 200 / z, z } })

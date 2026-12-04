@@ -19,7 +19,16 @@ const flat = (props, extra) => line('b', 400, 280, 160, 0, props, extra)
 const zigzag = (spline = 'line') => create('b', 'line', 400, 200, { dash: 'solid', size: 'm', spline, points: { a1: { id: 'a1', index: 'a1', x: 0, y: 0 }, a2: { id: 'a2', index: 'a2', x: 160, y: 100 }, a3: { id: 'a3', index: 'a3', x: 0, y: 160 } } })
 const W = line('b', 400, 200, 100, 160, { points: { a1: { id: 'a1', index: 'a1', x: 0, y: 0 }, a2: { id: 'a2', index: 'a2', x: 100, y: 160 }, a3: { id: 'a3', index: 'a3', x: 200, y: 0 }, a4: { id: 'a4', index: 'a4', x: 300, y: 160 } } })
 const words = (id, x, y, text) => create(id, 'text', x, y, { size: 'm', autoSize: true, richText: doc(text) })
-const ink = (id, type, x, y, points, props, extra) => ({ type: 'put', record: { id: `shape:${id}`, typeName: 'shape', type, parentId: 'page:page', index: 'a9V', x, y, rotation: 0, isLocked: false, opacity: 1, meta: {}, ...extra, props: { color: 'black', size: 'm', segments: [{ type: 'straight', path: b64Vecs.encodePoints(points.map(([x, y]) => ({ x, y, z: .5 }))) }], isComplete: true, isPen: false, scale: 1, scaleX: 1, scaleY: 1, ...(type === 'draw' && { dash: 'solid', fill: 'none', isClosed: false }), ...props } } })
+// A Shift-drawn polyline: one straight piece per side, as the editor records it (legacy
+// draws a straight piece from its first point to its second only, #378).
+const encode = points => b64Vecs.encodePoints(points.map(([x, y]) => ({ x, y, z: .5 })))
+const sides = points => points.length < 3 ? [{ type: 'straight', path: encode(points) }]
+  : points.slice(1).map((p, i) => ({ type: 'straight', path: encode([points[i], p]) }))
+const ink = (id, type, x, y, points, props, extra) => ({ type: 'put', record: {
+  id: `shape:${id}`, typeName: 'shape', type, parentId: 'page:page', index: 'a9V', x, y, rotation: 0, isLocked: false, opacity: 1, meta: {}, ...extra,
+  props: { color: 'black', size: 'm', segments: sides(points), isComplete: true, isPen: false, scale: 1, scaleX: 1, scaleY: 1,
+    ...(type === 'draw' && { dash: 'solid', fill: 'none', isClosed: false }), ...props },
+} })
 const stroke = props => ink('b', 'draw', 400, 280, [[0, 0], [160, 0]], props), ring = props => ink('b', 'draw', 400, 200, [[0, 0], [160, 0], [160, 160], [0, 160], [0, 0]], { isClosed: true, ...props }), dot = ink('b', 'draw', 480, 280, [[0, 0]]), marker = props => ink('b', 'highlight', 400, 280, [[0, 0], [160, 0]], props)
 const group = (id, ...ids) => ({ type: 'group_shapes', ids: ids.map(value => `shape:${value}`), groupId: `shape:${id}` }), lock = id => ({ type: 'update', id: `shape:${id}`, changes: { isLocked: true } })
 const arrow = (x = 200, y = 620, w = 40, h = 0, props, extra) => create('x', 'arrow', x, y, { dash: 'solid', size: 'm', bend: 0, start: { x: 0, y: 0 }, end: { x: w, y: h }, ...props }, extra)
@@ -100,7 +109,10 @@ test('笔迹：没画成圈的和线条一样，画成圈的和图形一样；�
   await holds('笔迹 Option', [stroke()], [[480, 280, 'b 0.5,0 precise exact none', { altKey: true }], [440, 276, 'b 0.25,0 precise exact none', { altKey: true }]])
   await holds('实心上的笔迹', [geo('u', 300, 100, 400, 400, SO), stroke()], [[480, 276, 'b'], [480, 270, 'u']])
   for (const fill of ['none', 'solid', 'semi']) await holds(`圈 ${fill}`, [ring({ fill })], [[480, 280, 'b 0.5,0.5 center'], [440, 240, 'b'], [402, 280, 'b'], [398, 280, '-']])
-  await holds('很短的笔迹', [ink('b', 'draw', 480, 280, [[0, 0], [2, 0]])], [[481, 284, 'b 0.5,0 precise edge']]); await holds('大的点', [geo('u', 300, 100, 400, 400, SO), ink('b', 'draw', 480, 280, [[0, 0]], { size: 'xl', scale: 5 })], [[480, 280, 'b'], [498, 280, 'b'], [520, 280, 'u']])
+  // Legacy paints a line this short as a dot (#378), so the arrow holds its middle.
+  await holds('很短的笔迹', [ink('b', 'draw', 480, 280, [[0, 0], [2, 0]])], [[481, 281, 'b 0.5,0.5 center']])
+  await holds('大的点', [geo('u', 300, 100, 400, 400, SO), ink('b', 'draw', 480, 280, [[0, 0]], { size: 'xl', scale: 5 })],
+    [[480, 280, 'b'], [498, 280, 'b'], [520, 280, 'u']])
   await holds('实心上的圈', [geo('u', 300, 100, 400, 400, SO), ring()], [[480, 280, 'u'], [405, 280, 'b'], [402, 280, 'b'], [398, 280, 'u']])
   await holds('实心的圈', [geo('u', 300, 100, 400, 400, SO), ring({ fill: 'solid' })], [[480, 280, 'b']])
   await holds('点', [dot], [[480, 280, 'b 0.5,0.5 center'], [481.5, 280, 'b'], [488, 280, '-']])
@@ -206,11 +218,20 @@ test('停在哪：线条上隔 10 加两条线宽的一半，没有箭头尖正�
 
 test('停在哪：笔迹按中线，荧光笔和点按画出来的边；折角箭头照原来的', async () => {
   for (const [title, target, end] of [['笔迹', stroke(), [471.42, 290.42]], ['荧光笔 s', marker({ size: 's' }), [463.45, 299.96]], ['荧光笔 m', marker(), [460.35, 303.86]], ['荧光笔 xl', marker({ size: 'xl' }), [449.04, 317.56]]]) near((await draws([target], { from: [200, 620], binds: [bind('end', 'b', .5, title === '笔迹' ? 0 : .5)] })).last, end, title, .75)
-  near((await draws([ring()], { from: [480, 500], binds: [bind('end', 'b', .5, .5)] })).last, [480, 373.5], '圈'); near((await draws([stroke()], { from: [480, 500], binds: [bind('end', 'b', .5, 0)] })).last, [480, 293.5], '笔迹，直着来')
+  // The loop is measured by its smoothed points (#378): the bottom edge lies a hair above 160.
+  near((await draws([ring()], { from: [480, 500], binds: [bind('end', 'b', .5, .5)] })).last, [480, 373.43], '圈')
+  near((await draws([stroke()], { from: [480, 500], binds: [bind('end', 'b', .5, 0)] })).last, [480, 293.5], '笔迹，直着来')
   const closed = getConnectionTarget((await creationFixture({ commands: [ring()] })).current().store['shape:b']), opened = getConnectionTarget((await creationFixture({ commands: [stroke()] })).current().store['shape:b'])
-  assert.deepEqual([closed.open, closed.painted, closed.bounds], [false, false, { x: 0, y: 0, w: 160, h: 160 }]); assert.deepEqual([opened.open, opened.painted, opened.bounds], [true, false, { x: 0, y: 0, w: 160, h: 0 }])
+  assert.deepEqual([closed.open, closed.painted], [false, false])
+  assert.ok(Math.abs(closed.bounds.w - 160) < 0.01 && Math.abs(closed.bounds.h - 160) < 0.01, JSON.stringify(closed.bounds))
+  assert.deepEqual([opened.open, opened.painted, opened.bounds], [true, false, { x: 0, y: 0, w: 160, h: 0 }])
   // Out of one arm of a closed U into the other: where it comes back in, also from its edge.
-  for (const from of [420, 400, 600]) { const U = ink('b', 'draw', 400, 200, [[0, 0], [40, 0], [40, 120], [160, 120], [160, 0], [200, 0], [200, 160], [0, 160], [0, 0]], { isClosed: true }), right = from < 500; near((await draws([U], { from: [from, 240], binds: [bind('end', 'b', right ? .95 : .05, .25)] })).last, [right ? 546.5 : 453.5, 240], `U ${from}`) }
+  // Smoothed (#378), the outer edges lie a hair inside x = 400 and 600 here, so start just inside them.
+  for (const from of [420, 401, 599]) {
+    const U = ink('b', 'draw', 400, 200, [[0, 0], [40, 0], [40, 120], [160, 120], [160, 0], [200, 0], [200, 160], [0, 160], [0, 0]], { isClosed: true })
+    const right = from < 500, end = (await draws([U], { from: [from, 240], binds: [bind('end', 'b', right ? .95 : .05, .25)] })).last
+    near(end, [right ? 546.32 : 453.18, 240], `U ${from}`)
+  }
   const round2 = await draws([dot], { from: [480, 500], binds: [bind('end', 'b', .5, .5)] }); near(round2.last, [480, 295.75], '点', .6)
   near((await draws([big('b', SO)], { from: [300, 280], props: { kind: 'elbow' }, binds: [bind('end', 'b', .5, .5, { isPrecise: false })] })).last, [386.5, 280], '折角')
   // An elbow that starts inside and goes around ends at the crossing next to its end.

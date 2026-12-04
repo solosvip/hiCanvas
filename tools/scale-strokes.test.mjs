@@ -12,7 +12,9 @@ const shape = (type, scaleX = 1, scaleY = 1) => ({ type, props: {
 } })
 const near = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-8, `${actual} != ${expected}`)
 
-for (const [type, thickness, outside] of [['draw', 4.5, 3], ['highlight', 26.88, 14]]) {
+// What legacy measures (#378): a solid line by its centre, so a level one is 0 high; a
+// marker by its outline, 1 + its width across.
+for (const [type, thickness, outside] of [['draw', 0, 3], ['highlight', 27.88, 14]]) {
   test(`${type}：只缩中心线，纵向放大不改变线宽或点中范围`, () => {
     const before = shape(type), after = shape(type, 2, 2)
     near(getStrokeGeometry(before).bounds.h, thickness)
@@ -41,16 +43,17 @@ for (const type of ['draw', 'highlight']) for (const mode of ['resize_bounds', '
 test('scaleX/Y=1 的三份笔迹图鉴几何与改动前一致（精确到万分之一画布单位）', async () => {
   const { createHash } = await import('node:crypto')
   const { createStrokeGallery } = await import('./renderer-preview/stroke-fixtures.js')
-  // Captured from the pre-#105 geometry, not from the new implementation.
+  // Captured when #378 matched the legacy editor's geometry (checked point for point
+  // against readings of the running legacy editor); a change here must be deliberate.
   // Numbers are rounded to 1e-4 canvas units before hashing: Apple-silicon
   // and Linux x64 V8 builds can differ in the last floating-point bit of
   // trigonometric helpers, which made the raw-byte hash pass locally but fail
   // in CI. 1e-4 units is far below any visible change in a stroke outline.
   const rounded = (_key, value) => typeof value === 'number' ? Math.round(value * 1e4) / 1e4 : value
   for (const [gallery, expected] of [
-    ['stroke-styles', '1730a7e740751858a24e8e514461795ff2eb460a61e6cc452b2ee16e26f46f06'],
-    ['stroke-details', 'fd8896d29635cb3514b1e270d7eb88b4bdd9bfd3fb3db1d006429da4ab89d455'],
-    ['stroke-highlights', '4622f667f8ac80ed0e4bc8327921ff8d8b74b051a1ec5edc17470c0485cd34e7'],
+    ['stroke-styles', '90e37db8e3ec573d67a81b400f50c427676cce9d05600a5fd34f5c33840f386e'],
+    ['stroke-details', '080b1ce99b8333233c1d4fd0e94f2aa4a2697b6e842aa9724c9fdcb17c08fa75'],
+    ['stroke-highlights', '6e120dda47164a8258095bc56a757e9f633eca93ccc014eb710ae338559be988'],
   ]) {
     const shapes = Object.values(createStrokeGallery(gallery).snapshot.store).filter(s => ['draw', 'highlight'].includes(s.type))
     assert.equal(createHash('sha256').update(JSON.stringify(shapes.map(getStrokeGeometry).map(({ outline, outlines, decorations, ellipse, fill, bounds }) => ({ outline, outlines, decorations, ellipse, fill, bounds })), rounded)).digest('hex'), expected, gallery)

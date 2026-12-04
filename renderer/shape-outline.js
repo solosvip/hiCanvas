@@ -14,8 +14,8 @@ import { getStrokeGeometry } from './stroke-geometry.js'
 //   the shape's own coordinates), as legacy does (#376); `points` only bound them.
 // - Text, note, image, video, frame, bookmark, embed: the box, also when the
 //   picture is cropped or missing. Cropped to a circle: the ellipse.
-// - Pen, highlight and line: the line down the middle, not its edges. A curved
-//   line is its exact curves, hand-drawn too (#376).
+// - Pen, highlight and line: the line down the middle, not its edges, drawn as the
+//   curve legacy draws it (#378). A curved line is its exact curves, hand-drawn too (#376).
 // - Arrow: its body and heads. The body stops at a closed head and at the label;
 //   the label has a box of its own, 4.25 larger all round (24.3/27/32.4/37.8 high
 //   labels measured 32.8/35.5/40.9/46.3; twice that at scale 2), as round as
@@ -102,10 +102,12 @@ const outlines = Object.freeze({
   draw: stroke, highlight: stroke,
 })
 
+// Legacy's line down the middle is the same curve the highlighter and solid lines are
+// drawn with (#378): through the midpoints, bent at each smoothed point.
 function stroke(shape) {
   const geometry = getStrokeGeometry(shape)
   if (!geometry) return []
-  return geometry.center.length > 1 ? [{ points: geometry.center, closed: geometry.closed }] : geometry.outlines.map(closed)
+  return geometry.dot ? [closed(geometry.ring)] : [curved(geometry.center, geometry.closed, geometry.centerPath)]
 }
 
 // A list of {points, closed} or {ellipse}. Lines and arrows take their drawing

@@ -141,11 +141,13 @@ for (const shiftKey of [false, true]) test(`触控笔停在原地改变压力仍
   const f = await drawFixture()
   try {
     f.key('d'); f.pointer('down', 100, 100, { pointerType: 'pen', pressure: .1, shiftKey })
-    const width = getStrokeGeometry(f.shapes()[0]).bounds.w
+    // The painted dot; legacy measures every dot by the same circle (#378).
+    const painted = () => { const xs = getStrokeGeometry(f.shapes()[0]).ring.map(p => p.x); return Math.max(...xs) - Math.min(...xs) }
+    const width = painted()
     f.pointer('move', 100, 100, { pointerType: 'pen', pressure: 1, shiftKey })
-    assert.ok(getStrokeGeometry(f.shapes()[0]).bounds.w > width * 2)
+    assert.ok(painted() > width * 2)
     await f.pointer('up', 100, 100, { pointerType: 'pen', pressure: 0, shiftKey })
-    assert.ok(getStrokeGeometry(f.shapes()[0]).bounds.w > width * 2)
+    assert.ok(painted() > width * 2)
     assert.equal(f.commits.length, 1)
   } finally { f.close() }
 })

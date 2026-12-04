@@ -1,5 +1,5 @@
 import { getShapePageBounds, pageToShapePoint, pointInShape, shapeToPagePoint } from './page-geometry.js'
-import { getShapeBounds } from './bounds.js'
+import { getShapeBounds, getShapeContour } from './bounds.js'
 import { createConnectionContext, getBoundArrowIds } from './connection-records.js'
 
 import { strokeWidth } from './geo-metrics.js'
@@ -74,7 +74,9 @@ export function createSpatialIndex(initial, pageId) {
     if (!bounds || ![bounds.x, bounds.y, bounds.w, bounds.h].every(Number.isFinite)) return
     // Connection bounds describe center paths/caps, not their painted stroke.
     // Index actual ink too: at high zoom the hit radius can be thinner than it.
-    const padding = ['geo', 'line', 'arrow'].includes(record.type) ? strokeWidth(record.props) / 2 : 0
+    // A pen or marker is measured by its line without width (#378); its ink overhangs.
+    const padding = ['geo', 'line', 'arrow'].includes(record.type) ? strokeWidth(record.props) / 2
+      : ['draw', 'highlight'].includes(record.type) ? getShapeContour(record)?.overhang || 0 : 0
     const box = { x: bounds.x - padding, y: bounds.y - padding, w: bounds.w + padding * 2, h: bounds.h + padding * 2 }
     let polygon = pagePolygon(id, padding)
     for (const ancestor of chain(id).slice(1)) if (ancestor.type === 'frame') polygon = clipPolygon(polygon, pagePolygon(ancestor.id))

@@ -91,7 +91,8 @@ test('A10 荧光笔两档压力沿用等宽几何；同一笔画保持一条路�
     }
     const [a, b] = f.shapes()
     assert.equal(a.props.segments.length, 1); assert.equal(b.props.segments.length, 1)
-    assert.ok(Math.abs(getStrokeGeometry(a).bounds.h - 26.88) < .001)
+    // Legacy measures a marker by its outline, 1 + its width across (#378).
+    assert.ok(Math.abs(getStrokeGeometry(a).bounds.h - 27.88) < .001)
     assert.ok(Math.abs(getStrokeGeometry(a).bounds.h - getStrokeGeometry(b).bounds.h) < .001)
     // black 由渲染层画成黄色，依据是 #194 第 0 组旧版观察。
     assert.equal(f.commits.length, 2); assert.equal(a.props.color, 'black')
@@ -156,7 +157,8 @@ test('当前组内新笔画扩张组边界时跟随本地坐标整理，不把�
     f.pointer('down', 200, 200); f.pointer('move', 50, 250); f.pointer('move', 10, 300); await f.pointer('up', 10, 350)
     const shape = f.shapes()[0]
     assert.equal(shape.parentId, 'shape:g')
-    assert.equal(topAt(f.saved(), { x: 10, y: 325 }, f.state().camera), shape.id)
+    // Four points smooth into a wide curve (#378); its end lies exactly on the last one.
+    assert.equal(topAt(f.saved(), { x: 10, y: 348 }, f.state().camera), shape.id)
     assert.equal(f.commits.length, 1); await f.key('z', { metaKey: true }); assert.deepEqual(f.saved(), f.initial)
   } finally { f.close() }
 })

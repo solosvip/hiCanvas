@@ -9,24 +9,28 @@ import { createFixture } from './perf/fixture.mjs'
 import { addStrokeLoad } from './renderer-preview/stroke-fixtures.js'
 
 const segment = (points, type = 'free') => ({ type, path: b64Vecs.encodePoints(points.map(p => ({ z: 0.5, ...p }))) })
+// A Shift-drawn polyline: one straight piece per side, as the editor records it (legacy
+// draws a straight piece from its first point to its second only, #378).
+const sides = points => points.slice(1).map((p, i) => segment([points[i], p], 'straight'))
 const stroke = (props = {}, type = 'draw', extra = {}) => ({ id: 'shape:ink', typeName: 'shape', type, parentId: 'page:one', index: 'a1', x: 0, y: 0, rotation: 0, opacity: 1, meta: {},
   props: { color: 'black', size: 'm', scale: 1, scaleX: 1, scaleY: 1, isPen: false, isComplete: true, segments: [segment([{ x: 0, y: 0 }, { x: 100, y: 0 }], 'straight')], ...(type === 'draw' ? { dash: 'solid', fill: 'none', isClosed: false } : {}), ...props }, ...extra })
 
-test('画笔直线按实际轮廓命中，含负坐标的圆头进入外框，空白不拦截', () => {
+test('画笔直线按实际轮廓命中，圆头命中；外框按没有宽度的线量（#378 旧版读回），空白不拦截', () => {
   const shape = stroke()
   assert.equal(pointInShape(shape, { x: 50, y: 0 }), true)
   assert.equal(pointInShape(shape, { x: 50, y: 30 }), false)
   assert.equal(pointInShape(shape, { x: 50, y: 10 }), false); assert.equal(pointInShape(shape, { x: 50, y: 10 }, 8), true, '余量从墨边算')
   assert.equal(pointInShape(shape, { x: -0.25, y: 0 }), true)
-  const bounds = getShapeBounds(shape)
-  assert.ok(bounds.x < 0 && bounds.y < 0 && bounds.w > 100 && bounds.h > 0)
+  assert.deepEqual(getShapeBounds(shape), { x: 0, y: 0, w: 100, h: 0 })
   const contour = getShapeContour(shape)
+  assert.ok(contour.overhang >= 2.25, '墨迹伸出外框的部分要交给命中索引')
   assert.ok(contour.outline.length > 2)
   assert.deepEqual(getShapeContour(shape), getShapeContour(structuredClone(shape)))
 })
 
 test('自由笔迹沿折线平滑，弯曲外框里的空白不误命中；Shift直线段可接续', () => {
-  const shape = stroke({ segments: [segment([{ x: 0, y: 0 }, { x: 0, y: 100 }, { x: 100, y: 100 }])] })
+  const corner = [...Array.from({ length: 21 }, (_, i) => ({ x: 0, y: i * 5 })), ...Array.from({ length: 20 }, (_, i) => ({ x: i * 5 + 5, y: 100 }))]
+  const shape = stroke({ segments: [segment(corner)] })
   assert.equal(pointInShape(shape, { x: 0, y: 60 }), true)
   assert.equal(pointInShape(shape, { x: 50, y: 50 }), false)
   const mixed = stroke({ segments: [segment([{ x: 0, y: 0 }, { x: 0, y: 50 }]), segment([{ x: 0, y: 50 }, { x: 100, y: 50 }], 'straight')] })
@@ -35,7 +39,7 @@ test('自由笔迹沿折线平滑，弯曲外框里的空白不误命中；Shift
 })
 
 test('闭合线保留空心，六种填充只在闭合笔迹内部命中', () => {
-  const segments = [segment([{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 100 }, { x: 0, y: 100 }, { x: 0, y: 0 }], 'straight')]
+  const segments = sides([{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 100 }, { x: 0, y: 100 }, { x: 0, y: 0 }])
   for (const fill of ['none', 'semi', 'solid', 'pattern', 'lined-fill', 'fill']) {
     assert.equal(pointInShape(stroke({ segments, isClosed: true, fill }), { x: 50, y: 50 }), fill !== 'none', fill)
     assert.equal(pointInShape(stroke({ segments, isClosed: false, fill }), { x: 50, y: 50 }), false, `open ${fill}`)
@@ -63,9 +67,10 @@ test('压感笔迹随压力变粗；荧光笔保持测得宽度，重复计算�
   assert.equal(pointInShape(thin, { x: 50, y: 4 }), false)
   assert.equal(pointInShape(thick, { x: 50, y: 4 }), true)
   for (const [size, width] of Object.entries({ s: 20.16, m: 26.88, l: 40.32, xl: 49.28 })) {
-    const shape = stroke({ size, isPen: true, segments: pressure(0.1) }, 'highlight'), copy = structuredClone(shape)
-    assert.equal(pointInShape(shape, { x: 50, y: width / 2 - 0.01 }), true)
-    assert.equal(pointInShape(shape, { x: 50, y: width / 2 + 0.01 }), false)
+    // Legacy measures and hits a marker by an outline half of 1 + its width wide (#378).
+    const shape = stroke({ size, isPen: true, segments: pressure(0.1) }, 'highlight'), copy = structuredClone(shape), reach = (1 + width) / 2
+    assert.equal(pointInShape(shape, { x: 50, y: reach - 0.01 }), true)
+    assert.equal(pointInShape(shape, { x: 50, y: reach + 0.01 }), false)
     assert.deepEqual(getShapeContour(shape), getShapeContour(structuredClone(shape)))
     assert.deepEqual(shape, copy)
   }
@@ -81,20 +86,24 @@ test('非等比镜像、父子旋转、画框裁切和相机换算仍按笔迹�
   assert.equal(topAt(snapshot, { x: 220, y: 220 }, camera, 'page:one'), shape.id)
   assert.equal(topAt(snapshot, { x: 220, y: 320 }, camera, 'page:one'), null)
   const bounds = getShapePageBounds(snapshot, shape.id)
-  assert.ok(Math.abs(bounds.x - 117.75) < 0.01 && Math.abs(bounds.h - 104.5) < 0.01)
+  assert.ok(Math.abs(bounds.x - 120) < 0.01 && Math.abs(bounds.h - 100) < 0.01, '外框按没有宽度的线量')
 })
 
-test('原路折返和退化闭合保留圆形笔触，不在折返点收为零宽', () => {
-  const segments = [segment([{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 0, y: 0 }], 'straight')]
+// Legacy rounds the fold of a stroke that goes back on itself (its smoothing stops
+// short of the far end) and keeps the line's full width there (#378).
+test('原路折返：折返尖被磨圆，折返处线宽不收窄；退化闭合保留接缝', () => {
+  const segments = sides([{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 0, y: 0 }])
   for (const isClosed of [false, true]) {
-    const shape = stroke({ segments, isClosed })
-    assert.equal(pointInShape(shape, { x: 99, y: 1 }), true)
-    assert.equal(pointInShape(shape, { x: 101, y: 1 }), true)
-    assert.equal(pointInShape(shape, { x: 100, y: 3 }), false)
+    const shape = stroke({ segments, isClosed }), tip = Math.max(...getShapeContour(shape).outlines.flat().map(p => p.x))
+    assert.ok(Math.abs(getShapeBounds(shape).w - 96.455) < 0.001)
+    assert.ok(tip > 98.5 && tip < 98.6, `折返尖 ${tip}`)
+    assert.equal(pointInShape(shape, { x: tip - 0.05, y: 0 }), true)
+    assert.equal(pointInShape(shape, { x: 94, y: 2.2 }), true)
+    assert.equal(pointInShape(shape, { x: 94, y: 2.3 }), false)
   }
-  const dashed = stroke({ dash: 'dashed', segments: [segment([{ x: 0, y: 0 }, { x: 80, y: 0 }, { x: 0, y: 0 }], 'straight')] })
-  assert.equal(pointInShape(dashed, { x: 80, y: 1 }), true)
-  const seam = stroke({ isClosed: true, segments: [segment([{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 0, y: 100 }, { x: 4, y: 0 }], 'straight')] })
+  const dashed = stroke({ dash: 'dashed', segments: sides([{ x: 0, y: 0 }, { x: 80, y: 0 }, { x: 0, y: 0 }]) })
+  assert.equal(pointInShape(dashed, { x: 1, y: 1 }), true)
+  const seam = stroke({ isClosed: true, segments: sides([{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 0, y: 100 }, { x: 4, y: 0 }]) })
   assert.equal(pointInShape(seam, { x: 0, y: 1 }), true)
 })
 
