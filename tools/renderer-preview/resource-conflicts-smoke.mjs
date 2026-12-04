@@ -29,9 +29,9 @@ export async function resourceConflictsSmoke(window, output, probe, origin) {
   }
   const files = () => readdir(join(output, 'data/canvas/conversations', board.conversationId, 'assets')).then(names => names.sort()).catch(error => { if (error.code === 'ENOENT') return []; throw error })
   async function remote(commands) {
-    const response = await fetch(`${origin}/__interaction/commit?conversation=${board.conversationId}`, {
+    const response = await fetch(`${origin}/api/canvas/operations?conversation=${board.conversationId}`, {
       method: 'POST', headers: { 'content-type': 'application/json', 'x-hicanvas-client': '1', 'x-hicanvas-actor': 'remote:239' },
-      body: JSON.stringify({ expectedRevision: (await read()).revision, commands }),
+      body: JSON.stringify({ expectedRevision: (await read()).revision, operations: commands }),
     })
     const result = await response.json(); check(response.ok, JSON.stringify(result)); return result
   }
@@ -45,10 +45,13 @@ export async function resourceConflictsSmoke(window, output, probe, origin) {
     const url = new URL(params.request.url)
     if (url.origin === origin && url.pathname === '/api/canvas' && params.request.method === 'GET') requests.push({ id: params.requestId, path: url.pathname })
     if (params.request.method !== 'POST') return
-    if (url.origin === origin && ['/__interaction/commit', '/api/canvas/reference', '/api/canvas/clipboard/copy', '/api/canvas/clipboard/paste'].includes(url.pathname)) requests.push({ id: params.requestId, path: url.pathname, body: JSON.parse(params.request.postData) })
+    const watched = ['/api/canvas/operations', '/api/canvas/reference', '/api/canvas/clipboard/copy', '/api/canvas/clipboard/paste']
+    if (url.origin === origin && watched.includes(url.pathname)) {
+      requests.push({ id: params.requestId, path: url.pathname, body: JSON.parse(params.request.postData) })
+    }
   }
   wc.debugger.on('message', listener); await wc.debugger.sendCommand('Network.enable')
-  const commits = () => requests.filter(request => ['/__interaction/commit', '/api/canvas/clipboard/paste'].includes(request.path))
+  const commits = () => requests.filter(request => ['/api/canvas/operations', '/api/canvas/clipboard/paste'].includes(request.path))
   const aborted = () => requests.some(request => request.body?.purpose === 'file-import-abort' && request.finished && request.status === 200)
   async function key(keyCode, modifiers = []) {
     for (const type of ['keyDown', 'keyUp']) wc.sendInputEvent({ type, keyCode, modifiers })

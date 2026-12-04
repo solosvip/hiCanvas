@@ -18,7 +18,7 @@ export async function handleSmoke(target, output) {
   }
   let held = false, commitRequests = 0
   // Count actual host writes, including accidental commits while dragging.
-  const requests = details => { if (new URL(details.url).pathname === '/__interaction/commit') commitRequests++ }
+  const requests = details => { if (new URL(details.url).pathname === '/api/canvas/operations') commitRequests++ }
   contents.session.webRequest.onSendHeaders(requests)
   const pointer = async (type, x, y, modifiers = []) => {
     if (type === 'mouseDown') held = true

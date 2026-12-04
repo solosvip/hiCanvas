@@ -209,7 +209,10 @@ async function run() {
     if (details.level === 'error' || details.level >= 3) {
       let url
       try { url = new URL(details.sourceId) } catch { /* An unlocated error is never an expected HTTP failure. */ }
-      if (expectingRuntimeFailure && url?.origin === origin && url.pathname === '/__interaction/commit' && /Failed to load resource: the server responded with a status of 400\b/.test(details.message)) controlledErrors.push({ message: details.message, url: url.href })
+      const refused = /Failed to load resource: the server responded with a status of 400\b/.test(details.message)
+      if (expectingRuntimeFailure && url?.origin === origin && url.pathname === '/api/canvas/operations' && refused) {
+        controlledErrors.push({ message: details.message, url: url.href })
+      }
       else errors.push(details.message)
     }
   })
@@ -225,7 +228,9 @@ async function run() {
   })
   contents.session.webRequest.onCompleted(details => {
     const url = new URL(details.url)
-    if (expectingRuntimeFailure && details.method === 'POST' && url.origin === origin && url.pathname === '/__interaction/commit') controlledResponses.push({ url: details.url, status: details.statusCode })
+    if (expectingRuntimeFailure && details.method === 'POST' && url.origin === origin && url.pathname === '/api/canvas/operations') {
+      controlledResponses.push({ url: details.url, status: details.statusCode })
+    }
   })
   contents.on('will-frame-navigate', event => { if (event.url.includes('__clipboard_trap__')) { event.preventDefault(); trapRequests.push({ url: event.url, type: 'frame-navigation' }) } })
   await target.loadURL('about:blank')

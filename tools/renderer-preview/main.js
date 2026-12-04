@@ -35,7 +35,8 @@ import { createThemeFixture } from './theme-fixture.js'
 import { createDetailsFixture } from './details-fixture.js'
 import { createOutlinesFixture } from './outlines-fixture.js'
 import { attachActionsUi } from './actions-ui.js'
-import { memoryTransport, previewTransport } from './transport.js'
+import { memoryTransport } from './transport.js'
+import { createCanvasChannel } from '../../src/new-editor/channel.js'
 import { createExportFixture } from './export-fixture.js'
 import { createAnnotationFixture } from './annotation-fixture.js'
 import { attachAnnotationUi } from './annotation-ui.js'
@@ -138,7 +139,9 @@ try {
   }
   if (params.get('videos') === '3') metadata = addVideoLoad(metadata)
   if (gallery === 'videos') metadata.videoGallery = true
-  transport = metadata.persistent ? previewTransport(metadata.conversationId) : memoryTransport(metadata.snapshot)
+  // A board the preview service provisioned is read and written as the product does (#405).
+  const board = `?conversation=${encodeURIComponent(metadata.conversationId)}`
+  transport = metadata.persistent ? createCanvasChannel({ url: path => path + board }) : memoryTransport(metadata.snapshot)
   if (metadata.textEditingFixture && params.get('slowTextSave') === '1') {
     const commit = transport.commit
     transport.commit = async request => { await new Promise(resolve => setTimeout(resolve, 400)); return commit(request) }
@@ -151,7 +154,7 @@ try {
     const commit = transport.commit; let count = 0
     transport.commit = request => { count++; return commit(request) }; transport.getCommitCount = () => count
   }
-  const camera = await transport.loadCamera?.() || metadata.viewState.camera
+  const camera = (await transport.readView?.())?.camera || metadata.viewState.camera
   let hostError = null, wasSubmitting = false, wasClipboardBusy = false, lastEmbedId = null
   const showError = error => { hostError = error; status.textContent = `操作失败：${error.message}` }
   // Fixtures keep the clipboard in memory: the system's is never touched.
@@ -272,7 +275,7 @@ try {
     const message = error ? `操作失败：${error.message}` : state.lastNotice?.message || (ready ? instructions : status.textContent)
     if (status.textContent !== message) status.textContent = message
     clearTimeout(cameraTimer)
-    if (metadata.persistent) cameraTimer = setTimeout(() => { void transport.saveCamera({ ...metadata.viewState, camera: state.camera }).catch(showError) }, 200)
+    if (metadata.persistent) cameraTimer = setTimeout(() => { void transport.saveView({ ...metadata.viewState, camera: state.camera }).catch(showError) }, 200)
   })
   disposers.push(stop)
   window.addEventListener('pagehide', cleanup, { once: true })
