@@ -127,13 +127,19 @@ try {
   // #399: what became of the board's requests to the Agent, where the old app shows it (right edge
   // 8 from the window's, bottom 64 from its bottom) and in its words. One not kept open goes 4 s
   // after it is shown; a failure stays until 「关闭」, which keeps to the right edge however short
-  // the words. The list is read out at once whenever a notice comes or changes. The waiting one is still sliding in when first seen, so
-  // only its words count.
+  // the words. The list is read out at once whenever a notice comes or changes. The waiting one is
+  // still sliding in when first seen, so only its words count. Boxes are right, bottom, width and
+  // height; the width follows the machine's fonts, so it is held to the old app's on this machine.
   const { looks: requestNotice, ...requests } = report.requests
   const [waiting] = requests.waiting
+  const edges = ({ box: [right, bottom, , height], ...rest }) => ({ ...rest, box: [right, bottom, height] })
   assert.deepEqual([waiting.words, waiting.live], [['等待 Agent 连接', '请求已保存在本对话。从 REX 中让 Agent 重新连接这个画板，即可继续处理。'], 'assertive'])
-  assert.deepEqual(requests.working, [{ words: ['Agent 正在制作', '可继续编辑画板，结果会回到本对话。'], live: 'assertive', box: [1192, 736, 306, 65], closeRight: 1192 }])
-  assert.deepEqual(requests.failed, [{ words: ['画板任务未完成', '合成失败原因。'], live: 'assertive', box: [1192, 736, 200, 65], closeRight: 1192 }])
+  assert.deepEqual(requests.working.map(edges), [
+    { words: ['Agent 正在制作', '可继续编辑画板，结果会回到本对话。'], live: 'assertive', box: [1192, 736, 65], closeRight: 1192 },
+  ])
+  assert.equal(requests.working[0].box[2], requestLooks.toast[0][2], '和旧版一样宽')
+  assert.deepEqual(requests.failed.map(edges), [{ words: ['画板任务未完成', '合成失败原因。'], live: 'assertive', box: [1192, 736, 65], closeRight: 1192 }])
+  assert.ok(requests.failed[0].box[2] < requests.working[0].box[2], '字少的窄')
   assert.deepEqual(requests.closed, [])
   // It looks as the old app's: the same places for its words and 「关闭」, type, colours and shadow.
   assert.deepEqual(requestNotice, requestLooks)
