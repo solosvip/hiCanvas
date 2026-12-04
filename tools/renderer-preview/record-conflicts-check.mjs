@@ -18,8 +18,10 @@ async function sourceFingerprint() {
   const hash = createHash('sha256')
   const files = ['engine/record-basis.js', 'engine/record-dependencies.js', 'engine/runtime/index.js', 'engine/index.js',
     'engine/interaction/embeds.js', 'engine/interaction/image-alt.js', 'engine/interaction/shape-links.js', 'server/conversations.mjs', 'server/routes.mjs',
+    'src/new-editor/input.js',
     ...['record-conflicts-check.mjs', 'record-conflicts-smoke.mjs', 'native-suites.mjs', 'electron.mjs', 'shape-links-smoke.mjs', 'embeds-smoke.mjs',
-      'main.js', 'input.js', 'image-ui.js', 'shape-links-ui.js', 'embeds-ui.js', 'image-fixtures.js', 'external-samples.js', 'transport.js', 'service.mjs'].map(name => `tools/renderer-preview/${name}`)]
+      'main.js', 'image-ui.js', 'shape-links-ui.js', 'embeds-ui.js', 'image-fixtures.js', 'external-samples.js', 'transport.js', 'service.mjs',
+    ].map(name => `tools/renderer-preview/${name}`)]
   for (const file of files) hash.update(file).update(await readFile(join(root, file)))
   return hash.digest('hex')
 }

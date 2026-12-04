@@ -7,7 +7,7 @@ import { createEditorSession, createCanvasInteraction, executeCanvasCommands } f
 import { canvasFontFaces } from '../renderer/fonts/manifest.js'
 import { prepareTextLayout } from '../renderer/geometry.js'
 import { createSelectionChrome, selectionChrome } from '../engine/interaction/selection-chrome.js'
-import { attachPreviewInput } from './renderer-preview/input.js'
+import { attachCanvasInput } from '../src/new-editor/input.js'
 
 await prepareTextLayout(await Promise.all(canvasFontFaces.map(async face => ({ ...face, bytes: new Uint8Array(await readFile(face.url)) }))))
 const word = text => ({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] })
@@ -206,7 +206,7 @@ test('合成宿主：指针移出画板、移到画板上的界面上都算离�
   const sent = [], keys = new EventTarget(), host = new EventTarget(), state = { mode: 'idle', overlays: [], camera: { x: 0, y: 0, z: 1 }, interactingEmbedId: null }
   Object.assign(host, { ownerDocument: { defaultView: Object.assign(keys, { requestAnimationFrame: () => 1, cancelAnimationFrame() {} }) }, clientWidth: 800, clientHeight: 600, getBoundingClientRect: () => ({ left: 0, top: 0, width: 800, height: 600 }), setPointerCapture() {}, hasPointerCapture: () => true, releasePointerCapture() {}, contains: () => true, style: {} })
   const interaction = { state: { get: () => state }, dispatch: input => { sent.push(input) }, setInputContext() {}, setViewport() {} }
-  const controls = attachPreviewInput(host, interaction, { onError: error => { throw error } })
+  const controls = attachCanvasInput(host, interaction, { onError: error => { throw error } })
   const fire = (type, { owner, ...extra } = {}) => { sent.length = 0; const event = Object.assign(new Event(type, { cancelable: true }), { pointerId: 1, pointerType: 'mouse', button: 0, buttons: 0, pressure: 0, clientX: 50, clientY: 40, ...extra }); if (owner) Object.defineProperty(event, 'target', { value: { closest: selector => selector.includes(`"${owner}"`) ? {} : null } }); host.dispatchEvent(event); return sent.map(input => input.type) }
   try {
     assert.deepEqual(fire('pointermove'), ['pointer_move']); assert.deepEqual(fire('pointerleave'), ['pointer_leave']); assert.deepEqual(Object.keys(sent[0]).sort(), ['time', 'type'])

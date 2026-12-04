@@ -1,0 +1,47 @@
+import { useEffect, useRef, useState } from 'react'
+import { currentConversationId } from '../conversations/client.js'
+import { createCanvasChannel } from './channel.js'
+import { mountNewEditor } from './mount.js'
+import { editorActor } from './actor.js'
+import './new-editor.css'
+
+const tabStorage = () => { try { return window.sessionStorage } catch { return null } }
+
+// The open board in the new editor (#395), behind the development switch. Only this
+// writes the board while it is shown: the old editor and its whole-board saves are not
+// mounted at all. Opening, failing to open and failing to save look as they do in the old
+// app (.cowart-status, .hicanvas-save-feedback).
+export default function NewEditor() {
+  const host = useRef(null)
+  const [status, setStatus] = useState({ opening: true })
+  const [attempt, setAttempt] = useState(0)
+  useEffect(() => {
+    const abandoned = new AbortController()
+    let dispose = null
+    const boardId = currentConversationId()
+    setStatus({ opening: true })
+    mountNewEditor(host.current, {
+      channel: createCanvasChannel(), actor: editorActor(boardId, tabStorage()), boardId, signal: abandoned.signal,
+      onStatus: next => { if (!abandoned.signal.aborted) setStatus(next) },
+    }).then(release => {
+      if (abandoned.signal.aborted) return release()
+      dispose = release
+      setStatus(current => current.opening ? {} : current)
+    }, error => { if (!abandoned.signal.aborted) setStatus({ failed: error }) })
+    return () => { abandoned.abort(); dispose?.() }
+  }, [attempt])
+  return (
+    <main className="hicanvas-new-editor" aria-label="hiCanvas 无限画布">
+      <div className="hicanvas-new-editor-host" ref={host} />
+      {status.opening && <p className="cowart-status hicanvas-new-editor-cover" aria-live="polite">正在加载画布…</p>}
+      {status.failed && (
+        <p className="cowart-status hicanvas-new-editor-cover" role="alert">
+          画板打不开：{status.failed.message}
+          <button type="button" onClick={() => setAttempt(value => value + 1)}>重试</button>
+        </p>
+      )}
+      {status.error && <p className="hicanvas-save-feedback" role="alert">操作失败：{status.error.message}</p>}
+      {status.notice && <p className="hicanvas-new-editor-notice" role="status">{status.notice.message}</p>}
+    </main>
+  )
+}

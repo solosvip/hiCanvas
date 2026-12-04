@@ -3,8 +3,8 @@ import {react} from '@tldraw/state'
 import {createEditorSession,createCanvasInteraction} from '../../engine/index.js'
 import {mountCanvasRenderer,prepareCanvasFonts} from '../../renderer/index.js'
 import {memoryTransport} from '../renderer-preview/transport.js'
-import {attachPreviewInput} from '../renderer-preview/input.js'
-import {handleCornerHitSize,handleEdgeHitSize,handleRotationOffset,handleRotationRadius,pointHitSize,touchHitSize,touchRotationOffset} from '../../src/styles/tokens.js'
+import {attachCanvasInput} from '../../src/new-editor/input.js'
+import {canvasHandleMetrics} from '../../src/new-editor/handle-metrics.js'
 
 const host=document.querySelector('#canvas'),status=document.querySelector('#status'),disposers=[]
 let fixture,session,interaction,renderer,controls,ready=false,error=null
@@ -21,12 +21,13 @@ try{
   fixture=await response.json()
   session=await createEditorSession({transport:memoryTransport(fixture.snapshot),actor:'stroke-performance'})
   disposers.push(()=>session.dispose())
-  interaction=createCanvasInteraction({session,snapping:{enabled:Boolean(fixture.snapping)},camera:fixture.viewState.camera,pageId:fixture.viewState.currentPageId,viewport:{w:host.clientWidth,h:host.clientHeight},inputDevice:null,handleMetrics:{cornerHit:handleCornerHitSize/2,edgeHit:handleEdgeHitSize/2,rotationOffset:handleRotationOffset,rotationRadius:handleRotationRadius,pointHit:pointHitSize/2,touchHit:touchHitSize/2,touchRotationOffset}})
+  interaction=createCanvasInteraction({session,snapping:{enabled:Boolean(fixture.snapping)},camera:fixture.viewState.camera,
+    pageId:fixture.viewState.currentPageId,viewport:{w:host.clientWidth,h:host.clientHeight},inputDevice:null,handleMetrics:canvasHandleMetrics})
   disposers.push(()=>interaction.dispose())
   renderer=mountCanvasRenderer(host,{store:session.store,camera:fixture.viewState.camera,pageId:fixture.viewState.currentPageId})
   disposers.push(()=>renderer.unmount())
   disposers.push(react('stroke benchmark view',()=>{const state=interaction.state.get();renderer.setCamera(state.camera);renderer.setOverlays(state.overlays);controls?.wake()}))
-  controls=attachPreviewInput(host,interaction,{onError:failure=>{error=failure.message}})
+  controls=attachCanvasInput(host,interaction,{onError:failure=>{error=failure.message}})
   disposers.push(()=>controls.dispose())
   await document.fonts.ready
   await Promise.all([...host.querySelectorAll('img')].map(image=>image.decode()))

@@ -17,7 +17,8 @@ const output = await mkdtemp(join(base, 'run-')), result = join(output, 'result.
 async function sourceFingerprint() {
   const hash = createHash('sha256')
   const files = ['engine/interaction/clipboard.js', 'engine/interaction/note-editing.js', 'engine/interaction/keyboard-input.js', 'renderer/connection-overlay.js',
-    ...['control-clipboard-check.mjs', 'control-clipboard-smoke.mjs', 'embeds-smoke.mjs', 'main.js', 'input.js', 'clipboard.js',
+    'src/new-editor/input.js',
+    ...['control-clipboard-check.mjs', 'control-clipboard-smoke.mjs', 'embeds-smoke.mjs', 'main.js', 'clipboard.js',
       'clipboard-fixture.js', 'note-editing-fixture.js', 'external-clipboard-probe.js', 'transport.js', 'service.mjs'].map(name => `tools/renderer-preview/${name}`)]
   for (const file of files) hash.update(file).update(await readFile(join(root, file)))
   return hash.digest('hex')

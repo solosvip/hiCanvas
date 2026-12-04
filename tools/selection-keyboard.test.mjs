@@ -70,9 +70,9 @@ test('涂抹尾迹由注入帧老化，收成单点后停止帧请求；选中�
 })
 
 test('宿主同步阻止已处理 Mod+A/Tab 的浏览器默认行为；普通字符和空选择 Tab 仍交浏览器', async () => {
-  const { attachPreviewInput } = await import('./renderer-preview/input.js')
+  const { attachCanvasInput } = await import('../src/new-editor/input.js')
   const f = await selectionFixture(), host = new EventTarget(), errors = []
-  const controls = attachPreviewInput(host, f.interaction, { onError: error => errors.push(error) })
+  const controls = attachCanvasInput(host, f.interaction, { onError: error => errors.push(error) })
   const send = (key, extra = {}, type = 'keydown') => {
     const event = Object.assign(new Event(type, { cancelable: true }), { key, ...extra }); host.dispatchEvent(event); return event
   }

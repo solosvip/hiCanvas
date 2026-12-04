@@ -1,0 +1,76 @@
+import '../test-sandbox.mjs'
+import assert from 'node:assert/strict'
+import { access, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { constants } from 'node:fs'
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { createServer } from 'vite'
+import { spawnElectron } from '../electron-launch.mjs'
+import { previewCacheDir } from './native-lane.mjs'
+
+// #395: the product app as `npm run dev` serves it, on a port of its own and the test
+// sandbox's data. Behind the development switch a synthetic board opens in the new editor,
+// a drag is saved by the local service and undo takes it back, while selecting and moving
+// the view write nothing; `?editor=old` turns the switch off again and the old editor opens
+// the same board. Then the app is built as it ships: nothing of the new editor is in it.
+const root = fileURLToPath(new URL('../../', import.meta.url)), base = join(root, '.scratch/host-check')
+const executable = process.env.HICANVAS_TEST_ELECTRON
+if (!executable) throw new Error('先设置 HICANVAS_TEST_ELECTRON，复用现有 Electron。')
+const port = Number(process.env.HICANVAS_HOST_PORT || 43464)
+await access(executable, constants.X_OK)
+await mkdir(base, { recursive: true })
+const output = await mkdtemp(join(base, 'run-'))
+const server = await createServer({
+  root, configFile: join(root, 'vite.config.js'), cacheDir: previewCacheDir(root, 'host'), logLevel: 'warn',
+  server: { port, strictPort: true, hmr: false, watch: null },
+})
+let child, report
+try {
+  await server.listen()
+  const url = `http://127.0.0.1:${port}`
+  const api = async (path, method = 'GET', body) => (await fetch(url + path, {
+    method, headers: { 'x-hicanvas-client': '1', 'content-type': 'application/json' }, body: body && JSON.stringify(body),
+  })).json()
+  const { conversation } = await api('/api/conversations/open', 'POST', { createNew: true, title: '合成宿主检查' })
+  const board = `?conversation=${conversation.id}`, { revision } = await api(`/api/canvas${board}`)
+  const geo = (name, x, y) => ({ type: 'create_shape', id: `shape:${name}`, shapeType: 'geo', x, y, props: { w: 100, h: 80 } })
+  const operations = [geo('a', 100, 100), geo('b', 400, 120), geo('c', 250, 400)]
+  const drawn = await api(`/api/canvas/operations${board}`, 'POST', { expectedRevision: revision, operations })
+  assert.ok(drawn.revision, JSON.stringify(drawn))
+  const manifest = join(output, 'manifest.json')
+  await writeFile(manifest, JSON.stringify({ base: url, board: conversation.id, profile: join(output, 'profile'), output }))
+  const code = await new Promise((resolve, reject) => {
+    child = spawnElectron(executable, [join(root, 'tools/renderer-preview/host-electron.mjs'), manifest], { cwd: root })
+    const timer = setTimeout(() => { child.kill('SIGKILL'); reject(new Error('宿主检查超时。')) }, 180000)
+    child.once('error', error => { clearTimeout(timer); reject(error) })
+    child.once('close', exit => { clearTimeout(timer); resolve(exit) })
+  })
+  report = JSON.parse(await readFile(join(output, 'report.json'), 'utf8'))
+  assert.equal(code, 0, `宿主检查失败，见 ${output}：${report.error || ''}`)
+  assert.deepEqual(report.errors, [])
+  // Opening the page binds the board (twice: development mounts twice); nothing else is written.
+  assert.ok(report.openWrites.length && report.openWrites.every(write => write === 'POST /api/conversations/open'), report.openWrites.join())
+  assert.deepEqual(report.newEditor, {
+    shapes: 3, canvases: 1, focused: 'hicanvas-new-editor-canvas', oldEditor: 0, dragged: [250, 200], undone: [100, 100],
+    dragWrites: ['POST /api/canvas/operations'], undoWrites: ['POST /api/canvas/undo'], viewWrites: [],
+  })
+  assert.deepEqual(report.oldEditor, { shapes: 3, newEditor: 0, camera: { x: 0, y: 0, z: 1 } })
+  // Built as `npm run build` does, in a process of its own: the development server above has
+  // already put this one in development mode, and a build here would keep the switch.
+  const dist = join(output, 'dist'), assets = join(dist, 'app-assets'), { NODE_ENV, ...env } = process.env
+  const vite = join(root, 'node_modules/vite/bin/vite.js')
+  await promisify(execFile)(process.execPath, [vite, 'build', '--outDir', dist, '--emptyOutDir', '--logLevel', 'warn'], { cwd: root, env })
+  const files = (await readdir(assets)).filter(name => /\.(js|css)$/.test(name))
+  const shipped = (await Promise.all(files.map(name => readFile(join(assets, name), 'utf8')))).join('\n')
+  assert.ok(shipped.includes('cowart-status'), '正式构建里找不到旧界面：查的不是这份构建')
+  for (const mark of ['hicanvas-new-editor', 'hicanvas:editor', 'hicanvas:actor:', '改动先留在窗口里']) {
+    assert.ok(!shipped.includes(mark), `正式构建里有新编辑器：${mark}`)
+  }
+} finally {
+  if (child && child.exitCode === null && child.signalCode === null) child.kill('SIGKILL')
+  await server.close()
+  await Promise.all(['profile', 'dist'].map(name => rm(join(output, name), { recursive: true, force: true })))
+}
+console.log(JSON.stringify({ output, ...report }))

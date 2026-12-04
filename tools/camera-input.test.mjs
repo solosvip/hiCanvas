@@ -3,7 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createCanvasSnapshot } from '../model/index.js'
 import { createEditorSession, createCanvasInteraction } from '../engine/index.js'
-import { attachPreviewInput } from './renderer-preview/input.js'
+import { attachCanvasInput } from '../src/new-editor/input.js'
 
 test('按钮事件和较早的同帧 rAF 共用时间归一化，动画不因输入时间倒退而取消', async () => {
   const session = await createEditorSession({ actor: 'camera-input', transport: {
@@ -14,7 +14,7 @@ test('按钮事件和较早的同帧 rAF 共用时间归一化，动画不因输
   keys.requestAnimationFrame = callback => { frames.set(++next, callback); return next }
   keys.cancelAnimationFrame = id => frames.delete(id)
   host.ownerDocument = { defaultView: keys }; host.clientWidth = 1280; host.clientHeight = 800
-  const controls = attachPreviewInput(host, interaction, { onError: error => errors.push(error.message) })
+  const controls = attachCanvasInput(host, interaction, { onError: error => errors.push(error.message) })
   const frame = time => { const [id, callback] = frames.entries().next().value; frames.delete(id); callback(time) }
   try {
     controls.navigate('zoom-in', null, 200)
