@@ -87,7 +87,7 @@ test('写着箭头上的字时没有点：按着 Option 按在连着的那头，
 })
 
 test('箭头上的字：按着 Option 按在字上拖，选没选着都是拖字，不复制', async () => {
-  // Legacy moves the label from where the drag began, ours from the press (#312).
+  // Legacy moves the label from where the drag began, ours from the press: kept on purpose (#312).
   for (const chosen of ['X', null]) {
     await holding([B, labelled], chosen, async ({ f, pull, shape }) => {
       pull([200, 230], [260, 232], alt); await f.pointer('up', 260, 232, alt)
