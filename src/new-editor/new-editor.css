@@ -59,7 +59,7 @@
   pointer-events: auto;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
-  animation: hicanvas-toast-in 200ms ease-in-out;
+  animation: hicanvas-toast-in var(--motion-toast-in) ease-in-out;
 }
 /* It slides in from beyond the window's right edge. Design tokens have no durations yet: the
    time is written in DESIGN.md's words (#422). */

@@ -13,3 +13,16 @@ test('既有样式允许逐步令牌化，不能复制既有字面量扩大例�
   assert.deepEqual(addedStyleLiterals(['width:12px', 'width:12px'], ['width:12px']), ['width:12px'])
   assert.deepEqual(styleLiterals('User.jsx', 'const shape={x:10,color:"#fff"}; const C=()=> <div/>'), [])
 })
+
+// #422: a percentage other than the whole (100%) or nothing (0%) is a chosen value; so is a
+// duration. Both must come from DESIGN.md like any size or colour (durations: its motion group).
+test('百分比（除 0% 和 100%）和时长也算字面量，引用令牌的不算', () => {
+  const css = `.a{width:50%;left:-12.5%;transition:opacity 150ms;animation-delay:.2s}
+    .b{width:100%;height:0%;top:calc(100% + var(--spacing-sm));animation:x var(--motion-toast-in) ease-in-out;transition-duration:0s}`
+  assert.deepEqual(styleLiterals('new.css', css), ['animation-delay:.2s', 'left:-12.5%', 'transition:opacity 150ms', 'width:50%'])
+  const jsx = 'const C=()=> <div style={{width:"50%",height:"100%",transition:"top 1.5s",transformOrigin:"80% 20%"}}/>'
+  assert.deepEqual(styleLiterals('New.jsx', jsx), ['transition:top 1.5s', 'width:50%'])
+  assert.deepEqual(styleLiterals('new.css', '.a{width:1000%;margin:100.5%;animation-name:fade-2s}'), ['margin:100.5%', 'width:1000%'])
+  // Where a drawing turns is part of that drawing, not a style value.
+  assert.deepEqual(styleLiterals('new.css', '.a{transform-box:fill-box;transform-origin:5% 100%}'), [])
+})
