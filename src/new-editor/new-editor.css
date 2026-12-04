@@ -117,6 +117,8 @@
   font-size: var(--text-toast-body);
   font-weight: var(--font-weight-toast-body);
   line-height: var(--spacing-toast-close-line);
+  /* Wider than its words (narrow fonts), they start after the padding, as the old app's do. */
+  text-align: left;
   text-rendering: inherit;
   cursor: pointer;
   outline: none;
