@@ -132,10 +132,12 @@ test('输入框、重复按键和其他修饰键不触发扁平化，孤立图�
   assert.equal(f.interaction.getFlatten().reason, 'already-image')
 })
 
-test('清理失败提示不被原上传错误覆盖，原错误仍可读且忙状态释放', async t => {
-  const f = await setup(t, { port: { begin: () => ({ upload: async () => { throw new Error('合成原上传错误') }, abort: async () => { throw new Error('合成清理失败') } }) } })
-  await assert.rejects(f.interaction.flatten({ type: 'start' }), /原上传错误.*未完全清理/)
-  assert.match(f.interaction.state.get().lastError.message, /原上传错误.*未完全清理/)
+test('清理失败提示不被原上传错误覆盖，原错误仍可读且忙状态释放；两句接成一句，没有「。；」（#416）', async t => {
+  const upload = async () => { throw new Error('合成原上传错误。') }
+  const f = await setup(t, { port: { begin: () => ({ upload, abort: async () => { throw new Error('合成清理失败') } }) } })
+  const said = '合成原上传错误；本次临时文件未完全清理，请稍后重试。'
+  await assert.rejects(f.interaction.flatten({ type: 'start' }), error => error.message === said)
+  assert.equal(f.interaction.state.get().lastError.message, said)
   assert.equal(f.interaction.state.get().flattenStatus.phase, 'idle')
   assert.equal(f.interaction.getFlatten().status, 'ready')
   assert.equal(f.commits.length, 0)

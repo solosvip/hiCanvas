@@ -1,4 +1,4 @@
-import { createMediaImport } from '../../engine/index.js'
+import { createMediaImport, withCleanupFailed } from '../../engine/index.js'
 import { readVideoFile } from './video-file.js'
 import { createMediaUploadAttempt } from './media-upload-attempt.js'
 import { decodeImage } from '../../src/new-editor/image-decode.js'
@@ -106,8 +106,8 @@ export function createMediaUpload({ session, interaction, metadata, document, on
         if (attempt.hasToken() && !committed) {
           try {
             const result = await attempt.abort()
-            if (result.remaining && !disposed) onError(new Error(`${primaryError?.message || '导入已取消'}；本次临时文件未完全清理，请稍后重试。`))
-          } catch { if (!disposed) onError(new Error(`${primaryError?.message || '导入已取消'}；本次临时文件未完全清理，请稍后重试。`)) }
+            if (result.remaining && !disposed) onError(new Error(withCleanupFailed(primaryError?.message || '导入已取消')))
+          } catch { if (!disposed) onError(new Error(withCleanupFailed(primaryError?.message || '导入已取消'))) }
         }
         ticket?.cancel(); busy = false; if (!disposed) onBusy(false)
       }
