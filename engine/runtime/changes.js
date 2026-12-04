@@ -1,6 +1,7 @@
 import { isEqual } from '@tldraw/utils'
 import { squashRecordDiffs } from '@tldraw/store'
 import { CanvasEditError } from '../errors.js'
+import { executeCanvasTransaction } from '../execute.js'
 
 export const MAX_REPLAYS = 2
 export const emptyChanges = () => ({ added: {}, updated: {}, removed: {} })
@@ -37,9 +38,9 @@ export function alreadySaved(records, changes) {
 
 // Lays `changes` again onto `snapshot`: the records they touch must be as they found
 // them, and they may not reach any other record.
-export function replayOnto(snapshot, changes, execute) {
+export function replayOnto(snapshot, changes) {
   assertUnchanged(snapshot.store, changes)
-  const replay = execute(snapshot, changesToCommands(changes)), allowed = new Set(changedIds(changes))
+  const replay = executeCanvasTransaction(snapshot, changesToCommands(changes)), allowed = new Set(changedIds(changes))
   if (changedIds(replay.changes).some(id => !allowed.has(id))) throw new CanvasEditError('手势重放会连带修改别人的记录。', 'conflict')
   return { snapshot: replay.snapshot, changes: netChanges([replay.changes]) }
 }

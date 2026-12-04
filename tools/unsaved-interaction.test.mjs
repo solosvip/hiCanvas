@@ -3,10 +3,10 @@ import './renderer-test-fonts.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { creationFixture } from './creation-test-fixture.mjs'
+import { unreachable } from '../server/fixtures/editor-session-fixture.mjs'
 
 // The channel says the request got no answer: the work stays on screen and the tools go
 // on as after a save; the next write takes it along (#394, ADR 0018).
-const unreachable = () => Object.assign(new Error('本机服务没有回应'), { code: 'unreachable' })
 async function offline() {
   const link = { down: true }
   const f = await creationFixture({ beforeCommit: () => { if (link.down) throw unreachable() } })
