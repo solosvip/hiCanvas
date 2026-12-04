@@ -4,7 +4,7 @@
 import { execFileSync } from 'node:child_process'
 import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, relative } from 'node:path'
+import { join, relative, resolve } from 'node:path'
 
 // 依据：退出阶段正常为毫秒级，30 秒只会是卡死。2026-11-29 完整检查实测最慢的测试文件
 // （tools/check.test.mjs）约 16 秒，300 秒是它的近 20 倍，给更慢的 CI 机器留余量；
@@ -24,7 +24,8 @@ function owned(pid, runner) {
 
 export function createTestWatchdog(env = process.env) {
   const limits = watchdogLimits(env), directory = mkdtempSync(join(tmpdir(), 'hicanvas-watch-'))
-  const known = new Map(), failures = []
+  // `stuck`: test files killed after all their tests ran, for run-tests.mjs to run again.
+  const known = new Map(), failures = [], stuck = []
   let slowest = null, runner, timer
   // 时间取标记文件的修改时间：很快结束的文件在两次轮询之间就退出了，也能算进最慢文件。
   function scan() {
@@ -34,7 +35,10 @@ export function createTestWatchdog(env = process.env) {
       const pid = Number(name.slice(0, -6)), path = join(directory, name), exitPath = join(directory, `${pid}.exit`)
       let info = known.get(pid)
       try {
-        if (!info) known.set(pid, info = { file: relative(process.cwd(), readFileSync(path, 'utf8')), start: statSync(path).mtimeMs })
+        if (!info) {
+          const source = readFileSync(path, 'utf8')
+          known.set(pid, info = { source, file: relative(process.cwd(), source), start: statSync(path).mtimeMs })
+        }
         if (info.exit === undefined && names.includes(`${pid}.exit`)) info.exit = statSync(exitPath).mtimeMs
       } catch (error) { if (error.code === 'ENOENT') continue; throw error }
       if (!alive(pid)) {
@@ -43,14 +47,15 @@ export function createTestWatchdog(env = process.env) {
         rmSync(path, { force: true }); rmSync(exitPath, { force: true }); known.delete(pid)
         continue
       }
-      const now = Date.now(), stuck = info.exit !== undefined && now - info.exit > limits.exit
-      if (info.killed || !stuck && (info.exit !== undefined || pid === runner || now - info.start <= limits.file)) continue
+      const now = Date.now(), exiting = info.exit !== undefined && now - info.exit > limits.exit
+      if (info.killed || !exiting && (info.exit !== undefined || pid === runner || now - info.start <= limits.file)) continue
       if (pid !== runner && !owned(pid, runner)) continue
       const file = pid === runner ? '测试运行器' : info.file
-      const message = stuck
-        ? `看门狗：${file} 的测试已跑完，但进程卡在退出阶段超过 ${limits.exit / 1000} 秒，已结束它。本次检查不通过；先单独重跑该文件。`
+      const message = exiting
+        ? `看门狗：${file} 的测试已跑完，但进程卡在退出阶段超过 ${limits.exit / 1000} 秒，已结束它。`
         : `看门狗：${file} 超过单个文件时限 ${limits.file / 1000} 秒仍未结束，已结束它。本次检查不通过；先单独重跑该文件。`
       failures.push(message); console.error(message); info.killed = true
+      if (exiting && pid !== runner) stuck.push(resolve(info.source))
       try { process.kill(pid, 'SIGKILL') } catch (error) { if (error.code !== 'ESRCH') throw error }
     }
   }
@@ -61,7 +66,7 @@ export function createTestWatchdog(env = process.env) {
       clearInterval(timer); scan()
       rmSync(directory, { recursive: true, force: true })
       // 供调整时限时看余量：从进程登记到开始退出，不含 Node 启动。
-      return { failures, slowest: slowest && { file: slowest.file, seconds: Math.round(slowest.elapsed / 100) / 10 }, limits }
+      return { failures, stuck, slowest: slowest && { file: slowest.file, seconds: Math.round(slowest.elapsed / 100) / 10 }, limits }
     },
   }
 }
