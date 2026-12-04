@@ -208,7 +208,9 @@ test('旧界面单张图片与HTML粘贴仍进入选中Slides且只排一次', a
     adapter.cowartTldrawOptions.onBeforePasteFromClipboard({ editor })
     const prepared = adapter.preparePastedItemForAiSlides(editor, store.get('shape:leaf'), 'user')
     assert.equal(prepared.parentId, 'shape:deck')
-    store.put([prepared])
+    // The old app's code runs in a context of its own here: a copy is a plain object of this one,
+    // which the store takes in development (#412).
+    store.put([structuredClone(prepared)])
     assert.equal(adapter.movePastedItemsIntoAiSlides(editor), true)
     assert.equal(layouts, 1)
     assert.deepEqual([store.get('shape:leaf').x, store.get('shape:leaf').y], [12, 12])
