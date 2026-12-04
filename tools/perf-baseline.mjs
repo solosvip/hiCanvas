@@ -5,7 +5,9 @@ import { createRequire } from 'node:module'
 import os from 'node:os'
 import { resolve, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { benchmarkViewport, isolatedDirectories, parseOptions, repositoryRoot, scratchPath, makeDirectories, measurementPlan } from './perf/config.mjs'
+import {
+  benchmarkViewport, isolatedDirectories, parseOptions, repositoryRoot, scratchPath, makeDirectories, measurementPlan, playingVideos,
+} from './perf/config.mjs'
 import { prepareFixture } from './perf/prepare.mjs'
 import { comparisonSummary, isFormalComparison } from './perf/comparison.mjs'
 import { electronArgs } from './electron-launch.mjs'
@@ -36,6 +38,9 @@ try {
   const { createHiCanvasService } = await import('../server/local-service.mjs')
   const { createConversations } = await import('../server/conversations.mjs')
   const { createFixture } = await import('./perf/fixture.mjs')
+  // #181: the same three images become the same three videos on both sides.
+  const { addVideoLoad } = await import('./renderer-preview/video-fixtures.js')
+  const load = fixture => options.videos ? addVideoLoad(fixture, options.videos) : fixture
   const workspace = createConversations(process.env.HICANVAS_CANVAS_DIR)
   if (options.renderer !== 'preview') {
     service = createHiCanvasService({ distDir: join(repositoryRoot, 'dist'), canvasDir: process.env.HICANVAS_CANVAS_DIR, settingsDir: process.env.HICANVAS_SETTINGS_DIR })
@@ -57,20 +62,21 @@ try {
   const plan = [...measurementPlan(options).map(row => ({ ...row, stage: 'baseline' })), ...measurementPlan({ ...options, runs: 1 }).map(row => ({ ...row, stage: 'retest' }))]
   for (const { renderer, repeat, count, stage } of plan) {
     if (wasInterrupted) throw new Error('测量已中断。')
-    let fixture = createFixture(count, undefined, undefined, { dash: options.dash })
-    let url = `${preview?.url}/?count=${count}&dash=${options.dash}`
+    let fixture = load(createFixture(count, undefined, undefined, { dash: options.dash }))
+    let url = `${preview?.url}/?count=${count}&dash=${options.dash}${options.videos ? `&videos=${options.videos}` : ''}`
     if (renderer === 'legacy') {
       const conversation = await workspace.open({ createNew: true, title: `Synthetic ${count} repeat ${repeat}` })
       const current = await workspace.read(conversation.id)
       // 旧版画板以服务端新建的快照为底，经编辑命令分批预置（#35）。
-      fixture = createFixture(count, current.snapshot, undefined, { dash: options.dash })
+      fixture = load(createFixture(count, current.snapshot, undefined, { dash: options.dash }))
       await prepareFixture(workspace, conversation.id, current, fixture.snapshot)
       await workspace.sidecar(conversation.id, 'view', fixture.viewState)
       url = `${baseUrl}/?conversation=${conversation.id}`
     }
     const { snapshot: _snapshot, viewState: _viewState, ...description } = fixture
     const snapshotHash = createHash('sha256').update(JSON.stringify(Object.entries(fixture.snapshot.store).filter(([, record]) => ['shape', 'asset'].includes(record.typeName)).sort(([a], [b]) => a.localeCompare(b)))).digest('hex')
-    cases.push({ ...description, snapshotHash, camera: fixture.viewState.camera, renderer, repeat, stage, url })
+    cases.push({ ...description, snapshotHash, camera: fixture.viewState.camera, renderer, repeat, stage, url,
+      ...(options.videos && { videoCount: options.videos, playingVideoCount: playingVideos(options, renderer) }) })
   }
   if (wasInterrupted) throw new Error('测量已中断。')
   const formal = isFormalComparison(options, process.env.HICANVAS_PERF_TRACE === '1')

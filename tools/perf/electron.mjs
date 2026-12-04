@@ -11,6 +11,7 @@ import { measureSelectionHandles } from '../renderer-preview/handle-perf.mjs'
 import { handleCamera, assertHandleRestored } from './handle-camera.mjs'
 import { comparisonSummary } from './comparison.mjs'
 import { startPhaseTrace } from './trace.mjs'
+import { holdVideos, readVideos } from './video-playback.mjs'
 
 console.log('Electron: validating isolated paths')
 const directories = await isolatedDirectories()
@@ -88,6 +89,8 @@ async function run() {
       console.log(`Ready after ${Math.round(openMs)} ms`)
       if (fixture.repeat === 1) await writeFile(join(manifest.outputDir, `${fixture.stage}-${fixture.renderer}-${fixture.count}-elements.png`), (await window.webContents.capturePage()).toPNG())
       const phases = {}
+      // #181: the same number of videos playing on both sides before anything is measured.
+      const videos = fixture.videoCount ? { held: await evaluate(holdVideos, { expected: fixture.videoCount, playing: fixture.playingVideoCount }) } : undefined
       if (manifest.options.workload === 'handles') {
         const camera = handleCamera(fixture.targetBounds)
         await evaluate(probe.resetCamera, { camera })
@@ -105,7 +108,15 @@ async function run() {
               return async () => { const stop = activeTrace; activeTrace = undefined; return stop() }
             } : undefined })
       }
-      samples.push({ stage: fixture.stage, snapshotHash: fixture.snapshotHash, renderer: fixture.renderer, count: fixture.count, repeat: fixture.repeat, counts: fixture.counts, assetCount: fixture.assetCount, openMs, ready, phases, boardWrites, startedAt, finishedAt: new Date().toISOString(), loadBefore, loadAfter: os.loadavg() })
+      if (videos) {
+        videos.after = await evaluate(readVideos)
+        if (videos.after.playing > videos.held.playing) throw new Error(`测量中多了在播的视频：${JSON.stringify(videos)}`)
+      }
+      samples.push({
+        videos, stage: fixture.stage, snapshotHash: fixture.snapshotHash, renderer: fixture.renderer, count: fixture.count, repeat: fixture.repeat,
+        counts: fixture.counts, assetCount: fixture.assetCount, openMs, ready, phases, boardWrites, startedAt, finishedAt: new Date().toISOString(),
+        loadBefore, loadAfter: os.loadavg(),
+      })
       await writeFile(manifest.resultPath, JSON.stringify({ samples, runtime: process.versions, gpu: app.getGPUFeatureStatus(), blockedHosts: [...blockedHosts], consoleErrors }, null, 2))
       window.destroy(); window = undefined
     }

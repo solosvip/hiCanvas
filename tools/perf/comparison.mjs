@@ -3,8 +3,11 @@ import { assertPairedFixtures } from './strokes-report.mjs'
 import { measurementPlan } from './config.mjs'
 
 export function isFormalComparison(options, tracing = false) {
+  const sizes = options.workload === 'handles' || options.videos ? options.sizes.length === 1 && options.sizes[0] === 5000
+    : [500, 2000, 5000].every(count => options.sizes.includes(count))
+  // With videos only the run where both sides play one counts (#181).
   return !tracing && options.renderer === 'both' && options.previewMode === 'editor' && options.runs === 3 && options.durationMs >= 2500
-    && (options.workload === 'handles' ? options.sizes.length === 1 && options.sizes[0] === 5000 : [500, 2000, 5000].every(count => options.sizes.includes(count)))
+    && sizes && (!options.videos || options.videoPlayback === 'one')
 }
 
 export function comparisonVerdict(comparison, options) {
