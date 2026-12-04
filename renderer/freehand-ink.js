@@ -35,17 +35,23 @@ export function inkParameters(shape) {
 // from each end, and between those, points that crowd toward both ends (ease in and
 // out), one per 16 units, at least three gaps. A piece that holds more points is drawn
 // from its first point to its second; legacy ignores the rest.
+// On a stylus line the points it fills in carry their own pressure, whatever the two ends
+// hold: 0.825 − 1.3·f², f the share of the way to the nearer end (0.825 one unit in from
+// either end, 0.5 halfway). #390, 2026-12-04: stylus pieces 40 to 480 long, alone and
+// between other pieces, read back as widths and solved for pressure; every fill point
+// within 0.0006. A mouse line's start keeps the stored pressure (its other points' do not count).
 const ease = t => t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2
-function straight([a, b]) {
+const fillPressure = share => 0.825 - 1.3 * Math.min(share, 1 - share) ** 2
+function straight([a, b], stylus) {
   const length = Math.hypot(b.x - a.x, b.y - a.y)
   if (!length) return [a, b]
   const dx = (b.x - a.x) / length, dy = (b.y - a.y) / length, gaps = Math.max(3, Math.floor(length / 16) - 1)
-  const from = { x: a.x + dx, y: a.y + dy }, to = { x: b.x - dx, y: b.y - dy }, result = [a, { ...from, z: a.z }]
+  const from = { x: a.x + dx, y: a.y + dy }, to = { x: b.x - dx, y: b.y - dy }, result = [a, { ...from, z: stylus ? fillPressure(0) : a.z }]
   for (let k = 1; k < gaps; k++) {
     const e = ease(k / gaps)
-    result.push({ x: from.x + (to.x - from.x) * e, y: from.y + (to.y - from.y) * e, z: 0.5 })
+    result.push({ x: from.x + (to.x - from.x) * e, y: from.y + (to.y - from.y) * e, z: stylus ? fillPressure(e) : 0.5 })
   }
-  return [...result, { ...to, z: b.z }, b]
+  return [...result, { ...to, z: stylus ? fillPressure(1) : b.z }, b]
 }
 
 // Every segment's points in order, the stored pressure kept, stretched by
@@ -55,7 +61,7 @@ export function inkInputs(props) {
   return (props.segments || []).flatMap(segment => {
     const points = decodeStrokePoints(segment.path).filter(p => Number.isFinite(p.x) && Number.isFinite(p.y))
       .map(p => ({ x: p.x * sx, y: p.y * sy, z: Number.isFinite(p.z) ? p.z : 0.5 }))
-    return segment.type === 'straight' && points.length > 1 ? straight(points) : points
+    return segment.type === 'straight' && points.length > 1 ? straight(points, !!props.isPen) : points
   })
 }
 
