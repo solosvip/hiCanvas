@@ -48,3 +48,20 @@ test('名为 X-dark 的令牌在深色画板上换掉 X；没有浅色对应的�
     await writeFile(join(root, 'DESIGN.md'), design.replace('canvas-background-dark:', 'canvas-ground-dark:')); assert.throws(run, /深色令牌没有对应的浅色令牌：color-canvas-ground/)
   } finally { await rm(root, { recursive: true, force: true }) }
 })
+
+// #422: the official format has no durations; DESIGN.md's own motion group becomes --motion-*.
+test('令牌区 motion 里的时长写成 --motion-* 变量；改 DESIGN.md 就跟着变，不是时长的报错', async () => {
+  const root = await mkdtemp(resolve('.scratch/design-tokens-motion-'))
+  try {
+    await mkdir(join(root, 'tools')); await symlink(resolve('node_modules'), join(root, 'node_modules'), 'dir')
+    await copyFile(new URL('./generate-tokens.mjs', import.meta.url), join(root, 'tools/generate-tokens.mjs'))
+    await mkdir(join(root, 'renderer'))
+    const design = await readFile(new URL('../DESIGN.md', import.meta.url), 'utf8')
+    const run = () => execFileSync(process.execPath, [join(root, 'tools/generate-tokens.mjs')], { cwd: root, encoding: 'utf8', stdio: 'pipe' })
+    assert.match(design, /^motion:\n {2}toast-in: 200ms\n/m)
+    await writeFile(join(root, 'DESIGN.md'), design.replace('toast-in: 200ms', 'toast-in: 250ms\n  fade: .3s')); run()
+    const [light] = (await readFile(join(root, 'src/styles/tokens.css'), 'utf8')).split('[data-canvas-theme="dark"] {')
+    assert.match(light, /--motion-toast-in: 250ms;\n {2}--motion-fade: \.3s;\n\}/)
+    await writeFile(join(root, 'DESIGN.md'), design.replace('toast-in: 200ms', 'toast-in: 200px')); assert.throws(run, /动效时长令牌需要毫秒或秒：toast-in/)
+  } finally { await rm(root, { recursive: true, force: true }) }
+})

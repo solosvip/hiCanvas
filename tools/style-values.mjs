@@ -1,9 +1,19 @@
 import { parse as parseJs } from '@babel/parser'
 import postcss from 'postcss'
 
+// A percentage other than the whole (100%) or nothing (0%) is a chosen value, like a size; so
+// is a duration other than none (#422). A number glued to a name (fade-2s) is part of the name.
+const share = /(?<![\w.])(?!(?:0|100)(?:\.0+)?%)\d*\.?\d+%/
+const duration = /(?<![\w.-])(?!0*\.?0+m?s\b)\d*\.?\d+m?s\b/i
+
+// Where a drawing turns (transform-origin) belongs to the drawing, like its outline (#422).
+const drawingProperties = new Set(['transform-origin', 'transformOrigin'])
+
 function containsLiteral(value, property = '') {
+  if (drawingProperties.has(property)) return false
   const withoutTokens = String(value).replace(/var\([^)]*\)/g, '')
-  return /#[\da-f]{3,8}\b|(?:rgb|hsl)a?\(|\b\d+(?:\.\d+)?(?:px|rem|em|vh|vw|pt|%)\b/i.test(withoutTokens)
+  return /#[\da-f]{3,8}\b|(?:rgb|hsl)a?\(|\b\d+(?:\.\d+)?(?:px|rem|em|vh|vw|pt)\b/i.test(withoutTokens)
+    || share.test(withoutTokens) || duration.test(withoutTokens)
     || /^\s*-?[\d.]+(?:\s|$)/.test(withoutTokens)
     || (/(?:color|fill|stroke|background)$/i.test(property)
       && withoutTokens.trim() !== ''

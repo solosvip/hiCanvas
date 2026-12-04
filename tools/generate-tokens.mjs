@@ -14,7 +14,15 @@ const dark = [...base.matchAll(/--([a-z]+)-([\w-]+)-dark:/g)].map(([, group, nam
   if (!new RegExp(`--${group}-${name}:`).test(base)) throw new Error(`深色令牌没有对应的浅色令牌：${group}-${name}`)
   return `  --${group}-${name}: var(--${group}-${name}-dark);\n`
 }).join('')
-const css = '/* 从 DESIGN.md 经官方 CLI 导出；运行 npm run design:tokens 更新。 */\n' + base + `\n[data-canvas-theme="dark"] {\n${dark}}\n`
+// The official format has no group for durations (#422): DESIGN.md keeps them under its own
+// `motion:` key, which the export leaves out, and they are written here as --motion-<name>.
+const front = readFileSync(new URL('../DESIGN.md', import.meta.url), 'utf8').match(/^---\n([\s\S]*?)\n---/)[1]
+const motion = [...(front.match(/^motion:\n((?: {2}.*\n?)*)/m)?.[1] ?? '').matchAll(/^ {2}([\w-]+):\s*(\S+)\s*$/gm)].map(([, name, value]) => {
+  if (!/^(?:\d+|\d*\.\d+)m?s$/.test(value)) throw new Error(`动效时长令牌需要毫秒或秒：${name}`)
+  return `  --motion-${name}: ${value};\n`
+}).join('')
+const withMotion = motion ? base.replace(/\n\}\s*$/, `\n${motion}}\n`) : base
+const css = '/* 从 DESIGN.md 经官方 CLI 导出；运行 npm run design:tokens 更新。 */\n' + withMotion + `\n[data-canvas-theme="dark"] {\n${dark}}\n`
 const numericTokens = {
   handleCornerHitSize: 'overlay-handle-hit', handleEdgeHitSize: 'overlay-edge-hit',
   handleRotationOffset: 'overlay-rotate-offset', handleRotationRadius: 'overlay-rotate-radius',

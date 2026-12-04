@@ -233,6 +233,8 @@ rounded:
   lg: 12px
   xl: 16px
   full: 9999px
+motion:
+  toast-in: 200ms
 components:
   toolbar-handle:
     width: 28px
@@ -336,11 +338,13 @@ Cowart 与 tldraw 的既有组件是本轮沿用的上游界面。`src/styles/co
 
 版本冲突提示（#398，2026-12-04 对照旧版实测）：浅橙底 warning-surface、深橙字 warning-ink，边是 alert-border 宽的 warning-border，圆角 md、内边距 md；投影用 alert-shadow 色，下移 alert-shadow-y、模糊 alert-shadow-blur。这些都取自旧版。新编辑器里它排在「尚未保存」提示那一列的最前面，字号 body-md，按钮和「重试保存」一个样子；按不了的按钮，字用 disabled-ink。旧版的提示浮在最上面，字 16px，按钮是系统默认的；这些不同记在功能清单里。
 
-画板请求的提示条（#399，2026-12-04 对照旧版实测，逐像素一致）：右下角，离右边 sm、离底边 toast-bottom，几条之间隔 sm，新的排在下面。底 toast-surface、字 toast-ink、圆角 toast，投影由近到远是 toast-shadow-near、toast-shadow-mid、toast-shadow-far 三层，再加 toast-rim 宽的 toast-rim 色内描边。左边 toast-icon 大的图标，离顶 toast-icon-top、离左 md：一般是蓝色 toast-info 的圆圈 i，失败是红色 toast-error 的圆圈 ×。字区内边距 md、最宽 toast-text-column，标题 toast-title（行高 toast-title-line），说明 toast-body（行高 toast-body-line），两行隔 sm；整条至少 toast-min-width 宽。「关闭」高 toast-close、左右内边距 md，贴着右下角，悬停或键盘停在上面时铺一块 toast-tile 色的底（内缩 xs、圆角 sm）。字用细字渲染，和旧版一样。新出现的一条用 200 毫秒从窗口右边外滑进来；系统要求减少动态效果时不滑。设计令牌没有时长一类，这个时长只写在这里和 `src/new-editor/new-editor.css`。
+画板请求的提示条（#399，2026-12-04 对照旧版实测，逐像素一致）：右下角，离右边 sm、离底边 toast-bottom，几条之间隔 sm，新的排在下面。底 toast-surface、字 toast-ink、圆角 toast，投影由近到远是 toast-shadow-near、toast-shadow-mid、toast-shadow-far 三层，再加 toast-rim 宽的 toast-rim 色内描边。左边 toast-icon 大的图标，离顶 toast-icon-top、离左 md：一般是蓝色 toast-info 的圆圈 i，失败是红色 toast-error 的圆圈 ×。字区内边距 md、最宽 toast-text-column，标题 toast-title（行高 toast-title-line），说明 toast-body（行高 toast-body-line），两行隔 sm；整条至少 toast-min-width 宽。「关闭」高 toast-close、左右内边距 md，贴着右下角，悬停或键盘停在上面时铺一块 toast-tile 色的底（内缩 xs、圆角 sm）。字用细字渲染，和旧版一样。新出现的一条用 motion 里的 toast-in 时长从窗口右边外滑进来；系统要求减少动态效果时不滑。设计令牌没有时长一类，这个时长只写在这里和 `src/new-editor/new-editor.css`。
 
 ## Do's and Don'ts
 
-既有样式值记录在 `tools/upstream-styles.json`，允许逐步替换成令牌，不允许新增或复制字面量扩张例外。新增 hiCanvas 界面使用由本文件生成的令牌，优先扩展现有组件。修改上游视觉时先提炼涉及的实际值并确认，不借独立运行改造重画界面。API、MCP、模型配置尚未接入的能力不得提示已经成功执行。
+既有样式值记录在 `tools/upstream-styles.json`，允许逐步替换成令牌，不允许新增或复制字面量扩张例外。
+
+动效时长（#422）：官方格式没有时长这一组，令牌区另加 `motion:`，每个时长写成毫秒或秒（如 `200ms`）。官方导出不带这一组（`npm run design:lint` 会提示「不认识的分组」，属预期），由 `npm run design:tokens` 另外写进 `src/styles/tokens.css`，名字是 `--motion-<名字>`。界面里的动画和过渡时长只能引用它，0 除外。百分比也算样式值，只有 0% 和 100%（没有、占满）不算；`transform-origin` 写的是图形绕哪一点转，属于那张图，不算样式值。新增 hiCanvas 界面使用由本文件生成的令牌，优先扩展现有组件。修改上游视觉时先提炼涉及的实际值并确认，不借独立运行改造重画界面。API、MCP、模型配置尚未接入的能力不得提示已经成功执行。
 
 统一设置入口位于画板现有左上菜单栏，与菜单按钮保持同一排；点击后使用原生模态窗口承载设置分区。设置以紧凑页签切换「生图模型」和「AI 接入」；AI 接入显示部署状态、目录、更改目录和复制接入指令。当前生图设置包含可增删改的模型配置，沿用画板浮层的白色表面、圆角和间距。主按钮使用正文色底与白字。图片结果使用菜单栏独立入口，按当前画板显示小图、放入画板和下载，不放在设置内。
 
