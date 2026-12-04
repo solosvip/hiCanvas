@@ -30,7 +30,8 @@ const drawnPart = new RegExp([
 const svgFile = /(?:\bfrom|\bimport|\bimport\(|\brequire\(|\bglob\(|\bnew URL\(|\burl\(|\bsrc=)\s*['"]?[^'"()\s]*\.svg(?:\?[^'"()\s]*)?['")]/
 const svgPicture = /data:image\/svg/
 const drawings = new Set([
-  'renderer/card-shadow.js', 'renderer/connection.js', 'renderer/export-bookmark.js', 'renderer/export-scene.js', 'renderer/export-shapes.js',
+  'renderer/card-shadow.js', 'renderer/connection.js', 'renderer/export-bookmark.js', 'renderer/export-frame-title.js', 'renderer/export-scene.js',
+  'renderer/export-shapes.js', 'renderer/note-shadow.js',
   'renderer/frame-body.js', 'renderer/geo.js', 'renderer/grid.js', 'renderer/group-frame.js', 'renderer/icons.js', 'renderer/media-placeholder.js',
   'renderer/scribble-overlay.js', 'renderer/stroke.js', 'renderer/text-format.js', 'renderer/text-svg.js', 'renderer/trail-overlay.js',
 ])

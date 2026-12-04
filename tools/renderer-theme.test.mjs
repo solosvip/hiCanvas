@@ -122,10 +122,13 @@ test('画框的底、边线和标题只随主题，不随画框颜色', () => {
     assert.deepEqual({ ...framePaint(theme) }, themeFrame[theme])
     for (const color of ['black', 'red']) {
       const frame = board(shape('frame', 'frame', { w: 100, h: 80, color, name: 'Frame' })), { document } = globalThis
+      // The title as measured in the browser while the export is prepared.
+      const media = new Map([['shape:frame', { width: 47, lines: [{ x: 6, y: 16, text: 'Frame' }] }]])
+      const markup = renderToStaticMarkup(h('svg', null, exportShape(frame.store['shape:frame'], { scene: { records: frame.store }, media, theme })))
+      assert.deepEqual(colors(markup), new Set(Object.values(themeFrame[theme])), `${theme} ${color}`)
+      // The page measures its title with the browser's letters.
       globalThis.document = { body: { append() {} }, createElement: () => ({ style: {}, getBoundingClientRect: () => ({ width: 30 }), remove() {} }) }
       try {
-        const markup = renderToStaticMarkup(h('svg', null, exportShape(frame.store['shape:frame'], { scene: { records: frame.store }, theme })))
-        assert.deepEqual(colors(markup), new Set(Object.values(themeFrame[theme])), `${theme} ${color}`)
         const { fill, stroke, title, titleBackground } = themeFrame[theme], shown = page(frame, theme)
         assert.deepEqual(colors(shown), new Set([fill, stroke, title, titleBackground]), `画面 ${theme} ${color}`)
         assert.match(shown, new RegExp(`data-frame-line="" [^>]*background:${stroke};.*<rect width="100" height="80" fill="${fill}">`))

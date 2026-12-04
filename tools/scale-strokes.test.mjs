@@ -45,6 +45,7 @@ test('scaleX/Y=1 的三份笔迹图鉴几何与改动前一致（精确到万分
   const { createStrokeGallery } = await import('./renderer-preview/stroke-fixtures.js')
   // Captured when #378 matched the legacy editor's geometry (checked point for point
   // against readings of the running legacy editor); a change here must be deliberate.
+  // stroke-details moved with #390: a stylus start leans on its first stretch.
   // Numbers are rounded to 1e-4 canvas units before hashing: Apple-silicon
   // and Linux x64 V8 builds can differ in the last floating-point bit of
   // trigonometric helpers, which made the raw-byte hash pass locally but fail
@@ -52,7 +53,7 @@ test('scaleX/Y=1 的三份笔迹图鉴几何与改动前一致（精确到万分
   const rounded = (_key, value) => typeof value === 'number' ? Math.round(value * 1e4) / 1e4 : value
   for (const [gallery, expected] of [
     ['stroke-styles', '90e37db8e3ec573d67a81b400f50c427676cce9d05600a5fd34f5c33840f386e'],
-    ['stroke-details', '080b1ce99b8333233c1d4fd0e94f2aa4a2697b6e842aa9724c9fdcb17c08fa75'],
+    ['stroke-details', '870dd7da0c13e1b5b61b53973ec1583a2e2784471e7b3cbdc2a3c0bc262e09fa'],
     ['stroke-highlights', '6e120dda47164a8258095bc56a757e9f633eca93ccc014eb710ae338559be988'],
   ]) {
     const shapes = Object.values(createStrokeGallery(gallery).snapshot.store).filter(s => ['draw', 'highlight'].includes(s.type))

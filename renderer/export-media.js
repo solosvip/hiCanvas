@@ -2,7 +2,8 @@ import { getContentChannel, renderContentCapture } from '../content-channel/inde
 import { createElement as h } from 'react'
 import { Bookmark } from './bookmark.js'
 import { measureBookmark } from './export-bookmark.js'
-import { describeEmbed, loadEmbedHtml } from './embed-content.js'
+import { measureFrameTitleExport } from './export-frame-title.js'
+import { describeEmbed, embedAsCard, loadEmbedHtml } from './embed-content.js'
 import { loadGeneratedFrame } from './content-host.js'
 import { videoSource } from './video-source.js'
 import { waitExport } from './export-assets.js'
@@ -160,12 +161,18 @@ export async function prepareExportMedia(scene, options) {
         const asset = scene.records[shape.props.assetId]
         const source = asset?.props.src ? await assets.image(asset.props.src) : null
         media.set(shape.id, source === null ? null : await imagePixels(source, options.document, signal))
-      } else if (shape.type === 'embed') media.set(shape.id, await captureEmbed(shape, options))
+      } else if (shape.type === 'embed') {
+        media.set(shape.id, embedAsCard(shape) ? await prepareBookmark(shape, scene, options) : await captureEmbed(shape, options))
+      }
       else if (shape.type === 'video') {
         const asset = scene.records[shape.props.assetId]
         media.set(shape.id, asset?.props.src ? await captureVideo(shape, asset, options) : null)
       }
       else if (shape.type === 'bookmark') media.set(shape.id, await prepareBookmark(shape, scene, options))
+      else if (shape.type === 'frame') {
+        requireDocument(options.document)
+        media.set(shape.id, measureFrameTitleExport(options.document, options.host, shape.props.name, shape.props.w))
+      }
     } catch (error) {
       if (!signal.aborted && !assets.stats.blockedResources && !assets.stats.failedResources) assets.stats.failedResources++
       throw error
