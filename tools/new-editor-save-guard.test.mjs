@@ -2,7 +2,7 @@ import './test-sandbox.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { atom } from '@tldraw/state'
-import { guardSaves } from '../src/new-editor/save-guard.js'
+import { guardSaves, noticeShows } from '../src/new-editor/save-guard.js'
 
 // #397: what is not saved yet in the new editor shows as the old app's notice, is tried again,
 // and holds back leaving. The smallest DOM the notice needs; its look is checked in a window.
@@ -24,7 +24,8 @@ const unanswered = { reason: 'unsaved', records: 1, error: { message: '本机服
 function harness(t) {
   t.mock.timers.enable({ apis: ['setTimeout'] })
   const document = { defaultView: new EventTarget(), createElement() { return new Element(this) } }
-  const host = new Element(document)
+  // The notice goes into the column the page gives it, not into the editor's own element.
+  const host = new Element(document), notices = new Element(document)
   const state = atom('session', { pending: null, isSubmitting: false, isGestureActive: false })
   const set = patch => state.set({ ...state.get(), ...patch })
   const calls = { retry: 0, idle: 0, side: 0 }, service = { saves: false }
@@ -40,30 +41,57 @@ function harness(t) {
       throw new Error('还是没有答复')
     },
   }
-  const guard = guardSaves({ host, session, onRetry: () => { calls.side++ } })
+  const guard = guardSaves({ host, notices, session, onRetry: () => { calls.side++ } })
   t.after(() => guard.dispose())
-  const notice = () => host.children[0]?.children[0].textContent ?? null
+  const notice = () => notices.children[0]?.children[0].textContent ?? null
+  const button = () => notices.children[0].children[1]
   const tick = async ms => { t.mock.timers.tick(ms); await settle() }
-  return { document, host, set, calls, service, guard, notice, tick }
+  return { document, host, notices, set, calls, service, guard, notice, button, tick }
 }
 
-test('没答复的改动：出现旧版的「尚未保存」提示，500 毫秒后自动再存，存不上隔 500 毫秒再存，存上了提示消失', async t => {
+// How many retries the session has had once `ms` more have passed.
+async function retriesAfter(saves, ms) {
+  await saves.tick(ms)
+  return saves.calls.retry
+}
+
+test('没答复的改动：出现旧版的「尚未保存」提示，500 毫秒后自动再存，存不上就等得更久（最多 5 秒），存上了提示消失', async t => {
   const saves = harness(t)
   assert.equal(saves.notice(), null)
   saves.set({ pending: unanswered })
   assert.match(saves.notice(), /^画板修改尚未保存。请保持页面打开，检查本机服务后重试。$/)
-  await saves.tick(499)
-  assert.equal(saves.calls.retry, 0)
-  await saves.tick(1)
-  assert.equal(saves.calls.retry, 1)
-  await saves.tick(500)
-  assert.equal(saves.calls.retry, 2, '存不上就再等 500 毫秒')
+  assert.equal(await retriesAfter(saves, 499), 0)
+  assert.equal(await retriesAfter(saves, 1), 1)
+  assert.equal(await retriesAfter(saves, 999), 1, '存不上就等 1 秒')
+  assert.equal(await retriesAfter(saves, 1), 2)
+  assert.equal(await retriesAfter(saves, 1999), 2, '再存不上等 2 秒')
+  assert.equal(await retriesAfter(saves, 1), 3)
+  assert.equal(await retriesAfter(saves, 4000), 4)
+  assert.equal(await retriesAfter(saves, 4999), 4, '最多等 5 秒')
+  assert.equal(await retriesAfter(saves, 1), 5)
   saves.service.saves = true
-  await saves.tick(500)
-  assert.equal(saves.calls.retry, 3)
+  assert.equal(await retriesAfter(saves, 5000), 6)
   assert.equal(saves.notice(), null)
-  await saves.tick(5000)
-  assert.equal(saves.calls.retry, 3, '存上了就不再存')
+  assert.equal(await retriesAfter(saves, 20000), 6, '存上了就不再存')
+  saves.service.saves = false
+  saves.set({ pending: unanswered })
+  assert.equal(await retriesAfter(saves, 500), 7, '下次又从 500 毫秒算起')
+})
+
+test('等着再存时别人的改动进来，不把再存往后推', async t => {
+  const saves = harness(t)
+  saves.set({ pending: unanswered })
+  await saves.tick(300)
+  saves.set({ revision: '2' })
+  assert.equal(await retriesAfter(saves, 200), 1)
+})
+
+test('提示条只替运行时说它留着的改动为什么没存上：认的是同一个错误，别的错误照样单独说', () => {
+  const error = { code: 'conflict', message: '对不上' }, pending = { reason: 'conflict', records: 1, error }
+  assert.equal(noticeShows({ pending, lastError: error }), true)
+  assert.equal(noticeShows({ pending, lastError: { ...error } }), false, '同样的话也可能是另一回事')
+  assert.equal(noticeShows({ pending: null, lastError: error }), false)
+  assert.equal(noticeShows({ pending, lastError: null }), false)
 })
 
 test('手势进行中、正在提交时不自动再存；和服务端对不上的改动等备份（#398），不自动再存', async t => {
@@ -78,16 +106,24 @@ test('手势进行中、正在提交时不自动再存；和服务端对不上�
   await saves.tick(2000)
   assert.equal(saves.calls.retry, 0)
   assert.match(saves.notice(), /^画板修改尚未保存/, '对不上的改动也还没存上')
+  // As in the old app: 「重试保存」 leaves a board in conflict alone, the selection and view still go.
+  saves.button().dispatchEvent(new Event('click'))
+  await settle()
+  assert.deepEqual([saves.calls.retry, saves.calls.side], [0, 1])
+  await assert.rejects(saves.document.defaultView.hiCanvasPrepareNavigation(), /^Error: 请先处理画板版本冲突。$/)
+  saves.set({ pending: { ...unanswered, reason: 'rejected' } })
+  await assert.rejects(saves.document.defaultView.hiCanvasPrepareNavigation(), /^Error: 请先处理画板版本冲突。$/)
+  assert.equal(saves.calls.retry, 0, '离开前也不替它再存')
 })
 
 test('选择状态和视角存不上也提示；「重试保存」同时重存画板、选择状态和视角；有没存上的就拦下关页面', async t => {
   const saves = harness(t)
-  saves.guard.report('selection', new Error('选择状态尚未保存：没有回应'))
-  saves.guard.report('view', new Error('视角尚未保存：没有回应'))
+  saves.guard.report('selection', new Error('没有回应'))
+  saves.guard.report('view', new Error('没有回应'))
   assert.match(saves.notice(), /^选择状态、视角尚未保存/)
   saves.set({ pending: unanswered })
   assert.match(saves.notice(), /^选择状态、视角、画板修改尚未保存/)
-  saves.host.children[0].children[1].dispatchEvent(new Event('click'))
+  saves.button().dispatchEvent(new Event('click'))
   await settle()
   assert.deepEqual([saves.calls.retry, saves.calls.side], [1, 1])
   const leave = () => {
@@ -97,7 +133,7 @@ test('选择状态和视角存不上也提示；「重试保存」同时重存�
   }
   assert.equal(leave(), true)
   saves.service.saves = true
-  saves.host.children[0].children[1].dispatchEvent(new Event('click'))
+  saves.button().dispatchEvent(new Event('click'))
   await settle()
   saves.guard.report('selection', null)
   saves.guard.report('view', null)
@@ -123,5 +159,5 @@ test('切换画板、关窗口前（hiCanvasPrepareNavigation）：等排队的�
   await assert.rejects(prepare(), /保存期间画板又有修改，请稍后再切换。/)
   saves.guard.dispose()
   assert.equal(saves.document.defaultView.hiCanvasPrepareNavigation, undefined)
-  assert.equal(saves.host.children.length, 0)
+  assert.deepEqual([saves.notices.children.length, saves.host.children.length], [0, 0])
 })

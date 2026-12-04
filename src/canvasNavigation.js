@@ -1,4 +1,14 @@
 const navigation = new WeakMap()
+// Leaving is refused with this while the board changed during the last save.
+export const CHANGED_WHILE_SAVING = '保存期间画板又有修改，请稍后再切换。'
+
+// The desktop app calls window.hiCanvasPrepareNavigation before it switches boards or closes
+// the window, and keeps the window as it is when that rejects. Returns the way to take it back,
+// which leaves it alone once someone else has offered theirs.
+export function offerNavigationGuard(view, flush) {
+  if (view) view.hiCanvasPrepareNavigation = flush
+  return () => { if (view?.hiCanvasPrepareNavigation === flush) delete view.hiCanvasPrepareNavigation }
+}
 
 export function attachCanvasNavigation(editor, { save, didSave }) {
   const flush = async () => {
@@ -7,15 +17,16 @@ export function attachCanvasNavigation(editor, { save, didSave }) {
     if (result?.ok === false) throw new Error(result.message || '画板未能保存。')
     const saved = result?.snapshot?.store || before.store
     const current = editor.store.getStoreSnapshot().store
-    if (Object.keys(current).length !== Object.keys(saved).length || Object.entries(current).some(([id, record]) => JSON.stringify(record) !== JSON.stringify(saved[id]))) throw new Error('保存期间画板又有修改，请稍后再切换。')
+    const changed = Object.keys(current).length !== Object.keys(saved).length
+      || Object.entries(current).some(([id, record]) => JSON.stringify(record) !== JSON.stringify(saved[id]))
+    if (changed) throw new Error(CHANGED_WHILE_SAVING)
     didSave()
   }
   navigation.set(editor, flush)
-  const host = editor.getContainer?.()?.ownerDocument?.defaultView
-  if (host) host.hiCanvasPrepareNavigation = flush
+  const withdraw = offerNavigationGuard(editor.getContainer?.()?.ownerDocument?.defaultView, flush)
   return () => {
     if (navigation.get(editor) === flush) navigation.delete(editor)
-    if (host?.hiCanvasPrepareNavigation === flush) delete host.hiCanvasPrepareNavigation
+    withdraw()
   }
 }
 

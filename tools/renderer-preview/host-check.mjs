@@ -60,12 +60,20 @@ try {
   assert.deepEqual(beside.saved, ['PUT /api/selection', 'PUT /api/view-state'])
   assert.ok(beside.camera.y !== 0 && beside.camera.z === 1, JSON.stringify(beside.camera))
   assert.ok(reopened, '再打开回到上次的视角')
-  const { selection: oldSelection, camera, placed, left, ...oldEditor } = report.oldEditor
+  const { selection: oldSelection, camera, placed, left, unsaved: oldUnsaved, ...oldEditor } = report.oldEditor
   assert.deepEqual(oldEditor, { shapes: 3, newEditor: 0 })
-  // #397: the old app's notice while the service does not answer, leaving held back, then saved by itself.
+  // #397: while the service does not answer, the old app's notice (the same in both), tried again
+  // by itself, waiting longer each time (the old one every 500 ms), a failed undo's error line
+  // stacked under it; leaving held back, saying why (the old one passes on the save's own
+  // error); then saved by itself.
+  const notice = '画板修改尚未保存。请保持页面打开，检查本机服务后重试。重试保存'
   assert.deepEqual(report.unsaved, {
-    notices: ['画板修改尚未保存。请保持页面打开，检查本机服务后重试。重试保存'], leave: '画板修改尚未保存：本机服务没有回应，改动先留在窗口里。',
-    held: [100, 100], saved: [150, 100], after: [], leaveAfter: '放行',
+    notices: [notice], slower: [true, true], withError: [false, true], stacked: true,
+    leave: '画板修改尚未保存：本机服务没有回应，改动先留在窗口里。', held: [100, 100], saved: [150, 100],
+    after: [true], leaveAfter: '放行',
+  })
+  assert.deepEqual(oldUnsaved, {
+    notices: [notice], leave: 'Failed to fetch', saved: [450, 120], after: [], logged: ['TypeError: Failed to fetch'],
   })
   assert.deepEqual(placed, left, '旧编辑器打开在新编辑器留下的视角')
   assert.deepEqual(camera, beside.camera, '旧编辑器照原样存下这个视角')

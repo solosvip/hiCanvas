@@ -110,7 +110,7 @@ test('存的时候又变了：这次存完马上存最新的；存不上只报�
   side.service.failing = true
   side.set({ camera: { x: 5, y: 5, z: 2 } })
   await side.tick(2000)
-  assert.deepEqual(side.heard, [['view', '视角尚未保存：没有回应']], '服务一直不答复，每次都一样失败，只说一次')
+  assert.deepEqual(side.heard, [['view', '没有回应']], '服务一直不答复，每次都一样失败，只说一次')
   side.service.failing = false
   await side.tick(500)
   assert.deepEqual(brief(side.saves).at(-1), ['view', { x: 5, y: 5, z: 2 }])
@@ -129,7 +129,7 @@ test('存不上之后又回到上次存上的样子：没有没存的了，提�
   side.service.failing = true
   side.set({ selectedIds: ['shape:f'] })
   await side.tick(250)
-  assert.deepEqual(side.heard, [['selection', '选择状态尚未保存：没有回应']])
+  assert.deepEqual(side.heard, [['selection', '没有回应']])
   side.set({ selectedIds: [] })
   await side.tick(250)
   assert.deepEqual(side.heard.at(-1), ['selection', 'ok'])

@@ -5,15 +5,16 @@ import { canvasHandleMetrics } from './handle-metrics.js'
 import { drawInteraction } from './draw-interaction.js'
 import { attachCanvasInput } from './input.js'
 import { keepSideState, readSavedView, openingCamera } from './side-state.js'
-import { guardSaves } from './save-guard.js'
+import { guardSaves, noticeShows } from './save-guard.js'
 
 // The new editor on one board (#395): the runtime on the product's channel, the
 // window-free interaction, the renderer and the window's input. The board's element is
 // added to `host` here; the function this resolves to takes all of it down again. Once
 // `signal` is aborted it stops at its next step and takes down what it had built (React
 // mounts twice in development and drops the first).
-// `onStatus` hears what went wrong or what the editor wants to say, as { error, notice }.
-export async function mountNewEditor(host, { channel, actor, boardId, signal, onStatus = () => {} }) {
+// `onStatus` hears what went wrong or what the editor wants to say, as { error, notice }; the
+// notice of what is not saved yet goes into `notices`.
+export async function mountNewEditor(host, { channel, actor, boardId, signal, notices = host, onStatus = () => {} }) {
   const document = host.ownerDocument, view = document.defaultView, disposers = []
   const dispose = () => {
     for (const release of disposers.splice(0).reverse()) { try { release() } catch { /* 其余的照样收掉。 */ } }
@@ -50,9 +51,9 @@ export async function mountNewEditor(host, { channel, actor, boardId, signal, on
     disposers.push(() => interaction.dispose())
     const speak = () => {
       const state = interaction.state.get(), runtime = session.state.get()
-      // Work the service did not answer for is the save notice's to show (save-guard.js).
-      const unanswered = runtime.pending?.reason === 'unsaved' && runtime.lastError?.message === runtime.pending.error?.message
-      say({ error: state.lastError || (unanswered ? null : runtime.lastError) || hostError || null, notice: state.lastNotice || null })
+      // Why work is held back is the save notice's to show (save-guard.js).
+      const error = state.lastError || (noticeShows(runtime) ? null : runtime.lastError) || hostError || null
+      say({ error, notice: state.lastNotice || null })
     }
     const followSystem = () => interaction.setTheme({ system: system() })
     dark.addEventListener('change', followSystem)
@@ -79,11 +80,11 @@ export async function mountNewEditor(host, { channel, actor, boardId, signal, on
       speak()
     }))
     // What is not saved yet, its retry and the guards before leaving (#397).
-    let side = null
-    const saves = guardSaves({ host, session, onRetry: () => side?.saveNow() })
-    disposers.push(() => saves.dispose())
-    side = keepSideState({ interaction, store: session.store, channel, pageId, keepView: savedView.unread, onStatus: saves.report })
-    disposers.push(() => side.stop())
+    let sideState = null
+    const saveGuard = guardSaves({ host, notices, session, onRetry: () => sideState?.saveNow() })
+    disposers.push(() => saveGuard.dispose())
+    sideState = keepSideState({ interaction, store: session.store, channel, pageId, keepView: savedView.unread, onStatus: saveGuard.report })
+    disposers.push(() => sideState.stop())
     canvas.focus({ preventScroll: true })
     return dispose
   } catch (error) {

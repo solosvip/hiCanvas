@@ -36,9 +36,13 @@ async function saved(id) {
 }
 
 app.whenReady().then(async () => {
-  const report = { errors: [] }, writes = []
-  // While set, the board's saves get no answer, as when the local service is gone (#397).
-  let unanswered = false
+  const report = { errors: [], timing: {} }, writes = []
+  // Requests ("METHOD /path") that get no answer, as when the local service is gone (#397), and
+  // when each one was turned away.
+  let blocked = []
+  const refusals = []
+  const refused = request => refusals.filter(item => item.request === request).map(item => item.time)
+  const gaps = times => times.slice(1).map((time, i) => time - times[i])
   try {
     const window = new BrowserWindow({
       show: false, width: 1200, height: 800, useContentSize: true,
@@ -47,12 +51,16 @@ app.whenReady().then(async () => {
     const page = window.webContents, run = script => page.executeJavaScript(script)
     // Every write the page sends to the local service, as "METHOD /path".
     page.session.webRequest.onBeforeRequest((details, callback) => {
-      if (!details.url.startsWith(manifest.base) || details.method === 'GET') return callback({})
-      const write = `${details.method} ${new URL(details.url).pathname}`
-      writes.push(write)
-      callback({ cancel: unanswered && write === 'POST /api/canvas/operations' })
+      if (!details.url.startsWith(manifest.base)) return callback({})
+      const request = `${details.method} ${new URL(details.url).pathname}`
+      if (details.method !== 'GET') writes.push(request)
+      const cancel = blocked.includes(request)
+      if (cancel) refusals.push({ request, time: Date.now() })
+      callback({ cancel })
     })
-    page.on('console-message', detail => { if (detail.level === 'error') report.errors.push(detail.message.slice(0, 500)) })
+    // Console errors, but those the old editor writes for each save it expects to fail go to its report.
+    let logged = report.errors
+    page.on('console-message', detail => { if (detail.level === 'error') logged.push(detail.message.slice(0, 500)) })
     const count = selector => run(`document.querySelectorAll(${JSON.stringify(selector)}).length`)
     const place = selector => run(`(r => r && [Math.round(r.left), Math.round(r.top)])(
       document.querySelector(${JSON.stringify(selector)})?.getBoundingClientRect())`)
@@ -84,23 +92,35 @@ app.whenReady().then(async () => {
     page.sendInputEvent({ type: 'keyUp', keyCode: 'z', modifiers: ['meta'] })
     report.newEditor.undone = await until(() => saved('shape:a'), at => at[0] === 100, '撤销存进本机服务')
     report.newEditor.undoWrites = toBoard(writes.splice(0))
-    // #397: while the service does not answer, an edit (the selected first rectangle's left edge
-    // pulled 50 to the right) stays on screen under the old app's notice and leaving is held
-    // back; once the service answers, the edit is saved by itself and the notice goes.
+    // #397: while the service answers neither saves nor reads, an edit (the selected first
+    // rectangle's left edge pulled 50 to the right) stays on screen under the old app's notice,
+    // is tried again by itself, waiting longer each time, and leaving is held back; once the
+    // service answers, the edit is saved by itself and the notice goes.
     const notices = () => run(`[...document.querySelectorAll('.hicanvas-save-feedback')].map(notice => notice.textContent)`)
+    const stacked = () => run(`(([a, b]) => b.top >= a.bottom)(
+      [...document.querySelectorAll('.hicanvas-save-feedback')].map(notice => notice.getBoundingClientRect()))`)
     const leave = () => run(`window.hiCanvasPrepareNavigation().then(() => '放行', error => error.message)`)
-    unanswered = true
+    blocked = ['POST /api/canvas/operations', 'GET /api/canvas']
     press([101, 140], [[121, 140], [151, 140]])
     await until(notices, list => list.length > 0, '出现尚未保存的提示')
-    await wait(300)
-    // One notice: the editor's own error line leaves the unanswered save to it.
-    report.unsaved = { notices: await notices() }
+    const tries = await until(() => refused('POST /api/canvas/operations'), times => times.length >= 3, '自动再存两次')
+    report.timing.newRetries = gaps(tries)
+    // One notice, after two retries: the editor's own error line leaves the held work to it.
+    report.unsaved = { notices: await notices(), slower: report.timing.newRetries.map((gap, i) => gap >= [450, 950][i]) }
+    // Undo has to save the held edit first, so it fails too: its error gets its own line, under
+    // the notice, and stays until the next action.
+    page.sendInputEvent({ type: 'keyDown', keyCode: 'z', modifiers: ['meta'] })
+    page.sendInputEvent({ type: 'keyUp', keyCode: 'z', modifiers: ['meta'] })
+    report.unsaved.withError = (await until(notices, list => list.length === 2, '撤销失败的提示'))
+      .map(text => text.startsWith('操作失败：'))
+    report.unsaved.stacked = await stacked()
     writeFileSync(join(manifest.output, 'unsaved.png'), (await page.capturePage()).toPNG())
     report.unsaved.leave = await leave()
     report.unsaved.held = await saved('shape:a')
-    unanswered = false
-    report.unsaved.saved = await until(() => saved('shape:a'), at => at[0] === 150, '服务答复后自动存上')
-    report.unsaved.after = await until(notices, list => list.length === 0, '提示消失')
+    blocked = []
+    report.unsaved.saved = await until(() => saved('shape:a'), at => at[0] === 150, '服务答复后自动存上', 15000)
+    report.unsaved.after = (await until(notices, list => list.length === 1, '尚未保存的提示消失'))
+      .map(text => text.startsWith('操作失败：'))
     report.unsaved.leaveAfter = await leave()
     writes.splice(0)
     // Selecting and moving the view are not the board's: they are saved beside it. The
@@ -147,6 +167,22 @@ app.whenReady().then(async () => {
     press(at([251, 440]), [], ['shift'])
     report.oldEditor.selection = await until(() => beside('selection', clicked), value => value?.selectedShapes.length === 2, '旧编辑器存下两个选中')
     report.newEditor.selection = selection
+    // The same in the old editor, to set the new one beside: the two selected rectangles moved
+    // 50 to the right while its board saves get no answer.
+    refusals.length = 0
+    const oldLogged = logged = []
+    blocked = ['PUT /api/canvas']
+    const [bx, by] = at([421, 160])
+    press([bx, by], [[bx + 20, by], [bx + 50, by]])
+    await until(notices, list => list.length > 0, '旧编辑器出现尚未保存的提示')
+    const oldTries = await until(() => refused('PUT /api/canvas'), times => times.length >= 3, '旧编辑器自动再存两次')
+    report.timing.oldRetries = gaps(oldTries)
+    report.oldEditor.unsaved = { notices: await notices(), leave: await leave() }
+    blocked = []
+    report.oldEditor.unsaved.saved = await until(() => saved('shape:b'), at => at[0] === 450, '旧编辑器服务答复后自动存上')
+    report.oldEditor.unsaved.after = await until(notices, list => list.length === 0, '旧编辑器提示消失')
+    logged = report.errors
+    report.oldEditor.unsaved.logged = [...new Set(oldLogged)]
   } catch (error) { report.error = String(error?.stack || error) }
   writeFileSync(join(manifest.output, 'report.json'), JSON.stringify(report, null, 2))
   app.exit(report.error ? 1 : 0)

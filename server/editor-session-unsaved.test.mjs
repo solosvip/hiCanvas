@@ -129,6 +129,8 @@ test('之前没保存的改动和别人冲突：画面停在本地版本给宿�
   await session.whenIdle()
   assert.equal(session.state.get().pending.reason, 'conflict')
   assert.equal(session.state.get().lastError.code, 'conflict')
+  // The same object, so the host can tell the stuck work's error from any other (#397).
+  assert.equal(session.state.get().lastError, session.state.get().pending.error)
   assert.deepEqual(snapshotOf(session), local)
   assert.equal(session.state.get().revision, host.current().revision)
   assert.throws(() => session.commitCommands([shape('x')]), error => error.code === 'pending')
@@ -138,6 +140,7 @@ test('之前没保存的改动和别人冲突：画面停在本地版本给宿�
   down(false)
   assert.equal((await draw(session, shape('later'))).unsaved.code, 'conflict')
   assert.deepEqual(brief(session), { reason: 'conflict', records: 2 })
+  assert.equal(session.state.get().lastError, session.state.get().pending.error)
   assert.ok(session.store.has('shape:later'))
   await assert.rejects(session.retry(), error => error.code === 'conflict')
   assert.equal(mine(host).length, 0)
@@ -154,6 +157,7 @@ test('之前没保存的改动连同新手势被服务端拒收：两笔都留�
   host.beforeCommit(() => { throw Object.assign(new Error('服务端拒收'), { code: 'invalid-input' }) })
   assert.equal((await draw(session, shape('b'))).unsaved.code, 'invalid-input')
   assert.deepEqual(brief(session), { reason: 'rejected', records: 2 })
+  assert.equal(session.state.get().lastError, session.state.get().pending.error)
   assert.ok(session.store.has('shape:a') && session.store.has('shape:b'))
   assert.throws(() => session.commitCommands([shape('x')]), error => error.code === 'pending')
   session.discardPending()
@@ -224,6 +228,7 @@ test('没保存的原因留在 pending 里，下一笔开始也不丢；读回�
   assert.equal((await draw(session, shape('b'))).unsaved.code, 'conflict')
   assert.equal(session.state.get().pending.reason, 'conflict')
   assert.equal(session.state.get().lastError.code, 'conflict')
+  assert.equal(session.state.get().lastError, session.state.get().pending.error)
 })
 
 test('卡在冲突的改动，别人改回去以后重试能存上', async t => {
