@@ -60,10 +60,12 @@ try {
   assert.deepEqual(beside.saved, ['PUT /api/selection', 'PUT /api/view-state'])
   assert.ok(beside.camera.y !== 0 && beside.camera.z === 1, JSON.stringify(beside.camera))
   assert.ok(reopened, '再打开回到上次的视角')
-  const { selection: oldSelection, camera, ...oldEditor } = report.oldEditor
+  const { selection: oldSelection, camera, placed, left, ...oldEditor } = report.oldEditor
   assert.deepEqual(oldEditor, { shapes: 3, newEditor: 0 })
-  assert.deepEqual(camera, beside.camera, '旧编辑器打开在新编辑器留下的视角')
-  assert.deepEqual(selection, oldSelection, '选中同一个矩形，新旧存下的描述一样')
+  assert.deepEqual(placed, left, '旧编辑器打开在新编辑器留下的视角')
+  assert.deepEqual(camera, beside.camera, '旧编辑器照原样存下这个视角')
+  assert.deepEqual(selection.selectedShapes.map(shape => shape.id), ['shape:b', 'shape:c'])
+  assert.deepEqual(selection, oldSelection, '依次选中同样两个矩形，新旧存下的描述一样，顺序也一样')
   // Built as `npm run build` does, in a process of its own: the development server above has
   // already put this one in development mode, and a build here would keep the switch.
   const dist = join(output, 'dist'), assets = join(dist, 'app-assets'), { NODE_ENV, ...env } = process.env

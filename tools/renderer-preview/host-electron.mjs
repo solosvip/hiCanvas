@@ -20,10 +20,11 @@ async function until(read, done, what, ms = 30000) {
   }
 }
 const api = async path => (await fetch(`${manifest.base}${path}?conversation=${manifest.board}`, { headers: { 'x-hicanvas-client': '1' } })).json()
-// What is saved beside the board (#396), without the time it was saved.
-const beside = async kind => {
+// What is saved beside the board (#396), without the time it was saved; with `since` (a time in
+// milliseconds), only what was saved after it.
+const beside = async (kind, since = 0) => {
   const { updatedAt, ...value } = (await api(`/api/${kind}`))[kind === 'selection' ? 'selection' : 'viewState'] || {}
-  return updatedAt ? value : null
+  return updatedAt && Date.parse(updatedAt) > since ? value : null
 }
 const selected = value => value?.selectedShapes?.map(shape => shape.id).join() ?? null
 // Writes to the board itself, leaving out what is saved beside it.
@@ -87,10 +88,13 @@ app.whenReady().then(async () => {
     const hovered = (await page.capturePage(around)).toBitmap()
     press([401, 160])
     await until(async () => !(await page.capturePage(around)).toBitmap().equals(hovered), changed => changed, '点选第二个矩形')
+    await until(() => beside('selection'), value => selected(value) === 'shape:b', '存下选中')
+    // Shift adds the third rectangle (by its left edge): saved in the order they were picked.
+    press([251, 440], [], ['shift'])
+    const selection = await until(() => beside('selection'), value => value?.selectedShapes.length === 2, '存下两个选中')
     const target = await place(second)
     page.sendInputEvent({ type: 'mouseWheel', x: 600, y: 400, deltaX: 0, deltaY: -120, canScroll: true })
     await until(() => place(second), at => at[0] !== target[0] || at[1] !== target[1], '滚轮移动画面')
-    const selection = await until(() => beside('selection'), value => selected(value) === 'shape:b', '存下选中')
     const { camera } = await until(() => beside('view-state'), value => value?.camera.y !== 0, '存下视角')
     await wait(600)
     const sideWrites = writes.splice(0)
@@ -104,15 +108,21 @@ app.whenReady().then(async () => {
     await open('old')
     report.oldEditor = { shapes: await until(() => count('.tl-shape'), n => n === 3, '旧编辑器画出三个形状') }
     report.oldEditor.newEditor = await count('.hicanvas-new-editor')
-    // The old editor opens at the view the new one left and saves it as it is (its first save,
-    // at 100 ms, can still be its own start view); selecting the same rectangle there saves the
-    // same description the new editor saved.
-    const same = value => value?.camera.x === camera.x && value?.camera.y === camera.y && value?.camera.z === camera.z
-    await until(() => writes.includes('PUT /api/view-state'), Boolean, '旧编辑器存下视角')
-    report.oldEditor.camera = (await until(() => beside('view-state'), same, '旧编辑器存下新编辑器留下的视角', 3000)).camera
+    // The old editor opens at the view the new one left: the second rectangle where the new one
+    // showed it. Once it has settled, it has saved that view as it is.
+    const same = at => at?.[0] === left[0] && at?.[1] === left[1]
+    report.oldEditor.placed = await until(() => place(`.tl-shape${second}`), same, '旧编辑器打开在新编辑器留下的视角', 3000)
+    report.oldEditor.left = left
+    await wait(700)
+    report.oldEditor.camera = (await beside('view-state')).camera
+    // Picking the same rectangles there saves the same description the new editor saved: only
+    // what it saved after the first click counts (the new editor's is still there before).
     const at = ([x, y]) => [Math.round((x + camera.x) * camera.z), Math.round((y + camera.y) * camera.z)]
+    const clicked = Date.now()
     press(at([401, 160]))
-    report.oldEditor.selection = await until(() => beside('selection'), value => selected(value) === 'shape:b', '旧编辑器存下选中')
+    await until(() => beside('selection', clicked), value => selected(value) === 'shape:b', '旧编辑器存下选中')
+    press(at([251, 440]), [], ['shift'])
+    report.oldEditor.selection = await until(() => beside('selection', clicked), value => value?.selectedShapes.length === 2, '旧编辑器存下两个选中')
     report.newEditor.selection = selection
   } catch (error) { report.error = String(error?.stack || error) }
   writeFileSync(join(manifest.output, 'report.json'), JSON.stringify(report, null, 2))

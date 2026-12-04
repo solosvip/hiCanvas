@@ -1,20 +1,10 @@
 import { CanvasEditError } from './errors.js'
+import { isGeneratedHtmlEmbed } from './generated-html.js'
 
 export const isSlidesContainer = shape => shape?.type === 'frame' && shape.meta?.cowartAiSlides === true
 
-// The owned-HTML forms are existing saved formats, not arbitrary online embeds.
-export function isSlidesPage(shape) {
-  if (shape?.type === 'image') return true
-  if (shape?.type !== 'embed') return false
-  if (shape.meta?.cowartHtmlDraft === true) return true
-  const url = shape.props?.url
-  if (typeof url !== 'string') return false
-  if (/^data:text\/html(?:;[^,]*)?,/i.test(url)) return true
-  const local = value => /^(?:\/(?:page-assets|assets)\/|\/c\/[^/]+\/(?:page-assets|assets)\/)/.test(value) && /\.html?(?:$|[?#])/i.test(value)
-  if (local(url)) return true
-  try { const parsed = new URL(url); return parsed.origin === 'http://cowart.local' && local(parsed.pathname + parsed.search + parsed.hash) }
-  catch { return false }
-}
+// A page of a slide set: an image, or HTML hiCanvas made (not an arbitrary online embed).
+export const isSlidesPage = shape => shape?.type === 'image' || isGeneratedHtmlEmbed(shape)
 
 const normalizeDimension = value => Math.max(1, Number(value) || 1)
 

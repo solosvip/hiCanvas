@@ -4,13 +4,7 @@ import { mountCanvasRenderer, prepareCanvasFonts, loadGeneratedFrame, measureFra
 import { canvasHandleMetrics } from './handle-metrics.js'
 import { drawInteraction } from './draw-interaction.js'
 import { attachCanvasInput } from './input.js'
-import { keepSideState, savedCamera } from './side-state.js'
-
-// Where a board opens that has no saved view it can use: the old editor opens such a board at
-// x 0, y 0, zoom 1 (tools/renderer-preview/host-check.mjs reads the view it saves). Unlike the
-// old editor, a saved view that cannot be read does not stop the board opening.
-const START_CAMERA = Object.freeze({ x: 0, y: 0, z: 1 })
-const sideNames = { selection: '选择状态', view: '视角' }
+import { keepSideState, readSavedView, openingCamera } from './side-state.js'
 
 // The new editor on one board (#395): the runtime on the product's channel, the
 // window-free interaction, the renderer and the window's input. The board's element is
@@ -34,7 +28,7 @@ export async function mountNewEditor(host, { channel, actor, boardId, signal, on
   try {
     await prepareCanvasFonts(document)
     stillWanted()
-    const [session, savedView] = await Promise.all([createEditorSession({ transport: channel, actor }), channel.readView().catch(() => null)])
+    const [session, savedView] = await Promise.all([createEditorSession({ transport: channel, actor }), readSavedView(channel)])
     disposers.push(() => session.dispose())
     stillWanted()
     const canvas = document.createElement('div')
@@ -47,7 +41,7 @@ export async function mountNewEditor(host, { channel, actor, boardId, signal, on
     const dark = view.matchMedia('(prefers-color-scheme: dark)'), system = () => dark.matches ? 'dark' : 'light'
     const reduceMotion = view.matchMedia('(prefers-reduced-motion: reduce)').matches
     const openLink = url => { view.open(url, '_blank', 'noopener,noreferrer') }
-    const camera = savedCamera(savedView, pageId) || START_CAMERA
+    const camera = openingCamera(savedView, pageId)
     const interaction = createCanvasInteraction({
       session, camera, pageId, toolIds: Object.keys(canvasToolRegistry), boardId, reduceMotion, measureFrameTitle,
       handleMetrics: canvasHandleMetrics, viewport: { w: canvas.clientWidth, h: canvas.clientHeight },
@@ -84,9 +78,12 @@ export async function mountNewEditor(host, { channel, actor, boardId, signal, on
       speak()
     }))
     disposers.push(keepSideState({
-      interaction, store: session.store, channel, pageId,
-      onSaved: kind => { if (sideErrors.delete(kind)) speak() },
-      onError: (kind, error) => { sideErrors.set(kind, new Error(`${sideNames[kind]}尚未保存：${error.message}`, { cause: error })); speak() },
+      interaction, store: session.store, channel, pageId, keepView: savedView.unread,
+      onStatus: (kind, error) => {
+        if (error) sideErrors.set(kind, error)
+        else sideErrors.delete(kind)
+        speak()
+      },
     }))
     canvas.focus({ preventScroll: true })
     return dispose

@@ -72,6 +72,8 @@ test('本机服务停了：这一笔留在窗口里记为没保存；服务回�
 test('选中和视角存在画板旁边：真的本机服务收下、读得回来，AI 读选中的接口拿到的就是存进去的', async t => {
   const host = await service(t)
   const channel = createCanvasChannel({ url: host.url, ...quiet })
+  const board = async () => (await host.api(`/api/canvas?conversation=${host.id}`)).revision
+  const before = await board()
   assert.equal(await channel.readView(), null)
   const view = { version: 1, currentPageId: 'page:page', camera: { x: -30, y: 12.5, z: 0.75 }, updatedAt: '2026-12-04T00:00:00.000Z' }
   await channel.saveView(view)
@@ -79,8 +81,7 @@ test('选中和视角存在画板旁边：真的本机服务收下、读得回�
   const selection = { selectedShapes: [{ id: 'shape:a', type: 'geo' }], updatedAt: '2026-12-04T00:00:00.000Z' }
   await channel.saveSelection(selection)
   assert.deepEqual((await host.api(`/api/selection?conversation=${host.id}`)).selection, selection)
-  const { revision } = await host.api(`/api/canvas?conversation=${host.id}`)
-  assert.equal(revision, (await host.api(`/api/canvas?conversation=${host.id}`)).revision, '画板没变')
+  assert.equal(await board(), before, '画板没变')
   await assert.rejects(channel.saveView({ camera: { x: 0 } }), error => error.code === 'rejected')
 })
 
