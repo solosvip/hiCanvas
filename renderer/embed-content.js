@@ -66,6 +66,15 @@ export function describeEmbed(shape) {
   return { kind, source: shape.type === 'bookmark' ? null : source, draft }
 }
 
+// An embed whose address no service takes, that is no page of the board's own and no
+// Gist: the page draws it as a link card, and an export draws the same card (#274).
+// 2026-12-04 对照隔离旧版：旧版导出把这种嵌入的网页元素原样塞进 SVG，看不到画面上的卡片。
+export function embedAsCard(shape) {
+  if (shape.type !== 'embed') return false
+  const { source, draft } = describeEmbed(shape), resolved = resolveEmbedUrl(shape.props.url)
+  return !source && !draft && !resolveExternalEmbed(shape.props.url) && resolved?.mode !== 'isolated-gist'
+}
+
 async function readAsset(url, { fetcher, signal }, image = false) {
   const response = await fetcher(url, { method: 'GET', mode: 'same-origin', credentials: 'same-origin', redirect: 'error', signal })
   if (!response.ok) throw new Error(`内容加载失败：${response.status}`)
