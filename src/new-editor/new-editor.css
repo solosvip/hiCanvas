@@ -17,3 +17,13 @@
 }
 .hicanvas-new-editor-alerts .hicanvas-save-feedback { position: static; margin: var(--spacing-none); pointer-events: auto; }
 .hicanvas-new-editor-alert-slot { display: contents; }
+/* A version conflict's notice (#398): the old app's colours, border, corners and shadow
+   (src/editor/App.jsx, showSaveConflict), first in the same column; its buttons are styled with
+   「重试保存」's (src/styles/feedback.css). */
+.hicanvas-conflict-notice {
+  display: flex; align-items: center; flex-wrap: wrap; gap: var(--spacing-md); margin: var(--spacing-none); padding: var(--spacing-md);
+  color: var(--color-warning-ink); background: var(--color-warning-surface);
+  border: var(--spacing-alert-border) solid var(--color-warning-border); border-radius: var(--radius-md);
+  box-shadow: var(--spacing-none) var(--spacing-alert-shadow-y) var(--spacing-alert-shadow-blur) var(--color-alert-shadow);
+  font-family: var(--font-body-md); font-size: var(--text-body-md); pointer-events: auto;
+}

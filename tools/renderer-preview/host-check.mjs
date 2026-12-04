@@ -60,7 +60,7 @@ try {
   assert.deepEqual(beside.saved, ['PUT /api/selection', 'PUT /api/view-state'])
   assert.ok(beside.camera.y !== 0 && beside.camera.z === 1, JSON.stringify(beside.camera))
   assert.ok(reopened, '再打开回到上次的视角')
-  const { selection: oldSelection, camera, placed, left, unsaved: oldUnsaved, ...oldEditor } = report.oldEditor
+  const { selection: oldSelection, camera, placed, left, unsaved: oldUnsaved, conflict: oldConflict, ...oldEditor } = report.oldEditor
   assert.deepEqual(oldEditor, { shapes: 3, newEditor: 0 })
   // #397: while the service does not answer, the old app's notice (the same in both), tried again
   // by itself, waiting longer each time (the old one every 500 ms), a failed undo's error line
@@ -84,6 +84,32 @@ try {
     writes: ['POST /api/canvas/clipboard/paste', 'POST /api/canvas/reference', 'POST /api/canvas/reference', 'POST /api/canvas/operations',
       'POST /api/canvas/reference'],
   })
+  // #398: the edit stuck in a conflict, in both: the old app's words and buttons, 「加载最新画布」
+  // only once the backup holds what the window showed, then the latest board, which undo leaves
+  // be. The old app then keeps its 「尚未保存」 notice and puts its view back at the origin; the
+  // new one does neither, and its notice comes first in its column (the old one floats over).
+  const ask = '画布已被其他操作更新，当前修改尚未保存。请先备份，再加载最新画布。'
+  const saved = '备份已保存到下载目录。现在可以加载最新画布。'
+  const conflict = (first, backup, latest) => ({
+    asked: { text: ask, buttons: [['备份当前修改', false], ['加载最新画布', true]], first },
+    backup: { name: true, state: 'completed', at: backup },
+    backedUp: { text: saved, buttons: [['备份当前修改', false], ['加载最新画布', false]], first },
+    gone: null, loaded: latest, afterUndo: latest,
+  })
+  const { looks, notices: afterLoad, ...newConflict } = report.conflict
+  assert.deepEqual(newConflict, conflict(true, [120, 100], [150, 300]))
+  // Until #415, undoing with nothing left to undo says so in the error line.
+  assert.ok(afterLoad.every(text => text.startsWith('操作失败：无法撤销')), afterLoad.join())
+  const { looks: oldLooks, notices: oldAfterLoad, logged: oldLogged, view: oldView, ...oldRest } = oldConflict
+  assert.deepEqual(oldRest, conflict(false, [350, 400], [300, 500]))
+  assert.deepEqual([oldAfterLoad, oldView], [[notice], { x: 0, y: 0, z: 1 }])
+  assert.deepEqual(oldLogged, ['TypeError: Failed to fetch', 'Error: 画板已被其他操作更新。请读取最新版本后合并修改。'])
+  // The old notice's padding, border, corners and shadow; its words at the column's size, its
+  // buttons as 「重试保存」 (the old ones are the system's own).
+  const frame = style => style.split(' | ').slice(3).join(' | ')
+  assert.deepEqual([frame(looks.notice[1]), looks.notice[2]], [frame(oldLooks.notice[1]), oldLooks.notice[2]])
+  assert.deepEqual([looks.notice[1].split(' | ')[1], oldLooks.notice[1].split(' | ')[1]], ['14px', '16px'])
+  assert.deepEqual(looks.buttons.map(([, style]) => frame(style)), ['8px 12px | 2px | 6px', '8px 12px | 2px | 6px'])
   assert.deepEqual(placed, left, '旧编辑器打开在新编辑器留下的视角')
   assert.deepEqual(camera, beside.camera, '旧编辑器照原样存下这个视角')
   assert.deepEqual(selection.selectedShapes.map(shape => shape.id), ['shape:b', 'shape:c'])

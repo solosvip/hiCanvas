@@ -36,6 +36,15 @@ async function saved(id) {
   const shape = (await api('/api/canvas')).snapshot.store[id]
   return [Math.round(shape.x), Math.round(shape.y)]
 }
+// Someone else's change to the board, straight to the local service (#398).
+async function elsewhere(operations) {
+  const { revision } = await api('/api/canvas')
+  const reply = await fetch(`${manifest.base}/api/canvas/operations?conversation=${manifest.board}`, {
+    method: 'POST', body: JSON.stringify({ expectedRevision: revision, operations }),
+    headers: { 'x-hicanvas-client': '1', 'content-type': 'application/json', 'x-hicanvas-actor': 'remote:host-check' },
+  })
+  if (!reply.ok) throw new Error(`别处的改动没存上：${reply.status}`)
+}
 
 app.whenReady().then(async () => {
   const report = { errors: [], timing: {} }, writes = []
@@ -51,6 +60,13 @@ app.whenReady().then(async () => {
       webPreferences: { offscreen: true, sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false },
     })
     const page = window.webContents, run = script => page.executeJavaScript(script)
+    // Files the page downloads land in the check's folder (#398).
+    const downloads = []
+    page.session.on('will-download', (event, item) => {
+      const path = join(manifest.output, item.getFilename())
+      item.setSavePath(path)
+      item.once('done', (done, state) => downloads.push({ name: item.getFilename(), state, path }))
+    })
     // Every write the page sends to the local service, as "METHOD /path".
     page.session.webRequest.onBeforeRequest((details, callback) => {
       if (!details.url.startsWith(manifest.base)) return callback({})
@@ -124,6 +140,53 @@ app.whenReady().then(async () => {
     report.unsaved.after = (await until(notices, list => list.length === 1, '尚未保存的提示消失'))
       .map(text => text.startsWith('操作失败：'))
     report.unsaved.leaveAfter = await leave()
+    // #398: the same edge pulled back 30 while the service answers nothing, and someone else moves
+    // that rectangle meanwhile: the edit no longer fits the board and is stuck. The notice asks
+    // for a backup first; once it is saved, the latest board is loaded, and undo leaves it be.
+    // `selector` finds the notice: the new editor's, or the old app's.
+    const conflictNotice = selector => run(`(notice => notice && {
+      text: notice.firstChild.textContent, buttons: [...notice.querySelectorAll('button')].map(button => [button.textContent, button.disabled]),
+      first: !notice.previousElementSibling,
+    })(document.querySelector(${JSON.stringify(selector)}))`)
+    // How the notice looks, as the page lays it out.
+    const looks = selector => run(`(notice => {
+      const box = element => (r => [Math.round(r.width), Math.round(r.height)])(element.getBoundingClientRect())
+      const style = element => (s => [s.fontFamily, s.fontSize, s.lineHeight, s.padding, s.borderWidth, s.borderRadius].join(' | '))(getComputedStyle(element))
+      return {
+        notice: [box(notice), style(notice), getComputedStyle(notice).boxShadow],
+        buttons: [...notice.querySelectorAll('button')].map(button => [box(button), style(button)]),
+      }
+    })(document.querySelector(${JSON.stringify(selector)}))`)
+    const centre = selector => run(`(r => [Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)])(
+      document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect())`)
+    // Backs up, loads the latest board, then undoes: what each step showed.
+    async function resolveConflict(selector, shape) {
+      const step = {}
+      step.asked = await until(() => conflictNotice(selector), Boolean, '出现冲突提示')
+      step.looks = await looks(selector)
+      press(await centre(`${selector} button:nth-of-type(1)`))
+      const [backup] = await until(() => downloads.splice(0), list => list.length === 1, '备份下载完')
+      const kept = JSON.parse(readFileSync(backup.path, 'utf8')).store[shape]
+      step.backup = { name: /^hicanvas-unsaved-\d+\.json$/.test(backup.name), state: backup.state, at: [kept.x, kept.y].map(Math.round) }
+      step.backedUp = await until(() => conflictNotice(selector), value => value?.buttons[1][1] === false, '备份后能加载')
+      press(await centre(`${selector} button:nth-of-type(2)`))
+      step.gone = await until(() => conflictNotice(selector), value => value === null, '加载后提示消失')
+      step.loaded = await saved(shape)
+      page.sendInputEvent({ type: 'keyDown', keyCode: 'z', modifiers: ['meta'] })
+      page.sendInputEvent({ type: 'keyUp', keyCode: 'z', modifiers: ['meta'] })
+      await wait(800)
+      step.afterUndo = await saved(shape)
+      return step
+    }
+    blocked = ['POST /api/canvas/operations', 'GET /api/canvas']
+    press([151, 140], [[141, 140], [121, 140]])
+    await until(notices, list => list.some(text => text.includes('尚未保存')), '又出现尚未保存的提示')
+    await elsewhere([{ type: 'update', id: 'shape:a', changes: { y: 300 } }])
+    blocked = []
+    await until(() => conflictNotice('.hicanvas-conflict-notice'), Boolean, '出现冲突提示')
+    writeFileSync(join(manifest.output, 'conflict.png'), (await page.capturePage()).toPNG())
+    report.conflict = await resolveConflict('.hicanvas-conflict-notice', 'shape:a')
+    report.conflict.notices = await notices()
     writes.splice(0)
     // Selecting and moving the view are not the board's: they are saved beside it. The
     // selection is drawn on a canvas: its handles change the pixels around the rectangle.
@@ -162,7 +225,8 @@ app.whenReady().then(async () => {
     report.oldEditor.camera = (await beside('view-state')).camera
     // Picking the same rectangles there saves the same description the new editor saved: only
     // what it saved after the first click counts (the new editor's is still there before).
-    const at = ([x, y]) => [Math.round((x + camera.x) * camera.z), Math.round((y + camera.y) * camera.z)]
+    const onScreen = (view, [x, y]) => [Math.round((x + view.x) * view.z), Math.round((y + view.y) * view.z)]
+    const at = point => onScreen(camera, point)
     const clicked = Date.now()
     press(at([401, 160]))
     await until(() => beside('selection', clicked), value => selected(value) === 'shape:b', '旧编辑器存下选中')
@@ -186,8 +250,24 @@ app.whenReady().then(async () => {
     blocked = []
     report.oldEditor.unsaved.saved = await until(() => saved('shape:c'), at => at[0] === 300, '旧编辑器服务答复后自动存上')
     report.oldEditor.unsaved.after = await until(notices, list => list.length === 0, '旧编辑器提示消失')
-    logged = report.errors
     report.oldEditor.unsaved.logged = [...new Set(oldLogged)]
+    // #398 in the old app: the third rectangle moved again while its board saves and reads get
+    // no answer, and someone else moves it meanwhile; its save then meets the newer version.
+    const oldConflictLogged = logged = []
+    blocked = ['PUT /api/canvas', 'GET /api/canvas']
+    const [mx, my] = at([350, 440])
+    press([mx, my], [[mx + 20, my], [mx + 50, my]])
+    await until(notices, list => list.length > 0, '旧编辑器又出现尚未保存的提示')
+    await elsewhere([{ type: 'update', id: 'shape:c', changes: { y: 500 } }])
+    blocked = []
+    await until(() => conflictNotice('[data-cowart-save-conflict]'), Boolean, '旧编辑器出现冲突提示')
+    writeFileSync(join(manifest.output, 'old-conflict.png'), (await page.capturePage()).toPNG())
+    report.oldEditor.conflict = await resolveConflict('[data-cowart-save-conflict]', 'shape:c')
+    report.oldEditor.conflict.notices = await notices()
+    logged = report.errors
+    report.oldEditor.conflict.logged = [...new Set(oldConflictLogged)]
+    // Loading the latest board puts the old app's view back at the origin, and it saves that.
+    report.oldEditor.conflict.view = (await beside('view-state')).camera
     // Copy, paste and cut through the clipboard (#404), without touching the system's: the
     // page's clipboard is swapped for one in memory, and copy, cut and paste events carrying
     // their own data are sent to the focused canvas. (The Edit menu's commands, which send these
@@ -206,7 +286,7 @@ app.whenReady().then(async () => {
       Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { write, writeText } })
     })()`)
     const picked = Date.now()
-    press(at([401, 160]))
+    press(onScreen(report.oldEditor.conflict.view, [401, 160]))
     await until(() => beside('selection', picked), value => selected(value) === 'shape:b', '新编辑器选中第二个矩形')
     writes.splice(0)
     // Whether the page took the event (it then prevents the browser's own copy or paste).

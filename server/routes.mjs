@@ -101,6 +101,10 @@ export function createCanvasMiddleware({ root, workspace = root ? createConversa
         events.broadcast(result)
         return sendJson(res, 200, result)
       }
+      if (path === '/api/canvas/history' && req.method === 'DELETE') {
+        workspace.forgetHistory(id, req.headers['x-hicanvas-actor'])
+        return sendJson(res, 200, { ok: true })
+      }
       if ((path === '/api/canvas' && req.method === 'PUT') || (path === '/api/canvas/operations' && req.method === 'POST')) {
         const body = await jsonBody(req)
         const { results, ...result } = path === '/api/canvas'

@@ -8,6 +8,7 @@ import { keepSideState, readSavedView, openingCamera } from './side-state.js'
 import { createWindowClipboard } from './clipboard.js'
 import { createBookmarkMediaClient } from './bookmark-media-client.js'
 import { guardSaves, noticeShows } from './save-guard.js'
+import { offerConflictBackup } from './conflict-backup.js'
 
 // The new editor on one board (#395): the runtime on the product's channel, the
 // window-free interaction, the renderer and the window's input. The board's element is
@@ -94,6 +95,8 @@ export async function mountNewEditor(host, { channel, actor, boardId, signal, no
     let sideState = null
     const saveGuard = guardSaves({ host, notices, session, onRetry: () => sideState?.saveNow() })
     disposers.push(() => saveGuard.dispose())
+    // Work the service will not take: back it up, then load the latest board (#398).
+    disposers.push(offerConflictBackup({ notices, session, forgetHistory: () => channel.forgetHistory(actor) }))
     sideState = keepSideState({ interaction, store: session.store, channel, pageId, keepView: savedView.unread, onStatus: saveGuard.report })
     disposers.push(() => sideState.stop())
     canvas.focus({ preventScroll: true })

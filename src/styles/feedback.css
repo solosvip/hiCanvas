@@ -16,7 +16,8 @@
   font-family: var(--font-body-md);
   font-size: var(--text-body-md);
 }
-.hicanvas-save-feedback button {
+.hicanvas-save-feedback button,
+.hicanvas-conflict-notice button {
   padding: var(--spacing-sm) var(--spacing-md);
   color: var(--color-on-surface);
   background: var(--color-surface);
@@ -24,7 +25,14 @@
   cursor: pointer;
 }
 .hicanvas-save-feedback button:hover,
-.hicanvas-save-feedback button:focus-visible {
+.hicanvas-save-feedback button:focus-visible,
+.hicanvas-conflict-notice button:enabled:hover,
+.hicanvas-conflict-notice button:focus-visible {
   color: var(--color-primary);
   outline-color: var(--color-primary);
+}
+/* 「加载最新画布」 waits for a backup (#398). */
+.hicanvas-conflict-notice button:disabled {
+  color: var(--color-disabled-ink);
+  cursor: not-allowed;
 }

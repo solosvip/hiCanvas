@@ -164,7 +164,7 @@ test('回执来了但读不出来、地址本身出错：不带原因，让运�
 })
 
 test('请求的去处和内容：命令走 operations，粘贴走剪贴板接口，带操作者；撤销重做带版本', async () => {
-  const ok = { status: 200, body: { revision: '2' } }, { calls, fetch } = scripted([ok, ok, ok, ok, ok, ok, ok])
+  const ok = { status: 200, body: { revision: '2' } }, { calls, fetch } = scripted([ok, ok, ok, ok, ok, ok, ok, ok])
   const channel = createCanvasChannel({ url: path => `/board${path}`, fetch, ...quiet })
   await channel.commit({ expectedRevision: '1', commands: [shape('a')], actor: 'ui:x', recordBasis: { 'shape:a': null } })
   await channel.commit({ expectedRevision: '2', commands: [{ type: 'paste_content', content: {} }], actor: 'ui:x' })
@@ -173,10 +173,13 @@ test('请求的去处和内容：命令走 operations，粘贴走剪贴板接口
   await channel.copyContent({ ids: ['shape:a'], expectedRevision: '5' })
   await channel.saveView({ version: 1 })
   await channel.saveSelection({ selectedShapes: [] })
+  await channel.forgetHistory('ui:x')
   assert.deepEqual(calls.map(call => [call.method, call.url]), [
     ['POST', '/board/api/canvas/operations'], ['POST', '/board/api/canvas/clipboard/paste'],
     ['POST', '/board/api/canvas/undo'], ['POST', '/board/api/canvas/redo'], ['POST', '/board/api/canvas/clipboard/copy'],
-    ['PUT', '/board/api/view-state'], ['PUT', '/board/api/selection']])
+    ['PUT', '/board/api/view-state'], ['PUT', '/board/api/selection'], ['DELETE', '/board/api/canvas/history']])
+  // Only this window's undo history goes (#398).
+  assert.equal(calls[7].headers['x-hicanvas-actor'], 'ui:x')
   assert.equal(calls[5].headers['x-hicanvas-actor'], undefined, '旁路不算谁的编辑')
   assert.deepEqual(calls[0].body, { expectedRevision: '1', operations: [shape('a')], recordBasis: { 'shape:a': null } })
   assert.deepEqual(calls[1].body.commands, [{ type: 'paste_content', content: {} }])
