@@ -33,6 +33,21 @@ export function polyline(points, d = pathOf(points)) {
   }
   return { d, points, lengths, length, bounds: pointBounds(points), at: t => atDistance(t * length), atDistance,
     tangent(t) { const s = t * length, e = Math.max(.01, length * .0001); return unit(sub(atDistance(s + e), atDistance(s - e))) },
+    // Where the line, walked from one end, first lies `reach` away from that end in a straight
+    // line; the far end when it never does.
+    away(fromStart, reach) {
+      const run = fromStart ? points : [...points].reverse(), origin = run[0]
+      for (let i = 1; i < run.length; i++) {
+        const a = run[i - 1], b = run[i]
+        if (distance(origin, b) < reach) continue
+        // The farther root of |a + (b - a)t - origin| = reach on this segment.
+        const d = sub(b, a), f = sub(a, origin)
+        const qa = d.x * d.x + d.y * d.y, qb = 2 * (f.x * d.x + f.y * d.y), qc = f.x * f.x + f.y * f.y - reach * reach
+        const t = qa ? (-qb + Math.sqrt(Math.max(0, qb * qb - 4 * qa * qc))) / (2 * qa) : 0
+        return lerp(a, b, Math.max(0, Math.min(1, t)))
+      }
+      return { ...run.at(-1) }
+    },
     slice(start, end) {
       start = Math.max(0, Math.min(length, start)); end = Math.max(start, Math.min(length, end))
       return polyline([atDistance(start), ...points.filter((_, i) => lengths[i] > start && lengths[i] < end), atDistance(end)])
@@ -44,9 +59,16 @@ export function polyline(points, d = pathOf(points)) {
 // lines; shape outlines pass their own. Pushes every chord end after `a`, through `d`.
 export function flattenCubic(a, b, c, d, output, tolerance = .025, depth = 0) {
   if (depth >= 16 || Math.max(segmentDistance(b, a, d), segmentDistance(c, a, d)) <= tolerance) { output.push(d); return }
-  const ab = lerp(a, b, .5), bc = lerp(b, c, .5), cd = lerp(c, d, .5), abc = lerp(ab, bc, .5), bcd = lerp(bc, cd, .5), center = lerp(abc, bcd, .5)
-  flattenCubic(a, ab, abc, center, output, tolerance, depth + 1)
-  flattenCubic(center, bcd, cd, d, output, tolerance, depth + 1)
+  const [first, second] = splitCubic([a, b, c, d], .5)
+  flattenCubic(...first, output, tolerance, depth + 1)
+  flattenCubic(...second, output, tolerance, depth + 1)
+}
+
+// A cubic [start, control, control, end] cut at t into the part before and the part after.
+export function splitCubic([a, b, c, d], t) {
+  const ab = lerp(a, b, t), bc = lerp(b, c, t), cd = lerp(c, d, t)
+  const abc = lerp(ab, bc, t), bcd = lerp(bc, cd, t), middle = lerp(abc, bcd, t)
+  return [[a, ab, abc, middle], [middle, bcd, cd, d]]
 }
 
 export function linePath(props) {
@@ -65,18 +87,39 @@ export function linePath(props) {
   return polyline(flattened, d)
 }
 
+// 2026-12-04, isolated legacy (#377): drawn bodies of unbound arrows, 2 to 1000 long, bends
+// -150 to 200, four pen sizes. Under 8 units of bend, whatever the length or pen, the arrow is
+// straight. An arc is drawn as cubic pieces, as few as keep each within a quarter turn, all
+// turning alike, each with handles 4/3·tan(turn/4) of the radius long. Hits follow the pieces.
+export const ARC = Object.freeze({ straightBelow: 8, mostTurn: Math.PI / 2 })
 export function arcPath(start, end, bend) {
   const chord = sub(end, start), length = distance(start, end)
-  if (Math.abs(bend) < .01 || length < .01) return polyline([start, end])
+  if (Math.abs(bend) < ARC.straightBelow || length < .01) return polyline([start, end])
   const normal = { x: -chord.y / length, y: chord.x / length }, mid = lerp(start, end, .5)
   const center = add(mid, mul(normal, bend / 2 - length * length / (8 * bend))), radius = distance(center, start)
   const angle = Math.atan2(start.y - center.y, start.x - center.x)
   let sweep = Math.atan2(end.y - center.y, end.x - center.x) - angle
   if (bend > 0) { while (sweep >= 0) sweep -= Math.PI * 2 } else { while (sweep <= 0) sweep += Math.PI * 2 }
-  const step = Math.max(.0001, 2 * Math.acos(Math.max(-1, 1 - .025 / radius)))
-  const count = Math.min(16384, Math.max(2, Math.ceil(Math.abs(sweep) / step)))
-  const points = Array.from({ length: count + 1 }, (_, i) => i === 0 ? start : i === count ? end : add(center, { x: Math.cos(angle + sweep * i / count) * radius, y: Math.sin(angle + sweep * i / count) * radius }))
-  return polyline(points, `M${start.x},${start.y} A${radius},${radius} 0 ${Math.abs(sweep) > Math.PI ? 1 : 0} ${sweep > 0 ? 1 : 0} ${end.x},${end.y}`)
+  const count = Math.ceil(Math.abs(sweep) / ARC.mostTurn - 1e-9), turn = sweep / count, handle = 4 / 3 * Math.tan(turn / 4) * radius
+  const on = a => add(center, { x: Math.cos(a) * radius, y: Math.sin(a) * radius })
+  const along = a => ({ x: -Math.sin(a) * handle, y: Math.cos(a) * handle })
+  const points = [start], pieces = []
+  let d = `M${pathPoint(start)}`, from = start
+  for (let i = 1; i <= count; i++) {
+    const before = angle + turn * (i - 1), after = angle + turn * i
+    const to = i === count ? end : on(after)
+    const b = add(from, along(before)), c = sub(to, along(after))
+    d += ` C${[b, c, to].map(pathPoint).join(' ')}`
+    pieces.push([from, b, c, to])
+    flattenCubic(from, b, c, to, points)
+    from = to
+  }
+  // Where a circle round either end crosses the arc, on the circle itself, as legacy finds it.
+  const away = (fromStart, reach) => {
+    const at = fromStart ? angle : angle + sweep, way = fromStart ? Math.sign(sweep) : -Math.sign(sweep)
+    return on(at + way * 2 * Math.asin(Math.min(1, reach / (2 * radius))))
+  }
+  return { ...polyline(points, d), away, pieces, trueLength: radius * Math.abs(sweep) }
 }
 
 export function elbowPath(start, end, midPoint = .5, clearance = 0) {

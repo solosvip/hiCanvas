@@ -36,8 +36,11 @@ test('空或纯空白箭头标签可定位光标，不改写记录', () => {
 test('非空弧线标签保持修正前的实际布局和原记录', () => {
   const shape = executeCanvasCommands(createCanvasSnapshot(), [{ type: 'create_shape', id: 'shape:arrow', shapeType: 'arrow', text: 'Alpha Beta', props: { kind: 'arc', end: { x: 300, y: 0 }, bend: 36, font: 'sans', size: 'm', labelPosition: .5 } }]).snapshot.store['shape:arrow']
   const before = structuredClone(shape), layout = getShapeTextLayout(shape)
-  // Read from the unchanged renderer before replacing its empty-label fallback.
-  for (const [key, expected] of Object.entries({ x: 99.67, y: 22.475889030523888, w: 100.66, h: 27, size: 20, lineHeight: 27, scale: 1 })) assert.ok(Math.abs(layout[key] - expected) < 1e-9, key)
+  // Read from the unchanged renderer before replacing its empty-label fallback. Since the arc is
+  // its legacy cubic pieces (#377) the label sits exactly on its middle: 36 - 27 / 2.
+  for (const [key, expected] of Object.entries({ x: 99.67, y: 22.5, w: 100.66, h: 27, size: 20, lineHeight: 27, scale: 1 })) {
+    assert.ok(Math.abs(layout[key] - expected) < 1e-9, key)
+  }
   assert.equal(layout.text, 'Alpha Beta')
   assert.deepEqual(layout.lines.map(line => line.text), ['Alpha Beta'])
   assert.equal(layout.align, 'middle')

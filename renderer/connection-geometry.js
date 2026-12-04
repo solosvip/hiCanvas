@@ -1,4 +1,4 @@
-import { linePath, arcPath, pointBounds, mul, distance } from './connection-path.js'
+import { linePath, arcPath, pointBounds, mul, distance, sub, unit } from './connection-path.js'
 import { pathDistance } from './shape-hit.js'
 import { connectionContext } from './connection-records.js'
 import { boundTerminal, terminalContact } from './connection-binding.js'
@@ -43,10 +43,18 @@ export function connectionGeometry(shape, context, shapes) {
       const { points } = atStart ? full.slice(0, from) : full.slice(to, full.length), { x, y } = full.tangent(atStart ? 0 : 1)
       return { points: atStart ? [...points].reverse() : points, precise: Boolean(binding.props.isPrecise), angle: Math.atan2(y, x) }
     }
-    const length = Math.min(width * m.headFactor, path.length / 3), points = path.points
+    // 2026-12-04, isolated legacy (#377), every head kind: a fifth of the body, at least the pen
+    // width and at most three times it; it points at where the body crosses the circle of that
+    // radius round the tip, so a bent arrow's head leans into the bend.
+    const length = Math.max(width, Math.min(width * m.headFactor, (path.trueLength ?? path.length) / 5)), points = path.points
     // Legacy bound elbows shorten caps to half the terminal leg (l/xl samples).
     const capLength = start => props.kind === 'elbow' && points.length > 1 ? Math.min(length, distance(points[start ? 0 : points.length - 1], points[start ? 1 : points.length - 2]) / 2) : length
-    heads = [arrowHead(props.arrowheadStart, path.at(0), path.tangent(0), capLength(true)), arrowHead(props.arrowheadEnd, path.at(1), mul(path.tangent(1), -1), capLength(false))].filter(Boolean)
+    const headAt = (kind, atStart) => {
+      const cap = capLength(atStart), tip = path.at(atStart ? 0 : 1), toward = sub(path.away(atStart, cap), tip)
+      const along = atStart ? path.tangent(0) : mul(path.tangent(1), -1)
+      return arrowHead(kind, tip, Math.hypot(toward.x, toward.y) > 1e-9 ? unit(toward) : along, cap)
+    }
+    heads = [headAt(props.arrowheadStart, true), headAt(props.arrowheadEnd, false)].filter(Boolean)
     label = connectionLabel(props, path)
   }
   const bounds = pointBounds([...path.points, ...heads.flatMap(h => h.points), ...(label ? corners(label.bounds) : [])])

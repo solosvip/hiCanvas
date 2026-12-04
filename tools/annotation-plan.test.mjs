@@ -27,7 +27,10 @@ test('四边四角在160/200/720外扩边界内收集，越0.01不收；只按AA
   for (const [edge, margin] of [[40, 160], [200, 200], [1000, 720]]) for (const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,-1]]) {
     const x = dx < 0 ? -margin - 1 : dx > 0 ? edge + margin : edge / 2
     const y = dy < 0 ? -margin - 1 : dy > 0 ? edge + margin : edge / 2
-    const commands = [image(0,0,edge,edge), arrow('a',x,y,{x:1,y:1})]
+    // No head: a head is at least the pen wide (#377) and would reach past the line being tested.
+    const bare = arrow('a', x, y, { x: 1, y: 1 })
+    bare.props.arrowheadEnd = 'none'
+    const commands = [image(0,0,edge,edge), bare]
     assert.deepEqual((await capture(commands)).ids, ['shape:target','shape:a'])
     commands[1].x += dx * .01; commands[1].y += dy * .01
     assert.deepEqual((await capture(commands)).ids, ['shape:target'])
