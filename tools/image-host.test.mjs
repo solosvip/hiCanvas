@@ -10,7 +10,7 @@ import { decodeImageUpload } from '../server/image-upload.mjs'
 import { decodeVideoUpload } from '../server/video-upload.mjs'
 import { decodeSvgUpload } from '../server/svg-sanitize.mjs'
 import { svgFiles, svg } from './renderer-preview/svg-fixtures.js'
-import { createPreviewClipboard } from './renderer-preview/clipboard.js'
+import { createWindowClipboard } from '../src/new-editor/clipboard.js'
 import { createCanvasInteraction } from '../engine/index.js'
 import { setImmediate as turn } from 'node:timers/promises'
 
@@ -145,7 +145,7 @@ test('共用文件宿主一批接图片和WebM，不丢视频类型；一次撤�
 test('公开剪贴板适配器：文件与HTML共存只调用一次文件回调，表单/组字/忙状态不拦粘贴', async t => {
   const snapshot = createCanvasSnapshot(), session = await createEditorSession({ transport: memoryTransport(snapshot), actor: 'file-paste' })
   const document = new EventTarget(); document.defaultView = {}
-  const host = { ownerDocument: document }, adapter = createPreviewClipboard({ host, transport: {}, sandbox: true })
+  const host = { ownerDocument: document }, adapter = createWindowClipboard({ host, transport: {}, sandbox: true })
   const interaction = createCanvasInteraction({ session, clipboard: adapter.port, viewport: { w: 1280, h: 800 } })
   const calls = [], detach = adapter.attach(interaction, { onFiles: (files, point) => { calls.push({ files, point }) } })
   t.after(() => { detach(); interaction.dispose(); session.dispose() })

@@ -5,6 +5,7 @@ import { canvasHandleMetrics } from './handle-metrics.js'
 import { drawInteraction } from './draw-interaction.js'
 import { attachCanvasInput } from './input.js'
 import { keepSideState, readSavedView, openingCamera } from './side-state.js'
+import { createWindowClipboard } from './clipboard.js'
 
 // The new editor on one board (#395): the runtime on the product's channel, the
 // window-free interaction, the renderer and the window's input. The board's element is
@@ -42,8 +43,11 @@ export async function mountNewEditor(host, { channel, actor, boardId, signal, on
     const reduceMotion = view.matchMedia('(prefers-reduced-motion: reduce)').matches
     const openLink = url => { view.open(url, '_blank', 'noopener,noreferrer') }
     const camera = openingCamera(savedView, pageId)
+    // The system clipboard (#404): copying asks the local service for the content, pasting goes
+    // through its paste route (both on the channel).
+    const clipboard = createWindowClipboard({ host: canvas, transport: channel, onError: error => report(error) })
     const interaction = createCanvasInteraction({
-      session, camera, pageId, toolIds: Object.keys(canvasToolRegistry), boardId, reduceMotion, measureFrameTitle,
+      session, camera, pageId, toolIds: Object.keys(canvasToolRegistry), boardId, reduceMotion, measureFrameTitle, clipboard: clipboard.port,
       handleMetrics: canvasHandleMetrics, viewport: { w: canvas.clientWidth, h: canvas.clientHeight },
       theme: { preference: 'system', system: system() }, openLink,
       onRequestFocus: target => { if (target === 'canvas') canvas.focus({ preventScroll: true }) },
@@ -71,6 +75,7 @@ export async function mountNewEditor(host, { channel, actor, boardId, signal, on
     disposers.push(() => renderer.unmount())
     const input = attachCanvasInput(canvas, interaction, { onError: report })
     disposers.push(() => input.dispose())
+    disposers.push(clipboard.attach(interaction))
     disposers.push(react('new editor view', () => {
       const runtime = session.state.get()
       drawInteraction(renderer, interaction)

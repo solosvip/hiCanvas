@@ -124,6 +124,37 @@ app.whenReady().then(async () => {
     press(at([251, 440]), [], ['shift'])
     report.oldEditor.selection = await until(() => beside('selection', clicked), value => value?.selectedShapes.length === 2, '旧编辑器存下两个选中')
     report.newEditor.selection = selection
+    // Copy and paste through the clipboard (#404), without touching the system's: the page's
+    // clipboard is swapped for one in memory, and the copy and paste events go to the canvas as
+    // the Edit menu's commands send them.
+    await open('new')
+    await until(() => count('.hicanvas-new-editor [data-shape-id]'), n => n === 3, '新编辑器再画出三个形状')
+    await run(`(() => {
+      window.__copied = null
+      const write = async items => {
+        const out = {}
+        for (const item of items) for (const type of item.types) out[type] = await (await item.getType(type)).text()
+        window.__copied = out
+      }
+      const writeText = async text => { window.__copied = { 'text/plain': text } }
+      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { write, writeText } })
+    })()`)
+    const picked = Date.now()
+    press(at([401, 160]))
+    await until(() => beside('selection', picked), value => selected(value) === 'shape:b', '新编辑器选中第二个矩形')
+    writes.splice(0)
+    // Whether the page took the event (it then prevents the browser's own copy or paste).
+    const send = (type, formats) => run(`(() => {
+      const data = new DataTransfer()
+      for (const [type, text] of Object.entries(${formats} || {})) data.setData(type, text)
+      return !document.activeElement.dispatchEvent(new ClipboardEvent('${type}', { bubbles: true, cancelable: true, clipboardData: data }))
+    })()`)
+    report.clipboard = { copyTaken: await send('copy', 'null') }
+    report.clipboard.copied = Object.keys(await until(() => run('window.__copied'), Boolean, '复制写进剪贴板')).sort()
+    report.clipboard.pasteTaken = await send('paste', 'window.__copied')
+    const onBoard = async () => Object.values((await api('/api/canvas')).snapshot.store).filter(record => record.typeName === 'shape').length
+    report.clipboard.shapes = await until(onBoard, n => n === 4, '粘贴存进本机服务')
+    report.clipboard.writes = toBoard(writes.splice(0))
   } catch (error) { report.error = String(error?.stack || error) }
   writeFileSync(join(manifest.output, 'report.json'), JSON.stringify(report, null, 2))
   app.exit(report.error ? 1 : 0)
