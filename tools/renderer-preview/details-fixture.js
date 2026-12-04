@@ -47,6 +47,16 @@ export function createDetailsFixture(name = 'frames') {
     media('video', 'video', 260, 260, 160, 120); media('tinyvideo', 'video', 460, 260, 10, 10)
     put('unknown', 'embed', 60, 440, { w: 120, h: 80, url: 'https://unknown.example.invalid/' })
     put('draft', 'embed', 260, 440, { w: 160, h: 100, url: 'data:text/html;charset=utf-8,' + encodeURIComponent(`<!doctype html><body style="margin:0;background:${detailsPicture}"></body>`) }, { meta: { cowartHtmlDraft: true } })
+  } else if (name === 'titles') {
+    // Frame names as the page shows them: cut with an ellipsis, spaces kept, a line each (#274).
+    for (const [id, x, y, w, title] of [['long', 60, 100, 80, 'A very long frame name here'], ['spaces', 260, 100, 220, 'two  spaces   three'],
+      ['lines', 560, 100, 220, 'line one\nline two'], ['rtl', 860, 100, 120, 'مرحبا بالعالم هذا اسم طويل'], ['mixed', 60, 300, 70, 'abc שלום def'],
+      ['narrow', 260, 300, 30, 'Wide name'], ['empty', 560, 300, 160, '']]) shape(id, 'frame', x, y, { w, h: 80, name: title })
+  } else if (name === 'notes') {
+    // The paper's shadow, plain, turned and grown (#274).
+    shape('plain', 'note', 60, 60, { color: 'yellow', richText: doc(p(t('Hello'))) })
+    shape('turned', 'note', 400, 60, { color: 'blue', richText: doc(p()) }, { rotation: Math.PI / 9 })
+    shape('grown', 'note', 760, 40, { color: 'green', scale: 1.5, richText: doc(p()) })
   } else if (name === 'many') {
     asset('full', { title: 'A title of the page', description: long, image, favicon })
     for (let i = 0; i < 40; i++) card(`card-${i}`, 20 + i % 8 * 155, 20 + Math.floor(i / 8) * 150, 140, 'full', { w: 140 })

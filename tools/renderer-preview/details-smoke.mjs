@@ -9,6 +9,11 @@ import { themeBoard, themeFrame, themeReadings } from './theme-readings.js'
 const rgb = hex => [0, 2, 4].map(i => Number.parseInt(hex.replace('#', '').slice(i, i + 2), 16))
 const apart = (a, b) => Math.max(...a.map((value, i) => Math.abs(value - b[i])))
 const VIEW = { width: 1280, height: 800 }
+// Measured first, then held (#274).
+// Measured 2026-12-04 (#274): titles match the page to the pixel, but for a right-to-left name
+// cut short one column at the cut (up to 108) — the last kept letter's joining stroke runs past
+// its width; the page draws it whole, the export's clip cuts it. Notes and the unknown embed ≤16.
+const EXPORT_ONLY_LIMITS = { max: 112, over: 3 }
 
 // Pixels of the window, of real exports and of the legacy board, side by side.
 export async function detailsSmoke(target, output) {
@@ -41,7 +46,8 @@ export async function detailsSmoke(target, output) {
   async function exported(name, theme, format, scale, shown = 2) {
     const done = await evaluate(`(async()=>{
       const [{renderCanvasExport},{createDetailsFixture}]=await Promise.all([import('/renderer/index.js'),import('/tools/renderer-preview/details-fixture.js')]),{snapshot}=createDetailsFixture(${JSON.stringify(name)})
-      const ids=Object.values(snapshot.store).filter(r=>r.typeName==='shape'&&r.parentId.startsWith('page:')&&r.id!=='shape:unknown').map(r=>r.id),start=performance.now()
+      const ids=Object.values(snapshot.store).filter(r=>r.typeName==='shape'&&r.parentId.startsWith('page:')).map(r=>r.id)
+      const start=performance.now()
       const out=await renderCanvasExport(snapshot,{theme:${JSON.stringify(theme)},background:'board',format:${JSON.stringify(format)},scale:${scale},ids,bounds:{x:0,y:0,w:${VIEW.width},h:${VIEW.height}},document,host:document.querySelector('#canvas')}),ms=performance.now()-start
       document.querySelector('[data-details-export]')?.remove()
       const image=new Image();image.dataset.detailsExport='';image.src=URL.createObjectURL(new Blob([out.bytes],{type:out.mime}));image.style.cssText='position:fixed;left:0;top:0;width:${VIEW.width}px;height:${VIEW.height}px;z-index:9999';await image.decode();document.body.append(image)
@@ -181,8 +187,28 @@ export async function detailsSmoke(target, output) {
       reading.shadow.below.split(' ').forEach((hex, i) => { for (const [label, x, y] of [['没法嵌入的', 120, 520], ['嵌入网页', 340, 540]]) { const pair = [0, 1].map(d => fine.at(x * 4, y * 4 + 2 * i + d)); near(pair[0].map((value, channel) => Math.round((value + pair[1][channel]) / 2)), hex, `${theme} ${label}投影 ${i / 2}`, 4) } })
       await metrics(2)
       near(seen(...embedded), detailsPicture, `${theme} 嵌入网页的内容`)
-      for (const [format, scale] of [['svg', 1], ['png', 2]]) compare(`${theme} 占位 ${format}`, media, (await exported('media', theme, format, scale)).image, [['图', 50, 50, 340, 230], ['小图与转过的图', 350, 50, 700, 240], ['第二排', 50, 250, 900, 390], ['嵌入', 240, 430, 440, 560]], { max: 80, over: 120 })
+      // An address nothing takes is a card on the page and in the export (#274).
+      const mediaRegions = [['图', 50, 50, 340, 230], ['小图与转过的图', 350, 50, 700, 240], ['第二排', 50, 250, 900, 390], ['嵌入', 240, 430, 440, 560],
+        ['认不出的网址', 50, 430, 190, 530]]
+      for (const [format, scale] of [['svg', 1], ['png', 2]]) {
+        compare(`${theme} 占位 ${format}`, media, (await exported('media', theme, format, scale)).image, mediaRegions, { max: 80, over: 120 })
+      }
       await uncover()
+
+      // Frame names and the paper's shadow, in an export as on the page (#274).
+      const exportOnly = {
+        titles: [['长名字', 50, 66, 170, 104], ['空格', 250, 66, 500, 104], ['两行', 550, 66, 800, 104], ['从右往左', 850, 66, 1000, 104],
+          ['混排', 50, 266, 160, 304], ['很窄', 250, 266, 320, 304], ['没名字', 550, 266, 640, 304]],
+        notes: [['便签', 50, 50, 270, 280], ['转过的', 380, 40, 680, 340], ['放大的', 745, 30, 1075, 370]],
+      }
+      for (const [name, regions] of Object.entries(exportOnly)) {
+        await load(name, theme)
+        const page = await capture(`details-${name}-${theme}`)
+        for (const [format, scale] of [['svg', 1], ['png', 2]]) {
+          compare(`${theme} ${name} ${format}`, page, (await exported(name, theme, format, scale)).image, regions, EXPORT_ONLY_LIMITS)
+        }
+        await uncover()
+      }
 
       // The selection's own blue, the same in both themes.
       await load('frames', theme)

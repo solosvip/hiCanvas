@@ -3,7 +3,7 @@ import { textLayout, plainText } from './text.js'
 import { colorPaint, framePaint } from './palette.js'
 import { useValue } from '@tldraw/state-react'
 import { TextLines } from './text-paint.js'
-import { measureFrameTitle } from './frame-title-measure.js'
+import { measureFrameTitle, FRAME_TITLE_BOX, FRAME_TITLE_LABEL, FRAME_TITLE_TEXT } from './frame-title-measure.js'
 import { geoLabelLayout } from './geo-label.js'
 
 export function Text({ props, theme }) {
@@ -32,14 +32,15 @@ export function FrameTitle({ text, width, camera, theme }) {
   if (viewport.current.label !== label || viewport.current.frameWidth !== width || Math.abs(viewport.current.width - desiredWidth) >= .5) {
     viewport.current = { label, frameWidth: width, width: desiredWidth }
   }
-  // 2026-11-25 对照运行中的旧版画面测量：屏幕字号12、标题高28，
-  // 左移7、底留4；24高的浅色底，左右6内边距，系统UI字体。
+  // Sizes and letters: ./frame-title-measure.js.
   // 同一后备字体用于测字和绘制，保留实测的自然宽。仅标题订阅相机，
   // 不把缩放CSS变量继承给整张画板；文字过长省略，显式换行保留。
   // Explicit size + containment prevents title width changes propagating a
   // document-wide layout. Measuring a new label never runs on camera updates.
-  return h('div', { 'data-frame-title-root': '', style: { position: 'absolute', left: 0, top: 0, width: naturalWidth, height: 28, contain: 'strict', transformOrigin: '0 0', transform: `scale(${1 / z}) translate(-7px, -28px)`, fontFamily: 'system-ui', fontSize: 12, color: paint.title, textSpacingTrim: 'space-all', textAutospace: 'no-autospace' } },
+  const placed = { position: 'absolute', left: 0, top: 0, width: naturalWidth, height: 28, contain: 'strict',
+    transformOrigin: '0 0', transform: `scale(${1 / z}) translate(-7px, -28px)` }
+  return h('div', { 'data-frame-title-root': '', style: { ...placed, ...FRAME_TITLE_TEXT, color: paint.title } },
     h('div', { 'data-frame-title': '', style: { width: viewport.current.width, height: 28, boxSizing: 'border-box', paddingBottom: 4, overflow: 'hidden' } },
-      h('div', { style: { height: 24, display: 'flex', alignItems: 'center', borderRadius: 4, background: paint.titleBackground, boxShadow: `inset 0 0 0 1px ${paint.titleBackground}` } },
-        h('span', { title: label, style: { padding: '0 6px', whiteSpace: 'pre', overflow: 'hidden', textOverflow: 'ellipsis' } }, label))))
+      h('div', { style: { ...FRAME_TITLE_BOX, background: paint.titleBackground, boxShadow: `inset 0 0 0 1px ${paint.titleBackground}` } },
+        h('span', { title: label, style: FRAME_TITLE_LABEL }, label))))
 }
