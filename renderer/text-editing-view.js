@@ -71,7 +71,11 @@ export function createTextEditingView(element, store, callbacks = {}, theme = 'l
     // Native caret/selection/scrolling belongs to the text view; its pointer
     // events must not be captured and translated into canvas gestures. Moves are
     // left to the host, for which the pointer is no longer over the board here.
-    for (const type of ['pointerdown', 'pointerup', 'wheel']) node.addEventListener(type, event => event.stopPropagation())
+    // A right press is the board's: it ends the editing (old app, #290, #400). Which presses
+    // are right ones the host tells (on a Mac, Control with the main button too).
+    const boardPress = callbacks.isBoardPress ?? (event => event.button === 2)
+    for (const type of ['pointerdown', 'pointerup']) node.addEventListener(type, event => { if (!boardPress(event)) event.stopPropagation() })
+    node.addEventListener('wheel', event => event.stopPropagation())
     element.append(node)
     const view = current = { id: value.id, epoch: value.epoch, node, editor: null, shape: store.get(value.id) }
     const selection = editor => ({ from: editor.state.selection.from, to: editor.state.selection.to })

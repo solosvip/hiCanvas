@@ -74,7 +74,10 @@ export async function typingPressSmoke(target, output, part) {
       // just being composed leave everything as it was; a link is taken over first.
       await load(geo('a', 300, 200, 300, 160, plenty)); await camera(0, 0, 1); await click([330, 230]); await press('Enter')
       { const row = await letters('Plenty', 'a', true), at = i => [(row[i][0] * 3 + row[i][2]) / 4, (row[i][1] + row[i][3]) / 2], ring = [450, 305]
-        await click(at(3)); equal([await edits(), await caret()], ['a', 3], '点自己的字'); await click(ring, { button: 'right', buttons: 2 }); equal([await edits(), await caret()], ['a', 3], '在字旁边按右键')
+        await click(at(3)); equal([await edits(), await caret()], ['a', 3], '点自己的字')
+        // A right press beside them ends the editing and selects what is under it (old app, #290, #400).
+        await click(ring, { button: 'right', buttons: 2 }); equal([await edits(), (await selection())[0]], [null, ['a']], '在字旁边按右键')
+        await press('Enter'); await click(at(3)); equal([await edits(), await caret()], ['a', 3], '再写字')
         await send('Input.imeSetComposition', { text: 'ni', selectionStart: 2, selectionEnd: 2 }); await flush(); await click(ring); equal([await edits(), await caret()], ['a', 5], '正在组字'); await send('Input.insertText', { text: 'N' }); await flush(); equal((await record('a')).props.richText.content[0].content[0].text, 'PleNnty', '组完字'); await click(ring); equal(await caret(), ALL, '组完字以后')
         const link = await evaluate("(r => [r.x + r.width / 2, r.y + r.height / 2])(document.querySelector('[data-text-format=link]').getBoundingClientRect())"); await click(link); await delay(300); await type('example.invalid/a'); await click(ring); await delay(100)
         equal([await edits(), await caret(), (await record('a')).props.richText.content[0].content[0].marks?.[0]?.attrs?.href], ['a', ALL, 'https://example.invalid/a'], '链接面板开着'); await calm() }

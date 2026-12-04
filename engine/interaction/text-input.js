@@ -13,7 +13,9 @@ export function createTextInput(context, editing) {
     }
     const state = read()
     if (!state.textEditing) return { handled: false }
-    if (input.type === 'pointer_down' && input.button === 0) {
+    // A left or right press ends the editing first, then counts (a right press opens the menu on
+    // what is under it); a middle press pans and leaves the editing on (old app, #400).
+    if (input.type === 'pointer_down' && (input.button === 0 || input.button === 2)) {
       pending = [input]
       const result = editing.finish().then(async saved => {
         const inputs = pending; pending = null

@@ -3,10 +3,11 @@ import { createEditorSession, createCanvasInteraction, canvasToolRegistry } from
 import { mountCanvasRenderer, prepareCanvasFonts, loadGeneratedFrame, measureFrameTitle } from '../../renderer/index.js'
 import { canvasHandleMetrics } from './handle-metrics.js'
 import { drawInteraction } from './draw-interaction.js'
-import { attachCanvasInput } from './input.js'
+import { attachCanvasInput, controlClickIsRight, isRightPress } from './input.js'
 import { keepSideState, readSavedView, openingCamera } from './side-state.js'
 import { createWindowClipboard } from './clipboard.js'
 import { createBookmarkMediaClient } from './bookmark-media-client.js'
+import { createMediaIntake } from './media-intake.js'
 import { guardSaves, noticeShows } from './save-guard.js'
 import { offerConflictBackup } from './conflict-backup.js'
 import { createToasts } from './toasts.js'
@@ -19,7 +20,10 @@ import { followRequests } from './request-feedback.js'
 // mounts twice in development and drops the first).
 // `onStatus` hears what went wrong or what the editor wants to say, as { error, notice }; the
 // notice of what is not saved yet goes into `notices`, short notices into the list `toasts`.
-export async function mountNewEditor(host, { channel, actor, boardId, signal, notices = host, toasts = host, onStatus = () => {} }) {
+// Files dropped anywhere on `dropArea` (the whole editor, its notices too) come onto the board.
+export async function mountNewEditor(host, {
+  channel, actor, boardId, signal, notices = host, toasts = host, dropArea = host, onStatus = () => {},
+}) {
   const document = host.ownerDocument, view = document.defaultView, disposers = []
   const dispose = () => {
     for (const release of disposers.splice(0).reverse()) { try { release() } catch { /* 其余的照样收掉。 */ } }
@@ -46,6 +50,7 @@ export async function mountNewEditor(host, { channel, actor, boardId, signal, no
     const dark = view.matchMedia('(prefers-color-scheme: dark)'), system = () => dark.matches ? 'dark' : 'light'
     const reduceMotion = view.matchMedia('(prefers-reduced-motion: reduce)').matches
     const openLink = url => { view.open(url, '_blank', 'noopener,noreferrer') }
+    const mac = controlClickIsRight(view)
     const camera = openingCamera(savedView, pageId)
     // The system clipboard (#404): copying asks the local service for the content, pasting goes
     // through its paste route (both on the channel).
@@ -55,11 +60,14 @@ export async function mountNewEditor(host, { channel, actor, boardId, signal, no
     // was seen on synthetic pages for #203 and #204, feature list F11). Temporary files left
     // behind are told by the editor's own notice (engine/interaction/bookmark-jobs.js).
     const bookmarkMetadata = createBookmarkMediaClient({ boardId, actor, document })
+    // Pictures and videos dropped, pasted or chosen with ⌘U (#400); made once the editor is.
+    let media = null
     const interaction = createCanvasInteraction({
       session, camera, pageId, toolIds: Object.keys(canvasToolRegistry), boardId, reduceMotion, measureFrameTitle, clipboard: clipboard.port, bookmarkMetadata,
       handleMetrics: canvasHandleMetrics, viewport: { w: canvas.clientWidth, h: canvas.clientHeight },
       theme: { preference: 'system', system: system() }, openLink,
       onRequestFocus: target => { if (target === 'canvas') canvas.focus({ preventScroll: true }) },
+      chooseMedia: () => media?.choose(),
     })
     disposers.push(() => interaction.dispose())
     const speak = () => {
@@ -81,12 +89,16 @@ export async function mountNewEditor(host, { channel, actor, boardId, signal, no
         onInputContext: value => interaction.setInputContext(value),
         onOpenLink: openLink,
         onError: report,
+        isBoardPress: event => isRightPress(event, mac),
       },
     })
     disposers.push(() => renderer.unmount())
-    const input = attachCanvasInput(canvas, interaction, { onError: report })
+    const input = attachCanvasInput(canvas, interaction, { onError: report, mac })
     disposers.push(() => input.dispose())
-    disposers.push(clipboard.attach(interaction))
+    const metadata = { persistent: true, conversationId: boardId, actor, viewState: { currentPageId: pageId } }
+    media = createMediaIntake({ area: dropArea, canvas, session, interaction, metadata, onError: report })
+    disposers.push(() => media.dispose())
+    disposers.push(clipboard.attach(interaction, { onFiles: media.paste }))
     disposers.push(react('new editor view', () => {
       const runtime = session.state.get()
       drawInteraction(renderer, interaction)

@@ -4,6 +4,7 @@ import { app, BrowserWindow } from 'electron'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { installCaptureRetry } from './capture-retry.mjs'
+import { mediaIntake, rightPresses } from './host-media-steps.mjs'
 
 installCaptureRetry(app)
 const manifest = JSON.parse(readFileSync(process.argv.at(-1), 'utf8'))
@@ -86,6 +87,7 @@ app.whenReady().then(async () => {
     let logged = report.errors
     page.on('console-message', detail => { if (detail.level === 'error') logged.push(detail.message.slice(0, 500)) })
     const count = selector => run(`document.querySelectorAll(${JSON.stringify(selector)}).length`)
+    const tools = { page, run, until, wait, api, beside }
     const place = selector => run(`(r => r && [Math.round(r.left), Math.round(r.top)])(
       document.querySelector(${JSON.stringify(selector)})?.getBoundingClientRect())`)
     const press = ([x, y], path = [], modifiers = []) => {
@@ -259,6 +261,13 @@ app.whenReady().then(async () => {
     report.oldEditor.left = left
     await wait(700)
     report.oldEditor.camera = (await beside('view-state')).camera
+    // #400 in the old app: pictures chosen with ⌘U, dropped and pasted, and a file it cannot take
+    // (its notice, the newest, is closed after). What it put on the board is taken away elsewhere.
+    const newestToast = () => run(`[...document.querySelectorAll('.tlui-toast__title')].at(-1)?.textContent ?? ''`)
+    report.oldEditor.media = await mediaIntake(tools, { shape: id => `.tl-shape[data-shape-id="${id}"]`, said: newestToast })
+    await run(`[...document.querySelectorAll('.tlui-toast__title')].at(-1).closest('li').querySelector('button').click(); 0`)
+    const store = (await api('/api/canvas')).snapshot.store
+    await elsewhere([{ type: 'delete', ids: Object.values(store).filter(record => record.type === 'image').map(record => record.id) }])
     // Picking the same rectangles there saves the same description the new editor saved: only
     // what it saved after the first click counts (the new editor's is still there before).
     const onScreen = (view, [x, y]) => [Math.round((x + view.x) * view.z), Math.round((y + view.y) * view.z)]
@@ -402,6 +411,11 @@ app.whenReady().then(async () => {
     writeFileSync(join(manifest.output, 'request-failed.png'), (await page.capturePage()).toPNG())
     press(await centre('.hicanvas-toast-close'))
     report.requests.closed = await until(toasts, list => list.length === 0, '按「关闭」收走')
+    // #400 in the new editor, then a right press while writing, and Control on a Mac.
+    await run(`document.querySelector('.hicanvas-new-editor-canvas').focus(); 0`)
+    const failure = () => run(`document.querySelector('.hicanvas-save-feedback')?.textContent ?? ''`)
+    report.media = await mediaIntake(tools, { shape: id => `.hicanvas-new-editor [data-shape-id="${id}"]`, said: failure })
+    report.presses = await rightPresses(tools)
     // The board deleted elsewhere while it is open (H16): the new editor hears it at once and the
     // start page says so.
     const home = () => run(`document.querySelector('.hc-board-home h1')?.textContent ?? null`)
