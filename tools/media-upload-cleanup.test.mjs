@@ -98,7 +98,8 @@ test('清理失败不遮住已展示的原始提交错误，附加提示也含�
   const pending = f.upload.importFiles(f.files(), { x: 0, y: 0 })
   f.select(); assert.equal(await pending, false)
   assert.ok(f.errors[0].includes('选择'))
-  assert.ok(f.errors.at(-1).includes('选择') && f.errors.at(-1).includes('未完全清理'))
+  // One sentence: the first part's full stop gives way to the semicolon (#416).
+  assert.equal(f.errors.at(-1), '上传期间选择已变化，或开始了新的编辑操作，请重试；本次临时文件未完全清理，请稍后重试。')
 })
 test('正常成功只提交一次，销毁不取消已保存的素材', async t => {
   const f = await setup(t)

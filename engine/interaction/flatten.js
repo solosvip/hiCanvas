@@ -1,6 +1,7 @@
 import { CanvasEditError } from '../errors.js'
 import { flattenPlan, flattenRenderSnapshot, validateFlattenImage } from '../flatten-plan.js'
 import { createSnapshotOutput } from './snapshot-output.js'
+import { withCleanupFailed } from './cleanup-notice.js'
 import { canvasOwnsFocus } from './keyboard-input.js'
 import { assertRecordBasis, captureRecordBasis } from '../record-basis.js'
 import { getRecordDependencies } from '../record-dependencies.js'
@@ -33,7 +34,6 @@ function checkFlattenBasis({ session, read }, token) {
 export function createFlatten(context, port) {
   const { session, read, change, report } = context
   const output = createSnapshotOutput({ session, interaction: { state: { get: read } } })
-  const cleanupMessage = '本次临时文件未完全清理，请稍后重试。'
   let active = null, disposed = false
   const phase = value => change({ flattenStatus: Object.freeze({ phase: value }) })
   function cancel() {
@@ -113,13 +113,13 @@ export function createFlatten(context, port) {
         }
       })
       if (token.cleanupFailed) {
-        const message = `${result.message || '扁平化已取消'}；${cleanupMessage}`
+        const message = withCleanupFailed(result.message || '扁平化已取消')
         if (!disposed) change({ lastNotice: { message } })
         return { ...result, message }
       }
       return result
     } catch (error) {
-      const failure = token.cleanupFailed ? new CanvasEditError(`${error.message}；${cleanupMessage}`, error.code || 'flatten-cleanup') : error
+      const failure = token.cleanupFailed ? new CanvasEditError(withCleanupFailed(error.message), error.code || 'flatten-cleanup') : error
       if (!disposed) report(failure); throw failure
     }
     finally { signal?.removeEventListener('abort', abort); timeout.removeEventListener('abort', expire); if (active === token) active = null; if (disposed) output.dispose(); else phase('idle') }
