@@ -1,6 +1,7 @@
 import { isEqual } from '@tldraw/utils'
 import { squashRecordDiffs } from '@tldraw/store'
 import { CanvasEditError } from '../errors.js'
+import { executeCanvasTransaction } from '../execute.js'
 
 export const MAX_REPLAYS = 2
 export const emptyChanges = () => ({ added: {}, updated: {}, removed: {} })
@@ -25,6 +26,23 @@ export function assertUnchanged(records, changes) {
   for (const [id, before] of [...Object.entries(changes.removed), ...Object.entries(changes.updated).map(([id, [before]]) => [id, before])]) {
     if (!isEqual(records[id], before)) throw new CanvasEditError(`记录 ${id} 已被别人修改或删除。`, 'conflict')
   }
+}
+
+// The server already holds this work: what it added or changed is there as written,
+// what it removed is gone. A reply lost after saving looks like this.
+export function alreadySaved(records, changes) {
+  const written = [...Object.values(changes.added), ...Object.values(changes.updated).map(([, after]) => after)]
+  return changedIds(changes).length > 0 && Object.keys(changes.removed).every(id => !Object.hasOwn(records, id))
+    && written.every(record => isEqual(records[record.id], record))
+}
+
+// Lays `changes` again onto `snapshot`: the records they touch must be as they found
+// them, and they may not reach any other record.
+export function replayOnto(snapshot, changes) {
+  assertUnchanged(snapshot.store, changes)
+  const replay = executeCanvasTransaction(snapshot, changesToCommands(changes)), allowed = new Set(changedIds(changes))
+  if (changedIds(replay.changes).some(id => !allowed.has(id))) throw new CanvasEditError('手势重放会连带修改别人的记录。', 'conflict')
+  return { snapshot: replay.snapshot, changes: netChanges([replay.changes]) }
 }
 
 export function errorData(error) {

@@ -4,6 +4,8 @@ import { executeCanvasCommands, CanvasEditError, assertRecordBasis, getRecordDep
 export const shape = (name, extra = {}) => ({ type: 'create_shape', id: `shape:${name}`, shapeType: 'geo', ...extra })
 export const update = (name, changes) => ({ type: 'update', id: `shape:${name}`, changes })
 export const snapshotOf = session => structuredClone(session.store.getStoreSnapshot())
+// What a channel throws when the request got no answer (#394, ADR 0018).
+export const unreachable = () => Object.assign(new Error('本机服务没有回应'), { code: 'unreachable' })
 
 export function memoryHost(snapshot = createCanvasSnapshot()) {
   let current = { snapshot: structuredClone(snapshot), revision: 'v0' }

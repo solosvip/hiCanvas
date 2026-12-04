@@ -149,7 +149,7 @@ for (const overlap of [false, true]) test(`擦除待提交时远端${overlap ? '
   } finally { f.close() }
 })
 
-for (const savedBeforeError of [false, true]) test(`删除请求${savedBeforeError ? '已保存但响应丢失' : '网络失败未保存'}，只重读不重复删除，清除会话预览`, async () => {
+for (const savedBeforeError of [false, true]) test(`删除请求${savedBeforeError ? '已保存但响应丢失，算作删掉（#394）' : '网络失败未保存'}，只重读不重复删除，清除会话预览`, async () => {
   let snapshot = executeCanvasCommands(createCanvasSnapshot(), [geo('a')]).snapshot, revision = 0, calls = 0
   const session = await createEditorSession({ actor: 'eraser-network', transport: {
     read: async () => ({ snapshot, revision: String(revision) }), subscribe: () => () => {},
@@ -163,7 +163,8 @@ for (const savedBeforeError of [false, true]) test(`删除请求${savedBeforeErr
   const pointer = type => interaction.dispatch({ type: `pointer_${type}`, point: { x: 150, y: 130 }, pointerId: 1, button: 0, buttons: type === 'up' ? 0 : 1, time: type === 'up' ? 3 : 2 })
   try {
     interaction.setTool('eraser'); pointer('down')
-    await assert.rejects(pointer('up'), /网络/)
+    if (savedBeforeError) assert.equal((await pointer('up')).unsaved, undefined)
+    else await assert.rejects(pointer('up'), /网络/)
     assert.equal(calls, 1); assert.equal(Boolean(session.store.get('shape:a')), !savedBeforeError)
     assert.equal(session.state.get().isGestureActive, false); assert.equal(session.state.get().isSubmitting, false)
     assert.deepEqual(interaction.state.get().erasingIds, []); assert.equal(interaction.state.get().eraser, null)
