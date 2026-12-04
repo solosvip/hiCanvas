@@ -94,7 +94,8 @@ test('线条走中线，箭头画身和头：身在闭合的头和文字框前�
   const [line, path] = connection('line', { dash: 'solid', points: { a1: { id: 'a1', index: 'a1', x: 0, y: 0 }, a2: { id: 'a2', index: 'a2', x: 160, y: 60 } } })
   assert.deepEqual(getShapeOutline(line, path), [{ points: path.path.points, closed: false, d: path.path.d }])
   const arrow = props => connection('arrow', { start: { x: 0, y: 0 }, end: { x: 300, y: 0 }, bend: 0, dash: 'solid', size: 'l', arrowheadStart: 'none', arrowheadEnd: 'none', ...props })
-  const [bare, bareGeometry] = arrow({}); assert.deepEqual(getShapeOutline(bare, bareGeometry), [{ points: bareGeometry.path.points, closed: false }])
+  const [bare, bareGeometry] = arrow({})
+  assert.deepEqual(getShapeOutline(bare, bareGeometry), [{ points: bareGeometry.path.points, closed: false, d: bareGeometry.path.d }])
   for (const head of ['triangle', 'square', 'dot', 'diamond', 'inverted']) {
     const [shape, geometry] = arrow({ arrowheadEnd: head }), [body, outline, ...more] = getShapeOutline(shape, geometry)
     assert.deepEqual(more, []); assert.equal(outline.closed, true, head); assert.equal(outline.points, geometry.heads[0].points)

@@ -1,6 +1,7 @@
 import { getShapeBounds } from './bounds.js'
 import { getGeoContour } from './geo-contours.js'
 import { getHandDrawnContour } from './hand-drawn.js'
+import { curveBetween } from './curve-pieces.js'
 import { getStrokeGeometry } from './stroke-geometry.js'
 
 // The line a selected or hovered object gets, in its own coordinates. Nothing
@@ -79,7 +80,12 @@ const connection = {
   line: (_shape, geometry) => [curved(geometry.path.points, false, geometry.path.d)],
   arrow(shape, geometry) {
     const label = geometry.label && roundedBox(geometry.label.box, geometry.width), heads = geometry.heads
-    const body = outside(geometry.path.points, [...heads.filter(head => head.closed).map(head => head.points), ...(label ? [label] : [])])
+    const covers = [...heads.filter(head => head.closed).map(head => head.points), ...(label ? [label] : [])]
+    // Nothing in the way: the body is drawn as its curves (#377), as legacy draws it.
+    // Stopping short of a head or the label, a curved body keeps to its own curves.
+    const { path } = geometry
+    const exact = piece => path.pieces ? curved(piece.points, false, curveBetween(path.pieces, piece.points[0], piece.points.at(-1))) : piece
+    const body = covers.length ? outside(path.points, covers).map(exact) : [curved(path.points, false, path.d)]
     return [...body, ...heads.map(head => ({ points: head.points, closed: head.closed })), ...(label ? [closed(label)] : [])]
   },
 }
