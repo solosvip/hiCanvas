@@ -6,8 +6,23 @@ import { boundElbowPath } from './connection-elbow.js'
 import { arrowHead } from './connection-heads.js'
 import { connectionLabel } from './connection-label.js'
 import { connectionWidth, CONNECTION_METRICS as m } from './connection-metrics.js'
+import { edges } from './dash-pieces.js'
 
 const corners = b => [{ x: b.x, y: b.y }, { x: b.x + b.w, y: b.y }, { x: b.x + b.w, y: b.y + b.h }, { x: b.x, y: b.y + b.h }]
+// 2026-12-04, isolated legacy (#379): a line is dashed segment by segment and an elbow leg by
+// leg, a leg running on straight through a turn of none; a straight or bent arrow is dashed whole.
+function dashRuns(shape, path) {
+  if (shape.type === 'line') return (path.pieces || edges(path.points)).map(segment => [segment])
+  if (shape.props.kind !== 'elbow') return [path.pieces || edges(path.points)]
+  const legs = []
+  for (const [a, b] of edges(path.points)) {
+    const leg = legs.at(-1), way = sub(b, a), before = leg && sub(leg[1], leg[0])
+    if (!way.x && !way.y) continue
+    if (before && Math.abs(before.x * way.y - before.y * way.x) < 1e-9 && before.x * way.x + before.y * way.y > 0) leg[1] = b
+    else legs.push([a, b])
+  }
+  return legs.map(leg => [leg])
+}
 const inBox = (p, b, tolerance = 0) => p.x >= b.x - tolerance && p.x <= b.x + b.w + tolerance && p.y >= b.y - tolerance && p.y <= b.y + b.h + tolerance
 
 // Pure drawing geometry in the connection's LOCAL coordinates. Context is a
@@ -58,7 +73,7 @@ export function connectionGeometry(shape, context, shapes) {
     label = connectionLabel(props, path)
   }
   const bounds = pointBounds([...path.points, ...heads.flatMap(h => h.points), ...(label ? corners(label.bounds) : [])])
-  return { type: shape.type, path, width, contacts, terminals, heads, label, bounds, anchorLine,
+  return { type: shape.type, path, width, contacts, terminals, heads, label, bounds, anchorLine, dashRuns: dashRuns(shape, path),
     contour: { outline: [...path.points, ...heads.flatMap(h => h.points), ...(label ? corners(label.bounds) : [])], decorations: [], ellipse: null },
     hit(point, tolerance = 0) {
       return Boolean(label && inBox(point, label.bounds, tolerance)) || this.measure(point).distance <= Math.max(width / 2, tolerance)
