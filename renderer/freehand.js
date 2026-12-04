@@ -86,9 +86,12 @@ export function mouseRadii(points, size) {
   })
 }
 
-// Pen ink: the reported pressure, eased toward over distance, through `width(p)`.
+// Pen ink: the reported pressure, eased toward over distance, through `width(p)`. The
+// start leans on the first stretch (points within 5·size along the ink): each of them in
+// turn pulls it a quarter of the way to its own pressure (#390, 2026-12-04 legacy
+// readings: one point at a time pressed harder, its weight in the start was 0.25·0.75ⁿ).
 export function penRadii(points, size, width) {
-  let pressure = points[0].pressure
+  let pressure = points.filter(p => p.runningLength < 5 * size).reduce((acc, p) => acc + (p.pressure - acc) / 4, points[0].pressure)
   return points.map(p => {
     pressure += (p.pressure - pressure) * 0.275 * Math.min(1, p.distance / size)
     return size * width(pressure)
@@ -145,7 +148,7 @@ const rotate = ([x, y], [cx, cy], angle) => {
 }
 
 // The two edges of one piece. `endGap`: points this close to the end (along the ink)
-// are left out (0.4·size for a whole stroke's last piece). At a point whose next step
+// are left out (0.4 of the ink width for a whole stroke's last piece). At a point whose next step
 // turns more than 90° away: below cosine −0.62 a half circle around its input (14
 // points, the right edge the same points backwards); otherwise the two edges sit on the
 // incoming direction, ahead and behind. Elsewhere each edge point is the width along
