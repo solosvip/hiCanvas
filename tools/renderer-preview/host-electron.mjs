@@ -167,22 +167,66 @@ app.whenReady().then(async () => {
     press(at([251, 440]), [], ['shift'])
     report.oldEditor.selection = await until(() => beside('selection', clicked), value => value?.selectedShapes.length === 2, '旧编辑器存下两个选中')
     report.newEditor.selection = selection
-    // The same in the old editor, to set the new one beside: the two selected rectangles moved
-    // 50 to the right while its board saves get no answer.
+    // The same in the old editor, to set the new one beside: the third rectangle (clear of its
+    // toolbars and of the clipboard's below), picked on its own and then moved 50 to the right
+    // (it moves only once picked) while its board saves get no answer.
+    const [cx, cy] = at([300, 440])
+    press([cx, cy])
+    await until(() => beside('selection', clicked), value => selected(value) === 'shape:c', '旧编辑器只选中第三个矩形')
     refusals.length = 0
     const oldLogged = logged = []
     blocked = ['PUT /api/canvas']
-    const [bx, by] = at([421, 160])
-    press([bx, by], [[bx + 20, by], [bx + 50, by]])
+    press([cx, cy], [[cx + 20, cy], [cx + 50, cy]])
     await until(notices, list => list.length > 0, '旧编辑器出现尚未保存的提示')
     const oldTries = await until(() => refused('PUT /api/canvas'), times => times.length >= 3, '旧编辑器自动再存两次')
     report.timing.oldRetries = gaps(oldTries)
     report.oldEditor.unsaved = { notices: await notices(), leave: await leave() }
     blocked = []
-    report.oldEditor.unsaved.saved = await until(() => saved('shape:b'), at => at[0] === 450, '旧编辑器服务答复后自动存上')
+    report.oldEditor.unsaved.saved = await until(() => saved('shape:c'), at => at[0] === 300, '旧编辑器服务答复后自动存上')
     report.oldEditor.unsaved.after = await until(notices, list => list.length === 0, '旧编辑器提示消失')
     logged = report.errors
     report.oldEditor.unsaved.logged = [...new Set(oldLogged)]
+    // Copy, paste and cut through the clipboard (#404), without touching the system's: the
+    // page's clipboard is swapped for one in memory, and copy, cut and paste events carrying
+    // their own data are sent to the focused canvas. (The Edit menu's commands, which send these
+    // events from the system clipboard, and what that clipboard does to the formats, are checked
+    // by hand.)
+    await open('new')
+    await until(() => count('.hicanvas-new-editor [data-shape-id]'), n => n === 3, '新编辑器再画出三个形状')
+    await run(`(() => {
+      window.__copied = null
+      const write = async items => {
+        const out = {}
+        for (const item of items) for (const type of item.types) out[type] = await (await item.getType(type)).text()
+        window.__copied = out
+      }
+      const writeText = async text => { window.__copied = { 'text/plain': text } }
+      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { write, writeText } })
+    })()`)
+    const picked = Date.now()
+    press(at([401, 160]))
+    await until(() => beside('selection', picked), value => selected(value) === 'shape:b', '新编辑器选中第二个矩形')
+    writes.splice(0)
+    // Whether the page took the event (it then prevents the browser's own copy or paste).
+    const send = (type, formats) => run(`(() => {
+      const data = new DataTransfer()
+      for (const [type, text] of Object.entries(${formats} || {})) data.setData(type, text)
+      return !document.activeElement.dispatchEvent(new ClipboardEvent('${type}', { bubbles: true, cancelable: true, clipboardData: data }))
+    })()`)
+    report.clipboard = { copyTaken: await send('copy', 'null') }
+    report.clipboard.copied = Object.keys(await until(() => run('window.__copied'), Boolean, '复制写进剪贴板')).sort()
+    report.clipboard.pasteTaken = await send('paste', 'window.__copied')
+    const onBoard = async () => Object.values((await api('/api/canvas')).snapshot.store).filter(record => record.typeName === 'shape')
+    report.clipboard.shapes = (await until(onBoard, list => list.length === 4, '粘贴存进本机服务')).length
+    report.clipboard.writes = toBoard(writes.splice(0))
+    // Cutting the pasted copy takes it away again; plain text from another app becomes a text.
+    report.clipboard.cutTaken = await send('cut', 'null')
+    report.clipboard.afterCut = (await until(onBoard, list => list.length === 3, '剪切存进本机服务')).length
+    report.clipboard.cutWrites = toBoard(writes.splice(0))
+    report.clipboard.textTaken = await send('paste', JSON.stringify({ 'text/plain': '别处的文字' }))
+    const pasted = await until(onBoard, list => list.length === 4, '贴进别处的文字')
+    report.clipboard.text = pasted.filter(shape => JSON.stringify(shape.props.richText ?? '').includes('别处的文字')).map(shape => shape.type)
+    report.clipboard.textWrites = toBoard(writes.splice(0))
   } catch (error) { report.error = String(error?.stack || error) }
   writeFileSync(join(manifest.output, 'report.json'), JSON.stringify(report, null, 2))
   app.exit(report.error ? 1 : 0)

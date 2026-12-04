@@ -4,7 +4,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createEditorSession, createCanvasInteraction, createExternalClipboardContent } from '../engine/index.js'
 import { memoryHost, snapshotOf } from './fixtures/editor-session-fixture.mjs'
-import { createPreviewClipboard } from '../tools/renderer-preview/clipboard.js'
+import { createWindowClipboard } from '../src/new-editor/clipboard.js'
 
 async function editor(t, read) {
   const host = memoryHost()
@@ -73,7 +73,7 @@ test('外部内容读取期间Esc、选择、焦点、目标画布变化和释�
 test('宿主事件普通文本使用既有监听和输入门禁，表单组字不读，接管后只提交一次', async t => {
   const doc = new EventTarget()
   doc.defaultView = { navigator: Object.defineProperty({}, 'clipboard', { get() { throw new Error('system clipboard forbidden') } }) }
-  const adapter = createPreviewClipboard({ host: { ownerDocument: doc }, transport: {}, sandbox: true })
+  const adapter = createWindowClipboard({ host: { ownerDocument: doc }, transport: {}, sandbox: true })
   const { session, host, ui } = await editor(t, adapter.port.read)
   const detach = adapter.attach(ui); t.after(detach)
   const event = () => {

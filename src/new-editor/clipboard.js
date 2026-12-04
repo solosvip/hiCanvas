@@ -1,9 +1,12 @@
 import { createClipboardContent, MAX_CLIPBOARD_BYTES } from '../../engine/index.js'
 import { parseExternalClipboard } from './clipboard-external.js'
 
-// Fixtures explicitly choose private memory. Production clipboard bytes never
-// enter diagnostics; the editing layer receives only ordinary format strings.
-export function createPreviewClipboard({ host, transport, sandbox = false, onError = () => {} }) {
+// The window's clipboard for the editing layer (#404): the new editor in the product app and
+// the preview page both use it. `port` reads and writes the clipboard; `attach` turns the
+// document's copy, cut and paste events into the interaction's actions. Fixtures explicitly
+// choose private memory (`sandbox`). Production clipboard bytes never enter diagnostics; the
+// editing layer receives only ordinary format strings.
+export function createWindowClipboard({ host, transport, sandbox = false, onError = () => {} }) {
   const doc = host.ownerDocument, view = doc.defaultView
   let formats = {}, active = null, reads = 0, writes = 0
   const readTransfer = transfer => Object.fromEntries(['text/plain', 'text/html'].filter(type => transfer.types.includes(type)).map(type => [type, transfer.getData(type)]))

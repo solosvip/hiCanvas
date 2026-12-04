@@ -2,10 +2,10 @@ import './test-sandbox.mjs'
 import './renderer-test-fonts.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { parseExternalClipboard } from './renderer-preview/clipboard-external.js'
+import { parseExternalClipboard } from '../src/new-editor/clipboard-external.js'
 import { createExternalClipboardContent, createClipboardContent, encodeClipboardContent, executeCanvasCommands, planClipboardPaste } from '../engine/index.js'
 import { createCanvasSnapshot } from '../model/index.js'
-import { parseClipboardUrl } from './renderer-preview/clipboard-url.js'
+import { parseClipboardUrl } from '../src/new-editor/clipboard-url.js'
 
 test('单独网址走外部内容旧端口，保留内部格式优先，混合文字仍为文字', () => {
   const result = parseExternalClipboard({ 'text/plain': 'https://youtu.be/demo?t=73' })

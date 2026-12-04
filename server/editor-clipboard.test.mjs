@@ -3,7 +3,7 @@ import '../tools/renderer-test-fonts.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createEditorSession, createCanvasInteraction, createClipboardContent, encodeClipboardContent } from '../engine/index.js'
-import { createPreviewClipboard } from '../tools/renderer-preview/clipboard.js'
+import { createWindowClipboard } from '../src/new-editor/clipboard.js'
 import { creationFixture } from '../tools/creation-test-fixture.mjs'
 import { memoryHost, shape, snapshotOf } from './fixtures/editor-session-fixture.mjs'
 
@@ -209,7 +209,7 @@ test('读取失败和外部纯文本不改画板；光标偏好是会话状态�
 test('宿主内存端口与合成ClipboardEvent走同一动作，组字和表单事件既不截获也不读取', async t => {
   const doc = new EventTarget()
   doc.defaultView = { navigator: Object.defineProperty({}, 'clipboard', { get() { throw new Error('must not read system clipboard') } }) }
-  const adapter = createPreviewClipboard({ host: { ownerDocument: doc }, transport: {}, sandbox: true })
+  const adapter = createWindowClipboard({ host: { ownerDocument: doc }, transport: {}, sandbox: true })
   const { interaction: ui } = await editor(t, adapter.port)
   const stop = adapter.attach(ui); t.after(stop)
   const event = type => {
