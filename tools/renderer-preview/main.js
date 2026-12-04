@@ -156,9 +156,9 @@ try {
   let hostError = null, wasSubmitting = false, wasClipboardBusy = false, lastEmbedId = null
   const showError = error => { hostError = error; status.textContent = `操作失败：${error.message}` }
   // Fixtures keep the clipboard in memory: the system's is never touched.
-  const privateClipboard = metadata.clipboardFixture === true || metadata.slidesFixture === true
+  const sandbox = metadata.clipboardFixture === true || metadata.slidesFixture === true
     || params.get('resourceConflicts') === '1' && metadata.imageImportFixture === true
-  clipboardAdapter = createWindowClipboard({ host, transport, sandbox: privateClipboard, onError: showError })
+  clipboardAdapter = createWindowClipboard({ host, transport, sandbox, onError: showError })
   disposers.push(installResourceConflictsProbe({ params, metadata, transport, clipboardAdapter }))
   session = await createEditorSession({ transport, actor })
   disposers.push(() => session.dispose())
