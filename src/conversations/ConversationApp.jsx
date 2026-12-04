@@ -1,7 +1,15 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import App from '../editor/App.jsx'
+import { wantsNewEditor } from '../new-editor/switch.js'
 import { initializeConversation } from './client.js'
 import { BoardHome } from './BoardHome.jsx'
+
+// The new editor only in development builds (#395); production builds drop it entirely.
+// Asked before the board's address replaces the page's, which drops `?editor=`.
+const NewEditor = import.meta.env.DEV ? lazy(() => import('../new-editor/NewEditor.jsx')) : null
+const local = () => { try { return window.localStorage } catch { return null } }
+const useNewEditor = import.meta.env.DEV && wantsNewEditor({ search: window.location.search, storage: local() })
+const opening = <main className="cowart-status" role="status">正在打开画板…</main>
 
 export function ConversationApp() {
   const [ready, setReady] = useState(false)
@@ -24,7 +32,7 @@ export function ConversationApp() {
     return () => { active = false; window.removeEventListener('hicanvas:board-deleted', deleted) }
   }, [])
   if (error) return <main className="cowart-status" role="alert">{error}<button onClick={() => location.reload()} type="button">重试</button></main>
-  if (!ready) return <main className="cowart-status" role="status">正在打开画板…</main>
+  if (!ready) return opening
   if (empty) return <BoardHome message={message} />
-  return <App />
+  return useNewEditor ? <Suspense fallback={opening}><NewEditor /></Suspense> : <App />
 }
