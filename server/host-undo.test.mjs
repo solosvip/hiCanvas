@@ -191,8 +191,10 @@ test('旧界面整份快照不生成撤销历史，修改过的记录仍受冲�
   const saved = await f.api('/api/canvas' + f.query, 'PUT', { expectedRevision: before.revision, snapshot })
   assert.equal(saved.status, 200)
   const noHistory = await f.move('undo', 'legacy-ui')
-  assert.equal(noHistory.status, 409)
+  // Nothing to undo and a changed record both answer 409; the code tells them apart (#415).
+  assert.deepEqual([noHistory.status, noHistory.body.code], [409, 'history-empty'])
   assert.match(noHistory.body.error, /没有可撤销/)
-  assert.equal((await f.move('undo', 'ui:A')).status, 409)
+  const changed = await f.move('undo', 'ui:A')
+  assert.deepEqual([changed.status, changed.body.code], [409, 'conflict'])
   assert.deepEqual((await f.read()).snapshot, snapshot)
 })

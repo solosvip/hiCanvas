@@ -131,7 +131,8 @@ export function createCanvasMiddleware({ root, workspace = root ? createConversa
       }
       throw httpError('接口或方法不存在。', 405)
     } catch (error) {
-      const status = error instanceof CanvasEditError ? (error.code === 'conflict' ? 409 : 400) : error.status
+      // Nothing left to undo is a state of the board too; its code tells it from a conflict (#415).
+      const status = error instanceof CanvasEditError ? (['conflict', 'history-empty'].includes(error.code) ? 409 : 400) : error.status
       sendJson(res, status || 500, { error: status ? error.message : '本机资料无法完整读取或保存；已保留原文件，请检查资料目录。', storage: error.storage, revision: error.revision, ...(error instanceof CanvasEditError && { code: error.code }) })
     }
   }

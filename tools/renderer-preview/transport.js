@@ -1,6 +1,6 @@
 import { executeCanvasCommands, assertRecordBasis, getRecordDependencies, recordCanvasTransaction, undoCanvasTransaction, redoCanvasTransaction } from '../../engine/index.js'
 
-const editorReasonCodes = new Set(['slides-layout-locked'])
+const editorReasonCodes = new Set(['slides-layout-locked', 'history-empty'])
 
 // Used only by the original fixture/gallery preview. Persistent editing uses
 // the same interaction/runtime through the isolated HTTP host below.

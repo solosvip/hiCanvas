@@ -329,7 +329,8 @@ export async function createEditorSession({ transport, actor }) {
         status({ lastError: null })
         return structuredClone(reply)
       } catch (error) {
-        if (!closed) {
+        // Nothing left to undo or redo changed nothing, and is no error to show (#415).
+        if (!closed && error.code !== 'history-empty') {
           // 回复可能丢在保存之后，版本冲突也须先刷新；均不自动重试，避免多撤一次。
           try { await refreshNow() } catch { /* 保留最后确认内容，报告原错误。 */ }
           if (!closed) status({ lastError: errorData(error) })

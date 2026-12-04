@@ -148,13 +148,14 @@ function moveHistory(snapshot, history, actor, direction) {
     const next = copyHistory(history)
     const entry = next.actors.find(item => item.actor === actor)
     const transaction = entry?.[direction].at(-1)
-    if (!transaction) invalid(`该操作者没有可${label}的事务。`)
+    // Nothing left is not a conflict: a window shows nothing for it, as the old app does (#415).
+    if (!transaction) throw new CanvasEditError(`该操作者没有可${label}的事务。`, 'history-empty')
     const result = invert(snapshot, transaction)
     entry[direction].pop()
     entry[direction === 'undo' ? 'redo' : 'undo'].push(copyJson(result.changes))
     return { snapshot: result.snapshot, changes: result.changes, history: next }
   } catch (cause) {
-    throw new CanvasEditError(`无法${label}：${cause.message}`, 'conflict', { cause })
+    throw new CanvasEditError(`无法${label}：${cause.message}`, cause.code === 'history-empty' ? cause.code : 'conflict', { cause })
   }
 }
 
