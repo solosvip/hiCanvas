@@ -25,9 +25,9 @@ const pathLength = (points, closed) => points.reduce((sum, point, i) => {
   return !closed && i === points.length - 1 ? sum : sum + Math.hypot(next.x - point.x, next.y - point.y)
 }, 0)
 
-function DashedStroke({ points, closed, props, stroke }) {
+function DashedStroke({ points, d, closed, props, stroke }) {
   const layout = dashLayout(props, pathLength(points, closed), closed)
-  return h('path', { 'data-geo-stroke': '', d: pathOf(points, closed), fill: 'none', ...stroke,
+  return h('path', { 'data-geo-stroke': '', d: d || pathOf(points, closed), fill: 'none', ...stroke,
     strokeDasharray: layout.array.join(' '), strokeDashoffset: layout.offset })
 }
 
@@ -44,9 +44,11 @@ export function Geometry({ shape, theme }) {
   const clipMargin = Math.max(stroke.strokeWidth * 4, ...(hand?.outline.map(point => point.width * 2) || []))
   return h('svg', { width: bounds.w, height: bounds.h, overflow: 'visible', style: { clipPath: `inset(-${clipMargin}px)` } },
     patterned ? h(Pattern, { id, props, paint }) : null,
-    h('path', { 'data-geo-outline': '', d: hand?.fillPath || pathOf(contour.outline, true), fill, ...stroke, stroke: hand || dashed ? 'none' : stroke.stroke }),
+    h('path', { 'data-geo-outline': '', d: hand?.fillPath || contour.path, fill, ...stroke, stroke: hand || dashed ? 'none' : stroke.stroke }),
     hand ? h('path', { 'data-geo-hand-ink': '', d: hand.strokePath, fill: paint.stroke, fillRule: 'nonzero' }) : null,
-    dashed ? edges.map((points, i) => h(DashedStroke, { key: `edge-${i}`, points, closed: !!contour.continuous, props, stroke })) : null,
+    dashed ? edges.map((points, i) => h(DashedStroke, {
+      key: `edge-${i}`, points, d: contour.continuous && contour.path, closed: !!contour.continuous, props, stroke
+    })) : null,
     hand ? hand.decorationPaths.map((d, i) => h('path', { key: i, 'data-geo-decoration': '', d, fill: paint.stroke, fillRule: 'nonzero' })) : contour.decorations.map((line, i) => dashed
       ? h(DashedStroke, { key: i, points: line, closed: false, props, stroke })
       : h('path', { key: i, 'data-geo-decoration': '', d: pathOf(line), fill: 'none', ...stroke })))

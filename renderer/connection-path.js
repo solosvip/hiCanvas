@@ -36,11 +36,13 @@ export function polyline(points, d = pathOf(points)) {
   }
 }
 
-// Adaptive subdivision bounds the curve/chord deviation to .025 canvas units.
-function flattenCubic(a, b, c, d, output, depth = 0) {
-  if (depth >= 16 || Math.max(segmentDistance(b, a, d), segmentDistance(c, a, d)) <= .025) { output.push(d); return }
+// Adaptive subdivision bounds the curve/chord deviation to `tolerance` canvas units: .025 for
+// lines; shape outlines pass their own. Pushes every chord end after `a`, through `d`.
+export function flattenCubic(a, b, c, d, output, tolerance = .025, depth = 0) {
+  if (depth >= 16 || Math.max(segmentDistance(b, a, d), segmentDistance(c, a, d)) <= tolerance) { output.push(d); return }
   const ab = lerp(a, b, .5), bc = lerp(b, c, .5), cd = lerp(c, d, .5), abc = lerp(ab, bc, .5), bcd = lerp(bc, cd, .5), center = lerp(abc, bcd, .5)
-  flattenCubic(a, ab, abc, center, output, depth + 1); flattenCubic(center, bcd, cd, d, output, depth + 1)
+  flattenCubic(a, ab, abc, center, output, tolerance, depth + 1)
+  flattenCubic(center, bcd, cd, d, output, tolerance, depth + 1)
 }
 
 export function linePath(props) {

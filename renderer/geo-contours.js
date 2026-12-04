@@ -1,11 +1,12 @@
 import { CURVE_METRICS } from './geo-metrics.js'
+import { flattenCubic } from './connection-path.js'
 
 const point = (x, y) => ({ x, y })
 const polygon = coordinates => coordinates.map(([x, y]) => point(x, y))
 const rectangle = () => polygon([[0, 0], [1, 0], [1, 1], [0, 1]])
-const regular = (sides, star = false) => Array.from({ length: sides }, (_, i) => {
-  const angle = i * Math.PI * 2 / sides - Math.PI / 2, radius = star && i % 2 ? 0.42 : 1
-  return point(Math.cos(angle) * radius, Math.sin(angle) * radius)
+const regular = sides => Array.from({ length: sides }, (_, i) => {
+  const angle = i * Math.PI * 2 / sides - Math.PI / 2
+  return point(Math.cos(angle), Math.sin(angle))
 })
 
 function fit(points, w, h) {
@@ -14,35 +15,112 @@ function fit(points, w, h) {
   return points.map(p => point((p.x - minX) / dx * w, (p.y - minY) / dy * h))
 }
 
+// From here on the shapes follow the legacy editor (#278), read on 2026-12-03 from its running
+// copy (isolated, offscreen, synthetic board, no source consulted): the public geometry and the
+// drawn SVG path of each kind at eight sizes from 50 × 50 to 400 × 400. Each starts where the
+// legacy drawing starts and runs the same way, so dashes and hand-drawn ink fall alike.
+
+// The slant of the parallelograms and the trapezoid, and an arrow's head, take 0.38 of the
+// shorter side; an arrow's shaft is inset 0.16 of the side across it, at either edge.
+const SLANT = 0.38, SHAFT = 0.16
+const slant = (w, h) => SLANT * Math.min(w, h)
+const rhombus = (w, h, o = slant(w, h)) => polygon([[o, 0], [w, 0], [w - o, h], [0, h]])
+const rhombusLeft = (w, h, o = slant(w, h)) => polygon([[0, 0], [w - o, 0], [w, h], [o, h]])
+const trapezoid = (w, h, o = slant(w, h)) => polygon([[o, 0], [w - o, 0], [w, h], [0, h]])
+const arrows = {
+  right: (w, h, o, a, b) => [[0, a], [w - o, a], [w - o, 0], [w, h / 2], [w - o, h], [w - o, b], [0, b]],
+  left: (w, h, o, a, b) => [[o, 0], [o, a], [w, a], [w, b], [o, b], [o, h], [0, h / 2]],
+  up: (w, h, o, a, b) => [[w / 2, 0], [w, o], [b, o], [b, h], [a, h], [a, o], [0, o]],
+  down: (w, h, o, a, b) => [[a, 0], [b, 0], [b, h - o], [w, h - o], [w / 2, h], [0, h - o], [a, h - o]],
+}
+const arrow = way => (w, h) => {
+  const across = way === 'up' || way === 'down' ? w : h
+  return polygon(arrows[way](w, h, slant(w, h), SHAFT * across, (1 - SHAFT) * across))
+}
+
+// The star: regular, five points, the inner ones at half the outer radius, on an ellipse of
+// radii 0.5244717 w and 0.5477457 h centred at (w / 2, 0.5477457 h), so the top point touches
+// the top edge and the star does not fill its box. Fitted to the drawn path at 400 × 400;
+// every other size lies within 0.0001 of it.
+const STAR = Object.freeze({ rx: 0.5244717, ry: 0.5477457, inner: 0.5 })
+function star(w, h) {
+  const rx = STAR.rx * w, ry = STAR.ry * h
+  return Array.from({ length: 10 }, (_, i) => {
+    const angle = i * Math.PI / 5 - Math.PI / 2, reach = i % 2 ? STAR.inner : 1
+    return point(w / 2 + rx * reach * Math.cos(angle), ry + ry * reach * Math.sin(angle))
+  })
+}
+
+// Curved kinds are cubic pieces, as the legacy editor draws them.
+const KAPPA = 4 * (Math.SQRT2 - 1) / 3 // A quarter turn as one cubic: 27.6142 of a radius of 50.
+
+// A closed run from `start`; each piece is [end] for a straight side or [control, control, end].
+// It is drawn as the exact curves (`path`); `points` follow them to within the tolerance, for
+// hits, snaps and bindings.
+// As in the legacy drawing, Z closes a straight last side and a curve simply ends at the start.
+function run(w, h, start, pieces) {
+  const limit = Math.max(CURVE_METRICS.minimumTolerance, Math.max(w, h) * CURVE_METRICS.relativeTolerance)
+  const points = [], words = [`M${start[0]},${start[1]}`]
+  let from = point(...start), closing = ''
+  for (const piece of pieces) {
+    const at = piece.map(([x, y]) => point(x, y)), end = at[at.length - 1]
+    if (at.length === 3) {
+      const chords = [from]
+      flattenCubic(from, at[0], at[1], end, chords, limit)
+      points.push(...chords.slice(0, -1))
+      words.push(`C${at.map(p => `${p.x},${p.y}`).join(' ')}`)
+    } else if (end.x !== from.x || end.y !== from.y) {
+      points.push(from)
+      if (end.x !== start[0] || end.y !== start[1]) words.push(`L${end.x},${end.y}`)
+      else closing = ' Z'
+    }
+    from = end
+  }
+  return { points, path: words.join(' ') + closing }
+}
+
+// The ellipse: four quarter turns from the middle of the left side, over the top.
 function ellipse(w, h) {
-  const radius = Math.max(w, h) / 2
-  const tolerance = Math.max(CURVE_METRICS.minimumTolerance, Math.max(w, h) * CURVE_METRICS.relativeTolerance)
-  const segments = Math.max(CURVE_METRICS.minimumArcSegments, Math.ceil(Math.PI / Math.acos(Math.max(-1, 1 - tolerance / radius)) / 4) * 4)
-  return Array.from({ length: segments }, (_, i) => {
-    const angle = i * Math.PI * 2 / segments
-    return point(w / 2 + w / 2 * Math.cos(angle), h / 2 + h / 2 * Math.sin(angle))
-  })
+  const rx = w / 2, ry = h / 2, kx = KAPPA * rx, ky = KAPPA * ry
+  return run(w, h, [0, ry], [
+    [[0, ry - ky], [rx - kx, 0], [rx, 0]], [[rx + kx, 0], [w, ry - ky], [w, ry]],
+    [[w, ry + ky], [rx + kx, h], [rx, h]], [[rx - kx, h], [0, ry + ky], [0, ry]],
+  ])
 }
 
+// The stadium: half circles across the shorter side joined by straight sides. A wide or square
+// one starts at the foot of its left cap, a tall one at the left end of its top cap.
 function oval(w, h) {
-  if (h > w) return oval(h, w).map(p => point(p.y, p.x))
-  const radius = h / 2, halfSegments = ellipse(h, h).length / 2
-  const cap = (cx, start) => Array.from({ length: halfSegments + 1 }, (_, i) => {
-    const angle = start + i * Math.PI / halfSegments
-    return point(cx + radius * Math.cos(angle), radius + radius * Math.sin(angle))
-  })
-  return [...cap(w - radius, -Math.PI / 2), ...cap(radius, Math.PI / 2)]
+  const r = Math.min(w, h) / 2, k = KAPPA * r
+  if (w >= h) return run(w, h, [r, h], [
+    [[r - k, h], [0, r + k], [0, r]], [[0, r - k], [r - k, 0], [r, 0]], [[w - r, 0]],
+    [[w - r + k, 0], [w, r - k], [w, r]], [[w, r + k], [w - r + k, h], [w - r, h]], [[r, h]],
+  ])
+  return run(w, h, [0, r], [
+    [[0, r - k], [r - k, 0], [r, 0]], [[r + k, 0], [w, r - k], [w, r]], [[w, h - r]],
+    [[w, h - r + k], [r + k, h], [r, h]], [[r - k, h], [0, h - r + k], [0, h - r]], [[0, r]],
+  ])
 }
 
-function heart() {
-  return Array.from({ length: CURVE_METRICS.silhouetteSamples }, (_, i) => {
-    const t = i * Math.PI * 2 / CURVE_METRICS.silhouetteSamples
-    return point(16 * Math.sin(t) ** 3, -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)))
-  })
+// The heart: from the bottom point up the left side, into the dip, over the right lobe and back,
+// in fractions of the box.
+const HEART = [
+  [[0.375, 0.75], [0, 0.625], [0, 0.3]], [[0, -0.08], [0.4625, -0.08], [0.5, 0.225]],
+  [[0.5375, -0.08], [1, -0.08], [1, 0.3]], [[1, 0.625], [0.625, 0.75], [0.5, 1]],
+]
+const heart = (w, h) => run(w, h, [w / 2, h], HEART.map(piece => piece.map(([x, y]) => [x * w, y * h])))
+
+// The cross runs corner to corner; the tick sits in the square on the shorter side, centred.
+const TICK = [[0.295, 0.5164], [0.459, 0.7624], [0.7624, 0.2704]]
+const cross = (w, h) => [[point(0, 0), point(w, h)], [point(w, 0), point(0, h)]]
+function tick(w, h) {
+  const side = Math.min(w, h), x = (w - side) / 2, y = (h - side) / 2
+  return [TICK.map(([u, v]) => point(x + u * side, y + v * side))]
 }
 
-// An independent cloud silhouette: radial envelope of overlapping ellipses.
-// Every sample is shared verbatim by drawing and point queries.
+// The cloud differs from the legacy one on purpose: there its bumps are random, seeded by the
+// shape's id, and how is not readable from outside. This is an independent silhouette, the
+// radial envelope of overlapping ellipses; drawing and point queries share every sample.
 const cloudLobes = [[0.5, 0.5, 0.3, 0.24], [0.23, 0.5, 0.22, 0.28], [0.4, 0.3, 0.28, 0.28], [0.63, 0.3, 0.25, 0.25], [0.8, 0.48, 0.21, 0.24], [0.65, 0.7, 0.28, 0.25], [0.35, 0.7, 0.28, 0.25]]
 function cloud() {
   return Array.from({ length: CURVE_METRICS.silhouetteSamples }, (_, i) => {
@@ -57,7 +135,6 @@ function cloud() {
   })
 }
 
-const arrow = polygon([[0, 0.3], [0.6, 0.3], [0.6, 0], [1, 0.5], [0.6, 1], [0.6, 0.7], [0, 0.7]])
 const normalized = factory => (w, h) => fit(factory(), w, h)
 // Adding a geometric kind is one registration; callers never switch on kind.
 const contours = Object.freeze({
@@ -68,19 +145,19 @@ const contours = Object.freeze({
   pentagon: { outline: normalized(() => regular(5)) },
   hexagon: { outline: normalized(() => regular(6)) },
   octagon: { outline: normalized(() => regular(8)) },
-  star: { outline: normalized(() => regular(10, true)) },
-  rhombus: { outline: normalized(() => polygon([[0.25, 0], [1, 0], [0.75, 1], [0, 1]])) },
-  'rhombus-2': { outline: normalized(() => polygon([[0, 0], [0.75, 0], [1, 1], [0.25, 1]])) },
+  star: { outline: star },
+  rhombus: { outline: rhombus },
+  'rhombus-2': { outline: rhombusLeft },
   oval: { outline: oval, continuous: true },
-  trapezoid: { outline: normalized(() => polygon([[0.2, 0], [0.8, 0], [1, 1], [0, 1]])) },
-  'arrow-right': { outline: normalized(() => arrow) },
-  'arrow-left': { outline: normalized(() => arrow.map(p => point(1 - p.x, p.y))) },
-  'arrow-up': { outline: normalized(() => arrow.map(p => point(p.y, 1 - p.x))) },
-  'arrow-down': { outline: normalized(() => arrow.map(p => point(p.y, p.x))) },
-  'x-box': { outline: normalized(rectangle), marks: [[[0.2, 0.2], [0.8, 0.8]], [[0.8, 0.2], [0.2, 0.8]]] },
-  'check-box': { outline: normalized(rectangle), marks: [[[0.22, 0.52], [0.43, 0.72], [0.8, 0.28]]] },
+  trapezoid: { outline: trapezoid },
+  'arrow-right': { outline: arrow('right') },
+  'arrow-left': { outline: arrow('left') },
+  'arrow-up': { outline: arrow('up') },
+  'arrow-down': { outline: arrow('down') },
+  'x-box': { outline: normalized(rectangle), marks: cross },
+  'check-box': { outline: normalized(rectangle), marks: tick },
   cloud: { outline: normalized(cloud), continuous: true },
-  heart: { outline: normalized(heart), continuous: true }
+  heart: { outline: heart, continuous: true }
 })
 const cache = new WeakMap()
 export function getGeoSize(props) {
@@ -96,9 +173,12 @@ export function getGeoContour(props) {
   if (previous?.signature === signature) return previous.value
   const { w, h } = size, registration = contours[props.geo]
   const freezePoints = points => Object.freeze(points.map(p => Object.freeze(p)))
+  const drawn = registration.outline(w, h), outline = drawn.points || drawn
   const value = Object.freeze({
-    outline: freezePoints(registration.outline(w, h)),
-    decorations: Object.freeze((registration.marks || []).map(line => freezePoints(line.map(([x, y]) => point(x * w, y * h))))),
+    outline: freezePoints(outline),
+    // What the shape's line is drawn along: the exact curves where there are curves.
+    path: drawn.path || outline.map((p, i) => `${i ? 'L' : 'M'}${p.x},${p.y}`).join(' ') + ' Z',
+    decorations: Object.freeze((registration.marks?.(w, h) || []).map(freezePoints)),
     continuous: !!registration.continuous,
     ellipse: registration.ellipse ? Object.freeze({ rx: w / 2, ry: h / 2 }) : null
   })

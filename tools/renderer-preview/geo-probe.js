@@ -24,8 +24,7 @@ export async function runGeoProbe() {
     await settled()
     for (const geo of GeoShapeGeoStyle.values) {
       const element = await update({ geo, w: 160, h: 100, growY: 20 })
-      const points = getShapeContour(store.get(id)).outline
-      const expected = points.map((p, i) => `${i ? 'L' : 'M'}${p.x},${p.y}`).join(' ') + ' Z'
+      const expected = getShapeContour(store.get(id)).path
       check(element.querySelector('[data-geo-outline]').getAttribute('d') === expected, `${geo} 渲染与命中轮廓分叉`)
       check(element.querySelector('svg').getAttribute('height') === '120', `${geo} 忽略 growY`)
     }
