@@ -243,7 +243,16 @@ export function createCanvasInteraction({ session, camera, pageId, toolIds = ['s
     // owns busy/conflict checks; never route its rejection through tool.cancel.
     if (matchesCanvasShortcut('history', input)) {
       const selected = [...read().selectedIds]
-      return session[input.shiftKey ? 'redo' : 'undo']().then(result => { const ids = duplicates.followHistory(result.changes, selected); change({ lastError: null, ...(ids && { selectedIds: ids }) }); return result }).catch(error => { report(error); throw error })
+      return session[input.shiftKey ? 'redo' : 'undo']().then(result => {
+        const ids = duplicates.followHistory(result.changes, selected)
+        change({ lastError: null, ...(ids && { selectedIds: ids }) })
+        return result
+      }, error => {
+        // Nothing left to undo or redo: nothing happens, as in the old app (#415).
+        if (error.code === 'history-empty') return null
+        report(error)
+        throw error
+      })
     }
     // A preference owns no gesture and no transaction, so it never waits for one.
     if (themes.handle(input)) return true

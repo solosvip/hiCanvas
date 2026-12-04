@@ -17,8 +17,9 @@ const noAnswer = cause => Object.assign(new Error('本机服务没有回应，�
 // than vanishing on a passing disk error.
 function refusal(status, data, onDeleted) {
   if (status === 410 || data.storage === 'conversation-deleted') onDeleted()
-  const code = status === 409 ? 'conflict' : status >= 500 ? 'unreachable'
-    : typeof data.code === 'string' && data.code ? data.code : 'rejected'
+  // The service's own code first: a 409 may also say there is nothing left to undo (#415).
+  const code = status >= 500 ? 'unreachable' : typeof data.code === 'string' && data.code ? data.code
+    : status === 409 ? 'conflict' : 'rejected'
   return Object.assign(new Error(data.error || `本机服务拒绝了这次请求（${status}）。`), { code, status })
 }
 

@@ -68,7 +68,11 @@ test('切换只改会话：不提交、不进撤销、不动选择、视角和�
     const { theme: next, themePreference: preference, ...after } = f.interaction.state.get()
     assert.deepEqual([theme, themePreference, next, preference], ['light', 'system', 'dark', 'system'])
     assert.deepEqual(after, state); assert.deepEqual(f.current(), before); assert.equal(f.commits.length, 0)
-    await assert.rejects(f.key('z', command), /没有可撤销/); assert.equal(f.interaction.state.get().theme, 'dark'); assert.deepEqual(f.current(), before)
+    // Nothing to undo: nothing happens and no error line (#415).
+    assert.equal(await f.key('z', command), null)
+    assert.equal(f.interaction.state.get().lastError, null)
+    assert.equal(f.interaction.state.get().theme, 'dark')
+    assert.deepEqual(f.current(), before)
   } finally { f.close() }
 })
 

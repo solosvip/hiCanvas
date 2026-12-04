@@ -16,7 +16,8 @@ export { MAX_REPLAYS } from './changes.js'
  * → {revision, changes, results, snapshot?}; subscribe(onChange) → unsubscribe。
  * 可选 undo / redo({expectedRevision,actor}) 与 commit 返回相同格式；调用时才检查支持。
  * 会话应使用随机生成的标识。撤销历史由宿主保管，不在窗口中另存。
- * 广播只需通知有变化，运行时再读服务端；冲突抛 code='conflict'。
+ * 广播只需通知有变化，运行时再读服务端；冲突抛 code='conflict'；撤销重做到头抛 code='history-empty'，
+ * 这时画面本来就是最新的，运行时不读回、不记错误（#415）。
  * store 供渲染层只读挂载。手势走 preview + commitGesture；离散语义命令走 commitCommands。
  * 没保存上的手势（#394，ADR 0018）：通道报告服务端没给答复（错误 code 'unreachable'）时，
  * 手势留在画面上，state.pending = {reason:'unsaved', records, error}，commitGesture 照常完成并带 unsaved；
@@ -329,7 +330,8 @@ export async function createEditorSession({ transport, actor }) {
         status({ lastError: null })
         return structuredClone(reply)
       } catch (error) {
-        if (!closed) {
+        // Nothing left to undo or redo changed nothing, and is no error to show (#415).
+        if (!closed && error.code !== 'history-empty') {
           // 回复可能丢在保存之后，版本冲突也须先刷新；均不自动重试，避免多撤一次。
           try { await refreshNow() } catch { /* 保留最后确认内容，报告原错误。 */ }
           if (!closed) status({ lastError: errorData(error) })

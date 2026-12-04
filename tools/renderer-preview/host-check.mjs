@@ -100,8 +100,8 @@ try {
   const { looks, notices: afterLoad, ...newConflict } = report.conflict
   assert.deepEqual(newConflict, conflict(true, [120, 100], [150, 300], '备份当前修改'))
   // The history went with the load: undo finds nothing (it would otherwise trip on the edit the
-  // conflict touched). Until #415 that shows in the error line.
-  assert.deepEqual(afterLoad, ['操作失败：无法撤销：该操作者没有可撤销的事务。'])
+  // conflict touched), and, as in the old app, says nothing (#415).
+  assert.deepEqual(afterLoad, [])
   const { looks: oldLooks, notices: oldAfterLoad, logged: oldLogged, view: oldView, ...oldRest } = oldConflict
   assert.deepEqual(oldRest, conflict(false, [350, 400], [300, 500], null))
   assert.deepEqual([oldAfterLoad, oldView], [[notice], { x: 0, y: 0, z: 1 }])

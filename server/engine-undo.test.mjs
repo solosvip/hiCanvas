@@ -13,10 +13,12 @@ function edit(snapshot, history, actor, commands) {
   return { ...result, history: engine.recordCanvasTransaction(history, actor, result.changes) }
 }
 
-function expectConflict(snapshot, history, actor, direction = 'undo') {
+// Nothing left to undo or redo is refused as empty, not as a conflict (#415).
+function expectConflict(snapshot, history, actor, direction = 'undo', code = 'conflict') {
   const before = structuredClone({ snapshot, history })
   const operation = direction === 'undo' ? engine.undoCanvasTransaction : engine.redoCanvasTransaction
-  assert.throws(() => operation(snapshot, history, actor), error => error instanceof engine.CanvasEditError && error.code === 'conflict' && error.message.length > 0)
+  const refused = error => error instanceof engine.CanvasEditError && error.code === code && error.message.length > 0
+  assert.throws(() => operation(snapshot, history, actor), refused)
   assert.deepEqual({ snapshot, history }, before, '拒绝时不改画板和历史')
 }
 
@@ -32,8 +34,8 @@ test('单人连续编辑、撤销与重做可往返，历史能经 JSON 保存',
   const redoOnce = engine.redoCanvasTransaction(twice.snapshot, twice.history, 'U')
   const redoTwice = engine.redoCanvasTransaction(redoOnce.snapshot, redoOnce.history, 'U')
   assert.deepEqual(redoTwice.snapshot, final.snapshot)
-  expectConflict(twice.snapshot, twice.history, 'U')
-  expectConflict(redoTwice.snapshot, redoTwice.history, 'U', 'redo')
+  expectConflict(twice.snapshot, twice.history, 'U', 'undo', 'history-empty')
+  expectConflict(redoTwice.snapshot, redoTwice.history, 'U', 'redo', 'history-empty')
 })
 
 test('三名操作者交错编辑，各自撤销只影响自己的记录', () => {
@@ -95,7 +97,7 @@ test('新编辑只清空自己的重做，操作者字符串不作为对象属�
   for (const actor of ['__proto__', 'constructor']) state = edit(state.snapshot, state.history, actor, [shape(actor)])
   for (const actor of ['__proto__', 'constructor']) state = engine.undoCanvasTransaction(state.snapshot, state.history, actor)
   state = edit(state.snapshot, state.history, '__proto__', [shape('replacement')])
-  expectConflict(state.snapshot, state.history, '__proto__', 'redo')
+  expectConflict(state.snapshot, state.history, '__proto__', 'redo', 'history-empty')
   state = engine.redoCanvasTransaction(state.snapshot, state.history, 'constructor')
   assert.ok(state.snapshot.store['shape:constructor'])
   assert.ok(state.snapshot.store['shape:replacement'])
@@ -159,7 +161,7 @@ test('每人历史有独立上限，新空事务不清空重做记录', () => {
   assert.equal(state.history.actors.find(entry => entry.actor === 'other').undo.length, 1)
   const latest = structuredClone(state.snapshot)
   for (let i = 0; i < count; i++) state = engine.undoCanvasTransaction(state.snapshot, state.history, 'U')
-  expectConflict(state.snapshot, state.history, 'U')
+  expectConflict(state.snapshot, state.history, 'U', 'undo', 'history-empty')
   state.history = engine.recordCanvasTransaction(state.history, 'U', { added: {}, updated: {}, removed: {} })
   for (let i = 0; i < count; i++) state = engine.redoCanvasTransaction(state.snapshot, state.history, 'U')
   assert.deepEqual(state.snapshot, latest)

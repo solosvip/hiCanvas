@@ -38,7 +38,10 @@ const quiet = { EventSource: class { addEventListener() {} removeEventListener()
 
 test('新编辑器经产品通道在真的本机服务上保存、撤销、重做，别人的改动刷新后进来', async t => {
   const host = await service(t)
-  const session = await createEditorSession({ transport: createCanvasChannel({ url: host.url, ...quiet }), actor: 'ui:channel-test' })
+  const channel = createCanvasChannel({ url: host.url, ...quiet }), read = channel.read
+  let reads = 0
+  channel.read = () => { reads++; return read() }
+  const session = await createEditorSession({ transport: channel, actor: 'ui:channel-test' })
   t.after(() => session.dispose())
   await session.commitCommands([shape('a')], { expectedRevision: session.state.get().revision })
   assert.ok((await host.saved())['shape:a'])
@@ -46,6 +49,12 @@ test('新编辑器经产品通道在真的本机服务上保存、撤销、重�
   assert.equal((await host.saved())['shape:a'], undefined)
   await session.redo()
   assert.ok((await host.saved())['shape:a'])
+  // Nothing left to redo: refused as empty, with no error for the window to show and no read
+  // back (the window is already on the latest board, #415).
+  const readsBefore = reads
+  await assert.rejects(session.redo(), error => error.code === 'history-empty')
+  assert.equal(session.state.get().lastError, null)
+  assert.equal(reads, readsBefore)
   const { revision } = await host.api(`/api/canvas?conversation=${host.id}`)
   await host.api(`/api/canvas/operations?conversation=${host.id}`, 'POST', { expectedRevision: revision, operations: [shape('other')] })
   await session.refresh()
@@ -107,13 +116,15 @@ function scripted(replies) {
   return { calls, fetch }
 }
 
-test('失败按约定标出原因：连不上、超时、服务端出错算没答复，409 冲突，其余按服务端原因或被拒', async () => {
+test('失败按约定标出原因：连不上、超时、服务端出错算没答复，409 冲突或没东西可撤销，其余按服务端原因或被拒', async () => {
   const cases = [
     [() => { throw new TypeError('fetch failed') }, 'unreachable'],
     ['hang', 'unreachable'],
     [{ status: 500, body: { error: '本机资料无法完整读取或保存' } }, 'unreachable'],
     [{ status: 502, body: '<html>bad gateway</html>' }, 'unreachable'],
     [{ status: 409, body: { error: '版本已改变' } }, 'conflict'],
+    [{ status: 409, body: { error: '无法撤销：记录已被修改', code: 'conflict' } }, 'conflict'],
+    [{ status: 409, body: { error: '无法撤销：该操作者没有可撤销的事务。', code: 'history-empty' } }, 'history-empty'],
     [{ status: 400, body: { error: '幻灯片排版已锁定', code: 'slides-layout-locked' } }, 'slides-layout-locked'],
     [{ status: 400, body: { error: '命令无效' } }, 'rejected'],
     [{ status: 413, body: 'too large' }, 'rejected'],
