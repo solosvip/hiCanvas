@@ -1,7 +1,7 @@
 import { createMediaImport } from '../../engine/index.js'
 import { readVideoFile } from './video-file.js'
 import { createMediaUploadAttempt } from './media-upload-attempt.js'
-import { decodeImage } from './image-decode.js'
+import { decodeImage } from '../../src/new-editor/image-decode.js'
 
 const imageTypes = ['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/apng', 'image/avif', 'image/svg+xml']
 const extensions = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', apng: 'image/apng', avif: 'image/avif', svg: 'image/svg+xml', mp4: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime' }

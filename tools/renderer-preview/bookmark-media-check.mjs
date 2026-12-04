@@ -17,7 +17,11 @@ const output = await mkdtemp(join(base, 'run-')), result = join(output, 'result.
 async function fingerprint() {
   const hash = createHash('sha256')
   const sources = ['package-lock.json', 'model/bookmark-media.js', 'model/bookmark-metadata.js', 'engine/bookmarks.js', 'engine/commands/bookmarks.js', 'engine/interaction/bookmark-jobs.js', 'engine/interaction/bookmarks.js', 'engine/interaction/index.js', 'server/bookmark-address.mjs', 'server/bookmark-connection.mjs', 'server/bookmark-request.mjs', 'server/bookmark-fetch.mjs', 'server/bookmark-head.mjs', 'server/bookmark-image.mjs', 'server/bookmark-routes.mjs', 'server/routes.mjs', 'server/conversations.mjs', 'server/image-upload.mjs', 'server/svg-sanitize.mjs', 'server/canvas-media.mjs', 'server/media-import-attempts.mjs', 'renderer/bookmark.js']
-  for (const name of ['main.js', 'service.mjs', 'bookmarks-ui.js', 'image-decode.js', 'media-upload.js', 'bookmark-media-client.js', 'bookmark-media-fixtures.mjs', 'bookmark-media-smoke.mjs', 'bookmark-media-check.mjs', 'native-suites.mjs', 'native-suite-runner.mjs', 'electron.mjs']) sources.push(`tools/renderer-preview/${name}`)
+  for (const name of ['bookmark-media-client.js', 'image-decode.js']) sources.push(`src/new-editor/${name}`)
+  for (const name of [
+    'main.js', 'service.mjs', 'bookmarks-ui.js', 'media-upload.js', 'bookmark-media-fixtures.mjs', 'bookmark-media-smoke.mjs',
+    'bookmark-media-check.mjs', 'native-suites.mjs', 'native-suite-runner.mjs', 'electron.mjs',
+  ]) sources.push(`tools/renderer-preview/${name}`)
   for (const path of sources) hash.update(path).update(await readFile(join(root, path)))
   return hash.digest('hex')
 }

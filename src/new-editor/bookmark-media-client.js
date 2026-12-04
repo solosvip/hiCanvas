@@ -57,7 +57,9 @@ async function readJson(response, signal, limit) {
 
 // This host owns DOM decoding and board-bound uploads, never placement or
 // history. The returned release function is private to the preparation job.
-export function createBookmarkMediaClient({ boardId, actor, document, fetch: fetcher = globalThis.fetch, onNotice = () => {} }) {
+// The new editor in the app (mount.js) and the preview page both use it (#410). The window's
+// fetch is looked up as each request goes out, so a page that answers one itself is heard.
+export function createBookmarkMediaClient({ boardId, actor, document, fetch: fetcher = (...args) => globalThis.fetch(...args), onNotice = () => {} }) {
   if (!/^[a-zA-Z0-9_-]+$/.test(boardId || '')) throw new TypeError('Explicit board ID required')
   return {
     async prepareMetadata(value, { signal: parent } = {}) {

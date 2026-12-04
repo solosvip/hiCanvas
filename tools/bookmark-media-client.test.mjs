@@ -1,7 +1,7 @@
 import './test-sandbox.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createBookmarkMediaClient } from './renderer-preview/bookmark-media-client.js'
+import { createBookmarkMediaClient } from '../src/new-editor/bookmark-media-client.js'
 import { rasterFiles } from './renderer-preview/image-fixtures.js'
 import { decodeImageUpload } from '../server/image-upload.mjs'
 

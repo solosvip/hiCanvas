@@ -6,6 +6,7 @@ import { drawInteraction } from './draw-interaction.js'
 import { attachCanvasInput } from './input.js'
 import { keepSideState, readSavedView, openingCamera } from './side-state.js'
 import { createWindowClipboard } from './clipboard.js'
+import { createBookmarkMediaClient } from './bookmark-media-client.js'
 import { guardSaves, noticeShows } from './save-guard.js'
 
 // The new editor on one board (#395): the runtime on the product's channel, the
@@ -46,8 +47,11 @@ export async function mountNewEditor(host, { channel, actor, boardId, signal, no
     // The system clipboard (#404): copying asks the local service for the content, pasting goes
     // through its paste route (both on the channel).
     const clipboard = createWindowClipboard({ host: canvas, transport: channel, onError: error => report(error) })
+    // A pasted web address's card reads the page's title, description and pictures through the
+    // local service, the pictures saved with the board (#410, ADR 0016).
+    const bookmarkMetadata = createBookmarkMediaClient({ boardId, actor, document, onNotice: message => report(new Error(message)) })
     const interaction = createCanvasInteraction({
-      session, camera, pageId, toolIds: Object.keys(canvasToolRegistry), boardId, reduceMotion, measureFrameTitle, clipboard: clipboard.port,
+      session, camera, pageId, toolIds: Object.keys(canvasToolRegistry), boardId, reduceMotion, measureFrameTitle, clipboard: clipboard.port, bookmarkMetadata,
       handleMetrics: canvasHandleMetrics, viewport: { w: canvas.clientWidth, h: canvas.clientHeight },
       theme: { preference: 'system', system: system() }, openLink,
       onRequestFocus: target => { if (target === 'canvas') canvas.focus({ preventScroll: true }) },
