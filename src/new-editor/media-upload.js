@@ -1,7 +1,7 @@
 import { createMediaImport, withCleanupFailed } from '../../engine/index.js'
 import { readVideoFile } from './video-file.js'
 import { createMediaUploadAttempt } from './media-upload-attempt.js'
-import { decodeImage } from '../../src/new-editor/image-decode.js'
+import { decodeImage } from './image-decode.js'
 
 const imageTypes = ['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/apng', 'image/avif', 'image/svg+xml']
 const extensions = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', apng: 'image/apng', avif: 'image/avif', svg: 'image/svg+xml', mp4: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime' }
@@ -39,7 +39,7 @@ async function prepareImage(file, document, metadata, signal, request) {
     // Untrusted bytes are sent only to the sanitizer. No img/DOM receives
     // them, and cancelled/undecodable prepared bytes never reach final upload.
     dataUrl = (await upload('file-import-prepare')).dataUrl
-    if (typeof dataUrl !== 'string' || !dataUrl.startsWith('data:image/svg+xml;base64,')) throw new Error('SVG 准备结果无效。')
+    if (typeof dataUrl !== 'string' || !dataUrl.startsWith(`data:${mimeType};base64,`)) throw new Error('SVG 准备结果无效。')
   } else {
     const bytes = atob(dataUrl.split(',')[1]), head = bytes.slice(0, 12)
     const valid = mimeType === 'image/png' || mimeType === 'image/apng' ? head.startsWith('\x89PNG\r\n\x1a\n') : mimeType === 'image/jpeg' ? head.startsWith('\xff\xd8') : mimeType === 'image/gif' ? /^GIF8[79]a/.test(head) : mimeType === 'image/webp' ? head.startsWith('RIFF') && head.endsWith('WEBP') : head.slice(4, 8) === 'ftyp'

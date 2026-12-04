@@ -1,7 +1,7 @@
 import './test-sandbox.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createMediaUploadAttempt } from './renderer-preview/media-upload-attempt.js'
+import { createMediaUploadAttempt } from '../src/new-editor/media-upload-attempt.js'
 import { createFlattenUpload } from './renderer-preview/flatten-upload.js'
 
 test('准备SVG不申请租约，上传先登记，取消使用独立信号并携带同一凭证', async t => {

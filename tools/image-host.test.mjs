@@ -1,7 +1,7 @@
 import './test-sandbox.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createMediaUpload } from './renderer-preview/media-upload.js'
+import { createMediaUpload } from '../src/new-editor/media-upload.js'
 import { createCanvasSnapshot } from '../model/index.js'
 import { createEditorSession } from '../engine/index.js'
 import { memoryTransport } from './renderer-preview/transport.js'

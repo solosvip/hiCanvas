@@ -1,5 +1,5 @@
 // Temporary video toolbar; file I/O and upload lifecycle use the shared host.
-import { createMediaUpload } from './media-upload.js'
+import { createMediaUpload } from '../../src/new-editor/media-upload.js'
 
 export function attachVideoUi(host, interaction, session, metadata, onError) {
   const doc = host.ownerDocument, panel = doc.createElement('div'), file = doc.createElement('input'), button = doc.createElement('button'), alt = doc.createElement('textarea'), saveAlt = doc.createElement('button')

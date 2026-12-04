@@ -1,4 +1,4 @@
-import { createMediaUpload } from './media-upload.js'
+import { createMediaUpload } from '../../src/new-editor/media-upload.js'
 
 // Temporary host: DOM/file I/O only, all document intent goes to the engine.
 export function attachImageUi(host, interaction, session, renderer, onError, reduceMotion = false, metadata = null) {
