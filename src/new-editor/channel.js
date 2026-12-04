@@ -59,6 +59,10 @@ export function createCanvasChannel({
     redo: ({ expectedRevision, actor }) => request('/api/canvas/redo', { method: 'POST', body: { expectedRevision }, actor }),
     copyContent: ({ ids, expectedRevision, recordBasis }) =>
       request('/api/canvas/clipboard/copy', { method: 'POST', body: { ids, expectedRevision, recordBasis } }),
+    // Beside the board, not in it (ADR 0010): the view it was left at and what is selected.
+    readView: async () => (await request('/api/view-state')).viewState ?? null,
+    saveView: view => request('/api/view-state', { method: 'PUT', body: view }),
+    saveSelection: selection => request('/api/selection', { method: 'PUT', body: selection }),
     // Every change the service saves, from this window or anyone else. The service also
     // says so each time the connection is (re)made: what changed before the editor
     // listened, or while it was cut off, is read then (the old app reloads on it too,

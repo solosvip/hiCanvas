@@ -69,6 +69,22 @@ test('本机服务停了：这一笔留在窗口里记为没保存；服务回�
   assert.equal(session.state.get().pending, null)
 })
 
+test('选中和视角存在画板旁边：真的本机服务收下、读得回来，AI 读选中的接口拿到的就是存进去的', async t => {
+  const host = await service(t)
+  const channel = createCanvasChannel({ url: host.url, ...quiet })
+  const board = async () => (await host.api(`/api/canvas?conversation=${host.id}`)).revision
+  const before = await board()
+  assert.equal(await channel.readView(), null)
+  const view = { version: 1, currentPageId: 'page:page', camera: { x: -30, y: 12.5, z: 0.75 }, updatedAt: '2026-12-04T00:00:00.000Z' }
+  await channel.saveView(view)
+  assert.deepEqual(await channel.readView(), view)
+  const selection = { selectedShapes: [{ id: 'shape:a', type: 'geo' }], updatedAt: '2026-12-04T00:00:00.000Z' }
+  await channel.saveSelection(selection)
+  assert.deepEqual((await host.api(`/api/selection?conversation=${host.id}`)).selection, selection)
+  assert.equal(await board(), before, '画板没变')
+  await assert.rejects(channel.saveView({ camera: { x: 0 } }), error => error.code === 'rejected')
+})
+
 // One reply to a fetch: a function is called (and may throw), 'hang' never answers, and
 // { status, body } answers so; with body 'hang' the status comes but the body never does.
 function answer(reply, init) {
@@ -148,16 +164,20 @@ test('回执来了但读不出来、地址本身出错：不带原因，让运�
 })
 
 test('请求的去处和内容：命令走 operations，粘贴走剪贴板接口，带操作者；撤销重做带版本', async () => {
-  const ok = { status: 200, body: { revision: '2' } }, { calls, fetch } = scripted([ok, ok, ok, ok, ok])
+  const ok = { status: 200, body: { revision: '2' } }, { calls, fetch } = scripted([ok, ok, ok, ok, ok, ok, ok])
   const channel = createCanvasChannel({ url: path => `/board${path}`, fetch, ...quiet })
   await channel.commit({ expectedRevision: '1', commands: [shape('a')], actor: 'ui:x', recordBasis: { 'shape:a': null } })
   await channel.commit({ expectedRevision: '2', commands: [{ type: 'paste_content', content: {} }], actor: 'ui:x' })
   await channel.undo({ expectedRevision: '3', actor: 'ui:x' })
   await channel.redo({ expectedRevision: '4', actor: 'ui:x' })
   await channel.copyContent({ ids: ['shape:a'], expectedRevision: '5' })
+  await channel.saveView({ version: 1 })
+  await channel.saveSelection({ selectedShapes: [] })
   assert.deepEqual(calls.map(call => [call.method, call.url]), [
     ['POST', '/board/api/canvas/operations'], ['POST', '/board/api/canvas/clipboard/paste'],
-    ['POST', '/board/api/canvas/undo'], ['POST', '/board/api/canvas/redo'], ['POST', '/board/api/canvas/clipboard/copy']])
+    ['POST', '/board/api/canvas/undo'], ['POST', '/board/api/canvas/redo'], ['POST', '/board/api/canvas/clipboard/copy'],
+    ['PUT', '/board/api/view-state'], ['PUT', '/board/api/selection']])
+  assert.equal(calls[5].headers['x-hicanvas-actor'], undefined, '旁路不算谁的编辑')
   assert.deepEqual(calls[0].body, { expectedRevision: '1', operations: [shape('a')], recordBasis: { 'shape:a': null } })
   assert.deepEqual(calls[1].body.commands, [{ type: 'paste_content', content: {} }])
   assert.deepEqual(calls.slice(0, 4).map(call => call.headers['x-hicanvas-actor']), ['ui:x', 'ui:x', 'ui:x', 'ui:x'])

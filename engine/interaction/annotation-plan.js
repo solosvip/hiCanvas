@@ -1,26 +1,20 @@
 import { createConnectionContext, getShapePageBounds } from '../../renderer/geometry.js'
 import { pageFor } from '../media-target.js'
+import { isGeneratedHtmlEmbed } from '../generated-html.js'
 
 const expand = (b, p) => ({ x: b.x - p, y: b.y - p, w: b.w + p * 2, h: b.h + p * 2 })
 const intersects = (a, b) => a.x <= b.x + b.w && a.x + a.w >= b.x && a.y <= b.y + b.h && a.y + a.h >= b.y
 const colors = new Set(['red', 'yellow', 'orange'])
 const identified = (shape, key) => shape.meta?.[key] === true || colors.has(shape.props.color) || shape.type === 'arrow' && shape.props.labelColor === 'red'
 const limits = Object.freeze({ edge: 4096, pixels: 16_000_000 })
-function generatedEmbed(shape) {
-  if (shape.type !== 'embed') return false
-  if (shape.meta?.cowartHtmlDraft === true) return true
-  const url = shape.props.url
-  if (/^data:text\/html(?:;[^,]*)?,/i.test(url)) return true
-  let path = url
-  try { const parsed = new URL(url); if (parsed.origin !== 'http://cowart.local') return false; path = parsed.pathname + parsed.search + parsed.hash } catch { /* Relative legacy asset. */ }
-  return /^\/(?:c\/[^/]+\/)?(?:page-assets|assets)\//.test(path) && /\.html?(?:$|[?#])/i.test(path)
-}
-
 export function annotationPlan(snapshot, targetId) {
   const records = snapshot.store, target = records[targetId]
   // O14 accepts asset-less images and empty slide frames. It classifies the
   // target, rather than guessing whether its renderer will contain pixels.
-  if (target?.typeName !== 'shape' || !(target.type === 'image' || generatedEmbed(target) || target.type === 'frame' && target.meta?.cowartAiSlides === true)) throw new Error('请选择图片、已生成网页或影片、幻灯片后再汇集标注。')
+  const slides = target?.type === 'frame' && target.meta?.cowartAiSlides === true
+  if (target?.typeName !== 'shape' || !(target.type === 'image' || isGeneratedHtmlEmbed(target) || slides)) {
+    throw new Error('请选择图片、已生成网页或影片、幻灯片后再汇集标注。')
+  }
   const pageId = pageFor(records, target)
   if (!pageId) throw new Error('标注目标不属于有效画布。')
   const context = createConnectionContext(Object.values(records)), boxes = new Map()
