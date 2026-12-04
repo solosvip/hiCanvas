@@ -1,7 +1,8 @@
 import './test-sandbox.mjs'
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { spawnSync } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
+import { once } from 'node:events'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -29,8 +30,11 @@ const sandbox = resolve('tools/test-sandbox.mjs')
 const preload = resolve('tools/test-report-preload.mjs')
 const reporter = pathToFileURL(resolve('tools/test-reporter.mjs')).href
 
+// The test processes' half: what they ran reaches `node --test` before they force-exit (the
+// preload). The report goes to a file, so a slow reader of `node --test` itself is the other
+// test's matter, not this one's (#419).
 test('强制退出时长报告完整送达：2项实际执行与报告相符，连续5轮', t => {
-  const make = fixture(t), marker = make('ran.txt', '')
+  const make = fixture(t), marker = make('ran.txt', ''), report = make('report.tap', '')
   const file = make('long.mjs', `
     import test from 'node:test'
     import { appendFileSync } from 'node:fs'
@@ -39,15 +43,45 @@ test('强制退出时长报告完整送达：2项实际执行与报告相符，�
   `)
   for (let i = 0; i < 5; i++) {
     writeFileSync(marker, '')
-    const result = run(['--import', sandbox, '--import', preload, '--test', '--test-force-exit', '--test-reporter=tap', file])
-    assert.equal(result.status, 0, result.stdout.slice(-3000) + result.stderr)
+    const tap = ['--test-reporter=tap', `--test-reporter-destination=${report}`]
+    const result = run(['--import', sandbox, '--import', preload, '--test', '--test-force-exit', ...tap, file])
+    const reported = readFileSync(report, 'utf8')
+    assert.equal(result.status, 0, reported.slice(-3000) + result.stderr)
     assert.equal(readFileSync(marker, 'utf8'), 'xx')
-    assert.equal((result.stdout.match(/^ok \d+ /gm) || []).length, 2, '强制退出不能丢掉已经执行的测试结果')
+    assert.equal((reported.match(/^ok \d+ /gm) || []).length, 2, '强制退出不能丢掉已经执行的测试结果')
   }
   const result = run([entry, file])
   assert.equal(result.status, 0, result.stdout.slice(-3000) + result.stderr)
   assert.match(result.stdout, /登记 2，完成 2/)
   assert.match(result.stdout, /1 个文件，2 项测试/)
+})
+
+// Seen 2026-12-04 (#419): `node --test` runs --import preloads only in the test processes, never
+// in its own, so a slow reader of its output (a busy machine) cut the report at the pipe's size
+// when it force-exited. The report must arrive whole however slowly it is read.
+test('读报告的一方很忙、晚读半秒：运行器的报告照样完整送达', async t => {
+  const make = fixture(t), marker = make('ran.txt', '')
+  const file = make('wide.mjs', `
+    import test from 'node:test'
+    import { appendFileSync } from 'node:fs'
+    for(let i=0;i<2;i++) test('case '+i+'，'.repeat(15000),()=>appendFileSync(${JSON.stringify(marker)},'x'))
+    setInterval(()=>{},1000)
+  `)
+  const env = { ...process.env }
+  delete env.NODE_TEST_CONTEXT
+  const child = spawn(process.execPath, [entry, file], { env, stdio: ['ignore', 'pipe', 'pipe'] })
+  let out = '', err = ''
+  child.stdout.setEncoding('utf8').on('data', chunk => { out += chunk })
+  child.stderr.setEncoding('utf8').on('data', chunk => { err += chunk })
+  const closed = once(child, 'close')
+  // Busy: this process reads nothing until both tests have run, and half a second more.
+  const sleep = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms), until = Date.now() + 10000
+  while (readFileSync(marker, 'utf8') !== 'xx' && Date.now() < until) sleep(20)
+  sleep(500)
+  const [code] = await closed
+  assert.equal(code, 0, out.slice(-3000) + err)
+  assert.match(out, /登记 2，完成 2/)
+  assert.match(out, /1 个文件，2 项测试/)
 })
 
 test('真实报告管线人为丢掉1个完成事件：即使Node结果成功也非零退出', t => {

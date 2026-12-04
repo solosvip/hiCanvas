@@ -3,6 +3,11 @@ import { inspect } from 'node:util'
 import { relative, resolve } from 'node:path'
 import { createTestAccounting } from './test-accounting.mjs'
 
+// This reporter runs in the `node --test` process itself, where --import preloads never run.
+// Its output is written straight through, so a force exit cannot cut what a slow reader has
+// not taken yet (#419; https://github.com/nodejs/node/issues/67149).
+for (const stream of [process.stdout, process.stderr]) stream._handle?.setBlocking?.(true)
+
 export default async function* report(source) {
   const files = JSON.parse(process.env.HICANVAS_TEST_ENTRY_FILES || '[]')
   if (!files.length) throw new Error('测试报告器缺少待核对文件清单；请用 node tools/run-tests.mjs。')
