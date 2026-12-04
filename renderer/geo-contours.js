@@ -1,5 +1,5 @@
 import { CURVE_METRICS, DASH_ENDS } from './geo-metrics.js'
-import { flattenCubic, pathPoint } from './connection-path.js'
+import { flattenCubic, pathPoint, pointBounds, splitCubic } from './connection-path.js'
 import { dashPiece, dashPieces, edges } from './dash-pieces.js'
 
 const point = (x, y) => ({ x, y })
@@ -39,11 +39,12 @@ const arrow = way => (w, h) => {
   return polygon(arrows[way](w, h, slant(w, h), SHAFT * across, (1 - SHAFT) * across))
 }
 
-// The star: regular, five points, the inner ones at half the outer radius, on an ellipse of
-// radii 0.5244717 w and 0.5477457 h centred at (w / 2, 0.5477457 h), so the top point touches
-// the top edge and the star does not fill its box. Fitted to the drawn path at 400 × 400;
-// every other size lies within 0.0001 of it.
-const STAR = Object.freeze({ rx: 0.5244717, ry: 0.5477457, inner: 0.5 })
+// The star: regular, five points, the inner ones at half the outer radius, on an ellipse
+// centred at (w / 2, ry), so the top point touches the top edge and the star does not fill its
+// box: 0.12 % of the width is left on either side, 0.91 % of the height below. The radii are
+// what legacy's box readings give exactly (#380): rx = (1 − cos 18° / 2) w, ry = (1 − (1 +
+// sin 54°) / 4) h, the 0.5244717 and 0.5477457 first fitted to its drawn path (#278).
+const STAR = Object.freeze({ rx: 1 - Math.cos(Math.PI / 10) / 2, ry: 1 - (1 + Math.sin(3 * Math.PI / 10)) / 4, inner: 0.5 })
 function star(w, h) {
   const rx = STAR.rx * w, ry = STAR.ry * h
   return Array.from({ length: 10 }, (_, i) => {
@@ -113,6 +114,13 @@ const HEART = [
 ]
 const heart = (w, h) => run(w, h, [w / 2, h], HEART.map(piece => piece.map(([x, y]) => [x * w, y * h])))
 
+// What an object's box is measured by (#380): its outline, except where legacy measures a shape
+// by points of its own. It takes a heart at ten points along each curve, evenly in the curve's
+// time, so the box tops out at the middle of the lobes, 0.5625 % of the height down, a hair
+// under the drawn curve's 0.4868 %. The box is the one of these points, at any turn.
+const sampled = steps => drawn => drawn.segments.flatMap(segment => segment.length === 4
+  ? Array.from({ length: steps }, (_, i) => splitCubic(segment, i / steps)[0][3]) : [segment[0]])
+
 // The cross runs corner to corner; the tick sits in the square on the shorter side, centred.
 // Dashed, the cross is four arms from the corners to the middle, each starting clear of its
 // corner; the tick is one open line of two segments (legacy, #379).
@@ -168,7 +176,7 @@ const contours = Object.freeze({
   'x-box': { outline: normalized(rectangle), marks: cross, markDashes: arms },
   'check-box': { outline: normalized(rectangle), marks: tick, markDashes: chains },
   cloud: { outline: normalized(cloud), continuous: true, dashRuns: 'whole' },
-  heart: { outline: heart, continuous: true, dashRuns: [1, 1, 1, 1] }
+  heart: { outline: heart, continuous: true, dashRuns: [1, 1, 1, 1], measuredBy: sampled(10) }
 })
 const cache = new WeakMap()
 export function getGeoSize(props) {
@@ -185,8 +193,12 @@ export function getGeoContour(props) {
   const { w, h } = size, registration = contours[props.geo]
   const freezePoints = points => Object.freeze(points.map(p => Object.freeze(p)))
   const drawn = registration.outline(w, h), outline = drawn.points || drawn
+  const measured = registration.measuredBy?.(drawn) || outline
   const value = Object.freeze({
     outline: freezePoints(outline),
+    // Where the shape is seen inside its width and height, and the points that tell (#380).
+    measured: freezePoints(measured),
+    box: Object.freeze(pointBounds(measured)),
     // What the shape's line is drawn along: the exact curves where there are curves.
     path: drawn.path || outline.map((p, i) => `${i ? 'L' : 'M'}${p.x},${p.y}`).join(' ') + ' Z',
     decorations: Object.freeze((registration.marks?.(w, h) || []).map(freezePoints)),

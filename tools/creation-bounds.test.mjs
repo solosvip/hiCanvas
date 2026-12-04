@@ -5,16 +5,26 @@ import assert from 'node:assert/strict'
 import { creationFixture } from './creation-test-fixture.mjs'
 
 // Independent native legacy measurements: start (500,350), end (650,430).
-// Star/cloud/heart deliberately use the pointer box in the normalized renderer;
-// the legacy seed-curve offsets are documented in both feature inventories.
+// A star or heart is seen filling the pointer box, as legacy has it (#380): the
+// kept box carries the margins its drawing leaves. The cloud fills its box on
+// purpose (#278), so it keeps the pointer box like the others.
+const seenFilling = {
+  star: [[499.82110936132005, 350, 150.35778127735986, 80.72700079076078], [499.82110936132005, 350, 150.35778127735986, 150.35778127735986],
+    [350.6422187226401, 271, 299.7155625547197, 160.45400158152157]],
+  heart: [[500, 349.5531112507849, 150, 80.44688874921506], [500, 349.16187499999864, 150, 150], [351, 270.10622250156985, 299, 159.89377749843013]],
+}
+const near = (actual, expected) => assert.ok(actual.every((v, i) => Math.abs(v - expected[i]) < 1e-9), `${actual} != ${expected}`)
 const variants = ['rectangle','ellipse','triangle','diamond','pentagon','hexagon','octagon','star','rhombus','rhombus-2','oval','trapezoid','arrow-right','arrow-left','arrow-up','arrow-down','x-box','check-box','cloud','heart']
 for(const geo of variants) test(`${geo} 的普通、Shift、Alt 拖动严格符合指针边界`,async()=>{
-  for(const [modifiers,box] of [[{},[500,350,150,80]],[{shiftKey:true},[500,350,150,150]],[{altKey:true},[351,271,299,159]]]){
+  const boxes = seenFilling[geo] || [[500, 350, 150, 80], [500, 350, 150, 150], [351, 271, 299, 159]]
+  for(const [modifiers,box] of [[{},boxes[0]],[{shiftKey:true},boxes[1]],[{altKey:true},boxes[2]]]){
     const f=await creationFixture()
     try{
       f.interaction.setCreationOptions({geo}); f.interaction.setTool('geo')
       f.pointer('down',500,350); f.pointer('move',650,430,modifiers); await f.pointer('up',650,430,modifiers)
-      const [s]=f.shapes(); assert.deepEqual([s.x,s.y,s.props.w,s.props.h],box)
+      const [s]=f.shapes()
+      if (seenFilling[geo]) near([s.x,s.y,s.props.w,s.props.h],box)
+      else assert.deepEqual([s.x,s.y,s.props.w,s.props.h],box)
       assert.equal(f.commits.length,1)
     }finally{f.close()}
   }

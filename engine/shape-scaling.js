@@ -1,4 +1,4 @@
-import { getShapeBounds } from '../renderer/geometry.js'
+import { getShapeBox } from '../renderer/geometry.js'
 import { CanvasEditError } from './errors.js'
 import { getEmbedService } from '../model/index.js'
 
@@ -97,18 +97,18 @@ export function stretchShapeProps(shape, scale) {
 // Read-only editing capability: consumers do not receive the mutable rule table.
 export function getShapeScalingCapabilities(shape, options = {}) {
   const rule = shape && Object.hasOwn(rules, shape.type) && rules[shape.type]
-  const canScale = Boolean(rule && getShapeBounds(shape))
+  const canScale = Boolean(rule && getShapeBox(shape))
   const skip = canScale && (typeof rule.position === 'function' ? rule.position(shape) : rule.position) === 'skip'
   return Object.freeze({ canScale, lockAspectRatio: canScale && rule.lockAspectRatio({ ...options, shape }), hideResizeHandles: Boolean(rule?.hideResizeHandles || skip) })
 }
 
 export function getShapeScalingRule(shape) {
   const rule = Object.hasOwn(rules, shape.type) && rules[shape.type]
-  if (!rule || !getShapeBounds(shape)) throw new CanvasEditError(`这种形状尚未登记缩放规则：${shape.type}`)
+  if (!rule || !getShapeBox(shape)) throw new CanvasEditError(`这种形状尚未登记缩放规则：${shape.type}`)
   return rule
 }
 
 export function resizeShapeProps(shape, scale, options = {}) {
   const rule = getShapeScalingRule(shape)
-  return rule.resize(shape, scale, getShapeBounds(shape), options)
+  return rule.resize(shape, scale, getShapeBox(shape), options)
 }

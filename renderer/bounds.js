@@ -38,7 +38,8 @@ const connection = {
 }
 const stroke = { hit: pointInStroke, measure: measureStroke, bounds: shape => getStrokeGeometry(shape)?.bounds, contour: getStrokeGeometry }
 const geometryByType = Object.freeze({
-  geo: { hit: hitGeo, measure: measureGeo, words: shape => geoLabelBox(shape.props), bounds: shape => getGeoSize(shape.props), contour: shape => getGeoContour(shape.props) },
+  geo: { hit: hitGeo, measure: measureGeo, words: shape => geoLabelBox(shape.props), contour: shape => getGeoContour(shape.props),
+    bounds: shape => getGeoContour(shape.props)?.box || getGeoSize(shape.props), box: shape => getGeoSize(shape.props) },
   note: { ...boxType(noteSize), words: shape => noteLabelBox(shape.props) },
   text: { ...boxType(textSize), words: shape => ({ x: 0, y: 0, ...textSize(shape) }) },
   image: boxType(stored),
@@ -53,9 +54,17 @@ const geometryByType = Object.freeze({
   bookmark: boxType(stored),
 })
 
+// Where an object is seen: what it is selected, snapped, aligned and bound to by.
 export function getShapeBounds(shape, context) {
   const size = geometryByType[shape.type]?.bounds(shape, context)
   return size ? { x: 0, y: 0, ...size } : null
+}
+
+// The box an object is kept as: its own width and height from its origin, what resizing
+// carries. The same as its bounds but for a star or heart, drawn inside it (#380).
+export function getShapeBox(shape, context) {
+  const type = geometryByType[shape.type]
+  return type?.box ? { x: 0, y: 0, ...type.box(shape) } : getShapeBounds(shape, context)
 }
 
 export function getShapeContour(shape, context) {

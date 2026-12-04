@@ -63,7 +63,10 @@ export function createShapeLinkEditing({ session, targets, initial, pageId, read
       let url
       try { url = checkedShapeLink(shape.props.url) } catch { continue }
       if (!url) continue
-      const snapshot = { store: Object.fromEntries(chain.map(r => [r.id, r])) }, bounds = getShapeBounds(shape)
+      // Legacy puts the link at the object's own corner, sized by where it is seen: a star's
+      // sits 0.24 left of the star's tip at 200 wide, a heart's on its box top (#380).
+      const snapshot = { store: Object.fromEntries(chain.map(r => [r.id, r])) }, seen = getShapeBounds(shape)
+      const bounds = seen && { x: 0, y: 0, w: seen.w, h: seen.h }
       if (!bounds || bounds.w <= 0 || bounds.h <= 0) continue
       const clips = chain.slice(1).filter(r => r.type === 'frame').map(frame => {
         const box = getShapeBounds(frame)

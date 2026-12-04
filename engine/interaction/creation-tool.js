@@ -1,4 +1,4 @@
-import { screenToCanvas } from '../../renderer/geometry.js'
+import { getShapeBounds, screenToCanvas } from '../../renderer/geometry.js'
 import { CanvasEditError } from '../errors.js'
 import { draggedCreationBounds } from './creation-bounds.js'
 import { captureCreationParent } from './creation-parent.js'
@@ -28,7 +28,11 @@ export function createCreationTool(context, definition) {
     const sized = { ...preset, w: preset.w * scale, h: preset.h * scale, props: { ...preset.props, ...(preset.shapeType === 'geo' && { scale }) } }
     const point = screenToCanvas(screenPoint, read().camera), parent = captureCreationParent(context, source === 'toolbar' ? null : point)
     session.beginGesture()
-    gesture = { pointerId, screenPoint, point, parent, definition: sized, styles: context.creationStyles(preset.shapeType), selectedIds: [...read().selectedIds], id: `shape:${globalThis.crypto.randomUUID()}`, created: false, generation: context.creation.generation(), forceSelect }
+    const styles = context.creationStyles(preset.shapeType)
+    // Where a 1x1 seed of this kind is seen; a dragged star grows from it (#380).
+    const seen = preset.shapeType === 'geo' ? getShapeBounds({ type: 'geo', props: { ...styles.props, w: 1, h: 1 } }) : undefined
+    gesture = { pointerId, screenPoint, point, parent, definition: sized, styles, seen, selectedIds: [...read().selectedIds],
+      id: `shape:${globalThis.crypto.randomUUID()}`, created: false, generation: context.creation.generation(), forceSelect }
     change({ mode: 'pointing', selectedIds: [], lastError: null })
   }
   function down(input) { if (input.button === 0 && !gesture) start(input.point, input.pointerId, source === 'toolbar') }
@@ -54,7 +58,8 @@ export function createCreationTool(context, definition) {
     gesture.lastInput = input
     if (!gesture.created && Math.hypot(input.point.x - gesture.screenPoint.x, input.point.y - gesture.screenPoint.y) <= 4) return
     const point = screenToCanvas(input.point, read().camera)
-    preview(source === 'toolbar' ? defaultBounds(point) : draggedCreationBounds(gesture.point, point, input, gesture.definition.shapeType === 'frame'))
+    const frame = gesture.definition.shapeType === 'frame'
+    preview(source === 'toolbar' ? defaultBounds(point) : draggedCreationBounds(gesture.point, point, input, frame, gesture.seen))
     change({ mode: 'dragging' })
   }
   function up(input) {

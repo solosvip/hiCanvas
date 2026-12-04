@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createCanvasSnapshot } from '../model/index.js'
 import { executeCanvasCommands, recordCanvasTransaction, undoCanvasTransaction, redoCanvasTransaction, CanvasEditError } from '../engine/index.js'
-import { shapeToPagePoint, getShapeBounds } from '../renderer/geometry.js'
+import { shapeToPagePoint, getShapeBounds, getShapeBox } from '../renderer/geometry.js'
 
 const id = name => `shape:${name}`
 const create = (name, extra = {}) => ({ type: 'create_shape', id: id(name), shapeType: 'geo', props: { w: 100, h: 50 }, ...extra })
@@ -280,7 +280,7 @@ test('全部 20 种几何共用尺寸规则，标签增高并入新高度后不�
     assert.equal(shape.props.w, 200)
     assert.equal(shape.props.h, 210)
     assert.equal(shape.props.growY, 0)
-    assert.deepEqual(getShapeBounds(shape), { x: 0, y: 0, w: 200, h: 210 })
+    assert.deepEqual(getShapeBox(shape), { x: 0, y: 0, w: 200, h: 210 })
   }
 })
 

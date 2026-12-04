@@ -71,7 +71,7 @@ export function getShapePageBounds(snapshot, shapeId, context = snapshot) {
     const rx = Math.hypot(bounds.w / 2 * c, bounds.h / 2 * s), ry = Math.hypot(bounds.w / 2 * s, bounds.h / 2 * c)
     return { x: center.x - rx, y: center.y - ry, w: rx * 2, h: ry * 2 }
   }
-  const corners = contour.outline.map(p => shapeToPagePoint(snapshot, shapeId, p))
+  const corners = (contour.measured || contour.outline).map(p => shapeToPagePoint(snapshot, shapeId, p))
   const x = Math.min(...corners.map(p => p.x)), y = Math.min(...corners.map(p => p.y))
   return { x, y, w: Math.max(...corners.map(p => p.x)) - x, h: Math.max(...corners.map(p => p.y)) - y }
 }

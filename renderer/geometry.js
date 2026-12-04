@@ -8,7 +8,7 @@ export { prepareTextLayout, measureText, getTextLayoutStats } from './text-measu
 export { textLayout, layoutText } from './text.js'
 export { getShapeTextLayout } from './text-editing-layout.js'
 export { getTextLinkAt, pointOnLines } from './text-link-hit.js'
-export { getShapeBounds, getShapeContour, getShapeHit, getWordsBox, pointOnWords } from './bounds.js'
+export { getShapeBounds, getShapeBox, getShapeContour, getShapeHit, getWordsBox, pointOnWords } from './bounds.js'
 export { pointOnGeoLabel } from './geo-label.js'
 export { getConnectionGeometry, getConnectionTarget } from './bounds.js'
 export { pathDistance, pointInPolygon, polygonArea } from './shape-hit.js'
