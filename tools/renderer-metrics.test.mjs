@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { Geometry } from '../renderer/geo.js'
+import { getGeoContour } from '../renderer/geo-contours.js'
 
 const record = props => ({ type: 'geo', props: { geo: 'rectangle', w: 100, h: 40, size: 'm', scale: 1, fill: 'none', color: 'black', dash: 'solid', ...props } })
 const render = props => renderToStaticMarkup(createElement(Geometry, { shape: record(props), theme: 'light' }))
@@ -43,9 +44,11 @@ test('椭圆整圈铺设偶数个短划或点，接缝不重启为大量短边',
   const expected = { dashed: [28, 16, 10, 4], dotted: [58, 32, 22, 10] }
   for (const [i, size] of ['s', 'm', 'l', 'xl'].entries()) for (const dash of ['dashed', 'dotted']) {
     const paths = strokes(render({ geo: 'ellipse', w: 100, h: 50, size, dash }))
+    // One loop, from the left middle back to it, as the legacy ellipse is drawn (#278).
     assert.equal(paths.length, 1)
-    assert.match(paths[0].d, / Z$/)
-    const points = [...paths[0].d.matchAll(/[ML]([\d.e+-]+),([\d.e+-]+)/g)].map(([, x, y]) => ({ x: Number(x), y: Number(y) }))
+    assert.match(paths[0].d, /^M0,25 (C[^MLZ]+)+$/)
+    assert.match(paths[0].d, / 0,25$/)
+    const points = getGeoContour({ geo: 'ellipse', w: 100, h: 50 }).outline
     const length = points.reduce((n, p, j) => { const q = points[(j + 1) % points.length]; return n + Math.hypot(p.x - q.x, p.y - q.y) }, 0)
     const array = paths[0]['stroke-dasharray'].split(' ').map(Number)
     near(length / (array[0] + array[1]), expected[dash][i], `${size} ${dash} 整圈数量`)
