@@ -19,7 +19,8 @@ export async function checkOpaqueBorderCut(contents, evidence, decodeImage) {
   })()`)
   try {
     let failure
-    try { await checkClipPixels(contents, evidence) } catch (error) { failure = error }
+    // One round: the cut is far larger than the card's own noise, and must be refused either way.
+    try { await checkClipPixels(contents, evidence, { rounds: 1 }) } catch (error) { failure = error }
     if (failure?.evidenceError) throw failure
     assert.ok(failure?.clipPixels, '真实裁断1CSS像素必须由像素门槛报红，不能因其他异常充作通过')
     const result = failure.clipPixels
