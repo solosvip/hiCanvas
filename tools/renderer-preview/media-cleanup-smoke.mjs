@@ -27,7 +27,8 @@ export async function mediaCleanupSmoke(window, output, files, kind = 'image') {
   const { importToken } = await api('/api/canvas/reference', { purpose: 'file-import-begin' })
   const other = await api('/api/canvas/reference', { dataUrl, importToken, ...(kind === 'image' && { purpose: 'file-import' }) })
   const current = await (await fetch(origin + '/api/canvas?conversation=' + board.conversationId, { headers: { 'x-hicanvas-client': '1' } })).json()
-  const saved = await api('/__interaction/commit', { expectedRevision: current.revision, commands: [{ type: 'insert_' + kind, [kind]: { src: other.src, mimeType, name: 'concurrent synthetic', w: 320, h: 180 }, args: {} }] })
+  const inserted = { type: 'insert_' + kind, [kind]: { src: other.src, mimeType, name: 'concurrent synthetic', w: 320, h: 180 }, args: {} }
+  const saved = await api('/api/canvas/operations', { expectedRevision: current.revision, operations: [inserted] })
   await until(async () => (await state()).revision === saved.revision, '并发保存广播')
   const initial = await state(), count = shapes(initial).length
   const drop = async paths => {

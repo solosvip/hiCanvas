@@ -196,7 +196,8 @@ async function run() {
   wc.session.on('will-download', e => { e.preventDefault(); violations.push('download') })
   wc.session.webRequest.onBeforeRequest((details, reply) => {
     const u = new URL(details.url), allowed = u.origin === origin || u.protocol === 'ws:' && u.host === new URL(origin).host || ['data:', 'blob:', 'about:'].includes(u.protocol)
-    if (details.method === 'POST' && ['/api/canvas/clipboard/paste', '/__interaction/commit'].includes(u.pathname)) commits.push({ path: u.pathname, method: details.method })
+    const saves = ['/api/canvas/clipboard/paste', '/api/canvas/operations']
+    if (details.method === 'POST' && saves.includes(u.pathname)) commits.push({ path: u.pathname, method: details.method })
     if (!allowed) violations.push(`network:${details.url}`)
     reply({ cancel: !allowed })
   })

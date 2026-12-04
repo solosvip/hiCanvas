@@ -20,7 +20,7 @@ test('隔离服务跨运行时重建仍可撤销自己的上次拖动并重做�
       const reply = await res.json(); assert.equal(res.status, 200, JSON.stringify(reply)); return reply
     }
     const transport = { read: () => request('/api/canvas'), subscribe: () => () => {},
-      commit: ({ expectedRevision, commands }) => request('/__interaction/commit', { expectedRevision, commands }),
+      commit: ({ expectedRevision, commands }) => request('/api/canvas/operations', { expectedRevision, operations: commands }),
       undo: body => { count++; return request('/api/canvas/undo', body) }, redo: body => { count++; return request('/api/canvas/redo', body) },
     }
     const open = async () => { session = await createEditorSession({ actor, transport }); interaction = createCanvasInteraction({ session }) }

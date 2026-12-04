@@ -127,7 +127,11 @@ export async function prepareImageProbe(window) {
   await debug.sendCommand('Emulation.setFocusEmulationEnabled', { enabled: true })
   await debug.sendCommand('Page.addScriptToEvaluateOnNewDocument', { source: `(() => {
     window.__imageClipboardViolations = []; window.__imageUncaught = []; window.__imageCommits = 0;
-    const realFetch = window.fetch; window.fetch = (url,...args) => { if (new URL(url,location.href).pathname === '/__interaction/commit') window.__imageCommits++; return realFetch(url,...args) };
+    const realFetch = window.fetch;
+    window.fetch = (url,...args) => {
+      if (new URL(url,location.href).pathname === '/api/canvas/operations') window.__imageCommits++;
+      return realFetch(url,...args);
+    };
     const denied = () => { window.__imageClipboardViolations.push('system clipboard'); throw new Error('System clipboard blocked by image probe') };
     Object.defineProperty(navigator, 'clipboard', { value: Object.freeze({ read: denied, readText: denied, write: denied, writeText: denied }) });
     const exec = document.execCommand.bind(document); document.execCommand = (name,...args) => ['copy','cut','paste'].includes(name.toLowerCase()) ? denied() : exec(name,...args);
@@ -199,7 +203,16 @@ export async function imageImportSmoke(window, output, files) {
   await control('edit-alt'); await wc.insertText('图片：<文字> & 描述')
   await writeFile(join(output, 'image-alt-edit.png'), (await wc.capturePage()).toPNG())
   // Hold the HTTP save at its I/O boundary: no race against an assumed delay.
-  await evaluate(`(() => {const real=fetch;window.__imageSaveFetch=real;window.__imageSaveWaiting=false;window.fetch=async(url,...args)=>{if(new URL(url,location.href).pathname==='/__interaction/commit'){window.__imageSaveWaiting=true;await new Promise(resolve=>window.__imageSaveRelease=resolve)}return real(url,...args)}})();void 0`)
+  await evaluate(`(() => {
+    const real = fetch; window.__imageSaveFetch = real; window.__imageSaveWaiting = false
+    window.fetch = async (url, ...args) => {
+      if (new URL(url, location.href).pathname === '/api/canvas/operations') {
+        window.__imageSaveWaiting = true
+        await new Promise(resolve => window.__imageSaveRelease = resolve)
+      }
+      return real(url, ...args)
+    }
+  })();void 0`)
   try {
     await key('Return')
     await until(() => evaluate('window.__imageSaveWaiting'), '受控保存已暂停', true)

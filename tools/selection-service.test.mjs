@@ -24,7 +24,13 @@ test('真实隔离服务：一次拖动一次保存、刷新保持、提交只�
     }
     const transport = httpSessionTransport(preview.url, metadata.conversationId)
     const before = await transport.read(), commits = []
-    const wrapped = { ...transport, commit: async body => { commits.push(body); return request('/__interaction/commit', { expectedRevision: body.expectedRevision, commands: body.commands }) } }
+    const wrapped = {
+      ...transport,
+      commit: async body => {
+        commits.push(body)
+        return request('/api/canvas/operations', { expectedRevision: body.expectedRevision, operations: body.commands })
+      },
+    }
     session = await createEditorSession({ transport: wrapped, actor }); await transport.ready
     interaction = createCanvasInteraction({ session, camera: { x: 0, y: 0, z: 1 } })
     let time = 0
@@ -40,7 +46,9 @@ test('真实隔离服务：一次拖动一次保存、刷新保持、提交只�
     assert.equal(commits[0].commands.length, 1)
     assert.equal(commits[0].commands[0].record.id, 'shape:perf-0')
     assert.deepEqual(commits[0].commands[0].record, saved.snapshot.store['shape:perf-0'])
-    const denied = await fetch(preview.url + '/__interaction/commit' + query, { method: 'POST', headers: { 'content-type': 'application/json', 'origin': 'http://example.com' }, body: '{}' })
+    const denied = await fetch(preview.url + '/api/canvas/operations' + query, {
+      method: 'POST', headers: { 'content-type': 'application/json', 'origin': 'http://example.com' }, body: '{}',
+    })
     assert.equal(denied.status, 403)
   } finally { interaction?.dispose(); session?.dispose(); await preview.close(); await rm(dir, { recursive: true, force: true }) }
 })

@@ -62,7 +62,7 @@ async function run() {
       session.setPermissionCheckHandler(() => false)
       session.webRequest.onBeforeRequest((details, callback) => {
         const url = new URL(details.url)
-        if (!['GET', 'HEAD'].includes(details.method) && /^\/(?:api\/(?:canvas|view-state)|__interaction\/commit)/.test(url.pathname)) {
+        if (!['GET', 'HEAD'].includes(details.method) && /^\/api\/(?:canvas|view-state)/.test(url.pathname)) {
           boardWrites.push({ method: details.method, path: url.pathname })
           if (fixture.renderer === 'preview') { consoleErrors.push('合成新版预览尝试写HTTP画板。'); callback({ cancel: true }); return }
         }

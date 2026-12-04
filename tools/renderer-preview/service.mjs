@@ -28,16 +28,13 @@ export async function startInteractionPreview({ port = 0, dataDir = resolve(root
     for (const prefix of ['HICANVAS', 'COWART']) process.env[`${prefix}_${key}`] = path
   }
   delete process.env.HICANVAS_URL
-  const [{ createConversations }, { createCanvasMiddleware }, { getCanvasEvents }, { requireLocalRead, requireLocalRequest, jsonBody }, { sendJson }] = await Promise.all([
-    import('../../server/conversations.mjs'), import('../../server/routes.mjs'), import('../../server/events.mjs'), import('../../server/local-request.mjs'), import('../../server/protocol.mjs'),
+  const [{ createConversations }, { createCanvasMiddleware }, { requireLocalRead, requireLocalRequest, jsonBody }, { sendJson }] = await Promise.all([
+    import('../../server/conversations.mjs'), import('../../server/routes.mjs'), import('../../server/local-request.mjs'), import('../../server/protocol.mjs'),
   ])
   const bookmarkMedia = createBookmarkMediaBoundary()
-  const workspace = createConversations(paths.CANVAS_DIR), canvas = createCanvasMiddleware({ workspace, settingsDir: paths.SETTINGS_DIR, bookmarkOptions: { boundary: bookmarkMedia.boundary } }), events = getCanvasEvents(workspace)
-  const boards = new Map(), queues = new Map()
-  const serial = (id, task) => {
-    const next = (queues.get(id) || Promise.resolve()).then(task)
-    queues.set(id, next.catch(() => {})); return next
-  }
+  const workspace = createConversations(paths.CANVAS_DIR)
+  const canvas = createCanvasMiddleware({ workspace, settingsDir: paths.SETTINGS_DIR, bookmarkOptions: { boundary: bookmarkMedia.boundary } })
+  const boards = new Map()
   async function fixture(count) {
     if (![500, 2000, 5000, 'videos', 'image-import', 'bookmark-media', ...slidesFixtureCases.map(name => `slides-${name}`), ...flattenFixtureCases.map(name => `flatten-${name}`)].includes(count)) throw new Error('合成规模无效。')
     if (!boards.has(count)) boards.set(count, (async () => {
@@ -111,24 +108,12 @@ export async function startInteractionPreview({ port = 0, dataDir = resolve(root
         if (![500, 2000, 5000, 'videos', 'image-import', 'bookmark-media', ...slidesFixtureCases.map(name => `slides-${name}`), ...flattenFixtureCases.map(name => `flatten-${name}`)].includes(count)) { res.writeHead(400); res.end(); return }
         return sendJson(res, 200, await fixture(count))
       }
-      if (path.startsWith('/__interaction/')) {
-        requireLocalRequest(req)
-        if (req.method !== 'POST') { res.writeHead(405); res.end(); return }
-        const id = url.searchParams.get('conversation'), body = await jsonBody(req), actor = req.headers['x-hicanvas-actor']
-        if (typeof actor !== 'string' || !actor.trim()) throw new Error('需要预览操作者。')
-        // This host may edit only boards it provisioned, never arbitrary paths.
-        const known = (await Promise.all(boards.values())).some(board => board.conversationId === id)
-        if (!known) { res.writeHead(404); res.end(); return }
-        const result = await serial(id, async () => {
-          if (path !== '/__interaction/commit') throw new Error('未知预览操作。')
-          const reply = await workspace.submitCommands(id, body.expectedRevision, actor, () => body.commands, { recordBasis: body.recordBasis })
-          events.broadcast(reply); return reply
-        })
-        return sendJson(res, 200, result)
-      }
       if (path.startsWith('/c/')) return canvas(req, res, () => { res.writeHead(404); res.end() })
       if (path.startsWith('/api/')) {
-        const mutations = ['/api/canvas/undo', '/api/canvas/redo', '/api/canvas/reference', '/api/canvas/clipboard/copy', '/api/canvas/clipboard/paste']
+        const mutations = [
+          '/api/canvas/operations', '/api/canvas/undo', '/api/canvas/redo',
+          '/api/canvas/reference', '/api/canvas/clipboard/copy', '/api/canvas/clipboard/paste',
+        ]
         if (mutations.includes(path) && !(await Promise.all(boards.values())).some(board => board.conversationId === url.searchParams.get('conversation'))) { res.writeHead(404); res.end(); return }
         const exportRoutes = ['/api/health', '/api/content-host/instances', '/api/bookmark/metadata', '/api/bookmark/preview']
         if (![...mutations, ...exportRoutes, '/api/canvas', '/api/canvas-events', '/api/view-state'].includes(path) || ['/api/canvas', '/api/health'].includes(path) && req.method !== 'GET') { res.writeHead(403); res.end(); return }

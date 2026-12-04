@@ -28,9 +28,9 @@ export async function recordConflictsSmoke(window, output, probe, origin) {
     const value = await response.json(); check(response.ok, `读取合成快照失败：${response.status} ${JSON.stringify(value)}`); return value
   }
   async function remote(commands) {
-    const before = await read(), response = await fetch(`${origin}/__interaction/commit${query}`, {
+    const before = await read(), response = await fetch(`${origin}/api/canvas/operations${query}`, {
       method: 'POST', headers: { 'content-type': 'application/json', 'x-hicanvas-client': '1', 'x-hicanvas-actor': 'remote:231' },
-      body: JSON.stringify({ expectedRevision: before.revision, commands }),
+      body: JSON.stringify({ expectedRevision: before.revision, operations: commands }),
     })
     const result = await response.json(); check(response.ok, JSON.stringify(result)); return result
   }
@@ -38,7 +38,8 @@ export async function recordConflictsSmoke(window, output, probe, origin) {
   const otherId = 'shape:record-conflicts-other'
   await remote([{ type: 'create_shape', id: otherId, shapeType: 'geo', x: 1000, y: 600 }])
   const listener = (_event, method, params) => {
-    if (method === 'Network.requestWillBeSent' && params.request.method === 'POST' && params.request.url.startsWith(`${origin}/__interaction/commit?`)) requests.push(JSON.parse(params.request.postData))
+    const saving = params.request?.method === 'POST' && params.request.url.startsWith(`${origin}/api/canvas/operations?`)
+    if (method === 'Network.requestWillBeSent' && saving) requests.push(JSON.parse(params.request.postData))
   }
   wc.debugger.on('message', listener); await wc.debugger.sendCommand('Network.enable')
   async function until(predicate, label) {
