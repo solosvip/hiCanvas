@@ -18,9 +18,9 @@ async function sourceFingerprint() {
   const hash = createHash('sha256')
   const files = ['engine/record-basis.js', 'engine/record-dependencies.js', 'engine/runtime/index.js', 'engine/index.js',
     'engine/interaction/clipboard.js', 'engine/interaction/media-import.js', 'server/conversations.mjs', 'server/routes.mjs',
-    'server/canvas-media.mjs', 'server/clipboard-assets.mjs', 'server/media-import-attempts.mjs', 'server/asset-attempt-files.mjs',
+    'server/canvas-media.mjs', 'server/clipboard-assets.mjs', 'server/media-import-attempts.mjs', 'server/asset-attempt-files.mjs', 'src/new-editor/input.js',
     ...['resource-conflicts-check.mjs', 'resource-conflicts-smoke.mjs', 'resource-conflicts-probe.js', 'native-suites.mjs', 'native-suite-runner.mjs',
-      'electron.mjs', 'shape-links-smoke.mjs', 'embeds-smoke.mjs', 'main.js', 'input.js', 'clipboard.js', 'media-upload.js', 'image-ui.js', 'video-ui.js',
+      'electron.mjs', 'shape-links-smoke.mjs', 'embeds-smoke.mjs', 'main.js', 'clipboard.js', 'media-upload.js', 'image-ui.js', 'video-ui.js',
       'image-fixtures.js', 'video-fixtures.js', 'transport.js', 'service.mjs'].map(name => `tools/renderer-preview/${name}`)]
   for (const file of files) hash.update(file).update(await readFile(join(root, file)))
   return hash.digest('hex')

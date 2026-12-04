@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 import { createFixture } from './perf/fixture.mjs'
 import { createRendererFixture, startRendererPreview } from './renderer-preview.mjs'
 import { createGallery } from './renderer-preview/gallery.js'
-import { attachPreviewInput } from './renderer-preview/input.js'
+import { attachCanvasInput } from '../src/new-editor/input.js'
 import { createEditorSession, createCanvasInteraction } from '../engine/index.js'
 import { memoryTransport } from './renderer-preview/transport.js'
 
@@ -28,7 +28,7 @@ test('外壳把中键事件送交交互模块，视角以该会话为准，重�
   const host = new EventTarget(), fixture = createRendererFixture(500)
   const session = await createEditorSession({ transport: memoryTransport(fixture.snapshot), actor: 'shell' })
   const interaction = createCanvasInteraction({ session, camera: { x: 10, y: 20, z: 2 } })
-  const errors = [], controls = attachPreviewInput(host, interaction, { onError: e => errors.push(e) })
+  const errors = [], controls = attachCanvasInput(host, interaction, { onError: e => errors.push(e) })
   const pointer = (type, point) => host.dispatchEvent(Object.assign(new Event(type, { cancelable: true }), { pointerId: 1, button: 1, ...point }))
   try {
     pointer('pointerdown', { clientX: 100, clientY: 200 })

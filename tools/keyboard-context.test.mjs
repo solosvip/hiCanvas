@@ -2,7 +2,7 @@ import './test-sandbox.mjs'
 import './renderer-test-fonts.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { attachPreviewInput } from './renderer-preview/input.js'
+import { attachCanvasInput } from '../src/new-editor/input.js'
 import { createCanvasSnapshot } from '../model/index.js'
 import { createEditorSession, createCanvasInteraction, executeCanvasCommands } from '../engine/index.js'
 
@@ -162,7 +162,7 @@ test('宿主只报告焦点和组字；表单、菜单保留原生按键，画�
     const result = event('keydown', doc.activeElement, { key, ...extra })
     event('keyup', doc.activeElement, { key, ...extra }); return result
   }
-  const controls = attachPreviewInput(host, f.interaction, { onError: error => errors.push(error.message) })
+  const controls = attachCanvasInput(host, f.interaction, { onError: error => errors.push(error.message) })
   try {
     for (const owner of ['form', 'menu']) {
       focus(owner); assert.equal(key('h').defaultPrevented, false)
@@ -202,7 +202,7 @@ test('焦点在自带方向键的画布控件（小地图）上时，方向键�
     for (const [key, data] of Object.entries({ target: element, ...properties })) Object.defineProperty(value, key, { value: data })
     keys.dispatchEvent(value); return value
   }
-  const controls = attachPreviewInput(host, f.interaction)
+  const controls = attachCanvasInput(host, f.interaction)
   try {
     f.pointer('down', 150, 150); f.pointer('up', 150, 150)
     assert.deepEqual(f.interaction.state.get().selectedIds, ['shape:a'])
@@ -318,7 +318,7 @@ function focusHost(interaction) {
     for (const [key, data] of Object.entries({ target, ...properties })) Object.defineProperty(value, key, { value: data })
     keys.dispatchEvent(value); return value
   }
-  const controls = attachPreviewInput(host, interaction)
+  const controls = attachCanvasInput(host, interaction)
   return { element, host, controls,
     pointer: (type, x, y) => controls.dispatch({ type: `pointer_${type}`, time: 0, point: { x, y }, pointerId: 1, pointerType: 'mouse', button: 0, buttons: type === 'up' ? 0 : 1 }),
     focus: target => { doc.activeElement = target; event('focusin', target) },

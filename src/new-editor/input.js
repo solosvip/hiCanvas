@@ -1,6 +1,7 @@
+// The window's input for the new editor, in the product (#395) and the preview page alike.
 // Only host normalization and scheduling live here. Decisions, camera physics
 // and tool transitions remain in the window-free interaction module.
-export function attachPreviewInput(host, interaction, { onError = () => {} } = {}) {
+export function attachCanvasInput(host, interaction, { onError = () => {} } = {}) {
   const keys = host.ownerDocument?.defaultView || host
   const document = host.ownerDocument
   const captured = new Set()

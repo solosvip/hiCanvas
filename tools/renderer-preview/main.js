@@ -17,7 +17,7 @@ import { createNoteEditingFixture } from './note-editing-fixture.js'
 import { createSnappingFixture } from './snapping-fixture.js'
 import { attachCreationUi } from './creation-ui.js'
 import { attachTextUi } from './text-ui.js'
-import { attachPreviewInput } from './input.js'
+import { attachCanvasInput } from '../../src/new-editor/input.js'
 import { attachNavigationUi } from './navigation-ui.js'
 import { attachMinimapUi } from './minimap-ui.js'
 import { createImageGallery } from './image-fixtures.js'
@@ -205,7 +205,7 @@ try {
     disposers.push(() => output.dispose())
     disposers.push(installAnnotationProbe({ host, session, interaction, transport, output }))
   }
-  controls = attachPreviewInput(host, interaction, { onError: showError })
+  controls = attachCanvasInput(host, interaction, { onError: showError })
   disposers.push(() => controls.dispose())
   const minimap = attachMinimapUi(navigation.element, host, interaction, { store: session.store, pageId: metadata.viewState.currentPageId, dispatch: input => controls.dispatch(input), onError: showError })
   disposers.push(() => minimap.dispose())

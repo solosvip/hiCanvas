@@ -3,7 +3,7 @@ import {react} from '@tldraw/state'
 import {createEditorSession,createCanvasInteraction} from '../../engine/index.js'
 import {mountCanvasRenderer,prepareCanvasFonts} from '../../renderer/index.js'
 import {memoryTransport} from '../renderer-preview/transport.js'
-import {attachPreviewInput} from '../renderer-preview/input.js'
+import {attachCanvasInput} from '../../src/new-editor/input.js'
 import {handleCornerHitSize,handleEdgeHitSize,handleRotationOffset,handleRotationRadius,pointHitSize,touchHitSize,touchRotationOffset} from '../../src/styles/tokens.js'
 
 const host=document.querySelector('#canvas'),status=document.querySelector('#status'),disposers=[]
@@ -26,7 +26,7 @@ try{
   renderer=mountCanvasRenderer(host,{store:session.store,camera:fixture.viewState.camera,pageId:fixture.viewState.currentPageId})
   disposers.push(()=>renderer.unmount())
   disposers.push(react('stroke benchmark view',()=>{const state=interaction.state.get();renderer.setCamera(state.camera);renderer.setOverlays(state.overlays);controls?.wake()}))
-  controls=attachPreviewInput(host,interaction,{onError:failure=>{error=failure.message}})
+  controls=attachCanvasInput(host,interaction,{onError:failure=>{error=failure.message}})
   disposers.push(()=>controls.dispose())
   await document.fonts.ready
   await Promise.all([...host.querySelectorAll('img')].map(image=>image.decode()))

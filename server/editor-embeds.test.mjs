@@ -8,7 +8,7 @@ import { parseExternalClipboard } from '../tools/renderer-preview/clipboard-exte
 import { memoryTransport } from '../tools/renderer-preview/transport.js'
 import { createCanvasSnapshot } from '../model/index.js'
 import { createVideoFixture } from '../tools/renderer-preview/video-fixtures.js'
-import { attachPreviewInput } from '../tools/renderer-preview/input.js'
+import { attachCanvasInput } from '../src/new-editor/input.js'
 
 async function editor(t, clipboard) {
   const host = memoryHost(), session = await createEditorSession({ transport: host.transport, actor: 'ui:embeds' })
@@ -368,7 +368,7 @@ test('#206 宿主把iframe当form保护全部键，框外指针只退出而不�
     for (const [key, value] of Object.entries({ target, ...extra })) Object.defineProperty(event, key, { value })
     keys.dispatchEvent(event); return event
   }
-  const controls = attachPreviewInput(host, f.ui, { onError: error => errors.push(error.message) })
+  const controls = attachCanvasInput(host, f.ui, { onError: error => errors.push(error.message) })
   t.after(() => controls.dispose())
   f.begin(); doc.activeElement = iframe; emit('focusin', iframe)
   assert.equal(f.ui.state.get().inputContext.owner, 'form'); assert.equal(f.active(), 'shape:embed-a')
