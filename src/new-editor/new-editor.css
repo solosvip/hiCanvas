@@ -28,3 +28,108 @@
   box-shadow: var(--spacing-none) var(--spacing-alert-shadow-y) var(--spacing-alert-shadow-blur) var(--color-alert-shadow);
   pointer-events: auto;
 }
+/* Short notices (#399): the old app's, measured there on 2026-12-04 — bottom right, 8 from the
+   edge and 64 from the bottom, 8 apart, newest at the bottom; an 18 icon, a bold title and its
+   words at most 256 wide, 「关闭」 40 high in the bottom right corner; text drawn thin, as there. */
+.hicanvas-new-editor-toasts {
+  position: fixed;
+  z-index: var(--tl-layer-toasts);
+  right: var(--spacing-sm);
+  bottom: var(--spacing-toast-bottom);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--spacing-sm);
+  margin: var(--spacing-none);
+  padding: var(--spacing-none);
+  list-style: none;
+  pointer-events: none;
+}
+.hicanvas-toast {
+  display: flex;
+  min-width: var(--spacing-toast-min-width);
+  color: var(--color-toast-ink);
+  background: var(--color-toast-surface);
+  border-radius: var(--radius-toast);
+  box-shadow:
+    var(--spacing-none) var(--spacing-none) var(--spacing-toast-shadow-near-blur) var(--color-toast-shadow-near),
+    var(--spacing-none) var(--spacing-toast-shadow-mid-y) var(--spacing-toast-shadow-mid-blur) var(--color-toast-shadow-mid),
+    var(--spacing-none) var(--spacing-toast-shadow-far-y) var(--spacing-toast-shadow-far-blur) var(--color-toast-shadow-far),
+    inset var(--spacing-none) var(--spacing-none) var(--spacing-none) var(--spacing-toast-rim) var(--color-toast-rim);
+  pointer-events: auto;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  animation: hicanvas-toast-in 200ms ease-in-out;
+}
+/* It slides in from beyond the window's right edge. Design tokens have no durations yet: the
+   time is written in DESIGN.md's words (#422). */
+@keyframes hicanvas-toast-in {
+  from { transform: translateX(calc(100% + var(--spacing-sm))); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hicanvas-toast { animation: none; }
+}
+.hicanvas-toast-icon {
+  flex: none;
+  padding: var(--spacing-toast-icon-top) var(--spacing-none) var(--spacing-none) var(--spacing-md);
+  color: var(--color-toast-info);
+}
+.hicanvas-toast[data-severity="error"] .hicanvas-toast-icon { color: var(--color-toast-error); }
+.hicanvas-toast-icon svg {
+  display: block;
+  width: var(--spacing-toast-icon);
+  height: var(--spacing-toast-icon);
+}
+.hicanvas-toast-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-sm);
+  box-sizing: border-box;
+  max-width: var(--spacing-toast-text-column);
+  padding: var(--spacing-md);
+}
+.hicanvas-toast-title {
+  margin: var(--spacing-none);
+  font-family: var(--font-toast-title);
+  font-size: var(--text-toast-title);
+  font-weight: var(--font-weight-toast-title);
+  line-height: var(--spacing-toast-title-line);
+}
+.hicanvas-toast-description {
+  margin: var(--spacing-none);
+  font-family: var(--font-toast-body);
+  font-size: var(--text-toast-body);
+  font-weight: var(--font-weight-toast-body);
+  line-height: var(--spacing-toast-body-line);
+}
+.hicanvas-toast-close {
+  position: relative;
+  flex: none;
+  align-self: flex-end;
+  min-width: var(--spacing-toast-close);
+  height: var(--spacing-toast-close);
+  margin: var(--spacing-none) var(--spacing-none) var(--spacing-none) auto;
+  padding: var(--spacing-none) var(--spacing-md);
+  color: inherit;
+  background: none;
+  border: none;
+  font-family: var(--font-toast-body);
+  font-size: var(--text-toast-body);
+  font-weight: var(--font-weight-toast-body);
+  line-height: var(--spacing-toast-close-line);
+  /* Wider than its words (narrow fonts), they start after the padding, as the old app's do. */
+  text-align: left;
+  text-rendering: inherit;
+  cursor: pointer;
+  outline: none;
+}
+/* The canvas's own buttons' tile (renderer/text-toolbar-style.js) on hover and keyboard focus. */
+.hicanvas-toast-close::after {
+  content: '';
+  position: absolute;
+  inset: var(--spacing-xs);
+  border-radius: var(--radius-sm);
+}
+.hicanvas-toast-close:hover::after,
+.hicanvas-toast-close:focus-visible::after { background: var(--color-toast-tile); }
+.hicanvas-toast-close:focus-visible::after { outline: var(--spacing-toast-rim) solid var(--color-primary); }

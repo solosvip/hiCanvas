@@ -104,6 +104,15 @@ colors:
   warning-border: "#fdba74"
   alert-shadow: "#00000022"
   disabled-ink: "#b4b8ba"
+  toast-surface: "#fcfcfc"
+  toast-ink: "#2e2e2e"
+  toast-rim: "#ffffff"
+  toast-info: "#0287cf"
+  toast-error: "#d00b0b"
+  toast-shadow-near: "#00000029"
+  toast-shadow-mid: "#0000003d"
+  toast-shadow-far: "#0000001a"
+  toast-tile: "#0000000b"
 typography:
   body-md:
     fontFamily: 'Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
@@ -113,6 +122,14 @@ typography:
     fontSize: 13px
     fontWeight: 500
     lineHeight: 1
+  toast-title:
+    fontFamily: 'Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
+    fontSize: 12px
+    fontWeight: 700
+  toast-body:
+    fontFamily: 'Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
+    fontSize: 12px
+    fontWeight: 500
 spacing:
   shape-link-hit: 44px
   shape-link-icon: 15px
@@ -185,6 +202,21 @@ spacing:
   alert-border: 1px
   alert-shadow-y: 2px
   alert-shadow-blur: 12px
+  toast-bottom: 64px
+  toast-min-width: 200px
+  toast-text-column: 280px
+  toast-icon: 18px
+  toast-icon-top: 11px
+  toast-close: 40px
+  toast-close-line: 19.2px
+  toast-title-line: 16px
+  toast-body-line: 16.8px
+  toast-rim: 1px
+  toast-shadow-near-blur: 2px
+  toast-shadow-mid-y: 2px
+  toast-shadow-mid-blur: 3px
+  toast-shadow-far-y: 2px
+  toast-shadow-far-blur: 6px
   none: 0px
   xs: 4px
   sm: 8px
@@ -193,6 +225,7 @@ spacing:
   xl: 24px
 rounded:
   text-highlight: 2px
+  toast: 9px
   text-toolbar: 9px
   xs: 4px
   sm: 6px
@@ -302,6 +335,8 @@ Cowart 与 tldraw 的既有组件是本轮沿用的上游界面。`src/styles/co
 画布上的鼠标光标（#302）全部是 Lucide 的图标，按 24px 原大放在 32px 方格正中：先垫一层白边 cursor-rim（每边宽 cursor-rim），再画图标本身的黑线 cursor-ink；箭头（mouse-pointer）是实心的，其余都是线，Lucide 的线不是为填色画的，填白会露出缝。投影用 Mac 系统光标自己的设定：往下 cursor-shadow-offset、模糊 cursor-shadow-blur、颜色 cursor-shadow（45% 黑）。深浅两套画板同一个样子。共八种：箭头（热点在尖上）、改大小（move-horizontal，一张两头箭头，按角度转）、旋转（Lucide 没有，`renderer/icons.js` 的 RotateCorner：朝角外拱的四分之一弧，两头各一个折线箭头）、移动（move）、十字（plus）、放大镜（zoom-in，热点在镜片中心）、张开的手（hand）、握住的手（hand-grab）；其余热点都在正中。文字上和链接上用系统的文字光标和小手。改大小和旋转跟着对象转到任意角度，不取最近的四个方向：改大小沿着从中心穿过手柄的方向；旋转在左上角时弧朝左上，每换一个角顺时针转 90 度，拖着旋转时跟着转。选择工具下看指针下面是什么：角和边是改大小，角外是旋转，拖着对象是移动，线条、箭头和便签的点是张开的手、按住拖是握住的手，其余是箭头；抓手工具张开、拖动时握住，放大镜工具是放大镜，其余画东西的工具都是十字。旧版在 2026-12-03 量过（隔离旧版，C01–C19）：它也全是自己画的、同样的热点和转法，深色画板上也不变。画法在 `renderer/cursors.js`，换不了图时退回最接近的系统光标。
 
 版本冲突提示（#398，2026-12-04 对照旧版实测）：浅橙底 warning-surface、深橙字 warning-ink，边是 alert-border 宽的 warning-border，圆角 md、内边距 md；投影用 alert-shadow 色，下移 alert-shadow-y、模糊 alert-shadow-blur。这些都取自旧版。新编辑器里它排在「尚未保存」提示那一列的最前面，字号 body-md，按钮和「重试保存」一个样子；按不了的按钮，字用 disabled-ink。旧版的提示浮在最上面，字 16px，按钮是系统默认的；这些不同记在功能清单里。
+
+画板请求的提示条（#399，2026-12-04 对照旧版实测，逐像素一致）：右下角，离右边 sm、离底边 toast-bottom，几条之间隔 sm，新的排在下面。底 toast-surface、字 toast-ink、圆角 toast，投影由近到远是 toast-shadow-near、toast-shadow-mid、toast-shadow-far 三层，再加 toast-rim 宽的 toast-rim 色内描边。左边 toast-icon 大的图标，离顶 toast-icon-top、离左 md：一般是蓝色 toast-info 的圆圈 i，失败是红色 toast-error 的圆圈 ×。字区内边距 md、最宽 toast-text-column，标题 toast-title（行高 toast-title-line），说明 toast-body（行高 toast-body-line），两行隔 sm；整条至少 toast-min-width 宽。「关闭」高 toast-close、左右内边距 md，贴着右下角，悬停或键盘停在上面时铺一块 toast-tile 色的底（内缩 xs、圆角 sm）。字用细字渲染，和旧版一样。新出现的一条用 200 毫秒从窗口右边外滑进来；系统要求减少动态效果时不滑。设计令牌没有时长一类，这个时长只写在这里和 `src/new-editor/new-editor.css`。
 
 ## Do's and Don'ts
 
