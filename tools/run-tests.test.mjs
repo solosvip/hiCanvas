@@ -20,7 +20,7 @@ function fixture(t) {
 function run(args, options = {}) {
   const env = { ...process.env, ...options.env }
   delete env.NODE_TEST_CONTEXT
-  const result = spawnSync(process.execPath, args, { env, encoding: 'utf8', timeout: 8000, maxBuffer: 5000000 })
+  const result = spawnSync(process.execPath, args, { env, encoding: 'utf8', timeout: options.timeout || 8000, maxBuffer: 5000000 })
   assert.ifError(result.error)
   return result
 }
@@ -104,18 +104,62 @@ test('空文件不能代替测试执行，真实断言失败仍非零退出', t 
   assert.match(bad.stdout, /最终汇总报告失败/)
 })
 
-test('测试都跑完但进程退不出去：限时内结束它、报文件名与退出阶段，检查失败', t => {
+// The real hang (#248) was a worker-thread join after exit() had begun; a blocked exit
+// listener stops the process at the same stage, without CPU. `once` hangs only the first
+// time the file runs, as the real one does.
+const hang = `process.on('exit',()=>Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0))`
+const hangingFile = (make, name, { once = false, body = `test('passes',()=>{})` } = {}) => {
+  const marker = `${make('.keep', '')}-${name}.hung`
+  return make(name, `import test from 'node:test'; import { existsSync, writeFileSync } from 'node:fs'
+    ${body}
+    ${once ? `if (!existsSync(${JSON.stringify(marker)})) { writeFileSync(${JSON.stringify(marker)}, ''); ${hang} }` : hang}`)
+}
+const stuckRun = { env: { HICANVAS_TEST_EXIT_LIMIT_MS: '1000' }, timeout: 20000 }
+
+test('测试都跑完但进程退不出去：限时内结束它、报文件名与退出阶段；重跑还卡就失败', t => {
   const make = fixture(t)
-  // The real hang (#248) was a worker-thread join after exit() had begun; a
-  // blocked exit listener stops the process at the same stage, without CPU.
-  const stuck = make('stuck-exit.mjs', `import test from 'node:test'
-    test('passes',()=>{})
-    process.on('exit',()=>Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0))`)
+  const stuck = hangingFile(make, 'stuck-exit.mjs')
   const good = make('fine.mjs', `import test from 'node:test'; test('fine',()=>{})`)
-  const result = run([entry, stuck, good], { env: { HICANVAS_TEST_EXIT_LIMIT_MS: '1000' } })
-  assert.equal(result.status, 1, result.stdout + result.stderr)
-  assert.match(result.stdout + result.stderr, /stuck-exit\.mjs.*卡在退出阶段/)
+  const result = run([entry, stuck, good], stuckRun)
+  const output = result.stdout + result.stderr
+  assert.equal(result.status, 1, output)
+  assert.match(output, /stuck-exit\.mjs.*卡在退出阶段/)
   assert.match(result.stdout, /✔ fine/, '其他文件照常跑完并报告')
+  assert.match(output, /自动单独重跑一次/)
+  assert.match(output, /重跑仍不通过，本次检查不通过/)
+})
+
+test('只卡第一次的文件：自动单独重跑一次，重跑通过就算通过，并说清楚卡过', t => {
+  const make = fixture(t)
+  const stuck = hangingFile(make, 'stuck-once.mjs', { once: true })
+  const good = make('fine.mjs', `import test from 'node:test'; test('fine',()=>{})`)
+  const result = run([entry, stuck, good], stuckRun)
+  const output = result.stdout + result.stderr
+  assert.equal(result.status, 0, output)
+  assert.match(output, /stuck-once\.mjs.*卡在退出阶段/)
+  assert.match(output, /stuck-once\.mjs 的测试全部通过，只是进程卡在退出阶段（#248），自动单独重跑一次/)
+  assert.match(output, /重跑通过，本次检查通过/)
+  assert.equal(result.stdout.match(/✔ fine/g).length, 1, '只重跑卡住的文件')
+  assert.equal(result.stdout.match(/✔ passes/g).length, 2)
+})
+
+test('卡在退出之外还有别的失败，或卡住的文件自己有失败的测试：不重跑，直接失败', t => {
+  const make = fixture(t)
+  const stuck = hangingFile(make, 'stuck-once.mjs', { once: true })
+  const failed = make('failed.mjs', `import test from 'node:test'; test('broken',()=>{throw Error('expected failure')})`)
+  const withOther = run([entry, stuck, failed], stuckRun)
+  assert.equal(withOther.status, 1, withOther.stdout + withOther.stderr)
+  assert.equal(/自动单独重跑/.test(withOther.stdout + withOther.stderr), false)
+  // Its tests pass but its process fails: only the runner's entry for the file says so.
+  const exitsBadly = make('exits-badly.mjs', `import test from 'node:test'; test('ok',()=>{}); process.on('exit',()=>{ process.exitCode = 1 })`)
+  const withBadExit = run([entry, hangingFile(make, 'stuck-again.mjs', { once: true }), exitsBadly], stuckRun)
+  assert.equal(withBadExit.status, 1, withBadExit.stdout + withBadExit.stderr)
+  assert.equal(/自动单独重跑/.test(withBadExit.stdout + withBadExit.stderr), false)
+  const brokenStuck = hangingFile(make, 'broken-once.mjs', { once: true, body: `test('broken',()=>{throw Error('expected failure')})` })
+  const alone = run([entry, brokenStuck], stuckRun)
+  assert.equal(alone.status, 1, alone.stdout + alone.stderr)
+  assert.match(alone.stdout + alone.stderr, /broken-once\.mjs.*卡在退出阶段/)
+  assert.equal(/自动单独重跑/.test(alone.stdout + alone.stderr), false)
 })
 
 test('测试文件超过整体时限还没结束：结束它并报文件名，不冒充退出阶段', t => {
