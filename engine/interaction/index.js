@@ -52,6 +52,7 @@ import { createImageAlt } from './image-alt.js'
 import { createStyleSession } from './style-session.js'
 import { createAiFrameSize } from './ai-frame-size.js'
 import { createEmbedEditing } from './embeds.js'
+import { mediaImportWaits } from './media-import.js'
 import { createShapeLinkEditing } from './shape-links.js'
 import { createBookmarkEditing } from './bookmarks.js'
 import { createFlatten } from './flatten.js'
@@ -274,8 +275,8 @@ export function createCanvasInteraction({
     // prime a later double click (#139). The minimap keeps native dblclick.
     input = countClicks(input)
     if (embeds.handle(input)) return true
-    // ⌘U: the host lets the user choose pictures or videos (old app, #400); not mid-gesture.
-    if (chooseMedia && matchesCanvasShortcut('media-choose', input) && read().mode === 'idle') { chooseMedia(); return true }
+    // ⌘U: the host lets the user choose pictures or videos (old app, #400), once nothing else is under way.
+    if (chooseMedia && matchesCanvasShortcut('media-choose', input) && !mediaImportWaits(read())) { chooseMedia(); return true }
     // Physical-pointer Escape cancels through tool.dispatch below; clear its
     // click sequence too, before a later ordinary click can become click #2.
     if (input.type === 'key_down' && matchesCanvasShortcut('escape', input)) countClicks = createClickCounter()

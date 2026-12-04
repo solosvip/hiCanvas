@@ -45,3 +45,18 @@ test('没有宿主接的时候 ⌘U 不算画板的', async () => {
   const f = await creationFixture()
   try { assert.notEqual(await f.key('u', { metaKey: true }), true) } finally { f.close() }
 })
+
+// Like any picture brought in, ⌘U waits for what else is under way to end (media-import.js).
+test('按住空格平移时 ⌘U 不选文件，松开以后才选', async () => {
+  let asked = 0
+  const f = await creationFixture({ chooseMedia: () => { asked++ } })
+  try {
+    await f.key(' ', { code: 'Space' })
+    assert.equal(f.interaction.state.get().temporaryTool, 'hand')
+    await f.key('u', { metaKey: true })
+    assert.equal(asked, 0)
+    await f.key(' ', { code: 'Space' }, 'key_up')
+    await f.key('u', { metaKey: true })
+    assert.equal(asked, 1)
+  } finally { f.close() }
+})

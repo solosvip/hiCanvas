@@ -6,9 +6,14 @@ import { getRecordDependencies } from '../record-dependencies.js'
 // Hosts prepare files and upload bytes; this public entry owns document intent.
 // A ticket captures the revision/selection/camera before asynchronous preparation.
 // #136/#176 pass file-paste results unchanged; no clipboard policy lives here.
+// What else under way keeps pictures and videos off the board until it ends: words or a picture's
+// description being written, a crop, a held Space, a paste or a gesture. ⌘U waits too (#400).
+export const mediaImportWaits = state => Boolean(state.textEditing || state.imageAltEditing || state.croppingId || state.clipboardBusy
+  || state.temporaryTool || state.mode && state.mode !== 'idle')
+
 export function createMediaImport({ session, interaction, pageId }) {
   if (!session?.store || !interaction?.state || !pageId) throw new Error('媒体导入需要编辑会话、交互与画布。')
-  const blocked = state => session.state.get().isSubmitting || session.state.get().isGestureActive || state.textEditing || state.imageAltEditing || state.croppingId || state.clipboardBusy || state.mode && state.mode !== 'idle'
+  const blocked = state => session.state.get().isSubmitting || session.state.get().isGestureActive || mediaImportWaits(state)
   return Object.freeze({
     begin({ point, replaceId = null }) {
       if (!point || ![point.x, point.y].every(Number.isFinite)) throw new Error('媒体落点需要有限坐标。')

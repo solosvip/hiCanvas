@@ -42,11 +42,19 @@ async function setup(t, mode = '') {
   const doc = { createElement: tag => ({ videoWidth: 320, videoHeight: 180, load() {},
     set src(value) { if (tag === 'video') { queueMicrotask(() => this.onloadedmetadata?.()); return }; decodedSources.push(value); const item = value.startsWith('data:image/svg+xml;') ? { w: 320, h: 180 } : value.startsWith('data:') ? decodeImageUpload(value) : saved.get(value); this.naturalWidth = item.w; this.naturalHeight = item.h; queueMicrotask(() => mode === 'decode-fail' ? this.onerror?.() : this.onload?.()) }, removeAttribute() {},
   }) }
-  const upload = createMediaUpload({ session, interaction, document: doc, metadata: { persistent: mode !== 'gallery', conversationId: 'synthetic', viewState: { currentPageId: Object.values(snapshot.store).find(r => r.typeName === 'page').id } }, onError: error => errors.push(error.message) })
+  const pageId = Object.values(snapshot.store).find(r => r.typeName === 'page').id, busy = []
+  const upload = createMediaUpload({
+    session, interaction, document: doc, onError: error => errors.push(error.message), onBusy: value => busy.push(value),
+    metadata: { persistent: mode !== 'gallery', conversationId: 'synthetic', viewState: { currentPageId: pageId } },
+  })
   const samples = { ...rasterFiles, ...svgFiles, gif: { base64: animatedImage.split(',')[1], name: 'animated.gif', mimeType: 'image/gif' } }
   const files = keys => keys.map(key => new File([Buffer.from(samples[key].base64, 'base64')], samples[key].name, { type: samples[key].mimeType }))
   t.after(() => { release(); upload.dispose(); session.dispose() })
-  return { upload, errors, requests, decodedSources, saved, files, session, release, select: () => { state = { ...state, selectedIds: ['shape:changed'] } }, shapes: () => session.store.allRecords().filter(r => r.typeName === 'shape') }
+  return {
+    upload, busy, errors, requests, decodedSources, saved, files, session, release,
+    select: () => { state = { ...state, selectedIds: ['shape:changed'] } },
+    shapes: () => session.store.allRecords().filter(r => r.typeName === 'shape'),
+  }
 }
 test('宿主上传六格式实际字节，专用用途，元数据交公共事务；过滤TXT后剩余一次提交', async t => {
   const f = await setup(t)
@@ -61,6 +69,21 @@ test('宿主上传六格式实际字节，专用用途，元数据交公共事�
   assert.match(f.errors[0], /过滤/)
   await f.session.undo(); assert.equal(f.shapes().length, 0)
 })
+// Dropped again while a batch uploads: the next waits for it and its clean-up (#324) and is not
+// lost (#400); busy from the first until the last is on the board.
+test('前一批还在上传时又放进来的排在后面接着放，不丢；从第一批到最后一批都算忙', async t => {
+  const f = await setup(t, 'wait')
+  const first = f.upload.importFiles(f.files(['png']), { x: 100, y: 100 })
+  const second = f.upload.importFiles(f.files(['jpeg']), { x: 400, y: 100 })
+  while (!f.requests.length) await turn()
+  for (let step = 0; step < 20; step++) await turn()
+  assert.equal(f.requests.length, 1, '第二批等着')
+  f.release()
+  assert.deepEqual(await Promise.all([first, second]), [true, true])
+  assert.equal(f.shapes().length, 2)
+  assert.deepEqual(f.busy, [true, false])
+})
+
 test('SVG先准备后只解码安全字节，再上传规范结果；SVG与PNG整批一次撤销重做', async t => {
   const f = await setup(t)
   assert.equal(await f.upload.importFiles(f.files(['svg-script', 'png']), { x: 550, y: 420 }), true)

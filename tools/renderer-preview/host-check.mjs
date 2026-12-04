@@ -157,10 +157,11 @@ try {
   assert.deepEqual(media, oldPictures)
   assert.deepEqual([media.dropped, media.droppedTwo, media.chosen, media.pasted], [[[268, 576]], [[836, 276], [900, 276]], [[568, 376]], [[568, 376]]])
   assert.deepEqual([media.refusedTaken, media.refusedAdded, refused, oldRefused], [true, 0, '操作失败：文件格式暂不支持，未导入。', 'File type is not allowed'])
-  // A right press on the words being written ends the writing, the words kept, and it stays
-  // selected; on a Mac, Control with the main button selects what is under it and drags nothing.
+  // A middle press in the corner leaves the words with the keys (a letter typed goes in); a right press on them ends the
+  // writing, the words kept, and it stays selected; on a Mac, Control with the main button selects
+  // what is under it and drags nothing.
   assert.deepEqual(report.presses, {
-    pressedOn: 'text-editing', editing: false, words: true, selected: ['shape:c'],
+    middleEditing: true, pressedOn: 'text-editing', editing: false, words: 'Hix', selected: ['shape:c'],
     ...process.platform === 'darwin' && { controlSelected: ['shape:b'], controlDragged: false },
   })
   // Built as `npm run build` does, in a process of its own: the development server above has

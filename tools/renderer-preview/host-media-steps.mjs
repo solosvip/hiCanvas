@@ -70,9 +70,11 @@ export async function mediaIntake({ page, run, until, wait, api }, { shape, said
   return report
 }
 
-// New editor only. While a rectangle's words are being written, a right press on them ends the
-// writing, the words kept, and keeps it selected; on a Mac, Control with the main button is a
-// right press too: it selects what is under it and drags nothing. (Old app: #290, #289, #400.)
+// New editor only. While a rectangle's words are being written, a middle press in its corner
+// leaves them with the keys: a letter typed next goes in (the old app keeps the writing on but
+// takes the keys away; feature list difference). A right press on them ends the writing, the
+// words kept, and keeps it selected; on a Mac, Control with the main button is a right press
+// too: it selects what is under it and drags nothing. (#290, #289, #400.)
 export async function rightPresses({ page, run, until, wait, api, beside }) {
   const box = id => run(`(r => [r.left, r.top, r.width, r.height])(
     document.querySelector('.hicanvas-new-editor [data-shape-id="${id}"]').getBoundingClientRect())`)
@@ -91,17 +93,22 @@ export async function rightPresses({ page, run, until, wait, api, beside }) {
   }
   const report = {}
   const [cx, cy, cw, ch] = await box('shape:c'), middle = [Math.round(cx + cw / 2), Math.round(cy + ch / 2)]
+  const editing = () => run(`Boolean(document.querySelector('[data-canvas-input-owner="text-editing"]'))`)
   await click([Math.round(cx) + 1, middle[1]])
   page.sendInputEvent({ type: 'keyDown', keyCode: 'Return' })
   page.sendInputEvent({ type: 'keyUp', keyCode: 'Return' })
-  await until(() => run(`Boolean(document.querySelector('[data-canvas-input-owner="text-editing"]'))`), Boolean, '开始写字')
+  await until(editing, Boolean, '开始写字')
   await page.insertText('Hi')
+  await wait(300)
+  await click([Math.round(cx) + 6, Math.round(cy) + 6], 'middle')
+  report.middleEditing = await editing()
+  for (const type of ['keyDown', 'char', 'keyUp']) page.sendInputEvent({ type, keyCode: 'x' })
   await wait(300)
   report.pressedOn = await run(`document.elementFromPoint(${middle}).closest('[data-canvas-input-owner]')?.dataset.canvasInputOwner`)
   await click(middle, 'right')
-  report.editing = await run(`Boolean(document.querySelector('[data-canvas-input-owner="text-editing"]'))`)
+  report.editing = await editing()
   const words = async () => JSON.stringify((await api('/api/canvas')).snapshot.store['shape:c'].props.richText)
-  report.words = (await until(words, text => text.includes('Hi'), '写的字存下')).includes('Hi')
+  report.words = (await until(words, text => text.includes('Hi'), '写的字存下')).match(/Hix?/)[0]
   report.selected = await chosen()
   if (process.platform !== 'darwin') return report
   const [bx, by, , bh] = await box('shape:b'), edge = [Math.round(bx) + 1, Math.round(by + bh / 2)]

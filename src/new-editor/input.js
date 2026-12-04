@@ -1,12 +1,20 @@
+// Whether the window is a Mac's (or an iPad's), where Control with the main button is a right press.
+export const controlClickIsRight = view => /mac|iphone|ipad/i.test(view?.navigator?.platform ?? '')
+
+// A right press, as the old app takes one (seen 2026-12-04, #400): the right button, or on a Mac
+// Control held as the main button goes down. It selects for the menu and drags nothing; on the
+// words being edited it is the board's and ends the editing (#290). The renderer asks this too.
+export const isRightPress = (event, mac) => event.button === 2 || mac && event.button === 0 && event.ctrlKey && event.pointerType !== 'touch'
+
 // The window's input for the new editor, in the product (#395) and the preview page alike.
 // Only host normalization and scheduling live here. Decisions, camera physics
 // and tool transitions remain in the window-free interaction module.
-// `mac` says whether Control with the main button is a right press, as on a Mac.
+// `mac` says whether Control with the main button is a right press (controlClickIsRight).
 export function attachCanvasInput(host, interaction, { onError = () => {}, mac } = {}) {
   const keys = host.ownerDocument?.defaultView || host
   const document = host.ownerDocument
   const captured = new Set(), asRight = new Set()
-  mac ??= /Mac/.test(keys.navigator?.platform ?? '')
+  mac ??= controlClickIsRight(keys)
   let lastTime = 0, animation = null, disposed = false, composing = false
   const owner = target => {
     if (target?.closest?.('[data-canvas-input-owner="video"], [data-canvas-input-owner="embed"]')) return { owner: 'form' }
@@ -43,9 +51,8 @@ export function attachCanvasInput(host, interaction, { onError = () => {}, mac }
   // Off the board, or over some interface lying on it. A captured pointer is
   // still dragging whatever it took hold of.
   const leave = event => { if (!captured.size) send({ type: 'pointer_leave', time: event.timeStamp }) }
-  // On a Mac, Control held as the main button goes down makes it a right press until it is let
-  // go, as in the old app (seen 2026-12-04, #400): it selects for the menu and drags nothing.
-  const right = event => event.button === 2 || mac && event.button === 0 && event.ctrlKey && event.pointerType !== 'touch'
+  // Control on a Mac keeps a press a right one until it is let go, however it moves.
+  const right = event => isRightPress(event, mac)
   const buttons = (type, event) => {
     if (type === 'pointer_down' && event.button === 0 && right(event)) asRight.add(event.pointerId)
     if (!asRight.has(event.pointerId)) return { button: event.button, buttons: event.buttons }
@@ -60,7 +67,11 @@ export function attachCanvasInput(host, interaction, { onError = () => {}, mac }
     if (others && !(type === 'pointer_down' && onWords(event) && right(event))) { if (type === 'pointer_move') leave(event); return }
     if (type === 'pointer_down') {
       if (![0, 1, 2].includes(event.button) || event.pointerType !== 'touch' && captured.size && !captured.has(event.pointerId)) return
-      host.focus?.({ preventScroll: true }); host.setPointerCapture?.(event.pointerId); captured.add(event.pointerId)
+      // A middle press pans and leaves the keys with the words being edited, so typing goes on.
+      // The old app keeps the editing on but takes the keys away: a letter typed then goes nowhere
+      // (seen 2026-12-04, #400; feature list difference).
+      if (event.button !== 1 || !interaction.state.get().textEditing) host.focus?.({ preventScroll: true })
+      host.setPointerCapture?.(event.pointerId); captured.add(event.pointerId)
     }
     let inputType = type
     if (type === 'pointer_up' && interaction.state.get().creation?.dragFromToolbar && interaction.state.get().mode === 'dragging') {
@@ -117,7 +128,12 @@ export function attachCanvasInput(host, interaction, { onError = () => {}, mac }
   return {
     wake,
     dispatch: send,
-    beginToolDrag(event, options) { interaction.beginToolDrag(options); pointer('pointer_down')(event) },
+    // A right press on a tool takes nothing out of the toolbar.
+    beginToolDrag(event, options) {
+      if (right(event)) return
+      interaction.beginToolDrag(options)
+      pointer('pointer_down')(event)
+    },
     navigate(action, anchor, time) {
       // Buttons and rAF share this host clock. A rAF timestamp can precede an
       // event dispatched earlier in that frame; normalize both in one place.

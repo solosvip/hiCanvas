@@ -6,7 +6,7 @@ import { createMediaIntake, MEDIA_ACCEPT } from '../src/new-editor/media-intake.
 // A stand-in window: the editor area, the board 100 from its left and 40 from its top, and an
 // uploader that only notes what it was given. How it looks and saves is checked in a window.
 function setup() {
-  const brought = []
+  const brought = [], busy = []
   let disposed = false
   class Element extends EventTarget {
     children = []
@@ -15,23 +15,28 @@ function setup() {
     remove() { this.parent.children = this.parent.children.filter(child => child !== this) }
   }
   const document = { createElement: tag => Object.assign(new Element(tag), { clicked: 0, click() { this.clicked++ } }) }
-  const host = new Element('div')
+  document.body = new Element('body')
+  const area = new Element('main')
   const canvas = Object.assign(new Element('div'), { clientWidth: 800, clientHeight: 600, getBoundingClientRect: () => ({ left: 100, top: 40 }) })
   const createUpload = options => {
     assert.equal(options.document, document)
-    return { importFiles: async (files, point) => { brought.push([files.map(file => file.name), point]) }, dispose: () => { disposed = true } }
+    options.onBusy(true)
+    const importFiles = async (files, point, id) => { brought.push([files.map(file => file.name), point, ...id ? [id] : []]) }
+    return { importFiles, dispose: () => { disposed = true } }
   }
-  const media = createMediaIntake({ host, canvas, session: {}, interaction: {}, metadata: {}, onError() {}, createUpload })
+  const onBusy = value => busy.push(value)
+  const media = createMediaIntake({ area, canvas, session: {}, interaction: {}, metadata: {}, onError() {}, onBusy, createUpload })
   const drag = (type, { files = [], types = files.length ? ['Files'] : ['text/plain'], x = 0, y = 0 } = {}) => {
     const event = Object.assign(new Event(type, { cancelable: true }), { clientX: x, clientY: y, dataTransfer: { types, files, dropEffect: 'none' } })
-    host.dispatchEvent(event)
+    area.dispatchEvent(event)
     return [event.defaultPrevented, event.dataTransfer.dropEffect]
   }
-  return { host, media, brought, drag, disposed: () => disposed, picker: () => host.children.find(child => child.tag === 'input') }
+  const picker = () => document.body.children.find(child => child.tag === 'input')
+  return { media, brought, busy, drag, disposed: () => disposed, picker }
 }
 const file = name => ({ name })
 
-test('拖进编辑区的文件以松手的点为中心放；拖的不是文件不管', () => {
+test('拖进编辑器任何地方（提示条上也算）的文件，以松手的点为中心放；拖的不是文件不管', () => {
   const f = setup()
   assert.deepEqual(f.drag('dragover', { files: [file('a.png')] }), [true, 'copy'])
   assert.deepEqual(f.drag('drop', { files: [file('a.png'), file('b.mp4')], x: 400, y: 340 }), [true, 'none'])
@@ -58,12 +63,14 @@ test('⌘U：选文件框可多选、只列能放的种类；选好的放在视�
   assert.equal(f.brought.length, 1, '取消选择')
 })
 
-test('粘贴的文件交给上传；关掉以后不再接拖入，选文件框拿走，上传也收掉', async () => {
+test('粘贴的文件交给上传，替换放在视野正中；上传忙不忙照传；关掉以后不再接拖入，选文件框拿走，上传也收掉', async () => {
   const f = setup()
   await f.media.paste([file('c.png')], { x: 1, y: 2 })
-  assert.deepEqual(f.brought, [[['c.png'], { x: 1, y: 2 }]])
+  await f.media.replace([file('d.png')], 'shape:d')
+  assert.deepEqual(f.brought, [[['c.png'], { x: 1, y: 2 }], [['d.png'], { x: 400, y: 300 }, 'shape:d']])
+  assert.deepEqual(f.busy, [true])
   f.media.dispose()
   assert.deepEqual([f.picker(), f.disposed()], [undefined, true])
   assert.deepEqual(f.drag('drop', { files: [file('a.png')] }), [false, 'none'])
-  assert.equal(f.brought.length, 1)
+  assert.equal(f.brought.length, 2)
 })
