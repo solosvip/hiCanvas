@@ -1,5 +1,6 @@
 import './style.css'
-import { handleCornerHitSize, handleEdgeHitSize, handleRotationOffset, handleRotationRadius, pointHitSize, touchHitSize, touchRotationOffset } from '../../src/styles/tokens.js'
+import { canvasHandleMetrics } from '../../src/new-editor/handle-metrics.js'
+import { drawInteraction } from '../../src/new-editor/draw-interaction.js'
 import { react } from '@tldraw/state'
 import { createEditorSession, createCanvasInteraction, canvasToolRegistry } from '../../engine/index.js'
 import { mountCanvasRenderer, prepareCanvasFonts, loadGeneratedFrame, measureFrameTitle } from '../../renderer/index.js'
@@ -173,7 +174,24 @@ try {
   const openLink = url => { window.open(url, '_blank', 'noopener,noreferrer') }
   // A check never depends on how the computer is set: light unless asked otherwise.
   const darkSystem = window.matchMedia('(prefers-color-scheme: dark)'), systemTheme = () => darkSystem.matches ? 'dark' : 'light'
-  interaction = createCanvasInteraction({ session, theme: { preference: params.get('theme') || 'light', system: systemTheme() }, flatten: flattenPort, output: { run: options => canvasOutput?.run(options) ?? { status: 'unavailable', reason: 'output-unavailable' }, availability: options => canvasOutput ? canvasOutput.availability(options) : 'output-unavailable' }, clipboard: clipboardAdapter.port, bookmarkMetadata: bookmarkClient, boardId: metadata.conversationId || '', snapping: { enabled: params.get('snapping') === '1', grid: params.get('grid') === '1' }, displayName: params.get('displayName'), onRequestFocus: target => { if (target === 'canvas') host.focus({ preventScroll: true }) }, openLink, toolIds: trailTools ? (params.get('limited') === '1' ? ['select'] : trailTools) : metadata.focusFixture || metadata.annotationFixture || gallery === 'creation' || metadata.textEditingFixture || metadata.connectionEditingFixture || metadata.noteEditingFixture || metadata.outlinesFixture ? Object.keys(canvasToolRegistry) : ['select', 'hand', 'draw', 'highlight'], camera, pageId: metadata.viewState.currentPageId, viewport: { w: host.clientWidth, h: host.clientHeight }, inputDevice: params.get('device') || null, invertZoom: params.get('invertZoom') === '1', reduceMotion: params.get('reduceMotion') === '1', edgeScrolling: params.get('edgeScrolling') !== '0', shortcutsEnabled: params.get('shortcuts') !== '0', controlPointSnapping: params.get('controlSnapping') === '1', measureFrameTitle, handleMetrics: { cornerHit: handleCornerHitSize / 2, edgeHit: handleEdgeHitSize / 2, rotationOffset: handleRotationOffset, rotationRadius: handleRotationRadius, pointHit: pointHitSize / 2, touchHit: touchHitSize / 2, touchRotationOffset } })
+  const fixtureTools = metadata.focusFixture || metadata.annotationFixture || gallery === 'creation' || metadata.textEditingFixture
+    || metadata.connectionEditingFixture || metadata.noteEditingFixture || metadata.outlinesFixture
+  const toolIds = trailTools ? (params.get('limited') === '1' ? ['select'] : trailTools)
+    : fixtureTools ? Object.keys(canvasToolRegistry) : ['select', 'hand', 'draw', 'highlight']
+  const outputPort = {
+    run: options => canvasOutput?.run(options) ?? { status: 'unavailable', reason: 'output-unavailable' },
+    availability: options => canvasOutput ? canvasOutput.availability(options) : 'output-unavailable',
+  }
+  interaction = createCanvasInteraction({
+    session, theme: { preference: params.get('theme') || 'light', system: systemTheme() }, flatten: flattenPort, output: outputPort,
+    clipboard: clipboardAdapter.port, bookmarkMetadata: bookmarkClient, boardId: metadata.conversationId || '',
+    snapping: { enabled: params.get('snapping') === '1', grid: params.get('grid') === '1' }, displayName: params.get('displayName'),
+    onRequestFocus: target => { if (target === 'canvas') host.focus({ preventScroll: true }) }, openLink, toolIds, camera,
+    pageId: metadata.viewState.currentPageId, viewport: { w: host.clientWidth, h: host.clientHeight }, inputDevice: params.get('device') || null,
+    invertZoom: params.get('invertZoom') === '1', reduceMotion: params.get('reduceMotion') === '1',
+    edgeScrolling: params.get('edgeScrolling') !== '0', shortcutsEnabled: params.get('shortcuts') !== '0',
+    controlPointSnapping: params.get('controlSnapping') === '1', measureFrameTitle, handleMetrics: canvasHandleMetrics,
+  })
   if (metadata.clipboardFixture) Object.defineProperty(window, '__HICANVAS_EXTERNAL_CLIPBOARD_PROBE__', { value: createExternalClipboardProbe({ session, interaction, document, onError: showError }) })
   disposers.push(() => interaction.dispose())
   const followSystem = () => interaction.setTheme({ system: systemTheme() })
@@ -235,8 +253,8 @@ try {
     // Reclaim only the former frame's focus. An outside form already focused
     // by its native pointer/default action keeps its own input context.
     if (endedEmbed && document.activeElement?.dataset.embedContent === endedEmbed) host.focus({ preventScroll: true })
-    renderer.setTheme(state.theme); renderer.setCamera(state.camera); renderer.setOverlays(state.overlays); renderer.setTextEditing(state.textEditing); renderer.setVideoInteraction(state); renderer.setEmbedInteraction(state.interactingEmbedId)
-    renderer.setShapeLinks(interaction.getLinks().items); linksUi.update(state, session.state.get().isSubmitting)
+    drawInteraction(renderer, interaction)
+    linksUi.update(state, session.state.get().isSubmitting)
     navigation.update(state); videos?.update(state); images?.update(state); creationUi?.update(state, session.state.get().isSubmitting); textUi?.update(state, session.state.get().isSubmitting); actionsUi?.update(); canvasOutput?.update(); controls?.wake()
     minimap.update(state)
     embedsUi.update(state, session.state.get().isSubmitting)

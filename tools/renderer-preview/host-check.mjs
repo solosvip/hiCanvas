@@ -1,7 +1,9 @@
 import '../test-sandbox.mjs'
 import assert from 'node:assert/strict'
-import { access, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { access, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { constants } from 'node:fs'
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createServer } from 'vite'
@@ -10,8 +12,9 @@ import { previewCacheDir } from './native-lane.mjs'
 
 // #395: the product app as `npm run dev` serves it, on a port of its own and the test
 // sandbox's data. Behind the development switch a synthetic board opens in the new editor,
-// a drag is saved by the local service and undo takes it back; `?editor=old` turns the
-// switch off again and the old editor opens the same board.
+// a drag is saved by the local service and undo takes it back, while selecting and moving
+// the view write nothing; `?editor=old` turns the switch off again and the old editor opens
+// the same board. Then the app is built as it ships: nothing of the new editor is in it.
 const root = fileURLToPath(new URL('../../', import.meta.url)), base = join(root, '.scratch/host-check')
 const executable = process.env.HICANVAS_TEST_ELECTRON
 if (!executable) throw new Error('先设置 HICANVAS_TEST_ELECTRON，复用现有 Electron。')
@@ -47,11 +50,27 @@ try {
   report = JSON.parse(await readFile(join(output, 'report.json'), 'utf8'))
   assert.equal(code, 0, `宿主检查失败，见 ${output}：${report.error || ''}`)
   assert.deepEqual(report.errors, [])
-  assert.deepEqual(report.newEditor, { shapes: 3, oldEditor: 0, dragged: [250, 200], undone: [100, 100] })
-  assert.deepEqual(report.oldEditor, { shapes: 3, newEditor: 0 })
+  // Opening the page binds the board (twice: development mounts twice); nothing else is written.
+  assert.ok(report.openWrites.length && report.openWrites.every(write => write === 'POST /api/conversations/open'), report.openWrites.join())
+  assert.deepEqual(report.newEditor, {
+    shapes: 3, canvases: 1, focused: 'hicanvas-new-editor-canvas', oldEditor: 0, dragged: [250, 200], undone: [100, 100],
+    dragWrites: ['POST /api/canvas/operations'], undoWrites: ['POST /api/canvas/undo'], viewWrites: [],
+  })
+  assert.deepEqual(report.oldEditor, { shapes: 3, newEditor: 0, camera: { x: 0, y: 0, z: 1 } })
+  // Built as `npm run build` does, in a process of its own: the development server above has
+  // already put this one in development mode, and a build here would keep the switch.
+  const dist = join(output, 'dist'), assets = join(dist, 'app-assets'), { NODE_ENV, ...env } = process.env
+  const vite = join(root, 'node_modules/vite/bin/vite.js')
+  await promisify(execFile)(process.execPath, [vite, 'build', '--outDir', dist, '--emptyOutDir', '--logLevel', 'warn'], { cwd: root, env })
+  const files = (await readdir(assets)).filter(name => /\.(js|css)$/.test(name))
+  const shipped = (await Promise.all(files.map(name => readFile(join(assets, name), 'utf8')))).join('\n')
+  assert.ok(shipped.includes('cowart-status'), '正式构建里找不到旧界面：查的不是这份构建')
+  for (const mark of ['hicanvas-new-editor', 'hicanvas:editor', 'hicanvas:actor:', '改动先留在窗口里']) {
+    assert.ok(!shipped.includes(mark), `正式构建里有新编辑器：${mark}`)
+  }
 } finally {
   if (child && child.exitCode === null && child.signalCode === null) child.kill('SIGKILL')
   await server.close()
-  await rm(join(output, 'profile'), { recursive: true, force: true })
+  await Promise.all(['profile', 'dist'].map(name => rm(join(output, name), { recursive: true, force: true })))
 }
 console.log(JSON.stringify({ output, ...report }))

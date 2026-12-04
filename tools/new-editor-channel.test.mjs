@@ -7,6 +7,7 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { createCanvasMiddleware } from '../server/routes.mjs'
 import { createEditorSession } from '../engine/index.js'
+import { createCanvasSnapshot } from '../model/index.js'
 import { createCanvasChannel } from '../src/new-editor/channel.js'
 import { shape } from '../server/fixtures/editor-session-fixture.mjs'
 
@@ -68,15 +69,24 @@ test('本机服务停了：这一笔留在窗口里记为没保存；服务回�
   assert.equal(session.state.get().pending, null)
 })
 
-// A fetch that answers each call from `replies`: a function throws, a number never answers.
+// One reply to a fetch: a function is called (and may throw), 'hang' never answers, and
+// { status, body } answers so; with body 'hang' the status comes but the body never does.
+function answer(reply, init) {
+  let reject
+  const never = () => init.signal.addEventListener('abort', () => reject(init.signal.reason))
+  if (typeof reply === 'function') return reply()
+  if (reply === 'hang') return new Promise((_, fail) => { reject = fail; never() })
+  if (reply.body === 'hang') {
+    return new Response(new ReadableStream({ start(stream) { reject = error => stream.error(error); never() } }), { status: reply.status })
+  }
+  return new Response(typeof reply.body === 'string' ? reply.body : JSON.stringify(reply.body), { status: reply.status })
+}
+// A fetch that answers each call with the next of `replies`, and notes what was asked.
 function scripted(replies) {
   const calls = []
   const fetch = async (url, init) => {
     calls.push({ url, ...init, body: init.body && JSON.parse(init.body), headers: init.headers })
-    const reply = replies.shift()
-    if (typeof reply === 'function') return reply()
-    if (reply === 'hang') return new Promise((_, reject) => init.signal.addEventListener('abort', () => reject(init.signal.reason)))
-    return new Response(typeof reply.body === 'string' ? reply.body : JSON.stringify(reply.body), { status: reply.status })
+    return answer(replies.shift(), init)
   }
   return { calls, fetch }
 }
@@ -91,6 +101,9 @@ test('失败按约定标出原因：连不上、超时、服务端出错算没�
     [{ status: 400, body: { error: '幻灯片排版已锁定', code: 'slides-layout-locked' } }, 'slides-layout-locked'],
     [{ status: 400, body: { error: '命令无效' } }, 'rejected'],
     [{ status: 413, body: 'too large' }, 'rejected'],
+    [{ status: 409, body: 'hang' }, 'conflict'],
+    [{ status: 400, body: 'hang' }, 'rejected'],
+    [{ status: 200, body: 'hang' }, 'unreachable'],
   ]
   for (const [reply, code] of cases) {
     const { fetch } = scripted([reply]), channel = createCanvasChannel({ url: path => path, fetch, timeoutMs: 30, ...quiet })
@@ -98,9 +111,35 @@ test('失败按约定标出原因：连不上、超时、服务端出错算没�
   }
 })
 
-test('回执来了但读不出来：不带原因，让运行时读回去核对；画板被删时通知界面', async () => {
+// Reads always answer with an empty board; every write gets `failure`.
+function failingWrites(failure) {
+  const board = { snapshot: createCanvasSnapshot(), revision: '1' }
+  return async (url, init) => init.method === 'POST' ? answer(failure, init) : new Response(JSON.stringify(board), { status: 200 })
+}
+
+test('运行时拿到通道的标注后的结局：超时和 500 这一笔留在画面上记为没保存，409 和 400 放弃这一笔', async () => {
+  const cases = [
+    ['hang', 'unreachable'], [{ status: 500, body: { error: '本机资料无法完整读取或保存' } }, 'unreachable'],
+    [{ status: 409, body: { error: '版本已改变' } }, 'conflict'], [{ status: 400, body: { error: '命令无效' } }, 'rejected'],
+  ]
+  for (const [failure, code] of cases) {
+    const channel = createCanvasChannel({ url: path => path, fetch: failingWrites(failure), timeoutMs: 30, ...quiet })
+    const session = await createEditorSession({ transport: channel, actor: 'ui:outcomes' })
+    session.beginGesture(); session.preview([shape('a')])
+    const reply = await session.commitGesture().catch(error => ({ error }))
+    const kept = code === 'unreachable'
+    assert.equal(session.store.has('shape:a'), kept, code)
+    assert.equal(session.state.get().pending?.reason ?? null, kept ? 'unsaved' : null, code)
+    assert.equal(kept ? reply.unsaved.code : reply.error.code, code)
+    session.dispose()
+  }
+})
+
+test('回执来了但读不出来、地址本身出错：不带原因，让运行时读回去核对；画板被删时通知界面', async () => {
   const unreadable = createCanvasChannel({ url: path => path, fetch: scripted([{ status: 200, body: 'not json' }]).fetch, ...quiet })
   await assert.rejects(unreadable.commit({ expectedRevision: '1', commands: [shape('a')] }), error => error.code === undefined)
+  const nowhere = createCanvasChannel({ url: () => { throw new Error('没有打开的画板') }, fetch: scripted([]).fetch, ...quiet })
+  await assert.rejects(nowhere.read(), error => error.code === undefined && error.message === '没有打开的画板')
   let deleted = 0
   const fetch = scripted([{ status: 410, body: { error: '画板已删除' } }]).fetch
   const gone = createCanvasChannel({ url: path => path, fetch, ...quiet, onDeleted: () => { deleted++ } })
@@ -126,7 +165,7 @@ test('请求的去处和内容：命令走 operations，粘贴走剪贴板接口
   assert.ok(calls.every(call => call.headers['x-hicanvas-client'] === '1'))
 })
 
-test('订阅：连上的那一下不算，之后每次保存都通知；取消后关掉连接', () => {
+test('订阅：每次保存都通知；每次连上（含断线重连）也通知一次，补上没在听时的改动；取消后关掉连接', () => {
   const sources = []
   class FakeSource {
     constructor(url) { this.url = url; this.listeners = {}; this.closed = false; sources.push(this) }
@@ -140,7 +179,8 @@ test('订阅：连上的那一下不算，之后每次保存都通知；取消�
   assert.equal(source.url, '/board/api/canvas-events')
   source.listeners['canvas-changed']({ data: JSON.stringify({ connected: true }) })
   source.listeners['canvas-changed']({ data: JSON.stringify({ revision: '3' }) })
-  assert.equal(changes, 1)
+  source.listeners['canvas-changed']({ data: JSON.stringify({ connected: true }) })
+  assert.equal(changes, 3)
   stop()
   assert.equal(source.closed, true)
   assert.equal(source.listeners['canvas-changed'], undefined)

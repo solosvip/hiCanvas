@@ -5,40 +5,43 @@ import { mountNewEditor } from './mount.js'
 import { editorActor } from './actor.js'
 import './new-editor.css'
 
-const session = () => { try { return window.sessionStorage } catch { return null } }
+const tabStorage = () => { try { return window.sessionStorage } catch { return null } }
 
 // The open board in the new editor (#395), behind the development switch. Only this
 // writes the board while it is shown: the old editor and its whole-board saves are not
-// mounted at all.
+// mounted at all. Opening, failing to open and failing to save look as they do in the old
+// app (.cowart-status, .hicanvas-save-feedback).
 export default function NewEditor() {
   const host = useRef(null)
   const [status, setStatus] = useState({ opening: true })
   const [attempt, setAttempt] = useState(0)
   useEffect(() => {
-    let active = true, dispose = null
+    const abandoned = new AbortController()
+    let dispose = null
     const boardId = currentConversationId()
     setStatus({ opening: true })
     mountNewEditor(host.current, {
-      channel: createCanvasChannel(), actor: editorActor(boardId, session()), boardId,
-      onStatus: next => { if (active) setStatus(next) },
+      channel: createCanvasChannel(), actor: editorActor(boardId, tabStorage()), boardId, signal: abandoned.signal,
+      onStatus: next => { if (!abandoned.signal.aborted) setStatus(next) },
     }).then(release => {
-      if (!active) return release()
+      if (abandoned.signal.aborted) return release()
       dispose = release
       setStatus(current => current.opening ? {} : current)
-    }, error => { if (active) setStatus({ failed: error }) })
-    return () => { active = false; dispose?.() }
+    }, error => { if (!abandoned.signal.aborted) setStatus({ failed: error }) })
+    return () => { abandoned.abort(); dispose?.() }
   }, [attempt])
-  const message = status.opening ? '正在打开画板…' : status.failed ? `画板打不开：${status.failed.message}`
-    : status.error ? `操作失败：${status.error.message}` : status.notice?.message
   return (
-    <main className="hicanvas-new-editor">
+    <main className="hicanvas-new-editor" aria-label="hiCanvas 无限画布">
       <div className="hicanvas-new-editor-host" ref={host} />
-      {message && (
-        <output className="hicanvas-new-editor-status" role={status.failed || status.error ? 'alert' : 'status'}>
-          {message}
-          {status.failed && <button type="button" onClick={() => setAttempt(value => value + 1)}>重试</button>}
-        </output>
+      {status.opening && <p className="cowart-status hicanvas-new-editor-cover" aria-live="polite">正在加载画布…</p>}
+      {status.failed && (
+        <p className="cowart-status hicanvas-new-editor-cover" role="alert">
+          画板打不开：{status.failed.message}
+          <button type="button" onClick={() => setAttempt(value => value + 1)}>重试</button>
+        </p>
       )}
+      {status.error && <p className="hicanvas-save-feedback" role="alert">操作失败：{status.error.message}</p>}
+      {status.notice && <p className="hicanvas-new-editor-notice" role="status">{status.notice.message}</p>}
     </main>
   )
 }

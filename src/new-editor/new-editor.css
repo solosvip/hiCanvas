@@ -1,15 +1,11 @@
-/* The new editor's page in the app (#395): the board fills the window, messages sit on it. */
+/* The new editor's page in the app (#395): the board fills the window. Opening and errors
+   reuse the old app's .cowart-status and .hicanvas-save-feedback; only notices are new. */
 .hicanvas-new-editor { position: fixed; inset: var(--spacing-none); background: var(--color-neutral); color: var(--color-on-neutral); }
-.hicanvas-new-editor-host, .hicanvas-new-editor-canvas { position: absolute; inset: var(--spacing-none); }
+.hicanvas-new-editor-host, .hicanvas-new-editor-canvas, .hicanvas-new-editor-cover { position: absolute; inset: var(--spacing-none); }
 .hicanvas-new-editor-canvas { touch-action: none; outline: none; }
-.hicanvas-new-editor-status {
-  position: fixed; top: var(--spacing-sm); left: var(--spacing-sm); display: flex; align-items: center; gap: var(--spacing-sm);
-  padding: var(--spacing-sm); border-radius: var(--radius-sm); background: var(--color-surface); color: var(--color-on-surface);
+.hicanvas-new-editor-cover { margin: var(--spacing-none); background: var(--color-neutral); }
+.hicanvas-new-editor-notice {
+  position: fixed; top: var(--spacing-sm); left: var(--spacing-sm); margin: var(--spacing-none); padding: var(--spacing-sm);
+  border-radius: var(--radius-sm); background: var(--color-surface); color: var(--color-on-surface);
   font-family: var(--font-body-md); font-size: var(--text-body-md);
 }
-.hicanvas-new-editor-status button {
-  font: inherit; color: var(--color-on-surface); background: var(--color-neutral); border: none; border-radius: var(--radius-sm);
-  padding: var(--spacing-sm); cursor: pointer;
-}
-.hicanvas-new-editor-status button:hover { background: var(--color-on-neutral); color: var(--color-surface); }
-.hicanvas-new-editor-status button:focus-visible { outline: var(--spacing-xs) solid var(--color-on-neutral); outline-offset: var(--spacing-xs); }

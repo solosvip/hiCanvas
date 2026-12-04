@@ -4,7 +4,8 @@ import assert from 'node:assert/strict'
 import { wantsNewEditor } from '../src/new-editor/switch.js'
 import { editorActor } from '../src/new-editor/actor.js'
 
-// #395: the new editor in the app: its development switch and its editing identity per board.
+// #395: what the app settles before the new editor opens: whether to use it (the
+// development switch) and the editing identity it writes under.
 const memory = () => {
   const items = new Map()
   return { getItem: key => items.get(key) ?? null, setItem: (key, value) => items.set(key, String(value)), removeItem: key => items.delete(key) }
