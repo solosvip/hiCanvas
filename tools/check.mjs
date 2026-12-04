@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { parse } from '@babel/parser'
 import { checkElectronLaunch } from './check-electron-launch.mjs'
 import {checkContentIsolation} from './check-content-isolation.mjs'
-import { checkIconLibrary } from './check-icon-library.mjs'
+import { checkIconLibrary, checkIconSources } from './check-icon-library.mjs'
 import { countLines, isSourcePath, lineProblem, widthProblems } from './file-lines.mjs'
 import { addedLines } from './git-diff.mjs'
 import { checkCommits } from './commit-lines.mjs'
@@ -287,6 +287,7 @@ try {
   errors.push(...excepted.errors)
   for (const commit of excepted.excepted) process.stdout.write(`行数例外放行（用户已同意）：${commit}\n`)
   if (contents.has('package.json')) errors.push(...checkIconLibrary(JSON.parse(contents.get('package.json'))))
+  errors.push(...checkIconSources(files, contents))
   if (files.includes('tools/check-restricted-imports.mjs')) {
     try {
       execFileSync(process.execPath, ['tools/check-restricted-imports.mjs', ...(staged ? ['--staged'] : []), ...(baseline ? ['--base', baseline] : [])], { cwd: root, stdio: 'pipe' })

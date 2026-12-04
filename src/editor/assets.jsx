@@ -3,7 +3,8 @@ import { getAssetUrlsByImport } from "@tldraw/assets/imports.vite"
 import { cowartAssetCacheKey, cowartBlobFromBase64, createCowartAssetObjectUrlCache } from "../cowartAssetCache.js"
 import { hasCowartWidgetBridge, readCowartPageAsset } from "../cowartClient.js"
 import { readFileAsDataUrl } from './readFileAsDataUrl.jsx'
-import { iconSvgSources, PAGE_ASSETS_ROUTE, GLOBAL_ASSETS_ROUTE, COWART_HTML_DRAFT_URL_ORIGIN } from './configuration.jsx'
+import { PAGE_ASSETS_ROUTE, GLOBAL_ASSETS_ROUTE, COWART_HTML_DRAFT_URL_ORIGIN } from './configuration.jsx'
+import { interfaceIconUrls } from './interface-icons.js'
 const cowartAssetUrls = buildCowartAssetUrls()
 const cowartAssetObjectUrlCache = createCowartAssetObjectUrlCache({
   getKey: (asset) => `${window.openai?.toolOutput?.canvasDir || window.openai?.toolOutput?.projectDir || ''}\u001e${cowartAssetCacheKey(asset)}`,
@@ -25,12 +26,10 @@ const cowartTldrawAssetStore = {
 if (typeof window !== 'undefined') {
   window.addEventListener('beforeunload', revokeCowartAssetObjectUrls, { once: true })
 }
+// The interface's icons are Lucide's (./interface-icons.js). A name not mapped there, as
+// the font samples kept on purpose, stays tldraw's.
 function buildCowartAssetUrls() {
-  const icons = {}
-  for (const [path, source] of Object.entries(iconSvgSources)) {
-    const name = path.split('/').pop().replace(/\.svg$/, '')
-    icons[name] = `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(source)))}`
-  }
+  const icons = interfaceIconUrls()
   let base = {}
   try {
     base = getAssetUrlsByImport()

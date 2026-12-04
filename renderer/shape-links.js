@@ -2,7 +2,9 @@ import { createElement as h, memo } from 'react'
 import { atom } from '@tldraw/state'
 import { useValue } from '@tldraw/state-react'
 import { normalizeHttpUrl } from '../model/index.js'
+import { Link as LinkGlyph } from 'lucide'
 import { boxPolygon, clipPolygon } from './polygon-clip.js'
+import { Icon } from './icon-element.js'
 
 const positioned = Object.freeze({ position: 'absolute', left: 'var(--spacing-none)', top: 'var(--spacing-none)', transformOrigin: '0 0' })
 const style = `.hicanvas-shape-link { color: var(--color-shape-link-ink); }
@@ -73,8 +75,7 @@ const Link = memo(function Link({ item, hitSize }) {
       width: 'var(--spacing-shape-link-hit)', height: 'var(--spacing-shape-link-hit)', cursor: 'pointer' } },
     h('span', { 'aria-hidden': true, style: { position: 'absolute', right: 'var(--spacing-shape-link-inset)', top: 'var(--spacing-shape-link-inset)',
       width: 'var(--spacing-shape-link-tile)', height: 'var(--spacing-shape-link-tile)', backgroundColor: 'var(--color-shape-link-background)', borderRadius: 'var(--radius-xs)', display: 'grid', placeItems: 'center', pointerEvents: 'none' } },
-      h('svg', { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 'var(--spacing-overlay-selection-stroke)', style: { width: 'var(--spacing-shape-link-icon)', height: 'var(--spacing-shape-link-icon)' } },
-        h('path', { d: 'M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2', strokeLinecap: 'round', strokeLinejoin: 'round' })))))
+      h(Icon, { icon: LinkGlyph, style: { width: 'var(--spacing-shape-link-icon)', height: 'var(--spacing-shape-link-icon)' } }))))
 })
 
 function LinkWorld({ camera, items, hitSize }) {

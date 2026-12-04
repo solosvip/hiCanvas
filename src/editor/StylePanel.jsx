@@ -1,4 +1,5 @@
 // 基于 Cowart 38bdafeff47374ddbc11b12bddbc4f1f4cf14587 的 App.jsx 按职责拆分；MIT，© 2026 Twox。
+import { Lock, LockOpen } from 'lucide-react'
 import { DefaultStylePanel, DefaultStylePanelContent, useEditor, useValue } from "tldraw"
 import { useEffect, useState } from "react"
 import { AI_IMAGE_SIZE_MIN, AI_IMAGE_SIZE_MAX, AI_IMAGE_ASPECT_PRESETS } from './configuration.jsx'
@@ -178,28 +179,9 @@ function CowartAiImageStyleControls() {
     </div>
   )
 }
+// Lucide's lock, shut or open (DESIGN.md「图标」, #359).
 function CowartAspectLockIcon({ locked }) {
-  if (locked) {
-    return (
-      <svg
-        aria-hidden="true"
-        className="cowart-ai-lock-icon"
-        viewBox="0 0 20 20"
-      >
-        <rect x="4.5" y="8.5" width="11" height="8" rx="2" />
-        <path d="M7 8.5V6a3 3 0 0 1 6 0v2.5" />
-      </svg>
-    )
-  }
-  return (
-    <svg
-      aria-hidden="true"
-      className="cowart-ai-lock-icon"
-      viewBox="0 0 20 20"
-    >
-      <rect x="4.5" y="8.5" width="11" height="8" rx="2" />
-      <path d="M7 8.5V6.5a3 3 0 0 1 5.8-1.1" />
-    </svg>
-  )
+  const Icon = locked ? Lock : LockOpen
+  return <Icon aria-hidden="true" className="cowart-ai-lock-icon" />
 }
 export { CowartStylePanel, CowartAiImageStyleControls, CowartAspectLockIcon }

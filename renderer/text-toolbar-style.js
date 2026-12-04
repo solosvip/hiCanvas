@@ -48,11 +48,6 @@ ${bar} button:disabled { color: var(--color-text-toolbar-disabled); cursor: defa
 ${bar} svg {
   width: var(--spacing-text-toolbar-icon);
   height: var(--spacing-text-toolbar-icon);
-  fill: none;
-  stroke: currentColor;
-  stroke-width: var(--spacing-text-toolbar-icon-stroke);
-  stroke-linecap: round;
-  stroke-linejoin: round;
 }
 [data-text-link-input] {
   box-sizing: border-box;
