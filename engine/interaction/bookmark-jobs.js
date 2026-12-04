@@ -1,6 +1,7 @@
 import { react } from '@tldraw/state'
 import { bookmarkTarget, bookmarkPlan } from '../bookmarks.js'
 import { normalizeBookmarkMedia } from '../../model/index.js'
+import { withCleanupFailed } from './cleanup-notice.js'
 
 const messages = {
   target_not_public: '此网址不在公开网络上，不能读取信息。', invalid_url: '网址无效。',
@@ -32,9 +33,7 @@ export function createBookmarkJobs({ session, pageId, boardId, read, change, por
     jobs.delete(job.id)
     clearTimeout(job.timer)
     void Promise.resolve().then(() => job.release?.()).then(() => job.resolve({ status, ...data }), () => {
-      // One sentence: the first part's own full stop gives way to the semicolon.
-      const before = String(data.message || job.mediaNotice || '书签处理已结束').replace(/。$/, '')
-      if (!disposed) notice(`${before}；本次临时文件未完全清理，请稍后重试。`)
+      if (!disposed) notice(withCleanupFailed(data.message || job.mediaNotice || '书签处理已结束'))
       job.resolve({ status, ...data, cleanupFailed: true })
     })
     onEvent?.(job, status, data); notify()
