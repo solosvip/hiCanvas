@@ -96,8 +96,13 @@ test('a failed face rejects preparation, leaves no partial registration, and can
   assert.throws(() => prepareCanvasFonts({}), /不支持本地字体/)
 })
 
-test('a standalone Vite build emits thirteen unchanged font files for sixteen styles without inlining', async () => {
+test('a standalone Vite build emits thirteen unchanged font files for sixteen styles without inlining', async t => {
   const output = await mkdtemp(join(tmpdir(), 'hicanvas-font-build-'))
+  // Built as `npm run build` builds: tests run in development (tools/run-tests.mjs, #412), and
+  // Vite builds in whatever mode NODE_ENV names.
+  const mode = process.env.NODE_ENV
+  process.env.NODE_ENV = 'production'
+  t.after(() => { if (mode === undefined) delete process.env.NODE_ENV; else process.env.NODE_ENV = mode })
   try {
     await build({ configFile: false, publicDir: false, logLevel: 'silent', build: {
       assetsInlineLimit: config.build.assetsInlineLimit, outDir: output,
