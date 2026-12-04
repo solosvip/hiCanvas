@@ -17,3 +17,14 @@
 }
 .hicanvas-new-editor-alerts .hicanvas-save-feedback { position: static; margin: var(--spacing-none); pointer-events: auto; }
 .hicanvas-new-editor-alert-slot { display: contents; }
+/* A version conflict's notice (#398): the old app's colours, border and shadow (src/editor/App.jsx,
+   showSaveConflict), first in the same column; its frame and buttons are the save notice's
+   (src/styles/feedback.css). */
+.hicanvas-conflict-notice {
+  margin: var(--spacing-none);
+  color: var(--color-warning-ink);
+  background: var(--color-warning-surface);
+  border: var(--spacing-alert-border) solid var(--color-warning-border);
+  box-shadow: var(--spacing-none) var(--spacing-alert-shadow-y) var(--spacing-alert-shadow-blur) var(--color-alert-shadow);
+  pointer-events: auto;
+}

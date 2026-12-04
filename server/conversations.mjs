@@ -244,6 +244,11 @@ export function createConversations(root = defaultRoot) {
     },
     undo(id, expectedRevision, actor) { return commit(id, expectedRevision, actor, snapshot => history.undo(id, actor, snapshot)) },
     redo(id, expectedRevision, actor) { return commit(id, expectedRevision, actor, snapshot => history.redo(id, actor, snapshot)) },
+    // Leaves the board as it is; only that editor's undo and redo go (#398).
+    forgetHistory(id, actor) {
+      if (typeof actor !== 'string' || !actor.trim()) throw httpError('需要操作者。')
+      history.forgetActor(id, actor)
+    },
     // ADR 0006：仅供 PUT /api/canvas，换上新编辑器后删除的临时例外。
     replaceLegacySnapshot(id, expectedRevision, snapshot) {
       return commit(id, expectedRevision, 'legacy-ui', () => ({ snapshot }))

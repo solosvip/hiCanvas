@@ -57,6 +57,8 @@ export function createCanvasChannel({
       : request('/api/canvas/operations', { method: 'POST', body: { expectedRevision, operations: commands, recordBasis }, actor }),
     undo: ({ expectedRevision, actor }) => request('/api/canvas/undo', { method: 'POST', body: { expectedRevision }, actor }),
     redo: ({ expectedRevision, actor }) => request('/api/canvas/redo', { method: 'POST', body: { expectedRevision }, actor }),
+    // Once work the service would not take is given up (#398).
+    forgetHistory: actor => request('/api/canvas/history', { method: 'DELETE', actor }),
     copyContent: ({ ids, expectedRevision, recordBasis }) =>
       request('/api/canvas/clipboard/copy', { method: 'POST', body: { ids, expectedRevision, recordBasis } }),
     // Beside the board, not in it (ADR 0010): the view it was left at and what is selected.

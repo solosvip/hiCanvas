@@ -54,6 +54,23 @@ test('交错操作者各撤各的，同名操作者在其他画板没有历史',
   assert.match(other.body.error, /没有可撤销/)
 })
 
+test('放弃没存上的改动后只清掉这个窗口的撤销重做：画板和别人的历史不动，不带操作者拒绝（#398）', async t => {
+  const f = await open(t)
+  await f.edit('ui:A', [shape('A')]); await f.edit('ui:A', [shape('A2')]); await f.edit('ai:B', [shape('B')])
+  assert.equal((await f.move('undo', 'ui:A')).status, 200)
+  const before = await f.read()
+  const forget = headers => f.api('/api/canvas/history' + f.query, 'DELETE', undefined, headers)
+  assert.equal((await forget({})).status, 400)
+  assert.equal((await forget({ 'x-hicanvas-actor': 'ui:A' })).status, 200)
+  assert.deepEqual(await f.read(), before)
+  for (const [direction, words] of [['undo', /没有可撤销/], ['redo', /没有可重做/]]) {
+    const refused = await f.move(direction, 'ui:A')
+    assert.equal(refused.status, 409)
+    assert.match(refused.body.error, words)
+  }
+  assert.equal((await f.move('undo', 'ai:B')).status, 200)
+})
+
 test('被其他操作者改过的记录拒绝撤销，拒绝后内容、版本和历史保持', async t => {
   const f = await open(t)
   await f.edit('ui:A', [shape('shared')])

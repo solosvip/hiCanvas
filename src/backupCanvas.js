@@ -1,7 +1,9 @@
-import { downloadCowartFile } from '../cowartClient.js'
+import { downloadCowartFile } from './cowartClient.js'
 
-export async function backupCanvas(editor) {
-  const json = JSON.stringify(editor.store.getStoreSnapshot(), null, 2)
+// Saves the board's records as a JSON file in Downloads before a version conflict's work is
+// given up, for the old app and the new editor alike (#398). Resolves to the records saved.
+export async function backupCanvas(store) {
+  const json = JSON.stringify(store.getStoreSnapshot(), null, 2)
   const backupStore = JSON.parse(json).store
   const downloaded = await downloadCowartFile({
     fileName: `hicanvas-unsaved-${Date.now()}.json`, mimeType: 'application/json',

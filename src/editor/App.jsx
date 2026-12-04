@@ -1,6 +1,6 @@
 // 基于 Cowart 38bdafeff47374ddbc11b12bddbc4f1f4cf14587 的 App.jsx 按职责拆分；MIT，© 2026 Twox。
 import { Tldraw } from "tldraw"
-import { backupCanvas } from './backupCanvas.js'
+import { backupCanvas } from '../backupCanvas.js'
 import { watchCanvasLifecycle } from '../conversations/canvasLifecycle.js'
 import { reportCowartStartup } from "../widgetStartup.js"
 import { useCallback, useEffect, useState } from "react"
@@ -218,7 +218,7 @@ function App() {
         backup.disabled = true
         const backupVersion = documentChangeVersion
         try {
-          const backupStore = await backupCanvas(editor)
+          const backupStore = await backupCanvas(editor.store)
           if (isDisposed) return
           conflictBackupVersion = backupVersion
           conflictBackupStore = backupStore

@@ -21,5 +21,7 @@ export function createCanvasHistory() {
     undo: (id, actor, snapshot) => move('undo', id, actor, snapshot),
     redo: (id, actor, snapshot) => move('redo', id, actor, snapshot),
     forget: id => canvases.delete(id),
+    // One window's undo and redo, after it gave up work the board would not take (#398).
+    forgetActor: (id, actor) => canvases.get(id)?.delete(actor),
   }
 }
