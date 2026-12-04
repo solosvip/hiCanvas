@@ -88,20 +88,22 @@ try {
   // only once the backup holds what the window showed, then the latest board, which undo leaves
   // be. The old app then keeps its 「尚未保存」 notice and puts its view back at the origin; the
   // new one does neither, and its notice comes first in its column (the old one floats over).
+  // After the backup the keyboard stays on its button (the old one drops it).
   const ask = '画布已被其他操作更新，当前修改尚未保存。请先备份，再加载最新画布。'
   const saved = '备份已保存到下载目录。现在可以加载最新画布。'
-  const conflict = (first, backup, latest) => ({
-    asked: { text: ask, buttons: [['备份当前修改', false], ['加载最新画布', true]], first },
+  const conflict = (first, backup, latest, focused) => ({
+    asked: { text: ask, buttons: [['备份当前修改', false], ['加载最新画布', true]], first, focused: null },
     backup: { name: true, state: 'completed', at: backup },
-    backedUp: { text: saved, buttons: [['备份当前修改', false], ['加载最新画布', false]], first },
+    backedUp: { text: saved, buttons: [['备份当前修改', false], ['加载最新画布', false]], first, focused },
     gone: null, loaded: latest, afterUndo: latest,
   })
   const { looks, notices: afterLoad, ...newConflict } = report.conflict
-  assert.deepEqual(newConflict, conflict(true, [120, 100], [150, 300]))
-  // Until #415, undoing with nothing left to undo says so in the error line.
-  assert.ok(afterLoad.every(text => text.startsWith('操作失败：无法撤销')), afterLoad.join())
+  assert.deepEqual(newConflict, conflict(true, [120, 100], [150, 300], '备份当前修改'))
+  // The history went with the load: undo finds nothing (it would otherwise trip on the edit the
+  // conflict touched). Until #415 that shows in the error line.
+  assert.deepEqual(afterLoad, ['操作失败：无法撤销：该操作者没有可撤销的事务。'])
   const { looks: oldLooks, notices: oldAfterLoad, logged: oldLogged, view: oldView, ...oldRest } = oldConflict
-  assert.deepEqual(oldRest, conflict(false, [350, 400], [300, 500]))
+  assert.deepEqual(oldRest, conflict(false, [350, 400], [300, 500], null))
   assert.deepEqual([oldAfterLoad, oldView], [[notice], { x: 0, y: 0, z: 1 }])
   assert.deepEqual(oldLogged, ['TypeError: Failed to fetch', 'Error: 画板已被其他操作更新。请读取最新版本后合并修改。'])
   // The old notice's padding, border, corners and shadow; its words at the column's size, its

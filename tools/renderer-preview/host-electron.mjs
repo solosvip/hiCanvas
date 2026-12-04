@@ -144,9 +144,10 @@ app.whenReady().then(async () => {
     // that rectangle meanwhile: the edit no longer fits the board and is stuck. The notice asks
     // for a backup first; once it is saved, the latest board is loaded, and undo leaves it be.
     // `selector` finds the notice: the new editor's, or the old app's.
+    // `focused`: the button the keyboard is on, if it is in the notice.
     const conflictNotice = selector => run(`(notice => notice && {
       text: notice.firstChild.textContent, buttons: [...notice.querySelectorAll('button')].map(button => [button.textContent, button.disabled]),
-      first: !notice.previousElementSibling,
+      first: !notice.previousElementSibling, focused: notice.contains(document.activeElement) ? document.activeElement.textContent : null,
     })(document.querySelector(${JSON.stringify(selector)}))`)
     // How the notice looks, as the page lays it out.
     const looks = selector => run(`(notice => {

@@ -1,20 +1,24 @@
+/* The save notice and a version conflict's (#398) share their frame: words, then buttons. */
+.hicanvas-save-feedback,
+.hicanvas-conflict-notice {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--spacing-md);
+  padding: var(--spacing-md);
+  border-radius: var(--radius-md);
+  font-family: var(--font-body-md);
+  font-size: var(--text-body-md);
+}
 .hicanvas-save-feedback {
   position: fixed;
   z-index: var(--tl-layer-toasts);
   top: calc(var(--spacing-xl) + var(--spacing-xl));
   left: var(--spacing-md);
   right: var(--spacing-md);
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--spacing-md);
-  padding: var(--spacing-md);
   color: var(--color-error);
   background: var(--color-surface);
   border: var(--spacing-xs) solid var(--color-error);
-  border-radius: var(--radius-md);
-  font-family: var(--font-body-md);
-  font-size: var(--text-body-md);
 }
 .hicanvas-save-feedback button,
 .hicanvas-conflict-notice button {

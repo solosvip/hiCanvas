@@ -38,8 +38,8 @@ async function conflicted(t, { backup = async store => structuredClone(store.get
   const document = { createElement() { return new Element(this) } }
   const notices = new Element(document), forgotten = []
   notices.append(new Element(document))
-  let forgetFails = null
-  const forgetHistory = async () => { if (forgetFails) throw forgetFails; forgotten.push(true) }
+  let forgetFails = null, forgetGate = null
+  const forgetHistory = async () => { await forgetGate; if (forgetFails) throw forgetFails; forgotten.push(true) }
   const stop = offerConflictBackup({ notices, session, forgetHistory, backup })
   t.after(stop)
   async function conflict(x, y) {
@@ -57,8 +57,17 @@ async function conflicted(t, { backup = async store => structuredClone(store.get
   return {
     host, session, notices, notice, parts, press, forgotten, stop, conflict,
     unreadable: error => { unreadable = error }, forgetFails: error => { forgetFails = error },
-    // Holds every read until the returned function is called.
-    holdReads: () => { let release; gate = new Promise(resolve => { release = resolve }); return () => { gate = null; release() } },
+    // Hold every read, or the forgetting of the history, until the returned function is called.
+    holdReads: () => {
+      let release
+      gate = new Promise(resolve => { release = resolve })
+      return () => { gate = null; release() }
+    },
+    holdForget: () => {
+      let release
+      forgetGate = new Promise(resolve => { release = resolve })
+      return () => { forgetGate = null; release() }
+    },
   }
 }
 const draw = async (session, ...commands) => { session.beginGesture(); session.preview(commands); return session.commitGesture() }
@@ -97,6 +106,7 @@ test('备份里存的是画面上的改动；备份以后又改，要再备份�
   await settle()
   const { message, reload } = board.parts()
   assert.equal(reload.disabled, true)
+  assert.equal(message.textContent, '画布又有新修改，请再次备份后加载最新画布。', '一改就说要再备份')
   await board.press('reload')
   assert.equal(message.textContent, '画布又有新修改，请再次备份后加载最新画布。')
   assert.deepEqual(at(board.session), [40, 0])
@@ -130,6 +140,46 @@ test('读最新画布的时候又改了：不加载，要再备份；备份后�
   again.unreadable(unreachable())
   await again.press('reload')
   assert.equal(again.parts().message.textContent, '画布又有新修改，请再次备份后加载最新画布。')
+})
+
+test('清撤销记录的时候又存进一笔：不放弃，这一笔留在画面上，要再备份', async t => {
+  const board = await conflicted(t)
+  await board.press('save')
+  const release = board.holdForget()
+  board.parts().reload.dispatchEvent(new Event('click'))
+  await settle()
+  await draw(board.session, update('shared', { x: 45 }))
+  release()
+  await settle()
+  assert.equal(board.forgotten.length, 1)
+  assert.equal(at(board.session)[0], 45, '备份里没有的这一笔没被放弃')
+  assert.equal(board.parts().message.textContent, '画布又有新修改，请再次备份后加载最新画布。')
+  assert.equal(board.parts().reload.disabled, true)
+})
+
+test('正拖着的时候按加载：不清撤销记录、不加载，说明原因；松手后再按就加载', async t => {
+  const board = await conflicted(t)
+  await board.press('save')
+  board.session.beginGesture()
+  await board.press('reload')
+  assert.equal(board.parts().message.textContent, '加载失败，当前修改仍保留在画布中：请先结束当前操作，再加载最新画布。')
+  assert.equal(board.forgotten.length, 0)
+  assert.equal(board.parts().reload.disabled, false)
+  board.session.cancelGesture()
+  await board.press('reload')
+  assert.deepEqual(at(board.session), [0, 99])
+})
+
+test('有了备份以后，画板再怎么改也只比对一次', async t => {
+  const board = await conflicted(t)
+  await board.press('save')
+  const read = board.session.store.getStoreSnapshot.bind(board.session.store)
+  let reads = 0
+  board.session.store.getStoreSnapshot = () => { reads++; return read() }
+  t.after(() => { board.session.store.getStoreSnapshot = read })
+  for (const x of [30, 31, 32, 33]) { await draw(board.session, update('shared', { x })); await settle() }
+  assert.equal(reads, 1)
+  assert.equal(board.parts().reload.disabled, true)
 })
 
 test('备份失败、读不到最新画布、清不掉撤销记录：改动都留在画面上并说明原因，可以再试', async t => {
@@ -168,7 +218,16 @@ test('服务端拒收没存上的改动：照样先备份再加载，提示里�
   host.beforeCommit(() => { throw Object.assign(new Error('服务端拒收。'), { code: 'invalid-input' }) })
   await draw(session, shape('b'))
   assert.equal(session.state.get().pending.reason, 'rejected')
-  assert.equal(notices.children[0].children[0].textContent, '本机服务没有收下当前修改：服务端拒收。请先备份，再加载最新画布。')
+  const message = notices.children[0].children[0]
+  assert.equal(message.textContent, '本机服务没有收下当前修改：服务端拒收。请先备份，再加载最新画布。')
+  // Then someone else's change and one more stroke: now it is a conflict, and the notice says so.
+  host.beforeCommit(null)
+  await host.remote([shape('b'), update('b', { y: 5 })])
+  await draw(session, shape('d'))
+  await session.whenIdle()
+  assert.equal(session.state.get().pending?.reason, 'conflict')
+  await settle()
+  assert.equal(message.textContent, CONFLICT)
 })
 
 test('关掉以后提示收走，之后的冲突也不再出提示', async t => {
