@@ -61,7 +61,8 @@ test('虚线和圆点的空隙可穿透，端帽圆点及四档实线粗细按�
 })
 
 test('压感笔迹随压力变粗；荧光笔保持测得宽度，重复计算不改记录', () => {
-  const pressure = z => [segment([{ x: 0, y: 0, z }, { x: 100, y: 0, z }], 'straight')]
+  // A free run: a Shift straight piece fills in points of its own pressure (#390).
+  const pressure = z => [segment([{ x: 0, y: 0, z }, { x: 100, y: 0, z }], 'free')]
   const thin = stroke({ dash: 'draw', isPen: true, segments: pressure(0.1) })
   const thick = stroke({ dash: 'draw', isPen: true, segments: pressure(1) })
   assert.equal(pointInShape(thin, { x: 50, y: 4 }), false)

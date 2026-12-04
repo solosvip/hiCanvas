@@ -147,6 +147,16 @@ const rotate = ([x, y], [cx, cy], angle) => {
   return [dx * c - dy * s + cx, dx * s + dy * c + cy]
 }
 
+// Points right after the start that lie closer to it than half its width are not drawn;
+// the start then faces the first point that is (#390, 2026-12-04: a stylus start pressed
+// harder before a straight piece lost the point 5.146 away once the start was 10.34 wide).
+function dropCrowdedStart(piece) {
+  const [start] = piece
+  let skip = 1
+  while (skip < piece.length - 1 && dist(piece[skip].point, start.point) < start.radius / 2) skip++
+  return skip === 1 ? piece : [{ ...start, vector: unit(start.point, piece[skip].point) }, ...piece.slice(skip)]
+}
+
 // The two edges of one piece. `endGap`: points this close to the end (along the ink)
 // are left out (0.4 of the ink width for a whole stroke's last piece). At a point whose next step
 // turns more than 90° away: below cosine −0.62 a half circle around its input (14
@@ -155,6 +165,7 @@ const rotate = ([x, y], [cx, cy], angle) => {
 // the normal of the blended direction; points closer than 0.62·size to the last kept
 // one on the same edge are skipped.
 export function edges(piece, size, endGap, smoothing = 0.62) {
+  piece = dropCrowdedStart(piece)
   const total = piece.at(-1).runningLength, minimum = (size * smoothing) ** 2, left = [], right = []
   let facing = piece[0].vector, lastLeft = piece[0].point, lastRight = lastLeft, first, radius
   for (let i = 0; i < piece.length; i++) {
