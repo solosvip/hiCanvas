@@ -1,11 +1,10 @@
 import { createCanvasStore } from '../../model/index.js'
 import { mountCanvasRenderer } from '../../renderer/index.js'
-import { getShapeContour } from '../../renderer/geometry.js'
+import { getStrokeGeometry } from '../../renderer/geometry.js'
 import { createStrokeGallery, strokeProps } from './stroke-fixtures.js'
 
 const settled = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
 const check = (condition, message) => { if (!condition) throw new Error(message) }
-const pathOf = points => points.map((p, i) => `${i ? 'L' : 'M'}${p.x},${p.y}`).join(' ') + ' Z'
 
 export async function runStrokeProbe() {
   const fixture = createStrokeGallery('stroke-styles'), raw = createCanvasStore()
@@ -25,10 +24,9 @@ export async function runStrokeProbe() {
     let contours = 0
     for (const record of Object.values(fixture.snapshot.store).filter(r => r.type === 'draw')) {
       const paths = [...host.querySelectorAll(`[data-shape-id="${record.id}"] [data-stroke-outline]`)]
-      const expected = getShapeContour(record).outlines.map(pathOf)
-      // Explicit M/L/Z commands permit whitespace omission. Keep this independent
-      // coordinate serializer, comparing every coordinate without formatting noise.
-      check(JSON.stringify(paths.map(path => path.getAttribute('d').replaceAll(' ', ''))) === JSON.stringify(expected.map(path => path.replaceAll(' ', ''))), '绘制与点中使用的笔迹轮廓分叉')
+      // What is painted is the ink the geometry module writes (#378), path for path.
+      const expected = getStrokeGeometry(record).ink.paths
+      check(JSON.stringify(paths.map(path => path.getAttribute('d'))) === JSON.stringify(expected), '画出来的笔迹和几何模块写的路径分叉')
       const element = host.querySelector(`[data-shape-id="${record.id}"]`), svg = element.querySelector('svg')
       check(Math.abs(element.getBoundingClientRect().top - svg.getBoundingClientRect().top) < 0.01, '短笔迹被 SVG 行内基线向下推离模型位置')
       contours++
@@ -39,7 +37,8 @@ export async function runStrokeProbe() {
     raw.put([{ ...first, opacity: 0.4, props: { ...first.props, size: 'xl', color: 'red' } }]); await settled()
     check(reads.size === 1 && reads.has(first.id), '笔迹记录更新误读了其他形状')
     const element = host.querySelector(`[data-shape-id="${first.id}"]`), ink = element.querySelector('[data-stroke-outline]')
-    check(ink.getAttribute('d') !== original && ink.parentElement.getAttribute('fill') === '#e03131' && element.style.opacity === '0.4', '记录更新未刷新粗细、颜色或透明度')
+    const paint = ink.getAttribute('fill') === 'none' ? ink.getAttribute('stroke') : ink.getAttribute('fill')
+    check(ink.getAttribute('d') !== original && paint === '#e03131' && element.style.opacity === '0.4', '记录更新未刷新粗细、颜色或透明度')
     check(host.querySelector('[data-shape-id="shape:stroke-2"]') === other, '更新笔迹替换了无关 DOM')
     const highlighter = { ...first, id: 'shape:probe-highlight', type: 'highlight', x: 20, y: 20, opacity: 1, props: strokeProps('highlight') }
     raw.put([highlighter]); await settled()

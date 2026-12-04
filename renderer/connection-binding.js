@@ -4,19 +4,20 @@ import { pointInPolygon } from './shape-hit.js'
 
 // What an arrow holds on to, in the object's own coordinates (isolated legacy,
 // 2026-12-01, K04, K09): the path of a line, and the middle of a pen line, which is
-// open unless the pen came back to where it began; what is painted of a marker and
-// of a dot of the pen; the outline of everything else. A group is the box around
+// open unless the pen came back to where it began; a painted dot by its ink; a marker
+// and a stroke legacy counts as a dot by what legacy measures them by (#378: the
+// marker's outline, a circle round the dot); the outline of everything else. A group is the box around
 // what is in it. An arrow is bound to the object itself now, but boards may hold
 // one bound to a group. `shapes` measures the object: { bounds, contour } of every type,
 // given by ./bounds.js, which also measures arrows (an arrow may hold on to a line).
-const isDot = ({ center }) => { const { w, h } = pointBounds(center); return w < 1 && h < 1 }
 function targetOutline(context, target, shapes, visiting = new Set()) {
   if (visiting.has(target.id)) return null
   visiting.add(target.id)
   const contour = shapes.contour(target)
   if (contour?.center) {
-    const painted = target.type === 'highlight' || isDot(contour)
-    return painted ? { bounds: contour.bounds, lines: contour.outlines, open: false, painted } : { bounds: pointBounds(contour.center), lines: [contour.center], open: !contour.closed, painted }
+    const painted = target.type === 'highlight' || contour.compact
+    if (painted) return { bounds: contour.bounds, lines: contour.dot ? contour.outlines : [contour.measured], open: false, painted }
+    return { bounds: pointBounds(contour.center), lines: [contour.center], open: !contour.closed, painted }
   }
   if (contour?.outline?.length) return { bounds: shapes.bounds(target), lines: [contour.outline], open: target.type === 'line', painted: false }
   if (target.type !== 'group') return null

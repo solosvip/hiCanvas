@@ -2,31 +2,15 @@
 // 4x 相机、2x 截图；只观察像素和计算后的绘制属性，未读取 SVG 路径。
 export const INK_WIDTHS = Object.freeze({ s: 3, m: 4.5, l: 6, xl: 11 })
 export const HIGHLIGHT_WIDTHS = Object.freeze({ s: 20.16, m: 26.88, l: 40.32, xl: 49.28 })
-const penWidths = { s: [2.75, 5.25, 7.875], m: [3.75, 7.25, 11.125], l: [4.875, 9.375, 14.125], xl: [8.375, 16.25, 24.375] }
-const dots = { s: 4.125, m: 6.125, l: 8.375, xl: 16.25 }
-const slowWidths = { s: 2.4, m: 4, l: 7.1, xl: 16.8 }
 
-// Independent interpolation of measured anchors. Mouse speed is inferred from
-// point spacing, since the persisted records contain no timestamps. This is a
-// visual approximation, not a reproduction of the legacy hand-drawn algorithm.
-export function strokeRadii(shape, points, spacing) {
-  const p = shape.props, size = Object.hasOwn(INK_WIDTHS, p.size) ? p.size : 'm', scale = Math.abs(p.scale || 1)
-  const width = INK_WIDTHS[size]
-  if (shape.type === 'highlight') return points.map(() => HIGHLIGHT_WIDTHS[size] * scale / 2)
-  if (p.dash !== 'draw') return points.map(() => width * scale / 2)
-  if (points.length === 1 && !p.isPen) return [dots[size] * scale / 2]
-  let travelled = 0
-  return points.map((point, i) => {
-    let measured
-    if (p.isPen) {
-      const pressure = Math.max(0, Math.min(1, point.z ?? 0.5)), values = penWidths[size]
-      measured = pressure <= 0.5 ? values[0] + (values[1] - values[0]) * (pressure - 0.1) / 0.4 : values[1] + (values[2] - values[1]) * (pressure - 0.5) / 0.5
-    } else {
-      if (i) travelled += Math.hypot(point.x - points[i - 1].x, point.y - points[i - 1].y)
-      const speed = Math.max(0, Math.min(1, (spacing - 4) / 40))
-      measured = slowWidths[size] * (1 - speed) + width * 0.93 * speed
-      measured += (dots[size] - measured) * Math.exp(-travelled / (width * 3))
-    }
-    return Math.max(width * 0.05, measured) * scale / 2
-  })
+// A stylus line's half width as a share of its size S, by pressure (#378). Read off the
+// legacy editor's paths on 2026-12-04: a dot and a straight line at each pressure
+// k/40 (k = 1…40) at S = 6.4; in between, straight interpolation. Below 1/40 it stays
+// at the 1/40 value. 0.5 is exact (a dot's radius there is 3.663919189857866).
+const PEN = [1.5655, 1.6814, 1.797, 1.912, 2.0266, 2.1406, 2.254, 2.3668, 2.479, 2.5906, 2.7014, 2.8116, 2.921, 3.0296, 3.1375,
+  3.2445, 3.3507, 3.456, 3.5604, 3.663919189857866, 3.7665, 3.8681, 3.9687, 4.0683, 4.1669, 4.2645, 4.361, 4.4564, 4.5507, 4.6438,
+  4.7359, 4.8268, 4.9165, 5.005, 5.0923, 5.1785, 5.2634, 5.347, 5.4294, 5.5106].map(v => v / 6.4)
+export function penWidth(pressure) {
+  const x = Math.min(40, Math.max(1, (Number.isFinite(pressure) ? pressure : 0.5) * 40)), i = Math.min(39, Math.floor(x))
+  return PEN[i - 1] + (PEN[Math.min(39, i)] - PEN[i - 1]) * (x - i)
 }

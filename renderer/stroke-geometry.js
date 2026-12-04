@@ -1,10 +1,8 @@
-import { decodeStrokePoints } from './stroke-points.js'
-import { sampleSegments, strokeOutline, strokeOutlines } from './stroke-outline.js'
-import { INK_WIDTHS, strokeRadii } from './stroke-metrics.js'
+import { freehandInk } from './freehand-ink.js'
+import { centerPath } from './freehand.js'
+import { circle, flattenCenter, highlightDot, highlightPolygon, piecePolygon } from './freehand-polygons.js'
+import { strokeOutlines } from './stroke-outline.js'
 import { pathDistance } from './shape-hit.js'
-
-const mix = (a, b, t) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, z: a.z + (b.z - a.z) * t })
-const distance = (a, b) => Math.hypot(b.x - a.x, b.y - a.y)
 
 const byProps = new WeakMap(), shared = new Map()
 const geometryProps = ['size', 'isPen', 'dash', 'isClosed', 'fill', 'scale', 'scaleX', 'scaleY']
@@ -15,18 +13,22 @@ let sharedPoints = 0
 
 function readonlyGeometry(value) {
   if (!value) return value
-  for (const point of value.outline) Object.freeze(point)
+  for (const list of [value.outline, value.center, value.measured, value.ring, ...value.outlines]) for (const point of list) Object.freeze(point)
   for (const path of value.outlines) Object.freeze(path)
-  for (const point of value.center) Object.freeze(point)
-  for (const key of ['outline', 'outlines', 'fill', 'decorations', 'bounds', 'center']) Object.freeze(value[key])
+  for (const key of ['outline', 'outlines', 'fill', 'decorations', 'bounds', 'center', 'measured', 'ring', 'ink']) Object.freeze(value[key])
   return Object.freeze(value)
 }
+
+// A single tap's dot depends on the object's id (./freehand-ink.js); one encoded point
+// is 16 characters.
+const tapped = props => props.segments?.length === 1 && props.segments[0].path?.length <= 16
 
 export function getStrokeGeometry(shape) {
   const props = shape.props
   // Records from snapshots may be mutable. Compare values, including each encoded
   // segment, rather than trusting object identity or an unpersisted revision.
-  const inputs = [shape.type, ...geometryProps.map(key => props[key])]
+  // A stroke still being drawn keeps its last wobble (./freehand-ink.js); unset counts as finished.
+  const inputs = [shape.type, ...geometryProps.map(key => props[key]), props.isComplete !== false, tapped(props) ? shape.id : null]
   for (const segment of props.segments || []) inputs.push(segment.type, segment.path)
   const before = byProps.get(props)
   if (before && before.inputs.length === inputs.length && inputs.every((value, i) => Object.is(value, before.inputs[i]))) return before.value
@@ -37,7 +39,7 @@ export function getStrokeGeometry(shape) {
     const entry = shared.get(key); shared.delete(key); shared.set(key, entry); value = entry.value
   } else {
     value = readonlyGeometry(buildStrokeGeometry(shape))
-    const points = value ? value.outline.length + value.center.length : 0
+    const points = value ? value.outline.length + value.center.length + value.outlines.reduce((sum, list) => sum + list.length, 0) : 0
     if (key && key.length <= sharedKeyLimit && points <= sharedPointLimit) {
       shared.set(key, { value, points }); sharedPoints += points
       while (shared.size > sharedLimit || sharedPoints > sharedPointLimit) {
@@ -50,12 +52,15 @@ export function getStrokeGeometry(shape) {
   return value
 }
 
-// 2026-11-25 对照运行中的旧版画面测量：虚线 2w/2w，圆点 0.1/2w，
-// 均为圆头、偏移为零。沿平滑后的弧长分段，绘制与命中共用圆头轮廓。
+const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y)
+const mix = (a, b, t) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t })
+
+// What a dashed or dotted line paints, for hit testing: the dashes SVG draws along the
+// line (./stroke.js), each with round ends; the gaps stay open. Dashes 2w on, 2w off;
+// dots 0.1 on, 2w off (2026-11-25, isolated legacy).
 function dashedOutlines(points, radius, dash) {
-  if (points.length === 1) return [strokeOutline(points, [radius])]
   const lengths = dash === 'dotted' ? [0.1, radius * 4] : [radius * 4, radius * 4]
-  const result = []
+  const result = [], close = active => { if (active.length) result.push(...strokeOutlines(active, active.map(() => radius))) }
   let phase = 0, remaining = lengths[0], active = [points[0]]
   for (let i = 1; i < points.length; i++) {
     const a = points[i - 1], b = points[i], length = distance(a, b)
@@ -65,40 +70,63 @@ function dashedOutlines(points, radius, dash) {
       if (phase === 0) active.push(end)
       remaining -= step; travelled += step
       if (remaining < 1e-8) {
-        if (phase === 0 && active.length) result.push(...strokeOutlines(active, active.map(() => radius)))
+        if (phase === 0) close(active)
         phase = 1 - phase; remaining = lengths[phase]; active = phase === 0 ? [end] : []
       }
     }
   }
-  if (phase === 0 && active.length) result.push(...strokeOutlines(active, active.map(() => radius)))
+  if (phase === 0) close(active)
   return result
 }
 
+const boxOf = points => {
+  const xs = points.map(p => p.x), ys = points.map(p => p.y), x = Math.min(...xs), y = Math.min(...ys)
+  return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y }
+}
+
+// What legacy measures a stroke by (2026-12-04, its geometry read back): the smoothed
+// points themselves, a line without width, so a level stroke is 0 high and a closed one
+// is the polygon through them; a highlighter by its outline (./freehand-polygons.js).
+// A stroke legacy counts as a dot (./freehand-ink.js) is 8 points round where it
+// starts, as far out as the ink is wide (a marker: half its width); a marker dot of
+// more than one point is its 13-point outline. Selection boxes, snapping, alignment and
+// the page extent all use it. What is painted (`outlines`, `ring`) is what the pointer hits.
+function measure(ink, points, center, outlines) {
+  if (!ink.compact) return ink.highlight ? outlines[0] : ink.measured.map(({ point: [x, y] }) => ({ x, y }))
+  if (ink.highlight && !ink.single) return highlightDot(points[0], ink.size)
+  return circle(points[0], ink.highlight ? ink.base / 2 : ink.base, 8)
+}
+
 function buildStrokeGeometry(shape) {
-  const props = shape.props, segments = []
-  let travelled = 0, steps = 0
-  for (const segment of props.segments || []) {
-    const points = decodeStrokePoints(segment.path).filter(p => Number.isFinite(p.x) && Number.isFinite(p.y)).map(p => ({ ...p, z: Number.isFinite(p.z) ? p.z : 0.5 }))
-    for (let i = 1; i < points.length; i++) { travelled += distance(points[i - 1], points[i]); steps++ }
-    segments.push({ type: segment.type, points })
+  const props = shape.props, ink = freehandInk(shape)
+  if (!ink) return null
+  const points = ink.smoothed.map(p => p.point), traced = ink.measured.map(p => p.point)
+  const closed = shape.type === 'draw' && !!props.isClosed && !ink.dot && points.length > 2
+  // The hover line and what the pointer measures from follow the measured points, as in
+  // legacy; for a stylus they start a little further in than the ink (2026-12-04 readings).
+  const center = ink.dot ? ink.center : traced.map(([x, y]) => ({ x, y }))
+  let outlines
+  if (ink.dot) outlines = [circle(ink.points[0], ink.radius, 32)]
+  else if (ink.highlight) outlines = [highlightPolygon(ink.smoothed, ink.size)]
+  else {
+    const line = ink.kind === 'line' && flattenCenter(points, closed), radius = ink.width / 2
+    outlines = !line ? ink.pieces.map(piecePolygon) : ['dashed', 'dotted'].includes(ink.dash)
+      ? dashedOutlines(closed ? [...line, line[0]] : line, radius, ink.dash) : strokeOutlines(line, line.map(() => radius), closed)
   }
-  const sampled = sampleSegments(segments)
-  if (!sampled.length) return null
-  const closed = shape.type === 'draw' && props.isClosed && sampled.length > 2
-  if (closed && distance(sampled[0], sampled.at(-1)) > 1e-7) sampled.push({ ...sampled[0] })
-  const radii = strokeRadii(shape, sampled, steps ? travelled / steps : 0)
-  // 2026-11-25 isolated legacy native drags + pixel cross-sections: scaling
-  // the path by 2 keeps draw/highlight thickness, pressure and stored points.
-  // Transform the centerline before outlining; scaling an outline also scales
-  // its radii and makes rendering and hit testing disagree with that behavior.
-  const points = sampled.map(p => ({ ...p, x: p.x * (props.scaleX ?? 1), y: p.y * (props.scaleY ?? 1) }))
-  const width = (INK_WIDTHS[props.size] || INK_WIDTHS.m) * Math.abs(props.scale || 1)
-  const dashed = shape.type === 'draw' && ['dashed', 'dotted'].includes(props.dash)
-  const outlines = dashed ? dashedOutlines(points, width / 2, props.dash) : strokeOutlines(points, radii, closed)
-  const center = points.map(({ x, y }) => ({ x, y })), fill = closed && props.fill !== 'none' ? center : []
-  const outline = [...outlines.flat(), ...fill]
-  const bounds = outline.reduce((b, p) => ({ x: Math.min(b.x, p.x), y: Math.min(b.y, p.y), right: Math.max(b.right, p.x), bottom: Math.max(b.bottom, p.y) }), { x: Infinity, y: Infinity, right: -Infinity, bottom: -Infinity })
-  return { outline, outlines, decorations: [], ellipse: null, fill, center, closed, bounds: { x: bounds.x, y: bounds.y, w: bounds.right - bounds.x, h: bounds.bottom - bounds.y } }
+  const measured = measure(ink, points, center, outlines)
+  const filled = closed && props.fill !== 'none', fill = filled ? center : []
+  const ring = ink.dot ? outlines[0] : [], bounds = boxOf(measured), painted = boxOf([...outlines.flat(), ...measured])
+  // How far the ink reaches past the measured box on any side: what is indexed for
+  // the pointer has to cover the ink, though the box does not (./spatial-index.js).
+  const overhang = Math.max(0, bounds.x - painted.x, bounds.y - painted.y,
+    painted.x + painted.w - bounds.x - bounds.w, painted.y + painted.h - bounds.y - bounds.h)
+  return {
+    ink: Object.freeze({ kind: ink.kind, paths: Object.freeze(ink.paths), width: ink.width, dash: ink.dash, size: ink.size }),
+    fillPath: filled ? centerPath(points, true) : null,
+    centerPath: ink.dot ? null : centerPath(traced, closed),
+    outline: measured, outlines, measured, ring, decorations: [], ellipse: null, fill, center, closed, dot: !!ink.dot, compact: ink.compact,
+    bounds, overhang,
+  }
 }
 
 function inPolygon(points, point) {
@@ -123,6 +151,6 @@ export function measureStroke(shape, point) {
   const geometry = getStrokeGeometry(shape)
   if (!geometry) return null
   const { center, closed, fill, outlines } = geometry, ink = outlines.some(points => inPolygon(points, point))
-  const distance = shape.type === 'highlight' ? Math.min(...outlines.map(points => pathDistance(point, points, true))) : pathDistance(point, center)
+  const distance = shape.type === 'highlight' ? Math.min(...outlines.map(points => pathDistance(point, points, true))) : pathDistance(point, center, closed)
   return { distance, inside: closed && inPolygon(center, point), closed, filled: fill.length > 0, ink, label: false }
 }

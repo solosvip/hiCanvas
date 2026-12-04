@@ -83,7 +83,9 @@ export async function drawSmoke(window, output) {
     const penShapes = pressures.strokes.slice(-2)
     check(pressures.isPenMode && penShapes.every(r => r.props.isPen), '原生pen没有进入笔模式')
     check(Math.abs(decoded(penShapes[0])[0].points[0].z - .13) < .001 && Math.abs(decoded(penShapes[1])[0].points[0].z - 1.25) < .001, '原生压力未进入存档')
-    const heights = await evaluate(`(${JSON.stringify(penShapes.map(s => s.id))}).map(id=>document.querySelector('[data-shape-id="'+id+'"] svg').getBoundingClientRect().height)`)
+    // The painted ink: the stroke's own box is measured like legacy's, without width (#378).
+    const ids = JSON.stringify(penShapes.map(s => s.id))
+    const heights = await evaluate(`(${ids}).map(id=>document.querySelector('[data-shape-id="'+id+'"] [data-stroke-outline]').getBoundingClientRect().height)`)
     check(heights[1] > heights[0] * 2, '原生压力没有改变可见粗细')
     await writeFile(join(output, 'draw-pressure.png'), (await contents.capturePage()).toPNG())
     const beforeMouse = pressures.strokes.length

@@ -3,7 +3,6 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { b64Vecs } from '@tldraw/tlschema'
 import { getStrokeGeometry, pointInStroke } from '../renderer/stroke-geometry.js'
-import { strokePath } from '../renderer/stroke.js'
 
 const segment = (points, type = 'free') => ({ type, path: b64Vecs.encodePoints(points.map(p => ({ z: .5, ...p }))) })
 const shape = () => ({ type: 'draw', x: 0, y: 0, props: { size: 'm', dash: 'draw', fill: 'none', isPen: false,
@@ -70,10 +69,10 @@ test('共享轮廓禁止调用方改坏点、外框或填充，后续点中不�
   assert.equal(pointInStroke(record, { x: 0, y: 0 }), true)
 })
 
-test('路径仅去掉命令前可省的空白，负数和科学计数的坐标值逐字不变', () => {
-  const points = [{ x: -1e-7, y: 1e21 }, { x: -0, y: -2.25 }, { x: 3.125, y: -4.5 }]
-  const before = points.map((p, i) => `${i ? 'L' : 'M'}${p.x},${p.y}`).join(' ') + ' Z'
-  assert.equal(strokePath(points), before.replaceAll(' ', ''))
-  const previous = strokePath(points); points[0].x = -8
-  assert.notEqual(strokePath(points), previous, '外部可变点数组不能缓存为陈旧路径')
+test('单点墨点按对象各有大小（旧版按编号定，#378），其余笔迹不同编号仍共用轮廓', () => {
+  const tap = id => ({ ...shape(), id, props: { ...shape().props, segments: [segment([{ x: 3, y: 4 }])] } })
+  const a = getStrokeGeometry(tap('shape:a')), b = getStrokeGeometry(tap('shape:b'))
+  assert.notDeepEqual(a.ring, b.ring, '不同编号的单点墨点大小不同')
+  assert.ok(getStrokeGeometry(tap('shape:a')) === a, '同一编号的单点墨点复用轮廓')
+  assert.ok(getStrokeGeometry({ ...shape(), id: 'shape:a' }) === getStrokeGeometry({ ...shape(), id: 'shape:b' }), '多点笔迹与编号无关')
 })
