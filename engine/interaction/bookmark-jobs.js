@@ -32,7 +32,9 @@ export function createBookmarkJobs({ session, pageId, boardId, read, change, por
     jobs.delete(job.id)
     clearTimeout(job.timer)
     void Promise.resolve().then(() => job.release?.()).then(() => job.resolve({ status, ...data }), () => {
-      if (!disposed) notice(`${data.message || job.mediaNotice || '书签处理已结束'}；本次临时文件未完全清理，请稍后重试。`)
+      // One sentence: the first part's own full stop gives way to the semicolon.
+      const before = String(data.message || job.mediaNotice || '书签处理已结束').replace(/。$/, '')
+      if (!disposed) notice(`${before}；本次临时文件未完全清理，请稍后重试。`)
       job.resolve({ status, ...data, cleanupFailed: true })
     })
     onEvent?.(job, status, data); notify()

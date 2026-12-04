@@ -169,6 +169,17 @@ for (const end of ['cancel-before-ready', 'cancel-ready', 'stale', 'unchanged', 
   assert.equal(own(host).length, 0)
 })
 
+test('存上以后临时文件没清干净：书签照样存上，编辑层自己提示一次（正式宿主不另报，#410）', async t => {
+  const { ui, calls, host } = await setup(t, true)
+  const pending = ui.bookmark({ type: 'refresh', id: 'shape:b0' })
+  calls[0].resolve(preparedInfo(async () => { throw new Error('还剩 1 个临时文件') }))
+  const result = await pending
+  assert.deepEqual([result.status, result.cleanupFailed], ['applied', true])
+  assert.equal(own(host).length, 1)
+  // One sentence, without 「。；」.
+  assert.deepEqual(ui.state.get().lastNotice, { source: 'bookmark', message: '书签文字已读取，部分图片未能读取；本次临时文件未完全清理，请稍后重试。' })
+})
+
 test('销毁窗口时不抢先释放提交中的资源，等待本机保存最终结果再收尾', async t => {
   const { ui, calls, host } = await setup(t, true), reached = deferred(), gate = deferred()
   const commit = host.transport.commit
