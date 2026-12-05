@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { createServer } from 'vite'
 import { spawnElectron } from '../electron-launch.mjs'
 import { previewCacheDir } from './native-lane.mjs'
-import { readingParts } from '../ui-preview/readings-parts.mjs'
+import { portVariable, readingParts } from '../ui-preview/readings-parts.mjs'
 
 // A part of the new editor's interface (its name the first argument: navigation, quick-actions; see
 // tools/ui-preview/readings-parts.mjs) in the product app, as `npm run dev` serves it on the test
@@ -22,7 +22,7 @@ await access(executable, constants.X_OK); await mkdir(output, { recursive: true 
 const run = await mkdtemp(join(output, 'run-')), report = join(output, 'result.json')
 const server = await createServer({
   root, configFile: join(root, 'vite.config.js'), cacheDir: previewCacheDir(root, name), logLevel: 'warn',
-  server: { port: Number(process.env[`HICANVAS_${name.toUpperCase().replace('-', '_')}_PORT`] || part.port), strictPort: true, hmr: false, watch: null },
+  server: { port: Number(process.env[portVariable(name)] || part.port), strictPort: true, hmr: false, watch: null },
 })
 const geo = (id, x, y, props = {}) => ({ type: 'create_shape', id: `shape:${id}`, shapeType: 'geo', x, y, props: { w: 160, h: 110, ...props } })
 const shapes = [geo('a', 260, 220), geo('b', 520, 240, { color: 'blue', fill: 'solid' }), geo('c', 380, 430, { geo: 'ellipse' })]

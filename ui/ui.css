@@ -147,7 +147,9 @@
 }
 
 .ui-navigation-row > .ui-button,
-.ui-quick-actions > .ui-button {
+.ui-quick-actions > .ui-button,
+.ui-menu-row > .ui-button,
+.ui-menu-row > .ui-quick-actions {
   margin: var(--spacing-none) calc(var(--spacing-ui-button-overlap) / -2);
 }
 
@@ -188,6 +190,13 @@
   border-bottom-right-radius: var(--radius-ui-zone);
   background: var(--color-ui-zone);
   pointer-events: auto;
+}
+
+/* Its row: the main menu's button, then the quick buttons, each overlapping the next as in the
+   old one's (#457); the row's edges make up for its ends'. */
+.ui-menu-row {
+  display: flex;
+  padding: var(--spacing-none) calc(var(--spacing-ui-button-overlap) / 2);
 }
 
 /* The 操作 panel: four buttons to a row, overlapping as the row's do. */
