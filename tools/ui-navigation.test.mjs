@@ -1,0 +1,54 @@
+import './test-sandbox.mjs'
+import './renderer-test-fonts.mjs'
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { createElement as h } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { UiRoot } from '../ui/kit/index.js'
+import { Navigation, zoomPercent } from '../ui/navigation.js'
+import { BackToContent } from '../ui/back-to-content.js'
+import { creationFixture } from './creation-test-fixture.mjs'
+
+// #442: the rules the old navigation was read to follow on 2026-12-05; the native check
+// (tools/renderer-preview/navigation-check.mjs) holds the new one to its readings and steps.
+const shape = { type: 'create_shape', id: 'shape:a', shapeType: 'geo', x: 100, y: 100, props: { w: 160, h: 110 } }
+const nothing = () => {}
+
+test('缩放写成整数百分比：适合全部内容后的 2.4125 倍写 241%，一档档的 50%、100%、200% 照写', () => {
+  assert.deepEqual([2.4125, 0.5, 1, 2, 0.999999].map(zoomPercent), ['241%', '50%', '100%', '200%', '100%'])
+})
+
+test('画出来的导航：「导航」工具条里有写着百分比的缩放和小地图按钮，名字照旧版；窗口 840 及以下只剩缩放', async () => {
+  const f = await creationFixture({ commands: [shape] })
+  try {
+    const draw = width => renderToStaticMarkup(h(UiRoot, null,
+      h(Navigation, { interaction: f.interaction, navigate: nothing, attachMinimap: nothing, width, onError: nothing })))
+    const wide = draw(1440)
+    assert.match(wide, /<div[^>]*role="toolbar"[^>]*aria-label="导航"/)
+    assert.match(wide, /aria-label="缩放 — 100%"[^>]*data-testid="minimap.zoom-menu-button"|data-testid="minimap.zoom-menu-button"[^>]*aria-label="缩放 — 100%"/)
+    assert.match(wide, /<span class="ui-button-label">100%<\/span>/)
+    assert.match(wide, /aria-haspopup="menu"/, '缩放按钮打开菜单')
+    assert.match(wide, /data-testid="minimap.toggle-button"/)
+    assert.doesNotMatch(wide, /minimap\.zoom-in|minimap\.zoom-out/, '小地图收着时没有放大缩小按钮')
+    const narrow = draw(840)
+    assert.match(narrow, /minimap\.zoom-menu-button/)
+    assert.doesNotMatch(narrow, /minimap\.toggle-button/, '840 宽没有小地图按钮')
+    assert.match(draw(841), /minimap\.toggle-button/, '841 宽有')
+    f.interaction.navigate('zoom-in'); f.frame(1000)
+    assert.match(draw(1440), /缩放 — 200%/)
+  } finally { f.close() }
+})
+
+// Clicking it, and the view going back, is the native check's (navigation-check.mjs).
+test('返回内容只在内容全在视野外时出现，名字就是按钮上的字', async () => {
+  const f = await creationFixture({ commands: [shape] })
+  try {
+    const draw = () => renderToStaticMarkup(h(UiRoot, null, h(BackToContent, { interaction: f.interaction, navigate: nothing, onError: nothing })))
+    assert.equal(draw().includes('helper-buttons.back-to-content'), false, '内容在视野里时不出现')
+    f.interaction.setCamera({ x: -5000, y: -5000, z: 1 })
+    const far = draw()
+    assert.match(far, /data-testid="helper-buttons.back-to-content"/)
+    assert.match(far, /<span class="ui-button-label">返回内容<\/span>/)
+    assert.doesNotMatch(far, /<button[^>]*aria-label/, '旧版按钮没有另起读屏名字，靠字本身')
+  } finally { f.close() }
+})

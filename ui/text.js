@@ -4,6 +4,12 @@
 // (便签, 荧光笔, 画框, 胶囊形, 斜四边形…), elsewhere by the plain word it also uses.
 export const uiText = Object.freeze({
   toolbar: Object.freeze({ name: '工具', more: '更多', moreTools: '更多工具', handle: '拖动工具栏', lock: '切换工具锁定' }),
+  // The navigation at the bottom left and the button back to the content (#442); the moves of
+  // the view by the feature list's names for them.
+  navigation: Object.freeze({
+    name: '导航', zoom: '缩放', minimap: '切换小地图', back: '返回内容',
+    actions: Object.freeze({ 'zoom-in': '放大', 'zoom-out': '缩小', 'reset-zoom': '恢复 100%', 'fit-all': '适合全部内容', 'fit-selection': '适合所选' }),
+  }),
   tools: Object.freeze({
     annotation: '标注', select: '选择', hand: '手形', 'ai-image': 'AI 图片', 'ai-draft': 'AI 网页', 'ai-film': 'AI 影片', 'ai-slides': 'AI 幻灯片',
     asset: '媒体', draw: '画笔', eraser: '橡皮', text: '文本', arrow: '箭头', note: '便签', line: '直线', highlight: '荧光笔', laser: '激光笔', frame: '画框',

@@ -1,8 +1,9 @@
 /* The interface's parts (#437). Every value is a DESIGN.md token, read from the old interface
    on 2026-12-04 (shipping build, offscreen, a made-up board): .scratch/ui-probe/, #433. */
 
-/* The old interface's ground rules for every part: sizes include borders and padding, text is
-   set for legibility, a tap does not flash. What the parts open is placed inside the root. */
+/* The old interface's ground rules for every part: sizes include borders and padding, a tap does
+   not flash. What the parts open is placed inside the root, and drawn as the old interface draws
+   its menus and hints: with the browser's own text smoothing (#442). */
 .ui-root,
 .ui-root *,
 .ui-root *::before,
@@ -15,8 +16,15 @@
   font-size: var(--text-ui-label);
   font-weight: var(--font-weight-ui-label);
   color: var(--color-ui-ink);
-  text-rendering: optimizeLegibility;
   -webkit-tap-highlight-color: transparent;
+}
+
+/* Words on buttons and in menu rows are set for legibility wherever they are, as the old
+   interface's are (found when #442 compared the two pixel by pixel). */
+.ui-tool,
+.ui-button,
+.ui-menu-item {
+  text-rendering: optimizeLegibility;
 }
 
 .ui-icon {
@@ -109,8 +117,10 @@
   border-radius: var(--radius-ui-button-tile);
 }
 
-/* The tool whose panel is open keeps a tile that fades in toward the panel above it. */
-.ui-tool[data-state="open"]::before {
+/* The tool whose panel is open, or the button whose menu is (#442), keeps a tile that fades in
+   toward it above. */
+.ui-tool[data-state="open"]::before,
+.ui-button[data-state="open"]:not(:disabled)::before {
   background-color: transparent;
   background-image: linear-gradient(to top, transparent, var(--color-ui-tile));
 }

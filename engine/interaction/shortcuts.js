@@ -65,12 +65,31 @@ export const canvasShortcutBindings = Object.freeze([
 ])
 const byId = new Map(canvasShortcutBindings.map(value => [value.id, value]))
 
+// What the view's keys do (#442): which of camera-zoom's and camera-view's keys moves the view
+// how, the first of them the one a name shows; zooming is written with ⌘, as the old menu does,
+// though the keys alone zoom too.
+const cameraKeys = Object.freeze({
+  'zoom-in': { binding: 'camera-zoom', keys: ['=', '+'], mod: true },
+  'zoom-out': { binding: 'camera-zoom', keys: ['-'], mod: true },
+  'reset-zoom': { binding: 'camera-view', keys: ['0'] },
+  'fit-all': { binding: 'camera-view', keys: ['1'] },
+  'fit-selection': { binding: 'camera-view', keys: ['2'] },
+})
+export const cameraActionFor = (bindingId, key) =>
+  Object.keys(cameraKeys).find(action => cameraKeys[action].binding === bindingId && cameraKeys[action].keys.includes(key)) ?? null
+const cameraShortcut = action => {
+  const keys = cameraKeys[action]
+  return keys && { keys: [keys.keys[0]], mod: Boolean(keys.mod), shift: Boolean(byId.get(keys.binding).shift) }
+}
+
 // The key the interface writes beside a name (#438): the binding that does what `target` does, a
-// toolbar button (toolbar-buttons.js; a shape of the geometry tool only where it has its own key)
-// or a binding's id, as { keys: [key], mod, alt, shift }; null where nothing does. Read from the
-// same table as the keys themselves, so a name never tells of a key that does something else.
+// toolbar button (toolbar-buttons.js; a shape of the geometry tool only where it has its own key),
+// a move of the view ({ navigate: action }, #442) or a binding's id, as { keys: [key], mod, alt,
+// shift }; null where nothing does. Read from the same tables as the keys themselves, so a name
+// never tells of a key that does something else.
 export function canvasShortcutFor(target) {
   const value = typeof target === 'string' ? byId.get(target)
+    : target?.navigate ? cameraShortcut(target.navigate)
     : target?.media === true ? byId.get('media-choose')
     : canvasShortcutBindings.find(entry => entry.tool === target?.toolId && !entry.aliasOf
       && (entry.geo ?? null) === (target.toolId === 'geo' ? target.geo : null))
