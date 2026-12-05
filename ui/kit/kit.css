@@ -27,11 +27,23 @@
   text-rendering: optimizeLegibility;
 }
 
+/* The icon is the text's colour cut out by the icon's drawing (icon.js), set at the bottom of its
+   box as the old interface's. */
 .ui-icon {
   display: block;
   flex: none;
   width: var(--spacing-ui-icon);
   height: var(--spacing-ui-icon);
+  background-color: currentColor;
+  mask-image: var(--ui-icon-mask);
+  mask-size: 100%;
+  mask-position: center bottom;
+  mask-repeat: no-repeat;
+}
+
+.ui-icon-unmasked {
+  background-color: transparent;
+  mask-image: none;
 }
 
 .ui-icon-small {
@@ -118,11 +130,15 @@
 }
 
 /* The tool whose panel is open, or the button whose menu is (#442), keeps a tile that fades in
-   toward it above. */
+   toward it above, or below for one whose panel opens below it (#439). */
 .ui-tool[data-state="open"]::before,
 .ui-button[data-state="open"]:not(:disabled)::before {
   background-color: transparent;
   background-image: linear-gradient(to top, transparent, var(--color-ui-tile));
+}
+
+.ui-button[data-state="open"][data-opens="below"]:not(:disabled)::before {
+  background-image: linear-gradient(to bottom, transparent, var(--color-ui-tile));
 }
 
 .ui-tool[data-selected] {
@@ -299,6 +315,12 @@
   font-family: var(--font-ui-label);
   font-size: var(--text-ui-label);
   font-weight: var(--font-weight-ui-label);
+}
+
+/* A hint opened by focus the keyboard did not bring stays unseen (tooltip.js), its frame too, so
+   that it does not take the pointer from the button it lies over. */
+[data-radix-popper-content-wrapper]:has(> .ui-tooltip[data-quiet]) {
+  visibility: hidden;
 }
 
 .ui-tooltip-arrow {

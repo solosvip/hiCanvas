@@ -10,7 +10,7 @@ import { BackToContent } from '../ui/back-to-content.js'
 import { creationFixture } from './creation-test-fixture.mjs'
 
 // #442: the rules the old navigation was read to follow on 2026-12-05; the native check
-// (tools/renderer-preview/navigation-check.mjs) holds the new one to its readings and steps.
+// (tools/renderer-preview/readings-check.mjs navigation) holds the new one to its readings and steps.
 const shape = { type: 'create_shape', id: 'shape:a', shapeType: 'geo', x: 100, y: 100, props: { w: 160, h: 110 } }
 const nothing = () => {}
 
@@ -60,7 +60,7 @@ test('窗口 580 及以下整块导航不显示；小地图展开还是收起按
   } finally { delete globalThis.localStorage; f.close() }
 })
 
-// Clicking it, and the view going back, is the native check's (navigation-check.mjs).
+// Clicking it, and the view going back, is the native check's (readings-check.mjs navigation).
 test('返回内容只在内容全在视野外时出现，名字就是按钮上的字', async () => {
   const f = await creationFixture({ commands: [shape] })
   try {

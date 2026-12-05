@@ -244,6 +244,7 @@ export function createConversations(root = defaultRoot) {
     },
     undo(id, expectedRevision, actor) { return commit(id, expectedRevision, actor, snapshot => history.undo(id, actor, snapshot)) },
     redo(id, expectedRevision, actor) { return commit(id, expectedRevision, actor, snapshot => history.redo(id, actor, snapshot)) },
+    historyLeft: (id, actor) => history.left(id, actor),
     // Leaves the board as it is; only that editor's undo and redo go (#398).
     forgetHistory(id, actor) {
       if (typeof actor !== 'string' || !actor.trim()) throw httpError('需要操作者。')

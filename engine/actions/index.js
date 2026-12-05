@@ -53,9 +53,14 @@ export const canvasActions = Object.freeze([
   ...[true, false].map(enlarge => entry(enlarge ? 'enlarge' : 'shrink', enlarge ? '放大对象' : '缩小对象', 1,
     context => ({ commands: [{ type: 'scale_shapes', ids: context.ids, origin: frameCenter(context.frame), scale: { x: enlarge ? 1.1 : 1 / 1.1, y: enlarge ? 1.1 : 1 / 1.1 } }], selectedIds: context.ids }),
     shortcut(enlarge ? ['=', '+'] : ['-', '_'], { mod: true, alt: true, shift: true, codes: [enlarge ? 'Equal' : 'Minus'] }), scalable)),
+  // A single group chosen, ⌘G takes it apart; its plan says which it does (`grouping`), for a
+  // button to show itself as the one or the other (#439).
   entry('group', '组合／解组', 1, context => context.shapes.length === 1 && context.shapes[0].type === 'group'
-    ? { commands: [{ type: 'ungroup_shapes', ids: context.ids }], selectedIds: expandedSelection(context.records, context.shapes, 'group') }
-    : { commands: [{ type: 'group_shapes', ids: context.ids }], selectGroupResult: true }, shortcut(['g'], { mod: true }), context => context.shapes.length >= 2 || context.shapes[0]?.type === 'group'),
+    ? {
+      grouping: 'ungroup', commands: [{ type: 'ungroup_shapes', ids: context.ids }], selectedIds: expandedSelection(context.records, context.shapes, 'group'),
+    }
+    : { grouping: 'group', commands: [{ type: 'group_shapes', ids: context.ids }], selectGroupResult: true }, shortcut(['g'], { mod: true }),
+  context => context.shapes.length >= 2 || context.shapes[0]?.type === 'group'),
   entry('ungroup', '解组', 1, context => ({ commands: [{ type: 'ungroup_shapes', ids: context.shapes.filter(r => r.type === 'group').map(r => r.id) }], selectedIds: expandedSelection(context.records, context.shapes, 'group') }), shortcut(['g'], { mod: true, shift: true }), context => context.shapes.some(r => r.type === 'group')),
   Object.freeze({ ...entry('toggle-lock', '锁定／解锁', 1, context => ({ ...command('toggle_lock')(context), selectedIds: context.shapes.every(r => r.isLocked) ? context.ids : [] }), shortcut(['l'], { shift: true })), allowLocked: true }),
   entry('unlock-all', '全部解锁', 0, context => ({ commands: [{ type: 'unlock_all' }], selectedIds: context.ids }), null, context => pageShapes(context.records, context.pageId).some(r => r.isLocked)),

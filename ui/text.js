@@ -10,6 +10,17 @@ export const uiText = Object.freeze({
     name: '导航', zoom: '缩放', minimap: '切换小地图', back: '返回内容',
     actions: Object.freeze({ 'zoom-in': '放大', 'zoom-out': '缩小', 'reset-zoom': '恢复 100%', 'fit-all': '适合全部内容', 'fit-selection': '适合所选' }),
   }),
+  // The quick buttons at the top left and the 操作 panel (#439), by the feature list's names.
+  quickActions: Object.freeze({
+    name: '快捷操作', undo: '撤销', redo: '重做', delete: '删除', duplicate: '复制副本', actions: '操作',
+    panel: Object.freeze({
+      'align-left': '左对齐', 'align-center-horizontal': '水平居中', 'align-right': '右对齐', 'stretch-x': '水平拉伸',
+      'align-top': '顶对齐', 'align-center-vertical': '垂直居中', 'align-bottom': '底对齐', 'stretch-y': '垂直拉伸',
+      'distribute-x': '水平分布', 'distribute-y': '垂直分布', 'stack-x': '水平堆排', 'stack-y': '垂直堆排',
+      'reorder-back': '置于最后', 'reorder-backward': '后移一层', 'reorder-forward': '前移一层', 'reorder-front': '置于最前',
+      'rotate-counterclockwise': '逆时针旋转', 'rotate-clockwise': '顺时针旋转', link: '编辑链接', group: '组合', ungroup: '解组',
+    }),
+  }),
   tools: Object.freeze({
     annotation: '标注', select: '选择', hand: '手形', 'ai-image': 'AI 图片', 'ai-draft': 'AI 网页', 'ai-film': 'AI 影片', 'ai-slides': 'AI 幻灯片',
     asset: '媒体', draw: '画笔', eraser: '橡皮', text: '文本', arrow: '箭头', note: '便签', line: '直线', highlight: '荧光笔', laser: '激光笔', frame: '画框',

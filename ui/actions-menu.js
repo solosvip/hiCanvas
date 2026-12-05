@@ -1,0 +1,75 @@
+import { createElement as h, useRef, useState } from 'react'
+import { Toolbar as T } from 'radix-ui'
+import { useValue } from '@tldraw/state-react'
+import {
+  AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignHorizontalDistributeCenter,
+  AlignHorizontalSpaceAround, AlignStartHorizontal, AlignStartVertical, AlignVerticalDistributeCenter, AlignVerticalSpaceAround,
+  ArrowDown, ArrowUp, BringToFront, EllipsisVertical, Group, Link, RotateCcw, RotateCw, SendToBack, StretchHorizontal,
+  StretchVertical, Ungroup,
+} from 'lucide-react'
+import { canvasShortcutFor } from '../engine/index.js'
+import { Popover, menuOffset } from './kit/index.js'
+import { press, rowButton } from './row-button.js'
+import { uiText } from './text.js'
+
+const text = uiText.quickActions
+// The panel's buttons in the old one's order, four to a row, each by the old app's test id (which
+// the new one keeps, so that the same steps find the same parts), the action it runs and its icon
+// (the ones the old interface shows, src/editor/interface-icons.js).
+const buttons = Object.freeze([
+  ['align-left', 'align-left', AlignStartVertical], ['align-center-horizontal', 'align-center-horizontal', AlignCenterVertical],
+  ['align-right', 'align-right', AlignEndVertical], ['stretch-horizontal', 'stretch-x', StretchHorizontal],
+  ['align-top', 'align-top', AlignStartHorizontal], ['align-center-vertical', 'align-center-vertical', AlignCenterHorizontal],
+  ['align-bottom', 'align-bottom', AlignEndHorizontal], ['stretch-vertical', 'stretch-y', StretchVertical],
+  ['distribute-horizontal', 'distribute-x', AlignHorizontalDistributeCenter], ['distribute-vertical', 'distribute-y', AlignVerticalDistributeCenter],
+  ['stack-horizontal', 'stack-x', AlignHorizontalSpaceAround], ['stack-vertical', 'stack-y', AlignVerticalSpaceAround],
+  ['send-to-back', 'reorder-back', SendToBack], ['send-backward', 'reorder-backward', ArrowDown],
+  ['bring-forward', 'reorder-forward', ArrowUp], ['bring-to-front', 'reorder-front', BringToFront],
+  ['rotate-ccw', 'rotate-counterclockwise', RotateCcw], ['rotate-cw', 'rotate-clockwise', RotateCw],
+])
+
+// The panel's buttons that can be pressed now, by name: each action's, 'link' while an object's
+// link can be edited, and 'group' while ⌘G would group what is chosen or take a group apart.
+export function actionsAvailable(interaction) {
+  const names = buttons.map(([, action]) => action).filter(action => interaction.canRunAction(action))
+  if (interaction.getLinks().target) names.push('link')
+  if (interaction.canRunAction('group')) names.push('group')
+  return names
+}
+
+// The 操作 button at the end of the row and its panel below it (#439), as the old one: what does
+// not fit the selection greyed, the keyboard's arrows moving along the buttons (round from end to
+// start) and Home and End to either end, a choice leaving the panel open on it. 编辑链接 closes
+// the panel first: the link is edited from where the focus goes back to (the editing layer will
+// not open it from inside an open panel).
+export function ActionsMenu({ interaction, onError }) {
+  const [open, setOpen] = useState(false)
+  const linking = useRef(false), opener = useRef(null)
+  // Read as one string, so that the panel draws again only when one of them changes.
+  const available = new Set(useValue('actions panel', () => actionsAvailable(interaction).join(' '), [interaction]).split(' '))
+  // The last button shows what ⌘G would do: group, or take a single group apart.
+  const grouping = useValue('actions grouping', () => interaction.groupingAction(), [interaction])
+  const run = action => press(() => interaction.runAction(action), onError)
+  const button = (id, props) => rowButton(`actions-menu.${id}`, props)
+  const trigger = button('button', { icon: EllipsisVertical, label: text.actions, ref: opener, 'data-opens': 'below' })
+  return h(Popover, {
+    trigger, open, onOpenChange: setOpen, side: 'bottom', sideOffset: menuOffset, className: 'ui-actions-panel', 'data-testid': 'actions-menu.content',
+    onCloseAutoFocus: event => {
+      if (!linking.current) return
+      linking.current = false
+      event.preventDefault()
+      opener.current?.focus()
+      try { interaction.link({ type: 'open' }) } catch (error) { onError(error) }
+    },
+  }, h(T.Root, { className: 'ui-actions-grid', 'aria-label': text.actions, loop: true },
+    buttons.map(([id, action, icon]) => button(id, {
+      icon, label: text.panel[action], shortcut: canvasShortcutFor(`action-${action}`), disabled: !available.has(action), onClick: () => run(action),
+    })),
+    button('edit-link', {
+      icon: Link, label: text.panel.link, disabled: !available.has('link'), onClick: () => { linking.current = true; setOpen(false) },
+    }),
+    button(grouping, {
+      icon: grouping === 'ungroup' ? Ungroup : Group, label: text.panel[grouping], shortcut: canvasShortcutFor(`action-${grouping}`),
+      disabled: !available.has('group'), onClick: () => run('group'),
+    })))
+}

@@ -198,3 +198,26 @@ test('旧界面整份快照不生成撤销历史，修改过的记录仍受冲�
   assert.deepEqual([changed.status, changed.body.code], [409, 'conflict'])
   assert.deepEqual((await f.read()).snapshot, snapshot)
 })
+
+// #439: the undo and redo buttons grey as the old ones do, so the service tells an editor that
+// asks what it has left; only in the answer to it, only its own, and not to MCP, which names
+// itself but has no buttons.
+test('答复要它的编辑器时带上还能不能撤销、重做；不点名或不要的（MCP）不带，别人的历史不算', async t => {
+  const f = await open(t), asks = actor => ({ 'x-hicanvas-actor': actor, 'x-hicanvas-history': '1' })
+  const call = async (path, method, body, actor) => f.api(path + f.query, method, body, asks(actor))
+  const revision = async () => (await f.read()).revision
+  const left = async actor => (await call('/api/canvas', 'GET', undefined, actor)).body.history
+  assert.deepEqual(await left('ui:one'), { undo: false, redo: false })
+  assert.equal(Object.hasOwn(await f.read(), 'history'), false, '不点名的读取不带')
+  const mcp = await f.api('/api/canvas' + f.query, 'GET', undefined, { 'x-hicanvas-actor': 'mcp' })
+  assert.equal(Object.hasOwn(mcp.body, 'history'), false, '点名但不要的（MCP）不带')
+  assert.equal(Object.hasOwn((await f.edit('mcp', [shape('two')])).body, 'history'), false, 'MCP 改画板的答复也不带')
+  const saved = await call('/api/canvas/operations', 'POST', { expectedRevision: await revision(), operations: [shape('one')] }, 'ui:one')
+  assert.deepEqual(saved.body.history, { undo: true, redo: false })
+  assert.deepEqual(await left('ui:one'), { undo: true, redo: false })
+  assert.deepEqual(await left('ui:two'), { undo: false, redo: false }, '别人的历史不算')
+  const undone = await call('/api/canvas/undo', 'POST', { expectedRevision: await revision() }, 'ui:one')
+  assert.deepEqual(undone.body.history, { undo: false, redo: true })
+  const redone = await call('/api/canvas/redo', 'POST', { expectedRevision: await revision() }, 'ui:one')
+  assert.deepEqual(redone.body.history, { undo: true, redo: false })
+})

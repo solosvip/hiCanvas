@@ -167,3 +167,9 @@ export function undoCanvasTransaction(snapshot, history, actor) {
 export function redoCanvasTransaction(snapshot, history, actor) {
   return moveHistory(snapshot, history, actor, 'redo')
 }
+
+/** 这位操作者还有没有可撤销、可重做的：{ undo, redo }，给它的撤销、重做按钮变灰用（#439）。 */
+export function canvasHistoryLeft(history, actor) {
+  const entry = history?.actors.find(item => item.actor === actor)
+  return { undo: Boolean(entry?.undo.length), redo: Boolean(entry?.redo.length) }
+}

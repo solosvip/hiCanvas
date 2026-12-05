@@ -1,5 +1,8 @@
 import { createCanvasSnapshot } from '../model/index.js'
-import { assertRecordBasis, getRecordDependencies, createCanvasInteraction, canvasToolRegistry, createEditorSession, executeCanvasCommands, recordCanvasTransaction, undoCanvasTransaction, redoCanvasTransaction } from '../engine/index.js'
+import {
+  assertRecordBasis, getRecordDependencies, createCanvasInteraction, canvasToolRegistry, createEditorSession, executeCanvasCommands, recordCanvasTransaction,
+  undoCanvasTransaction, redoCanvasTransaction, canvasHistoryLeft,
+} from '../engine/index.js'
 
 // An in-memory host boundary, using the same public command/history contracts
 // as HTTP. Tests drive the public interaction API and inspect saved records.
@@ -8,8 +11,10 @@ export async function creationFixture({ commands = [], beforeCommit, ...options 
   let current = initial, revision = 0, history, time = 0
   const commits = []
   const accept = result => { current = result.snapshot; return { ...result, revision: String(++revision) } }
+  // As the service answers the editor: what it has left to undo and redo (#439).
+  const left = actor => canvasHistoryLeft(history, actor)
   const session = await createEditorSession({ actor: 'creator', transport: {
-    read: async () => ({ snapshot: current, revision: String(revision) }), subscribe: () => () => {},
+    read: async ({ actor } = {}) => ({ snapshot: current, revision: String(revision), ...(actor && { history: left(actor) }) }), subscribe: () => () => {},
     commit: async request => {
       commits.push(structuredClone(request))
       await beforeCommit?.(request)
@@ -18,10 +23,18 @@ export async function creationFixture({ commands = [], beforeCommit, ...options 
       else if (request.expectedRevision !== String(revision)) throw Object.assign(new Error('Synthetic revision conflict'), { code: 'conflict' })
       const result = executeCanvasCommands(current, request.commands)
       history = recordCanvasTransaction(history, request.actor, result.changes)
-      return accept(result)
+      return { ...accept(result), history: left(request.actor) }
     },
-    undo: async ({ actor }) => { const result = undoCanvasTransaction(current, history, actor); history = result.history; return accept(result) },
-    redo: async ({ actor }) => { const result = redoCanvasTransaction(current, history, actor); history = result.history; return accept(result) },
+    undo: async ({ actor }) => {
+      const result = undoCanvasTransaction(current, history, actor)
+      history = result.history
+      return { ...accept(result), history: left(actor) }
+    },
+    redo: async ({ actor }) => {
+      const result = redoCanvasTransaction(current, history, actor)
+      history = result.history
+      return { ...accept(result), history: left(actor) }
+    },
   } })
   const interaction = createCanvasInteraction({ session, toolIds: Object.keys(canvasToolRegistry), viewport: { w: 1280, h: 800 }, edgeScrolling: false, ...options })
   const pointer = (type, x, y, extra = {}) => interaction.dispatch({ type: `pointer_${type}`, time: ++time, point: { x, y }, pointerId: 1, pointerType: 'mouse', button: 0, buttons: type === 'up' ? 0 : 1, pressure: .5, ...extra })
