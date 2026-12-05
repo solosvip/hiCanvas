@@ -9,7 +9,7 @@ import {
 } from 'lucide-react'
 import { canvasShortcutFor } from '../engine/index.js'
 import { Popover, menuOffset } from './kit/index.js'
-import { press, rowButton } from './row-button.js'
+import { press, rowButton, useAfterClose } from './row-button.js'
 import { uiText } from './text.js'
 
 const text = uiText.quickActions
@@ -44,7 +44,7 @@ export function actionsAvailable(interaction) {
 // not open it from inside an open panel).
 export function ActionsMenu({ interaction, onError }) {
   const [open, setOpen] = useState(false)
-  const linking = useRef(false), opener = useRef(null)
+  const opener = useRef(null), afterClose = useAfterClose(opener, onError)
   // Read as one string, so that the panel draws again only when one of them changes.
   const available = new Set(useValue('actions panel', () => actionsAvailable(interaction).join(' '), [interaction]).split(' '))
   // The last button shows what ⌘G would do: group, or take a single group apart.
@@ -54,19 +54,14 @@ export function ActionsMenu({ interaction, onError }) {
   const trigger = button('button', { icon: EllipsisVertical, label: text.actions, ref: opener, 'data-opens': 'below' })
   return h(Popover, {
     trigger, open, onOpenChange: setOpen, side: 'bottom', sideOffset: menuOffset, className: 'ui-actions-panel', 'data-testid': 'actions-menu.content',
-    onCloseAutoFocus: event => {
-      if (!linking.current) return
-      linking.current = false
-      event.preventDefault()
-      opener.current?.focus()
-      try { interaction.link({ type: 'open' }) } catch (error) { onError(error) }
-    },
+    onCloseAutoFocus: afterClose.onCloseAutoFocus,
   }, h(T.Root, { className: 'ui-actions-grid', 'aria-label': text.actions, loop: true },
     buttons.map(([id, action, icon]) => button(id, {
       icon, label: text.panel[action], shortcut: canvasShortcutFor(`action-${action}`), disabled: !available.has(action), onClick: () => run(action),
     })),
     button('edit-link', {
-      icon: Link, label: text.panel.link, disabled: !available.has('link'), onClick: () => { linking.current = true; setOpen(false) },
+      icon: Link, label: text.panel.link, disabled: !available.has('link'),
+      onClick: () => { afterClose.later(() => interaction.link({ type: 'open' })); setOpen(false) },
     }),
     button(grouping, {
       icon: grouping === 'ungroup' ? Ungroup : Group, label: text.panel[grouping], shortcut: canvasShortcutFor(`action-${grouping}`),
