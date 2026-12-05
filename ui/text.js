@@ -67,7 +67,8 @@ export const uiText = Object.freeze({
   // as 「颜色 — 蓝色」. The fills by how they look, where the old app's words (半填充, 实心) did not say.
   stylePanel: Object.freeze({
     name: '样式', color: '颜色', opacity: '不透明度', fill: '填充', dash: '线型', size: '尺寸', moreFills: '更多填充',
-    font: '字体', align: '对齐', verticalAlign: '上下对齐',
+    font: '字体', align: '对齐', verticalAlign: '上下对齐', geo: '形状', arrowKind: '路径', arrowheads: '箭头', arrowheadStart: '起点',
+    arrowheadEnd: '终点', spline: '线形',
     // What each font button shows, in its font.
     fontSample: 'Aa',
     colors: Object.freeze({
@@ -80,6 +81,11 @@ export const uiText = Object.freeze({
     fonts: Object.freeze({ draw: '手写', sans: '无衬线', serif: '衬线', mono: '等宽' }),
     aligns: Object.freeze({ start: '靠左', middle: '居中', end: '靠右' }),
     verticalAligns: Object.freeze({ start: '靠上', middle: '居中', end: '靠下' }),
+    // The shapes not on the toolbar; the others are named as there.
+    geos: Object.freeze({ pentagon: '五边形', octagon: '八边形', 'rhombus-2': '反斜四边形', trapezoid: '梯形' }),
+    arrowKinds: Object.freeze({ arc: '弧线', elbow: '折线' }),
+    heads: Object.freeze({ none: '无', arrow: '箭头', triangle: '三角', square: '方块', dot: '圆点', diamond: '菱形', inverted: '倒三角', bar: '竖线' }),
+    splines: Object.freeze({ line: '折线', cubic: '曲线' }),
   }),
   // The right-click menu (#440): its two menus named nowhere else; 编辑 is the main menu's.
   contextMenu: Object.freeze({ arrange: '排列', reorder: '层级' }),

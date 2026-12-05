@@ -1,31 +1,21 @@
 import { createElement as h, useMemo, useRef } from 'react'
 import { Toolbar as T } from 'radix-ui'
 import { useValue } from '@tldraw/state-react'
-import {
-  AlignVerticalJustifyCenter, AlignVerticalJustifyEnd, AlignVerticalJustifyStart, Circle, CircleDashed, Copy, TextAlignCenter, TextAlignEnd,
-  TextAlignStart,
-} from 'lucide-react'
-import {
-  ColorSwatch, DashDotted, DashDraw, FillFill, FillLinedFill, FillNone, FillPattern, FillSolid, SizeExtraLarge, SizeLarge, SizeMedium, SizeSmall,
-} from '../renderer/icons.js'
+import { ColorSwatch } from '../renderer/icons.js'
 import { canvasFontStyle, colorPaint } from '../renderer/geometry.js'
 import { Icon, IconButton } from './kit/index.js'
 import { OpacitySlider } from './opacity-slider.js'
 import { alignRow, panelStyles } from './style-panel-model.js'
+import { styleIcons as icons } from './style-icons.js'
 import { StylePicker } from './style-picker.js'
 import { press } from './row-button.js'
 import { uiText } from './text.js'
 
 const text = uiText.stylePanel
-const icons = Object.freeze({
-  fill: { none: FillNone, semi: Copy, solid: FillSolid, pattern: FillPattern, 'lined-fill': FillLinedFill, fill: FillFill },
-  dash: { draw: DashDraw, dashed: CircleDashed, dotted: DashDotted, solid: Circle },
-  size: { s: SizeSmall, m: SizeMedium, l: SizeLarge, xl: SizeExtraLarge },
-  align: { start: TextAlignStart, middle: TextAlignCenter, end: TextAlignEnd },
-  verticalAlign: { start: AlignVerticalJustifyStart, middle: AlignVerticalJustifyCenter, end: AlignVerticalJustifyEnd },
-})
 const words = Object.freeze({
   color: text.colors, fill: text.fills, dash: text.dashes, size: text.sizes, font: text.fonts, align: text.aligns, verticalAlign: text.verticalAligns,
+  geo: { ...uiText.tools, ...text.geos }, arrowKind: text.arrowKinds, arrowheadStart: text.heads, arrowheadEnd: text.heads,
+  spline: text.splines,
 })
 // The fills in the row; the others are in the menu of more fills, whose button shows the one in use,
 // or else the first of them.
@@ -66,11 +56,36 @@ function VerticalAlign({ styles, panel, set }) {
   })
 }
 
+// A picker for one style whose button names it: the width of the panel, its name at the left, the
+// icon of the one in use at the right (the first while the chosen differ), in a row of its own.
+// Its test id is the old one's.
+function Wide({ styleKey, id = styleKey, style, panel, set, grid = false }) {
+  const shown = style.value ?? style.choices[0]
+  return h(T.Root, { className: 'ui-style-row', orientation: 'horizontal', 'aria-label': text[styleKey] }, h(StylePicker, {
+    panel, id: `style.${id}`, label: name(styleKey, shown), group: text[styleKey], words: text[styleKey], choices: style.choices, shown,
+    marked: style.value, icon: choice => icons[styleKey][choice], name: choice => name(styleKey, choice), onChoose: set(styleKey),
+    flush: true, grid,
+  }))
+}
+
+// The arrow's two ends: their name, then a small button each opening the eight ends, the start's
+// mirrored; none is marked, as in the old panel.
+function Heads({ styles, panel, set }) {
+  const end = key => styles[key] && h(StylePicker, {
+    key, panel, id: `style.${key}`, label: name(key, styles[key].value ?? 'none'), group: text[key], choices: styles[key].choices,
+    shown: styles[key].value ?? 'none', marked: null, icon: choice => icons[key][choice], name: choice => name(key, choice), onChoose: set(key),
+    grid: true, small: true, flip: key === 'arrowheadStart',
+  })
+  return h('div', { className: 'ui-style-heads' }, h('span', { className: 'ui-button-label ui-style-words' }, text.arrowheads),
+    h(T.Root, { className: 'ui-style-row', orientation: 'horizontal', 'aria-label': text.arrowheads }, end('arrowheadStart'), end('arrowheadEnd')))
+}
+
 // The style panel at the top right (#441), as the old one: shown while something chosen has styles
 // or the tool in hand makes a shape with them. The colours in a grid of four and the opacity slider;
-// the fill, the dash and the size; the font and the alignment: a section each, a line between them,
-// with those rows that apply. Each choice changes the chosen, or else the styles the next shape is
-// made with; `theme` paints the colours.
+// the fill, the dash and the size; the font and the alignment; the shape, or the arrow's path and
+// ends, or the line's kind: a section each, a line between them, with those rows that apply. Each
+// choice changes the chosen, or else the styles the next shape is made with; `theme` paints the
+// colours.
 export function StylePanel({ interaction, theme, onError }) {
   const shown = useValue('style panel', () => JSON.stringify(panelStyles(interaction.getStyles(), interaction.state.get().toolId)), [interaction])
   const styles = useMemo(() => JSON.parse(shown), [shown])
@@ -103,6 +118,12 @@ export function StylePanel({ interaction, theme, onError }) {
         key: 'align', styleKey: 'align', choices: align.choices, value: align.value, onChoose: value => change(align.patch(value)),
         extra: h(VerticalAlign, { styles, panel, set }),
       }),
+    ],
+    [
+      styles.geo && h(Wide, { key: 'geo', styleKey: 'geo', style: styles.geo, panel, set, grid: true }),
+      styles.arrowKind && h(Wide, { key: 'arrowKind', styleKey: 'arrowKind', id: 'arrow-kind', style: styles.arrowKind, panel, set }),
+      (styles.arrowheadStart || styles.arrowheadEnd) && h(Heads, { key: 'heads', styles, panel, set }),
+      styles.spline && h(Wide, { key: 'spline', styleKey: 'spline', style: styles.spline, panel, set }),
     ],
   ].map(parts => parts.filter(Boolean)).filter(parts => parts.length)
   return h('div', { className: 'ui-style-panel', ref: panel, 'data-testid': 'style.panel', role: 'region', 'aria-label': text.name },

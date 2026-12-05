@@ -370,6 +370,44 @@
   padding: calc(var(--spacing-ui-tool-overlap) / 2);
 }
 
+/* The longer pickers' rows (the shapes, an arrow's ends): four to a line, as the toolbar's more
+   tools. */
+.ui-style-more-grid {
+  display: grid;
+  grid-template-columns: repeat(4, calc(var(--spacing-ui-panel-tool-w) - var(--spacing-ui-tool-overlap)));
+  grid-auto-rows: calc(var(--spacing-ui-panel-tool-h) - var(--spacing-ui-tool-overlap));
+}
+
+/* A picker whose button names it (#441): the width of the panel, its name at the left and the icon
+   of the one in use at the right, ui-style-wide-gap apart, ui-style-wide-pad in from its ends. */
+.ui-style-panel .ui-style-wide {
+  flex: auto;
+  width: auto;
+  gap: var(--spacing-ui-style-wide-gap);
+  padding: var(--spacing-none) var(--spacing-ui-style-wide-pad);
+}
+
+.ui-style-words {
+  flex: auto;
+  text-align: start;
+}
+
+/* An arrow's ends: their name ui-style-wide-pad in, then their two buttons. */
+.ui-style-heads {
+  display: flex;
+  align-items: center;
+  padding-left: var(--spacing-ui-style-wide-pad);
+}
+
+.ui-style-heads .ui-style-row {
+  flex: none;
+}
+
+/* An arrow's start: its icons mirrored, pointing back. */
+.ui-style-flip .ui-icon {
+  transform: scaleX(-1);
+}
+
 /* The opacity slider: ui-slider tall across the panel, its track ui-slider-pad in from each side; the
    range ui-slider-range thick in ui-selected, ui-slider-range-rise above the middle, and a line of
    ui-slider-line as thick along the whole track over it; the thumb a ui-slider-thumb round of the

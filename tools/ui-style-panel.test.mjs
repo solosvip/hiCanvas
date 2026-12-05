@@ -8,6 +8,7 @@ import { FillFill, FillPattern } from '../renderer/icons.js'
 import { Icon, UiRoot } from '../ui/kit/index.js'
 import { StylePanel } from '../ui/style-panel.js'
 import { alignRow, panelStyles } from '../ui/style-panel-model.js'
+import { styleIcons } from '../ui/style-icons.js'
 import { creationFixture } from './creation-test-fixture.mjs'
 
 // #441: the rules the old style panel was read to follow on 2026-12-05; the native check
@@ -169,4 +170,75 @@ test('对齐一排的规则：没有对齐的不出这一排；只有一种时�
   assert.deepEqual(alignRow({ align: style('middle') }).patch('start'), { align: 'start' })
   assert.equal(alignRow({ textAlign: style('end') }).value, 'end')
   assert.equal(alignRow({ textAlign: style('end'), align: style(null) }).value, null)
+})
+
+const label = (markup, id) => tag(markup, id)?.match(/aria-label="([^"]+)"/)?.[1]
+const shownIcon = (markup, id) => markup.match(new RegExp(`data-testid="${id}"[^>]*>.*?--ui-icon-mask:([^;"]+)`))?.[1]
+
+test('最后一段照旧版：矩形是「形状」一个整宽按钮，箭头是路径和起点终点两个小按钮（起点镜像），线是线形', async () => {
+  const f = await creationFixture({ commands: shapes })
+  try {
+    f.interaction.setTool('geo')
+    const rect = draw(f)
+    assert.deepEqual(ids(rect).slice(-1), ['style.geo'])
+    assert.equal(label(rect, 'style.geo'), '形状 — 矩形')
+    assert.match(rect, /data-testid="style.geo"[^>]*>[^<]*<span class="ui-button-label ui-style-words">形状<\/span>/)
+    assert.equal(shownIcon(rect, 'style.geo'), mask(styleIcons.geo.rectangle))
+    assert.equal([...rect.matchAll(/class="ui-style-section"/g)].length, 4)
+    f.interaction.setTool('arrow')
+    const arrow = draw(f)
+    assert.deepEqual(ids(arrow).slice(-3), ['style.arrow-kind', 'style.arrowheadStart', 'style.arrowheadEnd'])
+    assert.deepEqual(['style.arrow-kind', 'style.arrowheadStart', 'style.arrowheadEnd'].map(id => label(arrow, id)),
+      ['路径 — 弧线', '起点 — 无', '终点 — 箭头'])
+    assert.match(tag(arrow, 'style.arrowheadStart'), /ui-style-flip/, '起点的图标朝回指')
+    assert.doesNotMatch(tag(arrow, 'style.arrowheadEnd'), /ui-style-flip/)
+    assert.match(arrow, /<div class="ui-style-heads"><span class="ui-button-label ui-style-words">箭头<\/span>/)
+    f.interaction.setTool('line')
+    const line = draw(f)
+    assert.deepEqual(ids(line).slice(-1), ['style.spline'])
+    assert.equal(label(line, 'style.spline'), '线形 — 折线')
+  } finally { f.close() }
+})
+
+test('最后一段每个选项都有名字和图标：挨个选上，按钮的名字和图标跟着变，一次一步撤销', async () => {
+  const f = await creationFixture({ commands: shapes })
+  try {
+    for (const [tool, keys] of [['geo', ['geo']], ['arrow', ['arrowKind', 'arrowheadStart', 'arrowheadEnd']], ['line', ['spline']]]) {
+      f.interaction.setTool(tool)
+      for (const key of keys) {
+        const id = `style.${key === 'arrowKind' ? 'arrow-kind' : key}`
+        for (const choice of f.interaction.getStyles().styles[key].choices) {
+          await f.interaction.setStyles({ [key]: choice })
+          const panel = draw(f)
+          assert.match(label(panel, id), /^\S+ — \S+$/, `${key} ${choice} 有名字`)
+          assert.doesNotMatch(label(panel, id), /undefined/)
+          assert.equal(shownIcon(panel, id), mask(styleIcons[key][choice]), `${key} ${choice} 的图标`)
+        }
+      }
+    }
+    f.interaction.setTool('select')
+    await f.click(150, 150)
+    await f.interaction.setStyles({ geo: 'star' })
+    assert.equal(f.current().store['shape:a'].props.geo, 'star')
+    assert.equal(label(draw(f), 'style.geo'), '形状 — 星形')
+    await f.interaction.undo()
+    assert.equal(f.current().store['shape:a'].props.geo, 'rectangle')
+  } finally { f.close() }
+})
+
+test('形状照旧版排：普通的、多角的、斜的、箭头、其余；选中的形状不一样时按钮显示第一种、一个都不标', async () => {
+  const f = await creationFixture({ commands: shapes })
+  try {
+    f.interaction.setTool('geo')
+    assert.deepEqual(panelStyles(f.interaction.getStyles(), 'geo').geo.choices, ['rectangle', 'ellipse', 'triangle', 'diamond', 'star', 'pentagon',
+      'hexagon', 'octagon', 'rhombus', 'rhombus-2', 'oval', 'trapezoid', 'arrow-left', 'arrow-up', 'arrow-down', 'arrow-right', 'cloud', 'x-box',
+      'check-box', 'heart'])
+    assert.deepEqual(panelStyles({ source: 'next', toolKeys: ['geo'], styles: { geo: { choices: ['new', 'star', 'rectangle'], value: 'star' } } }).geo,
+      { choices: ['rectangle', 'star', 'new'], value: 'star' }, '认不得的排在最后')
+    await f.click(150, 150)
+    await f.click(300, 450, { shiftKey: true })
+    const panel = draw(f)
+    assert.equal(panelStyles(f.interaction.getStyles(), 'select').geo.value, null)
+    assert.equal(label(panel, 'style.geo'), '形状 — 矩形')
+  } finally { f.close() }
 })
