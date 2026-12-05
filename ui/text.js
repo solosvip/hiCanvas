@@ -67,6 +67,9 @@ export const uiText = Object.freeze({
   // as 「颜色 — 蓝色」. The fills by how they look, where the old app's words (半填充, 实心) did not say.
   stylePanel: Object.freeze({
     name: '样式', color: '颜色', opacity: '不透明度', fill: '填充', dash: '线型', size: '尺寸', moreFills: '更多填充',
+    font: '字体', align: '对齐', verticalAlign: '上下对齐',
+    // What each font button shows, in its font.
+    fontSample: 'Aa',
     colors: Object.freeze({
       black: '黑色', grey: '灰色', 'light-violet': '浅紫色', violet: '紫色', blue: '蓝色', 'light-blue': '浅蓝色', yellow: '黄色', orange: '橙色',
       green: '绿色', 'light-green': '浅绿色', 'light-red': '浅红色', red: '红色',
@@ -74,6 +77,9 @@ export const uiText = Object.freeze({
     fills: Object.freeze({ none: '无', semi: '底色', solid: '浅色', pattern: '斜线', 'lined-fill': '浅色加斜线', fill: '实色' }),
     dashes: Object.freeze({ draw: '手绘', dashed: '虚线', dotted: '点线', solid: '实线' }),
     sizes: Object.freeze({ s: '小', m: '中', l: '大', xl: '特大' }),
+    fonts: Object.freeze({ draw: '手写', sans: '无衬线', serif: '衬线', mono: '等宽' }),
+    aligns: Object.freeze({ start: '靠左', middle: '居中', end: '靠右' }),
+    verticalAligns: Object.freeze({ start: '靠上', middle: '居中', end: '靠下' }),
   }),
   // The right-click menu (#440): its two menus named nowhere else; 编辑 is the main menu's.
   contextMenu: Object.freeze({ arrange: '排列', reorder: '层级' }),

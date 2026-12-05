@@ -292,7 +292,7 @@
 
 /* The style panel at the top right (#441), as the old one: ui-style-panel wide, ui-style-panel-edge
    in from the window's top and right, the bar's surface with ui-style-panel corners. Its sections
-   have a line of ui-line under each but the last, ui-style-section-gap below it. */
+   have a line of ui-line under each but the last, the first ui-style-section-gap below it too. */
 .ui-style-panel {
   position: absolute;
   top: var(--spacing-ui-style-panel-edge);
@@ -303,8 +303,17 @@
 }
 
 .ui-style-section:not(:last-child) {
-  margin-bottom: var(--spacing-ui-style-section-gap);
   border-bottom: var(--spacing-ui-rim) solid var(--color-ui-line);
+}
+
+.ui-style-section:first-child:not(:last-child) {
+  margin-bottom: var(--spacing-ui-style-section-gap);
+}
+
+/* A font's sample in its button: ui-style-font-sample, in the ink, the font the board's. */
+.ui-style-font {
+  font-size: var(--text-ui-style-font-sample);
+  line-height: var(--leading-ui-style-font-sample);
 }
 
 /* A row of choices, buttons side by side each overlapping its neighbours by half ui-button-overlap;

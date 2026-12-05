@@ -1,4 +1,5 @@
 import './test-sandbox.mjs'
+import './renderer-test-fonts.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createElement as h } from 'react'
@@ -6,13 +7,15 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { FillFill, FillPattern } from '../renderer/icons.js'
 import { Icon, UiRoot } from '../ui/kit/index.js'
 import { StylePanel } from '../ui/style-panel.js'
-import { panelStyles } from '../ui/style-panel-model.js'
+import { alignRow, panelStyles } from '../ui/style-panel-model.js'
 import { creationFixture } from './creation-test-fixture.mjs'
 
 // #441: the rules the old style panel was read to follow on 2026-12-05; the native check
 // style-panel holds the new one to the old readings, places, looks, keys and focus included.
 const geo = (name, x, y, props = {}) => ({ type: 'create_shape', id: `shape:${name}`, shapeType: 'geo', x, y, props: { w: 160, h: 110, ...props } })
-const shapes = [geo('a', 100, 100), geo('b', 400, 100, { color: 'blue', fill: 'solid' }), geo('c', 250, 400, { geo: 'ellipse' })]
+const doc = text => ({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] })
+const shapes = [geo('a', 100, 100), geo('b', 400, 100, { color: 'blue', fill: 'solid' }), geo('c', 250, 400, { geo: 'ellipse' }),
+  { type: 'create_shape', id: 'shape:t', shapeType: 'text', x: 700, y: 100, props: { richText: doc('Alpha') } }]
 const nothing = () => {}
 const draw = (f, theme = 'light') => renderToStaticMarkup(h(UiRoot, { theme }, h(StylePanel, { interaction: f.interaction, theme, onError: nothing })))
 const buttons = markup => [...markup.matchAll(/<button[^>]*>/g)].map(([tag]) => tag)
@@ -108,4 +111,62 @@ test('面板内容的规则：选中时列出所选支持的样式，否则列�
   const next = { source: 'next', toolKeys: ['opacity'], styles: { opacity: style('shared', 1) } }
   assert.deepEqual(panelStyles(next, 'frame'), { opacity: { choices: [1, 2], value: 1 } })
   assert.deepEqual(panelStyles(next, 'ai-image'), {})
+})
+
+const fonts = ['draw', 'sans', 'serif', 'mono'].map(font => `style.font.${font}`)
+const aligns = ['start', 'middle', 'end'].map(align => `style.align.${align}`)
+const tag = (markup, id) => buttons(markup).find(button => button.includes(`"${id}"`))
+
+test('文字工具：尺寸一段，字体和对齐一段；上下对齐的按钮在、但变灰，和旧版一样', async () => {
+  const f = await creationFixture({ commands: shapes })
+  try {
+    f.interaction.setTool('text')
+    const panel = draw(f)
+    assert.deepEqual(ids(panel), [...colors.map(c => `style.color.${c}`), ...['s', 'm', 'l', 'xl'].map(s => `style.size.${s}`), ...fonts, ...aligns,
+      'vertical-align'])
+    assert.deepEqual(on(panel), ['style.color.black', 'style.size.m', 'style.font.draw', 'style.align.start'])
+    assert.match(tag(panel, 'vertical-align'), /disabled=""/)
+    assert.equal([...panel.matchAll(/class="ui-style-section"/g)].length, 3)
+  } finally { f.close() }
+})
+
+test('字体按钮写「Aa」，用画板上这种字体；便签和形状的上下对齐是能打开的按钮，名字带着正在用的', async () => {
+  const f = await creationFixture({ commands: shapes })
+  try {
+    f.interaction.setTool('note')
+    const panel = draw(f)
+    for (const font of ['draw', 'sans', 'serif', 'mono']) {
+      const face = panel.match(new RegExp(`data-testid="style.font.${font}"[^>]*>(.*?)</button>`))[1]
+      assert.match(face, new RegExp(`hiCanvas ${font}.*>Aa<`, 'i'))
+    }
+    assert.deepEqual(on(panel).filter(id => id.startsWith('style.align')), ['style.align.middle'])
+    assert.match(tag(panel, 'style.verticalAlign'), /aria-label="上下对齐 — 居中"/)
+    assert.doesNotMatch(tag(panel, 'style.verticalAlign'), /disabled/)
+  } finally { f.close() }
+})
+
+test('选中文字和矩形：对齐一排管两样，选了一次改两种，一次撤销；上下对齐只管矩形', async () => {
+  const f = await creationFixture({ commands: shapes })
+  try {
+    await f.click(720, 115)
+    await f.click(150, 150, { shiftKey: true })
+    const row = alignRow(panelStyles(f.interaction.getStyles(), 'select'))
+    assert.equal(row.value, null, '文字靠左、矩形居中，不一样就都不标')
+    assert.deepEqual(row.patch('end'), { textAlign: 'end', align: 'end' })
+    await f.interaction.setStyles(row.patch('end'))
+    const props = id => f.current().store[id].props
+    assert.deepEqual([props('shape:t').textAlign, props('shape:a').align], ['end', 'end'])
+    assert.match(tag(draw(f), 'style.verticalAlign'), /aria-label="上下对齐 — 居中"/)
+    assert.equal(alignRow(panelStyles(f.interaction.getStyles(), 'select')).value, 'end')
+    await f.interaction.undo()
+    assert.deepEqual([props('shape:t').textAlign, props('shape:a').align], ['start', 'middle'])
+  } finally { f.close() }
+})
+
+test('对齐一排的规则：没有对齐的不出这一排；只有一种时就是它', () => {
+  const style = value => ({ choices: ['start', 'middle', 'end'], value })
+  assert.equal(alignRow({ color: style('black') }), null)
+  assert.deepEqual(alignRow({ align: style('middle') }).patch('start'), { align: 'start' })
+  assert.equal(alignRow({ textAlign: style('end') }).value, 'end')
+  assert.equal(alignRow({ textAlign: style('end'), align: style(null) }).value, null)
 })
