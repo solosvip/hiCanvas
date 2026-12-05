@@ -7,3 +7,5 @@ export { IconButton, ToolButton } from './buttons.js'
 export { ContextMenu, Menu, MenuCheckItem, MenuGroup, MenuItem, MenuSub } from './menu.js'
 export { Dialog } from './dialog.js'
 export { Popover } from './popover.js'
+// The distances and waits the parts are placed by, generated from DESIGN.md.
+export * from './tokens.js'

@@ -132,6 +132,7 @@ export function createCanvasInteraction({
       next.camera = camera.x === x && camera.y === y && camera.z === z ? previous.camera : Object.freeze(camera)
     }
     next.contentOffscreen = content.offscreen(next.camera, next.viewport)
+    next.hasContent = Boolean(content.bounds())
     next.minimap = minimap?.describe(next) || null
     next.needsFrame = Boolean(next.needsFrame || tool?.needsFrame || laserTool?.needsFrame || connectionEditing?.needsFrame || longPress.waiting)
     next.scribble = next.scribble && Object.freeze({ ...next.scribble, bounds: Object.freeze({ ...next.scribble.bounds }), points: Object.freeze(next.scribble.points.map(p => Object.freeze({ ...p }))) })
@@ -406,6 +407,8 @@ export function createCanvasInteraction({
       if (!Number.isFinite(time) || time < 0) throw new Error('输入时间需要非负有限毫秒。')
       lastTime = Math.max(lastTime, time); minimap.cancel(); navigation.navigate(action, point, lastTime); navigation.finishFrame()
     },
+    // Whether `navigate(action)` would do something now; reading it follows the state (#442).
+    canNavigate(action) { assertActive(); return navigation.can(action) },
     setCamera(value) { assertActive(); if (!value) throw new Error('相机需要有限坐标和正数缩放。'); const checked = checkedCamera(value); keyboard.cancel(); minimap.cancel(); navigation.reset(); cropTool.cancel(); cancelTool(); change({ camera: checked }) },
     dispatch(value) {
       assertActive()

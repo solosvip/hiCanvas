@@ -6,8 +6,8 @@ import { importSpecifiers } from './source-imports.mjs'
 // The interface layer's border (ADR 0021, #437). Inside ui/ a file reaches the editing layer
 // only through its public entry, the renderer only for its icons and plain geometry, and of
 // packages only React, the MIT state packages, the locked Lucide and Radix (never tldraw's
-// restricted ones). The product (src/) reaches ui/ only through its two entries and the
-// parts' style sheet.
+// restricted ones); outside the parts' own folder (ui/kit/) it reaches them only through their
+// entry (#442). The product (src/) reaches ui/ only through its two entries and the style sheets.
 const projectRoot = fileURLToPath(new URL('../', import.meta.url))
 const reachable = new Set(['engine/index.js', 'renderer/icons.js', 'renderer/geometry.js'])
 const packages = /^(?:react|react-dom|@tldraw\/state|@tldraw\/state-react|lucide-react|radix-ui)(?:\/|$)/
@@ -39,6 +39,9 @@ export async function checkUiBoundary({ root = projectRoot } = {}) {
       }
       const target = relative(root, resolve(root, dirname(file), specifier)).split('\\').join('/')
       if (!target.startsWith('ui/') && !reachable.has(target)) problems.push(`${file} 越过界面层的边界引用了 ${target}`)
+      else if (target.startsWith('ui/kit/') && !file.startsWith('ui/kit/') && target !== 'ui/kit/index.js') {
+        problems.push(`${file} 没经零件入口 ui/kit/index.js 引用了零件内部的 ${target}`)
+      }
     }
   }
   for (const file of await files(root, 'src')) {

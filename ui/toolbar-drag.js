@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { toolbarEdge } from './kit/tokens.js'
+import { toolbarEdge } from './kit/index.js'
 
 // Moving the toolbar by its handle (#438), as the old one moves (Cowart, MIT): dragged with the
 // main button, or with the arrow keys (10 at a time, 40 with Shift, whatever else is held),

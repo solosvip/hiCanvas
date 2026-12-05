@@ -1,4 +1,4 @@
-import { matchesCanvasShortcut, findCanvasShortcut } from './shortcuts.js'
+import { cameraActionFor, matchesCanvasShortcut, findCanvasShortcut } from './shortcuts.js'
 import { anchoredZoom, centerOf, checkedViewport, fitCamera, stepZoom } from './camera-math.js'
 import { createCameraMotion } from './camera-motion.js'
 import { createCameraPan } from './camera-pan.js'
@@ -9,17 +9,30 @@ export function createCameraNavigation({ session, read, change, content, cancelT
   const motion = createCameraMotion({ read, change, reduceMotion })
   let space = false, point = null, edgePointer = null, lastFrame = null
   const viewport = () => read().viewport
-  function navigate(action, anchor = null, time = 0) {
-    const camera = read().camera, at = anchor?.atPointer ? point || centerOf(viewport()) : anchor || centerOf(viewport())
-    let target
-    if (action === 'zoom-in' || action === 'zoom-out') target = anchoredZoom(camera, stepZoom(camera.z, action === 'zoom-in' ? 1 : -1), at)
-    else if (action === 'reset-zoom') target = anchoredZoom(camera, 1, at)
-    else if (action === 'fit-all') target = fitCamera(content.bounds(), viewport())
-    else if (action === 'fit-selection') target = fitCamera(content.bounds(read().selectedIds), viewport())
-    else if (action === 'return-content') target = fitCamera(content.bounds(read().selectedIds.length ? read().selectedIds : undefined), viewport(), Math.min(1, camera.z))
-    else throw new Error('未知视角操作。')
-    motion.animate(target, time)
+  // Each move of the view (#442): where it takes the camera, zooming about `at`, and whether it
+  // would do something now, read from the interaction's state so that what shows it follows.
+  const fitted = ids => fitCamera(content.bounds(ids), viewport())
+  const moves = new Map(Object.entries({
+    'zoom-in': { to: ({ camera }, at) => anchoredZoom(camera, stepZoom(camera.z, 1), at), can: () => true },
+    'zoom-out': { to: ({ camera }, at) => anchoredZoom(camera, stepZoom(camera.z, -1), at), can: () => true },
+    'reset-zoom': { to: ({ camera }, at) => anchoredZoom(camera, 1, at), can: ({ camera }) => camera.z !== 1 },
+    'fit-all': { to: () => fitted(), can: ({ hasContent }) => hasContent },
+    'fit-selection': { to: ({ selectedIds }) => fitted(selectedIds), can: ({ selectedIds }) => selectedIds.length > 0 },
+    'return-content': {
+      to: ({ camera, selectedIds }) => fitCamera(content.bounds(selectedIds.length ? selectedIds : undefined), viewport(), Math.min(1, camera.z)),
+      can: ({ contentOffscreen }) => contentOffscreen,
+    },
+  }))
+  function move(action) {
+    const value = moves.get(action)
+    if (!value) throw new Error('未知视角操作。')
+    return value
   }
+  function navigate(action, anchor = null, time = 0) {
+    const state = read(), at = anchor?.atPointer ? point || centerOf(viewport()) : anchor || centerOf(viewport())
+    motion.animate(move(action).to(state, at), time)
+  }
+  const can = action => move(action).can(read())
   const pan = createCameraPan({ read, change, motion, cancelTool, navigate, reduceMotion })
   const zoom = createZoomTool({ read, change, motion, navigate, viewport, content })
   function releaseKeys() {
@@ -85,8 +98,11 @@ export function createCameraNavigation({ session, read, change, content, cancelT
       if (!down || input.repeat) return { handled: false }
       const toolBinding = findCanvasShortcut('camera-tool', input)
       if (toolBinding) return { handled: setTool(toolBinding.tool) }
-      if (matchesCanvasShortcut('camera-zoom', input)) { navigate(key === '-' ? 'zoom-out' : 'zoom-in', input.shiftKey ? point : null, input.time); return { handled: true } }
-      if (matchesCanvasShortcut('camera-view', input)) { navigate({ 0: 'reset-zoom', 1: 'fit-all', 2: 'fit-selection' }[key], null, input.time); return { handled: true } }
+      if (matchesCanvasShortcut('camera-zoom', input)) {
+        navigate(cameraActionFor('camera-zoom', key), input.shiftKey ? point : null, input.time)
+        return { handled: true }
+      }
+      if (matchesCanvasShortcut('camera-view', input)) { navigate(cameraActionFor('camera-view', key), null, input.time); return { handled: true } }
       return { handled: false }
     }
     if (pan.touch(input)) return { handled: true }
@@ -95,7 +111,7 @@ export function createCameraNavigation({ session, read, change, content, cancelT
     if (['pointer_up', 'pointer_cancel'].includes(input.type)) edgePointer = null
     return { handled: false }
   }
-  return { handle, navigate, cancel, releaseKeys, pan: pan.pan, cancelPan: pan.cancel,
+  return { handle, navigate, can, cancel, releaseKeys, pan: pan.pan, cancelPan: pan.cancel,
     centerOn(point, time) { const camera = read().camera, v = viewport(); motion.animate({ ...camera, x: v.w / (2 * camera.z) - point.x, y: v.h / (2 * camera.z) - point.y }, time) },
     reset: () => { cancel(); lastFrame = null },
     finishFrame() {

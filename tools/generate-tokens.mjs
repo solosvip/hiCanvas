@@ -21,8 +21,17 @@ const motion = [...(front.match(/^motion:\n((?: {2}.*\n?)*)/m)?.[1] ?? '').match
   if (!/^(?:\d+|\d*\.\d+)m?s$/.test(value)) throw new Error(`动效时长令牌需要毫秒或秒：${name}`)
   return `  --motion-${name}: ${value};\n`
 }).join('')
-const withMotion = motion ? base.replace(/\n\}\s*$/, `\n${motion}}\n`) : base
-const css = '/* 从 DESIGN.md 经官方 CLI 导出；运行 npm run design:tokens 更新。 */\n' + withMotion + `\n[data-canvas-theme="dark"] {\n${dark}}\n`
+// Nor does it write a line height given as a ratio of the font size (#442), which the browser
+// lays out unlike the same height in pixels: the old interface's 1.6 × 12px lines are 19.1875
+// high, 19.2px ones 19.2031. They are written here as --leading-<name>.
+const typography = front.match(/^typography:\n((?: {2}.*\n?)*)/m)?.[1] ?? ''
+const ratios = [...typography.matchAll(/^ {2}([\w-]+):\n((?: {4}.*\n?)*)/gm)].flatMap(([, name, body]) => {
+  const value = body.match(/^ {4}lineHeight:\s*(\S+)\s*$/m)?.[1]
+  return value && /^(?:\d+|\d*\.\d+)$/.test(value) ? [`  --leading-${name}: ${value};\n`] : []
+}).join('')
+const added = ratios + motion
+const completed = added ? base.replace(/\n\}\s*$/, `\n${added}}\n`) : base
+const css = '/* 从 DESIGN.md 经官方 CLI 导出；运行 npm run design:tokens 更新。 */\n' + completed + `\n[data-canvas-theme="dark"] {\n${dark}}\n`
 const numericTokens = {
   handleCornerHitSize: 'overlay-handle-hit', handleEdgeHitSize: 'overlay-edge-hit',
   handleRotationOffset: 'overlay-rotate-offset', handleRotationRadius: 'overlay-rotate-radius',
@@ -52,14 +61,16 @@ const text = '// 从 DESIGN.md 经同一次官方 CSS 导出生成；运行 npm 
     const set = suffix => `Object.freeze({ ${paints.map(paint => `${paint}: ${plain(`color-${group}-${paint}${suffix}`)}`).join(', ')} })`
     return `export const ${name} = Object.freeze({\n  light: ${set('')},\n  dark: ${set('-dark')},\n})\n`
   }).join('')
-// Where the interface's menus, hints and panels open, and how near the edge the toolbar may be moved,
-// are passed to its parts as numbers (#437, #438): the
-// distances in CSS pixels and the hint's wait in milliseconds, read from the same export.
+// Where the interface's menus, hints and panels open, how near the edge the toolbar may be moved,
+// and from what width the minimap may show, are passed to its parts as numbers (#437, #438, #442):
+// the distances in CSS pixels and the hint's wait in milliseconds, read from the same export.
 const uiTokens = {
   menuOffset: 'spacing-ui-menu-offset', submenuOverlap: 'spacing-ui-submenu-overlap', submenuShift: 'spacing-ui-submenu-shift',
-  windowGap: 'spacing-ui-window-gap', tooltipOffset: 'spacing-ui-tooltip-offset',
+  windowGap: 'spacing-ui-window-gap', tooltipOffset: 'spacing-ui-tooltip-offset', tooltipEdge: 'spacing-ui-tooltip-edge',
   tooltipArrowWidth: 'spacing-ui-tooltip-arrow-w', tooltipArrowHeight: 'spacing-ui-tooltip-arrow-h',
   panelOffset: 'spacing-ui-panel-offset', toolbarEdge: 'spacing-ui-toolbar-edge',
+  zoomMenuOffset: 'spacing-ui-zoom-menu-offset', minimapBreakpoint: 'spacing-minimap-breakpoint',
+  navigationBreakpoint: 'spacing-navigation-breakpoint',
 }
 const tooltipDelay = Number(/--motion-ui-tooltip-delay: (\d+)ms;/.exec(css)?.[1])
 if (!Number.isFinite(tooltipDelay)) throw new Error('界面令牌缺少 ui-tooltip-delay 毫秒数')

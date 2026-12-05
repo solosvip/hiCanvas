@@ -6,6 +6,14 @@ export const controlClickIsRight = view => /mac|iphone|ipad/i.test(view?.navigat
 // words being edited it is the board's and ends the editing (#290). The renderer asks this too.
 export const isRightPress = (event, mac) => event.button === 2 || mac && event.button === 0 && event.ctrlKey && event.pointerType !== 'touch'
 
+// The modifier keys an event was made with, and a wheel's movement in pixels (steps in lines or
+// pages turned into pixels against `host`), as the editor takes them; the minimap's input too.
+export const modifiers = event => Object.fromEntries(['shiftKey', 'altKey', 'ctrlKey', 'metaKey'].map(key => [key, Boolean(event[key])]))
+export function wheelDelta(event, host) {
+  const scale = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? host.clientHeight : 1
+  return { x: event.deltaX * scale, y: event.deltaY * scale }
+}
+
 // The window's input for the new editor, in the product (#395) and the preview page alike.
 // Only host normalization and scheduling live here. Decisions, camera physics
 // and tool transitions remain in the window-free interaction module.
@@ -36,7 +44,6 @@ export function attachCanvasInput(host, interaction, { onError = () => {}, mac }
     const box = host.getBoundingClientRect?.() || { left: 0, top: 0 }
     return { x: event.clientX - box.left, y: event.clientY - box.top }
   }
-  const modifiers = event => Object.fromEntries(['shiftKey', 'altKey', 'ctrlKey', 'metaKey'].map(key => [key, Boolean(event[key])]))
   function wake() {
     if (disposed || animation !== null || !interaction.state.get().needsFrame || !keys.requestAnimationFrame) return
     animation = keys.requestAnimationFrame(time => { animation = null; send({ type: 'frame', time }) })
@@ -95,8 +102,7 @@ export function attachCanvasInput(host, interaction, { onError = () => {}, mac }
   const wheel = event => {
     if (event.target?.closest?.('[data-canvas-input-owner="embed"]')) return
     event.preventDefault()
-    const scale = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? host.clientHeight : 1
-    send({ type: 'wheel', time: event.timeStamp, point: point(event), delta: { x: event.deltaX * scale, y: event.deltaY * scale }, ...modifiers(event) })
+    send({ type: 'wheel', time: event.timeStamp, point: point(event), delta: wheelDelta(event, host), ...modifiers(event) })
   }
   const key = type => event => {
     reportContext(event.target)

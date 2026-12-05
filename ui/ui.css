@@ -4,10 +4,18 @@
 /* It lies over the board and takes the pointer only where it has something. */
 .ui-canvas-host,
 .ui-canvas,
-.ui-canvas-area {
+.ui-canvas-area,
+.ui-layout {
   position: absolute;
   inset: var(--spacing-none);
   pointer-events: none;
+}
+
+/* The parts laid on the board smooth their words in greys and set them for legibility, as the
+   old interface's do; what they open (menus, hints) keeps the browser's own, as its do (#442). */
+.ui-layout {
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
 .ui-canvas [data-radix-popper-content-wrapper] {
@@ -114,4 +122,84 @@
   grid-template-columns: repeat(4, calc(var(--spacing-ui-panel-tool-w) - var(--spacing-ui-tool-overlap)));
   grid-auto-rows: calc(var(--spacing-ui-panel-tool-h) - var(--spacing-ui-tool-overlap));
   padding: var(--spacing-ui-panel-pad);
+}
+
+/* The navigation at the bottom left (#442): a zone of the old interface's grey, its top right
+   corner rounded, its row of buttons overlapping as the old one's do, the minimap under them.
+   Its top and right edges are a rim of the board's own colour, as the old one's: against the
+   board the zone looks ui-zone-rim smaller, and what passes under its edge is hidden. */
+.ui-navigation {
+  position: absolute;
+  bottom: var(--spacing-none);
+  left: var(--spacing-none);
+  border-top: var(--spacing-ui-zone-rim) solid var(--color-canvas-background);
+  border-right: var(--spacing-ui-zone-rim) solid var(--color-canvas-background);
+  border-top-right-radius: var(--radius-ui-zone);
+  background: var(--color-ui-zone);
+  pointer-events: auto;
+}
+
+.ui-navigation-row {
+  display: flex;
+  padding: var(--spacing-none) calc(var(--spacing-ui-button-overlap) / 2);
+}
+
+.ui-navigation-row > .ui-button {
+  margin: var(--spacing-none) calc(var(--spacing-ui-button-overlap) / -2);
+}
+
+.ui-zoom-button {
+  width: var(--spacing-ui-zoom-button);
+}
+
+.ui-minimap {
+  padding: var(--spacing-none) var(--spacing-ui-minimap-pad) var(--spacing-ui-minimap-pad);
+}
+
+.ui-minimap > canvas {
+  display: block;
+  width: var(--spacing-minimap-width);
+  height: var(--spacing-minimap-height);
+  touch-action: none;
+  cursor: grab;
+}
+
+.ui-minimap > canvas[data-dragging="true"] {
+  cursor: grabbing;
+}
+
+/* Words on a button: the zoom's percentage, 返回内容. */
+.ui-button-label {
+  font-family: var(--font-ui-button-label);
+  font-size: var(--text-ui-button-label);
+  font-weight: var(--font-weight-ui-button-label);
+  line-height: var(--leading-ui-button-label);
+  white-space: nowrap;
+}
+
+/* The column at the top left, and in it the helper buttons, ui-helper-gap below what is above
+   them and ui-helper-inset in from the window's edge, as the old interface's (#442). */
+.ui-top-left {
+  position: absolute;
+  top: var(--spacing-none);
+  left: var(--spacing-none);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.ui-helpers {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  margin: var(--spacing-ui-helper-gap) var(--spacing-ui-helper-inset);
+}
+
+.ui-helper-button {
+  gap: var(--spacing-ui-helper-label-gap);
+  width: auto;
+  padding: var(--spacing-none) var(--spacing-md);
+  border-radius: var(--radius-ui-helper);
+  background: var(--color-ui-zone);
+  pointer-events: auto;
 }

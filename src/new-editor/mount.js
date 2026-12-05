@@ -12,6 +12,7 @@ import { createMediaIntake } from './media-intake.js'
 import { guardSaves, noticeShows } from './save-guard.js'
 import { offerConflictBackup } from './conflict-backup.js'
 import { createToasts } from './toasts.js'
+import { attachMinimap } from './minimap.js'
 import { followRequests } from './request-feedback.js'
 
 // The new editor on one board (#395): the runtime on the product's channel, the
@@ -96,8 +97,14 @@ export async function mountNewEditor(host, {
     disposers.push(() => renderer.unmount())
     const input = attachCanvasInput(canvas, interaction, { onError: report, mac })
     disposers.push(() => input.dispose())
-    // The default interface over the board (ADR 0021): its toolbar drags tools on through the input (#438).
-    const ui = mountCanvasUi(host, { interaction, beginToolDrag: (event, options) => input.beginToolDrag(event, options), onError: report })
+    // The default interface over the board (ADR 0021): its toolbar drags tools on through the input (#438),
+    // its navigation moves the view on the input's clock and has the minimap drawn into its place (#442).
+    const ui = mountCanvasUi(host, {
+      interaction, onError: report,
+      beginToolDrag: (event, options) => input.beginToolDrag(event, options),
+      navigate: action => input.navigate(action, null, view.performance.now()),
+      attachMinimap: place => attachMinimap(place, interaction, { store: session.store, pageId, host: canvas, dispatch: input.dispatch }),
+    })
     disposers.push(() => ui.unmount())
     const metadata = { persistent: true, conversationId: boardId, actor, viewState: { currentPageId: pageId } }
     media = createMediaIntake({ area: dropArea, canvas, session, interaction, metadata, onError: report })

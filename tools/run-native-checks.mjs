@@ -35,9 +35,9 @@ const root = fileURLToPath(new URL('../', import.meta.url))
 // checks run, so more shares only add their start-up: with the queue 6 kept every lane busy.
 const smokeShares = 6
 const smokeIds = Array.from({ length: smokeShares }, (_, i) => `renderer-smoke-${i + 1}`)
-// ui-kit and toolbar compare the interface with readings of the old one taken on this Mac,
-// text widths included, so they run where its fonts are (#437, #438).
-const places = { mac: ['outlines-1', 'outlines-2', 'outlines-3'], local: ['text', 'details', 'ui-kit', 'toolbar', ...smokeIds] }
+// ui-kit, toolbar and navigation compare the interface with readings of the old one taken on
+// this Mac, text widths included, so they run where its fonts are (#437, #438, #442).
+const places = { mac: ['outlines-1', 'outlines-2', 'outlines-3'], local: ['text', 'details', 'ui-kit', 'toolbar', 'navigation', ...smokeIds] }
 const placeOf = id => Object.keys(places).find(where => places[where].includes(id)) ?? 'linux'
 export const nativeChecks = [
   ['selection-semantics-1', 'selection-semantics', [], '1/2'], ['selection-semantics-2', 'selection-semantics', [], '2/2'], ['outlines-1', 'outlines', [], '1/3'], ['outlines-2', 'outlines', [], '2/3'], ['outlines-3', 'outlines', [], '3/3'], ['details'], ['theme'], ['image', 'image', ['--port']],
@@ -49,14 +49,14 @@ export const nativeChecks = [
   ['connection-1', 'connection', [], '1/4'], ['connection-2', 'connection', [], '2/4'], ['connection-3', 'connection', [], '3/4'], ['connection-4', 'connection', [], '4/4'], ['eraser'],
   ['laser'], ['snapping'], ['draw'], ['video', 'video', ['--port']], ['copy-image'], ['print'], ['annotation'], ['recorder'],
   ['slides'], ['actions'], ['host'], ['focus-1', 'focus', [], '1/2'], ['focus-2', 'focus', [], '2/2'],
-  ['clipboard'], ['control-clipboard'], ['record-conflicts'], ['resource-conflicts'], ['ui-kit'], ['toolbar'],
+  ['clipboard'], ['control-clipboard'], ['record-conflicts'], ['resource-conflicts'], ['ui-kit'], ['toolbar'], ['navigation'],
   ...smokeIds.map((id, i) => [id, 'renderer-smoke', [], `${i + 1}/${smokeShares}`]),
 ].map(([id, file = id, args = [], part]) => ({ id, file, args, part, where: placeOf(id) }))
 
 // One port for all the checks of a lane: they run one after another in it.
 const ports = ['SELECTION', 'DETAILS', 'OUTLINES', 'THEME', 'BOOKMARK_MEDIA', 'ACTION', 'ANNOTATION', 'CLIPBOARD', 'CONNECTION', 'CLIP',
   'EMBED', 'COPY_IMAGE', 'DRAW', 'ERASER', 'EXPORT', 'FLATTEN', 'SHAPE_LINK', 'LASER', 'PRINT', 'FRAME', 'MINIMAP', 'SLIDES', 'FOCUS',
-  'SNAPPING', 'NOTE', 'TEXT', 'CONTROL_CLIPBOARD', 'RECORD_CONFLICTS', 'RESOURCE_CONFLICTS', 'HOST', 'UI_KIT', 'TOOLBAR']
+  'SNAPPING', 'NOTE', 'TEXT', 'CONTROL_CLIPBOARD', 'RECORD_CONFLICTS', 'RESOURCE_CONFLICTS', 'HOST', 'UI_KIT', 'TOOLBAR', 'NAVIGATION']
 const system = process.platform === 'darwin' ? 'mac' : 'linux'
 const logs = join(root, '.scratch/native-checks')
 // The last lines of a failed check's output, without terminal colours.

@@ -6,6 +6,11 @@ import { canvasActions } from '../actions/index.js'
 const binding = (id, keys, options = {}) => Object.freeze({ id, keys: Object.freeze(keys), phase: 'down', ...options })
 const plain = { mod: false, alt: false, shift: false, repeat: false }
 const notPanning = state => state.temporaryTool !== 'hand'
+// What the view's keys do (#442); of an action's keys the first is the one a name shows. With
+// Shift a keyboard sends _ for -, so both zoom out (at the pointer, with Shift); zooming is
+// written with ⌘, as the old menu does, though the keys alone zoom too.
+const zoomKeys = Object.freeze({ '=': 'zoom-in', '+': 'zoom-in', '-': 'zoom-out', _: 'zoom-out' })
+const viewKeys = Object.freeze({ 0: 'reset-zoom', 1: 'fit-all', 2: 'fit-selection' })
 export const canvasShortcutBindings = Object.freeze([
   // Selection/navigation historically fold case; crop/tools require the
   // canonical Escape spelling. Preserve both existing normalized-input contracts.
@@ -51,8 +56,9 @@ export const canvasShortcutBindings = Object.freeze([
   binding('toolbar-slot', ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'], { ...plain }),
   binding('tool-hand', ['h'], { ...plain, group: 'camera-tool', tool: 'hand' }),
   binding('tool-select', ['v'], { ...plain, group: 'camera-tool', tool: 'select' }),
-  binding('camera-zoom', ['=', '+', '-'], { repeat: false, except: input => Boolean(input.metaKey || input.ctrlKey) && input.altKey && input.shiftKey }),
-  binding('camera-view', ['0', '1', '2'], { shift: true, repeat: false }),
+  binding('camera-zoom', Object.keys(zoomKeys), { repeat: false, navigate: zoomKeys, written: { mod: true },
+    except: input => Boolean(input.metaKey || input.ctrlKey) && input.altKey && input.shiftKey }),
+  binding('camera-view', Object.keys(viewKeys), { shift: true, repeat: false, navigate: viewKeys }),
   binding('zoom-hold', ['z'], { mod: false, alt: false }),
   binding('zoom-release', ['z'], { phase: 'up' }),
   binding('crop-enter', ['Enter'], { exact: true, when: state => Boolean(state.croppingId || state.selectionType === 'image') }),
@@ -65,12 +71,22 @@ export const canvasShortcutBindings = Object.freeze([
 ])
 const byId = new Map(canvasShortcutBindings.map(value => [value.id, value]))
 
+// The move of the view a key of `bindingId` makes, null where it makes none.
+export const cameraActionFor = (bindingId, key) => byId.get(bindingId)?.navigate?.[key] ?? null
+const cameraShortcut = action => {
+  const value = canvasShortcutBindings.find(entry => entry.navigate && Object.values(entry.navigate).includes(action))
+  const key = value && Object.keys(value.navigate).find(name => value.navigate[name] === action)
+  return key && { keys: [key], mod: Boolean(value.written?.mod ?? value.mod), shift: Boolean(value.shift) }
+}
+
 // The key the interface writes beside a name (#438): the binding that does what `target` does, a
-// toolbar button (toolbar-buttons.js; a shape of the geometry tool only where it has its own key)
-// or a binding's id, as { keys: [key], mod, alt, shift }; null where nothing does. Read from the
-// same table as the keys themselves, so a name never tells of a key that does something else.
+// toolbar button (toolbar-buttons.js; a shape of the geometry tool only where it has its own key),
+// a move of the view ({ navigate: action }, #442) or a binding's id, as { keys: [key], mod, alt,
+// shift }; null where nothing does. Read from the same tables as the keys themselves, so a name
+// never tells of a key that does something else.
 export function canvasShortcutFor(target) {
   const value = typeof target === 'string' ? byId.get(target)
+    : target?.navigate ? cameraShortcut(target.navigate)
     : target?.media === true ? byId.get('media-choose')
     : canvasShortcutBindings.find(entry => entry.tool === target?.toolId && !entry.aliasOf
       && (entry.geo ?? null) === (target.toolId === 'geo' ? target.geo : null))

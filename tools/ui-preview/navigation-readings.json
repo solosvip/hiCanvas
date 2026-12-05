@@ -1,0 +1,1428 @@
+{
+ "taken": "2026-12-05",
+ "from": "旧版界面的发布构建（vite build 后由本机预览服务打开），离屏 Electron 1440×900，系统浅色、深色由 ⌘/ 切换，合成画板上三个形状（两个矩形一个椭圆）；步骤与读法都在 navigation-scenario.mjs，两边同一套（#442）",
+ "readings": {
+  "light": {
+   "rest": {
+    "panel": {
+     "box": [
+      0,
+      858,
+      98,
+      42
+     ],
+     "color": "rgb(237, 240, 242)",
+     "radius": "0px 11px 0px 0px",
+     "rim": [
+      "2px rgb(249, 250, 251)",
+      "2px rgb(249, 250, 251)",
+      "0",
+      "0"
+     ]
+    },
+    "buttons": [
+     [
+      "minimap.zoom-menu-button",
+      0,
+      860,
+      60,
+      40
+     ],
+     [
+      "minimap.toggle-button",
+      56,
+      860,
+      40,
+      40
+     ]
+    ],
+    "minimap": null,
+    "zoom": "100%",
+    "zoomLook": {
+     "box": [
+      0,
+      860,
+      60,
+      40
+     ],
+     "tile": null,
+     "ring": null,
+     "color": "rgb(46, 46, 46)",
+     "background-color": "rgba(0, 0, 0, 0)",
+     "border-radius": "0px",
+     "cursor": "pointer",
+     "label": "缩放 — 100%",
+     "pressed": null,
+     "tab": -1,
+     "icon": null,
+     "shape": null,
+     "words": {
+      "text": "100%",
+      "at": [
+       13.5625,
+       10.4063,
+       32.8594,
+       19.1875
+      ],
+      "font-size": "12px",
+      "font-weight": "500",
+      "line-height": "19.2px",
+      "color": "rgb(46, 46, 46)",
+      "-webkit-font-smoothing": "antialiased",
+      "text-rendering": "optimizelegibility"
+     }
+    },
+    "toggle": {
+     "box": [
+      56,
+      860,
+      40,
+      40
+     ],
+     "tile": null,
+     "ring": null,
+     "color": "rgb(46, 46, 46)",
+     "background-color": "rgba(0, 0, 0, 0)",
+     "border-radius": "0px",
+     "cursor": "pointer",
+     "label": "切换小地图",
+     "pressed": null,
+     "tab": -1,
+     "icon": {
+      "at": [
+       12.5,
+       12.5,
+       15,
+       15
+      ],
+      "color": "rgb(46, 46, 46)"
+     },
+     "shape": [
+      "path d=m9 18 6-6-6-6"
+     ]
+    }
+   },
+   "zoomHovered": [
+    {
+     "box": [
+      0,
+      860,
+      60,
+      40
+     ],
+     "tile": {
+      "color": "rgba(0, 0, 0, 0.043)",
+      "image": "none",
+      "inset": "4px",
+      "radius": "6px"
+     },
+     "ring": null,
+     "color": "rgb(46, 46, 46)",
+     "background-color": "rgba(0, 0, 0, 0)",
+     "border-radius": "0px",
+     "cursor": "pointer",
+     "label": "缩放 — 100%",
+     "pressed": null,
+     "tab": -1,
+     "icon": null,
+     "shape": null,
+     "words": {
+      "text": "100%",
+      "at": [
+       13.5625,
+       10.4063,
+       32.8594,
+       19.1875
+      ],
+      "font-size": "12px",
+      "font-weight": "500",
+      "line-height": "19.2px",
+      "color": "rgb(46, 46, 46)",
+      "-webkit-font-smoothing": "antialiased",
+      "text-rendering": "optimizelegibility"
+     }
+    },
+    {
+     "at": [
+      8,
+      -31,
+      89.0313,
+      21
+     ],
+     "point": [
+      24.9844,
+      -10,
+      10,
+      5
+     ],
+     "text": "缩放 — 100%",
+     "background-color": "rgb(9, 11, 12)",
+     "color": "rgb(255, 255, 255)",
+     "padding": "2px 8px",
+     "border-radius": "4px",
+     "font-size": "12px",
+     "font-weight": "400",
+     "line-height": "normal",
+     "pointColor": "rgb(9, 11, 12)",
+     "-webkit-font-smoothing": "auto",
+     "text-rendering": "auto"
+    }
+   ],
+   "menu": {
+    "menu": {
+     "box": [
+      4,
+      668,
+      177.875,
+      184
+     ],
+     "background-color": "rgb(252, 252, 252)",
+     "border-radius": "9px",
+     "box-shadow": "rgba(0, 0, 0, 0.28) 0px 1px 2px 0px, rgba(0, 0, 0, 0.14) 0px 2px 6px 0px, rgb(255, 255, 255) 0px 0px 0px 1px inset",
+     "rows": [
+      [
+       "zoom-menu.zoom-in",
+       4,
+       668,
+       177.875,
+       40,
+       "rgb(46, 46, 46)",
+       "⌘=",
+       "auto optimizelegibility"
+      ],
+      [
+       "zoom-menu.zoom-out",
+       4,
+       704,
+       177.875,
+       40,
+       "rgb(46, 46, 46)",
+       "⌘-",
+       "auto optimizelegibility"
+      ],
+      [
+       "zoom-menu.zoom-to-100",
+       4,
+       740,
+       177.875,
+       40,
+       "rgb(110, 116, 119)",
+       "⇧0",
+       "auto optimizelegibility"
+      ],
+      [
+       "zoom-menu.zoom-to-fit",
+       4,
+       776,
+       177.875,
+       40,
+       "rgb(46, 46, 46)",
+       "⇧1",
+       "auto optimizelegibility"
+      ],
+      [
+       "zoom-menu.zoom-to-selection",
+       4,
+       812,
+       177.875,
+       40,
+       "rgb(110, 116, 119)",
+       "⇧2",
+       "auto optimizelegibility"
+      ]
+     ]
+    },
+    "zoom": {
+     "box": [
+      0,
+      860,
+      60,
+      40
+     ],
+     "tile": {
+      "color": "rgba(0, 0, 0, 0)",
+      "image": "linear-gradient(0deg, transparent, rgba(0, 0, 0, 0.043))",
+      "inset": "4px",
+      "radius": "6px"
+     },
+     "ring": null,
+     "color": "rgb(46, 46, 46)",
+     "background-color": "rgba(0, 0, 0, 0)",
+     "border-radius": "0px",
+     "cursor": "pointer",
+     "label": "缩放 — 100%",
+     "pressed": null,
+     "tab": -1,
+     "icon": null,
+     "shape": null,
+     "words": {
+      "text": "100%",
+      "at": [
+       13.5625,
+       10.4063,
+       32.8594,
+       19.1875
+      ],
+      "font-size": "12px",
+      "font-weight": "500",
+      "line-height": "19.2px",
+      "color": "rgb(46, 46, 46)",
+      "-webkit-font-smoothing": "antialiased",
+      "text-rendering": "optimizelegibility"
+     }
+    },
+    "keys": [
+     "zoom-menu.zoom-in",
+     "zoom-menu.zoom-out"
+    ],
+    "escaped": [
+     false,
+     "minimap.zoom-menu-button"
+    ]
+   },
+   "toggleHint": {
+    "at": [
+     -18,
+     -31,
+     76,
+     21
+    ],
+    "point": [
+     15,
+     -10,
+     10,
+     5
+    ],
+    "text": "切换小地图",
+    "background-color": "rgb(9, 11, 12)",
+    "color": "rgb(255, 255, 255)",
+    "padding": "2px 8px",
+    "border-radius": "4px",
+    "font-size": "12px",
+    "font-weight": "400",
+    "line-height": "normal",
+    "pointColor": "rgb(9, 11, 12)",
+    "-webkit-font-smoothing": "auto",
+    "text-rendering": "auto"
+   },
+   "open": {
+    "panel": {
+     "box": [
+      0,
+      762,
+      170,
+      138
+     ],
+     "color": "rgb(237, 240, 242)",
+     "radius": "0px 11px 0px 0px",
+     "rim": [
+      "2px rgb(249, 250, 251)",
+      "2px rgb(249, 250, 251)",
+      "0",
+      "0"
+     ]
+    },
+    "buttons": [
+     [
+      "minimap.zoom-out",
+      0,
+      764,
+      40,
+      40
+     ],
+     [
+      "minimap.zoom-menu-button",
+      36,
+      764,
+      60,
+      40
+     ],
+     [
+      "minimap.zoom-in",
+      92,
+      764,
+      40,
+      40
+     ],
+     [
+      "minimap.toggle-button",
+      128,
+      764,
+      40,
+      40
+     ]
+    ],
+    "minimap": {
+     "box": [
+      8,
+      804,
+      152,
+      88
+     ],
+     "label": true,
+     "tab": -1
+    },
+    "zoom": "100%",
+    "toggle": {
+     "box": [
+      128,
+      764,
+      40,
+      40
+     ],
+     "tile": null,
+     "ring": null,
+     "color": "rgb(46, 46, 46)",
+     "background-color": "rgba(0, 0, 0, 0)",
+     "border-radius": "0px",
+     "cursor": "pointer",
+     "label": "切换小地图",
+     "pressed": null,
+     "tab": 0,
+     "icon": {
+      "at": [
+       12.5,
+       12.5,
+       15,
+       15
+      ],
+      "color": "rgb(46, 46, 46)"
+     },
+     "shape": [
+      "path d=m15 18-6-6 6-6"
+     ]
+    },
+    "zoomIn": {
+     "box": [
+      92,
+      764,
+      40,
+      40
+     ],
+     "tile": null,
+     "ring": null,
+     "color": "rgb(46, 46, 46)",
+     "background-color": "rgba(0, 0, 0, 0)",
+     "border-radius": "0px",
+     "cursor": "pointer",
+     "label": "放大 — ⌘ =",
+     "pressed": null,
+     "tab": -1,
+     "icon": {
+      "at": [
+       12.5,
+       12.5,
+       15,
+       15
+      ],
+      "color": "rgb(46, 46, 46)"
+     },
+     "shape": [
+      "path d=M5 12h14",
+      "path d=M12 5v14"
+     ]
+    },
+    "zoomOut": {
+     "box": [
+      0,
+      764,
+      40,
+      40
+     ],
+     "tile": null,
+     "ring": null,
+     "color": "rgb(46, 46, 46)",
+     "background-color": "rgba(0, 0, 0, 0)",
+     "border-radius": "0px",
+     "cursor": "pointer",
+     "label": "缩小 — ⌘ -",
+     "pressed": null,
+     "tab": -1,
+     "icon": {
+      "at": [
+       12.5,
+       12.5,
+       15,
+       15
+      ],
+      "color": "rgb(46, 46, 46)"
+     },
+     "shape": [
+      "path d=M5 12h14"
+     ]
+    }
+   },
+   "zoomInHint": {
+    "at": [
+     -19,
+     50,
+     77.5156,
+     21
+    ],
+    "point": [
+     15,
+     45,
+     10,
+     5
+    ],
+    "text": "放大 — ⌘ =",
+    "background-color": "rgb(9, 11, 12)",
+    "color": "rgb(255, 255, 255)",
+    "padding": "2px 8px",
+    "border-radius": "4px",
+    "font-size": "12px",
+    "font-weight": "400",
+    "line-height": "normal",
+    "pointColor": "rgb(9, 11, 12)",
+    "-webkit-font-smoothing": "auto",
+    "text-rendering": "auto"
+   },
+   "zooms": [
+    "200%",
+    "400%",
+    "200%",
+    "100%",
+    "50%",
+    [
+     "100%",
+     false
+    ],
+    "241%"
+   ],
+   "fitted": [
+    [
+     "zoom-menu.zoom-in",
+     "rgb(46, 46, 46)"
+    ],
+    [
+     "zoom-menu.zoom-out",
+     "rgb(46, 46, 46)"
+    ],
+    [
+     "zoom-menu.zoom-to-100",
+     "rgb(46, 46, 46)"
+    ],
+    [
+     "zoom-menu.zoom-to-fit",
+     "rgb(46, 46, 46)"
+    ],
+    [
+     "zoom-menu.zoom-to-selection",
+     "rgb(110, 116, 119)"
+    ]
+   ],
+   "shiftZoom": [
+    [
+     "_",
+     "50%"
+    ],
+    [
+     "+",
+     "100%"
+    ]
+   ],
+   "far": {
+    "back": {
+     "box": [
+      8,
+      4,
+      94,
+      40
+     ],
+     "tile": null,
+     "ring": null,
+     "color": "rgb(46, 46, 46)",
+     "background-color": "rgb(237, 240, 242)",
+     "border-radius": "9px",
+     "cursor": "pointer",
+     "label": null,
+     "pressed": null,
+     "tab": 0,
+     "icon": {
+      "at": [
+       12,
+       11,
+       18,
+       18
+      ],
+      "color": "rgb(46, 46, 46)"
+     },
+     "shape": [
+      "path d=m12 19-7-7 7-7",
+      "path d=M19 12H5"
+     ],
+     "words": {
+      "text": "返回内容",
+      "at": [
+       34,
+       10.4063,
+       48,
+       19.1875
+      ],
+      "font-size": "12px",
+      "font-weight": "500",
+      "line-height": "19.2px",
+      "color": "rgb(46, 46, 46)",
+      "-webkit-font-smoothing": "antialiased",
+      "text-rendering": "optimizelegibility"
+     }
+    },
+    "minimap": {
+     "box": [
+      8,
+      804,
+      152,
+      88
+     ],
+     "label": true,
+     "tab": -1
+    }
+   },
+   "backHovered": [
+    {
+     "box": [
+      8,
+      4,
+      94,
+      40
+     ],
+     "tile": {
+      "color": "rgba(0, 0, 0, 0.043)",
+      "image": "none",
+      "inset": "4px",
+      "radius": "6px"
+     },
+     "ring": null,
+     "color": "rgb(46, 46, 46)",
+     "background-color": "rgb(237, 240, 242)",
+     "border-radius": "9px",
+     "cursor": "pointer",
+     "label": null,
+     "pressed": null,
+     "tab": 0,
+     "icon": {
+      "at": [
+       12,
+       11,
+       18,
+       18
+      ],
+      "color": "rgb(46, 46, 46)"
+     },
+     "shape": [
+      "path d=m12 19-7-7 7-7",
+      "path d=M19 12H5"
+     ],
+     "words": {
+      "text": "返回内容",
+      "at": [
+       34,
+       10.4063,
+       48,
+       19.1875
+      ],
+      "font-size": "12px",
+      "font-weight": "500",
+      "line-height": "19.2px",
+      "color": "rgb(46, 46, 46)",
+      "-webkit-font-smoothing": "antialiased",
+      "text-rendering": "optimizelegibility"
+     }
+    },
+    null
+   ],
+   "returned": [
+    false,
+    "100%"
+   ],
+   "widths": [
+    [
+     841,
+     [
+      [
+       "minimap.zoom-out",
+       0,
+       764,
+       40,
+       40
+      ],
+      [
+       "minimap.zoom-menu-button",
+       36,
+       764,
+       60,
+       40
+      ],
+      [
+       "minimap.zoom-in",
+       92,
+       764,
+       40,
+       40
+      ],
+      [
+       "minimap.toggle-button",
+       128,
+       764,
+       40,
+       40
+      ]
+     ],
+     true
+    ],
+    [
+     840,
+     [
+      [
+       "minimap.zoom-menu-button",
+       0,
+       860,
+       60,
+       40
+      ]
+     ],
+     false
+    ],
+    [
+     581,
+     [
+      [
+       "minimap.zoom-menu-button",
+       0,
+       860,
+       60,
+       40
+      ]
+     ],
+     false
+    ],
+    [
+     580,
+     [],
+     false
+    ]
+   ],
+   "remembered": [
+    [
+     true,
+     "false"
+    ],
+    [
+     false,
+     "true"
+    ]
+   ]
+  },
+  "dark": {
+   "rest": {
+    "panel": {
+     "box": [
+      0,
+      858,
+      98,
+      42
+     ],
+     "color": "rgb(26, 26, 28)",
+     "radius": "0px 11px 0px 0px",
+     "rim": [
+      "2px rgb(16, 16, 17)",
+      "2px rgb(16, 16, 17)",
+      "0",
+      "0"
+     ]
+    },
+    "buttons": [
+     [
+      "minimap.zoom-menu-button",
+      0,
+      860,
+      60,
+      40
+     ],
+     [
+      "minimap.toggle-button",
+      56,
+      860,
+      40,
+      40
+     ]
+    ],
+    "minimap": null,
+    "zoom": "100%",
+    "zoomLook": {
+     "box": [
+      0,
+      860,
+      60,
+      40
+     ],
+     "tile": null,
+     "ring": null,
+     "color": "rgb(217, 217, 217)",
+     "background-color": "rgba(0, 0, 0, 0)",
+     "border-radius": "0px",
+     "cursor": "pointer",
+     "label": "缩放 — 100%",
+     "pressed": null,
+     "tab": -1,
+     "icon": null,
+     "shape": null,
+     "words": {
+      "text": "100%",
+      "at": [
+       13.5625,
+       10.4063,
+       32.8594,
+       19.1875
+      ],
+      "font-size": "12px",
+      "font-weight": "500",
+      "line-height": "19.2px",
+      "color": "rgb(217, 217, 217)",
+      "-webkit-font-smoothing": "antialiased",
+      "text-rendering": "optimizelegibility"
+     }
+    },
+    "toggle": {
+     "box": [
+      56,
+      860,
+      40,
+      40
+     ],
+     "tile": null,
+     "ring": null,
+     "color": "rgb(217, 217, 217)",
+     "background-color": "rgba(0, 0, 0, 0)",
+     "border-radius": "0px",
+     "cursor": "pointer",
+     "label": "切换小地图",
+     "pressed": null,
+     "tab": -1,
+     "icon": {
+      "at": [
+       12.5,
+       12.5,
+       15,
+       15
+      ],
+      "color": "rgb(217, 217, 217)"
+     },
+     "shape": [
+      "path d=m9 18 6-6-6-6"
+     ]
+    }
+   },
+   "zoomHovered": [
+    {
+     "box": [
+      0,
+      860,
+      60,
+      40
+     ],
+     "tile": {
+      "color": "rgba(255, 255, 255, 0.05)",
+      "image": "none",
+      "inset": "4px",
+      "radius": "6px"
+     },
+     "ring": null,
+     "color": "rgb(217, 217, 217)",
+     "background-color": "rgba(0, 0, 0, 0)",
+     "border-radius": "0px",
+     "cursor": "pointer",
+     "label": "缩放 — 100%",
+     "pressed": null,
+     "tab": -1,
+     "icon": null,
+     "shape": null,
+     "words": {
+      "text": "100%",
+      "at": [
+       13.5625,
+       10.4063,
+       32.8594,
+       19.1875
+      ],
+      "font-size": "12px",
+      "font-weight": "500",
+      "line-height": "19.2px",
+      "color": "rgb(217, 217, 217)",
+      "-webkit-font-smoothing": "antialiased",
+      "text-rendering": "optimizelegibility"
+     }
+    },
+    {
+     "at": [
+      8,
+      -31,
+      89.0313,
+      21
+     ],
+     "point": [
+      24.9844,
+      -10,
+      10,
+      5
+     ],
+     "text": "缩放 — 100%",
+     "background-color": "rgb(255, 255, 255)",
+     "color": "rgb(40, 46, 52)",
+     "padding": "2px 8px",
+     "border-radius": "4px",
+     "font-size": "12px",
+     "font-weight": "400",
+     "line-height": "normal",
+     "pointColor": "rgb(255, 255, 255)",
+     "-webkit-font-smoothing": "auto",
+     "text-rendering": "auto"
+    }
+   ],
+   "menu": {
+    "menu": {
+     "box": [
+      4,
+      668,
+      177.875,
+      184
+     ],
+     "background-color": "rgb(32, 32, 37)",
+     "border-radius": "9px",
+     "box-shadow": "rgba(0, 0, 0, 0.5) 0px 1px 3px 0px, rgba(0, 0, 0, 0.5) 0px 2px 12px 0px, rgb(53, 52, 66) 0px 0px 0px 1px inset",
+     "rows": [
+      [
+       "zoom-menu.zoom-in",
+       4,
+       668,
+       177.875,
+       40,
+       "rgb(217, 217, 217)",
+       "⌘=",
+       "auto optimizelegibility"
+      ],
+      [
+       "zoom-menu.zoom-out",
+       4,
+       704,
+       177.875,
+       40,
+       "rgb(217, 217, 217)",
+       "⌘-",
+       "auto optimizelegibility"
+      ],
+      [
+       "zoom-menu.zoom-to-100",
+       4,
+       740,
+       177.875,
+       40,
+       "rgb(189, 192, 194)",
+       "⇧0",
+       "auto optimizelegibility"
+      ],
+      [
+       "zoom-menu.zoom-to-fit",
+       4,
+       776,
+       177.875,
+       40,
+       "rgb(217, 217, 217)",
+       "⇧1",
+       "auto optimizelegibility"
+      ],
+      [
+       "zoom-menu.zoom-to-selection",
+       4,
+       812,
+       177.875,
+       40,
+       "rgb(189, 192, 194)",
+       "⇧2",
+       "auto optimizelegibility"
+      ]
+     ]
+    },
+    "zoom": {
+     "box": [
+      0,
+      860,
+      60,
+      40
+     ],
+     "tile": {
+      "color": "rgba(0, 0, 0, 0)",
+      "image": "linear-gradient(0deg, transparent, rgba(255, 255, 255, 0.05))",
+      "inset": "4px",
+      "radius": "6px"
+     },
+     "ring": null,
+     "color": "rgb(217, 217, 217)",
+     "background-color": "rgba(0, 0, 0, 0)",
+     "border-radius": "0px",
+     "cursor": "pointer",
+     "label": "缩放 — 100%",
+     "pressed": null,
+     "tab": -1,
+     "icon": null,
+     "shape": null,
+     "words": {
+      "text": "100%",
+      "at": [
+       13.5625,
+       10.4063,
+       32.8594,
+       19.1875
+      ],
+      "font-size": "12px",
+      "font-weight": "500",
+      "line-height": "19.2px",
+      "color": "rgb(217, 217, 217)",
+      "-webkit-font-smoothing": "antialiased",
+      "text-rendering": "optimizelegibility"
+     }
+    },
+    "keys": [
+     "zoom-menu.zoom-in",
+     "zoom-menu.zoom-out"
+    ],
+    "escaped": [
+     false,
+     "minimap.zoom-menu-button"
+    ]
+   },
+   "toggleHint": {
+    "at": [
+     -18,
+     -31,
+     76,
+     21
+    ],
+    "point": [
+     15,
+     -10,
+     10,
+     5
+    ],
+    "text": "切换小地图",
+    "background-color": "rgb(255, 255, 255)",
+    "color": "rgb(40, 46, 52)",
+    "padding": "2px 8px",
+    "border-radius": "4px",
+    "font-size": "12px",
+    "font-weight": "400",
+    "line-height": "normal",
+    "pointColor": "rgb(255, 255, 255)",
+    "-webkit-font-smoothing": "auto",
+    "text-rendering": "auto"
+   },
+   "open": {
+    "panel": {
+     "box": [
+      0,
+      762,
+      170,
+      138
+     ],
+     "color": "rgb(26, 26, 28)",
+     "radius": "0px 11px 0px 0px",
+     "rim": [
+      "2px rgb(16, 16, 17)",
+      "2px rgb(16, 16, 17)",
+      "0",
+      "0"
+     ]
+    },
+    "buttons": [
+     [
+      "minimap.zoom-out",
+      0,
+      764,
+      40,
+      40
+     ],
+     [
+      "minimap.zoom-menu-button",
+      36,
+      764,
+      60,
+      40
+     ],
+     [
+      "minimap.zoom-in",
+      92,
+      764,
+      40,
+      40
+     ],
+     [
+      "minimap.toggle-button",
+      128,
+      764,
+      40,
+      40
+     ]
+    ],
+    "minimap": {
+     "box": [
+      8,
+      804,
+      152,
+      88
+     ],
+     "label": true,
+     "tab": -1
+    },
+    "zoom": "100%",
+    "toggle": {
+     "box": [
+      128,
+      764,
+      40,
+      40
+     ],
+     "tile": null,
+     "ring": null,
+     "color": "rgb(217, 217, 217)",
+     "background-color": "rgba(0, 0, 0, 0)",
+     "border-radius": "0px",
+     "cursor": "pointer",
+     "label": "切换小地图",
+     "pressed": null,
+     "tab": 0,
+     "icon": {
+      "at": [
+       12.5,
+       12.5,
+       15,
+       15
+      ],
+      "color": "rgb(217, 217, 217)"
+     },
+     "shape": [
+      "path d=m15 18-6-6 6-6"
+     ]
+    },
+    "zoomIn": {
+     "box": [
+      92,
+      764,
+      40,
+      40
+     ],
+     "tile": null,
+     "ring": null,
+     "color": "rgb(217, 217, 217)",
+     "background-color": "rgba(0, 0, 0, 0)",
+     "border-radius": "0px",
+     "cursor": "pointer",
+     "label": "放大 — ⌘ =",
+     "pressed": null,
+     "tab": -1,
+     "icon": {
+      "at": [
+       12.5,
+       12.5,
+       15,
+       15
+      ],
+      "color": "rgb(217, 217, 217)"
+     },
+     "shape": [
+      "path d=M5 12h14",
+      "path d=M12 5v14"
+     ]
+    },
+    "zoomOut": {
+     "box": [
+      0,
+      764,
+      40,
+      40
+     ],
+     "tile": null,
+     "ring": null,
+     "color": "rgb(217, 217, 217)",
+     "background-color": "rgba(0, 0, 0, 0)",
+     "border-radius": "0px",
+     "cursor": "pointer",
+     "label": "缩小 — ⌘ -",
+     "pressed": null,
+     "tab": -1,
+     "icon": {
+      "at": [
+       12.5,
+       12.5,
+       15,
+       15
+      ],
+      "color": "rgb(217, 217, 217)"
+     },
+     "shape": [
+      "path d=M5 12h14"
+     ]
+    }
+   },
+   "zoomInHint": {
+    "at": [
+     -19,
+     50,
+     77.5156,
+     21
+    ],
+    "point": [
+     15,
+     45,
+     10,
+     5
+    ],
+    "text": "放大 — ⌘ =",
+    "background-color": "rgb(255, 255, 255)",
+    "color": "rgb(40, 46, 52)",
+    "padding": "2px 8px",
+    "border-radius": "4px",
+    "font-size": "12px",
+    "font-weight": "400",
+    "line-height": "normal",
+    "pointColor": "rgb(255, 255, 255)",
+    "-webkit-font-smoothing": "auto",
+    "text-rendering": "auto"
+   },
+   "zooms": [
+    "200%",
+    "400%",
+    "200%",
+    "100%",
+    "50%",
+    [
+     "100%",
+     false
+    ],
+    "241%"
+   ],
+   "fitted": [
+    [
+     "zoom-menu.zoom-in",
+     "rgb(217, 217, 217)"
+    ],
+    [
+     "zoom-menu.zoom-out",
+     "rgb(217, 217, 217)"
+    ],
+    [
+     "zoom-menu.zoom-to-100",
+     "rgb(217, 217, 217)"
+    ],
+    [
+     "zoom-menu.zoom-to-fit",
+     "rgb(217, 217, 217)"
+    ],
+    [
+     "zoom-menu.zoom-to-selection",
+     "rgb(189, 192, 194)"
+    ]
+   ],
+   "shiftZoom": [
+    [
+     "_",
+     "50%"
+    ],
+    [
+     "+",
+     "100%"
+    ]
+   ],
+   "far": {
+    "back": {
+     "box": [
+      8,
+      4,
+      94,
+      40
+     ],
+     "tile": null,
+     "ring": null,
+     "color": "rgb(217, 217, 217)",
+     "background-color": "rgb(26, 26, 28)",
+     "border-radius": "9px",
+     "cursor": "pointer",
+     "label": null,
+     "pressed": null,
+     "tab": 0,
+     "icon": {
+      "at": [
+       12,
+       11,
+       18,
+       18
+      ],
+      "color": "rgb(217, 217, 217)"
+     },
+     "shape": [
+      "path d=m12 19-7-7 7-7",
+      "path d=M19 12H5"
+     ],
+     "words": {
+      "text": "返回内容",
+      "at": [
+       34,
+       10.4063,
+       48,
+       19.1875
+      ],
+      "font-size": "12px",
+      "font-weight": "500",
+      "line-height": "19.2px",
+      "color": "rgb(217, 217, 217)",
+      "-webkit-font-smoothing": "antialiased",
+      "text-rendering": "optimizelegibility"
+     }
+    },
+    "minimap": {
+     "box": [
+      8,
+      804,
+      152,
+      88
+     ],
+     "label": true,
+     "tab": -1
+    }
+   },
+   "backHovered": [
+    {
+     "box": [
+      8,
+      4,
+      94,
+      40
+     ],
+     "tile": {
+      "color": "rgba(255, 255, 255, 0.05)",
+      "image": "none",
+      "inset": "4px",
+      "radius": "6px"
+     },
+     "ring": null,
+     "color": "rgb(217, 217, 217)",
+     "background-color": "rgb(26, 26, 28)",
+     "border-radius": "9px",
+     "cursor": "pointer",
+     "label": null,
+     "pressed": null,
+     "tab": 0,
+     "icon": {
+      "at": [
+       12,
+       11,
+       18,
+       18
+      ],
+      "color": "rgb(217, 217, 217)"
+     },
+     "shape": [
+      "path d=m12 19-7-7 7-7",
+      "path d=M19 12H5"
+     ],
+     "words": {
+      "text": "返回内容",
+      "at": [
+       34,
+       10.4063,
+       48,
+       19.1875
+      ],
+      "font-size": "12px",
+      "font-weight": "500",
+      "line-height": "19.2px",
+      "color": "rgb(217, 217, 217)",
+      "-webkit-font-smoothing": "antialiased",
+      "text-rendering": "optimizelegibility"
+     }
+    },
+    null
+   ],
+   "returned": [
+    false,
+    "100%"
+   ],
+   "widths": [
+    [
+     841,
+     [
+      [
+       "minimap.zoom-out",
+       0,
+       764,
+       40,
+       40
+      ],
+      [
+       "minimap.zoom-menu-button",
+       36,
+       764,
+       60,
+       40
+      ],
+      [
+       "minimap.zoom-in",
+       92,
+       764,
+       40,
+       40
+      ],
+      [
+       "minimap.toggle-button",
+       128,
+       764,
+       40,
+       40
+      ]
+     ],
+     true
+    ],
+    [
+     840,
+     [
+      [
+       "minimap.zoom-menu-button",
+       0,
+       860,
+       60,
+       40
+      ]
+     ],
+     false
+    ],
+    [
+     581,
+     [
+      [
+       "minimap.zoom-menu-button",
+       0,
+       860,
+       60,
+       40
+      ]
+     ],
+     false
+    ],
+    [
+     580,
+     [],
+     false
+    ]
+   ],
+   "remembered": [
+    [
+     true,
+     "false"
+    ],
+    [
+     false,
+     "true"
+    ]
+   ]
+  }
+ }
+}
