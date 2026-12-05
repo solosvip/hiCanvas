@@ -1,7 +1,8 @@
 import './test-sandbox.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { centre, pointerSteps } from './ui-preview/steps.mjs'
+import { runInNewContext } from 'node:vm'
+import { centre, pointerSteps, still } from './ui-preview/steps.mjs'
 
 // #471: the pointer and keys the interface scenarios share send what each of them sent before, and
 // wait as long after as the scenario says (its old readings were taken so).
@@ -35,4 +36,52 @@ test('不给时长就不另等；左键、右键、开头的主题照原来的�
     ['click', 1300, 300], ['key', '/', 'Slash', 4, { vk: 191 }], ['wait', 600], ['mouse', 'mouseMoved', 1300, 300], ['wait', 250],
   ])
   assert.deepEqual(centre([10, 20, 30, 40]), [25, 40])
+})
+
+// #480: a page the stillness wait runs in, whose animations and changes the test drives.
+const page = () => {
+  const watchers = [], animations = []
+  const context = {
+    setTimeout, performance,
+    document: { getAnimations: () => animations },
+    MutationObserver: class {
+      constructor(call) { this.call = call }
+      observe() { watchers.push(this) }
+      disconnect() { watchers.splice(watchers.indexOf(this), 1) }
+    },
+  }
+  return {
+    animations, watchers, driver: { run: script => runInNewContext(script, context) },
+    change: () => watchers.forEach(w => w.call([{}])),
+  }
+}
+const pause = ms => new Promise(done => setTimeout(done, ms))
+
+test('等页面静下来：没有变化、没有在动的动画满一段时间才算；一直循环的动画不算；最多等到上限，超了答 false', async () => {
+  let p = page()
+  let begun = performance.now()
+  assert.equal(await still(p.driver, { quiet: 60 }), true)
+  assert.ok(performance.now() - begun >= 60 && !p.watchers.length, '静满 60 毫秒，看完不再盯着页面')
+  // A change at 40 ms puts it off: still 60 ms after that.
+  p = page()
+  begun = performance.now()
+  const waiting = still(p.driver, { quiet: 60 })
+  await pause(40)
+  p.change()
+  assert.equal(await waiting, true)
+  assert.ok(performance.now() - begun >= 100)
+  // An animation running for 100 ms holds it; one that loops for ever does not.
+  p = page()
+  begun = performance.now()
+  const opening = { playState: 'running', effect: { getComputedTiming: () => ({ iterations: 1 }) } }
+  p.animations.push(opening, { playState: 'running', effect: { getComputedTiming: () => ({ iterations: Infinity }) } })
+  setTimeout(() => { opening.playState = 'finished' }, 100)
+  assert.equal(await still(p.driver, { quiet: 60 }), true)
+  assert.ok(performance.now() - begun >= 160)
+  // A page that never holds still: false at the most.
+  p = page()
+  begun = performance.now()
+  const busy = setInterval(p.change, 10)
+  try { assert.equal(await still(p.driver, { quiet: 60, most: 200 }), false) } finally { clearInterval(busy) }
+  assert.ok(performance.now() - begun < 400)
 })
