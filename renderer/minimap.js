@@ -28,7 +28,10 @@ export function mountCanvasMinimap(element, { store, pageId, theme = 'light' } =
     if (canvas.width !== w || canvas.height !== h) { canvas.width = bitmap.width = w; canvas.height = bitmap.height = h; cacheKey = null }
     if (!colors) {
       const style = win.getComputedStyle(canvas), token = name => style.getPropertyValue(name).trim()
-      colors = { shape: token('--color-minimap-shape'), selected: token('--color-minimap-selected'), viewport: token('--color-minimap-viewport'), background: token('--color-minimap-background'), radius: parseFloat(token('--radius-xs')) }
+      colors = {
+        shape: token('--color-minimap-shape'), selected: token('--color-minimap-selected'), viewport: token('--color-minimap-viewport'),
+        background: token('--color-minimap-background'), radius: parseFloat(token('--radius-minimap-viewport')),
+      }
       if (Object.values(colors).some(value => !value && value !== 0)) throw new Error('小地图缺少设计令牌。')
     }
     const boxes = scene.boxes(), key = JSON.stringify([view.pageBounds, view.scale, view.offset, selected])
@@ -48,7 +51,11 @@ export function mountCanvasMinimap(element, { store, pageId, theme = 'light' } =
     context.setTransform(1, 0, 0, 1, 0, 0); context.clearRect(0, 0, w, h); context.drawImage(bitmap, 0, 0)
     context.setTransform(ratio, 0, 0, ratio, 0, 0)
     const b = view.viewportBounds
-    context.fillStyle = colors.viewport; context.beginPath(); context.roundRect(b.x, b.y, b.w, b.h, colors.radius); context.fill()
+    // The view's corners round as the old one's: by a fifth of its shorter side, at most the token's,
+    // so that far from the content a small box keeps its corners rather than turning into a pill
+    // (#454, measured on the old app at 28 sizes).
+    context.fillStyle = colors.viewport; context.beginPath()
+    context.roundRect(b.x, b.y, b.w, b.h, Math.min(colors.radius, Math.min(b.w, b.h) / 5)); context.fill()
   }
   return Object.freeze({
     element: canvas,
