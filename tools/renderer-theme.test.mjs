@@ -6,7 +6,7 @@ import { readFile } from 'node:fs/promises'
 import { createElement as h } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { atom } from '@tldraw/state'
-import { b64Vecs } from '@tldraw/tlschema'
+import { b64Vecs, DefaultColorStyle } from '@tldraw/tlschema'
 import { createCanvasSnapshot, createCanvasStore } from '../model/index.js'
 import { executeCanvasCommands } from '../engine/index.js'
 import { renderCanvasExport } from '../renderer/index.js'
@@ -60,6 +60,16 @@ test('两套各十三色的描边、四种填充、图案、便签和荧光笔�
       const marker = await paint(board(ink('h', 'highlight', { color })), theme)
       assert.deepEqual(colors(marker), new Set([highlighter]), `${name} ${where} 荧光笔`); assert.match(marker, /opacity="0?\.82"/); assert.match(marker, /opacity="0?\.35"/)
     }
+  }
+})
+
+// The palette lists its colours itself, without the schema package (#441): the same thirteen.
+test('调色表的十三色正是数据层的十三色，两套主题都全；不认识的颜色按黑色画', () => {
+  for (const theme of themes) {
+    // Each its own paint, none fallen back to black: the palette has every one of them.
+    const paints = new Set(DefaultColorStyle.values.map(color => colorPaint({ color }, theme)))
+    assert.equal(paints.size, DefaultColorStyle.values.length, theme)
+    assert.equal(colorPaint({ color: 'nonsense' }, theme), colorPaint({ color: 'black' }, theme))
   }
 })
 

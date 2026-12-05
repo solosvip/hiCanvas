@@ -170,3 +170,27 @@ test('保存失败恢复选择和文档，不采纳默认；成功前也不暴�
     assert.deepEqual(f.interaction.getStyles().next, defaults)
   } finally { release(); f.close() }
 })
+
+test('样式面板按手里的工具列项：每种工具建的形状用哪些样式，和旧版面板各行一致；不建形状的工具不列 (#441)', async () => {
+  const f = await creationFixture()
+  try {
+    const shared = ['color', 'opacity']
+    const expected = {
+      draw: [...shared, 'fill', 'dash', 'size'],
+      highlight: [...shared, 'size'],
+      geo: [...shared, 'fill', 'dash', 'size', 'font', 'align', 'verticalAlign', 'geo'],
+      text: [...shared, 'size', 'font', 'textAlign'],
+      note: [...shared, 'size', 'font', 'align', 'verticalAlign'],
+      line: [...shared, 'dash', 'size', 'spline'],
+      arrow: [...shared, 'fill', 'dash', 'size', 'font', 'arrowKind', 'arrowheadStart', 'arrowheadEnd'],
+      frame: ['opacity'], 'ai-image': ['opacity'], 'ai-draft': ['opacity'], 'ai-film': ['opacity'], 'ai-slides': ['opacity'],
+      select: [], hand: [], eraser: [], laser: [], annotation: [],
+    }
+    for (const [tool, keys] of Object.entries(expected)) {
+      f.interaction.setTool(tool)
+      const styles = f.interaction.getStyles()
+      assert.deepEqual(styles.toolKeys, keys, tool)
+      assert.ok(Object.isFrozen(styles) && Object.isFrozen(styles.toolKeys), `${tool}：读到的不能改`)
+    }
+  } finally { f.close() }
+})

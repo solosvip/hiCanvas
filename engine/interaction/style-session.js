@@ -1,4 +1,4 @@
-import { creationStyles, freezeStyles, initialStyles } from './style-definitions.js'
+import { creationStyles, freezeStyles, initialStyles, toolStyleKeys } from './style-definitions.js'
 import { checkedStyles, planStyles } from './style-actions.js'
 import { queryStyles, styleShapes } from './style-query.js'
 import { findCanvasShortcut } from './shortcuts.js'
@@ -54,7 +54,10 @@ export function createStyleSession({ read, change, targets, session, report, tex
       if (blocked() || read().textEditing) throw new CanvasEditError('正在进行其他编辑，暂时不能改几何默认。', 'busy')
       adopt(values)
     },
-    get: () => queryStyles(read().styles.next, read().selectedIds, styleShapes(targets.records, read().selectedIds)),
+    get: () => Object.freeze({
+      ...queryStyles(read().styles.next, read().selectedIds, styleShapes(targets.records, read().selectedIds)),
+      toolKeys: toolStyleKeys(read().toolId),
+    }),
     set,
     handle(input) {
       const binding = findCanvasShortcut('style', input)

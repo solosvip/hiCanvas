@@ -4,6 +4,7 @@ import { readMainMenu } from './main-menu-scenario.mjs'
 import { readPreferences } from './preferences-scenario.mjs'
 import { readShortcutsDialog } from './shortcuts-dialog-scenario.mjs'
 import { readContextMenu } from './context-menu-scenario.mjs'
+import { readStylePanel } from './style-panel-scenario.mjs'
 
 // The parts of the new editor's interface held to readings of the old one's, by name: the steps
 // that read it (the same on both), the file the old one's readings are kept in, what shows once
@@ -121,6 +122,28 @@ export const readingParts = Object.freeze({
       }
       const empty = reading.empty?.[1]
       if (old && empty?.lines.at(-1)?.[0] === empty.height - 1) { empty.lines.pop(); empty.height -= 1 }
+    },
+  },
+  // The style panel at the top right (#441). Its hints say each one's own words, so their text and
+  // width, and with it where they start, are left out, as is the name of the button for more fills.
+  // A press with the pointer leaves the keys with the board: the old one's board is an element of its
+  // own (role application), the new one takes its keys from the window with the focus on the page.
+  // The panel has the toolbar's shadows, whose farthest is of no colour in the dark (the old
+  // toolbar's too); the old panel leaves that one out there. A shadow of no colour paints nothing,
+  // so the panels' shadows are compared without one.
+  'style-panel': {
+    name: '样式面板', read: readStylePanel, readings: 'style-panel-readings.json', ready: '[data-testid="main-menu.button"]', port: 43412,
+    adjust: (reading, old) => {
+      for (const panel of [...Object.values(reading.tools ?? {}), reading.after]) {
+        if (panel) panel['box-shadow'] = panel['box-shadow'].split(/, (?![^(]*\))/).filter(layer => !/^rgba\(\d+, \d+, \d+, 0\)/.test(layer)).join(', ')
+      }
+      for (const [, hint] of Object.values(reading.hover ?? {})) {
+        if (hint) Object.assign(hint, { text: ownWords, at: [ownWords, hint.at[1], ownWords, hint.at[3]] })
+      }
+      const extra = reading.more?.[5]
+      if (extra) extra.label = ownWords
+      if (!old) return
+      for (const press of [...Object.values(reading.pressed ?? {}), reading.fill]) if (press?.[1] === 'application') press[1] = 'body'
     },
   },
 })

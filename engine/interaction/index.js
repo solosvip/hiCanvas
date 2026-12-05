@@ -410,7 +410,8 @@ export function createCanvasInteraction({
       if (!hit || targets.lineage(hit).some(record => selectedIds.includes(record.id))) return null
       return targets.target(hit, targets.scopeFor(hit, targets.validScope(focusedGroupId)))
     },
-    // Immutable {source,next,selectionCount,styles}; Mixed/unsupported omit value.
+    // Immutable {source,next,selectionCount,styles,toolKeys}; Mixed/unsupported omit value. toolKeys: the
+    // styles the tool in hand makes its shape with, none for one that makes no styled shape (#441).
     // Group queries include locked descendants, so Mixed can remain after a set.
     getStyles() { assertActive(); return styles.get() },
     // Single editable AI frame only; field drafts are immutable query/state

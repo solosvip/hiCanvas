@@ -1,4 +1,3 @@
-import { DefaultColorStyle } from '@tldraw/tlschema'
 import { canvasBackgrounds, cardPaints } from './text-tokens.js'
 
 // 对照运行中的旧版画面取色，未参照任何源码：2026-11-25 浅色截图取样，2026-11-30
@@ -47,9 +46,11 @@ const highlighters = {
 }
 
 const frozen = table => Object.freeze(Object.fromEntries(Object.entries(table).map(([theme, set]) => [theme, Object.freeze(set)])))
+// The board's thirteen colours, as the paints above list them (a test holds them to the schema's), so
+// that the pure geometry entry can hand the paints on without the schema package (#441).
 const PALETTES = frozen({
-  light: Object.fromEntries(DefaultColorStyle.values.map(name => [name, Object.freeze(paints.light[name])])),
-  dark: Object.fromEntries(DefaultColorStyle.values.map(name => [name, Object.freeze(paints.dark[name])])),
+  light: Object.fromEntries(Object.entries(paints.light).map(([name, paint]) => [name, Object.freeze(paint)])),
+  dark: Object.fromEntries(Object.entries(paints.dark).map(([name, paint]) => [name, Object.freeze(paint)])),
 })
 const HIGHLIGHTERS = frozen(highlighters)
 // 便签：浅色标签的 black 为纯黑，深色的 black 与正文同色。阴影两套相同，为多张

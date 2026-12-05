@@ -37,6 +37,18 @@ export const initialStyles = freezeStyles(Object.fromEntries(Object.entries(styl
 export const supportsStyle = (shape, definition) => shape?.typeName === 'shape' && shape.type !== 'group' && (definition.types === '*' || definition.types.includes(shape.type))
 export const styleValue = (shape, definition) => (definition.root ? shape : shape.props)[definition.field]
 
+// The shape each tool makes with the next styles; a tool not here makes none (select, hand, eraser,
+// laser, the annotation, whose arrow takes the next colour alone).
+const toolShapes = Object.freeze({
+  draw: 'draw', highlight: 'highlight', geo: 'geo', frame: 'frame', text: 'text', note: 'note', line: 'line', arrow: 'arrow',
+  'ai-image': 'frame', 'ai-draft': 'frame', 'ai-film': 'frame', 'ai-slides': 'frame',
+})
+// The styles the tool in hand makes its shape with, in the registry's order (#441).
+export function toolStyleKeys(toolId) {
+  const shape = toolShapes[toolId] && { typeName: 'shape', type: toolShapes[toolId] }
+  return Object.freeze(shape ? Object.keys(styleDefinitions).filter(key => supportsStyle(shape, styleDefinitions[key])) : [])
+}
+
 // Creation and selection share this registry, including root/props mapping.
 // Capture once at pointer-down; geometry updates must not re-read defaults.
 export function creationStyles(next, type) {
