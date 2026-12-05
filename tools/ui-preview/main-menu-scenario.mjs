@@ -86,10 +86,10 @@ const mainMenu = parts => {
     const e = menus().at(-1)?.querySelector('[role="menuitemcheckbox"]')
     return e ? [e.getAttribute('aria-checked'), shape(e)] : null
   }
-  return { box, find, look, tooltip, menu, active, open, zoom, lit, shapes, checked }
+  return { box, find, look, tooltip, menus, menu, active, open, zoom, lit, shapes, checked }
 }
 
-async function read(driver, expression) {
+async function readPage(driver, expression) {
   const answer = await driver.run(`(() => { try { const t = (${mainMenu})((${measure})()); return { value: (${expression})(t) } }
     catch (error) { return { error: String(error.stack) } } })()`)
   if (answer.error) throw new Error(`页面里读 ${expression} 出错：${answer.error}`)
@@ -102,17 +102,23 @@ const away = [1300, 300]
 const first = [300, 300], second = [600, 300]
 const codes = {
   ArrowDown: [40, 'ArrowDown'], ArrowUp: [38, 'ArrowUp'], ArrowRight: [39, 'ArrowRight'], ArrowLeft: [37, 'ArrowLeft'], Escape: [27, 'Escape'],
+  '.': [190, 'Period'],
 }
 const submenus = [['edit-button'], ['view-button'], ['export-all-as-button'], ['edit-button', 'copy-as-button'], ['edit-button', 'export-as-button']]
 
-export async function readMainMenu(driver, { theme = 'light' } = {}) {
-  const r = {}, move = async ([x, y], ms = 250) => { await driver.mouse('mouseMoved', x, y); await driver.wait(ms) }
+// The steps the main menu is met with, for its readings and for those of the menus in it (偏好,
+// preferences-scenario.mjs): reading the page (an expression given the helpers above), the pointer
+// and the keys, the menu opened and closed, its submenus opened by resting on their rows.
+export function menuSteps(driver) {
+  const read = expression => readPage(driver, expression)
+  const move = async ([x, y], ms = 250) => { await driver.mouse('mouseMoved', x, y); await driver.wait(ms) }
   const at = async id => {
-    const found = await read(driver, `t => t.box(t.find(${JSON.stringify(id)}))`)
+    const found = await read(`t => t.box(t.find(${JSON.stringify(id)}))`)
     if (!found) throw new Error(`找不到 ${id}`)
     return centre(found)
   }
-  const click = async id => { await driver.click(...await at(id)); await driver.wait(500) }
+  // A part by its test id, or a point.
+  const click = async target => { await driver.click(...(Array.isArray(target) ? target : await at(target))); await driver.wait(500) }
   const key = async (name, modifiers = 0) => { const [vk, code] = codes[name]; await driver.key(name, code, modifiers, { vk }); await driver.wait(250) }
   const letter = async (k, modifiers) => {
     await driver.key(k, `Key${k.toUpperCase()}`, modifiers, { vk: k.toUpperCase().charCodeAt(0) }); await driver.wait(500)
@@ -124,33 +130,51 @@ export async function readMainMenu(driver, { theme = 'light' } = {}) {
   }
   // Opened by its button and closed by it again (Esc on the old one lets go of what is chosen, #461);
   // one left open (the old one's stays open after 恢复 100%) is closed first.
-  const closeMenu = async () => { if (await read(driver, 't => t.open()')) await click('main-menu.button') }
+  const closeMenu = async () => { if (await read('t => t.open()')) await click('main-menu.button') }
   const openMenu = async () => { await closeMenu(); await click('main-menu.button'); await move(away, 300) }
-  // Each submenu on the way opened by resting the pointer on its row; the last menu read.
-  const through = async path => {
+  // Each submenu on the way opened by resting the pointer on its row; the last menu read, and closed
+  // unless `keepOpen`.
+  const through = async (path, { keepOpen = false } = {}) => {
     await openMenu()
     let trigger = 'main-menu.button'
     for (const id of path) {
       trigger = `main-menu-sub.${id}`
       await move(await at(trigger), 700)
     }
-    const value = await read(driver, `t => t.menu(${JSON.stringify(trigger)})`)
-    await closeMenu()
+    const value = await read(`t => t.menu(${JSON.stringify(trigger)})`)
+    if (!keepOpen) await closeMenu()
     return value
   }
+  // The board chosen away from the shapes, made dark by ⌘/ for the dark readings, the pointer away.
+  const start = async theme => {
+    await driver.click(...away)
+    if (theme === 'dark') { await driver.key('/', 'Slash', 4, { vk: 191 }); await driver.wait(600) }
+    await move(away)
+  }
+  // The page loaded again, until `ready` (an expression) holds.
+  const reload = async ready => {
+    await driver.run('window.__menuReloading = true; setTimeout(() => location.reload(), 0); true')
+    const loaded = `!window.__menuReloading && Boolean(${ready})`
+    for (let i = 0; i < 100 && !(await driver.run(loaded).catch(() => false)); i++) await driver.wait(150)
+    await driver.wait(800)
+  }
+  return { read, move, at, click, key, letter, choose, closeMenu, openMenu, through, start, reload, centre, away }
+}
+
+export async function readMainMenu(driver, { theme = 'light' } = {}) {
+  const r = {}, s = menuSteps(driver)
+  const { read, move, at, click, key, letter, choose, closeMenu, openMenu, through } = s
   // A row of 编辑 or 视图 chosen: whether the menu is still open and where the focus is.
   const pick = async (sub, id) => {
     await openMenu(); await move(await at(`main-menu-sub.${sub}`), 700); await move(await at(`main-menu.${id}`), 300); await click(`main-menu.${id}`)
     await driver.wait(400)
-    return [await read(driver, 't => t.open()'), await read(driver, 't => t.active()')]
+    return [await read('t => t.open()'), await read('t => t.active()')]
   }
-  const shapes = () => read(driver, 't => t.shapes()')
-  await driver.click(...away)
-  if (theme === 'dark') { await driver.key('/', 'Slash', 4, { vk: 191 }); await driver.wait(600) }
-  await move(away)
-  r.button = { ...await read(driver, "t => t.look('main-menu.button')"), title: await read(driver, "t => t.find('main-menu.button').title") }
+  const shapes = () => read('t => t.shapes()')
+  await s.start(theme)
+  r.button = { ...await read("t => t.look('main-menu.button')"), title: await read("t => t.find('main-menu.button').title") }
   await move(await at('main-menu.button'), 900)
-  r.hovered = { look: await read(driver, "t => t.look('main-menu.button')"), hint: await read(driver, "t => t.tooltip('main-menu.button')") }
+  r.hovered = { look: await read("t => t.look('main-menu.button')"), hint: await read("t => t.tooltip('main-menu.button')") }
   await move(away, 300)
 
   // Something changed (moved there and back), so that both have something to undo.
@@ -175,21 +199,21 @@ export async function readMainMenu(driver, { theme = 'light' } = {}) {
   r.locked = await through(['edit-button'])
   r.unlockedBy = await pick('edit-button', 'unlock-all')
   await choose(away); await choose(first)
-  r.unlocked = await read(driver, "t => t.lit('quick-actions.delete')")
+  r.unlocked = await read("t => t.lit('quick-actions.delete')")
   await choose(away)
 
   // The keyboard: where the focus is once it opens, a row down, into 编辑 and back out, then Esc.
   await openMenu()
-  r.keys = [await read(driver, 't => t.active()')]
+  r.keys = [await read('t => t.active()')]
   for (const name of ['ArrowDown', 'ArrowRight', 'ArrowDown', 'ArrowLeft', 'Escape']) {
-    await key(name); r.keys.push([name, await read(driver, 't => t.active()'), await read(driver, 't => t.open()')])
+    await key(name); r.keys.push([name, await read('t => t.active()'), await read('t => t.open()')])
   }
   await choose(away)
 
-  const zoom = () => read(driver, 't => t.zoom()')
+  const zoom = () => read('t => t.zoom()')
   r.zoomIn = [...await pick('view-button', 'zoom-in'), await zoom()]
   r.zoomReset = [...await pick('view-button', 'zoom-to-100'), await zoom()]
-  r.selectAll = [...await pick('edit-button', 'select-all'), await zoom(), await read(driver, "t => t.lit('quick-actions.delete')")]
+  r.selectAll = [...await pick('edit-button', 'select-all'), await zoom(), await read("t => t.lit('quick-actions.delete')")]
   // Everything taken away: the menus of an empty board.
   r.cleared = [...await pick('edit-button', 'delete'), await shapes()]
   r.empty = {}
@@ -197,13 +221,13 @@ export async function readMainMenu(driver, { theme = 'light' } = {}) {
 
   // 透明 in 全部导出为: whether choosing it leaves the menu open, and whether it is remembered.
   await openMenu(); await move(await at('main-menu-sub.export-all-as-button'), 700)
-  const box = await read(driver, `t => t.box([...document.querySelectorAll('[role="menuitemcheckbox"]')].find(e => e.getBoundingClientRect().width))`)
+  const box = await read(`t => t.box([...document.querySelectorAll('[role="menuitemcheckbox"]')].find(e => e.getBoundingClientRect().width))`)
   await driver.click(...centre(box)); await driver.wait(500)
-  r.transparent = [await read(driver, 't => t.open()'), await read(driver, 't => t.checked()'), await read(driver, 't => t.active()')]
+  r.transparent = [await read('t => t.open()'), await read('t => t.checked()'), await read('t => t.active()')]
   await closeMenu()
   await openMenu(); await move(await at('main-menu-sub.export-all-as-button'), 700)
-  r.transparent.push(await read(driver, 't => t.checked()'))
-  const again = await read(driver, `t => t.box([...document.querySelectorAll('[role="menuitemcheckbox"]')].find(e => e.getBoundingClientRect().width))`)
+  r.transparent.push(await read('t => t.checked()'))
+  const again = await read(`t => t.box([...document.querySelectorAll('[role="menuitemcheckbox"]')].find(e => e.getBoundingClientRect().width))`)
   await driver.click(...centre(again)); await driver.wait(500)
   await closeMenu()
   await choose(away)

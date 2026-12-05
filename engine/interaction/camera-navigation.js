@@ -4,9 +4,9 @@ import { createCameraMotion } from './camera-motion.js'
 import { createCameraPan } from './camera-pan.js'
 import { createZoomTool } from './camera-zoom-tool.js'
 
-export function createCameraNavigation({ session, read, change, content, cancelTool, setTool, inputDevice, invertZoom, reduceMotion }) {
-  if (![null, 'mouse', 'trackpad'].includes(inputDevice)) throw new Error('输入设备须为 null、mouse 或 trackpad。')
-  const motion = createCameraMotion({ read, change, reduceMotion })
+// The input device, 反转缩放 and 减少动画 are read from the state as they are now (preferences.js).
+export function createCameraNavigation({ session, read, change, content, cancelTool, setTool }) {
+  const motion = createCameraMotion({ read, change })
   let space = false, point = null, edgePointer = null, lastFrame = null
   const viewport = () => read().viewport
   // Each move of the view (#442): where it takes the camera, zooming about `at`, and whether it
@@ -33,7 +33,7 @@ export function createCameraNavigation({ session, read, change, content, cancelT
     motion.animate(move(action).to(state, at), time)
   }
   const can = action => move(action).can(read())
-  const pan = createCameraPan({ read, change, motion, cancelTool, navigate, reduceMotion })
+  const pan = createCameraPan({ read, change, motion, cancelTool, navigate })
   const zoom = createZoomTool({ read, change, motion, navigate, viewport, content })
   function releaseKeys() {
     if (space || zoom.active()) { pan.cancel(); zoom.leave(); motion.stop() }
@@ -65,7 +65,7 @@ export function createCameraNavigation({ session, read, change, content, cancelT
       // Legacy #85: fresh automatic sessions pan for native integer scrolls
       // of 1/10/40/100/120px, as well as after a pinch. Magnitude alone is
       // not evidence of a mouse; explicit mouse mode selects wheel zoom.
-      const device = inputDevice || 'trackpad', pinch = input.ctrlKey || input.metaKey
+      const { inputDevice, invertZoom } = read(), device = inputDevice || 'trackpad', pinch = input.ctrlKey || input.metaKey
       if (device === 'mouse' || pinch) {
         const delta = Math.max(-10, Math.min(10, input.delta.y)) * .01 * (device === 'mouse' && invertZoom && !pinch ? -1 : 1)
         change({ camera: anchoredZoom(read().camera, read().camera.z * (1 - delta), input.point) })

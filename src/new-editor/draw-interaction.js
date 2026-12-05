@@ -3,6 +3,7 @@
 export function drawInteraction(renderer, interaction) {
   const state = interaction.state.get()
   renderer.setTheme(state.theme)
+  renderer.setReduceMotion(state.reduceMotion)
   renderer.setCamera(state.camera)
   renderer.setOverlays(state.overlays)
   renderer.setTextEditing(state.textEditing)

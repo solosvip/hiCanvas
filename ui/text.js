@@ -35,6 +35,15 @@ export const uiText = Object.freeze({
     name: '菜单', edit: '编辑', view: '视图', exportAll: '全部导出为', embed: '创建嵌入', media: '上传媒体文件',
     copyAs: '复制为', exportAs: '导出为', selectAll: '选中全部', transparent: '透明',
   }),
+  // 偏好 in the main menu and the button 专注模式 leaves (#458): the old app's words, except two it
+  // put wrongly, which say what they do: its 选择换行 chooses only what the box goes all round
+  // (环绕选择), its 降低灵敏度 takes away the animations (减少动画).
+  preferences: Object.freeze({
+    name: '偏好', snapMode: '始终吸附', toolLock: '工具锁定', grid: '显示网格', wrapMode: '环绕选择', focusMode: '专注模式', edgeScrolling: '边缘滚动',
+    dynamicSize: '动态尺寸', pasteAtCursor: '粘贴至光标处', accessibility: '辅助功能', reduceMotion: '减少动画', shortcuts: '键盘快捷方式',
+    enhancedAccessibility: '增强辅助功能模式', inputDevice: '输入设备', auto: '自动（触摸板）', trackpad: '触摸板', mouse: '鼠标', invertZoom: '反转鼠标缩放',
+    theme: '主题', light: '浅色模式', dark: '暗黑模式', system: '系统', leaveFocus: '切换专注模式',
+  }),
   tools: Object.freeze({
     annotation: '标注', select: '选择', hand: '手形', 'ai-image': 'AI 图片', 'ai-draft': 'AI 网页', 'ai-film': 'AI 影片', 'ai-slides': 'AI 幻灯片',
     asset: '媒体', draw: '画笔', eraser: '橡皮', text: '文本', arrow: '箭头', note: '便签', line: '直线', highlight: '荧光笔', laser: '激光笔', frame: '画框',

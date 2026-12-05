@@ -6,6 +6,7 @@ import { IconButton, Menu, MenuCheckItem, MenuGroup, MenuItem, MenuSub } from '.
 import { useAfterClose } from './row-button.js'
 import { uiText } from './text.js'
 import { viewRows } from './view-rows.js'
+import { PreferencesMenu } from './preferences-menu.js'
 
 const text = uiText.mainMenu, words = uiText.actions
 
@@ -36,8 +37,9 @@ export function mainMenuState(interaction) {
 // The main menu at the start of the row at the top left (#457), as the old one on 2026-12-05: 编辑
 // (history, clipboard, 复制为 and 导出为, what fits the chosen objects, locks, 选中全部), 视图 (the
 // moves of the view), 全部导出为, 创建嵌入 and 上传媒体文件, each row with its keys, greyed where it
-// would do nothing. Its button says its name as its title. A row chosen runs once the menu has
-// closed (useAfterClose); 透明 leaves it open. `navigate` moves the view.
+// would do nothing; then 偏好 (preferences-menu.js). Its button says its name as its title. A row
+// chosen runs once the menu has closed (useAfterClose); 透明 and the preferences leave it open.
+// `navigate` moves the view.
 export function MainMenu({ interaction, navigate, onError }) {
   const [open, setOpen] = useState(false)
   const opener = useRef(null), afterClose = useAfterClose(opener, onError)
@@ -86,5 +88,6 @@ export function MainMenu({ interaction, navigate, onError }) {
   return h(Menu, { trigger, open, onOpenChange: setOpen, className: 'ui-main-menu', onCloseAutoFocus: afterClose.onCloseAutoFocus },
     h(MenuGroup, null, edit, view, formats('export-all-as', text.exportAll),
       row('insert-embed', text.embed, canvasShortcutFor('embed-open'), () => interaction.embed({ type: 'open' })),
-      row('insert-media', text.media, canvasShortcutFor({ media: true }), () => interaction.pressToolbarButton({ media: true }))))
+      row('insert-media', text.media, canvasShortcutFor({ media: true }), () => interaction.pressToolbarButton({ media: true }))),
+    h(MenuGroup, null, h(PreferencesMenu, { interaction, onError })))
 }

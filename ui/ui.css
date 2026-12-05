@@ -222,6 +222,15 @@
   align-items: flex-start;
 }
 
+/* What 专注模式 leaves (focus-mode.js): one button at the top left, a little wider than the others. */
+.ui-layout > .ui-focus-button {
+  position: absolute;
+  top: var(--spacing-none);
+  left: var(--spacing-none);
+  width: var(--spacing-ui-focus-button);
+  pointer-events: auto;
+}
+
 .ui-helpers {
   display: flex;
   flex-direction: column;
