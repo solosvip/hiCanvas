@@ -88,7 +88,7 @@
   cursor: grabbing;
 }
 
-.ui-toolbar-grip:focus-visible {
+.ui-focus-rings .ui-toolbar-grip:focus-visible {
   outline: var(--spacing-ui-focus-ring) solid var(--color-ui-grip-focus);
   outline-offset: calc(var(--spacing-ui-grip-ring-inset) * -1);
 }
@@ -245,4 +245,42 @@
   border-radius: var(--radius-ui-helper);
   background: var(--color-ui-zone);
   pointer-events: auto;
+}
+
+/* 键盘快捷方式 (#459), as the old one on 2026-12-05: the groups run down three columns, two in a
+   window narrower than shortcuts-breakpoint, each column as wide as the widest row; a group never
+   breaks between columns. A row is its words, then its keys at the far end. */
+.ui-shortcuts-body {
+  column-count: 3;
+  column-gap: var(--spacing-ui-shortcuts-column-gap);
+}
+
+.ui-shortcuts-body.ui-shortcuts-narrow {
+  column-count: 2;
+}
+
+.ui-shortcuts-group {
+  padding-bottom: var(--spacing-ui-shortcuts-group-gap);
+  break-inside: avoid-column;
+}
+
+.ui-shortcuts-heading {
+  display: flex;
+  align-items: center;
+  height: var(--spacing-ui-shortcuts-row);
+  margin: var(--spacing-none);
+  font: inherit;
+  color: var(--color-ui-muted);
+}
+
+.ui-shortcuts-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--spacing-ui-shortcuts-gap);
+  height: var(--spacing-ui-shortcuts-row);
+}
+
+.ui-shortcuts-words {
+  flex: auto;
 }

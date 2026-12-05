@@ -6,15 +6,17 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { EllipsisVertical, Hand } from 'lucide-react'
 import { EllipsisVertical as lucideEllipsisVertical, Hand as lucideHand } from 'lucide'
 import { iconMarkup } from '../renderer/icons.js'
-import { formatShortcut, Icon, IconButton, Kbd, shortcutKeys, unmasked, ToolButton, UiRoot } from '../ui/kit/index.js'
+import { formatShortcut, Icon, IconButton, Kbd, shortcutKeys, showsFocusRings, unmasked, ToolButton, UiRoot } from '../ui/kit/index.js'
 
-test('快捷键照旧版的写法：修饰键在前，一键一格', () => {
+test('快捷键照旧版的写法：修饰键在前，一键一格，方向键连成一格（#459）', () => {
   assert.equal(formatShortcut({ keys: ['h'], mod: true, shift: true }), '⌘\u2009⇧\u2009H')
   assert.equal(formatShortcut({ keys: [']'], alt: true }), '⌥\u2009]')
   assert.equal(formatShortcut({ keys: ['0'], shift: true }), '⇧\u20090')
   assert.deepEqual(shortcutKeys({ keys: ['Delete'] }), ['⌫'])
   assert.deepEqual(shortcutKeys({ keys: ['Enter'], mod: true, shift: true }), ['⌘', '⇧', 'Enter'])
-  assert.deepEqual(shortcutKeys({ keys: ['ArrowUp', 'ArrowDown'], mod: true }), ['⌘', '↑', '↓'])
+  assert.deepEqual(shortcutKeys({ keys: ['ArrowUp', 'ArrowDown'], mod: true }), ['⌘', '↑↓'])
+  assert.deepEqual(shortcutKeys({ keys: [' ', 'arrowleft', 'arrowright', 'arrowup', 'arrowdown'] }), ['Space', '↑→↓←'], '转着圈写：上右下左')
+  assert.deepEqual(shortcutKeys({ keys: ['>'], shift: true, alt: true }), ['⌥', '⇧', '﹥'], '> 和 < 写成小号的 ﹥ ﹤')
   assert.equal(formatShortcut(null), '')
   assert.equal(renderToStaticMarkup(h(Kbd, { shortcut: { keys: ['i'], mod: true } })), '<kbd class="ui-kbd"><span>⌘</span><span>I</span></kbd>')
   assert.equal(renderToStaticMarkup(h(Kbd, { shortcut: null })), '')
@@ -60,4 +62,15 @@ test('Lucide 的图标照旧版画成遮罩：遮罩里的形状和 lucide 数�
   assert.match(renderToStaticMarkup(h(Icon, { icon: unmasked(Hand) })), /^<svg[^>]*class="lucide lucide-hand ui-icon ui-icon-unmasked" aria-hidden="true"/)
   assert.match(renderToStaticMarkup(h(Icon, { icon: unmasked([['circle', { cx: '12', cy: '12', r: '1' }]]), small: true })),
     /^<svg[^>]*stroke-linecap="round"[^>]*class="ui-icon ui-icon-small ui-icon-unmasked"[^>]*><circle cx="12" cy="12" r="1"><\/circle><\/svg>$/)
+})
+
+// #459: the native checks hold when the rings show to the old one's readings; here which keys bring them back.
+test('焦点框只在用键挪焦点时出现：Tab 处处算，↑ ↓ 只在界面里算，别的键不算', () => {
+  const inside = { id: 'row' }, root = { contains: target => target === inside }
+  const shows = (key, target = inside) => showsFocusRings({ key, target }, root)
+  assert.equal(shows('Tab'), true); assert.equal(shows('Tab', { id: 'body' }), true)
+  assert.equal(shows('ArrowDown'), true); assert.equal(shows('ArrowUp'), true)
+  assert.equal(shows('ArrowDown', { id: 'body' }), false, '画板上的 ↓ 是挪形状')
+  for (const key of ['ArrowLeft', 'ArrowRight', 'Home', 'Enter', ' ', 'Escape', 'a', 'Shift', 'Meta']) assert.equal(shows(key), false, key)
+  assert.match(renderToStaticMarkup(h(UiRoot, null, 'x')), /class="ui-root"/, '一开始没有焦点框')
 })

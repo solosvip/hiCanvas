@@ -42,7 +42,7 @@ const smokeIds = Array.from({ length: smokeShares }, (_, i) => `renderer-smoke-$
 // (#437, #438, #442, #439, #457, #458).
 const places = {
   mac: ['outlines-1', 'outlines-2', 'outlines-3'],
-  local: ['text', 'details', 'ui-kit', 'toolbar', 'navigation', 'quick-actions', 'main-menu', 'preferences', ...smokeIds],
+  local: ['text', 'details', 'ui-kit', 'toolbar', 'navigation', 'quick-actions', 'main-menu', 'preferences', 'shortcuts-dialog', ...smokeIds],
 }
 const placeOf = id => Object.keys(places).find(where => places[where].includes(id)) ?? 'linux'
 export const nativeChecks = [
@@ -58,6 +58,7 @@ export const nativeChecks = [
   ['clipboard'], ['control-clipboard'], ['record-conflicts'], ['resource-conflicts'], ['ui-kit'], ['toolbar'],
   ['navigation', 'readings', ['navigation']], ['quick-actions', 'readings', ['quick-actions']], ['main-menu', 'readings', ['main-menu']],
   ['preferences', 'readings', ['preferences']],
+  ['shortcuts-dialog', 'readings', ['shortcuts-dialog']],
   ...smokeIds.map((id, i) => [id, 'renderer-smoke', [], `${i + 1}/${smokeShares}`]),
 ].map(([id, file = id, args = [], part]) => ({ id, file, args, part, where: placeOf(id) }))
 

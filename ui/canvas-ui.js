@@ -7,6 +7,7 @@ import { BackToContent } from './back-to-content.js'
 import { QuickActions } from './quick-actions.js'
 import { MainMenu } from './main-menu.js'
 import { FocusExit, useFocusMode } from './focus-mode.js'
+import { ShortcutsDialog } from './shortcuts-dialog.js'
 
 // The default interface over the board (ADR 0021): it lies on top of the canvas, taking the
 // pointer only where it has something, in the board's theme. It reads and changes the editor
@@ -16,7 +17,7 @@ import { FocusExit, useFocusMode } from './focus-mode.js'
 // returns { element, update(state), unmount() }. What fails is told to `onError`. So far it has
 // the bottom toolbar (#438), the navigation and 返回内容 (#442), and in the menus' zone at the top
 // left the main menu with 偏好 (#457, #458), the quick buttons and the 操作 panel (#439); in 专注模式
-// only the button that leaves it (#458). The other parts follow (#431).
+// only the button that leaves it (#458); and the dialog 键盘快捷方式 (#459). The other parts follow (#431).
 export function CanvasUi({ interaction, beginToolDrag, navigate, attachMinimap, onError = () => {} }) {
   const theme = useValue('ui theme', () => interaction.state.get().theme, [interaction])
   const focus = useFocusMode(interaction)
@@ -42,5 +43,6 @@ export function CanvasUi({ interaction, beginToolDrag, navigate, attachMinimap, 
           h('div', { className: 'ui-menu-row' }, h(MainMenu, { interaction, navigate, onError }), h(QuickActions, { interaction, onError }))),
         h('div', { className: 'ui-helpers' }, h(BackToContent, { interaction, navigate, onError }))),
       !focus && width > 0 && h(Toolbar, { interaction, beginToolDrag, width, onError }),
-      !focus && width > 0 && h(Navigation, { interaction, navigate, attachMinimap, width, onError })))
+      !focus && width > 0 && h(Navigation, { interaction, navigate, attachMinimap, width, onError })),
+    h(ShortcutsDialog, { interaction, width }))
 }
