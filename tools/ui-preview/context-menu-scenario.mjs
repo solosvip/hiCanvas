@@ -1,4 +1,5 @@
 import { menuSteps } from './main-menu-scenario.mjs'
+import { pointerSteps } from './steps.mjs'
 
 // The right-click menu (#440), met the way a person meets it, on the synthetic board's three
 // shapes: opened beside them, on one, on two, on three and on a group, each menu where it is
@@ -14,15 +15,11 @@ import { menuSteps } from './main-menu-scenario.mjs'
 // On the synthetic board (readings-check.mjs): a rectangle, a blue one and an ellipse.
 const first = [300, 260], second = [560, 280], third = [420, 480], beside = [1000, 600]
 const right = [1430, 300], low = [1200, 800]
-const codes = { ArrowDown: [40, 'ArrowDown'], ArrowRight: [39, 'ArrowRight'], ArrowLeft: [37, 'ArrowLeft'], Escape: [27, 'Escape'], Enter: [13, 'Enter'] }
 
 export async function readContextMenu(driver, { theme = 'light' } = {}) {
   const r = {}, s = menuSteps(driver)
   const { read, move, at, choose } = s
-  const key = async (name, modifiers = 0) => { const [vk, code] = codes[name]; await driver.key(name, code, modifiers, { vk }); await driver.wait(300) }
-  const letter = async (k, modifiers = 0) => {
-    await driver.key(k, `Key${k.toUpperCase()}`, modifiers, { vk: k.toUpperCase().charCodeAt(0) }); await driver.wait(400)
-  }
+  const { key, letter, rightClick } = pointerSteps(driver, { key: 300, letter: 400 })
   // Where the focus is, either board read as one (the old one's has the role application, the
   // new one's is the canvas element).
   const active = () => read(`t => document.activeElement?.matches('[role="application"], .hicanvas-new-editor-canvas') ? 'board' : t.active()`)
@@ -30,12 +27,6 @@ export async function readContextMenu(driver, { theme = 'light' } = {}) {
   // Whether anything is chosen, as the quick 删除 button says.
   const chosen = () => read("t => t.lit('quick-actions.delete')")
   const open = () => read('t => t.open()')
-  // A right press, as the window gets one from the mouse: down and up with the right button.
-  const rightClick = async ([x, y]) => {
-    await driver.mouse('mouseMoved', x, y)
-    await driver.mouse('mousePressed', x, y, { button: 'right', buttons: 2 }); await driver.mouse('mouseReleased', x, y, { button: 'right', buttons: 0 })
-    await driver.wait(500)
-  }
   const top = point => read(`t => t.menu(null, ${JSON.stringify(point)})`)
   // A submenu opened by resting on its row, entered from its left end, out of the way of the one open
   // before (the old menu keeps that one open while the pointer may be on its way to it).

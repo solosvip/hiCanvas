@@ -1,4 +1,5 @@
 import { menuSteps } from './main-menu-scenario.mjs'
+import { pointerSteps } from './steps.mjs'
 
 // 键盘快捷方式 (#459), met the way a person meets it: opened by ⌘⌥/; the dialog where it is painted,
 // how big, its colours, its title bar and close button, its body's columns, the first group's
@@ -35,8 +36,8 @@ function dialogReading(t) {
 }
 
 export async function readShortcutsDialog(driver, { theme = 'light' } = {}) {
-  const s = menuSteps(driver), r = {}
-  const toggle = async () => { await driver.key('/', 'Slash', 1 | 4, { vk: 191 }); await driver.wait(700) }
+  const s = menuSteps(driver), r = {}, { key: bare } = pointerSteps(driver)
+  const toggle = async () => { await bare('/', 1 | 4); await driver.wait(700) }
   const tool = "t => [...document.querySelectorAll('[data-testid^=\"tools.\"][aria-pressed=\"true\"]')].map(e => e.dataset.testid)"
   const scroll = "t => (b => b ? [b.scrollTop, b.clientHeight] : null)(document.querySelector('[role=\"dialog\"]')?.children[1])"
   // How the focus shows on what has it: its ring, if any (the old one shows none until the keys move the focus).
@@ -48,9 +49,9 @@ export async function readShortcutsDialog(driver, { theme = 'light' } = {}) {
   r.dialog = await s.read(String(dialogReading))
   r.steps = [['open', ...await state()]]
   const step = async (name, act) => { await act(); r.steps.push([name, ...await state()]) }
-  await step('tab', () => driver.key('Tab', 'Tab', 0, { vk: 9 }))
-  await step('⇧Tab', () => driver.key('Tab', 'Tab', 8, { vk: 9 }))
-  await step('tab again', () => driver.key('Tab', 'Tab', 0, { vk: 9 }))
+  await step('tab', () => bare('Tab'))
+  await step('⇧Tab', () => bare('Tab', 8))
+  await step('tab again', () => bare('Tab'))
   await step('wheel', async () => {
     await driver.cdp('Input.dispatchMouseEvent', { type: 'mouseWheel', x: 720, y: 500, deltaX: 0, deltaY: 200 }); await driver.wait(500)
   })
