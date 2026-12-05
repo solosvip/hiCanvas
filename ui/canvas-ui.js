@@ -6,6 +6,7 @@ import { Navigation } from './navigation.js'
 import { BackToContent } from './back-to-content.js'
 import { QuickActions } from './quick-actions.js'
 import { MainMenu } from './main-menu.js'
+import { FocusExit, useFocusMode } from './focus-mode.js'
 
 // The default interface over the board (ADR 0021): it lies on top of the canvas, taking the
 // pointer only where it has something, in the board's theme. It reads and changes the editor
@@ -14,10 +15,11 @@ import { MainMenu } from './main-menu.js'
 // the view on the host's clock, `attachMinimap(element)` draws the minimap into a place and
 // returns { element, update(state), unmount() }. What fails is told to `onError`. So far it has
 // the bottom toolbar (#438), the navigation and 返回内容 (#442), and in the menus' zone at the top
-// left the main menu (#457), the quick buttons and the 操作 panel (#439); the other parts follow
-// (#431).
+// left the main menu with 偏好 (#457, #458), the quick buttons and the 操作 panel (#439); in 专注模式
+// only the button that leaves it (#458). The other parts follow (#431).
 export function CanvasUi({ interaction, beginToolDrag, navigate, attachMinimap, onError = () => {} }) {
   const theme = useValue('ui theme', () => interaction.state.get().theme, [interaction])
+  const focus = useFocusMode(interaction)
   const root = useRef(null)
   const [width, setWidth] = useState(0)
   useEffect(() => {
@@ -33,11 +35,12 @@ export function CanvasUi({ interaction, beginToolDrag, navigate, attachMinimap, 
   return h(UiRoot, { theme, className: 'ui-canvas' },
     h('div', { className: 'ui-canvas-area', ref: root }),
     h('div', { className: 'ui-layout' },
+      focus && h(FocusExit, { interaction, onError }),
       // The column at the top left: the menus' zone, and the helper buttons below it.
-      h('div', { className: 'ui-top-left' },
+      !focus && h('div', { className: 'ui-top-left' },
         h('nav', { className: 'ui-menu-zone' },
           h('div', { className: 'ui-menu-row' }, h(MainMenu, { interaction, navigate, onError }), h(QuickActions, { interaction, onError }))),
         h('div', { className: 'ui-helpers' }, h(BackToContent, { interaction, navigate, onError }))),
-      width > 0 && h(Toolbar, { interaction, beginToolDrag, width, onError }),
-      width > 0 && h(Navigation, { interaction, navigate, attachMinimap, width, onError })))
+      !focus && width > 0 && h(Toolbar, { interaction, beginToolDrag, width, onError }),
+      !focus && width > 0 && h(Navigation, { interaction, navigate, attachMinimap, width, onError })))
 }

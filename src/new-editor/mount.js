@@ -16,6 +16,10 @@ import { attachMinimap } from './minimap.js'
 import { followRequests } from './request-feedback.js'
 import { createCanvasOutputPort } from './output.js'
 import { createFlattenUpload } from './flatten-upload.js'
+import { keepPreferences } from './preferences.js'
+
+// The page's own storage, or none where it is refused.
+const pageStorage = view => { try { return view.localStorage ?? null } catch { return null } }
 
 // The new editor on one board (#395): the runtime on the product's channel, the
 // window-free interaction, the renderer and the window's input. The board's element is
@@ -82,6 +86,8 @@ export async function mountNewEditor(host, {
       chooseMedia: () => media?.choose(), output: output.port, flatten,
     })
     disposers.push(() => interaction.dispose())
+    // The preferences kept on this machine, before anything is drawn (#458).
+    disposers.push(keepPreferences({ interaction, storage: pageStorage(view) }))
     output.attach(session, interaction)
     const speak = () => {
       const state = interaction.state.get(), runtime = session.state.get()
@@ -94,7 +100,7 @@ export async function mountNewEditor(host, {
     disposers.push(() => dark.removeEventListener('change', followSystem))
     const report = error => { hostError = error; speak() }
     const renderer = mountCanvasRenderer(canvas, {
-      store: session.store, camera, pageId, loadGeneratedFrame, theme: interaction.state.get().theme, reduceMotion,
+      store: session.store, camera, pageId, loadGeneratedFrame, theme: interaction.state.get().theme, reduceMotion: interaction.state.get().reduceMotion,
       onVideoInput: value => interaction.videoInput(value), onEmbedInput: value => interaction.embed(value),
       textEditing: {
         onChange: (content, selection) => interaction.editText({ type: 'update', content, selection }),

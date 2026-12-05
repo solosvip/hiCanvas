@@ -4,7 +4,7 @@ export function createHandTool({ navigation }) {
   return { cancel: () => navigation.cancelPan(), dispatch: input => navigation.pan(input) }
 }
 
-export function createCameraPan({ read, change, motion, cancelTool, navigate, reduceMotion }) {
+export function createCameraPan({ read, change, motion, cancelTool, navigate }) {
   let drag = null, touches = new Map(), pinch = null, consumingTouch = false, click = null
   const pair = () => {
     const [a, b] = [...touches.values()]
@@ -60,5 +60,5 @@ export function createCameraPan({ read, change, motion, cancelTool, navigate, re
     }
     return consumed
   }
-  return { pan, touch, cancel, active: () => Boolean(drag || consumingTouch), isDragging: () => Boolean(drag), reduceMotion }
+  return { pan, touch, cancel, active: () => Boolean(drag || consumingTouch), isDragging: () => Boolean(drag) }
 }
