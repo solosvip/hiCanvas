@@ -22,6 +22,36 @@
   margin-bottom: var(--spacing-ui-style-section-gap);
 }
 
+/* 增强辅助功能模式 (H25), as the old one's: a row's name in ui-style-heading and ui-ink-strong,
+   ui-style-heading-left in and ui-style-heading-right short of the right, ui-style-heading-gap below
+   the row above, or ui-style-heading-top below the section's top; the opacity slider then within
+   the same insets. A choice in use ringed in ui-ink-strong, ui-style-ring thick and
+   ui-style-ring-inset inside its button, with ui-style-ring corners; the keyboard's ring shows
+   instead while it is on one. */
+.ui-style-heading {
+  margin: var(--spacing-none);
+  padding: var(--spacing-ui-style-heading-gap) var(--spacing-ui-style-heading-right) var(--spacing-none) var(--spacing-ui-style-heading-left);
+  color: var(--color-ui-ink-strong);
+  font-family: var(--font-ui-style-heading);
+  font-size: var(--text-ui-style-heading);
+  font-weight: var(--font-weight-ui-style-heading);
+  line-height: var(--leading-ui-style-heading);
+}
+
+.ui-style-heading:first-child {
+  padding-top: var(--spacing-ui-style-heading-top);
+}
+
+.ui-style-panel[data-enhanced] .ui-slider {
+  margin-right: var(--spacing-ui-style-heading-right);
+}
+
+.ui-style-panel[data-enhanced] [data-state="on"]:not(:focus-visible) {
+  outline: var(--spacing-ui-style-ring) solid var(--color-ui-ink-strong);
+  outline-offset: calc(var(--spacing-ui-style-ring-inset) * -1);
+  border-radius: var(--radius-ui-style-ring);
+}
+
 /* A font's sample in its button: ui-style-font-sample, in the ink, the font the board's. */
 .ui-style-font {
   font-size: var(--text-ui-style-font-sample);

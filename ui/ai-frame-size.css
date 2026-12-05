@@ -23,7 +23,7 @@
 .ui-ai-heading {
   display: inline-flex;
   align-items: center;
-  color: var(--color-ui-ai-ink);
+  color: var(--color-ui-ink-strong);
   font-family: var(--font-ui-ai-heading);
   font-size: var(--text-ui-ai-heading);
   font-weight: var(--font-weight-ui-ai-heading);
@@ -49,7 +49,7 @@
   background: var(--color-ui-ai-field);
   border: var(--spacing-ui-rim) solid transparent;
   border-radius: var(--radius-ui-ai);
-  color: var(--color-ui-ai-ink);
+  color: var(--color-ui-ink-strong);
 }
 
 .ui-ai-field:focus-within {
@@ -85,7 +85,7 @@
   width: var(--spacing-ui-ai-lock-w);
   height: var(--spacing-ui-ai-lock-h);
   padding: var(--spacing-none);
-  color: var(--color-ui-ai-ink);
+  color: var(--color-ui-ink-strong);
   background: transparent;
   border: var(--spacing-ui-rim) solid transparent;
   border-radius: var(--radius-ui-ai);
@@ -112,7 +112,7 @@
   gap: var(--spacing-ui-ai-preset-gap);
   min-height: var(--spacing-ui-ai-preset);
   padding: var(--spacing-ui-ai-preset-pad-top) var(--spacing-ui-ai-preset-pad) var(--spacing-ui-ai-preset-pad);
-  color: var(--color-ui-ai-ink);
+  color: var(--color-ui-ink-strong);
   font-family: inherit;
   font-size: var(--text-ui-ai-preset);
   font-weight: var(--font-weight-ui-ai-preset);

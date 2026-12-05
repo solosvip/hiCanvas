@@ -1,3 +1,4 @@
+import { menuSteps } from './main-menu-scenario.mjs'
 import { measure } from './scenario.mjs'
 import { centre, pointerSteps, still } from './steps.mjs'
 
@@ -11,7 +12,9 @@ import { centre, pointerSteps, still } from './steps.mjs'
 // opened, read and one of them chosen. Under the note: a font and an alignment pressed, the picker
 // of the vertical alignment opened, read and one chosen; under text, its greyed button under the
 // pointer. Each picker of the last section opened, read and one chosen: the rectangle's shapes, the
-// arrow's path and its two ends, the line's kind. In both themes. The same steps run on the old interface, to
+// arrow's path and its two ends, the line's kind. An AI frame's part (below). With 增强辅助功能模式
+// on, the rectangle's panel, its headings and the rings round the choices in use. In both themes.
+// The same steps run on the old interface, to
 // take the readings kept in style-panel-readings.json, and on the new editor, to check it against
 // them; parts are found by the old app's test ids, which the new one keeps. The words (names read
 // out) are each interface's own (#434), so they are not read.
@@ -113,7 +116,20 @@ const stylePanel = parts => {
       : [...(s?.querySelectorAll('button') ?? [])].find(button => button !== lock && button.textContent.trim() === which)
     return e ? box(e) : null
   }
-  return { panel, on, more, active, find, look, box, ai, aiAt, tooltip: parts.tooltip }
+  // 增强辅助功能模式 (H25): the panel's headings but the AI frame's, placed from it, as they look; and
+  // each choice in use with its ring.
+  const headings = () => {
+    const p = find('style.panel')
+    if (!p) return null
+    const b = box(p), words = ['color', 'font-size', 'font-weight', 'line-height', 'padding', 'margin']
+    return [...p.querySelectorAll('h3')].filter(e => !e.closest('[data-testid="style.ai"], .cowart-ai-image-style-panel')).map(e => {
+      const r = box(e)
+      return { box: [round(r[0] - b[0]), round(r[1] - b[1]), r[2], r[3]], text: e.textContent.trim(), ...style(e, words) }
+    })
+  }
+  const rings = () => [...(find('style.panel')?.querySelectorAll('[aria-checked="true"]') ?? [])]
+    .map(e => ({ id: e.dataset.testid, ...style(e, ['outline', 'outline-offset', 'border-radius']) }))
+  return { panel, on, more, active, find, look, box, ai, aiAt, headings, rings, tooltip: parts.tooltip }
 }
 
 async function readPage(driver, expression) {
@@ -126,6 +142,8 @@ async function readPage(driver, expression) {
 // On the synthetic board (readings-check.mjs): a rectangle, a blue one and an ellipse, all left of
 // the panel; the pointer rests away from both.
 const away = [700, 760]
+// Empty board at the far left, clear of the shapes and of the AI frame however it is sized.
+const clear = [120, 400]
 // The tools by their keys, as a person picks them: shift for the highlighter.
 // (The AI image's key makes a frame at once, chosen, whose size the panel then offers; that is read
 // on its own.)
@@ -283,6 +301,27 @@ export async function readStylePanel(driver, { theme = 'light' } = {}) {
   r.ai.chosen = await aiNow()
   await choose(await aiAt('lock'))
   await key('Escape')
+  await letter('v')
+
+  // 增强辅助功能模式 (H25), turned on from 偏好 > 辅助功能 (its third row): under the rectangle tool,
+  // the panel, its headings and the rings round the choices in use; then off again.
+  const menus = menuSteps(driver)
+  const enhanced = async () => {
+    await menus.through(['preferences-button', 'help menu accessibility-button'], { keepOpen: true })
+    await menus.click(menus.centre(await menus.read(`t => t.box([...t.menus().at(-1).querySelectorAll('[role^="menuitem"]')][2])`)))
+    await menus.closeMenu()
+  }
+  await enhanced()
+  // Nothing chosen: the AI frame is left behind, wide across the middle, so the board is pressed at
+  // its far left.
+  await letter('v')
+  await key('Escape')
+  await choose(clear)
+  await letter('r')
+  await steps.move(away)
+  await still(driver)
+  r.enhanced = { panel: await read('t => t.panel()'), headings: await read('t => t.headings()'), rings: await read('t => t.rings()') }
+  await enhanced()
   await letter('v')
   return r
 }

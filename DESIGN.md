@@ -125,8 +125,8 @@ colors:
   ui-tile-on-dark: "#ffffff12"
   ui-slider-line: "#0000001a"
   ui-slider-line-dark: "#ffffff1a"
-  ui-ai-ink: "#000000"
-  ui-ai-ink-dark: "#f9fafb"
+  ui-ink-strong: "#000000"
+  ui-ink-strong-dark: "#f9fafb"
   ui-ai-field: "#0000000b"
   ui-ai-field-dark: "#ffffff0d"
   ui-ai-field-typing: "#ffffff"
@@ -211,6 +211,11 @@ typography:
   ui-style-font-sample:
     fontSize: 16px
     lineHeight: 18px
+  ui-style-heading:
+    fontFamily: 'Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
+    fontSize: 12px
+    fontWeight: 500
+    lineHeight: 1.6
   ui-ai-heading:
     fontFamily: 'Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
     fontSize: 12px
@@ -391,6 +396,12 @@ spacing:
   ui-slider-thumb-ring: 2px
   ui-style-wide-pad: 12px
   ui-style-wide-gap: 8px
+  ui-style-heading-top: 8px
+  ui-style-heading-gap: 4px
+  ui-style-heading-left: 12px
+  ui-style-heading-right: 8px
+  ui-style-ring: 2px
+  ui-style-ring-inset: 5px
   ui-style-panel-wide: 240px
   ui-style-panel-wide-margin: 24px
   ui-ai-pad: 10px
@@ -453,6 +464,7 @@ rounded:
   ui-zone: 11px
   ui-helper: 9px
   ui-style-panel: 9px
+  ui-style-ring: 10px
   ui-ai: 6px
   ui-ai-mark: 4px
   ui-slider-range: 14px
@@ -574,7 +586,7 @@ Cowart 与 tldraw 的既有组件是本轮沿用的上游界面。`src/styles/co
 
 偏好与专注模式（`ui/preferences-menu.js`、`ui/focus-mode.js`，#458，2026-12-05 对照旧版实测，浅色深色读数相等，读数在 `tools/ui-preview/preferences-readings.json`）：「偏好」是主菜单最后一组里的子菜单，和菜单同一身；八个开关在前，一条分组线后是辅助功能、输入设备、主题三个子菜单，输入设备里「反转鼠标缩放」只在选了鼠标时能按，不能按时照样显示勾。按开关和选项菜单不关、焦点留在那一行。专注模式时界面全部收起，只在窗口左上角留一个按钮：宽 ui-focus-button、高 ui-button，图标是 ui-icon 大小的圆点，居中，平时没有底色，指针移上或按下时铺普通按钮的 ui-tile 底块；名字放在按钮自己的 title 里，不用悬停提示，按下回到完整界面。
 
-样式面板（`ui/style-panel.js`、`ui/opacity-slider.js`，#441，2026-12-05 对照旧版实测，浅色深色读数相等，读数在 `tools/ui-preview/style-panel-readings.json`；截图逐像素差在 2 个色阶以内）：贴着窗口右上角，离上边和右边 ui-style-panel-edge，宽 ui-style-panel，和底部工具栏同一身（ui-surface 底、三层 ui-bar-shadow 加一圈 ui-rim 内描边），圆角 ui-style-panel。分段之间一条 ui-rim 粗的 ui-line，第一段的线下空 ui-style-section-gap，后面几段线下不空。每一排是普通按钮（ui-button 见方，底块内缩 ui-tile-inset、ui-button-tile 圆角），左右各压邻居一半 ui-button-overlap，图标用 ui-icon；颜色四个一排，上下也这样压。正在用的那个铺 ui-tile-on 底块，指针移上去也不变；这里的底块盖在图标上面，同旧版（图标因此暗一点点）。色块是实心圆点图标，颜色取画板上这个颜色的笔画色。不透明度滑块高 ui-slider、横跨面板，轨道左右各缩 ui-slider-pad；已填部分是 ui-slider-range 粗的 ui-selected 圆头线，比正中高 ui-slider-range-rise，整条轨道上再盖一条同样粗的 ui-slider-line；滑钮是 ui-slider-thumb 大的圆，ui-surface 底、ui-slider-thumb-ring 粗的 ui-ink 内圈，比正中高 ui-slider-thumb-rise；键盘停在滑钮上时整条滑块画按钮那样的焦点环。「更多填充」打开时按钮的底块从右向左由透明渐变到 ui-tile（朝着菜单）；菜单和菜单同一身，在面板左边 ui-panel-offset 处、和按钮齐平，一排三格，格子同底部工具栏的更多面板（ui-panel-tool-w × ui-panel-tool-h、相邻压 ui-tool-overlap），按钮显示的那种铺 ui-tile-on。「上下对齐」的按钮和小菜单同「更多填充」；只有文字时它变灰（ui-button 的禁用色）。字体按钮不用图标，用画板上这种字体写「Aa」，ui-style-font-sample 字号和行高，颜色随按钮。最后一段（形状、箭头、线形）的按钮和旧版一样分两种：形状、路径、线形是占满面板宽的按钮，左边用 ui-button-label 写名字，右边是正在用的那个的图标，左右内缩 ui-style-wide-pad、字和图标隔 ui-style-wide-gap，小菜单贴着面板左边（不空 ui-panel-offset）、和按钮上下居中；箭头两端是一行，左边内缩 ui-style-wide-pad 写「箭头」，右边起点、终点两个普通按钮，图标用 ui-icon-small，起点的图标左右翻过来，小菜单同「更多填充」。形状和两端的小菜单四个一排，格子同其他小菜单；两端的小菜单不给正在用的铺底块，同旧版。选中一个 AI 图片、网页或影片框时（`ui/ai-frame-size.js`、`ui/ai-frame-size.css`），面板宽 ui-style-panel-wide（窗口太窄时为窗口宽减 ui-style-panel-wide-margin），最下面多一段：上边一条 ui-rim 粗的 ui-line，内边距 ui-ai-pad，「尺寸」「比例」两部分隔 ui-ai-gap，这一段的字、图标和小框都用 ui-ai-ink（旧版这里是纯黑，比别处的 ui-ink 深）；标题用 ui-ai-heading，标题和下面一排隔 ui-ai-row-gap。尺寸一排是宽、比例锁、高，锁宽 ui-ai-lock-w，三样隔 ui-ai-row-gap；输入框高 ui-ai-field、左右内边距 ui-ai-field-pad，字母（W、H）用 ui-ai-letter，和数字隔 ui-ai-field-gap，数字用 ui-ai-input、等宽数字；框底 ui-ai-field、ui-ai 圆角，打字时底换成 ui-ai-field-typing、描一圈 ui-rim 粗的 ui-ai-accent，外加 ui-focus-ring 宽的 ui-ai-halo 光圈（旧版深色主题打字时框底也变白、字却是浅色，看不清；这里深色用面板底色）。比例锁高 ui-ai-lock-h、图标 ui-icon 直接画矢量，指针移上时字色 ui-ai-lock-hover-ink、底 ui-ai-lock-hover（旧版深色主题这里也是浅色主题的浅灰块；这里深色和比例格悬停一样）。比例七格三个一排、隔 ui-ai-row-gap，每格最矮 ui-ai-preset，内边距上 ui-ai-preset-pad-top、其余 ui-ai-preset-pad，ui-surface 底、ui-rim 粗的 ui-ai-preset-line 边、ui-ai 圆角；上面一个按比例画的小框（长边 ui-ai-mark、短边至少 ui-ai-mark-min，ui-ai-mark-line 粗的边、ui-ai-mark 圆角，边和字同色），下面比例名用 ui-ai-preset，两者隔 ui-ai-preset-gap；指针移上时底换成 ui-ai-field；框现在的比例那一格字、边和小框都是 ui-ai-accent，边内再描一圈同色。别的工具在手时这一段变灰（ui-muted）。
+样式面板（`ui/style-panel.js`、`ui/opacity-slider.js`，#441，2026-12-05 对照旧版实测，浅色深色读数相等，读数在 `tools/ui-preview/style-panel-readings.json`；截图逐像素差在 2 个色阶以内）：贴着窗口右上角，离上边和右边 ui-style-panel-edge，宽 ui-style-panel，和底部工具栏同一身（ui-surface 底、三层 ui-bar-shadow 加一圈 ui-rim 内描边），圆角 ui-style-panel。分段之间一条 ui-rim 粗的 ui-line，第一段的线下空 ui-style-section-gap，后面几段线下不空。每一排是普通按钮（ui-button 见方，底块内缩 ui-tile-inset、ui-button-tile 圆角），左右各压邻居一半 ui-button-overlap，图标用 ui-icon；颜色四个一排，上下也这样压。正在用的那个铺 ui-tile-on 底块，指针移上去也不变；这里的底块盖在图标上面，同旧版（图标因此暗一点点）。色块是实心圆点图标，颜色取画板上这个颜色的笔画色。不透明度滑块高 ui-slider、横跨面板，轨道左右各缩 ui-slider-pad；已填部分是 ui-slider-range 粗的 ui-selected 圆头线，比正中高 ui-slider-range-rise，整条轨道上再盖一条同样粗的 ui-slider-line；滑钮是 ui-slider-thumb 大的圆，ui-surface 底、ui-slider-thumb-ring 粗的 ui-ink 内圈，比正中高 ui-slider-thumb-rise；键盘停在滑钮上时整条滑块画按钮那样的焦点环。「更多填充」打开时按钮的底块从右向左由透明渐变到 ui-tile（朝着菜单）；菜单和菜单同一身，在面板左边 ui-panel-offset 处、和按钮齐平，一排三格，格子同底部工具栏的更多面板（ui-panel-tool-w × ui-panel-tool-h、相邻压 ui-tool-overlap），按钮显示的那种铺 ui-tile-on。「上下对齐」的按钮和小菜单同「更多填充」；只有文字时它变灰（ui-button 的禁用色）。字体按钮不用图标，用画板上这种字体写「Aa」，ui-style-font-sample 字号和行高，颜色随按钮。最后一段（形状、箭头、线形）的按钮和旧版一样分两种：形状、路径、线形是占满面板宽的按钮，左边用 ui-button-label 写名字，右边是正在用的那个的图标，左右内缩 ui-style-wide-pad、字和图标隔 ui-style-wide-gap，小菜单贴着面板左边（不空 ui-panel-offset）、和按钮上下居中；箭头两端是一行，左边内缩 ui-style-wide-pad 写「箭头」，右边起点、终点两个普通按钮，图标用 ui-icon-small，起点的图标左右翻过来，小菜单同「更多填充」。形状和两端的小菜单四个一排，格子同其他小菜单；两端的小菜单不给正在用的铺底块，同旧版。增强辅助功能模式打开时（H25），前三段每一排上面写它的名字：ui-style-heading、ui-ink-strong，左边空 ui-style-heading-left、右边空 ui-style-heading-right，一段里第一个名字离段顶 ui-style-heading-top、其余离上一排 ui-style-heading-gap；不透明度滑块这时右边也只空 ui-style-heading-right；正在用的选项外描一圈 ui-style-ring 粗的 ui-ink-strong，缩进按钮里 ui-style-ring-inset、圆角 ui-style-ring（键盘焦点在它上面时只显示焦点圈）。选中一个 AI 图片、网页或影片框时（`ui/ai-frame-size.js`、`ui/ai-frame-size.css`），面板宽 ui-style-panel-wide（窗口太窄时为窗口宽减 ui-style-panel-wide-margin），最下面多一段：上边一条 ui-rim 粗的 ui-line，内边距 ui-ai-pad，「尺寸」「比例」两部分隔 ui-ai-gap，这一段的字、图标和小框都用 ui-ink-strong（旧版这里是纯黑，比别处的 ui-ink 深）；标题用 ui-ai-heading，标题和下面一排隔 ui-ai-row-gap。尺寸一排是宽、比例锁、高，锁宽 ui-ai-lock-w，三样隔 ui-ai-row-gap；输入框高 ui-ai-field、左右内边距 ui-ai-field-pad，字母（W、H）用 ui-ai-letter，和数字隔 ui-ai-field-gap，数字用 ui-ai-input、等宽数字；框底 ui-ai-field、ui-ai 圆角，打字时底换成 ui-ai-field-typing、描一圈 ui-rim 粗的 ui-ai-accent，外加 ui-focus-ring 宽的 ui-ai-halo 光圈（旧版深色主题打字时框底也变白、字却是浅色，看不清；这里深色用面板底色）。比例锁高 ui-ai-lock-h、图标 ui-icon 直接画矢量，指针移上时字色 ui-ai-lock-hover-ink、底 ui-ai-lock-hover（旧版深色主题这里也是浅色主题的浅灰块；这里深色和比例格悬停一样）。比例七格三个一排、隔 ui-ai-row-gap，每格最矮 ui-ai-preset，内边距上 ui-ai-preset-pad-top、其余 ui-ai-preset-pad，ui-surface 底、ui-rim 粗的 ui-ai-preset-line 边、ui-ai 圆角；上面一个按比例画的小框（长边 ui-ai-mark、短边至少 ui-ai-mark-min，ui-ai-mark-line 粗的边、ui-ai-mark 圆角，边和字同色），下面比例名用 ui-ai-preset，两者隔 ui-ai-preset-gap；指针移上时底换成 ui-ai-field；框现在的比例那一格字、边和小框都是 ui-ai-accent，边内再描一圈同色。别的工具在手时这一段变灰（ui-muted）。
 
 键盘快捷方式（`ui/shortcuts-dialog.js`，#459，2026-12-05 对照旧版实测，浅色深色读数相等，读数在 `tools/ui-preview/shortcuts-dialog-readings.json`）：和对话框同一身；正文分三栏，栏距 ui-shortcuts-column-gap，窗口窄于 shortcuts-breakpoint 时两栏；组标题和每一行都高 ui-shortcuts-row，组标题字 ui-muted，组与组之间隔 ui-shortcuts-group-gap，一组不跨栏；一行左边是名字、右边是快捷键，两者至少隔 ui-shortcuts-gap。
 

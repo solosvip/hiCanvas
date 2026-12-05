@@ -242,3 +242,25 @@ test('形状照旧版排：普通的、多角的、斜的、箭头、其余；�
     assert.equal(label(panel, 'style.geo'), '形状 — 矩形')
   } finally { f.close() }
 })
+
+test('增强辅助功能模式（H25）：前三段每一排上面有名字（我们自己的字），最后一段没有；关掉就没有', async () => {
+  const f = await creationFixture({ commands: shapes })
+  try {
+    f.interaction.setTool('geo')
+    const headings = markup => [...markup.matchAll(/<h3 class="ui-style-heading">([^<]+)<\/h3>/g)].map(([, words]) => words)
+    assert.deepEqual(headings(draw(f)), [])
+    assert.doesNotMatch(draw(f), /data-enhanced/)
+    f.interaction.setPreferences({ enhancedAccessibility: true })
+    const panel = draw(f)
+    assert.deepEqual(headings(panel), ['颜色', '不透明度', '填充', '线型', '尺寸', '字体', '对齐'])
+    assert.match(panel, /data-testid="style.panel"[^>]*data-enhanced="true"/)
+    // Each name right above its row, the shape's wide button with none.
+    assert.match(panel, /<h3 class="ui-style-heading">颜色<\/h3><div[^>]*aria-label="颜色"/)
+    assert.match(panel, /<h3 class="ui-style-heading">对齐<\/h3><div[^>]*aria-label="对齐"/)
+    assert.match(panel, /<\/h3><div[^>]*aria-label="对齐"[\s\S]*data-testid="style.geo"/)
+    f.interaction.setTool('draw')
+    assert.deepEqual(headings(draw(f)), ['颜色', '不透明度', '填充', '线型', '尺寸'])
+    f.interaction.setPreferences({ enhancedAccessibility: false })
+    assert.deepEqual(headings(draw(f)), [])
+  } finally { f.close() }
+})

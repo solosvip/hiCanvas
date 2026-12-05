@@ -158,7 +158,8 @@ export const readingParts = Object.freeze({
     adjust: (reading, old, theme) => {
       if (reading.ai) aiFromItsTop(reading.ai, old, theme)
       const pickers = reading.pickers ?? {}
-      const panels = [...Object.values(reading.tools ?? {}), reading.after, reading.note?.after, pickers.geoAfter, pickers.arrowAfter, pickers.lineAfter]
+      const panels = [...Object.values(reading.tools ?? {}), reading.after, reading.note?.after, pickers.geoAfter, pickers.arrowAfter, pickers.lineAfter,
+        reading.enhanced?.panel]
       for (const panel of panels) {
         if (!panel) continue
         panel['box-shadow'] = panel['box-shadow'].split(/, (?![^(]*\))/).filter(layer => !/^rgba\(\d+, \d+, \d+, 0\)/.test(layer)).join(', ')
@@ -168,6 +169,8 @@ export const readingParts = Object.freeze({
         if (hint) Object.assign(hint, { text: ownWords, at: [ownWords, hint.at[1], ownWords, hint.at[3]] })
       }
       for (const button of [reading.more?.[5], reading.note?.vertical?.[5]]) if (button) button.label = ownWords
+      // 增强辅助功能模式's headings name the rows in this one's words, as its buttons do.
+      for (const heading of reading.enhanced?.headings ?? []) heading.text = ownWords
       // The pickers' buttons say their own words: the shape's names are the toolbar's, as in the old.
       for (const key of ['kind', 'start', 'end', 'spline']) {
         const look = pickers[key]?.[4]
