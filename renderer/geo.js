@@ -42,7 +42,7 @@ export function Geometry({ shape, theme }) {
     patterned ? h(Pattern, { id, props, paint }) : null,
     h('path', { 'data-geo-outline': '', d: hand?.fillPath || contour.path, fill, ...stroke, stroke: hand || dashed ? 'none' : stroke.stroke }),
     hand ? h('path', { 'data-geo-hand-ink': '', d: hand.strokePath, fill: paint.stroke, fillRule: 'nonzero' }) : null,
-    dashed ? getGeoDashes(props).map((piece, i) => h(DashedStroke, { key: i, piece, props, stroke })) : null,
+    dashed ? getGeoDashes(shape).map((piece, i) => h(DashedStroke, { key: i, piece, props, stroke })) : null,
     hand ? hand.decorationPaths.map((d, i) => h('path', { key: i, 'data-geo-decoration': '', d, fill: paint.stroke, fillRule: 'nonzero' }))
       : dashed ? null : contour.decorations.map((line, i) => h('path', { key: i, 'data-geo-decoration': '', d: pathOf(line), fill: 'none', ...stroke })))
 }

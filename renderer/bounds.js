@@ -38,8 +38,8 @@ const connection = {
 }
 const stroke = { hit: pointInStroke, measure: measureStroke, bounds: shape => getStrokeGeometry(shape)?.bounds, contour: getStrokeGeometry }
 const geometryByType = Object.freeze({
-  geo: { hit: hitGeo, measure: measureGeo, words: shape => geoLabelBox(shape.props), contour: shape => getGeoContour(shape.props),
-    bounds: shape => getGeoContour(shape.props)?.box || getGeoSize(shape.props), box: shape => getGeoSize(shape.props) },
+  geo: { hit: hitGeo, measure: measureGeo, words: shape => geoLabelBox(shape.props), contour: shape => getGeoContour(shape),
+    bounds: shape => getGeoContour(shape)?.box || getGeoSize(shape.props), box: shape => getGeoSize(shape.props) },
   note: { ...boxType(noteSize), words: shape => noteLabelBox(shape.props) },
   text: { ...boxType(textSize), words: shape => ({ x: 0, y: 0, ...textSize(shape) }) },
   image: boxType(stored),
@@ -92,7 +92,7 @@ export function pointOnWords(shape, { x, y }, context) {
 }
 
 function measureGeo(shape, point) {
-  const { props } = shape, contour = getGeoContour(props)
+  const { props } = shape, contour = getGeoContour(shape)
   if (!contour) return null
   const { outline, decorations } = contour, filled = props.fill !== 'none'
   const distance = Math.min(pathDistance(point, outline, true), ...decorations.map(line => pathDistance(point, line)))

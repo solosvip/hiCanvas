@@ -27,7 +27,7 @@ const geos = ['rectangle', 'triangle', 'diamond', 'pentagon', 'hexagon', 'octago
 
 test('图形的轮廓就是画它的那份外形，虚线和点线也是整条；曲线图形照画它的曲线描', () => {
   for (const geo of [...geos, 'ellipse']) for (const dash of ['solid', 'dashed', 'dotted']) {
-    const shape = make('geo', { geo, w: 160, h: 100, dash }), contour = getGeoContour(shape.props), [line, ...marks] = getShapeOutline(shape)
+    const shape = make('geo', { geo, w: 160, h: 100, dash }), contour = getGeoContour(shape), [line, ...marks] = getShapeOutline(shape)
     assert.equal(line.points, contour.outline, `${geo} 不另算一份`); assert.equal(line.closed, true)
     assert.equal(line.d, contour.continuous ? contour.path : undefined, `${geo} 的曲线`)
     assert.deepEqual(marks, contour.decorations.map(points => ({ points, closed: false })), geo)
@@ -49,7 +49,7 @@ test('手绘图形跟着圆角走，不跟着抖动走', () => {
     const { props } = make('geo', { geo, w: 160, h: 100, dash: 'draw' }), { marks } = getHandDrawnContour({ type: 'geo', props })
     // A hand-drawn cross stops 0.62 pen widths (m: 3.5) short of each corner.
     const inset = geo === 'x-box' ? .62 * 3.5 : 0, inward = (value, side) => value + (value < side / 2 ? inset : -inset)
-    for (const [i, line] of getGeoContour(props).decorations.entries()) for (const end of [0, -1]) {
+    for (const [i, line] of getGeoContour({ props }).decorations.entries()) for (const end of [0, -1]) {
       assert.deepEqual([marks[i].at(end).x, marks[i].at(end).y], [inward(line.at(end).x, 160), inward(line.at(end).y, 100)], `${geo} 的记号两头不圆`)
     }
   }

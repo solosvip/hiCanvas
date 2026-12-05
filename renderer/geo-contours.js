@@ -1,6 +1,7 @@
 import { CURVE_METRICS, DASH_ENDS } from './geo-metrics.js'
 import { flattenCubic, pathPoint, pointBounds, splitCubic } from './connection-path.js'
 import { dashPiece, dashPieces, edges } from './dash-pieces.js'
+import { cloud } from './geo-cloud.js'
 
 const point = (x, y) => ({ x, y })
 const polygon = coordinates => coordinates.map(([x, y]) => point(x, y))
@@ -25,9 +26,11 @@ function fit(points, w, h) {
 // shorter side; an arrow's shaft is inset 0.16 of the side across it, at either edge.
 const SLANT = 0.38, SHAFT = 0.16
 const slant = (w, h) => SLANT * Math.min(w, h)
-const rhombus = (w, h, o = slant(w, h)) => polygon([[o, 0], [w, 0], [w - o, h], [0, h]])
-const rhombusLeft = (w, h, o = slant(w, h)) => polygon([[0, 0], [w - o, 0], [w, h], [o, h]])
-const trapezoid = (w, h, o = slant(w, h)) => polygon([[o, 0], [w - o, 0], [w, h], [0, h]])
+// An outline takes the width, the height and the shape; a slanted one, its slant too.
+const slanted = corners => (w, h) => polygon(corners(w, h, slant(w, h)))
+const rhombus = slanted((w, h, o) => [[o, 0], [w, 0], [w - o, h], [0, h]])
+const rhombusLeft = slanted((w, h, o) => [[0, 0], [w - o, 0], [w, h], [o, h]])
+const trapezoid = slanted((w, h, o) => [[o, 0], [w - o, 0], [w, h], [0, h]])
 const arrows = {
   right: (w, h, o, a, b) => [[0, a], [w - o, a], [w - o, 0], [w, h / 2], [w - o, h], [w - o, b], [0, b]],
   left: (w, h, o, a, b) => [[o, 0], [o, a], [w, a], [w, b], [o, b], [o, h], [0, h / 2]],
@@ -136,26 +139,15 @@ const arms = lines => lines.flatMap(([a, b]) => {
 })
 const chains = lines => lines.flatMap(points => dashPieces(edges(points).map(segment => [segment]), false))
 
-// The cloud differs from the legacy one on purpose: there its bumps are random, seeded by the
-// shape's id, and how is not readable from outside. This is an independent silhouette, the
-// radial envelope of overlapping ellipses; drawing and point queries share every sample.
-const cloudLobes = [[0.5, 0.5, 0.3, 0.24], [0.23, 0.5, 0.22, 0.28], [0.4, 0.3, 0.28, 0.28], [0.63, 0.3, 0.25, 0.25], [0.8, 0.48, 0.21, 0.24], [0.65, 0.7, 0.28, 0.25], [0.35, 0.7, 0.28, 0.25]]
-function cloud() {
-  return Array.from({ length: CURVE_METRICS.silhouetteSamples }, (_, i) => {
-    const angle = i * Math.PI * 2 / CURVE_METRICS.silhouetteSamples, dx = Math.cos(angle), dy = Math.sin(angle)
-    let radius = 0
-    for (const [cx, cy, rx, ry] of cloudLobes) {
-      const x = (0.5 - cx) / rx, y = (0.5 - cy) / ry, vx = dx / rx, vy = dy / ry
-      const a = vx * vx + vy * vy, b = 2 * (x * vx + y * vy), c = x * x + y * y - 1, d = b * b - 4 * a * c
-      if (d >= 0) radius = Math.max(radius, (-b + Math.sqrt(d)) / (2 * a))
-    }
-    return point(0.5 + radius * dx, 0.5 + radius * dy)
-  })
+// The cloud's bumps follow its id and line size, and it is dashed bump by bump, as legacy's (#379).
+function cloudOutline(w, h, { id, props }) {
+  const { start, pieces, bumps } = cloud(w, h, id, props.size)
+  return { ...run(w, h, start, pieces), dashRuns: bumps }
 }
 
 const normalized = factory => (w, h) => fit(factory(), w, h)
 // Adding a geometric kind is one registration; callers never switch on kind. A curved outline
-// is dashed in runs of so many of its pieces (`dashRuns`), the cloud whole; any other side by side.
+// is dashed in runs of so many of its pieces (`dashRuns`, or the drawing's own); any other side by side.
 const contours = Object.freeze({
   rectangle: { outline: normalized(rectangle) },
   ellipse: { outline: ellipse, ellipse: true, continuous: true, dashRuns: [2, 2] },
@@ -175,7 +167,7 @@ const contours = Object.freeze({
   'arrow-down': { outline: arrow('down') },
   'x-box': { outline: normalized(rectangle), marks: cross, markDashes: arms },
   'check-box': { outline: normalized(rectangle), marks: tick, markDashes: chains },
-  cloud: { outline: normalized(cloud), continuous: true, dashRuns: 'whole' },
+  cloud: { outline: cloudOutline, continuous: true },
   heart: { outline: heart, continuous: true, dashRuns: [1, 1, 1, 1], measuredBy: sampled(10) }
 })
 const cache = new WeakMap()
@@ -184,15 +176,16 @@ export function getGeoSize(props) {
   return { w: props.w, h: props.h + (props.growY || 0) }
 }
 
-export function getGeoContour(props) {
-  const size = getGeoSize(props)
+// Takes the shape: what a cloud looks like follows its id and line size.
+export function getGeoContour(shape) {
+  const { props, id } = shape, size = getGeoSize(props)
   if (!size || size.w <= 0 || size.h <= 0) return null
-  const signature = `${props.geo}:${size.w}:${size.h}`
+  const signature = `${id}:${props.geo}:${props.size}:${size.w}:${size.h}`
   const previous = cache.get(props)
   if (previous?.signature === signature) return previous.value
   const { w, h } = size, registration = contours[props.geo]
   const freezePoints = points => Object.freeze(points.map(p => Object.freeze(p)))
-  const drawn = registration.outline(w, h), outline = drawn.points || drawn
+  const drawn = registration.outline(w, h, shape), outline = drawn.points || drawn
   const measured = registration.measuredBy?.(drawn) || outline
   const value = Object.freeze({
     outline: freezePoints(outline),
@@ -211,17 +204,16 @@ export function getGeoContour(props) {
 
 // The pieces a dashed or dotted shape is drawn in, outline and marks (#379).
 const dashCache = new WeakMap()
-export function getGeoDashes(props) {
-  const contour = getGeoContour(props)
+export function getGeoDashes(shape) {
+  const contour = getGeoContour(shape)
   if (!contour) return null
   if (dashCache.has(contour)) return dashCache.get(contour)
-  const { w, h } = getGeoSize(props), registration = contours[props.geo], drawn = registration.outline(w, h)
-  const segments = drawn.segments || edges(contour.outline, true)
+  const { props } = shape, { w, h } = getGeoSize(props), registration = contours[props.geo], drawn = registration.outline(w, h, shape)
+  const segments = drawn.segments || edges(contour.outline, true), counts = drawn.dashRuns || registration.dashRuns
   let runs = segments.map(segment => [segment])
-  if (registration.dashRuns === 'whole') runs = [segments]
-  else if (registration.dashRuns) {
+  if (counts) {
     let next = 0
-    runs = registration.dashRuns.map(count => segments.slice(next, next += count))
+    runs = counts.map(count => segments.slice(next, next += count))
   }
   const value = Object.freeze([...dashPieces(runs, true), ...(registration.markDashes?.(contour.decorations) || [])])
   dashCache.set(contour, value)

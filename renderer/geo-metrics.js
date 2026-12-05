@@ -19,8 +19,7 @@ export const DASH_METRICS = Object.freeze({
 // Pattern cell/line widths are local document units, shared by every shape.
 export const PATTERN_METRICS = Object.freeze({ cell: 8, lineWidth: 1.25, dashLength: 2, strokesPerCell: 3 })
 // A chord of a curved outline strays at most max(0.1 units, longest side / 8192) from its curve.
-// The independently designed cloud uses 256 uniformly spaced samples.
-export const CURVE_METRICS = Object.freeze({ minimumTolerance: 0.1, relativeTolerance: 1 / 8192, silhouetteSamples: 256 })
+export const CURVE_METRICS = Object.freeze({ minimumTolerance: 0.1, relativeTolerance: 1 / 8192 })
 
 export function strokeWidth(props) {
   return (STROKE_WIDTHS[props.size] || STROKE_WIDTHS.m) * (props.scale || 1)

@@ -143,7 +143,7 @@ test('路径相对对象自己的位置；父级和自己的旋转、位移都�
   assert.deepEqual([a.left, a.top, a.right, a.bottom].map(round), [900, 510, 980, 610])
   // The ellipse is its own four curves, in its own coordinates, turned as a whole.
   const [[curves, , , turn]] = b.path.parts
-  assert.equal(curves.d, getGeoContour({ geo: 'ellipse', w: 100, h: 80 }).path, '椭圆照画它的曲线描')
+  assert.equal(curves.d, getGeoContour({ props: { geo: 'ellipse', w: 100, h: 80 } }).path, '椭圆照画它的曲线描')
   assert.ok(curves.d.match(/-?[\d.]+/g).every(n => Math.abs(n) <= 100), '画板再远，路径里的数也不大')
   assert.deepEqual([turn.a, turn.b, turn.c, turn.d, turn.e, turn.f].map(round), [0, 1, -1, 0, 0, 0], '跟着对象转')
   assert.deepEqual([b.left, b.right, b.top, b.bottom].map(round), [5e6 - 80, 5e6, 7, 107])
