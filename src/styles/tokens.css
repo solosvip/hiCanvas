@@ -362,6 +362,8 @@
   --spacing-ui-slider-thumb: 18px;
   --spacing-ui-slider-thumb-rise: 1px;
   --spacing-ui-slider-thumb-ring: 2px;
+  --spacing-ui-style-wide-pad: 12px;
+  --spacing-ui-style-wide-gap: 8px;
   --spacing-ui-menu-shadow-near-y: 1px;
   --spacing-ui-menu-shadow-near-blur: 2px;
   --spacing-ui-menu-shadow-near-blur-dark: 3px;

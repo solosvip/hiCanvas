@@ -2,14 +2,16 @@ import { measure } from './scenario.mjs'
 import { centre, pointerSteps, still } from './steps.mjs'
 
 // The style panel at the top right (#441), met the way a person meets it: which tools show it (the
-// pen, the highlighter, the frame, text, the note) and which do not (select, hand, eraser); for each
+// pen, the highlighter, the frame, text, the note, the rectangle, the line, the arrow) and which do
+// not (select, hand, eraser); for each
 // that does, where it is painted, its separators and every control in it by its test id: where it
 // lies, on or not, its tile, colour and icon, and the opacity slider's track, range and thumb. Under
 // the pen: a colour and a fill under the pointer, then pressed, a size and a dash pressed, where the
 // keys are then; the slider moved by its keys and by a press on its track; the menu of more fills
 // opened, read and one of them chosen. Under the note: a font and an alignment pressed, the picker
 // of the vertical alignment opened, read and one chosen; under text, its greyed button under the
-// pointer. In both themes. The same steps run on the old interface, to
+// pointer. Each picker of the last section opened, read and one chosen: the rectangle's shapes, the
+// arrow's path and its two ends, the line's kind. In both themes. The same steps run on the old interface, to
 // take the readings kept in style-panel-readings.json, and on the new editor, to check it against
 // them; parts are found by the old app's test ids, which the new one keeps. The words (names read
 // out) are each interface's own (#434), so they are not read.
@@ -91,8 +93,9 @@ const away = [700, 760]
 // The tools by their keys, as a person picks them: shift for the highlighter.
 // (The AI image's key makes a frame at once, chosen, whose size the panel then offers; that is read
 // on its own.)
-const tools = [['draw', 'd', 0], ['highlight', 'd', 8], ['frame', 'f', 0], ['text', 't', 0], ['note', 'n', 0], ['select', 'v', 0], ['hand', 'h', 0],
-  ['eraser', 'e', 0]]
+// The arrow has no key: it is picked from the toolbar's more panel.
+const tools = [['draw', 'd', 0], ['highlight', 'd', 8], ['frame', 'f', 0], ['text', 't', 0], ['note', 'n', 0], ['rectangle', 'r', 0], ['line', 'l', 0],
+  ['arrow'], ['select', 'v', 0], ['hand', 'h', 0], ['eraser', 'e', 0]]
 
 export async function readStylePanel(driver, { theme = 'light' } = {}) {
   const r = {}, read = expression => readPage(driver, expression)
@@ -118,8 +121,10 @@ export async function readStylePanel(driver, { theme = 'light' } = {}) {
   await steps.start(theme, away)
   await still(driver)
   r.tools = {}
+  const arrow = async () => { await choose(await at('tools.more-button')); await choose(await at('tools.more.arrow')) }
   for (const [tool, k, modifiers] of tools) {
-    await letter(k, modifiers)
+    if (k) await letter(k, modifiers)
+    else await arrow()
     await steps.move(away)
     await still(driver)
     r.tools[tool] = await read('t => t.panel()')
@@ -181,7 +186,31 @@ export async function readStylePanel(driver, { theme = 'light' } = {}) {
   await letter('t')
   r.text = await hovered('vertical-align')
   await steps.move(away)
+  await letter('v')
+
+  // The last section's pickers: each opened and read, then one chosen and the button read again.
+  const pick = async (id, choice) => {
+    await choose(await at(id))
+    await steps.move(away)
+    await still(driver)
+    const read1 = [await read(`t => t.more(${JSON.stringify(id)})`), await read('t => t.active()'), await read(`t => t.look(${JSON.stringify(id)}).tile`)]
+    await choose(await at(`${id}.${choice}`))
+    await steps.move(away)
+    await still(driver)
+    return [...read1, await read(`t => t.more(${JSON.stringify(id)})`), await read(`t => t.look(${JSON.stringify(id)})`)]
+  }
+  await letter('r')
+  r.pickers = { geo: await pick('style.geo', 'star') }
+  r.pickers.geoAfter = await read('t => t.panel()')
+  await arrow()
+  r.pickers.kind = await pick('style.arrow-kind', 'elbow')
+  r.pickers.start = await pick('style.arrowheadStart', 'triangle')
+  r.pickers.end = await pick('style.arrowheadEnd', 'dot')
+  r.pickers.arrowAfter = await read('t => t.panel()')
+  await letter('l')
+  r.pickers.spline = await pick('style.spline', 'cubic')
+  r.pickers.lineAfter = await read('t => t.panel()')
   await key('Escape')
-  await choose(away)
+  await letter('v')
   return r
 }

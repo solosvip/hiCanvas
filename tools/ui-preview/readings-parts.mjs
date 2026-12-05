@@ -136,7 +136,9 @@ export const readingParts = Object.freeze({
   'style-panel': {
     name: '样式面板', read: readStylePanel, readings: 'style-panel-readings.json', ready: '[data-testid="main-menu.button"]', port: 43412,
     adjust: (reading, old) => {
-      for (const panel of [...Object.values(reading.tools ?? {}), reading.after, reading.note?.after]) {
+      const pickers = reading.pickers ?? {}
+      const panels = [...Object.values(reading.tools ?? {}), reading.after, reading.note?.after, pickers.geoAfter, pickers.arrowAfter, pickers.lineAfter]
+      for (const panel of panels) {
         if (!panel) continue
         panel['box-shadow'] = panel['box-shadow'].split(/, (?![^(]*\))/).filter(layer => !/^rgba\(\d+, \d+, \d+, 0\)/.test(layer)).join(', ')
         for (const control of panel.controls) if (control[0].startsWith('style.font.')) control.splice(6, 2, fontSample, fontSample)
@@ -145,6 +147,12 @@ export const readingParts = Object.freeze({
         if (hint) Object.assign(hint, { text: ownWords, at: [ownWords, hint.at[1], ownWords, hint.at[3]] })
       }
       for (const button of [reading.more?.[5], reading.note?.vertical?.[5]]) if (button) button.label = ownWords
+      // The pickers' buttons say their own words: the shape's names are the toolbar's, as in the old.
+      for (const key of ['kind', 'start', 'end', 'spline']) {
+        const look = pickers[key]?.[4]
+        if (look) look.label = ownWords
+        if (look?.words) look.words.text = ownWords
+      }
       if (reading.text?.[1]) Object.assign(reading.text[1], { text: ownWords, at: [ownWords, reading.text[1].at[1], ownWords, reading.text[1].at[3]] })
       if (!old) return
       for (const press of [...Object.values(reading.pressed ?? {}), reading.fill, ...Object.values(reading.note ?? {})]) {
