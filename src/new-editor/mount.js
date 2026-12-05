@@ -14,6 +14,7 @@ import { offerConflictBackup } from './conflict-backup.js'
 import { createToasts } from './toasts.js'
 import { attachMinimap } from './minimap.js'
 import { followRequests } from './request-feedback.js'
+import { createCanvasOutputPort } from './output.js'
 
 // The new editor on one board (#395): the runtime on the product's channel, the
 // window-free interaction, the renderer and the window's input. The board's element is
@@ -64,14 +65,18 @@ export async function mountNewEditor(host, {
     const bookmarkMetadata = createBookmarkMediaClient({ boardId, actor, document })
     // Pictures and videos dropped, pasted or chosen with ⌘U (#400); made once the editor is.
     let media = null
+    // The board as a picture: copied as an image (⌘⇧C) and downloaded (#463); not printed yet.
+    const output = createCanvasOutputPort({ canvas })
+    disposers.push(() => output.dispose())
     const interaction = createCanvasInteraction({
       session, camera, pageId, toolIds: Object.keys(canvasToolRegistry), boardId, reduceMotion, measureFrameTitle, clipboard: clipboard.port, bookmarkMetadata,
       handleMetrics: canvasHandleMetrics, viewport: { w: canvas.clientWidth, h: canvas.clientHeight },
       theme: { preference: 'system', system: system() }, openLink,
       onRequestFocus: target => { if (target === 'canvas') canvas.focus({ preventScroll: true }) },
-      chooseMedia: () => media?.choose(),
+      chooseMedia: () => media?.choose(), output: output.port,
     })
     disposers.push(() => interaction.dispose())
+    output.attach(session, interaction)
     const speak = () => {
       const state = interaction.state.get(), runtime = session.state.get()
       // Why work is held back is the save notice's to show (save-guard.js).
