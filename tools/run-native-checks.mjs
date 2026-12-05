@@ -36,12 +36,13 @@ const root = fileURLToPath(new URL('../', import.meta.url))
 // checks run, so more shares only add their start-up: with the queue 6 kept every lane busy.
 const smokeShares = 6
 const smokeIds = Array.from({ length: smokeShares }, (_, i) => `renderer-smoke-${i + 1}`)
-// ui-kit, toolbar, navigation, quick-actions, main-menu and preferences compare the interface with
-// readings of the old one taken on this Mac, text widths included, so they run where its fonts are
-// (#437, #438, #442, #439, #457, #458).
+// ui-kit, toolbar, navigation, quick-actions, main-menu, preferences, shortcuts-dialog and
+// context-menu compare the interface with readings of the old one taken on this Mac, text widths
+// included, so they run where its fonts are (#437, #438, #442, #439, #457, #458, #459, #440).
 const places = {
   mac: ['outlines-1', 'outlines-2', 'outlines-3'],
-  local: ['text', 'details', 'ui-kit', 'toolbar', 'navigation', 'quick-actions', 'main-menu', 'preferences', 'shortcuts-dialog', ...smokeIds],
+  local: ['text', 'details', 'ui-kit', 'toolbar', 'navigation', 'quick-actions', 'main-menu', 'preferences', 'shortcuts-dialog', 'context-menu',
+    ...smokeIds],
 }
 const placeOf = id => Object.keys(places).find(where => places[where].includes(id)) ?? 'linux'
 export const nativeChecks = [
@@ -57,7 +58,7 @@ export const nativeChecks = [
   ['clipboard'], ['control-clipboard'], ['record-conflicts'], ['resource-conflicts'], ['ui-kit'], ['toolbar'],
   ['navigation', 'readings', ['navigation']], ['quick-actions', 'readings', ['quick-actions']], ['main-menu', 'readings', ['main-menu']],
   ['preferences', 'readings', ['preferences']],
-  ['shortcuts-dialog', 'readings', ['shortcuts-dialog']],
+  ['shortcuts-dialog', 'readings', ['shortcuts-dialog']], ['context-menu', 'readings', ['context-menu']],
   ...smokeIds.map((id, i) => [id, 'renderer-smoke', [], `${i + 1}/${smokeShares}`]),
 ].map(([id, file = id, args = [], part]) => ({ id, file, args, part, where: placeOf(id) }))
 

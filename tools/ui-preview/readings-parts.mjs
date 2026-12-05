@@ -3,6 +3,7 @@ import { readQuickActions } from './quick-actions-scenario.mjs'
 import { readMainMenu } from './main-menu-scenario.mjs'
 import { readPreferences } from './preferences-scenario.mjs'
 import { readShortcutsDialog } from './shortcuts-dialog-scenario.mjs'
+import { readContextMenu } from './context-menu-scenario.mjs'
 
 // The parts of the new editor's interface held to readings of the old one's, by name: the steps
 // that read it (the same on both), the file the old one's readings are kept in, what shows once
@@ -101,6 +102,25 @@ export const readingParts = Object.freeze({
         if (old && step[2] === 'application') step[2] = 'body'
         if (step[2] === 'body') step[5] = '（页面本身，不读焦点框）'
       }
+    },
+  },
+  // The board's right-click menu (#440). 编辑's and 排列's rows take the feature list's names, so
+  // those menus' widths are left out, and with them where 排列's keys end within a pixel. On the
+  // board once it is empty the old one draws the line of the group below 粘贴 though that group is
+  // empty, along its bottom edge; the new one leaves an empty group out with its line (a difference
+  // on purpose, the feature list's).
+  'context-menu': {
+    name: '右键菜单', read: readContextMenu, readings: 'context-menu-readings.json', ready: '[data-testid="main-menu.button"]', port: 43411,
+    adjust: (reading, old) => {
+      for (const name of ['one', 'two', 'group']) {
+        const edit = reading[name]?.['edit-button'], arrange = reading[name]?.['arrange-button']
+        if (edit) edit.width = ownWords
+        if (name !== 'two' || !arrange) continue
+        arrange.width = ownWords
+        for (const row of arrange.rows) if (typeof row[11] === 'number') row[11] = Math.round(row[11])
+      }
+      const empty = reading.empty?.[1]
+      if (old && empty?.lines.at(-1)?.[0] === empty.height - 1) { empty.lines.pop(); empty.height -= 1 }
     },
   },
 })

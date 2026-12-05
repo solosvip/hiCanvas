@@ -20,7 +20,7 @@ const mainMenu = parts => {
   const round = v => Math.round(v * 10000) / 10000
   const menus = () => [...document.querySelectorAll('[role="menu"]')].filter(m => m.getBoundingClientRect().width)
   const keysOf = e => e.querySelector('kbd')?.textContent.replace(/\s/g, '') ?? ''
-  const short = e => (e.dataset.testid ?? '').replace(/^main-menu(-sub)?\./, '') || e.getAttribute('role')
+  const short = e => (e.dataset.testid ?? '').replace(/^(main|context)-menu(-sub)?\./, '') || e.getAttribute('role')
   // What is in a row, from its edges (its width is the words'): where the words start, the icon
   // before them from the left or after them from the right, with its drawing, and where the keys end.
   const inside = e => {
@@ -59,14 +59,14 @@ const mainMenu = parts => {
     return found.sort((a, b) => a[0] - b[0])
   }
   // The menu opened last, placed from what opened it: the button's bottom left corner for the
-  // menu, the right edge of the menu it opened from and the top of its row for a submenu. A menu
-  // lands on a whole pixel, and the edge it opens from is where the words put it, so its place
-  // is read in whole pixels.
-  const menu = trigger => {
+  // menu (or `point`, where the right-click menu was asked for), the right edge of the menu it
+  // opened from and the top of its row for a submenu. A menu lands on a whole pixel, and the edge
+  // it opens from is where the words put it, so its place is read in whole pixels.
+  const menu = (trigger, point) => {
     const all = menus(), m = all.at(-1)
     if (!m) return null
-    const b = box(m), t = box(find(trigger))
-    const from = all.length > 1 ? [box(all.at(-2))[0] + box(all.at(-2))[2], t[1]] : [t[0], t[1] + t[3]]
+    const b = box(m), t = trigger && box(find(trigger))
+    const from = all.length > 1 ? [box(all.at(-2))[0] + box(all.at(-2))[2], t[1]] : point ?? [t[0], t[1] + t[3]]
     return {
       at: [Math.round(b[0] - from[0]), Math.round(b[1] - from[1])], width: b[2], height: b[3],
       ...style(m, ['background-color', 'border-radius', 'box-shadow', 'padding']), lines: lines(m), rows: rows(m),

@@ -2,7 +2,8 @@ import { createElement as h, useRef, useState } from 'react'
 import { useValue } from '@tldraw/state-react'
 import { Menu as MenuIcon } from 'lucide-react'
 import { canvasShortcutFor } from '../engine/index.js'
-import { IconButton, Menu, MenuCheckItem, MenuGroup, MenuItem, MenuSub } from './kit/index.js'
+import { IconButton, Menu, MenuGroup } from './kit/index.js'
+import { useMenuRows } from './menu-rows.js'
 import { useAfterClose } from './row-button.js'
 import { uiText } from './text.js'
 import { viewRows } from './view-rows.js'
@@ -44,23 +45,11 @@ export function MainMenu({ interaction, navigate, onError }) {
   const [open, setOpen] = useState(false)
   const opener = useRef(null), afterClose = useAfterClose(opener, onError)
   const state = new Set(useValue('main menu', () => (open ? mainMenuState(interaction) : []).join(' '), [interaction, open]).split(' '))
-  // On or off, or null with no output to switch.
-  const background = useValue('main menu background', () => interaction.getOutputBackground(), [interaction])
-  // A row by the old app's test id; greyed while `lit` is false.
-  const row = (id, label, shortcut, act, lit = true) => h(MenuItem, {
-    key: id, testId: `main-menu.${id}`, label, shortcut, disabled: !lit, onSelect: () => afterClose.later(act),
-  })
+  const rows = useMenuRows({ prefix: 'main-menu', interaction, afterClose, onError }), { row, sub } = rows
   // An action's row, greyed while the editing layer says it cannot run, or as `lit` says.
-  const action = (id, lit = state.has(id)) => row(id, words[id], canvasShortcutFor(`action-${id}`), () => interaction.runAction(id), lit)
-  // An output menu: SVG, PNG, then 透明, which stays as chosen for all three and leaves the menu open;
-  // the two that download are wide, as the old ones.
-  const formats = (name, label) => h(MenuSub, { key: name, label, testId: `main-menu-sub.${name}-button` },
-    h(MenuGroup, { wide: name !== 'copy-as' }, ['svg', 'png'].map(format => row(`${name}-${format}`, format.toUpperCase(),
-      canvasShortcutFor(`action-${name}-${format}`), () => interaction.runAction(`${name}-${format}`)))),
-    h(MenuGroup, { wide: name !== 'copy-as' }, h(MenuCheckItem, {
-      label: text.transparent, checked: background === false, disabled: background == null, onSelect: event => event.preventDefault(),
-      onCheckedChange: on => { try { interaction.setOutputBackground(!on) } catch (error) { onError(error) } },
-    })))
+  const action = (id, lit = state.has(id)) => rows.action(id, lit)
+  // The two output menus that download are wide, as the old ones.
+  const formats = (name, label) => rows.formats(name, label, name !== 'copy-as')
   const chosen = state.has('chosen'), content = state.has('content')
   const pair = [...state].find(name => name.startsWith('pair:'))?.slice('pair:'.length)
   const pairRows = {
@@ -69,7 +58,7 @@ export function MainMenu({ interaction, navigate, onError }) {
     // ⌘G takes a single group apart, under ⌘⇧G's keys as the old one shows it.
     ungroup: () => row('ungroup', words.ungroup, canvasShortcutFor('action-ungroup'), () => interaction.runAction('group'), state.has('group')),
   }
-  const edit = h(MenuSub, { key: 'edit', label: text.edit, testId: 'main-menu-sub.edit-button' },
+  const edit = sub('edit', text.edit,
     h(MenuGroup, null,
       row('undo', words.undo, canvasShortcutFor({ history: 'undo' }), () => interaction.undo(), state.has('undo')),
       row('redo', words.redo, canvasShortcutFor({ history: 'redo' }), () => interaction.redo(), state.has('redo'))),
@@ -81,7 +70,7 @@ export function MainMenu({ interaction, navigate, onError }) {
       row('flatten-to-image', words.flatten, canvasShortcutFor('flatten'), () => interaction.flatten({ type: 'start' }), state.has('flatten'))),
     h(MenuGroup, null, chosen && action('toggle-lock'), action('unlock-all', content)),
     h(MenuGroup, null, row('select-all', text.selectAll, canvasShortcutFor('selection-all'), () => interaction.select('all'), content)))
-  const view = h(MenuSub, { key: 'view', label: text.view, testId: 'main-menu-sub.view-button' },
+  const view = sub('view', text.view,
     h(MenuGroup, null, viewRows.map(([name, id]) => row(id, uiText.navigation.actions[name], canvasShortcutFor({ navigate: name }), () => navigate(name),
       state.has(name)))))
   const trigger = h(IconButton, { icon: MenuIcon, label: text.name, tooltip: false, ref: opener, 'data-testid': 'main-menu.button' })

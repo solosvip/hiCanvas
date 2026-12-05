@@ -66,6 +66,8 @@ const text = '// 从 DESIGN.md 经同一次官方 CSS 导出生成；运行 npm 
 // the distances in CSS pixels and the hint's wait in milliseconds, read from the same export.
 const uiTokens = {
   menuOffset: 'spacing-ui-menu-offset', submenuOverlap: 'spacing-ui-submenu-overlap', submenuShift: 'spacing-ui-submenu-shift',
+  contextMenuOffset: 'spacing-ui-context-menu-offset', contextMenuShift: 'spacing-ui-context-menu-shift',
+  contextSubmenuOverlap: 'spacing-ui-context-submenu-overlap',
   windowGap: 'spacing-ui-window-gap', tooltipOffset: 'spacing-ui-tooltip-offset', tooltipEdge: 'spacing-ui-tooltip-edge',
   tooltipArrowWidth: 'spacing-ui-tooltip-arrow-w', tooltipArrowHeight: 'spacing-ui-tooltip-arrow-h',
   panelOffset: 'spacing-ui-panel-offset', toolbarEdge: 'spacing-ui-toolbar-edge',

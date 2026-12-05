@@ -60,6 +60,7 @@ import { createFlatten } from './flatten.js'
 import { createLongPress } from './long-press.js'
 import { createPreferences } from './preferences.js'
 import { createDialogs } from './dialogs.js'
+import { createContextMenu } from './context-menu.js'
 
 const same = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b)
 const sameList = (a, b) => a.length === b.length && a.every((item, i) => same(item, b[i]))
@@ -202,6 +203,7 @@ export function createCanvasInteraction({
   const setEdgeScrolling = enabled => { change({ edgeScrolling: Boolean(enabled) }); navigation.finishFrame() }
   // Turning 专注模式 on closes the interface's dialog, as the old one's (H16, #459).
   const dialogs = createDialogs({ read, change })
+  const contextMenu = createContextMenu({ read, change, selection, kindOf: id => index.getRecord(id)?.type, canRun: id => actions.available(id) })
   const preferences = createPreferences({ read, change: patch => { change(patch); if (patch.focusMode) dialogs.set(null) }, keep: {
     snapping: setSnapping, creation: patch => creation.setOptions(patch), theme: patch => themes.set(patch),
     keyboard: ({ enabled }) => keyboard.shortcuts(enabled), edge: ({ enabled }) => setEdgeScrolling(enabled),
@@ -287,7 +289,7 @@ export function createCanvasInteraction({
     // owns busy/conflict checks; never route its rejection through tool.cancel.
     if (matchesCanvasShortcut('history', input)) return stepHistory(input.shiftKey ? 'redo' : 'undo')
     // A preference owns no gesture and no transaction, so it never waits for one.
-    if (themes.handle(input) || preferences.handle(input) || dialogs.handle(input)) return true
+    if (themes.handle(input) || preferences.handle(input) || dialogs.handle(input) || contextMenu.handle(input)) return true
     if (session.state.get().isSubmitting) {
       // Laser owns no document gesture: a pending undo must not swallow its
       // physical release/cancel, leaving a permanently held session overlay.
@@ -372,6 +374,9 @@ export function createCanvasInteraction({
     // The interface's dialog open now, by name, or null; opened by a key or a menu (dialogs.js, #459).
     getDialog() { assertActive(); return dialogs.get() },
     setDialog(name) { assertActive(); dialogs.set(name) },
+    // The right-click menu: where it opens and how, or null (context-menu.js, #440); the interface shuts it.
+    getContextMenu() { assertActive(); return contextMenu.get() },
+    closeContextMenu() { assertActive(); contextMenu.close() },
     runAction(id, options) { assertActive(); return actions.run(id, options) },
     // Undo and redo as ⌘Z and ⇧⌘Z do them, and whether there is anything left for them, as the
     // host last said (#439).

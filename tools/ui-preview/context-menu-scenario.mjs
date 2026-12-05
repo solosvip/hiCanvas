@@ -1,0 +1,108 @@
+import { menuSteps } from './main-menu-scenario.mjs'
+
+// The right-click menu (#440), met the way a person meets it, on the synthetic board's three
+// shapes: opened beside them, on one, on two, on three and on a group, each menu where it is
+// painted and how wide (placed from the point the right press was at, a submenu from its row),
+// its separators and each row by its test id as the main menu's are read (main-menu-scenario.mjs);
+// by the window's right edge and bottom; a row chosen (复制副本: one shape more, the menu shut, the
+// focus back on the board); ⌘⇧Enter on one shape (the menu in the selection's middle, the focus on
+// its first row) and with nothing chosen, the keys moving in it, Esc; a second right press while it
+// is open; on the board once it is empty; a right press with the pen in hand; a left press while
+// it is open. In both themes. The same steps run on the old interface, to take the readings kept in
+// context-menu-readings.json, and on the new editor, to check it against them.
+
+// On the synthetic board (readings-check.mjs): a rectangle, a blue one and an ellipse.
+const first = [300, 260], second = [560, 280], third = [420, 480], beside = [1000, 600]
+const right = [1430, 300], low = [1200, 800]
+const codes = { ArrowDown: [40, 'ArrowDown'], ArrowRight: [39, 'ArrowRight'], ArrowLeft: [37, 'ArrowLeft'], Escape: [27, 'Escape'], Enter: [13, 'Enter'] }
+
+export async function readContextMenu(driver, { theme = 'light' } = {}) {
+  const r = {}, s = menuSteps(driver)
+  const { read, move, at, choose } = s
+  const key = async (name, modifiers = 0) => { const [vk, code] = codes[name]; await driver.key(name, code, modifiers, { vk }); await driver.wait(300) }
+  const letter = async (k, modifiers = 0) => {
+    await driver.key(k, `Key${k.toUpperCase()}`, modifiers, { vk: k.toUpperCase().charCodeAt(0) }); await driver.wait(400)
+  }
+  // Where the focus is, either board read as one (the old one's has the role application, the
+  // new one's is the canvas element).
+  const active = () => read(`t => document.activeElement?.matches('[role="application"], .hicanvas-new-editor-canvas') ? 'board' : t.active()`)
+  const shapes = () => read('t => t.shapes()')
+  // Whether anything is chosen, as the quick 删除 button says.
+  const chosen = () => read("t => t.lit('quick-actions.delete')")
+  const open = () => read('t => t.open()')
+  // A right press, as the window gets one from the mouse: down and up with the right button.
+  const rightClick = async ([x, y]) => {
+    await driver.mouse('mouseMoved', x, y)
+    await driver.mouse('mousePressed', x, y, { button: 'right', buttons: 2 }); await driver.mouse('mouseReleased', x, y, { button: 'right', buttons: 0 })
+    await driver.wait(500)
+  }
+  const top = point => read(`t => t.menu(null, ${JSON.stringify(point)})`)
+  // A submenu opened by resting on its row, entered from its left end, out of the way of the one open
+  // before (the old menu keeps that one open while the pointer may be on its way to it).
+  const sub = async id => {
+    const [x, y] = await at(`context-menu-sub.${id}`)
+    await move([x - 40, y], 450); await move([x - 30, y], 700)
+    return read(`t => t.menu(${JSON.stringify(`context-menu-sub.${id}`)})`)
+  }
+  // Opened at `point`, the menu and the submenus `subs`, then shut by Esc.
+  const survey = async (point, subs) => {
+    await rightClick(point)
+    const result = { top: await top(point) }
+    for (const id of subs) result[id] = await sub(id)
+    await key('Escape'); await move(s.away, 200)
+    return result
+  }
+  await s.start(theme)
+  r.beside = await survey(beside, ['copy-as-button', 'export-as-button'])
+  r.one = await survey(first, ['edit-button', 'reorder-button'])
+  // Shut by Esc: what is chosen stays chosen, the focus back on the board.
+  r.escaped = [await open(), await chosen(), await active()]
+  await choose(s.away); await choose(first); await choose(second, 8)
+  r.two = await survey(first, ['edit-button', 'arrange-button'])
+  await choose(third, 8)
+  r.three = await survey(first, ['arrange-button'])
+  await letter('g', 4)
+  r.group = await survey(first, ['edit-button', 'arrange-button'])
+  await letter('g', 4 | 8); await choose(s.away)
+  r.edge = (await survey(right, [])).top
+  r.low = (await survey(low, [])).top
+
+  // A row chosen: 复制副本 on the first shape.
+  await rightClick(first)
+  await move(await at('context-menu.duplicate'), 300); await s.click('context-menu.duplicate'); await driver.wait(300)
+  r.duplicated = [await open(), await active(), await shapes()]
+  await letter('z', 4); await choose(s.away)
+
+  // The keys: ⌘⇧Enter on the second shape, then down a row, into 编辑's menu and back, Esc.
+  await choose(second)
+  await key('Enter', 4 | 8)
+  const box = await read(`t => t.box(t.menus().at(-1))`)
+  r.keys = { at: box && [Math.round(box[0]), Math.round(box[1])], steps: [await active()] }
+  for (const name of ['ArrowDown', 'ArrowRight', 'ArrowLeft', 'Escape']) {
+    await key(name); r.keys.steps.push([name, await active(), await open()])
+  }
+  r.keys.chosen = await chosen()
+  await choose(s.away)
+  await key('Enter', 4 | 8)
+  r.noneByKeys = [await open(), await active()]
+
+  // While it is open, a right press on a shape opens it there.
+  await rightClick(beside); await rightClick(first)
+  r.again = [await open(), (await top(first))?.rows.length, await chosen()]
+  await key('Escape'); await choose(s.away)
+  // The board emptied: only 粘贴.
+  await letter('a', 4); await driver.key('Backspace', 'Backspace', 0, { vk: 8 }); await driver.wait(400)
+  r.empty = [await shapes(), (await survey(beside, [])).top]
+  await letter('z', 4); await choose(s.away)
+  // With the pen in hand, nothing opens. Last: the old one is left holding an empty menu of its
+  // own, which keeps the next right press from opening anything.
+  await letter('d'); await rightClick(first)
+  r.pen = [await open(), await chosen()]
+  await key('Escape'); await letter('v'); await choose(s.away)
+  // While it is open, a left press only shuts it. Last: after that the old one opens no more
+  // (a difference on purpose, the new one opens again).
+  await rightClick(beside); await choose(first)
+  r.leftBeside = [await open(), await chosen()]
+  await choose(s.away)
+  return r
+}

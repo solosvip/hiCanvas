@@ -3,11 +3,12 @@
 // Tools are named by the feature list's words where the old app's were unclear or doubled
 // (便签, 荧光笔, 画框, 胶囊形, 斜四边形…), elsewhere by the plain word it also uses.
 // The actions' names, by action, the same wherever they show (the quick buttons, the 操作 panel,
-// the main menu), by the feature list's names where the old app's were unclear or doubled (its
-// 复制 ⌘D, 展开 ⇧F).
+// the main menu, the right-click menu, 键盘快捷方式), by the feature list's names where the old
+// app's were unclear or doubled (its 复制 ⌘D, 展开 ⇧F).
 const actions = Object.freeze({
   undo: '撤销', redo: '重做', cut: '剪切', copy: '复制', paste: '粘贴', duplicate: '复制副本', delete: '删除', link: '编辑链接', group: '组合',
-  ungroup: '解组', 'toggle-lock': '锁定/解锁', 'unlock-all': '全部解锁', flatten: '扁平化成图片',
+  ungroup: '解组', 'toggle-lock': '锁定/解锁', 'unlock-all': '全部解锁', flatten: '扁平化成图片', 'flip-x': '水平翻转', 'flip-y': '垂直翻转',
+  pack: '紧凑排布', 'fit-frame': '画框适配内容', 'remove-frame': '移除画框', 'to-bookmark': '转成书签', 'to-embed': '转成嵌入',
 })
 export const uiText = Object.freeze({
   actions,
@@ -50,7 +51,7 @@ export const uiText = Object.freeze({
   shortcuts: Object.freeze({
     name: '键盘快捷方式', close: '关闭',
     groups: Object.freeze({ tools: '工具', preferences: '偏好', edit: '编辑', view: '视图', transform: '变换', text: '文本格式', accessibility: '辅助功能' }),
-    pointerDown: '模拟按下指针', darkMode: '切换暗黑模式', grid: '切换网格', zoomTool: '缩放工具', flipX: '水平翻转', flipY: '垂直翻转',
+    pointerDown: '模拟按下指针', darkMode: '切换暗黑模式', grid: '切换网格', zoomTool: '缩放工具', contextMenu: '打开右键菜单',
     formats: Object.freeze({
       bold: '粗体', italic: '斜体', code: '代码', highlight: '高亮', strike: '删除线', link: '链接', heading: '标题', orderedList: '有序列表',
       bulletList: '项目符号列表',
@@ -62,6 +63,8 @@ export const uiText = Object.freeze({
     }),
     enlarge: '放大形状', shrink: '缩小形状',
   }),
+  // The right-click menu (#440): its two menus named nowhere else; 编辑 is the main menu's.
+  contextMenu: Object.freeze({ arrange: '排列', reorder: '层级' }),
   tools: Object.freeze({
     annotation: '标注', select: '选择', hand: '手形', 'ai-image': 'AI 图片', 'ai-draft': 'AI 网页', 'ai-film': 'AI 影片', 'ai-slides': 'AI 幻灯片',
     asset: '媒体', draw: '画笔', eraser: '橡皮', text: '文本', arrow: '箭头', note: '便签', line: '直线', highlight: '荧光笔', laser: '激光笔', frame: '画框',

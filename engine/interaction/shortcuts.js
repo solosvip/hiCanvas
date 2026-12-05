@@ -28,6 +28,8 @@ export const canvasShortcutBindings = Object.freeze([
   binding('focus-toggle', ['.'], { mod: true, alt: false, shift: false, repeat: false }),
   // ⌥/ types ÷ on a Mac, so the key is known by where it is (#459).
   binding('shortcuts-dialog', ['/'], { mod: true, alt: true, shift: false, repeat: false, codes: ['Slash'] }),
+  // The right-click menu in the middle of what is chosen (#440, context-menu.js).
+  binding('context-menu', ['enter'], { mod: true, alt: false, shift: true, repeat: false }),
   binding('embed-open', ['i'], { mod: true, alt: false, shift: false, repeat: false }),
   binding('media-choose', ['u'], { mod: true, alt: false, shift: false, repeat: false }),
   binding('style-white', ['t'], { ...plain, alt: true, codes: ['KeyT'], group: 'style', patch: Object.freeze({ color: 'white' }) }),
@@ -66,7 +68,11 @@ export const canvasShortcutBindings = Object.freeze([
   binding('camera-view', Object.keys(viewKeys), { shift: true, repeat: false, navigate: viewKeys }),
   binding('zoom-hold', ['z'], { mod: false, alt: false }),
   binding('zoom-release', ['z'], { phase: 'up' }),
-  binding('crop-enter', ['Enter'], { exact: true, when: state => Boolean(state.croppingId || state.selectionType === 'image') }),
+  // Enter with any keys but the right-click menu's ⌘⇧ (the old one opens the menu on an image, #440).
+  binding('crop-enter', ['Enter'], {
+    exact: true, except: input => Boolean(input.metaKey || input.ctrlKey) && input.shiftKey && !input.altKey,
+    when: state => Boolean(state.croppingId || state.selectionType === 'image'),
+  }),
   ...canvasActions.filter(action => action.binding).map(action => {
     const { keys, ...options } = action.binding
     // Legacy native arrows with retained selection do nothing in hand, draw

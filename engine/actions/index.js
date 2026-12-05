@@ -70,7 +70,9 @@ export const canvasActions = Object.freeze([
   Object.freeze({ ...entry('toggle-lock', '锁定／解锁', 1, context => ({ ...command('toggle_lock')(context), selectedIds: context.shapes.every(r => r.isLocked) ? context.ids : [] }), shortcut(['l'], { shift: true })), allowLocked: true }),
   entry('unlock-all', '全部解锁', 0, context => ({ commands: [{ type: 'unlock_all' }], selectedIds: context.ids }), null, context => pageShapes(context.records, context.pageId).some(r => r.isLocked)),
   entry('delete', '删除', 1, context => ({ commands: [{ type: 'delete', ids: context.ids }], selectedIds: [] }), shortcut(['backspace', 'delete'])),
-  entry('fit-frame', '画框适配内容', 1, command('fit_frame_to_content', { padding: 50 }), null, context => context.shapes.every(r => r.type === 'frame')),
+  // Only frames with something in them, as the old menus offer it (#440).
+  entry('fit-frame', '画框适配内容', 1, command('fit_frame_to_content', { padding: 50 }), null,
+    context => context.shapes.every(r => r.type === 'frame' && context.records.childIds(r.id).length)),
   entry('remove-frame', '移除画框', 1, context => ({ commands: [{ type: 'remove_frames', ids: context.shapes.filter(r => r.type === 'frame').map(r => r.id) }], selectedIds: expandedSelection(context.records, context.shapes, 'frame') }), shortcut(['f'], { mod: true, shift: true }), context => context.shapes.some(r => r.type === 'frame')),
   ...[['left', -1, 0], ['right', 1, 0], ['up', 0, -1], ['down', 0, 1]].map(([direction, x, y]) => entry(`nudge-${direction}`, `向${{ left: '左', right: '右', up: '上', down: '下' }[direction]}微移`, 1,
     context => command('nudge_shapes', { delta: { x: x * (context.largeStep ? 10 : 1), y: y * (context.largeStep ? 10 : 1) } })(context), shortcut([`arrow${direction}`], { alt: undefined, shift: undefined, repeat: undefined, phase: 'both' }))),
