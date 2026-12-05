@@ -330,16 +330,25 @@ app.whenReady().then(async () => {
       const writeText = async text => { window.__copied = { 'text/plain': text } }
       Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { write, writeText } })
     })()`)
-    const picked = Date.now()
-    press(onScreen(report.oldEditor.conflict.view, [401, 160]))
-    await until(() => beside('selection', picked), value => selected(value) === 'shape:b', '新编辑器选中第二个矩形')
+    // Development mounts the editor twice and drops the first, which can already show the shapes:
+    // a press it takes is lost. So the press is made again, four seconds apart (never a double
+    // click), until the editor that stays saves the second rectangle as chosen (#466).
+    const picked = Date.now(), chosen = () => beside('selection', picked).then(value => selected(value) === 'shape:b')
+    await until(async () => {
+      press(onScreen(report.oldEditor.conflict.view, [401, 160]))
+      return until(chosen, Boolean, '选中存下', 4000).catch(() => false)
+    }, Boolean, '新编辑器选中第二个矩形', 20000)
     writes.splice(0)
-    // Whether the page took the event (it then prevents the browser's own copy or paste).
-    const send = (type, formats) => run(`(() => {
+    // Whether the page took the event (it then prevents the browser's own copy or paste). The
+    // editor takes no clipboard action while its last one is still being saved (the board can
+    // already have it before the window hears back), and a refused one changes nothing: the
+    // event is sent again until it is taken, for at most two seconds (#466).
+    const dispatch = (type, formats) => run(`(() => {
       const data = new DataTransfer()
       for (const [type, text] of Object.entries(${formats} || {})) data.setData(type, text)
       return !document.activeElement.dispatchEvent(new ClipboardEvent('${type}', { bubbles: true, cancelable: true, clipboardData: data }))
     })()`)
+    const send = (type, formats) => until(() => dispatch(type, formats), Boolean, `窗口接下 ${type}`, 2000).catch(() => false)
     report.clipboard = { copyTaken: await send('copy', 'null') }
     report.clipboard.copied = Object.keys(await until(() => run('window.__copied'), Boolean, '复制写进剪贴板')).sort()
     report.clipboard.pasteTaken = await send('paste', 'window.__copied')
