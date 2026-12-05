@@ -103,3 +103,17 @@ test('画框：框里有东西才有画框适配内容；移除画框都有；�
   const full = await fixture([frame, inner])
   try { assert.ok(offers(full, 601, 150).includes('fit-frame')) } finally { full.close() }
 })
+
+// #482: on what is locked the old menu offers 编辑 (扁平化, 锁定/解锁), 复制, 粘贴, 复制为, 导出为 and
+// 选中全部; flattening what is locked is left out on purpose. In a locked frame: no 锁定/解锁.
+test('锁定的对象：只有编辑里的锁定/解锁、复制和画板上的几行；锁定画框里的连锁定/解锁也没有', async () => {
+  const lock = id => ({ type: 'update', id, changes: { isLocked: true } })
+  const frame = { type: 'create_shape', id: 'shape:frame', shapeType: 'frame', x: 600, y: 300, props: { w: 300, h: 200 } }
+  const inner = { type: 'create_shape', id: 'shape:inner', shapeType: 'geo', parentId: 'shape:frame', x: 120, y: 80, props: { w: 60, h: 40 } }
+  const f = await fixture([...shapes, frame, inner, lock('shape:a'), lock('shape:frame')])
+  try {
+    assert.deepEqual(offers(f, 180, 155), ['copy', 'toggle-lock', 'chosen', 'content'])
+    assert.deepEqual(f.interaction.state.get().selectedIds, [], '菜单关上就不选了')
+    assert.deepEqual(offers(f, 750, 400), ['copy', 'chosen', 'content'])
+  } finally { f.close() }
+})

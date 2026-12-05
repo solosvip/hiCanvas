@@ -152,7 +152,8 @@ export function createImageCrop(context) {
         const handle = session.store.get(id)?.type === 'image' && hitSelectionHandle(describeSelection(selection, [id]), point, read().camera.z, handleMetrics)
         if (handle?.kind === 'resize') { begin(id); down(input, true); return { handled: true } }
       }
-      const shortcutState = { ...read(), selectionType: read().selectedIds.length === 1 ? session.store.get(read().selectedIds[0])?.type : null }
+      const { selectedIds, selectionLocked } = read()
+      const shortcutState = { ...read(), selectionType: selectedIds.length === 1 && !selectionLocked ? session.store.get(selectedIds[0])?.type : null }
       if (matchesCanvasShortcut('crop-enter', input, shortcutState) && read().toolId === 'select') {
         if (read().croppingId) { if (gesture) return { handled: true }; finish() }
         else if (read().selectedIds.length === 1 && session.store.get(read().selectedIds[0])?.type === 'image') begin()

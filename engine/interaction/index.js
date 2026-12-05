@@ -113,9 +113,14 @@ export function createCanvasInteraction({
     next.focusedGroupId = targets.validScope(next.focusedGroupId)
     // The same list while it holds the same ids: thousands of them are neither
     // filtered nor compared again on every step of the pointer or the camera.
-    if (next.selectedIds !== previous.selectedIds || revision !== checked) {
-      const ids = [...next.selectedIds].filter(id => targets.isSelectable(id))
+    // What the right press chose for the menu may be locked (#482): it stays chosen while the menu
+    // is open, or shut to run one of its rows, until the selection is set otherwise. Only outlined.
+    const keepsChoice = Boolean(previous.menuChoice && (next.contextMenu || !Object.hasOwn(patch, 'selectedIds')))
+    next.menuChoice = Object.hasOwn(patch, 'menuChoice') ? Boolean(patch.menuChoice) : keepsChoice
+    if (next.selectedIds !== previous.selectedIds || revision !== checked || next.menuChoice !== previous.menuChoice) {
+      const ids = [...next.selectedIds].filter(id => targets.isSelectable(id) || next.menuChoice && targets.isShownTarget(id))
       next.selectedIds = sameList(ids, previous.selectedIds) ? previous.selectedIds : Object.freeze(ids)
+      next.selectionLocked = ids.some(id => !targets.isSelectable(id))
       checked = revision
     }
     flatten?.sync(next)
@@ -376,7 +381,7 @@ export function createCanvasInteraction({
     setDialog(name) { assertActive(); dialogs.set(name) },
     // The right-click menu: where it opens and how, or null (context-menu.js, #440); the interface shuts it.
     getContextMenu() { assertActive(); return contextMenu.get() },
-    closeContextMenu() { assertActive(); contextMenu.close() },
+    closeContextMenu(options) { assertActive(); contextMenu.close(options) },
     runAction(id, options) { assertActive(); return actions.run(id, options) },
     // Undo and redo as ⌘Z and ⇧⌘Z do them, and whether there is anything left for them, as the
     // host last said (#439).
