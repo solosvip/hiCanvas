@@ -6,10 +6,10 @@
 // work (#316, #368), several at once, longest first by tools/native-local-times.json.
 // While working, --only runs the few a change touches. Each check's output and evidence stay under
 // .scratch/native-checks and its own .scratch folder; only the results are printed.
-import { spawn } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import { appendFileSync, createWriteStream, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { availableParallelism } from 'node:os'
-import { basename, join } from 'node:path'
+import { basename, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { retriesFile } from './cloud-records.mjs'
 import { holdMachine, localConfig } from './native-lease.mjs'
@@ -21,6 +21,7 @@ import { shareSeconds } from './renderer-preview/smoke-sections.mjs'
 import { runQueue } from './work-queue.mjs'
 import { portVariable, readingParts } from './ui-preview/readings-parts.mjs'
 import { due, mainScratch } from './scratch-prune.mjs'
+import { keepFailure } from './native-failures.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 
@@ -67,6 +68,11 @@ const ports = ['SELECTION', 'DETAILS', 'OUTLINES', 'THEME', 'BOOKMARK_MEDIA', 'A
   'SNAPPING', 'NOTE', 'TEXT', 'CONTROL_CLIPBOARD', 'RECORD_CONFLICTS', 'RESOURCE_CONFLICTS', 'HOST', 'UI_KIT', 'TOOLBAR']
   .map(name => `HICANVAS_${name}_PORT`).concat(Object.keys(readingParts).map(portVariable))
 const system = process.platform === 'darwin' ? 'mac' : 'linux'
+// Which work copy, branch and commit a run was on, for the evidence a failure keeps.
+const source = () => {
+  const git = args => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim()
+  return `工作区 ${basename(root)}，分支 ${git(['rev-parse', '--abbrev-ref', 'HEAD'])}，提交 ${git(['rev-parse', '--short', 'HEAD'])}`
+}
 const logs = join(root, '.scratch/native-checks')
 // The last lines of a failed check's output, without terminal colours.
 const tail = id => readFileSync(join(logs, `${id}.log`), 'utf8').replace(/\x1b\[[0-9;]*m/g, '').trimEnd().split('\n').slice(-12).map(line => `    ${line.slice(0, 300)}`).join('\n')
@@ -246,6 +252,12 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     }
     writeFileSync(join(logs, 'results.json'), JSON.stringify({ system, results }, null, 2))
     console.log(`NATIVE ${result.id} ${result.code === 0 ? '通过' : '失败'} ${result.seconds} 秒${used > 1 ? `（第 ${i + 1} 路）` : ''}`)
+    // Off the cloud a failure, or a pass only on its second run, keeps its evidence in the main
+    // checkout, where neither running it again nor merging takes it (#474).
+    if (!process.env.CI && (!passed || result.rerun)) {
+      const kept = keepFailure({ root, id: result.id, scratch: mainScratch(root), note: source() })
+      console.log(`    （这次的输出和它提到的截图另存在主目录 .scratch/${relative(mainScratch(root), kept)}，14 天后自动清）`)
+    }
     if (result.code !== 0) {
       const retried = result.retries > allowedRetries
         ? `    截图重试了 ${result.retries} 次（一次运行里最多容 ${allowedRetries} 次），不像机器忙的偶发：页面可能真画不出来，要查。\n` : ''
