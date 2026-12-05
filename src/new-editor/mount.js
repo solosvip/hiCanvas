@@ -65,7 +65,7 @@ export async function mountNewEditor(host, {
     const bookmarkMetadata = createBookmarkMediaClient({ boardId, actor, document })
     // Pictures and videos dropped, pasted or chosen with ⌘U (#400); made once the editor is.
     let media = null
-    // The board as a picture: copied as an image (⌘⇧C), downloaded, printed (⌘P) (#463).
+    // The board as a picture: copied as an image (⌘⇧C) and downloaded (#463); not printed yet.
     const output = createCanvasOutputPort({ canvas })
     disposers.push(() => output.dispose())
     const interaction = createCanvasInteraction({
