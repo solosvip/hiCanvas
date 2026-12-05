@@ -1,7 +1,7 @@
 import './test-sandbox.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createCopyImageClipboard } from './renderer-preview/copy-image-clipboard.js'
+import { createCopyImageClipboard } from '../src/new-editor/copy-image-clipboard.js'
 
 class Item { constructor(data) { this.data = data; this.types = Object.keys(data) } async getType(type) { return this.data[type] } }
 const result = (format, text = '<svg>完整内容</svg>') => ({ status: 'complete', mime: format === 'svg' ? 'image/svg+xml' : 'image/png', bytes: format === 'svg' ? new TextEncoder().encode(text) : new Uint8Array([137,80,78,71,13,10,26,10,0,1,2,255]) })

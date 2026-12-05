@@ -1,3 +1,4 @@
+import { atom } from '@tldraw/state'
 import { createSnapshotOutput } from './snapshot-output.js'
 import { printRange } from './print-range.js'
 
@@ -7,7 +8,9 @@ import { printRange } from './print-range.js'
 export function createCanvasExport({ session, interaction, render, download, copy, print }) {
   if (!session?.store || !interaction?.state || typeof render !== 'function' || typeof download !== 'function') throw new Error('画布输出需要会话、交互、渲染与下载。')
   const output = createSnapshotOutput({ session, interaction })
-  let withBackground = true
+  // Whether the picture keeps the board's colour behind it (the menus' 透明 is its opposite), one
+  // switch for copying, downloading and both scopes; it lives as long as this output (#463).
+  const background = atom('canvas export background', true)
   if (copy !== undefined && typeof copy !== 'function') throw new Error('图片剪贴板需要写入端口。')
   if (print !== undefined && typeof print !== 'function') throw new Error('打印需要宿主端口。')
   const availability = ({ origin = 'canvas', destination = 'download' } = {}) => output.availability(origin) || (destination === 'clipboard' && !copy ? 'clipboard-unavailable' : destination === 'print' && !print ? 'print-unavailable' : null)
@@ -23,7 +26,10 @@ export function createCanvasExport({ session, interaction, render, download, cop
       // #212 legacy: print is always the light transparent picture; the download
       // background switch, dark theme and grid do not reach the paper.
       const range = destination === 'print' ? printRange(snapshot, ids) : null
-      const result = await render(snapshot, { ...options, ...range, format, ids, theme: range ? 'light' : interaction.state.get().theme, background: withBackground && !range ? 'board' : null, signal })
+      const result = await render(snapshot, {
+        ...options, ...range, format, ids, signal,
+        theme: range ? 'light' : interaction.state.get().theme, background: background.get() && !range ? 'board' : null,
+      })
       check()
       if (result.status === 'empty') return result
       if (result.status !== 'complete' || !(result.bytes instanceof Uint8Array) || !result.bytes.length) throw new Error('输出结果不完整。')
@@ -57,8 +63,9 @@ export function createCanvasExport({ session, interaction, render, download, cop
       throw error
     } finally { clearTimeout(timer); signal.removeEventListener('abort', abort) }
   }
-  return Object.freeze({ state: Object.freeze({ get: () => Object.freeze({ ...output.read(), background: withBackground }) }), run, availability, cancel: output.cancel,
-    setBackground(value) { output.assertActive(); if (typeof value !== 'boolean') throw new Error('背景开关需要布尔值。'); withBackground = value },
+  return Object.freeze({
+    state: Object.freeze({ get: () => Object.freeze({ ...output.read(), background: background.get() }) }), run, availability, cancel: output.cancel,
+    setBackground(value) { output.assertActive(); if (typeof value !== 'boolean') throw new Error('背景开关需要布尔值。'); background.set(value) },
     dispose: output.dispose,
   })
 }
