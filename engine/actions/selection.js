@@ -1,6 +1,7 @@
 // Read-only record access keeps planning independent of Store, DOM and runtime.
 // childIds includes locked children: unlock-all and post-ungroup selection need
-// document membership, rather than the selectable subset used by hit testing.
+// document membership, rather than the selectable subset used by hit testing. An action that allows
+// what is locked may change the lock of what is chosen (true), or only read it, whatever is locked ('any').
 export function actionSelection({ records, selectedIds = [], pageId }, allowLocked = false) {
   const lineage = id => {
     const chain = [], seen = new Set()
@@ -8,7 +9,11 @@ export function actionSelection({ records, selectedIds = [], pageId }, allowLock
     return chain
   }
   const selected = new Set(selectedIds)
-  return [...selected].map(id => lineage(id)).filter(chain => chain.length && chain.at(-1).parentId === pageId && chain.every((r, i) => (!r.isLocked || i === 0 && allowLocked) && r.opacity !== 0) && !chain.slice(1).some(r => selected.has(r.id))).map(chain => chain[0])
+  const open = (r, i) => !r.isLocked || allowLocked === 'any' || i === 0 && allowLocked
+  return [...selected].map(id => lineage(id))
+    .filter(chain => chain.length && chain.at(-1).parentId === pageId && chain.every((r, i) => open(r, i) && r.opacity !== 0)
+      && !chain.slice(1).some(r => selected.has(r.id)))
+    .map(chain => chain[0])
 }
 
 export function pageShapes(records, pageId) {

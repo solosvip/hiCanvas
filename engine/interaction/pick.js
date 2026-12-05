@@ -30,7 +30,8 @@ const titleTop = 28, titleGap = 4, titleLeft = 7, titleReach = 44, titleLeast = 
 
 export function createPicking({ index, targets, read, measureFrameTitle }) {
   const records = targets.records
-  const usable = (id, point) => targets.isSelectable(id) && index.isPointVisible(id, point)
+  // A right press also finds what is locked (#482).
+  const usable = (id, point, locked = false) => (locked ? targets.isShownTarget(id) : targets.isSelectable(id)) && index.isPointVisible(id, point)
   const scoped = (id, scope) => {
     const focusedGroupId = id ? targets.scopeFor(id, targets.validScope(scope)) : targets.validScope(scope)
     return { id: id && targets.target(id, focusedGroupId), object: id, focusedGroupId }
@@ -43,11 +44,11 @@ export function createPicking({ index, targets, read, measureFrameTitle }) {
     const { w } = getShapeTextLayout(shape, null, { zoom, titleWidth: measureFrameTitle(shape.props.name) })
     return x <= Math.max(w * zoom, titleLeast) - titleLeft + margin
   }
-  function look(point, zoom) {
+  function look(point, zoom, locked) {
     const tolerance = hitTolerance / zoom
     let outline = null, nearest = Infinity
     for (const id of index.near(point, tolerance, measureFrameTitle ? titleReach / zoom : tolerance)) {
-      if (!usable(id, point)) continue
+      if (!usable(id, point, locked)) continue
       const shape = index.getRecord(id), local = index.toLocal(id, point)
       if (shape.type === 'frame' && onTitle(shape, local, zoom)) return id
       const hit = getShapeHit(shape, local, records)
@@ -93,14 +94,14 @@ export function createPicking({ index, targets, read, measureFrameTitle }) {
     return outline || inner
   }
   // Hovering and pressing.
-  function at(point, state) { return scoped(look(point, state.camera.z), state.focusedGroupId) }
+  function at(point, state, locked) { return scoped(look(point, state.camera.z, locked), state.focusedGroupId) }
   // A click on nothing still selects an unfilled shape by the place of its label,
   // written or not, and 8 px around: the smallest, the upper one of equals.
-  function label(point, state) {
+  function label(point, state, locked) {
     const tolerance = hitTolerance / state.camera.z
     let best = null, size = Infinity
     for (const id of index.near(point, tolerance)) {
-      if (!usable(id, point)) continue
+      if (!usable(id, point, locked)) continue
       const { type, props } = index.getRecord(id), local = index.toLocal(id, point)
       if (type === 'frame' && getShapeHit({ type, props }, local).inside) break
       if (type !== 'geo' || props.fill !== 'none' || !pointOnGeoLabel(props, local, tolerance)) continue
@@ -133,12 +134,14 @@ export function createPicking({ index, targets, read, measureFrameTitle }) {
     hover(point, state) { const { id, object } = at(point, state); return state.selectedIds.includes(id) ? object : id },
     // A double click: what is pressed, or held by its inside, or by its label.
     target(point, state = read()) { return at(point, state).id || selected(point, state) || label(point, state).id },
-    // A right press. Nothing under the pointer: the frame it is in.
+    // A right press, which finds what is locked as well (#482). Nothing under the pointer: the frame
+    // it is in.
     menu(point, state) {
-      const picked = at(point, state)
+      const picked = at(point, state, true)
       if (picked.id) return picked
-      const named = label(point, state)
-      return named.id ? named : scoped(within(point).find(id => index.getRecord(id).type === 'frame' && targets.isSelectable(id)) || null, state.focusedGroupId)
+      const named = label(point, state, true)
+      const frame = within(point).find(id => index.getRecord(id).type === 'frame' && targets.isShownTarget(id))
+      return named.id ? named : scoped(frame || null, state.focusedGroupId)
     },
     frameAt: (point, accept = () => true) => index.hitsAtPoint(point).find(id => index.getRecord(id)?.type === 'frame' && targets.isSelectable(id) && accept(id)) || null,
   }

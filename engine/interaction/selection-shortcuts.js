@@ -8,7 +8,9 @@ export function createSelectionShortcuts({ session, index, read, select }) {
   function handle(input) {
     if (!['key_down', 'key_up'].includes(input.type)) return false
     const key = input.key.toLowerCase(), down = input.type === 'key_down'
-    const shortcutState = { ...read(), selectionType: read().selectedIds.length === 1 ? index.getRecord(read().selectedIds[0])?.type : null }
+    // What is locked, chosen for the menu (#482), is not cropped or entered by its keys.
+    const { selectedIds, selectionLocked } = read()
+    const shortcutState = { ...read(), selectionType: selectedIds.length === 1 && !selectionLocked ? index.getRecord(selectedIds[0])?.type : null }
     if (matchesCanvasShortcut('escape-folded', input)) {
       cancel()
       // H24 keeps active-gesture Escape cancellation when shortcuts are off;

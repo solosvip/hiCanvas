@@ -103,11 +103,13 @@ export function createSelectionTool(context) {
     gesture.moves = true; prepare(gesture.before.length ? gesture.before : [id])
   }
   const inBox = (point, { selectedIds }, overlay) => inSelectionBox(overlay, point) && !(selectedIds.length === 1 && ['line', 'arrow'].includes(index.getRecord(selectedIds[0])?.type))
-  // Pressing the right button on the selection keeps it for the menu.
+  // Pressing the right button on the selection keeps it for the menu. Elsewhere it chooses what it
+  // is on, for the menu, what is locked as well (#482).
   function menu(point, state, overlay) {
     if (state.textEditing || inBox(point, state, overlay)) return
     const { id, focusedGroupId } = pick.menu(point, state)
-    if (!id || !state.selectedIds.includes(id)) change({ selectedIds: id ? [id] : [], focusedGroupId: id ? focusedGroupId : targets.pageId, lastError: null })
+    if (id && state.selectedIds.includes(id)) return
+    change({ selectedIds: id ? [id] : [], focusedGroupId: id ? focusedGroupId : targets.pageId, menuChoice: true, lastError: null })
   }
   // With Command only the empty place in the box of several objects or of a group is
   // dragged; frames are the one thing it reaches a handle of, to crop them (#135).

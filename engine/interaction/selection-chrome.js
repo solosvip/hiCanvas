@@ -7,6 +7,7 @@ import { describeSelection, fitSelection, fittedHandles } from './selection-hand
 // - pressed on a handle of the box, marquee, scribble: outlines and box;
 // - moving, resizing, turning, dragging the points of a connection, any other
 //   tool, the held zoom tool: nothing, although the selection stays;
+// - what is locked, chosen by the right press for the menu (#482): outlines, no box;
 // - typing: the outline of the edited object only. A text object has none, an
 //   arrow only the box of its label; hovering another object still shows that;
 // - playing a video or using an embed: outlines, no box;
@@ -26,7 +27,7 @@ export function selectionChrome(state, handlePressed = false) {
   if (['marquee', 'scribble'].includes(state.mode)) return drawing
   if (!resting.has(state.mode)) return none
   if (handlePressed) return pressedHandle
-  return state.interactingVideoId || state.interactingEmbedId ? using : all
+  return state.interactingVideoId || state.interactingEmbedId || state.selectionLocked ? using : all
 }
 
 const empty = Object.freeze([])

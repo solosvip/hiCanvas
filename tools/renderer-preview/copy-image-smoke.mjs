@@ -260,8 +260,13 @@ export async function copyImageSmoke(window, output, prepared, url) {
   check(/width="204"/.test(copiedLock.bytes.toString()), 'Right-clicking a locked shape copied other shapes')
   const lockedPng = nativeImage.createFromBuffer((await copy('png', true)).bytes)
   check(lockedPng.getSize().width === 408 && lockedPng.getSize().height === 208, 'Right-clicking a locked shape did not constrain PNG')
+  // The right press chose the locked shape for the board's menu, as the old app does (#482): copying
+  // it commits nothing, and a press on the board shuts the menu and lets it go.
   const afterLock = await state()
-  check(afterLock.selectedIds.length === 0 && afterLock.commitCalls === locked.commitCalls && afterLock.revision === locked.revision, 'Locked copy changed selected IDs or committed')
+  const unchanged = afterLock.commitCalls === locked.commitCalls && afterLock.revision === locked.revision
+  check(afterLock.selectedIds.length === 1 && unchanged, 'Locked copy changed selected IDs or committed')
+  await pointClick({ x: 1100, y: 150 }); await until(async () => (await state()).selectedIds.length === 0, 'locked choice let go')
+  check((await state()).commitCalls === locked.commitCalls, 'Letting the locked choice go committed')
   await record('locked-right-click')
   await window.loadURL(`${url}/?gallery=export&case=empty&edgeScrolling=0`)
   await until(async () => (await state())?.ready, 'empty fixture')

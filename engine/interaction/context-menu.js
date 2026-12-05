@@ -18,9 +18,13 @@ const turnedWhole = new Set(['arrow', 'line', 'draw', 'image', 'group'])
 // it, comes to the same, #440). `arrange` says whether it offers
 // arranging: for two objects or more that can be lined up, or one that turns over as a whole.
 export function createContextMenu({ read, change, selection, kindOf, canRun }) {
-  change({ contextMenu: null })
+  change({ contextMenu: null, menuChoice: false })
   const open = (point, keys) => change({ contextMenu: Object.freeze({ point: Object.freeze({ x: point.x, y: point.y }), keys }) })
-  const close = () => { if (read().contextMenu) change({ contextMenu: null }) }
+  // Shut to run one of its rows (`running`), what is locked stays chosen for it; the interface shuts
+  // it again once that has run (#482).
+  const close = ({ running = false } = {}) => {
+    if (read().contextMenu || !running && read().menuChoice) change({ contextMenu: null, ...(!running && { menuChoice: false }) })
+  }
   return {
     get() {
       const { contextMenu, selectedIds } = read()

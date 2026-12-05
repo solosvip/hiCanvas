@@ -27,6 +27,8 @@ export function createSelectionTargets(index, pageId, initial = []) {
   const isShown = chain => Boolean(chain.length) && chain.at(-1).parentId === pageId && chain.every(r => r.opacity !== 0)
   const selectable = chain => isShown(chain) && chain.every(r => !r.isLocked)
   function isSelectable(id) { return selectable(lineage(id)) }
+  // On the page and not hidden, locked or not: what the right press may choose for the menu (#482).
+  function isShownTarget(id) { return isShown(lineage(id)) }
   // An arrow can hold on to it: what it is in may be locked, only it itself may not.
   function isHoldable(id) { const chain = lineage(id); return isShown(chain) && !chain[0].isLocked }
   function validScope(id) { return id !== pageId && index.getRecord(id)?.type === 'group' && isSelectable(id) ? id : pageId }
@@ -95,7 +97,8 @@ export function createSelectionTargets(index, pageId, initial = []) {
       .filter(r => (r.point[axis] - origin[axis]) * sign > 0)
       .sort((a, b) => Math.hypot(a.point.x - origin.x, a.point.y - origin.y) - Math.hypot(b.point.x - origin.x, b.point.y - origin.y))[0]?.id || null
   }
-  return { pageId, records, lineage, isSelectable, isHoldable, validScope, scopeFor, commonScope, children, roots, target, query, readingOrder, neighbor,
+  return { pageId, records, lineage, isSelectable, isShownTarget, isHoldable, validScope, scopeFor, commonScope, children, roots, target, query, readingOrder,
+    neighbor,
     apply(changes) {
       records.applyChanges(changes)
       for (const id of new Set([...Object.keys(changes.added || {}), ...Object.keys(changes.updated || {}), ...Object.keys(changes.removed || {})])) if (index.getRecord(id)?.typeName === 'shape' || widths.has(id)) updateWidth(id, index.getRecord(id))
