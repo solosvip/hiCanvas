@@ -58,6 +58,7 @@ import { createShapeLinkEditing } from './shape-links.js'
 import { createBookmarkEditing } from './bookmarks.js'
 import { createFlatten } from './flatten.js'
 import { createLongPress } from './long-press.js'
+import { createPreferences } from './preferences.js'
 
 const same = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b)
 const sameList = (a, b) => a.length === b.length && a.every((item, i) => same(item, b[i]))
@@ -190,11 +191,26 @@ export function createCanvasInteraction({
   context.textLinks = createTextLinks({ ...context, openLink })
   const creation = createCreationControls({ read, change, switchTool: setTool, canUseTool: id => toolIds.includes(id), setGeo: geo => styles.setCreationGeo(geo) })
   context.creation = creation
+  const setSnapping = patch => {
+    snaps.setPreferences(patch)
+    try {
+      if (!session.state.get().isSubmitting) { connectionEditing.refreshSnapping(); tool.refreshSnapping?.() }
+    } catch (error) { cancelTool(); report(error); throw error }
+    change()
+  }
+  const setEdgeScrolling = enabled => { change({ edgeScrolling: Boolean(enabled) }); navigation.finishFrame() }
+  const preferences = createPreferences({ read, change, keep: {
+    snapping: setSnapping, creation: patch => creation.setOptions(patch), theme: patch => themes.set(patch),
+    keyboard: ({ enabled }) => keyboard.shortcuts(enabled), edge: ({ enabled }) => setEdgeScrolling(enabled),
+  } }, { inputDevice, invertZoom, reduceMotion })
   // Choosing pictures or videos is the host's; it waits while an import is under way (#400).
   const openMedia = () => { if (!chooseMedia || mediaImportWaits(read())) return false; chooseMedia(); return true }
   const toolbarButtons = createToolbarButtons({ creation, openMedia })
   cropTool = createImageCrop(context)
-  navigation = createCameraNavigation({ session, read, change, content, cancelTool: () => { cancelTool(); cropTool.cancel() }, setTool: id => { if (!toolIds.includes(id)) return false; setTool(id); return true }, inputDevice, invertZoom, reduceMotion })
+  navigation = createCameraNavigation({
+    session, read, change, content, cancelTool: () => { cancelTool(); cropTool.cancel() },
+    setTool: id => { if (!toolIds.includes(id)) return false; setTool(id); return true },
+  })
   minimap = createMinimapInteraction({ session, read, change, content, navigation })
   context.navigation = navigation
   const prepareText = () => { cancelTool(); cropTool.cancel(); navigation.cancel() }
@@ -268,7 +284,7 @@ export function createCanvasInteraction({
     // owns busy/conflict checks; never route its rejection through tool.cancel.
     if (matchesCanvasShortcut('history', input)) return stepHistory(input.shiftKey ? 'redo' : 'undo')
     // A preference owns no gesture and no transaction, so it never waits for one.
-    if (themes.handle(input)) return true
+    if (themes.handle(input) || preferences.handle(input)) return true
     if (session.state.get().isSubmitting) {
       // Laser owns no document gesture: a pending undo must not swallow its
       // physical release/cancel, leaving a permanently held session overlay.
@@ -346,13 +362,10 @@ export function createCanvasInteraction({
     // Only what is passed changes: { preference, system }. state.theme is the result.
     setTheme(patch) { assertActive(); themes.set(patch) },
     getSnappingPreferences() { assertActive(); return snaps.preferences() },
-    setSnappingPreferences(patch) {
-      assertActive(); snaps.setPreferences(patch)
-      try {
-        if (!session.state.get().isSubmitting) { connectionEditing.refreshSnapping(); tool.refreshSnapping?.() }
-      } catch (error) { cancelTool(); report(error); throw error }
-      change()
-    },
+    setSnappingPreferences(patch) { assertActive(); setSnapping(patch) },
+    // Every preference by name (preferences.js), and any of them changed (#458).
+    getPreferences() { assertActive(); return preferences.get() },
+    setPreferences(patch) { assertActive(); preferences.set(patch) },
     runAction(id, options) { assertActive(); return actions.run(id, options) },
     // Undo and redo as ⌘Z and ⇧⌘Z do them, and whether there is anything left for them, as the
     // host last said (#439).
@@ -410,7 +423,7 @@ export function createCanvasInteraction({
     bookmark(action) { assertActive(); return bookmarks.action(action) },
     canBookmark() { assertActive(); return bookmarks.available() },
     editText(action) { assertActive(); return textEditing.action(action) },
-    setEdgeScrolling(enabled) { assertActive(); change({ edgeScrolling: Boolean(enabled) }); navigation.finishFrame() },
+    setEdgeScrolling(enabled) { assertActive(); setEdgeScrolling(enabled) },
     setViewport(value) { assertActive(); minimap.cancel(); navigation.setViewport(value) },
     setMinimap(value) { assertActive(); minimap.setSize(value) },
     navigate(action, point = null, time = Math.max(0, lastTime)) {

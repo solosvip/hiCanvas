@@ -2,7 +2,7 @@
 // Velocity log-fit: 0.91002 per 16⅔ms, tau 176.76ms; release velocity ~0.5 of
 // the last pointer velocity. Measured drift ~59.84px for an 80px/8-frame drag.
 const decayRate = -Math.log(.91) / (1000 / 60)
-export function createCameraMotion({ read, change, reduceMotion }) {
+export function createCameraMotion({ read, change }) {
   let animation = null, velocity = null, time = 0
   function stop() { animation = velocity = null; change({ needsFrame: false }) }
   return {
@@ -10,12 +10,12 @@ export function createCameraMotion({ read, change, reduceMotion }) {
     animate(target, now, { duration = 220, easeInOut = false } = {}) {
       stop()
       if (!target) return
-      if (reduceMotion) { change({ camera: target }); return }
+      if (read().reduceMotion) { change({ camera: target }); return }
       animation = { from: read().camera, to: target, start: now, duration, easeInOut }
       time = now; change({ needsFrame: true })
     },
     slide(value, now) {
-      stop(); if (reduceMotion || Math.hypot(value.x, value.y) < .01) return
+      stop(); if (read().reduceMotion || Math.hypot(value.x, value.y) < .01) return
       velocity = value; time = now; change({ needsFrame: true })
     },
     tick(now) {
