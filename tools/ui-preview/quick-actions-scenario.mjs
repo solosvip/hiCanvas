@@ -170,13 +170,13 @@ export async function readQuickActions(driver, { theme = 'light' } = {}) {
 
   await letter('a', 4); await letter('g', 4)
   r.group = await greying()
-  // Undo and redo by their buttons: what is chosen after them is the editing layer's (#460).
-  const history = async () => (await read(driver, 't => t.rowStates()')).slice(0, 2)
+  // Undo and redo by their buttons, and what they leave chosen (#460), read as the panel greys: the
+  // three shapes after the undo (aligning lit, 组合), the group after the redo (aligning grey, 解组).
   await press('quick-actions.undo')
-  r.undone = await history()
+  r.undone = await greying()
   await press('quick-actions.redo')
-  r.redone = await history()
-  // Let go first, so that what the click chooses does not hang on what they left chosen (#460).
+  r.redone = await greying()
+  // Let go first: the click below then chooses the group, as from nothing chosen.
   await choose(away)
   await choose(first)
   // A hint in the row, below its button: one with room either side, the buttons before it in the

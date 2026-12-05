@@ -14,6 +14,7 @@ import { createSelectionShortcuts } from './selection-shortcuts.js'
 import { createSelectionActions } from './selection-actions.js'
 import { createClipboardActions } from './clipboard.js'
 import { createDuplicateMemory } from './duplicate-memory.js'
+import { followGrouping } from './grouping-history.js'
 import { createHandTool } from './camera-pan.js'
 import { createCameraContent } from './camera-content.js'
 import { createCameraNavigation } from './camera-navigation.js'
@@ -273,11 +274,11 @@ export function createCanvasInteraction({
   })
   change()
   function assertActive() { if (disposed) throw new Error('交互模块已关闭。') }
-  // Undo or redo, by ⌘Z and ⇧⌘Z or by a button (#439): the selection follows what came back.
+  // Undo or redo, by ⌘Z and ⇧⌘Z or by a button (#439): the selection follows what came back (copies, groups #460).
   function stepHistory(direction) {
     const selected = [...read().selectedIds]
     return session[direction]().then(result => {
-      const ids = duplicates.followHistory(result.changes, selected)
+      const ids = duplicates.followHistory(result.changes, selected) ?? followGrouping(result.changes)
       change({ lastError: null, ...(ids && { selectedIds: ids }) })
       return result
     }, error => {
