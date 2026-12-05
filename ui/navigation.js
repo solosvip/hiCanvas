@@ -7,14 +7,12 @@ import { canvasShortcutFor } from '../engine/index.js'
 import { Menu, MenuItem, minimapBreakpoint, navigationBreakpoint, zoomMenuOffset } from './kit/index.js'
 import { press, rowButton } from './row-button.js'
 import { useRemembered } from './remembered.js'
+import { viewRows } from './view-rows.js'
 import { uiText } from './text.js'
 
 const text = uiText.navigation
 // The old app's test ids, which the new one keeps, so that the same steps find the same parts.
-const menuRows = Object.freeze([
-  ['zoom-in', 'zoom-menu.zoom-in'], ['zoom-out', 'zoom-menu.zoom-out'], ['reset-zoom', 'zoom-menu.zoom-to-100'],
-  ['fit-all', 'zoom-menu.zoom-to-fit'], ['fit-selection', 'zoom-menu.zoom-to-selection'],
-])
+const menuRows = Object.freeze(viewRows.map(([action, id]) => [action, `zoom-menu.${id}`]))
 export const zoomPercent = z => `${Math.round(z * 100)}%`
 
 // The navigation at the bottom left (#442), as the old one: the zoom as a percentage, its menu
