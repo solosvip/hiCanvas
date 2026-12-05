@@ -52,7 +52,19 @@ const text = '// 从 DESIGN.md 经同一次官方 CSS 导出生成；运行 npm 
     const set = suffix => `Object.freeze({ ${paints.map(paint => `${paint}: ${plain(`color-${group}-${paint}${suffix}`)}`).join(', ')} })`
     return `export const ${name} = Object.freeze({\n  light: ${set('')},\n  dark: ${set('-dark')},\n})\n`
   }).join('')
-for (const [file, content] of [['src/styles/tokens.css', css], ['src/styles/tokens.js', js], ['renderer/text-tokens.js', text]]) {
+// Where the interface's menus and hints open is passed to its parts as numbers (#437): the
+// distances in CSS pixels and the hint's wait in milliseconds, read from the same export.
+const uiTokens = {
+  menuOffset: 'spacing-ui-menu-offset', submenuOverlap: 'spacing-ui-submenu-overlap', submenuShift: 'spacing-ui-submenu-shift',
+  windowGap: 'spacing-ui-window-gap', tooltipOffset: 'spacing-ui-tooltip-offset',
+  tooltipArrowWidth: 'spacing-ui-tooltip-arrow-w', tooltipArrowHeight: 'spacing-ui-tooltip-arrow-h',
+}
+const tooltipDelay = Number(/--motion-ui-tooltip-delay: (\d+)ms;/.exec(css)?.[1])
+if (!Number.isFinite(tooltipDelay)) throw new Error('界面令牌缺少 ui-tooltip-delay 毫秒数')
+const ui = '// 从 DESIGN.md 经同一次官方 CSS 导出生成；运行 npm run design:tokens 更新。\n'
+  + Object.entries(uiTokens).map(([name, token]) => `export const ${name} = ${plain(token)}\n`).join('') + `export const tooltipDelay = ${tooltipDelay}\n`
+const outputs = [['src/styles/tokens.css', css], ['src/styles/tokens.js', js], ['renderer/text-tokens.js', text], ['ui/kit/tokens.js', ui]]
+for (const [file, content] of outputs) {
   const target = new URL(`../${file}`, import.meta.url)
   if (process.argv.includes('--check')) {
     if (readFileSync(target, 'utf8') !== content) throw new Error(`设计令牌 ${file} 与 DESIGN.md 不一致，请运行 npm run design:tokens。`)

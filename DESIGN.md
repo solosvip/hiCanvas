@@ -113,6 +113,41 @@ colors:
   toast-shadow-mid: "#0000003d"
   toast-shadow-far: "#0000001a"
   toast-tile: "#0000000b"
+  ui-surface: "#fcfcfc"
+  ui-surface-dark: "#202025"
+  ui-ink: "#2e2e2e"
+  ui-ink-dark: "#d9d9d9"
+  ui-muted: "#6e7477"
+  ui-muted-dark: "#bdc0c2"
+  ui-tile: "#0000000b"
+  ui-tile-dark: "#ffffff0d"
+  ui-selected: "#3182ed"
+  ui-selected-dark: "#4387f4"
+  ui-selected-ink: "#ffffff"
+  ui-line: "#e8e8e8"
+  ui-line-dark: "#33333d"
+  ui-rim: "#ffffff"
+  ui-rim-dark: "#353442"
+  ui-zone: "#edf0f2"
+  ui-zone-dark: "#1a1a1c"
+  ui-focus: "#2d67d2"
+  ui-focus-dark: "#a5c3f3"
+  ui-tooltip: "#090b0c"
+  ui-tooltip-dark: "#ffffff"
+  ui-tooltip-ink: "#ffffff"
+  ui-tooltip-ink-dark: "#282e34"
+  ui-overlay: "#00000033"
+  ui-overlay-dark: "#00000080"
+  ui-menu-shadow-near: "#00000047"
+  ui-menu-shadow-near-dark: "#00000080"
+  ui-menu-shadow-far: "#00000024"
+  ui-menu-shadow-far-dark: "#00000080"
+  ui-bar-shadow-near: "#00000029"
+  ui-bar-shadow-near-dark: "#000000aa"
+  ui-bar-shadow-mid: "#0000003d"
+  ui-bar-shadow-mid-dark: "#00000054"
+  ui-bar-shadow-far: "#0000001a"
+  ui-bar-shadow-far-dark: "#00000000"
 typography:
   body-md:
     fontFamily: 'Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
@@ -130,6 +165,15 @@ typography:
     fontFamily: 'Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
     fontSize: 12px
     fontWeight: 500
+  ui-label:
+    fontFamily: 'Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
+    fontSize: 12px
+    fontWeight: 400
+  ui-kbd:
+    fontFamily: 'Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
+    fontSize: 11px
+    fontWeight: 400
+    lineHeight: 11px
 spacing:
   shape-link-hit: 44px
   shape-link-icon: 15px
@@ -223,6 +267,53 @@ spacing:
   md: 12px
   lg: 16px
   xl: 24px
+  ui-tool: 48px
+  ui-tool-tile: 40px
+  ui-tool-overlap: 4px
+  ui-button: 40px
+  ui-button-tile: 32px
+  ui-tile-inset: 4px
+  ui-icon: 18px
+  ui-icon-small: 15px
+  ui-menu-item: 40px
+  ui-menu-item-overlap: 4px
+  ui-menu-item-pad: 12px
+  ui-menu-check-pad: 8px
+  ui-menu-gap: 8px
+  ui-menu-offset: 6px
+  ui-submenu-overlap: 6px
+  ui-submenu-shift: 1px
+  ui-window-gap: 4px
+  ui-kbd-gap: 12px
+  ui-kbd-pad: 2px
+  ui-kbd-key: 11px
+  ui-tooltip-pad-y: 2px
+  ui-tooltip-pad-x: 8px
+  ui-tooltip-offset: 10px
+  ui-tooltip-arrow-w: 10px
+  ui-tooltip-arrow-h: 5px
+  ui-focus-ring: 2px
+  ui-rim: 1px
+  ui-menu-shadow-near-y: 1px
+  ui-menu-shadow-near-blur: 2px
+  ui-menu-shadow-near-blur-dark: 3px
+  ui-menu-shadow-far-y: 2px
+  ui-menu-shadow-far-blur: 6px
+  ui-menu-shadow-far-blur-dark: 12px
+  ui-bar-shadow-near-y: 0px
+  ui-bar-shadow-near-y-dark: 1px
+  ui-bar-shadow-near-blur: 2px
+  ui-bar-shadow-near-blur-dark: 3px
+  ui-bar-shadow-mid-y: 2px
+  ui-bar-shadow-mid-blur: 3px
+  ui-bar-shadow-mid-blur-dark: 6px
+  ui-bar-shadow-far-y: 2px
+  ui-bar-shadow-far-blur: 6px
+  ui-dialog-header: 40px
+  ui-dialog-pad: 12px
+  ui-dialog-min-width: 300px
+  ui-dialog-gutter: 8px
+  ui-dialog-max-height: 80%
 rounded:
   text-highlight: 2px
   toast: 9px
@@ -233,8 +324,15 @@ rounded:
   lg: 12px
   xl: 16px
   full: 9999px
+  ui-bar: 11px
+  ui-menu: 9px
+  ui-tool-tile: 8px
+  ui-button-tile: 6px
+  ui-tooltip: 4px
+  ui-kbd: 2px
 motion:
   toast-in: 200ms
+  ui-tooltip-delay: 700ms
 components:
   toolbar-handle:
     width: 28px
@@ -337,6 +435,8 @@ Cowart 与 tldraw 的既有组件是本轮沿用的上游界面。`src/styles/co
 画布上的鼠标光标（#302）全部是 Lucide 的图标，按 24px 原大放在 32px 方格正中：先垫一层白边 cursor-rim（每边宽 cursor-rim），再画图标本身的黑线 cursor-ink；箭头（mouse-pointer）是实心的，其余都是线，Lucide 的线不是为填色画的，填白会露出缝。投影用 Mac 系统光标自己的设定：往下 cursor-shadow-offset、模糊 cursor-shadow-blur、颜色 cursor-shadow（45% 黑）。深浅两套画板同一个样子。共八种：箭头（热点在尖上）、改大小（move-horizontal，一张两头箭头，按角度转）、旋转（Lucide 没有，`renderer/icons.js` 的 RotateCorner：朝角外拱的四分之一弧，两头各一个折线箭头）、移动（move）、十字（plus）、放大镜（zoom-in，热点在镜片中心）、张开的手（hand）、握住的手（hand-grab）；其余热点都在正中。文字上和链接上用系统的文字光标和小手。改大小和旋转跟着对象转到任意角度，不取最近的四个方向：改大小沿着从中心穿过手柄的方向；旋转在左上角时弧朝左上，每换一个角顺时针转 90 度，拖着旋转时跟着转。选择工具下看指针下面是什么：角和边是改大小，角外是旋转，拖着对象是移动，线条、箭头和便签的点是张开的手、按住拖是握住的手，其余是箭头；抓手工具张开、拖动时握住，放大镜工具是放大镜，其余画东西的工具都是十字。旧版在 2026-12-03 量过（隔离旧版，C01–C19）：它也全是自己画的、同样的热点和转法，深色画板上也不变。画法在 `renderer/cursors.js`，换不了图时退回最接近的系统光标。
 
 版本冲突提示（#398，2026-12-04 对照旧版实测）：浅橙底 warning-surface、深橙字 warning-ink，边是 alert-border 宽的 warning-border，圆角 md、内边距 md；投影用 alert-shadow 色，下移 alert-shadow-y、模糊 alert-shadow-blur。这些都取自旧版。新编辑器里它排在「尚未保存」提示那一列的最前面，字号 body-md，按钮和「重试保存」一个样子；按不了的按钮，字用 disabled-ink。旧版的提示浮在最上面，字 16px，按钮是系统默认的；这些不同记在功能清单里。
+
+新界面的公用零件（`ui/kit/`，#437，2026-12-04 对照旧版实测，浅色深色各 8 组读数相等，读数在 `tools/ui-preview/legacy-readings.json`）：所有零件的尺寸都把边和内边距算在里面，字用 ui-label，按可读性排版。工具按钮 ui-tool 见方，左右各压邻居一半 ui-tool-overlap，图标 ui-icon；普通按钮 ui-button 见方，图标 ui-icon-small，不能用时字色 ui-muted。两种按钮背后都有一块内缩 ui-tile-inset 的底块（工具 ui-tool-tile 圆角、按钮 ui-button-tile 圆角），平时不显示，指针移上或按下时铺 ui-tile，选中的工具铺 ui-selected、图标 ui-selected-ink。键盘停上去时沿底块边缘画一圈 ui-focus-ring 宽的 ui-focus 环，指针同时在上面就不画，鼠标点的不画。菜单和对话框同一身：底 ui-surface、圆角 ui-menu、两层 ui-menu-shadow 加一圈 ui-rim 内描边；菜单离按钮 ui-menu-offset，离窗口边至少 ui-window-gap，子菜单压住父菜单 ui-submenu-overlap、上移 ui-submenu-shift。一行高 ui-menu-item、上下相邻压 ui-menu-item-overlap，左右内边距 ui-menu-item-pad，部件之间 ui-menu-gap；名字占满剩余宽度，太长出省略号；勾选项左边距 ui-menu-check-pad，前面留 ui-icon-small 宽的勾位；分组之间一条 ui-rim 粗的 ui-line。指针下和键盘所在的行铺底块，子菜单开着的那一行底块从左边透明向右渐变到 ui-tile。快捷键在名字右边隔 ui-kbd-gap，字 ui-kbd，一键一格，第一格按字宽、后面每格至少 ui-kbd-key，每格内边距 ui-kbd-pad（最后一格右边不留）、字居中，修饰键在前（⌘ ⇧ H）。悬停提示等 ui-tooltip-delay 才出现，离按钮 ui-tooltip-offset，底 ui-tooltip、字 ui-tooltip-ink（深色画板上反过来），内边距 ui-tooltip-pad-y／ui-tooltip-pad-x，圆角 ui-tooltip，带一个 ui-tooltip-arrow-w × ui-tooltip-arrow-h 的小尖；写法是「名字 — 快捷键」。对话框在窗口正中，铺 ui-overlay 的暗底，最窄 ui-dialog-min-width、最高 ui-dialog-max-height，左右离窗口至少 ui-dialog-gutter；标题栏高 ui-dialog-header、左边距 ui-dialog-pad、底下一条 ui-line，右端是关闭按钮（没有提示，打开时焦点在它上面）；正文内边距 ui-dialog-pad，能滚动但不显示滚动条，菜单也一样。图标按上文「图标」一段用 lucide-react 矢量画，旧版是遮罩，边缘抗锯齿有极小差别。
 
 画板请求的提示条（#399，2026-12-04 对照旧版实测，逐像素一致）：右下角，离右边 sm、离底边 toast-bottom，几条之间隔 sm，新的排在下面。底 toast-surface、字 toast-ink、圆角 toast，投影由近到远是 toast-shadow-near、toast-shadow-mid、toast-shadow-far 三层，再加 toast-rim 宽的 toast-rim 色内描边。左边 toast-icon 大的图标，离顶 toast-icon-top、离左 md：一般是蓝色 toast-info 的圆圈 i，失败是红色 toast-error 的圆圈 ×。字区内边距 md、最宽 toast-text-column，标题 toast-title（行高 toast-title-line），说明 toast-body（行高 toast-body-line），两行隔 sm；整条至少 toast-min-width 宽。「关闭」高 toast-close、左右内边距 md，贴着右下角，悬停或键盘停在上面时铺一块 toast-tile 色的底（内缩 xs、圆角 sm）。字用细字渲染，和旧版一样。新出现的一条用 motion 里的 toast-in 时长从窗口右边外滑进来；系统要求减少动态效果时不滑。设计令牌没有时长一类，这个时长只写在这里和 `src/new-editor/new-editor.css`。
 

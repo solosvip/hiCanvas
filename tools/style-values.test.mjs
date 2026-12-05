@@ -26,3 +26,10 @@ test('百分比（除 0% 和 100%）和时长也算字面量，引用令牌的�
   // Where a drawing turns is part of that drawing, not a style value.
   assert.deepEqual(styleLiterals('new.css', '.a{transform-box:fill-box;transform-origin:5% 100%}'), [])
 })
+
+// #437: the interface layer writes its elements with createElement in .js files.
+test('界面层 .js 里 createElement 的内联样式同样要用令牌', () => {
+  const js = "h('div', { style: { padding: 12, color: '#fff', width: 'var(--size)' } }, h('span', { title: '12px' }))"
+  assert.deepEqual(styleLiterals('ui/kit/a.js', js), ['color:#fff', 'padding:12'])
+  assert.deepEqual(styleLiterals('ui/kit/b.js', "export const marks = { x: 12, color: '#fff' }"), [])
+})

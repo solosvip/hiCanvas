@@ -1,0 +1,17 @@
+/* The preview page's own frame (#437): a board-coloured window, the parts placed where the
+   old interface puts them, so the two can be laid over each other. Not shipped. */
+html, body { margin: 0; height: 100%; overflow: hidden; }
+#preview, #preview > .ui-root { position: fixed; inset: 0; }
+.ui-root { background: var(--color-canvas-background); }
+/* The old top-left zone around the menu button (#439 builds it for real). */
+.preview-zone { position: absolute; left: 0; top: 0; display: flex; background: var(--color-ui-zone); border-bottom-right-radius: var(--radius-ui-bar);
+  border-right: 2px solid var(--color-canvas-background); border-bottom: 2px solid var(--color-canvas-background); }
+/* Two tools where the old toolbar has them; the bar itself is #438's. */
+.preview-bar { position: absolute; left: 527px; top: 844px; display: flex; padding: 0 2px; border-radius: var(--radius-ui-bar);
+  background: var(--color-ui-surface);
+  box-shadow: 0 var(--spacing-ui-bar-shadow-near-y) var(--spacing-ui-bar-shadow-near-blur) var(--color-ui-bar-shadow-near),
+    0 var(--spacing-ui-bar-shadow-mid-y) var(--spacing-ui-bar-shadow-mid-blur) var(--color-ui-bar-shadow-mid),
+    0 var(--spacing-ui-bar-shadow-far-y) var(--spacing-ui-bar-shadow-far-blur) var(--color-ui-bar-shadow-far),
+    inset 0 0 0 var(--spacing-ui-rim) var(--color-ui-rim); }
+.preview-shortcuts { width: 748px; }
+.preview-tall { height: 2000px; margin: 0; }
