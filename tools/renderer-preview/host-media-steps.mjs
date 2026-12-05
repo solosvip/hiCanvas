@@ -1,5 +1,6 @@
-// Steps of the window check (host-electron.mjs) for what comes onto the board from outside and
-// for right presses (#400). `tools` are host-electron's: page, run, until, wait, api, beside.
+// Steps of the window check (host-electron.mjs) for pictures that come onto the board (from
+// outside, or made of what is chosen) and for right presses (#400). `tools` are host-electron's:
+// page, run, until, wait, api, beside.
 
 // Pictures chosen with ⌘U, dropped (one, then two), pasted, and a file the editor cannot take
 // dropped, the same way in either editor. Each picture is told by its corner on screen;
@@ -125,4 +126,29 @@ export async function rightPresses({ page, run, until, wait, api, beside }) {
   await wait(600)
   report.controlDragged = JSON.stringify(await place()) !== JSON.stringify(start)
   return report
+}
+
+// New editor only (#465). ⇧F makes the chosen rectangle one picture saved with the board: the
+// rectangle goes, a picture of the board's own takes its place and stays chosen.
+export async function flattenStep({ page, run, until, wait, api, beside }, id) {
+  const store = async () => (await api('/api/canvas')).snapshot.store
+  const before = await store()
+  if (!before[id]) throw new Error(`扁平化前 ${id} 不在画板上。`)
+  const [left, top, , height] = await run(`(r => [r.left, r.top, r.width, r.height])(
+    document.querySelector('.hicanvas-new-editor [data-shape-id="${id}"]').getBoundingClientRect())`)
+  const at = { x: Math.round(left) + 1, y: Math.round(top + height / 2) }
+  for (const type of ['mouseMove', 'mouseDown', 'mouseUp']) page.sendInputEvent({ type, ...at, button: 'left', clickCount: 1 })
+  await wait(400)
+  const pressed = Date.now()
+  page.sendInputEvent({ type: 'keyDown', keyCode: 'F', modifiers: ['shift'] })
+  page.sendInputEvent({ type: 'keyUp', keyCode: 'F', modifiers: ['shift'] })
+  const after = await until(store, records => !records[id], '⇧F 扁平化存进本机服务', 15000)
+  const made = Object.values(after).filter(record => record.typeName === 'shape' && record.type === 'image' && !before[record.id])
+  const asset = made.length === 1 ? after[made[0].props.assetId] : null
+  const selected = (await until(() => beside('selection', pressed), Boolean, '存下扁平化后的选中'))?.selectedShapes?.map(item => item.id)
+  return {
+    made: made.length,
+    picture: Boolean(asset && asset.props.mimeType === 'image/png' && /^\/c\/[\w-]+\/assets\/[\w-]+-media-import-[\w-]+\.png$/.test(asset.props.src)),
+    selected: made.length === 1 && JSON.stringify(selected) === JSON.stringify([made[0].id]),
+  }
 }

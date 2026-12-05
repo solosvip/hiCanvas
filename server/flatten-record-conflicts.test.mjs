@@ -8,7 +8,7 @@ import { fixture } from './test-helpers.mjs'
 import { captureRecordBasis, createEditorSession, executeCanvasCommands, getRecordDependencies } from '../engine/index.js'
 import { flattenPlan } from '../engine/flatten-plan.js'
 import { createFlatten } from '../engine/interaction/flatten.js'
-import { createFlattenUpload } from '../tools/renderer-preview/flatten-upload.js'
+import { createFlattenUpload } from '../src/new-editor/flatten-upload.js'
 import { rasterFiles } from '../tools/renderer-preview/image-fixtures.js'
 
 // #245: flattening prepares images, then saves. Edits to anything it neither

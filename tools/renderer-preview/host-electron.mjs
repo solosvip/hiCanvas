@@ -4,7 +4,7 @@ import { app, BrowserWindow } from 'electron'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { installCaptureRetry } from './capture-retry.mjs'
-import { mediaIntake, rightPresses } from './host-media-steps.mjs'
+import { flattenStep, mediaIntake, rightPresses } from './host-media-steps.mjs'
 
 installCaptureRetry(app)
 const manifest = JSON.parse(readFileSync(process.argv.at(-1), 'utf8'))
@@ -425,6 +425,7 @@ app.whenReady().then(async () => {
     const failure = () => run(`document.querySelector('.hicanvas-save-feedback')?.textContent ?? ''`)
     report.media = await mediaIntake(tools, { shape: id => `.hicanvas-new-editor [data-shape-id="${id}"]`, said: failure })
     report.presses = await rightPresses(tools)
+    report.flattened = await flattenStep(tools, 'shape:a')
     // The board deleted elsewhere while it is open (H16): the new editor hears it at once and the
     // start page says so.
     const home = () => run(`document.querySelector('.hc-board-home h1')?.textContent ?? null`)
