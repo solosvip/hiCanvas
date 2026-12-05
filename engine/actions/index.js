@@ -23,6 +23,11 @@ export const canvasActions = Object.freeze([
   ...['svg', 'png'].map(format => Object.freeze({ ...entry(`copy-as-${format}`, `复制为 ${format.toUpperCase()}`, 0,
     () => ({ output: { destination: 'clipboard', format, scope: 'selection' } }), format === 'png' ? shortcut(['c'], { mod: true, shift: true }) : null,
     context => pageShapes(context.records, context.pageId).length > 0), allowLocked: true })),
+  // The main menu's 导出为 (what is chosen, or the whole page) and 全部导出为 (the whole page)
+  // download the picture, as the old app's on 2026-12-05; no keys (#463).
+  ...[['export-as', 'selection', '导出为'], ['export-all-as', 'all', '全部导出为']].flatMap(([name, scope, label]) => ['svg', 'png'].map(format => Object.freeze({
+    ...entry(`${name}-${format}`, `${label} ${format.toUpperCase()}`, 0, () => ({ output: { destination: 'download', format, scope } }), null,
+      context => pageShapes(context.records, context.pageId).length > 0), allowLocked: true }))),
   // #212 legacy v0.0.106: offscreen native Mod+P with a recording window.print.
   // Meta or Control prints the selection, or the whole page without one; Shift
   // and Alt variants, forms and text editing do not. The main menu has no item.
