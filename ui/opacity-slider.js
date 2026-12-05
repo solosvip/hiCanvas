@@ -1,5 +1,6 @@
 import { createElement as h, useState } from 'react'
 import { Slider as S } from 'radix-ui'
+import { Tooltip } from './kit/index.js'
 import { uiText } from './text.js'
 
 const text = uiText.stylePanel
@@ -8,7 +9,10 @@ const nearest = (choices, value) => choices.reduce((best, choice, i) => Math.abs
 // The opacity slider in the style panel (#441), as the old one: its choices spread evenly along a
 // track of 0 to 100, the range up to the one in use filled, a round thumb on it; none while the
 // chosen differ. Moved by the pointer or the keys it shows where it goes, and changes the style once,
-// where it is let go (`onChoose`), so that a drag is one step to undo.
+// where it is let go (`onChoose`), so that a drag is one step to undo. The thumb's name shows in a
+// hint below it, as the old one's does (#490).
+const thumb = name => h(Tooltip, { content: name, side: 'bottom' }, h(S.Thumb, { className: 'ui-slider-thumb', 'aria-label': name }))
+
 export function OpacitySlider({ choices, value, onChoose }) {
   const step = 100 / (choices.length - 1)
   const [moving, setMoving] = useState(null)
@@ -21,5 +25,5 @@ export function OpacitySlider({ choices, value, onChoose }) {
       onValueCommit: ([next]) => { setMoving(null); onChoose(choices[Math.round(next / step)]) },
     },
     h(S.Track, { className: 'ui-slider-track' }, at != null && h(S.Range, { className: 'ui-slider-range' })),
-    at != null && h(S.Thumb, { className: 'ui-slider-thumb', 'aria-label': `${text.opacity} — ${Math.round(choice * 100)}%` })))
+    at != null && thumb(`${text.opacity} — ${Math.round(choice * 100)}%`)))
 }
