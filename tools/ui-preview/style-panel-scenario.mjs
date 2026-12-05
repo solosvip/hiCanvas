@@ -18,7 +18,7 @@ import { centre, pointerSteps, still } from './steps.mjs'
 
 // Runs in the page, given the parts' helpers (scenario.mjs): what the steps read.
 const stylePanel = parts => {
-  const { box, style, find, look, painted } = parts
+  const { box, style, find, look, painted, shape } = parts
   const round = v => Math.round(v * 10000) / 10000
   // The separators across it that show: from its top, how thick, in what colour.
   const lines = p => {
@@ -77,7 +77,43 @@ const stylePanel = parts => {
       ...style(m, ['background-color', 'border-radius', 'box-shadow', 'padding']), controls: controls(m) }
   }
   const active = () => document.activeElement?.dataset?.testid ?? document.activeElement?.getAttribute('role') ?? 'body'
-  return { panel, on, more, active, find, look, box, tooltip: parts.tooltip }
+  // The AI frame's part (#441, C05), placed from the panel: its line and inset, its two headings,
+  // the two size fields with their letters, the proportion lock and the seven proportions, each as it
+  // looks. Found by what it holds, as the old one has no test ids there: the fields are its inputs,
+  // the lock the button after the first, the proportions the other buttons.
+  const ai = () => {
+    const p = find('style.panel'), s = p?.querySelector('[data-testid="style.ai"], .cowart-ai-image-style-panel')
+    if (!s || !s.getBoundingClientRect().width) return null
+    const b = box(p), place = e => { const r = box(e); return [round(r[0] - b[0]), round(r[1] - b[1]), r[2], r[3]] }
+    const part = (e, names) => e && { box: place(e), ...style(e, names) }
+    const block = ['background-color', 'border-top-width', 'border-top-color', 'border-radius', 'box-shadow', 'color', 'cursor']
+    const words = ['color', 'font-size', 'font-weight', 'line-height', 'font-variant-numeric']
+    const inputs = [...s.querySelectorAll('input')], lock = inputs[0]?.closest('label')?.nextElementSibling
+    const icon = e => { const i = e.querySelector('svg, .ui-icon'); return i && { ...part(i, ['color']), shape: shape(e) } }
+    return {
+      box: place(s), width: b[2], ...style(s, ['border-top-width', 'border-top-color', 'padding']),
+      headings: [...s.children].map(c => ({ ...part(c.firstElementChild, words), text: c.firstElementChild.textContent.trim() })),
+      fields: inputs.map(input => ({
+        field: part(input.closest('label'), block), letter: { ...part(input.previousElementSibling, words), text: input.previousElementSibling.textContent },
+        input: { ...part(input, words), value: input.value },
+      })),
+      lock: lock && { ...part(lock, block), pressed: lock.getAttribute('aria-pressed'), icon: icon(lock) },
+      presets: [...s.querySelectorAll('button')].filter(e => e !== lock).map(e => ({
+        ...part(e, [...block, 'border-left-color', 'text-align']), pressed: e.getAttribute('aria-pressed'),
+        mark: part(e.firstElementChild, ['border-top-width', 'border-top-color', 'border-radius']),
+        label: { ...part(e.lastElementChild, words), text: e.lastElementChild.textContent },
+      })),
+    }
+  }
+  // Where a part of the AI frame's is, to be pressed: a field (0, 1), the lock or a proportion.
+  const aiAt = which => {
+    const s = find('style.panel')?.querySelector('[data-testid="style.ai"], .cowart-ai-image-style-panel'), inputs = [...(s?.querySelectorAll('input') ?? [])]
+    const lock = inputs[0]?.closest('label')?.nextElementSibling
+    const e = typeof which === 'number' ? inputs[which] : which === 'lock' ? lock
+      : [...(s?.querySelectorAll('button') ?? [])].find(button => button !== lock && button.textContent.trim() === which)
+    return e ? box(e) : null
+  }
+  return { panel, on, more, active, find, look, box, ai, aiAt, tooltip: parts.tooltip }
 }
 
 async function readPage(driver, expression) {
@@ -210,6 +246,42 @@ export async function readStylePanel(driver, { theme = 'light' } = {}) {
   await letter('l')
   r.pickers.spline = await pick('style.spline', 'cubic')
   r.pickers.lineAfter = await read('t => t.panel()')
+  await key('Escape')
+  await letter('v')
+
+  // An AI frame, made in the middle by its key and chosen (#441, C05): its part at rest, the lock
+  // and a proportion under the pointer, a field pressed and left by Esc, the lock pressed, a
+  // proportion chosen. The old shows its panel only under another tool, so there the rectangle is
+  // taken (what is above the frame's part differs, #435). What is typed is not read: the old one's
+  // fields take it but never change the frame (功能清单 C05).
+  await choose(away)
+  await letter('a')
+  if (!(await read(`t => Boolean(t.find('style.panel'))`))) await letter('r')
+  await steps.move(away)
+  await still(driver)
+  const aiAt = async which => {
+    const found = await read(`t => t.aiAt(${JSON.stringify(which)})`)
+    if (!found) throw new Error(`找不到 AI 框的 ${which}`)
+    return centre(found)
+  }
+  const aiNow = async () => { await steps.move(away); await still(driver); return read('t => t.ai()') }
+  r.ai = { rest: await read('t => t.ai()') }
+  await steps.move(await aiAt('lock'), 400); await still(driver)
+  r.ai.lockHover = await read('t => t.ai().lock')
+  await steps.move(await aiAt('3:2'), 400); await still(driver)
+  r.ai.presetHover = await read('t => t.ai().presets[1]')
+  // Whether the keys still go to a field (where they go once out of it differs, and the board's
+  // keys take them in both).
+  const typing = () => read(`t => document.activeElement?.tagName === 'INPUT'`)
+  await choose(await aiAt(0))
+  r.ai.focused = [await read('t => t.ai().fields'), await typing()]
+  await key('Escape')
+  r.ai.escaped = [await read('t => t.ai().fields'), await typing()]
+  await choose(await aiAt('lock'))
+  r.ai.locked = (await aiNow()).lock
+  await choose(await aiAt('16:9'))
+  r.ai.chosen = await aiNow()
+  await choose(await aiAt('lock'))
   await key('Escape')
   await letter('v')
   return r

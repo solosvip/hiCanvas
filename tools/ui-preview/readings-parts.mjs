@@ -9,8 +9,28 @@ import { readStylePanel } from './style-panel-scenario.mjs'
 // The parts of the new editor's interface held to readings of the old one's, by name: the steps
 // that read it (the same on both), the file the old one's readings are kept in, what shows once
 // the page is ready, and what is left out of the comparison on purpose (`adjust`, given a
-// reading and whether it is the old one's). Run by tools/renderer-preview/readings-check.mjs.
+// reading, whether it is the old one's and the theme). Run by tools/renderer-preview/readings-check.mjs.
 const ownWords = '（按自己的字，宽度不比）'
+// The AI frame's part of the style panel (#441, C05), its places from its own top: what is above
+// it differs, the old showing another tool's styles there (#435). In the dark the old one's field
+// turns white while typed into, its words staying light, and its lock under the pointer takes the
+// light theme's tile; this one keeps to the dark (阶段 5 决策页), which the old one's readings are
+// held to instead.
+function aiFromItsTop(ai, old, theme) {
+  const top = ai.rest.box[1]
+  const shift = value => {
+    if (Array.isArray(value)) value.forEach(shift)
+    else if (value && typeof value === 'object') {
+      if (Array.isArray(value.box)) value.box[1] = Math.round((value.box[1] - top) * 64) / 64
+      Object.entries(value).forEach(([key, inner]) => key !== 'box' && shift(inner))
+    }
+  }
+  shift(ai)
+  if (!old || theme !== 'dark') return
+  ai.focused[0][0].field['background-color'] = 'rgb(32, 32, 37)'
+  Object.assign(ai.lockHover, { 'background-color': 'rgba(255, 255, 255, 0.05)', color: 'rgb(249, 250, 251)' })
+  ai.lockHover.icon.color = 'rgb(249, 250, 251)'
+}
 // The font buttons' faces (#441): the old one's are black squares, this one's a sample in each font.
 const fontSample = '（字体按钮写字样，不比图标）'
 // Where a part's check is told its port: its lane's, when tools/run-native-checks.mjs runs it.
@@ -135,7 +155,8 @@ export const readingParts = Object.freeze({
   // so the panels' shadows are compared without one.
   'style-panel': {
     name: '样式面板', read: readStylePanel, readings: 'style-panel-readings.json', ready: '[data-testid="main-menu.button"]', port: 43412,
-    adjust: (reading, old) => {
+    adjust: (reading, old, theme) => {
+      if (reading.ai) aiFromItsTop(reading.ai, old, theme)
       const pickers = reading.pickers ?? {}
       const panels = [...Object.values(reading.tools ?? {}), reading.after, reading.note?.after, pickers.geoAfter, pickers.arrowAfter, pickers.lineAfter]
       for (const panel of panels) {

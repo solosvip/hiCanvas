@@ -86,6 +86,8 @@ export const uiText = Object.freeze({
     arrowKinds: Object.freeze({ arc: '弧线', elbow: '折线' }),
     heads: Object.freeze({ none: '无', arrow: '箭头', triangle: '三角', square: '方块', dot: '圆点', diamond: '菱形', inverted: '倒三角', bar: '竖线' }),
     splines: Object.freeze({ line: '折线', cubic: '曲线' }),
+    // The AI frame's part (C05): the old one's words, which say what they do.
+    aiFrame: Object.freeze({ name: 'AI 框尺寸', size: '尺寸', ratio: '比例', w: 'AI 框宽度', h: 'AI 框高度', lock: '锁定宽高比例', unlock: '解除宽高比例锁定' }),
   }),
   // The right-click menu (#440): its two menus named nowhere else; 编辑 is the main menu's.
   contextMenu: Object.freeze({ arrange: '排列', reorder: '层级' }),
