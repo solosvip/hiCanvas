@@ -31,7 +31,18 @@ const ratios = [...typography.matchAll(/^ {2}([\w-]+):\n((?: {4}.*\n?)*)/gm)].fl
 }).join('')
 const added = ratios + motion
 const completed = added ? base.replace(/\n\}\s*$/, `\n${added}}\n`) : base
+// All the tokens as one sheet, which the numbers below are read from. It is written as two: the
+// interface's own (named ui-*) in ui-tokens.css, the rest in tokens.css, so that neither outgrows
+// the line rule (#441); every page that loads tokens.css loads ui-tokens.css after it.
 const css = '/* 从 DESIGN.md 经官方 CLI 导出；运行 npm run design:tokens 更新。 */\n' + completed + `\n[data-canvas-theme="dark"] {\n${dark}}\n`
+const isUi = line => /^ {2}--[a-z]+(?:-weight)?-ui-/.test(line)
+const sheet = (keep, header) => {
+  const [light, darkPart] = css.split('\n[data-canvas-theme="dark"] {\n')
+  const pick = text => text.split('\n').filter(line => !line.startsWith('  --') || keep(line)).join('\n')
+  return header + pick(light.replace(/^\/\*.*\*\/\n/, '')) + '\n[data-canvas-theme="dark"] {\n' + pick(darkPart)
+}
+const baseCss = sheet(line => !isUi(line), '/* 从 DESIGN.md 经官方 CLI 导出；运行 npm run design:tokens 更新。界面层的 ui-* 令牌在 ui-tokens.css。 */\n')
+const uiCss = sheet(isUi, '/* 从 DESIGN.md 经官方 CLI 导出；运行 npm run design:tokens 更新。界面层自己的 ui-* 令牌，其余在 tokens.css。 */\n')
 const numericTokens = {
   handleCornerHitSize: 'overlay-handle-hit', handleEdgeHitSize: 'overlay-edge-hit',
   handleRotationOffset: 'overlay-rotate-offset', handleRotationRadius: 'overlay-rotate-radius',
@@ -78,7 +89,10 @@ const tooltipDelay = Number(/--motion-ui-tooltip-delay: (\d+)ms;/.exec(css)?.[1]
 if (!Number.isFinite(tooltipDelay)) throw new Error('界面令牌缺少 ui-tooltip-delay 毫秒数')
 const ui = '// 从 DESIGN.md 经同一次官方 CSS 导出生成；运行 npm run design:tokens 更新。\n'
   + Object.entries(uiTokens).map(([name, token]) => `export const ${name} = ${plain(token)}\n`).join('') + `export const tooltipDelay = ${tooltipDelay}\n`
-const outputs = [['src/styles/tokens.css', css], ['src/styles/tokens.js', js], ['renderer/text-tokens.js', text], ['ui/kit/tokens.js', ui]]
+const outputs = [
+  ['src/styles/tokens.css', baseCss], ['src/styles/ui-tokens.css', uiCss], ['src/styles/tokens.js', js],
+  ['renderer/text-tokens.js', text], ['ui/kit/tokens.js', ui],
+]
 for (const [file, content] of outputs) {
   const target = new URL(`../${file}`, import.meta.url)
   if (process.argv.includes('--check')) {

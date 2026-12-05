@@ -6,6 +6,7 @@ import { createRoot } from 'react-dom/client'
 import { Hand, Keyboard, Menu as MenuIcon, MousePointer2, Redo2, Undo2 } from 'lucide-react'
 import { Dialog, IconButton, Menu, MenuCheckItem, MenuGroup, MenuItem, MenuSub, ToolButton, UiRoot } from '../../ui/kit/index.js'
 import '../../src/styles/tokens.css'
+import '../../src/styles/ui-tokens.css'
 import '../../ui/kit/kit.css'
 import './preview.css'
 

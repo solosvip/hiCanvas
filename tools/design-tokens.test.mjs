@@ -24,6 +24,10 @@ test('官方同次导出生成CSS与宿主数值令牌；任一产物漂移都�
     for (const line of ["textHighlightColors = Object.freeze({ light: '#fddd01', dark: '#d1b500' })", "textLinkColor = '#3182ed'", 'textHighlightRadius = 2', 'textHeadingBefore = 6', 'textHeadingAfter = 10', 'cardRadius = 6']) assert.ok(text.includes(`export const ${line}\n`), line)
     assert.match(text.replace(/\s+/g, ' '), /cardPaints = Object\.freeze\(\{ light: Object\.freeze\(\{ background: '#fcfcfc', border: '#ffffff', ink: '#2e2e2e', line: '#e8e8e8', muted: '#0000000b', copy: '#00000005' \}\),/)
     await writeFile(textPath, text + '// drift\n'); assert.throws(() => run('--check'), /text-tokens.js/); await writeFile(textPath, text)
+    // The interface's own tokens are written apart (#441): all of them there, none of them here.
+    const uiPath = join(root, 'src/styles/ui-tokens.css'), uiCss = await readFile(uiPath, 'utf8')
+    assert.doesNotMatch(css, /--[a-z]+(?:-weight)?-ui-/); assert.match(uiCss, /--color-ui-surface: #fcfcfc;/); assert.doesNotMatch(uiCss, /--spacing-overlay-/)
+    await writeFile(uiPath, uiCss + '/* drift */\n'); assert.throws(() => run('--check'), /ui-tokens.css/); await writeFile(uiPath, uiCss)
     await writeFile(jsPath, js + '// drift\n'); assert.throws(() => run('--check'), /tokens.js/)
     await writeFile(jsPath, js); await writeFile(cssPath, css + '/* drift */\n'); assert.throws(() => run('--check'), /tokens.css/)
   } finally { await rm(root, { recursive: true, force: true }) }
@@ -40,9 +44,12 @@ test('名为 X-dark 的令牌在深色画板上换掉 X；没有浅色对应的�
     const declared = design.match(/^---\n([\s\S]*?)\n---/)[1].match(/^\s+[\w-]+-dark:/gm).map(line => line.trim().slice(0, -1))
     assert.ok(declared.length > 20)
     await writeFile(join(root, 'DESIGN.md'), design.replace('canvas-background-dark: "#101011"', 'canvas-background-dark: "#101012"')); run()
-    const css = await readFile(join(root, 'src/styles/tokens.css'), 'utf8'), [light, dark] = css.split('[data-canvas-theme="dark"] {')
+    // Both sheets: the interface's own in ui-tokens.css, the rest in tokens.css (#441).
+    const sheets = await Promise.all(['tokens.css', 'ui-tokens.css'].map(async name => (await readFile(join(root, 'src/styles', name), 'utf8'))
+      .split('[data-canvas-theme="dark"] {')))
+    const [light] = sheets[0], dark = sheets.map(([, part]) => part).join('')
     assert.match(light, /--color-canvas-background: #f9fafb;/); assert.match(light, /--color-canvas-background-dark: #101012;/)
-    assert.equal(dark.trim().split('\n').length, declared.length + 1, '每个 -dark 令牌正好一行')
+    assert.equal(dark.split('\n').filter(line => line.startsWith('  --')).length, declared.length, '每个 -dark 令牌正好一行')
     for (const name of declared) assert.match(dark, new RegExp(`--(color|spacing)-${name.slice(0, -5)}: var\\(--\\1-${name}\\);`))
     assert.match(await readFile(join(root, 'renderer/text-tokens.js'), 'utf8'), /canvasBackgrounds = Object\.freeze\(\{ light: '#f9fafb', dark: '#101012' \}\)/)
     await writeFile(join(root, 'DESIGN.md'), design.replace('canvas-background-dark:', 'canvas-ground-dark:')); assert.throws(run, /深色令牌没有对应的浅色令牌：color-canvas-ground/)
