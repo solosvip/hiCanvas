@@ -96,11 +96,53 @@ test('自有剪贴板格式保留Unicode和HTML字面内容，外部内容留给
   assert.equal(decodeClipboardContent({ 'text/plain': '普通文本' }), null)
   assert.equal(decodeClipboardContent({ 'text/html': '<div data-tldraw>{}</div>' }), null)
   assert.throws(() => decodeClipboardContent({ 'text/html': '<div data-hicanvas-clipboard="1">broken</div>' }))
-  // Read back from the system clipboard (#404), the browser may put a charset tag in front and
-  // write the text again with only &, < and > escaped.
+  // Read back from the system clipboard (#404), the browser may put a charset tag or a fragment
+  // wrapper in front and write the marker with other quotes, after other attributes.
   const reread = `<meta charset='utf-8'>${formats['text/html'].replaceAll('&quot;', '"').replaceAll('&#39;', "'")}`
   assert.deepEqual(decodeClipboardContent({ 'text/html': reread }), content)
+  const [, data] = formats['text/html'].match(/data-hicanvas-clipboard="([^"]*)"/)
+  const rewritten = `<html><body>\n<!--StartFragment--><div class="copied" data-hicanvas-clipboard='${data}'>别的</div><!--EndFragment--></body></html>`
+  assert.deepEqual(decodeClipboardContent({ 'text/html': rewritten, 'text/plain': '别的' }), content)
   assert.throws(() => decodeClipboardContent({ 'text/html': `<p>前面</p>${formats['text/html']}` }), /封装无效/)
+  assert.throws(() => decodeClipboardContent({ 'text/html': '<div data-hicanvas-clipboard="e30=">' }), /不支持/)
+  const started = performance.now()
+  assert.throws(() => decodeClipboardContent({ 'text/html': `${'<!---->'.repeat(60)}<p data-hicanvas-clipboard="e30=">` }), /封装无效/)
+  assert.ok(performance.now() - started < 1000, '一串注释不让查找变慢')
+})
+
+// What other apps paste (#429, the user's choice of 2026-12-04): the words alone, as plain text
+// and shown in the HTML, whose outer element carries the objects back to hiCanvas.
+const words = (...paragraphs) => ({ type: 'doc',
+  content: paragraphs.map(text => text ? { type: 'paragraph', content: [{ type: 'text', text }] } : { type: 'paragraph' }) })
+const item = (...content) => ({ type: 'listItem', content })
+const paragraph = (...content) => ({ type: 'paragraph', content })
+test('复制到别的软件贴出写的字：一段一行，列表带记号，按从上到下、从左到右，对象之间空一行', () => {
+  const list = { type: 'doc', content: [{ type: 'bulletList', content: [
+    item(paragraph({ type: 'text', text: 'one' }), { type: 'orderedList', attrs: { start: 3 },
+      content: [item(words('three').content[0]), item(words('four').content[0])] }),
+    item(paragraph({ type: 'text', text: 'two' }, { type: 'hardBreak' }, { type: 'text', text: 'line' })),
+  ] }] }
+  const source = initial([
+    shape('note', { shapeType: 'note', x: 300, y: 100, props: { richText: words('', '明天交稿', '', '下午 <三点> & 地点', '') } }),
+    shape('list', { shapeType: 'text', x: 0, y: 100, props: { richText: list } }),
+    shape('label', { x: 0, y: 0, props: { w: 100, h: 80, richText: words('  缩进的 Hello') } }),
+    shape('frame', { shapeType: 'frame', x: 0, y: 400, props: { w: 400, h: 300, name: '框名不算' } }),
+    shape('inner-b', { shapeType: 'text', parentId: 'shape:frame', x: 200, y: 10, props: { richText: words('框里右边') } }),
+    shape('inner-a', { shapeType: 'text', parentId: 'shape:frame', x: 10, y: 10, props: { richText: words('框里左边') } }),
+    shape('empty', { x: 500, y: 50, props: { w: 100, h: 80 } }),
+  ])
+  const content = createClipboardContent(source, ['shape:note', 'shape:list', 'shape:label', 'shape:frame', 'shape:empty'])
+  const formats = encodeClipboardContent(content)
+  assert.equal(formats['text/plain'], ['  缩进的 Hello', '', '• one', '  3. three', '  4. four', '• two', '  line', '',
+    '明天交稿', '', '下午 <三点> & 地点', '', '框里左边', '', '框里右边'].join('\n'))
+  assert.ok(!formats['text/plain'].includes('hicanvas') && !formats['text/html'].includes('shape:'), '看得见的地方没有画板数据')
+  assert.match(formats['text/html'], /^<div data-hicanvas-clipboard="[A-Za-z0-9+/]+={0,2}"><div>&nbsp;&nbsp;缩进的 Hello<\/div><div><br><\/div><div>• one<\/div>/)
+  assert.ok(formats['text/html'].includes('<div>下午 &lt;三点&gt; &amp; 地点</div>'))
+  assert.deepEqual(decodeClipboardContent(formats), content, '贴回 hiCanvas 照样还原对象')
+  assert.equal(decodeClipboardContent({ 'text/plain': formats['text/plain'] }), null, '只剩纯文字时就是字')
+  const blank = encodeClipboardContent(createClipboardContent(source, ['shape:empty']))
+  assert.equal(blank['text/plain'], '', '没有字就什么也不贴')
+  assert.match(blank['text/html'], /^<div data-hicanvas-clipboard="[^"]+"><\/div>$/)
 })
 
 test('粘贴拒绝重复ID、伪造根、缺失资源和不受支持的格式，整批目标不变', () => {
