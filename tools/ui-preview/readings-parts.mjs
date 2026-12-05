@@ -1,6 +1,7 @@
 import { readNavigation } from './navigation-scenario.mjs'
 import { readQuickActions } from './quick-actions-scenario.mjs'
 import { readMainMenu } from './main-menu-scenario.mjs'
+import { readPreferences } from './preferences-scenario.mjs'
 
 // The parts of the new editor's interface held to readings of the old one's, by name: the steps
 // that read it (the same on both), the file the old one's readings are kept in, what shows once
@@ -40,8 +41,8 @@ export const readingParts = Object.freeze({
   },
   // The main menu (#457). 视图's rows are the navigation's words, and 复制副本, 组合, 解组 and
   // 扁平化成图片 the feature list's where the old ones' were unclear or doubled (#434): the menus
-  // they are in are as wide as each one's words make them. 偏好, 语言 and 键盘快捷方式 at the foot of
-  // the old one come with their own tickets (#458, #434, #459), so its foot is left out until then.
+  // they are in are as wide as each one's words make them. 语言 and 键盘快捷方式 at the foot of the
+  // old one come with their own tickets (#434, #459), so its foot is left out until then.
   // 恢复 100% leaves the old one open with the keys on the page; the new one closes as after any
   // other row and gives the keys back to its button (feature list, intentional differences), so
   // that is what it is held to.
@@ -53,13 +54,32 @@ export const readingParts = Object.freeze({
       }
       for (const top of [reading.none?.top, reading.empty?.top]) {
         if (!old || !top) continue
-        top.rows = top.rows.filter(row => !['preferences-button', 'help menu language-button', 'keyboard-shortcuts-button'].includes(row[0]))
+        top.rows = top.rows.filter(row => !['help menu language-button', 'keyboard-shortcuts-button'].includes(row[0]))
         // The foot of the rows kept: the last one's top and height (main-menu-scenario.mjs, rows).
         const foot = Math.max(...top.rows.map(row => row[5] + row[6]))
         top.lines = top.lines.filter(line => line[0] < foot)
         top.height = foot
       }
       if (old && reading.zoomReset) reading.zoomReset = [0, 'button', reading.zoomReset[2]]
+    },
+  },
+  // 偏好 in the main menu and 专注模式 (#458). The old one's 调试模式, the ninth switch, is not part of
+  // this product (ADR 0003): its row is taken out of the old readings, the rows and the separator
+  // below it moved up by its place.
+  preferences: {
+    name: '偏好', read: readPreferences, readings: 'preferences-readings.json', ready: '[data-testid="main-menu.button"]', port: 43409,
+    adjust: (reading, old) => {
+      if (!old) return
+      const debug = 8, menu = reading.menus?.['preferences-button']
+      if (menu) {
+        const step = menu.rows[debug][5] - menu.rows[debug - 1][5]
+        menu.rows.splice(debug, 1)
+        for (const row of menu.rows.slice(debug)) row[5] -= step
+        for (const line of menu.lines) if (line[0] > menu.rows[debug - 1][5]) line[0] -= step
+        menu.height -= step
+      }
+      const states = [...(reading.switches ?? []).map(press => press[2]), reading.remembered?.['preferences-button']]
+      for (const rows of states) rows?.splice(debug, 1)
     },
   },
 })
