@@ -27,6 +27,13 @@ test('百分比（除 0% 和 100%）和时长也算字面量，引用令牌的�
   assert.deepEqual(styleLiterals('new.css', '.a{transform-box:fill-box;transform-origin:5% 100%}'), [])
 })
 
+// #459: how many columns is structure; the widths and gaps are still tokens.
+test('分几栏（column-count）是结构，不算字面量；栏宽、栏距仍要令牌', () => {
+  assert.deepEqual(styleLiterals('new.css', '.a{column-count:3}.b{column-count:2}'), [])
+  assert.deepEqual(styleLiterals('new.css', '.a{column-gap:64px;column-width:200px}'), ['column-gap:64px', 'column-width:200px'])
+  assert.deepEqual(styleLiterals('new.css', '.a{column-count:3px}'), ['column-count:3px'])
+})
+
 // #437: the interface layer writes its elements with createElement in .js files.
 test('界面层 .js 里 createElement 的内联样式同样要用令牌', () => {
   const js = "h('div', { style: { padding: 12, color: '#fff', width: 'var(--size)' } }, h('span', { title: '12px' }))"

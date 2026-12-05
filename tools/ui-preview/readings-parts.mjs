@@ -2,6 +2,7 @@ import { readNavigation } from './navigation-scenario.mjs'
 import { readQuickActions } from './quick-actions-scenario.mjs'
 import { readMainMenu } from './main-menu-scenario.mjs'
 import { readPreferences } from './preferences-scenario.mjs'
+import { readShortcutsDialog } from './shortcuts-dialog-scenario.mjs'
 
 // The parts of the new editor's interface held to readings of the old one's, by name: the steps
 // that read it (the same on both), the file the old one's readings are kept in, what shows once
@@ -41,8 +42,8 @@ export const readingParts = Object.freeze({
   },
   // The main menu (#457). 视图's rows are the navigation's words, and 复制副本, 组合, 解组 and
   // 扁平化成图片 the feature list's where the old ones' were unclear or doubled (#434): the menus
-  // they are in are as wide as each one's words make them. 语言 and 键盘快捷方式 at the foot of the
-  // old one come with their own tickets (#434, #459), so its foot is left out until then.
+  // they are in are as wide as each one's words make them. 语言 at the foot of the old one comes
+  // with #434: its row is taken out of the old readings, the row below it moved up by its place.
   // 恢复 100% leaves the old one open with the keys on the page; the new one closes as after any
   // other row and gives the keys back to its button (feature list, intentional differences), so
   // that is what it is held to.
@@ -54,11 +55,14 @@ export const readingParts = Object.freeze({
       }
       for (const top of [reading.none?.top, reading.empty?.top]) {
         if (!old || !top) continue
-        top.rows = top.rows.filter(row => !['help menu language-button', 'keyboard-shortcuts-button'].includes(row[0]))
-        // The foot of the rows kept: the last one's top and height (main-menu-scenario.mjs, rows).
-        const foot = Math.max(...top.rows.map(row => row[5] + row[6]))
-        top.lines = top.lines.filter(line => line[0] < foot)
-        top.height = foot
+        const language = top.rows.findIndex(row => row[0] === 'help menu language-button')
+        if (language < 0) continue
+        // Its place: from its top to the next row's (main-menu-scenario.mjs, rows).
+        const step = top.rows[language + 1][5] - top.rows[language][5]
+        top.rows.splice(language, 1)
+        for (const row of top.rows.slice(language)) row[5] -= step
+        for (const line of top.lines) if (line[0] > top.rows[language - 1][5]) line[0] -= step
+        top.height -= step
       }
       if (old && reading.zoomReset) reading.zoomReset = [0, 'button', reading.zoomReset[2]]
     },
@@ -80,6 +84,23 @@ export const readingParts = Object.freeze({
       }
       const states = [...(reading.switches ?? []).map(press => press[2]), reading.remembered?.['preferences-button']]
       for (const rows of states) rows?.splice(debug, 1)
+    },
+  },
+  // 键盘快捷方式 (#459). Its look and how it opens and closes are the old one's. Which rows each
+  // group has and their words are each one's own (the old one lists tldraw's tools, the new one
+  // this product's; the unit test holds the rows to the editing layer's keys), so the first
+  // group's height is too. Closed, the old one gives the focus back to its board, an element of
+  // its own (role application) with a faint edge of its own; the new board takes its keys from
+  // the window, with the focus on the page: the same for the keys, so that is what it is held to,
+  // and what shows around the page is not read.
+  'shortcuts-dialog': {
+    name: '键盘快捷方式', read: readShortcutsDialog, readings: 'shortcuts-dialog-readings.json', ready: '[data-testid="main-menu.button"]', port: 43410,
+    adjust: (reading, old) => {
+      if (reading.dialog) reading.dialog.group[0][3] = ownWords
+      for (const step of reading.steps ?? []) {
+        if (old && step[2] === 'application') step[2] = 'body'
+        if (step[2] === 'body') step[5] = '（页面本身，不读焦点框）'
+      }
     },
   },
 })

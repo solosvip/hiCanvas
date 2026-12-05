@@ -5,6 +5,7 @@ import { Editor } from '@tiptap/core'
 import { canvasTextExtensions } from '../renderer/text-schema.js'
 import { linkTarget, setLink, textFormats, toggleFormat } from '../renderer/text-formatting.js'
 import { textLinkFromInput, normalizeTextLink } from '../model/index.js'
+import { canvasShortcutFor, textFormatShortcutNames } from '../engine/index.js'
 import { doc, formatCases, h, li, link, p, show, t, ul } from './renderer-preview/text-format-cases.js'
 
 // The real editor and its key and typing handlers, without a window.
@@ -99,6 +100,25 @@ test('Mod+Shift+K 交给链接面板，不改文字', () => {
   let opened = 0
   const editor = open(doc(p(t('Alpha'))), 'all', { editLink: () => opened++ })
   assert.equal(press(editor, 'Mod+Shift+K'), true); assert.equal(opened, 1); assert.equal(show(editor.getJSON()), 'p("Alpha")')
+})
+
+// #459: the shortcuts dialog writes the text formats' keys from the editing layer's table; each
+// does in the real editor what its row says.
+test('快捷键说明里文字格式的每个键，编辑文字时都管用', () => {
+  const results = {
+    bold: 'p("Alpha":B)', italic: 'p("Alpha":I)', code: 'p("Alpha":C)', highlight: 'p("Alpha":H)', strike: 'p("Alpha":S)',
+    heading: ['h1("Alpha")', 'h6("Alpha")'], orderedList: 'ol(li(p("Alpha")))', bulletList: 'ul(li(p("Alpha")))',
+  }
+  for (const name of textFormatShortcutNames) {
+    const { keys: [key], alt, shift } = canvasShortcutFor({ text: name }), held = ['Mod', ...alt ? ['Alt'] : [], ...shift ? ['Shift'] : []]
+    for (const [n, letter] of (key === '1-6' ? ['1', '6'] : [key]).entries()) {
+      let opened = 0
+      const editor = open(doc(p(t('Alpha'))), 'all', { editLink: () => opened++ })
+      assert.equal(press(editor, [...held, shift ? letter.toUpperCase() : letter].join('+')), true, name)
+      if (name === 'link') assert.equal(opened, 1, name)
+      else assert.equal(show(editor.getJSON()), [results[name]].flat()[n], name)
+    }
+  }
 })
 
 test('链接面板的地址：补全主机和邮箱，清空即删除，不能作链接的不接受', () => {

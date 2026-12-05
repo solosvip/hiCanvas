@@ -26,6 +26,8 @@ export const canvasShortcutBindings = Object.freeze([
   // 显示网格 and 专注模式 (#458, preferences.js).
   binding('grid-toggle', ["'"], { mod: true, alt: false, shift: false, repeat: false }),
   binding('focus-toggle', ['.'], { mod: true, alt: false, shift: false, repeat: false }),
+  // ⌥/ types ÷ on a Mac, so the key is known by where it is (#459).
+  binding('shortcuts-dialog', ['/'], { mod: true, alt: true, shift: false, repeat: false, codes: ['Slash'] }),
   binding('embed-open', ['i'], { mod: true, alt: false, shift: false, repeat: false }),
   binding('media-choose', ['u'], { mod: true, alt: false, shift: false, repeat: false }),
   binding('style-white', ['t'], { ...plain, alt: true, codes: ['KeyT'], group: 'style', patch: Object.freeze({ color: 'white' }) }),
@@ -82,21 +84,33 @@ const cameraShortcut = action => {
   return key && { keys: [key], mod: Boolean(value.written?.mod ?? value.mod), shift: Boolean(value.shift) }
 }
 
+// The keys of the text formats while words are edited (#459): TipTap's own (StarterKit, Highlight)
+// and the link panel's (renderer/text-schema.js). The text editor handles them, not this table; it
+// tells the interface what to write, and the text format test holds it to what the editor does.
+const textKeys = new Map([
+  ['bold', 'b'], ['italic', 'i'], ['code', 'e'], ['highlight', 'h', 'shift'], ['strike', 's', 'shift'], ['link', 'k', 'shift'],
+  ['heading', '1-6', 'alt'], ['orderedList', '7', 'shift'], ['bulletList', '8', 'shift'],
+].map(([name, key, held]) => [name, { keys: [key], mod: true, alt: held === 'alt', shift: held === 'shift' }]))
+export const textFormatShortcutNames = Object.freeze([...textKeys.keys()])
+
 // The key the interface writes beside a name (#438): the binding that does what `target` does, a
 // toolbar button (toolbar-buttons.js; a shape of the geometry tool only where it has its own key),
-// a move of the view ({ navigate: action }, #442), undo or redo ({ history: 'undo' | 'redo' }, #439)
-// or a binding's id, as { keys: [key], mod, alt, shift }; null where nothing does. Read from the
+// a move of the view ({ navigate: action }, #442), undo or redo ({ history: 'undo' | 'redo' }, #439),
+// a text format ({ text: name }, #459) or a binding's id, as { keys: [key], mod, alt, shift }, or
+// with `every` all the keys that do it (the four arrows); null where nothing does. Read from the
 // same tables as the keys themselves, so a name never tells of a key that does something else.
-export function canvasShortcutFor(target) {
+export function canvasShortcutFor(target, { every = false } = {}) {
   const value = typeof target === 'string' ? byId.get(target)
     : target?.navigate ? cameraShortcut(target.navigate)
     // Undo and redo share a key, redo with Shift (#439).
     : target?.history ? { ...byId.get('history'), shift: target.history === 'redo' }
     : target?.media === true ? byId.get('media-choose')
+    : target?.text ? textKeys.get(target.text)
     : canvasShortcutBindings.find(entry => entry.tool === target?.toolId && !entry.aliasOf
       && (entry.geo ?? null) === (target.toolId === 'geo' ? target.geo : null))
   if (!value) return null
-  return Object.freeze({ keys: Object.freeze([value.keys[0]]), mod: Boolean(value.mod), alt: Boolean(value.alt), shift: Boolean(value.shift) })
+  const keys = Object.freeze(every ? [...value.keys] : [value.keys[0]])
+  return Object.freeze({ keys, mod: Boolean(value.mod), alt: Boolean(value.alt), shift: Boolean(value.shift) })
 }
 export function matchesCanvasShortcut(id, input, context) {
   const value = byId.get(id)

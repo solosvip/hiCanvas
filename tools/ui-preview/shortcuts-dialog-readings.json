@@ -1,0 +1,764 @@
+{
+ "taken": "2026-12-05",
+ "from": "旧版界面的发布构建（vite build 后由本机预览服务打开），离屏 Electron 1440×900，系统浅色、深色由 ⌘/ 切换，合成画板上三个形状（两个矩形一个椭圆）；步骤与读法都在 shortcuts-dialog-scenario.mjs，两边同一套（#459）",
+ "readings": {
+  "light": {
+   "dialog": {
+    "box": [
+     345.98,
+     90,
+     748.02,
+     720
+    ],
+    "overlay": {
+     "background-color": "rgba(0, 0, 0, 0.2)"
+    },
+    "background-color": "rgb(252, 252, 252)",
+    "border-radius": "9px",
+    "box-shadow": "rgba(0, 0, 0, 0.28) 0px 1px 2px 0px, rgba(0, 0, 0, 0.14) 0px 2px 6px 0px, rgb(255, 255, 255) 0px 0px 0px 1px inset",
+    "header": [
+     [
+      0,
+      0,
+      748.02,
+      40
+     ],
+     {
+      "border-bottom": "1px solid rgb(232, 232, 232)"
+     }
+    ],
+    "title": [
+     [
+      12,
+      11,
+      696.02,
+      17
+     ],
+     "键盘快捷方式",
+     {
+      "color": "rgb(46, 46, 46)",
+      "font-size": "12px",
+      "font-weight": "400",
+      "line-height": "normal"
+     }
+    ],
+    "close": [
+     [
+      708.02,
+      -0.5,
+      40,
+      40
+     ],
+     {
+      "color": "rgb(46, 46, 46)",
+      "background-color": "rgba(0, 0, 0, 0)"
+     },
+     [
+      12.5,
+      12.5,
+      15,
+      15
+     ]
+    ],
+    "body": [
+     [
+      0,
+      40,
+      748.02,
+      680
+     ],
+     {
+      "padding": "12px",
+      "column-count": "3",
+      "column-gap": "64px"
+     }
+    ],
+    "columns": [
+     12,
+     274.67,
+     537.34
+    ],
+    "group": [
+     [
+      12,
+      12,
+      198.67,
+      500
+     ],
+     {
+      "padding-bottom": "20px"
+     }
+    ],
+    "heading": [
+     [
+      0,
+      0,
+      198.67,
+      32
+     ],
+     "工具",
+     {
+      "color": "rgb(110, 116, 119)",
+      "font-size": "12px",
+      "font-weight": "400",
+      "line-height": "normal"
+     }
+    ],
+    "row": [
+     0,
+     32,
+     198.67,
+     32
+    ],
+    "words": [
+     [
+      0,
+      7.5,
+      164.11,
+      17
+     ],
+     "切换工具锁定",
+     {
+      "color": "rgb(46, 46, 46)",
+      "font-size": "12px",
+      "font-weight": "400",
+      "line-height": "normal"
+     }
+    ],
+    "keys": [
+     [
+      188.11,
+      8.5,
+      10.56,
+      15
+     ],
+     [
+      [
+       [
+        0,
+        0,
+        10.56,
+        15
+       ],
+       "Q",
+       {
+        "padding": "2px 0px 2px 2px",
+        "border-radius": "2px",
+        "color": "rgb(46, 46, 46)",
+        "font-size": "11px",
+        "font-weight": "400",
+        "line-height": "11px"
+       }
+      ]
+     ]
+    ]
+   },
+   "steps": [
+    [
+     "open",
+     true,
+     "dialog.close",
+     [
+      "tools.select"
+     ],
+     [
+      0,
+      680
+     ],
+     [
+      "none",
+      "3px",
+      "rgb(46, 46, 46)",
+      "0px"
+     ]
+    ],
+    [
+     "tab",
+     true,
+     "div",
+     [
+      "tools.select"
+     ],
+     [
+      0,
+      680
+     ],
+     [
+      "none",
+      "3px",
+      "rgb(46, 46, 46)",
+      "0px"
+     ]
+    ],
+    [
+     "⇧Tab",
+     true,
+     "dialog.close",
+     [
+      "tools.select"
+     ],
+     [
+      0,
+      680
+     ],
+     [
+      "solid",
+      "2px",
+      "rgb(45, 103, 210)",
+      "-5px"
+     ]
+    ],
+    [
+     "tab again",
+     true,
+     "div",
+     [
+      "tools.select"
+     ],
+     [
+      0,
+      680
+     ],
+     [
+      "none",
+      "3px",
+      "rgb(46, 46, 46)",
+      "0px"
+     ]
+    ],
+    [
+     "wheel",
+     true,
+     "div",
+     [
+      "tools.select"
+     ],
+     [
+      200,
+      680
+     ],
+     [
+      "none",
+      "3px",
+      "rgb(46, 46, 46)",
+      "0px"
+     ]
+    ],
+    [
+     "↓",
+     true,
+     "div",
+     [
+      "tools.select"
+     ],
+     [
+      240,
+      680
+     ],
+     [
+      "none",
+      "3px",
+      "rgb(46, 46, 46)",
+      "0px"
+     ]
+    ],
+    [
+     "R",
+     true,
+     "div",
+     [
+      "tools.select"
+     ],
+     [
+      240,
+      680
+     ],
+     [
+      "none",
+      "3px",
+      "rgb(46, 46, 46)",
+      "0px"
+     ]
+    ],
+    [
+     "⌘⌥/",
+     true,
+     "div",
+     [
+      "tools.select"
+     ],
+     [
+      240,
+      680
+     ],
+     [
+      "none",
+      "3px",
+      "rgb(46, 46, 46)",
+      "0px"
+     ]
+    ],
+    [
+     "⌘.",
+     true,
+     "div",
+     [
+      "tools.select"
+     ],
+     [
+      240,
+      680
+     ],
+     [
+      "none",
+      "3px",
+      "rgb(46, 46, 46)",
+      "0px"
+     ]
+    ],
+    [
+     "Esc",
+     false,
+     "application",
+     [
+      "tools.select"
+     ],
+     null,
+     [
+      "solid",
+      "1px",
+      "rgb(237, 240, 242)",
+      "0px"
+     ]
+    ],
+    [
+     "click outside",
+     false,
+     "body",
+     [
+      "tools.select"
+     ],
+     null,
+     [
+      "none",
+      "3px",
+      "rgb(31, 36, 48)",
+      "0px"
+     ]
+    ],
+    [
+     "menu row",
+     true,
+     "dialog.close",
+     [
+      "tools.select"
+     ],
+     [
+      0,
+      680
+     ],
+     [
+      "none",
+      "3px",
+      "rgb(46, 46, 46)",
+      "0px"
+     ]
+    ],
+    [
+     "Esc after the menu",
+     false,
+     "application",
+     [
+      "tools.select"
+     ],
+     null,
+     [
+      "solid",
+      "1px",
+      "rgb(237, 240, 242)",
+      "0px"
+     ]
+    ]
+   ]
+  },
+  "dark": {
+   "dialog": {
+    "box": [
+     345.98,
+     90,
+     748.02,
+     720
+    ],
+    "overlay": {
+     "background-color": "rgba(0, 0, 0, 0.5)"
+    },
+    "background-color": "rgb(32, 32, 37)",
+    "border-radius": "9px",
+    "box-shadow": "rgba(0, 0, 0, 0.5) 0px 1px 3px 0px, rgba(0, 0, 0, 0.5) 0px 2px 12px 0px, rgb(53, 52, 66) 0px 0px 0px 1px inset",
+    "header": [
+     [
+      0,
+      0,
+      748.02,
+      40
+     ],
+     {
+      "border-bottom": "1px solid rgb(51, 51, 61)"
+     }
+    ],
+    "title": [
+     [
+      12,
+      11,
+      696.02,
+      17
+     ],
+     "键盘快捷方式",
+     {
+      "color": "rgb(217, 217, 217)",
+      "font-size": "12px",
+      "font-weight": "400",
+      "line-height": "normal"
+     }
+    ],
+    "close": [
+     [
+      708.02,
+      -0.5,
+      40,
+      40
+     ],
+     {
+      "color": "rgb(217, 217, 217)",
+      "background-color": "rgba(0, 0, 0, 0)"
+     },
+     [
+      12.5,
+      12.5,
+      15,
+      15
+     ]
+    ],
+    "body": [
+     [
+      0,
+      40,
+      748.02,
+      680
+     ],
+     {
+      "padding": "12px",
+      "column-count": "3",
+      "column-gap": "64px"
+     }
+    ],
+    "columns": [
+     12,
+     274.67,
+     537.34
+    ],
+    "group": [
+     [
+      12,
+      12,
+      198.67,
+      500
+     ],
+     {
+      "padding-bottom": "20px"
+     }
+    ],
+    "heading": [
+     [
+      0,
+      0,
+      198.67,
+      32
+     ],
+     "工具",
+     {
+      "color": "rgb(189, 192, 194)",
+      "font-size": "12px",
+      "font-weight": "400",
+      "line-height": "normal"
+     }
+    ],
+    "row": [
+     0,
+     32,
+     198.67,
+     32
+    ],
+    "words": [
+     [
+      0,
+      7.5,
+      164.11,
+      17
+     ],
+     "切换工具锁定",
+     {
+      "color": "rgb(217, 217, 217)",
+      "font-size": "12px",
+      "font-weight": "400",
+      "line-height": "normal"
+     }
+    ],
+    "keys": [
+     [
+      188.11,
+      8.5,
+      10.56,
+      15
+     ],
+     [
+      [
+       [
+        0,
+        0,
+        10.56,
+        15
+       ],
+       "Q",
+       {
+        "padding": "2px 0px 2px 2px",
+        "border-radius": "2px",
+        "color": "rgb(217, 217, 217)",
+        "font-size": "11px",
+        "font-weight": "400",
+        "line-height": "11px"
+       }
+      ]
+     ]
+    ]
+   },
+   "steps": [
+    [
+     "open",
+     true,
+     "dialog.close",
+     [
+      "tools.select"
+     ],
+     [
+      0,
+      680
+     ],
+     [
+      "none",
+      "3px",
+      "rgb(217, 217, 217)",
+      "0px"
+     ]
+    ],
+    [
+     "tab",
+     true,
+     "div",
+     [
+      "tools.select"
+     ],
+     [
+      0,
+      680
+     ],
+     [
+      "none",
+      "3px",
+      "rgb(217, 217, 217)",
+      "0px"
+     ]
+    ],
+    [
+     "⇧Tab",
+     true,
+     "dialog.close",
+     [
+      "tools.select"
+     ],
+     [
+      0,
+      680
+     ],
+     [
+      "solid",
+      "2px",
+      "rgb(165, 195, 243)",
+      "-5px"
+     ]
+    ],
+    [
+     "tab again",
+     true,
+     "div",
+     [
+      "tools.select"
+     ],
+     [
+      0,
+      680
+     ],
+     [
+      "none",
+      "3px",
+      "rgb(217, 217, 217)",
+      "0px"
+     ]
+    ],
+    [
+     "wheel",
+     true,
+     "div",
+     [
+      "tools.select"
+     ],
+     [
+      200,
+      680
+     ],
+     [
+      "none",
+      "3px",
+      "rgb(217, 217, 217)",
+      "0px"
+     ]
+    ],
+    [
+     "↓",
+     true,
+     "div",
+     [
+      "tools.select"
+     ],
+     [
+      240,
+      680
+     ],
+     [
+      "none",
+      "3px",
+      "rgb(217, 217, 217)",
+      "0px"
+     ]
+    ],
+    [
+     "R",
+     true,
+     "div",
+     [
+      "tools.select"
+     ],
+     [
+      240,
+      680
+     ],
+     [
+      "none",
+      "3px",
+      "rgb(217, 217, 217)",
+      "0px"
+     ]
+    ],
+    [
+     "⌘⌥/",
+     true,
+     "div",
+     [
+      "tools.select"
+     ],
+     [
+      240,
+      680
+     ],
+     [
+      "none",
+      "3px",
+      "rgb(217, 217, 217)",
+      "0px"
+     ]
+    ],
+    [
+     "⌘.",
+     true,
+     "div",
+     [
+      "tools.select"
+     ],
+     [
+      240,
+      680
+     ],
+     [
+      "none",
+      "3px",
+      "rgb(217, 217, 217)",
+      "0px"
+     ]
+    ],
+    [
+     "Esc",
+     false,
+     "application",
+     [
+      "tools.select"
+     ],
+     null,
+     [
+      "solid",
+      "1px",
+      "rgb(26, 26, 28)",
+      "0px"
+     ]
+    ],
+    [
+     "click outside",
+     false,
+     "body",
+     [
+      "tools.select"
+     ],
+     null,
+     [
+      "none",
+      "3px",
+      "rgb(31, 36, 48)",
+      "0px"
+     ]
+    ],
+    [
+     "menu row",
+     true,
+     "dialog.close",
+     [
+      "tools.select"
+     ],
+     [
+      0,
+      680
+     ],
+     [
+      "none",
+      "3px",
+      "rgb(217, 217, 217)",
+      "0px"
+     ]
+    ],
+    [
+     "Esc after the menu",
+     false,
+     "application",
+     [
+      "tools.select"
+     ],
+     null,
+     [
+      "solid",
+      "1px",
+      "rgb(26, 26, 28)",
+      "0px"
+     ]
+    ]
+   ]
+  }
+ }
+}
