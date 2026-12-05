@@ -14,54 +14,8 @@ import { measure } from './scenario.mjs'
 
 // Runs in the page, given the parts' helpers (scenario.mjs): what the steps read.
 const navigation = parts => {
-  const { box, style, tile, ring, icon, tooltip } = parts
+  const { box, style, tooltip, find, look, painted, drawn } = parts
   const round = v => Math.round(v * 10000) / 10000
-  const find = id => [...document.querySelectorAll(`[data-testid="${id}"]`)].find(e => e.getBoundingClientRect().width) ?? null
-  // An icon as its drawing, inline or painted through a mask (toolbar-scenario.mjs reads alike).
-  const shape = e => {
-    const i = e && e.querySelector('svg, .tlui-icon')
-    if (!i) return null
-    let svg = i
-    if (i.tagName.toLowerCase() !== 'svg') {
-      const address = getComputedStyle(i).maskImage.match(/url\("(.*)"\)/)?.[1]
-      if (!address) return null
-      svg = new DOMParser().parseFromString(decodeURIComponent(address.replace(/^data:image\/svg\+xml,/, '')), 'image/svg+xml').documentElement
-    }
-    return [...svg.children].map(c => [c.tagName.toLowerCase(), ...[...c.attributes].filter(a => !['class', 'key'].includes(a.name))
-      .map(a => `${a.name}=${a.value}`).sort()].join(' '))
-  }
-  // How words are drawn: grey or coloured edges, and laid out for legibility or speed.
-  const drawn = ['-webkit-font-smoothing', 'text-rendering']
-  // The words on a button, placed from its corner.
-  const words = e => {
-    const t = [...e.querySelectorAll('span')].find(s => !s.children.length && s.textContent.trim() && s.getBoundingClientRect().width)
-    const at = (b, from) => [round(b[0] - from[0]), round(b[1] - from[1]), b[2], b[3]]
-    return t && { text: t.textContent.trim(), at: at(box(t), box(e)), ...style(t, ['font-size', 'font-weight', 'line-height', 'color', ...drawn]) }
-  }
-  const look = id => {
-    const e = find(id)
-    if (!e) return null
-    const b = box(e), i = icon(e)
-    return { box: b, tile: tile(e), ring: ring(e), ...style(e, ['color', 'background-color', 'border-radius', 'cursor']),
-      label: e.getAttribute('aria-label'), pressed: e.getAttribute('aria-pressed'), tab: e.tabIndex,
-      icon: i && { at: [round(i.box[0] - b[0]), round(i.box[1] - b[1]), i.box[2], i.box[3]], color: i.color }, shape: shape(e), words: words(e) }
-  }
-  // Where the panel is painted: its own background, or a layer under it, as the old one paints it,
-  // with the rim each side is drawn with (the old one's is the board's colour, top and right).
-  const rim = s => ['Top', 'Right', 'Bottom', 'Left']
-    .map(side => parseFloat(s[`border${side}Width`]) ? `${s[`border${side}Width`]} ${s[`border${side}Color`]}` : '0')
-  const painted = e => {
-    const own = getComputedStyle(e), b = box(e)
-    if (own.backgroundColor !== 'rgba(0, 0, 0, 0)') return { box: b, color: own.backgroundColor, radius: own.borderRadius, rim: rim(own) }
-    for (const pseudo of ['::before', '::after']) {
-      const s = getComputedStyle(e, pseudo)
-      if (s.content === 'none' || s.content === 'normal' || s.opacity === '0' || s.backgroundColor === 'rgba(0, 0, 0, 0)') continue
-      const [top, right, bottom, left] = ['top', 'right', 'bottom', 'left'].map(side => parseFloat(s[side]) || 0)
-      return { box: [b[0] + left, b[1] + top, b[2] - left - right, b[3] - top - bottom].map(round), color: s.backgroundColor, radius: s.borderRadius,
-        rim: rim(s) }
-    }
-    return null
-  }
   const panel = () => {
     let e = find('minimap.zoom-menu-button')?.closest('[role="toolbar"]')
     while (e && e.parentElement && !painted(e)) e = e.parentElement

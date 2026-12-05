@@ -4,6 +4,7 @@ import {
   SquareX, Star, StickyNote, Triangle, Type,
 } from 'lucide-react'
 import { Laser, Oval, Rhombus } from '../renderer/icons.js'
+import { straight } from './kit/index.js'
 import { uiText } from './text.js'
 
 // The bottom toolbar's buttons in the old one's order (read off it on 2026-12-04, #438), the
@@ -11,20 +12,21 @@ import { uiText } from './text.js'
 // it hands the editor (`interaction.pressToolbarButton`): a tool, with its shape for the geometry
 // tool, or the choice of pictures and videos. Ids are the old toolbar's: a tool's, a shape's or
 // 'asset' for media, none the same. 标注 is only clicked, as the old one is, never dragged out.
+// The product's own tools, 标注 and the AI ones, have their icons drawn straight, as the old one's.
 const tool = (toolId, icon) => ({ id: toolId, icon, button: { toolId } })
 const shape = (geo, icon) => ({ id: geo, icon, button: { toolId: 'geo', geo } })
 const separator = id => ({ id, separator: true })
 const named = item => item.separator ? item : { ...item, label: uiText.tools[item.id], button: Object.freeze(item.button) }
 
 export const toolbarItems = Object.freeze([
-  { ...tool('annotation', MessageSquareText), labelled: true, clickOnly: true },
+  { ...tool('annotation', straight(MessageSquareText)), labelled: true, clickOnly: true },
   separator('separator-ai'),
   tool('select', MousePointer2),
   tool('hand', Hand),
-  tool('ai-image', ImagePlus),
-  tool('ai-draft', AppWindow),
-  tool('ai-film', Clapperboard),
-  tool('ai-slides', Presentation),
+  tool('ai-image', straight(ImagePlus)),
+  tool('ai-draft', straight(AppWindow)),
+  tool('ai-film', straight(Clapperboard)),
+  tool('ai-slides', straight(Presentation)),
   separator('separator-draw'),
   { id: 'asset', icon: ImageUp, button: { media: true } },
   tool('draw', Pencil),

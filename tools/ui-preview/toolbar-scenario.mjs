@@ -20,7 +20,7 @@ const toolbar = parts => {
   const shown = list => [...list].filter(e => e.getBoundingClientRect().width)
   // An icon as its drawing: each element's tag and geometry, whether inline or painted through a mask.
   const shape = e => {
-    const i = e && e.querySelector('svg, .tlui-icon')
+    const i = e && e.querySelector('svg, .tlui-icon, .ui-icon')
     if (!i) return null
     let svg = i
     if (i.tagName.toLowerCase() !== 'svg') {

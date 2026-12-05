@@ -1,4 +1,4 @@
-import { createElement as h } from 'react'
+import { createElement as h, useState } from 'react'
 import { Tooltip as T } from 'radix-ui'
 import { usePortalContainer } from './portal.js'
 import { tooltipArrowHeight, tooltipArrowWidth, tooltipDelay, tooltipEdge, tooltipOffset } from './tokens.js'
@@ -12,14 +12,21 @@ export function TooltipProvider({ children }) {
 
 export function Tooltip({ content, side = 'top', children }) {
   const container = usePortalContainer()
+  const [quiet, setQuiet] = useState(false)
   if (!content) return children
-  return h(T.Root, null,
-    // Focus the keyboard did not bring (a panel focusing its first part after a click) shows no hint.
-    h(T.Trigger, { asChild: true, onFocus: event => { if (!event.currentTarget.matches?.(':focus-visible')) event.preventDefault() } }, children),
+  const heard = () => { if (quiet) setQuiet(false) }
+  return h(T.Root, { onOpenChange: open => { if (!open) setQuiet(false) } },
+    // Focus the keyboard did not bring (a panel focusing its first part after a click) opens the
+    // hint unseen, as the old interface's does: nothing shows, but the next hint the pointer finds
+    // shows at once (#439). The pointer on this one shows it.
+    h(T.Trigger, { asChild: true, onFocus: event => { if (!event.currentTarget.matches?.(':focus-visible')) setQuiet(true) },
+      onPointerEnter: heard, onPointerMove: heard }, children),
     h(T.Portal, { container },
       // The bubble stands ui-tooltip-offset off the button, and ui-tooltip-edge in from the window's
       // edge (the old one's beside the zoom at the bottom left, #442); Radix counts the point's height in.
-      h(T.Content, { className: 'ui-tooltip', side, sideOffset: tooltipOffset - tooltipArrowHeight, collisionPadding: tooltipEdge },
+      h(T.Content, {
+        className: 'ui-tooltip', side, sideOffset: tooltipOffset - tooltipArrowHeight, collisionPadding: tooltipEdge, 'data-quiet': quiet || undefined,
+      },
         content,
         h(T.Arrow, { className: 'ui-tooltip-arrow', width: tooltipArrowWidth, height: tooltipArrowHeight }))))
 }

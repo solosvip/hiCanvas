@@ -1,16 +1,42 @@
 import { createElement as h } from 'react'
-import { iconFrame } from '../../renderer/icons.js'
+import { iconFrame, iconMarkup, svgAddress } from '../../renderer/icons.js'
+
+// An icon's parts, [tag, attributes]: one of hiCanvas's own is the list itself; a lucide-react
+// icon hands the same list, lucide's data (tools/ui-kit.test.mjs checks), to the element it makes.
+const partsOf = icon => {
+  if (Array.isArray(icon)) return icon
+  const parts = icon?.render?.({}, null)?.props?.iconNode
+  if (!Array.isArray(parts)) throw new Error('图标要用 Lucide 的，或 renderer/icons.js 里按它的规范补画的。')
+  return parts.map(([tag, { key, ...values }]) => [tag, values])
+}
+const masks = new WeakMap()
+const maskOf = icon => {
+  if (!masks.has(icon)) masks.set(icon, `url("${svgAddress(iconMarkup(partsOf(icon)))}")`)
+  return masks.get(icon)
+}
 
 // React's names for the SVG attributes written with hyphens in an icon's list.
 const camelCased = values => Object.fromEntries(Object.entries(values).map(([key, value]) => [key.replace(/-([a-z])/g, (_, c) => c.toUpperCase()), value]))
 const frame = camelCased(iconFrame)
 
+// An icon drawn straight as SVG rather than as a mask: the old interface draws the product's own
+// tools (标注 and the AI ones on the toolbar) so, and their edges are smoothed differently.
+export const straight = icon => Object.freeze({ straight: icon })
+
 // An icon (DESIGN.md「图标」) at the interface's two sizes: 18 on buttons, 15 in menus. It is a
-// Lucide icon, or one of hiCanvas's own drawn to Lucide's rules (renderer/icons.js), a list of
-// [tag, attributes] in the same frame.
+// Lucide icon, or one of hiCanvas's own drawn to Lucide's rules (renderer/icons.js). It is drawn
+// as the old interface draws its icons, the text's colour cut out by the icon as a mask, so that
+// its edges are smoothed the same way: drawn straight as SVG, small rounds came out up to 22
+// colour levels off the old ones (#439). One given through straight() is drawn straight.
 export function Icon({ icon, small = false }) {
   const className = small ? 'ui-icon ui-icon-small' : 'ui-icon'
-  if (!Array.isArray(icon)) return h(icon, { className, 'aria-hidden': true, focusable: false })
-  return h('svg', { ...frame, xmlns: 'http://www.w3.org/2000/svg', width: 24, height: 24, className, 'aria-hidden': true, focusable: false },
+  if (icon?.straight) return straightIcon(icon.straight, className)
+  return h('span', { className, 'aria-hidden': true, style: { '--ui-icon-mask': maskOf(icon) } })
+}
+
+function straightIcon(icon, className) {
+  const props = { className: `${className} ui-icon-straight`, 'aria-hidden': true, focusable: false }
+  if (!Array.isArray(icon)) return h(icon, props)
+  return h('svg', { ...frame, xmlns: 'http://www.w3.org/2000/svg', width: 24, height: 24, ...props },
     icon.map(([tag, values], i) => h(tag, { key: i, ...camelCased(values) })))
 }

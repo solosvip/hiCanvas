@@ -139,12 +139,15 @@
   pointer-events: auto;
 }
 
-.ui-navigation-row {
+/* A row of buttons overlapping as the old one's do: the navigation's, the quick buttons'. */
+.ui-navigation-row,
+.ui-quick-actions {
   display: flex;
   padding: var(--spacing-none) calc(var(--spacing-ui-button-overlap) / 2);
 }
 
-.ui-navigation-row > .ui-button {
+.ui-navigation-row > .ui-button,
+.ui-quick-actions > .ui-button {
   margin: var(--spacing-none) calc(var(--spacing-ui-button-overlap) / -2);
 }
 
@@ -175,6 +178,28 @@
   font-weight: var(--font-weight-ui-button-label);
   line-height: var(--leading-ui-button-label);
   white-space: nowrap;
+}
+
+/* The menus' zone at the top left (#439): the navigation's grey, its bottom right corner rounded,
+   its bottom and right edges a rim of the board's own colour, as the old one's. */
+.ui-menu-zone {
+  border-right: var(--spacing-ui-zone-rim) solid var(--color-canvas-background);
+  border-bottom: var(--spacing-ui-zone-rim) solid var(--color-canvas-background);
+  border-bottom-right-radius: var(--radius-ui-zone);
+  background: var(--color-ui-zone);
+  pointer-events: auto;
+}
+
+/* The 操作 panel: four buttons to a row, overlapping as the row's do. */
+.ui-actions-grid {
+  display: grid;
+  grid-template-columns: repeat(4, calc(var(--spacing-ui-button) - var(--spacing-ui-button-overlap)));
+  grid-auto-rows: calc(var(--spacing-ui-button) - var(--spacing-ui-button-overlap));
+  padding: calc(var(--spacing-ui-button-overlap) / 2);
+}
+
+.ui-actions-grid > .ui-button {
+  margin: calc(var(--spacing-ui-button-overlap) / -2);
 }
 
 /* The column at the top left, and in it the helper buttons, ui-helper-gap below what is above
