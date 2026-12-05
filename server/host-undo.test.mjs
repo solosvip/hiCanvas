@@ -198,3 +198,20 @@ test('旧界面整份快照不生成撤销历史，修改过的记录仍受冲�
   assert.deepEqual([changed.status, changed.body.code], [409, 'conflict'])
   assert.deepEqual((await f.read()).snapshot, snapshot)
 })
+
+// #439: the undo and redo buttons grey as the old ones do, so the service tells an editor that
+// names itself what it has left; only in the answer to it, and only its own.
+test('答复点名的编辑器时带上它还能不能撤销、重做；不点名的读取不带，别人的历史不算', async t => {
+  const f = await open(t), named = actor => ({ 'x-hicanvas-actor': actor })
+  const left = async actor => (await f.api('/api/canvas' + f.query, 'GET', undefined, named(actor))).body.history
+  assert.deepEqual(await left('ui:one'), { undo: false, redo: false })
+  assert.equal(Object.hasOwn(await f.read(), 'history'), false, '不点名的读取不带')
+  const saved = await f.edit('ui:one', [shape('one')])
+  assert.deepEqual(saved.body.history, { undo: true, redo: false })
+  assert.deepEqual(await left('ui:one'), { undo: true, redo: false })
+  assert.deepEqual(await left('ui:two'), { undo: false, redo: false }, '别人的历史不算')
+  const undone = await f.move('undo', 'ui:one')
+  assert.deepEqual(undone.body.history, { undo: false, redo: true })
+  const redone = await f.move('redo', 'ui:one')
+  assert.deepEqual(redone.body.history, { undo: true, redo: false })
+})

@@ -52,7 +52,8 @@ export function createCanvasChannel({
     } finally { clearTimeout(timer) }
   }
   return {
-    read: () => request('/api/canvas'),
+    // Named, the service also says whether this editor has anything left to undo and redo (#439).
+    read: ({ actor } = {}) => request('/api/canvas', { actor }),
     commit: ({ expectedRevision, commands, actor, recordBasis }) => commands.some(command => command.type === 'paste_content')
       ? request('/api/canvas/clipboard/paste', { method: 'POST', body: { expectedRevision, commands, recordBasis }, actor })
       : request('/api/canvas/operations', { method: 'POST', body: { expectedRevision, operations: commands, recordBasis }, actor }),

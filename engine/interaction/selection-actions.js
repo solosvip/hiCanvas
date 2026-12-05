@@ -57,6 +57,12 @@ export function createSelectionActions({ session, targets, selection, duplicates
       change({ selectedIds: previous }); report(error); throw error
     }
   }
+  function availability(id, blocked, value) {
+    const plan = blocked ? { available: false, reason: blocked } : planCanvasAction(id, value)
+    const outputReason = plan.output && (output?.availability(plan.output) ?? (output ? null : 'output-unavailable'))
+    const why = plan.reason || (plan.clipboard && clipboard.availability(plan.clipboard)) || outputReason || null
+    return { available: plan.available && !why, reason: why }
+  }
   function planAction(id, options) {
     const plan = planCanvasAction(id, context(), options)
     // Session grid policy changes the interaction's step, never the command
@@ -99,11 +105,15 @@ export function createSelectionActions({ session, targets, selection, duplicates
     run, cancel,
     describe() {
       const blocked = reason(), value = context()
-      return canvasActions.map(({ id, label }) => {
-        const plan = blocked ? { available: false, reason: blocked } : planCanvasAction(id, value)
-        const reason = plan.reason || (plan.clipboard && clipboard.availability(plan.clipboard)) || (plan.output && (output?.availability(plan.output) ?? (output ? null : 'output-unavailable'))) || null
-        return { id, label, available: plan.available && !reason, reason }
-      })
+      return canvasActions.map(({ id, label }) => ({ id, label, ...availability(id, blocked, value) }))
+    },
+    // Whether an action fits what is chosen, for a button to grey by (#439): as describe() says, but
+    // not greyed for a moment while a save or a drag is under way, which would take the focus off
+    // the button just pressed; pressed then, it does nothing.
+    available(id) {
+      if (!canvasActions.some(action => action.id === id)) throw new CanvasEditError(`未知操作：${id}。`)
+      const blocked = reason()
+      return availability(id, ['submitting', 'pointer-gesture'].includes(blocked) ? null : blocked, context()).available
     },
     handle(input) {
       clipboard.observe(input)

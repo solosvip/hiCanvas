@@ -12,8 +12,9 @@ import { MAX_REPLAYS, emptyChanges, changedIds, changesToCommands, netChanges, a
 export { MAX_REPLAYS } from './changes.js'
 
 /**
- * transport: read() → {snapshot, revision}; commit({expectedRevision,commands,actor,recordBasis?})
- * → {revision, changes, results, snapshot?}; subscribe(onChange) → unsubscribe。
+ * transport: read({actor}) → {snapshot, revision, history?}; commit({expectedRevision,commands,actor,recordBasis?})
+ * → {revision, changes, results, snapshot?, history?}; subscribe(onChange) → unsubscribe。
+ * history 是这位操作者还有没有可撤销、可重做的 {undo, redo}（#439），宿主给了就记进 state.history。
  * 可选 undo / redo({expectedRevision,actor}) 与 commit 返回相同格式；调用时才检查支持。
  * 会话应使用随机生成的标识。撤销历史由宿主保管，不在窗口中另存。
  * 广播只需通知有变化，运行时再读服务端；冲突抛 code='conflict'；撤销重做到头抛 code='history-empty'，
@@ -29,7 +30,13 @@ export { MAX_REPLAYS } from './changes.js'
 export async function createEditorSession({ transport, actor }) {
   if (typeof actor !== 'string' || !actor.trim() || !transport || ['read', 'commit', 'subscribe'].some(key => typeof transport[key] !== 'function')) throw new CanvasEditError('运行时需要非空操作者和读取、提交、订阅接口。')
   const store = createCanvasStore()
-  const state = atom('hiCanvas editor session', Object.freeze({ revision: null, isGestureActive: false, isSubmitting: false, lastError: null, pending: null }))
+  const state = atom('hiCanvas editor session', Object.freeze({
+    revision: null, isGestureActive: false, isSubmitting: false, lastError: null, pending: null, history: Object.freeze({ undo: false, redo: false }),
+  }))
+  const read = () => transport.read({ actor })
+  // Whether this editor has anything left to undo and to redo, as the host last said (#439).
+  const historyOf = value => value && typeof value.undo === 'boolean' && typeof value.redo === 'boolean'
+    ? { history: Object.freeze({ undo: value.undo, redo: value.redo }) } : {}
   let confirmed
   let pageId
   let gesture = null
@@ -111,11 +118,11 @@ export async function createEditorSession({ transport, actor }) {
     confirmed = { snapshot: checked, revision: value.revision }
     pageId = Object.values(checked.store).find(record => record.typeName === 'page').id
     if (!stuck()) restore(display)
-    status({ revision: value.revision, isGestureActive: gesture !== null, ...(reported && { lastError: reported }) })
+    status({ revision: value.revision, isGestureActive: gesture !== null, ...historyOf(value.history), ...(reported && { lastError: reported }) })
     return conflict
   }
   async function refreshNow() {
-    const value = await transport.read()
+    const value = await read()
     open()
     return receive(value)
   }
@@ -153,7 +160,7 @@ export async function createEditorSession({ transport, actor }) {
     savedFrom = null
     try {
       if (stuck()) {
-        const latest = await transport.read()
+        const latest = await read()
         open()
         const conflict = receive(latest, { retryStuck: true })
         if (conflict) throw conflict
@@ -176,7 +183,7 @@ export async function createEditorSession({ transport, actor }) {
           gesture = null
           pending = null
           savedFrom = sentOn
-          receive({ snapshot, revision: reply.revision })
+          receive({ snapshot, revision: reply.revision, history: reply.history })
           status({ lastError: null })
           return structuredClone(reply)
         } catch (error) {
@@ -211,7 +218,7 @@ export async function createEditorSession({ transport, actor }) {
     const unsaved = unsavedWork(), stuckReason = stuck() && pending.reason, unanswered = error.code === 'unreachable'
     gesture = null
     let latest = null
-    try { latest = await transport.read() } catch { /* 读不到：留着没保存的改动，或退回最后确认的版本。 */ }
+    try { latest = await read() } catch { /* 读不到：留着没保存的改动，或退回最后确认的版本。 */ }
     if (closed) return 'dropped'
     let outcome = 'dropped'
     if (latest && !stuckReason && alreadySaved(latest.snapshot?.store || {}, unsaved)) outcome = 'saved'
@@ -297,7 +304,7 @@ export async function createEditorSession({ transport, actor }) {
         if (basis !== undefined && !reply.snapshot) throw new CanvasEditError('记录确认缺少实际保存快照；已刷新，请核对结果。', 'invalid-record-basis')
         open()
         const snapshot = reply.snapshot || executeCanvasTransaction(confirmed.snapshot, changesToCommands(reply.changes)).snapshot
-        receive({ snapshot, revision: reply.revision })
+        receive({ snapshot, revision: reply.revision, history: reply.history })
         status({ lastError: null })
         return structuredClone(reply)
       } catch (error) {
@@ -326,11 +333,12 @@ export async function createEditorSession({ transport, actor }) {
         const reply = await transport[direction]({ expectedRevision: confirmed.revision, actor })
         open()
         const snapshot = reply.snapshot || executeCanvasTransaction(confirmed.snapshot, changesToCommands(reply.changes)).snapshot
-        receive({ snapshot, revision: reply.revision })
+        receive({ snapshot, revision: reply.revision, history: reply.history })
         status({ lastError: null })
         return structuredClone(reply)
       } catch (error) {
         // Nothing left to undo or redo changed nothing, and is no error to show (#415).
+        if (!closed && error.code === 'history-empty') status({ history: Object.freeze({ ...state.get().history, [direction]: false }) })
         if (!closed && error.code !== 'history-empty') {
           // 回复可能丢在保存之后，版本冲突也须先刷新；均不自动重试，避免多撤一次。
           try { await refreshNow() } catch { /* 保留最后确认内容，报告原错误。 */ }

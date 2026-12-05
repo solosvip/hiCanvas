@@ -247,24 +247,26 @@ export function createCanvasInteraction({
   })
   change()
   function assertActive() { if (disposed) throw new Error('交互模块已关闭。') }
+  // Undo or redo, by ⌘Z and ⇧⌘Z or by a button (#439): the selection follows what came back.
+  function stepHistory(direction) {
+    const selected = [...read().selectedIds]
+    return session[direction]().then(result => {
+      const ids = duplicates.followHistory(result.changes, selected)
+      change({ lastError: null, ...(ids && { selectedIds: ids }) })
+      return result
+    }, error => {
+      // Nothing left to undo or redo: nothing happens, as in the old app (#415).
+      if (error.code === 'history-empty') return null
+      report(error)
+      throw error
+    })
+  }
   function dispatchCore(input) {
     // Laser tails own no editing gesture and continue while other tools save.
     if (input.type === 'frame' && laserTool?.needsFrame) laserTool.frame(input.time)
     // History rejection must preserve the active editing gesture. Runtime
     // owns busy/conflict checks; never route its rejection through tool.cancel.
-    if (matchesCanvasShortcut('history', input)) {
-      const selected = [...read().selectedIds]
-      return session[input.shiftKey ? 'redo' : 'undo']().then(result => {
-        const ids = duplicates.followHistory(result.changes, selected)
-        change({ lastError: null, ...(ids && { selectedIds: ids }) })
-        return result
-      }, error => {
-        // Nothing left to undo or redo: nothing happens, as in the old app (#415).
-        if (error.code === 'history-empty') return null
-        report(error)
-        throw error
-      })
-    }
+    if (matchesCanvasShortcut('history', input)) return stepHistory(input.shiftKey ? 'redo' : 'undo')
     // A preference owns no gesture and no transaction, so it never waits for one.
     if (themes.handle(input)) return true
     if (session.state.get().isSubmitting) {
@@ -352,7 +354,14 @@ export function createCanvasInteraction({
       change()
     },
     runAction(id, options) { assertActive(); return actions.run(id, options) },
+    // Undo and redo as ⌘Z and ⇧⌘Z do them, and whether there is anything left for them, as the
+    // host last said (#439).
+    undo() { assertActive(); return stepHistory('undo') },
+    redo() { assertActive(); return stepHistory('redo') },
+    canUndo() { assertActive(); return session.state.get().history.undo },
+    canRedo() { assertActive(); return session.state.get().history.redo },
     getActions() { assertActive(); return actions.describe() },
+    canRunAction(id) { assertActive(); return actions.available(id) },
     // A visible locked shape can be an output target without becoming editable.
     getImageCopyTarget(point) {
       assertActive()

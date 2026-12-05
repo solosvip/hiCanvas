@@ -83,7 +83,9 @@ export function createShapeLinkEditing({ session, targets, initial, pageId, read
   }
   return {
     cancel,
-    get: () => Object.freeze({ canEdit: available(), items: items() }),
+    // `target` is the object whose link a menu would edit once it has closed and the focus is
+    // back where it may open the editing (#439); `canEdit` is whether it may open now.
+    get: () => Object.freeze({ canEdit: available(), target: target()?.id ?? null, items: items() }),
     applyChanges(changes) {
       for (const shape of Object.values(changes.added)) if (supportsShapeLink(shape)) ids.add(shape.id)
       for (const [before, after] of Object.values(changes.updated)) { if (supportsShapeLink(after)) ids.add(after.id); else ids.delete(before.id) }

@@ -30,6 +30,9 @@ export function createCanvasMiddleware({ root, workspace = root ? createConversa
     res.setHeader('content-security-policy',"frame-ancestors 'none'")
     res.setHeader('x-frame-options','DENY')
     const actor = req.headers['x-hicanvas-actor'] || 'http'
+    // What an editor that names itself gets back besides: whether it has anything left to undo
+    // and to redo (#439). Only in the answer to it, not in what goes to the other windows.
+    const own = (id, result) => req.headers['x-hicanvas-actor'] ? { ...result, history: workspace.historyOf(id, actor) } : result
     if (!path.startsWith('/api/') && !/^\/c\//.test(path) && !/^\/(?:page-assets|assets)\//.test(path)) return next()
     if (path.startsWith('/api/image')) return next()
     try {
@@ -73,7 +76,7 @@ export function createCanvasMiddleware({ root, workspace = root ? createConversa
         const body = { ...await jsonBody(req), parentOrigin: `http://${req.headers.host}` }
         const result = await (path.endsWith('/copy') ? clipboard.copy(id, body) : clipboard.paste(id, body, actor))
         if (path.endsWith('/paste')) events.broadcast(result)
-        return sendJson(res, 200, result)
+        return sendJson(res, 200, path.endsWith('/paste') ? own(id, result) : result)
       }
       if (path === '/api/exports/file' && req.method === 'POST') return sendJson(res, 200, await saveExport(join(workspace.root, 'conversations', id), await jsonBody(req)))
       if (path === '/api/agent/connect' && req.method === 'POST') return sendJson(res, 200, await requests.connect(id, (await jsonBody(req)).receiver))
@@ -92,14 +95,14 @@ export function createCanvasMiddleware({ root, workspace = root ? createConversa
         if (!result.dryRun) events.broadcast(result)
         return sendJson(res, 200, result)
       }
-      if (path === '/api/canvas' && req.method === 'GET') return sendJson(res, 200, await workspace.read(id))
+      if (path === '/api/canvas' && req.method === 'GET') return sendJson(res, 200, own(id, await workspace.read(id)))
       if (['/api/canvas/undo', '/api/canvas/redo'].includes(path) && req.method === 'POST') {
         const body = await jsonBody(req)
         // 本机接口不验证身份；会话应使用随机生成的标识，且必须显式提供。
         const undoActor = Object.hasOwn(body, 'actor') ? body.actor : req.headers['x-hicanvas-actor']
         const result = await workspace[path.endsWith('/undo') ? 'undo' : 'redo'](id, body.expectedRevision, undoActor)
         events.broadcast(result)
-        return sendJson(res, 200, result)
+        return sendJson(res, 200, typeof undoActor === 'string' ? { ...result, history: workspace.historyOf(id, undoActor) } : result)
       }
       if (path === '/api/canvas/history' && req.method === 'DELETE') {
         workspace.forgetHistory(id, req.headers['x-hicanvas-actor'])
@@ -111,7 +114,7 @@ export function createCanvasMiddleware({ root, workspace = root ? createConversa
           ? await workspace.replaceLegacySnapshot(id, body.expectedRevision, body.snapshot)
           : await workspace.submitCommands(id, body.expectedRevision, actor, () => body.operations, { recordBasis: body.recordBasis })
         events.broadcast(result)
-        return sendJson(res, 200, body.recordBasis === undefined ? result : { ...result, results })
+        return sendJson(res, 200, own(id, body.recordBasis === undefined ? result : { ...result, results }))
       }
       if (path === '/api/html-draft' && req.method === 'PUT') {
         const body = await jsonBody(req)

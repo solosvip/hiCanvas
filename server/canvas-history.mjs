@@ -23,5 +23,10 @@ export function createCanvasHistory() {
     forget: id => canvases.delete(id),
     // One window's undo and redo, after it gave up work the board would not take (#398).
     forgetActor: (id, actor) => canvases.get(id)?.delete(actor),
+    // Whether that editor has anything left to undo and to redo (#439), for its buttons.
+    of(id, actor) {
+      const entry = history(id, actor)?.actors.find(item => item.actor === actor)
+      return { undo: Boolean(entry?.undo.length), redo: Boolean(entry?.redo.length) }
+    },
   }
 }
