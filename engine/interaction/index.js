@@ -227,7 +227,7 @@ export function createCanvasInteraction({
   context.creationStyles = type => styles.creation(type)
   const textEditing = createTextEditing({ ...context, prepare: prepareText, inputContext: value => keyboard.context(value), setStyles: (patch, ids) => styles.set(patch, ids), stylesCommitted: patch => styles.adopt(patch) })
   context.textEditing = textEditing
-  const styles = createStyleSession({ ...context, textEditing })
+  const styles = createStyleSession({ ...context, textEditing, requestFocus: onRequestFocus })
   aiFrameSize = createAiFrameSize(context)
   noteEditing = createNoteEditing(context, textEditing)
   connectionEditing = createConnectionEditing(context); context.connections = connectionEditing

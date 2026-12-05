@@ -47,11 +47,12 @@ export const uiText = Object.freeze({
   }),
   // 键盘快捷方式 (#459): its groups and the words of its rows named nowhere else; the old dialog's
   // plain words, except where they were wrong: its 飞涨 (the zoom tool), 指针向下 (the comma key,
-  // which presses the pointer), 转换 (what turns, flips and lines up shapes), 强调 (高亮).
+  // which presses the pointer), 转换 (what turns, flips and lines up shapes), 强调 (高亮); and its
+  // 调整形状样式, which only takes the focus to the style panel (转到样式面板).
   shortcuts: Object.freeze({
     name: '键盘快捷方式', close: '关闭',
     groups: Object.freeze({ tools: '工具', preferences: '偏好', edit: '编辑', view: '视图', transform: '变换', text: '文本格式', accessibility: '辅助功能' }),
-    pointerDown: '模拟按下指针', darkMode: '切换暗黑模式', grid: '切换网格', zoomTool: '缩放工具', contextMenu: '打开右键菜单',
+    pointerDown: '模拟按下指针', darkMode: '切换暗黑模式', grid: '切换网格', zoomTool: '缩放工具', contextMenu: '打开右键菜单', stylePanel: '转到样式面板',
     formats: Object.freeze({
       bold: '粗体', italic: '斜体', code: '代码', highlight: '高亮', strike: '删除线', link: '链接', heading: '标题', orderedList: '有序列表',
       bulletList: '项目符号列表',

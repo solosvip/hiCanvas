@@ -70,6 +70,9 @@ export async function mountNewEditor(host, {
     const bookmarkMetadata = createBookmarkMediaClient({ boardId, actor, document })
     // Pictures and videos dropped, pasted or chosen with ⌘U (#400); made once the editor is.
     let media = null
+    // The interface over the board, made once the editor is; the focus the editor asks for in it
+    // (the style panel, I05) is its to give.
+    let ui = null
     // The board as a picture: copied as an image (⌘⇧C) and downloaded (#463); not printed yet.
     const output = createCanvasOutputPort({ canvas })
     disposers.push(() => output.dispose())
@@ -82,7 +85,7 @@ export async function mountNewEditor(host, {
       session, camera, pageId, toolIds: Object.keys(canvasToolRegistry), boardId, reduceMotion, measureFrameTitle, clipboard: clipboard.port, bookmarkMetadata,
       handleMetrics: canvasHandleMetrics, viewport: { w: canvas.clientWidth, h: canvas.clientHeight },
       theme: { preference: 'system', system: system() }, openLink,
-      onRequestFocus: target => { if (target === 'canvas') canvas.focus({ preventScroll: true }) },
+      onRequestFocus: target => { if (target === 'canvas') canvas.focus({ preventScroll: true }); else ui?.focus(target) },
       chooseMedia: () => media?.choose(), output: output.port, flatten,
     })
     disposers.push(() => interaction.dispose())
@@ -116,7 +119,7 @@ export async function mountNewEditor(host, {
     disposers.push(() => input.dispose())
     // The default interface over the board (ADR 0021): its toolbar drags tools on through the input (#438),
     // its navigation moves the view on the input's clock and has the minimap drawn into its place (#442).
-    const ui = mountCanvasUi(host, {
+    ui = mountCanvasUi(host, {
       interaction, onError: report,
       beginToolDrag: (event, options) => input.beginToolDrag(event, options),
       navigate: action => input.navigate(action, null, view.performance.now()),

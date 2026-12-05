@@ -6,7 +6,7 @@ import { createElement as h } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { FillFill, FillPattern } from '../renderer/icons.js'
 import { Icon, UiRoot } from '../ui/kit/index.js'
-import { StylePanel } from '../ui/style-panel.js'
+import { focusStylePanel, StylePanel } from '../ui/style-panel.js'
 import { alignRow, panelStyles } from '../ui/style-panel-model.js'
 import { styleIcons } from '../ui/style-icons.js'
 import { creationFixture } from './creation-test-fixture.mjs'
@@ -263,4 +263,15 @@ test('增强辅助功能模式（H25）：前三段每一排上面有名字（�
     f.interaction.setPreferences({ enhancedAccessibility: false })
     assert.deepEqual(headings(draw(f)), [])
   } finally { f.close() }
+})
+
+// I05: ⌘Enter asks for the style panel; the interface gives the focus to its first control (the
+// first colour while there are colours, as the rows above list them). A page checks the rest.
+test('⌘Enter 转到样式面板（I05）：焦点给面板里第一个能用的按钮或滑块，不滚页面；没有面板时不给', () => {
+  const focused = [], asked = []
+  const panel = { querySelector: selector => { asked.push(selector); return { focus: options => focused.push(options) } } }
+  assert.equal(focusStylePanel({ querySelector: selector => selector === '.ui-style-panel' ? panel : null }), true)
+  assert.deepEqual(focused, [{ preventScroll: true }])
+  assert.match(asked[0], /button:not\(:disabled\)/); assert.match(asked[0], /\[role="slider"\]/)
+  assert.equal(focusStylePanel({ querySelector: () => null }), false)
 })

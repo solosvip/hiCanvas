@@ -137,3 +137,11 @@ export function StylePanel({ interaction, theme, onError }) {
   },
     sections.map((parts, i) => h('div', { key: i, className: 'ui-style-section' }, parts)), h(AiFrameSize, { interaction, onError }))
 }
+
+// Where ⌘Enter puts the focus when the editing layer asks for the style panel (I05): its first
+// control in `root`, a choice's button or the opacity slider. Whether there was one.
+export function focusStylePanel(root) {
+  const first = root.querySelector('.ui-style-panel')?.querySelector('button:not(:disabled), input:not(:disabled), [role="slider"]')
+  first?.focus({ preventScroll: true })
+  return Boolean(first)
+}
