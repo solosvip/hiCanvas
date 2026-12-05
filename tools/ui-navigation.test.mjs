@@ -39,6 +39,27 @@ test('画出来的导航：「导航」工具条里有写着百分比的缩放�
   } finally { f.close() }
 })
 
+// Read off the old one in the #442 review: at 580 wide the whole panel goes, and whether the
+// minimap is open is kept in the page's storage under 'minimap' (true while folded away).
+test('窗口 580 及以下整块导航不显示；小地图展开还是收起按旧版的键从本机存储读出', async () => {
+  const f = await creationFixture({ commands: [shape] }), kept = new Map()
+  globalThis.localStorage = { getItem: key => kept.get(key) ?? null, setItem: (key, value) => kept.set(key, String(value)) }
+  try {
+    const draw = width => renderToStaticMarkup(h(UiRoot, null,
+      h(Navigation, { interaction: f.interaction, navigate: nothing, attachMinimap: nothing, width, onError: nothing })))
+    assert.match(draw(581), /minimap\.zoom-menu-button/)
+    assert.doesNotMatch(draw(580), /minimap\.zoom-menu-button/, '580 宽整块不显示')
+    assert.doesNotMatch(draw(1440), /minimap\.zoom-in|class="ui-minimap"/, '没记过时收着')
+    kept.set('minimap', 'false')
+    assert.match(draw(1440), /data-testid="minimap\.zoom-in"[\s\S]*class="ui-minimap"/, '记着展开就展开')
+    assert.doesNotMatch(draw(840), /class="ui-minimap"/, '窗口太窄时照样收起')
+    kept.set('minimap', 'true')
+    assert.doesNotMatch(draw(1440), /class="ui-minimap"/)
+    kept.set('minimap', '"open"')
+    assert.doesNotMatch(draw(1440), /class="ui-minimap"/, '存的不是真假值时不认')
+  } finally { delete globalThis.localStorage; f.close() }
+})
+
 // Clicking it, and the view going back, is the native check's (navigation-check.mjs).
 test('返回内容只在内容全在视野外时出现，名字就是按钮上的字', async () => {
   const f = await creationFixture({ commands: [shape] })

@@ -234,6 +234,7 @@
   --spacing-minimap-width: 152px;
   --spacing-minimap-height: 88px;
   --spacing-minimap-breakpoint: 840px;
+  --spacing-navigation-breakpoint: 580px;
   --spacing-text-editor-min-width: 1px;
   --spacing-text-heading-before: 5px;
   --spacing-text-heading-after: 10px;

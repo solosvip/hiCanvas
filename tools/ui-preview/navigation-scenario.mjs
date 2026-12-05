@@ -4,9 +4,11 @@ import { measure } from './scenario.mjs'
 // person meets them: at rest (where the panel is painted, and its rim), the zoom under the
 // pointer with its hint, its menu by pointer and by keys, which of its rows are greyed, the
 // minimap opened with its own zoom buttons and their hint below, the zoom
-// changed by them, by a double click and by the menu, the board panned far away until the
-// button back to the content shows, and that button taking the view back; the minimap button
-// across the window width where it goes; dark. The same steps run on the old interface, to take
+// changed by them, by a double click, by the menu and by Shift with - and = at the pointer, the
+// board panned far away until the button back to the content shows, and that button taking the
+// view back; the minimap button and then the whole panel across the window width where they go;
+// the minimap left open, and closed, over a reload; in both themes, and how the words are drawn
+// (smoothing, legibility) as well as where. The same steps run on the old interface, to take
 // the readings kept in navigation-readings.json, and on the new editor, to check it against
 // them; parts are found by the old app's test ids, which the new one keeps.
 
@@ -28,11 +30,13 @@ const navigation = parts => {
     return [...svg.children].map(c => [c.tagName.toLowerCase(), ...[...c.attributes].filter(a => !['class', 'key'].includes(a.name))
       .map(a => `${a.name}=${a.value}`).sort()].join(' '))
   }
+  // How words are drawn: grey or coloured edges, and laid out for legibility or speed.
+  const drawn = ['-webkit-font-smoothing', 'text-rendering']
   // The words on a button, placed from its corner.
   const words = e => {
     const t = [...e.querySelectorAll('span')].find(s => !s.children.length && s.textContent.trim() && s.getBoundingClientRect().width)
     const at = (b, from) => [round(b[0] - from[0]), round(b[1] - from[1]), b[2], b[3]]
-    return t && { text: t.textContent.trim(), at: at(box(t), box(e)), ...style(t, ['font-size', 'font-weight', 'line-height', 'color']) }
+    return t && { text: t.textContent.trim(), at: at(box(t), box(e)), ...style(t, ['font-size', 'font-weight', 'line-height', 'color', ...drawn]) }
   }
   const look = id => {
     const e = find(id)
@@ -72,11 +76,15 @@ const navigation = parts => {
     if (!m) return null
     const keys = row => [...row.querySelectorAll('kbd, .tlui-kbd')].filter(k => !k.querySelector('kbd')).map(k => k.textContent.trim()).join('') || null
     return { box: box(m), ...style(m, ['background-color', 'border-radius', 'box-shadow']),
-      rows: [...m.querySelectorAll('[role="menuitem"]')].map(r => [r.dataset.testid, ...box(r), getComputedStyle(r).color, keys(r)]) }
+      rows: [...m.querySelectorAll('[role="menuitem"]')].map(r => [r.dataset.testid, ...box(r), getComputedStyle(r).color, keys(r),
+        Object.values(style(r, drawn)).join(' ')]) }
   }
   const active = () => document.activeElement?.dataset?.testid ?? document.activeElement?.tagName.toLowerCase()
   const zoom = () => find('minimap.zoom-menu-button')?.textContent.trim() ?? null
-  const hint = id => { const e = find(id); return e && tooltip(id) }
+  const hint = id => {
+    const seen = find(id) && tooltip(id), tip = seen && document.querySelector('[role="tooltip"]').parentElement
+    return seen && { ...seen, ...style(tip, drawn) }
+  }
   // The button back to the content, its top from the bottom of what is above it in the column at
   // the top left (the menu zone, #439), or from the window's top while nothing is.
   const back = () => {
@@ -121,7 +129,6 @@ export async function readNavigation(driver, { theme = 'light' } = {}) {
   r.zoomHovered = await read(driver, "t => [t.look('minimap.zoom-menu-button'), t.hint('minimap.zoom-menu-button')]")
   await driver.click(...await at('minimap.zoom-menu-button')); await driver.wait(400)
   r.menu = { menu: await read(driver, 't => t.menu()'), zoom: await read(driver, "t => t.look('minimap.zoom-menu-button')") }
-  if (theme === 'dark') { await key('Escape'); await farAway(); r.far = { back: await read(driver, 't => t.back()') }; return r }
   r.menu.keys = []
   for (const name of ['ArrowDown', 'ArrowDown']) { await key(name); r.menu.keys.push(await read(driver, 't => t.active()')) }
   await key('Escape'); await driver.wait(300)
@@ -153,6 +160,13 @@ export async function readNavigation(driver, { theme = 'light' } = {}) {
   r.fitted = await read(driver, 't => t.menu()?.rows.map(([id, , , , , color]) => [id, color])')
   await key('Escape'); await driver.wait(200)
   await digit('0', 8); await driver.wait(800)
+  // Shift with - and = zoom about the pointer: with Shift a keyboard sends _ and + for them.
+  await move([1000, 300])
+  r.shiftZoom = []
+  for (const [name, code, vk] of [['_', 'Minus', 189], ['+', 'Equal', 187]]) {
+    await driver.key(name, code, 8, { vk }); await driver.wait(800); r.shiftZoom.push([name, await read(driver, 't => t.zoom()')])
+  }
+  await digit('0', 8); await driver.wait(800)
 
   // Far away from the content, then back to it.
   await farAway()
@@ -163,12 +177,23 @@ export async function readNavigation(driver, { theme = 'light' } = {}) {
     await driver.click(...await at('helper-buttons.back-to-content')); await move(away, 1200)
     r.returned = [await read(driver, 't => Boolean(t.back())'), await read(driver, 't => t.zoom()')]
   }
-  // The minimap button goes where the window is 840 wide or less.
+  // The minimap button goes where the window is 840 wide or less, the whole panel at 580.
   r.widths = []
-  for (const width of [841, 840]) {
+  for (const width of [841, 840, 581, 580]) {
     await driver.cdp('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: false }); await driver.wait(400)
     r.widths.push([width, await read(driver, 't => t.buttons()'), await read(driver, 't => Boolean(t.minimap())')])
   }
   await driver.cdp('Emulation.clearDeviceMetricsOverride', {}); await driver.wait(400)
+  // The minimap, left open since it was opened above, and then closed, over a reload of the page.
+  const ready = `!window.__navigationReloading && Boolean(document.querySelector('[data-testid="minimap.zoom-menu-button"]'))`
+  const reloaded = async () => {
+    await driver.run('window.__navigationReloading = true; setTimeout(() => location.reload(), 0); true')
+    for (let i = 0; i < 100 && !(await driver.run(ready).catch(() => false)); i++) await driver.wait(150)
+    await driver.wait(800)
+    return [await read(driver, 't => Boolean(t.minimap())'), await driver.run("localStorage.getItem('minimap')")]
+  }
+  r.remembered = [await reloaded()]
+  await driver.click(...await at('minimap.toggle-button')); await move(away, 400)
+  r.remembered.push(await reloaded())
   return r
 }

@@ -9,29 +9,30 @@ export function createCameraNavigation({ session, read, change, content, cancelT
   const motion = createCameraMotion({ read, change, reduceMotion })
   let space = false, point = null, edgePointer = null, lastFrame = null
   const viewport = () => read().viewport
+  // Each move of the view (#442): where it takes the camera, zooming about `at`, and whether it
+  // would do something now, read from the interaction's state so that what shows it follows.
+  const fitted = ids => fitCamera(content.bounds(ids), viewport())
+  const moves = new Map(Object.entries({
+    'zoom-in': { to: ({ camera }, at) => anchoredZoom(camera, stepZoom(camera.z, 1), at), can: () => true },
+    'zoom-out': { to: ({ camera }, at) => anchoredZoom(camera, stepZoom(camera.z, -1), at), can: () => true },
+    'reset-zoom': { to: ({ camera }, at) => anchoredZoom(camera, 1, at), can: ({ camera }) => camera.z !== 1 },
+    'fit-all': { to: () => fitted(), can: ({ hasContent }) => hasContent },
+    'fit-selection': { to: ({ selectedIds }) => fitted(selectedIds), can: ({ selectedIds }) => selectedIds.length > 0 },
+    'return-content': {
+      to: ({ camera, selectedIds }) => fitCamera(content.bounds(selectedIds.length ? selectedIds : undefined), viewport(), Math.min(1, camera.z)),
+      can: ({ contentOffscreen }) => contentOffscreen,
+    },
+  }))
+  function move(action) {
+    const value = moves.get(action)
+    if (!value) throw new Error('未知视角操作。')
+    return value
+  }
   function navigate(action, anchor = null, time = 0) {
-    const camera = read().camera, at = anchor?.atPointer ? point || centerOf(viewport()) : anchor || centerOf(viewport())
-    let target
-    if (action === 'zoom-in' || action === 'zoom-out') target = anchoredZoom(camera, stepZoom(camera.z, action === 'zoom-in' ? 1 : -1), at)
-    else if (action === 'reset-zoom') target = anchoredZoom(camera, 1, at)
-    else if (action === 'fit-all') target = fitCamera(content.bounds(), viewport())
-    else if (action === 'fit-selection') target = fitCamera(content.bounds(read().selectedIds), viewport())
-    else if (action === 'return-content') target = fitCamera(content.bounds(read().selectedIds.length ? read().selectedIds : undefined), viewport(), Math.min(1, camera.z))
-    else throw new Error('未知视角操作。')
-    motion.animate(target, time)
+    const state = read(), at = anchor?.atPointer ? point || centerOf(viewport()) : anchor || centerOf(viewport())
+    motion.animate(move(action).to(state, at), time)
   }
-  // Whether a move of the view would do something now (#442), read from the interaction's state
-  // so that what shows it follows: back to 100% when not there, fitting when there is content or
-  // a selection, back to the content when it is all out of view.
-  function can(action) {
-    const { camera, selectedIds, hasContent, contentOffscreen } = read()
-    if (action === 'zoom-in' || action === 'zoom-out') return true
-    if (action === 'reset-zoom') return camera.z !== 1
-    if (action === 'fit-all') return hasContent
-    if (action === 'fit-selection') return selectedIds.length > 0
-    if (action === 'return-content') return contentOffscreen
-    throw new Error('未知视角操作。')
-  }
+  const can = action => move(action).can(read())
   const pan = createCameraPan({ read, change, motion, cancelTool, navigate, reduceMotion })
   const zoom = createZoomTool({ read, change, motion, navigate, viewport, content })
   function releaseKeys() {

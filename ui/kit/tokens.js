@@ -11,4 +11,5 @@ export const panelOffset = 8
 export const toolbarEdge = 8
 export const zoomMenuOffset = 8
 export const minimapBreakpoint = 840
+export const navigationBreakpoint = 580
 export const tooltipDelay = 700

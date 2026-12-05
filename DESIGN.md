@@ -230,6 +230,7 @@ spacing:
   minimap-width: 152px
   minimap-height: 88px
   minimap-breakpoint: 840px
+  navigation-breakpoint: 580px
   text-editor-min-width: 1px
   text-heading-before: 5px
   text-heading-after: 10px
@@ -481,7 +482,7 @@ Cowart 与 tldraw 的既有组件是本轮沿用的上游界面。`src/styles/co
 
 底部工具栏（`ui/toolbar.js`，#438，2026-12-05 对照旧版实测，浅色深色读数相等，读数在 `tools/ui-preview/toolbar-readings.json`）：一条 ui-surface 的长条，圆角 ui-bar，左右内边距 ui-bar-pad，三层 ui-bar-shadow 加一圈 ui-rim 内描边，水平居中、离窗口底 ui-toolbar-bottom。最左是拖动手柄，宽 ui-grip、高 ui-tool，图标 ui-grip-icon，平时 ui-muted，指针移上或拖着时字色 ui-strong、整块铺 ui-tile、圆角 ui-bar；键盘停上去时画一圈 ui-focus-ring 宽的 ui-grip-focus 环，内缩 ui-grip-ring-inset；拖动或方向键移动时离窗口边至少 ui-toolbar-edge。「标注」是带字的工具按钮：最窄 ui-labelled-tool、左右内边距 md、图标和字隔 ui-tool-label-gap，字用 ui-tool-label；名字放在按钮自己的 title 里，不用悬停提示。分组线宽 ui-divider、长 ui-divider-length、颜色 ui-divider（深浅色相同）、左右各留 xs。「更多」比工具窄，宽 ui-button，贴着长条右端；面板开着时它的底块从下往上由透明渐变到 ui-tile。更多面板和菜单同一身，在「更多」正上方 ui-panel-offset 处居中，四列网格，内边距 ui-panel-pad，每格 ui-panel-tool-w × ui-panel-tool-h、相邻压 ui-tool-overlap，底块用按钮的 ui-button-tile 圆角。选着会画东西的工具时，长条右端上方出现「切换工具锁定」普通按钮，压住长条 ui-toolbar-lock-overlap。
 
-左下角导航（`ui/navigation.js`，#442，2026-12-05 对照旧版实测，浅色深色读数相等，读数在 `tools/ui-preview/navigation-readings.json`；截图逐像素差在 3 个色阶以内）：一块 ui-zone 底色的区域贴着窗口左下角，右上角圆角 ui-zone；顶边和右边是 ui-zone-rim 宽、画板底色 canvas-background 的一圈边，所以贴着画板看它小一圈、从它边下经过的东西被盖住，和旧版一样。里面一行普通按钮左右各压邻居一半 ui-button-overlap：缩放按钮宽 ui-zoom-button，写百分比（字用 ui-button-label，行高按字号的倍数写，像素行高会差零点几像素）；小地图按钮；展开时百分比两侧多出缩小、放大，下面是小地图，两侧和下边留 ui-minimap-pad。缩放菜单在缩放按钮上方 ui-zoom-menu-offset 处、左对齐，打开时缩放按钮的底块朝菜单渐显。提示默认往下开，贴着窗口底边时翻到上面。窗口宽度不超过 minimap-breakpoint 时只剩缩放按钮。
+左下角导航（`ui/navigation.js`，#442，2026-12-05 对照旧版实测，浅色深色读数相等，读数在 `tools/ui-preview/navigation-readings.json`；截图逐像素差在 3 个色阶以内）：一块 ui-zone 底色的区域贴着窗口左下角，右上角圆角 ui-zone；顶边和右边是 ui-zone-rim 宽、画板底色 canvas-background 的一圈边，所以贴着画板看它小一圈、从它边下经过的东西被盖住，和旧版一样。里面一行普通按钮左右各压邻居一半 ui-button-overlap：缩放按钮宽 ui-zoom-button，写百分比（字用 ui-button-label，行高按字号的倍数写，像素行高会差零点几像素）；小地图按钮；展开时百分比两侧多出缩小、放大，下面是小地图，两侧和下边留 ui-minimap-pad。缩放菜单在缩放按钮上方 ui-zoom-menu-offset 处、左对齐，打开时缩放按钮的底块朝菜单渐显。提示默认往下开，贴着窗口底边时翻到上面。窗口宽度不超过 minimap-breakpoint 时只剩缩放按钮，不超过 navigation-breakpoint 时整块不显示。小地图展开还是收起记在本页的本机存储里（键名和值照旧版，旧版里展开过的这里也展开），刷新、换画板后照旧。
 
 返回内容（`ui/back-to-content.js`）：在左上角那一列里，离上面的东西 ui-helper-gap、离窗口左边 ui-helper-inset；ui-zone 底色、圆角 ui-helper，左右内边距 md，左向箭头用 ui-icon，和字隔 ui-helper-label-gap，字用 ui-button-label；没有悬停提示。
 

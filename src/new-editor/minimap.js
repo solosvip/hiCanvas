@@ -1,4 +1,5 @@
 import { mountCanvasMinimap } from '../../renderer/index.js'
+import { modifiers, wheelDelta } from './input.js'
 
 // The minimap drawn into a place an interface leaves for it (#442): the drawing is the
 // renderer's, framing, hit testing, dragging and the camera the editor's; this is the host's
@@ -14,16 +15,16 @@ export function attachMinimap(slot, interaction, { store, pageId, host, dispatch
   // The minimap lies outside the canvas host; its keys still belong to the canvas input
   // context (#122), except the arrows, which it dispatches itself as minimap panning (#124).
   element.dataset.canvasInputOwner = 'canvas'; element.dataset.canvasOwnArrows = ''
-  const modifiers = event => Object.fromEntries(['shiftKey', 'altKey', 'ctrlKey', 'metaKey'].map(key => [key, Boolean(event[key])]))
-  // Wheel steps in lines or pages are turned into pixels, as the board's own wheel is.
-  const pixels = (value, mode) => value * (mode === 1 ? 16 : mode === 2 ? host.clientHeight : 1)
+  // Found by the old app's test id; out of the Tab order, as the old one is (what it does is all
+  // on keys elsewhere: the zoom menu's, the view's), taking the arrows once clicked.
+  element.dataset.testid = 'minimap.canvas'; element.tabIndex = -1
   function send(event, type) {
     const rect = element.getBoundingClientRect(), canvas = host.getBoundingClientRect()
     dispatch({
       type, time: event.timeStamp, target: 'minimap', point: { x: event.clientX - rect.left, y: event.clientY - rect.top },
       canvasPoint: { x: event.clientX - canvas.left, y: event.clientY - canvas.top }, pointerId: event.pointerId, pointerType: event.pointerType,
       pressure: event.pressure, button: event.button, buttons: event.buttons, ...modifiers(event),
-      ...(type === 'wheel' && { delta: { x: pixels(event.deltaX, event.deltaMode), y: pixels(event.deltaY, event.deltaMode) } }),
+      ...(type === 'wheel' && { delta: wheelDelta(event, host) }),
     })
   }
   function release() {
