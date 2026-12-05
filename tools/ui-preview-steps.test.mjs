@@ -6,11 +6,15 @@ import { centre, pointerSteps, still } from './ui-preview/steps.mjs'
 
 // #471: the pointer and keys the interface scenarios share send what each of them sent before, and
 // wait as long after as the scenario says (its old readings were taken so).
-const recorder = () => {
+// The board turns dark after `missed` presses of ⌘/ are lost (a page just opened can miss them).
+const recorder = ({ missed = 0 } = {}) => {
   const calls = []
+  let dark = false, presses = 0
   const driver = {
-    key: async (...args) => { calls.push(['key', ...args]) }, wait: async ms => { calls.push(['wait', ms]) },
+    key: async (...args) => { calls.push(['key', ...args]); if (args[0] === '/' && ++presses > missed) dark = true },
+    wait: async ms => { calls.push(['wait', ms]) },
     mouse: async (...args) => { calls.push(['mouse', ...args]) }, click: async (...args) => { calls.push(['click', ...args]) },
+    run: async () => dark,
   }
   return { calls, driver }
 }
@@ -36,6 +40,16 @@ test('不给时长就不另等；左键、右键、开头的主题照原来的�
     ['click', 1300, 300], ['key', '/', 'Slash', 4, { vk: 191 }], ['wait', 600], ['mouse', 'mouseMoved', 1300, 300], ['wait', 250],
   ])
   assert.deepEqual(centre([10, 20, 30, 40]), [25, 40])
+})
+
+test('开头切深色：按了 ⌘/ 没切过去就再按，直到画板是深色；按 4 次还不是就报错（#441）', async () => {
+  const { calls, driver } = recorder({ missed: 2 })
+  await pointerSteps(driver).start('dark', [1300, 300])
+  assert.equal(calls.filter(([kind, key]) => kind === 'key' && key === '/').length, 3)
+  await assert.rejects(pointerSteps(recorder({ missed: 9 }).driver).start('dark', [1300, 300]), /4 次/)
+  const light = recorder()
+  await pointerSteps(light.driver).start('light', [1300, 300])
+  assert.ok(!light.calls.some(([kind]) => kind === 'key'), '浅色不按')
 })
 
 // #480: a page the stillness wait runs in, whose animations and changes the test drives.
@@ -77,7 +91,9 @@ test('等页面静下来：没有变化、没有在动的动画满一段时间�
   p.animations.push(opening, { playState: 'running', effect: { getComputedTiming: () => ({ iterations: Infinity }) } })
   setTimeout(() => { opening.playState = 'finished' }, 100)
   assert.equal(await still(p.driver, { quiet: 60 }), true)
-  assert.ok(performance.now() - begun >= 160)
+  // Not before the animation ends; how long after depends on when the wait last saw it running,
+  // which a busy machine puts off (the whole suite once answered at 156 ms).
+  assert.ok(performance.now() - begun >= 100)
   // A page that never holds still: false at the most.
   p = page()
   begun = performance.now()

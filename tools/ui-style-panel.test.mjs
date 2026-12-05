@@ -1,0 +1,111 @@
+import './test-sandbox.mjs'
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { createElement as h } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { FillFill, FillPattern } from '../renderer/icons.js'
+import { Icon, UiRoot } from '../ui/kit/index.js'
+import { StylePanel } from '../ui/style-panel.js'
+import { panelStyles } from '../ui/style-panel-model.js'
+import { creationFixture } from './creation-test-fixture.mjs'
+
+// #441: the rules the old style panel was read to follow on 2026-12-05; the native check
+// style-panel holds the new one to the old readings, places, looks, keys and focus included.
+const geo = (name, x, y, props = {}) => ({ type: 'create_shape', id: `shape:${name}`, shapeType: 'geo', x, y, props: { w: 160, h: 110, ...props } })
+const shapes = [geo('a', 100, 100), geo('b', 400, 100, { color: 'blue', fill: 'solid' }), geo('c', 250, 400, { geo: 'ellipse' })]
+const nothing = () => {}
+const draw = (f, theme = 'light') => renderToStaticMarkup(h(UiRoot, { theme }, h(StylePanel, { interaction: f.interaction, theme, onError: nothing })))
+const buttons = markup => [...markup.matchAll(/<button[^>]*>/g)].map(([tag]) => tag)
+const ids = markup => buttons(markup).map(tag => tag.match(/data-testid="([^"]+)"/)?.[1])
+const on = markup => buttons(markup).filter(tag => tag.includes('aria-checked="true"')).map(tag => tag.match(/data-testid="([^"]+)"/)[1])
+// Where the slider is, by how far its filled range ends from the right (the thumb finds its place
+// only once on a page); none when it shows no value.
+const opacity = markup => {
+  const right = markup.match(/class="ui-slider-range"[^>]*style="[^"]*right:(\d+)%/)?.[1]
+  return right == null ? null : String(100 - right)
+}
+const mask = icon => renderToStaticMarkup(h(Icon, { icon })).match(/--ui-icon-mask:([^;"]+)/)[1]
+const colors = ['black', 'grey', 'light-violet', 'violet', 'blue', 'light-blue', 'yellow', 'orange', 'green', 'light-green', 'light-red', 'red']
+
+test('拿着画笔：十二个色块、不透明度、填充（三个加「更多填充」）、线型、尺寸，正在用的标成选中', async () => {
+  const f = await creationFixture({ commands: shapes })
+  try {
+    f.interaction.setTool('draw')
+    const panel = draw(f)
+    assert.match(panel, /data-testid="style.panel"/)
+    assert.deepEqual(ids(panel), [...colors.map(c => `style.color.${c}`), 'style.fill.none', 'style.fill.semi', 'style.fill.solid', 'style.fill-extra',
+      ...['draw', 'dashed', 'dotted', 'solid'].map(d => `style.dash.${d}`), ...['s', 'm', 'l', 'xl'].map(s => `style.size.${s}`)])
+    assert.deepEqual(on(panel), ['style.color.black', 'style.fill.none', 'style.dash.draw', 'style.size.m'])
+    assert.equal(opacity(panel), '100', '不透明度 100% 在滑块最右')
+    assert.equal([...panel.matchAll(/role="toolbar"/g)].length, 4, '色块、填充、线型、尺寸各是一站 Tab')
+    assert.match(panel, /aria-label="颜色 — 蓝色"/)
+  } finally { f.close() }
+})
+
+test('荧光笔：颜色、不透明度、尺寸；画框：不透明度；选择、手形、橡皮、激光笔、标注、AI 工具不显示', async () => {
+  const f = await creationFixture({ commands: shapes })
+  try {
+    f.interaction.setTool('highlight')
+    assert.deepEqual(ids(draw(f)), [...colors.map(c => `style.color.${c}`), ...['s', 'm', 'l', 'xl'].map(s => `style.size.${s}`)])
+    f.interaction.setTool('frame')
+    assert.deepEqual(ids(draw(f)), [])
+    assert.equal(opacity(draw(f)), '100')
+    for (const tool of ['select', 'hand', 'eraser', 'laser', 'annotation', 'ai-image', 'ai-draft', 'ai-film', 'ai-slides']) {
+      f.interaction.setTool(tool)
+      assert.equal(f.interaction.state.get().toolId, tool)
+      assert.equal(draw(f), '<div class="ui-root" data-canvas-theme="light"></div>', `${tool} 不显示面板`)
+    }
+  } finally { f.close() }
+})
+
+test('选中东西时面板跟着它：一个矩形显示它的颜色和填充；两个颜色不同的，颜色一个都不标', async () => {
+  const f = await creationFixture({ commands: shapes })
+  try {
+    await f.click(450, 150)
+    const one = draw(f)
+    assert.ok(on(one).includes('style.color.blue') && on(one).includes('style.fill.solid'), on(one).join())
+    await f.click(150, 150, { shiftKey: true })
+    const two = draw(f)
+    assert.ok(!on(two).some(id => id.startsWith('style.color.')), '颜色不一样，不假装成其中一个')
+    assert.ok(on(two).includes('style.dash.solid') && on(two).includes('style.size.m'), '一样的照常标')
+  } finally { f.close() }
+})
+
+test('色块用这个颜色的笔画色，浅色深色各一套；「更多填充」显示正在用的那种，否则显示第一种', async () => {
+  const f = await creationFixture({ commands: shapes })
+  try {
+    f.interaction.setTool('draw')
+    const blue = theme => buttons(draw(f, theme)).find(tag => tag.includes('"style.color.blue"')).match(/style="color:([^"]+)"/)[1]
+    assert.equal(blue('light'), '#4465e9')
+    assert.equal(blue('dark'), '#4f72fc')
+    const extra = () => draw(f).match(/data-testid="style.fill-extra"[^>]*>(.*?)<\/button>/)[1]
+    assert.ok(extra().includes(mask(FillPattern)), '无填充时显示斜线')
+    await f.interaction.setStyles({ fill: 'fill' })
+    assert.ok(extra().includes(mask(FillFill)), '用着实色时显示实色')
+    assert.deepEqual(on(draw(f)).filter(id => id.startsWith('style.fill')), [], '更多里的填充，一排里的三个都不标，和旧版一样')
+  } finally { f.close() }
+})
+
+test('不透明度滑块：五档摆在 0 到 100 上，改了以后跟着动；选中的不透明度不一样时不放滑钮', async () => {
+  const f = await creationFixture({ commands: shapes })
+  try {
+    f.interaction.setTool('draw')
+    await f.interaction.setStyles({ opacity: 0.25 })
+    assert.equal(opacity(draw(f)), '25')
+    f.interaction.setTool('select')
+    await f.click(150, 150)
+    await f.interaction.setStyles({ opacity: 0.5 })
+    assert.equal(opacity(draw(f)), '50')
+    await f.click(450, 150, { shiftKey: true })
+    assert.equal(opacity(draw(f)), null)
+  } finally { f.close() }
+})
+
+test('面板内容的规则：选中时列出所选支持的样式，否则列手里工具的；AI 工具留给画框尺寸', () => {
+  const style = (state, value) => ({ choices: [1, 2], state, ...(value !== undefined && { value }) })
+  const styles = { source: 'selection', toolKeys: [], styles: { color: style('shared', 'red'), fill: style('unsupported'), size: style('mixed') } }
+  assert.deepEqual(panelStyles(styles, 'select'), { color: { choices: [1, 2], value: 'red' }, size: { choices: [1, 2], value: null } })
+  const next = { source: 'next', toolKeys: ['opacity'], styles: { opacity: style('shared', 1) } }
+  assert.deepEqual(panelStyles(next, 'frame'), { opacity: { choices: [1, 2], value: 1 } })
+  assert.deepEqual(panelStyles(next, 'ai-image'), {})
+})

@@ -119,6 +119,10 @@
   --color-ui-muted-dark: #bdc0c2;
   --color-ui-tile: #0000000b;
   --color-ui-tile-dark: #ffffff0d;
+  --color-ui-tile-on: #0000000e;
+  --color-ui-tile-on-dark: #ffffff12;
+  --color-ui-slider-line: #0000001a;
+  --color-ui-slider-line-dark: #ffffff1a;
   --color-ui-selected: #3182ed;
   --color-ui-selected-dark: #4387f4;
   --color-ui-selected-ink: #ffffff;
@@ -193,6 +197,9 @@
   --radius-ui-divider: 1px;
   --radius-ui-zone: 11px;
   --radius-ui-helper: 9px;
+  --radius-ui-style-panel: 9px;
+  --radius-ui-slider-range: 14px;
+  --radius-ui-slider-thumb: 999px;
   --radius-minimap-viewport: 3.6px;
   --spacing-shape-link-hit: 44px;
   --spacing-shape-link-icon: 15px;
@@ -343,6 +350,16 @@
   --spacing-ui-tooltip-arrow-h: 5px;
   --spacing-ui-focus-ring: 2px;
   --spacing-ui-rim: 1px;
+  --spacing-ui-style-panel: 148px;
+  --spacing-ui-style-panel-edge: 8px;
+  --spacing-ui-style-section-gap: 7px;
+  --spacing-ui-slider: 44px;
+  --spacing-ui-slider-pad: 12px;
+  --spacing-ui-slider-range: 3px;
+  --spacing-ui-slider-range-rise: 2px;
+  --spacing-ui-slider-thumb: 18px;
+  --spacing-ui-slider-thumb-rise: 1px;
+  --spacing-ui-slider-thumb-ring: 2px;
   --spacing-ui-menu-shadow-near-y: 1px;
   --spacing-ui-menu-shadow-near-blur: 2px;
   --spacing-ui-menu-shadow-near-blur-dark: 3px;
@@ -413,6 +430,8 @@
   --color-ui-ink: var(--color-ui-ink-dark);
   --color-ui-muted: var(--color-ui-muted-dark);
   --color-ui-tile: var(--color-ui-tile-dark);
+  --color-ui-tile-on: var(--color-ui-tile-on-dark);
+  --color-ui-slider-line: var(--color-ui-slider-line-dark);
   --color-ui-selected: var(--color-ui-selected-dark);
   --color-ui-line: var(--color-ui-line-dark);
   --color-ui-rim: var(--color-ui-rim-dark);

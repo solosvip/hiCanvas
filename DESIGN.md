@@ -121,6 +121,10 @@ colors:
   ui-muted-dark: "#bdc0c2"
   ui-tile: "#0000000b"
   ui-tile-dark: "#ffffff0d"
+  ui-tile-on: "#0000000e"
+  ui-tile-on-dark: "#ffffff12"
+  ui-slider-line: "#0000001a"
+  ui-slider-line-dark: "#ffffff1a"
   ui-selected: "#3182ed"
   ui-selected-dark: "#4387f4"
   ui-selected-ink: "#ffffff"
@@ -338,6 +342,16 @@ spacing:
   ui-tooltip-arrow-h: 5px
   ui-focus-ring: 2px
   ui-rim: 1px
+  ui-style-panel: 148px
+  ui-style-panel-edge: 8px
+  ui-style-section-gap: 7px
+  ui-slider: 44px
+  ui-slider-pad: 12px
+  ui-slider-range: 3px
+  ui-slider-range-rise: 2px
+  ui-slider-thumb: 18px
+  ui-slider-thumb-rise: 1px
+  ui-slider-thumb-ring: 2px
   ui-menu-shadow-near-y: 1px
   ui-menu-shadow-near-blur: 2px
   ui-menu-shadow-near-blur-dark: 3px
@@ -382,6 +396,9 @@ rounded:
   ui-divider: 1px
   ui-zone: 11px
   ui-helper: 9px
+  ui-style-panel: 9px
+  ui-slider-range: 14px
+  ui-slider-thumb: 999px
   minimap-viewport: 3.6px
 motion:
   toast-in: 200ms
@@ -498,6 +515,8 @@ Cowart 与 tldraw 的既有组件是本轮沿用的上游界面。`src/styles/co
 左上快捷按钮和「操作」面板（`ui/quick-actions.js`、`ui/actions-menu.js`，#439，2026-12-05 对照旧版实测，浅色深色读数相等，读数在 `tools/ui-preview/quick-actions-readings.json`；截图逐像素差在 2 个色阶以内，只有选中东西后旧版的撤销会亮，是有意差异）：一块 ui-zone 底色的区域贴着窗口左上角，右下角圆角 ui-zone；右边和底边是 ui-zone-rim 宽、画板底色 canvas-background 的一圈边，和左下导航对称。里面一行普通按钮左右各压邻居一半 ui-button-overlap：撤销、重做、删除、复制副本、操作，眼下没东西可做的变灰（ui-muted）。「操作」面板和菜单同一身，在按钮正下方 ui-menu-offset 处居中；四列网格，格子和内边距按普通按钮压邻居一半算；面板开着时按钮的底块从上往下由透明渐变到 ui-tile。面板里二十个按钮：对齐六个、拉伸两个、分布两个、堆排两个、层级四个、旋转两个、编辑链接、组合（只选着一个组时换成解组），不适用于当前所选的变灰。打开时焦点落到第一个能按的按钮，左右方向键沿按钮走、到头绕回，Home、End 到两端，按 Tab 焦点留在面板里；按了按钮面板不关，点面板外才关。
 
 偏好与专注模式（`ui/preferences-menu.js`、`ui/focus-mode.js`，#458，2026-12-05 对照旧版实测，浅色深色读数相等，读数在 `tools/ui-preview/preferences-readings.json`）：「偏好」是主菜单最后一组里的子菜单，和菜单同一身；八个开关在前，一条分组线后是辅助功能、输入设备、主题三个子菜单，输入设备里「反转鼠标缩放」只在选了鼠标时能按，不能按时照样显示勾。按开关和选项菜单不关、焦点留在那一行。专注模式时界面全部收起，只在窗口左上角留一个按钮：宽 ui-focus-button、高 ui-button，图标是 ui-icon 大小的圆点，居中，平时没有底色，指针移上或按下时铺普通按钮的 ui-tile 底块；名字放在按钮自己的 title 里，不用悬停提示，按下回到完整界面。
+
+样式面板（`ui/style-panel.js`、`ui/opacity-slider.js`，#441，2026-12-05 对照旧版实测，浅色深色读数相等，读数在 `tools/ui-preview/style-panel-readings.json`；截图逐像素差在 2 个色阶以内）：贴着窗口右上角，离上边和右边 ui-style-panel-edge，宽 ui-style-panel，和底部工具栏同一身（ui-surface 底、三层 ui-bar-shadow 加一圈 ui-rim 内描边），圆角 ui-style-panel。分段之间一条 ui-rim 粗的 ui-line，线下空 ui-style-section-gap。每一排是普通按钮（ui-button 见方，底块内缩 ui-tile-inset、ui-button-tile 圆角），左右各压邻居一半 ui-button-overlap，图标用 ui-icon；颜色四个一排，上下也这样压。正在用的那个铺 ui-tile-on 底块，指针移上去也不变；这里的底块盖在图标上面，同旧版（图标因此暗一点点）。色块是实心圆点图标，颜色取画板上这个颜色的笔画色。不透明度滑块高 ui-slider、横跨面板，轨道左右各缩 ui-slider-pad；已填部分是 ui-slider-range 粗的 ui-selected 圆头线，比正中高 ui-slider-range-rise，整条轨道上再盖一条同样粗的 ui-slider-line；滑钮是 ui-slider-thumb 大的圆，ui-surface 底、ui-slider-thumb-ring 粗的 ui-ink 内圈，比正中高 ui-slider-thumb-rise；键盘停在滑钮上时整条滑块画按钮那样的焦点环。「更多填充」打开时按钮的底块从右向左由透明渐变到 ui-tile（朝着菜单）；菜单和菜单同一身，在面板左边 ui-panel-offset 处、和按钮齐平，一排三格，格子同底部工具栏的更多面板（ui-panel-tool-w × ui-panel-tool-h、相邻压 ui-tool-overlap），按钮显示的那种铺 ui-tile-on。
 
 键盘快捷方式（`ui/shortcuts-dialog.js`，#459，2026-12-05 对照旧版实测，浅色深色读数相等，读数在 `tools/ui-preview/shortcuts-dialog-readings.json`）：和对话框同一身；正文分三栏，栏距 ui-shortcuts-column-gap，窗口窄于 shortcuts-breakpoint 时两栏；组标题和每一行都高 ui-shortcuts-row，组标题字 ui-muted，组与组之间隔 ui-shortcuts-group-gap，一组不跨栏；一行左边是名字、右边是快捷键，两者至少隔 ui-shortcuts-gap。
 

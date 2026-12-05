@@ -45,6 +45,11 @@
   align-items: center;
   padding: var(--spacing-none) var(--spacing-ui-bar-pad);
   border-radius: var(--radius-ui-bar);
+}
+
+/* The bar and the style panel are one surface: three shadows and a rim inside. */
+.ui-toolbar,
+.ui-style-panel {
   background: var(--color-ui-surface);
   box-shadow:
     var(--spacing-none) var(--spacing-ui-bar-shadow-near-y) var(--spacing-ui-bar-shadow-near-blur) var(--color-ui-bar-shadow-near),
@@ -283,4 +288,135 @@
 
 .ui-shortcuts-words {
   flex: auto;
+}
+
+/* The style panel at the top right (#441), as the old one: ui-style-panel wide, ui-style-panel-edge
+   in from the window's top and right, the bar's surface with ui-style-panel corners. Its sections
+   have a line of ui-line under each but the last, ui-style-section-gap below it. */
+.ui-style-panel {
+  position: absolute;
+  top: var(--spacing-ui-style-panel-edge);
+  right: var(--spacing-ui-style-panel-edge);
+  width: var(--spacing-ui-style-panel);
+  border-radius: var(--radius-ui-style-panel);
+  pointer-events: auto;
+}
+
+.ui-style-section:not(:last-child) {
+  margin-bottom: var(--spacing-ui-style-section-gap);
+  border-bottom: var(--spacing-ui-rim) solid var(--color-ui-line);
+}
+
+/* A row of choices, buttons side by side each overlapping its neighbours by half ui-button-overlap;
+   the colours in a grid of four, overlapping the same way down. Their group lays out with them. */
+.ui-style-row {
+  display: flex;
+  padding: var(--spacing-none) calc(var(--spacing-ui-button-overlap) / 2);
+}
+
+.ui-style-choices {
+  display: contents;
+}
+
+.ui-style-row .ui-button {
+  margin: var(--spacing-none) calc(var(--spacing-ui-button-overlap) / -2);
+}
+
+.ui-style-swatches {
+  display: grid;
+  grid-template-columns: repeat(4, calc(var(--spacing-ui-button) - var(--spacing-ui-button-overlap)));
+  grid-auto-rows: calc(var(--spacing-ui-button) - var(--spacing-ui-button-overlap));
+  padding: calc(var(--spacing-ui-button-overlap) / 2);
+}
+
+.ui-style-swatches .ui-button {
+  margin: calc(var(--spacing-ui-button-overlap) / -2);
+}
+
+/* The choice in use keeps a tile of ui-tile-on, under the pointer too; in the menu of more fills,
+   the fill its button shows. Here the tiles lie over the icons, as the old panel's do. */
+.ui-style-panel .ui-button[data-state="on"]:not(:disabled)::before,
+.ui-style-more .ui-tool[data-on]::before {
+  background: var(--color-ui-tile-on);
+}
+
+.ui-style-panel .ui-button > *,
+.ui-style-more .ui-tool > * {
+  position: static;
+}
+
+/* The button for more fills, its menu open to its left, keeps a tile fading in toward it (270deg:
+   toward the left, written as the old one's). */
+.ui-style-panel .ui-button[data-state="open"]:not(:disabled)::before {
+  background-image: linear-gradient(270deg, transparent, var(--color-ui-tile));
+}
+
+/* The menu of more fills: one row, its cells overlapping as the toolbar panel's. */
+.ui-style-more {
+  padding: var(--spacing-none);
+}
+
+.ui-style-more-row {
+  display: flex;
+  padding: calc(var(--spacing-ui-tool-overlap) / 2);
+}
+
+/* The opacity slider: ui-slider tall across the panel, its track ui-slider-pad in from each side; the
+   range ui-slider-range thick in ui-selected, ui-slider-range-rise above the middle, and a line of
+   ui-slider-line as thick along the whole track over it; the thumb a ui-slider-thumb round of the
+   surface ringed in ink, ui-slider-thumb-rise above the middle. The keyboard's ring goes round all
+   of it, as round a button's tile. */
+.ui-slider-box {
+  height: var(--spacing-ui-slider);
+}
+
+.ui-slider {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 100%;
+  margin: var(--spacing-none) var(--spacing-ui-slider-pad);
+  touch-action: none;
+  user-select: none;
+}
+
+.ui-slider-track {
+  position: relative;
+  flex: auto;
+  height: 100%;
+}
+
+.ui-slider-range,
+.ui-slider-track::after {
+  position: absolute;
+  top: calc(var(--spacing-ui-slider) / 2 - var(--spacing-ui-slider-range-rise));
+  height: var(--spacing-ui-slider-range);
+  border-radius: var(--radius-ui-slider-range);
+  background: var(--color-ui-selected);
+}
+
+.ui-slider-track::after {
+  content: "";
+  right: var(--spacing-none);
+  left: var(--spacing-none);
+  background: var(--color-ui-slider-line);
+}
+
+.ui-slider-thumb {
+  position: relative;
+  top: calc(var(--spacing-ui-slider-thumb-rise) * -1);
+  display: block;
+  width: var(--spacing-ui-slider-thumb);
+  height: var(--spacing-ui-slider-thumb);
+  border-radius: var(--radius-ui-slider-thumb);
+  background: var(--color-ui-surface);
+  box-shadow: inset var(--spacing-none) var(--spacing-none) var(--spacing-none) var(--spacing-ui-slider-thumb-ring) var(--color-ui-ink);
+  outline: none;
+  cursor: grab;
+}
+
+.ui-focus-rings .ui-slider-box:has(:focus-visible):not(:hover) {
+  outline: var(--spacing-ui-focus-ring) solid var(--color-ui-focus);
+  outline-offset: calc((var(--spacing-ui-tile-inset) + var(--spacing-ui-focus-ring) / 2) * -1);
+  border-radius: calc(var(--radius-ui-button-tile) + var(--spacing-ui-tile-inset));
 }

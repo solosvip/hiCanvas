@@ -17,3 +17,5 @@ export { getHandDrawnContour } from './hand-drawn.js'
 
 export { createSpatialIndex } from './spatial-index.js'
 export { getMinimapLayout, minimapToPagePoint, pageToMinimapPoint, hitMinimapViewport } from './minimap-geometry.js'
+// The board's paints by colour and theme, also pure data: the interface shows its swatches in them.
+export { colorPaint } from './palette.js'

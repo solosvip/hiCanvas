@@ -55,10 +55,16 @@ export function pointerSteps(driver, { key: afterKey = 0, letter: afterLetter = 
     await driver.mouse('mousePressed', x, y, { button: 'right', buttons: 2 }); await driver.mouse('mouseReleased', x, y, { button: 'right', buttons: 0 })
     await driver.wait(ms)
   }
-  // The board chosen at `away`, made dark by ⌘/ for the dark readings, the pointer left there.
+  // The board chosen at `away`, made dark by ⌘/ for the dark readings, the pointer left there. A
+  // page just opened can miss the keys, so they are pressed again until the board is dark (the new
+  // interface's root says so, the old one's board is of the dark theme), or it fails (#441).
   const start = async (theme, away) => {
     await driver.click(...away)
-    if (theme === 'dark') { await driver.key('/', 'Slash', 4, { vk: 191 }); await driver.wait(600) }
+    const dark = `Boolean(document.querySelector('[data-canvas-theme="dark"], .tl-theme__dark'))`
+    for (let tries = 0; theme === 'dark' && !(await driver.run(dark)); tries++) {
+      if (tries === 4) throw new Error('按了 4 次 ⌘/ 画板还不是深色。')
+      await driver.key('/', 'Slash', 4, { vk: 191 }); await driver.wait(600)
+    }
     await move(away)
   }
   return { move, key, letter, choose, rightClick, start }
