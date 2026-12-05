@@ -1,10 +1,12 @@
 import { createElement as h, StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { CanvasUi } from './canvas-ui.js'
+import { focusStylePanel } from './style-panel.js'
 
 // The default interface (ADR 0021). Its styles: ui/kit/kit.css and ui/ui.css, which the host
 // loads. `mountCanvasUi` adds it to `host` (over the board's element, which it should follow)
-// and returns how to take it down again.
+// and returns how to take it down again, and `focus`, which puts the focus where the editing layer
+// asks (its onRequestFocus) when that is in the interface: 'style-panel' (I05). Whether it did.
 export { CanvasUi }
 
 export function mountCanvasUi(host, { interaction, beginToolDrag, navigate, attachMinimap, onError }) {
@@ -13,5 +15,6 @@ export function mountCanvasUi(host, { interaction, beginToolDrag, navigate, atta
   host.append(element)
   const root = createRoot(element)
   root.render(h(StrictMode, null, h(CanvasUi, { interaction, beginToolDrag, navigate, attachMinimap, onError })))
-  return { unmount: () => { root.unmount(); element.remove() } }
+  const places = { 'style-panel': focusStylePanel }
+  return { unmount: () => { root.unmount(); element.remove() }, focus: target => places[target]?.(element) ?? false }
 }

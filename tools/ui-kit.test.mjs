@@ -65,12 +65,15 @@ test('Lucide 的图标照旧版画成遮罩：遮罩里的形状和 lucide 数�
 })
 
 // #459: the native checks hold when the rings show to the old one's readings; here which keys bring them back.
-test('焦点框只在用键挪焦点时出现：Tab 处处算，↑ ↓ 只在界面里算，别的键不算', () => {
+test('焦点框只在用键挪焦点时出现：Tab 处处算，↑ ↓ 只在界面里算，⌘Enter（转到样式面板）算，别的键不算', () => {
   const inside = { id: 'row' }, root = { contains: target => target === inside }
   const shows = (key, target = inside) => showsFocusRings({ key, target }, root)
   assert.equal(shows('Tab'), true); assert.equal(shows('Tab', { id: 'body' }), true)
   assert.equal(shows('ArrowDown'), true); assert.equal(shows('ArrowUp'), true)
   assert.equal(shows('ArrowDown', { id: 'body' }), false, '画板上的 ↓ 是挪形状')
   for (const key of ['ArrowLeft', 'ArrowRight', 'Home', 'Enter', ' ', 'Escape', 'a', 'Shift', 'Meta']) assert.equal(shows(key), false, key)
+  const enter = keys => showsFocusRings({ key: 'Enter', target: { id: 'body' }, ...keys }, root)
+  assert.equal(enter({ metaKey: true }), true, 'I05'); assert.equal(enter({ ctrlKey: true }), true)
+  assert.equal(enter({ metaKey: true, shiftKey: true }), false, '⌘⇧Enter 开右键菜单'); assert.equal(enter({ metaKey: true, altKey: true }), false)
   assert.match(renderToStaticMarkup(h(UiRoot, null, 'x')), /class="ui-root"/, '一开始没有焦点框')
 })

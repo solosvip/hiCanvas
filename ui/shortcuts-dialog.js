@@ -18,8 +18,8 @@ const typed = shortcut => shortcut && { ...shortcut, keys: [shortcut.keys.at(-1)
 // The groups and their rows, as the old dialog's on 2026-12-05 (#459), each row by its words and
 // its keys. 工具 has the product's own tools with a key, in the toolbar's order. A row whose keys
 // the editing layer does not have is left out, so the dialog never tells of a key that does
-// nothing: the old one's 快速缩放 (not in the old app either, H10), 调整形状样式 (with the style
-// panel, #441), 重复播报 (with the reading out, I08). `tools` are the editor's (`interaction.tools`).
+// nothing: the old one's 快速缩放 (not in the old app either, H10) and 重复播报 (with the reading
+// out, I08). `tools` are the editor's (`interaction.tools`).
 export function shortcutGroups(tools) {
   const toolRows = allowedItems(toolbarItems, tools).filter(item => !item.separator && !item.button.media)
     .map(item => [item.label, key(item.button)])
@@ -45,7 +45,7 @@ export function shortcutGroups(tools) {
     ['accessibility', [
       [text.selectNext, key('selection-cycle')], [text.selectToward, all('selection-neighbor')],
       [text.enterLeave, join(key('selection-parent'), key('selection-child'))], [text.pan, join(key('space'), all('pan-direction'))],
-      [text.contextMenu, key('context-menu')],
+      [text.stylePanel, key('style-panel')], [text.contextMenu, key('context-menu')],
       [text.nudge, nudge], [text.nudgeFar, nudge && { ...nudge, shift: true }],
       ...['clockwise', 'clockwise-fine', 'counterclockwise', 'counterclockwise-fine'].map(turn => [text.rotate[turn], typed(all(`action-rotate-${turn}`))]),
       [text.enlarge, key('action-enlarge')], [text.shrink, key('action-shrink')], [text.name, key('shortcuts-dialog')],

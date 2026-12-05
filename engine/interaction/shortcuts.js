@@ -30,6 +30,11 @@ export const canvasShortcutBindings = Object.freeze([
   binding('shortcuts-dialog', ['/'], { mod: true, alt: true, shift: false, repeat: false, codes: ['Slash'] }),
   // The right-click menu in the middle of what is chosen (#440, context-menu.js).
   binding('context-menu', ['enter'], { mod: true, alt: false, shift: true, repeat: false }),
+  // The focus to the style panel (I05, style-session.js); one image chosen, or being cropped, has
+  // Enter with any keys for cropping (crop-enter).
+  binding('style-panel', ['enter'], {
+    mod: true, alt: false, shift: false, repeat: false, when: state => !state.croppingId && state.selectionType !== 'image',
+  }),
   binding('embed-open', ['i'], { mod: true, alt: false, shift: false, repeat: false }),
   binding('media-choose', ['u'], { mod: true, alt: false, shift: false, repeat: false }),
   binding('style-white', ['t'], { ...plain, alt: true, codes: ['KeyT'], group: 'style', patch: Object.freeze({ color: 'white' }) }),
