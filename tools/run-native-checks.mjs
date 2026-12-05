@@ -19,6 +19,7 @@ import { cloudRules } from './native-select-rules.mjs'
 import { allowedRetries, retriesIn } from './renderer-preview/capture-retry.mjs'
 import { shareSeconds } from './renderer-preview/smoke-sections.mjs'
 import { runQueue } from './work-queue.mjs'
+import { portVariable, readingParts } from './ui-preview/readings-parts.mjs'
 import { due, mainScratch } from './scratch-prune.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
@@ -58,10 +59,12 @@ export const nativeChecks = [
   ...smokeIds.map((id, i) => [id, 'renderer-smoke', [], `${i + 1}/${smokeShares}`]),
 ].map(([id, file = id, args = [], part]) => ({ id, file, args, part, where: placeOf(id) }))
 
-// One port for all the checks of a lane: they run one after another in it.
+// One port for all the checks of a lane: they run one after another in it. The parts compared
+// with the old interface's readings are told theirs by name, every part on the list (#457).
 const ports = ['SELECTION', 'DETAILS', 'OUTLINES', 'THEME', 'BOOKMARK_MEDIA', 'ACTION', 'ANNOTATION', 'CLIPBOARD', 'CONNECTION', 'CLIP',
   'EMBED', 'COPY_IMAGE', 'DRAW', 'ERASER', 'EXPORT', 'FLATTEN', 'SHAPE_LINK', 'LASER', 'PRINT', 'FRAME', 'MINIMAP', 'SLIDES', 'FOCUS',
-  'SNAPPING', 'NOTE', 'TEXT', 'CONTROL_CLIPBOARD', 'RECORD_CONFLICTS', 'RESOURCE_CONFLICTS', 'HOST', 'UI_KIT', 'TOOLBAR', 'NAVIGATION', 'QUICK_ACTIONS']
+  'SNAPPING', 'NOTE', 'TEXT', 'CONTROL_CLIPBOARD', 'RECORD_CONFLICTS', 'RESOURCE_CONFLICTS', 'HOST', 'UI_KIT', 'TOOLBAR']
+  .map(name => `HICANVAS_${name}_PORT`).concat(Object.keys(readingParts).map(portVariable))
 const system = process.platform === 'darwin' ? 'mac' : 'linux'
 const logs = join(root, '.scratch/native-checks')
 // The last lines of a failed check's output, without terminal colours.
@@ -223,7 +226,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const port = String(base + i)
     const env = {
       ...process.env, HICANVAS_TEST_ELECTRON: electron, HICANVAS_NATIVE_PORT: port, ...used > 1 && { HICANVAS_NATIVE_LANE: String(i + 1) },
-      ...Object.fromEntries(ports.map(name => [`HICANVAS_${name}_PORT`, port])),
+      ...Object.fromEntries(ports.map(variable => [variable, port])),
     }
     const recording = keep && (option('--record') || check.where === 'local') ? join(root, '.scratch/native-coverage-run', check.id) : null
     const { result, output } = await attempt(check, env, recording, { fallback: Boolean(option('--record')) })

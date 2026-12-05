@@ -7,6 +7,8 @@ import { readMainMenu } from './main-menu-scenario.mjs'
 // the page is ready, and what is left out of the comparison on purpose (`adjust`, given a
 // reading and whether it is the old one's). Run by tools/renderer-preview/readings-check.mjs.
 const ownWords = '（按自己的字，宽度不比）'
+// Where a part's check is told its port: its lane's, when tools/run-native-checks.mjs runs it.
+export const portVariable = name => `HICANVAS_${name.toUpperCase().replaceAll('-', '_')}_PORT`
 export const readingParts = Object.freeze({
   // The navigation and 返回内容 (#442). The zoom menu's rows take the feature list's names, so
   // the menu's width and its rows' are left out.
