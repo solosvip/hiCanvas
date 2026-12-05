@@ -1801,30 +1801,268 @@
      ]
     ]
    },
-   "undone": [
-    [
-     "undo",
-     1,
-     "rgb(46, 46, 46)"
+   "undone": {
+    "row": [
+     [
+      "undo",
+      1,
+      "rgb(46, 46, 46)"
+     ],
+     [
+      "redo",
+      1,
+      "rgb(46, 46, 46)"
+     ],
+     [
+      "delete",
+      1,
+      "rgb(46, 46, 46)"
+     ],
+     [
+      "duplicate",
+      1,
+      "rgb(46, 46, 46)"
+     ],
+     [
+      "button",
+      1,
+      "rgb(46, 46, 46)"
+     ]
     ],
-    [
-     "redo",
-     1,
-     "rgb(46, 46, 46)"
+    "panel": [
+     [
+      "align-left",
+      1,
+      "rgb(46, 46, 46)"
+     ],
+     [
+      "align-center-horizontal",
+      1,
+      "rgb(46, 46, 46)"
+     ],
+     [
+      "align-right",
+      1,
+      "rgb(46, 46, 46)"
+     ],
+     [
+      "stretch-horizontal",
+      1,
+      "rgb(46, 46, 46)"
+     ],
+     [
+      "align-top",
+      1,
+      "rgb(46, 46, 46)"
+     ],
+     [
+      "align-center-vertical",
+      1,
+      "rgb(46, 46, 46)"
+     ],
+     [
+      "align-bottom",
+      1,
+      "rgb(46, 46, 46)"
+     ],
+     [
+      "stretch-vertical",
+      1,
+      "rgb(46, 46, 46)"
+     ],
+     [
+      "distribute-horizontal",
+      1,
+      "rgb(46, 46, 46)"
+     ],
+     [
+      "distribute-vertical",
+      1,
+      "rgb(46, 46, 46)"
+     ],
+     [
+      "stack-horizontal",
+      1,
+      "rgb(46, 46, 46)"
+     ],
+     [
+      "stack-vertical",
+      1,
+      "rgb(46, 46, 46)"
+     ],
+     [
+      "send-to-back",
+      1,
+      "rgb(46, 46, 46)"
+     ],
+     [
+      "send-backward",
+      1,
+      "rgb(46, 46, 46)"
+     ],
+     [
+      "bring-forward",
+      1,
+      "rgb(46, 46, 46)"
+     ],
+     [
+      "bring-to-front",
+      1,
+      "rgb(46, 46, 46)"
+     ],
+     [
+      "rotate-ccw",
+      1,
+      "rgb(46, 46, 46)"
+     ],
+     [
+      "rotate-cw",
+      1,
+      "rgb(46, 46, 46)"
+     ],
+     [
+      "edit-link",
+      0,
+      "rgb(110, 116, 119)"
+     ],
+     [
+      "group",
+      1,
+      "rgb(46, 46, 46)"
+     ]
     ]
-   ],
-   "redone": [
-    [
-     "undo",
-     1,
-     "rgb(46, 46, 46)"
+   },
+   "redone": {
+    "row": [
+     [
+      "undo",
+      1,
+      "rgb(46, 46, 46)"
+     ],
+     [
+      "redo",
+      0,
+      "rgb(110, 116, 119)"
+     ],
+     [
+      "delete",
+      1,
+      "rgb(46, 46, 46)"
+     ],
+     [
+      "duplicate",
+      1,
+      "rgb(46, 46, 46)"
+     ],
+     [
+      "button",
+      1,
+      "rgb(46, 46, 46)"
+     ]
     ],
-    [
-     "redo",
-     0,
-     "rgb(110, 116, 119)"
+    "panel": [
+     [
+      "align-left",
+      0,
+      "rgb(110, 116, 119)"
+     ],
+     [
+      "align-center-horizontal",
+      0,
+      "rgb(110, 116, 119)"
+     ],
+     [
+      "align-right",
+      0,
+      "rgb(110, 116, 119)"
+     ],
+     [
+      "stretch-horizontal",
+      0,
+      "rgb(110, 116, 119)"
+     ],
+     [
+      "align-top",
+      0,
+      "rgb(110, 116, 119)"
+     ],
+     [
+      "align-center-vertical",
+      0,
+      "rgb(110, 116, 119)"
+     ],
+     [
+      "align-bottom",
+      0,
+      "rgb(110, 116, 119)"
+     ],
+     [
+      "stretch-vertical",
+      0,
+      "rgb(110, 116, 119)"
+     ],
+     [
+      "distribute-horizontal",
+      0,
+      "rgb(110, 116, 119)"
+     ],
+     [
+      "distribute-vertical",
+      0,
+      "rgb(110, 116, 119)"
+     ],
+     [
+      "stack-horizontal",
+      0,
+      "rgb(110, 116, 119)"
+     ],
+     [
+      "stack-vertical",
+      0,
+      "rgb(110, 116, 119)"
+     ],
+     [
+      "send-to-back",
+      1,
+      "rgb(46, 46, 46)"
+     ],
+     [
+      "send-backward",
+      1,
+      "rgb(46, 46, 46)"
+     ],
+     [
+      "bring-forward",
+      1,
+      "rgb(46, 46, 46)"
+     ],
+     [
+      "bring-to-front",
+      1,
+      "rgb(46, 46, 46)"
+     ],
+     [
+      "rotate-ccw",
+      1,
+      "rgb(46, 46, 46)"
+     ],
+     [
+      "rotate-cw",
+      1,
+      "rgb(46, 46, 46)"
+     ],
+     [
+      "edit-link",
+      0,
+      "rgb(110, 116, 119)"
+     ],
+     [
+      "ungroup",
+      1,
+      "rgb(46, 46, 46)"
+     ]
     ]
-   ],
+   },
    "rowHint": {
     "look": {
      "tile": {
@@ -3745,30 +3983,268 @@
      ]
     ]
    },
-   "undone": [
-    [
-     "undo",
-     1,
-     "rgb(217, 217, 217)"
+   "undone": {
+    "row": [
+     [
+      "undo",
+      1,
+      "rgb(217, 217, 217)"
+     ],
+     [
+      "redo",
+      1,
+      "rgb(217, 217, 217)"
+     ],
+     [
+      "delete",
+      1,
+      "rgb(217, 217, 217)"
+     ],
+     [
+      "duplicate",
+      1,
+      "rgb(217, 217, 217)"
+     ],
+     [
+      "button",
+      1,
+      "rgb(217, 217, 217)"
+     ]
     ],
-    [
-     "redo",
-     1,
-     "rgb(217, 217, 217)"
+    "panel": [
+     [
+      "align-left",
+      1,
+      "rgb(217, 217, 217)"
+     ],
+     [
+      "align-center-horizontal",
+      1,
+      "rgb(217, 217, 217)"
+     ],
+     [
+      "align-right",
+      1,
+      "rgb(217, 217, 217)"
+     ],
+     [
+      "stretch-horizontal",
+      1,
+      "rgb(217, 217, 217)"
+     ],
+     [
+      "align-top",
+      1,
+      "rgb(217, 217, 217)"
+     ],
+     [
+      "align-center-vertical",
+      1,
+      "rgb(217, 217, 217)"
+     ],
+     [
+      "align-bottom",
+      1,
+      "rgb(217, 217, 217)"
+     ],
+     [
+      "stretch-vertical",
+      1,
+      "rgb(217, 217, 217)"
+     ],
+     [
+      "distribute-horizontal",
+      1,
+      "rgb(217, 217, 217)"
+     ],
+     [
+      "distribute-vertical",
+      1,
+      "rgb(217, 217, 217)"
+     ],
+     [
+      "stack-horizontal",
+      1,
+      "rgb(217, 217, 217)"
+     ],
+     [
+      "stack-vertical",
+      1,
+      "rgb(217, 217, 217)"
+     ],
+     [
+      "send-to-back",
+      1,
+      "rgb(217, 217, 217)"
+     ],
+     [
+      "send-backward",
+      1,
+      "rgb(217, 217, 217)"
+     ],
+     [
+      "bring-forward",
+      1,
+      "rgb(217, 217, 217)"
+     ],
+     [
+      "bring-to-front",
+      1,
+      "rgb(217, 217, 217)"
+     ],
+     [
+      "rotate-ccw",
+      1,
+      "rgb(217, 217, 217)"
+     ],
+     [
+      "rotate-cw",
+      1,
+      "rgb(217, 217, 217)"
+     ],
+     [
+      "edit-link",
+      0,
+      "rgb(189, 192, 194)"
+     ],
+     [
+      "group",
+      1,
+      "rgb(217, 217, 217)"
+     ]
     ]
-   ],
-   "redone": [
-    [
-     "undo",
-     1,
-     "rgb(217, 217, 217)"
+   },
+   "redone": {
+    "row": [
+     [
+      "undo",
+      1,
+      "rgb(217, 217, 217)"
+     ],
+     [
+      "redo",
+      0,
+      "rgb(189, 192, 194)"
+     ],
+     [
+      "delete",
+      1,
+      "rgb(217, 217, 217)"
+     ],
+     [
+      "duplicate",
+      1,
+      "rgb(217, 217, 217)"
+     ],
+     [
+      "button",
+      1,
+      "rgb(217, 217, 217)"
+     ]
     ],
-    [
-     "redo",
-     0,
-     "rgb(189, 192, 194)"
+    "panel": [
+     [
+      "align-left",
+      0,
+      "rgb(189, 192, 194)"
+     ],
+     [
+      "align-center-horizontal",
+      0,
+      "rgb(189, 192, 194)"
+     ],
+     [
+      "align-right",
+      0,
+      "rgb(189, 192, 194)"
+     ],
+     [
+      "stretch-horizontal",
+      0,
+      "rgb(189, 192, 194)"
+     ],
+     [
+      "align-top",
+      0,
+      "rgb(189, 192, 194)"
+     ],
+     [
+      "align-center-vertical",
+      0,
+      "rgb(189, 192, 194)"
+     ],
+     [
+      "align-bottom",
+      0,
+      "rgb(189, 192, 194)"
+     ],
+     [
+      "stretch-vertical",
+      0,
+      "rgb(189, 192, 194)"
+     ],
+     [
+      "distribute-horizontal",
+      0,
+      "rgb(189, 192, 194)"
+     ],
+     [
+      "distribute-vertical",
+      0,
+      "rgb(189, 192, 194)"
+     ],
+     [
+      "stack-horizontal",
+      0,
+      "rgb(189, 192, 194)"
+     ],
+     [
+      "stack-vertical",
+      0,
+      "rgb(189, 192, 194)"
+     ],
+     [
+      "send-to-back",
+      1,
+      "rgb(217, 217, 217)"
+     ],
+     [
+      "send-backward",
+      1,
+      "rgb(217, 217, 217)"
+     ],
+     [
+      "bring-forward",
+      1,
+      "rgb(217, 217, 217)"
+     ],
+     [
+      "bring-to-front",
+      1,
+      "rgb(217, 217, 217)"
+     ],
+     [
+      "rotate-ccw",
+      1,
+      "rgb(217, 217, 217)"
+     ],
+     [
+      "rotate-cw",
+      1,
+      "rgb(217, 217, 217)"
+     ],
+     [
+      "edit-link",
+      0,
+      "rgb(189, 192, 194)"
+     ],
+     [
+      "ungroup",
+      1,
+      "rgb(217, 217, 217)"
+     ]
     ]
-   ],
+   },
    "rowHint": {
     "look": {
      "tile": {
