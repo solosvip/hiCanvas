@@ -4,7 +4,20 @@ import assert from 'node:assert/strict'
 import { mkdtemp, mkdir, writeFile, rm, symlink } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { checkRendererBoundary } from './check-renderer-boundary.mjs'
+
+// #477: a ticket's work copy reaches node_modules (and here every folder) through a link.
+test('依赖经链接到达（工单工作区的 node_modules）时渲染层边界照样放行', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'renderer-linked-boundary-'))
+  try {
+    for (const name of ['renderer', 'model', 'content-channel', 'node_modules']) {
+      await symlink(fileURLToPath(new URL(`../${name}`, import.meta.url)), join(root, name), 'dir')
+    }
+    assert.ok((await checkRendererBoundary({ root })).some(path => path.startsWith('node_modules/react/')))
+    assert.ok((await checkRendererBoundary({ root, geometry: true })).includes('renderer/geometry.js'))
+  } finally { await rm(root, { recursive: true, force: true }) }
+})
 
 test('TipTap仅能由文字视图和schema引用；绘图、模型和几何不能借此放宽依赖', async () => {
   const root = await mkdtemp(join(tmpdir(), 'renderer-text-boundary-'))

@@ -1,9 +1,10 @@
 import './test-sandbox.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises'
+import { mkdtemp, mkdir, writeFile, rm, symlink } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { checkRuntimeBoundary } from './check-runtime-boundary.mjs'
 
 test('运行时完整打包，只依赖编辑层、模型、纯几何与 MIT 数据包', async () => {
@@ -13,6 +14,20 @@ test('运行时完整打包，只依赖编辑层、模型、纯几何与 MIT 数
   assert.ok(inputs.includes('model/index.js'))
   assert.ok(inputs.includes('renderer/geometry.js'))
   assert.ok(inputs.some(path => path.includes('@tldraw/state/')))
+})
+
+// #477: a ticket's work copy reaches node_modules (and here every folder) through a link.
+test('依赖经链接到达（工单工作区的 node_modules）时照样放行，越界照样报红', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'runtime-linked-boundary-'))
+  try {
+    for (const name of ['engine', 'model', 'renderer', 'node_modules']) {
+      await symlink(fileURLToPath(new URL(`../${name}`, import.meta.url)), join(root, name), 'dir')
+    }
+    const inputs = await checkRuntimeBoundary({ root })
+    assert.ok(inputs.includes('engine/interaction/select.js'))
+    assert.ok(inputs.some(path => path.startsWith('node_modules/@tldraw/state/')))
+    await assert.rejects(checkRuntimeBoundary({ root, entryPoints: ['renderer/index.js'] }), /越界：renderer\/|不允许的依赖/)
+  } finally { await rm(root, { recursive: true, force: true }) }
 })
 
 test('纯几何的间接依赖也受运行时守卫约束，渲染入口和 React 仍报红', async () => {
