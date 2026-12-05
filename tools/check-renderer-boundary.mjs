@@ -60,8 +60,10 @@ export async function checkRendererBoundary({ root = projectRoot, geometry = fal
     }
   }
   const entry = geometry ? 'renderer/geometry.js' : 'renderer/index.js'
+  // node_modules may be a link to the main checkout's (a ticket's work copy, #477): kept as spelled.
   const result = await build({
     absWorkingDir: root, entryPoints: [entry], bundle: true, write: false, metafile: true, platform: 'browser', format: 'esm', logLevel: 'silent',
+    preserveSymlinks: true,
     plugins: [{ name: 'renderer-boundary', setup(builder) {
       builder.onLoad({ filter: /[/\\]node_modules[/\\](?:tldraw|@tldraw[/\\](?:editor|assets))[/\\]/ }, () => { throw new Error('拒绝加载受限包源码。') })
       builder.onResolve({ filter: /.*/ }, args => {

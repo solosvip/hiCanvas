@@ -36,8 +36,11 @@ function checkHostAccess(source, path) {
 
 export async function checkRuntimeBoundary({ root = projectRoot, entryPoints = ['engine/runtime/index.js', 'engine/interaction/index.js'] } = {}) {
   root = await realpath(root)
+  // A ticket's work copy reaches node_modules through a link to the main checkout's: kept as it is
+  // spelled here, its packages stay under node_modules/ (#477).
   const result = await build({
     absWorkingDir: root, entryPoints, outdir: '.scratch/runtime-boundary', bundle: true, write: false, metafile: true, platform: 'browser', format: 'esm', logLevel: 'silent',
+    preserveSymlinks: true,
     plugins: [{ name: 'runtime-boundary', setup(builder) {
       builder.onResolve({ filter: /.*/ }, args => {
         const specifier = args.path
@@ -65,7 +68,9 @@ export async function checkRuntimeBoundary({ root = projectRoot, entryPoints = [
     } }],
   })
   const inputs = Object.keys(result.metafile.inputs)
-  if (inputs.some(path => !allowedEngineInput(path))) throw new Error('运行时依赖图越界。')
+  const outside = inputs.filter(path => !allowedEngineInput(path))
+  const named = outside.slice(0, 5).join('、') + (outside.length > 5 ? ` 等 ${outside.length} 个` : '')
+  if (outside.length) throw new Error(`运行时依赖图越界：${named}`)
   if (Object.values(result.metafile.outputs).some(output => output.imports.some(item => item.external))) throw new Error('运行时不能用 external 绕过边界。')
   return inputs
 }

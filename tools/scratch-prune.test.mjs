@@ -45,6 +45,16 @@ test('按规则挑：没被引用又超过 7 天的观察记录、已关工单�
   assert.deepEqual(pruneList(scratch, { named: () => new Set(), closed: null, now }).map(item => item.path).sort(), ['flatten-observation/runs/dark-1', 'flatten-observation/runs/multi-3', 'embed-observation/runs/legacy-Ab'].sort())
 })
 
+// #474: the evidence a failed local native check keeps goes after 14 days, whatever its name says.
+test('真机检查失败的证据：超过 14 天才删，名字里的数字不当工单号', t => {
+  const scratch = scratchOf(t, {
+    'native-failures/20261120T083012 copy-image/': 20, 'native-failures/20261205T090000 host/': 5,
+    'native-failures/20261205T090000 preferences-458/': 3,
+  })
+  const list = pruneList(scratch, { named: () => new Set(), closed: new Set([458]), now })
+  assert.deepEqual(list, [{ path: 'native-failures/20261120T083012 copy-image', why: '超过 14 天的真机检查失败证据' }])
+})
+
 test('引用：只认 main 上的文件，没提到的不算', t => {
   const repo = mkdtempSync(join(tmpdir(), 'scratch-prune-repo-'))
   t.after(() => rmSync(repo, { recursive: true, force: true }))
