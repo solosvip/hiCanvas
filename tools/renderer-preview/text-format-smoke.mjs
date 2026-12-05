@@ -48,6 +48,13 @@ export async function textFormatSmoke(target, output, { opened }) {
   const press = async id => { const b = await box(`[data-text-format="${id}"]`); check(b, `没有显示按钮 ${id}`); await click(b.x + b.w / 2, b.y + b.h / 2) }
   const pressed = () => evaluate(`[...document.querySelectorAll('[data-text-formats] [aria-pressed="true"]')].map(n=>n.dataset.textFormat)`)
   const bar = () => box('[data-text-toolbar]')
+  // The bar shows or hides a frame or two after the key or pointer that changes it, later on a busy
+  // machine (#469): waited for, as long as `until` waits for the editor.
+  async function barShown(expected, message) {
+    const end = Date.now() + 10000
+    while (Date.now() < end) { if (Boolean(await bar()) === expected) return; await delay(20) }
+    throw new Error(message)
+  }
   const focus = () => evaluate(`document.activeElement?.closest?.('[data-text-link-input]')?'link':document.activeElement?.closest?.('.tiptap')?'text':document.activeElement?.closest?.('[data-text-toolbar]')?'bar':document.activeElement?.id||document.activeElement?.tagName`)
   const selected = () => evaluate('window.getSelection().toString()')
   const content = async () => show((await state()).textEditing.content)
@@ -136,15 +143,15 @@ export async function textFormatSmoke(target, output, { opened }) {
     equal(await content(), 'p("Alpha Beta Gamma Delta")', '再点一次全部取消'); equal(await pressed(), [], '取消后的按下状态')
     await key('ArrowRight')
     const b = await box('.tiptap')
-    await mouse('mouseDown', b.x + 4, b.y + 15); check(!await bar(), '按下时浮动栏没有收起')
-    await mouse('mouseMove', b.x + 120, b.y + 15, { drag: true }); check(!await bar(), '拖选时浮动栏没有收起')
-    await mouse('mouseUp', b.x + 120, b.y + 15); await delay(40); check(await bar(), '松手后浮动栏没有出现'); await shot('toolbar-part')
+    await mouse('mouseDown', b.x + 4, b.y + 15); await barShown(false, '按下时浮动栏没有收起')
+    await mouse('mouseMove', b.x + 120, b.y + 15, { drag: true }); await barShown(false, '拖选时浮动栏没有收起')
+    await mouse('mouseUp', b.x + 120, b.y + 15); await barShown(true, '松手后浮动栏没有出现'); await shot('toolbar-part')
     await click(1200, 700)
-    await until(value => !value.textEditing, '点空白结束'); check(!await bar(), '结束编辑后浮动栏还在')
+    await until(value => !value.textEditing, '点空白结束'); await barShown(false, '结束编辑后浮动栏还在')
     await open(doc(p(t('Alpha Beta'))))
-    await key('ArrowRight'); check(!await bar(), '只有光标时浮动栏没有收起')
-    await key('Shift+Left'); check(await bar(), '键盘选字后浮动栏没有出现')
-    await type('x'); check(!await bar(), '打字后浮动栏没有收起')
+    await key('ArrowRight'); await barShown(false, '只有光标时浮动栏没有收起')
+    await key('Shift+Left'); await barShown(true, '键盘选字后浮动栏没有出现')
+    await type('x'); await barShown(false, '打字后浮动栏没有收起')
     await key('Mod+A'); const still = await bar()
     contents.sendInputEvent({ type: 'mouseWheel', x: 700, y: 600, deltaX: 0, deltaY: 60, canScroll: true }); await flush(); await delay(60)
     const moved = await bar(), textMoved = await box('.tiptap')

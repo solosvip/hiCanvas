@@ -23,6 +23,8 @@ export async function runContentSecurity({scriptUrl,desktop=false}){
       const result={type:event.data==='security-probe'?'security-result':'capture-security-result',kind:document.title,
         captureHeld,captureFrame:!!document.querySelector('iframe[data-hicanvas-capture-realm]'),
         captureSibling:attempt(()=>parent.frames[0].frames[0].document.body.textContent),
+        // Whether the first page's capture frame was there when this was sent (its frames are counted across origins, #453).
+        captureReady:attempt(()=>parent.frames[0].length>0).value===true,
         window:attempt(()=>parent.__contentHostSecret),storage:attempt(()=>parent.localStorage.getItem('content-host-secret')),
         sibling:attempt(()=>{const target=parent.frames[0]===window?parent.frames[1]:parent.frames[0];return target.document.body.textContent}),
         domain:attempt(()=>{document.domain='localhost';return document.domain}),nodeDisabled:typeof require==='undefined'&&typeof process==='undefined',bridge:typeof hiCanvasDesktop,thirdParty:window.__thirdPartyLoaded===true,requests:[]};
@@ -88,7 +90,10 @@ export async function runContentSecurity({scriptUrl,desktop=false}){
       const ask=()=>{for(const frame of frames)frame.contentWindow.postMessage('capture-security-probe',new URL(frame.src).origin)}
       let poll=setInterval(ask,50)
       try{
-        await until(()=>captureReports.size===3&&[...captureReports.values()].some(result=>result.captureFrame))
+        // The two others' answers count once they were sent with the capture frame there: one sent before it is a TypeError,
+        // not a refusal (#453).
+        const settled=()=>[...captureReports.values()].filter(result=>!result.captureFrame).every(result=>result.captureReady)
+        await until(()=>captureReports.size===3&&[...captureReports.values()].some(result=>result.captureFrame)&&settled())
         check('截图停在受控等待点，未释放RAF不能自然完成',[...captureReports.values()].some(result=>result.captureFrame&&result.captureHeld))
         let blocked=false
         try{void frames[0].contentWindow.frames[0].document}catch(error){blocked=error.name==='SecurityError'}
