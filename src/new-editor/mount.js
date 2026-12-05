@@ -15,6 +15,7 @@ import { createToasts } from './toasts.js'
 import { attachMinimap } from './minimap.js'
 import { followRequests } from './request-feedback.js'
 import { createCanvasOutputPort } from './output.js'
+import { createFlattenUpload } from './flatten-upload.js'
 
 // The new editor on one board (#395): the runtime on the product's channel, the
 // window-free interaction, the renderer and the window's input. The board's element is
@@ -68,12 +69,17 @@ export async function mountNewEditor(host, {
     // The board as a picture: copied as an image (⌘⇧C) and downloaded (#463); not printed yet.
     const output = createCanvasOutputPort({ canvas })
     disposers.push(() => output.dispose())
+    // What media and flattened pictures are saved under: this board, by this window.
+    const metadata = { persistent: true, conversationId: boardId, actor, viewState: { currentPageId: pageId } }
+    // The chosen objects made into one picture saved with the board (⇧F, #465), a PNG as on the
+    // preview page.
+    const flatten = createFlattenUpload({ metadata, document, host: canvas, format: 'png' })
     const interaction = createCanvasInteraction({
       session, camera, pageId, toolIds: Object.keys(canvasToolRegistry), boardId, reduceMotion, measureFrameTitle, clipboard: clipboard.port, bookmarkMetadata,
       handleMetrics: canvasHandleMetrics, viewport: { w: canvas.clientWidth, h: canvas.clientHeight },
       theme: { preference: 'system', system: system() }, openLink,
       onRequestFocus: target => { if (target === 'canvas') canvas.focus({ preventScroll: true }) },
-      chooseMedia: () => media?.choose(), output: output.port,
+      chooseMedia: () => media?.choose(), output: output.port, flatten,
     })
     disposers.push(() => interaction.dispose())
     output.attach(session, interaction)
@@ -111,7 +117,6 @@ export async function mountNewEditor(host, {
       attachMinimap: place => attachMinimap(place, interaction, { store: session.store, pageId, host: canvas, dispatch: input.dispatch }),
     })
     disposers.push(() => ui.unmount())
-    const metadata = { persistent: true, conversationId: boardId, actor, viewState: { currentPageId: pageId } }
     media = createMediaIntake({ area: dropArea, canvas, session, interaction, metadata, onError: report })
     disposers.push(() => media.dispose())
     disposers.push(clipboard.attach(interaction, { onFiles: media.paste }))

@@ -1,10 +1,14 @@
 import { preflightCanvasExport, renderCanvasExport } from '../../renderer/index.js'
-import { createMediaUploadAttempt } from '../../src/new-editor/media-upload-attempt.js'
+import { createMediaUploadAttempt } from './media-upload-attempt.js'
 
 // Format is one capability setting, shared by preflight, rendering and upload.
 // Its final value follows the separately measured SVG sanitizer pixel evidence.
+// The new editor's host (#465) and the preview page both use it. A board is named as the local
+// service names it: a generated id, or `legacy` for the first board kept from before.
 export function createFlattenUpload({ metadata, document, host, format }) {
-  if (!metadata.persistent || !/^[0-9a-f-]{36}$/.test(metadata.conversationId) || !['svg', 'png'].includes(format)) throw new Error('扁平化需要隔离画板和明确输出格式。')
+  if (!metadata.persistent || !/^(legacy|[0-9a-f-]{36})$/.test(metadata.conversationId) || !['svg', 'png'].includes(format)) {
+    throw new Error('扁平化需要隔离画板和明确输出格式。')
+  }
   return Object.freeze({ format,
     preflight: preflightCanvasExport,
     render: (snapshot, options) => renderCanvasExport(snapshot, { ...options, document, host }),
@@ -23,7 +27,8 @@ export function createFlattenUpload({ metadata, document, host, format }) {
           if (format === 'svg') {
             const prepared = await attempt.request({ purpose: 'file-import-prepare', dataUrl })
             signal.throwIfAborted()
-            if (typeof prepared.dataUrl !== 'string' || !prepared.dataUrl.startsWith('data:image/svg+xml;base64,')) throw new Error('SVG准备回执无效。')
+            // The same kind of data address as the one sent (an SVG, checked above).
+            if (typeof prepared.dataUrl !== 'string' || !prepared.dataUrl.startsWith(`data:${result.mime};base64,`)) throw new Error('SVG准备回执无效。')
             dataUrl = prepared.dataUrl
             for (const warning of prepared.warnings || []) warnings.add(warning)
           }

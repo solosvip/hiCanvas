@@ -164,6 +164,8 @@ try {
     middleEditing: true, pressedOn: 'text-editing', editing: false, words: 'Hix', selected: ['shape:c'],
     ...process.platform === 'darwin' && { controlSelected: ['shape:b'], controlDragged: false },
   })
+  // ⇧F in the product app (#465): the rectangle becomes one PNG saved with the board, chosen.
+  assert.deepEqual(report.flattened, { made: 1, picture: true, selected: true })
   // Built as `npm run build` does, in a process of its own: the development server above has
   // already put this one in development mode, and a build here would keep the switch.
   const dist = join(output, 'dist'), assets = join(dist, 'app-assets'), { NODE_ENV, ...env } = process.env

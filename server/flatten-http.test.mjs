@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { access, readdir } from 'node:fs/promises'
 import { fixture } from './test-helpers.mjs'
 import { createEditorSession, createCanvasInteraction } from '../engine/index.js'
-import { createFlattenUpload } from '../tools/renderer-preview/flatten-upload.js'
+import { createFlattenUpload } from '../src/new-editor/flatten-upload.js'
 import { rasterFiles } from '../tools/renderer-preview/image-fixtures.js'
 
 // Default: one source. #236 cases pass several far-apart sources (one image each).
