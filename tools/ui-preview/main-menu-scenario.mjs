@@ -1,4 +1,5 @@
 import { measure } from './scenario.mjs'
+import { centre, pointerSteps } from './steps.mjs'
 
 // The main menu (#457), met the way a person meets it: its button at rest, under the pointer and
 // with its hint; the menu and each of its submenus opened by the pointer with nothing chosen, and
@@ -95,15 +96,10 @@ async function readPage(driver, expression) {
   if (answer.error) throw new Error(`页面里读 ${expression} 出错：${answer.error}`)
   return answer.value
 }
-const centre = b => [b[0] + b[2] / 2, b[1] + b[3] / 2]
 const away = [1300, 300]
 // On the synthetic board (readings-check.mjs gives the old app and the new editor the same one): a
 // rectangle, a blue one and an ellipse.
 const first = [300, 300], second = [600, 300]
-const codes = {
-  ArrowDown: [40, 'ArrowDown'], ArrowUp: [38, 'ArrowUp'], ArrowRight: [39, 'ArrowRight'], ArrowLeft: [37, 'ArrowLeft'], Escape: [27, 'Escape'],
-  '.': [190, 'Period'],
-}
 const submenus = [['edit-button'], ['view-button'], ['export-all-as-button'], ['edit-button', 'copy-as-button'], ['edit-button', 'export-as-button']]
 
 // The steps the main menu is met with, for its readings and for those of the menus in it (偏好,
@@ -111,7 +107,7 @@ const submenus = [['edit-button'], ['view-button'], ['export-all-as-button'], ['
 // and the keys, the menu opened and closed, its submenus opened by resting on their rows.
 export function menuSteps(driver) {
   const read = expression => readPage(driver, expression)
-  const move = async ([x, y], ms = 250) => { await driver.mouse('mouseMoved', x, y); await driver.wait(ms) }
+  const { move, key, letter, choose, start: begin } = pointerSteps(driver, { key: 250, letter: 500, choose: 400 })
   const at = async id => {
     const found = await read(`t => t.box(t.find(${JSON.stringify(id)}))`)
     if (!found) throw new Error(`找不到 ${id}`)
@@ -119,15 +115,6 @@ export function menuSteps(driver) {
   }
   // A part by its test id, or a point.
   const click = async target => { await driver.click(...(Array.isArray(target) ? target : await at(target))); await driver.wait(500) }
-  const key = async (name, modifiers = 0) => { const [vk, code] = codes[name]; await driver.key(name, code, modifiers, { vk }); await driver.wait(250) }
-  const letter = async (k, modifiers) => {
-    await driver.key(k, `Key${k.toUpperCase()}`, modifiers, { vk: k.toUpperCase().charCodeAt(0) }); await driver.wait(500)
-  }
-  const choose = async (point, modifiers = 0) => {
-    await driver.mouse('mouseMoved', ...point)
-    await driver.mouse('mousePressed', ...point, { modifiers }); await driver.mouse('mouseReleased', ...point, { modifiers })
-    await driver.wait(400)
-  }
   // Opened by its button and closed by it again (Esc on the old one lets go of what is chosen, #461);
   // one left open (the old one's stays open after 恢复 100%) is closed first.
   const closeMenu = async () => { if (await read('t => t.open()')) await click('main-menu.button') }
@@ -146,11 +133,7 @@ export function menuSteps(driver) {
     return value
   }
   // The board chosen away from the shapes, made dark by ⌘/ for the dark readings, the pointer away.
-  const start = async theme => {
-    await driver.click(...away)
-    if (theme === 'dark') { await driver.key('/', 'Slash', 4, { vk: 191 }); await driver.wait(600) }
-    await move(away)
-  }
+  const start = theme => begin(theme, away)
   // The page loaded again, until `ready` (an expression) holds.
   const reload = async ready => {
     await driver.run('window.__menuReloading = true; setTimeout(() => location.reload(), 0); true')

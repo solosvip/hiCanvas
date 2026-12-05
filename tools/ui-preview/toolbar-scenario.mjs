@@ -1,4 +1,5 @@
 import { measure } from './scenario.mjs'
+import { centre, pointerSteps } from './steps.mjs'
 
 // The bottom toolbar, met the way a person meets it (#438): at rest and under the pointer, its
 // hints, every button's key in its name, 标注 and the tool lock, the panel of more tools by pointer
@@ -64,19 +65,13 @@ async function read(driver, expression) {
   if (answer.error) throw new Error(`页面里读 ${expression} 出错：${answer.error}`)
   return answer.value
 }
-const centre = b => [b[0] + b[2] / 2, b[1] + b[3] / 2]
 const away = [1300, 300]
-const keys = { ArrowRight: 39, ArrowLeft: 37, ArrowDown: 40, ArrowUp: 38, Escape: 27, Tab: 9 }
 
 export async function readToolbar(driver, { theme = 'light' } = {}) {
-  const r = {}, move = async ([x, y], ms = 250) => { await driver.mouse('mouseMoved', x, y); await driver.wait(ms) }
+  const r = {}, { move, key, letter, start } = pointerSteps(driver)
   const at = async name => centre(await read(driver, `t => t.box(t.find(${JSON.stringify(name)}))`))
-  const key = async (name, modifiers = 0) => driver.key(name, name, modifiers, { vk: keys[name] })
-  const letter = async k => driver.key(k, /\d/.test(k) ? `Digit${k}` : `Key${k.toUpperCase()}`, 0, { vk: k.toUpperCase().charCodeAt(0) })
   // The keys belong to the board: a click on an empty place, with the select tool, gives it the focus.
-  await driver.click(...away)
-  if (theme === 'dark') { await driver.key('/', 'Slash', 4, { vk: 191 }); await driver.wait(600) }
-  await move(away)
+  await start(theme, away)
   r.rest = { items: await read(driver, 't => t.items()'), ...await read(driver, 't => t.looks()'), words: await read(driver, 't => t.words()') }
   for (const name of ['handle', 'annotation', 'select', 'hand', 'more-button']) r.rest[name] = await read(driver, `t => t.look('${name}')`)
   if (theme === 'light') r.rest.icons = await read(driver, 't => t.items().map(([id]) => id === "separator" ? null : [id, t.shape(t.find(id))])')

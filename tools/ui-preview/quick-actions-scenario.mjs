@@ -1,4 +1,5 @@
 import { measure } from './scenario.mjs'
+import { centre, pointerSteps } from './steps.mjs'
 
 // The quick buttons at the top left and the 操作 panel (#439), met the way a person meets them: the
 // row at rest in the zone it lies in, with nothing to undo yet; something changed and then nothing,
@@ -97,26 +98,15 @@ async function read(driver, expression) {
   if (answer.error) throw new Error(`页面里读 ${expression} 出错：${answer.error}`)
   return answer.value
 }
-const centre = b => [b[0] + b[2] / 2, b[1] + b[3] / 2]
 const away = [1300, 300]
 // On the synthetic board (readings-check.mjs gives the old app and the new editor the same one): a
 // rectangle, a blue one and an ellipse.
 const first = [300, 300], second = [600, 300]
-const codes = { ArrowRight: [39, 'ArrowRight'], ArrowLeft: [37, 'ArrowLeft'], Home: [36, 'Home'], End: [35, 'End'], Tab: [9, 'Tab'], Escape: [27, 'Escape'] }
 
 export async function readQuickActions(driver, { theme = 'light' } = {}) {
-  const r = {}, move = async ([x, y], ms = 250) => { await driver.mouse('mouseMoved', x, y); await driver.wait(ms) }
+  const r = {}, { move, key, letter, choose, start } = pointerSteps(driver, { key: 200, letter: 500, choose: 400 })
   const at = async id => centre(await read(driver, `t => t.box(t.find(${JSON.stringify(id)}))`))
   const press = async id => { await driver.click(...await at(id)); await driver.wait(600) }
-  const key = async (name, modifiers = 0) => { const [vk, code] = codes[name]; await driver.key(name, code, modifiers, { vk }); await driver.wait(200) }
-  const letter = async (k, modifiers) => {
-    await driver.key(k, `Key${k.toUpperCase()}`, modifiers, { vk: k.toUpperCase().charCodeAt(0) }); await driver.wait(500)
-  }
-  const choose = async (point, modifiers = 0) => {
-    await driver.mouse('mouseMoved', ...point)
-    await driver.mouse('mousePressed', ...point, { modifiers }); await driver.mouse('mouseReleased', ...point, { modifiers })
-    await driver.wait(400)
-  }
   // The row's greying, and the panel's opened and then closed again by its button.
   const greying = async () => {
     const value = { row: await read(driver, 't => t.rowStates()') }
@@ -125,9 +115,7 @@ export async function readQuickActions(driver, { theme = 'light' } = {}) {
     await press('actions-menu.button')
     return value
   }
-  await driver.click(...away)
-  if (theme === 'dark') { await driver.key('/', 'Slash', 4, { vk: 191 }); await driver.wait(600) }
-  await move(away)
+  await start(theme, away)
   r.rest = { zone: await read(driver, 't => t.zone()'), row: await Promise.all(row.map(id => read(driver, `t => t.seen(${JSON.stringify(id)})`))) }
 
   // Something changed (moved there and back), then nothing chosen: there is something to undo.
