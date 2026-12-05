@@ -87,7 +87,11 @@ export async function reclickSmoke(target, output, part) {
     await load(text(300, 250, doc('Some longer words'), { size: 'xl' }), geo('b', 300, 400, 160, 120, label('B')), geo('c', 520, 400, 160, 120, label('C'))); await camera(0, 0, 1)
     // The first click selects; with Shift or Ctrl nothing is edited; neither with
     // several selected, whose click selects one of them.
-    await click([380, 460]); equal([await edits(), ...await selection()], [null, ['b'], 'page:page'], '第一下只选中'); await click([380, 460], { modifiers: 2 }); equal(await edits(), null, '按着 Ctrl'); await press('Escape'); await click([380, 460])
+    await click([380, 460]); equal([await edits(), ...await selection()], [null, ['b'], 'page:page'], '第一下只选中')
+    await click([380, 460], { modifiers: 2 }); equal(await edits(), null, '按着 Ctrl')
+    // On a Mac ⌃ with a click is a right press, which opens the board's menu: Esc first shuts it (#440).
+    for (let i = 0; i < 2 && (await selection())[0].length; i++) await press('Escape')
+    await click([380, 460])
     await click([380, 460], SHIFT); equal([await edits(), ...await selection()], [null, [], 'page:page'], '按着 Shift 取消'); await click([380, 460]); await click([600, 460], SHIFT); equal(await selection(), [['b', 'c'], 'page:page'], '两个')
     await click([380, 460]); equal([await edits(), ...await selection()], [null, ['b'], 'page:page'], '点其中一个只选它'); await click([380, 460]); equal(await edits(), 'b', '再点就写字'); equal(await caret(), 1, '光标'); await calm()
     await apart(); await move([380, 460]); await down([380, 460]); await move([386, 460], { buttons: 1, button: 'left' }); equal((await state()).mode, 'dragging', '移过 4 像素是拖动'); await press('Escape'); await up([386, 460]); equal(await edits(), null, '拖动不写字')

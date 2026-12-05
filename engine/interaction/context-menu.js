@@ -13,7 +13,9 @@ const turnedWhole = new Set(['arrow', 'line', 'draw', 'image', 'group'])
 // nothing); ⌘⇧Enter opens it in the middle of what is chosen, with nothing chosen not at all, and
 // says so (`keys`), as the menu then starts on its first row. While it is open a press on the
 // board only shuts it, but a right press does what it always does, and the host's request opens
-// the menu again where it was. The interface shuts it (`close`). `arrange` says whether it offers
+// the menu again where it was. The interface shuts it (`close`); so does Esc while the board has
+// the keys, what is chosen kept, as the old menu's Esc (the interface's own, where the focus is in
+// it, comes to the same, #440). `arrange` says whether it offers
 // arranging: for two objects or more that can be lined up, or one that turns over as a whole.
 export function createContextMenu({ read, change, selection, kindOf, canRun }) {
   change({ contextMenu: null })
@@ -34,6 +36,7 @@ export function createContextMenu({ read, change, selection, kindOf, canRun }) {
         return true
       }
       if (input.type === 'pointer_down' && state.contextMenu && input.button !== 2) { close(); return true }
+      if (input.type === 'key_down' && state.contextMenu && matchesCanvasShortcut('escape', input)) { close(); return true }
       if (!matchesCanvasShortcut('context-menu', input) || state.toolId !== 'select' || !state.selectedIds.length) return false
       const frame = selection.get(state.selectedIds, state.selectionRotation)
       open(canvasToScreen(framePoint(frame, { x: frame.w / 2, y: frame.h / 2 }), state.camera), true)

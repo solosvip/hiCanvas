@@ -75,6 +75,18 @@ test('选中图片时 ⌘⇧Enter 打开菜单、不进裁剪；Enter 和 ⇧Ent
   } finally { f.close() }
 })
 
+test('画板拿着键时 Esc 只关菜单、选中的照旧，再按 Esc 才取消选中（旧版菜单里的 Esc 也只关菜单）', async () => {
+  const f = await creationFixture({ commands: shapes })
+  try {
+    rightClick(f, 150, 150)
+    assert.equal(input(f, { type: 'key_down', key: 'Escape', code: 'Escape' }), true)
+    input(f, { type: 'key_up', key: 'Escape', code: 'Escape' })
+    assert.deepEqual([menu(f), f.interaction.state.get().selectedIds], [null, ['shape:a']])
+    input(f, { type: 'key_down', key: 'Escape', code: 'Escape' })
+    assert.deepEqual(f.interaction.state.get().selectedIds, [])
+  } finally { f.close() }
+})
+
 test('开着菜单时在画板上按一下只关菜单，不选也不拖；右键照常选中按到的，再在那里打开', async () => {
   const f = await creationFixture({ commands: shapes })
   try {

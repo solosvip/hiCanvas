@@ -73,7 +73,7 @@ const getState = () => {
     focusedGroupId: state?.focusedGroupId, isWrapMode: state?.isWrapMode, selectedIds: state ? [...state.selectedIds] : [], hoveredId: state?.hoveredId || null, mode: state?.mode || 'idle', toolId: state?.toolId, temporaryTool: state?.temporaryTool, contentOffscreen: state?.contentOffscreen, needsFrame: state?.needsFrame, edgeScrolling: state?.edgeScrolling, shortcutsEnabled: state?.shortcutsEnabled, inputContext: state ? { ...state.inputContext } : null,
     creation: state?.creation && structuredClone(state.creation),
     snappingPreferences: state?.snappingPreferences && { ...state.snappingPreferences },
-    textEditing: state?.textEditing && structuredClone(state.textEditing),
+    textEditing: state?.textEditing && structuredClone(state.textEditing), contextMenu: state?.contextMenu && structuredClone(state.contextMenu),
     imageAltEditing: state?.imageAltEditing && structuredClone(state.imageAltEditing),
     embedEditing: state?.embedEditing && structuredClone(state.embedEditing),
     bookmarkEditing: state?.bookmarkEditing && structuredClone(state.bookmarkEditing), bookmarkJobs: state?.bookmarkJobs && structuredClone(state.bookmarkJobs),
