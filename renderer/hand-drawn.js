@@ -171,7 +171,7 @@ function markLines(geo, decorations, w, h, width) {
 // keyed by document props, so removed records can be collected.
 export function getHandDrawnContour(shape) {
   if (shape?.type !== 'geo' || shape.props?.dash !== 'draw') return null
-  const props = shape.props, contour = getGeoContour(props)
+  const props = shape.props, contour = getGeoContour(shape)
   if (!contour) return null
   const signature = `${shape.id}:${props.geo}:${props.w}:${props.h}:${props.growY || 0}:${props.size}:${props.scale || 1}`
   const previous = cache.get(props)

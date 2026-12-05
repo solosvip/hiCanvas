@@ -1,6 +1,7 @@
 import { decodeStrokePoints } from './stroke-points.js'
 import { strokePoints, trimStart, trimEnd, mouseRadii, penRadii, partition, preparePiece, edges, edgePath, centerPath, dotPath } from './freehand.js'
 import { INK_WIDTHS, HIGHLIGHT_WIDTHS, penWidth } from './stroke-metrics.js'
+import { seededIntegers } from './seeded-random.js'
 
 // What a pen, marker or highlighter record paints, as the legacy editor paints it (#378;
 // rules measured on the running legacy editor, see ./freehand.js). The result is data:
@@ -66,15 +67,8 @@ export function inkInputs(props) {
 }
 
 // A single tap's dot is a little larger or smaller from one object to the next. Legacy
-// takes the first number of Marsaglia's xorshift128 seeded with the object's id (the
-// seeding of the MIT seedrandom package's xor128): size × (1 + n / 2³² / 3).
-export function tapJitter(id) {
-  let x = 0, y = 0, z = 0, w = 0
-  const next = () => { const t = x ^ (x << 11); x = y; y = z; z = w; w ^= (w >>> 19) ^ t ^ (t >>> 8); return w }
-  const seed = String(id)
-  for (let k = 0; k < seed.length + 64; k++) { x ^= seed.charCodeAt(k) | 0; next() }
-  return 1 + (next() | 0) / 2 ** 32 / 3
-}
+// takes the first number seeded with the object's id: size × (1 + n / 2³² / 3).
+export const tapJitter = id => 1 + seededIntegers(id)() / 2 ** 32 / 3
 
 const extent = points => {
   const xs = points.map(p => p.x), ys = points.map(p => p.y)

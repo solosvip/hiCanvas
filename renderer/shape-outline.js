@@ -93,7 +93,7 @@ const outlines = Object.freeze({
   geo(shape) {
     const drawn = getHandDrawnContour(shape)
     if (drawn) return [curved(drawn.center, true, drawn.centerPath), ...drawn.marks.map((mark, i) => curved(mark, false, drawn.markPaths[i]))]
-    const contour = getGeoContour(shape.props)
+    const contour = getGeoContour(shape)
     if (!contour) return []
     return [contour.continuous ? curved(contour.outline, true, contour.path) : closed(contour.outline), ...contour.decorations.map(open)]
   },
