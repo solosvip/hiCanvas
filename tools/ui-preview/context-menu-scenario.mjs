@@ -8,8 +8,8 @@ import { pointerSteps } from './steps.mjs'
 // by the window's right edge and bottom; a row chosen (复制副本: one shape more, the menu shut, the
 // focus back on the board); ⌘⇧Enter on one shape (the menu in the selection's middle, the focus on
 // its first row) and with nothing chosen, the keys moving in it, Esc; a second right press while it
-// is open; on the board once it is empty; a right press with the pen in hand; a left press while
-// it is open. In both themes. The same steps run on the old interface, to take the readings kept in
+// is open; a locked shape's own menu and unlocking it there (#482); on the board once it is empty;
+// a right press with the pen in hand; a left press while it is open. In both themes. The same steps run on the old interface, to take the readings kept in
 // context-menu-readings.json, and on the new editor, to check it against them.
 
 // On the synthetic board (readings-check.mjs): a rectangle, a blue one and an ellipse.
@@ -76,6 +76,17 @@ export async function readContextMenu(driver, { theme = 'light' } = {}) {
   await choose(s.away)
   await key('Enter', 4 | 8)
   r.noneByKeys = [await open(), await active()]
+
+  // What is locked (#482): ⇧L on the first shape; a right press on it chooses it for a menu of its
+  // own (its 编辑 not read: the old one's 扁平化 is left out on purpose), which Esc shuts, letting
+  // it go; 锁定/解锁 from 编辑 unlocks it, chosen still.
+  await choose(first); await letter('L', 8); await choose(s.away)
+  r.locked = (await survey(first, [])).top
+  r.lockedEscaped = [await open(), await chosen(), await shapes()]
+  await rightClick(first); await sub('edit-button')
+  await move(await at('context-menu.toggle-lock'), 300); await s.click('context-menu.toggle-lock'); await driver.wait(400)
+  r.unlocked = [await open(), await chosen(), await active(), await shapes()]
+  await choose(s.away)
 
   // While it is open, a right press on a shape opens it there.
   await rightClick(beside); await rightClick(first)

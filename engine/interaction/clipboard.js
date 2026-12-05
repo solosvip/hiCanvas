@@ -36,7 +36,8 @@ export function createClipboardActions({ session, read, change, report, boardId,
   }
   function cancel() { shift = false; if (pending) pending.cancelled = true }
   function check(token) {
-    if (token.cancelled || reason({ own: true }) || JSON.stringify(read().selectedIds) !== token.selection) throw new CanvasEditError('剪贴板操作期间会话、输入归属或画板已变化。', 'conflict')
+    const chosen = token.selection == null || JSON.stringify(read().selectedIds) === token.selection
+    if (token.cancelled || reason({ own: true }) || !chosen) throw new CanvasEditError('剪贴板操作期间会话、输入归属或画板已变化。', 'conflict')
     if (token.recordBasis) {
       const current = session.store.getStoreSnapshot()
       assertRecordBasis(current, token.recordBasis, getRecordDependencies(current, token.commands))
@@ -48,7 +49,9 @@ export function createClipboardActions({ session, read, change, report, boardId,
     change({ lastError: null, lastNotice: null })
     if (action === 'paste-at-cursor') { change({ pasteAtCursor: !read().pasteAtCursor }); return { status: 'preference' } }
     if (!port || typeof port[action === 'paste' ? 'read' : 'write'] !== 'function') return unavailable('unsupported')
-    const token = { revision: session.state.get().revision, selection: JSON.stringify(read().selectedIds), cancelled: false }
+    // What is copied is taken at once: choosing something else meanwhile leaves it as it is, so the
+    // menu may drop what is locked once it has shut (#482). Cutting and pasting go by the selection.
+    const token = { revision: session.state.get().revision, selection: action === 'copy' ? null : JSON.stringify(read().selectedIds), cancelled: false }
     const snapshot = structuredClone(session.store.getStoreSnapshot())
     const state = { ...read(), selectedIds: [...read().selectedIds] }, screenPoint = point || { x: state.viewport.w / 2, y: state.viewport.h / 2 }
     const worldPoint = screenToCanvas(screenPoint, state.camera)

@@ -51,7 +51,8 @@ export function contextMenuState(interaction) {
 // an embed into a bookmark or back, 锁定/解锁), 排列 and 层级 while something is chosen; 剪切, 复制,
 // 粘贴, 复制副本, 删除; 复制为 and 导出为 and 选中全部 while the board has anything. A row shows only
 // where it does something, and a group without rows is left out with its line. A row chosen runs
-// once the menu has closed and the focus is back on the board.
+// once the menu has closed and the focus is back on the board. On what is locked, chosen by the
+// right press, only reading it and its lock are offered (#482).
 export function CanvasContextMenu({ interaction, onError }) {
   const shown = JSON.parse(useValue('context menu', () => JSON.stringify(contextMenuState(interaction)), [interaction]))
   const pending = useRef(null), afterClose = { later: act => { pending.current = act } }
@@ -78,8 +79,13 @@ export function CanvasContextMenu({ interaction, onError }) {
   const reorder = () => sub('reorder', text.reorder, group(...reorderRows.map(offeredRow)))
   return h(ContextMenu, {
     at: shown?.at ?? null, keys: Boolean(shown?.keys), className: 'ui-context-menu', 'data-testid': 'context-menu',
-    onOpenChange: open => { if (!open) interaction.closeContextMenu() },
-    onCloseAutoFocus: () => { const act = pending.current; pending.current = null; if (act) press(act, onError) },
+    // Shut to run a row, what is locked stays chosen for it and is let go once it has run (#482).
+    onOpenChange: open => { if (!open) interaction.closeContextMenu({ running: Boolean(pending.current) }) },
+    onCloseAutoFocus: () => {
+      const act = pending.current; pending.current = null
+      if (!act) return
+      try { press(act, onError) } finally { interaction.closeContextMenu() }
+    },
   }, ...lines(
     group(has.has('chosen') && edit(), has.has('arrange') && arrange(), has.has('reorder-front') && reorder()),
     group(has.has('cut') && action('cut', true), has.has('copy') && action('copy', true), action('paste', true),

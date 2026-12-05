@@ -17,7 +17,13 @@ const scalable = context => Boolean(context.frame && context.canScale !== false)
 // is 1.1 / its reciprocal. Menu stack/pack gap=10 and frame padding=50.
 // Two-selection menu has stretch/pack; stack/distribute first appear at three.
 export const canvasActions = Object.freeze([
-  ...[['copy', '复制', 'c'], ['cut', '剪切', 'x'], ['paste', '粘贴', 'v']].map(([id, label, key]) => entry(id, label, id === 'paste' ? 0 : 1, context => ({ clipboard: id, selectedIds: context.ids }), shortcut([key], { mod: true, ...(id === 'paste' && { shift: undefined }) }))),
+  // Copying reads: what is locked, itself or by what it is in, is copied as well, as the old menu
+  // offers it for what the right press chose (#482).
+  ...[['copy', '复制', 'c'], ['cut', '剪切', 'x'], ['paste', '粘贴', 'v']].map(([id, label, key]) => Object.freeze({
+    ...entry(id, label, id === 'paste' ? 0 : 1, context => ({ clipboard: id, selectedIds: context.ids }),
+      shortcut([key], { mod: true, ...(id === 'paste' && { shift: undefined }) })),
+    ...(id === 'copy' && { allowLocked: 'any' }),
+  })),
   // #211 legacy v0.0.106: offscreen native input and a private clipboard
   // recorded two PNG writes on key repeat. Keep the binding and write once.
   ...['svg', 'png'].map(format => Object.freeze({ ...entry(`copy-as-${format}`, `复制为 ${format.toUpperCase()}`, 0,
