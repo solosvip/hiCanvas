@@ -1,0 +1,46 @@
+// The pointer and the keys as a person uses them, shared by the scenarios that read a part of the
+// interface against the old one (#471). Each scenario gives how long it lets the page settle after a
+// key, a letter and a left press, as its old readings were taken; the driver's key itself waits too.
+export const centre = b => [b[0] + b[2] / 2, b[1] + b[3] / 2]
+
+// Keys by their names, as the window gets them: the virtual key and the code.
+const codes = {
+  ArrowDown: [40, 'ArrowDown'], ArrowUp: [38, 'ArrowUp'], ArrowRight: [39, 'ArrowRight'], ArrowLeft: [37, 'ArrowLeft'],
+  Escape: [27, 'Escape'], Enter: [13, 'Enter'], Tab: [9, 'Tab'], Home: [36, 'Home'], End: [35, 'End'], Backspace: [8, 'Backspace'],
+  '.': [190, 'Period'], '/': [191, 'Slash'],
+}
+
+export function pointerSteps(driver, { key: afterKey = 0, letter: afterLetter = 0, choose: afterChoose = 400 } = {}) {
+  const settle = async ms => { if (ms) await driver.wait(ms) }
+  const move = async ([x, y], ms = 250) => { await driver.mouse('mouseMoved', x, y); await driver.wait(ms) }
+  // A named key (an arrow, Esc, Enter, Tab, Home, End, Backspace, '.', '/'), with keys held.
+  const key = async (name, modifiers = 0) => {
+    if (!codes[name]) throw new Error(`没有登记的键：${name}`)
+    const [vk, code] = codes[name]
+    await driver.key(name, code, modifiers, { vk }); await settle(afterKey)
+  }
+  // A letter or a digit, with keys held.
+  const letter = async (k, modifiers = 0) => {
+    await driver.key(k, /\d/.test(k) ? `Digit${k}` : `Key${k.toUpperCase()}`, modifiers, { vk: k.toUpperCase().charCodeAt(0) })
+    await settle(afterLetter)
+  }
+  // A left press at a point, with keys held.
+  const choose = async (point, modifiers = 0) => {
+    await driver.mouse('mouseMoved', ...point)
+    await driver.mouse('mousePressed', ...point, { modifiers }); await driver.mouse('mouseReleased', ...point, { modifiers })
+    await settle(afterChoose)
+  }
+  // A right press, as the window gets one from the mouse: down and up with the right button.
+  const rightClick = async ([x, y], ms = 500) => {
+    await driver.mouse('mouseMoved', x, y)
+    await driver.mouse('mousePressed', x, y, { button: 'right', buttons: 2 }); await driver.mouse('mouseReleased', x, y, { button: 'right', buttons: 0 })
+    await driver.wait(ms)
+  }
+  // The board chosen at `away`, made dark by ⌘/ for the dark readings, the pointer left there.
+  const start = async (theme, away) => {
+    await driver.click(...away)
+    if (theme === 'dark') { await driver.key('/', 'Slash', 4, { vk: 191 }); await driver.wait(600) }
+    await move(away)
+  }
+  return { move, key, letter, choose, rightClick, start }
+}

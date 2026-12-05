@@ -1,4 +1,5 @@
 import { measure } from './scenario.mjs'
+import { centre, pointerSteps } from './steps.mjs'
 
 // The navigation at the bottom left and the button back to the content (#442), met the way a
 // person meets them: at rest (where the panel is painted, and its rim), the zoom under the
@@ -56,15 +57,11 @@ async function read(driver, expression) {
   if (answer.error) throw new Error(`页面里读 ${expression} 出错：${answer.error}`)
   return answer.value
 }
-const centre = b => [b[0] + b[2] / 2, b[1] + b[3] / 2]
 const away = [1300, 300]
-const keys = { ArrowDown: 40, ArrowUp: 38, Escape: 27, Enter: 13 }
 
 export async function readNavigation(driver, { theme = 'light' } = {}) {
-  const r = {}, move = async ([x, y], ms = 250) => { await driver.mouse('mouseMoved', x, y); await driver.wait(ms) }
+  const r = {}, { move, key, letter: digit, start } = pointerSteps(driver)
   const at = async id => centre(await read(driver, `t => t.box(t.find(${JSON.stringify(id)}))`))
-  const key = async (name, modifiers = 0) => driver.key(name, name, modifiers, { vk: keys[name] })
-  const digit = async (k, modifiers) => driver.key(k, `Digit${k}`, modifiers, { vk: k.charCodeAt(0) })
   const farAway = async () => {
     await driver.click(...away)
     for (let i = 0; i < 6; i++) {
@@ -74,9 +71,7 @@ export async function readNavigation(driver, { theme = 'light' } = {}) {
   }
   const all = async () => ({ panel: await read(driver, 't => t.panel()'), buttons: await read(driver, 't => t.buttons()'),
     minimap: await read(driver, 't => t.minimap()'), zoom: await read(driver, 't => t.zoom()') })
-  await driver.click(...away)
-  if (theme === 'dark') { await driver.key('/', 'Slash', 4, { vk: 191 }); await driver.wait(600) }
-  await move(away)
+  await start(theme, away)
   r.rest = { ...await all(), zoomLook: await read(driver, "t => t.look('minimap.zoom-menu-button')"),
     toggle: await read(driver, "t => t.look('minimap.toggle-button')") }
   await move(await at('minimap.zoom-menu-button'), 900)
