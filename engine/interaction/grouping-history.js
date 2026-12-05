@@ -4,11 +4,11 @@
 // order on the board. As the old app does for ⌘G and ⇧⌘G and their undo. Null for any other step.
 const isGroup = record => record?.typeName === 'shape' && record.type === 'group'
 
-export function followGrouping(changes) {
-  const moved = Object.values(changes.updated).filter(([before, after]) => before.parentId !== after.parentId)
-  const made = Object.values(changes.added).filter(isGroup).filter(group => moved.some(([, after]) => after.parentId === group.id))
+export function followGrouping({ added = {}, updated = {}, removed = {} } = {}) {
+  const moved = Object.values(updated).filter(([before, after]) => before.parentId !== after.parentId)
+  const made = Object.values(added).filter(isGroup).filter(group => moved.some(([, after]) => after.parentId === group.id))
   if (made.length) return made.map(group => group.id)
-  const gone = new Set(Object.values(changes.removed).filter(isGroup).map(group => group.id))
+  const gone = new Set(Object.values(removed).filter(isGroup).map(group => group.id))
   const out = moved.filter(([before]) => gone.has(before.parentId)).map(([, after]) => after)
   return out.length ? out.sort((a, b) => a.index < b.index ? -1 : a.index > b.index ? 1 : 0).map(shape => shape.id) : null
 }
