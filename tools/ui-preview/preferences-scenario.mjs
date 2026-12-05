@@ -35,7 +35,8 @@ export async function readPreferences(driver, { theme = 'light' } = {}) {
   const press = async (path, place) => {
     await s.through(path, { keepOpen: true })
     const row = await s.read(`t => t.box([...t.menus().at(-1).querySelectorAll('[role^="menuitem"]')][${place}])`)
-    await s.move(s.centre(row), 300); await s.click(s.centre(row))
+    await s.move(s.centre(row))
+    await s.click(s.centre(row))
     const value = [await s.read('t => t.open()'), await s.read('t => t.active()'), await s.read(states)]
     await s.closeMenu()
     return value
@@ -72,7 +73,7 @@ export async function readPreferences(driver, { theme = 'light' } = {}) {
   r.focus = await press(prefs, focusRow)
   r.focus.push(await s.read(shown), await s.read(mark))
   if (r.focus.at(-1)) {
-    await s.move(s.away, 300)
+    await s.move(s.away)
     r.focusButton = { ...await s.read("t => t.look('focus-button')"), title: await s.read("t => t.find('focus-button').title") }
     const button = s.centre(await s.read("t => t.box(t.find('focus-button'))"))
     await s.move(button, 900)
