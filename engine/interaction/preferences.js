@@ -16,30 +16,39 @@ import { matchesCanvasShortcut } from './shortcuts.js'
 //   inputDevice            输入设备: null (自动), 'trackpad' or 'mouse': how the wheel moves the view
 //   invertZoom             反转缩放: with a mouse, the wheel zooms the other way
 //   theme                  主题: 'light', 'dark' or 'system'
-const kinds = Object.freeze({
-  snapMode: 'boolean', toolLock: 'boolean', grid: 'boolean', wrapMode: 'boolean', focusMode: 'boolean', edgeScrolling: 'boolean',
-  dynamicSize: 'boolean', pasteAtCursor: 'boolean', reduceMotion: 'boolean', shortcuts: 'boolean', enhancedAccessibility: 'boolean',
-  inputDevice: Object.freeze([null, 'trackpad', 'mouse']), invertZoom: 'boolean', theme: Object.freeze(['light', 'dark', 'system']),
+const flag = 'boolean'
+// Each in one row: what it may be (a boolean, or one of a list), where it is kept and under what
+// name there, and how it is read back from the interaction's state. The places are the
+// snapping's, the creation's or the theme's own preferences, the keyboard's switch, the view's
+// edge, or (when none is given) this interaction's state, read under the same name. None goes into
+// the board or its history; the host keeps them between visits and gives them back.
+const table = Object.freeze({
+  snapMode: { kind: flag, place: 'snapping', key: 'enabled', read: s => s.snappingPreferences.enabled },
+  toolLock: { kind: flag, place: 'creation', key: 'toolLocked', read: s => s.creation.toolLocked },
+  grid: { kind: flag, place: 'snapping', key: 'grid', read: s => s.snappingPreferences.grid },
+  wrapMode: { kind: flag, key: 'isWrapMode' },
+  focusMode: { kind: flag, key: 'focusMode' },
+  edgeScrolling: { kind: flag, place: 'edge', key: 'enabled', read: s => s.edgeScrolling },
+  dynamicSize: { kind: flag, place: 'creation', key: 'dynamicSize', read: s => s.creation.dynamicSize },
+  pasteAtCursor: { kind: flag, key: 'pasteAtCursor' },
+  reduceMotion: { kind: flag, key: 'reduceMotion' },
+  shortcuts: { kind: flag, place: 'keyboard', key: 'enabled', read: s => s.shortcutsEnabled },
+  enhancedAccessibility: { kind: flag, key: 'enhancedAccessibility' },
+  inputDevice: { kind: Object.freeze([null, 'trackpad', 'mouse']), key: 'inputDevice' },
+  invertZoom: { kind: flag, key: 'invertZoom' },
+  theme: { kind: Object.freeze(['light', 'dark', 'system']), place: 'theme', key: 'preference', read: s => s.themePreference },
 })
-export const preferenceNames = Object.freeze(Object.keys(kinds))
+export const preferenceNames = Object.freeze(Object.keys(table))
+const placeOf = name => table[name].place ?? 'state'
+const readOf = name => table[name].read ?? (s => s[table[name].key])
 
 function checked(name, value) {
-  const kind = kinds[name]
+  const kind = table[name]?.kind
   if (!kind) throw new Error(`没有「${name}」这个偏好。`)
   const fits = Array.isArray(kind) ? kind.includes(value) : typeof value === kind
   if (!fits) throw new Error(`偏好「${name}」需要${Array.isArray(kind) ? ` ${kind.map(String).join('、')} 之一` : '布尔值'}。`)
   return value
 }
-
-// Where each is kept, under what name: the snapping's, the creation's or the theme's own
-// preferences, the keyboard's switch, the view's edge, or this interaction's state. None goes into
-// the board or its history; the host keeps them between visits and gives them back.
-const places = Object.freeze({
-  snapMode: ['snapping', 'enabled'], grid: ['snapping', 'grid'], toolLock: ['creation', 'toolLocked'], dynamicSize: ['creation', 'dynamicSize'],
-  theme: ['theme', 'preference'], shortcuts: ['keyboard', 'enabled'], edgeScrolling: ['edge', 'enabled'], wrapMode: ['state', 'isWrapMode'],
-  pasteAtCursor: ['state', 'pasteAtCursor'], focusMode: ['state', 'focusMode'], enhancedAccessibility: ['state', 'enhancedAccessibility'],
-  reduceMotion: ['state', 'reduceMotion'], inputDevice: ['state', 'inputDevice'], invertZoom: ['state', 'invertZoom'],
-})
 
 // `keep` changes each place but the state by a patch under the names above: { snapping, creation,
 // theme, keyboard, edge }. The camera reads the input device, 反转缩放 and 减少动画 from the state.
@@ -52,12 +61,7 @@ export function createPreferences({ read, change, keep }, { inputDevice = null, 
   let last = null
   function get() {
     const s = read()
-    const now = Object.freeze({
-      snapMode: s.snappingPreferences.enabled, toolLock: s.creation.toolLocked, grid: s.snappingPreferences.grid, wrapMode: s.isWrapMode,
-      focusMode: s.focusMode, edgeScrolling: s.edgeScrolling, dynamicSize: s.creation.dynamicSize, pasteAtCursor: s.pasteAtCursor,
-      reduceMotion: s.reduceMotion, shortcuts: s.shortcutsEnabled, enhancedAccessibility: s.enhancedAccessibility, inputDevice: s.inputDevice,
-      invertZoom: s.invertZoom, theme: s.themePreference,
-    })
+    const now = Object.freeze(Object.fromEntries(preferenceNames.map(name => [name, readOf(name)(s)])))
     if (!last || preferenceNames.some(name => now[name] !== last[name])) last = now
     return last
   }
@@ -67,8 +71,8 @@ export function createPreferences({ read, change, keep }, { inputDevice = null, 
     const patches = {}
     for (const [name, value] of Object.entries(patch)) {
       checked(name, value)
-      const [place, key] = places[name]
-      patches[place] = { ...patches[place], [key]: value }
+      const place = placeOf(name)
+      patches[place] = { ...patches[place], [table[name].key]: value }
     }
     for (const [place, values] of Object.entries(patches)) place === 'state' ? change(values) : keep[place](values)
   }

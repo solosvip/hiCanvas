@@ -31,7 +31,7 @@ export const unmasked = icon => Object.freeze({ unmasked: icon })
 export function Icon({ icon, small = false }) {
   const className = small ? 'ui-icon ui-icon-small' : 'ui-icon'
   // No icon: its place kept empty, as the old menus keep a tick's on a row that is off (#458).
-  if (icon == null) return h('span', { className: `${className} ui-icon-unmasked`, 'aria-hidden': true })
+  if (icon == null) return h('span', { className: `${className} ui-icon-empty`, 'aria-hidden': true })
   if (icon?.unmasked) return svgIcon(icon.unmasked, className)
   return h('span', { className, 'aria-hidden': true, style: { '--ui-icon-mask': maskOf(icon) } })
 }

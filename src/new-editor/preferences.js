@@ -8,13 +8,13 @@ import { react } from '@tldraw/state'
 // field by field, and one made on a machine that has none gets an id of its own.
 const key = 'TLDRAW_USER_DATA_v3', version = 13
 
-// Each kept preference: its field in the record, and how a value is written there and read back.
-const same = value => value
+// Each kept preference: its field in the record and, where the record holds it otherwise, how a
+// value is written there and read back (else as it is).
+const asIs = value => value
 const fields = Object.freeze({
-  snapMode: ['isSnapMode', same, same], wrapMode: ['isWrapMode', same, same], dynamicSize: ['isDynamicSizeMode', same, same],
-  pasteAtCursor: ['isPasteAtCursorMode', same, same], enhancedAccessibility: ['enhancedA11yMode', same, same],
-  shortcuts: ['areKeyboardShortcutsEnabled', same, same], invertZoom: ['isZoomDirectionInverted', same, same], inputDevice: ['inputMode', same, same],
-  theme: ['colorScheme', same, same],
+  snapMode: ['isSnapMode'], wrapMode: ['isWrapMode'], dynamicSize: ['isDynamicSizeMode'], pasteAtCursor: ['isPasteAtCursorMode'],
+  enhancedAccessibility: ['enhancedA11yMode'], shortcuts: ['areKeyboardShortcutsEnabled'], invertZoom: ['isZoomDirectionInverted'],
+  inputDevice: ['inputMode'], theme: ['colorScheme'],
   edgeScrolling: ['edgeScrollSpeed', on => on ? 1 : 0, speed => typeof speed === 'number' ? speed > 0 : speed],
   reduceMotion: ['animationSpeed', on => on ? 0 : 1, speed => typeof speed === 'number' ? speed === 0 : speed],
 })
@@ -33,7 +33,7 @@ const oldDefaults = Object.freeze({ theme: 'light' })
 export function readKeptPreferences(storage) {
   const user = record(storage)?.user ?? {}
   const kept = { ...oldDefaults }
-  for (const [name, [field, , read]] of Object.entries(fields)) if (Object.hasOwn(user, field)) kept[name] = read(user[field])
+  for (const [name, [field, , read = asIs]] of Object.entries(fields)) if (Object.hasOwn(user, field)) kept[name] = read(user[field])
   return kept
 }
 
@@ -53,7 +53,7 @@ export function keepPreferences({ interaction, storage, newId = () => globalThis
     written = now
     if (!changed.length) return
     const saved = record(storage) ?? { version, user: { id: newId() } }
-    for (const name of changed) { const [field, write] = fields[name]; saved.user[field] = write(now[name]) }
+    for (const name of changed) { const [field, write = asIs] = fields[name]; saved.user[field] = write(now[name]) }
     try { storage?.setItem(key, JSON.stringify(saved)) } catch { /* 存不下时只在这次打开里记得。 */ }
   })
 }

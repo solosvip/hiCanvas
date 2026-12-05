@@ -15,7 +15,7 @@ const stayOpen = event => event.preventDefault()
 export function PreferencesMenu({ interaction, onError }) {
   const now = useValue('preferences', () => interaction.getPreferences(), [interaction])
   const set = patch => { try { interaction.setPreferences(patch) } catch (error) { onError(error) } }
-  // A switch for a preference that is on or off.
+  // A switch for a preference that is on or off, with the keys that also switch it, greyed while `disabled`.
   const toggle = (name, keys = null, disabled = false) => h(MenuCheckItem, {
     key: name, label: text[name], shortcut: keys && canvasShortcutFor(keys), checked: now[name], disabled, mark: 'tick', onSelect: stayOpen,
     onCheckedChange: on => set({ [name]: on }),
@@ -24,6 +24,8 @@ export function PreferencesMenu({ interaction, onError }) {
   const choice = (name, value, label) => h(MenuCheckItem, {
     key: label, label, checked: now[name] === value, mark: 'tick', onSelect: stayOpen, onCheckedChange: () => set({ [name]: value }),
   })
+  // A submenu under the old one's test id (its 'help menu …' names kept, so that the readings of both
+  // can be compared, tools/ui-preview/preferences-scenario.mjs).
   const sub = (id, label, ...groups) => h(MenuSub, { key: id, label, testId: `main-menu-sub.help menu ${id}-button` }, ...groups)
   return h(MenuSub, { label: text.name, testId: 'main-menu-sub.preferences-button' },
     h(MenuGroup, null,
@@ -34,7 +36,7 @@ export function PreferencesMenu({ interaction, onError }) {
       sub('input-mode', text.inputDevice,
         h(MenuGroup, null,
           choice('inputDevice', null, text.auto), choice('inputDevice', 'trackpad', text.trackpad), choice('inputDevice', 'mouse', text.mouse)),
-        h(MenuGroup, null, toggle('invertZoom', null, now.inputDevice !== 'mouse'))),
+        h(MenuGroup, null, toggle('invertZoom', null, /* disabled: */ now.inputDevice !== 'mouse'))),
       // As wide as the old one's, which is at least a wide group's.
       sub('color-scheme', text.theme,
         h(MenuGroup, { wide: true }, choice('theme', 'light', text.light), choice('theme', 'dark', text.dark), choice('theme', 'system', text.system)))))

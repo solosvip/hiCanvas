@@ -9,9 +9,8 @@ import { menuSteps } from './main-menu-scenario.mjs'
 // left (its look at rest and under the pointer, its name), and pressed, the interface back and
 // where the keys are; then ⌘. on and off. In both themes. The same steps run on the old interface,
 // to take the readings kept in preferences-readings.json, and on the new editor, to check it
-// against them. Rows with no test id of their own are found by their place in their menu; the
-// words are each interface's own (#434), so the menus they make wide are compared without their
-// widths (readings-parts.mjs).
+// against them. Rows with no test id of their own are found by their place in their menu. The two
+// rows renamed (#434) are as wide as the old ones', so the menus' widths are compared too.
 
 const prefs = ['preferences-button'], sub = id => [...prefs, `help menu ${id}-button`]
 const subs = { accessibility: sub('accessibility'), input: sub('input-mode'), theme: sub('color-scheme') }

@@ -41,7 +41,9 @@
   mask-repeat: no-repeat;
 }
 
-.ui-icon-unmasked {
+/* One drawn as SVG paints itself; an empty one keeps only its place (icon.js). */
+.ui-icon-unmasked,
+.ui-icon-empty {
   background-color: transparent;
   mask-image: none;
 }
