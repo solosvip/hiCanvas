@@ -1,0 +1,305 @@
+/* The interface's parts (#437). Every value is a DESIGN.md token, read from the old interface
+   on 2026-12-04 (shipping build, offscreen, a made-up board): .scratch/ui-probe/, #433. */
+
+/* The old interface's ground rules for every part: sizes include borders and padding, text is
+   set for legibility, a tap does not flash. What the parts open is placed inside the root. */
+.ui-root,
+.ui-root *,
+.ui-root *::before,
+.ui-root *::after {
+  box-sizing: border-box;
+}
+
+.ui-root {
+  font-family: var(--font-ui-label);
+  font-size: var(--text-ui-label);
+  font-weight: var(--font-weight-ui-label);
+  color: var(--color-ui-ink);
+  text-rendering: optimizeLegibility;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.ui-icon {
+  display: block;
+  flex: none;
+  width: var(--spacing-ui-icon);
+  height: var(--spacing-ui-icon);
+}
+
+.ui-icon-small {
+  width: var(--spacing-ui-icon-small);
+  height: var(--spacing-ui-icon-small);
+}
+
+/* A tile behind the icon (::before, so the icon after it paints on top): hidden at rest, faint
+   while hovered or pressed. */
+.ui-tool,
+.ui-button {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  padding: var(--spacing-none);
+  border: none;
+  background: transparent;
+  color: var(--color-ui-ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.ui-tool > *,
+.ui-button > * {
+  position: relative;
+}
+
+.ui-tool::before,
+.ui-button::before {
+  content: "";
+  position: absolute;
+  inset: var(--spacing-ui-tile-inset);
+  border-radius: var(--radius-ui-button-tile);
+  background: transparent;
+}
+
+/* Tools side by side overlap a little, as the old toolbar's do. */
+.ui-tool {
+  width: var(--spacing-ui-tool);
+  height: var(--spacing-ui-tool);
+  margin: var(--spacing-none) calc(var(--spacing-ui-tool-overlap) / -2);
+}
+
+.ui-tool::before {
+  border-radius: var(--radius-ui-tool-tile);
+}
+
+.ui-button {
+  width: var(--spacing-ui-button);
+  height: var(--spacing-ui-button);
+}
+
+.ui-tool:hover::before,
+.ui-tool:active::before,
+.ui-button:hover:not(:disabled)::before,
+.ui-button:active:not(:disabled)::before {
+  background: var(--color-ui-tile);
+}
+
+.ui-tool[data-selected] {
+  color: var(--color-ui-selected-ink);
+}
+
+.ui-tool[data-selected]::before {
+  background: var(--color-ui-selected);
+}
+
+.ui-button:disabled {
+  color: var(--color-ui-muted);
+  cursor: default;
+}
+
+/* The keyboard's ring traces the tile's edge: centred on it, its corners the tile's own. It
+   gives way while the pointer is on the part, and a click shows none. */
+.ui-tool,
+.ui-button,
+.ui-menu-item {
+  outline: none;
+}
+
+.ui-tool:focus-visible:not(:hover),
+.ui-button:focus-visible:not(:hover),
+.ui-menu-item:focus-visible:not(:hover) {
+  outline: var(--spacing-ui-focus-ring) solid var(--color-ui-focus);
+  outline-offset: calc((var(--spacing-ui-tile-inset) + var(--spacing-ui-focus-ring) / 2) * -1);
+  border-radius: calc(var(--radius-ui-button-tile) + var(--spacing-ui-tile-inset));
+}
+
+.ui-tool:focus-visible:not(:hover) {
+  border-radius: calc(var(--radius-ui-tool-tile) + var(--spacing-ui-tile-inset));
+}
+
+/* Menus, and dialogs, which look the same: the light surface, two shadows and a rim inside. */
+.ui-menu,
+.ui-dialog {
+  background: var(--color-ui-surface);
+  border-radius: var(--radius-ui-menu);
+  box-shadow:
+    var(--spacing-none) var(--spacing-ui-menu-shadow-near-y) var(--spacing-ui-menu-shadow-near-blur) var(--color-ui-menu-shadow-near),
+    var(--spacing-none) var(--spacing-ui-menu-shadow-far-y) var(--spacing-ui-menu-shadow-far-blur) var(--color-ui-menu-shadow-far),
+    inset var(--spacing-none) var(--spacing-none) var(--spacing-none) var(--spacing-ui-rim) var(--color-ui-rim);
+  color: var(--color-ui-ink);
+  font-family: var(--font-ui-label);
+  font-size: var(--text-ui-label);
+  font-weight: var(--font-weight-ui-label);
+}
+
+/* A long menu or dialog scrolls without showing a scroll bar. */
+.ui-menu {
+  overflow: auto;
+}
+
+.ui-menu::-webkit-scrollbar,
+.ui-dialog-body::-webkit-scrollbar {
+  display: none;
+}
+
+.ui-menu-group:not(:last-child) {
+  border-bottom: var(--spacing-ui-rim) solid var(--color-ui-line);
+}
+
+.ui-menu-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--spacing-ui-menu-gap);
+  min-width: var(--spacing-ui-menu-item);
+  height: var(--spacing-ui-menu-item);
+  min-height: var(--spacing-ui-menu-item);
+  padding: var(--spacing-none) var(--spacing-ui-menu-item-pad);
+  color: var(--color-ui-ink);
+  cursor: pointer;
+  user-select: none;
+}
+
+.ui-menu-item + .ui-menu-item {
+  margin-top: calc(var(--spacing-ui-menu-item-overlap) * -1);
+}
+
+.ui-menu-item > * {
+  position: relative;
+}
+
+.ui-menu-item::before {
+  content: "";
+  position: absolute;
+  inset: var(--spacing-ui-tile-inset);
+  border-radius: var(--radius-ui-button-tile);
+  background: transparent;
+}
+
+/* A row's tile shows under the pointer and on the keyboard's row; the row whose submenu is open
+   keeps a tile that fades in toward it. */
+.ui-menu-item:is(:hover, :focus-visible)::before {
+  background: var(--color-ui-tile);
+}
+
+.ui-menu-item[data-state="open"]::before {
+  background-color: transparent;
+  background-image: linear-gradient(to right, transparent, var(--color-ui-tile));
+}
+
+.ui-menu-item[data-disabled]::before {
+  background: transparent;
+}
+
+.ui-menu-item[data-disabled] {
+  color: var(--color-ui-muted);
+  cursor: default;
+}
+
+/* The name takes the room left, so its keys and the arrow of a submenu keep to the right; a
+   name too long for the menu ends in an ellipsis. */
+.ui-menu-label {
+  flex: auto;
+  min-width: var(--spacing-none);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  -webkit-user-drag: none;
+}
+
+.ui-menu-check {
+  padding-left: var(--spacing-ui-menu-check-pad);
+}
+
+.ui-menu-tick {
+  flex: none;
+  width: var(--spacing-ui-icon-small);
+  height: var(--spacing-ui-icon-small);
+}
+
+/* One column a key, the key in its middle: the first as wide as it is, those after it at least a
+   character wide. */
+.ui-kbd {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-columns: auto;
+  grid-auto-columns: minmax(var(--spacing-ui-kbd-key), auto);
+  justify-items: center;
+  margin-left: var(--spacing-ui-kbd-gap);
+  font-family: var(--font-ui-kbd);
+  font-size: var(--text-ui-kbd);
+  font-weight: var(--font-weight-ui-kbd);
+  line-height: var(--leading-ui-kbd);
+  color: inherit;
+}
+
+.ui-kbd > span {
+  display: block;
+  width: 100%;
+  text-align: center;
+  padding: var(--spacing-ui-kbd-pad);
+  border-radius: var(--radius-ui-kbd);
+}
+
+.ui-kbd > span:last-child {
+  padding-right: var(--spacing-none);
+}
+
+.ui-tooltip {
+  padding: var(--spacing-ui-tooltip-pad-y) var(--spacing-ui-tooltip-pad-x);
+  border-radius: var(--radius-ui-tooltip);
+  background: var(--color-ui-tooltip);
+  color: var(--color-ui-tooltip-ink);
+  font-family: var(--font-ui-label);
+  font-size: var(--text-ui-label);
+  font-weight: var(--font-weight-ui-label);
+}
+
+.ui-tooltip-arrow {
+  fill: var(--color-ui-tooltip);
+}
+
+.ui-dialog-overlay {
+  position: fixed;
+  inset: var(--spacing-none);
+  display: grid;
+  align-items: center;
+  padding: var(--spacing-none) var(--spacing-ui-dialog-gutter);
+  overflow: auto;
+  background: var(--color-ui-overlay);
+}
+
+.ui-dialog {
+  display: flex;
+  flex-direction: column;
+  justify-self: center;
+  min-width: var(--spacing-ui-dialog-min-width);
+  max-width: 100%;
+  max-height: var(--spacing-ui-dialog-max-height);
+  overflow: hidden;
+}
+
+.ui-dialog-header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: var(--spacing-ui-dialog-header);
+  padding-left: var(--spacing-ui-dialog-pad);
+  border-bottom: var(--spacing-ui-rim) solid var(--color-ui-line);
+}
+
+.ui-dialog-title {
+  flex: auto;
+  margin: var(--spacing-none);
+  font: inherit;
+}
+
+/* The body gives way to the dialog's height and scrolls. */
+.ui-dialog-body {
+  min-height: var(--spacing-none);
+  padding: var(--spacing-ui-dialog-pad);
+  overflow: auto;
+  scrollbar-width: none;
+}

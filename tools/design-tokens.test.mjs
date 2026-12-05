@@ -61,7 +61,26 @@ test('令牌区 motion 里的时长写成 --motion-* 变量；改 DESIGN.md 就�
     assert.match(design, /^motion:\n {2}toast-in: 200ms\n/m)
     await writeFile(join(root, 'DESIGN.md'), design.replace('toast-in: 200ms', 'toast-in: 250ms\n  fade: .3s')); run()
     const [light] = (await readFile(join(root, 'src/styles/tokens.css'), 'utf8')).split('[data-canvas-theme="dark"] {')
-    assert.match(light, /--motion-toast-in: 250ms;\n {2}--motion-fade: \.3s;\n\}/)
+    assert.match(light, /--motion-toast-in: 250ms;\n {2}--motion-fade: \.3s;\n/)
     await writeFile(join(root, 'DESIGN.md'), design.replace('toast-in: 200ms', 'toast-in: 200px')); assert.throws(run, /动效时长令牌需要毫秒或秒：toast-in/)
+  } finally { await rm(root, { recursive: true, force: true }) }
+})
+
+// #437: the interface's parts are placed by numbers, so the same export also writes them out.
+test('界面零件的位置和提示等待时间从同一次导出写进 ui/kit/tokens.js；改 DESIGN.md 跟着变，漂移被拒绝', async () => {
+  const root = await mkdtemp(resolve('.scratch/design-tokens-ui-'))
+  try {
+    await mkdir(join(root, 'tools')); await symlink(resolve('node_modules'), join(root, 'node_modules'), 'dir')
+    await copyFile(new URL('./generate-tokens.mjs', import.meta.url), join(root, 'tools/generate-tokens.mjs'))
+    const design = await readFile(new URL('../DESIGN.md', import.meta.url), 'utf8')
+    const run = (...args) => execFileSync(process.execPath, [join(root, 'tools/generate-tokens.mjs'), ...args], { cwd: root, encoding: 'utf8', stdio: 'pipe' })
+    assert.match(design, /^ {2}ui-tooltip-delay: 700ms$/m); assert.match(design, /^ {2}ui-menu-offset: 6px$/m)
+    const changed = design.replace('ui-tooltip-delay: 700ms', 'ui-tooltip-delay: 500ms').replace('ui-menu-offset: 6px', 'ui-menu-offset: 7px')
+    await writeFile(join(root, 'DESIGN.md'), changed)
+    run()
+    const path = join(root, 'ui/kit/tokens.js'), ui = await readFile(path, 'utf8')
+    assert.match(ui, /^export const tooltipDelay = 500$/m); assert.match(ui, /^export const menuOffset = 7$/m)
+    await writeFile(path, ui + '// drift\n'); assert.throws(() => run('--check'), /ui\/kit\/tokens\.js/)
+    await writeFile(join(root, 'DESIGN.md'), design.replace(/^ {2}ui-tooltip-delay: 700ms\n/m, '')); assert.throws(() => run(), /ui-tooltip-delay/)
   } finally { await rm(root, { recursive: true, force: true }) }
 })

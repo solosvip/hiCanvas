@@ -1,0 +1,8 @@
+// The interface's parts (ADR 0021, #437). Styles: ui/kit/kit.css, which the host loads.
+export { UiRoot } from './root.js'
+export { Icon } from './icon.js'
+export { Kbd, formatShortcut, shortcutKeys } from './kbd.js'
+export { Tooltip, TooltipProvider } from './tooltip.js'
+export { IconButton, ToolButton } from './buttons.js'
+export { ContextMenu, Menu, MenuCheckItem, MenuGroup, MenuItem, MenuSub } from './menu.js'
+export { Dialog } from './dialog.js'

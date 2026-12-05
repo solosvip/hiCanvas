@@ -27,10 +27,14 @@ export function styleLiterals(path, source) {
     postcss.parse(source).walkDecls(declaration => {
       if (containsLiteral(declaration.value, declaration.prop)) values.push(`${declaration.prop}:${declaration.value}`)
     })
-  } else if (/\.[jt]sx$/.test(path)) {
+  } else if (/\.(?:[jt]sx|js)$/.test(path)) {
+    // The interface layer (ui/, ADR 0021) writes elements with createElement in .js files, so
+    // there a `style: {…}` property counts like a JSX style attribute.
+    const created = path.endsWith('.js')
     const visit = (node, inStyle = false) => {
       if (!node || typeof node !== 'object') return
       const style = inStyle || (node.type === 'JSXAttribute' && node.name?.name === 'style')
+        || (created && node.type === 'ObjectProperty' && (node.key?.name ?? node.key?.value) === 'style')
       if (style && node.type === 'ObjectProperty') {
         const key = node.key.name ?? node.key.value ?? ''
         if (node.value.type === 'NumericLiteral' || (node.value.type === 'StringLiteral' && containsLiteral(node.value.value, key))) {

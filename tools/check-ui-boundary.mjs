@@ -1,0 +1,52 @@
+import { readFile, readdir } from 'node:fs/promises'
+import { dirname, join, relative, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { importSpecifiers } from './source-imports.mjs'
+
+// The interface layer's border (ADR 0021, #437). Inside ui/ a file reaches the editing layer
+// only through its public entry, the renderer only for its icons and plain geometry, and of
+// packages only React, the MIT state packages, the locked Lucide and Radix (never tldraw's
+// restricted ones). The product (src/) reaches ui/ only through its two entries and the
+// parts' style sheet.
+const projectRoot = fileURLToPath(new URL('../', import.meta.url))
+const reachable = new Set(['engine/index.js', 'renderer/icons.js', 'renderer/geometry.js'])
+const packages = /^(?:react|react-dom|@tldraw\/state|@tldraw\/state-react|lucide-react|radix-ui)(?:\/|$)/
+const entries = new Set(['ui/index.js', 'ui/kit/index.js', 'ui/kit/kit.css', 'ui/ui.css'])
+
+async function files(root, folder) {
+  const found = []
+  async function walk(path) {
+    let list
+    try { list = await readdir(join(root, path), { withFileTypes: true }) } catch (error) { if (error.code === 'ENOENT') return; throw error }
+    for (const entry of list) {
+      const next = join(path, entry.name)
+      if (entry.isDirectory()) await walk(next)
+      else if (/\.(?:m?js|jsx)$/.test(entry.name)) found.push(next)
+    }
+  }
+  await walk(folder)
+  return found
+}
+
+export async function checkUiBoundary({ root = projectRoot } = {}) {
+  const problems = []
+  for (const file of await files(root, 'ui')) {
+    for (const specifier of importSpecifiers(await readFile(join(root, file), 'utf8'), { dynamic: true })) {
+      if (specifier === null) { problems.push(`${file} 的动态引用没写明路径，查不了边界`); continue }
+      if (!specifier.startsWith('.')) {
+        if (!packages.test(specifier)) problems.push(`${file} 引用了界面层不允许的包：${specifier}`)
+        continue
+      }
+      const target = relative(root, resolve(root, dirname(file), specifier)).split('\\').join('/')
+      if (!target.startsWith('ui/') && !reachable.has(target)) problems.push(`${file} 越过界面层的边界引用了 ${target}`)
+    }
+  }
+  for (const file of await files(root, 'src')) {
+    for (const specifier of importSpecifiers(await readFile(join(root, file), 'utf8'), { dynamic: true })) {
+      if (!specifier?.startsWith('.')) continue
+      const target = relative(root, resolve(root, dirname(file), specifier)).split('\\').join('/')
+      if (target.startsWith('ui/') && !entries.has(target)) problems.push(`${file} 没经公开入口引用了界面层内部的 ${target}`)
+    }
+  }
+  if (problems.length) throw new Error(`界面层边界：\n${problems.join('\n')}`)
+}
