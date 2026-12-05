@@ -7,3 +7,15 @@ export function panelStyles(styles, toolId) {
     : toolId?.startsWith('ai-') ? [] : styles.toolKeys
   return Object.fromEntries(keys.map(key => [key, { choices: styles.styles[key].choices, value: styles.styles[key].value ?? null }]))
 }
+
+// The one alignment row (#441): plain text's alignment and a label's (shapes, notes) share it, so a
+// choice sets both where the chosen have both. On only where they all agree.
+export function alignRow(styles) {
+  const keys = ['textAlign', 'align'].filter(key => styles[key])
+  if (!keys.length) return null
+  const values = new Set(keys.map(key => styles[key].value))
+  return {
+    choices: styles[keys[0]].choices, value: values.size === 1 ? [...values][0] : null,
+    patch: value => Object.fromEntries(keys.map(key => [key, value])),
+  }
+}

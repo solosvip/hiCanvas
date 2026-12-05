@@ -11,6 +11,8 @@ import { readStylePanel } from './style-panel-scenario.mjs'
 // the page is ready, and what is left out of the comparison on purpose (`adjust`, given a
 // reading and whether it is the old one's). Run by tools/renderer-preview/readings-check.mjs.
 const ownWords = '（按自己的字，宽度不比）'
+// The font buttons' faces (#441): the old one's are black squares, this one's a sample in each font.
+const fontSample = '（字体按钮写字样，不比图标）'
 // Where a part's check is told its port: its lane's, when tools/run-native-checks.mjs runs it.
 export const portVariable = name => `HICANVAS_${name.toUpperCase().replaceAll('-', '_')}_PORT`
 export const readingParts = Object.freeze({
@@ -134,16 +136,20 @@ export const readingParts = Object.freeze({
   'style-panel': {
     name: '样式面板', read: readStylePanel, readings: 'style-panel-readings.json', ready: '[data-testid="main-menu.button"]', port: 43412,
     adjust: (reading, old) => {
-      for (const panel of [...Object.values(reading.tools ?? {}), reading.after]) {
-        if (panel) panel['box-shadow'] = panel['box-shadow'].split(/, (?![^(]*\))/).filter(layer => !/^rgba\(\d+, \d+, \d+, 0\)/.test(layer)).join(', ')
+      for (const panel of [...Object.values(reading.tools ?? {}), reading.after, reading.note?.after]) {
+        if (!panel) continue
+        panel['box-shadow'] = panel['box-shadow'].split(/, (?![^(]*\))/).filter(layer => !/^rgba\(\d+, \d+, \d+, 0\)/.test(layer)).join(', ')
+        for (const control of panel.controls) if (control[0].startsWith('style.font.')) control.splice(6, 2, fontSample, fontSample)
       }
       for (const [, hint] of Object.values(reading.hover ?? {})) {
         if (hint) Object.assign(hint, { text: ownWords, at: [ownWords, hint.at[1], ownWords, hint.at[3]] })
       }
-      const extra = reading.more?.[5]
-      if (extra) extra.label = ownWords
+      for (const button of [reading.more?.[5], reading.note?.vertical?.[5]]) if (button) button.label = ownWords
+      if (reading.text?.[1]) Object.assign(reading.text[1], { text: ownWords, at: [ownWords, reading.text[1].at[1], ownWords, reading.text[1].at[3]] })
       if (!old) return
-      for (const press of [...Object.values(reading.pressed ?? {}), reading.fill]) if (press?.[1] === 'application') press[1] = 'body'
+      for (const press of [...Object.values(reading.pressed ?? {}), reading.fill, ...Object.values(reading.note ?? {})]) {
+        if (Array.isArray(press) && press[1] === 'application') press[1] = 'body'
+      }
     },
   },
 })

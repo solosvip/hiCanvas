@@ -98,7 +98,9 @@ async function read(driver, expression) {
   if (answer.error) throw new Error(`页面里读 ${expression} 出错：${answer.error}`)
   return answer.value
 }
-const away = [1300, 300]
+// Empty board, below the new style panel at its tallest for these shapes (#441): a press there
+// chooses nothing in both, the old hiding its panel under the select tool.
+const away = [1300, 650]
 // On the synthetic board (readings-check.mjs gives the old app and the new editor the same one): a
 // rectangle, a blue one and an ellipse.
 const first = [300, 300], second = [600, 300]

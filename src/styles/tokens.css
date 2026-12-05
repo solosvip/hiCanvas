@@ -170,8 +170,10 @@
   --text-ui-kbd: 11px;
   --text-ui-tool-label: 13px;
   --text-ui-button-label: 12px;
+  --text-ui-style-font-sample: 16px;
   --leading-ui-kbd: 11px;
   --leading-ui-tool-label: 13px;
+  --leading-ui-style-font-sample: 18px;
   --font-weight-label-md: 500;
   --font-weight-toast-title: 700;
   --font-weight-toast-body: 500;
