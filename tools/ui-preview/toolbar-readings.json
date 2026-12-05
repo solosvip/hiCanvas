@@ -1,0 +1,2754 @@
+{
+ "taken": "2026-12-05",
+ "from": "旧版界面的发布构建（vite build 后由本机预览服务打开），离屏 Electron 1440×900，系统浅色、深色由 ⌘/ 切换，空白合成画板；步骤与读法都在 toolbar-scenario.mjs，两边同一套（#438）",
+ "readings": {
+  "light": {
+   "rest": {
+    "items": [
+     [
+      "handle",
+      422,
+      844,
+      28,
+      48
+     ],
+     [
+      "annotation",
+      446,
+      844,
+      76,
+      48
+     ],
+     [
+      "separator",
+      524,
+      857,
+      1,
+      22
+     ],
+     [
+      "select",
+      527,
+      844,
+      48,
+      48
+     ],
+     [
+      "hand",
+      571,
+      844,
+      48,
+      48
+     ],
+     [
+      "ai-image",
+      615,
+      844,
+      48,
+      48
+     ],
+     [
+      "ai-draft",
+      659,
+      844,
+      48,
+      48
+     ],
+     [
+      "ai-film",
+      703,
+      844,
+      48,
+      48
+     ],
+     [
+      "ai-slides",
+      747,
+      844,
+      48,
+      48
+     ],
+     [
+      "separator",
+      797,
+      857,
+      1,
+      22
+     ],
+     [
+      "asset",
+      800,
+      844,
+      48,
+      48
+     ],
+     [
+      "draw",
+      844,
+      844,
+      48,
+      48
+     ],
+     [
+      "eraser",
+      888,
+      844,
+      48,
+      48
+     ],
+     [
+      "text",
+      932,
+      844,
+      48,
+      48
+     ],
+     [
+      "more-button",
+      978,
+      844,
+      40,
+      48
+     ]
+    ],
+    "bar": {
+     "box": [
+      422,
+      844,
+      596,
+      48
+     ],
+     "background-color": "rgb(252, 252, 252)",
+     "border-radius": "11px",
+     "shadow": "rgba(0, 0, 0, 0.16) 0px 0px 2px 0px, rgba(0, 0, 0, 0.24) 0px 2px 3px 0px, rgba(0, 0, 0, 0.1) 0px 2px 6px 0px, rgb(255, 255, 255) 0px 0px 0px 1px inset"
+    },
+    "separators": [
+     {
+      "box": [
+       524,
+       857,
+       1,
+       22
+      ],
+      "background-color": "rgb(209, 213, 219)",
+      "border-radius": "1px"
+     },
+     {
+      "box": [
+       797,
+       857,
+       1,
+       22
+      ],
+      "background-color": "rgb(209, 213, 219)",
+      "border-radius": "1px"
+     }
+    ],
+    "words": {
+     "text": "标注",
+     "box": [
+      483,
+      861.5,
+      26,
+      13
+     ],
+     "title": "标注",
+     "font-size": "13px",
+     "font-weight": "500",
+     "line-height": "13px",
+     "color": "rgb(46, 46, 46)"
+    },
+    "handle": {
+     "box": [
+      422,
+      844,
+      28,
+      48
+     ],
+     "tile": null,
+     "ring": null,
+     "color": "rgb(110, 116, 119)",
+     "background-color": "rgba(0, 0, 0, 0)",
+     "border-radius": "11px",
+     "cursor": "grab",
+     "label": "拖动工具栏",
+     "pressed": null,
+     "tab": 0,
+     "icon": {
+      "at": [
+       6,
+       16,
+       16,
+       16
+      ],
+      "color": "rgb(110, 116, 119)"
+     },
+     "shape": [
+      "circle cx=9 cy=12 r=1",
+      "circle cx=9 cy=5 r=1",
+      "circle cx=9 cy=19 r=1",
+      "circle cx=15 cy=12 r=1",
+      "circle cx=15 cy=5 r=1",
+      "circle cx=15 cy=19 r=1"
+     ]
+    },
+    "annotation": {
+     "box": [
+      446,
+      844,
+      76,
+      48
+     ],
+     "tile": null,
+     "ring": null,
+     "color": "rgb(46, 46, 46)",
+     "background-color": "rgba(0, 0, 0, 0)",
+     "border-radius": "0px",
+     "cursor": "pointer",
+     "label": "标注",
+     "pressed": "false",
+     "tab": 0,
+     "icon": {
+      "at": [
+       13,
+       15,
+       18,
+       18
+      ],
+      "color": "rgb(46, 46, 46)"
+     },
+     "shape": [
+      "path d=M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z",
+      "path d=M7 11h10",
+      "path d=M7 15h6",
+      "path d=M7 7h8"
+     ]
+    },
+    "select": {
+     "box": [
+      527,
+      844,
+      48,
+      48
+     ],
+     "tile": {
+      "color": "rgb(49, 130, 237)",
+      "image": "none",
+      "inset": "4px",
+      "radius": "8px"
+     },
+     "ring": null,
+     "color": "rgb(255, 255, 255)",
+     "background-color": "rgba(0, 0, 0, 0)",
+     "border-radius": "0px",
+     "cursor": "pointer",
+     "label": "选择 — V",
+     "pressed": "true",
+     "tab": -1,
+     "icon": {
+      "at": [
+       15,
+       15,
+       18,
+       18
+      ],
+      "color": "rgb(255, 255, 255)"
+     },
+     "shape": [
+      "path d=M4.037 4.688a.495.495 0 0 1 .651-.651l16 6.5a.5.5 0 0 1-.063.947l-6.124 1.58a2 2 0 0 0-1.438 1.435l-1.579 6.126a.5.5 0 0 1-.947.063z"
+     ]
+    },
+    "hand": {
+     "box": [
+      571,
+      844,
+      48,
+      48
+     ],
+     "tile": null,
+     "ring": null,
+     "color": "rgb(46, 46, 46)",
+     "background-color": "rgba(0, 0, 0, 0)",
+     "border-radius": "0px",
+     "cursor": "pointer",
+     "label": "手形 — H",
+     "pressed": "false",
+     "tab": -1,
+     "icon": {
+      "at": [
+       15,
+       15,
+       18,
+       18
+      ],
+      "color": "rgb(46, 46, 46)"
+     },
+     "shape": [
+      "path d=M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2",
+      "path d=M14 10V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v2",
+      "path d=M10 10.5V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2v8",
+      "path d=M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"
+     ]
+    },
+    "more-button": {
+     "box": [
+      978,
+      844,
+      40,
+      48
+     ],
+     "tile": null,
+     "ring": null,
+     "color": "rgb(46, 46, 46)",
+     "background-color": "rgba(0, 0, 0, 0)",
+     "border-radius": "0px",
+     "cursor": "pointer",
+     "label": "更多",
+     "pressed": null,
+     "tab": -1,
+     "icon": {
+      "at": [
+       11,
+       15,
+       18,
+       18
+      ],
+      "color": "rgb(46, 46, 46)"
+     },
+     "shape": [
+      "path d=m18 15-6-6-6 6"
+     ]
+    },
+    "icons": [
+     [
+      "handle",
+      [
+       "circle cx=9 cy=12 r=1",
+       "circle cx=9 cy=5 r=1",
+       "circle cx=9 cy=19 r=1",
+       "circle cx=15 cy=12 r=1",
+       "circle cx=15 cy=5 r=1",
+       "circle cx=15 cy=19 r=1"
+      ]
+     ],
+     [
+      "annotation",
+      [
+       "path d=M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z",
+       "path d=M7 11h10",
+       "path d=M7 15h6",
+       "path d=M7 7h8"
+      ]
+     ],
+     null,
+     [
+      "select",
+      [
+       "path d=M4.037 4.688a.495.495 0 0 1 .651-.651l16 6.5a.5.5 0 0 1-.063.947l-6.124 1.58a2 2 0 0 0-1.438 1.435l-1.579 6.126a.5.5 0 0 1-.947.063z"
+      ]
+     ],
+     [
+      "hand",
+      [
+       "path d=M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2",
+       "path d=M14 10V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v2",
+       "path d=M10 10.5V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2v8",
+       "path d=M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"
+      ]
+     ],
+     [
+      "ai-image",
+      [
+       "path d=M16 5h6",
+       "path d=M19 2v6",
+       "path d=M21 11.5V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7.5",
+       "path d=m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21",
+       "circle cx=9 cy=9 r=2"
+      ]
+     ],
+     [
+      "ai-draft",
+      [
+       "rect height=16 rx=2 width=20 x=2 y=4",
+       "path d=M10 4v4",
+       "path d=M2 8h20",
+       "path d=M6 4v4"
+      ]
+     ],
+     [
+      "ai-film",
+      [
+       "path d=m12.296 3.464 3.02 3.956",
+       "path d=M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3z",
+       "path d=M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z",
+       "path d=m6.18 5.276 3.1 3.899"
+      ]
+     ],
+     [
+      "ai-slides",
+      [
+       "path d=M2 3h20",
+       "path d=M21 3v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V3",
+       "path d=m7 21 5-5 5 5"
+      ]
+     ],
+     null,
+     [
+      "asset",
+      [
+       "path d=M10.3 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10l-3.1-3.1a2 2 0 0 0-2.814.014L6 21",
+       "path d=m14 19.5 3-3 3 3",
+       "path d=M17 22v-5.5",
+       "circle cx=9 cy=9 r=2"
+      ]
+     ],
+     [
+      "draw",
+      [
+       "path d=M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z",
+       "path d=m15 5 4 4"
+      ]
+     ],
+     [
+      "eraser",
+      [
+       "path d=M21 21H8a2 2 0 0 1-1.42-.587l-3.994-3.999a2 2 0 0 1 0-2.828l10-10a2 2 0 0 1 2.829 0l5.999 6a2 2 0 0 1 0 2.828L12.834 21",
+       "path d=m5.082 11.09 8.828 8.828"
+      ]
+     ],
+     [
+      "text",
+      [
+       "path d=M12 4v16",
+       "path d=M4 7V5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v2",
+       "path d=M9 20h6"
+      ]
+     ],
+     [
+      "more-button",
+      [
+       "path d=m18 15-6-6-6 6"
+      ]
+     ]
+    ]
+   },
+   "handleHovered": {
+    "box": [
+     422,
+     844,
+     28,
+     48
+    ],
+    "tile": null,
+    "ring": null,
+    "color": "rgb(0, 0, 0)",
+    "background-color": "rgba(0, 0, 0, 0.043)",
+    "border-radius": "11px",
+    "cursor": "grab",
+    "label": "拖动工具栏",
+    "pressed": null,
+    "tab": 0,
+    "icon": {
+     "at": [
+      6,
+      16,
+      16,
+      16
+     ],
+     "color": "rgb(0, 0, 0)"
+    },
+    "shape": [
+     "circle cx=9 cy=12 r=1",
+     "circle cx=9 cy=5 r=1",
+     "circle cx=9 cy=19 r=1",
+     "circle cx=15 cy=12 r=1",
+     "circle cx=15 cy=5 r=1",
+     "circle cx=15 cy=19 r=1"
+    ]
+   },
+   "selectHint": [
+    {
+     "at": [
+      -9,
+      -31,
+      65.3281,
+      21
+     ],
+     "point": [
+      18.5,
+      -10,
+      10,
+      5
+     ],
+     "text": "选择 — V",
+     "background-color": "rgb(9, 11, 12)",
+     "color": "rgb(255, 255, 255)",
+     "padding": "2px 8px",
+     "border-radius": "4px",
+     "font-size": "12px",
+     "font-weight": "400",
+     "line-height": "normal",
+     "pointColor": "rgb(9, 11, 12)"
+    },
+    {
+     "box": [
+      527,
+      844,
+      48,
+      48
+     ],
+     "tile": {
+      "color": "rgb(49, 130, 237)",
+      "image": "none",
+      "inset": "4px",
+      "radius": "8px"
+     },
+     "ring": null,
+     "color": "rgb(255, 255, 255)",
+     "background-color": "rgba(0, 0, 0, 0)",
+     "border-radius": "0px",
+     "cursor": "pointer",
+     "label": "选择 — V",
+     "pressed": "true",
+     "tab": -1,
+     "icon": {
+      "at": [
+       15,
+       15,
+       18,
+       18
+      ],
+      "color": "rgb(255, 255, 255)"
+     },
+     "shape": [
+      "path d=M4.037 4.688a.495.495 0 0 1 .651-.651l16 6.5a.5.5 0 0 1-.063.947l-6.124 1.58a2 2 0 0 0-1.438 1.435l-1.579 6.126a.5.5 0 0 1-.947.063z"
+     ]
+    }
+   ],
+   "more-buttonHint": [
+    {
+     "at": [
+      0,
+      -31,
+      40,
+      21
+     ],
+     "point": [
+      15,
+      -10,
+      10,
+      5
+     ],
+     "text": "更多",
+     "background-color": "rgb(9, 11, 12)",
+     "color": "rgb(255, 255, 255)",
+     "padding": "2px 8px",
+     "border-radius": "4px",
+     "font-size": "12px",
+     "font-weight": "400",
+     "line-height": "normal",
+     "pointColor": "rgb(9, 11, 12)"
+    },
+    {
+     "box": [
+      978,
+      844,
+      40,
+      48
+     ],
+     "tile": {
+      "color": "rgba(0, 0, 0, 0.043)",
+      "image": "none",
+      "inset": "4px",
+      "radius": "8px"
+     },
+     "ring": null,
+     "color": "rgb(46, 46, 46)",
+     "background-color": "rgba(0, 0, 0, 0)",
+     "border-radius": "0px",
+     "cursor": "pointer",
+     "label": "更多",
+     "pressed": null,
+     "tab": -1,
+     "icon": {
+      "at": [
+       11,
+       15,
+       18,
+       18
+      ],
+      "color": "rgb(46, 46, 46)"
+     },
+     "shape": [
+      "path d=m18 15-6-6-6 6"
+     ]
+    }
+   ],
+   "annotationHint": [
+    null,
+    {
+     "box": [
+      446,
+      844,
+      76,
+      48
+     ],
+     "tile": {
+      "color": "rgba(0, 0, 0, 0.043)",
+      "image": "none",
+      "inset": "4px",
+      "radius": "8px"
+     },
+     "ring": null,
+     "color": "rgb(46, 46, 46)",
+     "background-color": "rgba(0, 0, 0, 0)",
+     "border-radius": "0px",
+     "cursor": "pointer",
+     "label": "标注",
+     "pressed": "false",
+     "tab": 0,
+     "icon": {
+      "at": [
+       13,
+       15,
+       18,
+       18
+      ],
+      "color": "rgb(46, 46, 46)"
+     },
+     "shape": [
+      "path d=M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z",
+      "path d=M7 11h10",
+      "path d=M7 15h6",
+      "path d=M7 7h8"
+     ]
+    }
+   ],
+   "annotation": {
+    "look": {
+     "box": [
+      446,
+      844,
+      76,
+      48
+     ],
+     "tile": {
+      "color": "rgb(49, 130, 237)",
+      "image": "none",
+      "inset": "4px",
+      "radius": "8px"
+     },
+     "ring": null,
+     "color": "rgb(255, 255, 255)",
+     "background-color": "rgba(0, 0, 0, 0)",
+     "border-radius": "0px",
+     "cursor": "pointer",
+     "label": "标注",
+     "pressed": "true",
+     "tab": 0,
+     "icon": {
+      "at": [
+       13,
+       15,
+       18,
+       18
+      ],
+      "color": "rgb(255, 255, 255)"
+     },
+     "shape": [
+      "path d=M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z",
+      "path d=M7 11h10",
+      "path d=M7 15h6",
+      "path d=M7 7h8"
+     ]
+    },
+    "words": {
+     "text": "标注",
+     "box": [
+      483,
+      861.5,
+      26,
+      13
+     ],
+     "title": "标注",
+     "font-size": "13px",
+     "font-weight": "500",
+     "line-height": "13px",
+     "color": "rgb(255, 255, 255)"
+    },
+    "lock": {
+     "box": [
+      978,
+      806,
+      40,
+      40
+     ],
+     "tile": null,
+     "ring": null,
+     "color": "rgb(46, 46, 46)",
+     "background-color": "rgba(0, 0, 0, 0)",
+     "border-radius": "6px",
+     "cursor": "pointer",
+     "pressed": null,
+     "tab": 0,
+     "icon": {
+      "at": [
+       12.5,
+       12.5,
+       15,
+       15
+      ],
+      "color": "rgb(46, 46, 46)"
+     },
+     "shape": [
+      "rect height=11 rx=2 ry=2 width=18 x=3 y=11",
+      "path d=M7 11V7a5 5 0 0 1 9.9-1"
+     ]
+    }
+   },
+   "lockHovered": [
+    {
+     "box": [
+      978,
+      806,
+      40,
+      40
+     ],
+     "tile": {
+      "color": "rgba(0, 0, 0, 0.043)",
+      "image": "none",
+      "inset": "4px",
+      "radius": "6px"
+     },
+     "ring": null,
+     "color": "rgb(46, 46, 46)",
+     "background-color": "rgba(0, 0, 0, 0)",
+     "border-radius": "6px",
+     "cursor": "pointer",
+     "pressed": null,
+     "tab": 0,
+     "icon": {
+      "at": [
+       12.5,
+       12.5,
+       15,
+       15
+      ],
+      "color": "rgb(46, 46, 46)"
+     },
+     "shape": [
+      "rect height=11 rx=2 ry=2 width=18 x=3 y=11",
+      "path d=M7 11V7a5 5 0 0 1 9.9-1"
+     ]
+    },
+    {
+     "at": [
+      -37,
+      -31,
+      114.5,
+      21
+     ],
+     "point": [
+      15.5,
+      -10,
+      10,
+      5
+     ],
+     "text": "切换工具锁定 — Q",
+     "background-color": "rgb(9, 11, 12)",
+     "color": "rgb(255, 255, 255)",
+     "padding": "2px 8px",
+     "border-radius": "4px",
+     "font-size": "12px",
+     "font-weight": "400",
+     "line-height": "normal",
+     "pointColor": "rgb(9, 11, 12)"
+    }
+   ],
+   "locked": {
+    "box": [
+     978,
+     806,
+     40,
+     40
+    ],
+    "tile": null,
+    "ring": null,
+    "color": "rgb(46, 46, 46)",
+    "background-color": "rgba(0, 0, 0, 0)",
+    "border-radius": "6px",
+    "cursor": "pointer",
+    "pressed": null,
+    "tab": 0,
+    "icon": {
+     "at": [
+      12.5,
+      12.5,
+      15,
+      15
+     ],
+     "color": "rgb(46, 46, 46)"
+    },
+    "shape": [
+     "rect height=11 rx=2 ry=2 width=18 x=3 y=11",
+     "path d=M7 11V7a5 5 0 0 1 10 0v4"
+    ]
+   },
+   "selectAgain": [
+    [
+     "select"
+    ],
+    null
+   ],
+   "open": {
+    "panel": {
+     "box": [
+      920,
+      616,
+      156,
+      220
+     ],
+     "background-color": "rgb(252, 252, 252)",
+     "border-radius": "9px",
+     "box-shadow": "rgba(0, 0, 0, 0.28) 0px 1px 2px 0px, rgba(0, 0, 0, 0.14) 0px 2px 6px 0px, rgb(255, 255, 255) 0px 0px 0px 1px inset",
+     "items": [
+      [
+       "text",
+       920,
+       616,
+       42,
+       40
+      ],
+      [
+       "arrow",
+       958,
+       616,
+       42,
+       40
+      ],
+      [
+       "note",
+       996,
+       616,
+       42,
+       40
+      ],
+      [
+       "rectangle",
+       1034,
+       616,
+       42,
+       40
+      ],
+      [
+       "ellipse",
+       920,
+       652,
+       42,
+       40
+      ],
+      [
+       "triangle",
+       958,
+       652,
+       42,
+       40
+      ],
+      [
+       "diamond",
+       996,
+       652,
+       42,
+       40
+      ],
+      [
+       "hexagon",
+       1034,
+       652,
+       42,
+       40
+      ],
+      [
+       "oval",
+       920,
+       688,
+       42,
+       40
+      ],
+      [
+       "rhombus",
+       958,
+       688,
+       42,
+       40
+      ],
+      [
+       "star",
+       996,
+       688,
+       42,
+       40
+      ],
+      [
+       "cloud",
+       1034,
+       688,
+       42,
+       40
+      ],
+      [
+       "heart",
+       920,
+       724,
+       42,
+       40
+      ],
+      [
+       "x-box",
+       958,
+       724,
+       42,
+       40
+      ],
+      [
+       "check-box",
+       996,
+       724,
+       42,
+       40
+      ],
+      [
+       "arrow-left",
+       1034,
+       724,
+       42,
+       40
+      ],
+      [
+       "arrow-up",
+       920,
+       760,
+       42,
+       40
+      ],
+      [
+       "arrow-down",
+       958,
+       760,
+       42,
+       40
+      ],
+      [
+       "arrow-right",
+       996,
+       760,
+       42,
+       40
+      ],
+      [
+       "line",
+       1034,
+       760,
+       42,
+       40
+      ],
+      [
+       "highlight",
+       920,
+       796,
+       42,
+       40
+      ],
+      [
+       "laser",
+       958,
+       796,
+       42,
+       40
+      ],
+      [
+       "frame",
+       996,
+       796,
+       42,
+       40
+      ]
+     ],
+     "tabs": "0 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1",
+     "pressed": []
+    },
+    "more": {
+     "box": [
+      978,
+      844,
+      40,
+      48
+     ],
+     "tile": {
+      "color": "rgba(0, 0, 0, 0)",
+      "image": "linear-gradient(0deg, transparent, rgba(0, 0, 0, 0.043))",
+      "inset": "4px",
+      "radius": "8px"
+     },
+     "ring": null,
+     "color": "rgb(46, 46, 46)",
+     "background-color": "rgba(0, 0, 0, 0)",
+     "border-radius": "0px",
+     "cursor": "pointer",
+     "label": "更多",
+     "pressed": null,
+     "tab": 0,
+     "icon": {
+      "at": [
+       11,
+       15,
+       18,
+       18
+      ],
+      "color": "rgb(46, 46, 46)"
+     },
+     "shape": [
+      "path d=m18 15-6-6-6 6"
+     ]
+    },
+    "active": "text",
+    "hovered": [
+     {
+      "box": [
+       996,
+       616,
+       42,
+       40
+      ],
+      "tile": {
+       "color": "rgba(0, 0, 0, 0.043)",
+       "image": "none",
+       "inset": "4px",
+       "radius": "6px"
+      },
+      "ring": null,
+      "color": "rgb(46, 46, 46)",
+      "background-color": "rgba(0, 0, 0, 0)",
+      "border-radius": "0px",
+      "cursor": "pointer",
+      "label": "便笺 — N",
+      "pressed": "false",
+      "tab": -1,
+      "icon": {
+       "at": [
+        12,
+        11,
+        18,
+        18
+       ],
+       "color": "rgb(46, 46, 46)"
+      },
+      "shape": [
+       "path d=M21 9a2.4 2.4 0 0 0-.706-1.706l-3.588-3.588A2.4 2.4 0 0 0 15 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2z",
+       "path d=M15 3v5a1 1 0 0 0 1 1h5"
+      ]
+     },
+     {
+      "at": [
+       -12,
+       -31,
+       66.1563,
+       21
+      ],
+      "point": [
+       16,
+       -10,
+       10,
+       5
+      ],
+      "text": "便笺 — N",
+      "background-color": "rgb(9, 11, 12)",
+      "color": "rgb(255, 255, 255)",
+      "padding": "2px 8px",
+      "border-radius": "4px",
+      "font-size": "12px",
+      "font-weight": "400",
+      "line-height": "normal",
+      "pointColor": "rgb(9, 11, 12)"
+     }
+    ],
+    "keys": [
+     "arrow",
+     "note",
+     "note",
+     "arrow",
+     "arrow"
+    ],
+    "escapes": [
+     true,
+     false
+    ]
+   },
+   "picked": {
+    "items": [
+     "handle",
+     "annotation",
+     "separator",
+     "select",
+     "hand",
+     "ai-image",
+     "ai-draft",
+     "ai-film",
+     "ai-slides",
+     "separator",
+     "asset",
+     "draw",
+     "eraser",
+     "star",
+     "more-button"
+    ],
+    "panel": null,
+    "current": [
+     "star"
+    ],
+    "lock": true,
+    "back": [
+     [
+      "handle",
+      "annotation",
+      "separator",
+      "select",
+      "hand",
+      "ai-image",
+      "ai-draft",
+      "ai-film",
+      "ai-slides",
+      "separator",
+      "asset",
+      "draw",
+      "eraser",
+      "star",
+      "more-button"
+     ],
+     [
+      "select"
+     ]
+    ],
+    "listed": [
+     "text",
+     "arrow",
+     "note",
+     "rectangle",
+     "ellipse",
+     "triangle",
+     "diamond",
+     "hexagon",
+     "oval",
+     "rhombus",
+     "star",
+     "cloud",
+     "heart",
+     "x-box",
+     "check-box",
+     "arrow-left",
+     "arrow-up",
+     "arrow-down",
+     "arrow-right",
+     "line",
+     "highlight",
+     "laser",
+     "frame"
+    ]
+   },
+   "numbers": [
+    [
+     "3",
+     [
+      "hand"
+     ]
+    ],
+    [
+     "9",
+     [
+      "draw"
+     ]
+    ],
+    [
+     "0",
+     [
+      "eraser"
+     ]
+    ],
+    [
+     "1",
+     [
+      "annotation"
+     ]
+    ],
+    [
+     "2",
+     [
+      "select"
+     ]
+    ]
+   ],
+   "widths": [
+    [
+     1000,
+     [
+      [
+       "handle",
+       202,
+       844,
+       28,
+       48
+      ],
+      [
+       "annotation",
+       226,
+       844,
+       76,
+       48
+      ],
+      [
+       "separator",
+       304,
+       857,
+       1,
+       22
+      ],
+      [
+       "select",
+       307,
+       844,
+       48,
+       48
+      ],
+      [
+       "hand",
+       351,
+       844,
+       48,
+       48
+      ],
+      [
+       "ai-image",
+       395,
+       844,
+       48,
+       48
+      ],
+      [
+       "ai-draft",
+       439,
+       844,
+       48,
+       48
+      ],
+      [
+       "ai-film",
+       483,
+       844,
+       48,
+       48
+      ],
+      [
+       "ai-slides",
+       527,
+       844,
+       48,
+       48
+      ],
+      [
+       "separator",
+       577,
+       857,
+       1,
+       22
+      ],
+      [
+       "asset",
+       580,
+       844,
+       48,
+       48
+      ],
+      [
+       "draw",
+       624,
+       844,
+       48,
+       48
+      ],
+      [
+       "eraser",
+       668,
+       844,
+       48,
+       48
+      ],
+      [
+       "star",
+       712,
+       844,
+       48,
+       48
+      ],
+      [
+       "more-button",
+       758,
+       844,
+       40,
+       48
+      ]
+     ]
+    ],
+    [
+     839,
+     [
+      [
+       "handle",
+       121.5,
+       844,
+       28,
+       48
+      ],
+      [
+       "annotation",
+       145.5,
+       844,
+       76,
+       48
+      ],
+      [
+       "separator",
+       223.5,
+       857,
+       1,
+       22
+      ],
+      [
+       "select",
+       226.5,
+       844,
+       48,
+       48
+      ],
+      [
+       "hand",
+       270.5,
+       844,
+       48,
+       48
+      ],
+      [
+       "ai-image",
+       314.5,
+       844,
+       48,
+       48
+      ],
+      [
+       "ai-draft",
+       358.5,
+       844,
+       48,
+       48
+      ],
+      [
+       "ai-film",
+       402.5,
+       844,
+       48,
+       48
+      ],
+      [
+       "ai-slides",
+       446.5,
+       844,
+       48,
+       48
+      ],
+      [
+       "separator",
+       496.5,
+       857,
+       1,
+       22
+      ],
+      [
+       "asset",
+       499.5,
+       844,
+       48,
+       48
+      ],
+      [
+       "draw",
+       543.5,
+       844,
+       48,
+       48
+      ],
+      [
+       "eraser",
+       587.5,
+       844,
+       48,
+       48
+      ],
+      [
+       "star",
+       631.5,
+       844,
+       48,
+       48
+      ],
+      [
+       "more-button",
+       677.5,
+       844,
+       40,
+       48
+      ]
+     ]
+    ],
+    [
+     697,
+     [
+      [
+       "handle",
+       50.5,
+       844,
+       28,
+       48
+      ],
+      [
+       "annotation",
+       74.5,
+       844,
+       76,
+       48
+      ],
+      [
+       "separator",
+       152.5,
+       857,
+       1,
+       22
+      ],
+      [
+       "select",
+       155.5,
+       844,
+       48,
+       48
+      ],
+      [
+       "hand",
+       199.5,
+       844,
+       48,
+       48
+      ],
+      [
+       "ai-image",
+       243.5,
+       844,
+       48,
+       48
+      ],
+      [
+       "ai-draft",
+       287.5,
+       844,
+       48,
+       48
+      ],
+      [
+       "ai-film",
+       331.5,
+       844,
+       48,
+       48
+      ],
+      [
+       "ai-slides",
+       375.5,
+       844,
+       48,
+       48
+      ],
+      [
+       "separator",
+       425.5,
+       857,
+       1,
+       22
+      ],
+      [
+       "asset",
+       428.5,
+       844,
+       48,
+       48
+      ],
+      [
+       "draw",
+       472.5,
+       844,
+       48,
+       48
+      ],
+      [
+       "eraser",
+       516.5,
+       844,
+       48,
+       48
+      ],
+      [
+       "star",
+       560.5,
+       844,
+       48,
+       48
+      ],
+      [
+       "more-button",
+       606.5,
+       844,
+       40,
+       48
+      ]
+     ]
+    ],
+    [
+     668,
+     [
+      [
+       "handle",
+       36,
+       844,
+       28,
+       48
+      ],
+      [
+       "annotation",
+       60,
+       844,
+       76,
+       48
+      ],
+      [
+       "separator",
+       138,
+       857,
+       1,
+       22
+      ],
+      [
+       "select",
+       141,
+       844,
+       48,
+       48
+      ],
+      [
+       "hand",
+       185,
+       844,
+       48,
+       48
+      ],
+      [
+       "ai-image",
+       229,
+       844,
+       48,
+       48
+      ],
+      [
+       "ai-draft",
+       273,
+       844,
+       48,
+       48
+      ],
+      [
+       "ai-film",
+       317,
+       844,
+       48,
+       48
+      ],
+      [
+       "ai-slides",
+       361,
+       844,
+       48,
+       48
+      ],
+      [
+       "separator",
+       411,
+       857,
+       1,
+       22
+      ],
+      [
+       "asset",
+       414,
+       844,
+       48,
+       48
+      ],
+      [
+       "draw",
+       458,
+       844,
+       48,
+       48
+      ],
+      [
+       "eraser",
+       502,
+       844,
+       48,
+       48
+      ],
+      [
+       "star",
+       546,
+       844,
+       48,
+       48
+      ],
+      [
+       "more-button",
+       592,
+       844,
+       40,
+       48
+      ]
+     ]
+    ],
+    [
+     667,
+     [
+      [
+       "handle",
+       57.5,
+       844,
+       28,
+       48
+      ],
+      [
+       "annotation",
+       81.5,
+       844,
+       76,
+       48
+      ],
+      [
+       "separator",
+       159.5,
+       857,
+       1,
+       22
+      ],
+      [
+       "select",
+       162.5,
+       844,
+       48,
+       48
+      ],
+      [
+       "hand",
+       206.5,
+       844,
+       48,
+       48
+      ],
+      [
+       "ai-image",
+       250.5,
+       844,
+       48,
+       48
+      ],
+      [
+       "ai-draft",
+       294.5,
+       844,
+       48,
+       48
+      ],
+      [
+       "ai-film",
+       338.5,
+       844,
+       48,
+       48
+      ],
+      [
+       "ai-slides",
+       382.5,
+       844,
+       48,
+       48
+      ],
+      [
+       "separator",
+       432.5,
+       857,
+       1,
+       22
+      ],
+      [
+       "asset",
+       435.5,
+       844,
+       48,
+       48
+      ],
+      [
+       "draw",
+       479.5,
+       844,
+       48,
+       48
+      ],
+      [
+       "star",
+       523.5,
+       844,
+       48,
+       48
+      ],
+      [
+       "more-button",
+       569.5,
+       844,
+       40,
+       48
+      ]
+     ]
+    ],
+    [
+     650,
+     [
+      [
+       "handle",
+       49,
+       844,
+       28,
+       48
+      ],
+      [
+       "annotation",
+       73,
+       844,
+       76,
+       48
+      ],
+      [
+       "separator",
+       151,
+       857,
+       1,
+       22
+      ],
+      [
+       "select",
+       154,
+       844,
+       48,
+       48
+      ],
+      [
+       "hand",
+       198,
+       844,
+       48,
+       48
+      ],
+      [
+       "ai-image",
+       242,
+       844,
+       48,
+       48
+      ],
+      [
+       "ai-draft",
+       286,
+       844,
+       48,
+       48
+      ],
+      [
+       "ai-film",
+       330,
+       844,
+       48,
+       48
+      ],
+      [
+       "ai-slides",
+       374,
+       844,
+       48,
+       48
+      ],
+      [
+       "separator",
+       424,
+       857,
+       1,
+       22
+      ],
+      [
+       "asset",
+       427,
+       844,
+       48,
+       48
+      ],
+      [
+       "draw",
+       471,
+       844,
+       48,
+       48
+      ],
+      [
+       "star",
+       515,
+       844,
+       48,
+       48
+      ],
+      [
+       "more-button",
+       561,
+       844,
+       40,
+       48
+      ]
+     ]
+    ]
+   ],
+   "handleFocused": {
+    "box": [
+     422,
+     844,
+     28,
+     48
+    ],
+    "tile": null,
+    "ring": {
+     "outline": "rgb(49, 130, 237) solid 2px",
+     "offset": "-3px",
+     "radius": "11px"
+    },
+    "color": "rgb(110, 116, 119)",
+    "background-color": "rgba(0, 0, 0, 0)",
+    "border-radius": "11px",
+    "cursor": "grab",
+    "label": "拖动工具栏",
+    "pressed": null,
+    "tab": 0,
+    "icon": {
+     "at": [
+      6,
+      16,
+      16,
+      16
+     ],
+     "color": "rgb(110, 116, 119)"
+    },
+    "shape": [
+     "circle cx=9 cy=12 r=1",
+     "circle cx=9 cy=5 r=1",
+     "circle cx=9 cy=19 r=1",
+     "circle cx=15 cy=12 r=1",
+     "circle cx=15 cy=5 r=1",
+     "circle cx=15 cy=19 r=1"
+    ]
+   },
+   "handleMoved": [
+    432,
+    804,
+    28,
+    48
+   ],
+   "dragging": {
+    "handle": {
+     "box": [
+      462,
+      784,
+      28,
+      48
+     ],
+     "tile": null,
+     "ring": null,
+     "color": "rgb(0, 0, 0)",
+     "background-color": "rgba(0, 0, 0, 0.043)",
+     "border-radius": "11px",
+     "cursor": "grabbing",
+     "label": "拖动工具栏",
+     "pressed": null,
+     "tab": 0,
+     "icon": {
+      "at": [
+       6,
+       16,
+       16,
+       16
+      ],
+      "color": "rgb(0, 0, 0)"
+     },
+     "shape": [
+      "circle cx=9 cy=12 r=1",
+      "circle cx=9 cy=5 r=1",
+      "circle cx=9 cy=19 r=1",
+      "circle cx=15 cy=12 r=1",
+      "circle cx=15 cy=5 r=1",
+      "circle cx=15 cy=19 r=1"
+     ]
+    },
+    "lock": [
+     1018,
+     746,
+     40,
+     40
+    ]
+   },
+   "draggedFar": [
+    "handle",
+    8,
+    844,
+    28,
+    48
+   ],
+   "released": [
+    [
+     "handle",
+     8,
+     844,
+     28,
+     48
+    ],
+    "grab"
+   ],
+   "made": [
+    {
+     "frames": 1,
+     "shapes": 0
+    },
+    {
+     "frames": 1,
+     "shapes": 1
+    }
+   ]
+  },
+  "dark": {
+   "rest": {
+    "items": [
+     [
+      "handle",
+      422,
+      844,
+      28,
+      48
+     ],
+     [
+      "annotation",
+      446,
+      844,
+      76,
+      48
+     ],
+     [
+      "separator",
+      524,
+      857,
+      1,
+      22
+     ],
+     [
+      "select",
+      527,
+      844,
+      48,
+      48
+     ],
+     [
+      "hand",
+      571,
+      844,
+      48,
+      48
+     ],
+     [
+      "ai-image",
+      615,
+      844,
+      48,
+      48
+     ],
+     [
+      "ai-draft",
+      659,
+      844,
+      48,
+      48
+     ],
+     [
+      "ai-film",
+      703,
+      844,
+      48,
+      48
+     ],
+     [
+      "ai-slides",
+      747,
+      844,
+      48,
+      48
+     ],
+     [
+      "separator",
+      797,
+      857,
+      1,
+      22
+     ],
+     [
+      "asset",
+      800,
+      844,
+      48,
+      48
+     ],
+     [
+      "draw",
+      844,
+      844,
+      48,
+      48
+     ],
+     [
+      "eraser",
+      888,
+      844,
+      48,
+      48
+     ],
+     [
+      "text",
+      932,
+      844,
+      48,
+      48
+     ],
+     [
+      "more-button",
+      978,
+      844,
+      40,
+      48
+     ]
+    ],
+    "bar": {
+     "box": [
+      422,
+      844,
+      596,
+      48
+     ],
+     "background-color": "rgb(32, 32, 37)",
+     "border-radius": "11px",
+     "shadow": "rgba(0, 0, 0, 0.667) 0px 1px 3px 0px, rgba(0, 0, 0, 0.33) 0px 2px 6px 0px, rgb(53, 52, 66) 0px 0px 0px 1px inset"
+    },
+    "separators": [
+     {
+      "box": [
+       524,
+       857,
+       1,
+       22
+      ],
+      "background-color": "rgb(209, 213, 219)",
+      "border-radius": "1px"
+     },
+     {
+      "box": [
+       797,
+       857,
+       1,
+       22
+      ],
+      "background-color": "rgb(209, 213, 219)",
+      "border-radius": "1px"
+     }
+    ],
+    "words": {
+     "text": "标注",
+     "box": [
+      483,
+      861.5,
+      26,
+      13
+     ],
+     "title": "标注",
+     "font-size": "13px",
+     "font-weight": "500",
+     "line-height": "13px",
+     "color": "rgb(217, 217, 217)"
+    },
+    "handle": {
+     "box": [
+      422,
+      844,
+      28,
+      48
+     ],
+     "tile": null,
+     "ring": null,
+     "color": "rgb(189, 192, 194)",
+     "background-color": "rgba(0, 0, 0, 0)",
+     "border-radius": "11px",
+     "cursor": "grab",
+     "label": "拖动工具栏",
+     "pressed": null,
+     "tab": 0,
+     "icon": {
+      "at": [
+       6,
+       16,
+       16,
+       16
+      ],
+      "color": "rgb(189, 192, 194)"
+     },
+     "shape": [
+      "circle cx=9 cy=12 r=1",
+      "circle cx=9 cy=5 r=1",
+      "circle cx=9 cy=19 r=1",
+      "circle cx=15 cy=12 r=1",
+      "circle cx=15 cy=5 r=1",
+      "circle cx=15 cy=19 r=1"
+     ]
+    },
+    "annotation": {
+     "box": [
+      446,
+      844,
+      76,
+      48
+     ],
+     "tile": null,
+     "ring": null,
+     "color": "rgb(217, 217, 217)",
+     "background-color": "rgba(0, 0, 0, 0)",
+     "border-radius": "0px",
+     "cursor": "pointer",
+     "label": "标注",
+     "pressed": "false",
+     "tab": 0,
+     "icon": {
+      "at": [
+       13,
+       15,
+       18,
+       18
+      ],
+      "color": "rgb(217, 217, 217)"
+     },
+     "shape": [
+      "path d=M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z",
+      "path d=M7 11h10",
+      "path d=M7 15h6",
+      "path d=M7 7h8"
+     ]
+    },
+    "select": {
+     "box": [
+      527,
+      844,
+      48,
+      48
+     ],
+     "tile": {
+      "color": "rgb(67, 135, 244)",
+      "image": "none",
+      "inset": "4px",
+      "radius": "8px"
+     },
+     "ring": null,
+     "color": "rgb(255, 255, 255)",
+     "background-color": "rgba(0, 0, 0, 0)",
+     "border-radius": "0px",
+     "cursor": "pointer",
+     "label": "选择 — V",
+     "pressed": "true",
+     "tab": -1,
+     "icon": {
+      "at": [
+       15,
+       15,
+       18,
+       18
+      ],
+      "color": "rgb(255, 255, 255)"
+     },
+     "shape": [
+      "path d=M4.037 4.688a.495.495 0 0 1 .651-.651l16 6.5a.5.5 0 0 1-.063.947l-6.124 1.58a2 2 0 0 0-1.438 1.435l-1.579 6.126a.5.5 0 0 1-.947.063z"
+     ]
+    },
+    "hand": {
+     "box": [
+      571,
+      844,
+      48,
+      48
+     ],
+     "tile": null,
+     "ring": null,
+     "color": "rgb(217, 217, 217)",
+     "background-color": "rgba(0, 0, 0, 0)",
+     "border-radius": "0px",
+     "cursor": "pointer",
+     "label": "手形 — H",
+     "pressed": "false",
+     "tab": -1,
+     "icon": {
+      "at": [
+       15,
+       15,
+       18,
+       18
+      ],
+      "color": "rgb(217, 217, 217)"
+     },
+     "shape": [
+      "path d=M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2",
+      "path d=M14 10V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v2",
+      "path d=M10 10.5V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2v8",
+      "path d=M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"
+     ]
+    },
+    "more-button": {
+     "box": [
+      978,
+      844,
+      40,
+      48
+     ],
+     "tile": null,
+     "ring": null,
+     "color": "rgb(217, 217, 217)",
+     "background-color": "rgba(0, 0, 0, 0)",
+     "border-radius": "0px",
+     "cursor": "pointer",
+     "label": "更多",
+     "pressed": null,
+     "tab": -1,
+     "icon": {
+      "at": [
+       11,
+       15,
+       18,
+       18
+      ],
+      "color": "rgb(217, 217, 217)"
+     },
+     "shape": [
+      "path d=m18 15-6-6-6 6"
+     ]
+    }
+   },
+   "handleHovered": {
+    "box": [
+     422,
+     844,
+     28,
+     48
+    ],
+    "tile": null,
+    "ring": null,
+    "color": "rgb(249, 250, 251)",
+    "background-color": "rgba(255, 255, 255, 0.05)",
+    "border-radius": "11px",
+    "cursor": "grab",
+    "label": "拖动工具栏",
+    "pressed": null,
+    "tab": 0,
+    "icon": {
+     "at": [
+      6,
+      16,
+      16,
+      16
+     ],
+     "color": "rgb(249, 250, 251)"
+    },
+    "shape": [
+     "circle cx=9 cy=12 r=1",
+     "circle cx=9 cy=5 r=1",
+     "circle cx=9 cy=19 r=1",
+     "circle cx=15 cy=12 r=1",
+     "circle cx=15 cy=5 r=1",
+     "circle cx=15 cy=19 r=1"
+    ]
+   },
+   "selectHint": [
+    {
+     "at": [
+      -9,
+      -31,
+      65.3281,
+      21
+     ],
+     "point": [
+      18.5,
+      -10,
+      10,
+      5
+     ],
+     "text": "选择 — V",
+     "background-color": "rgb(255, 255, 255)",
+     "color": "rgb(40, 46, 52)",
+     "padding": "2px 8px",
+     "border-radius": "4px",
+     "font-size": "12px",
+     "font-weight": "400",
+     "line-height": "normal",
+     "pointColor": "rgb(255, 255, 255)"
+    },
+    {
+     "box": [
+      527,
+      844,
+      48,
+      48
+     ],
+     "tile": {
+      "color": "rgb(67, 135, 244)",
+      "image": "none",
+      "inset": "4px",
+      "radius": "8px"
+     },
+     "ring": null,
+     "color": "rgb(255, 255, 255)",
+     "background-color": "rgba(0, 0, 0, 0)",
+     "border-radius": "0px",
+     "cursor": "pointer",
+     "label": "选择 — V",
+     "pressed": "true",
+     "tab": -1,
+     "icon": {
+      "at": [
+       15,
+       15,
+       18,
+       18
+      ],
+      "color": "rgb(255, 255, 255)"
+     },
+     "shape": [
+      "path d=M4.037 4.688a.495.495 0 0 1 .651-.651l16 6.5a.5.5 0 0 1-.063.947l-6.124 1.58a2 2 0 0 0-1.438 1.435l-1.579 6.126a.5.5 0 0 1-.947.063z"
+     ]
+    }
+   ],
+   "annotation": {
+    "look": {
+     "box": [
+      446,
+      844,
+      76,
+      48
+     ],
+     "tile": {
+      "color": "rgb(67, 135, 244)",
+      "image": "none",
+      "inset": "4px",
+      "radius": "8px"
+     },
+     "ring": null,
+     "color": "rgb(255, 255, 255)",
+     "background-color": "rgba(0, 0, 0, 0)",
+     "border-radius": "0px",
+     "cursor": "pointer",
+     "label": "标注",
+     "pressed": "true",
+     "tab": 0,
+     "icon": {
+      "at": [
+       13,
+       15,
+       18,
+       18
+      ],
+      "color": "rgb(255, 255, 255)"
+     },
+     "shape": [
+      "path d=M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z",
+      "path d=M7 11h10",
+      "path d=M7 15h6",
+      "path d=M7 7h8"
+     ]
+    },
+    "words": {
+     "text": "标注",
+     "box": [
+      483,
+      861.5,
+      26,
+      13
+     ],
+     "title": "标注",
+     "font-size": "13px",
+     "font-weight": "500",
+     "line-height": "13px",
+     "color": "rgb(255, 255, 255)"
+    },
+    "lock": {
+     "box": [
+      978,
+      806,
+      40,
+      40
+     ],
+     "tile": null,
+     "ring": null,
+     "color": "rgb(217, 217, 217)",
+     "background-color": "rgba(0, 0, 0, 0)",
+     "border-radius": "6px",
+     "cursor": "pointer",
+     "pressed": null,
+     "tab": 0,
+     "icon": {
+      "at": [
+       12.5,
+       12.5,
+       15,
+       15
+      ],
+      "color": "rgb(217, 217, 217)"
+     },
+     "shape": [
+      "rect height=11 rx=2 ry=2 width=18 x=3 y=11",
+      "path d=M7 11V7a5 5 0 0 1 9.9-1"
+     ]
+    }
+   },
+   "lockHovered": [
+    {
+     "box": [
+      978,
+      806,
+      40,
+      40
+     ],
+     "tile": {
+      "color": "rgba(255, 255, 255, 0.05)",
+      "image": "none",
+      "inset": "4px",
+      "radius": "6px"
+     },
+     "ring": null,
+     "color": "rgb(217, 217, 217)",
+     "background-color": "rgba(0, 0, 0, 0)",
+     "border-radius": "6px",
+     "cursor": "pointer",
+     "pressed": null,
+     "tab": 0,
+     "icon": {
+      "at": [
+       12.5,
+       12.5,
+       15,
+       15
+      ],
+      "color": "rgb(217, 217, 217)"
+     },
+     "shape": [
+      "rect height=11 rx=2 ry=2 width=18 x=3 y=11",
+      "path d=M7 11V7a5 5 0 0 1 9.9-1"
+     ]
+    },
+    {
+     "at": [
+      -37,
+      -31,
+      114.5,
+      21
+     ],
+     "point": [
+      15.5,
+      -10,
+      10,
+      5
+     ],
+     "text": "切换工具锁定 — Q",
+     "background-color": "rgb(255, 255, 255)",
+     "color": "rgb(40, 46, 52)",
+     "padding": "2px 8px",
+     "border-radius": "4px",
+     "font-size": "12px",
+     "font-weight": "400",
+     "line-height": "normal",
+     "pointColor": "rgb(255, 255, 255)"
+    }
+   ],
+   "locked": {
+    "box": [
+     978,
+     806,
+     40,
+     40
+    ],
+    "tile": null,
+    "ring": null,
+    "color": "rgb(217, 217, 217)",
+    "background-color": "rgba(0, 0, 0, 0)",
+    "border-radius": "6px",
+    "cursor": "pointer",
+    "pressed": null,
+    "tab": 0,
+    "icon": {
+     "at": [
+      12.5,
+      12.5,
+      15,
+      15
+     ],
+     "color": "rgb(217, 217, 217)"
+    },
+    "shape": [
+     "rect height=11 rx=2 ry=2 width=18 x=3 y=11",
+     "path d=M7 11V7a5 5 0 0 1 10 0v4"
+    ]
+   },
+   "selectAgain": [
+    [
+     "select"
+    ],
+    null
+   ],
+   "open": {
+    "panel": {
+     "box": [
+      920,
+      616,
+      156,
+      220
+     ],
+     "background-color": "rgb(32, 32, 37)",
+     "border-radius": "9px",
+     "box-shadow": "rgba(0, 0, 0, 0.5) 0px 1px 3px 0px, rgba(0, 0, 0, 0.5) 0px 2px 12px 0px, rgb(53, 52, 66) 0px 0px 0px 1px inset",
+     "items": [
+      [
+       "text",
+       920,
+       616,
+       42,
+       40
+      ],
+      [
+       "arrow",
+       958,
+       616,
+       42,
+       40
+      ],
+      [
+       "note",
+       996,
+       616,
+       42,
+       40
+      ],
+      [
+       "rectangle",
+       1034,
+       616,
+       42,
+       40
+      ],
+      [
+       "ellipse",
+       920,
+       652,
+       42,
+       40
+      ],
+      [
+       "triangle",
+       958,
+       652,
+       42,
+       40
+      ],
+      [
+       "diamond",
+       996,
+       652,
+       42,
+       40
+      ],
+      [
+       "hexagon",
+       1034,
+       652,
+       42,
+       40
+      ],
+      [
+       "oval",
+       920,
+       688,
+       42,
+       40
+      ],
+      [
+       "rhombus",
+       958,
+       688,
+       42,
+       40
+      ],
+      [
+       "star",
+       996,
+       688,
+       42,
+       40
+      ],
+      [
+       "cloud",
+       1034,
+       688,
+       42,
+       40
+      ],
+      [
+       "heart",
+       920,
+       724,
+       42,
+       40
+      ],
+      [
+       "x-box",
+       958,
+       724,
+       42,
+       40
+      ],
+      [
+       "check-box",
+       996,
+       724,
+       42,
+       40
+      ],
+      [
+       "arrow-left",
+       1034,
+       724,
+       42,
+       40
+      ],
+      [
+       "arrow-up",
+       920,
+       760,
+       42,
+       40
+      ],
+      [
+       "arrow-down",
+       958,
+       760,
+       42,
+       40
+      ],
+      [
+       "arrow-right",
+       996,
+       760,
+       42,
+       40
+      ],
+      [
+       "line",
+       1034,
+       760,
+       42,
+       40
+      ],
+      [
+       "highlight",
+       920,
+       796,
+       42,
+       40
+      ],
+      [
+       "laser",
+       958,
+       796,
+       42,
+       40
+      ],
+      [
+       "frame",
+       996,
+       796,
+       42,
+       40
+      ]
+     ],
+     "tabs": "0 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1",
+     "pressed": []
+    },
+    "more": {
+     "box": [
+      978,
+      844,
+      40,
+      48
+     ],
+     "tile": {
+      "color": "rgba(0, 0, 0, 0)",
+      "image": "linear-gradient(0deg, transparent, rgba(255, 255, 255, 0.05))",
+      "inset": "4px",
+      "radius": "8px"
+     },
+     "ring": null,
+     "color": "rgb(217, 217, 217)",
+     "background-color": "rgba(0, 0, 0, 0)",
+     "border-radius": "0px",
+     "cursor": "pointer",
+     "label": "更多",
+     "pressed": null,
+     "tab": 0,
+     "icon": {
+      "at": [
+       11,
+       15,
+       18,
+       18
+      ],
+      "color": "rgb(217, 217, 217)"
+     },
+     "shape": [
+      "path d=m18 15-6-6-6 6"
+     ]
+    },
+    "active": "text"
+   }
+  }
+ }
+}

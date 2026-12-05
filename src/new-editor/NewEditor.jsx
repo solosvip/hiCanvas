@@ -3,6 +3,8 @@ import { currentConversationId } from '../conversations/client.js'
 import { createCanvasChannel } from './channel.js'
 import { mountNewEditor } from './mount.js'
 import { editorActor } from './actor.js'
+import '../../ui/kit/kit.css'
+import '../../ui/ui.css'
 import './new-editor.css'
 
 const tabStorage = () => { try { return window.sessionStorage } catch { return null } }

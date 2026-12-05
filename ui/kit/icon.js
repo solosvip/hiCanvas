@@ -1,6 +1,16 @@
 import { createElement as h } from 'react'
+import { iconFrame } from '../../renderer/icons.js'
 
-// A Lucide icon (DESIGN.md「图标」) at the interface's two sizes: 18 on buttons, 15 in menus.
+// React's names for the SVG attributes written with hyphens in an icon's list.
+const named = values => Object.fromEntries(Object.entries(values).map(([key, value]) => [key.replace(/-([a-z])/g, (_, c) => c.toUpperCase()), value]))
+const frame = named(iconFrame)
+
+// An icon (DESIGN.md「图标」) at the interface's two sizes: 18 on buttons, 15 in menus. It is a
+// Lucide icon, or one of hiCanvas's own drawn to Lucide's rules (renderer/icons.js), a list of
+// [tag, attributes] in the same frame.
 export function Icon({ icon, small = false }) {
-  return h(icon, { className: small ? 'ui-icon ui-icon-small' : 'ui-icon', 'aria-hidden': true, focusable: false })
+  const className = small ? 'ui-icon ui-icon-small' : 'ui-icon'
+  if (!Array.isArray(icon)) return h(icon, { className, 'aria-hidden': true, focusable: false })
+  return h('svg', { ...frame, xmlns: 'http://www.w3.org/2000/svg', width: 24, height: 24, className, 'aria-hidden': true, focusable: false },
+    icon.map(([tag, values], i) => h(tag, { key: i, ...named(values) })))
 }
