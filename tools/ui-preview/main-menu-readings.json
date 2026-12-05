@@ -1,0 +1,4560 @@
+{
+ "taken": "2026-12-05",
+ "from": "旧版界面的发布构建（vite build 后由本机预览服务打开），离屏 Electron 1440×900，系统浅色、深色由 ⌘/ 切换，合成画板上三个形状（两个矩形一个椭圆）；步骤与读法都在 main-menu-scenario.mjs，两边同一套（#457）",
+ "readings": {
+  "light": {
+   "button": {
+    "box": [
+     0,
+     0,
+     40,
+     40
+    ],
+    "tile": null,
+    "ring": null,
+    "color": "rgb(46, 46, 46)",
+    "background-color": "rgba(0, 0, 0, 0)",
+    "border-radius": "0px",
+    "cursor": "pointer",
+    "label": "菜单",
+    "pressed": null,
+    "tab": 0,
+    "icon": {
+     "at": [
+      12.5,
+      12.5,
+      15,
+      15
+     ],
+     "color": "rgb(46, 46, 46)"
+    },
+    "shape": [
+     "path d=M4 5h16",
+     "path d=M4 12h16",
+     "path d=M4 19h16"
+    ],
+    "title": "菜单"
+   },
+   "hovered": {
+    "look": {
+     "box": [
+      0,
+      0,
+      40,
+      40
+     ],
+     "tile": {
+      "color": "rgba(0, 0, 0, 0.043)",
+      "image": "none",
+      "inset": "4px",
+      "radius": "6px"
+     },
+     "ring": null,
+     "color": "rgb(46, 46, 46)",
+     "background-color": "rgba(0, 0, 0, 0)",
+     "border-radius": "0px",
+     "cursor": "pointer",
+     "label": "菜单",
+     "pressed": null,
+     "tab": 0,
+     "icon": {
+      "at": [
+       12.5,
+       12.5,
+       15,
+       15
+      ],
+      "color": "rgb(46, 46, 46)"
+     },
+     "shape": [
+      "path d=M4 5h16",
+      "path d=M4 12h16",
+      "path d=M4 19h16"
+     ]
+    },
+    "hint": null
+   },
+   "none": {
+    "top": {
+     "at": [
+      4,
+      6
+     ],
+     "width": 141.1875,
+     "height": 297,
+     "background-color": "rgb(252, 252, 252)",
+     "border-radius": "9px",
+     "box-shadow": "rgba(0, 0, 0, 0.28) 0px 1px 2px 0px, rgba(0, 0, 0, 0.14) 0px 2px 6px 0px, rgb(255, 255, 255) 0px 0px 0px 1px inset",
+     "padding": "0px",
+     "lines": [
+      [
+       184,
+       1,
+       "rgb(232, 232, 232)"
+      ]
+     ],
+     "rows": [
+      [
+       "edit-button",
+       1,
+       "menu",
+       "",
+       "",
+       0,
+       40,
+       "rgb(46, 46, 46)",
+       12,
+       [
+        "right",
+        12,
+        12.5,
+        15,
+        15
+       ],
+       [
+        "path d=m9 18 6-6-6-6"
+       ],
+       null
+      ],
+      [
+       "view-button",
+       1,
+       "menu",
+       "",
+       "",
+       36,
+       40,
+       "rgb(46, 46, 46)",
+       12,
+       [
+        "right",
+        12,
+        12.5,
+        15,
+        15
+       ],
+       [
+        "path d=m9 18 6-6-6-6"
+       ],
+       null
+      ],
+      [
+       "export-all-as-button",
+       1,
+       "menu",
+       "",
+       "",
+       72,
+       40,
+       "rgb(46, 46, 46)",
+       12,
+       [
+        "right",
+        12,
+        12.5,
+        15,
+        15
+       ],
+       [
+        "path d=m9 18 6-6-6-6"
+       ],
+       null
+      ],
+      [
+       "insert-embed",
+       1,
+       "",
+       "",
+       "⌘I",
+       108,
+       40,
+       "rgb(46, 46, 46)",
+       12,
+       null,
+       null,
+       12
+      ],
+      [
+       "insert-media",
+       1,
+       "",
+       "",
+       "⌘U",
+       144,
+       40,
+       "rgb(46, 46, 46)",
+       12,
+       null,
+       null,
+       12
+      ],
+      [
+       "preferences-button",
+       1,
+       "menu",
+       "",
+       "",
+       185,
+       40,
+       "rgb(46, 46, 46)",
+       12,
+       [
+        "right",
+        12,
+        12.5,
+        15,
+        15
+       ],
+       [
+        "path d=m9 18 6-6-6-6"
+       ],
+       null
+      ],
+      [
+       "help menu language-button",
+       1,
+       "menu",
+       "",
+       "",
+       221,
+       40,
+       "rgb(46, 46, 46)",
+       12,
+       [
+        "right",
+        12,
+        12.5,
+        15,
+        15
+       ],
+       [
+        "path d=m9 18 6-6-6-6"
+       ],
+       null
+      ],
+      [
+       "keyboard-shortcuts-button",
+       1,
+       "",
+       "",
+       "",
+       257,
+       40,
+       "rgb(46, 46, 46)",
+       12,
+       null,
+       null,
+       null
+      ]
+     ]
+    },
+    "edit-button": {
+     "at": [
+      -6,
+      -1
+     ],
+     "width": 117.1875,
+     "height": 384,
+     "background-color": "rgb(252, 252, 252)",
+     "border-radius": "9px",
+     "box-shadow": "rgba(0, 0, 0, 0.28) 0px 1px 2px 0px, rgba(0, 0, 0, 0.14) 0px 2px 6px 0px, rgb(255, 255, 255) 0px 0px 0px 1px inset",
+     "padding": "0px",
+     "lines": [
+      [
+       76,
+       1,
+       "rgb(232, 232, 232)"
+      ],
+      [
+       225,
+       1,
+       "rgb(232, 232, 232)"
+      ],
+      [
+       302,
+       1,
+       "rgb(232, 232, 232)"
+      ],
+      [
+       343,
+       1,
+       "rgb(232, 232, 232)"
+      ]
+     ],
+     "rows": [
+      [
+       "undo",
+       1,
+       "",
+       "",
+       "⌘Z",
+       0,
+       40,
+       "rgb(46, 46, 46)",
+       12,
+       null,
+       null,
+       12
+      ],
+      [
+       "redo",
+       0,
+       "",
+       "",
+       "⌘⇧Z",
+       36,
+       40,
+       "rgb(110, 116, 119)",
+       12,
+       null,
+       null,
+       12
+      ],
+      [
+       "cut",
+       0,
+       "",
+       "",
+       "⌘X",
+       77,
+       40,
+       "rgb(110, 116, 119)",
+       12,
+       null,
+       null,
+       12
+      ],
+      [
+       "copy",
+       0,
+       "",
+       "",
+       "⌘C",
+       113,
+       40,
+       "rgb(110, 116, 119)",
+       12,
+       null,
+       null,
+       12
+      ],
+      [
+       "paste",
+       1,
+       "",
+       "",
+       "⌘V",
+       149,
+       40,
+       "rgb(46, 46, 46)",
+       12,
+       null,
+       null,
+       12
+      ],
+      [
+       "delete",
+       0,
+       "",
+       "",
+       "⌫",
+       185,
+       40,
+       "rgb(110, 116, 119)",
+       12,
+       null,
+       null,
+       12
+      ],
+      [
+       "copy-as-button",
+       1,
+       "menu",
+       "",
+       "",
+       226,
+       40,
+       "rgb(46, 46, 46)",
+       12,
+       [
+        "right",
+        12,
+        12.5,
+        15,
+        15
+       ],
+       [
+        "path d=m9 18 6-6-6-6"
+       ],
+       null
+      ],
+      [
+       "export-as-button",
+       1,
+       "menu",
+       "",
+       "",
+       262,
+       40,
+       "rgb(46, 46, 46)",
+       12,
+       [
+        "right",
+        12,
+        12.5,
+        15,
+        15
+       ],
+       [
+        "path d=m9 18 6-6-6-6"
+       ],
+       null
+      ],
+      [
+       "unlock-all",
+       1,
+       "",
+       "",
+       "",
+       303,
+       40,
+       "rgb(46, 46, 46)",
+       12,
+       null,
+       null,
+       null
+      ],
+      [
+       "select-all",
+       1,
+       "",
+       "",
+       "⌘A",
+       344,
+       40,
+       "rgb(46, 46, 46)",
+       12,
+       null,
+       null,
+       12
+      ]
+     ]
+    },
+    "view-button": {
+     "at": [
+      -6,
+      -1
+     ],
+     "width": 177.875,
+     "height": 184,
+     "background-color": "rgb(252, 252, 252)",
+     "border-radius": "9px",
+     "box-shadow": "rgba(0, 0, 0, 0.28) 0px 1px 2px 0px, rgba(0, 0, 0, 0.14) 0px 2px 6px 0px, rgb(255, 255, 255) 0px 0px 0px 1px inset",
+     "padding": "0px",
+     "lines": [],
+     "rows": [
+      [
+       "zoom-in",
+       1,
+       "",
+       "",
+       "⌘=",
+       0,
+       40,
+       "rgb(46, 46, 46)",
+       12,
+       null,
+       null,
+       12
+      ],
+      [
+       "zoom-out",
+       1,
+       "",
+       "",
+       "⌘-",
+       36,
+       40,
+       "rgb(46, 46, 46)",
+       12,
+       null,
+       null,
+       12
+      ],
+      [
+       "zoom-to-100",
+       0,
+       "",
+       "",
+       "⇧0",
+       72,
+       40,
+       "rgb(110, 116, 119)",
+       12,
+       null,
+       null,
+       12
+      ],
+      [
+       "zoom-to-fit",
+       1,
+       "",
+       "",
+       "⇧1",
+       108,
+       40,
+       "rgb(46, 46, 46)",
+       12,
+       null,
+       null,
+       12
+      ],
+      [
+       "zoom-to-selection",
+       0,
+       "",
+       "",
+       "⇧2",
+       144,
+       40,
+       "rgb(110, 116, 119)",
+       12,
+       null,
+       null,
+       12
+      ]
+     ]
+    },
+    "export-all-as-button": {
+     "at": [
+      -6,
+      -1
+     ],
+     "width": 96,
+     "height": 117,
+     "background-color": "rgb(252, 252, 252)",
+     "border-radius": "9px",
+     "box-shadow": "rgba(0, 0, 0, 0.28) 0px 1px 2px 0px, rgba(0, 0, 0, 0.14) 0px 2px 6px 0px, rgb(255, 255, 255) 0px 0px 0px 1px inset",
+     "padding": "0px",
+     "lines": [
+      [
+       76,
+       1,
+       "rgb(232, 232, 232)"
+      ]
+     ],
+     "rows": [
+      [
+       "export-all-as-svg",
+       1,
+       "",
+       "",
+       "",
+       0,
+       40,
+       "rgb(46, 46, 46)",
+       12,
+       null,
+       null,
+       null
+      ],
+      [
+       "export-all-as-png",
+       1,
+       "",
+       "",
+       "",
+       36,
+       40,
+       "rgb(46, 46, 46)",
+       12,
+       null,
+       null,
+       null
+      ],
+      [
+       "menuitemcheckbox",
+       1,
+       "",
+       "false",
+       "",
+       77,
+       40,
+       "rgb(46, 46, 46)",
+       31,
+       [
+        "left",
+        8,
+        12.5,
+        15,
+        15
+       ],
+       [
+        "circle cx=9 cy=12 r=3",
+        "rect height=14 rx=7 width=20 x=2 y=5"
+       ],
+       null
+      ]
+     ]
+    },
+    "edit-button > copy-as-button": {
+     "at": [
+      -6,
+      -1
+     ],
+     "width": 109.5625,
+     "height": 117,
+     "background-color": "rgb(252, 252, 252)",
+     "border-radius": "9px",
+     "box-shadow": "rgba(0, 0, 0, 0.28) 0px 1px 2px 0px, rgba(0, 0, 0, 0.14) 0px 2px 6px 0px, rgb(255, 255, 255) 0px 0px 0px 1px inset",
+     "padding": "0px",
+     "lines": [
+      [
+       76,
+       1,
+       "rgb(232, 232, 232)"
+      ]
+     ],
+     "rows": [
+      [
+       "copy-as-svg",
+       1,
+       "",
+       "",
+       "",
+       0,
+       40,
+       "rgb(46, 46, 46)",
+       12,
+       null,
+       null,
+       null
+      ],
+      [
+       "copy-as-png",
+       1,
+       "",
+       "",
+       "⌘⇧C",
+       36,
+       40,
+       "rgb(46, 46, 46)",
+       12,
+       null,
+       null,
+       12
+      ],
+      [
+       "menuitemcheckbox",
+       1,
+       "",
+       "false",
+       "",
+       77,
+       40,
+       "rgb(46, 46, 46)",
+       31,
+       [
+        "left",
+        8,
+        12.5,
+        15,
+        15
+       ],
+       [
+        "circle cx=9 cy=12 r=3",
+        "rect height=14 rx=7 width=20 x=2 y=5"
+       ],
+       null
+      ]
+     ]
+    },
+    "edit-button > export-as-button": {
+     "at": [
+      -6,
+      -1
+     ],
+     "width": 96,
+     "height": 117,
+     "background-color": "rgb(252, 252, 252)",
+     "border-radius": "9px",
+     "box-shadow": "rgba(0, 0, 0, 0.28) 0px 1px 2px 0px, rgba(0, 0, 0, 0.14) 0px 2px 6px 0px, rgb(255, 255, 255) 0px 0px 0px 1px inset",
+     "padding": "0px",
+     "lines": [
+      [
+       76,
+       1,
+       "rgb(232, 232, 232)"
+      ]
+     ],
+     "rows": [
+      [
+       "export-as-svg",
+       1,
+       "",
+       "",
+       "",
+       0,
+       40,
+       "rgb(46, 46, 46)",
+       12,
+       null,
+       null,
+       null
+      ],
+      [
+       "export-as-png",
+       1,
+       "",
+       "",
+       "",
+       36,
+       40,
+       "rgb(46, 46, 46)",
+       12,
+       null,
+       null,
+       null
+      ],
+      [
+       "menuitemcheckbox",
+       1,
+       "",
+       "false",
+       "",
+       77,
+       40,
+       "rgb(46, 46, 46)",
+       31,
+       [
+        "left",
+        8,
+        12.5,
+        15,
+        15
+       ],
+       [
+        "circle cx=9 cy=12 r=3",
+        "rect height=14 rx=7 width=20 x=2 y=5"
+       ],
+       null
+      ]
+     ]
+    }
+   },
+   "one": {
+    "at": [
+     -6,
+     -1
+    ],
+    "width": 121.5313,
+    "height": 533,
+    "background-color": "rgb(252, 252, 252)",
+    "border-radius": "9px",
+    "box-shadow": "rgba(0, 0, 0, 0.28) 0px 1px 2px 0px, rgba(0, 0, 0, 0.14) 0px 2px 6px 0px, rgb(255, 255, 255) 0px 0px 0px 1px inset",
+    "padding": "0px",
+    "lines": [
+     [
+      76,
+      1,
+      "rgb(232, 232, 232)"
+     ],
+     [
+      261,
+      1,
+      "rgb(232, 232, 232)"
+     ],
+     [
+      338,
+      1,
+      "rgb(232, 232, 232)"
+     ],
+     [
+      415,
+      1,
+      "rgb(232, 232, 232)"
+     ],
+     [
+      492,
+      1,
+      "rgb(232, 232, 232)"
+     ]
+    ],
+    "rows": [
+     [
+      "undo",
+      1,
+      "",
+      "",
+      "⌘Z",
+      0,
+      40,
+      "rgb(46, 46, 46)",
+      12,
+      null,
+      null,
+      12
+     ],
+     [
+      "redo",
+      0,
+      "",
+      "",
+      "⌘⇧Z",
+      36,
+      40,
+      "rgb(110, 116, 119)",
+      12,
+      null,
+      null,
+      12
+     ],
+     [
+      "cut",
+      1,
+      "",
+      "",
+      "⌘X",
+      77,
+      40,
+      "rgb(46, 46, 46)",
+      12,
+      null,
+      null,
+      12
+     ],
+     [
+      "copy",
+      1,
+      "",
+      "",
+      "⌘C",
+      113,
+      40,
+      "rgb(46, 46, 46)",
+      12,
+      null,
+      null,
+      12
+     ],
+     [
+      "paste",
+      1,
+      "",
+      "",
+      "⌘V",
+      149,
+      40,
+      "rgb(46, 46, 46)",
+      12,
+      null,
+      null,
+      12
+     ],
+     [
+      "duplicate",
+      1,
+      "",
+      "",
+      "⌘D",
+      185,
+      40,
+      "rgb(46, 46, 46)",
+      12,
+      null,
+      null,
+      12
+     ],
+     [
+      "delete",
+      1,
+      "",
+      "",
+      "⌫",
+      221,
+      40,
+      "rgb(46, 46, 46)",
+      12,
+      null,
+      null,
+      12
+     ],
+     [
+      "copy-as-button",
+      1,
+      "menu",
+      "",
+      "",
+      262,
+      40,
+      "rgb(46, 46, 46)",
+      12,
+      [
+       "right",
+       12,
+       12.5,
+       15,
+       15
+      ],
+      [
+       "path d=m9 18 6-6-6-6"
+      ],
+      null
+     ],
+     [
+      "export-as-button",
+      1,
+      "menu",
+      "",
+      "",
+      298,
+      40,
+      "rgb(46, 46, 46)",
+      12,
+      [
+       "right",
+       12,
+       12.5,
+       15,
+       15
+      ],
+      [
+       "path d=m9 18 6-6-6-6"
+      ],
+      null
+     ],
+     [
+      "edit-link",
+      1,
+      "",
+      "",
+      "",
+      339,
+      40,
+      "rgb(46, 46, 46)",
+      12,
+      null,
+      null,
+      null
+     ],
+     [
+      "flatten-to-image",
+      1,
+      "",
+      "",
+      "⇧F",
+      375,
+      40,
+      "rgb(46, 46, 46)",
+      12,
+      null,
+      null,
+      12
+     ],
+     [
+      "toggle-lock",
+      1,
+      "",
+      "",
+      "⇧L",
+      416,
+      40,
+      "rgb(46, 46, 46)",
+      12,
+      null,
+      null,
+      12
+     ],
+     [
+      "unlock-all",
+      1,
+      "",
+      "",
+      "",
+      452,
+      40,
+      "rgb(46, 46, 46)",
+      12,
+      null,
+      null,
+      null
+     ],
+     [
+      "select-all",
+      1,
+      "",
+      "",
+      "⌘A",
+      493,
+      40,
+      "rgb(46, 46, 46)",
+      12,
+      null,
+      null,
+      12
+     ]
+    ]
+   },
+   "duplicated": [
+    0,
+    "button",
+    4
+   ],
+   "deleted": [
+    0,
+    "button",
+    3
+   ],
+   "two": {
+    "at": [
+     -6,
+     -1
+    ],
+    "width": 121.5313,
+    "height": 533,
+    "background-color": "rgb(252, 252, 252)",
+    "border-radius": "9px",
+    "box-shadow": "rgba(0, 0, 0, 0.28) 0px 1px 2px 0px, rgba(0, 0, 0, 0.14) 0px 2px 6px 0px, rgb(255, 255, 255) 0px 0px 0px 1px inset",
+    "padding": "0px",
+    "lines": [
+     [
+      76,
+      1,
+      "rgb(232, 232, 232)"
+     ],
+     [
+      261,
+      1,
+      "rgb(232, 232, 232)"
+     ],
+     [
+      338,
+      1,
+      "rgb(232, 232, 232)"
+     ],
+     [
+      415,
+      1,
+      "rgb(232, 232, 232)"
+     ],
+     [
+      492,
+      1,
+      "rgb(232, 232, 232)"
+     ]
+    ],
+    "rows": [
+     [
+      "undo",
+      1,
+      "",
+      "",
+      "⌘Z",
+      0,
+      40,
+      "rgb(46, 46, 46)",
+      12,
+      null,
+      null,
+      12
+     ],
+     [
+      "redo",
+      0,
+      "",
+      "",
+      "⌘⇧Z",
+      36,
+      40,
+      "rgb(110, 116, 119)",
+      12,
+      null,
+      null,
+      12
+     ],
+     [
+      "cut",
+      1,
+      "",
+      "",
+      "⌘X",
+      77,
+      40,
+      "rgb(46, 46, 46)",
+      12,
+      null,
+      null,
+      12
+     ],
+     [
+      "copy",
+      1,
+      "",
+      "",
+      "⌘C",
+      113,
+      40,
+      "rgb(46, 46, 46)",
+      12,
+      null,
+      null,
+      12
+     ],
+     [
+      "paste",
+      1,
+      "",
+      "",
+      "⌘V",
+      149,
+      40,
+      "rgb(46, 46, 46)",
+      12,
+      null,
+      null,
+      12
+     ],
+     [
+      "duplicate",
+      1,
+      "",
+      "",
+      "⌘D",
+      185,
+      40,
+      "rgb(46, 46, 46)",
+      12,
+      null,
+      null,
+      12
+     ],
+     [
+      "delete",
+      1,
+      "",
+      "",
+      "⌫",
+      221,
+      40,
+      "rgb(46, 46, 46)",
+      12,
+      null,
+      null,
+      12
+     ],
+     [
+      "copy-as-button",
+      1,
+      "menu",
+      "",
+      "",
+      262,
+      40,
+      "rgb(46, 46, 46)",
+      12,
+      [
+       "right",
+       12,
+       12.5,
+       15,
+       15
+      ],
+      [
+       "path d=m9 18 6-6-6-6"
+      ],
+      null
+     ],
+     [
+      "export-as-button",
+      1,
+      "menu",
+      "",
+      "",
+      298,
+      40,
+      "rgb(46, 46, 46)",
+      12,
+      [
+       "right",
+       12,
+       12.5,
+       15,
+       15
+      ],
+      [
+       "path d=m9 18 6-6-6-6"
+      ],
+      null
+     ],
+     [
+      "group",
+      1,
+      "",
+      "",
+      "⌘G",
+      339,
+      40,
+      "rgb(46, 46, 46)",
+      12,
+      null,
+      null,
+      12
+     ],
+     [
+      "flatten-to-image",
+      1,
+      "",
+      "",
+      "⇧F",
+      375,
+      40,
+      "rgb(46, 46, 46)",
+      12,
+      null,
+      null,
+      12
+     ],
+     [
+      "toggle-lock",
+      1,
+      "",
+      "",
+      "⇧L",
+      416,
+      40,
+      "rgb(46, 46, 46)",
+      12,
+      null,
+      null,
+      12
+     ],
+     [
+      "unlock-all",
+      1,
+      "",
+      "",
+      "",
+      452,
+      40,
+      "rgb(46, 46, 46)",
+      12,
+      null,
+      null,
+      null
+     ],
+     [
+      "select-all",
+      1,
+      "",
+      "",
+      "⌘A",
+      493,
+      40,
+      "rgb(46, 46, 46)",
+      12,
+      null,
+      null,
+      12
+     ]
+    ]
+   },
+   "grouped": [
+    0,
+    "button"
+   ],
+   "group": {
+    "at": [
+     -6,
+     -1
+    ],
+    "width": 132.0625,
+    "height": 533,
+    "background-color": "rgb(252, 252, 252)",
+    "border-radius": "9px",
+    "box-shadow": "rgba(0, 0, 0, 0.28) 0px 1px 2px 0px, rgba(0, 0, 0, 0.14) 0px 2px 6px 0px, rgb(255, 255, 255) 0px 0px 0px 1px inset",
+    "padding": "0px",
+    "lines": [
+     [
+      76,
+      1,
+      "rgb(232, 232, 232)"
+     ],
+     [
+      261,
+      1,
+      "rgb(232, 232, 232)"
+     ],
+     [
+      338,
+      1,
+      "rgb(232, 232, 232)"
+     ],
+     [
+      415,
+      1,
+      "rgb(232, 232, 232)"
+     ],
+     [
+      492,
+      1,
+      "rgb(232, 232, 232)"
+     ]
+    ],
+    "rows": [
+     [
+      "undo",
+      1,
+      "",
+      "",
+      "⌘Z",
+      0,
+      40,
+      "rgb(46, 46, 46)",
+      12,
+      null,
+      null,
+      12
+     ],
+     [
+      "redo",
+      0,
+      "",
+      "",
+      "⌘⇧Z",
+      36,
+      40,
+      "rgb(110, 116, 119)",
+      12,
+      null,
+      null,
+      12
+     ],
+     [
+      "cut",
+      1,
+      "",
+      "",
+      "⌘X",
+      77,
+      40,
+      "rgb(46, 46, 46)",
+      12,
+      null,
+      null,
+      12
+     ],
+     [
+      "copy",
+      1,
+      "",
+      "",
+      "⌘C",
+      113,
+      40,
+      "rgb(46, 46, 46)",
+      12,
+      null,
+      null,
+      12
+     ],
+     [
+      "paste",
+      1,
+      "",
+      "",
+      "⌘V",
+      149,
+      40,
+      "rgb(46, 46, 46)",
+      12,
+      null,
+      null,
+      12
+     ],
+     [
+      "duplicate",
+      1,
+      "",
+      "",
+      "⌘D",
+      185,
+      40,
+      "rgb(46, 46, 46)",
+      12,
+      null,
+      null,
+      12
+     ],
+     [
+      "delete",
+      1,
+      "",
+      "",
+      "⌫",
+      221,
+      40,
+      "rgb(46, 46, 46)",
+      12,
+      null,
+      null,
+      12
+     ],
+     [
+      "copy-as-button",
+      1,
+      "menu",
+      "",
+      "",
+      262,
+      40,
+      "rgb(46, 46, 46)",
+      12,
+      [
+       "right",
+       12,
+       12.5,
+       15,
+       15
+      ],
+      [
+       "path d=m9 18 6-6-6-6"
+      ],
+      null
+     ],
+     [
+      "export-as-button",
+      1,
+      "menu",
+      "",
+      "",
+      298,
+      40,
+      "rgb(46, 46, 46)",
+      12,
+      [
+       "right",
+       12,
+       12.5,
+       15,
+       15
+      ],
+      [
+       "path d=m9 18 6-6-6-6"
+      ],
+      null
+     ],
+     [
+      "ungroup",
+      1,
+      "",
+      "",
+      "⌘⇧G",
+      339,
+      40,
+      "rgb(46, 46, 46)",
+      12,
+      null,
+      null,
+      12
+     ],
+     [
+      "flatten-to-image",
+      1,
+      "",
+      "",
+      "⇧F",
+      375,
+      40,
+      "rgb(46, 46, 46)",
+      12,
+      null,
+      null,
+      12
+     ],
+     [
+      "toggle-lock",
+      1,
+      "",
+      "",
+      "⇧L",
+      416,
+      40,
+      "rgb(46, 46, 46)",
+      12,
+      null,
+      null,
+      12
+     ],
+     [
+      "unlock-all",
+      1,
+      "",
+      "",
+      "",
+      452,
+      40,
+      "rgb(46, 46, 46)",
+      12,
+      null,
+      null,
+      null
+     ],
+     [
+      "select-all",
+      1,
+      "",
+      "",
+      "⌘A",
+      493,
+      40,
+      "rgb(46, 46, 46)",
+      12,
+      null,
+      null,
+      12
+     ]
+    ]
+   },
+   "ungrouped": [
+    0,
+    "button",
+    [
+     "undo",
+     "redo",
+     "cut",
+     "copy",
+     "paste",
+     "duplicate",
+     "delete",
+     "copy-as-button",
+     "export-as-button",
+     "group",
+     "flatten-to-image",
+     "toggle-lock",
+     "unlock-all",
+     "select-all"
+    ]
+   ],
+   "lockedBy": [
+    0,
+    "button"
+   ],
+   "locked": {
+    "at": [
+     -6,
+     -1
+    ],
+    "width": 117.1875,
+    "height": 384,
+    "background-color": "rgb(252, 252, 252)",
+    "border-radius": "9px",
+    "box-shadow": "rgba(0, 0, 0, 0.28) 0px 1px 2px 0px, rgba(0, 0, 0, 0.14) 0px 2px 6px 0px, rgb(255, 255, 255) 0px 0px 0px 1px inset",
+    "padding": "0px",
+    "lines": [
+     [
+      76,
+      1,
+      "rgb(232, 232, 232)"
+     ],
+     [
+      225,
+      1,
+      "rgb(232, 232, 232)"
+     ],
+     [
+      302,
+      1,
+      "rgb(232, 232, 232)"
+     ],
+     [
+      343,
+      1,
+      "rgb(232, 232, 232)"
+     ]
+    ],
+    "rows": [
+     [
+      "undo",
+      1,
+      "",
+      "",
+      "⌘Z",
+      0,
+      40,
+      "rgb(46, 46, 46)",
+      12,
+      null,
+      null,
+      12
+     ],
+     [
+      "redo",
+      0,
+      "",
+      "",
+      "⌘⇧Z",
+      36,
+      40,
+      "rgb(110, 116, 119)",
+      12,
+      null,
+      null,
+      12
+     ],
+     [
+      "cut",
+      0,
+      "",
+      "",
+      "⌘X",
+      77,
+      40,
+      "rgb(110, 116, 119)",
+      12,
+      null,
+      null,
+      12
+     ],
+     [
+      "copy",
+      0,
+      "",
+      "",
+      "⌘C",
+      113,
+      40,
+      "rgb(110, 116, 119)",
+      12,
+      null,
+      null,
+      12
+     ],
+     [
+      "paste",
+      1,
+      "",
+      "",
+      "⌘V",
+      149,
+      40,
+      "rgb(46, 46, 46)",
+      12,
+      null,
+      null,
+      12
+     ],
+     [
+      "delete",
+      0,
+      "",
+      "",
+      "⌫",
+      185,
+      40,
+      "rgb(110, 116, 119)",
+      12,
+      null,
+      null,
+      12
+     ],
+     [
+      "copy-as-button",
+      1,
+      "menu",
+      "",
+      "",
+      226,
+      40,
+      "rgb(46, 46, 46)",
+      12,
+      [
+       "right",
+       12,
+       12.5,
+       15,
+       15
+      ],
+      [
+       "path d=m9 18 6-6-6-6"
+      ],
+      null
+     ],
+     [
+      "export-as-button",
+      1,
+      "menu",
+      "",
+      "",
+      262,
+      40,
+      "rgb(46, 46, 46)",
+      12,
+      [
+       "right",
+       12,
+       12.5,
+       15,
+       15
+      ],
+      [
+       "path d=m9 18 6-6-6-6"
+      ],
+      null
+     ],
+     [
+      "unlock-all",
+      1,
+      "",
+      "",
+      "",
+      303,
+      40,
+      "rgb(46, 46, 46)",
+      12,
+      null,
+      null,
+      null
+     ],
+     [
+      "select-all",
+      1,
+      "",
+      "",
+      "⌘A",
+      344,
+      40,
+      "rgb(46, 46, 46)",
+      12,
+      null,
+      null,
+      12
+     ]
+    ]
+   },
+   "unlockedBy": [
+    0,
+    "button"
+   ],
+   "unlocked": true,
+   "keys": [
+    "menu",
+    [
+     "ArrowDown",
+     "edit-button",
+     1
+    ],
+    [
+     "ArrowRight",
+     "undo",
+     2
+    ],
+    [
+     "ArrowDown",
+     "paste",
+     2
+    ],
+    [
+     "ArrowLeft",
+     "edit-button",
+     1
+    ],
+    [
+     "Escape",
+     "button",
+     0
+    ]
+   ],
+   "zoomIn": [
+    0,
+    "button",
+    "200%"
+   ],
+   "zoomReset": [
+    2,
+    "body",
+    "100%"
+   ],
+   "selectAll": [
+    0,
+    "button",
+    "100%",
+    true
+   ],
+   "cleared": [
+    0,
+    "button",
+    0
+   ],
+   "empty": {
+    "top": {
+     "at": [
+      4,
+      6
+     ],
+     "width": 141.1875,
+     "height": 297,
+     "background-color": "rgb(252, 252, 252)",
+     "border-radius": "9px",
+     "box-shadow": "rgba(0, 0, 0, 0.28) 0px 1px 2px 0px, rgba(0, 0, 0, 0.14) 0px 2px 6px 0px, rgb(255, 255, 255) 0px 0px 0px 1px inset",
+     "padding": "0px",
+     "lines": [
+      [
+       184,
+       1,
+       "rgb(232, 232, 232)"
+      ]
+     ],
+     "rows": [
+      [
+       "edit-button",
+       1,
+       "menu",
+       "",
+       "",
+       0,
+       40,
+       "rgb(46, 46, 46)",
+       12,
+       [
+        "right",
+        12,
+        12.5,
+        15,
+        15
+       ],
+       [
+        "path d=m9 18 6-6-6-6"
+       ],
+       null
+      ],
+      [
+       "view-button",
+       1,
+       "menu",
+       "",
+       "",
+       36,
+       40,
+       "rgb(46, 46, 46)",
+       12,
+       [
+        "right",
+        12,
+        12.5,
+        15,
+        15
+       ],
+       [
+        "path d=m9 18 6-6-6-6"
+       ],
+       null
+      ],
+      [
+       "export-all-as-button",
+       1,
+       "menu",
+       "",
+       "",
+       72,
+       40,
+       "rgb(46, 46, 46)",
+       12,
+       [
+        "right",
+        12,
+        12.5,
+        15,
+        15
+       ],
+       [
+        "path d=m9 18 6-6-6-6"
+       ],
+       null
+      ],
+      [
+       "insert-embed",
+       1,
+       "",
+       "",
+       "⌘I",
+       108,
+       40,
+       "rgb(46, 46, 46)",
+       12,
+       null,
+       null,
+       12
+      ],
+      [
+       "insert-media",
+       1,
+       "",
+       "",
+       "⌘U",
+       144,
+       40,
+       "rgb(46, 46, 46)",
+       12,
+       null,
+       null,
+       12
+      ],
+      [
+       "preferences-button",
+       1,
+       "menu",
+       "",
+       "",
+       185,
+       40,
+       "rgb(46, 46, 46)",
+       12,
+       [
+        "right",
+        12,
+        12.5,
+        15,
+        15
+       ],
+       [
+        "path d=m9 18 6-6-6-6"
+       ],
+       null
+      ],
+      [
+       "help menu language-button",
+       1,
+       "menu",
+       "",
+       "",
+       221,
+       40,
+       "rgb(46, 46, 46)",
+       12,
+       [
+        "right",
+        12,
+        12.5,
+        15,
+        15
+       ],
+       [
+        "path d=m9 18 6-6-6-6"
+       ],
+       null
+      ],
+      [
+       "keyboard-shortcuts-button",
+       1,
+       "",
+       "",
+       "",
+       257,
+       40,
+       "rgb(46, 46, 46)",
+       12,
+       null,
+       null,
+       null
+      ]
+     ]
+    },
+    "edit-button": {
+     "at": [
+      -6,
+      -1
+     ],
+     "width": 117.1875,
+     "height": 307,
+     "background-color": "rgb(252, 252, 252)",
+     "border-radius": "9px",
+     "box-shadow": "rgba(0, 0, 0, 0.28) 0px 1px 2px 0px, rgba(0, 0, 0, 0.14) 0px 2px 6px 0px, rgb(255, 255, 255) 0px 0px 0px 1px inset",
+     "padding": "0px",
+     "lines": [
+      [
+       76,
+       1,
+       "rgb(232, 232, 232)"
+      ],
+      [
+       225,
+       1,
+       "rgb(232, 232, 232)"
+      ],
+      [
+       266,
+       1,
+       "rgb(232, 232, 232)"
+      ]
+     ],
+     "rows": [
+      [
+       "undo",
+       1,
+       "",
+       "",
+       "⌘Z",
+       0,
+       40,
+       "rgb(46, 46, 46)",
+       12,
+       null,
+       null,
+       12
+      ],
+      [
+       "redo",
+       0,
+       "",
+       "",
+       "⌘⇧Z",
+       36,
+       40,
+       "rgb(110, 116, 119)",
+       12,
+       null,
+       null,
+       12
+      ],
+      [
+       "cut",
+       0,
+       "",
+       "",
+       "⌘X",
+       77,
+       40,
+       "rgb(110, 116, 119)",
+       12,
+       null,
+       null,
+       12
+      ],
+      [
+       "copy",
+       0,
+       "",
+       "",
+       "⌘C",
+       113,
+       40,
+       "rgb(110, 116, 119)",
+       12,
+       null,
+       null,
+       12
+      ],
+      [
+       "paste",
+       1,
+       "",
+       "",
+       "⌘V",
+       149,
+       40,
+       "rgb(46, 46, 46)",
+       12,
+       null,
+       null,
+       12
+      ],
+      [
+       "delete",
+       0,
+       "",
+       "",
+       "⌫",
+       185,
+       40,
+       "rgb(110, 116, 119)",
+       12,
+       null,
+       null,
+       12
+      ],
+      [
+       "unlock-all",
+       0,
+       "",
+       "",
+       "",
+       226,
+       40,
+       "rgb(110, 116, 119)",
+       12,
+       null,
+       null,
+       null
+      ],
+      [
+       "select-all",
+       0,
+       "",
+       "",
+       "⌘A",
+       267,
+       40,
+       "rgb(110, 116, 119)",
+       12,
+       null,
+       null,
+       12
+      ]
+     ]
+    },
+    "view-button": {
+     "at": [
+      -6,
+      -1
+     ],
+     "width": 177.875,
+     "height": 184,
+     "background-color": "rgb(252, 252, 252)",
+     "border-radius": "9px",
+     "box-shadow": "rgba(0, 0, 0, 0.28) 0px 1px 2px 0px, rgba(0, 0, 0, 0.14) 0px 2px 6px 0px, rgb(255, 255, 255) 0px 0px 0px 1px inset",
+     "padding": "0px",
+     "lines": [],
+     "rows": [
+      [
+       "zoom-in",
+       1,
+       "",
+       "",
+       "⌘=",
+       0,
+       40,
+       "rgb(46, 46, 46)",
+       12,
+       null,
+       null,
+       12
+      ],
+      [
+       "zoom-out",
+       1,
+       "",
+       "",
+       "⌘-",
+       36,
+       40,
+       "rgb(46, 46, 46)",
+       12,
+       null,
+       null,
+       12
+      ],
+      [
+       "zoom-to-100",
+       0,
+       "",
+       "",
+       "⇧0",
+       72,
+       40,
+       "rgb(110, 116, 119)",
+       12,
+       null,
+       null,
+       12
+      ],
+      [
+       "zoom-to-fit",
+       0,
+       "",
+       "",
+       "⇧1",
+       108,
+       40,
+       "rgb(110, 116, 119)",
+       12,
+       null,
+       null,
+       12
+      ],
+      [
+       "zoom-to-selection",
+       0,
+       "",
+       "",
+       "⇧2",
+       144,
+       40,
+       "rgb(110, 116, 119)",
+       12,
+       null,
+       null,
+       12
+      ]
+     ]
+    },
+    "export-all-as-button": {
+     "at": [
+      -6,
+      -1
+     ],
+     "width": 96,
+     "height": 117,
+     "background-color": "rgb(252, 252, 252)",
+     "border-radius": "9px",
+     "box-shadow": "rgba(0, 0, 0, 0.28) 0px 1px 2px 0px, rgba(0, 0, 0, 0.14) 0px 2px 6px 0px, rgb(255, 255, 255) 0px 0px 0px 1px inset",
+     "padding": "0px",
+     "lines": [
+      [
+       76,
+       1,
+       "rgb(232, 232, 232)"
+      ]
+     ],
+     "rows": [
+      [
+       "export-all-as-svg",
+       1,
+       "",
+       "",
+       "",
+       0,
+       40,
+       "rgb(46, 46, 46)",
+       12,
+       null,
+       null,
+       null
+      ],
+      [
+       "export-all-as-png",
+       1,
+       "",
+       "",
+       "",
+       36,
+       40,
+       "rgb(46, 46, 46)",
+       12,
+       null,
+       null,
+       null
+      ],
+      [
+       "menuitemcheckbox",
+       1,
+       "",
+       "false",
+       "",
+       77,
+       40,
+       "rgb(46, 46, 46)",
+       31,
+       [
+        "left",
+        8,
+        12.5,
+        15,
+        15
+       ],
+       [
+        "circle cx=9 cy=12 r=3",
+        "rect height=14 rx=7 width=20 x=2 y=5"
+       ],
+       null
+      ]
+     ]
+    }
+   },
+   "transparent": [
+    2,
+    [
+     "true",
+     [
+      "circle cx=15 cy=12 r=3",
+      "rect height=14 rx=7 width=20 x=2 y=5"
+     ]
+    ],
+    "menuitemcheckbox",
+    [
+     "true",
+     [
+      "circle cx=15 cy=12 r=3",
+      "rect height=14 rx=7 width=20 x=2 y=5"
+     ]
+    ]
+   ]
+  },
+  "dark": {
+   "button": {
+    "box": [
+     0,
+     0,
+     40,
+     40
+    ],
+    "tile": null,
+    "ring": null,
+    "color": "rgb(217, 217, 217)",
+    "background-color": "rgba(0, 0, 0, 0)",
+    "border-radius": "0px",
+    "cursor": "pointer",
+    "label": "菜单",
+    "pressed": null,
+    "tab": 0,
+    "icon": {
+     "at": [
+      12.5,
+      12.5,
+      15,
+      15
+     ],
+     "color": "rgb(217, 217, 217)"
+    },
+    "shape": [
+     "path d=M4 5h16",
+     "path d=M4 12h16",
+     "path d=M4 19h16"
+    ],
+    "title": "菜单"
+   },
+   "hovered": {
+    "look": {
+     "box": [
+      0,
+      0,
+      40,
+      40
+     ],
+     "tile": {
+      "color": "rgba(255, 255, 255, 0.05)",
+      "image": "none",
+      "inset": "4px",
+      "radius": "6px"
+     },
+     "ring": null,
+     "color": "rgb(217, 217, 217)",
+     "background-color": "rgba(0, 0, 0, 0)",
+     "border-radius": "0px",
+     "cursor": "pointer",
+     "label": "菜单",
+     "pressed": null,
+     "tab": 0,
+     "icon": {
+      "at": [
+       12.5,
+       12.5,
+       15,
+       15
+      ],
+      "color": "rgb(217, 217, 217)"
+     },
+     "shape": [
+      "path d=M4 5h16",
+      "path d=M4 12h16",
+      "path d=M4 19h16"
+     ]
+    },
+    "hint": null
+   },
+   "none": {
+    "top": {
+     "at": [
+      4,
+      6
+     ],
+     "width": 141.1875,
+     "height": 297,
+     "background-color": "rgb(32, 32, 37)",
+     "border-radius": "9px",
+     "box-shadow": "rgba(0, 0, 0, 0.5) 0px 1px 3px 0px, rgba(0, 0, 0, 0.5) 0px 2px 12px 0px, rgb(53, 52, 66) 0px 0px 0px 1px inset",
+     "padding": "0px",
+     "lines": [
+      [
+       184,
+       1,
+       "rgb(51, 51, 61)"
+      ]
+     ],
+     "rows": [
+      [
+       "edit-button",
+       1,
+       "menu",
+       "",
+       "",
+       0,
+       40,
+       "rgb(217, 217, 217)",
+       12,
+       [
+        "right",
+        12,
+        12.5,
+        15,
+        15
+       ],
+       [
+        "path d=m9 18 6-6-6-6"
+       ],
+       null
+      ],
+      [
+       "view-button",
+       1,
+       "menu",
+       "",
+       "",
+       36,
+       40,
+       "rgb(217, 217, 217)",
+       12,
+       [
+        "right",
+        12,
+        12.5,
+        15,
+        15
+       ],
+       [
+        "path d=m9 18 6-6-6-6"
+       ],
+       null
+      ],
+      [
+       "export-all-as-button",
+       1,
+       "menu",
+       "",
+       "",
+       72,
+       40,
+       "rgb(217, 217, 217)",
+       12,
+       [
+        "right",
+        12,
+        12.5,
+        15,
+        15
+       ],
+       [
+        "path d=m9 18 6-6-6-6"
+       ],
+       null
+      ],
+      [
+       "insert-embed",
+       1,
+       "",
+       "",
+       "⌘I",
+       108,
+       40,
+       "rgb(217, 217, 217)",
+       12,
+       null,
+       null,
+       12
+      ],
+      [
+       "insert-media",
+       1,
+       "",
+       "",
+       "⌘U",
+       144,
+       40,
+       "rgb(217, 217, 217)",
+       12,
+       null,
+       null,
+       12
+      ],
+      [
+       "preferences-button",
+       1,
+       "menu",
+       "",
+       "",
+       185,
+       40,
+       "rgb(217, 217, 217)",
+       12,
+       [
+        "right",
+        12,
+        12.5,
+        15,
+        15
+       ],
+       [
+        "path d=m9 18 6-6-6-6"
+       ],
+       null
+      ],
+      [
+       "help menu language-button",
+       1,
+       "menu",
+       "",
+       "",
+       221,
+       40,
+       "rgb(217, 217, 217)",
+       12,
+       [
+        "right",
+        12,
+        12.5,
+        15,
+        15
+       ],
+       [
+        "path d=m9 18 6-6-6-6"
+       ],
+       null
+      ],
+      [
+       "keyboard-shortcuts-button",
+       1,
+       "",
+       "",
+       "",
+       257,
+       40,
+       "rgb(217, 217, 217)",
+       12,
+       null,
+       null,
+       null
+      ]
+     ]
+    },
+    "edit-button": {
+     "at": [
+      -6,
+      -1
+     ],
+     "width": 117.1875,
+     "height": 384,
+     "background-color": "rgb(32, 32, 37)",
+     "border-radius": "9px",
+     "box-shadow": "rgba(0, 0, 0, 0.5) 0px 1px 3px 0px, rgba(0, 0, 0, 0.5) 0px 2px 12px 0px, rgb(53, 52, 66) 0px 0px 0px 1px inset",
+     "padding": "0px",
+     "lines": [
+      [
+       76,
+       1,
+       "rgb(51, 51, 61)"
+      ],
+      [
+       225,
+       1,
+       "rgb(51, 51, 61)"
+      ],
+      [
+       302,
+       1,
+       "rgb(51, 51, 61)"
+      ],
+      [
+       343,
+       1,
+       "rgb(51, 51, 61)"
+      ]
+     ],
+     "rows": [
+      [
+       "undo",
+       1,
+       "",
+       "",
+       "⌘Z",
+       0,
+       40,
+       "rgb(217, 217, 217)",
+       12,
+       null,
+       null,
+       12
+      ],
+      [
+       "redo",
+       0,
+       "",
+       "",
+       "⌘⇧Z",
+       36,
+       40,
+       "rgb(189, 192, 194)",
+       12,
+       null,
+       null,
+       12
+      ],
+      [
+       "cut",
+       0,
+       "",
+       "",
+       "⌘X",
+       77,
+       40,
+       "rgb(189, 192, 194)",
+       12,
+       null,
+       null,
+       12
+      ],
+      [
+       "copy",
+       0,
+       "",
+       "",
+       "⌘C",
+       113,
+       40,
+       "rgb(189, 192, 194)",
+       12,
+       null,
+       null,
+       12
+      ],
+      [
+       "paste",
+       1,
+       "",
+       "",
+       "⌘V",
+       149,
+       40,
+       "rgb(217, 217, 217)",
+       12,
+       null,
+       null,
+       12
+      ],
+      [
+       "delete",
+       0,
+       "",
+       "",
+       "⌫",
+       185,
+       40,
+       "rgb(189, 192, 194)",
+       12,
+       null,
+       null,
+       12
+      ],
+      [
+       "copy-as-button",
+       1,
+       "menu",
+       "",
+       "",
+       226,
+       40,
+       "rgb(217, 217, 217)",
+       12,
+       [
+        "right",
+        12,
+        12.5,
+        15,
+        15
+       ],
+       [
+        "path d=m9 18 6-6-6-6"
+       ],
+       null
+      ],
+      [
+       "export-as-button",
+       1,
+       "menu",
+       "",
+       "",
+       262,
+       40,
+       "rgb(217, 217, 217)",
+       12,
+       [
+        "right",
+        12,
+        12.5,
+        15,
+        15
+       ],
+       [
+        "path d=m9 18 6-6-6-6"
+       ],
+       null
+      ],
+      [
+       "unlock-all",
+       1,
+       "",
+       "",
+       "",
+       303,
+       40,
+       "rgb(217, 217, 217)",
+       12,
+       null,
+       null,
+       null
+      ],
+      [
+       "select-all",
+       1,
+       "",
+       "",
+       "⌘A",
+       344,
+       40,
+       "rgb(217, 217, 217)",
+       12,
+       null,
+       null,
+       12
+      ]
+     ]
+    },
+    "view-button": {
+     "at": [
+      -6,
+      -1
+     ],
+     "width": 177.875,
+     "height": 184,
+     "background-color": "rgb(32, 32, 37)",
+     "border-radius": "9px",
+     "box-shadow": "rgba(0, 0, 0, 0.5) 0px 1px 3px 0px, rgba(0, 0, 0, 0.5) 0px 2px 12px 0px, rgb(53, 52, 66) 0px 0px 0px 1px inset",
+     "padding": "0px",
+     "lines": [],
+     "rows": [
+      [
+       "zoom-in",
+       1,
+       "",
+       "",
+       "⌘=",
+       0,
+       40,
+       "rgb(217, 217, 217)",
+       12,
+       null,
+       null,
+       12
+      ],
+      [
+       "zoom-out",
+       1,
+       "",
+       "",
+       "⌘-",
+       36,
+       40,
+       "rgb(217, 217, 217)",
+       12,
+       null,
+       null,
+       12
+      ],
+      [
+       "zoom-to-100",
+       0,
+       "",
+       "",
+       "⇧0",
+       72,
+       40,
+       "rgb(189, 192, 194)",
+       12,
+       null,
+       null,
+       12
+      ],
+      [
+       "zoom-to-fit",
+       1,
+       "",
+       "",
+       "⇧1",
+       108,
+       40,
+       "rgb(217, 217, 217)",
+       12,
+       null,
+       null,
+       12
+      ],
+      [
+       "zoom-to-selection",
+       0,
+       "",
+       "",
+       "⇧2",
+       144,
+       40,
+       "rgb(189, 192, 194)",
+       12,
+       null,
+       null,
+       12
+      ]
+     ]
+    },
+    "export-all-as-button": {
+     "at": [
+      -6,
+      -1
+     ],
+     "width": 96,
+     "height": 117,
+     "background-color": "rgb(32, 32, 37)",
+     "border-radius": "9px",
+     "box-shadow": "rgba(0, 0, 0, 0.5) 0px 1px 3px 0px, rgba(0, 0, 0, 0.5) 0px 2px 12px 0px, rgb(53, 52, 66) 0px 0px 0px 1px inset",
+     "padding": "0px",
+     "lines": [
+      [
+       76,
+       1,
+       "rgb(51, 51, 61)"
+      ]
+     ],
+     "rows": [
+      [
+       "export-all-as-svg",
+       1,
+       "",
+       "",
+       "",
+       0,
+       40,
+       "rgb(217, 217, 217)",
+       12,
+       null,
+       null,
+       null
+      ],
+      [
+       "export-all-as-png",
+       1,
+       "",
+       "",
+       "",
+       36,
+       40,
+       "rgb(217, 217, 217)",
+       12,
+       null,
+       null,
+       null
+      ],
+      [
+       "menuitemcheckbox",
+       1,
+       "",
+       "false",
+       "",
+       77,
+       40,
+       "rgb(217, 217, 217)",
+       31,
+       [
+        "left",
+        8,
+        12.5,
+        15,
+        15
+       ],
+       [
+        "circle cx=9 cy=12 r=3",
+        "rect height=14 rx=7 width=20 x=2 y=5"
+       ],
+       null
+      ]
+     ]
+    },
+    "edit-button > copy-as-button": {
+     "at": [
+      -6,
+      -1
+     ],
+     "width": 109.5625,
+     "height": 117,
+     "background-color": "rgb(32, 32, 37)",
+     "border-radius": "9px",
+     "box-shadow": "rgba(0, 0, 0, 0.5) 0px 1px 3px 0px, rgba(0, 0, 0, 0.5) 0px 2px 12px 0px, rgb(53, 52, 66) 0px 0px 0px 1px inset",
+     "padding": "0px",
+     "lines": [
+      [
+       76,
+       1,
+       "rgb(51, 51, 61)"
+      ]
+     ],
+     "rows": [
+      [
+       "copy-as-svg",
+       1,
+       "",
+       "",
+       "",
+       0,
+       40,
+       "rgb(217, 217, 217)",
+       12,
+       null,
+       null,
+       null
+      ],
+      [
+       "copy-as-png",
+       1,
+       "",
+       "",
+       "⌘⇧C",
+       36,
+       40,
+       "rgb(217, 217, 217)",
+       12,
+       null,
+       null,
+       12
+      ],
+      [
+       "menuitemcheckbox",
+       1,
+       "",
+       "false",
+       "",
+       77,
+       40,
+       "rgb(217, 217, 217)",
+       31,
+       [
+        "left",
+        8,
+        12.5,
+        15,
+        15
+       ],
+       [
+        "circle cx=9 cy=12 r=3",
+        "rect height=14 rx=7 width=20 x=2 y=5"
+       ],
+       null
+      ]
+     ]
+    },
+    "edit-button > export-as-button": {
+     "at": [
+      -6,
+      -1
+     ],
+     "width": 96,
+     "height": 117,
+     "background-color": "rgb(32, 32, 37)",
+     "border-radius": "9px",
+     "box-shadow": "rgba(0, 0, 0, 0.5) 0px 1px 3px 0px, rgba(0, 0, 0, 0.5) 0px 2px 12px 0px, rgb(53, 52, 66) 0px 0px 0px 1px inset",
+     "padding": "0px",
+     "lines": [
+      [
+       76,
+       1,
+       "rgb(51, 51, 61)"
+      ]
+     ],
+     "rows": [
+      [
+       "export-as-svg",
+       1,
+       "",
+       "",
+       "",
+       0,
+       40,
+       "rgb(217, 217, 217)",
+       12,
+       null,
+       null,
+       null
+      ],
+      [
+       "export-as-png",
+       1,
+       "",
+       "",
+       "",
+       36,
+       40,
+       "rgb(217, 217, 217)",
+       12,
+       null,
+       null,
+       null
+      ],
+      [
+       "menuitemcheckbox",
+       1,
+       "",
+       "false",
+       "",
+       77,
+       40,
+       "rgb(217, 217, 217)",
+       31,
+       [
+        "left",
+        8,
+        12.5,
+        15,
+        15
+       ],
+       [
+        "circle cx=9 cy=12 r=3",
+        "rect height=14 rx=7 width=20 x=2 y=5"
+       ],
+       null
+      ]
+     ]
+    }
+   },
+   "one": {
+    "at": [
+     -6,
+     -1
+    ],
+    "width": 121.5313,
+    "height": 533,
+    "background-color": "rgb(32, 32, 37)",
+    "border-radius": "9px",
+    "box-shadow": "rgba(0, 0, 0, 0.5) 0px 1px 3px 0px, rgba(0, 0, 0, 0.5) 0px 2px 12px 0px, rgb(53, 52, 66) 0px 0px 0px 1px inset",
+    "padding": "0px",
+    "lines": [
+     [
+      76,
+      1,
+      "rgb(51, 51, 61)"
+     ],
+     [
+      261,
+      1,
+      "rgb(51, 51, 61)"
+     ],
+     [
+      338,
+      1,
+      "rgb(51, 51, 61)"
+     ],
+     [
+      415,
+      1,
+      "rgb(51, 51, 61)"
+     ],
+     [
+      492,
+      1,
+      "rgb(51, 51, 61)"
+     ]
+    ],
+    "rows": [
+     [
+      "undo",
+      1,
+      "",
+      "",
+      "⌘Z",
+      0,
+      40,
+      "rgb(217, 217, 217)",
+      12,
+      null,
+      null,
+      12
+     ],
+     [
+      "redo",
+      0,
+      "",
+      "",
+      "⌘⇧Z",
+      36,
+      40,
+      "rgb(189, 192, 194)",
+      12,
+      null,
+      null,
+      12
+     ],
+     [
+      "cut",
+      1,
+      "",
+      "",
+      "⌘X",
+      77,
+      40,
+      "rgb(217, 217, 217)",
+      12,
+      null,
+      null,
+      12
+     ],
+     [
+      "copy",
+      1,
+      "",
+      "",
+      "⌘C",
+      113,
+      40,
+      "rgb(217, 217, 217)",
+      12,
+      null,
+      null,
+      12
+     ],
+     [
+      "paste",
+      1,
+      "",
+      "",
+      "⌘V",
+      149,
+      40,
+      "rgb(217, 217, 217)",
+      12,
+      null,
+      null,
+      12
+     ],
+     [
+      "duplicate",
+      1,
+      "",
+      "",
+      "⌘D",
+      185,
+      40,
+      "rgb(217, 217, 217)",
+      12,
+      null,
+      null,
+      12
+     ],
+     [
+      "delete",
+      1,
+      "",
+      "",
+      "⌫",
+      221,
+      40,
+      "rgb(217, 217, 217)",
+      12,
+      null,
+      null,
+      12
+     ],
+     [
+      "copy-as-button",
+      1,
+      "menu",
+      "",
+      "",
+      262,
+      40,
+      "rgb(217, 217, 217)",
+      12,
+      [
+       "right",
+       12,
+       12.5,
+       15,
+       15
+      ],
+      [
+       "path d=m9 18 6-6-6-6"
+      ],
+      null
+     ],
+     [
+      "export-as-button",
+      1,
+      "menu",
+      "",
+      "",
+      298,
+      40,
+      "rgb(217, 217, 217)",
+      12,
+      [
+       "right",
+       12,
+       12.5,
+       15,
+       15
+      ],
+      [
+       "path d=m9 18 6-6-6-6"
+      ],
+      null
+     ],
+     [
+      "edit-link",
+      1,
+      "",
+      "",
+      "",
+      339,
+      40,
+      "rgb(217, 217, 217)",
+      12,
+      null,
+      null,
+      null
+     ],
+     [
+      "flatten-to-image",
+      1,
+      "",
+      "",
+      "⇧F",
+      375,
+      40,
+      "rgb(217, 217, 217)",
+      12,
+      null,
+      null,
+      12
+     ],
+     [
+      "toggle-lock",
+      1,
+      "",
+      "",
+      "⇧L",
+      416,
+      40,
+      "rgb(217, 217, 217)",
+      12,
+      null,
+      null,
+      12
+     ],
+     [
+      "unlock-all",
+      1,
+      "",
+      "",
+      "",
+      452,
+      40,
+      "rgb(217, 217, 217)",
+      12,
+      null,
+      null,
+      null
+     ],
+     [
+      "select-all",
+      1,
+      "",
+      "",
+      "⌘A",
+      493,
+      40,
+      "rgb(217, 217, 217)",
+      12,
+      null,
+      null,
+      12
+     ]
+    ]
+   },
+   "duplicated": [
+    0,
+    "button",
+    4
+   ],
+   "deleted": [
+    0,
+    "button",
+    3
+   ],
+   "two": {
+    "at": [
+     -6,
+     -1
+    ],
+    "width": 121.5313,
+    "height": 533,
+    "background-color": "rgb(32, 32, 37)",
+    "border-radius": "9px",
+    "box-shadow": "rgba(0, 0, 0, 0.5) 0px 1px 3px 0px, rgba(0, 0, 0, 0.5) 0px 2px 12px 0px, rgb(53, 52, 66) 0px 0px 0px 1px inset",
+    "padding": "0px",
+    "lines": [
+     [
+      76,
+      1,
+      "rgb(51, 51, 61)"
+     ],
+     [
+      261,
+      1,
+      "rgb(51, 51, 61)"
+     ],
+     [
+      338,
+      1,
+      "rgb(51, 51, 61)"
+     ],
+     [
+      415,
+      1,
+      "rgb(51, 51, 61)"
+     ],
+     [
+      492,
+      1,
+      "rgb(51, 51, 61)"
+     ]
+    ],
+    "rows": [
+     [
+      "undo",
+      1,
+      "",
+      "",
+      "⌘Z",
+      0,
+      40,
+      "rgb(217, 217, 217)",
+      12,
+      null,
+      null,
+      12
+     ],
+     [
+      "redo",
+      0,
+      "",
+      "",
+      "⌘⇧Z",
+      36,
+      40,
+      "rgb(189, 192, 194)",
+      12,
+      null,
+      null,
+      12
+     ],
+     [
+      "cut",
+      1,
+      "",
+      "",
+      "⌘X",
+      77,
+      40,
+      "rgb(217, 217, 217)",
+      12,
+      null,
+      null,
+      12
+     ],
+     [
+      "copy",
+      1,
+      "",
+      "",
+      "⌘C",
+      113,
+      40,
+      "rgb(217, 217, 217)",
+      12,
+      null,
+      null,
+      12
+     ],
+     [
+      "paste",
+      1,
+      "",
+      "",
+      "⌘V",
+      149,
+      40,
+      "rgb(217, 217, 217)",
+      12,
+      null,
+      null,
+      12
+     ],
+     [
+      "duplicate",
+      1,
+      "",
+      "",
+      "⌘D",
+      185,
+      40,
+      "rgb(217, 217, 217)",
+      12,
+      null,
+      null,
+      12
+     ],
+     [
+      "delete",
+      1,
+      "",
+      "",
+      "⌫",
+      221,
+      40,
+      "rgb(217, 217, 217)",
+      12,
+      null,
+      null,
+      12
+     ],
+     [
+      "copy-as-button",
+      1,
+      "menu",
+      "",
+      "",
+      262,
+      40,
+      "rgb(217, 217, 217)",
+      12,
+      [
+       "right",
+       12,
+       12.5,
+       15,
+       15
+      ],
+      [
+       "path d=m9 18 6-6-6-6"
+      ],
+      null
+     ],
+     [
+      "export-as-button",
+      1,
+      "menu",
+      "",
+      "",
+      298,
+      40,
+      "rgb(217, 217, 217)",
+      12,
+      [
+       "right",
+       12,
+       12.5,
+       15,
+       15
+      ],
+      [
+       "path d=m9 18 6-6-6-6"
+      ],
+      null
+     ],
+     [
+      "group",
+      1,
+      "",
+      "",
+      "⌘G",
+      339,
+      40,
+      "rgb(217, 217, 217)",
+      12,
+      null,
+      null,
+      12
+     ],
+     [
+      "flatten-to-image",
+      1,
+      "",
+      "",
+      "⇧F",
+      375,
+      40,
+      "rgb(217, 217, 217)",
+      12,
+      null,
+      null,
+      12
+     ],
+     [
+      "toggle-lock",
+      1,
+      "",
+      "",
+      "⇧L",
+      416,
+      40,
+      "rgb(217, 217, 217)",
+      12,
+      null,
+      null,
+      12
+     ],
+     [
+      "unlock-all",
+      1,
+      "",
+      "",
+      "",
+      452,
+      40,
+      "rgb(217, 217, 217)",
+      12,
+      null,
+      null,
+      null
+     ],
+     [
+      "select-all",
+      1,
+      "",
+      "",
+      "⌘A",
+      493,
+      40,
+      "rgb(217, 217, 217)",
+      12,
+      null,
+      null,
+      12
+     ]
+    ]
+   },
+   "grouped": [
+    0,
+    "button"
+   ],
+   "group": {
+    "at": [
+     -6,
+     -1
+    ],
+    "width": 132.0625,
+    "height": 533,
+    "background-color": "rgb(32, 32, 37)",
+    "border-radius": "9px",
+    "box-shadow": "rgba(0, 0, 0, 0.5) 0px 1px 3px 0px, rgba(0, 0, 0, 0.5) 0px 2px 12px 0px, rgb(53, 52, 66) 0px 0px 0px 1px inset",
+    "padding": "0px",
+    "lines": [
+     [
+      76,
+      1,
+      "rgb(51, 51, 61)"
+     ],
+     [
+      261,
+      1,
+      "rgb(51, 51, 61)"
+     ],
+     [
+      338,
+      1,
+      "rgb(51, 51, 61)"
+     ],
+     [
+      415,
+      1,
+      "rgb(51, 51, 61)"
+     ],
+     [
+      492,
+      1,
+      "rgb(51, 51, 61)"
+     ]
+    ],
+    "rows": [
+     [
+      "undo",
+      1,
+      "",
+      "",
+      "⌘Z",
+      0,
+      40,
+      "rgb(217, 217, 217)",
+      12,
+      null,
+      null,
+      12
+     ],
+     [
+      "redo",
+      0,
+      "",
+      "",
+      "⌘⇧Z",
+      36,
+      40,
+      "rgb(189, 192, 194)",
+      12,
+      null,
+      null,
+      12
+     ],
+     [
+      "cut",
+      1,
+      "",
+      "",
+      "⌘X",
+      77,
+      40,
+      "rgb(217, 217, 217)",
+      12,
+      null,
+      null,
+      12
+     ],
+     [
+      "copy",
+      1,
+      "",
+      "",
+      "⌘C",
+      113,
+      40,
+      "rgb(217, 217, 217)",
+      12,
+      null,
+      null,
+      12
+     ],
+     [
+      "paste",
+      1,
+      "",
+      "",
+      "⌘V",
+      149,
+      40,
+      "rgb(217, 217, 217)",
+      12,
+      null,
+      null,
+      12
+     ],
+     [
+      "duplicate",
+      1,
+      "",
+      "",
+      "⌘D",
+      185,
+      40,
+      "rgb(217, 217, 217)",
+      12,
+      null,
+      null,
+      12
+     ],
+     [
+      "delete",
+      1,
+      "",
+      "",
+      "⌫",
+      221,
+      40,
+      "rgb(217, 217, 217)",
+      12,
+      null,
+      null,
+      12
+     ],
+     [
+      "copy-as-button",
+      1,
+      "menu",
+      "",
+      "",
+      262,
+      40,
+      "rgb(217, 217, 217)",
+      12,
+      [
+       "right",
+       12,
+       12.5,
+       15,
+       15
+      ],
+      [
+       "path d=m9 18 6-6-6-6"
+      ],
+      null
+     ],
+     [
+      "export-as-button",
+      1,
+      "menu",
+      "",
+      "",
+      298,
+      40,
+      "rgb(217, 217, 217)",
+      12,
+      [
+       "right",
+       12,
+       12.5,
+       15,
+       15
+      ],
+      [
+       "path d=m9 18 6-6-6-6"
+      ],
+      null
+     ],
+     [
+      "ungroup",
+      1,
+      "",
+      "",
+      "⌘⇧G",
+      339,
+      40,
+      "rgb(217, 217, 217)",
+      12,
+      null,
+      null,
+      12
+     ],
+     [
+      "flatten-to-image",
+      1,
+      "",
+      "",
+      "⇧F",
+      375,
+      40,
+      "rgb(217, 217, 217)",
+      12,
+      null,
+      null,
+      12
+     ],
+     [
+      "toggle-lock",
+      1,
+      "",
+      "",
+      "⇧L",
+      416,
+      40,
+      "rgb(217, 217, 217)",
+      12,
+      null,
+      null,
+      12
+     ],
+     [
+      "unlock-all",
+      1,
+      "",
+      "",
+      "",
+      452,
+      40,
+      "rgb(217, 217, 217)",
+      12,
+      null,
+      null,
+      null
+     ],
+     [
+      "select-all",
+      1,
+      "",
+      "",
+      "⌘A",
+      493,
+      40,
+      "rgb(217, 217, 217)",
+      12,
+      null,
+      null,
+      12
+     ]
+    ]
+   },
+   "ungrouped": [
+    0,
+    "button",
+    [
+     "undo",
+     "redo",
+     "cut",
+     "copy",
+     "paste",
+     "duplicate",
+     "delete",
+     "copy-as-button",
+     "export-as-button",
+     "group",
+     "flatten-to-image",
+     "toggle-lock",
+     "unlock-all",
+     "select-all"
+    ]
+   ],
+   "lockedBy": [
+    0,
+    "button"
+   ],
+   "locked": {
+    "at": [
+     -6,
+     -1
+    ],
+    "width": 117.1875,
+    "height": 384,
+    "background-color": "rgb(32, 32, 37)",
+    "border-radius": "9px",
+    "box-shadow": "rgba(0, 0, 0, 0.5) 0px 1px 3px 0px, rgba(0, 0, 0, 0.5) 0px 2px 12px 0px, rgb(53, 52, 66) 0px 0px 0px 1px inset",
+    "padding": "0px",
+    "lines": [
+     [
+      76,
+      1,
+      "rgb(51, 51, 61)"
+     ],
+     [
+      225,
+      1,
+      "rgb(51, 51, 61)"
+     ],
+     [
+      302,
+      1,
+      "rgb(51, 51, 61)"
+     ],
+     [
+      343,
+      1,
+      "rgb(51, 51, 61)"
+     ]
+    ],
+    "rows": [
+     [
+      "undo",
+      1,
+      "",
+      "",
+      "⌘Z",
+      0,
+      40,
+      "rgb(217, 217, 217)",
+      12,
+      null,
+      null,
+      12
+     ],
+     [
+      "redo",
+      0,
+      "",
+      "",
+      "⌘⇧Z",
+      36,
+      40,
+      "rgb(189, 192, 194)",
+      12,
+      null,
+      null,
+      12
+     ],
+     [
+      "cut",
+      0,
+      "",
+      "",
+      "⌘X",
+      77,
+      40,
+      "rgb(189, 192, 194)",
+      12,
+      null,
+      null,
+      12
+     ],
+     [
+      "copy",
+      0,
+      "",
+      "",
+      "⌘C",
+      113,
+      40,
+      "rgb(189, 192, 194)",
+      12,
+      null,
+      null,
+      12
+     ],
+     [
+      "paste",
+      1,
+      "",
+      "",
+      "⌘V",
+      149,
+      40,
+      "rgb(217, 217, 217)",
+      12,
+      null,
+      null,
+      12
+     ],
+     [
+      "delete",
+      0,
+      "",
+      "",
+      "⌫",
+      185,
+      40,
+      "rgb(189, 192, 194)",
+      12,
+      null,
+      null,
+      12
+     ],
+     [
+      "copy-as-button",
+      1,
+      "menu",
+      "",
+      "",
+      226,
+      40,
+      "rgb(217, 217, 217)",
+      12,
+      [
+       "right",
+       12,
+       12.5,
+       15,
+       15
+      ],
+      [
+       "path d=m9 18 6-6-6-6"
+      ],
+      null
+     ],
+     [
+      "export-as-button",
+      1,
+      "menu",
+      "",
+      "",
+      262,
+      40,
+      "rgb(217, 217, 217)",
+      12,
+      [
+       "right",
+       12,
+       12.5,
+       15,
+       15
+      ],
+      [
+       "path d=m9 18 6-6-6-6"
+      ],
+      null
+     ],
+     [
+      "unlock-all",
+      1,
+      "",
+      "",
+      "",
+      303,
+      40,
+      "rgb(217, 217, 217)",
+      12,
+      null,
+      null,
+      null
+     ],
+     [
+      "select-all",
+      1,
+      "",
+      "",
+      "⌘A",
+      344,
+      40,
+      "rgb(217, 217, 217)",
+      12,
+      null,
+      null,
+      12
+     ]
+    ]
+   },
+   "unlockedBy": [
+    0,
+    "button"
+   ],
+   "unlocked": true,
+   "keys": [
+    "menu",
+    [
+     "ArrowDown",
+     "edit-button",
+     1
+    ],
+    [
+     "ArrowRight",
+     "undo",
+     2
+    ],
+    [
+     "ArrowDown",
+     "paste",
+     2
+    ],
+    [
+     "ArrowLeft",
+     "edit-button",
+     1
+    ],
+    [
+     "Escape",
+     "button",
+     0
+    ]
+   ],
+   "zoomIn": [
+    0,
+    "button",
+    "200%"
+   ],
+   "zoomReset": [
+    2,
+    "body",
+    "100%"
+   ],
+   "selectAll": [
+    0,
+    "button",
+    "100%",
+    true
+   ],
+   "cleared": [
+    0,
+    "button",
+    0
+   ],
+   "empty": {
+    "top": {
+     "at": [
+      4,
+      6
+     ],
+     "width": 141.1875,
+     "height": 297,
+     "background-color": "rgb(32, 32, 37)",
+     "border-radius": "9px",
+     "box-shadow": "rgba(0, 0, 0, 0.5) 0px 1px 3px 0px, rgba(0, 0, 0, 0.5) 0px 2px 12px 0px, rgb(53, 52, 66) 0px 0px 0px 1px inset",
+     "padding": "0px",
+     "lines": [
+      [
+       184,
+       1,
+       "rgb(51, 51, 61)"
+      ]
+     ],
+     "rows": [
+      [
+       "edit-button",
+       1,
+       "menu",
+       "",
+       "",
+       0,
+       40,
+       "rgb(217, 217, 217)",
+       12,
+       [
+        "right",
+        12,
+        12.5,
+        15,
+        15
+       ],
+       [
+        "path d=m9 18 6-6-6-6"
+       ],
+       null
+      ],
+      [
+       "view-button",
+       1,
+       "menu",
+       "",
+       "",
+       36,
+       40,
+       "rgb(217, 217, 217)",
+       12,
+       [
+        "right",
+        12,
+        12.5,
+        15,
+        15
+       ],
+       [
+        "path d=m9 18 6-6-6-6"
+       ],
+       null
+      ],
+      [
+       "export-all-as-button",
+       1,
+       "menu",
+       "",
+       "",
+       72,
+       40,
+       "rgb(217, 217, 217)",
+       12,
+       [
+        "right",
+        12,
+        12.5,
+        15,
+        15
+       ],
+       [
+        "path d=m9 18 6-6-6-6"
+       ],
+       null
+      ],
+      [
+       "insert-embed",
+       1,
+       "",
+       "",
+       "⌘I",
+       108,
+       40,
+       "rgb(217, 217, 217)",
+       12,
+       null,
+       null,
+       12
+      ],
+      [
+       "insert-media",
+       1,
+       "",
+       "",
+       "⌘U",
+       144,
+       40,
+       "rgb(217, 217, 217)",
+       12,
+       null,
+       null,
+       12
+      ],
+      [
+       "preferences-button",
+       1,
+       "menu",
+       "",
+       "",
+       185,
+       40,
+       "rgb(217, 217, 217)",
+       12,
+       [
+        "right",
+        12,
+        12.5,
+        15,
+        15
+       ],
+       [
+        "path d=m9 18 6-6-6-6"
+       ],
+       null
+      ],
+      [
+       "help menu language-button",
+       1,
+       "menu",
+       "",
+       "",
+       221,
+       40,
+       "rgb(217, 217, 217)",
+       12,
+       [
+        "right",
+        12,
+        12.5,
+        15,
+        15
+       ],
+       [
+        "path d=m9 18 6-6-6-6"
+       ],
+       null
+      ],
+      [
+       "keyboard-shortcuts-button",
+       1,
+       "",
+       "",
+       "",
+       257,
+       40,
+       "rgb(217, 217, 217)",
+       12,
+       null,
+       null,
+       null
+      ]
+     ]
+    },
+    "edit-button": {
+     "at": [
+      -6,
+      -1
+     ],
+     "width": 117.1875,
+     "height": 307,
+     "background-color": "rgb(32, 32, 37)",
+     "border-radius": "9px",
+     "box-shadow": "rgba(0, 0, 0, 0.5) 0px 1px 3px 0px, rgba(0, 0, 0, 0.5) 0px 2px 12px 0px, rgb(53, 52, 66) 0px 0px 0px 1px inset",
+     "padding": "0px",
+     "lines": [
+      [
+       76,
+       1,
+       "rgb(51, 51, 61)"
+      ],
+      [
+       225,
+       1,
+       "rgb(51, 51, 61)"
+      ],
+      [
+       266,
+       1,
+       "rgb(51, 51, 61)"
+      ]
+     ],
+     "rows": [
+      [
+       "undo",
+       1,
+       "",
+       "",
+       "⌘Z",
+       0,
+       40,
+       "rgb(217, 217, 217)",
+       12,
+       null,
+       null,
+       12
+      ],
+      [
+       "redo",
+       0,
+       "",
+       "",
+       "⌘⇧Z",
+       36,
+       40,
+       "rgb(189, 192, 194)",
+       12,
+       null,
+       null,
+       12
+      ],
+      [
+       "cut",
+       0,
+       "",
+       "",
+       "⌘X",
+       77,
+       40,
+       "rgb(189, 192, 194)",
+       12,
+       null,
+       null,
+       12
+      ],
+      [
+       "copy",
+       0,
+       "",
+       "",
+       "⌘C",
+       113,
+       40,
+       "rgb(189, 192, 194)",
+       12,
+       null,
+       null,
+       12
+      ],
+      [
+       "paste",
+       1,
+       "",
+       "",
+       "⌘V",
+       149,
+       40,
+       "rgb(217, 217, 217)",
+       12,
+       null,
+       null,
+       12
+      ],
+      [
+       "delete",
+       0,
+       "",
+       "",
+       "⌫",
+       185,
+       40,
+       "rgb(189, 192, 194)",
+       12,
+       null,
+       null,
+       12
+      ],
+      [
+       "unlock-all",
+       0,
+       "",
+       "",
+       "",
+       226,
+       40,
+       "rgb(189, 192, 194)",
+       12,
+       null,
+       null,
+       null
+      ],
+      [
+       "select-all",
+       0,
+       "",
+       "",
+       "⌘A",
+       267,
+       40,
+       "rgb(189, 192, 194)",
+       12,
+       null,
+       null,
+       12
+      ]
+     ]
+    },
+    "view-button": {
+     "at": [
+      -6,
+      -1
+     ],
+     "width": 177.875,
+     "height": 184,
+     "background-color": "rgb(32, 32, 37)",
+     "border-radius": "9px",
+     "box-shadow": "rgba(0, 0, 0, 0.5) 0px 1px 3px 0px, rgba(0, 0, 0, 0.5) 0px 2px 12px 0px, rgb(53, 52, 66) 0px 0px 0px 1px inset",
+     "padding": "0px",
+     "lines": [],
+     "rows": [
+      [
+       "zoom-in",
+       1,
+       "",
+       "",
+       "⌘=",
+       0,
+       40,
+       "rgb(217, 217, 217)",
+       12,
+       null,
+       null,
+       12
+      ],
+      [
+       "zoom-out",
+       1,
+       "",
+       "",
+       "⌘-",
+       36,
+       40,
+       "rgb(217, 217, 217)",
+       12,
+       null,
+       null,
+       12
+      ],
+      [
+       "zoom-to-100",
+       0,
+       "",
+       "",
+       "⇧0",
+       72,
+       40,
+       "rgb(189, 192, 194)",
+       12,
+       null,
+       null,
+       12
+      ],
+      [
+       "zoom-to-fit",
+       0,
+       "",
+       "",
+       "⇧1",
+       108,
+       40,
+       "rgb(189, 192, 194)",
+       12,
+       null,
+       null,
+       12
+      ],
+      [
+       "zoom-to-selection",
+       0,
+       "",
+       "",
+       "⇧2",
+       144,
+       40,
+       "rgb(189, 192, 194)",
+       12,
+       null,
+       null,
+       12
+      ]
+     ]
+    },
+    "export-all-as-button": {
+     "at": [
+      -6,
+      -1
+     ],
+     "width": 96,
+     "height": 117,
+     "background-color": "rgb(32, 32, 37)",
+     "border-radius": "9px",
+     "box-shadow": "rgba(0, 0, 0, 0.5) 0px 1px 3px 0px, rgba(0, 0, 0, 0.5) 0px 2px 12px 0px, rgb(53, 52, 66) 0px 0px 0px 1px inset",
+     "padding": "0px",
+     "lines": [
+      [
+       76,
+       1,
+       "rgb(51, 51, 61)"
+      ]
+     ],
+     "rows": [
+      [
+       "export-all-as-svg",
+       1,
+       "",
+       "",
+       "",
+       0,
+       40,
+       "rgb(217, 217, 217)",
+       12,
+       null,
+       null,
+       null
+      ],
+      [
+       "export-all-as-png",
+       1,
+       "",
+       "",
+       "",
+       36,
+       40,
+       "rgb(217, 217, 217)",
+       12,
+       null,
+       null,
+       null
+      ],
+      [
+       "menuitemcheckbox",
+       1,
+       "",
+       "false",
+       "",
+       77,
+       40,
+       "rgb(217, 217, 217)",
+       31,
+       [
+        "left",
+        8,
+        12.5,
+        15,
+        15
+       ],
+       [
+        "circle cx=9 cy=12 r=3",
+        "rect height=14 rx=7 width=20 x=2 y=5"
+       ],
+       null
+      ]
+     ]
+    }
+   },
+   "transparent": [
+    2,
+    [
+     "true",
+     [
+      "circle cx=15 cy=12 r=3",
+      "rect height=14 rx=7 width=20 x=2 y=5"
+     ]
+    ],
+    "menuitemcheckbox",
+    [
+     "true",
+     [
+      "circle cx=15 cy=12 r=3",
+      "rect height=14 rx=7 width=20 x=2 y=5"
+     ]
+    ]
+   ]
+  }
+ }
+}

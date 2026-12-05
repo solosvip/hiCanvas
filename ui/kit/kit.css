@@ -207,6 +207,10 @@
   border-bottom: var(--spacing-ui-rim) solid var(--color-ui-line);
 }
 
+.ui-menu-group-wide {
+  min-width: var(--spacing-ui-menu-group-wide);
+}
+
 .ui-menu-item {
   position: relative;
   display: flex;
@@ -271,12 +275,6 @@
 
 .ui-menu-check {
   padding-left: var(--spacing-ui-menu-check-pad);
-}
-
-.ui-menu-tick {
-  flex: none;
-  width: var(--spacing-ui-icon-small);
-  height: var(--spacing-ui-icon-small);
 }
 
 /* One column a key, the key in its middle: the first as wide as it is, those after it at least a

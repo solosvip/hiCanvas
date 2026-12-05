@@ -23,10 +23,14 @@ export const ToolButton = forwardRef(function ToolButton({
 })
 
 // A button of 40 with a tile of 32 and a small icon, as in the row at the top left; disabled it is
-// greyed and shows no tile.
-export const IconButton = forwardRef(function IconButton({ icon, label, shortcut, tooltipSide = 'bottom', className, children, ...rest }, ref) {
+// greyed and shows no tile. One that says its name as its own title rather than in a hint is
+// `tooltip: false`, as the old main menu's button does.
+export const IconButton = forwardRef(function IconButton({
+  icon, label, shortcut, tooltip = true, tooltipSide = 'bottom', className, children, ...rest
+}, ref) {
   const name = withShortcut(label, shortcut)
-  return h(Tooltip, { content: rest.disabled ? null : name, side: tooltipSide },
-    h('button', { ...rest, ref, type: 'button', draggable: false, className: classes('ui-button', className), 'aria-label': name },
-      icon && h(Icon, { icon, small: true }), children))
+  const button = h('button', {
+    ...rest, ref, type: 'button', draggable: false, className: classes('ui-button', className), 'aria-label': name, title: tooltip ? undefined : name,
+  }, icon && h(Icon, { icon, small: true }), children)
+  return tooltip ? h(Tooltip, { content: rest.disabled ? null : name, side: tooltipSide }, button) : button
 })
