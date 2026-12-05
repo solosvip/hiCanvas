@@ -16,7 +16,8 @@ export function shortcutKeys(shortcut) {
   for (const key of shortcut.keys ?? []) marks.push(names[String(key).toLowerCase()] ?? (key.length === 1 ? key.toUpperCase() : key))
   return marks
 }
-export const formatShortcut = shortcut => shortcutKeys(shortcut).join(' ')
+// In a name the marks stand a thin space apart, as in the old interface's (媒体 — ⌘ U).
+export const formatShortcut = shortcut => shortcutKeys(shortcut).join('\u2009')
 
 export function Kbd({ shortcut }) {
   const marks = shortcutKeys(shortcut)

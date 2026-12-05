@@ -1,5 +1,5 @@
 import { findCanvasShortcut } from './shortcuts.js'
-import { geometryVariants, creationToolIds } from './creation-presets.js'
+import { geometryVariants, creationToolIds, centredToolIds } from './creation-presets.js'
 
 // Product choices stay in the interaction atom. They never become commands,
 // preferences in a document record, or entries in an actor's undo history.
@@ -15,13 +15,29 @@ export function createCreationControls({ read, change, switchTool, canUseTool, s
     change({ creation: Object.freeze({ ...read().creation, dragFromToolbar: true }) })
     return 'toolbar'
   }
-  function beginToolDrag(options) {
-    if (!options || typeof options !== 'object' || Array.isArray(options) || Object.keys(options).some(key => !['toolId', 'geo'].includes(key))) throw new Error('工具栏起手需要工具及可选几何变体。')
-    if (!creationToolIds.includes(options.toolId) || !canUseTool(options.toolId)) throw new Error('创建工具未向本产品开放。')
+  // A toolbar button's { toolId, geo? }: a tool `open` says may be used, a shape for the geometry tool alone.
+  function checkButton(options, open = canUseTool, closed = '工具未向本产品开放。') {
+    const shaped = options && typeof options === 'object' && !Array.isArray(options) && Object.keys(options).every(key => ['toolId', 'geo'].includes(key))
+    if (!shaped) throw new Error('工具栏按钮需要工具及可选几何变体。')
+    if (!open(options.toolId)) throw new Error(closed)
     if (Object.hasOwn(options, 'geo') && (options.toolId !== 'geo' || !geometryVariants.includes(options.geo))) throw new Error('未知或不适用的几何变体。')
+  }
+  // The button's tool, with its shape for the geometry tool, as the tool now in use.
+  function takeButton(options, open, closed) {
+    checkButton(options, open, closed)
     if (Object.hasOwn(options, 'geo')) setOptions({ geo: options.geo })
-    toolbarTool = options.toolId
-    try { switchTool(options.toolId) } finally { toolbarTool = null }
+    return switchTool(options.toolId)
+  }
+  function beginToolDrag(options) {
+    toolbarTool = options?.toolId
+    try { takeButton(options, id => creationToolIds.includes(id) && canUseTool(id), '创建工具未向本产品开放。') } finally { toolbarTool = null }
+  }
+  // A toolbar button chosen without a pointer (#438): what a click on it does. The geometry tool
+  // takes its shape; an AI frame tool makes its frame in the middle of the view (a click, which the
+  // host starts as a drag, ends the same way); any other tool becomes the tool.
+  function pickTool(options) {
+    const tool = takeButton(options)
+    return centredToolIds.includes(options.toolId) ? tool.activateAtCenter() : undefined
   }
   function toolChanged(id) {
     generation++
@@ -54,5 +70,5 @@ export function createCreationControls({ read, change, switchTool, canUseTool, s
     switchTool(binding.tool)
     return { handled: true }
   }
-  return { setOptions, useRecentTool, beginToolDrag, takeSource, endToolbar, toolChanged, handle, generation: () => generation }
+  return { setOptions, useRecentTool, beginToolDrag, pickTool, checkButton, takeSource, endToolbar, toolChanged, handle, generation: () => generation }
 }

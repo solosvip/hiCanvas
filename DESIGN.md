@@ -148,6 +148,10 @@ colors:
   ui-bar-shadow-mid-dark: "#00000054"
   ui-bar-shadow-far: "#0000001a"
   ui-bar-shadow-far-dark: "#00000000"
+  ui-strong: "#000000"
+  ui-strong-dark: "#f9fafb"
+  ui-grip-focus: "#3182ed"
+  ui-divider: "#d1d5db"
 typography:
   body-md:
     fontFamily: 'Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
@@ -174,6 +178,11 @@ typography:
     fontSize: 11px
     fontWeight: 400
     lineHeight: 11px
+  ui-tool-label:
+    fontFamily: 'Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
+    fontSize: 13px
+    fontWeight: 500
+    lineHeight: 13px
 spacing:
   shape-link-hit: 44px
   shape-link-icon: 15px
@@ -270,6 +279,21 @@ spacing:
   ui-tool: 48px
   ui-tool-tile: 40px
   ui-tool-overlap: 4px
+  ui-bar-pad: 2px
+  ui-grip: 28px
+  ui-grip-icon: 16px
+  ui-grip-ring-inset: 3px
+  ui-labelled-tool: 76px
+  ui-tool-label-gap: 6px
+  ui-divider: 1px
+  ui-divider-length: 22px
+  ui-panel-tool-w: 42px
+  ui-panel-tool-h: 40px
+  ui-panel-offset: 8px
+  ui-toolbar-bottom: 8px
+  ui-toolbar-edge: 8px
+  ui-toolbar-lock-overlap: 2px
+  ui-panel-pad: 2px
   ui-button: 40px
   ui-button-tile: 32px
   ui-tile-inset: 4px
@@ -330,6 +354,7 @@ rounded:
   ui-button-tile: 6px
   ui-tooltip: 4px
   ui-kbd: 2px
+  ui-divider: 1px
 motion:
   toast-in: 200ms
   ui-tooltip-delay: 700ms
@@ -437,6 +462,8 @@ Cowart 与 tldraw 的既有组件是本轮沿用的上游界面。`src/styles/co
 版本冲突提示（#398，2026-12-04 对照旧版实测）：浅橙底 warning-surface、深橙字 warning-ink，边是 alert-border 宽的 warning-border，圆角 md、内边距 md；投影用 alert-shadow 色，下移 alert-shadow-y、模糊 alert-shadow-blur。这些都取自旧版。新编辑器里它排在「尚未保存」提示那一列的最前面，字号 body-md，按钮和「重试保存」一个样子；按不了的按钮，字用 disabled-ink。旧版的提示浮在最上面，字 16px，按钮是系统默认的；这些不同记在功能清单里。
 
 新界面的公用零件（`ui/kit/`，#437，2026-12-04 对照旧版实测，浅色深色各 8 组读数相等，读数在 `tools/ui-preview/legacy-readings.json`）：所有零件的尺寸都把边和内边距算在里面，字用 ui-label，按可读性排版。工具按钮 ui-tool 见方，左右各压邻居一半 ui-tool-overlap，图标 ui-icon；普通按钮 ui-button 见方，图标 ui-icon-small，不能用时字色 ui-muted。两种按钮背后都有一块内缩 ui-tile-inset 的底块（工具 ui-tool-tile 圆角、按钮 ui-button-tile 圆角），平时不显示，指针移上或按下时铺 ui-tile，选中的工具铺 ui-selected、图标 ui-selected-ink。键盘停上去时沿底块边缘画一圈 ui-focus-ring 宽的 ui-focus 环，指针同时在上面就不画，鼠标点的不画。菜单和对话框同一身：底 ui-surface、圆角 ui-menu、两层 ui-menu-shadow 加一圈 ui-rim 内描边；菜单离按钮 ui-menu-offset，离窗口边至少 ui-window-gap，子菜单压住父菜单 ui-submenu-overlap、上移 ui-submenu-shift。一行高 ui-menu-item、上下相邻压 ui-menu-item-overlap，左右内边距 ui-menu-item-pad，部件之间 ui-menu-gap；名字占满剩余宽度，太长出省略号；勾选项左边距 ui-menu-check-pad，前面留 ui-icon-small 宽的勾位；分组之间一条 ui-rim 粗的 ui-line。指针下和键盘所在的行铺底块，子菜单开着的那一行底块从左边透明向右渐变到 ui-tile。快捷键在名字右边隔 ui-kbd-gap，字 ui-kbd，一键一格，第一格按字宽、后面每格至少 ui-kbd-key，每格内边距 ui-kbd-pad（最后一格右边不留）、字居中，修饰键在前（⌘ ⇧ H）。悬停提示等 ui-tooltip-delay 才出现，离按钮 ui-tooltip-offset，底 ui-tooltip、字 ui-tooltip-ink（深色画板上反过来），内边距 ui-tooltip-pad-y／ui-tooltip-pad-x，圆角 ui-tooltip，带一个 ui-tooltip-arrow-w × ui-tooltip-arrow-h 的小尖；写法是「名字 — 快捷键」。对话框在窗口正中，铺 ui-overlay 的暗底，最窄 ui-dialog-min-width、最高 ui-dialog-max-height，左右离窗口至少 ui-dialog-gutter；标题栏高 ui-dialog-header、左边距 ui-dialog-pad、底下一条 ui-line，右端是关闭按钮（没有提示，打开时焦点在它上面）；正文内边距 ui-dialog-pad，能滚动但不显示滚动条，菜单也一样。图标按上文「图标」一段用 lucide-react 矢量画，旧版是遮罩，边缘抗锯齿有极小差别。
+
+底部工具栏（`ui/toolbar.js`，#438，2026-12-05 对照旧版实测，浅色深色读数相等，读数在 `tools/ui-preview/toolbar-readings.json`）：一条 ui-surface 的长条，圆角 ui-bar，左右内边距 ui-bar-pad，三层 ui-bar-shadow 加一圈 ui-rim 内描边，水平居中、离窗口底 ui-toolbar-bottom。最左是拖动手柄，宽 ui-grip、高 ui-tool，图标 ui-grip-icon，平时 ui-muted，指针移上或拖着时字色 ui-strong、整块铺 ui-tile、圆角 ui-bar；键盘停上去时画一圈 ui-focus-ring 宽的 ui-grip-focus 环，内缩 ui-grip-ring-inset；拖动或方向键移动时离窗口边至少 ui-toolbar-edge。「标注」是带字的工具按钮：最窄 ui-labelled-tool、左右内边距 md、图标和字隔 ui-tool-label-gap，字用 ui-tool-label；名字放在按钮自己的 title 里，不用悬停提示。分组线宽 ui-divider、长 ui-divider-length、颜色 ui-divider（深浅色相同）、左右各留 xs。「更多」比工具窄，宽 ui-button，贴着长条右端；面板开着时它的底块从下往上由透明渐变到 ui-tile。更多面板和菜单同一身，在「更多」正上方 ui-panel-offset 处居中，四列网格，内边距 ui-panel-pad，每格 ui-panel-tool-w × ui-panel-tool-h、相邻压 ui-tool-overlap，底块用按钮的 ui-button-tile 圆角。选着会画东西的工具时，长条右端上方出现「切换工具锁定」普通按钮，压住长条 ui-toolbar-lock-overlap。
 
 画板请求的提示条（#399，2026-12-04 对照旧版实测，逐像素一致）：右下角，离右边 sm、离底边 toast-bottom，几条之间隔 sm，新的排在下面。底 toast-surface、字 toast-ink、圆角 toast，投影由近到远是 toast-shadow-near、toast-shadow-mid、toast-shadow-far 三层，再加 toast-rim 宽的 toast-rim 色内描边。左边 toast-icon 大的图标，离顶 toast-icon-top、离左 md：一般是蓝色 toast-info 的圆圈 i，失败是红色 toast-error 的圆圈 ×。字区内边距 md、最宽 toast-text-column，标题 toast-title（行高 toast-title-line），说明 toast-body（行高 toast-body-line），两行隔 sm；整条至少 toast-min-width 宽。「关闭」高 toast-close、左右内边距 md，贴着右下角，悬停或键盘停在上面时铺一块 toast-tile 色的底（内缩 xs、圆角 sm）。字用细字渲染，和旧版一样。新出现的一条用 motion 里的 toast-in 时长从窗口右边外滑进来；系统要求减少动态效果时不滑。设计令牌没有时长一类，这个时长只写在这里和 `src/new-editor/new-editor.css`。
 

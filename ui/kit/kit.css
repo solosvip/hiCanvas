@@ -85,6 +85,36 @@
   background: var(--color-ui-tile);
 }
 
+/* A tool with words after its icon is as wide as they need, at least ui-labelled-tool. */
+.ui-tool-labelled {
+  gap: var(--spacing-ui-tool-label-gap);
+  width: auto;
+  min-width: var(--spacing-ui-labelled-tool);
+  padding: var(--spacing-none) var(--spacing-md);
+  font-family: var(--font-ui-tool-label);
+  font-size: var(--text-ui-tool-label);
+  font-weight: var(--font-weight-ui-tool-label);
+  line-height: var(--leading-ui-tool-label);
+  white-space: nowrap;
+}
+
+/* A tool in a panel's grid: a little smaller, its tile a button's, the grid's cells overlapping. */
+.ui-tool-panel {
+  width: var(--spacing-ui-panel-tool-w);
+  height: var(--spacing-ui-panel-tool-h);
+  margin: calc(var(--spacing-ui-tool-overlap) / -2);
+}
+
+.ui-tool-panel::before {
+  border-radius: var(--radius-ui-button-tile);
+}
+
+/* The tool whose panel is open keeps a tile that fades in toward the panel above it. */
+.ui-tool[data-state="open"]::before {
+  background-color: transparent;
+  background-image: linear-gradient(to top, transparent, var(--color-ui-tile));
+}
+
 .ui-tool[data-selected] {
   color: var(--color-ui-selected-ink);
 }
@@ -116,6 +146,10 @@
 
 .ui-tool:focus-visible:not(:hover) {
   border-radius: calc(var(--radius-ui-tool-tile) + var(--spacing-ui-tile-inset));
+}
+
+.ui-tool-panel:focus-visible:not(:hover) {
+  border-radius: calc(var(--radius-ui-button-tile) + var(--spacing-ui-tile-inset));
 }
 
 /* Menus, and dialogs, which look the same: the light surface, two shadows and a rim inside. */

@@ -2,7 +2,8 @@
    reuse the old app's .cowart-status and .hicanvas-save-feedback; only notices are new. */
 .hicanvas-new-editor { position: fixed; inset: var(--spacing-none); background: var(--color-neutral); color: var(--color-on-neutral); }
 .hicanvas-new-editor-host, .hicanvas-new-editor-canvas, .hicanvas-new-editor-cover { position: absolute; inset: var(--spacing-none); }
-.hicanvas-new-editor-canvas { touch-action: none; outline: none; }
+/* The board's own layers stay under the interface laid over it (ui/ui.css). */
+.hicanvas-new-editor-canvas { touch-action: none; outline: none; isolation: isolate; }
 .hicanvas-new-editor-cover { margin: var(--spacing-none); background: var(--color-neutral); }
 .hicanvas-new-editor-notice {
   position: fixed; top: var(--spacing-sm); left: var(--spacing-sm); margin: var(--spacing-none); padding: var(--spacing-sm);

@@ -48,6 +48,7 @@ export const canvasShortcutBindings = Object.freeze([
   binding('create-line', ['l'], { ...plain, group: 'creation', tool: 'line' }),
   binding('create-ai-image', ['a'], { ...plain, group: 'creation', tool: 'ai-image' }),
   binding('creation-lock', ['q'], { ...plain, group: 'creation' }),
+  binding('toolbar-slot', ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'], { ...plain }),
   binding('tool-hand', ['h'], { ...plain, group: 'camera-tool', tool: 'hand' }),
   binding('tool-select', ['v'], { ...plain, group: 'camera-tool', tool: 'select' }),
   binding('camera-zoom', ['=', '+', '-'], { repeat: false, except: input => Boolean(input.metaKey || input.ctrlKey) && input.altKey && input.shiftKey }),
@@ -64,6 +65,18 @@ export const canvasShortcutBindings = Object.freeze([
 ])
 const byId = new Map(canvasShortcutBindings.map(value => [value.id, value]))
 
+// The key the interface writes beside a name (#438): the binding that does what `target` does, a
+// toolbar button (toolbar-buttons.js; a shape of the geometry tool only where it has its own key)
+// or a binding's id, as { keys: [key], mod, alt, shift }; null where nothing does. Read from the
+// same table as the keys themselves, so a name never tells of a key that does something else.
+export function canvasShortcutFor(target) {
+  const value = typeof target === 'string' ? byId.get(target)
+    : target?.media === true ? byId.get('media-choose')
+    : canvasShortcutBindings.find(entry => entry.tool === target?.toolId && !entry.aliasOf
+      && (entry.geo ?? null) === (target.toolId === 'geo' ? target.geo : null))
+  if (!value) return null
+  return Object.freeze({ keys: Object.freeze([value.keys[0]]), mod: Boolean(value.mod), alt: Boolean(value.alt), shift: Boolean(value.shift) })
+}
 export function matchesCanvasShortcut(id, input, context) {
   const value = byId.get(id)
   if (!value) throw new Error(`未知画布快捷键：${id}`)

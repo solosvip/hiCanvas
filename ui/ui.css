@@ -1,0 +1,117 @@
+/* The default interface's own layout (ADR 0021); its parts' looks are in ui/kit/kit.css. Every
+   value is a DESIGN.md token, read from the old interface on 2026-12-04 (#433, #438). */
+
+/* It lies over the board and takes the pointer only where it has something. */
+.ui-canvas-host,
+.ui-canvas,
+.ui-canvas-area {
+  position: absolute;
+  inset: var(--spacing-none);
+  pointer-events: none;
+}
+
+.ui-canvas [data-radix-popper-content-wrapper] {
+  pointer-events: auto;
+}
+
+/* The bottom toolbar (#438): centred ui-toolbar-bottom above the window's foot, moved from there
+   by its handle. */
+.ui-toolbar-dock {
+  position: absolute;
+  right: var(--spacing-none);
+  bottom: var(--spacing-ui-toolbar-bottom);
+  left: var(--spacing-none);
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.ui-toolbar-place {
+  position: relative;
+  transform: translate(var(--ui-toolbar-x), var(--ui-toolbar-y));
+  pointer-events: auto;
+}
+
+.ui-toolbar {
+  display: flex;
+  align-items: center;
+  padding: var(--spacing-none) var(--spacing-ui-bar-pad);
+  border-radius: var(--radius-ui-bar);
+  background: var(--color-ui-surface);
+  box-shadow:
+    var(--spacing-none) var(--spacing-ui-bar-shadow-near-y) var(--spacing-ui-bar-shadow-near-blur) var(--color-ui-bar-shadow-near),
+    var(--spacing-none) var(--spacing-ui-bar-shadow-mid-y) var(--spacing-ui-bar-shadow-mid-blur) var(--color-ui-bar-shadow-mid),
+    var(--spacing-none) var(--spacing-ui-bar-shadow-far-y) var(--spacing-ui-bar-shadow-far-blur) var(--color-ui-bar-shadow-far),
+    inset var(--spacing-none) var(--spacing-none) var(--spacing-none) var(--spacing-ui-rim) var(--color-ui-rim);
+}
+
+/* The handle: muted at rest; under the pointer or held, darker on a faint tile as tall as the
+   bar; the keyboard's ring just inside its edge. */
+.ui-toolbar-grip {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--spacing-ui-grip);
+  height: var(--spacing-ui-tool);
+  margin: var(--spacing-none) calc(var(--spacing-ui-tool-overlap) / -2);
+  padding: var(--spacing-none);
+  border: none;
+  border-radius: var(--radius-ui-bar);
+  background: transparent;
+  color: var(--color-ui-muted);
+  cursor: grab;
+  outline: none;
+  touch-action: none;
+}
+
+.ui-toolbar-grip .ui-icon {
+  width: var(--spacing-ui-grip-icon);
+  height: var(--spacing-ui-grip-icon);
+}
+
+.ui-toolbar-grip:hover,
+.ui-toolbar-grip[data-dragging] {
+  background: var(--color-ui-tile);
+  color: var(--color-ui-strong);
+}
+
+.ui-toolbar-grip[data-dragging] {
+  cursor: grabbing;
+}
+
+.ui-toolbar-grip:focus-visible {
+  outline: var(--spacing-ui-focus-ring) solid var(--color-ui-grip-focus);
+  outline-offset: calc(var(--spacing-ui-grip-ring-inset) * -1);
+}
+
+.ui-toolbar-divider {
+  flex: none;
+  width: var(--spacing-ui-divider);
+  height: var(--spacing-ui-divider-length);
+  margin: var(--spacing-none) var(--spacing-xs);
+  border-radius: var(--radius-ui-divider);
+  background: var(--color-ui-divider);
+}
+
+/* 更多 is a narrower tool, flush with the bar's right end. */
+.ui-toolbar-more {
+  width: var(--spacing-ui-button);
+  margin-left: var(--spacing-none);
+}
+
+/* The tool lock stands over the bar's right end, overlapping it a little. */
+.ui-toolbar-lock {
+  position: absolute;
+  right: var(--spacing-none);
+  bottom: calc(100% - var(--spacing-ui-toolbar-lock-overlap));
+  border-radius: var(--radius-ui-button-tile);
+}
+
+/* The more tools: four to a row. */
+.ui-toolbar-panel-grid {
+  display: grid;
+  grid-template-columns: repeat(4, calc(var(--spacing-ui-panel-tool-w) - var(--spacing-ui-tool-overlap)));
+  grid-auto-rows: calc(var(--spacing-ui-panel-tool-h) - var(--spacing-ui-tool-overlap));
+  padding: var(--spacing-ui-panel-pad);
+}

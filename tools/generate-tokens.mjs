@@ -52,12 +52,14 @@ const text = '// 从 DESIGN.md 经同一次官方 CSS 导出生成；运行 npm 
     const set = suffix => `Object.freeze({ ${paints.map(paint => `${paint}: ${plain(`color-${group}-${paint}${suffix}`)}`).join(', ')} })`
     return `export const ${name} = Object.freeze({\n  light: ${set('')},\n  dark: ${set('-dark')},\n})\n`
   }).join('')
-// Where the interface's menus and hints open is passed to its parts as numbers (#437): the
+// Where the interface's menus, hints and panels open, and how near the edge the toolbar may be moved,
+// are passed to its parts as numbers (#437, #438): the
 // distances in CSS pixels and the hint's wait in milliseconds, read from the same export.
 const uiTokens = {
   menuOffset: 'spacing-ui-menu-offset', submenuOverlap: 'spacing-ui-submenu-overlap', submenuShift: 'spacing-ui-submenu-shift',
   windowGap: 'spacing-ui-window-gap', tooltipOffset: 'spacing-ui-tooltip-offset',
   tooltipArrowWidth: 'spacing-ui-tooltip-arrow-w', tooltipArrowHeight: 'spacing-ui-tooltip-arrow-h',
+  panelOffset: 'spacing-ui-panel-offset', toolbarEdge: 'spacing-ui-toolbar-edge',
 }
 const tooltipDelay = Number(/--motion-ui-tooltip-delay: (\d+)ms;/.exec(css)?.[1])
 if (!Number.isFinite(tooltipDelay)) throw new Error('界面令牌缺少 ui-tooltip-delay 毫秒数')

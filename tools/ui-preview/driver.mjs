@@ -23,7 +23,7 @@ export async function openDriver({ url, base, width = 1440, height = 900, ready,
   await wait(500)
   const cdp = (method, params) => page.debugger.sendCommand(method, params)
   const driver = {
-    run, wait, refused,
+    run, wait, refused, cdp,
     async mouse(type, x, y, extra = {}) { await cdp('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1, ...extra }) },
     async click(x, y) {
       await driver.mouse('mouseMoved', x, y); await driver.mouse('mousePressed', x, y); await driver.mouse('mouseReleased', x, y); await wait(250)

@@ -1,6 +1,7 @@
 import { react } from '@tldraw/state'
 import { createEditorSession, createCanvasInteraction, canvasToolRegistry } from '../../engine/index.js'
 import { mountCanvasRenderer, prepareCanvasFonts, loadGeneratedFrame, measureFrameTitle } from '../../renderer/index.js'
+import { mountCanvasUi } from '../../ui/index.js'
 import { canvasHandleMetrics } from './handle-metrics.js'
 import { drawInteraction } from './draw-interaction.js'
 import { attachCanvasInput, controlClickIsRight, isRightPress } from './input.js'
@@ -95,6 +96,9 @@ export async function mountNewEditor(host, {
     disposers.push(() => renderer.unmount())
     const input = attachCanvasInput(canvas, interaction, { onError: report, mac })
     disposers.push(() => input.dispose())
+    // The default interface over the board (ADR 0021): its toolbar drags tools on through the input (#438).
+    const ui = mountCanvasUi(host, { interaction, beginToolDrag: (event, options) => input.beginToolDrag(event, options), onError: report })
+    disposers.push(() => ui.unmount())
     const metadata = { persistent: true, conversationId: boardId, actor, viewState: { currentPageId: pageId } }
     media = createMediaIntake({ area: dropArea, canvas, session, interaction, metadata, onError: report })
     disposers.push(() => media.dispose())

@@ -6,4 +6,6 @@ export const windowGap = 4
 export const tooltipOffset = 10
 export const tooltipArrowWidth = 10
 export const tooltipArrowHeight = 5
+export const panelOffset = 8
+export const toolbarEdge = 8
 export const tooltipDelay = 700

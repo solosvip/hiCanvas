@@ -46,6 +46,7 @@ import { hoveredPoint, isTouch } from './point-handles.js'
 import { createNoteTool } from './create-note.js'
 import { createNoteEditing } from './note-editing.js'
 import { createThemeSession } from './theme.js'
+import { createToolbarButtons } from './toolbar-buttons.js'
 import { createSnapping } from './snapping.js'
 import { createVideoInteraction } from './video.js'
 import { createImageAlt } from './image-alt.js'
@@ -188,6 +189,9 @@ export function createCanvasInteraction({
   context.textLinks = createTextLinks({ ...context, openLink })
   const creation = createCreationControls({ read, change, switchTool: setTool, canUseTool: id => toolIds.includes(id), setGeo: geo => styles.setCreationGeo(geo) })
   context.creation = creation
+  // Choosing pictures or videos is the host's; it waits while an import is under way (#400).
+  const openMedia = () => { if (!chooseMedia || mediaImportWaits(read())) return false; chooseMedia(); return true }
+  const toolbarButtons = createToolbarButtons({ creation, openMedia })
   cropTool = createImageCrop(context)
   navigation = createCameraNavigation({ session, read, change, content, cancelTool: () => { cancelTool(); cropTool.cancel() }, setTool: id => { if (!toolIds.includes(id)) return false; setTool(id); return true }, inputDevice, invertZoom, reduceMotion })
   minimap = createMinimapInteraction({ session, read, change, content, navigation })
@@ -276,7 +280,7 @@ export function createCanvasInteraction({
     input = countClicks(input)
     if (embeds.handle(input)) return true
     // ⌘U: the host lets the user choose pictures or videos (old app, #400), once nothing else is under way.
-    if (chooseMedia && matchesCanvasShortcut('media-choose', input) && !mediaImportWaits(read())) { chooseMedia(); return true }
+    if (matchesCanvasShortcut('media-choose', input) && openMedia()) return true
     // Physical-pointer Escape cancels through tool.dispatch below; clear its
     // click sequence too, before a later ordinary click can become click #2.
     if (input.type === 'key_down' && matchesCanvasShortcut('escape', input)) countClicks = createClickCounter()
@@ -321,6 +325,8 @@ export function createCanvasInteraction({
     // run before tool shortcuts. Mod+A belongs to selection; bare A to creation.
     const created = creation.handle(input)
     if (created.handled) { navigation.finishFrame(); return created.result ?? true }
+    const numbered = toolbarButtons.handle(input)
+    if (numbered.handled) { navigation.finishFrame(); return numbered.result ?? true }
     if (input.type === 'frame' && tool !== laserTool) tool.frame?.(input.time)
     const routed = navigation.handle(input)
     const event = routed.replay || input
@@ -333,6 +339,7 @@ export function createCanvasInteraction({
   }
   return Object.freeze({
     state: Object.freeze({ get: read }),
+    tools: Object.freeze([...toolIds]),
     // Only what is passed changes: { preference, system }. state.theme is the result.
     setTheme(patch) { assertActive(); themes.set(patch) },
     getSnappingPreferences() { assertActive(); return snaps.preferences() },
@@ -373,6 +380,10 @@ export function createCanvasInteraction({
     setCreationOptions(patch) { assertActive(); creation.setOptions(patch) },
     useRecentTool() { assertActive(); creation.useRecentTool() },
     beginToolDrag(options) { assertActive(); creation.beginToolDrag(options) },
+    // The toolbar (#438): a button pressed without a pointer, and the buttons numbered 1–9 and 0
+    // (toolbar-buttons.js); `tools` are the tools this product lets it show.
+    pressToolbarButton(button) { assertActive(); return toolbarButtons.press(button) },
+    numberToolbarButtons(buttons) { assertActive(); toolbarButtons.number(buttons) },
     setWrapMode(enabled) { assertActive(); change({ isWrapMode: Boolean(enabled) }) },
     select(action) { assertActive(); if (session.state.get().isSubmitting) return false; navigation.cancel(); cancelTool(); return selectionNavigation.run(action) },
     setInputContext(value) { assertActive(); keyboard.context(value); return textInput.contextChanged() },

@@ -16,6 +16,8 @@ const aiFrames = {
   'ai-film': [1024, 576, 'AI 影片', { cowartAiDraftHolder: true, cowartAiDraftHolderVersion: 1, cowartAiFilmHolder: true, cowartFilmStyle: 'product-launch', cowartFilmDuration: 15, cowartFilmMuted: false }],
   'ai-slides': [1048, 600, 'AI 幻灯片', { cowartAiSlides: true, cowartAiSlidesVersion: 1, cowartAiSlidesFlow: 'horizontal', cowartAiSlidesGap: 32, cowartAiSlidesPadding: 12 }],
 }
+// Chosen with a click or a key rather than dragged out, these make their frame in the middle of the view.
+export const centredToolIds = Object.freeze(Object.keys(aiFrames))
 export function aiFramePreset(id) {
   const [w, h, name, meta] = aiFrames[id]
   return { id, shapeType: 'frame', w, h, props: { name, color: 'blue' }, meta: { ...meta }, immediateAtCenter: true }

@@ -5,14 +5,14 @@
 // legacy-readings.json, and on this preview page, to check the parts against them, so both
 // are read alike: by role and test id, sizes in CSS pixels, the tile whichever layer draws it.
 
-// Runs in the page: what the steps read.
-const measure = () => {
+// Runs in the page: what the steps read. The toolbar's steps (toolbar-scenario.mjs) read with it too.
+export const measure = () => {
   const round = v => Math.round(v * 10000) / 10000
   const box = e => { if (!e) return null; const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(round) }
   const style = (e, props, pseudo) => { const s = getComputedStyle(e, pseudo); return Object.fromEntries(props.map(p => [p, s.getPropertyValue(p)])) }
   // A gradient as it paints: written to the right or at 90deg, from any colour with nothing of it
   // (gradients mix by premultiplied colour, so a clear grey is clear), stops at the ends unsaid.
-  const gradient = image => image.replace(/\bto right\b/, '90deg').replace(/rgba\(\d+, \d+, \d+, 0\)/g, 'transparent')
+  const gradient = image => image.replace(/\bto right\b/, '90deg').replace(/\bto top\b/, '0deg').replace(/rgba\(\d+, \d+, \d+, 0\)/g, 'transparent')
     .replace(/ 0%,/, ',').replace(/ 100%\)$/, ')')
   // The tile is drawn by a ::before or an ::after; hidden, it is null whichever way it is hidden.
   const tile = e => {
@@ -96,7 +96,7 @@ const measure = () => {
       scrollbar: getComputedStyle(content.children[1], '::-webkit-scrollbar').display === 'none'
         || getComputedStyle(content.children[1]).scrollbarWidth === 'none' }
   }
-  return { box, rows, named, menus, button, tooltip, dialog, tile, ring, testId, focused: () => document.activeElement?.textContent.trim() }
+  return { box, style, rows, named, menus, button, tooltip, dialog, tile, ring, icon, testId, focused: () => document.activeElement?.textContent.trim() }
 }
 
 // An error in the page comes back as its message, which Electron would otherwise drop.
