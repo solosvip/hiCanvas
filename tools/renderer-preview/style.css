@@ -1,4 +1,5 @@
 @import '../../src/styles/tokens.css';
+@import '../../src/styles/ui-tokens.css';
 
 html, body { margin: var(--spacing-none); overflow: hidden; background: var(--color-neutral); color: var(--color-on-neutral); font-family: var(--font-body-md); font-size: var(--text-body-md); }
 #canvas { position: fixed; inset: var(--spacing-none); touch-action: none; outline: none; }
