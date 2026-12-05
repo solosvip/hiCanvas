@@ -8,9 +8,13 @@ const duration = /(?<![\w.-])(?!0*\.?0+m?s\b)\d*\.?\d+m?s\b/i
 
 // Where a drawing turns (transform-origin) belongs to the drawing, like its outline (#422).
 const drawingProperties = new Set(['transform-origin', 'transformOrigin'])
+// How many columns a block runs down is its structure, as a grid's tracks are, neither a colour
+// nor a size (#459); the official token export has no unitless values to hold it.
+const countProperties = new Set(['column-count', 'columnCount'])
 
 function containsLiteral(value, property = '') {
   if (drawingProperties.has(property)) return false
+  if (countProperties.has(property) && /^\s*\d+\s*$/.test(String(value))) return false
   const withoutTokens = String(value).replace(/var\([^)]*\)/g, '')
   return /#[\da-f]{3,8}\b|(?:rgb|hsl)a?\(|\b\d+(?:\.\d+)?(?:px|rem|em|vh|vw|pt)\b/i.test(withoutTokens)
     || share.test(withoutTokens) || duration.test(withoutTokens)

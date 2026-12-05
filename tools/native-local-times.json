@@ -6,5 +6,6 @@
   "navigation": 60,
   "quick-actions": 60,
   "main-menu": 90,
-  "preferences": 120
+  "preferences": 120,
+  "shortcuts-dialog": 90
 }

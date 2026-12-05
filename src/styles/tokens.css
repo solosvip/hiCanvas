@@ -360,6 +360,11 @@
   --spacing-ui-dialog-min-width: 300px;
   --spacing-ui-dialog-gutter: 8px;
   --spacing-ui-dialog-max-height: 80%;
+  --spacing-ui-shortcuts-row: 32px;
+  --spacing-ui-shortcuts-gap: 12px;
+  --spacing-ui-shortcuts-column-gap: 64px;
+  --spacing-ui-shortcuts-group-gap: 20px;
+  --spacing-shortcuts-breakpoint: 1024px;
   --leading-label-md: 1;
   --leading-ui-button-label: 1.6;
   --motion-toast-in: 200ms;

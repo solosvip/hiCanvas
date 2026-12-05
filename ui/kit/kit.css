@@ -157,26 +157,27 @@
 }
 
 /* The keyboard's ring traces the tile's edge: centred on it, its corners the tile's own. It
-   gives way while the pointer is on the part, and a click shows none. */
+   gives way while the pointer is on the part, and a click shows none. Rings show only while the
+   root says the keys are moving the focus (ui-focus-rings, root.js). */
 .ui-tool,
 .ui-button,
 .ui-menu-item {
   outline: none;
 }
 
-.ui-tool:focus-visible:not(:hover),
-.ui-button:focus-visible:not(:hover),
-.ui-menu-item:focus-visible:not(:hover) {
+.ui-focus-rings .ui-tool:focus-visible:not(:hover),
+.ui-focus-rings .ui-button:focus-visible:not(:hover),
+.ui-focus-rings .ui-menu-item:focus-visible:not(:hover) {
   outline: var(--spacing-ui-focus-ring) solid var(--color-ui-focus);
   outline-offset: calc((var(--spacing-ui-tile-inset) + var(--spacing-ui-focus-ring) / 2) * -1);
   border-radius: calc(var(--radius-ui-button-tile) + var(--spacing-ui-tile-inset));
 }
 
-.ui-tool:focus-visible:not(:hover) {
+.ui-focus-rings .ui-tool:focus-visible:not(:hover) {
   border-radius: calc(var(--radius-ui-tool-tile) + var(--spacing-ui-tile-inset));
 }
 
-.ui-tool-panel:focus-visible:not(:hover) {
+.ui-focus-rings .ui-tool-panel:focus-visible:not(:hover) {
   border-radius: calc(var(--radius-ui-button-tile) + var(--spacing-ui-tile-inset));
 }
 
@@ -362,10 +363,12 @@
   font: inherit;
 }
 
-/* The body gives way to the dialog's height and scrolls. */
+/* The body gives way to the dialog's height and scrolls; reached by Tab to be scrolled by the keys,
+   it shows no ring, as the old one's (#459). */
 .ui-dialog-body {
   min-height: var(--spacing-none);
   padding: var(--spacing-ui-dialog-pad);
   overflow: auto;
   scrollbar-width: none;
+  outline: none;
 }
