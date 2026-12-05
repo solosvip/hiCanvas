@@ -207,6 +207,10 @@
   border-bottom: var(--spacing-ui-rim) solid var(--color-ui-line);
 }
 
+.ui-menu-group-wide {
+  min-width: var(--spacing-ui-menu-group-wide);
+}
+
 .ui-menu-item {
   position: relative;
   display: flex;

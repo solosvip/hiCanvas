@@ -6,8 +6,8 @@ import { createCopyImageClipboard } from './copy-image-clipboard.js'
 // 全部导出为). Not printed yet: the print port's invisible page (tools/renderer-preview/print-host.js)
 // is one the content isolation check keeps out of the app (ADR 0013), so ⌘P says it cannot. The
 // editing layer asks through `port`, which it is given before the output is made (the output reads
-// the editor's state); `attach(session, interaction)` makes it, and `output` is then the editing
-// layer's canvas output, its 透明 switch read and set by the interface.
+// the editor's state); `attach(session, interaction)` makes it. Through the port the editing layer
+// also reads and turns the output's 透明 switch, for the interface (#457).
 // `canvas` is the board's element, where the pictures are laid out to be drawn; `render` and
 // `clipboard` stand in for the browser's in tests.
 export function createCanvasOutputPort({
@@ -24,6 +24,9 @@ export function createCanvasOutputPort({
   const port = Object.freeze({
     run: options => { const reason = availability(options); return reason ? { status: 'unavailable', reason } : output.run(options) },
     availability,
+    // Whether pictures keep the board's colour behind them (null before the output is made).
+    background: () => output ? output.state.get().background : null,
+    setBackground: value => { if (!output) throw new Error('画布输出还没接上。'); output.setBackground(value) },
   })
   function attach(session, interaction) {
     if (output) throw new Error('画布输出已经接上。')
@@ -37,7 +40,6 @@ export function createCanvasOutputPort({
   }
   return {
     port, attach,
-    get output() { return output },
     dispose() { output?.dispose(); output = null },
   }
 }

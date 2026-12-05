@@ -43,10 +43,12 @@ async function open({ commands = [geo('a', 100), geo('b', 400)], clipboardFormat
   return { ...f, output, events, renders, copies, close: () => { output.dispose(); f.close() } }
 }
 
-test('接上之前编辑层问输出只得到「不可用」，接上之后才渲染；只能接一次', async () => {
+test('接上之前编辑层问输出只得到「不可用」、没有透明开关，接上之后才渲染；只能接一次', async () => {
   const output = createCanvasOutputPort({ canvas: page().canvas, render: () => assert.fail('不该渲染') })
   assert.equal(output.port.availability({ destination: 'download' }), 'output-unavailable')
   assert.deepEqual(output.port.run({ destination: 'download' }), { status: 'unavailable', reason: 'output-unavailable' })
+  assert.equal(output.port.background(), null, '透明开关接上之前不在')
+  assert.throws(() => output.port.setBackground(false), /还没接上/)
   const f = await open()
   try {
     assert.throws(() => f.output.attach(f.session, f.interaction), /已经接上/)
@@ -109,12 +111,12 @@ test('空画板四个导出都不能按；锁定的对象照样能导出', async
   } finally { f.close() }
 })
 
-test('「透明」是复制、导出共用的一个开关：关掉画板底色后都不带，界面能跟着它变', async () => {
+test('「透明」是复制、导出共用的一个开关：经编辑层关掉画板底色后都不带，界面能跟着它变', async () => {
   const f = await open(), seen = []
-  const stop = react('透明', () => { seen.push(f.output.output.state.get().background) })
+  const stop = react('透明', () => { seen.push(f.interaction.getOutputBackground()) })
   try {
     await f.interaction.runAction('export-all-as-png')
-    f.output.output.setBackground(false)
+    f.interaction.setOutputBackground(false)
     await f.interaction.runAction('copy-as-svg')
     await f.interaction.runAction('export-as-png')
     assert.deepEqual(f.renders.map(options => options.background), ['board', null, null])

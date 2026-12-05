@@ -38,18 +38,23 @@ export const readingParts = Object.freeze({
       if (lit) for (const state of reading.link[1]) if (['delete', 'duplicate'].includes(state[0])) state.splice(1, 2, 1, lit[2])
     },
   },
-  // The main menu (#457). Its rows take the feature list's names (#434), so its menus are compared
-  // without their widths (main-menu-scenario.mjs leaves them out). 偏好, 语言 and 键盘快捷方式 at the
-  // foot of the old one come with their own tickets (#458, #434, #459), so its foot is left out
-  // until then. 恢复 100% leaves the old one open with the keys on the page; the new one closes as
-  // after any other row and gives the keys back to its button (feature list, intentional
-  // differences), so that is what it is held to.
+  // The main menu (#457). 视图's rows are the navigation's words, and 复制副本, 组合, 解组 and
+  // 扁平化成图片 the feature list's where the old ones' were unclear or doubled (#434): the menus
+  // they are in are as wide as each one's words make them. 偏好, 语言 and 键盘快捷方式 at the foot of
+  // the old one come with their own tickets (#458, #434, #459), so its foot is left out until then.
+  // 恢复 100% leaves the old one open with the keys on the page; the new one closes as after any
+  // other row and gives the keys back to its button (feature list, intentional differences), so
+  // that is what it is held to.
   'main-menu': {
     name: '主菜单', read: readMainMenu, readings: 'main-menu-readings.json', ready: '[data-testid="main-menu.button"]', port: 43408,
     adjust: (reading, old) => {
-      const top = reading.none?.top
-      if (old && top) {
+      for (const menu of [reading.none?.['view-button'], reading.empty?.['view-button'], reading.one, reading.two, reading.group]) {
+        if (menu) menu.width = ownWords
+      }
+      for (const top of [reading.none?.top, reading.empty?.top]) {
+        if (!old || !top) continue
         top.rows = top.rows.filter(row => !['preferences-button', 'help menu language-button', 'keyboard-shortcuts-button'].includes(row[0]))
+        // The foot of the rows kept: the last one's top and height (main-menu-scenario.mjs, rows).
         const foot = Math.max(...top.rows.map(row => row[5] + row[6]))
         top.lines = top.lines.filter(line => line[0] < foot)
         top.height = foot

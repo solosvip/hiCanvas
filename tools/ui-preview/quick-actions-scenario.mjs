@@ -11,7 +11,7 @@ import { measure } from './scenario.mjs'
 // old interface, to take the readings kept in quick-actions-readings.json, and on the new editor, to
 // check it against them; parts are found by the old app's test ids, which the new one keeps. Places
 // are taken from the undo button's left edge: in the old row the main menu and three more buttons
-// come before it (#457, #446), which the new one does not have yet.
+// come before it; the new one has the main menu (#457) but not the other three yet (#446).
 
 const row = ['quick-actions.undo', 'quick-actions.redo', 'quick-actions.delete', 'quick-actions.duplicate', 'actions-menu.button']
 
@@ -189,8 +189,8 @@ export async function readQuickActions(driver, { theme = 'light' } = {}) {
   // Let go first, so that what the click chooses does not hang on what they left chosen (#460).
   await choose(away)
   await choose(first)
-  // A hint in the row, below its button: one with room either side while the row starts at the
-  // window's edge (until the main menu comes before it, #457).
+  // A hint in the row, below its button: one with room either side, the buttons before it in the
+  // row pushing it right (the main menu in both, three more in the old one, #446).
   await move(await at('quick-actions.duplicate'), 900)
   r.rowHint = { look: await read(driver, "t => t.seen('quick-actions.duplicate')"), hint: await read(driver, "t => t.hint('quick-actions.duplicate')") }
   await press('quick-actions.duplicate')

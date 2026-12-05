@@ -362,6 +362,14 @@ export function createCanvasInteraction({
     canRedo() { assertActive(); return session.state.get().history.redo },
     getActions() { assertActive(); return actions.describe() },
     canRunAction(id) { assertActive(); return actions.available(id) },
+    // The outputs' 透明 switch (#457): whether pictures keep the board's colour behind them, as the
+    // output port says (null with no port, or one without the switch), and turning it.
+    getOutputBackground() { assertActive(); return typeof output?.background === 'function' ? output.background() : null },
+    setOutputBackground(value) {
+      assertActive()
+      if (typeof output?.setBackground !== 'function') throw new Error('画布输出端口没有背景开关。')
+      output.setBackground(value)
+    },
     // 'ungroup' while ⌘G (runAction('group')) would take a single chosen group apart, else 'group'.
     groupingAction() { assertActive(); return actions.grouping() },
     // A visible locked shape can be an output target without becoming editable.

@@ -32,9 +32,11 @@ export function ContextMenu({ target, children, onOpenChange, ...props }) {
       content(ContextPrimitive, { ...props, children })))
 }
 
-export function MenuGroup({ children }) {
+// A group of rows between lines; a wide one at least ui-menu-group-wide across, as the old export
+// menus' (#457).
+export function MenuGroup({ children, wide = false }) {
   const K = useContext(Kind)
-  return h(K.Group, { className: 'ui-menu-group' }, children)
+  return h(K.Group, { className: wide ? 'ui-menu-group ui-menu-group-wide' : 'ui-menu-group' }, children)
 }
 
 export function MenuItem({ label, shortcut, onSelect, disabled, testId }) {

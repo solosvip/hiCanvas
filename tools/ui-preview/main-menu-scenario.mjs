@@ -2,19 +2,21 @@ import { measure } from './scenario.mjs'
 
 // The main menu (#457), met the way a person meets it: its button at rest, under the pointer and
 // with its hint; the menu and each of its submenus opened by the pointer with nothing chosen, and
-// 编辑 again with one, two and a group chosen and after locking one; each menu where it is painted
-// and placed from what opened it, its separators, and each row by its test id: greyed or not, a
-// menu of its own or not, ticked or not, its keys, where it lies and how high. Then the keyboard
-// (where the focus goes on opening, down a row, into a submenu and out, Esc), a row chosen (视图's
-// 放大 and 恢复 100%, 编辑's 全选: the menu closes, where the focus goes, what it did) and 透明 (does
-// the menu stay open, is it remembered). In both themes. The same steps run on the old interface,
-// to take the readings kept in main-menu-readings.json, and on the new editor, to check it against
-// them; parts are found by the old app's test ids, which the new one keeps. The rows' words are each
-// interface's own (#434), so the menus' widths, which the words make, are left out.
+// 编辑 again with one, two and a group chosen and after locking one; each menu where it is painted,
+// how wide and placed from what opened it, its separators, and each row by its test id: greyed or
+// not, a menu of its own or not, on or not, its keys, where it lies and how high, and what is in it.
+// Its rows pressed: 复制副本 and 删除 (one shape more, then one fewer), 组合 and 解组, 锁定 and 全部
+// 解锁, 视图's 放大 and 恢复 100%, 选中全部 and 删除 again, which empties the board, where the menus
+// are read once more; each closes the menu and gives the keys back to its button. The keyboard:
+// where the focus goes on opening, down a row, into a submenu and out, Esc. 透明: does the menu stay
+// open, is it remembered. In both themes. The same steps run on the old interface, to take the
+// readings kept in main-menu-readings.json, and on the new editor, to check it against them; parts
+// are found by the old app's test ids, which the new one keeps. Rows whose words are each
+// interface's own (#434) make their menus' widths their own (readings-parts.mjs).
 
 // Runs in the page, given the parts' helpers (scenario.mjs): what the steps read.
-const parts = helpers => {
-  const { box, style, find, look, tooltip, shape } = helpers
+const mainMenu = parts => {
+  const { box, style, find, look, tooltip, shape } = parts
   const round = v => Math.round(v * 10000) / 10000
   const menus = () => [...document.querySelectorAll('[role="menu"]')].filter(m => m.getBoundingClientRect().width)
   const keysOf = e => e.querySelector('kbd')?.textContent.replace(/\s/g, '') ?? ''
@@ -29,8 +31,9 @@ const parts = helpers => {
     const place = b && [before ? 'left' : 'right', round(before ? b[0] - r[0] : right - b[0] - b[2]), round(b[1] - r[1]), b[2], b[3]]
     return [start == null ? null : round(start - r[0]), place, shape(e), keys && round(right - box(keys)[0] - box(keys)[2])]
   }
-  // A menu's rows, by name, and how each shows, its place from the menu's top; greyed however it is
-  // marked (the old one's rows are buttons, disabled).
+  // A menu's rows, by name, and how each shows: greyed however it is marked (the old one's rows are
+  // buttons, disabled), opening a menu, on or off, its keys, its top from the menu's and its
+  // height (adjusted by these places in readings-parts.mjs), its colour, and what is in it.
   const rows = m => {
     const top = box(m)[1]
     return [...m.querySelectorAll('[role^="menuitem"]')].filter(e => e.closest('[role="menu"]') === m).map(e => {
@@ -65,8 +68,8 @@ const parts = helpers => {
     const b = box(m), t = box(find(trigger))
     const from = all.length > 1 ? [box(all.at(-2))[0] + box(all.at(-2))[2], t[1]] : [t[0], t[1] + t[3]]
     return {
-      at: [Math.round(b[0] - from[0]), Math.round(b[1] - from[1])], height: b[3], ...style(m, ['background-color', 'border-radius', 'box-shadow', 'padding']),
-      lines: lines(m), rows: rows(m),
+      at: [Math.round(b[0] - from[0]), Math.round(b[1] - from[1])], width: b[2], height: b[3],
+      ...style(m, ['background-color', 'border-radius', 'box-shadow', 'padding']), lines: lines(m), rows: rows(m),
     }
   }
   const active = () => {
@@ -77,16 +80,17 @@ const parts = helpers => {
   const open = () => menus().length
   const zoom = () => find('minimap.zoom-menu-button')?.textContent.trim()
   const lit = id => find(id) && !find(id).disabled
+  const shapes = () => document.querySelectorAll('[data-shape-type]').length
   // 透明: whether it is on, and its icon's drawing, which shows which.
   const checked = () => {
     const e = menus().at(-1)?.querySelector('[role="menuitemcheckbox"]')
     return e ? [e.getAttribute('aria-checked'), shape(e)] : null
   }
-  return { box, find, look, tooltip, menu, active, open, zoom, lit, checked }
+  return { box, find, look, tooltip, menu, active, open, zoom, lit, shapes, checked }
 }
 
 async function read(driver, expression) {
-  const answer = await driver.run(`(() => { try { const t = (${parts})((${measure})()); return { value: (${expression})(t) } }
+  const answer = await driver.run(`(() => { try { const t = (${mainMenu})((${measure})()); return { value: (${expression})(t) } }
     catch (error) { return { error: String(error.stack) } } })()`)
   if (answer.error) throw new Error(`页面里读 ${expression} 出错：${answer.error}`)
   return answer.value
@@ -134,6 +138,13 @@ export async function readMainMenu(driver, { theme = 'light' } = {}) {
     await closeMenu()
     return value
   }
+  // A row of 编辑 or 视图 chosen: whether the menu is still open and where the focus is.
+  const pick = async (sub, id) => {
+    await openMenu(); await move(await at(`main-menu-sub.${sub}`), 700); await move(await at(`main-menu.${id}`), 300); await click(`main-menu.${id}`)
+    await driver.wait(400)
+    return [await read(driver, 't => t.open()'), await read(driver, 't => t.active()')]
+  }
+  const shapes = () => read(driver, 't => t.shapes()')
   await driver.click(...away)
   if (theme === 'dark') { await driver.key('/', 'Slash', 4, { vk: 191 }); await driver.wait(600) }
   await move(away)
@@ -149,14 +160,22 @@ export async function readMainMenu(driver, { theme = 'light' } = {}) {
   for (const path of submenus) r.none[path.join(' > ')] = await through(path)
   await choose(first)
   r.one = await through(['edit-button'])
+  // 复制副本 chooses the copy, which 删除 then takes away.
+  r.duplicated = [...await pick('edit-button', 'duplicate'), await shapes()]
+  r.deleted = [...await pick('edit-button', 'delete'), await shapes()]
+  await choose(away); await choose(first)
   await choose(second, 8)
   r.two = await through(['edit-button'])
-  await letter('a', 4); await letter('g', 4)
+  await letter('a', 4)
+  r.grouped = await pick('edit-button', 'group')
   r.group = await through(['edit-button'])
-  await letter('g', 12)
-  await choose(away); await choose(first); await letter('l', 8)
+  r.ungrouped = [...await pick('edit-button', 'ungroup'), (await through(['edit-button'])).rows.map(row => row[0])]
+  await choose(away); await choose(first)
+  r.lockedBy = await pick('edit-button', 'toggle-lock')
   r.locked = await through(['edit-button'])
-  await openMenu(); await click('main-menu-sub.edit-button'); await move(await at('main-menu.unlock-all'), 300); await click('main-menu.unlock-all')
+  r.unlockedBy = await pick('edit-button', 'unlock-all')
+  await choose(away); await choose(first)
+  r.unlocked = await read(driver, "t => t.lit('quick-actions.delete')")
   await choose(away)
 
   // The keyboard: where the focus is once it opens, a row down, into 编辑 and back out, then Esc.
@@ -167,16 +186,14 @@ export async function readMainMenu(driver, { theme = 'light' } = {}) {
   }
   await choose(away)
 
-  // A row chosen: the menu closes, the focus goes back, and it is done.
-  const pick = async (sub, id) => {
-    await openMenu(); await move(await at(`main-menu-sub.${sub}`), 700); await move(await at(`main-menu.${id}`), 300); await click(`main-menu.${id}`)
-    await driver.wait(400)
-    return [await read(driver, 't => t.open()'), await read(driver, 't => t.active()'), await read(driver, 't => t.zoom()')]
-  }
-  r.zoomIn = await pick('view-button', 'zoom-in')
-  r.zoomReset = await pick('view-button', 'zoom-to-100')
-  r.selectAll = [...await pick('edit-button', 'select-all'), await read(driver, "t => t.lit('quick-actions.delete')")]
-  await choose(away)
+  const zoom = () => read(driver, 't => t.zoom()')
+  r.zoomIn = [...await pick('view-button', 'zoom-in'), await zoom()]
+  r.zoomReset = [...await pick('view-button', 'zoom-to-100'), await zoom()]
+  r.selectAll = [...await pick('edit-button', 'select-all'), await zoom(), await read(driver, "t => t.lit('quick-actions.delete')")]
+  // Everything taken away: the menus of an empty board.
+  r.cleared = [...await pick('edit-button', 'delete'), await shapes()]
+  r.empty = {}
+  for (const path of [[], ['edit-button'], ['view-button'], ['export-all-as-button']]) r.empty[path.join(' > ') || 'top'] = await through(path)
 
   // 透明 in 全部导出为: whether choosing it leaves the menu open, and whether it is remembered.
   await openMenu(); await move(await at('main-menu-sub.export-all-as-button'), 700)

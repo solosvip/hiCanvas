@@ -2,7 +2,15 @@
 // once #434 settles which languages, put into others together; parts take theirs from here.
 // Tools are named by the feature list's words where the old app's were unclear or doubled
 // (便签, 荧光笔, 画框, 胶囊形, 斜四边形…), elsewhere by the plain word it also uses.
+// The actions' names, by action, the same wherever they show (the quick buttons, the 操作 panel,
+// the main menu), by the feature list's names where the old app's were unclear or doubled (its
+// 复制 ⌘D, 展开 ⇧F).
+const actions = Object.freeze({
+  undo: '撤销', redo: '重做', cut: '剪切', copy: '复制', paste: '粘贴', duplicate: '复制副本', delete: '删除', link: '编辑链接', group: '组合',
+  ungroup: '解组', 'toggle-lock': '锁定/解锁', 'unlock-all': '全部解锁', flatten: '扁平化成图片',
+})
 export const uiText = Object.freeze({
+  actions,
   toolbar: Object.freeze({ name: '工具', more: '更多', moreTools: '更多工具', handle: '拖动工具栏', lock: '切换工具锁定' }),
   // The navigation at the bottom left and the button back to the content (#442); the moves of
   // the view by the feature list's names for them.
@@ -12,22 +20,20 @@ export const uiText = Object.freeze({
   }),
   // The quick buttons at the top left and the 操作 panel (#439), by the feature list's names.
   quickActions: Object.freeze({
-    name: '快捷操作', undo: '撤销', redo: '重做', delete: '删除', duplicate: '复制副本', actions: '操作',
+    name: '快捷操作', undo: actions.undo, redo: actions.redo, delete: actions.delete, duplicate: actions.duplicate, actions: '操作',
     panel: Object.freeze({
       'align-left': '左对齐', 'align-center-horizontal': '水平居中', 'align-right': '右对齐', 'stretch-x': '水平拉伸',
       'align-top': '顶对齐', 'align-center-vertical': '垂直居中', 'align-bottom': '底对齐', 'stretch-y': '垂直拉伸',
       'distribute-x': '水平分布', 'distribute-y': '垂直分布', 'stack-x': '水平堆排', 'stack-y': '垂直堆排',
       'reorder-back': '置于最后', 'reorder-backward': '后移一层', 'reorder-forward': '前移一层', 'reorder-front': '置于最前',
-      'rotate-counterclockwise': '逆时针旋转', 'rotate-clockwise': '顺时针旋转', link: '编辑链接', group: '组合', ungroup: '解组',
+      'rotate-counterclockwise': '逆时针旋转', 'rotate-clockwise': '顺时针旋转', link: actions.link, group: actions.group, ungroup: actions.ungroup,
     }),
   }),
-  // The main menu (#457), its rows by the feature list's names (B06 全选, B22 锁定/解锁, B23 全部解锁,
-  // F30 扁平化成图片, G01 插入嵌入, F07 插入媒体); its 视图 rows are the navigation's.
+  // The main menu (#457): the words of its own, the plain ones the old app uses (#434); its actions'
+  // rows are named above, its 视图 rows are the navigation's.
   mainMenu: Object.freeze({
-    name: '菜单', edit: '编辑', view: '视图', exportAll: '全部导出为', embed: '插入嵌入', media: '插入媒体',
-    undo: '撤销', redo: '重做', cut: '剪切', copy: '复制', paste: '粘贴', duplicate: '复制副本', delete: '删除',
-    copyAs: '复制为', exportAs: '导出为', link: '编辑链接', group: '组合', ungroup: '解组', flatten: '扁平化成图片',
-    'toggle-lock': '锁定/解锁', 'unlock-all': '全部解锁', selectAll: '全选', transparent: '透明',
+    name: '菜单', edit: '编辑', view: '视图', exportAll: '全部导出为', embed: '创建嵌入', media: '上传媒体文件',
+    copyAs: '复制为', exportAs: '导出为', selectAll: '选中全部', transparent: '透明',
   }),
   tools: Object.freeze({
     annotation: '标注', select: '选择', hand: '手形', 'ai-image': 'AI 图片', 'ai-draft': 'AI 网页', 'ai-film': 'AI 影片', 'ai-slides': 'AI 幻灯片',
