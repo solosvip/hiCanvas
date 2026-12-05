@@ -21,6 +21,14 @@ export const uiText = Object.freeze({
       'rotate-counterclockwise': '逆时针旋转', 'rotate-clockwise': '顺时针旋转', link: '编辑链接', group: '组合', ungroup: '解组',
     }),
   }),
+  // The main menu (#457), its rows by the feature list's names (B06 全选, B22 锁定/解锁, B23 全部解锁,
+  // F30 扁平化成图片, G01 插入嵌入, F07 插入媒体); its 视图 rows are the navigation's.
+  mainMenu: Object.freeze({
+    name: '菜单', edit: '编辑', view: '视图', exportAll: '全部导出为', embed: '插入嵌入', media: '插入媒体',
+    undo: '撤销', redo: '重做', cut: '剪切', copy: '复制', paste: '粘贴', duplicate: '复制副本', delete: '删除',
+    copyAs: '复制为', exportAs: '导出为', link: '编辑链接', group: '组合', ungroup: '解组', flatten: '扁平化成图片',
+    'toggle-lock': '锁定/解锁', 'unlock-all': '全部解锁', selectAll: '全选', transparent: '透明',
+  }),
   tools: Object.freeze({
     annotation: '标注', select: '选择', hand: '手形', 'ai-image': 'AI 图片', 'ai-draft': 'AI 网页', 'ai-film': 'AI 影片', 'ai-slides': 'AI 幻灯片',
     asset: '媒体', draw: '画笔', eraser: '橡皮', text: '文本', arrow: '箭头', note: '便签', line: '直线', highlight: '荧光笔', laser: '激光笔', frame: '画框',

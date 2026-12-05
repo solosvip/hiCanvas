@@ -35,9 +35,13 @@ const root = fileURLToPath(new URL('../', import.meta.url))
 // checks run, so more shares only add their start-up: with the queue 6 kept every lane busy.
 const smokeShares = 6
 const smokeIds = Array.from({ length: smokeShares }, (_, i) => `renderer-smoke-${i + 1}`)
-// ui-kit, toolbar, navigation and quick-actions compare the interface with readings of the old one
-// taken on this Mac, text widths included, so they run where its fonts are (#437, #438, #442, #439).
-const places = { mac: ['outlines-1', 'outlines-2', 'outlines-3'], local: ['text', 'details', 'ui-kit', 'toolbar', 'navigation', 'quick-actions', ...smokeIds] }
+// ui-kit, toolbar, navigation, quick-actions and main-menu compare the interface with readings of the
+// old one taken on this Mac, text widths included, so they run where its fonts are (#437, #438, #442,
+// #439, #457).
+const places = {
+  mac: ['outlines-1', 'outlines-2', 'outlines-3'],
+  local: ['text', 'details', 'ui-kit', 'toolbar', 'navigation', 'quick-actions', 'main-menu', ...smokeIds],
+}
 const placeOf = id => Object.keys(places).find(where => places[where].includes(id)) ?? 'linux'
 export const nativeChecks = [
   ['selection-semantics-1', 'selection-semantics', [], '1/2'], ['selection-semantics-2', 'selection-semantics', [], '2/2'], ['outlines-1', 'outlines', [], '1/3'], ['outlines-2', 'outlines', [], '2/3'], ['outlines-3', 'outlines', [], '3/3'], ['details'], ['theme'], ['image', 'image', ['--port']],
@@ -50,7 +54,7 @@ export const nativeChecks = [
   ['laser'], ['snapping'], ['draw'], ['video', 'video', ['--port']], ['copy-image'], ['print'], ['annotation'], ['recorder'],
   ['slides'], ['actions'], ['host'], ['focus-1', 'focus', [], '1/2'], ['focus-2', 'focus', [], '2/2'],
   ['clipboard'], ['control-clipboard'], ['record-conflicts'], ['resource-conflicts'], ['ui-kit'], ['toolbar'],
-  ['navigation', 'readings', ['navigation']], ['quick-actions', 'readings', ['quick-actions']],
+  ['navigation', 'readings', ['navigation']], ['quick-actions', 'readings', ['quick-actions']], ['main-menu', 'readings', ['main-menu']],
   ...smokeIds.map((id, i) => [id, 'renderer-smoke', [], `${i + 1}/${smokeShares}`]),
 ].map(([id, file = id, args = [], part]) => ({ id, file, args, part, where: placeOf(id) }))
 

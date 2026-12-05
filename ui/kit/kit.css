@@ -273,12 +273,6 @@
   padding-left: var(--spacing-ui-menu-check-pad);
 }
 
-.ui-menu-tick {
-  flex: none;
-  width: var(--spacing-ui-icon-small);
-  height: var(--spacing-ui-icon-small);
-}
-
 /* One column a key, the key in its middle: the first as wide as it is, those after it at least a
    character wide. */
 .ui-kbd {

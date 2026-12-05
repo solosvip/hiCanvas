@@ -1,5 +1,6 @@
 import { readNavigation } from './navigation-scenario.mjs'
 import { readQuickActions } from './quick-actions-scenario.mjs'
+import { readMainMenu } from './main-menu-scenario.mjs'
 
 // The parts of the new editor's interface held to readings of the old one's, by name: the steps
 // that read it (the same on both), the file the old one's readings are kept in, what shows once
@@ -33,6 +34,25 @@ export const readingParts = Object.freeze({
       if (reading.outside) reading.outside[1] = '（焦点去向按各自的，不比）'
       const [lit] = old && reading.link?.[1] || []
       if (lit) for (const state of reading.link[1]) if (['delete', 'duplicate'].includes(state[0])) state.splice(1, 2, 1, lit[2])
+    },
+  },
+  // The main menu (#457). Its rows take the feature list's names (#434), so its menus are compared
+  // without their widths (main-menu-scenario.mjs leaves them out). 偏好, 语言 and 键盘快捷方式 at the
+  // foot of the old one come with their own tickets (#458, #434, #459), so its foot is left out
+  // until then. 恢复 100% leaves the old one open with the keys on the page; the new one closes as
+  // after any other row and gives the keys back to its button (feature list, intentional
+  // differences), so that is what it is held to.
+  'main-menu': {
+    name: '主菜单', read: readMainMenu, readings: 'main-menu-readings.json', ready: '[data-testid="main-menu.button"]', port: 43408,
+    adjust: (reading, old) => {
+      const top = reading.none?.top
+      if (old && top) {
+        top.rows = top.rows.filter(row => !['preferences-button', 'help menu language-button', 'keyboard-shortcuts-button'].includes(row[0]))
+        const foot = Math.max(...top.rows.map(row => row[5] + row[6]))
+        top.lines = top.lines.filter(line => line[0] < foot)
+        top.height = foot
+      }
+      if (old && reading.zoomReset) reading.zoomReset = [0, 'button', reading.zoomReset[2]]
     },
   },
 })

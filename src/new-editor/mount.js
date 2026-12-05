@@ -111,7 +111,7 @@ export async function mountNewEditor(host, {
     // The default interface over the board (ADR 0021): its toolbar drags tools on through the input (#438),
     // its navigation moves the view on the input's clock and has the minimap drawn into its place (#442).
     const ui = mountCanvasUi(host, {
-      interaction, onError: report,
+      interaction, onError: report, output: output.output,
       beginToolDrag: (event, options) => input.beginToolDrag(event, options),
       navigate: action => input.navigate(action, null, view.performance.now()),
       attachMinimap: place => attachMinimap(place, interaction, { store: session.store, pageId, host: canvas, dispatch: input.dispatch }),

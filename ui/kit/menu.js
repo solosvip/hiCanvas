@@ -1,6 +1,6 @@
 import { createContext, createElement as h, useContext } from 'react'
 import { ContextMenu as ContextPrimitive, DropdownMenu } from 'radix-ui'
-import { Check, ChevronRight } from 'lucide-react'
+import { ChevronRight, ToggleLeft, ToggleRight } from 'lucide-react'
 import { Icon } from './icon.js'
 import { Kbd } from './kbd.js'
 import { usePortalContainer } from './portal.js'
@@ -43,11 +43,12 @@ export function MenuItem({ label, shortcut, onSelect, disabled, testId }) {
     h('span', { className: 'ui-menu-label' }, label), h(Kbd, { shortcut }))
 }
 
-// An item that is on or off, its tick in a column of its own on the left.
+// An item that is on or off, a switch on the left that shows which (its knob to the right when
+// on), as the old menus draw it (#457).
 export function MenuCheckItem({ label, shortcut, checked, onCheckedChange, onSelect, disabled, testId }) {
   const K = useContext(Kind)
   return h(K.CheckboxItem, { className: 'ui-menu-item ui-menu-check', checked, onCheckedChange, onSelect, disabled, 'data-testid': testId },
-    h('span', { className: 'ui-menu-tick' }, h(K.ItemIndicator, null, h(Icon, { icon: Check, small: true }))),
+    h(Icon, { icon: checked ? ToggleRight : ToggleLeft, small: true }),
     h('span', { className: 'ui-menu-label' }, label), h(Kbd, { shortcut }))
 }
 

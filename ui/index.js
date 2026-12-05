@@ -7,11 +7,11 @@ import { CanvasUi } from './canvas-ui.js'
 // and returns how to take it down again.
 export { CanvasUi }
 
-export function mountCanvasUi(host, { interaction, beginToolDrag, navigate, attachMinimap, onError }) {
+export function mountCanvasUi(host, { interaction, beginToolDrag, navigate, attachMinimap, output, onError }) {
   const element = host.ownerDocument.createElement('div')
   element.className = 'ui-canvas-host'
   host.append(element)
   const root = createRoot(element)
-  root.render(h(StrictMode, null, h(CanvasUi, { interaction, beginToolDrag, navigate, attachMinimap, onError })))
+  root.render(h(StrictMode, null, h(CanvasUi, { interaction, beginToolDrag, navigate, attachMinimap, output, onError })))
   return { unmount: () => { root.unmount(); element.remove() } }
 }
