@@ -86,12 +86,16 @@ function Heads({ styles, panel, set }) {
 // the fill, the dash and the size; the font and the alignment; the shape, or the arrow's path and
 // ends, or the line's kind: a section each, a line between them, with those rows that apply; with
 // one AI frame chosen, its size and proportion below them, the panel wider. Each choice changes the
-// chosen, or else the styles the next shape is made with; `theme` paints the colours.
+// chosen, or else the styles the next shape is made with; `theme` paints the colours. In 增强辅助功能
+// 模式 (H25) each row of the first three sections has its name above it and the choices in use a
+// ring, as in the old one; the last section's buttons already say theirs.
 export function StylePanel({ interaction, theme, onError }) {
   const shown = useValue('style panel', () => JSON.stringify(panelStyles(interaction.getStyles(), interaction.state.get().toolId)), [interaction])
+  const enhanced = useValue('enhanced accessibility', () => interaction.getPreferences().enhancedAccessibility, [interaction])
   const styles = useMemo(() => JSON.parse(shown), [shown])
   const panel = useRef(null)
   if (!Object.keys(styles).length) return null
+  const titled = (key, row) => !row ? [] : enhanced ? [h('h3', { key: `${key}.heading`, className: 'ui-style-heading' }, text[key]), row] : [row]
   const change = patch => press(() => interaction.setStyles(patch), onError)
   const set = key => value => change({ [key]: value })
   const choices = (key, more = {}) => styles[key] && h(Choices, {
@@ -100,25 +104,26 @@ export function StylePanel({ interaction, theme, onError }) {
   const align = alignRow(styles)
   const sections = [
     [
-      choices('color', { className: 'ui-style-swatches', face: () => h(Icon, { icon: ColorSwatch }),
-        paint: color => ({ color: colorPaint({ color }, theme).stroke }) }),
-      styles.opacity && h(OpacitySlider, { key: 'opacity', choices: styles.opacity.choices, value: styles.opacity.value, onChoose: set('opacity') }),
+      ...titled('color', choices('color', { className: 'ui-style-swatches', face: () => h(Icon, { icon: ColorSwatch }),
+        paint: color => ({ color: colorPaint({ color }, theme).stroke }) })),
+      ...titled('opacity', styles.opacity
+        && h(OpacitySlider, { key: 'opacity', choices: styles.opacity.choices, value: styles.opacity.value, onChoose: set('opacity') })),
     ],
     [
-      choices('fill', { choices: rowFills, extra: h(StylePicker, {
+      ...titled('fill', choices('fill', { choices: rowFills, extra: h(StylePicker, {
         panel, id: 'style.fill-extra', label: text.moreFills, choices: moreFills,
         shown: moreFills.includes(styles.fill?.value) ? styles.fill.value : moreFills[0],
         icon: fill => icons.fill[fill], name: fill => name('fill', fill), onChoose: set('fill'),
-      }) }),
-      choices('dash'),
-      choices('size'),
+      }) })),
+      ...titled('dash', choices('dash')),
+      ...titled('size', choices('size')),
     ],
     [
-      choices('font', { face: fontFace }),
-      align && h(Choices, {
+      ...titled('font', choices('font', { face: fontFace })),
+      ...titled('align', align && h(Choices, {
         key: 'align', styleKey: 'align', choices: align.choices, value: align.value, onChoose: value => change(align.patch(value)),
         extra: h(VerticalAlign, { styles, panel, set }),
-      }),
+      })),
     ],
     [
       styles.geo && h(Wide, { key: 'geo', styleKey: 'geo', style: styles.geo, panel, set, grid: true }),
@@ -127,6 +132,8 @@ export function StylePanel({ interaction, theme, onError }) {
       styles.spline && h(Wide, { key: 'spline', styleKey: 'spline', style: styles.spline, panel, set }),
     ],
   ].map(parts => parts.filter(Boolean)).filter(parts => parts.length)
-  return h('div', { className: 'ui-style-panel', ref: panel, 'data-testid': 'style.panel', role: 'region', 'aria-label': text.name },
+  return h('div', {
+    className: 'ui-style-panel', ref: panel, 'data-testid': 'style.panel', role: 'region', 'aria-label': text.name, 'data-enhanced': enhanced || undefined,
+  },
     sections.map((parts, i) => h('div', { key: i, className: 'ui-style-section' }, parts)), h(AiFrameSize, { interaction, onError }))
 }
