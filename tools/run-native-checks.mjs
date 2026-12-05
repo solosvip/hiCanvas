@@ -165,6 +165,9 @@ export function settle(result, output) {
 // runs a third time unrecorded, as a pull request runs it, and that decides: no record is
 // kept, so pull requests always run it. Not on the Mac, whose merges want a record.
 export async function attempt(check, env, recording, { fallback = false, start = run, read = id => readFileSync(join(logs, `${id}.log`), 'utf8'), aside = (id, name) => renameSync(join(logs, `${id}.log`), join(logs, `${id}-${name}.log`)), clear = folder => rmSync(folder, { recursive: true, force: true }) } = {}) {
+  // Emptied first too: a run stopped halfway leaves its processes' marks there with no record
+  // beside them, which would read as this run's process not writing its own (#486).
+  if (recording) clear(recording)
   const first = await start(check, env, recording), output = read(check.id), result = settle(first, output)
   if (!recording || result.code === 0) return { result, output }
   aside(check.id, 'recorded'); clear(recording)
