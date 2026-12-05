@@ -6,6 +6,8 @@
 //     (<name>-<number>…) go once that issue or pull request is closed;
 //  3. whatever main names, is newer than 7 days, belongs to an open ticket or has no ticket
 //     number in its name stays.
+// Added with #474: 4. the evidence a failed local native check left (native-failures/<run>,
+//     tools/native-failures.mjs) goes once it is older than 14 days.
 // The local native checks run it beside them at most once a day and print what went
 // (--daily, tools/run-native-checks.mjs); run without options it clears now, with --dry it
 // only lists.
@@ -14,6 +16,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, w
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { failuresFolder } from './native-failures.mjs'
 
 const day = 24 * 60 * 60 * 1000, limit = 2 * 1024 * 1024 // kB
 const git = (cwd, args, options = {}) => execFileSync('git', ['-c', 'core.quotePath=false', ...args], { cwd, encoding: 'utf8', maxBuffer: 64 << 20, ...options })
@@ -50,15 +53,19 @@ export function pruneList(scratch, { named, closed, now = Date.now() }) {
   const entries = folder => existsSync(folder) ? readdirSync(folder) : [], candidates = []
   for (const name of entries(scratch)) {
     if (name.endsWith('-observation')) for (const run of entries(join(scratch, name, 'runs'))) candidates.push({ path: `${name}/runs/${run}`, name: run, run: true })
+    else if (name === failuresFolder) {
+      for (const run of entries(join(scratch, name))) candidates.push({ path: `${name}/${run}`, name: run, failure: true })
+    }
     else if (name === '证据') for (const item of entries(join(scratch, name))) candidates.push({ path: `证据/${item}`, name: item })
     else candidates.push({ path: name, name })
   }
   const mentioned = named(candidates.map(item => item.name)), list = []
-  for (const { path, name, run } of candidates) {
+  for (const { path, name, run, failure } of candidates) {
     if (mentioned.has(name)) continue
-    const ticket = ticketOf(name)
-    if (run && now - statSync(join(scratch, path)).mtimeMs > 7 * day) list.push({ path, why: '超过 7 天、没被引用的观察记录' })
-    else if (!run && ticket && closed?.has(ticket)) list.push({ path, why: `#${ticket} 已关` })
+    const ticket = ticketOf(name), age = () => now - statSync(join(scratch, path)).mtimeMs
+    if (run && age() > 7 * day) list.push({ path, why: '超过 7 天、没被引用的观察记录' })
+    else if (failure && age() > 14 * day) list.push({ path, why: '超过 14 天的真机检查失败证据' })
+    else if (!run && !failure && ticket && closed?.has(ticket)) list.push({ path, why: `#${ticket} 已关` })
   }
   return list
 }
