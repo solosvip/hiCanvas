@@ -1,0 +1,148 @@
+/* The AI frame's part (#441, C05), as the old one's: the panel ui-style-panel-wide wide while it
+   shows (no wider than the window, which the layout fills, less ui-style-panel-wide-margin); below
+   a line, ui-ai-pad in, two parts ui-ai-gap apart, each a heading and a row ui-ai-row-gap below. */
+.ui-style-panel:has(.ui-ai) {
+  width: var(--spacing-ui-style-panel-wide);
+  max-width: calc(100% - var(--spacing-ui-style-panel-wide-margin));
+}
+
+.ui-ai {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-ui-ai-gap);
+  padding: var(--spacing-ui-ai-pad);
+  border-top: var(--spacing-ui-rim) solid var(--color-ui-line);
+}
+
+.ui-ai-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-ui-ai-row-gap);
+}
+
+.ui-ai-heading {
+  display: inline-flex;
+  align-items: center;
+  color: var(--color-ui-ai-ink);
+  font-family: var(--font-ui-ai-heading);
+  font-size: var(--text-ui-ai-heading);
+  font-weight: var(--font-weight-ui-ai-heading);
+  line-height: var(--leading-ui-ai-heading);
+}
+
+/* The width, the lock and the height: the two fields share what the lock leaves. */
+.ui-ai-sizes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--spacing-ui-ai-lock-w) minmax(0, 1fr);
+  gap: var(--spacing-ui-ai-row-gap);
+  align-items: center;
+}
+
+/* A size: its letter and the number on ui-ai-field, ringed in ui-ai-accent while typed into. */
+.ui-ai-field {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--spacing-ui-ai-field-gap);
+  height: var(--spacing-ui-ai-field);
+  padding: var(--spacing-none) var(--spacing-ui-ai-field-pad);
+  background: var(--color-ui-ai-field);
+  border: var(--spacing-ui-rim) solid transparent;
+  border-radius: var(--radius-ui-ai);
+  color: var(--color-ui-ai-ink);
+}
+
+.ui-ai-field:focus-within {
+  background: var(--color-ui-ai-field-typing);
+  border-color: var(--color-ui-ai-accent);
+  box-shadow: var(--spacing-none) var(--spacing-none) var(--spacing-none) var(--spacing-ui-focus-ring) var(--color-ui-ai-halo);
+}
+
+.ui-ai-letter {
+  font-family: var(--font-ui-ai-letter);
+  font-size: var(--text-ui-ai-letter);
+  font-weight: var(--font-weight-ui-ai-letter);
+  line-height: var(--leading-ui-ai-letter);
+}
+
+.ui-ai-field input {
+  min-width: var(--spacing-none);
+  padding: var(--spacing-none);
+  color: inherit;
+  font-family: inherit;
+  font-size: var(--text-ui-ai-input);
+  font-weight: var(--font-weight-ui-ai-input);
+  line-height: var(--leading-ui-ai-input);
+  font-variant-numeric: tabular-nums;
+  background: transparent;
+  border: var(--spacing-none);
+  outline: var(--spacing-none);
+}
+
+.ui-ai-lock {
+  display: grid;
+  place-items: center;
+  width: var(--spacing-ui-ai-lock-w);
+  height: var(--spacing-ui-ai-lock-h);
+  padding: var(--spacing-none);
+  color: var(--color-ui-ai-ink);
+  background: transparent;
+  border: var(--spacing-ui-rim) solid transparent;
+  border-radius: var(--radius-ui-ai);
+  cursor: pointer;
+}
+
+.ui-ai-lock:hover:not(:disabled) {
+  color: var(--color-ui-ai-lock-hover-ink);
+  background: var(--color-ui-ai-lock-hover);
+}
+
+/* The seven proportions, three to a line: each a mark drawn in its proportion over its name, the
+   one the frame has in ui-ai-accent. */
+.ui-ai-presets {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--spacing-ui-ai-row-gap);
+}
+
+.ui-ai-preset {
+  display: grid;
+  grid-template-rows: var(--spacing-ui-ai-mark) auto;
+  place-items: center;
+  gap: var(--spacing-ui-ai-preset-gap);
+  min-height: var(--spacing-ui-ai-preset);
+  padding: var(--spacing-ui-ai-preset-pad-top) var(--spacing-ui-ai-preset-pad) var(--spacing-ui-ai-preset-pad);
+  color: var(--color-ui-ai-ink);
+  font-family: inherit;
+  font-size: var(--text-ui-ai-preset);
+  font-weight: var(--font-weight-ui-ai-preset);
+  line-height: var(--leading-ui-ai-preset);
+  background: var(--color-ui-surface);
+  border: var(--spacing-ui-rim) solid var(--color-ui-ai-preset-line);
+  border-radius: var(--radius-ui-ai);
+  cursor: pointer;
+}
+
+.ui-ai-preset:hover:not(:disabled) {
+  background: var(--color-ui-ai-field);
+}
+
+.ui-ai-preset[aria-pressed="true"]:not(:disabled) {
+  color: var(--color-ui-ai-accent);
+  border-color: var(--color-ui-ai-accent);
+  box-shadow: inset var(--spacing-none) var(--spacing-none) var(--spacing-none) var(--spacing-ui-rim) var(--color-ui-ai-accent);
+}
+
+.ui-ai-mark {
+  display: block;
+  border: var(--spacing-ui-ai-mark-line) solid currentColor;
+  border-radius: var(--radius-ui-ai-mark);
+}
+
+/* Another tool in hand: its sizes, letters and all in ui-muted, none marked, as the panel's other
+   greyed buttons. */
+.ui-ai-field:has(:disabled),
+.ui-ai :disabled {
+  color: var(--color-ui-muted);
+  cursor: default;
+}

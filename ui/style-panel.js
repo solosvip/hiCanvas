@@ -4,6 +4,7 @@ import { useValue } from '@tldraw/state-react'
 import { ColorSwatch } from '../renderer/icons.js'
 import { canvasFontStyle, colorPaint } from '../renderer/geometry.js'
 import { Icon, IconButton } from './kit/index.js'
+import { AiFrameSize } from './ai-frame-size.js'
 import { OpacitySlider } from './opacity-slider.js'
 import { alignRow, panelStyles } from './style-panel-model.js'
 import { styleIcons as icons } from './style-icons.js'
@@ -83,9 +84,9 @@ function Heads({ styles, panel, set }) {
 // The style panel at the top right (#441), as the old one: shown while something chosen has styles
 // or the tool in hand makes a shape with them. The colours in a grid of four and the opacity slider;
 // the fill, the dash and the size; the font and the alignment; the shape, or the arrow's path and
-// ends, or the line's kind: a section each, a line between them, with those rows that apply. Each
-// choice changes the chosen, or else the styles the next shape is made with; `theme` paints the
-// colours.
+// ends, or the line's kind: a section each, a line between them, with those rows that apply; with
+// one AI frame chosen, its size and proportion below them, the panel wider. Each choice changes the
+// chosen, or else the styles the next shape is made with; `theme` paints the colours.
 export function StylePanel({ interaction, theme, onError }) {
   const shown = useValue('style panel', () => JSON.stringify(panelStyles(interaction.getStyles(), interaction.state.get().toolId)), [interaction])
   const styles = useMemo(() => JSON.parse(shown), [shown])
@@ -127,5 +128,5 @@ export function StylePanel({ interaction, theme, onError }) {
     ],
   ].map(parts => parts.filter(Boolean)).filter(parts => parts.length)
   return h('div', { className: 'ui-style-panel', ref: panel, 'data-testid': 'style.panel', role: 'region', 'aria-label': text.name },
-    sections.map((parts, i) => h('div', { key: i, className: 'ui-style-section' }, parts)))
+    sections.map((parts, i) => h('div', { key: i, className: 'ui-style-section' }, parts)), h(AiFrameSize, { interaction, onError }))
 }

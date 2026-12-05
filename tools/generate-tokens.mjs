@@ -70,7 +70,7 @@ const uiTokens = {
   contextSubmenuOverlap: 'spacing-ui-context-submenu-overlap',
   windowGap: 'spacing-ui-window-gap', tooltipOffset: 'spacing-ui-tooltip-offset', tooltipEdge: 'spacing-ui-tooltip-edge',
   tooltipArrowWidth: 'spacing-ui-tooltip-arrow-w', tooltipArrowHeight: 'spacing-ui-tooltip-arrow-h',
-  panelOffset: 'spacing-ui-panel-offset', toolbarEdge: 'spacing-ui-toolbar-edge',
+  panelOffset: 'spacing-ui-panel-offset', toolbarEdge: 'spacing-ui-toolbar-edge', aiMark: 'spacing-ui-ai-mark', aiMarkMin: 'spacing-ui-ai-mark-min',
   zoomMenuOffset: 'spacing-ui-zoom-menu-offset', minimapBreakpoint: 'spacing-minimap-breakpoint',
   navigationBreakpoint: 'spacing-navigation-breakpoint', shortcutsBreakpoint: 'spacing-shortcuts-breakpoint',
 }

@@ -15,7 +15,7 @@ const part = readingParts[manifest.part]
 app.setPath('userData', manifest.profile)
 app.setPath('sessionData', manifest.profile)
 
-const adjusted = (reading, old) => { const copy = structuredClone(reading); part.adjust?.(copy, old); return copy }
+const adjusted = (reading, old, theme) => { const copy = structuredClone(reading); part.adjust?.(copy, old, theme); return copy }
 function differences(actual, expected, path = '') {
   if (isDeepStrictEqual(actual, expected)) return []
   if (actual && expected && typeof actual === 'object' && typeof expected === 'object') {
@@ -36,7 +36,7 @@ app.whenReady().then(async () => {
         ready: `!!document.querySelector(${JSON.stringify(part.ready)})`, partition: `${manifest.part}-${process.pid}-${theme}` })
       const actual = await part.read(driver, { theme })
       result.refused.push(...driver.refused); driver.close()
-      result.themes[theme] = { differences: differences(adjusted(actual, false), adjusted(readings[theme], true)), actual }
+      result.themes[theme] = { differences: differences(adjusted(actual, false, theme), adjusted(readings[theme], true, theme)), actual }
     }
     result.ok = !result.refused.length && Object.values(result.themes).every(theme => !theme.differences.length)
   } catch (error) { result.error = String(error?.stack || error) }
