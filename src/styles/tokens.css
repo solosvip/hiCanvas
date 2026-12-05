@@ -328,6 +328,9 @@
   --spacing-ui-menu-offset: 6px;
   --spacing-ui-submenu-overlap: 6px;
   --spacing-ui-submenu-shift: 1px;
+  --spacing-ui-context-menu-offset: 2px;
+  --spacing-ui-context-menu-shift: 4px;
+  --spacing-ui-context-submenu-overlap: 4px;
   --spacing-ui-window-gap: 4px;
   --spacing-ui-kbd-gap: 12px;
   --spacing-ui-kbd-pad: 2px;

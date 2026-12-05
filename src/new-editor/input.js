@@ -94,6 +94,14 @@ export function attachCanvasInput(host, interaction, { onError = () => {}, mac }
       if (host.hasPointerCapture?.(event.pointerId)) host.releasePointerCapture(event.pointerId)
     }
   }
+  // The window asks for the board's menu (a right press, Control and a press on a Mac, a long
+  // touch), after the press itself (#440): the board's menu, never the browser's. On the words being
+  // edited, a video or an embed the board asks nothing, as the old one opens nothing there.
+  const menu = event => {
+    if (event.target?.closest?.('[data-canvas-input-owner]')) return
+    event.preventDefault()
+    send({ type: 'context_menu', time: event.timeStamp, point: point(event), ...modifiers(event) })
+  }
   const lost = event => {
     asRight.delete(event.pointerId)
     if (!captured.delete(event.pointerId)) return
@@ -125,7 +133,10 @@ export function attachCanvasInput(host, interaction, { onError = () => {}, mac }
     if (!interaction.state.get().interactingEmbedId || host.contains(event.target) || event.target?.closest?.('[data-embed-action="finish-interaction"]')) return
     interaction.embed({ type: 'finish-interaction' })
   }
-  const pointerListeners = { pointerdown: pointer('pointer_down'), pointermove: pointer('pointer_move'), pointerup: pointer('pointer_up'), pointercancel: pointer('pointer_cancel'), pointerleave: leave, lostpointercapture: lost }
+  const pointerListeners = {
+    pointerdown: pointer('pointer_down'), pointermove: pointer('pointer_move'), pointerup: pointer('pointer_up'), pointercancel: pointer('pointer_cancel'),
+    contextmenu: menu, pointerleave: leave, lostpointercapture: lost,
+  }
   const keyListeners = { keydown: key('key_down'), keyup: key('key_up'), focus, focusin: focus, focusout, compositionstart: composition(true), compositionend: composition(false), blur, resize }
   for (const [type, listener] of Object.entries(pointerListeners)) host.addEventListener(type, listener)
   for (const [type, listener] of Object.entries(keyListeners)) keys.addEventListener(type, listener, { capture: type.startsWith('key') })

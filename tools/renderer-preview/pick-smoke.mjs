@@ -91,7 +91,17 @@ export async function pickSmoke(target, output) {
     await clear()
 
     // Right button, double click.
-    const right = async point => { await apart(); await move(point); await mouse('mousePressed', point, { button: 'right', buttons: 2 }); await flush(); await mouse('mouseReleased', point, { button: 'right' }); await flush(); return selected() }
+    // A right press opens the board's menu where it was (#440); a left press on the empty board then
+    // only shuts it, what is chosen kept, as in the old app.
+    const right = async point => {
+      await apart(); await move(point); await mouse('mousePressed', point, { button: 'right', buttons: 2 }); await flush()
+      await mouse('mouseReleased', point, { button: 'right' }); await flush()
+      const ids = await selected(), menu = (await state()).contextMenu?.point
+      equal([menu?.x, menu?.y], point, '右键在按的地方开菜单')
+      await apart(); await move(BLANK); await down(BLANK); await up(BLANK)
+      equal([(await state()).contextMenu, await selected()], [null, ids], '左键只关菜单')
+      return ids
+    }
     await both(); equal(await right([750, 550]), ['a', 'b'], '右键在多选框里保持'); await clear()
     equal(await right([300, 620]), ['frame'], '右键选中所在的画框'); await clear(); equal(await right([405, 200]), ['hollow'], '右键标签处'); await clear()
     equal(await right([360, 120]), [], '右键空心里面')

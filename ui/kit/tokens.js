@@ -2,6 +2,9 @@
 export const menuOffset = 6
 export const submenuOverlap = 6
 export const submenuShift = 1
+export const contextMenuOffset = 2
+export const contextMenuShift = 4
+export const contextSubmenuOverlap = 4
 export const windowGap = 4
 export const tooltipOffset = 10
 export const tooltipEdge = 8

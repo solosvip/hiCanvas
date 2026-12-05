@@ -9,7 +9,11 @@
 // longPress marks a pointer_move the editor makes itself when a press is held still (long-press.js).
 // double_click is only for the minimap widget: the host forwards the native dblclick there
 // so the OS double-click speed applies. Canvas tools must use clickCount instead.
-const types = new Set(['pointer_down', 'pointer_move', 'pointer_up', 'pointer_cancel', 'pointer_leave', 'key_down', 'key_up', 'wheel', 'frame', 'double_click'])
+// context_menu: the window asked for the board's menu (a right press, Control and a press on
+// a Mac, a long touch), after the press itself; it carries point and modifiers (#440).
+const types = new Set([
+  'pointer_down', 'pointer_move', 'pointer_up', 'pointer_cancel', 'pointer_leave', 'key_down', 'key_up', 'wheel', 'frame', 'double_click', 'context_menu',
+])
 export function normalizeInput(input) {
   if (!input || !types.has(input.type)) throw new Error('未知画布输入。')
   if (!Number.isFinite(input.time) || input.time < 0) throw new Error('输入时间需要非负有限毫秒。')
@@ -27,6 +31,7 @@ export function normalizeInput(input) {
     if (![input.point?.x, input.point?.y].every(Number.isFinite)) throw new Error('指针需要有限屏幕坐标。')
     result.point = { x: input.point.x, y: input.point.y }
   }
+  if (input.type === 'context_menu') return result
   if (input.type === 'wheel') {
     if (![input.delta?.x, input.delta?.y].every(Number.isFinite)) throw new Error('滚轮需要有限像素位移。')
     return { ...result, delta: { x: input.delta.x, y: input.delta.y } }

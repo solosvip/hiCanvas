@@ -201,6 +201,14 @@
   overflow: auto;
 }
 
+/* Where the right-click menu opens (#440): a point, under nothing. */
+.ui-context-point {
+  position: absolute;
+  width: var(--spacing-none);
+  height: var(--spacing-none);
+  pointer-events: none;
+}
+
 .ui-menu::-webkit-scrollbar,
 .ui-dialog-body::-webkit-scrollbar {
   display: none;
