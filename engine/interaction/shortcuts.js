@@ -65,12 +65,13 @@ export const canvasShortcutBindings = Object.freeze([
 ])
 const byId = new Map(canvasShortcutBindings.map(value => [value.id, value]))
 
-// The key the interface writes beside a name (#438): the binding that chooses `target`, a tool
-// ({ toolId, geo }; a shape of the geometry tool only where it has its own key) or a binding's id,
-// as { keys: [key], mod, alt, shift }; null where nothing does. Read from the same table as the
-// keys themselves, so a name never tells of a key that does something else.
+// The key the interface writes beside a name (#438): the binding that does what `target` does, a
+// toolbar button (toolbar-buttons.js; a shape of the geometry tool only where it has its own key)
+// or a binding's id, as { keys: [key], mod, alt, shift }; null where nothing does. Read from the
+// same table as the keys themselves, so a name never tells of a key that does something else.
 export function canvasShortcutFor(target) {
   const value = typeof target === 'string' ? byId.get(target)
+    : target?.media === true ? byId.get('media-choose')
     : canvasShortcutBindings.find(entry => entry.tool === target?.toolId && !entry.aliasOf
       && (entry.geo ?? null) === (target.toolId === 'geo' ? target.geo : null))
   if (!value) return null

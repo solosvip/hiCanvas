@@ -16,25 +16,27 @@ export function createCreationControls({ read, change, switchTool, canUseTool, s
     return 'toolbar'
   }
   // A toolbar button's { toolId, geo? }: a tool `open` says may be used, a shape for the geometry tool alone.
-  function checkButton(options, open, closed) {
+  function checkButton(options, open = canUseTool, closed = '工具未向本产品开放。') {
     const shaped = options && typeof options === 'object' && !Array.isArray(options) && Object.keys(options).every(key => ['toolId', 'geo'].includes(key))
     if (!shaped) throw new Error('工具栏按钮需要工具及可选几何变体。')
     if (!open(options.toolId)) throw new Error(closed)
     if (Object.hasOwn(options, 'geo') && (options.toolId !== 'geo' || !geometryVariants.includes(options.geo))) throw new Error('未知或不适用的几何变体。')
   }
-  function beginToolDrag(options) {
-    checkButton(options, id => creationToolIds.includes(id) && canUseTool(id), '创建工具未向本产品开放。')
+  // The button's tool, with its shape for the geometry tool, as the tool now in use.
+  function takeButton(options, open, closed) {
+    checkButton(options, open, closed)
     if (Object.hasOwn(options, 'geo')) setOptions({ geo: options.geo })
-    toolbarTool = options.toolId
-    try { switchTool(options.toolId) } finally { toolbarTool = null }
+    return switchTool(options.toolId)
+  }
+  function beginToolDrag(options) {
+    toolbarTool = options?.toolId
+    try { takeButton(options, id => creationToolIds.includes(id) && canUseTool(id), '创建工具未向本产品开放。') } finally { toolbarTool = null }
   }
   // A toolbar button chosen without a pointer (#438): what a click on it does. The geometry tool
   // takes its shape; an AI frame tool makes its frame in the middle of the view (a click, which the
   // host starts as a drag, ends the same way); any other tool becomes the tool.
   function pickTool(options) {
-    checkButton(options, canUseTool, '工具未向本产品开放。')
-    if (Object.hasOwn(options, 'geo')) setOptions({ geo: options.geo })
-    const tool = switchTool(options.toolId)
+    const tool = takeButton(options)
     return centredToolIds.includes(options.toolId) ? tool.activateAtCenter() : undefined
   }
   function toolChanged(id) {

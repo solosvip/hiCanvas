@@ -6,7 +6,7 @@ import { createElement as h } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { UiRoot } from '../ui/kit/index.js'
 import { Toolbar } from '../ui/toolbar.js'
-import { choiceOf, toolbarItems } from '../ui/toolbar-items.js'
+import { allowedItems, toolbarItems } from '../ui/toolbar-items.js'
 import { arrangeToolbar, numberedItems, toolbarFits } from '../ui/toolbar-layout.js'
 import { creationFixture } from './creation-test-fixture.mjs'
 
@@ -41,18 +41,33 @@ test('数字键按的是栏上前十个按钮，分组线不算', () => {
   assert.deepEqual(ids(numberedItems(arrangeToolbar(toolbarItems, 411, 'select', null).bar)), ['annotation', 'select', 'hand', 'ai-image'])
 })
 
-test('工具栏的每个按钮编辑器都认：每个工具都选得上，每种宽度的编号按钮都登记得进去', async () => {
+test('工具栏的每个按钮编辑器都认：每个工具都选得上，每种宽度的编号按钮都登记得进去；名字都在文字表里、不重复', async () => {
   const f = await creationFixture({ chooseMedia: () => {} })
   try {
-    for (const item of toolbarItems.filter(item => item.toolId && !item.toolId.startsWith('ai-'))) {
-      f.interaction.pickTool(choiceOf(item))
-      assert.equal(f.interaction.state.get().toolId, item.toolId, item.id)
+    for (const item of toolbarItems.filter(item => item.button?.toolId && !item.button.toolId.startsWith('ai-'))) {
+      f.interaction.pressToolbarButton(item.button)
+      assert.equal(f.interaction.state.get().toolId, item.button.toolId, item.id)
     }
     for (let width = 300; width <= 700; width += 10) {
-      const slots = numberedItems(arrangeToolbar(toolbarItems, width, 'select', null).bar).map(item => item.media ? { media: true } : choiceOf(item))
-      f.interaction.setToolbarSlots(slots)
+      f.interaction.numberToolbarButtons(numberedItems(arrangeToolbar(toolbarItems, width, 'select', null).bar).map(item => item.button))
     }
-    assert.equal(new Set(toolbarItems.map(item => item.label)).size, toolbarItems.filter(item => !item.separator).length + 1, '名字不重复')
+    const named = toolbarItems.filter(item => !item.separator)
+    assert.ok(named.every(item => typeof item.label === 'string' && item.label), '每个按钮都有名字')
+    assert.equal(new Set(named.map(item => item.label)).size, named.length, '名字不重复')
+  } finally { f.close() }
+})
+
+test('产品没开放的工具不摆出来：分组线和媒体照旧，数字键只按摆出来的', async () => {
+  const tools = ['select', 'hand', 'geo', 'annotation']
+  assert.deepEqual(ids(allowedItems(toolbarItems, tools)).slice(0, 6), ['annotation', 'separator-ai', 'select', 'hand', 'separator-draw', 'asset'])
+  assert.ok(allowedItems(toolbarItems, tools).filter(item => item.button).every(item => item.button.media || tools.includes(item.button.toolId)))
+  const f = await creationFixture({ toolIds: tools, chooseMedia: () => {} })
+  try {
+    const shown = arrangeToolbar(allowedItems(toolbarItems, f.interaction.tools), 1440, 'select', null).bar
+    f.interaction.numberToolbarButtons(numberedItems(shown).map(item => item.button))
+    f.key('3'); assert.equal(f.interaction.state.get().toolId, 'hand')
+    const markup = renderToStaticMarkup(h(UiRoot, null, h(Toolbar, { interaction: f.interaction, beginToolDrag: () => {}, width: 1440, onError: () => {} })))
+    assert.doesNotMatch(markup, /tools\.(draw|ai-image|text)"/)
   } finally { f.close() }
 })
 
@@ -72,7 +87,7 @@ test('画出来的工具栏：手柄、带字的标注、两条分组线、名�
     assert.match(rest, /data-testid="tools.more-button"[^>]*aria-label="更多"/)
     assert.doesNotMatch(rest, /data-testid="tools.more-button"[^>]*aria-pressed/)
     assert.doesNotMatch(rest, /tool-lock/)
-    f.interaction.pickTool({ toolId: 'geo', geo: 'star' })
+    f.interaction.pressToolbarButton({ toolId: 'geo', geo: 'star' })
     const star = draw()
     assert.match(star, /data-testid="tool-lock"/)
     assert.match(star, /data-testid="tools.star"[^>]*aria-label="星形" aria-pressed="true"/)

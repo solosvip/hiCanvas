@@ -1,9 +1,10 @@
 import { measure } from './scenario.mjs'
 
 // The bottom toolbar, met the way a person meets it (#438): at rest and under the pointer, its
-// hints, 标注 and the tool lock, the panel of more tools by pointer and by keys, a tool picked
-// there keeping the bar's last place, the number keys, the handle by keys and by dragging, and
-// the bar across window widths. The same steps run on the old interface, to take the readings
+// hints, every button's key in its name, 标注 and the tool lock, the panel of more tools by pointer
+// and by keys, a tool picked there keeping the bar's last place, the number keys, the handle by
+// keys and by dragging (back from an edge too), the bar across window widths, what the buttons
+// make on the board, and which tools show the lock. The same steps run on the old interface, to take the readings
 // kept in toolbar-readings.json, and on the new editor, to check the toolbar against them; both
 // are read alike, the parts by role and test id, sizes in CSS pixels, icons as their drawing.
 
@@ -64,7 +65,10 @@ const toolbar = parts => {
   const current = () => shown(bar().querySelectorAll('[aria-pressed="true"]')).map(idOf)
   const hint = name => { const e = find(name); return e && tooltip(e.dataset.testid) }
   const lock = () => find('tool-lock') ? { ...look('tool-lock'), label: undefined, tip: undefined } : null
-  return { find, items, look, words, looks, panel, active, current, hint, lock, shape, box }
+  // The key each button shown names after its name (the names are each app's own words, #434).
+  const keysNamed = () => shown(document.querySelectorAll('[data-testid^="tools."]'))
+    .map(e => [idOf(e), e.getAttribute('aria-label')?.split(' — ')[1] ?? null])
+  return { find, items, look, words, looks, panel, active, current, hint, lock, shape, box, keysNamed }
 }
 
 async function read(driver, expression) {
@@ -89,6 +93,7 @@ export async function readToolbar(driver, { theme = 'light' } = {}) {
   r.rest = { items: await read(driver, 't => t.items()'), ...await read(driver, 't => t.looks()'), words: await read(driver, 't => t.words()') }
   for (const name of ['handle', 'annotation', 'select', 'hand', 'more-button']) r.rest[name] = await read(driver, `t => t.look('${name}')`)
   if (theme === 'light') r.rest.icons = await read(driver, 't => t.items().map(([id]) => id === "separator" ? null : [id, t.shape(t.find(id))])')
+  if (theme === 'light') r.rest.keysNamed = await read(driver, 't => t.keysNamed()')
   await move(await at('handle'), 300)
   r.handleHovered = await read(driver, "t => t.look('handle')")
   for (const name of theme === 'light' ? ['select', 'more-button', 'annotation'] : ['select']) {
@@ -111,6 +116,7 @@ export async function readToolbar(driver, { theme = 'light' } = {}) {
     panel: await read(driver, 't => t.panel()'), more: await read(driver, "t => t.look('more-button')"), active: await read(driver, 't => t.active()'),
   }
   if (theme === 'dark') return r
+  r.open.keysNamed = await read(driver, 't => t.keysNamed()')
   await move(await at('note'), 900)
   r.open.hovered = await read(driver, "t => [t.look('note'), t.hint('note')]")
   r.open.keys = []
@@ -141,7 +147,7 @@ export async function readToolbar(driver, { theme = 'light' } = {}) {
   await key('Tab')
   await read(driver, "t => t.find('handle').focus()"); await driver.wait(200)
   r.handleFocused = await read(driver, "t => t.look('handle')")
-  await key('ArrowRight'); await key('ArrowUp', 8)
+  await key('ArrowRight'); await key('ArrowUp', 8); await key('ArrowLeft', 1)
   r.handleMoved = await read(driver, "t => t.look('handle').box")
   await driver.click(...away); await letter('r')
   const grip = await at('handle')
@@ -150,20 +156,34 @@ export async function readToolbar(driver, { theme = 'light' } = {}) {
   r.dragging = { handle: await read(driver, "t => t.look('handle')"), lock: await read(driver, 't => t.lock()?.box') }
   await driver.mouse('mouseMoved', grip[0] - 2000, grip[1] + 500, { buttons: 1 }); await driver.wait(200)
   r.draggedFar = await read(driver, 't => t.items()[0]')
-  await driver.mouse('mouseReleased', grip[0] - 2000, grip[1] + 500); await driver.wait(200)
+  await driver.mouse('mouseMoved', grip[0] - 1970, grip[1] + 480, { buttons: 1 }); await driver.wait(200)
+  r.draggedBack = await read(driver, 't => t.items()[0]')
+  await driver.mouse('mouseReleased', grip[0] - 1970, grip[1] + 480); await driver.wait(200)
   r.released = await read(driver, "t => [t.items()[0], t.look('handle').cursor]")
   // What the buttons make on the board: an AI frame from a click, a rectangle where the one kept in
-  // the bar's last place (since R) is dragged to.
+  // the bar's last place (since R) is dragged to, nothing from 标注 dragged (an annotation is an arrow).
   const made = () => read(driver, `() => ({ frames: document.querySelectorAll('[data-shape-type="frame"]').length,
-    shapes: document.querySelectorAll('[data-shape-type="geo"]').length })`)
+    shapes: document.querySelectorAll('[data-shape-type="geo"]').length, arrows: document.querySelectorAll('[data-shape-type="arrow"]').length })`)
+  const drag = async (from, path) => {
+    await move(from); await driver.mouse('mousePressed', ...from); await driver.wait(100)
+    for (const [x, y] of path) { await driver.mouse('mouseMoved', x, y, { buttons: 1 }); await driver.wait(120) }
+    await driver.mouse('mouseReleased', ...path.at(-1)); await driver.wait(400)
+  }
   await driver.click(...await at('ai-draft')); await move(away, 400)
   r.made = [await made()]
   const shape = await at('rectangle')
-  await move(shape); await driver.mouse('mousePressed', ...shape); await driver.wait(100)
-  for (const [x, y] of [[shape[0] + 10, shape[1] - 40], [700, 300], [700, 280]]) {
-    await driver.mouse('mouseMoved', x, y, { buttons: 1 }); await driver.wait(120)
-  }
-  await driver.mouse('mouseReleased', 700, 280); await driver.wait(400)
+  await drag(shape, [[shape[0] + 10, shape[1] - 40], [700, 300], [700, 280]])
   r.made.push(await made())
+  await letter('v'); await driver.click(...away)
+  const annotation = await at('annotation')
+  await drag(annotation, [[annotation[0] + 10, annotation[1] - 40], [500, 200], [500, 180]])
+  r.made.push([await made(), await read(driver, 't => t.current()')])
+  // Which tools show the lock, chosen by their keys from the board.
+  await letter('v'); await driver.click(...away)
+  r.lockFor = []
+  for (const k of ['t', 'd', 'e', 'h', 'l', 'f', 'k', 'n', 'o', 'a', 'v']) {
+    await letter(k); await driver.wait(150)
+    r.lockFor.push([k, await read(driver, 't => [t.current(), Boolean(t.lock())]')])
+  }
   return r
 }

@@ -430,6 +430,56 @@
        "path d=m18 15-6-6-6 6"
       ]
      ]
+    ],
+    "keysNamed": [
+     [
+      "annotation",
+      null
+     ],
+     [
+      "select",
+      "V"
+     ],
+     [
+      "hand",
+      "H"
+     ],
+     [
+      "ai-image",
+      "A"
+     ],
+     [
+      "ai-draft",
+      null
+     ],
+     [
+      "ai-film",
+      null
+     ],
+     [
+      "ai-slides",
+      null
+     ],
+     [
+      "asset",
+      "⌘ U"
+     ],
+     [
+      "draw",
+      "D"
+     ],
+     [
+      "eraser",
+      "E"
+     ],
+     [
+      "text",
+      "T"
+     ],
+     [
+      "more-button",
+      null
+     ]
     ]
    },
    "handleHovered": {
@@ -1012,6 +1062,152 @@
      ]
     },
     "active": "text",
+    "keysNamed": [
+     [
+      "annotation",
+      null
+     ],
+     [
+      "select",
+      "V"
+     ],
+     [
+      "hand",
+      "H"
+     ],
+     [
+      "ai-image",
+      "A"
+     ],
+     [
+      "ai-draft",
+      null
+     ],
+     [
+      "ai-film",
+      null
+     ],
+     [
+      "ai-slides",
+      null
+     ],
+     [
+      "asset",
+      "⌘ U"
+     ],
+     [
+      "draw",
+      "D"
+     ],
+     [
+      "eraser",
+      "E"
+     ],
+     [
+      "text",
+      "T"
+     ],
+     [
+      "more-button",
+      null
+     ],
+     [
+      "more-content",
+      null
+     ],
+     [
+      "text",
+      "T"
+     ],
+     [
+      "arrow",
+      null
+     ],
+     [
+      "note",
+      "N"
+     ],
+     [
+      "rectangle",
+      "R"
+     ],
+     [
+      "ellipse",
+      "O"
+     ],
+     [
+      "triangle",
+      null
+     ],
+     [
+      "diamond",
+      null
+     ],
+     [
+      "hexagon",
+      null
+     ],
+     [
+      "oval",
+      null
+     ],
+     [
+      "rhombus",
+      null
+     ],
+     [
+      "star",
+      null
+     ],
+     [
+      "cloud",
+      null
+     ],
+     [
+      "heart",
+      null
+     ],
+     [
+      "x-box",
+      null
+     ],
+     [
+      "check-box",
+      null
+     ],
+     [
+      "arrow-left",
+      null
+     ],
+     [
+      "arrow-up",
+      null
+     ],
+     [
+      "arrow-down",
+      null
+     ],
+     [
+      "arrow-right",
+      null
+     ],
+     [
+      "line",
+      "L"
+     ],
+     [
+      "highlight",
+      "⇧ D"
+     ],
+     [
+      "laser",
+      "K"
+     ],
+     [
+      "frame",
+      "F"
+     ]
+    ],
     "hovered": [
      {
       "box": [
@@ -1874,7 +2070,7 @@
     ]
    },
    "handleMoved": [
-    432,
+    422,
     804,
     28,
     48
@@ -1882,7 +2078,7 @@
    "dragging": {
     "handle": {
      "box": [
-      462,
+      452,
       784,
       28,
       48
@@ -1915,7 +2111,7 @@
      ]
     },
     "lock": [
-     1018,
+     1008,
      746,
      40,
      40
@@ -1928,11 +2124,18 @@
     28,
     48
    ],
+   "draggedBack": [
+    "handle",
+    38,
+    824,
+    28,
+    48
+   ],
    "released": [
     [
      "handle",
-     8,
-     844,
+     38,
+     824,
      28,
      48
     ],
@@ -1941,12 +2144,125 @@
    "made": [
     {
      "frames": 1,
-     "shapes": 0
+     "shapes": 0,
+     "arrows": 0
     },
     {
      "frames": 1,
-     "shapes": 1
-    }
+     "shapes": 1,
+     "arrows": 0
+    },
+    [
+     {
+      "frames": 1,
+      "shapes": 1,
+      "arrows": 0
+     },
+     [
+      "select"
+     ]
+    ]
+   ],
+   "lockFor": [
+    [
+     "t",
+     [
+      [
+       "text"
+      ],
+      true
+     ]
+    ],
+    [
+     "d",
+     [
+      [
+       "draw"
+      ],
+      false
+     ]
+    ],
+    [
+     "e",
+     [
+      [
+       "eraser"
+      ],
+      false
+     ]
+    ],
+    [
+     "h",
+     [
+      [
+       "hand"
+      ],
+      false
+     ]
+    ],
+    [
+     "l",
+     [
+      [
+       "line"
+      ],
+      true
+     ]
+    ],
+    [
+     "f",
+     [
+      [
+       "frame"
+      ],
+      true
+     ]
+    ],
+    [
+     "k",
+     [
+      [
+       "laser"
+      ],
+      false
+     ]
+    ],
+    [
+     "n",
+     [
+      [
+       "note"
+      ],
+      true
+     ]
+    ],
+    [
+     "o",
+     [
+      [
+       "ellipse"
+      ],
+      true
+     ]
+    ],
+    [
+     "a",
+     [
+      [
+       "select"
+      ],
+      false
+     ]
+    ],
+    [
+     "v",
+     [
+      [
+       "select"
+      ],
+      false
+     ]
+    ]
    ]
   },
   "dark": {
