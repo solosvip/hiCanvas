@@ -44,6 +44,24 @@ export const uiText = Object.freeze({
     enhancedAccessibility: '增强辅助功能模式', inputDevice: '输入设备', auto: '自动（触摸板）', trackpad: '触摸板', mouse: '鼠标', invertZoom: '反转鼠标缩放',
     theme: '主题', light: '浅色模式', dark: '暗黑模式', system: '系统', leaveFocus: '切换专注模式',
   }),
+  // 键盘快捷方式 (#459): its groups and the words of its rows named nowhere else; the old dialog's
+  // plain words, except where they were wrong: its 飞涨 (the zoom tool), 指针向下 (the comma key,
+  // which presses the pointer), 转换 (what turns, flips and lines up shapes), 强调 (高亮).
+  shortcuts: Object.freeze({
+    name: '键盘快捷方式', close: '关闭',
+    groups: Object.freeze({ tools: '工具', preferences: '偏好', edit: '编辑', view: '视图', transform: '变换', text: '文本格式', accessibility: '辅助功能' }),
+    pointerDown: '模拟按下指针', darkMode: '切换暗黑模式', grid: '切换网格', zoomTool: '缩放工具', flipX: '水平翻转', flipY: '垂直翻转',
+    formats: Object.freeze({
+      bold: '粗体', italic: '斜体', code: '代码', highlight: '高亮', strike: '删除线', link: '链接', heading: '标题', orderedList: '有序列表',
+      bulletList: '项目符号列表',
+    }),
+    selectNext: '选择下一个形状', selectToward: '按方向选择形状', enterLeave: '进入/离开容器', pan: '平移视图', nudge: '移动形状', nudgeFar: '快速移动形状',
+    rotate: Object.freeze({
+      clockwise: '顺时针旋转形状', 'clockwise-fine': '顺时针旋转形状（微调）', counterclockwise: '逆时针旋转形状',
+      'counterclockwise-fine': '逆时针旋转形状（微调）',
+    }),
+    enlarge: '放大形状', shrink: '缩小形状',
+  }),
   tools: Object.freeze({
     annotation: '标注', select: '选择', hand: '手形', 'ai-image': 'AI 图片', 'ai-draft': 'AI 网页', 'ai-film': 'AI 影片', 'ai-slides': 'AI 幻灯片',
     asset: '媒体', draw: '画笔', eraser: '橡皮', text: '文本', arrow: '箭头', note: '便签', line: '直线', highlight: '荧光笔', laser: '激光笔', frame: '画框',

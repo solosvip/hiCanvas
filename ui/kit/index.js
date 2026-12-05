@@ -1,5 +1,5 @@
 // The interface's parts (ADR 0021, #437). Styles: ui/kit/kit.css, which the host loads.
-export { UiRoot } from './root.js'
+export { UiRoot, showsFocusRings } from './root.js'
 export { Icon, unmasked } from './icon.js'
 export { Kbd, formatShortcut, shortcutKeys } from './kbd.js'
 export { Tooltip, TooltipProvider } from './tooltip.js'
