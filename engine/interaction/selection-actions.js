@@ -115,6 +115,8 @@ export function createSelectionActions({ session, targets, selection, duplicates
       const blocked = reason()
       return availability(id, ['submitting', 'pointer-gesture'].includes(blocked) ? null : blocked, context()).available
     },
+    // Whether ⌘G would group what is chosen or, a single group chosen, take it apart (#439).
+    grouping: () => planCanvasAction('group', context()).grouping ?? 'group',
     handle(input) {
       clipboard.observe(input)
       if (input.type === 'pointer_down' || input.type === 'pointer_cancel') { cancel(); return { handled: false } }

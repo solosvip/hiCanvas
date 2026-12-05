@@ -195,6 +195,9 @@ test('请求的去处和内容：命令走 operations，粘贴走剪贴板接口
   assert.deepEqual(calls[0].body, { expectedRevision: '1', operations: [shape('a')], recordBasis: { 'shape:a': null } })
   assert.deepEqual(calls[1].body.commands, [{ type: 'paste_content', content: {} }])
   assert.deepEqual(calls.slice(0, 4).map(call => call.headers['x-hicanvas-actor']), ['ui:x', 'ui:x', 'ui:x', 'ui:x'])
+  // Saves, undo and redo also ask what is left to undo and redo, for the buttons (#439); the side
+  // routes do not.
+  assert.deepEqual(calls.map(call => call.headers['x-hicanvas-history'] ?? null), ['1', '1', '1', '1', null, null, null, '1'])
   assert.deepEqual(calls[2].body, { expectedRevision: '3' })
   assert.ok(calls.every(call => call.headers['x-hicanvas-client'] === '1'))
 })

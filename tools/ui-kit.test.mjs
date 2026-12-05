@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { EllipsisVertical, Hand } from 'lucide-react'
 import { EllipsisVertical as lucideEllipsisVertical, Hand as lucideHand } from 'lucide'
 import { iconMarkup } from '../renderer/icons.js'
-import { formatShortcut, Icon, IconButton, Kbd, shortcutKeys, straight, ToolButton, UiRoot } from '../ui/kit/index.js'
+import { formatShortcut, Icon, IconButton, Kbd, shortcutKeys, unmasked, ToolButton, UiRoot } from '../ui/kit/index.js'
 
 test('快捷键照旧版的写法：修饰键在前，一键一格', () => {
   assert.equal(formatShortcut({ keys: ['h'], mod: true, shift: true }), '⌘\u2009⇧\u2009H')
@@ -56,8 +56,8 @@ test('Lucide 的图标照旧版画成遮罩：遮罩里的形状和 lucide 数�
     }
   }
   assert.throws(() => renderToStaticMarkup(h(Icon, { icon: 'hand' })), /Lucide/)
-  // The product's own tools are drawn straight as SVG, as the old interface draws them.
-  assert.match(renderToStaticMarkup(h(Icon, { icon: straight(Hand) })), /^<svg[^>]*class="lucide lucide-hand ui-icon ui-icon-straight" aria-hidden="true"/)
-  assert.match(renderToStaticMarkup(h(Icon, { icon: straight([['circle', { cx: '12', cy: '12', r: '1' }]]), small: true })),
-    /^<svg[^>]*stroke-linecap="round"[^>]*class="ui-icon ui-icon-small ui-icon-straight"[^>]*><circle cx="12" cy="12" r="1"><\/circle><\/svg>$/)
+  // The product's own tools are drawn as SVG themselves, as the old interface draws them.
+  assert.match(renderToStaticMarkup(h(Icon, { icon: unmasked(Hand) })), /^<svg[^>]*class="lucide lucide-hand ui-icon ui-icon-unmasked" aria-hidden="true"/)
+  assert.match(renderToStaticMarkup(h(Icon, { icon: unmasked([['circle', { cx: '12', cy: '12', r: '1' }]]), small: true })),
+    /^<svg[^>]*stroke-linecap="round"[^>]*class="ui-icon ui-icon-small ui-icon-unmasked"[^>]*><circle cx="12" cy="12" r="1"><\/circle><\/svg>$/)
 })

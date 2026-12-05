@@ -3,8 +3,8 @@ import { Toolbar as T } from 'radix-ui'
 import { useValue } from '@tldraw/state-react'
 import { Copy, Redo2, Trash2, Undo2 } from 'lucide-react'
 import { canvasShortcutFor } from '../engine/index.js'
-import { IconButton } from './kit/index.js'
 import { ActionsMenu } from './actions-menu.js'
+import { press, rowButton } from './row-button.js'
 import { uiText } from './text.js'
 
 const text = uiText.quickActions
@@ -16,8 +16,8 @@ export function QuickActions({ interaction, onError }) {
   const [undo, redo, remove, duplicate] = useValue('quick actions', () => [
     interaction.canUndo(), interaction.canRedo(), interaction.canRunAction('delete'), interaction.canRunAction('duplicate'),
   ].map(Number).join(''), [interaction])
-  const attempt = act => { try { Promise.resolve(act()).catch(onError) } catch (error) { onError(error) } }
-  const button = (id, props) => h(T.Button, { asChild: true, key: id }, h(IconButton, { ...props, 'data-testid': `quick-actions.${id}` }))
+  const attempt = act => press(act, onError)
+  const button = (id, props) => rowButton(`quick-actions.${id}`, props)
   return h(T.Root, { className: 'ui-quick-actions', 'aria-label': text.name },
     button('undo', { icon: Undo2, label: text.undo, shortcut: canvasShortcutFor({ history: 'undo' }), disabled: undo !== '1',
       onClick: () => attempt(() => interaction.undo()) }),

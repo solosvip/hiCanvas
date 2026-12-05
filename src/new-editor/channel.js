@@ -36,7 +36,8 @@ export function createCanvasChannel({
       try {
         response = await fetch(address, {
           method, signal: controller.signal, body: body === undefined ? undefined : JSON.stringify(body),
-          headers: { 'x-hicanvas-client': '1', 'content-type': 'application/json', ...(actor && { 'x-hicanvas-actor': actor }) },
+          // Naming the editor, it also asks whether it has anything left to undo and redo (#439).
+          headers: { 'x-hicanvas-client': '1', 'content-type': 'application/json', ...(actor && { 'x-hicanvas-actor': actor, 'x-hicanvas-history': '1' }) },
         })
       } catch (cause) { throw noAnswer(cause) }
       let data

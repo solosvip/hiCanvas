@@ -8,7 +8,8 @@ import {
   StretchVertical, Ungroup,
 } from 'lucide-react'
 import { canvasShortcutFor } from '../engine/index.js'
-import { IconButton, Popover, menuOffset } from './kit/index.js'
+import { Popover, menuOffset } from './kit/index.js'
+import { press, rowButton } from './row-button.js'
 import { uiText } from './text.js'
 
 const text = uiText.quickActions
@@ -27,14 +28,13 @@ const buttons = Object.freeze([
   ['rotate-ccw', 'rotate-counterclockwise', RotateCcw], ['rotate-cw', 'rotate-clockwise', RotateCw],
 ])
 
-// What can be done now, as one string, so that the panel draws again only when some of it changes:
-// each action's 1 or 0 in the panel's order, then whether the object's link can be edited, whether
-// the last button can be pressed and whether it groups (g) or, a group alone chosen, ungroups (u).
+// The panel's buttons that can be pressed now, by name: each action's, 'link' while an object's
+// link can be edited, and 'group' while ⌘G would group what is chosen or take a group apart.
 export function actionsAvailable(interaction) {
-  const flags = buttons.map(([, action]) => interaction.canRunAction(action) ? 1 : 0).join('')
-  const ungroups = interaction.state.get().selectedIds.length === 1 && interaction.canRunAction('ungroup')
-  const grouping = ungroups || interaction.canRunAction('group')
-  return `${flags}${interaction.getLinks().target ? 1 : 0}${grouping ? 1 : 0}${ungroups ? 'u' : 'g'}`
+  const names = buttons.map(([, action]) => action).filter(action => interaction.canRunAction(action))
+  if (interaction.getLinks().target) names.push('link')
+  if (interaction.canRunAction('group')) names.push('group')
+  return names
 }
 
 // The 操作 button at the end of the row and its panel below it (#439), as the old one: what does
@@ -45,13 +45,12 @@ export function actionsAvailable(interaction) {
 export function ActionsMenu({ interaction, onError }) {
   const [open, setOpen] = useState(false)
   const linking = useRef(false), opener = useRef(null)
-  const available = useValue('actions panel', () => actionsAvailable(interaction), [interaction])
-  const run = action => {
-    try { Promise.resolve(interaction.runAction(action)).catch(onError) } catch (error) { onError(error) }
-  }
-  const button = (id, props) => h(T.Button, { asChild: true, key: id }, h(IconButton, { ...props, 'data-testid': `actions-menu.${id}` }))
-  const ungroups = available.at(-1) === 'u'
-  const group = ungroups ? ['ungroup', 'ungroup', Ungroup] : ['group', 'group', Group]
+  // Read as one string, so that the panel draws again only when one of them changes.
+  const available = new Set(useValue('actions panel', () => actionsAvailable(interaction).join(' '), [interaction]).split(' '))
+  // The last button shows what ⌘G would do: group, or take a single group apart.
+  const grouping = useValue('actions grouping', () => interaction.groupingAction(), [interaction])
+  const run = action => press(() => interaction.runAction(action), onError)
+  const button = (id, props) => rowButton(`actions-menu.${id}`, props)
   const trigger = button('button', { icon: EllipsisVertical, label: text.actions, ref: opener, 'data-opens': 'below' })
   return h(Popover, {
     trigger, open, onOpenChange: setOpen, side: 'bottom', sideOffset: menuOffset, className: 'ui-actions-panel', 'data-testid': 'actions-menu.content',
@@ -63,14 +62,14 @@ export function ActionsMenu({ interaction, onError }) {
       try { interaction.link({ type: 'open' }) } catch (error) { onError(error) }
     },
   }, h(T.Root, { className: 'ui-actions-grid', 'aria-label': text.actions, loop: true },
-    buttons.map(([id, action, icon], i) => button(id, {
-      icon, label: text.panel[action], shortcut: canvasShortcutFor(`action-${action}`), disabled: available[i] !== '1', onClick: () => run(action),
+    buttons.map(([id, action, icon]) => button(id, {
+      icon, label: text.panel[action], shortcut: canvasShortcutFor(`action-${action}`), disabled: !available.has(action), onClick: () => run(action),
     })),
     button('edit-link', {
-      icon: Link, label: text.panel.link, disabled: available.at(-3) !== '1', onClick: () => { linking.current = true; setOpen(false) },
+      icon: Link, label: text.panel.link, disabled: !available.has('link'), onClick: () => { linking.current = true; setOpen(false) },
     }),
-    button(group[0], {
-      icon: group[2], label: text.panel[group[1]], shortcut: canvasShortcutFor(`action-${group[1]}`), disabled: available.at(-2) !== '1',
-      onClick: () => run(group[1]),
+    button(grouping, {
+      icon: grouping === 'ungroup' ? Ungroup : Group, label: text.panel[grouping], shortcut: canvasShortcutFor(`action-${grouping}`),
+      disabled: !available.has('group'), onClick: () => run('group'),
     })))
 }

@@ -1,4 +1,4 @@
-import { recordCanvasTransaction, undoCanvasTransaction, redoCanvasTransaction } from '../engine/index.js'
+import { canvasHistoryLeft, recordCanvasTransaction, undoCanvasTransaction, redoCanvasTransaction } from '../engine/index.js'
 
 // 每个服务实例独立保管，重启即清空。编辑层每操作者最多留 100 条事务，
 // 足够回退近期手势，并避免长期会话的历史无限增长；这里复用其上限与算法。
@@ -24,9 +24,6 @@ export function createCanvasHistory() {
     // One window's undo and redo, after it gave up work the board would not take (#398).
     forgetActor: (id, actor) => canvases.get(id)?.delete(actor),
     // Whether that editor has anything left to undo and to redo (#439), for its buttons.
-    of(id, actor) {
-      const entry = history(id, actor)?.actors.find(item => item.actor === actor)
-      return { undo: Boolean(entry?.undo.length), redo: Boolean(entry?.redo.length) }
-    },
+    left: (id, actor) => canvasHistoryLeft(history(id, actor), actor),
   }
 }

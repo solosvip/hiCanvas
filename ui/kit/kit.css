@@ -41,7 +41,7 @@
   mask-repeat: no-repeat;
 }
 
-.ui-icon-straight {
+.ui-icon-unmasked {
   background-color: transparent;
   mask-image: none;
 }

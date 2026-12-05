@@ -14,13 +14,13 @@ export function Tooltip({ content, side = 'top', children }) {
   const container = usePortalContainer()
   const [quiet, setQuiet] = useState(false)
   if (!content) return children
-  const heard = () => { if (quiet) setQuiet(false) }
+  const showOnPointer = () => { if (quiet) setQuiet(false) }
   return h(T.Root, { onOpenChange: open => { if (!open) setQuiet(false) } },
     // Focus the keyboard did not bring (a panel focusing its first part after a click) opens the
     // hint unseen, as the old interface's does: nothing shows, but the next hint the pointer finds
     // shows at once (#439). The pointer on this one shows it.
     h(T.Trigger, { asChild: true, onFocus: event => { if (!event.currentTarget.matches?.(':focus-visible')) setQuiet(true) },
-      onPointerEnter: heard, onPointerMove: heard }, children),
+      onPointerEnter: showOnPointer, onPointerMove: showOnPointer }, children),
     h(T.Portal, { container },
       // The bubble stands ui-tooltip-offset off the button, and ui-tooltip-edge in from the window's
       // edge (the old one's beside the zoom at the bottom left, #442); Radix counts the point's height in.

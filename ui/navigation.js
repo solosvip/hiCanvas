@@ -4,7 +4,8 @@ import { react } from '@tldraw/state'
 import { useValue } from '@tldraw/state-react'
 import { ChevronLeft, ChevronRight, Minus, Plus } from 'lucide-react'
 import { canvasShortcutFor } from '../engine/index.js'
-import { IconButton, Menu, MenuItem, minimapBreakpoint, navigationBreakpoint, zoomMenuOffset } from './kit/index.js'
+import { Menu, MenuItem, minimapBreakpoint, navigationBreakpoint, zoomMenuOffset } from './kit/index.js'
+import { press, rowButton } from './row-button.js'
 import { useRemembered } from './remembered.js'
 import { uiText } from './text.js'
 
@@ -32,9 +33,9 @@ export function Navigation({ interaction, navigate, attachMinimap, width, onErro
   const [folded, setFolded] = useRemembered('minimap', true)
   if (width <= navigationBreakpoint) return null
   const wide = width > minimapBreakpoint, open = wide && !folded
-  const run = action => { try { navigate(action) } catch (error) { onError(error) } }
+  const run = action => press(() => navigate(action), onError)
   // Hints open below, as the old ones do, so above while the panel sits at the window's foot.
-  const button = (id, props) => h(T.Button, { asChild: true, key: id }, h(IconButton, { ...props, 'data-testid': id }))
+  const button = rowButton
   const step = (action, icon) => button(`minimap.${action}`, { icon, label: text.actions[action], shortcut: canvasShortcutFor({ navigate: action }),
     onClick: () => run(action) })
   const percentage = zoomPercent(zoom)

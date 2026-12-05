@@ -362,6 +362,8 @@ export function createCanvasInteraction({
     canRedo() { assertActive(); return session.state.get().history.redo },
     getActions() { assertActive(); return actions.describe() },
     canRunAction(id) { assertActive(); return actions.available(id) },
+    // 'ungroup' while ⌘G (runAction('group')) would take a single chosen group apart, else 'group'.
+    groupingAction() { assertActive(); return actions.grouping() },
     // A visible locked shape can be an output target without becoming editable.
     getImageCopyTarget(point) {
       assertActive()

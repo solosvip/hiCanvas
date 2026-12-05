@@ -46,15 +46,19 @@ test('没东西可做的按钮变灰：刚打开全灰；选中后删除、复�
 test('操作面板按选中内容变灰，和旧版一样：对齐拉伸要两个，分布堆排要三个，组合要两个，单选一个组时变成解组', async () => {
   const f = await creationFixture({ commands: shapes })
   try {
-    const read = () => { const s = actionsAvailable(f.interaction); return [s.slice(0, 4), s.slice(4, 8), s.slice(8, 12), s.slice(12, 16), s.slice(16)] }
-    assert.deepEqual(read(), ['0000', '0000', '0000', '0000', '0000g'], '没选中：全灰')
+    const order = ['reorder-back', 'reorder-backward', 'reorder-forward', 'reorder-front', 'rotate-counterclockwise', 'rotate-clockwise', 'link']
+    const one = order, two = ['align-left', 'align-center-horizontal', 'align-right', 'stretch-x', 'align-top', 'align-center-vertical', 'align-bottom',
+      'stretch-y', ...order.slice(0, -1), 'group']
+    const three = [...two.slice(0, 8), 'distribute-x', 'distribute-y', 'stack-x', 'stack-y', ...two.slice(8)]
+    const read = () => [actionsAvailable(f.interaction), f.interaction.groupingAction()]
+    assert.deepEqual(read(), [[], 'group'], '没选中：全灰')
     await f.click(150, 150)
-    assert.deepEqual(read(), ['0000', '0000', '0000', '1111', '1110g'], '一个：层级、旋转、编辑链接')
+    assert.deepEqual(read(), [one, 'group'], '一个：层级、旋转、编辑链接')
     await f.click(450, 150, { shiftKey: true })
-    assert.deepEqual(read(), ['1111', '1111', '0000', '1111', '1101g'], '两个：加上对齐、拉伸、组合，没有编辑链接')
+    assert.deepEqual(read(), [two, 'group'], '两个：加上对齐、拉伸、组合，没有编辑链接')
     f.interaction.select('all')
-    assert.deepEqual(read(), ['1111', '1111', '1111', '1111', '1101g'], '三个：全亮，除了编辑链接')
+    assert.deepEqual(read(), [three, 'group'], '三个：全亮，除了编辑链接')
     await f.interaction.runAction('group')
-    assert.deepEqual(read(), ['0000', '0000', '0000', '1111', '1101u'], '一个组：最后一格是解组')
+    assert.deepEqual(read(), [[...order.slice(0, -1), 'group'], 'ungroup'], '一个组：最后一格是解组')
   } finally { f.close() }
 })

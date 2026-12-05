@@ -22,13 +22,17 @@ export const readingParts = Object.freeze({
   // The quick buttons at the top left and the 操作 panel (#439). The old name of 逆时针旋转 leaves
   // out the comma of its keys (⇧ ,); the new one writes it. A click on the board that closes the
   // panel leaves the keys with the board, where the old one gives them back to the 操作 button
-  // (feature list, intentional differences).
+  // (feature list, intentional differences). Esc after 编辑链接 closes the link's editing and leaves the object
+  // chosen, where the old one's lets go of it too (#461): which is how the new one is seen to have
+  // opened the editing, its own dialog to come (#443).
   'quick-actions': {
     name: '左上快捷按钮和操作面板', read: readQuickActions, readings: 'quick-actions-readings.json', ready: '[data-testid="quick-actions.undo"]', port: 43407,
     adjust: (reading, old) => {
       const turn = old && reading.three?.panel?.buttons.find(([id]) => id === 'rotate-ccw')
       if (turn) turn[5] = '⇧ ,'
       if (reading.outside) reading.outside[1] = '（焦点去向按各自的，不比）'
+      const [lit] = old && reading.link?.[1] || []
+      if (lit) for (const state of reading.link[1]) if (['delete', 'duplicate'].includes(state[0])) state.splice(1, 2, 1, lit[2])
     },
   },
 })

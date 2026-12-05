@@ -10,7 +10,7 @@ import { measure } from './scenario.mjs'
 
 // Runs in the page, given the parts' helpers (scenario.mjs): what the steps read.
 const toolbar = parts => {
-  const { box, style, tile, ring, icon, tooltip } = parts
+  const { box, style, tile, ring, icon, tooltip, shape } = parts
   const round = v => Math.round(v * 10000) / 10000
   // The two apps name a few parts differently; the readings use one name.
   const names = { 'cowart.toolbar-drag-handle': 'handle', 'toolbar.handle': 'handle', 'tools.cowart-annotation': 'annotation' }
@@ -18,19 +18,6 @@ const toolbar = parts => {
     : names[e.dataset.testid] ?? (e.dataset.testid || '?').replace(/^tools\.(more\.)?/, '')
   const find = name => [...document.querySelectorAll('[data-testid]')].find(e => idOf(e) === name && e.getBoundingClientRect().width)
   const shown = list => [...list].filter(e => e.getBoundingClientRect().width)
-  // An icon as its drawing: each element's tag and geometry, whether inline or painted through a mask.
-  const shape = e => {
-    const i = e && e.querySelector('svg, .tlui-icon, .ui-icon')
-    if (!i) return null
-    let svg = i
-    if (i.tagName.toLowerCase() !== 'svg') {
-      const address = getComputedStyle(i).maskImage.match(/url\("(.*)"\)/)?.[1]
-      if (!address) return null
-      svg = new DOMParser().parseFromString(decodeURIComponent(address.replace(/^data:image\/svg\+xml,/, '')), 'image/svg+xml').documentElement
-    }
-    return [...svg.children].map(c => [c.tagName.toLowerCase(), ...[...c.attributes].filter(a => !['class', 'key'].includes(a.name))
-      .map(a => `${a.name}=${a.value}`).sort()].join(' '))
-  }
   const handle = () => find('handle')
   const bar = () => { let e = handle(); while (e && !e.contains(find('more-button'))) e = e.parentElement; return e }
   const items = () => shown(bar().querySelectorAll('button, [role="separator"]')).filter(e => !e.parentElement.closest('button'))

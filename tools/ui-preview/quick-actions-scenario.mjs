@@ -5,8 +5,9 @@ import { measure } from './scenario.mjs'
 // one, two and three objects and a group chosen, each time which buttons are greyed in the row and
 // in the panel; the panel opened, where it is painted and placed under its button, its buttons and
 // their keys, where the focus goes and how the arrows and Home and End move it, a choice leaving it
-// open, a click outside closing it; the panel's button while it is open; a hint in the row and in
-// the panel; undo and redo, duplicate and delete pressed. In both themes. The same steps run on the
+// open, Tab, a click outside closing it; 编辑链接 closing it and opening the link's editing; the
+// panel's button while it is open; a hint in the row and in the panel; undo and redo, duplicate and
+// delete pressed, and how many shapes are left. In both themes. The same steps run on the
 // old interface, to take the readings kept in quick-actions-readings.json, and on the new editor, to
 // check it against them; parts are found by the old app's test ids, which the new one keeps. Places
 // are taken from the undo button's left edge: in the old row the main menu and three more buttons
@@ -86,7 +87,8 @@ const quick = parts => {
   }
   const showing = t => onScreen(t.parentElement) && t.parentElement.checkVisibility({ visibilityProperty: true })
   const shown = () => [...document.querySelectorAll('[role="tooltip"]')].filter(showing).map(owner)
-  return { seen, rowStates, zone, panel, panelLooks, active, hint, shown, open: () => Boolean(content()), box, find }
+  const shapes = () => document.querySelectorAll('[data-shape-type]').length
+  return { seen, rowStates, zone, panel, panelLooks, active, hint, shown, shapes, open: () => Boolean(content()), box, find }
 }
 
 async function read(driver, expression) {
@@ -97,10 +99,10 @@ async function read(driver, expression) {
 }
 const centre = b => [b[0] + b[2] / 2, b[1] + b[3] / 2]
 const away = [1300, 300]
-// On the synthetic board (navigation-check.mjs and the old one alike): a rectangle, a blue one
-// and an ellipse.
+// On the synthetic board (readings-check.mjs gives the old app and the new editor the same one): a
+// rectangle, a blue one and an ellipse.
 const first = [300, 300], second = [600, 300]
-const codes = { ArrowRight: [39, 'ArrowRight'], ArrowLeft: [37, 'ArrowLeft'], Home: [36, 'Home'], End: [35, 'End'] }
+const codes = { ArrowRight: [39, 'ArrowRight'], ArrowLeft: [37, 'ArrowLeft'], Home: [36, 'Home'], End: [35, 'End'], Tab: [9, 'Tab'], Escape: [27, 'Escape'] }
 
 export async function readQuickActions(driver, { theme = 'light' } = {}) {
   const r = {}, move = async ([x, y], ms = 250) => { await driver.mouse('mouseMoved', x, y); await driver.wait(ms) }
@@ -162,8 +164,19 @@ export async function readQuickActions(driver, { theme = 'light' } = {}) {
   r.openButton = await read(driver, "t => t.seen('actions-menu.button')")
   await press('actions-menu.align-left')
   r.choice = [await read(driver, 't => t.open()'), await read(driver, 't => t.active()')]
+  await key('Tab')
+  r.tab = [await read(driver, 't => t.open()'), await read(driver, 't => t.active()')]
   await choose(away)
   r.outside = [await read(driver, 't => t.open()'), await read(driver, 't => t.active()')]
+  // 编辑链接 with one object chosen closes the panel and opens the link's editing: Esc then closes
+  // the editing and leaves the object chosen (on the board it would let go of it).
+  await choose(first)
+  await press('actions-menu.button')
+  await press('actions-menu.edit-link')
+  r.link = [await read(driver, 't => t.open()')]
+  await key('Escape'); await driver.wait(300)
+  r.link.push(await read(driver, 't => t.rowStates()'))
+  await choose(away)
 
   await letter('a', 4); await letter('g', 4)
   r.group = await greying()
@@ -173,15 +186,16 @@ export async function readQuickActions(driver, { theme = 'light' } = {}) {
   r.undone = await history()
   await press('quick-actions.redo')
   r.redone = await history()
-  await move(away)
+  // Let go first, so that what the click chooses does not hang on what they left chosen (#460).
+  await choose(away)
   await choose(first)
   // A hint in the row, below its button: one with room either side while the row starts at the
   // window's edge (until the main menu comes before it, #457).
   await move(await at('quick-actions.duplicate'), 900)
   r.rowHint = { look: await read(driver, "t => t.seen('quick-actions.duplicate')"), hint: await read(driver, "t => t.hint('quick-actions.duplicate')") }
   await press('quick-actions.duplicate')
-  r.duplicated = await read(driver, 't => t.rowStates()')
+  r.duplicated = [await read(driver, 't => t.rowStates()'), await read(driver, 't => t.shapes()')]
   await press('quick-actions.delete')
-  r.deleted = await read(driver, 't => t.rowStates()')
+  r.deleted = [await read(driver, 't => t.rowStates()'), await read(driver, 't => t.shapes()')]
   return r
 }

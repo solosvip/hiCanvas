@@ -1,5 +1,8 @@
 import { createCanvasSnapshot } from '../model/index.js'
-import { assertRecordBasis, getRecordDependencies, createCanvasInteraction, canvasToolRegistry, createEditorSession, executeCanvasCommands, recordCanvasTransaction, undoCanvasTransaction, redoCanvasTransaction } from '../engine/index.js'
+import {
+  assertRecordBasis, getRecordDependencies, createCanvasInteraction, canvasToolRegistry, createEditorSession, executeCanvasCommands, recordCanvasTransaction,
+  undoCanvasTransaction, redoCanvasTransaction, canvasHistoryLeft,
+} from '../engine/index.js'
 
 // An in-memory host boundary, using the same public command/history contracts
 // as HTTP. Tests drive the public interaction API and inspect saved records.
@@ -8,11 +11,8 @@ export async function creationFixture({ commands = [], beforeCommit, ...options 
   let current = initial, revision = 0, history, time = 0
   const commits = []
   const accept = result => { current = result.snapshot; return { ...result, revision: String(++revision) } }
-  // As the service answers an editor that names itself: what it has left to undo and redo (#439).
-  const left = actor => {
-    const entry = history?.actors.find(item => item.actor === actor)
-    return { undo: Boolean(entry?.undo.length), redo: Boolean(entry?.redo.length) }
-  }
+  // As the service answers the editor: what it has left to undo and redo (#439).
+  const left = actor => canvasHistoryLeft(history, actor)
   const session = await createEditorSession({ actor: 'creator', transport: {
     read: async ({ actor } = {}) => ({ snapshot: current, revision: String(revision), ...(actor && { history: left(actor) }) }), subscribe: () => () => {},
     commit: async request => {
