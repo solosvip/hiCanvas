@@ -100,3 +100,27 @@ test('选中一段视频：工具条拿到它（视频）、原图文件，不�
     assert.throws(() => write('shape:video-unrelated'), /需要一张图片或一段视频。/)
   } finally { f.close() }
 })
+
+// #443 part 4: a web page or a film hiCanvas made gets the toolbar too, with its kind; an embed of
+// someone else's page does not; locked, it may not be changed.
+test('选中一个生成的网页或影片：工具条拿到它和种类（web、film）；外部嵌入没有；锁着时不能改', async () => {
+  const page = (id, x, meta = {}) => ({ type: 'create_shape', id, shapeType: 'embed', x, y: 600, props: { w: 300, h: 200, url: 'data:text/html,<p>a</p>' },
+    meta: { cowartHtmlDraft: true, cowartHtmlDraftAssetUrl: `/assets/${id.slice(6)}.html`, ...meta } })
+  const outside = { type: 'create_shape', id: 'shape:outside', shapeType: 'embed', x: 1200, y: 600,
+    props: { w: 300, h: 200, url: 'https://www.youtube.com/watch?v=abcdefghijk' } }
+  const { snapshot } = executeCanvasCommands(createImageGallery().snapshot, [page('shape:web', 100), page('shape:film', 600, { cowartFilm: true }), outside])
+  const f = await setup(snapshot)
+  try {
+    const empty = { cropping: false, aspect: null, alt: null, file: null }
+    await f.click(250, 700)
+    assert.deepEqual(f.bar(), { id: 'shape:web', kind: 'web', editable: true, ...empty })
+    await f.click(750, 700)
+    assert.deepEqual(f.bar(), { id: 'shape:film', kind: 'film', editable: true, ...empty })
+    await f.click(1350, 700)
+    assert.equal(f.bar(), null, '外部嵌入没有')
+    await f.session.commitCommands([{ type: 'update', id: 'shape:web', changes: { isLocked: true } }])
+    f.interaction.select('clear')
+    await f.click(250, 700)
+    assert.equal(f.bar(), null, '锁着的点不中')
+  } finally { f.close() }
+})

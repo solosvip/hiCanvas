@@ -26,7 +26,8 @@ function decodeMedia(node, event, signal) {
     signal.addEventListener('abort', clean, { once: true })
   }), signal)
 }
-const mounted = (host, selector, shape) => [...(host?.querySelectorAll(selector) || [])].find(node => node.closest('[data-shape-id]')?.dataset.shapeId === shape.id || node.dataset.embedContent === shape.id)
+export const mounted = (host, selector, shape) => [...(host?.querySelectorAll(selector) || [])]
+  .find(node => node.closest('[data-shape-id]')?.dataset.shapeId === shape.id || node.dataset.embedContent === shape.id)
 
 async function imagePixels(source, doc, signal) {
   requireDocument(doc)
@@ -41,7 +42,7 @@ async function imagePixels(source, doc, signal) {
   } finally { image.removeAttribute('src'); if (canvas) canvas.width = canvas.height = 0 }
 }
 
-async function captureEmbed(shape, { document: doc, instances, signal, scale, cleanups }) {
+export async function captureEmbed(shape, { document: doc, instances, signal, scale, cleanups }) {
   requireDocument(doc)
   const description = describeEmbed(shape)
   if (!description.source) throw new Error('外部嵌入不提供隔离截图通道，无法输出此对象。')

@@ -41,6 +41,15 @@ const videos = [{ type: 'put', record: { id: 'asset:probe-video', typeName: 'ass
   props: { src: videoData.mp4, name: 'probe-clip.mp4', w: 320, h: 180, mimeType: 'video/mp4', isAnimated: true } } },
 { type: 'create_shape', id: 'shape:probe-video', shapeType: 'video', x: 760, y: 600,
   props: { w: 320, h: 180, assetId: 'asset:probe-video', time: 0, playing: false, autoplay: false } }]
+// A part read with pages (`pages`, #443) has a web page right of the shapes and a film below it,
+// each made by the board's own HTML route (a file of its own), as hiCanvas makes them.
+const style = 'body{margin:0;font:28px sans-serif;background:#f6efe2;color:#333}h1{margin:40px}'
+const pages = [
+  [`<!doctype html><html><head><meta charset="utf-8"><title>Probe page</title><style>${style}</style></head>`
+    + '<body><h1>Probe page</h1><p style="margin:40px">Synthetic content.</p></body></html>', 300, 'probe-page.html'],
+  ['<!doctype html><html><head><meta charset="utf-8"><title>Probe film</title><style>body{margin:0;background:#123;color:#fff;font:32px sans-serif}'
+    + '</style></head><body><h1 style="margin:40px">Probe film</h1></body></html>', 650, 'probe-film.html', { cowartFilm: true, cowartFilmDuration: 3 }],
+]
 try {
   await server.listen()
   const base = `http://127.0.0.1:${server.config.server.port}`
@@ -56,7 +65,11 @@ try {
     const id = (await api('/api/conversations/open', 'POST', { createNew: true, title })).conversation.id
     const { revision } = await api(`/api/canvas?conversation=${id}`)
     const operations = [...shapes, ...part.photos ? photos : [], ...part.videos ? videos : []]
-    await api(`/api/canvas/operations?conversation=${id}`, 'POST', { expectedRevision: revision, operations })
+    let at = (await api(`/api/canvas/operations?conversation=${id}`, 'POST', { expectedRevision: revision, operations })).revision
+    for (const [htmlContent, y, fileName, shapeMeta] of part.pages ? pages : []) {
+      at = (await api(`/api/canvas/html?conversation=${id}`, 'POST', { expectedRevision: at, htmlContent, fileName, x: 1000, y,
+        displayWidth: 400, displayHeight: 225, avoidOverlap: false, ...shapeMeta && { shapeMeta } })).revision
+    }
     return id
   }
   const boards = { light: await board(`${part.name}检查（浅色）`), dark: await board(`${part.name}检查（深色）`) }

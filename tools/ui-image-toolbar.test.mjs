@@ -3,7 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createElement as h } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { createCanvasInteraction, createEditorSession } from '../engine/index.js'
+import { createCanvasInteraction, createEditorSession, executeCanvasCommands } from '../engine/index.js'
 import { UiRoot } from '../ui/kit/index.js'
 import { MediaToolbar } from '../ui/media-toolbar.js'
 import { chosenBox } from '../ui/context-toolbar.js'
@@ -11,8 +11,9 @@ import { createImageGallery } from './renderer-preview/image-fixtures.js'
 import { memoryTransport } from './renderer-preview/transport.js'
 import { createVideoFixture } from './renderer-preview/video-fixtures.js'
 
-// #443: the toolbar over a chosen image or video, drawn once (before it is measured and placed, which
-// the native checks image-toolbar and video-toolbar hold to the old one's readings, with keys and focus).
+// #443: the toolbar over a chosen image, video, web page or film, drawn once (before it is measured and
+// placed, which the native checks image-toolbar, video-toolbar and page-toolbar hold to the old one's
+// readings, with keys and focus).
 async function setup(snapshot = createImageGallery().snapshot) {
   let time = 0
   const transport = memoryTransport(snapshot)
@@ -107,6 +108,25 @@ test('选中一段视频：一条「视频」工具条，替换、下载原图�
     const alt = f.draw()
     assert.deepEqual(ids(alt), ['video-toolbar', 'media-toolbar.alt-text-input', 'tool.media-alt-text-confirm'])
     assert.match(alt, /placeholder="描述这段视频…" aria-label="替代文本" value=""/)
+  } finally { f.close() }
+})
+
+test('选中生成的网页或影片：「AI 网页工具栏」「AI 影片工具栏」，只有「导出」一个开菜单的按钮，测试编号同旧版；不在 Tab 的顺序里', async () => {
+  const page = (id, x, meta = {}) => ({ type: 'create_shape', id, shapeType: 'embed', x, y: 600, props: { w: 300, h: 200, url: 'data:text/html,<p>a</p>' },
+    meta: { cowartHtmlDraft: true, ...meta } })
+  const { snapshot } = executeCanvasCommands(createImageGallery().snapshot, [page('shape:web', 100), page('shape:film', 600, { cowartFilm: true })])
+  const f = await setup(snapshot)
+  try {
+    for (const [point, name, id] of [[[250, 700], 'AI 网页工具栏', 'web'], [[750, 700], 'AI 影片工具栏', 'film']]) {
+      await f.click(...point)
+      const bar = f.draw()
+      assert.match(bar, new RegExp(`<div role="toolbar" aria-label="${name}" data-testid="${id}-toolbar"`))
+      assert.deepEqual(ids(bar), [`${id}-toolbar`, `tool.cowart-export-html-shape:${id}`])
+      assert.deepEqual(labels(bar), ['导出'])
+      assert.match(bar, /<button[^>]*aria-haspopup="menu"[^>]*>/)
+      assert.match(bar, /<button[^>]*tabindex="-1"[^>]*data-status="idle"|<button[^>]*data-status="idle"[^>]*tabindex="-1"/)
+      assert.match(bar, /<span class="ui-export-name">导出<\/span><span class="ui-export-chevron">/)
+    }
   } finally { f.close() }
 })
 

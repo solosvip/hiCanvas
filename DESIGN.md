@@ -162,6 +162,24 @@ colors:
   ui-menu-shadow-near-dark: "#00000080"
   ui-menu-shadow-far: "#00000024"
   ui-menu-shadow-far-dark: "#00000080"
+  ui-export-surface: "#ffffff"
+  ui-export-surface-dark: "#202025"
+  ui-export-border: "#e4e4e7"
+  ui-export-border-dark: "#33333d"
+  ui-export-ink: "#18181b"
+  ui-export-ink-dark: "#d9d9d9"
+  ui-export-hover: "#f4f4f5"
+  ui-export-hover-dark: "#ffffff0d"
+  ui-export-chevron: "#71717a"
+  ui-export-chevron-dark: "#bdc0c2"
+  ui-export-shadow-far: "#0000001a"
+  ui-export-shadow-far-dark: "#00000080"
+  ui-export-shadow-near: "#0000000f"
+  ui-export-shadow-near-dark: "#00000080"
+  ui-export-failure: "#bd492e"
+  ui-export-failure-dark: "#fb923c"
+  ui-export-failure-shadow: "#0f172a26"
+  ui-export-failure-shadow-dark: "#00000080"
   ui-bar-shadow-near: "#00000029"
   ui-bar-shadow-near-dark: "#000000aa"
   ui-bar-shadow-mid: "#0000003d"
@@ -203,6 +221,14 @@ typography:
     fontSize: 13px
     fontWeight: 500
     lineHeight: 13px
+  ui-export-row:
+    fontFamily: 'Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
+    fontSize: 13px
+    fontWeight: 400
+  ui-export-failure:
+    fontFamily: 'Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
+    fontSize: 12px
+    fontWeight: 400
   ui-button-label:
     fontFamily: 'Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
     fontSize: 12px
@@ -359,6 +385,22 @@ spacing:
   ui-image-alt-pad: 12px
   ui-annotation-edit: 104px
   ui-annotation-html: 138px
+  ui-export: 90px
+  ui-export-gap: 7px
+  ui-export-icon: 16px
+  ui-export-chevron: 13px
+  ui-export-menu: 132px
+  ui-export-row: 34px
+  ui-export-row-pad: 9px
+  ui-export-row-icon: 14px
+  ui-export-shadow-far-y: 10px
+  ui-export-shadow-far-blur: 30px
+  ui-export-shadow-near-y: 2px
+  ui-export-shadow-near-blur: 8px
+  ui-export-failure: 280px
+  ui-export-failure-pad: 10px
+  ui-export-failure-shadow-y: 3px
+  ui-export-failure-shadow-blur: 12px
   ui-toolbar-lock-overlap: 2px
   ui-button-overlap: 4px
   ui-zone-rim: 2px
@@ -484,10 +526,13 @@ rounded:
   ui-ai-mark: 4px
   ui-slider-range: 14px
   ui-slider-thumb: 999px
+  ui-export-menu: 10px
+  ui-export-row: 7px
   minimap-viewport: 3.6px
 motion:
   toast-in: 200ms
   ui-tooltip-delay: 700ms
+  ui-export-chevron: 120ms
 opacity:
   ui-sending: 0.65
 components:
@@ -610,6 +655,8 @@ Cowart 与 tldraw 的既有组件是本轮沿用的上游界面。`src/styles/co
 图片工具条（`ui/context-toolbar.js`、`ui/image-toolbar.js`，#443 第一部分，2026-12-05 对照旧版实测，浅色深色读数相等，读数在 `tools/ui-preview/image-toolbar-readings.json`）：只选中一张能改的图片时，在它上方出现一条和菜单同一身的工具条（ui-surface 底、圆角 ui-menu、两层 ui-menu-shadow 加一圈 ui-rim 内描边；字也和菜单一样用浏览器默认的抗锯齿），高 ui-button，左右内边距 ui-bar-pad，按钮左右各压邻居一半 ui-button-overlap；对准图片（裁剪时对准裁剪框）的中线，离图片上边 ui-context-toolbar-gap，离窗口四边至少 ui-context-toolbar-edge，跟着画面走，拖动、缩放、旋转时不出现。平时四个按钮：替换、裁剪、下载原图、替代文本（图标是 ui-tool-label 字的「文」），提示在按钮上方；这些按钮不在 Tab 的顺序里（Tab 在形状之间走），同旧版。裁剪时：缩放滑块放在左右各 ui-slider-pad 的格子里，宽 ui-crop-zoom，轨道高 ui-crop-track、指上去是手形，圆钮 ui-crop-thumb，其余同样式面板的滑块；纵横比按钮宽 ui-crop-aspect、图标 ui-icon 大小；确定的左边是一条 ui-rim 粗的 ui-line 竖线，竖线前隔 ui-bar-pad。纵横比菜单开在按钮上方、居中、相隔 ui-context-toolbar-gap，和菜单同一身，现在的比例前面打勾。写描述时：描述框宽 ui-image-alt-field，离工具条左边 ui-image-alt-pad，上下和右边内边距 ui-image-alt-pad，字 ui-label、颜色 ui-ink，没写时的提示字 ui-muted。平时替代文本后面还有两个带字的按钮（#443 第二部分，2026-12-05 对照旧版实测）：按标注修改（荧光笔图标）、按标注生成网页（窗口图标），图标后隔 ui-tool-label-gap 跟着 ui-tool-label 字，左右内边距 md，至少分别宽 ui-annotation-edit、ui-annotation-html；正在发送时变灰（ui-muted）、半透明（ui-sending）、不能点；发出去了图标换成对勾、连字带图标变 success 绿，没发成换成警告三角、变 error 橙，过 2.2 秒回到原样；提示跟着说现在的状态。
 
 视频工具条（`ui/media-toolbar.js`，#443 第三部分，2026-12-05 对照旧版实测，浅色深色读数相等，读数在 `tools/ui-preview/video-toolbar-readings.json`）：和图片工具条同一身、同一套按钮尺寸，三个按钮替换（图片上传图标）、下载原图、替代文本（扫描文字图标）；写描述时的描述框和确定与图片的一样，只是提示的字。
+
+网页、影片工具条的「导出」（`ui/export-menu.js`，#443 第四部分之一，2026-12-05 对照旧版实测，浅色深色读数相等，读数在 `tools/ui-preview/page-toolbar-readings.json`；浅色截图逐像素差在 3 个色阶以内）：和图片工具条同一身，「导出」是一个带字的工具按钮，至少 ui-export 宽，图标 ui-export-icon、和字隔 ui-export-gap，字后一个 ui-export-chevron 大小、ui-export-chevron 颜色的小箭头，菜单开着时用 ui-export-chevron 的时长翻过来；开着时按钮不留底，只有指针在上面时有 ui-tile。菜单不是别的菜单那一身，是旧版自己的一张卡片：ui-export-surface 底、ui-rim 宽的 ui-export-border 边、圆角 ui-export-menu、内边距 xs、ui-export-shadow-far 与 ui-export-shadow-near 两层阴影，至少 ui-export-menu 宽，开在按钮上方 ui-menu-offset、左边对齐；行高 ui-export-row，左右内边距 ui-export-row-pad，图标 ui-export-row-icon、和字隔 sm，字用 ui-export-row、ui-export-ink 色，行自己铺 ui-export-surface 底，圆角 ui-export-row，行与行不叠，指针或键盘所在的那一行整行铺 ui-export-hover（不用别的菜单那种缩进的格子）。导出中按钮用 ui-sending 的不透明度，做完变 success 色、没做成变 error 色，同按标注的两个按钮；没做成时按钮上方 sm 处、左边对齐一个 ui-export-failure 宽的框写原因：ui-export-surface 底、圆角 md、内边距 ui-export-failure-pad 和 md、ui-export-failure-shadow 阴影，字用 ui-export-failure、ui-export-failure 色。旧版这个菜单没有深色样式，深色下仍是白的；新版深色时这些颜色换成各自的 -dark（底同工具条、边、字、指针所在的行、小箭头、原因框都跟着变深），由用户在决策页确认。
 
 返回内容（`ui/back-to-content.js`）：在左上角那一列里，离上面的东西 ui-helper-gap、离窗口左边 ui-helper-inset；ui-zone 底色、圆角 ui-helper，左右内边距 md，左向箭头用 ui-icon，和字隔 ui-helper-label-gap，字用 ui-button-label；没有悬停提示。
 

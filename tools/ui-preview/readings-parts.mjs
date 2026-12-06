@@ -7,6 +7,7 @@ import { readContextMenu } from './context-menu-scenario.mjs'
 import { readStylePanel } from './style-panel-scenario.mjs'
 import { readImageToolbar } from './image-toolbar-scenario.mjs'
 import { readVideoToolbar } from './video-toolbar-scenario.mjs'
+import { adjustPageToolbar, readPageToolbar } from './page-toolbar-scenario.mjs'
 
 // The parts of the new editor's interface held to readings of the old one's, by name: the steps
 // that read it (the same on both), the file the old one's readings are kept in, what shows once
@@ -224,5 +225,11 @@ export const readingParts = Object.freeze({
     adjust: (reading, old) => {
       if (old && reading.alt?.outside === false) reading.alt.outside = true
     },
+  },
+  // The toolbar over a web page and a film hiCanvas made (#443), on a board with them (`pages`); what
+  // is left out on purpose is in page-toolbar-scenario.mjs.
+  'page-toolbar': {
+    name: '网页影片工具条', read: readPageToolbar, readings: 'page-toolbar-readings.json', ready: '[data-testid="main-menu.button"]', port: 43415,
+    pages: true, adjust: adjustPageToolbar,
   },
 })

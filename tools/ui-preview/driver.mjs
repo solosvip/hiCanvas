@@ -1,16 +1,19 @@
 // An offscreen window driven the way a person would drive it (#437): pointer and keys go in
 // through the browser's own input protocol, so hover, focus rings, hints and menus behave as
-// they do for real. The page may only load from `base`; anything else is refused and listed.
+// they do for real. The page may only load from `base` (and, with `pages`, the isolated content host
+// on its own loopback port under *.localhost, where generated pages are shown); anything else is
+// refused and listed.
 import { BrowserWindow } from 'electron'
 
 const wait = ms => new Promise(done => setTimeout(done, ms))
 
-export async function openDriver({ url, base, width = 1440, height = 900, ready, partition }) {
+export async function openDriver({ url, base, width = 1440, height = 900, ready, partition, pages = false }) {
   const window = new BrowserWindow({ show: false, width, height, useContentSize: true, webPreferences: {
     offscreen: true, sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false, partition } })
   const page = window.webContents, refused = []
   page.session.webRequest.onBeforeRequest((details, callback) => {
     const ok = [base, base.replace(/^http/, 'ws'), 'data:', 'blob:', 'devtools:'].some(start => details.url.startsWith(start))
+      || pages && /^(?:http|ws):\/\/[a-z0-9-]+\.localhost:\d+\//.test(details.url)
     if (!ok) refused.push(details.url)
     callback({ cancel: !ok })
   })

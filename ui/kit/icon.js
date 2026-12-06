@@ -28,16 +28,17 @@ export const unmasked = icon => Object.freeze({ unmasked: icon })
 // as the old interface draws its icons, the text's colour cut out by the icon as a mask, so that
 // its edges are smoothed the same way: drawn as SVG itself, small rounds came out up to 22
 // colour levels off the old ones (#439). One given through unmasked() is drawn as SVG.
-export function Icon({ icon, small = false }) {
+export function Icon({ icon, small = false, strokeWidth }) {
   const className = small ? 'ui-icon ui-icon-small' : 'ui-icon'
   // No icon: its place kept empty, as the old menus keep a tick's on a row that is off (#458).
   if (icon == null) return h('span', { className: `${className} ui-icon-empty`, 'aria-hidden': true })
-  if (icon?.unmasked) return svgIcon(icon.unmasked, className)
+  if (icon?.unmasked) return svgIcon(icon.unmasked, className, strokeWidth)
   return h('span', { className, 'aria-hidden': true, style: { '--ui-icon-mask': maskOf(icon) } })
 }
 
-function svgIcon(icon, className) {
-  const props = { className: `${className} ui-icon-unmasked`, 'aria-hidden': true, focusable: false }
+// `strokeWidth` thickens a Lucide icon's lines (the old 导出's tick, #443).
+function svgIcon(icon, className, strokeWidth) {
+  const props = { className: `${className} ui-icon-unmasked`, 'aria-hidden': true, focusable: false, ...(strokeWidth && { strokeWidth }) }
   if (!Array.isArray(icon)) return h(icon, props)
   return h('svg', { ...frame, xmlns: 'http://www.w3.org/2000/svg', width: 24, height: 24, ...props },
     icon.map(([tag, values], i) => h(tag, { key: i, ...camelCased(values) })))

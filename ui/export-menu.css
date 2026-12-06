@@ -1,0 +1,114 @@
+/* 导出 on a web page's or film's toolbar (ui/export-menu.js), as the old one's: a labelled tool with a
+   wider icon, a little apart from its name, and a chevron that turns over while its menu is open;
+   greyed while exporting, green once done, orange when not, as the annotation buttons. */
+.ui-export-box {
+  position: relative;
+  display: flex;
+  align-self: stretch;
+}
+
+.ui-export {
+  min-width: var(--spacing-ui-export);
+  gap: var(--spacing-ui-export-gap);
+}
+
+.ui-export > .ui-icon {
+  width: var(--spacing-ui-export-icon);
+  height: var(--spacing-ui-export-icon);
+}
+
+.ui-export-chevron {
+  display: flex;
+  color: var(--color-ui-export-chevron);
+  transition: transform var(--motion-ui-export-chevron) ease;
+}
+
+.ui-export-chevron > .ui-icon {
+  width: var(--spacing-ui-export-chevron);
+  height: var(--spacing-ui-export-chevron);
+}
+
+.ui-export[data-state="open"] .ui-export-chevron {
+  transform: rotate(180deg);
+}
+
+/* Open, it keeps no tile of its own (the turned chevron says so), only the pointer's while over it. */
+.ui-export.ui-button[data-state="open"]:not(:disabled)::before {
+  background-image: none;
+}
+
+.ui-export.ui-button[data-state="open"]:hover:not(:disabled)::before {
+  background-color: var(--color-ui-tile);
+}
+
+.ui-export[data-status="sending"] {
+  opacity: var(--opacity-ui-sending);
+}
+
+.ui-export[data-status="sent"] {
+  color: var(--color-success);
+}
+
+.ui-export[data-status="error"] {
+  color: var(--color-error);
+}
+
+/* Its menu: a card of its own look, as the old one's (not the other menus'), rows with an icon. */
+.ui-menu.ui-export-menu {
+  min-width: var(--spacing-ui-export-menu);
+  padding: var(--spacing-xs);
+  border: var(--spacing-ui-rim) solid var(--color-ui-export-border);
+  border-radius: var(--radius-ui-export-menu);
+  background: var(--color-ui-export-surface);
+  box-shadow:
+    var(--spacing-none) var(--spacing-ui-export-shadow-far-y) var(--spacing-ui-export-shadow-far-blur) var(--color-ui-export-shadow-far),
+    var(--spacing-none) var(--spacing-ui-export-shadow-near-y) var(--spacing-ui-export-shadow-near-blur) var(--color-ui-export-shadow-near);
+}
+
+.ui-export-menu .ui-menu-item {
+  min-height: var(--spacing-ui-export-row);
+  height: var(--spacing-ui-export-row);
+  padding: var(--spacing-none) var(--spacing-ui-export-row-pad);
+  gap: var(--spacing-sm);
+  border-radius: var(--radius-ui-export-row);
+  background: var(--color-ui-export-surface);
+  color: var(--color-ui-export-ink);
+  font-family: var(--font-ui-export-row);
+  font-size: var(--text-ui-export-row);
+  font-weight: var(--font-weight-ui-export-row);
+}
+
+/* Its rows lie one after another, not drawn over each other as the other menus' are. */
+.ui-export-menu .ui-menu-item + .ui-menu-item {
+  margin-top: var(--spacing-none);
+}
+
+/* The row under the pointer, or the keys', fills, from edge to edge (no tile inside it). */
+.ui-export-menu .ui-menu-item:is(:hover, :focus-visible, [data-highlighted]) {
+  background: var(--color-ui-export-hover);
+}
+
+.ui-export-menu .ui-menu-item::before {
+  content: none;
+}
+
+.ui-export-menu .ui-icon {
+  width: var(--spacing-ui-export-row-icon);
+  height: var(--spacing-ui-export-row-icon);
+}
+
+/* Why an export was not done, in a box over the button, from its start. */
+.ui-export-failure {
+  position: absolute;
+  bottom: calc(100% + var(--spacing-sm));
+  left: var(--spacing-none);
+  width: var(--spacing-ui-export-failure);
+  padding: var(--spacing-ui-export-failure-pad) var(--spacing-md);
+  border-radius: var(--radius-md);
+  background: var(--color-ui-export-surface);
+  box-shadow: var(--spacing-none) var(--spacing-ui-export-failure-shadow-y) var(--spacing-ui-export-failure-shadow-blur) var(--color-ui-export-failure-shadow);
+  color: var(--color-ui-export-failure);
+  font-family: var(--font-ui-export-failure);
+  font-size: var(--text-ui-export-failure);
+  font-weight: var(--font-weight-ui-export-failure);
+}

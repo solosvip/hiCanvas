@@ -10,6 +10,7 @@ import { createWindowClipboard } from './clipboard.js'
 import { createBookmarkMediaClient } from './bookmark-media-client.js'
 import { createMediaIntake } from './media-intake.js'
 import { saveOriginal } from './save-original.js'
+import { createPageExport } from './page-export.js'
 import { guardSaves, noticeShows } from './save-guard.js'
 import { offerConflictBackup } from './conflict-backup.js'
 import { createToasts } from './toasts.js'
@@ -128,10 +129,10 @@ export async function mountNewEditor(host, {
       beginToolDrag: (event, options) => input.beginToolDrag(event, options),
       navigate: action => input.navigate(action, null, view.performance.now()),
       attachMinimap: place => attachMinimap(place, interaction, { store: session.store, pageId, host: canvas, dispatch: input.dispatch }),
-      // The media toolbar's 替换, 下载原图, 按标注修改 and 按标注生成网页 (#443).
+      // The media toolbar's 替换, 下载原图, 按标注修改 and 按标注生成网页, and a page's or film's 导出 (#443).
       media: {
         replace: id => media?.chooseReplacement(id), download: file => saveOriginal(document, file),
-        annotate: (kind, id) => annotations[kind](id),
+        annotate: (kind, id) => annotations[kind](id), exportPage: createPageExport({ session, document, host: canvas }),
       },
     })
     disposers.push(() => ui.unmount())
