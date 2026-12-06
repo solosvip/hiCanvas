@@ -33,6 +33,7 @@ export function attachCanvasInput(host, interaction, { onError = () => {}, mac }
     if (target?.closest?.('[role="menu"], [role="listbox"], [role="dialog"], dialog')) return { owner: 'menu' }
     if (target?.closest?.('input, textarea, [contenteditable]:not([contenteditable="false"])')) return { owner: 'form' }
     if (target?.closest?.('select')) return { owner: 'select' }
+    if (target?.closest?.('[role="slider"]')) return { owner: 'slider' }
     const control = target?.closest?.('button, a')
     if (control?.getAttribute('aria-haspopup') === 'menu') return { owner: 'menu-trigger', expanded: control.getAttribute('aria-expanded') === 'true' }
     if (target?.closest?.('a')) return { owner: 'anchor' }

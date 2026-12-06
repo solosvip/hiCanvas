@@ -101,6 +101,19 @@ test('非输入控件保留激活、四方向及Space组合；链接上的Esc不
   }
 })
 
+// #443: on a slider (the crop's zoom, the style panel's opacity), as in the old app, its own keys stay
+// with it (Esc there is its own too: the crop's ends cropping), the board's shortcuts go on.
+test('滑块上：方向、Home/End、Page Up/Down、Enter、Space、Esc 留给它；工具字母等快捷键照常给画板，同旧版', async () => {
+  const f = await fixture()
+  try {
+    f.interaction.select('all'); f.interaction.setInputContext({ owner: 'slider' })
+    for (const key of ['Enter', ' ', 'Escape', 'ArrowLeft', 'ArrowUp', 'Home', 'End', 'PageUp', 'PageDown']) assert.equal(f.key(key), false, key)
+    assert.deepEqual(f.interaction.state.get().selectedIds, ['shape:a', 'shape:b'], 'Esc 不取消选中')
+    assert.deepEqual(f.interaction.state.get().camera, { x: 0, y: 0, z: 1 })
+    assert.equal(f.key('h'), true); assert.equal(f.interaction.state.get().toolId, 'hand')
+  } finally { f.close() }
+})
+
 test('非输入控件上Tab与Shift+Tab留给浏览器移动焦点，不切换画布选择；画布焦点照旧切换（#230）', async () => {
   for (const owner of ['button', 'toolbar-button', 'anchor', 'menu-trigger']) {
     const f = await fixture()
