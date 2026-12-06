@@ -18,6 +18,7 @@ import { adjustFilmBar, readFilmBar } from './film-bar-scenario.mjs'
 import { adjustScreenReader, readScreenReader, screenReaderBoard } from './screen-reader-scenario.mjs'
 import { hostMenuBoard, readHostMenu } from './host-menu-scenario.mjs'
 import { adjustSlidesShow, readSlidesShow } from './slides-show-scenario.mjs'
+import { adjustEmbedDialog, readEmbedDialog } from './embed-dialog-scenario.mjs'
 
 // The parts of the new editor's interface held to readings of the old one's, by name: the steps
 // that read it (the same on both), the file the old one's readings are kept in, what shows once
@@ -302,6 +303,12 @@ export const readingParts = Object.freeze({
   'slides-panel': {
     name: 'AI 幻灯片生成面板', read: readSlidesPanel, readings: 'slides-panel-readings.json', ready: '[data-testid="main-menu.button"]', port: 43425,
     board: emptySlidesBoard, adjust: adjustSlidesPanel,
+  },
+  // 创建嵌入 (#443 part 7), opened from the main menu and with ⌘I, on the three shapes. The two embeds it
+  // makes ask for their services' pages, which are turned away as every outside page is.
+  'embed-dialog': {
+    name: '创建嵌入对话框', read: readEmbedDialog, readings: 'embed-dialog-readings.json', ready: '[data-testid="main-menu.button"]', port: 43426,
+    adjust: adjustEmbedDialog, refuses: ['https://www.youtube.com/embed/dQw4w9WgXcQ', 'https://www.desmos.com/calculator/abcdefghij?embed'],
   },
 })
 

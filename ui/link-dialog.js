@@ -48,8 +48,8 @@ function OpenLinkDialog({ interaction }) {
     onOpenAutoFocus: event => { event.preventDefault(); field.current?.focus(); field.current?.select() },
     onCloseAutoFocus: event => event.preventDefault(),
   },
-  h('div', { className: 'ui-link-row' },
-    h('label', { htmlFor: `${id}-url`, className: 'ui-link-label' }, text.url),
+  h('div', { className: 'ui-url-row' },
+    h('label', { htmlFor: `${id}-url`, className: 'ui-url-label' }, text.url),
     h(TextField, {
       id: `${id}-url`, ref: field, value: draft.url, placeholder: text.placeholder, inputMode: 'url', autoComplete: 'url', spellCheck: false,
       maxLength: 8192, 'aria-invalid': !draft.valid || undefined, 'aria-describedby': `${id}-hint`,
@@ -60,5 +60,5 @@ function OpenLinkDialog({ interaction }) {
         if (draft.valid) run('submit')
       },
     })),
-  h('div', { id: `${id}-hint`, className: 'ui-link-hint', role: failure ? 'alert' : undefined }, failure ?? view.hint))
+  h('div', { id: `${id}-hint`, className: 'ui-url-hint', role: failure ? 'alert' : undefined }, failure ?? view.hint))
 }

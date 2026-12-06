@@ -1,0 +1,46 @@
+/* 创建嵌入 (ui/embed-dialog.js, #443 part 7), as the old one was read on 2026-12-06; ui/ui.css takes it
+   in. ui-dialog-min-width wide on both pages, no line under the title. The services: the list is
+   ui-dialog-gutter in from either side and ui-dialog-pad from the bottom, a row (the kit's menu row)
+   for each, its name from the left. The address: the row and the line of 编辑链接 (ui-url-*), the line
+   in ui-ink (ui-danger when it says what will not do); 返回 alone at the left of the bottom row. */
+.ui-embed-dialog {
+  width: var(--spacing-ui-dialog-min-width);
+}
+
+.ui-embed-list {
+  padding: var(--spacing-none) var(--spacing-ui-dialog-gutter) var(--spacing-ui-dialog-pad);
+}
+
+.ui-embed-service {
+  width: 100%;
+  font: inherit;
+  background: transparent;
+  border: none;
+}
+
+.ui-embed-service > span {
+  flex: auto;
+  text-align: left;
+}
+
+.ui-embed-dialog .ui-url-hint {
+  color: var(--color-ui-ink);
+}
+
+/* An address the service will not take, or what went wrong, in ui-danger. */
+.ui-embed-dialog .ui-url-hint[data-wrong] {
+  color: var(--color-ui-danger);
+}
+
+.ui-embed-back {
+  margin-right: auto;
+}
+
+/* Its body shows a scroll bar should a short window ever make it need one, as the old one's. */
+.ui-embed-dialog .ui-dialog-body {
+  scrollbar-width: auto;
+}
+
+.ui-embed-dialog .ui-dialog-body::-webkit-scrollbar {
+  display: block;
+}

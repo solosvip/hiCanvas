@@ -11,6 +11,7 @@
 @import './slides-show.css';
 @import './film-options.css';
 @import './slides-pages.css';
+@import './embed-dialog.css';
 
 /* It lies over the board and takes the pointer only where it has something. */
 .ui-canvas-host,
@@ -391,28 +392,28 @@
 
 /* 编辑链接 (#443): ui-dialog-min-width wide whatever it says, its field's row ui-dialog-row high, the
    words before the field md from it, and the line under it ui-dialog-pad below; those two words in
-   ui-ink-strong, as the old one's. */
+   ui-ink-strong, as the old one's. The row and the line are 创建嵌入's too (embed-dialog.css). */
 .ui-link-dialog {
   width: var(--spacing-ui-dialog-min-width);
 }
 
-.ui-link-row {
+.ui-url-row {
   display: flex;
   align-items: center;
   gap: var(--spacing-md);
   height: var(--spacing-ui-dialog-row);
 }
 
-.ui-link-row .ui-field {
+.ui-url-row .ui-field {
   flex: auto;
 }
 
-.ui-link-label,
-.ui-link-hint {
+.ui-url-label,
+.ui-url-hint {
   color: var(--color-ui-ink-strong);
 }
 
-.ui-link-hint {
+.ui-url-hint {
   margin-top: var(--spacing-ui-dialog-pad);
 }
 
