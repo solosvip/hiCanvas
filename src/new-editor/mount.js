@@ -25,6 +25,7 @@ import { keepPreferences } from './preferences.js'
 import { createPageEditing } from './page-edit.js'
 import { createResultInsert, measureInWindow } from './image-results.js'
 import { MenuExtras } from './MenuExtras.jsx'
+import { createImageGeneration } from './image-generation.js'
 
 // The page's own storage, or none where it is refused.
 const pageStorage = view => { try { return view.localStorage ?? null } catch { return null } }
@@ -58,7 +59,8 @@ export async function mountNewEditor(host, {
     stillWanted()
     const canvas = document.createElement('div')
     canvas.className = 'hicanvas-new-editor-canvas'
-    canvas.tabIndex = 0
+    // Focused by a press or by the editor, but no stop of Tab, as the old board (#498): the keys reach it by 将焦点移至画布.
+    canvas.tabIndex = -1
     canvas.setAttribute('aria-label', '画板')
     host.append(canvas)
     disposers.push(() => canvas.remove())
@@ -154,6 +156,8 @@ export async function mountNewEditor(host, {
         exportSlides: createSlidesExport({ session, channel, document, host: canvas, theme: () => interaction.state.get().theme }),
         editPage: id => pageEdit.begin(id), finishPageEdit: id => pageEdit.finish(id),
       },
+      // The panel under an AI image frame: the image models and its prompt sent (#447).
+      generation: createImageGeneration({ session, channel, pageId }),
     })
     disposers.push(() => ui.unmount())
     media = createMediaIntake({ area: dropArea, canvas, session, interaction, metadata, onError: report })

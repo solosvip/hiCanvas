@@ -27,9 +27,10 @@ const dark = [...base.matchAll(/--([a-z]+)-([\w-]+)-dark:/g)].map(([, group, nam
   if (!new RegExp(`--${group}-${name}:`).test(base)) throw new Error(`深色令牌没有对应的浅色令牌：${group}-${name}`)
   return `  --${group}-${name}: var(--${group}-${name}-dark);\n`
 }).join('')
-// The official format has no group for durations (#422) nor for how see-through a part is (#443):
-// DESIGN.md keeps them under its own `motion:` and `opacity:` keys, which the export leaves out, and
-// they are written here as --motion-<name> and --opacity-<name>.
+// The official format has no group for durations (#422), for how see-through a part is (#443) nor for
+// which part lies over which (#447): DESIGN.md keeps them under its own `motion:`, `opacity:` and
+// `layer:` keys, which the export leaves out, and they are written here as --motion-<name>,
+// --opacity-<name> and --layer-<name>.
 const front = design.match(/^---\n([\s\S]*?)\n---/)[1]
 const ownGroup = (key, valid, wrong) => [...(front.match(new RegExp(`^${key}:\\n((?: {2}.*\\n?)*)`, 'm'))?.[1] ?? '').matchAll(/^ {2}([\w-]+):\s*(\S+)\s*$/gm)]
   .map(([, name, value]) => {
@@ -38,6 +39,7 @@ const ownGroup = (key, valid, wrong) => [...(front.match(new RegExp(`^${key}:\\n
   }).join('')
 const motion = ownGroup('motion', /^(?:\d+|\d*\.\d+)m?s$/, '动效时长令牌需要毫秒或秒')
 const opacity = ownGroup('opacity', /^(?:0|1|0?\.\d+)$/, '不透明度令牌需要 0 到 1 之间的数')
+const layer = ownGroup('layer', /^\d+$/, '层级令牌需要不带单位的整数')
 // Nor does it write a line height given as a ratio of the font size (#442), which the browser
 // lays out unlike the same height in pixels: the old interface's 1.6 × 12px lines are 19.1875
 // high, 19.2px ones 19.2031. They are written here as --leading-<name>.
@@ -46,7 +48,7 @@ const ratios = [...typography.matchAll(/^ {2}([\w-]+):\n((?: {4}.*\n?)*)/gm)].fl
   const value = body.match(/^ {4}lineHeight:\s*(\S+)\s*$/m)?.[1]
   return value && /^(?:\d+|\d*\.\d+)$/.test(value) ? [`  --leading-${name}: ${value};\n`] : []
 }).join('')
-const added = ratios + motion + opacity
+const added = ratios + motion + opacity + layer
 const completed = added ? base.replace(/\n\}\s*$/, `\n${added}}\n`) : base
 // All the tokens as one sheet, which the numbers below are read from. It is written as two: the
 // interface's own (named ui-*) in ui-tokens.css, the rest in tokens.css, so that neither outgrows
@@ -82,7 +84,7 @@ const textTokens = {
   cursorShadowBlur: 'spacing-cursor-shadow-blur', cursorShadowOffset: 'spacing-cursor-shadow-offset',
   cardShadowNear: 'color-card-shadow-near', cardShadowFar: 'color-card-shadow-far',
   filmShadow: 'color-film-shadow', filmShadowFall: 'spacing-film-shadow-fall', filmShadowBlur: 'spacing-film-shadow-blur',
-  embedRadius: 'radius-md', cardRadius: 'radius-sm',
+  embedRadius: 'radius-md', cardRadius: 'radius-sm', filmBarBreakpoint: 'spacing-film-bar-breakpoint',
 }
 const paintTokens = { cardPaints: ['card', 'background', 'border', 'ink', 'line', 'muted', 'copy'], placeholderPaints: ['placeholder', 'surface', 'border', 'ink'] }
 const plain = token => {
@@ -98,7 +100,7 @@ const text = '// 从 DESIGN.md 经同一次官方 CSS 导出生成；运行 npm 
     return `export const ${name} = Object.freeze({\n  light: ${set('')},\n  dark: ${set('-dark')},\n})\n`
   }).join('')
 // Where the interface's menus, hints and panels open, how near the edge the toolbar may be moved,
-// and from what width the minimap may show, are passed to its parts as numbers (#437, #438, #442):
+// from what width the minimap may show, and where the panel under an AI frame goes (#447) are passed to its parts as numbers (#437, #438, #442):
 // the distances in CSS pixels and the hint's wait in milliseconds, read from the same export.
 const uiTokens = {
   menuOffset: 'spacing-ui-menu-offset', submenuOverlap: 'spacing-ui-submenu-overlap', submenuShift: 'spacing-ui-submenu-shift',
@@ -111,6 +113,8 @@ const uiTokens = {
   zoomMenuOffset: 'spacing-ui-zoom-menu-offset', minimapBreakpoint: 'spacing-minimap-breakpoint',
   navigationBreakpoint: 'spacing-navigation-breakpoint', shortcutsBreakpoint: 'spacing-shortcuts-breakpoint',
   compactBreakpoint: 'spacing-compact-breakpoint',
+  genOffset: 'spacing-ui-gen-offset', genMin: 'spacing-ui-gen-min', genMax: 'spacing-ui-gen-max', genEdge: 'spacing-ui-gen-edge',
+  genBottom: 'spacing-ui-gen-bottom', genHeight: 'spacing-ui-gen-height',
 }
 const tooltipDelay = Number(/--motion-ui-tooltip-delay: (\d+)ms;/.exec(css)?.[1])
 if (!Number.isFinite(tooltipDelay)) throw new Error('界面令牌缺少 ui-tooltip-delay 毫秒数')

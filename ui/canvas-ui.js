@@ -13,6 +13,8 @@ import { CanvasContextMenu } from './context-menu.js'
 import { StylePanel } from './style-panel.js'
 import { StyleButton } from './style-button.js'
 import { MediaToolbar } from './media-toolbar.js'
+import { GenerationPanel } from './generation-panel.js'
+import { SelectionAnnouncer, SkipToContent } from './screen-reader.js'
 
 // What a window `width` wide moves (#451), as the old one: at minimap-breakpoint and below, the
 // quick buttons into a tab over the toolbar; at compact-breakpoint and below, the style panel into
@@ -25,15 +27,16 @@ export const narrowLayout = width => ({ tab: width > 0 && width <= minimapBreakp
 // `beginToolDrag` starts dragging a tool onto the board from a press, `navigate(action)` moves
 // the view on the host's clock, `attachMinimap(element)` draws the minimap into a place and
 // returns { element, update(state), unmount() }, `media` saves and swaps pictures and videos (MediaToolbar),
-// `menuExtras` is the host's own buttons, put in the row at the top left after the main menu (#446). What
-// fails is told to `onError`. So far it has
+// `menuExtras` is the host's own buttons, put in the row at the top left after the main menu (#446);
+// `generation` lists the image models and sends a frame's prompt (GenerationPanel). What fails is told to
+// `onError`. So far it has
 // the bottom toolbar (#438), the navigation and 返回内容 (#442), and in the menus' zone at the top
 // left the main menu with 偏好 (#457, #458), the quick buttons and the 操作 panel (#439); in 专注模式
 // only the button that leaves it (#458); the dialogs 键盘快捷方式 (#459) and 编辑链接 (#443); the board's right-click
 // menu (#440), opened from a point on it; the style panel at the top right (#441); in a narrow
-// window the parts it moves (#451); the toolbar over a chosen image (#443). The other parts follow
-// (#431).
-export function CanvasUi({ interaction, beginToolDrag, navigate, attachMinimap, media, menuExtras = null, onError = () => {} }) {
+// window the parts it moves (#451); the toolbar over a chosen image (#443); the panel under a chosen AI
+// image frame, in 专注模式 too (#447). The other parts follow (#431).
+export function CanvasUi({ interaction, beginToolDrag, navigate, attachMinimap, media, menuExtras = null, generation, onError = () => {} }) {
   const theme = useValue('ui theme', () => interaction.state.get().theme, [interaction])
   const focus = useFocusMode(interaction)
   const root = useRef(null)
@@ -52,6 +55,8 @@ export function CanvasUi({ interaction, beginToolDrag, navigate, attachMinimap, 
   return h(UiRoot, { theme, className: 'ui-canvas' },
     h('div', { className: 'ui-canvas-area', ref: root }),
     h('div', { className: 'ui-layout' },
+      // Tab's first stop from the board (#498), in 专注模式 too, as the old one's.
+      h(SkipToContent, { interaction, onError }),
       focus && h(FocusExit, { interaction, onError }),
       // The column at the top left: the menus' zone, and the helper buttons below it.
       !focus && h('div', { className: 'ui-top-left' },
@@ -68,6 +73,9 @@ export function CanvasUi({ interaction, beginToolDrag, navigate, attachMinimap, 
         aside: compact && h(StyleButton, { interaction, theme, onError }),
       }),
       !focus && h(MediaToolbar, { interaction, media, onError }),
-      h(CanvasContextMenu, { interaction, media, onError })),
+      generation && h(GenerationPanel, { interaction, generation, onError }),
+      h(CanvasContextMenu, { interaction, media, onError }),
+      // Said in 专注模式 too, where the old one's falls silent (#498).
+      h(SelectionAnnouncer, { interaction })),
     h(ShortcutsDialog, { interaction, width }), h(LinkDialog, { interaction }))
 }

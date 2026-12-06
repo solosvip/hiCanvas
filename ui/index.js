@@ -10,12 +10,12 @@ import { focusStylePanel } from './style-panel.js'
 // that is in the interface: 'style-panel' (I05). Whether it did.
 export { CanvasUi }
 
-export function mountCanvasUi(host, { interaction, beginToolDrag, navigate, attachMinimap, media, menuExtras, onError }) {
+export function mountCanvasUi(host, { interaction, beginToolDrag, navigate, attachMinimap, media, menuExtras, generation, onError }) {
   const element = host.ownerDocument.createElement('div')
   element.className = 'ui-canvas-host'
   host.append(element)
   const root = createRoot(element)
-  root.render(h(StrictMode, null, h(CanvasUi, { interaction, beginToolDrag, navigate, attachMinimap, media, menuExtras, onError })))
+  root.render(h(StrictMode, null, h(CanvasUi, { interaction, beginToolDrag, navigate, attachMinimap, media, menuExtras, generation, onError })))
   const places = { 'style-panel': focusStylePanel }
   return { unmount: () => { root.unmount(); element.remove() }, focus: target => places[target]?.(element) ?? false }
 }

@@ -2,11 +2,12 @@
    value is a DESIGN.md token, read from the old interface on 2026-12-04 (#433, #438). */
 
 /* The style panel's own sheets, kept beside its code (#441), the toolbar over the chosen's and its
-   导出 menu (#443). */
+   导出 menu (#443), and the panel under an AI frame (#447). */
 @import './style-panel.css';
 @import './ai-frame-size.css';
 @import './context-toolbar.css';
 @import './export-menu.css';
+@import './generation-panel.css';
 
 /* It lies over the board and takes the pointer only where it has something. */
 .ui-canvas-host,
@@ -307,6 +308,44 @@
   border-radius: var(--radius-ui-helper);
   background: var(--color-ui-zone);
   pointer-events: auto;
+}
+
+/* 将焦点移至画布 (#498), as the old one: out of sight until Tab stops on it, then at the top left
+   under the menus' row; the keys' ring stays while the pointer is on it. */
+.ui-skip {
+  position: absolute;
+  top: calc(var(--spacing-ui-button) + var(--spacing-sm));
+  left: calc(var(--spacing-ui-skip-away) * -1);
+  padding: var(--spacing-none) var(--spacing-lg);
+  border-radius: var(--radius-ui-skip);
+  background: var(--color-ui-zone);
+  font-family: var(--font-ui-button-label);
+  font-size: var(--text-ui-button-label);
+  font-weight: var(--font-weight-ui-button-label);
+  line-height: var(--leading-ui-button-label);
+  pointer-events: auto;
+}
+
+.ui-skip:focus {
+  left: var(--spacing-sm);
+}
+
+/* Where it shows, 返回内容 steps aside while it is there, as the old one's. */
+.ui-layout:has(> .ui-skip:focus) .ui-helper-button {
+  display: none;
+}
+
+.ui-focus-rings .ui-skip:focus-visible:hover {
+  outline: var(--spacing-ui-focus-ring) solid var(--color-ui-focus);
+  outline-offset: calc((var(--spacing-ui-tile-inset) + var(--spacing-ui-focus-ring) / 2) * -1);
+}
+
+/* The status region that tells a screen reader what is chosen, out of sight. */
+.ui-announcer {
+  position: absolute;
+  top: calc(var(--spacing-ui-announcer-away) * -1);
+  left: calc(var(--spacing-ui-announcer-away) * -1);
+  pointer-events: none;
 }
 
 /* 键盘快捷方式 (#459), as the old one on 2026-12-05: the groups run down three columns, two in a

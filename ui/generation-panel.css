@@ -1,0 +1,312 @@
+/* The panel under a chosen AI image frame (ui/generation-panel.js, #447), as the old one was read on
+   2026-12-06; ui/ui.css takes it in, and where it stands is worked out in ui/generation-panel-place.js.
+   A card of its own, not the menus' surface: ui-gen-surface over a blur of the board, a thin
+   ui-gen-border edge, round by ui-gen, two soft shadows and a lit top edge; the model, the reference
+   pictures, the prompt and its foot in four rows ui-gen-gap apart. In the dark theme the same card in
+   the dark colours (the old one stays light there). */
+.ui-gen {
+  position: absolute;
+  top: var(--ui-gen-y);
+  left: var(--ui-gen-x);
+  display: grid;
+  grid-template-rows: auto auto minmax(var(--spacing-none), 1fr) auto;
+  box-sizing: border-box;
+  width: var(--ui-gen-w);
+  height: var(--spacing-ui-gen-height);
+  max-height: var(--ui-gen-most);
+  overflow: hidden;
+  padding: var(--spacing-ui-gen-pad);
+  gap: var(--spacing-ui-gen-gap);
+  color: var(--color-ui-gen-ink);
+  font-family: var(--font-ui-gen-panel);
+  font-size: var(--text-ui-gen-panel);
+  font-weight: var(--font-weight-ui-gen-panel);
+  line-height: normal;
+  background: var(--color-ui-gen-surface);
+  border: thin solid var(--color-ui-gen-border);
+  border-radius: var(--radius-ui-gen);
+  box-shadow:
+    var(--spacing-none) var(--spacing-ui-gen-shadow-far-y) var(--spacing-ui-gen-shadow-far-blur) var(--color-ui-gen-shadow-far),
+    var(--spacing-none) var(--spacing-ui-gen-shadow-near-y) var(--spacing-ui-gen-shadow-near-blur) var(--color-ui-gen-shadow-near),
+    inset var(--spacing-none) var(--spacing-ui-gen-highlight) var(--spacing-none) var(--color-ui-gen-highlight);
+  pointer-events: auto;
+  backdrop-filter: blur(var(--spacing-ui-gen-blur)) saturate(1.08);
+  /* Its words smoothed and set as the browser does, as the old one's (unlike the other parts on the board). */
+  -webkit-font-smoothing: auto;
+  text-rendering: auto;
+}
+
+/* Something went wrong: the edge in ui-gen-error with a faint halo, its foot's words too. */
+.ui-gen[data-status="error"] {
+  border-color: var(--color-ui-gen-error);
+  box-shadow:
+    var(--spacing-none) var(--spacing-ui-gen-shadow-far-y) var(--spacing-ui-gen-shadow-far-blur) var(--color-ui-gen-shadow-far),
+    var(--spacing-none) var(--spacing-none) var(--spacing-none) calc(2 * var(--spacing-ui-gen-highlight)) var(--color-ui-gen-error-halo);
+}
+
+/* Its buttons write as it does (each its own size where it has one). */
+:where(.ui-gen) button {
+  font: inherit;
+  cursor: pointer;
+}
+
+/* The model: a button the width of the card naming it, and its list below it. */
+.ui-gen-picker {
+  margin: var(--spacing-md) var(--spacing-none);
+  font-family: var(--font-ui-gen-select);
+  font-size: var(--text-ui-gen-select);
+  font-weight: var(--font-weight-ui-gen-select);
+  color: var(--color-ui-gen-select-ink);
+}
+
+.ui-gen-select {
+  position: relative;
+  width: 100%;
+}
+
+.ui-gen-select-trigger,
+.ui-gen-select-option {
+  box-sizing: border-box;
+  min-height: calc(var(--spacing-md) + var(--spacing-sm));
+  padding: var(--spacing-xs) var(--spacing-sm);
+  color: var(--color-ui-gen-select-ink);
+  background: var(--color-ui-gen-select);
+  border: thin solid var(--color-ui-gen-select-line);
+  border-radius: var(--radius-md);
+}
+
+.ui-gen-select-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  text-align: left;
+}
+
+.ui-gen-select-menu {
+  position: absolute;
+  top: calc(100% + var(--spacing-xs));
+  right: var(--spacing-none);
+  left: var(--spacing-none);
+  /* Over the rows below it: their icons, each drawn through a mask, lie on layers of their own,
+     which would otherwise come after it (the old one's let them through). */
+  z-index: var(--layer-ui-gen-menu);
+  padding: var(--spacing-xs);
+  background: var(--color-ui-gen-menu);
+  border: thin solid var(--color-ui-gen-select-line);
+  border-radius: var(--radius-md);
+  box-shadow: var(--spacing-none) var(--spacing-sm) var(--spacing-lg) var(--color-ui-gen-menu-shadow);
+}
+
+.ui-gen-select-option {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-sm);
+  width: 100%;
+  text-align: left;
+  background: var(--color-ui-gen-menu);
+}
+
+.ui-gen-select-option svg {
+  visibility: hidden;
+}
+
+.ui-gen-select-option svg.ui-gen-ticked {
+  visibility: visible;
+}
+
+.ui-gen-select-trigger:hover:not(:disabled),
+.ui-gen-select-option:hover {
+  background: var(--color-ui-gen-option-hover);
+}
+
+.ui-gen-select-trigger:disabled {
+  color: var(--color-ui-gen-select-off-ink);
+  cursor: default;
+}
+
+.ui-gen-picker :focus-visible {
+  outline: medium solid var(--color-ui-ai-accent);
+  outline-offset: var(--spacing-xs);
+}
+
+.ui-gen-picker-alert {
+  margin: var(--spacing-sm) var(--spacing-none) var(--spacing-none);
+  color: var(--color-ui-gen-status-error);
+}
+
+/* The reference pictures: a row that scrolls sideways without a bar, each ui-gen-reference square and
+   round by ui-gen-reference, its remove button a small round one over its top right corner, its
+   shadow over the next one, as the old one's. */
+.ui-gen-references {
+  display: flex;
+  min-width: var(--spacing-none);
+  align-items: flex-start;
+}
+
+.ui-gen-strip {
+  display: flex;
+  max-width: 100%;
+  min-width: var(--spacing-none);
+  gap: var(--spacing-ui-gen-gap);
+  overflow-x: auto;
+  overflow-y: visible;
+  padding: var(--spacing-none) calc(var(--spacing-xs) / 2) calc(var(--spacing-xs) / 2);
+  scrollbar-width: none;
+}
+
+.ui-gen-strip::-webkit-scrollbar {
+  display: none;
+}
+
+.ui-gen-reference,
+.ui-gen-send,
+.ui-gen-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: var(--spacing-none);
+}
+
+.ui-gen-reference {
+  flex: none;
+  flex-direction: column;
+  width: var(--spacing-ui-gen-reference);
+  height: var(--spacing-ui-gen-reference);
+  padding: var(--spacing-none);
+  gap: var(--spacing-xs);
+  color: var(--color-ui-gen-reference-ink);
+  font-size: var(--text-ui-gen-reference);
+  line-height: var(--leading-ui-gen-reference);
+  background: var(--color-ui-gen-reference);
+  border-radius: var(--radius-ui-gen-reference);
+}
+
+.ui-gen-reference:hover {
+  color: var(--color-ui-gen-reference-hover-ink);
+  background: var(--color-ui-gen-reference-hover);
+}
+
+.ui-gen-file {
+  display: none;
+}
+
+.ui-gen-preview {
+  position: relative;
+  flex: none;
+  width: var(--spacing-ui-gen-reference);
+  height: var(--spacing-ui-gen-reference);
+  overflow: visible;
+  border-radius: var(--radius-ui-gen-reference);
+}
+
+.ui-gen-preview img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
+  background: var(--color-ui-gen-reference);
+}
+
+.ui-gen-remove {
+  position: absolute;
+  top: calc(-1 * var(--spacing-ui-gen-remove-out));
+  right: calc(-1 * var(--spacing-ui-gen-remove-out));
+  width: var(--spacing-ui-gen-remove);
+  height: var(--spacing-ui-gen-remove);
+  padding: var(--spacing-none);
+  color: var(--color-ui-gen-remove-ink);
+  background: var(--color-ui-gen-remove);
+  border-radius: var(--radius-ui-gen-remove);
+  box-shadow:
+    var(--spacing-none) var(--spacing-ui-gen-remove-shadow-y) var(--spacing-ui-gen-remove-shadow-blur) var(--color-ui-gen-remove-shadow),
+    var(--spacing-none) var(--spacing-none) var(--spacing-none) var(--spacing-ui-gen-highlight) var(--color-ui-gen-remove-ring);
+}
+
+.ui-gen-remove:hover {
+  background: var(--color-ui-gen-remove-hover);
+}
+
+.ui-gen-remove .ui-icon {
+  width: var(--spacing-ui-gen-remove-icon);
+  height: var(--spacing-ui-gen-remove-icon);
+}
+
+/* The prompt: the card's own words, nothing around them. */
+.ui-gen-prompt {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  min-height: var(--spacing-none);
+  max-height: none;
+  margin: var(--spacing-none);
+  padding: var(--spacing-none) calc(var(--spacing-xs) / 2);
+  resize: none;
+  overflow-y: auto;
+  color: var(--color-ui-gen-ink);
+  font: inherit;
+  font-size: var(--text-ui-gen-prompt);
+  line-height: var(--leading-ui-gen-prompt);
+  background: transparent;
+  border: var(--spacing-none);
+  outline: var(--spacing-none);
+}
+
+.ui-gen-prompt::placeholder {
+  color: var(--color-ui-gen-placeholder);
+}
+
+/* Its foot: how sending went, then 生成. */
+.ui-gen-footer {
+  display: grid;
+  grid-template-columns: minmax(var(--spacing-none), 1fr) auto;
+  min-height: var(--spacing-ui-gen-footer);
+  gap: var(--spacing-ui-gen-gap);
+  align-items: center;
+}
+
+.ui-gen-status {
+  min-width: var(--spacing-none);
+  overflow: hidden;
+  color: var(--color-ui-gen-status);
+  font-size: var(--text-ui-gen-status);
+  line-height: var(--leading-ui-gen-status);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ui-gen[data-status="error"] .ui-gen-status {
+  color: var(--color-ui-gen-status-error);
+}
+
+.ui-gen[data-status="sent"] .ui-gen-status {
+  color: var(--color-ui-gen-status-sent);
+}
+
+.ui-gen-send {
+  min-width: var(--spacing-ui-gen-send);
+  height: var(--spacing-ui-gen-footer);
+  padding: var(--spacing-none) var(--spacing-ui-gen-send-pad);
+  color: var(--color-ui-gen-send-ink);
+  background: var(--color-ui-ai-accent);
+  border-radius: var(--radius-ui-gen-send);
+}
+
+.ui-gen-send:hover:not(:disabled) {
+  background: var(--color-ui-gen-send-hover);
+}
+
+.ui-gen-send:disabled {
+  color: var(--color-ui-gen-send-off-ink);
+  background: var(--color-ui-gen-send-off);
+  box-shadow: none;
+  cursor: default;
+}
+
+.ui-gen-reference:focus-visible,
+.ui-gen-remove:focus-visible,
+.ui-gen-send:focus-visible {
+  outline: medium solid var(--color-ui-ai-accent);
+  outline-offset: calc(var(--spacing-xs) / 2);
+}

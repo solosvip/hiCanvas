@@ -58,7 +58,8 @@ export function Bookmark({ shape, scene, theme, blank }) {
   const room = area ? spare - pictureHeight : spare, tight = !area && title && room < 0, titleLines = room >= titleLine ? 2 : 1
   const lines = Math.min(3, area ? Math.max(0, Math.floor((room - (titleLines - 1) * titleLine - 16) / lineHeight)) : Math.max(1, Math.floor((room - 8) / lineHeight)))
   const picture = { position: 'relative', display: 'block', boxSizing: 'border-box', width: '100%', height: '100%', borderBottom: `1px solid ${paint.muted}` }
-  const link = { href: url?.href, target: '_blank', rel: 'noopener noreferrer', draggable: false, style: { ...linkStyle, maxWidth: '100%' } }
+  // Opened by a click, but no stop of Tab, as the old card's links (#498): Tab from the board goes on to 将焦点移至画布.
+  const link = { href: url?.href, target: '_blank', rel: 'noopener noreferrer', draggable: false, tabIndex: -1, style: { ...linkStyle, maxWidth: '100%' } }
   const words = () => h('p', { 'data-bookmark-description': '', style: { ...clamp(lines), width: '100%', margin: '4px 0', fontSize: 12, lineHeight: `${lineHeight}px` } }, description)
   return h('div', { 'data-bookmark': shape.id, style: { width: w, height, boxSizing: 'border-box', display: 'flex', flexDirection: 'column', overflow: 'hidden', border: `1px solid ${paint.border}`, borderRadius: cardRadius, background: paint.background, color: paint.ink, fontFamily: 'var(--font-body-md)', fontSize: 12, boxShadow: shadow } },
     area ? h('div', { 'data-bookmark-preview': area, style: { position: 'relative', flex: '1 1 auto', minHeight: 0 } },

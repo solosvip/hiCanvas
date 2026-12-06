@@ -7,6 +7,7 @@ import {
   htmlDraftAnnotationScreenshotFileName,
 } from '../agent-prompts.js'
 import { bytesDataUrl } from './data-url.js'
+import { boardSaved } from './board-saved.js'
 import { pageAddress } from './page-export.js'
 
 // The image toolbar's 按标注修改 and 按标注生成网页 (#443), as the old app sends them without an Agent's
@@ -39,12 +40,7 @@ export function createAnnotationSend({
   render = (snapshot, options) => renderCanvasExport(snapshot, { ...options, document, host }),
 }) {
   const capture = createCanvasAnnotationCapture({ session, interaction, preflight: preflightCanvasExport, render })
-  // What is sent is what the board says: work still being saved first.
-  async function saved(refused) {
-    await session.whenIdle()
-    const { pending, isGestureActive } = session.state.get()
-    if (pending || isGestureActive) throw new Error(refused)
-  }
+  const saved = refused => boardSaved(session, refused)
   async function screenshot(id) {
     const result = await capture.run({ targetId: id, origin: 'toolbar' })
     if (result.status !== 'complete') throw new Error(result.message || busy[result.reason] || '画板正在编辑或保存，请稍后再试。')
