@@ -31,7 +31,7 @@ export async function draftBoard(api, id, at) {
 // Runs in the page: the pictures kept with the board and the requests to the Agent caught on their way
 // and answered here (`__agentAnswer` the next one's: { status, body }), the first held until
 // `window.__agentRelease()`.
-const catchAgent = () => {
+export const catchAgent = () => {
   window.__kept = []
   window.__asked = []
   window.__agentAnswer = { status: 200, body: { id: 'probe-request' } }

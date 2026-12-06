@@ -2,6 +2,7 @@
 // What the board says to the Agent and to the image model, word for word as the old app says it: the
 // old editor (src/editor) and the new one's host (src/new-editor) both send these, so neither changes
 // what an Agent reads (#443). Nothing here may import tldraw or the old editor.
+import { buildFilmGenerationPrompt } from './filmConfig.js'
 
 export const COWART_WIDGET_ALREADY_OPEN_PROMPT_LINE =
   '本请求来自已经打开的 Cowart 画布；请复用当前画布，不要调用 render_cowart_canvas_widget，除非用户明确要求重新打开或刷新。'
@@ -255,6 +256,17 @@ export const AI_DRAFT_GENERATION_PROMPT_PREFIX = [
   '完成后调用 Cowart MCP 工具 insert_cowart_html_draft，把 htmlContent 写入当前 page 的 canvas/pages/<page-id>/assets/，并替换对应 AI HTML 框为 HTML embed。'
 ].join('\n')
 
+// What an empty AI slide set's panel asks the Agent for (#447 part 3), before the set and the prompt.
+export const AI_SLIDES_GENERATION_PROMPT_PREFIX = [
+  '[@Cowart](plugin://cowart@cowart-github) 生成 AI Slides',
+  COWART_WIDGET_ALREADY_OPEN_PROMPT_LINE,
+  '',
+  '请根据下面的 prompt 生成一套视觉与叙事连贯的 AI Slides。',
+  '每一页都必须是完整、独立、可运行的单文件 HTML；CSS 和 JS 尽量内联。',
+  '每页画布固定为 1024 x 576（16:9），不要生成 bitmap，不要调用 insert_cowart_image。',
+  ...AI_HTML_LOCAL_ASSET_PROMPT_LINES
+].join('\n')
+
 // An AI frame's slot as the prompt names it: its size (the old one's for a frame it cannot read) and
 // proportion, by a preset's name when it is one of theirs.
 export function formatAiImageGenerationTarget(shape) {
@@ -315,6 +327,46 @@ export function buildAiDraftGenerationPrompt({ holderShape, userPrompt, referenc
     '- If the prompt requests multiple HTML outputs, call insert_cowart_html_draft once per HTML. Use the holder id above only for the first call.',
     '- For each additional HTML, use the previous call result shapeId as draftShapeId and set updateExistingDraft: false, ' +
       'replaceDraftHolder: false, matchAnchor: false, and placement: "right" so the independent HTML embeds are laid out horizontally.',
+    '',
+    'Prompt:',
+    userPrompt.trim()
+  ].join('\n')
+}
+
+// What an AI film frame's panel asks the Agent for (#447 part 2): the film prompt (src/filmConfig.js)
+// for the frame, its size and its reference pictures. `canvasContext` is what the Agent's window bridge
+// says of the board, if there is one (the old editor's window.openai.toolOutput; none in the app).
+export function buildAiFilmGenerationPrompt({ holderShape, userPrompt, references, referenceAttached, canvasContext = {} }) {
+  return buildFilmGenerationPrompt({
+    holderShape,
+    userPrompt,
+    target: formatAiImageGenerationTarget(holderShape),
+    referenceLines: aiImageReferenceLines({ references, referenceAttached }),
+    canvasContext,
+    alreadyOpenLine: COWART_WIDGET_ALREADY_OPEN_PROMPT_LINE
+  })
+}
+
+// An empty AI slide set's request to the Agent (#447 part 3): the set, how many pages, the references and
+// the prompt, and how each page is to be put in it.
+export function buildAiSlidesGenerationPrompt({ slidesShape, pageCount, userPrompt, references, referenceAttached }) {
+  const referenceLines = aiImageReferenceLines({ references, referenceAttached })
+  return [
+    AI_SLIDES_GENERATION_PROMPT_PREFIX,
+    '',
+    `Cowart AI Slides frame: ${slidesShape.id}`,
+    `Required page count: exactly ${pageCount}.`,
+    'Create the deck as a coherent sequence with a clear opening, development, and conclusion.',
+    ...referenceLines,
+    '',
+    'Required tool calls after generating the HTML pages:',
+    `- Call insert_cowart_html_draft exactly ${pageCount} times, once per page, in page order.`,
+    `- For every call set draftShapeId to "${slidesShape.id}".`,
+    '- Set replaceDraftHolder: false, updateExistingDraft: false, matchAnchor: false, displayWidth: 1024, and displayHeight: 576.',
+    `- Set shapeMeta.cowartAiSlidesParentShapeId to "${slidesShape.id}".`,
+    `- Set shapeMeta.cowartAiSlidesGeneratedPageCount to ${pageCount}, and shapeMeta.cowartAiSlidesGeneratedPage to the 1-based page number.`,
+    '- Use unique ordered file names such as slide-01.html, slide-02.html, and so on.',
+    '- Do not replace or delete the AI Slides frame.',
     '',
     'Prompt:',
     userPrompt.trim()

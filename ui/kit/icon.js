@@ -3,7 +3,7 @@ import { iconFrame, iconMarkup, svgAddress } from '../../renderer/icons.js'
 
 // An icon's parts, [tag, attributes]: one of hiCanvas's own is the list itself; a lucide-react
 // icon hands the same list, lucide's data (tools/ui-kit.test.mjs checks), to the element it makes.
-const partsOf = icon => {
+export const partsOf = icon => {
   if (Array.isArray(icon)) return icon
   const parts = icon?.render?.({}, null)?.props?.iconNode
   if (!Array.isArray(parts)) throw new Error('图标要用 Lucide 的，或 renderer/icons.js 里按它的规范补画的。')

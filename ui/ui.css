@@ -9,6 +9,8 @@
 @import './export-menu.css';
 @import './generation-panel.css';
 @import './slides-show.css';
+@import './film-options.css';
+@import './slides-pages.css';
 @import './embed-dialog.css';
 
 /* It lies over the board and takes the pointer only where it has something. */

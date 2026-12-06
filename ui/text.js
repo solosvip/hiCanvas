@@ -164,6 +164,22 @@ export const uiText = Object.freeze({
       name: 'AI 网页生成', prompt: '自定义提示词', placeholder: '描述你想生成的网页', send: '发送草稿请求', generate: '发送', generating: '处理中',
       waiting: '等待连接', sending: '正在发送', sent: '请求已保存',
     }),
+    // The AI film frame's (#447 part 2): its own words over the web page frame's, its styles (each its
+    // name and what it is good for, in the old one's order) and its length.
+    film: Object.freeze({
+      name: 'AI 影片生成', placeholder: '描述影片内容、镜头和节奏，默认 15 秒', send: '发送影片生成请求', styles: '影片风格',
+      length: '时长', seconds: '秒', lengthName: '影片时长（秒）',
+    }),
+    // An empty AI slide set's (#447 part 3): its own words over the web page frame's, and how many pages.
+    slides: Object.freeze({
+      name: 'AI 幻灯片生成', prompt: '自定义幻灯片提示词', placeholder: '描述你想生成的幻灯片，或将图片和网页放进幻灯片…',
+      send: '发送幻灯片生成请求', pages: '页数', pagesName: '幻灯片页数', count: n => `${n} 页`, custom: '自定义', customName: '自定义幻灯片页数',
+    }),
+    filmStyles: Object.freeze({
+      'product-launch': ['产品发布', '材质、镜头与产品亮点'], 'kinetic-type': ['动态文字', '字形变换与节拍排版'],
+      'abstract-physics': ['抽象物理', '碰撞、弹性与连续形变'], 'editorial-story': ['叙事短片', '分镜叙事与纸感拼贴'],
+      'data-flow': ['数据流', '粒子、路径与信息可视化'],
+    }),
   }),
   pageEdit: Object.freeze({ start: '编辑文本', done: '完成编辑', saving: '正在保存网页内容', failed: '网页内容保存失败，请重试' }),
   exportMenu: Object.freeze({
