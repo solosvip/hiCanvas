@@ -385,7 +385,7 @@ spacing:
   ui-image-alt-pad: 12px
   ui-annotation-edit: 104px
   ui-annotation-html: 138px
-  ui-page-edit: 112px
+  ui-page-tool: 112px
   ui-export: 90px
   ui-export-gap: 7px
   ui-export-icon: 16px
@@ -659,7 +659,9 @@ Cowart 与 tldraw 的既有组件是本轮沿用的上游界面。`src/styles/co
 
 网页、影片工具条的「导出」（`ui/export-menu.js`，#443 第四部分之一，2026-12-05 对照旧版实测，浅色深色读数相等，读数在 `tools/ui-preview/page-toolbar-readings.json`；浅色截图逐像素差在 3 个色阶以内）：和图片工具条同一身，「导出」是一个带字的工具按钮，至少 ui-export 宽，图标 ui-export-icon、和字隔 ui-export-gap，字后一个 ui-export-chevron 大小、ui-export-chevron 颜色的小箭头，菜单开着时用 ui-export-chevron 的时长翻过来；开着时按钮不留底，只有指针在上面时有 ui-tile。菜单不是别的菜单那一身，是旧版自己的一张卡片：ui-export-surface 底、ui-rim 宽的 ui-export-border 边、圆角 ui-export-menu、内边距 xs、ui-export-shadow-far 与 ui-export-shadow-near 两层阴影，至少 ui-export-menu 宽，开在按钮上方 ui-menu-offset、左边对齐；行高 ui-export-row，左右内边距 ui-export-row-pad，图标 ui-export-row-icon、和字隔 sm，字用 ui-export-row、ui-export-ink 色，行自己铺 ui-export-surface 底，圆角 ui-export-row，行与行不叠，指针或键盘所在的那一行整行铺 ui-export-hover（不用别的菜单那种缩进的格子）。导出中按钮用 ui-sending 的不透明度，做完变 success 色、没做成变 error 色，同按标注的两个按钮；没做成时按钮上方 sm 处、左边对齐一个 ui-export-failure 宽的框写原因：ui-export-surface 底、圆角 md、内边距 ui-export-failure-pad 和 md、ui-export-failure-shadow 阴影，字用 ui-export-failure、ui-export-failure 色。旧版这个菜单没有深色样式，深色下仍是白的；新版深色时这些颜色换成各自的 -dark（底同工具条、边、字、指针所在的行、小箭头、原因框都跟着变深），由用户在决策页确认。
 
-网页、影片的「编辑文本」（`ui/page-edit-button.js`，#443 第四部分之二，2026-12-05 对照旧版实测，浅色深色读数相等，编辑中的工具条逐像素相同，读数并在 `tools/ui-preview/page-toolbar-readings.json`）：和「按标注修改」同一种带字的工具按钮，图标 T（编辑中换成勾）在左、字在右，至少 ui-page-edit 宽；编辑中工具条只剩「完成编辑」一个。正在保存时按钮变灰（同其他按钮的不可用），没存上时字和图标用 color-error。
+网页、影片的「编辑文本」（`ui/page-edit-button.js`，#443 第四部分之二，2026-12-05 对照旧版实测，浅色深色读数相等，编辑中的工具条逐像素相同，读数并在 `tools/ui-preview/page-toolbar-readings.json`）：和「按标注修改」同一种带字的工具按钮，图标 T（编辑中换成勾）在左、字在右，至少 ui-page-tool 宽；编辑中工具条只剩「完成编辑」一个。正在保存时按钮变灰（同其他按钮的不可用），没存上时字和图标用 color-error。
+
+网页的「按标注修改」「按标注生图」（`ui/annotation-buttons.js`，#443 第四部分之三，2026-12-05 对照旧版实测，浅色深色读数相等，读数并在 `tools/ui-preview/page-toolbar-readings.json`；工具条截图和旧版差在 4 个色阶以内，只在悬停底色的圆角上有两三个点）：跟在「编辑文本」后面，和图片的两个按标注按钮同一种按钮、同一套状态，只是至少 ui-page-tool 宽（同网页工具条上别的带字按钮）；按标注修改用荧光笔图标，按标注生图用带加号的图片图标，正在发送时换成工具栏「插入媒体」的图标（同旧版）；影片没有这两个按钮，编辑文字时也不出现。
 
 返回内容（`ui/back-to-content.js`）：在左上角那一列里，离上面的东西 ui-helper-gap、离窗口左边 ui-helper-inset；ui-zone 底色、圆角 ui-helper，左右内边距 md，左向箭头用 ui-icon，和字隔 ui-helper-label-gap，字用 ui-button-label；没有悬停提示。
 

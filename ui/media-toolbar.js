@@ -1,6 +1,7 @@
 import { createElement as h, Fragment, useEffect, useRef } from 'react'
 import { useValue } from '@tldraw/state-react'
 import { Check, Download, ImageUp, ScanText } from 'lucide-react'
+import { AnnotationButtons } from './annotation-buttons.js'
 import { ContextToolbar } from './context-toolbar.js'
 import { ExportMenu } from './export-menu.js'
 import { PageEditButton } from './page-edit-button.js'
@@ -17,7 +18,7 @@ const words = { image: uiText.imageToolbar, video: uiText.videoToolbar, web: uiT
 // description is written, the field and 确定 (Enter keeps it, Esc leaves it as it was, a press on
 // the board keeps it), the same for both. Only over one that
 // may be changed. `media` is the host's: `replace(id)` asks for a file of its kind to put in its place,
-// `download(file)` saves its own, `annotate(kind, id)` sends an image with its annotations,
+// `download(file)` saves its own, `annotate(kind, id)` sends an image or web page with its annotations,
 // `exportPage(id, format, options)` exports a page or film, `editPage(id)` starts editing its words and
 // `finishPageEdit(id)` saves them and ends the editing.
 export function MediaToolbar({ interaction, media, onError }) {
@@ -43,14 +44,15 @@ function VideoParts({ interaction, chosen, media, run }) {
 // A web page's or film's parts (#443), as the old one's on 2026-12-05: 导出 (export-menu.js), to a
 // picture or, for a film, an MP4, or to HTML; the host's `exportPage(id, format, options)` makes and
 // saves it. Its button named as the old one's, by what it exports. Then 编辑文本, and while the
-// page's words are edited, 完成编辑 alone (page-edit-button.js).
+// page's words are edited, 完成编辑 alone (page-edit-button.js). A web page's end with 按标注修改 and
+// 按标注生图 (annotation-buttons.js), a film's not.
 function PageParts({ chosen, media }) {
   const edit = h(PageEditButton, { key: `edit ${chosen.id}`, chosen, media })
   if (chosen.editing) return edit
   return h(Fragment, null, h(ExportMenu, {
     key: chosen.id, testId: `tool.cowart-export-html-${chosen.id}`, formats: chosen.kind === 'film' ? ['film', 'html'] : ['image', 'html'],
     run: (format, options) => media.exportPage(chosen.id, format, options),
-  }), edit)
+  }), edit, chosen.kind === 'web' && h(AnnotationButtons, { targetId: chosen.id, shown: ['page-edit', 'page-image'], send: media.annotate }))
 }
 
 // The description, written straight into the editing layer's draft; the field takes the focus with

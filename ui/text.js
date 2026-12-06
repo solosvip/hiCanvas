@@ -110,7 +110,13 @@ export const uiText = Object.freeze({
   videoToolbar: Object.freeze({ name: '视频', altField: '描述这段视频…' }),
   // The toolbar over a web page or film hiCanvas made (#443), named as the old one's, and its 导出:
   // the button, its menu and how it says an export goes, in the old one's words.
-  webToolbar: Object.freeze({ name: 'AI 网页工具栏' }),
+  webToolbar: Object.freeze({
+    name: 'AI 网页工具栏',
+    annotations: Object.freeze({
+      edit: Object.freeze({ idle: '按标注修改', sending: '按标注修改中', sent: '按标注修改已完成', error: '按标注修改失败，请重试' }),
+      image: Object.freeze({ idle: '按标注生图', sending: '按标注生图中', sent: '按标注生图已完成', error: '按标注生图失败，请重试' }),
+    }),
+  }),
   filmToolbar: Object.freeze({ name: 'AI 影片工具栏' }),
   pageEdit: Object.freeze({ start: '编辑文本', done: '完成编辑', saving: '正在保存网页内容', failed: '网页内容保存失败，请重试' }),
   exportMenu: Object.freeze({

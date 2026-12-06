@@ -1,6 +1,6 @@
 {
  "taken": "2026-12-05",
- "from": "旧版界面的发布构建（vite build 后由本机预览服务打开），离屏 Electron 1440×900，系统浅色、深色由 ⌘/ 切换，合成画板上三个形状、一个生成的网页和一部生成的影片（各自带 HTML 文件，影片 3 秒）；步骤与读法都在 page-toolbar-scenario.mjs 和 page-edit-steps.mjs，两边同一套（#443 第四部分；编辑文本是第四部分之二，往网页自己的框里打字用它自己的输入通道）。导出的文件只读名字、类型和内容（HTML 的文字、图片的尺寸），不存盘；合成影片在检查里渲染不出来，读的是旧版说明原因的那一格。",
+ "from": "旧版界面的发布构建（vite build 后由本机预览服务打开），离屏 Electron 1440×900，系统浅色、深色由 ⌘/ 切换，合成画板上三个形状、一个生成的网页和一部生成的影片（各自带 HTML 文件，影片 3 秒）；步骤与读法都在 page-toolbar-scenario.mjs、page-edit-steps.mjs 和 page-annotation-steps.mjs，两边同一套（#443 第四部分；编辑文本是第四部分之二，往网页自己的框里打字用它自己的输入通道；网页的按标注修改、按标注生图是第四部分之三，交给 Agent 的请求只留在合成画板上，读它的字、说的是什么和截图带的说明）。导出的文件只读名字、类型和内容（HTML 的文字、图片的尺寸），不存盘；合成影片在检查里渲染不出来，读的是旧版说明原因的那一格。",
  "readings": {
   "light": {
    "bar": {
@@ -882,7 +882,313 @@
    "filmDone": [
     "tool.cowart-export",
     "tool.cowart-html-draft-dom-edit"
-   ]
+   ],
+   "annotations": {
+    "hints": {
+     "tool.cowart-html-draft-edit": {
+      "at": [
+       18,
+       -31,
+       76,
+       21
+      ],
+      "point": [
+       51,
+       -10,
+       10,
+       5
+      ],
+      "text": "按标注修改",
+      "background-color": "rgb(9, 11, 12)",
+      "color": "rgb(255, 255, 255)",
+      "padding": "2px 8px",
+      "border-radius": "4px",
+      "font-size": "12px",
+      "font-weight": "400",
+      "line-height": "normal",
+      "pointColor": "rgb(9, 11, 12)"
+     },
+     "tool.cowart-html-draft-image": {
+      "at": [
+       18,
+       -31,
+       76,
+       21
+      ],
+      "point": [
+       51,
+       -10,
+       10,
+       5
+      ],
+      "text": "按标注生图",
+      "background-color": "rgb(9, 11, 12)",
+      "color": "rgb(255, 255, 255)",
+      "padding": "2px 8px",
+      "border-radius": "4px",
+      "font-size": "12px",
+      "font-weight": "400",
+      "line-height": "normal",
+      "pointColor": "rgb(9, 11, 12)"
+     }
+    },
+    "pressed": {
+     "image": {
+      "done": [
+       "sent",
+       {
+        "tile": {
+         "color": "rgba(0, 0, 0, 0.043)",
+         "image": "none",
+         "inset": "4px",
+         "radius": "6px"
+        },
+        "ring": null,
+        "color": "rgb(31, 143, 77)",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "border-radius": "0px",
+        "cursor": "pointer",
+        "label": "按标注生图已完成",
+        "pressed": null,
+        "tab": 0,
+        "shape": [
+         "path d=M20 6 9 17l-5-5"
+        ],
+        "icon": {
+         "at": [
+          13,
+          12.5,
+          15,
+          15
+         ],
+         "color": "rgb(31, 143, 77)"
+        },
+        "mark": null,
+        "disabled": false
+       },
+       "body"
+      ],
+      "after": [
+       "idle",
+       {
+        "tile": null,
+        "ring": null,
+        "color": "rgb(46, 46, 46)",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "border-radius": "0px",
+        "cursor": "pointer",
+        "label": "按标注生图",
+        "pressed": null,
+        "tab": 0,
+        "shape": [
+         "path d=M16 5h6",
+         "path d=M19 2v6",
+         "path d=M21 11.5V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7.5",
+         "path d=m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21",
+         "circle cx=9 cy=9 r=2"
+        ],
+        "icon": {
+         "at": [
+          13,
+          12.5,
+          15,
+          15
+         ],
+         "color": "rgb(46, 46, 46)"
+        },
+        "mark": null,
+        "disabled": false
+       },
+       "body"
+      ]
+     },
+     "edit": {
+      "done": [
+       "sent",
+       {
+        "tile": {
+         "color": "rgba(0, 0, 0, 0.043)",
+         "image": "none",
+         "inset": "4px",
+         "radius": "6px"
+        },
+        "ring": null,
+        "color": "rgb(31, 143, 77)",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "border-radius": "0px",
+        "cursor": "pointer",
+        "label": "按标注修改已完成",
+        "pressed": null,
+        "tab": 0,
+        "shape": [
+         "path d=M20 6 9 17l-5-5"
+        ],
+        "icon": {
+         "at": [
+          13,
+          12.5,
+          15,
+          15
+         ],
+         "color": "rgb(31, 143, 77)"
+        },
+        "mark": null,
+        "disabled": false
+       },
+       "body"
+      ],
+      "after": [
+       "idle",
+       {
+        "tile": null,
+        "ring": null,
+        "color": "rgb(46, 46, 46)",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "border-radius": "0px",
+        "cursor": "pointer",
+        "label": "按标注修改",
+        "pressed": null,
+        "tab": 0,
+        "shape": [
+         "path d=m9 11-6 6v3h9l3-3",
+         "path d=m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"
+        ],
+        "icon": {
+         "at": [
+          13,
+          12.5,
+          15,
+          15
+         ],
+         "color": "rgb(46, 46, 46)"
+        },
+        "mark": null,
+        "disabled": false
+       },
+       "body"
+      ]
+     },
+     "again": {
+      "done": [
+       "error",
+       {
+        "tile": {
+         "color": "rgba(0, 0, 0, 0.043)",
+         "image": "none",
+         "inset": "4px",
+         "radius": "6px"
+        },
+        "ring": null,
+        "color": "rgb(194, 65, 12)",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "border-radius": "0px",
+        "cursor": "pointer",
+        "label": "按标注修改失败，请重试",
+        "pressed": null,
+        "tab": 0,
+        "shape": [
+         "path d=m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3",
+         "path d=M12 9v4",
+         "path d=M12 17h.01"
+        ],
+        "icon": {
+         "at": [
+          13,
+          12.5,
+          15,
+          15
+         ],
+         "color": "rgb(194, 65, 12)"
+        },
+        "mark": null,
+        "disabled": false
+       },
+       "body"
+      ],
+      "after": [
+       "idle",
+       {
+        "tile": null,
+        "ring": null,
+        "color": "rgb(46, 46, 46)",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "border-radius": "0px",
+        "cursor": "pointer",
+        "label": "按标注修改",
+        "pressed": null,
+        "tab": 0,
+        "shape": [
+         "path d=m9 11-6 6v3h9l3-3",
+         "path d=m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"
+        ],
+        "icon": {
+         "at": [
+          13,
+          12.5,
+          15,
+          15
+         ],
+         "color": "rgb(46, 46, 46)"
+        },
+        "mark": null,
+        "disabled": false
+       },
+       "body"
+      ]
+     }
+    },
+    "requests": [
+     {
+      "prompt": "[@Cowart](plugin://cowart@cowart-github) 按标注生图\n本请求来自已经打开的 Cowart 画布；请复用当前画布，不要调用 render_cowart_canvas_widget，除非用户明确要求重新打开或刷新。\n\n请使用内置 imagegen skill，根据这张 Cowart 截图里的 HTML 草稿和标注生成一张新的干净位图：\n- 截图包含当前 HTML 草稿，以及草稿周围的标注箭头和标注文字。\n- 请把标注文字当作生成要求，并保留草稿的主体、构图和纵横比，除非标注明确要求改变。\n- 不要修改 HTML，不要调用 insert_cowart_html_draft。\n- 不要把标注箭头、标注文字、蓝色选框或工具栏带进最终图片。\n- 保留原 HTML 草稿和原标注不动，把生成的图片放到草稿右侧。\n\nCowart HTML draft shape: shape:web\nTarget canvas image size: 400 x 225 canvas units.\nTarget aspect ratio: 400:225 (1.778 width/height).\nIncluded annotation shapes: 0\nScreenshot size: 928x578\nAnnotation screenshot local path: assets/reference.png\nUse this screenshot as the authoritative visual input for image generation.\n\nRequired placement after imagegen:\n- Call insert_cowart_image with anchorShapeId: \"shape:web\", placement: \"right\", margin: 40, matchAnchor: true, displayWidth: 400, and displayHeight: 225.\n- Leave replaceAiImageHolder false or unset; this HTML draft is the source anchor and must remain unchanged.\n- Set shapeMeta.cowartGeneratedFromHtmlDraftAnnotation to true.",
+      "context": {
+       "promptType": "html_annotation_image",
+       "aiType": "image",
+       "hasReference": true
+      },
+      "text": true,
+      "status": "pending",
+      "image": {
+       "type": "image",
+       "mimeType": "image/png",
+       "meta": {
+        "cowartHtmlDraftAnnotation": true,
+        "cowartHtmlDraftAnnotationMode": "image",
+        "cowartSourceHtmlDraftShapeId": "shape:web",
+        "cowartIncludedShapeIds": [
+         "shape:web"
+        ],
+        "cowartAnnotationScreenshotPath": "assets/reference.png",
+        "cowartAnnotationScreenshotFileName": "reference.png"
+       }
+      }
+     },
+     {
+      "prompt": "[@Cowart](plugin://cowart@cowart-github) 按标注修改 AI HTML\n本请求来自已经打开的 Cowart 画布；请复用当前画布，不要调用 render_cowart_canvas_widget，除非用户明确要求重新打开或刷新。\n\n请根据这张 Cowart 截图里的标注修改当前选中的 HTML 草稿：\n- 截图包含当前 HTML 草稿，以及草稿周围的标注箭头和标注文字。\n- 请把标注文字当作修改要求，并以现有 HTML 源文件为基础修改。\n- 不要生成 bitmap，不要调用 imagegen，也不要调用 insert_cowart_image。\n- HTML 中不要引用 http:// 或 https:// 远程图片；Cowart widget 的 CSP 不允许 HTML iframe 直接加载这些资源。\n- 如果 HTML 需要图片，先确定目标 shape 所在的 page，再把图片下载到当前项目的 canvas/pages/<page-id-without-page-prefix>/assets/ 目录。\n- HTML 内必须使用 /page-assets/<page-id-without-page-prefix>/<filename> 引用这些本地图片；不要使用 file:// URL 或绝对文件路径。\n- Cowart 会在将 HTML 放入 iframe 前，通过 read_cowart_page_asset 把 /page-assets/ 图片转换为 data: URL。\n- 不要把标注箭头、标注文字、蓝色选框或工具栏写进 HTML。\n- 保留原 HTML 草稿和原标注不动，创建一个修改后的新 HTML 草稿并放到原草稿右侧。\n- 不要覆盖原草稿的 HTML 文件、shape 或画布记录。\n\nCowart HTML draft shape: shape:web\nHTML draft asset URL: /c/board/assets/draft.html\nIncluded annotation shapes: 0\nScreenshot size: 928x578\nAnnotation screenshot local path: assets/reference.png\nUse this screenshot as the authoritative source for the annotation requests.\n\nRequired completion step:\n- Call insert_cowart_html_draft with draftShapeId: \"shape:web\", updateExistingDraft: false, replaceDraftHolder: false, placement: \"right\", margin: 40, matchAnchor: true, displayWidth: 400, and displayHeight: 225.\n- Pass the final complete HTML document as htmlContent.\n- Use a new short .html fileName; do not overwrite the original HTML asset.\n- Keep the original draft shape and annotations unchanged. The returned shapeId must be a new shape placed to the right.\n- If this already-open Codex task does not expose updateExistingDraft yet, omit that argument but still pass replaceDraftHolder: false, placement: \"right\", margin: 40, matchAnchor: true, displayWidth and displayHeight. Never edit the original HTML file or original shape record.",
+      "context": {
+       "promptType": "html_annotation_edit",
+       "aiType": "html",
+       "hasReference": true,
+       "targetShapeId": "shape:web"
+      },
+      "text": true,
+      "status": "pending",
+      "image": {
+       "type": "image",
+       "mimeType": "image/png",
+       "meta": {
+        "cowartHtmlDraftAnnotation": true,
+        "cowartHtmlDraftAnnotationMode": "edit",
+        "cowartSourceHtmlDraftShapeId": "shape:web",
+        "cowartIncludedShapeIds": [
+         "shape:web"
+        ],
+        "cowartAnnotationScreenshotPath": "assets/reference.png",
+        "cowartAnnotationScreenshotFileName": "reference.png"
+       }
+      }
+     }
+    ]
+   }
   },
   "dark": {
    "bar": {
@@ -1764,7 +2070,313 @@
    "filmDone": [
     "tool.cowart-export",
     "tool.cowart-html-draft-dom-edit"
-   ]
+   ],
+   "annotations": {
+    "hints": {
+     "tool.cowart-html-draft-edit": {
+      "at": [
+       18,
+       -31,
+       76,
+       21
+      ],
+      "point": [
+       51,
+       -10,
+       10,
+       5
+      ],
+      "text": "按标注修改",
+      "background-color": "rgb(255, 255, 255)",
+      "color": "rgb(40, 46, 52)",
+      "padding": "2px 8px",
+      "border-radius": "4px",
+      "font-size": "12px",
+      "font-weight": "400",
+      "line-height": "normal",
+      "pointColor": "rgb(255, 255, 255)"
+     },
+     "tool.cowart-html-draft-image": {
+      "at": [
+       18,
+       -31,
+       76,
+       21
+      ],
+      "point": [
+       51,
+       -10,
+       10,
+       5
+      ],
+      "text": "按标注生图",
+      "background-color": "rgb(255, 255, 255)",
+      "color": "rgb(40, 46, 52)",
+      "padding": "2px 8px",
+      "border-radius": "4px",
+      "font-size": "12px",
+      "font-weight": "400",
+      "line-height": "normal",
+      "pointColor": "rgb(255, 255, 255)"
+     }
+    },
+    "pressed": {
+     "image": {
+      "done": [
+       "sent",
+       {
+        "tile": {
+         "color": "rgba(255, 255, 255, 0.05)",
+         "image": "none",
+         "inset": "4px",
+         "radius": "6px"
+        },
+        "ring": null,
+        "color": "rgb(31, 143, 77)",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "border-radius": "0px",
+        "cursor": "pointer",
+        "label": "按标注生图已完成",
+        "pressed": null,
+        "tab": 0,
+        "shape": [
+         "path d=M20 6 9 17l-5-5"
+        ],
+        "icon": {
+         "at": [
+          13,
+          12.5,
+          15,
+          15
+         ],
+         "color": "rgb(31, 143, 77)"
+        },
+        "mark": null,
+        "disabled": false
+       },
+       "body"
+      ],
+      "after": [
+       "idle",
+       {
+        "tile": null,
+        "ring": null,
+        "color": "rgb(217, 217, 217)",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "border-radius": "0px",
+        "cursor": "pointer",
+        "label": "按标注生图",
+        "pressed": null,
+        "tab": 0,
+        "shape": [
+         "path d=M16 5h6",
+         "path d=M19 2v6",
+         "path d=M21 11.5V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7.5",
+         "path d=m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21",
+         "circle cx=9 cy=9 r=2"
+        ],
+        "icon": {
+         "at": [
+          13,
+          12.5,
+          15,
+          15
+         ],
+         "color": "rgb(217, 217, 217)"
+        },
+        "mark": null,
+        "disabled": false
+       },
+       "body"
+      ]
+     },
+     "edit": {
+      "done": [
+       "sent",
+       {
+        "tile": {
+         "color": "rgba(255, 255, 255, 0.05)",
+         "image": "none",
+         "inset": "4px",
+         "radius": "6px"
+        },
+        "ring": null,
+        "color": "rgb(31, 143, 77)",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "border-radius": "0px",
+        "cursor": "pointer",
+        "label": "按标注修改已完成",
+        "pressed": null,
+        "tab": 0,
+        "shape": [
+         "path d=M20 6 9 17l-5-5"
+        ],
+        "icon": {
+         "at": [
+          13,
+          12.5,
+          15,
+          15
+         ],
+         "color": "rgb(31, 143, 77)"
+        },
+        "mark": null,
+        "disabled": false
+       },
+       "body"
+      ],
+      "after": [
+       "idle",
+       {
+        "tile": null,
+        "ring": null,
+        "color": "rgb(217, 217, 217)",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "border-radius": "0px",
+        "cursor": "pointer",
+        "label": "按标注修改",
+        "pressed": null,
+        "tab": 0,
+        "shape": [
+         "path d=m9 11-6 6v3h9l3-3",
+         "path d=m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"
+        ],
+        "icon": {
+         "at": [
+          13,
+          12.5,
+          15,
+          15
+         ],
+         "color": "rgb(217, 217, 217)"
+        },
+        "mark": null,
+        "disabled": false
+       },
+       "body"
+      ]
+     },
+     "again": {
+      "done": [
+       "error",
+       {
+        "tile": {
+         "color": "rgba(255, 255, 255, 0.05)",
+         "image": "none",
+         "inset": "4px",
+         "radius": "6px"
+        },
+        "ring": null,
+        "color": "rgb(194, 65, 12)",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "border-radius": "0px",
+        "cursor": "pointer",
+        "label": "按标注修改失败，请重试",
+        "pressed": null,
+        "tab": 0,
+        "shape": [
+         "path d=m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3",
+         "path d=M12 9v4",
+         "path d=M12 17h.01"
+        ],
+        "icon": {
+         "at": [
+          13,
+          12.5,
+          15,
+          15
+         ],
+         "color": "rgb(194, 65, 12)"
+        },
+        "mark": null,
+        "disabled": false
+       },
+       "body"
+      ],
+      "after": [
+       "idle",
+       {
+        "tile": null,
+        "ring": null,
+        "color": "rgb(217, 217, 217)",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "border-radius": "0px",
+        "cursor": "pointer",
+        "label": "按标注修改",
+        "pressed": null,
+        "tab": 0,
+        "shape": [
+         "path d=m9 11-6 6v3h9l3-3",
+         "path d=m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"
+        ],
+        "icon": {
+         "at": [
+          13,
+          12.5,
+          15,
+          15
+         ],
+         "color": "rgb(217, 217, 217)"
+        },
+        "mark": null,
+        "disabled": false
+       },
+       "body"
+      ]
+     }
+    },
+    "requests": [
+     {
+      "prompt": "[@Cowart](plugin://cowart@cowart-github) 按标注生图\n本请求来自已经打开的 Cowart 画布；请复用当前画布，不要调用 render_cowart_canvas_widget，除非用户明确要求重新打开或刷新。\n\n请使用内置 imagegen skill，根据这张 Cowart 截图里的 HTML 草稿和标注生成一张新的干净位图：\n- 截图包含当前 HTML 草稿，以及草稿周围的标注箭头和标注文字。\n- 请把标注文字当作生成要求，并保留草稿的主体、构图和纵横比，除非标注明确要求改变。\n- 不要修改 HTML，不要调用 insert_cowart_html_draft。\n- 不要把标注箭头、标注文字、蓝色选框或工具栏带进最终图片。\n- 保留原 HTML 草稿和原标注不动，把生成的图片放到草稿右侧。\n\nCowart HTML draft shape: shape:web\nTarget canvas image size: 400 x 225 canvas units.\nTarget aspect ratio: 400:225 (1.778 width/height).\nIncluded annotation shapes: 0\nScreenshot size: 928x578\nAnnotation screenshot local path: assets/reference.png\nUse this screenshot as the authoritative visual input for image generation.\n\nRequired placement after imagegen:\n- Call insert_cowart_image with anchorShapeId: \"shape:web\", placement: \"right\", margin: 40, matchAnchor: true, displayWidth: 400, and displayHeight: 225.\n- Leave replaceAiImageHolder false or unset; this HTML draft is the source anchor and must remain unchanged.\n- Set shapeMeta.cowartGeneratedFromHtmlDraftAnnotation to true.",
+      "context": {
+       "promptType": "html_annotation_image",
+       "aiType": "image",
+       "hasReference": true
+      },
+      "text": true,
+      "status": "pending",
+      "image": {
+       "type": "image",
+       "mimeType": "image/png",
+       "meta": {
+        "cowartHtmlDraftAnnotation": true,
+        "cowartHtmlDraftAnnotationMode": "image",
+        "cowartSourceHtmlDraftShapeId": "shape:web",
+        "cowartIncludedShapeIds": [
+         "shape:web"
+        ],
+        "cowartAnnotationScreenshotPath": "assets/reference.png",
+        "cowartAnnotationScreenshotFileName": "reference.png"
+       }
+      }
+     },
+     {
+      "prompt": "[@Cowart](plugin://cowart@cowart-github) 按标注修改 AI HTML\n本请求来自已经打开的 Cowart 画布；请复用当前画布，不要调用 render_cowart_canvas_widget，除非用户明确要求重新打开或刷新。\n\n请根据这张 Cowart 截图里的标注修改当前选中的 HTML 草稿：\n- 截图包含当前 HTML 草稿，以及草稿周围的标注箭头和标注文字。\n- 请把标注文字当作修改要求，并以现有 HTML 源文件为基础修改。\n- 不要生成 bitmap，不要调用 imagegen，也不要调用 insert_cowart_image。\n- HTML 中不要引用 http:// 或 https:// 远程图片；Cowart widget 的 CSP 不允许 HTML iframe 直接加载这些资源。\n- 如果 HTML 需要图片，先确定目标 shape 所在的 page，再把图片下载到当前项目的 canvas/pages/<page-id-without-page-prefix>/assets/ 目录。\n- HTML 内必须使用 /page-assets/<page-id-without-page-prefix>/<filename> 引用这些本地图片；不要使用 file:// URL 或绝对文件路径。\n- Cowart 会在将 HTML 放入 iframe 前，通过 read_cowart_page_asset 把 /page-assets/ 图片转换为 data: URL。\n- 不要把标注箭头、标注文字、蓝色选框或工具栏写进 HTML。\n- 保留原 HTML 草稿和原标注不动，创建一个修改后的新 HTML 草稿并放到原草稿右侧。\n- 不要覆盖原草稿的 HTML 文件、shape 或画布记录。\n\nCowart HTML draft shape: shape:web\nHTML draft asset URL: /c/board/assets/draft.html\nIncluded annotation shapes: 0\nScreenshot size: 928x578\nAnnotation screenshot local path: assets/reference.png\nUse this screenshot as the authoritative source for the annotation requests.\n\nRequired completion step:\n- Call insert_cowart_html_draft with draftShapeId: \"shape:web\", updateExistingDraft: false, replaceDraftHolder: false, placement: \"right\", margin: 40, matchAnchor: true, displayWidth: 400, and displayHeight: 225.\n- Pass the final complete HTML document as htmlContent.\n- Use a new short .html fileName; do not overwrite the original HTML asset.\n- Keep the original draft shape and annotations unchanged. The returned shapeId must be a new shape placed to the right.\n- If this already-open Codex task does not expose updateExistingDraft yet, omit that argument but still pass replaceDraftHolder: false, placement: \"right\", margin: 40, matchAnchor: true, displayWidth and displayHeight. Never edit the original HTML file or original shape record.",
+      "context": {
+       "promptType": "html_annotation_edit",
+       "aiType": "html",
+       "hasReference": true,
+       "targetShapeId": "shape:web"
+      },
+      "text": true,
+      "status": "pending",
+      "image": {
+       "type": "image",
+       "mimeType": "image/png",
+       "meta": {
+        "cowartHtmlDraftAnnotation": true,
+        "cowartHtmlDraftAnnotationMode": "edit",
+        "cowartSourceHtmlDraftShapeId": "shape:web",
+        "cowartIncludedShapeIds": [
+         "shape:web"
+        ],
+        "cowartAnnotationScreenshotPath": "assets/reference.png",
+        "cowartAnnotationScreenshotFileName": "reference.png"
+       }
+      }
+     }
+    ]
+   }
   }
  }
 }

@@ -35,11 +35,12 @@ export function createPageExport({
 
 const pixelRatio = ({ w, h }) => Math.max(w, h) > 1600 ? 1 : Math.max(w, h) > 1000 ? 1.5 : 2
 
-// The name of the page's own file (its saved copy among the board's assets, also behind the old
-// virtual origin), without its ending; 'ai-draft' for a page that has none.
+// Where the page's own file is among the board's assets (also behind the old virtual origin), or null.
+export const pageAddress = shape => [shape.meta?.cowartHtmlDraftAssetUrl, shape.props?.url].map(ownPage).find(Boolean) ?? null
+
+// The name of the page's own file, without its ending; 'ai-draft' for a page that has none.
 export function pageFileName(shape, ending) {
-  const address = [shape.meta?.cowartHtmlDraftAssetUrl, shape.props?.url].map(ownPage).find(Boolean)
-  const raw = address?.split('/').pop()?.split(/[?#]/)[0]
+  const raw = pageAddress(shape)?.split('/').pop()?.split(/[?#]/)[0]
   let name = 'ai-draft.html'
   if (raw) {
     try { name = decodeURIComponent(raw) } catch { name = raw }

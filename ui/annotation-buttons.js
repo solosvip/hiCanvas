@@ -1,24 +1,32 @@
 import { createElement as h, Fragment, useEffect, useState } from 'react'
-import { AppWindow, Check, Highlighter, TriangleAlert } from 'lucide-react'
+import { AppWindow, Check, Highlighter, ImagePlus, ImageUp, TriangleAlert } from 'lucide-react'
 import { Icon, IconButton } from './kit/index.js'
 import { uiText } from './text.js'
 
-const text = uiText.imageToolbar.annotations
 // Once sent, or once it was not, a button says so this long, then is as it was, as the old one's.
 export const ANNOTATION_STATUS_TIME = 2200
-const icons = { edit: Highlighter, html: AppWindow }
-
-// 按标注修改 and 按标注生成网页 at the end of the image toolbar (#443), as the old one's on 2026-12-05: an
-// icon and its name, at least ui-annotation-edit and ui-annotation-html wide. Pressed, it is greyed
-// and cannot be pressed again until `send(kind, id)` is done; it then shows a tick (sent) or a warning
-// (not sent), coloured, for ANNOTATION_STATUS_TIME, or nothing when nothing was sent and a notice
-// already says why. Its hint and name say which. The host tells what went wrong; nothing more here.
-// A new picture starts both afresh.
-export function AnnotationButtons({ imageId, send }) {
-  return h(Fragment, null, ['edit', 'html'].map(kind => h(AnnotationButton, { key: `${kind} ${imageId}`, kind, imageId, send })))
+// Each kind's name as the old one's, its icon and its words. The image's: 按标注修改 and 按标注生成网页;
+// a web page's (#443 part 4c): 按标注修改 and 按标注生图, whose icon gives way to the media tool's
+// (ImageUp, as the toolbar's) while it is sent, as the old one's.
+const image = uiText.imageToolbar.annotations, web = uiText.webToolbar.annotations
+const kinds = {
+  edit: { testId: 'tool.cowart-annotation-edit', icon: Highlighter, words: image.edit },
+  html: { testId: 'tool.cowart-annotation-html', icon: AppWindow, words: image.html },
+  'page-edit': { testId: 'tool.cowart-html-draft-edit', icon: Highlighter, words: web.edit },
+  'page-image': { testId: 'tool.cowart-html-draft-image', icon: ImagePlus, sending: ImageUp, words: web.image },
 }
 
-function AnnotationButton({ kind, imageId, send }) {
+// The annotation buttons at the end of the image toolbar or a web page's (#443), as the old ones on
+// 2026-12-05: an icon and its name, at least ui-annotation-edit, ui-annotation-html or ui-page-tool
+// wide. Pressed, it is greyed and cannot be pressed again until `send(kind, id)` is done; it then shows
+// a tick (sent) or a warning (not sent), coloured, for ANNOTATION_STATUS_TIME, or nothing when nothing
+// was sent and a notice already says why. Its hint says which. The host tells what went wrong;
+// nothing more here. `shown` lists the kinds; a new picture or page starts them afresh.
+export function AnnotationButtons({ targetId, shown, send }) {
+  return h(Fragment, null, shown.map(kind => h(AnnotationButton, { key: `${kind} ${targetId}`, kind, targetId, send })))
+}
+
+function AnnotationButton({ kind, targetId, send }) {
   const [status, setStatus] = useState('idle')
   useEffect(() => {
     if (status === 'idle' || status === 'sending') return undefined
@@ -28,11 +36,12 @@ function AnnotationButton({ kind, imageId, send }) {
   const press = async () => {
     if (status === 'sending') return
     setStatus('sending')
-    try { setStatus(await send(kind, imageId) === 'sent' ? 'sent' : 'idle') } catch { setStatus('error') }
+    try { setStatus(await send(kind, targetId) === 'sent' ? 'sent' : 'idle') } catch { setStatus('error') }
   }
-  const icon = status === 'sent' ? Check : status === 'error' ? TriangleAlert : icons[kind]
+  const { testId, words, ...icons } = kinds[kind]
+  const icon = status === 'sent' ? Check : status === 'error' ? TriangleAlert : status === 'sending' && icons.sending || icons.icon
   return h(IconButton, {
-    'data-testid': `tool.cowart-annotation-${kind}`, 'data-kind': kind, 'data-status': status, className: 'ui-tool-labelled ui-annotation',
-    label: text[kind][status], tooltipSide: 'top', tabIndex: -1, disabled: status === 'sending', onClick: press,
-  }, h(Icon, { icon, small: true }), h('span', { className: 'ui-annotation-name' }, text[kind].idle))
+    'data-testid': testId, 'data-kind': kind, 'data-status': status, className: 'ui-tool-labelled ui-annotation',
+    label: words[status], tooltipSide: 'top', tabIndex: -1, disabled: status === 'sending', onClick: press,
+  }, h(Icon, { icon, small: true }), h('span', { className: 'ui-annotation-name' }, words.idle))
 }

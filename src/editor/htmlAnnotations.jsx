@@ -2,7 +2,11 @@
 import { Box, createShapeId } from "tldraw"
 import { saveCowartReferenceImage } from "../cowartClient.js"
 import { saveCowartEditorSnapshot } from "../cowartCanvasSave.js"
-import { ANNOTATION_EDIT_EXPORT_PADDING, AI_SLIDES_LABEL, AI_SLIDES_DEFAULT_W, AI_SLIDES_DEFAULT_H, AI_SLIDES_ANNOTATION_EDIT_PROMPT, AI_IMAGE_HOLDER_DEFAULT_W, AI_IMAGE_HOLDER_DEFAULT_H, HTML_DRAFT_ANNOTATION_EDIT_PROMPT, HTML_DRAFT_ANNOTATION_IMAGE_PROMPT } from './configuration.jsx'
+import {
+  ANNOTATION_EDIT_EXPORT_PADDING, AI_SLIDES_LABEL, AI_SLIDES_DEFAULT_W, AI_SLIDES_DEFAULT_H, AI_SLIDES_ANNOTATION_EDIT_PROMPT, AI_IMAGE_HOLDER_DEFAULT_W,
+  AI_IMAGE_HOLDER_DEFAULT_H,
+} from './configuration.jsx'
+import { buildHtmlDraftAnnotationEditPrompt, buildHtmlDraftAnnotationImagePrompt, htmlDraftAnnotationScreenshotFileName } from '../agent-prompts.js'
 import { expandBox, collectHtmlDraftAnnotationShapeIds, getAnnotationEditExportPixelRatio, collectAiSlidesAnnotationShapeIds, dataUrlToImageContent, followUpSender, supportsCowartMessageImages } from './annotationRequests.jsx'
 import { loadRasterImage, renderCowartHtmlDraftCanvas, getCowartHtmlDraftLocalPath, getCowartHtmlDraftAssetUrl } from './htmlCapture.jsx'
 import { isCowartHtmlDraftEmbedShape, isAiSlidesShape } from './holderMeta.jsx'
@@ -263,64 +267,15 @@ async function sendAiSlidesAnnotationEditRequest(editor, slidesShapeId) {
     throw error
   }
 }
-function htmlDraftAnnotationScreenshotFileName(mode) {
-  const timestamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z')
-  return `html-draft-annotation-${mode}-${timestamp}.png`
-}
-function buildHtmlDraftAnnotationEditPrompt({ draftShape, exportResult, screenshotAsset }) {
-  const assetUrl = getCowartHtmlDraftAssetUrl(draftShape)
-  const assetPath = getCowartHtmlDraftLocalPath(draftShape)
-  const annotationCount = Math.max(0, exportResult.shapeIds.length - 1)
-  const targetWidth = Math.round(Number(draftShape.props.w) || AI_IMAGE_HOLDER_DEFAULT_W)
-  const targetHeight = Math.round(Number(draftShape.props.h) || AI_IMAGE_HOLDER_DEFAULT_H)
-  return [
-    HTML_DRAFT_ANNOTATION_EDIT_PROMPT,
-    '',
-    `Cowart HTML draft shape: ${draftShape.id}`,
-    `HTML draft asset URL: ${assetUrl || 'unavailable'}`,
-    ...(assetPath ? [`HTML draft local path: ${assetPath}`] : []),
-    `Included annotation shapes: ${annotationCount}`,
-    `Screenshot size: ${exportResult.width}x${exportResult.height}`,
-    ...(screenshotAsset?.assetPath
-      ? [
-          `Annotation screenshot local path: ${screenshotAsset.assetPath}`,
-          'Use this screenshot as the authoritative source for the annotation requests.'
-        ]
-      : []),
-    '',
-    'Required completion step:',
-    `- Call insert_cowart_html_draft with draftShapeId: "${draftShape.id}", updateExistingDraft: false, replaceDraftHolder: false, placement: "right", margin: 40, matchAnchor: true, displayWidth: ${targetWidth}, and displayHeight: ${targetHeight}.`,
-    '- Pass the final complete HTML document as htmlContent.',
-    '- Use a new short .html fileName; do not overwrite the original HTML asset.',
-    '- Keep the original draft shape and annotations unchanged. The returned shapeId must be a new shape placed to the right.',
-    '- If this already-open Codex task does not expose updateExistingDraft yet, omit that argument but still pass replaceDraftHolder: false, placement: "right", margin: 40, matchAnchor: true, displayWidth and displayHeight. Never edit the original HTML file or original shape record.'
-  ].join('\n')
-}
-function buildHtmlDraftAnnotationImagePrompt({ draftShape, exportResult, screenshotAsset }) {
-  const targetWidth = Math.round(Number(draftShape.props.w) || AI_IMAGE_HOLDER_DEFAULT_W)
-  const targetHeight = Math.round(Number(draftShape.props.h) || AI_IMAGE_HOLDER_DEFAULT_H)
-  const ratio = targetHeight ? targetWidth / targetHeight : 1
-  const annotationCount = Math.max(0, exportResult.shapeIds.length - 1)
-  return [
-    HTML_DRAFT_ANNOTATION_IMAGE_PROMPT,
-    '',
-    `Cowart HTML draft shape: ${draftShape.id}`,
-    `Target canvas image size: ${targetWidth} x ${targetHeight} canvas units.`,
-    `Target aspect ratio: ${targetWidth}:${targetHeight} (${ratio.toFixed(3)} width/height).`,
-    `Included annotation shapes: ${annotationCount}`,
-    `Screenshot size: ${exportResult.width}x${exportResult.height}`,
-    ...(screenshotAsset?.assetPath
-      ? [
-          `Annotation screenshot local path: ${screenshotAsset.assetPath}`,
-          'Use this screenshot as the authoritative visual input for image generation.'
-        ]
-      : []),
-    '',
-    'Required placement after imagegen:',
-    `- Call insert_cowart_image with anchorShapeId: "${draftShape.id}", placement: "right", margin: 40, matchAnchor: true, displayWidth: ${targetWidth}, and displayHeight: ${targetHeight}.`,
-    '- Leave replaceAiImageHolder false or unset; this HTML draft is the source anchor and must remain unchanged.',
-    '- Set shapeMeta.cowartGeneratedFromHtmlDraftAnnotation to true.'
-  ].join('\n')
+// The page's own file and size, and the screenshot's, in the words both editors send (src/agent-prompts.js).
+function htmlDraftAnnotationPrompt(mode, { draftShape, exportResult, screenshotAsset }) {
+  const build = mode === 'edit' ? buildHtmlDraftAnnotationEditPrompt : buildHtmlDraftAnnotationImagePrompt
+  return build({
+    draftShapeId: draftShape.id, assetUrl: getCowartHtmlDraftAssetUrl(draftShape), assetPath: getCowartHtmlDraftLocalPath(draftShape),
+    targetWidth: Math.round(Number(draftShape.props.w) || AI_IMAGE_HOLDER_DEFAULT_W),
+    targetHeight: Math.round(Number(draftShape.props.h) || AI_IMAGE_HOLDER_DEFAULT_H),
+    shapeIds: exportResult.shapeIds, exportWidth: exportResult.width, exportHeight: exportResult.height, screenshotAsset,
+  })
 }
 async function sendHtmlDraftAnnotationRequest(editor, draftShapeId, mode) {
   const sender = followUpSender()
@@ -338,10 +293,7 @@ async function sendHtmlDraftAnnotationRequest(editor, draftShapeId, mode) {
     dataUrl: exportResult.url,
     mimeType: 'image/png'
   })
-  const prompt =
-    mode === 'edit'
-      ? buildHtmlDraftAnnotationEditPrompt({ draftShape, exportResult, screenshotAsset })
-      : buildHtmlDraftAnnotationImagePrompt({ draftShape, exportResult, screenshotAsset })
+  const prompt = htmlDraftAnnotationPrompt(mode, { draftShape, exportResult, screenshotAsset })
   const content = [{ type: 'text', text: prompt }]
   if (supportsCowartMessageImages()) {
     content.push(

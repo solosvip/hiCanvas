@@ -28,7 +28,7 @@ export function ImageParts({ interaction, image, media, run }) {
     button('tool.image-download', { icon: Download, label: text.download, disabled: !image.file, onClick: () => run(() => media.download(image.file)) }),
     button('tool.image-alt-text', { label: text.alt, onClick: () => run(() => interaction.imageAlt({ type: 'start', id: image.id })) },
       h('span', { className: 'ui-image-alt-mark', 'aria-hidden': true }, text.altMark)),
-    h(AnnotationButtons, { imageId: image.id, send: media.annotate }))
+    h(AnnotationButtons, { targetId: image.id, shown: ['edit', 'html'], send: media.annotate }))
 }
 
 // The view's zoom while cropping, 0 to 100, which takes the keys as cropping starts, as the old one's:
