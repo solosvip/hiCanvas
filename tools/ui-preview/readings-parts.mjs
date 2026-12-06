@@ -12,6 +12,7 @@ import { adjustSlidesToolbar, readSlidesToolbar, slidesBoard } from './slides-to
 import { generationBoard, readGenerationPanel } from './generation-panel-scenario.mjs'
 import { draftBoard, readDraftPanel } from './draft-panel-scenario.mjs'
 import { filmBoard, readFilmPanel } from './film-panel-scenario.mjs'
+import { readSlidesPanel, slidesBoard as emptySlidesBoard } from './slides-panel-scenario.mjs'
 import { adjustLinkDialog, readLinkDialog } from './link-dialog-scenario.mjs'
 import { adjustFilmBar, readFilmBar } from './film-bar-scenario.mjs'
 import { adjustScreenReader, readScreenReader, screenReaderBoard } from './screen-reader-scenario.mjs'
@@ -296,7 +297,20 @@ export const readingParts = Object.freeze({
     name: 'AI 影片生成面板', read: readFilmPanel, readings: 'film-panel-readings.json', ready: '[data-testid="main-menu.button"]', port: 43424,
     board: filmBoard, adjust: adjustGenerationPanel,
   },
+  // The panel under a chosen AI slide set with no pages yet (#447 part 3): the web page frame's, with how
+  // many pages. In the dark theme the old card stays light, this one takes the dark colours.
+  'slides-panel': {
+    name: 'AI 幻灯片生成面板', read: readSlidesPanel, readings: 'slides-panel-readings.json', ready: '[data-testid="main-menu.button"]', port: 43425,
+    board: emptySlidesBoard, adjust: adjustSlidesPanel,
+  },
 })
+
+// Esc in the list of how many pages shuts only it in this one (as the model's list); the old one lets
+// the set go too. Only whether the list shut is compared.
+function adjustSlidesPanel(reading, old, theme) {
+  reading.escaped = reading.escaped?.pages?.menu ?? null
+  adjustGenerationPanel(reading, old, theme)
+}
 
 function adjustGenerationPanel(reading, old, theme) {
   reading.menuEscaped = reading.menuEscaped?.menu ?? null

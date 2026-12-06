@@ -1,17 +1,20 @@
+import { getSlidesPages, isSlidesContainer } from '../slides-layout.js'
+
 // What the panel under a chosen AI frame works on (#447): the one AI image frame ('image'), AI web page
-// frame ('page') or AI film frame ('film') chosen alone, as the old app shows its panel: whatever is
+// frame ('page'), AI film frame ('film') or AI slide set with no pages yet ('slides') chosen alone, as
+// the old app shows its panel: whatever is
 // being done to it (dragged, it follows; locked, it stays) and with whichever tool. Its id and kind, its
 // own width and height (the prompt names them), its box on the board (`bounds`, turned by `rotation`
 // about its top left corner) and what the board says of its generation (the local service writes it),
 // and whether one is under way; a film frame's style and length too (`film`), as the old one reads them
 // (src/filmConfig.js): a style it does not know is the first, a length it cannot read 15 seconds, one
-// out of range brought into 1 to 120. Slide frames come with their panel (#447).
-export function describeGenerationPanel({ session, read, selection }) {
+// out of range brought into 1 to 120. A slide set's panel goes once it has a page.
+export function describeGenerationPanel({ session, read, selection, targets }) {
   const ids = read().selectedIds
   if (ids.length !== 1) return null
   const shape = session.store.get(ids[0])
   const kind = kindOf(shape)
-  if (!kind) return null
+  if (!kind || kind === 'slides' && hasPages(session, targets, shape)) return null
   const frame = selection.get(ids)
   if (!frame) return null
   const status = shape.meta.hicanvasGeneration?.status
@@ -40,9 +43,13 @@ export function setFilmOptions({ session, report }, { id, style, duration }) {
 function kindOf(shape) {
   if (shape?.type !== 'frame') return null
   if (shape.meta?.cowartAiImageHolder === true) return 'image'
+  if (isSlidesContainer(shape)) return 'slides'
   if (shape.meta?.cowartAiDraftHolder !== true) return null
   return shape.meta.cowartAiFilmHolder === true ? 'film' : 'page'
 }
+
+const hasPages = (session, targets, shape) =>
+  getSlidesPages(shape, targets.records.childIds(shape.id).map(id => session.store.get(id)).filter(Boolean)).length > 0
 
 // The old one's film styles, in its order (src/filmConfig.js FILM_STYLES), and how it reads them.
 const filmStyles = Object.freeze(['product-launch', 'kinetic-type', 'abstract-physics', 'editorial-story', 'data-flow'])
