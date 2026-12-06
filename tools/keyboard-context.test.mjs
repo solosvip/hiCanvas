@@ -294,8 +294,8 @@ test('I10：320ms 三次缓入缓出由帧输入推进；松键继续过渡，�
 // Minimal DOM facts for the public host adapter; native activation and actual
 // browser selectors are checked separately by focus-smoke, not simulated here.
 function focusHost(interaction) {
-  const keys = new EventTarget(), host = new EventTarget(), body = {}
-  const doc = { defaultView: keys, activeElement: host, body }
+  const keys = new EventTarget(), host = new EventTarget(), body = {}, byId = {}
+  const doc = { defaultView: keys, activeElement: host, body, getElementById: id => byId[id] ?? null }
   host.ownerDocument = doc; host.clientWidth = 1280; host.clientHeight = 800
   host.contains = target => target === host; host.closest = () => null
   const element = (tag, attrs = {}, parent = null) => ({ tag, attrs, parent, getAttribute: name => attrs[name] ?? null,
@@ -319,7 +319,7 @@ function focusHost(interaction) {
     keys.dispatchEvent(value); return value
   }
   const controls = attachCanvasInput(host, interaction)
-  return { element, host, controls,
+  return { element, host, controls, byId,
     pointer: (type, x, y) => controls.dispatch({ type: `pointer_${type}`, time: 0, point: { x, y }, pointerId: 1, pointerType: 'mouse', button: 0, buttons: type === 'up' ? 0 : 1 }),
     focus: target => { doc.activeElement = target; event('focusin', target) },
     key: (key, extra = {}, type = 'keydown') => event(type, doc.activeElement, { key, ...extra }),
@@ -348,6 +348,29 @@ test('宿主提取按钮、工具栏、菜单触发器、链接和下拉事实�
     assert.equal(f.interaction.state.get().inputContext.expanded, true)
     assert.equal(h.key('h').defaultPrevented, false)
     assert.equal(h.key('Escape').defaultPrevented, false)
+  } finally { h.controls.dispose(); f.close() }
+})
+
+// #461: an open hint describes its button (aria-describedby names the hint, role tooltip); Esc then
+// is the hint's and goes on to it, else the board takes it. The button's own state marks do not count.
+test('宿主报出按钮的提示开着：Esc 留给提示；提示关着时 Esc 归画板并拦下', async () => {
+  const f = await fixture(), h = focusHost(f.interaction), e = h.element
+  h.byId.hint = e('span', { role: 'tooltip' }); h.byId.note = e('span')
+  try {
+    const trigger = e('button', { 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'data-state': 'closed' })
+    for (const target of [e('button', { 'data-state': 'on' }, e('div', { role: 'toolbar' })), e('button'), trigger]) {
+      for (const described of ['hint', 'note hint']) {
+        target.attrs['aria-describedby'] = described; h.focus(target)
+        assert.equal(f.interaction.state.get().inputContext.hinting, true)
+        assert.equal(h.key('Escape').defaultPrevented, false, described)
+      }
+      for (const described of [undefined, 'note', 'gone']) {
+        if (described) target.attrs['aria-describedby'] = described; else delete target.attrs['aria-describedby']
+        h.focus(target)
+        assert.equal(f.interaction.state.get().inputContext.hinting, false, String(described))
+        assert.equal(h.key('Escape').defaultPrevented, true)
+      }
+    }
   } finally { h.controls.dispose(); f.close() }
 })
 

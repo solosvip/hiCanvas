@@ -8,7 +8,7 @@ import { centre, pointerSteps } from './steps.mjs'
 // their keys, where the focus goes and how the arrows and Home and End move it, a choice leaving it
 // open, Tab, a click outside closing it; 编辑链接 closing it and opening the link's editing; the
 // panel's button while it is open; a hint in the row and in the panel; undo and redo, duplicate and
-// delete pressed, and how many shapes are left. In both themes. The same steps run on the
+// delete pressed, and how many shapes are left; what each Esc closes. In both themes. The same steps run on the
 // old interface, to take the readings kept in quick-actions-readings.json, and on the new editor, to
 // check it against them; parts are found by the old app's test ids, which the new one keeps. Places
 // are taken from the undo button's left edge: in the old row the main menu and three more buttons
@@ -187,5 +187,15 @@ export async function readQuickActions(driver, { theme = 'light' } = {}) {
   r.duplicated = [await read(driver, 't => t.rowStates()'), await read(driver, 't => t.shapes()')]
   await press('quick-actions.delete')
   r.deleted = [await read(driver, 't => t.rowStates()'), await read(driver, 't => t.shapes()')]
+  // Esc closes what lies on top first (#461), each read as [panel open, focus, hints showing]: the
+  // first cell's hint (opened unseen), the panel, then a while later the 操作 button's hint, then the
+  // board. What it leaves chosen is not compared: closing the panel lets go of it in the old one only.
+  const now = async () => [await read(driver, 't => t.open()'), await read(driver, 't => t.active()'), await read(driver, 't => t.shown()')]
+  await letter('a', 4); await press('actions-menu.button'); await move(away, 300)
+  r.escapes = [await now()]
+  for (const wait of [0, 0, 1200, 0, 0]) {
+    if (wait) await driver.wait(wait); else await key('Escape')
+    r.escapes.push(await now())
+  }
   return r
 }

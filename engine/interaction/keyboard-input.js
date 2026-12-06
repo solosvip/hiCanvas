@@ -1,10 +1,14 @@
 import { matchesCanvasShortcut } from './shortcuts.js'
 
 const controls = new Set(['button', 'toolbar-button', 'menu-trigger', 'anchor'])
+const pressable = new Set(['button', 'toolbar-button', 'menu-trigger'])
 const owners = new Set(['canvas', 'text-editing', 'text-tools', 'form', 'menu', 'select', ...controls])
 export function checkedInputContext(value = { owner: 'canvas' }) {
   if (!value || !owners.has(value.owner)) throw new Error('输入上下文需要已登记的焦点类别。')
-  return Object.freeze({ owner: value.owner, isComposing: Boolean(value.isComposing), expanded: value.owner === 'menu-trigger' && Boolean(value.expanded), ownsArrows: Boolean(value.ownsArrows) })
+  return Object.freeze({
+    owner: value.owner, isComposing: Boolean(value.isComposing), expanded: value.owner === 'menu-trigger' && Boolean(value.expanded),
+    ownsArrows: Boolean(value.ownsArrows), hinting: controls.has(value.owner) && Boolean(value.hinting),
+  })
 }
 
 // Canvas actions may run while focus rests on a non-input control (#209); an
@@ -64,11 +68,16 @@ export function createKeyboardInput({ read, change, releaseKeys, releaseKey, can
     if (!onCanvas() || input.isComposing || input.keyCode === 229) { cancel(); return { handled: false } }
     const c = read().inputContext, arrow = ['arrowleft', 'arrowright', 'arrowup', 'arrowdown'].includes(input.key.toLowerCase())
     const escape = matchesCanvasShortcut('escape', input) || matchesCanvasShortcut('escape-folded', input)
+    // Esc closes what lies on top first, as in the old app (#461): a button's hint showing takes it;
+    // else, on any button, it is the board's and brings the focus back there. A link keeps it.
+    const toBoard = escape && !c.hinting && pressable.has(c.owner)
     // Native activation, Tab focus navigation and roving focus stay with
     // non-input controls (checklist I11). Every other binding continues
     // through the existing shortcut table below.
     // Rejecting a reserved key must not cancel a real pointer's active preview.
-    if (controls.has(c.owner) && (['enter', 'tab'].includes(input.key.toLowerCase()) || matchesCanvasShortcut('space', input) || arrow || escape && c.owner !== 'toolbar-button')) return { handled: false }
+    if (controls.has(c.owner) && (['enter', 'tab'].includes(input.key.toLowerCase()) || matchesCanvasShortcut('space', input) || arrow || escape && !toBoard)) {
+      return { handled: false }
+    }
     // The window capture route leaves owned arrows to the control. Its own
     // subsequent, explicitly targeted minimap input is the one allowed route.
     if (input.type === 'key_down' && c.ownsArrows && arrow && input.target !== 'minimap') return { handled: false }
@@ -91,7 +100,7 @@ export function createKeyboardInput({ read, change, releaseKeys, releaseKey, can
     }
     // This Escape belongs to the active virtual gesture. Consuming it avoids
     // treating the newly idle state as a second, idle "clear selection" action.
-    const requestFocus = c.owner === 'toolbar-button' && input.type === 'key_down' && escape && !input.repeat ? 'canvas' : null
+    const requestFocus = toBoard && input.type === 'key_down' && !input.repeat ? 'canvas' : null
     if (input.type === 'key_down' && matchesCanvasShortcut('escape', input) && virtualPointer) { cancel(); return { handled: true, requestFocus } }
     return { input, requestFocus }
   }

@@ -2182,6 +2182,40 @@
      ]
     ],
     4
+   ],
+   "escapes": [
+    [
+     true,
+     "send-to-back",
+     []
+    ],
+    [
+     true,
+     "send-to-back",
+     []
+    ],
+    [
+     false,
+     "button",
+     []
+    ],
+    [
+     false,
+     "button",
+     [
+      "button"
+     ]
+    ],
+    [
+     false,
+     "button",
+     []
+    ],
+    [
+     false,
+     "div",
+     []
+    ]
    ]
   },
   "dark": {
@@ -4364,6 +4398,40 @@
      ]
     ],
     4
+   ],
+   "escapes": [
+    [
+     true,
+     "send-to-back",
+     []
+    ],
+    [
+     true,
+     "send-to-back",
+     []
+    ],
+    [
+     false,
+     "button",
+     []
+    ],
+    [
+     false,
+     "button",
+     [
+      "button"
+     ]
+    ],
+    [
+     false,
+     "button",
+     []
+    ],
+    [
+     false,
+     "div",
+     []
+    ]
    ]
   }
  }
