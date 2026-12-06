@@ -5,12 +5,22 @@ import { cursorName } from './cursor-name.mjs'
 // editor, nothing moved and nothing panned: the board, inside a rectangle once chosen, its top left
 // corner and top edge, just out past that corner, then the hand and the pen over the board. The
 // pen and the hand are put down again, and the rectangle let go. `tools` are host-electron's;
-// `shape` is the editor's selector for the rectangle, `ground` for its bare board.
-export async function boardCursors({ page, run, wait }, { shape, ground }) {
+// `shapes` the editor's selectors for the rectangles, `ground` for its bare board.
+export async function boardCursors({ page, run, wait }, { shapes, ground }) {
   const mouse = (type, [x, y]) => page.sendInputEvent({ type, x, y, button: 'left', clickCount: 1 })
   const key = keyCode => { for (const type of ['keyDown', 'char', 'keyUp']) page.sendInputEvent({ type, keyCode }) }
-  const [x, y, w, h] = await run(`(r => [r.left, r.top, r.width, r.height].map(Math.round))(
-    document.querySelector(${JSON.stringify(shape)}).getBoundingClientRect())`)
+  // The first rectangle with room all round it in the window: one at an edge (the board a little
+  // panned, the window another size on Linux) has places outside the window, where nothing shows.
+  const box = await run(`(() => { const room = 60
+    for (const selector of ${JSON.stringify(shapes)}) {
+      const r = document.querySelector(selector)?.getBoundingClientRect()
+      if (r && r.left > room && r.top > room && r.right < innerWidth - room && r.bottom < innerHeight - room) {
+        return [r.left, r.top, r.width, r.height].map(Math.round)
+      }
+    }
+    return null })()`)
+  if (!box) throw new Error(`光标检查找不到四周有空的矩形：${shapes.join('、')}`)
+  const [x, y, w, h] = box
   // Bare board beside the rectangle, on whichever side has some.
   const sides = [[x + w + 50, y + h / 2], [x - 50, y + h / 2], [x + w / 2, y - 50], [x + w / 2, y + h + 50]].map(point => point.map(Math.round))
   const free = await run(`${JSON.stringify(sides)}.find(([px, py]) => document.elementFromPoint(px, py)?.matches(${JSON.stringify(ground)}))`)
