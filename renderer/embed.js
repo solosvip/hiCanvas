@@ -5,6 +5,7 @@ import { Bookmark } from './bookmark.js'
 import {loadGeneratedFrame,loadGistFrame} from './content-host.js'
 import {resolveEmbedUrl} from '../model/index.js'
 import { useShadow } from './card-shadow.js'
+import { FilmBar } from './film-bar.js'
 
 export function ContentPlaceholder({ shape, title, message, shadow }) {
   return h('div', { 'data-content-placeholder': '', role: 'status', style: { width: shape.props.w, height: shape.props.h, boxSizing: 'border-box', display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 'var(--spacing-sm)', padding: 'var(--spacing-md)', overflow: 'hidden', overflowWrap: 'anywhere', borderRadius: 'var(--radius-md)', boxShadow: shadow, background: 'var(--color-placeholder-surface)', color: 'var(--color-canvas-ink)', fontFamily: 'var(--font-body-md)', fontSize: 'var(--text-body-md)' } },
@@ -54,6 +55,9 @@ export function Embed({ shape, scene, theme }) {
     return () => { controller.abort(); frame?.dispose() }
   }, [loadKey, revision])
   const current = loaded?.source === loadKey && loaded?.revision === revision ? loaded : null
+  // The content channel a film's frame was bound to once it loaded, for its play bar (#510).
+  const [bound, setBound] = useState(null)
+  const channel = bound && bound.frame === current?.frame ? bound.channel : null
   useEffect(() => {
     if (gist && current?.error) scene.onEmbedInput?.({ type: 'frame-error', id: shape.id, url: shape.props.url })
   }, [gist?.gistId, current?.error, scene, shape.id, shape.props.url])
@@ -65,9 +69,11 @@ export function Embed({ shape, scene, theme }) {
     return h(InteractiveFrame, { shape, scene, interacting, frame: external, serviceId: external.service.id, title: external.service.name, shadow })
   }
   const film = { film: kind === '影片', duration: filmDuration, muted: shape.meta?.cowartFilmMuted === true }
-  if (current?.html) return h('iframe', {
+  // What stands for a page or a film not yet there casts no shadow, as the old one's.
+  const content = current?.html ? h('iframe', {
     ...EMBED_FRAME_ATTRIBUTES, 'data-embed-content': shape.id, title: kind, ...current.frame.attributes,
-    onLoad: event => current.frame.bind(event.currentTarget, film), allow: kind === '影片' ? 'autoplay' : undefined,
+    onLoad: event => { const { frame } = current; setBound({ frame, channel: frame.bind(event.currentTarget, film) }) },
+    allow: kind === '影片' ? 'autoplay' : undefined,
     // Its words edited in place (#443), it takes the pointer and the keys, as an outside page in use does.
     ...(interacting && { 'data-canvas-input-owner': 'embed' }), tabIndex: interacting ? 0 : -1,
     width: shape.props.w, height: shape.props.h,
@@ -76,6 +82,11 @@ export function Embed({ shape, scene, theme }) {
       background: 'var(--color-surface)',
     },
   })
-  // What stands for a page or a film not yet there casts no shadow, as the old one's.
-  return h(ContentPlaceholder, { shape, title: kind, message: current?.error || (source ? '内容加载中' : draft ? '内容暂不可用' : '外部内容占位') })
+    : h(ContentPlaceholder, { shape, title: kind, message: current?.error || (source ? '内容加载中' : draft ? '内容暂不可用' : '外部内容占位') })
+  if (!film.film) return content
+  // A film has its play bar below it, there while it loads too, as the old one's.
+  return h('div', { style: { position: 'relative', width: shape.props.w, height: shape.props.h } }, content, h(FilmBar, {
+    channel, duration: filmDuration, muted: film.muted, editing: interacting, locked: shape.isLocked === true,
+    onMute: muted => scene.onEmbedInput?.({ type: 'film-mute', id: shape.id, muted }),
+  }))
 }

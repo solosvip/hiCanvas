@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url'
 import { createServer } from 'vite'
 import { spawnElectron } from '../electron-launch.mjs'
 import { previewCacheDir } from './native-lane.mjs'
+import { cursorKinds, cursorNames, oldCursorKinds } from './host-cursor-steps.mjs'
 
 // #395: the product app as `npm run dev` serves it, on a port of its own and the test
 // sandbox's data. Behind the development switch a synthetic board opens in the new editor,
@@ -60,8 +61,8 @@ try {
   assert.deepEqual(beside.saved, ['PUT /api/selection', 'PUT /api/view-state'])
   assert.ok(beside.camera.y !== 0 && beside.camera.z === 1, JSON.stringify(beside.camera))
   assert.ok(reopened, '再打开回到上次的视角')
-  const { selection: oldSelection, camera, placed, left, unsaved: oldUnsaved, conflict: oldConflict, requestLooks, media: oldMedia, ...oldEditor } =
-    report.oldEditor
+  const { selection: oldSelection, camera, placed, left, unsaved: oldUnsaved, conflict: oldConflict, requestLooks, media: oldMedia, cursors: oldCursors,
+    ...oldEditor } = report.oldEditor
   assert.deepEqual(oldEditor, { shapes: 3, newEditor: 0 })
   // #397: while the service does not answer, the old app's notice (the same in both), tried again
   // by itself, waiting longer each time (the old one every 500 ms), a failed undo's error line
@@ -166,6 +167,12 @@ try {
   })
   // ⇧F in the product app (#465): the rectangle becomes one PNG saved with the board, chosen.
   assert.deepEqual(report.flattened, { made: 1, picture: true, selected: true })
+  // #519: the board shows the cursor the editing layer says, as the renderer draws it: its own
+  // pictures, at each place the kind the old app shows there (the old one told by the system cursor
+  // its picture falls back to, the same for resizing and turning).
+  const cursors = cursorNames(report.cursors)
+  assert.deepEqual(cursors, { board: 'default', inside: 'default', corner: 'resize 45', edge: 'resize 90', beyond: 'rotate 0', hand: 'grab', pen: 'cross' })
+  assert.deepEqual(cursorKinds(cursors), oldCursorKinds(oldCursors))
   // Built as `npm run build` does, in a process of its own: the development server above has
   // already put this one in development mode, and a build here would keep the switch.
   const dist = join(output, 'dist'), assets = join(dist, 'app-assets'), { NODE_ENV, ...env } = process.env

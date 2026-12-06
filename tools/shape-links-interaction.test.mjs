@@ -26,6 +26,7 @@ test('网址草稿不写入，裸域名仅在交互层补协议，确认整次�
     f.link({ type: 'open' }); f.link({ type: 'update', url: 'example.invalid/links?one#two' })
     assert.equal(f.shape().props.url, ''); assert.equal(f.transport.getCommitCount(), 0)
     assert.equal(f.interaction.state.get().linkEditing.valid, true)
+    assert.equal(f.interaction.state.get().linkEditing.linked, false, '还没有链接：对话框不给「清除」')
     await f.link({ type: 'submit' })
     assert.equal(f.shape().props.url, 'https://example.invalid/links?one#two')
     assert.equal(f.transport.getCommitCount(), 1)
@@ -33,6 +34,9 @@ test('网址草稿不写入，裸域名仅在交互层补协议，确认整次�
     assert.equal(f.interaction.getLinks().items[0].url, 'https://example.invalid/links?one#two')
     await f.session.undo(); assert.equal(f.shape().props.url, '')
     await f.session.redo(); assert.equal(f.shape().props.url, 'https://example.invalid/links?one#two')
+    f.link({ type: 'open' }); f.link({ type: 'update', url: 'javascript:x' })
+    assert.deepEqual([f.interaction.state.get().linkEditing.valid, f.interaction.state.get().linkEditing.linked], [false, true], '有链接了：打错时给「清除」')
+    f.link({ type: 'cancel' })
   } finally { f.close() }
 })
 

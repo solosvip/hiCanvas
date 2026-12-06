@@ -30,7 +30,8 @@ export function createShapeLinkEditing({ session, targets, initial, pageId, read
     if (typeof url !== 'string' || url.length > 8192) throw new CanvasEditError('网址超过大小上限。')
     let valid = true, message = null
     try { draftUrl(url) } catch (error) { valid = false; message = error.message }
-    change({ linkEditing: Object.freeze({ id: basis.id, url, valid, message }) })
+    // `linked`: whether the object has a link now, which the dialog offers to clear (#443).
+    change({ linkEditing: Object.freeze({ id: basis.id, url, valid, message, linked: Boolean(basis.url) }) })
   }
   async function submit(clear = false) {
     if (pending) return pending

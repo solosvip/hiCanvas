@@ -1,13 +1,13 @@
 {
- "taken": "2026-12-05",
- "from": "旧版界面的发布构建（vite build 后由本机预览服务打开），离屏 Electron 1440×900，系统浅色、深色由 ⌘/ 切换，合成画板上三个形状、一个有两页的 AI 幻灯片（一页生成的网页，链到一个在线地址；一页图片）和一个空的 AI 幻灯片；步骤与读法都在 slides-toolbar-scenario.mjs，两边同一套（#443 第五部分之一）。旧版工具条上的「演示幻灯片」（#447）和「按标注修改」（第五部分之二）读的时候先藏起来，工具条照没有它们的样子摆。导出交给本机服务的每个文件读文件夹、名字、类型和内容（HTML 的文字或长度与摘要、图片的尺寸），存进合成画板自己的导出文件夹。",
+ "taken": "2026-12-06",
+ "from": "旧版界面的发布构建（vite build 后由本机预览服务打开），离屏 Electron 1440×900，系统浅色、深色由 ⌘/ 切换，合成画板上三个形状、一个有两页的 AI 幻灯片（一页生成的网页，链到一个在线地址；一页图片）、它下面一行红色的标注字和一个空的 AI 幻灯片；步骤与读法都在 slides-toolbar-scenario.mjs 和 slides-annotation-steps.mjs，两边同一套（#443 第五部分之一、之二）。旧版工具条上的「演示幻灯片」（#447）读的时候先藏起来，工具条照没有它的样子摆。导出交给本机服务的每个文件读文件夹、名字、类型和内容（HTML 的文字或长度与摘要、图片的尺寸），存进合成画板自己的导出文件夹；按标注修改交给 Agent 的请求和画板上新放的幻灯片从合成画板的本机服务读回。",
  "readings": {
   "light": {
    "bar": {
     "box": [
-     598,
+     544,
      512,
-     93,
+     201,
      40
     ],
     "color": "rgb(252, 252, 252)",
@@ -26,6 +26,13 @@
       0,
       0,
       93,
+      40
+     ],
+     [
+      "tool.cowart-slides-annotation-edit",
+      89,
+      0,
+      112,
       40
      ]
     ]
@@ -54,6 +61,35 @@
         12,
         16,
         16
+       ],
+       "color": "rgb(46, 46, 46)"
+      },
+      "mark": null,
+      "disabled": false
+     }
+    ],
+    [
+     "tool.cowart-slides-annotation-edit",
+     {
+      "tile": null,
+      "ring": null,
+      "color": "rgb(46, 46, 46)",
+      "background-color": "rgba(0, 0, 0, 0)",
+      "border-radius": "0px",
+      "cursor": "pointer",
+      "label": "按标注修改",
+      "pressed": null,
+      "tab": -1,
+      "shape": [
+       "path d=m9 11-6 6v3h9l3-3",
+       "path d=m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"
+      ],
+      "icon": {
+       "at": [
+        12.5,
+        12.5,
+        15,
+        15
        ],
        "color": "rgb(46, 46, 46)"
       },
@@ -503,15 +539,202 @@
       "turn": "none",
       "chevron": "rgb(113, 113, 122)"
      }
-    ]
+    ],
+    "annotation": false
    },
-   "locked": {
-    "after": false,
-    "menu": {
+   "annotation": {
+    "looks": [
+     "idle",
+     {
+      "tile": null,
+      "ring": null,
+      "color": "rgb(46, 46, 46)",
+      "background-color": "rgba(0, 0, 0, 0)",
+      "border-radius": "0px",
+      "cursor": "pointer",
+      "label": "按标注修改",
+      "pressed": null,
+      "tab": -1,
+      "shape": [
+       "path d=m9 11-6 6v3h9l3-3",
+       "path d=m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"
+      ],
+      "icon": {
+       "at": [
+        12.5,
+        12.5,
+        15,
+        15
+       ],
+       "color": "rgb(46, 46, 46)"
+      },
+      "mark": null,
+      "disabled": false
+     },
+     "board"
+    ],
+    "hint": {
+     "at": [
+      18,
+      -31,
+      76,
+      21
+     ],
+     "point": [
+      51,
+      -10,
+      10,
+      5
+     ],
+     "text": "按标注修改",
+     "background-color": "rgb(9, 11, 12)",
+     "color": "rgb(255, 255, 255)",
+     "padding": "2px 8px",
+     "border-radius": "4px",
+     "font-size": "12px",
+     "font-weight": "400",
+     "line-height": "normal",
+     "pointColor": "rgb(9, 11, 12)"
+    },
+    "pressed": {
+     "done": [
+      "sent",
+      {
+       "tile": {
+        "color": "rgba(0, 0, 0, 0.043)",
+        "image": "none",
+        "inset": "4px",
+        "radius": "6px"
+       },
+       "ring": null,
+       "color": "rgb(31, 143, 77)",
+       "background-color": "rgba(0, 0, 0, 0)",
+       "border-radius": "0px",
+       "cursor": "pointer",
+       "label": "按标注修改已发送",
+       "pressed": null,
+       "tab": 0,
+       "shape": [
+        "path d=M20 6 9 17l-5-5"
+       ],
+       "icon": {
+        "at": [
+         12.5,
+         12.5,
+         15,
+         15
+        ],
+        "color": "rgb(31, 143, 77)"
+       },
+       "mark": null,
+       "disabled": false
+      },
+      "body"
+     ],
+     "after": [
+      "idle",
+      {
+       "tile": null,
+       "ring": null,
+       "color": "rgb(46, 46, 46)",
+       "background-color": "rgba(0, 0, 0, 0)",
+       "border-radius": "0px",
+       "cursor": "pointer",
+       "label": "按标注修改",
+       "pressed": null,
+       "tab": 0,
+       "shape": [
+        "path d=m9 11-6 6v3h9l3-3",
+        "path d=m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"
+       ],
+       "icon": {
+        "at": [
+         12.5,
+         12.5,
+         15,
+         15
+        ],
+        "color": "rgb(46, 46, 46)"
+       },
+       "mark": null,
+       "disabled": false
+      },
+      "body"
+     ]
+    },
+    "again": {
+     "done": [
+      "error",
+      {
+       "tile": {
+        "color": "rgba(0, 0, 0, 0.043)",
+        "image": "none",
+        "inset": "4px",
+        "radius": "6px"
+       },
+       "ring": null,
+       "color": "rgb(194, 65, 12)",
+       "background-color": "rgba(0, 0, 0, 0)",
+       "border-radius": "0px",
+       "cursor": "pointer",
+       "label": "按标注修改失败，请重试",
+       "pressed": null,
+       "tab": 0,
+       "shape": [
+        "path d=m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3",
+        "path d=M12 9v4",
+        "path d=M12 17h.01"
+       ],
+       "icon": {
+        "at": [
+         12.5,
+         12.5,
+         15,
+         15
+        ],
+        "color": "rgb(194, 65, 12)"
+       },
+       "mark": null,
+       "disabled": false
+      },
+      "body"
+     ],
+     "after": [
+      "idle",
+      {
+       "tile": null,
+       "ring": null,
+       "color": "rgb(46, 46, 46)",
+       "background-color": "rgba(0, 0, 0, 0)",
+       "border-radius": "0px",
+       "cursor": "pointer",
+       "label": "按标注修改",
+       "pressed": null,
+       "tab": 0,
+       "shape": [
+        "path d=m9 11-6 6v3h9l3-3",
+        "path d=m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"
+       ],
+       "icon": {
+        "at": [
+         12.5,
+         12.5,
+         15,
+         15
+        ],
+        "color": "rgb(46, 46, 46)"
+       },
+       "mark": null,
+       "disabled": false
+      },
+      "body"
+     ]
+    },
+    "bar": {
      "box": [
-      598,
+      544,
       512,
-      93,
+      201,
       40
      ],
      "color": "rgb(252, 252, 252)",
@@ -531,6 +754,103 @@
        0,
        93,
        40
+      ],
+      [
+       "tool.cowart-slides-annotation-edit",
+       89,
+       0,
+       112,
+       40
+      ]
+     ]
+    },
+    "requests": [
+     {
+      "prompt": "[@Cowart](plugin://cowart@cowart-github) 按标注修改 AI Slides\n本请求来自已经打开的 Cowart 画布；请复用当前画布，不要调用 render_cowart_canvas_widget，除非用户明确要求重新打开或刷新。\n\n请根据 Cowart 截图中的原 AI Slides 和周围标注，生成一套修改后的新 Slides。\n原 AI Slides 和标注必须保持不动；新的目标 AI Slides 已经创建在原 Slides 下方，请只把修改后的页面加入新 Slides。\n每一页都必须是完整、独立、可运行的单文件 HTML；CSS 和 JS 尽量内联。\n- HTML 中不要引用 http:// 或 https:// 远程图片；Cowart widget 的 CSP 不允许 HTML iframe 直接加载这些资源。\n- 如果 HTML 需要图片，先确定目标 shape 所在的 page，再把图片下载到当前项目的 canvas/pages/<page-id-without-page-prefix>/assets/ 目录。\n- HTML 内必须使用 /page-assets/<page-id-without-page-prefix>/<filename> 引用这些本地图片；不要使用 file:// URL 或绝对文件路径。\n- Cowart 会在将 HTML 放入 iframe 前，通过 read_cowart_page_asset 把 /page-assets/ 图片转换为 data: URL。\n每页画布固定为 1024 x 576（16:9），不要生成 bitmap，不要调用 insert_cowart_image。\n\nCowart source AI Slides frame: shape:probe-slides\nCowart target AI Slides frame below source: shape:revised\nRequired page count: exactly 2.\nIncluded annotation shapes: 1\nScreenshot size: 1668x1062\nAnnotation screenshot local path: assets/reference.png\nUse this screenshot as the authoritative visual reference and annotation brief.\nSource pages in order:\n1. HTML shape shape:page-1\n2. Image shape shape:page-2\n\nRequired tool calls after generating the revised HTML pages:\n- Call insert_cowart_html_draft exactly 2 times, once per page, in page order.\n- For every call set draftShapeId to \"shape:revised\".\n- Set replaceDraftHolder: false, updateExistingDraft: false, matchAnchor: false, displayWidth: 1024, and displayHeight: 576.\n- Set shapeMeta.cowartAiSlidesParentShapeId to \"shape:revised\".\n- Set shapeMeta.cowartAiSlidesGeneratedFromAnnotation to true and shapeMeta.cowartAiSlidesSourceShapeId to \"shape:probe-slides\".\n- Set shapeMeta.cowartAiSlidesGeneratedPageCount to 2, and shapeMeta.cowartAiSlidesGeneratedPage to the 1-based page number.\n- Use unique ordered file names such as revised-slide-01.html, revised-slide-02.html, and so on.\n- Keep the source Slides, source page assets, and annotations unchanged.\n- The target Slides already exists below the source; do not create another frame and do not place pages beside the source.",
+      "context": {
+       "promptType": "slides_annotation_edit",
+       "targetShapeId": "shape:probe-slides",
+       "aiType": "slides",
+       "hasReference": true,
+       "pageCount": 2
+      },
+      "text": true,
+      "status": "pending",
+      "image": {
+       "type": "image",
+       "mimeType": "image/png",
+       "meta": {
+        "cowartAiSlidesAnnotation": true,
+        "cowartSourceAiSlidesShapeId": "shape:probe-slides",
+        "cowartTargetAiSlidesShapeId": "shape:revised",
+        "cowartIncludedShapeIds": [
+         "shape:probe-slides",
+         "shape:probe-note"
+        ],
+        "cowartAnnotationScreenshotPath": "assets/reference.png",
+        "cowartAnnotationScreenshotFileName": "reference.png"
+       }
+      }
+     }
+    ],
+    "board": {
+     "revised": [
+      [
+       "page:page",
+       120,
+       1240,
+       1048,
+       600,
+       "AI 幻灯片",
+       "blue",
+       {
+        "cowartAiSlides": true,
+        "cowartAiSlidesVersion": 1,
+        "cowartAiSlidesFlow": "horizontal",
+        "cowartAiSlidesGap": 32,
+        "cowartAiSlidesPadding": 12,
+        "cowartGeneratedFromAiSlidesAnnotation": true,
+        "cowartSourceAiSlidesShapeId": "shape:probe-slides"
+       }
+      ]
+     ],
+     "waiting": "waiting",
+     "pages": 2
+    }
+   },
+   "locked": {
+    "after": false,
+    "menu": {
+     "box": [
+      544,
+      512,
+      201,
+      40
+     ],
+     "color": "rgb(252, 252, 252)",
+     "radius": "9px",
+     "rim": [
+      "0",
+      "0",
+      "0",
+      "0"
+     ],
+     "box-shadow": "rgba(0, 0, 0, 0.28) 0px 1px 2px 0px, rgba(0, 0, 0, 0.14) 0px 2px 6px 0px, rgb(255, 255, 255) 0px 0px 0px 1px inset",
+     "padding": "0px 2px",
+     "items": [
+      [
+       "tool.cowart-export-slides",
+       0,
+       0,
+       93,
+       40
+      ],
+      [
+       "tool.cowart-slides-annotation-edit",
+       89,
+       0,
+       112,
+       40
       ]
      ]
     },
@@ -541,9 +861,9 @@
   "dark": {
    "bar": {
     "box": [
-     598,
+     544,
      512,
-     93,
+     201,
      40
     ],
     "color": "rgb(32, 32, 37)",
@@ -562,6 +882,13 @@
       0,
       0,
       93,
+      40
+     ],
+     [
+      "tool.cowart-slides-annotation-edit",
+      89,
+      0,
+      112,
       40
      ]
     ]
@@ -590,6 +917,35 @@
         12,
         16,
         16
+       ],
+       "color": "rgb(217, 217, 217)"
+      },
+      "mark": null,
+      "disabled": false
+     }
+    ],
+    [
+     "tool.cowart-slides-annotation-edit",
+     {
+      "tile": null,
+      "ring": null,
+      "color": "rgb(217, 217, 217)",
+      "background-color": "rgba(0, 0, 0, 0)",
+      "border-radius": "0px",
+      "cursor": "pointer",
+      "label": "按标注修改",
+      "pressed": null,
+      "tab": -1,
+      "shape": [
+       "path d=m9 11-6 6v3h9l3-3",
+       "path d=m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"
+      ],
+      "icon": {
+       "at": [
+        12.5,
+        12.5,
+        15,
+        15
        ],
        "color": "rgb(217, 217, 217)"
       },
@@ -1039,15 +1395,202 @@
       "turn": "none",
       "chevron": "rgb(113, 113, 122)"
      }
-    ]
+    ],
+    "annotation": false
    },
-   "locked": {
-    "after": false,
-    "menu": {
+   "annotation": {
+    "looks": [
+     "idle",
+     {
+      "tile": null,
+      "ring": null,
+      "color": "rgb(217, 217, 217)",
+      "background-color": "rgba(0, 0, 0, 0)",
+      "border-radius": "0px",
+      "cursor": "pointer",
+      "label": "按标注修改",
+      "pressed": null,
+      "tab": -1,
+      "shape": [
+       "path d=m9 11-6 6v3h9l3-3",
+       "path d=m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"
+      ],
+      "icon": {
+       "at": [
+        12.5,
+        12.5,
+        15,
+        15
+       ],
+       "color": "rgb(217, 217, 217)"
+      },
+      "mark": null,
+      "disabled": false
+     },
+     "board"
+    ],
+    "hint": {
+     "at": [
+      18,
+      -31,
+      76,
+      21
+     ],
+     "point": [
+      51,
+      -10,
+      10,
+      5
+     ],
+     "text": "按标注修改",
+     "background-color": "rgb(255, 255, 255)",
+     "color": "rgb(40, 46, 52)",
+     "padding": "2px 8px",
+     "border-radius": "4px",
+     "font-size": "12px",
+     "font-weight": "400",
+     "line-height": "normal",
+     "pointColor": "rgb(255, 255, 255)"
+    },
+    "pressed": {
+     "done": [
+      "sent",
+      {
+       "tile": {
+        "color": "rgba(255, 255, 255, 0.05)",
+        "image": "none",
+        "inset": "4px",
+        "radius": "6px"
+       },
+       "ring": null,
+       "color": "rgb(31, 143, 77)",
+       "background-color": "rgba(0, 0, 0, 0)",
+       "border-radius": "0px",
+       "cursor": "pointer",
+       "label": "按标注修改已发送",
+       "pressed": null,
+       "tab": 0,
+       "shape": [
+        "path d=M20 6 9 17l-5-5"
+       ],
+       "icon": {
+        "at": [
+         12.5,
+         12.5,
+         15,
+         15
+        ],
+        "color": "rgb(31, 143, 77)"
+       },
+       "mark": null,
+       "disabled": false
+      },
+      "body"
+     ],
+     "after": [
+      "idle",
+      {
+       "tile": null,
+       "ring": null,
+       "color": "rgb(217, 217, 217)",
+       "background-color": "rgba(0, 0, 0, 0)",
+       "border-radius": "0px",
+       "cursor": "pointer",
+       "label": "按标注修改",
+       "pressed": null,
+       "tab": 0,
+       "shape": [
+        "path d=m9 11-6 6v3h9l3-3",
+        "path d=m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"
+       ],
+       "icon": {
+        "at": [
+         12.5,
+         12.5,
+         15,
+         15
+        ],
+        "color": "rgb(217, 217, 217)"
+       },
+       "mark": null,
+       "disabled": false
+      },
+      "body"
+     ]
+    },
+    "again": {
+     "done": [
+      "error",
+      {
+       "tile": {
+        "color": "rgba(255, 255, 255, 0.05)",
+        "image": "none",
+        "inset": "4px",
+        "radius": "6px"
+       },
+       "ring": null,
+       "color": "rgb(194, 65, 12)",
+       "background-color": "rgba(0, 0, 0, 0)",
+       "border-radius": "0px",
+       "cursor": "pointer",
+       "label": "按标注修改失败，请重试",
+       "pressed": null,
+       "tab": 0,
+       "shape": [
+        "path d=m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3",
+        "path d=M12 9v4",
+        "path d=M12 17h.01"
+       ],
+       "icon": {
+        "at": [
+         12.5,
+         12.5,
+         15,
+         15
+        ],
+        "color": "rgb(194, 65, 12)"
+       },
+       "mark": null,
+       "disabled": false
+      },
+      "body"
+     ],
+     "after": [
+      "idle",
+      {
+       "tile": null,
+       "ring": null,
+       "color": "rgb(217, 217, 217)",
+       "background-color": "rgba(0, 0, 0, 0)",
+       "border-radius": "0px",
+       "cursor": "pointer",
+       "label": "按标注修改",
+       "pressed": null,
+       "tab": 0,
+       "shape": [
+        "path d=m9 11-6 6v3h9l3-3",
+        "path d=m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"
+       ],
+       "icon": {
+        "at": [
+         12.5,
+         12.5,
+         15,
+         15
+        ],
+        "color": "rgb(217, 217, 217)"
+       },
+       "mark": null,
+       "disabled": false
+      },
+      "body"
+     ]
+    },
+    "bar": {
      "box": [
-      598,
+      544,
       512,
-      93,
+      201,
       40
      ],
      "color": "rgb(32, 32, 37)",
@@ -1066,6 +1609,103 @@
        0,
        0,
        93,
+       40
+      ],
+      [
+       "tool.cowart-slides-annotation-edit",
+       89,
+       0,
+       112,
+       40
+      ]
+     ]
+    },
+    "requests": [
+     {
+      "prompt": "[@Cowart](plugin://cowart@cowart-github) 按标注修改 AI Slides\n本请求来自已经打开的 Cowart 画布；请复用当前画布，不要调用 render_cowart_canvas_widget，除非用户明确要求重新打开或刷新。\n\n请根据 Cowart 截图中的原 AI Slides 和周围标注，生成一套修改后的新 Slides。\n原 AI Slides 和标注必须保持不动；新的目标 AI Slides 已经创建在原 Slides 下方，请只把修改后的页面加入新 Slides。\n每一页都必须是完整、独立、可运行的单文件 HTML；CSS 和 JS 尽量内联。\n- HTML 中不要引用 http:// 或 https:// 远程图片；Cowart widget 的 CSP 不允许 HTML iframe 直接加载这些资源。\n- 如果 HTML 需要图片，先确定目标 shape 所在的 page，再把图片下载到当前项目的 canvas/pages/<page-id-without-page-prefix>/assets/ 目录。\n- HTML 内必须使用 /page-assets/<page-id-without-page-prefix>/<filename> 引用这些本地图片；不要使用 file:// URL 或绝对文件路径。\n- Cowart 会在将 HTML 放入 iframe 前，通过 read_cowart_page_asset 把 /page-assets/ 图片转换为 data: URL。\n每页画布固定为 1024 x 576（16:9），不要生成 bitmap，不要调用 insert_cowart_image。\n\nCowart source AI Slides frame: shape:probe-slides\nCowart target AI Slides frame below source: shape:revised\nRequired page count: exactly 2.\nIncluded annotation shapes: 1\nScreenshot size: 1668x1062\nAnnotation screenshot local path: assets/reference.png\nUse this screenshot as the authoritative visual reference and annotation brief.\nSource pages in order:\n1. HTML shape shape:page-1\n2. Image shape shape:page-2\n\nRequired tool calls after generating the revised HTML pages:\n- Call insert_cowart_html_draft exactly 2 times, once per page, in page order.\n- For every call set draftShapeId to \"shape:revised\".\n- Set replaceDraftHolder: false, updateExistingDraft: false, matchAnchor: false, displayWidth: 1024, and displayHeight: 576.\n- Set shapeMeta.cowartAiSlidesParentShapeId to \"shape:revised\".\n- Set shapeMeta.cowartAiSlidesGeneratedFromAnnotation to true and shapeMeta.cowartAiSlidesSourceShapeId to \"shape:probe-slides\".\n- Set shapeMeta.cowartAiSlidesGeneratedPageCount to 2, and shapeMeta.cowartAiSlidesGeneratedPage to the 1-based page number.\n- Use unique ordered file names such as revised-slide-01.html, revised-slide-02.html, and so on.\n- Keep the source Slides, source page assets, and annotations unchanged.\n- The target Slides already exists below the source; do not create another frame and do not place pages beside the source.",
+      "context": {
+       "promptType": "slides_annotation_edit",
+       "targetShapeId": "shape:probe-slides",
+       "aiType": "slides",
+       "hasReference": true,
+       "pageCount": 2
+      },
+      "text": true,
+      "status": "pending",
+      "image": {
+       "type": "image",
+       "mimeType": "image/png",
+       "meta": {
+        "cowartAiSlidesAnnotation": true,
+        "cowartSourceAiSlidesShapeId": "shape:probe-slides",
+        "cowartTargetAiSlidesShapeId": "shape:revised",
+        "cowartIncludedShapeIds": [
+         "shape:probe-slides",
+         "shape:probe-note"
+        ],
+        "cowartAnnotationScreenshotPath": "assets/reference.png",
+        "cowartAnnotationScreenshotFileName": "reference.png"
+       }
+      }
+     }
+    ],
+    "board": {
+     "revised": [
+      [
+       "page:page",
+       120,
+       1240,
+       1048,
+       600,
+       "AI 幻灯片",
+       "blue",
+       {
+        "cowartAiSlides": true,
+        "cowartAiSlidesVersion": 1,
+        "cowartAiSlidesFlow": "horizontal",
+        "cowartAiSlidesGap": 32,
+        "cowartAiSlidesPadding": 12,
+        "cowartGeneratedFromAiSlidesAnnotation": true,
+        "cowartSourceAiSlidesShapeId": "shape:probe-slides"
+       }
+      ]
+     ],
+     "waiting": "waiting",
+     "pages": 2
+    }
+   },
+   "locked": {
+    "after": false,
+    "menu": {
+     "box": [
+      544,
+      512,
+      201,
+      40
+     ],
+     "color": "rgb(32, 32, 37)",
+     "radius": "9px",
+     "rim": [
+      "0",
+      "0",
+      "0",
+      "0"
+     ],
+     "box-shadow": "rgba(0, 0, 0, 0.5) 0px 1px 3px 0px, rgba(0, 0, 0, 0.5) 0px 2px 12px 0px, rgb(53, 52, 66) 0px 0px 0px 1px inset",
+     "padding": "0px 2px",
+     "items": [
+      [
+       "tool.cowart-export-slides",
+       0,
+       0,
+       93,
+       40
+      ],
+      [
+       "tool.cowart-slides-annotation-edit",
+       89,
+       0,
+       112,
        40
       ]
      ]

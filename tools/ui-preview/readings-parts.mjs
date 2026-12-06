@@ -10,6 +10,8 @@ import { readVideoToolbar } from './video-toolbar-scenario.mjs'
 import { adjustPageToolbar, readPageToolbar } from './page-toolbar-scenario.mjs'
 import { adjustSlidesToolbar, readSlidesToolbar, slidesBoard } from './slides-toolbar-scenario.mjs'
 import { generationBoard, readGenerationPanel } from './generation-panel-scenario.mjs'
+import { adjustLinkDialog, readLinkDialog } from './link-dialog-scenario.mjs'
+import { adjustFilmBar, readFilmBar } from './film-bar-scenario.mjs'
 
 // The parts of the new editor's interface held to readings of the old one's, by name: the steps
 // that read it (the same on both), the file the old one's readings are kept in, what shows once
@@ -239,6 +241,17 @@ export const readingParts = Object.freeze({
   'slides-toolbar': {
     name: '幻灯片工具条', read: readSlidesToolbar, readings: 'slides-toolbar-readings.json', ready: '[data-testid="main-menu.button"]', port: 43416,
     board: slidesBoard, content: true, adjust: adjustSlidesToolbar,
+  },
+  // 编辑链接 (#443); what is left out on purpose is in link-dialog-scenario.mjs.
+  'link-dialog': {
+    name: '编辑链接对话框', read: readLinkDialog, readings: 'link-dialog-readings.json', ready: '[data-testid="main-menu.button"]', port: 43417,
+    adjust: adjustLinkDialog,
+  },
+  // The play bar under a film (#510), on films the steps add themselves (shown from the content host);
+  // what is left out on purpose is in film-bar-scenario.mjs.
+  'film-bar': {
+    name: '影片播放条', read: readFilmBar, readings: 'film-bar-readings.json', ready: '[data-testid="main-menu.button"]', port: 43419,
+    content: true, adjust: adjustFilmBar,
   },
   // The panel under a chosen AI image frame (#447), on a board with two AI image frames and two made-up
   // image models (`board`). Differences on purpose (the feature list's): in the dark theme the old card

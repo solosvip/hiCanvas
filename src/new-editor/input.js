@@ -25,7 +25,7 @@ export function attachCanvasInput(host, interaction, { onError = () => {}, mac }
   mac ??= controlClickIsRight(keys)
   let lastTime = 0, animation = null, disposed = false, composing = false
   const owner = target => {
-    if (target?.closest?.('[data-canvas-input-owner="video"], [data-canvas-input-owner="embed"]')) return { owner: 'form' }
+    if (target?.closest?.('[data-canvas-input-owner="video"], [data-canvas-input-owner="embed"], [data-canvas-input-owner="film"]')) return { owner: 'form' }
     if (target?.closest?.('[data-canvas-input-owner="text-editing"]')) return { owner: 'text-editing' }
     if (target?.closest?.('[data-canvas-input-owner="text-tools"]')) return { owner: 'text-tools' }
     // Canvas-owned controls outside the canvas element (the minimap) keep keys on the canvas.
@@ -80,7 +80,8 @@ export function attachCanvasInput(host, interaction, { onError = () => {}, mac }
   const onWords = event => event.target?.closest?.('[data-canvas-input-owner="text-editing"]')
   const pointer = type => event => {
     const others = event.target?.closest?.(
-      '[data-canvas-input-owner="text-editing"], [data-canvas-input-owner="text-tools"], [data-canvas-input-owner="video"], [data-canvas-input-owner="embed"]')
+      '[data-canvas-input-owner="text-editing"], [data-canvas-input-owner="text-tools"], [data-canvas-input-owner="video"], [data-canvas-input-owner="embed"],'
+      + ' [data-canvas-input-owner="film"]')
     if (others && !(type === 'pointer_down' && onWords(event) && right(event))) { if (type === 'pointer_move') leave(event); return }
     if (type === 'pointer_down') {
       if (![0, 1, 2].includes(event.button) || event.pointerType !== 'touch' && captured.size && !captured.has(event.pointerId)) return
@@ -106,9 +107,11 @@ export function attachCanvasInput(host, interaction, { onError = () => {}, mac }
   }
   // The window asks for the board's menu (a right press, Control and a press on a Mac, a long
   // touch), after the press itself (#440): the board's menu, never the browser's. On the words being
-  // edited, a video or an embed the board asks nothing, as the old one opens nothing there.
+  // edited, a video or an embed the board asks nothing, as the old one opens nothing there; on a
+  // film's play bar it does, as the old one's (#510).
   const menu = event => {
-    if (event.target?.closest?.('[data-canvas-input-owner]')) return
+    const owned = event.target?.closest?.('[data-canvas-input-owner]')
+    if (owned && owned.getAttribute?.('data-canvas-input-owner') !== 'film') return
     event.preventDefault()
     send({ type: 'context_menu', time: event.timeStamp, point: point(event), ...modifiers(event) })
   }

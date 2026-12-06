@@ -347,3 +347,39 @@
 .ui-shortcuts-words {
   flex: auto;
 }
+
+/* 编辑链接 (#443): ui-dialog-min-width wide whatever it says, its field's row ui-dialog-row high, the
+   words before the field md from it, and the line under it ui-dialog-pad below; those two words in
+   ui-ink-strong, as the old one's. */
+.ui-link-dialog {
+  width: var(--spacing-ui-dialog-min-width);
+}
+
+.ui-link-row {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-md);
+  height: var(--spacing-ui-dialog-row);
+}
+
+.ui-link-row .ui-field {
+  flex: auto;
+}
+
+.ui-link-label,
+.ui-link-hint {
+  color: var(--color-ui-ink-strong);
+}
+
+.ui-link-hint {
+  margin-top: var(--spacing-ui-dialog-pad);
+}
+
+/* Its body shows a scroll bar should a short window ever make it need one, as the old one's. */
+.ui-link-dialog .ui-dialog-body {
+  scrollbar-width: auto;
+}
+
+.ui-link-dialog .ui-dialog-body::-webkit-scrollbar {
+  display: block;
+}

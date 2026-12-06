@@ -73,7 +73,7 @@ test('令牌区 motion 里的时长写成 --motion-* 变量；改 DESIGN.md 就�
   } finally { await rm(root, { recursive: true, force: true }) }
 })
 
-// #443: nor how see-through a part is; DESIGN.md's own opacity group becomes --opacity-*, in the interface's sheet.
+// #443: nor how see-through a part is; DESIGN.md's own opacity group becomes --opacity-*, each in its own sheet.
 test('令牌区 opacity 里的不透明度写成 --opacity-* 变量；改 DESIGN.md 就跟着变，不在 0 到 1 之间的报错', async () => {
   const root = await mkdtemp(resolve('.scratch/design-tokens-opacity-'))
   try {
@@ -85,7 +85,11 @@ test('令牌区 opacity 里的不透明度写成 --opacity-* 变量；改 DESIGN
     await writeFile(join(root, 'DESIGN.md'), design.replace('ui-sending: 0.65', 'ui-sending: .5\n  ui-faint: 1')); run()
     const [light] = (await readFile(join(root, 'src/styles/ui-tokens.css'), 'utf8')).split('[data-canvas-theme="dark"] {')
     assert.match(light, /--opacity-ui-sending: \.5;\n {2}--opacity-ui-faint: 1;\n/)
-    assert.doesNotMatch(await readFile(join(root, 'src/styles/tokens.css'), 'utf8'), /--opacity-/)
+    // The interface's own in its sheet only; the canvas's (the film bar's, #510) in tokens.css.
+    const canvasSheet = await readFile(join(root, 'src/styles/tokens.css'), 'utf8')
+    assert.doesNotMatch(canvasSheet, /--opacity-ui-/)
+    assert.match(canvasSheet, /--opacity-film-bar-disabled: 0\.4;/)
+    assert.doesNotMatch(light, /--opacity-film-bar-/)
     await writeFile(join(root, 'DESIGN.md'), design.replace('ui-sending: 0.65', 'ui-sending: 65%')); assert.throws(run, /不透明度令牌需要 0 到 1 之间的数：ui-sending/)
   } finally { await rm(root, { recursive: true, force: true }) }
 })

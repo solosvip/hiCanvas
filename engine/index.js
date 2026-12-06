@@ -19,5 +19,6 @@ export { createClipboardContent, encodeClipboardContent, decodeClipboardContent,
 export { createExternalClipboardContent, plainTextDocument, EXTERNAL_CLIPBOARD_LIMITS } from './clipboard/index.js'
 export { createCanvasExport } from './interaction/export.js'
 export { createCanvasAnnotationCapture } from './interaction/annotation-capture.js'
+export { addRevisedSlides, revisedSlidesCommand } from './interaction/slides-revision.js'
 export { captureRecordBasis, assertRecordBasis } from './record-basis.js'
 export { getRecordDependencies } from './record-dependencies.js'

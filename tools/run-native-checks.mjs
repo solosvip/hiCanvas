@@ -38,13 +38,14 @@ const root = fileURLToPath(new URL('../', import.meta.url))
 const smokeShares = 6
 const smokeIds = Array.from({ length: smokeShares }, (_, i) => `renderer-smoke-${i + 1}`)
 // ui-kit, toolbar, navigation, quick-actions, main-menu, preferences, shortcuts-dialog, context-menu,
-// style-panel, image-toolbar, video-toolbar, page-toolbar, slides-toolbar and generation-panel compare the interface with readings of the old one taken
-// on this Mac, text widths included, so they run where its fonts are (#437, #438, #442, #439, #457, #458,
-// #459, #440, #441, #443, #447).
+// style-panel, image-toolbar, video-toolbar, page-toolbar, slides-toolbar, link-dialog, film-bar and
+// generation-panel compare the interface with readings of the old one taken on this Mac, text widths
+// included, so they run where its fonts are (#437, #438, #442, #439, #457, #458, #459, #440, #441, #443,
+// #510, #447).
 const places = {
   mac: ['outlines-1', 'outlines-2', 'outlines-3'],
   local: ['text', 'details', 'ui-kit', 'toolbar', 'navigation', 'quick-actions', 'main-menu', 'preferences', 'shortcuts-dialog', 'context-menu',
-    'style-panel', 'image-toolbar', 'video-toolbar', 'page-toolbar', 'slides-toolbar', 'generation-panel', ...smokeIds],
+    'style-panel', 'image-toolbar', 'video-toolbar', 'page-toolbar', 'slides-toolbar', 'link-dialog', 'film-bar', 'generation-panel', ...smokeIds],
 }
 const placeOf = id => Object.keys(places).find(where => places[where].includes(id)) ?? 'linux'
 export const nativeChecks = [
@@ -63,6 +64,8 @@ export const nativeChecks = [
   ['shortcuts-dialog', 'readings', ['shortcuts-dialog']], ['context-menu', 'readings', ['context-menu']], ['style-panel', 'readings', ['style-panel']],
   ['image-toolbar', 'readings', ['image-toolbar']], ['video-toolbar', 'readings', ['video-toolbar']], ['page-toolbar', 'readings', ['page-toolbar']],
   ['slides-toolbar', 'readings', ['slides-toolbar']],
+  ['link-dialog', 'readings', ['link-dialog']],
+  ['film-bar', 'readings', ['film-bar']],
   ['generation-panel', 'readings', ['generation-panel']],
   ...smokeIds.map((id, i) => [id, 'renderer-smoke', [], `${i + 1}/${smokeShares}`]),
 ].map(([id, file = id, args = [], part]) => ({ id, file, args, part, where: placeOf(id) }))

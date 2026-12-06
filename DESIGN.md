@@ -30,6 +30,21 @@ colors:
   card-shadow-near: "#00000029"
   card-shadow-far: "#0000001f"
   film-shadow: "#0f172a24"
+  film-bar-surface: "#ffffff"
+  film-bar-surface-dark: "#202025"
+  film-bar-border: "#e5e7eb"
+  film-bar-border-dark: "#33333d"
+  film-bar-ink: "#25282d"
+  film-bar-ink-dark: "#d9d9d9"
+  film-bar-hover: "#f0f3f8"
+  film-bar-hover-dark: "#ffffff0d"
+  film-bar-progress: "#2878df"
+  film-bar-track: "#efefef"
+  film-bar-track-dark: "#ffffff1a"
+  film-bar-error: "#bd492e"
+  film-bar-error-dark: "#fb923c"
+  film-bar-shadow: "#0f172a1a"
+  film-bar-shadow-dark: "#00000080"
   cursor-ink: "#000000"
   cursor-rim: "#ffffff"
   cursor-shadow: "#00000073"
@@ -255,6 +270,10 @@ colors:
   ui-strong-dark: "#f9fafb"
   ui-grip-focus: "#3182ed"
   ui-divider: "#d1d5db"
+  ui-primary: "#3182ed"
+  ui-primary-dark: "#3182ed"
+  ui-danger: "#d00b0b"
+  ui-danger-dark: "#ef6161"
 typography:
   body-md:
     fontFamily: 'Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
@@ -272,6 +291,9 @@ typography:
     fontFamily: 'Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
     fontSize: 12px
     fontWeight: 500
+  film-bar-time:
+    fontFamily: 'Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
+    fontSize: 11px
   ui-label:
     fontFamily: 'Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
     fontSize: 12px
@@ -397,6 +419,24 @@ spacing:
   cursor-shadow-offset: 1px
   film-shadow-fall: 10px
   film-shadow-blur: 30px
+  film-bar-offset: 8px
+  film-bar-gap: 7px
+  film-bar-gap-narrow: 3px
+  film-bar-padding-y: 4px
+  film-bar-padding-x: 8px
+  film-bar-button-width: 30px
+  film-bar-button-height: 32px
+  film-bar-icon: 18px
+  film-bar-progress-width: 60px
+  film-bar-progress-min: 30px
+  film-bar-track: 8px
+  film-bar-thumb: 15px
+  film-bar-range: 16px
+  film-bar-shadow-y: 3px
+  film-bar-shadow-blur: 12px
+  film-bar-error-width: 280px
+  film-bar-border: 1px
+  film-bar-breakpoint: 600px
   text-toolbar-link-input: 148px
   text-toolbar-rim: 1px
   text-toolbar-shadow-near-y: 1px
@@ -604,6 +644,8 @@ spacing:
   ui-dialog-min-width: 300px
   ui-dialog-gutter: 8px
   ui-dialog-max-height: 80%
+  ui-dialog-row: 44px
+  ui-field: 40px
   ui-shortcuts-row: 32px
   ui-shortcuts-gap: 12px
   ui-shortcuts-column-gap: 64px
@@ -623,6 +665,7 @@ rounded:
   ui-menu: 9px
   ui-tool-tile: 8px
   ui-button-tile: 6px
+  ui-field: 6px
   ui-tooltip: 4px
   ui-kbd: 2px
   ui-divider: 1px
@@ -647,6 +690,7 @@ motion:
   ui-export-chevron: 120ms
 opacity:
   ui-sending: 0.65
+  film-bar-disabled: 0.4
 layer:
   ui-gen-menu: 1
 components:
@@ -696,6 +740,8 @@ Cowart 与 tldraw 的既有组件是本轮沿用的上游界面。`src/styles/co
 画布上的书签卡片和外部嵌入有两层投影：card-shadow-near 落 2、模糊 4，card-shadow-far 落 3、模糊 6，两套主题同一个值，跟着画布缩放。投影永远落向屏幕正下方，对象或父框转了角度也不跟着转。导出画同样的投影，输出范围把它包进去。便签的投影另有自己的规则。
 
 生成的网页（连同幻灯片的每一页）不画投影，导出的范围就是它自己。影片有一层自己的投影（#512，2026-12-05 对照旧版实测）：颜色 film-shadow（深蓝灰，两套主题同一个值），往下 film-shadow-fall、模糊 film-shadow-blur，跟着画布缩放；它是影片自己的，影片转了角度投影跟着转（不像卡片投影永远朝下）。还没加载出来的影片、网页只有占位，不画投影。导出画同样的投影，输出范围把它包进去。
+
+影片播放条（`renderer/film-bar.js`、`renderer/film-bar-style.js`，#510，2026-12-06 对照旧版实测，浅色深色读数相等，读数在 `tools/ui-preview/film-bar-readings.json`；浅色截图除旧版画板错开 1/8 点带来的边缘抗锯齿外相同）：在影片下面 film-bar-offset、和影片同宽，跟着画布缩放，不进导出。底 film-bar-surface，film-bar-border 宽的 film-bar-border 色边，圆角 md，往下 film-bar-shadow-y、模糊 film-bar-shadow-blur 的 film-bar-shadow 投影；上下内边距 film-bar-padding-y、左右 film-bar-padding-x，几样东西隔 film-bar-gap，字色 film-bar-ink。两个按钮 film-bar-button-width × film-bar-button-height、圆角 sm、图标 film-bar-icon，悬停底 film-bar-hover，用 Tab 走到时有 overlay-selection-stroke 宽的 primary 色焦点框（旧版没有）；不能按时按钮 film-bar-disabled 透明。进度条占剩下的地方（不窄于 film-bar-progress-min），已播的部分 film-bar-progress：浅色是浏览器自己的进度条；深色由播放条自己画，高 film-bar-range，轨道 film-bar-track 高、颜色 film-bar-track（半透明的浅线，同界面别的滑块），圆点 film-bar-thumb，不能拖时同按钮一样变淡。时间用 film-bar-time 字、等宽数字；放不了时下面一行说明，同样大小，颜色 film-bar-error，最宽 film-bar-error-width。窗口不宽于 film-bar-breakpoint 时不写时间，间隔收成 film-bar-gap-narrow。深色下整条跟着变深（旧版仍是白的）。
 
 ## Shapes
 
@@ -768,6 +814,8 @@ Cowart 与 tldraw 的既有组件是本轮沿用的上游界面。`src/styles/co
 
 键盘快捷方式（`ui/shortcuts-dialog.js`，#459，2026-12-05 对照旧版实测，浅色深色读数相等，读数在 `tools/ui-preview/shortcuts-dialog-readings.json`）：和对话框同一身；正文分三栏，栏距 ui-shortcuts-column-gap，窗口窄于 shortcuts-breakpoint 时两栏；组标题和每一行都高 ui-shortcuts-row，组标题字 ui-muted，组与组之间隔 ui-shortcuts-group-gap，一组不跨栏；一行左边是名字、右边是快捷键，两者至少隔 ui-shortcuts-gap。
 
+编辑链接（`ui/link-dialog.js`，#443 第六部分，2026-12-06 对照旧版实测，浅色深色读数相等，读数在 `tools/ui-preview/link-dialog-readings.json`）：和其他对话框同一身，但宽固定 ui-dialog-min-width，标题下不画线；正文一行高 ui-dialog-row，左边「URL」、隔 md 是占满剩余宽度的输入框，下面隔 ui-dialog-pad 一行说明，这两处字用 ui-ink-strong（旧版是纯黑，比标题深）。输入框是公用零件 TextField：高 ui-field，底 ui-tile，ui-field 圆角，左右内边距 md，占位字 ui-muted，聚焦时不画环。底部一排靠右的文字按钮（公用零件 TextButton：高 ui-button，宽随字、左右 md，底块同普通按钮），相邻两个压住一个 ui-tile-inset；「取消」用 ui-ink，「继续」用 ui-primary（深浅色都是同一个蓝），地址打不开时「继续」变灰（ui-muted），对象原来有链接时换成「清除」、用 ui-danger。打开时焦点在输入框、原地址全选；Tab 依次是取消、继续、关闭按钮、正文；关掉后焦点回到画板。
+
 图片工具条（`ui/context-toolbar.js`、`ui/image-toolbar.js`，#443 第一部分，2026-12-05 对照旧版实测，浅色深色读数相等，读数在 `tools/ui-preview/image-toolbar-readings.json`）：只选中一张能改的图片时，在它上方出现一条和菜单同一身的工具条（ui-surface 底、圆角 ui-menu、两层 ui-menu-shadow 加一圈 ui-rim 内描边；字也和菜单一样用浏览器默认的抗锯齿），高 ui-button，左右内边距 ui-bar-pad，按钮左右各压邻居一半 ui-button-overlap；对准图片（裁剪时对准裁剪框）的中线，离图片上边 ui-context-toolbar-gap，离窗口四边至少 ui-context-toolbar-edge，跟着画面走，拖动、缩放、旋转时不出现。平时四个按钮：替换、裁剪、下载原图、替代文本（图标是 ui-tool-label 字的「文」），提示在按钮上方；这些按钮不在 Tab 的顺序里（Tab 在形状之间走），同旧版。裁剪时：缩放滑块放在左右各 ui-slider-pad 的格子里，宽 ui-crop-zoom，轨道高 ui-crop-track、指上去是手形，圆钮 ui-crop-thumb，其余同样式面板的滑块；纵横比按钮宽 ui-crop-aspect、图标 ui-icon 大小；确定的左边是一条 ui-rim 粗的 ui-line 竖线，竖线前隔 ui-bar-pad。纵横比菜单开在按钮上方、居中、相隔 ui-context-toolbar-gap，和菜单同一身，现在的比例前面打勾。写描述时：描述框宽 ui-image-alt-field，离工具条左边 ui-image-alt-pad，上下和右边内边距 ui-image-alt-pad，字 ui-label、颜色 ui-ink，没写时的提示字 ui-muted。平时替代文本后面还有两个带字的按钮（#443 第二部分，2026-12-05 对照旧版实测）：按标注修改（荧光笔图标）、按标注生成网页（窗口图标），图标后隔 ui-tool-label-gap 跟着 ui-tool-label 字，左右内边距 md，至少分别宽 ui-annotation-edit、ui-annotation-html；正在发送时变灰（ui-muted）、半透明（ui-sending）、不能点；发出去了图标换成对勾、连字带图标变 success 绿，没发成换成警告三角、变 error 橙，过 2.2 秒回到原样；提示跟着说现在的状态。
 
 视频工具条（`ui/media-toolbar.js`，#443 第三部分，2026-12-05 对照旧版实测，浅色深色读数相等，读数在 `tools/ui-preview/video-toolbar-readings.json`）：和图片工具条同一身、同一套按钮尺寸，三个按钮替换（图片上传图标）、下载原图、替代文本（扫描文字图标）；写描述时的描述框和确定与图片的一样，只是提示的字。
@@ -776,7 +824,7 @@ Cowart 与 tldraw 的既有组件是本轮沿用的上游界面。`src/styles/co
 
 网页、影片的「编辑文本」（`ui/page-edit-button.js`，#443 第四部分之二，2026-12-05 对照旧版实测，浅色深色读数相等，编辑中的工具条逐像素相同，读数并在 `tools/ui-preview/page-toolbar-readings.json`）：和「按标注修改」同一种带字的工具按钮，图标 T（编辑中换成勾）在左、字在右，至少 ui-page-tool 宽；编辑中工具条只剩「完成编辑」一个。正在保存时按钮变灰（同其他按钮的不可用），没存上时字和图标用 color-error。
 
-网页的「按标注修改」「按标注生图」（`ui/annotation-buttons.js`，#443 第四部分之三，2026-12-05 对照旧版实测，浅色深色读数相等，读数并在 `tools/ui-preview/page-toolbar-readings.json`；工具条截图和旧版差在 4 个色阶以内，只在悬停底色的圆角上有两三个点）：跟在「编辑文本」后面，和图片的两个按标注按钮同一种按钮、同一套状态，只是至少 ui-page-tool 宽（同网页工具条上别的带字按钮）；按标注修改用荧光笔图标，按标注生图用带加号的图片图标，正在发送时换成工具栏「插入媒体」的图标（同旧版）；影片没有这两个按钮，编辑文字时也不出现。
+网页的「按标注修改」「按标注生图」（`ui/annotation-buttons.js`，#443 第四部分之三，2026-12-05 对照旧版实测，浅色深色读数相等，读数并在 `tools/ui-preview/page-toolbar-readings.json`；工具条截图和旧版差在 4 个色阶以内，只在悬停底色的圆角上有两三个点）：跟在「编辑文本」后面，和图片的两个按标注按钮同一种按钮、同一套状态，只是至少 ui-page-tool 宽（同网页工具条上别的带字按钮）；按标注修改用荧光笔图标，按标注生图用带加号的图片图标，正在发送时换成工具栏「插入媒体」的图标（同旧版）；影片没有这两个按钮，编辑文字时也不出现。幻灯片的「按标注修改」（#443 第五部分之二，2026-12-06 对照旧版实测，浅色深色读数相等，读数并在 `tools/ui-preview/slides-toolbar-readings.json`；工具条截图在按钮上和旧版差在 3 个色阶以内）：跟在「导出」后面，幻灯片里有页才出现；同一种按钮、同一套状态、荧光笔图标，至少 ui-page-tool 宽，图标和字隔 ui-export-gap（旧版幻灯片工具条上带字的按钮和「导出」同一条规则）；发出后提示说「按标注修改已发送」（网页的说「已完成」）。
 
 AI 图片框下面的生成面板（`ui/generation-panel.js`、`ui/generation-panel.css`，#447 第一部分，2026-12-06 对照旧版实测，浅色深色读数相等，读数在 `tools/ui-preview/generation-panel-readings.json`；浅色截图和旧版逐像素相同，只有下面说的一处故意不同）：一张自己的卡片，不是菜单那一身。ui-gen-surface 底透出画板的 ui-gen-blur 模糊、细边 ui-gen-border、圆角 ui-gen，投影由远到近 ui-gen-shadow-far、ui-gen-shadow-near 两层，再加顶边 ui-gen-highlight 宽的一线 ui-gen-highlight 亮光；字用 ui-gen-panel，按浏览器默认平滑（同旧版，和画板上其他部分不同）。宽是画框宽的 2.6 倍、夹在 ui-gen-min 和 ui-gen-max 之间，高 ui-gen-height，内边距 ui-gen-pad，四行之间隔 ui-gen-gap；摆在画框下 ui-gen-offset、左右居中，出窗口就贴着窗口边 ui-gen-edge，底下给工具条让出 ui-gen-bottom。第一行是模型：整行宽的按钮，字 ui-gen-select、ui-gen-select 底、ui-gen-select-line 边、圆角 md，悬停 ui-gen-option-hover；打开的列表是 ui-gen-menu 底、同样的边、ui-gen-menu-shadow 投影，行同按钮，选中的一行前面一个勾。第二行是参考图：每张 ui-gen-reference 见方、圆角 ui-gen-reference，右上角压一个 ui-gen-remove 大的圆形移除按钮（伸出 ui-gen-remove-out，ui-gen-remove 底、ui-gen-remove-shadow 投影加一圈 ui-gen-remove-ring），最后是「参考图」按钮（ui-gen-reference 底、ui-gen-reference-ink 字，悬停换成 -hover 两色），一行放不下就横着滚、不显示滚动条。第三行是提示词，字 ui-gen-prompt，没有边框，占位字 ui-gen-placeholder。最后一行左边是发送情况（ui-gen-status，出错 ui-gen-status-error、发出去了 ui-gen-status-sent），右边「生成」：高 ui-gen-footer、至少 ui-gen-send 宽、圆角 ui-gen-send，ui-ai-accent 底白字，悬停 ui-gen-send-hover，不能发时 ui-gen-send-off 底、ui-gen-send-off-ink 字。出错时整张卡片的边换成 ui-gen-error，外面一圈 ui-gen-error-halo。深色画板上用各自的 -dark 色（旧版在深色画板上还是浅色的一张，新版跟着画板变，功能清单记为有意不同）。故意不同：打开的模型列表压在下面几行上面（层级令牌 layer 的 ui-gen-menu），旧版「参考图」的图标会透到列表上。
 

@@ -119,16 +119,6 @@ const AI_SLIDES_GENERATION_PROMPT_PREFIX = [
   '每页画布固定为 1024 x 576（16:9），不要生成 bitmap，不要调用 insert_cowart_image。',
   ...AI_HTML_LOCAL_ASSET_PROMPT_LINES
 ].join('\n')
-const AI_SLIDES_ANNOTATION_EDIT_PROMPT = [
-  '[@Cowart](plugin://cowart@cowart-github) 按标注修改 AI Slides',
-  COWART_WIDGET_ALREADY_OPEN_PROMPT_LINE,
-  '',
-  '请根据 Cowart 截图中的原 AI Slides 和周围标注，生成一套修改后的新 Slides。',
-  '原 AI Slides 和标注必须保持不动；新的目标 AI Slides 已经创建在原 Slides 下方，请只把修改后的页面加入新 Slides。',
-  '每一页都必须是完整、独立、可运行的单文件 HTML；CSS 和 JS 尽量内联。',
-  ...AI_HTML_LOCAL_ASSET_PROMPT_LINES,
-  '每页画布固定为 1024 x 576（16:9），不要生成 bitmap，不要调用 insert_cowart_image。'
-].join('\n')
 // The AI tools and the annotation tool, as Lucide icons (DESIGN.md「图标」, #359).
 const aiImageToolIcon = <div aria-hidden="true" className="cowart-ai-frame-tool-icon"><ImagePlus /></div>
 const aiHtmlToolIcon = <div aria-hidden="true" className="cowart-ai-frame-tool-icon"><AppWindow /></div>
@@ -150,6 +140,6 @@ export {
   ANNOTATION_EDIT_RELATED_TEXT_MARGIN, ANNOTATION_EDIT_STATUS_RESET_MS, ANNOTATION_EDIT_MAX_EXPORT_DIMENSION, ANNOTATION_EDIT_MAX_EXPORT_PIXELS,
   ANNOTATION_EDIT_COLORS, HTML_DRAFT_CAPTURE_DELAY_MS, HTML_DRAFT_ASSET_RETRY_DELAYS_MS, HTML_DRAFT_DOM_EDIT_LABEL, HTML_DRAFT_DOM_EDIT_DONE_LABEL,
   HTML_DRAFT_ANNOTATION_EDIT_LABEL, HTML_DRAFT_ANNOTATION_IMAGE_LABEL, HTML_DRAFT_ANNOTATION_EDIT_PROMPT, HTML_DRAFT_ANNOTATION_IMAGE_PROMPT,
-  AI_IMAGE_GENERATION_PROMPT_PREFIX, AI_DRAFT_GENERATION_PROMPT_PREFIX, AI_SLIDES_GENERATION_PROMPT_PREFIX, AI_SLIDES_ANNOTATION_EDIT_PROMPT,
+  AI_IMAGE_GENERATION_PROMPT_PREFIX, AI_DRAFT_GENERATION_PROMPT_PREFIX, AI_SLIDES_GENERATION_PROMPT_PREFIX,
   aiImageToolIcon, aiHtmlToolIcon, aiFilmToolIcon, aiSlidesToolIcon, annotationToolIcon
 }

@@ -141,6 +141,10 @@
   --color-ui-strong-dark: #f9fafb;
   --color-ui-grip-focus: #3182ed;
   --color-ui-divider: #d1d5db;
+  --color-ui-primary: #3182ed;
+  --color-ui-primary-dark: #3182ed;
+  --color-ui-danger: #d00b0b;
+  --color-ui-danger-dark: #ef6161;
   --font-ui-label: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-ui-kbd: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-ui-tool-label: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -189,6 +193,7 @@
   --radius-ui-menu: 9px;
   --radius-ui-tool-tile: 8px;
   --radius-ui-button-tile: 6px;
+  --radius-ui-field: 6px;
   --radius-ui-tooltip: 4px;
   --radius-ui-kbd: 2px;
   --radius-ui-divider: 1px;
@@ -371,6 +376,8 @@
   --spacing-ui-dialog-min-width: 300px;
   --spacing-ui-dialog-gutter: 8px;
   --spacing-ui-dialog-max-height: 80%;
+  --spacing-ui-dialog-row: 44px;
+  --spacing-ui-field: 40px;
   --spacing-ui-shortcuts-row: 32px;
   --spacing-ui-shortcuts-gap: 12px;
   --spacing-ui-shortcuts-column-gap: 64px;
@@ -460,6 +467,8 @@
   --color-ui-bar-shadow-mid: var(--color-ui-bar-shadow-mid-dark);
   --color-ui-bar-shadow-far: var(--color-ui-bar-shadow-far-dark);
   --color-ui-strong: var(--color-ui-strong-dark);
+  --color-ui-primary: var(--color-ui-primary-dark);
+  --color-ui-danger: var(--color-ui-danger-dark);
   --spacing-ui-menu-shadow-near-blur: var(--spacing-ui-menu-shadow-near-blur-dark);
   --spacing-ui-menu-shadow-far-blur: var(--spacing-ui-menu-shadow-far-blur-dark);
   --spacing-ui-bar-shadow-near-y: var(--spacing-ui-bar-shadow-near-y-dark);
