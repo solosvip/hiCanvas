@@ -1,0 +1,137 @@
+/* An empty AI slide set's panel (ui/generation-panel.js, ui/slides-pages.js, #447 part 3), as the old one
+   was read on 2026-12-06; ui/ui.css takes it in. The web page frame's card; at the end of its foot the
+   number of pages, the field 自定义 adds and 发送, ui-gen-pages-gap apart. */
+.ui-gen-slides-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-ui-gen-pages-gap);
+}
+
+.ui-gen-pages {
+  position: relative;
+}
+
+/* The button: 页数 in ui-gen-pages-muted, the number, a chevron that turns over while the list is open;
+   ui-gen-footer high, on ui-gen-pages with a ui-gen-pages-line edge and a faint shadow, round by
+   ui-gen-pages; under the pointer and while open the hover colours. */
+.ui-gen-pages-trigger,
+.ui-gen-pages-option {
+  display: flex;
+  align-items: center;
+  color: var(--color-ui-gen-pages-ink);
+  font: inherit;
+  background: var(--color-ui-gen-pages);
+  border: none;
+  cursor: pointer;
+}
+
+.ui-gen-pages-trigger {
+  height: var(--spacing-ui-gen-footer);
+  padding: var(--spacing-none) var(--spacing-ui-gen-pages-pad-right) var(--spacing-none) var(--spacing-ui-gen-pages-pad-left);
+  gap: var(--spacing-ui-gen-pages-trigger-gap);
+  font-size: var(--text-ui-gen-pages);
+  border: var(--spacing-ui-rim) solid var(--color-ui-gen-pages-line);
+  border-radius: var(--radius-ui-gen-pages);
+  box-shadow: var(--spacing-none) var(--spacing-ui-gen-pages-shadow-y) var(--spacing-ui-gen-pages-shadow-blur) var(--color-ui-gen-pages-shadow);
+}
+
+.ui-gen-pages-trigger:hover,
+.ui-gen-pages-trigger[aria-expanded="true"] {
+  background: var(--color-ui-gen-pages-hover);
+  border-color: var(--color-ui-gen-pages-hover-line);
+}
+
+.ui-gen-pages-trigger:focus-visible {
+  outline: var(--spacing-ui-gen-pages-focus) solid var(--color-ui-gen-pages-focus);
+  outline-offset: var(--spacing-ui-gen-pages-focus);
+}
+
+.ui-gen-pages-trigger svg {
+  color: var(--color-ui-gen-pages-muted);
+  transition: transform var(--motion-ui-gen-pages-turn) ease;
+}
+
+.ui-gen-pages-trigger[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
+.ui-gen-pages-label {
+  color: var(--color-ui-gen-pages-muted);
+}
+
+/* The list, above the button and flush with its right edge, over what lies near it: at least
+   ui-gen-pages-menu wide, on ui-gen-menu, two soft shadows; each row ui-gen-pages-option high, its tick
+   shown on the one chosen, which is a little bolder; under the pointer or the keys ui-gen-pages-option-hover. */
+.ui-gen-pages-menu {
+  position: absolute;
+  z-index: var(--layer-ui-gen-pages);
+  right: var(--spacing-none);
+  bottom: calc(100% + var(--spacing-ui-gen-pages-menu-offset));
+  box-sizing: border-box;
+  min-width: var(--spacing-ui-gen-pages-menu);
+  padding: var(--spacing-ui-gen-pages-menu-pad);
+  background: var(--color-ui-gen-menu);
+  border: var(--spacing-ui-rim) solid var(--color-ui-gen-pages-line);
+  border-radius: var(--radius-ui-gen-pages);
+  box-shadow:
+    var(--spacing-none) var(--spacing-ui-gen-pages-menu-far-y) var(--spacing-ui-gen-pages-menu-far-blur) var(--color-ui-gen-pages-menu-far),
+    var(--spacing-none) var(--spacing-ui-gen-pages-menu-near-y) var(--spacing-ui-gen-pages-menu-near-blur) var(--color-ui-gen-pages-menu-near);
+}
+
+.ui-gen-pages-option {
+  width: 100%;
+  height: var(--spacing-ui-gen-pages-option);
+  padding: var(--spacing-none) var(--spacing-ui-gen-pages-option-pad);
+  gap: var(--spacing-ui-gen-pages-gap);
+  font-size: var(--text-ui-gen-pages);
+  text-align: left;
+  background: var(--color-ui-gen-menu);
+  border-radius: var(--radius-ui-gen-pages-option);
+}
+
+.ui-gen-pages-option:hover,
+.ui-gen-pages-option:focus-visible {
+  background: var(--color-ui-gen-pages-option-hover);
+  outline: var(--spacing-none);
+}
+
+.ui-gen-pages-option[aria-selected="true"] {
+  font-weight: var(--font-weight-ui-gen-pages-on);
+}
+
+.ui-gen-pages-option svg {
+  flex: none;
+  opacity: var(--opacity-ui-gen-pages-unticked);
+}
+
+.ui-gen-pages-option svg.ui-gen-ticked {
+  opacity: var(--opacity-ui-gen-pages-ticked);
+}
+
+/* The field 自定义 adds: ui-gen-pages-field wide, as high as the button, the number in the middle, no
+   arrows; with the focus a darker edge and a faint ring. */
+.ui-gen-pages-field {
+  box-sizing: border-box;
+  width: var(--spacing-ui-gen-pages-field);
+  height: var(--spacing-ui-gen-footer);
+  padding: var(--spacing-none) var(--spacing-ui-gen-pages-field-pad);
+  color: var(--color-ui-gen-pages-ink);
+  font: inherit;
+  text-align: center;
+  background: var(--color-ui-gen-pages);
+  border: var(--spacing-ui-rim) solid var(--color-ui-gen-pages-line);
+  border-radius: var(--radius-ui-gen-pages);
+  outline: var(--spacing-none);
+  box-shadow: var(--spacing-none) var(--spacing-ui-gen-pages-shadow-y) var(--spacing-ui-gen-pages-shadow-blur) var(--color-ui-gen-pages-shadow);
+}
+
+.ui-gen-pages-field:focus {
+  border-color: var(--color-ui-gen-pages-field-focus);
+  box-shadow: var(--spacing-none) var(--spacing-none) var(--spacing-none) var(--spacing-ui-gen-pages-focus) var(--color-ui-gen-pages-field-halo);
+}
+
+.ui-gen-pages-field::-webkit-inner-spin-button,
+.ui-gen-pages-field::-webkit-outer-spin-button {
+  margin: var(--spacing-none);
+  appearance: none;
+}

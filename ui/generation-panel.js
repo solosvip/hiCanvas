@@ -6,6 +6,7 @@ import { placeGenerationPanel } from './generation-panel-place.js'
 import { ModelPicker } from './model-select.js'
 import { FilmLength, FilmStyles } from './film-options.js'
 import { ReferenceRow, useReferences } from './reference-images.js'
+import { SlidesPages, freshPages, pageCount } from './slides-pages.js'
 import { press } from './row-button.js'
 import { uiText } from './text.js'
 
@@ -23,7 +24,9 @@ export const sends = event => event.key === 'Enter' && !event.shiftKey && !event
 // its own words (发送), handing the prompt and the pictures to the host's `generation.submitDraft`, which
 // asks the Agent for the page; 等待连接 while the board says the request waits for one. Under an AI film
 // frame the web page frame's panel, higher, with the film's styles under the pictures and its length
-// at the start of the foot (film-options.js), in its own words. Placed by
+// at the start of the foot (film-options.js), in its own words. Under an AI slide set with no pages yet
+// (#447 part 3) the web page frame's panel, how many pages chosen before 发送 (slides-pages.js, 5 again
+// whenever a set is chosen), handed to `generation.submitSlides`. Placed by
 // placeGenerationPanel, following the frame wherever it goes (dragged too),
 // in 专注模式 as well. What was written and chosen stays while other things are chosen, for whichever
 // frame is chosen next; how sending went is forgotten then, unless it is still being sent. 生成 (or
@@ -49,7 +52,11 @@ export function GenerationPanel({ interaction, generation, onError }) {
   const inFlight = useRef(false)
   const say = problem => { setStatus(problem ? 'error' : 'idle'); setMessage(problem || '') }
   const references = useReferences(say)
-  const id = panel?.id, image = panel?.kind === 'image'
+  const id = panel?.id, image = panel?.kind === 'image', slides = panel?.kind === 'slides'
+  // How many pages: 5 again whenever a set is chosen (before what is drawn for it, as the old one's).
+  const [pages, setPages] = useState(freshPages)
+  const [pagesOf, setPagesOf] = useState(id)
+  if (pagesOf !== id) { setPagesOf(id); setPages(freshPages) }
   // A frame chosen: how sending went is forgotten (unless it is still being sent), an image frame's
   // models read again.
   useEffect(() => {
@@ -71,7 +78,7 @@ export function GenerationPanel({ interaction, generation, onError }) {
   }, [id])
   if (!panel) return null
   const film = panel.kind === 'film' && panel.film
-  const words = image ? text : { ...text, ...text.page, ...(film && text.film) }
+  const words = image ? text : { ...text, ...text.page, ...(film && text.film), ...(slides && text.slides) }
   const sending = status === 'sending' || panel.generating
   const canSend = prompt.trim().length > 0 || references.files.length > 0
   const place = placeGenerationPanel(panel.box, height, panel.view)
@@ -81,7 +88,10 @@ export function GenerationPanel({ interaction, generation, onError }) {
     inFlight.current = true
     setStatus('sending'); setMessage('')
     try {
-      await (image ? generation.submitImage : generation.submitDraft)({ id: panel.id, prompt, references: references.files })
+      const asked = { id: panel.id, prompt, references: references.files }
+      if (image) await generation.submitImage(asked)
+      else if (slides) await generation.submitSlides({ ...asked, pageCount: pageCount(pages) })
+      else await generation.submitDraft(asked)
       setPrompt('')
       references.clear()
       setStatus('sent')
@@ -97,8 +107,12 @@ export function GenerationPanel({ interaction, generation, onError }) {
   }
   const said = status === 'sending' ? words.sending : status === 'sent' ? words.sent : message
   const label = panel.generation === 'waiting' && !image ? words.waiting : sending ? words.generating : words.generate
-  // How sending went; under a web page frame it is as wide as its words, at the start of the foot.
+  // How sending went; under a web page or film frame it is as wide as its words, at the start of the foot.
   const told = h('div', { className: 'ui-gen-status', 'aria-live': 'polite' }, said)
+  const submit = h('button', {
+    type: 'submit', className: 'ui-gen-send', 'aria-label': words.send,
+    disabled: !canSend || sending || (image && (known.loading || !known.activeModelId)),
+  }, h('span', null, label))
   const options = film && { interaction, id: panel.id, film, disabled: sending, onError }
   return h('form', {
     ref: form, className: image ? 'ui-gen' : film ? 'ui-gen ui-gen-film' : 'ui-gen ui-gen-page', 'aria-label': words.name, 'data-status': status,
@@ -114,9 +128,6 @@ export function GenerationPanel({ interaction, generation, onError }) {
     onKeyDown: keyDown, onPaste: references.pasted,
   }),
   h('div', { className: 'ui-gen-footer' },
-    image ? told : h('div', { className: 'ui-gen-footer-start' }, film && h(FilmLength, options), told),
-    h('button', {
-      type: 'submit', className: 'ui-gen-send', 'aria-label': words.send,
-      disabled: !canSend || sending || (image && (known.loading || !known.activeModelId)),
-    }, h('span', null, label))))
+    image || slides ? told : h('div', { className: 'ui-gen-footer-start' }, film && h(FilmLength, options), told),
+    slides ? h('div', { className: 'ui-gen-slides-actions' }, h(SlidesPages, { pages, onChange: setPages, disabled: sending }), submit) : submit))
 }

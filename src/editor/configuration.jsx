@@ -3,6 +3,7 @@ import { AppWindow, Clapperboard, ImagePlus, MessageSquareText, Presentation } f
 import {
   COWART_WIDGET_ALREADY_OPEN_PROMPT_LINE, AI_HTML_LOCAL_ASSET_PROMPT_LINES, ANNOTATION_HTML_PROMPT,
   HTML_DRAFT_ANNOTATION_EDIT_PROMPT, HTML_DRAFT_ANNOTATION_IMAGE_PROMPT, AI_IMAGE_ASPECT_PRESETS, AI_DRAFT_GENERATION_PROMPT_PREFIX,
+  AI_SLIDES_GENERATION_PROMPT_PREFIX,
 } from '../agent-prompts.js'
 const SELECTION_STATE_ELEMENT_ID = 'cowart-selection-state'
 const PAGE_ASSETS_ROUTE = '/page-assets/'
@@ -87,15 +88,6 @@ const AI_IMAGE_GENERATION_PROMPT_PREFIX = [
   '不要把多张图片合成一张拼图、画册或带分页的单一产物。',
   '如果附带一张或多张参考图，请把参考图作为视觉参考；不要把参考图文件名或任何界面元素画进最终图片。',
   '不需要选择生图模型，使用 Codex 当前可用的图片生成能力。'
-].join('\n')
-const AI_SLIDES_GENERATION_PROMPT_PREFIX = [
-  '[@Cowart](plugin://cowart@cowart-github) 生成 AI Slides',
-  COWART_WIDGET_ALREADY_OPEN_PROMPT_LINE,
-  '',
-  '请根据下面的 prompt 生成一套视觉与叙事连贯的 AI Slides。',
-  '每一页都必须是完整、独立、可运行的单文件 HTML；CSS 和 JS 尽量内联。',
-  '每页画布固定为 1024 x 576（16:9），不要生成 bitmap，不要调用 insert_cowart_image。',
-  ...AI_HTML_LOCAL_ASSET_PROMPT_LINES
 ].join('\n')
 // The AI tools and the annotation tool, as Lucide icons (DESIGN.md「图标」, #359).
 const aiImageToolIcon = <div aria-hidden="true" className="cowart-ai-frame-tool-icon"><ImagePlus /></div>

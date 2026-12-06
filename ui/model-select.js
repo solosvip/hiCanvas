@@ -30,10 +30,12 @@ export function ModelPicker({ models, disabled }) {
     message && h('p', { role: 'alert', className: 'ui-gen-picker-alert' }, message))
 }
 
-function ModelSelect({ disabled, value, onChange, options, placeholder }) {
+// A list that opens from a button in a generation panel (the model's, a slide set's number of pages):
+// whether it is open, and `root`, what holds the button and the list. A press outside `root` shuts it,
+// and Esc shuts only it.
+export function useOpenList() {
   const [open, setOpen] = useState(false)
   const root = useRef(null)
-  const chosen = options.find(option => option.value === value)
   useEffect(() => {
     if (!open) return undefined
     const document = root.current.ownerDocument
@@ -48,6 +50,12 @@ function ModelSelect({ disabled, value, onChange, options, placeholder }) {
     document.addEventListener('keydown', escape, true)
     return () => { document.removeEventListener('pointerdown', outside); document.removeEventListener('keydown', escape, true) }
   }, [open])
+  return { open, setOpen, root }
+}
+
+function ModelSelect({ disabled, value, onChange, options, placeholder }) {
+  const { open, setOpen, root } = useOpenList()
+  const chosen = options.find(option => option.value === value)
   return h('div', { className: 'ui-gen-select', ref: root },
     h('button', {
       type: 'button', className: 'ui-gen-select-trigger', 'aria-label': text.model, 'aria-haspopup': 'listbox', 'aria-expanded': open, disabled,

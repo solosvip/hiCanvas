@@ -1,10 +1,11 @@
 // 基于 Cowart 38bdafeff47374ddbc11b12bddbc4f1f4cf14587 的 App.jsx 按职责拆分；MIT，© 2026 Twox。
 import {
   AI_IMAGE_GENERATION_PANEL_OFFSET, AI_IMAGE_GENERATION_PANEL_MIN_W, AI_IMAGE_GENERATION_PANEL_MAX_W, AI_IMAGE_GENERATION_PANEL_VIEWPORT_MARGIN,
-  AI_IMAGE_GENERATION_PANEL_ESTIMATED_H, AI_IMAGE_GENERATION_PROMPT_PREFIX, AI_SLIDES_GENERATION_PROMPT_PREFIX,
+  AI_IMAGE_GENERATION_PANEL_ESTIMATED_H, AI_IMAGE_GENERATION_PROMPT_PREFIX,
 } from './configuration.jsx'
 import {
-  aiImageReferenceLines, buildAiDraftGenerationPrompt, buildAiFilmGenerationPrompt as buildSharedFilmPrompt, formatAiImageGenerationTarget,
+  aiImageReferenceLines, buildAiDraftGenerationPrompt, buildAiFilmGenerationPrompt as buildSharedFilmPrompt, buildAiSlidesGenerationPrompt,
+  formatAiImageGenerationTarget,
 } from '../agent-prompts.js'
 function clampNumber(value, min, max) {
   return Math.min(Math.max(value, min), max)
@@ -60,29 +61,6 @@ function buildAiImageGenerationPrompt({ holderShape, userPrompt, references, ref
 }
 function buildAiFilmGenerationPrompt(options) {
   return buildSharedFilmPrompt({ ...options, canvasContext: window.openai?.toolOutput || {} })
-}
-function buildAiSlidesGenerationPrompt({ slidesShape, pageCount, userPrompt, references, referenceAttached }) {
-  const referenceLines = aiImageReferenceLines({ references, referenceAttached })
-  return [
-    AI_SLIDES_GENERATION_PROMPT_PREFIX,
-    '',
-    `Cowart AI Slides frame: ${slidesShape.id}`,
-    `Required page count: exactly ${pageCount}.`,
-    'Create the deck as a coherent sequence with a clear opening, development, and conclusion.',
-    ...referenceLines,
-    '',
-    'Required tool calls after generating the HTML pages:',
-    `- Call insert_cowart_html_draft exactly ${pageCount} times, once per page, in page order.`,
-    `- For every call set draftShapeId to "${slidesShape.id}".`,
-    '- Set replaceDraftHolder: false, updateExistingDraft: false, matchAnchor: false, displayWidth: 1024, and displayHeight: 576.',
-    `- Set shapeMeta.cowartAiSlidesParentShapeId to "${slidesShape.id}".`,
-    `- Set shapeMeta.cowartAiSlidesGeneratedPageCount to ${pageCount}, and shapeMeta.cowartAiSlidesGeneratedPage to the 1-based page number.`,
-    '- Use unique ordered file names such as slide-01.html, slide-02.html, and so on.',
-    '- Do not replace or delete the AI Slides frame.',
-    '',
-    'Prompt:',
-    userPrompt.trim()
-  ].join('\n')
 }
 function clipboardImageFiles(event) {
   const clipboardData = event.clipboardData
