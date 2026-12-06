@@ -1,6 +1,6 @@
 {
  "taken": "2026-12-05",
- "from": "旧版界面的发布构建（vite build 后由本机预览服务打开），离屏 Electron 1440×900，系统浅色、深色由 ⌘/ 切换，合成画板上三个形状、一个生成的网页和一部生成的影片（各自带 HTML 文件，影片 3 秒）；步骤与读法都在 page-toolbar-scenario.mjs，两边同一套（#443 第四部分）。导出的文件只读名字、类型和内容（HTML 的文字、图片的尺寸），不存盘；合成影片在检查里渲染不出来，读的是旧版说明原因的那一格。",
+ "from": "旧版界面的发布构建（vite build 后由本机预览服务打开），离屏 Electron 1440×900，系统浅色、深色由 ⌘/ 切换，合成画板上三个形状、一个生成的网页和一部生成的影片（各自带 HTML 文件，影片 3 秒）；步骤与读法都在 page-toolbar-scenario.mjs 和 page-edit-steps.mjs，两边同一套（#443 第四部分；编辑文本是第四部分之二，往网页自己的框里打字用它自己的输入通道）。导出的文件只读名字、类型和内容（HTML 的文字、图片的尺寸），不存盘；合成影片在检查里渲染不出来，读的是旧版说明原因的那一格。",
  "readings": {
   "light": {
    "bar": {
@@ -687,6 +687,201 @@
      "turn": "none",
      "chevron": "rgb(113, 113, 122)"
     }
+   ],
+   "edit": {
+    "frame": {
+     "focused": false,
+     "pointer": "none",
+     "tab": -1
+    },
+    "hint": {
+     "at": [
+      24,
+      -31,
+      64,
+      21
+     ],
+     "point": [
+      51,
+      -10,
+      10,
+      5
+     ],
+     "text": "编辑文本",
+     "background-color": "rgb(9, 11, 12)",
+     "color": "rgb(255, 255, 255)",
+     "padding": "2px 8px",
+     "border-radius": "4px",
+     "font-size": "12px",
+     "font-weight": "400",
+     "line-height": "normal",
+     "pointColor": "rgb(9, 11, 12)"
+    }
+   },
+   "editing": {
+    "bar": {
+     "box": [
+      1144,
+      252,
+      112,
+      40
+     ],
+     "color": "rgb(252, 252, 252)",
+     "radius": "9px",
+     "rim": [
+      "0",
+      "0",
+      "0",
+      "0"
+     ],
+     "box-shadow": "rgba(0, 0, 0, 0.28) 0px 1px 2px 0px, rgba(0, 0, 0, 0.14) 0px 2px 6px 0px, rgb(255, 255, 255) 0px 0px 0px 1px inset",
+     "padding": "0px 2px",
+     "items": [
+      [
+       "tool.cowart-html-draft-dom-edit",
+       0,
+       0,
+       112,
+       40
+      ]
+     ]
+    },
+    "looks": [
+     [
+      "tool.cowart-html-draft-dom-edit",
+      {
+       "tile": null,
+       "ring": null,
+       "color": "rgb(46, 46, 46)",
+       "background-color": "rgba(0, 0, 0, 0)",
+       "border-radius": "0px",
+       "cursor": "pointer",
+       "label": "完成编辑",
+       "pressed": null,
+       "tab": 0,
+       "shape": [
+        "path d=M20 6 9 17l-5-5"
+       ],
+       "icon": {
+        "at": [
+         19.5,
+         12.5,
+         15,
+         15
+        ],
+        "color": "rgb(46, 46, 46)"
+       },
+       "mark": null,
+       "disabled": false
+      }
+     ]
+    ],
+    "frame": {
+     "focused": true,
+     "pointer": "auto",
+     "tab": 0
+    },
+    "hint": {
+     "at": [
+      24,
+      -31,
+      64,
+      21
+     ],
+     "point": [
+      51,
+      -10,
+      10,
+      5
+     ],
+     "text": "完成编辑",
+     "background-color": "rgb(9, 11, 12)",
+     "color": "rgb(255, 255, 255)",
+     "padding": "2px 8px",
+     "border-radius": "4px",
+     "font-size": "12px",
+     "font-weight": "400",
+     "line-height": "normal",
+     "pointColor": "rgb(9, 11, 12)"
+    }
+   },
+   "done": {
+    "bar": [
+     "tool.cowart-export",
+     "tool.cowart-html-draft-dom-edit",
+     "tool.cowart-html-draft-edit",
+     "tool.cowart-html-draft-image"
+    ],
+    "frame": {
+     "focused": false,
+     "pointer": "none",
+     "tab": -1
+    },
+    "page": "<body><h1>PXrobe page</h1><p style=\"margin:40px\">Synthetic content.</p>"
+   },
+   "doubled": {
+    "bar": [
+     "tool.cowart-html-draft-dom-edit"
+    ],
+    "frame": {
+     "focused": false,
+     "pointer": "auto",
+     "tab": 0
+    }
+   },
+   "editEscaped": {
+    "bar": [
+     "tool.cowart-export",
+     "tool.cowart-html-draft-dom-edit",
+     "tool.cowart-html-draft-edit",
+     "tool.cowart-html-draft-image"
+    ],
+    "frame": {
+     "focused": false,
+     "pointer": "none",
+     "tab": -1
+    },
+    "page": "<body><h1>PYXrobe page</h1><p style=\"margin:40px\">Synthetic content.</p>"
+   },
+   "editLeft": {
+    "bar": null,
+    "frame": {
+     "focused": false,
+     "pointer": "none",
+     "tab": -1
+    },
+    "page": "<body><h1>PZYXrobe page</h1><p style=\"margin:40px\">Synthetic content.</p>"
+   },
+   "filmEditing": {
+    "box": [
+     1144,
+     602,
+     112,
+     40
+    ],
+    "color": "rgb(252, 252, 252)",
+    "radius": "9px",
+    "rim": [
+     "0",
+     "0",
+     "0",
+     "0"
+    ],
+    "box-shadow": "rgba(0, 0, 0, 0.28) 0px 1px 2px 0px, rgba(0, 0, 0, 0.14) 0px 2px 6px 0px, rgb(255, 255, 255) 0px 0px 0px 1px inset",
+    "padding": "0px 2px",
+    "items": [
+     [
+      "tool.cowart-html-draft-dom-edit",
+      0,
+      0,
+      112,
+      40
+     ]
+    ]
+   },
+   "filmDone": [
+    "tool.cowart-export",
+    "tool.cowart-html-draft-dom-edit"
    ]
   },
   "dark": {
@@ -1374,6 +1569,201 @@
      "turn": "none",
      "chevron": "rgb(113, 113, 122)"
     }
+   ],
+   "edit": {
+    "frame": {
+     "focused": false,
+     "pointer": "none",
+     "tab": -1
+    },
+    "hint": {
+     "at": [
+      24,
+      -31,
+      64,
+      21
+     ],
+     "point": [
+      51,
+      -10,
+      10,
+      5
+     ],
+     "text": "编辑文本",
+     "background-color": "rgb(255, 255, 255)",
+     "color": "rgb(40, 46, 52)",
+     "padding": "2px 8px",
+     "border-radius": "4px",
+     "font-size": "12px",
+     "font-weight": "400",
+     "line-height": "normal",
+     "pointColor": "rgb(255, 255, 255)"
+    }
+   },
+   "editing": {
+    "bar": {
+     "box": [
+      1144,
+      252,
+      112,
+      40
+     ],
+     "color": "rgb(32, 32, 37)",
+     "radius": "9px",
+     "rim": [
+      "0",
+      "0",
+      "0",
+      "0"
+     ],
+     "box-shadow": "rgba(0, 0, 0, 0.5) 0px 1px 3px 0px, rgba(0, 0, 0, 0.5) 0px 2px 12px 0px, rgb(53, 52, 66) 0px 0px 0px 1px inset",
+     "padding": "0px 2px",
+     "items": [
+      [
+       "tool.cowart-html-draft-dom-edit",
+       0,
+       0,
+       112,
+       40
+      ]
+     ]
+    },
+    "looks": [
+     [
+      "tool.cowart-html-draft-dom-edit",
+      {
+       "tile": null,
+       "ring": null,
+       "color": "rgb(217, 217, 217)",
+       "background-color": "rgba(0, 0, 0, 0)",
+       "border-radius": "0px",
+       "cursor": "pointer",
+       "label": "完成编辑",
+       "pressed": null,
+       "tab": 0,
+       "shape": [
+        "path d=M20 6 9 17l-5-5"
+       ],
+       "icon": {
+        "at": [
+         19.5,
+         12.5,
+         15,
+         15
+        ],
+        "color": "rgb(217, 217, 217)"
+       },
+       "mark": null,
+       "disabled": false
+      }
+     ]
+    ],
+    "frame": {
+     "focused": true,
+     "pointer": "auto",
+     "tab": 0
+    },
+    "hint": {
+     "at": [
+      24,
+      -31,
+      64,
+      21
+     ],
+     "point": [
+      51,
+      -10,
+      10,
+      5
+     ],
+     "text": "完成编辑",
+     "background-color": "rgb(255, 255, 255)",
+     "color": "rgb(40, 46, 52)",
+     "padding": "2px 8px",
+     "border-radius": "4px",
+     "font-size": "12px",
+     "font-weight": "400",
+     "line-height": "normal",
+     "pointColor": "rgb(255, 255, 255)"
+    }
+   },
+   "done": {
+    "bar": [
+     "tool.cowart-export",
+     "tool.cowart-html-draft-dom-edit",
+     "tool.cowart-html-draft-edit",
+     "tool.cowart-html-draft-image"
+    ],
+    "frame": {
+     "focused": false,
+     "pointer": "none",
+     "tab": -1
+    },
+    "page": "<body><h1>PXrobe page</h1><p style=\"margin:40px\">Synthetic content.</p>"
+   },
+   "doubled": {
+    "bar": [
+     "tool.cowart-html-draft-dom-edit"
+    ],
+    "frame": {
+     "focused": false,
+     "pointer": "auto",
+     "tab": 0
+    }
+   },
+   "editEscaped": {
+    "bar": [
+     "tool.cowart-export",
+     "tool.cowart-html-draft-dom-edit",
+     "tool.cowart-html-draft-edit",
+     "tool.cowart-html-draft-image"
+    ],
+    "frame": {
+     "focused": false,
+     "pointer": "none",
+     "tab": -1
+    },
+    "page": "<body><h1>PYXrobe page</h1><p style=\"margin:40px\">Synthetic content.</p>"
+   },
+   "editLeft": {
+    "bar": null,
+    "frame": {
+     "focused": false,
+     "pointer": "none",
+     "tab": -1
+    },
+    "page": "<body><h1>PZYXrobe page</h1><p style=\"margin:40px\">Synthetic content.</p>"
+   },
+   "filmEditing": {
+    "box": [
+     1144,
+     602,
+     112,
+     40
+    ],
+    "color": "rgb(32, 32, 37)",
+    "radius": "9px",
+    "rim": [
+     "0",
+     "0",
+     "0",
+     "0"
+    ],
+    "box-shadow": "rgba(0, 0, 0, 0.5) 0px 1px 3px 0px, rgba(0, 0, 0, 0.5) 0px 2px 12px 0px, rgb(53, 52, 66) 0px 0px 0px 1px inset",
+    "padding": "0px 2px",
+    "items": [
+     [
+      "tool.cowart-html-draft-dom-edit",
+      0,
+      0,
+      112,
+      40
+     ]
+    ]
+   },
+   "filmDone": [
+    "tool.cowart-export",
+    "tool.cowart-html-draft-dom-edit"
    ]
   }
  }

@@ -1,6 +1,7 @@
 import { measure } from './scenario.mjs'
 import { centre, still } from './steps.mjs'
 import { readToolbarPage, toolbarSteps } from './image-toolbar-scenario.mjs'
+import { readPageEditing } from './page-edit-steps.mjs'
 
 // The toolbar over a web page and over a film hiCanvas made (#443), met the way a person meets it,
 // on the board readings-check.mjs lays out with pages (`pages`: a web page right of the shapes and a
@@ -9,8 +10,8 @@ import { readToolbarPage, toolbarSteps } from './image-toolbar-scenario.mjs'
 // row, a row under the pointer, the chevron turned; shut by pressing 导出 again, by Esc and by a press
 // on the board; 导出为 HTML and 导出为图片 chosen, how the button goes on and the file it hands the
 // window (its name, kind, and the HTML or the picture's size; nothing is saved); the film's toolbar and
-// menu, 导出为 HTML, and 导出为影片, which the check's synthetic film cannot give (the box saying why).
-// In both themes. The same steps run on the old interface, for the readings kept in
+// menu, 导出为 HTML, and 导出为影片, which the check's synthetic film cannot give (the box saying why);
+// then 编辑文本 on both (page-edit-steps.mjs). In both themes. The same steps run on the old interface, for the readings kept in
 // page-toolbar-readings.json, and on the new editor, checked against them; the page is read with the
 // image toolbar's helpers (image-toolbar-scenario.mjs). 导出's test id holds the page's id, and a file's
 // name its asset's, which each board has its own of: they are read as tool.cowart-export and without it.
@@ -84,7 +85,7 @@ const readPage = async (driver, expression) => {
 }
 
 export async function readPageToolbar(driver, { theme = 'light' } = {}) {
-  const r = {}, { read, steps, key, choose } = toolbarSteps(driver), page = expression => readPage(driver, expression)
+  const r = {}, { read, steps, key, choose, press } = toolbarSteps(driver), page = expression => readPage(driver, expression)
   const button = () => page('t => t.button()'), menu = () => page('t => t.menu()')
   const pressExport = async () => { await driver.click(...centre(await page('t => t.trigger()'))); await driver.wait(300); await still(driver) }
   const rowAt = async words => {
@@ -153,18 +154,20 @@ export async function readPageToolbar(driver, { theme = 'light' } = {}) {
   // The box saying why stays while the film is chosen; another choice takes it away.
   await choose(away); await choose(film); await steps.move(away); await still(driver)
   r.filmAgain = [await page('t => t.failure()'), await button()]
+  // 编辑文本 on both (page-edit-steps.mjs).
+  Object.assign(r, await readPageEditing(driver, { read, choose, press, steps }))
   return JSON.parse(JSON.stringify(r).replaceAll(/tool\.cowart-export-html-shape:[\w-]+/g, 'tool.cowart-export')
     .replaceAll(/"name":"[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}-/g, '"name":"'))
 }
 
 // What is left out of the comparison on purpose (readings-parts.mjs), in the old one's readings.
-// 编辑文本, 按标注修改 and 按标注生图 come with the next parts of #443: they are taken out, its toolbar
-// as much narrower and, centred, half that further right. Differences on purpose (阶段 5 决策页): Esc
+// 按标注修改 and 按标注生图 come with the next part of #443: they are taken out, its toolbar as much
+// narrower and, centred, half that further right. Differences on purpose (阶段 5 决策页): Esc
 // shuts the menu and keeps the page chosen (#461), the old one also letting it go; opened, the menu
 // takes the keys, so the arrows go through its rows, where the old one leaves them on the board; in
 // the dark the menu, its rows, the chevron and the box saying why keep to the dark, the old one's
 // staying as in the light.
-const later = id => /^tool\.cowart-html-draft-/.test(id)
+const later = id => /^tool\.cowart-html-draft-(?:edit|image)$/.test(id)
 const dark = { surface: 'rgb(32, 32, 37)', border: 'rgb(51, 51, 61)', ink: 'rgb(217, 217, 217)', hover: 'rgba(255, 255, 255, 0.05)',
   chevron: 'rgb(189, 192, 194)', failure: 'rgb(251, 146, 60)', shadow: 'rgba(0, 0, 0, 0.5) 0px 10px 30px 0px, rgba(0, 0, 0, 0.5) 0px 2px 8px 0px',
   failureShadow: 'rgba(0, 0, 0, 0.5) 0px 3px 12px 0px' }
@@ -177,6 +180,7 @@ export function adjustPageToolbar(reading, old, theme) {
     Object.assign(bar, { items: kept, box: [bar.box[0] + less / 2, bar.box[1], bar.box[2] - less, bar.box[3]] })
   }
   for (const looks of ['looks', 'filmLooks']) if (reading[looks]) reading[looks] = reading[looks].filter(([id]) => !later(id))
+  for (const step of ['done', 'editEscaped']) if (reading[step]?.bar) reading[step].bar = reading[step].bar.filter(id => !later(id))
   if (reading.escaped?.[1] === false) reading.escaped[1] = true
   const menus = [reading.open?.menu, reading.filmMenu].filter(Boolean)
   for (const menu of menus) menu.focused = true

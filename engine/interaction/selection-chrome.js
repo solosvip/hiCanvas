@@ -1,4 +1,5 @@
 import { describeSelection, fitSelection, fittedHandles } from './selection-handles.js'
+import { isGeneratedHtmlEmbed } from '../generated-html.js'
 
 // What is drawn around selected and hovered objects in each state. 2026-11-30,
 // isolated legacy with native input, its overlay canvas read back after every
@@ -10,7 +11,8 @@ import { describeSelection, fitSelection, fittedHandles } from './selection-hand
 // - what is locked, chosen by the right press for the menu (#482): outlines, no box;
 // - typing: the outline of the edited object only. A text object has none, an
 //   arrow only the box of its label; hovering another object still shows that;
-// - playing a video or using an embed: outlines, no box;
+// - playing a video or using an embed: outlines, no box; a page hiCanvas made whose words are edited
+//   in place keeps a box nobody sees (no edges, no handles) for its toolbar to stand on (#443);
 // - one connection: its outline and points, no box. One group: handles, no box,
 //   the dashed frame is its box. Hovered or among others it is dashed too.
 // Cropping draws its own frame and nothing else.
@@ -45,12 +47,14 @@ export function createSelectionChrome({ index, selection }) {
   // A connection is turned and stretched by its points, and is never in a box
   // of its own; a group is boxed by its dashes.
   const boxless = ids => ids.length === 1 && ['arrow', 'line', 'group'].includes(type(ids[0]))
+  const pageEdited = (state, chrome) => chrome === using && Boolean(state.interactingEmbedId) && isGeneratedHtmlEmbed(index.getRecord(state.interactingEmbedId))
   function box(state, chrome, version) {
-    if (!chrome.box) return null
+    const edited = pageEdited(state, chrome)
+    if (!chrome.box && !edited) return null
     const { selectedIds, selectionRotation } = state, only = selectedIds.length === 1 ? type(selectedIds[0]) : null
-    const described = keep('described', [selectedIds, selectionRotation, version, chrome.handles], () => {
+    const described = keep('described', [selectedIds, selectionRotation, version, chrome.handles, edited], () => {
       const overlay = describeSelection(selection, selectedIds, selectionRotation)
-      return overlay && frozen({ ...overlay, ...(!chrome.handles && { handles: [] }), ...(boxless(selectedIds) && { edges: false }) })
+      return overlay && frozen({ ...overlay, ...(!chrome.handles && { handles: [] }), ...((boxless(selectedIds) || edited) && { edges: false }) })
     })
     if (!described) return null
     // A connection is turned by its points, by a finger too.

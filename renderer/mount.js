@@ -39,6 +39,7 @@ export function mountCanvasRenderer(element, { store, camera, pageId, loadGenera
   scene.videoState = atom('renderer video state', null)
   scene.onVideoInput = onVideoInput
   scene.embedInteraction = atom('renderer embed interaction', null)
+  scene.heldEmbeds = atom('renderer held embeds', Object.freeze([]))
   scene.onEmbedInput = onEmbedInput
   scene.eraserPreview = eraserPreview
   const textView = createTextEditingView(element, store, textEditing, theme)
@@ -75,6 +76,12 @@ export function mountCanvasRenderer(element, { store, camera, pageId, loadGenera
     },
     setVideoInteraction(value) { assertActive(); scene.videoState.set(value) },
     setEmbedInteraction(id) { assertActive(); if (id !== null && typeof id !== 'string') throw new Error('嵌入互动需要对象ID或null。'); scene.embedInteraction.set(id) },
+    // Pages that keep what they loaded until their edit in place is saved (#443).
+    setHeldEmbeds(ids) {
+      assertActive()
+      if (!Array.isArray(ids) || ids.some(id => typeof id !== 'string')) throw new Error('保留的网页需要对象ID列表。')
+      scene.heldEmbeds.set(Object.freeze([...ids]))
+    },
     setShapeLinks(value) { assertActive(); links.set(value) },
     setOverlays(value) { assertActive(); const next = checkedOverlays(value); scene.eraserPreview.set(next); setFocusedGroup(next); overlays.set(next) },
     setTheme(value) { assertActive(); const next = checkedTheme(value); if (next === paints.get()) return; element.dataset.canvasTheme = next; textView.setTheme(next); paints.set(next) },

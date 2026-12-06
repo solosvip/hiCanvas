@@ -74,6 +74,10 @@ export function createCanvasChannel({
     // screenshot kept with the board, a request to the Agent.
     submitImageJob: body => request('/api/images/jobs', { method: 'POST', body }),
     saveReference: body => request('/api/canvas/reference', { method: 'POST', body }),
+    // A web page's or film's words edited in place (#443), saved as a new file of it, only on the
+    // version of the board it was based on.
+    savePage: ({ id, html, expectedRevision, actor }) =>
+      request('/api/html-draft', { method: 'PUT', body: { draftShapeId: id, htmlContent: html, expectedRevision }, actor }),
     askAgent: body => request('/api/agent/requests', { method: 'POST', body }),
     // Every change the service saves, from this window or anyone else. The service also
     // says so each time the connection is (re)made: what changed before the editor

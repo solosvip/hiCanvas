@@ -3,6 +3,7 @@ import { useValue } from '@tldraw/state-react'
 import { Check, Download, ImageUp, ScanText } from 'lucide-react'
 import { ContextToolbar } from './context-toolbar.js'
 import { ExportMenu } from './export-menu.js'
+import { PageEditButton } from './page-edit-button.js'
 import { CropParts, ImageParts, toolbarButton as button } from './image-toolbar.js'
 import { press } from './row-button.js'
 import { uiText } from './text.js'
@@ -17,7 +18,8 @@ const words = { image: uiText.imageToolbar, video: uiText.videoToolbar, web: uiT
 // the board keeps it), the same for both. Only over one that
 // may be changed. `media` is the host's: `replace(id)` asks for a file of its kind to put in its place,
 // `download(file)` saves its own, `annotate(kind, id)` sends an image with its annotations,
-// `exportPage(id, format, options)` exports a page or film.
+// `exportPage(id, format, options)` exports a page or film, `editPage(id)` starts editing its words and
+// `finishPageEdit(id)` saves them and ends the editing.
 export function MediaToolbar({ interaction, media, onError }) {
   const shown = useValue('media toolbar', () => JSON.stringify(interaction.getMediaToolbar()), [interaction])
   const chosen = JSON.parse(shown)
@@ -40,12 +42,15 @@ function VideoParts({ interaction, chosen, media, run }) {
 
 // A web page's or film's parts (#443), as the old one's on 2026-12-05: 导出 (export-menu.js), to a
 // picture or, for a film, an MP4, or to HTML; the host's `exportPage(id, format, options)` makes and
-// saves it. Its button named as the old one's, by what it exports.
+// saves it. Its button named as the old one's, by what it exports. Then 编辑文本, and while the
+// page's words are edited, 完成编辑 alone (page-edit-button.js).
 function PageParts({ chosen, media }) {
-  return h(ExportMenu, {
+  const edit = h(PageEditButton, { key: `edit ${chosen.id}`, chosen, media })
+  if (chosen.editing) return edit
+  return h(Fragment, null, h(ExportMenu, {
     key: chosen.id, testId: `tool.cowart-export-html-${chosen.id}`, formats: chosen.kind === 'film' ? ['film', 'html'] : ['image', 'html'],
     run: (format, options) => media.exportPage(chosen.id, format, options),
-  })
+  }), edit)
 }
 
 // The description, written straight into the editing layer's draft; the field takes the focus with

@@ -23,8 +23,9 @@ const imageToolbar = parts => {
   const round = v => Math.round(v * 10000) / 10000
   const ids = ['tool.image-replace', 'tool.image-crop', 'tool.image-download', 'tool.image-alt-text', 'tool.image-aspect-ratio',
     'tool.image-crop-confirm', 'media-toolbar.alt-text-input', 'tool.media-alt-text-confirm',
-    'tool.video-replace', 'tool.video-download', 'tool.video-alt-text']
-  // The painted surface the toolbar's parts lie on (a page's or film's: its 导出, named by the page).
+    'tool.video-replace', 'tool.video-download', 'tool.video-alt-text', 'tool.cowart-html-draft-dom-edit']
+  // The painted surface the toolbar's parts lie on (a page's or film's: its 导出, named by the page, or
+  // while its words are edited 完成编辑).
   const surface = () => {
     const part = ids.map(find).find(Boolean) ?? document.querySelector('[data-testid^="tool.cowart-export-"]')
     let e = part?.parentElement

@@ -20,6 +20,7 @@ import { createCanvasOutputPort } from './output.js'
 import { createFlattenUpload } from './flatten-upload.js'
 import { createAnnotationSend } from './annotation-send.js'
 import { keepPreferences } from './preferences.js'
+import { createPageEditing } from './page-edit.js'
 
 // The page's own storage, or none where it is refused.
 const pageStorage = view => { try { return view.localStorage ?? null } catch { return null } }
@@ -122,6 +123,13 @@ export async function mountNewEditor(host, {
     disposers.push(() => renderer.unmount())
     const input = attachCanvasInput(canvas, interaction, { onError: report, mac })
     disposers.push(() => input.dispose())
+    // A page's words edited in place and saved (#443); how its saves go is the save notice's.
+    let saveGuard = null
+    const pageEdit = createPageEditing({
+      session, interaction, renderer, canvas, channel, actor,
+      onFailed: error => saveGuard?.report('html', error), onSaved: () => saveGuard?.report('html', null), onDropped: report,
+    })
+    disposers.push(() => pageEdit.dispose())
     // The default interface over the board (ADR 0021): its toolbar drags tools on through the input (#438),
     // its navigation moves the view on the input's clock and has the minimap drawn into its place (#442).
     ui = mountCanvasUi(host, {
@@ -129,10 +137,11 @@ export async function mountNewEditor(host, {
       beginToolDrag: (event, options) => input.beginToolDrag(event, options),
       navigate: action => input.navigate(action, null, view.performance.now()),
       attachMinimap: place => attachMinimap(place, interaction, { store: session.store, pageId, host: canvas, dispatch: input.dispatch }),
-      // The media toolbar's 替换, 下载原图, 按标注修改 and 按标注生成网页, and a page's or film's 导出 (#443).
+      // The media toolbar's 替换, 下载原图, 按标注修改 and 按标注生成网页, a page's or film's 导出 and 完成编辑 (#443).
       media: {
         replace: id => media?.chooseReplacement(id), download: file => saveOriginal(document, file),
         annotate: (kind, id) => annotations[kind](id), exportPage: createPageExport({ session, document, host: canvas }),
+        editPage: id => pageEdit.begin(id), finishPageEdit: id => pageEdit.finish(id),
       },
     })
     disposers.push(() => ui.unmount())
@@ -147,7 +156,7 @@ export async function mountNewEditor(host, {
     }))
     // What is not saved yet, its retry and the guards before leaving (#397).
     let sideState = null
-    const saveGuard = guardSaves({ host, notices, session, onRetry: () => sideState?.saveNow() })
+    saveGuard = guardSaves({ host, notices, session, onRetry: () => { sideState?.saveNow(); pageEdit.retry() }, alsoUnsaved: pageEdit.unsaved })
     disposers.push(() => saveGuard.dispose())
     // Work the service will not take: back it up, then load the latest board (#398).
     disposers.push(offerConflictBackup({ notices, session, forgetHistory: () => channel.forgetHistory(actor) }))

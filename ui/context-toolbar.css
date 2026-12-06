@@ -130,3 +130,18 @@
 .ui-annotation-name {
   user-select: none;
 }
+
+/* 编辑文本 and 完成编辑 (ui/page-edit-button.js): an icon and its name as a labelled tool's, at least
+   as wide as the old one's. Saving, it is greyed as a disabled tool is; when it could not save, its
+   colour says so. */
+.ui-page-edit {
+  min-width: var(--spacing-ui-page-edit);
+}
+
+.ui-page-edit[data-status="error"] {
+  color: var(--color-error);
+}
+
+.ui-page-edit-name {
+  user-select: none;
+}
