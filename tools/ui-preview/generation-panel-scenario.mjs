@@ -34,10 +34,12 @@ export async function generationBoard(api, id, at) {
   return answer.revision
 }
 
-// Runs in the page: what the panel shows. Its parts are found by their names, the same in both.
-const panelLook = () => {
+// Runs in the page: what the panel shows. Its parts are found by their names, the same in both (an AI
+// web page frame's panel has its own, draft-panel-scenario.mjs).
+export const imageNames = { form: 'AI 图片生成', prompt: '自定义 prompt', send: '发送生成请求' }
+export const panelLook = (names = { form: 'AI 图片生成', prompt: '自定义 prompt', send: '发送生成请求' }) => {
   const round = v => Math.round(v * 10000) / 10000
-  const form = document.querySelector('form[aria-label="AI 图片生成"]')
+  const form = document.querySelector(`form[aria-label="${names.form}"]`)
   if (!form) return null
   const box = e => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(round) }
   const style = (e, names) => { const s = getComputedStyle(e); return Object.fromEntries(names.map(n => [n, s.getPropertyValue(n)])) }
@@ -49,7 +51,7 @@ const panelLook = () => {
   const icon = e => { const i = e.querySelector('svg, .tlui-icon, .ui-icon'); return i && { at: from(i), color: getComputedStyle(i).color } }
   const part = e => e && { at: from(e), ...style(e, looks), text: e.textContent.trim(), disabled: e.disabled ?? null, icon: icon(e) }
   const named = name => form.querySelector(`[aria-label="${name}"]`)
-  const focused = document.activeElement, prompt = named('自定义 prompt'), menu = document.querySelector('[role="listbox"][aria-label="生图模型"]')
+  const focused = document.activeElement, prompt = named(names.prompt), menu = document.querySelector('[role="listbox"][aria-label="生图模型"]')
   const previews = [...form.querySelectorAll('img')].map(img => {
     const tile = img.parentElement, remove = tile.querySelector('button')
     return { tile: { at: from(tile), ...style(tile, ['border-radius', 'overflow']) },
@@ -63,7 +65,7 @@ const panelLook = () => {
     trigger: part(named('生图模型')), reference: part(named('选择参考图')), strip: strip && { at: from(strip), ...style(strip, ['gap', 'overflow-x', 'padding']) },
     previews, prompt: prompt && { ...part(prompt), value: prompt.value, placeholder: prompt.placeholder,
       placeholderColor: getComputedStyle(prompt, '::placeholder').color },
-    status: part(form.querySelector('[aria-live="polite"]')), send: part(named('发送生成请求')),
+    status: part(form.querySelector('[aria-live="polite"]')), send: part(named(names.send)),
     menu: menu && { box: box(menu), ...style(menu, ['background-color', 'border', 'border-radius', 'box-shadow', 'padding']),
       rows: [...menu.querySelectorAll('[role="option"]')].map(row => ({ ...part(row), selected: row.getAttribute('aria-selected'),
         tick: getComputedStyle(row.querySelector('svg')).visibility })) },
@@ -74,7 +76,7 @@ const panelLook = () => {
 // Runs in the page: requests for a picture caught on their way and answered here (`answer` the next
 // one's: { status, body }), the first held until `window.__release()`; the file chooser caught before
 // it opens; pictures made here to hand to the panel (a PNG drawn on a canvas, the same bytes each time).
-const catchRequests = () => {
+export const catchRequests = (names = { form: 'AI 图片生成', prompt: '自定义 prompt' }) => {
   window.__jobs = []
   window.__answer = { status: 200, body: { jobId: 'probe-job' } }
   window.__hold = new Promise(release => { window.__release = release })
@@ -113,11 +115,12 @@ const catchRequests = () => {
   window.__paste = async count => {
     const data = new DataTransfer()
     for (const file of await window.__pictures(count)) data.items.add(file)
-    document.querySelector('[aria-label="自定义 prompt"]').dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
+    const paste = new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true })
+    document.querySelector(`[aria-label="${names.prompt}"]`).dispatchEvent(paste)
   }
   // Chosen in the file chooser 参考图 opened.
   window.__choose = async (count, kind) => {
-    const data = new DataTransfer(), input = document.querySelector('form[aria-label="AI 图片生成"] input[type="file"]')
+    const data = new DataTransfer(), input = document.querySelector(`form[aria-label="${names.form}"] input[type="file"]`)
     for (const file of await window.__pictures(count, kind)) data.items.add(file)
     input.files = data.files
     input.dispatchEvent(new Event('change', { bubbles: true }))
@@ -126,14 +129,14 @@ const catchRequests = () => {
 
 export async function readGenerationPanel(driver, { theme, out = {} }) {
   const steps = pointerSteps(driver, { letter: 150, key: 150 })
-  const look = () => driver.run(`(${panelLook})()`)
+  const look = () => driver.run(`(${panelLook})(${JSON.stringify(imageNames)})`)
   const settle = async () => { await still(driver); return look() }
   const type = async text => { await driver.cdp('Input.insertText', { text }); return settle() }
   const point = async name => driver.run(`(r => [Math.round(r.x + r.width / 2), Math.round(r.y + r.height / 2)])(
     document.querySelector('[aria-label="${name}"]').getBoundingClientRect())`)
   const hover = async name => { await steps.move(await point(name)); return settle() }
   await steps.start(theme, away)
-  await driver.run(`(${catchRequests})()`)
+  await driver.run(`(${catchRequests})(${JSON.stringify(imageNames)})`)
   out.none = await look()
   // Chosen: where it is and how it looks, its parts under the pointer.
   await steps.choose(frame)

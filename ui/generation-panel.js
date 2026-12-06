@@ -18,7 +18,10 @@ export const sends = event => event.key === 'Enter' && !event.shiftKey && !event
 
 // The panel under a chosen AI image frame (#447), as the old one was read on 2026-12-06: the image
 // model, the reference pictures (reference-images.js) and the prompt, then a line saying how sending
-// went and 生成. Placed by placeGenerationPanel, following the frame wherever it goes (dragged too),
+// went and 生成. Under an AI web page frame (#447 part 2) the same panel, lower, without the model, in
+// its own words (发送), handing the prompt and the pictures to the host's `generation.submitDraft`, which
+// asks the Agent for the page; 等待连接 while the board says the request waits for one. Placed by
+// placeGenerationPanel, following the frame wherever it goes (dragged too),
 // in 专注模式 as well. What was written and chosen stays while other things are chosen, for whichever
 // frame is chosen next; how sending went is forgotten then, unless it is still being sent. 生成 (or
 // Enter in the prompt) hands the prompt and the pictures to the host's `generation.submitImage`, which
@@ -43,11 +46,12 @@ export function GenerationPanel({ interaction, generation, onError }) {
   const inFlight = useRef(false)
   const say = problem => { setStatus(problem ? 'error' : 'idle'); setMessage(problem || '') }
   const references = useReferences(say)
-  const id = panel?.id
-  // A frame chosen: how sending went is forgotten (unless it is still being sent), the models read again.
+  const id = panel?.id, image = panel?.kind === 'image'
+  // A frame chosen: how sending went is forgotten (unless it is still being sent), an image frame's
+  // models read again.
   useEffect(() => {
     if (!inFlight.current) say(null)
-    if (id) generation.models.refresh?.()
+    if (id && image) generation.models.refresh?.()
   }, [id])
   useEffect(() => {
     if (status !== 'sent') return undefined
@@ -63,6 +67,7 @@ export function GenerationPanel({ interaction, generation, onError }) {
     return () => watch.disconnect()
   }, [id])
   if (!panel) return null
+  const words = image ? text : { ...text, ...text.page }
   const sending = status === 'sending' || panel.generating
   const canSend = prompt.trim().length > 0 || references.files.length > 0
   const place = placeGenerationPanel(panel.box, height, panel.view)
@@ -72,12 +77,12 @@ export function GenerationPanel({ interaction, generation, onError }) {
     inFlight.current = true
     setStatus('sending'); setMessage('')
     try {
-      await generation.submitImage({ id: panel.id, prompt, references: references.files })
+      await (image ? generation.submitImage : generation.submitDraft)({ id: panel.id, prompt, references: references.files })
       setPrompt('')
       references.clear()
       setStatus('sent')
     } catch (error) {
-      say(error instanceof Error ? error.message : text.failed)
+      say(error instanceof Error ? error.message : words.failed)
     } finally { inFlight.current = false }
   }
   const keyDown = event => {
@@ -86,21 +91,25 @@ export function GenerationPanel({ interaction, generation, onError }) {
     event.preventDefault()
     send(event)
   }
-  const words = status === 'sending' ? text.sending : status === 'sent' ? text.sent : message
+  const said = status === 'sending' ? words.sending : status === 'sent' ? words.sent : message
+  const label = panel.generation === 'waiting' && !image ? words.waiting : sending ? words.generating : words.generate
+  // How sending went; under a web page frame it is as wide as its words, at the start of the foot.
+  const told = h('div', { className: 'ui-gen-status', 'aria-live': 'polite' }, said)
   return h('form', {
-    ref: form, className: 'ui-gen', 'aria-label': text.name, 'data-status': status, onSubmit: send,
+    ref: form, className: image ? 'ui-gen' : 'ui-gen ui-gen-page', 'aria-label': words.name, 'data-status': status, onSubmit: send,
     style: { '--ui-gen-x': `${place.x}px`, '--ui-gen-y': `${place.y}px`, '--ui-gen-w': `${place.w}px`, '--ui-gen-most': `${place.most}px` },
   },
-  h(ModelPicker, { models: generation.models, disabled: sending }),
+  image && h(ModelPicker, { models: generation.models, disabled: sending }),
   h(ReferenceRow, { references, warning: status === 'error' }),
   h('textarea', {
-    className: 'ui-gen-prompt', 'aria-label': text.prompt, placeholder: text.placeholder, rows: 3, value: prompt, disabled: sending,
+    className: 'ui-gen-prompt', 'aria-label': words.prompt, placeholder: words.placeholder, rows: 3, value: prompt, disabled: sending,
     onChange: event => { setPrompt(event.target.value); if (status === 'error') say(null) },
     onKeyDown: keyDown, onPaste: references.pasted,
   }),
   h('div', { className: 'ui-gen-footer' },
-    h('div', { className: 'ui-gen-status', 'aria-live': 'polite' }, words),
+    image ? told : h('div', { className: 'ui-gen-footer-start' }, told),
     h('button', {
-      type: 'submit', className: 'ui-gen-send', 'aria-label': text.send, disabled: !canSend || sending || known.loading || !known.activeModelId,
-    }, h('span', null, sending ? text.generating : text.generate))))
+      type: 'submit', className: 'ui-gen-send', 'aria-label': words.send,
+      disabled: !canSend || sending || (image && (known.loading || !known.activeModelId)),
+    }, h('span', null, label))))
 }

@@ -532,6 +532,8 @@ spacing:
   ui-gen-edge: 16px
   ui-gen-bottom: 88px
   ui-gen-height: 336px
+  ui-gen-height-page: 226px
+  ui-gen-footer-gap: 12px
   ui-gen-pad: 16px
   ui-gen-gap: 10px
   ui-gen-reference: 56px
@@ -830,6 +832,8 @@ Cowart 与 tldraw 的既有组件是本轮沿用的上游界面。`src/styles/co
 网页的「按标注修改」「按标注生图」（`ui/annotation-buttons.js`，#443 第四部分之三，2026-12-05 对照旧版实测，浅色深色读数相等，读数并在 `tools/ui-preview/page-toolbar-readings.json`；工具条截图和旧版差在 4 个色阶以内，只在悬停底色的圆角上有两三个点）：跟在「编辑文本」后面，和图片的两个按标注按钮同一种按钮、同一套状态，只是至少 ui-page-tool 宽（同网页工具条上别的带字按钮）；按标注修改用荧光笔图标，按标注生图用带加号的图片图标，正在发送时换成工具栏「插入媒体」的图标（同旧版）；影片没有这两个按钮，编辑文字时也不出现。幻灯片的「按标注修改」（#443 第五部分之二，2026-12-06 对照旧版实测，浅色深色读数相等，读数并在 `tools/ui-preview/slides-toolbar-readings.json`；工具条截图在按钮上和旧版差在 3 个色阶以内）：跟在「导出」后面，幻灯片里有页才出现；同一种按钮、同一套状态、荧光笔图标，至少 ui-page-tool 宽，图标和字隔 ui-export-gap（旧版幻灯片工具条上带字的按钮和「导出」同一条规则）；发出后提示说「按标注修改已发送」（网页的说「已完成」）。
 
 AI 图片框下面的生成面板（`ui/generation-panel.js`、`ui/generation-panel.css`，#447 第一部分，2026-12-06 对照旧版实测，浅色深色读数相等，读数在 `tools/ui-preview/generation-panel-readings.json`；浅色截图和旧版逐像素相同，只有下面说的一处故意不同）：一张自己的卡片，不是菜单那一身。ui-gen-surface 底透出画板的 ui-gen-blur 模糊、细边 ui-gen-border、圆角 ui-gen，投影由远到近 ui-gen-shadow-far、ui-gen-shadow-near 两层，再加顶边 ui-gen-highlight 宽的一线 ui-gen-highlight 亮光；字用 ui-gen-panel，按浏览器默认平滑（同旧版，和画板上其他部分不同）。宽是画框宽的 2.6 倍、夹在 ui-gen-min 和 ui-gen-max 之间，高 ui-gen-height，内边距 ui-gen-pad，四行之间隔 ui-gen-gap；摆在画框下 ui-gen-offset、左右居中，出窗口就贴着窗口边 ui-gen-edge，底下给工具条让出 ui-gen-bottom。第一行是模型：整行宽的按钮，字 ui-gen-select、ui-gen-select 底、ui-gen-select-line 边、圆角 md，悬停 ui-gen-option-hover；打开的列表是 ui-gen-menu 底、同样的边、ui-gen-menu-shadow 投影，行同按钮，选中的一行前面一个勾。第二行是参考图：每张 ui-gen-reference 见方、圆角 ui-gen-reference，右上角压一个 ui-gen-remove 大的圆形移除按钮（伸出 ui-gen-remove-out，ui-gen-remove 底、ui-gen-remove-shadow 投影加一圈 ui-gen-remove-ring），最后是「参考图」按钮（ui-gen-reference 底、ui-gen-reference-ink 字，悬停换成 -hover 两色），一行放不下就横着滚、不显示滚动条。第三行是提示词，字 ui-gen-prompt，没有边框，占位字 ui-gen-placeholder。最后一行左边是发送情况（ui-gen-status，出错 ui-gen-status-error、发出去了 ui-gen-status-sent），右边「生成」：高 ui-gen-footer、至少 ui-gen-send 宽、圆角 ui-gen-send，ui-ai-accent 底白字，悬停 ui-gen-send-hover，不能发时 ui-gen-send-off 底、ui-gen-send-off-ink 字。出错时整张卡片的边换成 ui-gen-error，外面一圈 ui-gen-error-halo。深色画板上用各自的 -dark 色（旧版在深色画板上还是浅色的一张，新版跟着画板变，功能清单记为有意不同）。故意不同：打开的模型列表压在下面几行上面（层级令牌 layer 的 ui-gen-menu），旧版「参考图」的图标会透到列表上。
+
+AI 网页框下面的面板（同一个 `ui/generation-panel.js`，#447 第二部分，2026-12-06 对照旧版实测，浅色深色读数相等，读数在 `tools/ui-preview/draft-panel-readings.json`）：同一张卡片、同样的摆法和各部分样子，没有模型那一行，高 ui-gen-height-page，三行；最后一行左边的发送情况包在按字宽排的一段里（和右边的「发送」之间隔 ui-gen-footer-gap，旧版给影片的时长留的位置）。
 
 层级（#447）：官方格式没有「谁压在谁上面」这一组，令牌区另加 `layer:`，每项是不带单位的整数，由 `npm run design:tokens` 写成 `--layer-<名字>`；界面里的 z-index 只能引用它。新界面靠先后次序叠放，只有次序做不到时才加一项。
 

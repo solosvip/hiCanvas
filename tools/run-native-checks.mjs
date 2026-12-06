@@ -39,14 +39,14 @@ const smokeShares = 6
 const smokeIds = Array.from({ length: smokeShares }, (_, i) => `renderer-smoke-${i + 1}`)
 // ui-kit, toolbar, navigation, quick-actions, main-menu, preferences, shortcuts-dialog, context-menu,
 // style-panel, image-toolbar, video-toolbar, page-toolbar, slides-toolbar, link-dialog, film-bar,
-// generation-panel and screen-reader compare the interface with readings of the old one taken on this
-// Mac, text widths included, so they run where its fonts are (#437, #438, #442, #439, #457, #458, #459,
-// #440, #441, #443, #510, #447, #498).
+// generation-panel, screen-reader and draft-panel compare the interface with readings of the old one
+// taken on this Mac, text widths included, so they run where its fonts are (#437, #438, #442, #439, #457,
+// #458, #459, #440, #441, #443, #510, #447, #498).
 const places = {
   mac: ['outlines-1', 'outlines-2', 'outlines-3'],
   local: ['text', 'details', 'ui-kit', 'toolbar', 'navigation', 'quick-actions', 'main-menu', 'preferences', 'shortcuts-dialog', 'context-menu',
     'style-panel', 'image-toolbar', 'video-toolbar', 'page-toolbar', 'slides-toolbar', 'link-dialog', 'film-bar', 'generation-panel',
-    'screen-reader', ...smokeIds],
+    'screen-reader', 'draft-panel', ...smokeIds],
 }
 const placeOf = id => Object.keys(places).find(where => places[where].includes(id)) ?? 'linux'
 export const nativeChecks = [
@@ -69,6 +69,7 @@ export const nativeChecks = [
   ['film-bar', 'readings', ['film-bar']],
   ['generation-panel', 'readings', ['generation-panel']],
   ['screen-reader', 'readings', ['screen-reader']],
+  ['draft-panel', 'readings', ['draft-panel']],
   ...smokeIds.map((id, i) => [id, 'renderer-smoke', [], `${i + 1}/${smokeShares}`]),
 ].map(([id, file = id, args = [], part]) => ({ id, file, args, part, where: placeOf(id) }))
 

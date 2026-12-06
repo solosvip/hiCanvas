@@ -10,6 +10,7 @@ import { readVideoToolbar } from './video-toolbar-scenario.mjs'
 import { adjustPageToolbar, readPageToolbar } from './page-toolbar-scenario.mjs'
 import { adjustSlidesToolbar, readSlidesToolbar, slidesBoard } from './slides-toolbar-scenario.mjs'
 import { generationBoard, readGenerationPanel } from './generation-panel-scenario.mjs'
+import { draftBoard, readDraftPanel } from './draft-panel-scenario.mjs'
 import { adjustLinkDialog, readLinkDialog } from './link-dialog-scenario.mjs'
 import { adjustFilmBar, readFilmBar } from './film-bar-scenario.mjs'
 import { adjustScreenReader, readScreenReader, screenReaderBoard } from './screen-reader-scenario.mjs'
@@ -268,6 +269,12 @@ export const readingParts = Object.freeze({
   'screen-reader': {
     name: '读屏与键盘', read: readScreenReader, readings: 'screen-reader-readings.json', ready: '[data-testid="main-menu.button"]', port: 43420,
     board: screenReaderBoard, adjust: adjustScreenReader,
+  },
+  // The panel under a chosen AI web page frame (#447 part 2), on a board with two AI web page frames.
+  // In the dark theme the old card stays light, this one takes the dark colours (as the image frame's).
+  'draft-panel': {
+    name: 'AI 网页生成面板', read: readDraftPanel, readings: 'draft-panel-readings.json', ready: '[data-testid="main-menu.button"]', port: 43423,
+    board: draftBoard, adjust: adjustGenerationPanel,
   },
 })
 

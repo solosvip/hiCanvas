@@ -227,3 +227,96 @@ export function dataUrlToImageContent(dataUrl, meta = {}) {
     _meta: meta
   }
 }
+
+// The sizes the AI frames come in, by the name of their proportion; a frame of one of these
+// proportions is named by it in the prompt (the old editor's size panel lists them too).
+export const AI_IMAGE_ASPECT_PRESETS = [
+  { id: '1-1', label: '1:1', w: 512, h: 512 },
+  { id: '3-2', label: '3:2', w: 768, h: 512 },
+  { id: '2-3', label: '2:3', w: 512, h: 768 },
+  { id: '4-3', label: '4:3', w: 683, h: 512 },
+  { id: '3-4', label: '3:4', w: 512, h: 683 },
+  { id: '16-9', label: '16:9', w: 1024, h: 576 },
+  { id: '9-16', label: '9:16', w: 512, h: 910 }
+]
+
+// What the AI web page frame's panel asks the Agent for (#447), before the frame and the prompt.
+export const AI_DRAFT_GENERATION_PROMPT_PREFIX = [
+  '[@Cowart](plugin://cowart@cowart-github) 生成 AI HTML',
+  COWART_WIDGET_ALREADY_OPEN_PROMPT_LINE,
+  '',
+  '请根据下面的 prompt 生成一个单文件 HTML 草稿，并把它嵌入当前选中的 Cowart AI HTML 框。',
+  '默认生成一个 HTML；如果用户在 prompt 中明确要求多个 HTML、多个方案或多张页面，则用户要求的数量优先于上面的单数措辞。',
+  '多个 HTML 必须分别生成为对应数量的完整、独立、可运行的单文件 HTML，并作为多个 HTML embed 从左到右平铺在画布上；第一个替换当前 AI HTML 框，后续 HTML 放在上一个 HTML 右侧。',
+  '不要在一个 AI HTML 里制作多页、分页、选项卡、轮播或幻灯片来代替多个独立 HTML；只有用户明确要求 AI Slides 时才使用多页 Slides 语义。',
+  '这不是图片生成任务：不要生成 bitmap，不要调用 insert_cowart_image。',
+  '请生成完整可运行的 HTML 文档，CSS 和 JS 尽量内联，适合直接放进 iframe 预览。',
+  ...AI_HTML_LOCAL_ASSET_PROMPT_LINES,
+  '完成后调用 Cowart MCP 工具 insert_cowart_html_draft，把 htmlContent 写入当前 page 的 canvas/pages/<page-id>/assets/，并替换对应 AI HTML 框为 HTML embed。'
+].join('\n')
+
+// An AI frame's slot as the prompt names it: its size (the old one's for a frame it cannot read) and
+// proportion, by a preset's name when it is one of theirs.
+export function formatAiImageGenerationTarget(shape) {
+  const targetWidth = Math.round(Number(shape?.props?.w) || 512)
+  const targetHeight = Math.round(Number(shape?.props?.h) || 683)
+  const ratio = targetHeight ? targetWidth / targetHeight : 1
+  const w = Number(shape?.props?.w), h = Number(shape?.props?.h)
+  const preset = Number.isFinite(w) && Number.isFinite(h) && h !== 0
+    ? AI_IMAGE_ASPECT_PRESETS.find(item => Math.abs(w / h - item.w / item.h) < 0.01) ?? null
+    : null
+  const ratioLabel = preset?.label ?? `${targetWidth}:${targetHeight}`
+  return { targetWidth, targetHeight, ratio, ratioLabel, label: `${ratioLabel} · ${targetWidth}x${targetHeight}` }
+}
+
+// The reference pictures as the prompt tells of them: `references` are { file, savedReference } (where
+// the local service kept it), `referenceAttached` whether they go with the message too.
+export function aiImageReferenceLines({ references, referenceAttached }) {
+  if (!references.length) return ['Reference images: none']
+  const lines = [`Reference images: ${references.length}`]
+  const localPathLines = []
+  references.forEach((reference, index) => {
+    const savedReference = reference.savedReference
+    const displayName = savedReference?.fileName || reference.file?.name || `selected reference image ${index + 1}`
+    if (savedReference?.assetPath) {
+      localPathLines.push(`${index + 1}. ${savedReference.assetPath}`)
+    } else {
+      localPathLines.push(`${index + 1}. ${displayName} (local path unavailable)`)
+    }
+  })
+  if (localPathLines.some((line) => !line.endsWith('(local path unavailable)'))) {
+    lines.push('Reference image local paths:', ...localPathLines, 'Use these local files as visual references.')
+  } else if (referenceAttached) {
+    lines.push('Reference images are attached as image content blocks; use them as visual references.')
+  } else {
+    lines.push('Reference image local paths were unavailable.')
+  }
+  return lines
+}
+
+// The AI web page frame's request to the Agent (#447): the frame, its slot, the references and the prompt.
+export function buildAiDraftGenerationPrompt({ holderShape, userPrompt, references, referenceAttached }) {
+  const { targetWidth, targetHeight, ratio, ratioLabel } = formatAiImageGenerationTarget(holderShape)
+  const referenceLines = aiImageReferenceLines({ references, referenceAttached })
+  return [
+    AI_DRAFT_GENERATION_PROMPT_PREFIX,
+    '',
+    `Cowart AI draft holder shape: ${holderShape.id}`,
+    `Target canvas draft slot: ${targetWidth} x ${targetHeight} canvas units.`,
+    `Target aspect ratio: ${ratioLabel} (${ratio.toFixed(3)} width/height).`,
+    'Design the HTML so it fills this iframe size without needing external files.',
+    ...referenceLines,
+    '',
+    'Required tool call after generating the HTML:',
+    `- Call insert_cowart_html_draft with draftShapeId: "${holderShape.id}".`,
+    '- Pass the final HTML document as htmlContent.',
+    '- Use a short .html fileName that describes the draft.',
+    '- Leave replaceDraftHolder unset or true so the AI HTML frame becomes the embedded HTML preview.',
+    '- If the prompt requests multiple HTML outputs, call insert_cowart_html_draft once per HTML. Use the holder id above only for the first call.',
+    '- For each additional HTML, use the previous call result shapeId as draftShapeId and set updateExistingDraft: false, ' +
+      'replaceDraftHolder: false, matchAnchor: false, and placement: "right" so the independent HTML embeds are laid out horizontally.',
+    '',
+    'Prompt:',
+    userPrompt.trim()
+  ].join('\n')
+}

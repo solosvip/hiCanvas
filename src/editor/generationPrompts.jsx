@@ -1,23 +1,12 @@
 // 基于 Cowart 38bdafeff47374ddbc11b12bddbc4f1f4cf14587 的 App.jsx 按职责拆分；MIT，© 2026 Twox。
 import { buildFilmGenerationPrompt } from "../filmConfig.js"
-import { AI_IMAGE_HOLDER_DEFAULT_W, AI_IMAGE_HOLDER_DEFAULT_H, AI_IMAGE_GENERATION_PANEL_OFFSET, AI_IMAGE_GENERATION_PANEL_MIN_W, AI_IMAGE_GENERATION_PANEL_MAX_W, AI_IMAGE_GENERATION_PANEL_VIEWPORT_MARGIN, AI_IMAGE_GENERATION_PANEL_ESTIMATED_H, AI_IMAGE_GENERATION_PROMPT_PREFIX, AI_DRAFT_GENERATION_PROMPT_PREFIX, COWART_WIDGET_ALREADY_OPEN_PROMPT_LINE, AI_SLIDES_GENERATION_PROMPT_PREFIX } from './configuration.jsx'
-import { getAiImageAspectPreset } from './holderMeta.jsx'
+import {
+  AI_IMAGE_GENERATION_PANEL_OFFSET, AI_IMAGE_GENERATION_PANEL_MIN_W, AI_IMAGE_GENERATION_PANEL_MAX_W, AI_IMAGE_GENERATION_PANEL_VIEWPORT_MARGIN,
+  AI_IMAGE_GENERATION_PANEL_ESTIMATED_H, AI_IMAGE_GENERATION_PROMPT_PREFIX, COWART_WIDGET_ALREADY_OPEN_PROMPT_LINE, AI_SLIDES_GENERATION_PROMPT_PREFIX,
+} from './configuration.jsx'
+import { aiImageReferenceLines, buildAiDraftGenerationPrompt, formatAiImageGenerationTarget } from '../agent-prompts.js'
 function clampNumber(value, min, max) {
   return Math.min(Math.max(value, min), max)
-}
-function formatAiImageGenerationTarget(shape) {
-  const targetWidth = Math.round(Number(shape?.props?.w) || AI_IMAGE_HOLDER_DEFAULT_W)
-  const targetHeight = Math.round(Number(shape?.props?.h) || AI_IMAGE_HOLDER_DEFAULT_H)
-  const ratio = targetHeight ? targetWidth / targetHeight : 1
-  const preset = getAiImageAspectPreset(shape)
-  const ratioLabel = preset?.label ?? `${targetWidth}:${targetHeight}`
-  return {
-    targetWidth,
-    targetHeight,
-    ratio,
-    ratioLabel,
-    label: `${ratioLabel} · ${targetWidth}x${targetHeight}`
-  }
 }
 function getAiImageGenerationPanelLayout(editor, shapeId, panelHeight = AI_IMAGE_GENERATION_PANEL_ESTIMATED_H) {
   const bounds = editor.getShapePageBounds(shapeId)
@@ -52,28 +41,6 @@ function getAiImageGenerationPanelLayout(editor, shapeId, panelHeight = AI_IMAGE
     width: panelWidth
   }
 }
-function aiImageReferenceLines({ references, referenceAttached }) {
-  if (!references.length) return ['Reference images: none']
-  const lines = [`Reference images: ${references.length}`]
-  const localPathLines = []
-  references.forEach((reference, index) => {
-    const savedReference = reference.savedReference
-    const displayName = savedReference?.fileName || reference.file?.name || `selected reference image ${index + 1}`
-    if (savedReference?.assetPath) {
-      localPathLines.push(`${index + 1}. ${savedReference.assetPath}`)
-    } else {
-      localPathLines.push(`${index + 1}. ${displayName} (local path unavailable)`)
-    }
-  })
-  if (localPathLines.some((line) => !line.endsWith('(local path unavailable)'))) {
-    lines.push('Reference image local paths:', ...localPathLines, 'Use these local files as visual references.')
-  } else if (referenceAttached) {
-    lines.push('Reference images are attached as image content blocks; use them as visual references.')
-  } else {
-    lines.push('Reference image local paths were unavailable.')
-  }
-  return lines
-}
 function buildAiImageGenerationPrompt({ holderShape, userPrompt, references, referenceAttached }) {
   const { targetWidth, targetHeight, ratio, ratioLabel } = formatAiImageGenerationTarget(holderShape)
   const referenceLines = aiImageReferenceLines({ references, referenceAttached })
@@ -85,30 +52,6 @@ function buildAiImageGenerationPrompt({ holderShape, userPrompt, references, ref
     `Target aspect ratio: ${ratioLabel} (${ratio.toFixed(3)} width/height).`,
     'Compose the final bitmap for this slot without cropping or stretching.',
     ...referenceLines,
-    '',
-    'Prompt:',
-    userPrompt.trim()
-  ].join('\n')
-}
-function buildAiDraftGenerationPrompt({ holderShape, userPrompt, references, referenceAttached }) {
-  const { targetWidth, targetHeight, ratio, ratioLabel } = formatAiImageGenerationTarget(holderShape)
-  const referenceLines = aiImageReferenceLines({ references, referenceAttached })
-  return [
-    AI_DRAFT_GENERATION_PROMPT_PREFIX,
-    '',
-    `Cowart AI draft holder shape: ${holderShape.id}`,
-    `Target canvas draft slot: ${targetWidth} x ${targetHeight} canvas units.`,
-    `Target aspect ratio: ${ratioLabel} (${ratio.toFixed(3)} width/height).`,
-    'Design the HTML so it fills this iframe size without needing external files.',
-    ...referenceLines,
-    '',
-    'Required tool call after generating the HTML:',
-    `- Call insert_cowart_html_draft with draftShapeId: "${holderShape.id}".`,
-    '- Pass the final HTML document as htmlContent.',
-    '- Use a short .html fileName that describes the draft.',
-    '- Leave replaceDraftHolder unset or true so the AI HTML frame becomes the embedded HTML preview.',
-    '- If the prompt requests multiple HTML outputs, call insert_cowart_html_draft once per HTML. Use the holder id above only for the first call.',
-    '- For each additional HTML, use the previous call result shapeId as draftShapeId and set updateExistingDraft: false, replaceDraftHolder: false, matchAnchor: false, and placement: "right" so the independent HTML embeds are laid out horizontally.',
     '',
     'Prompt:',
     userPrompt.trim()
