@@ -303,15 +303,17 @@ test('#206 第二击只在松手带来新位置时仍按拖动处理，不误入
   assert.equal(f.host.commits.length, 1)
 })
 
-test('#206 生成内容、未知服务和组内未聚焦对象不能互动', async t => {
+// A page hiCanvas made is taken into use as well since #443 (its 编辑文本, as the old app's).
+test('#206 未知服务和组内未聚焦对象不能互动；生成的网页可以（#443）', async t => {
   const f = await interactionFixture(t, [
     { type: 'create_shape', id: 'shape:generated', shapeType: 'embed', props: { url: 'https://youtu.be/demo' }, meta: { cowartHtmlDraft: true } },
     { type: 'group_shapes', ids: ['shape:embed-b', 'shape:unknown'], groupId: 'shape:closed-group' },
   ])
   f.begin()
-  for (const id of ['shape:generated', 'shape:unknown', 'shape:embed-b']) {
+  for (const id of ['shape:unknown', 'shape:embed-b']) {
     assert.equal(f.begin(id), false, id); assert.equal(f.active(), 'shape:embed-a')
   }
+  assert.equal(f.begin('shape:generated'), true); assert.equal(f.active(), 'shape:generated')
   assert.equal(f.host.commits.length, 0)
 })
 
