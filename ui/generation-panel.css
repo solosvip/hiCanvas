@@ -36,6 +36,12 @@
   text-rendering: auto;
 }
 
+/* Under an AI web page frame (#447 part 2): no model row, so three rows, ui-gen-height-page high. */
+.ui-gen-page {
+  grid-template-rows: auto minmax(var(--spacing-none), 1fr) auto;
+  height: var(--spacing-ui-gen-height-page);
+}
+
 /* Something went wrong: the edge in ui-gen-error with a faint halo, its foot's words too. */
 .ui-gen[data-status="error"] {
   border-color: var(--color-ui-gen-error);
@@ -264,6 +270,14 @@
   min-height: var(--spacing-ui-gen-footer);
   gap: var(--spacing-ui-gen-gap);
   align-items: center;
+}
+
+/* Under a web page frame, how sending went is as wide as its words, at the start of the foot. */
+.ui-gen-footer-start {
+  display: flex;
+  min-width: var(--spacing-none);
+  align-items: center;
+  gap: var(--spacing-ui-gen-footer-gap);
 }
 
 .ui-gen-status {

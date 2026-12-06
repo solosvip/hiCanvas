@@ -154,6 +154,11 @@ export const uiText = Object.freeze({
     preview: n => `参考图 ${n}`, remove: n => `移除参考图 ${n}`, prompt: '自定义 prompt', placeholder: '描述你想生成的图片',
     send: '发送生成请求', generate: '生成', generating: '生成中', sending: '正在生成，请稍候…', sent: '已提交生成任务', failed: '发送失败，请重试。',
     notPicture: '请选择图片文件。', tooMany: n => `最多支持 ${n} 张参考图。`,
+    // The AI web page frame's own words (#447 part 2), where they differ.
+    page: Object.freeze({
+      name: 'AI 网页生成', prompt: '自定义提示词', placeholder: '描述你想生成的网页', send: '发送草稿请求', generate: '发送', generating: '处理中',
+      waiting: '等待连接', sending: '正在发送', sent: '请求已保存',
+    }),
   }),
   pageEdit: Object.freeze({ start: '编辑文本', done: '完成编辑', saving: '正在保存网页内容', failed: '网页内容保存失败，请重试' }),
   exportMenu: Object.freeze({

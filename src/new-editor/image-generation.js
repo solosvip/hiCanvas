@@ -1,8 +1,9 @@
 import { getShapePageBounds } from '../../renderer/geometry.js'
+import { buildAiDraftGenerationPrompt, dataUrlToImageContent } from '../agent-prompts.js'
 import { bytesDataUrl } from './data-url.js'
 import { boardSaved } from './board-saved.js'
 
-// What the panel under an AI image frame sends with (#447), as the old app sends it without an Agent's
+// What the panel under an AI frame sends with (#447), as the old app sends it without an Agent's
 // window bridge (src/editor/generationRequests.jsx and src/image-models/canvasImages.js; seen on a
 // synthetic board, 2026-12-06).
 // - `models`: the image models the local service keeps, which the panel's picker shows: `get()` what is
@@ -13,10 +14,15 @@ import { boardSaved } from './board-saved.js'
 //   picture in the frame, the prompt with the frame's proportion written after it (or, with nothing
 //   written, a request to work from the pictures), the reference pictures (files) as data addresses,
 //   the frame's size on the board as the picture's. Refused or failed, it rejects with the reason.
+// - `submitDraft({ id, prompt, references })`: once the board is saved, keeps each reference picture with
+//   the board (where it is kept goes in the prompt; one the local service cannot keep goes only with the
+//   message) and asks the Agent for a web page in the AI web page frame, with the old one's prompt and
+//   the pictures (#447 part 2; src/editor/generationRequests.jsx, as the old app sends it without an
+//   Agent's window bridge).
 // The old one's size for a frame it cannot measure.
 const sizeless = 512
 
-export function createImageGeneration({ session, channel, pageId }) {
+export function createImageGeneration({ session, channel, pageId, requestId = () => crypto.randomUUID() }) {
   let known = Object.freeze({ models: [], activeModelId: null, loading: true, error: '' })
   const listeners = new Set()
   const tell = next => {
@@ -50,7 +56,27 @@ export function createImageGeneration({ session, channel, pageId }) {
       requests: [{ prompt: words, references: pictures, aspectRatio: `${w}:${h}` }],
     })
   }
-  return { models, submitImage }
+  async function submitDraft({ id, prompt, references = [] }) {
+    await boardSaved(session, '画板尚未保存，未发送请求。')
+    const holderShape = session.store.get(id)
+    if (!holderShape) throw new Error('原目标已删除，未发送请求。')
+    const kept = []
+    for (const [index, file] of references.entries()) {
+      const dataUrl = bytesDataUrl(file.type, new Uint8Array(await file.arrayBuffer()))
+      const body = { holderShapeId: id, fileName: file.name || `draft-reference-${index + 1}.png`, dataUrl, mimeType: file.type || undefined }
+      kept.push({ file, dataUrl, savedReference: await channel.saveReference(body).catch(() => null) })
+    }
+    const text = buildAiDraftGenerationPrompt({ holderShape, userPrompt: prompt, references: kept, referenceAttached: kept.length > 0 })
+    const pictures = kept.map(({ file, dataUrl, savedReference }, index) => dataUrlToImageContent(dataUrl, {
+      cowartAiDraftReference: true, cowartAiDraftReferenceIndex: index + 1, cowartAiDraftHolderShapeId: id,
+      cowartReferenceFileName: file.name || null, cowartReferenceAssetPath: savedReference?.assetPath || null,
+    }))
+    return channel.askAgent({
+      prompt: text, content: [{ type: 'text', text }, ...pictures], clientRequestId: requestId(),
+      context: { targetShapeId: id, promptType: 'ai_html', aiType: 'html', hasReference: kept.length > 0 },
+    })
+  }
+  return { models, submitImage, submitDraft }
 }
 
 // The settings (src/image-models/ModelContext.jsx) read the same models their own way. When what they

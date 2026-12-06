@@ -2,7 +2,7 @@
 import { AppWindow, Clapperboard, ImagePlus, MessageSquareText, Presentation } from 'lucide-react'
 import {
   COWART_WIDGET_ALREADY_OPEN_PROMPT_LINE, AI_HTML_LOCAL_ASSET_PROMPT_LINES, ANNOTATION_HTML_PROMPT,
-  HTML_DRAFT_ANNOTATION_EDIT_PROMPT, HTML_DRAFT_ANNOTATION_IMAGE_PROMPT,
+  HTML_DRAFT_ANNOTATION_EDIT_PROMPT, HTML_DRAFT_ANNOTATION_IMAGE_PROMPT, AI_IMAGE_ASPECT_PRESETS, AI_DRAFT_GENERATION_PROMPT_PREFIX,
 } from '../agent-prompts.js'
 const SELECTION_STATE_ELEMENT_ID = 'cowart-selection-state'
 const PAGE_ASSETS_ROUTE = '/page-assets/'
@@ -40,15 +40,6 @@ const AI_IMAGE_GENERATION_STATUS_RESET_MS = 2200
 const AI_IMAGE_REFERENCE_MAX_FILES = 10
 const COWART_HTML_DRAFT_URL_ORIGIN = 'http://cowart.local'
 const COWART_HTML_DRAFT_EMBED_TYPE = 'cowart_html_draft'
-const AI_IMAGE_ASPECT_PRESETS = [
-  { id: '1-1', label: '1:1', w: 512, h: 512 },
-  { id: '3-2', label: '3:2', w: 768, h: 512 },
-  { id: '2-3', label: '2:3', w: 512, h: 768 },
-  { id: '4-3', label: '4:3', w: 683, h: 512 },
-  { id: '3-4', label: '3:4', w: 512, h: 683 },
-  { id: '16-9', label: '16:9', w: 1024, h: 576 },
-  { id: '9-16', label: '9:16', w: 512, h: 910 }
-]
 const ANNOTATION_TOOL_ID = 'cowart-annotation'
 const ANNOTATION_TOOL_LABEL = '标注'
 const ANNOTATION_DEFAULT_COLOR = 'red'
@@ -96,19 +87,6 @@ const AI_IMAGE_GENERATION_PROMPT_PREFIX = [
   '不要把多张图片合成一张拼图、画册或带分页的单一产物。',
   '如果附带一张或多张参考图，请把参考图作为视觉参考；不要把参考图文件名或任何界面元素画进最终图片。',
   '不需要选择生图模型，使用 Codex 当前可用的图片生成能力。'
-].join('\n')
-const AI_DRAFT_GENERATION_PROMPT_PREFIX = [
-  '[@Cowart](plugin://cowart@cowart-github) 生成 AI HTML',
-  COWART_WIDGET_ALREADY_OPEN_PROMPT_LINE,
-  '',
-  '请根据下面的 prompt 生成一个单文件 HTML 草稿，并把它嵌入当前选中的 Cowart AI HTML 框。',
-  '默认生成一个 HTML；如果用户在 prompt 中明确要求多个 HTML、多个方案或多张页面，则用户要求的数量优先于上面的单数措辞。',
-  '多个 HTML 必须分别生成为对应数量的完整、独立、可运行的单文件 HTML，并作为多个 HTML embed 从左到右平铺在画布上；第一个替换当前 AI HTML 框，后续 HTML 放在上一个 HTML 右侧。',
-  '不要在一个 AI HTML 里制作多页、分页、选项卡、轮播或幻灯片来代替多个独立 HTML；只有用户明确要求 AI Slides 时才使用多页 Slides 语义。',
-  '这不是图片生成任务：不要生成 bitmap，不要调用 insert_cowart_image。',
-  '请生成完整可运行的 HTML 文档，CSS 和 JS 尽量内联，适合直接放进 iframe 预览。',
-  ...AI_HTML_LOCAL_ASSET_PROMPT_LINES,
-  '完成后调用 Cowart MCP 工具 insert_cowart_html_draft，把 htmlContent 写入当前 page 的 canvas/pages/<page-id>/assets/，并替换对应 AI HTML 框为 HTML embed。'
 ].join('\n')
 const AI_SLIDES_GENERATION_PROMPT_PREFIX = [
   '[@Cowart](plugin://cowart@cowart-github) 生成 AI Slides',
