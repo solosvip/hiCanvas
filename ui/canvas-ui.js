@@ -48,8 +48,9 @@ export function CanvasUi({ interaction, beginToolDrag, navigate, attachMinimap, 
         h('div', { className: 'ui-helpers' }, h(BackToContent, { interaction, navigate, onError }))),
       // The style panel at the top right, next for the Tab key, as the old one is.
       !focus && h(StylePanel, { interaction, theme, onError }),
-      !focus && width > 0 && h(Toolbar, { interaction, beginToolDrag, width, onError }),
+      // Then the navigation at the bottom left and the toolbar, in the old one's Tab order (#490).
       !focus && width > 0 && h(Navigation, { interaction, navigate, attachMinimap, width, onError }),
+      !focus && width > 0 && h(Toolbar, { interaction, beginToolDrag, width, onError }),
       h(CanvasContextMenu, { interaction, onError })),
     h(ShortcutsDialog, { interaction, width }))
 }

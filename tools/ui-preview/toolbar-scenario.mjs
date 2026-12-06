@@ -56,7 +56,11 @@ const toolbar = parts => {
   // The key each button shown names after its name (the names are each app's own words, #434).
   const keysNamed = () => shown(document.querySelectorAll('[data-testid^="tools."]'))
     .map(e => [idOf(e), e.getAttribute('aria-label')?.split(' — ')[1] ?? null])
-  return { find, items, look, words, looks, panel, active, current, hint, lock, shape, box, keysNamed }
+  // Where Tab has put the focus, by test id, else its role or tag (not its words, which differ, #434); and
+  // whether a hint shows (#490).
+  const stop = () => (e => e.dataset?.testid || e.getAttribute('role') || e.tagName.toLowerCase())(document.activeElement)
+  const hinting = () => Boolean(document.querySelector('[role="tooltip"]'))
+  return { find, items, look, words, looks, panel, active, current, hint, lock, shape, box, keysNamed, stop, hinting }
 }
 
 async function read(driver, expression) {
@@ -167,5 +171,23 @@ export async function readToolbar(driver, { theme = 'light' } = {}) {
     await letter(k); await driver.wait(150)
     r.lockFor.push([k, await read(driver, 't => [t.current(), Boolean(t.lock())]')])
   }
+  // From the board with the pen in hand, Tab by Tab to the toolbar (#490): where each puts the focus,
+  // and whether its hint shows at once and after the wait (ui-tooltip-delay); then an arrow along the
+  // tools, its hint at once.
+  // 选择 is clicked first: Tab enters the bar at the button last clicked in it, in both, and the
+  // old bar forgets it when the window's width rebuilds it. The press is on bare board below the
+  // new style panel, which shows under the select tool with nothing chosen (#435) and would take the
+  // focus off the board.
+  const board = [1300, 650]
+  await driver.click(...await at('select')); await driver.click(...board); await letter('d'); await move(board)
+  r.keyWalk = []
+  for (let i = 0; i < 20 && !String(r.keyWalk.at(-1)?.[0]).startsWith('tools.'); i++) {
+    await key('Tab'); await driver.wait(80)
+    const [stop, soon] = await read(driver, 't => [t.stop(), t.hinting()]')
+    await driver.wait(1000)
+    r.keyWalk.push([stop, soon, await read(driver, 't => t.hinting()')])
+  }
+  await key('ArrowRight'); await driver.wait(80)
+  r.keyWalk.push(['→', ...await read(driver, 't => [t.stop(), t.hinting()]')])
   return r
 }

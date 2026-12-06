@@ -7,6 +7,7 @@ import { EllipsisVertical, Hand } from 'lucide-react'
 import { EllipsisVertical as lucideEllipsisVertical, Hand as lucideHand } from 'lucide'
 import { iconMarkup } from '../renderer/icons.js'
 import { formatShortcut, Icon, IconButton, Kbd, shortcutKeys, showsFocusRings, unmasked, ToolButton, UiRoot } from '../ui/kit/index.js'
+import { hintWaits } from '../ui/kit/tooltip.js'
 
 test('快捷键照旧版的写法：修饰键在前，一键一格，方向键连成一格（#459）', () => {
   assert.equal(formatShortcut({ keys: ['h'], mod: true, shift: true }), '⌘\u2009⇧\u2009H')
@@ -76,4 +77,12 @@ test('焦点框只在用键挪焦点时出现：Tab 处处算，↑ ↓ 只在�
   assert.equal(enter({ metaKey: true }), true, 'I05'); assert.equal(enter({ ctrlKey: true }), true)
   assert.equal(enter({ metaKey: true, shiftKey: true }), false, '⌘⇧Enter 开右键菜单'); assert.equal(enter({ metaKey: true, altKey: true }), false)
   assert.match(renderToStaticMarkup(h(UiRoot, null, 'x')), /class="ui-root"/, '一开始没有焦点框')
+})
+
+// #490: the native toolbar check holds when hints show to the old one's readings; here the rule.
+test('键盘带来的提示照指针的规矩：别的提示开着或刚关不到 300 毫秒时立刻出现，不然等一会儿', () => {
+  assert.equal(hintWaits({ open: false, at: -Infinity }, 1000), true, 'Tab 到第一个按钮：等')
+  assert.equal(hintWaits({ open: true, at: -Infinity }, 1000), false, '别的提示开着：立刻')
+  assert.equal(hintWaits({ open: false, at: 900 }, 1000), false, '方向键挪到旁边：前一个刚关，立刻')
+  assert.equal(hintWaits({ open: false, at: 700 }, 1000), true, '关了 300 毫秒以上：又要等')
 })
