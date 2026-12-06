@@ -2,7 +2,7 @@ import './test-sandbox.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdtemp, mkdir, readFile, writeFile, copyFile, symlink, rm } from 'node:fs/promises'
+import { mkdtemp, mkdir, readFile, readdir, writeFile, copyFile, symlink, rm } from 'node:fs/promises'
 import { resolve, join } from 'node:path'
 
 test('官方同次导出生成CSS与宿主数值令牌；任一产物漂移都会被check拒绝', async () => {
@@ -28,6 +28,15 @@ test('官方同次导出生成CSS与宿主数值令牌；任一产物漂移都�
     const uiPath = join(root, 'src/styles/ui-tokens.css'), uiCss = await readFile(uiPath, 'utf8')
     assert.doesNotMatch(css, /--[a-z]+(?:-weight)?-ui-/); assert.match(uiCss, /--color-ui-surface: #fcfcfc;/); assert.doesNotMatch(uiCss, /--spacing-overlay-/)
     await writeFile(uiPath, uiCss + '/* drift */\n'); assert.throws(() => run('--check'), /ui-tokens.css/); await writeFile(uiPath, uiCss)
+    // A part with many of them has its own sheet, which ui-tokens.css takes in (#447); a stale one is refused, then taken away.
+    const genPath = join(root, 'src/styles/ui-tokens-gen.css'), genCss = await readFile(genPath, 'utf8')
+    assert.match(uiCss, /^\/\*.*\*\/\n(?:@import '\.\/ui-tokens-[a-z0-9]+\.css';\n)*@import '\.\/ui-tokens-gen\.css';\n/)
+    assert.match(genCss, /--color-ui-gen-surface: #fffffff5;/)
+    assert.doesNotMatch(uiCss, /--[a-z]+-ui-gen-/); assert.doesNotMatch(genCss, /--color-ui-surface:/)
+    await writeFile(genPath, genCss + '/* drift */\n'); assert.throws(() => run('--check'), /ui-tokens-gen.css/); await writeFile(genPath, genCss)
+    const stale = join(root, 'src/styles/ui-tokens-gone.css')
+    await writeFile(stale, ':root {}\n'); assert.throws(() => run('--check'), /ui-tokens-gone\.css 已不由 DESIGN\.md 生成/)
+    run(); await assert.rejects(readFile(stale, 'utf8'), /ENOENT/)
     await writeFile(jsPath, js + '// drift\n'); assert.throws(() => run('--check'), /tokens.js/)
     await writeFile(jsPath, js); await writeFile(cssPath, css + '/* drift */\n'); assert.throws(() => run('--check'), /tokens.css/)
   } finally { await rm(root, { recursive: true, force: true }) }
@@ -44,8 +53,10 @@ test('名为 X-dark 的令牌在深色画板上换掉 X；没有浅色对应的�
     const declared = design.match(/^---\n([\s\S]*?)\n---/)[1].match(/^\s+[\w-]+-dark:/gm).map(line => line.trim().slice(0, -1))
     assert.ok(declared.length > 20)
     await writeFile(join(root, 'DESIGN.md'), design.replace('canvas-background-dark: "#101011"', 'canvas-background-dark: "#101012"')); run()
-    // Both sheets: the interface's own in ui-tokens.css, the rest in tokens.css (#441).
-    const sheets = await Promise.all(['tokens.css', 'ui-tokens.css'].map(async name => (await readFile(join(root, 'src/styles', name), 'utf8'))
+    // Every sheet: the interface's own in ui-tokens.css and its parts' sheets, the rest in tokens.css (#441, #447).
+    const names = (await readdir(join(root, 'src/styles'))).filter(name => /^(?:ui-)?tokens(?:-[a-z0-9]+)?\.css$/.test(name)).sort()
+    assert.equal(names[0], 'tokens.css')
+    const sheets = await Promise.all(names.map(async name => (await readFile(join(root, 'src/styles', name), 'utf8'))
       .split('[data-canvas-theme="dark"] {')))
     const [light] = sheets[0], dark = sheets.map(([, part]) => part).join('')
     assert.match(light, /--color-canvas-background: #f9fafb;/); assert.match(light, /--color-canvas-background-dark: #101012;/)
