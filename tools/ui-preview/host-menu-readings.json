@@ -1,0 +1,1322 @@
+{
+  "taken": "2026-12-06",
+  "from": "旧版界面的发布构建（vite build 后由本机预览服务打开），离屏 Electron 1440×900，系统浅色、深色由 ⌘/ 切换，合成画板上三个形状（两个矩形一个椭圆），画板名同检查，画板文件夹里一张生成的图片、设置里一个假模型；步骤与读法都在 host-menu-scenario.mjs，两边同一套（#446）",
+  "readings": {
+    "light": {
+      "row": {
+        "menu": [
+          0,
+          0,
+          40,
+          40
+        ],
+        "undo": [
+          320,
+          0,
+          40,
+          40
+        ],
+        "settings": {
+          "rest": {
+            "box": [
+              36,
+              0,
+              40,
+              40
+            ],
+            "tile": null,
+            "ring": null,
+            "label": "设置",
+            "title": "设置",
+            "expanded": null,
+            "popup": null,
+            "placed": [
+              [
+                "svg",
+                "",
+                12,
+                12,
+                16,
+                16
+              ]
+            ],
+            "color": "rgb(46, 46, 46)",
+            "cursor": "pointer",
+            "words": null
+          },
+          "hovered": {
+            "box": [
+              36,
+              0,
+              40,
+              40
+            ],
+            "tile": {
+              "color": "rgba(0, 0, 0, 0.043)",
+              "image": "none",
+              "inset": "4px",
+              "radius": "6px"
+            },
+            "ring": null,
+            "label": "设置",
+            "title": "设置",
+            "expanded": null,
+            "popup": null,
+            "placed": [
+              [
+                "svg",
+                "",
+                12,
+                12,
+                16,
+                16
+              ]
+            ],
+            "color": "rgb(46, 46, 46)",
+            "cursor": "pointer",
+            "words": null
+          }
+        },
+        "board": {
+          "rest": {
+            "box": [
+              72,
+              0,
+              216,
+              40
+            ],
+            "tile": null,
+            "ring": null,
+            "label": "画板：设置画板和图片结果检查（浅色）",
+            "title": "切换画板",
+            "expanded": "false",
+            "popup": "dialog",
+            "placed": [
+              [
+                "svg",
+                "",
+                12,
+                12,
+                16,
+                16
+              ],
+              [
+                "span",
+                "设置画板和图片结果检查（浅色）",
+                36,
+                10.41,
+                144,
+                19.19
+              ],
+              [
+                "svg",
+                "",
+                188,
+                12,
+                16,
+                16
+              ]
+            ],
+            "color": "rgb(46, 46, 46)",
+            "cursor": "pointer",
+            "words": {
+              "font-family": "Inter, ui-sans-serif, system-ui, -apple-system, \"system-ui\", \"Segoe UI\", sans-serif",
+              "font-size": "12px",
+              "font-weight": "500",
+              "line-height": "19.2px",
+              "color": "rgb(46, 46, 46)"
+            }
+          },
+          "hovered": {
+            "box": [
+              72,
+              0,
+              216,
+              40
+            ],
+            "tile": {
+              "color": "rgba(0, 0, 0, 0.043)",
+              "image": "none",
+              "inset": "4px",
+              "radius": "6px"
+            },
+            "ring": null,
+            "label": "画板：设置画板和图片结果检查（浅色）",
+            "title": "切换画板",
+            "expanded": "false",
+            "popup": "dialog",
+            "placed": [
+              [
+                "svg",
+                "",
+                12,
+                12,
+                16,
+                16
+              ],
+              [
+                "span",
+                "设置画板和图片结果检查（浅色）",
+                36,
+                10.41,
+                144,
+                19.19
+              ],
+              [
+                "svg",
+                "",
+                188,
+                12,
+                16,
+                16
+              ]
+            ],
+            "color": "rgb(46, 46, 46)",
+            "cursor": "pointer",
+            "words": {
+              "font-family": "Inter, ui-sans-serif, system-ui, -apple-system, \"system-ui\", \"Segoe UI\", sans-serif",
+              "font-size": "12px",
+              "font-weight": "500",
+              "line-height": "19.2px",
+              "color": "rgb(46, 46, 46)"
+            }
+          }
+        },
+        "results": {
+          "rest": {
+            "box": [
+              284,
+              0,
+              40,
+              40
+            ],
+            "tile": null,
+            "ring": null,
+            "label": "本画板的图片结果",
+            "title": "图片结果",
+            "expanded": null,
+            "popup": null,
+            "placed": [
+              [
+                "svg",
+                "",
+                12,
+                12,
+                16,
+                16
+              ]
+            ],
+            "color": "rgb(46, 46, 46)",
+            "cursor": "pointer",
+            "words": null
+          },
+          "hovered": {
+            "box": [
+              284,
+              0,
+              40,
+              40
+            ],
+            "tile": {
+              "color": "rgba(0, 0, 0, 0.043)",
+              "image": "none",
+              "inset": "4px",
+              "radius": "6px"
+            },
+            "ring": null,
+            "label": "本画板的图片结果",
+            "title": "图片结果",
+            "expanded": null,
+            "popup": null,
+            "placed": [
+              [
+                "svg",
+                "",
+                12,
+                12,
+                16,
+                16
+              ]
+            ],
+            "color": "rgb(46, 46, 46)",
+            "cursor": "pointer",
+            "words": null
+          }
+        }
+      },
+      "tab": [
+        "菜单",
+        "设置",
+        "画板：设置画板和图片结果检查（浅色）",
+        "本画板的图片结果",
+        "操作"
+      ],
+      "boardRing": {
+        "outline": "rgb(45, 103, 210) solid 2px",
+        "offset": "-5px",
+        "radius": "10px"
+      },
+      "settings": {
+        "panel": {
+          "box": [
+            408,
+            170,
+            624,
+            458
+          ],
+          "layer": {
+            "background-color": "rgba(37, 40, 45, 0.5)"
+          },
+          "inside": [
+            [
+              "h2",
+              "设置",
+              25,
+              49,
+              52,
+              30
+            ],
+            [
+              "button",
+              "",
+              579,
+              25,
+              20,
+              20
+            ],
+            [
+              "button",
+              "生图模型",
+              25,
+              99,
+              64,
+              37
+            ],
+            [
+              "button",
+              "AI 接入",
+              101,
+              99,
+              52.67,
+              37
+            ],
+            [
+              "p",
+              "自行添加服务和模型。密钥只保存在本机；保存设置不会调用生图接",
+              25,
+              153,
+              574,
+              20
+            ],
+            [
+              "h3",
+              "生图模型",
+              25,
+              221,
+              56,
+              20
+            ],
+            [
+              "button",
+              "Probe model",
+              25,
+              253,
+              574,
+              27
+            ],
+            [
+              "li",
+              "Probe modelprobehttp://127.0.0",
+              25,
+              296,
+              574,
+              81
+            ],
+            [
+              "button",
+              "编辑",
+              486,
+              321.5,
+              46,
+              30
+            ],
+            [
+              "button",
+              "删除",
+              540,
+              321.5,
+              46,
+              30
+            ],
+            [
+              "button",
+              "＋添加模型",
+              25,
+              393,
+              108,
+              40
+            ]
+          ],
+          "background-color": "rgb(255, 255, 255)",
+          "color": "rgb(37, 40, 45)",
+          "border-top-color": "rgb(209, 213, 219)",
+          "border-radius": "16px",
+          "box-shadow": "rgba(37, 40, 45, 0.5) 0px 12px 24px 0px",
+          "padding": "24px",
+          "font-family": "Inter, ui-sans-serif, system-ui, -apple-system, \"system-ui\", \"Segoe UI\", sans-serif",
+          "font-size": "14px"
+        },
+        "active": "设置",
+        "afterEsc": true,
+        "closed": {
+          "open": false,
+          "active": "board"
+        }
+      },
+      "board": {
+        "menu": {
+          "box": [
+            72,
+            48,
+            336,
+            190
+          ],
+          "rows": [
+            [
+              [
+                9,
+                9,
+                318,
+                38
+              ],
+              [
+                9,
+                9,
+                278,
+                38
+              ],
+              [
+                287,
+                12,
+                32,
+                32
+              ]
+            ],
+            [
+              [
+                9,
+                51,
+                318,
+                38
+              ],
+              [
+                9,
+                51,
+                278,
+                38
+              ],
+              [
+                287,
+                54,
+                32,
+                32
+              ]
+            ],
+            [
+              [
+                9,
+                93,
+                318,
+                38
+              ],
+              [
+                9,
+                93,
+                278,
+                38
+              ],
+              [
+                287,
+                96,
+                32,
+                32
+              ]
+            ]
+          ],
+          "names": [
+            "我的画板",
+            "设置画板和图片结果检查（浅色）",
+            "设置画板和图片结果检查（深色）"
+          ],
+          "add": [
+            17,
+            143,
+            302,
+            30
+          ],
+          "current": "设置画板和图片结果检查（浅色）",
+          "firstHasKeys": true,
+          "background-color": "rgb(255, 255, 255)",
+          "color": "rgb(37, 40, 45)",
+          "border-top-color": "rgb(209, 213, 219)",
+          "border-radius": "12px",
+          "box-shadow": "rgba(37, 40, 45, 0.5) 0px 12px 24px 0px",
+          "padding": "8px",
+          "font-family": "Inter, ui-sans-serif, system-ui, -apple-system, \"system-ui\", \"Segoe UI\", sans-serif",
+          "font-size": "14px"
+        },
+        "trigger": {
+          "box": [
+            72,
+            0,
+            216,
+            40
+          ],
+          "tile": null,
+          "ring": null,
+          "label": "画板：设置画板和图片结果检查（浅色）",
+          "title": "切换画板",
+          "expanded": "true",
+          "popup": "dialog",
+          "placed": [
+            [
+              "svg",
+              "",
+              12,
+              12,
+              16,
+              16
+            ],
+            [
+              "span",
+              "设置画板和图片结果检查（浅色）",
+              36,
+              10.41,
+              144,
+              19.19
+            ],
+            [
+              "svg",
+              "",
+              188,
+              12,
+              16,
+              16
+            ]
+          ],
+          "color": "rgb(46, 46, 46)",
+          "cursor": "pointer",
+          "words": {
+            "font-family": "Inter, ui-sans-serif, system-ui, -apple-system, \"system-ui\", \"Segoe UI\", sans-serif",
+            "font-size": "12px",
+            "font-weight": "500",
+            "line-height": "19.2px",
+            "color": "rgb(46, 46, 46)"
+          }
+        },
+        "closed": {
+          "open": false,
+          "active": "画板：设置画板和图片结果检查（浅色）",
+          "trigger": {
+            "box": [
+              72,
+              0,
+              216,
+              40
+            ],
+            "tile": null,
+            "ring": null,
+            "label": "画板：设置画板和图片结果检查（浅色）",
+            "title": "切换画板",
+            "expanded": "false",
+            "popup": "dialog",
+            "placed": [
+              [
+                "svg",
+                "",
+                12,
+                12,
+                16,
+                16
+              ],
+              [
+                "span",
+                "设置画板和图片结果检查（浅色）",
+                36,
+                10.41,
+                144,
+                19.19
+              ],
+              [
+                "svg",
+                "",
+                188,
+                12,
+                16,
+                16
+              ]
+            ],
+            "color": "rgb(46, 46, 46)",
+            "cursor": "pointer",
+            "words": {
+              "font-family": "Inter, ui-sans-serif, system-ui, -apple-system, \"system-ui\", \"Segoe UI\", sans-serif",
+              "font-size": "12px",
+              "font-weight": "500",
+              "line-height": "19.2px",
+              "color": "rgb(46, 46, 46)"
+            }
+          }
+        }
+      },
+      "results": {
+        "panel": {
+          "box": [
+            408,
+            263,
+            624,
+            374
+          ],
+          "layer": null,
+          "inside": [
+            [
+              "h2",
+              "图片结果",
+              25,
+              49,
+              88,
+              30
+            ],
+            [
+              "button",
+              "",
+              579,
+              25,
+              20,
+              20
+            ],
+            [
+              "p",
+              "生成的图片会保存在这里，插入失败也可以找回。",
+              25,
+              99,
+              574,
+              20
+            ],
+            [
+              "img",
+              "",
+              25,
+              143,
+              279,
+              168
+            ],
+            [
+              "button",
+              "放入画板",
+              25,
+              319,
+              74,
+              30
+            ],
+            [
+              "a",
+              "下载",
+              107,
+              325,
+              26,
+              18
+            ]
+          ],
+          "background-color": "rgb(255, 255, 255)",
+          "color": "rgb(37, 40, 45)",
+          "border-top-color": "rgb(209, 213, 219)",
+          "border-radius": "16px",
+          "box-shadow": "rgba(37, 40, 45, 0.5) 0px 12px 24px 0px",
+          "padding": "24px",
+          "font-family": "Inter, ui-sans-serif, system-ui, -apple-system, \"system-ui\", \"Segoe UI\", sans-serif",
+          "font-size": "14px"
+        },
+        "active": "关闭图片结果",
+        "after": {
+          "open": false,
+          "active": "本画板的图片结果",
+          "board": {
+            "at": [
+              720,
+              450
+            ],
+            "size": [
+              512,
+              320
+            ],
+            "chosen": 1,
+            "asset": {
+              "w": 640,
+              "h": 400,
+              "mimeType": "image/png",
+              "named": true
+            }
+          }
+        }
+      }
+    },
+    "dark": {
+      "row": {
+        "menu": [
+          0,
+          0,
+          40,
+          40
+        ],
+        "undo": [
+          320,
+          0,
+          40,
+          40
+        ],
+        "settings": {
+          "rest": {
+            "box": [
+              36,
+              0,
+              40,
+              40
+            ],
+            "tile": null,
+            "ring": null,
+            "label": "设置",
+            "title": "设置",
+            "expanded": null,
+            "popup": null,
+            "placed": [
+              [
+                "svg",
+                "",
+                12,
+                12,
+                16,
+                16
+              ]
+            ],
+            "color": "rgb(217, 217, 217)",
+            "cursor": "pointer",
+            "words": null
+          },
+          "hovered": {
+            "box": [
+              36,
+              0,
+              40,
+              40
+            ],
+            "tile": {
+              "color": "rgba(255, 255, 255, 0.05)",
+              "image": "none",
+              "inset": "4px",
+              "radius": "6px"
+            },
+            "ring": null,
+            "label": "设置",
+            "title": "设置",
+            "expanded": null,
+            "popup": null,
+            "placed": [
+              [
+                "svg",
+                "",
+                12,
+                12,
+                16,
+                16
+              ]
+            ],
+            "color": "rgb(217, 217, 217)",
+            "cursor": "pointer",
+            "words": null
+          }
+        },
+        "board": {
+          "rest": {
+            "box": [
+              72,
+              0,
+              216,
+              40
+            ],
+            "tile": null,
+            "ring": null,
+            "label": "画板：设置画板和图片结果检查（深色）",
+            "title": "切换画板",
+            "expanded": "false",
+            "popup": "dialog",
+            "placed": [
+              [
+                "svg",
+                "",
+                12,
+                12,
+                16,
+                16
+              ],
+              [
+                "span",
+                "设置画板和图片结果检查（深色）",
+                36,
+                10.41,
+                144,
+                19.19
+              ],
+              [
+                "svg",
+                "",
+                188,
+                12,
+                16,
+                16
+              ]
+            ],
+            "color": "rgb(217, 217, 217)",
+            "cursor": "pointer",
+            "words": {
+              "font-family": "Inter, ui-sans-serif, system-ui, -apple-system, \"system-ui\", \"Segoe UI\", sans-serif",
+              "font-size": "12px",
+              "font-weight": "500",
+              "line-height": "19.2px",
+              "color": "rgb(217, 217, 217)"
+            }
+          },
+          "hovered": {
+            "box": [
+              72,
+              0,
+              216,
+              40
+            ],
+            "tile": {
+              "color": "rgba(255, 255, 255, 0.05)",
+              "image": "none",
+              "inset": "4px",
+              "radius": "6px"
+            },
+            "ring": null,
+            "label": "画板：设置画板和图片结果检查（深色）",
+            "title": "切换画板",
+            "expanded": "false",
+            "popup": "dialog",
+            "placed": [
+              [
+                "svg",
+                "",
+                12,
+                12,
+                16,
+                16
+              ],
+              [
+                "span",
+                "设置画板和图片结果检查（深色）",
+                36,
+                10.41,
+                144,
+                19.19
+              ],
+              [
+                "svg",
+                "",
+                188,
+                12,
+                16,
+                16
+              ]
+            ],
+            "color": "rgb(217, 217, 217)",
+            "cursor": "pointer",
+            "words": {
+              "font-family": "Inter, ui-sans-serif, system-ui, -apple-system, \"system-ui\", \"Segoe UI\", sans-serif",
+              "font-size": "12px",
+              "font-weight": "500",
+              "line-height": "19.2px",
+              "color": "rgb(217, 217, 217)"
+            }
+          }
+        },
+        "results": {
+          "rest": {
+            "box": [
+              284,
+              0,
+              40,
+              40
+            ],
+            "tile": null,
+            "ring": null,
+            "label": "本画板的图片结果",
+            "title": "图片结果",
+            "expanded": null,
+            "popup": null,
+            "placed": [
+              [
+                "svg",
+                "",
+                12,
+                12,
+                16,
+                16
+              ]
+            ],
+            "color": "rgb(217, 217, 217)",
+            "cursor": "pointer",
+            "words": null
+          },
+          "hovered": {
+            "box": [
+              284,
+              0,
+              40,
+              40
+            ],
+            "tile": {
+              "color": "rgba(255, 255, 255, 0.05)",
+              "image": "none",
+              "inset": "4px",
+              "radius": "6px"
+            },
+            "ring": null,
+            "label": "本画板的图片结果",
+            "title": "图片结果",
+            "expanded": null,
+            "popup": null,
+            "placed": [
+              [
+                "svg",
+                "",
+                12,
+                12,
+                16,
+                16
+              ]
+            ],
+            "color": "rgb(217, 217, 217)",
+            "cursor": "pointer",
+            "words": null
+          }
+        }
+      },
+      "tab": [
+        "菜单",
+        "设置",
+        "画板：设置画板和图片结果检查（深色）",
+        "本画板的图片结果",
+        "操作"
+      ],
+      "boardRing": {
+        "outline": "rgb(165, 195, 243) solid 2px",
+        "offset": "-5px",
+        "radius": "10px"
+      },
+      "settings": {
+        "panel": {
+          "box": [
+            408,
+            170,
+            624,
+            458
+          ],
+          "layer": {
+            "background-color": "rgba(37, 40, 45, 0.5)"
+          },
+          "inside": [
+            [
+              "h2",
+              "设置",
+              25,
+              49,
+              52,
+              30
+            ],
+            [
+              "button",
+              "",
+              579,
+              25,
+              20,
+              20
+            ],
+            [
+              "button",
+              "生图模型",
+              25,
+              99,
+              64,
+              37
+            ],
+            [
+              "button",
+              "AI 接入",
+              101,
+              99,
+              52.67,
+              37
+            ],
+            [
+              "p",
+              "自行添加服务和模型。密钥只保存在本机；保存设置不会调用生图接",
+              25,
+              153,
+              574,
+              20
+            ],
+            [
+              "h3",
+              "生图模型",
+              25,
+              221,
+              56,
+              20
+            ],
+            [
+              "button",
+              "Probe model",
+              25,
+              253,
+              574,
+              27
+            ],
+            [
+              "li",
+              "Probe modelprobehttp://127.0.0",
+              25,
+              296,
+              574,
+              81
+            ],
+            [
+              "button",
+              "编辑",
+              486,
+              321.5,
+              46,
+              30
+            ],
+            [
+              "button",
+              "删除",
+              540,
+              321.5,
+              46,
+              30
+            ],
+            [
+              "button",
+              "＋添加模型",
+              25,
+              393,
+              108,
+              40
+            ]
+          ],
+          "background-color": "rgb(255, 255, 255)",
+          "color": "rgb(37, 40, 45)",
+          "border-top-color": "rgb(209, 213, 219)",
+          "border-radius": "16px",
+          "box-shadow": "rgba(37, 40, 45, 0.5) 0px 12px 24px 0px",
+          "padding": "24px",
+          "font-family": "Inter, ui-sans-serif, system-ui, -apple-system, \"system-ui\", \"Segoe UI\", sans-serif",
+          "font-size": "14px"
+        },
+        "active": "设置",
+        "afterEsc": true,
+        "closed": {
+          "open": false,
+          "active": "board"
+        }
+      },
+      "board": {
+        "menu": {
+          "box": [
+            72,
+            48,
+            336,
+            190
+          ],
+          "rows": [
+            [
+              [
+                9,
+                9,
+                318,
+                38
+              ],
+              [
+                9,
+                9,
+                278,
+                38
+              ],
+              [
+                287,
+                12,
+                32,
+                32
+              ]
+            ],
+            [
+              [
+                9,
+                51,
+                318,
+                38
+              ],
+              [
+                9,
+                51,
+                278,
+                38
+              ],
+              [
+                287,
+                54,
+                32,
+                32
+              ]
+            ],
+            [
+              [
+                9,
+                93,
+                318,
+                38
+              ],
+              [
+                9,
+                93,
+                278,
+                38
+              ],
+              [
+                287,
+                96,
+                32,
+                32
+              ]
+            ]
+          ],
+          "names": [
+            "我的画板",
+            "设置画板和图片结果检查（浅色）",
+            "设置画板和图片结果检查（深色）"
+          ],
+          "add": [
+            17,
+            143,
+            302,
+            30
+          ],
+          "current": "设置画板和图片结果检查（深色）",
+          "firstHasKeys": true,
+          "background-color": "rgb(255, 255, 255)",
+          "color": "rgb(37, 40, 45)",
+          "border-top-color": "rgb(209, 213, 219)",
+          "border-radius": "12px",
+          "box-shadow": "rgba(37, 40, 45, 0.5) 0px 12px 24px 0px",
+          "padding": "8px",
+          "font-family": "Inter, ui-sans-serif, system-ui, -apple-system, \"system-ui\", \"Segoe UI\", sans-serif",
+          "font-size": "14px"
+        },
+        "trigger": {
+          "box": [
+            72,
+            0,
+            216,
+            40
+          ],
+          "tile": null,
+          "ring": null,
+          "label": "画板：设置画板和图片结果检查（深色）",
+          "title": "切换画板",
+          "expanded": "true",
+          "popup": "dialog",
+          "placed": [
+            [
+              "svg",
+              "",
+              12,
+              12,
+              16,
+              16
+            ],
+            [
+              "span",
+              "设置画板和图片结果检查（深色）",
+              36,
+              10.41,
+              144,
+              19.19
+            ],
+            [
+              "svg",
+              "",
+              188,
+              12,
+              16,
+              16
+            ]
+          ],
+          "color": "rgb(217, 217, 217)",
+          "cursor": "pointer",
+          "words": {
+            "font-family": "Inter, ui-sans-serif, system-ui, -apple-system, \"system-ui\", \"Segoe UI\", sans-serif",
+            "font-size": "12px",
+            "font-weight": "500",
+            "line-height": "19.2px",
+            "color": "rgb(217, 217, 217)"
+          }
+        },
+        "closed": {
+          "open": false,
+          "active": "画板：设置画板和图片结果检查（深色）",
+          "trigger": {
+            "box": [
+              72,
+              0,
+              216,
+              40
+            ],
+            "tile": null,
+            "ring": null,
+            "label": "画板：设置画板和图片结果检查（深色）",
+            "title": "切换画板",
+            "expanded": "false",
+            "popup": "dialog",
+            "placed": [
+              [
+                "svg",
+                "",
+                12,
+                12,
+                16,
+                16
+              ],
+              [
+                "span",
+                "设置画板和图片结果检查（深色）",
+                36,
+                10.41,
+                144,
+                19.19
+              ],
+              [
+                "svg",
+                "",
+                188,
+                12,
+                16,
+                16
+              ]
+            ],
+            "color": "rgb(217, 217, 217)",
+            "cursor": "pointer",
+            "words": {
+              "font-family": "Inter, ui-sans-serif, system-ui, -apple-system, \"system-ui\", \"Segoe UI\", sans-serif",
+              "font-size": "12px",
+              "font-weight": "500",
+              "line-height": "19.2px",
+              "color": "rgb(217, 217, 217)"
+            }
+          }
+        }
+      },
+      "results": {
+        "panel": {
+          "box": [
+            408,
+            263,
+            624,
+            374
+          ],
+          "layer": null,
+          "inside": [
+            [
+              "h2",
+              "图片结果",
+              25,
+              49,
+              88,
+              30
+            ],
+            [
+              "button",
+              "",
+              579,
+              25,
+              20,
+              20
+            ],
+            [
+              "p",
+              "生成的图片会保存在这里，插入失败也可以找回。",
+              25,
+              99,
+              574,
+              20
+            ],
+            [
+              "img",
+              "",
+              25,
+              143,
+              279,
+              168
+            ],
+            [
+              "button",
+              "放入画板",
+              25,
+              319,
+              74,
+              30
+            ],
+            [
+              "a",
+              "下载",
+              107,
+              325,
+              26,
+              18
+            ]
+          ],
+          "background-color": "rgb(255, 255, 255)",
+          "color": "rgb(37, 40, 45)",
+          "border-top-color": "rgb(209, 213, 219)",
+          "border-radius": "16px",
+          "box-shadow": "rgba(37, 40, 45, 0.5) 0px 12px 24px 0px",
+          "padding": "24px",
+          "font-family": "Inter, ui-sans-serif, system-ui, -apple-system, \"system-ui\", \"Segoe UI\", sans-serif",
+          "font-size": "14px"
+        },
+        "active": "关闭图片结果",
+        "after": {
+          "open": false,
+          "active": "本画板的图片结果",
+          "board": {
+            "at": [
+              720,
+              450
+            ],
+            "size": [
+              512,
+              320
+            ],
+            "chosen": 1,
+            "asset": {
+              "w": 640,
+              "h": 400,
+              "mimeType": "image/png",
+              "named": true
+            }
+          }
+        }
+      }
+    }
+  }
+}

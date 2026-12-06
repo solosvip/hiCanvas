@@ -27,14 +27,16 @@ export const narrowLayout = width => ({ tab: width > 0 && width <= minimapBreakp
 // `beginToolDrag` starts dragging a tool onto the board from a press, `navigate(action)` moves
 // the view on the host's clock, `attachMinimap(element)` draws the minimap into a place and
 // returns { element, update(state), unmount() }, `media` saves and swaps pictures and videos (MediaToolbar),
-// `generation` lists the image models and sends a frame's prompt (GenerationPanel). What fails is told to `onError`. So far it has
+// `menuExtras` is the host's own buttons, put in the row at the top left after the main menu (#446);
+// `generation` lists the image models and sends a frame's prompt (GenerationPanel). What fails is told to
+// `onError`. So far it has
 // the bottom toolbar (#438), the navigation and 返回内容 (#442), and in the menus' zone at the top
 // left the main menu with 偏好 (#457, #458), the quick buttons and the 操作 panel (#439); in 专注模式
 // only the button that leaves it (#458); the dialogs 键盘快捷方式 (#459) and 编辑链接 (#443); the board's right-click
 // menu (#440), opened from a point on it; the style panel at the top right (#441); in a narrow
 // window the parts it moves (#451); the toolbar over a chosen image (#443); the panel under a chosen AI
 // image frame, in 专注模式 too (#447). The other parts follow (#431).
-export function CanvasUi({ interaction, beginToolDrag, navigate, attachMinimap, media, generation, onError = () => {} }) {
+export function CanvasUi({ interaction, beginToolDrag, navigate, attachMinimap, media, menuExtras = null, generation, onError = () => {} }) {
   const theme = useValue('ui theme', () => interaction.state.get().theme, [interaction])
   const focus = useFocusMode(interaction)
   const root = useRef(null)
@@ -59,7 +61,8 @@ export function CanvasUi({ interaction, beginToolDrag, navigate, attachMinimap, 
       // The column at the top left: the menus' zone, and the helper buttons below it.
       !focus && h('div', { className: 'ui-top-left' },
         h('nav', { className: 'ui-menu-zone' },
-          h('div', { className: 'ui-menu-row' }, h(MainMenu, { interaction, navigate, onError }), !narrow && h(QuickActions, { interaction, onError }))),
+          h('div', { className: 'ui-menu-row' },
+            h(MainMenu, { interaction, navigate, onError }), menuExtras, !narrow && h(QuickActions, { interaction, onError }))),
         h('div', { className: 'ui-helpers' }, h(BackToContent, { interaction, navigate, onError }))),
       // The style panel at the top right, next for the Tab key, as the old one is.
       !focus && !compact && h(StylePanel, { interaction, theme, onError }),

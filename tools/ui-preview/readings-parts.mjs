@@ -13,6 +13,7 @@ import { generationBoard, readGenerationPanel } from './generation-panel-scenari
 import { adjustLinkDialog, readLinkDialog } from './link-dialog-scenario.mjs'
 import { adjustFilmBar, readFilmBar } from './film-bar-scenario.mjs'
 import { adjustScreenReader, readScreenReader, screenReaderBoard } from './screen-reader-scenario.mjs'
+import { hostMenuBoard, readHostMenu } from './host-menu-scenario.mjs'
 
 // The parts of the new editor's interface held to readings of the old one's, by name: the steps
 // that read it (the same on both), the file the old one's readings are kept in, what shows once
@@ -268,6 +269,11 @@ export const readingParts = Object.freeze({
   'screen-reader': {
     name: '读屏与键盘', read: readScreenReader, readings: 'screen-reader-readings.json', ready: '[data-testid="main-menu.button"]', port: 43420,
     board: screenReaderBoard, adjust: adjustScreenReader,
+  },
+  // hiCanvas's own buttons after the main menu (#446): 设置, the board menu and 图片结果, and the panels they open.
+  'host-menu': {
+    name: '设置画板和图片结果', read: readHostMenu, readings: 'host-menu-readings.json', ready: '.hc-conversation-trigger', port: 43421,
+    board: hostMenuBoard,
   },
 })
 

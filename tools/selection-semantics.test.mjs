@@ -158,3 +158,16 @@ test('组拖动往返后的一次点击不被算成双击，拖动不净变化�
     assert.equal(f.commits.length, 0)
   } finally { f.close() }
 })
+
+test('按编号选中：只选画板上一层、能选的；在组里时回到画板这层；一个也选不了就不动（#446）', async () => {
+  const f = await selectionFixture(groups)
+  try {
+    await f.click(620, 320); f.interaction.select('enter')
+    assert.equal(f.interaction.select({ ids: ['shape:a', 'shape:e', 'shape:missing', 'shape:b'] }), true)
+    assert.deepEqual(f.selected(), ['shape:a', 'shape:b'], '组里的 e 不在画板这层，不选')
+    assert.equal(f.state().focusedGroupId, 'page:page')
+    assert.equal(f.interaction.select({ ids: ['shape:h'] }), false)
+    assert.deepEqual(f.selected(), ['shape:a', 'shape:b'])
+    assert.equal(f.commits.length, 0)
+  } finally { f.close() }
+})
