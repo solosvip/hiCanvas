@@ -27,6 +27,33 @@ export const ANNOTATION_HTML_PROMPT = [
   '- 保留原图片和原标注不动，把新 HTML 草稿放到原图片右侧。'
 ].join('\n')
 
+// 按标注修改 and 按标注生图 on a web page hiCanvas made: the Agent is asked for a new page beside it, or
+// for a picture.
+export const HTML_DRAFT_ANNOTATION_EDIT_PROMPT = [
+  '[@Cowart](plugin://cowart@cowart-github) 按标注修改 AI HTML',
+  COWART_WIDGET_ALREADY_OPEN_PROMPT_LINE,
+  '',
+  '请根据这张 Cowart 截图里的标注修改当前选中的 HTML 草稿：',
+  '- 截图包含当前 HTML 草稿，以及草稿周围的标注箭头和标注文字。',
+  '- 请把标注文字当作修改要求，并以现有 HTML 源文件为基础修改。',
+  '- 不要生成 bitmap，不要调用 imagegen，也不要调用 insert_cowart_image。',
+  ...AI_HTML_LOCAL_ASSET_PROMPT_LINES,
+  '- 不要把标注箭头、标注文字、蓝色选框或工具栏写进 HTML。',
+  '- 保留原 HTML 草稿和原标注不动，创建一个修改后的新 HTML 草稿并放到原草稿右侧。',
+  '- 不要覆盖原草稿的 HTML 文件、shape 或画布记录。'
+].join('\n')
+export const HTML_DRAFT_ANNOTATION_IMAGE_PROMPT = [
+  '[@Cowart](plugin://cowart@cowart-github) 按标注生图',
+  COWART_WIDGET_ALREADY_OPEN_PROMPT_LINE,
+  '',
+  '请使用内置 imagegen skill，根据这张 Cowart 截图里的 HTML 草稿和标注生成一张新的干净位图：',
+  '- 截图包含当前 HTML 草稿，以及草稿周围的标注箭头和标注文字。',
+  '- 请把标注文字当作生成要求，并保留草稿的主体、构图和纵横比，除非标注明确要求改变。',
+  '- 不要修改 HTML，不要调用 insert_cowart_html_draft。',
+  '- 不要把标注箭头、标注文字、蓝色选框或工具栏带进最终图片。',
+  '- 保留原 HTML 草稿和原标注不动，把生成的图片放到草稿右侧。'
+].join('\n')
+
 // 按标注修改 without an Agent: the image model is asked straight away, the screenshot its reference.
 export const ANNOTATION_IMAGE_EDIT_PROMPT = '根据图片中的文字和箭头标注意见修改原图。标注仅是修改指令，结果中不要保留这些箭头、文字和画布边缘。保留未要求修改的内容。'
 
@@ -58,6 +85,70 @@ export function buildAnnotationHtmlPrompt({ imageShapeId, targetWidth, targetHei
     '- Set shapeMeta.cowartGeneratedFromImageAnnotationHtml to true.',
     '- The returned shapeId must be a new HTML draft shape placed to the right of the source image.'
   ].join('\n')
+}
+
+// The page's (`draftShapeId`) own file (`assetUrl`, and where it is on this computer when known), its
+// size (already rounded), the screenshot's and what it holds.
+export function buildHtmlDraftAnnotationEditPrompt({
+  draftShapeId, assetUrl, assetPath, targetWidth, targetHeight, shapeIds, exportWidth, exportHeight, screenshotAsset,
+}) {
+  const annotationCount = Math.max(0, shapeIds.length - 1)
+  return [
+    HTML_DRAFT_ANNOTATION_EDIT_PROMPT,
+    '',
+    `Cowart HTML draft shape: ${draftShapeId}`,
+    `HTML draft asset URL: ${assetUrl || 'unavailable'}`,
+    ...(assetPath ? [`HTML draft local path: ${assetPath}`] : []),
+    `Included annotation shapes: ${annotationCount}`,
+    `Screenshot size: ${exportWidth}x${exportHeight}`,
+    ...(screenshotAsset?.assetPath
+      ? [
+          `Annotation screenshot local path: ${screenshotAsset.assetPath}`,
+          'Use this screenshot as the authoritative source for the annotation requests.'
+        ]
+      : []),
+    '',
+    'Required completion step:',
+    `- Call insert_cowart_html_draft with draftShapeId: "${draftShapeId}", updateExistingDraft: false, replaceDraftHolder: false, ` +
+      `placement: "right", margin: 40, matchAnchor: true, displayWidth: ${targetWidth}, and displayHeight: ${targetHeight}.`,
+    '- Pass the final complete HTML document as htmlContent.',
+    '- Use a new short .html fileName; do not overwrite the original HTML asset.',
+    '- Keep the original draft shape and annotations unchanged. The returned shapeId must be a new shape placed to the right.',
+    '- If this already-open Codex task does not expose updateExistingDraft yet, omit that argument but still pass replaceDraftHolder: false, ' +
+      'placement: "right", margin: 40, matchAnchor: true, displayWidth and displayHeight. Never edit the original HTML file or original shape record.'
+  ].join('\n')
+}
+
+export function buildHtmlDraftAnnotationImagePrompt({ draftShapeId, targetWidth, targetHeight, shapeIds, exportWidth, exportHeight, screenshotAsset }) {
+  const ratio = targetHeight ? targetWidth / targetHeight : 1
+  const annotationCount = Math.max(0, shapeIds.length - 1)
+  return [
+    HTML_DRAFT_ANNOTATION_IMAGE_PROMPT,
+    '',
+    `Cowart HTML draft shape: ${draftShapeId}`,
+    `Target canvas image size: ${targetWidth} x ${targetHeight} canvas units.`,
+    `Target aspect ratio: ${targetWidth}:${targetHeight} (${ratio.toFixed(3)} width/height).`,
+    `Included annotation shapes: ${annotationCount}`,
+    `Screenshot size: ${exportWidth}x${exportHeight}`,
+    ...(screenshotAsset?.assetPath
+      ? [
+          `Annotation screenshot local path: ${screenshotAsset.assetPath}`,
+          'Use this screenshot as the authoritative visual input for image generation.'
+        ]
+      : []),
+    '',
+    'Required placement after imagegen:',
+    `- Call insert_cowart_image with anchorShapeId: "${draftShapeId}", placement: "right", margin: 40, matchAnchor: true, ` +
+      `displayWidth: ${targetWidth}, and displayHeight: ${targetHeight}.`,
+    '- Leave replaceAiImageHolder false or unset; this HTML draft is the source anchor and must remain unchanged.',
+    '- Set shapeMeta.cowartGeneratedFromHtmlDraftAnnotation to true.'
+  ].join('\n')
+}
+
+// `mode` is 'edit' or 'image'.
+export function htmlDraftAnnotationScreenshotFileName(mode, now = new Date()) {
+  const timestamp = now.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z')
+  return `html-draft-annotation-${mode}-${timestamp}.png`
 }
 
 export function annotationHtmlScreenshotFileName(now = new Date()) {

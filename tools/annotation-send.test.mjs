@@ -6,7 +6,10 @@ import { readFile } from 'node:fs/promises'
 import { execFileSync } from 'node:child_process'
 import { preflightCanvasExport } from '../renderer/index.js'
 import { createAnnotationSend } from '../src/new-editor/annotation-send.js'
-import { ANNOTATION_HTML_PROMPT, ANNOTATION_IMAGE_EDIT_PROMPT, buildAnnotationHtmlPrompt } from '../src/agent-prompts.js'
+import {
+  ANNOTATION_HTML_PROMPT, ANNOTATION_IMAGE_EDIT_PROMPT, HTML_DRAFT_ANNOTATION_EDIT_PROMPT, HTML_DRAFT_ANNOTATION_IMAGE_PROMPT, buildAnnotationHtmlPrompt,
+  buildHtmlDraftAnnotationEditPrompt, buildHtmlDraftAnnotationImagePrompt,
+} from '../src/agent-prompts.js'
 import { creationFixture } from './creation-test-fixture.mjs'
 
 // #443: the image toolbar's 按标注修改 and 按标注生成网页, as the old app sends them (src/editor/annotationSend.jsx),
@@ -152,10 +155,86 @@ test('按标注生成网页没发成：只在按钮上说，不弹提示，同�
   } finally { s.close() }
 })
 
+// A web page hiCanvas made, its own file among the board's assets, with an annotation beside it.
+const page = {
+  type: 'create_shape', id: 'shape:page', shapeType: 'embed', x: 200, y: 200,
+  props: { w: 400, h: 225, url: 'http://cowart.local/page-assets/p1/landing.html' },
+  meta: { cowartHtmlDraft: true, cowartHtmlDraftAssetUrl: '/page-assets/p1/landing.html' },
+}
+const pageNote = { ...note, x: 500, y: 500 }
+
+test('网页按标注修改：截图存进画板的资料，提示词、截图交给 Agent，请求点名这个网页（画板标出它在等 Agent），同旧版', async () => {
+  const s = await setup({ commands: [page, pageNote] })
+  try {
+    assert.equal(await s.send['page-edit']('shape:page'), 'sent')
+    assert.deepEqual(s.channel.names(), ['saveReference', 'askAgent'])
+    assert.deepEqual(s.channel.calls[0][1], {
+      anchorShapeId: 'shape:page', fileName: 'html-draft-annotation-edit-20261206T010203Z.png', dataUrl: shot, mimeType: 'image/png',
+    })
+    const { prompt, ...rest } = s.channel.calls[1][1], size = /^Screenshot size: (\d+)x(\d+)$/m.exec(prompt)
+    assert.equal(prompt, buildHtmlDraftAnnotationEditPrompt({
+      draftShapeId: 'shape:page', assetUrl: '/page-assets/p1/landing.html', targetWidth: 400, targetHeight: 225, shapeIds: ['shape:page', 'shape:note'],
+      exportWidth: Number(size[1]), exportHeight: Number(size[2]), screenshotAsset: answers.saveReference,
+    }))
+    assert.deepEqual(rest, {
+      clientRequestId: 'request-1', context: { promptType: 'html_annotation_edit', aiType: 'html', hasReference: true, targetShapeId: 'shape:page' },
+      content: [{ type: 'text', text: prompt }, { type: 'image', data: 'iVBORw==', mimeType: 'image/png', _meta: {
+        cowartHtmlDraftAnnotation: true, cowartHtmlDraftAnnotationMode: 'edit', cowartSourceHtmlDraftShapeId: 'shape:page',
+        cowartIncludedShapeIds: ['shape:page', 'shape:note'], cowartAnnotationScreenshotPath: 'assets/reference.png',
+        cowartAnnotationScreenshotFileName: 'reference.png',
+      } }],
+    })
+    // What the Agent reads, word for word as the old app wrote it.
+    assert.ok(prompt.startsWith(`${HTML_DRAFT_ANNOTATION_EDIT_PROMPT}\n\nCowart HTML draft shape: shape:page\n` +
+      'HTML draft asset URL: /page-assets/p1/landing.html\n'))
+    assert.match(prompt, /^Included annotation shapes: 1$/m)
+    const call = /^- Call insert_cowart_html_draft with draftShapeId: "shape:page", updateExistingDraft: false, .* displayHeight: 225\.$/m
+    assert.match(prompt, call)
+    assert.deepEqual(s.shown, [], '没有提示，同旧版')
+  } finally { s.close() }
+})
+
+test('网页按标注生图：一样存截图、交给 Agent，请求不点名网页；不是生成的网页、没发成都只在按钮上说', async () => {
+  const s = await setup({ commands: [page, pageNote, target] })
+  try {
+    assert.equal(await s.send['page-image']('shape:page'), 'sent')
+    assert.equal(s.channel.calls[0][1].fileName, 'html-draft-annotation-image-20261206T010203Z.png')
+    const { prompt, context, content } = s.channel.calls[1][1]
+    const size = /^Screenshot size: (\d+)x(\d+)$/m.exec(prompt)
+    assert.equal(prompt, buildHtmlDraftAnnotationImagePrompt({
+      draftShapeId: 'shape:page', targetWidth: 400, targetHeight: 225, shapeIds: ['shape:page', 'shape:note'],
+      exportWidth: Number(size[1]), exportHeight: Number(size[2]), screenshotAsset: answers.saveReference,
+    }))
+    const head = `${HTML_DRAFT_ANNOTATION_IMAGE_PROMPT}\n\nCowart HTML draft shape: shape:page\nTarget canvas image size: 400 x 225 canvas units.\n`
+    assert.ok(prompt.startsWith(head))
+    assert.deepEqual(context, { promptType: 'html_annotation_image', aiType: 'image', hasReference: true })
+    assert.equal(content[1]._meta.cowartHtmlDraftAnnotationMode, 'image')
+    await assert.rejects(s.send['page-edit']('shape:target'), /请选择一个已生成网页的 AI 网页。/)
+    assert.equal(s.channel.calls.length, 2, '不是网页什么都不发')
+  } finally { s.close() }
+  const refused = new Error('这个目标已有待处理任务。')
+  const busy = await setup({ commands: [page], refuse: { askAgent: refused } })
+  try {
+    await assert.rejects(busy.send['page-edit']('shape:page'), refused)
+    assert.deepEqual(busy.shown, [])
+  } finally { busy.close() }
+})
+
+test('网页连同标注截出来太大：不发，只在按钮上说（旧版照样发这张大图，同图片「按标注生成网页」的有意差异）', async () => {
+  const far = { ...pageNote, props: { ...note.props, end: { x: 6000, y: 0 } } }
+  const s = await setup({ commands: [page, far] })
+  try {
+    await assert.rejects(s.send['page-image']('shape:page'), error => error.code === 'annotation-size-limit')
+    assert.deepEqual([s.channel.names(), s.shown], [[], []])
+  } finally { s.close() }
+})
+
 test('两种提示词只有一份：旧编辑器和新编辑器的宿主都从 src/agent-prompts.js 拿，各自不再写一份', async () => {
   const listed = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', 'src', 'ui', 'engine', 'server'], { encoding: 'utf8' })
   const files = listed.split('\n').filter(path => /\.(?:jsx?|mjs)$/.test(path))
   const holding = async words => (await Promise.all(files.map(async path => (await readFile(path, 'utf8')).includes(words) ? path : null))).filter(Boolean)
   assert.deepEqual(await holding('根据图片中的文字和箭头标注意见修改原图'), ['src/agent-prompts.js'])
   assert.deepEqual(await holding('按标注生成 AI HTML'), ['src/agent-prompts.js'])
+  assert.deepEqual(await holding('按标注修改 AI HTML'), ['src/agent-prompts.js'])
+  assert.deepEqual(await holding('根据这张 Cowart 截图里的 HTML 草稿和标注生成一张新的干净位图'), ['src/agent-prompts.js'])
 })

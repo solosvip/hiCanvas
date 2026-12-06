@@ -1,6 +1,9 @@
 // 基于 Cowart 38bdafeff47374ddbc11b12bddbc4f1f4cf14587 的 App.jsx 按职责拆分；MIT，© 2026 Twox。
 import { AppWindow, Clapperboard, ImagePlus, MessageSquareText, Presentation } from 'lucide-react'
-import { COWART_WIDGET_ALREADY_OPEN_PROMPT_LINE, AI_HTML_LOCAL_ASSET_PROMPT_LINES, ANNOTATION_HTML_PROMPT } from '../agent-prompts.js'
+import {
+  COWART_WIDGET_ALREADY_OPEN_PROMPT_LINE, AI_HTML_LOCAL_ASSET_PROMPT_LINES, ANNOTATION_HTML_PROMPT,
+  HTML_DRAFT_ANNOTATION_EDIT_PROMPT, HTML_DRAFT_ANNOTATION_IMAGE_PROMPT,
+} from '../agent-prompts.js'
 const SELECTION_STATE_ELEMENT_ID = 'cowart-selection-state'
 const PAGE_ASSETS_ROUTE = '/page-assets/'
 const GLOBAL_ASSETS_ROUTE = '/assets/'
@@ -82,30 +85,6 @@ const HTML_DRAFT_DOM_EDIT_LABEL = '编辑文本'
 const HTML_DRAFT_DOM_EDIT_DONE_LABEL = '完成编辑'
 const HTML_DRAFT_ANNOTATION_EDIT_LABEL = '按标注修改'
 const HTML_DRAFT_ANNOTATION_IMAGE_LABEL = '按标注生图'
-const HTML_DRAFT_ANNOTATION_EDIT_PROMPT = [
-  '[@Cowart](plugin://cowart@cowart-github) 按标注修改 AI HTML',
-  COWART_WIDGET_ALREADY_OPEN_PROMPT_LINE,
-  '',
-  '请根据这张 Cowart 截图里的标注修改当前选中的 HTML 草稿：',
-  '- 截图包含当前 HTML 草稿，以及草稿周围的标注箭头和标注文字。',
-  '- 请把标注文字当作修改要求，并以现有 HTML 源文件为基础修改。',
-  '- 不要生成 bitmap，不要调用 imagegen，也不要调用 insert_cowart_image。',
-  ...AI_HTML_LOCAL_ASSET_PROMPT_LINES,
-  '- 不要把标注箭头、标注文字、蓝色选框或工具栏写进 HTML。',
-  '- 保留原 HTML 草稿和原标注不动，创建一个修改后的新 HTML 草稿并放到原草稿右侧。',
-  '- 不要覆盖原草稿的 HTML 文件、shape 或画布记录。'
-].join('\n')
-const HTML_DRAFT_ANNOTATION_IMAGE_PROMPT = [
-  '[@Cowart](plugin://cowart@cowart-github) 按标注生图',
-  COWART_WIDGET_ALREADY_OPEN_PROMPT_LINE,
-  '',
-  '请使用内置 imagegen skill，根据这张 Cowart 截图里的 HTML 草稿和标注生成一张新的干净位图：',
-  '- 截图包含当前 HTML 草稿，以及草稿周围的标注箭头和标注文字。',
-  '- 请把标注文字当作生成要求，并保留草稿的主体、构图和纵横比，除非标注明确要求改变。',
-  '- 不要修改 HTML，不要调用 insert_cowart_html_draft。',
-  '- 不要把标注箭头、标注文字、蓝色选框或工具栏带进最终图片。',
-  '- 保留原 HTML 草稿和原标注不动，把生成的图片放到草稿右侧。'
-].join('\n')
 const AI_IMAGE_GENERATION_PROMPT_PREFIX = [
   '[@Cowart](plugin://cowart@cowart-github) 生成图片',
   COWART_WIDGET_ALREADY_OPEN_PROMPT_LINE,

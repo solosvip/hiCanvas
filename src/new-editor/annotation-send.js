@@ -1,8 +1,12 @@
-import { createCanvasAnnotationCapture } from '../../engine/index.js'
+import { createCanvasAnnotationCapture, isGeneratedHtmlEmbed } from '../../engine/index.js'
 import { preflightCanvasExport, renderCanvasExport } from '../../renderer/index.js'
 import { getShapePageBounds } from '../../renderer/geometry.js'
-import { ANNOTATION_IMAGE_EDIT_PROMPT, annotationHtmlScreenshotFileName, buildAnnotationHtmlPrompt, dataUrlToImageContent } from '../agent-prompts.js'
+import {
+  ANNOTATION_IMAGE_EDIT_PROMPT, annotationHtmlScreenshotFileName, buildAnnotationHtmlPrompt, buildHtmlDraftAnnotationEditPrompt,
+  buildHtmlDraftAnnotationImagePrompt, dataUrlToImageContent, htmlDraftAnnotationScreenshotFileName,
+} from '../agent-prompts.js'
 import { bytesDataUrl } from './data-url.js'
+import { pageAddress } from './page-export.js'
 
 // The image toolbar's 按标注修改 and 按标注生成网页 (#443), as the old app sends them without an Agent's
 // window bridge (src/editor/annotationSend.jsx; seen on synthetic boards, 2026-12-05). Both take a
@@ -11,9 +15,12 @@ import { bytesDataUrl } from './data-url.js'
 // - 按标注修改 asks the image model for a new picture beside it, the screenshot its reference, the
 //   picture's size its size: the local service puts a frame there that the picture fills;
 // - 按标注生成网页 keeps the screenshot with the board and asks the Agent for a web page beside it.
+// A web page's 按标注修改 and 按标注生图 ('page-edit', 'page-image'; src/editor/htmlAnnotations.jsx) keep
+// the screenshot of the page and its annotations with the board and ask the Agent for a new page beside
+// it, or for a picture; the first names the page, so that the board shows it waits for the Agent.
 // Each resolves to what its button shows next ('sent', or 'idle' when nothing was sent and the notice
-// says why) or rejects. 按标注修改 tells what went wrong in a notice, as the old one; 按标注生成网页 only
-// on its button, as the old one.
+// says why) or rejects. The image's 按标注修改 tells what went wrong in a notice, as the old one; the
+// others only on their buttons, as the old ones.
 // The old one's sizes for a picture it cannot measure: the new picture's, and the web page's.
 const sizeless = Object.freeze({ picture: { w: 512, h: 512 }, page: { w: 512, h: 683 } })
 // How far beside the picture the new one is put.
@@ -92,5 +99,28 @@ export function createAnnotationSend({
     })
     return 'sent'
   }
-  return { edit, html, dispose: () => capture.dispose() }
+  async function page(mode, id) {
+    if (!isGeneratedHtmlEmbed(session.store.get(id))) throw new Error('请选择一个已生成网页的 AI 网页。')
+    await saved('画板尚未保存，未发送请求。')
+    const shot = await screenshot(id), shape = session.store.get(id), newPage = mode === 'edit'
+    const asset = await channel.saveReference({
+      anchorShapeId: id, fileName: htmlDraftAnnotationScreenshotFileName(mode, now()), dataUrl: shot.dataUrl, mimeType: 'image/png',
+    })
+    const prompt = (newPage ? buildHtmlDraftAnnotationEditPrompt : buildHtmlDraftAnnotationImagePrompt)({
+      draftShapeId: id, assetUrl: pageAddress(shape),
+      targetWidth: Math.round(Number(shape.props.w) || sizeless.page.w), targetHeight: Math.round(Number(shape.props.h) || sizeless.page.h),
+      shapeIds: shot.ids, exportWidth: shot.width, exportHeight: shot.height, screenshotAsset: asset,
+    })
+    const meta = {
+      cowartHtmlDraftAnnotation: true, cowartHtmlDraftAnnotationMode: mode, cowartSourceHtmlDraftShapeId: id, cowartIncludedShapeIds: [...shot.ids],
+      cowartAnnotationScreenshotPath: asset.assetPath || null, cowartAnnotationScreenshotFileName: asset.fileName || null,
+    }
+    const context = { promptType: newPage ? 'html_annotation_edit' : 'html_annotation_image', aiType: newPage ? 'html' : 'image', hasReference: true }
+    await channel.askAgent({
+      prompt, content: [{ type: 'text', text: prompt }, dataUrlToImageContent(shot.dataUrl, meta)], clientRequestId: requestId(),
+      context: newPage ? { ...context, targetShapeId: id } : context,
+    })
+    return 'sent'
+  }
+  return { edit, html, 'page-edit': id => page('edit', id), 'page-image': id => page('image', id), dispose: () => capture.dispose() }
 }

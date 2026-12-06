@@ -111,7 +111,7 @@ test('选中一段视频：一条「视频」工具条，替换、下载原图�
   } finally { f.close() }
 })
 
-test('选中生成的网页或影片：「AI 网页工具栏」「AI 影片工具栏」，「导出」（开菜单）和「编辑文本」，测试编号同旧版；不在 Tab 的顺序里', async () => {
+test('选中生成的网页或影片：「AI 网页工具栏」「AI 影片工具栏」，「导出」（开菜单）和「编辑文本」，网页再加「按标注修改」「按标注生图」，测试编号同旧版；不在 Tab 的顺序里', async () => {
   const page = (id, x, meta = {}) => ({ type: 'create_shape', id, shapeType: 'embed', x, y: 600, props: { w: 300, h: 200, url: 'data:text/html,<p>a</p>' },
     meta: { cowartHtmlDraft: true, ...meta } })
   const { snapshot } = executeCanvasCommands(createImageGallery().snapshot, [page('shape:web', 100), page('shape:film', 600, { cowartFilm: true })])
@@ -121,11 +121,24 @@ test('选中生成的网页或影片：「AI 网页工具栏」「AI 影片工�
       await f.click(...point)
       const bar = f.draw()
       assert.match(bar, new RegExp(`<div role="toolbar" aria-label="${name}" data-testid="${id}-toolbar"`))
-      assert.deepEqual(ids(bar), [`${id}-toolbar`, `tool.cowart-export-html-shape:${id}`, 'tool.cowart-html-draft-dom-edit'])
-      assert.deepEqual(labels(bar), ['导出', '编辑文本'])
+      const web = id === 'web'
+      assert.deepEqual(ids(bar), [
+        `${id}-toolbar`, `tool.cowart-export-html-shape:${id}`, 'tool.cowart-html-draft-dom-edit',
+        ...web ? ['tool.cowart-html-draft-edit', 'tool.cowart-html-draft-image'] : [],
+      ])
+      assert.deepEqual(labels(bar), ['导出', '编辑文本', ...web ? ['按标注修改', '按标注生图'] : []])
       assert.match(bar, /<button[^>]*aria-haspopup="menu"[^>]*>/)
       assert.match(bar, /<button[^>]*tabindex="-1"[^>]*data-status="idle"|<button[^>]*data-status="idle"[^>]*tabindex="-1"/)
       assert.match(bar, /<span class="ui-export-name">导出<\/span><span class="ui-export-chevron">/)
+      if (!web) continue
+      // The web page's two annotation buttons (#443 part 4c): a highlighter and an image with a plus, as the
+      // old one's, each its kind, out of the order of Tab.
+      for (const [kind, name, path] of [['page-edit', '按标注修改', 'm9%2011-6%206v3h9l3-3'], ['page-image', '按标注生图', 'M16%205h6']]) {
+        const button = bar.match(new RegExp(`<button[^>]*data-kind="${kind}"[^>]*>.*?</button>`))[0]
+        for (const part of [/data-status="idle"/, /tabindex="-1"/, /class="ui-button ui-tool-labelled ui-annotation"/]) assert.match(button, part)
+        assert.ok(button.includes(`%3Cpath%20d%3D%22${path}%22`), kind)
+        assert.ok(button.endsWith(`<span class="ui-annotation-name">${name}</span></button>`), kind)
+      }
     }
   } finally { f.close() }
 })
