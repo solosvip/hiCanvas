@@ -1,5 +1,5 @@
 import { still } from './steps.mjs'
-import { toolbarSteps } from './image-toolbar-scenario.mjs'
+import { readMediaMenu, toolbarSteps } from './image-toolbar-scenario.mjs'
 
 // The toolbar over a chosen video (#443), met the way a person meets it, on the board
 // readings-check.mjs lays out with a video (`videos`: a synthetic colour grid with a file of its own,
@@ -7,8 +7,8 @@ import { toolbarSteps } from './image-toolbar-scenario.mjs'
 // and placed over it, its buttons as they look, the hint over each; its description written, its
 // field and 确定, Enter keeping it, Esc leaving it as it was, a press on the board ending it; what
 // 下载原图 hands the window (the address and the name; nothing is saved) and the file chooser 替换
-// opens (caught before it opens); the video's own controls taken by a double press; the video dragged;
-// locked. In both themes. The same steps run on the old interface, for the readings kept in
+// opens (caught before it opens); the right-click menu on it and its 下载原图 (#506); the video's own
+// controls taken by a double press; the video dragged; locked. In both themes. The same steps run on the old interface, for the readings kept in
 // video-toolbar-readings.json, and on the new editor, checked against them; the page is read with the
 // image toolbar's helpers (image-toolbar-scenario.mjs), parts found by the old app's test ids.
 const clip = [920, 690], away = [700, 120]
@@ -59,6 +59,8 @@ export async function readVideoToolbar(driver, { theme = 'light' } = {}) {
   await press('tool.video-replace')
   r.handed = await read('t => t.handed()')
   r.handedActive = await read('t => t.active()')
+  await choose(away)
+  r.menu = await readMediaMenu(driver, clip)
 
   // A double press takes the video's own controls: whether the toolbar stays, and after Esc.
   await choose(away)

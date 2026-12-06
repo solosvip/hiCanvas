@@ -12,7 +12,7 @@ export function describeMediaToolbar({ session, read, targets }) {
   if (state.toolId !== 'select' || ids.length !== 1 || state.textEditing || state.interactingVideoId === ids[0]) return null
   const shape = session.store.get(ids[0])
   if (shape?.type !== 'image' && shape?.type !== 'video') return null
-  const asset = shape.props.assetId ? session.store.get(shape.props.assetId) : null, cropping = state.croppingId === shape.id
+  const cropping = state.croppingId === shape.id
   return Object.freeze({
     id: shape.id,
     kind: shape.type,
@@ -20,6 +20,14 @@ export function describeMediaToolbar({ session, read, targets }) {
     cropping,
     aspect: cropping ? cropPresetOf(shape, state.cropAspectRatio != null) : null,
     alt: state.imageAltEditing?.id === shape.id ? state.imageAltEditing.text : null,
-    file: asset?.props.src ? Object.freeze({ src: asset.props.src, name: asset.props.name || '', mimeType: asset.props.mimeType || '' }) : null,
+    file: mediaFile(session.store, shape),
   })
+}
+
+// A picture's or a video's own file, as the board keeps it (下载原图, #443, #506), or null: an image or
+// video without one, or another shape.
+export function mediaFile(store, shape) {
+  if (shape?.type !== 'image' && shape?.type !== 'video') return null
+  const asset = shape.props.assetId ? store.get(shape.props.assetId) : null
+  return asset?.props.src ? Object.freeze({ src: asset.props.src, name: asset.props.name || '', mimeType: asset.props.mimeType || '' }) : null
 }

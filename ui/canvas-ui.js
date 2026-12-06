@@ -65,6 +65,6 @@ export function CanvasUi({ interaction, beginToolDrag, navigate, attachMinimap, 
         aside: compact && h(StyleButton, { interaction, theme, onError }),
       }),
       !focus && h(MediaToolbar, { interaction, media, onError }),
-      h(CanvasContextMenu, { interaction, onError })),
+      h(CanvasContextMenu, { interaction, media, onError })),
     h(ShortcutsDialog, { interaction, width }))
 }

@@ -210,7 +210,7 @@ export function createCanvasInteraction({
   const setEdgeScrolling = enabled => { change({ edgeScrolling: Boolean(enabled) }); navigation.finishFrame() }
   // Turning 专注模式 on closes the interface's dialog, as the old one's (H16, #459).
   const dialogs = createDialogs({ read, change })
-  const contextMenu = createContextMenu({ read, change, selection, kindOf: id => index.getRecord(id)?.type, canRun: id => actions.available(id) })
+  const contextMenu = createContextMenu({ read, change, selection, store: session.store, canRun: id => actions.available(id) })
   const preferences = createPreferences({ read, change: patch => { change(patch); if (patch.focusMode) dialogs.set(null) }, keep: {
     snapping: setSnapping, creation: patch => creation.setOptions(patch), theme: patch => themes.set(patch),
     keyboard: ({ enabled }) => keyboard.shortcuts(enabled), edge: ({ enabled }) => setEdgeScrolling(enabled),
