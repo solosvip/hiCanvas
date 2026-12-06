@@ -127,6 +127,13 @@ export const uiText = Object.freeze({
     name: actions.link, close: '关闭', url: 'URL', placeholder: 'https://example.com', hint: '链接将在新标签页中打开。', invalid: '链接必须是有效 URL。',
     cancel: '取消', submit: '继续', clear: '清除',
   }),
+  // The panel under a chosen AI image frame (#447), the old one's words.
+  generationPanel: Object.freeze({
+    name: 'AI 图片生成', model: '生图模型', loading: '加载模型…', noModel: '请添加生图模型', reference: '参考图', choose: '选择参考图',
+    preview: n => `参考图 ${n}`, remove: n => `移除参考图 ${n}`, prompt: '自定义 prompt', placeholder: '描述你想生成的图片',
+    send: '发送生成请求', generate: '生成', generating: '生成中', sending: '正在生成，请稍候…', sent: '已提交生成任务', failed: '发送失败，请重试。',
+    notPicture: '请选择图片文件。', tooMany: n => `最多支持 ${n} 张参考图。`,
+  }),
   pageEdit: Object.freeze({ start: '编辑文本', done: '完成编辑', saving: '正在保存网页内容', failed: '网页内容保存失败，请重试' }),
   exportMenu: Object.freeze({
     name: '导出', formats: '导出格式', film: '导出为影片', image: '导出为图片', html: '导出为 HTML',

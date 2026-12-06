@@ -63,6 +63,7 @@ import { createPreferences } from './preferences.js'
 import { createDialogs } from './dialogs.js'
 import { createContextMenu } from './context-menu.js'
 import { describeMediaToolbar } from './media-toolbar.js'
+import { describeGenerationPanel } from './generation-panel.js'
 
 const same = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b)
 const sameList = (a, b) => a.length === b.length && a.every((item, i) => same(item, b[i]))
@@ -385,8 +386,7 @@ export function createCanvasInteraction({
     getContextMenu() { assertActive(); return contextMenu.get() },
     closeContextMenu(options) { assertActive(); contextMenu.close(options) },
     runAction(id, options) { assertActive(); return actions.run(id, options) },
-    // Undo and redo as ⌘Z and ⇧⌘Z do them, and whether there is anything left for them, as the
-    // host last said (#439).
+    // Undo and redo as ⌘Z and ⇧⌘Z do them, and whether there is anything left for them, as the host last said (#439).
     undo() { assertActive(); return stepHistory('undo') },
     redo() { assertActive(); return stepHistory('redo') },
     canUndo() { assertActive(); return session.state.get().history.undo },
@@ -420,6 +420,7 @@ export function createCanvasInteraction({
     // values outside Store. Host owns Enter/blur/Escape, finish saves once.
     getAiFrameSize() { assertActive(); return aiFrameSize.get() },
     getMediaToolbar() { assertActive(); return describeMediaToolbar(context) },
+    getGenerationPanel() { assertActive(); return describeGenerationPanel(context) },
     editAiFrameSize(action) { assertActive(); return aiFrameSize.action(action) },
     // Validate the whole patch; change editable leaves only, never group opacity.
     // No selection edits session defaults only. Active text joins its existing
@@ -471,8 +472,7 @@ export function createCanvasInteraction({
       if (input.type.startsWith('pointer_') && input.point && input.target === 'canvas') pointer = input
       if (input.type.startsWith('pointer_')) longPress.observe(input, read().toolId === 'select')
       if (input.type.startsWith('key_') && pointer) pointer = { ...pointer, altKey: input.altKey, ctrlKey: input.ctrlKey, metaKey: input.metaKey }
-      // Pressed with a finger or a pen, until a mouse is pressed again: what it is
-      // moved over in between says nothing (I09, I11).
+      // Pressed with a finger or a pen, until a mouse is pressed again: what it is moved over in between says nothing (I09, I11).
       if (input.type === 'pointer_down' && read().isCoarsePointer !== isTouch(input)) change({ isCoarsePointer: isTouch(input) })
       clipboard.observeKeys(input)
       try {

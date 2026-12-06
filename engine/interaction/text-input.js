@@ -47,7 +47,7 @@ export function createTextInput(context, editing) {
       // Failed saves retain the existing draft/conflict and reported error.
       // Focus adapters need not own an asynchronous save's rejection.
       // The format bar belongs to the text it edits; its own keys stay with it.
-      if (!textOwnsFocus(input) && !input.isComposing) return Promise.resolve(editing.blur()).catch(() => false)
+      if (!textOwnsFocus(input) && !input.isComposing) return Promise.resolve(editing.blur(input.owner)).catch(() => false)
     },
     dispose() { disposed = true; pending = null } }
 }

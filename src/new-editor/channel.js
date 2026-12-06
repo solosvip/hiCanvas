@@ -73,6 +73,9 @@ export function createCanvasChannel({
     // What the image toolbar's annotation buttons send (#443): pictures made by the image model, a
     // screenshot kept with the board, a request to the Agent.
     submitImageJob: body => request('/api/images/jobs', { method: 'POST', body }),
+    // The image models the generation panel sends with (#447), and the one chosen for every panel.
+    imageModels: () => request('/api/image-models'),
+    selectImageModel: modelId => request('/api/image-models/active', { method: 'PUT', body: { modelId } }),
     saveReference: body => request('/api/canvas/reference', { method: 'POST', body }),
     // A web page's or film's words edited in place (#443), saved as a new file of it, only on the
     // version of the board it was based on.
