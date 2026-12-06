@@ -11,6 +11,7 @@ import { createSelectionTargets } from './targets.js'
 import { createPicking } from './pick.js'
 import { createSelectionNavigation } from './selection-navigation.js'
 import { createSelectionShortcuts } from './selection-shortcuts.js'
+import { createAnnouncements } from './announcements.js'
 import { createSelectionActions } from './selection-actions.js'
 import { createClipboardActions } from './clipboard.js'
 import { createDuplicateMemory } from './duplicate-memory.js'
@@ -94,6 +95,7 @@ export function createCanvasInteraction({
   const initial = session.store.allRecords(), activePage = pageId || initial.find(r => r.typeName === 'page')?.id
   const index = createSpatialIndex(initial, activePage), targets = createSelectionTargets(index, activePage, initial)
   const duplicates = createDuplicateMemory(index)
+  const announcements = createAnnouncements({ session, targets, read, change })
   const content = createCameraContent(initial, index, activePage), selection = createSelectionFrame(initial, index), chromes = createSelectionChrome({ index, selection }), hints = createHints({ index, targets, selection })
   const state = atom('canvas interaction', Object.freeze({ toolId: toolIds[0], focusedGroupId: activePage, isWrapMode: false, isPenMode: false, selectedIds: Object.freeze([]), selectionRotation: null, hoveredId: null, bindingTargetId: null, bindingPlaces: null, dropFrameId: null, isCoarsePointer: false, handleCursor: null, cursorRotation: 0, marquee: null, scribble: null, textEditing: null, interactingVideoId: null, interactingEmbedId: null, videoPlayback: Object.freeze({}), camera: Object.freeze(checkedCamera(camera)), mode: 'idle', viewport: checkedViewport(viewport), contentOffscreen: false, edgeScrolling: Boolean(edgeScrolling), needsFrame: false, temporaryTool: null, inputContext: checkedInputContext(inputContext), shortcutsEnabled: Boolean(shortcutsEnabled), overlays: Object.freeze([]), lastError: null, lastNotice: null }))
   let disposed = false, tool, laserTool, switchingTool = false, navigation, minimap, keyboard, cropTool, connectionEditing, noteEditing, videoInput, imageAlt, embeds, bookmarks, aiFrameSize, selectionKeys, actions, snaps, clipboard, flatten, lastTime = -Infinity
@@ -129,6 +131,7 @@ export function createCanvasInteraction({
     flatten?.sync(next)
     next.aiFrameSizeEditing = aiFrameSize?.sync(next) || null
     duplicates.selectionChanged(next.selectedIds)
+    next.announcement = announcements.sync(next, previous)
     if (next.selectedIds !== previous.selectedIds && !Object.hasOwn(patch, 'selectionRotation')) next.selectionRotation = null
     if (next.hoveredId && !targets.isSelectable(next.hoveredId)) next.hoveredId = null
     if (next.bindingTargetId && (next.toolId !== previous.toolId || !targets.isHoldable(next.bindingTargetId))) next.bindingTargetId = null
@@ -177,8 +180,7 @@ export function createCanvasInteraction({
   }
   function report(error) { change({ lastError: Object.freeze({ code: error.code || 'interaction', message: error.message }) }) }
   function cancelTool() {
-    // Context loss cancels real and comma pointers together. Recreate the
-    // shared counter so neither a previous click nor an unreleased press leaks.
+    // Context loss cancels real and comma pointers together. Recreate the shared counter so neither a previous click nor an unreleased press leaks.
     countClicks = createClickCounter(); clipboard?.cancel(); actions?.cancel(); selectionKeys?.cancel(); connectionEditing?.cancel(); noteEditing?.cancel(); snaps?.clear(); longPress.cancel()
     if (switchingTool && tool === laserTool) laserTool.leave(Math.max(0, lastTime))
     else tool?.cancel()
@@ -293,22 +295,19 @@ export function createCanvasInteraction({
   function dispatchCore(input) {
     // Laser tails own no editing gesture and continue while other tools save.
     if (input.type === 'frame' && laserTool?.needsFrame) laserTool.frame(input.time)
-    // History rejection must preserve the active editing gesture. Runtime
-    // owns busy/conflict checks; never route its rejection through tool.cancel.
+    // History rejection must preserve the active editing gesture. Runtime owns busy/conflict checks; never route its rejection through tool.cancel.
     if (matchesCanvasShortcut('history', input)) return stepHistory(input.shiftKey ? 'redo' : 'undo')
     // A preference owns no gesture and no transaction, so it never waits for one.
     if (themes.handle(input) || preferences.handle(input) || dialogs.handle(input) || contextMenu.handle(input)) return true
     if (session.state.get().isSubmitting) {
-      // Laser owns no document gesture: a pending undo must not swallow its
-      // physical release/cancel, leaving a permanently held session overlay.
+      // Laser owns no document gesture: a pending undo must not swallow its physical release/cancel, leaving a permanently held session overlay.
       if (tool === laserTool && (['pointer_up', 'pointer_cancel'].includes(input.type) || input.type === 'key_down' && matchesCanvasShortcut('escape', input))) return tool.dispatch(input)
       if (input.type === 'frame') navigation.finishFrame()
       return
     }
     // Held still for half a second with the select tool, a press is dragged as if moved (#299).
     if (input.type === 'frame' && longPress.due(input.time)) dispatchCore({ ...pointer, type: 'pointer_move', time: input.time, longPress: true })
-    // Count only input that reaches the canvas: a rejected click must not
-    // prime a later double click (#139). The minimap keeps native dblclick.
+    // Count only input that reaches the canvas: a rejected click must not prime a later double click (#139). The minimap keeps native dblclick.
     input = countClicks(input)
     if (embeds.handle(input)) return true
     // ⌘U: the host lets the user choose pictures or videos (old app, #400), once nothing else is under way.
@@ -339,22 +338,20 @@ export function createCanvasInteraction({
     if (styled.handled) { navigation.finishFrame(); return styled.result }
     const acted = actions.handle(input)
     if (acted.handled) { navigation.finishFrame(); return acted.result ?? true }
-    // Native legacy: idle draw/highlight Escape leaves the tool and retains
-    // selection. Active Escape continues to cancel only the current stroke.
+    // Native legacy: idle draw/highlight Escape leaves the tool and retains selection. Active Escape continues to cancel only the current stroke.
     if (input.type === 'key_down' && matchesCanvasShortcut('escape', input) && ['draw', 'highlight'].includes(read().toolId) && read().mode === 'idle' && !session.state.get().isGestureActive && read().shortcutsEnabled) {
       if (toolIds.includes('select')) setTool('select')
       navigation.finishFrame(); return true
     }
-    // Idle Escape still belongs to the active creation tool (leave it), while
-    // select's idle Escape clears selection. Active Escape cancels the gesture.
+    // Idle Escape still belongs to the active creation tool (leave it), while select's idle Escape clears selection. Active Escape cancels the gesture.
     const creationEscape = input.type === 'key_down' && matchesCanvasShortcut('escape', input) && creationToolIds.includes(read().toolId)
     const trailEscape = matchesCanvasShortcut('escape', input) && ['eraser', 'laser'].includes(read().toolId)
     if (!creationEscape && !trailEscape && selectionKeys.handle(input)) { navigation.cancel(); navigation.finishFrame(); return true }
     if (drawKeys.handle(input)) { navigation.finishFrame(); return true }
+    if (announcements.handle(input)) { navigation.finishFrame(); return true }
     if (toolIds.includes('eraser') && matchesCanvasShortcut('tool-eraser', input)) { setTool('eraser'); navigation.finishFrame(); return true }
     if (toolIds.includes('laser') && matchesCanvasShortcut('tool-laser', input)) { if (read().toolId !== 'laser') setTool('laser'); navigation.finishFrame(); return true }
-    // Keyboard ownership, history/busy rejection and click counting have all
-    // run before tool shortcuts. Mod+A belongs to selection; bare A to creation.
+    // Keyboard ownership, history/busy rejection and click counting have all run before tool shortcuts. Mod+A belongs to selection; bare A to creation.
     const created = creation.handle(input)
     if (created.handled) { navigation.finishFrame(); return created.result ?? true }
     const numbered = toolbarButtons.handle(input)
@@ -369,7 +366,7 @@ export function createCanvasInteraction({
     // defaults. History/commit promises retain their normal error contract.
     return input.type.startsWith('key_') ? result ?? (routed.handled || cropped.handled || input.key === 'Escape') : result
   }
-  return Object.freeze({
+  const api = Object.freeze({
     state: Object.freeze({ get: read }),
     tools: Object.freeze([...toolIds]),
     // Only what is passed changes: { preference, system }. state.theme is the result.
@@ -440,6 +437,8 @@ export function createCanvasInteraction({
     numberToolbarButtons(buttons) { assertActive(); toolbarButtons.number(buttons) },
     setWrapMode(enabled) { assertActive(); change({ isWrapMode: Boolean(enabled) }) },
     select(action) { assertActive(); if (session.state.get().isSubmitting) return false; navigation.cancel(); cancelTool(); return selectionNavigation.run(action) },
+    // 跳到画布内容 (I01): the first object in reading order chosen and brought into view, and the keys to the board, empty or not.
+    skipToContent() { const chosen = api.select('first'); onRequestFocus?.('canvas'); return chosen },
     setInputContext(value) { assertActive(); keyboard.context(value); return textInput.contextChanged() },
     setShortcutsEnabled(enabled) { assertActive(); keyboard.shortcuts(enabled) },
     cropImage(action) { assertActive(); try { return cropTool.action(action) } catch (error) { cropTool.cancel(); report(error); throw error } },
@@ -497,4 +496,5 @@ export function createCanvasInteraction({
     },
     dispose() { if (disposed) return; flatten.dispose(); links.dispose(); bookmarks.dispose(); aiFrameSize.dispose(); styles.dispose(); imageAlt.dispose(); embeds.dispose(); clipboard.dispose(); noteEditing.dispose(); textInput.dispose(); textEditing.dispose(); keyboard.cancel(); minimap.cancel(); navigation.cancel(); cropTool.finish(); cancelTool(); laserTool?.cancel(); actions.dispose(); stop(); disposed = true },
   })
+  return api
 }
