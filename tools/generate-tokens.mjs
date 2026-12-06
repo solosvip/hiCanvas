@@ -114,7 +114,7 @@ const uiTokens = {
   navigationBreakpoint: 'spacing-navigation-breakpoint', shortcutsBreakpoint: 'spacing-shortcuts-breakpoint',
   compactBreakpoint: 'spacing-compact-breakpoint',
   genOffset: 'spacing-ui-gen-offset', genMin: 'spacing-ui-gen-min', genMax: 'spacing-ui-gen-max', genEdge: 'spacing-ui-gen-edge',
-  genBottom: 'spacing-ui-gen-bottom', genHeight: 'spacing-ui-gen-height',
+  genBottom: 'spacing-ui-gen-bottom', genHeight: 'spacing-ui-gen-height', showBreakpoint: 'spacing-ui-show-breakpoint',
 }
 const tooltipDelay = Number(/--motion-ui-tooltip-delay: (\d+)ms;/.exec(css)?.[1])
 if (!Number.isFinite(tooltipDelay)) throw new Error('界面令牌缺少 ui-tooltip-delay 毫秒数')

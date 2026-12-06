@@ -14,11 +14,9 @@ import { readSlidesAnnotation } from './slides-annotation-steps.mjs'
 // the set locked (⇧L lets it go) and chosen with the right button, the toolbar over it. In both themes. The same steps run on the old interface, for the
 // readings kept in slides-toolbar-readings.json, and on the new editor, checked against them; the
 // page is read with the image and page toolbars' helpers. The ids in test ids, addresses and requests
-// are each board's own: they are read without them.
-// Until it comes here with #447, the old toolbar's 演示幻灯片 is hidden as it is read, the toolbar standing
-// as it does without it.
+// are each board's own: they are read without them. 演示幻灯片 (#447) stands between 导出 and 按标注修改;
+// what it opens is slides-show-scenario.mjs's.
 const full = [140, 546], empty = [1220, 546], away = [700, 120]
-const later = ['tool.cowart-slides-present']
 
 // The made-up slide sets, added through the board's own routes with its revision (`api(path, method,
 // body)` asks the service, `id` names the board): their frames and the note (red words, as the
@@ -89,11 +87,6 @@ const catchSaves = () => {
   }
   return true
 }
-const hide = ids => {
-  const style = document.getElementById('probe-later') ?? document.head.appendChild(Object.assign(document.createElement('style'), { id: 'probe-later' }))
-  style.textContent = `${ids.map(id => `[data-testid="${id}"]`).join(',')}{display:none!important}`
-  return true
-}
 
 export async function readSlidesToolbar(driver, { theme = 'light' } = {}) {
   const r = {}, { read, steps, key, choose, press } = toolbarSteps(driver), page = expression => readPageToolbarPage(driver, expression)
@@ -131,7 +124,6 @@ export async function readSlidesToolbar(driver, { theme = 'light' } = {}) {
     return { seen, again, saves: await saves(), failure: await page('t => t.failure()') }
   }
   await steps.start(theme, away); await still(driver)
-  await driver.run(`(${hide})(${JSON.stringify(later)})`)
 
   // The set chosen: the toolbar, 导出 and the hint over it.
   await choose(full); await steps.move(away); await still(driver)

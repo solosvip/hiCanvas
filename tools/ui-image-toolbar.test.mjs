@@ -144,8 +144,8 @@ test('选中生成的网页或影片：「AI 网页工具栏」「AI 影片工�
 })
 
 // #443 part 5: a slide set's toolbar, with 导出 (its own test id, as the old one's), greyed while the set
-// has no pages; a locked set's too.
-test('选中 AI 幻灯片：「AI 幻灯片工具栏」上「导出」（开菜单）和「按标注修改」，测试编号同旧版；没有页时导出变灰、没有按标注修改；锁着的也有', async () => {
+// has no pages; a locked set's too. 演示幻灯片 (#447) after it, there with no pages too, opening its show.
+test('选中 AI 幻灯片：工具栏上「导出」（开菜单）「演示幻灯片」「按标注修改」，测试编号同旧版；没有页时导出变灰、没有按标注修改；锁着的也有', async () => {
   const frame = (id, x) => ({ type: 'create_shape', id, shapeType: 'frame', x, y: 600, props: { w: 500, h: 200 }, meta: { cowartAiSlides: true } })
   const page = { type: 'create_shape', id: 'shape:page', shapeType: 'image', parentId: 'shape:deck', x: 20, y: 20,
     props: { w: 200, h: 120, assetId: 'asset:image-grid' } }
@@ -156,8 +156,11 @@ test('选中 AI 幻灯片：「AI 幻灯片工具栏」上「导出」（开菜�
     await f.click(110, 595)
     const bar = f.draw()
     assert.match(bar, /<div role="toolbar" aria-label="AI 幻灯片工具栏" data-testid="slides-toolbar"/)
-    const edit = ['slides-toolbar', 'tool.cowart-export-slides-shape:deck', 'tool.cowart-slides-annotation-edit']
-    assert.deepEqual([ids(bar), labels(bar)], [edit, ['导出', '按标注修改']])
+    const edit = ['slides-toolbar', 'tool.cowart-export-slides-shape:deck', 'tool.cowart-slides-present', 'tool.cowart-slides-annotation-edit']
+    assert.deepEqual([ids(bar), labels(bar)], [edit, ['导出', '演示幻灯片', '按标注修改']])
+    const present = bar.match(/<button[^>]*data-testid="tool.cowart-slides-present"[^>]*>.*?<\/button>/)[0]
+    for (const part of [/tabindex="-1"/, /class="ui-button ui-tool-labelled ui-slides-present"/, /ui-icon-unmasked/]) assert.match(present, part)
+    assert.ok(present.endsWith('<span class="ui-annotation-name">演示幻灯片</span></button>'))
     assert.match(trigger(bar), /aria-haspopup="menu"/)
     assert.doesNotMatch(trigger(bar), /disabled/)
     // 按标注修改 (#443 part 5b): a highlighter, as the web page's, its kind, out of the order of Tab.
@@ -167,7 +170,7 @@ test('选中 AI 幻灯片：「AI 幻灯片工具栏」上「导出」（开菜�
     assert.ok(button.endsWith('<span class="ui-annotation-name">按标注修改</span></button>'))
     await f.click(910, 595)
     assert.match(trigger(f.draw()), /disabled=""/, '没有页')
-    assert.deepEqual(ids(f.draw()), ['slides-toolbar', 'tool.cowart-export-slides-shape:empty'], '没有页就没有按标注修改，同旧版')
+    assert.deepEqual(ids(f.draw()), ['slides-toolbar', 'tool.cowart-export-slides-shape:empty', 'tool.cowart-slides-present'], '没有页就没有按标注修改，同旧版')
     await f.session.commitCommands([{ type: 'update', id: 'shape:deck', changes: { isLocked: true } }])
     f.interaction.select('clear')
     await f.interaction.dispatch({ time: 1e6, type: 'pointer_down', point: { x: 110, y: 595 }, button: 2, buttons: 2 })

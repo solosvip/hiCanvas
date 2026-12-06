@@ -27,4 +27,5 @@ export const genMax = 640
 export const genEdge = 16
 export const genBottom = 88
 export const genHeight = 336
+export const showBreakpoint = 900
 export const tooltipDelay = 700

@@ -119,8 +119,14 @@ export const uiText = Object.freeze({
   }),
   filmToolbar: Object.freeze({ name: 'AI 影片工具栏' }),
   slidesToolbar: Object.freeze({
-    name: 'AI 幻灯片工具栏',
+    name: 'AI 幻灯片工具栏', present: '演示幻灯片',
     annotations: Object.freeze({ edit: Object.freeze({ idle: '按标注修改', sending: '按标注修改中', sent: '按标注修改已发送', error: '按标注修改失败，请重试' }) }),
+  }),
+  // A slide set's show (#447), the old one's words; a set saved under the old English name is called by the Chinese one, as there.
+  slidesShow: Object.freeze({
+    name: 'AI 幻灯片演示器', close: '关闭演示页', pages: '翻页控制', previous: '上一页', next: '下一页', play: '播放', leave: '退出播放',
+    list: '幻灯片页面预览', jump: n => `跳转到第 ${n} 页`, page: n => `第 ${n} 页`, preview: n => `第 ${n} 页预览`, counter: (at, of) => `${at} / ${of}`,
+    empty: '把图片或网页草稿拖入 AI 幻灯片后即可演示。', loading: '正在加载…', deck: saved => !saved || saved === 'AI Slides' ? 'AI 幻灯片' : saved,
   }),
   // 编辑链接 (#443), as the old dialog's words on 2026-12-06.
   linkDialog: Object.freeze({

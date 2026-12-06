@@ -1,0 +1,70 @@
+import './test-sandbox.mjs'
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { createElement as h } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { createCanvasInteraction, createEditorSession, executeCanvasCommands } from '../engine/index.js'
+import { SlidesShow } from '../ui/slides-show.js'
+import { uiText } from '../ui/text.js'
+import { createImageGallery } from './renderer-preview/image-fixtures.js'
+import { memoryTransport } from './renderer-preview/transport.js'
+
+// #447 part 4: a slide set's show as the interface draws it first (before its pages are measured and
+// drawn by the host). Where its parts stand, how they look and what pressing and the keys do are held to
+// the old one's readings by the native check slides-show.
+const frame = (id, x, name) => ({
+  type: 'create_shape', id, shapeType: 'frame', x, y: 600, props: { w: 500, h: 200, ...name && { name } }, meta: { cowartAiSlides: true },
+})
+const page = (id, x) => ({
+  type: 'create_shape', id, shapeType: 'image', parentId: 'shape:deck', x, y: 20, props: { w: 256, h: 144, assetId: 'asset:image-grid' },
+})
+async function setup() {
+  const { snapshot } = executeCanvasCommands(createImageGallery().snapshot, [
+    frame('shape:deck', 100, 'AI Slides'), frame('shape:empty', 900, 'Quarterly'), page('shape:one', 20), page('shape:two', 300),
+  ])
+  const session = await createEditorSession({ actor: 'ui-slides-show', transport: memoryTransport(snapshot) })
+  const interaction = createCanvasInteraction({ session, edgeScrolling: false })
+  const draw = (id, width = 1440) => renderToStaticMarkup(h(SlidesShow, { interaction, id, media: {}, width, onClose() {} }))
+  return { draw, close: () => { interaction.dispose(); session.dispose() } }
+}
+const labels = markup => [...markup.matchAll(/aria-label="([^"]+)"/g)].map(([, label]) => label)
+
+test('演示页：对话框；顶上关闭、名字、上一页（第一页时灰）、页数、下一页、播放；左边按顺序的页，第一页标出', async () => {
+  const f = await setup()
+  try {
+    const shown = f.draw('shape:deck')
+    assert.match(shown, /^<section role="dialog" aria-modal="true" aria-label="AI 幻灯片演示器" tabindex="-1" class="ui-show">/)
+    assert.deepEqual(labels(shown), ['AI 幻灯片演示器', '关闭演示页', '翻页控制', '上一页', '下一页', '幻灯片页面预览', '跳转到第 1 页', '跳转到第 2 页'])
+    assert.match(shown, /<div class="ui-show-deck">AI 幻灯片<\/div>/, '旧的英文名照旧版叫「AI 幻灯片」')
+    assert.match(shown, /aria-label="上一页" disabled=""/)
+    assert.doesNotMatch(shown, /aria-label="下一页" disabled/)
+    assert.match(shown, /<span>1 \/ 2<\/span>/)
+    assert.match(shown, /<button type="button" class="ui-show-button ui-show-play">.*播放<\/button>/)
+    assert.match(shown, /class="ui-show-thumb ui-show-thumb-on" aria-label="跳转到第 1 页"/)
+    assert.match(shown, /class="ui-show-thumb" aria-label="跳转到第 2 页"/)
+    assert.match(shown, /<span class="ui-show-shell" style="aspect-ratio:256 \/ 144">/)
+    assert.equal((shown.match(/ui-icon-unmasked/g) ?? []).length, 4, '图标照旧版画成 SVG')
+    assert.match(f.draw('shape:deck', 900), /class="ui-show ui-show-narrow"/, '窄窗口')
+  } finally { f.close() }
+})
+
+test('没有页的演示：0 / 0，翻页和播放都不能按，中间一句提示；不是幻灯片就不画', async () => {
+  const f = await setup()
+  try {
+    const shown = f.draw('shape:empty')
+    assert.match(shown, /<div class="ui-show-deck">Quarterly<\/div>/)
+    assert.match(shown, /<span>0 \/ 0<\/span>/)
+    assert.match(shown, /aria-label="上一页" disabled=""/)
+    assert.match(shown, /aria-label="下一页" disabled=""/)
+    assert.match(shown, /class="ui-show-button ui-show-play" disabled=""/)
+    assert.match(shown, new RegExp(`<div class="ui-show-empty">${uiText.slidesShow.empty}</div>`))
+    assert.match(shown, /<aside class="ui-show-list" aria-label="幻灯片页面预览"><\/aside>/)
+    assert.equal(f.draw('shape:image-0'), '')
+  } finally { f.close() }
+})
+
+test('演示页的字：页数、跳转和页名按第几页说', () => {
+  const text = uiText.slidesShow
+  assert.deepEqual([text.counter(2, 5), text.jump(3), text.page(4), text.preview(1)], ['2 / 5', '跳转到第 3 页', '第 4 页', '第 1 页预览'])
+  assert.deepEqual([text.deck(''), text.deck('AI Slides'), text.deck('路演')], ['AI 幻灯片', 'AI 幻灯片', '路演'])
+})

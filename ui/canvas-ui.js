@@ -14,6 +14,7 @@ import { StylePanel } from './style-panel.js'
 import { StyleButton } from './style-button.js'
 import { MediaToolbar } from './media-toolbar.js'
 import { GenerationPanel } from './generation-panel.js'
+import { SlidesShow } from './slides-show.js'
 
 // What a window `width` wide moves (#451), as the old one: at minimap-breakpoint and below, the
 // quick buttons into a tab over the toolbar; at compact-breakpoint and below, the style panel into
@@ -32,7 +33,7 @@ export const narrowLayout = width => ({ tab: width > 0 && width <= minimapBreakp
 // only the button that leaves it (#458); the dialogs 键盘快捷方式 (#459) and 编辑链接 (#443); the board's right-click
 // menu (#440), opened from a point on it; the style panel at the top right (#441); in a narrow
 // window the parts it moves (#451); the toolbar over a chosen image (#443); the panel under a chosen AI
-// image frame, in 专注模式 too (#447). The other parts follow (#431).
+// image frame, in 专注模式 too, and a slide set's show over everything, opened from its toolbar (#447). The other parts follow (#431).
 export function CanvasUi({ interaction, beginToolDrag, navigate, attachMinimap, media, generation, onError = () => {} }) {
   const theme = useValue('ui theme', () => interaction.state.get().theme, [interaction])
   const focus = useFocusMode(interaction)
@@ -49,6 +50,7 @@ export function CanvasUi({ interaction, beginToolDrag, navigate, attachMinimap, 
     return () => watch.disconnect()
   }, [])
   const { tab: narrow, card: compact } = narrowLayout(width)
+  const [showing, setShowing] = useState(null)
   return h(UiRoot, { theme, className: 'ui-canvas' },
     h('div', { className: 'ui-canvas-area', ref: root }),
     h('div', { className: 'ui-layout' },
@@ -66,8 +68,9 @@ export function CanvasUi({ interaction, beginToolDrag, navigate, attachMinimap, 
         interaction, beginToolDrag, width, onError, tab: narrow && h(QuickActions, { interaction, opens: 'above', onError }),
         aside: compact && h(StyleButton, { interaction, theme, onError }),
       }),
-      !focus && h(MediaToolbar, { interaction, media, onError }),
+      !focus && h(MediaToolbar, { interaction, media, onPresent: setShowing, onError }),
       generation && h(GenerationPanel, { interaction, generation, onError }),
       h(CanvasContextMenu, { interaction, media, onError })),
-    h(ShortcutsDialog, { interaction, width }), h(LinkDialog, { interaction }))
+    h(ShortcutsDialog, { interaction, width }), h(LinkDialog, { interaction }),
+    showing && h(SlidesShow, { key: showing, interaction, id: showing, media, width, onClose: () => setShowing(null) }))
 }

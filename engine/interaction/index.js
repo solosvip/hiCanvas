@@ -64,6 +64,7 @@ import { createDialogs } from './dialogs.js'
 import { createContextMenu } from './context-menu.js'
 import { describeMediaToolbar } from './media-toolbar.js'
 import { describeGenerationPanel } from './generation-panel.js'
+import { describeSlidesShow } from './slides-show.js'
 
 const same = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b)
 const sameList = (a, b) => a.length === b.length && a.every((item, i) => same(item, b[i]))
@@ -299,8 +300,7 @@ export function createCanvasInteraction({
     // A preference owns no gesture and no transaction, so it never waits for one.
     if (themes.handle(input) || preferences.handle(input) || dialogs.handle(input) || contextMenu.handle(input)) return true
     if (session.state.get().isSubmitting) {
-      // Laser owns no document gesture: a pending undo must not swallow its
-      // physical release/cancel, leaving a permanently held session overlay.
+      // Laser owns no document gesture: a pending undo must not swallow its physical release/cancel, leaving a permanently held session overlay.
       if (tool === laserTool && (['pointer_up', 'pointer_cancel'].includes(input.type) || input.type === 'key_down' && matchesCanvasShortcut('escape', input))) return tool.dispatch(input)
       if (input.type === 'frame') navigation.finishFrame()
       return
@@ -416,11 +416,11 @@ export function createCanvasInteraction({
     // styles the tool in hand makes its shape with, none for one that makes no styled shape (#441).
     // Group queries include locked descendants, so Mixed can remain after a set.
     getStyles() { assertActive(); return styles.get() },
-    // Single editable AI frame only; field drafts are immutable query/state
-    // values outside Store. Host owns Enter/blur/Escape, finish saves once.
+    // Single editable AI frame only; drafts are immutable state outside Store. Host owns Enter/blur/Escape, finish saves once.
     getAiFrameSize() { assertActive(); return aiFrameSize.get() },
     getMediaToolbar() { assertActive(); return describeMediaToolbar(context) },
     getGenerationPanel() { assertActive(); return describeGenerationPanel(context) },
+    getSlidesShow(id) { assertActive(); return describeSlidesShow(context, id) },
     editAiFrameSize(action) { assertActive(); return aiFrameSize.action(action) },
     // Validate the whole patch; change editable leaves only, never group opacity.
     // No selection edits session defaults only. Active text joins its existing

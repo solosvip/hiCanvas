@@ -1,6 +1,6 @@
 import { react } from '@tldraw/state'
 import { createEditorSession, createCanvasInteraction, canvasToolRegistry } from '../../engine/index.js'
-import { mountCanvasRenderer, prepareCanvasFonts, loadGeneratedFrame, measureFrameTitle } from '../../renderer/index.js'
+import { mountCanvasRenderer, mountSlidePage, prepareCanvasFonts, loadGeneratedFrame, measureFrameTitle } from '../../renderer/index.js'
 import { mountCanvasUi } from '../../ui/index.js'
 import { canvasHandleMetrics } from './handle-metrics.js'
 import { drawInteraction } from './draw-interaction.js'
@@ -140,12 +140,13 @@ export async function mountNewEditor(host, {
       navigate: action => input.navigate(action, null, view.performance.now()),
       attachMinimap: place => attachMinimap(place, interaction, { store: session.store, pageId, host: canvas, dispatch: input.dispatch }),
       // The media toolbar's 替换, 下载原图, 按标注修改 and 按标注生成网页, a page's or film's 导出 and 完成编辑,
-      // and a slide set's 导出 (#443).
+      // a slide set's 导出 (#443), and the pages of its show drawn as the board draws them (#447).
       media: {
         replace: id => media?.chooseReplacement(id), download: file => saveOriginal(document, file),
         annotate: (kind, id) => annotations[kind](id), exportPage: createPageExport({ session, document, host: canvas }),
         exportSlides: createSlidesExport({ session, channel, document, host: canvas, theme: () => interaction.state.get().theme }),
         editPage: id => pageEdit.begin(id), finishPageEdit: id => pageEdit.finish(id),
+        slidePage: (place, options) => mountSlidePage(place, { ...options, store: session.store, loadGeneratedFrame }),
       },
       // The panel under an AI image frame: the image models and its prompt sent (#447).
       generation: createImageGeneration({ session, channel, pageId }),
