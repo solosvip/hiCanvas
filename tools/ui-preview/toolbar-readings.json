@@ -2335,7 +2335,808 @@
      "tools.hand",
      true
     ]
-   ]
+   ],
+   "narrow": {
+    "w700": {
+     "bar": [
+      8,
+      824,
+      596,
+      48
+     ],
+     "items": [
+      [
+       "handle",
+       8,
+       824,
+       28,
+       48
+      ],
+      [
+       "annotation",
+       32,
+       824,
+       76,
+       48
+      ],
+      [
+       "separator",
+       110,
+       837,
+       1,
+       22
+      ],
+      [
+       "select",
+       113,
+       824,
+       48,
+       48
+      ],
+      [
+       "hand",
+       157,
+       824,
+       48,
+       48
+      ],
+      [
+       "ai-image",
+       201,
+       824,
+       48,
+       48
+      ],
+      [
+       "ai-draft",
+       245,
+       824,
+       48,
+       48
+      ],
+      [
+       "ai-film",
+       289,
+       824,
+       48,
+       48
+      ],
+      [
+       "ai-slides",
+       333,
+       824,
+       48,
+       48
+      ],
+      [
+       "separator",
+       383,
+       837,
+       1,
+       22
+      ],
+      [
+       "asset",
+       386,
+       824,
+       48,
+       48
+      ],
+      [
+       "draw",
+       430,
+       824,
+       48,
+       48
+      ],
+      [
+       "eraser",
+       474,
+       824,
+       48,
+       48
+      ],
+      [
+       "ellipse",
+       518,
+       824,
+       48,
+       48
+      ],
+      [
+       "more-button",
+       564,
+       824,
+       40,
+       48
+      ]
+     ],
+     "tab": {
+      "box": [
+       16,
+       782,
+       188,
+       44
+      ],
+      "background-color": "rgb(237, 240, 242)",
+      "border-top": "2px solid rgb(249, 250, 251)",
+      "border-right": "2px solid rgb(249, 250, 251)",
+      "border-bottom": "2px solid rgb(249, 250, 251)",
+      "border-left": "2px solid rgb(249, 250, 251)",
+      "border-radius": "11px 11px 0px 0px",
+      "box-shadow": "none"
+     },
+     "lock": null,
+     "tabItems": [
+      [
+       "quick-actions.undo",
+       18,
+       784,
+       40,
+       40
+      ],
+      [
+       "quick-actions.redo",
+       54,
+       784,
+       40,
+       40
+      ],
+      [
+       "quick-actions.delete",
+       90,
+       784,
+       40,
+       40
+      ],
+      [
+       "quick-actions.duplicate",
+       126,
+       784,
+       40,
+       40
+      ],
+      [
+       "actions-menu.button",
+       162,
+       784,
+       40,
+       40
+      ]
+     ]
+    },
+    "w600": {
+     "bar": [
+      8,
+      824,
+      468,
+      48
+     ],
+     "items": [
+      [
+       "handle",
+       8,
+       824,
+       28,
+       48
+      ],
+      [
+       "annotation",
+       32,
+       824,
+       76,
+       48
+      ],
+      [
+       "separator",
+       110,
+       837,
+       1,
+       22
+      ],
+      [
+       "select",
+       113,
+       824,
+       43,
+       48
+      ],
+      [
+       "hand",
+       152,
+       824,
+       43,
+       48
+      ],
+      [
+       "ai-image",
+       191,
+       824,
+       43,
+       48
+      ],
+      [
+       "ai-draft",
+       230,
+       824,
+       43,
+       48
+      ],
+      [
+       "ai-film",
+       269,
+       824,
+       43,
+       48
+      ],
+      [
+       "ai-slides",
+       308,
+       824,
+       43,
+       48
+      ],
+      [
+       "separator",
+       353,
+       837,
+       1,
+       22
+      ],
+      [
+       "asset",
+       356,
+       824,
+       43,
+       48
+      ],
+      [
+       "ellipse",
+       395,
+       824,
+       43,
+       48
+      ],
+      [
+       "more-button",
+       436,
+       824,
+       40,
+       48
+      ]
+     ],
+     "tab": {
+      "box": [
+       16,
+       782,
+       188,
+       44
+      ],
+      "background-color": "rgb(237, 240, 242)",
+      "border-top": "2px solid rgb(249, 250, 251)",
+      "border-right": "2px solid rgb(249, 250, 251)",
+      "border-bottom": "2px solid rgb(249, 250, 251)",
+      "border-left": "2px solid rgb(249, 250, 251)",
+      "border-radius": "11px 11px 0px 0px",
+      "box-shadow": "none"
+     },
+     "lock": null,
+     "tabItems": [
+      [
+       "quick-actions.undo",
+       18,
+       784,
+       40,
+       40
+      ],
+      [
+       "quick-actions.redo",
+       54,
+       784,
+       40,
+       40
+      ],
+      [
+       "quick-actions.delete",
+       90,
+       784,
+       40,
+       40
+      ],
+      [
+       "quick-actions.duplicate",
+       126,
+       784,
+       40,
+       40
+      ],
+      [
+       "actions-menu.button",
+       162,
+       784,
+       40,
+       40
+      ]
+     ],
+     "card": {
+      "box": [
+       484,
+       824,
+       43,
+       48
+      ],
+      "background-color": "rgb(252, 252, 252)",
+      "border-top": "0px",
+      "border-right": "0px",
+      "border-bottom": "0px",
+      "border-left": "0px",
+      "border-radius": "11px",
+      "box-shadow": "rgba(0, 0, 0, 0.16) 0px 0px 2px 0px, rgba(0, 0, 0, 0.24) 0px 2px 3px 0px, rgba(0, 0, 0, 0.1) 0px 2px 6px 0px, rgb(255, 255, 255) 0px 0px 0px 1px inset"
+     },
+     "button": {
+      "box": [
+       484,
+       824,
+       43,
+       48
+      ],
+      "tile": null,
+      "ring": null,
+      "color": "rgb(29, 29, 29)",
+      "background-color": "rgba(0, 0, 0, 0)",
+      "border-radius": "0px",
+      "cursor": "pointer",
+      "label": "样式",
+      "pressed": null,
+      "tab": 0,
+      "title": "样式"
+     },
+     "swatch": {
+      "at": [
+       13.5,
+       16,
+       16,
+       16
+      ],
+      "color": "rgb(29, 29, 29)"
+     }
+    },
+    "pen": {
+     "bar": [
+      8,
+      824,
+      468,
+      48
+     ],
+     "items": [
+      [
+       "handle",
+       8,
+       824,
+       28,
+       48
+      ],
+      [
+       "annotation",
+       32,
+       824,
+       76,
+       48
+      ],
+      [
+       "separator",
+       110,
+       837,
+       1,
+       22
+      ],
+      [
+       "select",
+       113,
+       824,
+       43,
+       48
+      ],
+      [
+       "hand",
+       152,
+       824,
+       43,
+       48
+      ],
+      [
+       "ai-image",
+       191,
+       824,
+       43,
+       48
+      ],
+      [
+       "ai-draft",
+       230,
+       824,
+       43,
+       48
+      ],
+      [
+       "ai-film",
+       269,
+       824,
+       43,
+       48
+      ],
+      [
+       "ai-slides",
+       308,
+       824,
+       43,
+       48
+      ],
+      [
+       "separator",
+       353,
+       837,
+       1,
+       22
+      ],
+      [
+       "asset",
+       356,
+       824,
+       43,
+       48
+      ],
+      [
+       "draw",
+       395,
+       824,
+       43,
+       48
+      ],
+      [
+       "more-button",
+       436,
+       824,
+       40,
+       48
+      ]
+     ],
+     "tab": {
+      "box": [
+       16,
+       782,
+       188,
+       44
+      ],
+      "background-color": "rgb(237, 240, 242)",
+      "border-top": "2px solid rgb(249, 250, 251)",
+      "border-right": "2px solid rgb(249, 250, 251)",
+      "border-bottom": "2px solid rgb(249, 250, 251)",
+      "border-left": "2px solid rgb(249, 250, 251)",
+      "border-radius": "11px 11px 0px 0px",
+      "box-shadow": "none"
+     },
+     "lock": null,
+     "tabItems": [
+      [
+       "quick-actions.undo",
+       18,
+       784,
+       40,
+       40
+      ],
+      [
+       "quick-actions.redo",
+       54,
+       784,
+       40,
+       40
+      ],
+      [
+       "quick-actions.delete",
+       90,
+       784,
+       40,
+       40
+      ],
+      [
+       "quick-actions.duplicate",
+       126,
+       784,
+       40,
+       40
+      ],
+      [
+       "actions-menu.button",
+       162,
+       784,
+       40,
+       40
+      ]
+     ],
+     "card": {
+      "box": [
+       484,
+       824,
+       43,
+       48
+      ],
+      "background-color": "rgb(252, 252, 252)",
+      "border-top": "0px",
+      "border-right": "0px",
+      "border-bottom": "0px",
+      "border-left": "0px",
+      "border-radius": "11px",
+      "box-shadow": "rgba(0, 0, 0, 0.16) 0px 0px 2px 0px, rgba(0, 0, 0, 0.24) 0px 2px 3px 0px, rgba(0, 0, 0, 0.1) 0px 2px 6px 0px, rgb(255, 255, 255) 0px 0px 0px 1px inset"
+     },
+     "button": {
+      "box": [
+       484,
+       824,
+       43,
+       48
+      ],
+      "tile": null,
+      "ring": null,
+      "color": "rgb(29, 29, 29)",
+      "background-color": "rgba(0, 0, 0, 0)",
+      "border-radius": "0px",
+      "cursor": "pointer",
+      "label": "样式",
+      "pressed": null,
+      "tab": 0,
+      "title": "样式"
+     },
+     "swatch": {
+      "at": [
+       13.5,
+       16,
+       16,
+       16
+      ],
+      "color": "rgb(29, 29, 29)"
+     }
+    },
+    "styles": {
+     "at": [
+      [
+       -105,
+       -292,
+       148,
+       284
+      ]
+     ],
+     "tile": {
+      "color": "rgba(0, 0, 0, 0)",
+      "image": "linear-gradient(0deg, transparent, rgba(0, 0, 0, 0.043))",
+      "inset": "4px",
+      "radius": "8px"
+     },
+     "active": "slider",
+     "after": "mobile-styles.button"
+    },
+    "actions": {
+     "at": [
+      [
+       -54,
+       -190,
+       148,
+       184
+      ]
+     ],
+     "tile": {
+      "color": "rgba(0, 0, 0, 0)",
+      "image": "linear-gradient(0deg, transparent, rgba(0, 0, 0, 0.043))",
+      "inset": "4px",
+      "radius": "6px"
+     },
+     "active": "dialog",
+     "after": "actions-menu.button"
+    },
+    "tabs": [
+     "main-menu.button",
+     "minimap.zoom-menu-button",
+     "actions-menu.button",
+     "tools.hand",
+     "mobile-styles.button"
+    ],
+    "dragged": {
+     "bar": [
+      48,
+      744,
+      468,
+      48
+     ],
+     "items": [
+      [
+       "handle",
+       48,
+       744,
+       28,
+       48
+      ],
+      [
+       "annotation",
+       72,
+       744,
+       76,
+       48
+      ],
+      [
+       "separator",
+       150,
+       757,
+       1,
+       22
+      ],
+      [
+       "select",
+       153,
+       744,
+       43,
+       48
+      ],
+      [
+       "hand",
+       192,
+       744,
+       43,
+       48
+      ],
+      [
+       "ai-image",
+       231,
+       744,
+       43,
+       48
+      ],
+      [
+       "ai-draft",
+       270,
+       744,
+       43,
+       48
+      ],
+      [
+       "ai-film",
+       309,
+       744,
+       43,
+       48
+      ],
+      [
+       "ai-slides",
+       348,
+       744,
+       43,
+       48
+      ],
+      [
+       "separator",
+       393,
+       757,
+       1,
+       22
+      ],
+      [
+       "asset",
+       396,
+       744,
+       43,
+       48
+      ],
+      [
+       "draw",
+       435,
+       744,
+       43,
+       48
+      ],
+      [
+       "more-button",
+       476,
+       744,
+       40,
+       48
+      ]
+     ],
+     "tab": {
+      "box": [
+       56,
+       702,
+       188,
+       44
+      ],
+      "background-color": "rgb(237, 240, 242)",
+      "border-top": "2px solid rgb(249, 250, 251)",
+      "border-right": "2px solid rgb(249, 250, 251)",
+      "border-bottom": "2px solid rgb(249, 250, 251)",
+      "border-left": "2px solid rgb(249, 250, 251)",
+      "border-radius": "11px 11px 0px 0px",
+      "box-shadow": "none"
+     },
+     "lock": null,
+     "tabItems": [
+      [
+       "quick-actions.undo",
+       58,
+       704,
+       40,
+       40
+      ],
+      [
+       "quick-actions.redo",
+       94,
+       704,
+       40,
+       40
+      ],
+      [
+       "quick-actions.delete",
+       130,
+       704,
+       40,
+       40
+      ],
+      [
+       "quick-actions.duplicate",
+       166,
+       704,
+       40,
+       40
+      ],
+      [
+       "actions-menu.button",
+       202,
+       704,
+       40,
+       40
+      ]
+     ],
+     "card": {
+      "box": [
+       524,
+       744,
+       43,
+       48
+      ],
+      "background-color": "rgb(252, 252, 252)",
+      "border-top": "0px",
+      "border-right": "0px",
+      "border-bottom": "0px",
+      "border-left": "0px",
+      "border-radius": "11px",
+      "box-shadow": "rgba(0, 0, 0, 0.16) 0px 0px 2px 0px, rgba(0, 0, 0, 0.24) 0px 2px 3px 0px, rgba(0, 0, 0, 0.1) 0px 2px 6px 0px, rgb(255, 255, 255) 0px 0px 0px 1px inset"
+     },
+     "button": {
+      "box": [
+       524,
+       744,
+       43,
+       48
+      ],
+      "tile": null,
+      "ring": null,
+      "color": "rgb(29, 29, 29)",
+      "background-color": "rgba(0, 0, 0, 0)",
+      "border-radius": "0px",
+      "cursor": "pointer",
+      "label": "样式",
+      "pressed": null,
+      "tab": 0,
+      "title": "样式"
+     },
+     "swatch": {
+      "at": [
+       13.5,
+       16,
+       16,
+       16
+      ],
+      "color": "rgb(29, 29, 29)"
+     }
+    }
+   }
   },
   "dark": {
    "rest": {

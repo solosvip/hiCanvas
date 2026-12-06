@@ -23,7 +23,7 @@ export function TooltipProvider({ children }) {
     h(T.Provider, { delayDuration: tooltipDelay, skipDelayDuration: skipDelay, disableHoverableContent: true }, children))
 }
 
-export function Tooltip({ content, side = 'top', children }) {
+export function Tooltip({ content, side = 'top', unseen = true, children }) {
   const container = usePortalContainer()
   const shown = useContext(Shown)
   const [open, setOpen] = useState(false), [quiet, setQuiet] = useState(false)
@@ -44,9 +44,15 @@ export function Tooltip({ content, side = 'top', children }) {
   // at once. Focus the keyboard did not bring (a panel focusing its first part after a click)
   // opens it unseen, as the old interface's does: nothing shows, but the next hint the pointer
   // finds shows at once (#439). The pointer on this one shows it, and so do the keys when they bring
-  // the focus back (Esc closing the panel it opened with a click, #461).
+  // the focus back (Esc closing the panel it opened with a click, #461). A part that is not a
+  // button (the slider's thumb, `unseen: false`) opens nothing then, as the old one's, so that Esc
+  // closes the panel it is in rather than its unseen hint (#451).
   const onFocus = event => {
-    if (!event.currentTarget.matches?.(':focus-visible')) { setQuiet(true); return }
+    if (!event.currentTarget.matches?.(':focus-visible')) {
+      if (unseen) setQuiet(true)
+      else event.preventDefault()
+      return
+    }
     event.preventDefault()
     setQuiet(false)
     if (!shown || !hintWaits(shown.current, performance.now())) { change(true); return }

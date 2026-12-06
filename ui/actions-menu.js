@@ -37,12 +37,22 @@ export function actionsAvailable(interaction) {
   return names
 }
 
-// The 操作 button at the end of the row and its panel below it (#439), as the old one: what does
+// The 操作 button at the end of the row and its panel below it (#439), or above it (`opens`, #451),
+// as the old one: what does
 // not fit the selection greyed, the keyboard's arrows moving along the buttons (round from end to
 // start) and Home and End to either end, a choice leaving the panel open on it. 编辑链接 closes
 // the panel first: the link is edited from where the focus goes back to (the editing layer will
 // not open it from inside an open panel).
-export function ActionsMenu({ interaction, onError }) {
+// With nothing in it to press, the panel takes the focus itself as it opens, as the old one does
+// (#451), rather than its row of greyed buttons.
+const focusPanelItself = event => {
+  const panel = event.target
+  if (panel.querySelector('button:not(:disabled)')) return
+  event.preventDefault()
+  panel.focus()
+}
+
+export function ActionsMenu({ interaction, opens = 'below', onError }) {
   const [open, setOpen] = useState(false)
   const opener = useRef(null), afterClose = useAfterClose(opener, onError)
   // Read as one string, so that the panel draws again only when one of them changes.
@@ -51,10 +61,10 @@ export function ActionsMenu({ interaction, onError }) {
   const grouping = useValue('actions grouping', () => interaction.groupingAction(), [interaction])
   const run = action => press(() => interaction.runAction(action), onError)
   const button = (id, props) => rowButton(`actions-menu.${id}`, props)
-  const trigger = button('button', { icon: EllipsisVertical, label: text.actions, ref: opener, 'data-opens': 'below' })
+  const trigger = button('button', { icon: EllipsisVertical, label: text.actions, ref: opener, 'data-opens': opens })
   return h(Popover, {
-    trigger, open, onOpenChange: setOpen, side: 'bottom', sideOffset: menuOffset, className: 'ui-actions-panel', 'data-testid': 'actions-menu.content',
-    onCloseAutoFocus: afterClose.onCloseAutoFocus,
+    trigger, open, onOpenChange: setOpen, side: opens === 'below' ? 'bottom' : 'top', sideOffset: menuOffset, className: 'ui-actions-panel',
+    'data-testid': 'actions-menu.content', onCloseAutoFocus: afterClose.onCloseAutoFocus, onOpenAutoFocus: focusPanelItself,
   }, h(T.Root, { className: 'ui-actions-grid', 'aria-label': text.actions, loop: true },
     buttons.map(([id, action, icon]) => button(id, {
       icon, label: text.panel[action], shortcut: canvasShortcutFor(`action-${action}`), disabled: !available.has(action), onClick: () => run(action),

@@ -56,9 +56,10 @@ const toolbar = parts => {
   // The key each button shown names after its name (the names are each app's own words, #434).
   const keysNamed = () => shown(document.querySelectorAll('[data-testid^="tools."]'))
     .map(e => [idOf(e), e.getAttribute('aria-label')?.split(' — ')[1] ?? null])
-  // Where Tab has put the focus, by test id, else its role or tag (not its words, which differ, #434); and
-  // whether a hint shows (#490).
-  const stop = () => (e => e.dataset?.testid || e.getAttribute('role') || e.tagName.toLowerCase())(document.activeElement)
+  // Where Tab has put the focus, by test id, else its role or tag (not its words, which differ, #434),
+  // a panel holding it by its role (#451); and whether a hint shows (#490).
+  const stop = () => (e => e.getAttribute('role') === 'dialog' ? 'dialog'
+    : e.dataset?.testid || e.getAttribute('role') || e.tagName.toLowerCase())(document.activeElement)
   const hinting = () => Boolean(document.querySelector('[role="tooltip"]'))
   return { find, items, look, words, looks, panel, active, current, hint, lock, shape, box, keysNamed, stop, hinting }
 }
@@ -189,5 +190,72 @@ export async function readToolbar(driver, { theme = 'light' } = {}) {
   }
   await key('ArrowRight'); await driver.wait(80)
   r.keyWalk.push(['→', ...await read(driver, 't => [t.stop(), t.hinting()]')])
+  r.narrow = await readNarrow(driver, { key, letter, at })
+  await driver.cdp('Emulation.clearDeviceMetricsOverride', {}); await driver.wait(400)
   return r
+}
+
+// In a narrow window (#451), read alike in both: the quick buttons' tab standing on the bar (its
+// look, by the first part up from 撤销 with a colour), the bar's tools, the style panel's button on
+// its card beside the bar and the colour square on it, the lock; what the button and 操作 open,
+// above them; Tab's round through them; and what goes along when the bar is dragged.
+const narrowParts = `t => {
+  const up = (e, test) => { while (e && !test(e)) e = e.parentElement; return e }
+  const filled = e => getComputedStyle(e).backgroundColor !== 'rgba(0, 0, 0, 0)'
+  // A border of no width is read without its colour, which nothing shows.
+  const side = v => v.startsWith('0px ') ? '0px' : v
+  const looks = e => e && { box: t.box(e), ...Object.fromEntries(['background-color', 'border-top', 'border-right', 'border-bottom', 'border-left',
+    'border-radius', 'box-shadow'].map(k => [k, side(getComputedStyle(e).getPropertyValue(k))])) }
+  const undo = t.find('quick-actions.undo'), card = t.find('mobile-styles.button'), tab = undo && up(undo, filled)
+  const swatch = card && [...card.querySelectorAll('*')].find(filled), b = card && t.box(card), s = swatch && t.box(swatch)
+  return { bar: t.looks().bar.box, items: t.items(), tab: looks(tab), lock: t.lock()?.box ?? null,
+    tabItems: tab && [...tab.querySelectorAll('button')].filter(e => e.getBoundingClientRect().width).map(e => [e.dataset.testid, ...t.box(e)]),
+    card: looks(card && up(card, filled)), button: card && { ...t.look('mobile-styles.button'), icon: undefined, shape: undefined, title: card.title },
+    swatch: s && { at: [s[0] - b[0], s[1] - b[1], s[2], s[3]], color: getComputedStyle(swatch).backgroundColor } }
+}`
+// Where a panel opens from its button, to the whole pixel below: the new one's panels are put on
+// whole pixels at 1× (the old one's are not), half a pixel right of the old one's beside a button
+// on a half pixel; on a 2× screen both are where the old one is.
+const opened = `(t, name) => {
+  const b = t.box(t.find(name)), p = [...document.querySelectorAll('[data-radix-popper-content-wrapper]')].map(e => t.box(e.firstElementChild))
+  return { at: p.map(r => [Math.floor(r[0] - b[0]), Math.floor(r[1] - b[1]), r[2], r[3]]), tile: t.look(name).tile, active: t.stop() }
+}`
+const kept = /^(main-menu|quick-actions|actions-menu|minimap|tool-lock|tools\.|mobile-styles|style\.|toolbar)/
+
+async function readNarrow(driver, { key, letter, at }) {
+  const n = {}, parts = () => read(driver, narrowParts)
+  const size = async width => {
+    await driver.cdp('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: false }); await driver.wait(400)
+  }
+  const board = width => [width - 30, 760]
+  await size(700); await letter('v'); await driver.click(...board(700))
+  n.w700 = await parts()
+  await size(600); await driver.click(...board(600))
+  n.w600 = await parts()
+  await letter('d'); await driver.wait(200)
+  n.pen = await parts()
+  await driver.click(...await at('mobile-styles.button')); await driver.wait(400)
+  n.styles = await read(driver, `t => (${opened})(t, 'mobile-styles.button')`)
+  await key('Escape'); await driver.wait(300)
+  n.styles.after = await read(driver, 't => t.stop()')
+  await letter('v'); await driver.click(...board(600))
+  await driver.click(...await at('actions-menu.button')); await driver.wait(400)
+  n.actions = await read(driver, `t => (${opened})(t, 'actions-menu.button')`)
+  await key('Escape'); await driver.wait(300)
+  n.actions.after = await read(driver, 't => t.stop()')
+  // Tab from the board with the pen, through what is shown, to the style panel's button.
+  await driver.click(...board(600)); await letter('d')
+  n.tabs = []
+  for (let i = 0; i < 16 && n.tabs.at(-1) !== 'mobile-styles.button'; i++) {
+    await key('Tab'); await driver.wait(80)
+    const stop = await read(driver, 't => t.stop()')
+    if (kept.test(stop)) n.tabs.push(stop)
+  }
+  await key('Escape'); await driver.click(...board(600))
+  const handle = await at('handle')
+  await driver.mouse('mouseMoved', ...handle); await driver.mouse('mousePressed', ...handle); await driver.wait(100)
+  for (let i = 1; i <= 8; i++) { await driver.mouse('mouseMoved', handle[0] + i * 5, handle[1] - i * 10, { buttons: 1 }); await driver.wait(60) }
+  await driver.mouse('mouseReleased', handle[0] + 40, handle[1] - 80); await driver.wait(400)
+  n.dragged = await parts()
+  return n
 }

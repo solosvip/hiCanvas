@@ -18,4 +18,5 @@ export const zoomMenuOffset = 8
 export const minimapBreakpoint = 840
 export const navigationBreakpoint = 580
 export const shortcutsBreakpoint = 1024
+export const compactBreakpoint = 640
 export const tooltipDelay = 700
