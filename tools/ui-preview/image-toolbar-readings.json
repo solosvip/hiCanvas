@@ -1,0 +1,2788 @@
+{
+ "taken": "2026-12-05",
+ "from": "旧版界面的发布构建（vite build 后由本机预览服务打开），离屏 Electron 1440×900，系统浅色、深色由 ⌘/ 切换，合成画板上三个形状和两张自带文件的图片（一张名字带扩展名，一张不带）；步骤与读法都在 image-toolbar-scenario.mjs，两边同一套（#443 第一部分）",
+ "readings": {
+  "light": {
+   "none": null,
+   "chosen": {
+    "bar": {
+     "box": [
+      726,
+      552,
+      388,
+      40
+     ],
+     "color": "rgb(252, 252, 252)",
+     "radius": "9px",
+     "rim": [
+      "0",
+      "0",
+      "0",
+      "0"
+     ],
+     "box-shadow": "rgba(0, 0, 0, 0.28) 0px 1px 2px 0px, rgba(0, 0, 0, 0.14) 0px 2px 6px 0px, rgb(255, 255, 255) 0px 0px 0px 1px inset",
+     "padding": "0px 2px",
+     "items": [
+      [
+       "tool.image-replace",
+       0,
+       0,
+       40,
+       40
+      ],
+      [
+       "tool.image-crop",
+       36,
+       0,
+       40,
+       40
+      ],
+      [
+       "tool.image-download",
+       72,
+       0,
+       40,
+       40
+      ],
+      [
+       "tool.image-alt-text",
+       108,
+       0,
+       40,
+       40
+      ],
+      [
+       "tool.cowart-annotation-edit",
+       144,
+       0,
+       110,
+       40
+      ],
+      [
+       "tool.cowart-annotation-html",
+       250,
+       0,
+       138,
+       40
+      ]
+     ]
+    },
+    "looks": [
+     [
+      "tool.image-replace",
+      {
+       "tile": null,
+       "ring": null,
+       "color": "rgb(46, 46, 46)",
+       "background-color": "rgba(0, 0, 0, 0)",
+       "border-radius": "0px",
+       "cursor": "pointer",
+       "label": "替换",
+       "pressed": null,
+       "tab": -1,
+       "shape": [
+        "path d=M10.3 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10l-3.1-3.1a2 2 0 0 0-2.814.014L6 21",
+        "path d=m14 19.5 3-3 3 3",
+        "path d=M17 22v-5.5",
+        "circle cx=9 cy=9 r=2"
+       ],
+       "icon": {
+        "at": [
+         12.5,
+         12.5,
+         15,
+         15
+        ],
+        "color": "rgb(46, 46, 46)"
+       },
+       "mark": null,
+       "disabled": false
+      }
+     ],
+     [
+      "tool.image-crop",
+      {
+       "tile": null,
+       "ring": null,
+       "color": "rgb(46, 46, 46)",
+       "background-color": "rgba(0, 0, 0, 0)",
+       "border-radius": "0px",
+       "cursor": "pointer",
+       "label": "裁剪",
+       "pressed": null,
+       "tab": -1,
+       "shape": [
+        "path d=M6 2v14a2 2 0 0 0 2 2h14",
+        "path d=M18 22V8a2 2 0 0 0-2-2H2"
+       ],
+       "icon": {
+        "at": [
+         12.5,
+         12.5,
+         15,
+         15
+        ],
+        "color": "rgb(46, 46, 46)"
+       },
+       "mark": null,
+       "disabled": false
+      }
+     ],
+     [
+      "tool.image-download",
+      {
+       "tile": null,
+       "ring": null,
+       "color": "rgb(46, 46, 46)",
+       "background-color": "rgba(0, 0, 0, 0)",
+       "border-radius": "0px",
+       "cursor": "pointer",
+       "label": "下载原图",
+       "pressed": null,
+       "tab": -1,
+       "shape": [
+        "path d=M12 15V3",
+        "path d=M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4",
+        "path d=m7 10 5 5 5-5"
+       ],
+       "icon": {
+        "at": [
+         12.5,
+         12.5,
+         15,
+         15
+        ],
+        "color": "rgb(46, 46, 46)"
+       },
+       "mark": null,
+       "disabled": false
+      }
+     ],
+     [
+      "tool.image-alt-text",
+      {
+       "tile": null,
+       "ring": null,
+       "color": "rgb(46, 46, 46)",
+       "background-color": "rgba(0, 0, 0, 0)",
+       "border-radius": "0px",
+       "cursor": "pointer",
+       "label": "替代文本",
+       "pressed": null,
+       "tab": -1,
+       "shape": null,
+       "icon": null,
+       "mark": {
+        "middle": [
+         20,
+         20
+        ],
+        "text": "文",
+        "font": [
+         "Inter, ui-sans-serif, system-ui, -apple-system, \"system-ui\", \"Segoe UI\", sans-serif",
+         "13px",
+         "500",
+         "rgb(46, 46, 46)",
+         "auto",
+         "optimizelegibility"
+        ]
+       },
+       "disabled": false
+      }
+     ],
+     [
+      "tool.cowart-annotation-edit",
+      {
+       "tile": null,
+       "ring": null,
+       "color": "rgb(46, 46, 46)",
+       "background-color": "rgba(0, 0, 0, 0)",
+       "border-radius": "0px",
+       "cursor": "pointer",
+       "label": "按标注修改",
+       "pressed": null,
+       "tab": -1,
+       "shape": [
+        "path d=m9 11-6 6v3h9l3-3",
+        "path d=m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"
+       ],
+       "icon": {
+        "at": [
+         12,
+         12.5,
+         15,
+         15
+        ],
+        "color": "rgb(46, 46, 46)"
+       },
+       "mark": null,
+       "disabled": false
+      }
+     ],
+     [
+      "tool.cowart-annotation-html",
+      {
+       "tile": null,
+       "ring": null,
+       "color": "rgb(46, 46, 46)",
+       "background-color": "rgba(0, 0, 0, 0)",
+       "border-radius": "0px",
+       "cursor": "pointer",
+       "label": "按标注生成网页",
+       "pressed": null,
+       "tab": -1,
+       "shape": [
+        "rect height=16 rx=2 width=20 x=2 y=4",
+        "path d=M10 4v4",
+        "path d=M2 8h20",
+        "path d=M6 4v4"
+       ],
+       "icon": {
+        "at": [
+         13,
+         12.5,
+         15,
+         15
+        ],
+        "color": "rgb(46, 46, 46)"
+       },
+       "mark": null,
+       "disabled": false
+      }
+     ]
+    ]
+   },
+   "hints": {
+    "tool.image-replace": {
+     "at": [
+      0,
+      -31,
+      40,
+      21
+     ],
+     "point": [
+      15,
+      -10,
+      10,
+      5
+     ],
+     "text": "替换",
+     "background-color": "rgb(9, 11, 12)",
+     "color": "rgb(255, 255, 255)",
+     "padding": "2px 8px",
+     "border-radius": "4px",
+     "font-size": "12px",
+     "font-weight": "400",
+     "line-height": "normal",
+     "pointColor": "rgb(9, 11, 12)"
+    },
+    "tool.image-crop": {
+     "at": [
+      0,
+      -31,
+      40,
+      21
+     ],
+     "point": [
+      15,
+      -10,
+      10,
+      5
+     ],
+     "text": "裁剪",
+     "background-color": "rgb(9, 11, 12)",
+     "color": "rgb(255, 255, 255)",
+     "padding": "2px 8px",
+     "border-radius": "4px",
+     "font-size": "12px",
+     "font-weight": "400",
+     "line-height": "normal",
+     "pointColor": "rgb(9, 11, 12)"
+    },
+    "tool.image-download": {
+     "at": [
+      -12,
+      -31,
+      64,
+      21
+     ],
+     "point": [
+      15,
+      -10,
+      10,
+      5
+     ],
+     "text": "下载原图",
+     "background-color": "rgb(9, 11, 12)",
+     "color": "rgb(255, 255, 255)",
+     "padding": "2px 8px",
+     "border-radius": "4px",
+     "font-size": "12px",
+     "font-weight": "400",
+     "line-height": "normal",
+     "pointColor": "rgb(9, 11, 12)"
+    },
+    "tool.image-alt-text": {
+     "at": [
+      -12,
+      -31,
+      64,
+      21
+     ],
+     "point": [
+      15,
+      -10,
+      10,
+      5
+     ],
+     "text": "替代文本",
+     "background-color": "rgb(9, 11, 12)",
+     "color": "rgb(255, 255, 255)",
+     "padding": "2px 8px",
+     "border-radius": "4px",
+     "font-size": "12px",
+     "font-weight": "400",
+     "line-height": "normal",
+     "pointColor": "rgb(9, 11, 12)"
+    }
+   },
+   "crop": {
+    "bar": {
+     "box": [
+      819,
+      552,
+      203,
+      40
+     ],
+     "color": "rgb(252, 252, 252)",
+     "radius": "9px",
+     "rim": [
+      "0",
+      "0",
+      "0",
+      "0"
+     ],
+     "box-shadow": "rgba(0, 0, 0, 0.28) 0px 1px 2px 0px, rgba(0, 0, 0, 0.14) 0px 2px 6px 0px, rgb(255, 255, 255) 0px 0px 0px 1px inset",
+     "padding": "0px 2px",
+     "items": [
+      [
+       "slider",
+       12,
+       12,
+       14,
+       14
+      ],
+      [
+       "tool.image-aspect-ratio",
+       121,
+       0,
+       42,
+       40
+      ],
+      [
+       "tool.image-crop-confirm",
+       163,
+       0,
+       40,
+       40
+      ]
+     ]
+    },
+    "looks": [
+     [
+      "tool.image-aspect-ratio",
+      {
+       "tile": null,
+       "ring": null,
+       "color": "rgb(46, 46, 46)",
+       "background-color": "rgba(0, 0, 0, 0)",
+       "border-radius": "0px",
+       "cursor": "pointer",
+       "label": "纵横比",
+       "pressed": null,
+       "tab": -1,
+       "shape": [
+        "path d=M3 7V5a2 2 0 0 1 2-2h2",
+        "path d=M17 3h2a2 2 0 0 1 2 2v2",
+        "path d=M21 17v2a2 2 0 0 1-2 2h-2",
+        "path d=M7 21H5a2 2 0 0 1-2-2v-2"
+       ],
+       "icon": {
+        "at": [
+         12,
+         11,
+         18,
+         18
+        ],
+        "color": "rgb(46, 46, 46)"
+       },
+       "mark": null,
+       "disabled": false
+      }
+     ],
+     [
+      "tool.image-crop-confirm",
+      {
+       "tile": null,
+       "ring": null,
+       "color": "rgb(46, 46, 46)",
+       "background-color": "rgba(0, 0, 0, 0)",
+       "border-radius": "0px",
+       "cursor": "pointer",
+       "label": "确定",
+       "pressed": null,
+       "tab": -1,
+       "shape": [
+        "path d=M20 6 9 17l-5-5"
+       ],
+       "icon": {
+        "at": [
+         13,
+         12.5,
+         15,
+         15
+        ],
+        "color": "rgb(46, 46, 46)"
+       },
+       "mark": null,
+       "disabled": false
+      }
+     ]
+    ],
+    "slider": {
+     "box": [
+      0,
+      0,
+      125,
+      40
+     ],
+     "slider": [
+      12,
+      0,
+      101,
+      40
+     ],
+     "value": "0",
+     "min": "0",
+     "max": "100",
+     "track": {
+      "box": [
+       12,
+       4,
+       101,
+       32
+      ],
+      "background-color": "rgba(0, 0, 0, 0)",
+      "border-radius": "0px",
+      "border-width": "0px",
+      "border-style": "none",
+      "box-shadow": "none",
+      "cursor": "pointer",
+      "line": {
+       "content": "\"\"",
+       "top": "14px",
+       "height": "3px",
+       "left": "0px",
+       "right": "0px",
+       "border-radius": "14px",
+       "background-color": "rgba(0, 0, 0, 0.1)"
+      }
+     },
+     "range": {
+      "box": [
+       12,
+       18,
+       0,
+       3
+      ],
+      "background-color": "rgb(49, 130, 237)",
+      "border-radius": "14px",
+      "border-width": "0px",
+      "border-style": "none",
+      "box-shadow": "none"
+     },
+     "thumb": {
+      "box": [
+       12,
+       12,
+       14,
+       14
+      ],
+      "background-color": "rgb(252, 252, 252)",
+      "border-radius": "999px",
+      "border-width": "0px",
+      "border-style": "none",
+      "box-shadow": "rgb(46, 46, 46) 0px 0px 0px 2px inset",
+      "cursor": "grab"
+     }
+    },
+    "active": "slider",
+    "keys": [
+     [
+      "ArrowUp",
+      1,
+      [
+       0,
+       0,
+       330.2,
+       227
+      ]
+     ],
+     [
+      "ArrowRight",
+      2,
+      [
+       0,
+       0,
+       336.5,
+       231.4
+      ]
+     ],
+     [
+      "ArrowLeft",
+      1,
+      [
+       0,
+       0,
+       330.2,
+       227
+      ]
+     ],
+     [
+      "ArrowDown",
+      0,
+      [
+       0,
+       0,
+       320,
+       220
+      ]
+     ],
+     [
+      "PageUp",
+      10,
+      [
+       0,
+       0,
+       373.7,
+       256.9
+      ]
+     ],
+     [
+      "PageDown",
+      0,
+      [
+       0,
+       0,
+       320,
+       220
+      ]
+     ],
+     [
+      "End",
+      100,
+      [
+       0,
+       0,
+       960,
+       660
+      ]
+     ],
+     [
+      "Home",
+      0,
+      [
+       0,
+       0,
+       320,
+       220
+      ]
+     ]
+    ],
+    "held": [
+     50,
+     [
+      0,
+      0,
+      551.7,
+      379.3
+     ],
+     "slider"
+    ],
+    "dragged": [
+     50,
+     [
+      0,
+      0,
+      551.7,
+      379.3
+     ]
+    ],
+    "undone": [
+     0,
+     [
+      0,
+      0,
+      320,
+      220
+     ]
+    ],
+    "menu": {
+     "middle": "centred",
+     "above": 8,
+     "height": 220,
+     "button": null,
+     "background-color": "rgb(252, 252, 252)",
+     "border-radius": "9px",
+     "box-shadow": "rgba(0, 0, 0, 0.28) 0px 1px 2px 0px, rgba(0, 0, 0, 0.14) 0px 2px 6px 0px, rgb(255, 255, 255) 0px 0px 0px 1px inset",
+     "padding": "0px",
+     "rows": [
+      [
+       "false",
+       false,
+       0,
+       0,
+       40,
+       null,
+       31
+      ],
+      [
+       "false",
+       false,
+       0,
+       36,
+       40,
+       null,
+       31
+      ],
+      [
+       "false",
+       false,
+       0,
+       72,
+       40,
+       null,
+       31
+      ],
+      [
+       "false",
+       false,
+       0,
+       108,
+       40,
+       null,
+       31
+      ],
+      [
+       "false",
+       false,
+       0,
+       144,
+       40,
+       null,
+       31
+      ],
+      [
+       "false",
+       false,
+       0,
+       180,
+       40,
+       null,
+       31
+      ]
+     ]
+    },
+    "menuActive": "menu",
+    "squared": {
+     "menu": {
+      "middle": "centred",
+      "above": 8,
+      "height": 220,
+      "button": null,
+      "background-color": "rgb(252, 252, 252)",
+      "border-radius": "9px",
+      "box-shadow": "rgba(0, 0, 0, 0.28) 0px 1px 2px 0px, rgba(0, 0, 0, 0.14) 0px 2px 6px 0px, rgb(255, 255, 255) 0px 0px 0px 1px inset",
+      "padding": "0px",
+      "rows": [
+       [
+        "false",
+        false,
+        0,
+        0,
+        40,
+        null,
+        31
+       ],
+       [
+        "true",
+        true,
+        0,
+        36,
+        40,
+        [
+         8,
+         12.5,
+         15,
+         15
+        ],
+        31
+       ],
+       [
+        "false",
+        false,
+        0,
+        72,
+        40,
+        null,
+        31
+       ],
+       [
+        "false",
+        false,
+        0,
+        108,
+        40,
+        null,
+        31
+       ],
+       [
+        "false",
+        false,
+        0,
+        144,
+        40,
+        null,
+        31
+       ],
+       [
+        "false",
+        false,
+        0,
+        180,
+        40,
+        null,
+        31
+       ]
+      ]
+     },
+     "image": [
+      50,
+      0,
+      220,
+      220
+     ]
+    },
+    "portrait": {
+     "menu": {
+      "middle": "centred",
+      "above": 8,
+      "height": 220,
+      "button": null,
+      "background-color": "rgb(252, 252, 252)",
+      "border-radius": "9px",
+      "box-shadow": "rgba(0, 0, 0, 0.28) 0px 1px 2px 0px, rgba(0, 0, 0, 0.14) 0px 2px 6px 0px, rgb(255, 255, 255) 0px 0px 0px 1px inset",
+      "padding": "0px",
+      "rows": [
+       [
+        "false",
+        false,
+        0,
+        0,
+        40,
+        null,
+        31
+       ],
+       [
+        "false",
+        false,
+        0,
+        36,
+        40,
+        null,
+        31
+       ],
+       [
+        "false",
+        false,
+        0,
+        72,
+        40,
+        null,
+        31
+       ],
+       [
+        "false",
+        false,
+        0,
+        108,
+        40,
+        null,
+        31
+       ],
+       [
+        "true",
+        true,
+        0,
+        144,
+        40,
+        [
+         8,
+         12.5,
+         15,
+         15
+        ],
+        31
+       ],
+       [
+        "false",
+        false,
+        0,
+        180,
+        40,
+        null,
+        31
+       ]
+      ]
+     },
+     "image": [
+      77.5,
+      0,
+      165,
+      220
+     ]
+    },
+    "original": {
+     "menu": {
+      "middle": "centred",
+      "above": 8,
+      "height": 220,
+      "button": null,
+      "background-color": "rgb(252, 252, 252)",
+      "border-radius": "9px",
+      "box-shadow": "rgba(0, 0, 0, 0.28) 0px 1px 2px 0px, rgba(0, 0, 0, 0.14) 0px 2px 6px 0px, rgb(255, 255, 255) 0px 0px 0px 1px inset",
+      "padding": "0px",
+      "rows": [
+       [
+        "true",
+        true,
+        0,
+        0,
+        40,
+        [
+         8,
+         12.5,
+         15,
+         15
+        ],
+        31
+       ],
+       [
+        "false",
+        false,
+        0,
+        36,
+        40,
+        null,
+        31
+       ],
+       [
+        "false",
+        false,
+        0,
+        72,
+        40,
+        null,
+        31
+       ],
+       [
+        "false",
+        false,
+        0,
+        108,
+        40,
+        null,
+        31
+       ],
+       [
+        "false",
+        false,
+        0,
+        144,
+        40,
+        null,
+        31
+       ],
+       [
+        "false",
+        false,
+        0,
+        180,
+        40,
+        null,
+        31
+       ]
+      ]
+     },
+     "image": [
+      0,
+      0,
+      320,
+      220
+     ]
+    },
+    "menuEscaped": {
+     "menu": false,
+     "active": "board",
+     "bar": {
+      "box": [
+       726,
+       552,
+       388,
+       40
+      ],
+      "color": "rgb(252, 252, 252)",
+      "radius": "9px",
+      "rim": [
+       "0",
+       "0",
+       "0",
+       "0"
+      ],
+      "box-shadow": "rgba(0, 0, 0, 0.28) 0px 1px 2px 0px, rgba(0, 0, 0, 0.14) 0px 2px 6px 0px, rgb(255, 255, 255) 0px 0px 0px 1px inset",
+      "padding": "0px 2px",
+      "items": [
+       [
+        "tool.image-replace",
+        0,
+        0,
+        40,
+        40
+       ],
+       [
+        "tool.image-crop",
+        36,
+        0,
+        40,
+        40
+       ],
+       [
+        "tool.image-download",
+        72,
+        0,
+        40,
+        40
+       ],
+       [
+        "tool.image-alt-text",
+        108,
+        0,
+        40,
+        40
+       ],
+       [
+        "tool.cowart-annotation-edit",
+        144,
+        0,
+        110,
+        40
+       ],
+       [
+        "tool.cowart-annotation-html",
+        250,
+        0,
+        138,
+        40
+       ]
+      ]
+     }
+    },
+    "confirmed": {
+     "bar": {
+      "box": [
+       726,
+       552,
+       388,
+       40
+      ],
+      "color": "rgb(252, 252, 252)",
+      "radius": "9px",
+      "rim": [
+       "0",
+       "0",
+       "0",
+       "0"
+      ],
+      "box-shadow": "rgba(0, 0, 0, 0.28) 0px 1px 2px 0px, rgba(0, 0, 0, 0.14) 0px 2px 6px 0px, rgb(255, 255, 255) 0px 0px 0px 1px inset",
+      "padding": "0px 2px",
+      "items": [
+       [
+        "tool.image-replace",
+        0,
+        0,
+        40,
+        40
+       ],
+       [
+        "tool.image-crop",
+        36,
+        0,
+        40,
+        40
+       ],
+       [
+        "tool.image-download",
+        72,
+        0,
+        40,
+        40
+       ],
+       [
+        "tool.image-alt-text",
+        108,
+        0,
+        40,
+        40
+       ],
+       [
+        "tool.cowart-annotation-edit",
+        144,
+        0,
+        110,
+        40
+       ],
+       [
+        "tool.cowart-annotation-html",
+        250,
+        0,
+        138,
+        40
+       ]
+      ]
+     },
+     "active": "tool.image-download"
+    },
+    "escaped": {
+     "shown": false,
+     "active": "board"
+    }
+   },
+   "alt": {
+    "bar": {
+     "box": [
+      796,
+      552,
+      248,
+      40
+     ],
+     "color": "rgb(252, 252, 252)",
+     "radius": "9px",
+     "rim": [
+      "0",
+      "0",
+      "0",
+      "0"
+     ],
+     "box-shadow": "rgba(0, 0, 0, 0.28) 0px 1px 2px 0px, rgba(0, 0, 0, 0.14) 0px 2px 6px 0px, rgb(255, 255, 255) 0px 0px 0px 1px inset",
+     "padding": "0px 2px",
+     "items": [
+      [
+       "media-toolbar.alt-text-input",
+       12,
+       0,
+       200,
+       40
+      ],
+      [
+       "tool.media-alt-text-confirm",
+       208,
+       0,
+       40,
+       40
+      ]
+     ]
+    },
+    "field": {
+     "box": [
+      12,
+      0,
+      200,
+      40
+     ],
+     "value": "",
+     "placeholder": 1,
+     "focused": true,
+     "background-color": "rgba(0, 0, 0, 0)",
+     "color": "rgb(46, 46, 46)",
+     "font-size": "12px",
+     "font-weight": "400",
+     "line-height": "normal",
+     "padding": "12px 12px 12px 0px",
+     "border-radius": "0px",
+     "border-width": "0px",
+     "outline-style": "none",
+     "-webkit-font-smoothing": "auto",
+     "text-rendering": "optimizelegibility"
+    },
+    "typed": {
+     "box": [
+      12,
+      0,
+      200,
+      40
+     ],
+     "value": "A blue picture",
+     "placeholder": 1,
+     "focused": true,
+     "background-color": "rgba(0, 0, 0, 0)",
+     "color": "rgb(46, 46, 46)",
+     "font-size": "12px",
+     "font-weight": "400",
+     "line-height": "normal",
+     "padding": "12px 12px 12px 0px",
+     "border-radius": "0px",
+     "border-width": "0px",
+     "outline-style": "none",
+     "-webkit-font-smoothing": "auto",
+     "text-rendering": "optimizelegibility"
+    },
+    "entered": {
+     "bar": {
+      "box": [
+       726,
+       552,
+       388,
+       40
+      ],
+      "color": "rgb(252, 252, 252)",
+      "radius": "9px",
+      "rim": [
+       "0",
+       "0",
+       "0",
+       "0"
+      ],
+      "box-shadow": "rgba(0, 0, 0, 0.28) 0px 1px 2px 0px, rgba(0, 0, 0, 0.14) 0px 2px 6px 0px, rgb(255, 255, 255) 0px 0px 0px 1px inset",
+      "padding": "0px 2px",
+      "items": [
+       [
+        "tool.image-replace",
+        0,
+        0,
+        40,
+        40
+       ],
+       [
+        "tool.image-crop",
+        36,
+        0,
+        40,
+        40
+       ],
+       [
+        "tool.image-download",
+        72,
+        0,
+        40,
+        40
+       ],
+       [
+        "tool.image-alt-text",
+        108,
+        0,
+        40,
+        40
+       ],
+       [
+        "tool.cowart-annotation-edit",
+        144,
+        0,
+        110,
+        40
+       ],
+       [
+        "tool.cowart-annotation-html",
+        250,
+        0,
+        138,
+        40
+       ]
+      ]
+     },
+     "active": "body"
+    },
+    "again": {
+     "box": [
+      12,
+      0,
+      200,
+      40
+     ],
+     "value": "A blue picture",
+     "placeholder": 1,
+     "focused": true,
+     "background-color": "rgba(0, 0, 0, 0)",
+     "color": "rgb(46, 46, 46)",
+     "font-size": "12px",
+     "font-weight": "400",
+     "line-height": "normal",
+     "padding": "12px 12px 12px 0px",
+     "border-radius": "0px",
+     "border-width": "0px",
+     "outline-style": "none",
+     "-webkit-font-smoothing": "auto",
+     "text-rendering": "optimizelegibility"
+    },
+    "escaped": {
+     "bar": {
+      "box": [
+       726,
+       552,
+       388,
+       40
+      ],
+      "color": "rgb(252, 252, 252)",
+      "radius": "9px",
+      "rim": [
+       "0",
+       "0",
+       "0",
+       "0"
+      ],
+      "box-shadow": "rgba(0, 0, 0, 0.28) 0px 1px 2px 0px, rgba(0, 0, 0, 0.14) 0px 2px 6px 0px, rgb(255, 255, 255) 0px 0px 0px 1px inset",
+      "padding": "0px 2px",
+      "items": [
+       [
+        "tool.image-replace",
+        0,
+        0,
+        40,
+        40
+       ],
+       [
+        "tool.image-crop",
+        36,
+        0,
+        40,
+        40
+       ],
+       [
+        "tool.image-download",
+        72,
+        0,
+        40,
+        40
+       ],
+       [
+        "tool.image-alt-text",
+        108,
+        0,
+        40,
+        40
+       ],
+       [
+        "tool.cowart-annotation-edit",
+        144,
+        0,
+        110,
+        40
+       ],
+       [
+        "tool.cowart-annotation-html",
+        250,
+        0,
+        138,
+        40
+       ]
+      ]
+     },
+     "active": "body"
+    },
+    "kept": {
+     "box": [
+      12,
+      0,
+      200,
+      40
+     ],
+     "value": "A blue picture",
+     "placeholder": 1,
+     "focused": true,
+     "background-color": "rgba(0, 0, 0, 0)",
+     "color": "rgb(46, 46, 46)",
+     "font-size": "12px",
+     "font-weight": "400",
+     "line-height": "normal",
+     "padding": "12px 12px 12px 0px",
+     "border-radius": "0px",
+     "border-width": "0px",
+     "outline-style": "none",
+     "-webkit-font-smoothing": "auto",
+     "text-rendering": "optimizelegibility"
+    },
+    "outside": false
+   },
+   "places": {
+    "top30": {
+     "x": "centred",
+     "y": [
+      "top",
+      16
+     ]
+    },
+    "top0": {
+     "x": "centred",
+     "y": [
+      "top",
+      16
+     ]
+    },
+    "above": {
+     "x": "centred",
+     "y": [
+      "top",
+      16
+     ]
+    },
+    "right": {
+     "x": [
+      "right",
+      16
+     ],
+     "y": [
+      "top",
+      279
+     ]
+    },
+    "below": {
+     "x": "centred",
+     "y": "above"
+    }
+   },
+   "dragged": [
+    false,
+    true
+   ],
+   "handed": [
+    [
+     "link",
+     "blob:http://127.0.0.1:",
+     "probe-photo.svg"
+    ],
+    [
+     "chooser",
+     "file",
+     "image/jpeg,image/png,image/webp,image/svg+xml,image/gif,image/apng,image/avif",
+     false
+    ],
+    [
+     "link",
+     "blob:http://127.0.0.1:",
+     "Synthetic grid"
+    ],
+    [
+     "chooser",
+     "file",
+     "image/jpeg,image/png,image/webp,image/svg+xml,image/gif,image/apng,image/avif",
+     false
+    ]
+   ],
+   "handedActive": "tool.image-replace",
+   "locked": [
+    false,
+    false
+   ]
+  },
+  "dark": {
+   "none": null,
+   "chosen": {
+    "bar": {
+     "box": [
+      726,
+      552,
+      388,
+      40
+     ],
+     "color": "rgb(32, 32, 37)",
+     "radius": "9px",
+     "rim": [
+      "0",
+      "0",
+      "0",
+      "0"
+     ],
+     "box-shadow": "rgba(0, 0, 0, 0.5) 0px 1px 3px 0px, rgba(0, 0, 0, 0.5) 0px 2px 12px 0px, rgb(53, 52, 66) 0px 0px 0px 1px inset",
+     "padding": "0px 2px",
+     "items": [
+      [
+       "tool.image-replace",
+       0,
+       0,
+       40,
+       40
+      ],
+      [
+       "tool.image-crop",
+       36,
+       0,
+       40,
+       40
+      ],
+      [
+       "tool.image-download",
+       72,
+       0,
+       40,
+       40
+      ],
+      [
+       "tool.image-alt-text",
+       108,
+       0,
+       40,
+       40
+      ],
+      [
+       "tool.cowart-annotation-edit",
+       144,
+       0,
+       110,
+       40
+      ],
+      [
+       "tool.cowart-annotation-html",
+       250,
+       0,
+       138,
+       40
+      ]
+     ]
+    },
+    "looks": [
+     [
+      "tool.image-replace",
+      {
+       "tile": null,
+       "ring": null,
+       "color": "rgb(217, 217, 217)",
+       "background-color": "rgba(0, 0, 0, 0)",
+       "border-radius": "0px",
+       "cursor": "pointer",
+       "label": "替换",
+       "pressed": null,
+       "tab": -1,
+       "shape": [
+        "path d=M10.3 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10l-3.1-3.1a2 2 0 0 0-2.814.014L6 21",
+        "path d=m14 19.5 3-3 3 3",
+        "path d=M17 22v-5.5",
+        "circle cx=9 cy=9 r=2"
+       ],
+       "icon": {
+        "at": [
+         12.5,
+         12.5,
+         15,
+         15
+        ],
+        "color": "rgb(217, 217, 217)"
+       },
+       "mark": null,
+       "disabled": false
+      }
+     ],
+     [
+      "tool.image-crop",
+      {
+       "tile": null,
+       "ring": null,
+       "color": "rgb(217, 217, 217)",
+       "background-color": "rgba(0, 0, 0, 0)",
+       "border-radius": "0px",
+       "cursor": "pointer",
+       "label": "裁剪",
+       "pressed": null,
+       "tab": -1,
+       "shape": [
+        "path d=M6 2v14a2 2 0 0 0 2 2h14",
+        "path d=M18 22V8a2 2 0 0 0-2-2H2"
+       ],
+       "icon": {
+        "at": [
+         12.5,
+         12.5,
+         15,
+         15
+        ],
+        "color": "rgb(217, 217, 217)"
+       },
+       "mark": null,
+       "disabled": false
+      }
+     ],
+     [
+      "tool.image-download",
+      {
+       "tile": null,
+       "ring": null,
+       "color": "rgb(217, 217, 217)",
+       "background-color": "rgba(0, 0, 0, 0)",
+       "border-radius": "0px",
+       "cursor": "pointer",
+       "label": "下载原图",
+       "pressed": null,
+       "tab": -1,
+       "shape": [
+        "path d=M12 15V3",
+        "path d=M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4",
+        "path d=m7 10 5 5 5-5"
+       ],
+       "icon": {
+        "at": [
+         12.5,
+         12.5,
+         15,
+         15
+        ],
+        "color": "rgb(217, 217, 217)"
+       },
+       "mark": null,
+       "disabled": false
+      }
+     ],
+     [
+      "tool.image-alt-text",
+      {
+       "tile": null,
+       "ring": null,
+       "color": "rgb(217, 217, 217)",
+       "background-color": "rgba(0, 0, 0, 0)",
+       "border-radius": "0px",
+       "cursor": "pointer",
+       "label": "替代文本",
+       "pressed": null,
+       "tab": -1,
+       "shape": null,
+       "icon": null,
+       "mark": {
+        "middle": [
+         20,
+         20
+        ],
+        "text": "文",
+        "font": [
+         "Inter, ui-sans-serif, system-ui, -apple-system, \"system-ui\", \"Segoe UI\", sans-serif",
+         "13px",
+         "500",
+         "rgb(217, 217, 217)",
+         "auto",
+         "optimizelegibility"
+        ]
+       },
+       "disabled": false
+      }
+     ],
+     [
+      "tool.cowart-annotation-edit",
+      {
+       "tile": null,
+       "ring": null,
+       "color": "rgb(217, 217, 217)",
+       "background-color": "rgba(0, 0, 0, 0)",
+       "border-radius": "0px",
+       "cursor": "pointer",
+       "label": "按标注修改",
+       "pressed": null,
+       "tab": -1,
+       "shape": [
+        "path d=m9 11-6 6v3h9l3-3",
+        "path d=m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"
+       ],
+       "icon": {
+        "at": [
+         12,
+         12.5,
+         15,
+         15
+        ],
+        "color": "rgb(217, 217, 217)"
+       },
+       "mark": null,
+       "disabled": false
+      }
+     ],
+     [
+      "tool.cowart-annotation-html",
+      {
+       "tile": null,
+       "ring": null,
+       "color": "rgb(217, 217, 217)",
+       "background-color": "rgba(0, 0, 0, 0)",
+       "border-radius": "0px",
+       "cursor": "pointer",
+       "label": "按标注生成网页",
+       "pressed": null,
+       "tab": -1,
+       "shape": [
+        "rect height=16 rx=2 width=20 x=2 y=4",
+        "path d=M10 4v4",
+        "path d=M2 8h20",
+        "path d=M6 4v4"
+       ],
+       "icon": {
+        "at": [
+         13,
+         12.5,
+         15,
+         15
+        ],
+        "color": "rgb(217, 217, 217)"
+       },
+       "mark": null,
+       "disabled": false
+      }
+     ]
+    ]
+   },
+   "hints": {
+    "tool.image-replace": {
+     "at": [
+      0,
+      -31,
+      40,
+      21
+     ],
+     "point": [
+      15,
+      -10,
+      10,
+      5
+     ],
+     "text": "替换",
+     "background-color": "rgb(255, 255, 255)",
+     "color": "rgb(40, 46, 52)",
+     "padding": "2px 8px",
+     "border-radius": "4px",
+     "font-size": "12px",
+     "font-weight": "400",
+     "line-height": "normal",
+     "pointColor": "rgb(255, 255, 255)"
+    },
+    "tool.image-crop": {
+     "at": [
+      0,
+      -31,
+      40,
+      21
+     ],
+     "point": [
+      15,
+      -10,
+      10,
+      5
+     ],
+     "text": "裁剪",
+     "background-color": "rgb(255, 255, 255)",
+     "color": "rgb(40, 46, 52)",
+     "padding": "2px 8px",
+     "border-radius": "4px",
+     "font-size": "12px",
+     "font-weight": "400",
+     "line-height": "normal",
+     "pointColor": "rgb(255, 255, 255)"
+    },
+    "tool.image-download": {
+     "at": [
+      -12,
+      -31,
+      64,
+      21
+     ],
+     "point": [
+      15,
+      -10,
+      10,
+      5
+     ],
+     "text": "下载原图",
+     "background-color": "rgb(255, 255, 255)",
+     "color": "rgb(40, 46, 52)",
+     "padding": "2px 8px",
+     "border-radius": "4px",
+     "font-size": "12px",
+     "font-weight": "400",
+     "line-height": "normal",
+     "pointColor": "rgb(255, 255, 255)"
+    },
+    "tool.image-alt-text": {
+     "at": [
+      -12,
+      -31,
+      64,
+      21
+     ],
+     "point": [
+      15,
+      -10,
+      10,
+      5
+     ],
+     "text": "替代文本",
+     "background-color": "rgb(255, 255, 255)",
+     "color": "rgb(40, 46, 52)",
+     "padding": "2px 8px",
+     "border-radius": "4px",
+     "font-size": "12px",
+     "font-weight": "400",
+     "line-height": "normal",
+     "pointColor": "rgb(255, 255, 255)"
+    }
+   },
+   "crop": {
+    "bar": {
+     "box": [
+      819,
+      552,
+      203,
+      40
+     ],
+     "color": "rgb(32, 32, 37)",
+     "radius": "9px",
+     "rim": [
+      "0",
+      "0",
+      "0",
+      "0"
+     ],
+     "box-shadow": "rgba(0, 0, 0, 0.5) 0px 1px 3px 0px, rgba(0, 0, 0, 0.5) 0px 2px 12px 0px, rgb(53, 52, 66) 0px 0px 0px 1px inset",
+     "padding": "0px 2px",
+     "items": [
+      [
+       "slider",
+       12,
+       12,
+       14,
+       14
+      ],
+      [
+       "tool.image-aspect-ratio",
+       121,
+       0,
+       42,
+       40
+      ],
+      [
+       "tool.image-crop-confirm",
+       163,
+       0,
+       40,
+       40
+      ]
+     ]
+    },
+    "looks": [
+     [
+      "tool.image-aspect-ratio",
+      {
+       "tile": null,
+       "ring": null,
+       "color": "rgb(217, 217, 217)",
+       "background-color": "rgba(0, 0, 0, 0)",
+       "border-radius": "0px",
+       "cursor": "pointer",
+       "label": "纵横比",
+       "pressed": null,
+       "tab": -1,
+       "shape": [
+        "path d=M3 7V5a2 2 0 0 1 2-2h2",
+        "path d=M17 3h2a2 2 0 0 1 2 2v2",
+        "path d=M21 17v2a2 2 0 0 1-2 2h-2",
+        "path d=M7 21H5a2 2 0 0 1-2-2v-2"
+       ],
+       "icon": {
+        "at": [
+         12,
+         11,
+         18,
+         18
+        ],
+        "color": "rgb(217, 217, 217)"
+       },
+       "mark": null,
+       "disabled": false
+      }
+     ],
+     [
+      "tool.image-crop-confirm",
+      {
+       "tile": null,
+       "ring": null,
+       "color": "rgb(217, 217, 217)",
+       "background-color": "rgba(0, 0, 0, 0)",
+       "border-radius": "0px",
+       "cursor": "pointer",
+       "label": "确定",
+       "pressed": null,
+       "tab": -1,
+       "shape": [
+        "path d=M20 6 9 17l-5-5"
+       ],
+       "icon": {
+        "at": [
+         13,
+         12.5,
+         15,
+         15
+        ],
+        "color": "rgb(217, 217, 217)"
+       },
+       "mark": null,
+       "disabled": false
+      }
+     ]
+    ],
+    "slider": {
+     "box": [
+      0,
+      0,
+      125,
+      40
+     ],
+     "slider": [
+      12,
+      0,
+      101,
+      40
+     ],
+     "value": "0",
+     "min": "0",
+     "max": "100",
+     "track": {
+      "box": [
+       12,
+       4,
+       101,
+       32
+      ],
+      "background-color": "rgba(0, 0, 0, 0)",
+      "border-radius": "0px",
+      "border-width": "0px",
+      "border-style": "none",
+      "box-shadow": "none",
+      "cursor": "pointer",
+      "line": {
+       "content": "\"\"",
+       "top": "14px",
+       "height": "3px",
+       "left": "0px",
+       "right": "0px",
+       "border-radius": "14px",
+       "background-color": "rgba(255, 255, 255, 0.1)"
+      }
+     },
+     "range": {
+      "box": [
+       12,
+       18,
+       0,
+       3
+      ],
+      "background-color": "rgb(67, 135, 244)",
+      "border-radius": "14px",
+      "border-width": "0px",
+      "border-style": "none",
+      "box-shadow": "none"
+     },
+     "thumb": {
+      "box": [
+       12,
+       12,
+       14,
+       14
+      ],
+      "background-color": "rgb(32, 32, 37)",
+      "border-radius": "999px",
+      "border-width": "0px",
+      "border-style": "none",
+      "box-shadow": "rgb(217, 217, 217) 0px 0px 0px 2px inset",
+      "cursor": "grab"
+     }
+    },
+    "active": "slider",
+    "keys": [
+     [
+      "ArrowUp",
+      1,
+      [
+       0,
+       0,
+       330.2,
+       227
+      ]
+     ],
+     [
+      "ArrowRight",
+      2,
+      [
+       0,
+       0,
+       336.5,
+       231.4
+      ]
+     ],
+     [
+      "ArrowLeft",
+      1,
+      [
+       0,
+       0,
+       330.2,
+       227
+      ]
+     ],
+     [
+      "ArrowDown",
+      0,
+      [
+       0,
+       0,
+       320,
+       220
+      ]
+     ],
+     [
+      "PageUp",
+      10,
+      [
+       0,
+       0,
+       373.7,
+       256.9
+      ]
+     ],
+     [
+      "PageDown",
+      0,
+      [
+       0,
+       0,
+       320,
+       220
+      ]
+     ],
+     [
+      "End",
+      100,
+      [
+       0,
+       0,
+       960,
+       660
+      ]
+     ],
+     [
+      "Home",
+      0,
+      [
+       0,
+       0,
+       320,
+       220
+      ]
+     ]
+    ],
+    "held": [
+     50,
+     [
+      0,
+      0,
+      551.7,
+      379.3
+     ],
+     "slider"
+    ],
+    "dragged": [
+     50,
+     [
+      0,
+      0,
+      551.7,
+      379.3
+     ]
+    ],
+    "undone": [
+     0,
+     [
+      0,
+      0,
+      320,
+      220
+     ]
+    ],
+    "menu": {
+     "middle": "centred",
+     "above": 8,
+     "height": 220,
+     "button": null,
+     "background-color": "rgb(32, 32, 37)",
+     "border-radius": "9px",
+     "box-shadow": "rgba(0, 0, 0, 0.5) 0px 1px 3px 0px, rgba(0, 0, 0, 0.5) 0px 2px 12px 0px, rgb(53, 52, 66) 0px 0px 0px 1px inset",
+     "padding": "0px",
+     "rows": [
+      [
+       "false",
+       false,
+       0,
+       0,
+       40,
+       null,
+       31
+      ],
+      [
+       "false",
+       false,
+       0,
+       36,
+       40,
+       null,
+       31
+      ],
+      [
+       "false",
+       false,
+       0,
+       72,
+       40,
+       null,
+       31
+      ],
+      [
+       "false",
+       false,
+       0,
+       108,
+       40,
+       null,
+       31
+      ],
+      [
+       "false",
+       false,
+       0,
+       144,
+       40,
+       null,
+       31
+      ],
+      [
+       "false",
+       false,
+       0,
+       180,
+       40,
+       null,
+       31
+      ]
+     ]
+    },
+    "menuActive": "menu",
+    "squared": {
+     "menu": {
+      "middle": "centred",
+      "above": 8,
+      "height": 220,
+      "button": null,
+      "background-color": "rgb(32, 32, 37)",
+      "border-radius": "9px",
+      "box-shadow": "rgba(0, 0, 0, 0.5) 0px 1px 3px 0px, rgba(0, 0, 0, 0.5) 0px 2px 12px 0px, rgb(53, 52, 66) 0px 0px 0px 1px inset",
+      "padding": "0px",
+      "rows": [
+       [
+        "false",
+        false,
+        0,
+        0,
+        40,
+        null,
+        31
+       ],
+       [
+        "true",
+        true,
+        0,
+        36,
+        40,
+        [
+         8,
+         12.5,
+         15,
+         15
+        ],
+        31
+       ],
+       [
+        "false",
+        false,
+        0,
+        72,
+        40,
+        null,
+        31
+       ],
+       [
+        "false",
+        false,
+        0,
+        108,
+        40,
+        null,
+        31
+       ],
+       [
+        "false",
+        false,
+        0,
+        144,
+        40,
+        null,
+        31
+       ],
+       [
+        "false",
+        false,
+        0,
+        180,
+        40,
+        null,
+        31
+       ]
+      ]
+     },
+     "image": [
+      50,
+      0,
+      220,
+      220
+     ]
+    },
+    "portrait": {
+     "menu": {
+      "middle": "centred",
+      "above": 8,
+      "height": 220,
+      "button": null,
+      "background-color": "rgb(32, 32, 37)",
+      "border-radius": "9px",
+      "box-shadow": "rgba(0, 0, 0, 0.5) 0px 1px 3px 0px, rgba(0, 0, 0, 0.5) 0px 2px 12px 0px, rgb(53, 52, 66) 0px 0px 0px 1px inset",
+      "padding": "0px",
+      "rows": [
+       [
+        "false",
+        false,
+        0,
+        0,
+        40,
+        null,
+        31
+       ],
+       [
+        "false",
+        false,
+        0,
+        36,
+        40,
+        null,
+        31
+       ],
+       [
+        "false",
+        false,
+        0,
+        72,
+        40,
+        null,
+        31
+       ],
+       [
+        "false",
+        false,
+        0,
+        108,
+        40,
+        null,
+        31
+       ],
+       [
+        "true",
+        true,
+        0,
+        144,
+        40,
+        [
+         8,
+         12.5,
+         15,
+         15
+        ],
+        31
+       ],
+       [
+        "false",
+        false,
+        0,
+        180,
+        40,
+        null,
+        31
+       ]
+      ]
+     },
+     "image": [
+      77.5,
+      0,
+      165,
+      220
+     ]
+    },
+    "original": {
+     "menu": {
+      "middle": "centred",
+      "above": 8,
+      "height": 220,
+      "button": null,
+      "background-color": "rgb(32, 32, 37)",
+      "border-radius": "9px",
+      "box-shadow": "rgba(0, 0, 0, 0.5) 0px 1px 3px 0px, rgba(0, 0, 0, 0.5) 0px 2px 12px 0px, rgb(53, 52, 66) 0px 0px 0px 1px inset",
+      "padding": "0px",
+      "rows": [
+       [
+        "true",
+        true,
+        0,
+        0,
+        40,
+        [
+         8,
+         12.5,
+         15,
+         15
+        ],
+        31
+       ],
+       [
+        "false",
+        false,
+        0,
+        36,
+        40,
+        null,
+        31
+       ],
+       [
+        "false",
+        false,
+        0,
+        72,
+        40,
+        null,
+        31
+       ],
+       [
+        "false",
+        false,
+        0,
+        108,
+        40,
+        null,
+        31
+       ],
+       [
+        "false",
+        false,
+        0,
+        144,
+        40,
+        null,
+        31
+       ],
+       [
+        "false",
+        false,
+        0,
+        180,
+        40,
+        null,
+        31
+       ]
+      ]
+     },
+     "image": [
+      0,
+      0,
+      320,
+      220
+     ]
+    },
+    "menuEscaped": {
+     "menu": false,
+     "active": "board",
+     "bar": {
+      "box": [
+       726,
+       552,
+       388,
+       40
+      ],
+      "color": "rgb(32, 32, 37)",
+      "radius": "9px",
+      "rim": [
+       "0",
+       "0",
+       "0",
+       "0"
+      ],
+      "box-shadow": "rgba(0, 0, 0, 0.5) 0px 1px 3px 0px, rgba(0, 0, 0, 0.5) 0px 2px 12px 0px, rgb(53, 52, 66) 0px 0px 0px 1px inset",
+      "padding": "0px 2px",
+      "items": [
+       [
+        "tool.image-replace",
+        0,
+        0,
+        40,
+        40
+       ],
+       [
+        "tool.image-crop",
+        36,
+        0,
+        40,
+        40
+       ],
+       [
+        "tool.image-download",
+        72,
+        0,
+        40,
+        40
+       ],
+       [
+        "tool.image-alt-text",
+        108,
+        0,
+        40,
+        40
+       ],
+       [
+        "tool.cowart-annotation-edit",
+        144,
+        0,
+        110,
+        40
+       ],
+       [
+        "tool.cowart-annotation-html",
+        250,
+        0,
+        138,
+        40
+       ]
+      ]
+     }
+    },
+    "confirmed": {
+     "bar": {
+      "box": [
+       726,
+       552,
+       388,
+       40
+      ],
+      "color": "rgb(32, 32, 37)",
+      "radius": "9px",
+      "rim": [
+       "0",
+       "0",
+       "0",
+       "0"
+      ],
+      "box-shadow": "rgba(0, 0, 0, 0.5) 0px 1px 3px 0px, rgba(0, 0, 0, 0.5) 0px 2px 12px 0px, rgb(53, 52, 66) 0px 0px 0px 1px inset",
+      "padding": "0px 2px",
+      "items": [
+       [
+        "tool.image-replace",
+        0,
+        0,
+        40,
+        40
+       ],
+       [
+        "tool.image-crop",
+        36,
+        0,
+        40,
+        40
+       ],
+       [
+        "tool.image-download",
+        72,
+        0,
+        40,
+        40
+       ],
+       [
+        "tool.image-alt-text",
+        108,
+        0,
+        40,
+        40
+       ],
+       [
+        "tool.cowart-annotation-edit",
+        144,
+        0,
+        110,
+        40
+       ],
+       [
+        "tool.cowart-annotation-html",
+        250,
+        0,
+        138,
+        40
+       ]
+      ]
+     },
+     "active": "tool.image-download"
+    },
+    "escaped": {
+     "shown": false,
+     "active": "board"
+    }
+   },
+   "alt": {
+    "bar": {
+     "box": [
+      796,
+      552,
+      248,
+      40
+     ],
+     "color": "rgb(32, 32, 37)",
+     "radius": "9px",
+     "rim": [
+      "0",
+      "0",
+      "0",
+      "0"
+     ],
+     "box-shadow": "rgba(0, 0, 0, 0.5) 0px 1px 3px 0px, rgba(0, 0, 0, 0.5) 0px 2px 12px 0px, rgb(53, 52, 66) 0px 0px 0px 1px inset",
+     "padding": "0px 2px",
+     "items": [
+      [
+       "media-toolbar.alt-text-input",
+       12,
+       0,
+       200,
+       40
+      ],
+      [
+       "tool.media-alt-text-confirm",
+       208,
+       0,
+       40,
+       40
+      ]
+     ]
+    },
+    "field": {
+     "box": [
+      12,
+      0,
+      200,
+      40
+     ],
+     "value": "",
+     "placeholder": 1,
+     "focused": true,
+     "background-color": "rgba(0, 0, 0, 0)",
+     "color": "rgb(217, 217, 217)",
+     "font-size": "12px",
+     "font-weight": "400",
+     "line-height": "normal",
+     "padding": "12px 12px 12px 0px",
+     "border-radius": "0px",
+     "border-width": "0px",
+     "outline-style": "none",
+     "-webkit-font-smoothing": "auto",
+     "text-rendering": "optimizelegibility"
+    },
+    "typed": {
+     "box": [
+      12,
+      0,
+      200,
+      40
+     ],
+     "value": "A blue picture",
+     "placeholder": 1,
+     "focused": true,
+     "background-color": "rgba(0, 0, 0, 0)",
+     "color": "rgb(217, 217, 217)",
+     "font-size": "12px",
+     "font-weight": "400",
+     "line-height": "normal",
+     "padding": "12px 12px 12px 0px",
+     "border-radius": "0px",
+     "border-width": "0px",
+     "outline-style": "none",
+     "-webkit-font-smoothing": "auto",
+     "text-rendering": "optimizelegibility"
+    },
+    "entered": {
+     "bar": {
+      "box": [
+       726,
+       552,
+       388,
+       40
+      ],
+      "color": "rgb(32, 32, 37)",
+      "radius": "9px",
+      "rim": [
+       "0",
+       "0",
+       "0",
+       "0"
+      ],
+      "box-shadow": "rgba(0, 0, 0, 0.5) 0px 1px 3px 0px, rgba(0, 0, 0, 0.5) 0px 2px 12px 0px, rgb(53, 52, 66) 0px 0px 0px 1px inset",
+      "padding": "0px 2px",
+      "items": [
+       [
+        "tool.image-replace",
+        0,
+        0,
+        40,
+        40
+       ],
+       [
+        "tool.image-crop",
+        36,
+        0,
+        40,
+        40
+       ],
+       [
+        "tool.image-download",
+        72,
+        0,
+        40,
+        40
+       ],
+       [
+        "tool.image-alt-text",
+        108,
+        0,
+        40,
+        40
+       ],
+       [
+        "tool.cowart-annotation-edit",
+        144,
+        0,
+        110,
+        40
+       ],
+       [
+        "tool.cowart-annotation-html",
+        250,
+        0,
+        138,
+        40
+       ]
+      ]
+     },
+     "active": "body"
+    },
+    "again": {
+     "box": [
+      12,
+      0,
+      200,
+      40
+     ],
+     "value": "A blue picture",
+     "placeholder": 1,
+     "focused": true,
+     "background-color": "rgba(0, 0, 0, 0)",
+     "color": "rgb(217, 217, 217)",
+     "font-size": "12px",
+     "font-weight": "400",
+     "line-height": "normal",
+     "padding": "12px 12px 12px 0px",
+     "border-radius": "0px",
+     "border-width": "0px",
+     "outline-style": "none",
+     "-webkit-font-smoothing": "auto",
+     "text-rendering": "optimizelegibility"
+    },
+    "escaped": {
+     "bar": {
+      "box": [
+       726,
+       552,
+       388,
+       40
+      ],
+      "color": "rgb(32, 32, 37)",
+      "radius": "9px",
+      "rim": [
+       "0",
+       "0",
+       "0",
+       "0"
+      ],
+      "box-shadow": "rgba(0, 0, 0, 0.5) 0px 1px 3px 0px, rgba(0, 0, 0, 0.5) 0px 2px 12px 0px, rgb(53, 52, 66) 0px 0px 0px 1px inset",
+      "padding": "0px 2px",
+      "items": [
+       [
+        "tool.image-replace",
+        0,
+        0,
+        40,
+        40
+       ],
+       [
+        "tool.image-crop",
+        36,
+        0,
+        40,
+        40
+       ],
+       [
+        "tool.image-download",
+        72,
+        0,
+        40,
+        40
+       ],
+       [
+        "tool.image-alt-text",
+        108,
+        0,
+        40,
+        40
+       ],
+       [
+        "tool.cowart-annotation-edit",
+        144,
+        0,
+        110,
+        40
+       ],
+       [
+        "tool.cowart-annotation-html",
+        250,
+        0,
+        138,
+        40
+       ]
+      ]
+     },
+     "active": "body"
+    },
+    "kept": {
+     "box": [
+      12,
+      0,
+      200,
+      40
+     ],
+     "value": "A blue picture",
+     "placeholder": 1,
+     "focused": true,
+     "background-color": "rgba(0, 0, 0, 0)",
+     "color": "rgb(217, 217, 217)",
+     "font-size": "12px",
+     "font-weight": "400",
+     "line-height": "normal",
+     "padding": "12px 12px 12px 0px",
+     "border-radius": "0px",
+     "border-width": "0px",
+     "outline-style": "none",
+     "-webkit-font-smoothing": "auto",
+     "text-rendering": "optimizelegibility"
+    },
+    "outside": false
+   },
+   "places": {
+    "top30": {
+     "x": "centred",
+     "y": [
+      "top",
+      16
+     ]
+    },
+    "top0": {
+     "x": "centred",
+     "y": [
+      "top",
+      16
+     ]
+    },
+    "above": {
+     "x": "centred",
+     "y": [
+      "top",
+      16
+     ]
+    },
+    "right": {
+     "x": [
+      "right",
+      16
+     ],
+     "y": [
+      "top",
+      279
+     ]
+    },
+    "below": {
+     "x": "centred",
+     "y": "above"
+    }
+   },
+   "dragged": [
+    false,
+    true
+   ],
+   "handed": [
+    [
+     "link",
+     "blob:http://127.0.0.1:",
+     "probe-photo.svg"
+    ],
+    [
+     "chooser",
+     "file",
+     "image/jpeg,image/png,image/webp,image/svg+xml,image/gif,image/apng,image/avif",
+     false
+    ],
+    [
+     "link",
+     "blob:http://127.0.0.1:",
+     "Synthetic grid"
+    ],
+    [
+     "chooser",
+     "file",
+     "image/jpeg,image/png,image/webp,image/svg+xml,image/gif,image/apng,image/avif",
+     false
+    ]
+   ],
+   "handedActive": "tool.image-replace",
+   "locked": [
+    false,
+    false
+   ]
+  }
+ }
+}

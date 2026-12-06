@@ -123,6 +123,14 @@
   --spacing-ui-panel-offset: 8px;
   --spacing-ui-toolbar-bottom: 8px;
   --spacing-ui-toolbar-edge: 8px;
+  --spacing-ui-context-toolbar-gap: 8px;
+  --spacing-ui-context-toolbar-edge: 16px;
+  --spacing-ui-crop-zoom: 101px;
+  --spacing-ui-crop-aspect: 42px;
+  --spacing-ui-crop-track: 32px;
+  --spacing-ui-crop-thumb: 14px;
+  --spacing-ui-image-alt-field: 200px;
+  --spacing-ui-image-alt-pad: 12px;
   --spacing-ui-toolbar-lock-overlap: 2px;
   --spacing-ui-button-overlap: 4px;
   --spacing-ui-zone-rim: 2px;

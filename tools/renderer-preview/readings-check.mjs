@@ -26,6 +26,14 @@ const server = await createServer({
 })
 const geo = (id, x, y, props = {}) => ({ type: 'create_shape', id: `shape:${id}`, shapeType: 'geo', x, y, props: { w: 160, h: 110, ...props } })
 const shapes = [geo('a', 260, 220), geo('b', 520, 240, { color: 'blue', fill: 'solid' }), geo('c', 380, 430, { geo: 'ellipse' })]
+// A part read with pictures (`photos`, #443) has two more below them, each with a file of its own (a
+// picture made up here): one named with its kind's ending, one without.
+const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="220"><rect width="320" height="220" fill="#7aa7d8"/>'
+  + '<circle cx="90" cy="80" r="40" fill="#f4d35e"/></svg>'
+const photos = [['probe-photo.svg', 760, 320, 220], ['Synthetic grid', 1120, 240, 165]].map(([name, x, w, h]) => ({
+  type: 'insert_image', args: { x, y: 600, avoidOverlap: false },
+  image: { src: `data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`, name, w, h, mimeType: 'image/svg+xml' },
+}))
 try {
   await server.listen()
   const base = `http://127.0.0.1:${server.config.server.port}`
@@ -40,7 +48,7 @@ try {
   async function board(title) {
     const id = (await api('/api/conversations/open', 'POST', { createNew: true, title })).conversation.id
     const { revision } = await api(`/api/canvas?conversation=${id}`)
-    await api(`/api/canvas/operations?conversation=${id}`, 'POST', { expectedRevision: revision, operations: shapes })
+    await api(`/api/canvas/operations?conversation=${id}`, 'POST', { expectedRevision: revision, operations: part.photos ? [...shapes, ...photos] : shapes })
     return id
   }
   const boards = { light: await board(`${part.name}检查（浅色）`), dark: await board(`${part.name}检查（深色）`) }

@@ -43,7 +43,15 @@ test('F13 移图不移动裁剪框，保持取景大小并限制在原图内', (
 
 // Native old slider Home/End: 0 → full image; 100 → central third of each
 // source axis, with the same viewport. New UI labels an explicit 1–3× scale.
-test('F14 缩放取景保持画框，最大三倍；复位保留放大的原图尺寸', () => {
+// Between them, measured on the old one (2026-12-05, keys and a drag along
+// the track): the frame takes 1 − ⅔·(zoom/100)^⅔ of the fitted picture,
+// 1 → 1.0319×, 50 → 1.724×, 80 → 2.3502×.
+test('F14 缩放取景保持画框，最大三倍，中间按旧版的曲线；复位保留放大的原图尺寸', () => {
+  for (const [zoom, scale] of [[1, 1.0319], [50, 1.724], [80, 2.3502]]) {
+    const shape = run(fixture(), { operation: 'zoom', value: zoom }), { topLeft: a, bottomRight: b } = shape.props.crop
+    assert.ok(Math.abs(1 / (b.x - a.x) - scale) < 1e-4, `${zoom}：${1 / (b.x - a.x)}`)
+    assert.ok(Math.abs(a.x - (1 - 1 / scale) / 2) < 1e-4, `${zoom} 居中`)
+  }
   const zoomed = run(fixture(), { operation: 'zoom', value: 100 })
   assert.deepEqual([zoomed.x,zoomed.y,zoomed.props.w,zoomed.props.h], [100,120,240,180])
   assert.ok(Math.abs(zoomed.props.crop.topLeft.x - 1 / 3) < 1e-12)

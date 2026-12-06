@@ -1,9 +1,10 @@
 /* The default interface's own layout (ADR 0021); its parts' looks are in ui/kit/kit.css. Every
    value is a DESIGN.md token, read from the old interface on 2026-12-04 (#433, #438). */
 
-/* The style panel's own sheets, kept beside its code (#441). */
+/* The style panel's own sheets, kept beside its code (#441), and the toolbar over the chosen's (#443). */
 @import './style-panel.css';
 @import './ai-frame-size.css';
+@import './context-toolbar.css';
 
 /* It lies over the board and takes the pointer only where it has something. */
 .ui-canvas-host,

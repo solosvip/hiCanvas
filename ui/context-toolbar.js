@@ -1,0 +1,45 @@
+import { createElement as h, useLayoutEffect, useRef, useState } from 'react'
+import { useValue } from '@tldraw/state-react'
+import { contextToolbarEdge, contextToolbarGap } from './kit/index.js'
+import { placeContextToolbar, screenBox } from './context-toolbar-place.js'
+
+// While these, the chosen stays where it is and the toolbar over it shows (zoomed from its own
+// slider, it stays: the slider is in it); dragged, resized, turned or cropped by the pointer, it goes
+// until let go, as the old one does.
+const resting = new Set(['idle', 'cropping', 'crop-zooming', 'pointing', 'panning'])
+
+// The chosen's box on the screen (the crop's while cropping), or none while it moves or is boxless.
+export function chosenBox(state) {
+  const { overlays, camera, mode } = state, item = overlays[0]
+  if (!resting.has(mode) || !item || !['selection', 'crop'].includes(item.kind)) return null
+  return screenBox(item.bounds, item.rotation, camera)
+}
+
+// The toolbar that follows the chosen (#443), as the old one: the menus' surface, centred over the
+// chosen's box ui-context-toolbar-gap above it, never nearer the window's edges than
+// ui-context-toolbar-edge (placeContextToolbar); following the view, gone while the chosen moves or
+// while it is wholly out of the window. `label` names it; its parts are `children`.
+export function ContextToolbar({ interaction, label, testId, children }) {
+  const shown = useValue('context toolbar box', () => {
+    const state = interaction.state.get(), box = chosenBox(state)
+    return box && JSON.stringify({ box, view: state.viewport })
+  }, [interaction])
+  const bar = useRef(null)
+  const [size, setSize] = useState(null)
+  // Its own size, read once it is drawn and whenever its parts change it.
+  useLayoutEffect(() => {
+    const element = bar.current
+    if (!element) return
+    const next = { w: element.offsetWidth, h: element.offsetHeight }
+    if (next.w !== size?.w || next.h !== size?.h) setSize(next)
+  })
+  if (!shown) return null
+  const { box, view } = JSON.parse(shown)
+  const place = size && placeContextToolbar(box, size, view, { gap: contextToolbarGap, edge: contextToolbarEdge })
+  if (size && !place) return null
+  // Drawn unseen first, to be measured.
+  return h('div', {
+    ref: bar, role: 'toolbar', 'aria-label': label, 'data-testid': testId, 'data-measuring': place ? undefined : true,
+    className: 'ui-menu ui-context-toolbar', style: place && { '--ui-context-x': `${place.x}px`, '--ui-context-y': `${place.y}px` },
+  }, children)
+}

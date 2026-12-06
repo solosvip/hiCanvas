@@ -92,6 +92,14 @@ export const uiText = Object.freeze({
   }),
   // The right-click menu (#440): its two menus named nowhere else; 编辑 is the main menu's.
   contextMenu: Object.freeze({ arrange: '排列', reorder: '层级' }),
+  // The toolbar over a chosen image (#443): the plain words the old one uses, its description's
+  // field asking in words of its own; the crop's proportions by the feature list's (F15), each with
+  // its proportion.
+  imageToolbar: Object.freeze({
+    name: '图片', replace: '替换', crop: '裁剪', download: '下载原图', alt: '替代文本', altMark: '文', altField: '描述这张图片…', done: '确定',
+    zoom: '缩放', aspect: '纵横比',
+    aspects: Object.freeze({ original: '原比例', square: '正方形 1:1', circle: '圆形 1:1', landscape: '横向 4:3', portrait: '纵向 3:4', wide: '宽屏 16:9' }),
+  }),
   tools: Object.freeze({
     annotation: '标注', select: '选择', hand: '手形', 'ai-image': 'AI 图片', 'ai-draft': 'AI 网页', 'ai-film': 'AI 影片', 'ai-slides': 'AI 幻灯片',
     asset: '媒体', draw: '画笔', eraser: '橡皮', text: '文本', arrow: '箭头', note: '便签', line: '直线', highlight: '荧光笔', laser: '激光笔', frame: '画框',

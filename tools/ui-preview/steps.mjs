@@ -26,13 +26,13 @@ export const still = (driver, { quiet = 120, most = 3000 } = {}) => driver.run(`
 const codes = {
   ArrowDown: [40, 'ArrowDown'], ArrowUp: [38, 'ArrowUp'], ArrowRight: [39, 'ArrowRight'], ArrowLeft: [37, 'ArrowLeft'],
   Escape: [27, 'Escape'], Enter: [13, 'Enter'], Tab: [9, 'Tab'], Home: [36, 'Home'], End: [35, 'End'], Backspace: [8, 'Backspace'],
-  '.': [190, 'Period'], '/': [191, 'Slash'],
+  PageUp: [33, 'PageUp'], PageDown: [34, 'PageDown'], '.': [190, 'Period'], '/': [191, 'Slash'],
 }
 
 export function pointerSteps(driver, { key: afterKey = 0, letter: afterLetter = 0, choose: afterChoose = 400 } = {}) {
   const settle = async ms => { if (ms) await driver.wait(ms) }
   const move = async ([x, y], ms = 250) => { await driver.mouse('mouseMoved', x, y); await driver.wait(ms) }
-  // A named key (an arrow, Esc, Enter, Tab, Home, End, Backspace, '.', '/'), with keys held.
+  // A named key (an arrow, Esc, Enter, Tab, Home, End, Page Up/Down, Backspace, '.', '/'), with keys held.
   const key = async (name, modifiers = 0) => {
     if (!codes[name]) throw new Error(`没有登记的键：${name}`)
     const [vk, code] = codes[name]
