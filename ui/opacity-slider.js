@@ -11,7 +11,7 @@ const nearest = (choices, value) => choices.reduce((best, choice, i) => Math.abs
 // chosen differ. Moved by the pointer or the keys it shows where it goes, and changes the style once,
 // where it is let go (`onChoose`), so that a drag is one step to undo. The thumb's name shows in a
 // hint below it, as the old one's does (#490).
-const thumb = name => h(Tooltip, { content: name, side: 'bottom' }, h(S.Thumb, { className: 'ui-slider-thumb', 'aria-label': name }))
+const thumb = name => h(Tooltip, { content: name, side: 'bottom', unseen: false }, h(S.Thumb, { className: 'ui-slider-thumb', 'aria-label': name }))
 
 export function OpacitySlider({ choices, value, onChoose }) {
   const step = 100 / (choices.length - 1)

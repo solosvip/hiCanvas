@@ -40,20 +40,31 @@
 
 .ui-toolbar-place {
   position: relative;
+  display: flex;
+  gap: var(--spacing-ui-style-card-gap);
   transform: translate(var(--ui-toolbar-x), var(--ui-toolbar-y));
   pointer-events: auto;
 }
 
+/* The bar with what stands on it: the lock over its right end and, in a narrow window, the tab
+   over its left end; the bar paints over their feet. */
+.ui-toolbar-stack {
+  position: relative;
+}
+
 .ui-toolbar {
+  position: relative;
   display: flex;
   align-items: center;
   padding: var(--spacing-none) var(--spacing-ui-bar-pad);
   border-radius: var(--radius-ui-bar);
 }
 
-/* The bar and the style panel are one surface: three shadows and a rim inside. */
+/* The bar, the style panel and the style button's card are one surface: three shadows and a rim
+   inside. */
 .ui-toolbar,
-.ui-style-panel {
+.ui-style-panel,
+.ui-style-card {
   background: var(--color-ui-surface);
   box-shadow:
     var(--spacing-none) var(--spacing-ui-bar-shadow-near-y) var(--spacing-ui-bar-shadow-near-blur) var(--color-ui-bar-shadow-near),
@@ -123,6 +134,45 @@
   right: var(--spacing-none);
   bottom: calc(100% - var(--spacing-ui-toolbar-lock-overlap));
   border-radius: var(--radius-ui-button-tile);
+}
+
+/* In a narrow window (#451), as the old one: the quick buttons in a tab standing on the bar
+   ui-actions-tab-inset in from its left end, the menus' zone's grey with a rim of the board's colour
+   and its top corners rounded, its foot under the bar. Narrower still the tools are
+   ui-tool-compact wide, 标注 and 更多 keeping theirs, and the style panel's button follows the bar
+   ui-style-card-gap away on a card of the bar's surface, showing the colour in use as a square
+   ui-style-swatch wide; the panel it opens is the style panel itself. */
+.ui-toolbar-tab {
+  position: absolute;
+  bottom: calc(100% - var(--spacing-ui-zone-rim));
+  left: var(--spacing-ui-actions-tab-inset);
+  border: var(--spacing-ui-zone-rim) solid var(--color-canvas-background);
+  border-radius: var(--radius-ui-zone) var(--radius-ui-zone) var(--spacing-none) var(--spacing-none);
+  background: var(--color-ui-zone);
+}
+
+.ui-toolbar-compact .ui-tool:not(.ui-tool-labelled, .ui-toolbar-more),
+.ui-style-card-button {
+  width: var(--spacing-ui-tool-compact);
+}
+
+.ui-style-card {
+  border-radius: var(--radius-ui-bar);
+}
+
+.ui-style-card-button {
+  margin: var(--spacing-none);
+}
+
+.ui-style-card-swatch {
+  display: block;
+  background: currentColor;
+  width: var(--spacing-ui-style-swatch);
+  height: var(--spacing-ui-style-swatch);
+}
+
+.ui-style-popover > .ui-style-panel {
+  position: static;
 }
 
 /* The more tools: four to a row. */

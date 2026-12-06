@@ -1,17 +1,18 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { toolbarEdge } from './kit/index.js'
 
 // Moving the toolbar by its handle (#438), as the old one moves (Cowart, MIT): dragged with the
 // main button, or with the arrow keys (10 at a time, 40 with Shift, whatever else is held),
 // never nearer the window's edge than ui-toolbar-edge. Each move of the pointer is added to where
 // the bar is, so one stopped at an edge comes away as soon as the pointer turns back. When the
-// window or the bar changes size it is pulled back inside. `bar` is the element moved; the
-// offset from where it rests is returned, with the handle's events.
+// window or the bar changes size it is pulled back inside: once the bar is laid out for the window's
+// new `width`, as the old one's is at once (#451), not while it still has the old width's tools.
+// `bar` is the element moved; the offset from where it rests is returned, with the handle's events.
 const step = 10, bigStep = 40
 const arrows = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }
 const within = (value, low, high) => Math.min(Math.max(value, low), Math.max(low, high))
 
-export function useToolbarDrag(bar) {
+export function useToolbarDrag(bar, width) {
   const [offset, setOffset] = useState({ x: 0, y: 0 })
   const [dragging, setDragging] = useState(false)
   const now = useRef(offset), press = useRef(null)
@@ -32,10 +33,13 @@ export function useToolbarDrag(bar) {
     now.current = placed
     setOffset(placed)
   }, [inside])
+  const shown = useRef(width)
+  shown.current = width
+  useLayoutEffect(() => { move(now.current) }, [width, move])
   useEffect(() => {
     const area = bar.current?.closest('.ui-root'), view = area?.ownerDocument.defaultView
     if (!area || !view?.ResizeObserver) return undefined
-    const watch = new view.ResizeObserver(() => move(now.current))
+    const watch = new view.ResizeObserver(() => { if (area.clientWidth === shown.current) move(now.current) })
     watch.observe(area)
     watch.observe(bar.current)
     return () => watch.disconnect()

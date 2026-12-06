@@ -1,6 +1,6 @@
 import { createElement as h, useEffect, useRef, useState } from 'react'
 import { useValue } from '@tldraw/state-react'
-import { UiRoot } from './kit/index.js'
+import { UiRoot, compactBreakpoint, minimapBreakpoint } from './kit/index.js'
 import { Toolbar } from './toolbar.js'
 import { Navigation } from './navigation.js'
 import { BackToContent } from './back-to-content.js'
@@ -10,6 +10,12 @@ import { FocusExit, useFocusMode } from './focus-mode.js'
 import { ShortcutsDialog } from './shortcuts-dialog.js'
 import { CanvasContextMenu } from './context-menu.js'
 import { StylePanel } from './style-panel.js'
+import { StyleButton } from './style-button.js'
+
+// What a window `width` wide moves (#451), as the old one: at minimap-breakpoint and below, the
+// quick buttons into a tab over the toolbar; at compact-breakpoint and below, the style panel into
+// a button beside it.
+export const narrowLayout = width => ({ tab: width > 0 && width <= minimapBreakpoint, card: width > 0 && width <= compactBreakpoint })
 
 // The default interface over the board (ADR 0021): it lies on top of the canvas, taking the
 // pointer only where it has something, in the board's theme. It reads and changes the editor
@@ -20,8 +26,8 @@ import { StylePanel } from './style-panel.js'
 // the bottom toolbar (#438), the navigation and 返回内容 (#442), and in the menus' zone at the top
 // left the main menu with 偏好 (#457, #458), the quick buttons and the 操作 panel (#439); in 专注模式
 // only the button that leaves it (#458); the dialog 键盘快捷方式 (#459); and the board's right-click
-// menu (#440), opened from a point on it; the style panel at the top right (#441). The other parts
-// follow (#431).
+// menu (#440), opened from a point on it; the style panel at the top right (#441); in a narrow
+// window the parts it moves (#451). The other parts follow (#431).
 export function CanvasUi({ interaction, beginToolDrag, navigate, attachMinimap, onError = () => {} }) {
   const theme = useValue('ui theme', () => interaction.state.get().theme, [interaction])
   const focus = useFocusMode(interaction)
@@ -37,6 +43,7 @@ export function CanvasUi({ interaction, beginToolDrag, navigate, attachMinimap, 
     watch.observe(element)
     return () => watch.disconnect()
   }, [])
+  const { tab: narrow, card: compact } = narrowLayout(width)
   return h(UiRoot, { theme, className: 'ui-canvas' },
     h('div', { className: 'ui-canvas-area', ref: root }),
     h('div', { className: 'ui-layout' },
@@ -44,13 +51,16 @@ export function CanvasUi({ interaction, beginToolDrag, navigate, attachMinimap, 
       // The column at the top left: the menus' zone, and the helper buttons below it.
       !focus && h('div', { className: 'ui-top-left' },
         h('nav', { className: 'ui-menu-zone' },
-          h('div', { className: 'ui-menu-row' }, h(MainMenu, { interaction, navigate, onError }), h(QuickActions, { interaction, onError }))),
+          h('div', { className: 'ui-menu-row' }, h(MainMenu, { interaction, navigate, onError }), !narrow && h(QuickActions, { interaction, onError }))),
         h('div', { className: 'ui-helpers' }, h(BackToContent, { interaction, navigate, onError }))),
       // The style panel at the top right, next for the Tab key, as the old one is.
-      !focus && h(StylePanel, { interaction, theme, onError }),
+      !focus && !compact && h(StylePanel, { interaction, theme, onError }),
       // Then the navigation at the bottom left and the toolbar, in the old one's Tab order (#490).
       !focus && width > 0 && h(Navigation, { interaction, navigate, attachMinimap, width, onError }),
-      !focus && width > 0 && h(Toolbar, { interaction, beginToolDrag, width, onError }),
+      !focus && width > 0 && h(Toolbar, {
+        interaction, beginToolDrag, width, onError, tab: narrow && h(QuickActions, { interaction, opens: 'above', onError }),
+        aside: compact && h(StyleButton, { interaction, theme, onError }),
+      }),
       h(CanvasContextMenu, { interaction, onError })),
     h(ShortcutsDialog, { interaction, width }))
 }
