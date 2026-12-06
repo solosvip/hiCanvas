@@ -128,7 +128,7 @@ export async function mountNewEditor(host, {
       beginToolDrag: (event, options) => input.beginToolDrag(event, options),
       navigate: action => input.navigate(action, null, view.performance.now()),
       attachMinimap: place => attachMinimap(place, interaction, { store: session.store, pageId, host: canvas, dispatch: input.dispatch }),
-      // The image toolbar's 替换, 下载原图, 按标注修改 and 按标注生成网页 (#443).
+      // The media toolbar's 替换, 下载原图, 按标注修改 and 按标注生成网页 (#443).
       media: {
         replace: id => media?.chooseReplacement(id), download: file => saveOriginal(document, file),
         annotate: (kind, id) => annotations[kind](id),

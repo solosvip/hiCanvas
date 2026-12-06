@@ -1,15 +1,16 @@
 import './test-sandbox.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createCanvasInteraction, createEditorSession } from '../engine/index.js'
+import { createCanvasInteraction, createEditorSession, executeCanvasCommands } from '../engine/index.js'
 import { createImageGallery } from './renderer-preview/image-fixtures.js'
 import { memoryTransport } from './renderer-preview/transport.js'
+import { createVideoFixture } from './renderer-preview/video-fixtures.js'
 
-// #443: what the toolbar over a chosen image is told by the editing layer.
-async function setup() {
+// #443: what the toolbar over a chosen image or video is told by the editing layer.
+async function setup(snapshot = createImageGallery().snapshot) {
   let time = 0
   const focused = []
-  const transport = memoryTransport(createImageGallery().snapshot)
+  const transport = memoryTransport(snapshot)
   const session = await createEditorSession({ actor: 'image-toolbar', transport })
   const interaction = createCanvasInteraction({ session, edgeScrolling: false, onRequestFocus: target => focused.push(target) })
   const input = value => interaction.dispatch({ time: ++time, ...value })
@@ -17,7 +18,7 @@ async function setup() {
     await input({ type: 'pointer_down', point: { x, y }, button: 0, buttons: 1, ...extra })
     await input({ type: 'pointer_up', point: { x, y }, button: 0, buttons: 0, ...extra })
   }
-  return { session, interaction, click, focused, bar: () => interaction.getImageToolbar(), close: () => { interaction.dispose(); session.dispose() } }
+  return { session, interaction, click, focused, bar: () => interaction.getMediaToolbar(), close: () => { interaction.dispose(); session.dispose() } }
 }
 
 test('选中一张图片：工具条拿到它、能不能改、原图文件；没选、选了两样、换了工具、编辑文字时没有', async () => {
@@ -26,7 +27,7 @@ test('选中一张图片：工具条拿到它、能不能改、原图文件；�
     assert.equal(f.bar(), null)
     await f.click(220, 210)
     assert.deepEqual(f.bar(), {
-      id: 'shape:image-0', editable: true, cropping: false, aspect: null, alt: null,
+      id: 'shape:image-0', kind: 'image', editable: true, cropping: false, aspect: null, alt: null,
       file: { src: f.session.store.get('asset:image-grid').props.src, name: 'Synthetic grid', mimeType: 'image/svg+xml' },
     })
     assert.ok(Object.isFrozen(f.bar()) && Object.isFrozen(f.bar().file))
@@ -71,5 +72,31 @@ test('裁剪中照实说（连同框现在是哪种比例）、写描述时照�
     assert.equal(f.bar(), null)
     await f.click(220, 210, { button: 2, buttons: 2 })
     assert.equal(f.bar().editable, false)
+  } finally { f.close() }
+})
+
+test('选中一段视频：工具条拿到它（视频）、原图文件，不能裁剪；描述照图片的写法写进它；用它自己的播放控件时（双击）没有，Esc 后回来', async () => {
+  const f = await setup(createVideoFixture().snapshot)
+  try {
+    await f.click(260, 190)
+    assert.deepEqual(f.bar(), {
+      id: 'shape:video-0', kind: 'video', editable: true, cropping: false, aspect: null, alt: null,
+      file: { src: f.session.store.get('asset:video-0').props.src, name: 'Synthetic colour grid', mimeType: 'video/mp4' },
+    })
+    assert.throws(() => f.interaction.cropImage({ type: 'start' }), /需要一张图片/)
+    f.interaction.imageAlt({ type: 'start' })
+    f.interaction.imageAlt({ type: 'update', text: '四色网格' })
+    assert.equal(f.bar().alt, '四色网格')
+    await f.interaction.imageAlt({ type: 'finish' })
+    assert.deepEqual([f.bar().alt, f.session.store.get('shape:video-0').props.altText], [null, '四色网格'])
+    assert.equal(f.interaction.videoInput({ type: 'start', id: 'shape:video-0' }), true)
+    assert.equal(f.bar(), null)
+    await f.interaction.dispatch({ time: 100, type: 'key_down', key: 'Escape', code: 'Escape' })
+    assert.equal(f.bar()?.id, 'shape:video-0')
+    // Locked, a video's description cannot be written either; other shapes have none.
+    await f.interaction.runAction('toggle-lock')
+    const write = id => executeCanvasCommands(f.session.store.getStoreSnapshot(), [{ type: 'set_image_alt_text', id, altText: 'x' }])
+    assert.throws(() => write('shape:video-0'), /视频或其容器已锁定。/)
+    assert.throws(() => write('shape:video-unrelated'), /需要一张图片或一段视频。/)
   } finally { f.close() }
 })

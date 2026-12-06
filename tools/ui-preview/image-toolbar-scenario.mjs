@@ -20,7 +20,8 @@ const imageToolbar = parts => {
   const { box, style, find, look, painted, tooltip } = parts
   const round = v => Math.round(v * 10000) / 10000
   const ids = ['tool.image-replace', 'tool.image-crop', 'tool.image-download', 'tool.image-alt-text', 'tool.image-aspect-ratio',
-    'tool.image-crop-confirm', 'media-toolbar.alt-text-input', 'tool.media-alt-text-confirm']
+    'tool.image-crop-confirm', 'media-toolbar.alt-text-input', 'tool.media-alt-text-confirm',
+    'tool.video-replace', 'tool.video-download', 'tool.video-alt-text']
   // The painted surface the toolbar's parts lie on.
   const surface = () => {
     const part = ids.map(find).find(Boolean)
@@ -96,9 +97,9 @@ const imageToolbar = parts => {
       ...style(e, ['background-color', 'color', 'font-size', 'font-weight', 'line-height', 'padding', 'border-radius', 'border-width', 'outline-style',
         '-webkit-font-smoothing', 'text-rendering']) }
   }
-  // The picture read (the wider one, its name kept from the first read on), where it is drawn.
+  // The picture (or the video) read (the wider one, its name kept from the first read on), where it is drawn.
   const imageBox = () => {
-    const pictures = [...document.querySelectorAll('[data-shape-type="image"]')], name = e => e.dataset.shapeId || e.id
+    const pictures = [...document.querySelectorAll('[data-shape-type="image"], [data-shape-type="video"]')], name = e => e.dataset.shapeId || e.id
     window.__photo ??= name(pictures.reduce((a, b) => b.getBoundingClientRect().width > a.getBoundingClientRect().width ? b : a))
     const e = pictures.find(x => name(x) === window.__photo)
     const part = e && [e, ...e.querySelectorAll('*')].find(x => x.getBoundingClientRect().width)
@@ -140,24 +141,20 @@ const imageToolbar = parts => {
   return { bar, looks, slider, menu, field, active, shown, find, box, tooltip, imageBox, inside, placed, catchHandOffs, handed }
 }
 
-async function readPage(driver, expression) {
+export async function readToolbarPage(driver, expression) {
   const answer = await driver.run(`(() => { try { const t = (${imageToolbar})((${measure})()); return { value: (${expression})(t) } }
     catch (error) { return { error: String(error.stack) } } })()`)
   if (answer.error) throw new Error(`页面里读 ${expression} 出错：${answer.error}`)
   return answer.value
 }
 
-// The two pictures' middles (readings-check.mjs lays them out), and empty board above them.
-const photo = [920, 710], other = [1240, 682], away = [700, 120]
-const annotations = ['tool.cowart-annotation-edit', 'tool.cowart-annotation-html']
-const buttons = ['tool.image-replace', 'tool.image-crop', 'tool.image-download', 'tool.image-alt-text', ...annotations]
-
-export async function readImageToolbar(driver, { theme = 'light' } = {}) {
-  const r = {}, read = expression => readPage(driver, expression)
+// The steps both toolbars' readings take: `read` what the page says, keys and presses waited on until
+// the page is still, a part's middle found by its test id (waited for a while: the old toolbar comes a
+// moment after the choice) and pressed.
+export function toolbarSteps(driver) {
+  const read = expression => readToolbarPage(driver, expression)
   const steps = pointerSteps(driver, { key: 0, letter: 0, choose: 0 })
   const settled = step => async (...args) => { await step(...args); await still(driver) }
-  const key = settled(steps.key), choose = settled(steps.choose)
-  // A part's middle, waited for a while (the old toolbar comes a moment after the choice).
   const at = async id => {
     for (let tries = 0; tries < 20; tries++) {
       const found = await read(`t => (e => e && t.box(e))(t.find(${JSON.stringify(id)}))`)
@@ -167,6 +164,16 @@ export async function readImageToolbar(driver, { theme = 'light' } = {}) {
     throw new Error(`没找到 ${id}：${JSON.stringify(await read('t => [t.bar(), t.imageBox(), t.active()]'))}`)
   }
   const press = async id => { await driver.click(...await at(id)); await still(driver) }
+  return { read, steps, key: settled(steps.key), choose: settled(steps.choose), at, press }
+}
+
+// The two pictures' middles (readings-check.mjs lays them out), and empty board above them.
+const photo = [920, 710], other = [1240, 682], away = [700, 120]
+const annotations = ['tool.cowart-annotation-edit', 'tool.cowart-annotation-html']
+const buttons = ['tool.image-replace', 'tool.image-crop', 'tool.image-download', 'tool.image-alt-text', ...annotations]
+
+export async function readImageToolbar(driver, { theme = 'light' } = {}) {
+  const r = {}, { read, steps, key, choose, at, press } = toolbarSteps(driver)
   await steps.start(theme, away); await still(driver)
   r.none = await read('t => t.bar()')
   await choose(photo)

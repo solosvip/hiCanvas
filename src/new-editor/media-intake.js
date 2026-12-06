@@ -13,8 +13,9 @@ export const MEDIA_ACCEPT = [...IMAGE_TYPES, ...VIDEO_TYPES].join(',')
 
 // `area` takes the drops; `canvas` is the board, whose corner points are measured from. Returns
 // paste(files, point) for the clipboard, choose() for ⌘U, replace(files, id), chooseReplacement(id)
-// for the image toolbar's 替换 (#443: one picture chosen in the file chooser takes the image's
-// place) and dispose();
+// for the media toolbar's 替换 (#443: one file chosen in the file chooser, which lists the kinds
+// the shape is, pictures for an image and videos for a video, as the old one's, takes its place) and
+// dispose();
 // `onBusy` hears when uploading starts and ends. Tests may hand in their own `createUpload`.
 export function createMediaIntake({ area, canvas, session, interaction, metadata, onError, onBusy, createUpload = createMediaUpload }) {
   const document = area.ownerDocument
@@ -24,7 +25,7 @@ export function createMediaIntake({ area, canvas, session, interaction, metadata
   // Outside the editor's own elements, which React or the renderer may redraw.
   const picker = document.createElement('input')
   Object.assign(picker, { type: 'file', multiple: true, accept: MEDIA_ACCEPT, hidden: true })
-  // The image the chooser was opened to replace, if it was.
+  // The image or video the chooser was opened to replace, if it was.
   let replacing = null
   const pickerChanged = () => {
     const files = [...picker.files], id = replacing
@@ -58,7 +59,7 @@ export function createMediaIntake({ area, canvas, session, interaction, metadata
   return {
     paste: importAt,
     choose: () => openPicker(null, true, MEDIA_ACCEPT),
-    chooseReplacement: id => openPicker(id, false, IMAGE_TYPES.join(',')),
+    chooseReplacement: id => openPicker(id, false, (session.store.get(id)?.type === 'video' ? VIDEO_TYPES : IMAGE_TYPES).join(',')),
     // The selected picture or video swapped for the file given (the preview page's button).
     replace: (files, id) => upload.importFiles(files, middle(), id),
     dispose() {

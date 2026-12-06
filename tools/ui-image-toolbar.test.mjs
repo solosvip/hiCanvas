@@ -5,16 +5,17 @@ import { createElement as h } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createCanvasInteraction, createEditorSession } from '../engine/index.js'
 import { UiRoot } from '../ui/kit/index.js'
-import { ImageToolbar } from '../ui/image-toolbar.js'
+import { MediaToolbar } from '../ui/media-toolbar.js'
 import { chosenBox } from '../ui/context-toolbar.js'
 import { createImageGallery } from './renderer-preview/image-fixtures.js'
 import { memoryTransport } from './renderer-preview/transport.js'
+import { createVideoFixture } from './renderer-preview/video-fixtures.js'
 
-// #443: the toolbar over a chosen image, drawn once (before it is measured and placed, which the
-// native check image-toolbar holds to the old one's readings, with its keys and focus).
-async function setup() {
+// #443: the toolbar over a chosen image or video, drawn once (before it is measured and placed, which
+// the native checks image-toolbar and video-toolbar hold to the old one's readings, with keys and focus).
+async function setup(snapshot = createImageGallery().snapshot) {
   let time = 0
-  const transport = memoryTransport(createImageGallery().snapshot)
+  const transport = memoryTransport(snapshot)
   const session = await createEditorSession({ actor: 'ui-image-toolbar', transport })
   const interaction = createCanvasInteraction({ session, edgeScrolling: false })
   const input = value => interaction.dispatch({ time: ++time, ...value })
@@ -22,7 +23,7 @@ async function setup() {
     await input({ type: 'pointer_down', point: { x, y }, button: 0, buttons: 1, ...extra })
     await input({ type: 'pointer_up', point: { x, y }, button: 0, buttons: 0, ...extra })
   }
-  const draw = () => renderToStaticMarkup(h(UiRoot, { theme: 'light' }, h(ImageToolbar, { interaction, media: {}, onError() {} })))
+  const draw = () => renderToStaticMarkup(h(UiRoot, { theme: 'light' }, h(MediaToolbar, { interaction, media: {}, onError() {} })))
   return { session, interaction, click, draw, close: () => { interaction.dispose(); session.dispose() } }
 }
 // What is drawn with no toolbar.
@@ -89,6 +90,23 @@ test('锁着的图片（右键选中）没有工具条；图片没有原图文�
     const asset = f.session.store.get(f.session.store.get('shape:image-0').props.assetId)
     f.session.store.put([{ ...asset, props: { ...asset.props, src: '' } }])
     assert.match(f.draw(), /data-testid="tool.image-download"[^>]*disabled=""|disabled=""[^>]*data-testid="tool.image-download"/)
+  } finally { f.close() }
+})
+
+test('选中一段视频：一条「视频」工具条，替换、下载原图、替代文本，和旧版的测试编号一样；写描述时同图片，只是提示的字', async () => {
+  const f = await setup(createVideoFixture().snapshot)
+  try {
+    await f.click(260, 190)
+    const bar = f.draw()
+    assert.match(bar, /<div role="toolbar" aria-label="视频" data-testid="video-toolbar" data-measuring="true" class="ui-menu ui-context-toolbar">/)
+    assert.deepEqual(ids(bar), ['video-toolbar', 'tool.video-replace', 'tool.video-download', 'tool.video-alt-text'])
+    assert.deepEqual(labels(bar), ['替换', '下载原图', '替代文本'])
+    assert.equal([...bar.matchAll(/<button[^>]*tabindex="-1"/g)].length, 3, 'Tab 不停在工具条的按钮上，同旧版')
+    assert.doesNotMatch(bar, /disabled|ui-image-alt-mark/)
+    f.interaction.imageAlt({ type: 'start' })
+    const alt = f.draw()
+    assert.deepEqual(ids(alt), ['video-toolbar', 'media-toolbar.alt-text-input', 'tool.media-alt-text-confirm'])
+    assert.match(alt, /placeholder="描述这段视频…" aria-label="替代文本" value=""/)
   } finally { f.close() }
 })
 

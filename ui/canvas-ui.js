@@ -11,7 +11,7 @@ import { ShortcutsDialog } from './shortcuts-dialog.js'
 import { CanvasContextMenu } from './context-menu.js'
 import { StylePanel } from './style-panel.js'
 import { StyleButton } from './style-button.js'
-import { ImageToolbar } from './image-toolbar.js'
+import { MediaToolbar } from './media-toolbar.js'
 
 // What a window `width` wide moves (#451), as the old one: at minimap-breakpoint and below, the
 // quick buttons into a tab over the toolbar; at compact-breakpoint and below, the style panel into
@@ -23,7 +23,7 @@ export const narrowLayout = width => ({ tab: width > 0 && width <= minimapBreakp
 // only through `interaction` (the editing layer's public interaction); the rest is the host's:
 // `beginToolDrag` starts dragging a tool onto the board from a press, `navigate(action)` moves
 // the view on the host's clock, `attachMinimap(element)` draws the minimap into a place and
-// returns { element, update(state), unmount() }, `media` saves and swaps pictures (ImageToolbar). What
+// returns { element, update(state), unmount() }, `media` saves and swaps pictures and videos (MediaToolbar). What
 // fails is told to `onError`. So far it has
 // the bottom toolbar (#438), the navigation and 返回内容 (#442), and in the menus' zone at the top
 // left the main menu with 偏好 (#457, #458), the quick buttons and the 操作 panel (#439); in 专注模式
@@ -64,7 +64,7 @@ export function CanvasUi({ interaction, beginToolDrag, navigate, attachMinimap, 
         interaction, beginToolDrag, width, onError, tab: narrow && h(QuickActions, { interaction, opens: 'above', onError }),
         aside: compact && h(StyleButton, { interaction, theme, onError }),
       }),
-      !focus && h(ImageToolbar, { interaction, media, onError }),
+      !focus && h(MediaToolbar, { interaction, media, onError }),
       h(CanvasContextMenu, { interaction, onError })),
     h(ShortcutsDialog, { interaction, width }))
 }
