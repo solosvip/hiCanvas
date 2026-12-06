@@ -1,6 +1,7 @@
+import { createElement as h } from 'react'
 import { react } from '@tldraw/state'
 import { createEditorSession, createCanvasInteraction, canvasToolRegistry } from '../../engine/index.js'
-import { mountCanvasRenderer, prepareCanvasFonts, loadGeneratedFrame, measureFrameTitle } from '../../renderer/index.js'
+import { mountCanvasRenderer, mountSlidePage, prepareCanvasFonts, loadGeneratedFrame, measureFrameTitle } from '../../renderer/index.js'
 import { mountCanvasUi } from '../../ui/index.js'
 import { canvasHandleMetrics } from './handle-metrics.js'
 import { drawInteraction } from './draw-interaction.js'
@@ -22,6 +23,8 @@ import { createFlattenUpload } from './flatten-upload.js'
 import { createAnnotationSend } from './annotation-send.js'
 import { keepPreferences } from './preferences.js'
 import { createPageEditing } from './page-edit.js'
+import { createResultInsert, measureInWindow } from './image-results.js'
+import { MenuExtras } from './MenuExtras.jsx'
 import { createImageGeneration } from './image-generation.js'
 
 // The page's own storage, or none where it is refused.
@@ -135,21 +138,30 @@ export async function mountNewEditor(host, {
     disposers.push(() => pageEdit.dispose())
     // The default interface over the board (ADR 0021): its toolbar drags tools on through the input (#438),
     // its navigation moves the view on the input's clock and has the minimap drawn into its place (#442).
+    // hiCanvas's own buttons in the row at the top left (#446): the board menu waits for the board to be saved first.
+    // The panel under an AI image frame: the image models and its prompt sent (#447); the settings' changes
+    // to the models have its list read again (#446).
+    const generation = createImageGeneration({ session, channel, pageId })
+    const menuExtras = h(MenuExtras, {
+      onModelsChanged: () => generation.models.refresh(),
+      prepareNavigation: () => saveGuard ? saveGuard.prepareNavigation() : Promise.reject(new Error('画板尚未准备好，请稍后再试。')),
+      insertImage: createResultInsert({ session, interaction, pageId, measure: measureInWindow(view) }),
+    })
     ui = mountCanvasUi(host, {
-      interaction, onError: report,
+      interaction, onError: report, menuExtras,
       beginToolDrag: (event, options) => input.beginToolDrag(event, options),
       navigate: action => input.navigate(action, null, view.performance.now()),
       attachMinimap: place => attachMinimap(place, interaction, { store: session.store, pageId, host: canvas, dispatch: input.dispatch }),
       // The media toolbar's 替换, 下载原图, 按标注修改 and 按标注生成网页, a page's or film's 导出 and 完成编辑,
-      // and a slide set's 导出 (#443).
+      // a slide set's 导出 (#443), and the pages of its show drawn as the board draws them (#447).
       media: {
         replace: id => media?.chooseReplacement(id), download: file => saveOriginal(document, file),
         annotate: (kind, id) => annotations[kind](id), exportPage: createPageExport({ session, document, host: canvas }),
         exportSlides: createSlidesExport({ session, channel, document, host: canvas, theme: () => interaction.state.get().theme }),
         editPage: id => pageEdit.begin(id), finishPageEdit: id => pageEdit.finish(id),
+        slidePage: (place, options) => mountSlidePage(place, { ...options, store: session.store, loadGeneratedFrame }),
       },
-      // The panel under an AI image frame: the image models and its prompt sent (#447).
-      generation: createImageGeneration({ session, channel, pageId }),
+      generation,
     })
     disposers.push(() => ui.unmount())
     media = createMediaIntake({ area: dropArea, canvas, session, interaction, metadata, onError: report })

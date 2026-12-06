@@ -118,12 +118,14 @@
 
 .ui-annotation[data-kind="page-edit"],
 .ui-annotation[data-kind="page-image"],
-.ui-annotation[data-kind="slides-edit"] {
+.ui-annotation[data-kind="slides-edit"],
+.ui-slides-present {
   min-width: var(--spacing-ui-page-tool);
 }
 
-/* A slide set's: its icon and words as far apart as 导出's, as on the old slide toolbar. */
-.ui-annotation[data-kind="slides-edit"] {
+/* A slide set's, and its 演示幻灯片 (#447): its icon and words as far apart as 导出's, as on the old slide toolbar. */
+.ui-annotation[data-kind="slides-edit"],
+.ui-slides-present {
   gap: var(--spacing-ui-export-gap);
 }
 

@@ -147,6 +147,7 @@ test('切换画板、关窗口前（hiCanvasPrepareNavigation）：等排队的�
   const saves = harness(t)
   const prepare = saves.document.defaultView.hiCanvasPrepareNavigation
   assert.equal(typeof prepare, 'function')
+  assert.equal(saves.guard.prepareNavigation, prepare, '画板菜单切换前等的也是它（#446）')
   await prepare()
   assert.equal(saves.calls.idle, 1)
   saves.set({ pending: unanswered })

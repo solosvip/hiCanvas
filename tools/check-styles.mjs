@@ -11,7 +11,7 @@ const baseline = JSON.parse(read('tools/upstream-styles.json'))
 const files = [...new Set(git(['ls-files', '--cached', ...(staged ? [] : ['--others', '--exclude-standard']), '-z']).split('\0'))]
   // The interface layer (ui/, ADR 0021) writes its parts with createElement in .js files.
   .filter(path => (path.startsWith('src/') && /\.(?:css|[jt]sx)$/.test(path) || path.startsWith('ui/') && /\.(?:css|js)$/.test(path))
-    && !['src/styles/tokens.css', 'src/styles/ui-tokens.css', 'ui/kit/tokens.js'].includes(path))
+    && !['src/styles/tokens.css', 'src/styles/ui-tokens.css', 'ui/kit/tokens.js'].includes(path) && !/^src\/styles\/ui-tokens-[a-z0-9]+\.css$/.test(path))
 const errors = files.flatMap(path => addedStyleLiterals(styleLiterals(path, read(path)), baseline[path])
   .map(value => `${path}: ${value}`))
 if (errors.length) {

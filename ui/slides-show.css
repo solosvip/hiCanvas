@@ -1,0 +1,333 @@
+/* A slide set's show (ui/slides-show.js, #447), as the old one was read on 2026-12-06; ui/ui.css takes it
+   in. Over the whole board, above everything on it (ui-show layer): a header ui-show-header high (in a
+   narrow window ui-show-header-narrow) over the page list ui-show-list wide (ui-show-list-narrow) and the
+   stage. In the dark theme the same show in the dark colours (the old one stays light there); played, it
+   is black in both. */
+.ui-show {
+  position: absolute;
+  z-index: var(--layer-ui-show);
+  inset: var(--spacing-none);
+  display: grid;
+  grid-template-rows: var(--spacing-ui-show-header) minmax(var(--spacing-none), 1fr);
+  overflow: hidden;
+  color: var(--color-ui-show-ink);
+  font-family: var(--font-ui-show);
+  font-size: var(--text-ui-show);
+  font-weight: var(--font-weight-ui-show);
+  line-height: normal;
+  background: var(--color-ui-show-surface);
+  pointer-events: auto;
+  outline: none;
+}
+
+.ui-show-narrow {
+  grid-template-rows: var(--spacing-ui-show-header-narrow) minmax(var(--spacing-none), 1fr);
+}
+
+/* Its buttons: ui-show-button square, round by ui-show-button, under the pointer ui-show-hover;
+   one that cannot be pressed see-through by ui-show-disabled. The pages' controls, 播放 and the played
+   controls set their lines one font high, the close button as the show does, as the old one's. */
+.ui-show-button {
+  display: inline-flex;
+  width: var(--spacing-ui-show-button);
+  height: var(--spacing-ui-show-button);
+  align-items: center;
+  justify-content: center;
+  padding: var(--spacing-none);
+  color: inherit;
+  font: inherit;
+  background: transparent;
+  border: var(--spacing-none);
+  border-radius: var(--radius-ui-show-button);
+  cursor: pointer;
+}
+
+.ui-show-nav > .ui-show-button,
+.ui-show-play,
+.ui-show-controls > .ui-show-button {
+  line-height: var(--leading-ui-show-button);
+}
+
+.ui-show-button:hover {
+  background: var(--color-ui-show-hover);
+}
+
+.ui-show-button:disabled {
+  opacity: var(--opacity-ui-show-disabled);
+  cursor: default;
+}
+
+/* The header: the close button, a short line and the set's name on the left; the pages' controls in
+   the middle (centred in the header, whatever is either side); 播放 on the right. */
+.ui-show-header {
+  position: relative;
+  z-index: var(--layer-ui-show-header);
+  display: flex;
+  min-width: var(--spacing-none);
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-ui-show-gap);
+  padding: var(--spacing-none) var(--spacing-ui-show-pad);
+  background: var(--color-ui-show-surface);
+  border-bottom: var(--spacing-ui-rim) solid var(--color-ui-show-line);
+}
+
+.ui-show-identity {
+  display: flex;
+  min-width: var(--spacing-none);
+  align-items: center;
+  gap: var(--spacing-ui-show-identity-gap);
+}
+
+.ui-show-divider {
+  width: var(--spacing-ui-rim);
+  height: var(--spacing-ui-show-divider);
+  flex: var(--spacing-none) var(--spacing-none) var(--spacing-ui-rim);
+  background: var(--color-ui-show-divider);
+}
+
+.ui-show-deck {
+  max-width: min(var(--spacing-ui-show-deck), var(--spacing-ui-show-deck-share));
+  overflow: hidden;
+  padding: var(--spacing-ui-show-deck-pad-y) var(--spacing-ui-show-deck-pad-x);
+  font-size: var(--text-ui-show-deck);
+  font-weight: var(--font-weight-ui-show-deck);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ui-show-nav {
+  position: absolute;
+  inset: var(--spacing-none);
+  display: flex;
+  width: fit-content;
+  height: fit-content;
+  align-items: center;
+  gap: var(--spacing-ui-show-nav-gap);
+  margin: auto;
+}
+
+.ui-show-narrow .ui-show-nav {
+  gap: var(--spacing-ui-show-nav-gap-narrow);
+}
+
+.ui-show-nav > span {
+  min-width: var(--spacing-ui-show-counter);
+  text-align: center;
+  font-size: var(--text-ui-show-counter);
+  font-variant-numeric: tabular-nums;
+}
+
+.ui-show-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-ui-show-actions-gap);
+}
+
+.ui-show-play {
+  width: auto;
+  padding: var(--spacing-none) var(--spacing-ui-show-play-pad);
+  gap: var(--spacing-ui-show-play-gap);
+  font-size: var(--text-ui-show-play);
+}
+
+/* The body: the page list and the stage. */
+.ui-show-body {
+  display: grid;
+  min-height: var(--spacing-none);
+  grid-template-columns: var(--spacing-ui-show-list) minmax(var(--spacing-none), 1fr);
+}
+
+.ui-show-narrow .ui-show-body {
+  grid-template-columns: var(--spacing-ui-show-list-narrow) minmax(var(--spacing-none), 1fr);
+}
+
+.ui-show-list {
+  display: flex;
+  min-height: var(--spacing-none);
+  flex-direction: column;
+  gap: var(--spacing-ui-show-list-gap);
+  padding: var(--spacing-ui-show-list-pad-y) var(--spacing-ui-show-list-pad-x);
+  overflow-y: auto;
+  background: var(--color-ui-show-surface);
+  border-right: var(--spacing-ui-rim) solid var(--color-ui-show-list-line);
+}
+
+/* A page in the list: its number, then the page in a card as wide as the list lets it be, at most
+   ui-show-thumb-most high. The one shown: its number and a ring in ui-show-accent. */
+.ui-show-thumb {
+  display: grid;
+  width: 100%;
+  grid-template-columns: var(--spacing-ui-show-number) minmax(var(--spacing-none), 1fr);
+  align-items: start;
+  gap: var(--spacing-ui-show-thumb-gap);
+  padding: var(--spacing-none);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  background: transparent;
+  border: var(--spacing-none);
+  cursor: pointer;
+}
+
+.ui-show-number {
+  padding-top: var(--spacing-ui-show-number-top);
+  text-align: center;
+  font-size: var(--text-ui-show-number);
+  font-weight: var(--font-weight-ui-show-number);
+  font-variant-numeric: tabular-nums;
+}
+
+.ui-show-thumb-on .ui-show-number {
+  color: var(--color-ui-show-accent);
+}
+
+.ui-show-shell {
+  position: relative;
+  display: block;
+  width: 100%;
+  max-height: var(--spacing-ui-show-thumb-most);
+  overflow: hidden;
+  background: var(--color-ui-show-page);
+  border-radius: var(--radius-ui-show-shell);
+  box-shadow: var(--spacing-none) var(--spacing-ui-show-thumb-y) var(--spacing-ui-show-thumb-blur) var(--color-ui-show-thumb-shadow);
+}
+
+.ui-show-thumb-on .ui-show-shell {
+  box-shadow:
+    var(--spacing-none) var(--spacing-none) var(--spacing-none) var(--spacing-ui-show-thumb-ring) var(--color-ui-show-accent),
+    var(--spacing-none) var(--spacing-ui-show-thumb-on-y) var(--spacing-ui-show-thumb-on-blur) var(--color-ui-show-thumb-shadow);
+}
+
+/* A page scaled into its box (ui/slide-page.js), drawn by the host; what stands in its place until it
+   shows is in ui-show-muted. A page in the list takes no presses. */
+.ui-show-page {
+  position: absolute;
+  inset: var(--spacing-none);
+  display: block;
+  overflow: hidden;
+  color: var(--color-ui-show-muted);
+  font-size: var(--text-ui-show-status);
+}
+
+.ui-show-page-canvas {
+  position: absolute;
+  display: block;
+  overflow: hidden;
+  transform-origin: top left;
+}
+
+.ui-show-thumb-page .ui-show-page-canvas {
+  pointer-events: none;
+}
+
+.ui-show-stage {
+  display: grid;
+  min-width: var(--spacing-none);
+  min-height: var(--spacing-none);
+  place-items: center;
+  padding: var(--spacing-ui-show-stage-pad-y) var(--spacing-ui-show-stage-pad-x);
+  overflow: auto;
+  background: var(--color-ui-show-stage);
+}
+
+.ui-show-narrow .ui-show-stage {
+  padding: var(--spacing-ui-show-stage-pad-y-narrow) var(--spacing-ui-show-stage-pad-x-narrow);
+}
+
+.ui-show-current {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  max-width: var(--spacing-ui-show-current-most);
+  overflow: visible;
+}
+
+.ui-show-current-page {
+  overflow: visible;
+}
+
+.ui-show-current-page .ui-show-page-canvas {
+  box-shadow:
+    var(--spacing-none) var(--spacing-ui-show-page-y) var(--spacing-ui-show-page-blur) var(--color-ui-show-page-shadow),
+    var(--spacing-none) var(--spacing-none) var(--spacing-none) var(--spacing-ui-rim) var(--color-ui-show-page-rim);
+}
+
+/* A set with no pages: the old one's words on a small card. */
+.ui-show-empty {
+  display: grid;
+  place-items: center;
+  padding: var(--spacing-ui-show-empty-pad-y) var(--spacing-ui-show-empty-pad-x);
+  color: var(--color-ui-show-muted);
+  font-size: var(--text-ui-show-status);
+  background: var(--color-ui-show-page);
+  border-radius: var(--radius-ui-show-empty);
+  box-shadow: var(--spacing-none) var(--spacing-ui-show-empty-y) var(--spacing-ui-show-empty-blur) var(--color-ui-show-empty-shadow);
+}
+
+/* Played: the page alone over the whole screen, black around it; the controls at the top in the middle,
+   shown while the pointer is over the page or the keys are in them. */
+.ui-show-playing {
+  display: block;
+  color: var(--color-ui-show-present-ink);
+  background: var(--color-ui-show-present);
+}
+
+.ui-show-present {
+  position: absolute;
+  inset: var(--spacing-none);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: var(--color-ui-show-present);
+}
+
+.ui-show-present-slide {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--color-ui-show-present);
+}
+
+.ui-show-controls {
+  position: absolute;
+  top: var(--spacing-ui-show-controls-top);
+  right: var(--spacing-none);
+  left: var(--spacing-none);
+  display: flex;
+  width: fit-content;
+  align-items: center;
+  gap: var(--spacing-ui-show-controls-gap);
+  padding: var(--spacing-ui-show-controls-pad);
+  color: var(--color-ui-show-present-ink);
+  background: var(--color-ui-show-controls);
+  margin: var(--spacing-none) auto;
+  border-radius: var(--radius-ui-show-controls);
+  opacity: var(--opacity-ui-show-controls-hidden);
+  transition: opacity var(--motion-ui-show-controls) ease;
+  backdrop-filter: blur(var(--spacing-ui-show-controls-blur));
+}
+
+.ui-show-present:hover .ui-show-controls,
+.ui-show-controls:focus-within {
+  opacity: var(--opacity-ui-show-controls-shown);
+}
+
+.ui-show-controls .ui-show-button {
+  width: var(--spacing-ui-show-control);
+  height: var(--spacing-ui-show-control);
+  color: var(--color-ui-show-present-ink);
+  border-radius: var(--radius-ui-show-control);
+}
+
+.ui-show-controls .ui-show-button:hover {
+  background: var(--color-ui-show-controls-hover);
+}
+
+.ui-show-controls > span {
+  min-width: var(--spacing-ui-show-control-counter);
+  text-align: center;
+  font-size: var(--text-ui-show-control-counter);
+  font-variant-numeric: tabular-nums;
+}

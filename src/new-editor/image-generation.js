@@ -78,3 +78,18 @@ export function createImageGeneration({ session, channel, pageId, requestId = ()
   }
   return { models, submitImage, submitDraft }
 }
+
+// The settings (src/image-models/ModelContext.jsx) read the same models their own way. When what they
+// hold changes (a model added, edited, removed, or another made the one sent with), the panel's list is
+// read again, as the old one's shares theirs (#446): give each of their readings
+// ({ models, activeModelId, loading }) to what this returns. The first, and one while loading, only
+// set where it starts.
+export function followSettingsModels(refresh) {
+  let seen = null
+  return ({ models, activeModelId, loading }) => {
+    if (loading) return
+    const now = JSON.stringify([models, activeModelId ?? null])
+    if (seen !== null && seen !== now) void refresh()
+    seen = now
+  }
+}
