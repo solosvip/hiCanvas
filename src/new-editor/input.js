@@ -35,7 +35,10 @@ export function attachCanvasInput(host, interaction, { onError = () => {}, mac }
     if (target?.closest?.('select')) return { owner: 'select' }
     if (target?.closest?.('[role="slider"]')) return { owner: 'slider' }
     const control = target?.closest?.('button, a')
-    if (control?.getAttribute('aria-haspopup') === 'menu') return { owner: 'menu-trigger', expanded: control.getAttribute('aria-expanded') === 'true' }
+    // A button that opens a menu or a list (the generation panel's models, #447): open, its keys are its own.
+    if (['menu', 'listbox'].includes(control?.getAttribute('aria-haspopup'))) {
+      return { owner: 'menu-trigger', expanded: control.getAttribute('aria-expanded') === 'true' }
+    }
     if (target?.closest?.('a')) return { owner: 'anchor' }
     if (target?.closest?.('button')) return { owner: target.closest('[role="toolbar"]') ? 'toolbar-button' : 'button' }
     return { owner: !target || target === document?.body || target === host || host.contains?.(target) ? 'canvas' : 'form' }

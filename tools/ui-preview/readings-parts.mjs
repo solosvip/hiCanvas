@@ -9,6 +9,7 @@ import { readImageToolbar } from './image-toolbar-scenario.mjs'
 import { readVideoToolbar } from './video-toolbar-scenario.mjs'
 import { adjustPageToolbar, readPageToolbar } from './page-toolbar-scenario.mjs'
 import { adjustSlidesToolbar, readSlidesToolbar, slidesBoard } from './slides-toolbar-scenario.mjs'
+import { generationBoard, readGenerationPanel } from './generation-panel-scenario.mjs'
 
 // The parts of the new editor's interface held to readings of the old one's, by name: the steps
 // that read it (the same on both), the file the old one's readings are kept in, what shows once
@@ -239,4 +240,25 @@ export const readingParts = Object.freeze({
     name: '幻灯片工具条', read: readSlidesToolbar, readings: 'slides-toolbar-readings.json', ready: '[data-testid="main-menu.button"]', port: 43416,
     board: slidesBoard, content: true, adjust: adjustSlidesToolbar,
   },
+  // The panel under a chosen AI image frame (#447), on a board with two AI image frames and two made-up
+  // image models (`board`). Differences on purpose (the feature list's): in the dark theme the old card
+  // stays light, this one takes the dark colours (DESIGN.md), so there each colour is left out and the
+  // rest compared; Esc on the models' list shuts it, and the old one lets the frame go too, so all that
+  // is compared then is that the list is shut. The board holding the focus is named by each its own way.
+  'generation-panel': {
+    name: 'AI 图片生成面板', read: readGenerationPanel, readings: 'generation-panel-readings.json', ready: '[data-testid="main-menu.button"]', port: 43418,
+    board: generationBoard, adjust: adjustGenerationPanel,
+  },
 })
+
+function adjustGenerationPanel(reading, old, theme) {
+  reading.menuEscaped = reading.menuEscaped?.menu ?? null
+  const walk = value => {
+    if (Array.isArray(value)) return value.map(walk)
+    if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, walk(inner)]))
+    if (typeof value !== 'string') return value
+    const body = old && value === 'tldraw' ? '画板' : value
+    return theme === 'dark' ? body.replaceAll(/rgba?\([^)]*\)/g, '（深色用自己的颜色）') : body
+  }
+  Object.assign(reading, walk(reading))
+}

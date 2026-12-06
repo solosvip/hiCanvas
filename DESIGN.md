@@ -181,6 +181,70 @@ colors:
   ui-export-failure-dark: "#fb923c"
   ui-export-failure-shadow: "#0f172a26"
   ui-export-failure-shadow-dark: "#00000080"
+  ui-gen-surface: "#fffffff5"
+  ui-gen-surface-dark: "#202025f5"
+  ui-gen-ink: "#1f2430"
+  ui-gen-ink-dark: "#d9d9d9"
+  ui-gen-border: "#d5dbe5"
+  ui-gen-border-dark: "#33333d"
+  ui-gen-shadow-far: "#0f172a1a"
+  ui-gen-shadow-far-dark: "#00000080"
+  ui-gen-shadow-near: "#0f172a14"
+  ui-gen-shadow-near-dark: "#00000066"
+  ui-gen-highlight: "#ffffffd9"
+  ui-gen-highlight-dark: "#ffffff0d"
+  ui-gen-error: "#f06449"
+  ui-gen-error-dark: "#f06449"
+  ui-gen-error-halo: "#f0644924"
+  ui-gen-error-halo-dark: "#f064493d"
+  ui-gen-select: "#ffffff"
+  ui-gen-select-dark: "#ffffff0d"
+  ui-gen-select-line: "#d1d5db"
+  ui-gen-select-line-dark: "#3f3f4a"
+  ui-gen-select-ink: "#25282d"
+  ui-gen-select-ink-dark: "#d9d9d9"
+  ui-gen-select-off-ink: "#596170"
+  ui-gen-select-off-ink-dark: "#80868b"
+  ui-gen-menu: "#ffffff"
+  ui-gen-menu-dark: "#2b2b31"
+  ui-gen-option-hover: "#f7f5ef"
+  ui-gen-option-hover-dark: "#ffffff12"
+  ui-gen-menu-shadow: "#25282d80"
+  ui-gen-menu-shadow-dark: "#00000080"
+  ui-gen-reference: "#f4f5f7"
+  ui-gen-reference-dark: "#ffffff0d"
+  ui-gen-reference-ink: "#a5abb4"
+  ui-gen-reference-ink-dark: "#7c8288"
+  ui-gen-reference-hover: "#edeff2"
+  ui-gen-reference-hover-dark: "#ffffff17"
+  ui-gen-reference-hover-ink: "#6f7784"
+  ui-gen-reference-hover-ink-dark: "#bdc0c2"
+  ui-gen-remove: "#ffffff"
+  ui-gen-remove-dark: "#3a3a44"
+  ui-gen-remove-hover: "#f6f7f9"
+  ui-gen-remove-hover-dark: "#45454f"
+  ui-gen-remove-ink: "#25282d"
+  ui-gen-remove-ink-dark: "#f9fafb"
+  ui-gen-remove-shadow: "#0f172a1f"
+  ui-gen-remove-shadow-dark: "#00000080"
+  ui-gen-remove-ring: "#0f172a12"
+  ui-gen-remove-ring-dark: "#ffffff14"
+  ui-gen-placeholder: "#b3b8c1"
+  ui-gen-placeholder-dark: "#80868b"
+  ui-gen-status: "#647080"
+  ui-gen-status-dark: "#bdc0c2"
+  ui-gen-status-error: "#c2410c"
+  ui-gen-status-error-dark: "#fb923c"
+  ui-gen-status-sent: "#1f8f4d"
+  ui-gen-status-sent-dark: "#4ade80"
+  ui-gen-send-hover: "#226fda"
+  ui-gen-send-hover-dark: "#3b8cf5"
+  ui-gen-send-ink: "#ffffff"
+  ui-gen-send-ink-dark: "#ffffff"
+  ui-gen-send-off: "#f0f1f4"
+  ui-gen-send-off-dark: "#ffffff0d"
+  ui-gen-send-off-ink: "#aeb4bd"
+  ui-gen-send-off-ink-dark: "#6e7477"
   ui-bar-shadow-near: "#00000029"
   ui-bar-shadow-near-dark: "#000000aa"
   ui-bar-shadow-mid: "#0000003d"
@@ -261,6 +325,23 @@ typography:
     fontSize: 12px
     fontWeight: 500
     lineHeight: 1
+  ui-gen-panel:
+    fontFamily: 'Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
+    fontSize: 12px
+    fontWeight: 400
+  ui-gen-select:
+    fontFamily: 'Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
+    fontSize: 14px
+    fontWeight: 400
+  ui-gen-reference:
+    fontSize: 11px
+    lineHeight: 1
+  ui-gen-prompt:
+    fontSize: 16px
+    lineHeight: 1.5
+  ui-gen-status:
+    fontSize: 13px
+    lineHeight: 1.3
 spacing:
   shape-link-hit: 44px
   shape-link-icon: 15px
@@ -405,6 +486,29 @@ spacing:
   ui-export-failure-pad: 10px
   ui-export-failure-shadow-y: 3px
   ui-export-failure-shadow-blur: 12px
+  ui-gen-offset: 14px
+  ui-gen-min: 520px
+  ui-gen-max: 640px
+  ui-gen-edge: 16px
+  ui-gen-bottom: 88px
+  ui-gen-height: 336px
+  ui-gen-pad: 16px
+  ui-gen-gap: 10px
+  ui-gen-reference: 56px
+  ui-gen-remove: 18px
+  ui-gen-remove-out: 5px
+  ui-gen-remove-icon: 10px
+  ui-gen-remove-shadow-y: 4px
+  ui-gen-remove-shadow-blur: 12px
+  ui-gen-footer: 38px
+  ui-gen-send: 72px
+  ui-gen-send-pad: 16px
+  ui-gen-shadow-far-y: 30px
+  ui-gen-shadow-far-blur: 74px
+  ui-gen-shadow-near-y: 10px
+  ui-gen-shadow-near-blur: 30px
+  ui-gen-blur: 18px
+  ui-gen-highlight: 1px
   ui-toolbar-lock-overlap: 2px
   ui-button-overlap: 4px
   ui-zone-rim: 2px
@@ -532,6 +636,10 @@ rounded:
   ui-slider-thumb: 999px
   ui-export-menu: 10px
   ui-export-row: 7px
+  ui-gen: 18px
+  ui-gen-reference: 12px
+  ui-gen-send: 14px
+  ui-gen-remove: 999px
   minimap-viewport: 3.6px
 motion:
   toast-in: 200ms
@@ -539,6 +647,8 @@ motion:
   ui-export-chevron: 120ms
 opacity:
   ui-sending: 0.65
+layer:
+  ui-gen-menu: 1
 components:
   toolbar-handle:
     width: 28px
@@ -667,6 +777,10 @@ Cowart 与 tldraw 的既有组件是本轮沿用的上游界面。`src/styles/co
 网页、影片的「编辑文本」（`ui/page-edit-button.js`，#443 第四部分之二，2026-12-05 对照旧版实测，浅色深色读数相等，编辑中的工具条逐像素相同，读数并在 `tools/ui-preview/page-toolbar-readings.json`）：和「按标注修改」同一种带字的工具按钮，图标 T（编辑中换成勾）在左、字在右，至少 ui-page-tool 宽；编辑中工具条只剩「完成编辑」一个。正在保存时按钮变灰（同其他按钮的不可用），没存上时字和图标用 color-error。
 
 网页的「按标注修改」「按标注生图」（`ui/annotation-buttons.js`，#443 第四部分之三，2026-12-05 对照旧版实测，浅色深色读数相等，读数并在 `tools/ui-preview/page-toolbar-readings.json`；工具条截图和旧版差在 4 个色阶以内，只在悬停底色的圆角上有两三个点）：跟在「编辑文本」后面，和图片的两个按标注按钮同一种按钮、同一套状态，只是至少 ui-page-tool 宽（同网页工具条上别的带字按钮）；按标注修改用荧光笔图标，按标注生图用带加号的图片图标，正在发送时换成工具栏「插入媒体」的图标（同旧版）；影片没有这两个按钮，编辑文字时也不出现。
+
+AI 图片框下面的生成面板（`ui/generation-panel.js`、`ui/generation-panel.css`，#447 第一部分，2026-12-06 对照旧版实测，浅色深色读数相等，读数在 `tools/ui-preview/generation-panel-readings.json`；浅色截图和旧版逐像素相同，只有下面说的一处故意不同）：一张自己的卡片，不是菜单那一身。ui-gen-surface 底透出画板的 ui-gen-blur 模糊、细边 ui-gen-border、圆角 ui-gen，投影由远到近 ui-gen-shadow-far、ui-gen-shadow-near 两层，再加顶边 ui-gen-highlight 宽的一线 ui-gen-highlight 亮光；字用 ui-gen-panel，按浏览器默认平滑（同旧版，和画板上其他部分不同）。宽是画框宽的 2.6 倍、夹在 ui-gen-min 和 ui-gen-max 之间，高 ui-gen-height，内边距 ui-gen-pad，四行之间隔 ui-gen-gap；摆在画框下 ui-gen-offset、左右居中，出窗口就贴着窗口边 ui-gen-edge，底下给工具条让出 ui-gen-bottom。第一行是模型：整行宽的按钮，字 ui-gen-select、ui-gen-select 底、ui-gen-select-line 边、圆角 md，悬停 ui-gen-option-hover；打开的列表是 ui-gen-menu 底、同样的边、ui-gen-menu-shadow 投影，行同按钮，选中的一行前面一个勾。第二行是参考图：每张 ui-gen-reference 见方、圆角 ui-gen-reference，右上角压一个 ui-gen-remove 大的圆形移除按钮（伸出 ui-gen-remove-out，ui-gen-remove 底、ui-gen-remove-shadow 投影加一圈 ui-gen-remove-ring），最后是「参考图」按钮（ui-gen-reference 底、ui-gen-reference-ink 字，悬停换成 -hover 两色），一行放不下就横着滚、不显示滚动条。第三行是提示词，字 ui-gen-prompt，没有边框，占位字 ui-gen-placeholder。最后一行左边是发送情况（ui-gen-status，出错 ui-gen-status-error、发出去了 ui-gen-status-sent），右边「生成」：高 ui-gen-footer、至少 ui-gen-send 宽、圆角 ui-gen-send，ui-ai-accent 底白字，悬停 ui-gen-send-hover，不能发时 ui-gen-send-off 底、ui-gen-send-off-ink 字。出错时整张卡片的边换成 ui-gen-error，外面一圈 ui-gen-error-halo。深色画板上用各自的 -dark 色（旧版在深色画板上还是浅色的一张，新版跟着画板变，功能清单记为有意不同）。故意不同：打开的模型列表压在下面几行上面（层级令牌 layer 的 ui-gen-menu），旧版「参考图」的图标会透到列表上。
+
+层级（#447）：官方格式没有「谁压在谁上面」这一组，令牌区另加 `layer:`，每项是不带单位的整数，由 `npm run design:tokens` 写成 `--layer-<名字>`；界面里的 z-index 只能引用它。新界面靠先后次序叠放，只有次序做不到时才加一项。
 
 返回内容（`ui/back-to-content.js`）：在左上角那一列里，离上面的东西 ui-helper-gap、离窗口左边 ui-helper-inset；ui-zone 底色、圆角 ui-helper，左右内边距 md，左向箭头用 ui-icon，和字隔 ui-helper-label-gap，字用 ui-button-label；没有悬停提示。
 
