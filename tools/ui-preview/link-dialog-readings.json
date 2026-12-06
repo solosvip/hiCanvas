@@ -1,0 +1,732 @@
+{
+  "taken": "2026-12-06",
+  "from": "旧版界面的发布构建（vite build 后由本机预览服务打开），离屏 Electron 1440×900，系统浅色、深色由 ⌘/ 切换，合成画板上三个形状（两个矩形一个椭圆）；步骤与读法都在 link-dialog-scenario.mjs，两边同一套（#443）",
+  "readings": {
+    "light": {
+      "looks": {
+        "top": 361.5,
+        "height": 177,
+        "centred": true,
+        "header": [
+          0,
+          0,
+          0,
+          40
+        ],
+        "title": [
+          12,
+          11.5,
+          -40,
+          17
+        ],
+        "close": [
+          0,
+          0,
+          40,
+          40
+        ],
+        "closeIcon": [
+          -12.5,
+          12.5,
+          15,
+          15
+        ],
+        "closeFocused": false,
+        "closeRing": null,
+        "overlay": "rgba(0, 0, 0, 0.2)",
+        "background-color": "rgb(252, 252, 252)",
+        "border-radius": "9px",
+        "box-shadow": "rgba(0, 0, 0, 0.28) 0px 1px 2px 0px, rgba(0, 0, 0, 0.14) 0px 2px 6px 0px, rgb(255, 255, 255) 0px 0px 0px 1px inset",
+        "header-border-bottom": "0px none rgb(0, 0, 0)",
+        "header-padding-left": "12px",
+        "title-font": {
+          "font-size": "12px",
+          "font-weight": "400",
+          "color": "rgb(46, 46, 46)"
+        },
+        "bodyPadding": "12px",
+        "scrollbar": false,
+        "width": 300,
+        "label": [
+          [
+            12,
+            66.5,
+            23.5156,
+            15
+          ],
+          {
+            "color": "rgb(0, 0, 0)",
+            "font-size": "12px",
+            "font-weight": "400",
+            "line-height": "normal"
+          }
+        ],
+        "input": [
+          [
+            47.5156,
+            54,
+            240.4844,
+            40
+          ],
+          "https://example.com",
+          {
+            "background-color": "rgba(0, 0, 0, 0.043)",
+            "border-radius": "6px",
+            "padding": "0px 12px",
+            "border-top": "0px none rgb(46, 46, 46)",
+            "caret-color": "rgb(46, 46, 46)",
+            "outline-style": "none",
+            "box-shadow": "none",
+            "color": "rgb(46, 46, 46)",
+            "font-size": "12px",
+            "font-weight": "400",
+            "line-height": "normal"
+          },
+          {
+            "color": "rgb(110, 116, 119)"
+          }
+        ],
+        "help": [
+          [
+            12,
+            108,
+            276,
+            17
+          ],
+          "链接将在新标签页中打开。",
+          {
+            "color": "rgb(0, 0, 0)",
+            "font-size": "12px",
+            "font-weight": "400",
+            "line-height": "normal"
+          }
+        ],
+        "buttons": [
+          [
+            [
+              208,
+              137,
+              48,
+              40
+            ],
+            "取消",
+            {
+              "background-color": "rgba(0, 0, 0, 0)",
+              "border-radius": "0px",
+              "cursor": "pointer",
+              "color": "rgb(46, 46, 46)",
+              "font-size": "12px",
+              "font-weight": "400",
+              "line-height": "normal"
+            }
+          ],
+          [
+            [
+              252,
+              137,
+              48,
+              40
+            ],
+            "继续",
+            {
+              "background-color": "rgba(0, 0, 0, 0)",
+              "border-radius": "0px",
+              "cursor": "pointer",
+              "color": "rgb(49, 130, 237)",
+              "font-size": "12px",
+              "font-weight": "400",
+              "line-height": "normal"
+            }
+          ]
+        ]
+      },
+      "opened": {
+        "value": "",
+        "selection": [
+          0,
+          0
+        ],
+        "help": "链接将在新标签页中打开。",
+        "buttons": [
+          [
+            "取消",
+            false,
+            "rgb(46, 46, 46)"
+          ],
+          [
+            "继续",
+            false,
+            "rgb(49, 130, 237)"
+          ]
+        ],
+        "active": "input"
+      },
+      "tabs": [
+        "取消",
+        "继续",
+        "dialog.close",
+        "URL链接将在新标签页中打开。"
+      ],
+      "hovered": {
+        "取消": [
+          {
+            "background-color": "rgba(0, 0, 0, 0)",
+            "color": "rgb(46, 46, 46)"
+          },
+          {
+            "color": "rgba(0, 0, 0, 0.043)",
+            "image": "none",
+            "inset": "4px",
+            "radius": "6px"
+          },
+          {
+            "background-color": "rgba(0, 0, 0, 0)",
+            "color": "rgb(46, 46, 46)"
+          }
+        ],
+        "继续": [
+          {
+            "background-color": "rgba(0, 0, 0, 0)",
+            "color": "rgb(49, 130, 237)"
+          },
+          {
+            "color": "rgba(0, 0, 0, 0.043)",
+            "image": "none",
+            "inset": "4px",
+            "radius": "6px"
+          },
+          {
+            "background-color": "rgba(0, 0, 0, 0)",
+            "color": "rgb(49, 130, 237)"
+          }
+        ]
+      },
+      "typed": {
+        "value": "example.com",
+        "selection": [
+          11,
+          11
+        ],
+        "help": "链接将在新标签页中打开。",
+        "buttons": [
+          [
+            "取消",
+            false,
+            "rgb(46, 46, 46)"
+          ],
+          [
+            "继续",
+            false,
+            "rgb(49, 130, 237)"
+          ]
+        ],
+        "active": "input"
+      },
+      "entered": {
+        "open": false,
+        "active": "board",
+        "chosen": true,
+        "saved": "https://example.com",
+        "keys": [
+          "tools.hand"
+        ]
+      },
+      "again": {
+        "value": "https://example.com",
+        "selection": [
+          0,
+          19
+        ],
+        "help": "链接将在新标签页中打开。",
+        "buttons": [
+          [
+            "取消",
+            false,
+            "rgb(46, 46, 46)"
+          ],
+          [
+            "继续",
+            false,
+            "rgb(49, 130, 237)"
+          ]
+        ],
+        "active": "input"
+      },
+      "escaped": {
+        "open": false,
+        "active": "board",
+        "chosen": false,
+        "saved": "https://example.com"
+      },
+      "bad": {
+        "value": "javascript:alert(1)",
+        "selection": [
+          19,
+          19
+        ],
+        "help": "链接必须是有效 URL。",
+        "buttons": [
+          [
+            "取消",
+            false,
+            "rgb(46, 46, 46)"
+          ],
+          [
+            "清除",
+            false,
+            "rgb(208, 11, 11)"
+          ]
+        ],
+        "active": "input"
+      },
+      "cleared": {
+        "open": false,
+        "active": "board",
+        "chosen": true,
+        "saved": ""
+      },
+      "badNone": {
+        "value": "javascript:x",
+        "selection": [
+          12,
+          12
+        ],
+        "help": "链接必须是有效 URL。",
+        "buttons": [
+          [
+            "取消",
+            false,
+            "rgb(46, 46, 46)"
+          ],
+          [
+            "继续",
+            true,
+            "rgb(110, 116, 119)"
+          ]
+        ],
+        "active": "input"
+      },
+      "cancelled": {
+        "open": false,
+        "active": "board",
+        "chosen": true,
+        "saved": ""
+      },
+      "outside": {
+        "open": false,
+        "active": "board",
+        "chosen": true,
+        "saved": ""
+      },
+      "continued": {
+        "open": false,
+        "active": "board",
+        "chosen": true,
+        "saved": "https://abc.com"
+      },
+      "emptied": {
+        "value": "",
+        "selection": [
+          0,
+          0
+        ],
+        "help": "链接将在新标签页中打开。",
+        "buttons": [
+          [
+            "取消",
+            false,
+            "rgb(46, 46, 46)"
+          ],
+          [
+            "继续",
+            false,
+            "rgb(49, 130, 237)"
+          ]
+        ],
+        "active": "input"
+      },
+      "emptiedEntered": {
+        "open": false,
+        "active": "board",
+        "chosen": true,
+        "saved": ""
+      },
+      "closeButton": {
+        "open": false,
+        "active": "board",
+        "chosen": true,
+        "saved": ""
+      },
+      "panel": [
+        true,
+        "input",
+        false,
+        "board",
+        false
+      ]
+    },
+    "dark": {
+      "looks": {
+        "top": 361.5,
+        "height": 177,
+        "centred": true,
+        "header": [
+          0,
+          0,
+          0,
+          40
+        ],
+        "title": [
+          12,
+          11.5,
+          -40,
+          17
+        ],
+        "close": [
+          0,
+          0,
+          40,
+          40
+        ],
+        "closeIcon": [
+          -12.5,
+          12.5,
+          15,
+          15
+        ],
+        "closeFocused": false,
+        "closeRing": null,
+        "overlay": "rgba(0, 0, 0, 0.5)",
+        "background-color": "rgb(32, 32, 37)",
+        "border-radius": "9px",
+        "box-shadow": "rgba(0, 0, 0, 0.5) 0px 1px 3px 0px, rgba(0, 0, 0, 0.5) 0px 2px 12px 0px, rgb(53, 52, 66) 0px 0px 0px 1px inset",
+        "header-border-bottom": "0px none rgb(249, 250, 251)",
+        "header-padding-left": "12px",
+        "title-font": {
+          "font-size": "12px",
+          "font-weight": "400",
+          "color": "rgb(217, 217, 217)"
+        },
+        "bodyPadding": "12px",
+        "scrollbar": false,
+        "width": 300,
+        "label": [
+          [
+            12,
+            66.5,
+            23.5156,
+            15
+          ],
+          {
+            "color": "rgb(249, 250, 251)",
+            "font-size": "12px",
+            "font-weight": "400",
+            "line-height": "normal"
+          }
+        ],
+        "input": [
+          [
+            47.5156,
+            54,
+            240.4844,
+            40
+          ],
+          "https://example.com",
+          {
+            "background-color": "rgba(255, 255, 255, 0.05)",
+            "border-radius": "6px",
+            "padding": "0px 12px",
+            "border-top": "0px none rgb(217, 217, 217)",
+            "caret-color": "rgb(217, 217, 217)",
+            "outline-style": "none",
+            "box-shadow": "none",
+            "color": "rgb(217, 217, 217)",
+            "font-size": "12px",
+            "font-weight": "400",
+            "line-height": "normal"
+          },
+          {
+            "color": "rgb(189, 192, 194)"
+          }
+        ],
+        "help": [
+          [
+            12,
+            108,
+            276,
+            17
+          ],
+          "链接将在新标签页中打开。",
+          {
+            "color": "rgb(249, 250, 251)",
+            "font-size": "12px",
+            "font-weight": "400",
+            "line-height": "normal"
+          }
+        ],
+        "buttons": [
+          [
+            [
+              208,
+              137,
+              48,
+              40
+            ],
+            "取消",
+            {
+              "background-color": "rgba(0, 0, 0, 0)",
+              "border-radius": "0px",
+              "cursor": "pointer",
+              "color": "rgb(217, 217, 217)",
+              "font-size": "12px",
+              "font-weight": "400",
+              "line-height": "normal"
+            }
+          ],
+          [
+            [
+              252,
+              137,
+              48,
+              40
+            ],
+            "继续",
+            {
+              "background-color": "rgba(0, 0, 0, 0)",
+              "border-radius": "0px",
+              "cursor": "pointer",
+              "color": "rgb(49, 130, 237)",
+              "font-size": "12px",
+              "font-weight": "400",
+              "line-height": "normal"
+            }
+          ]
+        ]
+      },
+      "opened": {
+        "value": "",
+        "selection": [
+          0,
+          0
+        ],
+        "help": "链接将在新标签页中打开。",
+        "buttons": [
+          [
+            "取消",
+            false,
+            "rgb(217, 217, 217)"
+          ],
+          [
+            "继续",
+            false,
+            "rgb(49, 130, 237)"
+          ]
+        ],
+        "active": "input"
+      },
+      "tabs": [
+        "取消",
+        "继续",
+        "dialog.close",
+        "URL链接将在新标签页中打开。"
+      ],
+      "hovered": {
+        "取消": [
+          {
+            "background-color": "rgba(0, 0, 0, 0)",
+            "color": "rgb(217, 217, 217)"
+          },
+          {
+            "color": "rgba(255, 255, 255, 0.05)",
+            "image": "none",
+            "inset": "4px",
+            "radius": "6px"
+          },
+          {
+            "background-color": "rgba(0, 0, 0, 0)",
+            "color": "rgb(217, 217, 217)"
+          }
+        ],
+        "继续": [
+          {
+            "background-color": "rgba(0, 0, 0, 0)",
+            "color": "rgb(49, 130, 237)"
+          },
+          {
+            "color": "rgba(255, 255, 255, 0.05)",
+            "image": "none",
+            "inset": "4px",
+            "radius": "6px"
+          },
+          {
+            "background-color": "rgba(0, 0, 0, 0)",
+            "color": "rgb(49, 130, 237)"
+          }
+        ]
+      },
+      "typed": {
+        "value": "example.com",
+        "selection": [
+          11,
+          11
+        ],
+        "help": "链接将在新标签页中打开。",
+        "buttons": [
+          [
+            "取消",
+            false,
+            "rgb(217, 217, 217)"
+          ],
+          [
+            "继续",
+            false,
+            "rgb(49, 130, 237)"
+          ]
+        ],
+        "active": "input"
+      },
+      "entered": {
+        "open": false,
+        "active": "board",
+        "chosen": true,
+        "saved": "https://example.com",
+        "keys": [
+          "tools.hand"
+        ]
+      },
+      "again": {
+        "value": "https://example.com",
+        "selection": [
+          0,
+          19
+        ],
+        "help": "链接将在新标签页中打开。",
+        "buttons": [
+          [
+            "取消",
+            false,
+            "rgb(217, 217, 217)"
+          ],
+          [
+            "继续",
+            false,
+            "rgb(49, 130, 237)"
+          ]
+        ],
+        "active": "input"
+      },
+      "escaped": {
+        "open": false,
+        "active": "board",
+        "chosen": false,
+        "saved": "https://example.com"
+      },
+      "bad": {
+        "value": "javascript:alert(1)",
+        "selection": [
+          19,
+          19
+        ],
+        "help": "链接必须是有效 URL。",
+        "buttons": [
+          [
+            "取消",
+            false,
+            "rgb(217, 217, 217)"
+          ],
+          [
+            "清除",
+            false,
+            "rgb(239, 97, 97)"
+          ]
+        ],
+        "active": "input"
+      },
+      "cleared": {
+        "open": false,
+        "active": "board",
+        "chosen": true,
+        "saved": ""
+      },
+      "badNone": {
+        "value": "javascript:x",
+        "selection": [
+          12,
+          12
+        ],
+        "help": "链接必须是有效 URL。",
+        "buttons": [
+          [
+            "取消",
+            false,
+            "rgb(217, 217, 217)"
+          ],
+          [
+            "继续",
+            true,
+            "rgb(189, 192, 194)"
+          ]
+        ],
+        "active": "input"
+      },
+      "cancelled": {
+        "open": false,
+        "active": "board",
+        "chosen": true,
+        "saved": ""
+      },
+      "outside": {
+        "open": false,
+        "active": "board",
+        "chosen": true,
+        "saved": ""
+      },
+      "continued": {
+        "open": false,
+        "active": "board",
+        "chosen": true,
+        "saved": "https://abc.com"
+      },
+      "emptied": {
+        "value": "",
+        "selection": [
+          0,
+          0
+        ],
+        "help": "链接将在新标签页中打开。",
+        "buttons": [
+          [
+            "取消",
+            false,
+            "rgb(217, 217, 217)"
+          ],
+          [
+            "继续",
+            false,
+            "rgb(49, 130, 237)"
+          ]
+        ],
+        "active": "input"
+      },
+      "emptiedEntered": {
+        "open": false,
+        "active": "board",
+        "chosen": true,
+        "saved": ""
+      },
+      "closeButton": {
+        "open": false,
+        "active": "board",
+        "chosen": true,
+        "saved": ""
+      },
+      "panel": [
+        true,
+        "input",
+        false,
+        "board",
+        false
+      ]
+    }
+  }
+}

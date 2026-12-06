@@ -3,10 +3,13 @@ import { Box, createShapeId } from "tldraw"
 import { saveCowartReferenceImage } from "../cowartClient.js"
 import { saveCowartEditorSnapshot } from "../cowartCanvasSave.js"
 import {
-  ANNOTATION_EDIT_EXPORT_PADDING, AI_SLIDES_LABEL, AI_SLIDES_DEFAULT_W, AI_SLIDES_DEFAULT_H, AI_SLIDES_ANNOTATION_EDIT_PROMPT, AI_IMAGE_HOLDER_DEFAULT_W,
+  ANNOTATION_EDIT_EXPORT_PADDING, AI_SLIDES_LABEL, AI_SLIDES_DEFAULT_W, AI_SLIDES_DEFAULT_H, AI_IMAGE_HOLDER_DEFAULT_W,
   AI_IMAGE_HOLDER_DEFAULT_H,
 } from './configuration.jsx'
-import { buildHtmlDraftAnnotationEditPrompt, buildHtmlDraftAnnotationImagePrompt, htmlDraftAnnotationScreenshotFileName } from '../agent-prompts.js'
+import {
+  aiSlidesAnnotationScreenshotFileName, buildAiSlidesAnnotationEditPrompt, buildHtmlDraftAnnotationEditPrompt, buildHtmlDraftAnnotationImagePrompt,
+  htmlDraftAnnotationScreenshotFileName,
+} from '../agent-prompts.js'
 import { expandBox, collectHtmlDraftAnnotationShapeIds, getAnnotationEditExportPixelRatio, collectAiSlidesAnnotationShapeIds, dataUrlToImageContent, followUpSender, supportsCowartMessageImages } from './annotationRequests.jsx'
 import { loadRasterImage, renderCowartHtmlDraftCanvas, getCowartHtmlDraftLocalPath, getCowartHtmlDraftAssetUrl } from './htmlCapture.jsx'
 import { isCowartHtmlDraftEmbedShape, isAiSlidesShape } from './holderMeta.jsx'
@@ -129,10 +132,6 @@ async function exportCowartSlidesAnnotationScreenshot(editor, slidesShapeId) {
     shapeIds
   }
 }
-function aiSlidesAnnotationScreenshotFileName() {
-  const timestamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z')
-  return `ai-slides-annotation-edit-${timestamp}.png`
-}
 function createAiSlidesBelowSource(editor, sourceSlidesShape) {
   const sourceBounds = editor.getShapePageBounds(sourceSlidesShape.id)
   if (!sourceBounds) throw new Error('无法读取原 AI 幻灯片的画布位置。')
@@ -168,50 +167,13 @@ function createAiSlidesBelowSource(editor, sourceSlidesShape) {
   })
   return slidesShapeId
 }
-function buildAiSlidesAnnotationEditPrompt({
-  sourceSlidesShape,
-  targetSlidesShapeId,
-  sourceItems,
-  exportResult,
-  screenshotAsset
-}) {
-  const pageCount = sourceItems.length
-  const annotationCount = Math.max(0, exportResult.shapeIds.length - 1)
-  const sourcePageLines = sourceItems.flatMap((item, index) => {
-    if (isCowartHtmlDraftEmbedShape(item)) {
-      const assetPath = getCowartHtmlDraftLocalPath(item)
-      return [`${index + 1}. HTML shape ${item.id}${assetPath ? ` — ${assetPath}` : ''}`]
-    }
-    return [`${index + 1}. Image shape ${item.id}`]
+// The set's pages as the shared words want them (src/agent-prompts.js, which the new editor sends too).
+function slidesAnnotationPrompt({ sourceSlidesShape, targetSlidesShapeId, sourceItems, exportResult, screenshotAsset }) {
+  return buildAiSlidesAnnotationEditPrompt({
+    sourceSlidesShapeId: sourceSlidesShape.id, targetSlidesShapeId,
+    pages: sourceItems.map(item => isCowartHtmlDraftEmbedShape(item) ? { id: item.id, html: true, path: getCowartHtmlDraftLocalPath(item) } : { id: item.id }),
+    shapeIds: exportResult.shapeIds, exportWidth: exportResult.width, exportHeight: exportResult.height, screenshotAsset,
   })
-  return [
-    AI_SLIDES_ANNOTATION_EDIT_PROMPT,
-    '',
-    `Cowart source AI Slides frame: ${sourceSlidesShape.id}`,
-    `Cowart target AI Slides frame below source: ${targetSlidesShapeId}`,
-    `Required page count: exactly ${pageCount}.`,
-    `Included annotation shapes: ${annotationCount}`,
-    `Screenshot size: ${exportResult.width}x${exportResult.height}`,
-    ...(screenshotAsset?.assetPath
-      ? [
-          `Annotation screenshot local path: ${screenshotAsset.assetPath}`,
-          'Use this screenshot as the authoritative visual reference and annotation brief.'
-        ]
-      : []),
-    'Source pages in order:',
-    ...sourcePageLines,
-    '',
-    'Required tool calls after generating the revised HTML pages:',
-    `- Call insert_cowart_html_draft exactly ${pageCount} times, once per page, in page order.`,
-    `- For every call set draftShapeId to "${targetSlidesShapeId}".`,
-    '- Set replaceDraftHolder: false, updateExistingDraft: false, matchAnchor: false, displayWidth: 1024, and displayHeight: 576.',
-    `- Set shapeMeta.cowartAiSlidesParentShapeId to "${targetSlidesShapeId}".`,
-    `- Set shapeMeta.cowartAiSlidesGeneratedFromAnnotation to true and shapeMeta.cowartAiSlidesSourceShapeId to "${sourceSlidesShape.id}".`,
-    `- Set shapeMeta.cowartAiSlidesGeneratedPageCount to ${pageCount}, and shapeMeta.cowartAiSlidesGeneratedPage to the 1-based page number.`,
-    '- Use unique ordered file names such as revised-slide-01.html, revised-slide-02.html, and so on.',
-    '- Keep the source Slides, source page assets, and annotations unchanged.',
-    '- The target Slides already exists below the source; do not create another frame and do not place pages beside the source.'
-  ].join('\n')
 }
 async function sendAiSlidesAnnotationEditRequest(editor, slidesShapeId) {
   const sender = followUpSender()
@@ -232,7 +194,7 @@ async function sendAiSlidesAnnotationEditRequest(editor, slidesShapeId) {
   try {
     const saveResult = await saveCowartEditorSnapshot(editor)
     if (saveResult?.ok === false) throw new Error(saveResult.message || '新的 AI 幻灯片保存失败。')
-    const prompt = buildAiSlidesAnnotationEditPrompt({
+    const prompt = slidesAnnotationPrompt({
       sourceSlidesShape,
       targetSlidesShapeId,
       sourceItems,
@@ -316,4 +278,7 @@ async function sendHtmlDraftAnnotationRequest(editor, draftShapeId, mode) {
     }
   )
 }
-export { exportCowartHtmlDraftAnnotationScreenshot, exportCowartSlidesAnnotationScreenshot, aiSlidesAnnotationScreenshotFileName, createAiSlidesBelowSource, buildAiSlidesAnnotationEditPrompt, sendAiSlidesAnnotationEditRequest, htmlDraftAnnotationScreenshotFileName, buildHtmlDraftAnnotationEditPrompt, buildHtmlDraftAnnotationImagePrompt, sendHtmlDraftAnnotationRequest }
+export {
+  exportCowartHtmlDraftAnnotationScreenshot, exportCowartSlidesAnnotationScreenshot, createAiSlidesBelowSource, sendAiSlidesAnnotationEditRequest,
+  htmlDraftAnnotationScreenshotFileName, buildHtmlDraftAnnotationEditPrompt, buildHtmlDraftAnnotationImagePrompt, sendHtmlDraftAnnotationRequest,
+}
