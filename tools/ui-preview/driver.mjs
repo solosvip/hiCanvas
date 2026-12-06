@@ -24,7 +24,8 @@ export async function openDriver({ url, base, width = 1440, height = 900, ready,
   if (!(await run(ready))) throw new Error(`页面没有准备好：${url}`)
   page.debugger.attach('1.3')
   await wait(500)
-  const cdp = (method, params) => page.debugger.sendCommand(method, params)
+  // A session of a frame of its own (Target.attachToTarget, flattened) takes input too.
+  const cdp = (method, params, session) => page.debugger.sendCommand(method, params, session)
   const driver = {
     run, wait, refused, cdp,
     async mouse(type, x, y, extra = {}) { await cdp('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1, ...extra }) },

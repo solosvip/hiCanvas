@@ -7,15 +7,17 @@ import { isGeneratedHtmlEmbed } from '../generated-html.js'
 // ('image', 'video', 'web' or 'film': a page hiCanvas made, marked a film or not), whether it may be
 // changed (it and what holds it unlocked), whether an image is being cropped (with
 // the proportions its frame has, by the crop's presets) or its description edited (with the
-// description as it is being written), and an image's or video's file for 下载原图. Read where the
-// toolbar is drawn, it follows the board.
+// description as it is being written), an image's or video's file for 下载原图, and whether a page's
+// words are being edited in place (a double press or 编辑文本, which hands it the pointer and keys).
+// Read where the toolbar is drawn, it follows the board.
 export function describeMediaToolbar({ session, read, targets }) {
   const state = read(), ids = state.selectedIds
   if (state.toolId !== 'select' || ids.length !== 1 || state.textEditing || state.interactingVideoId === ids[0]) return null
   const shape = session.store.get(ids[0])
   if (isGeneratedHtmlEmbed(shape)) {
     const kind = shape.meta?.cowartFilm === true ? 'film' : 'web'
-    return Object.freeze({ id: shape.id, kind, editable: targets.isSelectable(shape.id), cropping: false, aspect: null, alt: null, file: null })
+    return Object.freeze({ id: shape.id, kind, editable: targets.isSelectable(shape.id), cropping: false, aspect: null, alt: null, file: null,
+      editing: state.interactingEmbedId === shape.id })
   }
   if (shape?.type !== 'image' && shape?.type !== 'video') return null
   const cropping = state.croppingId === shape.id

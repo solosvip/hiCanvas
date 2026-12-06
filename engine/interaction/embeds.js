@@ -4,6 +4,7 @@ import { EMBED_SERVICES, resolveEmbedUrl } from '../../model/index.js'
 import { screenToCanvas } from '../../renderer/geometry.js'
 import { planUrlInsertion, planUrlConversion } from '../embeds.js'
 import { CanvasEditError } from '../errors.js'
+import { isGeneratedHtmlEmbed } from '../generated-html.js'
 import { matchesCanvasShortcut } from './shortcuts.js'
 import { canvasOwnsFocus } from './keyboard-input.js'
 
@@ -11,14 +12,20 @@ import { canvasOwnsFocus } from './keyboard-input.js'
 // opening, choosing a provider, typing, back and cancellation never write Store.
 export function createEmbedEditing({ session, pageId, index, targets, read, change, report, prepare, bookmarks }) {
   let basis = null, pending = null, disposed = false, interactionBasis = null
-  const external = id => {
+  // What a double-click hands the pointer and keys to: an outside service's page, or a web page or
+  // film hiCanvas made, whose words are then edited in place (#443, as the old app's 编辑文本).
+  const interactive = id => {
     const shape = session.store.get(id)
-    return shape?.type === 'embed' && !shape.meta?.cowartHtmlDraft && !shape.meta?.cowartHtmlDraftAssetUrl && resolveEmbedUrl(shape.props.url) && targets.isSelectable(id)
+    if (!targets.isSelectable(id)) return false
+    if (isGeneratedHtmlEmbed(shape)) return true
+    return shape?.type === 'embed' && !shape.meta?.cowartHtmlDraft && !shape.meta?.cowartHtmlDraftAssetUrl && Boolean(resolveEmbedUrl(shape.props.url))
   }
   function finish() { interactionBasis = null; if (read().interactingEmbedId) change({ interactingEmbedId: null }) }
   function interact(id) {
     const state = read(), runtime = session.state.get()
-    if (disposed || pending || runtime.isSubmitting || runtime.isGestureActive || state.toolId !== 'select' || state.mode !== 'idle' || state.temporaryTool || state.clipboardBusy || state.textEditing || state.imageAltEditing || state.croppingId || state.embedEditing || state.inputContext.isComposing || state.inputContext.owner === 'text-editing' || !external(id) || targets.target(id, state.focusedGroupId) !== id) return false
+    if (disposed || pending || runtime.isSubmitting || runtime.isGestureActive || state.toolId !== 'select' || state.mode !== 'idle' || state.temporaryTool
+      || state.clipboardBusy || state.textEditing || state.imageAltEditing || state.croppingId || state.embedEditing || state.inputContext.isComposing
+      || state.inputContext.owner === 'text-editing' || !interactive(id) || targets.target(id, state.focusedGroupId) !== id) return false
     // Validate before releasing another owner. Preparation cancels only the
     // pointing gesture, not video playback or the frame's own document state.
     prepare()
@@ -83,7 +90,10 @@ export function createEmbedEditing({ session, pageId, index, targets, read, chan
     sync(next, patch) {
       const id = next.interactingEmbedId
       if (!id) return null
-      return patch.interactingVideoId || next.toolId !== 'select' || next.selectedIds.length !== 1 || next.selectedIds[0] !== id || targets.target(id, next.focusedGroupId) !== id || !external(id) || next.textEditing || next.imageAltEditing || next.croppingId || next.embedEditing || next.inputContext.owner === 'text-editing' ? null : id
+      const ended = patch.interactingVideoId || next.toolId !== 'select' || next.selectedIds.length !== 1 || next.selectedIds[0] !== id
+        || targets.target(id, next.focusedGroupId) !== id || !interactive(id) || next.textEditing || next.imageAltEditing || next.croppingId
+        || next.embedEditing || next.inputContext.owner === 'text-editing'
+      return ended ? null : id
     },
     applyChanges(changes) {
       if (interactionBasis && [...Object.keys(changes.updated), ...Object.keys(changes.removed)].some(id => interactionBasis.has(id))) finish()

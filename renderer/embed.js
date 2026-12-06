@@ -1,4 +1,4 @@
-import { createElement as h, useEffect, useState } from 'react'
+import { createElement as h, useEffect, useRef, useState } from 'react'
 import { useValue } from '@tldraw/state-react'
 import { describeEmbed, embedAsCard, loadEmbedHtml, resolveExternalEmbed, EMBED_FRAME_ATTRIBUTES } from './embed-content.js'
 import { Bookmark } from './bookmark.js'
@@ -21,7 +21,15 @@ function InteractiveFrame({ shape, scene, interacting, frame, serviceId, title, 
 
 export function Embed({ shape, scene, theme }) {
   const interacting = useValue('embed interaction', () => scene.embedInteraction?.get() === shape.id, [scene, shape.id])
-  const { kind, source, draft } = describeEmbed(shape), shadow = useCardShadow(scene, shape)
+  const held = useValue('embed hold', () => scene.heldEmbeds?.get().includes(shape.id) === true, [scene, shape.id])
+  const { kind, draft, ...shown } = describeEmbed(shape), shadow = useCardShadow(scene, shape)
+  // While a page's words are edited in place (#443) and until they are saved, it keeps the page it
+  // loaded, as the old one's: saving gives it a new file, which would load the page again mid-edit.
+  const pinned = useRef(null)
+  if (!(interacting || held) || pinned.current?.id !== shape.id) {
+    pinned.current = { id: shape.id, source: shown.source, revision: shape.meta?.cowartHtmlDraftContentHash }
+  }
+  const { source, revision } = pinned.current
   const duration=Number(shape.meta?.cowartFilmDuration)
   const filmDuration=Number.isFinite(duration)&&duration>0?Math.min(120,Math.max(1,duration)):15
   const external = !source && !draft ? resolveExternalEmbed(shape.props.url) : null
@@ -29,7 +37,6 @@ export function Embed({ shape, scene, theme }) {
   const gist = resolved?.mode === 'isolated-gist' ? resolved : null
   const loadKey = gist ? `gist:${gist.gistId}` : source
   const [loaded, setLoaded] = useState(null)
-  const revision = shape.meta?.cowartHtmlDraftContentHash
   useEffect(() => {
     if (!loadKey) return undefined
     const controller = new AbortController()
@@ -56,6 +63,17 @@ export function Embed({ shape, scene, theme }) {
   if (!source && !draft) {
     return h(InteractiveFrame, { shape, scene, interacting, frame: external, serviceId: external.service.id, title: external.service.name, shadow })
   }
-  if (current?.html) return h('iframe', { ...EMBED_FRAME_ATTRIBUTES, 'data-embed-content': shape.id, title: kind, ...current.frame.attributes, onLoad:event=>current.frame.bind(event.currentTarget,{film:kind==='影片',duration:filmDuration,muted:shape.meta?.cowartFilmMuted===true}), allow: kind === '影片' ? 'autoplay' : undefined, width: shape.props.w, height: shape.props.h, style: { display: 'block', pointerEvents: 'none', borderRadius: 'var(--radius-md)', boxShadow: shadow, background: 'var(--color-surface)' } })
+  const film = { film: kind === '影片', duration: filmDuration, muted: shape.meta?.cowartFilmMuted === true }
+  if (current?.html) return h('iframe', {
+    ...EMBED_FRAME_ATTRIBUTES, 'data-embed-content': shape.id, title: kind, ...current.frame.attributes,
+    onLoad: event => current.frame.bind(event.currentTarget, film), allow: kind === '影片' ? 'autoplay' : undefined,
+    // Its words edited in place (#443), it takes the pointer and the keys, as an outside page in use does.
+    ...(interacting && { 'data-canvas-input-owner': 'embed' }), tabIndex: interacting ? 0 : -1,
+    width: shape.props.w, height: shape.props.h,
+    style: {
+      display: 'block', pointerEvents: interacting ? 'auto' : 'none', borderRadius: 'var(--radius-md)', boxShadow: shadow,
+      background: 'var(--color-surface)',
+    },
+  })
   return h(ContentPlaceholder, { shape, title: kind, message: current?.error || (source ? '内容加载中' : draft ? '内容暂不可用' : '外部内容占位'), shadow })
 }

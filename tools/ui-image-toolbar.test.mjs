@@ -111,7 +111,7 @@ test('选中一段视频：一条「视频」工具条，替换、下载原图�
   } finally { f.close() }
 })
 
-test('选中生成的网页或影片：「AI 网页工具栏」「AI 影片工具栏」，只有「导出」一个开菜单的按钮，测试编号同旧版；不在 Tab 的顺序里', async () => {
+test('选中生成的网页或影片：「AI 网页工具栏」「AI 影片工具栏」，「导出」（开菜单）和「编辑文本」，测试编号同旧版；不在 Tab 的顺序里', async () => {
   const page = (id, x, meta = {}) => ({ type: 'create_shape', id, shapeType: 'embed', x, y: 600, props: { w: 300, h: 200, url: 'data:text/html,<p>a</p>' },
     meta: { cowartHtmlDraft: true, ...meta } })
   const { snapshot } = executeCanvasCommands(createImageGallery().snapshot, [page('shape:web', 100), page('shape:film', 600, { cowartFilm: true })])
@@ -121,12 +121,37 @@ test('选中生成的网页或影片：「AI 网页工具栏」「AI 影片工�
       await f.click(...point)
       const bar = f.draw()
       assert.match(bar, new RegExp(`<div role="toolbar" aria-label="${name}" data-testid="${id}-toolbar"`))
-      assert.deepEqual(ids(bar), [`${id}-toolbar`, `tool.cowart-export-html-shape:${id}`])
-      assert.deepEqual(labels(bar), ['导出'])
+      assert.deepEqual(ids(bar), [`${id}-toolbar`, `tool.cowart-export-html-shape:${id}`, 'tool.cowart-html-draft-dom-edit'])
+      assert.deepEqual(labels(bar), ['导出', '编辑文本'])
       assert.match(bar, /<button[^>]*aria-haspopup="menu"[^>]*>/)
       assert.match(bar, /<button[^>]*tabindex="-1"[^>]*data-status="idle"|<button[^>]*data-status="idle"[^>]*tabindex="-1"/)
       assert.match(bar, /<span class="ui-export-name">导出<\/span><span class="ui-export-chevron">/)
     }
+  } finally { f.close() }
+})
+
+// #443 part 4b: while a page's words are edited, 完成编辑 alone, with a tick, as the old one's; a press
+// on it does not end the editing before it saves.
+test('编辑网页文字时：工具条只有「完成编辑」（勾），点它不会先结束编辑；编辑文本是「T」', async () => {
+  const page = { type: 'create_shape', id: 'shape:web', shapeType: 'embed', x: 100, y: 600, props: { w: 300, h: 200, url: 'data:text/html,<p>a</p>' },
+    meta: { cowartHtmlDraft: true } }
+  const { snapshot } = executeCanvasCommands(createImageGallery().snapshot, [page])
+  const f = await setup(snapshot)
+  try {
+    await f.click(250, 700)
+    const button = markup => markup.match(/<button[^>]*data-testid="tool.cowart-html-draft-dom-edit"[^>]*>.*?<\/button>/)[0]
+    const start = button(f.draw())
+    assert.match(start, /%3Cpath%20d%3D%22M12%204v16%22/)
+    assert.match(start, /<span class="ui-page-edit-name">编辑文本<\/span>/)
+    assert.doesNotMatch(start, /data-embed-action/)
+    assert.equal(f.interaction.embed({ type: 'interact', id: 'shape:web' }), true)
+    const bar = f.draw()
+    assert.deepEqual([ids(bar), labels(bar)], [['web-toolbar', 'tool.cowart-html-draft-dom-edit'], ['完成编辑']])
+    const done = button(bar)
+    assert.match(done, /data-embed-action="finish-interaction"/)
+    assert.match(done, /%3Cpath%20d%3D%22M20%206%209%2017l-5-5%22/)
+    assert.match(done, /<span class="ui-page-edit-name">完成编辑<\/span>/)
+    assert.match(done, /tabindex="0"/, '编辑时它在 Tab 的顺序里，同旧版')
   } finally { f.close() }
 })
 

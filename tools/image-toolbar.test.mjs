@@ -18,7 +18,7 @@ async function setup(snapshot = createImageGallery().snapshot) {
     await input({ type: 'pointer_down', point: { x, y }, button: 0, buttons: 1, ...extra })
     await input({ type: 'pointer_up', point: { x, y }, button: 0, buttons: 0, ...extra })
   }
-  return { session, interaction, click, focused, bar: () => interaction.getMediaToolbar(), close: () => { interaction.dispose(); session.dispose() } }
+  return { session, interaction, input, click, focused, bar: () => interaction.getMediaToolbar(), close: () => { interaction.dispose(); session.dispose() } }
 }
 
 test('选中一张图片：工具条拿到它、能不能改、原图文件；没选、选了两样、换了工具、编辑文字时没有', async () => {
@@ -111,7 +111,7 @@ test('选中一个生成的网页或影片：工具条拿到它和种类（web�
   const { snapshot } = executeCanvasCommands(createImageGallery().snapshot, [page('shape:web', 100), page('shape:film', 600, { cowartFilm: true }), outside])
   const f = await setup(snapshot)
   try {
-    const empty = { cropping: false, aspect: null, alt: null, file: null }
+    const empty = { cropping: false, aspect: null, alt: null, file: null, editing: false }
     await f.click(250, 700)
     assert.deepEqual(f.bar(), { id: 'shape:web', kind: 'web', editable: true, ...empty })
     await f.click(750, 700)
@@ -122,5 +122,32 @@ test('选中一个生成的网页或影片：工具条拿到它和种类（web�
     f.interaction.select('clear')
     await f.click(250, 700)
     assert.equal(f.bar(), null, '锁着的点不中')
+  } finally { f.close() }
+})
+
+// #443 part 4b: a double press on a page or film hiCanvas made, or 编辑文本, hands it the pointer and
+// the keys so that its words are edited in place, as the old one's (2026-12-05); the toolbar is told.
+// Esc with the board focused and a press on the board end it (the host saves after); a locked page
+// cannot be edited.
+test('双击生成的网页或影片、或按编辑文本：交给它编辑文字，工具条知道；Esc、点画板结束；锁着的不行', async () => {
+  const page = (id, x, meta = {}) => ({ type: 'create_shape', id, shapeType: 'embed', x, y: 600, props: { w: 300, h: 200, url: 'data:text/html,<p>a</p>' },
+    meta: { cowartHtmlDraft: true, cowartHtmlDraftAssetUrl: `/assets/${id.slice(6)}.html`, ...meta } })
+  const { snapshot } = executeCanvasCommands(createImageGallery().snapshot, [page('shape:web', 100), page('shape:film', 600, { cowartFilm: true })])
+  const f = await setup(snapshot)
+  const state = () => f.interaction.state.get()
+  try {
+    await f.click(250, 700); await f.click(250, 700)
+    assert.equal(state().interactingEmbedId, 'shape:web', '双击网页')
+    assert.equal(f.bar().editing, true)
+    const [box] = state().overlays
+    assert.deepEqual([box.kind, box.edges, box.handles.length], ['selection', false, 0], '工具条有框可靠，框看不见')
+    await f.input({ type: 'key_down', key: 'Escape', code: 'Escape' })
+    assert.deepEqual([state().interactingEmbedId, state().selectedIds, f.bar().editing], [null, ['shape:web'], false], 'Esc 结束，还选着')
+    assert.equal(f.interaction.embed({ type: 'interact', id: 'shape:film' }), true, '编辑文本')
+    assert.deepEqual([state().interactingEmbedId, state().selectedIds, f.bar().kind, f.bar().editing], ['shape:film', ['shape:film'], 'film', true])
+    await f.click(1300, 300)
+    assert.deepEqual([state().interactingEmbedId, state().selectedIds], [null, []], '点画板结束')
+    await f.session.commitCommands([{ type: 'update', id: 'shape:web', changes: { isLocked: true } }])
+    assert.equal(f.interaction.embed({ type: 'interact', id: 'shape:web' }), false, '锁着的不行')
   } finally { f.close() }
 })

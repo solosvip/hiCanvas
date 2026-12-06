@@ -23,15 +23,17 @@ const CONFLICT_FIRST = '请先处理画板版本冲突。'
 // the very same error object the runtime reports (engine/runtime), so others keep their line.
 export const noticeShows = runtime => runtime.pending !== null && runtime.lastError === runtime.pending.error
 
-// `session` is the editor runtime; the notice goes into `notices`; `onRetry` saves the selection
-// and view again at once. Returns { report(kind, error), dispose }: `report` hears how the
-// selection ('selection') and view ('view') saves go, an error while one fails, null once saved.
-export function guardSaves({ host, notices = host, session, onRetry = () => {} }) {
+// `session` is the editor runtime; the notice goes into `notices`; `onRetry` saves the selection,
+// the view and a page's edited words again at once; `alsoUnsaved()` says whether a page's edited words
+// are not saved yet. Returns { report(kind, error), dispose }: `report` hears how the selection
+// ('selection'), view ('view') and edited page ('html') saves go, an error while one fails, null once
+// saved; a page's error is said in the notice, as the old one's.
+export function guardSaves({ host, notices = host, session, onRetry = () => {}, alsoUnsaved = () => false }) {
   const view = host.ownerDocument.defaultView
   let timer = null, retries = 0, disposed = false
   const unsaved = () => {
     const { pending, isSubmitting, isGestureActive } = session.state.get()
-    return pending !== null || isSubmitting || isGestureActive
+    return pending !== null || isSubmitting || isGestureActive || alsoUnsaved()
   }
   // Only work kept because the service did not answer is sent again; work that no longer fits
   // the server's version waits for the backup first (#398).
@@ -73,7 +75,7 @@ export function guardSaves({ host, notices = host, session, onRetry = () => {} }
   const withdraw = offerNavigationGuard(view, prepareNavigation)
   return {
     report(kind, error) {
-      if (error) feedback.failed(kind)
+      if (error) feedback.failed(kind, kind === 'html' ? error.message : undefined)
       else feedback.saved(kind)
     },
     dispose() {

@@ -112,6 +112,7 @@ export const uiText = Object.freeze({
   // the button, its menu and how it says an export goes, in the old one's words.
   webToolbar: Object.freeze({ name: 'AI 网页工具栏' }),
   filmToolbar: Object.freeze({ name: 'AI 影片工具栏' }),
+  pageEdit: Object.freeze({ start: '编辑文本', done: '完成编辑', saving: '正在保存网页内容', failed: '网页内容保存失败，请重试' }),
   exportMenu: Object.freeze({
     name: '导出', formats: '导出格式', film: '导出为影片', image: '导出为图片', html: '导出为 HTML',
     sending: '正在导出', rendering: percent => `正在渲染影片 ${percent}%`, sent: '导出完成', failed: '导出失败，请重试',
