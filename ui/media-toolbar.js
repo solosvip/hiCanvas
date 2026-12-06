@@ -1,12 +1,13 @@
 import { createElement as h, Fragment, useEffect, useRef } from 'react'
 import { useValue } from '@tldraw/state-react'
-import { Check, Download, ImageUp, ScanText } from 'lucide-react'
+import { Check, Download, ImageUp, Play, ScanText } from 'lucide-react'
 import { AnnotationButtons } from './annotation-buttons.js'
 import { ContextToolbar } from './context-toolbar.js'
 import { ExportMenu } from './export-menu.js'
 import { PageEditButton } from './page-edit-button.js'
 import { CropParts, ImageParts, toolbarButton as button } from './image-toolbar.js'
 import { press } from './row-button.js'
+import { Icon, IconButton, unmasked } from './kit/index.js'
 import { uiText } from './text.js'
 
 const text = uiText.imageToolbar
@@ -21,14 +22,15 @@ const words = { image: uiText.imageToolbar, video: uiText.videoToolbar, web: uiT
 // `download(file)` saves its own, `annotate(kind, id)` sends an image or web page with its annotations,
 // `exportPage(id, format, options)` exports a page or film, `editPage(id)` starts editing its words and
 // `finishPageEdit(id)` saves them and ends the editing; `exportSlides(id, format, options)` exports a
-// slide set. A slide set's shows locked too (chosen with the right button), as the old one's.
-export function MediaToolbar({ interaction, media, onError }) {
+// slide set; `onPresent(id)` opens a slide set's show. A slide set's shows locked too (chosen with the right button),
+// as the old one's.
+export function MediaToolbar({ interaction, media, onPresent, onError }) {
   const shown = useValue('media toolbar', () => JSON.stringify(interaction.getMediaToolbar()), [interaction])
   const chosen = JSON.parse(shown)
   if (!chosen || !chosen.editable && chosen.kind !== 'slides') return null
   const run = act => press(act, onError)
   const parts = chosen.alt != null ? h(AltParts, { interaction, chosen, run })
-    : chosen.kind === 'slides' ? h(SlidesParts, { chosen, media })
+    : chosen.kind === 'slides' ? h(SlidesParts, { chosen, media, onPresent })
     : chosen.kind === 'video' ? h(VideoParts, { interaction, chosen, media, run })
     : chosen.kind === 'web' || chosen.kind === 'film' ? h(PageParts, { chosen, media })
     : chosen.cropping ? h(CropParts, { interaction, image: chosen, run })
@@ -59,13 +61,20 @@ function PageParts({ chosen, media }) {
 
 // A slide set's parts (#443), as the old one's on 2026-12-05: 导出, to pictures or HTML, its pages
 // in their order; greyed while the set has no pages. The host's `exportSlides(id, format, options)`
-// saves them among the board's exports. Once it has pages, 按标注修改 (annotation-buttons.js).
-function SlidesParts({ chosen, media }) {
+// saves them among the board's exports. Then 演示幻灯片, there with no pages too (#447, its show says
+// how to add them), a labelled tool as 按标注修改 is, with the old one's icon drawn as SVG; and once it
+// has pages, 按标注修改 (annotation-buttons.js).
+function SlidesParts({ chosen, media, onPresent }) {
   return h(Fragment, null, h(ExportMenu, {
     key: chosen.id, testId: `tool.cowart-export-slides-${chosen.id}`, formats: ['image', 'html'], disabled: !chosen.pages,
     run: (format, options) => media.exportSlides(chosen.id, format, options),
-  }), chosen.pages > 0 && h(AnnotationButtons, { targetId: chosen.id, shown: ['slides-edit'], send: media.annotate }))
+  }), h(IconButton, {
+    'data-testid': 'tool.cowart-slides-present', className: 'ui-tool-labelled ui-slides-present', label: words.slides.present, tooltipSide: 'top',
+    tabIndex: -1, onClick: () => onPresent(chosen.id),
+  }, h(Icon, { icon: present, small: true }), h('span', { className: 'ui-annotation-name' }, words.slides.present)),
+  chosen.pages > 0 && h(AnnotationButtons, { targetId: chosen.id, shown: ['slides-edit'], send: media.annotate }))
 }
+const present = unmasked(Play)
 
 // The description, written straight into the editing layer's draft; the field takes the focus with
 // what is written in it selected, as the old one's, so that typing replaces it.

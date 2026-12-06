@@ -8,6 +8,7 @@
 @import './context-toolbar.css';
 @import './export-menu.css';
 @import './generation-panel.css';
+@import './slides-show.css';
 
 /* It lies over the board and takes the pointer only where it has something. */
 .ui-canvas-host,

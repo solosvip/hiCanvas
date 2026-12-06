@@ -274,6 +274,37 @@ colors:
   ui-primary-dark: "#3182ed"
   ui-danger: "#d00b0b"
   ui-danger-dark: "#ef6161"
+  ui-show-surface: "#ffffff"
+  ui-show-surface-dark: "#202025"
+  ui-show-ink: "#172033"
+  ui-show-ink-dark: "#d9d9d9"
+  ui-show-line: "#eef0f3"
+  ui-show-line-dark: "#33333d"
+  ui-show-divider: "#e8eaee"
+  ui-show-divider-dark: "#3f3f4a"
+  ui-show-list-line: "#f0f1f3"
+  ui-show-list-line-dark: "#33333d"
+  ui-show-hover: "#f1f3f5"
+  ui-show-hover-dark: "#ffffff12"
+  ui-show-stage: "#f8f9fb"
+  ui-show-stage-dark: "#101011"
+  ui-show-page: "#ffffff"
+  ui-show-accent: "#0ea5e9"
+  ui-show-accent-dark: "#38bdf8"
+  ui-show-muted: "#7b8493"
+  ui-show-muted-dark: "#bdc0c2"
+  ui-show-thumb-shadow: "#0f172a24"
+  ui-show-thumb-shadow-dark: "#00000080"
+  ui-show-page-shadow: "#0f172a2e"
+  ui-show-page-shadow-dark: "#00000099"
+  ui-show-page-rim: "#0f172a0d"
+  ui-show-page-rim-dark: "#ffffff14"
+  ui-show-empty-shadow: "#0f172a14"
+  ui-show-empty-shadow-dark: "#00000066"
+  ui-show-present: "#000000"
+  ui-show-present-ink: "#ffffff"
+  ui-show-controls: "#0000008c"
+  ui-show-controls-hover: "#ffffff26"
 typography:
   body-md:
     fontFamily: 'Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
@@ -364,6 +395,27 @@ typography:
   ui-gen-status:
     fontSize: 13px
     lineHeight: 1.3
+  ui-show:
+    fontFamily: 'Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
+    fontSize: 12px
+    fontWeight: 400
+  ui-show-button:
+    fontSize: 12px
+    lineHeight: 1
+  ui-show-deck:
+    fontSize: 14px
+    fontWeight: 600
+  ui-show-counter:
+    fontSize: 14px
+  ui-show-play:
+    fontSize: 14px
+  ui-show-number:
+    fontSize: 12px
+    fontWeight: 650
+  ui-show-status:
+    fontSize: 13px
+  ui-show-control-counter:
+    fontSize: 12px
 spacing:
   shape-link-hit: 44px
   shape-link-icon: 15px
@@ -653,6 +705,55 @@ spacing:
   ui-shortcuts-column-gap: 64px
   ui-shortcuts-group-gap: 20px
   shortcuts-breakpoint: 1024px
+  ui-show-header: 44px
+  ui-show-header-narrow: 50px
+  ui-show-list: 210px
+  ui-show-list-narrow: 156px
+  ui-show-pad: 12px
+  ui-show-gap: 12px
+  ui-show-identity-gap: 8px
+  ui-show-divider: 20px
+  ui-show-deck: 420px
+  ui-show-deck-share: 38vw
+  ui-show-deck-pad-y: 7px
+  ui-show-deck-pad-x: 9px
+  ui-show-button: 34px
+  ui-show-nav-gap: 14px
+  ui-show-nav-gap-narrow: 4px
+  ui-show-counter: 48px
+  ui-show-actions-gap: 4px
+  ui-show-play-pad: 10px
+  ui-show-play-gap: 6px
+  ui-show-list-gap: 16px
+  ui-show-list-pad-y: 16px
+  ui-show-list-pad-x: 12px
+  ui-show-number: 18px
+  ui-show-number-top: 5px
+  ui-show-thumb-gap: 8px
+  ui-show-thumb-most: 150px
+  ui-show-thumb-y: 5px
+  ui-show-thumb-blur: 16px
+  ui-show-thumb-ring: 2px
+  ui-show-thumb-on-y: 6px
+  ui-show-thumb-on-blur: 18px
+  ui-show-stage-pad-y: 44px
+  ui-show-stage-pad-x: 30px
+  ui-show-stage-pad-y-narrow: 24px
+  ui-show-stage-pad-x-narrow: 14px
+  ui-show-current-most: 1500px
+  ui-show-page-y: 24px
+  ui-show-page-blur: 72px
+  ui-show-empty-pad-y: 22px
+  ui-show-empty-pad-x: 28px
+  ui-show-empty-y: 8px
+  ui-show-empty-blur: 28px
+  ui-show-controls-top: 16px
+  ui-show-controls-pad: 4px
+  ui-show-controls-gap: 2px
+  ui-show-controls-blur: 14px
+  ui-show-control: 26px
+  ui-show-control-counter: 42px
+  ui-show-breakpoint: 900px
 rounded:
   text-highlight: 2px
   toast: 9px
@@ -686,16 +787,27 @@ rounded:
   ui-gen-reference: 12px
   ui-gen-send: 14px
   ui-gen-remove: 999px
+  ui-show-button: 12px
+  ui-show-shell: 8px
+  ui-show-empty: 12px
+  ui-show-controls: 9px
+  ui-show-control: 8px
   minimap-viewport: 3.6px
 motion:
   toast-in: 200ms
   ui-tooltip-delay: 700ms
   ui-export-chevron: 120ms
+  ui-show-controls: 160ms
 opacity:
   ui-sending: 0.65
   film-bar-disabled: 0.4
+  ui-show-disabled: 0.35
+  ui-show-controls-hidden: 0
+  ui-show-controls-shown: 1
 layer:
   ui-gen-menu: 1
+  ui-show: 10000
+  ui-show-header: 2
 components:
   toolbar-handle:
     width: 28px
@@ -830,6 +942,8 @@ Cowart 与 tldraw 的既有组件是本轮沿用的上游界面。`src/styles/co
 网页的「按标注修改」「按标注生图」（`ui/annotation-buttons.js`，#443 第四部分之三，2026-12-05 对照旧版实测，浅色深色读数相等，读数并在 `tools/ui-preview/page-toolbar-readings.json`；工具条截图和旧版差在 4 个色阶以内，只在悬停底色的圆角上有两三个点）：跟在「编辑文本」后面，和图片的两个按标注按钮同一种按钮、同一套状态，只是至少 ui-page-tool 宽（同网页工具条上别的带字按钮）；按标注修改用荧光笔图标，按标注生图用带加号的图片图标，正在发送时换成工具栏「插入媒体」的图标（同旧版）；影片没有这两个按钮，编辑文字时也不出现。幻灯片的「按标注修改」（#443 第五部分之二，2026-12-06 对照旧版实测，浅色深色读数相等，读数并在 `tools/ui-preview/slides-toolbar-readings.json`；工具条截图在按钮上和旧版差在 3 个色阶以内）：跟在「导出」后面，幻灯片里有页才出现；同一种按钮、同一套状态、荧光笔图标，至少 ui-page-tool 宽，图标和字隔 ui-export-gap（旧版幻灯片工具条上带字的按钮和「导出」同一条规则）；发出后提示说「按标注修改已发送」（网页的说「已完成」）。
 
 AI 图片框下面的生成面板（`ui/generation-panel.js`、`ui/generation-panel.css`，#447 第一部分，2026-12-06 对照旧版实测，浅色深色读数相等，读数在 `tools/ui-preview/generation-panel-readings.json`；浅色截图和旧版逐像素相同，只有下面说的一处故意不同）：一张自己的卡片，不是菜单那一身。ui-gen-surface 底透出画板的 ui-gen-blur 模糊、细边 ui-gen-border、圆角 ui-gen，投影由远到近 ui-gen-shadow-far、ui-gen-shadow-near 两层，再加顶边 ui-gen-highlight 宽的一线 ui-gen-highlight 亮光；字用 ui-gen-panel，按浏览器默认平滑（同旧版，和画板上其他部分不同）。宽是画框宽的 2.6 倍、夹在 ui-gen-min 和 ui-gen-max 之间，高 ui-gen-height，内边距 ui-gen-pad，四行之间隔 ui-gen-gap；摆在画框下 ui-gen-offset、左右居中，出窗口就贴着窗口边 ui-gen-edge，底下给工具条让出 ui-gen-bottom。第一行是模型：整行宽的按钮，字 ui-gen-select、ui-gen-select 底、ui-gen-select-line 边、圆角 md，悬停 ui-gen-option-hover；打开的列表是 ui-gen-menu 底、同样的边、ui-gen-menu-shadow 投影，行同按钮，选中的一行前面一个勾。第二行是参考图：每张 ui-gen-reference 见方、圆角 ui-gen-reference，右上角压一个 ui-gen-remove 大的圆形移除按钮（伸出 ui-gen-remove-out，ui-gen-remove 底、ui-gen-remove-shadow 投影加一圈 ui-gen-remove-ring），最后是「参考图」按钮（ui-gen-reference 底、ui-gen-reference-ink 字，悬停换成 -hover 两色），一行放不下就横着滚、不显示滚动条。第三行是提示词，字 ui-gen-prompt，没有边框，占位字 ui-gen-placeholder。最后一行左边是发送情况（ui-gen-status，出错 ui-gen-status-error、发出去了 ui-gen-status-sent），右边「生成」：高 ui-gen-footer、至少 ui-gen-send 宽、圆角 ui-gen-send，ui-ai-accent 底白字，悬停 ui-gen-send-hover，不能发时 ui-gen-send-off 底、ui-gen-send-off-ink 字。出错时整张卡片的边换成 ui-gen-error，外面一圈 ui-gen-error-halo。深色画板上用各自的 -dark 色（旧版在深色画板上还是浅色的一张，新版跟着画板变，功能清单记为有意不同）。故意不同：打开的模型列表压在下面几行上面（层级令牌 layer 的 ui-gen-menu），旧版「参考图」的图标会透到列表上。
+
+幻灯片的演示页（`ui/slides-show.js`、`ui/slides-show.css`，页由宿主画进 `ui/slide-page.js` 的框里，#447 第四部分，2026-12-06 对照旧版实测，浅色深色读数相等，读数在 `tools/ui-preview/slides-show-readings.json`；浅色截图和旧版逐像素相同，只差网页内容里 2 个色阶）：铺满整个画板、压在一切之上（层级 ui-show），ui-show-surface 底、ui-show-ink 字，字用 ui-show。顶上一条 ui-show-header 高（窗口不宽于 ui-show-breakpoint 时 ui-show-header-narrow），底边一线 ui-show-line，左右内边距 ui-show-pad：左边关闭按钮、ui-show-divider 高的一道 ui-show-divider 色竖线和幻灯片名字（ui-show-deck 字，最宽 ui-show-deck 与窗口的 ui-show-deck-share 取小，放不下就省略），彼此隔 ui-show-identity-gap；正中是上一页、页数（ui-show-counter 字，至少 ui-show-counter 宽）、下一页，隔 ui-show-nav-gap（窄窗口 ui-show-nav-gap-narrow）；右边「播放」，左右内边距 ui-show-play-pad、图标和字隔 ui-show-play-gap、ui-show-play 字。图标按钮都 ui-show-button 见方、圆角 ui-show-button，悬停铺 ui-show-hover，不能按时按 ui-show-disabled 透明。下面左边是页的列表，宽 ui-show-list（窄窗口 ui-show-list-narrow），右边一线 ui-show-list-line，内边距 ui-show-list-pad-y、ui-show-list-pad-x，每页隔 ui-show-list-gap：ui-show-number 宽的页码（ui-show-number 字，离顶 ui-show-number-top）、隔 ui-show-thumb-gap 是一张 ui-show-page 底、圆角 ui-show-shell 的小卡片，按页自己的比例、最高 ui-show-thumb-most，投影 ui-show-thumb-y、ui-show-thumb-blur 的 ui-show-thumb-shadow；正在看的一页页码换 ui-show-accent，卡片外加 ui-show-thumb-ring 的一圈 ui-show-accent，投影加深到 ui-show-thumb-on-y、ui-show-thumb-on-blur。右边台面 ui-show-stage 底、内边距 ui-show-stage-pad-y、ui-show-stage-pad-x（窄窗口两个 -narrow），页按自己的大小缩放到放得下、居中，最宽 ui-show-current-most，投影 ui-show-page-y、ui-show-page-blur 的 ui-show-page-shadow 外加一线 ui-show-page-rim。没有页时台面中间一张小卡片写一句提示：ui-show-page 底、ui-show-muted 字（ui-show-status）、内边距 ui-show-empty-pad-y、ui-show-empty-pad-x、圆角 ui-show-empty，投影 ui-show-empty-y、ui-show-empty-blur 的 ui-show-empty-shadow；页还没画出来时同样的字写「正在加载…」。播放时整屏 ui-show-present 黑底只放这一页，顶上居中（离顶 ui-show-controls-top）一条控制：ui-show-controls 底透出后面 ui-show-controls-blur 的模糊，内边距 ui-show-controls-pad、隔 ui-show-controls-gap、圆角 ui-show-controls，ui-show-control 见方、圆角 ui-show-control 的按钮（悬停 ui-show-controls-hover）和至少 ui-show-control-counter 宽的页数（ui-show-control-counter 字）；指针在画面上或键盘停在控制里时由 ui-show-controls-hidden 渐变到 ui-show-controls-shown（ui-show-controls 时长）。深色画板上用各自的 -dark 色（旧版在深色画板上还是浅色的，新版跟着画板变，功能清单记为有意不同）；播放时两种主题都是黑底。
 
 层级（#447）：官方格式没有「谁压在谁上面」这一组，令牌区另加 `layer:`，每项是不带单位的整数，由 `npm run design:tokens` 写成 `--layer-<名字>`；界面里的 z-index 只能引用它。新界面靠先后次序叠放，只有次序做不到时才加一项。
 

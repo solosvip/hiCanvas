@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
@@ -8,14 +8,17 @@ const cli = fileURLToPath(new URL('../node_modules/@google/design.md/dist/index.
 const files = {
   base: 'src/styles/tokens.css', ui: 'src/styles/ui-tokens.css', js: 'src/styles/tokens.js', text: 'renderer/text-tokens.js', kit: 'ui/kit/tokens.js',
 }
+// A part of the interface with many tokens has its own sheet beside ui-tokens.css (see below).
+const partSheet = /^src\/styles\/ui-tokens-[a-z0-9]+\.css$/
 // --check: are the files as DESIGN.md makes them. --staged, before a commit (#511): the same, of what is
 // staged, and only when DESIGN.md or one of the files is.
 const staged = process.argv.includes('--staged'), check = staged || process.argv.includes('--check')
 const git = args => execFileSync('git', args, { cwd: root, encoding: 'utf8' })
-if (staged && !git(['diff', '--cached', '--name-only', '-z']).split('\0').some(path => path === 'DESIGN.md' || Object.values(files).includes(path))) {
-  process.exit(0)
-}
+const made = path => path === 'DESIGN.md' || Object.values(files).includes(path) || partSheet.test(path)
+if (staged && !git(['diff', '--cached', '--name-only', '-z']).split('\0').some(made)) process.exit(0)
 const read = file => staged ? git(['show', `:${file}`]) : readFileSync(new URL(`../${file}`, import.meta.url), 'utf8')
+// A file not made yet reads as none (a part's sheet DESIGN.md has just started to make).
+const readOr = file => { try { return read(file) } catch { return null } }
 const design = read('DESIGN.md')
 const exported = execFileSync(process.execPath, [cli, 'export', '--format', 'css-tailwind', '--', '-'], { cwd: root, encoding: 'utf8', input: design })
 const base = exported
@@ -52,16 +55,28 @@ const added = ratios + motion + opacity + layer
 const completed = added ? base.replace(/\n\}\s*$/, `\n${added}}\n`) : base
 // All the tokens as one sheet, which the numbers below are read from. It is written as two: the
 // interface's own (named ui-*) in ui-tokens.css, the rest in tokens.css, so that neither outgrows
-// the line rule (#441); every page that loads tokens.css loads ui-tokens.css after it.
+// the line rule (#441); every page that loads tokens.css loads ui-tokens.css after it. The interface's
+// own grow with each of its parts: a part (the name after ui-) with more than `ownSheet` lines, light
+// and dark together, is written to a sheet of its own, ui-tokens-<part>.css, which ui-tokens.css takes
+// in (#447), so that no sheet outgrows the rule either and the pages still load ui-tokens.css alone.
 const css = '/* 从 DESIGN.md 经官方 CLI 导出；运行 npm run design:tokens 更新。 */\n' + completed + `\n[data-canvas-theme="dark"] {\n${dark}}\n`
 const isUi = line => /^ {2}--[a-z]+(?:-weight)?-ui-/.test(line)
+const partOf = line => line.match(/^ {2}--[a-z]+(?:-weight)?-ui-([a-z0-9]+)/)?.[1]
+const ownSheet = 40
 const sheet = (keep, header) => {
   const [light, darkPart] = css.split('\n[data-canvas-theme="dark"] {\n')
   const pick = text => text.split('\n').filter(line => !line.startsWith('  --') || keep(line)).join('\n')
   return header + pick(light.replace(/^\/\*.*\*\/\n/, '')) + '\n[data-canvas-theme="dark"] {\n' + pick(darkPart)
 }
 const baseCss = sheet(line => !isUi(line), '/* 从 DESIGN.md 经官方 CLI 导出；运行 npm run design:tokens 更新。界面层的 ui-* 令牌在 ui-tokens.css。 */\n')
-const uiCss = sheet(isUi, '/* 从 DESIGN.md 经官方 CLI 导出；运行 npm run design:tokens 更新。界面层自己的 ui-* 令牌，其余在 tokens.css。 */\n')
+const sizes = new Map()
+for (const line of css.split('\n')) if (isUi(line)) sizes.set(partOf(line), (sizes.get(partOf(line)) ?? 0) + 1)
+const own = [...sizes].filter(([, size]) => size > ownSheet).map(([part]) => part).sort()
+const partSheets = own.map(part => [`src/styles/ui-tokens-${part}.css`, sheet(line => isUi(line) && partOf(line) === part,
+  `/* 从 DESIGN.md 经官方 CLI 导出；运行 npm run design:tokens 更新。界面层 ui-${part}-* 令牌，由 ui-tokens.css 带进来。 */\n`)])
+const uiCss = sheet(line => isUi(line) && !own.includes(partOf(line)),
+  '/* 从 DESIGN.md 经官方 CLI 导出；运行 npm run design:tokens 更新。界面层自己的 ui-* 令牌，其余在 tokens.css；令牌多的部件各在 ui-tokens-<部件>.css。 */\n'
+  + own.map(part => `@import './ui-tokens-${part}.css';\n`).join(''))
 const numericTokens = {
   handleCornerHitSize: 'overlay-handle-hit', handleEdgeHitSize: 'overlay-edge-hit',
   handleRotationOffset: 'overlay-rotate-offset', handleRotationRadius: 'overlay-rotate-radius',
@@ -114,21 +129,28 @@ const uiTokens = {
   navigationBreakpoint: 'spacing-navigation-breakpoint', shortcutsBreakpoint: 'spacing-shortcuts-breakpoint',
   compactBreakpoint: 'spacing-compact-breakpoint',
   genOffset: 'spacing-ui-gen-offset', genMin: 'spacing-ui-gen-min', genMax: 'spacing-ui-gen-max', genEdge: 'spacing-ui-gen-edge',
-  genBottom: 'spacing-ui-gen-bottom', genHeight: 'spacing-ui-gen-height',
+  genBottom: 'spacing-ui-gen-bottom', genHeight: 'spacing-ui-gen-height', showBreakpoint: 'spacing-ui-show-breakpoint',
 }
 const tooltipDelay = Number(/--motion-ui-tooltip-delay: (\d+)ms;/.exec(css)?.[1])
 if (!Number.isFinite(tooltipDelay)) throw new Error('界面令牌缺少 ui-tooltip-delay 毫秒数')
 const ui = '// 从 DESIGN.md 经同一次官方 CSS 导出生成；运行 npm run design:tokens 更新。\n'
   + Object.entries(uiTokens).map(([name, token]) => `export const ${name} = ${plain(token)}\n`).join('') + `export const tooltipDelay = ${tooltipDelay}\n`
-const outputs = [[files.base, baseCss], [files.ui, uiCss], [files.js, js], [files.text, text], [files.kit, ui]]
+const outputs = [[files.base, baseCss], [files.ui, uiCss], ...partSheets, [files.js, js], [files.text, text], [files.kit, ui]]
 for (const [file, content] of outputs) {
   const target = new URL(`../${file}`, import.meta.url)
   if (check) {
     const again = staged ? '，再暂存' : ''
-    if (read(file) !== content) throw new Error(`设计令牌 ${file} 与 DESIGN.md 不一致，请运行 npm run design:tokens${again}。`)
+    if (readOr(file) !== content) throw new Error(`设计令牌 ${file} 与 DESIGN.md 不一致，请运行 npm run design:tokens${again}。`)
   } else {
     mkdirSync(new URL('./', target), { recursive: true })
     writeFileSync(target, content)
   }
+}
+// A part's sheet that DESIGN.md no longer makes (its part has shrunk or gone) is taken away.
+const present = staged ? git(['ls-files', '--cached', '-z', '--', 'src/styles']).split('\0')
+  : readdirSync(new URL('../src/styles/', import.meta.url)).map(name => `src/styles/${name}`)
+for (const file of present.filter(path => partSheet.test(path) && !partSheets.some(([made]) => made === path))) {
+  if (check) throw new Error(`设计令牌 ${file} 已不由 DESIGN.md 生成，请运行 npm run design:tokens${staged ? '，再暂存' : ''}。`)
+  rmSync(new URL(`../${file}`, import.meta.url))
 }
 if (staged) console.log('设计令牌与 DESIGN.md 一致（暂存区）。')

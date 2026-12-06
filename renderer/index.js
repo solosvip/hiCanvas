@@ -24,3 +24,5 @@ export { readTextHtml } from './text-schema.js'
 export { measureFrameTitle } from './frame-title-measure.js'
 export { preflightCanvasExport, renderCanvasExport, CANVAS_EXPORT_LIMITS } from './export.js'
 export { readGeneratedPage, captureGeneratedPage } from './export-page.js'
+// mountSlidePage(element, {store,id,title?,onUnhandledClick?,loading?}) draws one page of a slide set for its show (#447).
+export { mountSlidePage } from './slide-page.js'

@@ -1,13 +1,13 @@
 {
  "taken": "2026-12-06",
- "from": "旧版界面的发布构建（vite build 后由本机预览服务打开），离屏 Electron 1440×900，系统浅色、深色由 ⌘/ 切换，合成画板上三个形状、一个有两页的 AI 幻灯片（一页生成的网页，链到一个在线地址；一页图片）、它下面一行红色的标注字和一个空的 AI 幻灯片；步骤与读法都在 slides-toolbar-scenario.mjs 和 slides-annotation-steps.mjs，两边同一套（#443 第五部分之一、之二）。旧版工具条上的「演示幻灯片」（#447）读的时候先藏起来，工具条照没有它的样子摆。导出交给本机服务的每个文件读文件夹、名字、类型和内容（HTML 的文字或长度与摘要、图片的尺寸），存进合成画板自己的导出文件夹；按标注修改交给 Agent 的请求和画板上新放的幻灯片从合成画板的本机服务读回。",
+ "from": "旧版界面的发布构建（vite build 后由本机预览服务打开），离屏 Electron 1440×900，系统浅色、深色由 ⌘/ 切换，合成画板上三个形状、一个有两页的 AI 幻灯片（一页生成的网页，链到一个在线地址；一页图片）、它下面一行红色的标注字和一个空的 AI 幻灯片；步骤与读法都在 slides-toolbar-scenario.mjs 和 slides-annotation-steps.mjs，两边同一套（#443 第五部分之一、之二）。工具条上的「演示幻灯片」（#447）一起读，它打开的演示页另由 slides-show 检查。导出交给本机服务的每个文件读文件夹、名字、类型和内容（HTML 的文字或长度与摘要、图片的尺寸），存进合成画板自己的导出文件夹；按标注修改交给 Agent 的请求和画板上新放的幻灯片从合成画板的本机服务读回。",
  "readings": {
   "light": {
    "bar": {
     "box": [
-     544,
+     490,
      512,
-     201,
+     309,
      40
     ],
     "color": "rgb(252, 252, 252)",
@@ -29,8 +29,15 @@
       40
      ],
      [
-      "tool.cowart-slides-annotation-edit",
+      "tool.cowart-slides-present",
       89,
+      0,
+      112,
+      40
+     ],
+     [
+      "tool.cowart-slides-annotation-edit",
+      197,
       0,
       112,
       40
@@ -61,6 +68,34 @@
         12,
         16,
         16
+       ],
+       "color": "rgb(46, 46, 46)"
+      },
+      "mark": null,
+      "disabled": false
+     }
+    ],
+    [
+     "tool.cowart-slides-present",
+     {
+      "tile": null,
+      "ring": null,
+      "color": "rgb(46, 46, 46)",
+      "background-color": "rgba(0, 0, 0, 0)",
+      "border-radius": "0px",
+      "cursor": "pointer",
+      "label": "演示幻灯片",
+      "pressed": null,
+      "tab": -1,
+      "shape": [
+       "path d=M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"
+      ],
+      "icon": {
+       "at": [
+        12.5,
+        12.5,
+        15,
+        15
        ],
        "color": "rgb(46, 46, 46)"
       },
@@ -450,9 +485,9 @@
    "empty": {
     "bar": {
      "box": [
-      1254,
+      1200,
       512,
-      93,
+      201,
       40
      ],
      "color": "rgb(252, 252, 252)",
@@ -471,6 +506,13 @@
        0,
        0,
        93,
+       40
+      ],
+      [
+       "tool.cowart-slides-present",
+       89,
+       0,
+       112,
        40
       ]
      ]
@@ -504,6 +546,34 @@
        },
        "mark": null,
        "disabled": true
+      }
+     ],
+     [
+      "tool.cowart-slides-present",
+      {
+       "tile": null,
+       "ring": null,
+       "color": "rgb(46, 46, 46)",
+       "background-color": "rgba(0, 0, 0, 0)",
+       "border-radius": "0px",
+       "cursor": "pointer",
+       "label": "演示幻灯片",
+       "pressed": null,
+       "tab": -1,
+       "shape": [
+        "path d=M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"
+       ],
+       "icon": {
+        "at": [
+         12.5,
+         12.5,
+         15,
+         15
+        ],
+        "color": "rgb(46, 46, 46)"
+       },
+       "mark": null,
+       "disabled": false
       }
      ]
     ],
@@ -732,9 +802,9 @@
     },
     "bar": {
      "box": [
-      544,
+      490,
       512,
-      201,
+      309,
       40
      ],
      "color": "rgb(252, 252, 252)",
@@ -756,8 +826,15 @@
        40
       ],
       [
-       "tool.cowart-slides-annotation-edit",
+       "tool.cowart-slides-present",
        89,
+       0,
+       112,
+       40
+      ],
+      [
+       "tool.cowart-slides-annotation-edit",
+       197,
        0,
        112,
        40
@@ -822,9 +899,9 @@
     "after": false,
     "menu": {
      "box": [
-      544,
+      490,
       512,
-      201,
+      309,
       40
      ],
      "color": "rgb(252, 252, 252)",
@@ -846,8 +923,15 @@
        40
       ],
       [
-       "tool.cowart-slides-annotation-edit",
+       "tool.cowart-slides-present",
        89,
+       0,
+       112,
+       40
+      ],
+      [
+       "tool.cowart-slides-annotation-edit",
+       197,
        0,
        112,
        40
@@ -861,9 +945,9 @@
   "dark": {
    "bar": {
     "box": [
-     544,
+     490,
      512,
-     201,
+     309,
      40
     ],
     "color": "rgb(32, 32, 37)",
@@ -885,8 +969,15 @@
       40
      ],
      [
-      "tool.cowart-slides-annotation-edit",
+      "tool.cowart-slides-present",
       89,
+      0,
+      112,
+      40
+     ],
+     [
+      "tool.cowart-slides-annotation-edit",
+      197,
       0,
       112,
       40
@@ -917,6 +1008,34 @@
         12,
         16,
         16
+       ],
+       "color": "rgb(217, 217, 217)"
+      },
+      "mark": null,
+      "disabled": false
+     }
+    ],
+    [
+     "tool.cowart-slides-present",
+     {
+      "tile": null,
+      "ring": null,
+      "color": "rgb(217, 217, 217)",
+      "background-color": "rgba(0, 0, 0, 0)",
+      "border-radius": "0px",
+      "cursor": "pointer",
+      "label": "演示幻灯片",
+      "pressed": null,
+      "tab": -1,
+      "shape": [
+       "path d=M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"
+      ],
+      "icon": {
+       "at": [
+        12.5,
+        12.5,
+        15,
+        15
        ],
        "color": "rgb(217, 217, 217)"
       },
@@ -1306,9 +1425,9 @@
    "empty": {
     "bar": {
      "box": [
-      1254,
+      1200,
       512,
-      93,
+      201,
       40
      ],
      "color": "rgb(32, 32, 37)",
@@ -1327,6 +1446,13 @@
        0,
        0,
        93,
+       40
+      ],
+      [
+       "tool.cowart-slides-present",
+       89,
+       0,
+       112,
        40
       ]
      ]
@@ -1360,6 +1486,34 @@
        },
        "mark": null,
        "disabled": true
+      }
+     ],
+     [
+      "tool.cowart-slides-present",
+      {
+       "tile": null,
+       "ring": null,
+       "color": "rgb(217, 217, 217)",
+       "background-color": "rgba(0, 0, 0, 0)",
+       "border-radius": "0px",
+       "cursor": "pointer",
+       "label": "演示幻灯片",
+       "pressed": null,
+       "tab": -1,
+       "shape": [
+        "path d=M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"
+       ],
+       "icon": {
+        "at": [
+         12.5,
+         12.5,
+         15,
+         15
+        ],
+        "color": "rgb(217, 217, 217)"
+       },
+       "mark": null,
+       "disabled": false
       }
      ]
     ],
@@ -1588,9 +1742,9 @@
     },
     "bar": {
      "box": [
-      544,
+      490,
       512,
-      201,
+      309,
       40
      ],
      "color": "rgb(32, 32, 37)",
@@ -1612,8 +1766,15 @@
        40
       ],
       [
-       "tool.cowart-slides-annotation-edit",
+       "tool.cowart-slides-present",
        89,
+       0,
+       112,
+       40
+      ],
+      [
+       "tool.cowart-slides-annotation-edit",
+       197,
        0,
        112,
        40
@@ -1678,9 +1839,9 @@
     "after": false,
     "menu": {
      "box": [
-      544,
+      490,
       512,
-      201,
+      309,
       40
      ],
      "color": "rgb(32, 32, 37)",
@@ -1702,8 +1863,15 @@
        40
       ],
       [
-       "tool.cowart-slides-annotation-edit",
+       "tool.cowart-slides-present",
        89,
+       0,
+       112,
+       40
+      ],
+      [
+       "tool.cowart-slides-annotation-edit",
+       197,
        0,
        112,
        40
