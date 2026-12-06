@@ -1,5 +1,6 @@
 import { getShapePageBounds } from '../../renderer/geometry.js'
-import { buildAiDraftGenerationPrompt, dataUrlToImageContent } from '../agent-prompts.js'
+import { buildAiDraftGenerationPrompt, buildAiFilmGenerationPrompt, dataUrlToImageContent } from '../agent-prompts.js'
+import { filmAnalyticsContext } from '../filmAnalytics.js'
 import { bytesDataUrl } from './data-url.js'
 import { boardSaved } from './board-saved.js'
 
@@ -16,9 +17,11 @@ import { boardSaved } from './board-saved.js'
 //   the frame's size on the board as the picture's. Refused or failed, it rejects with the reason.
 // - `submitDraft({ id, prompt, references })`: once the board is saved, keeps each reference picture with
 //   the board (where it is kept goes in the prompt; one the local service cannot keep goes only with the
-//   message) and asks the Agent for a web page in the AI web page frame, with the old one's prompt and
-//   the pictures (#447 part 2; src/editor/generationRequests.jsx, as the old app sends it without an
-//   Agent's window bridge).
+//   message) and asks the Agent for a web page in the AI web page frame, or a film in the AI film frame
+//   (with its style and length), with the old one's prompt and the pictures (#447 part 2;
+//   src/editor/generationRequests.jsx, as the old app sends it without an Agent's window bridge). The old
+//   panel unmutes a muted film frame as soon as it is chosen, so its film always starts with sound; this
+//   one leaves the board as it is when a frame is chosen and asks for the same film.
 // The old one's size for a frame it cannot measure.
 const sizeless = 512
 
@@ -58,22 +61,28 @@ export function createImageGeneration({ session, channel, pageId, requestId = ()
   }
   async function submitDraft({ id, prompt, references = [] }) {
     await boardSaved(session, '画板尚未保存，未发送请求。')
-    const holderShape = session.store.get(id)
-    if (!holderShape) throw new Error('原目标已删除，未发送请求。')
+    const shape = session.store.get(id)
+    if (!shape) throw new Error('原目标已删除，未发送请求。')
+    const film = shape.meta?.cowartAiFilmHolder === true
+    const holderShape = film ? { ...shape, meta: { ...shape.meta, cowartFilmMuted: false } } : shape
     const kept = []
     for (const [index, file] of references.entries()) {
       const dataUrl = bytesDataUrl(file.type, new Uint8Array(await file.arrayBuffer()))
       const body = { holderShapeId: id, fileName: file.name || `draft-reference-${index + 1}.png`, dataUrl, mimeType: file.type || undefined }
       kept.push({ file, dataUrl, savedReference: await channel.saveReference(body).catch(() => null) })
     }
-    const text = buildAiDraftGenerationPrompt({ holderShape, userPrompt: prompt, references: kept, referenceAttached: kept.length > 0 })
+    const build = film ? buildAiFilmGenerationPrompt : buildAiDraftGenerationPrompt
+    const text = build({ holderShape, userPrompt: prompt, references: kept, referenceAttached: kept.length > 0 })
     const pictures = kept.map(({ file, dataUrl, savedReference }, index) => dataUrlToImageContent(dataUrl, {
       cowartAiDraftReference: true, cowartAiDraftReferenceIndex: index + 1, cowartAiDraftHolderShapeId: id,
       cowartReferenceFileName: file.name || null, cowartReferenceAssetPath: savedReference?.assetPath || null,
     }))
     return channel.askAgent({
       prompt: text, content: [{ type: 'text', text }, ...pictures], clientRequestId: requestId(),
-      context: { targetShapeId: id, promptType: 'ai_html', aiType: 'html', hasReference: kept.length > 0 },
+      context: {
+        targetShapeId: id, promptType: film ? 'ai_film' : 'ai_html', aiType: film ? 'film' : 'html', hasReference: kept.length > 0,
+        ...(film && filmAnalyticsContext(holderShape)),
+      },
     })
   }
   return { models, submitImage, submitDraft }

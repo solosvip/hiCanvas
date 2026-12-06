@@ -1,0 +1,214 @@
+/* An AI film frame's panel (ui/generation-panel.js, ui/film-options.js, #447 part 2), as the old one was
+   read on 2026-12-06; ui/ui.css takes it in. The web page frame's card, ui-gen-height-film high, with the
+   film's styles in a row under the pictures and the prompt at least ui-gen-film-prompt high. */
+.ui-gen-film {
+  grid-template-rows: auto auto minmax(var(--spacing-ui-gen-film-prompt), 1fr) auto;
+  height: var(--spacing-ui-gen-height-film);
+}
+
+/* The styles: buttons ui-gen-film-gap apart, each its icon and its name in ui-gen-film-ink on ui-gen-film
+   with a ui-gen-film-line edge, round by ui-gen-film; under the pointer the hover colours, the chosen one
+   in the on colours; one that cannot be pressed see-through by ui-gen-film-off. */
+.ui-gen-film-styles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-ui-gen-film-gap);
+}
+
+.ui-gen-film-styles button {
+  display: inline-flex;
+  min-height: var(--spacing-ui-gen-film-button);
+  align-items: center;
+  justify-content: center;
+  gap: var(--spacing-ui-gen-film-gap);
+  padding: var(--spacing-ui-gen-film-pad-y) var(--spacing-ui-gen-film-pad-x);
+  color: var(--color-ui-gen-film-ink);
+  font: inherit;
+  font-size: var(--text-ui-gen-film);
+  line-height: var(--leading-ui-gen-film);
+  white-space: nowrap;
+  background: var(--color-ui-gen-film);
+  border: var(--spacing-ui-rim) solid var(--color-ui-gen-film-line);
+  border-radius: var(--radius-ui-gen-film);
+  cursor: pointer;
+  transition:
+    color var(--motion-ui-gen-film-hover) ease,
+    background-color var(--motion-ui-gen-film-hover) ease,
+    border-color var(--motion-ui-gen-film-hover) ease;
+}
+
+.ui-gen-film-styles button:not(:disabled):hover {
+  color: var(--color-ui-gen-film-on-ink);
+  background: var(--color-ui-gen-film-hover);
+  border-color: var(--color-ui-gen-film-hover-line);
+}
+
+.ui-gen-film-styles button[aria-pressed="true"] {
+  color: var(--color-ui-gen-film-on-ink);
+  background: var(--color-ui-gen-film-on);
+  border-color: var(--color-ui-gen-film-on-line);
+}
+
+.ui-gen-film-styles button:focus-visible {
+  outline: var(--spacing-ui-gen-film-focus) solid var(--color-ui-gen-film-focus);
+  outline-offset: var(--spacing-ui-gen-film-focus);
+}
+
+.ui-gen-film-styles button:disabled {
+  opacity: var(--opacity-ui-gen-film-off);
+  cursor: not-allowed;
+}
+
+/* Each style's icon (Lucide), its moving parts turned about their own outlines: where the flame leaves
+   the rocket, the letters' baseline, the orbits' middle, the clapper's hinge, the middle of the box the
+   dot runs into. */
+.ui-gen-film-icon {
+  display: block;
+  flex: none;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.ui-gen-film-icon * {
+  transform-box: view-box;
+}
+
+.ui-gen-film-flame {
+  transform-box: fill-box;
+  transform-origin: 80% 20%;
+}
+
+.ui-gen-film-letter,
+.ui-gen-film-small {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+}
+
+.ui-gen-film-orbits,
+.ui-gen-film-target {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.ui-gen-film-clapper {
+  transform-box: fill-box;
+  transform-origin: 5% 100%;
+}
+
+.ui-gen-film-packet {
+  opacity: var(--opacity-ui-gen-film-hidden);
+  transform-box: fill-box;
+  transform-origin: center;
+  offset-rotate: 0deg;
+}
+
+/* Under the pointer, or reached by the keys, only the icon's parts move, once, and settle; not when
+   the system asks for less motion. Each part says how it moves; the button's state sets it going. */
+.ui-gen-film-rocket { --ui-gen-film-move: ui-gen-film-launch var(--motion-ui-gen-film-launch) cubic-bezier(.22, 1, .36, 1); }
+.ui-gen-film-flame { --ui-gen-film-move: ui-gen-film-flame var(--motion-ui-gen-film-launch) ease-out; }
+.ui-gen-film-letter { --ui-gen-film-move: ui-gen-film-letter var(--motion-ui-gen-film-type) cubic-bezier(.22, 1, .36, 1); }
+.ui-gen-film-small {
+  --ui-gen-film-move: ui-gen-film-small var(--motion-ui-gen-film-type) var(--motion-ui-gen-film-type-after) cubic-bezier(.22, 1, .36, 1);
+}
+.ui-gen-film-orbits { --ui-gen-film-move: ui-gen-film-orbit var(--motion-ui-gen-film-orbit) cubic-bezier(.22, 1, .36, 1); }
+.ui-gen-film-clapper { --ui-gen-film-move: ui-gen-film-clap var(--motion-ui-gen-film-clap) ease-in-out; }
+.ui-gen-film-target { --ui-gen-film-move: ui-gen-film-receive var(--motion-ui-gen-film-flow) ease-out; }
+.ui-gen-film-packet { --ui-gen-film-move: ui-gen-film-flow var(--motion-ui-gen-film-flow) linear; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .ui-gen-film-styles button:not(:disabled):focus-visible g[class] { animation: var(--ui-gen-film-move); }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .ui-gen-film-styles button:not(:disabled):hover g[class] { animation: var(--ui-gen-film-move); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-gen-film-styles button { transition: none; }
+}
+
+/* The rocket lifts off and settles, its flame flaring; the large letters stretch while the small ones
+   dip; the orbits swing round and back; the clapper shuts twice; the dot runs along the line into the
+   box, which swells as it arrives. */
+@keyframes ui-gen-film-launch {
+  0%, 100% { transform: translate(var(--spacing-none), var(--spacing-none)); }
+  18% { transform: translate(calc(-1 * var(--spacing-ui-gen-film-launch-back)), var(--spacing-ui-gen-film-launch-back)); }
+  48% { transform: translate(var(--spacing-ui-gen-film-launch-up), calc(-1 * var(--spacing-ui-gen-film-launch-up))); }
+  76% { transform: translate(calc(-1 * var(--spacing-ui-gen-film-launch-settle)), var(--spacing-ui-gen-film-launch-settle)); }
+}
+
+@keyframes ui-gen-film-flame {
+  0%, 100% { opacity: var(--opacity-ui-gen-film-shown); transform: scale(1); }
+  28% { opacity: var(--opacity-ui-gen-film-flicker); transform: scale(.85); }
+  52% { opacity: var(--opacity-ui-gen-film-shown); transform: scale(1.16); }
+}
+
+@keyframes ui-gen-film-letter {
+  0%, 100% { transform: translateY(var(--spacing-none)) scaleY(1); }
+  28% { transform: translateY(calc(-1 * var(--spacing-ui-gen-film-letter-rise))) scaleY(1.08); }
+  62% { transform: translateY(var(--spacing-ui-gen-film-letter-dip)) scaleY(.98); }
+}
+
+@keyframes ui-gen-film-small {
+  0%, 100% { transform: translateY(var(--spacing-none)); }
+  30% { transform: translateY(var(--spacing-ui-gen-film-small-drop)); }
+  64% { transform: translateY(calc(-1 * var(--spacing-ui-gen-film-small-lift))); }
+}
+
+@keyframes ui-gen-film-orbit {
+  0%, 100% { transform: rotate(0deg); }
+  42% { transform: rotate(32deg); }
+  74% { transform: rotate(-5deg); }
+}
+
+@keyframes ui-gen-film-clap {
+  0%, 100% { transform: rotate(0deg); }
+  30%, 42% { transform: rotate(-14deg); }
+  68% { transform: rotate(0deg); }
+  80% { transform: rotate(-2deg); }
+}
+
+@keyframes ui-gen-film-flow {
+  0% { opacity: var(--opacity-ui-gen-film-hidden); offset-distance: 0%; }
+  10% { opacity: var(--opacity-ui-gen-film-shown); offset-distance: 0%; }
+  80% { opacity: var(--opacity-ui-gen-film-shown); }
+  92%, 100% { opacity: var(--opacity-ui-gen-film-hidden); offset-distance: 100%; }
+}
+
+@keyframes ui-gen-film-receive {
+  0%, 70%, 100% { transform: scale(1); }
+  86% { transform: scale(1.12); }
+}
+
+/* The length, at the start of the foot: 时长, a number field ui-gen-film-field wide, 秒; no ring round
+   it when it has the focus (its caret shows it), its figures greyed while it cannot be changed. */
+.ui-gen-film-length {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-ui-gen-film-length-gap);
+  color: var(--color-ui-gen-film-ink);
+  font-size: var(--text-ui-gen-film-length);
+}
+
+.ui-gen-film-length label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-ui-gen-film-gap);
+}
+
+.ui-gen-film-length input {
+  width: var(--spacing-ui-gen-film-field);
+  padding: var(--spacing-ui-gen-film-field-pad-y) var(--spacing-ui-gen-film-field-pad-x);
+  color: var(--color-ui-gen-film-field-ink);
+  font: inherit;
+  background: var(--color-ui-gen-film-field);
+  border: var(--spacing-ui-rim) solid var(--color-ui-gen-film-field-line);
+  border-radius: var(--radius-ui-gen-film-field);
+  outline: none;
+}
+
+.ui-gen-film-length input:disabled {
+  color: var(--color-ui-gen-film-field-off-ink);
+}

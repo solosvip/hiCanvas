@@ -2,6 +2,7 @@
 // What the board says to the Agent and to the image model, word for word as the old app says it: the
 // old editor (src/editor) and the new one's host (src/new-editor) both send these, so neither changes
 // what an Agent reads (#443). Nothing here may import tldraw or the old editor.
+import { buildFilmGenerationPrompt } from './filmConfig.js'
 
 export const COWART_WIDGET_ALREADY_OPEN_PROMPT_LINE =
   '本请求来自已经打开的 Cowart 画布；请复用当前画布，不要调用 render_cowart_canvas_widget，除非用户明确要求重新打开或刷新。'
@@ -319,4 +320,18 @@ export function buildAiDraftGenerationPrompt({ holderShape, userPrompt, referenc
     'Prompt:',
     userPrompt.trim()
   ].join('\n')
+}
+
+// What an AI film frame's panel asks the Agent for (#447 part 2): the film prompt (src/filmConfig.js)
+// for the frame, its size and its reference pictures. `canvasContext` is what the Agent's window bridge
+// says of the board, if there is one (the old editor's window.openai.toolOutput; none in the app).
+export function buildAiFilmGenerationPrompt({ holderShape, userPrompt, references, referenceAttached, canvasContext = {} }) {
+  return buildFilmGenerationPrompt({
+    holderShape,
+    userPrompt,
+    target: formatAiImageGenerationTarget(holderShape),
+    referenceLines: aiImageReferenceLines({ references, referenceAttached }),
+    canvasContext,
+    alreadyOpenLine: COWART_WIDGET_ALREADY_OPEN_PROMPT_LINE
+  })
 }

@@ -4,6 +4,7 @@ import { genHeight } from './kit/index.js'
 import { screenBox } from './context-toolbar-place.js'
 import { placeGenerationPanel } from './generation-panel-place.js'
 import { ModelPicker } from './model-select.js'
+import { FilmLength, FilmStyles } from './film-options.js'
 import { ReferenceRow, useReferences } from './reference-images.js'
 import { press } from './row-button.js'
 import { uiText } from './text.js'
@@ -20,7 +21,9 @@ export const sends = event => event.key === 'Enter' && !event.shiftKey && !event
 // model, the reference pictures (reference-images.js) and the prompt, then a line saying how sending
 // went and 生成. Under an AI web page frame (#447 part 2) the same panel, lower, without the model, in
 // its own words (发送), handing the prompt and the pictures to the host's `generation.submitDraft`, which
-// asks the Agent for the page; 等待连接 while the board says the request waits for one. Placed by
+// asks the Agent for the page; 等待连接 while the board says the request waits for one. Under an AI film
+// frame the web page frame's panel, higher, with the film's styles under the pictures and its length
+// at the start of the foot (film-options.js), in its own words. Placed by
 // placeGenerationPanel, following the frame wherever it goes (dragged too),
 // in 专注模式 as well. What was written and chosen stays while other things are chosen, for whichever
 // frame is chosen next; how sending went is forgotten then, unless it is still being sent. 生成 (or
@@ -67,7 +70,8 @@ export function GenerationPanel({ interaction, generation, onError }) {
     return () => watch.disconnect()
   }, [id])
   if (!panel) return null
-  const words = image ? text : { ...text, ...text.page }
+  const film = panel.kind === 'film' && panel.film
+  const words = image ? text : { ...text, ...text.page, ...(film && text.film) }
   const sending = status === 'sending' || panel.generating
   const canSend = prompt.trim().length > 0 || references.files.length > 0
   const place = placeGenerationPanel(panel.box, height, panel.view)
@@ -95,19 +99,22 @@ export function GenerationPanel({ interaction, generation, onError }) {
   const label = panel.generation === 'waiting' && !image ? words.waiting : sending ? words.generating : words.generate
   // How sending went; under a web page frame it is as wide as its words, at the start of the foot.
   const told = h('div', { className: 'ui-gen-status', 'aria-live': 'polite' }, said)
+  const options = film && { interaction, id: panel.id, film, disabled: sending, onError }
   return h('form', {
-    ref: form, className: image ? 'ui-gen' : 'ui-gen ui-gen-page', 'aria-label': words.name, 'data-status': status, onSubmit: send,
+    ref: form, className: image ? 'ui-gen' : film ? 'ui-gen ui-gen-film' : 'ui-gen ui-gen-page', 'aria-label': words.name, 'data-status': status,
+    onSubmit: send,
     style: { '--ui-gen-x': `${place.x}px`, '--ui-gen-y': `${place.y}px`, '--ui-gen-w': `${place.w}px`, '--ui-gen-most': `${place.most}px` },
   },
   image && h(ModelPicker, { models: generation.models, disabled: sending }),
   h(ReferenceRow, { references, warning: status === 'error' }),
+  film && h(FilmStyles, options),
   h('textarea', {
     className: 'ui-gen-prompt', 'aria-label': words.prompt, placeholder: words.placeholder, rows: 3, value: prompt, disabled: sending,
     onChange: event => { setPrompt(event.target.value); if (status === 'error') say(null) },
     onKeyDown: keyDown, onPaste: references.pasted,
   }),
   h('div', { className: 'ui-gen-footer' },
-    image ? told : h('div', { className: 'ui-gen-footer-start' }, told),
+    image ? told : h('div', { className: 'ui-gen-footer-start' }, film && h(FilmLength, options), told),
     h('button', {
       type: 'submit', className: 'ui-gen-send', 'aria-label': words.send,
       disabled: !canSend || sending || (image && (known.loading || !known.activeModelId)),

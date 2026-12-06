@@ -20,5 +20,6 @@
   "screen-reader": 60,
   "host-menu": 60,
   "slides-show": 50,
-  "draft-panel": 55
+  "draft-panel": 55,
+  "film-panel": 70
 }
