@@ -19,11 +19,12 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-/* Words on buttons and in menu rows are set for legibility wherever they are, as the old
-   interface's are (found when #442 compared the two pixel by pixel). */
+/* Words on buttons, in menu rows and in fields are set for legibility wherever they are, as the old
+   interface's are (found when #442 and #443 compared the two pixel by pixel). */
 .ui-tool,
 .ui-button,
-.ui-menu-item {
+.ui-menu-item,
+.ui-field {
   text-rendering: optimizeLegibility;
 }
 
@@ -379,4 +380,53 @@
   overflow: auto;
   scrollbar-width: none;
   outline: none;
+}
+
+/* A short dialog draws no line under its title (as the old 编辑链接's). */
+.ui-dialog-lineless .ui-dialog-header {
+  border-bottom: none;
+}
+
+/* The buttons at the foot of a dialog, in one row at its bottom right; side by side, buttons of
+   words overlap by their tiles' inset, as the old footer's. */
+.ui-dialog-footer {
+  display: flex;
+  flex: none;
+  justify-content: flex-end;
+}
+
+.ui-dialog-footer > .ui-text-button + .ui-text-button {
+  margin-left: calc(var(--spacing-ui-tile-inset) * -1);
+}
+
+/* A button of words: as wide as they need, md either side; coloured by its tone unless greyed. */
+.ui-text-button {
+  width: auto;
+  padding: var(--spacing-none) var(--spacing-md);
+  white-space: nowrap;
+}
+
+.ui-text-button[data-tone="primary"]:not(:disabled) {
+  color: var(--color-ui-primary);
+}
+
+.ui-text-button[data-tone="danger"]:not(:disabled) {
+  color: var(--color-ui-danger);
+}
+
+/* A field to type in: the faint tile its ground, the dialog's words, no ring of its own. */
+.ui-field {
+  height: var(--spacing-ui-field);
+  min-width: var(--spacing-none);
+  padding: var(--spacing-none) var(--spacing-md);
+  border: none;
+  border-radius: var(--radius-ui-field);
+  background: var(--color-ui-tile);
+  color: var(--color-ui-ink);
+  font: inherit;
+  outline: none;
+}
+
+.ui-field::placeholder {
+  color: var(--color-ui-muted);
 }

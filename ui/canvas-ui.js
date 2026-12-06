@@ -8,6 +8,7 @@ import { QuickActions } from './quick-actions.js'
 import { MainMenu } from './main-menu.js'
 import { FocusExit, useFocusMode } from './focus-mode.js'
 import { ShortcutsDialog } from './shortcuts-dialog.js'
+import { LinkDialog } from './link-dialog.js'
 import { CanvasContextMenu } from './context-menu.js'
 import { StylePanel } from './style-panel.js'
 import { StyleButton } from './style-button.js'
@@ -27,7 +28,7 @@ export const narrowLayout = width => ({ tab: width > 0 && width <= minimapBreakp
 // fails is told to `onError`. So far it has
 // the bottom toolbar (#438), the navigation and 返回内容 (#442), and in the menus' zone at the top
 // left the main menu with 偏好 (#457, #458), the quick buttons and the 操作 panel (#439); in 专注模式
-// only the button that leaves it (#458); the dialog 键盘快捷方式 (#459); and the board's right-click
+// only the button that leaves it (#458); the dialogs 键盘快捷方式 (#459) and 编辑链接 (#443); the board's right-click
 // menu (#440), opened from a point on it; the style panel at the top right (#441); in a narrow
 // window the parts it moves (#451); the toolbar over a chosen image (#443). The other parts follow
 // (#431).
@@ -66,5 +67,5 @@ export function CanvasUi({ interaction, beginToolDrag, navigate, attachMinimap, 
       }),
       !focus && h(MediaToolbar, { interaction, media, onError }),
       h(CanvasContextMenu, { interaction, media, onError })),
-    h(ShortcutsDialog, { interaction, width }))
+    h(ShortcutsDialog, { interaction, width }), h(LinkDialog, { interaction }))
 }
