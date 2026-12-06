@@ -83,6 +83,16 @@ export function createEmbedEditing({ session, pageId, index, targets, read, chan
     } catch (error) { if (!disposed) report(error); throw error }
     finally { pending = null }
   }
+  // A film's sound, from its play bar (#510): kept with the film (the old one's cowartFilmMuted), one
+  // step to undo, the selection left as it is. A film that is gone, locked or already so is left be;
+  // what the service will not take is said, not thrown, the bar having nothing to do with it.
+  function muteFilm({ id, muted }) {
+    const shape = session.store.get(id)
+    if (disposed || !isGeneratedHtmlEmbed(shape) || shape.meta?.cowartFilm !== true || shape.isLocked || typeof muted !== 'boolean') return false
+    if ((shape.meta.cowartFilmMuted === true) === muted) return false
+    return session.commitCommands([{ type: 'update', id, changes: { meta: { cowartFilmMuted: muted } } }])
+      .then(() => true, error => { if (!disposed) report(error); return false })
+  }
   const api = {
     cancel,
     finish,
@@ -102,6 +112,7 @@ export function createEmbedEditing({ session, pageId, index, targets, read, chan
     action(value) {
       if (value.type === 'interact') return interact(value.id)
       if (value.type === 'finish-interaction') { finish(); return true }
+      if (value.type === 'film-mute') return muteFilm(value)
       // Reports come from the current parent-owned iframe element. A stale
       // source or an already detached node cannot end a newer interaction.
       if (['frame-load', 'frame-error'].includes(value.type)) {

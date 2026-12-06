@@ -30,6 +30,21 @@ colors:
   card-shadow-near: "#00000029"
   card-shadow-far: "#0000001f"
   film-shadow: "#0f172a24"
+  film-bar-surface: "#ffffff"
+  film-bar-surface-dark: "#202025"
+  film-bar-border: "#e5e7eb"
+  film-bar-border-dark: "#33333d"
+  film-bar-ink: "#25282d"
+  film-bar-ink-dark: "#d9d9d9"
+  film-bar-hover: "#f0f3f8"
+  film-bar-hover-dark: "#ffffff0d"
+  film-bar-progress: "#2878df"
+  film-bar-track: "#efefef"
+  film-bar-track-dark: "#ffffff1a"
+  film-bar-error: "#bd492e"
+  film-bar-error-dark: "#fb923c"
+  film-bar-shadow: "#0f172a1a"
+  film-bar-shadow-dark: "#00000080"
   cursor-ink: "#000000"
   cursor-rim: "#ffffff"
   cursor-shadow: "#00000073"
@@ -208,6 +223,9 @@ typography:
     fontFamily: 'Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
     fontSize: 12px
     fontWeight: 500
+  film-bar-time:
+    fontFamily: 'Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
+    fontSize: 11px
   ui-label:
     fontFamily: 'Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
     fontSize: 12px
@@ -316,6 +334,24 @@ spacing:
   cursor-shadow-offset: 1px
   film-shadow-fall: 10px
   film-shadow-blur: 30px
+  film-bar-offset: 8px
+  film-bar-gap: 7px
+  film-bar-gap-narrow: 3px
+  film-bar-padding-y: 4px
+  film-bar-padding-x: 8px
+  film-bar-button-width: 30px
+  film-bar-button-height: 32px
+  film-bar-icon: 18px
+  film-bar-progress-width: 60px
+  film-bar-progress-min: 30px
+  film-bar-track: 8px
+  film-bar-thumb: 15px
+  film-bar-range: 16px
+  film-bar-shadow-y: 3px
+  film-bar-shadow-blur: 12px
+  film-bar-error-width: 280px
+  film-bar-border: 1px
+  film-bar-breakpoint: 600px
   text-toolbar-link-input: 148px
   text-toolbar-rim: 1px
   text-toolbar-shadow-near-y: 1px
@@ -539,6 +575,7 @@ motion:
   ui-export-chevron: 120ms
 opacity:
   ui-sending: 0.65
+  film-bar-disabled: 0.4
 components:
   toolbar-handle:
     width: 28px
@@ -586,6 +623,8 @@ Cowart 与 tldraw 的既有组件是本轮沿用的上游界面。`src/styles/co
 画布上的书签卡片和外部嵌入有两层投影：card-shadow-near 落 2、模糊 4，card-shadow-far 落 3、模糊 6，两套主题同一个值，跟着画布缩放。投影永远落向屏幕正下方，对象或父框转了角度也不跟着转。导出画同样的投影，输出范围把它包进去。便签的投影另有自己的规则。
 
 生成的网页（连同幻灯片的每一页）不画投影，导出的范围就是它自己。影片有一层自己的投影（#512，2026-12-05 对照旧版实测）：颜色 film-shadow（深蓝灰，两套主题同一个值），往下 film-shadow-fall、模糊 film-shadow-blur，跟着画布缩放；它是影片自己的，影片转了角度投影跟着转（不像卡片投影永远朝下）。还没加载出来的影片、网页只有占位，不画投影。导出画同样的投影，输出范围把它包进去。
+
+影片播放条（`renderer/film-bar.js`、`renderer/film-bar-style.js`，#510，2026-12-06 对照旧版实测，浅色深色读数相等，读数在 `tools/ui-preview/film-bar-readings.json`；浅色截图除旧版画板错开 1/8 点带来的边缘抗锯齿外相同）：在影片下面 film-bar-offset、和影片同宽，跟着画布缩放，不进导出。底 film-bar-surface，film-bar-border 宽的 film-bar-border 色边，圆角 md，往下 film-bar-shadow-y、模糊 film-bar-shadow-blur 的 film-bar-shadow 投影；上下内边距 film-bar-padding-y、左右 film-bar-padding-x，几样东西隔 film-bar-gap，字色 film-bar-ink。两个按钮 film-bar-button-width × film-bar-button-height、圆角 sm、图标 film-bar-icon，悬停底 film-bar-hover，用 Tab 走到时有 overlay-selection-stroke 宽的 primary 色焦点框（旧版没有）；不能按时按钮 film-bar-disabled 透明。进度条占剩下的地方（不窄于 film-bar-progress-min），已播的部分 film-bar-progress：浅色是浏览器自己的进度条；深色由播放条自己画，高 film-bar-range，轨道 film-bar-track 高、颜色 film-bar-track（半透明的浅线，同界面别的滑块），圆点 film-bar-thumb，不能拖时同按钮一样变淡。时间用 film-bar-time 字、等宽数字；放不了时下面一行说明，同样大小，颜色 film-bar-error，最宽 film-bar-error-width。窗口不宽于 film-bar-breakpoint 时不写时间，间隔收成 film-bar-gap-narrow。深色下整条跟着变深（旧版仍是白的）。
 
 ## Shapes
 

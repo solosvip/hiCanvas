@@ -82,7 +82,7 @@ const textTokens = {
   cursorShadowBlur: 'spacing-cursor-shadow-blur', cursorShadowOffset: 'spacing-cursor-shadow-offset',
   cardShadowNear: 'color-card-shadow-near', cardShadowFar: 'color-card-shadow-far',
   filmShadow: 'color-film-shadow', filmShadowFall: 'spacing-film-shadow-fall', filmShadowBlur: 'spacing-film-shadow-blur',
-  embedRadius: 'radius-md', cardRadius: 'radius-sm',
+  embedRadius: 'radius-md', cardRadius: 'radius-sm', filmBarBreakpoint: 'spacing-film-bar-breakpoint',
 }
 const paintTokens = { cardPaints: ['card', 'background', 'border', 'ink', 'line', 'muted', 'copy'], placeholderPaints: ['placeholder', 'surface', 'border', 'ink'] }
 const plain = token => {

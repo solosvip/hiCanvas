@@ -5,7 +5,7 @@ import { attachCanvasInput } from '../src/new-editor/input.js'
 
 // The window's input on a stand-in window: what reaches the editor for each press (#400).
 function setup({ mac }) {
-  const sent = [], keys = new EventTarget(), host = new EventTarget(), dragged = []
+  const sent = [], keys = new EventTarget(), host = new EventTarget(), dragged = [], contexts = []
   const state = { mode: 'idle', overlays: [], camera: { x: 0, y: 0, z: 1 }, interactingEmbedId: null, textEditing: null }
   let focused = 0
   Object.assign(keys, { requestAnimationFrame: () => 1, cancelAnimationFrame() {} })
@@ -15,7 +15,7 @@ function setup({ mac }) {
     setPointerCapture() {}, hasPointerCapture: () => true, releasePointerCapture() {}, contains: () => true, focus: () => { focused++ },
   })
   const interaction = {
-    state: { get: () => state }, dispatch: input => { sent.push(input) }, setInputContext() {}, setViewport() {},
+    state: { get: () => state }, dispatch: input => { sent.push(input) }, setInputContext: context => { contexts.push(context) }, setViewport() {},
     beginToolDrag: options => { dragged.push(options) },
   }
   const controls = attachCanvasInput(host, interaction, { mac, onError: error => { throw error } })
@@ -23,7 +23,9 @@ function setup({ mac }) {
     const value = Object.assign(new Event(type, { cancelable: true }), {
       pointerId: 1, pointerType: 'mouse', button: 0, buttons: 0, pressure: 0, clientX: 50, clientY: 40, ctrlKey: false, ...extra,
     })
-    if (owner) Object.defineProperty(value, 'target', { value: { closest: selector => selector.includes(`"${owner}"`) ? {} : null } })
+    // A target inside an element owning its input (`owner`): the nearest such element answers.
+    const inside = selector => selector.includes(`"${owner}"`) || selector === '[data-canvas-input-owner]'
+    if (owner) Object.defineProperty(value, 'target', { value: { closest: selector => inside(selector) ? { getAttribute: () => owner } : null } })
     return value
   }
   const fire = (type, extra, target = host) => {
@@ -32,7 +34,7 @@ function setup({ mac }) {
     return sent.map(({ type, button, buttons, ctrlKey }) => [type, button, buttons, ctrlKey])
   }
   return {
-    fire, state, dragged, focused: () => focused, keys, dispose: () => controls.dispose(),
+    fire, state, dragged, contexts, focused: () => focused, keys, dispose: () => controls.dispose(),
     dragTool: extra => { sent.length = 0; controls.beginToolDrag(event('pointerdown', extra), { toolId: 'geo' }); return sent.length },
   }
 }
@@ -114,5 +116,24 @@ test('从工具条按右键（Mac 上按着 Control）不拖出工具；按左�
     assert.deepEqual(f.dragged, [])
     assert.equal(f.dragTool({ buttons: 1 }), 1)
     assert.deepEqual(f.dragged, [{ toolId: 'geo' }])
+  } finally { f.dispose() }
+})
+
+// The play bar under a film (#510), as the old one's on 2026-12-06: a press on it is the bar's, the
+// board hearing nothing of it, and so are the keys while it has them; a right press there still opens
+// the board's menu, what is chosen left as it is (the editing layer's context_menu), and the wheel still
+// moves the view. On a video the board's menu does not open, as before.
+test('影片播放条：按下和键盘是播放条的；右键照样开画板菜单，滚轮照样挪画面', () => {
+  const f = setup({ mac: false })
+  try {
+    assert.deepEqual(f.fire('pointerdown', { owner: 'film', buttons: 1 }), [])
+    assert.deepEqual(f.fire('pointerup', { owner: 'film' }), [])
+    assert.deepEqual(f.fire('pointermove', { owner: 'film' }).map(([type]) => type), ['pointer_leave'])
+    assert.deepEqual(f.fire('contextmenu', { owner: 'film', button: 2 }).map(([type]) => type), ['context_menu'])
+    assert.deepEqual(f.fire('contextmenu', { owner: 'video', button: 2 }), [])
+    assert.deepEqual(f.fire('wheel', { owner: 'film', deltaY: 120, deltaX: 0, deltaMode: 0 }).map(([type]) => type), ['wheel'])
+    f.contexts.length = 0
+    f.fire('keydown', { owner: 'film', key: 'r', code: 'KeyR' }, f.keys)
+    assert.equal(f.contexts.at(-1).owner, 'form', '按过播放条以后按 R 不换工具，同旧版')
   } finally { f.dispose() }
 })
