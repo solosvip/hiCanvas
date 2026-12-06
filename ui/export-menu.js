@@ -16,10 +16,12 @@ const tick = unmasked(Check), arrow = unmasked(Download), chevron = unmasked(Che
 // { onProgress, signal })` is done; then it shows a tick and 导出完成, green, for
 // ANNOTATION_STATUS_TIME; or, orange, why it was not, which a box over it also says until the next
 // try. Its hint says the same; `testId` names its button. It goes with what it exports: the toolbar
-// draws it anew for another (its key), which stops what was running for the one before.
-export function ExportMenu({ formats, run, testId }) {
+// draws it anew for another (its key), which stops what was running for the one before. `disabled`
+// greys it while there is nothing to export (a slide set without pages). Where `run` answers with
+// `online`, the online addresses what was exported still needs, its hint names them once it is done.
+export function ExportMenu({ formats, run, testId, disabled = false }) {
   const [open, setOpen] = useState(false), [status, setStatus] = useState('idle')
-  const [progress, setProgress] = useState(null), [failure, setFailure] = useState(null)
+  const [progress, setProgress] = useState(null), [failure, setFailure] = useState(null), [notice, setNotice] = useState(null)
   const running = useRef(null)
   useEffect(() => () => running.current?.abort(), [])
   useEffect(() => {
@@ -28,13 +30,15 @@ export function ExportMenu({ formats, run, testId }) {
     return () => clearTimeout(timer)
   }, [status])
   const start = async format => {
-    if (status === 'sending') return
+    if (disabled || status === 'sending') return
     const controller = new AbortController()
     running.current = controller
-    setOpen(false); setStatus('sending'); setProgress(null); setFailure(null)
+    setOpen(false); setStatus('sending'); setProgress(null); setFailure(null); setNotice(null)
     try {
-      await run(format, { onProgress: setProgress, signal: controller.signal })
-      if (!controller.signal.aborted) setStatus('sent')
+      const done = await run(format, { onProgress: setProgress, signal: controller.signal })
+      if (controller.signal.aborted) return
+      if (done?.online?.length) setNotice(text.online(done.online))
+      setStatus('sent')
     } catch (error) {
       if (controller.signal.aborted) return
       setFailure(error instanceof Error && error.message ? error.message : text.failed)
@@ -44,10 +48,10 @@ export function ExportMenu({ formats, run, testId }) {
     }
   }
   const sending = progress === null ? text.sending : text.rendering(Math.round(progress * 100))
-  const label = { sending, sent: text.sent, error: failure || text.failed }[status] ?? text.name
+  const label = { sending, sent: notice || text.sent, error: failure || text.failed }[status] ?? text.name
   const trigger = h(IconButton, {
     'data-testid': testId, 'data-status': status, className: 'ui-tool-labelled ui-export', label, tooltipSide: 'top',
-    tabIndex: -1, disabled: status === 'sending',
+    tabIndex: -1, disabled: disabled || status === 'sending',
   },
   h(Icon, { icon: status === 'sent' ? tick : arrow, strokeWidth: status === 'sent' ? 2.2 : undefined }),
   h('span', { className: 'ui-export-name' }, status === 'sending' ? sending : text.name),
@@ -55,6 +59,7 @@ export function ExportMenu({ formats, run, testId }) {
   return h('div', { className: 'ui-export-box' },
     h(Menu, {
       trigger, open, onOpenChange: setOpen, modal: false, side: 'top', align: 'start', className: 'ui-export-menu', 'aria-label': text.formats,
+      disabled: disabled || status === 'sending',
     }, formats.map(format => h(MenuItem, { key: format, icon: icons[format], label: text[format], onSelect: () => start(format) }))),
     status === 'error' && h('div', { className: 'ui-export-failure', role: 'alert' }, failure))
 }

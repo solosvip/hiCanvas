@@ -70,6 +70,8 @@ try {
       at = (await api(`/api/canvas/html?conversation=${id}`, 'POST', { expectedRevision: at, htmlContent, fileName, x: 1000, y,
         displayWidth: 400, displayHeight: 225, avoidOverlap: false, ...shapeMeta && { shapeMeta } })).revision
     }
+    // A part that lays out more of its own (`board(api, id, revision)`, the slide sets' #443).
+    if (part.board) await part.board(api, id, at)
     return id
   }
   const boards = { light: await board(`${part.name}检查（浅色）`), dark: await board(`${part.name}检查（深色）`) }

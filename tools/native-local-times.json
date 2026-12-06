@@ -12,5 +12,6 @@
   "style-panel": 90,
   "image-toolbar": 60,
   "video-toolbar": 45,
-  "page-toolbar": 60
+  "page-toolbar": 60,
+  "slides-toolbar": 45
 }

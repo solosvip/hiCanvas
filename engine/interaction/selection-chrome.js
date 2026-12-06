@@ -1,5 +1,6 @@
 import { describeSelection, fitSelection, fittedHandles } from './selection-handles.js'
 import { isGeneratedHtmlEmbed } from '../generated-html.js'
+import { isSlidesContainer } from '../slides-layout.js'
 
 // What is drawn around selected and hovered objects in each state. 2026-11-30,
 // isolated legacy with native input, its overlay canvas read back after every
@@ -8,7 +9,8 @@ import { isGeneratedHtmlEmbed } from '../generated-html.js'
 // - pressed on a handle of the box, marquee, scribble: outlines and box;
 // - moving, resizing, turning, dragging the points of a connection, any other
 //   tool, the held zoom tool: nothing, although the selection stays;
-// - what is locked, chosen by the right press for the menu (#482): outlines, no box;
+// - what is locked, chosen by the right press for the menu (#482): outlines, no box; a locked slide
+//   set keeps a box nobody sees for its toolbar to stand on, the old one's showing over it (#443);
 // - typing: the outline of the edited object only. A text object has none, an
 //   arrow only the box of its label; hovering another object still shows that;
 // - playing a video or using an embed: outlines, no box; a page hiCanvas made whose words are edited
@@ -47,9 +49,12 @@ export function createSelectionChrome({ index, selection }) {
   // A connection is turned and stretched by its points, and is never in a box
   // of its own; a group is boxed by its dashes.
   const boxless = ids => ids.length === 1 && ['arrow', 'line', 'group'].includes(type(ids[0]))
+  // Where a box nobody sees is kept, only for a toolbar to stand on.
   const pageEdited = (state, chrome) => chrome === using && Boolean(state.interactingEmbedId) && isGeneratedHtmlEmbed(index.getRecord(state.interactingEmbedId))
+  const lockedSlides = (state, chrome) => chrome === using && state.selectionLocked && !state.interactingEmbedId && !state.interactingVideoId
+    && state.selectedIds.length === 1 && isSlidesContainer(index.getRecord(state.selectedIds[0]))
   function box(state, chrome, version) {
-    const edited = pageEdited(state, chrome)
+    const edited = pageEdited(state, chrome) || lockedSlides(state, chrome)
     if (!chrome.box && !edited) return null
     const { selectedIds, selectionRotation } = state, only = selectedIds.length === 1 ? type(selectedIds[0]) : null
     const described = keep('described', [selectedIds, selectionRotation, version, chrome.handles, edited], () => {

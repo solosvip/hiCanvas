@@ -3,7 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
 import { once } from 'node:events'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { createCanvasMiddleware } from '../server/routes.mjs'
 import { createImageMiddleware } from '../server/image-routes.mjs'
@@ -116,6 +116,26 @@ test('按标注的三个请求在真的本机服务上：截图存进画板的�
   await assert.rejects(channel.submitImageJob({ expectedRevision: revision, requests: [{ prompt: '按标注修改', references: [png] }] }),
     error => error.message === '请先在“设置”中添加并选择生图模型。' && error.code === 'rejected')
   assert.equal((await channel.read()).revision, revision, '画板没变')
+})
+
+// #443 part 5: a slide set's 导出, taken by the real service: its files saved among the board's exports
+// in a folder of their own (another of the same name the next time); its pages, made ready by the
+// service, with the player's script and the online addresses they still need.
+test('幻灯片导出的两个请求在真的本机服务上：文件存进画板的导出文件夹，同名另起；页面打包好并说出要联网的资源', async t => {
+  const host = await service(t)
+  const channel = createCanvasChannel({ url: host.url, board: () => host.id, ...quiet })
+  const html = '<!doctype html><html><body><img src="https://pictures.example/a.png"><p>页</p></body></html>'
+  const prepared = await channel.prepareSlides([{ html }])
+  assert.equal(prepared.pages.length, 1)
+  assert.match(prepared.pages[0], /<p>页<\/p>/)
+  assert.match(prepared.playerScript, /hiCanvasOfflineSlides/)
+  assert.deepEqual(prepared.externalResources, ['https://pictures.example/a.png'])
+  const file = { dataUrl: `data:text/html;base64,${Buffer.from('<p>1</p>').toString('base64')}`, directoryName: '发布会', fileName: 'page-01.html',
+    subdirectory: 'pages', mimeType: 'text/html', overwrite: true, uniqueDirectory: true }
+  const first = await channel.saveExport(file), second = await channel.saveExport(file)
+  assert.deepEqual([first.directoryName, second.directoryName], ['发布会', '发布会-2'])
+  assert.match(first.filePath, new RegExp(`conversations/${host.id}/exports/发布会/pages/page-01\\.html$`))
+  assert.equal(await readFile(first.filePath, 'utf8'), '<p>1</p>')
 })
 
 // One reply to a fetch: a function is called (and may throw), 'hang' never answers, and

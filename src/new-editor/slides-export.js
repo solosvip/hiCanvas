@@ -1,0 +1,82 @@
+import { getSlidesPages, isGeneratedHtmlEmbed, isSlidesContainer } from '../../engine/index.js'
+import { captureGeneratedPage, readGeneratedPage, renderCanvasExport } from '../../renderer/index.js'
+import { cowartImageSlideHtml, cowartSlidesPlayerHtml, slidesExportName } from '../slides-export-html.js'
+import { bytesDataUrl } from './data-url.js'
+import { pageAddress, pagePixelRatio } from './page-export.js'
+
+const most = { pages: 200, bytes: 20 * 1024 * 1024 }
+const pageName = (index, ending) => `page-${String(index + 1).padStart(2, '0')}.${ending}`
+const textUrl = (text, type) => bytesDataUrl(type, new TextEncoder().encode(text))
+
+// 导出 on the toolbar over a slide set (#443; C35, C36), as the old app's on 2026-12-05: its pages in
+// their order (getSlidesPages), each saved by the local service among the board's exports, in a
+// folder named after the set (the service takes the next free「名字-2」when it is there already).
+// 'image': page-01.png and on, a page hiCanvas made as its own 导出为图片 makes it, a picture as the
+// board draws it in its `theme()`, a pixel to a point on the board's colour.
+// 'html': pages/page-01.html and on (a picture as a page of its own), with what they use put in them
+// by the service (`channel.prepareSlides`), then Play.html, which turns them; it says which online
+// addresses they still need (`online`). At most 200 pages and 20 MiB of HTML, as the old one's.
+// `render`, `capture`, `read` and `fetch` stand in for the renderer's and the browser's in tests.
+export function createSlidesExport({
+  session, channel, document, host, theme, render = renderCanvasExport, capture = captureGeneratedPage, read = readGeneratedPage,
+  fetch = (...args) => globalThis.fetch(...args),
+}) {
+  async function imageUrl(shape, signal) {
+    const src = shape.props.assetId ? session.store.get(shape.props.assetId)?.props.src : null
+    if (!src) throw new Error('当前图片没有可读取的原始文件。')
+    if (src.startsWith('data:')) return src
+    const response = await fetch(src, { signal })
+    if (!response.ok) throw new Error(`读取当前图片失败：${response.status}`)
+    const blob = await response.blob()
+    return bytesDataUrl(blob.type || 'application/octet-stream', new Uint8Array(await blob.arrayBuffer()))
+  }
+  async function pngUrl(shape, signal) {
+    if (isGeneratedHtmlEmbed(shape)) return capture(shape, { document, host, scale: pagePixelRatio(shape.props), signal })
+    const drawn = await render(session.store.getStoreSnapshot(), {
+      theme: theme(), background: 'board', format: 'png', scale: 1, padding: 0, ids: [shape.id], signal, document, host,
+    })
+    if (drawn.status !== 'complete') throw new Error('图片页没有画出来。')
+    return bytesDataUrl('image/png', drawn.bytes)
+  }
+
+  return async function exportSlides(id, format, { signal } = {}) {
+    const slides = session.store.get(id)
+    if (!isSlidesContainer(slides)) throw new Error('请选择一个 AI 幻灯片。')
+    const pages = getSlidesPages(slides, session.store.allRecords())
+    if (!pages.length) throw new Error('当前 AI 幻灯片还没有可导出的页面。')
+    let directoryName = slidesExportName(slides)
+    // The first file makes the folder; the rest go where the service put it.
+    const save = async (file, first) => {
+      signal?.throwIfAborted()
+      const saved = await channel.saveExport({ ...file, directoryName, overwrite: true, ...(first !== undefined && { uniqueDirectory: first }) })
+      if (first && saved.directoryName) directoryName = saved.directoryName
+      return saved
+    }
+    if (format === 'image') {
+      for (const [index, shape] of pages.entries()) {
+        await save({ dataUrl: await pngUrl(shape, signal), fileName: pageName(index, 'png'), mimeType: 'image/png' }, index === 0)
+      }
+      return {}
+    }
+    const written = []
+    let bytes = 0
+    for (const [index, shape] of pages.entries()) {
+      const generated = isGeneratedHtmlEmbed(shape)
+      const html = generated ? await read(shape, { signal, pictures: false })
+        : cowartImageSlideHtml(await imageUrl(shape, signal), `${directoryName} · ${index + 1}`)
+      bytes += new TextEncoder().encode(html).length
+      if (written.length >= most.pages || bytes > most.bytes) throw new Error('离线幻灯片超过200页或20 MiB原始HTML。')
+      written.push({ html, sourceUrl: generated ? pageAddress(shape) ?? undefined : undefined })
+    }
+    signal?.throwIfAborted()
+    const prepared = await channel.prepareSlides(written)
+    const files = []
+    for (const [index, html] of prepared.pages.entries()) {
+      files.push(`pages/${pageName(index, 'html')}`)
+      await save({ dataUrl: textUrl(html, 'text/html'), subdirectory: 'pages', fileName: pageName(index, 'html'), mimeType: 'text/html' }, index === 0)
+    }
+    const player = cowartSlidesPlayerHtml(directoryName, files, prepared.playerScript)
+    await save({ dataUrl: textUrl(player, 'text/html'), fileName: 'Play.html', mimeType: 'text/html' })
+    return { online: prepared.externalResources ?? [] }
+  }
+}

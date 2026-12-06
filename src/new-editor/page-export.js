@@ -19,7 +19,7 @@ export function createPageExport({
     const view = document.defaultView
     let blob
     if (format === 'image') {
-      const picture = await capture(shape, { document, host, scale: pixelRatio(shape.props), signal })
+      const picture = await capture(shape, { document, host, scale: pagePixelRatio(shape.props), signal })
       blob = await (await view.fetch(picture)).blob()
     } else if (format === 'film') {
       if (shape.meta?.cowartFilm !== true) throw new Error('请选择 AI 影片。')
@@ -33,7 +33,8 @@ export function createPageExport({
   }
 }
 
-const pixelRatio = ({ w, h }) => Math.max(w, h) > 1600 ? 1 : Math.max(w, h) > 1000 ? 1.5 : 2
+// Pixels to a point of a page's picture (also a slide set's pages, slides-export.js).
+export const pagePixelRatio = ({ w, h }) => Math.max(w, h) > 1600 ? 1 : Math.max(w, h) > 1000 ? 1.5 : 2
 
 // Where the page's own file is among the board's assets (also behind the old virtual origin), or null.
 export const pageAddress = shape => [shape.meta?.cowartHtmlDraftAssetUrl, shape.props?.url].map(ownPage).find(Boolean) ?? null

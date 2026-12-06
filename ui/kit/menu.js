@@ -18,11 +18,11 @@ function content(Primitive, { className, children, ...props }) {
     h(Primitive.Content, { collisionPadding: windowGap, ...props, className: className ? `ui-menu ${className}` : 'ui-menu' }, children))
 }
 
-// Opened from `trigger` (one element), below it and aligned to its start by default.
-export function Menu({ trigger, children, open, onOpenChange, modal, ...props }) {
+// Opened from `trigger` (one element), below it and aligned to its start by default; `disabled`, not at all.
+export function Menu({ trigger, children, open, onOpenChange, modal, disabled = false, ...props }) {
   return h(Kind.Provider, { value: DropdownMenu },
     h(DropdownMenu.Root, { open, onOpenChange, modal },
-      h(DropdownMenu.Trigger, { asChild: true }, trigger),
+      h(DropdownMenu.Trigger, { asChild: true, disabled }, trigger),
       content(DropdownMenu, { side: 'bottom', align: 'start', sideOffset: menuOffset, ...props, children })))
 }
 

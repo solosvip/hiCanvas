@@ -33,7 +33,9 @@ app.whenReady().then(async () => {
     nativeTheme.themeSource = 'light'
     for (const theme of ['light', 'dark']) {
       const driver = await openDriver({ url: `${manifest.base}/?conversation=${manifest.boards[theme]}&editor=new`, base: manifest.base,
-        ready: `!!document.querySelector(${JSON.stringify(part.ready)})`, partition: `${manifest.part}-${process.pid}-${theme}`, pages: part.pages })
+        ready: `!!document.querySelector(${JSON.stringify(part.ready)})`, partition: `${manifest.part}-${process.pid}-${theme}`,
+        // Pages hiCanvas made are shown from the content host: let through where the board has them.
+        pages: Boolean(part.pages || part.content) })
       const actual = await part.read(driver, { theme })
       result.refused.push(...driver.refused); driver.close()
       result.themes[theme] = { differences: differences(adjusted(actual, false, theme), adjusted(readings[theme], true, theme)), actual }

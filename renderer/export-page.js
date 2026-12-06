@@ -6,11 +6,11 @@ import { captureEmbed, mounted } from './export-media.js'
 // 2026-12-05): its HTML as it is saved, with the board's own pictures written into it, for 导出为 HTML
 // and the film's frames; and a PNG of it as the board shows it, `scale` pixels to each of its points,
 // for 导出为图片 (the instance mounted in `host` where there is one, otherwise one opened for this and
-// let go after).
-export async function readGeneratedPage(shape, { signal } = {}) {
+// let go after). With `pictures: false`, its HTML just as it is saved.
+export async function readGeneratedPage(shape, { signal, pictures } = {}) {
   const { source } = describeEmbed(shape)
   if (!source) throw new Error('当前 HTML 草稿没有可导出的源文件。')
-  return loadEmbedHtml(source, { signal })
+  return loadEmbedHtml(source, { signal, pictures })
 }
 
 export async function captureGeneratedPage(shape, { document, host, scale = 1, signal = new AbortController().signal }) {
