@@ -37,11 +37,20 @@ test('选中一张图片：一条「图片」工具条，替换、裁剪、下�
     await f.click(220, 210)
     const bar = f.draw()
     assert.match(bar, /<div role="toolbar" aria-label="图片" data-testid="image-toolbar" data-measuring="true" class="ui-menu ui-context-toolbar">/)
-    assert.deepEqual(ids(bar), ['image-toolbar', 'tool.image-replace', 'tool.image-crop', 'tool.image-download', 'tool.image-alt-text'])
-    assert.deepEqual(labels(bar), ['替换', '裁剪', '下载原图', '替代文本'])
+    assert.deepEqual(ids(bar), [
+      'image-toolbar', 'tool.image-replace', 'tool.image-crop', 'tool.image-download', 'tool.image-alt-text',
+      'tool.cowart-annotation-edit', 'tool.cowart-annotation-html',
+    ])
+    assert.deepEqual(labels(bar), ['替换', '裁剪', '下载原图', '替代文本', '按标注修改', '按标注生成网页'])
     assert.match(bar, /<span class="ui-image-alt-mark" aria-hidden="true">文<\/span>/)
     assert.doesNotMatch(bar, /disabled/)
-    assert.equal([...bar.matchAll(/<button[^>]*tabindex="-1"/g)].length, 4, 'Tab 不停在工具条的按钮上，同旧版（Tab 在形状之间走）')
+    assert.equal([...bar.matchAll(/<button[^>]*tabindex="-1"/g)].length, 6, 'Tab 不停在工具条的按钮上，同旧版（Tab 在形状之间走）')
+    // The two annotation buttons (#443): an icon and its name after it, each its kind and status.
+    for (const [kind, name] of [['edit', '按标注修改'], ['html', '按标注生成网页']]) {
+      const button = new RegExp(`<button[^>]*data-kind="${kind}" data-status="idle"[^>]*class="ui-button ui-tool-labelled ui-annotation"[^>]*>` +
+        `<span class="ui-icon ui-icon-small"[^>]*></span><span class="ui-annotation-name">${name}</span></button>`)
+      assert.match(bar, button)
+    }
   } finally { f.close() }
 })
 

@@ -4,6 +4,7 @@ import { generateOnCanvas } from '../image-models/canvasImages.js'
 import { hasCowartWidgetBridge, saveCowartReferenceImage } from "../cowartClient.js"
 import { buildAnnotationEditPrompt, annotationEditScreenshotFileName, dataUrlToImageContent, followUpSender, supportsCowartMessageImages, expandBox, collectAnnotationEditShapeIds, buildAnnotationHtmlPrompt, getAnnotationEditExportPixelRatio, annotationHtmlScreenshotFileName } from './annotationRequests.jsx'
 import { ANNOTATION_EDIT_EXPORT_PADDING } from './configuration.jsx'
+import { ANNOTATION_IMAGE_EDIT_PROMPT } from '../agent-prompts.js'
 import { isImageShape } from './holderMeta.jsx'
 async function sendAnnotationEditRequest(editor, imageShapeId, request) {
   const pageId = editor.getCurrentPageId()
@@ -19,7 +20,7 @@ async function sendAnnotationEditRequest(editor, imageShapeId, request) {
   if (!hasCowartWidgetBridge()) {
     return generateOnCanvas(editor, {
       anchorId: imageShapeId, beside: true, pageId,
-      prompt: '根据图片中的文字和箭头标注意见修改原图。标注仅是修改指令，结果中不要保留这些箭头、文字和画布边缘。保留未要求修改的内容。',
+      prompt: ANNOTATION_IMAGE_EDIT_PROMPT,
       references: [exportResult.url]
     })
   }

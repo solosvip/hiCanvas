@@ -107,7 +107,7 @@
   background: var(--color-ui-tile);
 }
 
-/* A tool with words after its icon is as wide as they need, at least ui-labelled-tool. */
+/* A tool (or a button) with words after its icon is as wide as they need, at least ui-labelled-tool. */
 .ui-tool-labelled {
   gap: var(--spacing-ui-tool-label-gap);
   width: auto;

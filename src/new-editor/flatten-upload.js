@@ -1,5 +1,6 @@
 import { preflightCanvasExport, renderCanvasExport } from '../../renderer/index.js'
 import { createMediaUploadAttempt } from './media-upload-attempt.js'
+import { bytesDataUrl } from './data-url.js'
 
 // Format is one capability setting, shared by preflight, rendering and upload.
 // Its final value follows the separately measured SVG sanitizer pixel evidence.
@@ -20,9 +21,7 @@ export function createFlattenUpload({ metadata, document, host, format }) {
         async upload(result) {
           signal.throwIfAborted()
           if (!(result.bytes instanceof Uint8Array) || !result.bytes.length || result.mime !== (format === 'svg' ? 'image/svg+xml' : 'image/png')) throw new Error('扁平化渲染回执无效。')
-          let binary = ''
-          for (let start = 0; start < result.bytes.length; start += 32768) binary += String.fromCharCode(...result.bytes.subarray(start, start + 32768))
-          let dataUrl = `data:${result.mime};base64,${btoa(binary)}`
+          let dataUrl = bytesDataUrl(result.mime, result.bytes)
           const warnings = new Set(result.warnings || [])
           if (format === 'svg') {
             const prepared = await attempt.request({ purpose: 'file-import-prepare', dataUrl })

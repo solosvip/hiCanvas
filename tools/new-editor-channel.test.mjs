@@ -6,6 +6,8 @@ import { once } from 'node:events'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { createCanvasMiddleware } from '../server/routes.mjs'
+import { createImageMiddleware } from '../server/image-routes.mjs'
+import { createConversations } from '../server/conversations.mjs'
 import { createEditorSession } from '../engine/index.js'
 import { createCanvasSnapshot } from '../model/index.js'
 import { createCanvasChannel } from '../src/new-editor/channel.js'
@@ -16,7 +18,10 @@ import { shape } from '../server/fixtures/editor-session-fixture.mjs'
 
 async function service(t) {
   const root = await mkdtemp(join(process.cwd(), '.scratch/new-editor-channel-'))
-  const middleware = createCanvasMiddleware({ root })
+  // The board's routes and the image model's on one workspace, as the local service has them.
+  const workspace = createConversations(root), settingsDir = join(root, 'settings')
+  const canvas = createCanvasMiddleware({ workspace, settingsDir }), images = createImageMiddleware({ workspace, settingsDir })
+  const middleware = (req, res, next) => images(req, res, () => canvas(req, res, next))
   let server = null, port = 0
   async function start() {
     server = createServer((req, res) => middleware(req, res, () => { res.writeHead(404); res.end() }))
@@ -25,7 +30,7 @@ async function service(t) {
   }
   async function stop() { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)) }
   await start()
-  t.after(async () => { await stop(); await middleware.close(); await rm(root, { recursive: true, force: true }) })
+  t.after(async () => { await stop(); await images.waitForIdle(); await canvas.close(); await rm(root, { recursive: true, force: true }) })
   const base = () => `http://127.0.0.1:${port}`
   const api = async (path, method = 'GET', body) => (await fetch(base() + path, {
     method, headers: { 'x-hicanvas-client': '1', 'content-type': 'application/json' }, body: body && JSON.stringify(body),
@@ -92,6 +97,25 @@ test('选中和视角存在画板旁边：真的本机服务收下、读得回�
   assert.deepEqual((await host.api(`/api/selection?conversation=${host.id}`)).selection, selection)
   assert.equal(await board(), before, '画板没变')
   await assert.rejects(channel.saveView({ camera: { x: 0 } }), error => error.code === 'rejected')
+})
+
+// #443: what the image toolbar's annotation buttons send, taken by the real service.
+test('按标注的三个请求在真的本机服务上：截图存进画板的资料，请求交给 Agent；没有生图模型时生图任务被拒并说明原因', async t => {
+  const host = await service(t)
+  const channel = createCanvasChannel({ url: host.url, ...quiet })
+  const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='
+  const saved = await channel.saveReference({ anchorShapeId: 'shape:a', fileName: 'image-annotation-html-x.png', dataUrl: png, mimeType: 'image/png' })
+  assert.equal(saved.mimeType, 'image/png')
+  assert.match(saved.src, new RegExp(`^/c/${host.id}/assets/`))
+  const content = [
+    { type: 'text', text: '按标注生成 AI HTML' }, { type: 'image', data: png.split(',')[1], mimeType: 'image/png', _meta: { cowartAnnotationHtml: true } },
+  ]
+  const { request } = await channel.askAgent({ prompt: '按标注生成 AI HTML', content, clientRequestId: 'annotation-1', context: { promptType: 'annotation_html' } })
+  assert.deepEqual((await channel.agentRequests()).map(({ id }) => id), [request.id])
+  const { revision } = await channel.read()
+  await assert.rejects(channel.submitImageJob({ expectedRevision: revision, requests: [{ prompt: '按标注修改', references: [png] }] }),
+    error => error.message === '请先在“设置”中添加并选择生图模型。' && error.code === 'rejected')
+  assert.equal((await channel.read()).revision, revision, '画板没变')
 })
 
 // One reply to a fetch: a function is called (and may throw), 'hang' never answers, and

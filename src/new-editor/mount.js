@@ -17,6 +17,7 @@ import { attachMinimap } from './minimap.js'
 import { followRequests } from './request-feedback.js'
 import { createCanvasOutputPort } from './output.js'
 import { createFlattenUpload } from './flatten-upload.js'
+import { createAnnotationSend } from './annotation-send.js'
 import { keepPreferences } from './preferences.js'
 
 // The page's own storage, or none where it is refused.
@@ -71,6 +72,8 @@ export async function mountNewEditor(host, {
     const bookmarkMetadata = createBookmarkMediaClient({ boardId, actor, document })
     // Pictures and videos dropped, pasted or chosen with ⌘U (#400); made once the editor is.
     let media = null
+    // What the image toolbar's annotation buttons send with, made once the short notices are.
+    let annotations = null
     // The interface over the board, made once the editor is; the focus the editor asks for in it
     // (the style panel, I05) is its to give.
     let ui = null
@@ -125,8 +128,11 @@ export async function mountNewEditor(host, {
       beginToolDrag: (event, options) => input.beginToolDrag(event, options),
       navigate: action => input.navigate(action, null, view.performance.now()),
       attachMinimap: place => attachMinimap(place, interaction, { store: session.store, pageId, host: canvas, dispatch: input.dispatch }),
-      // The image toolbar's 替换 and 下载原图 (#443).
-      media: { replace: id => media?.chooseReplacement(id), download: file => saveOriginal(document, file) },
+      // The image toolbar's 替换, 下载原图, 按标注修改 and 按标注生成网页 (#443).
+      media: {
+        replace: id => media?.chooseReplacement(id), download: file => saveOriginal(document, file),
+        annotate: (kind, id) => annotations[kind](id),
+      },
     })
     disposers.push(() => ui.unmount())
     media = createMediaIntake({ area: dropArea, canvas, session, interaction, metadata, onError: report })
@@ -148,6 +154,9 @@ export async function mountNewEditor(host, {
     const shortNotices = createToasts(toasts)
     disposers.push(() => shortNotices.dispose())
     disposers.push(followRequests({ read: channel.agentRequests, toasts: shortNotices }))
+    // The picture and its annotations sent to the image model or the Agent (#443).
+    annotations = createAnnotationSend({ session, interaction, channel, pageId, document, host: canvas, toasts: shortNotices })
+    disposers.push(() => annotations.dispose())
     sideState = keepSideState({ interaction, store: session.store, channel, pageId, keepView: savedView.unread, onStatus: saveGuard.report })
     disposers.push(() => sideState.stop())
     canvas.focus({ preventScroll: true })

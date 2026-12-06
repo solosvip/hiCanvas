@@ -149,7 +149,8 @@ async function readPage(driver, expression) {
 
 // The two pictures' middles (readings-check.mjs lays them out), and empty board above them.
 const photo = [920, 710], other = [1240, 682], away = [700, 120]
-const buttons = ['tool.image-replace', 'tool.image-crop', 'tool.image-download', 'tool.image-alt-text']
+const annotations = ['tool.cowart-annotation-edit', 'tool.cowart-annotation-html']
+const buttons = ['tool.image-replace', 'tool.image-crop', 'tool.image-download', 'tool.image-alt-text', ...annotations]
 
 export async function readImageToolbar(driver, { theme = 'light' } = {}) {
   const r = {}, read = expression => readPage(driver, expression)
@@ -301,6 +302,25 @@ export async function readImageToolbar(driver, { theme = 'light' } = {}) {
   }
   r.handed = await read('t => t.handed()')
   r.handedActive = await read('t => t.active()')
+
+  // 按标注生成网页, then 按标注修改 (#443), pressed: each as it is once sent, or not (the check's service
+  // has no image model, so 按标注修改 is refused there and a notice says why), and as it was after its
+  // time. The Agent's request stays on the synthetic board only.
+  await choose(away); await choose(photo)
+  const status = id => read(`t => t.find(${JSON.stringify(id)})?.dataset.status`)
+  const look = async id => [await status(id), (await read('t => t.looks()')).find(([found]) => found === id)?.[1], await read('t => t.active()')]
+  const notices = () => read(`t => [...document.querySelectorAll('.tlui-toast__title, .hicanvas-toast-title')]
+    .map(title => [title.textContent, title.parentElement.querySelector('.tlui-toast__description, .hicanvas-toast-description')?.textContent ?? null])
+    .filter(([title]) => title === '按标注修改未完成')`)
+  r.annotations = {}
+  for (const id of [...annotations].reverse()) {
+    await press(id)
+    for (let tries = 0; tries < 50 && await status(id) === 'sending'; tries++) await driver.wait(100)
+    const done = await look(id)
+    await steps.move(away); await driver.wait(2400); await still(driver)
+    r.annotations[id] = { done, after: await look(id) }
+  }
+  r.annotations.notices = await notices()
 
   // Locked (⇧L lets it go), then chosen with the right button for its menu: no toolbar.
   await choose(away); await choose(photo)

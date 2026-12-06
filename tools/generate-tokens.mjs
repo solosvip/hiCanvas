@@ -14,13 +14,17 @@ const dark = [...base.matchAll(/--([a-z]+)-([\w-]+)-dark:/g)].map(([, group, nam
   if (!new RegExp(`--${group}-${name}:`).test(base)) throw new Error(`深色令牌没有对应的浅色令牌：${group}-${name}`)
   return `  --${group}-${name}: var(--${group}-${name}-dark);\n`
 }).join('')
-// The official format has no group for durations (#422): DESIGN.md keeps them under its own
-// `motion:` key, which the export leaves out, and they are written here as --motion-<name>.
+// The official format has no group for durations (#422) nor for how see-through a part is (#443):
+// DESIGN.md keeps them under its own `motion:` and `opacity:` keys, which the export leaves out, and
+// they are written here as --motion-<name> and --opacity-<name>.
 const front = readFileSync(new URL('../DESIGN.md', import.meta.url), 'utf8').match(/^---\n([\s\S]*?)\n---/)[1]
-const motion = [...(front.match(/^motion:\n((?: {2}.*\n?)*)/m)?.[1] ?? '').matchAll(/^ {2}([\w-]+):\s*(\S+)\s*$/gm)].map(([, name, value]) => {
-  if (!/^(?:\d+|\d*\.\d+)m?s$/.test(value)) throw new Error(`动效时长令牌需要毫秒或秒：${name}`)
-  return `  --motion-${name}: ${value};\n`
-}).join('')
+const ownGroup = (key, valid, wrong) => [...(front.match(new RegExp(`^${key}:\\n((?: {2}.*\\n?)*)`, 'm'))?.[1] ?? '').matchAll(/^ {2}([\w-]+):\s*(\S+)\s*$/gm)]
+  .map(([, name, value]) => {
+    if (!valid.test(value)) throw new Error(`${wrong}：${name}`)
+    return `  --${key}-${name}: ${value};\n`
+  }).join('')
+const motion = ownGroup('motion', /^(?:\d+|\d*\.\d+)m?s$/, '动效时长令牌需要毫秒或秒')
+const opacity = ownGroup('opacity', /^(?:0|1|0?\.\d+)$/, '不透明度令牌需要 0 到 1 之间的数')
 // Nor does it write a line height given as a ratio of the font size (#442), which the browser
 // lays out unlike the same height in pixels: the old interface's 1.6 × 12px lines are 19.1875
 // high, 19.2px ones 19.2031. They are written here as --leading-<name>.
@@ -29,7 +33,7 @@ const ratios = [...typography.matchAll(/^ {2}([\w-]+):\n((?: {4}.*\n?)*)/gm)].fl
   const value = body.match(/^ {4}lineHeight:\s*(\S+)\s*$/m)?.[1]
   return value && /^(?:\d+|\d*\.\d+)$/.test(value) ? [`  --leading-${name}: ${value};\n`] : []
 }).join('')
-const added = ratios + motion
+const added = ratios + motion + opacity
 const completed = added ? base.replace(/\n\}\s*$/, `\n${added}}\n`) : base
 // All the tokens as one sheet, which the numbers below are read from. It is written as two: the
 // interface's own (named ui-*) in ui-tokens.css, the rest in tokens.css, so that neither outgrows

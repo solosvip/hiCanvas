@@ -1,0 +1,80 @@
+// 基于 Cowart 38bdafeff47374ddbc11b12bddbc4f1f4cf14587 的 App.jsx 按职责拆分；MIT，© 2026 Twox。
+// What the board says to the Agent and to the image model, word for word as the old app says it: the
+// old editor (src/editor) and the new one's host (src/new-editor) both send these, so neither changes
+// what an Agent reads (#443). Nothing here may import tldraw or the old editor.
+
+export const COWART_WIDGET_ALREADY_OPEN_PROMPT_LINE =
+  '本请求来自已经打开的 Cowart 画布；请复用当前画布，不要调用 render_cowart_canvas_widget，除非用户明确要求重新打开或刷新。'
+
+export const AI_HTML_LOCAL_ASSET_PROMPT_LINES = [
+  '- HTML 中不要引用 http:// 或 https:// 远程图片；Cowart widget 的 CSP 不允许 HTML iframe 直接加载这些资源。',
+  '- 如果 HTML 需要图片，先确定目标 shape 所在的 page，再把图片下载到当前项目的 canvas/pages/<page-id-without-page-prefix>/assets/ 目录。',
+  '- HTML 内必须使用 /page-assets/<page-id-without-page-prefix>/<filename> 引用这些本地图片；不要使用 file:// URL 或绝对文件路径。',
+  '- Cowart 会在将 HTML 放入 iframe 前，通过 read_cowart_page_asset 把 /page-assets/ 图片转换为 data: URL。'
+]
+
+export const ANNOTATION_HTML_PROMPT = [
+  '[@Cowart](plugin://cowart@cowart-github) 按标注生成 AI HTML',
+  COWART_WIDGET_ALREADY_OPEN_PROMPT_LINE,
+  '',
+  '请根据这张 Cowart 截图里的当前图片和周围标注，生成一个新的单文件 HTML 草稿：',
+  '- 截图包含当前选中的图片，以及连到图片里或图片附近的标注箭头和标注文字。',
+  '- 请把当前图片作为主体、构图和视觉风格参考，把标注文字作为 HTML 的修改或生成要求。',
+  '- 这不是图片生成任务：不要调用 imagegen，不要调用 insert_cowart_image。',
+  '- 请生成完整可运行的 HTML 文档，CSS 和 JS 尽量内联，适合直接放进 iframe 预览。',
+  ...AI_HTML_LOCAL_ASSET_PROMPT_LINES,
+  '- 不要把标注箭头、标注文字、蓝色选框或工具栏写进 HTML。',
+  '- 保留原图片和原标注不动，把新 HTML 草稿放到原图片右侧。'
+].join('\n')
+
+// 按标注修改 without an Agent: the image model is asked straight away, the screenshot its reference.
+export const ANNOTATION_IMAGE_EDIT_PROMPT = '根据图片中的文字和箭头标注意见修改原图。标注仅是修改指令，结果中不要保留这些箭头、文字和画布边缘。保留未要求修改的内容。'
+
+// 按标注生成网页: the picture's own size (already rounded) is the page's size.
+export function buildAnnotationHtmlPrompt({ imageShapeId, targetWidth, targetHeight, shapeIds, exportWidth, exportHeight, screenshotAsset }) {
+  const ratio = targetHeight ? targetWidth / targetHeight : 1
+  const annotationCount = Math.max(0, shapeIds.length - 1)
+  return [
+    ANNOTATION_HTML_PROMPT,
+    '',
+    `Cowart source image shape: ${imageShapeId}`,
+    `Target canvas HTML size: ${targetWidth} x ${targetHeight} canvas units.`,
+    `Target aspect ratio: ${targetWidth}:${targetHeight} (${ratio.toFixed(3)} width/height).`,
+    `Included annotation shapes: ${annotationCount}`,
+    `Screenshot size: ${Math.round(exportWidth)}x${Math.round(exportHeight)}`,
+    ...(screenshotAsset?.assetPath
+      ? [
+          `Annotation screenshot local path: ${screenshotAsset.assetPath}`,
+          'Use this local screenshot as the authoritative visual reference and annotation brief.'
+        ]
+      : []),
+    '',
+    'Required completion step:',
+    `- Call insert_cowart_html_draft with anchorShapeId: "${imageShapeId}", replaceDraftHolder: false, placement: "right", margin: 40, matchAnchor: true, ` +
+      `displayWidth: ${targetWidth}, and displayHeight: ${targetHeight}.`,
+    '- Pass the final complete HTML document as htmlContent.',
+    '- Use a new short .html fileName that describes the result.',
+    '- Do not pass draftShapeId for the source image and do not update or replace any existing shape.',
+    '- Set shapeMeta.cowartGeneratedFromImageAnnotationHtml to true.',
+    '- The returned shapeId must be a new HTML draft shape placed to the right of the source image.'
+  ].join('\n')
+}
+
+export function annotationHtmlScreenshotFileName(now = new Date()) {
+  const timestamp = now.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z')
+  return `image-annotation-html-${timestamp}.png`
+}
+
+// A data address as the image part of a message to the Agent, with what it is about in `_meta`.
+export function dataUrlToImageContent(dataUrl, meta = {}) {
+  const match = String(dataUrl).match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/)
+  if (!match) {
+    throw new Error('导出的截图不是有效的图片 data URL。')
+  }
+  return {
+    type: 'image',
+    data: match[2],
+    mimeType: match[1],
+    _meta: meta
+  }
+}

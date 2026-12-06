@@ -73,6 +73,23 @@ test('令牌区 motion 里的时长写成 --motion-* 变量；改 DESIGN.md 就�
   } finally { await rm(root, { recursive: true, force: true }) }
 })
 
+// #443: nor how see-through a part is; DESIGN.md's own opacity group becomes --opacity-*, in the interface's sheet.
+test('令牌区 opacity 里的不透明度写成 --opacity-* 变量；改 DESIGN.md 就跟着变，不在 0 到 1 之间的报错', async () => {
+  const root = await mkdtemp(resolve('.scratch/design-tokens-opacity-'))
+  try {
+    await mkdir(join(root, 'tools')); await symlink(resolve('node_modules'), join(root, 'node_modules'), 'dir')
+    await copyFile(new URL('./generate-tokens.mjs', import.meta.url), join(root, 'tools/generate-tokens.mjs'))
+    const design = await readFile(new URL('../DESIGN.md', import.meta.url), 'utf8')
+    const run = () => execFileSync(process.execPath, [join(root, 'tools/generate-tokens.mjs')], { cwd: root, encoding: 'utf8', stdio: 'pipe' })
+    assert.match(design, /^opacity:\n {2}ui-sending: 0\.65\n/m)
+    await writeFile(join(root, 'DESIGN.md'), design.replace('ui-sending: 0.65', 'ui-sending: .5\n  ui-faint: 1')); run()
+    const [light] = (await readFile(join(root, 'src/styles/ui-tokens.css'), 'utf8')).split('[data-canvas-theme="dark"] {')
+    assert.match(light, /--opacity-ui-sending: \.5;\n {2}--opacity-ui-faint: 1;\n/)
+    assert.doesNotMatch(await readFile(join(root, 'src/styles/tokens.css'), 'utf8'), /--opacity-/)
+    await writeFile(join(root, 'DESIGN.md'), design.replace('ui-sending: 0.65', 'ui-sending: 65%')); assert.throws(run, /不透明度令牌需要 0 到 1 之间的数：ui-sending/)
+  } finally { await rm(root, { recursive: true, force: true }) }
+})
+
 // #437: the interface's parts are placed by numbers, so the same export also writes them out.
 test('界面零件的位置和提示等待时间从同一次导出写进 ui/kit/tokens.js；改 DESIGN.md 跟着变，漂移被拒绝', async () => {
   const root = await mkdtemp(resolve('.scratch/design-tokens-ui-'))

@@ -3,6 +3,7 @@ import { useValue } from '@tldraw/state-react'
 import { Check, Crop, Download, ImageUp, Scan } from 'lucide-react'
 import { Slider as S } from 'radix-ui'
 import { contextToolbarGap, Icon, IconButton, Menu, MenuCheckItem } from './kit/index.js'
+import { AnnotationButtons } from './annotation-buttons.js'
 import { ContextToolbar } from './context-toolbar.js'
 import { press } from './row-button.js'
 import { useSliderSteps } from './slider-steps.js'
@@ -15,10 +16,11 @@ const stayOpen = event => event.preventDefault()
 const button = (testId, props, ...children) => h(IconButton, { key: testId, 'data-testid': testId, tooltipSide: 'top', tabIndex: -1, ...props }, ...children)
 
 // The toolbar over a chosen image (#443), as the old one on 2026-12-05: 替换, 裁剪, 下载原图 and
-// 替代文本 (a 文 for its icon); while cropping, the view's zoom, the proportions and 确定; while
-// its description is written, the field and 确定 (Enter keeps it, Esc leaves it as it was, a
-// press on the board keeps it). Only over an image that may be changed. `media` is the host's:
-// `replace(id)` asks for a picture to put in its place, `download(file)` saves its own.
+// 替代文本 (a 文 for its icon), then 按标注修改 and 按标注生成网页; while cropping, the view's zoom,
+// the proportions and 确定; while its description is written, the field and 确定 (Enter keeps it,
+// Esc leaves it as it was, a press on the board keeps it). Only over an image that may be changed.
+// `media` is the host's: `replace(id)` asks for a picture to put in its place, `download(file)`
+// saves its own, `annotate(kind, id)` sends it with its annotations (annotation-buttons.js).
 export function ImageToolbar({ interaction, media, onError }) {
   const shown = useValue('image toolbar', () => JSON.stringify(interaction.getImageToolbar()), [interaction])
   const image = JSON.parse(shown)
@@ -36,7 +38,8 @@ function ImageParts({ interaction, image, media, run }) {
     button('tool.image-crop', { icon: Crop, label: text.crop, onClick: () => run(() => interaction.cropImage({ type: 'start', id: image.id })) }),
     button('tool.image-download', { icon: Download, label: text.download, disabled: !image.file, onClick: () => run(() => media.download(image.file)) }),
     button('tool.image-alt-text', { label: text.alt, onClick: () => run(() => interaction.imageAlt({ type: 'start', id: image.id })) },
-      h('span', { className: 'ui-image-alt-mark', 'aria-hidden': true }, text.altMark)))
+      h('span', { className: 'ui-image-alt-mark', 'aria-hidden': true }, text.altMark)),
+    h(AnnotationButtons, { imageId: image.id, send: media.annotate }))
 }
 
 // The view's zoom while cropping, 0 to 100, which takes the keys as cropping starts, as the old one's:
