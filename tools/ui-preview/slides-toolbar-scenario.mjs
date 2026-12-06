@@ -1,27 +1,29 @@
 import { centre, still } from './steps.mjs'
 import { toolbarSteps } from './image-toolbar-scenario.mjs'
 import { darkExportMenu as dark, readPageToolbarPage } from './page-toolbar-scenario.mjs'
+import { readSlidesAnnotation } from './slides-annotation-steps.mjs'
 
 // The toolbar over a slide set (#443 part 5), met the way a person meets it, on the board
 // readings-check.mjs lays out with `slidesBoard`: a set of two pages (a web page hiCanvas made, which
-// links to an address online, and a picture) and an empty set right of it. The set chosen: where the toolbar
+// links to an address online, and a picture), a red note below it, and an empty set right of it. The set chosen: where the toolbar
 // is painted, how 导出 looks and the hint over it; its menu opened, each row, a row under the pointer,
 // shut by 导出 again; 导出为图片 and 导出为 HTML chosen, how the button goes on and what is handed to the
 // local service (each file: its folder, name, kind and what is in it; and the pages made ready, with
 // the online addresses they still need), the service saving them into the synthetic board's exports;
-// the empty set, its 导出 greyed and not opening; the set locked (⇧L lets it go) and chosen with the
-// right button, the toolbar over it. In both themes. The same steps run on the old interface, for the
+// the empty set, its 导出 greyed and not opening, no 按标注修改; 按标注修改 on the set (slides-annotation-steps.mjs);
+// the set locked (⇧L lets it go) and chosen with the right button, the toolbar over it. In both themes. The same steps run on the old interface, for the
 // readings kept in slides-toolbar-readings.json, and on the new editor, checked against them; the
 // page is read with the image and page toolbars' helpers. The ids in test ids, addresses and requests
 // are each board's own: they are read without them.
-// Until they come here (演示幻灯片 with #447, 按标注修改 with part 5b), the old toolbar's two other
-// buttons are hidden as it is read, the toolbar standing as it does without them.
+// Until it comes here with #447, the old toolbar's 演示幻灯片 is hidden as it is read, the toolbar standing
+// as it does without it.
 const full = [140, 546], empty = [1220, 546], away = [700, 120]
-const later = ['tool.cowart-slides-present', 'tool.cowart-slides-annotation-edit']
+const later = ['tool.cowart-slides-present']
 
 // The made-up slide sets, added through the board's own routes with its revision (`api(path, method,
-// body)` asks the service, `id` names the board): their frames, then the web page and the picture, each
-// placed into the set as hiCanvas places a new page.
+// body)` asks the service, `id` names the board): their frames and the note (red words, as the
+// annotation tool writes them), then the web page and the picture, each placed into the set as
+// hiCanvas places a new page.
 const slideHtml = '<!doctype html><html><head><meta charset="utf-8"><title>Slide 1</title><style>body{margin:0;font:24px sans-serif;'
   + 'background:#e8f0ff;color:#333}h1{margin:24px}</style></head><body><h1>Slide 1</h1><a href="https://example.invalid/probe">Probe link</a></body></html>'
 const slidePicture = '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="144"><rect width="256" height="144" fill="#fff2e0"/>'
@@ -31,8 +33,13 @@ export async function slidesBoard(api, id, at) {
   const written = answer => { if (!answer.revision) throw new Error(`幻灯片画板没建成：${JSON.stringify(answer)}`); return answer.revision }
   const meta = { cowartAiSlides: true, cowartAiSlidesVersion: 1, cowartAiSlidesFlow: 'horizontal', cowartAiSlidesGap: 32, cowartAiSlidesPadding: 12 }
   const sets = [['shape:probe-slides', 120, 560, 560, 200], ['shape:probe-slides-empty', 1200, 560, 200, 120]]
-  at = written(await api(`/api/canvas/operations${query}`, 'POST', { expectedRevision: at, operations: sets.map(([shape, x, y, w, h]) =>
-    ({ type: 'create_shape', id: shape, shapeType: 'frame', x, y, meta, props: { w, h, name: 'AI 幻灯片' } })) }))
+  const words = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: '标题改成蓝色' }] }] }
+  // Its words are 32.4 high, so that their foot is at 1203.8, where the old and the new screenshot are
+  // the same size (see slides-annotation-steps.mjs).
+  const note = { type: 'create_shape', id: 'shape:probe-note', shapeType: 'text', x: 200, y: 1171.4, props: { color: 'red', richText: words },
+    meta: { cowartAnnotationText: true } }
+  at = written(await api(`/api/canvas/operations${query}`, 'POST', { expectedRevision: at, operations: [...sets.map(([shape, x, y, w, h]) =>
+    ({ type: 'create_shape', id: shape, shapeType: 'frame', x, y, meta, props: { w, h, name: 'AI 幻灯片' } })), note] }))
   at = written(await api(`/api/canvas/html${query}`, 'POST', { expectedRevision: at, htmlContent: slideHtml, fileName: 'probe-slide-1.html',
     draftShapeId: 'shape:probe-slides', displayWidth: 256, displayHeight: 144, avoidOverlap: false }))
   const image = { src: `data:image/svg+xml;base64,${Buffer.from(slidePicture).toString('base64')}`, name: 'probe-slide-2.svg', w: 256, h: 144,
@@ -89,7 +96,7 @@ const hide = ids => {
 }
 
 export async function readSlidesToolbar(driver, { theme = 'light' } = {}) {
-  const r = {}, { read, steps, key, choose } = toolbarSteps(driver), page = expression => readPageToolbarPage(driver, expression)
+  const r = {}, { read, steps, key, choose, press } = toolbarSteps(driver), page = expression => readPageToolbarPage(driver, expression)
   const button = () => page('t => t.button()'), menu = () => page('t => t.menu()')
   const pressExport = async () => { await driver.click(...centre(await page('t => t.trigger()'))); await driver.wait(300); await still(driver) }
   const rowAt = async words => {
@@ -150,6 +157,10 @@ export async function readSlidesToolbar(driver, { theme = 'light' } = {}) {
   r.empty = { bar: await read('t => t.bar()'), looks: await read('t => t.looks()'), button: await button() }
   await pressExport()
   r.empty.pressed = [await menu(), await button()]
+  r.empty.annotation = await read('t => Boolean(t.find("tool.cowart-slides-annotation-edit"))')
+
+  // 按标注修改 on the set.
+  r.annotation = await readSlidesAnnotation(driver, { read, choose, press, steps })
 
   // Locked: ⇧L lets it go; chosen with the right button, the toolbar over it, while its menu is open
   // and once Esc has shut that.
@@ -166,10 +177,15 @@ export async function readSlidesToolbar(driver, { theme = 'light' } = {}) {
 
 // What is left out of the comparison on purpose (readings-parts.mjs), in the old one's readings: as the
 // web page's 导出 (page-toolbar-scenario.mjs, 阶段 5 决策页), opened, the menu takes the keys; in the
-// dark the menu, its rows and the chevron keep to the dark, the old one's staying as in the light.
+// dark the menu, its rows and the chevron keep to the dark, the old one's staying as in the light; as
+// the web page's 按标注 buttons, once pressed the old 按标注修改 comes into the Tab order, this one's
+// staying out of it as the rest of the toolbar.
 export function adjustSlidesToolbar(reading, old, theme) {
   if (!old) return
   if (reading.open?.menu) reading.open.menu.focused = true
+  for (const { done, after } of [reading.annotation?.pressed, reading.annotation?.again].filter(Boolean)) {
+    for (const look of [done?.[1], after?.[1]]) if (look?.tab === 0) look.tab = -1
+  }
   if (theme !== 'dark') return
   const menu = reading.open?.menu
   if (menu) Object.assign(menu, { 'background-color': dark.surface, 'border-top-color': dark.border, 'box-shadow': dark.shadow })
