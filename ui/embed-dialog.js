@@ -1,0 +1,83 @@
+import { createElement as h, useEffect, useId, useRef, useState } from 'react'
+import { useValue } from '@tldraw/state-react'
+import { EMBED_SERVICES } from '../engine/index.js'
+import { Dialog, TextButton, TextField } from './kit/index.js'
+import { uiText } from './text.js'
+
+const text = uiText.embedDialog
+
+// The line under the field for the editing layer's draft (`embedEditing`): how to start while
+// nothing is written, that it will not do while the address is not one the service takes, and an
+// empty line (kept, so nothing moves) once it is.
+export function embedHint(draft) {
+  if (!draft.url) return text.hint
+  return draft.valid ? ' ' : text.invalid
+}
+
+// 创建嵌入 (#443 part 7), as the old one on 2026-12-06, while the editing layer has a draft (the main
+// menu's 创建嵌入 and ⌘I open it): first the services, one row each, the list scrolling when the window
+// is short (the close button has the focus, the list is next for Tab); a service pressed, the same
+// dialog asks for its address: URL and its field (which has the focus), the line under it, 返回 at the
+// bottom left, 取消 and 创建 at the right, 创建 greyed until the address is one the service takes.
+// What is typed goes straight into the draft. 创建, or Enter in the field (the old one's Enter only
+// leaves the field), makes the embed in the middle of the view and chooses it. 返回 goes back to the
+// list; 取消, the close button, Esc and a press on the dimmed board close it. Closed, the focus goes to
+// the board, as the old one's. A service's icon is not shown (#449). What the editing layer refuses is
+// said under the field.
+export function EmbedDialog({ interaction }) {
+  const open = useValue('embed dialog open', () => Boolean(interaction.state.get().embedEditing), [interaction])
+  return open ? h(OpenEmbedDialog, { interaction }) : null
+}
+
+// Drawn anew each time it opens, so that what one opening said is gone by the next.
+function OpenEmbedDialog({ interaction }) {
+  const shown = useValue('embed dialog', () => JSON.stringify(interaction.state.get().embedEditing), [interaction])
+  const [failure, setFailure] = useState(null)
+  const field = useRef(null), id = useId()
+  const draft = JSON.parse(shown)
+  const service = EMBED_SERVICES.find(item => item.id === draft?.serviceId)
+  // A service chosen: its field takes the focus (the dialog stays open, so this is not its opening).
+  useEffect(() => { if (service) field.current?.focus() }, [service])
+  if (!draft) return null
+  const act = action => {
+    setFailure(null)
+    try { interaction.embed(action) } catch (error) { setFailure(error?.message || text.invalid) }
+  }
+  const create = () => {
+    setFailure(null)
+    Promise.resolve().then(() => interaction.embed({ type: 'submit' })).catch(error => setFailure(error?.message || text.invalid))
+  }
+  const common = {
+    open: true, onOpenChange: open => { if (!open) act({ type: 'cancel' }) }, closeLabel: text.close, line: false,
+    onCloseAutoFocus: event => event.preventDefault(),
+  }
+  if (!service) {
+    return h(Dialog, { ...common, title: text.name, className: 'ui-embed-dialog', bodyClassName: 'ui-embed-list', scrolls: true },
+      EMBED_SERVICES.filter(item => item.available).map(item => h('button', {
+        key: item.id, type: 'button', draggable: false, className: 'ui-menu-item ui-embed-service', onClick: () => act({ type: 'service', serviceId: item.id }),
+      }, h('span', null, item.name))))
+  }
+  return h(Dialog, {
+    ...common, title: text.titled(service.name), className: 'ui-embed-dialog', scrolls: true,
+    footer: [
+      h(TextButton, { key: 'back', className: 'ui-embed-back', onClick: () => act({ type: 'back' }) }, text.back),
+      h(TextButton, { key: 'cancel', onClick: () => act({ type: 'cancel' }) }, text.cancel),
+      h(TextButton, { key: 'create', tone: 'primary', disabled: !draft.valid, onClick: create }, text.create),
+    ],
+  },
+  h('div', { className: 'ui-url-row' },
+    h('label', { htmlFor: `${id}-url`, className: 'ui-url-label' }, text.url),
+    h(TextField, {
+      id: `${id}-url`, ref: field, value: draft.url, placeholder: text.placeholder, inputMode: 'url', autoComplete: 'url', spellCheck: false,
+      maxLength: 8192, 'aria-invalid': (draft.url && !draft.valid) || undefined, 'aria-describedby': `${id}-hint`,
+      onChange: event => act({ type: 'update', url: event.target.value }),
+      onKeyDown: event => {
+        if (event.key !== 'Enter' || event.nativeEvent.isComposing) return
+        event.preventDefault()
+        if (draft.valid) create()
+      },
+    })),
+  h('div', {
+    id: `${id}-hint`, className: 'ui-url-hint', role: failure ? 'alert' : undefined, 'data-wrong': Boolean(failure || (draft.url && !draft.valid)) || undefined,
+  }, failure ?? embedHint(draft)))
+}

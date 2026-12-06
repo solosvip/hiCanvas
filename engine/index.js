@@ -13,6 +13,8 @@ export { getShapeScalingCapabilities } from './shape-scaling.js'
 export { canvasActions, planCanvasAction } from './actions/index.js'
 export { maxVideoBytes } from './media-limits.js'
 export { planUrlInsertion, planUrlConversion } from './embeds.js'
+// The services 创建嵌入 lists, in order ({ id, name, size, available }).
+export { EMBED_SERVICES } from '../model/index.js'
 export { createMediaImport } from './interaction/media-import.js'
 export { withCleanupFailed } from './interaction/cleanup-notice.js'
 export { createClipboardContent, encodeClipboardContent, decodeClipboardContent, planClipboardPaste, validateClipboardContent, MAX_CLIPBOARD_BYTES, MAX_CLIPBOARD_RECORDS, MAX_CLIPBOARD_FILES, MAX_CLIPBOARD_FILE_BYTES, MAX_CLIPBOARD_RESOURCE_BYTES } from './clipboard/index.js'

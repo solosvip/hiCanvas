@@ -37,7 +37,9 @@ app.whenReady().then(async () => {
         // Pages hiCanvas made are shown from the content host: let through where the board has them.
         pages: Boolean(part.pages || part.content) })
       const actual = await part.read(driver, { theme })
-      result.refused.push(...driver.refused); driver.close()
+      // Turned away as they always are; a part that makes an outside service's embed names the pages it
+      // expects to be turned away (`refuses`), and only those are not counted against it.
+      result.refused.push(...driver.refused.filter(url => !part.refuses?.includes(url))); driver.close()
       result.themes[theme] = { differences: differences(adjusted(actual, false, theme), adjusted(readings[theme], true, theme)), actual }
     }
     result.ok = !result.refused.length && Object.values(result.themes).every(theme => !theme.differences.length)

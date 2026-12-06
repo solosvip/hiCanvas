@@ -1,0 +1,2016 @@
+{
+ "taken": "2026-12-06",
+ "from": "旧版界面的发布构建（vite build 后由本机预览服务打开），离屏 Electron 1440×900，系统浅色、深色由 ⌘/ 切换，合成画板上三个形状；从主菜单和 ⌘I 打开，步骤与读法都在 embed-dialog-scenario.mjs，两边同一套（#443 第七部分）",
+ "readings": {
+  "light": {
+   "list": {
+    "top": 90,
+    "height": 720,
+    "centred": true,
+    "header": [
+     0,
+     0,
+     0,
+     40
+    ],
+    "title": "创建嵌入",
+    "close": [
+     0,
+     0,
+     40,
+     40
+    ],
+    "closeIcon": [
+     -12.5,
+     12.5,
+     15,
+     15
+    ],
+    "closeFocused": true,
+    "closeRing": null,
+    "overlay": "rgba(0, 0, 0, 0.2)",
+    "background-color": "rgb(252, 252, 252)",
+    "border-radius": "9px",
+    "box-shadow": "rgba(0, 0, 0, 0.28) 0px 1px 2px 0px, rgba(0, 0, 0, 0.14) 0px 2px 6px 0px, rgb(255, 255, 255) 0px 0px 0px 1px inset",
+    "header-border-bottom": "0px none rgb(0, 0, 0)",
+    "header-padding-left": "12px",
+    "title-font": {
+     "font-size": "12px",
+     "font-weight": "400",
+     "color": "rgb(46, 46, 46)"
+    },
+    "bodyPadding": "0px 8px 12px",
+    "scrollbar": false,
+    "width": 300,
+    "scroll": [
+     700,
+     680
+    ],
+    "rows": [
+     [
+      [
+       8,
+       40,
+       284,
+       40
+      ],
+      "AI 网页",
+      {
+       "background-color": "rgba(0, 0, 0, 0)",
+       "border-radius": "0px",
+       "padding": "0px 12px",
+       "cursor": "pointer",
+       "gap": "8px",
+       "justify-content": "center",
+       "color": "rgb(46, 46, 46)",
+       "font-size": "12px",
+       "font-weight": "400",
+       "line-height": "normal"
+      },
+      null
+     ],
+     [
+      [
+       8,
+       76,
+       284,
+       40
+      ],
+      "tldraw",
+      {
+       "background-color": "rgba(0, 0, 0, 0)",
+       "border-radius": "0px",
+       "padding": "0px 12px",
+       "cursor": "pointer",
+       "gap": "8px",
+       "justify-content": "center",
+       "color": "rgb(46, 46, 46)",
+       "font-size": "12px",
+       "font-weight": "400",
+       "line-height": "normal"
+      },
+      null
+     ],
+     [
+      [
+       8,
+       112,
+       284,
+       40
+      ],
+      "Figma",
+      {
+       "background-color": "rgba(0, 0, 0, 0)",
+       "border-radius": "0px",
+       "padding": "0px 12px",
+       "cursor": "pointer",
+       "gap": "8px",
+       "justify-content": "center",
+       "color": "rgb(46, 46, 46)",
+       "font-size": "12px",
+       "font-weight": "400",
+       "line-height": "normal"
+      },
+      null
+     ],
+     [
+      [
+       8,
+       148,
+       284,
+       40
+      ],
+      "Canva",
+      {
+       "background-color": "rgba(0, 0, 0, 0)",
+       "border-radius": "0px",
+       "padding": "0px 12px",
+       "cursor": "pointer",
+       "gap": "8px",
+       "justify-content": "center",
+       "color": "rgb(46, 46, 46)",
+       "font-size": "12px",
+       "font-weight": "400",
+       "line-height": "normal"
+      },
+      null
+     ],
+     [
+      [
+       8,
+       184,
+       284,
+       40
+      ],
+      "Google Maps",
+      {
+       "background-color": "rgba(0, 0, 0, 0)",
+       "border-radius": "0px",
+       "padding": "0px 12px",
+       "cursor": "pointer",
+       "gap": "8px",
+       "justify-content": "center",
+       "color": "rgb(46, 46, 46)",
+       "font-size": "12px",
+       "font-weight": "400",
+       "line-height": "normal"
+      },
+      null
+     ],
+     [
+      [
+       8,
+       220,
+       284,
+       40
+      ],
+      "Val Town",
+      {
+       "background-color": "rgba(0, 0, 0, 0)",
+       "border-radius": "0px",
+       "padding": "0px 12px",
+       "cursor": "pointer",
+       "gap": "8px",
+       "justify-content": "center",
+       "color": "rgb(46, 46, 46)",
+       "font-size": "12px",
+       "font-weight": "400",
+       "line-height": "normal"
+      },
+      null
+     ],
+     [
+      [
+       8,
+       256,
+       284,
+       40
+      ],
+      "CodeSandbox",
+      {
+       "background-color": "rgba(0, 0, 0, 0)",
+       "border-radius": "0px",
+       "padding": "0px 12px",
+       "cursor": "pointer",
+       "gap": "8px",
+       "justify-content": "center",
+       "color": "rgb(46, 46, 46)",
+       "font-size": "12px",
+       "font-weight": "400",
+       "line-height": "normal"
+      },
+      null
+     ],
+     [
+      [
+       8,
+       292,
+       284,
+       40
+      ],
+      "Codepen",
+      {
+       "background-color": "rgba(0, 0, 0, 0)",
+       "border-radius": "0px",
+       "padding": "0px 12px",
+       "cursor": "pointer",
+       "gap": "8px",
+       "justify-content": "center",
+       "color": "rgb(46, 46, 46)",
+       "font-size": "12px",
+       "font-weight": "400",
+       "line-height": "normal"
+      },
+      null
+     ],
+     [
+      [
+       8,
+       328,
+       284,
+       40
+      ],
+      "Scratch",
+      {
+       "background-color": "rgba(0, 0, 0, 0)",
+       "border-radius": "0px",
+       "padding": "0px 12px",
+       "cursor": "pointer",
+       "gap": "8px",
+       "justify-content": "center",
+       "color": "rgb(46, 46, 46)",
+       "font-size": "12px",
+       "font-weight": "400",
+       "line-height": "normal"
+      },
+      null
+     ],
+     [
+      [
+       8,
+       364,
+       284,
+       40
+      ],
+      "YouTube",
+      {
+       "background-color": "rgba(0, 0, 0, 0)",
+       "border-radius": "0px",
+       "padding": "0px 12px",
+       "cursor": "pointer",
+       "gap": "8px",
+       "justify-content": "center",
+       "color": "rgb(46, 46, 46)",
+       "font-size": "12px",
+       "font-weight": "400",
+       "line-height": "normal"
+      },
+      null
+     ],
+     [
+      [
+       8,
+       400,
+       284,
+       40
+      ],
+      "Google Calendar",
+      {
+       "background-color": "rgba(0, 0, 0, 0)",
+       "border-radius": "0px",
+       "padding": "0px 12px",
+       "cursor": "pointer",
+       "gap": "8px",
+       "justify-content": "center",
+       "color": "rgb(46, 46, 46)",
+       "font-size": "12px",
+       "font-weight": "400",
+       "line-height": "normal"
+      },
+      null
+     ],
+     [
+      [
+       8,
+       436,
+       284,
+       40
+      ],
+      "Google Slides",
+      {
+       "background-color": "rgba(0, 0, 0, 0)",
+       "border-radius": "0px",
+       "padding": "0px 12px",
+       "cursor": "pointer",
+       "gap": "8px",
+       "justify-content": "center",
+       "color": "rgb(46, 46, 46)",
+       "font-size": "12px",
+       "font-weight": "400",
+       "line-height": "normal"
+      },
+      null
+     ],
+     [
+      [
+       8,
+       472,
+       284,
+       40
+      ],
+      "GitHub Gist",
+      {
+       "background-color": "rgba(0, 0, 0, 0)",
+       "border-radius": "0px",
+       "padding": "0px 12px",
+       "cursor": "pointer",
+       "gap": "8px",
+       "justify-content": "center",
+       "color": "rgb(46, 46, 46)",
+       "font-size": "12px",
+       "font-weight": "400",
+       "line-height": "normal"
+      },
+      null
+     ],
+     [
+      [
+       8,
+       508,
+       284,
+       40
+      ],
+      "Replit",
+      {
+       "background-color": "rgba(0, 0, 0, 0)",
+       "border-radius": "0px",
+       "padding": "0px 12px",
+       "cursor": "pointer",
+       "gap": "8px",
+       "justify-content": "center",
+       "color": "rgb(46, 46, 46)",
+       "font-size": "12px",
+       "font-weight": "400",
+       "line-height": "normal"
+      },
+      null
+     ],
+     [
+      [
+       8,
+       544,
+       284,
+       40
+      ],
+      "Felt",
+      {
+       "background-color": "rgba(0, 0, 0, 0)",
+       "border-radius": "0px",
+       "padding": "0px 12px",
+       "cursor": "pointer",
+       "gap": "8px",
+       "justify-content": "center",
+       "color": "rgb(46, 46, 46)",
+       "font-size": "12px",
+       "font-weight": "400",
+       "line-height": "normal"
+      },
+      null
+     ],
+     [
+      [
+       8,
+       580,
+       284,
+       40
+      ],
+      "Spotify",
+      {
+       "background-color": "rgba(0, 0, 0, 0)",
+       "border-radius": "0px",
+       "padding": "0px 12px",
+       "cursor": "pointer",
+       "gap": "8px",
+       "justify-content": "center",
+       "color": "rgb(46, 46, 46)",
+       "font-size": "12px",
+       "font-weight": "400",
+       "line-height": "normal"
+      },
+      null
+     ],
+     [
+      [
+       8,
+       616,
+       284,
+       40
+      ],
+      "Vimeo",
+      {
+       "background-color": "rgba(0, 0, 0, 0)",
+       "border-radius": "0px",
+       "padding": "0px 12px",
+       "cursor": "pointer",
+       "gap": "8px",
+       "justify-content": "center",
+       "color": "rgb(46, 46, 46)",
+       "font-size": "12px",
+       "font-weight": "400",
+       "line-height": "normal"
+      },
+      null
+     ],
+     [
+      [
+       8,
+       652,
+       284,
+       40
+      ],
+      "Observable",
+      {
+       "background-color": "rgba(0, 0, 0, 0)",
+       "border-radius": "0px",
+       "padding": "0px 12px",
+       "cursor": "pointer",
+       "gap": "8px",
+       "justify-content": "center",
+       "color": "rgb(46, 46, 46)",
+       "font-size": "12px",
+       "font-weight": "400",
+       "line-height": "normal"
+      },
+      null
+     ],
+     [
+      [
+       8,
+       688,
+       284,
+       40
+      ],
+      "Desmos",
+      {
+       "background-color": "rgba(0, 0, 0, 0)",
+       "border-radius": "0px",
+       "padding": "0px 12px",
+       "cursor": "pointer",
+       "gap": "8px",
+       "justify-content": "center",
+       "color": "rgb(46, 46, 46)",
+       "font-size": "12px",
+       "font-weight": "400",
+       "line-height": "normal"
+      },
+      null
+     ]
+    ]
+   },
+   "listOpened": {
+    "title": "创建嵌入",
+    "rows": 19,
+    "scrolled": 0,
+    "active": "dialog.close"
+   },
+   "tabs": [
+    "AI 网页tldrawFigmaCanvaGoogle MapsVal TownCodeSandboxCodepenScratchYouTubeGoogle CalendarGoogle SlidesGitHub GistReplitFeltSpotifyVimeoObservableDesmos",
+    "AI 网页",
+    "tldraw"
+   ],
+   "rowHovered": [
+    {
+     "background-color": "rgba(0, 0, 0, 0)",
+     "color": "rgb(46, 46, 46)"
+    },
+    {
+     "color": "rgba(0, 0, 0, 0.043)",
+     "image": "none",
+     "inset": "4px",
+     "radius": "6px"
+    },
+    {
+     "background-color": "rgba(0, 0, 0, 0)",
+     "color": "rgb(46, 46, 46)"
+    },
+    {
+     "background-color": "rgb(255, 255, 255)",
+     "color": "rgb(46, 46, 46)"
+    }
+   ],
+   "service": {
+    "top": 361.5,
+    "height": 177,
+    "centred": true,
+    "header": [
+     0,
+     0,
+     0,
+     40
+    ],
+    "title": "创建嵌入 — YouTube",
+    "close": [
+     0,
+     0,
+     40,
+     40
+    ],
+    "closeIcon": [
+     -12.5,
+     12.5,
+     15,
+     15
+    ],
+    "closeFocused": false,
+    "closeRing": null,
+    "overlay": "rgba(0, 0, 0, 0.2)",
+    "background-color": "rgb(252, 252, 252)",
+    "border-radius": "9px",
+    "box-shadow": "rgba(0, 0, 0, 0.28) 0px 1px 2px 0px, rgba(0, 0, 0, 0.14) 0px 2px 6px 0px, rgb(255, 255, 255) 0px 0px 0px 1px inset",
+    "header-border-bottom": "0px none rgb(0, 0, 0)",
+    "header-padding-left": "12px",
+    "title-font": {
+     "font-size": "12px",
+     "font-weight": "400",
+     "color": "rgb(46, 46, 46)"
+    },
+    "bodyPadding": "12px",
+    "scrollbar": false,
+    "width": 300,
+    "scroll": [
+     97,
+     97
+    ],
+    "label": [
+     [
+      12,
+      66.5,
+      23.5156,
+      15
+     ],
+     {
+      "color": "rgb(0, 0, 0)",
+      "font-size": "12px",
+      "font-weight": "400",
+      "line-height": "normal"
+     }
+    ],
+    "input": [
+     [
+      47.5156,
+      54,
+      240.4844,
+      40
+     ],
+     "https://example.com",
+     {
+      "background-color": "rgba(0, 0, 0, 0.043)",
+      "border-radius": "6px",
+      "padding": "0px 12px",
+      "border-top": "0px none rgb(46, 46, 46)",
+      "caret-color": "rgb(46, 46, 46)",
+      "outline-style": "none",
+      "box-shadow": "none",
+      "color": "rgb(46, 46, 46)",
+      "font-size": "12px",
+      "font-weight": "400",
+      "line-height": "normal"
+     },
+     {
+      "color": "rgb(110, 116, 119)"
+     }
+    ],
+    "help": [
+     [
+      12,
+      108,
+      276,
+      17
+     ],
+     "粘贴网站 URL 创建嵌入。 ",
+     {
+      "color": "rgb(46, 46, 46)",
+      "font-size": "12px",
+      "font-weight": "400",
+      "line-height": "normal"
+     }
+    ],
+    "buttons": [
+     [
+      [
+       0,
+       137,
+       48,
+       40
+      ],
+      "返回",
+      {
+       "background-color": "rgba(0, 0, 0, 0)",
+       "border-radius": "0px",
+       "cursor": "pointer",
+       "color": "rgb(46, 46, 46)",
+       "font-size": "12px",
+       "font-weight": "400",
+       "line-height": "normal"
+      }
+     ],
+     [
+      [
+       208,
+       137,
+       48,
+       40
+      ],
+      "取消",
+      {
+       "background-color": "rgba(0, 0, 0, 0)",
+       "border-radius": "0px",
+       "cursor": "pointer",
+       "color": "rgb(46, 46, 46)",
+       "font-size": "12px",
+       "font-weight": "400",
+       "line-height": "normal"
+      }
+     ],
+     [
+      [
+       252,
+       137,
+       48,
+       40
+      ],
+      "创建",
+      {
+       "background-color": "rgba(0, 0, 0, 0)",
+       "border-radius": "0px",
+       "cursor": "default",
+       "color": "rgb(110, 116, 119)",
+       "font-size": "12px",
+       "font-weight": "400",
+       "line-height": "normal"
+      }
+     ]
+    ]
+   },
+   "serviceOpened": {
+    "title": "创建嵌入 — YouTube",
+    "value": "",
+    "help": "粘贴网站 URL 创建嵌入。 ",
+    "buttons": [
+     [
+      "返回",
+      false,
+      "rgb(46, 46, 46)"
+     ],
+     [
+      "取消",
+      false,
+      "rgb(46, 46, 46)"
+     ],
+     [
+      "创建",
+      true,
+      "rgb(110, 116, 119)"
+     ]
+    ],
+    "active": "input"
+   },
+   "wrong": {
+    "title": "创建嵌入 — YouTube",
+    "value": "https://example.com/watch",
+    "help": "我们无法从该 URL 创建嵌入。",
+    "buttons": [
+     [
+      "返回",
+      false,
+      "rgb(46, 46, 46)"
+     ],
+     [
+      "取消",
+      false,
+      "rgb(46, 46, 46)"
+     ],
+     [
+      "创建",
+      true,
+      "rgb(110, 116, 119)"
+     ]
+    ],
+    "active": "input"
+   },
+   "wrongLooks": {
+    "top": 361.5,
+    "height": 177,
+    "centred": true,
+    "header": [
+     0,
+     0,
+     0,
+     40
+    ],
+    "title": "创建嵌入 — YouTube",
+    "close": [
+     0,
+     0,
+     40,
+     40
+    ],
+    "closeIcon": [
+     -12.5,
+     12.5,
+     15,
+     15
+    ],
+    "closeFocused": false,
+    "closeRing": null,
+    "overlay": "rgba(0, 0, 0, 0.2)",
+    "background-color": "rgb(252, 252, 252)",
+    "border-radius": "9px",
+    "box-shadow": "rgba(0, 0, 0, 0.28) 0px 1px 2px 0px, rgba(0, 0, 0, 0.14) 0px 2px 6px 0px, rgb(255, 255, 255) 0px 0px 0px 1px inset",
+    "header-border-bottom": "0px none rgb(0, 0, 0)",
+    "header-padding-left": "12px",
+    "title-font": {
+     "font-size": "12px",
+     "font-weight": "400",
+     "color": "rgb(46, 46, 46)"
+    },
+    "bodyPadding": "12px",
+    "scrollbar": false,
+    "width": 300,
+    "scroll": [
+     97,
+     97
+    ],
+    "label": [
+     [
+      12,
+      66.5,
+      23.5156,
+      15
+     ],
+     {
+      "color": "rgb(0, 0, 0)",
+      "font-size": "12px",
+      "font-weight": "400",
+      "line-height": "normal"
+     }
+    ],
+    "input": [
+     [
+      47.5156,
+      54,
+      240.4844,
+      40
+     ],
+     "https://example.com",
+     {
+      "background-color": "rgba(0, 0, 0, 0.043)",
+      "border-radius": "6px",
+      "padding": "0px 12px",
+      "border-top": "0px none rgb(46, 46, 46)",
+      "caret-color": "rgb(46, 46, 46)",
+      "outline-style": "none",
+      "box-shadow": "none",
+      "color": "rgb(46, 46, 46)",
+      "font-size": "12px",
+      "font-weight": "400",
+      "line-height": "normal"
+     },
+     {
+      "color": "rgb(110, 116, 119)"
+     }
+    ],
+    "help": [
+     [
+      12,
+      108,
+      276,
+      17
+     ],
+     "我们无法从该 URL 创建嵌入。",
+     {
+      "color": "rgb(208, 11, 11)",
+      "font-size": "12px",
+      "font-weight": "400",
+      "line-height": "normal"
+     }
+    ],
+    "buttons": [
+     [
+      [
+       0,
+       137,
+       48,
+       40
+      ],
+      "返回",
+      {
+       "background-color": "rgba(0, 0, 0, 0)",
+       "border-radius": "0px",
+       "cursor": "pointer",
+       "color": "rgb(46, 46, 46)",
+       "font-size": "12px",
+       "font-weight": "400",
+       "line-height": "normal"
+      }
+     ],
+     [
+      [
+       208,
+       137,
+       48,
+       40
+      ],
+      "取消",
+      {
+       "background-color": "rgba(0, 0, 0, 0)",
+       "border-radius": "0px",
+       "cursor": "pointer",
+       "color": "rgb(46, 46, 46)",
+       "font-size": "12px",
+       "font-weight": "400",
+       "line-height": "normal"
+      }
+     ],
+     [
+      [
+       252,
+       137,
+       48,
+       40
+      ],
+      "创建",
+      {
+       "background-color": "rgba(0, 0, 0, 0)",
+       "border-radius": "0px",
+       "cursor": "default",
+       "color": "rgb(110, 116, 119)",
+       "font-size": "12px",
+       "font-weight": "400",
+       "line-height": "normal"
+      }
+     ]
+    ]
+   },
+   "right": {
+    "title": "创建嵌入 — YouTube",
+    "value": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+    "help": " ",
+    "buttons": [
+     [
+      "返回",
+      false,
+      "rgb(46, 46, 46)"
+     ],
+     [
+      "取消",
+      false,
+      "rgb(46, 46, 46)"
+     ],
+     [
+      "创建",
+      false,
+      "rgb(49, 130, 237)"
+     ]
+    ],
+    "active": "input"
+   },
+   "hovered": {
+    "返回": [
+     {
+      "background-color": "rgba(0, 0, 0, 0)",
+      "color": "rgb(46, 46, 46)"
+     },
+     {
+      "color": "rgba(0, 0, 0, 0.043)",
+      "image": "none",
+      "inset": "4px",
+      "radius": "6px"
+     },
+     {
+      "background-color": "rgba(0, 0, 0, 0)",
+      "color": "rgb(46, 46, 46)"
+     }
+    ],
+    "取消": [
+     {
+      "background-color": "rgba(0, 0, 0, 0)",
+      "color": "rgb(46, 46, 46)"
+     },
+     {
+      "color": "rgba(0, 0, 0, 0.043)",
+      "image": "none",
+      "inset": "4px",
+      "radius": "6px"
+     },
+     {
+      "background-color": "rgba(0, 0, 0, 0)",
+      "color": "rgb(46, 46, 46)"
+     }
+    ],
+    "创建": [
+     {
+      "background-color": "rgba(0, 0, 0, 0)",
+      "color": "rgb(49, 130, 237)"
+     },
+     {
+      "color": "rgba(0, 0, 0, 0.043)",
+      "image": "none",
+      "inset": "4px",
+      "radius": "6px"
+     },
+     {
+      "background-color": "rgba(0, 0, 0, 0)",
+      "color": "rgb(49, 130, 237)"
+     }
+    ]
+   },
+   "pressedField": "input",
+   "enteredState": {
+    "title": "创建嵌入 — YouTube",
+    "value": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+    "help": " ",
+    "buttons": [
+     [
+      "返回",
+      false,
+      "rgb(46, 46, 46)"
+     ],
+     [
+      "取消",
+      false,
+      "rgb(46, 46, 46)"
+     ],
+     [
+      "创建",
+      false,
+      "rgb(49, 130, 237)"
+     ]
+    ],
+    "active": "board"
+   },
+   "entered": {
+    "open": true,
+    "active": "board",
+    "chosen": false,
+    "embeds": ""
+   },
+   "enteredCreated": {
+    "open": false,
+    "active": "board",
+    "chosen": true,
+    "embeds": "https://www.youtube.com/watch?v=dQw4w9WgXcQ,320,225,800,450"
+   },
+   "keys": [
+    "tools.hand"
+   ],
+   "shortcut": {
+    "title": "创建嵌入",
+    "rows": 19,
+    "scrolled": 0,
+    "active": "dialog.close"
+   },
+   "back": {
+    "title": "创建嵌入",
+    "rows": 19,
+    "scrolled": 0,
+    "active": "创建嵌入AI 网页tldrawFigmaCanvaGoogle MapsVal TownCodeSandboxCodepenScratchYouTubeGoogle CalendarGoogle SlidesGitHub GistReplitFeltSpotifyVimeoObservableDesmos"
+   },
+   "escaped": {
+    "open": false,
+    "active": "board",
+    "chosen": false,
+    "embeds": "https://www.youtube.com/watch?v=dQw4w9WgXcQ,320,225,800,450"
+   },
+   "cancelled": {
+    "open": false,
+    "active": "board",
+    "chosen": false,
+    "embeds": "https://www.youtube.com/watch?v=dQw4w9WgXcQ,320,225,800,450"
+   },
+   "closeButton": {
+    "open": false,
+    "active": "board",
+    "chosen": false,
+    "embeds": "https://www.youtube.com/watch?v=dQw4w9WgXcQ,320,225,800,450"
+   },
+   "outside": {
+    "open": false,
+    "active": "board",
+    "chosen": false,
+    "embeds": "https://www.youtube.com/watch?v=dQw4w9WgXcQ,320,225,800,450"
+   },
+   "created": {
+    "open": false,
+    "active": "board",
+    "chosen": true,
+    "embeds": "https://www.desmos.com/calculator/abcdefghij,370,225,700,450;https://www.youtube.com/watch?v=dQw4w9WgXcQ,320,225,800,450"
+   }
+  },
+  "dark": {
+   "list": {
+    "top": 90,
+    "height": 720,
+    "centred": true,
+    "header": [
+     0,
+     0,
+     0,
+     40
+    ],
+    "title": "创建嵌入",
+    "close": [
+     0,
+     0,
+     40,
+     40
+    ],
+    "closeIcon": [
+     -12.5,
+     12.5,
+     15,
+     15
+    ],
+    "closeFocused": true,
+    "closeRing": null,
+    "overlay": "rgba(0, 0, 0, 0.5)",
+    "background-color": "rgb(32, 32, 37)",
+    "border-radius": "9px",
+    "box-shadow": "rgba(0, 0, 0, 0.5) 0px 1px 3px 0px, rgba(0, 0, 0, 0.5) 0px 2px 12px 0px, rgb(53, 52, 66) 0px 0px 0px 1px inset",
+    "header-border-bottom": "0px none rgb(249, 250, 251)",
+    "header-padding-left": "12px",
+    "title-font": {
+     "font-size": "12px",
+     "font-weight": "400",
+     "color": "rgb(217, 217, 217)"
+    },
+    "bodyPadding": "0px 8px 12px",
+    "scrollbar": false,
+    "width": 300,
+    "scroll": [
+     700,
+     680
+    ],
+    "rows": [
+     [
+      [
+       8,
+       40,
+       284,
+       40
+      ],
+      "AI 网页",
+      {
+       "background-color": "rgba(0, 0, 0, 0)",
+       "border-radius": "0px",
+       "padding": "0px 12px",
+       "cursor": "pointer",
+       "gap": "8px",
+       "justify-content": "center",
+       "color": "rgb(217, 217, 217)",
+       "font-size": "12px",
+       "font-weight": "400",
+       "line-height": "normal"
+      },
+      null
+     ],
+     [
+      [
+       8,
+       76,
+       284,
+       40
+      ],
+      "tldraw",
+      {
+       "background-color": "rgba(0, 0, 0, 0)",
+       "border-radius": "0px",
+       "padding": "0px 12px",
+       "cursor": "pointer",
+       "gap": "8px",
+       "justify-content": "center",
+       "color": "rgb(217, 217, 217)",
+       "font-size": "12px",
+       "font-weight": "400",
+       "line-height": "normal"
+      },
+      null
+     ],
+     [
+      [
+       8,
+       112,
+       284,
+       40
+      ],
+      "Figma",
+      {
+       "background-color": "rgba(0, 0, 0, 0)",
+       "border-radius": "0px",
+       "padding": "0px 12px",
+       "cursor": "pointer",
+       "gap": "8px",
+       "justify-content": "center",
+       "color": "rgb(217, 217, 217)",
+       "font-size": "12px",
+       "font-weight": "400",
+       "line-height": "normal"
+      },
+      null
+     ],
+     [
+      [
+       8,
+       148,
+       284,
+       40
+      ],
+      "Canva",
+      {
+       "background-color": "rgba(0, 0, 0, 0)",
+       "border-radius": "0px",
+       "padding": "0px 12px",
+       "cursor": "pointer",
+       "gap": "8px",
+       "justify-content": "center",
+       "color": "rgb(217, 217, 217)",
+       "font-size": "12px",
+       "font-weight": "400",
+       "line-height": "normal"
+      },
+      null
+     ],
+     [
+      [
+       8,
+       184,
+       284,
+       40
+      ],
+      "Google Maps",
+      {
+       "background-color": "rgba(0, 0, 0, 0)",
+       "border-radius": "0px",
+       "padding": "0px 12px",
+       "cursor": "pointer",
+       "gap": "8px",
+       "justify-content": "center",
+       "color": "rgb(217, 217, 217)",
+       "font-size": "12px",
+       "font-weight": "400",
+       "line-height": "normal"
+      },
+      null
+     ],
+     [
+      [
+       8,
+       220,
+       284,
+       40
+      ],
+      "Val Town",
+      {
+       "background-color": "rgba(0, 0, 0, 0)",
+       "border-radius": "0px",
+       "padding": "0px 12px",
+       "cursor": "pointer",
+       "gap": "8px",
+       "justify-content": "center",
+       "color": "rgb(217, 217, 217)",
+       "font-size": "12px",
+       "font-weight": "400",
+       "line-height": "normal"
+      },
+      null
+     ],
+     [
+      [
+       8,
+       256,
+       284,
+       40
+      ],
+      "CodeSandbox",
+      {
+       "background-color": "rgba(0, 0, 0, 0)",
+       "border-radius": "0px",
+       "padding": "0px 12px",
+       "cursor": "pointer",
+       "gap": "8px",
+       "justify-content": "center",
+       "color": "rgb(217, 217, 217)",
+       "font-size": "12px",
+       "font-weight": "400",
+       "line-height": "normal"
+      },
+      null
+     ],
+     [
+      [
+       8,
+       292,
+       284,
+       40
+      ],
+      "Codepen",
+      {
+       "background-color": "rgba(0, 0, 0, 0)",
+       "border-radius": "0px",
+       "padding": "0px 12px",
+       "cursor": "pointer",
+       "gap": "8px",
+       "justify-content": "center",
+       "color": "rgb(217, 217, 217)",
+       "font-size": "12px",
+       "font-weight": "400",
+       "line-height": "normal"
+      },
+      null
+     ],
+     [
+      [
+       8,
+       328,
+       284,
+       40
+      ],
+      "Scratch",
+      {
+       "background-color": "rgba(0, 0, 0, 0)",
+       "border-radius": "0px",
+       "padding": "0px 12px",
+       "cursor": "pointer",
+       "gap": "8px",
+       "justify-content": "center",
+       "color": "rgb(217, 217, 217)",
+       "font-size": "12px",
+       "font-weight": "400",
+       "line-height": "normal"
+      },
+      null
+     ],
+     [
+      [
+       8,
+       364,
+       284,
+       40
+      ],
+      "YouTube",
+      {
+       "background-color": "rgba(0, 0, 0, 0)",
+       "border-radius": "0px",
+       "padding": "0px 12px",
+       "cursor": "pointer",
+       "gap": "8px",
+       "justify-content": "center",
+       "color": "rgb(217, 217, 217)",
+       "font-size": "12px",
+       "font-weight": "400",
+       "line-height": "normal"
+      },
+      null
+     ],
+     [
+      [
+       8,
+       400,
+       284,
+       40
+      ],
+      "Google Calendar",
+      {
+       "background-color": "rgba(0, 0, 0, 0)",
+       "border-radius": "0px",
+       "padding": "0px 12px",
+       "cursor": "pointer",
+       "gap": "8px",
+       "justify-content": "center",
+       "color": "rgb(217, 217, 217)",
+       "font-size": "12px",
+       "font-weight": "400",
+       "line-height": "normal"
+      },
+      null
+     ],
+     [
+      [
+       8,
+       436,
+       284,
+       40
+      ],
+      "Google Slides",
+      {
+       "background-color": "rgba(0, 0, 0, 0)",
+       "border-radius": "0px",
+       "padding": "0px 12px",
+       "cursor": "pointer",
+       "gap": "8px",
+       "justify-content": "center",
+       "color": "rgb(217, 217, 217)",
+       "font-size": "12px",
+       "font-weight": "400",
+       "line-height": "normal"
+      },
+      null
+     ],
+     [
+      [
+       8,
+       472,
+       284,
+       40
+      ],
+      "GitHub Gist",
+      {
+       "background-color": "rgba(0, 0, 0, 0)",
+       "border-radius": "0px",
+       "padding": "0px 12px",
+       "cursor": "pointer",
+       "gap": "8px",
+       "justify-content": "center",
+       "color": "rgb(217, 217, 217)",
+       "font-size": "12px",
+       "font-weight": "400",
+       "line-height": "normal"
+      },
+      null
+     ],
+     [
+      [
+       8,
+       508,
+       284,
+       40
+      ],
+      "Replit",
+      {
+       "background-color": "rgba(0, 0, 0, 0)",
+       "border-radius": "0px",
+       "padding": "0px 12px",
+       "cursor": "pointer",
+       "gap": "8px",
+       "justify-content": "center",
+       "color": "rgb(217, 217, 217)",
+       "font-size": "12px",
+       "font-weight": "400",
+       "line-height": "normal"
+      },
+      null
+     ],
+     [
+      [
+       8,
+       544,
+       284,
+       40
+      ],
+      "Felt",
+      {
+       "background-color": "rgba(0, 0, 0, 0)",
+       "border-radius": "0px",
+       "padding": "0px 12px",
+       "cursor": "pointer",
+       "gap": "8px",
+       "justify-content": "center",
+       "color": "rgb(217, 217, 217)",
+       "font-size": "12px",
+       "font-weight": "400",
+       "line-height": "normal"
+      },
+      null
+     ],
+     [
+      [
+       8,
+       580,
+       284,
+       40
+      ],
+      "Spotify",
+      {
+       "background-color": "rgba(0, 0, 0, 0)",
+       "border-radius": "0px",
+       "padding": "0px 12px",
+       "cursor": "pointer",
+       "gap": "8px",
+       "justify-content": "center",
+       "color": "rgb(217, 217, 217)",
+       "font-size": "12px",
+       "font-weight": "400",
+       "line-height": "normal"
+      },
+      null
+     ],
+     [
+      [
+       8,
+       616,
+       284,
+       40
+      ],
+      "Vimeo",
+      {
+       "background-color": "rgba(0, 0, 0, 0)",
+       "border-radius": "0px",
+       "padding": "0px 12px",
+       "cursor": "pointer",
+       "gap": "8px",
+       "justify-content": "center",
+       "color": "rgb(217, 217, 217)",
+       "font-size": "12px",
+       "font-weight": "400",
+       "line-height": "normal"
+      },
+      null
+     ],
+     [
+      [
+       8,
+       652,
+       284,
+       40
+      ],
+      "Observable",
+      {
+       "background-color": "rgba(0, 0, 0, 0)",
+       "border-radius": "0px",
+       "padding": "0px 12px",
+       "cursor": "pointer",
+       "gap": "8px",
+       "justify-content": "center",
+       "color": "rgb(217, 217, 217)",
+       "font-size": "12px",
+       "font-weight": "400",
+       "line-height": "normal"
+      },
+      null
+     ],
+     [
+      [
+       8,
+       688,
+       284,
+       40
+      ],
+      "Desmos",
+      {
+       "background-color": "rgba(0, 0, 0, 0)",
+       "border-radius": "0px",
+       "padding": "0px 12px",
+       "cursor": "pointer",
+       "gap": "8px",
+       "justify-content": "center",
+       "color": "rgb(217, 217, 217)",
+       "font-size": "12px",
+       "font-weight": "400",
+       "line-height": "normal"
+      },
+      null
+     ]
+    ]
+   },
+   "listOpened": {
+    "title": "创建嵌入",
+    "rows": 19,
+    "scrolled": 0,
+    "active": "dialog.close"
+   },
+   "tabs": [
+    "AI 网页tldrawFigmaCanvaGoogle MapsVal TownCodeSandboxCodepenScratchYouTubeGoogle CalendarGoogle SlidesGitHub GistReplitFeltSpotifyVimeoObservableDesmos",
+    "AI 网页",
+    "tldraw"
+   ],
+   "rowHovered": [
+    {
+     "background-color": "rgba(0, 0, 0, 0)",
+     "color": "rgb(217, 217, 217)"
+    },
+    {
+     "color": "rgba(255, 255, 255, 0.05)",
+     "image": "none",
+     "inset": "4px",
+     "radius": "6px"
+    },
+    {
+     "background-color": "rgba(0, 0, 0, 0)",
+     "color": "rgb(217, 217, 217)"
+    },
+    {
+     "background-color": "rgb(255, 255, 255)",
+     "color": "rgb(217, 217, 217)"
+    }
+   ],
+   "service": {
+    "top": 361.5,
+    "height": 177,
+    "centred": true,
+    "header": [
+     0,
+     0,
+     0,
+     40
+    ],
+    "title": "创建嵌入 — YouTube",
+    "close": [
+     0,
+     0,
+     40,
+     40
+    ],
+    "closeIcon": [
+     -12.5,
+     12.5,
+     15,
+     15
+    ],
+    "closeFocused": false,
+    "closeRing": null,
+    "overlay": "rgba(0, 0, 0, 0.5)",
+    "background-color": "rgb(32, 32, 37)",
+    "border-radius": "9px",
+    "box-shadow": "rgba(0, 0, 0, 0.5) 0px 1px 3px 0px, rgba(0, 0, 0, 0.5) 0px 2px 12px 0px, rgb(53, 52, 66) 0px 0px 0px 1px inset",
+    "header-border-bottom": "0px none rgb(249, 250, 251)",
+    "header-padding-left": "12px",
+    "title-font": {
+     "font-size": "12px",
+     "font-weight": "400",
+     "color": "rgb(217, 217, 217)"
+    },
+    "bodyPadding": "12px",
+    "scrollbar": false,
+    "width": 300,
+    "scroll": [
+     97,
+     97
+    ],
+    "label": [
+     [
+      12,
+      66.5,
+      23.5156,
+      15
+     ],
+     {
+      "color": "rgb(249, 250, 251)",
+      "font-size": "12px",
+      "font-weight": "400",
+      "line-height": "normal"
+     }
+    ],
+    "input": [
+     [
+      47.5156,
+      54,
+      240.4844,
+      40
+     ],
+     "https://example.com",
+     {
+      "background-color": "rgba(255, 255, 255, 0.05)",
+      "border-radius": "6px",
+      "padding": "0px 12px",
+      "border-top": "0px none rgb(217, 217, 217)",
+      "caret-color": "rgb(217, 217, 217)",
+      "outline-style": "none",
+      "box-shadow": "none",
+      "color": "rgb(217, 217, 217)",
+      "font-size": "12px",
+      "font-weight": "400",
+      "line-height": "normal"
+     },
+     {
+      "color": "rgb(189, 192, 194)"
+     }
+    ],
+    "help": [
+     [
+      12,
+      108,
+      276,
+      17
+     ],
+     "粘贴网站 URL 创建嵌入。 ",
+     {
+      "color": "rgb(217, 217, 217)",
+      "font-size": "12px",
+      "font-weight": "400",
+      "line-height": "normal"
+     }
+    ],
+    "buttons": [
+     [
+      [
+       0,
+       137,
+       48,
+       40
+      ],
+      "返回",
+      {
+       "background-color": "rgba(0, 0, 0, 0)",
+       "border-radius": "0px",
+       "cursor": "pointer",
+       "color": "rgb(217, 217, 217)",
+       "font-size": "12px",
+       "font-weight": "400",
+       "line-height": "normal"
+      }
+     ],
+     [
+      [
+       208,
+       137,
+       48,
+       40
+      ],
+      "取消",
+      {
+       "background-color": "rgba(0, 0, 0, 0)",
+       "border-radius": "0px",
+       "cursor": "pointer",
+       "color": "rgb(217, 217, 217)",
+       "font-size": "12px",
+       "font-weight": "400",
+       "line-height": "normal"
+      }
+     ],
+     [
+      [
+       252,
+       137,
+       48,
+       40
+      ],
+      "创建",
+      {
+       "background-color": "rgba(0, 0, 0, 0)",
+       "border-radius": "0px",
+       "cursor": "default",
+       "color": "rgb(189, 192, 194)",
+       "font-size": "12px",
+       "font-weight": "400",
+       "line-height": "normal"
+      }
+     ]
+    ]
+   },
+   "serviceOpened": {
+    "title": "创建嵌入 — YouTube",
+    "value": "",
+    "help": "粘贴网站 URL 创建嵌入。 ",
+    "buttons": [
+     [
+      "返回",
+      false,
+      "rgb(217, 217, 217)"
+     ],
+     [
+      "取消",
+      false,
+      "rgb(217, 217, 217)"
+     ],
+     [
+      "创建",
+      true,
+      "rgb(189, 192, 194)"
+     ]
+    ],
+    "active": "input"
+   },
+   "wrong": {
+    "title": "创建嵌入 — YouTube",
+    "value": "https://example.com/watch",
+    "help": "我们无法从该 URL 创建嵌入。",
+    "buttons": [
+     [
+      "返回",
+      false,
+      "rgb(217, 217, 217)"
+     ],
+     [
+      "取消",
+      false,
+      "rgb(217, 217, 217)"
+     ],
+     [
+      "创建",
+      true,
+      "rgb(189, 192, 194)"
+     ]
+    ],
+    "active": "input"
+   },
+   "wrongLooks": {
+    "top": 361.5,
+    "height": 177,
+    "centred": true,
+    "header": [
+     0,
+     0,
+     0,
+     40
+    ],
+    "title": "创建嵌入 — YouTube",
+    "close": [
+     0,
+     0,
+     40,
+     40
+    ],
+    "closeIcon": [
+     -12.5,
+     12.5,
+     15,
+     15
+    ],
+    "closeFocused": false,
+    "closeRing": null,
+    "overlay": "rgba(0, 0, 0, 0.5)",
+    "background-color": "rgb(32, 32, 37)",
+    "border-radius": "9px",
+    "box-shadow": "rgba(0, 0, 0, 0.5) 0px 1px 3px 0px, rgba(0, 0, 0, 0.5) 0px 2px 12px 0px, rgb(53, 52, 66) 0px 0px 0px 1px inset",
+    "header-border-bottom": "0px none rgb(249, 250, 251)",
+    "header-padding-left": "12px",
+    "title-font": {
+     "font-size": "12px",
+     "font-weight": "400",
+     "color": "rgb(217, 217, 217)"
+    },
+    "bodyPadding": "12px",
+    "scrollbar": false,
+    "width": 300,
+    "scroll": [
+     97,
+     97
+    ],
+    "label": [
+     [
+      12,
+      66.5,
+      23.5156,
+      15
+     ],
+     {
+      "color": "rgb(249, 250, 251)",
+      "font-size": "12px",
+      "font-weight": "400",
+      "line-height": "normal"
+     }
+    ],
+    "input": [
+     [
+      47.5156,
+      54,
+      240.4844,
+      40
+     ],
+     "https://example.com",
+     {
+      "background-color": "rgba(255, 255, 255, 0.05)",
+      "border-radius": "6px",
+      "padding": "0px 12px",
+      "border-top": "0px none rgb(217, 217, 217)",
+      "caret-color": "rgb(217, 217, 217)",
+      "outline-style": "none",
+      "box-shadow": "none",
+      "color": "rgb(217, 217, 217)",
+      "font-size": "12px",
+      "font-weight": "400",
+      "line-height": "normal"
+     },
+     {
+      "color": "rgb(189, 192, 194)"
+     }
+    ],
+    "help": [
+     [
+      12,
+      108,
+      276,
+      17
+     ],
+     "我们无法从该 URL 创建嵌入。",
+     {
+      "color": "rgb(239, 97, 97)",
+      "font-size": "12px",
+      "font-weight": "400",
+      "line-height": "normal"
+     }
+    ],
+    "buttons": [
+     [
+      [
+       0,
+       137,
+       48,
+       40
+      ],
+      "返回",
+      {
+       "background-color": "rgba(0, 0, 0, 0)",
+       "border-radius": "0px",
+       "cursor": "pointer",
+       "color": "rgb(217, 217, 217)",
+       "font-size": "12px",
+       "font-weight": "400",
+       "line-height": "normal"
+      }
+     ],
+     [
+      [
+       208,
+       137,
+       48,
+       40
+      ],
+      "取消",
+      {
+       "background-color": "rgba(0, 0, 0, 0)",
+       "border-radius": "0px",
+       "cursor": "pointer",
+       "color": "rgb(217, 217, 217)",
+       "font-size": "12px",
+       "font-weight": "400",
+       "line-height": "normal"
+      }
+     ],
+     [
+      [
+       252,
+       137,
+       48,
+       40
+      ],
+      "创建",
+      {
+       "background-color": "rgba(0, 0, 0, 0)",
+       "border-radius": "0px",
+       "cursor": "default",
+       "color": "rgb(189, 192, 194)",
+       "font-size": "12px",
+       "font-weight": "400",
+       "line-height": "normal"
+      }
+     ]
+    ]
+   },
+   "right": {
+    "title": "创建嵌入 — YouTube",
+    "value": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+    "help": " ",
+    "buttons": [
+     [
+      "返回",
+      false,
+      "rgb(217, 217, 217)"
+     ],
+     [
+      "取消",
+      false,
+      "rgb(217, 217, 217)"
+     ],
+     [
+      "创建",
+      false,
+      "rgb(49, 130, 237)"
+     ]
+    ],
+    "active": "input"
+   },
+   "hovered": {
+    "返回": [
+     {
+      "background-color": "rgba(0, 0, 0, 0)",
+      "color": "rgb(217, 217, 217)"
+     },
+     {
+      "color": "rgba(255, 255, 255, 0.05)",
+      "image": "none",
+      "inset": "4px",
+      "radius": "6px"
+     },
+     {
+      "background-color": "rgba(0, 0, 0, 0)",
+      "color": "rgb(217, 217, 217)"
+     }
+    ],
+    "取消": [
+     {
+      "background-color": "rgba(0, 0, 0, 0)",
+      "color": "rgb(217, 217, 217)"
+     },
+     {
+      "color": "rgba(255, 255, 255, 0.05)",
+      "image": "none",
+      "inset": "4px",
+      "radius": "6px"
+     },
+     {
+      "background-color": "rgba(0, 0, 0, 0)",
+      "color": "rgb(217, 217, 217)"
+     }
+    ],
+    "创建": [
+     {
+      "background-color": "rgba(0, 0, 0, 0)",
+      "color": "rgb(49, 130, 237)"
+     },
+     {
+      "color": "rgba(255, 255, 255, 0.05)",
+      "image": "none",
+      "inset": "4px",
+      "radius": "6px"
+     },
+     {
+      "background-color": "rgba(0, 0, 0, 0)",
+      "color": "rgb(49, 130, 237)"
+     }
+    ]
+   },
+   "pressedField": "input",
+   "enteredState": {
+    "title": "创建嵌入 — YouTube",
+    "value": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+    "help": " ",
+    "buttons": [
+     [
+      "返回",
+      false,
+      "rgb(217, 217, 217)"
+     ],
+     [
+      "取消",
+      false,
+      "rgb(217, 217, 217)"
+     ],
+     [
+      "创建",
+      false,
+      "rgb(49, 130, 237)"
+     ]
+    ],
+    "active": "board"
+   },
+   "entered": {
+    "open": true,
+    "active": "board",
+    "chosen": false,
+    "embeds": ""
+   },
+   "enteredCreated": {
+    "open": false,
+    "active": "board",
+    "chosen": true,
+    "embeds": "https://www.youtube.com/watch?v=dQw4w9WgXcQ,320,225,800,450"
+   },
+   "keys": [
+    "tools.hand"
+   ],
+   "shortcut": {
+    "title": "创建嵌入",
+    "rows": 19,
+    "scrolled": 0,
+    "active": "dialog.close"
+   },
+   "back": {
+    "title": "创建嵌入",
+    "rows": 19,
+    "scrolled": 0,
+    "active": "创建嵌入AI 网页tldrawFigmaCanvaGoogle MapsVal TownCodeSandboxCodepenScratchYouTubeGoogle CalendarGoogle SlidesGitHub GistReplitFeltSpotifyVimeoObservableDesmos"
+   },
+   "escaped": {
+    "open": false,
+    "active": "board",
+    "chosen": false,
+    "embeds": "https://www.youtube.com/watch?v=dQw4w9WgXcQ,320,225,800,450"
+   },
+   "cancelled": {
+    "open": false,
+    "active": "board",
+    "chosen": false,
+    "embeds": "https://www.youtube.com/watch?v=dQw4w9WgXcQ,320,225,800,450"
+   },
+   "closeButton": {
+    "open": false,
+    "active": "board",
+    "chosen": false,
+    "embeds": "https://www.youtube.com/watch?v=dQw4w9WgXcQ,320,225,800,450"
+   },
+   "outside": {
+    "open": false,
+    "active": "board",
+    "chosen": false,
+    "embeds": "https://www.youtube.com/watch?v=dQw4w9WgXcQ,320,225,800,450"
+   },
+   "created": {
+    "open": false,
+    "active": "board",
+    "chosen": true,
+    "embeds": "https://www.desmos.com/calculator/abcdefghij,370,225,700,450;https://www.youtube.com/watch?v=dQw4w9WgXcQ,320,225,800,450"
+   }
+  }
+ }
+}
