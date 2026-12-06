@@ -2,6 +2,7 @@ import { createElement as h, useState } from 'react'
 import { Slider as S } from 'radix-ui'
 import { Tooltip } from './kit/index.js'
 import { uiText } from './text.js'
+import { useSliderSteps } from './slider-steps.js'
 
 const text = uiText.stylePanel
 const nearest = (choices, value) => choices.reduce((best, choice, i) => Math.abs(choice - value) < Math.abs(choices[best] - value) ? i : best, 0)
@@ -18,11 +19,11 @@ export function OpacitySlider({ choices, value, onChoose }) {
   const [moving, setMoving] = useState(null)
   const at = moving ?? (value == null ? null : nearest(choices, value) * step)
   const choice = at == null ? null : choices[Math.round(at / step)]
+  const slide = useSliderSteps(([next]) => setMoving(next), ([next]) => { setMoving(null); onChoose(choices[Math.round(next / step)]) }, () => setMoving(null))
   return h('div', { className: 'ui-slider-box' },
     h(S.Root, {
       className: 'ui-slider', 'data-testid': 'style.opacity', min: 0, max: 100, step, value: at == null ? [] : [at],
-      onValueChange: ([next]) => setMoving(next),
-      onValueCommit: ([next]) => { setMoving(null); onChoose(choices[Math.round(next / step)]) },
+      ...slide,
     },
     h(S.Track, { className: 'ui-slider-track' }, at != null && h(S.Range, { className: 'ui-slider-range' })),
     at != null && thumb(`${text.opacity} — ${Math.round(choice * 100)}%`)))

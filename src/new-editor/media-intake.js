@@ -12,7 +12,9 @@ import { createMediaUpload, IMAGE_TYPES, VIDEO_TYPES } from './media-upload.js'
 export const MEDIA_ACCEPT = [...IMAGE_TYPES, ...VIDEO_TYPES].join(',')
 
 // `area` takes the drops; `canvas` is the board, whose corner points are measured from. Returns
-// paste(files, point) for the clipboard, choose() for ⌘U, replace(files, id) and dispose();
+// paste(files, point) for the clipboard, choose() for ⌘U, replace(files, id), chooseReplacement(id)
+// for the image toolbar's 替换 (#443: one picture chosen in the file chooser takes the image's
+// place) and dispose();
 // `onBusy` hears when uploading starts and ends. Tests may hand in their own `createUpload`.
 export function createMediaIntake({ area, canvas, session, interaction, metadata, onError, onBusy, createUpload = createMediaUpload }) {
   const document = area.ownerDocument
@@ -22,10 +24,19 @@ export function createMediaIntake({ area, canvas, session, interaction, metadata
   // Outside the editor's own elements, which React or the renderer may redraw.
   const picker = document.createElement('input')
   Object.assign(picker, { type: 'file', multiple: true, accept: MEDIA_ACCEPT, hidden: true })
+  // The image the chooser was opened to replace, if it was.
+  let replacing = null
   const pickerChanged = () => {
-    const files = [...picker.files]
+    const files = [...picker.files], id = replacing
     picker.value = ''
-    if (files.length) void importAt(files, middle())
+    replacing = null
+    if (!files.length) return
+    void (id ? upload.importFiles(files.slice(0, 1), middle(), id) : importAt(files, middle()))
+  }
+  const openPicker = (id, multiple, accept) => {
+    replacing = id
+    Object.assign(picker, { multiple, accept })
+    picker.click()
   }
   // Only dragged files are the board's: other things dragged keep the window's own handling.
   const carriesFiles = event => [...(event.dataTransfer?.types ?? [])].includes('Files')
@@ -46,7 +57,8 @@ export function createMediaIntake({ area, canvas, session, interaction, metadata
   area.addEventListener('drop', drop)
   return {
     paste: importAt,
-    choose: () => picker.click(),
+    choose: () => openPicker(null, true, MEDIA_ACCEPT),
+    chooseReplacement: id => openPicker(id, false, IMAGE_TYPES.join(',')),
     // The selected picture or video swapped for the file given (the preview page's button).
     replace: (files, id) => upload.importFiles(files, middle(), id),
     dispose() {

@@ -21,9 +21,15 @@ export function imageSourceSize(shape) {
   return { w: shape.props.w / (b.x - a.x), h: shape.props.h / (b.y - a.y) }
 }
 
+// The crop's zoom, 0 to 100, against how many times the picture is drawn over its fitted size, as the
+// old one's (measured on it 2026-12-05): the frame takes 1 − ⅔·(zoom/100)^⅔ of the fitted picture,
+// so the first steps go fastest and 100 is three times.
+export const cropZoomScale = zoom => 1 / (1 - 2 / 3 * (zoom / 100) ** (2 / 3))
+const cropZoomOf = scale => 100 * (1.5 * (1 - 1 / Math.max(1, scale))) ** 1.5
+
 export function imageCropZoom(shape) {
   const size = imageSourceSize(shape), fitHeight = Math.max(shape.props.h, shape.props.w / (size.w / size.h))
-  return clamp((size.h / fitHeight - 1) * 50, 0, 100)
+  return clamp(cropZoomOf(size.h / fitHeight), 0, 100)
 }
 
 function fitCrop(shape, crop) {
@@ -34,11 +40,23 @@ function fitCrop(shape, crop) {
     props: { ...shape.props, w: size.w * (crop.bottomRight.x - crop.topLeft.x), h: size.h * (crop.bottomRight.y - crop.topLeft.y), crop } }
 }
 
+// The proportions 'aspect' crops to, in the order they are offered.
+const ratios = Object.freeze({ square: 1, circle: 1, landscape: 4 / 3, portrait: 3 / 4, wide: 16 / 9 })
+export const cropPresets = Object.freeze(['original', 'square', 'circle', 'landscape', 'portrait', 'wide'])
+// Which of them the image's frame now has (circle when it is cut round), or none. Where the picture's
+// own proportions are also one of the others, `fixed` (a proportion chosen and held while cropping)
+// says which: the other, or the picture's own.
+export function cropPresetOf(shape, fixed = false) {
+  if (shape.props.crop?.isCircle) return 'circle'
+  const size = imageSourceSize(shape), ratio = shape.props.w / shape.props.h
+  const fits = cropPresets.filter(preset => preset !== 'circle' && Math.abs((preset === 'original' ? size.w / size.h : ratios[preset]) / ratio - 1) < 0.001)
+  return (fixed ? fits.find(preset => preset !== 'original') : null) ?? fits[0] ?? null
+}
+
 export function cropImage(store, { id, operation, preset, crop: requested, delta, value }) {
   const shape = editableImage(store, id)
   let crop = full(), keepFrame = false
   if (operation === 'aspect') {
-    const ratios = { square: 1, circle: 1, landscape: 4 / 3, portrait: 3 / 4, wide: 16 / 9 }
     const size = imageSourceSize(shape), ratio = preset === 'original' ? size.w / size.h : ratios[preset]
     if (!ratio) throw new CanvasEditError('未知裁剪比例。')
     const w = Math.min(size.w, size.h * ratio), height = Math.min(size.h, size.w / ratio)
@@ -54,7 +72,7 @@ export function cropImage(store, { id, operation, preset, crop: requested, delta
       x -= delta.x / size.w; y -= delta.y / size.h
     } else {
       if (!Number.isFinite(value) || value < 0 || value > 100) throw new CanvasEditError('裁剪缩放范围为 0–100。')
-      const ratio = size.w / size.h, fitHeight = Math.max(shape.props.h, shape.props.w / ratio), scale = 1 + value / 50
+      const ratio = size.w / size.h, fitHeight = Math.max(shape.props.h, shape.props.w / ratio), scale = cropZoomScale(value)
       w = shape.props.w / (fitHeight * ratio * scale); height = shape.props.h / (fitHeight * scale)
       x += (before.bottomRight.x - before.topLeft.x - w) / 2
       y += (before.bottomRight.y - before.topLeft.y - height) / 2

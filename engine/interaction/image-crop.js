@@ -19,7 +19,8 @@ const dragging = new Set(['crop-resizing', 'crop-moving'])
 // and is then an ordinary press, a right press there changes nothing. Shift moves the
 // picture along the screen axis it went further on. Command on a corner or side crops
 // once and ends the crop on release, or on Escape. Panning the board keeps it.
-export function createImageCrop(context) {
+// `requestFocus(target)` is the host's, asked to give the keys back to the board.
+export function createImageCrop(context, requestFocus) {
   const { session, selection, targets, read, change, report, handleMetrics } = context
   const turn = createHandleGesture(context)
   let gesture = null
@@ -123,7 +124,8 @@ export function createImageCrop(context) {
   }
   function action(action) {
     if (action?.type === 'start') return begin(action.id)
-    if (action?.type === 'finish') return finish()
+    // Ended from the toolbar's menu by Esc, the keys go back to the board.
+    if (action?.type === 'finish') { finish(); if (action.toBoard) requestFocus?.('canvas'); return undefined }
     if (action?.type === 'cancel') return gesture || turn.active ? cancel() : finish()
     if (action?.type === 'zoom_begin') return actionGesture('zoom')
     if (action?.type === 'zoom') {

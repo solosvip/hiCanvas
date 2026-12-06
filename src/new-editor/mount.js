@@ -9,6 +9,7 @@ import { keepSideState, readSavedView, openingCamera } from './side-state.js'
 import { createWindowClipboard } from './clipboard.js'
 import { createBookmarkMediaClient } from './bookmark-media-client.js'
 import { createMediaIntake } from './media-intake.js'
+import { saveOriginal } from './save-original.js'
 import { guardSaves, noticeShows } from './save-guard.js'
 import { offerConflictBackup } from './conflict-backup.js'
 import { createToasts } from './toasts.js'
@@ -124,6 +125,8 @@ export async function mountNewEditor(host, {
       beginToolDrag: (event, options) => input.beginToolDrag(event, options),
       navigate: action => input.navigate(action, null, view.performance.now()),
       attachMinimap: place => attachMinimap(place, interaction, { store: session.store, pageId, host: canvas, dispatch: input.dispatch }),
+      // The image toolbar's 替换 and 下载原图 (#443).
+      media: { replace: id => media?.chooseReplacement(id), download: file => saveOriginal(document, file) },
     })
     disposers.push(() => ui.unmount())
     media = createMediaIntake({ area: dropArea, canvas, session, interaction, metadata, onError: report })

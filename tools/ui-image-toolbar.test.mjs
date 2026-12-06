@@ -1,0 +1,95 @@
+import './test-sandbox.mjs'
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { createElement as h } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { createCanvasInteraction, createEditorSession } from '../engine/index.js'
+import { UiRoot } from '../ui/kit/index.js'
+import { ImageToolbar } from '../ui/image-toolbar.js'
+import { chosenBox } from '../ui/context-toolbar.js'
+import { createImageGallery } from './renderer-preview/image-fixtures.js'
+import { memoryTransport } from './renderer-preview/transport.js'
+
+// #443: the toolbar over a chosen image, drawn once (before it is measured and placed, which the
+// native check image-toolbar holds to the old one's readings, with its keys and focus).
+async function setup() {
+  let time = 0
+  const transport = memoryTransport(createImageGallery().snapshot)
+  const session = await createEditorSession({ actor: 'ui-image-toolbar', transport })
+  const interaction = createCanvasInteraction({ session, edgeScrolling: false })
+  const input = value => interaction.dispatch({ time: ++time, ...value })
+  const click = async (x, y, extra = {}) => {
+    await input({ type: 'pointer_down', point: { x, y }, button: 0, buttons: 1, ...extra })
+    await input({ type: 'pointer_up', point: { x, y }, button: 0, buttons: 0, ...extra })
+  }
+  const draw = () => renderToStaticMarkup(h(UiRoot, { theme: 'light' }, h(ImageToolbar, { interaction, media: {}, onError() {} })))
+  return { session, interaction, click, draw, close: () => { interaction.dispose(); session.dispose() } }
+}
+// What is drawn with no toolbar.
+const none = '<div class="ui-root" data-canvas-theme="light"></div>'
+const ids = markup => [...markup.matchAll(/data-testid="([^"]+)"/g)].map(([, id]) => id)
+const labels = markup => [...markup.matchAll(/<button[^>]*aria-label="([^"]+)"/g)].map(([, label]) => label)
+
+test('选中一张图片：一条「图片」工具条，替换、裁剪、下载原图、替代文本（图标是一个「文」）；先量好大小再摆', async () => {
+  const f = await setup()
+  try {
+    assert.equal(f.draw(), none)
+    await f.click(220, 210)
+    const bar = f.draw()
+    assert.match(bar, /<div role="toolbar" aria-label="图片" data-testid="image-toolbar" data-measuring="true" class="ui-menu ui-context-toolbar">/)
+    assert.deepEqual(ids(bar), ['image-toolbar', 'tool.image-replace', 'tool.image-crop', 'tool.image-download', 'tool.image-alt-text'])
+    assert.deepEqual(labels(bar), ['替换', '裁剪', '下载原图', '替代文本'])
+    assert.match(bar, /<span class="ui-image-alt-mark" aria-hidden="true">文<\/span>/)
+    assert.doesNotMatch(bar, /disabled/)
+    assert.equal([...bar.matchAll(/<button[^>]*tabindex="-1"/g)].length, 4, 'Tab 不停在工具条的按钮上，同旧版（Tab 在形状之间走）')
+  } finally { f.close() }
+})
+
+test('裁剪中：缩放滑块、纵横比、一条竖线和确定；写描述时：描述框（是正在写的那段）和确定', async () => {
+  const f = await setup()
+  try {
+    await f.click(220, 210)
+    f.interaction.cropImage({ type: 'start' })
+    const crop = f.draw()
+    assert.deepEqual(ids(crop), ['image-toolbar', 'tool.image-zoom', 'tool.image-aspect-ratio', 'tool.image-crop-confirm'])
+    assert.match(crop, /<div class="ui-crop-zoom-box"><span[^>]*class="ui-slider ui-crop-zoom" data-testid="tool.image-zoom"/)
+    assert.match(crop, /role="slider" aria-label="缩放" aria-valuemin="0" aria-valuemax="100"/)
+    assert.match(crop, /class="ui-button ui-crop-confirm"/, '确定前面的竖线是它自己的左边')
+    assert.match(crop, /class="ui-button ui-crop-aspect"[^>]*><span class="ui-icon"/, '纵横比的图标是整个大小')
+    assert.deepEqual(labels(crop), ['纵横比', '确定'])
+    await f.interaction.cropImage({ type: 'finish' })
+    f.interaction.imageAlt({ type: 'start' })
+    f.interaction.imageAlt({ type: 'update', text: '一张网格' })
+    const alt = f.draw()
+    assert.deepEqual(ids(alt), ['image-toolbar', 'media-toolbar.alt-text-input', 'tool.media-alt-text-confirm'])
+    assert.match(alt, /<div class="ui-image-alt"><input class="ui-image-alt-field"[^>]*placeholder="描述这张图片…" aria-label="替代文本" value="一张网格"\/><\/div>/)
+    assert.deepEqual(labels(alt), ['确定'])
+  } finally { f.close() }
+})
+
+test('锁着的图片（右键选中）没有工具条；图片没有原图文件时「下载原图」变灰', async () => {
+  const f = await setup()
+  try {
+    await f.click(220, 210)
+    await f.interaction.runAction('toggle-lock')
+    await f.click(220, 210, { button: 2, buttons: 2 })
+    assert.equal(f.interaction.state.get().selectedIds[0], 'shape:image-0')
+    assert.equal(f.draw(), none)
+    await f.interaction.runAction('toggle-lock')
+    await f.click(220, 210)
+    const asset = f.session.store.get(f.session.store.get('shape:image-0').props.assetId)
+    f.session.store.put([{ ...asset, props: { ...asset.props, src: '' } }])
+    assert.match(f.draw(), /data-testid="tool.image-download"[^>]*disabled=""|disabled=""[^>]*data-testid="tool.image-download"/)
+  } finally { f.close() }
+})
+
+test('工具条跟着选中框（裁剪时跟着裁剪框）在屏幕上的位置；拖动、缩放、旋转中、没有选中框时不出现，用它的滑块缩放取景时留着', () => {
+  const camera = { x: 10, y: 20, z: 2 }, bounds = { x: 0, y: 0, w: 100, h: 50 }
+  const state = (mode, kind = 'selection') => ({ mode, camera, overlays: kind ? [{ kind, bounds, rotation: 0 }] : [] })
+  assert.deepEqual(chosenBox(state('idle')), { x: 20, y: 40, w: 200, h: 100 })
+  assert.deepEqual(chosenBox(state('cropping', 'crop')), { x: 20, y: 40, w: 200, h: 100 })
+  assert.deepEqual(chosenBox(state('crop-zooming', 'crop')), { x: 20, y: 40, w: 200, h: 100 }, '用工具条上的滑块缩放时，工具条（连同滑块）留着')
+  for (const mode of ['dragging', 'resizing', 'rotating', 'crop-moving', 'crop-resizing']) assert.equal(chosenBox(state(mode)), null, mode)
+  assert.equal(chosenBox(state('idle', null)), null)
+  assert.equal(chosenBox(state('idle', 'brush')), null)
+})

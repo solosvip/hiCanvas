@@ -1,6 +1,8 @@
 import { matchesCanvasShortcut } from './shortcuts.js'
 
-const controls = new Set(['button', 'toolbar-button', 'menu-trigger', 'anchor'])
+// A slider is a control like a button, as in the old app: its own keys stay with it, the board's
+// shortcuts (⌘Z, a tool's letter) go on to the board (#443).
+const controls = new Set(['button', 'toolbar-button', 'menu-trigger', 'anchor', 'slider'])
 const pressable = new Set(['button', 'toolbar-button', 'menu-trigger'])
 const owners = new Set(['canvas', 'text-editing', 'text-tools', 'form', 'menu', 'select', ...controls])
 export function checkedInputContext(value = { owner: 'canvas' }) {
@@ -66,7 +68,8 @@ export function createKeyboardInput({ read, change, releaseKeys, releaseKey, can
     // shortcut gate or pending commit will reject the key as an action.
     if (input.type === 'key_up') releaseKey?.(input.key)
     if (!onCanvas() || input.isComposing || input.keyCode === 229) { cancel(); return { handled: false } }
-    const c = read().inputContext, arrow = ['arrowleft', 'arrowright', 'arrowup', 'arrowdown'].includes(input.key.toLowerCase())
+    const c = read().inputContext, name = input.key.toLowerCase(), arrow = ['arrowleft', 'arrowright', 'arrowup', 'arrowdown'].includes(name)
+    const sliding = c.owner === 'slider' && ['home', 'end', 'pageup', 'pagedown'].includes(name)
     const escape = matchesCanvasShortcut('escape', input) || matchesCanvasShortcut('escape-folded', input)
     // Esc closes what lies on top first, as in the old app (#461): a button's hint showing takes it;
     // else, on any button, it is the board's and brings the focus back there. A link keeps it.
@@ -75,7 +78,7 @@ export function createKeyboardInput({ read, change, releaseKeys, releaseKey, can
     // non-input controls (checklist I11). Every other binding continues
     // through the existing shortcut table below.
     // Rejecting a reserved key must not cancel a real pointer's active preview.
-    if (controls.has(c.owner) && (['enter', 'tab'].includes(input.key.toLowerCase()) || matchesCanvasShortcut('space', input) || arrow || escape && !toBoard)) {
+    if (controls.has(c.owner) && (['enter', 'tab'].includes(name) || matchesCanvasShortcut('space', input) || arrow || sliding || escape && !toBoard)) {
       return { handled: false }
     }
     // The window capture route leaves owned arrows to the control. Its own

@@ -45,7 +45,7 @@ export async function runImagePlayingProbe() {
     const fractional = executeCanvasCommands(createImageGallery(undefined,true).snapshot,[{type:'crop_image',id:'shape:image-0',operation:'zoom',value:99}]).snapshot
     store.loadStoreSnapshot(fractional)
     const fractionalImage = await wait(() => host.querySelector('img'))
-    if (Math.abs(parseFloat(getComputedStyle(fractionalImage).width)-715.2)>.01) throw new Error('小数取景缩放丢失源图亚像素尺寸')
+    if (Math.abs(parseFloat(getComputedStyle(fractionalImage).width)-710.51)>.01) throw new Error('小数取景缩放丢失源图亚像素尺寸')
     return { pausedFrames: colors, reduceMotionToggle: true, preferencesNeverWrite: true, sourceFailureClearsAndRecovers:true, fractionalCrop:true }
   } finally { renderer?.unmount(); host.remove(); store.dispose() }
 }

@@ -62,6 +62,7 @@ import { createLongPress } from './long-press.js'
 import { createPreferences } from './preferences.js'
 import { createDialogs } from './dialogs.js'
 import { createContextMenu } from './context-menu.js'
+import { describeImageToolbar } from './image-toolbar.js'
 
 const same = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b)
 const sameList = (a, b) => a.length === b.length && a.every((item, i) => same(item, b[i]))
@@ -217,7 +218,7 @@ export function createCanvasInteraction({
   // Choosing pictures or videos is the host's; it waits while an import is under way (#400).
   const openMedia = () => { if (!chooseMedia || mediaImportWaits(read())) return false; chooseMedia(); return true }
   const toolbarButtons = createToolbarButtons({ creation, openMedia })
-  cropTool = createImageCrop(context)
+  cropTool = createImageCrop(context, onRequestFocus)
   navigation = createCameraNavigation({
     session, read, change, content, cancelTool: () => { cancelTool(); cropTool.cancel() },
     setTool: id => { if (!toolIds.includes(id)) return false; setTool(id); return true },
@@ -418,6 +419,7 @@ export function createCanvasInteraction({
     // Single editable AI frame only; field drafts are immutable query/state
     // values outside Store. Host owns Enter/blur/Escape, finish saves once.
     getAiFrameSize() { assertActive(); return aiFrameSize.get() },
+    getImageToolbar() { assertActive(); return describeImageToolbar(context) },
     editAiFrameSize(action) { assertActive(); return aiFrameSize.action(action) },
     // Validate the whole patch; change editable leaves only, never group opacity.
     // No selection edits session defaults only. Active text joins its existing

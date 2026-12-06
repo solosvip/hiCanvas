@@ -9,5 +9,6 @@
   "preferences": 120,
   "shortcuts-dialog": 90,
   "context-menu": 100,
-  "style-panel": 90
+  "style-panel": 90,
+  "image-toolbar": 60
 }

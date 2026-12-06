@@ -1,0 +1,105 @@
+/* The toolbar over the chosen (ui/context-toolbar.js) and the image's parts in it (ui/image-toolbar.js),
+   #443; ui/ui.css takes it in. The menus' surface, a button high, its buttons each overlapping
+   their neighbours by half ui-button-overlap, as the old one. Where it stands is worked out in
+   ui/context-toolbar-place.js. */
+.ui-context-toolbar {
+  position: absolute;
+  top: var(--spacing-none);
+  left: var(--spacing-none);
+  display: flex;
+  align-items: center;
+  height: var(--spacing-ui-button);
+  padding: var(--spacing-none) var(--spacing-ui-bar-pad);
+  overflow: visible;
+  transform: translate(var(--ui-context-x), var(--ui-context-y));
+  pointer-events: auto;
+  /* Its words smoothed as the browser does, as the old one's (unlike the other parts on the board). */
+  -webkit-font-smoothing: auto;
+}
+
+/* Drawn once unseen, to be measured, before it is put in its place. */
+.ui-context-toolbar[data-measuring] {
+  visibility: hidden;
+}
+
+.ui-context-toolbar > * {
+  margin: var(--spacing-none) calc(var(--spacing-ui-button-overlap) / -2);
+}
+
+/* While cropping: the zoom slider in a box as wide as a button's padding either side, its track and
+   thumb smaller than the style panel's; 确定 after a line drawn as its left edge. */
+.ui-crop-zoom-box {
+  display: flex;
+  height: var(--spacing-ui-button);
+  padding: var(--spacing-none) var(--spacing-ui-slider-pad);
+}
+
+.ui-crop-zoom {
+  flex: none;
+  width: var(--spacing-ui-crop-zoom);
+  margin: var(--spacing-none);
+}
+
+.ui-crop-zoom .ui-slider-track {
+  height: var(--spacing-ui-crop-track);
+  cursor: pointer;
+}
+
+.ui-crop-zoom .ui-slider-range,
+.ui-crop-zoom .ui-slider-track::after {
+  top: calc(var(--spacing-ui-crop-track) / 2 - var(--spacing-ui-slider-range-rise));
+}
+
+.ui-crop-zoom .ui-slider-thumb {
+  width: var(--spacing-ui-crop-thumb);
+  height: var(--spacing-ui-crop-thumb);
+}
+
+/* The proportions' button: its icon full size, so a little wider than the others; no tile while its
+   menu is open, as the old one's. */
+.ui-crop-aspect {
+  width: var(--spacing-ui-crop-aspect);
+}
+
+.ui-crop-aspect[data-state="open"]:not(:disabled)::before {
+  background: transparent;
+}
+
+.ui-context-toolbar > .ui-crop-confirm {
+  margin-left: var(--spacing-ui-bar-pad);
+  border-left: var(--spacing-ui-rim) solid var(--color-ui-line);
+}
+
+/* The description's field: written from its left edge, ui-image-alt-pad in from the toolbar's. */
+.ui-image-alt {
+  display: flex;
+  padding-left: var(--spacing-ui-image-alt-pad);
+}
+
+.ui-image-alt-field {
+  width: var(--spacing-ui-image-alt-field);
+  height: var(--spacing-ui-button);
+  padding: var(--spacing-ui-image-alt-pad) var(--spacing-ui-image-alt-pad) var(--spacing-ui-image-alt-pad) var(--spacing-none);
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--color-ui-ink);
+  font-family: var(--font-ui-label);
+  font-size: var(--text-ui-label);
+  font-weight: var(--font-weight-ui-label);
+  text-rendering: optimizeLegibility;
+}
+
+.ui-image-alt-field::placeholder {
+  color: var(--color-ui-muted);
+}
+
+/* 替代文本's icon is a 文, as the old one's: in a box as high as the other buttons' icons, on a line
+   of the font's own height that starts at its top and runs on below it. */
+.ui-image-alt-mark {
+  height: var(--spacing-ui-icon-small);
+  font-family: var(--font-ui-tool-label);
+  font-size: var(--text-ui-tool-label);
+  font-weight: var(--font-weight-ui-tool-label);
+  line-height: normal;
+}

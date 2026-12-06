@@ -327,14 +327,14 @@ function focusHost(interaction) {
   }
 }
 
-test('宿主提取按钮、工具栏、菜单触发器、链接和下拉事实；嵌套span与SVG不丢归属', async () => {
+test('宿主提取按钮、工具栏、菜单触发器、链接、滑块和下拉事实；嵌套span与SVG不丢归属', async () => {
   const f = await fixture(), h = focusHost(f.interaction), e = h.element
   const toolbar = e('div', { role: 'toolbar' }), button = e('button'), trigger = e('button', { 'aria-haspopup': 'menu', 'aria-expanded': 'false' }, toolbar)
   try {
     for (const [target, owner, allowed] of [
       [button, 'button', true], [e('span', {}, button), 'button', true], [e('svg', {}, button), 'button', true],
       [e('button', {}, toolbar), 'toolbar-button', true], [trigger, 'menu-trigger', true],
-      [e('a', { href: '#inert' }), 'anchor', true], [e('a', { tabindex: '0' }), 'anchor', true],
+      [e('a', { href: '#inert' }), 'anchor', true], [e('a', { tabindex: '0' }), 'anchor', true], [e('span', { role: 'slider' }), 'slider', true],
       [e('select'), 'select', false], [e('input'), 'form', false], [e('textarea'), 'form', false],
       [e('div', { contenteditable: '' }), 'form', false],
     ]) {

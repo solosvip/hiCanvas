@@ -63,6 +63,25 @@ test('⌘U：选文件框可多选、只列能放的种类；选好的放在视�
   assert.equal(f.brought.length, 1, '取消选择')
 })
 
+test('图片工具条的「替换」（#443）：选文件框只选一个、只列图片；选好的换掉那张图片；之后 ⌘U 照旧多选、列全部种类', () => {
+  const f = setup()
+  const picker = f.picker()
+  f.media.chooseReplacement('shape:image')
+  const images = 'image/jpeg,image/png,image/webp,image/svg+xml,image/gif,image/apng,image/avif'
+  assert.deepEqual([picker.clicked, picker.multiple, picker.accept], [1, false, images])
+  picker.files = [file('a.png'), file('b.png')]
+  picker.dispatchEvent(new Event('change'))
+  assert.deepEqual(f.brought, [[['a.png'], { x: 400, y: 300 }, 'shape:image']])
+  f.media.chooseReplacement('shape:image')
+  picker.files = []
+  picker.dispatchEvent(new Event('change'))
+  f.media.choose()
+  assert.deepEqual([picker.multiple, picker.accept], [true, MEDIA_ACCEPT])
+  picker.files = [file('c.png')]
+  picker.dispatchEvent(new Event('change'))
+  assert.deepEqual(f.brought.at(-1), [['c.png'], { x: 400, y: 300 }], '取消替换以后再 ⌘U，选的放上画板，不换图片')
+})
+
 test('粘贴的文件交给上传，替换放在视野正中；上传忙不忙照传；关掉以后不再接拖入，选文件框拿走，上传也收掉', async () => {
   const f = setup()
   await f.media.paste([file('c.png')], { x: 1, y: 2 })
