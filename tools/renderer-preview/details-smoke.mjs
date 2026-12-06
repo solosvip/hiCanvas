@@ -170,6 +170,9 @@ export async function detailsSmoke(target, output) {
       const embedded = [340, 490], film = [660, 510], pixel = (image, [x, y]) => image.at(Math.round(x * 2), Math.round(y * 2))
       const painted = async () => { const image = await capture(null); return [embedded, film].every(at => apart(pixel(image, at), rgb(detailsPicture)) <= 1) }
       for (const end = Date.now() + 5000; Date.now() < end && !await painted();) await delay(50)
+      // The play bar under a film is the interface's, not the board's drawing: an export has none, as the old
+      // one's (#510). Out of sight here; how it looks is the film-bar check's.
+      await evaluate("document.querySelectorAll('[data-film-bar]').forEach(bar => { bar.style.visibility = 'hidden' });void 0")
       const media = await capture(`details-media-${theme}`), seen = (x, y) => pixel(media, [x, y])
       for (const [name, x, y, w, height] of [['图', 60, 60, 220, 160], ['小图', 320, 60, 10, 10], ['影片', 260, 260, 160, 120], ['小影片', 460, 260, 10, 10], ['翻过的图', 720, 260, 160, 120]]) {
         near(seen(x + 1, y + 1), reading.placeholder.surface, `${theme} ${name}占位底`)

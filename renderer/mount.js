@@ -11,6 +11,7 @@ import { CanvasOutlines } from './outlines.js'
 import { createTextEditingView } from './text-editing-view.js'
 import { textEditingStyle } from './text-editing-style.js'
 import { textToolbarStyle } from './text-toolbar-style.js'
+import { filmBarStyle } from './film-bar-style.js'
 import { createEraserPreview } from './eraser-preview.js'
 import { ShapeLinks, createShapeLinkState, shapeLinkHitSize } from './shape-links.js'
 import { checkedTheme } from './palette.js'
@@ -64,7 +65,7 @@ export function mountCanvasRenderer(element, { store, camera, pageId, loadGenera
     }
   }
   try { flushSync(() => root.render(createElement(Fragment, null,
-    createElement('style', null, textEditingStyle + textToolbarStyle),
+    createElement('style', null, textEditingStyle + textToolbarStyle + filmBarStyle),
     createElement('style', null, '[data-canvas-renderer] [contenteditable] { text-spacing-trim: space-all; text-autospace: no-autospace; word-break: normal; overflow-wrap: break-word; white-space: pre-wrap; tab-size: 2; }'),
     createElement(TextOutline, { camera: view, board }),
     createElement(CanvasGrid, { camera: view, overlays }), createElement(ThemeProvider, { theme: paints }, createElement(CanvasWorld, { scene, camera: view })), createElement(CanvasOutlines, { scene, camera: view, overlays, theme: paints }), createElement(CanvasOverlays, { camera: view, overlays, reduceMotion: scene.reduceMotion }), createElement(ShapeLinks, { camera: view, links: links.state })))) }

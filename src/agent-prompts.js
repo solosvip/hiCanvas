@@ -145,6 +145,64 @@ export function buildHtmlDraftAnnotationImagePrompt({ draftShapeId, targetWidth,
   ].join('\n')
 }
 
+// 按标注修改 on a slide set (#443 part 5b): the Agent is asked for a revised set of the same number of
+// pages, into a new empty set the board has put below it (`targetSlidesShapeId`). `pages`: the set's
+// pages in their order, each { id, html } (a web page hiCanvas made, or a picture), with where its file
+// is on this computer (`path`) when known.
+export const AI_SLIDES_ANNOTATION_EDIT_PROMPT = [
+  '[@Cowart](plugin://cowart@cowart-github) 按标注修改 AI Slides',
+  COWART_WIDGET_ALREADY_OPEN_PROMPT_LINE,
+  '',
+  '请根据 Cowart 截图中的原 AI Slides 和周围标注，生成一套修改后的新 Slides。',
+  '原 AI Slides 和标注必须保持不动；新的目标 AI Slides 已经创建在原 Slides 下方，请只把修改后的页面加入新 Slides。',
+  '每一页都必须是完整、独立、可运行的单文件 HTML；CSS 和 JS 尽量内联。',
+  ...AI_HTML_LOCAL_ASSET_PROMPT_LINES,
+  '每页画布固定为 1024 x 576（16:9），不要生成 bitmap，不要调用 insert_cowart_image。'
+].join('\n')
+
+export function buildAiSlidesAnnotationEditPrompt({
+  sourceSlidesShapeId, targetSlidesShapeId, pages, shapeIds, exportWidth, exportHeight, screenshotAsset,
+}) {
+  const pageCount = pages.length
+  const annotationCount = Math.max(0, shapeIds.length - 1)
+  const sourcePageLines = pages.map((page, index) => page.html
+    ? `${index + 1}. HTML shape ${page.id}${page.path ? ` — ${page.path}` : ''}`
+    : `${index + 1}. Image shape ${page.id}`)
+  return [
+    AI_SLIDES_ANNOTATION_EDIT_PROMPT,
+    '',
+    `Cowart source AI Slides frame: ${sourceSlidesShapeId}`,
+    `Cowart target AI Slides frame below source: ${targetSlidesShapeId}`,
+    `Required page count: exactly ${pageCount}.`,
+    `Included annotation shapes: ${annotationCount}`,
+    `Screenshot size: ${exportWidth}x${exportHeight}`,
+    ...(screenshotAsset?.assetPath
+      ? [
+          `Annotation screenshot local path: ${screenshotAsset.assetPath}`,
+          'Use this screenshot as the authoritative visual reference and annotation brief.'
+        ]
+      : []),
+    'Source pages in order:',
+    ...sourcePageLines,
+    '',
+    'Required tool calls after generating the revised HTML pages:',
+    `- Call insert_cowart_html_draft exactly ${pageCount} times, once per page, in page order.`,
+    `- For every call set draftShapeId to "${targetSlidesShapeId}".`,
+    '- Set replaceDraftHolder: false, updateExistingDraft: false, matchAnchor: false, displayWidth: 1024, and displayHeight: 576.',
+    `- Set shapeMeta.cowartAiSlidesParentShapeId to "${targetSlidesShapeId}".`,
+    `- Set shapeMeta.cowartAiSlidesGeneratedFromAnnotation to true and shapeMeta.cowartAiSlidesSourceShapeId to "${sourceSlidesShapeId}".`,
+    `- Set shapeMeta.cowartAiSlidesGeneratedPageCount to ${pageCount}, and shapeMeta.cowartAiSlidesGeneratedPage to the 1-based page number.`,
+    '- Use unique ordered file names such as revised-slide-01.html, revised-slide-02.html, and so on.',
+    '- Keep the source Slides, source page assets, and annotations unchanged.',
+    '- The target Slides already exists below the source; do not create another frame and do not place pages beside the source.'
+  ].join('\n')
+}
+
+export function aiSlidesAnnotationScreenshotFileName(now = new Date()) {
+  const timestamp = now.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z')
+  return `ai-slides-annotation-edit-${timestamp}.png`
+}
+
 // `mode` is 'edit' or 'image'.
 export function htmlDraftAnnotationScreenshotFileName(mode, now = new Date()) {
   const timestamp = now.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z')
