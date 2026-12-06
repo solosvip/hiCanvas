@@ -24,7 +24,14 @@ export async function textEditingSmoke(target, output) {
   // Both clicks sent at once: each event has the time it was sent, so they are a double
   // click however long a busy machine then takes over them (#321).
   const double = async (x, y, modifiers = []) => { for (const type of ['mouseDown', 'mouseUp', 'mouseDown', 'mouseUp']) contents.sendInputEvent({ type, x, y, button: 'left', clickCount: 1, modifiers }); await flush() }
-  const insert = async value => { contents.insertText(value); await flush() }
+  // The text (or a frame's title, a field of its own) takes the keys a moment after editing starts;
+  // what is written before that is lost, later on a busy machine (#469).
+  const inText = async () => {
+    for (const end = Date.now() + 10000; !(await evaluate("Boolean(document.activeElement?.closest?.('[data-canvas-text-editor]'))")); await delay(20)) {
+      check(Date.now() < end, '进入编辑后焦点没有进文字')
+    }
+  }
+  const insert = async value => { await inText(); contents.insertText(value); await flush() }
   const box = selector => evaluate(`(()=>{const r=document.querySelector(${JSON.stringify(selector)})?.getBoundingClientRect();return r&&{x:r.x,y:r.y,w:r.width,h:r.height}})()`)
   async function load(gallery = 'text-editing', extra = '') {
     const url = new URL(contents.getURL()); url.search = `?gallery=${gallery}&edgeScrolling=0${extra}`
@@ -105,7 +112,7 @@ export async function textEditingSmoke(target, output) {
     await remember('style-alignment-and-undo')
 
     await load()
-    await double(130, 212); await until(s => s.textEditing, '组字进入')
+    await double(130, 212); await until(s => s.textEditing, '组字进入'); await inText()
     await contents.debugger.sendCommand('Input.imeSetComposition', { text: 'han', selectionStart: 0, selectionEnd: 3 })
     await key('Enter', ['meta']); check((await state()).textEditing, '组字被完成键退出')
     await contents.debugger.sendCommand('Input.insertText', { text: '汉' }); await flush()
