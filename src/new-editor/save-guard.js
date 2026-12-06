@@ -11,7 +11,7 @@ import { offerNavigationGuard, CHANGED_WHILE_SAVING } from '../canvasNavigation.
 // The selection and the view fail and recover on their own beats (side-state.js); closing the
 // window asks first while anything is unsaved (beforeunload); the desktop app's
 // window.hiCanvasPrepareNavigation waits for the board to be saved before it switches boards or
-// closes, and refuses while it is not.
+// closes, and refuses while it is not; the board menu waits the same way (prepareNavigation, #446).
 const RETRY_AFTER_MS = 500
 // A service that answers every save with an error is not asked twice a second for ever: after
 // each retry that fails, the next waits twice as long, up to this.
@@ -74,6 +74,7 @@ export function guardSaves({ host, notices = host, session, onRetry = () => {}, 
   }
   const withdraw = offerNavigationGuard(view, prepareNavigation)
   return {
+    prepareNavigation,
     report(kind, error) {
       if (error) feedback.failed(kind, kind === 'html' ? error.message : undefined)
       else feedback.saved(kind)

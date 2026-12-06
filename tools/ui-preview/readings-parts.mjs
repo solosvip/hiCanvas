@@ -10,6 +10,7 @@ import { readVideoToolbar } from './video-toolbar-scenario.mjs'
 import { adjustPageToolbar, readPageToolbar } from './page-toolbar-scenario.mjs'
 import { adjustSlidesToolbar, readSlidesToolbar, slidesBoard } from './slides-toolbar-scenario.mjs'
 import { adjustLinkDialog, readLinkDialog } from './link-dialog-scenario.mjs'
+import { hostMenuBoard, readHostMenu } from './host-menu-scenario.mjs'
 
 // The parts of the new editor's interface held to readings of the old one's, by name: the steps
 // that read it (the same on both), the file the old one's readings are kept in, what shows once
@@ -244,5 +245,10 @@ export const readingParts = Object.freeze({
   'link-dialog': {
     name: '编辑链接对话框', read: readLinkDialog, readings: 'link-dialog-readings.json', ready: '[data-testid="main-menu.button"]', port: 43417,
     adjust: adjustLinkDialog,
+  },
+  // hiCanvas's own buttons after the main menu (#446): 设置, the board menu and 图片结果, and the panels they open.
+  'host-menu': {
+    name: '设置画板和图片结果', read: readHostMenu, readings: 'host-menu-readings.json', ready: '.hc-conversation-trigger', port: 43421,
+    board: hostMenuBoard,
   },
 })
