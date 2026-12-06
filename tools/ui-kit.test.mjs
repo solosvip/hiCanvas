@@ -34,6 +34,10 @@ test('工具按钮的名字带快捷键，选中时标出来；不能用的按�
   const off = renderToStaticMarkup(h(UiRoot, null, h(IconButton, { icon: Hand, label: '撤销', shortcut: { keys: ['z'], mod: true }, disabled: true })))
   assert.match(off, /class="ui-button"[^>]*aria-label="撤销 — ⌘ Z"|aria-label="撤销 — ⌘ Z"[^>]*class="ui-button"/)
   assert.match(off, /disabled=""/)
+  const titled = renderToStaticMarkup(h(UiRoot, null, h(IconButton, { label: '本画板的图片结果', title: '图片结果', tooltip: false })))
+  assert.match(titled, /aria-label="本画板的图片结果" title="图片结果"/, '自己的 title 可以比名字短（同旧版图片结果，#446）')
+  const named = renderToStaticMarkup(h(UiRoot, null, h(IconButton, { label: '设置', tooltip: false })))
+  assert.match(named, /aria-label="设置" title="设置"/)
 })
 
 test('带字的工具按钮把名字放进按钮自己的 title，字跟在图标后；不是可选工具的按钮不带按下状态；自画图标照 Lucide 的框画', () => {

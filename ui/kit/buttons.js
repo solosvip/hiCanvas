@@ -24,13 +24,14 @@ export const ToolButton = forwardRef(function ToolButton({
 
 // A button of 40 with a tile of 32 and a small icon, as in the row at the top left; disabled it is
 // greyed and shows no tile. One that says its name as its own title rather than in a hint is
-// `tooltip: false`, as the old main menu's button does.
+// `tooltip: false`, as the old main menu's button does; `title` then gives a shorter one than the
+// name, as the old 图片结果 (本画板的图片结果) has (#446).
 export const IconButton = forwardRef(function IconButton({
-  icon, label, shortcut, tooltip = true, tooltipSide = 'bottom', className, children, ...rest
+  icon, label, shortcut, tooltip = true, tooltipSide = 'bottom', title, className, children, ...rest
 }, ref) {
   const name = withShortcut(label, shortcut)
   const button = h('button', {
-    ...rest, ref, type: 'button', draggable: false, className: classes('ui-button', className), 'aria-label': name, title: tooltip ? undefined : name,
+    ...rest, ref, type: 'button', draggable: false, className: classes('ui-button', className), 'aria-label': name, title: tooltip ? undefined : title ?? name,
   }, icon && h(Icon, { icon, small: true }), children)
   return tooltip ? h(Tooltip, { content: rest.disabled ? null : name, side: tooltipSide }, button) : button
 })

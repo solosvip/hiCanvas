@@ -12,6 +12,8 @@ import { adjustSlidesToolbar, readSlidesToolbar, slidesBoard } from './slides-to
 import { generationBoard, readGenerationPanel } from './generation-panel-scenario.mjs'
 import { adjustLinkDialog, readLinkDialog } from './link-dialog-scenario.mjs'
 import { adjustFilmBar, readFilmBar } from './film-bar-scenario.mjs'
+import { adjustScreenReader, readScreenReader, screenReaderBoard } from './screen-reader-scenario.mjs'
+import { hostMenuBoard, readHostMenu } from './host-menu-scenario.mjs'
 import { adjustSlidesShow, readSlidesShow } from './slides-show-scenario.mjs'
 
 // The parts of the new editor's interface held to readings of the old one's, by name: the steps
@@ -262,6 +264,17 @@ export const readingParts = Object.freeze({
   'generation-panel': {
     name: 'AI 图片生成面板', read: readGenerationPanel, readings: 'generation-panel-readings.json', ready: '[data-testid="main-menu.button"]', port: 43418,
     board: generationBoard, adjust: adjustGenerationPanel,
+  },
+  // What only the keys and a screen reader meet (#498), on one of each kind of object; what is left out
+  // on purpose is in screen-reader-scenario.mjs.
+  'screen-reader': {
+    name: '读屏与键盘', read: readScreenReader, readings: 'screen-reader-readings.json', ready: '[data-testid="main-menu.button"]', port: 43420,
+    board: screenReaderBoard, adjust: adjustScreenReader,
+  },
+  // hiCanvas's own buttons after the main menu (#446): 设置, the board menu and 图片结果, and the panels they open.
+  'host-menu': {
+    name: '设置画板和图片结果', read: readHostMenu, readings: 'host-menu-readings.json', ready: '.hc-conversation-trigger', port: 43421,
+    board: hostMenuBoard,
   },
   // A slide set's show (#447), on the slide sets of the slides toolbar's check (shown from the content
   // host); what is left out on purpose is in slides-show-scenario.mjs.

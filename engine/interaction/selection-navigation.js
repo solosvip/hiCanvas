@@ -15,7 +15,14 @@ export function createSelectionNavigation({ index, targets, read, change }) {
     }
     return { camera: next }
   }
+  // `action` a name, or `{ ids }`: those objects chosen as they are, the ones on the board itself that
+  // can be (a picture put on it from 图片结果, chosen as the old one chooses it, #446).
   function run(action) {
+    if (Array.isArray(action?.ids)) {
+      const chosen = action.ids.filter(id => index.getRecord(id)?.parentId === targets.pageId && targets.isSelectable(id))
+      if (!chosen.length) return false
+      change({ selectedIds: chosen, focusedGroupId: targets.pageId }); return true
+    }
     const state = read(), scope = targets.validScope(state.focusedGroupId), ids = state.selectedIds
     const selected = ids[0], record = index.getRecord(selected)
     if (action === 'all') { change({ selectedIds: targets.children(scope) }); return true }

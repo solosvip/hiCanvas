@@ -6,6 +6,9 @@ import { externalSamples } from './renderer-preview/external-samples.js'
 import { createCanvasStore, resolveEmbedUrl } from '../model/index.js'
 import { createExternalGallery } from './renderer-preview/external-gallery.js'
 import { createBookmarkGallery } from './renderer-preview/bookmark-gallery.js'
+import { createElement as h } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { Bookmark } from '../renderer/bookmark.js'
 
 for (const [i, sample] of externalSamples.entries()) test(`旧版黑盒样本 ${i + 1} ${sample.id}：${sample.input}`, () => {
   const result = resolveExternalEmbed(sample.input)
@@ -64,4 +67,14 @@ test('通用外站图鉴的Gist槽位仅为相似域名反例，合法Gist留给
   assert.equal(new URL(gist.props.url).hostname, 'gist.github.com.example.invalid')
   assert.equal(resolveEmbedUrl(gist.props.url), null)
   assert.equal(resolveExternalEmbed(gist.props.url), null)
+})
+
+test('书签卡片里的链接点得开，但不是 Tab 的一站，同旧版：从画板按 Tab 先到「将焦点移至画布」（#498）', () => {
+  const asset = { id: 'asset:card', typeName: 'asset', type: 'bookmark',
+    props: { title: 'Theta', description: 'Words', image: 'https://example.invalid/a.png' } }
+  const shape = { id: 'shape:card', type: 'bookmark', props: { w: 300, h: 320, url: 'https://example.invalid/page', assetId: asset.id } }
+  const markup = renderToStaticMarkup(h(Bookmark, { shape, scene: { store: { get: id => (id === asset.id ? asset : null) } }, theme: 'light' }))
+  const links = markup.match(/<a [^>]*>/g)
+  assert.equal(links.length, 3, '右上角的底片、标题、地址')
+  for (const link of links) assert.match(link, /href="https:\/\/example.invalid\/page" [^>]*tabindex="-1"/)
 })

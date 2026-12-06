@@ -1,0 +1,340 @@
+{
+  "taken": "2026-12-06",
+  "from": "旧版界面的发布构建（vite build 后由本机预览服务打开），离屏 Electron 1440×900，系统浅色、深色由 ⌘/ 切换，合成画板上三个形状（两个矩形一个椭圆）和 screen-reader-scenario.mjs 的 screenReaderBoard 摆的其他各种对象；步骤与读法都在 screen-reader-scenario.mjs，两边同一套（#498）",
+  "readings": {
+    "light": {
+      "before": {
+        "active": "board",
+        "said": null
+      },
+      "focused": {
+        "active": "skip",
+        "looks": {
+          "box": [
+            8,
+            48,
+            116,
+            40
+          ],
+          "words": "将焦点移至画布",
+          "onTop": true,
+          "ring": {
+            "outline": "rgb(45, 103, 210) solid 2px",
+            "offset": "-5px",
+            "radius": "10px"
+          },
+          "tile": null,
+          "background-color": "rgb(237, 240, 242)",
+          "color": "rgb(46, 46, 46)",
+          "border-radius": "10px",
+          "font-size": "12px",
+          "font-weight": "500",
+          "line-height": "19.2px",
+          "padding-left": "16px",
+          "padding-right": "16px",
+          "cursor": "pointer"
+        }
+      },
+      "hovered": {
+        "box": [
+          8,
+          48,
+          116,
+          40
+        ],
+        "words": "将焦点移至画布",
+        "onTop": true,
+        "ring": {
+          "outline": "rgb(45, 103, 210) solid 2px",
+          "offset": "-5px",
+          "radius": "10px"
+        },
+        "tile": {
+          "color": "rgba(0, 0, 0, 0.043)",
+          "image": "none",
+          "inset": "4px",
+          "radius": "6px"
+        },
+        "background-color": "rgb(237, 240, 242)",
+        "color": "rgb(46, 46, 46)",
+        "border-radius": "10px",
+        "font-size": "12px",
+        "font-weight": "500",
+        "line-height": "19.2px",
+        "padding-left": "16px",
+        "padding-right": "16px",
+        "cursor": "pointer"
+      },
+      "back": "body",
+      "after": "main-menu.button",
+      "again": "skip",
+      "entered": {
+        "active": "board",
+        "said": {
+          "words": "矩形. 1 / 32",
+          "anew": true
+        },
+        "region": {
+          "role": "status",
+          "hidden": "false",
+          "position": "absolute",
+          "top": "-10000px",
+          "left": "-10000px"
+        }
+      },
+      "through": [
+        "矩形. 2 / 32",
+        "椭圆形. 3 / 32",
+        "Gamma, 便笺. 4 / 32",
+        "Epsilon, 框架. 5 / 32",
+        "First line\nSecond line, 文本. 6 / 32",
+        "Zeta, 箭头. 7 / 32",
+        "三角形. 8 / 32",
+        "菱形. 9 / 32",
+        "五边形. 10 / 32",
+        "六边形. 11 / 32",
+        "八边形. 12 / 32",
+        "星形. 13 / 32",
+        "菱形. 14 / 32",
+        "左侧菱形. 15 / 32",
+        "卵形. 16 / 32",
+        "梯形. 17 / 32",
+        "向右箭头. 18 / 32",
+        "向左箭头. 19 / 32",
+        "向上箭头. 20 / 32",
+        "向下箭头. 21 / 32",
+        "X 框. 22 / 32",
+        "复选框. 23 / 32",
+        "云. 24 / 32",
+        "心. 25 / 32",
+        "画笔. 26 / 32",
+        "高亮. 27 / 32",
+        "Theta, 书签. 28 / 32",
+        "tool.group. 29 / 32",
+        "https://example.invalid/odd, 嵌入. 30 / 32",
+        "https://example.invalid/untitled, 书签. 31 / 32",
+        "Delta, 图像. 32 / 32",
+        "矩形. 1 / 32"
+      ],
+      "repeated": {
+        "active": "board",
+        "said": {
+          "words": "矩形. 1 / 32",
+          "anew": true
+        }
+      },
+      "cleared": {
+        "active": "board",
+        "said": {
+          "words": "矩形. 1 / 32",
+          "anew": false
+        }
+      },
+      "repeatedNone": {
+        "active": "board",
+        "said": {
+          "words": "矩形. 1 / 32",
+          "anew": false
+        },
+        "tool": [
+          "tools.select"
+        ]
+      },
+      "all": {
+        "active": "board",
+        "said": {
+          "words": "已选择 32 个形状",
+          "anew": false
+        }
+      },
+      "far": {
+        "back": true,
+        "active": "skip",
+        "onTop": true,
+        "still": false
+      },
+      "spaced": {
+        "active": "board",
+        "said": {
+          "words": "矩形. 1 / 32",
+          "anew": false
+        }
+      },
+      "emptyTab": "skip",
+      "empty": {
+        "active": "body",
+        "said": {
+          "words": "已选择 32 个形状",
+          "anew": false
+        }
+      }
+    },
+    "dark": {
+      "before": {
+        "active": "board",
+        "said": null
+      },
+      "focused": {
+        "active": "skip",
+        "looks": {
+          "box": [
+            8,
+            48,
+            116,
+            40
+          ],
+          "words": "将焦点移至画布",
+          "onTop": true,
+          "ring": {
+            "outline": "rgb(165, 195, 243) solid 2px",
+            "offset": "-5px",
+            "radius": "10px"
+          },
+          "tile": null,
+          "background-color": "rgb(26, 26, 28)",
+          "color": "rgb(217, 217, 217)",
+          "border-radius": "10px",
+          "font-size": "12px",
+          "font-weight": "500",
+          "line-height": "19.2px",
+          "padding-left": "16px",
+          "padding-right": "16px",
+          "cursor": "pointer"
+        }
+      },
+      "hovered": {
+        "box": [
+          8,
+          48,
+          116,
+          40
+        ],
+        "words": "将焦点移至画布",
+        "onTop": true,
+        "ring": {
+          "outline": "rgb(165, 195, 243) solid 2px",
+          "offset": "-5px",
+          "radius": "10px"
+        },
+        "tile": {
+          "color": "rgba(255, 255, 255, 0.05)",
+          "image": "none",
+          "inset": "4px",
+          "radius": "6px"
+        },
+        "background-color": "rgb(26, 26, 28)",
+        "color": "rgb(217, 217, 217)",
+        "border-radius": "10px",
+        "font-size": "12px",
+        "font-weight": "500",
+        "line-height": "19.2px",
+        "padding-left": "16px",
+        "padding-right": "16px",
+        "cursor": "pointer"
+      },
+      "back": "body",
+      "after": "main-menu.button",
+      "again": "skip",
+      "entered": {
+        "active": "board",
+        "said": {
+          "words": "矩形. 1 / 32",
+          "anew": true
+        },
+        "region": {
+          "role": "status",
+          "hidden": "false",
+          "position": "absolute",
+          "top": "-10000px",
+          "left": "-10000px"
+        }
+      },
+      "through": [
+        "矩形. 2 / 32",
+        "椭圆形. 3 / 32",
+        "Gamma, 便笺. 4 / 32",
+        "Epsilon, 框架. 5 / 32",
+        "First line\nSecond line, 文本. 6 / 32",
+        "Zeta, 箭头. 7 / 32",
+        "三角形. 8 / 32",
+        "菱形. 9 / 32",
+        "五边形. 10 / 32",
+        "六边形. 11 / 32",
+        "八边形. 12 / 32",
+        "星形. 13 / 32",
+        "菱形. 14 / 32",
+        "左侧菱形. 15 / 32",
+        "卵形. 16 / 32",
+        "梯形. 17 / 32",
+        "向右箭头. 18 / 32",
+        "向左箭头. 19 / 32",
+        "向上箭头. 20 / 32",
+        "向下箭头. 21 / 32",
+        "X 框. 22 / 32",
+        "复选框. 23 / 32",
+        "云. 24 / 32",
+        "心. 25 / 32",
+        "画笔. 26 / 32",
+        "高亮. 27 / 32",
+        "Theta, 书签. 28 / 32",
+        "tool.group. 29 / 32",
+        "https://example.invalid/odd, 嵌入. 30 / 32",
+        "https://example.invalid/untitled, 书签. 31 / 32",
+        "Delta, 图像. 32 / 32",
+        "矩形. 1 / 32"
+      ],
+      "repeated": {
+        "active": "board",
+        "said": {
+          "words": "矩形. 1 / 32",
+          "anew": true
+        }
+      },
+      "cleared": {
+        "active": "board",
+        "said": {
+          "words": "矩形. 1 / 32",
+          "anew": false
+        }
+      },
+      "repeatedNone": {
+        "active": "board",
+        "said": {
+          "words": "矩形. 1 / 32",
+          "anew": false
+        },
+        "tool": [
+          "tools.select"
+        ]
+      },
+      "all": {
+        "active": "board",
+        "said": {
+          "words": "已选择 32 个形状",
+          "anew": false
+        }
+      },
+      "far": {
+        "back": true,
+        "active": "skip",
+        "onTop": true,
+        "still": false
+      },
+      "spaced": {
+        "active": "board",
+        "said": {
+          "words": "矩形. 1 / 32",
+          "anew": false
+        }
+      },
+      "emptyTab": "skip",
+      "empty": {
+        "active": "body",
+        "said": {
+          "words": "已选择 32 个形状",
+          "anew": false
+        }
+      }
+    }
+  }
+}

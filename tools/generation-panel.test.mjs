@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { UiRoot } from '../ui/kit/index.js'
 import { GenerationPanel, sends } from '../ui/generation-panel.js'
 import { placeGenerationPanel } from '../ui/generation-panel-place.js'
-import { createImageGeneration } from '../src/new-editor/image-generation.js'
+import { createImageGeneration, followSettingsModels } from '../src/new-editor/image-generation.js'
 import { creationFixture } from './creation-test-fixture.mjs'
 
 // #447: the panel under a chosen AI image frame. How it looks, where it stands and what it sends are held
@@ -138,4 +138,21 @@ test('面板画出来：模型、参考图、提示词、状态和「生成」�
       assert.equal(sends(key(more)), false)
     }
   } finally { f.close() }
+})
+
+// #446: the settings read the models their own way; a change there has the panel's list read again.
+test('设置里改了模型（加、改、删、换当前）：面板的模型列表重新读；刚读到、读的过程中和没变时不读', () => {
+  let reads = 0
+  const follow = followSettingsModels(() => { reads++ })
+  const one = [{ id: 'a', name: 'A' }], two = [...one, { id: 'b', name: 'B' }]
+  follow({ models: [], activeModelId: null, loading: true })
+  follow({ models: one, activeModelId: 'a', loading: false })
+  assert.equal(reads, 0, '刚读到')
+  follow({ models: [{ id: 'a', name: 'A' }], activeModelId: 'a', loading: false })
+  follow({ models: one, activeModelId: 'a', loading: true })
+  assert.equal(reads, 0, '同样的内容、读的过程中')
+  follow({ models: two, activeModelId: 'a', loading: false })
+  follow({ models: two, activeModelId: 'b', loading: false })
+  follow({ models: one, activeModelId: 'a', loading: false })
+  assert.equal(reads, 3, '加了一个、换了当前、删了一个')
 })
