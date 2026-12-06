@@ -10,23 +10,25 @@ import { press } from './row-button.js'
 import { uiText } from './text.js'
 
 const text = uiText.imageToolbar
-const words = { image: uiText.imageToolbar, video: uiText.videoToolbar, web: uiText.webToolbar, film: uiText.filmToolbar }
+const words = { image: uiText.imageToolbar, video: uiText.videoToolbar, web: uiText.webToolbar, film: uiText.filmToolbar, slides: uiText.slidesToolbar }
 
-// The toolbar over a chosen image, video, web page or film (#443), whichever the editing layer says is
-// chosen: the image's (image-toolbar.js), a page's or film's 导出, or the video's, as the old one on
+// The toolbar over a chosen image, video, web page, film or slide set (#443), whichever the editing layer
+// says is chosen: the image's (image-toolbar.js), a page's or film's 导出, a slide set's, or the video's, as the old one on
 // 2026-12-05: 替换, 下载原图 and 替代文本 (its icon the old one's); while an image's or video's
 // description is written, the field and 确定 (Enter keeps it, Esc leaves it as it was, a press on
 // the board keeps it), the same for both. Only over one that
 // may be changed. `media` is the host's: `replace(id)` asks for a file of its kind to put in its place,
 // `download(file)` saves its own, `annotate(kind, id)` sends an image or web page with its annotations,
 // `exportPage(id, format, options)` exports a page or film, `editPage(id)` starts editing its words and
-// `finishPageEdit(id)` saves them and ends the editing.
+// `finishPageEdit(id)` saves them and ends the editing; `exportSlides(id, format, options)` exports a
+// slide set. A slide set's shows locked too (chosen with the right button), as the old one's.
 export function MediaToolbar({ interaction, media, onError }) {
   const shown = useValue('media toolbar', () => JSON.stringify(interaction.getMediaToolbar()), [interaction])
   const chosen = JSON.parse(shown)
-  if (!chosen?.editable) return null
+  if (!chosen || !chosen.editable && chosen.kind !== 'slides') return null
   const run = act => press(act, onError)
   const parts = chosen.alt != null ? h(AltParts, { interaction, chosen, run })
+    : chosen.kind === 'slides' ? h(SlidesParts, { chosen, media })
     : chosen.kind === 'video' ? h(VideoParts, { interaction, chosen, media, run })
     : chosen.kind === 'web' || chosen.kind === 'film' ? h(PageParts, { chosen, media })
     : chosen.cropping ? h(CropParts, { interaction, image: chosen, run })
@@ -53,6 +55,16 @@ function PageParts({ chosen, media }) {
     key: chosen.id, testId: `tool.cowart-export-html-${chosen.id}`, formats: chosen.kind === 'film' ? ['film', 'html'] : ['image', 'html'],
     run: (format, options) => media.exportPage(chosen.id, format, options),
   }), edit, chosen.kind === 'web' && h(AnnotationButtons, { targetId: chosen.id, shown: ['page-edit', 'page-image'], send: media.annotate }))
+}
+
+// A slide set's parts (#443), as the old one's on 2026-12-05: 导出, to pictures or HTML, its pages
+// in their order; greyed while the set has no pages. The host's `exportSlides(id, format, options)`
+// saves them among the board's exports.
+function SlidesParts({ chosen, media }) {
+  return h(ExportMenu, {
+    key: chosen.id, testId: `tool.cowart-export-slides-${chosen.id}`, formats: ['image', 'html'], disabled: !chosen.pages,
+    run: (format, options) => media.exportSlides(chosen.id, format, options),
+  })
 }
 
 // The description, written straight into the editing layer's draft; the field takes the focus with

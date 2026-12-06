@@ -95,7 +95,8 @@ async function readAsset(url, { fetcher, signal }, image = false) {
   return `data:${type};base64,${btoa(chunks.join(''))}`
 }
 
-export async function loadEmbedHtml(source, { fetcher = globalThis.fetch, signal } = {}) {
+// `pictures: false` leaves it as it is saved (a slide set's 导出为 HTML hands that to the service, #443).
+export async function loadEmbedHtml(source, { fetcher = globalThis.fetch, signal, pictures = true } = {}) {
   let html
   if (inlineHtml(source)) {
     // 浏览器 data URL 解码能保留裸百分号并处理百分号编码的 base64；与旧版一致。
@@ -107,6 +108,7 @@ export async function loadEmbedHtml(source, { fetcher = globalThis.fetch, signal
     if (!url) throw new Error('仅允许当前文档引用的本机 HTML 内容。')
     html = await readAsset(url, { fetcher, signal })
   }
+  if (!pictures) return html
   // 与旧版一致：把虚拟来源的本机图片内联，避免 cowart.local 被当成真实域名。
   const references = new Map()
   const pattern = /(?:https?:\/\/cowart\.local)?\/(?:c\/[^/]+\/)?(?:page-assets|assets)\/[^"'()\s<>?#]+\.(?:apng|avif|gif|jpe?g|png|svg|webp)(?:[?#][^"'()\s<>]*)?/gi

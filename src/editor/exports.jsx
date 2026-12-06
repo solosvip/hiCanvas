@@ -12,72 +12,10 @@ import { isCowartFilmShape, isAiSlidesShape, isCowartHtmlDraftEmbedShape } from 
 import { getAnnotationEditExportPixelRatio } from './annotationRequests.jsx'
 import { renderCowartHtmlDraftCanvas, htmlDraftExportFileName, textDataUrl, readCowartHtmlDraftContent, readCowartImageDataUrl } from './htmlCapture.jsx'
 import { getAiSlidesItems } from './slidesLayout.jsx'
+import { cowartImageSlideHtml, cowartSlidesPlayerHtml, escapeHtmlText, slidesExportName } from '../slides-export-html.js'
 function cowartSlidesExportName(slidesShape) {
-  const name = String(slidesShape?.props?.name || '').trim()
-  return name || AI_SLIDES_LABEL
+  return slidesExportName(slidesShape, AI_SLIDES_LABEL)
 }
-function escapeHtmlText(value) {
-  return String(value)
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-}
-function cowartImageSlideHtml(dataUrl, title) {
-  const safeDataUrl = JSON.stringify(dataUrl).replaceAll('<', '\\u003c')
-  const safeTitle = JSON.stringify(title).replaceAll('<', '\\u003c')
-  return `<!doctype html>
-<html lang="zh-CN">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>${escapeHtmlText(title)}</title>
-  <style>
-    *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#000}
-    body{display:grid;place-items:center}img{display:block;width:100%;height:100%;object-fit:contain}
-  </style>
-</head>
-<body><img id="cowart-slide-image" alt=""></body>
-<script>
-  document.title=${safeTitle};
-  document.getElementById('cowart-slide-image').src=${safeDataUrl};
-</script>
-</html>`
-}
-function cowartSlidesPlayerHtml(slidesName, pageFiles, isolatedScript) {
-  const safeTitle = JSON.stringify(slidesName).replaceAll('<', '\\u003c')
-  const safePages = JSON.stringify(pageFiles).replaceAll('<', '\\u003c')
-  const player = `<!doctype html>
-<html lang="zh-CN">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>${escapeHtmlText(slidesName)} · Play</title>
-  <style>
-    *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#000;color:#fff;font-family:Inter,system-ui,sans-serif}
-    .stage{position:fixed;inset:0;overflow:hidden;background:#000;cursor:pointer}
-    .canvas{position:absolute;width:1024px;height:576px;overflow:hidden;transform-origin:top left;background:#000}
-    iframe{display:block;width:1024px;height:576px;border:0;background:#fff}
-    .controls{position:fixed;z-index:2;top:16px;left:50%;display:flex;align-items:center;gap:2px;padding:4px;color:#fff;background:#0009;border-radius:9px;transform:translateX(-50%);backdrop-filter:blur(14px)}
-    button{display:grid;width:26px;height:26px;padding:0;place-items:center;color:#fff;background:transparent;border:0;border-radius:8px;cursor:pointer;font:18px/1 system-ui,sans-serif}
-    button:hover{background:#ffffff26}button:disabled{opacity:.35;cursor:default}.count{min-width:42px;text-align:center;font-size:12px;font-variant-numeric:tabular-nums}
-  </style>
-</head>
-<body>
-  <main class="stage" id="stage"><div class="canvas" id="canvas"><iframe id="slide" title="Slides player"></iframe></div></main>
-  <nav class="controls" id="controls" aria-label="翻页控制"><button id="prev" aria-label="上一页">‹</button><span class="count" id="count"></span><button id="next" aria-label="下一页">›</button></nav>
-  <script>${(isolatedScript + `
-    document.title=${safeTitle}+' · Play';
-    const canvas=document.getElementById('canvas');
-    function layout(){const scale=Math.min(innerWidth/1024,innerHeight/576);canvas.style.left=(innerWidth-1024*scale)/2+'px';canvas.style.top=(innerHeight-576*scale)/2+'px';canvas.style.transform='scale('+scale+')'}
-    addEventListener('resize',layout);layout();
-    hiCanvasOfflineSlides({pages:${safePages}});
-  `).replaceAll('</script','<\\/script')}</script>
-</body>
-</html>`
-  if (!isolatedScript) throw new Error('离线播放器模块尚未就绪。')
-  return player
-}
-
 function downloadDataUrl(dataUrl, fileName) {
   const link = document.createElement('a')
   link.href = dataUrl

@@ -8,6 +8,7 @@ import { readStylePanel } from './style-panel-scenario.mjs'
 import { readImageToolbar } from './image-toolbar-scenario.mjs'
 import { readVideoToolbar } from './video-toolbar-scenario.mjs'
 import { adjustPageToolbar, readPageToolbar } from './page-toolbar-scenario.mjs'
+import { adjustSlidesToolbar, readSlidesToolbar, slidesBoard } from './slides-toolbar-scenario.mjs'
 
 // The parts of the new editor's interface held to readings of the old one's, by name: the steps
 // that read it (the same on both), the file the old one's readings are kept in, what shows once
@@ -231,5 +232,11 @@ export const readingParts = Object.freeze({
   'page-toolbar': {
     name: '网页影片工具条', read: readPageToolbar, readings: 'page-toolbar-readings.json', ready: '[data-testid="main-menu.button"]', port: 43415,
     pages: true, adjust: adjustPageToolbar,
+  },
+  // The toolbar over a slide set (#443 part 5), on a board with two sets (`board`), one with a page hiCanvas
+  // made (`content`: shown from the content host); what is left out on purpose is in slides-toolbar-scenario.mjs.
+  'slides-toolbar': {
+    name: '幻灯片工具条', read: readSlidesToolbar, readings: 'slides-toolbar-readings.json', ready: '[data-testid="main-menu.button"]', port: 43416,
+    board: slidesBoard, content: true, adjust: adjustSlidesToolbar,
   },
 })

@@ -193,4 +193,4 @@ export function adjustPageToolbar(reading, old, theme) {
   }
 }
 
-export { readPage as readPageToolbarPage }
+export { readPage as readPageToolbarPage, dark as darkExportMenu }

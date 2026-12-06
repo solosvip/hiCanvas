@@ -1,4 +1,4 @@
-import { canvasApiUrl } from '../conversations/client.js'
+import { canvasApiUrl, currentConversationId } from '../conversations/client.js'
 
 // The old app sets no time limit on its saves (src/cowartClient.js, fetchJson). Moving one
 // shape saves in about 60 ms on a board of 500 shapes and 580 ms on one of 5000 (#395,
@@ -26,7 +26,7 @@ function refusal(status, data, onDeleted) {
 // The product's read/write channel for the editor runtime (engine/runtime): the board as
 // the local service keeps it, written only by commands with the version they were based on.
 export function createCanvasChannel({
-  url = canvasApiUrl, fetch = (...args) => globalThis.fetch(...args), EventSource = globalThis.EventSource,
+  url = canvasApiUrl, board = currentConversationId, fetch = (...args) => globalThis.fetch(...args), EventSource = globalThis.EventSource,
   onDeleted = () => window.dispatchEvent(new Event('hicanvas:board-deleted')), timeoutMs = REQUEST_TIMEOUT_MS,
 } = {}) {
   async function request(path, { method = 'GET', body, actor } = {}) {
@@ -79,6 +79,10 @@ export function createCanvasChannel({
     savePage: ({ id, html, expectedRevision, actor }) =>
       request('/api/html-draft', { method: 'PUT', body: { draftShapeId: id, htmlContent: html, expectedRevision }, actor }),
     askAgent: body => request('/api/agent/requests', { method: 'POST', body }),
+    // A slide set's 导出 (#443): a file of it saved among the board's exports; and its pages with what
+    // they use put in them by the service, for 导出为 HTML (named by the board, as the old app does).
+    saveExport: body => request('/api/exports/file', { method: 'POST', body }),
+    prepareSlides: pages => request('/api/content-host/slides-export', { method: 'POST', body: { pages, conversationId: board() || 'legacy' } }),
     // Every change the service saves, from this window or anyone else. The service also
     // says so each time the connection is (re)made: what changed before the editor
     // listened, or while it was cut off, is read then (the old app reloads on it too,

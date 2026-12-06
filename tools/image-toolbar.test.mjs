@@ -151,3 +151,35 @@ test('双击生成的网页或影片、或按编辑文本：交给它编辑文�
     assert.equal(f.interaction.embed({ type: 'interact', id: 'shape:web' }), false, '锁着的不行')
   } finally { f.close() }
 })
+
+// #443 part 5: a slide set gets the toolbar too, with how many pages it holds (an image or a page hiCanvas
+// made; a shape is not one); one without pages has none; locked and chosen with the right button, it
+// still gets it (not to be changed), as the old one's, standing on a box nobody sees.
+test('选中 AI 幻灯片：工具条拿到它、种类 slides 和页数；空的页数为 0；锁着用右键选中也有', async () => {
+  const frame = (id, x) => ({ type: 'create_shape', id, shapeType: 'frame', x, y: 600, props: { w: 500, h: 200 }, meta: { cowartAiSlides: true } })
+  const page = { type: 'create_shape', id: 'shape:page', shapeType: 'embed', parentId: 'shape:deck', x: 20, y: 20,
+    props: { w: 200, h: 120, url: 'data:text/html,<p>a</p>' },
+    meta: { cowartHtmlDraft: true, cowartHtmlDraftAssetUrl: '/assets/page.html' } }
+  const note = { type: 'create_shape', id: 'shape:note', shapeType: 'geo', parentId: 'shape:deck', x: 260, y: 20, props: { w: 100, h: 100 } }
+  const { snapshot } = executeCanvasCommands(createImageGallery().snapshot, [frame('shape:deck', 100), frame('shape:empty', 900), page, note])
+  const f = await setup(snapshot)
+  const right = async (x, y) => {
+    await f.input({ type: 'pointer_down', point: { x, y }, button: 2, buttons: 2 })
+    await f.input({ type: 'pointer_up', point: { x, y }, button: 2, buttons: 0 })
+  }
+  try {
+    const none = { cropping: false, aspect: null, alt: null, file: null, editing: false }
+    await f.click(110, 595)
+    assert.deepEqual(f.bar(), { id: 'shape:deck', kind: 'slides', editable: true, ...none, pages: 1 })
+    await f.click(910, 595)
+    assert.deepEqual(f.bar(), { id: 'shape:empty', kind: 'slides', editable: true, ...none, pages: 0 })
+    await f.session.commitCommands([{ type: 'update', id: 'shape:deck', changes: { isLocked: true } }])
+    f.interaction.select('clear')
+    await right(110, 595)
+    assert.deepEqual(f.bar(), { id: 'shape:deck', kind: 'slides', editable: false, ...none, pages: 1 })
+    // Its box is kept for the toolbar to stand on, but nobody sees it: no edges, no handles.
+    const [box] = f.interaction.state.get().overlays
+    const { w, h } = f.session.store.get('shape:deck').props
+    assert.deepEqual([box.kind, box.bounds, box.handles, box.edges], ['selection', { x: 100, y: 600, w, h }, [], false])
+  } finally { f.close() }
+})
