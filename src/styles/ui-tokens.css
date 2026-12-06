@@ -128,6 +128,7 @@
   --radius-ui-helper: 9px;
   --radius-ui-style-panel: 9px;
   --radius-ui-style-ring: 10px;
+  --radius-ui-skip: 10px;
   --radius-ui-ai: 6px;
   --radius-ui-ai-mark: 4px;
   --radius-ui-slider-range: 14px;
@@ -190,6 +191,8 @@
   --spacing-ui-helper-gap: 4px;
   --spacing-ui-helper-inset: 8px;
   --spacing-ui-helper-label-gap: 4px;
+  --spacing-ui-skip-away: 9999px;
+  --spacing-ui-announcer-away: 10000px;
   --spacing-ui-panel-pad: 2px;
   --spacing-ui-button: 40px;
   --spacing-ui-focus-button: 42px;

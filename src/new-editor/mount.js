@@ -55,7 +55,8 @@ export async function mountNewEditor(host, {
     stillWanted()
     const canvas = document.createElement('div')
     canvas.className = 'hicanvas-new-editor-canvas'
-    canvas.tabIndex = 0
+    // Focused by a press or by the editor, but no stop of Tab, as the old board (#498): the keys reach it by 将焦点移至画布.
+    canvas.tabIndex = -1
     canvas.setAttribute('aria-label', '画板')
     host.append(canvas)
     disposers.push(() => canvas.remove())

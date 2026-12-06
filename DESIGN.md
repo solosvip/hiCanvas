@@ -418,6 +418,8 @@ spacing:
   ui-helper-gap: 4px
   ui-helper-inset: 8px
   ui-helper-label-gap: 4px
+  ui-skip-away: 9999px
+  ui-announcer-away: 10000px
   ui-panel-pad: 2px
   ui-button: 40px
   ui-focus-button: 42px
@@ -533,6 +535,7 @@ rounded:
   ui-helper: 9px
   ui-style-panel: 9px
   ui-style-ring: 10px
+  ui-skip: 10px
   ui-ai: 6px
   ui-ai-mark: 4px
   ui-slider-range: 14px
@@ -678,6 +681,8 @@ Cowart 与 tldraw 的既有组件是本轮沿用的上游界面。`src/styles/co
 网页的「按标注修改」「按标注生图」（`ui/annotation-buttons.js`，#443 第四部分之三，2026-12-05 对照旧版实测，浅色深色读数相等，读数并在 `tools/ui-preview/page-toolbar-readings.json`；工具条截图和旧版差在 4 个色阶以内，只在悬停底色的圆角上有两三个点）：跟在「编辑文本」后面，和图片的两个按标注按钮同一种按钮、同一套状态，只是至少 ui-page-tool 宽（同网页工具条上别的带字按钮）；按标注修改用荧光笔图标，按标注生图用带加号的图片图标，正在发送时换成工具栏「插入媒体」的图标（同旧版）；影片没有这两个按钮，编辑文字时也不出现。
 
 返回内容（`ui/back-to-content.js`）：在左上角那一列里，离上面的东西 ui-helper-gap、离窗口左边 ui-helper-inset；ui-zone 底色、圆角 ui-helper，左右内边距 md，左向箭头用 ui-icon，和字隔 ui-helper-label-gap，字用 ui-button-label；没有悬停提示。
+
+读屏与键盘（`ui/screen-reader.js`，#498）：「将焦点移至画布」平时在窗口左边 ui-skip-away 之外看不见，Tab 停到它才出现在左上角：离窗口左边 sm、上边 ui-button 加 sm；ui-zone 底色、圆角 ui-skip，左右内边距 lg，字用 ui-button-label；悬停、按下时里面浮出同按钮一样的 ui-tile，键盘的焦点环在悬停时也不收（同旧版）；它出现时，同一处的「返回内容」先让开、焦点离开再回来（同旧版）。播报选中的状态区在窗口左上 ui-announcer-away 之外，看不见。
 
 画板请求的提示条（#399，2026-12-04 对照旧版实测，逐像素一致）：右下角，离右边 sm、离底边 toast-bottom，几条之间隔 sm，新的排在下面。底 toast-surface、字 toast-ink、圆角 toast，投影由近到远是 toast-shadow-near、toast-shadow-mid、toast-shadow-far 三层，再加 toast-rim 宽的 toast-rim 色内描边。左边 toast-icon 大的图标，离顶 toast-icon-top、离左 md：一般是蓝色 toast-info 的圆圈 i，失败是红色 toast-error 的圆圈 ×。字区内边距 md、最宽 toast-text-column，标题 toast-title（行高 toast-title-line），说明 toast-body（行高 toast-body-line），两行隔 sm；整条至少 toast-min-width 宽。「关闭」高 toast-close、左右内边距 md，贴着右下角，悬停或键盘停在上面时铺一块 toast-tile 色的底（内缩 xs、圆角 sm）。字用细字渲染，和旧版一样。新出现的一条用 motion 里的 toast-in 时长从窗口右边外滑进来；系统要求减少动态效果时不滑。设计令牌没有时长一类，这个时长只写在这里和 `src/new-editor/new-editor.css`。
 

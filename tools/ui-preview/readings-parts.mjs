@@ -10,6 +10,7 @@ import { readVideoToolbar } from './video-toolbar-scenario.mjs'
 import { adjustPageToolbar, readPageToolbar } from './page-toolbar-scenario.mjs'
 import { adjustSlidesToolbar, readSlidesToolbar, slidesBoard } from './slides-toolbar-scenario.mjs'
 import { adjustLinkDialog, readLinkDialog } from './link-dialog-scenario.mjs'
+import { adjustScreenReader, readScreenReader, screenReaderBoard } from './screen-reader-scenario.mjs'
 
 // The parts of the new editor's interface held to readings of the old one's, by name: the steps
 // that read it (the same on both), the file the old one's readings are kept in, what shows once
@@ -244,5 +245,11 @@ export const readingParts = Object.freeze({
   'link-dialog': {
     name: '编辑链接对话框', read: readLinkDialog, readings: 'link-dialog-readings.json', ready: '[data-testid="main-menu.button"]', port: 43417,
     adjust: adjustLinkDialog,
+  },
+  // What only the keys and a screen reader meet (#498), on one of each kind of object; what is left out
+  // on purpose is in screen-reader-scenario.mjs.
+  'screen-reader': {
+    name: '读屏与键盘', read: readScreenReader, readings: 'screen-reader-readings.json', ready: '[data-testid="main-menu.button"]', port: 43420,
+    board: screenReaderBoard, adjust: adjustScreenReader,
   },
 })

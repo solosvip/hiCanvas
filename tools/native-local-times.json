@@ -14,5 +14,6 @@
   "video-toolbar": 45,
   "page-toolbar": 60,
   "slides-toolbar": 45,
-  "link-dialog": 60
+  "link-dialog": 60,
+  "screen-reader": 60
 }

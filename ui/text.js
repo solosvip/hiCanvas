@@ -47,8 +47,9 @@ export const uiText = Object.freeze({
   }),
   // 键盘快捷方式 (#459): its groups and the words of its rows named nowhere else; the old dialog's
   // plain words, except where they were wrong: its 飞涨 (the zoom tool), 指针向下 (the comma key,
-  // which presses the pointer), 转换 (what turns, flips and lines up shapes), 强调 (高亮); and its
-  // 调整形状样式, which only takes the focus to the style panel (转到样式面板).
+  // which presses the pointer), 转换 (what turns, flips and lines up shapes), 强调 (高亮); its 调整形状样式,
+  // which only takes the focus to the style panel (转到样式面板); and its 重复形状, which says the selection again
+  // for a screen reader (重复播报, #498).
   shortcuts: Object.freeze({
     name: '键盘快捷方式', close: '关闭',
     groups: Object.freeze({ tools: '工具', preferences: '偏好', edit: '编辑', view: '视图', transform: '变换', text: '文本格式', accessibility: '辅助功能' }),
@@ -62,7 +63,21 @@ export const uiText = Object.freeze({
       clockwise: '顺时针旋转形状', 'clockwise-fine': '顺时针旋转形状（微调）', counterclockwise: '逆时针旋转形状',
       'counterclockwise-fine': '逆时针旋转形状（微调）',
     }),
-    enlarge: '放大形状', shrink: '缩小形状',
+    enlarge: '放大形状', shrink: '缩小形状', repeat: '重复播报',
+  }),
+  // For screen readers (#498), as the old interface's on 2026-12-06: the button that takes the keys to the
+  // board, the status region and what it says of the selection, each kind by the old one's word (a group,
+  // which the old one left unnamed, 组合).
+  screenReader: Object.freeze({
+    skip: '将焦点移至画布', region: '状态', many: count => `已选择 ${count} 个形状`,
+    one: ({ label, name, position, total }) => `${label ? `${label}, ` : ''}${name}${position ? `. ${position} / ${total}` : ''}`,
+    kinds: Object.freeze({
+      rectangle: '矩形', ellipse: '椭圆形', triangle: '三角形', diamond: '菱形', pentagon: '五边形', hexagon: '六边形', octagon: '八边形', star: '星形',
+      rhombus: '菱形', 'rhombus-2': '左侧菱形', oval: '卵形', trapezoid: '梯形', 'arrow-right': '向右箭头', 'arrow-left': '向左箭头',
+      'arrow-up': '向上箭头', 'arrow-down': '向下箭头', 'x-box': 'X 框', 'check-box': '复选框', cloud: '云', heart: '心',
+      frame: '框架', note: '便笺', text: '文本', arrow: '箭头', line: '直线', draw: '画笔', highlight: '高亮', image: '图像', video: '视频',
+      embed: '嵌入', bookmark: '书签', group: '组合',
+    }),
   }),
   // The style panel at the top right (#441): each control is named by its group and its choice,
   // as 「颜色 — 蓝色」. The fills by how they look, where the old app's words (半填充, 实心) did not say.

@@ -13,6 +13,7 @@ import { CanvasContextMenu } from './context-menu.js'
 import { StylePanel } from './style-panel.js'
 import { StyleButton } from './style-button.js'
 import { MediaToolbar } from './media-toolbar.js'
+import { SelectionAnnouncer, SkipToContent } from './screen-reader.js'
 
 // What a window `width` wide moves (#451), as the old one: at minimap-breakpoint and below, the
 // quick buttons into a tab over the toolbar; at compact-breakpoint and below, the style panel into
@@ -51,6 +52,8 @@ export function CanvasUi({ interaction, beginToolDrag, navigate, attachMinimap, 
   return h(UiRoot, { theme, className: 'ui-canvas' },
     h('div', { className: 'ui-canvas-area', ref: root }),
     h('div', { className: 'ui-layout' },
+      // Tab's first stop from the board (#498), in 专注模式 too, as the old one's.
+      h(SkipToContent, { interaction, onError }),
       focus && h(FocusExit, { interaction, onError }),
       // The column at the top left: the menus' zone, and the helper buttons below it.
       !focus && h('div', { className: 'ui-top-left' },
@@ -66,6 +69,8 @@ export function CanvasUi({ interaction, beginToolDrag, navigate, attachMinimap, 
         aside: compact && h(StyleButton, { interaction, theme, onError }),
       }),
       !focus && h(MediaToolbar, { interaction, media, onError }),
-      h(CanvasContextMenu, { interaction, media, onError })),
+      h(CanvasContextMenu, { interaction, media, onError }),
+      // Said in 专注模式 too, where the old one's falls silent (#498).
+      h(SelectionAnnouncer, { interaction })),
     h(ShortcutsDialog, { interaction, width }), h(LinkDialog, { interaction }))
 }
