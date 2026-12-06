@@ -43,10 +43,12 @@ export function Tooltip({ content, side = 'top', children }) {
   // just gone (an arrow moving along a row), as the old interface's (#490); Radix's own shows it
   // at once. Focus the keyboard did not bring (a panel focusing its first part after a click)
   // opens it unseen, as the old interface's does: nothing shows, but the next hint the pointer
-  // finds shows at once (#439). The pointer on this one shows it.
+  // finds shows at once (#439). The pointer on this one shows it, and so do the keys when they bring
+  // the focus back (Esc closing the panel it opened with a click, #461).
   const onFocus = event => {
     if (!event.currentTarget.matches?.(':focus-visible')) { setQuiet(true); return }
     event.preventDefault()
+    setQuiet(false)
     if (!shown || !hintWaits(shown.current, performance.now())) { change(true); return }
     clearTimeout(timer.current)
     timer.current = setTimeout(() => change(true), tooltipDelay)
