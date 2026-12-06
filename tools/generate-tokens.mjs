@@ -4,7 +4,20 @@ import { fileURLToPath } from 'node:url'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const cli = fileURLToPath(new URL('../node_modules/@google/design.md/dist/index.js', import.meta.url))
-const exported = execFileSync(process.execPath, [cli, 'export', '--format', 'css-tailwind', 'DESIGN.md'], { cwd: root, encoding: 'utf8' })
+// The files made from DESIGN.md, by what each holds.
+const files = {
+  base: 'src/styles/tokens.css', ui: 'src/styles/ui-tokens.css', js: 'src/styles/tokens.js', text: 'renderer/text-tokens.js', kit: 'ui/kit/tokens.js',
+}
+// --check: are the files as DESIGN.md makes them. --staged, before a commit (#511): the same, of what is
+// staged, and only when DESIGN.md or one of the files is.
+const staged = process.argv.includes('--staged'), check = staged || process.argv.includes('--check')
+const git = args => execFileSync('git', args, { cwd: root, encoding: 'utf8' })
+if (staged && !git(['diff', '--cached', '--name-only', '-z']).split('\0').some(path => path === 'DESIGN.md' || Object.values(files).includes(path))) {
+  process.exit(0)
+}
+const read = file => staged ? git(['show', `:${file}`]) : readFileSync(new URL(`../${file}`, import.meta.url), 'utf8')
+const design = read('DESIGN.md')
+const exported = execFileSync(process.execPath, [cli, 'export', '--format', 'css-tailwind', '--', '-'], { cwd: root, encoding: 'utf8', input: design })
 const base = exported
   .replace('@theme', ':root')
   .replace(/(--font-[\w-]+:\s*)("(?:[^"\\]|\\.)*")/g, (_, prefix, value) => prefix + JSON.parse(value))
@@ -17,7 +30,7 @@ const dark = [...base.matchAll(/--([a-z]+)-([\w-]+)-dark:/g)].map(([, group, nam
 // The official format has no group for durations (#422) nor for how see-through a part is (#443):
 // DESIGN.md keeps them under its own `motion:` and `opacity:` keys, which the export leaves out, and
 // they are written here as --motion-<name> and --opacity-<name>.
-const front = readFileSync(new URL('../DESIGN.md', import.meta.url), 'utf8').match(/^---\n([\s\S]*?)\n---/)[1]
+const front = design.match(/^---\n([\s\S]*?)\n---/)[1]
 const ownGroup = (key, valid, wrong) => [...(front.match(new RegExp(`^${key}:\\n((?: {2}.*\\n?)*)`, 'm'))?.[1] ?? '').matchAll(/^ {2}([\w-]+):\s*(\S+)\s*$/gm)]
   .map(([, name, value]) => {
     if (!valid.test(value)) throw new Error(`${wrong}：${name}`)
@@ -95,16 +108,15 @@ const tooltipDelay = Number(/--motion-ui-tooltip-delay: (\d+)ms;/.exec(css)?.[1]
 if (!Number.isFinite(tooltipDelay)) throw new Error('界面令牌缺少 ui-tooltip-delay 毫秒数')
 const ui = '// 从 DESIGN.md 经同一次官方 CSS 导出生成；运行 npm run design:tokens 更新。\n'
   + Object.entries(uiTokens).map(([name, token]) => `export const ${name} = ${plain(token)}\n`).join('') + `export const tooltipDelay = ${tooltipDelay}\n`
-const outputs = [
-  ['src/styles/tokens.css', baseCss], ['src/styles/ui-tokens.css', uiCss], ['src/styles/tokens.js', js],
-  ['renderer/text-tokens.js', text], ['ui/kit/tokens.js', ui],
-]
+const outputs = [[files.base, baseCss], [files.ui, uiCss], [files.js, js], [files.text, text], [files.kit, ui]]
 for (const [file, content] of outputs) {
   const target = new URL(`../${file}`, import.meta.url)
-  if (process.argv.includes('--check')) {
-    if (readFileSync(target, 'utf8') !== content) throw new Error(`设计令牌 ${file} 与 DESIGN.md 不一致，请运行 npm run design:tokens。`)
+  if (check) {
+    const again = staged ? '，再暂存' : ''
+    if (read(file) !== content) throw new Error(`设计令牌 ${file} 与 DESIGN.md 不一致，请运行 npm run design:tokens${again}。`)
   } else {
     mkdirSync(new URL('./', target), { recursive: true })
     writeFileSync(target, content)
   }
 }
+if (staged) console.log('设计令牌与 DESIGN.md 一致（暂存区）。')
