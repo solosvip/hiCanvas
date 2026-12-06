@@ -470,3 +470,30 @@ test('保存期间发布只读状态，失败后恢复草稿和编辑能力；�
     assert.equal(f.current().store['shape:text'].props.richText.content[0].content[0].text, 'continued')
   } finally { release(); f.close() }
 })
+
+// Old app, 2026-12-06 (#447): a frame being renamed keeps its name once the keys go to a
+// field off the board (the AI frame's panel sends with the board saved); back on the board
+// the press that took them ends the naming and counts (typing-6). Words stay edited (O06).
+test('画框改名时焦点移到界面输入框就保存标题；回到画板不靠失焦结束；普通文字照旧保持编辑', async () => {
+  const f = await creationFixture({ commands: [
+    { type: 'create_shape', id: 'shape:frame', shapeType: 'frame', props: { name: 'original' } },
+    { type: 'create_shape', id: 'shape:text', shapeType: 'text', text: 'Alpha', x: 400 },
+  ] })
+  try {
+    f.interaction.editText({ type: 'begin', id: 'shape:frame' })
+    f.interaction.editText({ type: 'update', content: 'renamed' })
+    await f.interaction.setInputContext({ owner: 'canvas' })
+    assert.equal(f.interaction.state.get().textEditing?.id, 'shape:frame', '焦点回到画板，改名照旧')
+    assert.equal(f.current().store['shape:frame'].props.name, 'original')
+    f.interaction.setInputContext({ owner: 'text-editing' })
+    await f.interaction.setInputContext({ owner: 'form' })
+    assert.equal(f.interaction.state.get().textEditing, null)
+    assert.equal(f.current().store['shape:frame'].props.name, 'renamed')
+    assert.equal(f.session.state.get().isGestureActive, false)
+    f.interaction.setInputContext({ owner: 'canvas' })
+    f.interaction.editText({ type: 'begin', id: 'shape:text' })
+    f.interaction.editText({ type: 'update', content: toRichText('Beta') })
+    await f.interaction.setInputContext({ owner: 'form' })
+    assert.equal(f.interaction.state.get().textEditing.id, 'shape:text')
+  } finally { f.close() }
+})

@@ -28,6 +28,21 @@
   --color-card-shadow-near: #00000029;
   --color-card-shadow-far: #0000001f;
   --color-film-shadow: #0f172a24;
+  --color-film-bar-surface: #ffffff;
+  --color-film-bar-surface-dark: #202025;
+  --color-film-bar-border: #e5e7eb;
+  --color-film-bar-border-dark: #33333d;
+  --color-film-bar-ink: #25282d;
+  --color-film-bar-ink-dark: #d9d9d9;
+  --color-film-bar-hover: #f0f3f8;
+  --color-film-bar-hover-dark: #ffffff0d;
+  --color-film-bar-progress: #2878df;
+  --color-film-bar-track: #efefef;
+  --color-film-bar-track-dark: #ffffff1a;
+  --color-film-bar-error: #bd492e;
+  --color-film-bar-error-dark: #fb923c;
+  --color-film-bar-shadow: #0f172a1a;
+  --color-film-bar-shadow-dark: #00000080;
   --color-cursor-ink: #000000;
   --color-cursor-rim: #ffffff;
   --color-cursor-shadow: #00000073;
@@ -116,10 +131,12 @@
   --font-label-md: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-toast-title: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-toast-body: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-film-bar-time: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --text-body-md: 14px;
   --text-label-md: 13px;
   --text-toast-title: 12px;
   --text-toast-body: 12px;
+  --text-film-bar-time: 11px;
   --font-weight-label-md: 500;
   --font-weight-toast-title: 700;
   --font-weight-toast-body: 500;
@@ -187,6 +204,24 @@
   --spacing-cursor-shadow-offset: 1px;
   --spacing-film-shadow-fall: 10px;
   --spacing-film-shadow-blur: 30px;
+  --spacing-film-bar-offset: 8px;
+  --spacing-film-bar-gap: 7px;
+  --spacing-film-bar-gap-narrow: 3px;
+  --spacing-film-bar-padding-y: 4px;
+  --spacing-film-bar-padding-x: 8px;
+  --spacing-film-bar-button-width: 30px;
+  --spacing-film-bar-button-height: 32px;
+  --spacing-film-bar-icon: 18px;
+  --spacing-film-bar-progress-width: 60px;
+  --spacing-film-bar-progress-min: 30px;
+  --spacing-film-bar-track: 8px;
+  --spacing-film-bar-thumb: 15px;
+  --spacing-film-bar-range: 16px;
+  --spacing-film-bar-shadow-y: 3px;
+  --spacing-film-bar-shadow-blur: 12px;
+  --spacing-film-bar-error-width: 280px;
+  --spacing-film-bar-border: 1px;
+  --spacing-film-bar-breakpoint: 600px;
   --spacing-text-toolbar-link-input: 148px;
   --spacing-text-toolbar-rim: 1px;
   --spacing-text-toolbar-shadow-near-y: 1px;
@@ -232,6 +267,7 @@
   --spacing-shortcuts-breakpoint: 1024px;
   --leading-label-md: 1;
   --motion-toast-in: 200ms;
+  --opacity-film-bar-disabled: 0.4;
 }
 
 [data-canvas-theme="dark"] {
@@ -247,6 +283,13 @@
   --color-card-line: var(--color-card-line-dark);
   --color-card-muted: var(--color-card-muted-dark);
   --color-card-copy: var(--color-card-copy-dark);
+  --color-film-bar-surface: var(--color-film-bar-surface-dark);
+  --color-film-bar-border: var(--color-film-bar-border-dark);
+  --color-film-bar-ink: var(--color-film-bar-ink-dark);
+  --color-film-bar-hover: var(--color-film-bar-hover-dark);
+  --color-film-bar-track: var(--color-film-bar-track-dark);
+  --color-film-bar-error: var(--color-film-bar-error-dark);
+  --color-film-bar-shadow: var(--color-film-bar-shadow-dark);
   --color-overlay-handle-fill: var(--color-overlay-handle-fill-dark);
   --color-overlay-halo: var(--color-overlay-halo-dark);
   --color-overlay-anchor: var(--color-overlay-anchor-dark);

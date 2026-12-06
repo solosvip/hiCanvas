@@ -1,0 +1,106 @@
+import { createElement as h, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useValue } from '@tldraw/state-react'
+import { genHeight } from './kit/index.js'
+import { screenBox } from './context-toolbar-place.js'
+import { placeGenerationPanel } from './generation-panel-place.js'
+import { ModelPicker } from './model-select.js'
+import { ReferenceRow, useReferences } from './reference-images.js'
+import { press } from './row-button.js'
+import { uiText } from './text.js'
+
+const text = uiText.generationPanel
+// How long 已提交生成任务 stays, as the old one's.
+const sentFor = 2200
+
+// Enter sends; Shift or Option with it, a key held while words are being composed, or one held down
+// and repeating, does not (the old one's rule).
+export const sends = event => event.key === 'Enter' && !event.shiftKey && !event.altKey && !event.isComposing && event.keyCode !== 229 && !event.repeat
+
+// The panel under a chosen AI image frame (#447), as the old one was read on 2026-12-06: the image
+// model, the reference pictures (reference-images.js) and the prompt, then a line saying how sending
+// went and 生成. Placed by placeGenerationPanel, following the frame wherever it goes (dragged too),
+// in 专注模式 as well. What was written and chosen stays while other things are chosen, for whichever
+// frame is chosen next; how sending went is forgotten then, unless it is still being sent. 生成 (or
+// Enter in the prompt) hands the prompt and the pictures to the host's `generation.submitImage`, which
+// saves the board and asks the local service for the picture; until it answers the panel cannot be
+// written in, and once it has, what was written is cleared and 已提交生成任务 is said for a while.
+// While the board says the frame is generating, it cannot send either. Esc in the prompt lets the
+// frame go, as the old one. `generation.models` is the models' list (model-select.js).
+export function GenerationPanel({ interaction, generation, onError }) {
+  const shown = useValue('generation panel', () => {
+    const panel = interaction.getGenerationPanel()
+    if (!panel) return null
+    const { camera, viewport } = interaction.state.get()
+    return JSON.stringify({ ...panel, box: screenBox(panel.bounds, panel.rotation, camera), view: viewport })
+  }, [interaction])
+  const panel = shown && JSON.parse(shown)
+  const known = useSyncExternalStore(generation.models.subscribe, generation.models.get, generation.models.get)
+  const form = useRef(null)
+  const [height, setHeight] = useState(genHeight)
+  const [prompt, setPrompt] = useState('')
+  const [status, setStatus] = useState('idle')
+  const [message, setMessage] = useState('')
+  const inFlight = useRef(false)
+  const say = problem => { setStatus(problem ? 'error' : 'idle'); setMessage(problem || '') }
+  const references = useReferences(say)
+  const id = panel?.id
+  // A frame chosen: how sending went is forgotten (unless it is still being sent), the models read again.
+  useEffect(() => {
+    if (!inFlight.current) say(null)
+    if (id) generation.models.refresh?.()
+  }, [id])
+  useEffect(() => {
+    if (status !== 'sent') return undefined
+    const timer = setTimeout(() => setStatus('idle'), sentFor)
+    return () => clearTimeout(timer)
+  }, [status])
+  // Its own height, read once it is drawn and whenever it changes: its foot is kept off the toolbar.
+  useLayoutEffect(() => {
+    const element = form.current, view = element?.ownerDocument.defaultView
+    if (!element || !view?.ResizeObserver) return undefined
+    const watch = new view.ResizeObserver(() => setHeight(element.getBoundingClientRect().height))
+    watch.observe(element)
+    return () => watch.disconnect()
+  }, [id])
+  if (!panel) return null
+  const sending = status === 'sending' || panel.generating
+  const canSend = prompt.trim().length > 0 || references.files.length > 0
+  const place = placeGenerationPanel(panel.box, height, panel.view)
+  async function send(event) {
+    event?.preventDefault()
+    if (!canSend || sending || inFlight.current) return
+    inFlight.current = true
+    setStatus('sending'); setMessage('')
+    try {
+      await generation.submitImage({ id: panel.id, prompt, references: references.files })
+      setPrompt('')
+      references.clear()
+      setStatus('sent')
+    } catch (error) {
+      say(error instanceof Error ? error.message : text.failed)
+    } finally { inFlight.current = false }
+  }
+  const keyDown = event => {
+    if (event.key === 'Escape') { press(() => interaction.select('clear'), onError); return }
+    if (!sends(event)) return
+    event.preventDefault()
+    send(event)
+  }
+  const words = status === 'sending' ? text.sending : status === 'sent' ? text.sent : message
+  return h('form', {
+    ref: form, className: 'ui-gen', 'aria-label': text.name, 'data-status': status, onSubmit: send,
+    style: { '--ui-gen-x': `${place.x}px`, '--ui-gen-y': `${place.y}px`, '--ui-gen-w': `${place.w}px`, '--ui-gen-most': `${place.most}px` },
+  },
+  h(ModelPicker, { models: generation.models, disabled: sending }),
+  h(ReferenceRow, { references, warning: status === 'error' }),
+  h('textarea', {
+    className: 'ui-gen-prompt', 'aria-label': text.prompt, placeholder: text.placeholder, rows: 3, value: prompt, disabled: sending,
+    onChange: event => { setPrompt(event.target.value); if (status === 'error') say(null) },
+    onKeyDown: keyDown, onPaste: references.pasted,
+  }),
+  h('div', { className: 'ui-gen-footer' },
+    h('div', { className: 'ui-gen-status', 'aria-live': 'polite' }, words),
+    h('button', {
+      type: 'submit', className: 'ui-gen-send', 'aria-label': text.send, disabled: !canSend || sending || known.loading || !known.activeModelId,
+    }, h('span', null, sending ? text.generating : text.generate))))
+}

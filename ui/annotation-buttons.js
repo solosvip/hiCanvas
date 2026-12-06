@@ -7,16 +7,18 @@ import { uiText } from './text.js'
 export const ANNOTATION_STATUS_TIME = 2200
 // Each kind's name as the old one's, its icon and its words. The image's: 按标注修改 and 按标注生成网页;
 // a web page's (#443 part 4c): 按标注修改 and 按标注生图, whose icon gives way to the media tool's
-// (ImageUp, as the toolbar's) while it is sent, as the old one's.
-const image = uiText.imageToolbar.annotations, web = uiText.webToolbar.annotations
+// (ImageUp, as the toolbar's) while it is sent, as the old one's; a slide set's (part 5b): 按标注修改,
+// which says it was sent rather than done.
+const image = uiText.imageToolbar.annotations, web = uiText.webToolbar.annotations, slides = uiText.slidesToolbar.annotations
 const kinds = {
   edit: { testId: 'tool.cowart-annotation-edit', icon: Highlighter, words: image.edit },
   html: { testId: 'tool.cowart-annotation-html', icon: AppWindow, words: image.html },
   'page-edit': { testId: 'tool.cowart-html-draft-edit', icon: Highlighter, words: web.edit },
   'page-image': { testId: 'tool.cowart-html-draft-image', icon: ImagePlus, sending: ImageUp, words: web.image },
+  'slides-edit': { testId: 'tool.cowart-slides-annotation-edit', icon: Highlighter, words: slides.edit },
 }
 
-// The annotation buttons at the end of the image toolbar or a web page's (#443), as the old ones on
+// The annotation buttons at the end of the image toolbar, a web page's or a slide set's (#443), as the old ones on
 // 2026-12-05: an icon and its name, at least ui-annotation-edit, ui-annotation-html or ui-page-tool
 // wide. Pressed, it is greyed and cannot be pressed again until `send(kind, id)` is done; it then shows
 // a tick (sent) or a warning (not sent), coloured, for ANNOTATION_STATUS_TIME, or nothing when nothing

@@ -15,5 +15,7 @@
   "page-toolbar": 60,
   "slides-toolbar": 45,
   "link-dialog": 60,
+  "film-bar": 60,
+  "generation-panel": 55,
   "screen-reader": 60
 }

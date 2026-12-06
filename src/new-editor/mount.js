@@ -22,6 +22,7 @@ import { createFlattenUpload } from './flatten-upload.js'
 import { createAnnotationSend } from './annotation-send.js'
 import { keepPreferences } from './preferences.js'
 import { createPageEditing } from './page-edit.js'
+import { createImageGeneration } from './image-generation.js'
 
 // The page's own storage, or none where it is refused.
 const pageStorage = view => { try { return view.localStorage ?? null } catch { return null } }
@@ -147,6 +148,8 @@ export async function mountNewEditor(host, {
         exportSlides: createSlidesExport({ session, channel, document, host: canvas, theme: () => interaction.state.get().theme }),
         editPage: id => pageEdit.begin(id), finishPageEdit: id => pageEdit.finish(id),
       },
+      // The panel under an AI image frame: the image models and its prompt sent (#447).
+      generation: createImageGeneration({ session, channel, pageId }),
     })
     disposers.push(() => ui.unmount())
     media = createMediaIntake({ area: dropArea, canvas, session, interaction, metadata, onError: report })

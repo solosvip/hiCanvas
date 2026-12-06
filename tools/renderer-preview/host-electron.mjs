@@ -5,6 +5,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { installCaptureRetry } from './capture-retry.mjs'
 import { flattenStep, mediaIntake, rightPresses } from './host-media-steps.mjs'
+import { boardCursors } from './host-cursor-steps.mjs'
 
 installCaptureRetry(app)
 const manifest = JSON.parse(readFileSync(process.argv.at(-1), 'utf8'))
@@ -268,6 +269,9 @@ app.whenReady().then(async () => {
     await run(`[...document.querySelectorAll('.tlui-toast__title')].at(-1).closest('li').querySelector('button').click(); 0`)
     const store = (await api('/api/canvas')).snapshot.store
     await elsewhere([{ type: 'delete', ids: Object.values(store).filter(record => record.type === 'image').map(record => record.id) }])
+    report.oldEditor.cursors = await boardCursors(tools, {
+      shapes: ['b', 'c', 'a'].map(name => `.tl-shape[data-shape-id="shape:${name}"]`), ground: '.tl-background',
+    })
     // Picking the same rectangles there saves the same description the new editor saved: only
     // what it saved after the first click counts (the new editor's is still there before).
     const onScreen = (view, [x, y]) => [Math.round((x + view.x) * view.z), Math.round((y + view.y) * view.z)]
@@ -426,6 +430,9 @@ app.whenReady().then(async () => {
     report.media = await mediaIntake(tools, { shape: id => `.hicanvas-new-editor [data-shape-id="${id}"]`, said: failure })
     report.presses = await rightPresses(tools)
     report.flattened = await flattenStep(tools, 'shape:a')
+    report.cursors = await boardCursors(tools, {
+      shapes: ['b', 'c'].map(name => `.hicanvas-new-editor [data-shape-id="shape:${name}"]`), ground: '.hicanvas-new-editor-canvas',
+    })
     // The board deleted elsewhere while it is open (H16): the new editor hears it at once and the
     // start page says so.
     const home = () => run(`document.querySelector('.hc-board-home h1')?.textContent ?? null`)

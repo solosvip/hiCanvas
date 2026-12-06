@@ -9,7 +9,9 @@ import { readImageToolbar } from './image-toolbar-scenario.mjs'
 import { readVideoToolbar } from './video-toolbar-scenario.mjs'
 import { adjustPageToolbar, readPageToolbar } from './page-toolbar-scenario.mjs'
 import { adjustSlidesToolbar, readSlidesToolbar, slidesBoard } from './slides-toolbar-scenario.mjs'
+import { generationBoard, readGenerationPanel } from './generation-panel-scenario.mjs'
 import { adjustLinkDialog, readLinkDialog } from './link-dialog-scenario.mjs'
+import { adjustFilmBar, readFilmBar } from './film-bar-scenario.mjs'
 import { adjustScreenReader, readScreenReader, screenReaderBoard } from './screen-reader-scenario.mjs'
 
 // The parts of the new editor's interface held to readings of the old one's, by name: the steps
@@ -246,6 +248,21 @@ export const readingParts = Object.freeze({
     name: '编辑链接对话框', read: readLinkDialog, readings: 'link-dialog-readings.json', ready: '[data-testid="main-menu.button"]', port: 43417,
     adjust: adjustLinkDialog,
   },
+  // The play bar under a film (#510), on films the steps add themselves (shown from the content host);
+  // what is left out on purpose is in film-bar-scenario.mjs.
+  'film-bar': {
+    name: '影片播放条', read: readFilmBar, readings: 'film-bar-readings.json', ready: '[data-testid="main-menu.button"]', port: 43419,
+    content: true, adjust: adjustFilmBar,
+  },
+  // The panel under a chosen AI image frame (#447), on a board with two AI image frames and two made-up
+  // image models (`board`). Differences on purpose (the feature list's): in the dark theme the old card
+  // stays light, this one takes the dark colours (DESIGN.md), so there each colour is left out and the
+  // rest compared; Esc on the models' list shuts it, and the old one lets the frame go too, so all that
+  // is compared then is that the list is shut. The board holding the focus is named by each its own way.
+  'generation-panel': {
+    name: 'AI 图片生成面板', read: readGenerationPanel, readings: 'generation-panel-readings.json', ready: '[data-testid="main-menu.button"]', port: 43418,
+    board: generationBoard, adjust: adjustGenerationPanel,
+  },
   // What only the keys and a screen reader meet (#498), on one of each kind of object; what is left out
   // on purpose is in screen-reader-scenario.mjs.
   'screen-reader': {
@@ -253,3 +270,15 @@ export const readingParts = Object.freeze({
     board: screenReaderBoard, adjust: adjustScreenReader,
   },
 })
+
+function adjustGenerationPanel(reading, old, theme) {
+  reading.menuEscaped = reading.menuEscaped?.menu ?? null
+  const walk = value => {
+    if (Array.isArray(value)) return value.map(walk)
+    if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, walk(inner)]))
+    if (typeof value !== 'string') return value
+    const body = old && value === 'tldraw' ? '画板' : value
+    return theme === 'dark' ? body.replaceAll(/rgba?\([^)]*\)/g, '（深色用自己的颜色）') : body
+  }
+  Object.assign(reading, walk(reading))
+}

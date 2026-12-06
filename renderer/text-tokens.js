@@ -18,6 +18,7 @@ export const filmShadowFall = 10
 export const filmShadowBlur = 30
 export const embedRadius = 8
 export const cardRadius = 6
+export const filmBarBreakpoint = 600
 export const cardPaints = Object.freeze({
   light: Object.freeze({ background: '#fcfcfc', border: '#ffffff', ink: '#2e2e2e', line: '#e8e8e8', muted: '#0000000b', copy: '#00000005' }),
   dark: Object.freeze({ background: '#202025', border: '#353442', ink: '#d9d9d9', line: '#33333d', muted: '#ffffff0d', copy: '#ffffff05' }),
