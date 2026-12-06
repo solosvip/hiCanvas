@@ -39,7 +39,13 @@ export function attachCanvasInput(host, interaction, { onError = () => {}, mac }
     if (target?.closest?.('button')) return { owner: target.closest('[role="toolbar"]') ? 'toolbar-button' : 'button' }
     return { owner: !target || target === document?.body || target === host || host.contains?.(target) ? 'canvas' : 'form' }
   }
-  const reportContext = target => interaction.setInputContext({ ...owner(target), ownsArrows: Boolean(target?.closest?.('[data-canvas-own-arrows]')), isComposing: composing })
+  // Whether the focused button's hint shows (#461): an open hint describes its button, which names it
+  // (a button's own state marks, a menu's or a toggle's, would hide the hint's).
+  const hinting = target => (target?.closest?.('button, a')?.getAttribute('aria-describedby') ?? '').split(/\s+/)
+    .some(id => id && document?.getElementById?.(id)?.getAttribute('role') === 'tooltip')
+  const reportContext = target => interaction.setInputContext({
+    ...owner(target), ownsArrows: Boolean(target?.closest?.('[data-canvas-own-arrows]')), hinting: hinting(target), isComposing: composing,
+  })
   const point = event => {
     const box = host.getBoundingClientRect?.() || { left: 0, top: 0 }
     return { x: event.clientX - box.left, y: event.clientY - box.top }

@@ -146,8 +146,9 @@ export async function focusSmoke(target, output) {
       await control(kind)
       const selection = (await state()).selectedIds
       await key('Escape')
-      if (kind === 'toolbar') {
-        check((await state()).selectedIds.length === 0 && await evaluate('document.activeElement.id') === 'canvas', '工具栏Esc未清选择并回焦')
+      // Esc on any button is the board's, as in the old app (#461); a link keeps it.
+      if (kind !== 'anchor') {
+        check((await state()).selectedIds.length === 0 && await evaluate('document.activeElement.id') === 'canvas', `${kind}/Esc未清选择并回焦`)
       } else check(JSON.stringify((await state()).selectedIds) === JSON.stringify(selection), `${kind}/Esc不应清选择`)
       check(!await key('F24'), '未知键不应阻止默认')
       await remember(`${kind}-native-activation-and-escape`)
@@ -169,8 +170,9 @@ export async function focusSmoke(target, output) {
       await control(kind)
       check((await state()).selectedShapes[0].x === 330 && (await state()).mode === 'dragging', `${kind}转焦点提前取消拖动`)
       await key('Escape')
-      if (kind === 'toolbar') check((await state()).selectedShapes[0].x === 300 && await evaluate('document.activeElement.id') === 'canvas', '工具栏活动Esc未回滚和回焦')
-      else check((await state()).selectedShapes[0].x === 330 && (await state()).mode === 'dragging', `${kind}活动Esc不应取消`)
+      if (kind !== 'anchor') {
+        check((await state()).selectedShapes[0].x === 300 && await evaluate('document.activeElement.id') === 'canvas', `${kind}活动Esc未回滚和回焦`)
+      } else check((await state()).selectedShapes[0].x === 330 && (await state()).mode === 'dragging', `${kind}活动Esc不应取消`)
       await mouse('mouseUp', 410, 270); await until(s => !s.submitting, 'drag release')
       await remember(`${kind}-active-escape`)
     }

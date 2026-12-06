@@ -75,7 +75,7 @@ test('工具栏Esc实际取消以后只请求一次画布焦点，repeat和keyup
   } finally { f.close() }
 })
 
-test('非输入控件保留激活、四方向及Space组合，不取消普通按钮上的活动指针', async () => {
+test('非输入控件保留激活、四方向及Space组合；链接上的Esc不取消活动指针（按钮上的归画板，#461）', async () => {
   for (const owner of ['button', 'toolbar-button', 'anchor', 'menu-trigger']) {
     const f = await fixture()
     try {
@@ -88,7 +88,8 @@ test('非输入控件保留激活、四方向及Space组合，不取消普通按
       assert.deepEqual(f.interaction.state.get().camera, { x: 0, y: 0, z: 1 })
       assert.equal(f.interaction.state.get().temporaryTool, null)
       assert.deepEqual(f.interaction.state.get().selectedIds, ['shape:a', 'shape:b'])
-      if (owner !== 'toolbar-button') {
+      // Esc on a button is the board's (#461); only a link keeps it, and the drag goes on.
+      if (owner === 'anchor') {
         f.pointer('down', 150, 150); f.pointer('move', 180, 180)
         assert.equal(f.key('Escape'), false)
         assert.equal(f.session.store.get('shape:a').x, 130)
@@ -124,7 +125,7 @@ test('非输入控件上Tab与Shift+Tab留给浏览器移动焦点，不切换�
   } finally { f.close() }
 })
 
-test('真实拖动中焦点从画布转到按钮仍保留预览；只有工具栏Esc才取消并回焦', async () => {
+test('真实拖动中焦点从画布转到按钮仍保留预览；按钮上的Esc取消并回焦（#461），链接上的不', async () => {
   for (const owner of ['button', 'toolbar-button', 'anchor', 'menu-trigger']) {
     const requests = [], f = await fixture({ onRequestFocus: target => requests.push(target) })
     try {
@@ -132,7 +133,7 @@ test('真实拖动中焦点从画布转到按钮仍保留预览；只有工具�
       f.interaction.setInputContext({ owner })
       assert.equal(f.session.store.get('shape:a').x, 130, owner)
       assert.equal(f.session.state.get().isGestureActive, true)
-      if (owner === 'toolbar-button') {
+      if (owner !== 'anchor') {
         assert.equal(f.key('Escape'), true); assert.equal(f.session.store.get('shape:a').x, 100)
         assert.deepEqual(requests, ['canvas']); assert.equal(f.commits.length, 0)
       } else {
@@ -239,5 +240,29 @@ test('自带方向控件保留窗口捕获方向，但它明确转交小地图�
     f.key('ArrowRight', { target: 'minimap' }, 'key_up')
     assert.deepEqual(f.interaction.state.get().selectedIds, ['shape:a', 'shape:b'])
     assert.equal(f.commits.length, 0)
+  } finally { f.close() }
+})
+
+// #461, measured on the old app: Esc closes what lies on top first. With a button's hint showing it
+// closes the hint alone; with none, on any button (a toolbar's, the style panel's, the main menu's
+// or the zoom menu's while shut), it is the board's: what is chosen is let go and the focus goes to
+// the board. An open menu, a link and the board's own inputs keep theirs.
+test('Esc 在按钮上：提示开着只关提示；没有提示时工具栏、普通、菜单按钮都交给画板，取消选中、焦点回画板，同旧版', async () => {
+  const requests = [], f = await fixture({ onRequestFocus: target => requests.push(target) })
+  const chosen = () => f.interaction.state.get().selectedIds.length
+  try {
+    for (const owner of ['toolbar-button', 'button', 'menu-trigger']) {
+      f.interaction.select('all'); requests.length = 0
+      f.interaction.setInputContext({ owner, hinting: true })
+      assert.ok(!f.key('Escape'), `${owner}：提示开着`); assert.equal(chosen(), 2); assert.deepEqual(requests, [])
+      f.interaction.setInputContext({ owner })
+      assert.ok(f.key('Escape'), `${owner}：没有提示`); assert.equal(chosen(), 0); assert.deepEqual(requests, ['canvas'])
+    }
+    for (const context of [{ owner: 'menu-trigger', expanded: true }, { owner: 'anchor' }, { owner: 'menu', hinting: true }, { owner: 'form' }]) {
+      f.interaction.select('all'); requests.length = 0
+      f.interaction.setInputContext(context)
+      assert.ok(!f.key('Escape'), JSON.stringify(context)); assert.equal(chosen(), 2); assert.deepEqual(requests, [])
+    }
+    assert.equal(f.interaction.state.get().inputContext.hinting, false, '只有按钮一类才记提示开着')
   } finally { f.close() }
 })
