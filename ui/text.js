@@ -165,6 +165,11 @@ export const uiText = Object.freeze({
       name: 'AI 影片生成', placeholder: '描述影片内容、镜头和节奏，默认 15 秒', send: '发送影片生成请求', styles: '影片风格',
       length: '时长', seconds: '秒', lengthName: '影片时长（秒）',
     }),
+    // An empty AI slide set's (#447 part 3): its own words over the web page frame's, and how many pages.
+    slides: Object.freeze({
+      name: 'AI 幻灯片生成', prompt: '自定义幻灯片提示词', placeholder: '描述你想生成的幻灯片，或将图片和网页放进幻灯片…',
+      send: '发送幻灯片生成请求', pages: '页数', pagesName: '幻灯片页数', count: n => `${n} 页`, custom: '自定义', customName: '自定义幻灯片页数',
+    }),
     filmStyles: Object.freeze({
       'product-launch': ['产品发布', '材质、镜头与产品亮点'], 'kinetic-type': ['动态文字', '字形变换与节拍排版'],
       'abstract-physics': ['抽象物理', '碰撞、弹性与连续形变'], 'editorial-story': ['叙事短片', '分镜叙事与纸感拼贴'],

@@ -286,6 +286,32 @@ colors:
   ui-gen-film-field-line-dark: "#3f3f4a"
   ui-gen-film-field-off-ink: "#545454"
   ui-gen-film-field-off-ink-dark: "#6e7477"
+  ui-gen-pages: "#ffffff"
+  ui-gen-pages-dark: "#ffffff0d"
+  ui-gen-pages-ink: "#18181b"
+  ui-gen-pages-ink-dark: "#d9d9d9"
+  ui-gen-pages-line: "#e4e4e7"
+  ui-gen-pages-line-dark: "#3f3f4a"
+  ui-gen-pages-hover: "#fafafa"
+  ui-gen-pages-hover-dark: "#ffffff17"
+  ui-gen-pages-hover-line: "#d4d4d8"
+  ui-gen-pages-hover-line-dark: "#52525c"
+  ui-gen-pages-muted: "#71717a"
+  ui-gen-pages-muted-dark: "#9a9ea3"
+  ui-gen-pages-shadow: "#0000000a"
+  ui-gen-pages-shadow-dark: "#00000033"
+  ui-gen-pages-focus: "#18181b2e"
+  ui-gen-pages-focus-dark: "#ffffff3d"
+  ui-gen-pages-menu-far: "#0000001a"
+  ui-gen-pages-menu-far-dark: "#00000080"
+  ui-gen-pages-menu-near: "#0000000f"
+  ui-gen-pages-menu-near-dark: "#00000066"
+  ui-gen-pages-option-hover: "#f4f4f5"
+  ui-gen-pages-option-hover-dark: "#ffffff12"
+  ui-gen-pages-field-focus: "#a1a1aa"
+  ui-gen-pages-field-focus-dark: "#6b6b76"
+  ui-gen-pages-field-halo: "#18181b1a"
+  ui-gen-pages-field-halo-dark: "#ffffff1f"
   ui-bar-shadow-near: "#00000029"
   ui-bar-shadow-near-dark: "#000000aa"
   ui-bar-shadow-mid: "#0000003d"
@@ -447,6 +473,11 @@ typography:
     lineHeight: 1.5
   ui-gen-film-length:
     fontSize: 12px
+  ui-gen-pages:
+    fontSize: 13px
+  ui-gen-pages-on:
+    fontSize: 13px
+    fontWeight: 500
 spacing:
   shape-link-hit: 44px
   shape-link-icon: 15px
@@ -635,6 +666,24 @@ spacing:
   ui-gen-film-letter-dip: 0.4px
   ui-gen-film-small-drop: 1.8px
   ui-gen-film-small-lift: 0.5px
+  ui-gen-pages-gap: 8px
+  ui-gen-pages-trigger-gap: 6px
+  ui-gen-pages-pad-left: 11px
+  ui-gen-pages-pad-right: 10px
+  ui-gen-pages-menu-offset: 6px
+  ui-gen-pages-menu: 132px
+  ui-gen-pages-menu-pad: 4px
+  ui-gen-pages-option: 34px
+  ui-gen-pages-option-pad: 9px
+  ui-gen-pages-field: 58px
+  ui-gen-pages-field-pad: 8px
+  ui-gen-pages-shadow-y: 1px
+  ui-gen-pages-shadow-blur: 2px
+  ui-gen-pages-menu-far-y: 10px
+  ui-gen-pages-menu-far-blur: 30px
+  ui-gen-pages-menu-near-y: 2px
+  ui-gen-pages-menu-near-blur: 8px
+  ui-gen-pages-focus: 2px
   ui-gen-pad: 16px
   ui-gen-gap: 10px
   ui-gen-reference: 56px
@@ -845,6 +894,8 @@ rounded:
   ui-show-control: 8px
   ui-gen-film: 9px
   ui-gen-film-field: 6px
+  ui-gen-pages: 10px
+  ui-gen-pages-option: 7px
   minimap-viewport: 3.6px
 motion:
   toast-in: 200ms
@@ -858,6 +909,7 @@ motion:
   ui-gen-film-orbit: 620ms
   ui-gen-film-clap: 580ms
   ui-gen-film-flow: 620ms
+  ui-gen-pages-turn: 120ms
 opacity:
   ui-sending: 0.65
   film-bar-disabled: 0.4
@@ -868,8 +920,11 @@ opacity:
   ui-gen-film-flicker: 0.65
   ui-gen-film-hidden: 0
   ui-gen-film-shown: 1
+  ui-gen-pages-unticked: 0
+  ui-gen-pages-ticked: 1
 layer:
   ui-gen-menu: 1
+  ui-gen-pages: 20
   ui-show: 10000
   ui-show-header: 2
 components:
@@ -1012,6 +1067,8 @@ AI 图片框下面的生成面板（`ui/generation-panel.js`、`ui/generation-pa
 AI 网页框下面的面板（同一个 `ui/generation-panel.js`，#447 第二部分，2026-12-06 对照旧版实测，浅色深色读数相等，读数在 `tools/ui-preview/draft-panel-readings.json`）：同一张卡片、同样的摆法和各部分样子，没有模型那一行，高 ui-gen-height-page，三行；最后一行左边的发送情况包在按字宽排的一段里（和右边的「发送」之间隔 ui-gen-footer-gap，旧版给影片的时长留的位置）。
 
 AI 影片框下面的面板（`ui/film-options.js`、`ui/film-options.css`，#447 第二部分之二，2026-12-06 对照旧版实测，浅色深色读数相等，读数在 `tools/ui-preview/film-panel-readings.json`）：网页框那张卡片，高 ui-gen-height-film，提示词至少 ui-gen-film-prompt 高。影片风格是一排按钮，彼此隔 ui-gen-film-gap：至少 ui-gen-film-button 高，内边距 ui-gen-film-pad-y、ui-gen-film-pad-x，字 ui-gen-film，ui-gen-film 底、ui-gen-film-line 细边、ui-gen-film-ink 字、圆角 ui-gen-film；悬停换 ui-gen-film-hover 底、ui-gen-film-hover-line 边、ui-gen-film-on-ink 字，选中的换 ui-gen-film-on 底、ui-gen-film-on-line 边，颜色过渡 ui-gen-film-hover；键盘到它时 ui-gen-film-focus 色的环，宽和离开都是 ui-gen-film-focus；不能按时透明度 ui-gen-film-off。图标的手势同旧版：火箭先退 ui-gen-film-launch-back、再冲 ui-gen-film-launch-up、落定前回 ui-gen-film-launch-settle，火焰闪到 ui-gen-film-flicker，都用 ui-gen-film-launch 那么久；大字母升 ui-gen-film-letter-rise、回落 ui-gen-film-letter-dip，小字母晚 ui-gen-film-type-after 降 ui-gen-film-small-drop、再抬 ui-gen-film-small-lift，用 ui-gen-film-type；轨道 ui-gen-film-orbit、场记板 ui-gen-film-clap、数据流的小点（平时 ui-gen-film-hidden，走时 ui-gen-film-shown）ui-gen-film-flow。时长在最后一行开头，字 ui-gen-film-length、ui-gen-film-ink 色，和后面隔 ui-gen-film-length-gap；输入框 ui-gen-film-field 宽，内边距 ui-gen-film-field-pad-y、ui-gen-film-field-pad-x，ui-gen-film-field 底、ui-gen-film-field-line 边、ui-gen-film-field-ink 字、圆角 ui-gen-film-field，有焦点时不画环（光标说明它在这），不能改时字换 ui-gen-film-field-off-ink。深色画板上用各自的 -dark 色（旧版还是浅色）。
+
+还没有页的 AI 幻灯片下面的面板（`ui/slides-pages.js`、`ui/slides-pages.css`，#447 第三部分，2026-12-06 对照旧版实测，浅色深色读数相等，读数在 `tools/ui-preview/slides-panel-readings.json`）：网页框那张卡片，最后一行右边是页数、自定义输入框和「发送」，彼此隔 ui-gen-pages-gap。页数按钮 ui-gen-footer 高，左右内边距 ui-gen-pages-pad-left、ui-gen-pages-pad-right，里面隔 ui-gen-pages-trigger-gap，字 ui-gen-pages；ui-gen-pages 底、ui-gen-pages-line 边、ui-gen-pages-ink 字、圆角 ui-gen-pages，下面一层 ui-gen-pages-shadow 的薄影（向下 ui-gen-pages-shadow-y、模糊 ui-gen-pages-shadow-blur）；「页数」两个字和箭头用 ui-gen-pages-muted；悬停和列表开着时换 ui-gen-pages-hover 底、ui-gen-pages-hover-line 边，箭头用 ui-gen-pages-turn 翻过来；键盘到它时 ui-gen-pages-focus 色的环，宽和离开都是 ui-gen-pages-focus。列表在按钮上方 ui-gen-pages-menu-offset、右边对齐，层级 ui-gen-pages，至少 ui-gen-pages-menu 宽，内边距 ui-gen-pages-menu-pad，ui-gen-menu 底、ui-gen-pages-line 边、圆角 ui-gen-pages，两层影（ui-gen-pages-menu-far 向下 ui-gen-pages-menu-far-y 模糊 ui-gen-pages-menu-far-blur，ui-gen-pages-menu-near 向下 ui-gen-pages-menu-near-y 模糊 ui-gen-pages-menu-near-blur）；每行 ui-gen-pages-option 高，左右 ui-gen-pages-option-pad，圆角 ui-gen-pages-option，悬停或键盘到时 ui-gen-pages-option-hover 底，选中的字 ui-gen-pages-on、勾从 ui-gen-pages-unticked 变 ui-gen-pages-ticked。自定义输入框 ui-gen-pages-field 宽、ui-gen-footer 高，左右 ui-gen-pages-field-pad，数字居中、不要上下箭头，底、边、影同页数按钮；有焦点时边换 ui-gen-pages-field-focus，外面一圈 ui-gen-pages-focus 宽的 ui-gen-pages-field-halo。深色画板上用各自的 -dark 色（旧版还是浅色）。
 
 层级（#447）：官方格式没有「谁压在谁上面」这一组，令牌区另加 `layer:`，每项是不带单位的整数，由 `npm run design:tokens` 写成 `--layer-<名字>`；界面里的 z-index 只能引用它。新界面靠先后次序叠放，只有次序做不到时才加一项。
 

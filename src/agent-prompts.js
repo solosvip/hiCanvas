@@ -256,6 +256,17 @@ export const AI_DRAFT_GENERATION_PROMPT_PREFIX = [
   '完成后调用 Cowart MCP 工具 insert_cowart_html_draft，把 htmlContent 写入当前 page 的 canvas/pages/<page-id>/assets/，并替换对应 AI HTML 框为 HTML embed。'
 ].join('\n')
 
+// What an empty AI slide set's panel asks the Agent for (#447 part 3), before the set and the prompt.
+export const AI_SLIDES_GENERATION_PROMPT_PREFIX = [
+  '[@Cowart](plugin://cowart@cowart-github) 生成 AI Slides',
+  COWART_WIDGET_ALREADY_OPEN_PROMPT_LINE,
+  '',
+  '请根据下面的 prompt 生成一套视觉与叙事连贯的 AI Slides。',
+  '每一页都必须是完整、独立、可运行的单文件 HTML；CSS 和 JS 尽量内联。',
+  '每页画布固定为 1024 x 576（16:9），不要生成 bitmap，不要调用 insert_cowart_image。',
+  ...AI_HTML_LOCAL_ASSET_PROMPT_LINES
+].join('\n')
+
 // An AI frame's slot as the prompt names it: its size (the old one's for a frame it cannot read) and
 // proportion, by a preset's name when it is one of theirs.
 export function formatAiImageGenerationTarget(shape) {
@@ -334,4 +345,30 @@ export function buildAiFilmGenerationPrompt({ holderShape, userPrompt, reference
     canvasContext,
     alreadyOpenLine: COWART_WIDGET_ALREADY_OPEN_PROMPT_LINE
   })
+}
+
+// An empty AI slide set's request to the Agent (#447 part 3): the set, how many pages, the references and
+// the prompt, and how each page is to be put in it.
+export function buildAiSlidesGenerationPrompt({ slidesShape, pageCount, userPrompt, references, referenceAttached }) {
+  const referenceLines = aiImageReferenceLines({ references, referenceAttached })
+  return [
+    AI_SLIDES_GENERATION_PROMPT_PREFIX,
+    '',
+    `Cowart AI Slides frame: ${slidesShape.id}`,
+    `Required page count: exactly ${pageCount}.`,
+    'Create the deck as a coherent sequence with a clear opening, development, and conclusion.',
+    ...referenceLines,
+    '',
+    'Required tool calls after generating the HTML pages:',
+    `- Call insert_cowart_html_draft exactly ${pageCount} times, once per page, in page order.`,
+    `- For every call set draftShapeId to "${slidesShape.id}".`,
+    '- Set replaceDraftHolder: false, updateExistingDraft: false, matchAnchor: false, displayWidth: 1024, and displayHeight: 576.',
+    `- Set shapeMeta.cowartAiSlidesParentShapeId to "${slidesShape.id}".`,
+    `- Set shapeMeta.cowartAiSlidesGeneratedPageCount to ${pageCount}, and shapeMeta.cowartAiSlidesGeneratedPage to the 1-based page number.`,
+    '- Use unique ordered file names such as slide-01.html, slide-02.html, and so on.',
+    '- Do not replace or delete the AI Slides frame.',
+    '',
+    'Prompt:',
+    userPrompt.trim()
+  ].join('\n')
 }
