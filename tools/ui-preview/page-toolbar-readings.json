@@ -1,0 +1,1380 @@
+{
+ "taken": "2026-12-05",
+ "from": "旧版界面的发布构建（vite build 后由本机预览服务打开），离屏 Electron 1440×900，系统浅色、深色由 ⌘/ 切换，合成画板上三个形状、一个生成的网页和一部生成的影片（各自带 HTML 文件，影片 3 秒）；步骤与读法都在 page-toolbar-scenario.mjs，两边同一套（#443 第四部分）。导出的文件只读名字、类型和内容（HTML 的文字、图片的尺寸），不存盘；合成影片在检查里渲染不出来，读的是旧版说明原因的那一格。",
+ "readings": {
+  "light": {
+   "bar": {
+    "box": [
+     992,
+     252,
+     417,
+     40
+    ],
+    "color": "rgb(252, 252, 252)",
+    "radius": "9px",
+    "rim": [
+     "0",
+     "0",
+     "0",
+     "0"
+    ],
+    "box-shadow": "rgba(0, 0, 0, 0.28) 0px 1px 2px 0px, rgba(0, 0, 0, 0.14) 0px 2px 6px 0px, rgb(255, 255, 255) 0px 0px 0px 1px inset",
+    "padding": "0px 2px",
+    "items": [
+     [
+      "tool.cowart-export",
+      0,
+      0,
+      93,
+      40
+     ],
+     [
+      "tool.cowart-html-draft-dom-edit",
+      89,
+      0,
+      112,
+      40
+     ],
+     [
+      "tool.cowart-html-draft-edit",
+      197,
+      0,
+      112,
+      40
+     ],
+     [
+      "tool.cowart-html-draft-image",
+      305,
+      0,
+      112,
+      40
+     ]
+    ]
+   },
+   "looks": [
+    [
+     "tool.cowart-export",
+     {
+      "tile": null,
+      "ring": null,
+      "color": "rgb(46, 46, 46)",
+      "background-color": "rgba(0, 0, 0, 0)",
+      "border-radius": "0px",
+      "cursor": "pointer",
+      "label": "导出",
+      "pressed": null,
+      "tab": -1,
+      "shape": [
+       "path d=M12 15V3",
+       "path d=M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4",
+       "path d=m7 10 5 5 5-5"
+      ],
+      "icon": {
+       "at": [
+        12,
+        12,
+        16,
+        16
+       ],
+       "color": "rgb(46, 46, 46)"
+      },
+      "mark": null,
+      "disabled": false
+     }
+    ],
+    [
+     "tool.cowart-html-draft-dom-edit",
+     {
+      "tile": null,
+      "ring": null,
+      "color": "rgb(46, 46, 46)",
+      "background-color": "rgba(0, 0, 0, 0)",
+      "border-radius": "0px",
+      "cursor": "pointer",
+      "label": "编辑文本",
+      "pressed": null,
+      "tab": -1,
+      "shape": [
+       "path d=M12 4v16",
+       "path d=M4 7V5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v2",
+       "path d=M9 20h6"
+      ],
+      "icon": {
+       "at": [
+        19.5,
+        12.5,
+        15,
+        15
+       ],
+       "color": "rgb(46, 46, 46)"
+      },
+      "mark": null,
+      "disabled": false
+     }
+    ],
+    [
+     "tool.cowart-html-draft-edit",
+     {
+      "tile": null,
+      "ring": null,
+      "color": "rgb(46, 46, 46)",
+      "background-color": "rgba(0, 0, 0, 0)",
+      "border-radius": "0px",
+      "cursor": "pointer",
+      "label": "按标注修改",
+      "pressed": null,
+      "tab": -1,
+      "shape": [
+       "path d=m9 11-6 6v3h9l3-3",
+       "path d=m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"
+      ],
+      "icon": {
+       "at": [
+        13,
+        12.5,
+        15,
+        15
+       ],
+       "color": "rgb(46, 46, 46)"
+      },
+      "mark": null,
+      "disabled": false
+     }
+    ],
+    [
+     "tool.cowart-html-draft-image",
+     {
+      "tile": null,
+      "ring": null,
+      "color": "rgb(46, 46, 46)",
+      "background-color": "rgba(0, 0, 0, 0)",
+      "border-radius": "0px",
+      "cursor": "pointer",
+      "label": "按标注生图",
+      "pressed": null,
+      "tab": -1,
+      "shape": [
+       "path d=M16 5h6",
+       "path d=M19 2v6",
+       "path d=M21 11.5V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7.5",
+       "path d=m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21",
+       "circle cx=9 cy=9 r=2"
+      ],
+      "icon": {
+       "at": [
+        13,
+        12.5,
+        15,
+        15
+       ],
+       "color": "rgb(46, 46, 46)"
+      },
+      "mark": null,
+      "disabled": false
+     }
+    ]
+   ],
+   "button": {
+    "status": "idle",
+    "label": "导出",
+    "text": "导出",
+    "expanded": "false",
+    "disabled": false,
+    "color": "rgb(46, 46, 46)",
+    "opacity": "1",
+    "icon": [
+     16,
+     16
+    ],
+    "turn": "none",
+    "chevron": "rgb(113, 113, 122)"
+   },
+   "hint": {
+    "at": [
+     27,
+     -31,
+     40,
+     21
+    ],
+    "point": [
+     42,
+     -10,
+     10,
+     5
+    ],
+    "text": "导出",
+    "background-color": "rgb(9, 11, 12)",
+    "color": "rgb(255, 255, 255)",
+    "padding": "2px 8px",
+    "border-radius": "4px",
+    "font-size": "12px",
+    "font-weight": "400",
+    "line-height": "normal",
+    "pointColor": "rgb(9, 11, 12)"
+   },
+   "open": {
+    "menu": {
+     "from": 0,
+     "above": 6,
+     "width": 132,
+     "height": 78,
+     "label": "导出格式",
+     "focused": false,
+     "background-color": "rgb(255, 255, 255)",
+     "border-top-width": "1px",
+     "border-top-color": "rgb(228, 228, 231)",
+     "border-radius": "10px",
+     "box-shadow": "rgba(0, 0, 0, 0.1) 0px 10px 30px 0px, rgba(0, 0, 0, 0.06) 0px 2px 8px 0px",
+     "padding": "4px",
+     "rows": [
+      [
+       "导出为图片",
+       5,
+       5,
+       122,
+       34,
+       [
+        9,
+        10,
+        14,
+        14
+       ],
+       31,
+       "Inter, ui-sans-serif, system-ui, -apple-system, \"system-ui\", \"Segoe UI\", sans-serif",
+       "13px",
+       "400",
+       "rgb(24, 24, 27)",
+       "rgb(255, 255, 255)",
+       "7px"
+      ],
+      [
+       "导出为 HTML",
+       5,
+       39,
+       122,
+       34,
+       [
+        9,
+        10,
+        14,
+        14
+       ],
+       31,
+       "Inter, ui-sans-serif, system-ui, -apple-system, \"system-ui\", \"Segoe UI\", sans-serif",
+       "13px",
+       "400",
+       "rgb(24, 24, 27)",
+       "rgb(255, 255, 255)",
+       "7px"
+      ]
+     ]
+    },
+    "button": {
+     "status": "idle",
+     "label": "导出",
+     "text": "导出",
+     "expanded": "true",
+     "disabled": false,
+     "color": "rgb(46, 46, 46)",
+     "opacity": "1",
+     "icon": [
+      16,
+      16
+     ],
+     "turn": "matrix(-1, 0, 0, -1, 0, 0)",
+     "chevron": "rgb(113, 113, 122)"
+    },
+    "hovered": [
+     [
+      "导出为图片",
+      5,
+      5,
+      122,
+      34,
+      [
+       9,
+       10,
+       14,
+       14
+      ],
+      31,
+      "Inter, ui-sans-serif, system-ui, -apple-system, \"system-ui\", \"Segoe UI\", sans-serif",
+      "13px",
+      "400",
+      "rgb(24, 24, 27)",
+      "rgb(244, 244, 245)",
+      "7px"
+     ],
+     [
+      "导出为 HTML",
+      5,
+      39,
+      122,
+      34,
+      [
+       9,
+       10,
+       14,
+       14
+      ],
+      31,
+      "Inter, ui-sans-serif, system-ui, -apple-system, \"system-ui\", \"Segoe UI\", sans-serif",
+      "13px",
+      "400",
+      "rgb(24, 24, 27)",
+      "rgb(255, 255, 255)",
+      "7px"
+     ]
+    ]
+   },
+   "again": [
+    null,
+    "false"
+   ],
+   "escaped": [
+    null,
+    false
+   ],
+   "pressedAway": [
+    null,
+    false
+   ],
+   "html": {
+    "seen": [
+     {
+      "status": "sent",
+      "label": "导出完成",
+      "text": "导出",
+      "expanded": "false",
+      "disabled": false,
+      "color": "rgb(31, 143, 77)",
+      "opacity": "1",
+      "icon": [
+       16,
+       16
+      ],
+      "turn": "none",
+      "chevron": "rgb(113, 113, 122)"
+     },
+     {
+      "status": "idle",
+      "label": "导出",
+      "text": "导出",
+      "expanded": "false",
+      "disabled": false,
+      "color": "rgb(46, 46, 46)",
+      "opacity": "1",
+      "icon": [
+       16,
+       16
+      ],
+      "turn": "none",
+      "chevron": "rgb(113, 113, 122)"
+     }
+    ],
+    "files": [
+     {
+      "name": "probe-page.html",
+      "kind": "text/html",
+      "text": "<!doctype html><html><head><meta charset=\"utf-8\"><title>Probe page</title><style>body{margin:0;font:28px sans-serif;background:#f6efe2;color:#333}h1{margin:40px}</style></head><body><h1>Probe page</h1><p style=\"margin:40px\">Synthetic content.</p></body></html>"
+     }
+    ],
+    "failure": null
+   },
+   "image": {
+    "seen": [
+     {
+      "status": "sending",
+      "label": "正在导出",
+      "text": "正在导出",
+      "expanded": "false",
+      "disabled": true,
+      "color": "rgb(110, 116, 119)",
+      "opacity": "0.65",
+      "icon": [
+       16,
+       16
+      ],
+      "turn": "none",
+      "chevron": "rgb(113, 113, 122)"
+     },
+     {
+      "status": "sent",
+      "label": "导出完成",
+      "text": "导出",
+      "expanded": "false",
+      "disabled": false,
+      "color": "rgb(31, 143, 77)",
+      "opacity": "1",
+      "icon": [
+       16,
+       16
+      ],
+      "turn": "none",
+      "chevron": "rgb(113, 113, 122)"
+     },
+     {
+      "status": "idle",
+      "label": "导出",
+      "text": "导出",
+      "expanded": "false",
+      "disabled": false,
+      "color": "rgb(46, 46, 46)",
+      "opacity": "1",
+      "icon": [
+       16,
+       16
+      ],
+      "turn": "none",
+      "chevron": "rgb(113, 113, 122)"
+     }
+    ],
+    "files": [
+     {
+      "name": "probe-page.png",
+      "kind": "image/png",
+      "size": [
+       800,
+       450
+      ]
+     }
+    ],
+    "failure": null
+   },
+   "filmBar": {
+    "box": [
+     1100,
+     602,
+     201,
+     40
+    ],
+    "color": "rgb(252, 252, 252)",
+    "radius": "9px",
+    "rim": [
+     "0",
+     "0",
+     "0",
+     "0"
+    ],
+    "box-shadow": "rgba(0, 0, 0, 0.28) 0px 1px 2px 0px, rgba(0, 0, 0, 0.14) 0px 2px 6px 0px, rgb(255, 255, 255) 0px 0px 0px 1px inset",
+    "padding": "0px 2px",
+    "items": [
+     [
+      "tool.cowart-export",
+      0,
+      0,
+      93,
+      40
+     ],
+     [
+      "tool.cowart-html-draft-dom-edit",
+      89,
+      0,
+      112,
+      40
+     ]
+    ]
+   },
+   "filmLooks": [
+    [
+     "tool.cowart-export",
+     {
+      "tile": null,
+      "ring": null,
+      "color": "rgb(46, 46, 46)",
+      "background-color": "rgba(0, 0, 0, 0)",
+      "border-radius": "0px",
+      "cursor": "pointer",
+      "label": "导出",
+      "pressed": null,
+      "tab": -1,
+      "shape": [
+       "path d=M12 15V3",
+       "path d=M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4",
+       "path d=m7 10 5 5 5-5"
+      ],
+      "icon": {
+       "at": [
+        12,
+        12,
+        16,
+        16
+       ],
+       "color": "rgb(46, 46, 46)"
+      },
+      "mark": null,
+      "disabled": false
+     }
+    ],
+    [
+     "tool.cowart-html-draft-dom-edit",
+     {
+      "tile": null,
+      "ring": null,
+      "color": "rgb(46, 46, 46)",
+      "background-color": "rgba(0, 0, 0, 0)",
+      "border-radius": "0px",
+      "cursor": "pointer",
+      "label": "编辑文本",
+      "pressed": null,
+      "tab": -1,
+      "shape": [
+       "path d=M12 4v16",
+       "path d=M4 7V5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v2",
+       "path d=M9 20h6"
+      ],
+      "icon": {
+       "at": [
+        19.5,
+        12.5,
+        15,
+        15
+       ],
+       "color": "rgb(46, 46, 46)"
+      },
+      "mark": null,
+      "disabled": false
+     }
+    ]
+   ],
+   "filmMenu": {
+    "from": 0,
+    "above": 6,
+    "width": 132,
+    "height": 78,
+    "label": "导出格式",
+    "focused": false,
+    "background-color": "rgb(255, 255, 255)",
+    "border-top-width": "1px",
+    "border-top-color": "rgb(228, 228, 231)",
+    "border-radius": "10px",
+    "box-shadow": "rgba(0, 0, 0, 0.1) 0px 10px 30px 0px, rgba(0, 0, 0, 0.06) 0px 2px 8px 0px",
+    "padding": "4px",
+    "rows": [
+     [
+      "导出为影片",
+      5,
+      5,
+      122,
+      34,
+      [
+       9,
+       10,
+       14,
+       14
+      ],
+      31,
+      "Inter, ui-sans-serif, system-ui, -apple-system, \"system-ui\", \"Segoe UI\", sans-serif",
+      "13px",
+      "400",
+      "rgb(24, 24, 27)",
+      "rgb(255, 255, 255)",
+      "7px"
+     ],
+     [
+      "导出为 HTML",
+      5,
+      39,
+      122,
+      34,
+      [
+       9,
+       10,
+       14,
+       14
+      ],
+      31,
+      "Inter, ui-sans-serif, system-ui, -apple-system, \"system-ui\", \"Segoe UI\", sans-serif",
+      "13px",
+      "400",
+      "rgb(24, 24, 27)",
+      "rgb(255, 255, 255)",
+      "7px"
+     ]
+    ]
+   },
+   "filmHtml": {
+    "seen": [
+     {
+      "status": "sent",
+      "label": "导出完成",
+      "text": "导出",
+      "expanded": "false",
+      "disabled": false,
+      "color": "rgb(31, 143, 77)",
+      "opacity": "1",
+      "icon": [
+       16,
+       16
+      ],
+      "turn": "none",
+      "chevron": "rgb(113, 113, 122)"
+     },
+     {
+      "status": "idle",
+      "label": "导出",
+      "text": "导出",
+      "expanded": "false",
+      "disabled": false,
+      "color": "rgb(46, 46, 46)",
+      "opacity": "1",
+      "icon": [
+       16,
+       16
+      ],
+      "turn": "none",
+      "chevron": "rgb(113, 113, 122)"
+     }
+    ],
+    "files": [
+     {
+      "name": "probe-film.html",
+      "kind": "text/html",
+      "text": "<!doctype html><html><head><meta charset=\"utf-8\"><title>Probe film</title><style>body{margin:0;background:#123;color:#fff;font:32px sans-serif}</style></head><body><h1 style=\"margin:40px\">Probe film</h1></body></html>"
+     }
+    ],
+    "failure": null
+   },
+   "filmVideo": {
+    "seen": [
+     {
+      "status": "error",
+      "label": "内容实例请求失败：403",
+      "text": "导出",
+      "expanded": "false",
+      "disabled": false,
+      "color": "rgb(194, 65, 12)",
+      "opacity": "1",
+      "icon": [
+       16,
+       16
+      ],
+      "turn": "none",
+      "chevron": "rgb(113, 113, 122)"
+     }
+    ],
+    "files": [],
+    "failure": {
+     "from": 0,
+     "above": 8,
+     "width": 280,
+     "height": 37,
+     "text": "内容实例请求失败：403",
+     "role": "alert",
+     "background-color": "rgb(255, 255, 255)",
+     "color": "rgb(189, 73, 46)",
+     "font-size": "12px",
+     "font-weight": "400",
+     "padding": "10px 12px",
+     "border-radius": "8px",
+     "box-shadow": "rgba(15, 23, 42, 0.15) 0px 3px 12px 0px"
+    }
+   },
+   "filmAgain": [
+    null,
+    {
+     "status": "idle",
+     "label": "导出",
+     "text": "导出",
+     "expanded": "false",
+     "disabled": false,
+     "color": "rgb(46, 46, 46)",
+     "opacity": "1",
+     "icon": [
+      16,
+      16
+     ],
+     "turn": "none",
+     "chevron": "rgb(113, 113, 122)"
+    }
+   ]
+  },
+  "dark": {
+   "bar": {
+    "box": [
+     992,
+     252,
+     417,
+     40
+    ],
+    "color": "rgb(32, 32, 37)",
+    "radius": "9px",
+    "rim": [
+     "0",
+     "0",
+     "0",
+     "0"
+    ],
+    "box-shadow": "rgba(0, 0, 0, 0.5) 0px 1px 3px 0px, rgba(0, 0, 0, 0.5) 0px 2px 12px 0px, rgb(53, 52, 66) 0px 0px 0px 1px inset",
+    "padding": "0px 2px",
+    "items": [
+     [
+      "tool.cowart-export",
+      0,
+      0,
+      93,
+      40
+     ],
+     [
+      "tool.cowart-html-draft-dom-edit",
+      89,
+      0,
+      112,
+      40
+     ],
+     [
+      "tool.cowart-html-draft-edit",
+      197,
+      0,
+      112,
+      40
+     ],
+     [
+      "tool.cowart-html-draft-image",
+      305,
+      0,
+      112,
+      40
+     ]
+    ]
+   },
+   "looks": [
+    [
+     "tool.cowart-export",
+     {
+      "tile": null,
+      "ring": null,
+      "color": "rgb(217, 217, 217)",
+      "background-color": "rgba(0, 0, 0, 0)",
+      "border-radius": "0px",
+      "cursor": "pointer",
+      "label": "导出",
+      "pressed": null,
+      "tab": -1,
+      "shape": [
+       "path d=M12 15V3",
+       "path d=M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4",
+       "path d=m7 10 5 5 5-5"
+      ],
+      "icon": {
+       "at": [
+        12,
+        12,
+        16,
+        16
+       ],
+       "color": "rgb(217, 217, 217)"
+      },
+      "mark": null,
+      "disabled": false
+     }
+    ],
+    [
+     "tool.cowart-html-draft-dom-edit",
+     {
+      "tile": null,
+      "ring": null,
+      "color": "rgb(217, 217, 217)",
+      "background-color": "rgba(0, 0, 0, 0)",
+      "border-radius": "0px",
+      "cursor": "pointer",
+      "label": "编辑文本",
+      "pressed": null,
+      "tab": -1,
+      "shape": [
+       "path d=M12 4v16",
+       "path d=M4 7V5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v2",
+       "path d=M9 20h6"
+      ],
+      "icon": {
+       "at": [
+        19.5,
+        12.5,
+        15,
+        15
+       ],
+       "color": "rgb(217, 217, 217)"
+      },
+      "mark": null,
+      "disabled": false
+     }
+    ],
+    [
+     "tool.cowart-html-draft-edit",
+     {
+      "tile": null,
+      "ring": null,
+      "color": "rgb(217, 217, 217)",
+      "background-color": "rgba(0, 0, 0, 0)",
+      "border-radius": "0px",
+      "cursor": "pointer",
+      "label": "按标注修改",
+      "pressed": null,
+      "tab": -1,
+      "shape": [
+       "path d=m9 11-6 6v3h9l3-3",
+       "path d=m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"
+      ],
+      "icon": {
+       "at": [
+        13,
+        12.5,
+        15,
+        15
+       ],
+       "color": "rgb(217, 217, 217)"
+      },
+      "mark": null,
+      "disabled": false
+     }
+    ],
+    [
+     "tool.cowart-html-draft-image",
+     {
+      "tile": null,
+      "ring": null,
+      "color": "rgb(217, 217, 217)",
+      "background-color": "rgba(0, 0, 0, 0)",
+      "border-radius": "0px",
+      "cursor": "pointer",
+      "label": "按标注生图",
+      "pressed": null,
+      "tab": -1,
+      "shape": [
+       "path d=M16 5h6",
+       "path d=M19 2v6",
+       "path d=M21 11.5V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7.5",
+       "path d=m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21",
+       "circle cx=9 cy=9 r=2"
+      ],
+      "icon": {
+       "at": [
+        13,
+        12.5,
+        15,
+        15
+       ],
+       "color": "rgb(217, 217, 217)"
+      },
+      "mark": null,
+      "disabled": false
+     }
+    ]
+   ],
+   "button": {
+    "status": "idle",
+    "label": "导出",
+    "text": "导出",
+    "expanded": "false",
+    "disabled": false,
+    "color": "rgb(217, 217, 217)",
+    "opacity": "1",
+    "icon": [
+     16,
+     16
+    ],
+    "turn": "none",
+    "chevron": "rgb(113, 113, 122)"
+   },
+   "hint": {
+    "at": [
+     27,
+     -31,
+     40,
+     21
+    ],
+    "point": [
+     42,
+     -10,
+     10,
+     5
+    ],
+    "text": "导出",
+    "background-color": "rgb(255, 255, 255)",
+    "color": "rgb(40, 46, 52)",
+    "padding": "2px 8px",
+    "border-radius": "4px",
+    "font-size": "12px",
+    "font-weight": "400",
+    "line-height": "normal",
+    "pointColor": "rgb(255, 255, 255)"
+   },
+   "open": {
+    "menu": {
+     "from": 0,
+     "above": 6,
+     "width": 132,
+     "height": 78,
+     "label": "导出格式",
+     "focused": false,
+     "background-color": "rgb(255, 255, 255)",
+     "border-top-width": "1px",
+     "border-top-color": "rgb(228, 228, 231)",
+     "border-radius": "10px",
+     "box-shadow": "rgba(0, 0, 0, 0.1) 0px 10px 30px 0px, rgba(0, 0, 0, 0.06) 0px 2px 8px 0px",
+     "padding": "4px",
+     "rows": [
+      [
+       "导出为图片",
+       5,
+       5,
+       122,
+       34,
+       [
+        9,
+        10,
+        14,
+        14
+       ],
+       31,
+       "Inter, ui-sans-serif, system-ui, -apple-system, \"system-ui\", \"Segoe UI\", sans-serif",
+       "13px",
+       "400",
+       "rgb(24, 24, 27)",
+       "rgb(255, 255, 255)",
+       "7px"
+      ],
+      [
+       "导出为 HTML",
+       5,
+       39,
+       122,
+       34,
+       [
+        9,
+        10,
+        14,
+        14
+       ],
+       31,
+       "Inter, ui-sans-serif, system-ui, -apple-system, \"system-ui\", \"Segoe UI\", sans-serif",
+       "13px",
+       "400",
+       "rgb(24, 24, 27)",
+       "rgb(255, 255, 255)",
+       "7px"
+      ]
+     ]
+    },
+    "button": {
+     "status": "idle",
+     "label": "导出",
+     "text": "导出",
+     "expanded": "true",
+     "disabled": false,
+     "color": "rgb(217, 217, 217)",
+     "opacity": "1",
+     "icon": [
+      16,
+      16
+     ],
+     "turn": "matrix(-1, 0, 0, -1, 0, 0)",
+     "chevron": "rgb(113, 113, 122)"
+    },
+    "hovered": [
+     [
+      "导出为图片",
+      5,
+      5,
+      122,
+      34,
+      [
+       9,
+       10,
+       14,
+       14
+      ],
+      31,
+      "Inter, ui-sans-serif, system-ui, -apple-system, \"system-ui\", \"Segoe UI\", sans-serif",
+      "13px",
+      "400",
+      "rgb(24, 24, 27)",
+      "rgb(244, 244, 245)",
+      "7px"
+     ],
+     [
+      "导出为 HTML",
+      5,
+      39,
+      122,
+      34,
+      [
+       9,
+       10,
+       14,
+       14
+      ],
+      31,
+      "Inter, ui-sans-serif, system-ui, -apple-system, \"system-ui\", \"Segoe UI\", sans-serif",
+      "13px",
+      "400",
+      "rgb(24, 24, 27)",
+      "rgb(255, 255, 255)",
+      "7px"
+     ]
+    ]
+   },
+   "again": [
+    null,
+    "false"
+   ],
+   "escaped": [
+    null,
+    false
+   ],
+   "pressedAway": [
+    null,
+    false
+   ],
+   "html": {
+    "seen": [
+     {
+      "status": "sent",
+      "label": "导出完成",
+      "text": "导出",
+      "expanded": "false",
+      "disabled": false,
+      "color": "rgb(31, 143, 77)",
+      "opacity": "1",
+      "icon": [
+       16,
+       16
+      ],
+      "turn": "none",
+      "chevron": "rgb(113, 113, 122)"
+     },
+     {
+      "status": "idle",
+      "label": "导出",
+      "text": "导出",
+      "expanded": "false",
+      "disabled": false,
+      "color": "rgb(217, 217, 217)",
+      "opacity": "1",
+      "icon": [
+       16,
+       16
+      ],
+      "turn": "none",
+      "chevron": "rgb(113, 113, 122)"
+     }
+    ],
+    "files": [
+     {
+      "name": "probe-page.html",
+      "kind": "text/html",
+      "text": "<!doctype html><html><head><meta charset=\"utf-8\"><title>Probe page</title><style>body{margin:0;font:28px sans-serif;background:#f6efe2;color:#333}h1{margin:40px}</style></head><body><h1>Probe page</h1><p style=\"margin:40px\">Synthetic content.</p></body></html>"
+     }
+    ],
+    "failure": null
+   },
+   "image": {
+    "seen": [
+     {
+      "status": "sending",
+      "label": "正在导出",
+      "text": "正在导出",
+      "expanded": "false",
+      "disabled": true,
+      "color": "rgb(189, 192, 194)",
+      "opacity": "0.65",
+      "icon": [
+       16,
+       16
+      ],
+      "turn": "none",
+      "chevron": "rgb(113, 113, 122)"
+     },
+     {
+      "status": "sent",
+      "label": "导出完成",
+      "text": "导出",
+      "expanded": "false",
+      "disabled": false,
+      "color": "rgb(31, 143, 77)",
+      "opacity": "1",
+      "icon": [
+       16,
+       16
+      ],
+      "turn": "none",
+      "chevron": "rgb(113, 113, 122)"
+     },
+     {
+      "status": "idle",
+      "label": "导出",
+      "text": "导出",
+      "expanded": "false",
+      "disabled": false,
+      "color": "rgb(217, 217, 217)",
+      "opacity": "1",
+      "icon": [
+       16,
+       16
+      ],
+      "turn": "none",
+      "chevron": "rgb(113, 113, 122)"
+     }
+    ],
+    "files": [
+     {
+      "name": "probe-page.png",
+      "kind": "image/png",
+      "size": [
+       800,
+       450
+      ]
+     }
+    ],
+    "failure": null
+   },
+   "filmBar": {
+    "box": [
+     1100,
+     602,
+     201,
+     40
+    ],
+    "color": "rgb(32, 32, 37)",
+    "radius": "9px",
+    "rim": [
+     "0",
+     "0",
+     "0",
+     "0"
+    ],
+    "box-shadow": "rgba(0, 0, 0, 0.5) 0px 1px 3px 0px, rgba(0, 0, 0, 0.5) 0px 2px 12px 0px, rgb(53, 52, 66) 0px 0px 0px 1px inset",
+    "padding": "0px 2px",
+    "items": [
+     [
+      "tool.cowart-export",
+      0,
+      0,
+      93,
+      40
+     ],
+     [
+      "tool.cowart-html-draft-dom-edit",
+      89,
+      0,
+      112,
+      40
+     ]
+    ]
+   },
+   "filmLooks": [
+    [
+     "tool.cowart-export",
+     {
+      "tile": null,
+      "ring": null,
+      "color": "rgb(217, 217, 217)",
+      "background-color": "rgba(0, 0, 0, 0)",
+      "border-radius": "0px",
+      "cursor": "pointer",
+      "label": "导出",
+      "pressed": null,
+      "tab": -1,
+      "shape": [
+       "path d=M12 15V3",
+       "path d=M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4",
+       "path d=m7 10 5 5 5-5"
+      ],
+      "icon": {
+       "at": [
+        12,
+        12,
+        16,
+        16
+       ],
+       "color": "rgb(217, 217, 217)"
+      },
+      "mark": null,
+      "disabled": false
+     }
+    ],
+    [
+     "tool.cowart-html-draft-dom-edit",
+     {
+      "tile": null,
+      "ring": null,
+      "color": "rgb(217, 217, 217)",
+      "background-color": "rgba(0, 0, 0, 0)",
+      "border-radius": "0px",
+      "cursor": "pointer",
+      "label": "编辑文本",
+      "pressed": null,
+      "tab": -1,
+      "shape": [
+       "path d=M12 4v16",
+       "path d=M4 7V5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v2",
+       "path d=M9 20h6"
+      ],
+      "icon": {
+       "at": [
+        19.5,
+        12.5,
+        15,
+        15
+       ],
+       "color": "rgb(217, 217, 217)"
+      },
+      "mark": null,
+      "disabled": false
+     }
+    ]
+   ],
+   "filmMenu": {
+    "from": 0,
+    "above": 6,
+    "width": 132,
+    "height": 78,
+    "label": "导出格式",
+    "focused": false,
+    "background-color": "rgb(255, 255, 255)",
+    "border-top-width": "1px",
+    "border-top-color": "rgb(228, 228, 231)",
+    "border-radius": "10px",
+    "box-shadow": "rgba(0, 0, 0, 0.1) 0px 10px 30px 0px, rgba(0, 0, 0, 0.06) 0px 2px 8px 0px",
+    "padding": "4px",
+    "rows": [
+     [
+      "导出为影片",
+      5,
+      5,
+      122,
+      34,
+      [
+       9,
+       10,
+       14,
+       14
+      ],
+      31,
+      "Inter, ui-sans-serif, system-ui, -apple-system, \"system-ui\", \"Segoe UI\", sans-serif",
+      "13px",
+      "400",
+      "rgb(24, 24, 27)",
+      "rgb(255, 255, 255)",
+      "7px"
+     ],
+     [
+      "导出为 HTML",
+      5,
+      39,
+      122,
+      34,
+      [
+       9,
+       10,
+       14,
+       14
+      ],
+      31,
+      "Inter, ui-sans-serif, system-ui, -apple-system, \"system-ui\", \"Segoe UI\", sans-serif",
+      "13px",
+      "400",
+      "rgb(24, 24, 27)",
+      "rgb(255, 255, 255)",
+      "7px"
+     ]
+    ]
+   },
+   "filmHtml": {
+    "seen": [
+     {
+      "status": "sent",
+      "label": "导出完成",
+      "text": "导出",
+      "expanded": "false",
+      "disabled": false,
+      "color": "rgb(31, 143, 77)",
+      "opacity": "1",
+      "icon": [
+       16,
+       16
+      ],
+      "turn": "none",
+      "chevron": "rgb(113, 113, 122)"
+     },
+     {
+      "status": "idle",
+      "label": "导出",
+      "text": "导出",
+      "expanded": "false",
+      "disabled": false,
+      "color": "rgb(217, 217, 217)",
+      "opacity": "1",
+      "icon": [
+       16,
+       16
+      ],
+      "turn": "none",
+      "chevron": "rgb(113, 113, 122)"
+     }
+    ],
+    "files": [
+     {
+      "name": "probe-film.html",
+      "kind": "text/html",
+      "text": "<!doctype html><html><head><meta charset=\"utf-8\"><title>Probe film</title><style>body{margin:0;background:#123;color:#fff;font:32px sans-serif}</style></head><body><h1 style=\"margin:40px\">Probe film</h1></body></html>"
+     }
+    ],
+    "failure": null
+   },
+   "filmVideo": {
+    "seen": [
+     {
+      "status": "error",
+      "label": "内容实例请求失败：403",
+      "text": "导出",
+      "expanded": "false",
+      "disabled": false,
+      "color": "rgb(194, 65, 12)",
+      "opacity": "1",
+      "icon": [
+       16,
+       16
+      ],
+      "turn": "none",
+      "chevron": "rgb(113, 113, 122)"
+     }
+    ],
+    "files": [],
+    "failure": {
+     "from": 0,
+     "above": 8,
+     "width": 280,
+     "height": 37,
+     "text": "内容实例请求失败：403",
+     "role": "alert",
+     "background-color": "rgb(255, 255, 255)",
+     "color": "rgb(189, 73, 46)",
+     "font-size": "12px",
+     "font-weight": "400",
+     "padding": "10px 12px",
+     "border-radius": "8px",
+     "box-shadow": "rgba(15, 23, 42, 0.15) 0px 3px 12px 0px"
+    }
+   },
+   "filmAgain": [
+    null,
+    {
+     "status": "idle",
+     "label": "导出",
+     "text": "导出",
+     "expanded": "false",
+     "disabled": false,
+     "color": "rgb(217, 217, 217)",
+     "opacity": "1",
+     "icon": [
+      16,
+      16
+     ],
+     "turn": "none",
+     "chevron": "rgb(113, 113, 122)"
+    }
+   ]
+  }
+ }
+}

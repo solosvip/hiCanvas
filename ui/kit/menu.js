@@ -78,10 +78,11 @@ export function MenuGroup({ children, wide = false }) {
   return h(K.Group, { className: wide ? 'ui-menu-group ui-menu-group-wide' : 'ui-menu-group' }, children)
 }
 
-export function MenuItem({ label, shortcut, onSelect, disabled, testId }) {
+// A row: its name, the keys for it, and, where given, an icon before the name (#443: 导出's formats).
+export function MenuItem({ label, shortcut, onSelect, disabled, testId, icon }) {
   const K = useContext(Kind)
   return h(K.Item, { className: 'ui-menu-item', onSelect, disabled, 'data-testid': testId },
-    h('span', { className: 'ui-menu-label' }, label), h(Kbd, { shortcut }))
+    icon && h(Icon, { icon, small: true }), h('span', { className: 'ui-menu-label' }, label), h(Kbd, { shortcut }))
 }
 
 // An item that is on or off, shown on its left as the old menus show it: by a switch, its knob to

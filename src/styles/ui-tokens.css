@@ -49,6 +49,24 @@
   --color-ui-menu-shadow-near-dark: #00000080;
   --color-ui-menu-shadow-far: #00000024;
   --color-ui-menu-shadow-far-dark: #00000080;
+  --color-ui-export-surface: #ffffff;
+  --color-ui-export-surface-dark: #202025;
+  --color-ui-export-border: #e4e4e7;
+  --color-ui-export-border-dark: #33333d;
+  --color-ui-export-ink: #18181b;
+  --color-ui-export-ink-dark: #d9d9d9;
+  --color-ui-export-hover: #f4f4f5;
+  --color-ui-export-hover-dark: #ffffff0d;
+  --color-ui-export-chevron: #71717a;
+  --color-ui-export-chevron-dark: #bdc0c2;
+  --color-ui-export-shadow-far: #0000001a;
+  --color-ui-export-shadow-far-dark: #00000080;
+  --color-ui-export-shadow-near: #0000000f;
+  --color-ui-export-shadow-near-dark: #00000080;
+  --color-ui-export-failure: #bd492e;
+  --color-ui-export-failure-dark: #fb923c;
+  --color-ui-export-failure-shadow: #0f172a26;
+  --color-ui-export-failure-shadow-dark: #00000080;
   --color-ui-bar-shadow-near: #00000029;
   --color-ui-bar-shadow-near-dark: #000000aa;
   --color-ui-bar-shadow-mid: #0000003d;
@@ -62,6 +80,8 @@
   --font-ui-label: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-ui-kbd: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-ui-tool-label: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-ui-export-row: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-ui-export-failure: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-ui-button-label: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-ui-style-heading: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-ui-ai-heading: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -69,6 +89,8 @@
   --text-ui-label: 12px;
   --text-ui-kbd: 11px;
   --text-ui-tool-label: 13px;
+  --text-ui-export-row: 13px;
+  --text-ui-export-failure: 12px;
   --text-ui-button-label: 12px;
   --text-ui-style-font-sample: 16px;
   --text-ui-style-heading: 12px;
@@ -82,6 +104,8 @@
   --font-weight-ui-label: 400;
   --font-weight-ui-kbd: 400;
   --font-weight-ui-tool-label: 500;
+  --font-weight-ui-export-row: 400;
+  --font-weight-ui-export-failure: 400;
   --font-weight-ui-button-label: 500;
   --font-weight-ui-style-heading: 500;
   --font-weight-ui-ai-heading: 600;
@@ -103,6 +127,8 @@
   --radius-ui-ai-mark: 4px;
   --radius-ui-slider-range: 14px;
   --radius-ui-slider-thumb: 999px;
+  --radius-ui-export-menu: 10px;
+  --radius-ui-export-row: 7px;
   --spacing-ui-tool: 48px;
   --spacing-ui-tool-tile: 40px;
   --spacing-ui-tool-overlap: 4px;
@@ -133,6 +159,22 @@
   --spacing-ui-image-alt-pad: 12px;
   --spacing-ui-annotation-edit: 104px;
   --spacing-ui-annotation-html: 138px;
+  --spacing-ui-export: 90px;
+  --spacing-ui-export-gap: 7px;
+  --spacing-ui-export-icon: 16px;
+  --spacing-ui-export-chevron: 13px;
+  --spacing-ui-export-menu: 132px;
+  --spacing-ui-export-row: 34px;
+  --spacing-ui-export-row-pad: 9px;
+  --spacing-ui-export-row-icon: 14px;
+  --spacing-ui-export-shadow-far-y: 10px;
+  --spacing-ui-export-shadow-far-blur: 30px;
+  --spacing-ui-export-shadow-near-y: 2px;
+  --spacing-ui-export-shadow-near-blur: 8px;
+  --spacing-ui-export-failure: 280px;
+  --spacing-ui-export-failure-pad: 10px;
+  --spacing-ui-export-failure-shadow-y: 3px;
+  --spacing-ui-export-failure-shadow-blur: 12px;
   --spacing-ui-toolbar-lock-overlap: 2px;
   --spacing-ui-button-overlap: 4px;
   --spacing-ui-zone-rim: 2px;
@@ -239,6 +281,7 @@
   --leading-ui-ai-input: 1.6;
   --leading-ui-ai-preset: 1;
   --motion-ui-tooltip-delay: 700ms;
+  --motion-ui-export-chevron: 120ms;
   --opacity-ui-sending: 0.65;
 }
 
@@ -267,6 +310,15 @@
   --color-ui-overlay: var(--color-ui-overlay-dark);
   --color-ui-menu-shadow-near: var(--color-ui-menu-shadow-near-dark);
   --color-ui-menu-shadow-far: var(--color-ui-menu-shadow-far-dark);
+  --color-ui-export-surface: var(--color-ui-export-surface-dark);
+  --color-ui-export-border: var(--color-ui-export-border-dark);
+  --color-ui-export-ink: var(--color-ui-export-ink-dark);
+  --color-ui-export-hover: var(--color-ui-export-hover-dark);
+  --color-ui-export-chevron: var(--color-ui-export-chevron-dark);
+  --color-ui-export-shadow-far: var(--color-ui-export-shadow-far-dark);
+  --color-ui-export-shadow-near: var(--color-ui-export-shadow-near-dark);
+  --color-ui-export-failure: var(--color-ui-export-failure-dark);
+  --color-ui-export-failure-shadow: var(--color-ui-export-failure-shadow-dark);
   --color-ui-bar-shadow-near: var(--color-ui-bar-shadow-near-dark);
   --color-ui-bar-shadow-mid: var(--color-ui-bar-shadow-mid-dark);
   --color-ui-bar-shadow-far: var(--color-ui-bar-shadow-far-dark);

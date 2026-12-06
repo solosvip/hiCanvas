@@ -1,6 +1,7 @@
 import { createCanvasExport } from '../../engine/index.js'
 import { renderCanvasExport } from '../../renderer/index.js'
 import { createCopyImageClipboard } from './copy-image-clipboard.js'
+import { saveFile } from './save-file.js'
 
 // The board as a picture (#463, #140): copied as SVG or PNG (⌘⇧C) and downloaded (导出为,
 // 全部导出为). Not printed yet: the print port's invisible page (tools/renderer-preview/print-host.js)
@@ -45,19 +46,7 @@ export function createCanvasOutputPort({
 }
 
 // A file the browser saves (or the desktop app asks where to), named by the editing layer.
-async function download(document, result, { filename, signal }) {
+function download(document, result, { filename, signal }) {
   signal.throwIfAborted()
-  const view = document.defaultView, url = view.URL.createObjectURL(new view.Blob([result.bytes], { type: result.mime })), link = document.createElement('a')
-  try {
-    link.href = url
-    link.download = filename
-    document.body.append(link)
-    signal.throwIfAborted()
-    link.click()
-    // The click starts the download on a later turn; the address stays until then.
-    await new Promise(resolve => view.setTimeout(resolve, 0))
-  } finally {
-    link.remove()
-    view.URL.revokeObjectURL(url)
-  }
+  return saveFile(document, new document.defaultView.Blob([result.bytes], { type: result.mime }), filename, signal)
 }

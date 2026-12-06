@@ -24,9 +24,9 @@ const imageToolbar = parts => {
   const ids = ['tool.image-replace', 'tool.image-crop', 'tool.image-download', 'tool.image-alt-text', 'tool.image-aspect-ratio',
     'tool.image-crop-confirm', 'media-toolbar.alt-text-input', 'tool.media-alt-text-confirm',
     'tool.video-replace', 'tool.video-download', 'tool.video-alt-text']
-  // The painted surface the toolbar's parts lie on.
+  // The painted surface the toolbar's parts lie on (a page's or film's: its 导出, named by the page).
   const surface = () => {
-    const part = ids.map(find).find(Boolean)
+    const part = ids.map(find).find(Boolean) ?? document.querySelector('[data-testid^="tool.cowart-export-"]')
     let e = part?.parentElement
     while (e && e !== document.body && !painted(e)) e = e.parentElement
     return e && e !== document.body ? e : null

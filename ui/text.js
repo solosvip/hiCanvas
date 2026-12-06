@@ -108,6 +108,14 @@ export const uiText = Object.freeze({
   }),
   // The video's toolbar (#443): its other words are the image toolbar's.
   videoToolbar: Object.freeze({ name: '视频', altField: '描述这段视频…' }),
+  // The toolbar over a web page or film hiCanvas made (#443), named as the old one's, and its 导出:
+  // the button, its menu and how it says an export goes, in the old one's words.
+  webToolbar: Object.freeze({ name: 'AI 网页工具栏' }),
+  filmToolbar: Object.freeze({ name: 'AI 影片工具栏' }),
+  exportMenu: Object.freeze({
+    name: '导出', formats: '导出格式', film: '导出为影片', image: '导出为图片', html: '导出为 HTML',
+    sending: '正在导出', rendering: percent => `正在渲染影片 ${percent}%`, sent: '导出完成', failed: '导出失败，请重试',
+  }),
   tools: Object.freeze({
     annotation: '标注', select: '选择', hand: '手形', 'ai-image': 'AI 图片', 'ai-draft': 'AI 网页', 'ai-film': 'AI 影片', 'ai-slides': 'AI 幻灯片',
     asset: '媒体', draw: '画笔', eraser: '橡皮', text: '文本', arrow: '箭头', note: '便签', line: '直线', highlight: '荧光笔', laser: '激光笔', frame: '画框',

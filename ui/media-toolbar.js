@@ -2,18 +2,22 @@ import { createElement as h, Fragment, useEffect, useRef } from 'react'
 import { useValue } from '@tldraw/state-react'
 import { Check, Download, ImageUp, ScanText } from 'lucide-react'
 import { ContextToolbar } from './context-toolbar.js'
+import { ExportMenu } from './export-menu.js'
 import { CropParts, ImageParts, toolbarButton as button } from './image-toolbar.js'
 import { press } from './row-button.js'
 import { uiText } from './text.js'
 
-const text = uiText.imageToolbar, words = { image: uiText.imageToolbar, video: uiText.videoToolbar }
+const text = uiText.imageToolbar
+const words = { image: uiText.imageToolbar, video: uiText.videoToolbar, web: uiText.webToolbar, film: uiText.filmToolbar }
 
-// The toolbar over a chosen image or video (#443), whichever the editing layer says is chosen: the
-// image's (image-toolbar.js), or the video's, as the old one on 2026-12-05: 替换, 下载原图 and
-// 替代文本 (its icon the old one's); while a description is written, the field and 确定 (Enter keeps
-// it, Esc leaves it as it was, a press on the board keeps it), the same for both. Only over one that
+// The toolbar over a chosen image, video, web page or film (#443), whichever the editing layer says is
+// chosen: the image's (image-toolbar.js), a page's or film's 导出, or the video's, as the old one on
+// 2026-12-05: 替换, 下载原图 and 替代文本 (its icon the old one's); while an image's or video's
+// description is written, the field and 确定 (Enter keeps it, Esc leaves it as it was, a press on
+// the board keeps it), the same for both. Only over one that
 // may be changed. `media` is the host's: `replace(id)` asks for a file of its kind to put in its place,
-// `download(file)` saves its own, `annotate(kind, id)` sends an image with its annotations.
+// `download(file)` saves its own, `annotate(kind, id)` sends an image with its annotations,
+// `exportPage(id, format, options)` exports a page or film.
 export function MediaToolbar({ interaction, media, onError }) {
   const shown = useValue('media toolbar', () => JSON.stringify(interaction.getMediaToolbar()), [interaction])
   const chosen = JSON.parse(shown)
@@ -21,6 +25,7 @@ export function MediaToolbar({ interaction, media, onError }) {
   const run = act => press(act, onError)
   const parts = chosen.alt != null ? h(AltParts, { interaction, chosen, run })
     : chosen.kind === 'video' ? h(VideoParts, { interaction, chosen, media, run })
+    : chosen.kind === 'web' || chosen.kind === 'film' ? h(PageParts, { chosen, media })
     : chosen.cropping ? h(CropParts, { interaction, image: chosen, run })
     : h(ImageParts, { interaction, image: chosen, media, run })
   return h(ContextToolbar, { interaction, label: words[chosen.kind].name, testId: `${chosen.kind}-toolbar` }, parts)
@@ -31,6 +36,16 @@ function VideoParts({ interaction, chosen, media, run }) {
     button('tool.video-replace', { icon: ImageUp, label: text.replace, onClick: () => run(() => media.replace(chosen.id)) }),
     button('tool.video-download', { icon: Download, label: text.download, disabled: !chosen.file, onClick: () => run(() => media.download(chosen.file)) }),
     button('tool.video-alt-text', { icon: ScanText, label: text.alt, onClick: () => run(() => interaction.imageAlt({ type: 'start', id: chosen.id })) }))
+}
+
+// A web page's or film's parts (#443), as the old one's on 2026-12-05: 导出 (export-menu.js), to a
+// picture or, for a film, an MP4, or to HTML; the host's `exportPage(id, format, options)` makes and
+// saves it. Its button named as the old one's, by what it exports.
+function PageParts({ chosen, media }) {
+  return h(ExportMenu, {
+    key: chosen.id, testId: `tool.cowart-export-html-${chosen.id}`, formats: chosen.kind === 'film' ? ['film', 'html'] : ['image', 'html'],
+    run: (format, options) => media.exportPage(chosen.id, format, options),
+  })
 }
 
 // The description, written straight into the editing layer's draft; the field takes the focus with
