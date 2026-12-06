@@ -143,6 +143,11 @@ export const uiText = Object.freeze({
     list: '幻灯片页面预览', jump: n => `跳转到第 ${n} 页`, page: n => `第 ${n} 页`, preview: n => `第 ${n} 页预览`, counter: (at, of) => `${at} / ${of}`,
     empty: '把图片或网页草稿拖入 AI 幻灯片后即可演示。', loading: '正在加载…', deck: saved => !saved || saved === 'AI Slides' ? 'AI 幻灯片' : saved,
   }),
+  // 创建嵌入 (#443), as the old dialog's words on 2026-12-06; each service by its own name.
+  embedDialog: Object.freeze({
+    name: '创建嵌入', titled: service => `创建嵌入 — ${service}`, close: '关闭', url: 'URL', placeholder: 'https://example.com',
+    hint: '粘贴网站 URL 创建嵌入。', invalid: '我们无法从该 URL 创建嵌入。', back: '返回', cancel: '取消', create: '创建',
+  }),
   // 编辑链接 (#443), as the old dialog's words on 2026-12-06.
   linkDialog: Object.freeze({
     name: actions.link, close: '关闭', url: 'URL', placeholder: 'https://example.com', hint: '链接将在新标签页中打开。', invalid: '链接必须是有效 URL。',

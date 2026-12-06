@@ -9,6 +9,7 @@ import { MainMenu } from './main-menu.js'
 import { FocusExit, useFocusMode } from './focus-mode.js'
 import { ShortcutsDialog } from './shortcuts-dialog.js'
 import { LinkDialog } from './link-dialog.js'
+import { EmbedDialog } from './embed-dialog.js'
 import { CanvasContextMenu } from './context-menu.js'
 import { StylePanel } from './style-panel.js'
 import { StyleButton } from './style-button.js'
@@ -79,6 +80,6 @@ export function CanvasUi({ interaction, beginToolDrag, navigate, attachMinimap, 
       h(CanvasContextMenu, { interaction, media, onError }),
       // Said in 专注模式 too, where the old one's falls silent (#498).
       h(SelectionAnnouncer, { interaction })),
-    h(ShortcutsDialog, { interaction, width }), h(LinkDialog, { interaction }),
+    h(ShortcutsDialog, { interaction, width }), h(LinkDialog, { interaction }), h(EmbedDialog, { interaction }),
     showing && h(SlidesShow, { key: showing, interaction, id: showing, media, width, onClose: () => setShowing(null) }))
 }
