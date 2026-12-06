@@ -34,3 +34,18 @@ export const IconButton = forwardRef(function IconButton({
   }, icon && h(Icon, { icon, small: true }), children)
   return tooltip ? h(Tooltip, { content: rest.disabled ? null : name, side: tooltipSide }, button) : button
 })
+
+// A button of words, ui-button high and as wide as they need with md either side, the tile behind
+// them as an IconButton's; `tone` 'primary' (the selection blue) or 'danger' (red) colours them, as
+// the old dialogs' 继续 and 清除. Disabled it is greyed and shows no tile. Several side by side
+// overlap by their tiles' inset, as the old footer's.
+export const TextButton = forwardRef(function TextButton({ tone, className, children, ...rest }, ref) {
+  return h('button', { ...rest, ref, type: 'button', draggable: false, className: classes('ui-button', 'ui-text-button', className), 'data-tone': tone },
+    h('span', { className: 'ui-text-button-words' }, children))
+})
+
+// A field to type in: ui-field high, the faint tile its ground, ui-field corners, md in from either
+// side, the dialog's words (as the old 编辑链接's URL field).
+export const TextField = forwardRef(function TextField({ className, ...rest }, ref) {
+  return h('input', { type: 'text', ...rest, ref, className: classes('ui-field', className) })
+})
