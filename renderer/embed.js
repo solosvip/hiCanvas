@@ -1,10 +1,10 @@
 import { createElement as h, useEffect, useRef, useState } from 'react'
 import { useValue } from '@tldraw/state-react'
-import { describeEmbed, embedAsCard, loadEmbedHtml, resolveExternalEmbed, EMBED_FRAME_ATTRIBUTES } from './embed-content.js'
+import { describeEmbed, embedAsCard, embedShadow, loadEmbedHtml, resolveExternalEmbed, EMBED_FRAME_ATTRIBUTES } from './embed-content.js'
 import { Bookmark } from './bookmark.js'
 import {loadGeneratedFrame,loadGistFrame} from './content-host.js'
 import {resolveEmbedUrl} from '../model/index.js'
-import { useCardShadow } from './card-shadow.js'
+import { useShadow } from './card-shadow.js'
 
 export function ContentPlaceholder({ shape, title, message, shadow }) {
   return h('div', { 'data-content-placeholder': '', role: 'status', style: { width: shape.props.w, height: shape.props.h, boxSizing: 'border-box', display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 'var(--spacing-sm)', padding: 'var(--spacing-md)', overflow: 'hidden', overflowWrap: 'anywhere', borderRadius: 'var(--radius-md)', boxShadow: shadow, background: 'var(--color-placeholder-surface)', color: 'var(--color-canvas-ink)', fontFamily: 'var(--font-body-md)', fontSize: 'var(--text-body-md)' } },
@@ -22,7 +22,8 @@ function InteractiveFrame({ shape, scene, interacting, frame, serviceId, title, 
 export function Embed({ shape, scene, theme }) {
   const interacting = useValue('embed interaction', () => scene.embedInteraction?.get() === shape.id, [scene, shape.id])
   const held = useValue('embed hold', () => scene.heldEmbeds?.get().includes(shape.id) === true, [scene, shape.id])
-  const { kind, draft, ...shown } = describeEmbed(shape), shadow = useCardShadow(scene, shape)
+  // The board's own pages cast none, films their own, and what comes from outside a card's (#512).
+  const { kind, draft, ...shown } = describeEmbed(shape), shadow = useShadow(scene, shape, embedShadow(shape))
   // While a page's words are edited in place (#443) and until they are saved, it keeps the page it
   // loaded, as the old one's: saving gives it a new file, which would load the page again mid-edit.
   const pinned = useRef(null)
@@ -75,5 +76,6 @@ export function Embed({ shape, scene, theme }) {
       background: 'var(--color-surface)',
     },
   })
-  return h(ContentPlaceholder, { shape, title: kind, message: current?.error || (source ? '内容加载中' : draft ? '内容暂不可用' : '外部内容占位'), shadow })
+  // What stands for a page or a film not yet there casts no shadow, as the old one's.
+  return h(ContentPlaceholder, { shape, title: kind, message: current?.error || (source ? '内容加载中' : draft ? '内容暂不可用' : '外部内容占位') })
 }

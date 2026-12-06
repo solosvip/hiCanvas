@@ -1,5 +1,6 @@
 import { EMBED_SERVICES, resolveEmbedUrl, getEmbedServiceConstraints } from '../model/index.js'
 import {contentSandbox} from '../content-channel/index.js'
+import { shadows } from './card-shadow.js'
 
 // Until a validated publication supplies its own attributes, the frame is opaque.
 export const EMBED_FRAME_ATTRIBUTES = Object.freeze({ sandbox: contentSandbox(), referrerPolicy: 'no-referrer', tabIndex: -1, draggable: false, frameBorder: '0' })
@@ -73,6 +74,14 @@ export function embedAsCard(shape) {
   if (shape.type !== 'embed') return false
   const { source, draft } = describeEmbed(shape), resolved = resolveEmbedUrl(shape.props.url)
   return !source && !draft && !resolveExternalEmbed(shape.props.url) && resolved?.mode !== 'isolated-gist'
+}
+
+// The shadow it casts (#512). 2026-12-05 对照旧版：生成的网页（连同幻灯片的页）的投影被外框裁掉，
+// 看不到；影片露出它自己的那层；书签、外部嵌入和画成卡片的地址是卡片的两层。
+export function embedShadow(shape) {
+  if (shape.type === 'bookmark') return shadows.card
+  const { kind, draft } = describeEmbed(shape)
+  return !draft ? shadows.card : kind === '影片' ? shadows.film : null
 }
 
 async function readAsset(url, { fetcher, signal }, image = false) {

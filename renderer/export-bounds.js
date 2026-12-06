@@ -2,7 +2,8 @@ import { getShapeBounds, getShapeContour, shapeToPagePoint, getHandDrawnContour,
 import { strokeWidth } from './geo-metrics.js'
 import { geoLabelLayout } from './geo-label.js'
 import { boxPolygon, clipPolygon } from './polygon-clip.js'
-import { cardShadowBoxes, pageRotation } from './card-shadow.js'
+import { pageRotation } from './card-shadow.js'
+import { embedShadow } from './embed-content.js'
 import { noteShadowReach } from './note-shadow.js'
 
 export const CANVAS_EXPORT_LIMITS = Object.freeze({ edge: 8192, pixels: 16_000_000, bytes: 64_000_000, timeout: 30_000 })
@@ -43,7 +44,8 @@ function inkBox(shape, context) {
     const stroke = getShapeContour(shape)
     result = envelope([...stroke.outlines.flat(), ...stroke.measured])
   } else if (['bookmark', 'embed'].includes(shape.type)) {
-    result = union([box, ...cardShadowBoxes(shape.props, pageRotation(id => context.store[id], shape))])
+    // With as far as its shadow can be seen, if it casts one (#512).
+    result = union([box, ...embedShadow(shape)?.boxes(shape.props, pageRotation(id => context.store[id], shape)) ?? []])
   }
   return result
 }

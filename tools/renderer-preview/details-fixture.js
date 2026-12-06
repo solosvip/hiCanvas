@@ -46,7 +46,10 @@ export function createDetailsFixture(name = 'frames') {
     media('circle', 'image', 60, 260, 160, 120, { crop: { topLeft: { x: .2, y: .2 }, bottomRight: { x: .8, y: .8 }, isCircle: true } }); media('flip', 'image', 720, 260, 160, 120, { flipX: true })
     media('video', 'video', 260, 260, 160, 120); media('tinyvideo', 'video', 460, 260, 10, 10)
     put('unknown', 'embed', 60, 440, { w: 120, h: 80, url: 'https://unknown.example.invalid/' })
-    put('draft', 'embed', 260, 440, { w: 160, h: 100, url: 'data:text/html;charset=utf-8,' + encodeURIComponent(`<!doctype html><body style="margin:0;background:${detailsPicture}"></body>`) }, { meta: { cowartHtmlDraft: true } })
+    const plain = 'data:text/html;charset=utf-8,' + encodeURIComponent(`<!doctype html><body style="margin:0;background:${detailsPicture}"></body>`)
+    put('draft', 'embed', 260, 440, { w: 160, h: 100, url: plain }, { meta: { cowartHtmlDraft: true } })
+    // A film casts its own shadow; a page of the board's own (above) none (#512).
+    put('film', 'embed', 560, 440, { w: 200, h: 140, url: plain }, { meta: { cowartHtmlDraft: true, cowartFilm: true } })
   } else if (name === 'titles') {
     // Frame names as the page shows them: cut with an ellipsis, spaces kept, a line each (#274).
     for (const [id, x, y, w, title] of [['long', 60, 100, 80, 'A very long frame name here'], ['spaces', 260, 100, 220, 'two  spaces   three'],
@@ -67,15 +70,28 @@ export function createDetailsFixture(name = 'frames') {
 
 // Read from the running legacy board on 2026-11-30, both themes, at 4 pixels per
 // unit: what lies flat inside a card, and how its shadow fades, half a unit apart.
+// A film's own shadow (#512) read from it on 2026-12-05 at 2 pixels per unit, beside
+// it and above it, a unit apart from two units out: the half unit from there outwards.
+// (The old film lay a tenth of a pixel off, so a unit out its frame's white edge shows.)
 export const detailsReadings = {
   light: {
     card: { border: '#ffffff', copy: '#f7f7f7', line: '#dedede', blank: '#f1f1f1', divider: '#dedede', blankDivider: '#d4d4d4' },
     shadow: { below: 'c4c5c6 c9cacb cecfd0 d2d3d4 d9dadb dedfe0 e2e3e4 e7e8e9 ecedee eeeff0 f1f2f3 f3f4f5 f5f6f7 f6f7f8 f7f8f9 f8f9fa', above: 'f1f2f3 f3f4f5 f5f6f7 f6f7f8 f7f8f9 f8f9fa', left: 'dadbdc e0e0e1 e5e6e7 e9eaeb eff0f1 f1f2f2 f3f4f5 f5f6f7 f6f7f8 f7f8f9' },
     placeholder: { surface: '#edf0f2', border: '#e7ebee', ink: '#6e7477' },
+    film: {
+      left: ['eaecee ebedef eceef0 edeef0 eeeff1 eff0f2 eff1f2 f0f1f3 f1f2f4 f1f3f4 f2f3f5 f3f4f5 f3f4f6 f4f5f6',
+        'f4f5f7 f5f6f7 f5f6f8 f6f7f8 f6f7f8 f6f7f9 f7f8f9 f7f8f9 f7f8f9 f7f8fa f8f9fa f8f9fa f8f9fa f8f9fa f8f9fa'].join(' '),
+      above: 'f2f3f5 f3f4f5 f3f4f6 f4f5f6 f4f5f7 f5f6f7 f5f6f8 f6f7f8 f6f7f8 f6f7f9 f7f8f9 f7f8f9 f7f8f9 f7f8fa f8f9fa',
+    },
   },
   dark: {
     card: { border: '#353442', copy: '#242429', line: '#33333d', blank: '#2b2b30', divider: '#3d3d47', blankDivider: '#474750' },
     shadow: { below: '0c0c0d 0d0d0d 0e0e0e 0e0e0f 0e0e0f 0e0e0f 0e0e0f 0f0f10 0f0f10 101010 101011 101011', above: '101011 101011 101011 101011', left: '0e0e0f 0e0e0f 0e0e0f 0f0f10 101011 101011' },
     placeholder: { surface: '#1a1a1c', border: '#171a1c', ink: '#bdc0c2' },
+    film: {
+      left: ['101013 101012 101012 101012 101012 101012 101012 101012 101012 101012 101012 101012 101012 101012',
+        '101011 101011 101011 101011 101011 101011 101011 101011 101011 101011 101011 101011 101011 101011 101011'].join(' '),
+      above: '101012 101012 101012 101012 101011 101011 101011 101011 101011 101011 101011 101011 101011 101011 101011',
+    },
   },
 }

@@ -167,8 +167,9 @@ export async function detailsSmoke(target, output) {
       // What stands for a missing picture or video, and the shadow of embedded pages.
       await load('media', theme)
       // The embedded page paints in a frame of its own, on a busy machine after the board (#321).
-      const embedded = [340, 490], pixel = (image, [x, y]) => image.at(Math.round(x * 2), Math.round(y * 2))
-      for (const end = Date.now() + 5000; Date.now() < end && apart(pixel(await capture(null), embedded), rgb(detailsPicture)) > 1;) await delay(50)
+      const embedded = [340, 490], film = [660, 510], pixel = (image, [x, y]) => image.at(Math.round(x * 2), Math.round(y * 2))
+      const painted = async () => { const image = await capture(null); return [embedded, film].every(at => apart(pixel(image, at), rgb(detailsPicture)) <= 1) }
+      for (const end = Date.now() + 5000; Date.now() < end && !await painted();) await delay(50)
       const media = await capture(`details-media-${theme}`), seen = (x, y) => pixel(media, [x, y])
       for (const [name, x, y, w, height] of [['图', 60, 60, 220, 160], ['小图', 320, 60, 10, 10], ['影片', 260, 260, 160, 120], ['小影片', 460, 260, 10, 10], ['翻过的图', 720, 260, 160, 120]]) {
         near(seen(x + 1, y + 1), reading.placeholder.surface, `${theme} ${name}占位底`)
@@ -184,12 +185,27 @@ export async function detailsSmoke(target, output) {
       // A crop belongs to the picture: what stands for it fills the box.
       near(seen(62, 262), reading.placeholder.surface, `${theme} 圆形裁切的占位角上`)
       await metrics(4); const fine = await capture(null, 4)
-      reading.shadow.below.split(' ').forEach((hex, i) => { for (const [label, x, y] of [['没法嵌入的', 120, 520], ['嵌入网页', 340, 540]]) { const pair = [0, 1].map(d => fine.at(x * 4, y * 4 + 2 * i + d)); near(pair[0].map((value, channel) => Math.round((value + pair[1][channel]) / 2)), hex, `${theme} ${label}投影 ${i / 2}`, 4) } })
+      const mean = (a, b) => a.map((value, channel) => Math.round((value + b[channel]) / 2))
+      reading.shadow.below.split(' ').forEach((hex, i) => {
+        const half = [0, 1].map(d => fine.at(120 * 4, 520 * 4 + 2 * i + d))
+        near(mean(...half), hex, `${theme} 没法嵌入的投影 ${i / 2}`, 4)
+        // A page of the board's own casts none (#512).
+        near(mean(...[0, 1].map(d => fine.at(340 * 4, 540 * 4 + 2 * i + d))), themeBoard[theme], `${theme} 嵌入网页下没有投影 ${i / 2}`)
+      })
+      // A film's own, beside it and above it, as the old one's (#512): the half unit k units out, from two.
+      reading.film.left.split(' ').forEach((hex, i) => {
+        const x = 560 * 4 - 4 * (i + 2) - 2
+        near(mean(fine.at(x, 510 * 4), fine.at(x + 1, 510 * 4)), hex, `${theme} 影片左边投影 ${i + 2}`, 2)
+      })
+      reading.film.above.split(' ').forEach((hex, i) => {
+        const y = 440 * 4 - 4 * (i + 2) - 2
+        near(mean(fine.at(660 * 4, y), fine.at(660 * 4, y + 1)), hex, `${theme} 影片上边投影 ${i + 2}`, 2)
+      })
       await metrics(2)
-      near(seen(...embedded), detailsPicture, `${theme} 嵌入网页的内容`)
+      near(seen(...embedded), detailsPicture, `${theme} 嵌入网页的内容`); near(seen(...film), detailsPicture, `${theme} 影片的内容`)
       // An address nothing takes is a card on the page and in the export (#274).
       const mediaRegions = [['图', 50, 50, 340, 230], ['小图与转过的图', 350, 50, 700, 240], ['第二排', 50, 250, 900, 390], ['嵌入', 240, 430, 440, 560],
-        ['认不出的网址', 50, 430, 190, 530]]
+        ['认不出的网址', 50, 430, 190, 530], ['影片', 520, 400, 800, 630]]
       for (const [format, scale] of [['svg', 1], ['png', 2]]) {
         compare(`${theme} 占位 ${format}`, media, (await exported('media', theme, format, scale)).image, mediaRegions, { max: 80, over: 120 })
       }

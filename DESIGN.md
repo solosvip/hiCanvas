@@ -29,6 +29,7 @@ colors:
   card-copy-dark: "#ffffff05"
   card-shadow-near: "#00000029"
   card-shadow-far: "#0000001f"
+  film-shadow: "#0f172a24"
   cursor-ink: "#000000"
   cursor-rim: "#ffffff"
   cursor-shadow: "#00000073"
@@ -313,6 +314,8 @@ spacing:
   cursor-rim: 1.5px
   cursor-shadow-blur: 1px
   cursor-shadow-offset: 1px
+  film-shadow-fall: 10px
+  film-shadow-blur: 30px
   text-toolbar-link-input: 148px
   text-toolbar-rim: 1px
   text-toolbar-shadow-near-y: 1px
@@ -580,7 +583,9 @@ Cowart 与 tldraw 的既有组件是本轮沿用的上游界面。`src/styles/co
 
 沿用上游浮层、菜单和演示层的阴影与层级；本轮不改变原有阴影与透明度组合。
 
-画布上的书签卡片和嵌入有两层投影：card-shadow-near 落 2、模糊 4，card-shadow-far 落 3、模糊 6，两套主题同一个值，跟着画布缩放。投影永远落向屏幕正下方，对象或父框转了角度也不跟着转。导出画同样的投影，输出范围把它包进去。便签的投影另有自己的规则。
+画布上的书签卡片和外部嵌入有两层投影：card-shadow-near 落 2、模糊 4，card-shadow-far 落 3、模糊 6，两套主题同一个值，跟着画布缩放。投影永远落向屏幕正下方，对象或父框转了角度也不跟着转。导出画同样的投影，输出范围把它包进去。便签的投影另有自己的规则。
+
+生成的网页（连同幻灯片的每一页）不画投影，导出的范围就是它自己。影片有一层自己的投影（#512，2026-12-05 对照旧版实测）：颜色 film-shadow（深蓝灰，两套主题同一个值），往下 film-shadow-fall、模糊 film-shadow-blur，跟着画布缩放；它是影片自己的，影片转了角度投影跟着转（不像卡片投影永远朝下）。还没加载出来的影片、网页只有占位，不画投影。导出画同样的投影，输出范围把它包进去。
 
 ## Shapes
 
