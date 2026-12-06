@@ -1,5 +1,6 @@
 // 基于 Cowart 38bdafeff47374ddbc11b12bddbc4f1f4cf14587 的 App.jsx 按职责拆分；MIT，© 2026 Twox。
 import { AppWindow, Clapperboard, ImagePlus, MessageSquareText, Presentation } from 'lucide-react'
+import { COWART_WIDGET_ALREADY_OPEN_PROMPT_LINE, AI_HTML_LOCAL_ASSET_PROMPT_LINES, ANNOTATION_HTML_PROMPT } from '../agent-prompts.js'
 const SELECTION_STATE_ELEMENT_ID = 'cowart-selection-state'
 const PAGE_ASSETS_ROUTE = '/page-assets/'
 const GLOBAL_ASSETS_ROUTE = '/assets/'
@@ -57,8 +58,6 @@ const ANNOTATION_SELECT_TEXT_MAX_ATTEMPTS = 8
 const ANNOTATION_SELECT_TEXT_SETTLE_ATTEMPTS = 4
 const ANNOTATION_EDIT_TOOL_LABEL = '按标注修改'
 const ANNOTATION_HTML_TOOL_LABEL = '按标注生成网页'
-const COWART_WIDGET_ALREADY_OPEN_PROMPT_LINE =
-  '本请求来自已经打开的 Cowart 画布；请复用当前画布，不要调用 render_cowart_canvas_widget，除非用户明确要求重新打开或刷新。'
 const ANNOTATION_EDIT_PROMPT = [
   '[@Cowart](plugin://cowart@cowart-github) 按标注修改',
   COWART_WIDGET_ALREADY_OPEN_PROMPT_LINE,
@@ -68,25 +67,6 @@ const ANNOTATION_EDIT_PROMPT = [
   '- 请把标注文字当作修改要求，生成一张新的干净图片。',
   '- 不要把标注箭头、标注文字、蓝色选框或工具栏带进最终图片。',
   '- 保留原图和原标注不动，把新图放到原图旁边。'
-].join('\n')
-const AI_HTML_LOCAL_ASSET_PROMPT_LINES = [
-  '- HTML 中不要引用 http:// 或 https:// 远程图片；Cowart widget 的 CSP 不允许 HTML iframe 直接加载这些资源。',
-  '- 如果 HTML 需要图片，先确定目标 shape 所在的 page，再把图片下载到当前项目的 canvas/pages/<page-id-without-page-prefix>/assets/ 目录。',
-  '- HTML 内必须使用 /page-assets/<page-id-without-page-prefix>/<filename> 引用这些本地图片；不要使用 file:// URL 或绝对文件路径。',
-  '- Cowart 会在将 HTML 放入 iframe 前，通过 read_cowart_page_asset 把 /page-assets/ 图片转换为 data: URL。'
-]
-const ANNOTATION_HTML_PROMPT = [
-  '[@Cowart](plugin://cowart@cowart-github) 按标注生成 AI HTML',
-  COWART_WIDGET_ALREADY_OPEN_PROMPT_LINE,
-  '',
-  '请根据这张 Cowart 截图里的当前图片和周围标注，生成一个新的单文件 HTML 草稿：',
-  '- 截图包含当前选中的图片，以及连到图片里或图片附近的标注箭头和标注文字。',
-  '- 请把当前图片作为主体、构图和视觉风格参考，把标注文字作为 HTML 的修改或生成要求。',
-  '- 这不是图片生成任务：不要调用 imagegen，不要调用 insert_cowart_image。',
-  '- 请生成完整可运行的 HTML 文档，CSS 和 JS 尽量内联，适合直接放进 iframe 预览。',
-  ...AI_HTML_LOCAL_ASSET_PROMPT_LINES,
-  '- 不要把标注箭头、标注文字、蓝色选框或工具栏写进 HTML。',
-  '- 保留原图片和原标注不动，把新 HTML 草稿放到原图片右侧。'
 ].join('\n')
 const ANNOTATION_EDIT_EXPORT_PADDING = 32
 const ANNOTATION_EDIT_NEAR_MARGIN_MIN = 160

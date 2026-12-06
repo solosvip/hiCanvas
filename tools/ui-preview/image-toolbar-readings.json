@@ -1,6 +1,6 @@
 {
  "taken": "2026-12-05",
- "from": "旧版界面的发布构建（vite build 后由本机预览服务打开），离屏 Electron 1440×900，系统浅色、深色由 ⌘/ 切换，合成画板上三个形状和两张自带文件的图片（一张名字带扩展名，一张不带）；步骤与读法都在 image-toolbar-scenario.mjs，两边同一套（#443 第一部分）",
+ "from": "旧版界面的发布构建（vite build 后由本机预览服务打开），离屏 Electron 1440×900，系统浅色、深色由 ⌘/ 切换，合成画板上三个形状和两张自带文件的图片（一张名字带扩展名，一张不带）；步骤与读法都在 image-toolbar-scenario.mjs，两边同一套（#443 第一、二部分；按标注的两个按钮按在检查自己的本机服务上，那里没有生图模型）",
  "readings": {
   "light": {
    "none": null,
@@ -336,6 +336,52 @@
       5
      ],
      "text": "替代文本",
+     "background-color": "rgb(9, 11, 12)",
+     "color": "rgb(255, 255, 255)",
+     "padding": "2px 8px",
+     "border-radius": "4px",
+     "font-size": "12px",
+     "font-weight": "400",
+     "line-height": "normal",
+     "pointColor": "rgb(9, 11, 12)"
+    },
+    "tool.cowart-annotation-edit": {
+     "at": [
+      17,
+      -31,
+      76,
+      21
+     ],
+     "point": [
+      50,
+      -10,
+      10,
+      5
+     ],
+     "text": "按标注修改",
+     "background-color": "rgb(9, 11, 12)",
+     "color": "rgb(255, 255, 255)",
+     "padding": "2px 8px",
+     "border-radius": "4px",
+     "font-size": "12px",
+     "font-weight": "400",
+     "line-height": "normal",
+     "pointColor": "rgb(9, 11, 12)"
+    },
+    "tool.cowart-annotation-html": {
+     "at": [
+      19,
+      -31,
+      100,
+      21
+     ],
+     "point": [
+      64,
+      -10,
+      10,
+      5
+     ],
+     "text": "按标注生成网页",
      "background-color": "rgb(9, 11, 12)",
      "color": "rgb(255, 255, 255)",
      "padding": "2px 8px",
@@ -1388,6 +1434,150 @@
     ]
    ],
    "handedActive": "tool.image-replace",
+   "annotations": {
+    "tool.cowart-annotation-html": {
+     "done": [
+      "sent",
+      {
+       "tile": {
+        "color": "rgba(0, 0, 0, 0.043)",
+        "image": "none",
+        "inset": "4px",
+        "radius": "6px"
+       },
+       "ring": null,
+       "color": "rgb(31, 143, 77)",
+       "background-color": "rgba(0, 0, 0, 0)",
+       "border-radius": "0px",
+       "cursor": "pointer",
+       "label": "已提交 Html 生成请求",
+       "pressed": null,
+       "tab": 0,
+       "shape": [
+        "path d=M20 6 9 17l-5-5"
+       ],
+       "icon": {
+        "at": [
+         13,
+         12.5,
+         15,
+         15
+        ],
+        "color": "rgb(31, 143, 77)"
+       },
+       "mark": null,
+       "disabled": false
+      },
+      "body"
+     ],
+     "after": [
+      "idle",
+      {
+       "tile": null,
+       "ring": null,
+       "color": "rgb(46, 46, 46)",
+       "background-color": "rgba(0, 0, 0, 0)",
+       "border-radius": "0px",
+       "cursor": "pointer",
+       "label": "按标注生成网页",
+       "pressed": null,
+       "tab": 0,
+       "shape": [
+        "rect height=16 rx=2 width=20 x=2 y=4",
+        "path d=M10 4v4",
+        "path d=M2 8h20",
+        "path d=M6 4v4"
+       ],
+       "icon": {
+        "at": [
+         13,
+         12.5,
+         15,
+         15
+        ],
+        "color": "rgb(46, 46, 46)"
+       },
+       "mark": null,
+       "disabled": false
+      },
+      "body"
+     ]
+    },
+    "tool.cowart-annotation-edit": {
+     "done": [
+      "error",
+      {
+       "tile": {
+        "color": "rgba(0, 0, 0, 0.043)",
+        "image": "none",
+        "inset": "4px",
+        "radius": "6px"
+       },
+       "ring": null,
+       "color": "rgb(194, 65, 12)",
+       "background-color": "rgba(0, 0, 0, 0)",
+       "border-radius": "0px",
+       "cursor": "pointer",
+       "label": "提交失败，请重试",
+       "pressed": null,
+       "tab": 0,
+       "shape": [
+        "path d=m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3",
+        "path d=M12 9v4",
+        "path d=M12 17h.01"
+       ],
+       "icon": {
+        "at": [
+         12,
+         12.5,
+         15,
+         15
+        ],
+        "color": "rgb(194, 65, 12)"
+       },
+       "mark": null,
+       "disabled": false
+      },
+      "body"
+     ],
+     "after": [
+      "idle",
+      {
+       "tile": null,
+       "ring": null,
+       "color": "rgb(46, 46, 46)",
+       "background-color": "rgba(0, 0, 0, 0)",
+       "border-radius": "0px",
+       "cursor": "pointer",
+       "label": "按标注修改",
+       "pressed": null,
+       "tab": 0,
+       "shape": [
+        "path d=m9 11-6 6v3h9l3-3",
+        "path d=m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"
+       ],
+       "icon": {
+        "at": [
+         12,
+         12.5,
+         15,
+         15
+        ],
+        "color": "rgb(46, 46, 46)"
+       },
+       "mark": null,
+       "disabled": false
+      },
+      "body"
+     ]
+    },
+    "notices": [
+     [
+      "按标注修改未完成",
+      "请先在“设置”中添加并选择生图模型。"
+     ]
+    ]
+   },
    "locked": [
     false,
     false
@@ -1727,6 +1917,52 @@
       5
      ],
      "text": "替代文本",
+     "background-color": "rgb(255, 255, 255)",
+     "color": "rgb(40, 46, 52)",
+     "padding": "2px 8px",
+     "border-radius": "4px",
+     "font-size": "12px",
+     "font-weight": "400",
+     "line-height": "normal",
+     "pointColor": "rgb(255, 255, 255)"
+    },
+    "tool.cowart-annotation-edit": {
+     "at": [
+      17,
+      -31,
+      76,
+      21
+     ],
+     "point": [
+      50,
+      -10,
+      10,
+      5
+     ],
+     "text": "按标注修改",
+     "background-color": "rgb(255, 255, 255)",
+     "color": "rgb(40, 46, 52)",
+     "padding": "2px 8px",
+     "border-radius": "4px",
+     "font-size": "12px",
+     "font-weight": "400",
+     "line-height": "normal",
+     "pointColor": "rgb(255, 255, 255)"
+    },
+    "tool.cowart-annotation-html": {
+     "at": [
+      19,
+      -31,
+      100,
+      21
+     ],
+     "point": [
+      64,
+      -10,
+      10,
+      5
+     ],
+     "text": "按标注生成网页",
      "background-color": "rgb(255, 255, 255)",
      "color": "rgb(40, 46, 52)",
      "padding": "2px 8px",
@@ -2779,6 +3015,150 @@
     ]
    ],
    "handedActive": "tool.image-replace",
+   "annotations": {
+    "tool.cowart-annotation-html": {
+     "done": [
+      "sent",
+      {
+       "tile": {
+        "color": "rgba(255, 255, 255, 0.05)",
+        "image": "none",
+        "inset": "4px",
+        "radius": "6px"
+       },
+       "ring": null,
+       "color": "rgb(31, 143, 77)",
+       "background-color": "rgba(0, 0, 0, 0)",
+       "border-radius": "0px",
+       "cursor": "pointer",
+       "label": "已提交 Html 生成请求",
+       "pressed": null,
+       "tab": 0,
+       "shape": [
+        "path d=M20 6 9 17l-5-5"
+       ],
+       "icon": {
+        "at": [
+         13,
+         12.5,
+         15,
+         15
+        ],
+        "color": "rgb(31, 143, 77)"
+       },
+       "mark": null,
+       "disabled": false
+      },
+      "body"
+     ],
+     "after": [
+      "idle",
+      {
+       "tile": null,
+       "ring": null,
+       "color": "rgb(217, 217, 217)",
+       "background-color": "rgba(0, 0, 0, 0)",
+       "border-radius": "0px",
+       "cursor": "pointer",
+       "label": "按标注生成网页",
+       "pressed": null,
+       "tab": 0,
+       "shape": [
+        "rect height=16 rx=2 width=20 x=2 y=4",
+        "path d=M10 4v4",
+        "path d=M2 8h20",
+        "path d=M6 4v4"
+       ],
+       "icon": {
+        "at": [
+         13,
+         12.5,
+         15,
+         15
+        ],
+        "color": "rgb(217, 217, 217)"
+       },
+       "mark": null,
+       "disabled": false
+      },
+      "body"
+     ]
+    },
+    "tool.cowart-annotation-edit": {
+     "done": [
+      "error",
+      {
+       "tile": {
+        "color": "rgba(255, 255, 255, 0.05)",
+        "image": "none",
+        "inset": "4px",
+        "radius": "6px"
+       },
+       "ring": null,
+       "color": "rgb(194, 65, 12)",
+       "background-color": "rgba(0, 0, 0, 0)",
+       "border-radius": "0px",
+       "cursor": "pointer",
+       "label": "提交失败，请重试",
+       "pressed": null,
+       "tab": 0,
+       "shape": [
+        "path d=m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3",
+        "path d=M12 9v4",
+        "path d=M12 17h.01"
+       ],
+       "icon": {
+        "at": [
+         12,
+         12.5,
+         15,
+         15
+        ],
+        "color": "rgb(194, 65, 12)"
+       },
+       "mark": null,
+       "disabled": false
+      },
+      "body"
+     ],
+     "after": [
+      "idle",
+      {
+       "tile": null,
+       "ring": null,
+       "color": "rgb(217, 217, 217)",
+       "background-color": "rgba(0, 0, 0, 0)",
+       "border-radius": "0px",
+       "cursor": "pointer",
+       "label": "按标注修改",
+       "pressed": null,
+       "tab": 0,
+       "shape": [
+        "path d=m9 11-6 6v3h9l3-3",
+        "path d=m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"
+       ],
+       "icon": {
+        "at": [
+         12,
+         12.5,
+         15,
+         15
+        ],
+        "color": "rgb(217, 217, 217)"
+       },
+       "mark": null,
+       "disabled": false
+      },
+      "body"
+     ]
+    },
+    "notices": [
+     [
+      "按标注修改未完成",
+      "请先在“设置”中添加并选择生图模型。"
+     ]
+    ]
+   },
    "locked": [
     false,
     false

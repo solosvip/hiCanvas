@@ -185,30 +185,21 @@ export const readingParts = Object.freeze({
       }
     },
   },
-  // The toolbar over a chosen image (#443), on a board with pictures (`photos`). 按标注修改 and
-  // 按标注生成网页 come with the next part of #443, so they are taken out of the old readings, its
-  // toolbar as much narrower and, centred, half that further right. Differences on purpose (the
-  // feature list's): after 确定 the old one leaves the focus on 下载原图, which took 确定's place,
-  // and this one on the page; Esc on the zoom slider ends cropping, and the old one also lets the
-  // picture go; a press on the board ends a description being written, and the old one also takes
-  // it as a press there, letting the picture go; moved by the wheel, the old toolbar keeps the height
-  // it had a turn before (where the picture lies wholly below the window's top it belongs above it,
-  // as this one stays), this one following the view; once the picture has been zoomed the old menu
-  // ticks no proportion (not 原比例 even back at none), this one 原比例, the frame's still.
+  // The toolbar over a chosen image (#443), on a board with pictures (`photos`), 按标注修改 and
+  // 按标注生成网页 pressed on the check's own service. Differences on purpose (the feature list's):
+  // after 确定 the old one leaves the focus on 下载原图, which took 确定's place, and this one on the
+  // page; Esc on the zoom slider ends cropping, and the old one also lets the picture go; a press on
+  // the board ends a description being written, and the old one also takes it as a press there,
+  // letting the picture go; moved by the wheel, the old toolbar keeps the height it had a turn before
+  // (where the picture lies wholly below the window's top it belongs above it, as this one stays),
+  // this one following the view; once the picture has been zoomed the old menu ticks no proportion
+  // (not 原比例 even back at none), this one 原比例, the frame's still; once pressed, the old 按标注
+  // buttons come into the Tab order, this one's stay out of it as the rest of the toolbar.
   'image-toolbar': {
     name: '图片工具条', read: readImageToolbar, readings: 'image-toolbar-readings.json', ready: '[data-testid="main-menu.button"]', port: 43413,
     photos: true,
     adjust: (reading, old) => {
       if (!old) return
-      const annotation = id => /^tool\.cowart-annotation-/.test(id)
-      const bars = [reading.chosen, reading.alt?.entered, reading.alt?.escaped, reading.crop?.confirmed, reading.crop?.menuEscaped].map(step => step?.bar)
-      for (const bar of bars) {
-        const kept = bar?.items.filter(([id]) => !annotation(id))
-        if (!kept || kept.length === bar.items.length) continue
-        const end = ([, x, , w]) => x + w, less = end(bar.items.at(-1)) - end(kept.at(-1))
-        Object.assign(bar, { items: kept, box: [bar.box[0] + less / 2, bar.box[1], bar.box[2] - less, bar.box[3]] })
-      }
-      if (reading.chosen?.looks) reading.chosen.looks = reading.chosen.looks.filter(([id]) => !annotation(id))
       if (reading.crop?.confirmed?.active === 'tool.image-download') reading.crop.confirmed.active = 'body'
       if (reading.crop?.escaped?.shown === false) reading.crop.escaped.shown = true
       if (reading.alt?.outside === false) reading.alt.outside = true
@@ -217,6 +208,10 @@ export const readingParts = Object.freeze({
       // Ticks are where 正方形's is drawn once it is chosen (image-toolbar-scenario.mjs, menu).
       const menu = reading.crop?.menu, tick = reading.crop?.squared?.menu?.rows[1]?.[5]
       if (menu?.rows.every(([ticked]) => ticked !== 'true') && tick) Object.assign(menu.rows[0], { 0: 'true', 5: tick })
+      // Once pressed, the old annotation buttons come into the Tab order; this one's stay out of it.
+      for (const { done, after } of Object.values(reading.annotations ?? {})) {
+        for (const look of [done?.[1], after?.[1]]) if (look?.tab === 0) look.tab = -1
+      }
     },
   },
 })

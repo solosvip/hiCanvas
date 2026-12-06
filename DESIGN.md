@@ -357,6 +357,8 @@ spacing:
   ui-crop-thumb: 14px
   ui-image-alt-field: 200px
   ui-image-alt-pad: 12px
+  ui-annotation-edit: 104px
+  ui-annotation-html: 138px
   ui-toolbar-lock-overlap: 2px
   ui-button-overlap: 4px
   ui-zone-rim: 2px
@@ -486,6 +488,8 @@ rounded:
 motion:
   toast-in: 200ms
   ui-tooltip-delay: 700ms
+opacity:
+  ui-sending: 0.65
 components:
   toolbar-handle:
     width: 28px
@@ -603,7 +607,7 @@ Cowart 与 tldraw 的既有组件是本轮沿用的上游界面。`src/styles/co
 
 键盘快捷方式（`ui/shortcuts-dialog.js`，#459，2026-12-05 对照旧版实测，浅色深色读数相等，读数在 `tools/ui-preview/shortcuts-dialog-readings.json`）：和对话框同一身；正文分三栏，栏距 ui-shortcuts-column-gap，窗口窄于 shortcuts-breakpoint 时两栏；组标题和每一行都高 ui-shortcuts-row，组标题字 ui-muted，组与组之间隔 ui-shortcuts-group-gap，一组不跨栏；一行左边是名字、右边是快捷键，两者至少隔 ui-shortcuts-gap。
 
-图片工具条（`ui/context-toolbar.js`、`ui/image-toolbar.js`，#443 第一部分，2026-12-05 对照旧版实测，浅色深色读数相等，读数在 `tools/ui-preview/image-toolbar-readings.json`）：只选中一张能改的图片时，在它上方出现一条和菜单同一身的工具条（ui-surface 底、圆角 ui-menu、两层 ui-menu-shadow 加一圈 ui-rim 内描边；字也和菜单一样用浏览器默认的抗锯齿），高 ui-button，左右内边距 ui-bar-pad，按钮左右各压邻居一半 ui-button-overlap；对准图片（裁剪时对准裁剪框）的中线，离图片上边 ui-context-toolbar-gap，离窗口四边至少 ui-context-toolbar-edge，跟着画面走，拖动、缩放、旋转时不出现。平时四个按钮：替换、裁剪、下载原图、替代文本（图标是 ui-tool-label 字的「文」），提示在按钮上方；这些按钮不在 Tab 的顺序里（Tab 在形状之间走），同旧版。裁剪时：缩放滑块放在左右各 ui-slider-pad 的格子里，宽 ui-crop-zoom，轨道高 ui-crop-track、指上去是手形，圆钮 ui-crop-thumb，其余同样式面板的滑块；纵横比按钮宽 ui-crop-aspect、图标 ui-icon 大小；确定的左边是一条 ui-rim 粗的 ui-line 竖线，竖线前隔 ui-bar-pad。纵横比菜单开在按钮上方、居中、相隔 ui-context-toolbar-gap，和菜单同一身，现在的比例前面打勾。写描述时：描述框宽 ui-image-alt-field，离工具条左边 ui-image-alt-pad，上下和右边内边距 ui-image-alt-pad，字 ui-label、颜色 ui-ink，没写时的提示字 ui-muted。
+图片工具条（`ui/context-toolbar.js`、`ui/image-toolbar.js`，#443 第一部分，2026-12-05 对照旧版实测，浅色深色读数相等，读数在 `tools/ui-preview/image-toolbar-readings.json`）：只选中一张能改的图片时，在它上方出现一条和菜单同一身的工具条（ui-surface 底、圆角 ui-menu、两层 ui-menu-shadow 加一圈 ui-rim 内描边；字也和菜单一样用浏览器默认的抗锯齿），高 ui-button，左右内边距 ui-bar-pad，按钮左右各压邻居一半 ui-button-overlap；对准图片（裁剪时对准裁剪框）的中线，离图片上边 ui-context-toolbar-gap，离窗口四边至少 ui-context-toolbar-edge，跟着画面走，拖动、缩放、旋转时不出现。平时四个按钮：替换、裁剪、下载原图、替代文本（图标是 ui-tool-label 字的「文」），提示在按钮上方；这些按钮不在 Tab 的顺序里（Tab 在形状之间走），同旧版。裁剪时：缩放滑块放在左右各 ui-slider-pad 的格子里，宽 ui-crop-zoom，轨道高 ui-crop-track、指上去是手形，圆钮 ui-crop-thumb，其余同样式面板的滑块；纵横比按钮宽 ui-crop-aspect、图标 ui-icon 大小；确定的左边是一条 ui-rim 粗的 ui-line 竖线，竖线前隔 ui-bar-pad。纵横比菜单开在按钮上方、居中、相隔 ui-context-toolbar-gap，和菜单同一身，现在的比例前面打勾。写描述时：描述框宽 ui-image-alt-field，离工具条左边 ui-image-alt-pad，上下和右边内边距 ui-image-alt-pad，字 ui-label、颜色 ui-ink，没写时的提示字 ui-muted。平时替代文本后面还有两个带字的按钮（#443 第二部分，2026-12-05 对照旧版实测）：按标注修改（荧光笔图标）、按标注生成网页（窗口图标），图标后隔 ui-tool-label-gap 跟着 ui-tool-label 字，左右内边距 md，至少分别宽 ui-annotation-edit、ui-annotation-html；正在发送时变灰（ui-muted）、半透明（ui-sending）、不能点；发出去了图标换成对勾、连字带图标变 success 绿，没发成换成警告三角、变 error 橙，过 2.2 秒回到原样；提示跟着说现在的状态。
 
 返回内容（`ui/back-to-content.js`）：在左上角那一列里，离上面的东西 ui-helper-gap、离窗口左边 ui-helper-inset；ui-zone 底色、圆角 ui-helper，左右内边距 md，左向箭头用 ui-icon，和字隔 ui-helper-label-gap，字用 ui-button-label；没有悬停提示。
 

@@ -70,6 +70,11 @@ export function createCanvasChannel({
     saveSelection: selection => request('/api/selection', { method: 'PUT', body: selection }),
     // The board's latest requests to the Agent and what became of them (#399).
     agentRequests: async () => (await request('/api/agent/requests')).requests ?? [],
+    // What the image toolbar's annotation buttons send (#443): pictures made by the image model, a
+    // screenshot kept with the board, a request to the Agent.
+    submitImageJob: body => request('/api/images/jobs', { method: 'POST', body }),
+    saveReference: body => request('/api/canvas/reference', { method: 'POST', body }),
+    askAgent: body => request('/api/agent/requests', { method: 'POST', body }),
     // Every change the service saves, from this window or anyone else. The service also
     // says so each time the connection is (re)made: what changed before the editor
     // listened, or while it was cut off, is read then (the old app reloads on it too,

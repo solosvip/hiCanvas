@@ -2,7 +2,11 @@
 import { Box } from "tldraw"
 import { sendTrackedWidgetMessage } from "../analytics.js"
 import { sendCanvasAgentRequest } from '../agentBridge.js'
-import { ANNOTATION_EDIT_NEAR_MARGIN_MIN, ANNOTATION_EDIT_NEAR_MARGIN_MAX, ANNOTATION_EDIT_COLORS, ANNOTATION_EDIT_RELATED_TEXT_MARGIN, ANNOTATION_EDIT_PROMPT, AI_IMAGE_HOLDER_DEFAULT_W, AI_IMAGE_HOLDER_DEFAULT_H, ANNOTATION_HTML_PROMPT, ANNOTATION_EDIT_MAX_EXPORT_DIMENSION, ANNOTATION_EDIT_MAX_EXPORT_PIXELS, ANNOTATION_EDIT_EXPORT_PADDING } from './configuration.jsx'
+import { buildAnnotationHtmlPrompt as buildSharedAnnotationHtmlPrompt, annotationHtmlScreenshotFileName, dataUrlToImageContent } from '../agent-prompts.js'
+import {
+  ANNOTATION_EDIT_NEAR_MARGIN_MIN, ANNOTATION_EDIT_NEAR_MARGIN_MAX, ANNOTATION_EDIT_COLORS, ANNOTATION_EDIT_RELATED_TEXT_MARGIN, ANNOTATION_EDIT_PROMPT,
+  AI_IMAGE_HOLDER_DEFAULT_W, AI_IMAGE_HOLDER_DEFAULT_H, ANNOTATION_EDIT_MAX_EXPORT_DIMENSION, ANNOTATION_EDIT_MAX_EXPORT_PIXELS, ANNOTATION_EDIT_EXPORT_PADDING
+} from './configuration.jsx'
 import { isImageShape, isCowartHtmlDraftEmbedShape, isAiSlidesShape } from './holderMeta.jsx'
 function expandBox(bounds, padding) {
   return new Box(
@@ -111,33 +115,12 @@ function buildAnnotationEditPrompt({ imageShapeId, shapeIds, exportWidth, export
   return lines.join('\n')
 }
 function buildAnnotationHtmlPrompt({ imageShape, shapeIds, exportWidth, exportHeight, screenshotAsset }) {
-  const targetWidth = Math.round(Number(imageShape.props?.w) || AI_IMAGE_HOLDER_DEFAULT_W)
-  const targetHeight = Math.round(Number(imageShape.props?.h) || AI_IMAGE_HOLDER_DEFAULT_H)
-  const ratio = targetHeight ? targetWidth / targetHeight : 1
-  const annotationCount = Math.max(0, shapeIds.length - 1)
-  return [
-    ANNOTATION_HTML_PROMPT,
-    '',
-    `Cowart source image shape: ${imageShape.id}`,
-    `Target canvas HTML size: ${targetWidth} x ${targetHeight} canvas units.`,
-    `Target aspect ratio: ${targetWidth}:${targetHeight} (${ratio.toFixed(3)} width/height).`,
-    `Included annotation shapes: ${annotationCount}`,
-    `Screenshot size: ${Math.round(exportWidth)}x${Math.round(exportHeight)}`,
-    ...(screenshotAsset?.assetPath
-      ? [
-          `Annotation screenshot local path: ${screenshotAsset.assetPath}`,
-          'Use this local screenshot as the authoritative visual reference and annotation brief.'
-        ]
-      : []),
-    '',
-    'Required completion step:',
-    `- Call insert_cowart_html_draft with anchorShapeId: "${imageShape.id}", replaceDraftHolder: false, placement: "right", margin: 40, matchAnchor: true, displayWidth: ${targetWidth}, and displayHeight: ${targetHeight}.`,
-    '- Pass the final complete HTML document as htmlContent.',
-    '- Use a new short .html fileName that describes the result.',
-    '- Do not pass draftShapeId for the source image and do not update or replace any existing shape.',
-    '- Set shapeMeta.cowartGeneratedFromImageAnnotationHtml to true.',
-    '- The returned shapeId must be a new HTML draft shape placed to the right of the source image.'
-  ].join('\n')
+  return buildSharedAnnotationHtmlPrompt({
+    imageShapeId: imageShape.id,
+    targetWidth: Math.round(Number(imageShape.props?.w) || AI_IMAGE_HOLDER_DEFAULT_W),
+    targetHeight: Math.round(Number(imageShape.props?.h) || AI_IMAGE_HOLDER_DEFAULT_H),
+    shapeIds, exportWidth, exportHeight, screenshotAsset
+  })
 }
 function getAnnotationEditExportPixelRatio(bounds) {
   const maxDimension = Math.max(bounds.w, bounds.h)
@@ -173,22 +156,6 @@ function prepareAnnotationEditRequest(editor, imageShapeId) {
 function annotationEditScreenshotFileName() {
   const timestamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z')
   return `annotation-edit-${timestamp}.png`
-}
-function annotationHtmlScreenshotFileName() {
-  const timestamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z')
-  return `image-annotation-html-${timestamp}.png`
-}
-function dataUrlToImageContent(dataUrl, meta = {}) {
-  const match = String(dataUrl).match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/)
-  if (!match) {
-    throw new Error('导出的截图不是有效的图片 data URL。')
-  }
-  return {
-    type: 'image',
-    data: match[2],
-    mimeType: match[1],
-    _meta: meta
-  }
 }
 function followUpSender() {
   let sendMessage = null

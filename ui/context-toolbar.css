@@ -103,3 +103,30 @@
   font-weight: var(--font-weight-ui-tool-label);
   line-height: normal;
 }
+
+/* 按标注修改 and 按标注生成网页 (ui/annotation-buttons.js): an icon and its name as a labelled tool's,
+   each at least as wide as the old one's. Sending, it is greyed and see-through; once sent, or not,
+   its colour says so. */
+.ui-annotation {
+  min-width: var(--spacing-ui-annotation-edit);
+}
+
+.ui-annotation[data-kind="html"] {
+  min-width: var(--spacing-ui-annotation-html);
+}
+
+.ui-annotation[data-status="sending"] {
+  opacity: var(--opacity-ui-sending);
+}
+
+.ui-annotation[data-status="sent"] {
+  color: var(--color-success);
+}
+
+.ui-annotation[data-status="error"] {
+  color: var(--color-error);
+}
+
+.ui-annotation-name {
+  user-select: none;
+}

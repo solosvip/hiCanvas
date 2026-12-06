@@ -99,6 +99,12 @@ export const uiText = Object.freeze({
     name: '图片', replace: '替换', crop: '裁剪', download: '下载原图', alt: '替代文本', altMark: '文', altField: '描述这张图片…', done: '确定',
     zoom: '缩放', aspect: '纵横比',
     aspects: Object.freeze({ original: '原比例', square: '正方形 1:1', circle: '圆形 1:1', landscape: '横向 4:3', portrait: '纵向 3:4', wide: '宽屏 16:9' }),
+    // The annotation buttons' words (#443), the old app's own (Cowart's): each one's name, and what
+    // its hint says while sending, once sent and when it was not.
+    annotations: Object.freeze({
+      edit: Object.freeze({ idle: '按标注修改', sending: '正在按标注生成', sent: '已提交修改任务', error: '提交失败，请重试' }),
+      html: Object.freeze({ idle: '按标注生成网页', sending: '正在提交 Html 生成请求', sent: '已提交 Html 生成请求', error: '提交失败，请重试' }),
+    }),
   }),
   tools: Object.freeze({
     annotation: '标注', select: '选择', hand: '手形', 'ai-image': 'AI 图片', 'ai-draft': 'AI 网页', 'ai-film': 'AI 影片', 'ai-slides': 'AI 幻灯片',

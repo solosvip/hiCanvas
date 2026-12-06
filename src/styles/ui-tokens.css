@@ -131,6 +131,8 @@
   --spacing-ui-crop-thumb: 14px;
   --spacing-ui-image-alt-field: 200px;
   --spacing-ui-image-alt-pad: 12px;
+  --spacing-ui-annotation-edit: 104px;
+  --spacing-ui-annotation-html: 138px;
   --spacing-ui-toolbar-lock-overlap: 2px;
   --spacing-ui-button-overlap: 4px;
   --spacing-ui-zone-rim: 2px;
@@ -237,6 +239,7 @@
   --leading-ui-ai-input: 1.6;
   --leading-ui-ai-preset: 1;
   --motion-ui-tooltip-delay: 700ms;
+  --opacity-ui-sending: 0.65;
 }
 
 [data-canvas-theme="dark"] {
