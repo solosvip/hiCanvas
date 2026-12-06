@@ -70,6 +70,10 @@ export async function textFormatSmoke(target, output, { opened }) {
     // click however long a busy machine then takes over them (#321).
     for (const type of ['mouseDown', 'mouseUp', 'mouseDown', 'mouseUp']) contents.sendInputEvent({ type, x: Math.round(x), y: Math.round(y), button: 'left', clickCount: 1, modifiers: [] })
     await until(value => value.textEditing, '进入编辑'); await flush()
+    // The text takes the keys, with what it opens on selected, a moment after editing starts; a key
+    // sent before that is lost, later on a busy machine (#469).
+    const end = Date.now() + 10000
+    while (await focus() !== 'text') { if (Date.now() > end) throw new Error('进入编辑后焦点没有进文字'); await delay(20) }
   }
   const open = async (richText, rest) => { await load(shape('text', richText, rest)); const at = rest || {}; await edit((at.x ?? 400) + 14, (at.y ?? 400) + 15) }
   const layoutsMatch = async label => {
