@@ -17,6 +17,7 @@ import { ShapeLinks, createShapeLinkState, shapeLinkHitSize } from './shape-link
 import { checkedTheme } from './palette.js'
 import { ThemeProvider } from './theme.js'
 import { TextOutline, nextOutlineBoard } from './text-outline.js'
+import { canvasCursorStyle } from './cursors.js'
 
 // The caller owns the Store and input events. Coordinates are CSS pixels
 // relative to element's upper-left corner. This mount never writes to the Store.
@@ -55,7 +56,13 @@ export function mountCanvasRenderer(element, { store, camera, pageId, loadGenera
     if (!active) return
     active = false
     try { textView.dispose() }
-    finally { try { flushSync(() => root.unmount()) } finally { try { scene.eraserPreview.dispose(); scene.dispose() } finally { host.remove(); delete element.dataset.canvasTheme } } }
+    finally {
+      try { flushSync(() => root.unmount()) }
+      finally {
+        try { scene.eraserPreview.dispose(); scene.dispose() }
+        finally { host.remove(); delete element.dataset.canvasTheme; element.style.removeProperty('cursor') }
+      }
+    }
   }
   try { flushSync(() => root.render(createElement(Fragment, null,
     createElement('style', null, textEditingStyle + textToolbarStyle + filmBarStyle),
@@ -64,6 +71,7 @@ export function mountCanvasRenderer(element, { store, camera, pageId, loadGenera
     createElement(CanvasGrid, { camera: view, overlays }), createElement(ThemeProvider, { theme: paints }, createElement(CanvasWorld, { scene, camera: view })), createElement(CanvasOutlines, { scene, camera: view, overlays, theme: paints }), createElement(CanvasOverlays, { camera: view, overlays, reduceMotion: scene.reduceMotion }), createElement(ShapeLinks, { camera: view, links: links.state })))) }
   catch (error) { unmount(); throw error }
   const assertActive = () => { if (!active) throw new Error('渲染器已卸载。') }
+  let cursor = null
   return Object.freeze({
     getCamera() { assertActive(); return { ...view.get() } },
     setCamera(value) { assertActive(); const next = checkedCamera(value), previous = view.get(); if (next.x !== previous.x || next.y !== previous.y || next.z !== previous.z) view.set(next); if (editingDescription) textView.update(editingDescription, view.get()) },
@@ -87,6 +95,14 @@ export function mountCanvasRenderer(element, { store, camera, pageId, loadGenera
     setOverlays(value) { assertActive(); const next = checkedOverlays(value); scene.eraserPreview.set(next); setFocusedGroup(next); overlays.set(next) },
     setTheme(value) { assertActive(); const next = checkedTheme(value); if (next === paints.get()) return; element.dataset.canvasTheme = next; textView.setTheme(next); paints.set(next) },
     setReduceMotion(value) { assertActive(); if (typeof value !== 'boolean') throw new Error('减少动画偏好需要布尔值。'); scene.reduceMotion.set(value) },
+    // The cursor the interaction says the canvas shows ({ kind, rotation }, #519), on the element
+    // the pointer is over: what is drawn inside without a cursor of its own (a film's play bar)
+    // shows it too, as on the old board.
+    setCursor(value) {
+      assertActive()
+      const next = canvasCursorStyle(value)
+      if (next !== cursor) { cursor = next; element.style.cursor = next }
+    },
     unmount
   })
 }
