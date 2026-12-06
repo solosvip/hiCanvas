@@ -10,7 +10,8 @@ import { executeCanvasCommands } from '../engine/index.js'
 import { createExportScene, serializeExportScene } from '../renderer/export-scene.js'
 import { exportBounds } from '../renderer/export-bounds.js'
 import { textOutline, textOutlineRule, textOutlineUnit, TextOutline, nextOutlineBoard, pageCopies, exportCopies, pageOutline, exportOutline } from '../renderer/text-outline.js'
-import { cardShadow, cardShadowBoxes, pageRotation, ShadowSvg, alphaFill } from '../renderer/card-shadow.js'
+import { cardShadow, cardShadowBoxes, pageRotation, ShadowSvg, alphaFill, shadows } from '../renderer/card-shadow.js'
+import { embedShadow } from '../renderer/embed-content.js'
 import { FrameBody, followZoom, frameRect } from '../renderer/frame-body.js'
 import { plainId } from '../renderer/export-ids.js'
 import { sanitizeSvg } from '../server/svg-sanitize.mjs'
@@ -22,7 +23,7 @@ import { formatLayers } from '../renderer/text-format.js'
 import { Connection } from '../renderer/connection.js'
 import { exportBookmark } from '../renderer/export-bookmark.js'
 import { CanvasOverlays, checkedOverlays } from '../renderer/overlays.js'
-import { cardPaints, placeholderPaints } from '../renderer/text-tokens.js'
+import { cardPaints, placeholderPaints, filmShadow } from '../renderer/text-tokens.js'
 import { themeBoard, themeFrame } from './renderer-preview/theme-readings.js'
 import { noteShadow, noteShadowReach } from '../renderer/note-shadow.js'
 import { exportFrameTitle } from '../renderer/export-frame-title.js'
@@ -191,11 +192,24 @@ test('投影永远落向屏幕正下方，五个角度等于旧版读数，父�
   assert.deepEqual([alphaFill('#123456'), alphaFill('#12345680')], [{ fill: '#123456' }, { fill: '#123456', fillOpacity: .502 }])
 })
 
-test('嵌入的内容、外部服务和占位都有投影，高亮里的字没有描边，代码也一样', () => {
+test('外部嵌入和它的占位有卡片投影，生成的网页和影片的占位没有（#512），高亮里的字没有描边，代码也一样', () => {
   const scene = { store: { get: () => undefined } }, shown = (props, meta = {}) => markup(Embed, { theme: 'light', scene, shape: { id: 'shape:e', type: 'embed', parentId: 'page:page', rotation: .5, meta, props: { w: 300, h: 200, ...props } } })
   const external = shown({ url: 'https://www.youtube.com/watch?v=aaaaaaaaaaa' }), draft = shown({ url: 'https://gist.github.com/someone/0123456789abcdef0123456789abcdef' })
   assert.match(external, /^<iframe [^>]*data-external-service/); assert.match(draft, /data-content-placeholder/)
   for (const text of [external, draft]) assert.ok(text.includes(`box-shadow:${cardShadow(.5)}`), text)
+  // #512: the board's own pages cast none, films their own (turning with them), and the rest a card's.
+  const page = 'data:text/html,<p>a</p>', own = { cowartHtmlDraft: true }
+  assert.equal(embedShadow({ type: 'bookmark', props: {}, meta: {} }), shadows.card)
+  assert.equal(embedShadow({ type: 'embed', props: { url: 'https://example.invalid/' }, meta: {} }), shadows.card)
+  assert.equal(embedShadow({ type: 'embed', props: { url: page }, meta: own }), null)
+  assert.equal(embedShadow({ type: 'embed', props: { url: page }, meta: { ...own, cowartAiSlidesParentShapeId: 'shape:s' } }), null)
+  assert.equal(embedShadow({ type: 'embed', props: { url: page }, meta: { ...own, cowartFilm: true } }), shadows.film)
+  assert.equal(shadows.film.css(.5), `0px 10px 30px ${filmShadow}`); assert.equal(filmShadow, '#0f172a24')
+  // What stands for one not yet there casts none, a film's as well.
+  for (const meta of [own, { ...own, cowartFilm: true }]) {
+    const waiting = shown({ url: page }, meta)
+    assert.match(waiting, /data-content-placeholder/); assert.doesNotMatch(waiting, /box-shadow/)
+  }
   const line = { size: 20, weight: 400 }
   for (const run of [{ text: 'a' }, { text: 'a', code: true }, { text: 'a', code: true, underline: true }, { text: 'a', link: 'https://example.invalid/', code: true }]) {
     const plain = formatLayers(run, line, 'sans'), marked = formatLayers({ ...run, highlight: true }, line, 'sans')
@@ -329,7 +343,7 @@ test('书签导出直接画：底、边、图片区、底片、图标和逐行�
   assert.equal(count(draw({ layout: { ...layout, area: { ...layout.area, kind: 'blank' } } }), /<rect x="1" y="1" width="298" height="199" fill="#000000" fill-opacity="0\.0431">/g), 1)
 })
 
-test('按墨迹导出时留出投影的位置，旋转后跟着走，被画框裁掉的不算', () => {
+test('按墨迹导出时留出投影的位置，旋转后跟着走，被画框裁掉的不算；生成的网页不留，影片留它自己的（#512）', () => {
   const props = { w: 100, h: 80, url: 'https://example.invalid/', assetId: null }, bounds = (...commands) => exportBounds(createExportScene(board(...commands)))
   const round = box => Object.fromEntries(Object.entries(box).map(([key, value]) => [key, +value.toFixed(6)]))
   for (const [type, rest] of [['bookmark', props], ['embed', { w: 100, h: 80, url: 'https://example.invalid/' }]]) {
@@ -340,6 +354,12 @@ test('按墨迹导出时留出投影的位置，旋转后跟着走，被画框�
     const scene = createExportScene(inside, { ids: ['shape:a'] })
     assert.deepEqual(exportBounds(scene), { x: 0, y: 0, w: 50, h: 50 }, type)
   }
+  // #512: a page of the board's own is just itself; a film's shadow falls 10 and spreads 30, and turns with it.
+  const page = { w: 100, h: 80, url: 'data:text/html,<p>a</p>' }, own = { cowartHtmlDraft: true }
+  assert.deepEqual(bounds(put('a', 'embed', page, { meta: own })), { x: 0, y: 0, w: 100, h: 80 })
+  const film = { meta: { ...own, cowartFilm: true } }
+  assert.deepEqual(bounds(put('a', 'embed', page, film)), { x: -30, y: -20, w: 160, h: 140 })
+  assert.deepEqual(round(bounds(put('a', 'embed', page, { ...film, x: 100, y: 80, rotation: Math.PI }))), { x: -30, y: -40, w: 160, h: 140 })
 })
 
 test('按墨迹导出时，正文四周留出描边，跟着正文自己的倍率；几何量法不算它', () => {
@@ -349,18 +369,34 @@ test('按墨迹导出时，正文四周留出描边，跟着正文自己的倍�
   }
 })
 
-test('导出的嵌入和书签：投影在最下面，跟着对象在画板上的角度；嵌入的截图裁成圆角', () => {
+test('导出的嵌入和书签：投影在最下面，跟着对象在画板上的角度；嵌入的截图裁成圆角；生成的网页不画投影，影片画它自己的（#512）', () => {
   const group = { id: 'shape:g', typeName: 'shape', type: 'group', parentId: 'page:page', index: 'a1', x: 0, y: 0, rotation: 0, isLocked: false, opacity: 1, meta: {}, props: {} }
   const layout = { copy: { x: 1, y: 1, right: 99, bottom: 79 }, icons: [], texts: [] }
   for (const turn of [0, 1]) for (const [type, radius, media] of [['embed', 8, image], ['bookmark', 6, { layout }]]) {
-    // A page of the board's own: an address nothing takes would be drawn as a card (#274).
-    const own = type === 'embed' && { meta: { cowartHtmlDraft: true } }
-    const props = { w: 100, h: 80, url: 'https://example.invalid/', ...(type === 'bookmark' && { assetId: null }) }
-    const snapshot = board({ type: 'put', record: { ...group, rotation: turn } }, put('a', type, props, { parentId: 'shape:g', rotation: .5, ...own }))
+    // An outside page: an address nothing takes would be drawn as a card (#274).
+    const address = type === 'embed' ? 'https://www.youtube.com/watch?v=aaaaaaaaaaa' : 'https://example.invalid/'
+    const props = { w: 100, h: 80, url: address, ...(type === 'bookmark' && { assetId: null }) }
+    const snapshot = board({ type: 'put', record: { ...group, rotation: turn } }, put('a', type, props, { parentId: 'shape:g', rotation: .5 }))
     const xml = serializeExportScene(createExportScene(snapshot), { width: 100, height: 100, bounds: { x: 0, y: 0, w: 100, h: 100 } }, { theme: 'light', media: new Map([['shape:a', media]]), renderToStaticMarkup })
     const shadow = markup(ShadowSvg, { id: 'sa', w: 100, h: 80, radius, rotation: turn + .5 })
     assert.ok(xml.includes(shadow), type); assert.ok(xml.indexOf(shadow) < xml.indexOf(type === 'embed' ? '<image' : 'data-bookmark'))
     if (type === 'embed') assert.ok(xml.includes('<clipPath id="corners-sa"><rect width="100" height="80" rx="8"></rect></clipPath><g clip-path="url(#corners-sa)"><svg'), xml)
+  }
+  // #512: a page of the board's own draws none; a film its own, under it, the same at any angle.
+  const own = (meta, rotation) => {
+    const snapshot = board(put('a', 'embed', { w: 100, h: 80, url: 'data:text/html,<p>a</p>' }, { rotation, meta: { cowartHtmlDraft: true, ...meta } }))
+    return serializeExportScene(createExportScene(snapshot), { width: 100, height: 100, bounds: { x: 0, y: 0, w: 100, h: 100 } },
+      { theme: 'light', media: new Map([['shape:a', image]]), renderToStaticMarkup })
+  }
+  assert.doesNotMatch(own({}, 0), /data-card-shadow|data-film-shadow|filter/)
+  const filmShadowSvg = markup(shadows.film.Svg, { id: 'sa', w: 100, h: 80, radius: 8 })
+  assert.match(filmShadowSvg, /^<g data-film-shadow=""><filter id="sa-film-shadow" [^>]*>/)
+  assert.ok(filmShadowSvg.includes('<feGaussianBlur stdDeviation="15"></feGaussianBlur><feOffset dx="0" dy="10">'), filmShadowSvg)
+  assert.ok(filmShadowSvg.includes('<rect width="100" height="80" rx="8" fill="#0f172a" fill-opacity="0.1412" filter="url(#sa-film-shadow)">'), filmShadowSvg)
+  for (const turn of [0, 1]) {
+    const xml = own({ cowartFilm: true }, turn)
+    assert.ok(xml.includes(filmShadowSvg), xml); assert.ok(xml.indexOf(filmShadowSvg) < xml.indexOf('<image'))
+    assert.doesNotMatch(xml, /data-card-shadow/)
   }
 })
 

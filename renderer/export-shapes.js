@@ -6,10 +6,10 @@ import { exportText } from './export-text.js'
 import { colorPaint } from './palette.js'
 import { plainId } from './export-ids.js'
 import { frameRect } from './frame-body.js'
-import { ShadowSvg, pageRotation } from './card-shadow.js'
+import { pageRotation } from './card-shadow.js'
 import { exportPlaceholder } from './media-placeholder.js'
 import { exportBookmark } from './export-bookmark.js'
-import { embedAsCard } from './embed-content.js'
+import { embedAsCard, embedShadow } from './embed-content.js'
 import { cardRadius, embedRadius } from './text-tokens.js'
 import { noteLayout } from './note-layout.js'
 import { noteShadowSvg, NOTE_RADIUS } from './note-shadow.js'
@@ -53,8 +53,10 @@ export function exportShape(shape, { scene, store, media, background, theme }) {
   }
   if (['image', 'video'].includes(shape.type)) return media.get(shape.id) === null ? exportPlaceholder(shape.type, shape.props, theme) : image(shape, media.get(shape.id))
   if (['embed', 'bookmark'].includes(shape.type)) {
-    const card = shape.type === 'bookmark' || embedAsCard(shape), rotation = pageRotation(id => scene.records[id], shape)
-    return [h(ShadowSvg, { key: 'shadow', id: plainId(shape), w: shape.props.w, h: shape.props.h, radius: card ? cardRadius : embedRadius, rotation }),
+    const card = shape.type === 'bookmark' || embedAsCard(shape), rotation = pageRotation(id => scene.records[id], shape), cast = embedShadow(shape)
+    const radius = card ? cardRadius : embedRadius
+    const shadow = cast && h(cast.Svg, { key: 'shadow', id: plainId(shape), w: shape.props.w, h: shape.props.h, radius, rotation })
+    return [shadow,
       card ? h('g', { key: 'card' }, exportBookmark(media.get(shape.id), shape.props, plainId(shape), theme))
         : h('g', { key: 'picture' }, rounded(shape, image(shape, media.get(shape.id))))]
   }

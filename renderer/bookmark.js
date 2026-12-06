@@ -1,7 +1,7 @@
 import { createElement as h, useState } from 'react'
 import { useValue } from '@tldraw/state-react'
 import { cardPaint } from './palette.js'
-import { useCardShadow } from './card-shadow.js'
+import { shadows, useShadow } from './card-shadow.js'
 import { cardRadius } from './text-tokens.js'
 import { ExternalLink } from 'lucide'
 import { Icon } from './icon-element.js'
@@ -50,7 +50,7 @@ const cover = { position: 'absolute', inset: 0, boxSizing: 'border-box', pointer
 // Exports measure this card and draw it again (export-bookmark.js).
 export function Bookmark({ shape, scene, theme, blank }) {
   const asset = useValue('bookmark metadata', () => shape.props.assetId ? scene.store.get(shape.props.assetId) : null, [scene, shape.props.assetId])
-  const metadata = asset?.type === 'bookmark' ? asset.props : {}, url = linkUrl(shape.props.url), shadow = useCardShadow(scene, shape)
+  const metadata = asset?.type === 'bookmark' ? asset.props : {}, url = linkUrl(shape.props.url), shadow = useShadow(scene, shape, shadows.card)
   const [failedImage, setFailedImage] = useState(null), paint = cardPaint(theme), { w, h: height } = shape.props
   const title = metadata.title || '', description = metadata.description || '', candidate = imageUrl(metadata.image), image = candidate !== failedImage ? candidate : null, favicon = imageUrl(metadata.favicon)
   const spare = height - frameHeight - addressHeight - (title ? titleHeight : 0)
