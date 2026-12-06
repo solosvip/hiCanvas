@@ -139,7 +139,11 @@ export async function mountNewEditor(host, {
     // The default interface over the board (ADR 0021): its toolbar drags tools on through the input (#438),
     // its navigation moves the view on the input's clock and has the minimap drawn into its place (#442).
     // hiCanvas's own buttons in the row at the top left (#446): the board menu waits for the board to be saved first.
+    // The panel under an AI image frame: the image models and its prompt sent (#447); the settings' changes
+    // to the models have its list read again (#446).
+    const generation = createImageGeneration({ session, channel, pageId })
     const menuExtras = h(MenuExtras, {
+      onModelsChanged: () => generation.models.refresh(),
       prepareNavigation: () => saveGuard ? saveGuard.prepareNavigation() : Promise.reject(new Error('画板尚未准备好，请稍后再试。')),
       insertImage: createResultInsert({ session, interaction, pageId, measure: measureInWindow(view) }),
     })
@@ -156,8 +160,7 @@ export async function mountNewEditor(host, {
         exportSlides: createSlidesExport({ session, channel, document, host: canvas, theme: () => interaction.state.get().theme }),
         editPage: id => pageEdit.begin(id), finishPageEdit: id => pageEdit.finish(id),
       },
-      // The panel under an AI image frame: the image models and its prompt sent (#447).
-      generation: createImageGeneration({ session, channel, pageId }),
+      generation,
     })
     disposers.push(() => ui.unmount())
     media = createMediaIntake({ area: dropArea, canvas, session, interaction, metadata, onError: report })
