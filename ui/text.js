@@ -106,6 +106,8 @@ export const uiText = Object.freeze({
       html: Object.freeze({ idle: '按标注生成网页', sending: '正在提交 Html 生成请求', sent: '已提交 Html 生成请求', error: '提交失败，请重试' }),
     }),
   }),
+  // The video's toolbar (#443): its other words are the image toolbar's.
+  videoToolbar: Object.freeze({ name: '视频', altField: '描述这段视频…' }),
   tools: Object.freeze({
     annotation: '标注', select: '选择', hand: '手形', 'ai-image': 'AI 图片', 'ai-draft': 'AI 网页', 'ai-film': 'AI 影片', 'ai-slides': 'AI 幻灯片',
     asset: '媒体', draw: '画笔', eraser: '橡皮', text: '文本', arrow: '箭头', note: '便签', line: '直线', highlight: '荧光笔', laser: '激光笔', frame: '画框',

@@ -1,0 +1,922 @@
+{
+ "taken": "2026-12-05",
+ "from": "旧版界面的发布构建（vite build 后由本机预览服务打开），离屏 Electron 1440×900，系统浅色、深色由 ⌘/ 切换，合成画板上三个形状和一段自带文件的视频（渲染检查用的四色网格，名字带扩展名）；步骤与读法都在 video-toolbar-scenario.mjs，两边同一套（#443 第三部分）",
+ "readings": {
+  "light": {
+   "none": null,
+   "chosen": {
+    "bar": {
+     "box": [
+      864,
+      552,
+      112,
+      40
+     ],
+     "color": "rgb(252, 252, 252)",
+     "radius": "9px",
+     "rim": [
+      "0",
+      "0",
+      "0",
+      "0"
+     ],
+     "box-shadow": "rgba(0, 0, 0, 0.28) 0px 1px 2px 0px, rgba(0, 0, 0, 0.14) 0px 2px 6px 0px, rgb(255, 255, 255) 0px 0px 0px 1px inset",
+     "padding": "0px 2px",
+     "items": [
+      [
+       "tool.video-replace",
+       0,
+       0,
+       40,
+       40
+      ],
+      [
+       "tool.video-download",
+       36,
+       0,
+       40,
+       40
+      ],
+      [
+       "tool.video-alt-text",
+       72,
+       0,
+       40,
+       40
+      ]
+     ]
+    },
+    "looks": [
+     [
+      "tool.video-replace",
+      {
+       "tile": null,
+       "ring": null,
+       "color": "rgb(46, 46, 46)",
+       "background-color": "rgba(0, 0, 0, 0)",
+       "border-radius": "0px",
+       "cursor": "pointer",
+       "label": "替换",
+       "pressed": null,
+       "tab": -1,
+       "shape": [
+        "path d=M10.3 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10l-3.1-3.1a2 2 0 0 0-2.814.014L6 21",
+        "path d=m14 19.5 3-3 3 3",
+        "path d=M17 22v-5.5",
+        "circle cx=9 cy=9 r=2"
+       ],
+       "icon": {
+        "at": [
+         12.5,
+         12.5,
+         15,
+         15
+        ],
+        "color": "rgb(46, 46, 46)"
+       },
+       "mark": null,
+       "disabled": false
+      }
+     ],
+     [
+      "tool.video-download",
+      {
+       "tile": null,
+       "ring": null,
+       "color": "rgb(46, 46, 46)",
+       "background-color": "rgba(0, 0, 0, 0)",
+       "border-radius": "0px",
+       "cursor": "pointer",
+       "label": "下载原图",
+       "pressed": null,
+       "tab": -1,
+       "shape": [
+        "path d=M12 15V3",
+        "path d=M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4",
+        "path d=m7 10 5 5 5-5"
+       ],
+       "icon": {
+        "at": [
+         12.5,
+         12.5,
+         15,
+         15
+        ],
+        "color": "rgb(46, 46, 46)"
+       },
+       "mark": null,
+       "disabled": false
+      }
+     ],
+     [
+      "tool.video-alt-text",
+      {
+       "tile": null,
+       "ring": null,
+       "color": "rgb(46, 46, 46)",
+       "background-color": "rgba(0, 0, 0, 0)",
+       "border-radius": "0px",
+       "cursor": "pointer",
+       "label": "替代文本",
+       "pressed": null,
+       "tab": -1,
+       "shape": [
+        "path d=M3 7V5a2 2 0 0 1 2-2h2",
+        "path d=M17 3h2a2 2 0 0 1 2 2v2",
+        "path d=M21 17v2a2 2 0 0 1-2 2h-2",
+        "path d=M7 21H5a2 2 0 0 1-2-2v-2",
+        "path d=M7 8h8",
+        "path d=M7 12h10",
+        "path d=M7 16h6"
+       ],
+       "icon": {
+        "at": [
+         12.5,
+         12.5,
+         15,
+         15
+        ],
+        "color": "rgb(46, 46, 46)"
+       },
+       "mark": null,
+       "disabled": false
+      }
+     ]
+    ],
+    "placed": {
+     "x": "centred",
+     "y": "above"
+    }
+   },
+   "hints": {
+    "tool.video-replace": {
+     "at": [
+      0,
+      -31,
+      40,
+      21
+     ],
+     "point": [
+      15,
+      -10,
+      10,
+      5
+     ],
+     "text": "替换",
+     "background-color": "rgb(9, 11, 12)",
+     "color": "rgb(255, 255, 255)",
+     "padding": "2px 8px",
+     "border-radius": "4px",
+     "font-size": "12px",
+     "font-weight": "400",
+     "line-height": "normal",
+     "pointColor": "rgb(9, 11, 12)"
+    },
+    "tool.video-download": {
+     "at": [
+      -12,
+      -31,
+      64,
+      21
+     ],
+     "point": [
+      15,
+      -10,
+      10,
+      5
+     ],
+     "text": "下载原图",
+     "background-color": "rgb(9, 11, 12)",
+     "color": "rgb(255, 255, 255)",
+     "padding": "2px 8px",
+     "border-radius": "4px",
+     "font-size": "12px",
+     "font-weight": "400",
+     "line-height": "normal",
+     "pointColor": "rgb(9, 11, 12)"
+    },
+    "tool.video-alt-text": {
+     "at": [
+      -12,
+      -31,
+      64,
+      21
+     ],
+     "point": [
+      15,
+      -10,
+      10,
+      5
+     ],
+     "text": "替代文本",
+     "background-color": "rgb(9, 11, 12)",
+     "color": "rgb(255, 255, 255)",
+     "padding": "2px 8px",
+     "border-radius": "4px",
+     "font-size": "12px",
+     "font-weight": "400",
+     "line-height": "normal",
+     "pointColor": "rgb(9, 11, 12)"
+    }
+   },
+   "alt": {
+    "bar": {
+     "box": [
+      796,
+      552,
+      248,
+      40
+     ],
+     "color": "rgb(252, 252, 252)",
+     "radius": "9px",
+     "rim": [
+      "0",
+      "0",
+      "0",
+      "0"
+     ],
+     "box-shadow": "rgba(0, 0, 0, 0.28) 0px 1px 2px 0px, rgba(0, 0, 0, 0.14) 0px 2px 6px 0px, rgb(255, 255, 255) 0px 0px 0px 1px inset",
+     "padding": "0px 2px",
+     "items": [
+      [
+       "media-toolbar.alt-text-input",
+       12,
+       0,
+       200,
+       40
+      ],
+      [
+       "tool.media-alt-text-confirm",
+       208,
+       0,
+       40,
+       40
+      ]
+     ]
+    },
+    "field": {
+     "box": [
+      12,
+      0,
+      200,
+      40
+     ],
+     "value": "",
+     "placeholder": 1,
+     "focused": true,
+     "background-color": "rgba(0, 0, 0, 0)",
+     "color": "rgb(46, 46, 46)",
+     "font-size": "12px",
+     "font-weight": "400",
+     "line-height": "normal",
+     "padding": "12px 12px 12px 0px",
+     "border-radius": "0px",
+     "border-width": "0px",
+     "outline-style": "none",
+     "-webkit-font-smoothing": "auto",
+     "text-rendering": "optimizelegibility"
+    },
+    "typed": {
+     "box": [
+      12,
+      0,
+      200,
+      40
+     ],
+     "value": "A colour grid",
+     "placeholder": 1,
+     "focused": true,
+     "background-color": "rgba(0, 0, 0, 0)",
+     "color": "rgb(46, 46, 46)",
+     "font-size": "12px",
+     "font-weight": "400",
+     "line-height": "normal",
+     "padding": "12px 12px 12px 0px",
+     "border-radius": "0px",
+     "border-width": "0px",
+     "outline-style": "none",
+     "-webkit-font-smoothing": "auto",
+     "text-rendering": "optimizelegibility"
+    },
+    "entered": {
+     "bar": {
+      "box": [
+       864,
+       552,
+       112,
+       40
+      ],
+      "color": "rgb(252, 252, 252)",
+      "radius": "9px",
+      "rim": [
+       "0",
+       "0",
+       "0",
+       "0"
+      ],
+      "box-shadow": "rgba(0, 0, 0, 0.28) 0px 1px 2px 0px, rgba(0, 0, 0, 0.14) 0px 2px 6px 0px, rgb(255, 255, 255) 0px 0px 0px 1px inset",
+      "padding": "0px 2px",
+      "items": [
+       [
+        "tool.video-replace",
+        0,
+        0,
+        40,
+        40
+       ],
+       [
+        "tool.video-download",
+        36,
+        0,
+        40,
+        40
+       ],
+       [
+        "tool.video-alt-text",
+        72,
+        0,
+        40,
+        40
+       ]
+      ]
+     },
+     "active": "body"
+    },
+    "again": {
+     "box": [
+      12,
+      0,
+      200,
+      40
+     ],
+     "value": "A colour grid",
+     "placeholder": 1,
+     "focused": true,
+     "background-color": "rgba(0, 0, 0, 0)",
+     "color": "rgb(46, 46, 46)",
+     "font-size": "12px",
+     "font-weight": "400",
+     "line-height": "normal",
+     "padding": "12px 12px 12px 0px",
+     "border-radius": "0px",
+     "border-width": "0px",
+     "outline-style": "none",
+     "-webkit-font-smoothing": "auto",
+     "text-rendering": "optimizelegibility"
+    },
+    "escaped": {
+     "bar": {
+      "box": [
+       864,
+       552,
+       112,
+       40
+      ],
+      "color": "rgb(252, 252, 252)",
+      "radius": "9px",
+      "rim": [
+       "0",
+       "0",
+       "0",
+       "0"
+      ],
+      "box-shadow": "rgba(0, 0, 0, 0.28) 0px 1px 2px 0px, rgba(0, 0, 0, 0.14) 0px 2px 6px 0px, rgb(255, 255, 255) 0px 0px 0px 1px inset",
+      "padding": "0px 2px",
+      "items": [
+       [
+        "tool.video-replace",
+        0,
+        0,
+        40,
+        40
+       ],
+       [
+        "tool.video-download",
+        36,
+        0,
+        40,
+        40
+       ],
+       [
+        "tool.video-alt-text",
+        72,
+        0,
+        40,
+        40
+       ]
+      ]
+     },
+     "active": "body"
+    },
+    "kept": {
+     "box": [
+      12,
+      0,
+      200,
+      40
+     ],
+     "value": "A colour grid",
+     "placeholder": 1,
+     "focused": true,
+     "background-color": "rgba(0, 0, 0, 0)",
+     "color": "rgb(46, 46, 46)",
+     "font-size": "12px",
+     "font-weight": "400",
+     "line-height": "normal",
+     "padding": "12px 12px 12px 0px",
+     "border-radius": "0px",
+     "border-width": "0px",
+     "outline-style": "none",
+     "-webkit-font-smoothing": "auto",
+     "text-rendering": "optimizelegibility"
+    },
+    "outside": false,
+    "afterOutside": "Pressed away"
+   },
+   "handed": [
+    [
+     "link",
+     "blob:http://127.0.0.1:",
+     "probe-clip.mp4"
+    ],
+    [
+     "chooser",
+     "file",
+     "video/mp4,video/webm,video/quicktime",
+     false
+    ]
+   ],
+   "handedActive": "tool.video-replace",
+   "controls": [
+    false,
+    true
+   ],
+   "dragged": [
+    false,
+    true
+   ],
+   "locked": [
+    false,
+    false
+   ]
+  },
+  "dark": {
+   "none": null,
+   "chosen": {
+    "bar": {
+     "box": [
+      864,
+      552,
+      112,
+      40
+     ],
+     "color": "rgb(32, 32, 37)",
+     "radius": "9px",
+     "rim": [
+      "0",
+      "0",
+      "0",
+      "0"
+     ],
+     "box-shadow": "rgba(0, 0, 0, 0.5) 0px 1px 3px 0px, rgba(0, 0, 0, 0.5) 0px 2px 12px 0px, rgb(53, 52, 66) 0px 0px 0px 1px inset",
+     "padding": "0px 2px",
+     "items": [
+      [
+       "tool.video-replace",
+       0,
+       0,
+       40,
+       40
+      ],
+      [
+       "tool.video-download",
+       36,
+       0,
+       40,
+       40
+      ],
+      [
+       "tool.video-alt-text",
+       72,
+       0,
+       40,
+       40
+      ]
+     ]
+    },
+    "looks": [
+     [
+      "tool.video-replace",
+      {
+       "tile": null,
+       "ring": null,
+       "color": "rgb(217, 217, 217)",
+       "background-color": "rgba(0, 0, 0, 0)",
+       "border-radius": "0px",
+       "cursor": "pointer",
+       "label": "替换",
+       "pressed": null,
+       "tab": -1,
+       "shape": [
+        "path d=M10.3 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10l-3.1-3.1a2 2 0 0 0-2.814.014L6 21",
+        "path d=m14 19.5 3-3 3 3",
+        "path d=M17 22v-5.5",
+        "circle cx=9 cy=9 r=2"
+       ],
+       "icon": {
+        "at": [
+         12.5,
+         12.5,
+         15,
+         15
+        ],
+        "color": "rgb(217, 217, 217)"
+       },
+       "mark": null,
+       "disabled": false
+      }
+     ],
+     [
+      "tool.video-download",
+      {
+       "tile": null,
+       "ring": null,
+       "color": "rgb(217, 217, 217)",
+       "background-color": "rgba(0, 0, 0, 0)",
+       "border-radius": "0px",
+       "cursor": "pointer",
+       "label": "下载原图",
+       "pressed": null,
+       "tab": -1,
+       "shape": [
+        "path d=M12 15V3",
+        "path d=M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4",
+        "path d=m7 10 5 5 5-5"
+       ],
+       "icon": {
+        "at": [
+         12.5,
+         12.5,
+         15,
+         15
+        ],
+        "color": "rgb(217, 217, 217)"
+       },
+       "mark": null,
+       "disabled": false
+      }
+     ],
+     [
+      "tool.video-alt-text",
+      {
+       "tile": null,
+       "ring": null,
+       "color": "rgb(217, 217, 217)",
+       "background-color": "rgba(0, 0, 0, 0)",
+       "border-radius": "0px",
+       "cursor": "pointer",
+       "label": "替代文本",
+       "pressed": null,
+       "tab": -1,
+       "shape": [
+        "path d=M3 7V5a2 2 0 0 1 2-2h2",
+        "path d=M17 3h2a2 2 0 0 1 2 2v2",
+        "path d=M21 17v2a2 2 0 0 1-2 2h-2",
+        "path d=M7 21H5a2 2 0 0 1-2-2v-2",
+        "path d=M7 8h8",
+        "path d=M7 12h10",
+        "path d=M7 16h6"
+       ],
+       "icon": {
+        "at": [
+         12.5,
+         12.5,
+         15,
+         15
+        ],
+        "color": "rgb(217, 217, 217)"
+       },
+       "mark": null,
+       "disabled": false
+      }
+     ]
+    ],
+    "placed": {
+     "x": "centred",
+     "y": "above"
+    }
+   },
+   "hints": {
+    "tool.video-replace": {
+     "at": [
+      0,
+      -31,
+      40,
+      21
+     ],
+     "point": [
+      15,
+      -10,
+      10,
+      5
+     ],
+     "text": "替换",
+     "background-color": "rgb(255, 255, 255)",
+     "color": "rgb(40, 46, 52)",
+     "padding": "2px 8px",
+     "border-radius": "4px",
+     "font-size": "12px",
+     "font-weight": "400",
+     "line-height": "normal",
+     "pointColor": "rgb(255, 255, 255)"
+    },
+    "tool.video-download": {
+     "at": [
+      -12,
+      -31,
+      64,
+      21
+     ],
+     "point": [
+      15,
+      -10,
+      10,
+      5
+     ],
+     "text": "下载原图",
+     "background-color": "rgb(255, 255, 255)",
+     "color": "rgb(40, 46, 52)",
+     "padding": "2px 8px",
+     "border-radius": "4px",
+     "font-size": "12px",
+     "font-weight": "400",
+     "line-height": "normal",
+     "pointColor": "rgb(255, 255, 255)"
+    },
+    "tool.video-alt-text": {
+     "at": [
+      -12,
+      -31,
+      64,
+      21
+     ],
+     "point": [
+      15,
+      -10,
+      10,
+      5
+     ],
+     "text": "替代文本",
+     "background-color": "rgb(255, 255, 255)",
+     "color": "rgb(40, 46, 52)",
+     "padding": "2px 8px",
+     "border-radius": "4px",
+     "font-size": "12px",
+     "font-weight": "400",
+     "line-height": "normal",
+     "pointColor": "rgb(255, 255, 255)"
+    }
+   },
+   "alt": {
+    "bar": {
+     "box": [
+      796,
+      552,
+      248,
+      40
+     ],
+     "color": "rgb(32, 32, 37)",
+     "radius": "9px",
+     "rim": [
+      "0",
+      "0",
+      "0",
+      "0"
+     ],
+     "box-shadow": "rgba(0, 0, 0, 0.5) 0px 1px 3px 0px, rgba(0, 0, 0, 0.5) 0px 2px 12px 0px, rgb(53, 52, 66) 0px 0px 0px 1px inset",
+     "padding": "0px 2px",
+     "items": [
+      [
+       "media-toolbar.alt-text-input",
+       12,
+       0,
+       200,
+       40
+      ],
+      [
+       "tool.media-alt-text-confirm",
+       208,
+       0,
+       40,
+       40
+      ]
+     ]
+    },
+    "field": {
+     "box": [
+      12,
+      0,
+      200,
+      40
+     ],
+     "value": "",
+     "placeholder": 1,
+     "focused": true,
+     "background-color": "rgba(0, 0, 0, 0)",
+     "color": "rgb(217, 217, 217)",
+     "font-size": "12px",
+     "font-weight": "400",
+     "line-height": "normal",
+     "padding": "12px 12px 12px 0px",
+     "border-radius": "0px",
+     "border-width": "0px",
+     "outline-style": "none",
+     "-webkit-font-smoothing": "auto",
+     "text-rendering": "optimizelegibility"
+    },
+    "typed": {
+     "box": [
+      12,
+      0,
+      200,
+      40
+     ],
+     "value": "A colour grid",
+     "placeholder": 1,
+     "focused": true,
+     "background-color": "rgba(0, 0, 0, 0)",
+     "color": "rgb(217, 217, 217)",
+     "font-size": "12px",
+     "font-weight": "400",
+     "line-height": "normal",
+     "padding": "12px 12px 12px 0px",
+     "border-radius": "0px",
+     "border-width": "0px",
+     "outline-style": "none",
+     "-webkit-font-smoothing": "auto",
+     "text-rendering": "optimizelegibility"
+    },
+    "entered": {
+     "bar": {
+      "box": [
+       864,
+       552,
+       112,
+       40
+      ],
+      "color": "rgb(32, 32, 37)",
+      "radius": "9px",
+      "rim": [
+       "0",
+       "0",
+       "0",
+       "0"
+      ],
+      "box-shadow": "rgba(0, 0, 0, 0.5) 0px 1px 3px 0px, rgba(0, 0, 0, 0.5) 0px 2px 12px 0px, rgb(53, 52, 66) 0px 0px 0px 1px inset",
+      "padding": "0px 2px",
+      "items": [
+       [
+        "tool.video-replace",
+        0,
+        0,
+        40,
+        40
+       ],
+       [
+        "tool.video-download",
+        36,
+        0,
+        40,
+        40
+       ],
+       [
+        "tool.video-alt-text",
+        72,
+        0,
+        40,
+        40
+       ]
+      ]
+     },
+     "active": "body"
+    },
+    "again": {
+     "box": [
+      12,
+      0,
+      200,
+      40
+     ],
+     "value": "A colour grid",
+     "placeholder": 1,
+     "focused": true,
+     "background-color": "rgba(0, 0, 0, 0)",
+     "color": "rgb(217, 217, 217)",
+     "font-size": "12px",
+     "font-weight": "400",
+     "line-height": "normal",
+     "padding": "12px 12px 12px 0px",
+     "border-radius": "0px",
+     "border-width": "0px",
+     "outline-style": "none",
+     "-webkit-font-smoothing": "auto",
+     "text-rendering": "optimizelegibility"
+    },
+    "escaped": {
+     "bar": {
+      "box": [
+       864,
+       552,
+       112,
+       40
+      ],
+      "color": "rgb(32, 32, 37)",
+      "radius": "9px",
+      "rim": [
+       "0",
+       "0",
+       "0",
+       "0"
+      ],
+      "box-shadow": "rgba(0, 0, 0, 0.5) 0px 1px 3px 0px, rgba(0, 0, 0, 0.5) 0px 2px 12px 0px, rgb(53, 52, 66) 0px 0px 0px 1px inset",
+      "padding": "0px 2px",
+      "items": [
+       [
+        "tool.video-replace",
+        0,
+        0,
+        40,
+        40
+       ],
+       [
+        "tool.video-download",
+        36,
+        0,
+        40,
+        40
+       ],
+       [
+        "tool.video-alt-text",
+        72,
+        0,
+        40,
+        40
+       ]
+      ]
+     },
+     "active": "body"
+    },
+    "kept": {
+     "box": [
+      12,
+      0,
+      200,
+      40
+     ],
+     "value": "A colour grid",
+     "placeholder": 1,
+     "focused": true,
+     "background-color": "rgba(0, 0, 0, 0)",
+     "color": "rgb(217, 217, 217)",
+     "font-size": "12px",
+     "font-weight": "400",
+     "line-height": "normal",
+     "padding": "12px 12px 12px 0px",
+     "border-radius": "0px",
+     "border-width": "0px",
+     "outline-style": "none",
+     "-webkit-font-smoothing": "auto",
+     "text-rendering": "optimizelegibility"
+    },
+    "outside": false,
+    "afterOutside": "Pressed away"
+   },
+   "handed": [
+    [
+     "link",
+     "blob:http://127.0.0.1:",
+     "probe-clip.mp4"
+    ],
+    [
+     "chooser",
+     "file",
+     "video/mp4,video/webm,video/quicktime",
+     false
+    ]
+   ],
+   "handedActive": "tool.video-replace",
+   "controls": [
+    false,
+    true
+   ],
+   "dragged": [
+    false,
+    true
+   ],
+   "locked": [
+    false,
+    false
+   ]
+  }
+ }
+}

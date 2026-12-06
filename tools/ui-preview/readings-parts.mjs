@@ -6,6 +6,7 @@ import { readShortcutsDialog } from './shortcuts-dialog-scenario.mjs'
 import { readContextMenu } from './context-menu-scenario.mjs'
 import { readStylePanel } from './style-panel-scenario.mjs'
 import { readImageToolbar } from './image-toolbar-scenario.mjs'
+import { readVideoToolbar } from './video-toolbar-scenario.mjs'
 
 // The parts of the new editor's interface held to readings of the old one's, by name: the steps
 // that read it (the same on both), the file the old one's readings are kept in, what shows once
@@ -212,6 +213,16 @@ export const readingParts = Object.freeze({
       for (const { done, after } of Object.values(reading.annotations ?? {})) {
         for (const look of [done?.[1], after?.[1]]) if (look?.tab === 0) look.tab = -1
       }
+    },
+  },
+  // The toolbar over a chosen video (#443), on a board with a video (`videos`). Differences on purpose
+  // (the feature list's): a press on the board ends a description being written, and the old one also
+  // takes it as a press there, letting the video go.
+  'video-toolbar': {
+    name: '视频工具条', read: readVideoToolbar, readings: 'video-toolbar-readings.json', ready: '[data-testid="main-menu.button"]', port: 43414,
+    videos: true,
+    adjust: (reading, old) => {
+      if (old && reading.alt?.outside === false) reading.alt.outside = true
     },
   },
 })

@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { createServer } from 'vite'
 import { spawnElectron } from '../electron-launch.mjs'
 import { previewCacheDir } from './native-lane.mjs'
+import { videoData } from './video-fixtures.js'
 import { portVariable, readingParts } from '../ui-preview/readings-parts.mjs'
 
 // A part of the new editor's interface (its name the first argument: navigation, quick-actions; see
@@ -34,6 +35,12 @@ const photos = [['probe-photo.svg', 760, 320, 220], ['Synthetic grid', 1120, 240
   type: 'insert_image', args: { x, y: 600, avoidOverlap: false },
   image: { src: `data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`, name, w, h, mimeType: 'image/svg+xml' },
 }))
+// A part read with a video (`videos`, #443) has one below them: the renderer's synthetic colour grid,
+// with a file of its own named with its kind's ending.
+const videos = [{ type: 'put', record: { id: 'asset:probe-video', typeName: 'asset', type: 'video', meta: {},
+  props: { src: videoData.mp4, name: 'probe-clip.mp4', w: 320, h: 180, mimeType: 'video/mp4', isAnimated: true } } },
+{ type: 'create_shape', id: 'shape:probe-video', shapeType: 'video', x: 760, y: 600,
+  props: { w: 320, h: 180, assetId: 'asset:probe-video', time: 0, playing: false, autoplay: false } }]
 try {
   await server.listen()
   const base = `http://127.0.0.1:${server.config.server.port}`
@@ -48,7 +55,8 @@ try {
   async function board(title) {
     const id = (await api('/api/conversations/open', 'POST', { createNew: true, title })).conversation.id
     const { revision } = await api(`/api/canvas?conversation=${id}`)
-    await api(`/api/canvas/operations?conversation=${id}`, 'POST', { expectedRevision: revision, operations: part.photos ? [...shapes, ...photos] : shapes })
+    const operations = [...shapes, ...part.photos ? photos : [], ...part.videos ? videos : []]
+    await api(`/api/canvas/operations?conversation=${id}`, 'POST', { expectedRevision: revision, operations })
     return id
   }
   const boards = { light: await board(`${part.name}检查（浅色）`), dark: await board(`${part.name}检查（深色）`) }

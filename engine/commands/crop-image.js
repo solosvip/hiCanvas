@@ -3,10 +3,15 @@ import { CanvasEditError } from '../errors.js'
 const full = () => ({ topLeft: { x: 0, y: 0 }, bottomRight: { x: 1, y: 1 } })
 const clamp = (value, low, high) => Math.max(low, Math.min(high, value))
 
-export function editableImage(store, id) {
+export const editableImage = (store, id) => editableMedia(store, id, ['image'])
+
+// A picture, or a video (its description, #443), that may be changed: it and what holds it unlocked.
+export function editableMedia(store, id, kinds = ['image', 'video']) {
   const shape = store.get(id)
-  if (shape?.type !== 'image' || shape.typeName !== 'shape') throw new CanvasEditError('需要一张图片。')
-  for (let record = shape; record?.typeName === 'shape'; record = store.get(record.parentId)) if (record.isLocked) throw new CanvasEditError('图片或其容器已锁定。')
+  if (!kinds.includes(shape?.type) || shape.typeName !== 'shape') throw new CanvasEditError(kinds.length > 1 ? '需要一张图片或一段视频。' : '需要一张图片。')
+  for (let record = shape; record?.typeName === 'shape'; record = store.get(record.parentId)) {
+    if (record.isLocked) throw new CanvasEditError(`${shape.type === 'video' ? '视频' : '图片'}或其容器已锁定。`)
+  }
   return shape
 }
 

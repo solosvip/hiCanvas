@@ -1,0 +1,51 @@
+import { createElement as h, Fragment, useEffect, useRef } from 'react'
+import { useValue } from '@tldraw/state-react'
+import { Check, Download, ImageUp, ScanText } from 'lucide-react'
+import { ContextToolbar } from './context-toolbar.js'
+import { CropParts, ImageParts, toolbarButton as button } from './image-toolbar.js'
+import { press } from './row-button.js'
+import { uiText } from './text.js'
+
+const text = uiText.imageToolbar, words = { image: uiText.imageToolbar, video: uiText.videoToolbar }
+
+// The toolbar over a chosen image or video (#443), whichever the editing layer says is chosen: the
+// image's (image-toolbar.js), or the video's, as the old one on 2026-12-05: 替换, 下载原图 and
+// 替代文本 (its icon the old one's); while a description is written, the field and 确定 (Enter keeps
+// it, Esc leaves it as it was, a press on the board keeps it), the same for both. Only over one that
+// may be changed. `media` is the host's: `replace(id)` asks for a file of its kind to put in its place,
+// `download(file)` saves its own, `annotate(kind, id)` sends an image with its annotations.
+export function MediaToolbar({ interaction, media, onError }) {
+  const shown = useValue('media toolbar', () => JSON.stringify(interaction.getMediaToolbar()), [interaction])
+  const chosen = JSON.parse(shown)
+  if (!chosen?.editable) return null
+  const run = act => press(act, onError)
+  const parts = chosen.alt != null ? h(AltParts, { interaction, chosen, run })
+    : chosen.kind === 'video' ? h(VideoParts, { interaction, chosen, media, run })
+    : chosen.cropping ? h(CropParts, { interaction, image: chosen, run })
+    : h(ImageParts, { interaction, image: chosen, media, run })
+  return h(ContextToolbar, { interaction, label: words[chosen.kind].name, testId: `${chosen.kind}-toolbar` }, parts)
+}
+
+function VideoParts({ interaction, chosen, media, run }) {
+  return h(Fragment, null,
+    button('tool.video-replace', { icon: ImageUp, label: text.replace, onClick: () => run(() => media.replace(chosen.id)) }),
+    button('tool.video-download', { icon: Download, label: text.download, disabled: !chosen.file, onClick: () => run(() => media.download(chosen.file)) }),
+    button('tool.video-alt-text', { icon: ScanText, label: text.alt, onClick: () => run(() => interaction.imageAlt({ type: 'start', id: chosen.id })) }))
+}
+
+// The description, written straight into the editing layer's draft; the field takes the focus with
+// what is written in it selected, as the old one's, so that typing replaces it.
+function AltParts({ interaction, chosen, run }) {
+  const field = useRef(null)
+  useEffect(() => {
+    field.current?.focus({ preventScroll: true })
+    field.current?.select()
+  }, [])
+  return h(Fragment, null,
+    h('div', { className: 'ui-image-alt' }, h('input', {
+      ref: field, className: 'ui-image-alt-field', 'data-testid': 'media-toolbar.alt-text-input', value: chosen.alt,
+      placeholder: words[chosen.kind].altField, 'aria-label': text.alt,
+      onChange: event => run(() => interaction.imageAlt({ type: 'update', text: event.target.value })),
+    })),
+    button('tool.media-alt-text-confirm', { icon: Check, label: text.done, onClick: () => run(() => interaction.imageAlt({ type: 'finish' })) }))
+}

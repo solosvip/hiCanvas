@@ -25,7 +25,9 @@ function setup() {
     return { importFiles, dispose: () => { disposed = true } }
   }
   const onBusy = value => busy.push(value)
-  const media = createMediaIntake({ area, canvas, session: {}, interaction: {}, metadata: {}, onError() {}, onBusy, createUpload })
+  // The board's shapes, as far as the chooser asks: what kind each is.
+  const session = { store: { get: id => ({ 'shape:image': { type: 'image' }, 'shape:video': { type: 'video' } })[id] } }
+  const media = createMediaIntake({ area, canvas, session, interaction: {}, metadata: {}, onError() {}, onBusy, createUpload })
   const drag = (type, { files = [], types = files.length ? ['Files'] : ['text/plain'], x = 0, y = 0 } = {}) => {
     const event = Object.assign(new Event(type, { cancelable: true }), { clientX: x, clientY: y, dataTransfer: { types, files, dropEffect: 'none' } })
     area.dispatchEvent(event)
@@ -80,6 +82,16 @@ test('图片工具条的「替换」（#443）：选文件框只选一个、只�
   picker.files = [file('c.png')]
   picker.dispatchEvent(new Event('change'))
   assert.deepEqual(f.brought.at(-1), [['c.png'], { x: 400, y: 300 }], '取消替换以后再 ⌘U，选的放上画板，不换图片')
+})
+
+test('视频工具条的「替换」（#443）：选文件框只选一个、只列旧版收的三种视频；选好的换掉那段视频', () => {
+  const f = setup()
+  const picker = f.picker()
+  f.media.chooseReplacement('shape:video')
+  assert.deepEqual([picker.clicked, picker.multiple, picker.accept], [1, false, 'video/mp4,video/webm,video/quicktime'])
+  picker.files = [file('b.mp4')]
+  picker.dispatchEvent(new Event('change'))
+  assert.deepEqual(f.brought, [[['b.mp4'], { x: 400, y: 300 }, 'shape:video']])
 })
 
 test('粘贴的文件交给上传，替换放在视野正中；上传忙不忙照传；关掉以后不再接拖入，选文件框拿走，上传也收掉', async () => {

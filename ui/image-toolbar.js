@@ -4,35 +4,24 @@ import { Check, Crop, Download, ImageUp, Scan } from 'lucide-react'
 import { Slider as S } from 'radix-ui'
 import { contextToolbarGap, Icon, IconButton, Menu, MenuCheckItem } from './kit/index.js'
 import { AnnotationButtons } from './annotation-buttons.js'
-import { ContextToolbar } from './context-toolbar.js'
-import { press } from './row-button.js'
 import { useSliderSteps } from './slider-steps.js'
 import { uiText } from './text.js'
 
 const text = uiText.imageToolbar
 const aspects = ['original', 'square', 'circle', 'landscape', 'portrait', 'wide']
 const stayOpen = event => event.preventDefault()
-// Its buttons are left out of Tab's order, as the old one's (Tab there goes from shape to shape).
-const button = (testId, props, ...children) => h(IconButton, { key: testId, 'data-testid': testId, tooltipSide: 'top', tabIndex: -1, ...props }, ...children)
+// A button on a media toolbar, left out of Tab's order, as the old one's (Tab there goes from shape to shape).
+export const toolbarButton = (testId, props, ...children) => h(IconButton, {
+  key: testId, 'data-testid': testId, tooltipSide: 'top', tabIndex: -1, ...props,
+}, ...children)
+const button = toolbarButton
 
-// The toolbar over a chosen image (#443), as the old one on 2026-12-05: 替换, 裁剪, 下载原图 and
-// 替代文本 (a 文 for its icon), then 按标注修改 and 按标注生成网页; while cropping, the view's zoom,
-// the proportions and 确定; while its description is written, the field and 确定 (Enter keeps it,
-// Esc leaves it as it was, a press on the board keeps it). Only over an image that may be changed.
-// `media` is the host's: `replace(id)` asks for a picture to put in its place, `download(file)`
-// saves its own, `annotate(kind, id)` sends it with its annotations (annotation-buttons.js).
-export function ImageToolbar({ interaction, media, onError }) {
-  const shown = useValue('image toolbar', () => JSON.stringify(interaction.getImageToolbar()), [interaction])
-  const image = JSON.parse(shown)
-  if (!image?.editable) return null
-  const run = act => press(act, onError)
-  const parts = image.alt != null ? h(AltParts, { interaction, image, run })
-    : image.cropping ? h(CropParts, { interaction, image, run })
-    : h(ImageParts, { interaction, image, media, run })
-  return h(ContextToolbar, { interaction, label: text.name, testId: 'image-toolbar' }, parts)
-}
-
-function ImageParts({ interaction, image, media, run }) {
+// The image's parts of the toolbar over it (#443, media-toolbar.js), as the old one's on 2026-12-05:
+// 替换, 裁剪, 下载原图 and 替代文本 (a 文 for its icon), then 按标注修改 and 按标注生成网页; while
+// cropping, the view's zoom, the proportions and 确定. `media.replace(id)` asks for a picture to put
+// in its place, `download(file)` saves its own, `annotate(kind, id)` sends it with its annotations
+// (annotation-buttons.js).
+export function ImageParts({ interaction, image, media, run }) {
   return h(Fragment, null,
     button('tool.image-replace', { icon: ImageUp, label: text.replace, onClick: () => run(() => media.replace(image.id)) }),
     button('tool.image-crop', { icon: Crop, label: text.crop, onClick: () => run(() => interaction.cropImage({ type: 'start', id: image.id })) }),
@@ -49,7 +38,7 @@ function ImageParts({ interaction, image, media, run }) {
 // in a menu opened over its button that stays open as one is chosen (its tick moves to it), as the
 // old one's; Esc there ends cropping too, the keys going back to the board, as the old one's. Before
 // 确定 a line, drawn as its left edge.
-function CropParts({ interaction, image, run }) {
+export function CropParts({ interaction, image, run }) {
   const zoom = useValue('crop zoom', () => interaction.state.get().cropZoom, [interaction])
   const [moving, setMoving] = useState(null)
   const zooming = useRef(false), thumb = useRef(null), escaped = useRef(false)
@@ -103,20 +92,4 @@ function CropParts({ interaction, image, run }) {
     button('tool.image-crop-confirm', {
       icon: Check, label: text.done, className: 'ui-crop-confirm', onClick: () => run(() => interaction.cropImage({ type: 'finish' })),
     }))
-}
-
-// The description, written straight into the editing layer's draft; the field takes the focus with
-// what is written in it selected, as the old one's, so that typing replaces it.
-function AltParts({ interaction, image, run }) {
-  const field = useRef(null)
-  useEffect(() => {
-    field.current?.focus({ preventScroll: true })
-    field.current?.select()
-  }, [])
-  return h(Fragment, null,
-    h('div', { className: 'ui-image-alt' }, h('input', {
-      ref: field, className: 'ui-image-alt-field', 'data-testid': 'media-toolbar.alt-text-input', value: image.alt, placeholder: text.altField,
-      'aria-label': text.alt, onChange: event => run(() => interaction.imageAlt({ type: 'update', text: event.target.value })),
-    })),
-    button('tool.media-alt-text-confirm', { icon: Check, label: text.done, onClick: () => run(() => interaction.imageAlt({ type: 'finish' })) }))
 }
