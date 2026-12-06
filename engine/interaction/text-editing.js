@@ -199,7 +199,9 @@ export function createTextEditing(context) {
   return { cancel, create, canBegin, begin, finish, applyStyles,
     // O06 legacy leaves an orphan editing session on form blur. Only explicit
     // annotations adopt the approved clean hand-off; ordinary text is unchanged.
-    blur() { return active?.annotation && !active.saving ? finish() : false },
+    // A frame's name is kept as the old one keeps it, as soon as the keys go
+    // elsewhere (its AI panel sends with the board saved, #447).
+    blur() { return (active?.annotation || active?.kind === 'frame') && !active.saving ? finish() : false },
     adopt: id => begin(id, true), dispose() { stop(); cancel() }, action(value) {
     if (value?.type === 'begin') return begin(value.id)
     if (value?.type === 'update') return update(value.content, value.selection)
