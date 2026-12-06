@@ -1,5 +1,6 @@
 import { canvasToScreen } from '../../renderer/geometry.js'
 import { framePoint } from './selection-frame.js'
+import { mediaFile } from './media-toolbar.js'
 import { matchesCanvasShortcut } from './shortcuts.js'
 
 // What turns over as a whole, alone: the old menu offers 排列 for one of these, as for two or
@@ -16,8 +17,11 @@ const turnedWhole = new Set(['arrow', 'line', 'draw', 'image', 'group'])
 // the menu again where it was. The interface shuts it (`close`); so does Esc while the board has
 // the keys, what is chosen kept, as the old menu's Esc (the interface's own, where the focus is in
 // it, comes to the same, #440). `arrange` says whether it offers
-// arranging: for two objects or more that can be lined up, or one that turns over as a whole.
-export function createContextMenu({ read, change, selection, kindOf, canRun }) {
+// arranging: for two objects or more that can be lined up, or one that turns over as a whole;
+// `files`, the own files of the pictures and videos chosen, in the order chosen, each once, for its
+// 下载原图 (#506: the old menu offers it while any is chosen, locked too, and saves each).
+export function createContextMenu({ read, change, selection, store, canRun }) {
+  const kindOf = id => store.get(id)?.type
   change({ contextMenu: null, menuChoice: false })
   const open = (point, keys) => change({ contextMenu: Object.freeze({ point: Object.freeze({ x: point.x, y: point.y }), keys }) })
   // Shut to run one of its rows (`running`), what is locked stays chosen for it; the interface shuts
@@ -30,7 +34,8 @@ export function createContextMenu({ read, change, selection, kindOf, canRun }) {
       const { contextMenu, selectedIds } = read()
       if (!contextMenu) return null
       const alone = selectedIds.length === 1 && turnedWhole.has(kindOf(selectedIds[0])) && canRun('flip-x')
-      return Object.freeze({ ...contextMenu, arrange: canRun('align-left') || alone })
+      const files = [...new Map(selectedIds.map(id => mediaFile(store, store.get(id))).filter(Boolean).map(file => [file.src, file])).values()]
+      return Object.freeze({ ...contextMenu, arrange: canRun('align-left') || alone, files: Object.freeze(files) })
     },
     close,
     handle(input) {

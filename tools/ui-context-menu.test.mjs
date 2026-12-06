@@ -117,3 +117,35 @@ test('锁定的对象：只有编辑里的锁定/解锁、复制和画板上的�
     assert.deepEqual(offers(f, 750, 400), ['copy', 'chosen', 'content'])
   } finally { f.close() }
 })
+
+// #506: on pictures and videos the old menu offers 下载原图 after 导出为, locked ones too, and saves
+// each one's file once, in the order they were chosen.
+test('图片、视频：有「下载原图」，选几个就交几个文件（同一个文件只交一次），锁着的也有；普通形状没有', async () => {
+  const asset = (id, type, name, src) => ({ type: 'put', record: { id, typeName: 'asset', type, meta: {},
+    props: { src, name, w: 100, h: 100, mimeType: type === 'video' ? 'video/mp4' : 'image/png', isAnimated: type === 'video' } } })
+  const media = (id, type, x, assetId) => ({ type: 'create_shape', id, shapeType: type, x, y: 600, props: { w: 100, h: 100, assetId } })
+  const f = await fixture([...shapes, asset('asset:p', 'image', 'p.png', 'data:image/png;base64,AA=='),
+    asset('asset:v', 'video', 'v.mp4', 'data:video/mp4;base64,AA=='), media('shape:p', 'image', 600, 'asset:p'),
+    media('shape:q', 'image', 750, 'asset:p'), media('shape:v', 'video', 900, 'asset:v'), media('shape:bare', 'image', 1050, null)])
+  const files = (x, y) => {
+    input(f, { type: 'context_menu', point: { x, y } })
+    const state = contextMenuState(f.interaction)
+    f.interaction.closeContextMenu()
+    return state.names.includes('download') ? state.files.map(file => file.name) : null
+  }
+  try {
+    assert.ok(offers(f, 650, 650).includes('download'))
+    assert.deepEqual(files(650, 650), ['p.png'])
+    press(f, 950, 650); press(f, 650, 650, { shiftKey: true }); press(f, 800, 650, { shiftKey: true })
+    assert.deepEqual(files(800, 650), ['v.mp4', 'p.png'], '照选的先后，同一个文件只交一次')
+    press(f, 180, 155, { shiftKey: true })
+    assert.deepEqual(files(180, 155), ['v.mp4', 'p.png'], '连着普通形状选也有')
+    press(f, 1300, 100)
+    assert.equal(offers(f, 180, 155).includes('download'), false, '只选普通形状没有')
+    press(f, 1300, 100)
+    assert.equal(offers(f, 1100, 650).includes('download'), false, '图片没有文件时没有')
+    press(f, 1300, 100)
+    await f.session.commitCommands([{ type: 'update', id: 'shape:v', changes: { isLocked: true } }])
+    assert.deepEqual(offers(f, 950, 650), ['copy', 'toggle-lock', 'chosen', 'download', 'content'], '锁着的视频右键也能下载原图')
+  } finally { f.close() }
+})

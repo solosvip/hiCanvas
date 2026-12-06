@@ -1,5 +1,6 @@
 import { measure } from './scenario.mjs'
 import { centre, pointerSteps, still } from './steps.mjs'
+import { menuSteps } from './main-menu-scenario.mjs'
 
 // The toolbar over a chosen image (#443), met the way a person meets it, on the board
 // readings-check.mjs lays out with pictures (two below the three shapes, each with a file of its
@@ -11,9 +12,10 @@ import { centre, pointerSteps, still } from './steps.mjs'
 // it and Esc leaving it as it was; where the toolbar goes as the view moves the picture to the
 // window's edges and out of it, and while the picture is dragged; what 下载原图 hands the window
 // (the address and the name; nothing is saved) and the file chooser 替换 opens (caught before it
-// opens); a locked picture. In both themes. The same steps run on the old interface, to take the
-// readings kept in image-toolbar-readings.json, and on the new editor, to check it against them;
-// parts are found by the old app's test ids, which the new one keeps.
+// opens); the right-click menu on it and its 下载原图 (#506); a locked picture. In both themes. The
+// same steps run on the old interface, to take the readings kept in image-toolbar-readings.json, and
+// on the new editor, to check it against them; parts are found by the old app's test ids, which the
+// new one keeps.
 
 // Runs in the page, given the parts' helpers (scenario.mjs): what the steps read.
 const imageToolbar = parts => {
@@ -146,6 +148,21 @@ export async function readToolbarPage(driver, expression) {
     catch (error) { return { error: String(error.stack) } } })()`)
   if (answer.error) throw new Error(`页面里读 ${expression} 出错：${answer.error}`)
   return answer.value
+}
+
+// The right-click menu on a picture or video (#506), as both toolbars' readings take it: opened there,
+// the menu as the main menu's readings read it (main-menu-scenario.mjs), then 下载原图 chosen and what
+// it hands the window.
+export async function readMediaMenu(driver, point) {
+  const read = expression => readToolbarPage(driver, expression)
+  await read('t => t.catchHandOffs()')
+  await pointerSteps(driver).rightClick(point); await still(driver)
+  const menu = await menuSteps(driver).read(`t => t.menu(null, ${JSON.stringify(point)})`)
+  const row = await read(`t => (e => e && t.box(e))(t.find('context-menu.download-original'))`)
+  if (row) {
+    await driver.mouse('mouseMoved', ...centre(row)); await driver.click(...centre(row)); await driver.wait(800); await still(driver)
+  } else await pointerSteps(driver).key('Escape')
+  return { menu, handed: await read('t => t.handed()'), open: await read(`t => Boolean(document.querySelector('[role="menu"]'))`) }
 }
 
 // The steps both toolbars' readings take: `read` what the page says, keys and presses waited on until
@@ -309,6 +326,8 @@ export async function readImageToolbar(driver, { theme = 'light' } = {}) {
   }
   r.handed = await read('t => t.handed()')
   r.handedActive = await read('t => t.active()')
+  await choose(away)
+  r.menu = await readMediaMenu(driver, photo)
 
   // 按标注生成网页, then 按标注修改 (#443), pressed: each as it is once sent, or not (the check's service
   // has no image model, so 按标注修改 is refused there and a notice says why), and as it was after its

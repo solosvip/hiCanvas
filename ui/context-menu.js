@@ -30,7 +30,8 @@ const conversions = Object.freeze([['convert-to-bookmark', 'bookmark'], ['conver
 // keys, and by name what it shows: 'chosen' while something is, 'arrange' where it offers 排列
 // (the editing layer says), each action that can run, 'ungroup' where ⌘G takes a group apart,
 // 'flatten', 'link' while an object's link can be edited, 'bookmark' and 'embed' while the chosen
-// one can be turned into that, and 'content' while the board has anything on it.
+// one can be turned into that, 'download' while a picture or video with a file of its own is chosen
+// (its `files`), and 'content' while the board has anything on it.
 export function contextMenuState(interaction) {
   const menu = interaction.getContextMenu()
   if (!menu) return null
@@ -42,18 +43,20 @@ export function contextMenuState(interaction) {
   if (selectedIds.length && interaction.getFlatten().status === 'ready') names.push('flatten')
   if (interaction.getLinks().target) names.push('link')
   for (const [, to] of conversions) if (interaction.embed({ type: 'conversion-intent', to })) names.push(to)
+  if (menu.files.length) names.push('download')
   if (hasContent) names.push('content')
-  return { at: menu.point, keys: menu.keys, names }
+  return { at: menu.point, keys: menu.keys, names, files: menu.files }
 }
 
 // The menu the board opens on a right press or ⌘⇧Enter (#440), as the old one on 2026-12-05: 编辑
 // (what fits the chosen objects: 组合 or 解组, 扁平化成图片, 编辑链接, the frame's two rows, turning
 // an embed into a bookmark or back, 锁定/解锁), 排列 and 层级 while something is chosen; 剪切, 复制,
-// 粘贴, 复制副本, 删除; 复制为 and 导出为 and 选中全部 while the board has anything. A row shows only
-// where it does something, and a group without rows is left out with its line. A row chosen runs
-// once the menu has closed and the focus is back on the board. On what is locked, chosen by the
-// right press, only reading it and its lock are offered (#482).
-export function CanvasContextMenu({ interaction, onError }) {
+// 粘贴, 复制副本, 删除; 复制为 and 导出为, then 下载原图 while a picture or video is chosen (each
+// one's file saved by the host's `media.download`, #506), and 选中全部 while the board has anything.
+// A row shows only where it does something, and a group without rows is left out with its line. A
+// row chosen runs once the menu has closed and the focus is back on the board. On what is locked,
+// chosen by the right press, only reading it (下载原图 too) and its lock are offered (#482).
+export function CanvasContextMenu({ interaction, media, onError }) {
   const shown = JSON.parse(useValue('context menu', () => JSON.stringify(contextMenuState(interaction)), [interaction]))
   const pending = useRef(null), afterClose = { later: act => { pending.current = act } }
   const { row, action, sub, formats } = useMenuRows({ prefix: 'context-menu', interaction, afterClose, onError })
@@ -90,7 +93,10 @@ export function CanvasContextMenu({ interaction, onError }) {
     group(has.has('chosen') && edit(), has.has('arrange') && arrange(), has.has('reorder-front') && reorder()),
     group(has.has('cut') && action('cut', true), has.has('copy') && action('copy', true), action('paste', true),
       has.has('duplicate') && action('duplicate', true), has.has('delete') && action('delete', true)),
-    has.has('content') && group(formats('copy-as', uiText.mainMenu.copyAs), formats('export-as', uiText.mainMenu.exportAs, true)),
+    has.has('content') && group(formats('copy-as', uiText.mainMenu.copyAs), formats('export-as', uiText.mainMenu.exportAs, true),
+      has.has('download') && row('download-original', uiText.imageToolbar.download, null, async () => {
+        for (const file of shown.files) await media.download(file)
+      })),
     has.has('content') && group(row('select-all', uiText.mainMenu.selectAll, canvasShortcutFor('selection-all'), () => interaction.select('all'))),
   ))
 }
