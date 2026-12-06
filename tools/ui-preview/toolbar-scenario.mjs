@@ -174,7 +174,12 @@ export async function readToolbar(driver, { theme = 'light' } = {}) {
   // From the board with the pen in hand, Tab by Tab to the toolbar (#490): where each puts the focus,
   // and whether its hint shows at once and after the wait (ui-tooltip-delay); then an arrow along the
   // tools, its hint at once.
-  await letter('v'); await driver.click(...away); await letter('d'); await move(away)
+  // 选择 is clicked first: Tab enters the bar at the button last clicked in it, in both, and the
+  // old bar forgets it when the window's width rebuilds it. The press is on bare board below the
+  // new style panel, which shows under the select tool with nothing chosen (#435) and would take the
+  // focus off the board.
+  const board = [1300, 650]
+  await driver.click(...await at('select')); await driver.click(...board); await letter('d'); await move(board)
   r.keyWalk = []
   for (let i = 0; i < 20 && !String(r.keyWalk.at(-1)?.[0]).startsWith('tools.'); i++) {
     await key('Tab'); await driver.wait(80)
