@@ -257,7 +257,7 @@ npm run check
 git config core.hooksPath .githooks
 ```
 
-提交前检查只跑几秒钟的规则检查（`npm run check:staged`：文件位置、行数、行宽、模块互相引用、私人文件、样式字面量），单元测试和真机检查交给 CI。
+提交前检查只跑几秒钟的规则检查（`npm run check:staged`：文件位置、行数、行宽、模块互相引用、私人文件、样式字面量；暂存了 DESIGN.md 或由它生成的令牌文件时，再按暂存的那份查设计规范和令牌是否已重新生成，`tools/check-design-staged.mjs`，#511），单元测试和真机检查交给 CI。
 
 模块互相引用（#363，`tools/check-import-cycles.mjs`）：仓库自己的源码文件之间，静态引用和转出（`export … from`）绕回自己就报红，并写出绕回来的那一圈；引用的包和 `import()` 不算。渲染层的公开入口 `renderer/geometry.js` 只转出，内部模块不引回它。
 

@@ -1,6 +1,6 @@
 {
   "name": "hicanvas",
-  "version": "0.0.263",
+  "version": "0.0.264",
   "private": true,
   "description": "Standalone canvas based on Cowart. Conversation isolation, custom image providers and MCP.",
   "type": "module",
@@ -10,7 +10,7 @@
   "scripts": {
     "check": "npm test && npm run check:rules --",
     "check:rules": "node tools/check-styles.mjs && npm run design:lint && node tools/generate-tokens.mjs --check && npm run build && node tools/check-build.mjs && npm run desktop:bundle && node tools/check.mjs",
-    "check:staged": "node tools/check.mjs --staged && node tools/check-styles.mjs --staged",
+    "check:staged": "node tools/check.mjs --staged && node tools/check-styles.mjs --staged && node tools/check-design-staged.mjs",
     "check:native": "node tools/run-native-checks.mjs",
     "dev": "vite --host 127.0.0.1",
     "build": "node tools/build.mjs",
