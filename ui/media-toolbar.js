@@ -59,12 +59,12 @@ function PageParts({ chosen, media }) {
 
 // A slide set's parts (#443), as the old one's on 2026-12-05: 导出, to pictures or HTML, its pages
 // in their order; greyed while the set has no pages. The host's `exportSlides(id, format, options)`
-// saves them among the board's exports.
+// saves them among the board's exports. Once it has pages, 按标注修改 (annotation-buttons.js).
 function SlidesParts({ chosen, media }) {
-  return h(ExportMenu, {
+  return h(Fragment, null, h(ExportMenu, {
     key: chosen.id, testId: `tool.cowart-export-slides-${chosen.id}`, formats: ['image', 'html'], disabled: !chosen.pages,
     run: (format, options) => media.exportSlides(chosen.id, format, options),
-  })
+  }), chosen.pages > 0 && h(AnnotationButtons, { targetId: chosen.id, shown: ['slides-edit'], send: media.annotate }))
 }
 
 // The description, written straight into the editing layer's draft; the field takes the focus with

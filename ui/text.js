@@ -118,7 +118,10 @@ export const uiText = Object.freeze({
     }),
   }),
   filmToolbar: Object.freeze({ name: 'AI 影片工具栏' }),
-  slidesToolbar: Object.freeze({ name: 'AI 幻灯片工具栏' }),
+  slidesToolbar: Object.freeze({
+    name: 'AI 幻灯片工具栏',
+    annotations: Object.freeze({ edit: Object.freeze({ idle: '按标注修改', sending: '按标注修改中', sent: '按标注修改已发送', error: '按标注修改失败，请重试' }) }),
+  }),
   // 编辑链接 (#443), as the old dialog's words on 2026-12-06.
   linkDialog: Object.freeze({
     name: actions.link, close: '关闭', url: 'URL', placeholder: 'https://example.com', hint: '链接将在新标签页中打开。', invalid: '链接必须是有效 URL。',

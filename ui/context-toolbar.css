@@ -104,9 +104,9 @@
   line-height: normal;
 }
 
-/* 按标注修改 and 按标注生成网页, and a web page's 按标注修改 and 按标注生图 (ui/annotation-buttons.js):
-   an icon and its name as a labelled tool's, each at least as wide as the old one's (a web page's as
-   wide as its other labelled tools). Sending, it is greyed and see-through; once sent, or not, its
+/* 按标注修改 and 按标注生成网页, a web page's 按标注修改 and 按标注生图, and a slide set's 按标注修改
+   (ui/annotation-buttons.js): an icon and its name as a labelled tool's, each at least as wide as the
+   old one's (a web page's and a slide set's as wide as their other labelled tools). Sending, it is greyed and see-through; once sent, or not, its
    colour says so. */
 .ui-annotation {
   min-width: var(--spacing-ui-annotation-edit);
@@ -117,8 +117,14 @@
 }
 
 .ui-annotation[data-kind="page-edit"],
-.ui-annotation[data-kind="page-image"] {
+.ui-annotation[data-kind="page-image"],
+.ui-annotation[data-kind="slides-edit"] {
   min-width: var(--spacing-ui-page-tool);
+}
+
+/* A slide set's: its icon and words as far apart as 导出's, as on the old slide toolbar. */
+.ui-annotation[data-kind="slides-edit"] {
+  gap: var(--spacing-ui-export-gap);
 }
 
 .ui-annotation[data-status="sending"] {

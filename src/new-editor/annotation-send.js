@@ -1,9 +1,10 @@
-import { createCanvasAnnotationCapture, isGeneratedHtmlEmbed } from '../../engine/index.js'
+import { addRevisedSlides, createCanvasAnnotationCapture, getSlidesPages, isGeneratedHtmlEmbed, isSlidesContainer } from '../../engine/index.js'
 import { preflightCanvasExport, renderCanvasExport } from '../../renderer/index.js'
 import { getShapePageBounds } from '../../renderer/geometry.js'
 import {
-  ANNOTATION_IMAGE_EDIT_PROMPT, annotationHtmlScreenshotFileName, buildAnnotationHtmlPrompt, buildHtmlDraftAnnotationEditPrompt,
-  buildHtmlDraftAnnotationImagePrompt, dataUrlToImageContent, htmlDraftAnnotationScreenshotFileName,
+  ANNOTATION_IMAGE_EDIT_PROMPT, aiSlidesAnnotationScreenshotFileName, annotationHtmlScreenshotFileName, buildAiSlidesAnnotationEditPrompt,
+  buildAnnotationHtmlPrompt, buildHtmlDraftAnnotationEditPrompt, buildHtmlDraftAnnotationImagePrompt, dataUrlToImageContent,
+  htmlDraftAnnotationScreenshotFileName,
 } from '../agent-prompts.js'
 import { bytesDataUrl } from './data-url.js'
 import { pageAddress } from './page-export.js'
@@ -18,6 +19,10 @@ import { pageAddress } from './page-export.js'
 // A web page's 按标注修改 and 按标注生图 ('page-edit', 'page-image'; src/editor/htmlAnnotations.jsx) keep
 // the screenshot of the page and its annotations with the board and ask the Agent for a new page beside
 // it, or for a picture; the first names the page, so that the board shows it waits for the Agent.
+// A slide set's ('slides-edit', #443 part 5b) keeps the screenshot of the set and its annotations,
+// puts a new empty set below it (the editing layer's addRevisedSlides) and asks the Agent to fill that
+// with the revised pages. As the old one's request, it names the set it revises, which so shows it
+// waits (and a second press while it waits is refused); the new set is taken away when it was refused.
 // Each resolves to what its button shows next ('sent', or 'idle' when nothing was sent and the notice
 // says why) or rejects. The image's 按标注修改 tells what went wrong in a notice, as the old one; the
 // others only on their buttons, as the old ones.
@@ -122,5 +127,36 @@ export function createAnnotationSend({
     })
     return 'sent'
   }
-  return { edit, html, 'page-edit': id => page('edit', id), 'page-image': id => page('image', id), dispose: () => capture.dispose() }
+  async function slides(id) {
+    const source = session.store.get(id), pages = getSlidesPages(source, session.store.allRecords())
+    if (!isSlidesContainer(source) || !pages.length) throw new Error('请选择一个已有内容的 AI 幻灯片。')
+    // As the old one, the board is not first held to be saved: putting the new set there saves it.
+    await session.whenIdle()
+    const shot = await screenshot(id)
+    const asset = await channel.saveReference({
+      anchorShapeId: id, fileName: aiSlidesAnnotationScreenshotFileName(now()), dataUrl: shot.dataUrl, mimeType: 'image/png',
+    })
+    const target = await addRevisedSlides(session, id)
+    try {
+      const prompt = buildAiSlidesAnnotationEditPrompt({
+        sourceSlidesShapeId: id, targetSlidesShapeId: target.id, pages: pages.map(shape => ({ id: shape.id, html: isGeneratedHtmlEmbed(shape) })),
+        shapeIds: shot.ids, exportWidth: shot.width, exportHeight: shot.height, screenshotAsset: asset,
+      })
+      const meta = {
+        cowartAiSlidesAnnotation: true, cowartSourceAiSlidesShapeId: id, cowartTargetAiSlidesShapeId: target.id, cowartIncludedShapeIds: [...shot.ids],
+        cowartAnnotationScreenshotPath: asset.assetPath || null, cowartAnnotationScreenshotFileName: asset.fileName || null,
+      }
+      await channel.askAgent({
+        prompt, content: [{ type: 'text', text: prompt }, dataUrlToImageContent(shot.dataUrl, meta)], clientRequestId: requestId(),
+        context: { promptType: 'slides_annotation_edit', targetShapeId: id, aiType: 'slides', hasReference: true, pageCount: pages.length },
+      })
+      return 'sent'
+    } catch (error) {
+      await target.remove().catch(() => {})
+      throw error
+    }
+  }
+  return {
+    edit, html, 'page-edit': id => page('edit', id), 'page-image': id => page('image', id), 'slides-edit': slides, dispose: () => capture.dispose(),
+  }
 }
