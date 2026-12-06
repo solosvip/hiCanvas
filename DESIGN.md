@@ -260,6 +260,32 @@ colors:
   ui-gen-send-off-dark: "#ffffff0d"
   ui-gen-send-off-ink: "#aeb4bd"
   ui-gen-send-off-ink-dark: "#6e7477"
+  ui-gen-film: "#f7f8fa"
+  ui-gen-film-dark: "#ffffff0d"
+  ui-gen-film-ink: "#596170"
+  ui-gen-film-ink-dark: "#bdc0c2"
+  ui-gen-film-line: "#e2e6ec"
+  ui-gen-film-line-dark: "#3f3f4a"
+  ui-gen-film-hover: "#f2f6fc"
+  ui-gen-film-hover-dark: "#ffffff12"
+  ui-gen-film-hover-line: "#c2d4ed"
+  ui-gen-film-hover-line-dark: "#3d5a85"
+  ui-gen-film-on: "#eef5ff"
+  ui-gen-film-on-dark: "#2f80ed29"
+  ui-gen-film-on-ink: "#2878df"
+  ui-gen-film-on-ink-dark: "#7fb2f7"
+  ui-gen-film-on-line: "#aacbfa"
+  ui-gen-film-on-line-dark: "#2f80ed99"
+  ui-gen-film-focus: "#3287ee"
+  ui-gen-film-focus-dark: "#4c94f5"
+  ui-gen-film-field: "#ffffff"
+  ui-gen-film-field-dark: "#ffffff0d"
+  ui-gen-film-field-ink: "#000000"
+  ui-gen-film-field-ink-dark: "#d9d9d9"
+  ui-gen-film-field-line: "#dfe3e9"
+  ui-gen-film-field-line-dark: "#3f3f4a"
+  ui-gen-film-field-off-ink: "#545454"
+  ui-gen-film-field-off-ink-dark: "#6e7477"
   ui-bar-shadow-near: "#00000029"
   ui-bar-shadow-near-dark: "#000000aa"
   ui-bar-shadow-mid: "#0000003d"
@@ -415,6 +441,11 @@ typography:
   ui-show-status:
     fontSize: 13px
   ui-show-control-counter:
+    fontSize: 12px
+  ui-gen-film:
+    fontSize: 12px
+    lineHeight: 1.5
+  ui-gen-film-length:
     fontSize: 12px
 spacing:
   shape-link-hit: 44px
@@ -586,6 +617,24 @@ spacing:
   ui-gen-height: 336px
   ui-gen-height-page: 226px
   ui-gen-footer-gap: 12px
+  ui-gen-height-film: 320px
+  ui-gen-film-prompt: 54px
+  ui-gen-film-gap: 6px
+  ui-gen-film-button: 34px
+  ui-gen-film-pad-y: 7px
+  ui-gen-film-pad-x: 10px
+  ui-gen-film-focus: 2px
+  ui-gen-film-length-gap: 14px
+  ui-gen-film-field: 56px
+  ui-gen-film-field-pad-y: 4px
+  ui-gen-film-field-pad-x: 5px
+  ui-gen-film-launch-back: 0.6px
+  ui-gen-film-launch-up: 1.8px
+  ui-gen-film-launch-settle: 0.2px
+  ui-gen-film-letter-rise: 1px
+  ui-gen-film-letter-dip: 0.4px
+  ui-gen-film-small-drop: 1.8px
+  ui-gen-film-small-lift: 0.5px
   ui-gen-pad: 16px
   ui-gen-gap: 10px
   ui-gen-reference: 56px
@@ -794,18 +843,31 @@ rounded:
   ui-show-empty: 12px
   ui-show-controls: 9px
   ui-show-control: 8px
+  ui-gen-film: 9px
+  ui-gen-film-field: 6px
   minimap-viewport: 3.6px
 motion:
   toast-in: 200ms
   ui-tooltip-delay: 700ms
   ui-export-chevron: 120ms
   ui-show-controls: 160ms
+  ui-gen-film-hover: 160ms
+  ui-gen-film-launch: 540ms
+  ui-gen-film-type: 460ms
+  ui-gen-film-type-after: 70ms
+  ui-gen-film-orbit: 620ms
+  ui-gen-film-clap: 580ms
+  ui-gen-film-flow: 620ms
 opacity:
   ui-sending: 0.65
   film-bar-disabled: 0.4
   ui-show-disabled: 0.35
   ui-show-controls-hidden: 0
   ui-show-controls-shown: 1
+  ui-gen-film-off: 0.55
+  ui-gen-film-flicker: 0.65
+  ui-gen-film-hidden: 0
+  ui-gen-film-shown: 1
 layer:
   ui-gen-menu: 1
   ui-show: 10000
@@ -948,6 +1010,8 @@ AI 图片框下面的生成面板（`ui/generation-panel.js`、`ui/generation-pa
 幻灯片的演示页（`ui/slides-show.js`、`ui/slides-show.css`，页由宿主画进 `ui/slide-page.js` 的框里，#447 第四部分，2026-12-06 对照旧版实测，浅色深色读数相等，读数在 `tools/ui-preview/slides-show-readings.json`；浅色截图和旧版逐像素相同，只差网页内容里 2 个色阶）：铺满整个画板、压在一切之上（层级 ui-show），ui-show-surface 底、ui-show-ink 字，字用 ui-show。顶上一条 ui-show-header 高（窗口不宽于 ui-show-breakpoint 时 ui-show-header-narrow），底边一线 ui-show-line，左右内边距 ui-show-pad：左边关闭按钮、ui-show-divider 高的一道 ui-show-divider 色竖线和幻灯片名字（ui-show-deck 字，最宽 ui-show-deck 与窗口的 ui-show-deck-share 取小，放不下就省略），彼此隔 ui-show-identity-gap；正中是上一页、页数（ui-show-counter 字，至少 ui-show-counter 宽）、下一页，隔 ui-show-nav-gap（窄窗口 ui-show-nav-gap-narrow）；右边「播放」，左右内边距 ui-show-play-pad、图标和字隔 ui-show-play-gap、ui-show-play 字。图标按钮都 ui-show-button 见方、圆角 ui-show-button，悬停铺 ui-show-hover，不能按时按 ui-show-disabled 透明。下面左边是页的列表，宽 ui-show-list（窄窗口 ui-show-list-narrow），右边一线 ui-show-list-line，内边距 ui-show-list-pad-y、ui-show-list-pad-x，每页隔 ui-show-list-gap：ui-show-number 宽的页码（ui-show-number 字，离顶 ui-show-number-top）、隔 ui-show-thumb-gap 是一张 ui-show-page 底、圆角 ui-show-shell 的小卡片，按页自己的比例、最高 ui-show-thumb-most，投影 ui-show-thumb-y、ui-show-thumb-blur 的 ui-show-thumb-shadow；正在看的一页页码换 ui-show-accent，卡片外加 ui-show-thumb-ring 的一圈 ui-show-accent，投影加深到 ui-show-thumb-on-y、ui-show-thumb-on-blur。右边台面 ui-show-stage 底、内边距 ui-show-stage-pad-y、ui-show-stage-pad-x（窄窗口两个 -narrow），页按自己的大小缩放到放得下、居中，最宽 ui-show-current-most，投影 ui-show-page-y、ui-show-page-blur 的 ui-show-page-shadow 外加一线 ui-show-page-rim。没有页时台面中间一张小卡片写一句提示：ui-show-page 底、ui-show-muted 字（ui-show-status）、内边距 ui-show-empty-pad-y、ui-show-empty-pad-x、圆角 ui-show-empty，投影 ui-show-empty-y、ui-show-empty-blur 的 ui-show-empty-shadow；页还没画出来时同样的字写「正在加载…」。播放时整屏 ui-show-present 黑底只放这一页，顶上居中（离顶 ui-show-controls-top）一条控制：ui-show-controls 底透出后面 ui-show-controls-blur 的模糊，内边距 ui-show-controls-pad、隔 ui-show-controls-gap、圆角 ui-show-controls，ui-show-control 见方、圆角 ui-show-control 的按钮（悬停 ui-show-controls-hover）和至少 ui-show-control-counter 宽的页数（ui-show-control-counter 字）；指针在画面上或键盘停在控制里时由 ui-show-controls-hidden 渐变到 ui-show-controls-shown（ui-show-controls 时长）。深色画板上用各自的 -dark 色（旧版在深色画板上还是浅色的，新版跟着画板变，功能清单记为有意不同）；播放时两种主题都是黑底。
 
 AI 网页框下面的面板（同一个 `ui/generation-panel.js`，#447 第二部分，2026-12-06 对照旧版实测，浅色深色读数相等，读数在 `tools/ui-preview/draft-panel-readings.json`）：同一张卡片、同样的摆法和各部分样子，没有模型那一行，高 ui-gen-height-page，三行；最后一行左边的发送情况包在按字宽排的一段里（和右边的「发送」之间隔 ui-gen-footer-gap，旧版给影片的时长留的位置）。
+
+AI 影片框下面的面板（`ui/film-options.js`、`ui/film-options.css`，#447 第二部分之二，2026-12-06 对照旧版实测，浅色深色读数相等，读数在 `tools/ui-preview/film-panel-readings.json`）：网页框那张卡片，高 ui-gen-height-film，提示词至少 ui-gen-film-prompt 高。影片风格是一排按钮，彼此隔 ui-gen-film-gap：至少 ui-gen-film-button 高，内边距 ui-gen-film-pad-y、ui-gen-film-pad-x，字 ui-gen-film，ui-gen-film 底、ui-gen-film-line 细边、ui-gen-film-ink 字、圆角 ui-gen-film；悬停换 ui-gen-film-hover 底、ui-gen-film-hover-line 边、ui-gen-film-on-ink 字，选中的换 ui-gen-film-on 底、ui-gen-film-on-line 边，颜色过渡 ui-gen-film-hover；键盘到它时 ui-gen-film-focus 色的环，宽和离开都是 ui-gen-film-focus；不能按时透明度 ui-gen-film-off。图标的手势同旧版：火箭先退 ui-gen-film-launch-back、再冲 ui-gen-film-launch-up、落定前回 ui-gen-film-launch-settle，火焰闪到 ui-gen-film-flicker，都用 ui-gen-film-launch 那么久；大字母升 ui-gen-film-letter-rise、回落 ui-gen-film-letter-dip，小字母晚 ui-gen-film-type-after 降 ui-gen-film-small-drop、再抬 ui-gen-film-small-lift，用 ui-gen-film-type；轨道 ui-gen-film-orbit、场记板 ui-gen-film-clap、数据流的小点（平时 ui-gen-film-hidden，走时 ui-gen-film-shown）ui-gen-film-flow。时长在最后一行开头，字 ui-gen-film-length、ui-gen-film-ink 色，和后面隔 ui-gen-film-length-gap；输入框 ui-gen-film-field 宽，内边距 ui-gen-film-field-pad-y、ui-gen-film-field-pad-x，ui-gen-film-field 底、ui-gen-film-field-line 边、ui-gen-film-field-ink 字、圆角 ui-gen-film-field，有焦点时不画环（光标说明它在这），不能改时字换 ui-gen-film-field-off-ink。深色画板上用各自的 -dark 色（旧版还是浅色）。
 
 层级（#447）：官方格式没有「谁压在谁上面」这一组，令牌区另加 `layer:`，每项是不带单位的整数，由 `npm run design:tokens` 写成 `--layer-<名字>`；界面里的 z-index 只能引用它。新界面靠先后次序叠放，只有次序做不到时才加一项。
 

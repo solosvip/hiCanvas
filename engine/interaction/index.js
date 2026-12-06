@@ -64,7 +64,7 @@ import { createPreferences } from './preferences.js'
 import { createDialogs } from './dialogs.js'
 import { createContextMenu } from './context-menu.js'
 import { describeMediaToolbar } from './media-toolbar.js'
-import { describeGenerationPanel } from './generation-panel.js'
+import { describeGenerationPanel, setFilmOptions } from './generation-panel.js'
 import { describeSlidesShow } from './slides-show.js'
 
 const same = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b)
@@ -410,19 +410,18 @@ export function createCanvasInteraction({
       if (!hit || targets.lineage(hit).some(record => selectedIds.includes(record.id))) return null
       return targets.target(hit, targets.scopeFor(hit, targets.validScope(focusedGroupId)))
     },
-    // Immutable {source,next,selectionCount,styles,toolKeys}; Mixed/unsupported omit value. toolKeys: the
-    // styles the tool in hand makes its shape with, none for one that makes no styled shape (#441).
-    // Group queries include locked descendants, so Mixed can remain after a set.
+    // Immutable {source,next,selectionCount,styles,toolKeys}; Mixed/unsupported omit value. toolKeys: the styles the tool in hand
+    // makes its shape with, none for one that makes no styled shape (#441). Group queries include locked descendants, so Mixed can remain.
     getStyles() { assertActive(); return styles.get() },
     // Single editable AI frame only; drafts are immutable state outside Store. Host owns Enter/blur/Escape, finish saves once.
     getAiFrameSize() { assertActive(); return aiFrameSize.get() },
     getMediaToolbar() { assertActive(); return describeMediaToolbar(context) },
     getGenerationPanel() { assertActive(); return describeGenerationPanel(context) },
+    setFilmOptions(options) { assertActive(); return setFilmOptions(context, options) },
     getSlidesShow(id) { assertActive(); return describeSlidesShow(context, id) },
     editAiFrameSize(action) { assertActive(); return aiFrameSize.action(action) },
-    // Validate the whole patch; change editable leaves only, never group opacity.
-    // No selection edits session defaults only. Active text joins its existing
-    // transaction; defaults adopt on save, and document undo does not rewind them.
+    // Validate the whole patch; change editable leaves only, never group opacity. No selection edits session defaults only.
+    // Active text joins its existing transaction; defaults adopt on save, and document undo does not rewind them.
     setStyles(patch) { assertActive(); return styles.set(patch) },
     getFilePasteTarget() { assertActive(); return clipboard.fileTarget() },
     getFlatten() { assertActive(); return flatten.get() },

@@ -1,10 +1,11 @@
 // 基于 Cowart 38bdafeff47374ddbc11b12bddbc4f1f4cf14587 的 App.jsx 按职责拆分；MIT，© 2026 Twox。
-import { buildFilmGenerationPrompt } from "../filmConfig.js"
 import {
   AI_IMAGE_GENERATION_PANEL_OFFSET, AI_IMAGE_GENERATION_PANEL_MIN_W, AI_IMAGE_GENERATION_PANEL_MAX_W, AI_IMAGE_GENERATION_PANEL_VIEWPORT_MARGIN,
-  AI_IMAGE_GENERATION_PANEL_ESTIMATED_H, AI_IMAGE_GENERATION_PROMPT_PREFIX, COWART_WIDGET_ALREADY_OPEN_PROMPT_LINE, AI_SLIDES_GENERATION_PROMPT_PREFIX,
+  AI_IMAGE_GENERATION_PANEL_ESTIMATED_H, AI_IMAGE_GENERATION_PROMPT_PREFIX, AI_SLIDES_GENERATION_PROMPT_PREFIX,
 } from './configuration.jsx'
-import { aiImageReferenceLines, buildAiDraftGenerationPrompt, formatAiImageGenerationTarget } from '../agent-prompts.js'
+import {
+  aiImageReferenceLines, buildAiDraftGenerationPrompt, buildAiFilmGenerationPrompt as buildSharedFilmPrompt, formatAiImageGenerationTarget,
+} from '../agent-prompts.js'
 function clampNumber(value, min, max) {
   return Math.min(Math.max(value, min), max)
 }
@@ -57,16 +58,8 @@ function buildAiImageGenerationPrompt({ holderShape, userPrompt, references, ref
     userPrompt.trim()
   ].join('\n')
 }
-function buildAiFilmGenerationPrompt({ holderShape, userPrompt, references, referenceAttached }) {
-  const target = formatAiImageGenerationTarget(holderShape)
-  return buildFilmGenerationPrompt({
-    holderShape,
-    userPrompt,
-    target,
-    referenceLines: aiImageReferenceLines({ references, referenceAttached }),
-    canvasContext: window.openai?.toolOutput || {},
-    alreadyOpenLine: COWART_WIDGET_ALREADY_OPEN_PROMPT_LINE
-  })
+function buildAiFilmGenerationPrompt(options) {
+  return buildSharedFilmPrompt({ ...options, canvasContext: window.openai?.toolOutput || {} })
 }
 function buildAiSlidesGenerationPrompt({ slidesShape, pageCount, userPrompt, references, referenceAttached }) {
   const referenceLines = aiImageReferenceLines({ references, referenceAttached })

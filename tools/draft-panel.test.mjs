@@ -29,7 +29,7 @@ function stand({ kept = () => ({ assetPath: 'canvas/pages/p/assets/ref.png', fil
 const pageOf = f => Object.values(f.current().store).find(record => record.typeName === 'page').id
 const picture = name => new File([new Uint8Array([137, 80, 78, 71])], name, { type: 'image/png' })
 
-test('单独选中 AI 网页框有面板（kind 为 page）；AI 影片框的面板随后做，现在没有', async () => {
+test('单独选中 AI 网页框有面板（kind 为 page）；AI 影片框的是 film（film-panel.test.mjs）', async () => {
   const f = await creationFixture({ commands: [page, film] })
   try {
     f.interaction.select('first')
@@ -37,7 +37,7 @@ test('单独选中 AI 网页框有面板（kind 为 page）；AI 影片框的面
       id: 'shape:page', kind: 'page', w: 1024, h: 576, bounds: { x: 100, y: 80, w: 1024, h: 576 }, rotation: 0, generation: null, generating: false,
     })
     f.interaction.select('next')
-    assert.equal(f.interaction.getGenerationPanel(), null)
+    assert.equal(f.interaction.getGenerationPanel().kind, 'film')
   } finally { f.close() }
 })
 
