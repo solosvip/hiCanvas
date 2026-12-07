@@ -1,4 +1,5 @@
-import { createMediaImport, withCleanupFailed } from '../../engine/index.js'
+import { createMediaImport } from '../../engine/index.js'
+import { appError, appFault } from '../app-language.js'
 import { readVideoFile } from './video-file.js'
 import { createMediaUploadAttempt } from './media-upload-attempt.js'
 import { decodeImage } from './image-decode.js'
@@ -21,15 +22,15 @@ function readData(file, signal) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader(), abort = () => reader.abort()
     const done = error => { signal.removeEventListener('abort', abort); error ? reject(error) : resolve(reader.result) }
-    reader.onload = () => done(); reader.onerror = () => done(new Error('图片读取失败。')); reader.onabort = () => done(new Error('图片读取已取消。'))
+    reader.onload = () => done(); reader.onerror = () => done(appError('imageReadFailed')); reader.onabort = () => done(appError('imageReadCancelled'))
     signal.addEventListener('abort', abort, { once: true })
     try { signal.throwIfAborted(); reader.readAsDataURL(file) } catch (error) { done(error) }
   })
 }
 async function prepareImage(file, document, metadata, signal, request) {
   const mimeType = fileType(file), svg = mimeType === 'image/svg+xml', warnings = new Set()
-  if (svg && !metadata.persistent) throw new Error('只读图鉴没有 SVG 准备能力，请使用隔离交互预览。')
-  if (!file.size || file.size > (svg ? 2 : 20) * 1024 * 1024) throw new Error(svg ? 'SVG 需要非空且不超过 2 MiB。' : '图片需要非空且不超过 20 MB。')
+  if (svg && !metadata.persistent) throw appFault('svg-preview', 'The read-only gallery cannot prepare SVGs; use the isolated interactive preview.')
+  if (!file.size || file.size > (svg ? 2 : 20) * 1024 * 1024) throw appError(svg ? 'svgTooLarge' : 'imageTooLarge')
   let dataUrl = (await readData(file, signal)).replace(/^data:[^;]*;/, `data:${mimeType};`)
   signal.throwIfAborted()
   async function upload(purpose) {
@@ -42,11 +43,11 @@ async function prepareImage(file, document, metadata, signal, request) {
     // Untrusted bytes are sent only to the sanitizer. No img/DOM receives
     // them, and cancelled/undecodable prepared bytes never reach final upload.
     dataUrl = (await upload('file-import-prepare')).dataUrl
-    if (typeof dataUrl !== 'string' || !dataUrl.startsWith(`data:${mimeType};base64,`)) throw new Error('SVG 准备结果无效。')
+    if (typeof dataUrl !== 'string' || !dataUrl.startsWith(`data:${mimeType};base64,`)) throw appFault('svg-prepared', 'The prepared SVG is invalid.')
   } else {
     const bytes = atob(dataUrl.split(',')[1]), head = bytes.slice(0, 12)
     const valid = mimeType === 'image/png' || mimeType === 'image/apng' ? head.startsWith('\x89PNG\r\n\x1a\n') : mimeType === 'image/jpeg' ? head.startsWith('\xff\xd8') : mimeType === 'image/gif' ? /^GIF8[79]a/.test(head) : mimeType === 'image/webp' ? head.startsWith('RIFF') && head.endsWith('WEBP') : head.slice(4, 8) === 'ftyp'
-    if (!valid) throw new Error('图片损坏或文件头与格式不符。')
+    if (!valid) throw appError('imageMismatch')
   }
   const dimensions = await decodeImage(dataUrl, document, signal)
   let saved
@@ -84,10 +85,10 @@ export function createMediaUpload({ session, interaction, metadata, document, on
     if (disposed) return false
     const supported = [...files].filter(file => [...IMAGE_TYPES, ...VIDEO_TYPES].includes(fileType(file)))
     const filtered = supported.length !== files.length
-    if (!supported.length) { onError(new Error('文件格式暂不支持，未导入。')); return false }
-    if (supported.length > 100) { onError(new Error('一次最多导入 100 个媒体文件。')); return false }
+    if (!supported.length) { onError(appError('formatUnsupported')); return false }
+    if (supported.length > 100) { onError(appError('tooManyFiles')); return false }
     const svgBytes = supported.filter(file => fileType(file) === 'image/svg+xml').reduce((sum, file) => sum + file.size, 0)
-    if (svgBytes > 8 * 1024 * 1024) { onError(new Error('一批 SVG 合计不能超过 8 MiB。')); return false }
+    if (svgBytes > 8 * 1024 * 1024) { onError(appError('svgBatchTooLarge')); return false }
     const signal = AbortSignal.any([lifecycle.signal, AbortSignal.timeout(60000)])
     let ticket, primaryError, committed = false
     const attempt = createMediaUploadAttempt({ metadata, fileCount: supported.length, signal, beginFields: () => ticket?.uploadGuard })
@@ -103,7 +104,7 @@ export function createMediaUpload({ session, interaction, metadata, document, on
           items.push(item)
         }
         else {
-          if (!metadata.persistent) throw new Error('视频上传请使用隔离交互预览。')
+          if (!metadata.persistent) throw appFault('video-preview', 'Upload videos in the isolated interactive preview.')
           const video = await readVideoFile(file, document, signal)
           const saved = await request({ dataUrl: video.dataUrl })
           items.push({ ...video, dataUrl: undefined, src: saved.src, mimeType: saved.mimeType })
@@ -113,8 +114,9 @@ export function createMediaUpload({ session, interaction, metadata, document, on
       if (disposed) return false
       await untilAborted(ticket.commit(items), signal)
       committed = true
-      if (filtered) warnings.add('部分文件格式暂不支持，已过滤。')
-      if (!disposed && warnings.size) onError(new Error([...warnings].join('；')))
+      // The service's notes as it words them (#544), then this one's.
+      if (filtered) warnings.add(appError('someFiltered'))
+      if (!disposed && warnings.size) onError(appError('notes', [[...warnings]]))
       return true
     } catch (error) { primaryError = error; if (!disposed) onError(error); return false }
     finally {
@@ -123,8 +125,8 @@ export function createMediaUpload({ session, interaction, metadata, document, on
       if (attempt.hasToken() && !committed) {
         try {
           const result = await attempt.abort()
-          if (result.remaining && !disposed) onError(new Error(withCleanupFailed(primaryError?.message || '导入已取消')))
-        } catch { if (!disposed) onError(new Error(withCleanupFailed(primaryError?.message || '导入已取消'))) }
+          if (result.remaining && !disposed) onError(appError('cleanupAfter', [primaryError ?? appError('importCancelled')]))
+        } catch { if (!disposed) onError(appError('cleanupAfter', [primaryError ?? appError('importCancelled')])) }
       }
       ticket?.cancel()
     }

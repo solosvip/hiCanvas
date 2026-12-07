@@ -11,6 +11,7 @@ import {
   buildHtmlDraftAnnotationEditPrompt, buildHtmlDraftAnnotationImagePrompt,
 } from '../src/agent-prompts.js'
 import { creationFixture } from './creation-test-fixture.mjs'
+import { sayNotice, sayNotices } from './app-notices.mjs'
 
 // #443: the image toolbar's 按标注修改 and 按标注生成网页, as the old app sends them (src/editor/annotationSend.jsx),
 // on a synthetic board with the service played by a stand-in; the real service takes the same requests
@@ -94,10 +95,15 @@ test('截图太大：什么都不发，提示旧版的那句（尺寸、上限�
   try {
     assert.equal(await s.send.edit('shape:target'), 'idle')
     assert.deepEqual(s.channel.names(), [])
-    assert.deepEqual(s.shown, [{
+    assert.deepEqual(sayNotices(s.shown), [{
       id: 'annotation-edit-image-too-large', title: '当前图片尺寸太大，暂不支持', severity: 'error',
       description: '图片与标注的导出尺寸为 6164 × 204。请将图片缩小到长边不超过 4096px、总像素不超过 1600 万，或将图片外的标注移近后重试。',
     }])
+    assert.deepEqual(sayNotices(s.shown, 'en'), [{
+      id: 'annotation-edit-image-too-large', title: 'The picture is too large for this', severity: 'error',
+      description: 'The picture and its annotations export at 6164 × 204. Make the picture at most 4096px on its long side and 16 million pixels '
+        + 'in all, or move the annotations outside it closer, then try again.',
+    }], '英文（#540）')
   } finally { s.close() }
 })
 
@@ -106,14 +112,18 @@ test('按标注修改没发成：提示「按标注修改未完成」和原因�
   const s = await setup({ refuse: { submitImageJob: refused } })
   try {
     await assert.rejects(s.send.edit('shape:target'), refused)
-    assert.deepEqual(s.shown, [{ id: 'hicanvas-annotation-error', title: '按标注修改未完成', description: refused.message, severity: 'error' }])
+    assert.deepEqual(sayNotices(s.shown), [{ id: 'hicanvas-annotation-error', title: '按标注修改未完成', description: refused.message, severity: 'error' }])
   } finally { s.close() }
   const without = snapshot => ({ ...snapshot, store: Object.fromEntries(Object.entries(snapshot.store).filter(([id]) => id !== 'shape:target')) })
   const gone = await setup({ refuse: { read: without } })
   try {
     await assert.rejects(gone.send.edit('shape:target'), /原目标已删除，未调用生图。/)
     assert.deepEqual(gone.channel.names(), ['read'])
-    assert.equal(gone.shown[0].description, '原目标已删除，未调用生图。')
+    assert.equal(sayNotice(gone.shown[0]).description, '原目标已删除，未调用生图。')
+    assert.deepEqual(sayNotice(gone.shown[0], 'en'), {
+      id: 'hicanvas-annotation-error', title: 'Edit by annotations not finished', severity: 'error',
+      description: 'The target was deleted; no image was generated.',
+    }, '英文：标题和原因都是英文（#540）')
   } finally { gone.close() }
 })
 

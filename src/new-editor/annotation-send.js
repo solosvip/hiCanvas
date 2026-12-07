@@ -9,6 +9,7 @@ import {
 import { bytesDataUrl } from './data-url.js'
 import { boardSaved } from './board-saved.js'
 import { pageAddress } from './page-export.js'
+import { appError, describe } from '../app-language.js'
 
 // The image toolbar's 按标注修改 and 按标注生成网页 (#443), as the old app sends them without an Agent's
 // window bridge (src/editor/annotationSend.jsx; seen on synthetic boards, 2026-12-05). Both take a
@@ -31,8 +32,8 @@ import { pageAddress } from './page-export.js'
 const sizeless = Object.freeze({ picture: { w: 512, h: 512 }, page: { w: 512, h: 683 } })
 // How far beside the picture the new one is put.
 const GAP = 40
-// The editing layer's word for why it cannot take a screenshot now, in the user's.
-const busy = { exporting: '另一张标注截图还在生成，请稍后再试。' }
+// The editing layer's word for why it cannot take a screenshot now, in the user's (app-language.js).
+const busy = { exporting: 'otherScreenshot' }
 
 // The screenshot is drawn into `host` in `document` (a test hands its own `render`).
 export function createAnnotationSend({
@@ -43,18 +44,18 @@ export function createAnnotationSend({
   const saved = refused => boardSaved(session, refused)
   async function screenshot(id) {
     const result = await capture.run({ targetId: id, origin: 'toolbar' })
-    if (result.status !== 'complete') throw new Error(result.message || busy[result.reason] || '画板正在编辑或保存，请稍后再试。')
+    if (result.status !== 'complete') throw result.message ? new Error(result.message) : appError(busy[result.reason] ?? 'busyEditing')
     return { ...result, dataUrl: bytesDataUrl(result.mime, result.bytes) }
   }
   function tooLarge({ width, height }) {
     toasts.show({
-      id: 'annotation-edit-image-too-large', title: '当前图片尺寸太大，暂不支持', severity: 'error',
-      description: `图片与标注的导出尺寸为 ${width} × ${height}。请将图片缩小到长边不超过 4096px、总像素不超过 1600 万，或将图片外的标注移近后重试。`,
+      id: 'annotation-edit-image-too-large', title: words => words.annotations.tooLarge, severity: 'error',
+      description: words => words.annotations.tooLargeHint(width, height),
     })
   }
   async function edit(id) {
     try {
-      await saved('画板尚未保存，未调用生图。')
+      await saved('notSavedNoImage')
       let shot
       try { shot = await screenshot(id) } catch (error) {
         if (error.code !== 'annotation-size-limit') throw error
@@ -64,7 +65,7 @@ export function createAnnotationSend({
       // The board as the service has it now: its version, and whether the picture is still there.
       const { revision, snapshot } = await channel.read()
       const image = snapshot.store[id]
-      if (!image) throw new Error('原目标已删除，未调用生图。')
+      if (!image) throw appError('targetGoneNoImage')
       const bounds = getShapePageBounds(snapshot, id), w = Math.round(bounds?.w || sizeless.picture.w), h = Math.round(bounds?.h || sizeless.picture.h)
       // Beside it on the board, as the old one. Inside a frame the service puts it beside it there: the
       // old one gave the board's place, which the frame then moves away.
@@ -75,14 +76,17 @@ export function createAnnotationSend({
       })
       return 'sent'
     } catch (error) {
-      toasts.show({ id: 'hicanvas-annotation-error', title: '按标注修改未完成', description: error?.message || '操作失败，请检查设置。', severity: 'error' })
+      toasts.show({
+        id: 'hicanvas-annotation-error', title: words => words.annotations.failed, severity: 'error',
+        description: (words, language) => describe(error, language) || words.annotations.failedHint,
+      })
       throw error
     }
   }
   async function html(id) {
-    await saved('画板尚未保存，未发送请求。')
+    await saved('notSavedNoRequest')
     const shot = await screenshot(id), image = session.store.get(id)
-    if (image?.type !== 'image') throw new Error('请选择一张图片后再按标注生成网页。')
+    if (image?.type !== 'image') throw appError('chooseImage')
     const asset = await channel.saveReference({
       anchorShapeId: id, fileName: annotationHtmlScreenshotFileName(now()), dataUrl: shot.dataUrl, mimeType: 'image/png',
     })
@@ -101,8 +105,8 @@ export function createAnnotationSend({
     return 'sent'
   }
   async function page(mode, id) {
-    if (!isGeneratedHtmlEmbed(session.store.get(id))) throw new Error('请选择一个已生成网页的 AI 网页。')
-    await saved('画板尚未保存，未发送请求。')
+    if (!isGeneratedHtmlEmbed(session.store.get(id))) throw appError('chooseWebPage')
+    await saved('notSavedNoRequest')
     const shot = await screenshot(id), shape = session.store.get(id), newPage = mode === 'edit'
     const asset = await channel.saveReference({
       anchorShapeId: id, fileName: htmlDraftAnnotationScreenshotFileName(mode, now()), dataUrl: shot.dataUrl, mimeType: 'image/png',
@@ -125,7 +129,7 @@ export function createAnnotationSend({
   }
   async function slides(id) {
     const source = session.store.get(id), pages = getSlidesPages(source, session.store.allRecords())
-    if (!isSlidesContainer(source) || !pages.length) throw new Error('请选择一个已有内容的 AI 幻灯片。')
+    if (!isSlidesContainer(source) || !pages.length) throw appError('chooseFilledSlides')
     // As the old one, the board is not first held to be saved: putting the new set there saves it.
     await session.whenIdle()
     const shot = await screenshot(id)

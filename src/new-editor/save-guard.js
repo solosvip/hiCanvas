@@ -1,6 +1,7 @@
 import { react } from '@tldraw/state'
 import { createPersistenceFeedback } from '../persistenceFeedback.js'
-import { offerNavigationGuard, CHANGED_WHILE_SAVING } from '../canvasNavigation.js'
+import { offerNavigationGuard } from '../canvasNavigation.js'
+import { appError } from '../app-language.js'
 
 // While something is not saved, the old app's notice and its 「重试保存」 button
 // (src/persistenceFeedback.js), and the same guards before leaving (#397). Measured in the old app
@@ -16,19 +17,18 @@ const RETRY_AFTER_MS = 500
 // A service that answers every save with an error is not asked twice a second for ever: after
 // each retry that fails, the next waits twice as long, up to this.
 const RETRY_AT_MOST_MS = 5000
-// The old app's words: its save refuses while the board is in a version conflict.
-const CONFLICT_FIRST = '请先处理画板版本冲突。'
 
 // Whether the save notice already says what the runtime's error says: work held back carries
 // the very same error object the runtime reports (engine/runtime), so others keep their line.
 export const noticeShows = runtime => runtime.pending !== null && runtime.lastError === runtime.pending.error
 
-// `session` is the editor runtime; the notice goes into `notices`; `onRetry` saves the selection,
+// `session` is the editor runtime; the notice goes into `notices`, in the 界面语言 `language()`, said
+// again as it changes; `onRetry` saves the selection,
 // the view and a page's edited words again at once; `alsoUnsaved()` says whether a page's edited words
 // are not saved yet. Returns { report(kind, error), dispose }: `report` hears how the selection
 // ('selection'), view ('view') and edited page ('html') saves go, an error while one fails, null once
 // saved; a page's error is said in the notice, as the old one's.
-export function guardSaves({ host, notices = host, session, onRetry = () => {}, alsoUnsaved = () => false }) {
+export function guardSaves({ host, notices = host, session, onRetry = () => {}, alsoUnsaved = () => false, language = () => 'zh-cn' }) {
   const view = host.ownerDocument.defaultView
   let timer = null, retries = 0, disposed = false
   const unsaved = () => {
@@ -47,7 +47,8 @@ export function guardSaves({ host, notices = host, session, onRetry = () => {}, 
     retries++
     retryBoard()
   }
-  const feedback = createPersistenceFeedback(notices, () => { retryBoard(); onRetry() }, unsaved)
+  const feedback = createPersistenceFeedback(notices, () => { retryBoard(); onRetry() }, unsaved, { language })
+  const stopRelabelling = react('new editor save feedback language', () => { language(); feedback.relabel() })
   const stopWatching = react('new editor save feedback', () => {
     const { pending, isSubmitting, isGestureActive } = session.state.get()
     if (pending) feedback.failed('canvas')
@@ -68,20 +69,23 @@ export function guardSaves({ host, notices = host, session, onRetry = () => {}, 
       await session.whenIdle()
     }
     const { pending, isGestureActive } = session.state.get()
-    if (isGestureActive) throw new Error(CHANGED_WHILE_SAVING)
-    if (pending?.reason === 'unsaved') throw new Error(`画板修改尚未保存：${pending.error?.message || '本机服务没有答复'}`)
-    if (pending) throw new Error(CONFLICT_FIRST)
+    // The old app's words: leaving waits for what is being changed, and its save refuses while the
+    // board is in a version conflict.
+    if (isGestureActive) throw appError('changedWhileSaving')
+    if (pending?.reason === 'unsaved') throw appError('unsaved', [pending.error?.message ? pending.error : appError('noReply')])
+    if (pending) throw appError('conflictFirst')
   }
   const withdraw = offerNavigationGuard(view, prepareNavigation)
   return {
     prepareNavigation,
     report(kind, error) {
-      if (error) feedback.failed(kind, kind === 'html' ? error.message : undefined)
+      if (error) feedback.failed(kind, kind === 'html' ? error : undefined)
       else feedback.saved(kind)
     },
     dispose() {
       disposed = true
       stopWatching()
+      stopRelabelling()
       clearTimeout(timer)
       feedback.dispose()
       withdraw()

@@ -17,8 +17,21 @@ function noticeData(value) {
   if (value.source !== 'clipboard' || typeof value.message !== 'string' || value.message.length > 512 || !value.counts || typeof value.counts !== 'object' || Array.isArray(value.counts)) throw new CanvasEditError('外部剪贴板通知无效。')
   const entries = Object.entries(value.counts)
   if (entries.length > 16 || entries.some(([key, count]) => !/^[a-zA-Z]{1,32}$/.test(key) || ['constructor', 'prototype'].includes(key) || !Number.isSafeInteger(count) || count < 0 || count > 100000)) throw new CanvasEditError('外部剪贴板通知计数无效。')
-  return Object.freeze({ source: 'clipboard', message: value.message, counts: Object.freeze(Object.fromEntries(entries)) })
+  const counts = Object.freeze(Object.fromEntries(entries))
+  return Object.freeze({ source: 'clipboard', message: value.message, counts, ...wordingOf(value.wording, counts) })
 }
+
+// A notice worded by the host keeps its wording (said where it is shown, ADR 0023): its sentence's
+// name, and as values its counts (the ones checked above) and plain words, numbers or yes/no.
+function wordingOf(wording, counts) {
+  if (wording == null) return {}
+  const plain = value => ['string', 'number', 'boolean'].includes(typeof value) && String(value).length <= 512
+  if (typeof wording.key !== 'string' || !/^[a-zA-Z.]{1,64}$/.test(wording.key) || !Array.isArray(wording.values) || wording.values.length > 4
+    || !wording.values.every(value => plain(value) || isEqualCounts(value, counts))) throw new CanvasEditError('外部剪贴板通知无效。')
+  return { wording: Object.freeze({ key: wording.key, values: Object.freeze(wording.values.map(value => plain(value) ? value : counts)) }) }
+}
+const isEqualCounts = (value, counts) => value && typeof value === 'object' && !Array.isArray(value)
+  && Object.keys(value).length === Object.keys(counts).length && Object.entries(counts).every(([key, count]) => value[key] === count)
 
 // The port carries ordinary formats/content only. No event, clipboard API or
 // filesystem enters the editing layer. Pending IO never opens a preview gesture.

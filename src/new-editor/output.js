@@ -3,6 +3,7 @@ import { renderCanvasExport } from '../../renderer/index.js'
 import { createCopyImageClipboard } from './copy-image-clipboard.js'
 import { createBrowserPrint } from './print.js'
 import { saveFile } from './save-file.js'
+import { appFault } from '../app-language.js'
 
 // The board as a picture (#463, #140): copied as SVG or PNG (⌘⇧C), downloaded (导出为, 全部导出为)
 // and printed (⌘P, #531: the picture in a frame that runs no script, the content isolation check's
@@ -27,10 +28,10 @@ export function createCanvasOutputPort({
     availability,
     // Whether pictures keep the board's colour behind them (null before the output is made).
     background: () => output ? output.state.get().background : null,
-    setBackground: value => { if (!output) throw new Error('画布输出还没接上。'); output.setBackground(value) },
+    setBackground: value => { if (!output) throw appFault('output-detached', 'The canvas output is not attached yet.'); output.setBackground(value) },
   })
   function attach(session, interaction) {
-    if (output) throw new Error('画布输出已经接上。')
+    if (output) throw appFault('output-attached', 'The canvas output is attached already.')
     output = createCanvasExport({
       session, interaction,
       render,

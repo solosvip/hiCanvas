@@ -1,5 +1,8 @@
 import { getShapePageBounds } from '../../renderer/geometry.js'
-import { buildAiDraftGenerationPrompt, buildAiFilmGenerationPrompt, buildAiSlidesGenerationPrompt, dataUrlToImageContent } from '../agent-prompts.js'
+import {
+  buildAiDraftGenerationPrompt, buildAiFilmGenerationPrompt, buildAiImageGenerationPrompt, buildAiSlidesGenerationPrompt, dataUrlToImageContent,
+} from '../agent-prompts.js'
+import { appError } from '../app-language.js'
 import { filmAnalyticsContext } from '../filmAnalytics.js'
 import { bytesDataUrl } from './data-url.js'
 import { boardSaved } from './board-saved.js'
@@ -49,13 +52,13 @@ export function createImageGeneration({ session, channel, pageId, requestId = ()
   }
   async function submitImage({ id, prompt, references = [] }) {
     const pictures = await Promise.all(references.map(async file => bytesDataUrl(file.type, new Uint8Array(await file.arrayBuffer()))))
-    await boardSaved(session, '画板尚未保存，未调用生图。')
+    await boardSaved(session, 'notSavedNoImage')
     const { revision, snapshot } = await channel.read()
     const frame = snapshot.store[id]
-    if (!frame) throw new Error('原目标已删除，未调用生图。')
+    if (!frame) throw appError('targetGoneNoImage')
     const bounds = getShapePageBounds(snapshot, id)
     const w = Math.round(bounds?.w || sizeless), h = Math.round(bounds?.h || sizeless)
-    const words = `${prompt.trim() || '参考所提供的图片生成新图片。'}\n画面比例参考：${frame.props.w}:${frame.props.h}。`
+    const words = buildAiImageGenerationPrompt({ userPrompt: prompt, width: frame.props.w, height: frame.props.h })
     return channel.submitImageJob({
       expectedRevision: revision, modelId: known.activeModelId, pageId, anchorShapeId: id, displayWidth: w, displayHeight: h,
       requests: [{ prompt: words, references: pictures, aspectRatio: `${w}:${h}` }],
@@ -83,11 +86,11 @@ export function createImageGeneration({ session, channel, pageId, requestId = ()
   async function frameFor(id, unsaved) {
     await boardSaved(session, unsaved)
     const shape = session.store.get(id)
-    if (!shape) throw new Error('原目标已删除，未发送请求。')
+    if (!shape) throw appError('targetGoneNoRequest')
     return shape
   }
   async function submitDraft({ id, prompt, references = [] }) {
-    const shape = await frameFor(id, '画板尚未保存，未发送请求。')
+    const shape = await frameFor(id, 'notSavedNoRequest')
     const film = shape.meta?.cowartAiFilmHolder === true
     const holderShape = film ? { ...shape, meta: { ...shape.meta, cowartFilmMuted: false } } : shape
     const kept = await keep(id, references, 'draft')
@@ -100,7 +103,7 @@ export function createImageGeneration({ session, channel, pageId, requestId = ()
     })
   }
   async function submitSlides({ id, prompt, references = [], pageCount }) {
-    const slidesShape = await frameFor(id, '幻灯片尚未保存，未发送请求。')
+    const slidesShape = await frameFor(id, 'slidesNotSaved')
     const kept = await keep(id, references, 'slides')
     const text = buildAiSlidesGenerationPrompt({ slidesShape, pageCount, userPrompt: prompt, references: kept, referenceAttached: kept.length > 0 })
     const mark = n => ({ cowartAiSlidesReference: true, cowartAiSlidesReferenceIndex: n, cowartAiSlidesShapeId: id })

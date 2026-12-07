@@ -3,7 +3,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createCanvasSnapshot } from '../model/index.js'
 import { createEditorSession, executeCanvasCommands } from '../engine/index.js'
+import { atom } from '@tldraw/state'
 import { offerConflictBackup } from '../src/new-editor/conflict-backup.js'
+import { appError } from '../src/app-language.js'
 import { memoryHost, shape, update, snapshotOf, unreachable } from '../server/fixtures/editor-session-fixture.mjs'
 
 // #398: work the service will not take is backed up before the latest board replaces it, as in
@@ -27,7 +29,7 @@ const CONFLICT = '画布已被其他操作更新，当前修改尚未保存。�
 
 // A board whose shape the window moved while the service did not answer, and someone else moved
 // meanwhile: the window's move is stuck in a conflict.
-async function conflicted(t, { backup = async store => structuredClone(store.getStoreSnapshot().store) } = {}) {
+async function conflicted(t, { backup = async store => structuredClone(store.getStoreSnapshot().store), language } = {}) {
   const host = memoryHost(executeCanvasCommands(createCanvasSnapshot(), [shape('shared')]).snapshot)
   const commit = host.transport.commit, read = host.transport.read
   let down = false, unreadable = null, gate = null
@@ -40,7 +42,7 @@ async function conflicted(t, { backup = async store => structuredClone(store.get
   notices.append(new Element(document))
   let forgetFails = null, forgetGate = null
   const forgetHistory = async () => { await forgetGate; if (forgetFails) throw forgetFails; forgotten.push(true) }
-  const stop = offerConflictBackup({ notices, session, forgetHistory, backup })
+  const stop = offerConflictBackup({ notices, session, forgetHistory, backup, ...language && { language } })
   t.after(stop)
   async function conflict(x, y) {
     down = true
@@ -237,4 +239,19 @@ test('关掉以后提示收走，之后的冲突也不再出提示', async t => 
   board.session.discardPending()
   await board.conflict(70, 120)
   assert.equal(board.notice(), null)
+})
+
+test('界面语言是英文时说明和两个按钮是英文；换语言时就地换，按钮能不能按照旧；失败的原因照它的语言说（#540）', async t => {
+  const language = atom('interface language', 'en')
+  const f = await conflicted(t, { language: () => language.get(), backup: async () => { throw appError('backupNotSaved') } })
+  assert.deepEqual([f.parts().message.textContent, f.parts().save.textContent, f.parts().reload.textContent], [
+    'The canvas was changed elsewhere and your changes aren’t saved yet. Back them up first, then load the latest canvas.',
+    'Back Up Changes', 'Load Latest Canvas',
+  ])
+  await f.press('save')
+  assert.equal(f.parts().message.textContent, 'The backup failed; your changes are still on the canvas: The backup wasn’t saved. Try again.')
+  language.set('zh-cn')
+  assert.deepEqual([f.parts().message.textContent, f.parts().save.textContent, f.parts().reload.textContent, f.parts().reload.disabled], [
+    '备份失败，当前修改仍保留在画布中：备份未保存，请重试。', '备份当前修改', '加载最新画布', true,
+  ])
 })

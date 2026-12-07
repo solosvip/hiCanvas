@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import { parseExternalClipboard } from '../src/new-editor/clipboard-external.js'
 import { createClipboardContent, encodeClipboardContent, executeCanvasCommands, planClipboardPaste } from '../engine/index.js'
 import { createCanvasSnapshot } from '../model/index.js'
+import { describe } from '../src/app-language.js'
 
 test('宿主纯文本解析保留段落和字面HTML，先识别自有格式且坏自有格式不得降级', () => {
   const result = parseExternalClipboard({ 'text/plain': 'Hello\r\n\r\n<script>literal</script>' })
@@ -65,6 +66,7 @@ test('资源预算按UTF-8和结构检查；坏数据不能藏在被跳过的元
   const skipped = parseExternalClipboard(excal([element({ isDeleted: true }), element({ id: 'b', type: 'synthetic' })]))
   assert.equal(skipped.content, null)
   assert.match(skipped.notice.message, /没有可导入的内容/)
+  assert.equal(describe(skipped.notice, 'en'), 'Nothing could be imported. Skipped 1 deleted element and skipped 1 element of a type not supported yet.')
   assert.equal(skipped.notice.counts.deletedElements, 1)
   assert.deepEqual(parseExternalClipboard({ 'text/plain': '{"ordinary":"json"}' }).content.shapes[0].props.richText.content[0].content[0].text, '{"ordinary":"json"}')
   const accepted = parseExternalClipboard(excal(Array.from({ length: 1000 }, (_, i) => element({ id: String(i), x: i * 200 }))))
@@ -112,10 +114,18 @@ test('Excalidraw先全部校验，再按审定映射转换、跳过，返回一�
   assert.equal(result.notice.counts.colorsToBlack, 1)
   assert.equal(result.notice.counts.droppedBindings, 1)
   assert.ok(!result.notice.message.includes('PRIVATE-RAW'))
+  // Said where it is shown, in the 界面语言 then (#540): the same Chinese as before, the English as English lists it.
+  assert.equal(describe(result.notice, 'zh-cn'), result.notice.message)
+  assert.equal(result.notice.message, '1 个缺失对象的绑定已去掉；1 处描边颜色已换成黑色；1 处线宽已分档；1 个元素类型暂不支持，已跳过；1 个元素含暂不支持的特性，已跳过')
+  assert.equal(describe(result.notice, 'en'), 'Removed 1 binding to a missing object, turned 1 stroke color black, rounded 1 stroke width to the nearest size, '
+    + 'skipped 1 element of a type not supported yet, and skipped 1 element with features not supported yet.')
   for (const input of [
     { 'text/plain': '{"type":"excalidraw/clipboard","elements":[' },
     excal([element(), element()]), excal([element({ width: 0 })]), excal([element({ height: -1 })]),
     { 'text/plain': '{"type":"excalidraw/clipboard","elements":[{"id":"a","type":"rectangle","width":1e999}],"files":{}}' },
     { 'text/plain': '{"type":"excalidraw/clipboard","elements":{},"files":{}}' },
   ]) assert.throws(() => parseExternalClipboard(input))
+  const refused = (() => { try { return parseExternalClipboard(excal([element(), element()])) } catch (error) { return error } })()
+  assert.equal(refused.message, 'Excalidraw 数据无效：元素编号缺失、重复或过长。')
+  assert.equal(describe(refused, 'en'), 'The Excalidraw data is invalid: an element’s ID is missing, repeated or too long.')
 })

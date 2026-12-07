@@ -2,6 +2,7 @@ import { createExternalClipboardContent, decodeClipboardContent, plainTextDocume
 import { hasClipboardType, parseExcalidrawClipboard } from './clipboard-excalidraw.js'
 import { parseClipboardHtml } from './clipboard-html.js'
 import { parseClipboardUrl } from './clipboard-url.js'
+import { appError, appFault } from '../app-language.js'
 
 const byteLength = text => new TextEncoder().encode(text).length
 
@@ -10,13 +11,13 @@ const byteLength = text => new TextEncoder().encode(text).length
 export function parseExternalClipboard(formats, { document, plainText = false } = {}) {
   if (decodeClipboardContent(formats)) return formats
   const plain = formats?.['text/plain'] ?? '', html = plainText && plain ? '' : formats?.['text/html'] ?? ''
-  if (typeof plain !== 'string' || typeof html !== 'string') throw new Error('剪贴板格式需要文字数据。')
-  if (hasClipboardType(plain, 'hicanvas/clipboard')) throw new Error('内部剪贴板 JSON 无效。')
-  if (/<(?:div|span)\s+data-tldraw(?:\s|=|>)/i.test(html)) throw new Error('暂不支持旧版 data-tldraw 复制格式。')
-  if (byteLength(plain) + byteLength(html) > limits.totalBytes || byteLength(html) > limits.htmlBytes) throw new Error('外部剪贴板内容超过大小上限。')
+  if (typeof plain !== 'string' || typeof html !== 'string') throw appFault('clipboard-text', 'Clipboard formats need text data.')
+  if (hasClipboardType(plain, 'hicanvas/clipboard')) throw appError('clipboardDamaged')
+  if (/<(?:div|span)\s+data-tldraw(?:\s|=|>)/i.test(html)) throw appError('oldTldrawFormat')
+  if (byteLength(plain) + byteLength(html) > limits.totalBytes || byteLength(html) > limits.htmlBytes) throw appError('externalTooLarge')
   const excal = parseExcalidrawClipboard(plain)
   if (excal) return { kind: 'external-content', placement: 'viewport-page', content: createExternalClipboardContent(excal.data), notice: excal.notice }
-  if (byteLength(plain) > limits.plainBytes) throw new Error('外部纯文本超过大小上限。')
+  if (byteLength(plain) > limits.plainBytes) throw appError('plainTooLarge')
   const parsed = { address: parseClipboardUrl({ 'text/plain': plain, 'text/html': html }, { document }) }
   if (html && !parsed.address) Object.assign(parsed, parseClipboardHtml(html, document))
   const address = parsed.address || parsed.url && { type: 'url', url: parsed.url, source: 'url' }

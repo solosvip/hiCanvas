@@ -1,6 +1,7 @@
 import { react } from '@tldraw/state'
 import { isEqual } from '@tldraw/utils'
 import { backupCanvas } from '../backupCanvas.js'
+import { appError, appWords, describe } from '../app-language.js'
 
 // Work the service will not take as it is (a version conflict, or a refusal): back it up first,
 // then load the latest board (#398). The old app's notice, words and order (src/editor/App.jsx,
@@ -11,29 +12,33 @@ import { backupCanvas } from '../backupCanvas.js'
 // old app (2026-12-04): the backup is hicanvas-unsaved-<time>.json holding what the window shows,
 // and after loading ⌘Z changes nothing; it then keeps its 「尚未保存」 notice and moves the view
 // back to the origin, which this one does not (feature list, H14).
-const ASK = '请先备份，再加载最新画布。'
-const CONFLICT = `画布已被其他操作更新，当前修改尚未保存。${ASK}`
-const BACKED_UP = '备份已保存到下载目录。现在可以加载最新画布。'
-const CHANGED_DURING_BACKUP = '备份已保存；画布又有新修改，请再次备份后加载最新画布。'
-const BACK_UP_AGAIN = '画布又有新修改，请再次备份后加载最新画布。'
-
 const stuckOf = state => ['conflict', 'rejected'].includes(state.pending?.reason) ? state.pending : null
-// The old app has no refusal of this kind: it sends the whole board. The service's reason, then
-// the same request.
-const askFor = pending => pending.reason === 'conflict' ? CONFLICT
-  : `本机服务没有收下当前修改：${String(pending.error?.message || '').replace(/[。.]$/, '')}。${ASK}`
+// What the notice says first, as how to say it in a language (app-language.js). The old app has no
+// refusal of this kind: it sends the whole board. The service's reason, then the same request.
+const askFor = pending => pending.reason === 'conflict' ? words => words.conflict.changed
+  : (words, language) => words.conflict.refused(describe(pending.error, language))
+// Which of those it is: said again only when that changes.
+const askedOf = pending => `${pending.reason} ${pending.error?.message ?? ''}`
 
 // `session` is the editor runtime, the notice goes first into `notices`, `forgetHistory()`
-// clears this window's undo history on the service, and `backup(store)` saves the records and
-// resolves to them. Returns the function that takes the notice down for good.
-export function offerConflictBackup({ notices, session, forgetHistory, backup = backupCanvas }) {
+// clears this window's undo history on the service, `backup(store)` saves the records and
+// resolves to them, and `language()` is the 界面语言, followed as it changes. Returns the
+// function that takes the notice down for good.
+export function offerConflictBackup({ notices, session, forgetHistory, backup = backupCanvas, language = () => 'zh-cn' }) {
   const document = notices.ownerDocument
-  let notice = null, asked = null, message = null, save = null, reload = null, backedUp = null, disposed = false
-  const button = label => {
+  let notice = null, asked = null, saying = null, message = null, save = null, reload = null, backedUp = null, disposed = false
+  const button = () => {
     const element = document.createElement('button')
     element.type = 'button'
-    element.textContent = label
     return element
+  }
+  // The notice's words in the language now; `next`, how to say its line, replaces the one it says.
+  const tell = (next = saying) => {
+    const words = appWords(language())
+    saying = next
+    message.textContent = saying(words, language())
+    save.textContent = words.conflict.backUp
+    reload.textContent = words.conflict.load
   }
   // Whether the last backup holds what the board shows now. Store listeners speak a frame
   // late, so each step that relies on it looks at the records themselves.
@@ -45,7 +50,7 @@ export function offerConflictBackup({ notices, session, forgetHistory, backup = 
   const backUpAgain = () => {
     backedUp = null
     reload.disabled = true
-    message.textContent = BACK_UP_AGAIN
+    tell(words => words.conflict.backUpAgain)
   }
   // A button turned off while it has the keyboard's focus drops it; hand it back once done.
   const keepFocus = (pressed, had) => {
@@ -61,9 +66,9 @@ export function offerConflictBackup({ notices, session, forgetHistory, backup = 
       const holds = holdsBoard()
       if (!holds) backedUp = null
       reload.disabled = !holds
-      message.textContent = holds ? BACKED_UP : CHANGED_DURING_BACKUP
+      tell(holds ? words => words.conflict.backedUp : words => words.conflict.changedDuringBackup)
     } catch (error) {
-      if (!disposed && notice === shown) message.textContent = `备份失败，当前修改仍保留在画布中：${error.message}`
+      if (!disposed && notice === shown) tell((words, language) => words.conflict.backupFailed(describe(error, language)))
     } finally {
       pressed.disabled = false
       keepFocus(pressed, had)
@@ -79,7 +84,7 @@ export function offerConflictBackup({ notices, session, forgetHistory, backup = 
       if (disposed || notice !== shown) return
       if (!holdsBoard()) { backUpAgain(); return }
       // A stroke under way or being saved would land after the backup: the history stays until it is done.
-      if (busy()) throw new Error('请先结束当前操作，再加载最新画布。')
+      if (busy()) throw appError('finishFirst')
       await forgetHistory()
       if (disposed || notice !== shown) return
       // Work saved into it while the history went is not in the backup.
@@ -87,7 +92,7 @@ export function offerConflictBackup({ notices, session, forgetHistory, backup = 
       session.discardPending()
     } catch (error) {
       if (disposed || notice !== shown) return
-      message.textContent = `加载失败，当前修改仍保留在画布中：${error.message}`
+      tell((words, language) => words.conflict.loadFailed(describe(error, language)))
       reload.disabled = !holdsBoard()
     } finally { if (!disposed && notice === shown) keepFocus(pressed, had) }
   }
@@ -96,9 +101,10 @@ export function offerConflictBackup({ notices, session, forgetHistory, backup = 
     notice.className = 'hicanvas-conflict-notice'
     notice.setAttribute('role', 'alert')
     message = document.createElement('span')
-    message.textContent = asked = askFor(pending)
-    save = button('备份当前修改')
-    reload = button('加载最新画布')
+    save = button()
+    reload = button()
+    asked = askedOf(pending)
+    tell(askFor(pending))
     reload.disabled = true
     save.addEventListener('click', backUp)
     reload.addEventListener('click', loadLatest)
@@ -107,21 +113,23 @@ export function offerConflictBackup({ notices, session, forgetHistory, backup = 
   }
   function hide() {
     notice?.remove()
-    notice = asked = message = save = reload = backedUp = null
+    notice = asked = saying = message = save = reload = backedUp = null
   }
   const stopWatching = react('new editor conflict backup', () => {
     const pending = stuckOf(session.state.get())
     if (pending && !notice) show(pending)
     else if (!pending && notice) hide()
     // Stuck for another reason now (refused, then in conflict): say so.
-    else if (pending && askFor(pending) !== asked) message.textContent = asked = askFor(pending)
+    else if (pending && askedOf(pending) !== asked) { asked = askedOf(pending); tell(askFor(pending)) }
   })
+  const stopRelabelling = react('new editor conflict backup language', () => { language(); if (notice) tell() })
   // Edits made after the backup are not in it. The first one ends it, so a large board is
   // compared once, not on every change (the old app counts changes).
   const stopListening = session.store.listen(() => { if (backedUp && !holdsBoard()) backUpAgain() }, { scope: 'document' })
   return () => {
     disposed = true
     stopWatching()
+    stopRelabelling()
     stopListening()
     hide()
   }

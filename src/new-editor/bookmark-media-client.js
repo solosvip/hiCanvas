@@ -1,8 +1,9 @@
 import { normalizeHttpUrl, normalizeBookmarkMetadata, normalizeBookmarkMedia } from '../../model/index.js'
 import { decodeImage } from './image-decode.js'
+import { appError } from '../app-language.js'
 
 const previewLimit = Math.ceil((2 * 1024 * 1024 + 256 * 1024) / 3) * 4 + 65536
-const fail = () => Object.assign(new Error('无法准备书签图片。'), { code: 'upstream_failed' })
+const fail = () => appError('bookmarkPictures', [], { code: 'upstream_failed' })
 const mediaKeys = ['image', 'favicon']
 const errorCodes = new Set(['invalid_request', 'invalid_url', 'request_too_large', 'unsupported_request_type', 'target_not_public', 'redirect_rejected', 'redirect_limit', 'upstream_too_large', 'unsupported_content_type', 'unsupported_encoding', 'invalid_html', 'rate_limited', 'metadata_busy', 'upstream_failed', 'metadata_timeout'])
 function previewResult(value) {
@@ -98,7 +99,7 @@ export function createBookmarkMediaClient({ boardId, actor, document, fetch: fet
           if (!importToken) return
           const data = await post({ purpose: 'file-import-abort', importToken }, AbortSignal.timeout(2000))
           if (data.remaining !== 0) throw fail()
-        }).catch(error => { onNotice('本次临时文件未完全清理，请稍后重试。'); throw error })
+        }).catch(error => { onNotice(appError('cleanupLeft')); throw error })
         return cleanup
       }
       try {

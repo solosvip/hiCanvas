@@ -179,7 +179,7 @@ export function createCanvasInteraction({
     if (Object.keys(next).some(key => key === 'overlays' ? !sameList(next.overlays, previous.overlays) : !same(next[key], previous[key]))) state.set(Object.freeze(next))
     bookmarks?.pulse()
   }
-  function report(error) { change({ lastError: Object.freeze({ code: error.code || 'interaction', message: error.message }) }) }
+  function report({ code, message, wording }) { change({ lastError: Object.freeze({ code: code || 'interaction', message, ...wording && { wording } }) }) }
   function cancelTool() {
     // Context loss cancels real and comma pointers together. Recreate the shared counter so neither a previous click nor an unreleased press leaks.
     countClicks = createClickCounter(); clipboard?.cancel(); actions?.cancel(); selectionKeys?.cancel(); connectionEditing?.cancel(); noteEditing?.cancel(); snaps?.clear(); longPress.cancel()

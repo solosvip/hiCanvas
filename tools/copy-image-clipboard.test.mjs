@@ -25,7 +25,8 @@ test('按格式检查能力；取消、错误和不完整结果不重试，不�
   await assert.rejects(port.write(result('png'), { format: 'png' }), /不能写入/); assert.equal(calls.length, 1)
   const controller = new AbortController(); controller.abort(new Error('Cancelled'))
   await assert.rejects(port.write(result('svg'), { format: 'svg', signal: controller.signal }), /Cancelled/); assert.equal(calls.length, 1)
-  for (const value of [{ status: 'empty' }, { ...result('svg'), bytes: new Uint8Array() }, { ...result('svg'), mime: 'text/plain' }, result('png')]) await assert.rejects(port.write(value, { format: 'svg' }), /不完整/)
+  const broken = [{ status: 'empty' }, { ...result('svg'), bytes: new Uint8Array() }, { ...result('svg'), mime: 'text/plain' }, result('png')]
+  for (const value of broken) await assert.rejects(port.write(value, { format: 'svg' }), /这一步没做成（copy-image-result）/)
   assert.equal(calls.length, 1)
 })
 

@@ -1,5 +1,6 @@
 import { react } from '@tldraw/state'
 import { createContentEditorSession, getContentChannel } from '../../content-channel/index.js'
+import { appError } from '../app-language.js'
 
 // 编辑文本 on a web page or film hiCanvas made (#443), as the old app's (src/editor/useContentEditing.js
 // and htmlToolbar.jsx; seen on synthetic boards, 2026-12-05). The editing layer hands the page the
@@ -19,11 +20,9 @@ import { createContentEditorSession, getContentChannel } from '../../content-cha
 // what was written here is let go of rather than written over theirs, and `onDropped(error)` says so
 // (on purpose: the old app kept trying, and its editing could then never end).
 
-const CHANGED = '这个网页已在别处修改，这次的文字修改没有保存。'
 // A page still loading is waited for this long, looked at this often.
 const READY_WITHIN_MS = 10000
 const LOOK_EVERY_MS = 50
-const NOT_READY = '网页编辑通道尚未就绪，请稍后重试。'
 
 // What a page's own content is: when it changes, it was saved again (by us or by someone else).
 const identity = shape => shape ? JSON.stringify([shape.props?.url, shape.meta?.cowartHtmlDraftAssetUrl, shape.meta?.cowartHtmlDraftContentHash]) : null
@@ -53,7 +52,7 @@ export function createPageEditing({
       if (entry.cancelled || disposed) return null
       const iframe = [...canvas.querySelectorAll('iframe[data-embed-content]')].find(element => element.dataset.embedContent === entry.id)
       if (iframe && content.channelOf(iframe)) return iframe
-      if (view.performance.now() > until) throw new Error(NOT_READY)
+      if (view.performance.now() > until) throw appError('pageNotReady')
       await new Promise(resolve => view.setTimeout(resolve, LOOK_EVERY_MS))
     }
   }
@@ -61,7 +60,7 @@ export function createPageEditing({
   async function save(entry, html) {
     for (let again = true; ; again = false) {
       await session.whenIdle()
-      if (identity(session.store.get(entry.id)) !== entry.expected) throw Object.assign(new Error(CHANGED), { code: 'page-changed' })
+      if (identity(session.store.get(entry.id)) !== entry.expected) throw appError('pageChanged', [], { code: 'page-changed' })
       try {
         const result = await channel.savePage({ id: entry.id, html, expectedRevision: session.state.get().revision, actor })
         if (result?.shapeRecord) entry.expected = identity(result.shapeRecord)

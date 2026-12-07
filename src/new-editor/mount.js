@@ -1,5 +1,5 @@
 import { createElement as h } from 'react'
-import { react } from '@tldraw/state'
+import { computed, react } from '@tldraw/state'
 import { createEditorSession, createCanvasInteraction, canvasToolRegistry } from '../../engine/index.js'
 import { mountCanvasRenderer, mountSlidePage, prepareCanvasFonts, loadGeneratedFrame, measureFrameTitle } from '../../renderer/index.js'
 import { mountCanvasUi } from '../../ui/index.js'
@@ -28,6 +28,7 @@ import { createPageEditing } from './page-edit.js'
 import { createResultInsert, measureInWindow } from './image-results.js'
 import { MenuExtras } from './MenuExtras.jsx'
 import { createImageGeneration } from './image-generation.js'
+import { appError, appWords } from '../app-language.js'
 
 // The page's own storage, or none where it is refused.
 const pageStorage = view => { try { return view.localStorage ?? null } catch { return null } }
@@ -41,9 +42,11 @@ const pageStorage = view => { try { return view.localStorage ?? null } catch { r
 // notice of what is not saved yet goes into `notices`, short notices into the list `toasts`.
 // Files dropped anywhere on `dropArea` (the whole editor, its notices too) come onto the board.
 // `minimalUi` lays the minimal interface over the board in place of the default one (#444);
-// `previewLanguage` shows the interface in that language before it is released (language.js).
+// `previewLanguage` shows the interface in that language before it is released (language.js);
+// `onLanguage` hears the 界面语言 as it starts and changes, for the words around the editor.
 export async function mountNewEditor(host, {
   channel, actor, boardId, signal, notices = host, toasts = host, dropArea = host, minimalUi = false, previewLanguage = null, onStatus = () => {},
+  onLanguage = () => {},
 }) {
   const document = host.ownerDocument, view = document.defaultView, disposers = []
   const dispose = () => {
@@ -65,7 +68,6 @@ export async function mountNewEditor(host, {
     canvas.className = 'hicanvas-new-editor-canvas'
     // Focused by a press or by the editor, but no stop of Tab, as the old board (#498): the keys reach it by 将焦点移至画布.
     canvas.tabIndex = -1
-    canvas.setAttribute('aria-label', '画板')
     host.append(canvas)
     disposers.push(() => canvas.remove())
     const pageId = session.store.allRecords().find(record => record.typeName === 'page')?.id
@@ -108,6 +110,13 @@ export async function mountNewEditor(host, {
     const start = kept => startingLanguage({ kept, system: view.navigator?.languages, preview: previewLanguage })
     disposers.push(keepPreferences({ interaction, storage: pageStorage(view), language: { start, keep: languageReleased } }))
     disposers.push(showLanguage(interaction, document))
+    // The host's own words follow it (app-language.js): the board's name here, and what reads `language`.
+    const languageNow = computed('new editor language', () => interaction.state.get().language)
+    const language = () => languageNow.get()
+    disposers.push(react('new editor language', () => {
+      canvas.setAttribute('aria-label', appWords(language()).editor.canvas)
+      onLanguage(language())
+    }))
     output.attach(session, interaction)
     const speak = () => {
       const state = interaction.state.get(), runtime = session.state.get()
@@ -148,8 +157,9 @@ export async function mountNewEditor(host, {
     // to the models have its list read again (#446).
     const generation = createImageGeneration({ session, channel, pageId })
     const menuExtras = h(MenuExtras, {
+      language,
       onModelsChanged: () => generation.models.refresh(),
-      prepareNavigation: () => saveGuard ? saveGuard.prepareNavigation() : Promise.reject(new Error('画板尚未准备好，请稍后再试。')),
+      prepareNavigation: () => saveGuard ? saveGuard.prepareNavigation() : Promise.reject(appError('notReady')),
       insertImage: createResultInsert({ session, interaction, pageId, measure: measureInWindow(view) }),
     })
     // Or the minimal one (#444): the same interaction, nothing else of the host's.
@@ -181,12 +191,14 @@ export async function mountNewEditor(host, {
     }))
     // What is not saved yet, its retry and the guards before leaving (#397).
     let sideState = null
-    saveGuard = guardSaves({ host, notices, session, onRetry: () => { sideState?.saveNow(); pageEdit.retry() }, alsoUnsaved: pageEdit.unsaved })
+    saveGuard = guardSaves({
+      host, notices, session, onRetry: () => { sideState?.saveNow(); pageEdit.retry() }, alsoUnsaved: pageEdit.unsaved, language,
+    })
     disposers.push(() => saveGuard.dispose())
     // Work the service will not take: back it up, then load the latest board (#398).
-    disposers.push(offerConflictBackup({ notices, session, forgetHistory: () => channel.forgetHistory(actor) }))
+    disposers.push(offerConflictBackup({ notices, session, forgetHistory: () => channel.forgetHistory(actor), language }))
     // What became of the board's requests to the Agent (#399).
-    const shortNotices = createToasts(toasts)
+    const shortNotices = createToasts(toasts, { language })
     disposers.push(() => shortNotices.dispose())
     disposers.push(followRequests({ read: channel.agentRequests, toasts: shortNotices }))
     // The picture and its annotations sent to the image model or the Agent (#443).

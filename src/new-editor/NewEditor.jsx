@@ -3,6 +3,8 @@ import { currentConversationId } from '../conversations/client.js'
 import { createCanvasChannel } from './channel.js'
 import { mountNewEditor } from './mount.js'
 import { editorActor } from './actor.js'
+import { openingLanguage } from './language.js'
+import { appWords, describe } from '../app-language.js'
 import '../../ui/kit/kit.css'
 import '../../ui/ui.css'
 import '../../ui/minimal/minimal.css'
@@ -15,11 +17,14 @@ const tabStorage = () => { try { return window.sessionStorage } catch { return n
 // mounted at all. Opening, failing to open and failing to save look as they do in the old
 // app (.cowart-status, .hicanvas-save-feedback); notices that stay up stack in one column.
 // `minimalUi`: the minimal interface over the board in place of the default one (#444);
-// `previewLanguage`: the interface in that language before it is released (#537).
+// `previewLanguage`: the interface in that language before it is released (#537). Its own words are
+// in the 界面语言: the one it starts in while the board opens, then the editor's (#540).
 export default function NewEditor({ minimalUi = false, previewLanguage = null }) {
   const area = useRef(null), host = useRef(null), notices = useRef(null), toasts = useRef(null)
   const [status, setStatus] = useState({ opening: true })
   const [attempt, setAttempt] = useState(0)
+  const [language, setLanguage] = useState(() => openingLanguage(window, previewLanguage))
+  const words = appWords(language).editor
   useEffect(() => {
     const abandoned = new AbortController()
     let dispose = null
@@ -29,6 +34,7 @@ export default function NewEditor({ minimalUi = false, previewLanguage = null })
       channel: createCanvasChannel(), actor: editorActor(boardId, tabStorage()), boardId, signal: abandoned.signal,
       notices: notices.current, toasts: toasts.current, dropArea: area.current, minimalUi, previewLanguage,
       onStatus: next => { if (!abandoned.signal.aborted) setStatus(next) },
+      onLanguage: next => { if (!abandoned.signal.aborted) setLanguage(next) },
     }).then(release => {
       if (abandoned.signal.aborted) return release()
       dispose = release
@@ -43,21 +49,21 @@ export default function NewEditor({ minimalUi = false, previewLanguage = null })
     }
   }, [attempt, minimalUi, previewLanguage])
   return (
-    <main className="hicanvas-new-editor" aria-label="hiCanvas 无限画布" ref={area}>
+    <main className="hicanvas-new-editor" aria-label={words.name} ref={area}>
       <div className="hicanvas-new-editor-host" ref={host} />
-      {status.opening && <p className="cowart-status hicanvas-new-editor-cover" aria-live="polite">正在加载画布…</p>}
+      {status.opening && <p className="cowart-status hicanvas-new-editor-cover" aria-live="polite">{words.opening}</p>}
       {status.failed && (
         <p className="cowart-status hicanvas-new-editor-cover" role="alert">
-          画板打不开：{status.failed.message}
-          <button type="button" onClick={() => setAttempt(value => value + 1)}>重试</button>
+          {words.failed(describe(status.failed, language))}
+          <button type="button" onClick={() => setAttempt(value => value + 1)}>{words.retry}</button>
         </p>
       )}
       <div className="hicanvas-new-editor-alerts">
         <div className="hicanvas-new-editor-alert-slot" ref={notices} />
-        {status.error && <p className="hicanvas-save-feedback" role="alert">操作失败：{status.error.message}</p>}
+        {status.error && <p className="hicanvas-save-feedback" role="alert">{words.error(describe(status.error, language))}</p>}
       </div>
-      {status.notice && <p className="hicanvas-new-editor-notice" role="status">{status.notice.message}</p>}
-      <ol className="hicanvas-new-editor-toasts" ref={toasts} aria-label="通知" />
+      {status.notice && <p className="hicanvas-new-editor-notice" role="status">{describe(status.notice, language)}</p>}
+      <ol className="hicanvas-new-editor-toasts" ref={toasts} aria-label={words.toasts} />
     </main>
   )
 }

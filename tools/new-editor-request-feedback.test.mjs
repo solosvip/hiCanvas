@@ -2,11 +2,12 @@ import './test-sandbox.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { followRequests, requestNotice, REQUEST_READ_EVERY } from '../src/new-editor/request-feedback.js'
+import { sayNotice } from './app-notices.mjs'
 
 const request = (id, status, delivery, message) => ({ id, status, ...(delivery && { delivery: { status: delivery } }), ...(message && { message }) })
 
 test('每种状态的提示和旧版一字不差；等 Agent 和失败的一直留着，失败的标成错误', () => {
-  const notice = value => { const { id, ...rest } = requestNotice(value); return rest }
+  const notice = (value, language) => { const { id, ...rest } = sayNotice(requestNotice(value), language); return rest }
   assert.deepEqual(notice(request('a', 'pending', 'waiting')), {
     title: '等待 Agent 连接', description: '请求已保存在本对话。从 REX 中让 Agent 重新连接这个画板，即可继续处理。', severity: 'info', keepOpen: true,
   })
@@ -24,6 +25,19 @@ test('每种状态的提示和旧版一字不差；等 Agent 和失败的一直�
   assert.equal(requestNotice(request('x1', 'working')).id, 'request-x1')
 })
 
+test('界面语言是英文时，每种状态的提示是英文；Agent 和本机服务说的原因照它们说的（#540）', () => {
+  const notice = value => { const { title, description } = sayNotice(requestNotice(value), 'en'); return [title, description] }
+  assert.deepEqual(notice(request('a', 'pending', 'waiting')), [
+    'Waiting for the Agent to connect', 'The request is saved in this conversation. Have the Agent reconnect to this board from REX to carry on.',
+  ])
+  assert.deepEqual(notice(request('a', 'pending', 'delivered')), [
+    'Board request sent', 'You can keep editing the board; the result will come back to this conversation.',
+  ])
+  assert.deepEqual(notice(request('a', 'working', 'delivered'))[0], 'The Agent is working on it')
+  assert.deepEqual(notice(request('a', 'completed')), ['Board task finished', 'The result is back on the board.'])
+  assert.deepEqual(notice(request('a', 'failed', null, 'Rendering failed.')), ['Board task not finished', 'Rendering failed.'])
+})
+
 const settle = () => new Promise(resolve => setImmediate(resolve))
 // Reads answered from `replies` in turn (the first as it starts); the timer is run by hand.
 function setup(replies) {
@@ -35,7 +49,7 @@ function setup(replies) {
     return reply
   }
   const stop = followRequests({
-    read, toasts: { show: notice => shown.push([notice.id, notice.title]) },
+    read, toasts: { show: notice => shown.push([notice.id, sayNotice(notice).title]) },
     setTimer: (fn, ms) => { timers.push([fn, ms]); return timers.length }, clearTimer: id => { timers[id - 1] = null },
   })
   const tick = async () => { await timers[0]?.[0](); await settle() }
@@ -67,7 +81,7 @@ test('上一次还没读回来，到点也不再读，读回来的按先后', as
   const timers = []
   const shown = []
   const stop = followRequests({
-    read: () => new Promise(resolve => { reads.push(resolve) }), toasts: { show: notice => shown.push(notice.title) },
+    read: () => new Promise(resolve => { reads.push(resolve) }), toasts: { show: notice => shown.push(sayNotice(notice).title) },
     setTimer: fn => { timers.push(fn); return 1 }, clearTimer: () => {},
   })
   await timers[0]()

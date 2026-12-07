@@ -1,6 +1,7 @@
 import './test-sandbox.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { atom } from '@tldraw/state'
 import { createToasts, TOAST_TIME } from '../src/new-editor/toasts.js'
 
 // The smallest DOM the notices need; their look is checked in a window (host-check.mjs).
@@ -18,7 +19,7 @@ class Element extends EventTarget {
   remove() { if (this.parent) this.parent.children = this.parent.children.filter(child => child !== this); this.parent = null }
 }
 // A clock moved by hand.
-function setup() {
+function setup({ language } = {}) {
   const document = { createElement(tag) { return new Element(this, tag) } }
   const list = new Element(document, 'ol'), timers = new Map()
   let time = 0, next = 1
@@ -28,7 +29,7 @@ function setup() {
     time += ms
     for (const [id, timer] of [...timers]) if (timer.at <= time) { timers.delete(id); timer.fn() }
   }
-  const toasts = createToasts(list, { setTimer, clearTimer, now: () => time })
+  const toasts = createToasts(list, { setTimer, clearTimer, now: () => time, ...language && { language } })
   const shown = () => list.children.map(li => {
     const [icon, text, close] = li.children
     return { severity: li.dataset.severity, icon: /<svg/.test(icon.innerHTML), words: text.children.map(p => p.textContent), close: close.textContent }
@@ -128,4 +129,27 @@ test('关掉以后全部收走，计时也停', () => {
   assert.equal(f.list.children.length, 0)
   f.advance(TOAST_TIME)
   f.toasts.remove('a')
+})
+
+test('界面语言换成英文：每条提示和「关闭」就地换成英文，剩下的时间照旧；别人说的原因照原样（#540）', () => {
+  const language = atom('interface language', 'zh-cn')
+  const f = setup({ language: () => language.get() })
+  f.toasts.show({ id: 'a', title: words => words.requests.waiting, description: words => words.requests.waitingHint, keepOpen: true })
+  f.toasts.show({ id: 'b', title: words => words.requests.working, description: '合成失败原因。' })
+  f.advance(TOAST_TIME - 1000)
+  assert.deepEqual(f.shown().map(toast => [...toast.words, toast.close]), [
+    ['等待 Agent 连接', '请求已保存在本对话。从 REX 中让 Agent 重新连接这个画板，即可继续处理。', '关闭'], ['Agent 正在制作', '合成失败原因。', '关闭'],
+  ])
+  language.set('en')
+  assert.deepEqual(f.shown().map(toast => [...toast.words, toast.close]), [
+    ['Waiting for the Agent to connect', 'The request is saved in this conversation. Have the Agent reconnect to this board from REX to carry on.', 'Close'],
+    ['The Agent is working on it', '合成失败原因。', 'Close'],
+  ])
+  f.advance(999)
+  assert.equal(f.list.children.length, 2, '换语言不重新计时')
+  f.advance(1)
+  assert.equal(f.list.children.length, 1)
+  f.toasts.dispose()
+  language.set('zh-cn')
+  assert.equal(f.list.children.length, 0, '收掉以后不再跟着换')
 })
