@@ -1,7 +1,8 @@
 import { react } from '@tldraw/state'
 import { isEqual } from '@tldraw/utils'
 import { backupCanvas } from '../backupCanvas.js'
-import { appError, appWords, describe, followLanguage } from '../app-language.js'
+import { appError, appWords, describe } from '../app-language.js'
+import { followLanguage } from './language.js'
 
 // Work the service will not take as it is (a version conflict, or a refusal): back it up first,
 // then load the latest board (#398). The old app's notice, words and order (src/editor/App.jsx,

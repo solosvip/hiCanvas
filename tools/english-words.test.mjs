@@ -28,7 +28,7 @@ test('两张表配出的中英对照够多、都是中文对英文；暂缓的�
 })
 
 test('只换整句：别的句子里碰巧有的词不换，名字后面跟着快捷键的照样换', () => {
-  assert.equal(inEnglish(`b.textContent.trim() === '放入画板'`), `b.textContent.trim() === '放入画板'`)
+  assert.equal(inEnglish(`b.textContent.trim() === '放入'`), `b.textContent.trim() === '放入'`)
   assert.equal(inEnglish(`/链接/.test(text)`), `/链接/.test(text)`)
   assert.equal(inEnglish(`[aria-label="复制副本 — ⌘ D"]`), `[aria-label="${uiTextEn.quickActions.duplicate} — ⌘ D"]`)
   const chosen = JSON.stringify('[aria-label="选择参考图"]')

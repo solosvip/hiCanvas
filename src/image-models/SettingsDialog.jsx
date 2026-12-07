@@ -4,16 +4,19 @@ import { X } from 'lucide-react'
 import { useModels, ModelPicker } from './ModelContext.jsx'
 import { AIConnection } from '../ai-connection/AIConnection.jsx'
 import { ModelForm } from './ModelForm.jsx'
+import { useAppWords, useDescribe } from '../app-language-react.js'
 
 // The settings dialog (生图模型 and AI 接入), open while the models' context says so: whatever button
 // opens it, the old editor's in its menu row or the new one's (#446).
 export function SettingsDialog() {
   const { models, loading, error: loadError, reload, update, open, setOpen } = useModels()
+  const say = useDescribe()
+  const words = useAppWords().settings
   const panelRef = useRef(null)
   const dragState = useRef(null)
   const [tab, setTab] = useState('models')
   const [editing, setEditing] = useState(null)
-  const [error, setError] = useState('')
+  const [error, setError] = useState(null)
   const [busy, setBusy] = useState(false)
   const [position, setPosition] = useState(null)
 
@@ -22,7 +25,7 @@ export function SettingsDialog() {
       setPosition({ x: Math.max(16, (window.innerWidth - 624) / 2), y: Math.max(16, (window.innerHeight - 560) / 2) })
     } else {
       setEditing(null)
-      setError('')
+      setError(null)
     }
   }, [open])
 
@@ -51,11 +54,16 @@ export function SettingsDialog() {
   }
 
   async function remove(model) {
-    if (!window.confirm(`删除模型配置“${model.name}”？已生成的图片会保留。`)) return
+    if (!window.confirm(words.confirmRemove(model.name))) return
     setBusy(true)
-    try { await update(`/api/image-models/${model.id}`, 'DELETE'); setError('') }
-    catch (removeError) { setError(removeError.message) }
-    finally { setBusy(false) }
+    try {
+      await update(`/api/image-models/${model.id}`, 'DELETE')
+      setError(null)
+    } catch (removeError) {
+      setError(removeError)
+    } finally {
+      setBusy(false)
+    }
   }
 
   const content = open && position ? (
@@ -64,12 +72,12 @@ export function SettingsDialog() {
       <section ref={panelRef} className="hc-model-dialog" aria-labelledby="hc-model-title" aria-modal="true" role="dialog"
         style={{ left: `${position.x}px`, top: `${position.y}px` }}>
         <div className="hc-model-heading" onPointerDown={beginDrag}>
-          <div><span className="hc-model-eyebrow">画板设置</span><h2 id="hc-model-title">设置</h2></div>
-          <button aria-label="关闭设置" className="hc-model-close" disabled={busy} onClick={() => setOpen(false)} type="button">
+          <div><span className="hc-model-eyebrow">{words.eyebrow}</span><h2 id="hc-model-title">{words.title}</h2></div>
+          <button aria-label={words.close} className="hc-model-close" disabled={busy} onClick={() => setOpen(false)} type="button">
             <X aria-hidden="true" size={16} strokeWidth={2} />
           </button>
         </div>
-        <div className="hc-settings-tabs" role="tablist" aria-label="设置分类" onKeyDown={event => {
+        <div className="hc-settings-tabs" role="tablist" aria-label={words.tabs} onKeyDown={event => {
           if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
           event.preventDefault()
           const next = event.key === 'Home' ? 'models' : event.key === 'End' ? 'ai' : tab === 'ai' ? 'models' : 'ai'
@@ -77,31 +85,34 @@ export function SettingsDialog() {
           event.currentTarget.querySelector(next === 'ai' ? '#hc-tab-ai' : '#hc-tab-models').focus()
         }}>
           <button id="hc-tab-models" type="button" role="tab" aria-selected={tab === 'models'} tabIndex={tab === 'models' ? 0 : -1}
-            aria-controls="hc-settings-content" onClick={() => setTab('models')}>生图模型</button>
+            aria-controls="hc-settings-content" onClick={() => setTab('models')}>{words.models}</button>
           <button id="hc-tab-ai" type="button" role="tab" aria-selected={tab === 'ai'} tabIndex={tab === 'ai' ? 0 : -1}
-            aria-controls="hc-settings-content" onClick={() => setTab('ai')}>AI 接入</button>
+            aria-controls="hc-settings-content" onClick={() => setTab('ai')}>{words.ai}</button>
         </div>
         <div id="hc-settings-content" role="tabpanel" aria-labelledby={tab === 'ai' ? 'hc-tab-ai' : 'hc-tab-models'}>
         {tab === 'ai' ? <AIConnection /> : <>
-        <p className="hc-model-help" id="hc-model-help">自行添加服务和模型。密钥只保存在本机；保存设置不会调用生图接口。</p>
-        {loading ? <p role="status">加载中…</p> : loadError
-          ? <div role="alert"><p>{loadError}</p><button onClick={reload} type="button">重新加载</button></div> : editing ?
+        <p className="hc-model-help" id="hc-model-help">{words.help}</p>
+        {loading ? <p role="status">{words.loading}</p> : loadError
+          ? <div role="alert"><p>{say(loadError)}</p><button onClick={reload} type="button">{words.reload}</button></div> : editing ?
           <ModelForm key={editing.id || 'new'} model={editing.id ? editing : null} onSaved={() => setEditing(null)} onCancel={() => setEditing(null)} /> : <>
             <div className="hc-model-section-heading">
-              <div><span className="hc-model-eyebrow">IMAGE</span><h3>生图模型</h3></div><span className="hc-model-count">{models.length} 个</span>
+              <div><span className="hc-model-eyebrow">IMAGE</span><h3>{words.models}</h3></div>
+              <span className="hc-model-count">{words.count(models.length)}</span>
             </div>
             <ModelPicker disabled={busy} />
-            {!models.length && <p>尚未添加模型。添加后即可在 AI 图片框中生成或使用参考图改图。</p>}
+            {!models.length && <p>{words.none}</p>}
             <ul className="hc-model-list">{models.map(model => <li key={model.id}>
               <div className="hc-model-info"><strong>{model.name}</strong><span>{model.model}</span><small>{model.baseUrl}</small></div>
               <div className="hc-model-actions">
-                <button disabled={busy} aria-label={`编辑模型 ${model.name}`} onClick={() => setEditing(model)} type="button">编辑</button>
-                <button disabled={busy} aria-label={`删除模型 ${model.name}`} onClick={() => remove(model)} type="button">删除</button>
+                <button disabled={busy} aria-label={words.editModel(model.name)} onClick={() => setEditing(model)} type="button">{words.edit}</button>
+                <button disabled={busy} aria-label={words.removeModel(model.name)} onClick={() => remove(model)} type="button">{words.remove}</button>
               </div>
             </li>)}</ul>
-            <button className="hc-primary hc-add-model" disabled={busy} onClick={() => setEditing({})} type="button"><span>＋</span>添加模型</button>
+            <button className="hc-primary hc-add-model" disabled={busy} onClick={() => setEditing({})} type="button">
+              <span>{words.addMark}</span>{words.add}
+            </button>
           </>}
-        {error && <p className="hc-model-error" role="alert">{error}</p>}
+        {error && <p className="hc-model-error" role="alert">{say(error)}</p>}
         </>}
         </div>
       </section>

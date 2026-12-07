@@ -43,3 +43,9 @@ export function showLanguage(interaction, document) {
   })
   return () => { stop(); root.lang = before }
 }
+
+// Says what is shown again when the 界面语言 `language()` changes; returns the stop.
+export const followLanguage = (name, language, relabel) => react(name, () => {
+  language()
+  relabel()
+})

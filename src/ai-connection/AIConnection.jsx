@@ -1,10 +1,16 @@
 import { useEffect, useState } from 'react'
 import { Check, Copy, FolderOpen } from 'lucide-react'
+import { useAppWords, useDescribe } from '../app-language-react.js'
 
+// 设置's AI 接入 tab. What the desktop app says here (the Skill's state, the instruction copied for
+// the AI) it writes itself, in its own language (#546).
 export function AIConnection() {
+  const say = useDescribe()
+  const words = useAppWords().ai
   const desktop = window.hiCanvasDesktop
   const [state, setState] = useState({ status: 'checking' })
   const [busy, setBusy] = useState(false)
+  // What the last action came to: the desktop app's own words, or a failure, said when shown.
   const [feedback, setFeedback] = useState('')
   useEffect(() => {
     if (!desktop) return
@@ -14,24 +20,43 @@ export function AIConnection() {
     return () => { live = false; clearInterval(timer) }
   }, [desktop])
   async function run(action) {
-    setBusy(true); setFeedback('')
-    try { await action() } catch (error) { setFeedback(error.message) } finally { setBusy(false) }
+    setBusy(true)
+    setFeedback('')
+    try {
+      await action()
+    } catch (error) {
+      setFeedback(error)
+    } finally {
+      setBusy(false)
+    }
   }
+  // The Skill's state as the desktop app gives it; installed with a tick.
+  const states = {
+    installed: <><Check className="hc-settings-icon" aria-hidden="true" />{words.installed}</>,
+    conflict: words.conflict,
+    checking: words.checking,
+  }
+  const status = states[state.status] ?? words.missing
   return <div className="hc-ai-connection">
-    <h3>让 AI 使用你的画板</h3>
-    <p className="hc-model-help">复制接入指令，发给 Rex 或其他客户端里的 AI。它会读取本机说明，配置 MCP 并检查连接。</p>
-    {!desktop ? <p role="status">请在 hiCanvas 桌面应用中部署 Skill 和复制接入指令。</p> : <>
+    <h3>{words.title}</h3>
+    <p className="hc-model-help">{words.help}</p>
+    {!desktop ? <p role="status">{words.desktopOnly}</p> : <>
       <div className="hc-ai-installation">
-        <span className="hc-ai-status">{state.status === 'installed' ? <><Check className="hc-settings-icon" aria-hidden="true" />Skill 已部署</> : state.status === 'conflict' ? '现有 Skill 已保留，尚未更新' : state.status === 'checking' ? '正在检查 Skill…' : 'Skill 尚未部署'}</span>
+        <span className="hc-ai-status">{status}</span>
         {state.directory && <code>{state.destination || state.directory}</code>}
         {state.message && <p role={state.status === 'error' ? 'alert' : 'status'} className={state.status === 'error' ? 'hc-model-error' : undefined}>{state.message}</p>}
         <div className="hc-model-actions">
-          <button className="hc-primary" disabled={busy || state.status !== 'installed'} onClick={() => run(async () => setFeedback(await desktop.copySkillPrompt()))} type="button"><Copy className="hc-settings-icon" aria-hidden="true" />复制接入指令</button>
-          <button disabled={busy} onClick={() => run(async () => setState(await desktop.chooseSkillDirectory()))} type="button"><FolderOpen className="hc-settings-icon" aria-hidden="true" />{state.directory ? '更改部署目录' : '选择部署目录'}</button>
+          <button className="hc-primary" disabled={busy || state.status !== 'installed'} type="button"
+            onClick={() => run(async () => setFeedback(await desktop.copySkillPrompt()))}>
+            <Copy className="hc-settings-icon" aria-hidden="true" />{words.copy}
+          </button>
+          <button disabled={busy} onClick={() => run(async () => setState(await desktop.chooseSkillDirectory()))} type="button">
+            <FolderOpen className="hc-settings-icon" aria-hidden="true" />{state.directory ? words.changeFolder : words.chooseFolder}
+          </button>
         </div>
       </div>
-      {feedback && <p role="status">{feedback}</p>}
+      {feedback && <p role="status">{say(feedback)}</p>}
     </>}
-    <p className="hc-model-help">Skill 随应用更新；找不到目录时由你选择。MCP 使用应用自带的运行环境，无需另装 Node。</p>
+    <p className="hc-model-help">{words.footer}</p>
   </div>
 }

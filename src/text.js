@@ -21,6 +21,52 @@ export const appText = Object.freeze({
   }),
   // hiCanvas's own buttons in the row at the top left (MenuExtras.jsx, #446).
   menu: Object.freeze({ settings: '设置', board: name => `画板：${name}`, switchBoard: '切换画板', results: '本画板的图片结果', resultsHint: '图片结果' }),
+  // 画板首页 (src/conversations/BoardHome.jsx), shown when no board is open (ConversationApp.jsx).
+  home: Object.freeze({
+    none: '还没有画板', deleted: '画板已删除', pick: '选择一个画板继续，或开始新的创作。', welcome: '一张无限画布，放下你的所有灵感。',
+    create: '新建画板', choose: '选择画板', retry: '重试',
+  }),
+  // 画板菜单 (BoardPopover.jsx, BoardActions.jsx). A board made without a name is named `untitled`
+  // in the language it is made in, and keeps it.
+  boards: Object.freeze({
+    label: '画板', back: '返回画板列表', deleteTitle: '删除画板？', renameTitle: '重命名画板', createTitle: '新建画板',
+    deleteHint: '删除后，该画板将从列表移除，连接它的 Agent 将停止读写。尚未发出的生图任务将停止。', keptFiles: '本机作品文件会保留。',
+    cancel: '取消', deleting: '删除中…', confirmDelete: '确认删除', name: '画板名称', namePlaceholder: '例如：品牌海报', saving: '保存中…',
+    saveName: '保存名称', createBoard: '创建画板', loading: '正在加载画板…', empty: '还没有画板，新建一个开始创作。', create: '新建画板',
+    untitled: '新画板', unnamed: '画板', manage: title => `管理画板：${title}`, actions: title => `${title}的操作`, rename: '重命名', remove: '删除画板',
+  }),
+  // 图片结果 (ImageResultsDialog.jsx).
+  results: Object.freeze({
+    eyebrow: '当前画板', title: '图片结果', close: '关闭图片结果', hint: '生成的图片会保存在这里，插入失败也可以找回。',
+    loading: '正在读取图片…', none: '还没有生成图片。', alt: '生成的图片', put: '放入画板', download: '下载',
+  }),
+  // 设置 (src/image-models/SettingsDialog.jsx): its 生图模型 tab, and the 生图模型 picker in it (ModelContext.jsx).
+  settings: Object.freeze({
+    eyebrow: '画板设置', title: '设置', close: '关闭设置', tabs: '设置分类', models: '生图模型', ai: 'AI 接入',
+    help: '自行添加服务和模型。密钥只保存在本机；保存设置不会调用生图接口。', loading: '加载中…', reload: '重新加载',
+    count: n => `${n} 个`, none: '尚未添加模型。添加后即可在 AI 图片框中生成或使用参考图改图。', edit: '编辑', remove: '删除',
+    editModel: name => `编辑模型 ${name}`, removeModel: name => `删除模型 ${name}`, add: '添加模型', addMark: '＋',
+    confirmRemove: name => `删除模型配置“${name}”？已生成的图片会保留。`,
+    picker: '生图模型', pickerLoading: '加载模型…', pickerEmpty: '请添加生图模型', choose: '请选择',
+  }),
+  // A model's form in 设置 (ModelForm.jsx).
+  model: Object.freeze({
+    editTitle: '编辑模型', addTitle: '添加模型', name: '显示名称', namePlaceholder: '给这组配置起个名字', protocol: '接口格式',
+    openai: 'OpenAI Images 兼容', gemini: 'Gemini generateContent', baseUrl: 'API 基础地址', baseUrlPlaceholder: '填写服务商提供的基础地址',
+    geminiHelp: '通常以 /v1beta 结尾。自动追加 /models/模型名:generateContent。', openaiHelp: '通常以 /v1 结尾。自动追加 /images/generations 或 /images/edits。',
+    model: '模型名', modelPlaceholder: '填写服务商给出的模型标识，不限预设列表', key: 'API 密钥', keySaved: '已保存；留空保留原密钥',
+    keyPlaceholder: '填写密钥；无鉴权的本机接口可留空', clearKey: '清除已保存的密钥', cancel: '取消', saving: '保存中…', save: '保存模型',
+  }),
+  // 设置's AI 接入 tab (src/ai-connection/AIConnection.jsx); what the desktop app itself says there is its own (#546).
+  ai: Object.freeze({
+    title: '让 AI 使用你的画板', help: '复制接入指令，发给 Rex 或其他客户端里的 AI。它会读取本机说明，配置 MCP 并检查连接。',
+    desktopOnly: '请在 hiCanvas 桌面应用中部署 Skill 和复制接入指令。', installed: 'Skill 已部署', conflict: '现有 Skill 已保留，尚未更新',
+    checking: '正在检查 Skill…', missing: 'Skill 尚未部署', copy: '复制接入指令', changeFolder: '更改部署目录', chooseFolder: '选择部署目录',
+    footer: 'Skill 随应用更新；找不到目录时由你选择。MCP 使用应用自带的运行环境，无需另装 Node。',
+  }),
+  // The old editor's own parts outside src/editor/ (CowartDraggableToolbar.jsx, FilmStyleButtons.jsx):
+  // it is always in 简体中文 and goes with the switch; its words are here only so all are in a table.
+  legacy: Object.freeze({ dragToolbar: '拖动工具栏', filmStyles: '影片风格' }),
   // The notices of the board's requests to the Agent (request-feedback.js).
   requests: Object.freeze({
     failed: '画板任务未完成', done: '画板任务已完成', waiting: '等待 Agent 连接', working: 'Agent 正在制作', sent: '画板请求已发送',
@@ -58,6 +104,17 @@ export const appText = Object.freeze({
     // The local service.
     serviceSilent: '本机服务没有回应，改动先留在窗口里。', serviceRefused: status => `本机服务拒绝了这次请求（${status}）。`,
     receiptUnreadable: '本机服务的回执读不出来。', notReady: '画板尚未准备好，请稍后再试。',
+    // The host's own requests to the local service (src/conversations/client.js, canvasLifecycle.js, src/image-models/client.js).
+    serviceUnreachable: '无法连接 hiCanvas 本机服务，请检查服务是否正在运行。', serviceGarbled: '本机接口返回异常，请重启 hiCanvas 服务后重试。',
+    requestFailed: status => `本机请求失败：${status}`, boardFailed: '画板操作失败。', failed: '操作失败。', boardNotLoaded: '画板尚未加载，已停止读写。',
+    oldService: '旧版画板服务仍在运行，请先保存作品并更新服务，再重新打开 hiCanvas。',
+    // The old editor's web page drafts (src/cowartClient.js, src/htmlEditMerge.js) and its requests (src/agentBridge.js, src/analytics.js).
+    noClipboardBridge: '当前 Cowart 画布没有可用的系统剪贴板桥。', htmlChanged: '网页内容已变化。', htmlRevisionChanged: '画板版本已变化，网页草稿仍保留。',
+    htmlBoardSwitched: '画板已切换或无法读取最新内容，网页草稿仍保留。', htmlChangedWhileReading: '读取期间画板再次变化，网页草稿仍保留，请重试。',
+    htmlChangedWhileMerging: '合并期间画板已变化，网页草稿仍保留，请重试。', htmlStructureChanged: '画板结构已变化，网页草稿仍保留，请先处理冲突。',
+    htmlDeleted: '网页已被删除，当前网页草稿仍保留。', htmlChangedElsewhere: '网页内容已被其他窗口修改，当前网页草稿仍保留，请先合并。',
+    htmlOverlap: '画板有重叠修改，网页草稿仍保留，请先处理冲突。', agentNotSent: '请求未能提交到画板服务。',
+    notYetAvailable: '此版本已支持本地画板；自定义生图模型与外部 Agent 接入将在后续版本开放。',
     // Saving and leaving (save-guard.js, src/canvasNavigation.js, src/backupCanvas.js).
     unsaved: reason => `画板修改尚未保存：${reason}`, noReply: '本机服务没有答复', changedWhileSaving: '保存期间画板又有修改，请稍后再切换。',
     notSaved: '画板未能保存。', conflictFirst: '请先处理画板版本冲突。', backupNotSaved: '备份未保存，请重试。', finishFirst: '请先结束当前操作，再加载最新画布。',
@@ -87,6 +144,7 @@ export const appText = Object.freeze({
     videoType: '请选择 MP4、WebM 或 MOV 视频。', videoTooLarge: '视频需要非空且不超过 37 MB。', videoReadFailed: '视频读取失败。',
     videoReadCancelled: '视频读取已取消。', videoReadTimeout: '视频读取超时。', videoDamaged: '视频损坏或当前浏览器不支持该编码。', videoSize: '视频尺寸无效。',
     resultNotLoaded: '结果已保存，但图片未能载入。可在“菜单栏 → 图片结果”中找回或下载。',
+    frameGone: '原图片框已被删除。结果已保存，请在“菜单栏 → 图片结果”中找回。',
     // Generating, editing, exporting and printing.
     notSavedNoImage: '画板尚未保存，未调用生图。', notSavedNoRequest: '画板尚未保存，未发送请求。', slidesNotSaved: '幻灯片尚未保存，未发送请求。',
     targetGoneNoImage: '原目标已删除，未调用生图。', targetGoneNoRequest: '原目标已删除，未发送请求。', busyEditing: '画板正在编辑或保存，请稍后再试。',

@@ -1,7 +1,8 @@
 import { react } from '@tldraw/state'
 import { createPersistenceFeedback } from '../persistenceFeedback.js'
 import { offerNavigationGuard } from '../canvasNavigation.js'
-import { appError, appSaid, describe, followLanguage } from '../app-language.js'
+import { appError, appSaid, describe } from '../app-language.js'
+import { followLanguage } from './language.js'
 
 // While something is not saved, the old app's notice and its 「重试保存」 button
 // (src/persistenceFeedback.js), and the same guards before leaving (#397). Measured in the old app

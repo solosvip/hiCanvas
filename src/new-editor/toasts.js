@@ -1,6 +1,7 @@
 import { CircleX, Info } from 'lucide'
 import { iconMarkup } from '../../renderer/icons.js'
-import { appWords, followLanguage, say } from '../app-language.js'
+import { appWords, say } from '../app-language.js'
+import { followLanguage } from './language.js'
 
 // Short notices at the bottom right of the window (#399), as the old app shows them. Seen in the
 // old app on synthetic boards, 2026-12-04:

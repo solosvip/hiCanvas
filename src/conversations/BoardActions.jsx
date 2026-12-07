@@ -1,7 +1,9 @@
 import { useId, useRef, useState } from 'react'
 import { MoreHorizontal, Pencil, Trash2 } from 'lucide-react'
+import { useAppWords } from '../app-language-react.js'
 
 export function BoardActions({ board, disabled, onRename, onDelete }) {
+  const words = useAppWords().boards
   const id = useId()
   const trigger = useRef(null)
   const menu = useRef(null)
@@ -25,10 +27,16 @@ export function BoardActions({ board, disabled, onRename, onDelete }) {
     if (next !== undefined) { event.preventDefault(); buttons[next].focus() }
   }
   return <>
-    <button className="hc-board-more" ref={trigger} type="button" disabled={disabled} aria-label={`管理画板：${board.title}`} aria-haspopup="menu" aria-expanded={open} popoverTarget={id}><MoreHorizontal className="hc-settings-icon" aria-hidden="true" /></button>
-    <div className="hc-board-menu" id={id} ref={menu} popover="auto" role="menu" aria-label={`${board.title}的操作`} onToggle={toggle} onKeyDown={keyboard}>
-      <button type="button" role="menuitem" onClick={() => choose(onRename)}><Pencil className="hc-settings-icon" aria-hidden="true" />重命名</button>
-      <button className="hc-danger" type="button" role="menuitem" onClick={() => choose(onDelete)}><Trash2 className="hc-settings-icon" aria-hidden="true" />删除画板</button>
+    <button className="hc-board-more" ref={trigger} type="button" disabled={disabled} aria-label={words.manage(board.title)} aria-haspopup="menu"
+      aria-expanded={open} popoverTarget={id}><MoreHorizontal className="hc-settings-icon" aria-hidden="true" /></button>
+    <div className="hc-board-menu" id={id} ref={menu} popover="auto" role="menu" aria-label={words.actions(board.title)} onToggle={toggle}
+      onKeyDown={keyboard}>
+      <button type="button" role="menuitem" onClick={() => choose(onRename)}>
+        <Pencil className="hc-settings-icon" aria-hidden="true" />{words.rename}
+      </button>
+      <button className="hc-danger" type="button" role="menuitem" onClick={() => choose(onDelete)}>
+        <Trash2 className="hc-settings-icon" aria-hidden="true" />{words.remove}
+      </button>
     </div>
   </>
 }

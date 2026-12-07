@@ -1,3 +1,5 @@
+import { appError } from './app-language.js'
+
 // File-backed HTML is returned inline by HTTP commands, while the mounted
 // legacy shape uses cowart.local. Treat those as equivalent only after checking
 // the inline bytes against the stored hash; stale metadata cannot hide a change.
@@ -26,9 +28,10 @@ const same=(a,b)=>{
   return keys.length===Object.keys(b).length&&keys.every(key=>Object.hasOwn(b,key)&&same(a[key],b[key]))
 }
 export async function mergeHtmlEditSnapshot(baseline,latest,current,draftId,expectedContent){
-  if(!baseline?.store||!latest?.store||!current?.store||!same(baseline.schema,latest.schema)||!same(baseline.schema,current.schema))throw new Error('画板结构已变化，网页草稿仍保留，请先处理冲突。')
-  if(!latest.store[draftId])throw new Error('网页已被删除，当前网页草稿仍保留。')
-  if(await htmlContentIdentity(latest.store[draftId])!==expectedContent)throw new Error('网页内容已被其他窗口修改，当前网页草稿仍保留，请先合并。')
+  if(!baseline?.store||!latest?.store||!current?.store||!same(baseline.schema,latest.schema)||!same(baseline.schema,current.schema))
+    throw appError('htmlStructureChanged')
+  if(!latest.store[draftId])throw appError('htmlDeleted')
+  if(await htmlContentIdentity(latest.store[draftId])!==expectedContent)throw appError('htmlChangedElsewhere')
   const comparable=async record=>record&&await htmlContentIdentity(record)===expectedContent?{...record,props:{...record.props,url:expectedContent}}:record
   const targetBefore=await comparable(baseline.store[draftId]),targetRemote=await comparable(latest.store[draftId]),targetLocal=await comparable(current.store[draftId])
   const store={}
@@ -36,7 +39,7 @@ export async function mergeHtmlEditSnapshot(baseline,latest,current,draftId,expe
     const before=baseline.store[id],remote=latest.store[id],local=current.store[id]
     const [a,b,c]=id===draftId?[targetBefore,targetRemote,targetLocal]:[before,remote,local]
     const changedLocal=!same(a,c),changedRemote=!same(a,b)
-    if(changedLocal&&changedRemote&&!same(c,b))throw new Error('画板有重叠修改，网页草稿仍保留，请先处理冲突。')
+    if(changedLocal&&changedRemote&&!same(c,b))throw appError('htmlOverlap')
     const record=changedLocal?local:remote
     if(record)store[id]=record
   }
