@@ -1,15 +1,17 @@
 /* The style panel's look (ui/style-panel.js, ui/opacity-slider.js, #441); ui/ui.css takes it in.
    Every value is a DESIGN.md token, read from the old interface on 2026-12-05. */
 
-/* The style panel at the top right (#441), as the old one: ui-style-panel wide, ui-style-panel-edge
-   in from the window's top and right, the bar's surface with ui-style-panel corners. Its sections
+/* The style panel at the top right (#441), as the old one: ui-style-panel wide, wider only where its
+   words are (Arrowheads in English, #539), ui-style-panel-edge in from the window's top and right,
+   the bar's surface with ui-style-panel corners. Its sections
    have a line of ui-line under each but the last, the first ui-style-section-gap below it too; the
    AI frame's part after them brings its own line. */
 .ui-style-panel {
   position: absolute;
   top: var(--spacing-ui-style-panel-edge);
   right: var(--spacing-ui-style-panel-edge);
-  width: var(--spacing-ui-style-panel);
+  width: max-content;
+  min-width: var(--spacing-ui-style-panel);
   border-radius: var(--radius-ui-style-panel);
   pointer-events: auto;
 }
@@ -82,6 +84,13 @@
 
 .ui-style-swatches .ui-button {
   margin: calc(var(--spacing-ui-button-overlap) / -2);
+}
+
+/* Where its words make the panel wider than ui-style-panel (#539), its rows and the colours keep
+   the middle, the room shared on both sides; they fill it exactly at ui-style-panel. The AI frame's
+   wider panel keeps them at its left, as the old one's. */
+.ui-style-panel:not(:has(.ui-ai)) :is(.ui-style-row, .ui-style-swatches) {
+  justify-content: center;
 }
 
 /* The choice in use keeps a tile of ui-tile-on, under the pointer too; in the menu of more fills,
