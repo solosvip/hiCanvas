@@ -1,5 +1,6 @@
-// Every word the interface shows (ADR 0021), in one table, so that they are read, changed and,
-// once #434 settles which languages, put into others together; parts take theirs from here.
+// Every word the interface shows (ADR 0021), in one table, so that they are read and changed
+// together: the 简体中文, the original; text-en.js has the English, part for part (#536), and
+// parts take the words for the 界面语言 through language.js.
 // Tools are named by the feature list's words where the old app's were unclear or doubled
 // (便签, 荧光笔, 画框, 胶囊形, 斜四边形…), elsewhere by the plain word it also uses.
 // The actions' names, by action, the same wherever they show (the quick buttons, the 操作 panel,
@@ -45,7 +46,7 @@ export const uiText = Object.freeze({
     name: '偏好', snapMode: '始终吸附', toolLock: '工具锁定', grid: '显示网格', wrapMode: '环绕选择', focusMode: '专注模式', edgeScrolling: '边缘滚动',
     dynamicSize: '动态尺寸', pasteAtCursor: '粘贴至光标处', accessibility: '辅助功能', reduceMotion: '减少动画', shortcuts: '键盘快捷方式',
     enhancedAccessibility: '增强辅助功能模式', inputDevice: '输入设备', auto: '自动（触摸板）', trackpad: '触摸板', mouse: '鼠标', invertZoom: '反转鼠标缩放',
-    theme: '主题', light: '浅色模式', dark: '暗黑模式', system: '系统', leaveFocus: '切换专注模式',
+    theme: '主题', light: '浅色模式', dark: '暗黑模式', system: '系统', leaveFocus: '切换专注模式', language: '语言',
   }),
   // 键盘快捷方式 (#459): its groups and the words of its rows named nowhere else; the old dialog's
   // plain words, except where they were wrong: its 飞涨 (the zoom tool), 指针向下 (the comma key,

@@ -1,0 +1,77 @@
+import './test-sandbox.mjs'
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync, readdirSync } from 'node:fs'
+import { join, relative } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import * as zhUi from '../ui/text.js'
+import * as enUi from '../ui/text-en.js'
+import { checkVisibleChinese, chineseText, compareTextTables, covers, languageScope, pendingLanguage, textTables } from './check-language.mjs'
+
+// #537: the two checks that keep the app's words in tables with their English (spec #536).
+const root = fileURLToPath(new URL('../', import.meta.url))
+// Each table's module, imported by name (the restricted-import check wants literal targets); a
+// table added to the list is added here too.
+const modules = { 'ui/text.js': zhUi, 'ui/text-en.js': enUi }
+const load = ([file, name]) => {
+  assert.ok(modules[file], `${file} 要在这个测试开头导入`)
+  return modules[file][name]
+}
+
+test('每张文字表的英文和中文一一对应：名字相同、要填的值一样多；还没写完的表只许整块缺', () => {
+  for (const table of textTables) {
+    const errors = compareTextTables(load(table.original), load(table.english), { complete: table.complete, where: `${table.name}：` })
+    assert.deepEqual(errors, [], table.name)
+  }
+})
+
+test('文字表对照：缺一句、多一句、要填的值对不上、英文是空的，都说出来', () => {
+  const zh = { a: { name: '工具', count: n => `${n} 项`, list: { x: '甲' } }, b: { y: '乙' } }
+  assert.deepEqual(compareTextTables(zh, { a: { name: 'Tools', count: n => `${n} items`, list: { x: 'A' } }, b: { y: 'B' } }), [])
+  assert.deepEqual(compareTextTables(zh, { a: { name: 'Tools', count: n => `${n} items`, list: { x: 'A' } } }), ['b：缺英文。'])
+  assert.deepEqual(compareTextTables(zh, { a: { name: 'Tools', count: n => `${n} items`, list: { x: 'A' } } }, { complete: false }), [], '没写完的表整块缺可以')
+  assert.deepEqual(compareTextTables(zh, { a: { name: 'Tools', count: n => `${n} items`, list: {} }, b: { y: 'B' } }, { complete: false }),
+    ['a.list.x：缺英文。'], '写了的那块不许缺一句')
+  assert.deepEqual(compareTextTables(zh, { a: { name: 'Tools', count: () => 'items', list: { x: 'A', z: 'Z' } }, b: { y: ' ' } }), [
+    'a.count：中文填 1 个值，英文填 0 个。', 'a.list.z：中文里没有这一项。', 'b.y：英文是空的。',
+  ])
+  assert.deepEqual(compareTextTables(zh, { a: { name: () => 'Tools', count: 'items', list: 'A' }, b: { y: 'B' } }), [
+    'a.name：中文和英文一个是要填值的句子、一个不是。', 'a.count：中文和英文一个是要填值的句子、一个不是。', 'a.list：中文是一组字，英文不是。',
+  ])
+})
+
+test('源码里的中文：字符串、模板和 JSX 里的字都算，注释不算', () => {
+  const source = [
+    '// 注释里的中文不算',
+    "const a = '保存'; /* 也不算 */ const b = `共 ${a} 项`",
+    'const c = <p title="标题">正文 {a}</p>',
+    "const d = 'plain' + '，'",
+  ].join('\n')
+  assert.deepEqual(chineseText(source).map(found => [found.line, found.text]), [[2, '保存'], [2, '共'], [2, '项'], [3, '标题'], [3, '正文'], [4, '，']])
+})
+
+test('中文只许在文字表、写明的例外和还没做的部分；新写一句就报红，测试和工程工具不管', () => {
+  const said = "export const x = '保存'"
+  const files = {
+    'ui/new-part.js': said, 'model/x.js': said, 'ui/text.js': said, 'ui/text-en.js': said, 'ui/new-part.test.mjs': said,
+    'tools/x.mjs': said, 'src/editor/App.jsx': said, 'mcp/server.mjs': said, 'src/agent-prompts.js': said,
+    'engine/x.js': said, 'src/x.js': said, 'src/new-editor/x.js': said, 'ui/plain.js': "export const x = 'Save'",
+  }
+  const errors = checkVisibleChinese(Object.keys(files), new Map(Object.entries(files)))
+  assert.deepEqual(errors.map(error => error.split('：')[0]), ['ui/new-part.js:1', 'model/x.js:1'])
+  assert.match(errors[0], /「保存」要放进这一层的文字表，配上英文/)
+  assert.equal(languageScope('src/editor/App.jsx'), 'exception')
+  assert.equal(languageScope('src/new-editor/mount.js'), 'pending')
+  assert.equal(languageScope('src/persistenceFeedback.js'), 'pending')
+})
+
+test('「还没做」名单里的每一行都还有没收进表的中文；做完的那一行要拿掉（#548 要求名单为空）', () => {
+  const walk = folder => readdirSync(join(root, folder), { withFileTypes: true }).flatMap(entry =>
+    entry.isDirectory() ? walk(join(folder, entry.name)) : [join(folder, entry.name)])
+  const files = ['src', 'engine', 'server', 'renderer', 'content-channel', 'desktop'].flatMap(walk).map(path => relative('.', path))
+  for (const [rule, ticket] of pendingLanguage) {
+    const covered = files.filter(path => languageScope(path) === 'pending' && pendingLanguage.find(([other]) => covers(other, path))[0] === rule)
+    const left = covered.some(path => { try { return chineseText(readFileSync(join(root, path), 'utf8')).length > 0 } catch { return false } })
+    assert.ok(left, `${rule}（${ticket}）已经没有中文了，从名单里拿掉`)
+  }
+})

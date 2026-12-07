@@ -11,6 +11,6 @@ try {
   const server = createHiCanvasMcp({ baseUrl })
   await server.connect(new StdioServerTransport())
 } catch (error) {
-  process.stderr.write(`hiCanvas MCP：${error.message}\n`)
+  process.stderr.write(`hiCanvas MCP: ${error.message}\n`)
   process.exitCode = 1
 }

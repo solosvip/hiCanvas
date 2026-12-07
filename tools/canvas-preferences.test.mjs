@@ -26,7 +26,7 @@ async function fixture(options = {}) {
 }
 const defaults = {
   snapMode: false, toolLock: false, grid: false, wrapMode: false, focusMode: false, edgeScrolling: true, dynamicSize: false, pasteAtCursor: false,
-  reduceMotion: false, shortcuts: true, enhancedAccessibility: false, inputDevice: null, invertZoom: false, theme: 'system',
+  reduceMotion: false, shortcuts: true, enhancedAccessibility: false, inputDevice: null, invertZoom: false, theme: 'system', language: 'zh-cn',
 }
 
 test('偏好一次读全，默认同旧版：边缘滚动、快捷键开着，其余关，输入设备自动，主题跟随系统；没变时是同一个对象', async () => {
@@ -47,7 +47,7 @@ test('改一项就在它起作用的地方生效，其余不动；不进画板�
   try {
     const each = {
       snapMode: true, toolLock: true, grid: true, wrapMode: true, focusMode: true, edgeScrolling: false, dynamicSize: true, pasteAtCursor: true,
-      reduceMotion: true, shortcuts: false, enhancedAccessibility: true, inputDevice: 'mouse', invertZoom: true, theme: 'dark',
+      reduceMotion: true, shortcuts: false, enhancedAccessibility: true, inputDevice: 'mouse', invertZoom: true, theme: 'dark', language: 'en',
     }
     for (const [name, value] of Object.entries(each)) {
       f.interaction.setPreferences({ [name]: value })
@@ -116,6 +116,7 @@ test('不认识的名字、不合的值整次不改，说清哪一项要什么',
     assert.throws(() => f.interaction.setPreferences({ grid: true, debugMode: true }), /没有「debugMode」这个偏好/)
     assert.throws(() => f.interaction.setPreferences({ grid: true, inputDevice: 'pen' }), /输入设备|inputDevice/)
     assert.throws(() => f.interaction.setPreferences({ theme: 'blue' }), /light、dark、system/)
+    assert.throws(() => f.interaction.setPreferences({ language: 'ja' }), /zh-cn、en/, '界面语言只有简体中文和英文（#537）')
     assert.throws(() => f.interaction.setPreferences({ snapMode: 1 }), /布尔值/)
     assert.throws(() => f.interaction.setPreferences(null), /名字: 值/)
     assert.deepEqual(f.interaction.getPreferences(), defaults)

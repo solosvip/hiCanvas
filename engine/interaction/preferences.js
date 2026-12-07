@@ -16,6 +16,8 @@ import { matchesCanvasShortcut } from './shortcuts.js'
 //   inputDevice            输入设备: null (自动), 'trackpad' or 'mouse': how the wheel moves the view
 //   invertZoom             反转缩放: with a mouse, the wheel zooms the other way
 //   theme                  主题: 'light', 'dark' or 'system'
+//   language               界面语言 (#537): 'zh-cn' (简体中文) or 'en' (English), the words the interface and
+//                          what it shows are in; the editor itself does nothing with it
 const flag = 'boolean'
 // Each in one row: what it may be (a boolean, or one of a list), where it is kept and under what
 // name there, and how it is read back from the interaction's state. The places are the
@@ -37,6 +39,7 @@ const table = Object.freeze({
   inputDevice: { kind: Object.freeze([null, 'trackpad', 'mouse']), key: 'inputDevice' },
   invertZoom: { kind: flag, key: 'invertZoom' },
   theme: { kind: Object.freeze(['light', 'dark', 'system']), place: 'theme', key: 'preference', read: s => s.themePreference },
+  language: { kind: Object.freeze(['zh-cn', 'en']), key: 'language' },
 })
 export const preferenceNames = Object.freeze(Object.keys(table))
 const placeOf = name => table[name].place ?? 'state'
@@ -55,7 +58,7 @@ function checked(name, value) {
 export function createPreferences({ read, change, keep }, { inputDevice = null, invertZoom = false, reduceMotion = false } = {}) {
   change({
     inputDevice: checked('inputDevice', inputDevice), invertZoom: checked('invertZoom', invertZoom), reduceMotion: checked('reduceMotion', reduceMotion),
-    focusMode: false, enhancedAccessibility: false,
+    focusMode: false, enhancedAccessibility: false, language: 'zh-cn',
   })
   // The same object while none of them changes, so that what shows or keeps them can tell at a glance.
   let last = null

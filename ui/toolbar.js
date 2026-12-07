@@ -7,9 +7,8 @@ import { Icon, IconButton, Popover, ToolButton, compactBreakpoint } from './kit/
 import { allowedItems, currentItemId, toolbarItems } from './toolbar-items.js'
 import { arrangeToolbar, numberedItems } from './toolbar-layout.js'
 import { useToolbarDrag } from './toolbar-drag.js'
-import { uiText } from './text.js'
+import { useUiText } from './language.js'
 
-const text = uiText.toolbar
 const testId = (item, inPanel) => `tools.${inPanel ? 'more.' : ''}${item.id}`
 // A tool that makes something is taken by the press, as a drag onto the board; one that only
 // chooses, and 标注, by the click. A click from the keyboard (no press) chooses either kind.
@@ -24,6 +23,8 @@ const draggable = item => !item.clickOnly && creationToolIds.includes(item.butto
 // (#451) `tab` stands on the bar's left end, under it, and `aside` follows the bar; they move with
 // it; narrower still the tools are narrower.
 export function Toolbar({ interaction, beginToolDrag, width, tab = null, aside = null, onError }) {
+  const words = useUiText(), text = words.toolbar
+  const name = item => words.tools[item.id]
   const current = useValue('toolbar tool', () => currentItemId(interaction.state.get()), [interaction])
   const toolId = useValue('toolbar tool id', () => interaction.state.get().toolId, [interaction])
   const locked = useValue('toolbar lock', () => interaction.state.get().creation.toolLocked, [interaction])
@@ -53,14 +54,14 @@ export function Toolbar({ interaction, beginToolDrag, width, tab = null, aside =
     },
   })
   const look = (item, inPanelGrid = false) => ({
-    icon: item.icon, label: item.label, shortcut: canvasShortcutFor(item.button), selected: item.id === current,
+    icon: item.icon, label: name(item), shortcut: canvasShortcutFor(item.button), selected: item.id === current,
     'data-testid': testId(item, inPanelGrid), ...actions(item, inPanelGrid),
   })
   const button = (item, inPanelGrid = false) => h(T.Button, { asChild: true, key: item.id },
     h(ToolButton, { ...look(item, inPanelGrid), className: inPanelGrid ? 'ui-tool-panel' : undefined }))
   // 标注 shows its name and keeps out of the arrow keys' round, as the old one does.
   const part = item => item.separator ? h(T.Separator, { key: item.id, className: 'ui-toolbar-divider', orientation: 'vertical' })
-    : item.labelled ? h(ToolButton, { key: item.id, ...look(item), shortcut: null, tooltip: false }, item.label)
+    : item.labelled ? h(ToolButton, { key: item.id, ...look(item), shortcut: null, tooltip: false }, name(item))
     : button(item)
   const more = h(T.Button, { asChild: true },
     h(ToolButton, { icon: ChevronUp, label: text.more, selected: null, className: 'ui-toolbar-more', 'data-testid': 'tools.more-button' }))

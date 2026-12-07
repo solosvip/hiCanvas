@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { createElement as h } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MinimalUi } from '../ui/minimal/index.js'
-import { wantsMinimalUi } from '../src/new-editor/switch.js'
+import { openingOptions } from '../src/new-editor/switch.js'
 import { creationFixture } from './creation-test-fixture.mjs'
 
 // #444: the minimal interface over the same editing layer as the default one (#436 A). Here what its
@@ -62,7 +62,7 @@ test('撤销、重做没东西可做时变灰：刚打开都灰；改过以后�
 })
 
 test('只有地址里写 ?ui=minimal 才用极简界面，别的都用默认界面', () => {
-  assert.equal(wantsMinimalUi({ search: '?ui=minimal' }), true)
-  assert.equal(wantsMinimalUi({ search: '?editor=new&ui=minimal' }), true)
-  for (const search of ['', '?ui=default', '?ui=Minimal', '?editor=new']) assert.equal(wantsMinimalUi({ search }), false, search)
+  assert.equal(openingOptions({ search: '?ui=minimal' }).minimalUi, true)
+  assert.equal(openingOptions({ search: '?editor=new&ui=minimal' }).minimalUi, true)
+  for (const search of ['', '?ui=default', '?ui=Minimal', '?editor=new']) assert.equal(openingOptions({ search }).minimalUi, false, search)
 })

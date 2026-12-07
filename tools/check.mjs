@@ -11,6 +11,7 @@ import { countLines, isSourcePath, lineProblem, widthProblems } from './file-lin
 import { addedLines } from './git-diff.mjs'
 import { checkCommits } from './commit-lines.mjs'
 import { checkImportCycles } from './check-import-cycles.mjs'
+import { checkVisibleChinese } from './check-language.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const staged = process.argv.includes('--staged')
@@ -288,6 +289,7 @@ try {
   for (const commit of excepted.excepted) process.stdout.write(`行数例外放行（用户已同意）：${commit}\n`)
   if (contents.has('package.json')) errors.push(...checkIconLibrary(JSON.parse(contents.get('package.json'))))
   errors.push(...checkIconSources(files, contents))
+  errors.push(...checkVisibleChinese(files, contents))
   if (files.includes('tools/check-restricted-imports.mjs')) {
     try {
       execFileSync(process.execPath, ['tools/check-restricted-imports.mjs', ...(staged ? ['--staged'] : []), ...(baseline ? ['--base', baseline] : [])], { cwd: root, stdio: 'pipe' })

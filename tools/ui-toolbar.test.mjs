@@ -6,6 +6,7 @@ import { createElement as h } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { UiRoot } from '../ui/kit/index.js'
 import { Toolbar } from '../ui/toolbar.js'
+import { UiLanguage } from '../ui/language.js'
 import { allowedItems, toolbarItems } from '../ui/toolbar-items.js'
 import { arrangeToolbar, numberedItems, toolbarFits } from '../ui/toolbar-layout.js'
 import { creationFixture } from './creation-test-fixture.mjs'
@@ -91,5 +92,27 @@ test('画出来的工具栏：手柄、带字的标注、两条分组线、名�
     const star = draw()
     assert.match(star, /data-testid="tool-lock"/)
     assert.match(star, /data-testid="tools.star"[^>]*aria-label="星形" aria-pressed="true"/)
+  } finally { f.close() }
+})
+
+test('界面语言是英文时，工具栏的名字、提示和快捷键都是英文，没有一个中文字；换回简体中文就是原来的字（#537）', async () => {
+  const f = await creationFixture({ chooseMedia: () => {} })
+  try {
+    const toolbar = { interaction: f.interaction, beginToolDrag: () => {}, width: 1440, onError: () => {} }
+    const draw = () => renderToStaticMarkup(h(UiLanguage, { interaction: f.interaction }, h(UiRoot, null, h(Toolbar, toolbar))))
+    f.interaction.setPreferences({ language: 'en' })
+    const en = draw()
+    assert.doesNotMatch(en, /[\u3400-\u9fff\u3000-\u303f\uff00-\uffef]/)
+    assert.match(en, /<div[^>]*role="toolbar"[^>]*aria-label="Tools"/)
+    assert.match(en, /class="ui-toolbar-grip"[^>]*title="Move Toolbar"/)
+    assert.match(en, /<span class="ui-tool-label">Annotate<\/span>/)
+    assert.match(en, /aria-label="Select — V" aria-pressed="true"/)
+    assert.match(en, /aria-label="Media — ⌘\u2009U"/)
+    assert.match(en, /aria-label="AI Web Page"/)
+    assert.match(en, /data-testid="tools.more-button"[^>]*aria-label="More"/)
+    f.interaction.pressToolbarButton({ toolId: 'geo', geo: 'star' })
+    assert.match(draw(), /data-testid="tools.star"[^>]*aria-label="Star" aria-pressed="true"/)
+    f.interaction.setPreferences({ language: 'zh-cn' })
+    assert.match(draw(), /data-testid="tools.star"[^>]*aria-label="星形" aria-pressed="true"/)
   } finally { f.close() }
 })
