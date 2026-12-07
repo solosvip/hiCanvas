@@ -1,6 +1,6 @@
 {
- "taken": "2026-12-05",
- "from": "2026-12-05 旧版界面的发布构建（vite build 后由本机预览服务打开），离屏 Electron 1440×900，系统浅色、深色由 ⌘/ 切换，合成画板上三个形状（两个矩形一个椭圆），再按 A 在中间做一个 AI 图片框，最后从偏好里打开增强辅助功能模式；步骤与读法都在 style-panel-scenario.mjs，两边同一套（#441）",
+ "taken": "2026-12-07",
+ "from": "2026-12-07 旧版界面的发布构建（vite build 后由本机预览服务打开），离屏 Electron 1440×900，系统浅色、深色由 ⌘/ 切换，合成画板上三个形状（两个矩形一个椭圆），选中一个矩形换画笔按一个颜色（#435），再按 A 在中间做一个 AI 图片框，最后从偏好里打开增强辅助功能模式；步骤与读法都在 style-panel-scenario.mjs，两边同一套（#441）",
  "readings": {
   "light": {
    "tools": {
@@ -11275,7 +11275,752 @@
      }
     }
    },
+   "chosen": {
+    "select": false,
+    "pen": {
+     "box": [
+      1284,
+      8,
+      148,
+      284
+     ],
+     "background-color": "rgb(252, 252, 252)",
+     "border-radius": "9px",
+     "box-shadow": "rgba(0, 0, 0, 0.16) 0px 0px 2px 0px, rgba(0, 0, 0, 0.24) 0px 2px 3px 0px, rgba(0, 0, 0, 0.1) 0px 2px 6px 0px, rgb(255, 255, 255) 0px 0px 0px 1px inset",
+     "padding": "0px",
+     "painted": {
+      "box": [
+       1284,
+       8,
+       148,
+       284
+      ],
+      "color": "rgb(252, 252, 252)",
+      "radius": "9px",
+      "rim": [
+       "0",
+       "0",
+       "0",
+       "0"
+      ]
+     },
+     "lines": [
+      [
+       156,
+       1,
+       "rgb(232, 232, 232)"
+      ]
+     ],
+     "controls": [
+      [
+       "style.color.black",
+       [
+        0,
+        0,
+        40,
+        40
+       ],
+       "false",
+       1,
+       null,
+       "rgb(29, 29, 29)",
+       {
+        "at": [
+         11,
+         11,
+         18,
+         18
+        ],
+        "color": "rgb(29, 29, 29)"
+       },
+       [
+        "circle cx=12 cy=12 fill=currentColor r=9"
+       ]
+      ],
+      [
+       "style.color.grey",
+       [
+        36,
+        0,
+        40,
+        40
+       ],
+       "false",
+       1,
+       null,
+       "rgb(159, 168, 178)",
+       {
+        "at": [
+         11,
+         11,
+         18,
+         18
+        ],
+        "color": "rgb(159, 168, 178)"
+       },
+       [
+        "circle cx=12 cy=12 fill=currentColor r=9"
+       ]
+      ],
+      [
+       "style.color.light-violet",
+       [
+        72,
+        0,
+        40,
+        40
+       ],
+       "false",
+       1,
+       null,
+       "rgb(224, 133, 244)",
+       {
+        "at": [
+         11,
+         11,
+         18,
+         18
+        ],
+        "color": "rgb(224, 133, 244)"
+       },
+       [
+        "circle cx=12 cy=12 fill=currentColor r=9"
+       ]
+      ],
+      [
+       "style.color.violet",
+       [
+        108,
+        0,
+        40,
+        40
+       ],
+       "false",
+       1,
+       null,
+       "rgb(174, 62, 201)",
+       {
+        "at": [
+         11,
+         11,
+         18,
+         18
+        ],
+        "color": "rgb(174, 62, 201)"
+       },
+       [
+        "circle cx=12 cy=12 fill=currentColor r=9"
+       ]
+      ],
+      [
+       "style.color.blue",
+       [
+        0,
+        36,
+        40,
+        40
+       ],
+       "true",
+       1,
+       {
+        "color": "rgba(0, 0, 0, 0.055)",
+        "image": "none",
+        "inset": "4px",
+        "radius": "6px"
+       },
+       "rgb(68, 101, 233)",
+       {
+        "at": [
+         11,
+         11,
+         18,
+         18
+        ],
+        "color": "rgb(68, 101, 233)"
+       },
+       [
+        "circle cx=12 cy=12 fill=currentColor r=9"
+       ]
+      ],
+      [
+       "style.color.light-blue",
+       [
+        36,
+        36,
+        40,
+        40
+       ],
+       "false",
+       1,
+       null,
+       "rgb(75, 161, 241)",
+       {
+        "at": [
+         11,
+         11,
+         18,
+         18
+        ],
+        "color": "rgb(75, 161, 241)"
+       },
+       [
+        "circle cx=12 cy=12 fill=currentColor r=9"
+       ]
+      ],
+      [
+       "style.color.yellow",
+       [
+        72,
+        36,
+        40,
+        40
+       ],
+       "false",
+       1,
+       null,
+       "rgb(241, 172, 75)",
+       {
+        "at": [
+         11,
+         11,
+         18,
+         18
+        ],
+        "color": "rgb(241, 172, 75)"
+       },
+       [
+        "circle cx=12 cy=12 fill=currentColor r=9"
+       ]
+      ],
+      [
+       "style.color.orange",
+       [
+        108,
+        36,
+        40,
+        40
+       ],
+       "false",
+       1,
+       null,
+       "rgb(225, 105, 25)",
+       {
+        "at": [
+         11,
+         11,
+         18,
+         18
+        ],
+        "color": "rgb(225, 105, 25)"
+       },
+       [
+        "circle cx=12 cy=12 fill=currentColor r=9"
+       ]
+      ],
+      [
+       "style.color.green",
+       [
+        0,
+        72,
+        40,
+        40
+       ],
+       "false",
+       1,
+       null,
+       "rgb(9, 146, 104)",
+       {
+        "at": [
+         11,
+         11,
+         18,
+         18
+        ],
+        "color": "rgb(9, 146, 104)"
+       },
+       [
+        "circle cx=12 cy=12 fill=currentColor r=9"
+       ]
+      ],
+      [
+       "style.color.light-green",
+       [
+        36,
+        72,
+        40,
+        40
+       ],
+       "false",
+       1,
+       null,
+       "rgb(76, 176, 94)",
+       {
+        "at": [
+         11,
+         11,
+         18,
+         18
+        ],
+        "color": "rgb(76, 176, 94)"
+       },
+       [
+        "circle cx=12 cy=12 fill=currentColor r=9"
+       ]
+      ],
+      [
+       "style.color.light-red",
+       [
+        72,
+        72,
+        40,
+        40
+       ],
+       "false",
+       1,
+       null,
+       "rgb(248, 119, 119)",
+       {
+        "at": [
+         11,
+         11,
+         18,
+         18
+        ],
+        "color": "rgb(248, 119, 119)"
+       },
+       [
+        "circle cx=12 cy=12 fill=currentColor r=9"
+       ]
+      ],
+      [
+       "style.color.red",
+       [
+        108,
+        72,
+        40,
+        40
+       ],
+       "false",
+       1,
+       null,
+       "rgb(224, 49, 49)",
+       {
+        "at": [
+         11,
+         11,
+         18,
+         18
+        ],
+        "color": "rgb(224, 49, 49)"
+       },
+       [
+        "circle cx=12 cy=12 fill=currentColor r=9"
+       ]
+      ],
+      [
+       "style.fill.none",
+       [
+        0,
+        164,
+        40,
+        40
+       ],
+       "false",
+       1,
+       null,
+       "rgb(46, 46, 46)",
+       {
+        "at": [
+         11,
+         11,
+         18,
+         18
+        ],
+        "color": "rgb(46, 46, 46)"
+       },
+       [
+        "rect height=14 rx=2 width=14 x=2 y=2",
+        "rect height=14 rx=2 width=14 x=8 y=8"
+       ]
+      ],
+      [
+       "style.fill.semi",
+       [
+        36,
+        164,
+        40,
+        40
+       ],
+       "false",
+       1,
+       null,
+       "rgb(46, 46, 46)",
+       {
+        "at": [
+         11,
+         11,
+         18,
+         18
+        ],
+        "color": "rgb(46, 46, 46)"
+       },
+       [
+        "rect height=14 rx=2 ry=2 width=14 x=8 y=8",
+        "path d=M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"
+       ]
+      ],
+      [
+       "style.fill.solid",
+       [
+        72,
+        164,
+        40,
+        40
+       ],
+       "false",
+       1,
+       null,
+       "rgb(46, 46, 46)",
+       {
+        "at": [
+         11,
+         11,
+         18,
+         18
+        ],
+        "color": "rgb(46, 46, 46)"
+       },
+       [
+        "path d=M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2",
+        "rect fill-opacity=.35 fill=currentColor height=14 rx=2 width=14 x=8 y=8"
+       ]
+      ],
+      [
+       "style.fill-extra",
+       [
+        108,
+        164,
+        40,
+        40
+       ],
+       "false",
+       1,
+       null,
+       "rgb(46, 46, 46)",
+       {
+        "at": [
+         11,
+         11,
+         18,
+         18
+        ],
+        "color": "rgb(46, 46, 46)"
+       },
+       [
+        "path d=M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2",
+        "rect height=14 rx=2 width=14 x=8 y=8",
+        "path d=m8 12 4-4M8 18 18 8M10 22l12-12M16 22l6-6"
+       ]
+      ],
+      [
+       "style.dash.draw",
+       [
+        0,
+        204,
+        40,
+        40
+       ],
+       "false",
+       1,
+       null,
+       "rgb(46, 46, 46)",
+       {
+        "at": [
+         11,
+         11,
+         18,
+         18
+        ],
+        "color": "rgb(46, 46, 46)"
+       },
+       [
+        "circle cx=12 cy=12 r=10",
+        "path d=M2 12a10 10 0 1 0 20 0a10 10 0 1 0-20 0ZM4.8 12.7a8.4 8.4 0 1 0 16.8 0a8.4 8.4 0 1 0-16.8 0Z fill-rule=evenodd fill=currentColor stroke=none"
+       ]
+      ],
+      [
+       "style.dash.dashed",
+       [
+        36,
+        204,
+        40,
+        40
+       ],
+       "true",
+       1,
+       {
+        "color": "rgba(0, 0, 0, 0.055)",
+        "image": "none",
+        "inset": "4px",
+        "radius": "6px"
+       },
+       "rgb(46, 46, 46)",
+       {
+        "at": [
+         11,
+         11,
+         18,
+         18
+        ],
+        "color": "rgb(46, 46, 46)"
+       },
+       [
+        "path d=M10.1 2.182a10 10 0 0 1 3.8 0",
+        "path d=M13.9 21.818a10 10 0 0 1-3.8 0",
+        "path d=M17.609 3.721a10 10 0 0 1 2.69 2.7",
+        "path d=M2.182 13.9a10 10 0 0 1 0-3.8",
+        "path d=M20.279 17.609a10 10 0 0 1-2.7 2.69",
+        "path d=M21.818 10.1a10 10 0 0 1 0 3.8",
+        "path d=M3.721 6.391a10 10 0 0 1 2.7-2.69",
+        "path d=M6.391 20.279a10 10 0 0 1-2.69-2.7"
+       ]
+      ],
+      [
+       "style.dash.dotted",
+       [
+        72,
+        204,
+        40,
+        40
+       ],
+       "false",
+       1,
+       null,
+       "rgb(46, 46, 46)",
+       {
+        "at": [
+         11,
+         11,
+         18,
+         18
+        ],
+        "color": "rgb(46, 46, 46)"
+       },
+       [
+        "circle cx=12 cy=2.5 r=.5",
+        "circle cx=17.58 cy=4.31 r=.5",
+        "circle cx=21.04 cy=9.06 r=.5",
+        "circle cx=21.04 cy=14.94 r=.5",
+        "circle cx=17.58 cy=19.69 r=.5",
+        "circle cx=12 cy=21.5 r=.5",
+        "circle cx=6.42 cy=19.69 r=.5",
+        "circle cx=2.96 cy=14.94 r=.5",
+        "circle cx=2.96 cy=9.06 r=.5",
+        "circle cx=6.42 cy=4.31 r=.5"
+       ]
+      ],
+      [
+       "style.dash.solid",
+       [
+        108,
+        204,
+        40,
+        40
+       ],
+       "false",
+       1,
+       null,
+       "rgb(46, 46, 46)",
+       {
+        "at": [
+         11,
+         11,
+         18,
+         18
+        ],
+        "color": "rgb(46, 46, 46)"
+       },
+       [
+        "circle cx=12 cy=12 r=10"
+       ]
+      ],
+      [
+       "style.size.s",
+       [
+        0,
+        244,
+        40,
+        40
+       ],
+       "false",
+       1,
+       null,
+       "rgb(46, 46, 46)",
+       {
+        "at": [
+         11,
+         11,
+         18,
+         18
+        ],
+        "color": "rgb(46, 46, 46)"
+       },
+       [
+        "path d=M17 7.5c-.6-1.6-2.4-2.5-4.5-2.5h-1C9.1 5 7 6.5 7 8.6s1.7 3 5 3.4 5 1.4 5 3.5-2 3.5-4.5 3.5h-1c-2.1 0-3.9-.9-4.5-2.5"
+       ]
+      ],
+      [
+       "style.size.m",
+       [
+        36,
+        244,
+        40,
+        40
+       ],
+       "false",
+       1,
+       null,
+       "rgb(46, 46, 46)",
+       {
+        "at": [
+         11,
+         11,
+         18,
+         18
+        ],
+        "color": "rgb(46, 46, 46)"
+       },
+       [
+        "path d=M5 19V5l7 9 7-9v14"
+       ]
+      ],
+      [
+       "style.size.l",
+       [
+        72,
+        244,
+        40,
+        40
+       ],
+       "true",
+       1,
+       {
+        "color": "rgba(0, 0, 0, 0.055)",
+        "image": "none",
+        "inset": "4px",
+        "radius": "6px"
+       },
+       "rgb(46, 46, 46)",
+       {
+        "at": [
+         11,
+         11,
+         18,
+         18
+        ],
+        "color": "rgb(46, 46, 46)"
+       },
+       [
+        "path d=M8 5v14h8"
+       ]
+      ],
+      [
+       "style.size.xl",
+       [
+        108,
+        244,
+        40,
+        40
+       ],
+       "false",
+       1,
+       null,
+       "rgb(46, 46, 46)",
+       {
+        "at": [
+         11,
+         11,
+         18,
+         18
+        ],
+        "color": "rgb(46, 46, 46)"
+       },
+       [
+        "path d=m3 5 8 14M11 5 3 19M15 5v14h6"
+       ]
+      ]
+     ],
+     "slider": {
+      "box": [
+       12,
+       112,
+       124,
+       44
+      ],
+      "value": "100",
+      "tab": 0,
+      "track": {
+       "box": [
+        12,
+        112,
+        124,
+        44
+       ],
+       "background-color": "rgba(0, 0, 0, 0)",
+       "border-radius": "0px",
+       "border-width": "0px",
+       "border-style": "none",
+       "box-shadow": "none",
+       "line": {
+        "top": "20px",
+        "height": "3px",
+        "left": "0px",
+        "right": "0px",
+        "border-radius": "14px",
+        "background-color": "rgba(0, 0, 0, 0.1)"
+       }
+      },
+      "range": {
+       "box": [
+        12,
+        132,
+        124,
+        3
+       ],
+       "background-color": "rgb(49, 130, 237)",
+       "border-radius": "14px",
+       "border-width": "0px",
+       "border-style": "none",
+       "box-shadow": "none"
+      },
+      "thumb": {
+       "box": [
+        118,
+        124,
+        18,
+        18
+       ],
+       "background-color": "rgb(252, 252, 252)",
+       "border-radius": "999px",
+       "border-width": "0px",
+       "border-style": "none",
+       "box-shadow": "rgb(46, 46, 46) 0px 0px 0px 2px inset",
+       "cursor": "grab"
+      }
+     }
+    },
+    "pressed": [
+     [
+      "style.color.red",
+      "style.dash.dashed",
+      "style.size.l"
+     ],
+     "application"
+    ],
+    "rectangle": "black"
+   },
    "ai": {
+    "select": false,
     "rest": {
      "box": [
       0,
@@ -24892,7 +25637,752 @@
      }
     }
    },
+   "chosen": {
+    "select": false,
+    "pen": {
+     "box": [
+      1284,
+      8,
+      148,
+      284
+     ],
+     "background-color": "rgb(32, 32, 37)",
+     "border-radius": "9px",
+     "box-shadow": "rgba(0, 0, 0, 0.667) 0px 1px 3px 0px, rgba(0, 0, 0, 0.33) 0px 2px 6px 0px, rgb(53, 52, 66) 0px 0px 0px 1px inset",
+     "padding": "0px",
+     "painted": {
+      "box": [
+       1284,
+       8,
+       148,
+       284
+      ],
+      "color": "rgb(32, 32, 37)",
+      "radius": "9px",
+      "rim": [
+       "0",
+       "0",
+       "0",
+       "0"
+      ]
+     },
+     "lines": [
+      [
+       156,
+       1,
+       "rgb(51, 51, 61)"
+      ]
+     ],
+     "controls": [
+      [
+       "style.color.black",
+       [
+        0,
+        0,
+        40,
+        40
+       ],
+       "false",
+       1,
+       null,
+       "rgb(242, 242, 242)",
+       {
+        "at": [
+         11,
+         11,
+         18,
+         18
+        ],
+        "color": "rgb(242, 242, 242)"
+       },
+       [
+        "circle cx=12 cy=12 fill=currentColor r=9"
+       ]
+      ],
+      [
+       "style.color.grey",
+       [
+        36,
+        0,
+        40,
+        40
+       ],
+       "false",
+       1,
+       null,
+       "rgb(147, 152, 176)",
+       {
+        "at": [
+         11,
+         11,
+         18,
+         18
+        ],
+        "color": "rgb(147, 152, 176)"
+       },
+       [
+        "circle cx=12 cy=12 fill=currentColor r=9"
+       ]
+      ],
+      [
+       "style.color.light-violet",
+       [
+        72,
+        0,
+        40,
+        40
+       ],
+       "false",
+       1,
+       null,
+       "rgb(229, 153, 247)",
+       {
+        "at": [
+         11,
+         11,
+         18,
+         18
+        ],
+        "color": "rgb(229, 153, 247)"
+       },
+       [
+        "circle cx=12 cy=12 fill=currentColor r=9"
+       ]
+      ],
+      [
+       "style.color.violet",
+       [
+        108,
+        0,
+        40,
+        40
+       ],
+       "false",
+       1,
+       null,
+       "rgb(174, 62, 201)",
+       {
+        "at": [
+         11,
+         11,
+         18,
+         18
+        ],
+        "color": "rgb(174, 62, 201)"
+       },
+       [
+        "circle cx=12 cy=12 fill=currentColor r=9"
+       ]
+      ],
+      [
+       "style.color.blue",
+       [
+        0,
+        36,
+        40,
+        40
+       ],
+       "true",
+       1,
+       {
+        "color": "rgba(255, 255, 255, 0.07)",
+        "image": "none",
+        "inset": "4px",
+        "radius": "6px"
+       },
+       "rgb(79, 114, 252)",
+       {
+        "at": [
+         11,
+         11,
+         18,
+         18
+        ],
+        "color": "rgb(79, 114, 252)"
+       },
+       [
+        "circle cx=12 cy=12 fill=currentColor r=9"
+       ]
+      ],
+      [
+       "style.color.light-blue",
+       [
+        36,
+        36,
+        40,
+        40
+       ],
+       "false",
+       1,
+       null,
+       "rgb(77, 171, 247)",
+       {
+        "at": [
+         11,
+         11,
+         18,
+         18
+        ],
+        "color": "rgb(77, 171, 247)"
+       },
+       [
+        "circle cx=12 cy=12 fill=currentColor r=9"
+       ]
+      ],
+      [
+       "style.color.yellow",
+       [
+        72,
+        36,
+        40,
+        40
+       ],
+       "false",
+       1,
+       null,
+       "rgb(255, 192, 52)",
+       {
+        "at": [
+         11,
+         11,
+         18,
+         18
+        ],
+        "color": "rgb(255, 192, 52)"
+       },
+       [
+        "circle cx=12 cy=12 fill=currentColor r=9"
+       ]
+      ],
+      [
+       "style.color.orange",
+       [
+        108,
+        36,
+        40,
+        40
+       ],
+       "false",
+       1,
+       null,
+       "rgb(247, 103, 7)",
+       {
+        "at": [
+         11,
+         11,
+         18,
+         18
+        ],
+        "color": "rgb(247, 103, 7)"
+       },
+       [
+        "circle cx=12 cy=12 fill=currentColor r=9"
+       ]
+      ],
+      [
+       "style.color.green",
+       [
+        0,
+        72,
+        40,
+        40
+       ],
+       "false",
+       1,
+       null,
+       "rgb(9, 146, 104)",
+       {
+        "at": [
+         11,
+         11,
+         18,
+         18
+        ],
+        "color": "rgb(9, 146, 104)"
+       },
+       [
+        "circle cx=12 cy=12 fill=currentColor r=9"
+       ]
+      ],
+      [
+       "style.color.light-green",
+       [
+        36,
+        72,
+        40,
+        40
+       ],
+       "false",
+       1,
+       null,
+       "rgb(64, 192, 87)",
+       {
+        "at": [
+         11,
+         11,
+         18,
+         18
+        ],
+        "color": "rgb(64, 192, 87)"
+       },
+       [
+        "circle cx=12 cy=12 fill=currentColor r=9"
+       ]
+      ],
+      [
+       "style.color.light-red",
+       [
+        72,
+        72,
+        40,
+        40
+       ],
+       "false",
+       1,
+       null,
+       "rgb(255, 135, 135)",
+       {
+        "at": [
+         11,
+         11,
+         18,
+         18
+        ],
+        "color": "rgb(255, 135, 135)"
+       },
+       [
+        "circle cx=12 cy=12 fill=currentColor r=9"
+       ]
+      ],
+      [
+       "style.color.red",
+       [
+        108,
+        72,
+        40,
+        40
+       ],
+       "false",
+       1,
+       null,
+       "rgb(224, 49, 49)",
+       {
+        "at": [
+         11,
+         11,
+         18,
+         18
+        ],
+        "color": "rgb(224, 49, 49)"
+       },
+       [
+        "circle cx=12 cy=12 fill=currentColor r=9"
+       ]
+      ],
+      [
+       "style.fill.none",
+       [
+        0,
+        164,
+        40,
+        40
+       ],
+       "false",
+       1,
+       null,
+       "rgb(217, 217, 217)",
+       {
+        "at": [
+         11,
+         11,
+         18,
+         18
+        ],
+        "color": "rgb(217, 217, 217)"
+       },
+       [
+        "rect height=14 rx=2 width=14 x=2 y=2",
+        "rect height=14 rx=2 width=14 x=8 y=8"
+       ]
+      ],
+      [
+       "style.fill.semi",
+       [
+        36,
+        164,
+        40,
+        40
+       ],
+       "false",
+       1,
+       null,
+       "rgb(217, 217, 217)",
+       {
+        "at": [
+         11,
+         11,
+         18,
+         18
+        ],
+        "color": "rgb(217, 217, 217)"
+       },
+       [
+        "rect height=14 rx=2 ry=2 width=14 x=8 y=8",
+        "path d=M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"
+       ]
+      ],
+      [
+       "style.fill.solid",
+       [
+        72,
+        164,
+        40,
+        40
+       ],
+       "false",
+       1,
+       null,
+       "rgb(217, 217, 217)",
+       {
+        "at": [
+         11,
+         11,
+         18,
+         18
+        ],
+        "color": "rgb(217, 217, 217)"
+       },
+       [
+        "path d=M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2",
+        "rect fill-opacity=.35 fill=currentColor height=14 rx=2 width=14 x=8 y=8"
+       ]
+      ],
+      [
+       "style.fill-extra",
+       [
+        108,
+        164,
+        40,
+        40
+       ],
+       "false",
+       1,
+       null,
+       "rgb(217, 217, 217)",
+       {
+        "at": [
+         11,
+         11,
+         18,
+         18
+        ],
+        "color": "rgb(217, 217, 217)"
+       },
+       [
+        "path d=M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2",
+        "rect height=14 rx=2 width=14 x=8 y=8",
+        "path d=m8 12 4-4M8 18 18 8M10 22l12-12M16 22l6-6"
+       ]
+      ],
+      [
+       "style.dash.draw",
+       [
+        0,
+        204,
+        40,
+        40
+       ],
+       "false",
+       1,
+       null,
+       "rgb(217, 217, 217)",
+       {
+        "at": [
+         11,
+         11,
+         18,
+         18
+        ],
+        "color": "rgb(217, 217, 217)"
+       },
+       [
+        "circle cx=12 cy=12 r=10",
+        "path d=M2 12a10 10 0 1 0 20 0a10 10 0 1 0-20 0ZM4.8 12.7a8.4 8.4 0 1 0 16.8 0a8.4 8.4 0 1 0-16.8 0Z fill-rule=evenodd fill=currentColor stroke=none"
+       ]
+      ],
+      [
+       "style.dash.dashed",
+       [
+        36,
+        204,
+        40,
+        40
+       ],
+       "true",
+       1,
+       {
+        "color": "rgba(255, 255, 255, 0.07)",
+        "image": "none",
+        "inset": "4px",
+        "radius": "6px"
+       },
+       "rgb(217, 217, 217)",
+       {
+        "at": [
+         11,
+         11,
+         18,
+         18
+        ],
+        "color": "rgb(217, 217, 217)"
+       },
+       [
+        "path d=M10.1 2.182a10 10 0 0 1 3.8 0",
+        "path d=M13.9 21.818a10 10 0 0 1-3.8 0",
+        "path d=M17.609 3.721a10 10 0 0 1 2.69 2.7",
+        "path d=M2.182 13.9a10 10 0 0 1 0-3.8",
+        "path d=M20.279 17.609a10 10 0 0 1-2.7 2.69",
+        "path d=M21.818 10.1a10 10 0 0 1 0 3.8",
+        "path d=M3.721 6.391a10 10 0 0 1 2.7-2.69",
+        "path d=M6.391 20.279a10 10 0 0 1-2.69-2.7"
+       ]
+      ],
+      [
+       "style.dash.dotted",
+       [
+        72,
+        204,
+        40,
+        40
+       ],
+       "false",
+       1,
+       null,
+       "rgb(217, 217, 217)",
+       {
+        "at": [
+         11,
+         11,
+         18,
+         18
+        ],
+        "color": "rgb(217, 217, 217)"
+       },
+       [
+        "circle cx=12 cy=2.5 r=.5",
+        "circle cx=17.58 cy=4.31 r=.5",
+        "circle cx=21.04 cy=9.06 r=.5",
+        "circle cx=21.04 cy=14.94 r=.5",
+        "circle cx=17.58 cy=19.69 r=.5",
+        "circle cx=12 cy=21.5 r=.5",
+        "circle cx=6.42 cy=19.69 r=.5",
+        "circle cx=2.96 cy=14.94 r=.5",
+        "circle cx=2.96 cy=9.06 r=.5",
+        "circle cx=6.42 cy=4.31 r=.5"
+       ]
+      ],
+      [
+       "style.dash.solid",
+       [
+        108,
+        204,
+        40,
+        40
+       ],
+       "false",
+       1,
+       null,
+       "rgb(217, 217, 217)",
+       {
+        "at": [
+         11,
+         11,
+         18,
+         18
+        ],
+        "color": "rgb(217, 217, 217)"
+       },
+       [
+        "circle cx=12 cy=12 r=10"
+       ]
+      ],
+      [
+       "style.size.s",
+       [
+        0,
+        244,
+        40,
+        40
+       ],
+       "false",
+       1,
+       null,
+       "rgb(217, 217, 217)",
+       {
+        "at": [
+         11,
+         11,
+         18,
+         18
+        ],
+        "color": "rgb(217, 217, 217)"
+       },
+       [
+        "path d=M17 7.5c-.6-1.6-2.4-2.5-4.5-2.5h-1C9.1 5 7 6.5 7 8.6s1.7 3 5 3.4 5 1.4 5 3.5-2 3.5-4.5 3.5h-1c-2.1 0-3.9-.9-4.5-2.5"
+       ]
+      ],
+      [
+       "style.size.m",
+       [
+        36,
+        244,
+        40,
+        40
+       ],
+       "false",
+       1,
+       null,
+       "rgb(217, 217, 217)",
+       {
+        "at": [
+         11,
+         11,
+         18,
+         18
+        ],
+        "color": "rgb(217, 217, 217)"
+       },
+       [
+        "path d=M5 19V5l7 9 7-9v14"
+       ]
+      ],
+      [
+       "style.size.l",
+       [
+        72,
+        244,
+        40,
+        40
+       ],
+       "true",
+       1,
+       {
+        "color": "rgba(255, 255, 255, 0.07)",
+        "image": "none",
+        "inset": "4px",
+        "radius": "6px"
+       },
+       "rgb(217, 217, 217)",
+       {
+        "at": [
+         11,
+         11,
+         18,
+         18
+        ],
+        "color": "rgb(217, 217, 217)"
+       },
+       [
+        "path d=M8 5v14h8"
+       ]
+      ],
+      [
+       "style.size.xl",
+       [
+        108,
+        244,
+        40,
+        40
+       ],
+       "false",
+       1,
+       null,
+       "rgb(217, 217, 217)",
+       {
+        "at": [
+         11,
+         11,
+         18,
+         18
+        ],
+        "color": "rgb(217, 217, 217)"
+       },
+       [
+        "path d=m3 5 8 14M11 5 3 19M15 5v14h6"
+       ]
+      ]
+     ],
+     "slider": {
+      "box": [
+       12,
+       112,
+       124,
+       44
+      ],
+      "value": "100",
+      "tab": 0,
+      "track": {
+       "box": [
+        12,
+        112,
+        124,
+        44
+       ],
+       "background-color": "rgba(0, 0, 0, 0)",
+       "border-radius": "0px",
+       "border-width": "0px",
+       "border-style": "none",
+       "box-shadow": "none",
+       "line": {
+        "top": "20px",
+        "height": "3px",
+        "left": "0px",
+        "right": "0px",
+        "border-radius": "14px",
+        "background-color": "rgba(255, 255, 255, 0.1)"
+       }
+      },
+      "range": {
+       "box": [
+        12,
+        132,
+        124,
+        3
+       ],
+       "background-color": "rgb(67, 135, 244)",
+       "border-radius": "14px",
+       "border-width": "0px",
+       "border-style": "none",
+       "box-shadow": "none"
+      },
+      "thumb": {
+       "box": [
+        118,
+        124,
+        18,
+        18
+       ],
+       "background-color": "rgb(32, 32, 37)",
+       "border-radius": "999px",
+       "border-width": "0px",
+       "border-style": "none",
+       "box-shadow": "rgb(217, 217, 217) 0px 0px 0px 2px inset",
+       "cursor": "grab"
+      }
+     }
+    },
+    "pressed": [
+     [
+      "style.color.red",
+      "style.dash.dashed",
+      "style.size.l"
+     ],
+     "application"
+    ],
+    "rectangle": "black"
+   },
    "ai": {
+    "select": false,
     "rest": {
      "box": [
       0,

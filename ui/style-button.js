@@ -8,10 +8,11 @@ import { uiText } from './text.js'
 
 const text = uiText.stylePanel
 
-// The colour the button shows: the chosen's, or 'mixed' while they differ; with nothing chosen
-// that has a colour, the one the next shape is drawn with.
-export function shownColor(styles) {
-  const color = styles.styles.color
+// The colour the button shows: under the select tool the chosen's, or 'mixed' while they differ;
+// with nothing chosen that has a colour, or another tool in hand, the one the next shape is drawn
+// with, as the panel it opens shows (#435, as the old one's).
+export function shownColor(styles, toolId) {
+  const color = toolId === 'select' ? styles.styles.color : null
   return color?.state === 'mixed' ? 'mixed' : color?.value ?? styles.next.color
 }
 
@@ -30,7 +31,7 @@ const focusSlider = event => {
 export function StyleButton({ interaction, theme, onError }) {
   const shown = useValue('style button colour', () => {
     const styles = interaction.getStyles()
-    return JSON.stringify([shownColor(styles), styles.next.color])
+    return JSON.stringify([shownColor(styles, interaction.state.get().toolId), styles.next.color])
   }, [interaction])
   const [color, next] = JSON.parse(shown)
   const [open, setOpen] = useState(false)

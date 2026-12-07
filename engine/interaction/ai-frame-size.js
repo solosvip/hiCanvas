@@ -32,7 +32,8 @@ export function createAiFrameSize({ session, read, targets, selection, change, r
     if (state.croppingId) return 'cropping'
     if (state.imageAltEditing || state.interactingVideoId) return 'other-editing'
     if (state.mode !== 'idle' || session.state.get().isGestureActive) return 'pointer-gesture'
-    if (state.toolId !== 'select') return 'tool'
+    // Under any tool: the old app's panel shows the chosen frame's part only under a tool that
+    // makes shapes (#435), and its proportions and lock change the frame there.
     return null
   }
   function describe() {
@@ -45,7 +46,8 @@ export function createAiFrameSize({ session, read, targets, selection, change, r
     return Object.freeze({ available: !reason, reason, presets, ...(kind && { id: shape.id, kind, w: draft?.w ?? shape.props.w, h: draft?.h ?? shape.props.h, locked: shape.meta.cowartAiAspectLocked === true, ratio, editing: Boolean(draft) }) })
   }
   function valid(state) {
-    return state.selectedIds.length === 1 && state.selectedIds[0] === active.id && state.toolId === 'select' && targets.isSelectable(active.id) && [...active.basis].every(([id, record]) => JSON.stringify(session.store.get(id)) === record)
+    const unchanged = [...active.basis].every(([id, record]) => JSON.stringify(session.store.get(id)) === record)
+    return state.selectedIds.length === 1 && state.selectedIds[0] === active.id && targets.isSelectable(active.id) && unchanged
   }
   function sync(state) {
     if (active && !pending && !valid(state)) active = null

@@ -173,7 +173,7 @@ export const readingParts = Object.freeze({
       if (reading.ai) aiFromItsTop(reading.ai, old, theme)
       const pickers = reading.pickers ?? {}
       const panels = [...Object.values(reading.tools ?? {}), reading.after, reading.note?.after, pickers.geoAfter, pickers.arrowAfter, pickers.lineAfter,
-        reading.enhanced?.panel]
+        reading.enhanced?.panel, reading.chosen?.pen]
       for (const panel of panels) {
         if (!panel) continue
         panel['box-shadow'] = panel['box-shadow'].split(/, (?![^(]*\))/).filter(layer => !/^rgba\(\d+, \d+, \d+, 0\)/.test(layer)).join(', ')
@@ -193,7 +193,7 @@ export const readingParts = Object.freeze({
       }
       if (reading.text?.[1]) Object.assign(reading.text[1], { text: ownWords, at: [ownWords, reading.text[1].at[1], ownWords, reading.text[1].at[3]] })
       if (!old) return
-      for (const press of [...Object.values(reading.pressed ?? {}), reading.fill, ...Object.values(reading.note ?? {})]) {
+      for (const press of [...Object.values(reading.pressed ?? {}), reading.fill, ...Object.values(reading.note ?? {}), reading.chosen?.pressed]) {
         if (Array.isArray(press) && press[1] === 'application') press[1] = 'body'
       }
     },

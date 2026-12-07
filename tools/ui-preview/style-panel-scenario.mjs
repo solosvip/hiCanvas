@@ -144,6 +144,8 @@ async function readPage(driver, expression) {
 const away = [700, 760]
 // Empty board at the far left, clear of the shapes and of the AI frame however it is sized.
 const clear = [120, 400]
+// Inside the first rectangle (shape:a).
+const rectangle = [340, 275]
 // The tools by their keys, as a person picks them: shift for the highlighter.
 // (The AI image's key makes a frame at once, chosen, whose size the panel then offers; that is read
 // on its own.)
@@ -267,14 +269,31 @@ export async function readStylePanel(driver, { theme = 'light' } = {}) {
   await key('Escape')
   await letter('v')
 
+  // The rectangle chosen, then the pen (#435): no panel under the select tool, the pen's under the
+  // pen; a colour pressed there changes the pen and leaves the rectangle as it is (read from the
+  // board); the pen's blue put back.
+  await choose(rectangle)
+  r.chosen = { select: await read(`t => Boolean(t.find('style.panel'))`) }
+  await letter('d')
+  await steps.move(away)
+  await still(driver)
+  r.chosen.pen = await read('t => t.panel()')
+  r.chosen.pressed = await press('style.color.red')
+  r.chosen.rectangle = await driver.run(`fetch('/api/canvas?conversation=' + new URLSearchParams(location.search).get('conversation'),
+    { headers: { 'x-hicanvas-client': '1' } }).then(reply => reply.json()).then(board => board.snapshot.store['shape:a'].props.color)`)
+  await press('style.color.blue')
+  await key('Escape')
+  await letter('v')
+
   // An AI frame, made in the middle by its key and chosen (#441, C05): its part at rest, the lock
   // and a proportion under the pointer, a field pressed and left by Esc, the lock pressed, a
-  // proportion chosen. The old shows its panel only under another tool, so there the rectangle is
-  // taken (what is above the frame's part differs, #435). What is typed is not read: the old one's
-  // fields take it but never change the frame (功能清单 C05).
+  // proportion chosen. The panel shows only under another tool (#435), so there the rectangle is
+  // taken. What is typed is not read: the old one's fields take it but never change the frame as
+  // typed (功能清单 C05).
   await choose(away)
   await letter('a')
-  if (!(await read(`t => Boolean(t.find('style.panel'))`))) await letter('r')
+  r.ai = { select: await read(`t => Boolean(t.find('style.panel'))`) }
+  await letter('r')
   await steps.move(away)
   await still(driver)
   const aiAt = async which => {
@@ -283,7 +302,7 @@ export async function readStylePanel(driver, { theme = 'light' } = {}) {
     return centre(found)
   }
   const aiNow = async () => { await steps.move(away); await still(driver); return read('t => t.ai()') }
-  r.ai = { rest: await read('t => t.ai()') }
+  r.ai.rest = await read('t => t.ai()')
   await steps.move(await aiAt('lock'), 400); await still(driver)
   r.ai.lockHover = await read('t => t.ai().lock')
   await steps.move(await aiAt('3:2'), 400); await still(driver)

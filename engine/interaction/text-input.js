@@ -38,7 +38,12 @@ export function createTextInput(context, editing) {
     if (state.textEditing || state.toolId !== 'select') return { handled: false }
     // Selected + Enter starts editing only from idle: during an active move or
     // resize, Enter must neither finish the gesture nor open an editor (TL-B27).
-    if (input.type === 'key_down' && input.key === 'Enter' && state.mode === 'idle' && !input.repeat && !input.metaKey && !input.ctrlKey && !input.altKey && !input.shiftKey && state.selectedIds.length === 1 && editing.canBegin(state.selectedIds[0])) return { handled: true, result: editing.begin(state.selectedIds[0]) }
+    // ⌘Enter (or Ctrl) does the same, as in the old app, whose style panel is hidden under the
+    // select tool (#435, 2026-12-07); ⌘⇧Enter is the right-click menu's.
+    const enter = input.type === 'key_down' && input.key === 'Enter' && !input.repeat && !input.altKey && !input.shiftKey
+    if (enter && state.mode === 'idle' && state.selectedIds.length === 1 && editing.canBegin(state.selectedIds[0])) {
+      return { handled: true, result: editing.begin(state.selectedIds[0]) }
+    }
     return { handled: false }
   }
   return { beforeKeyboard, handle,

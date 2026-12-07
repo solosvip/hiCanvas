@@ -195,30 +195,34 @@ test('样式面板按手里的工具列项：每种工具建的形状用哪些�
   } finally { f.close() }
 })
 
-// I05: ⌘Enter takes the focus to the style panel, which the host gives to the interface.
-test('⌘Enter：选中有样式的东西时请求样式面板的焦点；没选中、只选一张图片、拿着别的工具、编辑文字、关掉快捷键时不请求', async () => {
+// #435 (2026-12-07): the style panel is hidden under the select tool, as in the old app, so ⌘Enter
+// there starts editing the label as Enter does; it never asks for the focus in the panel (I05 moves
+// nothing in the old one: under the pen, chosen or not, it stays on the board).
+test('⌘Enter：选择工具下和 Enter 一样开始编辑选中的字；拿着画笔时什么都不做；从不请求样式面板的焦点', async () => {
   const requests = []
   const f = await creationFixture({ onRequestFocus: target => requests.push(target), commands: [
     { type: 'create_shape', id: 'shape:box', shapeType: 'geo', x: 100, y: 100, props: { w: 200, h: 120 } },
     { type: 'create_shape', id: 'shape:picture', shapeType: 'image', x: 600, y: 100, props: { w: 200, h: 140 } },
   ] })
   const enter = (extra = {}) => f.key('Enter', { metaKey: true, ...extra })
+  const editing = () => f.interaction.state.get().textEditing?.id ?? null
   try {
-    enter(); assert.deepEqual(requests, [], '没选中不去')
-    f.interaction.setTool('draw'); enter(); assert.deepEqual(requests, [], '拿着画笔、没选中也不去（旧版这时也不动）')
+    enter(); assert.equal(editing(), null, '没选中不编辑')
     f.interaction.setTool('select'); await f.click(200, 160)
     assert.deepEqual(f.interaction.state.get().selectedIds, ['shape:box'])
-    assert.equal(enter(), true); assert.deepEqual(requests, ['style-panel'])
-    assert.equal(f.interaction.state.get().textEditing, null, '不进文字编辑'); assert.equal(f.commits.length, 0)
-    enter({ ctrlKey: true, metaKey: false }); assert.deepEqual(requests, ['style-panel', 'style-panel'], 'Ctrl 同 ⌘')
-    enter({ repeat: true }); assert.equal(requests.length, 2, '按住不重复')
-    f.interaction.setShortcutsEnabled(false); enter(); assert.equal(requests.length, 2, '关掉键盘快捷键时不去（H24）'); f.interaction.setShortcutsEnabled(true)
-    enter({ shiftKey: true }); assert.equal(requests.length, 2); assert.ok(f.interaction.getContextMenu(), '⌘⇧Enter 照旧是右键菜单')
+    f.interaction.setTool('draw'); enter()
+    assert.equal(editing(), null, '拿着画笔、选着矩形也不编辑（旧版焦点留在画板）')
+    f.interaction.setTool('select')
+    enter({ repeat: true }); assert.equal(editing(), null, '按住的重复不算')
+    enter({ shiftKey: true }); assert.equal(editing(), null); assert.ok(f.interaction.getContextMenu(), '⌘⇧Enter 照旧是右键菜单')
     f.interaction.closeContextMenu()
-    f.key('Enter'); assert.equal(f.interaction.state.get().textEditing?.id, 'shape:box', '单按 Enter 照旧编辑文字')
-    await enter(); assert.equal(requests.length, 2, '编辑文字时 ⌘Enter 是写完'); assert.equal(f.interaction.state.get().textEditing, null)
+    enter(); assert.equal(editing(), 'shape:box', '⌘Enter 同 Enter')
+    await enter(); assert.equal(editing(), null, '编辑文字时 ⌘Enter 是写完')
+    enter({ ctrlKey: true, metaKey: false }); assert.equal(editing(), 'shape:box', 'Ctrl 同 ⌘')
+    await f.key('Escape')
     f.interaction.select('clear'); f.wait(); await f.click(700, 170)
     assert.deepEqual(f.interaction.state.get().selectedIds, ['shape:picture'])
-    enter(); assert.equal(requests.length, 2, '一张图片的键归它的工具条（#443）')
+    enter(); assert.equal(editing(), null, '一张图片的键归它的工具条（#443）')
+    assert.deepEqual(requests.filter(target => target !== 'canvas'), [])
   } finally { f.close() }
 })

@@ -233,7 +233,7 @@ export function createCanvasInteraction({
   context.creationStyles = type => styles.creation(type)
   const textEditing = createTextEditing({ ...context, prepare: prepareText, inputContext: value => keyboard.context(value), setStyles: (patch, ids) => styles.set(patch, ids), stylesCommitted: patch => styles.adopt(patch) })
   context.textEditing = textEditing
-  const styles = createStyleSession({ ...context, textEditing, requestFocus: onRequestFocus })
+  const styles = createStyleSession({ ...context, textEditing })
   aiFrameSize = createAiFrameSize(context)
   noteEditing = createNoteEditing(context, textEditing)
   connectionEditing = createConnectionEditing(context); context.connections = connectionEditing
@@ -420,9 +420,9 @@ export function createCanvasInteraction({
     setFilmOptions(options) { assertActive(); return setFilmOptions(context, options) },
     getSlidesShow(id) { assertActive(); return describeSlidesShow(context, id) },
     editAiFrameSize(action) { assertActive(); return aiFrameSize.action(action) },
-    // Validate the whole patch; change editable leaves only, never group opacity. No selection edits session defaults only.
-    // Active text joins its existing transaction; defaults adopt on save, and document undo does not rewind them.
+    // The chosen's styles, or with nothing chosen the next shape's (style-session.js); setNextStyles: the next shape's only (#435).
     setStyles(patch) { assertActive(); return styles.set(patch) },
+    setNextStyles(patch) { assertActive(); return styles.setNext(patch) },
     getFilePasteTarget() { assertActive(); return clipboard.fileTarget() },
     getFlatten() { assertActive(); return flatten.get() },
     flatten(action) { assertActive(); return flatten.action(action) },
