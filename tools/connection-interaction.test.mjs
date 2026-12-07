@@ -55,7 +55,7 @@ test('箭头和线条显式开放，默认产品工具不变；创建整次撤�
     const f = await creationFixture()
     try {
       const ordinary = createCanvasInteraction({ session: f.session })
-      try { assert.throws(() => ordinary.setTool(type), /未向本产品开放/) } finally { ordinary.dispose() }
+      try { assert.throws(() => ordinary.setTool(type), { detail: /not open in this product/ }) } finally { ordinary.dispose() }
       f.interaction.setTool(type)
       f.pointer('down', 200, 450)
       f.pointer('move', 600, 500)

@@ -61,7 +61,7 @@ test('幻灯片在画框里：新幻灯片按画板上的位置放在最外层�
 test('不是幻灯片、或者幻灯片里还没有页：不放新幻灯片，说旧版那句', () => {
   const snapshot = board([deck('shape:empty', 0, 0, 560, 200), box('shape:box', 900, 0, 100, 100)])
   for (const id of ['shape:empty', 'shape:box', 'shape:gone']) {
-    assert.throws(() => revisedSlidesCommand(snapshot, id, 'shape:new'), /^Error: 请选择一个已有内容的 AI 幻灯片。$/, id)
+    assert.throws(() => revisedSlidesCommand(snapshot, id, 'shape:new'), { message: '请选择一个已有内容的 AI 幻灯片。', code: 'interaction' }, id)
   }
 })
 

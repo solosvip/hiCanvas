@@ -168,7 +168,7 @@ test('指针离开画板就没有悬停，之后画面动了也没有；回来�
     f.pointer('move', 50, 40); f.send({ type: 'pointer_leave' }); assert.equal(f.state().hoveredId, null); assert.deepEqual(f.state().overlays, [])
     f.interaction.setCamera({ x: -200, y: 0, z: 1 }); assert.equal(f.state().hoveredId, null); await f.remote([{ type: 'put', record: { ...f.session.store.get('shape:a'), x: 250 } }]); assert.equal(f.state().hoveredId, null)
     f.pointer('move', 50, 40); assert.equal(f.state().hoveredId, 'shape:b'); await f.click(50, 40); f.send({ type: 'pointer_leave' }); assert.deepEqual(f.state().selectedIds, ['shape:b'], '选择不受影响')
-    assert.throws(() => f.interaction.dispatch({ type: 'pointer_leave', time: NaN }), /时间/)
+    assert.throws(() => f.interaction.dispatch({ type: 'pointer_leave', time: NaN }), { detail: /Input time/ })
   } finally { f.close() }
 })
 

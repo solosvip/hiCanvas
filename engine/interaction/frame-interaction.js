@@ -1,10 +1,10 @@
 import { reverseRecordsDiff, squashRecordDiffs } from '@tldraw/store'
 import { isEqual } from '@tldraw/utils'
-import { CanvasEditError } from '../errors.js'
 import { connectionCoordinates } from './connection-coordinates.js'
 import { MAX_REPLAYS } from '../runtime/index.js'
 import { isSlidesContainer } from '../slides-layout.js'
 import { holdsCommand } from './modifiers.js'
+import { editError } from '../words.js'
 
 const empty = () => ({ added: {}, updated: {}, removed: {} })
 const commandsFor = diff => [
@@ -93,7 +93,8 @@ export function createFrameDrag({ session, index, targets, pick }, starts) {
       for (let replay = 0; ; replay++) {
         // A conflict refreshes the confirmed Store. Retry only when every
         // involved subtree/parent is unchanged; unrelated image jobs may land.
-        if ([...membership, ...slidesMembership].some(([id, ids]) => !isEqual(descendants(id), ids)) || [...expected].some(([id, before]) => !isEqual(index.getRecord(id) || null, before))) throw new CanvasEditError('拖动涉及的形状或画框已变化，本次操作已取消。', 'conflict')
+        if ([...membership, ...slidesMembership].some(([id, ids]) => !isEqual(descendants(id), ids))
+          || [...expected].some(([id, before]) => !isEqual(index.getRecord(id) || null, before))) throw editError('changed.frameDrag', [], { code: 'conflict' })
         const diff = commandsFor({ ...changes, removed: {} }).filter(command => !moved.has(command.record.id))
         for (const [id, intent] of moved) {
           const local = connectionCoordinates(index, intent.parentId).local(intent.point)
@@ -134,7 +135,9 @@ export function captureFrameResize(context, ids) {
       const crop = holdsCommand(input, context)
       touched = crop || compensated
       if (!crop && !compensated) return []
-      if (membership() !== members || [...expected].some(([id, value]) => JSON.stringify(index.getRecord(id)) !== value)) throw new CanvasEditError('画框内容已被其他操作更改，本次裁框已取消。', 'conflict')
+      if (membership() !== members || [...expected].some(([id, value]) => JSON.stringify(index.getRecord(id)) !== value)) {
+        throw editError('changed.frameTrim', [], { code: 'conflict' })
+      }
       return children.map(record => ({ type: 'put', record: original.get(record.id) }))
     },
     compensate(input) {

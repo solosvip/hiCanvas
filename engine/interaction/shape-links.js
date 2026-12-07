@@ -3,8 +3,8 @@ import { getRecordDependencies } from '../record-dependencies.js'
 import { atom } from '@tldraw/state'
 import { getShapeBounds, shapeToPagePoint, pageToShapePoint } from '../../renderer/geometry.js'
 import { checkedShapeLink, supportsShapeLink } from '../shape-links.js'
-import { CanvasEditError } from '../errors.js'
 import { canvasOwnsFocus } from './keyboard-input.js'
+import { editError, editFault } from '../words.js'
 
 function draftUrl(value) {
   // Bare hosts are a UI convenience. Commands and saved descriptors continue
@@ -27,7 +27,7 @@ export function createShapeLinkEditing({ session, targets, initial, pageId, read
   function available() { return !blocked() && !read().linkEditing && canvasOwnsFocus(read().inputContext) && Boolean(target()) }
   function cancel() { basis = null; if (!disposed) change({ linkEditing: null }) }
   function update(url) {
-    if (typeof url !== 'string' || url.length > 8192) throw new CanvasEditError('网址超过大小上限。')
+    if (typeof url !== 'string' || url.length > 8192) throw editError('urlTooLong')
     let valid = true, message = null
     try { draftUrl(url) } catch (error) { valid = false; message = error.message }
     // `linked`: whether the object has a link now, which the dialog offers to clear (#443).
@@ -36,11 +36,11 @@ export function createShapeLinkEditing({ session, targets, initial, pageId, read
   async function submit(clear = false) {
     if (pending) return pending
     const expected = basis, value = read().linkEditing
-    if (!expected || !value) throw new CanvasEditError('请先选择对象并打开编辑链接。')
+    if (!expected || !value) throw editError('link.openFirst')
     try {
       const shape = target(), state = read()
       if (blocked() || !shape || shape.id !== expected.id || shape.props.url !== expected.url ||
-        state.toolId !== expected.toolId) throw new CanvasEditError('对象、权限、选区或工具已变化；草稿已保留，请重新打开。', 'conflict')
+        state.toolId !== expected.toolId) throw editError('link.changed', [], { code: 'conflict' })
       const url = clear ? '' : draftUrl(value.url)
       const commands = [{ type: 'set_shape_link', id: expected.id, url }], snapshot = session.store.getStoreSnapshot()
       assertRecordBasis(snapshot, expected.recordBasis, getRecordDependencies(snapshot, commands))
@@ -97,7 +97,7 @@ export function createShapeLinkEditing({ session, targets, initial, pageId, read
       if (value?.type === 'cancel') { cancel(); return true }
       if (value?.type === 'submit' || value?.type === 'clear') return submit(value.type === 'clear')
       if (value?.type === 'open') {
-        if (pending || !available()) throw new CanvasEditError('请选择一个可以编辑链接的未锁定对象。')
+        if (pending || !available()) throw editError('link.selectOne')
         prepare()
         const shape = target()
         const snapshot = session.store.getStoreSnapshot()
@@ -105,7 +105,7 @@ export function createShapeLinkEditing({ session, targets, initial, pageId, read
         change({ lastError: null }); update(shape.props.url); return true
       }
       if (value?.type === 'update' && basis && read().linkEditing && !pending) { update(value.url); return true }
-      throw new CanvasEditError('未知链接操作或对话框已关闭。')
+      throw editFault('Unknown link action, or the dialog has closed.')
     },
     beforeKeyboard(input) {
       if (!read().linkEditing || input.type !== 'key_down' || input.isComposing || input.keyCode === 229 || read().inputContext.isComposing) return { handled: false }

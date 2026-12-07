@@ -113,13 +113,13 @@ test('⌘\' 开关网格、⌘. 开关专注模式；关掉快捷键时不响应
 test('不认识的名字、不合的值整次不改，说清哪一项要什么', async () => {
   const f = await fixture()
   try {
-    assert.throws(() => f.interaction.setPreferences({ grid: true, debugMode: true }), /没有「debugMode」这个偏好/)
-    assert.throws(() => f.interaction.setPreferences({ grid: true, inputDevice: 'pen' }), /输入设备|inputDevice/)
-    assert.throws(() => f.interaction.setPreferences({ theme: 'blue' }), /light、dark、system/)
-    assert.throws(() => f.interaction.setPreferences({ language: 'ja' }), /zh-cn、en/, '界面语言只有简体中文和英文（#537）')
-    assert.throws(() => f.interaction.setPreferences({ snapMode: 1 }), /布尔值/)
-    assert.throws(() => f.interaction.setPreferences(null), /名字: 值/)
+    assert.throws(() => f.interaction.setPreferences({ grid: true, debugMode: true }), { detail: /no preference "debugMode"/ })
+    assert.throws(() => f.interaction.setPreferences({ grid: true, inputDevice: 'pen' }), { detail: /"inputDevice" must be one of null, trackpad, mouse/ })
+    assert.throws(() => f.interaction.setPreferences({ theme: 'blue' }), { detail: /one of light, dark, system/ })
+    assert.throws(() => f.interaction.setPreferences({ language: 'ja' }), { detail: /one of zh-cn, en/ }, '界面语言只有简体中文和英文（#537）')
+    assert.throws(() => f.interaction.setPreferences({ snapMode: 1 }), { detail: /"snapMode" must be true or false/ })
+    assert.throws(() => f.interaction.setPreferences(null), { detail: /name: value/ })
     assert.deepEqual(f.interaction.getPreferences(), defaults)
-    assert.throws(() => createCanvasInteraction({ session: f.session, inputDevice: 'pen' }), /inputDevice/)
+    assert.throws(() => createCanvasInteraction({ session: f.session, inputDevice: 'pen' }), { detail: /inputDevice/ })
   } finally { f.close() }
 })

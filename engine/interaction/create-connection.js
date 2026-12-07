@@ -1,11 +1,11 @@
 import { getIndexAbove } from '@tldraw/utils'
 import { screenToCanvas } from '../../renderer/geometry.js'
-import { CanvasEditError } from '../errors.js'
 import { captureCreationParent } from './creation-parent.js'
 import { connectionCoordinates, constrainConnectionPoint, distance, linePoints } from './connection-coordinates.js'
 import { bindingTargetAt, captureBindingTargets, createTerminalBinding, noTarget, targetShown } from './connection-binding.js'
 import { isTouch } from './point-handles.js'
 import { styledCreation } from './style-definitions.js'
+import { editError } from '../words.js'
 
 // Where an arrow starts on an object, the place counts if the tool has been over it for
 // 600 ms, moving or not, or pressed there for 320 before it is dragged (L10).
@@ -27,7 +27,10 @@ function createConnectionTool(context, type) {
   function preview(input) {
     const g = gesture
     if (!g || input.pointerId !== g.pointerId) return
-    if (!session.state.get().isGestureActive || !g.targetsMatch() || g.parent && !g.parent.matches() || g.coordinates && !g.coordinates.parentsMatch() || g.expected && JSON.stringify(index.getRecord(g.id)) !== g.expected || g.bindings !== JSON.stringify(context.targets.records.bindingsFrom(g.id))) throw new CanvasEditError('连接线创建或父级已被其他编辑改变。', 'conflict')
+    if (!session.state.get().isGestureActive || !g.targetsMatch() || g.parent && !g.parent.matches() || g.coordinates && !g.coordinates.parentsMatch()
+      || g.expected && JSON.stringify(index.getRecord(g.id)) !== g.expected || g.bindings !== JSON.stringify(context.targets.records.bindingsFrom(g.id))) {
+      throw editError('changed.newConnection', [], { code: 'conflict' })
+    }
     g.lastInput = input; g.moved ||= distance(input.point, g.screen) > 4
     const page = screenToCanvas(input.point, read().camera)
     let point = g.coordinates ? g.coordinates.local(page) : { x: page.x - g.point.x, y: page.y - g.point.y }

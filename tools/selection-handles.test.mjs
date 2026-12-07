@@ -273,8 +273,8 @@ test('宿主传入的命中尺寸取代默认值，屏幕边界内外、旋转�
     f.interaction.setCamera({ x: 0, y: 0, z: 2 })
     f.pointer('move', 37, 37); assert.equal(look(f.interaction.state.get()), 'resize 45')
     f.pointer('move', 36, 36); assert.equal(look(f.interaction.state.get()), null)
-    assert.throws(() => createCanvasInteraction({ session: f.session, handleMetrics: { edgeHit: 0 } }), /有限正数/)
-    assert.throws(() => createCanvasInteraction({ session: f.session, handleMetrics: null }), /数值配置/)
+    assert.throws(() => createCanvasInteraction({ session: f.session, handleMetrics: { edgeHit: 0 } }), { detail: /finite and positive/ })
+    assert.throws(() => createCanvasInteraction({ session: f.session, handleMetrics: null }), { detail: /need numbers/ })
   } finally { f.close() }
 })
 

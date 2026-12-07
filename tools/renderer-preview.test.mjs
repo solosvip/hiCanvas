@@ -41,7 +41,9 @@ test('外壳把中键事件送交交互模块，视角以该会话为准，重�
     controls.resetCamera(reset); reset.x = 999
     const observed = controls.getCamera(); observed.x = 999
     assert.deepEqual(controls.getCamera(), { x: -3, y: 5, z: .25 })
-    for (const invalid of [null, {}, { x: 0, y: 0, z: 0 }, { x: NaN, y: 0, z: 1 }]) assert.throws(() => controls.resetCamera(invalid), /相机/)
+    // Refused by the editing layer (its detail) or by the renderer's own check, still in its words until #545.
+    const refused = error => /camera/.test(error.detail ?? '') || /相机/.test(error.message)
+    for (const invalid of [null, {}, { x: 0, y: 0, z: 0 }, { x: NaN, y: 0, z: 1 }]) assert.throws(() => controls.resetCamera(invalid), refused)
     assert.deepEqual(errors, [])
   } finally { controls.dispose(); interaction.dispose(); session.dispose() }
 })

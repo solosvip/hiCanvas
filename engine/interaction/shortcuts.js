@@ -3,6 +3,7 @@
 // code when present, because macOS Option+A produces key="å", code="KeyA".
 // No DOM, platform sniffing or second input normalization lives here.
 import { canvasActions } from '../actions/index.js'
+import { editFault } from '../words.js'
 const binding = (id, keys, options = {}) => Object.freeze({ id, keys: Object.freeze(keys), phase: 'down', ...options })
 const plain = { mod: false, alt: false, shift: false, repeat: false }
 const notPanning = state => state.temporaryTool !== 'hand'
@@ -127,7 +128,7 @@ export function canvasShortcutFor(target, { every = false } = {}) {
 }
 export function matchesCanvasShortcut(id, input, context) {
   const value = byId.get(id)
-  if (!value) throw new Error(`未知画布快捷键：${id}`)
+  if (!value) throw editFault(`Unknown canvas shortcut: ${id}`, 'interaction')
   return matches(value, input, context)
 }
 export function findCanvasShortcut(group, input, context) {

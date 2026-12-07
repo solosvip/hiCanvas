@@ -13,7 +13,7 @@ test('默认工具表只开放选择和手形，D/B/X/Shift+D均不切换工具'
     for (const [key, extra] of [['d', {}], ['b', {}], ['x', {}], ['D', { shiftKey: true }]]) {
       assert.equal(f.key(key, extra), false); assert.equal(f.state().toolId, 'select')
     }
-    assert.throws(() => f.interaction.setTool('draw'), /工具未向本产品开放/)
+    assert.throws(() => f.interaction.setTool('draw'), { detail: /not open in this product/ })
     assert.equal(f.commits.length, 0)
   } finally { f.close() }
 })

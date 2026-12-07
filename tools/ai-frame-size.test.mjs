@@ -186,7 +186,11 @@ test('Slides、多选及空选择不支持；坏动作字段不隐式写文档',
   const f = await setup({ commands: [{ type: 'create_shape', id: 'shape:slides', shapeType: 'frame', x: 700, meta: { cowartAiSlides: true, ...identities.film } }] })
   try {
     const before = f.current()
-    for (const action of [null, {}, { type: 'bad' }, { type: 'toString' }, { type: 'preset', preset: 'bad' }, { type: 'lock', locked: 'yes' }, { type: 'preset', preset: '1:1', w: 9 }]) await assert.rejects(f.edit(action), /AI|未知|布尔值/)
+    const wrong = [
+      null, {}, { type: 'bad' }, { type: 'toString' }, { type: 'preset', preset: 'bad' }, { type: 'lock', locked: 'yes' },
+      { type: 'preset', preset: '1:1', w: 9 },
+    ]
+    for (const action of wrong) await assert.rejects(f.edit(action), { detail: /AI frame size|ratio lock/ })
     f.interaction.select('all'); assert.equal(f.get().reason, 'single-selection')
     await assert.rejects(f.edit({ type: 'start' }))
     f.interaction.select('next'); assert.equal(f.get().reason, 'unsupported')

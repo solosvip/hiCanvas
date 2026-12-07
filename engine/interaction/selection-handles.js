@@ -1,5 +1,6 @@
 import { pointInFrame } from './selection-frame.js'
 import { resizeHandles } from './selection-transform.js'
+import { editFault } from '../words.js'
 
 // Half-extents and radii in screen CSS pixels, the same at every zoom; DESIGN owns
 // what is painted. The mouse, isolated legacy with native input: corners take hold
@@ -61,9 +62,11 @@ export function fittedHandles({ bounds: { w, h }, handles }, { corners, rotate, 
 }
 
 export function checkedHandleMetrics(value) {
-  if (value !== undefined && (!value || typeof value !== 'object' || Array.isArray(value))) throw new Error('手柄命中尺寸需要数值配置。')
+  if (value !== undefined && (!value || typeof value !== 'object' || Array.isArray(value))) throw editFault('Handle hit sizes need numbers.', 'interaction')
   const result = { ...selectionHandleMetrics, ...value }
-  if (Object.keys(result).some(key => !Object.hasOwn(selectionHandleMetrics, key) || !Number.isFinite(result[key]) || result[key] <= 0)) throw new Error('手柄命中尺寸需要有限正数。')
+  if (Object.keys(result).some(key => !Object.hasOwn(selectionHandleMetrics, key) || !Number.isFinite(result[key]) || result[key] <= 0)) {
+    throw editFault('Handle hit sizes must be finite and positive.', 'interaction')
+  }
   return Object.freeze(result)
 }
 

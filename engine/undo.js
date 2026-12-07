@@ -1,11 +1,17 @@
 import { isEqual } from '@tldraw/utils'
 import { CanvasEditError } from './errors.js'
 import { executeCanvasTransaction } from './execute.js'
+import { editError, editFault, saidOf } from './words.js'
 
 const HISTORY_LIMIT = 100
 
-function invalid(message) {
-  throw new CanvasEditError(message)
+// A history the host keeps wrong: only a fault in the program makes one.
+function invalid(detail) {
+  throw editFault(detail)
+}
+// What another edit did since, so undoing or redoing cannot go back exactly (said within cannotUndo, cannotRedo).
+function changedSince(key, values) {
+  throw editError(`history.${key}`, values)
 }
 
 function object(value) {
@@ -15,46 +21,48 @@ function object(value) {
 function copyJson(value) {
   try {
     const copy = JSON.parse(JSON.stringify(value))
-    if (!isEqual(value, copy)) invalid('撤销记录只能包含可完整保存的 JSON 数据。')
+    if (!isEqual(value, copy)) invalid('Undo history can hold only JSON that saves in full.')
     return copy
   } catch (cause) {
     if (cause instanceof CanvasEditError) throw cause
-    throw new CanvasEditError('撤销记录只能包含可完整保存的 JSON 数据。', 'invalid-input', { cause })
+    throw Object.assign(editFault('Undo history can hold only JSON that saves in full.'), { cause })
   }
 }
 
 function validateActor(actor) {
-  if (typeof actor !== 'string') invalid('操作者必须是字符串。')
+  if (typeof actor !== 'string') invalid('The actor must be a string.')
 }
 
 function validateChanges(changes) {
   const seen = new Set()
   for (const kind of ['added', 'updated', 'removed']) {
-    if (!object(changes) || !object(changes[kind])) invalid('事务需要 added、updated、removed 三组变化。')
+    if (!object(changes) || !object(changes[kind])) invalid('A transaction needs added, updated and removed changes.')
     for (const [id, value] of Object.entries(changes[kind])) {
-      if (seen.has(id)) invalid('同一记录不能出现在多组变化中。')
+      if (seen.has(id)) invalid('A record can be in only one group of changes.')
       seen.add(id)
       const records = kind === 'updated' ? value : [value]
-      if (!Array.isArray(records) || records.length !== (kind === 'updated' ? 2 : 1)) invalid('更新记录需要修改前、修改后两个值。')
-      if (records.some(record => !object(record) || record.id !== id || typeof record.typeName !== 'string')) invalid('变化中的记录必须与其 ID 一致。')
-      if (kind === 'updated' && isEqual(records[0], records[1])) invalid('更新变化必须包含实际改动。')
+      if (!Array.isArray(records) || records.length !== (kind === 'updated' ? 2 : 1)) invalid('An updated record needs its value before and after.')
+      if (records.some(record => !object(record) || record.id !== id || typeof record.typeName !== 'string')) invalid('A changed record must match its id.')
+      if (kind === 'updated' && isEqual(records[0], records[1])) invalid('An update must change something.')
     }
   }
 }
 
 function copyHistory(history) {
   const next = copyJson(history ?? { actors: [] })
-  if (!object(next) || !Array.isArray(next.actors)) invalid('撤销记录需要操作者列表。')
+  if (!object(next) || !Array.isArray(next.actors)) invalid('Undo history needs a list of actors.')
   const actors = new Set()
   for (const entry of next.actors) {
-    if (!object(entry)) invalid('操作者的撤销记录无效。')
+    if (!object(entry)) invalid('An actor’s undo history is invalid.')
     validateActor(entry.actor)
-    if (actors.has(entry.actor)) invalid('操作者的撤销记录不能重复。')
+    if (actors.has(entry.actor)) invalid('An actor’s undo history appears twice.')
     actors.add(entry.actor)
-    if (!Array.isArray(entry.undo) || !Array.isArray(entry.redo) || entry.undo.length + entry.redo.length > HISTORY_LIMIT) invalid('操作者的撤销记录数量无效。')
+    if (!Array.isArray(entry.undo) || !Array.isArray(entry.redo) || entry.undo.length + entry.redo.length > HISTORY_LIMIT) {
+      invalid('An actor’s undo history has an invalid length.')
+    }
     for (const changes of [...entry.undo, ...entry.redo]) {
       validateChanges(changes)
-      if (!changedIds(changes).length) invalid('撤销记录不能包含空事务。')
+      if (!changedIds(changes).length) invalid('Undo history cannot hold an empty transaction.')
     }
   }
   return next
@@ -87,15 +95,15 @@ export function recordCanvasTransaction(history, actor, changes) {
 }
 
 function assertCurrent(store, changes) {
-  if (!object(store)) invalid('当前画板快照无效。')
+  if (!object(store)) invalid('The board’s current snapshot is invalid.')
   for (const [id, record] of Object.entries(changes.added)) {
-    if (!Object.hasOwn(store, id) || !isEqual(store[id], record)) invalid(`记录 ${id} 在事务后被修改或删除。`)
+    if (!Object.hasOwn(store, id) || !isEqual(store[id], record)) changedSince('recordChanged', [id])
   }
   for (const [id, [, record]] of Object.entries(changes.updated)) {
-    if (!Object.hasOwn(store, id) || !isEqual(store[id], record)) invalid(`记录 ${id} 在事务后被修改或删除。`)
+    if (!Object.hasOwn(store, id) || !isEqual(store[id], record)) changedSince('recordChanged', [id])
   }
   for (const id of Object.keys(changes.removed)) {
-    if (Object.hasOwn(store, id)) invalid(`已删除的记录 ${id} 又被创建。`)
+    if (Object.hasOwn(store, id)) changedSince('recordRecreated', [id])
   }
 }
 
@@ -110,7 +118,7 @@ function assertRestoredIndices(store, changes, allowed) {
   for (const record of restored) {
     if (record.typeName !== 'shape') continue
     const otherId = outside.get(record.parentId)?.get(record.index)
-    if (otherId) invalid(`记录 ${record.id} 要恢复的层级索引已被同级记录 ${otherId} 占用。`)
+    if (otherId) changedSince('indexTaken', [record.id, otherId])
   }
 }
 
@@ -130,7 +138,7 @@ function invert(snapshot, changes) {
   if (remaining.length) commands.push({ type: 'delete', ids: remaining })
   const result = executeCanvasTransaction(snapshot, commands)
   const allowed = new Set(changedIds(changes))
-  if (changedIds(result.changes).some(id => !allowed.has(id))) invalid('倒放事务会连带修改或删除其他事务的记录。')
+  if (changedIds(result.changes).some(id => !allowed.has(id))) changedSince('reachesOthers', [])
   // 同时确认原事务的每条记录都准确回到旧值，防止级联删除波及应恢复的记录。
   assertCurrent(result.snapshot.store, {
     added: changes.removed,
@@ -142,20 +150,20 @@ function invert(snapshot, changes) {
 }
 
 function moveHistory(snapshot, history, actor, direction) {
-  const label = direction === 'undo' ? '撤销' : '重做'
   try {
     validateActor(actor)
     const next = copyHistory(history)
     const entry = next.actors.find(item => item.actor === actor)
     const transaction = entry?.[direction].at(-1)
     // Nothing left is not a conflict: a window shows nothing for it, as the old app does (#415).
-    if (!transaction) throw new CanvasEditError(`该操作者没有可${label}的事务。`, 'history-empty')
+    if (!transaction) throw editError(direction === 'undo' ? 'history.nothingToUndo' : 'history.nothingToRedo', [], { code: 'history-empty' })
     const result = invert(snapshot, transaction)
     entry[direction].pop()
     entry[direction === 'undo' ? 'redo' : 'undo'].push(copyJson(result.changes))
     return { snapshot: result.snapshot, changes: result.changes, history: next }
   } catch (cause) {
-    throw new CanvasEditError(`无法${label}：${cause.message}`, cause.code === 'history-empty' ? cause.code : 'conflict', { cause })
+    const code = cause.code === 'history-empty' ? cause.code : 'conflict'
+    throw editError(direction === 'undo' ? 'history.cannotUndo' : 'history.cannotRedo', [saidOf(cause)], { code, cause })
   }
 }
 

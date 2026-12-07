@@ -1,7 +1,7 @@
 import { createElement as h, useId, useRef, useState } from 'react'
 import { useValue } from '@tldraw/state-react'
 import { Dialog, TextButton, TextField } from './kit/index.js'
-import { useUiText } from './language.js'
+import { useDescribe, useUiText } from './language.js'
 
 // What the dialog shows for the editing layer's draft (`linkEditing`): the line under the field and
 // its second button, 继续, greyed while the address will not do; or, while the object has a link
@@ -27,7 +27,7 @@ export function LinkDialog({ interaction }) {
 
 // Drawn anew each time it opens, so that what one opening said is gone by the next.
 function OpenLinkDialog({ interaction }) {
-  const text = useUiText().linkDialog
+  const text = useUiText().linkDialog, say = useDescribe()
   const shown = useValue('link dialog', () => JSON.stringify(interaction.state.get().linkEditing), [interaction])
   const [failure, setFailure] = useState(null)
   const field = useRef(null), id = useId()
@@ -37,7 +37,7 @@ function OpenLinkDialog({ interaction }) {
   const cancel = () => { setFailure(null); interaction.link({ type: 'cancel' }) }
   const run = type => {
     setFailure(null)
-    Promise.resolve().then(() => interaction.link({ type })).catch(error => setFailure(error?.message || text.invalid))
+    Promise.resolve().then(() => interaction.link({ type })).catch(setFailure)
   }
   const second = view.action === 'clear'
     ? h(TextButton, { key: 'clear', tone: 'danger', onClick: () => run('clear') }, text.clear)
@@ -60,5 +60,5 @@ function OpenLinkDialog({ interaction }) {
         if (draft.valid) run('submit')
       },
     })),
-  h('div', { id: `${id}-hint`, className: 'ui-url-hint', role: failure ? 'alert' : undefined }, failure ?? view.hint))
+  h('div', { id: `${id}-hint`, className: 'ui-url-hint', role: failure ? 'alert' : undefined }, failure ? say(failure) || text.invalid : view.hint))
 }

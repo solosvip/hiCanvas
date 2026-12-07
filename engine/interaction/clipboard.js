@@ -1,4 +1,3 @@
-import { CanvasEditError } from '../errors.js'
 import { createClipboardContent } from '../clipboard/content.js'
 import { encodeClipboardContent, decodeClipboardContent } from '../clipboard/format.js'
 import { planClipboardPaste } from '../clipboard/placement.js'
@@ -9,14 +8,18 @@ import { matchesCanvasShortcut } from './shortcuts.js'
 import { canvasOwnsFocus } from './keyboard-input.js'
 import { captureRecordBasis, assertRecordBasis } from '../record-basis.js'
 import { getRecordDependencies } from '../record-dependencies.js'
+import { editError, editFault, editSaid } from '../words.js'
 
 const unavailable = reason => ({ status: 'unavailable', reason })
 
 function noticeData(value) {
   if (value == null) return null
-  if (value.source !== 'clipboard' || typeof value.message !== 'string' || value.message.length > 512 || !value.counts || typeof value.counts !== 'object' || Array.isArray(value.counts)) throw new CanvasEditError('外部剪贴板通知无效。')
+  if (value.source !== 'clipboard' || typeof value.message !== 'string' || value.message.length > 512 || !value.counts || typeof value.counts !== 'object'
+    || Array.isArray(value.counts)) throw editFault('Invalid external clipboard notice.')
   const entries = Object.entries(value.counts)
-  if (entries.length > 16 || entries.some(([key, count]) => !/^[a-zA-Z]{1,32}$/.test(key) || ['constructor', 'prototype'].includes(key) || !Number.isSafeInteger(count) || count < 0 || count > 100000)) throw new CanvasEditError('外部剪贴板通知计数无效。')
+  const badCount = ([key, count]) => !/^[a-zA-Z]{1,32}$/.test(key) || ['constructor', 'prototype'].includes(key)
+    || !Number.isSafeInteger(count) || count < 0 || count > 100000
+  if (entries.length > 16 || entries.some(badCount)) throw editFault('Invalid external clipboard notice counts.')
   const counts = Object.freeze(Object.fromEntries(entries))
   return Object.freeze({ source: 'clipboard', message: value.message, counts, ...wordingOf(value.wording) })
 }
@@ -34,7 +37,7 @@ function wordingValue(value) {
   if (!entries || entries.length > 16 || entries.some(([key, n]) => !/^[a-zA-Z]{1,32}$/.test(key) || !Number.isFinite(n))) invalidNotice()
   return Object.freeze(Object.fromEntries(entries))
 }
-const invalidNotice = () => { throw new CanvasEditError('外部剪贴板通知无效。') }
+const invalidNotice = () => { throw editFault('Invalid external clipboard notice.') }
 
 // The port carries ordinary formats/content only. No event, clipboard API or
 // filesystem enters the editing layer. Pending IO never opens a preview gesture.
@@ -53,7 +56,7 @@ export function createClipboardActions({ session, read, change, report, boardId,
   function cancel() { shift = false; if (pending) pending.cancelled = true }
   function check(token) {
     const chosen = token.selection == null || JSON.stringify(read().selectedIds) === token.selection
-    if (token.cancelled || reason({ own: true }) || !chosen) throw new CanvasEditError('剪贴板操作期间会话、输入归属或画板已变化。', 'conflict')
+    if (token.cancelled || reason({ own: true }) || !chosen) throw editError('clipboard.changed', [], { code: 'conflict' })
     if (token.recordBasis) {
       const current = session.store.getStoreSnapshot()
       assertRecordBasis(current, token.recordBasis, getRecordDependencies(current, token.commands))
@@ -94,9 +97,9 @@ export function createClipboardActions({ session, read, change, report, boardId,
         check(token)
         const external = formats?.kind === 'external-content'
         const notice = external ? noticeData(formats.notice) : null
-        if (external && !['text', 'viewport-page'].includes(formats.placement)) throw new CanvasEditError('外部剪贴板落点策略无效。')
+        if (external && !['text', 'viewport-page'].includes(formats.placement)) throw editFault('Invalid external clipboard placement.')
         if (external && formats.content === null) {
-          change({ lastNotice: notice || noticeData({ source: 'clipboard', message: '没有可导入的内容', counts: {} }) })
+          change({ lastNotice: notice || noticeData({ source: 'clipboard', ...editSaid('clipboard.nothing'), counts: {} }) })
           return { status: 'empty' }
         }
         let content = external ? validateClipboardContent(formats.content) : decodeClipboardContent(formats)

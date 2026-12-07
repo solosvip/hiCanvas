@@ -1,4 +1,5 @@
 import { matchesCanvasShortcut } from './shortcuts.js'
+import { editFault } from '../words.js'
 
 // A toolbar's buttons (#438): each chooses a tool, `{ toolId, geo? }` (the shape for the
 // geometry tool), or, `{ media: true }`, opens the choice of pictures and videos. Pressed
@@ -16,7 +17,7 @@ export function createToolbarButtons({ creation, openMedia }) {
   }
   const press = button => isMedia(button) ? openMedia() : creation.pickTool(button)
   function number(list) {
-    if (!Array.isArray(list) || list.length > 10) throw new Error('工具栏编号按钮需要最多十个的列表。')
+    if (!Array.isArray(list) || list.length > 10) throw editFault('Numbered toolbar buttons need a list of at most ten.', 'interaction')
     numbered = Object.freeze(list.map(checked))
   }
   function handle(input) {

@@ -1,5 +1,6 @@
 import { appText } from './text.js'
 import { appTextEn } from './text-en.js'
+import { describeEdit, isEditWording } from '../engine/words.js'
 
 // The app's own words in the 界面语言 (spec #536, ADR 0023): the table of the language in use. The
 // host learns the language from the editing layer's preference; nothing here keeps one of its own.
@@ -15,12 +16,13 @@ export const wording = (key, values = []) => Object.freeze({ key, values: Object
 // The table's own entries only: a key can come back through the editing layer.
 const at = (table, key) => key.split('.').reduce((part, name) => part && typeof part === 'object' && Object.hasOwn(part, name) ? part[name] : undefined, table)
 
-// What `said` (an error, the editing layer's copy of one, a notice) says in `language`: in the app's
-// words when it has a wording the table has a sentence for, else its own message (the editing
-// layer's and the service's own, until they are worded too, #542–#544).
+// What `said` (an error, the editing layer's copy of one, a notice) says in `language`: in the
+// editing layer's words when it is one of its own (engine/words.js, its light entry), in the app's
+// when it has a wording the table has a sentence for, else its own message (the service's, #544).
 export function describe(said, language) {
   if (said == null) return ''
   if (typeof said !== 'object') return String(said)
+  if (isEditWording(said.wording)) return describeEdit(said, language, describe)
   const sentence = typeof said.wording?.key === 'string' ? at(appWords(language), said.wording.key) : undefined
   if (typeof sentence === 'string') return sentence
   if (typeof sentence !== 'function') return String(said.message ?? '')

@@ -56,8 +56,8 @@ test('未开放创建工具的产品不拦截 Q，也不能通过最近工具或
     assert.deepEqual(f.interaction.state.get(),before)
     for(const key of ['r','o','f','g','a'])f.key(key)
     assert.equal(f.interaction.state.get().toolId,'select')
-    assert.throws(()=>f.interaction.useRecentTool(),/开放/)
-    assert.throws(()=>f.interaction.beginToolDrag({toolId:'geo'}),/开放/)
+    assert.throws(()=>f.interaction.useRecentTool(),{detail:/not open in this product/})
+    assert.throws(()=>f.interaction.beginToolDrag({toolId:'geo'}),{detail:/not open in this product/})
     assert.equal(f.commits.length,0)
   }finally{f.close()}
 })

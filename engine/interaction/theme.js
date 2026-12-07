@@ -1,8 +1,9 @@
 import { matchesCanvasShortcut } from './shortcuts.js'
+import { editFault } from '../words.js'
 
 const themes = ['light', 'dark'], preferences = ['system', ...themes]
 function checked(value, allowed, what) {
-  if (!allowed.includes(value)) throw new Error(`${what}需要 ${allowed.join('、')} 之一。`)
+  if (!allowed.includes(value)) throw editFault(`${what} must be one of ${allowed.join(', ')}.`, 'interaction')
   return value
 }
 
@@ -15,14 +16,17 @@ function checked(value, allowed, what) {
 // explicit choice, also when the preference was 'system'. A later change of the
 // computer's theme then no longer matters.
 export function createThemeSession({ read, change }, { preference = 'system', system = 'light' } = {}) {
-  checked(system, themes, '系统主题')
+  checked(system, themes, 'The computer’s theme')
   const set = value => { change({ themePreference: value, theme: value === 'system' ? system : value }) }
-  set(checked(preference, preferences, '主题偏好'))
+  set(checked(preference, preferences, 'The theme preference'))
   return {
     set(patch) {
-      if (!patch || typeof patch !== 'object' || Object.keys(patch).some(key => !['preference', 'system'].includes(key))) throw new Error('主题只有偏好和系统主题两项。')
+      if (!patch || typeof patch !== 'object' || Object.keys(patch).some(key => !['preference', 'system'].includes(key))) {
+        throw editFault('A theme has only a preference and the computer’s theme.', 'interaction')
+      }
       const { preference = read().themePreference, system: next = system } = patch
-      checked(preference, preferences, '主题偏好'); system = checked(next, themes, '系统主题')
+      checked(preference, preferences, 'The theme preference')
+      system = checked(next, themes, 'The computer’s theme')
       set(preference)
     },
     handle(input) {

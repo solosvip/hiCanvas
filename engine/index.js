@@ -1,5 +1,7 @@
 export { executeCanvasCommands } from './execute.js'
 export { CanvasEditError } from './errors.js'
+// The editing layer's words in the 界面语言 (ADR 0023); also its own light entry, words.js.
+export { describeEdit, editWords, isEditWording } from './words.js'
 export { isSlidesContainer, isSlidesPage, getSlidesPages, planSlidesLayout } from './slides-layout.js'
 export { isGeneratedHtmlEmbed } from './generated-html.js'
 export { recordCanvasTransaction, undoCanvasTransaction, redoCanvasTransaction, canvasHistoryLeft } from './undo.js'

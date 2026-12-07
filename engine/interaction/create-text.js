@@ -1,7 +1,7 @@
 import { screenToCanvas } from '../../renderer/geometry.js'
-import { CanvasEditError } from '../errors.js'
 import { captureCreationParent } from './creation-parent.js'
 import { styledCreation } from './style-definitions.js'
+import { editError } from '../words.js'
 
 // Text reuses the existing canvas pointer slop, not a guessed legacy text
 // threshold. The confirmed legacy long drag (200,300)->(900,300) yields w700.
@@ -19,7 +19,8 @@ export function createTextTool(context) {
   }
   function preview(input) {
     if (!gesture || input.pointerId !== gesture.pointerId) return
-    if (!gesture.parent.matches() || !session.state.get().isGestureActive || gesture.expected && JSON.stringify(index.getRecord(gesture.id)) !== gesture.expected) throw new CanvasEditError('文字创建目标或父级已改变。', 'conflict')
+    if (!gesture.parent.matches() || !session.state.get().isGestureActive
+      || gesture.expected && JSON.stringify(index.getRecord(gesture.id)) !== gesture.expected) throw editError('changed.newText', [], { code: 'conflict' })
     const moved = Math.hypot(input.point.x - gesture.screen.x, input.point.y - gesture.screen.y) > 4
     gesture.moved ||= moved
     const point = screenToCanvas(input.point, read().camera), fixed = source !== 'toolbar' && gesture.moved

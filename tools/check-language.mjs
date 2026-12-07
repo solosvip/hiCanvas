@@ -11,6 +11,7 @@ import { parse } from '@babel/parser'
 export const textTables = Object.freeze([
   { name: '界面层', original: ['ui/text.js', 'uiText'], english: ['ui/text-en.js', 'uiTextEn'], complete: true },
   { name: '应用层（宿主、首页、设置）', original: ['src/text.js', 'appText'], english: ['src/text-en.js', 'appTextEn'], complete: true },
+  { name: '编辑层', original: ['engine/text.js', 'engineText'], english: ['engine/text-en.js', 'engineTextEn'], complete: true },
 ])
 
 // Where Chinese stays for good, and why.
@@ -25,8 +26,14 @@ const exceptions = Object.freeze([
 // path ending in `/` is the whole folder, `/*` only the files right in it. A ticket done takes
 // its rows away; #548 releases the language only when none is left.
 export const pendingLanguage = Object.freeze([
-  ['src/*', '#547'], ['engine/', '#542 #543'], ['server/', '#544'], ['renderer/', '#545'], ['content-channel/', '#545'],
+  ['src/*', '#547'], ['server/', '#544'], ['renderer/', '#545'], ['content-channel/', '#545'],
   ['desktop/', '#546'],
+  // The editing layer's commands, clipboard, actions and checks of what they are given (#542 did
+  // the interaction, the runtime and undo).
+  ...['actions/', 'clipboard/', 'commands/', 'bookmarks.js', 'container-geometry.js', 'embeds.js', 'execute.js', 'flatten-plan.js',
+    'load-snapshot.js', 'media-placement.js', 'media-target.js', 'record-basis.js', 'record-dependencies.js', 'relationships.js',
+    'shape-coordinates.js', 'shape-links.js', 'shape-scaling.js', 'shape-targets.js', 'shape-transform.js', 'slides-consistency.js',
+    'slides-layout.js'].map(path => [`engine/${path}`, '#543']),
 ])
 
 const scanned = /^(?:ui|src|engine|renderer|content-channel|server|desktop|model|bin|mcp)\/.+\.(?:[cm]?js|jsx)$/

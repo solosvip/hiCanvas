@@ -8,13 +8,17 @@ import * as zhUi from '../ui/text.js'
 import * as enUi from '../ui/text-en.js'
 import * as zhApp from '../src/text.js'
 import * as enApp from '../src/text-en.js'
+import * as zhEngine from '../engine/text.js'
+import * as enEngine from '../engine/text-en.js'
 import { checkVisibleChinese, chineseText, compareTextTables, covers, hasChinese, languageScope, pendingLanguage, textTables } from './check-language.mjs'
 
 // #537: the two checks that keep the app's words in tables with their English (spec #536).
 const root = fileURLToPath(new URL('../', import.meta.url))
 // Each table's module, imported by name (the restricted-import check wants literal targets); a
 // table added to the list is added here too.
-const modules = { 'ui/text.js': zhUi, 'ui/text-en.js': enUi, 'src/text.js': zhApp, 'src/text-en.js': enApp }
+const modules = {
+  'ui/text.js': zhUi, 'ui/text-en.js': enUi, 'src/text.js': zhApp, 'src/text-en.js': enApp, 'engine/text.js': zhEngine, 'engine/text-en.js': enEngine,
+}
 const load = ([file, name]) => {
   assert.ok(modules[file], `${file} 要在这个测试开头导入`)
   return modules[file][name]
@@ -65,14 +69,17 @@ test('中文只许在文字表、写明的例外和还没做的部分；新写�
     'ui/broken.js': 'export const = ;',
   }
   const errors = checkVisibleChinese(Object.keys(files), new Map(Object.entries(files)))
-  assert.deepEqual(errors.map(error => error.split('：')[0]), ['ui/new-part.js:1', 'model/x.js:1', 'src/new-editor/x.js:1', 'ui/broken.js'],
-    '新编辑器的宿主做完了（#540），也要报红')
-  assert.match(errors[3], /读不懂这个文件/, '读不懂的文件不悄悄放过')
+  assert.deepEqual(errors.map(error => error.split('：')[0]), ['ui/new-part.js:1', 'model/x.js:1', 'engine/x.js:1', 'src/new-editor/x.js:1', 'ui/broken.js'],
+    '新编辑器的宿主（#540）和编辑层的交互、运行时（#542）做完了，也要报红')
+  assert.match(errors[4], /读不懂这个文件/, '读不懂的文件不悄悄放过')
   assert.match(errors[0], /「保存」要放进这一层的文字表，配上英文/)
   assert.equal(languageScope('src/editor/App.jsx'), 'exception')
   assert.equal(languageScope('src/new-editor/mount.js'), 'checked')
   assert.equal(languageScope('src/text.js'), 'table')
   assert.equal(languageScope('src/persistenceFeedback.js'), 'pending')
+  assert.equal(languageScope('engine/interaction/flatten.js'), 'checked')
+  assert.equal(languageScope('engine/text.js'), 'table')
+  assert.equal(languageScope('engine/commands/create-shape.js'), 'pending', '编辑层的命令在 #543')
 })
 
 test('「还没做」名单里的每一行都还有没收进表的中文；做完的那一行要拿掉（#548 要求名单为空）', () => {

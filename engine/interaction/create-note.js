@@ -1,7 +1,7 @@
 import { screenToCanvas } from '../../renderer/geometry.js'
 import { captureCreationParent } from './creation-parent.js'
-import { CanvasEditError } from '../errors.js'
 import { styledCreation } from './style-definitions.js'
+import { editError } from '../words.js'
 
 // Native N click(400,350) -> paper(300,250). Drag to(600,450) ->(500,350),
 // unchanged 200-square paper, then shared text editing. Pointerup adopts the
@@ -19,7 +19,8 @@ export function createNoteTool(context) {
   }
   function preview(input) {
     if (!gesture || gesture.pointerId !== input.pointerId) return
-    if (!gesture.parent.matches() || !session.state.get().isGestureActive || gesture.expected && JSON.stringify(index.getRecord(gesture.id)) !== gesture.expected) throw new CanvasEditError('便签或父级已改变。', 'conflict')
+    if (!gesture.parent.matches() || !session.state.get().isGestureActive
+      || gesture.expected && JSON.stringify(index.getRecord(gesture.id)) !== gesture.expected) throw editError('changed.note', [], { code: 'conflict' })
     gesture.moved ||= Math.hypot(input.point.x - gesture.screen.x, input.point.y - gesture.screen.y) > 4
     const point = screenToCanvas(input.point, read().camera)
     gesture.parent = captureCreationParent(context, point, gesture.id)

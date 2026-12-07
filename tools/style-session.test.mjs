@@ -136,7 +136,7 @@ test('整份patch先验证，非法值不部分写入；空动作和不适用动
     f.interaction.select('all')
     const before = f.current(), defaults = f.interaction.getStyles().next
     for (const patch of [null, [], { color: 'red', font: 'unknown' }, { color: 'red', opacity: NaN }, { opacity: Infinity }, { opacity: -.1 }, { opacity: 1.01 }, { opacity: '0.5' }, { color: 'red', x: 42 }, { kind: 'elbow' }, { constructor: 'red' }]) {
-      await assert.rejects(f.interaction.setStyles(patch), /样式/)
+      await assert.rejects(f.interaction.setStyles(patch), { detail: /style/i })
       assert.deepEqual(f.current(), before)
       assert.deepEqual(f.interaction.getStyles().next, defaults)
     }

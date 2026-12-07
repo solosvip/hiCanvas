@@ -27,7 +27,7 @@ test('⌘⌥/ 打开键盘快捷方式（⌥/ 在 Mac 上打出 ÷，按键位�
     assert.equal(f.interaction.getDialog(), null)
     f.interaction.setDialog('shortcuts')
     assert.equal(f.interaction.getDialog(), 'shortcuts', '主菜单那一行也能开')
-    assert.throws(() => f.interaction.setDialog('settings'), /没有「settings」这个对话框/)
+    assert.throws(() => f.interaction.setDialog('settings'), { detail: /no dialog "settings"/ })
     assert.equal(f.interaction.getDialog(), 'shortcuts')
   } finally { f.close() }
 })

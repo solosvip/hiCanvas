@@ -117,7 +117,10 @@ test('宿主说是文字却给了别的内容、或给了旧的落点时，整�
   for (const [content, placement] of [[geo, 'text'], [two, 'text'], [text, 'default']]) {
     const { ui, host, state } = await editor(run, {})
     Object.assign(state, { content: () => content, placement })
-    await assert.rejects(async () => ui.runAction('paste'), /外部文字内容无效|落点策略无效/); assert.equal(host.commits.length, 0)
+    // The content refused by the clipboard's own check (still in its words until #543), or the placement by the interaction.
+    const refused = error => /外部文字内容无效/.test(error.message) || /placement/.test(error.detail)
+    await assert.rejects(async () => ui.runAction('paste'), refused)
+    assert.equal(host.commits.length, 0)
   }
 })
 

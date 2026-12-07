@@ -1,8 +1,8 @@
 import { getShapeBounds, screenToCanvas } from '../../renderer/geometry.js'
-import { CanvasEditError } from '../errors.js'
 import { draggedCreationBounds } from './creation-bounds.js'
 import { captureCreationParent } from './creation-parent.js'
 import { styledCreation } from './style-definitions.js'
+import { editError } from '../words.js'
 
 // All creation previews use the runtime's local gesture; the host receives a
 // single transaction on pointer-up. No tool/session fields enter the document.
@@ -11,7 +11,8 @@ export function createCreationTool(context, definition) {
   const id = (typeof definition === 'function' ? definition() : definition).id
   let gesture = null, source = context.creation.takeSource(id)
   function assertGesture() {
-    if (!session.state.get().isGestureActive || !gesture.parent.matches() || gesture.created && JSON.stringify(session.store.get(gesture.id)) !== gesture.expected) throw new CanvasEditError('创建预览或其父级已被其他编辑改变。', 'conflict')
+    if (!session.state.get().isGestureActive || !gesture.parent.matches()
+      || gesture.created && JSON.stringify(session.store.get(gesture.id)) !== gesture.expected) throw editError('changed.preview', [], { code: 'conflict' })
   }
   function cancel() {
     if (gesture) {

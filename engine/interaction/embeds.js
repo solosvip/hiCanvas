@@ -3,10 +3,10 @@ import { getRecordDependencies } from '../record-dependencies.js'
 import { EMBED_SERVICES, resolveEmbedUrl } from '../../model/index.js'
 import { screenToCanvas } from '../../renderer/geometry.js'
 import { planUrlInsertion, planUrlConversion } from '../embeds.js'
-import { CanvasEditError } from '../errors.js'
 import { isGeneratedHtmlEmbed } from '../generated-html.js'
 import { matchesCanvasShortcut } from './shortcuts.js'
 import { canvasOwnsFocus } from './keyboard-input.js'
+import { editError, editFault } from '../words.js'
 
 // Dialog drafts are session state. Only submit crosses the command boundary;
 // opening, choosing a provider, typing, back and cancellation never write Store.
@@ -46,8 +46,8 @@ export function createEmbedEditing({ session, pageId, index, targets, read, chan
   async function submit() {
     if (pending) return pending
     const value = read().embedEditing, expected = basis
-    if (!value || !expected || blocked()) throw new CanvasEditError('请先结束当前操作并打开嵌入对话框。')
-    if (JSON.stringify(read().selectedIds) !== expected.selection) throw new CanvasEditError('输入网址期间画板或选择已变化，请重新打开。', 'conflict')
+    if (!value || !expected || blocked()) throw editError('embed.openFirst')
+    if (JSON.stringify(read().selectedIds) !== expected.selection) throw editError('embed.changedWhileTyping', [], { code: 'conflict' })
     planUrlInsertion(value.url, { source: 'dialog', serviceId: value.serviceId })
     const commands = [{ type: 'insert_url', url: value.url, source: 'dialog', serviceId: value.serviceId, pageId, point: expected.point }], snapshot = session.store.getStoreSnapshot()
     assertRecordBasis(snapshot, expected.recordBasis, getRecordDependencies(snapshot, commands))
@@ -67,10 +67,12 @@ export function createEmbedEditing({ session, pageId, index, targets, read, chan
     return Object.freeze({ type: 'convert', id, to, recordBasis: captureRecordBasis(snapshot, getRecordDependencies(snapshot, [{ type: 'convert_url_shape', id, to }])), selection: JSON.stringify(state.selectedIds) })
   }
   async function convert(value) {
-    if (pending || blocked() || read().embedEditing) throw new CanvasEditError('请先结束当前操作再转换。')
-    if (value.selection !== JSON.stringify(read().selectedIds) || read().selectedIds.length !== 1 || read().selectedIds[0] !== value.id) throw new CanvasEditError('画板或选择已变化，请重新选择转换对象。', 'conflict')
+    if (pending || blocked() || read().embedEditing) throw editError('embed.finishBeforeConvert')
+    if (value.selection !== JSON.stringify(read().selectedIds) || read().selectedIds.length !== 1 || read().selectedIds[0] !== value.id) {
+      throw editError('embed.changedBeforeConvert', [], { code: 'conflict' })
+    }
     const intent = conversionIntent(value.to)
-    if (!intent) throw new CanvasEditError('当前对象不可转换。')
+    if (!intent) throw editError('embed.cannotConvert')
     prepare()
     const commands = [{ type: 'convert_url_shape', id: intent.id, to: intent.to }], snapshot = session.store.getStoreSnapshot()
     assertRecordBasis(snapshot, value.recordBasis, getRecordDependencies(snapshot, commands))
@@ -124,7 +126,7 @@ export function createEmbedEditing({ session, pageId, index, targets, read, chan
       if (value.type === 'cancel') { if (!pending) cancel(); return true }
       if (value.type === 'submit') return submit()
       if (value.type === 'open') {
-        if (pending || blocked() || read().embedEditing) throw new CanvasEditError('请先结束当前操作再创建嵌入。')
+        if (pending || blocked() || read().embedEditing) throw editError('embed.finishBeforeCreate')
         prepare()
         const state = read()
         const snapshot = session.store.getStoreSnapshot()
@@ -134,14 +136,14 @@ export function createEmbedEditing({ session, pageId, index, targets, read, chan
       if (!read().embedEditing || pending) return false
       if (value.type === 'back') { draft(null, ''); return true }
       if (value.type === 'service') {
-        if (!EMBED_SERVICES.some(service => service.id === value.serviceId && service.available)) throw new CanvasEditError('此嵌入服务暂不可用。')
+        if (!EMBED_SERVICES.some(service => service.id === value.serviceId && service.available)) throw editError('embed.unavailable')
         draft(value.serviceId, ''); return true
       }
       if (value.type === 'update') {
-        if (typeof value.url !== 'string' || value.url.length > 8192) throw new CanvasEditError('网址超过大小上限。')
+        if (typeof value.url !== 'string' || value.url.length > 8192) throw editError('urlTooLong')
         draft(read().embedEditing.serviceId, value.url); return true
       }
-      throw new CanvasEditError('未知嵌入操作。')
+      throw editFault('Unknown embed action.')
     },
     beforeKeyboard(input) {
       const state = read()

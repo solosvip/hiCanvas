@@ -1,5 +1,4 @@
 import { screenToCanvas } from '../../renderer/geometry.js'
-import { CanvasEditError } from '../errors.js'
 import { createBrush } from './brush.js'
 import { createHandleGesture } from './handle-gesture.js'
 import { hitSelectionHandle, inSelectionBox, selectionHandleCursor } from './selection-handles.js'
@@ -8,6 +7,7 @@ import { isTouch } from './point-handles.js'
 import { matchesCanvasShortcut } from './shortcuts.js'
 import { holdsCommand } from './modifiers.js'
 import { createFrameDrag } from './frame-interaction.js'
+import { editError } from '../words.js'
 
 // Screen CSS pixels, independent of zoom. 2026-11-25 对照运行中的旧版逐帧观察。
 const threshold = 4
@@ -184,7 +184,9 @@ export function createSelectionTool(context) {
     // A refresh before the first preview has no runtime diff to conflict with.
     // Verify only captured targets/ancestors before using their old start poses;
     // unrelated remote records may change without cancelling this gesture.
-    if (!session.state.get().isGestureActive || [...gesture.expected].some(([id, value]) => JSON.stringify(index.getRecord(id)) !== value)) throw new CanvasEditError('拖动目标已被其他操作更改，本次拖动已取消。', 'conflict')
+    if (!session.state.get().isGestureActive || [...gesture.expected].some(([id, value]) => JSON.stringify(index.getRecord(id)) !== value)) {
+      throw editError('changed.drag', [], { code: 'conflict' })
+    }
     gesture.kind = 'dragging'
     let delta = { x: point.x - gesture.start.x, y: point.y - gesture.start.y }
     // Legacy native Shift toggles live and can change dominant axis mid-drag.

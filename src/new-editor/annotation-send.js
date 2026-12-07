@@ -44,7 +44,11 @@ export function createAnnotationSend({
   const saved = refused => boardSaved(session, refused)
   async function screenshot(id) {
     const result = await capture.run({ targetId: id, origin: 'toolbar' })
-    if (result.status !== 'complete') throw result.message ? new Error(result.message) : appError(busy[result.reason] ?? 'busyEditing')
+    // Why the editing layer stopped it, as it says it (its wording kept), or why it cannot now.
+    if (result.status !== 'complete') {
+      if (!result.message) throw appError(busy[result.reason] ?? 'busyEditing')
+      throw Object.assign(new Error(result.message), result.wording && { wording: result.wording })
+    }
     return { ...result, dataUrl: bytesDataUrl(result.mime, result.bytes) }
   }
   function tooLarge({ width, height }) {
@@ -136,7 +140,7 @@ export function createAnnotationSend({
     const asset = await channel.saveReference({
       anchorShapeId: id, fileName: aiSlidesAnnotationScreenshotFileName(now()), dataUrl: shot.dataUrl, mimeType: 'image/png',
     })
-    const target = await addRevisedSlides(session, id)
+    const target = await addRevisedSlides(session, id, interaction.state.get().language)
     try {
       const prompt = buildAiSlidesAnnotationEditPrompt({
         sourceSlidesShapeId: id, targetSlidesShapeId: target.id, pages: pages.map(shape => ({ id: shape.id, html: isGeneratedHtmlEmbed(shape) })),

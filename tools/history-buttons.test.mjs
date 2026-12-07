@@ -48,7 +48,7 @@ test('按钮变灰看 canRunAction：存盘中、拖动中不跟着变灰，getA
     assert.notEqual(f.interaction.state.get().mode, 'idle')
     assert.deepEqual([f.interaction.canRunAction('delete'), listed('delete')], [true, false], '拖动中')
     await f.pointer('up', 250, 250)
-    assert.throws(() => f.interaction.canRunAction('no-such-action'), /未知操作：no-such-action/)
+    assert.throws(() => f.interaction.canRunAction('no-such-action'), { detail: /Unknown action: no-such-action/ })
   } finally { release(); f.close() }
 })
 

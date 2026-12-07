@@ -93,9 +93,11 @@ test('拖动到一半、保存还没回来时也能切换，手势照常完成�
 test('非法的主题、偏好和多余的项都被拒绝，原来的不变；关闭后不可再设', async () => {
   const f = await creationFixture({ theme: { preference: 'dark' } })
   try {
-    for (const value of [null, 'dark', { theme: 'dark' }, { preference: 'auto' }, { system: 'system' }, { preference: 'light', system: '' }]) assert.throws(() => f.interaction.setTheme(value), /主题/, JSON.stringify(value))
+    for (const value of [null, 'dark', { theme: 'dark' }, { preference: 'auto' }, { system: 'system' }, { preference: 'light', system: '' }]) {
+      assert.throws(() => f.interaction.setTheme(value), { detail: /theme|preference|system/ }, JSON.stringify(value))
+    }
     assert.deepEqual(shown(f), ['dark', 'dark'])
-    for (const theme of [{ preference: 'auto' }, { system: 'system' }]) await assert.rejects(creationFixture({ theme }), /主题/)
+    for (const theme of [{ preference: 'auto' }, { system: 'system' }]) await assert.rejects(creationFixture({ theme }), { detail: /theme|preference|system/ })
   } finally { f.close() }
   assert.throws(() => f.interaction.setTheme({ preference: 'light' }), /已关闭/)
 })

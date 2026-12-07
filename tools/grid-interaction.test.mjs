@@ -82,7 +82,7 @@ test('网格是不可变会话状态：公开读写、两窗口独立、无保�
     const grid = f.interaction.state.get().overlays.find(o => o.kind === 'grid')
     assert.equal(grid.spacing, 10)
     assert.ok(Object.isFrozen(grid))
-    assert.throws(() => f.interaction.setSnappingPreferences({ grid: false, enabled: 'yes' }), /吸附/)
+    assert.throws(() => f.interaction.setSnappingPreferences({ grid: false, enabled: 'yes' }), { detail: /Snapping/ })
     assert.equal(f.interaction.getSnappingPreferences().grid, true)
     f.interaction.setCamera({ x: 13, y: -7, z: .5 })
     f.interaction.setSnappingPreferences({ grid: false })

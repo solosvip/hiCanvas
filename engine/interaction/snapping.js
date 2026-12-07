@@ -4,8 +4,12 @@ import { snapConnectionPoint } from './control-point-snap.js';
 import { gridDescription, gridMove, gridPoint } from './grid-snapping.js';
 import { snapResize } from './resize-snapping.js';
 import { holdsCommand } from './modifiers.js';
+import { editFault } from '../words.js'
 function checkedPreferences(patch, previous) {
-  if (!patch || typeof patch !== 'object' || Array.isArray(patch) || Object.entries(patch).some(([key, value]) => !['enabled', 'controlPoints', 'grid'].includes(key) || typeof value !== 'boolean')) throw new Error('吸附偏好需要已登记的布尔选项。');
+  if (!patch || typeof patch !== 'object' || Array.isArray(patch)
+    || Object.entries(patch).some(([key, value]) => !['enabled', 'controlPoints', 'grid'].includes(key) || typeof value !== 'boolean')) {
+    throw editFault('Snapping takes only its registered true-or-false options.', 'interaction');
+  }
   return Object.freeze({
     ...previous,
     ...patch
@@ -36,7 +40,7 @@ export function createSnapping(context, options) {
   // The host chooses its primary modifier; the pure engine never sniffs an OS.
   // macOS native samples invert bounds with Command, while Control continues
   // to own the existing connection policy and must not change note drags.
-  if (!['meta', 'control'].includes(context.snapModifier)) throw new Error('吸附修饰键需要 meta 或 control。');
+  if (!['meta', 'control'].includes(context.snapModifier)) throw editFault('The snapping key must be meta or control.', 'interaction');
   let preferences = checkedPreferences(options, {
     enabled: false,
     grid: false,

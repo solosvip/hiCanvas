@@ -3,6 +3,7 @@ import { adjacentNote, noteCentredAt, noteGeometry, noteIsRtl } from './note-geo
 import { canvasOwnsFocus } from './keyboard-input.js'
 import { hoveredPoint, pointUnder } from './point-handles.js'
 import { holdsCommand } from './modifiers.js'
+import { editError } from '../words.js'
 
 export function createNoteEditing(context, editing) {
   const { index, targets, read, change, session } = context
@@ -42,7 +43,7 @@ export function createNoteEditing(context, editing) {
       // the neighbour plan after each bounded replay, never reuse stale poses.
       const result = await editing.finish(() => {
         const latest = index.getRecord(source.id)
-        if (!latest || !targets.isSelectable(latest.id)) throw new Error('续建源便签已不可编辑。')
+        if (!latest || !targets.isSelectable(latest.id)) throw editError('changed.noteSource', [], { code: 'interaction' })
         adjacent = adjacentNote(context, latest, direction, id)
         return adjacent.commands
       })

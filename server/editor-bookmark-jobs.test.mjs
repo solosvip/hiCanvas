@@ -3,7 +3,7 @@ import '../tools/renderer-test-fonts.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createCanvasSnapshot } from '../model/index.js'
-import { createCanvasInteraction, createEditorSession, executeCanvasCommands } from '../engine/index.js'
+import { createCanvasInteraction, createEditorSession, describeEdit, executeCanvasCommands } from '../engine/index.js'
 import { memoryHost } from './fixtures/editor-session-fixture.mjs'
 
 const url = 'https://site.example.invalid/old', info = { title: '新标题', description: '描述', url }
@@ -176,8 +176,11 @@ test('存上以后临时文件没清干净：书签照样存上，编辑层自�
   const result = await pending
   assert.deepEqual([result.status, result.cleanupFailed], ['applied', true])
   assert.equal(own(host).length, 1)
-  // One sentence, without 「。；」.
-  assert.deepEqual(ui.state.get().lastNotice, { source: 'bookmark', message: '书签文字已读取，部分图片未能读取；本次临时文件未完全清理，请稍后重试。' })
+  // One sentence, without 「。；」, said in the 界面语言 where it is shown (#542).
+  const notice = ui.state.get().lastNotice
+  assert.deepEqual([notice.source, notice.message], ['bookmark', '书签文字已读取，部分图片未能读取；本次临时文件未完全清理，请稍后重试。'])
+  assert.equal(describeEdit(notice, 'en'),
+    'The bookmark’s text was read, but some of its images couldn’t be; some temporary files weren’t cleared. Try again later.')
 })
 
 test('销毁窗口时不抢先释放提交中的资源，等待本机保存最终结果再收尾', async t => {

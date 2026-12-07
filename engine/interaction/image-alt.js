@@ -1,6 +1,7 @@
 import { captureRecordBasis, assertRecordBasis } from '../record-basis.js'
 import { getRecordDependencies } from '../record-dependencies.js'
 import { editableMedia } from '../commands/crop-image.js'
+import { editError, editFault } from '../words.js'
 
 // A picture's or a video's description (#443). Native toolbar input (#137, isolated CDP, 2026-11-26): Enter/outside save;
 // Escape preserves the original text. Drafts stay outside Store and history.
@@ -8,7 +9,8 @@ export function createImageAlt({ session, read, change, prepare }) {
   let basis = null, disposed = false, pending = null
   const cancel = () => { basis = null; if (!disposed && read().imageAltEditing) change({ imageAltEditing: null }) }
   function start(id = read().selectedIds.length === 1 && read().selectedIds[0]) {
-    if (session.state.get().isSubmitting || session.state.get().isGestureActive || read().toolId !== 'select' || read().selectedIds.length !== 1 || read().selectedIds[0] !== id) throw new Error('请先结束当前操作并选择一张未锁定图片。')
+    if (session.state.get().isSubmitting || session.state.get().isGestureActive || read().toolId !== 'select' || read().selectedIds.length !== 1
+      || read().selectedIds[0] !== id) throw editError('alt.selectOne', [], { code: 'interaction' })
     const shape = editableMedia(session.store, id)
     prepare()
     const snapshot = session.store.getStoreSnapshot()
@@ -21,7 +23,7 @@ export function createImageAlt({ session, read, change, prepare }) {
     const draft = read().imageAltEditing, expected = basis
     if (!draft || disposed) return false
     const shape = editableMedia(session.store, draft.id)
-    if (session.state.get().isSubmitting || session.state.get().isGestureActive) throw new Error('编辑描述期间画板已变化，请重试。')
+    if (session.state.get().isSubmitting || session.state.get().isGestureActive) throw editError('alt.changed', [], { code: 'interaction' })
     const commands = [{ type: 'set_image_alt_text', id: draft.id, altText: draft.text }], snapshot = session.store.getStoreSnapshot()
     assertRecordBasis(snapshot, expected, getRecordDependencies(snapshot, commands))
     if (draft.text === (shape.props.altText || '')) { cancel(); return false }
@@ -38,9 +40,9 @@ export function createImageAlt({ session, read, change, prepare }) {
       if (value.type === 'start') return start(value.id)
       if (value.type === 'finish') return finish()
       if (value.type === 'cancel') { cancel(); return true }
-      if (value.type !== 'update') throw new Error('未知图片描述操作。')
+      if (value.type !== 'update') throw editFault('Unknown image description action.', 'interaction')
       if (!read().imageAltEditing) return false
-      if (typeof value.text !== 'string' || value.text.length > 10000) throw new Error('替代文字不能超过 10000 字。')
+      if (typeof value.text !== 'string' || value.text.length > 10000) throw editError('alt.tooLong', [10000], { code: 'interaction' })
       change({ imageAltEditing: Object.freeze({ ...read().imageAltEditing, text: value.text }) }); return true
     },
     beforeKeyboard(input) {
