@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createCanvasSnapshot } from '../model/index.js'
 import { executeCanvasCommands, recordCanvasTransaction, undoCanvasTransaction, redoCanvasTransaction, CanvasEditError } from '../engine/index.js'
-import { shapeToPagePoint, getShapeBounds, getShapeBox } from '../renderer/geometry.js'
+import { shapeToPagePoint, getShapeBounds, getShapeBox, getShapeTextLayout } from '../renderer/geometry.js'
 
 const id = name => `shape:${name}`
 const create = (name, extra = {}) => ({ type: 'create_shape', id: id(name), shapeType: 'geo', props: { w: 100, h: 50 }, ...extra })
@@ -149,7 +149,8 @@ test('文字整体改字号倍率，横向边框改换行宽度；翻转后文�
   assert.deepEqual(scaled.props.richText, initial.store[id('A')].props.richText)
   const width = run(initial, { ...command, scale: { x: 2, y: 1 }, mode: 'resize_bounds', handle: 'right' }).snapshot.store[id('A')]
   assert.equal(width.props.scale, 1)
-  assert.equal(width.props.w, 400)
+  // Twice the width it shows, its words' (#552), not twice the 200 it keeps.
+  near(width.props.w, 2 * getShapeTextLayout(initial.store[id('A')]).w)
   assert.equal(width.props.autoSize, false)
   point(width, { x: 400, y: 150 })
   const unlocked = run(initial, { ...command, lockAspectRatio: false }).snapshot.store[id('A')]

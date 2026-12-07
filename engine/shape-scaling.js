@@ -1,4 +1,4 @@
-import { getShapeBox } from '../renderer/geometry.js'
+import { getShapeBox, getShapeTextLayout } from '../renderer/geometry.js'
 import { CanvasEditError } from './errors.js'
 import { getEmbedService } from '../model/index.js'
 
@@ -79,13 +79,20 @@ const rules = Object.freeze({
   // Native custom image/draft/slides frame placeholders, 2026-11-25:
   // top-right (+100,-30) maps 320x240 -> 420x270, minimum 1x1.
   frame: { lockAspectRatio: () => false, stretch: stretchBox, resize: box },
+  // A side dragged makes a text of fixed width, from the width it shows: one that follows its words
+  // keeps a width of its own that is not that one (#552).
   text: {
     lockAspectRatio: ({ mode, handle }) => !(mode === 'resize_bounds' && ['left', 'right'].includes(handle)),
     resize: (shape, scale, _bounds, { mode, handle }) => mode === 'resize_bounds' && ['left', 'right'].includes(handle)
-      ? { ...shape.props, w: dimension(shape.props.w * Math.abs(scale.x)), autoSize: false }
+      ? { ...shape.props, w: dimension(shownTextWidth(shape) * Math.abs(scale.x)), autoSize: false }
       : { ...shape.props, scale: Math.max(0.01, shape.props.scale * Math.max(Math.abs(scale.x), Math.abs(scale.y))) }
   }
 })
+
+// A text's width as it shows, before its scale: its own when of fixed width, its words' when it follows them.
+function shownTextWidth(shape) {
+  return shape.props.autoSize ? getShapeTextLayout(shape).w : shape.props.w
+}
 
 export const canStretchShape = shape => Object.hasOwn(rules, shape.type) && typeof rules[shape.type].stretch === 'function'
 
