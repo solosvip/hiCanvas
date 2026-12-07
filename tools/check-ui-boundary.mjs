@@ -7,11 +7,14 @@ import { importSpecifiers } from './source-imports.mjs'
 // only through its public entry, the renderer only for its icons and plain geometry, and of
 // packages only React, the MIT state packages, the locked Lucide and Radix (never tldraw's
 // restricted ones); outside the parts' own folder (ui/kit/) it reaches them only through their
-// entry (#442). The product (src/) reaches ui/ only through its two entries and the style sheets.
+// entry (#442). The minimal interface (ui/minimal/, #444) reaches of ui/ only the parts' entry and
+// the words, none of the default interface. The product (src/) reaches ui/ only through its entries
+// and the style sheets.
 const projectRoot = fileURLToPath(new URL('../', import.meta.url))
 const reachable = new Set(['engine/index.js', 'renderer/icons.js', 'renderer/geometry.js'])
 const packages = /^(?:react|react-dom|@tldraw\/state|@tldraw\/state-react|lucide-react|radix-ui)(?:\/|$)/
-const entries = new Set(['ui/index.js', 'ui/kit/index.js', 'ui/kit/kit.css', 'ui/ui.css'])
+const entries = new Set(['ui/index.js', 'ui/kit/index.js', 'ui/kit/kit.css', 'ui/ui.css', 'ui/minimal/index.js', 'ui/minimal/minimal.css'])
+const minimalReach = new Set(['ui/kit/index.js', 'ui/text.js'])
 
 async function files(root, folder) {
   const found = []
@@ -41,6 +44,8 @@ export async function checkUiBoundary({ root = projectRoot } = {}) {
       if (!target.startsWith('ui/') && !reachable.has(target)) problems.push(`${file} 越过界面层的边界引用了 ${target}`)
       else if (target.startsWith('ui/kit/') && !file.startsWith('ui/kit/') && target !== 'ui/kit/index.js') {
         problems.push(`${file} 没经零件入口 ui/kit/index.js 引用了零件内部的 ${target}`)
+      } else if (file.startsWith('ui/minimal/') && target.startsWith('ui/') && !target.startsWith('ui/minimal/') && !minimalReach.has(target)) {
+        problems.push(`${file} 是极简界面，只能用零件入口和文字表，不能引用默认界面的 ${target}`)
       }
     }
   }

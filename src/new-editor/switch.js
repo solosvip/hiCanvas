@@ -11,3 +11,6 @@ export function wantsNewEditor({ search = '', storage = null } = {}) {
     return asked === 'new' || asked !== 'old' && storage?.getItem(KEY) === 'new'
   } catch { return asked === 'new' }
 }
+
+// The minimal interface (#444) in place of the default one, for this opening only: `?ui=minimal`.
+export const wantsMinimalUi = ({ search = '' } = {}) => new URLSearchParams(search).get('ui') === 'minimal'

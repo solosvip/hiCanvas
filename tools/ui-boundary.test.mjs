@@ -19,14 +19,20 @@ async function board(files) {
   return root
 }
 
-test('界面层只经编辑层入口、图标和纯几何、允许的包往外引用，零件只经零件入口', async () => {
+test('界面层只经编辑层入口、图标和纯几何、允许的包往外引用，零件只经零件入口，极简界面不碰默认界面', async () => {
   const fine = {
     'ui/kit/index.js': ["import { createElement } from 'react'", "import { DropdownMenu } from 'radix-ui'", "import { X } from 'lucide-react'",
       "export * from './menu.js'"].join('\n'),
     'ui/kit/menu.js': "import { useValue } from '@tldraw/state-react'\nexport const menu = 1",
     'ui/index.js': ["import { canvasActions } from '../engine/index.js'", "import { iconMarkup } from '../renderer/icons.js'",
       "import { checkedCamera } from '../renderer/geometry.js'", "import { menu } from './kit/index.js'"].join('\n'),
-    'src/app.jsx': "import { Menu } from '../ui/kit/index.js'\nimport '../ui/kit/kit.css'\nimport { CanvasUi } from '../ui/index.js'",
+    'ui/text.js': 'export const uiText = {}',
+    // The minimal interface (#444): the parts' entry, the words and its own files.
+    'ui/minimal/index.js': ["import { ToolButton } from '../kit/index.js'", "import { uiText } from '../text.js'",
+      "import { canvasShortcutFor } from '../../engine/index.js'", "import { bar } from './bar.js'"].join('\n'),
+    'ui/minimal/bar.js': 'export const bar = 1',
+    'src/app.jsx': ["import { Menu } from '../ui/kit/index.js'", "import '../ui/kit/kit.css'", "import { CanvasUi } from '../ui/index.js'",
+      "import { mountMinimalUi } from '../ui/minimal/index.js'", "import '../ui/minimal/minimal.css'"].join('\n'),
   }
   const root = await board(fine)
   try { await checkUiBoundary({ root }) } finally { await rm(root, { recursive: true, force: true }) }
@@ -39,6 +45,9 @@ test('界面层只经编辑层入口、图标和纯几何、允许的包往外�
     [{ 'ui/index.js': "const name = 'x'\nexport const later = () => import(name)" }, /动态引用没写明路径/],
     [{ 'src/app.jsx': "import { ToolButton } from '../ui/kit/buttons.js'" }, /没经公开入口引用了界面层内部的 ui\/kit\/buttons\.js/],
     [{ 'ui/index.js': "import { menuOffset } from './kit/tokens.js'" }, /没经零件入口 ui\/kit\/index\.js 引用了零件内部的 ui\/kit\/tokens\.js/],
+    [{ 'ui/minimal/bar.js': "import { Toolbar } from '../toolbar.js'" }, /是极简界面，只能用零件入口和文字表，不能引用默认界面的 ui\/toolbar\.js/],
+    [{ 'ui/minimal/bar.js': "import { CanvasUi } from '../index.js'" }, /是极简界面.*不能引用默认界面的 ui\/index\.js/],
+    [{ 'src/app.jsx': "import { bar } from '../ui/minimal/bar.js'" }, /没经公开入口引用了界面层内部的 ui\/minimal\/bar\.js/],
   ]
   for (const [files, message] of cases) {
     const bad = await board({ ...fine, ...files })

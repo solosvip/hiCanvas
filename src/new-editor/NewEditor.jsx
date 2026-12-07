@@ -5,6 +5,7 @@ import { mountNewEditor } from './mount.js'
 import { editorActor } from './actor.js'
 import '../../ui/kit/kit.css'
 import '../../ui/ui.css'
+import '../../ui/minimal/minimal.css'
 import './new-editor.css'
 
 const tabStorage = () => { try { return window.sessionStorage } catch { return null } }
@@ -13,7 +14,8 @@ const tabStorage = () => { try { return window.sessionStorage } catch { return n
 // writes the board while it is shown: the old editor and its whole-board saves are not
 // mounted at all. Opening, failing to open and failing to save look as they do in the old
 // app (.cowart-status, .hicanvas-save-feedback); notices that stay up stack in one column.
-export default function NewEditor() {
+// `minimalUi`: the minimal interface over the board in place of the default one (#444).
+export default function NewEditor({ minimalUi = false }) {
   const area = useRef(null), host = useRef(null), notices = useRef(null), toasts = useRef(null)
   const [status, setStatus] = useState({ opening: true })
   const [attempt, setAttempt] = useState(0)
@@ -24,7 +26,7 @@ export default function NewEditor() {
     setStatus({ opening: true })
     mountNewEditor(host.current, {
       channel: createCanvasChannel(), actor: editorActor(boardId, tabStorage()), boardId, signal: abandoned.signal,
-      notices: notices.current, toasts: toasts.current, dropArea: area.current,
+      notices: notices.current, toasts: toasts.current, dropArea: area.current, minimalUi,
       onStatus: next => { if (!abandoned.signal.aborted) setStatus(next) },
     }).then(release => {
       if (abandoned.signal.aborted) return release()
@@ -38,7 +40,7 @@ export default function NewEditor() {
       abandoned.abort()
       if (dispose) queueMicrotask(dispose)
     }
-  }, [attempt])
+  }, [attempt, minimalUi])
   return (
     <main className="hicanvas-new-editor" aria-label="hiCanvas 无限画布" ref={area}>
       <div className="hicanvas-new-editor-host" ref={host} />
