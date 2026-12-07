@@ -5,11 +5,10 @@ import { canvasShortcutFor } from '../engine/index.js'
 import { IconButton, Menu, MenuGroup } from './kit/index.js'
 import { chosenRowsFor, useMenuRows } from './menu-rows.js'
 import { useAfterClose } from './row-button.js'
-import { uiText } from './text.js'
+import { useUiText } from './language.js'
 import { viewRows } from './view-rows.js'
 import { PreferencesMenu } from './preferences-menu.js'
 
-const text = uiText.mainMenu, words = uiText.actions
 
 // What the menu shows and what can be pressed now, by name: the history ('undo', 'redo'), the
 // actions on what is chosen, the moves of the view, whether there is anything on the board
@@ -42,6 +41,9 @@ export function mainMenuState(interaction) {
 // chosen runs once the menu has closed (useAfterClose); 透明 and the preferences leave it open.
 // `navigate` moves the view.
 export function MainMenu({ interaction, navigate, onError }) {
+  const all = useUiText()
+  const text = all.mainMenu
+  const words = all.actions
   const [open, setOpen] = useState(false)
   const opener = useRef(null), afterClose = useAfterClose(opener, onError)
   const state = new Set(useValue('main menu', () => (open ? mainMenuState(interaction) : []).join(' '), [interaction, open]).split(' '))
@@ -74,7 +76,7 @@ export function MainMenu({ interaction, navigate, onError }) {
     h(MenuGroup, null, chosen && action('toggle-lock'), action('unlock-all', content)),
     h(MenuGroup, null, row('select-all', text.selectAll, canvasShortcutFor('selection-all'), () => interaction.select('all'), content)))
   const view = sub('view', text.view,
-    h(MenuGroup, null, viewRows.map(([name, id]) => row(id, uiText.navigation.actions[name], canvasShortcutFor({ navigate: name }), () => navigate(name),
+    h(MenuGroup, null, viewRows.map(([name, id]) => row(id, all.navigation.actions[name], canvasShortcutFor({ navigate: name }), () => navigate(name),
       state.has(name)))))
   const trigger = h(IconButton, { icon: MenuIcon, label: text.name, tooltip: false, ref: opener, 'data-testid': 'main-menu.button' })
   return h(Menu, { trigger, open, onOpenChange: setOpen, className: 'ui-main-menu', onCloseAutoFocus: afterClose.onCloseAutoFocus },
@@ -83,5 +85,5 @@ export function MainMenu({ interaction, navigate, onError }) {
       row('insert-media', text.media, canvasShortcutFor({ media: true }), () => interaction.pressToolbarButton({ media: true }))),
     // 偏好, then the row that opens 键盘快捷方式 (#459), which shows no keys, as the old one's.
     h(MenuGroup, null, h(PreferencesMenu, { interaction, onError }),
-      row('keyboard-shortcuts-button', uiText.shortcuts.name, null, () => interaction.setDialog('shortcuts'))))
+      row('keyboard-shortcuts-button', all.shortcuts.name, null, () => interaction.setDialog('shortcuts'))))
 }

@@ -2,9 +2,8 @@ import { createElement as h, useEffect, useRef, useState } from 'react'
 import { Check, ChevronDown, Download, FileCode, Film, Image } from 'lucide-react'
 import { Icon, IconButton, Menu, MenuItem, unmasked } from './kit/index.js'
 import { ANNOTATION_STATUS_TIME } from './annotation-buttons.js'
-import { uiText } from './text.js'
+import { useUiText } from './language.js'
 
-const text = uiText.exportMenu
 // Each format's icon, drawn as SVG as the old menu's are.
 const icons = Object.freeze({ film: unmasked(Film), image: unmasked(Image), html: unmasked(FileCode) })
 const tick = unmasked(Check), arrow = unmasked(Download), chevron = unmasked(ChevronDown)
@@ -20,6 +19,7 @@ const tick = unmasked(Check), arrow = unmasked(Download), chevron = unmasked(Che
 // greys it while there is nothing to export (a slide set without pages). Where `run` answers with
 // `online`, the online addresses what was exported still needs, its hint names them once it is done.
 export function ExportMenu({ formats, run, testId, disabled = false }) {
+  const text = useUiText().exportMenu
   const [open, setOpen] = useState(false), [status, setStatus] = useState('idle')
   const [progress, setProgress] = useState(null), [failure, setFailure] = useState(null), [notice, setNotice] = useState(null)
   const running = useRef(null)

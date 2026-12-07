@@ -8,6 +8,7 @@ import { UiRoot } from '../ui/kit/index.js'
 import { StylePanel } from '../ui/style-panel.js'
 import { leaving, typedSize } from '../ui/ai-frame-size.js'
 import { creationFixture } from './creation-test-fixture.mjs'
+import { drawInEnglish, noChinese } from './ui-english-render.mjs'
 
 // #441, 功能清单 C05: the AI frame's part of the style panel, as the old one's on 2026-12-05; the
 // native check style-panel holds its look to the old readings. As in the old one, the panel is
@@ -137,5 +138,19 @@ test('画笔在手、框还选着时这一段也在，按比例改得到框，�
     f.interaction.setTool('geo')
     assert.equal(f.interaction.getAiFrameSize().w, 512, '换工具放回草稿')
     assert.equal(f.session.store.get('shape:ai').props.w, 512)
+  } finally { f.close() }
+})
+
+test('界面语言是英文时，AI 框尺寸一段是英文，没有一个中文字（#538）', async () => {
+  const f = await creationFixture({ commands: shapes })
+  try {
+    await choose(f, 'shape:ai')
+    const panel = drawInEnglish(f.interaction, h(UiRoot, { theme: 'light' },
+      h(StylePanel, { interaction: f.interaction, theme: 'light', onError: nothing })))
+    noChinese(panel)
+    assert.match(panel, /aria-label="AI Frame Size"/)
+    assert.match(panel, />Size<.*>Aspect Ratio</)
+    assert.equal(attribute(panel, 'style.ai.lock', 'aria-label'), 'Lock Aspect Ratio')
+    assert.equal(attribute(panel, 'style.ai.w', 'aria-label'), 'AI Frame Width')
   } finally { f.close() }
 })

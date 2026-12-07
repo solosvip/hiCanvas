@@ -8,6 +8,7 @@ import { GenerationPanel } from '../ui/generation-panel.js'
 import { createImageGeneration } from '../src/new-editor/image-generation.js'
 import { buildAiDraftGenerationPrompt } from '../src/agent-prompts.js'
 import { creationFixture } from './creation-test-fixture.mjs'
+import { drawInEnglish, noChinese } from './ui-english-render.mjs'
 
 // #447 part 2: the panel under a chosen AI web page frame. How it looks, where it stands and what it sends
 // are held to the old one's readings by the native check draft-panel; here, what decides each of them.
@@ -111,5 +112,19 @@ test('没有参考图时说「Reference images: none」、不带图片；框已�
     await f.session.commitCommands([{ type: 'delete', ids: ['shape:page'] }])
     await assert.rejects(generation.submitDraft({ id: 'shape:page', prompt: '首页' }), /原目标已删除，未发送请求。/)
     assert.equal(channel.calls.filter(([name]) => name === 'askAgent').length, 1)
+  } finally { f.close() }
+})
+
+test('界面语言是英文时，AI 网页框的面板是英文，没有一个中文字（#538）', async () => {
+  const f = await creationFixture({ commands: [page] })
+  try {
+    const generation = createImageGeneration({ session: f.session, channel: stand(), pageId: pageOf(f) })
+    await settled()
+    f.interaction.select('first')
+    const panel = drawInEnglish(f.interaction, h(UiRoot, { theme: 'light' }, h(GenerationPanel, { interaction: f.interaction, generation, onError() {} })))
+    noChinese(panel)
+    assert.match(panel, /aria-label="AI Web Page Generation"/)
+    assert.match(panel, /placeholder="Describe the web page you want"/)
+    assert.match(panel, /aria-label="Send Draft Request"[^>]*><span>Send<\/span>/)
   } finally { f.close() }
 })

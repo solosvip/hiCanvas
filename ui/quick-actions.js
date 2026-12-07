@@ -5,15 +5,15 @@ import { Copy, Redo2, Trash2, Undo2 } from 'lucide-react'
 import { canvasShortcutFor } from '../engine/index.js'
 import { ActionsMenu } from './actions-menu.js'
 import { press, rowButton } from './row-button.js'
-import { uiText } from './text.js'
+import { useUiText } from './language.js'
 
-const text = uiText.quickActions
 
 // The quick buttons in the row at the top left (#439), as the old ones: undo, redo, delete and
 // duplicate, greyed when there is nothing for them, their names with their keys, then the 操作
 // button and its panel, which `opens` below it, or above it in the tab over the toolbar (#451). One
 // stop for the Tab key, the arrows moving along it.
 export function QuickActions({ interaction, opens = 'below', onError }) {
+  const text = useUiText().quickActions
   const [undo, redo, remove, duplicate] = useValue('quick actions', () => [
     interaction.canUndo(), interaction.canRedo(), interaction.canRunAction('delete'), interaction.canRunAction('duplicate'),
   ].map(Number).join(''), [interaction])

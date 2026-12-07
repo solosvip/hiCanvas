@@ -10,6 +10,7 @@ import { StylePanel } from '../ui/style-panel.js'
 import { alignRow, panelStyles } from '../ui/style-panel-model.js'
 import { styleIcons } from '../ui/style-icons.js'
 import { creationFixture } from './creation-test-fixture.mjs'
+import { drawInEnglish, noChinese } from './ui-english-render.mjs'
 
 // #441: the rules the old style panel was read to follow on 2026-12-05 and 2026-12-07 (#435: hidden
 // under the select tool, the tool's own styles under the others); the native check style-panel
@@ -267,5 +268,32 @@ test('增强辅助功能模式（H25）：前三段每一排上面有名字（�
     assert.deepEqual(headings(draw(f)), ['颜色', '不透明度', '填充', '线型', '尺寸'])
     f.interaction.setPreferences({ enhancedAccessibility: false })
     assert.deepEqual(headings(draw(f)), [])
+  } finally { f.close() }
+})
+
+test('界面语言是英文时，样式面板的组名和每个选择都是英文，没有一个中文字（#538）', async () => {
+  const f = await creationFixture({ commands: shapes })
+  try {
+    const english = () => drawInEnglish(f.interaction, h(UiRoot, { theme: 'light' },
+      h(StylePanel, { interaction: f.interaction, theme: 'light', onError: nothing })))
+    f.interaction.setTool('draw')
+    const drawing = english()
+    noChinese(drawing)
+    assert.match(drawing, /aria-label="Styles"/)
+    assert.match(drawing, /aria-label="Color — Blue"/)
+    assert.match(drawing, /aria-label="Opacity — 100%"/)
+    f.interaction.setTool('text')
+    const text = english()
+    noChinese(text)
+    assert.match(text, /aria-label="Font — Handwriting"/)
+    assert.match(text, /aria-label="Align — Left"/)
+    f.interaction.setTool('arrow')
+    const arrow = english()
+    noChinese(arrow)
+    assert.match(arrow, />Arrowheads</)
+    f.interaction.setTool('geo')
+    const box = english()
+    noChinese(box)
+    assert.match(box, /Shape — Rectangle/)
   } finally { f.close() }
 })

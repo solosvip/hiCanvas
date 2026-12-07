@@ -5,9 +5,8 @@ import { Slider as S } from 'radix-ui'
 import { contextToolbarGap, Icon, IconButton, Menu, MenuCheckItem } from './kit/index.js'
 import { AnnotationButtons } from './annotation-buttons.js'
 import { useSliderSteps } from './slider-steps.js'
-import { uiText } from './text.js'
+import { useUiText } from './language.js'
 
-const text = uiText.imageToolbar
 const aspects = ['original', 'square', 'circle', 'landscape', 'portrait', 'wide']
 const stayOpen = event => event.preventDefault()
 // A button on a media toolbar, left out of Tab's order, as the old one's (Tab there goes from shape to shape).
@@ -22,6 +21,7 @@ const button = toolbarButton
 // in its place, `download(file)` saves its own, `annotate(kind, id)` sends it with its annotations
 // (annotation-buttons.js).
 export function ImageParts({ interaction, image, media, run }) {
+  const text = useUiText().imageToolbar
   return h(Fragment, null,
     button('tool.image-replace', { icon: ImageUp, label: text.replace, onClick: () => run(() => media.replace(image.id)) }),
     button('tool.image-crop', { icon: Crop, label: text.crop, onClick: () => run(() => interaction.cropImage({ type: 'start', id: image.id })) }),
@@ -39,6 +39,7 @@ export function ImageParts({ interaction, image, media, run }) {
 // old one's; Esc there ends cropping too, the keys going back to the board, as the old one's. Before
 // 确定 a line, drawn as its left edge.
 export function CropParts({ interaction, image, run }) {
+  const text = useUiText().imageToolbar
   const zoom = useValue('crop zoom', () => interaction.state.get().cropZoom, [interaction])
   const [moving, setMoving] = useState(null)
   const zooming = useRef(false), thumb = useRef(null), escaped = useRef(false)

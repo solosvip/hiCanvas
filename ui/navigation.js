@@ -8,9 +8,8 @@ import { Menu, MenuItem, minimapBreakpoint, navigationBreakpoint, zoomMenuOffset
 import { press, rowButton } from './row-button.js'
 import { useRemembered } from './remembered.js'
 import { viewRows } from './view-rows.js'
-import { uiText } from './text.js'
+import { useUiText } from './language.js'
 
-const text = uiText.navigation
 // The old app's test ids, which the new one keeps, so that the same steps find the same parts.
 const menuRows = Object.freeze(viewRows.map(([action, id]) => [action, `zoom-menu.${id}`]))
 export const zoomPercent = z => `${Math.round(z * 100)}%`
@@ -23,6 +22,7 @@ export const zoomPercent = z => `${Math.round(z * 100)}%`
 // the old interface. A window 840 wide or less shows the percentage alone, one 580 wide or less
 // none of it. The view moves through `navigate`, the host's, which keeps its clock.
 export function Navigation({ interaction, navigate, attachMinimap, width, onError }) {
+  const text = useUiText().navigation
   const zoom = useValue('navigation zoom', () => interaction.state.get().camera.z, [interaction])
   // Read as one string, so that the panel draws again only when one of them changes.
   const possible = new Set(useValue('navigation possible',

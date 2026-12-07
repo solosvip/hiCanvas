@@ -2,14 +2,13 @@ import { createElement as h, useEffect, useId, useRef, useState } from 'react'
 import { useValue } from '@tldraw/state-react'
 import { EMBED_SERVICES } from '../engine/index.js'
 import { Dialog, TextButton, TextField } from './kit/index.js'
-import { uiText } from './text.js'
+import { useUiText } from './language.js'
 
-const text = uiText.embedDialog
 
 // The line under the field for the editing layer's draft (`embedEditing`): how to start while
 // nothing is written, that it will not do while the address is not one the service takes, and an
-// empty line (kept, so nothing moves) once it is.
-export function embedHint(draft) {
+// empty line (kept, so nothing moves) once it is; in the dialog's words `text`.
+export function embedHint(draft, text) {
   if (!draft.url) return text.hint
   return draft.valid ? ' ' : text.invalid
 }
@@ -31,6 +30,7 @@ export function EmbedDialog({ interaction }) {
 
 // Drawn anew each time it opens, so that what one opening said is gone by the next.
 function OpenEmbedDialog({ interaction }) {
+  const text = useUiText().embedDialog
   const shown = useValue('embed dialog', () => JSON.stringify(interaction.state.get().embedEditing), [interaction])
   const [failure, setFailure] = useState(null)
   const field = useRef(null), id = useId()
@@ -79,5 +79,5 @@ function OpenEmbedDialog({ interaction }) {
     })),
   h('div', {
     id: `${id}-hint`, className: 'ui-url-hint', role: failure ? 'alert' : undefined, 'data-wrong': Boolean(failure || (draft.url && !draft.valid)) || undefined,
-  }, failure ?? embedHint(draft)))
+  }, failure ?? embedHint(draft, text)))
 }

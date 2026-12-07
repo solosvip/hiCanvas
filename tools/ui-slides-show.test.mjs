@@ -8,6 +8,7 @@ import { SlidesShow } from '../ui/slides-show.js'
 import { uiText } from '../ui/text.js'
 import { createImageGallery } from './renderer-preview/image-fixtures.js'
 import { memoryTransport } from './renderer-preview/transport.js'
+import { drawInEnglish, noChinese } from './ui-english-render.mjs'
 
 // #447 part 4: a slide set's show as the interface draws it first (before its pages are measured and
 // drawn by the host). Where its parts stand, how they look and what pressing and the keys do are held to
@@ -25,7 +26,7 @@ async function setup() {
   const session = await createEditorSession({ actor: 'ui-slides-show', transport: memoryTransport(snapshot) })
   const interaction = createCanvasInteraction({ session, edgeScrolling: false })
   const draw = (id, width = 1440) => renderToStaticMarkup(h(SlidesShow, { interaction, id, media: {}, width, onClose() {} }))
-  return { draw, close: () => { interaction.dispose(); session.dispose() } }
+  return { interaction, draw, close: () => { interaction.dispose(); session.dispose() } }
 }
 const labels = markup => [...markup.matchAll(/aria-label="([^"]+)"/g)].map(([, label]) => label)
 
@@ -67,4 +68,18 @@ test('演示页的字：页数、跳转和页名按第几页说', () => {
   const text = uiText.slidesShow
   assert.deepEqual([text.counter(2, 5), text.jump(3), text.page(4), text.preview(1)], ['2 / 5', '跳转到第 3 页', '第 4 页', '第 1 页预览'])
   assert.deepEqual([text.deck(''), text.deck('AI Slides'), text.deck('路演')], ['AI 幻灯片', 'AI 幻灯片', '路演'])
+})
+
+test('界面语言是英文时，演示页的按钮和页名都是英文，没有一个中文字（#538）', async () => {
+  const f = await setup()
+  try {
+    const shown = drawInEnglish(f.interaction, h(SlidesShow, { interaction: f.interaction, id: 'shape:deck', media: {}, width: 1440, onClose() {} }))
+    noChinese(shown)
+    assert.match(shown, /aria-label="AI Slides Presenter"/)
+    for (const name of ['Close Presentation', 'Previous Page', 'Next Page', 'Slide Previews', 'Go to page 1']) assert.ok(labels(shown).includes(name), name)
+    assert.match(shown, /<div class="ui-show-deck">AI Slides<\/div>/)
+    const empty = drawInEnglish(f.interaction, h(SlidesShow, { interaction: f.interaction, id: 'shape:empty', media: {}, width: 1440, onClose() {} }))
+    noChinese(empty)
+    assert.match(empty, /Drag images or web page drafts into the AI slides to present them\./)
+  } finally { f.close() }
 })

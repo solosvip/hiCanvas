@@ -2,9 +2,8 @@ import { createElement as h } from 'react'
 import { useValue } from '@tldraw/state-react'
 import { canvasShortcutFor } from '../engine/index.js'
 import { MenuCheckItem, MenuGroup, MenuItem, MenuSub } from './kit/index.js'
-import { uiText } from './text.js'
+import { useUiText } from './language.js'
 
-const words = uiText.actions
 // What an embed or a bookmark turns into, by the row's test id.
 const conversions = Object.freeze([['convert-to-bookmark', 'bookmark'], ['convert-to-embed', 'embed']])
 // The actions whose rows fit only some chosen objects (#549): 自动大小 for one text of fixed width,
@@ -27,6 +26,8 @@ export const chosenRowsFor = interaction => [
 // that download, as the old ones); `chosenRows` has the rows that fit only some chosen objects, by
 // the names chosenRowsFor gives, each menu putting them in the old one's order.
 export function useMenuRows({ prefix, interaction, afterClose, onError }) {
+  const all = useUiText()
+  const words = all.actions
   // On or off, or null with no output to switch.
   const background = useValue(`${prefix} background`, () => interaction.getOutputBackground(), [interaction])
   const row = (id, label, shortcut, act, lit = true) => h(MenuItem, {
@@ -38,7 +39,7 @@ export function useMenuRows({ prefix, interaction, afterClose, onError }) {
     h(MenuGroup, { wide }, ['svg', 'png'].map(format => row(`${name}-${format}`, format.toUpperCase(),
       canvasShortcutFor(`action-${name}-${format}`), () => interaction.runAction(`${name}-${format}`)))),
     h(MenuGroup, { wide }, h(MenuCheckItem, {
-      label: uiText.mainMenu.transparent, checked: background === false, disabled: background == null, onSelect: event => event.preventDefault(),
+      label: all.mainMenu.transparent, checked: background === false, disabled: background == null, onSelect: event => event.preventDefault(),
       onCheckedChange: on => { try { interaction.setOutputBackground(!on) } catch (error) { onError(error) } },
     })))
   const convert = (id, to) => row(id, words[`to-${to}`], null, () => {

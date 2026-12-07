@@ -10,29 +10,36 @@ import { alignRow, panelStyles } from './style-panel-model.js'
 import { styleIcons as icons } from './style-icons.js'
 import { StylePicker } from './style-picker.js'
 import { press } from './row-button.js'
-import { uiText } from './text.js'
+import { useUiText } from './language.js'
 
-const text = uiText.stylePanel
-const words = Object.freeze({
-  color: text.colors, fill: text.fills, dash: text.dashes, size: text.sizes, font: text.fonts, align: text.aligns, verticalAlign: text.verticalAligns,
-  geo: { ...uiText.tools, ...text.geos }, arrowKind: text.arrowKinds, arrowheadStart: text.heads, arrowheadEnd: text.heads,
-  spline: text.splines,
-})
 // The fills in the row; the others are in the menu of more fills, whose button shows the one in use,
 // or else the first of them.
 const rowFills = ['none', 'semi', 'solid']
 const moreFills = ['pattern', 'lined-fill', 'fill']
-const name = (key, choice) => `${text[key]} — ${words[key][choice]}`
 // A press with the pointer leaves the focus where it was, with the board, as the old panel's does.
 const keepFocus = event => event.preventDefault()
 const iconFace = key => choice => h(Icon, { icon: icons[key][choice] })
-// A font's button shows a sample in that font, as the board draws it.
-const fontFace = font => h('span', { className: 'ui-style-font', style: canvasFontStyle(font) }, text.fontSample)
+// A font's button shows a sample (`sample`) in that font, as the board draws it.
+const fontFace = sample => font => h('span', { className: 'ui-style-font', style: canvasFontStyle(font) }, sample)
+
+// The panel's words in the 界面语言: each group's name (`text`), and a control's by its group and its
+// choice, as 「颜色 — 蓝色」 (`name`); the shapes not on the toolbar by their own, the others as there.
+function useStyleWords() {
+  const all = useUiText()
+  const text = all.stylePanel
+  const words = {
+    color: text.colors, fill: text.fills, dash: text.dashes, size: text.sizes, font: text.fonts, align: text.aligns, verticalAlign: text.verticalAligns,
+    geo: { ...all.tools, ...text.geos }, arrowKind: text.arrowKinds, arrowheadStart: text.heads, arrowheadEnd: text.heads,
+    spline: text.splines,
+  }
+  return { text, name: (key, choice) => `${text[key]} — ${words[key][choice]}` }
+}
 
 // A row of choices for one style, one stop for Tab with the arrows moving along it, the one in use
 // on and none while the chosen differ; `face` draws a choice in its button, `paint` gives its colour
 // (a swatch's), `extra` follows them in the row.
 function Choices({ styleKey, choices, value, onChoose, className = 'ui-style-row', face = iconFace(styleKey), paint = () => null, extra = null }) {
+  const { text, name } = useStyleWords()
   return h(T.Root, { className, orientation: 'horizontal', 'aria-label': text[styleKey] },
     h(T.ToggleGroup, { type: 'single', className: 'ui-style-choices', value: value ?? '', onValueChange: next => { if (next) onChoose(next) } },
       choices.map(choice => h(T.ToggleItem, { key: choice, value: choice, asChild: true },
@@ -45,6 +52,7 @@ function Choices({ styleKey, choices, value, onChoose, className = 'ui-style-row
 // The last of the alignment row: the vertical alignment's picker where the chosen have one, else
 // (plain text only) its button greyed, as the old panel keeps it.
 function VerticalAlign({ styles, panel, set }) {
+  const { text, name } = useStyleWords()
   const style = styles.verticalAlign
   if (!style) {
     return h(T.Button, { asChild: true, disabled: true },
@@ -61,6 +69,7 @@ function VerticalAlign({ styles, panel, set }) {
 // icon of the one in use at the right (the first while the chosen differ), in a row of its own.
 // Its test id is the old one's.
 function Wide({ styleKey, id = styleKey, style, panel, set, grid = false }) {
+  const { text, name } = useStyleWords()
   const shown = style.value ?? style.choices[0]
   return h(T.Root, { className: 'ui-style-row', orientation: 'horizontal', 'aria-label': text[styleKey] }, h(StylePicker, {
     panel, id: `style.${id}`, label: name(styleKey, shown), group: text[styleKey], words: text[styleKey], choices: style.choices, shown,
@@ -72,6 +81,7 @@ function Wide({ styleKey, id = styleKey, style, panel, set, grid = false }) {
 // The arrow's two ends: their name, then a small button each opening the eight ends, the start's
 // mirrored; none is marked, as in the old panel.
 function Heads({ styles, panel, set }) {
+  const { text, name } = useStyleWords()
   const end = key => styles[key] && h(StylePicker, {
     key, panel, id: `style.${key}`, label: name(key, styles[key].value ?? 'none'), group: text[key], choices: styles[key].choices,
     shown: styles[key].value ?? 'none', marked: null, icon: choice => icons[key][choice], name: choice => name(key, choice), onChoose: set(key),
@@ -90,6 +100,7 @@ function Heads({ styles, panel, set }) {
 // 模式 (H25) each row of the first three sections has its name above it and the choices in use a
 // ring, as in the old one; the last section's buttons already say theirs.
 export function StylePanel({ interaction, theme, onError }) {
+  const { text, name } = useStyleWords()
   const shown = useValue('style panel', () => JSON.stringify(panelStyles(interaction.getStyles(), interaction.state.get().toolId)), [interaction])
   const enhanced = useValue('enhanced accessibility', () => interaction.getPreferences().enhancedAccessibility, [interaction])
   const styles = useMemo(() => JSON.parse(shown), [shown])
@@ -119,7 +130,7 @@ export function StylePanel({ interaction, theme, onError }) {
       ...titled('size', choices('size')),
     ],
     [
-      ...titled('font', choices('font', { face: fontFace })),
+      ...titled('font', choices('font', { face: fontFace(text.fontSample) })),
       ...titled('align', align && h(Choices, {
         key: 'align', styleKey: 'align', choices: align.choices, value: align.value, onChoose: value => change(align.patch(value)),
         extra: h(VerticalAlign, { styles, panel, set }),

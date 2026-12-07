@@ -1,9 +1,8 @@
 import { createElement as h, useEffect, useRef } from 'react'
 import { Check, ChevronDown } from 'lucide-react'
 import { useOpenList } from './model-select.js'
-import { uiText } from './text.js'
+import { useUiText } from './language.js'
 
-const text = uiText.generationPanel.slides
 // The old one's choices, its chevron and its tick, at their sizes.
 const modes = ['3', '5', '10', 'custom']
 const chevron = { size: 14, strokeWidth: 2, 'aria-hidden': true }
@@ -26,6 +25,7 @@ export function pageCount({ mode, custom }) {
 // shuts it), the one chosen ticked; with 自定义 a field beside it, which takes the focus with what is in
 // it chosen, so a number written replaces it. `onChange(pages)` with the next; `disabled` while sending.
 export function SlidesPages({ pages, onChange, disabled }) {
+  const text = useUiText().generationPanel.slides
   const { open, setOpen, root } = useOpenList()
   const field = useRef(null)
   const custom = pages.mode === 'custom'

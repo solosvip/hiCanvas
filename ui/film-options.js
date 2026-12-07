@@ -3,9 +3,8 @@ import { ALargeSmall, Atom, Clapperboard, Rocket, Workflow } from 'lucide-react'
 import { FlowPacket } from '../renderer/icons.js'
 import { partsOf } from './kit/index.js'
 import { press } from './row-button.js'
-import { uiText } from './text.js'
+import { useUiText } from './language.js'
 
-const text = uiText.generationPanel
 
 // An AI film frame's options in its panel (#447 part 2), as the old one's (src/FilmStyleButtons.jsx,
 // read 2026-12-06): the five styles as buttons, the chosen one pressed, each saying what it is good for
@@ -13,6 +12,7 @@ const text = uiText.generationPanel
 // in it, or Esc (which lets go of the frame too). Each is written to the frame by the editing layer (`interaction.setFilmOptions`), one step to
 // undo; `film` is what the frame says now ({ style, duration }), `disabled` while the panel is sending.
 export function FilmStyles({ interaction, id, film, disabled, onError }) {
+  const text = useUiText().generationPanel
   return h('div', { className: 'ui-gen-film-styles', role: 'group', 'aria-label': text.film.styles },
     Object.entries(text.filmStyles).map(([style, [name, good]]) => h('button', {
       key: style, type: 'button', 'aria-pressed': style === film.style, disabled, title: good,
@@ -21,6 +21,7 @@ export function FilmStyles({ interaction, id, film, disabled, onError }) {
 }
 
 export function FilmLength({ interaction, id, film, disabled, onError }) {
+  const text = useUiText().generationPanel
   const keep = event => {
     const field = event.target, value = Number(field.value)
     const next = Number.isFinite(value) && value > 0 ? Math.min(120, Math.max(1, Math.round(value))) : film.duration

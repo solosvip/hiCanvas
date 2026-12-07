@@ -9,13 +9,14 @@ import { EmbedDialog, embedHint } from '../ui/embed-dialog.js'
 import { UiRoot } from '../ui/kit/index.js'
 import { uiText } from '../ui/text.js'
 import { memoryTransport } from './renderer-preview/transport.js'
+import { uiTextEn } from '../ui/text-en.js'
 
 // #443 part 7: 创建嵌入. The native check embed-dialog holds its look, its keys and focus, and what it
 // makes to the old interface's readings; here what it shows for each draft the editing layer keeps.
 async function setup() {
   const session = await createEditorSession({ actor: 'ui-embed-dialog', transport: memoryTransport(createCanvasSnapshot()) })
   const interaction = createCanvasInteraction({ session, edgeScrolling: false })
-  const hint = () => embedHint(interaction.state.get().embedEditing)
+  const hint = () => embedHint(interaction.state.get().embedEditing, uiText.embedDialog)
   return { session, interaction, hint, close() { interaction.dispose(); session.dispose() } }
 }
 const words = uiText.embedDialog
@@ -75,5 +76,19 @@ test('打开、选服务、返回、取消只动对话框，画板不变；「�
     assert.deepEqual([made.props.url, made.props.w, made.props.h], ['https://www.youtube.com/watch?v=dQw4w9WgXcQ', 800, 450])
     assert.deepEqual(f.interaction.state.get().selectedIds, [id])
     assert.equal(f.interaction.state.get().embedEditing, null)
+  } finally { f.close() }
+})
+
+test('界面语言是英文时，创建嵌入的说明、标题都是英文（#538）', async () => {
+  const f = await setup()
+  try {
+    const english = uiTextEn.embedDialog
+    const hint = () => embedHint(f.interaction.state.get().embedEditing, english)
+    f.interaction.embed({ type: 'open' })
+    f.interaction.embed({ type: 'service', serviceId: youtube })
+    assert.equal(hint(), 'Paste a site’s URL to embed it.')
+    f.interaction.embed({ type: 'update', url: 'youtube' })
+    assert.equal(hint(), 'We can’t embed this URL.')
+    assert.equal(english.titled('YouTube'), 'Insert Embed — YouTube')
   } finally { f.close() }
 })

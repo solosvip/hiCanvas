@@ -10,6 +10,7 @@ import { chosenBox } from '../ui/context-toolbar.js'
 import { createImageGallery } from './renderer-preview/image-fixtures.js'
 import { memoryTransport } from './renderer-preview/transport.js'
 import { createVideoFixture } from './renderer-preview/video-fixtures.js'
+import { drawInEnglish, noChinese } from './ui-english-render.mjs'
 
 // #443: the toolbar over a chosen image, video, web page or film, drawn once (before it is measured and
 // placed, which the native checks image-toolbar, video-toolbar and page-toolbar hold to the old one's
@@ -213,4 +214,17 @@ test('工具条跟着选中框（裁剪时跟着裁剪框）在屏幕上的位�
   for (const mode of ['dragging', 'resizing', 'rotating', 'crop-moving', 'crop-resizing']) assert.equal(chosenBox(state(mode)), null, mode)
   assert.equal(chosenBox(state('idle', null)), null)
   assert.equal(chosenBox(state('idle', 'brush')), null)
+})
+
+test('界面语言是英文时，图片工具条的名字和按钮都是英文，没有一个中文字（#538）', async () => {
+  const f = await setup()
+  try {
+    await f.click(220, 210)
+    const bar = drawInEnglish(f.interaction, h(UiRoot, { theme: 'light' }, h(MediaToolbar, { interaction: f.interaction, media: {}, onError() {} })))
+    noChinese(bar)
+    assert.match(bar, /role="toolbar" aria-label="Image"/)
+    for (const name of ['Replace', 'Crop', 'Download Original', 'Alt Text', 'Edit by Annotations']) {
+      assert.ok(labels(bar).some(label => label.startsWith(name)), name)
+    }
+  } finally { f.close() }
 })

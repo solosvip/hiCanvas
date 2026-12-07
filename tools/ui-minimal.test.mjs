@@ -6,6 +6,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { MinimalUi } from '../ui/minimal/index.js'
 import { openingOptions } from '../src/new-editor/switch.js'
 import { creationFixture } from './creation-test-fixture.mjs'
+import { noChinese } from './ui-english-render.mjs'
 
 // #444: the minimal interface over the same editing layer as the default one (#436 A). Here what its
 // one bar shows for what the editor holds; that a press reaches the editor through the same object the
@@ -65,4 +66,17 @@ test('只有地址里写 ?ui=minimal 才用极简界面，别的都用默认界�
   assert.equal(openingOptions({ search: '?ui=minimal' }).minimalUi, true)
   assert.equal(openingOptions({ search: '?editor=new&ui=minimal' }).minimalUi, true)
   for (const search of ['', '?ui=default', '?ui=Minimal', '?editor=new']) assert.equal(openingOptions({ search }).minimalUi, false, search)
+})
+
+test('界面语言是英文时，极简界面的工具名和撤销重做都是英文，没有一个中文字（#538）', async () => {
+  const f = await creationFixture()
+  try {
+    f.interaction.setPreferences({ language: 'en' })
+    const bar = draw(f)
+    noChinese(bar)
+    assert.match(bar, /role="toolbar"[^>]*aria-label="Tools"/)
+    assert.deepEqual(buttons(bar).map(item => item.name), [
+      'Select — V', 'Hand — H', 'Draw — D', 'Rectangle — R', 'Arrow', 'Text — T', 'Eraser — E', 'Undo — ⌘ Z', 'Redo — ⌘ ⇧ Z',
+    ])
+  } finally { f.close() }
 })

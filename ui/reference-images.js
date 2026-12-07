@@ -1,9 +1,8 @@
 import { createElement as h, useEffect, useRef, useState } from 'react'
 import { ImageUp, X } from 'lucide-react'
 import { Icon } from './kit/index.js'
-import { uiText } from './text.js'
+import { useUiText } from './language.js'
 
-const text = uiText.generationPanel
 // As many as the old panel takes.
 export const referenceLimit = 10
 
@@ -13,6 +12,7 @@ export const referenceLimit = 10
 // went wrong (a file that is not a picture, one too many), `say(null)` that adding went well; taking one
 // out clears what it said. The files themselves go to the host when the panel sends.
 export function useReferences(say) {
+  const text = useUiText().generationPanel
   const [files, setFiles] = useState([])
   const [previews, setPreviews] = useState([])
   const input = useRef(null)
@@ -62,6 +62,7 @@ export function useReferences(say) {
 // The row of them above the prompt: each picture with its button, then 参考图 while there is room,
 // and the file chooser it opens (unseen). Pressed, 参考图 opens the chooser.
 export function ReferenceRow({ references, warning }) {
+  const text = useUiText().generationPanel
   const { files, previews, input } = references
   return h('div', { className: 'ui-gen-references' },
     h('div', { className: 'ui-gen-strip' },

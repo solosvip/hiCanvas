@@ -19,7 +19,7 @@ async function board(files) {
   return root
 }
 
-test('界面层只经编辑层入口、图标和纯几何、允许的包往外引用，零件只经零件入口，极简界面不碰默认界面', async () => {
+test('界面层只经编辑层入口、图标和纯几何、允许的包往外引用，零件只经零件入口，极简界面不碰默认界面，文字表只经界面语言', async () => {
   const fine = {
     'ui/kit/index.js': ["import { createElement } from 'react'", "import { DropdownMenu } from 'radix-ui'", "import { X } from 'lucide-react'",
       "export * from './menu.js'"].join('\n'),
@@ -48,8 +48,11 @@ test('界面层只经编辑层入口、图标和纯几何、允许的包往外�
     [{ 'ui/index.js': "import { menuOffset } from './kit/tokens.js'" }, /没经零件入口 ui\/kit\/index\.js 引用了零件内部的 ui\/kit\/tokens\.js/],
     [{ 'ui/minimal/bar.js': "import { Toolbar } from '../toolbar.js'" }, /是极简界面，只能用零件入口和界面语言的字，不能引用默认界面的 ui\/toolbar\.js/],
     [{ 'ui/minimal/bar.js': "import { CanvasUi } from '../index.js'" }, /是极简界面.*不能引用默认界面的 ui\/index\.js/],
-    [{ 'ui/minimal/bar.js': "import { uiText } from '../text.js'" }, /是极简界面.*ui\/text\.js/],
+    [{ 'ui/minimal/bar.js': "import { uiText } from '../text.js'" }, /ui\/minimal\/bar\.js 直接引用了文字表 ui\/text\.js/],
     [{ 'src/app.jsx': "import { bar } from '../ui/minimal/bar.js'" }, /没经公开入口引用了界面层内部的 ui\/minimal\/bar\.js/],
+    // #538: a part that read the tables itself would stay in Chinese in English.
+    [{ 'ui/index.js': "import { uiText } from './text.js'" }, /ui\/index\.js 直接引用了文字表 ui\/text\.js/],
+    [{ 'ui/index.js': "import { uiTextEn } from './text-en.js'" }, /直接引用了文字表 ui\/text-en\.js/],
   ]
   for (const [files, message] of cases) {
     const bad = await board({ ...fine, ...files })

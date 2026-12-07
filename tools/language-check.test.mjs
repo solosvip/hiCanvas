@@ -81,3 +81,21 @@ test('「还没做」名单里的每一行都还有没收进表的中文；做�
     assert.ok(left, `${rule}（${ticket}）已经没有中文了，从名单里拿掉`)
   }
 })
+
+// Each function in a table called with values of the kinds it is given: numbers (or a selection's
+// parts, left empty), a list of addresses, a saved name.
+const filled = words => {
+  for (const values of [[3, 4], [['https://example.com/a.png', 'https://example.com/b.png']], ['Quarterly']]) {
+    try { return words(...values) } catch { continue }
+  }
+  throw new Error(`填不出 ${words}`)
+}
+const everyWord = table => Object.values(table).flatMap(words => typeof words === 'string' ? [words]
+  : typeof words === 'function' ? [filled(words)].filter(word => typeof word === 'string') : everyWord(words))
+
+test('界面层的英文表里没有一个中文字，句子填上值以后也没有（#538）', () => {
+  const words = everyWord(enUi.uiTextEn)
+  assert.ok(words.length > 400, `英文表只有 ${words.length} 句`)
+  const left = words.filter(word => /[㐀-鿿　-〿＀-￯]/.test(word))
+  assert.deepEqual(left, [])
+})

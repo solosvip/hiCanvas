@@ -2,10 +2,9 @@ import { createElement as h } from 'react'
 import { useValue } from '@tldraw/state-react'
 import { canvasShortcutFor } from '../engine/index.js'
 import { Dialog, Kbd, shortcutsBreakpoint } from './kit/index.js'
-import { uiText } from './text.js'
+import { useUiText } from './language.js'
 import { allowedItems, toolbarItems } from './toolbar-items.js'
 
-const text = uiText.shortcuts
 // What a row writes, read from the editing layer's tables (canvasShortcutFor): `all` every key
 // that does it, `join` the keys of several written as one, under the first one's modifiers.
 const key = target => canvasShortcutFor(target)
@@ -19,27 +18,28 @@ const typed = shortcut => shortcut && { ...shortcut, keys: [shortcut.keys.at(-1)
 // its keys. 工具 has the product's own tools with a key, in the toolbar's order. A row whose keys
 // the editing layer does not have is left out, so the dialog never tells of a key that does
 // nothing: the old one's 快速缩放 (not in the old app either, H10). `tools` are the editor's
-// (`interaction.tools`).
-export function shortcutGroups(tools) {
+// (`interaction.tools`), `table` the interface's words in its language (language.js).
+export function shortcutGroups(tools, table) {
+  const text = table.shortcuts
   const toolRows = allowedItems(toolbarItems, tools).filter(item => !item.separator && !item.button.media)
-    .map(item => [uiText.tools[item.id], key(item.button)])
+    .map(item => [table.tools[item.id], key(item.button)])
   return [
-    ['tools', [[uiText.toolbar.lock, key('creation-lock')], [uiText.mainMenu.media, key({ media: true })], ...toolRows,
+    ['tools', [[table.toolbar.lock, key('creation-lock')], [table.mainMenu.media, key({ media: true })], ...toolRows,
       [text.pointerDown, key('comma')]]],
-    ['preferences', [[text.darkMode, key('theme-toggle')], [uiText.preferences.leaveFocus, key('focus-toggle')], [text.grid, key('grid-toggle')]]],
+    ['preferences', [[text.darkMode, key('theme-toggle')], [table.preferences.leaveFocus, key('focus-toggle')], [text.grid, key('grid-toggle')]]],
     ['edit', [
-      [uiText.actions.undo, key({ history: 'undo' })], [uiText.actions.redo, key({ history: 'redo' })],
-      ...['cut', 'copy', 'paste'].map(id => [uiText.actions[id], key(`action-${id}`)]), [uiText.mainMenu.selectAll, key('selection-all')],
-      [uiText.actions.delete, key('action-delete')], [uiText.actions.duplicate, key('action-duplicate')],
+      [table.actions.undo, key({ history: 'undo' })], [table.actions.redo, key({ history: 'redo' })],
+      ...['cut', 'copy', 'paste'].map(id => [table.actions[id], key(`action-${id}`)]), [table.mainMenu.selectAll, key('selection-all')],
+      [table.actions.delete, key('action-delete')], [table.actions.duplicate, key('action-duplicate')],
     ]],
     ['view', [[text.zoomTool, key('zoom-hold')],
-      ...Object.entries(uiText.navigation.actions).map(([action, words]) => [words, key({ navigate: action })])]],
+      ...Object.entries(table.navigation.actions).map(([action, words]) => [words, key({ navigate: action })])]],
     ['transform', [
-      ...['front', 'forward', 'backward', 'back'].map(order => [uiText.quickActions.panel[`reorder-${order}`], key(`action-reorder-${order}`)]),
-      [uiText.actions.group, key('action-group')], [uiText.actions.ungroup, key('action-ungroup')],
-      [uiText.actions['flip-x'], key('action-flip-x')], [uiText.actions['flip-y'], key('action-flip-y')],
+      ...['front', 'forward', 'backward', 'back'].map(order => [table.quickActions.panel[`reorder-${order}`], key(`action-reorder-${order}`)]),
+      [table.actions.group, key('action-group')], [table.actions.ungroup, key('action-ungroup')],
+      [table.actions['flip-x'], key('action-flip-x')], [table.actions['flip-y'], key('action-flip-y')],
       ...['top', 'center-vertical', 'bottom', 'left', 'center-horizontal', 'right']
-        .map(side => [uiText.quickActions.panel[`align-${side}`], key(`action-align-${side}`)]),
+        .map(side => [table.quickActions.panel[`align-${side}`], key(`action-align-${side}`)]),
     ]],
     ['text', Object.entries(text.formats).map(([format, words]) => [words, key({ text: format })])],
     ['accessibility', [
@@ -57,12 +57,14 @@ export function shortcutGroups(tools) {
 // scroll, two in a window narrower than the breakpoint (`width`, the interface's). It opens by ⌘⌥/
 // or the main menu's row; the editing layer keeps whether it is open.
 export function ShortcutsDialog({ interaction, width }) {
+  const table = useUiText()
+  const text = table.shortcuts
   const open = useValue('shortcuts dialog', () => interaction.getDialog() === 'shortcuts', [interaction])
   if (!open) return null
   return h(Dialog, {
     open, onOpenChange: next => { if (!next) interaction.setDialog(null) }, title: text.name, closeLabel: text.close,
     className: 'ui-shortcuts', scrolls: true, bodyClassName: width < shortcutsBreakpoint ? 'ui-shortcuts-body ui-shortcuts-narrow' : 'ui-shortcuts-body',
-  }, shortcutGroups(interaction.tools).map(([id, rows]) => h('section', { key: id, className: 'ui-shortcuts-group' },
+  }, shortcutGroups(interaction.tools, table).map(([id, rows]) => h('section', { key: id, className: 'ui-shortcuts-group' },
     h('h2', { className: 'ui-shortcuts-heading' }, text.groups[id]),
     rows.map(([words, shortcut]) => h('div', { key: words, className: 'ui-shortcuts-row' },
       h('span', { className: 'ui-shortcuts-words' }, words), h(Kbd, { shortcut }))))))

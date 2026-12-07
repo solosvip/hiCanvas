@@ -9,6 +9,7 @@ import { createCanvasInteraction, createEditorSession, executeCanvasCommands } f
 import { SelectionAnnouncer, SkipToContent } from '../ui/screen-reader.js'
 import { uiText } from '../ui/text.js'
 import { memoryTransport } from './renderer-preview/transport.js'
+import { drawInEnglish, noChinese } from './ui-english-render.mjs'
 
 // #498: the skip button and the status region a screen reader hears, as the interface draws them. Where
 // they stand, how they look and what is said on a real board are held to the old one's readings by the
@@ -56,4 +57,20 @@ test('每种几何形状和每种对象都有名字；不在 Tab 次序里的不
   for (const type of types) assert.ok(kinds[type], type)
   assert.equal(one({ label: '', name: '矩形', position: null, total: null }), '矩形')
   assert.equal(one({ label: 'First\nSecond', name: '文本', position: 3, total: 9 }), 'First\nSecond, 文本. 3 / 9')
+})
+
+test('界面语言是英文时，读屏听到的都是英文：按钮、状态区和每种形状的名字（#538）', async () => {
+  const f = await setup()
+  const draw = node => drawInEnglish(f.interaction, node)
+  try {
+    assert.match(draw(h(SkipToContent, { interaction: f.interaction, onError() {} })), />Move Focus to Canvas<\/button>$/)
+    f.interaction.select('first')
+    const said = draw(h(SelectionAnnouncer, { interaction: f.interaction }))
+    noChinese(said)
+    assert.match(said, /aria-label="Status"[^>]*>Rectangle\. 1 of 2<\/div>/)
+    f.interaction.select('next')
+    assert.match(draw(h(SelectionAnnouncer, { interaction: f.interaction })), />Beta, Cloud\. 2 of 2</)
+    f.interaction.select('all')
+    assert.match(draw(h(SelectionAnnouncer, { interaction: f.interaction })), />2 shapes selected</)
+  } finally { f.close() }
 })

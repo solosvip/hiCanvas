@@ -2,9 +2,8 @@ import { createElement as h } from 'react'
 import { useValue } from '@tldraw/state-react'
 import { canvasShortcutFor } from '../engine/index.js'
 import { MenuCheckItem, MenuGroup, MenuSub } from './kit/index.js'
-import { uiText } from './text.js'
+import { useUiText } from './language.js'
 
-const text = uiText.preferences
 // A press leaves the menu open, as the old one's do; 专注模式 hides it with the rest.
 const stayOpen = event => event.preventDefault()
 
@@ -13,6 +12,7 @@ const stayOpen = event => event.preventDefault()
 // 输入设备 and 主题 one is on at a time; 反转鼠标缩放, below a line, is only for a mouse. 调试模式 is
 // not part of this product (ADR 0003).
 export function PreferencesMenu({ interaction, onError }) {
+  const text = useUiText().preferences
   const now = useValue('preferences', () => interaction.getPreferences(), [interaction])
   const set = patch => { try { interaction.setPreferences(patch) } catch (error) { onError(error) } }
   // A switch for a preference that is on or off, with the keys that also switch it, greyed while `disabled`.
