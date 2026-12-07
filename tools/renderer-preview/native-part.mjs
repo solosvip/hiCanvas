@@ -15,7 +15,8 @@ export function shareOut(pieces, part, parts) {
   const loads = Array.from({ length: parts }, () => ({ total: 0, ids: [] }))
   for (const piece of [...pieces].sort((a, b) => b.seconds - a.seconds || a.id.localeCompare(b.id))) {
     const least = loads.reduce((best, load) => load.total < best.total ? load : best)
-    least.total += piece.seconds; least.ids.push(piece.id)
+    least.total += piece.seconds
+    least.ids.push(piece.id)
   }
   return { ids: loads[part - 1].ids, seconds: loads[part - 1].total }
 }

@@ -4,10 +4,9 @@ import { appText } from '../../src/text.js'
 import { appTextEn } from '../../src/text-en.js'
 
 // The interface's and the host's words in both languages, side by side (#539): for walking the
-// steps of the parts' checks (readings-parts.mjs, written in Chinese) in English, and for finding
-// an interface word still shown in Chinese there. A sentence with values is tried with the values
-// the steps use (a page's or a picture's number, a percentage).
-const han = /[\u3400-\u9fff]/
+// steps of the parts' checks (readings-parts.mjs, written in Chinese) in English. A sentence with
+// values is tried with the values the steps use (a page's or a picture's number, a percentage).
+const chineseLetter = /[\u3400-\u9fff]/
 const samples = [...Array.from({ length: 12 }, (_, i) => [i + 1]), ...[10, 25, 50, 75, 100, 125, 150, 200, 400, 800].map(n => [`${n}%`])]
 function pairs(zh, en, out = []) {
   if (typeof zh === 'string' && typeof en === 'string') out.push([zh, en])
@@ -20,7 +19,7 @@ function pairs(zh, en, out = []) {
   }
   return out
 }
-const all = [...pairs(uiText, uiTextEn), ...pairs(appText, appTextEn)].filter(([zh, en]) => han.test(zh) && zh !== en)
+const all = [...pairs(uiText, uiTextEn), ...pairs(appText, appTextEn)].filter(([zh, en]) => chineseLetter.test(zh) && zh !== en)
 
 // Each Chinese word or sentence with its English, the first where a word has two (each place
 // keeps its own; the steps look for the first).
@@ -37,14 +36,3 @@ const words = new RegExp(`(?<=['"\`])(?:${alternatives})(?=\\\\?['"\`]| — )`, 
 const quoted = text => text.replace(/[\\'"`]/g, '\\$&').replaceAll('\n', '\\n')
 export const inEnglish = script => script.replace(words, zh => quoted(englishOf.get(zh)))
 
-// The Chinese an English page must not show: every word of two characters or more.
-export const chineseWords = [...englishOf.keys()].filter(zh => zh.length >= 2)
-
-// Where Chinese is still expected, until the ticket named brings the English (spec #536): its
-// words are listed apart and do not fail the check; words cut off or sticking out there still do.
-// A ticket that brings its part's English takes its line out.
-const pending = {
-  '#541 画板首页、设置、图片结果、模型设置、画板菜单': '.hc-model-dialog, .hc-board-home',
-  '#545 渲染层的文字格式条': '[data-text-toolbar]',
-}
-export const pendingAreas = Object.values(pending).join(', ')

@@ -17,7 +17,7 @@ import { coverageStore, fingerprint, markFull, readCoverage, recordingEnv, recor
 import { selectChecks } from './native-select.mjs'
 import { cloudRules } from './native-select-rules.mjs'
 import { allowedRetries, retriesIn } from './renderer-preview/capture-retry.mjs'
-import { shareSeconds } from './renderer-preview/smoke-sections.mjs'
+import { sectionsOf, shareSeconds } from './renderer-preview/smoke-sections.mjs'
 import { runQueue } from './work-queue.mjs'
 import { portVariable, readingParts } from './ui-preview/readings-parts.mjs'
 import { englishShare } from './ui-preview/english-parts.mjs'
@@ -129,11 +129,15 @@ export function laneCount(checks, { lanes, shard } = {}, cores = availableParall
 export function queueOrder(checks, times) {
   return [...checks].sort((a, b) => (times[b.id] ?? 60) - (times[a.id] ?? 60) || a.id.localeCompare(b.id))
 }
+// The checks shared out piece by piece, each share taking what its pieces take (#368, #539): the
+// browser regression's sections and the English layout's parts, each share's and its seconds.
+export const timedShares = Object.freeze({
+  'renderer-smoke': { pieces: (part, parts) => [...sectionsOf(part, parts)], seconds: shareSeconds },
+  'english-layout': { pieces: (part, parts) => englishShare(part, parts).ids, seconds: (part, parts) => englishShare(part, parts).seconds },
+})
 // Seconds each took: the cloud ones on the GitHub machine each runs on, the rest on the Mac.
-// The browser regression's and the English layout's shares take what their pieces take (#368, #539).
-const shareTimes = () => Object.fromEntries(nativeChecks.filter(check => ['renderer-smoke', 'english-layout'].includes(check.file))
-  .map(check => [check.id, check.file === 'renderer-smoke' ? shareSeconds(...check.part.split('/').map(Number))
-    : englishShare(...check.part.split('/').map(Number)).seconds]))
+const shareTimes = () => Object.fromEntries(nativeChecks.filter(check => Object.hasOwn(timedShares, check.file))
+  .map(check => [check.id, timedShares[check.file].seconds(...check.part.split('/').map(Number))]))
 export const checkTimes = () => ({
   ...JSON.parse(readFileSync(join(root, 'tools/native-check-times.json'), 'utf8')),
   ...JSON.parse(readFileSync(join(root, 'tools/native-local-times.json'), 'utf8')),

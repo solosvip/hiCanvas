@@ -4,7 +4,7 @@ import { constants } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createServer } from 'vite'
-import { spawnElectron } from '../electron-launch.mjs'
+import { runElectron } from '../electron-launch.mjs'
 import { previewCacheDir } from './native-lane.mjs'
 import { boardApi, readingBoard } from './readings-boards.mjs'
 import { portVariable, readingParts } from '../ui-preview/readings-parts.mjs'
@@ -32,11 +32,8 @@ try {
   const boards = { light: await board(`${part.name}检查（浅色）`), dark: await board(`${part.name}检查（深色）`) }
   const manifest = join(run, 'manifest.json')
   await writeFile(manifest, JSON.stringify({ part: name, base, boards, profile: join(run, 'profile'), result: report }))
-  const code = await new Promise((yes, no) => {
-    const child = spawnElectron(executable, [resolve(root, 'tools/renderer-preview/readings-electron.mjs'), manifest], { cwd: root })
-    const timer = setTimeout(() => { child.kill('SIGKILL'); no(new Error(`${name} 离屏验证超时。`)) }, 240000)
-    child.once('error', error => { clearTimeout(timer); no(error) }); child.once('exit', code => { clearTimeout(timer); yes(code) })
-  })
+  const code = await runElectron(executable, [resolve(root, 'tools/renderer-preview/readings-electron.mjs'), manifest],
+    { cwd: root, timeout: 240000, late: `${name} 离屏验证超时。` })
   const result = await readFile(report, 'utf8').then(text => JSON.parse(text)).catch(() => ({ error: `Electron 退出码 ${code}，没有写出结果。` }))
   const differ = Object.entries(result.themes ?? {}).flatMap(([theme, { differences }]) =>
     differences.map(d => `${theme}${d.path}: ${JSON.stringify(d.actual)} ≠ 旧版 ${JSON.stringify(d.expected)}`))

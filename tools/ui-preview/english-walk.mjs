@@ -1,6 +1,7 @@
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { chineseWords, inEnglish, pendingAreas } from './english-words.mjs'
+import { englishOf, inEnglish } from './english-words.mjs'
+import { pending } from './english-pending.mjs'
 import { probePage, probes, scanPage, unprobe } from './english-scan.mjs'
 import { still } from './steps.mjs'
 
@@ -8,8 +9,8 @@ import { still } from './steps.mjs'
 // what they look for by its English words, and after each press, key and pause the page is read
 // for words a person could not read in full (english-scan.mjs). What is found is read once more
 // when the page holds still, so a menu caught opening is not counted. Each time words not seen
-// before show (or `look` is asked to), the window is kept as a picture in `shots`, at most `most`;
-// so is the window where each thing found is first found.
+// before show, the window is kept as a picture in `shots`, at most `most` such; each time `look` is
+// asked to, and where each thing found is first found, always.
 const skip = '[data-shape-id], iframe'
 const key = finding => `${finding.kind} ${finding.where} ${finding.text}`
 // The page takes the board's address once open, which has no `lang=en` (src/new-editor/switch.js):
@@ -18,7 +19,7 @@ const reload = "location.replace(location.href + (location.search ? '&' : '?') +
 
 export function englishWalk(driver, { name, shots, most = 40 }) {
   const findings = new Map(), seen = new Set(), pictures = []
-  const scan = () => driver.run(`(${scanPage})(${JSON.stringify({ words: chineseWords, skip, pending: pendingAreas })})`)
+  const scan = () => driver.run(`(${scanPage})(${JSON.stringify({ skip, pending })})`)
   async function look(step, { picture = false } = {}) {
     let { findings: found, shown } = await scan()
     if (found.length) {
@@ -33,7 +34,7 @@ export function englishWalk(driver, { name, shots, most = 40 }) {
       first.forEach(finding => { findings.get(key(finding)).picture = file })
     }
     const fresh = shown.filter(text => !seen.has(text))
-    if ((fresh.length || picture) && pictures.length < most) {
+    if ((fresh.length && pictures.length < most) || picture) {
       fresh.forEach(text => seen.add(text))
       const file = `${name}-${String(pictures.length + 1).padStart(2, '0')}.png`
       const { data } = await driver.cdp('Page.captureScreenshot', { format: 'png' })
@@ -42,7 +43,11 @@ export function englishWalk(driver, { name, shots, most = 40 }) {
     } else fresh.forEach(text => seen.add(text))
   }
   let steps = 0
-  const after = async (what, done) => { await done; steps++; await look(`${steps} ${what}`) }
+  const after = async (what, done) => {
+    await done
+    steps++
+    await look(`${steps} ${what}`)
+  }
   const walked = {
     ...driver,
     run: async script => {
@@ -59,13 +64,14 @@ export function englishWalk(driver, { name, shots, most = 40 }) {
   }
   return {
     driver: walked, look,
-    // The scanner sees each kind on the page before the part is walked.
+    // The scanner sees each kind on the page before the part is walked; the Chinese, an interface word.
     async probe() {
-      await driver.run(`(${probePage})(${JSON.stringify({ word: chineseWords[0] })})`)
+      const word = englishOf.keys().next().value
+      await driver.run(`(${probePage})(${JSON.stringify({ word })})`)
       const { findings: found } = await scan()
       await driver.run(unprobe)
       const caught = new Set(found.map(finding => `${finding.kind} ${finding.text}`))
-      const missed = Object.entries({ ...probes, [chineseWords[0]]: 'chinese' })
+      const missed = Object.entries({ ...probes, [word]: 'chinese' })
         .filter(([text, kind]) => !caught.has(`${kind} ${text}`)).map(([text, kind]) => `${kind}「${text}」`)
       if (missed.length) throw new Error(`扫描没认出故意放的 ${missed.join('、')}：检查失灵。`)
     },

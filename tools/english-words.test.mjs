@@ -1,7 +1,8 @@
 import './test-sandbox.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { chineseWords, englishOf, inEnglish, pendingAreas } from './ui-preview/english-words.mjs'
+import { englishOf, inEnglish } from './ui-preview/english-words.mjs'
+import { pending } from './ui-preview/english-pending.mjs'
 import { uiTextEn } from '../ui/text-en.js'
 
 test('英文排版检查走步骤时，按中文找的地方换成英文：长的先换，带编号的句子也换（#539）', () => {
@@ -19,11 +20,11 @@ test('换进去的英文在哪种引号里都还是原来的字', () => {
   }
 })
 
-test('要找的中文都是两个字以上的中文；暂缓的地方写成一句能用的选择器', () => {
-  assert.ok(chineseWords.length > 300, `找到的中文太少（${chineseWords.length}）`)
-  for (const word of chineseWords) assert.match(word, /[㐀-鿿]/)
-  assert.ok(chineseWords.every(word => word.length >= 2))
-  assert.match(pendingAreas, /^[^,]+(, [^,]+)*$/)
+test('两张表配出的中英对照够多、都是中文对英文；暂缓的地方写成一句能用的选择器，暂缓的句子都是中文', () => {
+  assert.ok(englishOf.size > 300, `配出的对照太少（${englishOf.size}）`)
+  for (const [zh, en] of englishOf) { assert.match(zh, /[㐀-鿿]/); assert.notEqual(zh, en) }
+  assert.match(pending.areas, /^[^,]+(, [^,]+)*$/)
+  for (const sentence of pending.sentences) assert.match(sentence, /[㐀-鿿]/)
 })
 
 test('只换整句：别的句子里碰巧有的词不换，名字后面跟着快捷键的照样换', () => {
