@@ -4,10 +4,10 @@ import assert from 'node:assert/strict'
 import { react } from '@tldraw/state'
 import { creationFixture } from './creation-test-fixture.mjs'
 import { createCanvasOutputPort } from '../src/new-editor/output.js'
+import { printWorld } from './print-world-fixture.mjs'
 
 // #463: the new editor's host gives the editing layer its canvas output: ⌘⇧C copies the
-// picture, the main menu's 导出为 and 全部导出为 download it; 透明 is one switch. Printing is not
-// given yet (its page is kept out of the app by the content isolation check).
+// picture, the main menu's 导出为 and 全部导出为 download it, ⌘P prints it (#531); 透明 is one switch.
 const geo = (id, x) => ({ type: 'create_shape', id: `shape:${id}`, shapeType: 'geo', x, y: 100, props: { w: 100, h: 80 } })
 const picture = format => ({ status: 'complete', mime: format === 'svg' ? 'image/svg+xml' : 'image/png', width: 10, height: 10,
   bytes: new TextEncoder().encode(format === 'svg' ? '<svg xmlns="http://www.w3.org/2000/svg"/>' : 'synthetic-png') })
@@ -31,16 +31,18 @@ function page() {
 }
 
 async function open({ commands = [geo('a', 100), geo('b', 400)], clipboardFormats = ['svg', 'png'] } = {}) {
-  const { canvas, events } = page(), renders = [], copies = []
+  const { canvas, events } = page(), renders = [], copies = [], prints = [], printer = { disposed: false }
+  printer.print = async (result, { signal }) => { assert.ok(signal instanceof AbortSignal); prints.push([result.mime, result.width]) }
+  printer.dispose = () => { printer.disposed = true }
   const clipboard = {
     availability: ({ format }) => clipboardFormats.includes(format) ? null : 'clipboard-unavailable',
     write: async (result, { format }) => { copies.push([format, result.mime]) },
   }
   const render = async (snapshot, options) => { renders.push(options); return picture(options.format) }
-  const output = createCanvasOutputPort({ canvas, clipboard, render })
+  const output = createCanvasOutputPort({ canvas, clipboard, render, printer })
   const f = await creationFixture({ commands, output: output.port })
   output.attach(f.session, f.interaction)
-  return { ...f, output, events, renders, copies, close: () => { output.dispose(); f.close() } }
+  return { ...f, output, events, renders, copies, prints, printer, close: () => { output.dispose(); f.close() } }
 }
 
 test('接上之前编辑层问输出只得到「不可用」、没有透明开关，接上之后才渲染；只能接一次', async () => {
@@ -56,18 +58,58 @@ test('接上之前编辑层问输出只得到「不可用」、没有透明开�
   } finally { f.close() }
 })
 
-test('⌘⇧C 把所选复制成 PNG，不提交、不下载；⌘P 还不能打印，也不先渲染', async () => {
+test('⌘⇧C 把所选复制成 PNG，不提交、不下载', async () => {
   const f = await open()
   try {
     f.interaction.select('first')
     await f.key('c', { metaKey: true, shiftKey: true, code: 'KeyC' })
-    await f.key('p', { metaKey: true, code: 'KeyP' })
     await new Promise(resolve => setTimeout(resolve, 10))
     assert.deepEqual(f.copies, [['png', 'image/png']])
-    assert.equal(f.interaction.canRunAction('print'), false)
     assert.deepEqual(f.renders.map(options => [options.format, options.ids]), [['png', ['shape:a']]])
-    assert.equal(f.events.length, 0)
-    assert.equal(f.commits.length, 0)
+    assert.equal(f.events.length + f.prints.length + f.commits.length, 0)
+  } finally { f.close() }
+})
+
+test('⌘P 把所选交给打印，没选就打印整页：浅色、不带画板底色的 SVG，不提交、不下载、不复制；关掉画板时打印页一起收掉', async () => {
+  const f = await open()
+  try {
+    assert.equal(f.interaction.canRunAction('print'), true)
+    f.interaction.setOutputBackground(true)
+    f.interaction.select('first')
+    await f.key('p', { metaKey: true, code: 'KeyP' })
+    await new Promise(resolve => setTimeout(resolve, 10))
+    f.interaction.select('clear')
+    await f.interaction.runAction('print')
+    assert.deepEqual(f.renders.map(options => [options.format, options.ids, options.theme, options.background]), [
+      ['svg', ['shape:a'], 'light', null], ['svg', undefined, 'light', null]])
+    assert.deepEqual(f.prints, [['image/svg+xml', 10], ['image/svg+xml', 10]])
+    assert.equal(f.events.length + f.copies.length + f.commits.length, 0)
+  } finally { f.close() }
+  assert.equal(f.printer.disposed, true)
+})
+
+test('正式应用不另给打印机时，画面放进画板所在页面里的隐藏打印页，交给系统打印；关掉画板时打印页一起收掉', async () => {
+  const w = printWorld(), clipboard = { availability: () => null, write: async () => {} }
+  const output = createCanvasOutputPort({ canvas: { ownerDocument: w.document }, clipboard, render: async () => picture('svg') })
+  const f = await creationFixture({ commands: [geo('a', 100)], output: output.port })
+  output.attach(f.session, f.interaction)
+  try {
+    await f.interaction.runAction('print')
+    assert.deepEqual(w.log, ['append', 'print'])
+    assert.equal(w.frames[0].frame.attributes.sandbox, 'allow-same-origin allow-modals')
+    assert.equal(w.frames[0].main.children[0].tag, 'img')
+  } finally { output.dispose(); f.close() }
+  assert.equal(w.body.children.length, 0)
+  assert.equal(w.urls.size, 0)
+})
+
+test('空画板不能打印，也不先渲染', async () => {
+  const f = await open({ commands: [] })
+  try {
+    assert.equal(f.interaction.canRunAction('print'), false)
+    await f.key('p', { metaKey: true, code: 'KeyP' })
+    await new Promise(resolve => setTimeout(resolve, 10))
+    assert.equal(f.renders.length + f.prints.length, 0)
   } finally { f.close() }
 })
 

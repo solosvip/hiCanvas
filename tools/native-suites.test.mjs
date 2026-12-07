@@ -289,7 +289,7 @@ test('printOnly先装守卫和打印替身；替身没装上就拒绝调用，�
   assert.ok(guard > 0 && call > guard)
   assert.match(probe, /prepareCopyImageProbe\(\{ \.\.\.context, printSandbox: SANDBOX \}\)/)
   // The product reaches the print frame only through the guarded getter.
-  const host = (await read('print-host.js')).replace(/^\s*\/\/.*$/gm, '')
+  const host = (await readFile(new URL('../src/new-editor/print.js', import.meta.url), 'utf8')).replace(/^\s*\/\/.*$/gm, '')
   assert.match(host, /invoke = frame => frame\.contentWindow\.print\(\)/); assert.doesNotMatch(host, /defaultView\.print|window\.print|frames\[|\.open\(/)
   assert.match(host, new RegExp(`'${/SANDBOX = '([^']+)'/.exec(probe)[1]}'`))
 })

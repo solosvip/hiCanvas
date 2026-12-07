@@ -532,9 +532,9 @@ GitHub Gist（#220）只接受 `https://gist.github.com/<十六进制ID>` 或 `/
 
 点中规则（#276）：全在 `engine/interaction/pick.js`，要改规则只改它；箭头连得到什么也在里面（`hold`，#285），连到对象的哪条线、箭头停在哪在 `renderer/connection-binding.js`。合成图鉴为 `/?gallery=pick`。登记专用端口并设置已有 `HICANVAS_TEST_ELECTRON` 后，运行 `HICANVAS_SELECTION_PORT=43394 node tools/renderer-preview/selection-semantics-check.mjs`，先跑选择规则、再跑点中规则（三档缩放、鼠标、笔和手指），证据在 `.scratch/selection-semantics/`。
 
-打印（#212）也在这个合成预览：按 Mod+P（没有菜单项）打印选中的对象，没选就打印整页。画面是 #210 的同一份 SVG，始终浅色透明底、垫白纸，下载的背景开关不影响它；范围是对象外框四周加 32，只有一张图片或一个框时不加，框裁掉的部分不算；声明尺寸超过输出上限时自动缩小。宿主传可选端口 `print(result,{signal})`，去向 `destination:'print'` 只接受 SVG，和下载、复制共用忙碌与取消；没有端口时动作不可用。
+打印（#212）也在这个合成预览，新编辑器在正式应用里也接上了（#531）：按 Mod+P（没有菜单项）打印选中的对象，没选就打印整页。画面是 #210 的同一份 SVG，始终浅色透明底、垫白纸，下载的背景开关不影响它；范围是对象外框四周加 32，只有一张图片或一个框时不加，框裁掉的部分不算；声明尺寸超过输出上限时自动缩小。宿主传可选端口 `print(result,{signal})`，去向 `destination:'print'` 只接受 SVG，和下载、复制共用忙碌与取消；没有端口时动作不可用。
 
-浏览器端口是 `tools/renderer-preview/print-host.js` 的 `createBrowserPrint({document,timeout,invoke})`：把 SVG 放进一个不能运行脚本、不联网的隐藏页，四周 10 毫米、等比放大或缩小到一页居中，再调用系统打印；`invoke(frame)` 可替换。系统通知打印结束就清掉隐藏页，没通知的由下一次打印或 `dispose()` 清。浏览器不会告知纸有没有打出来，交给系统就算完成。
+浏览器端口是 `src/new-editor/print.js` 的 `createBrowserPrint({document,timeout,invoke})`，正式应用（经 `src/new-editor/output.js`）和预览页共用：把 SVG 放进一个不能运行脚本、不联网的隐藏页，四周 10 毫米、等比放大或缩小到一页居中，再调用系统打印；`invoke(frame)` 可替换。系统通知打印结束就清掉隐藏页，没通知的由下一次打印或 `dispose()` 清。浏览器不会告知纸有没有打出来，交给系统就算完成。
 
 独立原生打印检查：登记检查机及专用端口后，运行 `HICANVAS_TEST_ELECTRON="<既有Electron可执行文件>" HICANVAS_PRINT_PORT=43397 node tools/renderer-preview/print-check.mjs`，证据在 `.scratch/print-smoke/`。它复用复制检查的守卫，另把隐藏页的打印换成只记录的替身，先证明替身装上且换不掉才加载产品页；记录到的画面再放到 A4 尺寸的离屏窗口量位置、像素，并在内存里生成 PDF 数页数，不弹系统打印窗口。真实打印机、纸张和 Safari 由用户集中验证。
 

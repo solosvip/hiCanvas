@@ -57,3 +57,23 @@ test('双权限仅放行两个指定构造函数，不按整个文件放行',()=
   assert.ok(check(unique,'src/not-the-constructor.js').length)
   assert.ok(check('const permissions="allow-scripts allow-same-origin"','model/generated.js').length)
 })
+test('打印小页面是画板唯一的例外：只在 print.js 的 createBrowserPrint 里、只用固定页面和不能跑脚本的权限（ADR 0022）',async()=>{
+  const {readFile}=await import('node:fs/promises')
+  const path='src/new-editor/print.js',source=await readFile(new URL('../src/new-editor/print.js',import.meta.url),'utf8')
+  assert.deepEqual(check(source,path),[])
+  assert.ok(check(source,'src/new-editor/output.js').length,'同样的代码放到别的文件不行')
+  assert.ok(check(source.replace('export function createBrowserPrint','export function createOtherFrame'),path).length,'换个函数名不行')
+  assert.ok(check(source+'\nexport const peek=frame=>frame.contentDocument.body',path).length,'同一文件里的别的函数不行')
+  const changed=[
+    ["'allow-same-origin allow-modals'","'allow-same-origin allow-modals allow-scripts'"],
+    ["'allow-same-origin allow-modals'","'allow-same-origin allow-popups'"],
+    ['frame.srcdoc = PAGE','frame.srcdoc = result.html'],
+    ["default-src 'none'; img-src blob:","default-src 'none'; img-src blob: https:"],
+    ['<body><main></main>','<body><script>parent.document</script><main></main>'],
+    ['const PAGE = `','const PAGE = String.raw`'],
+  ]
+  for(const [from,to] of changed){
+    assert.ok(source.includes(from),from)
+    assert.ok(check(source.replace(from,to),path).length,to)
+  }
+})
