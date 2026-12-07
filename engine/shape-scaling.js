@@ -82,12 +82,17 @@ const rules = Object.freeze({
   // A side dragged makes a text of fixed width, from the width it shows: one that follows its words
   // keeps a width of its own that is not that one (#552).
   text: {
-    lockAspectRatio: ({ mode, handle }) => !(mode === 'resize_bounds' && ['left', 'right'].includes(handle)),
-    resize: (shape, scale, _bounds, { mode, handle }) => mode === 'resize_bounds' && ['left', 'right'].includes(handle)
+    lockAspectRatio: options => !textSideDrag(options),
+    resize: (shape, scale, _bounds, options) => textSideDrag(options)
       ? { ...shape.props, w: dimension(shownTextWidth(shape) * Math.abs(scale.x)), autoSize: false }
       : { ...shape.props, scale: Math.max(0.01, shape.props.scale * Math.max(Math.abs(scale.x), Math.abs(scale.y))) }
   }
 })
+
+// Whether a text's left or right side is dragged, which changes where its words wrap rather than their size.
+function textSideDrag({ mode, handle }) {
+  return mode === 'resize_bounds' && ['left', 'right'].includes(handle)
+}
 
 // A text's width as it shows, before its scale: its own when of fixed width, its words' when it follows them.
 function shownTextWidth(shape) {
