@@ -1,4 +1,5 @@
-import { canvasApiUrl, serviceJson } from '../conversations/client.js'
+import { canvasApiUrl } from '../conversations/client.js'
+import { serviceJson } from '../local-service.js'
 
 // The image models' and results' requests; those of the open board's own say which board.
 export const imageApi = (path, method, body) =>

@@ -4,14 +4,14 @@ import { X } from 'lucide-react'
 import { useModels, ModelPicker } from './ModelContext.jsx'
 import { AIConnection } from '../ai-connection/AIConnection.jsx'
 import { ModelForm } from './ModelForm.jsx'
-import { describe } from '../app-language.js'
-import { useAppLanguage, useAppWords } from '../app-language-react.js'
+import { useAppWords, useDescribe } from '../app-language-react.js'
 
 // The settings dialog (生图模型 and AI 接入), open while the models' context says so: whatever button
 // opens it, the old editor's in its menu row or the new one's (#446).
 export function SettingsDialog() {
   const { models, loading, error: loadError, reload, update, open, setOpen } = useModels()
-  const language = useAppLanguage(), words = useAppWords().settings
+  const say = useDescribe()
+  const words = useAppWords().settings
   const panelRef = useRef(null)
   const dragState = useRef(null)
   const [tab, setTab] = useState('models')
@@ -59,8 +59,11 @@ export function SettingsDialog() {
     try {
       await update(`/api/image-models/${model.id}`, 'DELETE')
       setError(null)
-    } catch (removeError) { setError(removeError) }
-    finally { setBusy(false) }
+    } catch (removeError) {
+      setError(removeError)
+    } finally {
+      setBusy(false)
+    }
   }
 
   const content = open && position ? (
@@ -90,7 +93,7 @@ export function SettingsDialog() {
         {tab === 'ai' ? <AIConnection /> : <>
         <p className="hc-model-help" id="hc-model-help">{words.help}</p>
         {loading ? <p role="status">{words.loading}</p> : loadError
-          ? <div role="alert"><p>{describe(loadError, language)}</p><button onClick={reload} type="button">{words.reload}</button></div> : editing ?
+          ? <div role="alert"><p>{say(loadError)}</p><button onClick={reload} type="button">{words.reload}</button></div> : editing ?
           <ModelForm key={editing.id || 'new'} model={editing.id ? editing : null} onSaved={() => setEditing(null)} onCancel={() => setEditing(null)} /> : <>
             <div className="hc-model-section-heading">
               <div><span className="hc-model-eyebrow">IMAGE</span><h3>{words.models}</h3></div>
@@ -109,7 +112,7 @@ export function SettingsDialog() {
               <span>{words.addMark}</span>{words.add}
             </button>
           </>}
-        {error && <p className="hc-model-error" role="alert">{describe(error, language)}</p>}
+        {error && <p className="hc-model-error" role="alert">{say(error)}</p>}
         </>}
         </div>
       </section>

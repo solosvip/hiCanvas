@@ -1,15 +1,16 @@
 import { useEffect, useState } from 'react'
 import { Check, Copy, FolderOpen } from 'lucide-react'
-import { describe } from '../app-language.js'
-import { useAppLanguage, useAppWords } from '../app-language-react.js'
+import { useAppWords, useDescribe } from '../app-language-react.js'
 
 // 设置's AI 接入 tab. What the desktop app says here (the Skill's state, the instruction copied for
 // the AI) it writes itself, in its own language (#546).
 export function AIConnection() {
-  const language = useAppLanguage(), words = useAppWords().ai
+  const say = useDescribe()
+  const words = useAppWords().ai
   const desktop = window.hiCanvasDesktop
   const [state, setState] = useState({ status: 'checking' })
   const [busy, setBusy] = useState(false)
+  // What the last action came to: the desktop app's own words, or a failure, said when shown.
   const [feedback, setFeedback] = useState('')
   useEffect(() => {
     if (!desktop) return
@@ -21,10 +22,21 @@ export function AIConnection() {
   async function run(action) {
     setBusy(true)
     setFeedback('')
-    try { await action() } catch (error) { setFeedback(describe(error, language)) } finally { setBusy(false) }
+    try {
+      await action()
+    } catch (error) {
+      setFeedback(error)
+    } finally {
+      setBusy(false)
+    }
   }
-  const status = state.status === 'installed' ? <><Check className="hc-settings-icon" aria-hidden="true" />{words.installed}</>
-    : state.status === 'conflict' ? words.conflict : state.status === 'checking' ? words.checking : words.missing
+  // The Skill's state as the desktop app gives it; installed with a tick.
+  const states = {
+    installed: <><Check className="hc-settings-icon" aria-hidden="true" />{words.installed}</>,
+    conflict: words.conflict,
+    checking: words.checking,
+  }
+  const status = states[state.status] ?? words.missing
   return <div className="hc-ai-connection">
     <h3>{words.title}</h3>
     <p className="hc-model-help">{words.help}</p>
@@ -43,7 +55,7 @@ export function AIConnection() {
           </button>
         </div>
       </div>
-      {feedback && <p role="status">{feedback}</p>}
+      {feedback && <p role="status">{say(feedback)}</p>}
     </>}
     <p className="hc-model-help">{words.footer}</p>
   </div>

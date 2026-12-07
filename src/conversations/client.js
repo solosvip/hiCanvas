@@ -1,4 +1,5 @@
 import { appError } from '../app-language.js'
+import { serviceJson } from '../local-service.js'
 
 let conversationId = null
 export function currentConversationId() { return conversationId }
@@ -8,20 +9,6 @@ export function canvasApiUrl(path) {
   const url = new URL(path, window.location.origin)
   url.searchParams.set('conversation', conversationId)
   return url.pathname + url.search
-}
-// A request to the local service, its answer read as JSON. What went wrong on the way is said in the
-// app's words (app-language.js), as `failed` when the service gave no reason of its own; the
-// service's own reasons as it said them (#544).
-export async function serviceJson(path, method = 'GET', body, failed = 'failed') {
-  let response
-  try {
-    const headers = { 'content-type': 'application/json', 'x-hicanvas-client': '1' }
-    response = await fetch(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) })
-  } catch (cause) { throw appError('serviceUnreachable', [], { cause }) }
-  let data
-  try { data = await response.json() } catch (cause) { throw appError('serviceGarbled', [], { cause }) }
-  if (!response.ok) throw Object.assign(data.error ? new Error(data.error) : appError(failed), { status: response.status, storage: data.storage })
-  return data
 }
 export const conversationApi = (path, method, body) => serviceJson(path, method, body, 'boardFailed')
 export async function initializeConversation() {

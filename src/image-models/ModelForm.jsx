@@ -1,11 +1,11 @@
 import { useState } from 'react'
 import { ModelSelect, useModels } from './ModelContext.jsx'
-import { describe } from '../app-language.js'
-import { useAppLanguage, useAppWords } from '../app-language-react.js'
+import { useAppWords, useDescribe } from '../app-language-react.js'
 
 export function ModelForm({ model, onSaved, onCancel }) {
   const { update } = useModels()
-  const language = useAppLanguage(), words = useAppWords().model
+  const say = useDescribe()
+  const words = useAppWords().model
   const [form, setForm] = useState({
     name: model?.name || '', protocol: model?.protocol || 'openai-images', baseUrl: model?.baseUrl || '', model: model?.model || '',
     apiKey: '', clearApiKey: false,
@@ -22,8 +22,11 @@ export function ModelForm({ model, onSaved, onCancel }) {
       await update(`/api/image-models${model ? '/' + model.id : ''}`, model ? 'PUT' : 'POST', form)
       setForm(current => ({ ...current, apiKey: '' }))
       onSaved()
-    } catch (error) { setError(error) }
-    finally { setBusy(false) }
+    } catch (error) {
+      setError(error)
+    } finally {
+      setBusy(false)
+    }
   }
   const protocols = [{ value: 'openai-images', label: words.openai }, { value: 'gemini', label: words.gemini }]
   const clearKey = event => setForm(current => ({ ...current, clearApiKey: event.target.checked, apiKey: '' }))
@@ -43,7 +46,7 @@ export function ModelForm({ model, onSaved, onCancel }) {
         <input type="checkbox" checked={form.clearApiKey} onChange={clearKey} />{words.clearKey}
       </label>}
     </fieldset>
-    {error && <p className="hc-model-error" role="alert">{describe(error, language)}</p>}
+    {error && <p className="hc-model-error" role="alert">{say(error)}</p>}
     <div className="hc-model-actions">
       <button type="button" disabled={busy} onClick={onCancel}>{words.cancel}</button>
       <button className="hc-primary" disabled={busy} type="submit">{busy ? words.saving : words.save}</button>

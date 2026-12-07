@@ -1,7 +1,7 @@
 import { DefaultToolbar, useEditor } from 'tldraw'
 import { GripVertical } from 'lucide-react'
 import { useLayoutEffect, useRef } from 'react'
-import { appText } from './text.js'
+import { useAppWords } from './app-language-react.js'
 
 const EDGE_MARGIN = 8
 const HANDLE_WIDTH = 28
@@ -16,6 +16,7 @@ export function CowartDraggableToolbar({
   ...props
 }) {
   const editor = useEditor()
+  const dragLabel = useAppWords().legacy.dragToolbar
   const rootRef = useRef(null)
   // Deliberately kept out of the canvas snapshot and browser storage.
   const offsetRef = useRef({ x: 0, y: 0 })
@@ -78,8 +79,8 @@ export function CowartDraggableToolbar({
           <button
             className="cowart-toolbar-drag-handle"
             type="button"
-            aria-label={appText.legacy.dragToolbar}
-            title={appText.legacy.dragToolbar}
+            aria-label={dragLabel}
+            title={dragLabel}
             data-testid="cowart.toolbar-drag-handle"
             onPointerDown={(event) => {
               if (event.button !== 0 || dragRef.current) return

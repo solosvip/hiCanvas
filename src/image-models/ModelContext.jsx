@@ -1,8 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { Check, ChevronDown } from 'lucide-react'
 import { imageApi } from './client.js'
-import { describe } from '../app-language.js'
-import { useAppLanguage, useAppWords } from '../app-language-react.js'
+import { useAppWords, useDescribe } from '../app-language-react.js'
 const ModelContext = createContext(null)
 
 export function ModelProvider({ children }) {
@@ -16,8 +15,11 @@ export function ModelProvider({ children }) {
     try {
       setConfig(await imageApi('/api/image-models'))
       setError(null)
-    } catch (error) { setError(error) }
-    finally { setLoading(false) }
+    } catch (error) {
+      setError(error)
+    } finally {
+      setLoading(false)
+    }
   }, [])
   useEffect(() => { reload() }, [reload])
   async function update(path, method, body) {
@@ -32,7 +34,8 @@ export function useModels() { return useContext(ModelContext) }
 
 export function ModelPicker({ disabled = false }) {
   const { models, activeModelId, loading, error, update } = useModels()
-  const language = useAppLanguage(), words = useAppWords().settings
+  const say = useDescribe()
+  const words = useAppWords().settings
   const [failure, setFailure] = useState(null)
   const [busy, setBusy] = useState(false)
   async function select(modelId) {
@@ -40,18 +43,22 @@ export function ModelPicker({ disabled = false }) {
     try {
       await update('/api/image-models/active', 'PUT', { modelId })
       setFailure(null)
-    } catch (error) { setFailure(error) }
-    finally { setBusy(false) }
+    } catch (error) {
+      setFailure(error)
+    } finally {
+      setBusy(false)
+    }
   }
   return <div className="hc-model-picker">
     <ModelSelect ariaLabel={words.picker} disabled={disabled || busy || loading || !models.length} value={activeModelId || ''} onChange={select}
       options={models.map(model => ({ value: model.id, label: model.name }))} placeholder={loading ? words.pickerLoading : words.pickerEmpty} />
-    {(failure || error) && <p role="alert">{describe(failure || error, language)}</p>}
+    {(failure || error) && <p role="alert">{say(failure || error)}</p>}
   </div>
 }
 
 export function ModelSelect({ ariaLabel, disabled = false, value, onChange, options, placeholder: given }) {
-  const choose = useAppWords().settings.choose, placeholder = given ?? choose
+  const choose = useAppWords().settings.choose
+  const placeholder = given ?? choose
   const [open, setOpen] = useState(false)
   const rootRef = useRef(null)
   const selected = options.find(option => option.value === value)

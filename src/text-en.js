@@ -38,7 +38,8 @@ export const appTextEn = Object.freeze({
   }),
   boards: Object.freeze({
     label: 'Boards', back: 'Back to Boards', deleteTitle: 'Delete Board?', renameTitle: 'Rename Board', createTitle: 'New Board',
-    deleteHint: 'The board leaves the list, and any Agent connected to it stops reading and writing it. Image requests not yet sent stop.',
+    deleteHint: 'The board is removed from the list, and any Agent connected to it stops reading and writing it. '
+      + 'Image requests that haven’t been sent yet are stopped.',
     keptFiles: 'Your work files on this computer are kept.', cancel: 'Cancel', deleting: 'Deleting…', confirmDelete: 'Delete',
     name: 'Board name', namePlaceholder: 'For example: Brand poster', saving: 'Saving…', saveName: 'Save Name', createBoard: 'Create Board',
     loading: 'Loading boards…', empty: 'No boards yet. Create one to get started.', create: 'New Board', untitled: 'New Board', unnamed: 'Board',

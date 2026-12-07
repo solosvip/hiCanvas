@@ -4,11 +4,12 @@ import { Check, Plus, X } from 'lucide-react'
 import { BoardActions } from './BoardActions.jsx'
 import { conversationApi, conversationUrl } from './client.js'
 import { newBoardTitle } from './boardName.js'
-import { describe } from '../app-language.js'
-import { useAppLanguage, useAppWords } from '../app-language-react.js'
+import { useAppLanguage, useAppWords, useDescribe } from '../app-language-react.js'
 
 export function BoardPopover({ anchor, currentId = null, onClose, beforeNavigate = async () => {}, onRename = () => {}, startCreating = false }) {
-  const language = useAppLanguage(), words = useAppWords().boards
+  const language = useAppLanguage()
+  const say = useDescribe()
+  const words = useAppWords().boards
   const dialog = useRef(null)
   const cancel = useRef(null)
   const [boards, setBoards] = useState([])
@@ -41,7 +42,13 @@ export function BoardPopover({ anchor, currentId = null, onClose, beforeNavigate
   async function run(action) {
     setBusy(true)
     setError(null)
-    try { await action() } catch (e) { setError(e) } finally { setBusy(false) }
+    try {
+      await action()
+    } catch (e) {
+      setError(e)
+    } finally {
+      setBusy(false)
+    }
   }
   const navigate = id => run(async () => { await beforeNavigate(); location.assign(conversationUrl(id)) })
   function edit(board) {
@@ -108,7 +115,7 @@ export function BoardPopover({ anchor, currentId = null, onClose, beforeNavigate
         <X className="hc-settings-icon" aria-hidden="true" />
       </button>
     </div>}
-    {error && <p className="hc-model-error" role="alert">{describe(error, language)}</p>}
+    {error && <p className="hc-model-error" role="alert">{say(error)}</p>}
     {form?.type === 'delete' ? <>
       <p className="hc-board-delete-name">{form.board.title}</p>
       <p>{words.deleteHint}</p>

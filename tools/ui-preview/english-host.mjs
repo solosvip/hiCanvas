@@ -15,7 +15,8 @@ export async function hostBoard(api, id) {
   await api('/api/image-models', 'POST', keyed)
 }
 
-const aside = [700, 420]
+// Where the walk first rests the pointer: on the board, clear of the menus and dialogs it opens.
+const restingPointer = [700, 420]
 // Runs in the page: the box [x, y, w, h] of what `element` (an expression) finds, or null.
 const boxOf = element => `(e => e && (r => [r.x, r.y, r.width, r.height])(e.getBoundingClientRect()))(${element})`
 const query = selector => `document.querySelector(${JSON.stringify(selector)})`
@@ -34,7 +35,7 @@ export async function walkHost(walk, driver, { theme }) {
     await still(driver)
     if (what) await walk.look(what, { picture: true })
   }
-  await steps.start(theme, aside)
+  await steps.start(theme, restingPointer)
   // 设置.
   await press(query('[data-testid="hicanvas.settings-button"]'), '设置：生图模型')
   await press(query('.hc-model-picker .hc-select-trigger'), '设置：生图模型的选择')
@@ -54,12 +55,12 @@ export async function walkHost(walk, driver, { theme }) {
   await press(query('.hc-board-popover .hc-model-close'))
   await press(query('.hc-board-popover .hc-board-more'))
   await press(query('.hc-board-menu:popover-open .hc-danger'), '画板菜单：删除的确认')
-  await press(query('.hc-board-confirm button'))
+  await press(query('.hc-board-confirm button:not(.hc-danger-primary)'))
   await press(query('.hc-board-popover .hc-conversation-add'), '画板菜单：新建画板')
   await press(query('.hc-board-popover .hc-model-close'))
   await steps.key('Escape')
   await still(driver)
   // 图片结果.
-  await press(query('button[aria-label="本画板的图片结果"]'), '图片结果')
+  await press(query('[data-testid="hicanvas.results-button"]'), '图片结果')
   await press(query('[aria-labelledby="hc-image-results-title"] .hc-model-close'))
 }

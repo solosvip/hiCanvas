@@ -10,7 +10,7 @@ export function ConversationMenu() {
   const editor = useEditor()
   const [anchor, setAnchor] = useState(null)
   const words = useAppWords()
-  const { id, name, rename } = useBoardName(words.boards.unnamed)
+  const { id, name, rename } = useBoardName()
   return <>
     <TldrawUiButton aria-label={words.menu.board(name)} aria-expanded={!!anchor} aria-haspopup="dialog" className="hc-conversation-trigger"
       title={words.menu.switchBoard} type="normal"

@@ -22,7 +22,8 @@ const parts = () => bundle ??= (async () => {
   const entry = `export { AppLanguage } from './src/app-language-react.js'
     export { describe } from './src/app-language.js'
     export { newBoardTitle } from './src/conversations/boardName.js'
-    export { conversationApi, serviceJson } from './src/conversations/client.js'
+    export { conversationApi } from './src/conversations/client.js'
+    export { serviceJson } from './src/local-service.js'
     export { imageApi } from './src/image-models/client.js'
     export { BoardHome } from './src/conversations/BoardHome.jsx'
     export { BoardPopover } from './src/conversations/BoardPopover.jsx'
@@ -53,18 +54,19 @@ test('宿主的对话框在英文下画出来没有一个中文字，中文下�
     picker: h(p.ModelProvider, {}, h(p.ModelPicker, {})),
     add: h(p.ModelProvider, {}, h(p.ModelForm, { model: null, onSaved() {}, onCancel() {} })),
     edit: h(p.ModelProvider, {}, h(p.ModelForm, { model: keyed, onSaved() {}, onCancel() {} })),
-    ai: h(p.AIConnection, {}),
-    desktop: h(p.AIConnection, {}),
+    aiWithoutDesktop: h(p.AIConnection, {}),
+    aiInDesktop: h(p.AIConnection, {}),
   }
   const english = {
     home: 'No boards yet', list: 'Loading boards…', create: 'Board name', actions: 'Rename', results: 'No images generated yet.',
-    picker: 'Loading models…', add: 'Add Model', edit: 'Clear the saved key', ai: 'Deploy the Skill', desktop: 'Checking the Skill…',
+    picker: 'Loading models…', add: 'Add Model', edit: 'Clear the saved key', aiWithoutDesktop: 'Deploy the Skill',
+    aiInDesktop: 'Checking the Skill…',
   }
   const before = { window: globalThis.window, document: globalThis.document }
   globalThis.document = { body: {} }
   try {
     for (const [name, element] of Object.entries(drawn)) {
-      globalThis.window = name === 'desktop' ? { hiCanvasDesktop: {} } : {}
+      globalThis.window = name === 'aiInDesktop' ? { hiCanvasDesktop: {} } : {}
       const inEnglish = renderToStaticMarkup(h(p.AppLanguage, { language: 'en' }, element))
       assert.doesNotMatch(inEnglish, chinese, `${name}：${inEnglish.match(new RegExp(`.{0,30}${chinese.source}.{0,30}`))?.[0]}`)
       assert.ok(inEnglish.includes(english[name]), `${name} 在英文下要有「${english[name]}」`)

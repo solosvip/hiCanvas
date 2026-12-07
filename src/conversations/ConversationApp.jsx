@@ -15,7 +15,8 @@ const newEditorOn = import.meta.env.DEV && wantsNewEditor({ search: window.locat
 const openWith = newEditorOn ? openingOptions({ search: window.location.search }) : null
 // In the 界面语言 the new editor will open in (#540): what is shown before a board is, and the home
 // page when there is none (#541); the old one is in 简体中文.
-const language = newEditorOn ? openingLanguage(window, openWith.previewLanguage) : 'zh-cn', words = appWords(language)
+const language = newEditorOn ? openingLanguage(window, openWith.previewLanguage) : 'zh-cn'
+const words = appWords(language)
 const opening = <main className="cowart-status" role="status">{words.editor.openingBoard}</main>
 
 export function ConversationApp() {
