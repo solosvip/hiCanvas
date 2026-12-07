@@ -13,6 +13,8 @@ const actions = Object.freeze({
 export const uiText = Object.freeze({
   actions,
   toolbar: Object.freeze({ name: '工具', more: '更多', moreTools: '更多工具', handle: '拖动工具栏', lock: '切换工具锁定' }),
+  // The minimal interface's one bar (#444); its tools are named as in tools below.
+  minimal: Object.freeze({ name: '工具', undo: actions.undo, redo: actions.redo }),
   // The navigation at the bottom left and the button back to the content (#442); the moves of
   // the view by the feature list's names for them.
   navigation: Object.freeze({

@@ -3,6 +3,7 @@ import { react } from '@tldraw/state'
 import { createEditorSession, createCanvasInteraction, canvasToolRegistry } from '../../engine/index.js'
 import { mountCanvasRenderer, mountSlidePage, prepareCanvasFonts, loadGeneratedFrame, measureFrameTitle } from '../../renderer/index.js'
 import { mountCanvasUi } from '../../ui/index.js'
+import { mountMinimalUi } from '../../ui/minimal/index.js'
 import { canvasHandleMetrics } from './handle-metrics.js'
 import { drawInteraction } from './draw-interaction.js'
 import { attachCanvasInput, controlClickIsRight, isRightPress } from './input.js'
@@ -38,8 +39,9 @@ const pageStorage = view => { try { return view.localStorage ?? null } catch { r
 // `onStatus` hears what went wrong or what the editor wants to say, as { error, notice }; the
 // notice of what is not saved yet goes into `notices`, short notices into the list `toasts`.
 // Files dropped anywhere on `dropArea` (the whole editor, its notices too) come onto the board.
+// `minimalUi` lays the minimal interface over the board in place of the default one (#444).
 export async function mountNewEditor(host, {
-  channel, actor, boardId, signal, notices = host, toasts = host, dropArea = host, onStatus = () => {},
+  channel, actor, boardId, signal, notices = host, toasts = host, dropArea = host, minimalUi = false, onStatus = () => {},
 }) {
   const document = host.ownerDocument, view = document.defaultView, disposers = []
   const dispose = () => {
@@ -146,7 +148,8 @@ export async function mountNewEditor(host, {
       prepareNavigation: () => saveGuard ? saveGuard.prepareNavigation() : Promise.reject(new Error('画板尚未准备好，请稍后再试。')),
       insertImage: createResultInsert({ session, interaction, pageId, measure: measureInWindow(view) }),
     })
-    ui = mountCanvasUi(host, {
+    // Or the minimal one (#444): the same interaction, nothing else of the host's.
+    ui = minimalUi ? mountMinimalUi(host, { interaction, onError: report }) : mountCanvasUi(host, {
       interaction, onError: report, menuExtras,
       beginToolDrag: (event, options) => input.beginToolDrag(event, options),
       navigate: action => input.navigate(action, null, view.performance.now()),

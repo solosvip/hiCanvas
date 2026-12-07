@@ -1,14 +1,15 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import App from '../editor/App.jsx'
-import { wantsNewEditor } from '../new-editor/switch.js'
+import { wantsMinimalUi, wantsNewEditor } from '../new-editor/switch.js'
 import { initializeConversation } from './client.js'
 import { BoardHome } from './BoardHome.jsx'
 
 // The new editor only in development builds (#395); production builds drop it entirely.
-// Asked before the board's address replaces the page's, which drops `?editor=`.
+// Asked before the board's address replaces the page's, which drops `?editor=` (and `?ui=`, #444).
 const NewEditor = import.meta.env.DEV ? lazy(() => import('../new-editor/NewEditor.jsx')) : null
 const local = () => { try { return window.localStorage } catch { return null } }
 const newEditorOn = import.meta.env.DEV && wantsNewEditor({ search: window.location.search, storage: local() })
+const minimalUi = newEditorOn && wantsMinimalUi({ search: window.location.search })
 const opening = <main className="cowart-status" role="status">正在打开画板…</main>
 
 export function ConversationApp() {
@@ -34,5 +35,5 @@ export function ConversationApp() {
   if (error) return <main className="cowart-status" role="alert">{error}<button onClick={() => location.reload()} type="button">重试</button></main>
   if (!ready) return opening
   if (empty) return <BoardHome message={message} />
-  return newEditorOn ? <Suspense fallback={opening}><NewEditor /></Suspense> : <App />
+  return newEditorOn ? <Suspense fallback={opening}><NewEditor minimalUi={minimalUi} /></Suspense> : <App />
 }
