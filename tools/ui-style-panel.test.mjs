@@ -6,13 +6,14 @@ import { createElement as h } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { FillFill, FillPattern } from '../renderer/icons.js'
 import { Icon, UiRoot } from '../ui/kit/index.js'
-import { focusStylePanel, StylePanel } from '../ui/style-panel.js'
+import { StylePanel } from '../ui/style-panel.js'
 import { alignRow, panelStyles } from '../ui/style-panel-model.js'
 import { styleIcons } from '../ui/style-icons.js'
 import { creationFixture } from './creation-test-fixture.mjs'
 
-// #441: the rules the old style panel was read to follow on 2026-12-05; the native check
-// style-panel holds the new one to the old readings, places, looks, keys and focus included.
+// #441: the rules the old style panel was read to follow on 2026-12-05 and 2026-12-07 (#435: hidden
+// under the select tool, the tool's own styles under the others); the native check style-panel
+// holds the new one to the old readings, places, looks, keys and focus included.
 const geo = (name, x, y, props = {}) => ({ type: 'create_shape', id: `shape:${name}`, shapeType: 'geo', x, y, props: { w: 160, h: 110, ...props } })
 const doc = text => ({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] })
 const shapes = [geo('a', 100, 100), geo('b', 400, 100, { color: 'blue', fill: 'solid' }), geo('c', 250, 400, { geo: 'ellipse' }),
@@ -62,16 +63,36 @@ test('荧光笔：颜色、不透明度、尺寸；画框：不透明度；选�
   } finally { f.close() }
 })
 
-test('选中东西时面板跟着它：一个矩形显示它的颜色和填充；两个颜色不同的，颜色一个都不标', async () => {
+test('选中东西时面板不跟它（#435）：选择工具下不出；换画笔后是画笔的样式，选中的蓝色实心矩形不算', async () => {
   const f = await creationFixture({ commands: shapes })
   try {
     await f.click(450, 150)
-    const one = draw(f)
-    assert.ok(on(one).includes('style.color.blue') && on(one).includes('style.fill.solid'), on(one).join())
-    await f.click(150, 150, { shiftKey: true })
-    const two = draw(f)
-    assert.ok(!on(two).some(id => id.startsWith('style.color.')), '颜色不一样，不假装成其中一个')
-    assert.ok(on(two).includes('style.dash.solid') && on(two).includes('style.size.m'), '一样的照常标')
+    assert.deepEqual(f.interaction.state.get().selectedIds, ['shape:b'])
+    assert.equal(draw(f), '<div class="ui-root" data-canvas-theme="light"></div>', '选择工具下不显示')
+    f.interaction.setTool('draw')
+    assert.deepEqual(f.interaction.state.get().selectedIds, ['shape:b'], '换工具时选中的还在')
+    const pen = draw(f)
+    assert.deepEqual(on(pen).filter(id => /^style\.(color|fill)\./.test(id)), ['style.color.black', 'style.fill.none'])
+    assert.doesNotMatch(pen, /style\.font\./, '画笔没有字体，矩形的样式不出来')
+  } finally { f.close() }
+})
+
+test('画笔在手、矩形选着时按颜色只改画笔：矩形不变、不提交、不占撤销一步，同旧版（#435）', async () => {
+  const f = await creationFixture({ commands: shapes })
+  try {
+    await f.click(150, 150)
+    f.interaction.setTool('draw')
+    const before = f.commits.length
+    assert.deepEqual(await f.interaction.setNextStyles({ color: 'red', opacity: 0.5 }), { status: 'session' })
+    assert.equal(f.current().store['shape:a'].props.color, 'black')
+    assert.equal(f.current().store['shape:a'].opacity, 1)
+    assert.equal(f.commits.length, before)
+    assert.ok(on(draw(f)).includes('style.color.red'))
+    assert.equal(opacity(draw(f)), '50')
+    f.interaction.setTool('geo')
+    assert.ok(on(draw(f)).includes('style.color.red'), '颜色是下一个形状共用的')
+    assert.deepEqual(await f.interaction.setNextStyles({}), { status: 'unchanged' })
+    assert.throws(() => f.interaction.setNextStyles({ color: 'plaid' }))
   } finally { f.close() }
 })
 
@@ -90,28 +111,26 @@ test('色块用这个颜色的笔画色，浅色深色各一套；「更多填�
   } finally { f.close() }
 })
 
-test('不透明度滑块：五档摆在 0 到 100 上，改了以后跟着动；选中的不透明度不一样时不放滑钮', async () => {
+test('不透明度滑块：五档摆在 0 到 100 上，改了以后跟着动', async () => {
   const f = await creationFixture({ commands: shapes })
   try {
     f.interaction.setTool('draw')
-    await f.interaction.setStyles({ opacity: 0.25 })
+    await f.interaction.setNextStyles({ opacity: 0.25 })
     assert.equal(opacity(draw(f)), '25')
-    f.interaction.setTool('select')
-    await f.click(150, 150)
-    await f.interaction.setStyles({ opacity: 0.5 })
+    await f.interaction.setNextStyles({ opacity: 0.5 })
     assert.equal(opacity(draw(f)), '50')
-    await f.click(450, 150, { shiftKey: true })
-    assert.equal(opacity(draw(f)), null)
   } finally { f.close() }
 })
 
-test('面板内容的规则：选中时列出所选支持的样式，否则列手里工具的；AI 工具留给画框尺寸', () => {
+test('面板内容的规则：选择工具和 AI 工具下什么都没有；别的工具列它的样式，值是下一个形状的，选中的不算', () => {
   const style = (state, value) => ({ choices: [1, 2], state, ...(value !== undefined && { value }) })
-  const styles = { source: 'selection', toolKeys: [], styles: { color: style('shared', 'red'), fill: style('unsupported'), size: style('mixed') } }
-  assert.deepEqual(panelStyles(styles, 'select'), { color: { choices: [1, 2], value: 'red' }, size: { choices: [1, 2], value: null } })
-  const next = { source: 'next', toolKeys: ['opacity'], styles: { opacity: style('shared', 1) } }
-  assert.deepEqual(panelStyles(next, 'frame'), { opacity: { choices: [1, 2], value: 1 } })
-  assert.deepEqual(panelStyles(next, 'ai-image'), {})
+  const styles = {
+    source: 'selection', toolKeys: ['color', 'opacity'], next: { color: 'black', opacity: 1 },
+    styles: { color: style('shared', 'red'), fill: style('unsupported'), opacity: style('mixed') },
+  }
+  assert.deepEqual(panelStyles(styles, 'select'), {})
+  assert.deepEqual(panelStyles(styles, 'draw'), { color: { choices: [1, 2], value: 'black' }, opacity: { choices: [1, 2], value: 1 } })
+  assert.deepEqual(panelStyles(styles, 'ai-image'), {})
 })
 
 const fonts = ['draw', 'sans', 'serif', 'mono'].map(font => `style.font.${font}`)
@@ -146,21 +165,18 @@ test('字体按钮写「Aa」，用画板上这种字体；便签和形状的上
   } finally { f.close() }
 })
 
-test('选中文字和矩形：对齐一排管两样，选了一次改两种，一次撤销；上下对齐只管矩形', async () => {
+test('对齐一排：文字工具下管文字的对齐，矩形工具下管标签的对齐，各自记着；上下对齐只在矩形工具下能按', async () => {
   const f = await creationFixture({ commands: shapes })
   try {
-    await f.click(720, 115)
-    await f.click(150, 150, { shiftKey: true })
-    const row = alignRow(panelStyles(f.interaction.getStyles(), 'select'))
-    assert.equal(row.value, null, '文字靠左、矩形居中，不一样就都不标')
-    assert.deepEqual(row.patch('end'), { textAlign: 'end', align: 'end' })
-    await f.interaction.setStyles(row.patch('end'))
-    const props = id => f.current().store[id].props
-    assert.deepEqual([props('shape:t').textAlign, props('shape:a').align], ['end', 'end'])
+    f.interaction.setTool('text')
+    const row = alignRow(panelStyles(f.interaction.getStyles(), 'text'))
+    assert.deepEqual([row.value, row.patch('end')], ['start', { textAlign: 'end' }])
+    await f.interaction.setNextStyles(row.patch('end'))
+    assert.equal(alignRow(panelStyles(f.interaction.getStyles(), 'text')).value, 'end')
+    f.interaction.setTool('geo')
+    assert.equal(alignRow(panelStyles(f.interaction.getStyles(), 'geo')).value, 'middle', '标签的对齐不跟着文字的变')
     assert.match(tag(draw(f), 'style.verticalAlign'), /aria-label="上下对齐 — 居中"/)
-    assert.equal(alignRow(panelStyles(f.interaction.getStyles(), 'select')).value, 'end')
-    await f.interaction.undo()
-    assert.deepEqual([props('shape:t').textAlign, props('shape:a').align], ['start', 'middle'])
+    assert.equal(f.commits.length, 0)
   } finally { f.close() }
 })
 
@@ -216,30 +232,19 @@ test('最后一段每个选项都有名字和图标：挨个选上，按钮的�
         }
       }
     }
-    f.interaction.setTool('select')
-    await f.click(150, 150)
-    await f.interaction.setStyles({ geo: 'star' })
-    assert.equal(f.current().store['shape:a'].props.geo, 'star')
-    assert.equal(label(draw(f), 'style.geo'), '形状 — 星形')
-    await f.interaction.undo()
-    assert.equal(f.current().store['shape:a'].props.geo, 'rectangle')
   } finally { f.close() }
 })
 
-test('形状照旧版排：普通的、多角的、斜的、箭头、其余；选中的形状不一样时按钮显示第一种、一个都不标', async () => {
+test('形状照旧版排：普通的、多角的、斜的、箭头、其余；认不得的排在最后', async () => {
   const f = await creationFixture({ commands: shapes })
   try {
     f.interaction.setTool('geo')
     assert.deepEqual(panelStyles(f.interaction.getStyles(), 'geo').geo.choices, ['rectangle', 'ellipse', 'triangle', 'diamond', 'star', 'pentagon',
       'hexagon', 'octagon', 'rhombus', 'rhombus-2', 'oval', 'trapezoid', 'arrow-left', 'arrow-up', 'arrow-down', 'arrow-right', 'cloud', 'x-box',
       'check-box', 'heart'])
-    assert.deepEqual(panelStyles({ source: 'next', toolKeys: ['geo'], styles: { geo: { choices: ['new', 'star', 'rectangle'], value: 'star' } } }).geo,
+    const unknown = { source: 'next', toolKeys: ['geo'], next: { geo: 'star' }, styles: { geo: { choices: ['new', 'star', 'rectangle'], value: 'star' } } }
+    assert.deepEqual(panelStyles(unknown, 'geo').geo,
       { choices: ['rectangle', 'star', 'new'], value: 'star' }, '认不得的排在最后')
-    await f.click(150, 150)
-    await f.click(300, 450, { shiftKey: true })
-    const panel = draw(f)
-    assert.equal(panelStyles(f.interaction.getStyles(), 'select').geo.value, null)
-    assert.equal(label(panel, 'style.geo'), '形状 — 矩形')
   } finally { f.close() }
 })
 
@@ -263,15 +268,4 @@ test('增强辅助功能模式（H25）：前三段每一排上面有名字（�
     f.interaction.setPreferences({ enhancedAccessibility: false })
     assert.deepEqual(headings(draw(f)), [])
   } finally { f.close() }
-})
-
-// I05: ⌘Enter asks for the style panel; the interface gives the focus to its first control (the
-// first colour while there are colours, as the rows above list them). A page checks the rest.
-test('⌘Enter 转到样式面板（I05）：焦点给面板里第一个能用的按钮或滑块，不滚页面；没有面板时不给', () => {
-  const focused = [], asked = []
-  const panel = { querySelector: selector => { asked.push(selector); return { focus: options => focused.push(options) } } }
-  assert.equal(focusStylePanel({ querySelector: selector => selector === '.ui-style-panel' ? panel : null }), true)
-  assert.deepEqual(focused, [{ preventScroll: true }])
-  assert.match(asked[0], /button:not\(:disabled\)/); assert.match(asked[0], /\[role="slider"\]/)
-  assert.equal(focusStylePanel({ querySelector: () => null }), false)
 })

@@ -1,11 +1,11 @@
 import { creationStyles, freezeStyles, initialStyles, toolStyleKeys } from './style-definitions.js'
 import { checkedStyles, planStyles } from './style-actions.js'
 import { queryStyles, styleShapes } from './style-query.js'
-import { findCanvasShortcut, matchesCanvasShortcut } from './shortcuts.js'
+import { findCanvasShortcut } from './shortcuts.js'
 import { textOwnsFocus } from './keyboard-input.js'
 import { CanvasEditError } from '../errors.js'
 
-export function createStyleSession({ read, change, targets, session, report, textEditing, creation, requestFocus }) {
+export function createStyleSession({ read, change, targets, session, report, textEditing, creation }) {
   let disposed = false
   change({ styles: freezeStyles({ next: { ...initialStyles } }) })
   const adopt = values => {
@@ -22,6 +22,9 @@ export function createStyleSession({ read, change, targets, session, report, tex
     if (read().mode !== 'idle' || session.state.get().isGestureActive) return 'pointer-gesture'
     return null
   }
+  // The whole patch is checked; only editable leaves change, never a group's opacity; with nothing
+  // chosen, the session's defaults. Active text joins its existing transaction; defaults adopt on
+  // save, and document undo does not rewind them.
   async function set(patch, ids = null) {
     const values = checkedStyles(patch)
     const reason = blocked()
@@ -46,22 +49,21 @@ export function createStyleSession({ read, change, targets, session, report, tex
       throw error
     }
   }
+  // The styles the next shape is made with, and only those, whatever is chosen: the style panel's
+  // choices under a tool that makes shapes (#435, as the old app's: under the pen a colour pressed
+  // leaves the chosen rectangle as it is).
+  function setNext(patch) {
+    const values = checkedStyles(patch)
+    const reason = blocked()
+    if (reason) return { status: 'unavailable', reason }
+    if (!Object.keys(values).length) return { status: 'unchanged' }
+    adopt(values)
+    return { status: 'session' }
+  }
   const get = () => Object.freeze({
     ...queryStyles(read().styles.next, read().selectedIds, styleShapes(targets.records, read().selectedIds)),
     toolKeys: toolStyleKeys(read().toolId),
   })
-  // ⌘Enter with something chosen that has styles asks the host for the focus in the style panel
-  // (I05), whose first control the interface finds. A picture's or a video's keys are their
-  // toolbar's (#443); the old app's panel is hidden with something chosen (#435), and there the
-  // key starts editing the label.
-  function toPanel() {
-    const { selectedIds } = read()
-    if (!requestFocus || !selectedIds.length || read().textEditing || blocked()) return false
-    const only = selectedIds.length === 1 ? targets.records.getRecord(selectedIds[0])?.type : null
-    if (['image', 'video'].includes(only) || !Object.values(get().styles).some(style => style.state !== 'unsupported')) return false
-    requestFocus('style-panel')
-    return true
-  }
   return {
     creation: type => creationStyles(read().styles.next, type),
     setCreationGeo(geo) {
@@ -72,8 +74,8 @@ export function createStyleSession({ read, change, targets, session, report, tex
     },
     get,
     set,
+    setNext,
     handle(input) {
-      if (matchesCanvasShortcut('style-panel', input)) return toPanel() ? { handled: true, result: true } : { handled: false }
       const binding = findCanvasShortcut('style', input)
       return binding ? { handled: true, result: set(binding.patch) } : { handled: false }
     },

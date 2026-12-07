@@ -4,7 +4,7 @@ import { TooltipProvider } from './tooltip.js'
 
 // Whether a key down brings the focus rings back, as the old interface's on 2026-12-05 (#459):
 // Tab anywhere, ↑ and ↓ only with the focus in the interface (on the board they move shapes),
-// and ⌘Enter, which takes the focus to the style panel (I05).
+// and ⌘Enter (the old one's key for the focus in the style panel, I05, which in it moves nothing).
 export const showsFocusRings = (event, root) => event.key === 'Tab' || ['ArrowUp', 'ArrowDown'].includes(event.key) && root.contains(event.target)
   || event.key === 'Enter' && Boolean(event.metaKey || event.ctrlKey) && !event.shiftKey && !event.altKey
 

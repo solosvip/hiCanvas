@@ -23,12 +23,14 @@ test('窗口窄到 840 及以下，快捷按钮挪进工具栏上方的标签；
   }
 })
 
-test('样式按钮显示的颜色：选着的都一样就是它，不一样是 mixed；没选东西或选的没有颜色，用下一个形状的颜色', () => {
+test('样式按钮显示的颜色：选择工具下选着的都一样就是它，不一样是 mixed；没选东西、选的没有颜色或拿着别的工具，用下一个形状的颜色', () => {
   const styles = (color, next = 'black') => ({ styles: { color }, next: { color: next } })
-  assert.equal(shownColor(styles({ state: 'shared', value: 'red' })), 'red')
-  assert.equal(shownColor(styles({ state: 'mixed' })), 'mixed')
-  assert.equal(shownColor(styles({ state: 'unsupported' }, 'blue')), 'blue')
-  assert.equal(shownColor(styles(undefined, 'green')), 'green')
+  assert.equal(shownColor(styles({ state: 'shared', value: 'red' }), 'select'), 'red')
+  assert.equal(shownColor(styles({ state: 'mixed' }), 'select'), 'mixed')
+  assert.equal(shownColor(styles({ state: 'unsupported' }, 'blue'), 'select'), 'blue')
+  assert.equal(shownColor(styles(undefined, 'green'), 'select'), 'green')
+  assert.equal(shownColor(styles({ state: 'shared', value: 'red' }, 'blue'), 'draw'), 'blue', '拿着画笔时是画笔的颜色，同旧版（#435）')
+  assert.equal(shownColor(styles({ state: 'mixed' }, 'blue'), 'draw'), 'blue')
 })
 
 test('窄窗口的工具栏：标签在工具栏前、和锁一起站在工具栏上；样式卡片跟在后面；640 及以下工具变窄', async () => {

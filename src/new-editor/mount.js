@@ -82,10 +82,9 @@ export async function mountNewEditor(host, {
     let media = null
     // What the image toolbar's annotation buttons send with, made once the short notices are.
     let annotations = null
-    // The interface over the board, made once the editor is; the focus the editor asks for in it
-    // (the style panel, I05) is its to give.
+    // The interface over the board, made once the editor is.
     let ui = null
-    // The board as a picture: copied as an image (⌘⇧C) and downloaded (#463); not printed yet.
+    // The board as a picture: copied as an image (⌘⇧C), downloaded (#463) and printed (⌘P, #531).
     const output = createCanvasOutputPort({ canvas })
     disposers.push(() => output.dispose())
     // What media and flattened pictures are saved under: this board, by this window.
@@ -97,7 +96,7 @@ export async function mountNewEditor(host, {
       session, camera, pageId, toolIds: Object.keys(canvasToolRegistry), boardId, reduceMotion, measureFrameTitle, clipboard: clipboard.port, bookmarkMetadata,
       handleMetrics: canvasHandleMetrics, viewport: { w: canvas.clientWidth, h: canvas.clientHeight },
       theme: { preference: 'system', system: system() }, openLink,
-      onRequestFocus: target => { if (target === 'canvas') canvas.focus({ preventScroll: true }); else ui?.focus(target) },
+      onRequestFocus: target => { if (target === 'canvas') canvas.focus({ preventScroll: true }) },
       chooseMedia: () => media?.choose(), output: output.port, flatten,
     })
     disposers.push(() => interaction.dispose())

@@ -81,12 +81,12 @@ function Heads({ styles, panel, set }) {
     h(T.Root, { className: 'ui-style-row', orientation: 'horizontal', 'aria-label': text.arrowheads }, end('arrowheadStart'), end('arrowheadEnd')))
 }
 
-// The style panel at the top right (#441), as the old one: shown while something chosen has styles
-// or the tool in hand makes a shape with them. The colours in a grid of four and the opacity slider;
-// the fill, the dash and the size; the font and the alignment; the shape, or the arrow's path and
-// ends, or the line's kind: a section each, a line between them, with those rows that apply; with
-// one AI frame chosen, its size and proportion below them, the panel wider. Each choice changes the
-// chosen, or else the styles the next shape is made with; `theme` paints the colours. In 增强辅助功能
+// The style panel at the top right (#441), as the old one: shown while the tool in hand makes shapes
+// with styles, hidden under the select tool (#435). The colours in a grid of four and the opacity
+// slider; the fill, the dash and the size; the font and the alignment; the shape, or the arrow's path
+// and ends, or the line's kind: a section each, a line between them, with those rows that apply;
+// with one AI frame chosen, its size and proportion below them, the panel wider. Each choice changes
+// the styles the next shape is made with, never the chosen; `theme` paints the colours. In 增强辅助功能
 // 模式 (H25) each row of the first three sections has its name above it and the choices in use a
 // ring, as in the old one; the last section's buttons already say theirs.
 export function StylePanel({ interaction, theme, onError }) {
@@ -96,7 +96,7 @@ export function StylePanel({ interaction, theme, onError }) {
   const panel = useRef(null)
   if (!Object.keys(styles).length) return null
   const titled = (key, row) => !row ? [] : enhanced ? [h('h3', { key: `${key}.heading`, className: 'ui-style-heading' }, text[key]), row] : [row]
-  const change = patch => press(() => interaction.setStyles(patch), onError)
+  const change = patch => press(() => interaction.setNextStyles(patch), onError)
   const set = key => value => change({ [key]: value })
   const choices = (key, more = {}) => styles[key] && h(Choices, {
     key, styleKey: key, choices: styles[key].choices, value: styles[key].value, onChoose: set(key), ...more,
@@ -136,12 +136,4 @@ export function StylePanel({ interaction, theme, onError }) {
     className: 'ui-style-panel', ref: panel, 'data-testid': 'style.panel', role: 'region', 'aria-label': text.name, 'data-enhanced': enhanced || undefined,
   },
     sections.map((parts, i) => h('div', { key: i, className: 'ui-style-section' }, parts)), h(AiFrameSize, { interaction, onError }))
-}
-
-// Where ⌘Enter puts the focus when the editing layer asks for the style panel (I05): its first
-// control in `root`, a choice's button or the opacity slider. Whether there was one.
-export function focusStylePanel(root) {
-  const first = root.querySelector('.ui-style-panel')?.querySelector('button:not(:disabled), input:not(:disabled), [role="slider"]')
-  first?.focus({ preventScroll: true })
-  return Boolean(first)
 }
