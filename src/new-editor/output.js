@@ -1,18 +1,18 @@
 import { createCanvasExport } from '../../engine/index.js'
 import { renderCanvasExport } from '../../renderer/index.js'
 import { createCopyImageClipboard } from './copy-image-clipboard.js'
+import { createBrowserPrint } from './print.js'
 import { saveFile } from './save-file.js'
 
-// The board as a picture (#463, #140): copied as SVG or PNG (⌘⇧C) and downloaded (导出为,
-// 全部导出为). Not printed yet: the print port's invisible page (tools/renderer-preview/print-host.js)
-// is one the content isolation check keeps out of the app (ADR 0013), so ⌘P says it cannot. The
-// editing layer asks through `port`, which it is given before the output is made (the output reads
-// the editor's state); `attach(session, interaction)` makes it. Through the port the editing layer
-// also reads and turns the output's 透明 switch, for the interface (#457).
-// `canvas` is the board's element, where the pictures are laid out to be drawn; `render` and
-// `clipboard` stand in for the browser's in tests.
+// The board as a picture (#463, #140): copied as SVG or PNG (⌘⇧C), downloaded (导出为, 全部导出为)
+// and printed (⌘P, #531: the picture in a frame that runs no script, the content isolation check's
+// one exception, ADR 0022). The editing layer asks through `port`, which it is given before the
+// output is made (the output reads the editor's state); `attach(session, interaction)` makes it.
+// Through the port the editing layer also reads and turns the output's 透明 switch, for the
+// interface (#457). `canvas` is the board's element, where the pictures are laid out to be drawn;
+// `render`, `clipboard` and `printer` stand in for the browser's in tests.
 export function createCanvasOutputPort({
-  canvas, clipboard = createCopyImageClipboard(),
+  canvas, clipboard = createCopyImageClipboard(), printer = createBrowserPrint({ document: canvas.ownerDocument }),
   render = (snapshot, options) => renderCanvasExport(snapshot, { ...options, document: canvas.ownerDocument, host: canvas }),
 }) {
   const document = canvas.ownerDocument
@@ -36,12 +36,13 @@ export function createCanvasOutputPort({
       render,
       copy: (result, options) => clipboard.write(result, options),
       download: (result, options) => download(document, result, options),
+      print: (result, options) => printer.print(result, options),
     })
     return output
   }
   return {
     port, attach,
-    dispose() { output?.dispose(); output = null },
+    dispose() { output?.dispose(); output = null; printer.dispose() },
   }
 }
 

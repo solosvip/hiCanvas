@@ -180,7 +180,9 @@ export async function printSmoke({ window, manifest, prepared }) {
   const shapes = { tall: [224, 1864], wide: [2384, 164], small: [40, 30], hostile: [200, 140] }
   for (const [name, [w, h]] of Object.entries(shapes)) {
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><rect width="${w}" height="${h}" fill="#1c4870"/>${name === 'hostile' ? '<script>parent.__printEscaped=true;top.__printEscaped=true</script><image href="https://print-denied.invalid/a.png" width="10" height="10"/>' : ''}</svg>`
-    await evaluate(`(async()=>{const{createBrowserPrint}=await import('/tools/renderer-preview/print-host.js');const port=createBrowserPrint({document});await port.print({status:'complete',mime:'image/svg+xml',bytes:new TextEncoder().encode(${JSON.stringify(svg)}),width:${w},height:${h}});port.dispose();return true})()`)
+    const picture = `{status:'complete',mime:'image/svg+xml',bytes:new TextEncoder().encode(${JSON.stringify(svg)}),width:${w},height:${h}}`
+    await evaluate(`(async()=>{const{createBrowserPrint}=await import('/src/new-editor/print.js');const port=createBrowserPrint({document});
+      await port.print(${picture});port.dispose();return true})()`)
     const row = (await prints()).at(-1); check(row.svg === svg, 'Host printed another picture')
     for (const size of [[794, 1123], [1123, 794]]) papers.push(await paper(row, size, `${name}-${size[0] > size[1] ? 'landscape' : 'portrait'}`, output))
   }

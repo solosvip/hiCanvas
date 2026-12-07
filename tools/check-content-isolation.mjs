@@ -2,6 +2,10 @@ import {parse} from '@babel/parser'
 
 const production=/^(?:src|renderer|content-channel|server|desktop|mcp|model|bin)\/.+\.[cm]?[jt]sx?$/
 const board=/^(?:src|renderer|desktop)\//
+// ADR 0022: the board's one print frame. Only `createBrowserPrint` in this file may make and fill
+// a frame, with exactly this sandbox (no scripts) and only the PAGE constant, whose policy admits
+// nothing but the picture and its own styles.
+const printPath='src/new-editor/print.js',printSandbox='allow-same-origin allow-modals'
 const parentChannels=new Set(['content-channel/parent.js','content-channel/capture-parent.js','content-channel/edit-parent.js','content-channel/offline-slides.js'])
 const member=node=>['MemberExpression','OptionalMemberExpression'].includes(node?.type)
 function literal(node){
@@ -33,27 +37,35 @@ export function checkContentIsolation(path,content){
   if(!production.test(path)||/\.test\.[cm]?[jt]sx?$/.test(path))return []
   const errors=[],channelParent=parentChannels.has(path),report=(node,message)=>errors.push(`${path}:${node.loc?.start.line||1}：${message}`)
   const tree=parse(content,{sourceType:'module',plugins:['jsx']})
-  function walk(node,parent,approvedSandbox=false){
+  function walk(node,parent,approvedSandbox=false,printFrame=false){
     if(!node||typeof node.type!=='string')return
     if(['FunctionDeclaration','FunctionExpression','ArrowFunctionExpression'].includes(node.type)){
       const name=node.id?.name||(parent?.type==='VariableDeclarator'?parent.id.name:undefined)
       approvedSandbox=path==='content-channel/content-policy.js'&&name==='isolatedContentSandbox'||path==='renderer/embed-content.js'&&name==='frame'
+      printFrame||=path===printPath&&name==='createBrowserPrint'&&parent?.type==='ExportNamedDeclaration'
     }
     // Conservatively reserve the origin grant itself, including split constant
     // expressions, to the two reviewed constructors (ADR0013). No file-wide bypass.
     const text=literal(node)
     const fragments=node.type==='TemplateLiteral'?node.quasis.map(part=>part.value.cooked):[]
-    if(!approvedSandbox&&[text,...fragments].some(value=>typeof value==='string'&&value.includes('allow-same-origin')))report(node,'脚本与来源权限只能由已校验的内容宿主或白名单外部嵌入入口构造。')
+    const strings=[text,...fragments].filter(value=>typeof value==='string')
+    if(path===printPath&&strings.some(value=>/allow-scripts|<script|unsafe-eval|https?:/i.test(value)))report(node,'打印页不能跑脚本、不能联网。')
+    const printGrant=printFrame&&text===printSandbox
+    if(!approvedSandbox&&!printGrant&&strings.some(value=>value.includes('allow-same-origin')))report(node,'脚本与来源权限只能由已校验的内容宿主或白名单外部嵌入入口构造。')
     if(member(node)){
       const name=key(node)
-      if(board.test(path)&&['contentDocument','contentWindow','getSVGDocument','frames'].includes(name))report(node,'画板不得直接访问内容页 window/document；改用内容消息通道。')
+      const printReach=printFrame&&['contentDocument','contentWindow'].includes(name)
+      if(board.test(path)&&!printReach&&['contentDocument','contentWindow','getSVGDocument','frames'].includes(name)){
+        report(node,'画板不得直接访问内容页 window/document；改用内容消息通道。')
+      }
       if(name==='contentWindow'&&channelParent){
         const post=member(parent)&&key(parent)==='postMessage'&&parent.object===node
         const identity=parent?.type==='ObjectProperty'&&parent.key.name==='frame'&&parent.value===node
         if(!post&&!identity)report(node,'内容通道只可获取窗口身份或传递握手，不能取得子页对象。')
       }
       if(channelParent&&(['contentDocument','getSVGDocument','frames'].includes(name)||name==='document'&&node.object.name!=='host'))report(node,'父通道不能访问子页文档。')
-      if(board.test(path)&&['srcdoc','srcDoc'].includes(name))report(node,'生成网页必须经内容宿主加载，不能回退 srcdoc。')
+      const printPage=printFrame&&parent?.type==='AssignmentExpression'&&parent.left===node&&parent.right.type==='Identifier'&&parent.right.name==='PAGE'
+      if(board.test(path)&&!printPage&&['srcdoc','srcDoc'].includes(name))report(node,'生成网页必须经内容宿主加载，不能回退 srcdoc。')
     }
     if((board.test(path)||channelParent)&&node.type==='ObjectPattern')for(const property of node.properties){
       const name=property.computed?literal(property.key):property.key?.name||property.key?.value
@@ -68,8 +80,18 @@ export function checkContentIsolation(path,content){
       if(node.type==='ExportAllDeclaration')report(node,'画板不能整体转导出子页能力。')
     }
     if(board.test(path)&&node.type==='CallExpression'&&node.callee.type==='Import'&&literal(node.arguments[0])?.includes('content-channel'))report(node,'画板通道能力须通过明确的静态导入使用。')
-    for(const value of Object.values(node))if(Array.isArray(value)){for(const child of value)walk(child,node,approvedSandbox)}else if(value&&typeof value==='object')walk(value,node,approvedSandbox)
+    for(const value of Object.values(node)){
+      if(Array.isArray(value)){for(const child of value)walk(child,node,approvedSandbox,printFrame)}
+      else if(value&&typeof value==='object')walk(value,node,approvedSandbox,printFrame)
+    }
   }
   walk(tree.program)
+  if(path===printPath){
+    const page=tree.program.body.flatMap(node=>node.type==='VariableDeclaration'?node.declarations:[]).find(node=>node.id.name==='PAGE')
+    const policy="default-src 'none'; img-src blob:; style-src 'unsafe-inline'"
+    if(page?.init?.type!=='TemplateLiteral'||page.init.expressions.length||!literal(page.init).includes(policy)){
+      report(page||tree.program,'打印页必须是固定的 PAGE，只许画面和自己的样式。')
+    }
+  }
   return errors
 }

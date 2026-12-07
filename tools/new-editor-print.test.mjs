@@ -1,33 +1,10 @@
 import './test-sandbox.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createBrowserPrint } from './renderer-preview/print-host.js'
+import { createBrowserPrint } from '../src/new-editor/print.js'
+import { printWorld } from './print-world-fixture.mjs'
 
-// Only the few DOM members the host port uses. Real layout, sandbox and paging
-// are covered by print-check.mjs in an offscreen Electron window.
-function world({ decode = async () => {}, load = true } = {}) {
-  const log = [], frames = [], urls = new Map(); let next = 0
-  const element = tag => {
-    const attributes = {}, listeners = new Map()
-    return { tag, attributes, style: {}, children: [], parent: null,
-      setAttribute(name, value) { attributes[name] = String(value) },
-      append(child) { child.parent = this; this.children.push(child) },
-      addEventListener(type, listener) { listeners.set(type, [...listeners.get(type) || [], listener]) },
-      removeEventListener(type, listener) { listeners.set(type, (listeners.get(type) || []).filter(value => value !== listener)) },
-      emit(type) { for (const listener of listeners.get(type) || []) listener({ type }) },
-      remove() { this.parent && (this.parent.children = this.parent.children.filter(child => child !== this)); this.parent = null } }
-  }
-  const body = element('body')
-  body.append = child => {
-    child.parent = body; body.children.push(child); log.push('append')
-    const main = element('main'), inner = { title: '', querySelector: selector => selector === 'main' ? main : null, createElement: tag => Object.assign(element(tag), tag === 'img' && { decode }) }
-    child.contentDocument = inner; child.contentWindow = Object.assign(element('window'), { print: () => log.push('print') }); frames.push({ frame: child, main, inner })
-    if (load) queueMicrotask(() => child.emit('load'))
-  }
-  const document = { title: '合成画板', body, createElement: element, defaultView: {
-    Blob, URL: { createObjectURL: blob => { const url = `blob:synthetic-${++next}`; urls.set(url, blob); return url }, revokeObjectURL: url => { urls.delete(url); log.push('revoke') } } } }
-  return { document, body, frames, log, urls }
-}
+const world = printWorld
 const result = (extra = {}) => ({ status: 'complete', mime: 'image/svg+xml', bytes: new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg"/>'), width: 224, height: 164, ...extra })
 
 test('同一份SVG放进独立隐藏页打印：无脚本、保留画面比例、带画板标题；afterprint后清干净', async () => {

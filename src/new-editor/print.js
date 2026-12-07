@@ -1,12 +1,14 @@
-// #212 browser print port. It receives the finished SVG from the read-only
-// output, never the board. The picture lives in its own script-free frame, so
-// the application page is not restyled and nothing else can reach the paper.
-// Legacy v0.0.106 (offscreen native Mod+P, window.print replaced by a recorder
-// that fires the standard beforeprint/afterprint, print media emulated on an
-// A4-sized 794x1123 page): white sheet, everything else hidden, 10 mm padding,
-// the picture centred and scaled up or down to the full 718 px content width.
-// Its box was also a whole page tall, so tall pictures lost 20 mm at the bottom;
-// here the padding is inside the page and the whole picture stays on one sheet.
+// The browser print port (#212, #531). It receives the finished SVG from the read-only output,
+// never the board. The picture lives in its own frame that can run no script and reach nothing
+// (the page allows only the picture's blob: address and its own styles), so the application page
+// is not restyled and nothing else can reach the paper. This frame is the one exception the content
+// isolation check makes for the board (ADR 0022): only inside `createBrowserPrint` here, only with
+// this page and these permissions; tools/check-content-isolation.mjs turns red otherwise.
+// Legacy v0.0.106 (offscreen native Mod+P, window.print replaced by a recorder that fires the
+// standard beforeprint/afterprint, print media emulated on an A4-sized 794x1123 page): white sheet,
+// everything else hidden, 10 mm padding, the picture centred and scaled up or down to the full
+// 718 px content width. Its box was also a whole page tall, so tall pictures lost 20 mm at the
+// bottom; here the padding is inside the page and the whole picture stays on one sheet.
 const PAGE = `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src blob:; style-src 'unsafe-inline'"><style>
 html, body { height: 100%; margin: 0; background: white; }
 main { box-sizing: border-box; height: 100%; padding: 10mm; overflow: hidden; }
@@ -14,12 +16,17 @@ img { display: block; width: 100%; height: 100%; object-fit: contain; }
 </style></head><body><main></main></body></html>`
 
 export function createBrowserPrint({ document = globalThis.document, timeout = 10000, invoke = frame => frame.contentWindow.print() } = {}) {
+  // Same origin so the page can be filled and printed from here; never scripts.
+  const SANDBOX = 'allow-same-origin allow-modals'
   let current = null, preparing = null, disposed = false
   async function print(result, { signal } = {}) {
     if (disposed) throw new Error('打印已关闭。')
     if (preparing) throw new Error('上一次打印正在准备。')
     signal?.throwIfAborted()
-    if (result?.status !== 'complete' || result.mime !== 'image/svg+xml' || !(result.bytes instanceof Uint8Array) || !result.bytes.length || ![result.width, result.height].every(value => Number.isFinite(value) && value > 0)) throw new Error('打印画面不完整。')
+    const sized = [result?.width, result?.height].every(value => Number.isFinite(value) && value > 0)
+    if (result?.status !== 'complete' || result.mime !== 'image/svg+xml' || !(result.bytes instanceof Uint8Array) || !result.bytes.length || !sized) {
+      throw new Error('打印画面不完整。')
+    }
     current?.release()
     const job = preparing = open(result)
     let timer, abort
@@ -59,7 +66,7 @@ export function createBrowserPrint({ document = globalThis.document, timeout = 1
       frame.contentWindow.addEventListener('afterprint', () => job.release(), { once: true })
     } }
     // Printing needs a laid-out frame, so it is invisible rather than absent.
-    frame.setAttribute('sandbox', 'allow-same-origin allow-modals')
+    frame.setAttribute('sandbox', SANDBOX)
     frame.setAttribute('aria-hidden', 'true'); frame.tabIndex = -1
     Object.assign(frame.style, { position: 'fixed', width: '0', height: '0', border: '0', visibility: 'hidden' })
     const loaded = new Promise(resolve => frame.addEventListener('load', resolve, { once: true }))
