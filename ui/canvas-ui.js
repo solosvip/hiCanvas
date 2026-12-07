@@ -4,7 +4,7 @@ import { UiRoot, compactBreakpoint, minimapBreakpoint } from './kit/index.js'
 import { UiLanguage } from './language.js'
 import { Toolbar } from './toolbar.js'
 import { Navigation } from './navigation.js'
-import { BackToContent } from './back-to-content.js'
+import { HelperButtons } from './helper-buttons.js'
 import { QuickActions } from './quick-actions.js'
 import { MainMenu } from './main-menu.js'
 import { FocusExit, useFocusMode } from './focus-mode.js'
@@ -67,7 +67,7 @@ export function CanvasUi({ interaction, beginToolDrag, navigate, attachMinimap, 
         h('nav', { className: 'ui-menu-zone' },
           h('div', { className: 'ui-menu-row' },
             h(MainMenu, { interaction, navigate, onError }), menuExtras, !narrow && h(QuickActions, { interaction, onError }))),
-        h('div', { className: 'ui-helpers' }, h(BackToContent, { interaction, navigate, onError }))),
+        h(HelperButtons, { interaction, navigate, onError })),
       // The style panel at the top right, next for the Tab key, as the old one is.
       !focus && !compact && h(StylePanel, { interaction, theme, onError }),
       // Then the navigation at the bottom left and the toolbar, in the old one's Tab order (#490).

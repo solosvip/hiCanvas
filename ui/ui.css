@@ -279,7 +279,8 @@
 }
 
 /* The column at the top left, and in it the helper buttons, ui-helper-gap below what is above
-   them and ui-helper-inset in from the window's edge, as the old interface's (#442). */
+   them, ui-helper-inset in from the window's edge and ui-helper-between apart, as the old
+   interface's (#442, #550). */
 .ui-top-left {
   position: absolute;
   top: var(--spacing-none);
@@ -302,6 +303,7 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
+  gap: var(--spacing-ui-helper-between);
   margin: var(--spacing-ui-helper-gap) var(--spacing-ui-helper-inset);
 }
 

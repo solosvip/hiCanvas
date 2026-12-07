@@ -1,6 +1,6 @@
 {
  "taken": "2026-12-05",
- "from": "旧版界面的发布构建（vite build 后由本机预览服务打开），离屏 Electron 1440×900，系统浅色、深色由 ⌘/ 切换，合成画板上三个形状（两个矩形一个椭圆）；步骤与读法都在 navigation-scenario.mjs，两边同一套（#442）",
+ "from": "旧版界面的发布构建（vite build 后由本机预览服务打开），离屏 Electron 1440×900，系统浅色、深色由 ⌘/ 切换，合成画板上三个形状（两个矩形一个椭圆）；步骤与读法都在 navigation-scenario.mjs，两边同一套（#442）；用笔画一笔以后的一段由 #550 在 2026-12-07 用同一套步骤补读，原有读数逐项比过一项没变",
  "readings": {
   "light": {
    "rest": {
@@ -711,7 +711,140 @@
      false,
      "true"
     ]
-   ]
+   ],
+   "pen": {
+    "drew": 1,
+    "shown": [
+     [
+      "helper-buttons.exit-pen-mode"
+     ],
+     {
+      "box": [
+       8,
+       4,
+       118,
+       40
+      ],
+      "tile": null,
+      "ring": null,
+      "color": "rgb(46, 46, 46)",
+      "background-color": "rgb(237, 240, 242)",
+      "border-radius": "9px",
+      "cursor": "pointer",
+      "label": null,
+      "pressed": null,
+      "tab": 0,
+      "icon": {
+       "at": [
+        12,
+        11,
+        18,
+        18
+       ],
+       "color": "rgb(46, 46, 46)"
+      },
+      "shape": [
+       "path d=M18 6 6 18",
+       "path d=m6 6 12 12"
+      ],
+      "words": {
+       "text": "退出钢笔模式",
+       "at": [
+        34,
+        10.4063,
+        72,
+        19.1875
+       ],
+       "font-size": "12px",
+       "font-weight": "500",
+       "line-height": "19.2px",
+       "color": "rgb(46, 46, 46)",
+       "-webkit-font-smoothing": "antialiased",
+       "text-rendering": "optimizelegibility"
+      }
+     }
+    ],
+    "mouseDrew": 0,
+    "far": [
+     [
+      "helper-buttons.exit-pen-mode",
+      [
+       8,
+       4,
+       118,
+       40
+      ]
+     ],
+     [
+      "helper-buttons.back-to-content",
+      [
+       8,
+       52,
+       94,
+       40
+      ]
+     ]
+    ],
+    "hovered": [
+     {
+      "box": [
+       8,
+       4,
+       118,
+       40
+      ],
+      "tile": {
+       "color": "rgba(0, 0, 0, 0.043)",
+       "image": "none",
+       "inset": "4px",
+       "radius": "6px"
+      },
+      "ring": null,
+      "color": "rgb(46, 46, 46)",
+      "background-color": "rgb(237, 240, 242)",
+      "border-radius": "9px",
+      "cursor": "pointer",
+      "label": null,
+      "pressed": null,
+      "tab": 0,
+      "icon": {
+       "at": [
+        12,
+        11,
+        18,
+        18
+       ],
+       "color": "rgb(46, 46, 46)"
+      },
+      "shape": [
+       "path d=M18 6 6 18",
+       "path d=m6 6 12 12"
+      ],
+      "words": {
+       "text": "退出钢笔模式",
+       "at": [
+        34,
+        10.4063,
+        72,
+        19.1875
+       ],
+       "font-size": "12px",
+       "font-weight": "500",
+       "line-height": "19.2px",
+       "color": "rgb(46, 46, 46)",
+       "-webkit-font-smoothing": "antialiased",
+       "text-rendering": "optimizelegibility"
+      }
+     },
+     null
+    ],
+    "exited": [
+     [
+      "helper-buttons.back-to-content"
+     ],
+     1
+    ]
+   }
   },
   "dark": {
    "rest": {
@@ -1422,7 +1555,140 @@
      false,
      "true"
     ]
-   ]
+   ],
+   "pen": {
+    "drew": 1,
+    "shown": [
+     [
+      "helper-buttons.exit-pen-mode"
+     ],
+     {
+      "box": [
+       8,
+       4,
+       118,
+       40
+      ],
+      "tile": null,
+      "ring": null,
+      "color": "rgb(217, 217, 217)",
+      "background-color": "rgb(26, 26, 28)",
+      "border-radius": "9px",
+      "cursor": "pointer",
+      "label": null,
+      "pressed": null,
+      "tab": 0,
+      "icon": {
+       "at": [
+        12,
+        11,
+        18,
+        18
+       ],
+       "color": "rgb(217, 217, 217)"
+      },
+      "shape": [
+       "path d=M18 6 6 18",
+       "path d=m6 6 12 12"
+      ],
+      "words": {
+       "text": "退出钢笔模式",
+       "at": [
+        34,
+        10.4063,
+        72,
+        19.1875
+       ],
+       "font-size": "12px",
+       "font-weight": "500",
+       "line-height": "19.2px",
+       "color": "rgb(217, 217, 217)",
+       "-webkit-font-smoothing": "antialiased",
+       "text-rendering": "optimizelegibility"
+      }
+     }
+    ],
+    "mouseDrew": 0,
+    "far": [
+     [
+      "helper-buttons.exit-pen-mode",
+      [
+       8,
+       4,
+       118,
+       40
+      ]
+     ],
+     [
+      "helper-buttons.back-to-content",
+      [
+       8,
+       52,
+       94,
+       40
+      ]
+     ]
+    ],
+    "hovered": [
+     {
+      "box": [
+       8,
+       4,
+       118,
+       40
+      ],
+      "tile": {
+       "color": "rgba(255, 255, 255, 0.05)",
+       "image": "none",
+       "inset": "4px",
+       "radius": "6px"
+      },
+      "ring": null,
+      "color": "rgb(217, 217, 217)",
+      "background-color": "rgb(26, 26, 28)",
+      "border-radius": "9px",
+      "cursor": "pointer",
+      "label": null,
+      "pressed": null,
+      "tab": 0,
+      "icon": {
+       "at": [
+        12,
+        11,
+        18,
+        18
+       ],
+       "color": "rgb(217, 217, 217)"
+      },
+      "shape": [
+       "path d=M18 6 6 18",
+       "path d=m6 6 12 12"
+      ],
+      "words": {
+       "text": "退出钢笔模式",
+       "at": [
+        34,
+        10.4063,
+        72,
+        19.1875
+       ],
+       "font-size": "12px",
+       "font-weight": "500",
+       "line-height": "19.2px",
+       "color": "rgb(217, 217, 217)",
+       "-webkit-font-smoothing": "antialiased",
+       "text-rendering": "optimizelegibility"
+      }
+     },
+     null
+    ],
+    "exited": [
+     [
+      "helper-buttons.back-to-content"
+     ],
+     1
+    ]
+   }
   }
  }
 }

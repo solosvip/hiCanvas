@@ -6,7 +6,7 @@ import { createElement as h } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { UiRoot } from '../ui/kit/index.js'
 import { Navigation, zoomPercent } from '../ui/navigation.js'
-import { BackToContent } from '../ui/back-to-content.js'
+import { BackToContent, ExitPenMode } from '../ui/helper-buttons.js'
 import { creationFixture } from './creation-test-fixture.mjs'
 
 // #442: the rules the old navigation was read to follow on 2026-12-05; the native check
@@ -71,5 +71,24 @@ test('返回内容只在内容全在视野外时出现，名字就是按钮上�
     assert.match(far, /data-testid="helper-buttons.back-to-content"/)
     assert.match(far, /<span class="ui-button-label">返回内容<\/span>/)
     assert.doesNotMatch(far, /<button[^>]*aria-label/, '旧版按钮没有另起读屏名字，靠字本身')
+  } finally { f.close() }
+})
+
+// #550 (H28): pressing it, and where it sits above 返回内容, is the native check's.
+test('退出手写笔模式只在用笔画过以后出现，名字就是按钮上的字；退出以后不见', async () => {
+  const f = await creationFixture({ commands: [shape] })
+  try {
+    const draw = () => renderToStaticMarkup(h(UiRoot, null, h(ExitPenMode, { interaction: f.interaction, onError: nothing })))
+    assert.equal(draw().includes('helper-buttons.exit-pen-mode'), false, '没用笔画过时不出现')
+    f.key('d')
+    f.pointer('down', 400, 400, { pointerType: 'pen', pressure: 0.5 })
+    f.pointer('move', 440, 410, { pointerType: 'pen', pressure: 0.5 })
+    await f.pointer('up', 480, 400, { pointerType: 'pen', pressure: 0 })
+    const shown = draw()
+    assert.match(shown, /data-testid="helper-buttons.exit-pen-mode"/)
+    assert.match(shown, /<span class="ui-button-label">退出手写笔模式<\/span>/)
+    assert.doesNotMatch(shown, /<button[^>]*aria-label/, '旧版按钮没有另起读屏名字，靠字本身')
+    f.interaction.setPenMode(false)
+    assert.equal(draw().includes('helper-buttons.exit-pen-mode'), false, '退出以后不见')
   } finally { f.close() }
 })
