@@ -179,6 +179,28 @@ test('按改动挑：记录时的代码和现在不一样（别的工作区、�
   assert.ok(choose().includes('y'))
 })
 
+// #535: the checks run on work not yet committed, then that work committed as it was. A check
+// that never read a changed file need not run again for it (the merge command asked it to, as
+// if the file had changed after); one changed after the run, or gone, still runs it, once.
+test('按改动挑：在没提交的改动上跑过、再原样提交，不用再跑；跑完又改了或删掉了，照样要跑（#535）', t => {
+  const { root, store, choose, why } = fixture(t)
+  const ran = () => {
+    saveRecord(store, 'x', root, { files: new Map([['a.js', new Set([2, 3])]]), unknown: new Set(['style.css']) })
+    saveRecord(store, 'y', root, { files: new Map([['b.js', new Set([5])]]), unknown: new Set() })
+    saveRecord(store, 'z', root, { files: new Map(), unknown: new Set() })
+  }
+  write(root, { 'fixture.json': '{}\n', 'style.css': 'p { color: red }\n', 'README.md': null })
+  ran()
+  assert.deepEqual(choose(), [], '刚跑完，还没提交')
+  commit(root)
+  assert.deepEqual(choose(), [], '原样提交以后')
+  write(root, { 'fixture.json': '{"a":1}\n' })
+  assert.deepEqual(choose(), ['x', 'y', 'z'], '跑完又改了数据文件')
+  assert.ok(why().includes('fixture.json：x、y、z（不是代码的文件，检查可能读它而不留记录）'), why().join('\n'))
+  write(root, { 'fixture.json': null })
+  assert.deepEqual(choose(), ['x', 'y', 'z'], '跑完删掉了')
+})
+
 test('按改动挑：没有全部通过过、超过 24 小时、或某项没有记录，都要跑', t => {
   const { root, store, choose } = fixture(t)
   replace(root, 'a.js', 9, 'export const a9 = 90')
