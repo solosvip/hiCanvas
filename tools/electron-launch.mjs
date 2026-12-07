@@ -14,3 +14,23 @@ export function spawnElectron(executable, args, { env = process.env, ...options 
   const recorded = env.HICANVAS_NATIVE_COVERAGE ? { NODE_OPTIONS: withRecorder(env.NODE_OPTIONS) } : {}
   return spawn(executable, electronArgs(args), { stdio: 'inherit', ...options, env: { ...env, ...recorded, ELECTRON_RUN_AS_NODE: undefined } })
 }
+
+// Runs `args` in Electron to its end, as spawnElectron starts it; its exit code. One that has not
+// ended after `timeout` ms is killed, and the run fails saying `late`.
+export function runElectron(executable, args, { timeout, late, ...options }) {
+  return new Promise((yes, no) => {
+    const child = spawnElectron(executable, args, options)
+    const timer = setTimeout(() => {
+      child.kill('SIGKILL')
+      no(new Error(late))
+    }, timeout)
+    child.once('error', error => {
+      clearTimeout(timer)
+      no(error)
+    })
+    child.once('exit', code => {
+      clearTimeout(timer)
+      yes(code)
+    })
+  })
+}

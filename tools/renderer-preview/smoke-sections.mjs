@@ -1,4 +1,4 @@
-import { nativePart } from './native-part.mjs'
+import { nativePart, shareOut } from './native-part.mjs'
 
 // What the browser regression (tools/renderer-smoke.mjs) is made of, so that it can run
 // as shares at the same time (#321). The galleries are read by electron.mjs from here.
@@ -24,12 +24,7 @@ export function smokeSections() {
 
 // The sections of this share: longest first, each to the share with the least so far.
 export function sectionsOf(part, parts) {
-  const loads = Array.from({ length: parts }, () => ({ total: 0, ids: [] }))
-  for (const section of [...smokeSections()].sort((a, b) => b.seconds - a.seconds || a.id.localeCompare(b.id))) {
-    const least = loads.reduce((best, load) => load.total < best.total ? load : best)
-    least.total += section.seconds; least.ids.push(section.id)
-  }
-  return new Set(loads[part - 1].ids)
+  return new Set(shareOut(smokeSections(), part, parts).ids)
 }
 
 // How long a share takes: its sections, and about 8 s to start its processes and window.

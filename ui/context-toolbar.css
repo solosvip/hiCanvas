@@ -17,6 +17,19 @@
   -webkit-font-smoothing: auto;
 }
 
+/* Where the window is narrower than it with its words (#539), its labelled tools show their icons
+   only, each a button wide; their names stay in their tooltips and are read aloud. */
+.ui-context-toolbar[data-compact] .ui-tool-labelled {
+  width: var(--spacing-ui-button);
+  min-width: var(--spacing-ui-button);
+  padding: var(--spacing-none);
+  gap: var(--spacing-none);
+}
+
+.ui-context-toolbar[data-compact] :is(.ui-export-name, .ui-export-chevron, .ui-page-edit-name, .ui-annotation-name) {
+  display: none;
+}
+
 /* Drawn once unseen, to be measured, before it is put in its place. */
 .ui-context-toolbar[data-measuring] {
   visibility: hidden;

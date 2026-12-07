@@ -9,6 +9,18 @@ export function nativePart() {
   return { part, parts, mine: index => index % parts === part - 1 }
 }
 
+// The pieces ({ id, seconds }) one share of a check runs: longest first, each to the share with
+// the least so far, so the shares end about together; with its total seconds.
+export function shareOut(pieces, part, parts) {
+  const loads = Array.from({ length: parts }, () => ({ total: 0, ids: [] }))
+  for (const piece of [...pieces].sort((a, b) => b.seconds - a.seconds || a.id.localeCompare(b.id))) {
+    const least = loads.reduce((best, load) => load.total < best.total ? load : best)
+    least.total += piece.seconds
+    least.ids.push(piece.id)
+  }
+  return { ids: loads[part - 1].ids, seconds: loads[part - 1].total }
+}
+
 // How long each case of a check takes, in its output (NATIVE-CASE <check> <case> <seconds>),
 // to split the long ones evenly over machines (#328); tools/run-native-checks.mjs shows them
 // on the cloud machines. A case runs from its start to the next one's start, or to done(),

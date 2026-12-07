@@ -2,9 +2,10 @@ import './test-sandbox.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
-import { checkTimes, laneCount, nativeChecks, queueOrder, shard } from './run-native-checks.mjs'
+import { checkTimes, laneCount, nativeChecks, queueOrder, shard, timedShares } from './run-native-checks.mjs'
 import { selectNativeSuite } from './renderer-preview/native-suites.mjs'
 import { sectionsOf, smokeSections, smokeShare } from './renderer-preview/smoke-sections.mjs'
+import { englishParts, englishShare } from './ui-preview/english-parts.mjs'
 import { shareOf } from './run-test-shard.mjs'
 
 // The whole check runs on several CI machines at once (#316). These keep the shares
@@ -33,10 +34,9 @@ test('真机检查：名字不重，检查文件都在，上云端的都有实�
   assert.equal(new Set(ids).size, ids.length)
   for (const check of nativeChecks) assert.ok(check.file === 'renderer-smoke' || existsSync(new URL(`./renderer-preview/${check.file}-check.mjs`, import.meta.url)), check.id)
   assert.deepEqual(Object.keys(times).sort(), nativeChecks.filter(check => check.where !== 'local').map(check => check.id).sort())
-  // The Mac's own table: its checks apart from the browser regression, whose shares are
-  // timed by their sections (#368).
+  // The Mac's own table: its checks apart from those timed piece by piece (#368, #539).
   const localTimes = JSON.parse(readFileSync(new URL('./native-local-times.json', import.meta.url), 'utf8'))
-  const local = nativeChecks.filter(check => check.where === 'local' && check.file !== 'renderer-smoke').map(check => check.id)
+  const local = nativeChecks.filter(check => check.where === 'local' && !Object.hasOwn(timedShares, check.file)).map(check => check.id)
   assert.deepEqual(Object.keys(localTimes).sort(), local.sort())
   // Every check script in the folder is one of them, or said why not.
   const files = readdirSync(new URL('./renderer-preview/', import.meta.url)).filter(name => name.endsWith('-check.mjs')).map(name => name.replace('-check.mjs', ''))
@@ -67,7 +67,7 @@ test('拆成几份的真机检查：份数从 1 数到总份数，每份都分�
   for (const [name, checks] of groups) {
     const parts = checks.map(check => check.part.split('/').map(Number)), count = parts[0][1]
     assert.deepEqual(parts, Array.from({ length: count }, (_, i) => [i + 1, count]), name)
-    if (name === 'renderer-smoke') for (let part = 1; part <= count; part++) assert.ok(sectionsOf(part, count).size > 0, `${name} 第 ${part} 份`)
+    if (timedShares[name]) for (let part = 1; part <= count; part++) assert.ok(timedShares[name].pieces(part, count).length > 0, `${name} 第 ${part} 份`)
     else if (suites[name]) { const suite = selectNativeSuite({ [suites[name]]: true }); assert.ok(suite.shares && suite.samples.length >= count, name) }
     else assert.ok(byCase.includes(name), `${name} 拆份方式没有登记`)
   }
@@ -184,4 +184,10 @@ test('试跑 (#345)：手动点名几项真机检查，只开一台试跑机器�
   assert.match(trial, /- if: runner\.os == 'Linux'\n\s+run: sudo chown root:root node_modules\/electron\/dist\/chrome-sandbox/)
   assert.match(trial, /- if: always\(\)\n\s+uses: actions\/upload-artifact@v7\n\s+with:\n\s+name: try\n\s+path: \.scratch\n/)
   assert.match(workflow, /group: checks-\$\{\{ github\.ref \}\}\$\{\{ inputs\.try && format\('-try-\{0\}-\{1\}', inputs\.runner, inputs\.try\) \|\| '' \}\}\n/, 'Linux 和 Mac 的试跑可以同时跑')
+})
+
+test('英文排版检查的几份合起来正好是每个部件和窄窗口各走一遍，不漏不重（#539）', () => {
+  const count = nativeChecks.filter(check => check.file === 'english-layout').length
+  const walked = Array.from({ length: count }, (_, i) => englishShare(i + 1, count).ids).flat()
+  assert.deepEqual(walked.sort(), Object.keys(englishParts).sort())
 })
