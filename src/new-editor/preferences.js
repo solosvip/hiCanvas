@@ -39,21 +39,25 @@ export function readKeptPreferences(storage) {
 
 // Gives the interaction what is kept, each one alone so that a value it will not take (written by
 // another version) leaves that one where the old one starts, then writes back every change it
-// makes. Returns the stop.
-export function keepPreferences({ interaction, storage, newId = () => globalThis.crypto.randomUUID() }) {
+// makes. The 界面语言 starts where `language.start` says from the record's `locale` (language.js),
+// and is written back to it only while `language.keep` (#537). Returns the stop.
+export function keepPreferences({ interaction, storage, newId = () => globalThis.crypto.randomUUID(), language = {} }) {
+  const { start: startLanguage = () => 'zh-cn', keep: keepLanguage = false } = language
   interaction.setPreferences(oldDefaults)
   for (const [name, value] of Object.entries(readKeptPreferences(storage))) {
     try { interaction.setPreferences({ [name]: value }) } catch { /* 这一项照默认。 */ }
   }
+  try { interaction.setPreferences({ language: startLanguage(record(storage)?.user.locale) }) } catch { /* 照默认的简体中文。 */ }
+  const kept = keepLanguage ? { ...fields, language: ['locale'] } : fields
   let written = interaction.getPreferences()
   return react('kept preferences', () => {
     const now = interaction.getPreferences()
     if (now === written) return
-    const changed = Object.keys(fields).filter(name => now[name] !== written[name])
+    const changed = Object.keys(kept).filter(name => now[name] !== written[name])
     written = now
     if (!changed.length) return
     const saved = record(storage) ?? { version, user: { id: newId() } }
-    for (const name of changed) { const [field, write = asIs] = fields[name]; saved.user[field] = write(now[name]) }
+    for (const name of changed) { const [field, write = asIs] = kept[name]; saved.user[field] = write(now[name]) }
     try { storage?.setItem(key, JSON.stringify(saved)) } catch { /* 存不下时只在这次打开里记得。 */ }
   })
 }

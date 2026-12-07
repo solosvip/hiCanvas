@@ -22,7 +22,7 @@ const typed = shortcut => shortcut && { ...shortcut, keys: [shortcut.keys.at(-1)
 // (`interaction.tools`).
 export function shortcutGroups(tools) {
   const toolRows = allowedItems(toolbarItems, tools).filter(item => !item.separator && !item.button.media)
-    .map(item => [item.label, key(item.button)])
+    .map(item => [uiText.tools[item.id], key(item.button)])
   return [
     ['tools', [[uiText.toolbar.lock, key('creation-lock')], [uiText.mainMenu.media, key({ media: true })], ...toolRows,
       [text.pointerDown, key('comma')]]],

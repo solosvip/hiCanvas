@@ -1,0 +1,112 @@
+import { parse } from '@babel/parser'
+
+// The 界面语言 (spec #536): the app's words are in 简体中文 and English, each layer's in a table of
+// its own with both. Two checks hold that without anyone remembering it:
+// 1. Words a person sees in Chinese (string literals, template text and JSX text, outside
+//    comments and tests) only stand in the text tables and the exceptions below.
+// 2. Each table's English has the same names as its Chinese, and the same values to fill in
+//    (a function takes the same ones as its Chinese one); a table not yet complete may leave parts out.
+
+// Each layer's words: the Chinese original and the English, by file and export.
+export const textTables = Object.freeze([
+  { name: '界面层', original: ['ui/text.js', 'uiText'], english: ['ui/text-en.js', 'uiTextEn'], complete: false },
+])
+
+// Where Chinese stays for good, and why.
+const exceptions = Object.freeze([
+  ['src/editor/', '旧编辑器，切换到新编辑器时整个替换，它的字是 tldraw 自带的译文（不做）'],
+  ['mcp/', '写给接入的 AI 看的工具说明，不随界面语言（规格 #536 不做）'],
+  ['src/agent-prompts.js', '交给 Agent 的提示词，写给 AI 看'],
+  ['renderer/fonts/calibration.js', '量字体用的中文样字，不是给人看的字'],
+])
+
+// Parts whose words are not in tables yet, each with the ticket that moves them (spec #536). A
+// path ending in `/` is the whole folder, `/*` only the files right in it. A ticket done takes
+// its rows away; #548 releases the language only when none is left.
+export const pendingLanguage = Object.freeze([
+  ['src/new-editor/', '#540'], ['src/*', '#540 #541 #547'], ['src/conversations/', '#541'], ['src/image-models/', '#541'],
+  ['src/ai-connection/', '#541'], ['engine/', '#542 #543'], ['server/', '#544'], ['renderer/', '#545'], ['content-channel/', '#545'],
+  ['desktop/', '#546'],
+])
+
+const scanned = /^(?:ui|src|engine|renderer|content-channel|server|desktop|model|bin|mcp)\/.+\.(?:[cm]?js|jsx)$/
+const chinese = /[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\u3000-\u303f\uff00-\uffef]/
+export const hasChinese = text => chinese.test(text)
+export const covers = (rule, path) => rule.endsWith('/*') ? path.startsWith(rule.slice(0, -1)) && !path.slice(rule.length - 1).includes('/')
+  : rule.endsWith('/') ? path.startsWith(rule) : path === rule
+
+export function languageScope(path) {
+  if (!scanned.test(path) || /\.test\.[cm]?jsx?$/.test(path)) return 'outside'
+  if (textTables.some(table => table.original[0] === path || table.english[0] === path)) return 'table'
+  if (exceptions.some(([rule]) => covers(rule, path))) return 'exception'
+  if (pendingLanguage.some(([rule]) => covers(rule, path))) return 'pending'
+  return 'checked'
+}
+
+// Each piece of text in a source file that holds Chinese, with its line.
+export function chineseText(source) {
+  const found = []
+  const ast = parse(source, { sourceType: 'unambiguous', plugins: ['jsx'], errorRecovery: true })
+  const visit = node => {
+    if (!node || typeof node.type !== 'string') return
+    const text = node.type === 'StringLiteral' || node.type === 'DirectiveLiteral' || node.type === 'JSXText' ? node.value
+      : node.type === 'TemplateElement' ? node.value.cooked ?? node.value.raw : null
+    if (text && chinese.test(text)) found.push({ line: node.loc.start.line, text: text.trim() })
+    for (const [key, value] of Object.entries(node)) {
+      if (key === 'loc' || key === 'leadingComments' || key === 'trailingComments' || key === 'innerComments') continue
+      if (Array.isArray(value)) value.forEach(visit)
+      else if (value && typeof value === 'object') visit(value)
+    }
+  }
+  visit(ast.program)
+  return found
+}
+
+export function checkVisibleChinese(files, contents) {
+  const errors = []
+  for (const path of files) {
+    if (languageScope(path) !== 'checked' || !contents.has(path)) continue
+    let found
+    try { found = chineseText(contents.get(path)) } catch (error) {
+      errors.push(`${path}：读不懂这个文件，查不了里面有没有中文（${error.message}）。`)
+      continue
+    }
+    for (const { line, text } of found.slice(0, 3)) {
+      errors.push(`${path}:${line}：给人看的中文「${text.slice(0, 30)}」要放进这一层的文字表，配上英文（规格 #536）；写给程序员的说明用英文。`)
+    }
+    if (found.length > 3) errors.push(`${path}：另有 ${found.length - 3} 处中文同上。`)
+  }
+  return errors
+}
+
+// What a sentence with values to fill in takes, as written: `count`, `{label,name}`, `(a,b)`.
+function takes(sentence) {
+  const source = sentence.toString()
+  const listed = source.match(/^\s*(?:async\s+)?(?:function\b[^(]*)?\(([^)]*)\)/) ?? source.match(/^\s*(?:async\s+)?([\w$]+)\s*=>/)
+  return (listed?.[1] ?? '').replace(/\s+/g, '')
+}
+
+// The English against the Chinese, part by part: the same names all the way down, a function
+// where the Chinese has one and taking the same values. Returns what does not match.
+export function compareTextTables(original, english, { complete = true, where = '' } = {}) {
+  const errors = []
+  const walk = (zh, en, at) => {
+    if (en === undefined) { if (complete || at.includes('.')) errors.push(`${where}${at}：缺英文。`); return }
+    if (typeof zh === 'function' || typeof en === 'function') {
+      if (typeof zh !== typeof en) errors.push(`${where}${at}：中文和英文一个是要填值的句子、一个不是。`)
+      else if (zh.length !== en.length) errors.push(`${where}${at}：中文填 ${zh.length} 个值，英文填 ${en.length} 个。`)
+      else if (takes(zh) !== takes(en)) errors.push(`${where}${at}：中文填的是 ${takes(zh)}，英文填的是 ${takes(en)}。`)
+      return
+    }
+    if (zh && typeof zh === 'object') {
+      if (!en || typeof en !== 'object') { errors.push(`${where}${at}：中文是一组字，英文不是。`); return }
+      for (const key of Object.keys(zh)) walk(zh[key], en[key], at ? `${at}.${key}` : key)
+      for (const key of Object.keys(en)) if (!(key in zh)) errors.push(`${where}${at ? `${at}.` : ''}${key}：中文里没有这一项。`)
+      return
+    }
+    if (typeof en !== typeof zh) errors.push(`${where}${at}：中文和英文的写法对不上。`)
+    else if (typeof zh === 'string' && !en.trim() !== !zh.trim()) errors.push(`${where}${at}：英文是空的。`)
+  }
+  walk(original, english, '')
+  return errors
+}

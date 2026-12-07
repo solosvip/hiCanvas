@@ -23,6 +23,7 @@ import { createCanvasOutputPort } from './output.js'
 import { createFlattenUpload } from './flatten-upload.js'
 import { createAnnotationSend } from './annotation-send.js'
 import { keepPreferences } from './preferences.js'
+import { languageReleased, showLanguage, startingLanguage } from './language.js'
 import { createPageEditing } from './page-edit.js'
 import { createResultInsert, measureInWindow } from './image-results.js'
 import { MenuExtras } from './MenuExtras.jsx'
@@ -39,9 +40,10 @@ const pageStorage = view => { try { return view.localStorage ?? null } catch { r
 // `onStatus` hears what went wrong or what the editor wants to say, as { error, notice }; the
 // notice of what is not saved yet goes into `notices`, short notices into the list `toasts`.
 // Files dropped anywhere on `dropArea` (the whole editor, its notices too) come onto the board.
-// `minimalUi` lays the minimal interface over the board in place of the default one (#444).
+// `minimalUi` lays the minimal interface over the board in place of the default one (#444);
+// `previewLanguage` shows the interface in that language before it is released (language.js).
 export async function mountNewEditor(host, {
-  channel, actor, boardId, signal, notices = host, toasts = host, dropArea = host, minimalUi = false, onStatus = () => {},
+  channel, actor, boardId, signal, notices = host, toasts = host, dropArea = host, minimalUi = false, previewLanguage = null, onStatus = () => {},
 }) {
   const document = host.ownerDocument, view = document.defaultView, disposers = []
   const dispose = () => {
@@ -102,8 +104,10 @@ export async function mountNewEditor(host, {
       chooseMedia: () => media?.choose(), output: output.port, flatten,
     })
     disposers.push(() => interaction.dispose())
-    // The preferences kept on this machine, before anything is drawn (#458).
-    disposers.push(keepPreferences({ interaction, storage: pageStorage(view) }))
+    // The preferences kept on this machine, before anything is drawn (#458), and the 界面语言 (#537).
+    const start = kept => startingLanguage({ kept, system: view.navigator?.languages, preview: previewLanguage })
+    disposers.push(keepPreferences({ interaction, storage: pageStorage(view), language: { start, keep: languageReleased } }))
+    disposers.push(showLanguage(interaction, document))
     output.attach(session, interaction)
     const speak = () => {
       const state = interaction.state.get(), runtime = session.state.get()

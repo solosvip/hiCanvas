@@ -1,6 +1,7 @@
 import { createElement as h, useEffect, useRef, useState } from 'react'
 import { useValue } from '@tldraw/state-react'
 import { UiRoot, compactBreakpoint, minimapBreakpoint } from './kit/index.js'
+import { UiLanguage } from './language.js'
 import { Toolbar } from './toolbar.js'
 import { Navigation } from './navigation.js'
 import { BackToContent } from './back-to-content.js'
@@ -55,7 +56,7 @@ export function CanvasUi({ interaction, beginToolDrag, navigate, attachMinimap, 
   }, [])
   const { tab: narrow, card: compact } = narrowLayout(width)
   const [showing, setShowing] = useState(null)
-  return h(UiRoot, { theme, className: 'ui-canvas' },
+  return h(UiLanguage, { interaction }, h(UiRoot, { theme, className: 'ui-canvas' },
     h('div', { className: 'ui-canvas-area', ref: root }),
     h('div', { className: 'ui-layout' },
       // Tab's first stop from the board (#498), in 专注模式 too, as the old one's.
@@ -81,5 +82,5 @@ export function CanvasUi({ interaction, beginToolDrag, navigate, attachMinimap, 
       // Said in 专注模式 too, where the old one's falls silent (#498).
       h(SelectionAnnouncer, { interaction })),
     h(ShortcutsDialog, { interaction, width }), h(LinkDialog, { interaction }), h(EmbedDialog, { interaction }),
-    showing && h(SlidesShow, { key: showing, interaction, id: showing, media, width, onClose: () => setShowing(null) }))
+    showing && h(SlidesShow, { key: showing, interaction, id: showing, media, width, onClose: () => setShowing(null) })))
 }

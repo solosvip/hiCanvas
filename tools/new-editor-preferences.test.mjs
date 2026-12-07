@@ -29,7 +29,7 @@ test('旧版记下的偏好打开就用上；工具锁定、网格、专注模�
   try {
     assert.deepEqual(f.interaction.getPreferences(), {
       snapMode: true, toolLock: false, grid: false, wrapMode: true, focusMode: false, edgeScrolling: false, dynamicSize: true, pasteAtCursor: true,
-      reduceMotion: true, shortcuts: false, enhancedAccessibility: true, inputDevice: 'mouse', invertZoom: true, theme: 'dark',
+      reduceMotion: true, shortcuts: false, enhancedAccessibility: true, inputDevice: 'mouse', invertZoom: true, theme: 'dark', language: 'zh-cn',
     })
     assert.deepEqual(storage.saved(), old, '只是读，没有改写')
   } finally { stop(); f.close() }

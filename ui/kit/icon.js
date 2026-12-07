@@ -6,7 +6,7 @@ import { iconFrame, iconMarkup, svgAddress } from '../../renderer/icons.js'
 export const partsOf = icon => {
   if (Array.isArray(icon)) return icon
   const parts = icon?.render?.({}, null)?.props?.iconNode
-  if (!Array.isArray(parts)) throw new Error('图标要用 Lucide 的，或 renderer/icons.js 里按它的规范补画的。')
+  if (!Array.isArray(parts)) throw new Error('An icon is Lucide\'s, or one drawn to its rules in renderer/icons.js.')
   return parts.map(([tag, { key, ...values }]) => [tag, values])
 }
 const masks = new WeakMap()

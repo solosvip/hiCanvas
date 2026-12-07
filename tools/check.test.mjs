@@ -30,7 +30,7 @@ function fixture(run) {
     mkdirSync(join(root, 'tools'))
     // 临时仓库复用正式检查器所用的解析器，不另装环境或软链依赖。
     const parser = `from '${import.meta.resolve('@babel/parser')}'`
-    const checks = ['check.mjs', 'check-content-isolation.mjs', 'check-electron-launch.mjs', 'check-icon-library.mjs']
+    const checks = ['check.mjs', 'check-content-isolation.mjs', 'check-electron-launch.mjs', 'check-icon-library.mjs', 'check-language.mjs']
     for (const name of [...checks, 'check-import-cycles.mjs', 'source-imports.mjs', 'file-lines.mjs', 'git-diff.mjs', 'commit-lines.mjs']) {
       write(`tools/${name}`, readFileSync(join(dirname(checker), name), 'utf8').replace("from '@babel/parser'", parser))
     }
