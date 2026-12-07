@@ -27,8 +27,9 @@ test('界面层只经编辑层入口、图标和纯几何、允许的包往外�
     'ui/index.js': ["import { canvasActions } from '../engine/index.js'", "import { iconMarkup } from '../renderer/icons.js'",
       "import { checkedCamera } from '../renderer/geometry.js'", "import { menu } from './kit/index.js'"].join('\n'),
     'ui/text.js': 'export const uiText = {}',
-    // The minimal interface (#444): the parts' entry, the words and its own files.
-    'ui/minimal/index.js': ["import { ToolButton } from '../kit/index.js'", "import { uiText } from '../text.js'",
+    'ui/language.js': "import { uiText } from './text.js'",
+    // The minimal interface (#444): the parts' entry, the words in the 界面语言 (#537) and its own files.
+    'ui/minimal/index.js': ["import { ToolButton } from '../kit/index.js'", "import { useUiText } from '../language.js'",
       "import { canvasShortcutFor } from '../../engine/index.js'", "import { bar } from './bar.js'"].join('\n'),
     'ui/minimal/bar.js': 'export const bar = 1',
     'src/app.jsx': ["import { Menu } from '../ui/kit/index.js'", "import '../ui/kit/kit.css'", "import { CanvasUi } from '../ui/index.js'",
@@ -45,8 +46,9 @@ test('界面层只经编辑层入口、图标和纯几何、允许的包往外�
     [{ 'ui/index.js': "const name = 'x'\nexport const later = () => import(name)" }, /动态引用没写明路径/],
     [{ 'src/app.jsx': "import { ToolButton } from '../ui/kit/buttons.js'" }, /没经公开入口引用了界面层内部的 ui\/kit\/buttons\.js/],
     [{ 'ui/index.js': "import { menuOffset } from './kit/tokens.js'" }, /没经零件入口 ui\/kit\/index\.js 引用了零件内部的 ui\/kit\/tokens\.js/],
-    [{ 'ui/minimal/bar.js': "import { Toolbar } from '../toolbar.js'" }, /是极简界面，只能用零件入口和文字表，不能引用默认界面的 ui\/toolbar\.js/],
+    [{ 'ui/minimal/bar.js': "import { Toolbar } from '../toolbar.js'" }, /是极简界面，只能用零件入口和界面语言的字，不能引用默认界面的 ui\/toolbar\.js/],
     [{ 'ui/minimal/bar.js': "import { CanvasUi } from '../index.js'" }, /是极简界面.*不能引用默认界面的 ui\/index\.js/],
+    [{ 'ui/minimal/bar.js': "import { uiText } from '../text.js'" }, /是极简界面.*ui\/text\.js/],
     [{ 'src/app.jsx': "import { bar } from '../ui/minimal/bar.js'" }, /没经公开入口引用了界面层内部的 ui\/minimal\/bar\.js/],
   ]
   for (const [files, message] of cases) {

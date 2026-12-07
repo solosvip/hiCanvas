@@ -5,6 +5,7 @@
 // two tables to the same names and the same values to fill in.
 export const uiTextEn = Object.freeze({
   toolbar: Object.freeze({ name: 'Tools', more: 'More', moreTools: 'More Tools', handle: 'Move Toolbar', lock: 'Toggle Tool Lock' }),
+  minimal: Object.freeze({ name: 'Tools', undo: 'Undo', redo: 'Redo' }),
   tools: Object.freeze({
     annotation: 'Annotate', select: 'Select', hand: 'Hand', 'ai-image': 'AI Image', 'ai-draft': 'AI Web Page', 'ai-film': 'AI Film',
     'ai-slides': 'AI Slides', asset: 'Media', draw: 'Draw', eraser: 'Eraser', text: 'Text', arrow: 'Arrow', note: 'Sticky Note', line: 'Line',

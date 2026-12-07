@@ -5,7 +5,6 @@ import {
 } from 'lucide-react'
 import { Laser, Oval, Rhombus } from '../renderer/icons.js'
 import { unmasked } from './kit/index.js'
-import { uiText } from './text.js'
 
 // The bottom toolbar's buttons in the old one's order (read off it on 2026-12-04, #438), the
 // drag handle apart: each with its icon (DESIGN.md「图标」), its name (text.js) and the button
@@ -16,7 +15,8 @@ import { uiText } from './text.js'
 const tool = (toolId, icon) => ({ id: toolId, icon, button: { toolId } })
 const shape = (geo, icon) => ({ id: geo, icon, button: { toolId: 'geo', geo } })
 const separator = id => ({ id, separator: true })
-const named = item => item.separator ? item : { ...item, label: uiText.tools[item.id], button: Object.freeze(item.button) }
+// Named where they show, by the 界面语言's `tools` (ui/language.js).
+const named = item => item.separator ? item : { ...item, button: Object.freeze(item.button) }
 
 export const toolbarItems = Object.freeze([
   { ...tool('annotation', unmasked(MessageSquareText)), labelled: true, clickOnly: true },

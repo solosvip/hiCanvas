@@ -14,7 +14,7 @@ const projectRoot = fileURLToPath(new URL('../', import.meta.url))
 const reachable = new Set(['engine/index.js', 'renderer/icons.js', 'renderer/geometry.js'])
 const packages = /^(?:react|react-dom|@tldraw\/state|@tldraw\/state-react|lucide-react|radix-ui)(?:\/|$)/
 const entries = new Set(['ui/index.js', 'ui/kit/index.js', 'ui/kit/kit.css', 'ui/ui.css', 'ui/minimal/index.js', 'ui/minimal/minimal.css'])
-const minimalReach = new Set(['ui/kit/index.js', 'ui/text.js'])
+const minimalReach = new Set(['ui/kit/index.js', 'ui/language.js'])
 
 async function files(root, folder) {
   const found = []
@@ -45,7 +45,7 @@ export async function checkUiBoundary({ root = projectRoot } = {}) {
       else if (target.startsWith('ui/kit/') && !file.startsWith('ui/kit/') && target !== 'ui/kit/index.js') {
         problems.push(`${file} 没经零件入口 ui/kit/index.js 引用了零件内部的 ${target}`)
       } else if (file.startsWith('ui/minimal/') && target.startsWith('ui/') && !target.startsWith('ui/minimal/') && !minimalReach.has(target)) {
-        problems.push(`${file} 是极简界面，只能用零件入口和文字表，不能引用默认界面的 ${target}`)
+        problems.push(`${file} 是极简界面，只能用零件入口和界面语言的字，不能引用默认界面的 ${target}`)
       }
     }
   }

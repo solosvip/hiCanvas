@@ -39,9 +39,10 @@ export function readKeptPreferences(storage) {
 
 // Gives the interaction what is kept, each one alone so that a value it will not take (written by
 // another version) leaves that one where the old one starts, then writes back every change it
-// makes. The 界面语言 starts where `startLanguage` says from the record's `locale` (language.js),
-// and is written back to it only with `keepLanguage` (#537). Returns the stop.
-export function keepPreferences({ interaction, storage, newId = () => globalThis.crypto.randomUUID(), startLanguage = () => 'zh-cn', keepLanguage = false }) {
+// makes. The 界面语言 starts where `language.start` says from the record's `locale` (language.js),
+// and is written back to it only while `language.keep` (#537). Returns the stop.
+export function keepPreferences({ interaction, storage, newId = () => globalThis.crypto.randomUUID(), language = {} }) {
+  const { start: startLanguage = () => 'zh-cn', keep: keepLanguage = false } = language
   interaction.setPreferences(oldDefaults)
   for (const [name, value] of Object.entries(readKeptPreferences(storage))) {
     try { interaction.setPreferences({ [name]: value }) } catch { /* 这一项照默认。 */ }

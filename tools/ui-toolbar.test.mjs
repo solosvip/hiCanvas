@@ -7,6 +7,9 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { UiRoot } from '../ui/kit/index.js'
 import { Toolbar } from '../ui/toolbar.js'
 import { UiLanguage } from '../ui/language.js'
+import { hasChinese } from './check-language.mjs'
+import { uiText } from '../ui/text.js'
+import { uiTextEn } from '../ui/text-en.js'
 import { allowedItems, toolbarItems } from '../ui/toolbar-items.js'
 import { arrangeToolbar, numberedItems, toolbarFits } from '../ui/toolbar-layout.js'
 import { creationFixture } from './creation-test-fixture.mjs'
@@ -53,8 +56,10 @@ test('工具栏的每个按钮编辑器都认：每个工具都选得上，每�
       f.interaction.numberToolbarButtons(numberedItems(arrangeToolbar(toolbarItems, width, 'select', null).bar).map(item => item.button))
     }
     const named = toolbarItems.filter(item => !item.separator)
-    assert.ok(named.every(item => typeof item.label === 'string' && item.label), '每个按钮都有名字')
-    assert.equal(new Set(named.map(item => item.label)).size, named.length, '名字不重复')
+    for (const words of [uiText, uiTextEn]) {
+      assert.ok(named.every(item => typeof words.tools[item.id] === 'string' && words.tools[item.id]), '每个按钮都有名字')
+      assert.equal(new Set(named.map(item => words.tools[item.id])).size, named.length, '名字不重复')
+    }
   } finally { f.close() }
 })
 
@@ -102,7 +107,7 @@ test('界面语言是英文时，工具栏的名字、提示和快捷键都是�
     const draw = () => renderToStaticMarkup(h(UiLanguage, { interaction: f.interaction }, h(UiRoot, null, h(Toolbar, toolbar))))
     f.interaction.setPreferences({ language: 'en' })
     const en = draw()
-    assert.doesNotMatch(en, /[\u3400-\u9fff\u3000-\u303f\uff00-\uffef]/)
+    assert.equal(hasChinese(en), false)
     assert.match(en, /<div[^>]*role="toolbar"[^>]*aria-label="Tools"/)
     assert.match(en, /class="ui-toolbar-grip"[^>]*title="Move Toolbar"/)
     assert.match(en, /<span class="ui-tool-label">Annotate<\/span>/)

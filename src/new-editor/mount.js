@@ -105,8 +105,8 @@ export async function mountNewEditor(host, {
     })
     disposers.push(() => interaction.dispose())
     // The preferences kept on this machine, before anything is drawn (#458), and the 界面语言 (#537).
-    const startLanguage = kept => startingLanguage({ kept, system: view.navigator?.languages, preview: previewLanguage })
-    disposers.push(keepPreferences({ interaction, storage: pageStorage(view), startLanguage, keepLanguage: languageReleased }))
+    const start = kept => startingLanguage({ kept, system: view.navigator?.languages, preview: previewLanguage })
+    disposers.push(keepPreferences({ interaction, storage: pageStorage(view), language: { start, keep: languageReleased } }))
     disposers.push(showLanguage(interaction, document))
     output.attach(session, interaction)
     const speak = () => {

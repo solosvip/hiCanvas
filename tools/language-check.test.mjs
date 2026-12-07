@@ -35,6 +35,10 @@ test('文字表对照：缺一句、多一句、要填的值对不上、英文�
   assert.deepEqual(compareTextTables(zh, { a: { name: 'Tools', count: () => 'items', list: { x: 'A', z: 'Z' } }, b: { y: ' ' } }), [
     'a.count：中文填 1 个值，英文填 0 个。', 'a.list.z：中文里没有这一项。', 'b.y：英文是空的。',
   ])
+  const label = { a: { name: ({ label, total }) => `${label} ${total}` } }
+  assert.deepEqual(compareTextTables(label, { a: { name: ({ label, total }) => `${label} of ${total}` } }), [])
+  assert.deepEqual(compareTextTables(label, { a: { name: ({ name, total }) => `${name} of ${total}` } }),
+    ['a.name：中文填的是 {label,total}，英文填的是 {name,total}。'], '要填的值名字也要一样')
   assert.deepEqual(compareTextTables(zh, { a: { name: () => 'Tools', count: 'items', list: 'A' }, b: { y: 'B' } }), [
     'a.name：中文和英文一个是要填值的句子、一个不是。', 'a.count：中文和英文一个是要填值的句子、一个不是。', 'a.list：中文是一组字，英文不是。',
   ])
@@ -56,9 +60,11 @@ test('中文只许在文字表、写明的例外和还没做的部分；新写�
     'ui/new-part.js': said, 'model/x.js': said, 'ui/text.js': said, 'ui/text-en.js': said, 'ui/new-part.test.mjs': said,
     'tools/x.mjs': said, 'src/editor/App.jsx': said, 'mcp/server.mjs': said, 'src/agent-prompts.js': said,
     'engine/x.js': said, 'src/x.js': said, 'src/new-editor/x.js': said, 'ui/plain.js': "export const x = 'Save'",
+    'ui/broken.js': 'export const = ;',
   }
   const errors = checkVisibleChinese(Object.keys(files), new Map(Object.entries(files)))
-  assert.deepEqual(errors.map(error => error.split('：')[0]), ['ui/new-part.js:1', 'model/x.js:1'])
+  assert.deepEqual(errors.map(error => error.split('：')[0]), ['ui/new-part.js:1', 'model/x.js:1', 'ui/broken.js'])
+  assert.match(errors[2], /读不懂这个文件/, '读不懂的文件不悄悄放过')
   assert.match(errors[0], /「保存」要放进这一层的文字表，配上英文/)
   assert.equal(languageScope('src/editor/App.jsx'), 'exception')
   assert.equal(languageScope('src/new-editor/mount.js'), 'pending')

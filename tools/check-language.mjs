@@ -5,11 +5,11 @@ import { parse } from '@babel/parser'
 // 1. Words a person sees in Chinese (string literals, template text and JSX text, outside
 //    comments and tests) only stand in the text tables and the exceptions below.
 // 2. Each table's English has the same names as its Chinese, and the same values to fill in
-//    (a function takes as many as its Chinese one); a table not yet complete may leave parts out.
+//    (a function takes the same ones as its Chinese one); a table not yet complete may leave parts out.
 
 // Each layer's words: the Chinese original and the English, by file and export.
 export const textTables = Object.freeze([
-  { name: '界面层', original: ['ui/text.js', 'uiText'], english: ['ui/text-en.js', 'uiTextEn'], complete: false, ticket: '#538' },
+  { name: '界面层', original: ['ui/text.js', 'uiText'], english: ['ui/text-en.js', 'uiTextEn'], complete: false },
 ])
 
 // Where Chinese stays for good, and why.
@@ -29,8 +29,9 @@ export const pendingLanguage = Object.freeze([
   ['desktop/', '#546'],
 ])
 
-const scanned = /^(?:ui|src|engine|renderer|content-channel|server|desktop|model|bin)\/.+\.(?:[cm]?js|jsx)$/
-const chinese = /[㐀-䶿一-鿿豈-﫿　-〿＀-￯]/
+const scanned = /^(?:ui|src|engine|renderer|content-channel|server|desktop|model|bin|mcp)\/.+\.(?:[cm]?js|jsx)$/
+const chinese = /[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\u3000-\u303f\uff00-\uffef]/
+export const hasChinese = text => chinese.test(text)
 export const covers = (rule, path) => rule.endsWith('/*') ? path.startsWith(rule.slice(0, -1)) && !path.slice(rule.length - 1).includes('/')
   : rule.endsWith('/') ? path.startsWith(rule) : path === rule
 
@@ -66,7 +67,10 @@ export function checkVisibleChinese(files, contents) {
   for (const path of files) {
     if (languageScope(path) !== 'checked' || !contents.has(path)) continue
     let found
-    try { found = chineseText(contents.get(path)) } catch { continue }
+    try { found = chineseText(contents.get(path)) } catch (error) {
+      errors.push(`${path}：读不懂这个文件，查不了里面有没有中文（${error.message}）。`)
+      continue
+    }
     for (const { line, text } of found.slice(0, 3)) {
       errors.push(`${path}:${line}：给人看的中文「${text.slice(0, 30)}」要放进这一层的文字表，配上英文（规格 #536）；写给程序员的说明用英文。`)
     }
@@ -75,8 +79,15 @@ export function checkVisibleChinese(files, contents) {
   return errors
 }
 
+// What a sentence with values to fill in takes, as written: `count`, `{label,name}`, `(a,b)`.
+function takes(sentence) {
+  const source = sentence.toString()
+  const listed = source.match(/^\s*(?:async\s+)?(?:function\b[^(]*)?\(([^)]*)\)/) ?? source.match(/^\s*(?:async\s+)?([\w$]+)\s*=>/)
+  return (listed?.[1] ?? '').replace(/\s+/g, '')
+}
+
 // The English against the Chinese, part by part: the same names all the way down, a function
-// where the Chinese has one and taking as many values. Returns what does not match.
+// where the Chinese has one and taking the same values. Returns what does not match.
 export function compareTextTables(original, english, { complete = true, where = '' } = {}) {
   const errors = []
   const walk = (zh, en, at) => {
@@ -84,6 +95,7 @@ export function compareTextTables(original, english, { complete = true, where = 
     if (typeof zh === 'function' || typeof en === 'function') {
       if (typeof zh !== typeof en) errors.push(`${where}${at}：中文和英文一个是要填值的句子、一个不是。`)
       else if (zh.length !== en.length) errors.push(`${where}${at}：中文填 ${zh.length} 个值，英文填 ${en.length} 个。`)
+      else if (takes(zh) !== takes(en)) errors.push(`${where}${at}：中文填的是 ${takes(zh)}，英文填的是 ${takes(en)}。`)
       return
     }
     if (zh && typeof zh === 'object') {

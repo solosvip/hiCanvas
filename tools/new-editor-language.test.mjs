@@ -25,7 +25,7 @@ test('放出以后：记录里是简体中文或英文就照用，否则看电�
   assert.equal(start(undefined, ['zh-TW', 'en']), 'zh-cn')
   assert.equal(start(undefined, ['zh-Hant-HK']), 'zh-cn')
   assert.equal(start(undefined, ['fr-FR', 'zh-CN']), 'en', '只看第一个')
-  assert.equal(start(undefined, []), 'zh-cn', '说不出电脑的语言时照产品原来的中文')
+  assert.equal(start(undefined, []), 'en', '说不出电脑的语言时照规格「其他情况用英文」')
   assert.equal(startingLanguage({ kept: 'zh-cn', system: ['zh-CN'], released: true, preview: 'en' }), 'en', '开发版预览优先')
 })
 
@@ -38,7 +38,7 @@ test('放出以前：不管记录和电脑，一律简体中文；只有开发�
 
 test('记住：放出以后改了语言写回记录的 locale，别的字段不动；放出以前不写', async () => {
   const storage = memory(record('ja')), f = await creationFixture()
-  const stop = keepPreferences({ interaction: f.interaction, storage, keepLanguage: true, startLanguage: kept => kept === 'ja' ? 'en' : 'zh-cn' })
+  const stop = keepPreferences({ interaction: f.interaction, storage, language: { keep: true, start: kept => kept === 'ja' ? 'en' : 'zh-cn' } })
   try {
     assert.equal(f.interaction.getPreferences().language, 'en', '开头的语言由宿主按记录定')
     assert.deepEqual(storage.saved(), record('ja'), '只是读，没有改写')
@@ -46,7 +46,7 @@ test('记住：放出以后改了语言写回记录的 locale，别的字段不�
     assert.deepEqual(storage.saved(), record('zh-cn'))
   } finally { stop(); f.close() }
   const before = memory(record('zh-cn')), g = await creationFixture()
-  const stopBefore = keepPreferences({ interaction: g.interaction, storage: before, startLanguage: () => 'en' })
+  const stopBefore = keepPreferences({ interaction: g.interaction, storage: before, language: { start: () => 'en' } })
   try {
     assert.equal(g.interaction.getPreferences().language, 'en')
     g.interaction.setPreferences({ language: 'zh-cn' })
