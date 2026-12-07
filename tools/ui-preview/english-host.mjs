@@ -60,7 +60,8 @@ export async function walkHost(walk, driver, { theme }) {
   await press(query('.hc-board-popover .hc-model-close'))
   await steps.key('Escape')
   await still(driver)
-  // 图片结果.
-  await press(query('[data-testid="hicanvas.results-button"]'), '图片结果')
+  // 图片结果, by its name: the walk says it in English as the interface does. A test id of its own
+  // would differ from the old one's in the toolbar check's recorded Tab order.
+  await press(query('button[aria-label="本画板的图片结果"]'), '图片结果')
   await press(query('[aria-labelledby="hc-image-results-title"] .hc-model-close'))
 }

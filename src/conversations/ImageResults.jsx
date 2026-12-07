@@ -10,7 +10,7 @@ export function ImageResults() {
   const [open, setOpen] = useState(false)
   const words = useAppWords().menu
   return <>
-    <TldrawUiButton aria-label={words.results} title={words.resultsHint} type="icon" data-testid="hicanvas.results-button" onClick={() => setOpen(true)}>
+    <TldrawUiButton aria-label={words.results} title={words.resultsHint} type="icon" onClick={() => setOpen(true)}>
       <Images className="hc-settings-icon" aria-hidden="true" />
     </TldrawUiButton>
     <ImageResultsDialog open={open} onClose={() => setOpen(false)} insert={image => insertGeneratedImages(editor, [image])} />

@@ -65,7 +65,7 @@ function ResultsButton({ insertImage }) {
   const [open, setOpen] = useState(false)
   const words = useAppWords().menu
   return <>
-    <IconButton label={words.results} title={words.resultsHint} tooltip={false} data-testid="hicanvas.results-button" onClick={() => setOpen(true)}>
+    <IconButton label={words.results} title={words.resultsHint} tooltip={false} onClick={() => setOpen(true)}>
       <Images className="hc-settings-icon" aria-hidden="true" />
     </IconButton>
     <ImageResultsDialog open={open} onClose={() => setOpen(false)} insert={insertImage} />
