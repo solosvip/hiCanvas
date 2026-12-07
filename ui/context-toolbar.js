@@ -1,4 +1,4 @@
-import { createElement as h, useLayoutEffect, useRef, useState } from 'react'
+import { createElement as h, useLayoutEffect, useState } from 'react'
 import { useValue } from '@tldraw/state-react'
 import { contextToolbarEdge, contextToolbarGap } from './kit/index.js'
 import { placeContextToolbar, screenBox } from './context-toolbar-place.js'
@@ -24,22 +24,31 @@ export function ContextToolbar({ interaction, label, testId, children }) {
     const state = interaction.state.get(), box = chosenBox(state)
     return box && JSON.stringify({ box, view: state.viewport })
   }, [interaction])
-  const bar = useRef(null)
+  const [element, setElement] = useState(null)
   const [size, setSize] = useState(null)
-  // Its own size, read once it is drawn and whenever its parts change it.
+  // Its own size, read once it is drawn and whenever it changes: a part's words changing in place
+  // (Export becoming Exporting, #539) grow it without drawing it again, and near the window's edge
+  // it would then stick out.
+  const measure = at => {
+    if (!at) return
+    const next = { w: at.offsetWidth, h: at.offsetHeight }
+    setSize(size => next.w === size?.w && next.h === size?.h ? size : next)
+  }
+  useLayoutEffect(() => measure(element))
   useLayoutEffect(() => {
-    const element = bar.current
-    if (!element) return
-    const next = { w: element.offsetWidth, h: element.offsetHeight }
-    if (next.w !== size?.w || next.h !== size?.h) setSize(next)
-  })
+    const Watch = element?.ownerDocument.defaultView?.ResizeObserver
+    if (!Watch) return
+    const watch = new Watch(() => measure(element))
+    watch.observe(element)
+    return () => watch.disconnect()
+  }, [element])
   if (!shown) return null
   const { box, view } = JSON.parse(shown)
   const place = size && placeContextToolbar(box, size, view, { gap: contextToolbarGap, edge: contextToolbarEdge })
   if (size && !place) return null
   // Drawn unseen first, to be measured.
   return h('div', {
-    ref: bar, role: 'toolbar', 'aria-label': label, 'data-testid': testId, 'data-measuring': place ? undefined : true,
+    ref: setElement, role: 'toolbar', 'aria-label': label, 'data-testid': testId, 'data-measuring': place ? undefined : true,
     className: 'ui-menu ui-context-toolbar', style: place && { '--ui-context-x': `${place.x}px`, '--ui-context-y': `${place.y}px` },
   }, children)
 }
