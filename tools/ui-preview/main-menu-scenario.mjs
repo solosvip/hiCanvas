@@ -7,8 +7,9 @@ import { centre, pointerSteps, still } from './steps.mjs'
 // how wide and placed from what opened it, its separators, and each row by its test id: greyed or
 // not, a menu of its own or not, on or not, its keys, where it lies and how high, and what is in it.
 // Its rows pressed: 复制副本 and 删除 (one shape more, then one fewer), 组合 and 解组, 锁定 and 全部
-// 解锁, 视图's 放大 and 恢复 100%, 选中全部 and 删除 again, which empties the board, where the menus
-// are read once more; each closes the menu and gives the keys back to its button. The keyboard:
+// 解锁, a text of fixed width's 自动大小 and a frame's 编辑 (#549), 视图's 放大 and 恢复 100%, 选中全部 and 删除 again,
+// which empties the board, where the menus are read once more; each closes the menu and gives the
+// keys back to its button. The keyboard:
 // where the focus goes on opening, down a row, into a submenu and out, Esc. 透明: does the menu stay
 // open, is it remembered. In both themes. The same steps run on the old interface, to take the
 // readings kept in main-menu-readings.json, and on the new editor, to check it against them; parts
@@ -102,6 +103,10 @@ const away = [1300, 650]
 // On the synthetic board (readings-check.mjs gives the old app and the new editor the same one): a
 // rectangle, a blue one and an ellipse.
 const first = [300, 300], second = [600, 300]
+// A text dragged out 700 across below them (#549), and a point in its first word; the right-click
+// menu's steps use them too. A frame dragged out right of them.
+export const textFrom = [150, 720], textTo = [850, 720], textIn = [158, 736]
+const frameFrom = [950, 560], frameTo = [1150, 700]
 const submenus = [['edit-button'], ['view-button'], ['export-all-as-button'], ['edit-button', 'copy-as-button'], ['edit-button', 'export-as-button']]
 
 // The steps the main menu is met with, for its readings and for those of the menus in it (偏好,
@@ -114,6 +119,7 @@ export function menuSteps(driver) {
   const steps = pointerSteps(driver, { key: 0, letter: 0, choose: 0 })
   const settled = step => async (...args) => { await step(...args); await still(driver) }
   const key = settled(steps.key), letter = settled(steps.letter), choose = settled(steps.choose)
+  const drag = settled(steps.drag), fixedText = settled(steps.fixedText)
   const move = (point, ms) => ms ? steps.move(point, ms) : settled(driver.mouse)('mouseMoved', ...point)
   // Until `expression` holds (at most 3 s), then until the page holds still.
   const until = async expression => {
@@ -172,12 +178,12 @@ export function menuSteps(driver) {
     for (let i = 0; i < 100 && !(await driver.run(loaded).catch(() => false)); i++) await driver.wait(150)
     await driver.wait(800)
   }
-  return { read, move, at, click, key, letter, choose, closeMenu, openMenu, rest, through, start, reload, centre, away }
+  return { read, move, at, click, key, letter, choose, drag, fixedText, closeMenu, openMenu, rest, through, start, reload, centre, away }
 }
 
 export async function readMainMenu(driver, { theme = 'light' } = {}) {
   const r = {}, s = menuSteps(driver)
-  const { read, move, at, click, key, letter, choose, closeMenu, openMenu, rest, through } = s
+  const { read, move, at, click, key, letter, choose, drag, fixedText, closeMenu, openMenu, rest, through } = s
   // A row of 编辑 or 视图 chosen: whether the menu is still open and where the focus is.
   const pick = async (sub, id) => {
     await openMenu()
@@ -216,6 +222,21 @@ export async function readMainMenu(driver, { theme = 'light' } = {}) {
   r.unlockedBy = await pick('edit-button', 'unlock-all')
   await choose(away); await choose(first)
   r.unlocked = await read("t => t.lit('quick-actions.delete')")
+  await choose(away)
+
+  // A text of fixed width below the shapes (#549, E07): 编辑 has 自动大小 (the old one's 切换自动大小),
+  // which makes it follow its words, the row gone after; then it is chosen again and taken away.
+  // Then a frame, just drawn and so chosen: 编辑 has 移除画框 (⌘⇧F), and without anything in it no
+  // 画框适配内容; it is taken away too.
+  await fixedText(textFrom, textTo, 'Ab')
+  r.fixedText = await through(['edit-button'])
+  r.autoSized = [...await pick('edit-button', 'toggle-auto-size'), (await through(['edit-button'])).rows.map(row => row[0])]
+  await choose(away); await choose(textIn)
+  r.textRemoved = [...await pick('edit-button', 'delete'), await shapes()]
+  await choose(away)
+  await letter('f'); await drag(frameFrom, frameTo)
+  r.frame = await through(['edit-button'])
+  r.frameRemoved = [...await pick('edit-button', 'delete'), await shapes()]
   await choose(away)
 
   // The keyboard: where the focus is once it opens, a row down, into 编辑 and back out, then Esc.

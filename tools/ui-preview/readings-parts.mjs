@@ -88,7 +88,8 @@ export const readingParts = Object.freeze({
   'main-menu': {
     name: '主菜单', read: readMainMenu, readings: 'main-menu-readings.json', ready: '[data-testid="main-menu.button"]', port: 43408,
     adjust: (reading, old) => {
-      for (const menu of [reading.none?.['view-button'], reading.empty?.['view-button'], reading.one, reading.two, reading.group]) {
+      for (const menu of [reading.none?.['view-button'], reading.empty?.['view-button'], reading.one, reading.two, reading.group, reading.fixedText,
+        reading.frame]) {
         if (menu) menu.width = ownWords
       }
       for (const top of [reading.none?.top, reading.empty?.top]) {
@@ -149,7 +150,7 @@ export const readingParts = Object.freeze({
   'context-menu': {
     name: '右键菜单', read: readContextMenu, readings: 'context-menu-readings.json', ready: '[data-testid="main-menu.button"]', port: 43411,
     adjust: (reading, old) => {
-      for (const name of ['one', 'two', 'group']) {
+      for (const name of ['one', 'two', 'group', 'fixedText']) {
         const edit = reading[name]?.['edit-button'], arrange = reading[name]?.['arrange-button']
         if (edit) edit.width = ownWords
         if (name !== 'two' || !arrange) continue

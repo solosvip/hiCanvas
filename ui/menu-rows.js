@@ -5,6 +5,18 @@ import { MenuCheckItem, MenuGroup, MenuItem, MenuSub } from './kit/index.js'
 import { uiText } from './text.js'
 
 const words = uiText.actions
+// What an embed or a bookmark turns into, by the row's test id.
+const conversions = Object.freeze([['convert-to-bookmark', 'bookmark'], ['convert-to-embed', 'embed']])
+// The actions whose rows fit only some chosen objects (#549): 自动大小 for one text of fixed width,
+// the frame's two.
+const chosenActions = Object.freeze(['auto-size', 'fit-frame', 'remove-frame'])
+
+// Which of the rows that fit only some chosen objects the editing layer offers now, by name: the
+// actions above, and what the chosen embed or bookmark can be turned into ('bookmark', 'embed').
+export const chosenRowsFor = interaction => [
+  ...chosenActions.filter(id => interaction.canRunAction(id)),
+  ...conversions.filter(([, to]) => interaction.embed({ type: 'conversion-intent', to })).map(([, to]) => to),
+]
 
 // The rows the main menu and the right-click menu are made of (#457, #440), each under the old
 // app's test id with the menu's own `prefix` ('main-menu' or 'context-menu'): `row` runs what it
@@ -12,7 +24,8 @@ const words = uiText.actions
 // `action` is an action's row, by its name and its keys; `sub` opens a menu of its own beside it;
 // `formats` is 复制为's or 导出为's menu: SVG, PNG, then 透明, which stays as chosen for all of them
 // and leaves the menu open, at least ui-menu-group-wide across where `wide` (the main menu's two
-// that download, as the old ones).
+// that download, as the old ones); `chosenRows` has the rows that fit only some chosen objects, by
+// the names chosenRowsFor gives, each menu putting them in the old one's order.
 export function useMenuRows({ prefix, interaction, afterClose, onError }) {
   // On or off, or null with no output to switch.
   const background = useValue(`${prefix} background`, () => interaction.getOutputBackground(), [interaction])
@@ -28,5 +41,15 @@ export function useMenuRows({ prefix, interaction, afterClose, onError }) {
       label: uiText.mainMenu.transparent, checked: background === false, disabled: background == null, onSelect: event => event.preventDefault(),
       onCheckedChange: on => { try { interaction.setOutputBackground(!on) } catch (error) { onError(error) } },
     })))
-  return { row, action, sub, formats }
+  const convert = (id, to) => row(id, words[`to-${to}`], null, () => {
+    const intent = interaction.embed({ type: 'conversion-intent', to })
+    return intent && interaction.embed(intent)
+  })
+  const chosenRows = {
+    'auto-size': () => row('toggle-auto-size', words['auto-size'], null, () => interaction.runAction('auto-size')),
+    'fit-frame': () => row('fit-frame-to-content', words['fit-frame'], null, () => interaction.runAction('fit-frame')),
+    'remove-frame': () => action('remove-frame', true),
+    ...Object.fromEntries(conversions.map(([id, to]) => [to, () => convert(id, to)])),
+  }
+  return { row, action, sub, formats, chosenRows }
 }

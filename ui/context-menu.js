@@ -2,7 +2,7 @@ import { createElement as h, useRef } from 'react'
 import { useValue } from '@tldraw/state-react'
 import { canvasShortcutFor } from '../engine/index.js'
 import { ContextMenu, MenuGroup } from './kit/index.js'
-import { useMenuRows } from './menu-rows.js'
+import { chosenRowsFor, useMenuRows } from './menu-rows.js'
 import { press } from './row-button.js'
 import { uiText } from './text.js'
 
@@ -21,10 +21,8 @@ const arrangeGroups = Object.freeze([
 const reorderRows = Object.freeze([['bring-to-front', 'reorder-front'], ['bring-forward', 'reorder-forward'], ['send-backward', 'reorder-backward'],
   ['send-to-back', 'reorder-back']])
 // The actions whose rows show only while they can run, as the old menu's.
-const offered = ['cut', 'copy', 'duplicate', 'delete', 'group', 'fit-frame', 'remove-frame', 'toggle-lock',
+const offered = ['cut', 'copy', 'duplicate', 'delete', 'group', 'toggle-lock',
   ...arrangeGroups.flat().map(([, action]) => action), ...reorderRows.map(([, action]) => action)]
-// What an embed or a bookmark turns into, by the row's test id.
-const conversions = Object.freeze([['convert-to-bookmark', 'bookmark'], ['convert-to-embed', 'embed']])
 
 // The right-click menu as it is now (#440), or null while it is shut: where it opens, whether by the
 // keys, and by name what it shows: 'chosen' while something is, 'arrange' where it offers 排列
@@ -42,15 +40,15 @@ export function contextMenuState(interaction) {
   if (interaction.groupingAction() === 'ungroup') names.push('ungroup')
   if (selectedIds.length && interaction.getFlatten().status === 'ready') names.push('flatten')
   if (interaction.getLinks().target) names.push('link')
-  for (const [, to] of conversions) if (interaction.embed({ type: 'conversion-intent', to })) names.push(to)
+  names.push(...chosenRowsFor(interaction))
   if (menu.files.length) names.push('download')
   if (hasContent) names.push('content')
   return { at: menu.point, keys: menu.keys, names, files: menu.files }
 }
 
 // The menu the board opens on a right press or ⌘⇧Enter (#440), as the old one on 2026-12-05: 编辑
-// (what fits the chosen objects: 组合 or 解组, 扁平化成图片, 编辑链接, the frame's two rows, turning
-// an embed into a bookmark or back, 锁定/解锁), 排列 and 层级 while something is chosen; 剪切, 复制,
+// (what fits the chosen objects: 组合 or 解组, 扁平化成图片, 编辑链接, 自动大小 for one text of fixed
+// width (#549), the frame's two rows, turning an embed into a bookmark or back, 锁定/解锁), 排列 and 层级 while something is chosen; 剪切, 复制,
 // 粘贴, 复制副本, 删除; 复制为 and 导出为, then 下载原图 while a picture or video is chosen (each
 // one's file saved by the host's `media.download`, #506), and 选中全部 while the board has anything.
 // A row shows only where it does something, and a group without rows is left out with its line. A
@@ -59,22 +57,16 @@ export function contextMenuState(interaction) {
 export function CanvasContextMenu({ interaction, media, onError }) {
   const shown = JSON.parse(useValue('context menu', () => JSON.stringify(contextMenuState(interaction)), [interaction]))
   const pending = useRef(null), afterClose = { later: act => { pending.current = act } }
-  const { row, action, sub, formats } = useMenuRows({ prefix: 'context-menu', interaction, afterClose, onError })
+  const { row, action, sub, formats, chosenRows } = useMenuRows({ prefix: 'context-menu', interaction, afterClose, onError })
   const has = new Set(shown?.names), group = (...rows) => (rows = rows.filter(Boolean)).length ? h(MenuGroup, null, ...rows) : null
   const lines = (...groups) => groups.filter(Boolean)
-  const convert = to => () => {
-    const intent = interaction.embed({ type: 'conversion-intent', to })
-    return intent && interaction.embed(intent)
-  }
   const edit = () => sub('edit', uiText.mainMenu.edit, group(
     has.has('group') && (has.has('ungroup')
       ? row('ungroup', words.ungroup, canvasShortcutFor('action-ungroup'), () => interaction.runAction('group'))
       : action('group', true)),
     has.has('flatten') && row('flatten-to-image', words.flatten, canvasShortcutFor('flatten'), () => interaction.flatten({ type: 'start' })),
     has.has('link') && row('edit-link', words.link, null, () => interaction.link({ type: 'open' })),
-    has.has('fit-frame') && row('fit-frame-to-content', words['fit-frame'], null, () => interaction.runAction('fit-frame')),
-    has.has('remove-frame') && action('remove-frame', true),
-    ...conversions.map(([id, to]) => has.has(to) && row(id, words[`to-${to}`], null, convert(to))),
+    ...['auto-size', 'fit-frame', 'remove-frame', 'bookmark', 'embed'].map(name => has.has(name) && chosenRows[name]()),
     has.has('toggle-lock') && action('toggle-lock', true)))
   // 排列's and 层级's rows, by the 操作 panel's names (#439) and the actions' own.
   const offeredRow = ([id, act]) => has.has(act) && row(id, panel[act] ?? words[act], canvasShortcutFor(`action-${act}`), () => interaction.runAction(act))

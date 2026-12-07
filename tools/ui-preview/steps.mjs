@@ -49,6 +49,24 @@ export function pointerSteps(driver, { key: afterKey = 0, letter: afterLetter = 
     await driver.mouse('mousePressed', ...point, { modifiers }); await driver.mouse('mouseReleased', ...point, { modifiers })
     await settle(afterChoose)
   }
+  // A left drag from `from` to `to`, in ten moves as a hand drags.
+  const drag = async (from, to) => {
+    await driver.mouse('mouseMoved', ...from)
+    await driver.mouse('mousePressed', ...from)
+    for (let i = 1; i <= 10; i++) await driver.mouse('mouseMoved', ...[0, 1].map(k => from[k] + (to[k] - from[k]) * i / 10), { buttons: 1 })
+    await driver.mouse('mouseReleased', ...to)
+    await settle(afterChoose)
+  }
+  // A text of fixed width (#549): dragged out with the text tool (the old app makes one only on a
+  // long drag, 700 across), `words` typed into it, Esc ending the typing with it chosen.
+  const fixedText = async (from, to, words) => {
+    await letter('t')
+    await still(driver)
+    await drag(from, to)
+    await driver.cdp('Input.insertText', { text: words })
+    await still(driver)
+    await key('Escape')
+  }
   // A right press, as the window gets one from the mouse: down and up with the right button.
   const rightClick = async ([x, y], ms = 500) => {
     await driver.mouse('mouseMoved', x, y)
@@ -67,5 +85,5 @@ export function pointerSteps(driver, { key: afterKey = 0, letter: afterLetter = 
     }
     await move(away)
   }
-  return { move, key, letter, choose, rightClick, start }
+  return { move, key, letter, choose, drag, fixedText, rightClick, start }
 }
