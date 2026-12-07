@@ -11,7 +11,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { transformSync } from 'esbuild'
 import { packageFiles, scriptPattern, selectRules } from './native-select-rules.mjs'
-import { fullStamp, packLines, readRecord, unpackLines } from './native-coverage.mjs'
+import { fullStamp, packLines, readRecord, unpackLines, versionsOf } from './native-coverage.mjs'
 import { parseHunks } from './git-diff.mjs'
 
 const day = 24 * 60 * 60 * 1000
@@ -57,9 +57,7 @@ function workspace(root) {
     }),
     // The version of each file now, as git names it, all at once; null when it is not there.
     know: paths => {
-      const fresh = [...new Set(paths)].filter(path => !blobs.has(path)), there = fresh.filter(path => existsSync(join(root, path)))
-      const named = there.length ? git(root, ['hash-object', '-w', '--stdin-paths'], { input: there.join('\n') }).trim().split('\n') : []
-      fresh.forEach(path => blobs.set(path, null)); there.forEach((path, i) => blobs.set(path, named[i]))
+      for (const [path, blob] of versionsOf(root, [...new Set(paths)].filter(path => !blobs.has(path)), { write: true })) blobs.set(path, blob)
     },
     blob: path => blobs.get(path),
     read: path => readFileSync(join(root, path), 'utf8'),
@@ -74,8 +72,19 @@ function workspace(root) {
 export function needs(record, tree, rules = selectRules) {
   const found = [], changes = tree.changedSince(record.commit)
   if (!changes) return [{ path: '（全部）', why: '记录时的提交找不到了' }]
-  for (const { path, status } of [...changes, ...(record.dirty ?? []).map(path => ({ path, status: 'M' }))]) {
+  // Each path once: changed since the commit, or changed on top of it when the record was made,
+  // with its version then (null: gone).
+  const dirty = record.dirty ?? {}
+  const dirtyThen = path => Object.hasOwn(dirty, path)
+  const paths = new Map([...Object.keys(dirty).map(path => [path, { path, status: 'M' }]), ...changes.map(change => [change.path, change])])
+  tree.know([...paths.keys()].filter(path => dirtyThen(path) && !record.files[path]))
+  for (const { path, status } of paths.values()) {
     if (record.files[path]) continue
+    // As it was then: what ran, committed since or not (#535).
+    if (dirtyThen(path) && tree.blob(path) === dirty[path]) {
+      found.push({ path, note: '跑的时候已经是这一版' })
+      continue
+    }
     const rule = rules.find(([pattern]) => pattern.test(path))
     if (packageFiles.test(path) && status === 'M' && tree.onlyVersion(record.commit, path)) found.push({ path, note: '只改了版本号' })
     else if (rule) found.push({ path, [rule[1] === 'all' ? 'why' : 'note']: rule[2] })

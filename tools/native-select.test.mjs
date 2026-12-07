@@ -98,12 +98,17 @@ function fixture(t) {
   const root = repository({ '.gitignore': '.scratch/\n', 'a.js': body('a'), 'b.js': body('b'), 'style.css': 'p {}\n', 'README.md': '# r\n', 'package.json': '{"version":"0.0.1"}\n', 'package-lock.json': '{"version":"0.0.1","packages":{"":{"version":"0.0.1"}}}\n' })
   t.after(() => rmSync(root, { recursive: true, force: true }))
   const store = join(root, '.scratch/native-coverage')
-  saveRecord(store, 'x', root, { files: new Map([['a.js', new Set([2, 3])]]), unknown: new Set(['style.css']) })
-  saveRecord(store, 'y', root, { files: new Map([['b.js', new Set([5])]]), unknown: new Set() })
-  saveRecord(store, 'z', root, { files: new Map(), unknown: new Set() })
+  // The three checks run, the run begun when the files were as `before` (snapshot) says.
+  const ran = (before = null) => {
+    saveRecord(store, 'x', root, { files: new Map([['a.js', new Set([2, 3])]]), unknown: new Set(['style.css']) }, before)
+    saveRecord(store, 'y', root, { files: new Map([['b.js', new Set([5])]]), unknown: new Set() }, before)
+    saveRecord(store, 'z', root, { files: new Map(), unknown: new Set() }, before)
+  }
+  ran()
   markFull(store)
   const choose = () => selectChecks(root, store, checks).ids
-  return { root, store, choose, why: () => selectChecks(root, store, checks).lines, reset: () => { git(root, 'checkout', '--', '.'); git(root, 'clean', '-fdq', '-e', '.scratch') } }
+  const reset = () => { git(root, 'checkout', '--', '.'); git(root, 'clean', '-fdq', '-e', '.scratch') }
+  return { root, store, ran, choose, why: () => selectChecks(root, store, checks).lines, reset }
 }
 const replace = (root, path, line, text) => {
   const lines = readFileSync(join(root, path), 'utf8').split('\n')
@@ -177,6 +182,43 @@ test('按改动挑：记录时的代码和现在不一样（别的工作区、�
   const record = JSON.parse(readFileSync(join(store, 'y.json'), 'utf8'))
   writeFileSync(join(store, 'y.json'), JSON.stringify({ ...record, commit: '0'.repeat(40) }))
   assert.ok(choose().includes('y'))
+})
+
+// #535: the checks run on work not yet committed, then that work committed as it was. A check
+// that never read a changed file need not run again for it (the merge command asked it to, as
+// if the file had changed after); one changed after the run, or gone, still runs it, once.
+test('按改动挑：在没提交的改动上跑过、再原样提交，不用再跑；跑完又改了或删掉了，照样要跑（#535）', t => {
+  const { root, store, ran, choose, why } = fixture(t)
+  write(root, { 'fixture.json': '{}\n', 'style.css': 'p { color: red }\n', 'README.md': null })
+  ran(snapshot(root))
+  assert.deepEqual(choose(), [], '刚跑完，还没提交')
+  commit(root)
+  assert.deepEqual(choose(), [], '原样提交以后')
+  write(root, { 'fixture.json': '{"a":1}\n' })
+  assert.deepEqual(choose(), ['x', 'y', 'z'], '跑完又改了数据文件')
+  assert.ok(why().includes('fixture.json：x、y、z（不是代码的文件，检查可能读它而不留记录）'), why().join('\n'))
+  write(root, { 'fixture.json': null })
+  assert.deepEqual(choose(), ['x', 'y', 'z'], '跑完删掉了')
+})
+
+// The version a run is held to is the one when it began: a file changed while the checks ran
+// may have been read either way (#535 review).
+test('按改动挑：跑的过程中改过的数据文件照样要跑；#535 以前的记录只有路径，也照样要跑', t => {
+  const { root, store, ran, choose } = fixture(t)
+  write(root, { 'fixture.json': '{}\n' })
+  const before = snapshot(root)
+  write(root, { 'fixture.json': '{"a":1}\n' })
+  ran(before)
+  assert.deepEqual(choose(), ['x', 'y', 'z'], '跑的时候改过')
+  commit(root)
+  assert.deepEqual(choose(), ['x', 'y', 'z'], '改过的那一版提交以后')
+  ran(snapshot(root))
+  assert.deepEqual(choose(), [])
+  write(root, { 'fixture.json': '{"b":2}\n' })
+  ran(snapshot(root))
+  const record = JSON.parse(readFileSync(join(store, 'y.json'), 'utf8'))
+  writeFileSync(join(store, 'y.json'), JSON.stringify({ ...record, dirty: Object.keys(record.dirty) }))
+  assert.deepEqual(choose(), ['y'], '旧格式的记录不知道当时的版本')
 })
 
 test('按改动挑：没有全部通过过、超过 24 小时、或某项没有记录，都要跑', t => {

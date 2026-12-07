@@ -16,7 +16,13 @@ const git = (root, args, options = {}) => execFileSync('git', ['-c', 'core.quote
 // version of what it ran, so one made on other code is matched against it line by line.
 export const coverageStore = root => join(mainScratch(root), 'native-coverage')
 export const recordPath = (store, id) => join(store, `${id}.json`)
-export const readRecord = (store, id) => existsSync(recordPath(store, id)) ? JSON.parse(readFileSync(recordPath(store, id), 'utf8')) : null
+// A record of before #535 names the files changed on top of its commit without their versions:
+// read as versions unknown, which no file matches.
+export function readRecord(store, id) {
+  if (!existsSync(recordPath(store, id))) return null
+  const record = JSON.parse(readFileSync(recordPath(store, id), 'utf8'))
+  return Array.isArray(record.dirty) ? { ...record, dirty: Object.fromEntries(record.dirty.map(path => [path, undefined])) } : record
+}
 // When all the local checks last passed in one go, and on what code: the fingerprint of the
 // version of every file then (snapshot below), which a release is held to (#338,
 // tools/release-gate.mjs). None when the code changed while they ran.
@@ -168,28 +174,40 @@ async function contentSide(root) {
   return [...CHILD_ASSETS.map(name => join(root, 'content-channel', name)), ...await channelBundleFiles()].map(file => ownPath(root, file)).filter(Boolean)
 }
 
+// The version of each file now as git names it, all at once (null: not there); `write` puts
+// it into git's store too, so that it can be read back later.
+export function versionsOf(root, paths, { write = false } = {}) {
+  const there = paths.filter(path => existsSync(join(root, path)))
+  const named = there.length ? git(root, ['hash-object', ...write ? ['-w'] : [], '--stdin-paths'], { input: there.join('\n') }).trim().split('\n') : []
+  return new Map([...paths.map(path => [path, null]), ...there.map((path, i) => [path, named[i]])])
+}
+
 // The version of every file of the project now, to hold a record to the code that ran.
 export function snapshot(root) {
-  const paths = git(root, ['ls-files', '-co', '--exclude-standard', '-z']).split('\0').filter(path => path && existsSync(join(root, path)))
-  const blobs = paths.length ? git(root, ['hash-object', '--stdin-paths'], { input: paths.join('\n') }).trim().split('\n') : []
-  return new Map(paths.map((path, i) => [path, blobs[i]]))
+  const paths = git(root, ['ls-files', '-co', '--exclude-standard', '-z']).split('\0').filter(Boolean)
+  return new Map([...versionsOf(root, paths)].filter(([, blob]) => blob))
 }
 
 // The record of a check: for each file it ran, which lines ('*': the whole file), and the
 // file as it was then, kept by git as a blob so that later versions can be compared with
 // it line by line (git keeps a blob no commit holds for two weeks; records are renewed
 // daily). Also the commit it was made on and what was changed on top of it, for the files
-// it does not hold. A file that changed since the run began (before, from snapshot) may
-// not be what ran: then there is no record.
+// it does not hold, with the version of each when the run began (before; null: gone), so
+// that the same work committed later is known to be what ran (#535); one changed during
+// the run then differs from it, and runs again. A file the check ran that changed since the
+// run began may not be what ran: then there is no record.
 export function saveRecord(store, check, root, { files, unknown }, before = null) {
   mkdirSync(store, { recursive: true })
   const paths = [...new Set([...files.keys(), ...unknown])].sort()
-  const blobs = paths.length ? git(root, ['hash-object', '-w', '--stdin-paths'], { input: paths.join('\n') }).trim().split('\n') : []
-  const moved = before ? paths.filter((path, i) => before.get(path) !== blobs[i]) : []
+  const blobs = versionsOf(root, paths, { write: true })
+  const moved = before ? paths.filter(path => before.get(path) !== blobs.get(path)) : []
   if (moved.length) throw new Error(`跑的过程中这些文件改过：${moved.slice(0, 3).join('、')}${moved.length > 3 ? ` 等 ${moved.length} 个` : ''}`)
-  const dirty = [...git(root, ['diff', '--name-only', '-z', 'HEAD']).split('\0'), ...git(root, ['ls-files', '--others', '--exclude-standard', '-z']).split('\0')].filter(Boolean)
+  const changed = [...git(root, ['diff', '--name-only', '-z', 'HEAD']).split('\0'),
+    ...git(root, ['ls-files', '--others', '--exclude-standard', '-z']).split('\0')].filter(Boolean)
+  const then = before ?? versionsOf(root, changed)
+  const dirty = Object.fromEntries(changed.map(path => [path, then.get(path) ?? null]))
   const record = { check, measured: new Date().toISOString(), commit: git(root, ['rev-parse', 'HEAD']).trim(), dirty, files: {} }
-  paths.forEach((path, i) => { record.files[path] = { blob: blobs[i], lines: unknown.has(path) ? '*' : packLines(files.get(path)) } })
+  paths.forEach(path => { record.files[path] = { blob: blobs.get(path), lines: unknown.has(path) ? '*' : packLines(files.get(path)) } })
   const target = recordPath(store, check)
   writeFileSync(`${target}.tmp`, JSON.stringify(record, null, 1)); renameSync(`${target}.tmp`, target)
   return record
