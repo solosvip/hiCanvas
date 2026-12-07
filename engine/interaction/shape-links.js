@@ -105,7 +105,7 @@ export function createShapeLinkEditing({ session, targets, initial, pageId, read
         change({ lastError: null }); update(shape.props.url); return true
       }
       if (value?.type === 'update' && basis && read().linkEditing && !pending) { update(value.url); return true }
-      throw editFault('Unknown link action, or the dialog has closed.')
+      throw editFault('link', 'Unknown link action, or the dialog has closed.')
     },
     beforeKeyboard(input) {
       if (!read().linkEditing || input.type !== 'key_down' || input.isComposing || input.keyCode === 229 || read().inputContext.isComposing) return { handled: false }

@@ -17,7 +17,7 @@ export function annotationPlan(snapshot, targetId) {
     throw editError('annotation.selectTarget', [], { code: 'interaction' })
   }
   const pageId = pageFor(records, target)
-  if (!pageId) throw editFault('The annotation target is not on a page.', 'interaction')
+  if (!pageId) throw editFault('annotation', 'The annotation target is not on a page.')
   const context = createConnectionContext(Object.values(records)), boxes = new Map()
   const box = id => {
     if (!boxes.has(id)) boxes.set(id, getShapePageBounds(snapshot, id, context))
@@ -46,7 +46,7 @@ export function annotationPlan(snapshot, targetId) {
 
 export function checkAnnotationSize({ width, height }) {
   if (!Number.isSafeInteger(width) || !Number.isSafeInteger(height) || width < 1 || height < 1) {
-    throw editFault('The annotation capture preflight gave no valid size.', 'interaction')
+    throw editFault('annotation', 'The annotation capture preflight gave no valid size.')
   }
   // observe-1795815733593 O18 / observe-1795815452031 O19:
   // 4096 per edge and 16,000,000 pixels are inclusive, independent limits.

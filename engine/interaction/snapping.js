@@ -8,7 +8,7 @@ import { editFault } from '../words.js'
 function checkedPreferences(patch, previous) {
   if (!patch || typeof patch !== 'object' || Array.isArray(patch)
     || Object.entries(patch).some(([key, value]) => !['enabled', 'controlPoints', 'grid'].includes(key) || typeof value !== 'boolean')) {
-    throw editFault('Snapping takes only its registered true-or-false options.', 'interaction');
+    throw editFault('snapping', 'Snapping takes only its registered true-or-false options.');
   }
   return Object.freeze({
     ...previous,
@@ -40,7 +40,7 @@ export function createSnapping(context, options) {
   // The host chooses its primary modifier; the pure engine never sniffs an OS.
   // macOS native samples invert bounds with Command, while Control continues
   // to own the existing connection policy and must not change note drags.
-  if (!['meta', 'control'].includes(context.snapModifier)) throw editFault('The snapping key must be meta or control.', 'interaction');
+  if (!['meta', 'control'].includes(context.snapModifier)) throw editFault('snapping', 'The snapping key must be meta or control.');
   let preferences = checkedPreferences(options, {
     enabled: false,
     grid: false,

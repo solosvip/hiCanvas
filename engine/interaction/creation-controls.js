@@ -19,10 +19,10 @@ export function createCreationControls({ read, change, switchTool, canUseTool, s
   // A toolbar button's { toolId, geo? }: a tool `open` says may be used, a shape for the geometry tool alone.
   function checkButton(options, open = canUseTool, closed = 'That tool is not open in this product.') {
     const shaped = options && typeof options === 'object' && !Array.isArray(options) && Object.keys(options).every(key => ['toolId', 'geo'].includes(key))
-    if (!shaped) throw editFault('A toolbar button needs a tool, and a shape for the geometry tool.', 'interaction')
-    if (!open(options.toolId)) throw editFault(closed, 'interaction')
+    if (!shaped) throw editFault('toolbar', 'A toolbar button needs a tool, and a shape for the geometry tool.')
+    if (!open(options.toolId)) throw editFault('toolbar', closed)
     if (Object.hasOwn(options, 'geo') && (options.toolId !== 'geo' || !geometryVariants.includes(options.geo))) {
-      throw editFault('Unknown shape, or one for another tool.', 'interaction')
+      throw editFault('toolbar', 'Unknown shape, or one for another tool.')
     }
   }
   // The button's tool, with its shape for the geometry tool, as the tool now in use.
@@ -56,18 +56,18 @@ export function createCreationControls({ read, change, switchTool, canUseTool, s
   }
   function setOptions(patch) {
     if (!patch || typeof patch !== 'object' || Array.isArray(patch) || Object.keys(patch).some(key => !['geo', 'toolLocked', 'dynamicSize'].includes(key))) {
-      throw editFault('Creation options take only known names.', 'interaction')
+      throw editFault('toolbar', 'Creation options take only known names.')
     }
-    if (Object.hasOwn(patch, 'geo') && !geometryVariants.includes(patch.geo)) throw editFault('Unknown shape.', 'interaction')
+    if (Object.hasOwn(patch, 'geo') && !geometryVariants.includes(patch.geo)) throw editFault('toolbar', 'Unknown shape.')
     for (const key of ['toolLocked', 'dynamicSize']) {
-      if (Object.hasOwn(patch, key) && typeof patch[key] !== 'boolean') throw editFault('Tool lock and dynamic size must be true or false.', 'interaction')
+      if (Object.hasOwn(patch, key) && typeof patch[key] !== 'boolean') throw editFault('toolbar', 'Tool lock and dynamic size must be true or false.')
     }
     if (Object.hasOwn(patch, 'geo')) setGeo(patch.geo)
     change({ creation: Object.freeze({ ...read().creation, ...patch }) })
   }
   function useRecentTool() {
     const recent = read().creation.recentTool || { toolId: 'geo', geo: read().creation.geo }
-    if (!canUseTool(recent.toolId)) throw editFault('That tool is not open in this product.', 'interaction')
+    if (!canUseTool(recent.toolId)) throw editFault('toolbar', 'That tool is not open in this product.')
     if (recent.geo) setOptions({ geo: recent.geo })
     switchTool(recent.toolId)
   }

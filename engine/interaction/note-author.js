@@ -5,7 +5,7 @@ import { editFault } from '../words.js'
 // an author, creation / empty edit doesn't, deleting all content clears it.
 const textPresent = node => node?.type === 'text' ? Boolean(node.text?.length) : (node?.content || []).some(textPresent)
 export function createNoteAuthor(displayName) {
-  if (displayName != null && typeof displayName !== 'string') throw editFault('A note author’s name must be a string.', 'interaction')
+  if (displayName != null && typeof displayName !== 'string') throw editFault('note', 'A note author’s name must be a string.')
   const name = displayName?.trim() || '', id = `note-author-${globalThis.crypto.randomUUID()}`
   return { id, recordId: `user:${id}`, describe(shape, content, store) {
     if (!textPresent(content)) return { author: null, commands: [] }

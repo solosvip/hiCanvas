@@ -15,7 +15,7 @@ import { reconcileArrows } from '../arrow-layers.js'
  */
 export function executeLiveCommands(store, pageId, commands) {
   if (!Array.isArray(commands) || !commands.length || commands.length > MAX_TRANSACTION_COMMANDS) {
-    throw editFault(`A batch needs 1 to ${MAX_TRANSACTION_COMMANDS} operations.`)
+    throw editFault('runtime', `A batch needs 1 to ${MAX_TRANSACTION_COMMANDS} operations.`)
   }
   const input = structuredClone(commands)
   const bound = new Map()
@@ -37,7 +37,7 @@ export function executeLiveCommands(store, pageId, commands) {
     try {
       for (const command of input) {
         const handler = command && Object.hasOwn(commandHandlers, command.type) && commandHandlers[command.type]
-        if (!handler) throw editFault('Unknown board operation.')
+        if (!handler) throw editFault('runtime', 'Unknown board operation.')
         results.push(handler(commandStore, command) ?? null)
       }
       // As the host finalizes a commit: a bound arrow is shown in its layer at once (#295).

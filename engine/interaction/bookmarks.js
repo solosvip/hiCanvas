@@ -72,7 +72,7 @@ export function createBookmarkEditing(context, port) {
         if (!current.valid || session.state.get().isGestureActive || session.state.get().isSubmitting || read().inputContext.isComposing) {
           throw editError('bookmark.enterUrl')
         }
-        if (value.type === 'save-url-only' && current.phase !== 'failed') throw editFault('Saving only the address comes after reading has failed.')
+        if (value.type === 'save-url-only' && current.phase !== 'failed') throw editFault('bookmark', 'Saving only the address comes after reading has failed.')
         const target = chosen(current.id), url = normalizeHttpUrl(current.url)
         if (!target || JSON.stringify(target.records) !== basis) {
           close()
@@ -82,7 +82,7 @@ export function createBookmarkEditing(context, port) {
         if (['fetching', 'ready'].includes(current.phase)) return false
         return jobs.start({ id: current.id, kind: 'url', url, ...(value.type === 'save-url-only' && { metadata: null }) })
       }
-      throw editFault('Unknown bookmark action.')
+      throw editFault('bookmark', 'Unknown bookmark action.')
     },
     beforeKeyboard(input) {
       const state = read()

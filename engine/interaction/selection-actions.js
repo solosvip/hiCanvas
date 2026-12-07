@@ -10,7 +10,7 @@ const unavailable = reason => ({ status: 'unavailable', reason })
 // and preview/commit path; held arrow keys merely extend this same transaction.
 export function createSelectionActions({ session, targets, selection, duplicates, snapping, clipboard, output, read, change, report, pageId }) {
   if (output && (typeof output.run !== 'function' || typeof output.availability !== 'function')) {
-    throw editFault('The canvas output port needs run and availability.', 'interaction')
+    throw editFault('selection', 'The canvas output port needs run and availability.')
   }
   let held = null, disposed = false
   function context() {
@@ -115,7 +115,7 @@ export function createSelectionActions({ session, targets, selection, duplicates
     // not greyed for a moment while a save or a drag is under way, which would take the focus off
     // the button just pressed; pressed then, it does nothing.
     available(id) {
-      if (!canvasActions.some(action => action.id === id)) throw editFault(`Unknown action: ${id}.`)
+      if (!canvasActions.some(action => action.id === id)) throw editFault('selection', `Unknown action: ${id}.`)
       const blocked = reason()
       return availability(id, ['submitting', 'pointer-gesture'].includes(blocked) ? null : blocked, context()).available
     },

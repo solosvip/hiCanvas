@@ -7,10 +7,10 @@ const HISTORY_LIMIT = 100
 
 // A history the host keeps wrong: only a fault in the program makes one.
 function invalid(detail) {
-  throw editFault(detail)
+  throw editFault('history', detail)
 }
-// What another edit did since, so undoing or redoing cannot go back exactly (said within cannotUndo, cannotRedo).
-function changedSince(key, values) {
+// Why undoing or redoing cannot go back exactly: what another edit did since (said within cannotUndo, cannotRedo).
+function cannotGoBack(key, values) {
   throw editError(`history.${key}`, values)
 }
 
@@ -25,7 +25,7 @@ function copyJson(value) {
     return copy
   } catch (cause) {
     if (cause instanceof CanvasEditError) throw cause
-    throw Object.assign(editFault('Undo history can hold only JSON that saves in full.'), { cause })
+    throw Object.assign(editFault('history', 'Undo history can hold only JSON that saves in full.'), { cause })
   }
 }
 
@@ -97,13 +97,13 @@ export function recordCanvasTransaction(history, actor, changes) {
 function assertCurrent(store, changes) {
   if (!object(store)) invalid('The board’s current snapshot is invalid.')
   for (const [id, record] of Object.entries(changes.added)) {
-    if (!Object.hasOwn(store, id) || !isEqual(store[id], record)) changedSince('recordChanged', [id])
+    if (!Object.hasOwn(store, id) || !isEqual(store[id], record)) cannotGoBack('recordChanged', [id])
   }
   for (const [id, [, record]] of Object.entries(changes.updated)) {
-    if (!Object.hasOwn(store, id) || !isEqual(store[id], record)) changedSince('recordChanged', [id])
+    if (!Object.hasOwn(store, id) || !isEqual(store[id], record)) cannotGoBack('recordChanged', [id])
   }
   for (const id of Object.keys(changes.removed)) {
-    if (Object.hasOwn(store, id)) changedSince('recordRecreated', [id])
+    if (Object.hasOwn(store, id)) cannotGoBack('recordRecreated', [id])
   }
 }
 
@@ -118,7 +118,7 @@ function assertRestoredIndices(store, changes, allowed) {
   for (const record of restored) {
     if (record.typeName !== 'shape') continue
     const otherId = outside.get(record.parentId)?.get(record.index)
-    if (otherId) changedSince('indexTaken', [record.id, otherId])
+    if (otherId) cannotGoBack('indexTaken', [record.id, otherId])
   }
 }
 
@@ -138,7 +138,7 @@ function invert(snapshot, changes) {
   if (remaining.length) commands.push({ type: 'delete', ids: remaining })
   const result = executeCanvasTransaction(snapshot, commands)
   const allowed = new Set(changedIds(changes))
-  if (changedIds(result.changes).some(id => !allowed.has(id))) changedSince('reachesOthers', [])
+  if (changedIds(result.changes).some(id => !allowed.has(id))) cannotGoBack('reachesOthers', [])
   // 同时确认原事务的每条记录都准确回到旧值，防止级联删除波及应恢复的记录。
   assertCurrent(result.snapshot.store, {
     added: changes.removed,
@@ -150,20 +150,24 @@ function invert(snapshot, changes) {
 }
 
 function moveHistory(snapshot, history, actor, direction) {
+  // What is said for each way, and where the step moves to.
+  const [nothing, cannot, other] = direction === 'undo'
+    ? ['history.nothingToUndo', 'history.cannotUndo', 'redo']
+    : ['history.nothingToRedo', 'history.cannotRedo', 'undo']
   try {
     validateActor(actor)
     const next = copyHistory(history)
     const entry = next.actors.find(item => item.actor === actor)
     const transaction = entry?.[direction].at(-1)
     // Nothing left is not a conflict: a window shows nothing for it, as the old app does (#415).
-    if (!transaction) throw editError(direction === 'undo' ? 'history.nothingToUndo' : 'history.nothingToRedo', [], { code: 'history-empty' })
+    if (!transaction) throw editError(nothing, [], { code: 'history-empty' })
     const result = invert(snapshot, transaction)
     entry[direction].pop()
-    entry[direction === 'undo' ? 'redo' : 'undo'].push(copyJson(result.changes))
+    entry[other].push(copyJson(result.changes))
     return { snapshot: result.snapshot, changes: result.changes, history: next }
   } catch (cause) {
     const code = cause.code === 'history-empty' ? cause.code : 'conflict'
-    throw editError(direction === 'undo' ? 'history.cannotUndo' : 'history.cannotRedo', [saidOf(cause)], { code, cause })
+    throw editError(cannot, [saidOf(cause)], { code, cause })
   }
 }
 

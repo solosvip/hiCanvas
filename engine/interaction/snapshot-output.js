@@ -1,5 +1,5 @@
 import { canvasOwnsFocus } from './keyboard-input.js'
-import { editError, editFault, editReason } from '../words.js'
+import { editError, editFault, editReason, saidOf } from '../words.js'
 
 // Shared read-only lifetime. Each action owns its controller; neither action
 // can cancel another output, change selection, or open a document transaction.
@@ -19,7 +19,7 @@ export function createSnapshotOutput({ session, interaction }) {
   }
   function cancel() { active?.abort(editReason('output.cancelled')) }
   async function run({ origin = 'canvas', signal }, produce) {
-    if (!['canvas', 'toolbar'].includes(origin)) throw editFault('Invalid output origin.', 'interaction')
+    if (!['canvas', 'toolbar'].includes(origin)) throw editFault('output', 'Invalid output origin.')
     const reason = unavailable(origin)
     if (reason) return { status: 'unavailable', reason }
     const controller = new AbortController()
@@ -38,7 +38,7 @@ export function createSnapshotOutput({ session, interaction }) {
       return await produce({ snapshot, selected, signal: controller.signal, check })
     } catch (error) {
       const { blockedResources = 0, failedResources = 0 } = error
-      lastError = Object.freeze({ message: error.message, ...error.wording && { wording: error.wording }, blockedResources, failedResources })
+      lastError = Object.freeze({ ...saidOf(error), blockedResources, failedResources })
       if (controller.signal.aborted) return { status: 'cancelled', ...lastError }
       throw error
     } finally {

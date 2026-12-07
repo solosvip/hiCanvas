@@ -131,7 +131,7 @@ export function createImageCrop(context, requestFocus) {
     if (action?.type === 'cancel') return gesture || turn.active ? cancel() : finish()
     if (action?.type === 'zoom_begin') return actionGesture('zoom')
     if (action?.type === 'zoom') {
-      if (gesture?.kind !== 'zoom') throw editFault('Begin zooming the crop first.')
+      if (gesture?.kind !== 'zoom') throw editFault('crop', 'Begin zooming the crop first.')
       preview({ operation: 'zoom', value: action.value }); gesture.changed = true; return
     }
     if (action?.type === 'zoom_end') return endGesture()
@@ -141,7 +141,7 @@ export function createImageCrop(context, requestFocus) {
       const ratio = action.type === 'aspect' && action.preset !== 'original' ? current().props.w / current().props.h : null
       return endGesture().then(() => change({ cropAspectRatio: ratio }))
     }
-    throw editFault('Unknown crop interaction.')
+    throw editFault('crop', 'Unknown crop interaction.')
   }
   return { describe, cancel, finish, begin, action, zoom: id => { const shape = session.store.get(id); return shape?.type === 'image' ? imageCropZoom(shape) : 0 },
     dispatch(input) {

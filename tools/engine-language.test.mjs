@@ -60,11 +60,11 @@ test('只有程序有毛病才会出的错：统一一句「这一步没做成�
   const logged = []
   console.warn = line => logged.push(line)
   try {
-    const fault = editFault('Unknown text editing action.')
-    assert.equal(fault.message, '这一步没做成（invalid-input）。')
-    assert.equal(describe(fault, 'en'), 'This step didn’t work (invalid-input).')
+    const fault = editFault('text', 'Unknown text editing action.')
+    assert.equal(fault.message, '这一步没做成（text）。', '代码说是哪一部分，和宿主的 appFault 一样')
+    assert.equal(describe(fault, 'en'), 'This step didn’t work (text).')
     assert.equal(fault.detail, 'Unknown text editing action.')
-    assert.deepEqual(logged, ['hiCanvas invalid-input: Unknown text editing action.'])
+    assert.deepEqual(logged, ['hiCanvas text: Unknown text editing action.'])
   } finally { console.warn = warn }
   const unknown = { message: '旧的一句', code: 'limit', wording: { key: 'edit.no.such.sentence', values: [] } }
   assert.equal(describeEdit(unknown, 'en'), 'This step didn’t work (limit).', '名字对不上不悄悄说出中文')

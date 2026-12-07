@@ -26,7 +26,7 @@ export function createCameraNavigation({ session, read, change, content, cancelT
   }))
   function move(action) {
     const value = moves.get(action)
-    if (!value) throw editFault('Unknown view action.', 'interaction')
+    if (!value) throw editFault('view', 'Unknown view action.')
     return value
   }
   function navigate(action, anchor = null, time = 0) {

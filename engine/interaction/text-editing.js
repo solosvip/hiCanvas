@@ -60,7 +60,7 @@ export function createTextEditing(context) {
   }
   function releaseContext() { if (textOwnsFocus(read().inputContext)) inputContext({ owner: 'canvas' }) }
   function update(content, selection = null) {
-    if (!active) throw editFault('No text is being edited.')
+    if (!active) throw editFault('text', 'No text is being edited.')
     const previous = { content: active.content, selection: active.selection }
     active.content = structuredClone(content); active.selection = selection && structuredClone(selection)
     sync()
@@ -112,7 +112,7 @@ export function createTextEditing(context) {
   }
   function autoSize(id, enabled) {
     if (index.getRecord(id)?.type !== 'text' || !canBegin(id) || typeof enabled !== 'boolean') {
-      throw editFault('Auto size needs editable text and true or false.')
+      throw editFault('text', 'Auto size needs editable text and true or false.')
     }
     return changeProps(id, { autoSize: enabled, ...(!enabled && { w: getShapeTextLayout(index.getRecord(id)).w }) })
   }
@@ -120,7 +120,7 @@ export function createTextEditing(context) {
     const values = checkedStyles(changes), shape = index.getRecord(id)
     if (!canBegin(id) || !Object.keys(values).length
       || Object.keys(values).some(key => !textStyleKeys.has(key) || !supportsStyle(shape, styleDefinitions[key]))) {
-      throw editFault('Text style takes only a size, font and alignment that apply.')
+      throw editFault('text', 'Text style takes only a size, font and alignment that apply.')
     }
     if (active && active.id !== id) throw editError('text.finishFirst', [], { code: 'busy' })
     return context.setStyles(values, [id])
@@ -219,6 +219,6 @@ export function createTextEditing(context) {
     if (value?.type === 'style') return style(value.id, value.changes)
     if (value?.type === 'finish') return finish()
     if (value?.type === 'cancel') return cancel()
-    throw editFault('Unknown text editing action.')
+    throw editFault('text', 'Unknown text editing action.')
   } }
 }

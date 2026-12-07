@@ -2,11 +2,11 @@ import { styleDefinitions, styleValue, supportsStyle } from './style-definitions
 import { editFault } from '../words.js'
 
 export function checkedStyles(patch) {
-  if (!patch || typeof patch !== 'object' || Array.isArray(patch)) throw editFault('A style needs an object of options.')
+  if (!patch || typeof patch !== 'object' || Array.isArray(patch)) throw editFault('style', 'A style needs an object of options.')
   for (const [key, value] of Object.entries(patch)) {
     const definition = Object.hasOwn(styleDefinitions, key) && styleDefinitions[key]
     const valid = definition && (key === 'opacity' ? Number.isFinite(value) && value >= 0 && value <= 1 : definition.values.includes(value))
-    if (!valid) throw editFault(`Invalid style option: ${key}.`)
+    if (!valid) throw editFault('style', `Invalid style option: ${key}.`)
   }
   return { ...patch }
 }

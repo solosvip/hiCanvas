@@ -40,7 +40,7 @@ export function createImageAlt({ session, read, change, prepare }) {
       if (value.type === 'start') return start(value.id)
       if (value.type === 'finish') return finish()
       if (value.type === 'cancel') { cancel(); return true }
-      if (value.type !== 'update') throw editFault('Unknown image description action.', 'interaction')
+      if (value.type !== 'update') throw editFault('image-alt', 'Unknown image description action.')
       if (!read().imageAltEditing) return false
       if (typeof value.text !== 'string' || value.text.length > 10000) throw editError('alt.tooLong', [10000], { code: 'interaction' })
       change({ imageAltEditing: Object.freeze({ ...read().imageAltEditing, text: value.text }) }); return true

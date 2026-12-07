@@ -50,7 +50,7 @@ export function createSelectionNavigation({ index, targets, read, change }) {
       const position = ordered.indexOf(selected), step = action === 'next' ? 1 : -1
       id = ordered[position < 0 ? (step > 0 ? 0 : ordered.length - 1) : (position + step + ordered.length) % ordered.length]
     } else if (['left', 'right', 'up', 'down'].includes(action)) id = selected ? targets.neighbor(selected, action, scope) : ordered[0]
-    else throw editFault('Unknown selection action.', 'interaction')
+    else throw editFault('selection', 'Unknown selection action.')
     if (!id) return false
     change({ selectedIds: [id], ...(action === 'first' && { focusedGroupId: targets.pageId }), ...reveal(id) }); return true
   }

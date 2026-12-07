@@ -48,10 +48,10 @@ const readOf = name => table[name].read ?? (s => s[table[name].key])
 
 function checked(name, value) {
   const kind = table[name]?.kind
-  if (!kind) throw editFault(`There is no preference "${name}".`, 'interaction')
+  if (!kind) throw editFault('preferences', `There is no preference "${name}".`)
   const fits = Array.isArray(kind) ? kind.includes(value) : typeof value === kind
   const needs = Array.isArray(kind) ? `one of ${kind.map(String).join(', ')}` : 'true or false'
-  if (!fits) throw editFault(`The preference "${name}" must be ${needs}.`, 'interaction')
+  if (!fits) throw editFault('preferences', `The preference "${name}" must be ${needs}.`)
   return value
 }
 
@@ -72,7 +72,7 @@ export function createPreferences({ read, change, keep }, { inputDevice = null, 
   }
   // Every value is checked before any is changed, so a patch with a wrong one changes nothing.
   function set(patch) {
-    if (!patch || typeof patch !== 'object' || Array.isArray(patch)) throw editFault('Preferences come as a set of name: value.', 'interaction')
+    if (!patch || typeof patch !== 'object' || Array.isArray(patch)) throw editFault('preferences', 'Preferences come as a set of name: value.')
     const patches = {}
     for (const [name, value] of Object.entries(patch)) {
       checked(name, value)

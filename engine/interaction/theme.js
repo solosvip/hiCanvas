@@ -3,7 +3,7 @@ import { editFault } from '../words.js'
 
 const themes = ['light', 'dark'], preferences = ['system', ...themes]
 function checked(value, allowed, what) {
-  if (!allowed.includes(value)) throw editFault(`${what} must be one of ${allowed.join(', ')}.`, 'interaction')
+  if (!allowed.includes(value)) throw editFault('theme', `${what} must be one of ${allowed.join(', ')}.`)
   return value
 }
 
@@ -22,7 +22,7 @@ export function createThemeSession({ read, change }, { preference = 'system', sy
   return {
     set(patch) {
       if (!patch || typeof patch !== 'object' || Object.keys(patch).some(key => !['preference', 'system'].includes(key))) {
-        throw editFault('A theme has only a preference and the computer’s theme.', 'interaction')
+        throw editFault('theme', 'A theme has only a preference and the computer’s theme.')
       }
       const { preference = read().themePreference, system: next = system } = patch
       checked(preference, preferences, 'The theme preference')

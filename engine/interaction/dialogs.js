@@ -10,7 +10,7 @@ const names = Object.freeze(['shortcuts'])
 export function createDialogs({ read, change }) {
   change({ dialog: null })
   function set(name) {
-    if (name !== null && !names.includes(name)) throw editFault(`There is no dialog "${name}".`, 'interaction')
+    if (name !== null && !names.includes(name)) throw editFault('dialogs', `There is no dialog "${name}".`)
     if (read().dialog !== name) change({ dialog: name })
   }
   return {

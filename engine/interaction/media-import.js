@@ -13,11 +13,11 @@ export const mediaImportWaits = state => Boolean(state.textEditing || state.imag
   || state.temporaryTool || state.mode && state.mode !== 'idle')
 
 export function createMediaImport({ session, interaction, pageId }) {
-  if (!session?.store || !interaction?.state || !pageId) throw editFault('Media import needs a session, an interaction and a page.', 'interaction')
+  if (!session?.store || !interaction?.state || !pageId) throw editFault('media', 'Media import needs a session, an interaction and a page.')
   const blocked = state => session.state.get().isSubmitting || session.state.get().isGestureActive || mediaImportWaits(state)
   return Object.freeze({
     begin({ point, replaceId = null }) {
-      if (!point || ![point.x, point.y].every(Number.isFinite)) throw editFault('Where media lands needs finite coordinates.', 'interaction')
+      if (!point || ![point.x, point.y].every(Number.isFinite)) throw editFault('media', 'Where media lands needs finite coordinates.')
       const initial = interaction.state.get(), revision = session.state.get().revision, selection = [...initial.selectedIds]
       if (blocked(initial) || replaceId && (selection.length !== 1 || selection[0] !== replaceId)) {
         throw editError('media.selectToReplace', [], { code: 'interaction' })
@@ -36,7 +36,7 @@ export function createMediaImport({ session, interaction, pageId }) {
           if (items.some(item => !item || ![item.w, item.h].every(n => Number.isFinite(n) && n > 0))) {
             throw editError('media.badSize', [], { code: 'interaction' })
           }
-          if (items.some(item => typeof item.src !== 'string' || !item.src)) throw editFault('Prepared media needs a valid source address.', 'interaction')
+          if (items.some(item => typeof item.src !== 'string' || !item.src)) throw editFault('media', 'Prepared media needs a valid source address.')
           const kinds = items.map(item => item.mimeType?.startsWith('image/') ? 'image' : item.mimeType?.startsWith('video/') ? 'video' : null)
           if (kinds.some(kind => !kind) || replaceId && session.store.get(replaceId)?.type !== kinds[0]) {
             throw editError('media.wrongKind', [], { code: 'interaction' })

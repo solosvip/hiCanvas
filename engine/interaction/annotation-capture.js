@@ -6,11 +6,11 @@ import { editFault } from '../words.js'
 // clipboard or saved asset; every call takes a fresh fixed target snapshot.
 export function createCanvasAnnotationCapture({ session, interaction, preflight, render }) {
   if (!session?.store || !interaction?.state || typeof preflight !== 'function' || typeof render !== 'function') {
-    throw editFault('Annotation capture needs a session, an interaction, a preflight and a renderer.', 'interaction')
+    throw editFault('annotation', 'Annotation capture needs a session, an interaction, a preflight and a renderer.')
   }
   const output = createSnapshotOutput({ session, interaction })
   async function run({ targetId, origin = 'canvas', signal } = {}) {
-    if (typeof targetId !== 'string' || !targetId) throw editFault('Annotation capture needs a target id.', 'interaction')
+    if (typeof targetId !== 'string' || !targetId) throw editFault('annotation', 'Annotation capture needs a target id.')
     return output.run({ origin, signal }, async ({ snapshot, signal, check }) => {
       const plan = annotationPlan(snapshot, targetId), options = { ids: plan.ids, pageId: plan.pageId, bounds: plan.bounds, padding: plan.padding, scale: plan.scale, format: 'png', theme: 'light', background: 'white', signal }
       let size
@@ -25,7 +25,7 @@ export function createCanvasAnnotationCapture({ session, interaction, preflight,
       check()
       if (result.status !== 'complete' || result.mime !== 'image/png' || !(result.bytes instanceof Uint8Array) || !result.bytes.length
         || result.width !== size.width || result.height !== size.height) {
-        throw editFault('The annotation capture is incomplete or not the size its preflight gave.', 'interaction')
+        throw editFault('annotation', 'The annotation capture is incomplete or not the size its preflight gave.')
       }
       return { ...result, targetId, ids: Object.freeze([...plan.ids]), sourceBounds: Object.freeze({ ...plan.bounds }), padding: plan.padding }
     })

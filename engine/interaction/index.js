@@ -91,9 +91,9 @@ export function createCanvasInteraction({
   bookmarkMetadata, chooseMedia,
 }) {
   const registered = toolIds.length && toolIds.every(id => Object.hasOwn(canvasToolRegistry, id))
-  if (!session?.store || !registered) throw editFault('The interaction needs a runtime and registered tools.', 'interaction')
+  if (!session?.store || !registered) throw editFault('setup', 'The interaction needs a runtime and registered tools.')
   const metrics = checkedHandleMetrics(handleMetrics)
-  if (typeof controlPointSnapping !== 'boolean') throw editFault('Control point snapping must be true or false.', 'interaction')
+  if (typeof controlPointSnapping !== 'boolean') throw editFault('snapping', 'Control point snapping must be true or false.')
   let countClicks = createClickCounter()
   const initial = session.store.allRecords(), activePage = pageId || initial.find(r => r.typeName === 'page')?.id
   const index = createSpatialIndex(initial, activePage), targets = createSelectionTargets(index, activePage, initial)
@@ -190,7 +190,7 @@ export function createCanvasInteraction({
   }
   const makeTool = id => id === 'laser' ? laserTool ||= canvasToolRegistry[id](context) : canvasToolRegistry[id](context)
   function setTool(id) {
-    if (!toolIds.includes(id)) throw editFault('That tool is not open in this product.', 'interaction')
+    if (!toolIds.includes(id)) throw editFault('tools', 'That tool is not open in this product.')
     if (id === 'laser' && tool === laserTool) return tool
     switchingTool = true
     try {
@@ -398,7 +398,7 @@ export function createCanvasInteraction({
     getOutputBackground() { assertActive(); return typeof output?.background === 'function' ? output.background() : null },
     setOutputBackground(value) {
       assertActive()
-      if (typeof output?.setBackground !== 'function') throw editFault('The canvas output port has no background switch.', 'interaction')
+      if (typeof output?.setBackground !== 'function') throw editFault('output', 'The canvas output port has no background switch.')
       output.setBackground(value)
     },
     // 'ungroup' while ⌘G (runAction('group')) would take a single chosen group apart, else 'group'.
@@ -458,14 +458,14 @@ export function createCanvasInteraction({
     setMinimap(value) { assertActive(); minimap.setSize(value) },
     navigate(action, point = null, time = Math.max(0, lastTime)) {
       assertActive()
-      if (!Number.isFinite(time) || time < 0) throw editFault('Input time must be a finite, non-negative number of milliseconds.', 'interaction')
+      if (!Number.isFinite(time) || time < 0) throw editFault('input', 'Input time must be a finite, non-negative number of milliseconds.')
       lastTime = Math.max(lastTime, time); minimap.cancel(); navigation.navigate(action, point, lastTime); navigation.finishFrame()
     },
     // Whether `navigate(action)` would do something now; reading it follows the state (#442).
     canNavigate(action) { assertActive(); return navigation.can(action) },
     setCamera(value) {
       assertActive()
-      if (!value) throw editFault('The camera needs finite coordinates and a positive zoom.', 'interaction')
+      if (!value) throw editFault('view', 'The camera needs finite coordinates and a positive zoom.')
       const checked = checkedCamera(value)
       keyboard.cancel()
       minimap.cancel()
@@ -477,7 +477,7 @@ export function createCanvasInteraction({
     dispatch(value) {
       assertActive()
       let input = normalizeInput(value)
-      if (input.time < lastTime) throw editFault('Input time must never go back.', 'interaction')
+      if (input.time < lastTime) throw editFault('input', 'Input time must never go back.')
       lastTime = input.time
       if (input.type === 'pointer_leave') { pointer = null; tool.hoverEnd?.(); change({ hoveredId: null, handleCursor: null, ...(read().mode === 'idle' && { bindingTargetId: null }) }); return }
       if (input.type.startsWith('pointer_') && input.point && input.target === 'canvas') pointer = input

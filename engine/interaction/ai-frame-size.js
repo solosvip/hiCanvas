@@ -72,9 +72,11 @@ export function createAiFrameSize({ session, read, targets, selection, change, r
   }
   async function action(value) {
     try {
-      if (!value || typeof value !== 'object' || Array.isArray(value)) throw editFault('An AI frame size action must be an object.')
+      if (!value || typeof value !== 'object' || Array.isArray(value)) throw editFault('ai-frame-size', 'An AI frame size action must be an object.')
       const fields = { start: ['type'], update: ['type', 'w', 'h'], finish: ['type'], cancel: ['type'], preset: ['type', 'preset'], lock: ['type', 'locked'] }[value.type]
-      if (!Array.isArray(fields) || Object.keys(value).some(k => !fields.includes(k))) throw editFault('Unknown AI frame size action or field.')
+      if (!Array.isArray(fields) || Object.keys(value).some(k => !fields.includes(k))) {
+        throw editFault('ai-frame-size', 'Unknown AI frame size action or field.')
+      }
       if (value.type === 'finish' && pending) return await pending
       if (pending) throw editError('aiFrame.saving', [], { code: 'busy' })
       if (value.type === 'cancel') { cancel(); return { status: 'cancelled' } }
@@ -97,15 +99,15 @@ export function createAiFrameSize({ session, read, targets, selection, change, r
       if (active) throw editError('aiFrame.confirmFirst', [], { code: 'busy' })
       if (value?.type === 'preset') {
         const preset = presets.find(p => p.id === value.preset)
-        if (!preset) throw editFault('Unknown AI frame size preset.')
+        if (!preset) throw editFault('ai-frame-size', 'Unknown AI frame size preset.')
         props = { w: preset.w, h: preset.h }; meta.cowartAiAspectRatio = preset.ratio
       } else if (value?.type === 'lock') {
-        if (typeof value.locked !== 'boolean') throw editFault('The ratio lock must be true or false.')
+        if (typeof value.locked !== 'boolean') throw editFault('ai-frame-size', 'The ratio lock must be true or false.')
         if (value.locked !== (shape.meta.cowartAiAspectLocked === true)) {
           meta.cowartAiAspectLocked = value.locked
           if (value.locked) meta.cowartAiAspectRatio = shape.props.w / shape.props.h
         }
-      } else throw editFault('Unknown AI frame size action.')
+      } else throw editFault('ai-frame-size', 'Unknown AI frame size action.')
       return await save(shape, props, meta)
     } catch (error) { report(error); throw error }
   }

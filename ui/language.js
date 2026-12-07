@@ -1,6 +1,6 @@
 import { createContext, createElement as h, useContext } from 'react'
 import { useValue } from '@tldraw/state-react'
-import { describeEdit, isEditWording } from '../engine/index.js'
+import { describeEdit } from '../engine/index.js'
 import { uiText } from './text.js'
 import { uiTextEn } from './text-en.js'
 
@@ -13,10 +13,10 @@ const tables = Object.freeze({ 'zh-cn': uiText, en: uiTextEn })
 const textFor = language => tables[language] ?? uiText
 
 const Language = createContext('zh-cn')
-const ownMessage = (said, language) => isEditWording(said?.wording) ? describeEdit(said, language) : said?.message ?? ''
-const Describe = createContext(ownMessage)
+// Without the host's: the editing layer's own in its words, anything else by its message.
+const Describe = createContext(describeEdit)
 
-export function UiLanguage({ interaction, describe = ownMessage, children }) {
+export function UiLanguage({ interaction, describe = describeEdit, children }) {
   const language = useValue('ui language', () => interaction.state.get().language, [interaction])
   return h(Language.Provider, { value: language }, h(Describe.Provider, { value: describe }, children))
 }

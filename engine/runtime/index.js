@@ -3,8 +3,7 @@ import { getRecordDependencies } from '../record-dependencies.js'
 import { atom } from '@tldraw/state'
 import { createCanvasStore } from '../../model/index.js'
 import { executeCanvasTransaction, MAX_TRANSACTION_COMMANDS } from '../execute.js'
-import { CanvasEditError } from '../errors.js'
-import { editError, editFault, saidOf } from '../words.js'
+import { editError, editFault, saidError, saidOf } from '../words.js'
 import { loadValidatedCanvasSnapshot } from '../load-snapshot.js'
 import { validateRelationships } from '../relationships.js'
 import { restoreCanvasRecords } from './restore.js'
@@ -30,7 +29,7 @@ export { MAX_REPLAYS } from './changes.js'
  */
 export async function createEditorSession({ transport, actor }) {
   if (typeof actor !== 'string' || !actor.trim() || !transport || ['read', 'commit', 'subscribe'].some(key => typeof transport[key] !== 'function')) {
-    throw editFault('The runtime needs a non-empty actor and read, commit and subscribe ports.')
+    throw editFault('runtime', 'The runtime needs a non-empty actor and read, commit and subscribe ports.')
   }
   const store = createCanvasStore()
   const state = atom('hiCanvas editor session', Object.freeze({
@@ -79,12 +78,12 @@ export async function createEditorSession({ transport, actor }) {
   }
   const conflictOf = (cause, what) => editError(what, [saidOf(cause)], { code: 'conflict', cause })
   // The gesture ended before it was saved: why, as the runtime last said it.
-  const gestureOver = last => last ? new CanvasEditError(last.message, 'conflict', last.wording && { wording: last.wording })
+  const gestureOver = last => last ? saidError(saidOf(last), 'conflict')
     : editError('runtime.gestureOver', [], { code: 'conflict' })
   // `retryStuck`: unsaved work stuck in a conflict is tried again on the server's latest.
   function receive(value, { retryStuck = false } = {}) {
     open()
-    if (typeof value?.revision !== 'string' || !value.revision) throw editFault('The service answered without a valid revision.')
+    if (typeof value?.revision !== 'string' || !value.revision) throw editFault('runtime', 'The service answered without a valid revision.')
     const loaded = loadValidatedCanvasSnapshot(value.snapshot)
     let checked
     try {
@@ -143,7 +142,7 @@ export async function createEditorSession({ transport, actor }) {
   }
   function preview(commands) {
     idle()
-    if (!gesture) throw editFault('Begin a gesture first.')
+    if (!gesture) throw editFault('runtime', 'Begin a gesture first.')
     try {
       const result = executeLiveCommands(store, pageId, commands)
       gesture = netChanges([gesture, result.changes])
@@ -254,7 +253,7 @@ export async function createEditorSession({ transport, actor }) {
   }
   function commitGesture() {
     idle()
-    if (!gesture) return Promise.reject(editFault('No gesture is in progress.'))
+    if (!gesture) return Promise.reject(editFault('runtime', 'No gesture is in progress.'))
     return submitting(() => save({ keptIsDone: true }))
   }
   // Unsaved work, sent again on the server's latest version; fails while it stays unsaved.
@@ -330,7 +329,7 @@ export async function createEditorSession({ transport, actor }) {
     if (gesture) throw editError('runtime.finishBeforeHistory', [], { code: 'busy' })
     notStuck()
     if (typeof transport[direction] !== 'function') {
-      const error = editFault(`The host cannot ${direction}.`, 'unsupported')
+      const error = editFault('unsupported', `The host cannot ${direction}.`)
       status({ lastError: errorData(error) })
       throw error
     }

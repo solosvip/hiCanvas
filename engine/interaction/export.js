@@ -1,30 +1,30 @@
 import { atom } from '@tldraw/state'
 import { createSnapshotOutput } from './snapshot-output.js'
 import { printRange } from './print-range.js'
-import { editFault, editReason } from '../words.js'
+import { editFault, editReason, saidOf } from '../words.js'
 
 // Read-only output owns no document transaction. Browser and desktop adapters
 // receive a complete result only after the fixed snapshot has finished rendering.
 // The picture shows the theme on screen, and its background is that theme's board.
 export function createCanvasExport({ session, interaction, render, download, copy, print }) {
   if (!session?.store || !interaction?.state || typeof render !== 'function' || typeof download !== 'function') {
-    throw editFault('Canvas output needs a session, an interaction, a renderer and a download.', 'interaction')
+    throw editFault('output', 'Canvas output needs a session, an interaction, a renderer and a download.')
   }
   const output = createSnapshotOutput({ session, interaction })
   // Whether the picture keeps the board's colour behind it (the menus' 透明 is its opposite), one
   // switch for copying, downloading and both scopes; it lives as long as this output (#463).
   const background = atom('canvas export background', true)
-  if (copy !== undefined && typeof copy !== 'function') throw editFault('The image clipboard needs a write port.', 'interaction')
-  if (print !== undefined && typeof print !== 'function') throw editFault('Printing needs a host port.', 'interaction')
+  if (copy !== undefined && typeof copy !== 'function') throw editFault('output', 'The image clipboard needs a write port.')
+  if (print !== undefined && typeof print !== 'function') throw editFault('output', 'Printing needs a host port.')
   const availability = ({ origin = 'canvas', destination = 'download' } = {}) => output.availability(origin) || (destination === 'clipboard' && !copy ? 'clipboard-unavailable' : destination === 'print' && !print ? 'print-unavailable' : null)
   async function run({ format = 'png', scope = 'selection', destination = 'download', targetId, origin = 'canvas', signal, ...options } = {}) {
     if (!['svg', 'png'].includes(format) || !['selection', 'all'].includes(scope) || !['download', 'clipboard', 'print'].includes(destination)
       || destination === 'print' && format !== 'svg' || !['canvas', 'toolbar'].includes(origin)) {
-      throw editFault('Invalid output format, scope, destination or origin.', 'interaction')
+      throw editFault('output', 'Invalid output format, scope, destination or origin.')
     }
     const timeout = options.timeout ?? 30000
     if (destination === 'clipboard' && (!Number.isSafeInteger(timeout) || timeout <= 0 || timeout > 2147483647)) {
-      throw editFault('The clipboard write time limit is invalid.', 'interaction')
+      throw editFault('output', 'The clipboard write time limit is invalid.')
     }
     const reason = availability({ origin, destination })
     if (reason) return { status: 'unavailable', reason }
@@ -41,7 +41,7 @@ export function createCanvasExport({ session, interaction, render, download, cop
       check()
       if (result.status === 'empty') return result
       if (result.status !== 'complete' || !(result.bytes instanceof Uint8Array) || !result.bytes.length) {
-        throw editFault('The output is incomplete.', 'interaction')
+        throw editFault('output', 'The output is incomplete.')
       }
       if (destination === 'clipboard') {
         const delivered = await writeCopy(result, { format, signal, timeout })
@@ -71,9 +71,9 @@ export function createCanvasExport({ session, interaction, render, download, cop
     try {
       const writing = Promise.resolve().then(() => { signal.throwIfAborted(); started = true; return copy(result, { format, signal: writingController.signal }) })
       await Promise.race([writing, interrupted])
-      if (interruption) return { status: 'unknown', message: interruption.message, wording: interruption.wording }
+      if (interruption) return { status: 'unknown', ...saidOf(interruption) }
     } catch (error) {
-      if (started && interruption) return { status: 'unknown', message: interruption.message, wording: interruption.wording }
+      if (started && interruption) return { status: 'unknown', ...saidOf(interruption) }
       throw error
     } finally { clearTimeout(timer); signal.removeEventListener('abort', abort) }
   }
@@ -81,7 +81,7 @@ export function createCanvasExport({ session, interaction, render, download, cop
     state: Object.freeze({ get: () => Object.freeze({ ...output.read(), background: background.get() }) }), run, availability, cancel: output.cancel,
     setBackground(value) {
       output.assertActive()
-      if (typeof value !== 'boolean') throw editFault('The background switch must be true or false.', 'interaction')
+      if (typeof value !== 'boolean') throw editFault('output', 'The background switch must be true or false.')
       background.set(value)
     },
     dispose: output.dispose,

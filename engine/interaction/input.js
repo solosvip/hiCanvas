@@ -16,25 +16,25 @@ const types = new Set([
   'pointer_down', 'pointer_move', 'pointer_up', 'pointer_cancel', 'pointer_leave', 'key_down', 'key_up', 'wheel', 'frame', 'double_click', 'context_menu',
 ])
 export function normalizeInput(input) {
-  if (!input || !types.has(input.type)) throw editFault('Unknown canvas input.', 'interaction')
-  if (!Number.isFinite(input.time) || input.time < 0) throw editFault('Input time must be a finite, non-negative number of milliseconds.', 'interaction')
+  if (!input || !types.has(input.type)) throw editFault('input', 'Unknown canvas input.')
+  if (!Number.isFinite(input.time) || input.time < 0) throw editFault('input', 'Input time must be a finite, non-negative number of milliseconds.')
   const result = { type: input.type, time: input.time }
   if (input.type === 'frame' || input.type === 'pointer_leave') return result
-  if (input.target !== undefined && !['canvas', 'minimap'].includes(input.target)) throw editFault('Unknown canvas input target.', 'interaction')
+  if (input.target !== undefined && !['canvas', 'minimap'].includes(input.target)) throw editFault('input', 'Unknown canvas input target.')
   result.target = input.target || 'canvas'
   if (input.canvasPoint) {
-    if (![input.canvasPoint.x, input.canvasPoint.y].every(Number.isFinite)) throw editFault('A canvas anchor needs finite screen coordinates.', 'interaction')
+    if (![input.canvasPoint.x, input.canvasPoint.y].every(Number.isFinite)) throw editFault('input', 'A canvas anchor needs finite screen coordinates.')
     result.canvasPoint = { x: input.canvasPoint.x, y: input.canvasPoint.y }
   }
   for (const key of ['shiftKey', 'altKey', 'ctrlKey', 'metaKey']) result[key] = Boolean(input[key])
   if (input.type.startsWith('key_')) return { ...result, key: String(input.key || ''), code: String(input.code || ''), repeat: Boolean(input.repeat), isComposing: Boolean(input.isComposing), keyCode: input.keyCode === 229 ? 229 : 0 }
   if (input.type !== 'pointer_cancel' || input.point) {
-    if (![input.point?.x, input.point?.y].every(Number.isFinite)) throw editFault('A pointer needs finite screen coordinates.', 'interaction')
+    if (![input.point?.x, input.point?.y].every(Number.isFinite)) throw editFault('input', 'A pointer needs finite screen coordinates.')
     result.point = { x: input.point.x, y: input.point.y }
   }
   if (input.type === 'context_menu') return result
   if (input.type === 'wheel') {
-    if (![input.delta?.x, input.delta?.y].every(Number.isFinite)) throw editFault('A wheel needs a finite movement in pixels.', 'interaction')
+    if (![input.delta?.x, input.delta?.y].every(Number.isFinite)) throw editFault('input', 'A wheel needs a finite movement in pixels.')
     return { ...result, delta: { x: input.delta.x, y: input.delta.y } }
   }
   return { ...result, pointerId: input.pointerId ?? 1, pointerType: input.pointerType || 'mouse', pressure: Math.min(1, Math.max(0, Number(input.pressure) || 0)), button: input.button ?? 0, buttons: input.buttons ?? 0 }

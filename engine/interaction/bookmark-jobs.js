@@ -22,7 +22,7 @@ export function createBookmarkJobs({ session, pageId, boardId, read, change, por
   let disposed = false, scheduled = false
   // What to tell the person: something said (words.js), its message and how to say it.
   const notice = said => {
-    if (!disposed) change({ lastNotice: Object.freeze({ source: 'bookmark', message: said.message, wording: said.wording }) })
+    if (!disposed) change({ lastNotice: Object.freeze({ source: 'bookmark', ...saidOf(said) }) })
   }
   const notify = () => { if (!disposed) change({ bookmarkJobs: Object.freeze([...jobs.values()].map(job => Object.freeze({ id: job.id, phase: job.phase, kind: job.kind }))) }) }
   function current(job) { return jobs.get(job.id) === job && (!disposed || job.phase === 'submitting') }

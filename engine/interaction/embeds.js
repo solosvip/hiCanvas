@@ -143,7 +143,7 @@ export function createEmbedEditing({ session, pageId, index, targets, read, chan
         if (typeof value.url !== 'string' || value.url.length > 8192) throw editError('urlTooLong')
         draft(read().embedEditing.serviceId, value.url); return true
       }
-      throw editFault('Unknown embed action.')
+      throw editFault('embed', 'Unknown embed action.')
     },
     beforeKeyboard(input) {
       const state = read()

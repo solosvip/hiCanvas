@@ -7,7 +7,7 @@ const controls = new Set(['button', 'toolbar-button', 'menu-trigger', 'anchor', 
 const pressable = new Set(['button', 'toolbar-button', 'menu-trigger'])
 const owners = new Set(['canvas', 'text-editing', 'text-tools', 'form', 'menu', 'select', ...controls])
 export function checkedInputContext(value = { owner: 'canvas' }) {
-  if (!value || !owners.has(value.owner)) throw editFault('The input context needs a registered focus owner.', 'interaction')
+  if (!value || !owners.has(value.owner)) throw editFault('input', 'The input context needs a registered focus owner.')
   return Object.freeze({
     owner: value.owner, isComposing: Boolean(value.isComposing), expanded: value.owner === 'menu-trigger' && Boolean(value.expanded),
     ownsArrows: Boolean(value.ownsArrows), hinting: controls.has(value.owner) && Boolean(value.hinting),

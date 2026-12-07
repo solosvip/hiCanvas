@@ -15,11 +15,11 @@ const unavailable = reason => ({ status: 'unavailable', reason })
 function noticeData(value) {
   if (value == null) return null
   if (value.source !== 'clipboard' || typeof value.message !== 'string' || value.message.length > 512 || !value.counts || typeof value.counts !== 'object'
-    || Array.isArray(value.counts)) throw editFault('Invalid external clipboard notice.')
+    || Array.isArray(value.counts)) throw editFault('clipboard', 'Invalid external clipboard notice.')
   const entries = Object.entries(value.counts)
   const badCount = ([key, count]) => !/^[a-zA-Z]{1,32}$/.test(key) || ['constructor', 'prototype'].includes(key)
     || !Number.isSafeInteger(count) || count < 0 || count > 100000
-  if (entries.length > 16 || entries.some(badCount)) throw editFault('Invalid external clipboard notice counts.')
+  if (entries.length > 16 || entries.some(badCount)) throw editFault('clipboard', 'Invalid external clipboard notice counts.')
   const counts = Object.freeze(Object.fromEntries(entries))
   return Object.freeze({ source: 'clipboard', message: value.message, counts, ...wordingOf(value.wording) })
 }
@@ -37,7 +37,7 @@ function wordingValue(value) {
   if (!entries || entries.length > 16 || entries.some(([key, n]) => !/^[a-zA-Z]{1,32}$/.test(key) || !Number.isFinite(n))) invalidNotice()
   return Object.freeze(Object.fromEntries(entries))
 }
-const invalidNotice = () => { throw editFault('Invalid external clipboard notice.') }
+const invalidNotice = () => { throw editFault('clipboard', 'Invalid external clipboard notice.') }
 
 // The port carries ordinary formats/content only. No event, clipboard API or
 // filesystem enters the editing layer. Pending IO never opens a preview gesture.
@@ -97,7 +97,7 @@ export function createClipboardActions({ session, read, change, report, boardId,
         check(token)
         const external = formats?.kind === 'external-content'
         const notice = external ? noticeData(formats.notice) : null
-        if (external && !['text', 'viewport-page'].includes(formats.placement)) throw editFault('Invalid external clipboard placement.')
+        if (external && !['text', 'viewport-page'].includes(formats.placement)) throw editFault('clipboard', 'Invalid external clipboard placement.')
         if (external && formats.content === null) {
           change({ lastNotice: notice || noticeData({ source: 'clipboard', ...editSaid('clipboard.nothing'), counts: {} }) })
           return { status: 'empty' }

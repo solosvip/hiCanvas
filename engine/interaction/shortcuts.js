@@ -128,7 +128,7 @@ export function canvasShortcutFor(target, { every = false } = {}) {
 }
 export function matchesCanvasShortcut(id, input, context) {
   const value = byId.get(id)
-  if (!value) throw editFault(`Unknown canvas shortcut: ${id}`, 'interaction')
+  if (!value) throw editFault('shortcuts', `Unknown canvas shortcut: ${id}`)
   return matches(value, input, context)
 }
 export function findCanvasShortcut(group, input, context) {

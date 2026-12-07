@@ -17,7 +17,7 @@ export function createToolbarButtons({ creation, openMedia }) {
   }
   const press = button => isMedia(button) ? openMedia() : creation.pickTool(button)
   function number(list) {
-    if (!Array.isArray(list) || list.length > 10) throw editFault('Numbered toolbar buttons need a list of at most ten.', 'interaction')
+    if (!Array.isArray(list) || list.length > 10) throw editFault('toolbar', 'Numbered toolbar buttons need a list of at most ten.')
     numbered = Object.freeze(list.map(checked))
   }
   function handle(input) {

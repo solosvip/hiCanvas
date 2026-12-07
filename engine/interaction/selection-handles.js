@@ -62,10 +62,10 @@ export function fittedHandles({ bounds: { w, h }, handles }, { corners, rotate, 
 }
 
 export function checkedHandleMetrics(value) {
-  if (value !== undefined && (!value || typeof value !== 'object' || Array.isArray(value))) throw editFault('Handle hit sizes need numbers.', 'interaction')
+  if (value !== undefined && (!value || typeof value !== 'object' || Array.isArray(value))) throw editFault('handles', 'Handle hit sizes need numbers.')
   const result = { ...selectionHandleMetrics, ...value }
   if (Object.keys(result).some(key => !Object.hasOwn(selectionHandleMetrics, key) || !Number.isFinite(result[key]) || result[key] <= 0)) {
-    throw editFault('Handle hit sizes must be finite and positive.', 'interaction')
+    throw editFault('handles', 'Handle hit sizes must be finite and positive.')
   }
   return Object.freeze(result)
 }
