@@ -1,10 +1,11 @@
-import { react } from '@tldraw/state'
 import { appText } from './text.js'
 import { appTextEn } from './text-en.js'
 
 // The app's own words in the 界面语言 (spec #536, ADR 0023): the table of the language in use. The
 // host learns the language from the editing layer's preference; nothing here keeps one of its own.
-// The React parts' side is app-language-react.js.
+// The React parts' side is app-language-react.js; saying again what shows when it changes,
+// src/new-editor/language.js. Nothing here depends on more than the two tables, so the old editor's
+// code can say its failures through it too.
 export const appWords = language => language === 'en' ? appTextEn : appText
 
 // What a failure or a notice says, kept apart from how it is said: its sentence's place in the table
@@ -54,6 +55,3 @@ export function appFault(code, detail) {
   globalThis.console?.warn?.(`hiCanvas ${code}: ${detail}`)
   return Object.assign(appError('fault', [code]), { detail })
 }
-
-// Says what is shown again when the 界面语言 `language()` changes; returns the stop.
-export const followLanguage = (name, language, relabel) => react(name, () => { language(); relabel() })

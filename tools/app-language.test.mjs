@@ -102,7 +102,7 @@ test('交给生图模型的提示词照旧是中文（写给 AI 看，规格 #53
 })
 
 // The names of sentences the host's code gives (appError, appSaid, appFault, and those handed on to
-// them: boardSaved, frameFor, an Excalidraw paste's `invalid`, annotation-send's `busy`), found in its source:
+// them: boardSaved, frameFor, serviceJson's `failed`, an Excalidraw paste's `invalid`, annotation-send's `busy`), found in its source:
 // every one is in both tables, and every sentence of `errors` is named somewhere. A name mistyped would
 // otherwise be said as the name itself, found only when someone meets it.
 const root = fileURLToPath(new URL('../', import.meta.url))
@@ -110,7 +110,7 @@ const sources = dir => readdirSync(join(root, dir), { withFileTypes: true }).fla
   entry.isDirectory() ? sources(join(dir, entry.name)) : /\.jsx?$/.test(entry.name) ? [join(dir, entry.name)] : [])
 const handedOn = {
   appError: [0, 'errors.'], appSaid: [0, 'errors.'], boardSaved: [1, 'errors.'], frameFor: [1, 'errors.'], saved: [0, 'errors.'],
-  invalid: [0, 'errors.excalidraw.'],
+  serviceJson: [3, 'errors.'], invalid: [0, 'errors.excalidraw.'],
 }
 function namedIn(source) {
   const names = [], ast = parse(source, { sourceType: 'module', plugins: ['jsx'] })
@@ -131,7 +131,7 @@ function namedIn(source) {
 }
 
 test('宿主给出的每一句的名字都在中英两张表里，表里 errors 的每一句都有地方用（#540）', () => {
-  const worded = /from '\.{1,2}\/(?:\.\.\/)?app-language\.js'|^export function appError/m
+  const worded = /from '\.{1,2}\/(?:\.\.\/)?app-language\.js'|^export function appError|\bserviceJson\b/m
   const files = sources('src').filter(file => worded.test(readFileSync(join(root, file), 'utf8')))
   const named = new Map()
   for (const file of files) for (const name of namedIn(readFileSync(join(root, file), 'utf8'))) named.set(name, relative(root, join(root, file)))

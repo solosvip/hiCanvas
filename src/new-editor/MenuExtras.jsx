@@ -49,7 +49,7 @@ function SettingsButton() {
 
 function BoardButton({ prepareNavigation }) {
   const [anchor, setAnchor] = useState(null)
-  const { id, name, rename } = useBoardName()
+  const { id, name, rename } = useBoardName(useAppWords().boards.unnamed)
   const words = useAppWords().menu
   return <>
     <IconButton label={words.board(name)} title={words.switchBoard} tooltip={false} className="ui-text-button hc-conversation-trigger" aria-expanded={!!anchor}

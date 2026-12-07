@@ -1,7 +1,8 @@
+import { appError } from '../app-language.js'
 import { canvasApiUrl, conversationApi } from './client.js'
 
 export function canvasRequestError(data, status) {
-  const error = Object.assign(new Error(data.error || `本机请求失败：${status}`), { status, storage: data.storage })
+  const error = Object.assign(data.error ? new Error(data.error) : appError('requestFailed', [status]), { status, storage: data.storage })
   if (status === 410 || data.storage === 'conversation-deleted') window.dispatchEvent(new Event('hicanvas:board-deleted'))
   return error
 }

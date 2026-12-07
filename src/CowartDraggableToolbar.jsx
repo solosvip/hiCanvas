@@ -1,6 +1,7 @@
 import { DefaultToolbar, useEditor } from 'tldraw'
 import { GripVertical } from 'lucide-react'
 import { useLayoutEffect, useRef } from 'react'
+import { appText } from './text.js'
 
 const EDGE_MARGIN = 8
 const HANDLE_WIDTH = 28
@@ -77,8 +78,8 @@ export function CowartDraggableToolbar({
           <button
             className="cowart-toolbar-drag-handle"
             type="button"
-            aria-label="拖动工具栏"
-            title="拖动工具栏"
+            aria-label={appText.legacy.dragToolbar}
+            title={appText.legacy.dragToolbar}
             data-testid="cowart.toolbar-drag-handle"
             onPointerDown={(event) => {
               if (event.button !== 0 || dragRef.current) return

@@ -1,4 +1,5 @@
 import { canvasApiUrl } from './conversations/client.js'
+import { appError } from './app-language.js'
 
 export async function sendCanvasAgentRequest(message, context = {}) {
   const match = message.prompt.match(/(?:holder shape:|Slides frame:|draftShapeId:)\s*"?(shape:[\w-]+)/i)
@@ -7,6 +8,6 @@ export async function sendCanvasAgentRequest(message, context = {}) {
     body: JSON.stringify({ ...message, clientRequestId: crypto.randomUUID(), context: { ...context, ...(match ? { targetShapeId: match[1] } : {}) } })
   })
   const result = await response.json()
-  if (!response.ok) throw new Error(result.error || '请求未能提交到画板服务。')
+  if (!response.ok) throw result.error ? new Error(result.error) : appError('agentNotSent')
   return result
 }

@@ -1,10 +1,11 @@
 import { ALargeSmall, Atom, Clapperboard, Rocket, Workflow } from 'lucide'
 import { FlowPacket } from '../renderer/icons.js'
 import { FILM_STYLES } from './filmConfig.js'
+import { appText } from './text.js'
 
 export function FilmStyleButtons({ styleId, disabled, onChange }) {
   return (
-    <div aria-label="影片风格" className="cowart-film-styles" role="group">
+    <div aria-label={appText.legacy.filmStyles} className="cowart-film-styles" role="group">
       {FILM_STYLES.map((item) => (
         <button aria-pressed={item.id === styleId} disabled={disabled} key={item.id}
           onClick={() => onChange(item.id)} title={item.description} type="button">
