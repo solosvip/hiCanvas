@@ -5,7 +5,6 @@ import { partsOf } from './kit/index.js'
 import { press } from './row-button.js'
 import { useUiText } from './language.js'
 
-
 // An AI film frame's options in its panel (#447 part 2), as the old one's (src/FilmStyleButtons.jsx,
 // read 2026-12-06): the five styles as buttons, the chosen one pressed, each saying what it is good for
 // when the pointer rests on it; and its length in seconds, kept when the field is left or Enter pressed

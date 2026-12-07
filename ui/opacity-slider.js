@@ -26,5 +26,5 @@ export function OpacitySlider({ choices, value, onChoose }) {
       ...slide,
     },
     h(S.Track, { className: 'ui-slider-track' }, at != null && h(S.Range, { className: 'ui-slider-range' })),
-    at != null && thumb(`${text.opacity} — ${Math.round(choice * 100)}%`)))
+    at != null && thumb(text.opacityAt(Math.round(choice * 100)))))
 }

@@ -26,13 +26,19 @@ const fontFace = sample => font => h('span', { className: 'ui-style-font', style
 // choice, as 「颜色 — 蓝色」 (`name`); the shapes not on the toolbar by their own, the others as there.
 function useStyleWords() {
   const all = useUiText()
+  if (!styleWords.has(all)) styleWords.set(all, wordsOfStyles(all))
+  return styleWords.get(all)
+}
+// Each table's, made once.
+const styleWords = new WeakMap()
+function wordsOfStyles(all) {
   const text = all.stylePanel
   const words = {
     color: text.colors, fill: text.fills, dash: text.dashes, size: text.sizes, font: text.fonts, align: text.aligns, verticalAlign: text.verticalAligns,
     geo: { ...all.tools, ...text.geos }, arrowKind: text.arrowKinds, arrowheadStart: text.heads, arrowheadEnd: text.heads,
     spline: text.splines,
   }
-  return { text, name: (key, choice) => `${text[key]} — ${words[key][choice]}` }
+  return { text, name: (key, choice) => text.chosen(text[key], words[key][choice]) }
 }
 
 // A row of choices for one style, one stop for Tab with the arrows moving along it, the one in use

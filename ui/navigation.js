@@ -40,7 +40,7 @@ export function Navigation({ interaction, navigate, attachMinimap, width, onErro
   const zoomMenu = h(Menu, {
     key: 'zoom', side: 'top', align: 'start', sideOffset: zoomMenuOffset, modal: false,
     trigger: button('minimap.zoom-menu-button', {
-      label: `${text.zoom} — ${percentage}`, className: 'ui-zoom-button', onDoubleClick: () => run('reset-zoom'),
+      label: text.zoom(percentage), className: 'ui-zoom-button', onDoubleClick: () => run('reset-zoom'),
       children: h('span', { className: 'ui-button-label' }, percentage),
     }),
   }, menuRows.map(([action, testId]) => h(MenuItem, {

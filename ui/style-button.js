@@ -6,7 +6,6 @@ import { Icon, Popover } from './kit/index.js'
 import { StylePanel } from './style-panel.js'
 import { useUiText } from './language.js'
 
-
 // The colour the button shows: under the select tool the chosen's, or 'mixed' while they differ;
 // with nothing chosen that has a colour, or another tool in hand, the one the next shape is drawn
 // with, as the panel it opens shows (#435, as the old one's).

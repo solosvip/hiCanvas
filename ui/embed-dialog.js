@@ -4,7 +4,6 @@ import { EMBED_SERVICES } from '../engine/index.js'
 import { Dialog, TextButton, TextField } from './kit/index.js'
 import { useUiText } from './language.js'
 
-
 // The line under the field for the editing layer's draft (`embedEditing`): how to start while
 // nothing is written, that it will not do while the address is not one the service takes, and an
 // empty line (kept, so nothing moves) once it is; in the dialog's words `text`.

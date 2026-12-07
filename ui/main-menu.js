@@ -9,7 +9,6 @@ import { useUiText } from './language.js'
 import { viewRows } from './view-rows.js'
 import { PreferencesMenu } from './preferences-menu.js'
 
-
 // What the menu shows and what can be pressed now, by name: the history ('undo', 'redo'), the
 // actions on what is chosen, the moves of the view, whether there is anything on the board
 // ('content') and anything chosen ('chosen'), the rows that fit only some chosen objects (menu-rows.js,

@@ -14,7 +14,7 @@ export const uiTextEn = Object.freeze({
   toolbar: Object.freeze({ name: 'Tools', more: 'More', moreTools: 'More Tools', handle: 'Move Toolbar', lock: 'Toggle Tool Lock' }),
   minimal: Object.freeze({ name: 'Tools', undo: actions.undo, redo: actions.redo }),
   navigation: Object.freeze({
-    name: 'Navigation', zoom: 'Zoom', minimap: 'Toggle Minimap', back: 'Back to Content', exitPen: 'Exit Pen Mode',
+    name: 'Navigation', zoom: percentage => `Zoom — ${percentage}`, minimap: 'Toggle Minimap', back: 'Back to Content', exitPen: 'Exit Pen Mode',
     actions: Object.freeze({
       'zoom-in': 'Zoom In', 'zoom-out': 'Zoom Out', 'reset-zoom': 'Zoom to 100%', 'fit-all': 'Zoom to Fit', 'fit-selection': 'Zoom to Selection',
     }),
@@ -65,14 +65,16 @@ export const uiTextEn = Object.freeze({
     one: ({ label, name, position, total }) => `${label ? `${label}, ` : ''}${name}${position ? `. ${position} of ${total}` : ''}`,
     kinds: Object.freeze({
       rectangle: 'Rectangle', ellipse: 'Ellipse', triangle: 'Triangle', diamond: 'Diamond', pentagon: 'Pentagon', hexagon: 'Hexagon', octagon: 'Octagon',
-      star: 'Star', rhombus: 'Parallelogram', 'rhombus-2': 'Reversed Parallelogram', oval: 'Capsule', trapezoid: 'Trapezoid', 'arrow-right': 'Right Arrow',
-      'arrow-left': 'Left Arrow', 'arrow-up': 'Up Arrow', 'arrow-down': 'Down Arrow', 'x-box': 'X Box', 'check-box': 'Check Box', cloud: 'Cloud',
+      star: 'Star', rhombus: 'Parallelogram', 'rhombus-2': 'Reversed Parallelogram', oval: 'Capsule', trapezoid: 'Trapezoid',
+      'arrow-right': 'Right Block Arrow', 'arrow-left': 'Left Block Arrow', 'arrow-up': 'Up Block Arrow', 'arrow-down': 'Down Block Arrow',
+      'x-box': 'X Box', 'check-box': 'Check Box', cloud: 'Cloud',
       heart: 'Heart', frame: 'Frame', note: 'Sticky Note', text: 'Text', arrow: 'Arrow', line: 'Line', draw: 'Drawing', highlight: 'Highlight',
       image: 'Image', video: 'Video', embed: 'Embed', bookmark: 'Bookmark', group: 'Group',
     }),
   }),
   stylePanel: Object.freeze({
     name: 'Styles', color: 'Color', opacity: 'Opacity', fill: 'Fill', dash: 'Dash', size: 'Size', moreFills: 'More Fills',
+    opacityAt: percent => `Opacity — ${percent}%`, chosen: (style, choice) => `${style} — ${choice}`,
     font: 'Font', align: 'Align', verticalAlign: 'Vertical Align', geo: 'Shape', arrowKind: 'Path', arrowheads: 'Arrowheads', arrowheadStart: 'Start',
     arrowheadEnd: 'End', spline: 'Line Type',
     fontSample: 'Aa',
@@ -140,7 +142,8 @@ export const uiTextEn = Object.freeze({
     leave: 'Stop Playing', list: 'Slide Previews', jump: n => `Go to page ${n}`, page: n => `Page ${n}`, preview: n => `Page ${n} preview`,
     counter: (at, of) => `${at} / ${of}`,
     empty: 'Drag images or web page drafts into the AI slides to present them.', loading: 'Loading…',
-    deck: saved => !saved || saved === 'AI Slides' ? 'AI Slides' : saved,
+    // Either language's default name (the old app's, the new one's) is the default here.
+    deck: saved => !saved || saved === 'AI Slides' || saved === 'AI 幻灯片' ? 'AI Slides' : saved,
   }),
   embedDialog: Object.freeze({
     name: 'Insert Embed', titled: service => `Insert Embed — ${service}`, close: 'Close', url: 'URL', placeholder: 'https://example.com',
@@ -184,14 +187,15 @@ export const uiTextEn = Object.freeze({
     sending: 'Exporting', rendering: percent => `Rendering film ${percent}%`, sent: 'Export complete', failed: 'Export failed. Try again.',
     online: addresses => {
       const needs = addresses.length === 1 ? 'resource needs' : 'resources need'
-      return `Export complete; ${addresses.length} online ${needs} a connection: ${addresses.join(', ')}`
+      return `Export complete; ${addresses.length} online ${needs} a connection: ${new Intl.ListFormat('en').format(addresses)}`
     },
   }),
   tools: Object.freeze({
-    annotation: 'Annotate', select: 'Select', hand: 'Hand', 'ai-image': 'AI Image', 'ai-draft': 'AI Web Page', 'ai-film': 'AI Film', 'ai-slides': 'AI Slides',
-    asset: 'Media', draw: 'Draw', eraser: 'Eraser', text: 'Text', arrow: 'Arrow', note: 'Sticky Note', line: 'Line', highlight: 'Highlighter',
-    laser: 'Laser Pointer', frame: 'Frame', rectangle: 'Rectangle', ellipse: 'Ellipse', triangle: 'Triangle', diamond: 'Diamond', hexagon: 'Hexagon',
-    oval: 'Capsule', rhombus: 'Parallelogram', star: 'Star', cloud: 'Cloud', heart: 'Heart', 'x-box': 'X Box', 'check-box': 'Check Box',
-    'arrow-left': 'Left Block Arrow', 'arrow-up': 'Up Block Arrow', 'arrow-down': 'Down Block Arrow', 'arrow-right': 'Right Block Arrow',
+    annotation: 'Annotate', select: 'Select', hand: 'Hand', 'ai-image': 'AI Image', 'ai-draft': 'AI Web Page', 'ai-film': 'AI Film',
+    'ai-slides': 'AI Slides', asset: 'Media', draw: 'Draw', eraser: 'Eraser', text: 'Text', arrow: 'Arrow', note: 'Sticky Note', line: 'Line',
+    highlight: 'Highlighter', laser: 'Laser Pointer', frame: 'Frame', rectangle: 'Rectangle', ellipse: 'Ellipse', triangle: 'Triangle',
+    diamond: 'Diamond', hexagon: 'Hexagon', oval: 'Capsule', rhombus: 'Parallelogram', star: 'Star', cloud: 'Cloud', heart: 'Heart',
+    'x-box': 'X Box', 'check-box': 'Check Box', 'arrow-left': 'Left Block Arrow', 'arrow-up': 'Up Block Arrow',
+    'arrow-down': 'Down Block Arrow', 'arrow-right': 'Right Block Arrow',
   }),
 })

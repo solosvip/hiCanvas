@@ -3,7 +3,6 @@ import { Check, Type } from 'lucide-react'
 import { Icon, IconButton } from './kit/index.js'
 import { useUiText } from './language.js'
 
-
 // 编辑文本 on a chosen web page or film, and 完成编辑 alone while its words are edited (#443), as the
 // old one's on 2026-12-05: an icon and its name. 编辑文本 has the host's `editPage(id)` hand the page the
 // pointer, as a double press does, and the keys; 完成编辑 has its `finishPageEdit(id)` save what was

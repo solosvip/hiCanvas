@@ -67,14 +67,14 @@ function PageParts({ chosen, media }) {
 // how to add them), a labelled tool as 按标注修改 is, with the old one's icon drawn as SVG; and once it
 // has pages, 按标注修改 (annotation-buttons.js).
 function SlidesParts({ chosen, media, onPresent }) {
-  const words = wordsOf(useUiText())
+  const words = useUiText().slidesToolbar
   return h(Fragment, null, h(ExportMenu, {
     key: chosen.id, testId: `tool.cowart-export-slides-${chosen.id}`, formats: ['image', 'html'], disabled: !chosen.pages,
     run: (format, options) => media.exportSlides(chosen.id, format, options),
   }), h(IconButton, {
-    'data-testid': 'tool.cowart-slides-present', className: 'ui-tool-labelled ui-slides-present', label: words.slides.present, tooltipSide: 'top',
+    'data-testid': 'tool.cowart-slides-present', className: 'ui-tool-labelled ui-slides-present', label: words.present, tooltipSide: 'top',
     tabIndex: -1, onClick: () => onPresent(chosen.id),
-  }, h(Icon, { icon: present, small: true }), h('span', { className: 'ui-annotation-name' }, words.slides.present)),
+  }, h(Icon, { icon: present, small: true }), h('span', { className: 'ui-annotation-name' }, words.present)),
   chosen.pages > 0 && h(AnnotationButtons, { targetId: chosen.id, shown: ['slides-edit'], send: media.annotate }))
 }
 const present = unmasked(Play)

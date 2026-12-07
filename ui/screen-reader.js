@@ -3,7 +3,6 @@ import { useValue } from '@tldraw/state-react'
 import { press } from './row-button.js'
 import { useUiText } from './language.js'
 
-
 // What only the keys and a screen reader meet (#498), as the old interface's on 2026-12-06.
 
 // 将焦点移至画布 (I01): the first stop of Tab from the board, out of sight until the focus is on it.

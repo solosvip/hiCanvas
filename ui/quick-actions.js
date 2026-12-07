@@ -7,7 +7,6 @@ import { ActionsMenu } from './actions-menu.js'
 import { press, rowButton } from './row-button.js'
 import { useUiText } from './language.js'
 
-
 // The quick buttons in the row at the top left (#439), as the old ones: undo, redo, delete and
 // duplicate, greyed when there is nothing for them, their names with their keys, then the 操作
 // button and its panel, which `opens` below it, or above it in the tab over the toolbar (#451). One

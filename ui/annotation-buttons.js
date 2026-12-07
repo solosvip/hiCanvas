@@ -28,6 +28,8 @@ export function AnnotationButtons({ targetId, shown, send }) {
 }
 
 function AnnotationButton({ kind, targetId, send }) {
+  const { testId, words: wordsFor, ...icons } = kinds[kind]
+  const words = wordsFor(useUiText())
   const [status, setStatus] = useState('idle')
   useEffect(() => {
     if (status === 'idle' || status === 'sending') return undefined
@@ -39,8 +41,6 @@ function AnnotationButton({ kind, targetId, send }) {
     setStatus('sending')
     try { setStatus(await send(kind, targetId) === 'sent' ? 'sent' : 'idle') } catch { setStatus('error') }
   }
-  const { testId, words: wordsFor, ...icons } = kinds[kind]
-  const words = wordsFor(useUiText())
   const icon = status === 'sent' ? Check : status === 'error' ? TriangleAlert : status === 'sending' && icons.sending || icons.icon
   return h(IconButton, {
     'data-testid': testId, 'data-kind': kind, 'data-status': status, className: 'ui-tool-labelled ui-annotation',
