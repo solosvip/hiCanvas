@@ -25,7 +25,9 @@ const linkDialog = parts => {
     const close = d.firstElementChild.querySelector('button'), input = d.querySelector('input')
     const leaves = [...d.querySelectorAll('*')].filter(e => !e.children.length && e.textContent.trim() && e.getBoundingClientRect().width)
     const label = leaves.find(e => e.textContent.trim() === 'URL')
-    const help = leaves.find(e => /链接/.test(e.textContent) && !e.closest('h1, h2, h3, button'))
+    // The line the field names as its description, in any language (#539); else the one that speaks of the link.
+    const described = input?.getAttribute('aria-describedby') && document.getElementById(input.getAttribute('aria-describedby'))
+    const help = described || leaves.find(e => /链接/.test(e.textContent) && !e.closest('h1, h2, h3, button'))
     const buttons = [...d.querySelectorAll('button')].filter(b => b !== close && b.getBoundingClientRect().width)
     return { close, input, label, help, buttons }
   }

@@ -20,6 +20,7 @@ import { allowedRetries, retriesIn } from './renderer-preview/capture-retry.mjs'
 import { shareSeconds } from './renderer-preview/smoke-sections.mjs'
 import { runQueue } from './work-queue.mjs'
 import { portVariable, readingParts } from './ui-preview/readings-parts.mjs'
+import { englishShare } from './ui-preview/english-parts.mjs'
 import { due, mainScratch } from './scratch-prune.mjs'
 import { keepFailure } from './native-failures.mjs'
 
@@ -37,6 +38,10 @@ const root = fileURLToPath(new URL('../', import.meta.url))
 // checks run, so more shares only add their start-up: with the queue 6 kept every lane busy.
 const smokeShares = 6
 const smokeIds = Array.from({ length: smokeShares }, (_, i) => `renderer-smoke-${i + 1}`)
+// The interface in English with nothing cut off or sticking out (#539), every part walked by its
+// own steps: on the Mac, where its fonts are, in shares as long as its longest part.
+const englishShares = 6
+const englishIds = Array.from({ length: englishShares }, (_, i) => `english-layout-${i + 1}`)
 // ui-kit, toolbar, navigation, quick-actions, main-menu, preferences, shortcuts-dialog, context-menu,
 // style-panel, image-toolbar, video-toolbar, page-toolbar, slides-toolbar, link-dialog, film-bar,
 // generation-panel, screen-reader, host-menu, slides-show, draft-panel, film-panel, slides-panel and embed-dialog compare
@@ -46,7 +51,7 @@ const places = {
   mac: ['outlines-1', 'outlines-2', 'outlines-3'],
   local: ['text', 'details', 'ui-kit', 'toolbar', 'navigation', 'quick-actions', 'main-menu', 'preferences', 'shortcuts-dialog', 'context-menu',
     'style-panel', 'image-toolbar', 'video-toolbar', 'page-toolbar', 'slides-toolbar', 'link-dialog', 'film-bar', 'generation-panel',
-    'screen-reader', 'host-menu', 'slides-show', 'draft-panel', 'film-panel', 'slides-panel', 'embed-dialog', ...smokeIds],
+    'screen-reader', 'host-menu', 'slides-show', 'draft-panel', 'film-panel', 'slides-panel', 'embed-dialog', ...smokeIds, ...englishIds],
 }
 const placeOf = id => Object.keys(places).find(where => places[where].includes(id)) ?? 'linux'
 export const nativeChecks = [
@@ -76,6 +81,7 @@ export const nativeChecks = [
   ['slides-panel', 'readings', ['slides-panel']],
   ['embed-dialog', 'readings', ['embed-dialog']],
   ...smokeIds.map((id, i) => [id, 'renderer-smoke', [], `${i + 1}/${smokeShares}`]),
+  ...englishIds.map((id, i) => [id, 'english-layout', [], `${i + 1}/${englishShares}`]),
 ].map(([id, file = id, args = [], part]) => ({ id, file, args, part, where: placeOf(id) }))
 
 // One port for all the checks of a lane: they run one after another in it. The parts compared
@@ -124,13 +130,14 @@ export function queueOrder(checks, times) {
   return [...checks].sort((a, b) => (times[b.id] ?? 60) - (times[a.id] ?? 60) || a.id.localeCompare(b.id))
 }
 // Seconds each took: the cloud ones on the GitHub machine each runs on, the rest on the Mac.
-// The browser regression's shares take what their sections take (#368).
-const smokeTimes = () => Object.fromEntries(nativeChecks.filter(check => check.file === 'renderer-smoke')
-  .map(check => [check.id, shareSeconds(...check.part.split('/').map(Number))]))
+// The browser regression's and the English layout's shares take what their pieces take (#368, #539).
+const shareTimes = () => Object.fromEntries(nativeChecks.filter(check => ['renderer-smoke', 'english-layout'].includes(check.file))
+  .map(check => [check.id, check.file === 'renderer-smoke' ? shareSeconds(...check.part.split('/').map(Number))
+    : englishShare(...check.part.split('/').map(Number)).seconds]))
 export const checkTimes = () => ({
   ...JSON.parse(readFileSync(join(root, 'tools/native-check-times.json'), 'utf8')),
   ...JSON.parse(readFileSync(join(root, 'tools/native-local-times.json'), 'utf8')),
-  ...smokeTimes(),
+  ...shareTimes(),
 })
 
 function chosen() {
