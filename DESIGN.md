@@ -710,6 +710,7 @@ spacing:
   ui-helper-gap: 4px
   ui-helper-inset: 8px
   ui-helper-label-gap: 4px
+  ui-helper-between: 8px
   ui-skip-away: 9999px
   ui-announcer-away: 10000px
   ui-panel-pad: 2px
@@ -1076,7 +1077,7 @@ AI 影片框下面的面板（`ui/film-options.js`、`ui/film-options.css`，#44
 
 层级（#447）：官方格式没有「谁压在谁上面」这一组，令牌区另加 `layer:`，每项是不带单位的整数，由 `npm run design:tokens` 写成 `--layer-<名字>`；界面里的 z-index 只能引用它。新界面靠先后次序叠放，只有次序做不到时才加一项。
 
-返回内容（`ui/back-to-content.js`）：在左上角那一列里，离上面的东西 ui-helper-gap、离窗口左边 ui-helper-inset；ui-zone 底色、圆角 ui-helper，左右内边距 md，左向箭头用 ui-icon，和字隔 ui-helper-label-gap，字用 ui-button-label；没有悬停提示。
+辅助按钮（`ui/helper-buttons.js`）：在左上角那一列里，离上面的东西 ui-helper-gap、离窗口左边 ui-helper-inset，自上而下「退出手写笔模式」（#550，用笔画过才有）、「返回内容」，彼此隔 ui-helper-between；ui-zone 底色、圆角 ui-helper，左右内边距 md，图标（叉、左向箭头）用 ui-icon，和字隔 ui-helper-label-gap，字用 ui-button-label；没有悬停提示。
 
 读屏与键盘（`ui/screen-reader.js`，#498）：「将焦点移至画布」平时在窗口左边 ui-skip-away 之外看不见，Tab 停到它才出现在左上角：离窗口左边 sm、上边 ui-button 加 sm；ui-zone 底色、圆角 ui-skip，左右内边距 lg，字用 ui-button-label；悬停、按下时里面浮出同按钮一样的 ui-tile，键盘的焦点环在悬停时也不收（同旧版）；它出现时，同一处的「返回内容」先让开、焦点离开再回来（同旧版）。播报选中的状态区在窗口左上 ui-announcer-away 之外，看不见。
 

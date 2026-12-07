@@ -1,3 +1,4 @@
+import { uiText } from '../../ui/text.js'
 import { readNavigation } from './navigation-scenario.mjs'
 import { readQuickActions } from './quick-actions-scenario.mjs'
 import { readMainMenu } from './main-menu-scenario.mjs'
@@ -51,14 +52,25 @@ const fontSample = '（字体按钮写字样，不比图标）'
 export const portVariable = name => `HICANVAS_${name.toUpperCase().replaceAll('-', '_')}_PORT`
 export const readingParts = Object.freeze({
   // The navigation and 返回内容 (#442). The zoom menu's rows take the feature list's names, so
-  // the menu's width and its rows' are left out.
+  // the menu's width and its rows' are left out; so does 退出手写笔模式 (#550), where the old one
+  // says 退出钢笔模式: its words are held to that name, its width to its own.
   navigation: {
     name: '导航', read: readNavigation, readings: 'navigation-readings.json', ready: '[data-testid="minimap.zoom-menu-button"]', port: 43406,
-    adjust: reading => {
+    adjust: (reading, old) => {
       const menu = reading.menu?.menu
       if (menu) {
         menu.box[2] = ownWords
         for (const row of menu.rows) row[3] = ownWords
+      }
+      const pen = reading.pen
+      for (const look of [pen?.shown[1], pen?.hovered[0]]) {
+        if (!look) continue
+        look.box[2] = ownWords
+        look.words.at[2] = ownWords
+        if (old) look.words.text = uiText.navigation.exitPen
+      }
+      for (const [id, box] of pen?.far ?? []) {
+        if (id === 'helper-buttons.exit-pen-mode') box[2] = ownWords
       }
     },
   },

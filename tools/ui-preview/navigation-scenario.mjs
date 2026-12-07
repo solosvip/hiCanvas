@@ -8,8 +8,9 @@ import { centre, pointerSteps } from './steps.mjs'
 // changed by them, by a double click, by the menu and by Shift with - and = at the pointer, the
 // board panned far away until the button back to the content shows, and that button taking the
 // view back; the minimap button and then the whole panel across the window width where they go;
-// the minimap left open, and closed, over a reload; in both themes, and how the words are drawn
-// (smoothing, legibility) as well as where. The same steps run on the old interface, to take
+// the minimap left open, and closed, over a reload; then a stroke with a pen and the button out
+// of the pen's mode (#550), with and without 返回内容 beside it; in both themes, and how the words
+// are drawn (smoothing, legibility) as well as where. The same steps run on the old interface, to take
 // the readings kept in navigation-readings.json, and on the new editor, to check it against
 // them; parts are found by the old app's test ids, which the new one keeps.
 
@@ -40,15 +41,19 @@ const navigation = parts => {
     const seen = find(id) && tooltip(id), tip = seen && document.querySelector('[role="tooltip"]').parentElement
     return seen && { ...seen, ...style(tip, drawn) }
   }
-  // The button back to the content, its top from the bottom of what is above it in the column at
-  // the top left (the menu zone, #439), or from the window's top while nothing is.
-  const back = () => {
-    const e = find('helper-buttons.back-to-content'), seen = e && look('helper-buttons.back-to-content')
+  // A helper button, its top from the bottom of what is above the helpers in the column at the
+  // top left (the menu zone, #439), or from the window's top while nothing is; the ones showing,
+  // top to bottom.
+  const helper = id => {
+    const e = find(id), seen = e && look(id)
     if (!seen) return null
     const above = e.parentElement.previousElementSibling?.getBoundingClientRect().bottom ?? 0
     return { ...seen, box: [seen.box[0], round(seen.box[1] - above), seen.box[2], seen.box[3]] }
   }
-  return { find, look, panel, buttons, minimap, menu, active, zoom, hint, back, box }
+  const back = () => helper('helper-buttons.back-to-content')
+  const helpers = () => [...document.querySelectorAll('[data-testid^="helper-buttons."]')]
+    .filter(e => e.getBoundingClientRect().width).map(e => e.dataset.testid)
+  return { find, look, panel, buttons, minimap, menu, active, zoom, hint, back, helper, helpers, box }
 }
 
 async function read(driver, expression) {
@@ -144,5 +149,32 @@ export async function readNavigation(driver, { theme = 'light' } = {}) {
   r.remembered = [await reloaded()]
   await driver.click(...await at('minimap.toggle-button')); await move(away, 400)
   r.remembered.push(await reloaded())
+
+  // Drawn with a pen (#550, H28): 退出手写笔模式 shows in the column at the top left and a mouse
+  // no longer draws; with the board far away it is above 返回内容; pressed, it goes and a mouse
+  // draws again. How many strokes each draws is read in one place, before and after it.
+  const drawn = () => driver.run(`document.querySelectorAll('[data-shape-type="draw"]').length`)
+  const stroke = async (from, pointerType) => {
+    const before = await drawn()
+    const held = { buttons: 1, force: 0.5, pointerType }
+    await driver.mouse('mouseMoved', ...from, { pointerType })
+    await driver.mouse('mousePressed', ...from, held)
+    for (let i = 1; i <= 12; i++) await driver.mouse('mouseMoved', from[0] + 25 * i, from[1] + (i % 2) * 6, held)
+    await driver.mouse('mouseReleased', from[0] + 300, from[1], { pointerType })
+    await driver.wait(600)
+    return (await drawn()) - before
+  }
+  const exit = 'helper-buttons.exit-pen-mode'
+  await digit('d')
+  r.pen = { drew: await stroke([300, 600], 'pen') }
+  r.pen.shown = [await read(driver, 't => t.helpers()'), await read(driver, `t => t.helper('${exit}')`)]
+  r.pen.mouseDrew = await stroke([300, 680], 'mouse')
+  await farAway()
+  r.pen.far = await read(driver, 't => t.helpers().map(id => [id, t.helper(id).box])')
+  await move(await at(exit), 900)
+  r.pen.hovered = await read(driver, `t => [t.helper('${exit}'), t.hint('${exit}')]`)
+  await driver.click(...await at(exit))
+  await move(away, 600)
+  r.pen.exited = [await read(driver, 't => t.helpers()'), await stroke([300, 600], 'mouse')]
   return r
 }
