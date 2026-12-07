@@ -3,6 +3,7 @@ import { captureGeneratedPage, readGeneratedPage } from '../../renderer/index.js
 import { getFilmOptions } from '../filmConfig.js'
 import { renderCowartFilmMp4 } from '../filmExport.js'
 import { saveFile } from './save-file.js'
+import { appError } from '../app-language.js'
 
 // 导出 on the toolbar over a web page or film hiCanvas made (#443), as the old app's on 2026-12-05:
 // 'html', its HTML as saved with the board's own pictures written in; 'image', a PNG of it, two pixels
@@ -15,14 +16,14 @@ export function createPageExport({
 }) {
   return async function exportPage(id, format, { onProgress = () => {}, signal } = {}) {
     const shape = session.store.get(id)
-    if (!isGeneratedHtmlEmbed(shape)) throw new Error('请选择一个已生成网页的 AI 网页。')
+    if (!isGeneratedHtmlEmbed(shape)) throw appError('chooseWebPage')
     const view = document.defaultView
     let blob
     if (format === 'image') {
       const picture = await capture(shape, { document, host, scale: pagePixelRatio(shape.props), signal })
       blob = await (await view.fetch(picture)).blob()
     } else if (format === 'film') {
-      if (shape.meta?.cowartFilm !== true) throw new Error('请选择 AI 影片。')
+      if (shape.meta?.cowartFilm !== true) throw appError('chooseFilm')
       const html = await read(shape, { signal })
       blob = await film({ html, width: Number(shape.props.w), height: Number(shape.props.h), duration: getFilmOptions(shape).duration,
         onProgress, signal, sourceUrl: shape.props.url })

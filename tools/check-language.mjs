@@ -10,6 +10,7 @@ import { parse } from '@babel/parser'
 // Each layer's words: the Chinese original and the English, by file and export.
 export const textTables = Object.freeze([
   { name: '界面层', original: ['ui/text.js', 'uiText'], english: ['ui/text-en.js', 'uiTextEn'], complete: true },
+  { name: '应用层（宿主、首页、设置）', original: ['src/text.js', 'appText'], english: ['src/text-en.js', 'appTextEn'], complete: true },
 ])
 
 // Where Chinese stays for good, and why.
@@ -24,7 +25,7 @@ const exceptions = Object.freeze([
 // path ending in `/` is the whole folder, `/*` only the files right in it. A ticket done takes
 // its rows away; #548 releases the language only when none is left.
 export const pendingLanguage = Object.freeze([
-  ['src/new-editor/', '#540'], ['src/*', '#540 #541 #547'], ['src/conversations/', '#541'], ['src/image-models/', '#541'],
+  ['src/*', '#541 #547'], ['src/conversations/', '#541'], ['src/image-models/', '#541'],
   ['src/ai-connection/', '#541'], ['engine/', '#542 #543'], ['server/', '#544'], ['renderer/', '#545'], ['content-channel/', '#545'],
   ['desktop/', '#546'],
 ])

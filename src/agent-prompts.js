@@ -267,6 +267,13 @@ export const AI_SLIDES_GENERATION_PROMPT_PREFIX = [
   ...AI_HTML_LOCAL_ASSET_PROMPT_LINES
 ].join('\n')
 
+// What an AI image frame sends the image model itself (#447), in both editors: the prompt, or a
+// request to draw from the pictures when it has none, and the frame's proportions. (What the old
+// editor sends the Agent instead is src/editor/generationPrompts.jsx's.)
+export function buildImageModelPrompt({ userPrompt, width, height }) {
+  return `${userPrompt.trim() || '参考所提供的图片生成新图片。'}\n画面比例参考：${width}:${height}。`
+}
+
 // An AI frame's slot as the prompt names it: its size (the old one's for a frame it cannot read) and
 // proportion, by a preset's name when it is one of theirs.
 export function formatAiImageGenerationTarget(shape) {

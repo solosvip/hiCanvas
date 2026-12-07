@@ -1,4 +1,5 @@
 import { canvasApiUrl, currentConversationId } from '../conversations/client.js'
+import { appError } from '../app-language.js'
 
 // The old app sets no time limit on its saves (src/cowartClient.js, fetchJson). Moving one
 // shape saves in about 60 ms on a board of 500 shapes and 580 ms on one of 5000 (#395,
@@ -6,7 +7,7 @@ import { canvasApiUrl, currentConversationId } from '../conversations/client.js'
 // and the work then stays in the window as unsaved instead of holding up every later save.
 const REQUEST_TIMEOUT_MS = 60_000
 
-const noAnswer = cause => Object.assign(new Error('本机服务没有回应，改动先留在窗口里。', { cause }), { code: 'unreachable' })
+const noAnswer = cause => appError('serviceSilent', [], { cause, code: 'unreachable' })
 
 // How the editor runtime reads failures (ADR 0018): only `unreachable` keeps a gesture as
 // unsaved, so everything that may succeed when tried again later is labelled so: no
@@ -20,7 +21,7 @@ function refusal(status, data, onDeleted) {
   // The service's own code first: a 409 may also say there is nothing left to undo (#415).
   const code = status >= 500 ? 'unreachable' : typeof data.code === 'string' && data.code ? data.code
     : status === 409 ? 'conflict' : 'rejected'
-  return Object.assign(new Error(data.error || `本机服务拒绝了这次请求（${status}）。`), { code, status })
+  return data.error ? Object.assign(new Error(data.error), { code, status }) : appError('serviceRefused', [status], { code, status })
 }
 
 // The product's read/write channel for the editor runtime (engine/runtime): the board as
@@ -45,7 +46,7 @@ export function createCanvasChannel({
         // A refusal is told by its status alone. A success whose receipt stopped coming
         // is no answer; one that came but cannot be read carries no code. Either way the
         // runtime first reads the board back to see whether the write landed.
-        if (response.ok) throw controller.signal.aborted ? noAnswer(cause) : new Error('本机服务的回执读不出来。', { cause })
+        if (response.ok) throw controller.signal.aborted ? noAnswer(cause) : appError('receiptUnreadable', [], { cause })
         data = {}
       }
       if (!response.ok) throw refusal(response.status, data, onDeleted)

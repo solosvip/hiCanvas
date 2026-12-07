@@ -7,15 +7,17 @@
 // answers come in order (the old app does not wait).
 export const REQUEST_READ_EVERY = 2000
 
-// The notice for a request in its current state.
+// The notice for a request in its current state, its words in the 界面语言 (toasts.js); what the
+// Agent or the service said about it as they said it.
 export function requestNotice(request) {
   const waiting = request.status === 'pending' && request.delivery?.status === 'waiting'
   const done = request.status === 'completed', failed = request.status === 'failed'
-  const title = failed ? '画板任务未完成' : done ? '画板任务已完成' : waiting ? '等待 Agent 连接'
-    : request.status === 'working' ? 'Agent 正在制作' : '画板请求已发送'
-  const description = request.message || (waiting ? '请求已保存在本对话。从 REX 中让 Agent 重新连接这个画板，即可继续处理。'
-    : done ? '结果已返回画板。' : '可继续编辑画板，结果会回到本对话。')
-  return { id: `request-${request.id}`, title, description, severity: failed ? 'error' : 'info', keepOpen: waiting || failed }
+  const state = failed ? 'failed' : done ? 'done' : waiting ? 'waiting' : request.status === 'working' ? 'working' : 'sent'
+  const hint = waiting ? 'waitingHint' : done ? 'doneHint' : 'sentHint'
+  return {
+    id: `request-${request.id}`, title: words => words.requests[state], description: request.message || (words => words.requests[hint]),
+    severity: failed ? 'error' : 'info', keepOpen: waiting || failed,
+  }
 }
 
 // `read()` resolves to the board's latest requests; `toasts` shows the notices (toasts.js).

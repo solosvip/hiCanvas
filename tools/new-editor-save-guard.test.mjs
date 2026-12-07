@@ -3,6 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { atom } from '@tldraw/state'
 import { guardSaves, noticeShows } from '../src/new-editor/save-guard.js'
+import { describe } from '../src/app-language.js'
 
 // #397: what is not saved yet in the new editor shows as the old app's notice, is tried again,
 // and holds back leaving. The smallest DOM the notice needs; its look is checked in a window.
@@ -21,6 +22,8 @@ const unanswered = { reason: 'unsaved', records: 1, error: { message: '本机服
 
 // A session whose retry fails until `saves` is set, as the runtime's does: submitting, then the
 // same work kept (a new pending state) or saved.
+// The 界面语言 the guard is told, changed by a test as it goes.
+let language = 'zh-cn'
 function harness(t) {
   t.mock.timers.enable({ apis: ['setTimeout'] })
   const document = { defaultView: new EventTarget(), createElement() { return new Element(this) } }
@@ -41,7 +44,7 @@ function harness(t) {
       throw new Error('还是没有答复')
     },
   }
-  const guard = guardSaves({ host, notices, session, onRetry: () => { calls.side++ } })
+  const guard = guardSaves({ host, notices, session, onRetry: () => { calls.side++ }, language: () => language })
   t.after(() => guard.dispose())
   const notice = () => notices.children[0]?.children[0].textContent ?? null
   const button = () => notices.children[0].children[1]
@@ -153,9 +156,17 @@ test('切换画板、关窗口前（hiCanvasPrepareNavigation）：等排队的�
   saves.set({ pending: unanswered })
   await assert.rejects(prepare(), /^Error: 画板修改尚未保存：本机服务没有答复。$/)
   assert.equal(saves.calls.retry, 1)
+  // Said where it is shown, in the 界面语言 then (#540); the editing layer's own reasons in #542.
+  saves.set({ pending: { reason: 'unsaved', records: 1 } })
+  const silent = await prepare().catch(error => error)
+  assert.deepEqual([silent.message, describe(silent, 'en')], ['画板修改尚未保存：本机服务没有答复', 'Board changes aren’t saved yet: the local service didn’t reply.'])
+  // The desktop shell and the board menu read the message as it is: in the 界面语言 when it refuses.
+  language = 'en'
+  await assert.rejects(prepare(), { message: 'Board changes aren’t saved yet: the local service didn’t reply.' })
+  language = 'zh-cn'
   saves.service.saves = true
   await prepare()
-  assert.equal(saves.calls.retry, 2)
+  assert.equal(saves.calls.retry, 4, '每次没存上的都再存一次')
   saves.set({ isGestureActive: true })
   await assert.rejects(prepare(), /保存期间画板又有修改，请稍后再切换。/)
   saves.guard.dispose()

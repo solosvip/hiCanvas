@@ -3,6 +3,7 @@ import { captureGeneratedPage, readGeneratedPage, renderCanvasExport } from '../
 import { cowartImageSlideHtml, cowartSlidesPlayerHtml, slidesExportName } from '../slides-export-html.js'
 import { bytesDataUrl } from './data-url.js'
 import { pageAddress, pagePixelRatio } from './page-export.js'
+import { appError } from '../app-language.js'
 
 const most = { pages: 200, bytes: 20 * 1024 * 1024 }
 const pageName = (index, ending) => `page-${String(index + 1).padStart(2, '0')}.${ending}`
@@ -23,10 +24,10 @@ export function createSlidesExport({
 }) {
   async function imageUrl(shape, signal) {
     const src = shape.props.assetId ? session.store.get(shape.props.assetId)?.props.src : null
-    if (!src) throw new Error('当前图片没有可读取的原始文件。')
+    if (!src) throw appError('originalMissing')
     if (src.startsWith('data:')) return src
     const response = await fetch(src, { signal })
-    if (!response.ok) throw new Error(`读取当前图片失败：${response.status}`)
+    if (!response.ok) throw appError('originalUnreadable', [response.status])
     const blob = await response.blob()
     return bytesDataUrl(blob.type || 'application/octet-stream', new Uint8Array(await blob.arrayBuffer()))
   }
@@ -35,15 +36,15 @@ export function createSlidesExport({
     const drawn = await render(session.store.getStoreSnapshot(), {
       theme: theme(), background: 'board', format: 'png', scale: 1, padding: 0, ids: [shape.id], signal, document, host,
     })
-    if (drawn.status !== 'complete') throw new Error('图片页没有画出来。')
+    if (drawn.status !== 'complete') throw appError('slidePageNotDrawn')
     return bytesDataUrl('image/png', drawn.bytes)
   }
 
   return async function exportSlides(id, format, { signal } = {}) {
     const slides = session.store.get(id)
-    if (!isSlidesContainer(slides)) throw new Error('请选择一个 AI 幻灯片。')
+    if (!isSlidesContainer(slides)) throw appError('chooseSlides')
     const pages = getSlidesPages(slides, session.store.allRecords())
-    if (!pages.length) throw new Error('当前 AI 幻灯片还没有可导出的页面。')
+    if (!pages.length) throw appError('slidesEmpty')
     let directoryName = slidesExportName(slides)
     // The first file makes the folder; the rest go where the service put it.
     const save = async (file, first) => {
@@ -65,7 +66,7 @@ export function createSlidesExport({
       const html = generated ? await read(shape, { signal, pictures: false })
         : cowartImageSlideHtml(await imageUrl(shape, signal), `${directoryName} · ${index + 1}`)
       bytes += new TextEncoder().encode(html).length
-      if (written.length >= most.pages || bytes > most.bytes) throw new Error('离线幻灯片超过200页或20 MiB原始HTML。')
+      if (written.length >= most.pages || bytes > most.bytes) throw appError('slidesTooLarge')
       written.push({ html, sourceUrl: generated ? pageAddress(shape) ?? undefined : undefined })
     }
     signal?.throwIfAborted()

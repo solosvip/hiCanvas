@@ -1,8 +1,9 @@
 import { EXTERNAL_CLIPBOARD_LIMITS as limits } from '../../engine/index.js'
+import { appError, describe, wording } from '../app-language.js'
 
 const colors = new Map([['#1e1e1e', 'black'], ['#ffffff', 'white'], ['#e03131', 'red'], ['#1971c2', 'blue'], ['#2f9e44', 'green'], ['#f08c00', 'orange']])
 const backgrounds = new Map([['#ffc9c9', 'light-red'], ['#a5d8ff', 'light-blue']])
-const invalid = reason => { throw new Error(`Excalidraw 数据无效：${reason}。`) }
+const invalid = reason => { throw appError(`excalidraw.${reason}`) }
 const object = value => value && typeof value === 'object' && !Array.isArray(value)
 const add = (counts, key, amount = 1) => { counts[key] = (counts[key] || 0) + amount }
 
@@ -33,28 +34,33 @@ function validateJson(value) {
   let nodes = 0
   while (stack.length) {
     const [item, depth] = stack.pop()
-    if (++nodes > limits.jsonNodes || depth > limits.depth) invalid('结构超过上限')
-    if (typeof item === 'number' && !Number.isFinite(item)) invalid('数值必须有限')
+    if (++nodes > limits.jsonNodes || depth > limits.depth) invalid('structure')
+    if (typeof item === 'number' && !Number.isFinite(item)) invalid('number')
     if (!item || typeof item !== 'object') continue
     for (const [key, child] of Object.entries(item)) {
-      if (['__proto__', 'prototype', 'constructor'].includes(key)) invalid('包含非法字段')
+      if (['__proto__', 'prototype', 'constructor'].includes(key)) invalid('field')
       stack.push([child, depth + 1])
-      if (stack.length + nodes > limits.jsonNodes) invalid('结构超过上限')
+      if (stack.length + nodes > limits.jsonNodes) invalid('structure')
     }
   }
 }
 
 function validateElement(element, ids) {
-  if (!object(element) || typeof element.id !== 'string' || !element.id || element.id.length > 512 || ids.has(element.id)) invalid('元素编号缺失、重复或过长')
+  if (!object(element) || typeof element.id !== 'string' || !element.id || element.id.length > 512 || ids.has(element.id)) invalid('ids')
   ids.add(element.id)
-  if (typeof element.type !== 'string' || !element.type || element.type.length > 64) invalid('元素类型无效')
-  if (!['x', 'y', 'width', 'height', 'angle', 'strokeWidth', 'roughness', 'opacity'].every(key => Number.isFinite(element[key]))) invalid('几何或样式数值必须有限')
-  if (element.width <= 0 || element.height <= 0 || element.strokeWidth <= 0 || element.roughness < 0 || element.opacity < 0 || element.opacity > 100) invalid('尺寸、线宽或透明度越界')
-  if (!['strokeColor', 'backgroundColor', 'strokeStyle', 'fillStyle'].every(key => typeof element[key] === 'string' && element[key].length <= 128)) invalid('样式字段无效')
-  if (element.groupIds !== undefined && (!Array.isArray(element.groupIds) || element.groupIds.some(id => typeof id !== 'string' || !id || id.length > 512))) invalid('分组引用无效')
-  for (const key of ['frameId', 'link', 'fileId']) if (element[key] != null && typeof element[key] !== 'string') invalid('引用字段无效')
-  for (const key of ['isDeleted', 'locked']) if (element[key] !== undefined && typeof element[key] !== 'boolean') invalid('元素状态无效')
-  if (element.boundElements != null && (!Array.isArray(element.boundElements) || element.boundElements.some(binding => !object(binding) || typeof binding.id !== 'string' || !binding.id || binding.id.length > 512 || typeof binding.type !== 'string'))) invalid('绑定字段无效')
+  if (typeof element.type !== 'string' || !element.type || element.type.length > 64) invalid('type')
+  const numbers = ['x', 'y', 'width', 'height', 'angle', 'strokeWidth', 'roughness', 'opacity']
+  if (!numbers.every(key => Number.isFinite(element[key]))) invalid('values')
+  const { width, height, strokeWidth, roughness, opacity } = element
+  if (width <= 0 || height <= 0 || strokeWidth <= 0 || roughness < 0 || opacity < 0 || opacity > 100) invalid('bounds')
+  const styles = ['strokeColor', 'backgroundColor', 'strokeStyle', 'fillStyle']
+  if (!styles.every(key => typeof element[key] === 'string' && element[key].length <= 128)) invalid('style')
+  const reference = id => typeof id === 'string' && id && id.length <= 512
+  if (element.groupIds !== undefined && (!Array.isArray(element.groupIds) || !element.groupIds.every(reference))) invalid('groups')
+  for (const key of ['frameId', 'link', 'fileId']) if (element[key] != null && typeof element[key] !== 'string') invalid('references')
+  for (const key of ['isDeleted', 'locked']) if (element[key] !== undefined && typeof element[key] !== 'boolean') invalid('state')
+  const binding = value => object(value) && reference(value.id) && typeof value.type === 'string'
+  if (element.boundElements != null && (!Array.isArray(element.boundElements) || !element.boundElements.every(binding))) invalid('bindings')
 }
 
 function convert(element, ids, counts) {
@@ -84,27 +90,20 @@ function convert(element, ids, counts) {
   const cos = Math.cos(rotation), sin = Math.sin(rotation), w = element.width, h = element.height
   const x = element.x + w / 2 - cos * w / 2 + sin * h / 2
   const y = element.y + h / 2 - sin * w / 2 - cos * h / 2
-  if (![x, y, x + w, y + h].every(Number.isFinite)) invalid('转换后的坐标越界')
+  if (![x, y, x + w, y + h].every(Number.isFinite)) invalid('coordinates')
   return { geo: element.type, x, y, w, h, rotation, color, fill, size, dash, opacity: element.opacity / 100 }
 }
 
-const descriptions = {
-  unsupportedTypes: n => `${n} 个元素类型暂不支持，已跳过`, unsupportedFeatures: n => `${n} 个元素含暂不支持的特性，已跳过`,
-  droppedBindings: n => `${n} 个缺失对象的绑定已去掉`, deletedElements: n => `${n} 个已删除元素已跳过`,
-  colorsToBlack: n => `${n} 处描边颜色已换成黑色`, backgroundFallbacks: n => `${n} 处背景色已改用描边颜色`,
-  mergedColors: n => `${n} 处描边与填充已合并为单色`, patternFills: n => `${n} 处填充已转成图案`, solidFills: n => `${n} 处未知填充已转成实色`,
-  binnedWidths: n => `${n} 处线宽已分档`, roughLines: n => `${n} 处粗糙度已转成手绘线`, unsupportedFiles: n => `${n} 份附件暂不导入`,
-}
 
 export function parseExcalidrawClipboard(text) {
   let value
   try { value = JSON.parse(text) } catch {
-    if (hasClipboardType(text, 'excalidraw/clipboard')) invalid('JSON 解析失败')
+    if (hasClipboardType(text, 'excalidraw/clipboard')) invalid('json')
     return null
   }
   if (value?.type !== 'excalidraw/clipboard') return null
   validateJson(value)
-  if (!Array.isArray(value.elements) || value.elements.length > limits.elements || value.files !== undefined && !object(value.files)) invalid('元素或文件列表无效或超过上限')
+  if (!Array.isArray(value.elements) || value.elements.length > limits.elements || value.files !== undefined && !object(value.files)) invalid('list')
   const ids = new Set(), counts = {}
   // Validate every element before filtering anything. An unsupported element
   // cannot conceal a malformed number or duplicate ID and cause partial paste.
@@ -112,7 +111,9 @@ export function parseExcalidrawClipboard(text) {
   const shapes = value.elements.map(element => convert(element, ids, counts)).filter(Boolean)
   if (value.files && Object.keys(value.files).length) add(counts, 'unsupportedFiles', Object.keys(value.files).length)
   const nonzero = Object.fromEntries(Object.entries(counts).filter(([, count]) => count > 0))
-  const parts = Object.entries(nonzero).map(([key, n]) => descriptions[key](n))
-  const message = [!shapes.length && '没有可导入的内容', ...parts].filter(Boolean).join('；')
-  return { data: { type: 'excalidraw', shapes }, notice: message ? { source: 'clipboard', message, counts: nonzero } : null }
+  // Its notes are said where the notice is shown, in the language then (app-language.js); the message
+  // is the Chinese, for what reads it as it is.
+  const said = { wording: wording('notices.excalidraw', [nonzero, !shapes.length]) }
+  const notice = !shapes.length || Object.keys(nonzero).length ? { source: 'clipboard', message: describe(said, 'zh-cn'), counts: nonzero, ...said } : null
+  return { data: { type: 'excalidraw', shapes }, notice }
 }

@@ -2,6 +2,7 @@ import './test-sandbox.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createBookmarkMediaClient } from '../src/new-editor/bookmark-media-client.js'
+import { describe } from '../src/app-language.js'
 import { rasterFiles } from './renderer-preview/image-fixtures.js'
 import { decodeImageUpload } from '../server/image-upload.mjs'
 
@@ -117,7 +118,8 @@ test('清理不完全必须披露，不可把remaining非零当成清干净', as
   const f = setup({ ...absent, media: { image: ready('png'), favicon: { status: 'absent' } } }, 'cleanup-fail')
   const result = await f.client.prepareMetadata(metadata.url)
   await assert.rejects(result.release())
-  assert.deepEqual(f.notices, ['本次临时文件未完全清理，请稍后重试。'])
+  assert.deepEqual(f.notices.map(notice => describe(notice, 'zh-cn')), ['本次临时文件未完全清理，请稍后重试。'])
+  assert.deepEqual(f.notices.map(notice => describe(notice, 'en')), ['Some temporary files weren’t cleaned up; try again later.'])
   await assert.rejects(result.release()); assert.equal(f.calls.filter(row => row.body.purpose === 'file-import-abort').length, 1)
 })
 

@@ -6,6 +6,7 @@ import { AI_IMAGE_REFERENCE_MAX_FILES } from './configuration.jsx'
 import { dataUrlToImageContent, followUpSender, supportsCowartMessageImages } from './annotationRequests.jsx'
 import { buildAiImageGenerationPrompt, buildAiDraftGenerationPrompt, buildAiFilmGenerationPrompt, buildAiSlidesGenerationPrompt } from './generationPrompts.jsx'
 import { readFileAsDataUrl } from './readFileAsDataUrl.jsx'
+import { buildImageModelPrompt } from '../agent-prompts.js'
 import { isAiFilmHolderShape } from './holderMeta.jsx'
 async function sendAiImageGenerationRequest({ editor, modelId, holderShape, userPrompt, referenceFiles = [] }) {
   if (!hasCowartWidgetBridge()) {
@@ -13,7 +14,7 @@ async function sendAiImageGenerationRequest({ editor, modelId, holderShape, user
     const references = await Promise.all(referenceFiles.map(readFileAsDataUrl))
     return generateOnCanvas(editor, {
       anchorId: holderShape.id, modelId, pageId,
-      prompt: `${userPrompt.trim() || '参考所提供的图片生成新图片。'}\n画面比例参考：${holderShape.props.w}:${holderShape.props.h}。`,
+      prompt: buildImageModelPrompt({ userPrompt, width: holderShape.props.w, height: holderShape.props.h }),
       references
     })
   }

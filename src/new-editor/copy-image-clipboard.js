@@ -1,3 +1,5 @@
+import { appError, appFault } from '../app-language.js'
+
 // The image sink only writes. Object packets, clipboard reads and rollback
 // belong to other capabilities and never enter this adapter.
 export function createCopyImageClipboard({ navigator = globalThis.navigator, ClipboardItem = globalThis.ClipboardItem, Blob = globalThis.Blob } = {}) {
@@ -6,8 +8,10 @@ export function createCopyImageClipboard({ navigator = globalThis.navigator, Cli
     : typeof navigator?.clipboard?.write === 'function' && typeof ClipboardItem === 'function' && typeof Blob === 'function' ? null : 'clipboard-unavailable'
   async function write(result, { format, signal } = {}) {
     signal?.throwIfAborted()
-    if (!['svg', 'png'].includes(format) || result?.status !== 'complete' || result.mime !== (format === 'svg' ? 'image/svg+xml' : 'image/png') || !(result.bytes instanceof Uint8Array) || !result.bytes.length) throw new Error('复制的图像结果不完整。')
-    if (availability({ format })) throw new Error('当前环境不能写入这种剪贴板格式。')
+    const mime = format === 'svg' ? 'image/svg+xml' : 'image/png'
+    const whole = ['svg', 'png'].includes(format) && result?.status === 'complete' && result.mime === mime && result.bytes instanceof Uint8Array
+    if (!whole || !result.bytes.length) throw appFault('copy-image-result', 'The copied image result is incomplete.')
+    if (availability({ format })) throw appError('copyUnsupported')
     // #211 legacy v0.0.106 private writes: one text/plain SVG; PNG supplied
     // two identical payloads. Keep the standard PNG type.
     if (format === 'svg') {

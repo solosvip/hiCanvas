@@ -1,5 +1,6 @@
 import { CircleX, Info } from 'lucide'
 import { iconMarkup } from '../../renderer/icons.js'
+import { appWords, followLanguage, say } from '../app-language.js'
 
 // Short notices at the bottom right of the window (#399), as the old app shows them. Seen in the
 // old app on synthetic boards, 2026-12-04:
@@ -12,10 +13,12 @@ import { iconMarkup } from '../../renderer/icons.js'
 export const TOAST_TIME = 4000
 const icons = { info: iconMarkup(Info), error: iconMarkup(CircleX) }
 
-// `list` is the element the notices go into. Returns show({ id, title, description, severity,
-// keepOpen }), remove(id) and dispose(). The list is read out as soon as a notice comes or
-// changes, urgently, as the old app's are; the notices stay plain list items.
-export function createToasts(list, { setTimer = setTimeout, clearTimer = clearTimeout, now = Date.now } = {}) {
+// `list` is the element the notices go into; `language()` the 界面语言 the words are in, followed as
+// it changes. Returns show({ id, title, description, severity, keepOpen }), remove(id) and dispose(): a
+// title or description is its words, or how to say them, `(words, language)` with the app's table of
+// the language (app-language.js). The list is read out as soon as a notice comes or changes,
+// urgently, as the old app's are; the notices stay plain list items.
+export function createToasts(list, { language = () => 'zh-cn', setTimer = setTimeout, clearTimer = clearTimeout, now = Date.now } = {}) {
   const document = list.ownerDocument, shown = new Map()
   list.setAttribute('aria-live', 'assertive')
   const part = (tag, className, text) => {
@@ -51,7 +54,7 @@ export function createToasts(list, { setTimer = setTimeout, clearTimer = clearTi
   }
   function build(toast) {
     const element = part('li', 'hicanvas-toast'), icon = part('span', 'hicanvas-toast-icon')
-    const text = part('div', 'hicanvas-toast-text'), close = part('button', 'hicanvas-toast-close', '关闭')
+    const text = part('div', 'hicanvas-toast-text'), close = part('button', 'hicanvas-toast-close')
     icon.setAttribute('aria-hidden', 'true')
     close.type = 'button'
     close.addEventListener('click', () => drop(toast))
@@ -60,16 +63,20 @@ export function createToasts(list, { setTimer = setTimeout, clearTimer = clearTi
     element.addEventListener('focusin', () => hold(toast, 'focus'))
     element.addEventListener('focusout', () => release(toast, 'focus'))
     element.append(icon, text, close)
-    Object.assign(toast, { element, icon, text })
+    Object.assign(toast, { element, icon, text, close })
     return element
   }
   // Only the icon and the words change: 「关闭」 stays put, keeping the keyboard if it is on it.
-  function fill(toast, { title, description, severity }) {
+  function fill(toast) {
+    const { title, description, severity } = toast.words, said = say(description, language())
     toast.icon.innerHTML = icons[severity] ?? icons.info
-    toast.text.replaceChildren(part('p', 'hicanvas-toast-title', title))
-    if (description) toast.text.append(part('p', 'hicanvas-toast-description', description))
+    toast.text.replaceChildren(part('p', 'hicanvas-toast-title', say(title, language())))
+    if (said) toast.text.append(part('p', 'hicanvas-toast-description', said))
     toast.element.dataset.severity = severity
+    toast.close.textContent = appWords(language()).editor.close
   }
+  // Said again in the new language where each is: the time left and the keyboard on 「关闭」 stay as they are.
+  const stopRelabelling = followLanguage('short notices language', language, () => { for (const toast of shown.values()) fill(toast) })
   function show({ id, title, description = '', severity = 'info', keepOpen = false }) {
     let toast = shown.get(id)
     if (!toast) {
@@ -77,13 +84,13 @@ export function createToasts(list, { setTimer = setTimeout, clearTimer = clearTi
       shown.set(id, toast)
       list.append(build(toast))
     }
-    Object.assign(toast, { keepOpen, left: TOAST_TIME })
-    fill(toast, { title, description, severity })
+    Object.assign(toast, { keepOpen, left: TOAST_TIME, words: { title, description, severity } })
+    fill(toast)
     run(toast)
   }
   return {
     show,
     remove(id) { if (shown.has(id)) drop(shown.get(id)) },
-    dispose() { for (const toast of [...shown.values()]) drop(toast) },
+    dispose() { stopRelabelling(); for (const toast of [...shown.values()]) drop(toast) },
   }
 }

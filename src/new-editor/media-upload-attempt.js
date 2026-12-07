@@ -1,3 +1,5 @@
+import { appError, appFault } from '../app-language.js'
+
 // Shared host-only lease protocol. Keep the token even when a begin receipt
 // arrives after cancellation: cleanup must not depend on an upload URL.
 // Guarded media imports pass their record-basis fields lazily: the ticket that
@@ -8,14 +10,14 @@ export function createMediaUploadAttempt({ metadata, fileCount, signal, beginFie
   async function post(body, activeSignal) {
     const response = await fetch(`/api/canvas/reference?conversation=${encodeURIComponent(metadata.conversationId)}`, { method: 'POST', signal: activeSignal, headers, body: JSON.stringify(body), ...(body.purpose === 'file-import-abort' && { keepalive: true }) })
     const result = await response.json()
-    if (!response.ok) throw new Error(result.error || '媒体上传失败。')
+    if (!response.ok) throw result.error ? new Error(result.error) : appError('uploadFailed')
     return result
   }
   async function request(args, requestSignal = signal) {
     if (args.purpose !== 'file-import-prepare' && args.purpose !== 'file-import-abort' && !importToken) {
       const started = await post({ purpose: 'file-import-begin', fileCount, ...beginFields?.() }, requestSignal)
       importToken = started.importToken
-      if (typeof importToken !== 'string' || !importToken) throw new Error('媒体导入凭证无效。')
+      if (typeof importToken !== 'string' || !importToken) throw appFault('media-import-token', 'The media import token is invalid.')
       requestSignal.throwIfAborted()
     }
     return post({ ...args, ...(args.purpose !== 'file-import-prepare' && { importToken }) }, requestSignal)

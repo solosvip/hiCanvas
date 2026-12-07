@@ -37,6 +37,9 @@ export function readKeptPreferences(storage) {
   return kept
 }
 
+// The 界面语言 the record keeps (its `locale`), as written there.
+export const readKeptLanguage = storage => record(storage)?.user.locale
+
 // Gives the interaction what is kept, each one alone so that a value it will not take (written by
 // another version) leaves that one where the old one starts, then writes back every change it
 // makes. The 界面语言 starts where `language.start` says from the record's `locale` (language.js),

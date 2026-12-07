@@ -1,3 +1,5 @@
+import { appError } from '../app-language.js'
+
 // The browser print port (#212, #531). It receives the finished SVG from the read-only output,
 // never the board. The picture lives in its own frame that can run no script and reach nothing
 // (the page allows only the picture's blob: address and its own styles), so the application page
@@ -20,19 +22,19 @@ export function createBrowserPrint({ document = globalThis.document, timeout = 1
   const SANDBOX = 'allow-same-origin allow-modals'
   let current = null, preparing = null, disposed = false
   async function print(result, { signal } = {}) {
-    if (disposed) throw new Error('打印已关闭。')
-    if (preparing) throw new Error('上一次打印正在准备。')
+    if (disposed) throw appError('printClosed')
+    if (preparing) throw appError('printBusy')
     signal?.throwIfAborted()
     const sized = [result?.width, result?.height].every(value => Number.isFinite(value) && value > 0)
     if (result?.status !== 'complete' || result.mime !== 'image/svg+xml' || !(result.bytes instanceof Uint8Array) || !result.bytes.length || !sized) {
-      throw new Error('打印画面不完整。')
+      throw appError('printIncomplete')
     }
     current?.release()
     const job = preparing = open(result)
     let timer, abort
     const interrupted = new Promise((_, reject) => {
       job.interrupt = reject
-      timer = setTimeout(() => reject(new Error('准备打印画面超时。')), timeout)
+      timer = setTimeout(() => reject(appError('printTimeout')), timeout)
       abort = () => reject(signal.reason)
       signal?.addEventListener('abort', abort, { once: true })
     })
@@ -40,7 +42,7 @@ export function createBrowserPrint({ document = globalThis.document, timeout = 1
     try {
       await Promise.race([job.ready(), interrupted])
       signal?.throwIfAborted()
-      if (disposed) throw new Error('打印已关闭。')
+      if (disposed) throw appError('printClosed')
       current = job
       invoke(job.frame)
     } catch (error) { job.release(); throw error }
@@ -61,7 +63,7 @@ export function createBrowserPrint({ document = globalThis.document, timeout = 1
       page.title = document.title
       image.width = result.width; image.height = result.height; image.src = url
       page.querySelector('main').append(image)
-      await image.decode().catch(() => { throw new Error('打印画面无法读取。') })
+      await image.decode().catch(() => { throw appError('printUnreadable') })
       // Absent in some systems: the next print or dispose then releases it.
       frame.contentWindow.addEventListener('afterprint', () => job.release(), { once: true })
     } }
@@ -74,5 +76,5 @@ export function createBrowserPrint({ document = globalThis.document, timeout = 1
     document.body.append(frame)
     return job
   }
-  return Object.freeze({ print, dispose() { disposed = true; preparing?.interrupt(new Error('打印已关闭。')); current?.release() } })
+  return Object.freeze({ print, dispose() { disposed = true; preparing?.interrupt(appError('printClosed')); current?.release() } })
 }

@@ -100,7 +100,7 @@ for (const mode of ['decode-fail', 'gallery']) test(`SVG ${mode}不写素材、�
   assert.equal(await f.upload.importFiles(f.files(['svg']), { x: 0, y: 0 }), false)
   assert.deepEqual(f.requests.map(item => item.purpose), mode === 'gallery' ? [] : ['file-import-prepare'])
   assert.equal(f.saved.size, 0); assert.equal(f.shapes().length, 0)
-  assert.match(f.errors[0], mode === 'gallery' ? /只读|准备/ : /损坏/)
+  assert.match(f.errors[0], mode === 'gallery' ? /这一步没做成（svg-preview）/ : /损坏/)
 })
 test('SVG准备中销毁不解码、不最终上传、不回写已销毁视图', async t => {
   const f = await setup(t, 'wait'), pending = f.upload.importFiles(f.files(['svg']), { x: 0, y: 0 })

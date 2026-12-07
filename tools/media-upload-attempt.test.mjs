@@ -50,7 +50,7 @@ test('扁平化宿主只接受本画板、类型与尺寸一致的静态图片�
   assert.equal(good.src, reply.src)
   for (const patch of [{ src: `/c/${other}/assets/a.png` }, { w: 101 }, { mimeType: 'image/svg+xml' }, { isAnimated: true }, { src: `/c/${id}/assets/%2e%2e/a.png` }, { src: `/c/${id}/assets/a.png?evil` }, { src: `/c/${id}/assets/synthetic.png` }, { src: `/c/${id}/assets/synthetic-media-import-flat.svg` }]) {
     reply = { ...good, ...patch }
-    await assert.rejects(port.begin({ signal: new AbortController().signal, fileCount: 1 }).upload(rendered), /回执/)
+    await assert.rejects(port.begin({ signal: new AbortController().signal, fileCount: 1 }).upload(rendered), /这一步没做成（flatten-(?:receipt|render)）/)
   }
   assert.ok(calls.filter(row => row.purpose === 'file-import').every(row => row.dataUrl === 'data:image/png;base64,iVBORw=='))
 })
@@ -62,7 +62,7 @@ test('#236扁平化N张共用一次上传凭证：开始一次、数量等于张
     return Response.json(body.purpose === 'file-import-begin' ? { importToken: 'lease' } : { src: `/c/${id}/assets/synthetic-media-import-n${calls.length}.png`, mimeType: 'image/png', w: 100, h: 60, isAnimated: false })
   })
   const port = createFlattenUpload({ metadata: { persistent: true, conversationId: id }, document: {}, host: {}, format: 'png' })
-  for (const fileCount of [0, 101, 1.5, undefined]) assert.throws(() => port.begin({ signal: new AbortController().signal, fileCount }), /数量无效/)
+  for (const fileCount of [0, 101, 1.5, undefined]) assert.throws(() => port.begin({ signal: new AbortController().signal, fileCount }), /flatten-count/)
   assert.equal(calls.length, 0)
   const attempt = port.begin({ signal: new AbortController().signal, fileCount: 3 }), rendered = { mime: 'image/png', bytes: new Uint8Array([137, 80, 78, 71]), width: 100, height: 60 }
   for (let n = 0; n < 3; n++) await attempt.upload(rendered)
@@ -77,8 +77,9 @@ test('扁平化端口认本机服务的画板名：生成的编号和 legacy 都
   const port = conversationId => createFlattenUpload({ metadata: { persistent: true, conversationId }, document: {}, host: {}, format: 'png' })
   assert.equal(port('legacy').format, 'png')
   assert.equal(port('11111111-1111-4111-8111-111111111111').format, 'png')
-  for (const id of ['', 'legacy2', '../legacy', 'LEGACY', '1111']) assert.throws(() => port(id), /扁平化需要隔离画板/)
-  assert.throws(() => createFlattenUpload({ metadata: { persistent: false, conversationId: 'legacy' }, document: {}, host: {}, format: 'png' }), /隔离画板/)
+  for (const id of ['', 'legacy2', '../legacy', 'LEGACY', '1111']) assert.throws(() => port(id), /flatten-setup/)
+  const preview = { metadata: { persistent: false, conversationId: 'legacy' }, document: {}, host: {}, format: 'png' }
+  assert.throws(() => createFlattenUpload(preview), /flatten-setup/)
 })
 
 // The SVG flatten sends the picture to be cleaned first (no lease needed for that); what comes
@@ -99,7 +100,7 @@ test('SVG 扁平化：准备回执必须仍是 SVG 数据地址，别的格式�
   assert.deepEqual(calls, ['file-import-prepare', 'file-import-begin', 'file-import'])
   for (const reply of ['data:image/png;base64,iVBORw==', 'data:text/html;base64,PHA+', 42]) {
     prepared = reply; calls.length = 0
-    await assert.rejects(port.begin({ signal: new AbortController().signal, fileCount: 1 }).upload(rendered), /SVG准备回执无效/)
+    await assert.rejects(port.begin({ signal: new AbortController().signal, fileCount: 1 }).upload(rendered), /flatten-svg/)
     assert.deepEqual(calls, ['file-import-prepare'])
   }
 })

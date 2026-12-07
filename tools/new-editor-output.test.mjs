@@ -50,10 +50,10 @@ test('接上之前编辑层问输出只得到「不可用」、没有透明开�
   assert.equal(output.port.availability({ destination: 'download' }), 'output-unavailable')
   assert.deepEqual(output.port.run({ destination: 'download' }), { status: 'unavailable', reason: 'output-unavailable' })
   assert.equal(output.port.background(), null, '透明开关接上之前不在')
-  assert.throws(() => output.port.setBackground(false), /还没接上/)
+  assert.throws(() => output.port.setBackground(false), /output-detached/)
   const f = await open()
   try {
-    assert.throws(() => f.output.attach(f.session, f.interaction), /已经接上/)
+    assert.throws(() => f.output.attach(f.session, f.interaction), /output-attached/)
     assert.equal(f.output.port.availability({ destination: 'download' }), null)
   } finally { f.close() }
 })

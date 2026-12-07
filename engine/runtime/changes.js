@@ -46,5 +46,7 @@ export function replayOnto(snapshot, changes) {
 }
 
 export function errorData(error) {
-  return Object.freeze({ code: error.code || 'error', message: String(error.message || error).split('\n')[0] })
+  // An error worded by the host (its `wording`, said where it is shown, ADR 0023) keeps it.
+  const message = String(error.message || error).split('\n')[0]
+  return Object.freeze({ code: error.code || 'error', message, ...error.wording && { wording: error.wording } })
 }

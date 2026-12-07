@@ -181,7 +181,9 @@ try {
   const files = (await readdir(assets)).filter(name => /\.(js|css)$/.test(name))
   const shipped = (await Promise.all(files.map(name => readFile(join(assets, name), 'utf8')))).join('\n')
   assert.ok(shipped.includes('cowart-status'), '正式构建里找不到旧界面：查的不是这份构建')
-  for (const mark of ['hicanvas-new-editor', 'hicanvas:editor', 'hicanvas:actor:', '改动先留在窗口里']) {
+  // The new editor's own class, its records' and its channel's own header; its words are no mark,
+  // the old app sharing the host's table of them (src/text.js, #540).
+  for (const mark of ['hicanvas-new-editor', 'hicanvas:editor', 'hicanvas:actor:', 'x-hicanvas-history']) {
     assert.ok(!shipped.includes(mark), `正式构建里有新编辑器：${mark}`)
   }
 } finally {

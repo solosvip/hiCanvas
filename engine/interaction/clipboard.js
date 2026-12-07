@@ -17,8 +17,24 @@ function noticeData(value) {
   if (value.source !== 'clipboard' || typeof value.message !== 'string' || value.message.length > 512 || !value.counts || typeof value.counts !== 'object' || Array.isArray(value.counts)) throw new CanvasEditError('外部剪贴板通知无效。')
   const entries = Object.entries(value.counts)
   if (entries.length > 16 || entries.some(([key, count]) => !/^[a-zA-Z]{1,32}$/.test(key) || ['constructor', 'prototype'].includes(key) || !Number.isSafeInteger(count) || count < 0 || count > 100000)) throw new CanvasEditError('外部剪贴板通知计数无效。')
-  return Object.freeze({ source: 'clipboard', message: value.message, counts: Object.freeze(Object.fromEntries(entries)) })
+  const counts = Object.freeze(Object.fromEntries(entries))
+  return Object.freeze({ source: 'clipboard', message: value.message, counts, ...wordingOf(value.wording) })
 }
+
+// A notice worded by the host keeps its wording (said where it is shown, ADR 0023): its sentence's
+// name and up to four values, each plain (words, a number, yes or no) or a record of numbers.
+function wordingOf(wording) {
+  if (wording == null) return {}
+  if (typeof wording.key !== 'string' || !/^[a-zA-Z.]{1,64}$/.test(wording.key) || !Array.isArray(wording.values) || wording.values.length > 4) invalidNotice()
+  return { wording: Object.freeze({ key: wording.key, values: Object.freeze(wording.values.map(wordingValue)) }) }
+}
+function wordingValue(value) {
+  if (typeof value === 'boolean' || Number.isFinite(value) || typeof value === 'string' && value.length <= 512) return value
+  const entries = value && typeof value === 'object' && !Array.isArray(value) ? Object.entries(value) : null
+  if (!entries || entries.length > 16 || entries.some(([key, n]) => !/^[a-zA-Z]{1,32}$/.test(key) || !Number.isFinite(n))) invalidNotice()
+  return Object.freeze(Object.fromEntries(entries))
+}
+const invalidNotice = () => { throw new CanvasEditError('外部剪贴板通知无效。') }
 
 // The port carries ordinary formats/content only. No event, clipboard API or
 // filesystem enters the editing layer. Pending IO never opens a preview gesture.

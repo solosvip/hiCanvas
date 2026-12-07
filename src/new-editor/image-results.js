@@ -1,4 +1,5 @@
 import { screenToCanvas } from '../../renderer/geometry.js'
+import { appError } from '../app-language.js'
 
 // A picture from 图片结果 (#446) put on the board as the old one puts it, seen on a synthetic board on
 // 2026-12-06: its top left corner at the middle of the view, as wide as it is up to 512 (as tall as
@@ -25,6 +26,6 @@ export function createResultInsert({ session, interaction, pageId, measure }) {
 export const measureInWindow = view => src => new Promise((resolve, reject) => {
   const image = new view.Image()
   image.onload = () => resolve({ w: image.naturalWidth, h: image.naturalHeight })
-  image.onerror = () => reject(new Error('结果已保存，但图片未能载入。可在“菜单栏 → 图片结果”中找回或下载。'))
+  image.onerror = () => reject(appError('resultNotLoaded'))
   image.src = src
 })

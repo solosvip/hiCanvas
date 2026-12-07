@@ -4,11 +4,13 @@ import assert from 'node:assert/strict'
 import { createElement as h } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { UiRoot } from '../ui/kit/index.js'
+import { UiLanguage } from '../ui/language.js'
 import { GenerationPanel, sends } from '../ui/generation-panel.js'
 import { placeGenerationPanel } from '../ui/generation-panel-place.js'
 import { createImageGeneration, followSettingsModels } from '../src/new-editor/image-generation.js'
 import { creationFixture } from './creation-test-fixture.mjs'
 import { drawInEnglish, noChinese } from './ui-english-render.mjs'
+import { appError, describe } from '../src/app-language.js'
 
 // #447: the panel under a chosen AI image frame. How it looks, where it stands and what it sends are held
 // to the old one's readings by the native check generation-panel; here, what decides each of them.
@@ -76,7 +78,7 @@ test('发送：等画板存好，按服务现在的版本发，提示词后面�
     const generation = createImageGeneration({ session: f.session, channel, pageId: page(f) })
     await settled()
     assert.deepEqual(generation.models.get(), {
-      models: [{ id: 'a', name: 'Model A' }, { id: 'b', name: 'Model B' }], activeModelId: 'a', loading: false, error: '',
+      models: [{ id: 'a', name: 'Model A' }, { id: 'b', name: 'Model B' }], activeModelId: 'a', loading: false, error: null,
     })
     assert.ok(!('apiKey' in generation.models.get().models[0]), '界面只拿名字，不拿密钥')
     let told = 0
@@ -108,9 +110,10 @@ test('发不出去的说清原因：框已经被删、模型列表读不到', as
     const generation = createImageGeneration({ session: f.session, channel: gone, pageId: page(f) })
     await assert.rejects(generation.submitImage({ id: 'shape:ai', prompt: 'x' }), /原目标已删除，未调用生图。/)
     assert.ok(!gone.calls.some(([name]) => name === 'submitImageJob'))
-    const broken = createImageGeneration({ session: f.session, channel: { ...gone, imageModels: async () => { throw new Error('服务没开') } }, pageId: page(f) })
+    const closed = new Error('服务没开')
+    const broken = createImageGeneration({ session: f.session, channel: { ...gone, imageModels: async () => { throw closed } }, pageId: page(f) })
     await settled()
-    assert.deepEqual(broken.models.get(), { models: [], activeModelId: null, loading: false, error: '服务没开' })
+    assert.deepEqual(broken.models.get(), { models: [], activeModelId: null, loading: false, error: closed }, '原样留着，界面显示时按语言说（#540）')
   } finally { f.close() }
 })
 
@@ -169,5 +172,24 @@ test('界面语言是英文时，AI 图片框的面板是英文，没有一个�
     assert.match(panel, /aria-label="AI Image Generation"/)
     assert.match(panel, /placeholder="Describe the image you want"/)
     assert.match(panel, /aria-label="Send Generation Request"[^>]*><span>Generate<\/span>/)
+  } finally { f.close() }
+})
+
+test('模型列表读不到时，说明由宿主按界面语言写出：英文下是英文，中文一字不差；没给宿主的写法照它自己的话（#540）', async () => {
+  const f = await creationFixture({ commands: [ai] })
+  try {
+    const silent = appError('serviceSilent', [], { code: 'unreachable' })
+    const channel = { ...stand(f), imageModels: async () => { throw silent } }
+    const generation = createImageGeneration({ session: f.session, channel, pageId: page(f) })
+    await settled()
+    choose(f, ['shape:ai'])
+    const node = h(UiRoot, { theme: 'light' }, h(GenerationPanel, { interaction: f.interaction, generation, onError() {} }))
+    const alert = markup => markup.match(/<p role="alert" class="ui-gen-picker-alert">([^<]*)<\/p>/)?.[1]
+    const english = drawInEnglish(f.interaction, node, { describe })
+    noChinese(english)
+    assert.equal(alert(english), 'The local service didn’t answer; your changes are kept in this window.')
+    assert.equal(alert(drawInEnglish(f.interaction, node)), silent.message, '界面层自己不认宿主的表')
+    f.interaction.setPreferences({ language: 'zh-cn' })
+    assert.equal(alert(renderToStaticMarkup(h(UiLanguage, { interaction: f.interaction, describe }, node))), '本机服务没有回应，改动先留在窗口里。')
   } finally { f.close() }
 })
