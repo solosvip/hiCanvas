@@ -57,7 +57,7 @@ function workspace(root) {
     }),
     // The version of each file now, as git names it, all at once; null when it is not there.
     know: paths => {
-      for (const [path, blob] of versionsOf(root, [...new Set(paths)].filter(path => !blobs.has(path)), { keep: true })) blobs.set(path, blob)
+      for (const [path, blob] of versionsOf(root, [...new Set(paths)].filter(path => !blobs.has(path)), { write: true })) blobs.set(path, blob)
     },
     blob: path => blobs.get(path),
     read: path => readFileSync(join(root, path), 'utf8'),
@@ -73,14 +73,18 @@ export function needs(record, tree, rules = selectRules) {
   const found = [], changes = tree.changedSince(record.commit)
   if (!changes) return [{ path: '（全部）', why: '记录时的提交找不到了' }]
   // Each path once: changed since the commit, or changed on top of it when the record was made,
-  // with its version then (null: gone; a record of before #535 has only the paths).
-  const dirty = Array.isArray(record.dirty) ? Object.fromEntries(record.dirty.map(path => [path, undefined])) : record.dirty ?? {}
+  // with its version then (null: gone).
+  const dirty = record.dirty ?? {}
+  const dirtyThen = path => Object.hasOwn(dirty, path)
   const paths = new Map([...Object.keys(dirty).map(path => [path, { path, status: 'M' }]), ...changes.map(change => [change.path, change])])
-  tree.know([...paths.keys()].filter(path => path in dirty && !record.files[path]))
+  tree.know([...paths.keys()].filter(path => dirtyThen(path) && !record.files[path]))
   for (const { path, status } of paths.values()) {
     if (record.files[path]) continue
     // As it was then: what ran, committed since or not (#535).
-    if (path in dirty && tree.blob(path) === dirty[path]) { found.push({ path, note: '跑的时候已经是这一版' }); continue }
+    if (dirtyThen(path) && tree.blob(path) === dirty[path]) {
+      found.push({ path, note: '跑的时候已经是这一版' })
+      continue
+    }
     const rule = rules.find(([pattern]) => pattern.test(path))
     if (packageFiles.test(path) && status === 'M' && tree.onlyVersion(record.commit, path)) found.push({ path, note: '只改了版本号' })
     else if (rule) found.push({ path, [rule[1] === 'all' ? 'why' : 'note']: rule[2] })
