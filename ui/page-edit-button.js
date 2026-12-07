@@ -1,9 +1,7 @@
 import { createElement as h, useEffect, useState } from 'react'
 import { Check, Type } from 'lucide-react'
 import { Icon, IconButton } from './kit/index.js'
-import { uiText } from './text.js'
-
-const text = uiText.pageEdit
+import { useUiText } from './language.js'
 
 // 编辑文本 on a chosen web page or film, and 完成编辑 alone while its words are edited (#443), as the
 // old one's on 2026-12-05: an icon and its name. 编辑文本 has the host's `editPage(id)` hand the page the
@@ -13,6 +11,7 @@ const text = uiText.pageEdit
 // its colour and name say so until it is pressed again. Pressing it does not end the editing first,
 // as a press anywhere else off the board does (data-embed-action).
 export function PageEditButton({ chosen, media }) {
+  const text = useUiText().pageEdit
   const [status, setStatus] = useState('idle')
   useEffect(() => { setStatus('idle') }, [chosen.id, chosen.editing])
   const press = async () => {

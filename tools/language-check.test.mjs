@@ -6,7 +6,7 @@ import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import * as zhUi from '../ui/text.js'
 import * as enUi from '../ui/text-en.js'
-import { checkVisibleChinese, chineseText, compareTextTables, covers, languageScope, pendingLanguage, textTables } from './check-language.mjs'
+import { checkVisibleChinese, chineseText, compareTextTables, covers, hasChinese, languageScope, pendingLanguage, textTables } from './check-language.mjs'
 
 // #537: the two checks that keep the app's words in tables with their English (spec #536).
 const root = fileURLToPath(new URL('../', import.meta.url))
@@ -80,4 +80,18 @@ test('「还没做」名单里的每一行都还有没收进表的中文；做�
     const left = covered.some(path => { try { return chineseText(readFileSync(join(root, path), 'utf8')).length > 0 } catch { return false } })
     assert.ok(left, `${rule}（${ticket}）已经没有中文了，从名单里拿掉`)
   }
+})
+
+// Each function in a table called with values of each kind it may be given: numbers (or a
+// selection's parts, left empty), a list of addresses, a saved name; every sentence it makes.
+const samples = [[3, 4], [['https://example.com/a.png', 'https://example.com/b.png']], ['Quarterly']]
+const filled = words => samples.flatMap(values => { try { return [words(...values)] } catch { return [] } }).filter(word => typeof word === 'string')
+const everyWord = table => Object.values(table).flatMap(words => typeof words === 'string' ? [words]
+  : typeof words === 'function' ? filled(words) : everyWord(words))
+
+test('界面层的英文表里没有一个中文字，句子填上值以后也没有（#538）', () => {
+  const words = everyWord(enUi.uiTextEn)
+  assert.ok(words.length > 400, `英文表只有 ${words.length} 句`)
+  assert.deepEqual(words.filter(hasChinese), [])
+  assert.equal(enUi.uiTextEn.slidesShow.deck('AI 幻灯片'), 'AI Slides', '新版建的幻灯片名字是中文的默认名，英文下也是默认名')
 })

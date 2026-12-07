@@ -1,11 +1,12 @@
 import { createElement as h, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { uiText } from './text.js'
+import { useUiText } from './language.js'
 
 // One page of a slide set in its show (#447): the page at its own size `w` by `h`, scaled down or up
 // to fit inside this box and centred in it, as the old one's. The host draws the page into it
 // (`media.slidePage(place, { id, title, onUnhandledClick, loading })`, the board's own picture or page)
 // and is told when its name or what a press on it does changes.
 export function SlidePage({ media, id, w, h: height, title, className, onUnhandledClick = null }) {
+  const loading = useUiText().slidesShow.loading
   const box = useRef(null), place = useRef(null), drawn = useRef(null)
   const [size, setSize] = useState(null)
   useLayoutEffect(() => {
@@ -24,10 +25,10 @@ export function SlidePage({ media, id, w, h: height, title, className, onUnhandl
   const shown = scale > 0
   useEffect(() => {
     if (!shown) return undefined
-    const page = media.slidePage(place.current, { id, title, onUnhandledClick, loading: uiText.slidesShow.loading })
+    const page = media.slidePage(place.current, { id, title, onUnhandledClick, loading })
     drawn.current = page
     return () => { drawn.current = null; page.unmount() }
-  }, [media, id, shown])
+  }, [media, id, shown, loading])
   useEffect(() => { drawn.current?.update({ title, onUnhandledClick }) }, [title, onUnhandledClick])
   return h('span', { ref: box, className: `ui-show-page ${className}` }, shown && h('span', {
     ref: place, className: 'ui-show-page-canvas',

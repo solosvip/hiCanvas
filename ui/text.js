@@ -20,7 +20,7 @@ export const uiText = Object.freeze({
   // The navigation at the bottom left, the button back to the content (#442) and the one out of
   // the pen's mode above it (#550); the moves of the view by the feature list's names for them.
   navigation: Object.freeze({
-    name: '导航', zoom: '缩放', minimap: '切换小地图', back: '返回内容', exitPen: '退出手写笔模式',
+    name: '导航', zoom: percentage => `缩放 — ${percentage}`, minimap: '切换小地图', back: '返回内容', exitPen: '退出手写笔模式',
     actions: Object.freeze({ 'zoom-in': '放大', 'zoom-out': '缩小', 'reset-zoom': '恢复 100%', 'fit-all': '适合全部内容', 'fit-selection': '适合所选' }),
   }),
   // The quick buttons at the top left and the 操作 panel (#439), by the feature list's names.
@@ -87,6 +87,8 @@ export const uiText = Object.freeze({
   // as 「颜色 — 蓝色」. The fills by how they look, where the old app's words (半填充, 实心) did not say.
   stylePanel: Object.freeze({
     name: '样式', color: '颜色', opacity: '不透明度', fill: '填充', dash: '线型', size: '尺寸', moreFills: '更多填充',
+    // A slider's or a choice's name, the style's and what is chosen.
+    opacityAt: percent => `不透明度 — ${percent}%`, chosen: (style, choice) => `${style} — ${choice}`,
     font: '字体', align: '对齐', verticalAlign: '上下对齐', geo: '形状', arrowKind: '路径', arrowheads: '箭头', arrowheadStart: '起点',
     arrowheadEnd: '终点', spline: '线形',
     // What each font button shows, in its font.

@@ -10,6 +10,7 @@ import { chosenBox } from '../ui/context-toolbar.js'
 import { createImageGallery } from './renderer-preview/image-fixtures.js'
 import { memoryTransport } from './renderer-preview/transport.js'
 import { createVideoFixture } from './renderer-preview/video-fixtures.js'
+import { drawInEnglish, noChinese } from './ui-english-render.mjs'
 
 // #443: the toolbar over a chosen image, video, web page or film, drawn once (before it is measured and
 // placed, which the native checks image-toolbar, video-toolbar and page-toolbar hold to the old one's
@@ -213,4 +214,60 @@ test('工具条跟着选中框（裁剪时跟着裁剪框）在屏幕上的位�
   for (const mode of ['dragging', 'resizing', 'rotating', 'crop-moving', 'crop-resizing']) assert.equal(chosenBox(state(mode)), null, mode)
   assert.equal(chosenBox(state('idle', null)), null)
   assert.equal(chosenBox(state('idle', 'brush')), null)
+})
+
+test('界面语言是英文时，图片工具条的名字和按钮都是英文，没有一个中文字（#538）', async () => {
+  const f = await setup()
+  try {
+    await f.click(220, 210)
+    const bar = drawInEnglish(f.interaction, h(UiRoot, { theme: 'light' }, h(MediaToolbar, { interaction: f.interaction, media: {}, onError() {} })))
+    noChinese(bar)
+    assert.match(bar, /role="toolbar" aria-label="Image"/)
+    for (const name of ['Replace', 'Crop', 'Download Original', 'Alt Text', 'Edit by Annotations']) {
+      assert.ok(labels(bar).some(label => label.startsWith(name)), name)
+    }
+  } finally { f.close() }
+})
+
+test('界面语言是英文时，裁剪、替代文本、视频、网页、影片、幻灯片的工具条也都是英文，没有一个中文字（#538）', async () => {
+  const english = f => drawInEnglish(f.interaction, h(UiRoot, { theme: 'light' }, h(MediaToolbar, { interaction: f.interaction, media: {}, onError() {} })))
+  const image = await setup()
+  try {
+    await image.click(220, 210)
+    image.interaction.cropImage({ type: 'start' })
+    const crop = english(image)
+    noChinese(crop)
+    assert.match(crop, /role="slider" aria-label="Zoom"/)
+    assert.match(crop, /class="ui-button ui-crop-confirm" aria-label="Done"/)
+  } finally { image.close() }
+  const video = await setup(createVideoFixture().snapshot)
+  try {
+    await video.click(260, 190)
+    const bar = english(video)
+    noChinese(bar)
+    assert.deepEqual(labels(bar), ['Replace', 'Download Original', 'Alt Text'])
+    video.interaction.imageAlt({ type: 'start' })
+    const alt = english(video)
+    noChinese(alt)
+    assert.match(alt, /placeholder="Describe this video…" aria-label="Alt Text"/)
+  } finally { video.close() }
+  const page = (id, x, meta = {}) => ({ type: 'create_shape', id, shapeType: 'embed', x, y: 600, props: { w: 300, h: 200, url: 'data:text/html,<p>a</p>' },
+    meta: { cowartHtmlDraft: true, ...meta } })
+  const frame = (id, x) => ({ type: 'create_shape', id, shapeType: 'frame', x, y: 900, props: { w: 500, h: 200 }, meta: { cowartAiSlides: true } })
+  const slide = { type: 'create_shape', id: 'shape:page', shapeType: 'image', parentId: 'shape:deck', x: 20, y: 20,
+    props: { w: 200, h: 120, assetId: 'asset:image-grid' } }
+  const { snapshot } = executeCanvasCommands(createImageGallery().snapshot, [page('shape:web', 100), page('shape:film', 600, { cowartFilm: true }),
+    frame('shape:deck', 100), slide])
+  const made = await setup(snapshot)
+  try {
+    for (const [point, name, more] of [[[250, 700], 'AI Web Page Toolbar', ['Edit by Annotations', 'Make Image from Annotations']],
+      [[750, 700], 'AI Film Toolbar', []], [[110, 895], 'AI Slides Toolbar', null]]) {
+      await made.click(...point)
+      const bar = english(made)
+      noChinese(bar)
+      assert.match(bar, new RegExp(`role="toolbar" aria-label="${name}"`))
+      assert.match(bar, /<span class="ui-export-name">Export<\/span>/)
+      assert.deepEqual(labels(bar).slice(1), more ? ['Edit Text', ...more] : ['Present Slides', 'Edit by Annotations'])
+    }
+  } finally { made.close() }
 })

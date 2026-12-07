@@ -1,21 +1,20 @@
 import { createElement as h, Fragment, useEffect, useState } from 'react'
 import { AppWindow, Check, Highlighter, ImagePlus, ImageUp, TriangleAlert } from 'lucide-react'
 import { Icon, IconButton } from './kit/index.js'
-import { uiText } from './text.js'
+import { useUiText } from './language.js'
 
 // Once sent, or once it was not, a button says so this long, then is as it was, as the old one's.
 export const ANNOTATION_STATUS_TIME = 2200
-// Each kind's name as the old one's, its icon and its words. The image's: 按标注修改 and 按标注生成网页;
+// Each kind's name as the old one's, its icon and where its words are in the table. The image's: 按标注修改 and 按标注生成网页;
 // a web page's (#443 part 4c): 按标注修改 and 按标注生图, whose icon gives way to the media tool's
 // (ImageUp, as the toolbar's) while it is sent, as the old one's; a slide set's (part 5b): 按标注修改,
 // which says it was sent rather than done.
-const image = uiText.imageToolbar.annotations, web = uiText.webToolbar.annotations, slides = uiText.slidesToolbar.annotations
 const kinds = {
-  edit: { testId: 'tool.cowart-annotation-edit', icon: Highlighter, words: image.edit },
-  html: { testId: 'tool.cowart-annotation-html', icon: AppWindow, words: image.html },
-  'page-edit': { testId: 'tool.cowart-html-draft-edit', icon: Highlighter, words: web.edit },
-  'page-image': { testId: 'tool.cowart-html-draft-image', icon: ImagePlus, sending: ImageUp, words: web.image },
-  'slides-edit': { testId: 'tool.cowart-slides-annotation-edit', icon: Highlighter, words: slides.edit },
+  edit: { testId: 'tool.cowart-annotation-edit', icon: Highlighter, words: t => t.imageToolbar.annotations.edit },
+  html: { testId: 'tool.cowart-annotation-html', icon: AppWindow, words: t => t.imageToolbar.annotations.html },
+  'page-edit': { testId: 'tool.cowart-html-draft-edit', icon: Highlighter, words: t => t.webToolbar.annotations.edit },
+  'page-image': { testId: 'tool.cowart-html-draft-image', icon: ImagePlus, sending: ImageUp, words: t => t.webToolbar.annotations.image },
+  'slides-edit': { testId: 'tool.cowart-slides-annotation-edit', icon: Highlighter, words: t => t.slidesToolbar.annotations.edit },
 }
 
 // The annotation buttons at the end of the image toolbar, a web page's or a slide set's (#443), as the old ones on
@@ -29,6 +28,8 @@ export function AnnotationButtons({ targetId, shown, send }) {
 }
 
 function AnnotationButton({ kind, targetId, send }) {
+  const { testId, words: wordsFor, ...icons } = kinds[kind]
+  const words = wordsFor(useUiText())
   const [status, setStatus] = useState('idle')
   useEffect(() => {
     if (status === 'idle' || status === 'sending') return undefined
@@ -40,7 +41,6 @@ function AnnotationButton({ kind, targetId, send }) {
     setStatus('sending')
     try { setStatus(await send(kind, targetId) === 'sent' ? 'sent' : 'idle') } catch { setStatus('error') }
   }
-  const { testId, words, ...icons } = kinds[kind]
   const icon = status === 'sent' ? Check : status === 'error' ? TriangleAlert : status === 'sending' && icons.sending || icons.icon
   return h(IconButton, {
     'data-testid': testId, 'data-kind': kind, 'data-status': status, className: 'ui-tool-labelled ui-annotation',

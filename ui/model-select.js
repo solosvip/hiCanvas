@@ -1,8 +1,7 @@
 import { createElement as h, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Check, ChevronDown } from 'lucide-react'
-import { uiText } from './text.js'
+import { useUiText } from './language.js'
 
-const text = uiText.generationPanel
 // The old one's chevron and tick, drawn as SVG at its size.
 const mark = { size: 16, strokeWidth: 2, 'aria-hidden': true }
 
@@ -14,6 +13,7 @@ const mark = { size: 16, strokeWidth: 2, 'aria-hidden': true }
 // object while nothing changes), `subscribe(listener)`, and `select(id)`, which chooses one for every
 // panel. What fails to be chosen is said below it.
 export function ModelPicker({ models, disabled }) {
+  const text = useUiText().generationPanel
   const known = useSyncExternalStore(models.subscribe, models.get, models.get)
   const [failure, setFailure] = useState('')
   const [busy, setBusy] = useState(false)
@@ -54,6 +54,7 @@ export function useOpenList() {
 }
 
 function ModelSelect({ disabled, value, onChange, options, placeholder }) {
+  const text = useUiText().generationPanel
   const { open, setOpen, root } = useOpenList()
   const chosen = options.find(option => option.value === value)
   return h('div', { className: 'ui-gen-select', ref: root },

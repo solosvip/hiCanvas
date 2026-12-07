@@ -8,9 +8,8 @@ import { FilmLength, FilmStyles } from './film-options.js'
 import { ReferenceRow, useReferences } from './reference-images.js'
 import { SlidesPages, freshPages, pageCount } from './slides-pages.js'
 import { press } from './row-button.js'
-import { uiText } from './text.js'
+import { useUiText } from './language.js'
 
-const text = uiText.generationPanel
 // How long 已提交生成任务 stays, as the old one's.
 const sentFor = 2200
 
@@ -36,6 +35,7 @@ export const sends = event => event.key === 'Enter' && !event.shiftKey && !event
 // While the board says the frame is generating, it cannot send either. Esc in the prompt lets the
 // frame go, as the old one. `generation.models` is the models' list (model-select.js).
 export function GenerationPanel({ interaction, generation, onError }) {
+  const text = useUiText().generationPanel
   const shown = useValue('generation panel', () => {
     const panel = interaction.getGenerationPanel()
     if (!panel) return null

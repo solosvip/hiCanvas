@@ -1,14 +1,13 @@
 import { createElement as h, useId, useRef, useState } from 'react'
 import { useValue } from '@tldraw/state-react'
 import { Dialog, TextButton, TextField } from './kit/index.js'
-import { uiText } from './text.js'
-
-const text = uiText.linkDialog
+import { useUiText } from './language.js'
 
 // What the dialog shows for the editing layer's draft (`linkEditing`): the line under the field and
 // its second button, 继续, greyed while the address will not do; or, while the object has a link
-// that the address will not replace, 清除 in its place, red, as the old one's.
-export function linkDialogView(draft) {
+// that the address will not replace, 清除 in its place, red, as the old one's; in the dialog's
+// words `text`.
+export function linkDialogView(draft, text) {
   const clear = !draft.valid && draft.linked
   return { hint: draft.valid ? text.hint : text.invalid, action: clear ? 'clear' : 'submit', disabled: !draft.valid && !clear }
 }
@@ -28,12 +27,13 @@ export function LinkDialog({ interaction }) {
 
 // Drawn anew each time it opens, so that what one opening said is gone by the next.
 function OpenLinkDialog({ interaction }) {
+  const text = useUiText().linkDialog
   const shown = useValue('link dialog', () => JSON.stringify(interaction.state.get().linkEditing), [interaction])
   const [failure, setFailure] = useState(null)
   const field = useRef(null), id = useId()
   const draft = JSON.parse(shown)
   if (!draft) return null
-  const view = linkDialogView(draft)
+  const view = linkDialogView(draft, text)
   const cancel = () => { setFailure(null); interaction.link({ type: 'cancel' }) }
   const run = type => {
     setFailure(null)

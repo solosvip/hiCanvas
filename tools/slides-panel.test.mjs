@@ -9,6 +9,7 @@ import { freshPages, pageCount } from '../ui/slides-pages.js'
 import { createImageGeneration } from '../src/new-editor/image-generation.js'
 import { buildAiSlidesGenerationPrompt } from '../src/agent-prompts.js'
 import { creationFixture } from './creation-test-fixture.mjs'
+import { drawInEnglish, noChinese } from './ui-english-render.mjs'
 
 // #447 part 3: the panel under an AI slide set with no pages yet. How it looks, where it stands and what
 // it sends are held to the old one's readings by the native check slides-panel; here, what decides them.
@@ -110,5 +111,18 @@ test('发送幻灯片：幻灯片已删时不发，说原目标已删除', async
     await f.session.commitCommands([{ type: 'delete', ids: ['shape:empty'] }])
     await assert.rejects(generation.submitSlides({ id: 'shape:empty', prompt: 'x', references: [], pageCount: 5 }), /原目标已删除，未发送请求。/)
     assert.deepEqual(channel.calls, [])
+  } finally { f.close() }
+})
+
+test('界面语言是英文时，AI 幻灯片的面板是英文：页数和发送，没有一个中文字（#538）', async () => {
+  const f = await creationFixture({ commands: [empty] })
+  try {
+    const generation = createImageGeneration({ session: f.session, channel: stand(), pageId: pageOf(f) })
+    choose(f, 0)
+    const panel = drawInEnglish(f.interaction, h(UiRoot, { theme: 'light' }, h(GenerationPanel, { interaction: f.interaction, generation, onError() {} })))
+    noChinese(panel)
+    assert.match(panel, /aria-label="AI Slides Generation"/)
+    assert.match(panel, />Pages<\/span><span>5 pages<\/span>/)
+    assert.match(panel, /aria-label="Send Slides Request"/)
   } finally { f.close() }
 })

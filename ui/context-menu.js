@@ -4,9 +4,7 @@ import { canvasShortcutFor } from '../engine/index.js'
 import { ContextMenu, MenuGroup } from './kit/index.js'
 import { chosenRowsFor, useMenuRows } from './menu-rows.js'
 import { press } from './row-button.js'
-import { uiText } from './text.js'
-
-const text = uiText.contextMenu, words = uiText.actions, panel = uiText.quickActions.panel
+import { useUiText } from './language.js'
 
 // 排列's rows in its groups, each by the old menu's test id and the action it runs: lining up,
 // spreading, stretching, turning over, then packing and stacking. Then 层级's.
@@ -55,12 +53,16 @@ export function contextMenuState(interaction) {
 // row chosen runs once the menu has closed and the focus is back on the board. On what is locked,
 // chosen by the right press, only reading it (下载原图 too) and its lock are offered (#482).
 export function CanvasContextMenu({ interaction, media, onError }) {
+  const all = useUiText()
+  const text = all.contextMenu
+  const words = all.actions
+  const panel = all.quickActions.panel
   const shown = JSON.parse(useValue('context menu', () => JSON.stringify(contextMenuState(interaction)), [interaction]))
   const pending = useRef(null), afterClose = { later: act => { pending.current = act } }
   const { row, action, sub, formats, chosenRows } = useMenuRows({ prefix: 'context-menu', interaction, afterClose, onError })
   const has = new Set(shown?.names), group = (...rows) => (rows = rows.filter(Boolean)).length ? h(MenuGroup, null, ...rows) : null
   const lines = (...groups) => groups.filter(Boolean)
-  const edit = () => sub('edit', uiText.mainMenu.edit, group(
+  const edit = () => sub('edit', all.mainMenu.edit, group(
     has.has('group') && (has.has('ungroup')
       ? row('ungroup', words.ungroup, canvasShortcutFor('action-ungroup'), () => interaction.runAction('group'))
       : action('group', true)),
@@ -85,10 +87,10 @@ export function CanvasContextMenu({ interaction, media, onError }) {
     group(has.has('chosen') && edit(), has.has('arrange') && arrange(), has.has('reorder-front') && reorder()),
     group(has.has('cut') && action('cut', true), has.has('copy') && action('copy', true), action('paste', true),
       has.has('duplicate') && action('duplicate', true), has.has('delete') && action('delete', true)),
-    has.has('content') && group(formats('copy-as', uiText.mainMenu.copyAs), formats('export-as', uiText.mainMenu.exportAs, true),
-      has.has('download') && row('download-original', uiText.imageToolbar.download, null, async () => {
+    has.has('content') && group(formats('copy-as', all.mainMenu.copyAs), formats('export-as', all.mainMenu.exportAs, true),
+      has.has('download') && row('download-original', all.imageToolbar.download, null, async () => {
         for (const file of shown.files) await media.download(file)
       })),
-    has.has('content') && group(row('select-all', uiText.mainMenu.selectAll, canvasShortcutFor('selection-all'), () => interaction.select('all'))),
+    has.has('content') && group(row('select-all', all.mainMenu.selectAll, canvasShortcutFor('selection-all'), () => interaction.select('all'))),
   ))
 }

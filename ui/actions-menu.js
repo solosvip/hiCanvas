@@ -10,9 +10,8 @@ import {
 import { canvasShortcutFor } from '../engine/index.js'
 import { Popover, menuOffset } from './kit/index.js'
 import { press, rowButton, useAfterClose } from './row-button.js'
-import { uiText } from './text.js'
+import { useUiText } from './language.js'
 
-const text = uiText.quickActions
 // The panel's buttons in the old one's order, four to a row, each by the old app's test id (which
 // the new one keeps, so that the same steps find the same parts), the action it runs and its icon
 // (the ones the old interface shows, src/editor/interface-icons.js).
@@ -53,6 +52,7 @@ const focusPanelItself = event => {
 }
 
 export function ActionsMenu({ interaction, opens = 'below', onError }) {
+  const text = useUiText().quickActions
   const [open, setOpen] = useState(false)
   const opener = useRef(null), afterClose = useAfterClose(opener, onError)
   // Read as one string, so that the panel draws again only when one of them changes.

@@ -8,6 +8,7 @@ import { GenerationPanel } from '../ui/generation-panel.js'
 import { createImageGeneration } from '../src/new-editor/image-generation.js'
 import { buildAiFilmGenerationPrompt } from '../src/agent-prompts.js'
 import { creationFixture } from './creation-test-fixture.mjs'
+import { drawInEnglish, noChinese } from './ui-english-render.mjs'
 
 // #447 part 2: the panel under a chosen AI film frame. How it looks, where it stands and what it sends
 // are held to the old one's readings by the native check film-panel; here, what decides each of them.
@@ -117,5 +118,19 @@ test('发送影片：旧版那段影片请求和参考图交给 Agent，带上�
       filmStyle: 'data-flow', filmDuration: 30, filmMuted: false, filmWidth: 1024, filmHeight: 576,
     })
     assert.equal(meta(f, 'shape:film').cowartFilmMuted, true, '选中、发送都不写画板')
+  } finally { f.close() }
+})
+
+test('界面语言是英文时，AI 影片框的面板是英文：风格、时长和发送，没有一个中文字（#538）', async () => {
+  const f = await creationFixture({ commands: [film] })
+  try {
+    const generation = createImageGeneration({ session: f.session, channel: stand(), pageId: pageOf(f) })
+    choose(f, 0)
+    const panel = drawInEnglish(f.interaction, h(UiRoot, { theme: 'light' }, h(GenerationPanel, { interaction: f.interaction, generation, onError() {} })))
+    noChinese(panel)
+    assert.match(panel, /aria-label="AI Film Generation"/)
+    assert.match(panel, /aria-label="Film Style"/)
+    assert.match(panel, />Data Flow</)
+    assert.match(panel, /aria-label="Film length \(seconds\)"/)
   } finally { f.close() }
 })

@@ -8,6 +8,7 @@ import { GenerationPanel, sends } from '../ui/generation-panel.js'
 import { placeGenerationPanel } from '../ui/generation-panel-place.js'
 import { createImageGeneration, followSettingsModels } from '../src/new-editor/image-generation.js'
 import { creationFixture } from './creation-test-fixture.mjs'
+import { drawInEnglish, noChinese } from './ui-english-render.mjs'
 
 // #447: the panel under a chosen AI image frame. How it looks, where it stands and what it sends are held
 // to the old one's readings by the native check generation-panel; here, what decides each of them.
@@ -155,4 +156,18 @@ test('设置里改了模型（加、改、删、换当前）：面板的模型�
   follow({ models: two, activeModelId: 'b', loading: false })
   follow({ models: one, activeModelId: 'a', loading: false })
   assert.equal(reads, 3, '加了一个、换了当前、删了一个')
+})
+
+test('界面语言是英文时，AI 图片框的面板是英文，没有一个中文字（#538）', async () => {
+  const f = await creationFixture({ commands: [ai] })
+  try {
+    const generation = createImageGeneration({ session: f.session, channel: stand(f), pageId: page(f) })
+    await settled()
+    choose(f, ['shape:ai'])
+    const panel = drawInEnglish(f.interaction, h(UiRoot, { theme: 'light' }, h(GenerationPanel, { interaction: f.interaction, generation, onError() {} })))
+    noChinese(panel)
+    assert.match(panel, /aria-label="AI Image Generation"/)
+    assert.match(panel, /placeholder="Describe the image you want"/)
+    assert.match(panel, /aria-label="Send Generation Request"[^>]*><span>Generate<\/span>/)
+  } finally { f.close() }
 })

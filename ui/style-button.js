@@ -4,9 +4,7 @@ import { Ellipsis } from 'lucide-react'
 import { colorPaint } from '../renderer/geometry.js'
 import { Icon, Popover } from './kit/index.js'
 import { StylePanel } from './style-panel.js'
-import { uiText } from './text.js'
-
-const text = uiText.stylePanel
+import { useUiText } from './language.js'
 
 // The colour the button shows: under the select tool the chosen's, or 'mixed' while they differ;
 // with nothing chosen that has a colour, or another tool in hand, the one the next shape is drawn
@@ -29,6 +27,7 @@ const focusSlider = event => {
 // the chosen differ (in the colour the next shape takes), and opens the same panel above it, flush
 // with its right edge; it says its name as its own title, not in a hint. `theme` paints the colour.
 export function StyleButton({ interaction, theme, onError }) {
+  const text = useUiText().stylePanel
   const shown = useValue('style button colour', () => {
     const styles = interaction.getStyles()
     return JSON.stringify([shownColor(styles, interaction.state.get().toolId), styles.next.color])

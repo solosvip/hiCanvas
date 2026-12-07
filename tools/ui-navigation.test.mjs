@@ -8,6 +8,7 @@ import { UiRoot } from '../ui/kit/index.js'
 import { Navigation, zoomPercent } from '../ui/navigation.js'
 import { BackToContent, ExitPenMode } from '../ui/helper-buttons.js'
 import { creationFixture } from './creation-test-fixture.mjs'
+import { drawInEnglish, noChinese } from './ui-english-render.mjs'
 
 // #442: the rules the old navigation was read to follow on 2026-12-05; the native check
 // (tools/renderer-preview/readings-check.mjs navigation) holds the new one to its readings and steps.
@@ -92,5 +93,24 @@ test('退出手写笔模式只在用笔画过以后出现，名字就是按钮�
     shownHelper(draw(), 'exit-pen-mode', '退出手写笔模式')
     f.interaction.setPenMode(false)
     assert.equal(draw().includes('helper-buttons.exit-pen-mode'), false, '退出以后不见')
+  } finally { f.close() }
+})
+
+test('界面语言是英文时，导航和左上辅助按钮的名字都是英文，没有一个中文字（#538）', async () => {
+  const f = await creationFixture({ commands: [shape] })
+  try {
+    const wide = drawInEnglish(f.interaction, h(UiRoot, null,
+      h(Navigation, { interaction: f.interaction, navigate: nothing, attachMinimap: nothing, width: 1440, onError: nothing })))
+    noChinese(wide)
+    assert.match(wide, /role="toolbar"[^>]*aria-label="Navigation"/)
+    assert.match(wide, /aria-label="Zoom — 100%"/)
+    assert.match(wide, /aria-label="Toggle Minimap/)
+    f.interaction.setPenMode(true)
+    f.interaction.setCamera({ x: -5000, y: -5000, z: 1 })
+    const helpers = drawInEnglish(f.interaction, h(UiRoot, null, h(ExitPenMode, { interaction: f.interaction, onError: nothing }),
+      h(BackToContent, { interaction: f.interaction, navigate: nothing, onError: nothing })))
+    noChinese(helpers)
+    shownHelper(helpers, 'exit-pen-mode', 'Exit Pen Mode')
+    shownHelper(helpers, 'back-to-content', 'Back to Content')
   } finally { f.close() }
 })

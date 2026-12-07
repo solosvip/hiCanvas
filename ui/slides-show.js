@@ -3,9 +3,8 @@ import { useValue } from '@tldraw/state-react'
 import { ChevronLeft, ChevronRight, Play, X } from 'lucide-react'
 import { Icon, showBreakpoint, unmasked } from './kit/index.js'
 import { SlidePage } from './slide-page.js'
-import { uiText } from './text.js'
+import { useUiText } from './language.js'
 
-const text = uiText.slidesShow
 // Drawn as SVG, as the old show draws its icons.
 const icons = { close: unmasked(X), previous: unmasked(ChevronLeft), next: unmasked(ChevronRight), play: unmasked(Play) }
 
@@ -20,6 +19,7 @@ const icons = { close: unmasked(X), previous: unmasked(ChevronLeft), next: unmas
 // going round, and gives them back to where they were when it closes. `media.slidePage` draws a page;
 // `width` is the window's; `onClose` closes it.
 export function SlidesShow({ interaction, id, media, width, onClose }) {
+  const text = useUiText().slidesShow
   const shown = useValue('slides show', () => JSON.stringify(interaction.getSlidesShow(id)), [interaction, id])
   const show = JSON.parse(shown)
   const section = useRef(null), before = useRef(null)

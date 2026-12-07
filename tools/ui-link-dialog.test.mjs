@@ -9,6 +9,7 @@ import { LinkDialog, linkDialogView } from '../ui/link-dialog.js'
 import { UiRoot } from '../ui/kit/index.js'
 import { uiText } from '../ui/text.js'
 import { memoryTransport } from './renderer-preview/transport.js'
+import { uiTextEn } from '../ui/text-en.js'
 
 // #443 part 6: 编辑链接. The native check link-dialog holds its look, its keys and focus, and what it
 // saves to the old interface's readings; here what it shows for each draft the editing layer keeps.
@@ -17,7 +18,7 @@ async function setup(url = '') {
   const session = await createEditorSession({ actor: 'ui-link-dialog', transport: memoryTransport(snapshot) })
   const interaction = createCanvasInteraction({ session, edgeScrolling: false })
   interaction.select('first')
-  const view = () => linkDialogView(interaction.state.get().linkEditing)
+  const view = () => linkDialogView(interaction.state.get().linkEditing, uiText.linkDialog)
   return { session, interaction, view, close() { interaction.dispose(); session.dispose() } }
 }
 const words = uiText.linkDialog
@@ -59,5 +60,18 @@ test('没在编辑链接时什么也不画；字都在界面文字表里，和�
       name: '编辑链接', close: '关闭', url: 'URL', placeholder: 'https://example.com', hint: '链接将在新标签页中打开。', invalid: '链接必须是有效 URL。',
       cancel: '取消', submit: '继续', clear: '清除',
     })
+  } finally { f.close() }
+})
+
+test('界面语言是英文时，编辑链接的说明和按钮都是英文（#538）', async () => {
+  const f = await setup()
+  try {
+    const english = uiTextEn.linkDialog
+    const view = () => linkDialogView(f.interaction.state.get().linkEditing, english)
+    f.interaction.link({ type: 'open' })
+    assert.equal(view().hint, 'The link opens in a new tab.')
+    f.interaction.link({ type: 'update', url: 'javascript:x' })
+    assert.equal(view().hint, 'The link must be a valid URL.')
+    assert.deepEqual([english.name, english.submit, english.clear, english.cancel], ['Edit Link', 'Continue', 'Clear', 'Cancel'])
   } finally { f.close() }
 })

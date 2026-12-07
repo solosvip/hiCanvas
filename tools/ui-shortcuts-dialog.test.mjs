@@ -5,6 +5,8 @@ import { shortcutGroups } from '../ui/shortcuts-dialog.js'
 import { shortcutKeys } from '../ui/kit/index.js'
 import { uiText } from '../ui/text.js'
 import { creationFixture } from './creation-test-fixture.mjs'
+import { uiTextEn } from '../ui/text-en.js'
+import { noChinese } from './ui-english-render.mjs'
 
 // #459: 键盘快捷方式. The native check shortcuts-dialog holds its look and how it opens and closes
 // to the old interface's readings; here what the editing layer keeps and what each row writes.
@@ -49,7 +51,7 @@ test('进专注模式时关掉开着的对话框（H16），出专注模式不�
 test('每一行写的键都来自编辑层，写不出键的行不出现；七组的次序同旧版', async () => {
   const f = await creationFixture()
   try {
-    const groups = shortcutGroups(f.interaction.tools)
+    const groups = shortcutGroups(f.interaction.tools, uiText)
     assert.deepEqual(groups.map(([id]) => id), ['tools', 'preferences', 'edit', 'view', 'transform', 'text', 'accessibility'])
     for (const [id, rows] of groups) for (const [words, shortcut] of rows) {
       assert.equal(typeof words, 'string', id); assert.ok(shortcutKeys(shortcut).length, words)
@@ -76,12 +78,24 @@ test('每一行写的键都来自编辑层，写不出键的行不出现；七�
 test('工具一组是本产品工具栏上有键的工具，照工具栏的次序；编辑器不给的工具不列', async () => {
   const f = await creationFixture()
   try {
-    const tools = shortcutGroups(f.interaction.tools)[0][1].map(([words, shortcut]) => `${words} ${shortcutKeys(shortcut).join(' ')}`)
+    const tools = shortcutGroups(f.interaction.tools, uiText)[0][1].map(([words, shortcut]) => `${words} ${shortcutKeys(shortcut).join(' ')}`)
     assert.deepEqual(tools, [
       '切换工具锁定 Q', '上传媒体文件 ⌘ U', '标注 C', '选择 V', '手形 H', 'AI 图片 A', '画笔 D', '橡皮 E', '文本 T', '便签 N', '矩形 R', '椭圆形 O',
       '直线 L', '荧光笔 ⇧ D', '激光笔 K', '画框 F', '模拟按下指针 ,',
     ])
-    const fewer = shortcutGroups(['select', 'hand'])[0][1].map(([words]) => words)
+    const fewer = shortcutGroups(['select', 'hand'], uiText)[0][1].map(([words]) => words)
     assert.deepEqual(fewer, ['切换工具锁定', '上传媒体文件', '选择', '手形', '模拟按下指针'])
+  } finally { f.close() }
+})
+
+test('界面语言是英文时，快捷键说明的每一行都是英文，组名也是，没有一个中文字（#538）', async () => {
+  const f = await creationFixture()
+  try {
+    const groups = shortcutGroups(f.interaction.tools, uiTextEn)
+    const words = groups.flatMap(([id, rows]) => [uiTextEn.shortcuts.groups[id], ...rows.map(([row]) => row)])
+    noChinese(words.join('\n'))
+    assert.deepEqual(groups.map(([id]) => uiTextEn.shortcuts.groups[id]),
+      ['Tools', 'Preferences', 'Edit', 'View', 'Transform', 'Text Formatting', 'Accessibility'])
+    assert.ok(words.includes('Toggle Tool Lock') && words.includes('Zoom to Fit') && words.includes('Keyboard Shortcuts'))
   } finally { f.close() }
 })

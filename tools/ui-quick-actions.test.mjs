@@ -7,6 +7,7 @@ import { UiRoot } from '../ui/kit/index.js'
 import { QuickActions } from '../ui/quick-actions.js'
 import { actionsAvailable } from '../ui/actions-menu.js'
 import { creationFixture } from './creation-test-fixture.mjs'
+import { drawInEnglish, noChinese } from './ui-english-render.mjs'
 
 // #439: the rules the old quick buttons and 操作 panel were read to follow on 2026-12-05; the
 // native check holds the new ones to the old readings and steps.
@@ -60,5 +61,14 @@ test('操作面板按选中内容变灰，和旧版一样：对齐拉伸要两�
     assert.deepEqual(read(), [three, 'group'], '三个：全亮，除了编辑链接')
     await f.interaction.runAction('group')
     assert.deepEqual(read(), [[...order.slice(0, -1), 'group'], 'ungroup'], '一个组：最后一格是解组')
+  } finally { f.close() }
+})
+
+test('界面语言是英文时，快捷按钮的名字都是英文，没有一个中文字（#538）', async () => {
+  const f = await creationFixture({ commands: shapes })
+  try {
+    const row = drawInEnglish(f.interaction, h(UiRoot, null, h(QuickActions, { interaction: f.interaction, onError: nothing })))
+    noChinese(row)
+    for (const name of ['Quick Actions', 'Undo', 'Redo', 'Delete', 'Duplicate', 'Actions']) assert.match(row, new RegExp(`aria-label="${name}`))
   } finally { f.close() }
 })

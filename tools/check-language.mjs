@@ -9,7 +9,7 @@ import { parse } from '@babel/parser'
 
 // Each layer's words: the Chinese original and the English, by file and export.
 export const textTables = Object.freeze([
-  { name: '界面层', original: ['ui/text.js', 'uiText'], english: ['ui/text-en.js', 'uiTextEn'], complete: false },
+  { name: '界面层', original: ['ui/text.js', 'uiText'], english: ['ui/text-en.js', 'uiTextEn'], complete: true },
 ])
 
 // Where Chinese stays for good, and why.

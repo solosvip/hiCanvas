@@ -2,9 +2,8 @@ import { createElement as h, useRef, useState } from 'react'
 import { useValue } from '@tldraw/state-react'
 import { Lock, LockOpen } from 'lucide-react'
 import { Icon, aiMark, aiMarkMin, unmasked } from './kit/index.js'
-import { uiText } from './text.js'
+import { useUiText } from './language.js'
 
-const text = uiText.stylePanel.aiFrame
 const letters = Object.freeze({ w: 'W', h: 'H' })
 // A size typed into a field: a positive number, or null for anything else (nothing, words, zero).
 export const typedSize = typed => { const n = Number(typed); return typed.trim() && Number.isFinite(n) && n > 0 ? n : null }
@@ -21,6 +20,7 @@ const mark = ({ w, h: height }) => {
 // as it is typed (the other size follows while the proportion is locked); Enter or leaving it keeps
 // the draft, Esc puts it back, as does leaving it with something that is not a size in it.
 function SizeField({ axis, size, disabled, edit }) {
+  const text = useUiText().stylePanel.aiFrame
   const [typed, setTyped] = useState(null)
   const putBack = useRef(false)
   const leave = () => {
@@ -53,6 +53,7 @@ function SizeField({ axis, size, disabled, edit }) {
 // the proportion between them; 比例: the seven proportions, the one the frame has marked. Each
 // change is one step to undo; the editing layer keeps the sizes in bounds (#195).
 export function AiFrameSize({ interaction, onError }) {
+  const text = useUiText().stylePanel.aiFrame
   const shown = useValue('ai frame size', () => {
     const q = interaction.getAiFrameSize()
     return JSON.stringify(q.id ? { w: q.w, h: q.h, locked: q.locked, ratio: q.ratio, available: q.available, presets: q.presets } : null)

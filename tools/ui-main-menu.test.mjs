@@ -7,6 +7,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { UiRoot } from '../ui/kit/index.js'
 import { MainMenu, mainMenuState } from '../ui/main-menu.js'
 import { creationFixture } from './creation-test-fixture.mjs'
+import { drawInEnglish, noChinese } from './ui-english-render.mjs'
 
 // #457: which rows the old main menu showed and greyed on 2026-12-05, read with nothing, one, two
 // and a group chosen, with a locked object and on an empty board; the native check holds the new one
@@ -120,5 +121,15 @@ test('编辑里合适的几行：固定宽度文字有自动大小，画框有�
     assert.deepEqual(shown(['shape:auto']), [])
     assert.deepEqual(shown(['shape:frame']), ['fit-frame', 'remove-frame'])
     assert.deepEqual(shown(['shape:embed']), ['bookmark'])
+  } finally { f.close() }
+})
+
+test('界面语言是英文时，主菜单按钮叫 Menu，没有一个中文字（菜单里的行由文字表对照检查管，#538）', async () => {
+  const f = await fixture()
+  try {
+    const markup = drawInEnglish(f.interaction, h(UiRoot, null, h(MainMenu, { interaction: f.interaction, navigate: nothing, onError: nothing })))
+    noChinese(markup)
+    assert.match(markup, /aria-label="Menu"/)
+    assert.match(markup, /title="Menu"/)
   } finally { f.close() }
 })

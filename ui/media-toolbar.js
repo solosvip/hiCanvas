@@ -8,10 +8,10 @@ import { PageEditButton } from './page-edit-button.js'
 import { CropParts, ImageParts, toolbarButton as button } from './image-toolbar.js'
 import { press } from './row-button.js'
 import { Icon, IconButton, unmasked } from './kit/index.js'
-import { uiText } from './text.js'
+import { useUiText } from './language.js'
 
-const text = uiText.imageToolbar
-const words = { image: uiText.imageToolbar, video: uiText.videoToolbar, web: uiText.webToolbar, film: uiText.filmToolbar, slides: uiText.slidesToolbar }
+// Each kind's toolbar words in the table `all`.
+const wordsOf = all => ({ image: all.imageToolbar, video: all.videoToolbar, web: all.webToolbar, film: all.filmToolbar, slides: all.slidesToolbar })
 
 // The toolbar over a chosen image, video, web page, film or slide set (#443), whichever the editing layer
 // says is chosen: the image's (image-toolbar.js), a page's or film's 导出, a slide set's, or the video's, as the old one on
@@ -25,6 +25,7 @@ const words = { image: uiText.imageToolbar, video: uiText.videoToolbar, web: uiT
 // slide set; `onPresent(id)` opens a slide set's show. A slide set's shows locked too (chosen with the right button),
 // as the old one's.
 export function MediaToolbar({ interaction, media, onPresent, onError }) {
+  const words = wordsOf(useUiText())
   const shown = useValue('media toolbar', () => JSON.stringify(interaction.getMediaToolbar()), [interaction])
   const chosen = JSON.parse(shown)
   if (!chosen || !chosen.editable && chosen.kind !== 'slides') return null
@@ -39,6 +40,7 @@ export function MediaToolbar({ interaction, media, onPresent, onError }) {
 }
 
 function VideoParts({ interaction, chosen, media, run }) {
+  const text = useUiText().imageToolbar
   return h(Fragment, null,
     button('tool.video-replace', { icon: ImageUp, label: text.replace, onClick: () => run(() => media.replace(chosen.id)) }),
     button('tool.video-download', { icon: Download, label: text.download, disabled: !chosen.file, onClick: () => run(() => media.download(chosen.file)) }),
@@ -65,13 +67,14 @@ function PageParts({ chosen, media }) {
 // how to add them), a labelled tool as 按标注修改 is, with the old one's icon drawn as SVG; and once it
 // has pages, 按标注修改 (annotation-buttons.js).
 function SlidesParts({ chosen, media, onPresent }) {
+  const words = useUiText().slidesToolbar
   return h(Fragment, null, h(ExportMenu, {
     key: chosen.id, testId: `tool.cowart-export-slides-${chosen.id}`, formats: ['image', 'html'], disabled: !chosen.pages,
     run: (format, options) => media.exportSlides(chosen.id, format, options),
   }), h(IconButton, {
-    'data-testid': 'tool.cowart-slides-present', className: 'ui-tool-labelled ui-slides-present', label: words.slides.present, tooltipSide: 'top',
+    'data-testid': 'tool.cowart-slides-present', className: 'ui-tool-labelled ui-slides-present', label: words.present, tooltipSide: 'top',
     tabIndex: -1, onClick: () => onPresent(chosen.id),
-  }, h(Icon, { icon: present, small: true }), h('span', { className: 'ui-annotation-name' }, words.slides.present)),
+  }, h(Icon, { icon: present, small: true }), h('span', { className: 'ui-annotation-name' }, words.present)),
   chosen.pages > 0 && h(AnnotationButtons, { targetId: chosen.id, shown: ['slides-edit'], send: media.annotate }))
 }
 const present = unmasked(Play)
@@ -79,6 +82,9 @@ const present = unmasked(Play)
 // The description, written straight into the editing layer's draft; the field takes the focus with
 // what is written in it selected, as the old one's, so that typing replaces it.
 function AltParts({ interaction, chosen, run }) {
+  const all = useUiText()
+  const text = all.imageToolbar
+  const words = wordsOf(all)
   const field = useRef(null)
   useEffect(() => {
     field.current?.focus({ preventScroll: true })
