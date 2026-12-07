@@ -1,3 +1,4 @@
+import { uiText } from '../../ui/text.js'
 import { readNavigation } from './navigation-scenario.mjs'
 import { readQuickActions } from './quick-actions-scenario.mjs'
 import { readMainMenu } from './main-menu-scenario.mjs'
@@ -66,9 +67,11 @@ export const readingParts = Object.freeze({
         if (!look) continue
         look.box[2] = ownWords
         look.words.at[2] = ownWords
-        if (old) look.words.text = '退出手写笔模式'
+        if (old) look.words.text = uiText.navigation.exitPen
       }
-      for (const [id, box] of pen?.far ?? []) if (id === 'helper-buttons.exit-pen-mode') box[2] = ownWords
+      for (const [id, box] of pen?.far ?? []) {
+        if (id === 'helper-buttons.exit-pen-mode') box[2] = ownWords
+      }
     },
   },
   // The quick buttons at the top left and the 操作 panel (#439). The old name of 逆时针旋转 leaves

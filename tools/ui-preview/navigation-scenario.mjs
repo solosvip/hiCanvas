@@ -155,14 +155,12 @@ export async function readNavigation(driver, { theme = 'light' } = {}) {
   // draws again. How many strokes each draws is read in one place, before and after it.
   const drawn = () => driver.run(`document.querySelectorAll('[data-shape-type="draw"]').length`)
   const stroke = async (from, pointerType) => {
-    const before = await drawn(), press = { button: 'left', clickCount: 1, pointerType }
-    await driver.cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: from[0], y: from[1], pointerType })
-    await driver.cdp('Input.dispatchMouseEvent', { type: 'mousePressed', x: from[0], y: from[1], buttons: 1, force: 0.5, ...press })
-    for (let i = 1; i <= 12; i++) {
-      const at = { x: from[0] + 25 * i, y: from[1] + (i % 2) * 6 }
-      await driver.cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', ...at, button: 'left', buttons: 1, force: 0.5, pointerType })
-    }
-    await driver.cdp('Input.dispatchMouseEvent', { type: 'mouseReleased', x: from[0] + 300, y: from[1], buttons: 0, ...press })
+    const before = await drawn()
+    const held = { buttons: 1, force: 0.5, pointerType }
+    await driver.mouse('mouseMoved', ...from, { pointerType })
+    await driver.mouse('mousePressed', ...from, held)
+    for (let i = 1; i <= 12; i++) await driver.mouse('mouseMoved', from[0] + 25 * i, from[1] + (i % 2) * 6, held)
+    await driver.mouse('mouseReleased', from[0] + 300, from[1], { pointerType })
     await driver.wait(600)
     return (await drawn()) - before
   }
@@ -175,7 +173,8 @@ export async function readNavigation(driver, { theme = 'light' } = {}) {
   r.pen.far = await read(driver, 't => t.helpers().map(id => [id, t.helper(id).box])')
   await move(await at(exit), 900)
   r.pen.hovered = await read(driver, `t => [t.helper('${exit}'), t.hint('${exit}')]`)
-  await driver.click(...await at(exit)); await move(away, 600)
+  await driver.click(...await at(exit))
+  await move(away, 600)
   r.pen.exited = [await read(driver, 't => t.helpers()'), await stroke([300, 600], 'mouse')]
   return r
 }

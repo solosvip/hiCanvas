@@ -60,6 +60,14 @@ test('窗口 580 及以下整块导航不显示；小地图展开还是收起按
   } finally { delete globalThis.localStorage; f.close() }
 })
 
+// A helper button drawn by itself: under the old one's test id, named by its words alone, as the old
+// ones, which have no name of their own for a screen reader.
+function shownHelper(markup, id, words) {
+  assert.match(markup, new RegExp(`data-testid="helper-buttons.${id}"`))
+  assert.match(markup, new RegExp(`<span class="ui-button-label">${words}</span>`))
+  assert.doesNotMatch(markup, /<button[^>]*aria-label/, '旧版按钮没有另起读屏名字，靠字本身')
+}
+
 // Clicking it, and the view going back, is the native check's (readings-check.mjs navigation).
 test('返回内容只在内容全在视野外时出现，名字就是按钮上的字', async () => {
   const f = await creationFixture({ commands: [shape] })
@@ -67,10 +75,7 @@ test('返回内容只在内容全在视野外时出现，名字就是按钮上�
     const draw = () => renderToStaticMarkup(h(UiRoot, null, h(BackToContent, { interaction: f.interaction, navigate: nothing, onError: nothing })))
     assert.equal(draw().includes('helper-buttons.back-to-content'), false, '内容在视野里时不出现')
     f.interaction.setCamera({ x: -5000, y: -5000, z: 1 })
-    const far = draw()
-    assert.match(far, /data-testid="helper-buttons.back-to-content"/)
-    assert.match(far, /<span class="ui-button-label">返回内容<\/span>/)
-    assert.doesNotMatch(far, /<button[^>]*aria-label/, '旧版按钮没有另起读屏名字，靠字本身')
+    shownHelper(draw(), 'back-to-content', '返回内容')
   } finally { f.close() }
 })
 
@@ -84,10 +89,7 @@ test('退出手写笔模式只在用笔画过以后出现，名字就是按钮�
     f.pointer('down', 400, 400, { pointerType: 'pen', pressure: 0.5 })
     f.pointer('move', 440, 410, { pointerType: 'pen', pressure: 0.5 })
     await f.pointer('up', 480, 400, { pointerType: 'pen', pressure: 0 })
-    const shown = draw()
-    assert.match(shown, /data-testid="helper-buttons.exit-pen-mode"/)
-    assert.match(shown, /<span class="ui-button-label">退出手写笔模式<\/span>/)
-    assert.doesNotMatch(shown, /<button[^>]*aria-label/, '旧版按钮没有另起读屏名字，靠字本身')
+    shownHelper(draw(), 'exit-pen-mode', '退出手写笔模式')
     f.interaction.setPenMode(false)
     assert.equal(draw().includes('helper-buttons.exit-pen-mode'), false, '退出以后不见')
   } finally { f.close() }
