@@ -2386,13 +2386,21 @@ F23/F24在独立export合成预览由编辑动作表登记，右键/编辑菜单
 - 宿主（新编辑器宿主、画板首页、设置、图片结果、模型设置）共用一张两种语言的文字表；这一单写完新编辑器宿主的部分，其余在 #541。
 - 出错和提示只带「哪一句＋要填的值」，到显示的地方才按当时的界面语言写成句子：
   - 已经显示着的提示条、保存失败的说明、冲突的说明，换语言时就地换，剩下的时间照旧；
-  - 经过编辑层的出错和粘贴说明也带着这两样，所以一样按语言说。
-- 中文和以前一字不差（旧版对照、旧测试照旧全等）；以前接在一起的句子改成整句加占位：
+  - 经过编辑层的出错和粘贴说明也带着这两样，所以一样按语言说；
+  - 新界面里显示宿主出错的地方（AI 生成面板、导出菜单、模型列表）由宿主按界面语言说，界面层自己不认宿主的表。
+  - 切换画板、关窗口前没存上时，桌面外壳和画板菜单直接读出错的字：宿主在拒绝的那一刻按当时的界面语言写好。
+- 以前接在一起的句子改成整句加占位：
   - 中文照旧用顿号、分号连；
-  - 英文按英文的列举习惯用逗号和 and 连。
-- 只有程序有毛病才会出的错（以前是一句英文的内部说明），统一显示「这一步没做成（代码）」，详细说明留在出错记录里给日志看。
+  - 英文按英文的列举习惯用逗号和 and 连，别人给的原因没有句号就补上。
+- 只有程序有毛病才会出的错，统一显示「这一步没做成（代码）」，详细说明写进窗口的日志：
+  - 共 17 处，以前各是一句中文的内部说明（如「扁平化渲染回执无效」）；
+  - 代码是 clipboard-text、html-sanitizer、html-sanitizer-context、iframe-parser、iframe-parser-context、copy-image-result、flatten-setup、flatten-count、flatten-render、flatten-svg、flatten-receipt、media-import-token、svg-prepared、output-detached、output-attached；
+  - 另有两处（svg-preview、video-preview）只在开发用的预览页上会出现。
+- 除此以外，中文和以前一字不差（旧版对照、旧测试照旧全等）。
+- 英文里的叫法照新界面：图片叫 image，按标注修改叫 Edit by Annotations。
+- 宿主给出的每一句的名字都要在中英两张表里、表里每一句都要有地方用，测试强制（写错一个名字就报红）。
 - 本机服务和编辑层自己说的原因还是中文，按语言说在 #542–#544；交给生图模型和 Agent 的提示词是写给 AI 看的，不跟界面语言。
 
 | AI 已自测及防止的问题 | 需用户验证（操作 → 期望） |
 | --- | --- |
-| `tools/app-language.test.mjs`：出错按语言写出、套着的那句也跟着；程序毛病的统一说法；本机服务没回应和拒绝的说法；剪贴板出错、粘贴 Excalidraw 的说明和存不上的出错经过编辑层还能按语言说——防英文下漏出中文、换语言后还是旧的。`tools/new-editor-toasts.test.mjs`：换语言时提示条就地换、不重新计时。`tools/persistenceFeedback.test.mjs`：英文下没存的几样用逗号和 and 连。`tools/new-editor-conflict-backup.test.mjs`：冲突说明和按钮在英文下、换语言时就地换、按钮能不能按不变。`tools/new-editor-request-feedback.test.mjs`、`tools/annotation-send.test.mjs`、`tools/external-clipboard.test.mjs`、`tools/bookmark-media-client.test.mjs`：每种提示英文一句、中文一字不差。`tools/language-check.test.mjs`：两张表对得上、宿主写新中文报红。 | 开发版地址加 `?editor=new&lang=en` 打开一个画板 → 左上的设置、画板、图片结果按钮是英文；关掉本机服务再画一笔 → 保存失败的说明和按钮是英文。去掉 `&lang=en` 刷新 → 全是中文、和以前一样。 |
+| `tools/app-language.test.mjs`：出错按语言写出、套着的那句也跟着；程序毛病的统一说法；本机服务没回应和拒绝的说法；剪贴板出错、粘贴 Excalidraw 的说明和存不上的出错经过编辑层还能按语言说；每一句的名字都在两张表里（故意写错一个会报红）；指到一组或对象自带的东西不会出怪字——防英文下漏出中文、换语言后还是旧的。`tools/generation-panel.test.mjs`：模型列表读不到时，英文下的说明是英文、中文一字不差。`tools/new-editor-save-guard.test.mjs`：切换画板前没存上的说明在英文下是英文。`tools/new-editor-toasts.test.mjs`：换语言时提示条就地换、不重新计时。`tools/persistenceFeedback.test.mjs`：英文下没存的几样用逗号和 and 连。`tools/new-editor-conflict-backup.test.mjs`：冲突说明和按钮在英文下、换语言时就地换、按钮能不能按不变。`tools/new-editor-request-feedback.test.mjs`、`tools/annotation-send.test.mjs`、`tools/external-clipboard.test.mjs`、`tools/bookmark-media-client.test.mjs`：每种提示英文一句、中文一字不差。`tools/language-check.test.mjs`：两张表对得上、宿主写新中文报红。 | 开发版地址加 `?editor=new&lang=en` 打开一个画板 → 左上的设置、画板、图片结果按钮是英文；关掉本机服务再画一笔 → 保存失败的说明和按钮是英文。去掉 `&lang=en` 刷新 → 全是中文、和以前一样。 |

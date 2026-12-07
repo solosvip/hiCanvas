@@ -3,6 +3,8 @@ import App from '../editor/App.jsx'
 import { openingOptions, wantsNewEditor } from '../new-editor/switch.js'
 import { initializeConversation } from './client.js'
 import { BoardHome } from './BoardHome.jsx'
+import { appWords } from '../app-language.js'
+import { openingLanguage } from '../new-editor/language.js'
 
 // The new editor only in development builds (#395); production builds drop it entirely.
 // Asked before the board's address replaces the page's, which drops `?editor=` (and `?ui=`, `?lang=`).
@@ -10,7 +12,9 @@ const NewEditor = import.meta.env.DEV ? lazy(() => import('../new-editor/NewEdit
 const local = () => { try { return window.localStorage } catch { return null } }
 const newEditorOn = import.meta.env.DEV && wantsNewEditor({ search: window.location.search, storage: local() })
 const openWith = newEditorOn ? openingOptions({ search: window.location.search }) : null
-const opening = <main className="cowart-status" role="status">正在打开画板…</main>
+// In the 界面语言 the new editor will open in (#540); the old one is in 简体中文.
+const openingWords = appWords(newEditorOn ? openingLanguage(window, openWith.previewLanguage) : 'zh-cn').editor.openingBoard
+const opening = <main className="cowart-status" role="status">{openingWords}</main>
 
 export function ConversationApp() {
   const [ready, setReady] = useState(false)

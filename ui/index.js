@@ -8,11 +8,12 @@ import { CanvasUi } from './canvas-ui.js'
 // CanvasUi).
 export { CanvasUi }
 
-export function mountCanvasUi(host, { interaction, beginToolDrag, navigate, attachMinimap, media, menuExtras, generation, onError }) {
+export function mountCanvasUi(host, { interaction, beginToolDrag, navigate, attachMinimap, media, menuExtras, generation, onError, describe }) {
   const element = host.ownerDocument.createElement('div')
   element.className = 'ui-canvas-host'
   host.append(element)
   const root = createRoot(element)
-  root.render(h(StrictMode, null, h(CanvasUi, { interaction, beginToolDrag, navigate, attachMinimap, media, menuExtras, generation, onError })))
+  const ui = { interaction, beginToolDrag, navigate, attachMinimap, media, menuExtras, generation, onError, describe }
+  root.render(h(StrictMode, null, h(CanvasUi, ui)))
   return { unmount: () => { root.unmount(); element.remove() } }
 }

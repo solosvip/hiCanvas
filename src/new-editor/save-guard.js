@@ -1,7 +1,7 @@
 import { react } from '@tldraw/state'
 import { createPersistenceFeedback } from '../persistenceFeedback.js'
 import { offerNavigationGuard } from '../canvasNavigation.js'
-import { appError } from '../app-language.js'
+import { appError, appSaid, describe, followLanguage } from '../app-language.js'
 
 // While something is not saved, the old app's notice and its 「重试保存」 button
 // (src/persistenceFeedback.js), and the same guards before leaving (#397). Measured in the old app
@@ -48,7 +48,7 @@ export function guardSaves({ host, notices = host, session, onRetry = () => {}, 
     retryBoard()
   }
   const feedback = createPersistenceFeedback(notices, () => { retryBoard(); onRetry() }, unsaved, { language })
-  const stopRelabelling = react('new editor save feedback language', () => { language(); feedback.relabel() })
+  const stopRelabelling = followLanguage('new editor save feedback language', language, () => feedback.relabel())
   const stopWatching = react('new editor save feedback', () => {
     const { pending, isSubmitting, isGestureActive } = session.state.get()
     if (pending) feedback.failed('canvas')
@@ -62,7 +62,12 @@ export function guardSaves({ host, notices = host, session, onRetry = () => {}, 
       timer = null
     } else if (timer === null) timer = setTimeout(retryLater, Math.min(RETRY_AFTER_MS * 2 ** retries, RETRY_AT_MOST_MS))
   })
-  async function prepareNavigation() {
+  // Read as it is by those outside the host (the desktop shell, the board menu: #546, #541), what
+  // refuses is said in the 界面语言 now; its wording stays on it, to be said again where it is shown.
+  const prepareNavigation = () => waitForSaves().catch(error => {
+    throw Object.assign(new Error(describe(error, language()), { cause: error }), { code: error.code, wording: error.wording })
+  })
+  async function waitForSaves() {
     await session.whenIdle()
     if (unanswered()) {
       try { await session.retry() } catch { /* 还没存上：下面照实说。 */ }
@@ -72,7 +77,7 @@ export function guardSaves({ host, notices = host, session, onRetry = () => {}, 
     // The old app's words: leaving waits for what is being changed, and its save refuses while the
     // board is in a version conflict.
     if (isGestureActive) throw appError('changedWhileSaving')
-    if (pending?.reason === 'unsaved') throw appError('unsaved', [pending.error?.message ? pending.error : appError('noReply')])
+    if (pending?.reason === 'unsaved') throw appError('unsaved', [pending.error?.message ? pending.error : appSaid('noReply')])
     if (pending) throw appError('conflictFirst')
   }
   const withdraw = offerNavigationGuard(view, prepareNavigation)

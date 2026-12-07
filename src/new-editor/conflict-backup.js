@@ -1,7 +1,7 @@
 import { react } from '@tldraw/state'
 import { isEqual } from '@tldraw/utils'
 import { backupCanvas } from '../backupCanvas.js'
-import { appError, appWords, describe } from '../app-language.js'
+import { appError, appWords, describe, followLanguage } from '../app-language.js'
 
 // Work the service will not take as it is (a version conflict, or a refusal): back it up first,
 // then load the latest board (#398). The old app's notice, words and order (src/editor/App.jsx,
@@ -17,8 +17,8 @@ const stuckOf = state => ['conflict', 'rejected'].includes(state.pending?.reason
 // refusal of this kind: it sends the whole board. The service's reason, then the same request.
 const askFor = pending => pending.reason === 'conflict' ? words => words.conflict.changed
   : (words, language) => words.conflict.refused(describe(pending.error, language))
-// Which of those it is: said again only when that changes.
-const askedOf = pending => `${pending.reason} ${pending.error?.message ?? ''}`
+// Which of those it is: said again only when that changes (a conflict always says the same).
+const askedOf = pending => pending.reason === 'conflict' ? 'conflict' : `rejected ${pending.error?.message ?? ''}`
 
 // `session` is the editor runtime, the notice goes first into `notices`, `forgetHistory()`
 // clears this window's undo history on the service, `backup(store)` saves the records and
@@ -122,7 +122,7 @@ export function offerConflictBackup({ notices, session, forgetHistory, backup = 
     // Stuck for another reason now (refused, then in conflict): say so.
     else if (pending && askedOf(pending) !== asked) { asked = askedOf(pending); tell(askFor(pending)) }
   })
-  const stopRelabelling = react('new editor conflict backup language', () => { language(); if (notice) tell() })
+  const stopRelabelling = followLanguage('new editor conflict backup language', language, () => { if (notice) tell() })
   // Edits made after the backup are not in it. The first one ends it, so a large board is
   // compared once, not on every change (the old app counts changes).
   const stopListening = session.store.listen(() => { if (backedUp && !holdsBoard()) backUpAgain() }, { scope: 'document' })

@@ -1,7 +1,6 @@
 import { CircleX, Info } from 'lucide'
 import { iconMarkup } from '../../renderer/icons.js'
-import { react } from '@tldraw/state'
-import { appWords } from '../app-language.js'
+import { appWords, followLanguage, say } from '../app-language.js'
 
 // Short notices at the bottom right of the window (#399), as the old app shows them. Seen in the
 // old app on synthetic boards, 2026-12-04:
@@ -21,7 +20,6 @@ const icons = { info: iconMarkup(Info), error: iconMarkup(CircleX) }
 // urgently, as the old app's are; the notices stay plain list items.
 export function createToasts(list, { language = () => 'zh-cn', setTimer = setTimeout, clearTimer = clearTimeout, now = Date.now } = {}) {
   const document = list.ownerDocument, shown = new Map()
-  const say = words => typeof words === 'function' ? words(appWords(language()), language()) : words
   list.setAttribute('aria-live', 'assertive')
   const part = (tag, className, text) => {
     const element = document.createElement(tag)
@@ -70,15 +68,15 @@ export function createToasts(list, { language = () => 'zh-cn', setTimer = setTim
   }
   // Only the icon and the words change: 「关闭」 stays put, keeping the keyboard if it is on it.
   function fill(toast) {
-    const { title, description, severity } = toast.words, said = say(description)
+    const { title, description, severity } = toast.words, said = say(description, language())
     toast.icon.innerHTML = icons[severity] ?? icons.info
-    toast.text.replaceChildren(part('p', 'hicanvas-toast-title', say(title)))
+    toast.text.replaceChildren(part('p', 'hicanvas-toast-title', say(title, language())))
     if (said) toast.text.append(part('p', 'hicanvas-toast-description', said))
     toast.element.dataset.severity = severity
     toast.close.textContent = appWords(language()).editor.close
   }
   // Said again in the new language where each is: the time left and the keyboard on 「关闭」 stay as they are.
-  const stopRelabelling = react('short notices language', () => { language(); for (const toast of shown.values()) fill(toast) })
+  const stopRelabelling = followLanguage('short notices language', language, () => { for (const toast of shown.values()) fill(toast) })
   function show({ id, title, description = '', severity = 'info', keepOpen = false }) {
     let toast = shown.get(id)
     if (!toast) {

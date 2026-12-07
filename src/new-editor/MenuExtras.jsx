@@ -8,7 +8,7 @@ import { ImageResultsDialog } from '../conversations/ImageResultsDialog.jsx'
 import { ModelProvider, useModels } from '../image-models/ModelContext.jsx'
 import { SettingsDialog } from '../image-models/SettingsDialog.jsx'
 import { followSettingsModels } from './image-generation.js'
-import { AppLanguage, useAppWords } from '../app-language.js'
+import { AppLanguage, useAppWords } from '../app-language-react.js'
 
 // hiCanvas's own buttons in the row at the top left, after the main menu (#446), as the old editor's on
 // 2026-12-06: 设置, the board's name (画板菜单: switch, new, rename, delete) and 图片结果, each with the

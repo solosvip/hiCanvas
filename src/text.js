@@ -1,7 +1,8 @@
 // The app's own words in 简体中文 (spec #536, ADR 0023): the new editor's host (#540), joined by
 // 画板首页, the settings, the image results and the model settings (#541). The English is in
 // text-en.js, part for part; app-language.js gives the one in use. The words are the old app's,
-// so that nothing changes in Chinese. A sentence with values to fill in is a function.
+// so that nothing changes in Chinese, except where only a fault in the program can be the reason:
+// one sentence with which (errors.fault, spec #536). A sentence with values to fill in is a function.
 
 // The notes of an Excalidraw paste (src/new-editor/clipboard-excalidraw.js), each what it did that many times.
 const excalidrawNotes = Object.freeze({
@@ -15,7 +16,7 @@ const excalidrawNotes = Object.freeze({
 export const appText = Object.freeze({
   // The new editor's frame (NewEditor.jsx) and its board (mount.js).
   editor: Object.freeze({
-    name: 'hiCanvas 无限画布', canvas: '画板', opening: '正在加载画布…', failed: message => `画板打不开：${message}`, retry: '重试',
+    name: 'hiCanvas 无限画布', canvas: '画板', openingBoard: '正在打开画板…', opening: '正在加载画布…', failed: message => `画板打不开：${message}`, retry: '重试',
     error: message => `操作失败：${message}`, toasts: '通知', close: '关闭',
   }),
   // hiCanvas's own buttons in the row at the top left (MenuExtras.jsx, #446).

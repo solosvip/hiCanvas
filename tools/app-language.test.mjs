@@ -1,11 +1,17 @@
 import './test-sandbox.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { appError, appFault, appWords, describe, wording } from '../src/app-language.js'
+import { readdirSync, readFileSync } from 'node:fs'
+import { join, relative } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { parse } from '@babel/parser'
+import { appText } from '../src/text.js'
+import { appTextEn } from '../src/text-en.js'
+import { appError, appFault, appSaid, appWords, describe, say, wording } from '../src/app-language.js'
 import { createCanvasChannel } from '../src/new-editor/channel.js'
 import { parseExternalClipboard } from '../src/new-editor/clipboard-external.js'
 import { openingLanguage } from '../src/new-editor/language.js'
-import { buildAiImageGenerationPrompt } from '../src/agent-prompts.js'
+import { buildImageModelPrompt } from '../src/agent-prompts.js'
 import { creationFixture } from './creation-test-fixture.mjs'
 
 // #540: the app's own words (the new editor's host first) said in the 界面语言 where they are shown.
@@ -91,6 +97,73 @@ test('画板打开前的语言：预览时照预览，放出前一律简体中�
 })
 
 test('交给生图模型的提示词照旧是中文（写给 AI 看，规格 #536 不做）', () => {
-  assert.equal(buildAiImageGenerationPrompt({ userPrompt: '  ', width: 512, height: 683 }), '参考所提供的图片生成新图片。\n画面比例参考：512:683。')
-  assert.equal(buildAiImageGenerationPrompt({ userPrompt: '一只猫', width: 3, height: 4 }), '一只猫\n画面比例参考：3:4。')
+  assert.equal(buildImageModelPrompt({ userPrompt: '  ', width: 512, height: 683 }), '参考所提供的图片生成新图片。\n画面比例参考：512:683。')
+  assert.equal(buildImageModelPrompt({ userPrompt: '一只猫', width: 3, height: 4 }), '一只猫\n画面比例参考：3:4。')
+})
+
+// The names of sentences the host's code gives (appError, appSaid, appFault, and those handed on to
+// them: boardSaved, frameFor, an Excalidraw paste's `invalid`, annotation-send's `busy`), found in its source:
+// every one is in both tables, and every sentence of `errors` is named somewhere. A name mistyped would
+// otherwise be said as the name itself, found only when someone meets it.
+const root = fileURLToPath(new URL('../', import.meta.url))
+const sources = dir => readdirSync(join(root, dir), { withFileTypes: true }).flatMap(entry =>
+  entry.isDirectory() ? sources(join(dir, entry.name)) : /\.jsx?$/.test(entry.name) ? [join(dir, entry.name)] : [])
+const handedOn = {
+  appError: [0, 'errors.'], appSaid: [0, 'errors.'], boardSaved: [1, 'errors.'], frameFor: [1, 'errors.'], saved: [0, 'errors.'],
+  invalid: [0, 'errors.excalidraw.'],
+}
+function namedIn(source) {
+  const names = [], ast = parse(source, { sourceType: 'module', plugins: ['jsx'] })
+  const literals = node => !node || typeof node !== 'object' ? [] : node.type === 'StringLiteral' ? [node.value]
+    : Object.entries(node).flatMap(([key, value]) => key === 'loc' ? [] : Array.isArray(value) ? value.flatMap(literals) : literals(value))
+  const walk = node => {
+    if (!node || typeof node !== 'object') return
+    if (Array.isArray(node)) { node.forEach(walk); return }
+    const call = node.type === 'CallExpression' && handedOn[node.callee?.name]
+    if (call) names.push(...literals(node.arguments[call[0]]).map(name => call[1] + name))
+    if (node.type === 'VariableDeclarator' && node.id?.name === 'busy' && node.init?.type === 'ObjectExpression') {
+      names.push(...literals(node.init).map(name => `errors.${name}`))
+    }
+    for (const [key, value] of Object.entries(node)) if (key !== 'loc' && value && typeof value === 'object') walk(value)
+  }
+  walk(ast.program)
+  return names
+}
+
+test('宿主给出的每一句的名字都在中英两张表里，表里 errors 的每一句都有地方用（#540）', () => {
+  const worded = /from '\.{1,2}\/(?:\.\.\/)?app-language\.js'|^export function appError/m
+  const files = sources('src').filter(file => worded.test(readFileSync(join(root, file), 'utf8')))
+  const named = new Map()
+  for (const file of files) for (const name of namedIn(readFileSync(join(root, file), 'utf8'))) named.set(name, relative(root, join(root, file)))
+  assert.ok(named.size > 80, `找到的名字太少（${named.size}），扫描可能漏了`)
+  const at = (table, key) => key.split('.').reduce((part, name) => part?.[name], table)
+  for (const [name, file] of named) {
+    for (const table of [appText, appTextEn]) assert.ok(['string', 'function'].includes(typeof at(table, name)), `${file} 用的 ${name} 不在表里`)
+  }
+  const sentences = (table, prefix) => Object.entries(table).flatMap(([key, value]) =>
+    value && typeof value === 'object' ? sentences(value, `${prefix}${key}.`) : [`${prefix}${key}`])
+  const unused = sentences(appText.errors, 'errors.').filter(name => !named.has(name))
+  assert.deepEqual(unused, [], '表里有没人用的句子')
+})
+
+test('提示和值不是出错：appSaid 只带中文和说法；名字不在表里时说出名字，不会是空的', () => {
+  const said = appSaid('cleanupLeft')
+  assert.ok(!(said instanceof Error))
+  assert.deepEqual([said.message, describe(said, 'en')], ['本次临时文件未完全清理，请稍后重试。', 'Some temporary files weren’t cleaned up; try again later.'])
+  assert.equal(appSaid('noSuchSentence').message, 'errors.noSuchSentence')
+  assert.equal(say(words => words.editor.close, 'en'), 'Close')
+  assert.equal(say('原样', 'en'), '原样')
+})
+
+test('表里的一组不是一句：说法指到一组、或指到对象自带的东西，都照它自己的话', () => {
+  assert.equal(describe({ message: '原话', wording: wording('errors.excalidraw') }, 'en'), '原话')
+  for (const key of ['errors.constructor', 'toString', 'errors.__proto__']) assert.equal(describe({ message: '原话', wording: wording(key) }, 'en'), '原话')
+})
+
+test('英文里接别人的原因：没有句号补上，没有原因就不留冒号；中文照旧', () => {
+  const then = ' Back them up first, then load the latest canvas.'
+  assert.equal(appWords('en').conflict.refused('Revision mismatch'), `The local service didn’t take your changes: Revision mismatch.${then}`)
+  assert.equal(appWords('en').conflict.refused('版本不对。'), `The local service didn’t take your changes: 版本不对。${then}`)
+  assert.equal(appWords('en').conflict.refused(''), `The local service didn’t take your changes.${then}`)
+  assert.equal(appWords('zh-cn').conflict.refused('版本不对。'), '本机服务没有收下当前修改：版本不对。请先备份，再加载最新画布。')
 })

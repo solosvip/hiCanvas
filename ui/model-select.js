@@ -1,6 +1,6 @@
 import { createElement as h, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Check, ChevronDown } from 'lucide-react'
-import { useUiText } from './language.js'
+import { useDescribe, useUiText } from './language.js'
 
 // The old one's chevron and tick, drawn as SVG at its size.
 const mark = { size: 16, strokeWidth: 2, 'aria-hidden': true }
@@ -11,17 +11,18 @@ const mark = { size: 16, strokeWidth: 2, 'aria-hidden': true }
 // (Esc only that: the panel and its frame stay, where the old one lets the frame go). `models` is the
 // host's: `get()` what it knows ({ models: [{ id, name }], activeModelId, loading, error }, the same
 // object while nothing changes), `subscribe(listener)`, and `select(id)`, which chooses one for every
-// panel. What fails to be chosen is said below it.
+// panel. What fails to be chosen, or to be read (`error`: words, or the host's failure), is said below it.
 export function ModelPicker({ models, disabled }) {
-  const text = useUiText().generationPanel
+  const text = useUiText().generationPanel, describe = useDescribe()
   const known = useSyncExternalStore(models.subscribe, models.get, models.get)
-  const [failure, setFailure] = useState('')
+  const [failure, setFailure] = useState(null)
   const [busy, setBusy] = useState(false)
   const choose = async id => {
     setBusy(true)
-    try { await models.select(id); setFailure('') } catch (error) { setFailure(error?.message || String(error)) } finally { setBusy(false) }
+    try { await models.select(id); setFailure(null) } catch (error) { setFailure(error ?? null) } finally { setBusy(false) }
   }
-  const message = failure || known.error
+  // The host's failures said when shown, in the 界面语言 then (useDescribe).
+  const message = describe(failure) || describe(known.error)
   return h('div', { className: 'ui-gen-picker' },
     h(ModelSelect, {
       disabled: disabled || busy || known.loading || !known.models.length, value: known.activeModelId || '', onChange: choose,

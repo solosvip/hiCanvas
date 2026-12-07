@@ -1,6 +1,6 @@
 import { getShapePageBounds } from '../../renderer/geometry.js'
 import {
-  buildAiDraftGenerationPrompt, buildAiFilmGenerationPrompt, buildAiImageGenerationPrompt, buildAiSlidesGenerationPrompt, dataUrlToImageContent,
+  buildAiDraftGenerationPrompt, buildAiFilmGenerationPrompt, buildAiSlidesGenerationPrompt, buildImageModelPrompt, dataUrlToImageContent,
 } from '../agent-prompts.js'
 import { appError } from '../app-language.js'
 import { filmAnalyticsContext } from '../filmAnalytics.js'
@@ -31,17 +31,18 @@ import { boardSaved } from './board-saved.js'
 const sizeless = 512
 
 export function createImageGeneration({ session, channel, pageId, requestId = () => crypto.randomUUID() }) {
-  let known = Object.freeze({ models: [], activeModelId: null, loading: true, error: '' })
+  // `error`: why they could not be read, said by the interface in the 界面语言 (app-language.js, describe).
+  let known = Object.freeze({ models: [], activeModelId: null, loading: true, error: null })
   const listeners = new Set()
   const tell = next => {
     known = Object.freeze(next)
     for (const listener of listeners) listener()
   }
   const shown = answer => ({
-    models: answer.models.map(({ id, name }) => Object.freeze({ id, name })), activeModelId: answer.activeModelId, loading: false, error: '',
+    models: answer.models.map(({ id, name }) => Object.freeze({ id, name })), activeModelId: answer.activeModelId, loading: false, error: null,
   })
   async function refresh() {
-    try { tell(shown(await channel.imageModels())) } catch (error) { tell({ ...known, loading: false, error: error?.message || String(error) }) }
+    try { tell(shown(await channel.imageModels())) } catch (error) { tell({ ...known, loading: false, error: error ?? null }) }
   }
   void refresh()
   const models = {
@@ -58,7 +59,7 @@ export function createImageGeneration({ session, channel, pageId, requestId = ()
     if (!frame) throw appError('targetGoneNoImage')
     const bounds = getShapePageBounds(snapshot, id)
     const w = Math.round(bounds?.w || sizeless), h = Math.round(bounds?.h || sizeless)
-    const words = buildAiImageGenerationPrompt({ userPrompt: prompt, width: frame.props.w, height: frame.props.h })
+    const words = buildImageModelPrompt({ userPrompt: prompt, width: frame.props.w, height: frame.props.h })
     return channel.submitImageJob({
       expectedRevision: revision, modelId: known.activeModelId, pageId, anchorShapeId: id, displayWidth: w, displayHeight: h,
       requests: [{ prompt: words, references: pictures, aspectRatio: `${w}:${h}` }],

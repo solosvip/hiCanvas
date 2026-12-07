@@ -27,10 +27,10 @@ export function startingLanguage({ kept, system = [], released = languageRelease
 // languages, `preview` before the release. The editor starts there too (mount.js), so the words
 // around it while it opens are already in its language.
 export function openingLanguage(view, preview = null) {
-  let storage = null
-  try { storage = view?.localStorage ?? null } catch { /* 没有本机记录：照电脑的语言。 */ }
-  return startingLanguage({ kept: readKeptLanguage(storage), system: view?.navigator?.languages, preview })
+  return startingLanguage({ kept: readKeptLanguage(pageStorage(view)), system: view?.navigator?.languages, preview })
 }
+// The page's own storage, or none where the window keeps nothing (then the computer's language).
+export const pageStorage = view => { try { return view?.localStorage ?? null } catch { return null } }
 
 // Marks the page's root with the language, as it changes, for the screen reader and the
 // browser's own words. Returns the stop, which puts back the mark it found.

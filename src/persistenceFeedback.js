@@ -20,7 +20,7 @@ export function createPersistenceFeedback(container, retry, hasUnsavedChanges, {
   function update() {
     if (failures.size === 0) { notice.remove(); return }
     const words = appWords(language()).saves
-    const why = [...reasons.values()].filter(Boolean).map(reason => describe(reason, language()))
+    const why = [...reasons.values()].map(reason => describe(reason, language())).filter(Boolean)
     message.textContent = words.unsaved([...failures].map(key => words.kinds[key]), why)
     button.textContent = words.retry
     if (!notice.isConnected) container.append(notice)

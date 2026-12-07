@@ -23,15 +23,14 @@ import { createCanvasOutputPort } from './output.js'
 import { createFlattenUpload } from './flatten-upload.js'
 import { createAnnotationSend } from './annotation-send.js'
 import { keepPreferences } from './preferences.js'
-import { languageReleased, showLanguage, startingLanguage } from './language.js'
+import { languageReleased, pageStorage, showLanguage, startingLanguage } from './language.js'
 import { createPageEditing } from './page-edit.js'
 import { createResultInsert, measureInWindow } from './image-results.js'
 import { MenuExtras } from './MenuExtras.jsx'
 import { createImageGeneration } from './image-generation.js'
-import { appError, appWords } from '../app-language.js'
+import { appError, appWords, describe } from '../app-language.js'
 
 // The page's own storage, or none where it is refused.
-const pageStorage = view => { try { return view.localStorage ?? null } catch { return null } }
 
 // The new editor on one board (#395): the runtime on the product's channel, the
 // window-free interaction, the renderer and the window's input. The board's element is
@@ -164,7 +163,7 @@ export async function mountNewEditor(host, {
     })
     // Or the minimal one (#444): the same interaction, nothing else of the host's.
     ui = minimalUi ? mountMinimalUi(host, { interaction, onError: report }) : mountCanvasUi(host, {
-      interaction, onError: report, menuExtras,
+      interaction, onError: report, menuExtras, describe,
       beginToolDrag: (event, options) => input.beginToolDrag(event, options),
       navigate: action => input.navigate(action, null, view.performance.now()),
       attachMinimap: place => attachMinimap(place, interaction, { store: session.store, pageId, host: canvas, dispatch: input.dispatch }),

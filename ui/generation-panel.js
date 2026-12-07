@@ -8,7 +8,7 @@ import { FilmLength, FilmStyles } from './film-options.js'
 import { ReferenceRow, useReferences } from './reference-images.js'
 import { SlidesPages, freshPages, pageCount } from './slides-pages.js'
 import { press } from './row-button.js'
-import { useUiText } from './language.js'
+import { useDescribe, useUiText } from './language.js'
 
 // How long 已提交生成任务 stays, as the old one's.
 const sentFor = 2200
@@ -35,7 +35,7 @@ export const sends = event => event.key === 'Enter' && !event.shiftKey && !event
 // While the board says the frame is generating, it cannot send either. Esc in the prompt lets the
 // frame go, as the old one. `generation.models` is the models' list (model-select.js).
 export function GenerationPanel({ interaction, generation, onError }) {
-  const text = useUiText().generationPanel
+  const text = useUiText().generationPanel, describe = useDescribe()
   const shown = useValue('generation panel', () => {
     const panel = interaction.getGenerationPanel()
     if (!panel) return null
@@ -96,7 +96,7 @@ export function GenerationPanel({ interaction, generation, onError }) {
       references.clear()
       setStatus('sent')
     } catch (error) {
-      say(error instanceof Error ? error.message : words.failed)
+      say(error instanceof Error && error.message ? error : words.failed)
     } finally { inFlight.current = false }
   }
   const keyDown = event => {
@@ -105,7 +105,8 @@ export function GenerationPanel({ interaction, generation, onError }) {
     event.preventDefault()
     send(event)
   }
-  const said = status === 'sending' ? words.sending : status === 'sent' ? words.sent : message
+  // A failure of the host's is said when shown, in the 界面语言 then (useDescribe).
+  const said = status === 'sending' ? words.sending : status === 'sent' ? words.sent : describe(message)
   const label = panel.generation === 'waiting' && !image ? words.waiting : sending ? words.generating : words.generate
   // How sending went; under a web page or film frame it is as wide as its words, at the start of the foot.
   const told = h('div', { className: 'ui-gen-status', 'aria-live': 'polite' }, said)

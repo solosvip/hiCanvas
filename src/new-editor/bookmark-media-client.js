@@ -1,6 +1,6 @@
 import { normalizeHttpUrl, normalizeBookmarkMetadata, normalizeBookmarkMedia } from '../../model/index.js'
 import { decodeImage } from './image-decode.js'
-import { appError } from '../app-language.js'
+import { appError, appSaid } from '../app-language.js'
 
 const previewLimit = Math.ceil((2 * 1024 * 1024 + 256 * 1024) / 3) * 4 + 65536
 const fail = () => appError('bookmarkPictures', [], { code: 'upstream_failed' })
@@ -99,7 +99,7 @@ export function createBookmarkMediaClient({ boardId, actor, document, fetch: fet
           if (!importToken) return
           const data = await post({ purpose: 'file-import-abort', importToken }, AbortSignal.timeout(2000))
           if (data.remaining !== 0) throw fail()
-        }).catch(error => { onNotice(appError('cleanupLeft')); throw error })
+        }).catch(error => { onNotice(appSaid('cleanupLeft')); throw error })
         return cleanup
       }
       try {

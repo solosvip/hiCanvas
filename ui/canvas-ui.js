@@ -32,14 +32,14 @@ export const narrowLayout = width => ({ tab: width > 0 && width <= minimapBreakp
 // returns { element, update(state), unmount() }, `media` saves and swaps pictures and videos (MediaToolbar),
 // `menuExtras` is the host's own buttons, put in the row at the top left after the main menu (#446);
 // `generation` lists the image models and sends a frame's prompt (GenerationPanel). What fails is told to
-// `onError`. So far it has
+// `onError`; what its ports fail with is said by `describe(error, language)` (language.js). So far it has
 // the bottom toolbar (#438), the navigation and 返回内容 (#442), and in the menus' zone at the top
 // left the main menu with 偏好 (#457, #458), the quick buttons and the 操作 panel (#439); in 专注模式
 // only the button that leaves it (#458); the dialogs 键盘快捷方式 (#459) and 编辑链接 (#443); the board's right-click
 // menu (#440), opened from a point on it; the style panel at the top right (#441); in a narrow
 // window the parts it moves (#451); the toolbar over a chosen image (#443); the panel under a chosen AI
 // image frame, in 专注模式 too, and a slide set's show over everything, opened from its toolbar (#447). The other parts follow (#431).
-export function CanvasUi({ interaction, beginToolDrag, navigate, attachMinimap, media, menuExtras = null, generation, onError = () => {} }) {
+export function CanvasUi({ interaction, beginToolDrag, navigate, attachMinimap, media, menuExtras = null, generation, onError = () => {}, describe }) {
   const theme = useValue('ui theme', () => interaction.state.get().theme, [interaction])
   const focus = useFocusMode(interaction)
   const root = useRef(null)
@@ -56,7 +56,7 @@ export function CanvasUi({ interaction, beginToolDrag, navigate, attachMinimap, 
   }, [])
   const { tab: narrow, card: compact } = narrowLayout(width)
   const [showing, setShowing] = useState(null)
-  return h(UiLanguage, { interaction }, h(UiRoot, { theme, className: 'ui-canvas' },
+  return h(UiLanguage, { interaction, describe }, h(UiRoot, { theme, className: 'ui-canvas' },
     h('div', { className: 'ui-canvas-area', ref: root }),
     h('div', { className: 'ui-layout' },
       // Tab's first stop from the board (#498), in 专注模式 too, as the old one's.

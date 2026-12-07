@@ -1,5 +1,5 @@
 import { createMediaImport } from '../../engine/index.js'
-import { appError, appFault } from '../app-language.js'
+import { appError, appFault, appSaid } from '../app-language.js'
 import { readVideoFile } from './video-file.js'
 import { createMediaUploadAttempt } from './media-upload-attempt.js'
 import { decodeImage } from './image-decode.js'
@@ -17,6 +17,8 @@ function untilAborted(pending, signal) {
     if (signal.aborted) abort()
   })
 }
+// What stopped an import, for the note on its cleanup: its failure, or that it was cancelled.
+const stopped = error => error?.message ? error : appSaid('importCancelled')
 function fileType(file) { return file.type && file.type !== 'application/octet-stream' ? file.type : extensions[file.name?.split('.').at(-1).toLowerCase()] }
 function readData(file, signal) {
   return new Promise((resolve, reject) => {
@@ -115,7 +117,7 @@ export function createMediaUpload({ session, interaction, metadata, document, on
       await untilAborted(ticket.commit(items), signal)
       committed = true
       // The service's notes as it words them (#544), then this one's.
-      if (filtered) warnings.add(appError('someFiltered'))
+      if (filtered) warnings.add(appSaid('someFiltered'))
       if (!disposed && warnings.size) onError(appError('notes', [[...warnings]]))
       return true
     } catch (error) { primaryError = error; if (!disposed) onError(error); return false }
@@ -125,8 +127,8 @@ export function createMediaUpload({ session, interaction, metadata, document, on
       if (attempt.hasToken() && !committed) {
         try {
           const result = await attempt.abort()
-          if (result.remaining && !disposed) onError(appError('cleanupAfter', [primaryError ?? appError('importCancelled')]))
-        } catch { if (!disposed) onError(appError('cleanupAfter', [primaryError ?? appError('importCancelled')])) }
+          if (result.remaining && !disposed) onError(appError('cleanupAfter', [stopped(primaryError)]))
+        } catch { if (!disposed) onError(appError('cleanupAfter', [stopped(primaryError)])) }
       }
       ticket?.cancel()
     }

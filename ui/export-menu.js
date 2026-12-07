@@ -2,7 +2,7 @@ import { createElement as h, useEffect, useRef, useState } from 'react'
 import { Check, ChevronDown, Download, FileCode, Film, Image } from 'lucide-react'
 import { Icon, IconButton, Menu, MenuItem, unmasked } from './kit/index.js'
 import { ANNOTATION_STATUS_TIME } from './annotation-buttons.js'
-import { useUiText } from './language.js'
+import { useDescribe, useUiText } from './language.js'
 
 // Each format's icon, drawn as SVG as the old menu's are.
 const icons = Object.freeze({ film: unmasked(Film), image: unmasked(Image), html: unmasked(FileCode) })
@@ -19,7 +19,7 @@ const tick = unmasked(Check), arrow = unmasked(Download), chevron = unmasked(Che
 // greys it while there is nothing to export (a slide set without pages). Where `run` answers with
 // `online`, the online addresses what was exported still needs, its hint names them once it is done.
 export function ExportMenu({ formats, run, testId, disabled = false }) {
-  const text = useUiText().exportMenu
+  const text = useUiText().exportMenu, describe = useDescribe()
   const [open, setOpen] = useState(false), [status, setStatus] = useState('idle')
   const [progress, setProgress] = useState(null), [failure, setFailure] = useState(null), [notice, setNotice] = useState(null)
   const running = useRef(null)
@@ -41,14 +41,16 @@ export function ExportMenu({ formats, run, testId, disabled = false }) {
       setStatus('sent')
     } catch (error) {
       if (controller.signal.aborted) return
-      setFailure(error instanceof Error && error.message ? error.message : text.failed)
+      setFailure(error instanceof Error ? error : null)
       setStatus('error')
     } finally {
       if (running.current === controller) running.current = null
     }
   }
   const sending = progress === null ? text.sending : text.rendering(Math.round(progress * 100))
-  const label = { sending, sent: notice || text.sent, error: failure || text.failed }[status] ?? text.name
+  // Said when shown: the host's failure in the 界面语言 then (useDescribe).
+  const failed = describe(failure) || text.failed
+  const label = { sending, sent: notice || text.sent, error: failed }[status] ?? text.name
   const trigger = h(IconButton, {
     'data-testid': testId, 'data-status': status, className: 'ui-tool-labelled ui-export', label, tooltipSide: 'top',
     tabIndex: -1, disabled: disabled || status === 'sending',
@@ -61,5 +63,5 @@ export function ExportMenu({ formats, run, testId, disabled = false }) {
       trigger, open, onOpenChange: setOpen, modal: false, side: 'top', align: 'start', className: 'ui-export-menu', 'aria-label': text.formats,
       disabled: disabled || status === 'sending',
     }, formats.map(format => h(MenuItem, { key: format, icon: icons[format], label: text[format], onSelect: () => start(format) }))),
-    status === 'error' && h('div', { className: 'ui-export-failure', role: 'alert' }, failure))
+    status === 'error' && h('div', { className: 'ui-export-failure', role: 'alert' }, failed))
 }
