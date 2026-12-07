@@ -80,6 +80,11 @@ export const canvasActions = Object.freeze([
   entry('fit-frame', '画框适配内容', 1, command('fit_frame_to_content', { padding: 50 }), null,
     context => context.shapes.every(r => r.type === 'frame' && context.records.childIds(r.id).length)),
   entry('remove-frame', '移除画框', 1, context => ({ commands: [{ type: 'remove_frames', ids: context.shapes.filter(r => r.type === 'frame').map(r => r.id) }], selectedIds: expandedSelection(context.records, context.shapes, 'frame') }), shortcut(['f'], { mod: true, shift: true }), context => context.shapes.some(r => r.type === 'frame')),
+  // One text of fixed width chosen, its width follows its words again; only then, as the old
+  // menus offer their 切换自动大小 (#549, E07), not for one already doing so or for more than one.
+  entry('auto-size', '自动大小', 1, context => ({
+    commands: [{ type: 'update', id: context.ids[0], changes: { props: { autoSize: true } } }], selectedIds: context.ids,
+  }), null, context => context.selectedIds.length === 1 && context.shapes[0]?.type === 'text' && context.shapes[0].props?.autoSize === false),
   ...[['left', -1, 0], ['right', 1, 0], ['up', 0, -1], ['down', 0, 1]].map(([direction, x, y]) => entry(`nudge-${direction}`, `向${{ left: '左', right: '右', up: '上', down: '下' }[direction]}微移`, 1,
     context => command('nudge_shapes', { delta: { x: x * (context.largeStep ? 10 : 1), y: y * (context.largeStep ? 10 : 1) } })(context), shortcut([`arrow${direction}`], { alt: undefined, shift: undefined, repeat: undefined, phase: 'both' }))),
 ])

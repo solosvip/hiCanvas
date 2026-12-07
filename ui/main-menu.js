@@ -3,7 +3,7 @@ import { useValue } from '@tldraw/state-react'
 import { Menu as MenuIcon } from 'lucide-react'
 import { canvasShortcutFor } from '../engine/index.js'
 import { IconButton, Menu, MenuGroup } from './kit/index.js'
-import { useMenuRows } from './menu-rows.js'
+import { chosenRowsFor, useMenuRows } from './menu-rows.js'
 import { useAfterClose } from './row-button.js'
 import { uiText } from './text.js'
 import { viewRows } from './view-rows.js'
@@ -13,9 +13,9 @@ const text = uiText.mainMenu, words = uiText.actions
 
 // What the menu shows and what can be pressed now, by name: the history ('undo', 'redo'), the
 // actions on what is chosen, the moves of the view, whether there is anything on the board
-// ('content') and anything chosen ('chosen'), and the row the chosen objects get next to
-// 扁平化成图片 ('pair:…'): 解组 for one group, as ⌘G would do it, 组合 for more than one object,
-// 编辑链接 for one other object. As in the old menu, 粘贴 and the output rows are never greyed
+// ('content') and anything chosen ('chosen'), the rows that fit only some chosen objects (menu-rows.js,
+// chosenRowsFor), and the row the chosen objects get next to 扁平化成图片 ('pair:…'): 解组
+// for one group, as ⌘G would do it, 组合 for more than one object, 编辑链接 for one other object. As in the old menu, 粘贴 and the output rows are never greyed
 // (the outputs could not tell while the menu holds the keys whether they will run once it
 // closes; with nothing to do a row does nothing), 全部解锁 and 选中全部 only on an empty board.
 // Read as one string, so that the menu draws again only when one of them changes.
@@ -28,7 +28,7 @@ export function mainMenuState(interaction) {
   const { hasContent, selectedIds } = interaction.state.get()
   if (hasContent) names.push('content')
   if (!selectedIds.length) return names
-  names.push('chosen')
+  names.push('chosen', ...chosenRowsFor(interaction))
   if (interaction.getFlatten().status === 'ready') names.push('flatten')
   const pair = interaction.groupingAction() === 'ungroup' ? 'ungroup' : selectedIds.length > 1 ? 'group' : interaction.getLinks().target ? 'edit-link' : null
   if (pair) names.push(`pair:${pair}`)
@@ -45,7 +45,7 @@ export function MainMenu({ interaction, navigate, onError }) {
   const [open, setOpen] = useState(false)
   const opener = useRef(null), afterClose = useAfterClose(opener, onError)
   const state = new Set(useValue('main menu', () => (open ? mainMenuState(interaction) : []).join(' '), [interaction, open]).split(' '))
-  const rows = useMenuRows({ prefix: 'main-menu', interaction, afterClose, onError }), { row, sub } = rows
+  const rows = useMenuRows({ prefix: 'main-menu', interaction, afterClose, onError }), { row, sub, chosenRows } = rows
   // An action's row, greyed while the editing layer says it cannot run, or as `lit` says.
   const action = (id, lit = state.has(id)) => rows.action(id, lit)
   // The two output menus that download are wide, as the old ones.
@@ -65,8 +65,11 @@ export function MainMenu({ interaction, navigate, onError }) {
     h(MenuGroup, null, action('cut'), action('copy'), action('paste', true), chosen && action('duplicate'), action('delete')),
     // An empty board has nothing to copy or export as a picture; 全部导出为 stays, as the old one's.
     content && h(MenuGroup, null, formats('copy-as', text.copyAs), formats('export-as', text.exportAs)),
-    // What fits the chosen objects; nothing chosen, the group is left out, its line with it.
+    // What fits the chosen objects, in the old one's order (#549): the pair, then 自动大小, the
+    // frame's two, turning an embed into a bookmark or back, then 扁平化成图片; nothing chosen, the
+    // group is left out, its line with it.
     chosen && h(MenuGroup, null, pair && pairRows[pair](),
+      ...['auto-size', 'remove-frame', 'fit-frame', 'bookmark', 'embed'].map(name => state.has(name) && chosenRows[name]()),
       row('flatten-to-image', words.flatten, canvasShortcutFor('flatten'), () => interaction.flatten({ type: 'start' }), state.has('flatten'))),
     h(MenuGroup, null, chosen && action('toggle-lock'), action('unlock-all', content)),
     h(MenuGroup, null, row('select-all', text.selectAll, canvasShortcutFor('selection-all'), () => interaction.select('all'), content)))

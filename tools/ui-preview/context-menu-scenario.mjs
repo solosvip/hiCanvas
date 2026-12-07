@@ -1,9 +1,10 @@
-import { menuSteps } from './main-menu-scenario.mjs'
+import { menuSteps, textFrom, textIn, textTo } from './main-menu-scenario.mjs'
 import { pointerSteps } from './steps.mjs'
 
 // The right-click menu (#440), met the way a person meets it, on the synthetic board's three
-// shapes: opened beside them, on one, on two, on three and on a group, each menu where it is
-// painted and how wide (placed from the point the right press was at, a submenu from its row),
+// shapes: opened beside them, on one, on two, on three, on a group and on a text of fixed width
+// (#549), each menu where it is painted and how wide (placed from the point the right press was at,
+// a submenu from its row),
 // its separators and each row by its test id as the main menu's are read (main-menu-scenario.mjs);
 // by the window's right edge and bottom; a row chosen (复制副本: one shape more, the menu shut, the
 // focus back on the board); ⌘⇧Enter on one shape (the menu in the selection's middle, the focus on
@@ -19,7 +20,7 @@ const right = [1430, 300], low = [1200, 800]
 export async function readContextMenu(driver, { theme = 'light' } = {}) {
   const r = {}, s = menuSteps(driver)
   const { read, move, at, choose } = s
-  const { key, letter, rightClick } = pointerSteps(driver, { key: 300, letter: 400 })
+  const { key, letter, rightClick, fixedText } = pointerSteps(driver, { key: 300, letter: 400 })
   // Where the focus is, either board read as one (the old one's has the role application, the
   // new one's is the canvas element).
   const active = () => read(`t => document.activeElement?.matches('[role="application"], .hicanvas-new-editor-canvas') ? 'board' : t.active()`)
@@ -57,6 +58,12 @@ export async function readContextMenu(driver, { theme = 'light' } = {}) {
   await letter('g', 4 | 8); await choose(s.away)
   r.edge = (await survey(right, [])).top
   r.low = (await survey(low, [])).top
+  // A text of fixed width below the shapes (#549, E07): its 编辑 has 自动大小; Esc leaves it chosen,
+  // ⌫ takes it away again.
+  await fixedText(textFrom, textTo, 'Ab')
+  r.fixedText = await survey(textIn, ['edit-button'])
+  await key('Backspace')
+  r.textRemoved = await shapes()
 
   // A row chosen: 复制副本 on the first shape.
   await rightClick(first)

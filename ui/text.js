@@ -10,6 +10,7 @@ const actions = Object.freeze({
   undo: '撤销', redo: '重做', cut: '剪切', copy: '复制', paste: '粘贴', duplicate: '复制副本', delete: '删除', link: '编辑链接', group: '组合',
   ungroup: '解组', 'toggle-lock': '锁定/解锁', 'unlock-all': '全部解锁', flatten: '扁平化成图片', 'flip-x': '水平翻转', 'flip-y': '垂直翻转',
   pack: '紧凑排布', 'fit-frame': '画框适配内容', 'remove-frame': '移除画框', 'to-bookmark': '转成书签', 'to-embed': '转成嵌入',
+  'auto-size': '自动大小',
 })
 export const uiText = Object.freeze({
   actions,

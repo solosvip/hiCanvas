@@ -1,4 +1,5 @@
 import './test-sandbox.mjs'
+import './renderer-test-fonts.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createElement as h } from 'react'
@@ -102,6 +103,19 @@ test('画框：框里有东西才有画框适配内容；移除画框都有；�
   } finally { f.close() }
   const full = await fixture([frame, inner])
   try { assert.ok(offers(full, 601, 150).includes('fit-frame')) } finally { full.close() }
+})
+
+// #549 (E07): the old menu's 编辑 has 切换自动大小 between 扁平化 and 锁定/解锁 only with one text of
+// fixed width chosen (offscreen readings, 2026-12-07); this one's says 自动大小.
+test('文字：只有一个固定宽度文字时编辑里有自动大小，随内容变宽的、两个文字都没有', async () => {
+  const text = (id, x, autoSize) => ({ type: 'create_shape', id, shapeType: 'text', x, y: 100, text: 'Alpha Beta', props: { w: 160, autoSize } })
+  const f = await fixture([text('shape:fixed', 100, false), text('shape:fixed2', 400, false), text('shape:auto', 700, true)])
+  try {
+    assert.ok(offers(f, 110, 110).includes('auto-size'))
+    assert.ok(!offers(f, 710, 110).includes('auto-size'))
+    f.interaction.select({ ids: ['shape:fixed', 'shape:fixed2'] })
+    assert.ok(!offers(f, 110, 110).includes('auto-size'))
+  } finally { f.close() }
 })
 
 // #482: on what is locked the old menu offers 编辑 (扁平化, 锁定/解锁), 复制, 粘贴, 复制为, 导出为 and
