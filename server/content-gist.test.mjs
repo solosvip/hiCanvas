@@ -7,6 +7,8 @@ import { createHash } from 'node:crypto'
 import { runInNewContext } from 'node:vm'
 import { createContentHost } from './content-host.mjs'
 import { isolatedContentSandbox } from '../content-channel/index.js'
+import { serverTextEn } from './text-en.mjs'
+import { hasChinese } from '../tools/check-language.mjs'
 
 const parentOrigin = 'http://127.0.0.1:43396'
 const request = (url, options = {}) => new Promise((resolve, reject) => {
@@ -70,6 +72,22 @@ test('已发布包装在主脚本成功后仍报告迟到CSS错误和未知依�
     else listeners.get('document-error')({ target: { tagName: signal === 'stylesheet' ? 'LINK' : 'SCRIPT', hasAttribute: () => false } })
     assert.equal(nodes.get('hicanvas-gist-status')?.textContent, 'Gist 内容加载失败。', signal)
   }
+})
+
+test('Gist 页按登记时的界面语言说：英文的加载字和失败字是英文，安全策略的哈希对得上英文的启动代码（#571）', async t => {
+  const host = createContentHost(); t.after(() => host.close())
+  const said = {}
+  for (const language of ['en', 'zh-cn', undefined]) {
+    const page = await request((await host.registerGist({ gistId: 'abc012', parentOrigin, language })).url)
+    const bootstrap = page.text.match(/<script>([^]*?)<\/script>/)[1]
+    assert.match(page.headers['content-security-policy'], new RegExp(`script-src 'sha256-${createHash('sha256').update(bootstrap).digest('base64')
+      .replace(/[+/]/g, '\\$&')}' `), String(language))
+    said[language] = [page.text.match(/<html lang="([^"]+)">/)[1], page.text.match(/role="status">([^<]+)</)[1], bootstrap.match(/textContent=("[^"]+")/)[1]]
+  }
+  assert.deepEqual(said.en, ['en', serverTextEn.content.gistLoading, JSON.stringify(serverTextEn.content.gistFailed)])
+  assert.deepEqual(said['zh-cn'], ['zh-CN', 'Gist 内容加载中。', JSON.stringify('Gist 内容加载失败。')])
+  assert.deepEqual(said.undefined, said['zh-cn'], '没说语言（旧版）照旧中文')
+  assert.ok(!hasChinese(said.en.join('')), said.en.join(' '))
 })
 
 test('Gist直接发布也拒绝坏ID、父来源和调用方附带的资源/策略', async t => {

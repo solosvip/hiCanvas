@@ -26,17 +26,21 @@ export async function loadGeneratedFrame(html,{sourceUrl,conversationId,directUr
   conversationId ||= sourcePath?.match(/^\/c\/([^/]+)\//)?.[1] || (sourcePath?'legacy':new URLSearchParams(globalThis.location?.search).get('conversation')) || 'legacy'
   return loadFrame({html,sourceUrl,conversationId},{signal,fetcher})
 }
-export async function loadGistFrame(value,{signal,fetcher=globalThis.fetch,onInvalidated}={}){
+// `language`: the 界面语言 the Gist page's own words are in (loading, failed), as the board's at the
+// time it is loaded (#571); without one, 简体中文.
+export async function loadGistFrame(value,{signal,fetcher=globalThis.fetch,onInvalidated,language}={}){
   const gistId=normalizeGistId(value)
   if(!gistId)throw renderFault('content-host', 'The Gist ID is not valid.')
-  return loadFrame({kind:'gist',gistId},{signal,fetcher,kind:'gist',onInvalidated})
+  return loadFrame({kind:'gist',gistId},{signal,fetcher,kind:'gist',onInvalidated,language})
 }
-async function loadFrame(body,{signal,fetcher,kind='generated',onInvalidated}){
+async function loadFrame(body,{signal,fetcher,kind='generated',onInvalidated,language}){
   const startup=await readStartup(fetcher)
   signal?.throwIfAborted()
   const endpoint='/api/content-host/instances'
   async function request(method,body,keepalive=false){
-    const response=await fetcher(endpoint,{method,credentials:'same-origin',mode:'same-origin',redirect:'error',headers:{'content-type':'application/json','x-hicanvas-client':'1'},body:JSON.stringify(body),keepalive,signal:keepalive?undefined:AbortSignal.timeout(15000)})
+    const headers={'content-type':'application/json','x-hicanvas-client':'1',...language&&{'x-hicanvas-language':language}}
+    const response=await fetcher(endpoint,{method,credentials:'same-origin',mode:'same-origin',redirect:'error',headers,
+      body:JSON.stringify(body),keepalive,signal:keepalive?undefined:AbortSignal.timeout(15000)})
     if(!response.ok)throw renderError('content.requestFailed',[response.status])
     return response.json()
   }
