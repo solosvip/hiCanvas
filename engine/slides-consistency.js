@@ -2,9 +2,9 @@ import { isSlidesContainer, isSlidesPage, planSlidesLayout } from './slides-layo
 import { updateRecord } from './commands/update.js'
 import { reparentShapes } from './commands/reparent-shapes.js'
 import { isEqual } from '@tldraw/utils'
-import { CanvasEditError } from './errors.js'
+import { editError } from './words.js'
 
-const locked = () => { throw new CanvasEditError('幻灯片里有锁定的页，无法重新排版。', 'slides-layout-locked') }
+const locked = () => { throw editError('slides.locked', [], { code: 'slides-layout-locked' }) }
 function lineage(get, record) {
   const result = [], seen = new Set()
   for (let r = record; r?.typeName === 'shape' && !seen.has(r.id); r = get(r.parentId)) { seen.add(r.id); result.push(r) }

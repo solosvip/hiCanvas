@@ -1,6 +1,6 @@
-import { CanvasEditError } from '../errors.js'
 import { clipboardText } from './plain-text.js'
 import { clipboardJson, validateClipboardContent, MAX_CLIPBOARD_BYTES } from './validate.js'
+import { editError } from '../words.js'
 
 const escape = text => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#39;')
 
@@ -36,16 +36,16 @@ export function decodeClipboardContent(formats) {
   const marked = typeof html === 'string' && html.includes('data-hicanvas-clipboard')
   let json = plain
   if (marked) {
-    if (html.length > MAX_CLIPBOARD_BYTES * 6) throw new CanvasEditError('剪贴板内容超过大小上限。')
+    if (html.length > MAX_CLIPBOARD_BYTES * 6) throw editError('clipboard.tooLarge')
     const match = html.match(MARKER), data = match && (match[1] ?? match[2] ?? match[3])
-    if (!data || !/^[A-Za-z0-9+/]+={0,2}$/.test(data)) throw new CanvasEditError('内部剪贴板HTML封装无效。')
-    try { json = fromBase64(data) } catch { throw new CanvasEditError('内部剪贴板HTML封装无效。') }
+    if (!data || !/^[A-Za-z0-9+/]+={0,2}$/.test(data)) throw editError('clipboard.badHtml')
+    try { json = fromBase64(data) } catch { throw editError('clipboard.badHtml') }
   }
   if (typeof json !== 'string') return null
-  if (new TextEncoder().encode(json).length > MAX_CLIPBOARD_BYTES) throw new CanvasEditError('剪贴板内容超过大小上限。')
+  if (new TextEncoder().encode(json).length > MAX_CLIPBOARD_BYTES) throw editError('clipboard.tooLarge')
   let value
   try { value = JSON.parse(json) } catch {
-    if (marked) throw new CanvasEditError('内部剪贴板JSON无效。')
+    if (marked) throw editError('clipboard.badJson')
     return null
   }
   if (!marked && value?.type !== 'hicanvas/clipboard') return null

@@ -1,16 +1,16 @@
-import { CanvasEditError } from '../errors.js'
 import { createConnectionContext, createSpatialIndex, getShapePageBounds, getShapeBounds, shapeToPagePoint, pageToShapePoint } from '../../renderer/geometry.js'
 import { validateClipboardContent } from './validate.js'
 import { isSlidesContainer, isSlidesPage } from '../slides-layout.js'
+import { editError } from '../words.js'
 
 function boundsOf(content) {
   const records = [...content.shapes, ...content.bindings, ...content.assets]
   const snapshot = { store: Object.fromEntries(records.map(r => [r.id, r])) }, context = createConnectionContext(records)
   const boxes = content.rootIds.map(id => getShapePageBounds(snapshot, id, context)).filter(Boolean)
-  if (!boxes.length) throw new CanvasEditError('剪贴板对象没有可放置的边界。')
+  if (!boxes.length) throw editError('clipboard.noBounds')
   const x = Math.min(...boxes.map(b => b.x)), y = Math.min(...boxes.map(b => b.y))
   const bounds = { x, y, w: Math.max(...boxes.map(b => b.x + b.w)) - x, h: Math.max(...boxes.map(b => b.y + b.h)) - y }
-  if (![bounds.x, bounds.y, bounds.w, bounds.h].every(Number.isFinite)) throw new CanvasEditError('剪贴板对象的联合边界越界。')
+  if (![bounds.x, bounds.y, bounds.w, bounds.h].every(Number.isFinite)) throw editError('clipboard.boundsOut')
   return bounds
 }
 
@@ -52,15 +52,17 @@ function withinClippingFrames(snapshot, parent, point) {
 // no change in either mode. The preference is session data, not a command.
 export function planClipboardPaste(snapshot, input, { viewport, point, atCursor = false, boardId = '', selectedIds = [], focusedGroupId = null, strategy = 'default' } = {}) {
   const content = validateClipboardContent(input), bounds = boundsOf(content)
-  if (!viewport || ![viewport.x, viewport.y, viewport.w, viewport.h].every(Number.isFinite) || viewport.w <= 0 || viewport.h <= 0) throw new CanvasEditError('粘贴需要有效的画布视口。')
-  if (!['default', 'text', 'viewport-page'].includes(strategy)) throw new CanvasEditError('不支持的粘贴落点策略。')
+  if (!viewport || ![viewport.x, viewport.y, viewport.w, viewport.h].every(Number.isFinite) || viewport.w <= 0 || viewport.h <= 0) {
+    throw editError('clipboard.badViewport')
+  }
+  if (!['default', 'text', 'viewport-page'].includes(strategy)) throw editError('clipboard.badStrategy')
   const page = Object.values(snapshot.store).find(r => r.typeName === 'page')
-  if (!page) throw new CanvasEditError('找不到粘贴画布。')
+  if (!page) throw editError('clipboard.noPage')
   const center = { x: bounds.x + bounds.w / 2, y: bounds.y + bounds.h / 2 }
   // Observed external Excalidraw paste centers on the viewport's page even
   // with cursor preference, an enclosing frame or a focused group (#176).
   if (strategy === 'viewport-page') return { parentId: page.id, offset: { x: viewport.x + viewport.w / 2 - center.x, y: viewport.y + viewport.h / 2 - center.y } }
-  if (atCursor && (!point || ![point.x, point.y].every(Number.isFinite))) throw new CanvasEditError('光标粘贴需要有效的世界坐标。')
+  if (atCursor && (!point || ![point.x, point.y].every(Number.isFinite))) throw editError('clipboard.badPointer')
   const selected = selectedIds.length === 1 && snapshot.store[selectedIds[0]]
   const slides = isSlidesContainer(selected) ? selected : isSlidesPage(selected) && snapshot.store[selected.parentId]
   // Container copies retain the existing root strategy; only leaf roots use

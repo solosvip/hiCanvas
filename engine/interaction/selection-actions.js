@@ -1,7 +1,7 @@
 import { canvasActions, planCanvasAction } from '../actions/index.js'
 import { findCanvasShortcut, matchesCanvasShortcut } from './shortcuts.js'
 import { textOwnsFocus } from './keyboard-input.js'
-import { editError, editFault } from '../words.js'
+import { editError, editFault, editWords } from '../words.js'
 
 const changed = diff => Object.values(diff).some(records => Object.keys(records).length)
 const unavailable = reason => ({ status: 'unavailable', reason })
@@ -107,9 +107,10 @@ export function createSelectionActions({ session, targets, selection, duplicates
   }
   return {
     run, cancel,
+    // Each action, named in the 界面语言, and whether it can run now.
     describe() {
-      const blocked = reason(), value = context()
-      return canvasActions.map(({ id, label }) => ({ id, label, ...availability(id, blocked, value) }))
+      const blocked = reason(), value = context(), names = editWords(read().language).actions
+      return canvasActions.map(({ id }) => ({ id, label: names[id], ...availability(id, blocked, value) }))
     },
     // Whether an action fits what is chosen, for a button to grey by (#439): as describe() says, but
     // not greyed for a moment while a save or a drag is under way, which would take the focus off

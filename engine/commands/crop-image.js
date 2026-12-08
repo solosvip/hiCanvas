@@ -1,4 +1,4 @@
-import { CanvasEditError } from '../errors.js'
+import { editError } from '../words.js'
 
 const full = () => ({ topLeft: { x: 0, y: 0 }, bottomRight: { x: 1, y: 1 } })
 const clamp = (value, low, high) => Math.max(low, Math.min(high, value))
@@ -8,16 +8,16 @@ export const editableImage = (store, id) => editableMedia(store, id, ['image'])
 // A picture, or a video (its description, #443), that may be changed: it and what holds it unlocked.
 export function editableMedia(store, id, kinds = ['image', 'video']) {
   const shape = store.get(id)
-  if (!kinds.includes(shape?.type) || shape.typeName !== 'shape') throw new CanvasEditError(kinds.length > 1 ? '需要一张图片或一段视频。' : '需要一张图片。')
+  if (!kinds.includes(shape?.type) || shape.typeName !== 'shape') throw editError(kinds.length > 1 ? 'crop.needMedia' : 'crop.needImage')
   for (let record = shape; record?.typeName === 'shape'; record = store.get(record.parentId)) {
-    if (record.isLocked) throw new CanvasEditError(`${shape.type === 'video' ? '视频' : '图片'}或其容器已锁定。`)
+    if (record.isLocked) throw editError(shape.type === 'video' ? 'crop.videoLocked' : 'crop.imageLocked')
   }
   return shape
 }
 
 export function imageCrop(shape) {
   const crop = shape.props.crop || full(), { topLeft: a, bottomRight: b } = crop
-  if (![a?.x, a?.y, b?.x, b?.y].every(Number.isFinite) || a.x < 0 || a.y < 0 || b.x > 1 || b.y > 1 || b.x <= a.x || b.y <= a.y) throw new CanvasEditError('图片裁剪范围必须位于原图内且具有面积。')
+  if (![a?.x, a?.y, b?.x, b?.y].every(Number.isFinite) || a.x < 0 || a.y < 0 || b.x > 1 || b.y > 1 || b.x <= a.x || b.y <= a.y) throw editError('crop.outside')
   return { ...crop, topLeft: { ...a }, bottomRight: { ...b } }
 }
 
@@ -63,7 +63,7 @@ export function cropImage(store, { id, operation, preset, crop: requested, delta
   let crop = full(), keepFrame = false
   if (operation === 'aspect') {
     const size = imageSourceSize(shape), ratio = preset === 'original' ? size.w / size.h : ratios[preset]
-    if (!ratio) throw new CanvasEditError('未知裁剪比例。')
+    if (!ratio) throw editError('crop.unknownRatio')
     const w = Math.min(size.w, size.h * ratio), height = Math.min(size.h, size.w / ratio)
     crop = { topLeft: { x: (size.w - w) / size.w / 2, y: (size.h - height) / size.h / 2 }, bottomRight: { x: (size.w + w) / size.w / 2, y: (size.h + height) / size.h / 2 }, ...(preset !== 'original' && { isCircle: preset === 'circle' }) }
   } else if (operation === 'set') {
@@ -73,10 +73,10 @@ export function cropImage(store, { id, operation, preset, crop: requested, delta
     let w = before.bottomRight.x - before.topLeft.x, height = before.bottomRight.y - before.topLeft.y
     let x = before.topLeft.x, y = before.topLeft.y
     if (operation === 'move') {
-      if (![delta?.x, delta?.y].every(Number.isFinite)) throw new CanvasEditError('移图需要有限位移。')
+      if (![delta?.x, delta?.y].every(Number.isFinite)) throw editError('crop.badMove')
       x -= delta.x / size.w; y -= delta.y / size.h
     } else {
-      if (!Number.isFinite(value) || value < 0 || value > 100) throw new CanvasEditError('裁剪缩放范围为 0–100。')
+      if (!Number.isFinite(value) || value < 0 || value > 100) throw editError('crop.zoomRange')
       const ratio = size.w / size.h, fitHeight = Math.max(shape.props.h, shape.props.w / ratio), scale = cropZoomScale(value)
       w = shape.props.w / (fitHeight * ratio * scale); height = shape.props.h / (fitHeight * scale)
       x += (before.bottomRight.x - before.topLeft.x - w) / 2
@@ -85,7 +85,7 @@ export function cropImage(store, { id, operation, preset, crop: requested, delta
     x = clamp(x, 0, 1 - w); y = clamp(y, 0, 1 - height)
     crop = { ...before, topLeft: { x, y }, bottomRight: { x: x + w, y: y + height } }
     keepFrame = true
-  } else if (operation !== 'reset') throw new CanvasEditError('未知图片裁剪操作。')
+  } else if (operation !== 'reset') throw editError('crop.unknown')
   store.put([keepFrame ? { ...shape, props: { ...shape.props, crop } } : fitCrop(shape, crop)])
   return { shapeId: id }
 }

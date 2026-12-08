@@ -1,12 +1,14 @@
-import { CanvasEditError } from '../errors.js'
 import { createShape } from './create-shape.js'
 import { getMediaTarget } from '../media-target.js'
+import { editError } from '../words.js'
 
 function checkedVideo(video) {
-  if (!video || ![video.w, video.h].every(n => Number.isFinite(n) && n > 0 && n <= 16384) || !['video/mp4', 'video/webm', 'video/quicktime'].includes(video.mimeType)) throw new CanvasEditError('视频需要有效尺寸和支持的类型。')
+  if (!video || ![video.w, video.h].every(n => Number.isFinite(n) && n > 0 && n <= 16384)
+    || !['video/mp4', 'video/webm', 'video/quicktime'].includes(video.mimeType)) throw editError('video.invalid')
   let parts
-  try { parts = video.src.split('/').map(decodeURIComponent) } catch { throw new CanvasEditError('视频需要有效本机资源路径。') }
-  if (!/^\/(?:assets\/[^/]+|page-assets\/[^/]+\/[^/]+|c\/[^/]+\/(?:assets\/[^/]+|page-assets\/[^/]+\/[^/]+))$/.test(video.src) || parts.slice(1).some(p => !p || p === '.' || p === '..' || /[\\/\u0000?#]/.test(p))) throw new CanvasEditError('视频需要画板资料内的本机资源路径。')
+  try { parts = video.src.split('/').map(decodeURIComponent) } catch { throw editError('video.badPath') }
+  const inBoard = /^\/(?:assets\/[^/]+|page-assets\/[^/]+\/[^/]+|c\/[^/]+\/(?:assets\/[^/]+|page-assets\/[^/]+\/[^/]+))$/.test(video.src)
+  if (!inBoard || parts.slice(1).some(p => !p || p === '.' || p === '..' || /[\\/\u0000?#]/.test(p))) throw editError('video.outsideBoard')
   return { name: video.name || 'Video', src: video.src, w: video.w, h: video.h, mimeType: video.mimeType, isAnimated: true, ...(Number.isSafeInteger(video.fileSize) && video.fileSize >= 0 && { fileSize: video.fileSize }) }
 }
 function putAsset(store, video) {
@@ -28,13 +30,13 @@ export function replaceVideo(store, { id, video }) {
 }
 function editableVideo(store, id) {
   const shape = store.get(id)
-  if (shape?.typeName !== 'shape' || shape.type !== 'video') throw new CanvasEditError('需要一个视频。')
-  for (let r = shape; r?.typeName === 'shape'; r = store.get(r.parentId)) if (r.isLocked) throw new CanvasEditError('视频或容器已锁定。')
+  if (shape?.typeName !== 'shape' || shape.type !== 'video') throw editError('video.needVideo')
+  for (let r = shape; r?.typeName === 'shape'; r = store.get(r.parentId)) if (r.isLocked) throw editError('video.locked')
   return shape
 }
 export function setVideoAltText(store, { id, altText }) {
   const shape = editableVideo(store, id)
-  if (typeof altText !== 'string' || altText.length > 10000) throw new CanvasEditError('替代文字需要不超过 10000 字的文字。')
+  if (typeof altText !== 'string' || altText.length > 10000) throw editError('alt.needText', [10000])
   store.put([{ ...shape, props: { ...shape.props, altText } }])
   return { shapeId: id }
 }

@@ -1,10 +1,10 @@
-import { CanvasEditError } from '../errors.js'
 import { getTargetShapes } from '../shape-targets.js'
 import { reparentChildren } from '../reparent-children.js'
 import { unlockedShapes } from '../container-geometry.js'
 import { updateRecord } from './update.js'
 import { deleteRecords } from './delete.js'
 import { restoreGrouping } from '../group-provenance.js'
+import { editError } from '../words.js'
 
 export function ungroupShape(store, group) {
   const records = store.allRecords(), moved = reparentChildren(records, group)
@@ -24,6 +24,6 @@ export function ungroupShape(store, group) {
 
 export function ungroupShapes(store, { ids }) {
   const groups = unlockedShapes(store, getTargetShapes(store, ids))
-  if (groups.some(group => group.type !== 'group')) throw new CanvasEditError('解组需要有效的组 ID 列表。')
+  if (groups.some(group => group.type !== 'group')) throw editError('layout.ungroupIds')
   for (const group of groups) if (store.has(group.id)) ungroupShape(store, store.get(group.id))
 }

@@ -1,11 +1,11 @@
 import { sortByIndex } from '@tldraw/utils'
-import { CanvasEditError } from '../errors.js'
 import { createConnectionContext, getConnectionGeometry } from '../../renderer/geometry.js'
+import { editError } from '../words.js'
 
 export function copyAncestors(store, record) {
   const result = [], visited = new Set([record.id])
   for (let parent = store.get(record.parentId); parent?.typeName === 'shape'; parent = store.get(parent.parentId)) {
-    if (visited.has(parent.id)) throw new CanvasEditError('形状的父子关系形成循环。')
+    if (visited.has(parent.id)) throw editError('shape.loop')
     visited.add(parent.id); result.push(parent)
   }
   return result
@@ -14,7 +14,7 @@ export function copyAncestors(store, record) {
 // Shared by Mod+D and clipboard extraction: roots/descendants and detached
 // arrow tips must have one definition. This does not assign IDs or write.
 export function collectCopyTree(store, ids) {
-  if (!Array.isArray(ids) || !ids.length || ids.some(id => typeof id !== 'string' || store.get(id)?.typeName !== 'shape')) throw new CanvasEditError('复制需要有效的形状 ID 列表。')
+  if (!Array.isArray(ids) || !ids.length || ids.some(id => typeof id !== 'string' || store.get(id)?.typeName !== 'shape')) throw editError('clipboard.copyIds')
   const records = store.allRecords(), selected = new Set(ids), children = new Map()
   const roots = [...selected].map(id => store.get(id)).filter(r => !copyAncestors(store, r).some(parent => selected.has(parent.id))).sort(sortByIndex)
   for (const record of records) {

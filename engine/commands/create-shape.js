@@ -1,6 +1,6 @@
 import { getIndexAbove } from '@tldraw/utils'
 import { toRichText } from '@tldraw/tlschema'
-import { CanvasEditError } from '../errors.js'
+import { editError } from '../words.js'
 
 // 沿用现有命令的默认值；#186按用户决定让新视频保持暂停。
 function defaultProps(type) {
@@ -16,15 +16,15 @@ function defaultProps(type) {
     case 'embed': return { w: 1024, h: 576, url: '' }
     case 'frame': return { w: 1024, h: 576, name: '', color: 'black' }
     case 'group': return {}
-    default: throw new CanvasEditError('这种形状需要使用 put 操作提供完整 tldraw 记录。')
+    default: throw editError('shape.needsPut')
   }
 }
 
 export function createShape(store, command) {
   const parentId = command.parentId || store.allRecords().find(record => record.typeName === 'page')?.id
-  if (!['page', 'shape'].includes(store.get(parentId)?.typeName)) throw new CanvasEditError('找不到形状所属画布或父形状。')
+  if (!['page', 'shape'].includes(store.get(parentId)?.typeName)) throw editError('shape.noParent')
   const id = command.id || `shape:${globalThis.crypto.randomUUID()}`
-  if (typeof id !== 'string' || !id.startsWith('shape:') || store.has(id)) throw new CanvasEditError('形状 ID 无效或已存在。')
+  if (typeof id !== 'string' || !id.startsWith('shape:') || store.has(id)) throw editError('shape.idTaken')
   const siblings = store.allRecords().filter(record => record.typeName === 'shape' && record.parentId === parentId).map(record => record.index).sort()
   const props = { ...defaultProps(command.shapeType), ...command.props }
   if (command.text !== undefined) props.richText = toRichText(String(command.text))

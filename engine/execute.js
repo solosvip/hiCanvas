@@ -6,6 +6,7 @@ import { validateRelationships } from './relationships.js'
 import { reconcileGroups, previousRecords } from './group-consistency.js'
 import { reconcileSlides } from './slides-consistency.js'
 import { reconcileArrows } from './arrow-layers.js'
+import { editError } from './words.js'
 
 // MCP 在自己的工具参数中限制 500 条；HTTP 请求另有 50 MB 上限，编辑器的大手势允许一次提交。
 export const MAX_TRANSACTION_COMMANDS = 20000
@@ -17,7 +18,7 @@ export const MAX_TRANSACTION_COMMANDS = 20000
  * results 与命令逐项对应；没有回执的命令返回 null。
  */
 export function executeCanvasCommands(snapshot, commands) {
-  if (!Array.isArray(commands) || !commands.length || commands.length > MAX_TRANSACTION_COMMANDS) throw new CanvasEditError(`每批需要 1 至 ${MAX_TRANSACTION_COMMANDS} 个操作。`)
+  if (!Array.isArray(commands) || !commands.length || commands.length > MAX_TRANSACTION_COMMANDS) throw editError('command.count', [MAX_TRANSACTION_COMMANDS])
   return executeCanvasTransaction(snapshot, commands, { finalize: true })
 }
 
@@ -35,7 +36,7 @@ export function executeCanvasTransaction(snapshot, commands, { finalize = false 
     const changes = store.extractingChanges(() => store.atomic(() => {
       for (const command of input) {
         const handler = command && Object.hasOwn(commandHandlers, command.type) && commandHandlers[command.type]
-        if (!handler) throw new CanvasEditError('未知的画板操作。')
+        if (!handler) throw editError('command.unknown')
         const start = journal.length
         results.push(handler(store, command) ?? null)
         if (finalize) {

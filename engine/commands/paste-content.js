@@ -1,19 +1,19 @@
 import { getIndicesAbove, sortByIndex } from '@tldraw/utils'
-import { CanvasEditError } from '../errors.js'
 import { pageToShapePoint } from '../../renderer/geometry.js'
 import { copyAncestors } from '../clipboard/tree.js'
 import { validateClipboardContent } from '../clipboard/validate.js'
+import { editError } from '../words.js'
 
 export function pasteContent(store, { content, parentId, offset = { x: 0, y: 0 } }) {
   content = validateClipboardContent(content)
-  if (content.resources.length) throw new CanvasEditError('资源必须由宿主准备后再粘贴。')
-  if (!offset || ![offset.x, offset.y].every(Number.isFinite)) throw new CanvasEditError('粘贴位移需要有效坐标。')
+  if (content.resources.length) throw editError('clipboard.prepareFiles')
+  if (!offset || ![offset.x, offset.y].every(Number.isFinite)) throw editError('clipboard.badOffset')
   const parent = store.get(parentId || store.allRecords().find(r => r.typeName === 'page')?.id)
-  if (!parent || parent.typeName !== 'page' && !['frame', 'group'].includes(parent.type)) throw new CanvasEditError('粘贴的目标容器无效。')
+  if (!parent || parent.typeName !== 'page' && !['frame', 'group'].includes(parent.type)) throw editError('clipboard.badParent')
   const values = structuredClone([...content.assets, ...content.shapes, ...content.bindings])
   const idMap = Object.fromEntries(values.map(r => [r.id, `${r.typeName}:${globalThis.crypto.randomUUID()}`]))
   const allocated = Object.values(idMap)
-  if (new Set(allocated).size !== allocated.length || allocated.some(id => store.has(id))) throw new CanvasEditError('粘贴的新编号发生碰撞，请重试。')
+  if (new Set(allocated).size !== allocated.length || allocated.some(id => store.has(id))) throw editError('clipboard.idClash')
   const roots = content.rootIds.map(id => values.find(r => r.id === id)).sort(sortByIndex)
   const rootSet = new Set(content.rootIds), records = { store: Object.fromEntries(store.allRecords().map(r => [r.id, r])) }
   const siblings = store.allRecords().filter(r => r.typeName === 'shape' && r.parentId === parent.id)

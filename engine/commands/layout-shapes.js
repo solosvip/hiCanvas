@@ -1,22 +1,22 @@
-import { CanvasEditError } from '../errors.js'
 import { layoutContext, placeLayoutShape, finishLayout, orderedLayoutItems, LAYOUT_EPSILON } from '../layout-context.js'
 import { canLayoutResize, stretchLayoutShape, mirrorLayoutShape, pageRotation } from '../layout-resize.js'
 import { transformTargets } from '../shape-transform.js'
+import { editError } from '../words.js'
 
 function checkedAxis(axis) {
-  if (axis !== 'x' && axis !== 'y') throw new CanvasEditError('排版方向需要是 x 或 y。')
+  if (axis !== 'x' && axis !== 'y') throw editError('layout.axis')
   return axis === 'x' ? 'w' : 'h'
 }
 
 function checkedGap(gap) {
-  if (!Number.isFinite(gap) || gap < 0) throw new CanvasEditError('形状间距需要是非负有限数值。')
+  if (!Number.isFinite(gap) || gap < 0) throw editError('layout.gap')
   return gap
 }
 
 const alignments = Object.freeze({ left: ['x', 'w', 0], right: ['x', 'w', 1], top: ['y', 'h', 0], bottom: ['y', 'h', 1], 'center-horizontal': ['x', 'w', 0.5], 'center-vertical': ['y', 'h', 0.5] })
 
 export function alignShapes(store, { ids, alignment }) {
-  if (!Object.hasOwn(alignments, alignment)) throw new CanvasEditError('对齐方式无效。')
+  if (!Object.hasOwn(alignments, alignment)) throw editError('layout.alignment')
   const context = layoutContext(store, ids)
   if (context.items.length >= 2) {
     const [axis, size, fraction] = alignments[alignment]
