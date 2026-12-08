@@ -1,5 +1,5 @@
-import { CanvasEditError } from './errors.js'
 import { isGeneratedHtmlEmbed } from './generated-html.js'
+import { editError } from './words.js'
 
 export const isSlidesContainer = shape => shape?.type === 'frame' && shape.meta?.cowartAiSlides === true
 
@@ -34,13 +34,13 @@ export function planSlidesLayout(container, children) {
   const updates = []
   for (const page of pages) {
     const w = normalizeDimension(page.props.w), h = normalizeDimension(page.props.h)
-    if (![cursor, padding, w, h].every(Number.isFinite)) throw new CanvasEditError('幻灯片排版尺寸超出有效范围。', 'slides-layout-overflow')
+    if (![cursor, padding, w, h].every(Number.isFinite)) throw editError('slides.tooLarge', [], { code: 'slides-layout-overflow' })
     if (Math.abs(page.x - cursor) > .01 || Math.abs(page.y - padding) > .01 || page.rotation !== 0) updates.push({ id: page.id, type: page.type, x: cursor, y: padding, rotation: 0 })
     cursor += w + gap
     height = Math.max(height, h)
   }
   const w = Math.max(1048, cursor - gap + padding), h = Math.max(600, height + padding * 2)
-  if (![cursor, w, h].every(Number.isFinite)) throw new CanvasEditError('幻灯片排版尺寸超出有效范围。', 'slides-layout-overflow')
+  if (![cursor, w, h].every(Number.isFinite)) throw editError('slides.tooLarge', [], { code: 'slides-layout-overflow' })
   if (Math.abs(container.props.w - w) > .01 || Math.abs(container.props.h - h) > .01) updates.push({ id: container.id, type: container.type, props: { w, h } })
   return updates
 }

@@ -1,8 +1,8 @@
 import { isEqual } from '@tldraw/utils'
 import { getShapePageBounds, shapeToPagePoint } from '../renderer/geometry.js'
-import { CanvasEditError } from './errors.js'
 import { hasLayoutBounds, layoutContext } from './layout-context.js'
 import { pageDeltaToParentDelta } from './shape-coordinates.js'
+import { editError } from './words.js'
 
 export const fullTurn = Math.PI * 2
 export function normalizeAngle(angle) {
@@ -12,7 +12,7 @@ export function normalizeAngle(angle) {
 }
 
 export function checkedPoint(point) {
-  if (!point || !Number.isFinite(point.x) || !Number.isFinite(point.y)) throw new CanvasEditError('变换原点需要有限的画布坐标。')
+  if (!point || !Number.isFinite(point.x) || !Number.isFinite(point.y)) throw editError('shape.badOrigin')
   return point
 }
 

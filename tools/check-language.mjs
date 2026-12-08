@@ -28,12 +28,6 @@ const exceptions = Object.freeze([
 export const pendingLanguage = Object.freeze([
   ['src/*', '#547'], ['server/', '#544'], ['renderer/', '#545'], ['content-channel/', '#545'],
   ['desktop/', '#546'],
-  // The editing layer's commands, clipboard, actions and checks of what they are given (#542 did
-  // the interaction, the runtime and undo).
-  ...['actions/', 'clipboard/', 'commands/', 'bookmarks.js', 'container-geometry.js', 'embeds.js', 'execute.js', 'flatten-plan.js',
-    'load-snapshot.js', 'media-placement.js', 'media-target.js', 'record-basis.js', 'record-dependencies.js', 'relationships.js',
-    'shape-coordinates.js', 'shape-links.js', 'shape-scaling.js', 'shape-targets.js', 'shape-transform.js', 'slides-consistency.js',
-    'slides-layout.js'].map(path => [`engine/${path}`, '#543']),
 ])
 
 const scanned = /^(?:ui|src|engine|renderer|content-channel|server|desktop|model|bin|mcp)\/.+\.(?:[cm]?js|jsx)$/

@@ -1,10 +1,10 @@
-import { CanvasEditError } from './errors.js'
 import { reparentChildren } from './reparent-children.js'
 import { getMediaTarget } from './media-target.js'
 import { createShape } from './commands/create-shape.js'
 import { deleteRecords } from './commands/delete.js'
 import { updateRecord } from './commands/update.js'
 import { getSlidesPages, getSlidesSpacing } from './slides-layout.js'
+import { editError } from './words.js'
 
 function adjacent(records, anchor, parentId, w, h, args) {
   const gap = Math.max(0, args.margin ?? 40)
@@ -34,7 +34,7 @@ export function placeMedia(store, args, { type, props, meta = {} }) {
   const fill = holder && match && !replace
   const w = match ? anchor.props.w : args.displayWidth ?? (slides ? 1024 : props.w)
   const h = match ? anchor.props.h : args.displayHeight ?? (slides ? 576 : props.h)
-  if (![w, h].every(value => Number.isFinite(value) && value > 0 && value <= 16384)) throw new CanvasEditError('内容宽高必须有效。')
+  if (![w, h].every(value => Number.isFinite(value) && value > 0 && value <= 16384)) throw editError('media.badContentSize')
   const parentId = slides || fill ? anchor.id : anchor?.parentId || pageId
   let xy = replace || update ? { x: anchor.x, y: anchor.y } : fill ? { x: 0, y: 0 } : adjacent(records, anchor, parentId, w, h, args)
   if (slides) {

@@ -1,8 +1,8 @@
 import { getIndicesBetween, sortByIndex } from '@tldraw/utils'
-import { CanvasEditError } from '../errors.js'
 import { getTargetShapes } from '../shape-targets.js'
 import { snapshotOf } from '../container-geometry.js'
 import { getShapePageBounds } from '../../renderer/geometry.js'
+import { editError } from '../words.js'
 
 function reordered(siblings, targets, operation) {
   const listed = siblings.filter(shape => targets.has(shape.id))
@@ -60,8 +60,8 @@ function overlappingOrder(siblings, targets, operation, snapshot) {
 }
 
 export function reorderShapes(store, { ids, operation, mode = 'adjacent' }) {
-  if (!['front', 'forward', 'backward', 'back'].includes(operation)) throw new CanvasEditError('层级操作必须是 front、forward、backward 或 back。')
-  if (!['adjacent', 'overlapping'].includes(mode)) throw new CanvasEditError('层级模式必须是 adjacent 或 overlapping。')
+  if (!['front', 'forward', 'backward', 'back'].includes(operation)) throw editError('layout.reorderOperation')
+  if (!['adjacent', 'overlapping'].includes(mode)) throw editError('layout.reorderMode')
   const shapes = getTargetShapes(store, ids)
   const targets = new Set(shapes.map(shape => shape.id))
   const parents = new Set(shapes.map(shape => shape.parentId))
@@ -72,7 +72,7 @@ export function reorderShapes(store, { ids, operation, mode = 'adjacent' }) {
   const snapshot = mode === 'overlapping' ? snapshotOf(store) : undefined
   for (const siblings of groups.values()) {
     siblings.sort(sortByIndex)
-    if (new Set(siblings.map(shape => shape.index)).size !== siblings.length) throw new CanvasEditError('同级形状的层级索引重复，无法确定前后顺序。')
+    if (new Set(siblings.map(shape => shape.index)).size !== siblings.length) throw editError('layout.reorderIndex')
     const ordered = mode === 'overlapping' && ['forward', 'backward'].includes(operation) ? overlappingOrder(siblings, targets, operation, snapshot) : reordered(siblings, targets, operation)
     store.put(assignIndices(ordered, targets))
   }

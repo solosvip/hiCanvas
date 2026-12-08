@@ -1,13 +1,22 @@
-import { CanvasEditError } from './errors.js'
 import { MAX_TRANSACTION_COMMANDS } from './execute.js'
 import { isSlidesContainer } from './slides-layout.js'
 import { collectCopyTree } from './clipboard/tree.js'
 import { getMediaTarget } from './media-target.js'
 import { flattenPlan } from './flatten-plan.js'
+import { editError, saidError, saidOf } from './words.js'
+
+// The commands whose record preconditions a window can send.
+const basisCommands = new Set([
+  'insert_url', 'convert_url_shape', 'set_image_alt_text', 'set_shape_link', 'copy_content', 'delete', 'paste_content', 'media_import_target',
+  'flatten_target', 'flatten_shapes', 'insert_image', 'insert_video', 'replace_image', 'replace_video',
+])
 
 // Semantic read dependencies live here, not in the dialog or HTTP adapters.
 export function getRecordDependencies(snapshot, commands) {
-  if (!Array.isArray(commands) || !commands.length || commands.length > MAX_TRANSACTION_COMMANDS || commands.some(command => !['insert_url', 'convert_url_shape', 'set_image_alt_text', 'set_shape_link', 'copy_content', 'delete', 'paste_content', 'media_import_target', 'flatten_target', 'flatten_shapes', 'insert_image', 'insert_video', 'replace_image', 'replace_video'].includes(command?.type))) throw new CanvasEditError('此命令尚不支持记录前置条件。', 'unsupported-record-basis')
+  if (!Array.isArray(commands) || !commands.length || commands.length > MAX_TRANSACTION_COMMANDS
+    || commands.some(command => !basisCommands.has(command?.type))) {
+    throw editError('basis.unsupported', [], { code: 'unsupported-record-basis' })
+  }
   const ids = new Set(), memberships = new Map()
   const values = Object.values(snapshot.store)
   const children = new Map(), outgoing = new Map(), incoming = new Map()
@@ -18,16 +27,16 @@ export function getRecordDependencies(snapshot, commands) {
   }
   const member = (kind, id) => memberships.set(`${kind}:${id}`, { kind, id })
   function page(id) {
-    if (snapshot.store[id]?.typeName !== 'page') throw new CanvasEditError('目标画布已失效。', 'conflict')
+    if (snapshot.store[id]?.typeName !== 'page') throw editError('basis.pageGone', [], { code: 'conflict' })
     ids.add(id)
   }
   function lineage(id) {
     let record = snapshot.store[id]
     if (record?.typeName === 'page') { page(id); return }
-    if (record?.typeName !== 'shape') throw new CanvasEditError('目标记录已失效。', 'conflict')
+    if (record?.typeName !== 'shape') throw editError('basis.recordGone', [], { code: 'conflict' })
     const seen = new Set()
     while (record?.typeName === 'shape') {
-      if (seen.has(record.id)) throw new CanvasEditError('目标祖先形成循环。', 'conflict')
+      if (seen.has(record.id)) throw editError('basis.ancestorLoop', [], { code: 'conflict' })
       seen.add(record.id); ids.add(record.id)
       if (isSlidesContainer(record)) {
         member('children', record.id)
@@ -36,7 +45,7 @@ export function getRecordDependencies(snapshot, commands) {
       if (record.props.assetId) ids.add(record.props.assetId)
       record = snapshot.store[record.parentId]
     }
-    if (record?.typeName !== 'page') throw new CanvasEditError('目标所属画布已失效。', 'conflict')
+    if (record?.typeName !== 'page') throw editError('basis.targetPageGone', [], { code: 'conflict' })
     ids.add(record.id)
   }
   const geometrySeen = new Set()
@@ -54,7 +63,9 @@ export function getRecordDependencies(snapshot, commands) {
     }
   }
   function copyTree(selected) {
-    if (!Array.isArray(selected) || !selected.length || selected.some(id => snapshot.store[id]?.typeName !== 'shape')) throw new CanvasEditError('复制或剪切的目标已失效。', 'conflict')
+    if (!Array.isArray(selected) || !selected.length || selected.some(id => snapshot.store[id]?.typeName !== 'shape')) {
+      throw editError('clipboard.copyGone', [], { code: 'conflict' })
+    }
     const tree = collectCopyTree({ get: id => snapshot.store[id], allRecords: () => values }, selected)
     for (const record of tree.originals) {
       lineage(record.id); member('children', record.id)
@@ -110,8 +121,8 @@ export function getRecordDependencies(snapshot, commands) {
   // between the sources still refuses while any other edit goes through.
   function flattening(selected) {
     let plan
-    try { plan = flattenPlan(snapshot, selected) } catch (error) { throw new CanvasEditError(error.message, 'conflict') }
-    if (plan.status !== 'ready') throw new CanvasEditError('扁平化的目标已变化。', 'conflict')
+    try { plan = flattenPlan(snapshot, selected) } catch (error) { throw saidError(saidOf(error), 'conflict') }
+    if (plan.status !== 'ready') throw editError('flatten.targetsChanged', [], { code: 'conflict' })
     const added = new Map()
     plan.parts.forEach((part, n) => added.set(part.parentId, [...added.get(part.parentId) || [], `new:${n}`]))
     deleting(plan.parts.flatMap(part => part.ids), added)
@@ -143,7 +154,7 @@ export function getRecordDependencies(snapshot, commands) {
       page(pageId)
       if (command.replaceId != null) {
         const record = snapshot.store[command.replaceId]
-        if (!['image', 'video'].includes(record?.type)) throw new CanvasEditError('替换目标不是有效媒体。', 'conflict')
+        if (!['image', 'video'].includes(record?.type)) throw editError('media.notMedia', [], { code: 'conflict' })
         lineage(record.id)
       }
       continue
@@ -194,16 +205,16 @@ export function getRecordDependencies(snapshot, commands) {
       continue
     }
     if (command.type === 'insert_url') {
-      if (snapshot.store[command.pageId]?.typeName !== 'page') throw new CanvasEditError('网址插入需要明确的目标画布。', 'conflict')
+      if (snapshot.store[command.pageId]?.typeName !== 'page') throw editError('embed.pageGone', [], { code: 'conflict' })
       ids.add(command.pageId)
       if (command.id !== undefined) {
-        if (typeof command.id !== 'string' || !command.id.startsWith('shape:')) throw new CanvasEditError('新对象编号无效。')
+        if (typeof command.id !== 'string' || !command.id.startsWith('shape:')) throw editError('command.newId')
         ids.add(command.id)
       }
       continue
     }
     const record = snapshot.store[command.id]
-    if (record?.typeName !== 'shape') throw new CanvasEditError('目标记录已失效。', 'conflict')
+    if (record?.typeName !== 'shape') throw editError('basis.recordGone', [], { code: 'conflict' })
     if (command.type === 'convert_url_shape' && record.type === 'bookmark' && record.props.assetId) {
       const id = record.props.assetId
       memberships.set(`asset-users:${id}`, { kind: 'asset-users', id })

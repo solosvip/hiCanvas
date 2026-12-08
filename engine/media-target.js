@@ -1,4 +1,4 @@
-import { CanvasEditError } from './errors.js'
+import { editError } from './words.js'
 
 export function pageFor(records, shape) {
   const visited = new Set()
@@ -11,8 +11,8 @@ export function getMediaTarget(snapshot, args) {
   const records = snapshot.store
   const id = args.draftShapeId || args.anchorShapeId
   const anchor = id ? records[id] : null
-  if (id && anchor?.typeName !== 'shape') throw new CanvasEditError('目标框已被删除；结果未插入其他位置。', 'conflict')
+  if (id && anchor?.typeName !== 'shape') throw editError('media.targetGone', [], { code: 'conflict' })
   const pageId = args.pageId || pageFor(records, anchor) || Object.values(records).find(record => record.typeName === 'page')?.id
-  if (records[pageId]?.typeName !== 'page' || (anchor && pageFor(records, anchor) !== pageId)) throw new CanvasEditError('目标画布无效或与选中对象不一致。')
+  if (records[pageId]?.typeName !== 'page' || (anchor && pageFor(records, anchor) !== pageId)) throw editError('media.wrongPage')
   return { anchor, pageId }
 }

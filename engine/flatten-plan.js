@@ -1,11 +1,11 @@
-import { CanvasEditError } from './errors.js'
 import { createConnectionContext, orderedChildren, shapeToPagePoint, pageToShapePoint, getShapePageBounds } from '../renderer/geometry.js'
+import { editError } from './words.js'
 
-const invalid = message => { throw new CanvasEditError(message, 'flatten-unavailable') }
+const invalid = (key, values = []) => { throw editError(key, values, { code: 'flatten-unavailable' }) }
 function lineage(records, id) {
   const result = [], seen = new Set()
   for (let record = records[id]; record?.typeName === 'shape'; record = records[record.parentId]) {
-    if (seen.has(record.id)) invalid('对象父级存在循环。')
+    if (seen.has(record.id)) invalid('flatten.parentLoop')
     seen.add(record.id); result.push(record)
   }
   return result
@@ -15,7 +15,12 @@ function lineage(records, id) {
 // validate the same bounded asset intent. Board ownership stays in the host.
 export function validateFlattenImage(image, bounds) {
   const scale = image?.mimeType === 'image/svg+xml' ? 1 : image?.mimeType === 'image/png' ? 2 : 0, extension = scale === 1 ? 'svg' : 'png'
-  if (!scale || !bounds || !['x', 'y', 'w', 'h'].every(key => Number.isSafeInteger(bounds[key])) || bounds.w <= 0 || bounds.h <= 0 || ![image.w, image.h].every(n => Number.isSafeInteger(n) && n > 0 && n <= 8192) || image.w * image.h > 16_000_000 || image.w !== bounds.w * scale || image.h !== bounds.h * scale || image.isAnimated !== false || typeof image.src !== 'string' || !new RegExp(`^/c/[0-9a-f-]{36}/assets/[a-zA-Z0-9_-]+-media-import-[a-zA-Z0-9_-]+\\.${extension}$`).test(image.src)) throw new CanvasEditError('扁平化图片回执或范围无效。', 'flatten-invalid-receipt')
+  if (!scale || !bounds || !['x', 'y', 'w', 'h'].every(key => Number.isSafeInteger(bounds[key])) || bounds.w <= 0 || bounds.h <= 0
+    || ![image.w, image.h].every(n => Number.isSafeInteger(n) && n > 0 && n <= 8192) || image.w * image.h > 16_000_000 || image.w !== bounds.w * scale
+    || image.h !== bounds.h * scale || image.isAnimated !== false || typeof image.src !== 'string'
+    || !new RegExp(`^/c/[0-9a-f-]{36}/assets/[a-zA-Z0-9_-]+-media-import-[a-zA-Z0-9_-]+\\.${extension}$`).test(image.src)) {
+    throw editError('flatten.badReceipt', [], { code: 'flatten-invalid-receipt' })
+  }
 }
 
 // #236 legacy observation, 2026-11-29: offscreen native Shift+F on synthetic
@@ -71,7 +76,7 @@ function partition(snapshot, roots, children) {
     const pending = [id], seen = new Set(pending)
     let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity
     for (const parentId of pending) for (const child of children.get(parentId) || []) {
-      if (seen.has(child.id)) invalid('对象后代关系存在循环。')
+      if (seen.has(child.id)) invalid('flatten.childLoop')
       seen.add(child.id); pending.push(child.id)
       const box = child.type === 'group' ? null : getShapePageBounds(snapshot, child.id, context)
       if (box) { left = Math.min(left, box.x); top = Math.min(top, box.y); right = Math.max(right, box.x + box.w); bottom = Math.max(bottom, box.y + box.h) }
@@ -85,7 +90,7 @@ function partition(snapshot, roots, children) {
 
 export function flattenPlan(snapshot, ids) {
   const records = snapshot?.store
-  if (!records || !Array.isArray(ids) || ids.some(id => typeof id !== 'string' || records[id]?.typeName !== 'shape')) invalid('扁平化需要明确且仍然存在的对象。')
+  if (!records || !Array.isArray(ids) || ids.some(id => typeof id !== 'string' || records[id]?.typeName !== 'shape')) invalid('flatten.needTargets')
   const selected = new Set(ids)
   if (!selected.size) return { status: 'unavailable', reason: 'empty-selection' }
   const roots = [...selected].map(id => records[id]).filter(shape => !lineage(records, shape.parentId).some(parent => selected.has(parent.id))).sort(byIndex)
@@ -100,24 +105,24 @@ export function flattenPlan(snapshot, ids) {
   }
   for (const sources of partition(snapshot, roots, children)) {
     const parentId = sources[0].parentId, ancestors = lineage(records, parentId), pageId = ancestors.length ? ancestors.at(-1).parentId : parentId
-    if (records[pageId]?.typeName !== 'page') invalid('找不到对象所在画布。')
+    if (records[pageId]?.typeName !== 'page') invalid('flatten.noPage')
     const included = new Set(sources.map(shape => shape.id)), pending = [...included]
     for (const id of pending) for (const child of children.get(id) || []) {
-      if (included.has(child.id)) invalid('对象后代关系存在循环。')
+      if (included.has(child.id)) invalid('flatten.childLoop')
       included.add(child.id); pending.push(child.id)
     }
     // F11/F12/F18: lock changes never cause a partial replacement. Include locked
     // descendants of a selected container, as well as every effective ancestor.
-    if ([...included].some(id => records[id].isLocked) || ancestors.some(shape => shape.isLocked)) invalid('所选对象、后代或父级已锁定，不能扁平化。')
+    if ([...included].some(id => records[id].isLocked) || ancestors.some(shape => shape.isLocked)) invalid('flatten.locked')
     // A lone existing image needs no re-encoding (#213); it stays as it is.
     if (sources.length === 1 && sources[0].type === 'image') { kept.push(sources[0].id); continue }
     // One bitmap cannot keep an unselected sibling's place between its sources.
     const positions = layer(parentId)
-    if (positions.get(sources[0].id) !== positions.get(sources.at(-1).id)) invalid('所选对象之间夹有未选对象，请分开扁平化。')
+    if (positions.get(sources[0].id) !== positions.get(sources.at(-1).id)) invalid('flatten.gap')
     parts.push({ ids: sources.map(shape => shape.id), allIds: [...included], parentId, pageId, index: sources[0].index })
   }
   if (!parts.length) return { status: 'unavailable', reason: 'already-image' }
-  if (parts.length > MAX_FLATTEN_PARTS) invalid(`一次最多扁平化成 ${MAX_FLATTEN_PARTS} 张图片，请分批选择。`)
+  if (parts.length > MAX_FLATTEN_PARTS) invalid('flatten.tooManyParts', [MAX_FLATTEN_PARTS])
   return { status: 'ready', ids: roots.map(shape => shape.id), parts, kept }
 }
 
@@ -136,7 +141,7 @@ export function flattenRenderSnapshot(snapshot, { ids, allIds, parentId, pageId 
   function copyTarget(id) {
     if (targets.has(id)) return targets.get(id)
     const source = records[id]
-    if (source?.typeName !== 'shape') invalid('箭头绑定目标已失效。')
+    if (source?.typeName !== 'shape') invalid('flatten.bindingGone')
     const copied = new Map(), visit = original => {
       let copyId
       do { copyId = `shape:flatten-context-${globalThis.crypto.randomUUID()}` } while (renderSnapshot.store[copyId])

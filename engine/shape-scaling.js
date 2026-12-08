@@ -1,6 +1,6 @@
 import { getShapeBox, getShapeTextLayout } from '../renderer/geometry.js'
-import { CanvasEditError } from './errors.js'
 import { getEmbedService } from '../model/index.js'
+import { editError } from './words.js'
 
 const dimension = value => Math.max(1, value)
 const box = (shape, scale, bounds) => ({ ...shape.props, w: dimension(bounds.w * Math.abs(scale.x)), h: dimension(bounds.h * Math.abs(scale.y)) })
@@ -102,7 +102,7 @@ function shownTextWidth(shape) {
 export const canStretchShape = shape => Object.hasOwn(rules, shape.type) && typeof rules[shape.type].stretch === 'function'
 
 export function stretchShapeProps(shape, scale) {
-  if (!canStretchShape(shape)) throw new CanvasEditError(`这种形状尚未登记拉伸规则：${shape.type}`)
+  if (!canStretchShape(shape)) throw editError('shape.noStretchRule', [shape.type])
   return rules[shape.type].stretch(shape, scale)
 }
 
@@ -116,7 +116,7 @@ export function getShapeScalingCapabilities(shape, options = {}) {
 
 export function getShapeScalingRule(shape) {
   const rule = Object.hasOwn(rules, shape.type) && rules[shape.type]
-  if (!rule || !getShapeBox(shape)) throw new CanvasEditError(`这种形状尚未登记缩放规则：${shape.type}`)
+  if (!rule || !getShapeBox(shape)) throw editError('shape.noScaleRule', [shape.type])
   return rule
 }
 

@@ -1,9 +1,9 @@
-import { CanvasEditError } from '../errors.js'
 import { getTargetShapes } from '../shape-targets.js'
 import { getShapeAncestors, pageDeltaToParentDelta } from '../shape-coordinates.js'
+import { editError } from '../words.js'
 
 export function nudgeShapes(store, { ids, delta }) {
-  if (!delta || !Number.isFinite(delta.x) || !Number.isFinite(delta.y)) throw new CanvasEditError('画布位移需要有限的 x、y 数值。')
+  if (!delta || !Number.isFinite(delta.x) || !Number.isFinite(delta.y)) throw editError('shape.badDelta')
   const shapes = getTargetShapes(store, ids)
   if (delta.x === 0 && delta.y === 0) return
   const records = Object.fromEntries(store.allRecords().map(record => [record.id, record]))

@@ -1,12 +1,12 @@
 import { getIndicesBetween } from '@tldraw/utils'
-import { CanvasEditError } from '../errors.js'
 import { collectCopyTree, copyAncestors } from '../clipboard/tree.js'
+import { editError } from '../words.js'
 
 const DEFAULT_DUPLICATE_OFFSET = 16
 
 export function duplicateShapes(store, { ids, offset = { x: DEFAULT_DUPLICATE_OFFSET, y: DEFAULT_DUPLICATE_OFFSET } }) {
   const { roots, originals, bindings, props, children } = collectCopyTree(store, ids)
-  if (!offset || !Number.isFinite(offset.x) || !Number.isFinite(offset.y)) throw new CanvasEditError('复制位移需要有效的 x、y 数值。')
+  if (!offset || !Number.isFinite(offset.x) || !Number.isFinite(offset.y)) throw editError('command.duplicateOffset')
   const idMap = Object.fromEntries([...originals, ...bindings].map(record => [record.id, `${record.typeName}:${globalThis.crypto.randomUUID()}`]))
   const rootPositions = new Map()
   for (const parentId of new Set(roots.map(record => record.parentId))) {

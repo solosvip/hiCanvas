@@ -1,10 +1,12 @@
 import { normalizeTextLink } from '../../model/index.js'
 import { textLayout } from '../../renderer/geometry.js'
-import { CanvasEditError } from '../errors.js'
+import { editError } from '../words.js'
 
-const fail = message => { throw new CanvasEditError(message) }
+const fail = key => { throw editError(key) }
 const only = (value, allowed) => {
-  if (!value || typeof value !== 'object' || Array.isArray(value) || Object.keys(value).some(key => !allowed.includes(key))) fail('外部文字包含不支持的字段。')
+  if (!value || typeof value !== 'object' || Array.isArray(value) || Object.keys(value).some(key => !allowed.includes(key))) {
+    fail('externalText.unsupportedField')
+  }
 }
 const marks = new Set(['bold', 'italic', 'code', 'highlight', 'strike', 'underline'])
 const blocks = new Set(['paragraph', 'heading', 'bulletList', 'orderedList'])
@@ -20,8 +22,8 @@ function checkAttributes(node, required) {
   const rules = attributes[node.type] || {}, attrs = node.attrs
   if (attrs === undefined && !required) return
   only(attrs, Object.keys(rules))
-  if (required && !Object.hasOwn(attrs, required)) fail('外部文字属性无效。')
-  for (const [key, value] of Object.entries(attrs)) if (!rules[key](value)) fail('外部文字属性无效。')
+  if (required && !Object.hasOwn(attrs, required)) fail('externalText.badAttributes')
+  for (const [key, value] of Object.entries(attrs)) if (!rules[key](value)) fail('externalText.badAttributes')
 }
 
 // Text from outside, as the host read it. Nothing the host says is trusted: only
@@ -32,34 +34,34 @@ export function checkExternalText(doc, maxPoints) {
   function inline(node) {
     if (node?.type === 'text') {
       only(node, ['type', 'text', 'marks'])
-      if (typeof node.text !== 'string' || !node.text) fail('外部文字结构无效。')
+      if (typeof node.text !== 'string' || !node.text) fail('externalText.badStructure')
       points += [...node.text].length; letters ||= Boolean(node.text.trim())
-      if (points > maxPoints) fail('外部文字超过码点上限。')
+      if (points > maxPoints) fail('externalText.tooLong')
     } else if (node?.type === 'hardBreak') only(node, ['type', 'marks'])
-    else fail('外部段落结构无效。')
+    else fail('externalText.badParagraph')
     if (node.marks === undefined) return
-    if (!Array.isArray(node.marks) || new Set(node.marks.map(mark => mark?.type)).size !== node.marks.length) fail('外部文字格式无效。')
+    if (!Array.isArray(node.marks) || new Set(node.marks.map(mark => mark?.type)).size !== node.marks.length) fail('externalText.badFormat')
     for (const mark of node.marks) {
       if (mark?.type === 'link') { only(mark, ['type', 'attrs']); checkAttributes(mark, 'href') }
-      else { only(mark, ['type']); if (!marks.has(mark.type)) fail('外部文字格式无效。') }
+      else { only(mark, ['type']); if (!marks.has(mark.type)) fail('externalText.badFormat') }
     }
   }
   function block(node) {
     only(node, ['type', 'attrs', 'content'])
-    if (!blocks.has(node.type)) fail('外部文字结构无效。')
+    if (!blocks.has(node.type)) fail('externalText.badStructure')
     checkAttributes(node, node.type === 'heading' ? 'level' : undefined)
     const content = node.content ?? []
-    if (!Array.isArray(content)) fail('外部文字结构无效。')
+    if (!Array.isArray(content)) fail('externalText.badStructure')
     if (['paragraph', 'heading'].includes(node.type)) { content.forEach(inline); return }
-    if (!content.length) fail('外部列表没有内容。')
+    if (!content.length) fail('externalText.emptyList')
     for (const item of content) {
       only(item, ['type', 'attrs', 'content'])
-      if (item.type !== 'listItem' || !Array.isArray(item.content) || item.content[0]?.type !== 'paragraph') fail('外部列表结构无效。')
+      if (item.type !== 'listItem' || !Array.isArray(item.content) || item.content[0]?.type !== 'paragraph') fail('externalText.badList')
       checkAttributes(item); item.content.forEach(block)
     }
   }
   only(doc, ['type', 'content'])
-  if (doc.type !== 'doc' || !Array.isArray(doc.content) || !doc.content.length) fail('外部文字结构无效。')
+  if (doc.type !== 'doc' || !Array.isArray(doc.content) || !doc.content.length) fail('externalText.badStructure')
   doc.content.forEach(block)
   return letters ? doc : null
 }
@@ -84,7 +86,7 @@ export function plainTextDocument(text) {
 // the left).
 export function styleExternalText(content, { styles, viewport }) {
   const shape = content.shapes[0]
-  if (content.shapes.length !== 1 || shape.type !== 'text') fail('外部文字内容无效。')
+  if (content.shapes.length !== 1 || shape.type !== 'text') fail('externalText.badContent')
   const [first, ...rest] = shape.props.richText.content, room = viewport.w * 0.9
   const line = !rest.length && ['paragraph', 'heading'].includes(first.type) && !first.content?.some(node => node.type === 'hardBreak')
   const props = { ...shape.props, ...styles.props, textAlign: 'start', autoSize: true }

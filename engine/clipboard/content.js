@@ -1,9 +1,9 @@
-import { CanvasEditError } from '../errors.js'
 import { loadValidatedCanvasSnapshot } from '../load-snapshot.js'
 import { validateRelationships } from '../relationships.js'
 import { shapeToPagePoint } from '../../renderer/geometry.js'
 import { collectCopyTree, copyAncestors } from './tree.js'
 import { CLIPBOARD_TYPE, CLIPBOARD_VERSION, CLIPBOARD_PAGE, validateClipboardContent } from './validate.js'
+import { editError } from '../words.js'
 
 // Only document data crosses this interface. Roots use world coordinates;
 // descendants keep their local coordinates, so the source can disappear.
@@ -11,7 +11,7 @@ export function createClipboardContent(snapshot, ids, { boardId = '' } = {}) {
   const { store, pageId } = loadValidatedCanvasSnapshot(snapshot)
   try {
     validateRelationships(store, pageId)
-    if (typeof boardId !== 'string') throw new CanvasEditError('来源画板标识无效。')
+    if (typeof boardId !== 'string') throw editError('clipboard.badSource')
     const { roots, originals, bindings, props } = collectCopyTree(store, ids)
     const rootIds = roots.map(r => r.id), rootSet = new Set(rootIds)
     const shapes = originals.map(record => {
@@ -23,7 +23,7 @@ export function createClipboardContent(snapshot, ids, { boardId = '' } = {}) {
     const assetIds = new Set(shapes.map(r => r.props.assetId).filter(Boolean))
     const assets = [...assetIds].map(id => {
       const record = store.get(id)
-      if (record?.typeName !== 'asset') throw new CanvasEditError('复制的对象缺少资源。')
+      if (record?.typeName !== 'asset') throw editError('clipboard.noAsset')
       return record
     })
     return validateClipboardContent({ type: CLIPBOARD_TYPE, version: CLIPBOARD_VERSION, shapes, rootIds, bindings, assets, origin: { boardId, parents: Object.fromEntries(roots.map(r => [r.id, r.parentId])) }, resources: [] })

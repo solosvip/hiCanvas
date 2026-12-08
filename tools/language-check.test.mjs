@@ -79,7 +79,7 @@ test('中文只许在文字表、写明的例外和还没做的部分；新写�
   assert.equal(languageScope('src/persistenceFeedback.js'), 'pending')
   assert.equal(languageScope('engine/interaction/flatten.js'), 'checked')
   assert.equal(languageScope('engine/text.js'), 'table')
-  assert.equal(languageScope('engine/commands/create-shape.js'), 'pending', '编辑层的命令在 #543')
+  assert.equal(languageScope('engine/commands/create-shape.js'), 'checked', '编辑层的命令、剪贴板和检查也做完了（#543）')
 })
 
 test('「还没做」名单里的每一行都还有没收进表的中文；做完的那一行要拿掉（#548 要求名单为空）', () => {

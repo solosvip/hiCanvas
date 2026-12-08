@@ -1,10 +1,10 @@
-import { CanvasEditError } from '../errors.js'
 import { flattenPlan, validateFlattenImage } from '../flatten-plan.js'
 import { isSlidesContainer, planSlidesLayout } from '../slides-layout.js'
 import { createShape } from './create-shape.js'
 import { deleteRecords } from './delete.js'
+import { editError } from '../words.js'
 
-const receipt = message => { throw new CanvasEditError(message, 'flatten-invalid-receipt') }
+const receipt = key => { throw editError(key, [], { code: 'flatten-invalid-receipt' }) }
 const shapeChildren = (store, parentId) => store.allRecords().filter(record => record.typeName === 'shape' && record.parentId === parentId)
 
 // One command replaces every part in one transaction, so one undo restores all.
@@ -12,15 +12,16 @@ const shapeChildren = (store, parentId) => store.allRecords().filter(record => r
 // part, the parents and the layers are recomputed here from the store.
 export function flattenShapes(store, { ids, parts }) {
   const plan = flattenPlan(store.getStoreSnapshot('document'), ids)
-  if (plan.status !== 'ready') throw new CanvasEditError('请选择需要扁平化的对象。')
-  if (!Array.isArray(parts) || parts.length !== plan.parts.length) receipt('扁平化分组与当前画板不一致，请重新操作。')
+  if (plan.status !== 'ready') throw editError('flatten.selectSome')
+  if (!Array.isArray(parts) || parts.length !== plan.parts.length) receipt('flatten.groupsChanged')
   const byIds = new Map(parts.map(part => [JSON.stringify(part?.ids), part])), seen = new Set()
   const work = plan.parts.map(source => {
     const part = byIds.get(JSON.stringify(source.ids))
-    if (!part) receipt('扁平化分组与当前画板不一致，请重新操作。')
+    if (!part) receipt('flatten.groupsChanged')
     const { image, bounds, id = `shape:${globalThis.crypto.randomUUID()}`, assetId = `asset:${globalThis.crypto.randomUUID()}` } = part
     validateFlattenImage(image, bounds)
-    if (typeof id !== 'string' || !id.startsWith('shape:') || typeof assetId !== 'string' || !assetId.startsWith('asset:') || store.has(id) || store.has(assetId) || seen.has(id) || seen.has(assetId)) throw new CanvasEditError('新图片 ID 无效、重复或已存在。')
+    if (typeof id !== 'string' || !id.startsWith('shape:') || typeof assetId !== 'string' || !assetId.startsWith('asset:') || store.has(id)
+      || store.has(assetId) || seen.has(id) || seen.has(assetId)) throw editError('flatten.badIds')
     seen.add(id); seen.add(assetId)
     return { ...source, image, bounds, id, assetId }
   })
@@ -46,7 +47,7 @@ export function flattenShapes(store, { ids, parts }) {
     const children = shapeChildren(store, parentId).filter(child => !flattened.has(child.id) && !created.has(child.id)).concat(replacements.filter(shape => shape.parentId === parentId))
     // A multi-page merge must not silently resize the deck or move its other
     // pages during shared finalization. Flatten the whole deck instead.
-    if (planSlidesLayout(parent, children).length) throw new CanvasEditError('合成图片会改变幻灯片排版，请选择整个幻灯片框扁平化。')
+    if (planSlidesLayout(parent, children).length) throw editError('flatten.slidesLayout')
   }
   store.put([...work.map(part => ({ id: part.assetId, typeName: 'asset', type: 'image', props: { name: 'Flattened selection', src: part.image.src, w: part.image.w, h: part.image.h, mimeType: part.image.mimeType, isAnimated: false }, meta: {} })), ...replacements])
   // Shared deletion pins surviving external arrow terminals and removes only

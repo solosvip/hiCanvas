@@ -1,8 +1,8 @@
 import { createConnectionContext, getShapeBox, getShapePageBounds, shapeToPagePoint } from '../../renderer/geometry.js'
-import { CanvasEditError } from '../errors.js'
 import { getShapeScalingRule, resizeShapeProps } from '../shape-scaling.js'
 import { pageRotation } from '../layout-resize.js'
 import { checkedPoint, normalizeAngle, placeShapeAtPagePoint, putTransformedShapes, transformTargets } from '../shape-transform.js'
+import { editError } from '../words.js'
 
 const handles = ['left', 'right', 'top', 'bottom', 'top_left', 'top_right', 'bottom_left', 'bottom_right']
 
@@ -31,9 +31,9 @@ function groupDisplacement(snapshot, roots, origin, scale) {
 // Text side handles in resize_bounds mode change wrapping width instead.
 export function scaleShapes(store, { ids, origin, scale, lockAspectRatio, mode = 'scale_shape', handle = 'bottom_right' }) {
   checkedPoint(origin)
-  if (!scale || ![scale.x, scale.y].every(value => Number.isFinite(value) && value !== 0)) throw new CanvasEditError('横纵缩放倍率需要有限非零数值。')
-  if (lockAspectRatio !== undefined && typeof lockAspectRatio !== 'boolean') throw new CanvasEditError('锁定比例需要布尔值。')
-  if (!['scale_shape', 'resize_bounds'].includes(mode) || !handles.includes(handle)) throw new CanvasEditError('缩放模式或边框手柄无效。')
+  if (!scale || ![scale.x, scale.y].every(value => Number.isFinite(value) && value !== 0)) throw editError('layout.scaleFactor')
+  if (lockAspectRatio !== undefined && typeof lockAspectRatio !== 'boolean') throw editError('layout.lockRatio')
+  if (!['scale_shape', 'resize_bounds'].includes(mode) || !handles.includes(handle)) throw editError('layout.scaleMode')
   const { snapshot, shapes, roots } = transformTargets(store, ids, { expandGroups: true, allowDegenerateConnections: true })
   const groupFactor = Math.max(Math.abs(scale.x), Math.abs(scale.y))
   const groupScale = lockAspectRatio === true ? { x: Math.sign(scale.x) * groupFactor, y: Math.sign(scale.y) * groupFactor } : scale

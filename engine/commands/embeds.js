@@ -1,8 +1,8 @@
 import { getIndexAbove } from '@tldraw/utils'
 import { planUrlInsertion, planUrlConversion } from '../embeds.js'
-import { CanvasEditError } from '../errors.js'
 import { snapshotOf, unlockedShapes } from '../container-geometry.js'
 import { shapeToPagePoint, pageToShapePoint } from '../../renderer/geometry.js'
+import { editError } from '../words.js'
 
 function urlProps(store, plan) {
   const [w, h] = plan.size, props = { w, h, url: plan.url }
@@ -16,11 +16,11 @@ function urlProps(store, plan) {
 export function insertUrl(store, command) {
   const plan = planUrlInsertion(command.url, command)
   const pageId = command.pageId || store.allRecords().find(r => r.typeName === 'page')?.id
-  if (store.get(pageId)?.typeName !== 'page') throw new CanvasEditError('网址需要明确的目标画布。')
+  if (store.get(pageId)?.typeName !== 'page') throw editError('embed.needsPage')
   const point = command.point || { x: 0, y: 0 }
-  if (![point.x, point.y].every(Number.isFinite)) throw new CanvasEditError('网址落点需要有限坐标。')
+  if (![point.x, point.y].every(Number.isFinite)) throw editError('embed.badPoint')
   const id = command.id || `shape:${globalThis.crypto.randomUUID()}`
-  if (typeof id !== 'string' || !id.startsWith('shape:') || store.has(id)) throw new CanvasEditError('形状 ID 无效或已存在。')
+  if (typeof id !== 'string' || !id.startsWith('shape:') || store.has(id)) throw editError('shape.idTaken')
   const [w, h] = plan.size, props = urlProps(store, plan)
   const siblings = store.allRecords().filter(r => r.typeName === 'shape' && r.parentId === pageId).map(r => r.index).sort()
   store.put([{ id, typeName: 'shape', type: plan.type, parentId: pageId, index: getIndexAbove(siblings.at(-1) || 'a0'),
@@ -32,7 +32,7 @@ export function insertUrl(store, command) {
 // this semantic command; generic update still rejects every type change.
 export function convertUrlShape(store, { id, to }) {
   const shape = store.get(id)
-  if (shape?.typeName !== 'shape' || !unlockedShapes(store, [shape]).length) throw new CanvasEditError('请选择一个未锁定的书签或外部嵌入。')
+  if (shape?.typeName !== 'shape' || !unlockedShapes(store, [shape]).length) throw editError('embed.selectUnlocked')
   const plan = planUrlConversion(shape, to), snapshot = snapshotOf(store)
   const center = shapeToPagePoint(snapshot, id, { x: shape.props.w / 2, y: shape.props.h / 2 })
   const parentCenter = pageToShapePoint(snapshot, shape.parentId, center)
