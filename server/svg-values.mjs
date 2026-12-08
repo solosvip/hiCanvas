@@ -74,27 +74,32 @@ export function pathCost(value) {
   const pattern = new RegExp(`[MmZzLlHhVvCcSsQqTtAa]|${numberSource}`, 'g')
   let position = 0, command, group = [], parameters = 0, vertices = 0, paths = 0
   const flush = () => {
-    if (!command || !arity[command] || !group.length || group.length % arity[command]) svgError('路径参数无效')
-    if (command === 'a') for (let i = 0; i < group.length; i += 7) if (Number(group[i]) < 0 || Number(group[i + 1]) < 0 || !['0', '1'].includes(group[i + 3]) || !['0', '1'].includes(group[i + 4])) svgError('圆弧参数无效')
+    if (!command || !arity[command] || !group.length || group.length % arity[command]) svgError('pathParameters')
+    const flag = value => ['0', '1'].includes(value)
+    if (command === 'a') {
+      for (let i = 0; i < group.length; i += 7) {
+        if (Number(group[i]) < 0 || Number(group[i + 1]) < 0 || !flag(group[i + 3]) || !flag(group[i + 4])) svgError('arcParameters')
+      }
+    }
     vertices += group.length / arity[command]; if (command === 'm') paths++
     group = []
   }
   for (const match of value.matchAll(pattern)) {
-    if (!/^[\s,]*$/.test(value.slice(position, match.index))) svgError('路径内容无效')
+    if (!/^[\s,]*$/.test(value.slice(position, match.index))) svgError('pathContent')
     position = match.index + match[0].length
     if (/^[a-zA-Z]$/.test(match[0])) {
       if (group.length) flush()
-      else if (command && command !== 'z') svgError('路径缺少参数')
+      else if (command && command !== 'z') svgError('pathMissing')
       command = match[0].toLowerCase()
-      if (!vertices && command !== 'm') svgError('路径必须从移动开始')
+      if (!vertices && command !== 'm') svgError('pathStart')
       if (command === 'z') vertices++
     } else {
-      if (!command || command === 'z' || !validNumber(match[0])) svgError('路径数值无效')
+      if (!command || command === 'z' || !validNumber(match[0])) svgError('pathNumbers')
       group.push(match[0]); parameters++
     }
   }
-  if (group.length) flush(); else if (command !== 'z') svgError('路径缺少参数')
-  if (!/^\s*$/.test(value.slice(position))) svgError('路径内容无效')
+  if (group.length) flush(); else if (command !== 'z') svgError('pathMissing')
+  if (!/^\s*$/.test(value.slice(position))) svgError('pathContent')
   return { parameters, vertices, paths }
 }
 export function attributeValue(tag, name, raw) {

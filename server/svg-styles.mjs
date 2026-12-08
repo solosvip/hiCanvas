@@ -13,8 +13,8 @@ export function sanitizeSvgStyles(source, { inline = false, budget, warn }) {
   charge(budget, 'css', Buffer.byteLength(source))
   let tree
   try { tree = postcss.parse(inline ? `__inline{${source}}` : source, { from: undefined, map: false }) }
-  catch { svgError('CSS 语法无效') }
-  if (inline && (tree.nodes.length !== 1 || tree.first.type !== 'rule' || tree.first.selector !== '__inline')) svgError('style 属性语法无效')
+  catch { svgError('css') }
+  if (inline && (tree.nodes.length !== 1 || tree.first.type !== 'rule' || tree.first.selector !== '__inline')) svgError('styleAttribute')
   const pending = [...tree.nodes]
   while (pending.length) {
     const node = pending.pop()
@@ -25,16 +25,16 @@ export function sanitizeSvgStyles(source, { inline = false, budget, warn }) {
   const rules = []
   for (const node of tree.nodes) {
     if (node.type === 'comment') continue
-    if (node.type !== 'rule') { warn('已移除 CSS @规则'); continue }
+    if (node.type !== 'rule') { warn('cssRule'); continue }
     const selectors = inline ? [] : node.selector.split(',').map(value => value.trim())
-    if (!inline && (!selectors.length || selectors.length > 8 || !selectors.every(selectorAllowed))) { warn('已移除不支持的 CSS 选择器'); continue }
+    if (!inline && (!selectors.length || selectors.length > 8 || !selectors.every(selectorAllowed))) { warn('cssSelector'); continue }
     const declarations = []
     for (const child of node.nodes) {
       if (child.type === 'comment') continue
-      if (child.type !== 'decl') { warn('已移除嵌套 CSS'); continue }
+      if (child.type !== 'decl') { warn('cssNested'); continue }
       const property = child.prop
       const safe = presentation.has(property) && attributeValue('css', property, child.value)
-      if (!safe) { warn('已移除不支持的 CSS 属性或值'); continue }
+      if (!safe) { warn('cssValue'); continue }
       declarations.push({ property, ...safe, important: Boolean(child.important) })
     }
     rules.push({ selectors, declarations })

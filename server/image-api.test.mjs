@@ -25,7 +25,7 @@ async function fixture(t) {
 const profile = { name: '自己的模型', protocol: 'openai-images', baseUrl: 'https://images.example.test/custom/v1', model: 'user-chosen-model', apiKey: 'synthetic-test-credential' }
 
 test('测试未提供隔离资料库时，在读取或恢复任何任务前阻止启动', () => {
-  assert.throws(() => createImageMiddleware(), /必须显式传入隔离 workspace/)
+  assert.throws(() => createImageMiddleware(), /must pass an isolated workspace/)
 })
 
 test('用户添加任意模型后可重读配置，密钥不回显，配置文件仅本人可读', async t => {

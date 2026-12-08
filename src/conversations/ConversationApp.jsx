@@ -6,6 +6,7 @@ import { BoardHome } from './BoardHome.jsx'
 import { appWords, describe } from '../app-language.js'
 import { AppLanguage } from '../app-language-react.js'
 import { openingLanguage, tellDesktop } from '../new-editor/language.js'
+import { askServiceIn } from '../service-language.js'
 
 // The new editor only in development builds (#395); production builds drop it entirely.
 // Asked before the board's address replaces the page's, which drops `?editor=` (and `?ui=`, `?lang=`).
@@ -16,6 +17,8 @@ const openWith = newEditorOn ? openingOptions({ search: window.location.search }
 // In the 界面语言 the new editor will open in (#540): what is shown before a board is, and the home
 // page when there is none (#541); the old one is in 简体中文.
 const language = newEditorOn ? openingLanguage(window, openWith.previewLanguage) : 'zh-cn'
+// The local service answers it in that language too (#544): why it turns a request down, the first board's name.
+if (newEditorOn) askServiceIn(language)
 const words = appWords(language)
 const opening = <main className="cowart-status" role="status">{words.editor.openingBoard}</main>
 

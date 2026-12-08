@@ -29,6 +29,7 @@ import { createResultInsert, measureInWindow } from './image-results.js'
 import { MenuExtras } from './MenuExtras.jsx'
 import { createImageGeneration } from './image-generation.js'
 import { appError, appWords, describe } from '../app-language.js'
+import { askServiceIn } from '../service-language.js'
 
 // The page's own storage, or none where it is refused.
 
@@ -115,6 +116,8 @@ export async function mountNewEditor(host, {
     disposers.push(tellDesktop(language, view))
     disposers.push(react('new editor language', () => {
       canvas.setAttribute('aria-label', appWords(language()).editor.canvas)
+      // The local service answers in it from now on (service-language.js, #544).
+      askServiceIn(language())
       onLanguage(language())
     }))
     output.attach(session, interaction)

@@ -3,7 +3,7 @@ import {createContentHost} from './content-host.mjs'
 import {createContentAssets} from './content-assets.mjs'
 import {jsonBody} from './local-request.mjs'
 import {sendJson} from './protocol.mjs'
-import {httpError} from './file-lock.mjs'
+import {requestLanguage,serviceError} from './words.mjs'
 
 // Called only after the main service's unchanged read AND client guards.
 export function createContentRoutes(workspace) {
@@ -14,20 +14,20 @@ export function createContentRoutes(workspace) {
     async handle(req,res){
       const body=await jsonBody(req)
       if(new URL(req.url,'http://localhost').pathname==='/api/content-host/slides-export'){
-        if(req.method!=='POST')throw httpError('方法不支持。',405)
+        if(req.method!=='POST')throw serviceError('request.methodUnsupported',[],405)
         return sendJson(res,200,await prepareOfflineSlides(workspace,{...body,parentOrigin:`http://${req.headers.host}`}))
       }
       if(req.method==='POST'){
         const parentOrigin=`http://${req.headers.host}`
         if(Object.hasOwn(body,'kind')){
-          if(body.kind!=='gist'||Object.keys(body).some(key=>!['kind','gistId'].includes(key)))throw httpError('Gist 发布只接受 kind 和 gistId。')
-          return sendJson(res,201,await host.registerGist({gistId:body.gistId,parentOrigin}))
+          if(body.kind!=='gist'||Object.keys(body).some(key=>!['kind','gistId'].includes(key)))throw serviceError('content.gistFields')
+          return sendJson(res,201,await host.registerGist({gistId:body.gistId,parentOrigin,language:requestLanguage(req)}))
         }
         return sendJson(res,201,await host.register({...body,parentOrigin}))
       }
       if(req.method==='DELETE'){host.revoke(body.id,body.revokeToken);return sendJson(res,200,{ok:true})}
       if(req.method==='PUT')return sendJson(res,200,host.renew(body.id,body.revokeToken))
-      throw httpError('方法不支持。',405)
+      throw serviceError('request.methodUnsupported',[],405)
     }
   }
 }

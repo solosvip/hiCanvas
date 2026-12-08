@@ -1,10 +1,10 @@
 import { b64Vecs } from '@tldraw/tlschema'
 import { getIndexAbove, sortByIndex } from '@tldraw/utils'
-import { httpError } from './file-lock.mjs'
+import { serviceError } from './words.mjs'
 
 export function singlePageId(snapshot) {
   const pages = Object.values(snapshot.store).filter(r => r.typeName === 'page')
-  if (pages.length !== 1) throw httpError('每个画板只允许一张无限画布，不能新建或删除内部页面。')
+  if (pages.length !== 1) throw serviceError('boards.singleCanvas')
   return pages[0].id
 }
 

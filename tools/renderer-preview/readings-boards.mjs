@@ -36,11 +36,11 @@ export async function addPages(api, id, at, { page: pageAt, film: filmAt }) {
   }
   return at
 }
-// The product app's routes on `base`, as its page calls them.
-export const boardApi = base => async (path, method = 'GET', body) => {
-  const response = await fetch(`${base}${path}`, {
-    method, headers: { 'x-hicanvas-client': '1', 'content-type': 'application/json' }, body: body && JSON.stringify(body),
-  })
+// The product app's routes on `base`, as its page calls them; in `language`, the 界面语言 the page
+// asks in (#544), so what the service names itself (the first board) is named as that page sees it.
+export const boardApi = (base, language) => async (path, method = 'GET', body) => {
+  const headers = { 'x-hicanvas-client': '1', 'content-type': 'application/json', ...language && { 'x-hicanvas-language': language } }
+  const response = await fetch(`${base}${path}`, { method, headers, body: body && JSON.stringify(body) })
   const answer = await response.json()
   if (!response.ok) throw new Error(`${path}：${JSON.stringify(answer)}`)
   return answer

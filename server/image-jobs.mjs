@@ -2,21 +2,25 @@ import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import { readdir } from 'node:fs/promises'
 import { readJsonFile, writeJsonAtomic } from './storage.mjs'
-import { httpError } from './file-lock.mjs'
 import { CanvasEditError } from '../engine/index.js'
 import { createCanvasMedia } from './canvas-media.mjs'
 import { createImageResults } from './image-results.mjs'
 import { requestImages, decodeReference } from './image-provider.mjs'
 import { getCanvasEvents } from './events.mjs'
 import { singlePageId } from './single-canvas.mjs'
+import { describeService, serviceError, serviceSaid } from './words.mjs'
+import { saidOf } from '../engine/words.js'
+import { aspectRatioPrompt } from './fixed-words.mjs'
 
 // Translate edit errors at the host boundary so the existing image HTTP/MCP
-// contract keeps its status codes and messages without coupling engine to HTTP.
+// contract keeps its status codes and messages without coupling engine to HTTP;
+// how to say them goes along, said in the language the answer is written in.
 async function commitCommands(workspace, id, revision, createCommands) {
   try { return await workspace.submitCommands(id, revision, 'image-jobs', createCommands) }
   catch (error) {
-    if (error instanceof CanvasEditError) throw httpError(error.message, error.code === 'conflict' ? 409 : 400)
-    throw error
+    if (!(error instanceof CanvasEditError)) throw error
+    const status = error.code === 'conflict' ? 409 : 400
+    throw Object.assign(new Error(error.message), { status }, error.wording && { wording: error.wording })
   }
 }
 
@@ -49,12 +53,18 @@ export function createImageJobs(workspace, models, { generate = requestImages, c
         try { const result = await commitCommands(workspace, id, current.revision, createCommands); events.broadcast(result); return result }
         catch (e) { if (e.storage !== 'revision-conflict') throw e }
       }
-      throw httpError('画板持续被修改，生成结果已保留。', 409)
+      throw serviceError('images.keptBusy', [], 409)
     })
   }
-  async function mark(job, item, status, error) {
+  // `said`: why, kept as its message and how to say it (said when the job is read).
+  async function mark(job, item, status, said) {
+    const error = said?.message
     item.status = status
-    if (error) item.error = error
+    if (said) {
+      item.error = error
+      if (said.wording) item.errorWording = said.wording
+      else delete item.errorWording
+    }
     await persist(job)
     await alter(job.conversationId, snapshot => {
       const shape = snapshot.store[item.holderId]
@@ -75,7 +85,8 @@ export function createImageJobs(workspace, models, { generate = requestImages, c
       // 只调用一次供应商。文件和状态先落盘，再尝试写回目标框。
       const model = await models.get(job.modelId)
       await workspace.requireConversation(job.conversationId)
-      const output = await generate(model, { prompt: item.prompt + (item.aspectRatio ? `\n输出画面比例：${item.aspectRatio}。每次只生成一张独立图片。` : ''), references, size: item.size, aspectRatio: item.aspectRatio })
+      const prompt = item.prompt + (item.aspectRatio ? aspectRatioPrompt(item.aspectRatio) : '')
+      const output = await generate(model, { prompt, references, size: item.size, aspectRatio: item.aspectRatio })
       const results = createImageResults(assetsDir, `/c/${job.conversationId}/assets/`)
       item.images = await results.save(output)
       await persist(job)
@@ -94,9 +105,10 @@ export function createImageJobs(workspace, models, { generate = requestImages, c
         return true
       })
       item.inserted = inserted
-      await mark(job, item, inserted ? 'succeeded' : 'saved', inserted ? undefined : '原目标框已删除或替换；图片已保存在本画板的图片结果中。')
+      await mark(job, item, inserted ? 'succeeded' : 'saved', inserted ? undefined : serviceSaid('images.targetGone'))
     } catch (error) {
-      await mark(job, item, item.images?.length ? 'saved' : error.status === 410 ? 'cancelled' : 'failed', error.status ? error.message : '生成或写回失败；未自动重新调用生图，请先检查结果与服务商记录。')
+      const ended = item.images?.length ? 'saved' : error.status === 410 ? 'cancelled' : 'failed'
+      await mark(job, item, ended, error.status ? saidOf(error) : serviceSaid('images.failed'))
     }
   }
   function pump() {
@@ -114,7 +126,7 @@ export function createImageJobs(workspace, models, { generate = requestImages, c
       const job = await readJsonFile(join(directory, name))
       jobs.set(job.id, job)
       for (const item of job.items) {
-        if (item.status === 'running') await mark(job, item, item.images?.length ? 'saved' : 'interrupted', '服务曾中断，请先检查图片结果和服务商记录；未自动重试收费请求。')
+        if (item.status === 'running') await mark(job, item, item.images?.length ? 'saved' : 'interrupted', serviceSaid('images.interrupted'))
         if (item.status === 'queued') queue.push({ job, item })
       }
     }
@@ -122,13 +134,19 @@ export function createImageJobs(workspace, models, { generate = requestImages, c
   })()
   async function submit(id, args) {
     await ready
-    if (!Array.isArray(args.requests) || !args.requests.length || args.requests.length > 64) throw httpError('每批需要 1 至 64 张独立图片。')
+    if (!Array.isArray(args.requests) || !args.requests.length || args.requests.length > 64) throw serviceError('images.batchSize')
     const selectedModel = await models.get(args.modelId)
     for (const item of args.requests) {
-      if (typeof item.prompt !== 'string' || !item.prompt.trim() || item.prompt.length > 32000) throw httpError('每张图片需要有效提示词。')
-      if (item.aspectRatio && (!/^\d{1,4}:\d{1,4}$/.test(item.aspectRatio) || item.aspectRatio.split(':').some(n => Number(n) <= 0))) throw httpError('图片比例请填写宽:高。')
-      if (item.references && (!Array.isArray(item.references) || item.references.length > 10)) throw httpError('每张最多 10 张参考图。')
-      for (const src of item.references || []) if (typeof src !== 'string') throw httpError('参考图地址无效。'); else if (src.startsWith('data:')) decodeReference(src); else await media.readAsset(id, src)
+      if (typeof item.prompt !== 'string' || !item.prompt.trim() || item.prompt.length > 32000) throw serviceError('images.promptNeeded')
+      if (item.aspectRatio && (!/^\d{1,4}:\d{1,4}$/.test(item.aspectRatio) || item.aspectRatio.split(':').some(n => Number(n) <= 0))) {
+        throw serviceError('images.ratioFormat')
+      }
+      if (item.references && (!Array.isArray(item.references) || item.references.length > 10)) throw serviceError('images.referenceCount')
+      for (const src of item.references || []) {
+        if (typeof src !== 'string') throw serviceError('images.referenceInvalid')
+        if (src.startsWith('data:')) decodeReference(src)
+        else await media.readAsset(id, src)
+      }
     }
     const job = { id: randomUUID(), conversationId: id, modelId: selectedModel.id, createdAt: new Date().toISOString(), items: args.requests.map(r => ({ ...r, id: randomUUID(), holderId: r.anchorShapeId || `shape:${randomUUID()}`, status: 'queued' })) }
     const reserved = await writeCanvas(id, () => commitCommands(workspace, id, args.expectedRevision, () => [{ type: 'reserve_image_batch', jobId: job.id, items: job.items, args }]))
@@ -144,12 +162,15 @@ export function createImageJobs(workspace, models, { generate = requestImages, c
     setImmediate(pump)
     return { jobId: job.id, conversationId: id, revision: reserved.revision, actor: reserved.actor, items: job.items.map(({ references: _refs, ...item }) => item) }
   }
-  async function get(id, jobId) {
+  // A job as it is answered, why an image failed said in `language` (the request that asks reads it).
+  async function get(id, jobId, language = 'zh-cn') {
     await ready
     await workspace.requireConversation(id)
     const job = jobs.get(jobId)
-    if (!job || job.conversationId !== id) throw httpError('找不到这个画板的生成任务。', 404)
-    return { ...job, items: job.items.map(({ references: _refs, ...item }) => item), finished: job.items.every(item => !['queued', 'running'].includes(item.status)) }
+    if (!job || job.conversationId !== id) throw serviceError('images.jobMissing', [], 404)
+    const told = ({ references: _refs, errorWording, ...item }) => item.error === undefined ? item
+      : { ...item, error: describeService({ message: item.error, wording: errorWording }, language) }
+    return { ...job, items: job.items.map(told), finished: job.items.every(item => !['queued', 'running'].includes(item.status)) }
   }
   async function waitForIdle() {
     await ready

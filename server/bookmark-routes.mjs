@@ -1,17 +1,7 @@
 import { BookmarkError } from './bookmark-address.mjs'
 import { createBookmarkFetcher } from './bookmark-fetch.mjs'
 import { sendJson } from './protocol.mjs'
-
-const messages = {
-  invalid_request:'请求只能包含一个网址。', invalid_url:'网址无效，仅支持标准 HTTP 或 HTTPS 网址。',
-  request_too_large:'网址请求超过大小限制。', unsupported_request_type:'需要 JSON 网址请求。',
-  target_not_public:'只支持公开网络上的网址。', redirect_rejected:'网页跳转不符合安全规则。',
-  redirect_limit:'网页跳转次数过多。', upstream_too_large:'网页响应超过大小限制。',
-  unsupported_content_type:'该响应不是可读取的 HTML 网页。', unsupported_encoding:'网页使用了不支持的压缩编码。',
-  invalid_html:'网页头部无法安全解析。', rate_limited:'刷新次数过多，请稍后重试。',
-  metadata_busy:'正在读取其他网页，请稍后重试。', upstream_failed:'暂时无法读取网页信息。',
-  metadata_timeout:'读取网页信息超时。',
-}
+import { requestLanguage, serviceWords } from './words.mjs'
 
 function body(req,signal) {
   if (!/^application\/json(?:\s*;\s*charset=utf-8)?\s*$/i.test(req.headers['content-type'] || '')) throw new BookmarkError('unsupported_request_type',415)
@@ -67,14 +57,15 @@ export function createBookmarkRoutes(options) {
         if(!controller.signal.aborted && !res.destroyed)sendJson(res,200,result)
       }catch(error){
         if(controller.signal.aborted || res.destroyed || error?.code==='metadata_cancelled')return res.destroy()
-        const known=error instanceof BookmarkError && Object.hasOwn(messages,error.code)
+        const known=error instanceof BookmarkError && Object.hasOwn(serviceWords('zh-cn').bookmark,error.code)
         const code=known?error.code:'upstream_failed'
         const status=known?error.status:502
         if(status===429 || status===503)res.setHeader('retry-after',status===429?'60':'1')
         // Do not drain an unbounded slow/oversized body to keep a connection.
         res.setHeader('connection','close')
         res.once('finish',()=>{if(!req.complete)req.destroy()})
-        sendJson(res,status,{error:{code,message:messages[code]}})
+        // Its code stays; what it says is in the language the request asks in (words.mjs).
+        sendJson(res,status,{error:{code,message:serviceWords(requestLanguage(req)).bookmark[code]}})
       }finally{
         req.removeListener('aborted',disconnected);res.removeListener('close',disconnected)
         active.delete(controller)

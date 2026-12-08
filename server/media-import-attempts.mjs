@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto'
 import { join, resolve, basename, relative, sep } from 'node:path'
 import { realpath, lstat } from 'node:fs/promises'
-import { withFileLock, httpError } from './file-lock.mjs'
+import { withFileLock } from './file-lock.mjs'
 import { createAttemptFiles } from './asset-attempt-files.mjs'
+import { serviceError } from './words.mjs'
 
 // Lock order: 上传队列 → 画板锁. Save checks/protection run inside the board
 // lock and never wait for an upload queue: reversing this order deadlocks a
@@ -33,7 +34,7 @@ function resourceUrls(snapshot, id) {
     let name
     try { name = decodeURIComponent(path.slice(prefix.length)) } catch { return }
     if (!name.includes('-media-import-')) return
-    if (!name || basename(name) !== name || /[\\/]/.test(name)) throw httpError('导入资源路径无效。')
+    if (!name || basename(name) !== name || /[\\/]/.test(name)) throw serviceError('imports.pathInvalid')
     urls.add(prefix + encodeURIComponent(name))
   }
   for (const record of Object.values(snapshot.store)) {
@@ -45,9 +46,9 @@ function resourceUrls(snapshot, id) {
 }
 async function existingFile(root, id, url) {
   const base = await realpath(boardDir(root, id)), dir = await realpath(join(boardDir(root, id), 'assets')), delta = relative(base, dir)
-  if (delta === '..' || delta.startsWith('..' + sep) || delta.startsWith(sep)) throw httpError('导入资源目录无效。', 403)
+  if (delta === '..' || delta.startsWith('..' + sep) || delta.startsWith(sep)) throw serviceError('imports.folderInvalid', [], 403)
   const file = await lstat(join(dir, decodeURIComponent(url.split('/').at(-1))))
-  if (!file.isFile()) throw httpError('导入资源已经失效。', 409)
+  if (!file.isFile()) throw serviceError('imports.expired', [], 409)
 }
 
 // The two hooks are the only integration into the common save path. Checking
@@ -56,10 +57,10 @@ export async function checkMediaImportFiles(root, id, before, after) {
   const previous = resourceUrls(before, id), manager = managers.get(resolve(root))
   for (const url of resourceUrls(after, id)) {
     if (previous.has(url)) continue
-    if (manager?.owners.get(url)?.state === 'closing') throw httpError('本次媒体导入已取消。', 409)
+    if (manager?.owners.get(url)?.state === 'closing') throw serviceError('imports.cancelled', [], 409)
     try { await existingFile(root, id, url) } catch (error) {
       if (error.status) throw error
-      throw httpError('导入资源已经失效，请重新导入。', 409)
+      throw serviceError('imports.expiredAgain', [], 409)
     }
   }
 }
@@ -80,7 +81,7 @@ export function createMediaImportAttempts(workspace) {
   const root = resolve(workspace.root)
   if (managers.has(root)) return managers.get(root).api
   const attempts = new Map(), owners = new Map(), ended = new Map()
-  const actorValid = actor => { if (typeof actor !== 'string' || !actor.trim() || actor.length > 300) throw httpError('导入需要有效操作者。') }
+  const actorValid = actor => { if (typeof actor !== 'string' || !actor.trim() || actor.length > 300) throw serviceError('imports.actorNeeded') }
   function finish(attempt) {
     clearTimeout(attempt.timer); attempts.delete(attempt.token)
     ended.set(attempt.token, { id: attempt.id, actor: attempt.actor, until: Date.now() + mediaImportLimits.leaseMs })
@@ -94,7 +95,7 @@ export function createMediaImportAttempts(workspace) {
   function lookup(id, token, actor) {
     actorValid(actor)
     const attempt = attempts.get(token)
-    if (!attempt || attempt.id !== id || attempt.actor !== actor) throw httpError('本次导入凭证无效或已结束。', 403)
+    if (!attempt || attempt.id !== id || attempt.actor !== actor) throw serviceError('imports.tokenInvalid', [], 403)
     return attempt
   }
   async function cleanup(attempt) {
@@ -122,13 +123,18 @@ export function createMediaImportAttempts(workspace) {
   const api = {
     async begin(id, actor, expectedFiles = mediaImportLimits.files, guard) {
       actorValid(actor); await workspace.requireConversation(id)
-      if (!Number.isInteger(expectedFiles) || expectedFiles < 1 || expectedFiles > mediaImportLimits.files) throw httpError('媒体文件数量必须在1到100之间。')
+      if (!Number.isInteger(expectedFiles) || expectedFiles < 1 || expectedFiles > mediaImportLimits.files) throw serviceError('imports.fileCount')
       if (guard !== undefined) {
-        if (!guard || Object.keys(guard).length !== 3 || !['expectedRevision', 'recordBasis', 'intent'].every(key => Object.hasOwn(guard, key)) || !guard.recordBasis || !intentValid(guard.intent)) throw httpError('媒体导入条件不完整或意图无效。')
+        const complete = guard && Object.keys(guard).length === 3 && ['expectedRevision', 'recordBasis', 'intent'].every(key => Object.hasOwn(guard, key))
+        if (!complete || !guard.recordBasis || !intentValid(guard.intent)) {
+          throw serviceError('imports.guardInvalid')
+        }
         guard = structuredClone(guard)
       }
       const begin = () => {
-        if (attempts.size >= mediaImportLimits.perWorkspace || [...attempts.values()].filter(a => a.id === id).length >= mediaImportLimits.perBoard) throw httpError('等待清理的媒体导入过多，请稍后重试。', 429)
+        if (attempts.size >= mediaImportLimits.perWorkspace || [...attempts.values()].filter(a => a.id === id).length >= mediaImportLimits.perBoard) {
+          throw serviceError('imports.tooMany', [], 429)
+        }
         const attempt = { id, actor, guard, token: randomUUID(), state: 'active', files: createAttemptFiles(boardDir(root, id)), queue: Promise.resolve(), retries: 0, count: 0, expectedFiles }
         attempt.timer = setTimeout(() => { void close(attempt).catch(() => {}) }, mediaImportLimits.leaseMs); attempt.timer.unref?.()
         attempts.set(attempt.token, attempt)
@@ -140,8 +146,8 @@ export function createMediaImportAttempts(workspace) {
       const attempt = lookup(id, token, actor)
       const upload = async () => {
         await workspace.requireConversation(id)
-        if (attempt.stopping || attempt.state !== 'active') throw httpError('本次媒体导入已结束。', 409)
-        if (attempt.count >= attempt.expectedFiles) throw httpError('本次媒体导入文件数量超限。', 413)
+        if (attempt.stopping || attempt.state !== 'active') throw serviceError('imports.ended', [], 409)
+        if (attempt.count >= attempt.expectedFiles) throw serviceError('imports.tooManyFiles', [], 413)
         attempt.count++
         const fileName = `${randomUUID()}-media-import-${randomUUID()}.${extension}`
         const saved = { fileName, assetPath: join(boardDir(root, id), 'assets', fileName), assetUrl: `/c/${id}/assets/${encodeURIComponent(fileName)}` }
@@ -149,7 +155,7 @@ export function createMediaImportAttempts(workspace) {
         // only records after wx; an EEXIST target is never ours to remove.
         owners.set(saved.assetUrl, attempt)
         try { await attempt.files.write(saved, bytes) } catch (error) { if (!attempt.files.has(saved.assetUrl)) owners.delete(saved.assetUrl); throw error }
-        if (attempt.stopping) throw httpError('本次媒体导入已取消。', 409)
+        if (attempt.stopping) throw serviceError('imports.cancelled', [], 409)
         return saved
       }
       // Guarded inspection owns this same board lock; never nest boardLock.

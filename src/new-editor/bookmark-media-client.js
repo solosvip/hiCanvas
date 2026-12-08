@@ -1,6 +1,7 @@
 import { normalizeHttpUrl, normalizeBookmarkMetadata, normalizeBookmarkMedia } from '../../model/index.js'
 import { decodeImage } from './image-decode.js'
 import { appError, appSaid } from '../app-language.js'
+import { serviceLanguageHeader } from '../service-language.js'
 
 const previewLimit = Math.ceil((2 * 1024 * 1024 + 256 * 1024) / 3) * 4 + 65536
 const fail = () => appError('bookmarkPictures', [], { code: 'upstream_failed' })
@@ -69,7 +70,7 @@ export function createBookmarkMediaClient({ boardId, actor, document, fetch: fet
       const url = normalizeHttpUrl(value)
       if (!url) throw Object.assign(fail(), { code: 'invalid_url' })
       const response = await fetcher('/api/bookmark/preview', { method: 'POST', credentials: 'omit', redirect: 'error', cache: 'no-store', signal,
-        headers: { 'content-type': 'application/json', 'x-hicanvas-client': '1' }, body: JSON.stringify({ url }) })
+        headers: { 'content-type': 'application/json', 'x-hicanvas-client': '1', ...serviceLanguageHeader() }, body: JSON.stringify({ url }) })
       const result = await readJson(response, signal, previewLimit)
       if (!response.ok) throw Object.assign(fail(), { code: errorCodes.has(result?.error?.code) ? result.error.code : 'upstream_failed' })
       previewResult(result)
@@ -88,7 +89,7 @@ export function createBookmarkMediaClient({ boardId, actor, document, fetch: fet
       let importToken, cleanup
       const post = async (body, requestSignal) => {
         const reply = await fetcher(`/api/canvas/reference?conversation=${encodeURIComponent(boardId)}`, { method: 'POST', credentials: 'omit', redirect: 'error', cache: 'no-store',
-          headers: { 'content-type': 'application/json', 'x-hicanvas-client': '1', 'x-hicanvas-actor': actor || 'http' },
+          headers: { 'content-type': 'application/json', 'x-hicanvas-client': '1', 'x-hicanvas-actor': actor || 'http', ...serviceLanguageHeader() },
           body: JSON.stringify(body), signal: requestSignal, ...(body.purpose === 'file-import-abort' && { keepalive: true }) })
         const data = await readJson(reply, requestSignal, 65536)
         if (!reply.ok) throw fail()

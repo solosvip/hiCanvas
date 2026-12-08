@@ -1,9 +1,9 @@
 import { crc32 } from 'node:zlib'
-import { httpError } from './file-lock.mjs'
 import { imageDimensions } from './image-dimensions.mjs'
+import { serviceError } from './words.mjs'
 
 const limit = 20 * 1024 * 1024
-const fail = () => { throw httpError('图片损坏、格式不符或尺寸超限。') }
+const fail = () => { throw serviceError('media.imageBroken') }
 function size(w, h) {
   if (![w, h].every(n => Number.isInteger(n) && n > 0 && n <= 16384) || w * h > 64 * 1024 * 1024) fail()
   return { w, h }
@@ -104,9 +104,9 @@ function avif(bytes) {
 // the host must also successfully decode pixels before creating any shapes.
 export function decodeImageUpload(dataUrl) {
   const match = /^data:(image\/(?:png|jpeg|webp|gif|apng|avif));base64,([A-Za-z0-9+/]*={0,2})$/.exec(dataUrl || '')
-  if (!match || match[2].length % 4 || match[2].length > Math.ceil(limit / 3) * 4) throw httpError('图片只支持 PNG、JPEG、WebP、GIF、APNG、AVIF，且不超过 20 MB。')
+  if (!match || match[2].length % 4 || match[2].length > Math.ceil(limit / 3) * 4) throw serviceError('media.imageKinds')
   const bytes = Buffer.from(match[2], 'base64')
-  if (!bytes.length || bytes.length > limit) throw httpError('图片需要非空且不超过 20 MB。')
+  if (!bytes.length || bytes.length > limit) throw serviceError('media.imageSize')
   let info
   if (bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))) info = png(bytes)
   else if (/^GIF8[79]a$/.test(bytes.toString('ascii', 0, 6))) info = gif(bytes)
