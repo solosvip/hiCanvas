@@ -1,4 +1,4 @@
-import { freehandInk } from './freehand-ink.js'
+import { freehandInk, pointBox } from './freehand-ink.js'
 import { centerPath } from './freehand.js'
 import { circle, flattenCenter, highlightDot, highlightPolygon, piecePolygon } from './freehand-polygons.js'
 import { strokeOutlines } from './stroke-outline.js'
@@ -79,11 +79,6 @@ function dashedOutlines(points, radius, dash) {
   return result
 }
 
-const boxOf = points => {
-  const xs = points.map(p => p.x), ys = points.map(p => p.y), x = Math.min(...xs), y = Math.min(...ys)
-  return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y }
-}
-
 // What legacy measures a stroke by (2026-12-04, its geometry read back): the smoothed
 // points themselves, a line without width, so a level stroke is 0 high and a closed one
 // is the polygon through them; a highlighter by its outline (./freehand-polygons.js).
@@ -115,7 +110,7 @@ function buildStrokeGeometry(shape) {
   }
   const measured = measure(ink, points, center, outlines)
   const filled = closed && props.fill !== 'none', fill = filled ? center : []
-  const ring = ink.dot ? outlines[0] : [], bounds = boxOf(measured), painted = boxOf([...outlines.flat(), ...measured])
+  const ring = ink.dot ? outlines[0] : [], bounds = pointBox(measured), painted = pointBox([...outlines.flat(), ...measured])
   // How far the ink reaches past the measured box on any side: what is indexed for
   // the pointer has to cover the ink, though the box does not (./spatial-index.js).
   const overhang = Math.max(0, bounds.x - painted.x, bounds.y - painted.y,
