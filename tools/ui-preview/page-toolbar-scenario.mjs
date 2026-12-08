@@ -96,14 +96,15 @@ export async function readPageToolbar(driver, { theme = 'light' } = {}) {
     if (!at) throw new Error(`菜单里没有「${words}」`)
     return at
   }
-  // A format chosen from the menu: how 导出 goes on (each change, until it is as it was or 5 s), and
-  // the files handed.
+  // A format chosen from the menu: how 导出 goes on (each change, until it is as it was or 15 s: a
+  // picture of a page takes seconds on a busy Mac, and 导出完成 stays a while after), and the files
+  // handed.
   const exported = async words => {
     await pressExport()
     const at = await rowAt(words)
     await driver.mouse('mouseMoved', ...at); await driver.click(...at)
     const seen = []
-    for (const end = Date.now() + 5000; Date.now() < end;) {
+    for (const end = Date.now() + 15000; Date.now() < end;) {
       const now = await button()
       if (JSON.stringify(seen.at(-1)) !== JSON.stringify(now)) seen.push(now)
       if (seen.length > 1 && now?.status === 'idle' || now?.status === 'error') break

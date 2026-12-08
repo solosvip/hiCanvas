@@ -2,8 +2,10 @@ import { createElement as h, useEffect, useRef, useState } from 'react'
 import { useValue } from '@tldraw/state-react'
 import { videoSource } from './video-source.js'
 import { MediaPlaceholder } from './media-placeholder.js'
+import { useRenderWords } from './language.js'
 
 export function Video({ scene, shape }) {
+  const words = useRenderWords()
   const asset = useValue('video asset', () => scene.store.get(shape.props.assetId), [scene, shape.props.assetId])
   const interacting = useValue('video interaction', () => scene.videoState?.get()?.interactingVideoId === shape.id, [scene, shape.id])
   const playback = useValue('video playback', () => scene.videoState?.get()?.videoPlayback?.[shape.id], [scene, shape.id])
@@ -30,5 +32,10 @@ export function Video({ scene, shape }) {
   const report = event => scene.onVideoInput?.({ type: 'playback', event: event.type, id: shape.id, assetId: shape.props.assetId, time: event.currentTarget.currentTime, playing: !event.currentTarget.paused })
   const broken = !src || failed === src
   return h('div', { 'data-video-state': broken ? 'missing' : 'ready', ...(interacting && { 'data-canvas-input-owner': 'video' }), style: { position: 'relative', width: shape.props.w, height: shape.props.h, overflow: 'hidden', pointerEvents: interacting ? 'auto' : 'none', background: broken ? undefined : 'var(--color-placeholder-surface)' } },
-    broken ? h(MediaPlaceholder, { kind: 'video', label: '视频不可用', w: shape.props.w, h: shape.props.h }) : h('video', { key: src, ref, src, muted: true, loop: true, playsInline: true, controls: interacting, preload: 'metadata', disablePictureInPicture: true, disableRemotePlayback: true, 'aria-label': shape.props.altText || asset.props.name || '视频', style: { display: 'block', width: '100%', height: '100%', objectFit: 'cover' }, onError: () => setFailed(src), onPlay: report, onPause: report, onSeeked: report, onTimeUpdate: report }))
+    broken ? h(MediaPlaceholder, { kind: 'video', label: words.media.videoMissing, w: shape.props.w, h: shape.props.h }) : h('video', {
+      key: src, ref, src, muted: true, loop: true, playsInline: true, controls: interacting, preload: 'metadata',
+      disablePictureInPicture: true, disableRemotePlayback: true, 'aria-label': shape.props.altText || asset.props.name || words.kinds.video,
+      style: { display: 'block', width: '100%', height: '100%', objectFit: 'cover' },
+      onError: () => setFailed(src), onPlay: report, onPause: report, onSeeked: report, onTimeUpdate: report,
+    }))
 }

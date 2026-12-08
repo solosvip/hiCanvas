@@ -1,12 +1,13 @@
 import { checkedCamera } from './camera.js'
+import { renderFault } from './words.js'
 
 const box = value => Object.freeze({ x: value.x || 0, y: value.y || 0, w: value.w, h: value.h })
 function size(value) {
-  if (![value?.w, value?.h].every(n => Number.isFinite(n) && n > 0)) throw new Error('小地图及画布视口需要正数宽高。')
+  if (![value?.w, value?.h].every(n => Number.isFinite(n) && n > 0)) throw renderFault('minimap', 'The minimap and the canvas view need a positive size.')
   return value
 }
 function point(value) {
-  if (![value?.x, value?.y].every(Number.isFinite)) throw new Error('小地图需要有限坐标。')
+  if (![value?.x, value?.y].every(Number.isFinite)) throw renderFault('minimap', 'The minimap needs finite coordinates.')
   return value
 }
 
@@ -18,8 +19,11 @@ function point(value) {
 export function getMinimapLayout({ camera, viewport, size: dimensions, contentBounds = null, frameBounds = null }) {
   const view = checkedCamera(camera), viewportSize = size(viewport), mini = size(dimensions)
   const visible = { x: -view.x, y: -view.y, w: viewportSize.w / view.z, h: viewportSize.h / view.z }
-  for (const bounds of [contentBounds, frameBounds]) if (bounds && (![bounds.x, bounds.y, bounds.w, bounds.h].every(Number.isFinite) || bounds.w < 0 || bounds.h < 0)) throw new Error('小地图内容范围需要有限坐标和非负宽高。')
-  if (frameBounds && (!frameBounds.w || !frameBounds.h)) throw new Error('固定取景需要正数宽高。')
+  for (const bounds of [contentBounds, frameBounds]) if (bounds
+    && (![bounds.x, bounds.y, bounds.w, bounds.h].every(Number.isFinite) || bounds.w < 0 || bounds.h < 0)) {
+    throw renderFault('minimap', 'The minimap’s content bounds need finite coordinates and a non-negative size.')
+  }
+  if (frameBounds && (!frameBounds.w || !frameBounds.h)) throw renderFault('minimap', 'A fixed view needs a positive size.')
   const x = Math.min(visible.x, contentBounds?.x ?? visible.x), y = Math.min(visible.y, contentBounds?.y ?? visible.y)
   const right = Math.max(visible.x + visible.w, contentBounds ? contentBounds.x + contentBounds.w : -Infinity)
   const bottom = Math.max(visible.y + visible.h, contentBounds ? contentBounds.y + contentBounds.h : -Infinity)

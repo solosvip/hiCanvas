@@ -5,6 +5,7 @@ import { shadows, useShadow } from './card-shadow.js'
 import { cardRadius } from './text-tokens.js'
 import { ExternalLink } from 'lucide'
 import { Icon } from './icon-element.js'
+import { useRenderWords } from './language.js'
 
 function linkUrl(value) {
   try { const url = new URL(value); return ['https:', 'http:'].includes(url.protocol) ? url : null } catch { return null }
@@ -49,6 +50,7 @@ const cover = { position: 'absolute', inset: 0, boxSizing: 'border-box', pointer
 // `blank` keeps the picture's place grey, for a picture that may not be read.
 // Exports measure this card and draw it again (export-bookmark.js).
 export function Bookmark({ shape, scene, theme, blank }) {
+  const { board } = useRenderWords()
   const asset = useValue('bookmark metadata', () => shape.props.assetId ? scene.store.get(shape.props.assetId) : null, [scene, shape.props.assetId])
   const metadata = asset?.type === 'bookmark' ? asset.props : {}, url = linkUrl(shape.props.url), shadow = useShadow(scene, shape, shadows.card)
   const [failedImage, setFailedImage] = useState(null), paint = cardPaint(theme), { w, h: height } = shape.props
@@ -65,7 +67,13 @@ export function Bookmark({ shape, scene, theme, blank }) {
     area ? h('div', { 'data-bookmark-preview': area, style: { position: 'relative', flex: '1 1 auto', minHeight: 0 } },
       h('div', { style: { ...cover, borderRadius: '4px 4px 0 0', boxShadow: `inset 0 0 0 1px ${paint.line}` } }),
       image ? h('img', { 'data-bookmark-image': '', src: image, alt: title, draggable: false, referrerPolicy: 'no-referrer', onError: () => setFailedImage(image), style: { ...picture, objectFit: 'cover' } }) : h('div', { style: { ...picture, background: paint.muted } }),
-      image ? h('a', { ...link, 'data-bookmark-tile': '', title: shape.props.url, 'aria-label': '打开链接', style: { ...linkStyle, position: 'absolute', right: tileInset, top: tileInset, width: tileSize, height: tileSize, alignItems: 'center', justifyContent: 'center', borderRadius: 4, background: paint.background } }, h(LinkIcon)) : null) : null,
+      image ? h('a', {
+        ...link, 'data-bookmark-tile': '', title: shape.props.url, 'aria-label': board.openLink,
+        style: {
+          ...linkStyle, position: 'absolute', right: tileInset, top: tileInset, width: tileSize, height: tileSize,
+          alignItems: 'center', justifyContent: 'center', borderRadius: 4, background: paint.background,
+        },
+      }, h(LinkIcon)) : null) : null,
     h('div', { 'data-bookmark-copy': '', style: { boxSizing: 'border-box', display: 'flex', flexDirection: 'column', alignItems: 'flex-start', justifyContent: tight || !(title || description) ? 'center' : 'flex-start', flex: area ? '0 0 auto' : '1 1 auto', padding: 12, minHeight: 0, background: paint.copy } },
       title ? h('a', link, h('h2', { 'data-bookmark-title': '', style: { ...clamp(titleLines), boxSizing: 'border-box', maxHeight: 51.2, margin: 0, paddingBottom: tight ? 0 : 4, fontSize: 16, lineHeight: 1.6, fontWeight: 700 } }, title)) : null,
       // A column that wraps: what does not fit goes beside it, out of sight.

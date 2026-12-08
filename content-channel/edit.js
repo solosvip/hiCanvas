@@ -1,5 +1,6 @@
 import {createCowartHtmlDraftDomEditorSession,serializeCowartHtmlDraftDocument,COWART_DOM_EDITOR_HOVER_ATTRIBUTE,COWART_DOM_EDITOR_SELECTED_ATTRIBUTE,COWART_DOM_EDITOR_EDITABLE_ATTRIBUTE,COWART_DOM_EDITOR_ADDED_CONTENTEDITABLE_ATTRIBUTE} from './dom-editor.js'
 import {MAX_EDIT_HTML_BYTES,cleanEditHtml} from './edit-protocol.js'
+import {contentError,contentFault} from './words.js'
 
 // All DOM parsing stays in this instance's realm. Never ask the parent to parse
 // returned HTML: resource-loading side effects must keep the child's authority.
@@ -22,10 +23,10 @@ function restoreResources(original,root,parentOrigin){
 }
 export async function createContentEditController(host,{instanceId,parentOrigin,onChange,onRequestExit,signal}){
   const response=await host.fetch('/.hicanvas-channel/'+instanceId+'/edit-source.txt',{mode:'same-origin',credentials:'omit',redirect:'error',signal})
-  if(!response.ok)throw new Error('无法读取网页编辑原文。')
+  if(!response.ok)throw contentError('edit.unreadable')
   const source=await response.text()
   signal.throwIfAborted()
-  if(source.length>MAX_EDIT_HTML_BYTES||new TextEncoder().encode(source).length>MAX_EDIT_HTML_BYTES)throw new Error('网页编辑原文超过5 MiB。')
+  if(source.length>MAX_EDIT_HTML_BYTES||new TextEncoder().encode(source).length>MAX_EDIT_HTML_BYTES)throw contentError('edit.sourceTooLarge')
   const original=new host.DOMParser().parseFromString(source,'text/html')
   let editor=null,offeredRevision=null
   function serialize(document){
@@ -43,7 +44,7 @@ export async function createContentEditController(host,{instanceId,parentOrigin,
       for(const attribute of [COWART_DOM_EDITOR_HOVER_ATTRIBUTE,COWART_DOM_EDITOR_SELECTED_ATTRIBUTE,COWART_DOM_EDITOR_EDITABLE_ATTRIBUTE,COWART_DOM_EDITOR_ADDED_CONTENTEDITABLE_ATTRIBUTE])root.removeAttribute(attribute)
       restoreResources(original,root,parentOrigin)
     })
-    if(!cleanEditHtml(html,instanceId))throw new Error('网页保存内容超过5 MiB或包含运行时残留。')
+    if(!cleanEditHtml(html,instanceId))throw contentError('edit.saveInvalid')
     return html
   }
   const state=()=>editor?.getState()||{revision:0,savedRevision:0,dirty:false}
@@ -53,12 +54,12 @@ export async function createContentEditController(host,{instanceId,parentOrigin,
         editor ||= createCowartHtmlDraftDomEditorSession(host.document,{onChange,onRequestExit,serialize,protectUnsaved:true})
         return state()
       }
-      if(!editor)throw new Error('网页编辑尚未开始。')
+      if(!editor)throw contentError('edit.notStarted')
       if(command==='edit-snapshot'){
         const snapshot=editor.snapshot();offeredRevision=snapshot.revision;return snapshot
       }
       if(command==='edit-ack'){
-        if(value!==offeredRevision)throw new Error('只能确认已取回的网页版本。')
+        if(value!==offeredRevision)throw contentFault('page-edit','Only a revision that was offered can be acknowledged.')
         return editor.acknowledge(value)
       }
       if(command==='edit-stop'){
@@ -66,7 +67,7 @@ export async function createContentEditController(host,{instanceId,parentOrigin,
         if(!current.dirty||value===false){editor.dispose({save:false});editor=null;offeredRevision=null}
         return current
       }
-      throw new Error('网页编辑命令无效。')
+      throw contentFault('page-edit','Unknown page edit command.')
     },
     dispose(){editor?.dispose({save:false});editor=null;offeredRevision=null},
   }

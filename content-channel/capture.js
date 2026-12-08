@@ -1,6 +1,7 @@
 import {renderHtmlDraftDocument} from './capture-render.js'
 import {createCaptureRealm,waitForCaptureFonts} from './capture-realm.js'
 import {captureSize} from './capture-protocol.js'
+import {contentAbort,contentError} from './words.js'
 
 // This module is loaded again only inside the child-owned, same-origin neutral
 // iframe via a fixed module src. No generated script, eval or parent capability.
@@ -9,11 +10,11 @@ if(globalThis.document?.documentElement?.hasAttribute('data-hicanvas-capture-rea
 }
 
 export async function captureDocument(host,options,signal,{film=false,videoFrames}={}){
-  if(!captureSize(options))throw new Error('截图尺寸超过4096边长或1600万像素上限。')
+  if(!captureSize(options))throw contentError('capture.tooLarge')
   const doc=host.document,cleanups=[]
   const aborted=()=>signal.throwIfAborted()
   const wait=promise=>new Promise((resolve,reject)=>{
-    const cancel=()=>{cleanup();reject(signal.reason||new DOMException('已取消。','AbortError'))}
+    const cancel=()=>{cleanup();reject(signal.reason||contentAbort('cancelled'))}
     const cleanup=()=>signal.removeEventListener('abort',cancel)
     signal.addEventListener('abort',cancel,{once:true})
     Promise.resolve(promise).then(value=>{cleanup();resolve(value)},error=>{cleanup();reject(error)})

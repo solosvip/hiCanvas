@@ -1,6 +1,7 @@
 import { describeEmbed, loadEmbedHtml } from './embed-content.js'
 import { waitExport } from './export-assets.js'
 import { captureEmbed, mounted } from './export-media.js'
+import { renderError } from './words.js'
 
 // A web page or film hiCanvas made, on its own (#443, its toolbar's 导出, as the old app's on
 // 2026-12-05): its HTML as it is saved, with the board's own pictures written into it, for 导出为 HTML
@@ -9,7 +10,7 @@ import { captureEmbed, mounted } from './export-media.js'
 // let go after). With `pictures: false`, its HTML just as it is saved.
 export async function readGeneratedPage(shape, { signal, pictures } = {}) {
   const { source } = describeEmbed(shape)
-  if (!source) throw new Error('当前 HTML 草稿没有可导出的源文件。')
+  if (!source) throw renderError('output.noPageSource')
   return loadEmbedHtml(source, { signal, pictures })
 }
 

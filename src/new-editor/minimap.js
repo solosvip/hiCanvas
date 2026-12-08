@@ -9,8 +9,8 @@ import { modifiers, wheelDelta } from './input.js'
 // preview page's shell (#98), which uses it too.
 export function attachMinimap(slot, interaction, { store, pageId, host, dispatch }) {
   const doc = slot.ownerDocument, win = doc.defaultView
-  let theme = interaction.state.get().theme
-  const view = mountCanvasMinimap(slot, { store, pageId, theme }), element = view.element
+  let { theme, language } = interaction.state.get()
+  const view = mountCanvasMinimap(slot, { store, pageId, theme, language }), element = view.element
   const captured = new Set(), stops = []
   // The minimap lies outside the canvas host; its keys still belong to the canvas input
   // context (#122), except the arrows, which it dispatches itself as minimap panning (#124).
@@ -71,6 +71,7 @@ export function attachMinimap(slot, interaction, { store, pageId, host, dispatch
     element,
     update(state) {
       if (state.theme !== theme) { theme = state.theme; view.setTheme(theme) }
+      if (state.language !== language) { language = state.language; view.setLanguage(language) }
       if (!state.minimap) return
       view.setView(state.minimap.layout, state.selectedIds)
       element.dataset.dragging = String(state.minimap.dragging)

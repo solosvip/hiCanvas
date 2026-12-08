@@ -22,12 +22,12 @@ test('激光最多32个不同ID，每段1024个有限点；坏值不越过覆盖
   for (const bad of [{ id: '' }, { id: 1 }, { points: Array(1) }, { points: [{ x: NaN, y: 0 }] }, { points: [{ x: Infinity, y: 0 }] },
     { points: [{ x: -Number.MAX_VALUE, y: 0 }, { x: Number.MAX_VALUE, y: 0 }] },
     { points: Array.from({ length: 1025 }, () => ({ x: 0, y: 0 })) }]) {
-    assert.throws(() => checkedOverlays([{ ...stroke, ...bad }]), /激光/)
+    assert.throws(() => checkedOverlays([{ ...stroke, ...bad }]), { code: 'overlays', detail: /^A laser/ })
   }
-  assert.throws(() => checkedOverlays([stroke, stroke]), /激光.*ID/)
+  assert.throws(() => checkedOverlays([stroke, stroke]), { code: 'overlays', detail: /^Laser trail ids must be unique\./ })
   const many = Array.from({ length: 33 }, (_, i) => ({ ...stroke, id: `laser:${i}` }))
   assert.equal(checkedOverlays(many.slice(0, 32)).length, 32)
-  assert.throws(() => checkedOverlays(many), /激光.*32/)
+  assert.throws(() => checkedOverlays(many), { code: 'overlays', detail: /^There can be at most 32 laser/ })
 })
 
 test('激光圆头路径使用设计令牌反缩放线宽，单击留点，空尾迹不绘制', async () => {

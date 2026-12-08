@@ -1,7 +1,8 @@
 import { quantizeFilmTime } from './film-time.js'
+import { contentText } from './text.js'
 
 const CHANNEL = 'cowart-film'
-const UNSUPPORTED_MESSAGE = '影片缺少 CowartFilm 播放接口，且没有可控制的 HTML 媒体或 CSS 动画。请重新生成带播放接口的影片。'
+const UNSUPPORTED_MESSAGE = contentText.film.unsupported
 
 function positiveDuration(value, fallback) {
   const number = Number(value)
@@ -184,7 +185,7 @@ export function attachCowartFilmController(iframe, { duration = 15, muted = fals
       const api = frame?.CowartFilm
       if (api) {
         if (!['seek', 'play', 'pause', 'setMuted'].every((method) => typeof api[method] === 'function')) {
-          fail('CowartFilm 播放接口不完整，需要 seek、play、pause 和 setMuted 方法。')
+          fail(contentText.film.incomplete)
           return true
         }
         initializeBackend({ kind: 'api', api })

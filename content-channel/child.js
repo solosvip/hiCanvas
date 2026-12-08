@@ -4,6 +4,8 @@ import {CAPTURE_TIMEOUT} from './capture-protocol.js'
 import {editCommand,largeResultCommand,releaseEditSnapshot} from './edit-protocol.js'
 import {attachCowartFilmController} from './film-controller.js'
 import {PROTOCOL_VERSION,MAX_MESSAGE_BYTES,messageSize,validMessage,createRateLimit} from './protocol.js'
+import {contentError} from './words.js'
+import {contentText} from './text.js'
 
 // This code runs in the content realm. It never receives a parent object or a
 // callable capability over the wire; CowartFilm and DOM stay in this realm.
@@ -46,14 +48,14 @@ export function installContentChild(host,{instanceId,parentOrigin}){
     }
     async function editing(command,value){
       if(!session.editController){
-        if(command!=='edit-start'&&!session.editStarting)throw new Error('网页编辑尚未开始。')
+        if(command!=='edit-start'&&!session.editStarting)throw contentError('edit.notStarted')
         session.editStarting ||= import('./edit.js').then(module=>module.createContentEditController(host,{instanceId,parentOrigin,onChange:publishEdit,onRequestExit:()=>post({type:'edit-exit'}),signal:session.editAbort.signal})).then(controller=>{
-          if(current!==session){controller.dispose();throw new Error('内容实例已失效。')}
+          if(current!==session){controller.dispose();throw contentError('instance.gone')}
           return session.editController=controller
         }).catch(error=>{session.editStarting=null;throw error})
         await session.editStarting
       }
-      if(current!==session)throw new Error('内容实例已失效。')
+      if(current!==session)throw contentError('instance.gone')
       return session.editController.command(command,value)
     }
     port.onmessage=event=>{
@@ -67,12 +69,12 @@ export function installContentChild(host,{instanceId,parentOrigin}){
       if(!allow())return
       if(message.type!=='request'||session.pending.has(message.id))return
       if(largeResultCommand(message.command)){
-        if(capturing){post({type:'response',id:message.id,ok:false,error:'截图忙，请稍后重试。'});post({type:'capture-end',id:message.id});return}
+        if(capturing){post({type:'response',id:message.id,ok:false,error:contentText.capture.busy});post({type:'capture-end',id:message.id});return}
         capturing=true;session.captures++
         const task={abort:new AbortController()};session.pending.set(message.id,task)
         let timer,stopStep=()=>{}
         const expire=()=>{
-          if(!task.abort.signal.aborted){post({type:'response',id:message.id,ok:false,error:'内容导出步骤超时。'});task.abort.abort()}
+          if(!task.abort.signal.aborted){post({type:'response',id:message.id,ok:false,error:contentText.instance.stepTimedOut});task.abort.abort()}
         }
         const reportStage=(stage,media)=>{
           clearTimeout(timer);stopStep()
@@ -115,7 +117,9 @@ export function installContentChild(host,{instanceId,parentOrigin}){
       }).then(result=>{
         if(current!==session||session.pending.get(message.id)!==task)return
         session.pending.delete(message.id)
-        post(editCommand(message.command)?{type:'edit-state-result',id:message.id,value:result}:result===true?{type:'response',id:message.id,ok:true,value:true}:{type:'response',id:message.id,ok:false,error:'影片尚未就绪或命令失败。'})
+        const failed={type:'response',id:message.id,ok:false,error:contentText.film.notReady}
+        const done=result===true?{type:'response',id:message.id,ok:true,value:true}:failed
+        post(editCommand(message.command)?{type:'edit-state-result',id:message.id,value:result}:done)
       },error=>{
         if(current!==session||session.pending.get(message.id)!==task)return
         session.pending.delete(message.id);post({type:'response',id:message.id,ok:false,error:String(error.message||error).slice(0,256)})

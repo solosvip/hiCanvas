@@ -4,6 +4,7 @@ import { createConnectionContext, getBoundArrowIds } from './connection-records.
 
 import { strokeWidth } from './geo-metrics.js'
 import { clipPolygon, boxPolygon } from './polygon-clip.js'
+import { renderFault } from './words.js'
 
 const cellSize = 256, maxCells = 256
 const overlaps = (a, b) => a.x <= b.x + b.w && a.x + a.w >= b.x && a.y <= b.y + b.h && a.y + a.h >= b.y
@@ -38,7 +39,7 @@ export function createSpatialIndex(initial, pageId) {
   function chain(id) {
     const result = [], seen = new Set()
     for (let record = records[id]; record?.typeName === 'shape'; record = records[record.parentId]) {
-      if (seen.has(record.id)) throw new Error('形状父子关系存在环。')
+      if (seen.has(record.id)) throw renderFault('shape-tree', 'The parents of the shapes go round in a loop.')
       seen.add(record.id); result.push(record)
     }
     return result

@@ -5,6 +5,7 @@ import { exportRaster } from './export-raster.js'
 import { prepareExportMedia } from './export-media.js'
 import { canvasBackgrounds } from './text-tokens.js'
 import { checkedTheme } from './palette.js'
+import { renderError, renderFault } from './words.js'
 export { CANVAS_EXPORT_LIMITS } from './export-bounds.js'
 
 export function preflightCanvasExport(snapshot, options = {}) {
@@ -17,18 +18,20 @@ export function preflightCanvasExport(snapshot, options = {}) {
 export async function renderCanvasExport(snapshot, options = {}) {
   const theme = checkedTheme(options.theme ?? 'light'), background = options.background === 'board' ? canvasBackgrounds[theme] : options.background
   const format = options.format || 'png'
-  if (!['svg', 'png'].includes(format)) throw new Error('输出格式仅支持SVG或PNG。')
-  if (background != null && !/^(?:#[0-9a-f]{3,8}|rgba?\([\d.,%\s/]+\)|hsla?\([\d.,%\s/]+\)|white|black|transparent)$/i.test(background)) throw new Error('输出背景需要普通颜色。')
+  if (!['svg', 'png'].includes(format)) throw renderFault('output', 'An export is SVG or PNG.')
+  if (background != null && !/^(?:#[0-9a-f]{3,8}|rgba?\([\d.,%\s/]+\)|hsla?\([\d.,%\s/]+\)|white|black|transparent)$/i.test(background)) {
+    throw renderFault('output', 'An export background must be a plain colour.')
+  }
   options.signal?.throwIfAborted()
   const scene = createExportScene(snapshot, options)
   const size = exportSize(scene.shapes.length ? options.bounds || exportBounds(scene, options.measure) : null, { ...options, scale: options.scale ?? (format === 'svg' ? 1 : 2) })
   if (size.status === 'empty') return size
   const duration = options.timeout ?? CANVAS_EXPORT_LIMITS.timeout
-  if (!Number.isFinite(duration) || duration <= 0 || duration > CANVAS_EXPORT_LIMITS.timeout) throw new Error('输出超时时间无效。')
+  if (!Number.isFinite(duration) || duration <= 0 || duration > CANVAS_EXPORT_LIMITS.timeout) throw renderFault('output', 'The export time limit is not valid.')
   const controller = new AbortController(), signal = controller.signal, cleanups = []
   const abort = () => controller.abort(options.signal.reason)
   options.signal?.addEventListener('abort', abort, { once: true })
-  const timer = setTimeout(() => controller.abort(new Error('输出超过所设期限。')), duration)
+  const timer = setTimeout(() => controller.abort(renderError('output.timedOut')), duration)
   const assets = createExportAssets({ ...options, document: options.document || globalThis.document, signal })
   let failure
   try {
@@ -44,7 +47,7 @@ export async function renderCanvasExport(snapshot, options = {}) {
     const svg = serializeExportScene(scene, shown, { background, theme, media, fontCss, renderToStaticMarkup })
     const bytes = format === 'svg' ? new TextEncoder().encode(svg) : await exportRaster(svg, size, { document: options.document || globalThis.document, signal })
     signal.throwIfAborted()
-    if (bytes.length > CANVAS_EXPORT_LIMITS.bytes) throw new Error('输出文件超过64MB上限。')
+    if (bytes.length > CANVAS_EXPORT_LIMITS.bytes) throw renderError('output.fileTooLarge')
     return { ...size, status: 'complete', mime: format === 'svg' ? 'image/svg+xml' : 'image/png', bytes, ...assets.stats, warnings: assets.warnings() }
   } catch (error) { failure = error; controller.abort(error); Object.assign(error, assets.stats); throw error }
   finally {

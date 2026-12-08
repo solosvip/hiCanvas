@@ -8,6 +8,9 @@ import { createExportFixture, createExternalExportFixture } from './renderer-pre
 import { preflightCanvasExport, renderCanvasExport } from '../renderer/index.js'
 import { readFile } from 'node:fs/promises'
 
+const badScale = { code: 'output', detail: /^Export padding must be non-negative/ }
+const badBackground = { code: 'output', detail: /^An export background must be a plain/ }
+
 function fixture(commands) { return executeCanvasCommands(createCanvasSnapshot(), commands).snapshot }
 const rect = (id, x, y, props = {}, extra = {}) => ({ type: 'create_shape', id: `shape:${id}`, shapeType: 'geo', x, y, props: { w: 200, h: 100, dash: 'solid', size: 'm', ...props }, ...extra })
 
@@ -59,8 +62,8 @@ test('显式范围供标注调用，分配前拒绝巨图、无效倍率和注�
   let allocations = 0
   await assert.rejects(renderCanvasExport(snapshot, { bounds: { x: 0, y: 0, w: 10000, h: 10000 }, document: { createElement() { allocations++ } } }), /上限/)
   assert.equal(allocations, 0)
-  assert.throws(() => preflightCanvasExport(snapshot, { scale: NaN }), /倍率/)
-  await assert.rejects(renderCanvasExport(snapshot, { format: 'svg', background: 'url(https://example.invalid/pixel)' }), /背景/)
+  assert.throws(() => preflightCanvasExport(snapshot, { scale: NaN }), badScale)
+  await assert.rejects(renderCanvasExport(snapshot, { format: 'svg', background: 'url(https://example.invalid/pixel)' }), badBackground)
 })
 
 test('水平线保留圆头描边的真实厚度，不因几何高度为零而空白或截边', async () => {

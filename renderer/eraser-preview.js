@@ -1,4 +1,5 @@
 import { atom } from '@tldraw/state'
+import { renderFault } from './words.js'
 
 // Each mounted shape subscribes only to its own bit. Updating a few roots
 // never invalidates the record subscriptions of all other visible shapes.
@@ -11,7 +12,7 @@ export function createEraserPreview(store, color) {
   const checkedAlpha = () => {
     if (alpha !== null) return alpha
     const hex = typeof color === 'string' && color.trim().match(/^#[\da-f]{6}([\da-f]{2})$/i)
-    if (!hex) throw new Error('橡皮淡化缺少八位十六进制设计令牌。')
+    if (!hex) throw renderFault('overlays', 'The eraser fade needs its eight-digit hex design token.')
     return (alpha = parseInt(hex[1], 16) / 255)
   }
   const bits = new Map()

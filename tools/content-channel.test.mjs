@@ -3,6 +3,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {bindContentChannel,installContentChild} from '../content-channel/index.js'
 
+const badCommand = { code: 'content-command', detail: /^Unknown content command, or a value/ }
+
 const flush=()=>new Promise(resolve=>setImmediate(resolve))
 function fixture(t,{deliverHandshake=true,film=true,legacy=false}={}){
   const parent=new EventTarget(),child=new EventTarget(),iframe=new EventTarget(),statuses=[]
@@ -74,7 +76,9 @@ test('普通网页建立通道不暂停媒体；只允许影片的四个有界�
   api.playing=true
   await assert.rejects(channel.request('play'),/尚未就绪/)
   assert.equal(api.playing,true)
-  for(const [name,value] of [['eval','x'],['fetch','/api/canvas'],['play',()=>{}],['seek',Infinity],['seek',-1],['seek',{}],['mute','yes']])await assert.rejects(channel.request(name,value),/参数无效/)
+  for(const [name,value] of [['eval','x'],['fetch','/api/canvas'],['play',()=>{}],['seek',Infinity],['seek',-1],['seek',{}],['mute','yes']]){
+    await assert.rejects(channel.request(name,value),badCommand)
+  }
 })
 function peer(t){
   const host=new EventTarget(),iframe=new EventTarget(),messages=[]

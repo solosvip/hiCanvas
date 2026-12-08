@@ -1,6 +1,8 @@
 import { canvasFontFaces } from './fonts/manifest.js'
 import { richTextRuns } from './text-runs.js'
 import { CANVAS_EXPORT_LIMITS, exportSize } from './export-bounds.js'
+import { renderError, renderFault } from './words.js'
+import { rendererText } from './wording.js'
 
 // Check container-declared dimensions before handing bytes to an image decoder.
 // This bounds normal source bitmaps, not the codec's private working memory.
@@ -8,7 +10,7 @@ function preflightImage(bytes, type, doc) {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
   const ascii = (start, end) => String.fromCharCode(...bytes.subarray(start, end))
   const check = (w, h) => exportSize({ x: 0, y: 0, w, h }, { scale: 1 })
-  const invalid = () => { throw new Error('输出图片缺少可预检的有效尺寸。') }
+  const invalid = () => { throw renderFault('output', 'An image to export needs a valid size to check first.') }
   if (/^image\/(?:png|apng)$/.test(type) && bytes.length >= 24 && ascii(12, 16) === 'IHDR') return check(view.getUint32(16), view.getUint32(20))
   if (type === 'image/gif' && bytes.length >= 10 && /^GIF8[79]a$/.test(ascii(0, 6))) return check(view.getUint16(6, true), view.getUint16(8, true))
   if (/^image\/jpe?g$/.test(type) && bytes[0] === 255 && bytes[1] === 216) {
@@ -90,7 +92,7 @@ function localAsset(value, origin) {
 export async function waitExport(promise, signal) {
   signal?.throwIfAborted()
   return new Promise((resolve, reject) => {
-    const abort = () => { clean(); reject(signal.reason || new Error('输出已取消。')) }
+    const abort = () => { clean(); reject(signal.reason || renderError('output.cancelled')) }
     const clean = () => signal?.removeEventListener('abort', abort)
     signal?.addEventListener('abort', abort, { once: true })
     Promise.resolve(promise).then(value => { clean(); resolve(value) }, error => { clean(); reject(error) })
@@ -99,18 +101,21 @@ export async function waitExport(promise, signal) {
 
 async function readResponse(url, { signal }) {
   const response = await fetch(url, { signal, mode: 'same-origin', credentials: 'same-origin', redirect: 'error' })
-  if (!response.ok) throw new Error(`输出素材加载失败：${response.status}`)
+  if (!response.ok) throw renderError('output.assetFailed', [response.status])
   const type = (response.headers.get('content-type') || '').split(';')[0]
-  if (Number(response.headers.get('content-length')) > CANVAS_EXPORT_LIMITS.bytes) { void response.body?.cancel().catch(() => {}); throw new Error('输出素材超过64MB上限。') }
+  if (Number(response.headers.get('content-length')) > CANVAS_EXPORT_LIMITS.bytes) {
+    void response.body?.cancel().catch(() => {})
+    throw renderError('output.assetTooLarge')
+  }
   const reader = response.body?.getReader(), chunks = []
   let length = 0
-  if (!reader) throw new Error('输出素材没有可读取的数据。')
+  if (!reader) throw renderError('output.assetUnreadable')
   try {
     for (;;) {
       const { value, done } = await reader.read()
       if (done) break
       length += value.length
-      if (length > CANVAS_EXPORT_LIMITS.bytes) throw new Error('输出素材超过64MB上限。')
+      if (length > CANVAS_EXPORT_LIMITS.bytes) throw renderError('output.assetTooLarge')
       chunks.push(value)
     }
   } finally { await reader.cancel().catch(() => {}); reader.releaseLock() }
@@ -126,15 +131,18 @@ export function createExportAssets({ document: doc, signal, readAsset = readResp
   async function load(source, font = false) {
     signal.throwIfAborted()
     const url = font ? source : localAsset(source, doc?.location?.origin)
-    if (!url) { stats.blockedResources++; throw new Error('输出素材不属于当前文档的本机资源。') }
+    if (!url) { stats.blockedResources++; throw renderError('output.assetNotOwn') }
     const key = String(url)
     if (!cache.has(key)) cache.set(key, (async () => {
       try {
         const data = await waitExport(readAsset(url, { signal }), signal)
         signal.throwIfAborted()
-        if (!(data.bytes instanceof Uint8Array) || !data.bytes.length || !(font ? /^(?:font\/woff2|application\/(?:octet-stream|font-woff2))$/i : /^image\/(?:png|jpe?g|gif|webp|avif|apng|svg\+xml)$/i).test(data.type)) throw new Error('输出素材类型或数据无效。')
+        if (!(data.bytes instanceof Uint8Array) || !data.bytes.length
+          || !(font ? /^(?:font\/woff2|application\/(?:octet-stream|font-woff2))$/i : /^image\/(?:png|jpe?g|gif|webp|avif|apng|svg\+xml)$/i).test(data.type)) {
+          throw renderError('output.assetInvalid')
+        }
         total += data.bytes.length
-        if (total > CANVAS_EXPORT_LIMITS.bytes) throw new Error('输出素材总量超过64MB上限。')
+        if (total > CANVAS_EXPORT_LIMITS.bytes) throw renderError('output.assetsTooLarge')
         if (!font) preflightImage(data.bytes, data.type.toLowerCase(), doc)
         return toDataUrl(data.bytes, font ? 'font/woff2' : data.type)
       } catch (error) { if (!signal.aborted) stats.failedResources++; throw error }
@@ -142,7 +150,8 @@ export function createExportAssets({ document: doc, signal, readAsset = readResp
     return cache.get(key)
   }
   return { stats,
-    warnings: () => omitted.size ? [`有${omitted.size}份外部图片未读取，已改为占位。`] : [],
+    // Plain sentences in 简体中文, listed with the service's notes on an SVG (#544); nothing shows them yet.
+    warnings: () => omitted.size ? [rendererText.output.imagesOmitted(omitted.size)] : [],
     image(source) {
       signal.throwIfAborted()
       if (!localAsset(source, doc?.location?.origin) && typeof source === 'string') {

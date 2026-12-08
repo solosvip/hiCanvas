@@ -7,11 +7,20 @@ import {CHILD_ASSETS} from '../content-channel/index.js'
 const directory=new URL('../content-channel/',import.meta.url)
 const compiled=new Map(),bundledFiles=new Set()
 let assets
+// What the channel says, which every bundle written into a page says its failures with.
+const words=['words.js','text.js','text-en.js']
 const bundles={
-  'offline-slides.js':{format:'iife',files:['offline-slides.js','slides.js','content-policy.js','protocol.js']},
-  'edit.js':{files:['edit.js','dom-editor.js','edit-protocol.js']},
-  'capture.js':{dependency:'html2canvas',files:['capture.js','capture-realm.js','capture-render.js','capture-clip-fix.js','capture-protocol.js']},
-  'film-export.js':{dependency:'mediabunny',files:['film-export.js','film-export-protocol.js','film-frame-ready.js','film-video-frames.js','film-export-clock.js','film-deadline.js','film-time.js'],external:['./capture.js']},
+  // The player is written into every exported page, so it keeps only what it uses: the channel's
+  // tables are frozen objects, which the bundler drops unused when told freezing has no other effect.
+  'offline-slides.js':{format:'iife',pure:['Object.freeze'],files:['offline-slides.js','slides.js','content-policy.js','protocol.js',...words]},
+  'edit.js':{files:['edit.js','dom-editor.js','edit-protocol.js',...words]},
+  'capture.js':{dependency:'html2canvas',files:['capture.js','capture-realm.js','capture-render.js','capture-clip-fix.js','capture-protocol.js',...words]},
+  'film-export.js':{
+    dependency:'mediabunny',external:['./capture.js'],
+    files:[
+      'film-export.js','film-export-protocol.js','film-frame-ready.js','film-video-frames.js','film-export-clock.js','film-deadline.js','film-time.js',...words,
+    ],
+  },
 }
 async function bundledAsset(name,source){
   const config=bundles[name],label=name.slice(0,-3)+'-bundle'
@@ -27,7 +36,10 @@ async function bundledAsset(name,source){
     // Source/dev only; esbuild is already a locked dependency. Builds are local
     // and deterministic: no network access, timestamps or absolute source paths.
     const {build}=await import('esbuild')
-    const result=await build({entryPoints:[fileURLToPath(new URL(name,directory))],bundle:true,external:config.external,write:false,platform:'browser',format:config.format||'esm',target:'es2022',minify:true,legalComments:'inline',metafile:true,logLevel:'silent'})
+    const result=await build({
+      entryPoints:[fileURLToPath(new URL(name,directory))],bundle:true,external:config.external,write:false,platform:'browser',
+      format:config.format||'esm',pure:config.pure,target:'es2022',minify:true,legalComments:'inline',metafile:true,logLevel:'silent',
+    })
     for(const path of Object.keys(result.metafile.inputs))bundledFiles.add(resolve(path))
     return Buffer.concat([Buffer.from('// hiCanvas '+label+' sha256:'+key+'\n'),result.outputFiles[0].contents])
   })())

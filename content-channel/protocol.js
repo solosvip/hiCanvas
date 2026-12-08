@@ -7,7 +7,10 @@ export const MAX_MESSAGES_PER_SECOND=60
 export const MAX_REPLY_MESSAGES_PER_SECOND=120
 export const MAX_PENDING_REQUESTS=32
 export const REQUEST_TIMEOUT=3000
-export const CHILD_ASSETS=Object.freeze(['bootstrap.js','child.js','protocol.js','film-controller.js','film-time.js','capture-protocol.js','capture.js','film-export-protocol.js','film-export.js','edit-protocol.js','edit.js','slides.js','content-policy.js','offline-slides.js'])
+export const CHILD_ASSETS=Object.freeze([
+  'bootstrap.js','child.js','protocol.js','film-controller.js','film-time.js','capture-protocol.js','capture.js','film-export-protocol.js','film-export.js',
+  'edit-protocol.js','edit.js','slides.js','content-policy.js','offline-slides.js','words.js','text.js','text-en.js',
+])
 
 const plain=value=>value!==null&&typeof value==='object'&&[Object.prototype,null].includes(Object.getPrototypeOf(value))
 const exact=(value,keys)=>plain(value)&&Object.keys(value).every(key=>keys.includes(key))

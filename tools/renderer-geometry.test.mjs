@@ -5,11 +5,14 @@ import assert from 'node:assert/strict'
 import { canvasToScreen, screenToCanvas, getShapeBounds, getShapePageBounds, shapeToPagePoint, pageToShapePoint, pointInShape } from '../renderer/geometry.js'
 import { topAt } from './top-at.mjs'
 
+const badCamera = { code: 'camera', detail: /^The camera needs finite coordinates/ }
+const parentCycle = { code: 'shape-tree', detail: /^The parents of the shapes go round/ }
+
 test('相机平移缩放下屏幕坐标与画布坐标可往返，拒绝无效缩放', () => {
   const camera = { x: 10, y: -20, z: 2 }
   assert.deepEqual(canvasToScreen({ x: 15, y: 25 }, camera), { x: 50, y: 10 })
   assert.deepEqual(screenToCanvas({ x: 50, y: 10 }, camera), { x: 15, y: 25 })
-  for (const z of [0, -1, NaN, Infinity]) assert.throws(() => screenToCanvas({ x: 0, y: 0 }, { ...camera, z }), /相机/)
+  for (const z of [0, -1, NaN, Infinity]) assert.throws(() => screenToCanvas({ x: 0, y: 0 }, { ...camera, z }), badCamera)
 })
 
 const shape = (id, props = {}, extra = {}) => ({ id, typeName: 'shape', type: 'geo', parentId: 'page:one', index: 'a1', x: 0, y: 0, rotation: 0, opacity: 1, props: { w: 100, h: 80, geo: 'rectangle', fill: 'solid', ...props }, ...extra })
@@ -48,7 +51,7 @@ test('隐藏、其他页面及不支持的形状不拦截；坏父子环不会�
   assert.equal(pick(snapshot(bottom, shape('shape:hidden', {}, { index: 'a2', opacity: 0 })), 50, 40), bottom.id)
   assert.equal(pick(snapshot(bottom, shape('shape:other', {}, { parentId: 'page:other', index: 'a2' })), 50, 40), bottom.id)
   assert.equal(pick(snapshot(bottom, shape('shape:unsupported', { geo: 'unsupported-geo' }, { index: 'a2' })), 50, 40), bottom.id)
-  assert.throws(() => pick(snapshot(shape('shape:cycle', {}, { parentId: 'shape:cycle' })), 50, 40), /形状父子关系存在环/)
+  assert.throws(() => pick(snapshot(shape('shape:cycle', {}, { parentId: 'shape:cycle' })), 50, 40), parentCycle)
 })
 
 test('各类型独立计算外框，嵌套旋转的世界外框和局部坐标可供无界面的编辑命令复用', () => {

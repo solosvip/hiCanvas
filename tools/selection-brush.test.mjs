@@ -7,6 +7,9 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { createElement } from 'react'
 import { ScribbleOverlay } from '../renderer/scribble-overlay.js'
 
+const badScribblePoints = { code: 'overlays', detail: /^A scribble needs 1 to 256 finite/ }
+const badScribbleBounds = { code: 'overlays', detail: /^A scribble’s bounds need a finite/ }
+
 async function brush(f, a, b, modifiers = {}) {
   f.pointer('down', ...a, modifiers); f.pointer('move', ...b, modifiers); await f.pointer('up', ...b, modifiers)
 }
@@ -105,7 +108,9 @@ test('新覆盖层逐点验证、拷贝冻结、丢弃额外字段并限制长�
   assert.deepEqual(checked.bounds, { x: 2, y: 3, w: 6, h: 7 }); assert.equal(checked.bogus, undefined)
   input.points[0].x = 999; assert.equal(checked.points[0].x, 2)
   assert.throws(() => checked.points[0].x = 50, TypeError)
-  for (const points of [[], [{ x: Infinity, y: 1 }], Array.from({ length: 257 }, () => ({ x: 0, y: 0 }))]) assert.throws(() => checkedOverlays([{ kind: 'scribble', points }]), /有限坐标/)
+  for (const points of [[], [{ x: Infinity, y: 1 }], Array.from({ length: 257 }, () => ({ x: 0, y: 0 }))]) {
+    assert.throws(() => checkedOverlays([{ kind: 'scribble', points }]), badScribblePoints)
+  }
   const html = renderToStaticMarkup(createElement(ScribbleOverlay, { item: checked, zoom: 2 }))
   assert.match(html, /var\(--color-overlay-scribble-stroke\)/); assert.match(html, /calc\(var\(--spacing-overlay-scribble-stroke\) \/ 2\)/)
 })
@@ -126,8 +131,8 @@ test('修饰键在指针静止时仍即时切换框选判据和锁轴', async ()
 })
 
 test('稀疏点数组被覆盖层校验拒绝，不产生 NaN 外框', () => {
-  assert.throws(() => checkedOverlays([{ kind: 'scribble', points: [{ x: -Number.MAX_VALUE, y: 0 }, { x: Number.MAX_VALUE, y: 0 }] }]), /有限尺寸/)
-  for (const points of [Array(1), [{ x: 1, y: 2 }, , { x: 3, y: 4 }]]) assert.throws(() => checkedOverlays([{ kind: 'scribble', points }]), /有限坐标/)
+  assert.throws(() => checkedOverlays([{ kind: 'scribble', points: [{ x: -Number.MAX_VALUE, y: 0 }, { x: Number.MAX_VALUE, y: 0 }] }]), badScribbleBounds)
+  for (const points of [Array(1), [{ x: 1, y: 2 }, , { x: 3, y: 4 }]]) assert.throws(() => checkedOverlays([{ kind: 'scribble', points }]), badScribblePoints)
 })
 
 test('同一条涂抹轨迹不因事件稀疏而漏掉粗描边；箭头描边在记录宽度变动后仍命中', async () => {

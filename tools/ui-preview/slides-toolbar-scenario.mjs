@@ -55,8 +55,11 @@ const catchSaves = () => {
   window.__saves = []
   const hold = new Promise(release => { window.__release = release })
   const real = window.__realFetch ??= window.fetch.bind(window)
+  // The player's first line names its sources' digest, which any edit to them changes, the player
+  // or not; what is compared is the player itself (#545).
   const own = text => text.replaceAll(/\/c\/[^/"'\s]+\/(?=assets\/|page-assets\/)/g, '/c/board/')
     .replaceAll(/[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}-?/g, '')
+    .replaceAll(/(\/\/ hiCanvas [a-z-]+-bundle sha256:)[\da-f]{64}/g, '$1')
   const content = async (entry, dataUrl, kind) => {
     const blob = await (await real(dataUrl)).blob()
     if (kind.startsWith('image/')) { const picture = await createImageBitmap(blob); entry.size = [picture.width, picture.height]; return }

@@ -17,6 +17,9 @@ import { createOutlinePainter } from '../renderer/outline-painter.js'
 import { createOutlinePaths, outlineIds } from '../renderer/outline-paths.js'
 import { checkedOverlays } from '../renderer/overlays.js'
 
+const badOverlay = { detail: /overlay needs/ }
+const badAnchor = { code: 'overlays', detail: /^An anchor needs finite canvas/ }
+
 const paint = Object.freeze({ color: 'blue', handleFill: 'board', pointFill: 'white', halo: 'halo', anchor: 'grey', stroke: 1.5, dash: 4, period: 8, hint: 2.5, corner: 8, point: 4, pointSmall: 3, haloRadius: 12, haloSmall: 8, haloTouch: 20, cropWidth: 8 / 3, cropArm: 8, cropBar: 16, rotateOffset: 15.75, rotateRadius: 4.5, barWidth: 4, barLength: 18, anchorStroke: 2, anchorInset: 4, anchorCross: 3, anchorRing: 4 })
 const round = (value, by = 1e6) => Math.round(value * by) / by + 0
 // Records every mark with where it lands on the screen, in CSS pixels of the canvas.
@@ -128,7 +131,10 @@ test('操作提示：列表和编号查一遍；目标算在轮廓里，只算�
   const outline = { ids: ['shape:a', 'shape:b'], labelIds: [], hoveredId: 'shape:c' }; assert.deepEqual([...outlineIds(outline, 'shape:a')], ['shape:a', 'shape:b', 'shape:c']); assert.deepEqual([...outlineIds(outline, 'shape:d')], ['shape:a', 'shape:b', 'shape:c', 'shape:d']); assert.deepEqual([...outlineIds(undefined, 'shape:d')], ['shape:d']); assert.deepEqual([...outlineIds(null)], [])
   const note = { kind: 'note', id: 'shape:n', bounds: { x: 0, y: 0, w: 0, h: 0 }, activeId: 'top', handles: [{ id: 'top', kind: 'create', x: 1, y: 2, angle: 1 }] }, line = { ...note, kind: 'connection', touch: true, activeId: undefined, handles: [{ id: 'a', kind: 'vertex', x: 1, y: 2, hidden: true }] }, group = { kind: 'focused-group', id: 'shape:G', bounds: { x: 0, y: 0, w: 5, h: 5 } }
   const [first, second, third, fourth] = checkedOverlays([note, line, group, { kind: 'hints' }]); assert.deepEqual(first, note); assert.deepEqual(second, { kind: 'connection', id: 'shape:n', touch: true, bounds: line.bounds, handles: line.handles }); assert.deepEqual([third.kind, third.id, third.bounds], ['focused-group', 'shape:G', group.bounds]); assert.equal(fourth.kind, 'hints')
-  for (const wrong of [{ ...note, handles: [{ ...note.handles[0], angle: undefined }] }, { ...line, handles: [{ ...line.handles[0], kind: 'corner' }] }, { ...group, bounds: { x: 0, y: 0, w: NaN, h: 1 } }]) assert.throws(() => checkedOverlays([wrong]), /覆盖层/)
+  const wrongs = [{ ...note, handles: [{ ...note.handles[0], angle: undefined }] }, { ...line, handles: [{ ...line.handles[0], kind: 'corner' }] }]
+  for (const wrong of [...wrongs, { ...group, bounds: { x: 0, y: 0, w: NaN, h: 1 } }]) {
+    assert.throws(() => checkedOverlays([wrong]), badOverlay)
+  }
 })
 
 test('接点：四个白底蓝边的圆点，光晕在它们下面，吸住接点时半径 12、在边上 8；没有点时只有光晕', () => every((step, z, r) => {
@@ -144,7 +150,9 @@ test('接点的坐标必须是有限数，是另一份、不能改', () => {
   const places = { points: [{ x: 1, y: 2 }], at: { x: 3, y: 4 }, edge: true }, checked = checkedHints({ kind: 'hints', targetId: 'shape:a', places })
   assert.deepEqual(checked.places, places); assert.notEqual(checked.places.points, places.points); for (const part of [checked.places, checked.places.points, checked.places.points[0], checked.places.at]) assert.ok(Object.isFrozen(part))
   assert.equal(checkedHints({ kind: 'hints' }).places, null); assert.equal(checkedHints({ kind: 'hints', places: { points: [], at: null, edge: false } }).places.at, null)
-  for (const wrong of [{ ...places, points: null }, { ...places, points: [{ x: 1, y: NaN }] }, { ...places, points: [null] }, { ...places, at: { x: Infinity, y: 1 } }, { ...places, edge: undefined }]) assert.throws(() => checkedHints({ kind: 'hints', places: wrong }), /接点/)
+  const wrongs = [{ ...places, points: null }, { ...places, points: [{ x: 1, y: NaN }] }, { ...places, points: [null] }]
+  wrongs.push({ ...places, at: { x: Infinity, y: 1 } })
+  for (const wrong of [...wrongs, { ...places, edge: undefined }]) assert.throws(() => checkedHints({ kind: 'hints', places: wrong }), badAnchor)
 })
 
 test('虚线在轮廓下面；画框提示 2.5 像素，在轮廓上面；接点又在上面，手柄、圆点最上面；选中的组描虚线框；换主题重读令牌', () => {

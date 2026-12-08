@@ -14,7 +14,9 @@ export async function runImagePlayingProbe() {
   }
   try {
     const children = host.children.length
-    try { mountCanvasRenderer(host, { store, reduceMotion: 'invalid' }); throw new Error('非法偏好未被拒绝') } catch (error) { if (!error.message.includes('布尔')) throw error }
+    try { mountCanvasRenderer(host, { store, reduceMotion: 'invalid' }); throw new Error('非法偏好未被拒绝') } catch (error) {
+      if (!/true or false/.test(error.detail)) throw error
+    }
     if (host.children.length !== children) throw new Error('非法图片偏好遗留挂载元素')
     renderer = mountCanvasRenderer(host, { store })
     const canvas = await wait(() => host.querySelector('[data-image-static="ready"]'))

@@ -1,14 +1,17 @@
 import { createElement as h } from 'react'
+import { renderFault } from './words.js'
 
 // Both tools cross the same renderer seam: copy finite world points and derive
 // bounds here instead of trusting caller-provided geometry or mutable arrays.
 export function checkedTrailPoints(value, maxPoints, label) {
-  if (!Array.isArray(value) || value.length > maxPoints || Array.from(value).some(p => !p || ![p.x, p.y].every(Number.isFinite))) throw new Error(`${label}需要最多${maxPoints}个有限坐标。`)
+  if (!Array.isArray(value) || value.length > maxPoints || Array.from(value).some(p => !p || ![p.x, p.y].every(Number.isFinite))) {
+    throw renderFault('overlays', `${label} needs at most ${maxPoints} finite points.`)
+  }
   const points = Object.freeze(value.map(({ x, y }) => Object.freeze({ x, y })))
   const xs = points.map(p => p.x), ys = points.map(p => p.y)
   const x = points.length ? Math.min(...xs) : 0, y = points.length ? Math.min(...ys) : 0
   const bounds = { x, y, w: points.length ? Math.max(...xs) - x : 0, h: points.length ? Math.max(...ys) - y : 0 }
-  if (![bounds.w, bounds.h].every(Number.isFinite)) throw new Error(`${label}外框需要有限尺寸。`)
+  if (![bounds.w, bounds.h].every(Number.isFinite)) throw renderFault('overlays', `${label} needs bounds of a finite size.`)
   return { points, bounds: Object.freeze(bounds) }
 }
 

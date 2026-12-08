@@ -1,6 +1,8 @@
 import { createElement as h, useEffect, useState } from 'react'
 import { Pause, Play, Volume2, VolumeX } from 'lucide'
 import { Icon } from './icon-element.js'
+import { sayIn, useRenderLanguage } from './language.js'
+import { renderWords } from './words.js'
 
 // A time as the bar writes it: whole minutes and seconds, 0:03.
 export function filmTime(value) {
@@ -14,15 +16,17 @@ const played = ({ duration, currentTime }) => duration > 0 ? Math.min(1, Math.ma
 // What the bar shows for what the film last said of itself (`status`: duration, currentTime,
 // playing, muted, ready and an error, as the content channel's film controller reports them),
 // greyed until the film can be played, while its words are edited and while it is locked. Its
-// words and hints are the old one's.
-export function filmBarLook(status, { editing = false, locked = false } = {}) {
-  const off = !status.ready || editing || locked, play = status.playing ? '暂停影片' : '播放影片'
+// words and hints are the old one's, in `language` (the film's own error as it says it, the
+// content channel's in the language too).
+export function filmBarLook(status, { editing = false, locked = false, language = 'zh-cn' } = {}) {
+  const words = renderWords(language).film, off = !status.ready || editing || locked, play = status.playing ? words.pause : words.play
+  const error = status.error ? sayIn(language)(status.error) : null
   return {
-    play: { label: play, title: status.error || play, playing: Boolean(status.playing), disabled: off },
+    play: { label: play, title: error || play, playing: Boolean(status.playing), disabled: off },
     progress: { max: status.duration || 15, value: status.currentTime || 0, played: played(status), disabled: off },
     time: `${filmTime(status.currentTime)} / ${filmTime(status.duration)}`,
-    mute: { label: status.muted ? '取消静音' : '静音影片', muted: Boolean(status.muted), disabled: off },
-    error: status.error || null,
+    mute: { label: status.muted ? words.unmute : words.mute, muted: Boolean(status.muted), disabled: off },
+    error,
   }
 }
 
@@ -47,7 +51,7 @@ export function FilmBar({ channel, duration, muted, editing, locked, onMute }) {
   useEffect(() => {
     if (control && status.ready && status.muted !== muted) control.command('mute', muted)
   }, [control, muted, status.ready])
-  const look = filmBarLook(status, { editing, locked })
+  const language = useRenderLanguage(), look = filmBarLook(status, { editing, locked, language })
   const mute = () => {
     const next = !status.muted
     control?.command('mute', next)
@@ -56,7 +60,7 @@ export function FilmBar({ channel, duration, muted, editing, locked, onMute }) {
   return h('div', { 'data-film-bar': '', 'data-canvas-input-owner': 'film' },
     h('button', { type: 'button', 'aria-label': look.play.label, title: look.play.title, disabled: look.play.disabled,
       onClick: () => control?.command(status.playing ? 'pause' : 'play') }, h(Icon, { icon: look.play.playing ? Pause : Play })),
-    h('input', { type: 'range', 'data-film-progress': '', 'aria-label': '影片进度', min: '0', max: look.progress.max, step: 'any',
+    h('input', { type: 'range', 'data-film-progress': '', 'aria-label': renderWords(language).film.progress, min: '0', max: look.progress.max, step: 'any',
       value: look.progress.value, disabled: look.progress.disabled, style: { '--film-progress': look.progress.played },
       onChange: event => control?.command('seek', Number(event.target.value)) }),
     h('span', { 'data-film-time': '' }, look.time),

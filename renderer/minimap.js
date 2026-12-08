@@ -1,19 +1,20 @@
 import { createMinimapScene } from './minimap-scene.js'
 import { checkedTheme } from './palette.js'
+import { checkedLanguage, renderFault, renderWords } from './words.js'
 
 // Drawing only. The host forwards normalized input to engine/interaction and
 // supplies its layout; this module never computes or changes the main camera.
 // Native legacy output uses solid gray AABBs, selected blue, then a translucent
 // rounded viewport. Cache the box bitmap while the framing/selection is stable:
 // 5000 unchanged records do not need 5000 redraws on every pan or zoom frame.
-export function mountCanvasMinimap(element, { store, pageId, theme = 'light' } = {}) {
-  if (!element?.ownerDocument || !store?.addHistoryInterceptor) throw new Error('小地图需要页面元素和模型 Store。')
+export function mountCanvasMinimap(element, { store, pageId, theme = 'light', language = 'zh-cn' } = {}) {
+  if (!element?.ownerDocument || !store?.addHistoryInterceptor) throw renderFault('minimap', 'The minimap needs a page element and a model store.')
   const doc = element.ownerDocument, win = doc.defaultView, canvas = doc.createElement('canvas'), bitmap = doc.createElement('canvas')
   canvas.className = 'hicanvas-minimap-canvas'; canvas.dataset.minimapCanvas = ''; canvas.dataset.canvasTheme = checkedTheme(theme)
-  canvas.setAttribute('aria-label', '画板小地图，拖动或双击定位，方向键平移'); canvas.tabIndex = 0
+  canvas.setAttribute('aria-label', renderWords(checkedLanguage(language)).board.minimap); canvas.tabIndex = 0
   element.append(canvas)
   const context = canvas.getContext('2d'), cache = bitmap.getContext('2d')
-  if (!context || !cache) { canvas.remove(); throw new Error('小地图需要二维绘制支持。') }
+  if (!context || !cache) { canvas.remove(); throw renderFault('minimap', 'The minimap needs 2D drawing.') }
   let view = null, selected = [], scheduled = null, active = true, cacheKey = null, lastBoxes = null, colors
   const scene = createMinimapScene(store, pageId, schedule)
   function schedule() {
@@ -32,7 +33,7 @@ export function mountCanvasMinimap(element, { store, pageId, theme = 'light' } =
         shape: token('--color-minimap-shape'), selected: token('--color-minimap-selected'), viewport: token('--color-minimap-viewport'),
         background: token('--color-minimap-background'), radius: parseFloat(token('--radius-minimap-viewport')),
       }
-      if (Object.values(colors).some(value => !value && value !== 0)) throw new Error('小地图缺少设计令牌。')
+      if (Object.values(colors).some(value => !value && value !== 0)) throw renderFault('minimap', 'The minimap is missing its design tokens.')
     }
     const boxes = scene.boxes(), key = JSON.stringify([view.pageBounds, view.scale, view.offset, selected])
     if (lastBoxes !== boxes || key !== cacheKey) {
@@ -60,14 +61,19 @@ export function mountCanvasMinimap(element, { store, pageId, theme = 'light' } =
   return Object.freeze({
     element: canvas,
     setView(layout, selectedIds = []) {
-      if (!active) throw new Error('小地图已卸载。')
+      if (!active) throw renderFault('minimap', 'The minimap has been unmounted.')
       view = layout && structuredClone(layout); selected = [...selectedIds]; schedule()
     },
     // Colours are read again, and the cached boxes drawn again, on the next frame.
     setTheme(value) {
-      if (!active) throw new Error('小地图已卸载。')
+      if (!active) throw renderFault('minimap', 'The minimap has been unmounted.')
       if (checkedTheme(value) === canvas.dataset.canvasTheme) return
       canvas.dataset.canvasTheme = value; colors = undefined; cacheKey = null; schedule()
+    },
+    // Its name in the 界面语言 (spec #536).
+    setLanguage(value) {
+      if (!active) throw renderFault('minimap', 'The minimap has been unmounted.')
+      canvas.setAttribute('aria-label', renderWords(checkedLanguage(value)).board.minimap)
     },
     unmount() { if (!active) return; active = false; if (scheduled !== null) win.cancelAnimationFrame(scheduled); scene.dispose(); canvas.remove() },
   })

@@ -1,6 +1,6 @@
 {
  "taken": "2026-12-06",
- "from": "旧版界面的发布构建（vite build 后由本机预览服务打开），离屏 Electron 1440×900，系统浅色、深色由 ⌘/ 切换，合成画板上三个形状、一个有两页的 AI 幻灯片（一页生成的网页，链到一个在线地址；一页图片）、它下面一行红色的标注字和一个空的 AI 幻灯片；步骤与读法都在 slides-toolbar-scenario.mjs 和 slides-annotation-steps.mjs，两边同一套（#443 第五部分之一、之二）。工具条上的「演示幻灯片」（#447）一起读，它打开的演示页另由 slides-show 检查。导出交给本机服务的每个文件读文件夹、名字、类型和内容（HTML 的文字或长度与摘要、图片的尺寸），存进合成画板自己的导出文件夹；按标注修改交给 Agent 的请求和画板上新放的幻灯片从合成画板的本机服务读回。",
+ "from": "旧版界面的发布构建（vite build 后由本机预览服务打开），离屏 Electron 1440×900，系统浅色、深色由 ⌘/ 切换，合成画板上三个形状、一个有两页的 AI 幻灯片（一页生成的网页，链到一个在线地址；一页图片）、它下面一行红色的标注字和一个空的 AI 幻灯片；步骤与读法都在 slides-toolbar-scenario.mjs 和 slides-annotation-steps.mjs，两边同一套（#443 第五部分之一、之二）。工具条上的「演示幻灯片」（#447）一起读，它打开的演示页另由 slides-show 检查。导出交给本机服务的每个文件读文件夹、名字、类型和内容（HTML 的文字或长度与摘要、图片的尺寸），存进合成画板自己的导出文件夹；按标注修改交给 Agent 的请求和画板上新放的幻灯片从合成画板的本机服务读回。2026-12-08（#545）：导出的网页里，离线播放器不再带内容通道用不上的文字表，比较时也不看它第一行的源文件摘要；两种界面经同一个本机服务导出、写出的一样，三份 HTML 的长度和摘要照现在写出的改，其余读数不动。",
  "readings": {
   "light": {
    "bar": {
@@ -448,8 +448,8 @@
       "overwrite": true,
       "uniqueDirectory": true,
       "text": {
-       "length": 4910,
-       "sha256": "de0719c4ddb95280ce678f2f55eb72bd36d094afd4ea5c6a75ae189b26560fcd"
+       "length": 4448,
+       "sha256": "ee5acfe7dd413e2fa31ad6c8e1904d4b16fd41c0ad4fa9787453cd3ce62dfd7a"
       },
       "saved": "AI 幻灯片-2"
      },
@@ -461,8 +461,8 @@
       "overwrite": true,
       "uniqueDirectory": false,
       "text": {
-       "length": 5456,
-       "sha256": "6e14a365ea85b156394e74f63ff81552e2c175e95766b3038ee88db829b4ef88"
+       "length": 4994,
+       "sha256": "b2dd1bdfaacdb25d653988aadbd7271d9b266c2df6e05361ac448d3caad1b000"
       },
       "saved": "AI 幻灯片-2"
      },
@@ -474,8 +474,8 @@
       "overwrite": true,
       "uniqueDirectory": null,
       "text": {
-       "length": 6626,
-       "sha256": "1d8cf02832b88943e00750c5d7cc2340b8ae19587e32954873752f0e81be2465"
+       "length": 6164,
+       "sha256": "654579a2a05d7eb0a0c55e8bace2e842348e55b5b0e827dd459a1fccc5df77b1"
       },
       "saved": "AI 幻灯片-2"
      }
@@ -1388,8 +1388,8 @@
       "overwrite": true,
       "uniqueDirectory": true,
       "text": {
-       "length": 4910,
-       "sha256": "de0719c4ddb95280ce678f2f55eb72bd36d094afd4ea5c6a75ae189b26560fcd"
+       "length": 4448,
+       "sha256": "ee5acfe7dd413e2fa31ad6c8e1904d4b16fd41c0ad4fa9787453cd3ce62dfd7a"
       },
       "saved": "AI 幻灯片-2"
      },
@@ -1401,8 +1401,8 @@
       "overwrite": true,
       "uniqueDirectory": false,
       "text": {
-       "length": 5456,
-       "sha256": "6e14a365ea85b156394e74f63ff81552e2c175e95766b3038ee88db829b4ef88"
+       "length": 4994,
+       "sha256": "b2dd1bdfaacdb25d653988aadbd7271d9b266c2df6e05361ac448d3caad1b000"
       },
       "saved": "AI 幻灯片-2"
      },
@@ -1414,8 +1414,8 @@
       "overwrite": true,
       "uniqueDirectory": null,
       "text": {
-       "length": 6626,
-       "sha256": "1d8cf02832b88943e00750c5d7cc2340b8ae19587e32954873752f0e81be2465"
+       "length": 6164,
+       "sha256": "654579a2a05d7eb0a0c55e8bace2e842348e55b5b0e827dd459a1fccc5df77b1"
       },
       "saved": "AI 幻灯片-2"
      }

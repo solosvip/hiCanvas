@@ -1,9 +1,13 @@
 import { quantizeFilmTime } from './film-time.js'
+import { contentAbort, contentError, contentFault } from './words.js'
+import { contentText } from './text.js'
 
-export function waitForFilmTask(task, { signal, timeout = 15000, label = '影片渲染' } = {}) {
+// `step` names what is waited for, in what is said when it takes too long (film.timedOut).
+export function waitForFilmTask(task, { signal, timeout = 15000, step = 'render' } = {}) {
+  if (!Object.hasOwn(contentText.film.timedOut, step)) throw contentFault('film-step', `No film step is called ${step}.`)
   return new Promise((resolve, reject) => {
     let timer
-    const abort = () => finish(new DOMException('已取消影片导出。', 'AbortError'))
+    const abort = () => finish(contentAbort('film.cancelled'))
     function finish(error, value) {
       clearTimeout(timer)
       signal?.removeEventListener('abort', abort)
@@ -11,7 +15,7 @@ export function waitForFilmTask(task, { signal, timeout = 15000, label = '影片
     }
     if (signal?.aborted) { abort(); return }
     signal?.addEventListener('abort', abort, { once: true })
-    timer = setTimeout(() => finish(new Error(`${label}超时。`)), timeout)
+    timer = setTimeout(() => finish(contentError(`film.timedOut.${step}`)), timeout)
     Promise.resolve().then(() => typeof task === 'function' ? task() : task).then((value) => finish(null, value), finish)
   })
 }
@@ -19,18 +23,18 @@ export function waitForFilmTask(task, { signal, timeout = 15000, label = '影片
 export async function waitForFilmAPI(frame, options = {}) {
   const deadline = Date.now() + (options.timeout || 15000)
   while (Date.now() < deadline) {
-    if (options.signal?.aborted) throw new DOMException('已取消影片导出。', 'AbortError')
+    if (options.signal?.aborted) throw contentAbort('film.cancelled')
     const film = frame.CowartFilm
     if (film) {
       if (!['seek', 'play', 'pause', 'setMuted'].every((key) => typeof film[key] === 'function')) {
-        throw new Error('CowartFilm 播放接口不完整。')
+        throw contentError('film.exportIncomplete')
       }
-      if (film.ready) await waitForFilmTask(film.ready, { ...options, label: '影片初始化' })
+      if (film.ready) await waitForFilmTask(film.ready, { ...options, step: 'ready' })
       return film
     }
     await waitForFilmTask(new Promise((resolve) => setTimeout(resolve, 25)), options)
   }
-  throw new Error('影片缺少 CowartFilm 播放接口或初始化超时。')
+  throw contentError('film.noInterface')
 }
 
 const decodedAssets = new WeakMap()
@@ -46,8 +50,8 @@ export async function prepareFilmAssets(doc, options = {}) {
         const asset = image || new doc.defaultView.Image()
         if (!image) asset.src = url
         await asset.decode()
-        if (!asset.naturalWidth) throw new Error('影片图片解码失败。')
-      })().catch(() => { cache.delete(url); throw new Error('影片图片或背景素材加载失败。') })
+        if (!asset.naturalWidth) throw contentError('film.imageUndecodable')
+      })().catch(() => { cache.delete(url); throw contentError('film.assetsFailed') })
       cache.set(url, promise)
     }
     tasks.push(cache.get(url))
@@ -67,20 +71,20 @@ export async function prepareFilmAssets(doc, options = {}) {
     }
   }
   if (doc.fonts) tasks.push(Promise.resolve(doc.fonts.ready).then(() => {
-    if (Array.from(doc.fonts).some((font) => font.status === 'error')) throw new Error('影片字体加载失败，请将字体内联后导出。')
+    if (Array.from(doc.fonts).some((font) => font.status === 'error')) throw contentError('film.fontsFailed')
   }))
-  await waitForFilmTask(Promise.all(tasks), { ...options, label: '影片字体与图片准备' })
+  await waitForFilmTask(Promise.all(tasks), { ...options, step: 'assets' })
 }
 
 export async function seekFilmFrame(iframe, film, seconds, options = {}) {
   const time = quantizeFilmTime(seconds, film.duration)
   iframe.contentWindow.__cowartSetExportTime?.(time)
   options.onStage?.('seek')
-  await waitForFilmTask(() => film.seek(time), { ...options, label: '影片帧定位' })
+  await waitForFilmTask(() => film.seek(time), { ...options, step: 'seek' })
   // Yield for queued style work, then flush layout before the DOM snapshot.
   if (iframe.contentWindow.__cowartExportPaint) {
     options.onStage?.('paint')
-    await waitForFilmTask(() => iframe.contentWindow.__cowartExportPaint(), { ...options, label: '影片帧布局' })
+    await waitForFilmTask(() => iframe.contentWindow.__cowartExportPaint(), { ...options, step: 'paint' })
   }
   options.onStage?.('assets')
   await prepareFilmAssets(iframe.contentDocument, options)

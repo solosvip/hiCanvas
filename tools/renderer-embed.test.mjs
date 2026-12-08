@@ -16,14 +16,14 @@ const data = html => 'data:text/html;charset=utf-8,' + encodeURIComponent(html)
 
 test('识别网页、影片及幻灯片页片，支持历史内联与本机资源；外部URL保持占位', () => {
   const html = '<h1>合成内容</h1>'
-  assert.equal(describeEmbed(shape({}, { url: data(html) })).kind, '网页')
-  assert.equal(describeEmbed(shape({ cowartFilm: true }, { url: data(html) })).kind, '影片')
-  assert.equal(describeEmbed(shape({ cowartAiSlidesParentShapeId: 'shape:slides' }, { url: data(html) })).kind, '幻灯片')
+  assert.equal(describeEmbed(shape({}, { url: data(html) })).kind, 'page')
+  assert.equal(describeEmbed(shape({ cowartFilm: true }, { url: data(html) })).kind, 'film')
+  assert.equal(describeEmbed(shape({ cowartAiSlidesParentShapeId: 'shape:slides' }, { url: data(html) })).kind, 'slides')
   for (const url of ['/c/synthetic/assets/page.html', 'https://cowart.local/c/synthetic/assets/page.html', '/page-assets/page1/draft.htm']) assert.equal(describeEmbed(shape({ cowartHtmlDraft: true }, { url })).source, new URL(url, 'https://cowart.local').pathname)
   assert.equal(describeEmbed(shape({}, { url: 'https://cowart.local/c/synthetic/assets/page.html?revision=2#page' })).source, '/c/synthetic/assets/page.html?revision=2#page')
   for (const url of ['https://example.invalid/page.html', '/api/settings', '/c/a/assets/%2e%2e/config.html', '/c/a/assets/%2fconfig.html', 'javascript:alert(1)', '//example.invalid/page.html']) assert.equal(describeEmbed(shape({ cowartHtmlDraft: true }, { url })).source, null, url)
-  assert.equal(describeEmbed(shape()).kind, '外部嵌入')
-  assert.equal(describeEmbed({ ...shape(), type: 'bookmark' }).kind, '书签')
+  assert.equal(describeEmbed(shape()).kind, 'external')
+  assert.equal(describeEmbed({ ...shape(), type: 'bookmark' }).kind, 'bookmark')
 })
 
 test('内联内容保留中文；本机资源只读且不跟随重定向，不向外部站点发请求', async () => {

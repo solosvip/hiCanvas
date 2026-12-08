@@ -10,9 +10,10 @@
 // fontkit does not export its version. Read only its package metadata (bundled
 // as JSON); never infer compatibility from a caller-supplied version string.
 import fontkitMetadata from '../node_modules/fontkit/package.json' with { type: 'json' }
+import { renderFault } from './words.js'
 
 export function assertFontkitVersion(version = fontkitMetadata.version) {
-  if (version !== '3.0.0') throw new Error(`fontkit ${version} 未经可变字距适配验证，请重新评估后再使用。`)
+  if (version !== '3.0.0') throw renderFault('text-layout', `fontkit ${version} has not been checked for variable font metrics; check it before use.`)
 }
 assertFontkitVersion()
 
@@ -55,7 +56,7 @@ function repairPairSetDevices(font) {
           if (relative) {
             const offset = pairSet._startOffset + relative
             const corrected = { a: view.getUint16(offset), b: view.getUint16(offset + 2), deltaFormat: view.getUint16(offset + 4) }
-            if (corrected.deltaFormat !== 0x8000) throw new Error('Shantell字距表与锁定版本不一致。')
+            if (corrected.deltaFormat !== 0x8000) throw renderFault('text-layout', 'The Shantell metrics table does not match the locked version.')
             value[key] = corrected
           }
         }

@@ -20,6 +20,8 @@ import { exportBookmark } from '../renderer/export-bookmark.js'
 import { Bookmark } from '../renderer/bookmark.js'
 import { themeBoard, themeCard, themeFrame, themePaper, themePlaceholder, themeReadings } from './renderer-preview/theme-readings.js'
 
+const unknownTheme = { code: 'theme', detail: /^The theme must be light or dark\./ }
+
 // The store coalesces its notifications into frames.
 globalThis.requestAnimationFrame = callback => setTimeout(callback, 0)
 const themes = ['light', 'dark'], rows = themeReadings, paper = themePaper
@@ -173,12 +175,12 @@ test('没说主题的导出是浅色；板底色随主题，也可以给普通�
 
 test('主题缺了或不认得时报错，不会悄悄画成浅色', async () => {
   for (const theme of [undefined, null, '', 'system', 'toString', '__proto__']) {
-    assert.throws(() => checkedTheme(theme), /主题/); assert.throws(() => colorPaint({ color: 'red' }, theme), /主题/)
-    for (const paint of [highlighterPaint.bind(null, { color: 'red' }), notePaint, framePaint, cardPaint]) assert.throws(() => paint(theme), /主题/)
+    assert.throws(() => checkedTheme(theme), unknownTheme); assert.throws(() => colorPaint({ color: 'red' }, theme), unknownTheme)
+    for (const paint of [highlighterPaint.bind(null, { color: 'red' }), notePaint, framePaint, cardPaint]) assert.throws(() => paint(theme), unknownTheme)
   }
   const snapshot = board(shape('a', 'geo', { color: 'black' }))
-  assert.throws(() => page(snapshot, null), /主题/)
-  await assert.rejects(renderCanvasExport(snapshot, { format: 'svg', theme: 'system' }), /主题/)
+  assert.throws(() => page(snapshot, null), unknownTheme)
+  await assert.rejects(renderCanvasExport(snapshot, { format: 'svg', theme: 'system' }), unknownTheme)
 })
 
 test('不认得的颜色两套都回退：图形用黑色，荧光笔用黄色', () => {

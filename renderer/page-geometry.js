@@ -2,6 +2,7 @@
 // parents, its box on the page (a group's is the box of what is in it), and the order of
 // the objects in each parent. The public geometry entry (./geometry.js) passes these on.
 import { getShapeBounds, getShapeContour, hitTestShape } from './bounds.js'
+import { renderFault } from './words.js'
 
 export function orderedChildren(records) {
   const children = new Map()
@@ -31,7 +32,7 @@ function ancestors(snapshot, shapeId) {
   const chain = [], seen = new Set()
   let record = snapshot.store[shapeId]
   while (record?.typeName === 'shape') {
-    if (seen.has(record.id)) throw new Error('形状父子关系存在环。')
+    if (seen.has(record.id)) throw renderFault('shape-tree', 'The parents of the shapes go round in a loop.')
     seen.add(record.id); chain.push(record); record = snapshot.store[record.parentId]
   }
   return chain
@@ -52,7 +53,7 @@ export function getShapePageBounds(snapshot, shapeId, context = snapshot) {
   if (snapshot.store[shapeId]?.type === 'group') {
     const children = orderedChildren(Object.values(snapshot.store)), pending = [shapeId], seen = new Set(pending), bounds = []
     for (const parentId of pending) for (const child of children.get(parentId) || []) {
-      if (seen.has(child.id)) throw new Error('形状父子关系存在环。')
+      if (seen.has(child.id)) throw renderFault('shape-tree', 'The parents of the shapes go round in a loop.')
       seen.add(child.id); pending.push(child.id)
       if (child.type !== 'group') { const box = getShapePageBounds(snapshot, child.id, context); if (box) bounds.push(box) }
     }

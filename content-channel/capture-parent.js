@@ -1,15 +1,16 @@
 import {getContentChannel} from './parent.js'
+import {contentError} from './words.js'
 
 async function capture(iframe,command,options,requestOptions){
   const channel=getContentChannel(iframe)
-  if(!channel)throw new Error('隔离网页截图通道尚未就绪，请稍后重试。')
+  if(!channel)throw contentError('capture.notReady')
   const result=await channel.request(command,options,requestOptions)
   const buffer=result.pixels
   try{
     const canvas=iframe.ownerDocument.createElement('canvas')
     canvas.width=result.width;canvas.height=result.height
     const context=canvas.getContext('2d')
-    if(!context)throw new Error('浏览器无法创建网页截图。')
+    if(!context)throw contentError('capture.noCanvas')
     const ImageDataClass=iframe.ownerDocument.defaultView.ImageData
     context.putImageData(new ImageDataClass(new Uint8ClampedArray(buffer),result.width,result.height),0,0)
     return canvas
@@ -25,7 +26,7 @@ export const renderContentCapture=(iframe,options,requestOptions)=>capture(ifram
 export const renderContentFilmFrame=(iframe,options,requestOptions)=>capture(iframe,'film-frame',options,requestOptions)
 export async function renderContentFilmAudio(iframe,options,requestOptions){
   const channel=getContentChannel(iframe)
-  if(!channel)throw new Error('隔离影片导出通道尚未就绪，请稍后重试。')
+  if(!channel)throw contentError('film.exportNotReady')
   const value=await channel.request('film-audio',options,requestOptions)
   const buffers=value.channels
   try{

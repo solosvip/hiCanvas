@@ -1,3 +1,4 @@
+import { renderFault } from './words.js'
 // Read-only geometry context with incremental relationship indexes. Records are
 // immutable inputs; applying a change replaces references, never edits records.
 export function createConnectionContext(initial = []) {
@@ -45,7 +46,7 @@ export function getBoundArrowIds(context, record) {
 export function recordChain(context, record) {
   const result = [], seen = new Set()
   for (let r = typeof record === 'string' ? context.getRecord(record) : record; r?.typeName === 'shape'; r = context.getRecord(r.parentId)) {
-    if (seen.has(r.id)) throw new Error('连接线的父子关系存在环。')
+    if (seen.has(r.id)) throw renderFault('shape-tree', 'The parents of the connections go round in a loop.')
     seen.add(r.id); result.push(r)
   }
   return result

@@ -18,9 +18,10 @@ export function checkTextCalibration(target, onWarning) {
   } finally { probe.remove() }
   if (warnings.length) {
     const diagnostic = { kind: 'text-layout-calibration', warnings }
-    target.defaultView.console.warn('画板系统字体校准偏差超过0.5px，请复核本机字体版本。', diagnostic)
+    target.defaultView.console.warn('hiCanvas: the system fonts measure more than 0.5px off the board’s; check the font versions on this computer.', diagnostic)
     // The host owns persistent logging. A failed logger must not stop opening.
-    if (onWarning) void Promise.resolve().then(() => onWarning(diagnostic)).catch(error => target.defaultView.console.warn('文字校准日志未能保存。', error))
+    const unsaved = error => target.defaultView.console.warn('hiCanvas: the text calibration log could not be saved.', error)
+    if (onWarning) void Promise.resolve().then(() => onWarning(diagnostic)).catch(unsaved)
   }
   return warnings
 }

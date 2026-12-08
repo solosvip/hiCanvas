@@ -1,3 +1,5 @@
+import {contentAbort,contentError} from './words.js'
+
 // html2canvas measures fonts using its realm's global document. Keep those
 // helper nodes outside generated CSS, just like the old parent-side capture.
 export async function createCaptureRealm(doc,assetUrl,signal){
@@ -14,17 +16,17 @@ export async function createCaptureRealm(doc,assetUrl,signal){
     neutral.documentElement.setAttribute('data-hicanvas-capture-realm','')
     await new Promise((resolve,reject)=>{
       const script=neutral.createElement('script')
-      const cancel=()=>reject(signal.reason||new DOMException('已取消。','AbortError'))
+      const cancel=()=>reject(signal.reason||contentAbort('cancelled'))
       removeAbort=()=>signal.removeEventListener('abort',cancel)
       signal.addEventListener('abort',cancel,{once:true})
       script.type='module';script.src=assetUrl
       script.onload=()=>resolve()
-      script.onerror=()=>reject(new Error('中性截图模块加载失败。'))
+      script.onerror=()=>reject(contentError('capture.moduleFailed'))
       neutral.head.append(script)
     })
     signal.throwIfAborted()
     const render=iframe.contentWindow.__hicanvasCaptureRender
-    if(typeof render!=='function')throw new Error('中性截图模块尚未就绪。')
+    if(typeof render!=='function')throw contentError('capture.moduleNotReady')
     return{render,dispose:()=>iframe.remove()}
   }catch(error){iframe.remove();throw error}
   finally{removeAbort()}
@@ -37,7 +39,7 @@ export function waitForCaptureFonts(doc,signal){
 function boundedFonts(promise,signal){
   return new Promise((resolve,reject)=>{
     const finish=value=>{cleanup();resolve(value)}
-    const cancel=()=>{cleanup();reject(signal.reason||new DOMException('已取消。','AbortError'))}
+    const cancel=()=>{cleanup();reject(signal.reason||contentAbort('cancelled'))}
     const cleanup=()=>{clearTimeout(timer);signal.removeEventListener('abort',cancel)}
     const timer=setTimeout(()=>finish(false),FONT_WAIT_MS)
     signal.addEventListener('abort',cancel,{once:true})
@@ -97,7 +99,7 @@ export async function createFontCaptureClone(cloner,doc,bounds,signal){
     await waitForCaptureImages(cloned,signal)
     for(const [element,left,top]of cloner.scrolledElements){element.scrollLeft=left;element.scrollTop=top}
     view.scrollTo(bounds.left,bounds.top)
-    if(!cloner.clonedReferenceElement)throw new Error('截图克隆目标丢失。')
+    if(!cloner.clonedReferenceElement)throw contentError('capture.targetLost')
     await cloner.options.onclone?.(cloned,cloner.clonedReferenceElement)
     signal.throwIfAborted()
     return frame
@@ -111,7 +113,7 @@ function waitForCaptureImages(doc,signal){
     return new Promise((resolve,reject)=>{
       const cleanup=()=>{image.removeEventListener('load',finish);image.removeEventListener('error',finish);signal.removeEventListener('abort',cancel)}
       const finish=()=>{cleanup();resolve()}
-      const cancel=()=>{cleanup();reject(signal.reason||new DOMException('已取消。','AbortError'))}
+      const cancel=()=>{cleanup();reject(signal.reason||contentAbort('cancelled'))}
       image.addEventListener('load',finish,{once:true});image.addEventListener('error',finish,{once:true})
       signal.addEventListener('abort',cancel,{once:true})
       if(signal.aborted)cancel()

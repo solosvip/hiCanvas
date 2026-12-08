@@ -18,14 +18,19 @@ import { checkedTheme } from './palette.js'
 import { ThemeProvider } from './theme.js'
 import { TextOutline, nextOutlineBoard } from './text-outline.js'
 import { canvasCursorStyle } from './cursors.js'
+import { LanguageProvider } from './language.js'
+import { checkedLanguage, renderFault } from './words.js'
 
 // The caller owns the Store and input events. Coordinates are CSS pixels
 // relative to element's upper-left corner. This mount never writes to the Store.
-export function mountCanvasRenderer(element, { store, camera, pageId, loadGeneratedFrame, theme = 'light', reduceMotion = false, textEditing, onVideoInput, onEmbedInput } = {}) {
-  if (!element?.ownerDocument || !store?.getStoreSnapshot) throw new Error('渲染器需要页面元素和模型 Store。')
-  if (typeof reduceMotion !== 'boolean') throw new Error('减少动画偏好需要布尔值。')
+// `language` is the 界面语言 its words are drawn in (spec #536); setLanguage changes it in place.
+export function mountCanvasRenderer(element, {
+  store, camera, pageId, loadGeneratedFrame, theme = 'light', language = 'zh-cn', reduceMotion = false, textEditing, onVideoInput, onEmbedInput,
+} = {}) {
+  if (!element?.ownerDocument || !store?.getStoreSnapshot) throw renderFault('renderer', 'The renderer needs a page element and a model store.')
+  if (typeof reduceMotion !== 'boolean') throw renderFault('renderer', 'The reduce-motion preference must be true or false.')
   const view = atom('renderer camera', checkedCamera(camera)), overlays = atom('renderer overlays', checkedOverlays([]))
-  const paints = atom('renderer theme', checkedTheme(theme))
+  const paints = atom('renderer theme', checkedTheme(theme)), spoken = atom('renderer language', checkedLanguage(language))
   const links = createShapeLinkState(() => shapeLinkHitSize(element))
   const eraserPreview = createEraserPreview(store, element.ownerDocument.defaultView.getComputedStyle(element).getPropertyValue('--color-overlay-eraser-preview'))
   const host = element.ownerDocument.createElement('div')
@@ -44,7 +49,7 @@ export function mountCanvasRenderer(element, { store, camera, pageId, loadGenera
   scene.heldEmbeds = atom('renderer held embeds', Object.freeze([]))
   scene.onEmbedInput = onEmbedInput
   scene.eraserPreview = eraserPreview
-  const textView = createTextEditingView(element, store, textEditing, theme)
+  const textView = createTextEditingView(element, store, textEditing, theme, language)
   scene.loadGeneratedFrame = loadGeneratedFrame
   scene.reduceMotion = atom('renderer image motion', reduceMotion)
   let active = true, editingDescription = null
@@ -64,37 +69,55 @@ export function mountCanvasRenderer(element, { store, camera, pageId, loadGenera
       }
     }
   }
-  try { flushSync(() => root.render(createElement(Fragment, null,
+  try { flushSync(() => root.render(createElement(LanguageProvider, { language: spoken }, createElement(Fragment, null,
     createElement('style', null, textEditingStyle + textToolbarStyle + filmBarStyle),
     createElement('style', null, '[data-canvas-renderer] [contenteditable] { text-spacing-trim: space-all; text-autospace: no-autospace; word-break: normal; overflow-wrap: break-word; white-space: pre-wrap; tab-size: 2; }'),
     createElement(TextOutline, { camera: view, board }),
-    createElement(CanvasGrid, { camera: view, overlays }), createElement(ThemeProvider, { theme: paints }, createElement(CanvasWorld, { scene, camera: view })), createElement(CanvasOutlines, { scene, camera: view, overlays, theme: paints }), createElement(CanvasOverlays, { camera: view, overlays, reduceMotion: scene.reduceMotion }), createElement(ShapeLinks, { camera: view, links: links.state })))) }
+    createElement(CanvasGrid, { camera: view, overlays }),
+    createElement(ThemeProvider, { theme: paints }, createElement(CanvasWorld, { scene, camera: view })),
+    createElement(CanvasOutlines, { scene, camera: view, overlays, theme: paints }),
+    createElement(CanvasOverlays, { camera: view, overlays, reduceMotion: scene.reduceMotion }),
+    createElement(ShapeLinks, { camera: view, links: links.state }))))) }
   catch (error) { unmount(); throw error }
-  const assertActive = () => { if (!active) throw new Error('渲染器已卸载。') }
+  const assertActive = () => { if (!active) throw renderFault('renderer', 'The renderer has been unmounted.') }
   let cursor = null
   return Object.freeze({
     getCamera() { assertActive(); return { ...view.get() } },
     setCamera(value) { assertActive(); const next = checkedCamera(value), previous = view.get(); if (next.x !== previous.x || next.y !== previous.y || next.z !== previous.z) view.set(next); if (editingDescription) textView.update(editingDescription, view.get()) },
     setTextEditing(value) {
       assertActive()
-      if (value && typeof textEditing?.onChange !== 'function') throw new Error('文字视图需要宿主提供草稿回调。')
+      if (value && typeof textEditing?.onChange !== 'function') throw renderFault('renderer', 'The text view needs the host’s draft callback.')
       const description = value && structuredClone(value)
       editingDescription = description
       scene.editingId.set(description?.id || null)
       textView.update(description, view.get())
     },
     setVideoInteraction(value) { assertActive(); scene.videoState.set(value) },
-    setEmbedInteraction(id) { assertActive(); if (id !== null && typeof id !== 'string') throw new Error('嵌入互动需要对象ID或null。'); scene.embedInteraction.set(id) },
+    setEmbedInteraction(id) {
+      assertActive()
+      if (id !== null && typeof id !== 'string') throw renderFault('renderer', 'An embed interaction needs a shape id or null.')
+      scene.embedInteraction.set(id)
+    },
     // Pages that keep what they loaded until their edit in place is saved (#443).
     setHeldEmbeds(ids) {
       assertActive()
-      if (!Array.isArray(ids) || ids.some(id => typeof id !== 'string')) throw new Error('保留的网页需要对象ID列表。')
+      if (!Array.isArray(ids) || ids.some(id => typeof id !== 'string')) throw renderFault('renderer', 'Held pages need a list of shape ids.')
       scene.heldEmbeds.set(Object.freeze([...ids]))
     },
     setShapeLinks(value) { assertActive(); links.set(value) },
     setOverlays(value) { assertActive(); const next = checkedOverlays(value); scene.eraserPreview.set(next); setFocusedGroup(next); overlays.set(next) },
     setTheme(value) { assertActive(); const next = checkedTheme(value); if (next === paints.get()) return; element.dataset.canvasTheme = next; textView.setTheme(next); paints.set(next) },
-    setReduceMotion(value) { assertActive(); if (typeof value !== 'boolean') throw new Error('减少动画偏好需要布尔值。'); scene.reduceMotion.set(value) },
+    setLanguage(value) {
+      assertActive()
+      const next = checkedLanguage(value)
+      if (next === spoken.get()) return
+      textView.setLanguage(next); spoken.set(next)
+    },
+    setReduceMotion(value) {
+      assertActive()
+      if (typeof value !== 'boolean') throw renderFault('renderer', 'The reduce-motion preference must be true or false.')
+      scene.reduceMotion.set(value)
+    },
     // The cursor the interaction says the canvas shows ({ kind, rotation }, #519), on the element
     // the pointer is over: what is drawn inside without a cursor of its own (a film's play bar)
     // shows it too, as on the old board.
