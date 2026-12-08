@@ -5,7 +5,8 @@ import { EventEmitter } from 'node:events'
 import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { atom } from '@tldraw/state'
+import { readFile } from 'node:fs/promises'
+import { atom, computed } from '@tldraw/state'
 import { createShellLanguage, shellLanguageReleased, startingShellLanguage } from '../desktop/language.mjs'
 import { createLicenseWindow } from '../desktop/license-window.mjs'
 import { menuTemplate } from '../desktop/menu.mjs'
@@ -13,7 +14,7 @@ import { validateCanvasLink } from '../desktop/navigation.mjs'
 import { createSkillSetup } from '../desktop/skill-setup.mjs'
 import { installSkill } from '../desktop/skill-install.mjs'
 import { describeDesktop, desktopError, desktopWords } from '../desktop/words.mjs'
-import { languageReleased, tellDesktop } from '../src/new-editor/language.js'
+import { languageReleased, startingLanguage, systemLanguages, tellDesktop } from '../src/new-editor/language.js'
 import { hasChinese } from './check-language.mjs'
 
 // #546 (spec #536): the desktop shell's menu, windows and dialogs, and what it tells the page about
@@ -38,25 +39,38 @@ test('菜单在英文下全是英文，中文下除了应用名都是中文；�
   assert.deepEqual(roles('en'), roles('zh-cn'))
 })
 
-test('外壳从哪种语言开始：页面说过的照用，没说过按电脑的第一个语言；放出前是简体中文，和页面一起放出', () => {
-  assert.equal(shellLanguageReleased, languageReleased, '外壳和页面的放出开关是同一个（#548 一起打开）')
-  const start = (kept, system) => startingShellLanguage({ kept, system, released: true })
-  assert.equal(start('en', ['zh-CN']), 'en')
-  assert.equal(start(null, ['zh-Hant-TW', 'en']), 'zh-cn')
-  assert.equal(start(null, ['en-US', 'zh-CN']), 'en', '只看第一个')
-  assert.equal(start('fr', ['zh-CN']), 'zh-cn', '不认的记录按电脑')
-  assert.equal(start(null, []), 'en')
-  assert.equal(startingShellLanguage({ kept: 'en', system: ['en-US'], released: false }), 'zh-cn')
+test('外壳从哪种语言开始：规则和页面的一字不差，放出开关也是同一个', () => {
+  assert.equal(shellLanguageReleased, languageReleased, '外壳和页面一起放出（#548 一起打开）')
+  const cases = [['en', ['zh-CN']], [null, ['zh-Hant-TW', 'en']], [null, ['en-US', 'zh-CN']], ['fr', ['zh-CN']], [null, []], [undefined, undefined]]
+  for (const released of [true, false]) {
+    for (const [kept, system] of cases) {
+      assert.equal(startingShellLanguage({ kept, system, released }), startingLanguage({ kept, system, released }), `${released} ${kept} ${system}`)
+    }
+  }
+  assert.equal(startingShellLanguage({ kept: null, system: ['en-US', 'zh-CN'], released: true }), 'en', '只看第一个')
 })
 
-test('页面告诉外壳换语言：放出后记下来，下次打开从它开始；放出前只管这一次', async t => {
-  const kept = await folder(t), unkept = await folder(t)
-  const shell = createShellLanguage({ configDirectory: kept, system: ['zh-CN'], released: true })
+test('页面在桌面应用里按外壳给的电脑语言开始，网页版按浏览器的', () => {
+  const navigator = { languages: ['en-US'] }
+  assert.deepEqual(systemLanguages({ navigator, hiCanvasDesktop: { systemLanguages: ['zh-Hans-CN', 'en-US'] } }), ['zh-Hans-CN', 'en-US'])
+  assert.deepEqual(systemLanguages({ navigator, hiCanvasDesktop: { systemLanguages: [] } }), ['en-US'], '外壳说不出时用页面自己的')
+  assert.deepEqual(systemLanguages({ navigator }), ['en-US'])
+})
+
+test('页面告诉外壳换语言：换了才重建菜单；放出后记下来，下次打开从它开始；放出前只管这一次', async t => {
+  t.mock.method(console, 'warn', () => {})
+  const kept = await folder(t), unkept = await folder(t), changes = []
+  const shell = createShellLanguage({ configDirectory: kept, system: ['zh-CN'], released: true, onChange: value => changes.push(value) })
   assert.equal(shell.get(), 'zh-cn')
-  assert.equal(await shell.tell('en'), true)
-  assert.equal(await shell.tell('en'), false, '一样的不算换')
+  await shell.tell('en')
+  await shell.tell('en')
+  assert.deepEqual(changes, ['en'], '一样的不算换')
   assert.equal(createShellLanguage({ configDirectory: kept, system: ['zh-CN'], released: true }).get(), 'en')
-  await assert.rejects(shell.tell('fr'), TypeError)
+  const fault = await shell.tell('fr').catch(error => error)
+  assert.deepEqual([fault.code, describeDesktop(fault, 'en')], ['language', 'This step didn’t work (language).'])
+  const main = await readFile(new URL('../desktop/main.mjs', import.meta.url), 'utf8')
+  assert.match(main, /const relabel = \(\) => \{ installMenu\(\); licenseWindow\.relabel\(\)\.catch\(report\) \}/)
+  assert.match(main, /createShellLanguage\(\{ [^}]*onChange: relabel \}\)/, '外壳换语言就重建菜单')
   const before = createShellLanguage({ configDirectory: unkept, system: ['en-US'], released: false })
   assert.equal(before.get(), 'zh-cn')
   await before.tell('en')
@@ -103,7 +117,7 @@ test('改过的 Skill 要更新时问的话是英文；复制的接入指令也�
   assert.deepEqual(asked[0].buttons, ['Keep My Files', 'Back Up and Update'])
   assert.match(asked[0].detail, /^Folder: .+\nChanged files: SKILL\.md\n/)
   assert.equal(setup.copyPrompt(), 'Setup instruction copied. Paste it to the AI you want to connect.')
-  assert.match(copied[0], /^Connect hiCanvas to the AI host you're working in\. First read this file on this computer in full: \//)
+  assert.match(copied[0], /^Connect hiCanvas to the AI host you’re working in\. First read this file on this computer in full: \//)
   assert.ok(!hasChinese(copied[0]), copied[0])
 })
 
@@ -115,54 +129,68 @@ test('外壳的出错显示时按界面语言说，要填的值照填；消息�
   assert.equal(describeDesktop(unfinished, 'en'), 'The new folder is deployed, but linking the old folder didn’t finish: EACCES')
   assert.equal(describeDesktop(unfinished, 'zh-cn'), unfinished.message)
   assert.equal(describeDesktop(new Error('EPERM: operation not permitted'), 'en'), 'EPERM: operation not permitted')
+  assert.equal(describeDesktop({ message: '旧句子', wording: { key: 'desktop.gone', values: [] } }, 'en'), 'This step didn’t work (error).', '表里没有的不漏中文')
 })
 
-// A window with only what the notices window touches; `fails` makes its pages not load.
-function windows(fails) {
+// A window with only what the notices window touches; `fails` makes its pages not load, `at` is the
+// page it shows.
+function windows({ fails = false, at = () => '' } = {}) {
   const made = []
   class BrowserWindow extends EventEmitter {
     constructor(options) {
       super()
-      this.options = options; this.loaded = []
+      this.options = options; this.loaded = []; this.shown = 0
       this.webContents = Object.assign(new EventEmitter(), {
-        session: { setPermissionRequestHandler() {}, setPermissionCheckHandler() {} }, setWindowOpenHandler() {},
+        session: { setPermissionRequestHandler() {}, setPermissionCheckHandler() {} }, setWindowOpenHandler() {}, getURL: at,
       })
       made.push(this)
     }
     async loadFile(path) { this.loaded.push(path); if (fails) throw Object.assign(new Error('ERR_FILE_NOT_FOUND'), { errno: -6 }) }
-    show() {}
+    show() { this.shown++ }
     destroy() { this.emit('closed') }
   }
   return { made, BrowserWindow }
 }
 
-test('许可声明窗口按界面语言打开那一页，开着时换语言就换页；关着时不打开', async () => {
-  const { made, BrowserWindow } = windows()
-  let language = 'en'
-  const show = createLicenseWindow({ BrowserWindow, directory: '/app/notices', openExternal: async () => {}, language: () => language })
-  await show.relabel()
+test('许可声明窗口按界面语言打开那一页；开着时换语言就地换页、不抢到前面；关着时不打开', async () => {
+  let language = 'en', page = 'file:///app/notices/index-en.html'
+  const { made, BrowserWindow } = windows({ at: () => page })
+  const notices = createLicenseWindow({ BrowserWindow, directory: '/app/notices', openExternal: async () => {}, language: () => language })
+  await notices.relabel()
   assert.equal(made.length, 0)
-  await show()
-  assert.equal(made[0].options.title, 'Third-Party Notices')
+  await notices.show()
+  assert.deepEqual([made[0].options.title, made[0].shown], ['Third-Party Notices', 1])
   language = 'zh-cn'
-  await show.relabel()
+  await notices.relabel()
   assert.deepEqual(made[0].loaded, ['/app/notices/index-en.html', '/app/notices/index.html'])
-  const broken = windows(true)
-  const showBroken = createLicenseWindow({ BrowserWindow: broken.BrowserWindow, directory: '/app/notices', openExternal: async () => {}, language: () => 'en' })
-  const failed = await showBroken().catch(error => error)
+  assert.equal(made[0].shown, 1, '没有抢到前面')
+  page = 'file:///app/notices/LICENSES.chromium.html'
+  language = 'en'
+  await notices.relabel()
+  assert.equal(made[0].loaded.length, 2, '看运行环境的许可时不跳回去')
+  const broken = windows({ fails: true })
+  const brokenNotices = createLicenseWindow({ BrowserWindow: broken.BrowserWindow, directory: '/app/notices', openExternal() {}, language: () => 'en' })
+  const failed = await brokenNotices.show().catch(error => error)
   assert.equal(describeDesktop(failed, 'en'), 'The app’s third-party notices can’t be opened. Reinstall hiCanvas.')
 })
 
-test('页面换语言时告诉桌面外壳；不在桌面应用里什么都不做；外壳没答应也不影响页面', async () => {
-  const state = atom('interaction state', { language: 'zh-cn' }), told = []
-  const stop = tellDesktop({ state }, { hiCanvasDesktop: { setLanguage: async value => { told.push(value) } } })
-  state.set({ language: 'en' })
-  assert.deepEqual(told, ['zh-cn', 'en'])
+test('页面换语言时告诉桌面外壳，别的状态变了不打扰它；不在桌面应用里什么都不做；外壳拒绝也不影响页面', async () => {
+  const state = atom('interaction state', { language: 'zh-cn', camera: 0 }), told = []
+  const language = computed('language', () => state.get().language)
+  const stop = tellDesktop(() => language.get(), { hiCanvasDesktop: { setLanguage: async value => { told.push(value) } } })
+  state.set({ language: 'en', camera: 0 })
+  state.set({ language: 'en', camera: 1 })
+  assert.deepEqual(told, ['zh-cn', 'en'], '平移视角不再告诉')
   stop()
-  state.set({ language: 'zh-cn' })
+  state.set({ language: 'zh-cn', camera: 1 })
   assert.deepEqual(told, ['zh-cn', 'en'], '停了就不再告诉')
-  assert.doesNotThrow(() => tellDesktop({ state }, {})())
-  const refusing = tellDesktop({ state }, { hiCanvasDesktop: { setLanguage: async () => { throw new Error('not allowed') } } })
+  assert.doesNotThrow(() => tellDesktop(() => 'en', {})())
+  let unhandled = 0, asked = 0
+  const count = () => { unhandled++ }
+  process.on('unhandledRejection', count)
+  const refusing = tellDesktop(() => 'en', { hiCanvasDesktop: { setLanguage: async () => { asked++; throw new Error('not allowed') } } })
   await new Promise(resolve => setImmediate(resolve))
+  process.off('unhandledRejection', count)
   refusing()
+  assert.deepEqual([asked, unhandled], [1, 0])
 })

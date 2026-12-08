@@ -27,7 +27,13 @@ export function startingLanguage({ kept, system = [], released = languageRelease
 // languages, `preview` before the release. The editor starts there too (mount.js), so the words
 // around it while it opens are already in its language.
 export function openingLanguage(view, preview = null) {
-  return startingLanguage({ kept: readKeptLanguage(pageStorage(view)), system: view?.navigator?.languages, preview })
+  return startingLanguage({ kept: readKeptLanguage(pageStorage(view)), system: systemLanguages(view), preview })
+}
+// The computer's languages: in the desktop app the list its shell gives (the page's own shows the
+// app's language there, #546), else the browser's.
+export function systemLanguages(view) {
+  const shell = view?.hiCanvasDesktop?.systemLanguages
+  return Array.isArray(shell) && shell.length ? shell : view?.navigator?.languages
 }
 // The page's own storage, or none where the window keeps nothing (then the computer's language).
 export const pageStorage = view => { try { return view?.localStorage ?? null } catch { return null } }
@@ -44,12 +50,12 @@ export function showLanguage(interaction, document) {
   return () => { stop(); root.lang = before }
 }
 
-// Tells the desktop shell, when the page is in it, the language as it changes, so its menu and
-// dialogs follow (#546). Returns the stop.
-export function tellDesktop(interaction, view) {
+// Tells the desktop shell, when the page is in it, the language `language()` now and as it changes,
+// so its menu and dialogs follow (#546); a refusal changes nothing on the page. Returns the stop.
+export function tellDesktop(language, view) {
   const desktop = view?.hiCanvasDesktop
   if (typeof desktop?.setLanguage !== 'function') return () => {}
-  return react('desktop language', () => { Promise.resolve(desktop.setLanguage(interaction.state.get().language)).catch(() => {}) })
+  return react('desktop language', () => { Promise.resolve(desktop.setLanguage(language())).catch(() => {}) })
 }
 
 // Says what is shown again when the 界面语言 `language()` changes; returns the stop.

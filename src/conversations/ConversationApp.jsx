@@ -5,7 +5,7 @@ import { initializeConversation } from './client.js'
 import { BoardHome } from './BoardHome.jsx'
 import { appWords, describe } from '../app-language.js'
 import { AppLanguage } from '../app-language-react.js'
-import { openingLanguage } from '../new-editor/language.js'
+import { openingLanguage, tellDesktop } from '../new-editor/language.js'
 
 // The new editor only in development builds (#395); production builds drop it entirely.
 // Asked before the board's address replaces the page's, which drops `?editor=` (and `?ui=`, `?lang=`).
@@ -24,6 +24,9 @@ export function ConversationApp() {
   const [error, setError] = useState(null)
   const [empty, setEmpty] = useState(false)
   const [message, setMessage] = useState('')
+  // The desktop shell's words follow the page's (#546): the old editor's are always 简体中文; the new
+  // editor tells it again as its language changes.
+  useEffect(() => tellDesktop(() => language, window), [])
   useEffect(() => {
     let active = true
     function deleted() {

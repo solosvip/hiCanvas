@@ -3,9 +3,9 @@ import { join } from 'node:path'
 import { externalLink } from './navigation.mjs'
 import { desktopError, desktopWords } from './words.mjs'
 
-const PAGES = ['index.html', 'index-en.html', 'LICENSES.chromium.html', 'LICENSE.electron.txt']
-// The notices page in the 界面语言: the packer writes it in both (tools/third-party-notices.mjs).
-export const noticesPageFor = language => language === 'en' ? 'index-en.html' : 'index.html'
+// The notices page in each 界面语言; the packer writes one for each (tools/third-party-notices.mjs).
+export const noticesPages = Object.freeze({ 'zh-cn': 'index.html', en: 'index-en.html' })
+const PAGES = [...Object.values(noticesPages), 'LICENSES.chromium.html', 'LICENSE.electron.txt']
 
 // Only the notices page and the runtime licenses it links to, nothing else on disk.
 export function noticePage(value, directory) {
@@ -16,9 +16,11 @@ export function noticePage(value, directory) {
 }
 
 // Read-only window: no scripts, no preload, web links open in the browser. It shows the notices in
-// the shell's 界面语言 `language()`, and again in a new one while it is open (`relabel`, #546).
+// the shell's 界面语言 `language()` (#546): `show` opens it or brings it to the front; `relabel`, when
+// the language changes, puts the notices in the new one where it stands, without bringing it forward.
 export function createLicenseWindow({ BrowserWindow, directory, openExternal, language = () => 'zh-cn' }) {
   let window
+  const page = () => join(directory, noticesPages[language()] ?? noticesPages['zh-cn'])
   const create = () => {
     const webPreferences = { nodeIntegration: false, contextIsolation: true, sandbox: true, webviewTag: false, javascript: false, partition: 'license-notices' }
     const title = desktopWords(language()).licenses.title
@@ -34,7 +36,7 @@ export function createLicenseWindow({ BrowserWindow, directory, openExternal, la
   }
   async function show() {
     const opened = window ||= create()
-    try { await opened.loadFile(join(directory, noticesPageFor(language()))) }
+    try { await opened.loadFile(page()) }
     catch (error) {
       // Leaving a page that is still loading reports that page as aborted; the
       // notices load regardless.
@@ -46,5 +48,12 @@ export function createLicenseWindow({ BrowserWindow, directory, openExternal, la
     if (window === opened) opened.show()
     return opened
   }
-  return Object.assign(show, { relabel: () => window ? show() : Promise.resolve(undefined) })
+  // Only while it shows the notices: the runtime's own license pages are in English either way.
+  async function relabel() {
+    const at = window?.webContents.getURL?.() ?? ''
+    if (!window || at && !Object.values(noticesPages).some(name => new URL(at).pathname.endsWith(`/${name}`))) return
+    try { await window.loadFile(page()) }
+    catch (error) { if (error.errno !== -3) throw desktopError('licenses.unopenable', [], { cause: error }) }
+  }
+  return { show, relabel }
 }

@@ -34,9 +34,9 @@ export function createSkillSetup({
     return owner ? dialog.showMessageBox(owner, options) : dialog.showMessageBox(options)
   }
   async function chooseDirectory(candidates) {
-    const said = words()
+    const text = words()
     const options = {
-      title: said.chooseTitle, message: candidates.length ? said.chooseAmong(candidates.join('\n')) : said.chooseNone, buttonLabel: said.chooseButton,
+      title: text.chooseTitle, message: candidates.length ? text.chooseAmong(candidates.join('\n')) : text.chooseNone, buttonLabel: text.chooseButton,
       properties: ['openDirectory', 'createDirectory'], defaultPath: candidates[0] || home,
     }
     const owner = parent()
@@ -58,10 +58,10 @@ export function createSkillSetup({
       const args = { bundleDirectory, skillDirectory: directory, configDirectory, command, version }
       let result = await installSkill(args)
       if (result.status === 'conflict') {
-        const said = words()
+        const text = words()
         const answer = await ask({
-          type: 'question', title: said.conflictTitle, message: said.conflictMessage, detail: said.conflictDetail(directory, result.conflicts),
-          buttons: [said.keep, said.backup], defaultId: 0, cancelId: 0,
+          type: 'question', title: text.conflictTitle, message: text.conflictMessage, detail: text.conflictDetail(directory, result.conflicts),
+          buttons: [text.keep, text.backup], defaultId: 0, cancelId: 0,
         })
         if (answer.response === 1) result = await installSkill({ ...args, backup: true })
       }
@@ -77,11 +77,11 @@ export function createSkillSetup({
   return {
     setup,
     async showConnection() {
-      const ready = state.status === 'installed', said = words()
+      const ready = state.status === 'installed', text = words()
       const answer = await ask({
-        type: 'info', title: said.accessTitle, message: ready ? said.deployed : said.notReady,
-        detail: state.directory ? said.folder(state.destination) : shown().message || said.pickFolder,
-        buttons: ready ? [said.close, said.copy, said.change] : [said.close, said.choose], defaultId: 0, cancelId: 0,
+        type: 'info', title: text.accessTitle, message: ready ? text.deployed : text.notReady,
+        detail: state.directory ? text.folder(state.destination) : shown().message || text.pickFolder,
+        buttons: ready ? [text.close, text.copy, text.change] : [text.close, text.choose], defaultId: 0, cancelId: 0,
       })
       if (ready && answer.response === 1) this.copyPrompt()
       else if (answer.response > 0) await setup(true)

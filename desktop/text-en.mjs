@@ -1,6 +1,7 @@
 // What the desktop shell says, in English: the same names and values as text.mjs. Its words for
 // things follow the app's English (src/text-en.js): AI Access, the Skill, a setup instruction.
 export const desktopTextEn = Object.freeze({
+  fault: code => `This step didn’t work (${code}).`,
   cannotOpen: 'hiCanvas Can’t Open',
   menu: Object.freeze({
     about: 'About hiCanvas', ai: 'AI Access…', licenses: 'Third-Party Notices…', hide: 'Hide hiCanvas', hideOthers: 'Hide Others', showAll: 'Show All',
@@ -12,12 +13,12 @@ export const desktopTextEn = Object.freeze({
   licenses: Object.freeze({ title: 'Third-Party Notices', unopenable: 'The app’s third-party notices can’t be opened. Reinstall hiCanvas.' }),
   notices: Object.freeze({
     lang: 'en', title: 'hiCanvas Third-Party Notices', heading: 'Third-Party Notices',
-    intro: version => `hiCanvas ${version} includes the third-party software below, each with its version, license and source address. `
+    intro: version => `hiCanvas ${version} includes the third-party software below, each with its version, license and a link to its source code. `
       + 'The license texts follow further down the page.',
     runtime: 'Runtime', electron: 'Electron License', chromium: 'Licenses of Chromium and Its Components', packages: 'Packages',
     columns: Object.freeze({ name: 'Name', version: 'Version', license: 'License', source: 'Source' }), thisVersion: 'This version: ',
     own: 'hiCanvas and Upstream Cowart', originals: 'Fonts and Other License Texts', sourceNotices: 'Notices in the Source Code',
-    texts: 'License Texts of the Packages', and: ', ',
+    texts: 'License Texts of the Packages', separator: ', ',
   }),
   notAllowed: 'This page isn’t allowed to manage the Skill.',
   link: Object.freeze({
@@ -49,7 +50,7 @@ export const desktopTextEn = Object.freeze({
     close: 'Close', copy: 'Copy Setup Instruction', change: 'Change Folder', choose: 'Choose Folder',
     copyFirst: 'Deploy the Skill before copying the setup instruction.',
     copied: 'Setup instruction copied. Paste it to the AI you want to connect.',
-    prompt: guide => `Connect hiCanvas to the AI host you're working in. First read this file on this computer in full: ${guide}. `
+    prompt: guide => `Connect hiCanvas to the AI host you’re working in. First read this file on this computer in full: ${guide}. `
       + 'Then set up MCP as it says and check that the tools work. Keep your other MCP servers and existing settings; don’t test with paid APIs.',
   }),
 })

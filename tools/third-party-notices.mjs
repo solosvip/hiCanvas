@@ -3,8 +3,8 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { mkdir, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { bundledFiles, bundledPackages, packageDirectory } from './bundled-packages.mjs'
-import { desktopText } from '../desktop/text.mjs'
-import { desktopTextEn } from '../desktop/text-en.mjs'
+import { noticesPages } from '../desktop/license-window.mjs'
+import { desktopWords } from '../desktop/words.mjs'
 
 export const NOTICES_DIRECTORY = 'third-party-licenses'
 // Electron ships these next to the app; the archive holds only the app, so the
@@ -12,7 +12,7 @@ export const NOTICES_DIRECTORY = 'third-party-licenses'
 export const RUNTIME_LICENSES = { electron: 'LICENSE.electron.txt', chromium: 'LICENSES.chromium.html' }
 // The notices page in each 界面语言 (#546), with the shell's words for it; the window shows the one
 // in the shell's language (desktop/license-window.mjs).
-export const NOTICE_PAGES = Object.freeze({ 'index.html': desktopText.notices, 'index-en.html': desktopTextEn.notices })
+export const NOTICE_PAGES = Object.freeze(Object.fromEntries(Object.entries(noticesPages).map(([language, name]) => [name, desktopWords(language).notices])))
 const LICENSE_FILE = /^(?:licen[cs]e|copying|notice|unlicense)(?:[.-][^/]*)?$/i
 const read = path => readFileSync(path, 'utf8')
 const json = path => JSON.parse(read(path))
@@ -80,7 +80,7 @@ export function sourceNotices(root, files) {
 const escape = text => String(text).replace(/[&<>"]/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[char])
 const link = url => url ? `<a href="${escape(url)}">${escape(url)}</a>` : ''
 
-export function renderNotices({ version, entries, license, originals, notices, tokens, words = desktopText.notices }) {
+export function renderNotices({ version, entries, license, originals, notices, tokens, words = desktopWords('zh-cn').notices }) {
   const texts = new Map()
   for (const entry of entries) {
     const text = entry.texts.join('\n\n')
@@ -94,7 +94,8 @@ export function renderNotices({ version, entries, license, originals, notices, t
       + `<td>${link(entry.source)}${archive}</td></tr>`
   }
   const rows = entries.map(row)
-  const owned = owners => owners.map(owner => escape(`${owner.name} ${owner.version}`)).join(words.and)
+  const owned = owners => owners.map(owner => escape(`${owner.name} ${owner.version}`)).join(words.separator)
+  const { columns } = words
   return `<!doctype html>
 <html lang="${words.lang}"><head><meta charset="utf-8"><title>${escape(words.title)}</title>
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
@@ -113,7 +114,7 @@ a{color:inherit}
 <ul><li><a href="${RUNTIME_LICENSES.electron}">${escape(words.electron)}</a></li>
 <li><a href="${RUNTIME_LICENSES.chromium}">${escape(words.chromium)}</a></li></ul>
 <h2>${escape(words.packages)}</h2>
-<table><thead><tr>${Object.values(words.columns).map(name => `<th>${escape(name)}</th>`).join('')}</tr></thead><tbody>
+<table><thead><tr>${[columns.name, columns.version, columns.license, columns.source].map(name => `<th>${escape(name)}</th>`).join('')}</tr></thead><tbody>
 ${rows.join('\n')}
 </tbody></table>
 <h2>${escape(words.own)}</h2>
@@ -121,7 +122,7 @@ ${rows.join('\n')}
 <h2>${escape(words.originals)}</h2>
 ${originals.map(({ name, text }) => `<h3>${escape(name)}</h3>\n<pre>${escape(text)}</pre>`).join('\n')}
 <h2>${escape(words.sourceNotices)}</h2>
-${notices.map(({ names, text }) => `<h3>${escape(names.join(words.and))}</h3>\n<pre>${escape(text)}</pre>`).join('\n')}
+${notices.map(({ names, text }) => `<h3>${escape(names.join(words.separator))}</h3>\n<pre>${escape(text)}</pre>`).join('\n')}
 <h2>${escape(words.texts)}</h2>
 ${[...texts].map(([text, owners]) => `<p id="${anchors.get(text)}">${owned(owners)}</p>\n<pre>${escape(text)}</pre>`).join('\n')}
 </body></html>
@@ -156,7 +157,7 @@ export function checkNotices(root, directory, { runtime = false } = {}) {
   // Each language's page lists the same; a problem in the English one says which page.
   for (const name of pages) {
     const html = read(join(directory, name)), found = problem => problems.push(name === pages[0] ? problem : `${name}：${problem}`)
-    if (!html.includes(`hiCanvas ${version} `)) found(`声明不是 ${version} 版的。`)
+    if (!html.includes(escape(NOTICE_PAGES[name].intro(version)))) found(`声明不是 ${version} 版的。`)
     for (const entry of entries) {
       if (!html.includes(`<td>${escape(entry.name)}</td><td>${escape(entry.version)}</td>`)) found(`声明里没有 ${entry.name} ${entry.version}。`)
     }

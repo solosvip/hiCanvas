@@ -13,8 +13,11 @@ import { allowedNavigation, externalLink, validateCanvasLink } from './navigatio
 
 app.setName('hiCanvas')
 app.setPath('userData', desktopConfigDir())
-// The shell's 界面语言 (#546): what the page last told it, else the computer's (language.mjs).
-const language = createShellLanguage({ configDirectory: app.getPath('userData'), system: app.getPreferredSystemLanguages() })
+// The shell's 界面语言 (#546): what the page last told it, else the computer's (language.mjs). A
+// change builds the menu again and puts an open notices window in it.
+const systemLanguages = app.getPreferredSystemLanguages()
+const relabel = () => { installMenu(); licenseWindow.relabel().catch(report) }
+const language = createShellLanguage({ configDirectory: app.getPath('userData'), system: systemLanguages, onChange: relabel })
 const words = () => desktopWords(language.get())
 if (process.env.HICANVAS_DESKTOP_DEBUG_PORT) app.commandLine.appendSwitch('remote-debugging-port', process.env.HICANVAS_DESKTOP_DEBUG_PORT)
 app.commandLine.appendSwitch('remote-debugging-address', '127.0.0.1')
@@ -24,7 +27,7 @@ let window
 let connection
 let skillSetup
 const licenses = { BrowserWindow, directory: join(process.resourcesPath, 'third-party-licenses'), openExternal: url => shell.openExternal(url) }
-const showLicenses = createLicenseWindow({ ...licenses, language: language.get })
+const licenseWindow = createLicenseWindow({ ...licenses, language: language.get })
 let quitting = false
 let pendingLink
 let opening = Promise.resolve()
@@ -42,7 +45,7 @@ app.on('second-instance', (_event, argv) => {
 })
 // Built again when the 界面语言 changes.
 function installMenu() {
-  const open = { connection: () => skillSetup.showConnection().catch(report), licenses: () => showLicenses().catch(report) }
+  const open = { connection: () => skillSetup.showConnection().catch(report), licenses: () => licenseWindow.show().catch(report) }
   Menu.setApplicationMenu(Menu.buildFromTemplate(menuTemplate(words().menu, open)))
 }
 async function showCanvas(link) {
@@ -50,7 +53,11 @@ async function showCanvas(link) {
   if (link) url = await validateCanvasLink(parseDeepLink(link))
   else await ensureService(connection.baseUrl, { ...connection, appRoot: app.getAppPath() })
   if (!window) {
-    window = new BrowserWindow({ width: 1440, height: 940, minWidth: 640, minHeight: 480, title: 'hiCanvas', show: false, webPreferences: { preload: fileURLToPath(new URL('./preload.cjs', import.meta.url)), nodeIntegration: false, contextIsolation: true, sandbox: true, webviewTag: false } })
+    const preload = fileURLToPath(new URL('./preload.cjs', import.meta.url))
+    // The computer's preferred languages for the page, which its own list may not show (#546).
+    const additionalArguments = [`--hicanvas-system-languages=${JSON.stringify(systemLanguages)}`]
+    const webPreferences = { preload, nodeIntegration: false, contextIsolation: true, sandbox: true, webviewTag: false, additionalArguments }
+    window = new BrowserWindow({ width: 1440, height: 940, minWidth: 640, minHeight: 480, title: 'hiCanvas', show: false, webPreferences })
     const contents = window.webContents
     contents.session.setPermissionRequestHandler((_webContents, _permission, callback) => callback(false))
     contents.session.setPermissionCheckHandler(() => false)
@@ -85,12 +92,8 @@ if (locked) app.whenReady().then(async () => {
   })
   const actions = {
     'skill-status': () => skillSetup.status(), 'skill-choose': () => skillSetup.setup(true), 'skill-copy': () => skillSetup.copyPrompt(),
-    // The page tells the shell its 界面语言 as it changes: the menu and an open notices window follow.
-    language: async value => {
-      if (!await language.tell(value)) return
-      installMenu()
-      showLicenses.relabel().catch(report)
-    },
+    // The page tells the shell its 界面语言 as it changes.
+    language: value => language.tell(value),
   }
   const ownPage = event => event.sender === window?.webContents && event.senderFrame === window.webContents.mainFrame
     && new URL(event.senderFrame.url).origin === new URL(connection.baseUrl).origin

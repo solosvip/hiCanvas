@@ -24,7 +24,7 @@ function fixture({ fail, failReload } = {}) {
     show() { this.shown++ }
     destroy() { this.destroyed = true; this.emit('closed') }
   }
-  return { windows, opened, show: createLicenseWindow({ BrowserWindow, directory, openExternal: async url => { opened.push(url) } }) }
+  return { windows, opened, show: createLicenseWindow({ BrowserWindow, directory, openExternal: async url => { opened.push(url) } }).show }
 }
 
 test('只认声明页和两份运行环境许可，别的本机文件一律不是声明页', () => {
@@ -83,7 +83,7 @@ test('还在加载 Chromium 许可时再点菜单：回到声明首页，不报�
 
 test('桌面菜单有声明入口，读的是应用资源目录里的声明', async () => {
   const main = await readFile(new URL('../desktop/main.mjs', import.meta.url), 'utf8')
-  assert.match(main, /licenses: \(\) => showLicenses\(\)\.catch\(report\)/)
+  assert.match(main, /licenses: \(\) => licenseWindow\.show\(\)\.catch\(report\)/)
   const { menuTemplate } = await import('../desktop/menu.mjs')
   const open = { connection() {}, licenses() {} }
   const [app] = menuTemplate({ licenses: '第三方许可声明…' }, open)

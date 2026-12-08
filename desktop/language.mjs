@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { desktopLanguages } from './words.mjs'
+import { desktopFault, desktopLanguages } from './words.mjs'
 
 // Until every part has its English the shell stays in 简体中文 like the page and keeps nothing; #548
 // turns this on together with the page's languageReleased (src/new-editor/language.js), and a test
@@ -20,21 +20,21 @@ export function startingShellLanguage({ kept, system = [], released = shellLangu
 
 // The shell's 界面语言: where it starts, and the page's word as it changes, kept in the shell's
 // settings folder (after the release) so the next start begins there before the page has loaded.
-export function createShellLanguage({ configDirectory, system, released = shellLanguageReleased }) {
+// `onChange` follows each change: the shell builds its menu again and shows open windows in it.
+export function createShellLanguage({ configDirectory, system, released = shellLanguageReleased, onChange = () => {} }) {
   const path = join(configDirectory, 'interface-language.json')
   let current = startingShellLanguage({ kept: keptLanguage(path), system, released })
   return {
     get: () => current,
-    // Whether it changed.
     async tell(value) {
-      if (!desktopLanguages.includes(value)) throw new TypeError(`The language must be one of ${desktopLanguages.join(', ')}.`)
-      if (value === current) return false
+      if (!desktopLanguages.includes(value)) throw desktopFault('language', `The language must be one of ${desktopLanguages.join(', ')}.`)
+      if (value === current) return
       current = value
+      onChange(value)
       if (released) {
         await mkdir(configDirectory, { recursive: true })
         await writeFile(path, JSON.stringify({ language: value }) + '\n')
       }
-      return true
     },
   }
 }

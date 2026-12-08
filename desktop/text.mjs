@@ -2,6 +2,7 @@
 // and what it tells the page about the Skill. The English, with the same names, is text-en.mjs; the
 // shell says them in the 界面语言 the page last told it (language.mjs).
 export const desktopText = Object.freeze({
+  fault: code => `这一步没做成（${code}）。`,
   cannotOpen: 'hiCanvas 无法打开',
   menu: Object.freeze({
     about: '关于 hiCanvas', ai: 'AI 接入…', licenses: '第三方许可声明…', hide: '隐藏 hiCanvas', hideOthers: '隐藏其他应用', showAll: '显示全部',
@@ -17,7 +18,7 @@ export const desktopText = Object.freeze({
     intro: version => `hiCanvas ${version} 随附以下第三方软件。每一项都列出版本、许可和源码地址，许可原文在页面下方。`,
     runtime: '运行环境', electron: 'Electron 许可', chromium: 'Chromium 及其组件的许可', packages: '软件包',
     columns: Object.freeze({ name: '名称', version: '版本', license: '许可', source: '源码地址' }), thisVersion: '此版本：',
-    own: 'hiCanvas 自身与上游 Cowart', originals: '字体与其他原文', sourceNotices: '源码里的声明', texts: '软件包的许可原文', and: '、',
+    own: 'hiCanvas 自身与上游 Cowart', originals: '字体与其他原文', sourceNotices: '源码里的声明', texts: '软件包的许可原文', separator: '、',
   }),
   notAllowed: '不允许此页面操作 Skill。',
   link: Object.freeze({
