@@ -63,6 +63,9 @@ test('图片、视频和替代文字：要什么样的图片、视频，替代�
 test('预留生图框（本机服务经它放图）：每行几张、比例怎么写', () => {
   const reserve = args => run([{ type: 'reserve_image_batch', jobId: 'job', items: [{ id: 'item', holderId: 'shape:holder' }], args }])
   says(reserve({ pageId: 'page:page', columns: 99 }), '每行数量需要 1 至 16。', 'Images per row must be from 1 to 16.')
+  // The service sends no 界面语言: its frames keep their 简体中文 name until #547 decides.
+  const { snapshot } = executeCanvasCommands(board(), [{ type: 'reserve_image_batch', jobId: 'job', items: [{ id: 'item', holderId: 'shape:holder' }] }])
+  assert.equal(snapshot.store['shape:holder'].props.name, 'AI 图片')
 })
 
 test('网址和链接：要什么样的网址', () => {
@@ -102,4 +105,15 @@ test('视频、书签、嵌入、扁平化和外部文字：各说一句', () =>
   says(run([{ type: 'flatten_shapes', ids: [] }]), '请选择需要扁平化的对象。', 'Select what to flatten.')
   says(failure(() => createExternalClipboardContent({ type: 'text', richText: { type: 'doc', content: [] } })),
     '外部文字结构无效。', 'The pasted text’s structure isn’t valid.')
+})
+
+test('画板快照、媒体放置和粘贴的书签提示：各说一句', () => {
+  says(failure(() => executeCanvasCommands({ nope: 1 }, [{ type: 'unlock_all' }])), '无效的画板快照。', 'This isn’t a valid board.')
+  const image = { w: 10, h: 10, src: '/assets/a.png', mimeType: 'image/png' }
+  says(run([{ type: 'insert_image', args: { pageId: 'page:nope' }, image }]),
+    '目标画布无效或与选中对象不一致。', 'The target board isn’t valid or doesn’t match what’s chosen.')
+  // A notice, not a failure: the page pasted from an embed became a bookmark.
+  const { notice } = planUrlInsertion('https://example.com/a', { source: 'iframe' })
+  says(notice, '此网址已作为书签插入；只有支持的 HTTPS 服务可以嵌入。',
+    'This address was added as a bookmark; only supported HTTPS services can be embedded.')
 })
