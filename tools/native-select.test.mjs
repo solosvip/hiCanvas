@@ -2,13 +2,14 @@ import './test-sandbox.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { Session } from 'node:inspector/promises'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { runInThisContext } from 'node:vm'
-import { executedLines, fullStamp, markFull, packLines, readCoverage, recordingEnv, sameLines, saveRecord, servesFunctionText, snapshot, unpackLines } from './native-coverage.mjs'
-import { inert, selectChecks } from './native-select.mjs'
+import { executedLines, fullStamp, keepRecord, keptRecords, markFull, packLines, readCoverage, readRecords } from './native-coverage.mjs'
+import { recordPath, recordingEnv, sameLines, saveRecord, servesFunctionText, snapshot, unpackLines } from './native-coverage.mjs'
+import { inert, selectChecks, workspace } from './native-select.mjs'
 import { selectRules } from './native-select-rules.mjs'
 
 // Choosing the local native checks by the change (#322). A check that is wrongly left out
@@ -219,6 +220,105 @@ test('按改动挑：跑的过程中改过的数据文件照样要跑；#535 以
   const record = JSON.parse(readFileSync(join(store, 'y.json'), 'utf8'))
   writeFileSync(join(store, 'y.json'), JSON.stringify({ ...record, dirty: Object.keys(record.dirty) }))
   assert.deepEqual(choose(), ['y'], '旧格式的记录不知道当时的版本')
+})
+
+// #557: every worktree's run used to leave one record per check, all worktrees sharing it, so a
+// run in another worktree replaced it and the first one had to run again before merging.
+// The three checks run on a branch (slot), as the fixture's ran() does.
+const ranOn = (root, store, slot, ids = ['x', 'y', 'z']) => {
+  const before = snapshot(root), ran = { x: [['a.js', [2, 3]]], y: [['b.js', [5]]], z: [] }
+  for (const id of ids) {
+    const files = new Map(ran[id].map(([path, lines]) => [path, new Set(lines)]))
+    saveRecord(store, id, root, { files, unknown: new Set(id === 'x' ? ['style.css'] : []) }, before, { slot })
+  }
+}
+// Every record file in the store with what it holds.
+const stored = store => readdirSync(store, { recursive: true }).filter(name => name.endsWith('.json')).sort()
+  .map(name => `${name}:${readFileSync(join(store, name), 'utf8')}`)
+test('按改动挑：别的工作区后跑，不会作废这个工作区跑过的记录；都对不上时按最接近的一份说理由（#557）', t => {
+  const { root, store, choose, why } = fixture(t)
+  git(root, 'checkout', '-q', '-b', 'feat/a')
+  replace(root, 'a.js', 3, 'export const a3 = 30'); commit(root); ranOn(root, store, 'feat/a')
+  git(root, 'checkout', '-q', '-b', 'feat/b', 'main')
+  replace(root, 'b.js', 5, 'export const b5 = 50'); commit(root); ranOn(root, store, 'feat/b')
+  assert.deepEqual(choose(), [], 'B 刚跑完')
+  git(root, 'checkout', '-q', 'feat/a')
+  assert.deepEqual(choose(), [], 'A 跑过的记录还在：A 跑一次就能合并')
+  git(root, 'checkout', '-q', 'main')
+  assert.deepEqual(choose(), [], '以前那种一项一份的记录照样算一份')
+  git(root, 'checkout', '-q', 'feat/a')
+  replace(root, 'a.js', 2, 'export const a2 = 20')
+  assert.deepEqual(choose(), ['x'], 'A 又改了 x 执行过的行，照样要跑')
+  assert.ok(why().some(line => /^x：3 份记录都对不上，理由按最接近的一份（feat\/a，/.test(line)), why().join('\n'))
+  // One whose commit is gone cannot be compared: one reason only, yet not the closest.
+  git(root, 'checkout', '-q', '--', '.'); git(root, 'checkout', '-q', '-b', 'feat/c', 'main')
+  keepRecord(store, 'x', { ...readRecords(store, 'x').find(record => record.slot === 'feat/a'), commit: '0'.repeat(40) }, 'feat/gone')
+  replace(root, 'a.js', 2, 'export const a2 = 20')
+  assert.deepEqual(choose(), ['x'])
+  assert.ok(why().some(line => /^x：4 份记录都对不上，理由按最接近的一份（feat\/b，/.test(line)), why().join('\n'))
+})
+
+// The gap the review found: a check A left out because B's record matched had no record of A's;
+// B changing it and running it again took that away, and A had to run it before merging.
+test('按改动挑：靠别的分支的记录没跑的一项，真跑时记到本分支名下，那个分支再改再跑也不用补跑；只挑不跑什么都不记（#557）', t => {
+  const { root, store, choose, why } = fixture(t)
+  for (const id of ['x', 'y', 'z']) rmSync(join(store, `${id}.json`))
+  git(root, 'checkout', '-q', '-b', 'feat/b')
+  replace(root, 'b.js', 9, 'export const b9 = 90'); commit(root); ranOn(root, store, 'feat/b')
+  git(root, 'checkout', '-q', '-b', 'feat/a', 'main')
+  replace(root, 'a.js', 3, 'export const a3 = 30'); commit(root)
+  const before = stored(store), { ids, held } = selectChecks(root, store, checks)
+  assert.deepEqual(stored(store), before, '只挑不跑（--list、合并命令）什么都不记')
+  assert.deepEqual(ids, ['x'])
+  assert.deepEqual(held.map(({ id, record }) => `${id} ${record.slot}`), ['y feat/b', 'z feat/b'])
+  // A's run: what it left out kept under its name, what it ran recorded.
+  for (const { id, record } of held) keepRecord(store, id, record, 'feat/a')
+  ranOn(root, store, 'feat/a', ids)
+  assert.deepEqual(selectChecks(root, store, checks), { ids: [], lines: why(), held: [] }, '都是本分支的了')
+  git(root, 'checkout', '-q', 'feat/b')
+  replace(root, 'b.js', 5, 'export const b5 = 50'); commit(root)
+  assert.deepEqual(choose(), ['y'])
+  ranOn(root, store, 'feat/b', ['y'])
+  git(root, 'checkout', '-q', 'feat/a')
+  assert.deepEqual(choose(), [], 'A 跑一次就能合并：B 后来改了 y 执行过的行又跑了，A 照样不用补跑')
+  replace(root, 'b.js', 5, 'export const b5 = 5000')
+  assert.deepEqual(choose(), ['y'])
+  assert.ok(why().some(line => /^y：2 份记录都对不上，理由按最接近的一份（feat\/a，.*，feat\/b 跑的）$/.test(line)), why().join('\n'))
+})
+
+test('按改动挑：几份记录里同一个版本的文件，读、去注释、逐行比各只做一次（#557）', t => {
+  const { root, store, reset } = fixture(t)
+  const work = () => { const tree = workspace(root), { ids, lines } = selectChecks(root, store, checks, { tree }); return { ids, lines, ...tree.work } }
+  const change = () => { replace(root, 'a.js', 3, 'export const a3 = 30'); replace(root, 'b.js', 5, 'export const b5 = 50') }
+  change()
+  const { lines, ...one } = work()
+  assert.ok(one.reads && one.strips && one.compares, JSON.stringify(one))
+  reset()
+  for (const slot of ['feat/a', 'feat/b', 'feat/c']) ranOn(root, store, slot)
+  change()
+  const { lines: four, ...again } = work()
+  assert.ok(four.some(line => line.startsWith('x：4 份记录都对不上')), four.join('\n'))
+  assert.deepEqual(again, one, '四份记录和一份一样多的活')
+})
+
+test('执行记录：每项按分支各留一份，同一分支再跑换掉自己那份；最多留最近几份，最旧的先去（#557）', t => {
+  const { root, store } = fixture(t)
+  const run = (slot, at) => saveRecord(store, 'z', root, { files: new Map(), unknown: new Set() }, null, { slot, now: new Date(at) })
+  const start = Date.now() + 1000
+  run('feat/a', start); run('feat/a', start + 1)
+  assert.deepEqual(readRecords(store, 'z').map(record => record.slot), ['feat/a', null], '同一分支只留新的一份')
+  for (let i = 0; i < keptRecords; i++) run(`feat/${i}`, start + 10 + i)
+  const left = readRecords(store, 'z').map(record => record.slot)
+  assert.equal(left.length, keptRecords)
+  assert.ok(!left.includes(null) && !left.includes('feat/a'), left.join('、'))
+  assert.equal(left[0], `feat/${keptRecords - 1}`, '新的在前')
+  assert.equal(recordPath(store, 'z', 'feat/a'), join(store, 'z', 'feat%2Fa.json'))
+  // One kept for another branch counts from when it was kept, and keeps when it ran and whose.
+  const oldest = readRecords(store, 'z').at(-1)
+  keepRecord(store, 'z', oldest, 'feat/keep', new Date(start + 100))
+  const [kept, ...rest] = readRecords(store, 'z')
+  assert.deepEqual([kept.slot, kept.from, kept.measured], ['feat/keep', oldest.slot, oldest.measured])
+  assert.equal(rest.length, keptRecords - 1); assert.ok(!rest.some(record => record.slot === oldest.slot), '最旧的那份挤掉了')
 })
 
 test('按改动挑：没有全部通过过、超过 24 小时、或某项没有记录，都要跑', t => {
