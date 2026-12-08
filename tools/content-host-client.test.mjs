@@ -20,6 +20,15 @@ function transport({afterPost,invalid=false,gist=false,override={}}={}){
     return Response.json({ok:true})
   }}
 }
+test('Gist 登记时带上当时的界面语言，服务按它写页面上的字；没给语言时不带（#571）',async()=>{
+  const english=transport({gist:true}),frame=await renderer.loadGistFrame('abc012',{fetcher:english.fetcher,language:'en'})
+  await frame.dispose()
+  const asked=english.calls.filter(call=>['POST','DELETE'].includes(call.method)).map(call=>call.headers['x-hicanvas-language'])
+  assert.deepEqual(asked,['en','en'])
+  const plain=transport({gist:true}),other=await renderer.loadGistFrame('abc012',{fetcher:plain.fetcher})
+  await other.dispose()
+  assert.equal(plain.calls.some(call=>call.headers&&'x-hicanvas-language' in call.headers),false)
+})
 test('Gist加载器只发送kind和ID，复用租约释放且不暴露通道绑定',async()=>{
   const on=transport({gist:true}),frame=await renderer.loadGistFrame('ABC012',{fetcher:on.fetcher})
   assert.deepEqual(JSON.parse(on.calls.find(call=>call.method==='POST').body),{kind:'gist',gistId:'abc012'})

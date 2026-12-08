@@ -24,7 +24,8 @@ export function createGistPublication(value, language = 'zh-cn') {
   if (!gistId) throw serviceError('content.gistIdInvalid')
   const script = `https://gist.github.com/${gistId}.js`
   const bootstrap = bootstraps.get(language) ?? bootstraps.get('zh-cn'), loading = serviceWords(language).content.gistLoading
-  const html = `<!doctype html><html><head><meta charset="utf-8"><title>GitHub Gist</title><script>${bootstrap.code}</script></head>`
+  const marked = language === 'en' ? 'en' : 'zh-CN'
+  const html = `<!doctype html><html lang="${marked}"><head><meta charset="utf-8"><title>GitHub Gist</title><script>${bootstrap.code}</script></head>`
     + `<body><p id="hicanvas-gist-status" role="status">${loading}</p><script data-hicanvas-gist src="${script}"></script></body></html>`
   return {
     path: '/gist.html',

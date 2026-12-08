@@ -6,7 +6,7 @@ import {loadGeneratedFrame,loadGistFrame} from './content-host.js'
 import {resolveEmbedUrl} from '../model/index.js'
 import { useShadow } from './card-shadow.js'
 import { FilmBar } from './film-bar.js'
-import { useRenderWords, useSay } from './language.js'
+import { useRenderLanguage, useRenderWords, useSay } from './language.js'
 
 export function ContentPlaceholder({ shape, title, message, shadow }) {
   return h('div', { 'data-content-placeholder': '', role: 'status', style: { width: shape.props.w, height: shape.props.h, boxSizing: 'border-box', display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 'var(--spacing-sm)', padding: 'var(--spacing-md)', overflow: 'hidden', overflowWrap: 'anywhere', borderRadius: 'var(--radius-md)', boxShadow: shadow, background: 'var(--color-placeholder-surface)', color: 'var(--color-canvas-ink)', fontFamily: 'var(--font-body-md)', fontSize: 'var(--text-body-md)' } },
@@ -25,7 +25,7 @@ export function Embed({ shape, scene, theme }) {
   const interacting = useValue('embed interaction', () => scene.embedInteraction?.get() === shape.id, [scene, shape.id])
   const held = useValue('embed hold', () => scene.heldEmbeds?.get().includes(shape.id) === true, [scene, shape.id])
   // What it is and why it cannot load, in the 界面语言; `kind` is a mark that never changes with it.
-  const words = useRenderWords(), say = useSay()
+  const words = useRenderWords(), say = useSay(), language = useRenderLanguage()
   // The board's own pages cast none, films their own, and what comes from outside a card's (#512).
   const { kind, draft, ...shown } = describeEmbed(shape), shadow = useShadow(scene, shape, embedShadow(shape))
   // While a page's words are edited in place (#443) and until they are saved, it keeps the page it
@@ -48,7 +48,8 @@ export function Embed({ shape, scene, theme }) {
     let frame
     const invalidated = error => { if (!controller.signal.aborted) setLoaded({ source: loadKey, revision, error }) }
     const pending = gist
-      ? loadGistFrame(gist.gistId, { signal: controller.signal, onInvalidated: invalidated }).then(frame => ({ frame }))
+      // In the 界面语言 it is loaded in; a switch later does not load it again (#571).
+      ? loadGistFrame(gist.gistId, { signal: controller.signal, onInvalidated: invalidated, language }).then(frame => ({ frame }))
       : loadEmbedHtml(source, { signal: controller.signal }).then(async html => ({ html, frame: await (scene.loadGeneratedFrame || loadGeneratedFrame)(html, { sourceUrl: source.startsWith('/') ? source : undefined, signal: controller.signal }) }))
     pending.then(result => {
         frame = result.frame
