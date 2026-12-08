@@ -10,7 +10,7 @@ import { centre, pointerSteps, still } from './steps.mjs'
 // line under it, 返回, 取消 and 创建; an address it will not take, one it will, each button under the pointer; Enter: what is made on the board
 // (where, how big, its address), what is chosen and where the focus goes. Opened again with ⌘I: 返回
 // to the list, Esc; a service and 取消; a service and the close button; a service and a press on the
-// dimmed board; 创建 pressed. In both themes. The same steps run on the old interface, for the readings
+// dimmed board; 创建 pressed, and then 编辑 in the main menu with that embed chosen. In both themes. The same steps run on the old interface, for the readings
 // kept in embed-dialog-readings.json, and on the new editor, checked against them.
 
 // Runs in the page, given the parts' helpers (scenario.mjs): what the steps read.
@@ -185,6 +185,9 @@ export async function readEmbedDialog(driver, { theme = 'light' } = {}) {
   await press('Desmos'); await type(map)
   await press('创建')
   r.created = await closed()
+  // The embed just made, chosen: 编辑 in the main menu, with its row that turns it into a bookmark
+  // (#445). The row is not pressed: the bookmark would ask for the service's page.
+  r.createdEdit = await s.through(['edit-button'])
   return r
 }
 
