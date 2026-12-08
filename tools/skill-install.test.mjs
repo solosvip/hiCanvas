@@ -118,7 +118,7 @@ test('changing directory keeps old harness links current, but preserves modified
   const current = await skillInstallState(f.config)
   const third = join(f.home, 'third'); await mkdir(third)
   await installSkill({ ...args, skillDirectory: third })
-  assert.match(await linkPreviousSkill(current, join(third, 'hicanvas')), /包含用户文件或修改/)
+  assert.match((await linkPreviousSkill(current, join(third, 'hicanvas'))).message, /包含用户文件或修改/)
   assert.equal(await readFile(join(nextRoot, 'hicanvas/SKILL.md'), 'utf8'), 'new shared content')
   assert.equal(await linkPreviousSkill(current, previous.destination), null) // 同一真实目录不重复迁移。
 })
@@ -195,7 +195,7 @@ test('moving a skill with user-deleted files keeps the old directory and reports
   await rm(join(previous.destination, 'references/connect.md'))
   const next = join(f.home, 'next'); await mkdir(next)
   await installSkill({ ...args, skillDirectory: next })
-  assert.match(await linkPreviousSkill(previous, join(next, 'hicanvas')), /包含用户文件或修改/)
+  assert.match((await linkPreviousSkill(previous, join(next, 'hicanvas'))).message, /包含用户文件或修改/)
   assert.equal((await lstat(previous.destination)).isSymbolicLink(), false)
   await assert.rejects(readFile(join(previous.destination, 'references/connect.md')), { code: 'ENOENT' })
 })

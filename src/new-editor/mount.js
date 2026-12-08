@@ -23,7 +23,7 @@ import { createCanvasOutputPort } from './output.js'
 import { createFlattenUpload } from './flatten-upload.js'
 import { createAnnotationSend } from './annotation-send.js'
 import { keepPreferences } from './preferences.js'
-import { languageReleased, pageStorage, showLanguage, startingLanguage } from './language.js'
+import { languageReleased, pageStorage, showLanguage, startingLanguage, tellDesktop } from './language.js'
 import { createPageEditing } from './page-edit.js'
 import { createResultInsert, measureInWindow } from './image-results.js'
 import { MenuExtras } from './MenuExtras.jsx'
@@ -108,7 +108,7 @@ export async function mountNewEditor(host, {
     // The preferences kept on this machine, before anything is drawn (#458), and the 界面语言 (#537).
     const start = kept => startingLanguage({ kept, system: view.navigator?.languages, preview: previewLanguage })
     disposers.push(keepPreferences({ interaction, storage: pageStorage(view), language: { start, keep: languageReleased } }))
-    disposers.push(showLanguage(interaction, document))
+    disposers.push(showLanguage(interaction, document), tellDesktop(interaction, view))
     // The host's own words follow it (app-language.js): the board's name here, and what reads `language`.
     const languageNow = computed('new editor language', () => interaction.state.get().language)
     const language = () => languageNow.get()

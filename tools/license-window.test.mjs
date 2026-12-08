@@ -83,6 +83,10 @@ test('还在加载 Chromium 许可时再点菜单：回到声明首页，不报�
 
 test('桌面菜单有声明入口，读的是应用资源目录里的声明', async () => {
   const main = await readFile(new URL('../desktop/main.mjs', import.meta.url), 'utf8')
-  assert.match(main, /label: '第三方许可声明…', click: \(\) => showLicenses\(\)\.catch\(report\)/)
+  assert.match(main, /licenses: \(\) => showLicenses\(\)\.catch\(report\)/)
+  const { menuTemplate } = await import('../desktop/menu.mjs')
+  const open = { connection() {}, licenses() {} }
+  const [app] = menuTemplate({ licenses: '第三方许可声明…' }, open)
+  assert.ok(app.submenu.some(item => item.label === '第三方许可声明…' && item.click === open.licenses))
   assert.match(main, /join\(process\.resourcesPath, 'third-party-licenses'\)/)
 })

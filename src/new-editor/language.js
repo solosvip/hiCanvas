@@ -44,6 +44,14 @@ export function showLanguage(interaction, document) {
   return () => { stop(); root.lang = before }
 }
 
+// Tells the desktop shell, when the page is in it, the language as it changes, so its menu and
+// dialogs follow (#546). Returns the stop.
+export function tellDesktop(interaction, view) {
+  const desktop = view?.hiCanvasDesktop
+  if (typeof desktop?.setLanguage !== 'function') return () => {}
+  return react('desktop language', () => { Promise.resolve(desktop.setLanguage(interaction.state.get().language)).catch(() => {}) })
+}
+
 // Says what is shown again when the 界面语言 `language()` changes; returns the stop.
 export const followLanguage = (name, language, relabel) => react(name, () => {
   language()
