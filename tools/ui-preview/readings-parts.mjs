@@ -305,10 +305,15 @@ export const readingParts = Object.freeze({
     board: emptySlidesBoard, adjust: adjustSlidesPanel,
   },
   // 创建嵌入 (#443 part 7), opened from the main menu and with ⌘I, on the three shapes. The two embeds it
-  // makes ask for their services' pages, which are turned away as every outside page is.
+  // makes ask for their services' pages, which are turned away as every outside page is. 编辑 with the
+  // last one chosen is as wide as its words make it, as the main menu's (#445).
   'embed-dialog': {
     name: '创建嵌入对话框', read: readEmbedDialog, readings: 'embed-dialog-readings.json', ready: '[data-testid="main-menu.button"]', port: 43426,
-    adjust: adjustEmbedDialog, refuses: ['https://www.youtube.com/embed/dQw4w9WgXcQ', 'https://www.desmos.com/calculator/abcdefghij?embed'],
+    adjust: (reading, old) => {
+      adjustEmbedDialog(reading, old)
+      if (reading.createdEdit) reading.createdEdit.width = ownWords
+    },
+    refuses: ['https://www.youtube.com/embed/dQw4w9WgXcQ', 'https://www.desmos.com/calculator/abcdefghij?embed'],
   },
 })
 

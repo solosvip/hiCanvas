@@ -108,12 +108,17 @@ test('「透明」经编辑层读、改输出端口的开关；没有开关的�
 // #549: the old main menu's 编辑 has, after 导出为 and before 扁平化 (展开), 切换自动大小 for one text of
 // fixed width, 移除框架 and 适合于内容 for a frame with something in it, 转换为书签 for an embed
 // (offscreen readings, 2026-12-07); this one's by the feature list's words.
-test('编辑里合适的几行：固定宽度文字有自动大小，画框有移除和适配内容，嵌入能转成书签', async () => {
+test('编辑里合适的几行：固定宽度文字有自动大小，画框有移除和适配内容，嵌入能转成书签，认得出服务的书签能转成嵌入', async () => {
   const text = (id, x, autoSize) => ({ type: 'create_shape', id, shapeType: 'text', x, y: 100, text: 'Alpha Beta', props: { w: 160, autoSize } })
   const frame = { type: 'create_shape', id: 'shape:frame', shapeType: 'frame', x: 600, y: 300, props: { w: 300, h: 200 } }
   const inner = { type: 'create_shape', id: 'shape:inner', shapeType: 'geo', parentId: 'shape:frame', x: 120, y: 80, props: { w: 60, h: 40 } }
   const embed = { type: 'create_shape', id: 'shape:embed', shapeType: 'embed', x: 100, y: 600, props: { url: 'https://youtu.be/demo', w: 300, h: 200 } }
-  const f = await fixture([text('shape:fixed', 100, false), text('shape:auto', 400, true), frame, inner, embed])
+  const bookmark = (id, x, url) => ({ type: 'put', record: {
+    id, typeName: 'shape', type: 'bookmark', x, y: 900, rotation: 0, index: x < 300 ? 'aY' : 'aZ', parentId: 'page:page', isLocked: false, opacity: 1,
+    meta: {}, props: { w: 300, h: 320, url, assetId: null },
+  } })
+  const marks = [bookmark('shape:video', 100, 'https://youtu.be/demo'), bookmark('shape:page', 500, 'https://example.com/page')]
+  const f = await fixture([text('shape:fixed', 100, false), text('shape:auto', 400, true), frame, inner, embed, ...marks])
   const fitting = ['auto-size', 'remove-frame', 'fit-frame', 'bookmark', 'embed']
   const shown = ids => { f.interaction.select({ ids }); return mainMenuState(f.interaction).filter(name => fitting.includes(name)).sort() }
   try {
@@ -121,6 +126,8 @@ test('编辑里合适的几行：固定宽度文字有自动大小，画框有�
     assert.deepEqual(shown(['shape:auto']), [])
     assert.deepEqual(shown(['shape:frame']), ['fit-frame', 'remove-frame'])
     assert.deepEqual(shown(['shape:embed']), ['bookmark'])
+    assert.deepEqual(shown(['shape:video']), ['embed'])
+    assert.deepEqual(shown(['shape:page']), [])
   } finally { f.close() }
 })
 
