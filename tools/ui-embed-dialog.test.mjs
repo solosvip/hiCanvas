@@ -55,6 +55,19 @@ test('没在创建嵌入时什么也不画；字都在界面文字表里，和�
   } finally { f.close() }
 })
 
+test('列表里没有 Val Town（它 2027-01-10 关停，用户定现在就拿掉），选它也不行（#443）', async () => {
+  const listed = EMBED_SERVICES.filter(service => service.available).map(service => service.name)
+  assert.deepEqual(listed, ['tldraw', 'Figma', 'Canva', 'Google Maps', 'CodeSandbox', 'CodePen', 'Scratch',
+    'YouTube', 'Google Calendar', 'Google Slides', 'GitHub Gist', 'Replit', 'Felt', 'Spotify', 'Vimeo', 'Observable', 'Desmos'])
+  const f = await setup()
+  try {
+    f.interaction.embed({ type: 'open' })
+    const valTown = EMBED_SERVICES.find(service => service.name === 'Val Town').id
+    assert.throws(() => f.interaction.embed({ type: 'service', serviceId: valTown }), { message: '此嵌入服务暂不可用。' })
+    assert.equal(f.interaction.state.get().embedEditing.serviceId ?? null, null, '还停在服务列表')
+  } finally { f.close() }
+})
+
 test('打开、选服务、返回、取消只动对话框，画板不变；「创建」照写的地址做一个服务大小的嵌入并选中它（放在视野正中由真机检查守）', async () => {
   const f = await setup()
   try {

@@ -183,11 +183,15 @@ export async function readEmbedDialog(driver, { theme = 'light' } = {}) {
   return r
 }
 
+// The old one's rows this one leaves out on purpose (said below).
+const leftOut = ['AI 网页', 'Val Town']
+
 // What is compared, alike on both sides: the line under the field as it reads (the old one ends it with
 // a space, and keeps an empty one as a no-break space); the colour of the line under the title, which
 // neither draws. In the old one's readings, what this one does
 // on purpose: no AI 网页 row at the top of the list (a page hiCanvas made is not one to paste an address
-// of), so the rows below it, the list's height and where the dialog stands move up by a row; no icon
+// of) and no Val Town row (it shuts down on 2027-01-10; the user chose on 2026-12-08 to take it off now,
+// #443), so the rows below each, the list's height and where the dialog stands move up; no icon
 // in a row (#449); CodePen
 // spelt as the service spells it (the old one's Codepen); Enter in a field whose address will do makes
 // the embed, as 创建 does (the old one's only leaves the field, 创建 then pressed).
@@ -200,17 +204,19 @@ export function adjustEmbedDialog(reading, old) {
   }
   for (const step of Object.values(reading)) if (step && typeof step === 'object' && typeof step.help === 'string') step.help = step.help.trim()
   if (!old) return
-  const named = words => words.replace('AI 网页', '').replace('Codepen', 'CodePen')
+  const named = words => leftOut.reduce((all, name) => all.replace(name, ''), words).replace('Codepen', 'CodePen')
   const list = reading.list
-  if (list?.rows?.[0]?.[1] === 'AI 网页') {
+  if (list?.rows?.some(row => leftOut.includes(row[1]))) {
     const pitch = list.rows[1][0][1] - list.rows[0][0][1], before = list.height
-    list.rows = list.rows.slice(1).map(([at, words, ...rest]) => [[at[0], at[1] - pitch, at[2], at[3]], named(words), ...rest])
-    const body = list.scroll[0] - pitch
+    let gone = 0
+    list.rows = list.rows.flatMap(([at, words, ...rest]) => leftOut.includes(words) ? (gone += 1, [])
+      : [[[at[0], at[1] - pitch * gone, at[2], at[3]], named(words), ...rest]])
+    const body = list.scroll[0] - pitch * gone
     list.height = Math.min(before, list.header[3] + body)
     list.top += (before - list.height) / 2
     list.scroll = [body, list.height - list.header[3]]
   }
-  for (const step of [reading.listOpened, reading.shortcut, reading.back]) if (step?.rows) step.rows -= 1
+  for (const step of [reading.listOpened, reading.shortcut, reading.back]) if (step?.rows) step.rows -= leftOut.length
   if (reading.back?.active) reading.back.active = named(reading.back.active)
   // The row's icon, which this one leaves out (#449).
   if (reading.rowHovered) reading.rowHovered = reading.rowHovered.slice(0, 3)
