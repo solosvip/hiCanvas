@@ -800,6 +800,8 @@ spacing:
   ui-dialog-gutter: 8px
   ui-dialog-max-height: 80%
   ui-dialog-row: 44px
+  ui-embed-mark: 24px
+  ui-embed-mark-glyph: 20px
   ui-field: 40px
   ui-shortcuts-row: 32px
   ui-shortcuts-gap: 12px
@@ -1053,7 +1055,7 @@ Cowart 与 tldraw 的既有组件是本轮沿用的上游界面。`src/styles/co
 
 编辑链接（`ui/link-dialog.js`，#443 第六部分，2026-12-06 对照旧版实测，浅色深色读数相等，读数在 `tools/ui-preview/link-dialog-readings.json`）：和其他对话框同一身，但宽固定 ui-dialog-min-width，标题下不画线；正文一行高 ui-dialog-row，左边「URL」、隔 md 是占满剩余宽度的输入框，下面隔 ui-dialog-pad 一行说明，这两处字用 ui-ink-strong（旧版是纯黑，比标题深）。输入框是公用零件 TextField：高 ui-field，底 ui-tile，ui-field 圆角，左右内边距 md，占位字 ui-muted，聚焦时不画环。底部一排靠右的文字按钮（公用零件 TextButton：高 ui-button，宽随字、左右 md，底块同普通按钮），相邻两个压住一个 ui-tile-inset；「取消」用 ui-ink，「继续」用 ui-primary（深浅色都是同一个蓝），地址打不开时「继续」变灰（ui-muted），对象原来有链接时换成「清除」、用 ui-danger。打开时焦点在输入框、原地址全选；Tab 依次是取消、继续、关闭按钮、正文；关掉后焦点回到画板。
 
-创建嵌入（`ui/embed-dialog.js`、`ui/embed-dialog.css`，#443 第七部分，2026-12-06 对照旧版实测，浅色深色读数相等，读数在 `tools/ui-preview/embed-dialog-readings.json`）：和编辑链接同一身，宽固定 ui-dialog-min-width，标题下不画线，两页都是。服务列表的正文左右 ui-dialog-gutter、下面 ui-dialog-pad，每个服务是一行菜单行（ui-menu-item 高、相邻压 ui-menu-item-overlap、左右 ui-menu-item-pad，名字靠左），指针下铺 ui-tile；窗口矮时滚动。填地址这一页沿用编辑链接的那一行和下面的说明（ui-url-row、ui-url-label、ui-url-hint，编辑链接也改用这几个名字），说明用 ui-ink，说地址不行时用 ui-danger；底部「返回」单独靠左，「取消」「创建」靠右，「创建」用 ui-primary、不能按时 ui-muted。正文需要时显示滚动条，同编辑链接。
+创建嵌入（`ui/embed-dialog.js`、`ui/embed-dialog.css`，#443 第七部分，2026-12-06 对照旧版实测，浅色深色读数相等，读数在 `tools/ui-preview/embed-dialog-readings.json`）：和编辑链接同一身，宽固定 ui-dialog-min-width，标题下不画线，两页都是。服务列表的正文左右 ui-dialog-gutter、下面 ui-dialog-pad，每个服务是一行菜单行（ui-menu-item 高、相邻压 ui-menu-item-overlap、左右 ui-menu-item-pad，名字靠左），右边是这家服务自己的官方标志（#449，用户 2026-12-08 定：原色原样、不垫底）：占 ui-embed-mark 见方、就在旧版白底方块的位置，标志本身 ui-embed-mark-glyph 见方居中；品牌方给了深色版的，深色画板换深色版；来源与处理记在 `licenses/brand-marks.txt`。指针下铺 ui-tile；窗口矮时滚动。填地址这一页沿用编辑链接的那一行和下面的说明（ui-url-row、ui-url-label、ui-url-hint，编辑链接也改用这几个名字），说明用 ui-ink，说地址不行时用 ui-danger；底部「返回」单独靠左，「取消」「创建」靠右，「创建」用 ui-primary、不能按时 ui-muted。正文需要时显示滚动条，同编辑链接。
 
 图片工具条（`ui/context-toolbar.js`、`ui/image-toolbar.js`，#443 第一部分，2026-12-05 对照旧版实测，浅色深色读数相等，读数在 `tools/ui-preview/image-toolbar-readings.json`）：只选中一张能改的图片时，在它上方出现一条和菜单同一身的工具条（ui-surface 底、圆角 ui-menu、两层 ui-menu-shadow 加一圈 ui-rim 内描边；字也和菜单一样用浏览器默认的抗锯齿），高 ui-button，左右内边距 ui-bar-pad，按钮左右各压邻居一半 ui-button-overlap；对准图片（裁剪时对准裁剪框）的中线，离图片上边 ui-context-toolbar-gap，离窗口四边至少 ui-context-toolbar-edge，跟着画面走，拖动、缩放、旋转时不出现；窗口窄得放不下带字的整条时（英文的网页工具条在窗口窄于约 640 时，#539），带字的按钮只留图标、各宽 ui-button，名字仍在提示里、读屏照念，窗口够宽了字再回来。平时四个按钮：替换、裁剪、下载原图、替代文本（图标是 ui-tool-label 字的「文」），提示在按钮上方；这些按钮不在 Tab 的顺序里（Tab 在形状之间走），同旧版。裁剪时：缩放滑块放在左右各 ui-slider-pad 的格子里，宽 ui-crop-zoom，轨道高 ui-crop-track、指上去是手形，圆钮 ui-crop-thumb，其余同样式面板的滑块；纵横比按钮宽 ui-crop-aspect、图标 ui-icon 大小；确定的左边是一条 ui-rim 粗的 ui-line 竖线，竖线前隔 ui-bar-pad。纵横比菜单开在按钮上方、居中、相隔 ui-context-toolbar-gap，和菜单同一身，现在的比例前面打勾。写描述时：描述框宽 ui-image-alt-field，离工具条左边 ui-image-alt-pad，上下和右边内边距 ui-image-alt-pad，字 ui-label、颜色 ui-ink，没写时的提示字 ui-muted。平时替代文本后面还有两个带字的按钮（#443 第二部分，2026-12-05 对照旧版实测）：按标注修改（荧光笔图标）、按标注生成网页（窗口图标），图标后隔 ui-tool-label-gap 跟着 ui-tool-label 字，左右内边距 md，至少分别宽 ui-annotation-edit、ui-annotation-html；正在发送时变灰（ui-muted）、半透明（ui-sending）、不能点；发出去了图标换成对勾、连字带图标变 success 绿，没发成换成警告三角、变 error 橙，过 2.2 秒回到原样；提示跟着说现在的状态。
 

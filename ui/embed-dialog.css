@@ -1,8 +1,9 @@
 /* 创建嵌入 (ui/embed-dialog.js, #443 part 7), as the old one was read on 2026-12-06; ui/ui.css takes it
    in. ui-dialog-min-width wide on both pages, no line under the title. The services: the list is
    ui-dialog-gutter in from either side and ui-dialog-pad from the bottom, a row (the kit's menu row)
-   for each, its name from the left. The address: the row and the line of 编辑链接 (ui-url-*), the line
-   in ui-ink (ui-danger when it says what will not do); 返回 alone at the left of the bottom row. */
+   for each, its name from the left, the service's mark at the right (#449). The address: the row and
+   the line of 编辑链接 (ui-url-*), the line in ui-ink (ui-danger when it says what will not do); 返回
+   alone at the left of the bottom row. */
 .ui-embed-dialog {
   width: var(--spacing-ui-dialog-min-width);
 }
@@ -18,9 +19,38 @@
   border: none;
 }
 
-.ui-embed-service > span {
+.ui-embed-service > span:first-child {
   flex: auto;
   text-align: left;
+}
+
+/* The mark: the service's own, ui-embed-mark-glyph in a ui-embed-mark box where the old one's tile
+   sat, on the row itself (no tile under it, #449); on a dark board the brand's dark version, where it
+   has one. */
+.ui-embed-mark {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--spacing-ui-embed-mark);
+  height: var(--spacing-ui-embed-mark);
+}
+
+.ui-embed-mark > img {
+  display: block;
+  width: var(--spacing-ui-embed-mark-glyph);
+  height: var(--spacing-ui-embed-mark-glyph);
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.ui-embed-mark > .ui-embed-for-dark,
+[data-canvas-theme="dark"] .ui-embed-mark > .ui-embed-for-light {
+  display: none;
+}
+
+[data-canvas-theme="dark"] .ui-embed-mark > .ui-embed-for-dark {
+  display: block;
 }
 
 .ui-embed-dialog .ui-url-hint {
