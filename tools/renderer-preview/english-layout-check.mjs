@@ -39,7 +39,7 @@ const server = await createServer({
 })
 try {
   await server.listen()
-  const base = `http://127.0.0.1:${server.config.server.port}`, api = boardApi(base), boards = {}
+  const base = `http://127.0.0.1:${server.config.server.port}`, api = boardApi(base, 'en'), boards = {}
   // Named short: a long name is shortened on purpose where the board's name shows.
   for (const id of ids) boards[id] = await namedInEnglish(api, await readingBoard(api, englishParts[id] ?? {}, 'Test board'))
   const manifest = join(run, 'manifest.json')
