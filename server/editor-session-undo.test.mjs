@@ -61,7 +61,7 @@ test('撤销和重做接口可选，旧宿主照常提交，调用缺失接口�
   t.after(() => session.dispose())
   await gesture(session, [shape('old')])
   for (const direction of ['undo', 'redo']) {
-    await assert.rejects(session[direction](), error => error.code === 'unsupported' && /宿主.*不支持/.test(error.message))
+    await assert.rejects(session[direction](), error => error.code === 'unsupported' && /host cannot/.test(error.detail))
     assert.equal(session.state.get().lastError.code, 'unsupported')
   }
   assert.equal(session.store.has('shape:old'), true)

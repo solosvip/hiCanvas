@@ -104,7 +104,10 @@ test('取消信号已触发不渲染，失败和不完整字节释放busy，报�
     assert.equal((await action.run({targetId:'shape:target',signal})).status,'cancelled');assert.equal(calls,0)
     await assert.rejects(action.run({targetId:'shape:target'}),/renderer failed/)
     assert.equal(action.state.get().lastError.blockedResources,2);assert.equal(action.state.get().lastError.failedResources,1)
-    for(mode of ['size','bytes','mime']) {await assert.rejects(action.run({targetId:'shape:target'}),/不完整/);assert.equal(action.state.get().busy,false)}
+    for(mode of ['size','bytes','mime']) {
+      await assert.rejects(action.run({targetId:'shape:target'}),{detail:/incomplete/})
+      assert.equal(action.state.get().busy,false)
+    }
     mode='complete';assert.equal((await action.run({targetId:'shape:target'})).status,'complete')
     await assert.rejects(action.run({targetId:'shape:missing'}),/请选择/)
     assert.equal(f.commits.length,0)

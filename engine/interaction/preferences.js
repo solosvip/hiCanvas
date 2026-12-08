@@ -1,4 +1,5 @@
 import { matchesCanvasShortcut } from './shortcuts.js'
+import { editFault } from '../words.js'
 
 // What a person chooses for how the editor behaves (#458, feature list H13–H25), by name, and what
 // each may be:
@@ -47,9 +48,10 @@ const readOf = name => table[name].read ?? (s => s[table[name].key])
 
 function checked(name, value) {
   const kind = table[name]?.kind
-  if (!kind) throw new Error(`没有「${name}」这个偏好。`)
+  if (!kind) throw editFault('preferences', `There is no preference "${name}".`)
   const fits = Array.isArray(kind) ? kind.includes(value) : typeof value === kind
-  if (!fits) throw new Error(`偏好「${name}」需要${Array.isArray(kind) ? ` ${kind.map(String).join('、')} 之一` : '布尔值'}。`)
+  const needs = Array.isArray(kind) ? `one of ${kind.map(String).join(', ')}` : 'true or false'
+  if (!fits) throw editFault('preferences', `The preference "${name}" must be ${needs}.`)
   return value
 }
 
@@ -70,7 +72,7 @@ export function createPreferences({ read, change, keep }, { inputDevice = null, 
   }
   // Every value is checked before any is changed, so a patch with a wrong one changes nothing.
   function set(patch) {
-    if (!patch || typeof patch !== 'object' || Array.isArray(patch)) throw new Error('偏好需要一组「名字: 值」。')
+    if (!patch || typeof patch !== 'object' || Array.isArray(patch)) throw editFault('preferences', 'Preferences come as a set of name: value.')
     const patches = {}
     for (const [name, value] of Object.entries(patch)) {
       checked(name, value)

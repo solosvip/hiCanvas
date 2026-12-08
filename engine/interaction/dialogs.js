@@ -1,4 +1,5 @@
 import { matchesCanvasShortcut } from './shortcuts.js'
+import { editFault } from '../words.js'
 
 // Which of the interface's own dialogs is open (#459), by name, or null: 'shortcuts', 键盘快捷方式.
 // The editing layer keeps it so that its key, ⌘⌥/, opens it as the main menu's row does. A key
@@ -9,7 +10,7 @@ const names = Object.freeze(['shortcuts'])
 export function createDialogs({ read, change }) {
   change({ dialog: null })
   function set(name) {
-    if (name !== null && !names.includes(name)) throw new Error(`没有「${name}」这个对话框。`)
+    if (name !== null && !names.includes(name)) throw editFault('dialogs', `There is no dialog "${name}".`)
     if (read().dialog !== name) change({ dialog: name })
   }
   return {

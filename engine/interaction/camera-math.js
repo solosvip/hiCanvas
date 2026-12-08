@@ -1,3 +1,4 @@
+import { editFault } from '../words.js'
 // 2026-11-25 黑盒：旧版生产构建、1280×800 合成画板，原生按键/滚轮。
 // 档位实测 5/10/25/50/100/200/400/800%，从最近档位走到相邻档。
 // Ctrl 轮每 CSS px 改当前比例 1%，单事件截到 ±10px；原生 Electron
@@ -8,7 +9,7 @@ export const zoomLevels = Object.freeze([.05, .1, .25, .5, 1, 2, 4, 8])
 export const clampZoom = z => Math.min(8, Math.max(.05, z))
 export const boxBetween = (a, b) => ({ x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(a.x - b.x), h: Math.abs(a.y - b.y) })
 export function checkedViewport(viewport = { w: 1280, h: 800 }) {
-  if (![viewport.w, viewport.h].every(v => Number.isFinite(v) && v > 0)) throw new Error('视口需要正数宽高。')
+  if (![viewport.w, viewport.h].every(v => Number.isFinite(v) && v > 0)) throw editFault('view', 'The viewport needs a positive width and height.')
   return Object.freeze({ w: viewport.w, h: viewport.h })
 }
 export const centerOf = viewport => ({ x: viewport.w / 2, y: viewport.h / 2 })

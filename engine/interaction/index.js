@@ -66,6 +66,7 @@ import { createContextMenu } from './context-menu.js'
 import { describeMediaToolbar } from './media-toolbar.js'
 import { describeGenerationPanel, setFilmOptions } from './generation-panel.js'
 import { describeSlidesShow } from './slides-show.js'
+import { editError, editFault } from '../words.js'
 
 const same = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b)
 const sameList = (a, b) => a.length === b.length && a.every((item, i) => same(item, b[i]))
@@ -89,9 +90,10 @@ export function createCanvasInteraction({
   snapModifier = 'meta', displayName = null, clipboard: clipboardPort, output, flatten: flattenPort, boardId = '', onRequestFocus, openLink,
   bookmarkMetadata, chooseMedia,
 }) {
-  if (!session?.store || !toolIds.length || toolIds.some(id => !Object.hasOwn(canvasToolRegistry, id))) throw new Error('交互模块需要运行时和已登记工具。')
+  const registered = toolIds.length && toolIds.every(id => Object.hasOwn(canvasToolRegistry, id))
+  if (!session?.store || !registered) throw editFault('setup', 'The interaction needs a runtime and registered tools.')
   const metrics = checkedHandleMetrics(handleMetrics)
-  if (typeof controlPointSnapping !== 'boolean') throw new Error('控制点吸附需要布尔值。')
+  if (typeof controlPointSnapping !== 'boolean') throw editFault('snapping', 'Control point snapping must be true or false.')
   let countClicks = createClickCounter()
   const initial = session.store.allRecords(), activePage = pageId || initial.find(r => r.typeName === 'page')?.id
   const index = createSpatialIndex(initial, activePage), targets = createSelectionTargets(index, activePage, initial)
@@ -188,7 +190,7 @@ export function createCanvasInteraction({
   }
   const makeTool = id => id === 'laser' ? laserTool ||= canvasToolRegistry[id](context) : canvasToolRegistry[id](context)
   function setTool(id) {
-    if (!toolIds.includes(id)) throw new Error('工具未向本产品开放。')
+    if (!toolIds.includes(id)) throw editFault('tools', 'That tool is not open in this product.')
     if (id === 'laser' && tool === laserTool) return tool
     switchingTool = true
     try {
@@ -278,7 +280,7 @@ export function createCanvasInteraction({
     change(!session.state.get().isGestureActive && affected ? { selectionRotation: null } : {})
   })
   change()
-  function assertActive() { if (disposed) throw new Error('交互模块已关闭。') }
+  function assertActive() { if (disposed) throw editError('interaction.closed', [], { code: 'interaction' }) }
   // Undo or redo, by ⌘Z and ⇧⌘Z or by a button (#439): the selection follows what came back (copies, groups #460).
   function stepHistory(direction) {
     const selected = [...read().selectedIds]
@@ -396,7 +398,7 @@ export function createCanvasInteraction({
     getOutputBackground() { assertActive(); return typeof output?.background === 'function' ? output.background() : null },
     setOutputBackground(value) {
       assertActive()
-      if (typeof output?.setBackground !== 'function') throw new Error('画布输出端口没有背景开关。')
+      if (typeof output?.setBackground !== 'function') throw editFault('output', 'The canvas output port has no background switch.')
       output.setBackground(value)
     },
     // 'ungroup' while ⌘G (runAction('group')) would take a single chosen group apart, else 'group'.
@@ -456,16 +458,26 @@ export function createCanvasInteraction({
     setMinimap(value) { assertActive(); minimap.setSize(value) },
     navigate(action, point = null, time = Math.max(0, lastTime)) {
       assertActive()
-      if (!Number.isFinite(time) || time < 0) throw new Error('输入时间需要非负有限毫秒。')
+      if (!Number.isFinite(time) || time < 0) throw editFault('input', 'Input time must be a finite, non-negative number of milliseconds.')
       lastTime = Math.max(lastTime, time); minimap.cancel(); navigation.navigate(action, point, lastTime); navigation.finishFrame()
     },
     // Whether `navigate(action)` would do something now; reading it follows the state (#442).
     canNavigate(action) { assertActive(); return navigation.can(action) },
-    setCamera(value) { assertActive(); if (!value) throw new Error('相机需要有限坐标和正数缩放。'); const checked = checkedCamera(value); keyboard.cancel(); minimap.cancel(); navigation.reset(); cropTool.cancel(); cancelTool(); change({ camera: checked }) },
+    setCamera(value) {
+      assertActive()
+      if (!value) throw editFault('view', 'The camera needs finite coordinates and a positive zoom.')
+      const checked = checkedCamera(value)
+      keyboard.cancel()
+      minimap.cancel()
+      navigation.reset()
+      cropTool.cancel()
+      cancelTool()
+      change({ camera: checked })
+    },
     dispatch(value) {
       assertActive()
       let input = normalizeInput(value)
-      if (input.time < lastTime) throw new Error('输入时间必须单调递增。')
+      if (input.time < lastTime) throw editFault('input', 'Input time must never go back.')
       lastTime = input.time
       if (input.type === 'pointer_leave') { pointer = null; tool.hoverEnd?.(); change({ hoveredId: null, handleCursor: null, ...(read().mode === 'idle' && { bindingTargetId: null }) }); return }
       if (input.type.startsWith('pointer_') && input.point && input.target === 'canvas') pointer = input

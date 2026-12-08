@@ -138,10 +138,10 @@ test('产品可只开放选择工具；尺寸、偏好和帧时间校验，空�
   const f = await fixture({ toolIds: ['select'] })
   try {
     f.key('h'); assert.equal(f.interaction.state.get().toolId, 'select')
-    assert.throws(() => f.interaction.setTool('hand'), /未向本产品开放/)
+    assert.throws(() => f.interaction.setTool('hand'), { detail: /not open in this product/ })
     f.key('2', { shiftKey: true }); assert.deepEqual(f.camera(), { x: 0, y: 0, z: 1 })
-    assert.throws(() => f.interaction.setViewport({ w: 0, h: 20 }), /视口/)
-    assert.throws(() => f.send('frame', {}, -100), /时间/)
+    assert.throws(() => f.interaction.setViewport({ w: 0, h: 20 }), { detail: /viewport/ })
+    assert.throws(() => f.send('frame', {}, -100), { detail: /Input time/ })
   } finally { f.close() }
 })
 

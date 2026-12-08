@@ -1,5 +1,5 @@
-import { CanvasEditError } from '../errors.js'
 import { textOwnsFocus } from './keyboard-input.js'
+import { editError, editFault } from '../words.js'
 
 const presets = Object.freeze([
   ['1:1', 512, 512], ['3:2', 768, 512], ['2:3', 512, 768],
@@ -9,11 +9,11 @@ const presets = Object.freeze([
 const clamp = n => Math.max(16, Math.min(16384, Math.round(n)))
 function dimensions(patch, draft, shape) {
   const keys = ['w', 'h'].filter(k => Object.hasOwn(patch, k))
-  if (!keys.length || keys.some(k => typeof patch[k] !== 'number' || !Number.isFinite(patch[k]) || patch[k] <= 0)) throw new CanvasEditError('宽高需要有限正数。')
+  if (!keys.length || keys.some(k => typeof patch[k] !== 'number' || !Number.isFinite(patch[k]) || patch[k] <= 0)) throw editError('aiFrame.size')
   let { w, h } = draft
   if (shape.meta.cowartAiAspectLocked !== true) return { w: keys.includes('w') ? clamp(patch.w) : w, h: keys.includes('h') ? clamp(patch.h) : h }
   const ratio = shape.meta.cowartAiAspectRatio
-  if (typeof ratio !== 'number' || !Number.isFinite(ratio) || ratio < 16 / 16384 || ratio > 16384 / 16) throw new CanvasEditError('先解除比例锁定再改尺寸')
+  if (typeof ratio !== 'number' || !Number.isFinite(ratio) || ratio < 16 / 16384 || ratio > 16384 / 16) throw editError('aiFrame.unlockFirst')
   if (keys.includes('w')) {
     w = clamp(patch.w); h = Math.round(w / ratio)
     if (h < 16 || h > 16384) { h = clamp(h); w = Math.round(h * ratio) }
@@ -53,7 +53,11 @@ export function createAiFrameSize({ session, read, targets, selection, change, r
     if (active && !pending && !valid(state)) active = null
     return active ? Object.freeze({ id: active.id, w: active.w, h: active.h }) : null
   }
-  function cancel() { if (pending) throw new CanvasEditError('尺寸正在提交。', 'busy'); active = null; if (!disposed) change() }
+  function cancel() {
+    if (pending) throw editError('aiFrame.saving', [], { code: 'busy' })
+    active = null
+    if (!disposed) change()
+  }
   function save(shape, props, meta, draft = null) {
     const changed = Object.entries(props).some(([k, v]) => shape.props[k] !== v) || Object.entries(meta).some(([k, v]) => shape.meta[k] !== v)
     if (!changed) { if (draft) cancel(); change({ lastError: null }); return { status: 'unchanged' } }
@@ -68,17 +72,19 @@ export function createAiFrameSize({ session, read, targets, selection, change, r
   }
   async function action(value) {
     try {
-      if (!value || typeof value !== 'object' || Array.isArray(value)) throw new CanvasEditError('AI 框尺寸操作需要对象。')
+      if (!value || typeof value !== 'object' || Array.isArray(value)) throw editFault('ai-frame-size', 'An AI frame size action must be an object.')
       const fields = { start: ['type'], update: ['type', 'w', 'h'], finish: ['type'], cancel: ['type'], preset: ['type', 'preset'], lock: ['type', 'locked'] }[value.type]
-      if (!Array.isArray(fields) || Object.keys(value).some(k => !fields.includes(k))) throw new CanvasEditError('未知 AI 框尺寸操作或字段。')
+      if (!Array.isArray(fields) || Object.keys(value).some(k => !fields.includes(k))) {
+        throw editFault('ai-frame-size', 'Unknown AI frame size action or field.')
+      }
       if (value.type === 'finish' && pending) return await pending
-      if (pending) throw new CanvasEditError('尺寸正在提交。', 'busy')
+      if (pending) throw editError('aiFrame.saving', [], { code: 'busy' })
       if (value.type === 'cancel') { cancel(); return { status: 'cancelled' } }
-      if (blocked(read())) throw new CanvasEditError('请先结束当前操作，再修改 AI 框尺寸。', 'unavailable')
+      if (blocked(read())) throw editError('aiFrame.finishFirst', [], { code: 'unavailable' })
       sync(read())
       if (['finish', 'update'].includes(value.type) && !active) { change(); return { status: 'unchanged' } }
       const q = describe()
-      if (!q.available) throw new CanvasEditError('请先结束当前操作，并只选择一个可编辑的 AI 图片、网页或影片框。', 'unavailable')
+      if (!q.available) throw editError('aiFrame.selectOne', [], { code: 'unavailable' })
       const shape = session.store.get(q.id), meta = {}
       let props = {}
       if (value.type === 'start') {
@@ -90,18 +96,18 @@ export function createAiFrameSize({ session, read, targets, selection, change, r
         Object.assign(active, dimensions(value, active, shape)); change({ lastError: null }); return { status: 'editing' }
       }
       if (value.type === 'finish') return await save(shape, { w: active.w, h: active.h }, {}, active)
-      if (active) throw new CanvasEditError('请先确认或取消正在编辑的尺寸。', 'busy')
+      if (active) throw editError('aiFrame.confirmFirst', [], { code: 'busy' })
       if (value?.type === 'preset') {
         const preset = presets.find(p => p.id === value.preset)
-        if (!preset) throw new CanvasEditError('未知 AI 框尺寸预设。')
+        if (!preset) throw editFault('ai-frame-size', 'Unknown AI frame size preset.')
         props = { w: preset.w, h: preset.h }; meta.cowartAiAspectRatio = preset.ratio
       } else if (value?.type === 'lock') {
-        if (typeof value.locked !== 'boolean') throw new CanvasEditError('比例锁定需要布尔值。')
+        if (typeof value.locked !== 'boolean') throw editFault('ai-frame-size', 'The ratio lock must be true or false.')
         if (value.locked !== (shape.meta.cowartAiAspectLocked === true)) {
           meta.cowartAiAspectLocked = value.locked
           if (value.locked) meta.cowartAiAspectRatio = shape.props.w / shape.props.h
         }
-      } else throw new CanvasEditError('未知 AI 框尺寸操作。')
+      } else throw editFault('ai-frame-size', 'Unknown AI frame size action.')
       return await save(shape, props, meta)
     } catch (error) { report(error); throw error }
   }

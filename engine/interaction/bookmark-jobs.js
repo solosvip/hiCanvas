@@ -2,24 +2,28 @@ import { react } from '@tldraw/state'
 import { bookmarkTarget, bookmarkPlan } from '../bookmarks.js'
 import { normalizeBookmarkMedia } from '../../model/index.js'
 import { withCleanupFailed } from './cleanup-notice.js'
+import { editSaid, saidOf } from '../words.js'
 
-const messages = {
-  target_not_public: '此网址不在公开网络上，不能读取信息。', invalid_url: '网址无效。',
-  redirect_rejected: '网页跳转不符合安全规则。', redirect_limit: '网页跳转次数过多。',
-  upstream_too_large: '网页响应超过大小限制。', unsupported_content_type: '该响应不是可读取的 HTML 网页。',
-  unsupported_encoding: '网页使用了不支持的压缩编码。', invalid_html: '网页头部无法安全解析。',
-  rate_limited: '刷新次数过多，请稍后重试。', metadata_busy: '正在读取其他网页，请稍后重试。',
-  metadata_timeout: '读取网页信息超时。', conflict: '画板已变化，本次信息未保存，请重新操作。',
+// Why a page's details could not be read, by the code the service or the runtime gives (the
+// sentences are the table's bookmark.failed); any other is upstream_failed.
+const failures = new Set([
+  'target_not_public', 'invalid_url', 'redirect_rejected', 'redirect_limit', 'upstream_too_large', 'unsupported_content_type',
+  'unsupported_encoding', 'invalid_html', 'rate_limited', 'metadata_busy', 'metadata_timeout', 'conflict',
+])
+export function bookmarkFailure(error) {
+  const code = failures.has(error?.code) ? error.code : 'upstream_failed'
+  return { code, ...editSaid(`bookmark.failed.${code}`) }
 }
-export const bookmarkFailure = error => ({ code: Object.hasOwn(messages, error?.code) ? error.code : 'upstream_failed',
-  message: messages[error?.code] || '暂时无法读取网页信息。' })
 
 // The preparation queue is bounded and session-local. A ready result waits for
 // user gestures, then submits exactly once at the latest confirmed revision.
 export function createBookmarkJobs({ session, pageId, boardId, read, change, port, onEvent }) {
   const jobs = new Map()
   let disposed = false, scheduled = false
-  const notice = message => { if (!disposed) change({ lastNotice: Object.freeze({ source: 'bookmark', message }) }) }
+  // What to tell the person: something said (words.js), its message and how to say it.
+  const notice = said => {
+    if (!disposed) change({ lastNotice: Object.freeze({ source: 'bookmark', ...saidOf(said) }) })
+  }
   const notify = () => { if (!disposed) change({ bookmarkJobs: Object.freeze([...jobs.values()].map(job => Object.freeze({ id: job.id, phase: job.phase, kind: job.kind }))) }) }
   function current(job) { return jobs.get(job.id) === job && (!disposed || job.phase === 'submitting') }
   function valid(job) {
@@ -33,7 +37,7 @@ export function createBookmarkJobs({ session, pageId, boardId, read, change, por
     jobs.delete(job.id)
     clearTimeout(job.timer)
     void Promise.resolve().then(() => job.release?.()).then(() => job.resolve({ status, ...data }), () => {
-      if (!disposed) notice(withCleanupFailed(data.message || job.mediaNotice || '书签处理已结束'))
+      if (!disposed) notice(withCleanupFailed(data.message ? saidOf(data) : job.mediaNotice || editSaid('bookmark.ended')))
       job.resolve({ status, ...data, cleanupFailed: true })
     })
     onEvent?.(job, status, data); notify()
@@ -56,8 +60,9 @@ export function createBookmarkJobs({ session, pageId, boardId, read, change, por
     if (!valid(job)) { cancel(job.id); return }
     try {
       if (!bookmarkPlan(session.store, job.command)) {
-        finish(job, 'unchanged'); if (job.mediaNotice) notice(job.mediaNotice)
-        else if (job.kind !== 'auto') notice('页面未提供新信息，书签保持原样。')
+        finish(job, 'unchanged')
+        if (job.mediaNotice) notice(job.mediaNotice)
+        else if (job.kind !== 'auto') notice(editSaid('bookmark.unchanged'))
         return
       }
       job.phase = 'submitting'; onEvent?.(job, 'submitting'); notify()
@@ -70,7 +75,7 @@ export function createBookmarkJobs({ session, pageId, boardId, read, change, por
         // A lost acknowledgement can follow an accepted write. The runtime
         // refreshes the host's fact; never present this as a failed fetch.
         finish(job, 'failed', { ...failure, stage: committing ? 'commit' : 'prepare' })
-        notice(committing ? '保存结果未能确认，请以当前画板为准并重新操作。' : failure.message)
+        notice(committing ? editSaid('bookmark.unconfirmed') : failure)
       }
     } finally { pulse() }
   }
@@ -79,7 +84,10 @@ export function createBookmarkJobs({ session, pageId, boardId, read, change, por
     const existing = jobs.get(id)
     if (existing?.phase === 'submitting') return Promise.resolve({ status: 'unavailable' })
     cancel(id)
-    if (jobs.size >= 4) { notice('正在读取四个书签，请稍后手动刷新。'); return Promise.resolve({ status: 'unavailable' }) }
+    if (jobs.size >= 4) {
+      notice(editSaid('bookmark.tooMany'))
+      return Promise.resolve({ status: 'unavailable' })
+    }
     const target = bookmarkTarget(session.store, id, pageId), controller = new AbortController()
     let resolve
     const promise = new Promise(yes => { resolve = yes })
@@ -88,7 +96,8 @@ export function createBookmarkJobs({ session, pageId, boardId, read, change, por
       if (!current(job) || job.phase === 'submitting') return
       controller.abort()
       const failure = bookmarkFailure({ code: 'metadata_timeout' })
-      finish(job, 'failed', { ...failure, stage: 'prepare' }); notice(failure.message)
+      finish(job, 'failed', { ...failure, stage: 'prepare' })
+      notice(failure)
     }, 60000)
     job.timer.unref?.()
     const command = { type: kind === 'url' ? 'set_bookmark_url' : 'set_bookmark_metadata', id, assetId: target.asset.id, sourceUrl: target.shape.props.url, ...(kind === 'url' && { url }) }
@@ -107,7 +116,7 @@ export function createBookmarkJobs({ session, pageId, boardId, read, change, por
         if (preparing) {
           if (typeof result?.release !== 'function') throw new TypeError('Invalid bookmark preparation')
           job.release = result.release
-          if (result.media === null) job.mediaNotice = '书签文字已读取，图片未能保存。'
+          if (result.media === null) job.mediaNotice = editSaid('bookmark.imagesNotSaved')
           if (result.media !== null) {
             if (!result.media || Object.keys(result.media).length !== 2) throw new TypeError('Invalid bookmark preparation')
             const patch = {}
@@ -115,7 +124,7 @@ export function createBookmarkJobs({ session, pageId, boardId, read, change, por
               const item = result.media[key]
               if (item?.status === 'ready') patch[key] = item.src
               else if (item?.status === 'absent') patch[key] = ''
-              else if (item?.status === 'failed') job.mediaNotice = '书签文字已读取，部分图片未能读取。'
+              else if (item?.status === 'failed') job.mediaNotice = editSaid('bookmark.someImagesNotRead')
               else throw new TypeError('Invalid bookmark preparation')
             }
             media = normalizeBookmarkMedia(patch, boardId || undefined)
@@ -126,7 +135,9 @@ export function createBookmarkJobs({ session, pageId, boardId, read, change, por
         onEvent?.(job, 'ready'); notify(); pulse()
       } catch (error) {
         if (!current(job)) return
-        const failure = bookmarkFailure(error); finish(job, 'failed', failure); notice(failure.message)
+        const failure = bookmarkFailure(error)
+        finish(job, 'failed', failure)
+        notice(failure)
       }
     })()
     return promise

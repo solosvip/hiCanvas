@@ -2,7 +2,7 @@ import { createElement as h, useEffect, useId, useRef, useState } from 'react'
 import { useValue } from '@tldraw/state-react'
 import { EMBED_SERVICES } from '../engine/index.js'
 import { Dialog, TextButton, TextField } from './kit/index.js'
-import { useUiText } from './language.js'
+import { useDescribe, useUiText } from './language.js'
 
 // The line under the field for the editing layer's draft (`embedEditing`): how to start while
 // nothing is written, that it will not do while the address is not one the service takes, and an
@@ -29,7 +29,7 @@ export function EmbedDialog({ interaction }) {
 
 // Drawn anew each time it opens, so that what one opening said is gone by the next.
 function OpenEmbedDialog({ interaction }) {
-  const text = useUiText().embedDialog
+  const text = useUiText().embedDialog, say = useDescribe()
   const shown = useValue('embed dialog', () => JSON.stringify(interaction.state.get().embedEditing), [interaction])
   const [failure, setFailure] = useState(null)
   const field = useRef(null), id = useId()
@@ -40,11 +40,15 @@ function OpenEmbedDialog({ interaction }) {
   if (!draft) return null
   const act = action => {
     setFailure(null)
-    try { interaction.embed(action) } catch (error) { setFailure(error?.message || text.invalid) }
+    try {
+      interaction.embed(action)
+    } catch (error) {
+      setFailure(error)
+    }
   }
   const create = () => {
     setFailure(null)
-    Promise.resolve().then(() => interaction.embed({ type: 'submit' })).catch(error => setFailure(error?.message || text.invalid))
+    Promise.resolve().then(() => interaction.embed({ type: 'submit' })).catch(setFailure)
   }
   const common = {
     open: true, onOpenChange: open => { if (!open) act({ type: 'cancel' }) }, closeLabel: text.close, line: false,
@@ -78,5 +82,5 @@ function OpenEmbedDialog({ interaction }) {
     })),
   h('div', {
     id: `${id}-hint`, className: 'ui-url-hint', role: failure ? 'alert' : undefined, 'data-wrong': Boolean(failure || (draft.url && !draft.valid)) || undefined,
-  }, failure ?? embedHint(draft, text)))
+  }, failure ? say(failure) || text.invalid : embedHint(draft, text)))
 }

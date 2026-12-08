@@ -45,11 +45,11 @@ test('吸附偏好是宿主会话状态，复制输入、校验原子性、不�
     assert.throws(() => f.interaction.setSnappingPreferences({
       enabled: false,
       unknownOption: true
-    }), /吸附/);
+    }), { detail: /Snapping/ });
     assert.equal(f.interaction.getSnappingPreferences().enabled, true);
     assert.throws(() => f.interaction.setSnappingPreferences({
       enabled: 1
-    }), /吸附/);
+    }), { detail: /Snapping/ });
     assert.equal(JSON.stringify(f.current()), before);
     assert.equal(f.commits.length, 0);
   } finally {

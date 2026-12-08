@@ -1,8 +1,8 @@
 import { normalizeHttpUrl } from '../../model/index.js'
 import { bookmarkTarget } from '../bookmarks.js'
-import { CanvasEditError } from '../errors.js'
 import { canvasOwnsFocus } from './keyboard-input.js'
 import { createBookmarkJobs } from './bookmark-jobs.js'
+import { editError, editFault } from '../words.js'
 
 // Selection controls only the entry point. Once preparation starts its explicit
 // target survives selection, camera and unrelated document changes.
@@ -50,7 +50,7 @@ export function createBookmarkEditing(context, port) {
         return jobs.start({ id: target.shape.id })
       }
       if (value.type === 'open') {
-        if (!available() || draft()) throw new CanvasEditError('请先结束当前操作并选择一个书签。')
+        if (!available() || draft()) throw editError('bookmark.selectOne')
         const target = chosen(); jobs.cancel(target.shape.id); prepare()
         basis = JSON.stringify(target.records)
         change({ bookmarkEditing: Object.freeze({ id: target.shape.id, url: target.shape.props.url, valid: true, phase: 'editing', error: null, errorCode: null }), interactingEmbedId: null, interactingVideoId: null })
@@ -59,7 +59,7 @@ export function createBookmarkEditing(context, port) {
       const current = draft()
       if (!current || current.phase === 'submitting') return false
       if (value.type === 'update') {
-        if (typeof value.url !== 'string' || new TextEncoder().encode(value.url).length > 8192) throw new CanvasEditError('网址超过大小上限。')
+        if (typeof value.url !== 'string' || new TextEncoder().encode(value.url).length > 8192) throw editError('urlTooLong')
         jobs.cancel(current.id)
         // Cancellation may clear the old draft; this update creates a new one.
         const target = chosen(current.id)
@@ -69,15 +69,20 @@ export function createBookmarkEditing(context, port) {
         return true
       }
       if (['submit', 'save-url-only'].includes(value.type)) {
-        if (!current.valid || session.state.get().isGestureActive || session.state.get().isSubmitting || read().inputContext.isComposing) throw new CanvasEditError('请先结束当前操作并填写有效网址。')
-        if (value.type === 'save-url-only' && current.phase !== 'failed') throw new CanvasEditError('请在读取失败后明确选择仅保存网址。')
+        if (!current.valid || session.state.get().isGestureActive || session.state.get().isSubmitting || read().inputContext.isComposing) {
+          throw editError('bookmark.enterUrl')
+        }
+        if (value.type === 'save-url-only' && current.phase !== 'failed') throw editFault('bookmark', 'Saving only the address comes after reading has failed.')
         const target = chosen(current.id), url = normalizeHttpUrl(current.url)
-        if (!target || JSON.stringify(target.records) !== basis) { close(); throw new CanvasEditError('书签已变化。', 'conflict') }
+        if (!target || JSON.stringify(target.records) !== basis) {
+          close()
+          throw editError('bookmark.changed', [], { code: 'conflict' })
+        }
         if (url === target.shape.props.url) { close(); return Promise.resolve({ status: 'unchanged' }) }
         if (['fetching', 'ready'].includes(current.phase)) return false
         return jobs.start({ id: current.id, kind: 'url', url, ...(value.type === 'save-url-only' && { metadata: null }) })
       }
-      throw new CanvasEditError('未知书签操作。')
+      throw editFault('bookmark', 'Unknown bookmark action.')
     },
     beforeKeyboard(input) {
       const state = read()

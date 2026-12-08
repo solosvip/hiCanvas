@@ -121,7 +121,7 @@ test('准备期间取消不调用打印；和下载共用忙状态；画面不�
     const pending = f.interaction.runAction('print')
     assert.equal(f.exporter.state.get().busy, true); assert.equal((await f.exporter.run({ format: 'png' })).reason, 'exporting')
     f.exporter.cancel(); gate.resolve(); assert.equal((await pending).status, 'cancelled'); assert.equal(f.prints.length, 0)
-    mode = 'partial'; await assert.rejects(f.interaction.runAction('print'), /不完整/); assert.equal(f.prints.length, 0)
+    mode = 'partial'; await assert.rejects(f.interaction.runAction('print'), { detail: /incomplete/ }); assert.equal(f.prints.length, 0)
     mode = 'refuse'; await assert.rejects(f.interaction.runAction('print'), /合成打印失败/); assert.equal(f.prints.length, 1); assert.equal(f.exporter.state.get().busy, false)
     mode = 'ok'; assert.equal((await f.interaction.runAction('print')).status, 'complete'); assert.equal(f.prints.length, 2)
   } finally { f.close() }
@@ -133,11 +133,11 @@ test('宿主没有打印能力时不准备画面；端口必须是函数，格�
     assert.equal(f.interaction.getActions().find(a => a.id === 'print').available, false)
     assert.equal((await f.exporter.run({ destination: 'print', format: 'svg' })).reason, 'print-unavailable'); assert.equal(f.renders.length, 0)
     const setup = { session: f.session, interaction: f.interaction, render: async () => complete(), download() {} }
-    assert.throws(() => createCanvasExport({ ...setup, print: true }), /端口/)
+    assert.throws(() => createCanvasExport({ ...setup, print: true }), { detail: /host port/ })
   } finally { f.close() }
   const g = await fixture()
   try {
-    await assert.rejects(g.exporter.run({ destination: 'print', format: 'png' }), /格式/)
+    await assert.rejects(g.exporter.run({ destination: 'print', format: 'png' }), { detail: /format/ })
     assert.equal((await g.exporter.run({ destination: 'print', format: 'svg', targetId: 'shape:a' })).reason, 'output-target-unavailable')
     assert.equal(g.prints.length, 0)
   } finally { g.close() }

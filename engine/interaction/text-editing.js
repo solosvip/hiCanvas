@@ -1,4 +1,3 @@
-import { CanvasEditError } from '../errors.js'
 import { react } from '@tldraw/state'
 import { isEqual } from '@tldraw/utils'
 import { captureCreationParent } from './creation-parent.js'
@@ -7,6 +6,7 @@ import { createNoteAuthor } from './note-author.js'
 import { textOwnsFocus } from './keyboard-input.js'
 import { checkedStyles, planStyles } from './style-actions.js'
 import { styledCreation, styleDefinitions, supportsStyle, styleValue } from './style-definitions.js'
+import { editError, editFault } from '../words.js'
 
 const supported = new Set(['text', 'geo', 'arrow', 'frame', 'note'])
 const contentOf = shape => shape.type === 'frame' ? shape.props.name : shape.props.richText
@@ -35,7 +35,7 @@ export function createTextEditing(context) {
   }
   // pointer: the screen point of the click which asked for it, for the caret.
   function begin(id, adopt = false, pointer = null) {
-    if (active) throw new CanvasEditError('请先结束当前文字编辑。', 'busy')
+    if (active) throw editError('text.finishFirst', [], { code: 'busy' })
     const shape = index.getRecord(id)
     // Only the creation hand-off may edit its own zero-opacity preview. Saved
     // hidden shapes and invisible/locked ancestors retain normal access rules.
@@ -50,7 +50,7 @@ export function createTextEditing(context) {
     return true
   }
   function create(point) {
-    if (active) throw new CanvasEditError('请先结束当前文字编辑。', 'busy')
+    if (active) throw editError('text.finishFirst', [], { code: 'busy' })
     prepare()
     const id = `shape:${globalThis.crypto.randomUUID()}`, scope = read().focusedGroupId, parent = captureCreationParent(context, point, null, scope)
     session.beginGesture()
@@ -60,7 +60,7 @@ export function createTextEditing(context) {
   }
   function releaseContext() { if (textOwnsFocus(read().inputContext)) inputContext({ owner: 'canvas' }) }
   function update(content, selection = null) {
-    if (!active) throw new CanvasEditError('没有进行中的文字编辑。')
+    if (!active) throw editFault('text', 'No text is being edited.')
     const previous = { content: active.content, selection: active.selection }
     active.content = structuredClone(content); active.selection = selection && structuredClone(selection)
     sync()
@@ -85,7 +85,7 @@ export function createTextEditing(context) {
     publish()
   }
   function preview() {
-    if (!canContinue()) throw new CanvasEditError('编辑目标已锁定或不可见，请保留草稿后重新选择。', 'conflict')
+    if (!canContinue()) throw editError('text.lockedOrHidden', [], { code: 'conflict' })
     if (!session.state.get().isGestureActive) session.beginGesture()
     const shape = index.getRecord(active.id)
     const changedText = !isEqual(active.content, active.original)
@@ -102,7 +102,7 @@ export function createTextEditing(context) {
     active.previewedOpacity = index.getRecord(active.id).opacity
   }
   function changeProps(id, props) {
-    if (active && active.id !== id) throw new CanvasEditError('请先结束当前文字编辑。', 'busy')
+    if (active && active.id !== id) throw editError('text.finishFirst', [], { code: 'busy' })
     if (active?.conflict) return false
     if (active) preview()
     else { prepare(); session.beginGesture() }
@@ -111,13 +111,18 @@ export function createTextEditing(context) {
     publish(); return true
   }
   function autoSize(id, enabled) {
-    if (index.getRecord(id)?.type !== 'text' || !canBegin(id) || typeof enabled !== 'boolean') throw new CanvasEditError('自动大小需要可编辑文字和布尔选项。')
+    if (index.getRecord(id)?.type !== 'text' || !canBegin(id) || typeof enabled !== 'boolean') {
+      throw editFault('text', 'Auto size needs editable text and true or false.')
+    }
     return changeProps(id, { autoSize: enabled, ...(!enabled && { w: getShapeTextLayout(index.getRecord(id)).w }) })
   }
   function style(id, changes) {
     const values = checkedStyles(changes), shape = index.getRecord(id)
-    if (!canBegin(id) || !Object.keys(values).length || Object.keys(values).some(key => !textStyleKeys.has(key) || !supportsStyle(shape, styleDefinitions[key]))) throw new CanvasEditError('文字样式只接受适用的字号、字体和对齐选项。')
-    if (active && active.id !== id) throw new CanvasEditError('请先结束当前文字编辑。', 'busy')
+    if (!canBegin(id) || !Object.keys(values).length
+      || Object.keys(values).some(key => !textStyleKeys.has(key) || !supportsStyle(shape, styleDefinitions[key]))) {
+      throw editFault('text', 'Text style takes only a size, font and alignment that apply.')
+    }
+    if (active && active.id !== id) throw editError('text.finishFirst', [], { code: 'busy' })
     return context.setStyles(values, [id])
   }
   function applyStyles(values, ids) {
@@ -214,6 +219,6 @@ export function createTextEditing(context) {
     if (value?.type === 'style') return style(value.id, value.changes)
     if (value?.type === 'finish') return finish()
     if (value?.type === 'cancel') return cancel()
-    throw new CanvasEditError('未知的文字编辑动作。')
+    throw editFault('text', 'Unknown text editing action.')
   } }
 }

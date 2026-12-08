@@ -1,8 +1,8 @@
 import { screenToCanvas } from '../../renderer/geometry.js'
-import { CanvasEditError } from '../errors.js'
 import { resizeTransform, rotationTransform } from './selection-transform.js'
 import { captureFrameResize, frameFitCommand } from './frame-interaction.js'
 import { selectionHandleCursor } from './selection-handles.js'
+import { editError } from '../words.js'
 
 // One runtime transaction for the entire drag. Each frame restores only this
 // gesture's captured targets before issuing an absolute transform; unrelated
@@ -34,7 +34,8 @@ export function createHandleGesture(context) {
     const distance = Math.hypot(input.point.x - gesture.startScreen.x, input.point.y - gesture.startScreen.y)
     if (!gesture.fit && !gesture.changed && distance <= 4 && !input.longPress) return
     const current = selection.expected(gesture.ids)
-    if (!session.state.get().isGestureActive || current.size !== gesture.expected.size || [...gesture.expected].some(([id, value]) => current.get(id) !== value)) throw new CanvasEditError('手柄目标已被其他操作更改，本次拖动已取消。', 'conflict')
+    if (!session.state.get().isGestureActive || current.size !== gesture.expected.size
+      || [...gesture.expected].some(([id, value]) => current.get(id) !== value)) throw editError('changed.handle', [], { code: 'conflict' })
     if (gesture.fit) {
       if (distance <= 4) return
       // A second press may become an ordinary handle drag instead of a click.

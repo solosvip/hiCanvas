@@ -146,8 +146,8 @@ test('往返拖动不保存空事务；取消框选回到按下以后的选择�
     await f.click(50, 50); f.pointer('down', 50, 50); f.pointer('move', 150, 100, { pointerId: 2 }); await f.pointer('up', 150, 100, { pointerId: 2 })
     assert.equal(f.session.store.get('shape:a').x, 20)
     f.pointer('cancel', 50, 50)
-    assert.throws(() => f.interaction.dispatch({ type: 'key_down', key: 'Escape', time: -1 }), /时间/)
-    assert.throws(() => f.interaction.dispatch({ type: 'key_down', key: 'Escape', time: 0 }), /单调/)
+    assert.throws(() => f.interaction.dispatch({ type: 'key_down', key: 'Escape', time: -1 }), { detail: /Input time/ })
+    assert.throws(() => f.interaction.dispatch({ type: 'key_down', key: 'Escape', time: 0 }), { detail: /never go back/ })
   } finally { f.close() }
 })
 

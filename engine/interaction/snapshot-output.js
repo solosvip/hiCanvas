@@ -1,4 +1,5 @@
 import { canvasOwnsFocus } from './keyboard-input.js'
+import { editError, editFault, editReason, saidOf } from '../words.js'
 
 // Shared read-only lifetime. Each action owns its controller; neither action
 // can cancel another output, change selection, or open a document transaction.
@@ -16,9 +17,9 @@ export function createSnapshotOutput({ session, interaction }) {
     if (state.inputContext?.owner && !canvasOwnsFocus(state.inputContext) && !(origin === 'toolbar' && state.inputContext.owner === 'form')) return 'input-owner'
     return null
   }
-  function cancel() { active?.abort(new Error('输出已取消。')) }
+  function cancel() { active?.abort(editReason('output.cancelled')) }
   async function run({ origin = 'canvas', signal }, produce) {
-    if (!['canvas', 'toolbar'].includes(origin)) throw new Error('输出动作来源无效。')
+    if (!['canvas', 'toolbar'].includes(origin)) throw editFault('output', 'Invalid output origin.')
     const reason = unavailable(origin)
     if (reason) return { status: 'unavailable', reason }
     const controller = new AbortController()
@@ -26,14 +27,18 @@ export function createSnapshotOutput({ session, interaction }) {
     signal?.addEventListener('abort', abort, { once: true })
     if (signal?.aborted) abort()
     active = controller; lastError = null
-    const check = () => { controller.signal.throwIfAborted(); if (disposed) throw new Error('输出会话已关闭。') }
+    const check = () => {
+      controller.signal.throwIfAborted()
+      if (disposed) throw editError('output.closed', [], { code: 'interaction' })
+    }
     try {
       check()
       const selected = [...interaction.state.get().selectedIds]
       const snapshot = structuredClone(session.store.getStoreSnapshot('document'))
       return await produce({ snapshot, selected, signal: controller.signal, check })
     } catch (error) {
-      lastError = Object.freeze({ message: error.message, blockedResources: error.blockedResources || 0, failedResources: error.failedResources || 0 })
+      const { blockedResources = 0, failedResources = 0 } = error
+      lastError = Object.freeze({ ...saidOf(error), blockedResources, failedResources })
       if (controller.signal.aborted) return { status: 'cancelled', ...lastError }
       throw error
     } finally {
@@ -42,7 +47,9 @@ export function createSnapshotOutput({ session, interaction }) {
     }
   }
   return { run, cancel, availability: (origin = 'canvas') => unavailable(origin), read: () => Object.freeze({ busy: !!active, lastError }),
-    assertActive() { if (disposed) throw new Error('输出会话已关闭。') },
+    assertActive() {
+      if (disposed) throw editError('output.closed', [], { code: 'interaction' })
+    },
     dispose() { if (!disposed) { disposed = true; cancel() } },
   }
 }

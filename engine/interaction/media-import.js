@@ -2,6 +2,7 @@ import { screenToCanvas } from '../../renderer/geometry.js'
 import { clampZoom } from './camera-math.js'
 import { captureRecordBasis } from '../record-basis.js'
 import { getRecordDependencies } from '../record-dependencies.js'
+import { editError, editFault } from '../words.js'
 
 // Hosts prepare files and upload bytes; this public entry owns document intent.
 // A ticket captures the revision/selection/camera before asynchronous preparation.
@@ -12,13 +13,15 @@ export const mediaImportWaits = state => Boolean(state.textEditing || state.imag
   || state.temporaryTool || state.mode && state.mode !== 'idle')
 
 export function createMediaImport({ session, interaction, pageId }) {
-  if (!session?.store || !interaction?.state || !pageId) throw new Error('媒体导入需要编辑会话、交互与画布。')
+  if (!session?.store || !interaction?.state || !pageId) throw editFault('media', 'Media import needs a session, an interaction and a page.')
   const blocked = state => session.state.get().isSubmitting || session.state.get().isGestureActive || mediaImportWaits(state)
   return Object.freeze({
     begin({ point, replaceId = null }) {
-      if (!point || ![point.x, point.y].every(Number.isFinite)) throw new Error('媒体落点需要有限坐标。')
+      if (!point || ![point.x, point.y].every(Number.isFinite)) throw editFault('media', 'Where media lands needs finite coordinates.')
       const initial = interaction.state.get(), revision = session.state.get().revision, selection = [...initial.selectedIds]
-      if (blocked(initial) || replaceId && (selection.length !== 1 || selection[0] !== replaceId)) throw new Error('请先结束当前操作并选择待替换的媒体。')
+      if (blocked(initial) || replaceId && (selection.length !== 1 || selection[0] !== replaceId)) {
+        throw editError('media.selectToReplace', [], { code: 'interaction' })
+      }
       const intent = { type: 'media_import_target', pageId, ...(replaceId && { replaceId }) }
       const snapshot = structuredClone(session.store.getStoreSnapshot()), recordBasis = captureRecordBasis(snapshot, getRecordDependencies(snapshot, [intent]))
       const center = screenToCanvas(point, initial.camera)
@@ -27,19 +30,25 @@ export function createMediaImport({ session, interaction, pageId }) {
         get uploadGuard() { return structuredClone({ expectedRevision: revision, recordBasis, intent }) },
         cancel() { complete = true },
         async commit(items) {
-          if (complete) throw new Error('这次媒体导入已结束。')
+          if (complete) throw editError('media.ended', [], { code: 'interaction' })
           complete = true
-          if (!Array.isArray(items) || !items.length || replaceId && items.length !== 1) throw new Error('需要有效媒体项，替换只接受一个文件。')
-          if (items.some(item => !item || ![item.w, item.h].every(n => Number.isFinite(n) && n > 0))) throw new Error('媒体尺寸无效。')
-          if (items.some(item => typeof item.src !== 'string' || !item.src)) throw new Error('准备好的媒体需要有效资源地址。')
+          if (!Array.isArray(items) || !items.length || replaceId && items.length !== 1) throw editError('media.oneToReplace', [], { code: 'interaction' })
+          if (items.some(item => !item || ![item.w, item.h].every(n => Number.isFinite(n) && n > 0))) {
+            throw editError('media.badSize', [], { code: 'interaction' })
+          }
+          if (items.some(item => typeof item.src !== 'string' || !item.src)) throw editFault('media', 'Prepared media needs a valid source address.')
           const kinds = items.map(item => item.mimeType?.startsWith('image/') ? 'image' : item.mimeType?.startsWith('video/') ? 'video' : null)
-          if (kinds.some(kind => !kind) || replaceId && session.store.get(replaceId)?.type !== kinds[0]) throw new Error('媒体类型不支持或与待替换形状不一致。')
-          if (blocked(interaction.state.get()) || JSON.stringify(interaction.state.get().selectedIds) !== JSON.stringify(selection)) throw new Error('上传期间选择已变化，或开始了新的编辑操作，请重试。')
+          if (kinds.some(kind => !kind) || replaceId && session.store.get(replaceId)?.type !== kinds[0]) {
+            throw editError('media.wrongKind', [], { code: 'interaction' })
+          }
+          if (blocked(interaction.state.get()) || JSON.stringify(interaction.state.get().selectedIds) !== JSON.stringify(selection)) {
+            throw editError('media.changed', [], { code: 'interaction' })
+          }
           // Native CDP chooser/drop, isolated 1280×800, 2026-11-26 (#137):
           // 320×180 + 160×320 at (550,420) → (310,260), (630,260).
           // A third 320×180 → (150,260), (470,260), (630,260). No gaps.
           const width = items.reduce((sum, item) => sum + item.w, 0), height = Math.max(...items.map(item => item.h))
-          if (!Number.isFinite(width)) throw new Error('媒体尺寸无效。')
+          if (!Number.isFinite(width)) throw editError('media.badSize', [], { code: 'interaction' })
           let x = center.x - width / 2
           const commands = items.map((item, i) => {
             const kind = kinds[i]

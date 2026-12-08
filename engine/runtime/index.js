@@ -3,7 +3,7 @@ import { getRecordDependencies } from '../record-dependencies.js'
 import { atom } from '@tldraw/state'
 import { createCanvasStore } from '../../model/index.js'
 import { executeCanvasTransaction, MAX_TRANSACTION_COMMANDS } from '../execute.js'
-import { CanvasEditError } from '../errors.js'
+import { editError, editFault, saidError, saidOf } from '../words.js'
 import { loadValidatedCanvasSnapshot } from '../load-snapshot.js'
 import { validateRelationships } from '../relationships.js'
 import { restoreCanvasRecords } from './restore.js'
@@ -28,7 +28,9 @@ export { MAX_REPLAYS } from './changes.js'
  * 宿主先备份 store 的内容，再 discardPending() 加载最新版；在那之前命令和撤销重做先拒绝（code 'pending'）。
  */
 export async function createEditorSession({ transport, actor }) {
-  if (typeof actor !== 'string' || !actor.trim() || !transport || ['read', 'commit', 'subscribe'].some(key => typeof transport[key] !== 'function')) throw new CanvasEditError('运行时需要非空操作者和读取、提交、订阅接口。')
+  if (typeof actor !== 'string' || !actor.trim() || !transport || ['read', 'commit', 'subscribe'].some(key => typeof transport[key] !== 'function')) {
+    throw editFault('runtime', 'The runtime needs a non-empty actor and read, commit and subscribe ports.')
+  }
   const store = createCanvasStore()
   const state = atom('hiCanvas editor session', Object.freeze({
     revision: null, isGestureActive: false, isSubmitting: false, lastError: null, pending: null, history: Object.freeze({ undo: false, redo: false }),
@@ -50,10 +52,10 @@ export async function createEditorSession({ transport, actor }) {
 
   const pendingState = () => pending && Object.freeze({ reason: pending.reason, records: changedIds(pending.changes).length, error: pending.error })
   function status(patch) { state.set(Object.freeze({ ...state.get(), ...patch, pending: pendingState() })) }
-  function open() { if (closed) throw new CanvasEditError('编辑器运行时已关闭。', 'disposed') }
+  function open() { if (closed) throw editError('runtime.closed', [], { code: 'disposed' }) }
   function idle() {
     open()
-    if (state.get().isSubmitting) throw new CanvasEditError('编辑操作正在提交。', 'busy')
+    if (state.get().isSubmitting) throw editError('runtime.submitting', [], { code: 'busy' })
   }
   function schedule(fn) {
     const next = queue.then(() => { open(); return fn() })
@@ -64,7 +66,7 @@ export async function createEditorSession({ transport, actor }) {
   // Unsaved work that cannot simply be sent again: the host backs it up first.
   const stuck = () => pending !== null && pending.reason !== 'unsaved'
   function notStuck() {
-    if (stuck()) throw new CanvasEditError('没保存上的改动和服务端对不上，请先备份再放弃。', 'pending')
+    if (stuck()) throw editError('runtime.stuck', [], { code: 'pending' })
   }
   // Undoes one gesture on the shown records, back to what it found.
   function revert(changes) {
@@ -74,11 +76,14 @@ export async function createEditorSession({ transport, actor }) {
       if (back.length) store.put(back)
     }, false)
   }
-  const conflictOf = (cause, what) => new CanvasEditError(`${what}与服务端冲突：${cause.message}`, 'conflict', { cause })
+  const conflictOf = (cause, what) => editError(what, [saidOf(cause)], { code: 'conflict', cause })
+  // The gesture ended before it was saved: why, as the runtime last said it.
+  const gestureOver = last => last ? saidError(saidOf(last), 'conflict')
+    : editError('runtime.gestureOver', [], { code: 'conflict' })
   // `retryStuck`: unsaved work stuck in a conflict is tried again on the server's latest.
   function receive(value, { retryStuck = false } = {}) {
     open()
-    if (typeof value?.revision !== 'string' || !value.revision) throw new CanvasEditError('服务端返回了无效版本。')
+    if (typeof value?.revision !== 'string' || !value.revision) throw editFault('runtime', 'The service answered without a valid revision.')
     const loaded = loadValidatedCanvasSnapshot(value.snapshot)
     let checked
     try {
@@ -99,7 +104,7 @@ export async function createEditorSession({ transport, actor }) {
         display = replay.snapshot
         pending = { ...pending, changes: replay.changes, reason: 'unsaved' }
       } catch (cause) {
-        conflict = conflictOf(cause, '没保存上的改动')
+        conflict = conflictOf(cause, 'runtime.unsavedConflict')
         reported = errorData(conflict)
         pending = { ...pending, reason: 'conflict', error: reported }
       }
@@ -110,7 +115,7 @@ export async function createEditorSession({ transport, actor }) {
         display = replay.snapshot
         gesture = replay.changes
       } catch (cause) {
-        conflict = conflictOf(cause, '手势')
+        conflict = conflictOf(cause, 'runtime.gestureConflict')
         reported = errorData(conflict)
         gesture = null
       }
@@ -131,13 +136,13 @@ export async function createEditorSession({ transport, actor }) {
   }
   function beginGesture() {
     idle()
-    if (gesture) throw new CanvasEditError('已有手势尚未结束。', 'busy')
+    if (gesture) throw editError('runtime.gestureActive', [], { code: 'busy' })
     gesture = emptyChanges()
     status({ isGestureActive: true, lastError: null })
   }
   function preview(commands) {
     idle()
-    if (!gesture) throw new CanvasEditError('请先开始一次手势。')
+    if (!gesture) throw editFault('runtime', 'Begin a gesture first.')
     try {
       const result = executeLiveCommands(store, pageId, commands)
       gesture = netChanges([gesture, result.changes])
@@ -165,7 +170,7 @@ export async function createEditorSession({ transport, actor }) {
         const conflict = receive(latest, { retryStuck: true })
         if (conflict) throw conflict
       }
-      if (!gesture && !pending) throw new CanvasEditError(state.get().lastError?.message || '手势已结束。', 'conflict')
+      if (!gesture && !pending) throw gestureOver(state.get().lastError)
       const commands = changesToCommands(unsavedWork())
       if (!commands.length) {
         gesture = null
@@ -173,7 +178,7 @@ export async function createEditorSession({ transport, actor }) {
         status({ isGestureActive: false, lastError: null })
         return { revision: confirmed.revision, changes: emptyChanges(), results: [] }
       }
-      if (commands.length > MAX_TRANSACTION_COMMANDS) throw new CanvasEditError('改动太多，无法一次提交', 'limit')
+      if (commands.length > MAX_TRANSACTION_COMMANDS) throw editError('runtime.tooMuch', [], { code: 'limit' })
       for (let replay = 0; ; replay++) {
         try {
           const sentOn = confirmed.revision
@@ -191,7 +196,7 @@ export async function createEditorSession({ transport, actor }) {
           if (error.code !== 'conflict') throw error
           const conflict = await refreshNow()
           if (conflict) throw conflict
-          if (replay >= MAX_REPLAYS) throw new CanvasEditError('服务端持续变化，已达到手势重放上限。', 'conflict')
+          if (replay >= MAX_REPLAYS) throw editError('runtime.replayLimit', [], { code: 'conflict' })
         }
       }
     } catch (error) {
@@ -248,20 +253,20 @@ export async function createEditorSession({ transport, actor }) {
   }
   function commitGesture() {
     idle()
-    if (!gesture) return Promise.reject(new CanvasEditError('没有进行中的手势。'))
+    if (!gesture) return Promise.reject(editFault('runtime', 'No gesture is in progress.'))
     return submitting(() => save({ keptIsDone: true }))
   }
   // Unsaved work, sent again on the server's latest version; fails while it stays unsaved.
   function retry() {
     idle()
-    if (gesture) throw new CanvasEditError('请先结束当前手势，再重试保存。', 'busy')
+    if (gesture) throw editError('runtime.finishBeforeRetry', [], { code: 'busy' })
     if (!pending) return Promise.resolve(null)
     return submitting(() => save({ keptIsDone: false }))
   }
   // Gives up the unsaved work and shows the server's version.
   function discardPending() {
     idle()
-    if (gesture) throw new CanvasEditError('请先结束当前手势，再放弃没保存的改动。', 'busy')
+    if (gesture) throw editError('runtime.finishBeforeDiscard', [], { code: 'busy' })
     if (!pending) return
     pending = null
     restore(confirmed.snapshot)
@@ -284,13 +289,15 @@ export async function createEditorSession({ transport, actor }) {
   }
   function commitCommands(commands, { expectedRevision = confirmed.revision, recordBasis } = {}) {
     idle()
-    if (gesture) throw new CanvasEditError('请先结束当前手势，再提交命令。', 'busy')
+    if (gesture) throw editError('runtime.finishBeforeSubmit', [], { code: 'busy' })
     notStuck()
-    if (!Array.isArray(commands) || !commands.length || commands.length > MAX_TRANSACTION_COMMANDS) throw new CanvasEditError('命令数量无效或超过上限。', 'limit')
+    if (!Array.isArray(commands) || !commands.length || commands.length > MAX_TRANSACTION_COMMANDS) {
+      throw editError('runtime.commandLimit', [], { code: 'limit' })
+    }
     const input = structuredClone(commands), basis = recordBasis === undefined ? undefined : structuredClone(recordBasis)
     const check = expected => {
       if (basis !== undefined) assertRecordBasis(confirmed.snapshot, basis, getRecordDependencies(confirmed.snapshot, input))
-      else if (expected !== confirmed.revision) throw new CanvasEditError('画板版本已变化。', 'conflict')
+      else if (expected !== confirmed.revision) throw editError('runtime.revisionChanged', [], { code: 'conflict' })
     }
     if (!pending) check(expectedRevision)
     status({ lastError: null })
@@ -301,7 +308,7 @@ export async function createEditorSession({ transport, actor }) {
         check(expected)
         const reply = await transport.commit({ expectedRevision: basis === undefined ? expected : confirmed.revision, commands: input, actor,
           ...(basis !== undefined && { recordBasis: basis }) })
-        if (basis !== undefined && !reply.snapshot) throw new CanvasEditError('记录确认缺少实际保存快照；已刷新，请核对结果。', 'invalid-record-basis')
+        if (basis !== undefined && !reply.snapshot) throw editError('runtime.basisUnconfirmed', [], { code: 'invalid-record-basis' })
         open()
         const snapshot = reply.snapshot || executeCanvasTransaction(confirmed.snapshot, changesToCommands(reply.changes)).snapshot
         receive({ snapshot, revision: reply.revision, history: reply.history })
@@ -319,10 +326,10 @@ export async function createEditorSession({ transport, actor }) {
   }
   async function moveHistory(direction) {
     idle()
-    if (gesture) throw new CanvasEditError('请先结束当前手势，再撤销或重做。', 'busy')
+    if (gesture) throw editError('runtime.finishBeforeHistory', [], { code: 'busy' })
     notStuck()
     if (typeof transport[direction] !== 'function') {
-      const error = new CanvasEditError(`宿主不支持${direction === 'undo' ? '撤销' : '重做'}。`, 'unsupported')
+      const error = editFault('unsupported', `The host cannot ${direction}.`)
       status({ lastError: errorData(error) })
       throw error
     }

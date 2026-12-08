@@ -119,7 +119,7 @@ test('工具栏起手严格校验工具与变体，后续移动仍受归一化�
     for (const options of [null,{}, {toolId:'unknown'},{toolId:'hand'},{toolId:'geo',geo:'unknown'},{toolId:'frame',geo:'cloud'},{toolId:'geo',point:{x:1,y:2}}]) assert.throws(()=>f.interaction.beginToolDrag(options))
     assert.deepEqual(f.interaction.state.get(),before)
     f.interaction.beginToolDrag({toolId:'geo',geo:'star'}); f.pointer('down',876,768)
-    assert.throws(()=>f.interaction.dispatch({type:'pointer_move',time:0,point:{x:500,y:350}}),/单调/)
+    assert.throws(()=>f.interaction.dispatch({type:'pointer_move',time:0,point:{x:500,y:350}}),{detail:/never go back/})
     f.pointer('cancel',500,350)
     assert.deepEqual(f.current(),f.initial)
   } finally { f.close() }

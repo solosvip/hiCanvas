@@ -1,7 +1,7 @@
 import { canvasActions, planCanvasAction } from '../actions/index.js'
-import { CanvasEditError } from '../errors.js'
 import { findCanvasShortcut, matchesCanvasShortcut } from './shortcuts.js'
 import { textOwnsFocus } from './keyboard-input.js'
+import { editError, editFault } from '../words.js'
 
 const changed = diff => Object.values(diff).some(records => Object.keys(records).length)
 const unavailable = reason => ({ status: 'unavailable', reason })
@@ -9,7 +9,9 @@ const unavailable = reason => ({ status: 'unavailable', reason })
 // The only action-to-runtime adapter. Menus and keyboard use the same planner
 // and preview/commit path; held arrow keys merely extend this same transaction.
 export function createSelectionActions({ session, targets, selection, duplicates, snapping, clipboard, output, read, change, report, pageId }) {
-  if (output && (typeof output.run !== 'function' || typeof output.availability !== 'function')) throw new Error('画布输出端口需要执行与可用性查询。')
+  if (output && (typeof output.run !== 'function' || typeof output.availability !== 'function')) {
+    throw editFault('selection', 'The canvas output port needs run and availability.')
+  }
   let held = null, disposed = false
   function context() {
     const state = read()
@@ -89,7 +91,9 @@ export function createSelectionActions({ session, targets, selection, duplicates
   }
   function checkHeldBasis() {
     const actual = selection.expected(held.ids)
-    if (!session.state.get().isGestureActive || actual.size !== held.expected.size || [...actual].some(([id, value]) => held.expected.get(id) !== value)) throw new CanvasEditError('微移目标已被其他操作修改。', 'conflict')
+    if (!session.state.get().isGestureActive || actual.size !== held.expected.size || [...actual].some(([id, value]) => held.expected.get(id) !== value)) {
+      throw editError('changed.nudge', [], { code: 'conflict' })
+    }
   }
   function release(input) {
     if (!held?.keys.delete(input.key.toLowerCase())) return null
@@ -111,7 +115,7 @@ export function createSelectionActions({ session, targets, selection, duplicates
     // not greyed for a moment while a save or a drag is under way, which would take the focus off
     // the button just pressed; pressed then, it does nothing.
     available(id) {
-      if (!canvasActions.some(action => action.id === id)) throw new CanvasEditError(`未知操作：${id}。`)
+      if (!canvasActions.some(action => action.id === id)) throw editFault('selection', `Unknown action: ${id}.`)
       const blocked = reason()
       return availability(id, ['submitting', 'pointer-gesture'].includes(blocked) ? null : blocked, context()).available
     },

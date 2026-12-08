@@ -1,8 +1,8 @@
 import { getIndexAbove } from '@tldraw/utils'
 import { b64Vecs } from '@tldraw/tlschema'
 import { screenToCanvas } from '../../renderer/geometry.js'
-import { CanvasEditError } from '../errors.js'
 import { createStrokeInput, strokePressure } from './stroke-input.js'
+import { editError } from '../words.js'
 
 const toLocal = (point, r) => {
   const x = point.x - r.x, y = point.y - r.y, c = Math.cos(r.rotation), s = Math.sin(r.rotation)
@@ -28,7 +28,9 @@ function createStrokeTool({ session, index, targets, pick, read, change, report,
     return { x: local.x - shape.x, y: local.y - shape.y, z: strokePressure(input) }
   }
   function check() {
-    if (!session.state.get().isGestureActive || gesture.parents.some(([id, value]) => JSON.stringify(index.getRecord(id)) !== value)) throw new CanvasEditError('笔画所属画框或分组已改变，本次笔画已取消。', 'conflict')
+    if (!session.state.get().isGestureActive || gesture.parents.some(([id, value]) => JSON.stringify(index.getRecord(id)) !== value)) {
+      throw editError('changed.stroke', [], { code: 'conflict' })
+    }
   }
   function preview(complete = false) {
     check()

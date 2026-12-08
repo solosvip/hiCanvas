@@ -54,7 +54,7 @@ test('视角操作能不能做跟着状态走：在 100% 时不能回 100%，没
     assert.deepEqual(['zoom-in', 'zoom-out', 'reset-zoom', 'fit-all', 'fit-selection', 'return-content'].map(can), [true, true, false, false, false, false])
     empty.interaction.navigate('zoom-in'); empty.frame(1000)
     assert.equal(can('reset-zoom'), true)
-    assert.throws(() => can('spin'), /未知视角操作/)
+    assert.throws(() => can('spin'), { detail: /Unknown view action/ })
   } finally { empty.close() }
   const f = await creationFixture({ commands: [shape('shape:a', 100, 100)] })
   try {

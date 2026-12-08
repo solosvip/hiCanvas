@@ -1,6 +1,5 @@
 import { matchesCanvasShortcut } from './shortcuts.js'
 import { screenToCanvas } from '../../renderer/geometry.js'
-import { CanvasEditError } from '../errors.js'
 import { editableImage, imageCrop, imageSourceSize, imageCropZoom } from '../commands/crop-image.js'
 import { describeSelection, fitCrop, fittedHandles, hitSelectionHandle, selectionHandleCursor } from './selection-handles.js'
 import { createHandleGesture } from './handle-gesture.js'
@@ -8,6 +7,7 @@ import { isTouch } from './point-handles.js'
 import { pointInFrame } from './selection-frame.js'
 import { resizedImageCrop } from './crop-resize.js'
 import { holdsCommand } from './modifiers.js'
+import { editError, editFault } from '../words.js'
 
 const dragging = new Set(['crop-resizing', 'crop-moving'])
 // 2026-12-01, isolated legacy with native input (N03-N07). The frame is there while a
@@ -47,12 +47,14 @@ export function createImageCrop(context, requestFocus) {
   function begin(id = read().selectedIds.length === 1 ? read().selectedIds[0] : null) {
     if (gesture && !read().croppingId) cancel()
     const shape = editableImage(session.store, id)
-    if (session.state.get().isSubmitting || session.state.get().isGestureActive) throw new CanvasEditError('请先结束当前手势。', 'busy')
+    if (session.state.get().isSubmitting || session.state.get().isGestureActive) throw editError('crop.finishFirst', [], { code: 'busy' })
     change({ croppingId: shape.id, selectedIds: [shape.id], cropAspectRatio: shape.props.crop?.isCircle ? 1 : null, mode: 'cropping', lastError: null })
   }
   function verify() {
     const now = selection.expected([gesture.shape.id])
-    if (!session.state.get().isGestureActive || now.size !== gesture.expected.size || [...gesture.expected].some(([id, value]) => now.get(id) !== value)) throw new CanvasEditError('裁剪目标已被其他操作更改。', 'conflict')
+    if (!session.state.get().isGestureActive || now.size !== gesture.expected.size || [...gesture.expected].some(([id, value]) => now.get(id) !== value)) {
+      throw editError('changed.crop', [], { code: 'conflict' })
+    }
   }
   function preview(command) {
     verify()
@@ -117,7 +119,7 @@ export function createImageCrop(context, requestFocus) {
     return Promise.resolve()
   }
   function actionGesture(kind) {
-    if (gesture || turn.active || !read().croppingId) throw new CanvasEditError('请先进入裁剪并结束当前手势。', 'busy')
+    if (gesture || turn.active || !read().croppingId) throw editError('crop.enterFirst', [], { code: 'busy' })
     const shape = editableImage(session.store, read().croppingId)
     session.beginGesture()
     gesture = { kind, shape, expected: selection.expected([shape.id]) }
@@ -129,7 +131,7 @@ export function createImageCrop(context, requestFocus) {
     if (action?.type === 'cancel') return gesture || turn.active ? cancel() : finish()
     if (action?.type === 'zoom_begin') return actionGesture('zoom')
     if (action?.type === 'zoom') {
-      if (gesture?.kind !== 'zoom') throw new CanvasEditError('请先开始缩放取景。')
+      if (gesture?.kind !== 'zoom') throw editFault('crop', 'Begin zooming the crop first.')
       preview({ operation: 'zoom', value: action.value }); gesture.changed = true; return
     }
     if (action?.type === 'zoom_end') return endGesture()
@@ -139,7 +141,7 @@ export function createImageCrop(context, requestFocus) {
       const ratio = action.type === 'aspect' && action.preset !== 'original' ? current().props.w / current().props.h : null
       return endGesture().then(() => change({ cropAspectRatio: ratio }))
     }
-    throw new CanvasEditError('未知裁剪交互。')
+    throw editFault('crop', 'Unknown crop interaction.')
   }
   return { describe, cancel, finish, begin, action, zoom: id => { const shape = session.store.get(id); return shape?.type === 'image' ? imageCropZoom(shape) : 0 },
     dispatch(input) {

@@ -1,6 +1,6 @@
 import { screenToCanvas } from '../../renderer/geometry.js'
-import { CanvasEditError } from '../errors.js'
 import { captureCreationParent } from './creation-parent.js'
+import { editError } from '../words.js'
 
 // .scratch/annotation-observation/runs/observe-1795815293496 O03/O04:
 // minimum 8 CSS px; scale-1 bend clamp(length*.12,16,48), signed by
@@ -24,7 +24,9 @@ export function createAnnotationTool(context) {
   function preview(input, complete = false) {
     const g = gesture
     if (!g || input.pointerId !== g.pointerId) return
-    if (!session.state.get().isGestureActive || !g.parent.matches() || g.expected && JSON.stringify(index.getRecord(g.id)) !== g.expected) throw new CanvasEditError('标注草稿或父级已被其他编辑改变。', 'conflict')
+    if (!session.state.get().isGestureActive || !g.parent.matches() || g.expected && JSON.stringify(index.getRecord(g.id)) !== g.expected) {
+      throw editError('changed.annotation', [], { code: 'conflict' })
+    }
     const point = screenToCanvas(input.point, read().camera), end = { x: point.x - g.point.x, y: point.y - g.point.y }
     g.length = Math.hypot(input.point.x - g.screen.x, input.point.y - g.screen.y)
     const props = { end, bend: complete ? bendFor(end) : 0 }

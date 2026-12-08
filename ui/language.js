@@ -1,20 +1,22 @@
 import { createContext, createElement as h, useContext } from 'react'
 import { useValue } from '@tldraw/state-react'
+import { describeEdit } from '../engine/index.js'
 import { uiText } from './text.js'
 import { uiTextEn } from './text-en.js'
 
 // The interface's words in the 界面语言 (spec #536): the editing layer's `language` preference
 // picks the table, `UiLanguage` (at the root of an interface) follows it and `useUiText` gives a
 // part its words. What the host's ports fail with is said by the host (`describe(error, language)`,
-// ADR 0023): `useDescribe` gives a part that, words as they are, nothing as nothing.
+// ADR 0023): `useDescribe` gives a part that, words as they are, nothing as nothing. Without a
+// host's, the editing layer's own failures are still said in its words, others by their message.
 const tables = Object.freeze({ 'zh-cn': uiText, en: uiTextEn })
 const textFor = language => tables[language] ?? uiText
 
 const Language = createContext('zh-cn')
-const ownMessage = said => said?.message ?? ''
-const Describe = createContext(ownMessage)
+// Without the host's: the editing layer's own in its words, anything else by its message.
+const Describe = createContext(describeEdit)
 
-export function UiLanguage({ interaction, describe = ownMessage, children }) {
+export function UiLanguage({ interaction, describe = describeEdit, children }) {
   const language = useValue('ui language', () => interaction.state.get().language, [interaction])
   return h(Language.Provider, { value: language }, h(Describe.Provider, { value: describe }, children))
 }

@@ -1,6 +1,7 @@
 import { createConnectionContext, getShapePageBounds } from '../../renderer/geometry.js'
 import { pageFor } from '../media-target.js'
 import { isGeneratedHtmlEmbed } from '../generated-html.js'
+import { editError, editFault } from '../words.js'
 
 const expand = (b, p) => ({ x: b.x - p, y: b.y - p, w: b.w + p * 2, h: b.h + p * 2 })
 const intersects = (a, b) => a.x <= b.x + b.w && a.x + a.w >= b.x && a.y <= b.y + b.h && a.y + a.h >= b.y
@@ -13,17 +14,17 @@ export function annotationPlan(snapshot, targetId) {
   // target, rather than guessing whether its renderer will contain pixels.
   const slides = target?.type === 'frame' && target.meta?.cowartAiSlides === true
   if (target?.typeName !== 'shape' || !(target.type === 'image' || isGeneratedHtmlEmbed(target) || slides)) {
-    throw new Error('请选择图片、已生成网页或影片、幻灯片后再汇集标注。')
+    throw editError('annotation.selectTarget', [], { code: 'interaction' })
   }
   const pageId = pageFor(records, target)
-  if (!pageId) throw new Error('标注目标不属于有效画布。')
+  if (!pageId) throw editFault('annotation', 'The annotation target is not on a page.')
   const context = createConnectionContext(Object.values(records)), boxes = new Map()
   const box = id => {
     if (!boxes.has(id)) boxes.set(id, getShapePageBounds(snapshot, id, context))
     return boxes.get(id)
   }
   const bounds = box(targetId)
-  if (!bounds) throw new Error('无法读取当前内容的画布位置。')
+  if (!bounds) throw editError('annotation.whereUnknown', [], { code: 'interaction' })
   // .scratch/annotation-observation/runs/observe-1795815564692 O10/O15,
   // observe-1795815674628 O10: page AABB; margin clamp(long edge,160,720),
   // inclusive contact, independent of camera/DPR and ancestor frame clipping.
@@ -44,8 +45,12 @@ export function annotationPlan(snapshot, targetId) {
 }
 
 export function checkAnnotationSize({ width, height }) {
-  if (!Number.isSafeInteger(width) || !Number.isSafeInteger(height) || width < 1 || height < 1) throw new Error('标注截图预检没有有效的实际宽高。')
+  if (!Number.isSafeInteger(width) || !Number.isSafeInteger(height) || width < 1 || height < 1) {
+    throw editFault('annotation', 'The annotation capture preflight gave no valid size.')
+  }
   // observe-1795815733593 O18 / observe-1795815452031 O19:
   // 4096 per edge and 16,000,000 pixels are inclusive, independent limits.
-  if (width > limits.edge || height > limits.edge || width * height > limits.pixels) throw Object.assign(new Error(`标注截图 ${width}×${height} 超过4096px边长或1600万像素上限；请缩小图片或移近标注后重试。`), { code: 'annotation-size-limit', width, height, limits })
+  if (width > limits.edge || height > limits.edge || width * height > limits.pixels) {
+    throw Object.assign(editError('annotation.tooLarge', [width, height], { code: 'annotation-size-limit' }), { width, height, limits })
+  }
 }

@@ -1,6 +1,6 @@
 import { isEqual } from '@tldraw/utils'
 import { squashRecordDiffs } from '@tldraw/store'
-import { CanvasEditError } from '../errors.js'
+import { editError } from '../words.js'
 import { executeCanvasTransaction } from '../execute.js'
 
 export const MAX_REPLAYS = 2
@@ -22,9 +22,9 @@ export function changesToCommands(changes) {
 
 // 按整条记录判断重叠；本来不存在的 ID 被创建也属于冲突。
 export function assertUnchanged(records, changes) {
-  for (const id of Object.keys(changes.added)) if (Object.hasOwn(records, id)) throw new CanvasEditError(`记录 ${id} 已被别人创建。`, 'conflict')
+  for (const id of Object.keys(changes.added)) if (Object.hasOwn(records, id)) throw editError('runtime.recordCreated', [id], { code: 'conflict' })
   for (const [id, before] of [...Object.entries(changes.removed), ...Object.entries(changes.updated).map(([id, [before]]) => [id, before])]) {
-    if (!isEqual(records[id], before)) throw new CanvasEditError(`记录 ${id} 已被别人修改或删除。`, 'conflict')
+    if (!isEqual(records[id], before)) throw editError('runtime.recordChanged', [id], { code: 'conflict' })
   }
 }
 
@@ -41,7 +41,7 @@ export function alreadySaved(records, changes) {
 export function replayOnto(snapshot, changes) {
   assertUnchanged(snapshot.store, changes)
   const replay = executeCanvasTransaction(snapshot, changesToCommands(changes)), allowed = new Set(changedIds(changes))
-  if (changedIds(replay.changes).some(id => !allowed.has(id))) throw new CanvasEditError('手势重放会连带修改别人的记录。', 'conflict')
+  if (changedIds(replay.changes).some(id => !allowed.has(id))) throw editError('runtime.replayReaches', [], { code: 'conflict' })
   return { snapshot: replay.snapshot, changes: netChanges([replay.changes]) }
 }
 

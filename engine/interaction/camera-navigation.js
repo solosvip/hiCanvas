@@ -3,6 +3,7 @@ import { anchoredZoom, centerOf, checkedViewport, fitCamera, stepZoom } from './
 import { createCameraMotion } from './camera-motion.js'
 import { createCameraPan } from './camera-pan.js'
 import { createZoomTool } from './camera-zoom-tool.js'
+import { editFault } from '../words.js'
 
 // The input device, 反转缩放 and 减少动画 are read from the state as they are now (preferences.js).
 export function createCameraNavigation({ session, read, change, content, cancelTool, setTool }) {
@@ -25,7 +26,7 @@ export function createCameraNavigation({ session, read, change, content, cancelT
   }))
   function move(action) {
     const value = moves.get(action)
-    if (!value) throw new Error('未知视角操作。')
+    if (!value) throw editFault('view', 'Unknown view action.')
     return value
   }
   function navigate(action, anchor = null, time = 0) {

@@ -1,8 +1,8 @@
 import { screenToCanvas } from '../../renderer/geometry.js'
 import { createEraserTargets } from './eraser-targets.js'
 import { hitTolerance } from './pick.js'
-import { CanvasEditError } from '../errors.js'
 import { appendTrailPoint, describeTrail } from './pointer-trail.js'
+import { editError } from '../words.js'
 
 // Legacy native: documents stay intact while held; one release deletes all
 // preview roots in one existing command/transaction. Cancellation has no undo.
@@ -72,7 +72,7 @@ export function createEraserTool({ session, index, targets, read, change, report
       // held target changing yet. Retain its first-hit basis without scans.
       // Never cancel runtime from a Store interceptor: receive is still active.
       if (hits.changed(changes, gesture.basis)) {
-        gesture.invalid = new CanvasEditError('擦除目标、后代或绑定已改变，本次擦除取消。', 'conflict')
+        gesture.invalid = editError('changed.erase', [], { code: 'conflict' })
         tail = null; publish([]); report(gesture.invalid)
       } else publish(read().erasingIds.filter(hits.allowed))
     },

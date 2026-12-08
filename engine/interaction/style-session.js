@@ -3,7 +3,7 @@ import { checkedStyles, planStyles } from './style-actions.js'
 import { queryStyles, styleShapes } from './style-query.js'
 import { findCanvasShortcut } from './shortcuts.js'
 import { textOwnsFocus } from './keyboard-input.js'
-import { CanvasEditError } from '../errors.js'
+import { editError } from '../words.js'
 
 export function createStyleSession({ read, change, targets, session, report, textEditing, creation }) {
   let disposed = false
@@ -69,7 +69,7 @@ export function createStyleSession({ read, change, targets, session, report, tex
     setCreationGeo(geo) {
       const values = checkedStyles({ geo })
       if (geo === read().styles.next.geo) return
-      if (blocked() || read().textEditing) throw new CanvasEditError('正在进行其他编辑，暂时不能改几何默认。', 'busy')
+      if (blocked() || read().textEditing) throw editError('style.busy', [], { code: 'busy' })
       adopt(values)
     },
     get,

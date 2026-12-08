@@ -1,5 +1,5 @@
 import { b64Vecs } from '@tldraw/tlschema'
-import { CanvasEditError } from '../errors.js'
+import { editError } from '../words.js'
 
 const distance = (a, b) => Math.hypot(b.x - a.x, b.y - a.y)
 const same = (a, b) => distance(a, b) < 1e-9
@@ -8,14 +8,16 @@ const copy = p => ({ ...p })
 function encodePath(points) {
   const safe = []
   for (const point of points) {
-    if (![point.x, point.y, point.z].every(n => Number.isFinite(n) && Number.isFinite(Math.fround(n)))) throw new CanvasEditError('笔迹坐标超出可保存范围。', 'limit')
+    if (![point.x, point.y, point.z].every(n => Number.isFinite(n) && Number.isFinite(Math.fround(n)))) {
+      throw editError('stroke.outOfRange', [], { code: 'limit' })
+    }
     const previous = safe.at(-1)
     // MIT b64Vecs stores the first point as Float32 and later differences as
     // Float16. A 3500 CSS px line at5% spans70000 page units, over65504.
     // Insert collinear samples before encoding, leaving rendering/scale rules
     // alone. Bound pathological jumps so malformed input cannot block a frame.
     const steps = previous ? Math.ceil(Math.max(Math.abs(point.x - previous.x), Math.abs(point.y - previous.y)) / 32752) : 1
-    if (!Number.isFinite(steps) || steps > 4096) throw new CanvasEditError('本次笔迹跳跃过大，请缩小跨度后重试。', 'limit')
+    if (!Number.isFinite(steps) || steps > 4096) throw editError('stroke.jumpTooFar', [], { code: 'limit' })
     for (let i = 1; previous && i < steps; i++) safe.push({ x: previous.x + (point.x - previous.x) * i / steps, y: previous.y + (point.y - previous.y) * i / steps, z: previous.z + (point.z - previous.z) * i / steps })
     safe.push(copy(point))
   }

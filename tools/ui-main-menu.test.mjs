@@ -101,7 +101,7 @@ test('「透明」经编辑层读、改输出端口的开关；没有开关的�
   const bare = await fixture(shapes, { run: () => ({ status: 'complete' }), availability: () => null })
   try {
     assert.equal(bare.interaction.getOutputBackground(), null)
-    assert.throws(() => bare.interaction.setOutputBackground(false), /没有背景开关/)
+    assert.throws(() => bare.interaction.setOutputBackground(false), { detail: /no background switch/ })
   } finally { bare.close() }
 })
 

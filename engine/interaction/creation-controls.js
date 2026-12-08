@@ -1,5 +1,6 @@
 import { findCanvasShortcut } from './shortcuts.js'
 import { geometryVariants, creationToolIds, centredToolIds } from './creation-presets.js'
+import { editFault } from '../words.js'
 
 // Product choices stay in the interaction atom. They never become commands,
 // preferences in a document record, or entries in an actor's undo history.
@@ -16,11 +17,13 @@ export function createCreationControls({ read, change, switchTool, canUseTool, s
     return 'toolbar'
   }
   // A toolbar button's { toolId, geo? }: a tool `open` says may be used, a shape for the geometry tool alone.
-  function checkButton(options, open = canUseTool, closed = '工具未向本产品开放。') {
+  function checkButton(options, open = canUseTool, closed = 'That tool is not open in this product.') {
     const shaped = options && typeof options === 'object' && !Array.isArray(options) && Object.keys(options).every(key => ['toolId', 'geo'].includes(key))
-    if (!shaped) throw new Error('工具栏按钮需要工具及可选几何变体。')
-    if (!open(options.toolId)) throw new Error(closed)
-    if (Object.hasOwn(options, 'geo') && (options.toolId !== 'geo' || !geometryVariants.includes(options.geo))) throw new Error('未知或不适用的几何变体。')
+    if (!shaped) throw editFault('toolbar', 'A toolbar button needs a tool, and a shape for the geometry tool.')
+    if (!open(options.toolId)) throw editFault('toolbar', closed)
+    if (Object.hasOwn(options, 'geo') && (options.toolId !== 'geo' || !geometryVariants.includes(options.geo))) {
+      throw editFault('toolbar', 'Unknown shape, or one for another tool.')
+    }
   }
   // The button's tool, with its shape for the geometry tool, as the tool now in use.
   function takeButton(options, open, closed) {
@@ -30,7 +33,11 @@ export function createCreationControls({ read, change, switchTool, canUseTool, s
   }
   function beginToolDrag(options) {
     toolbarTool = options?.toolId
-    try { takeButton(options, id => creationToolIds.includes(id) && canUseTool(id), '创建工具未向本产品开放。') } finally { toolbarTool = null }
+    try {
+      takeButton(options, id => creationToolIds.includes(id) && canUseTool(id), 'That creation tool is not open in this product.')
+    } finally {
+      toolbarTool = null
+    }
   }
   // A toolbar button chosen without a pointer (#438): what a click on it does. The geometry tool
   // takes its shape; an AI frame tool makes its frame in the middle of the view (a click, which the
@@ -48,15 +55,19 @@ export function createCreationControls({ read, change, switchTool, canUseTool, s
     change({ creation: Object.freeze({ ...read().creation, recentTool }) })
   }
   function setOptions(patch) {
-    if (!patch || typeof patch !== 'object' || Array.isArray(patch) || Object.keys(patch).some(key => !['geo', 'toolLocked', 'dynamicSize'].includes(key))) throw new Error('创建选项需要已知的属性。')
-    if (Object.hasOwn(patch, 'geo') && !geometryVariants.includes(patch.geo)) throw new Error('未知的几何变体。')
-    for (const key of ['toolLocked', 'dynamicSize']) if (Object.hasOwn(patch, key) && typeof patch[key] !== 'boolean') throw new Error('工具锁和动态尺寸需要布尔值。')
+    if (!patch || typeof patch !== 'object' || Array.isArray(patch) || Object.keys(patch).some(key => !['geo', 'toolLocked', 'dynamicSize'].includes(key))) {
+      throw editFault('toolbar', 'Creation options take only known names.')
+    }
+    if (Object.hasOwn(patch, 'geo') && !geometryVariants.includes(patch.geo)) throw editFault('toolbar', 'Unknown shape.')
+    for (const key of ['toolLocked', 'dynamicSize']) {
+      if (Object.hasOwn(patch, key) && typeof patch[key] !== 'boolean') throw editFault('toolbar', 'Tool lock and dynamic size must be true or false.')
+    }
     if (Object.hasOwn(patch, 'geo')) setGeo(patch.geo)
     change({ creation: Object.freeze({ ...read().creation, ...patch }) })
   }
   function useRecentTool() {
     const recent = read().creation.recentTool || { toolId: 'geo', geo: read().creation.geo }
-    if (!canUseTool(recent.toolId)) throw new Error('工具未向本产品开放。')
+    if (!canUseTool(recent.toolId)) throw editFault('toolbar', 'That tool is not open in this product.')
     if (recent.geo) setOptions({ geo: recent.geo })
     switchTool(recent.toolId)
   }

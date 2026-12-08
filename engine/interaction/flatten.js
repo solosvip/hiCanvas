@@ -1,4 +1,3 @@
-import { CanvasEditError } from '../errors.js'
 import { flattenPlan, flattenRenderSnapshot, validateFlattenImage } from '../flatten-plan.js'
 import { createSnapshotOutput } from './snapshot-output.js'
 import { withCleanupFailed } from './cleanup-notice.js'
@@ -6,8 +5,9 @@ import { canvasOwnsFocus } from './keyboard-input.js'
 import { assertRecordBasis, captureRecordBasis } from '../record-basis.js'
 import { getRecordDependencies } from '../record-dependencies.js'
 import { matchesCanvasShortcut } from './shortcuts.js'
+import { editError, editFault, editReason, editSaid, saidError, saidOf } from '../words.js'
 
-const changed = () => { throw new CanvasEditError('扁平化期间画板、目标、工具或选区已变化，请重新操作。', 'conflict') }
+const changed = () => { throw editError('flatten.changed', [], { code: 'conflict' }) }
 const validBox = bounds => bounds && ['x', 'y', 'w', 'h'].every(key => Number.isSafeInteger(bounds[key])) && bounds.w > 0 && bounds.h > 0
 
 // #245: the targets, what they are drawn from and what replacing them changes are
@@ -38,20 +38,22 @@ export function createFlatten(context, port) {
   const phase = value => change({ flattenStatus: Object.freeze({ phase: value }) })
   function cancel() {
     if (!active || active.committing) return false
-    active.controller.abort(new Error('扁平化已取消。')); return true
+    active.controller.abort(editReason('flatten.cancelled'))
+    return true
   }
   function get() {
     if (disposed || !port) return Object.freeze({ status: 'unavailable', reason: disposed ? 'disposed' : 'unsupported' })
     if (active) return Object.freeze({ status: 'unavailable', reason: 'busy', phase: active.committing ? 'committing' : 'preparing' })
     try { const plan = flattenPlan(session.store.getStoreSnapshot('document'), read().selectedIds); return Object.freeze({ status: plan.status, ...(plan.reason && { reason: plan.reason }) }) }
-    catch (error) { return Object.freeze({ status: 'unavailable', reason: error.code, message: error.message }) }
+    catch (error) { return Object.freeze({ status: 'unavailable', reason: error.code, ...saidOf(error) }) }
   }
   async function start({ origin = 'canvas', signal } = {}) {
     const available = get()
     if (available.status !== 'ready') return available
     const token = { controller: new AbortController(), committing: false, origin, tool: read().toolId, selected: JSON.stringify(read().selectedIds), revision: session.state.get().revision }
     const abort = () => { if (!token.committing) token.controller.abort(signal.reason) }
-    const timeout = AbortSignal.timeout(60000), expire = () => { if (!token.committing) token.controller.abort(new Error('扁平化准备超时，已取消。')) }
+    const timeout = AbortSignal.timeout(60000)
+    const expire = () => { if (!token.committing) token.controller.abort(editReason('flatten.timedOut')) }
     timeout.addEventListener('abort', expire, { once: true })
     signal?.addEventListener('abort', abort, { once: true }); if (signal?.aborted) abort()
     active = token
@@ -60,7 +62,7 @@ export function createFlatten(context, port) {
         const plan = flattenPlan(snapshot, selected)
         token.intent = { type: 'flatten_target', ids: plan.ids }; token.basis = captureBasis(snapshot, token.intent)
         const format = port.format, scale = format === 'svg' ? 1 : format === 'png' ? 2 : 0
-        if (!scale) throw new Error('扁平化格式未配置。')
+        if (!scale) throw editFault('flatten', 'No flatten format is configured.')
         const { theme } = read(), options = ids => ({ scope: 'selection', ids, format, scale, padding: 0, theme, background: null, signal: renderSignal })
         // Every part passes preflight before the first render or upload, so an
         // empty or invalid part never leaves files behind for the other parts.
@@ -68,7 +70,7 @@ export function createFlatten(context, port) {
         for (const part of plan.parts) {
           const preflight = port.preflight(flattenRenderSnapshot(snapshot, part), options(part.ids))
           if (preflight.status === 'empty') return preflight
-          if (!validBox(preflight.bounds)) throw new Error('扁平化输出范围回执无效。')
+          if (!validBox(preflight.bounds)) throw editFault('flatten', 'Invalid flatten bounds receipt.')
           boxes.push(preflight.bounds)
         }
         let attempt, complete = false
@@ -84,12 +86,16 @@ export function createFlatten(context, port) {
             phase('rendering')
             const result = await port.render(flattenRenderSnapshot(snapshot, part), options(part.ids))
             check(); checkFlattenBasis(context, token)
-            if (result.status !== 'complete' || result.mime !== (format === 'svg' ? 'image/svg+xml' : 'image/png') || !(result.bytes instanceof Uint8Array) || !result.bytes.length || result.width !== boxes[n].w * scale || result.height !== boxes[n].h * scale || JSON.stringify(result.bounds) !== JSON.stringify(boxes[n])) throw new Error('扁平化渲染回执无效。')
+            if (result.status !== 'complete' || result.mime !== (format === 'svg' ? 'image/svg+xml' : 'image/png') || !(result.bytes instanceof Uint8Array)
+              || !result.bytes.length || result.width !== boxes[n].w * scale || result.height !== boxes[n].h * scale
+              || JSON.stringify(result.bounds) !== JSON.stringify(boxes[n])) throw editFault('flatten', 'Invalid flatten render receipt.')
             phase('uploading')
             const image = await attempt.upload(result)
             check(); checkFlattenBasis(context, token)
             validateFlattenImage(image, result.bounds)
-            if (image.mimeType !== result.mime || image.w !== result.width || image.h !== result.height) throw new Error('扁平化上传回执无效。')
+            if (image.mimeType !== result.mime || image.w !== result.width || image.h !== result.height) {
+              throw editFault('flatten', 'Invalid flatten upload receipt.')
+            }
             const { warnings: imageWarnings = [], ...saved } = image
             warnings.push(...(result.warnings || []), ...imageWarnings)
             parts.push({ ids: part.ids, bounds: result.bounds, image: saved, id: `shape:${globalThis.crypto.randomUUID()}`, assetId: `asset:${globalThis.crypto.randomUUID()}` })
@@ -98,7 +104,10 @@ export function createFlatten(context, port) {
           // refreshes an uncertain reply; it never retries this transaction.
           check(); checkFlattenBasis(context, token); token.committing = true; phase('committing')
           try { await session.commitCommands([{ type: 'flatten_shapes', ids: plan.ids, parts }], token.basis ? { recordBasis: token.basis } : { expectedRevision: token.revision }) }
-          catch (error) { throw new CanvasEditError(error.code === 'conflict' ? '目标或相关内容已变化，未重发扁平化，请重新操作。' : `扁平化提交结果不确定，已刷新核对，未重发：${error.message}`, error.code || 'flatten-uncertain') }
+          catch (error) {
+            const code = error.code || 'flatten-uncertain'
+            throw error.code === 'conflict' ? editError('flatten.targetChanged', [], { code }) : editError('flatten.uncertain', [saidOf(error)], { code })
+          }
           complete = true
           const shapeIds = parts.map(part => part.id), assetIds = parts.map(part => part.assetId)
           if (!disposed) change({ selectedIds: [...shapeIds, ...plan.kept], lastError: null })
@@ -113,20 +122,26 @@ export function createFlatten(context, port) {
         }
       })
       if (token.cleanupFailed) {
-        const message = withCleanupFailed(result.message || '扁平化已取消')
-        if (!disposed) change({ lastNotice: { message } })
-        return { ...result, message }
+        const said = withCleanupFailed(result.message ? saidOf(result) : editSaid('flatten.cancelled'))
+        if (!disposed) change({ lastNotice: { ...said } })
+        return { ...result, ...said }
       }
       return result
     } catch (error) {
-      const failure = token.cleanupFailed ? new CanvasEditError(withCleanupFailed(error.message), error.code || 'flatten-cleanup') : error
-      if (!disposed) report(failure); throw failure
+      const said = token.cleanupFailed && withCleanupFailed(saidOf(error))
+      const failure = said ? saidError(said, error.code || 'flatten-cleanup') : error
+      if (!disposed) report(failure)
+      throw failure
     }
     finally { signal?.removeEventListener('abort', abort); timeout.removeEventListener('abort', expire); if (active === token) active = null; if (disposed) output.dispose(); else phase('idle') }
   }
   return {
     get, cancel,
-    action(action = {}) { if (action.type === 'cancel') return cancel(); if (action.type !== 'start') throw new Error('未知扁平化动作。'); return start(action) },
+    action(action = {}) {
+      if (action.type === 'cancel') return cancel()
+      if (action.type !== 'start') throw editFault('flatten', 'Unknown flatten action.')
+      return start(action)
+    },
     sync(state) {
       if (!active || active.committing) return
       if (state.toolId !== active.tool) cancel()

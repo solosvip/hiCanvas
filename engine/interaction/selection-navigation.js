@@ -1,3 +1,4 @@
+import { editFault } from '../words.js'
 // Session-only selection commands, shared by pointer, keyboard and access links.
 export function createSelectionNavigation({ index, targets, read, change }) {
   function reveal(id) {
@@ -49,7 +50,7 @@ export function createSelectionNavigation({ index, targets, read, change }) {
       const position = ordered.indexOf(selected), step = action === 'next' ? 1 : -1
       id = ordered[position < 0 ? (step > 0 ? 0 : ordered.length - 1) : (position + step + ordered.length) % ordered.length]
     } else if (['left', 'right', 'up', 'down'].includes(action)) id = selected ? targets.neighbor(selected, action, scope) : ordered[0]
-    else throw new Error('未知选择操作。')
+    else throw editFault('selection', 'Unknown selection action.')
     if (!id) return false
     change({ selectedIds: [id], ...(action === 'first' && { focusedGroupId: targets.pageId }), ...reveal(id) }); return true
   }

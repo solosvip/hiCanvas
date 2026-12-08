@@ -1,6 +1,7 @@
 import { reverseRecordsDiff } from '@tldraw/store'
 import { MAX_TRANSACTION_COMMANDS } from '../execute.js'
 import { CanvasEditError } from '../errors.js'
+import { editFault } from '../words.js'
 import { commandHandlers } from '../commands/index.js'
 import { validateRelationships } from '../relationships.js'
 import { netChanges } from './changes.js'
@@ -13,7 +14,9 @@ import { reconcileArrows } from '../arrow-layers.js'
  * 不复制文档；日志、命令和返回值只包含本帧碰过的数据。
  */
 export function executeLiveCommands(store, pageId, commands) {
-  if (!Array.isArray(commands) || !commands.length || commands.length > MAX_TRANSACTION_COMMANDS) throw new CanvasEditError(`每批需要 1 至 ${MAX_TRANSACTION_COMMANDS} 个操作。`)
+  if (!Array.isArray(commands) || !commands.length || commands.length > MAX_TRANSACTION_COMMANDS) {
+    throw editFault('runtime', `A batch needs 1 to ${MAX_TRANSACTION_COMMANDS} operations.`)
+  }
   const input = structuredClone(commands)
   const bound = new Map()
   const commandStore = new Proxy(store, {
@@ -34,7 +37,7 @@ export function executeLiveCommands(store, pageId, commands) {
     try {
       for (const command of input) {
         const handler = command && Object.hasOwn(commandHandlers, command.type) && commandHandlers[command.type]
-        if (!handler) throw new CanvasEditError('未知的画板操作。')
+        if (!handler) throw editFault('runtime', 'Unknown board operation.')
         results.push(handler(commandStore, command) ?? null)
       }
       // As the host finalizes a commit: a bound arrow is shown in its layer at once (#295).

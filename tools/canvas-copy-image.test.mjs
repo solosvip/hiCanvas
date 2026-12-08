@@ -136,6 +136,6 @@ test('写入超时返回未知，拒绝非法时限，不留下busy或重试', a
     const pending = a.run({ destination: 'clipboard', timeout: 20 }); await entered.promise; t.mock.timers.tick(20)
     assert.equal((await pending).status, 'unknown'); assert.equal(writes, 1); assert.equal(a.state.get().busy, false)
     assert.equal(writeSignal.aborted, true); late.resolve(); await Promise.resolve(); await Promise.resolve(); assert.equal(successful, 0)
-    for (const timeout of [0, -1, Infinity, 2 ** 31]) await assert.rejects(a.run({ destination: 'clipboard', timeout }), /时限/)
+    for (const timeout of [0, -1, Infinity, 2 ** 31]) await assert.rejects(a.run({ destination: 'clipboard', timeout }), { detail: /time limit/ })
   } finally { a.dispose(); f.close() }
 })
