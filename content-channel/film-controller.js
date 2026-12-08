@@ -1,5 +1,5 @@
 import { quantizeFilmTime } from './film-time.js'
-import { contentText } from './wording.js'
+import { contentText } from './text.js'
 
 const CHANNEL = 'cowart-film'
 const UNSUPPORTED_MESSAGE = contentText.film.unsupported

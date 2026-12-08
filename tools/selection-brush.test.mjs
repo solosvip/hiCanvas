@@ -7,7 +7,6 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { createElement } from 'react'
 import { ScribbleOverlay } from '../renderer/scribble-overlay.js'
 
-// What a program fault in the renderer or the content channel carries: which part, and in English what went wrong (#545).
 const badScribblePoints = { code: 'overlays', detail: /^A scribble needs 1 to 256 finite/ }
 const badScribbleBounds = { code: 'overlays', detail: /^A scribble’s bounds need a finite/ }
 

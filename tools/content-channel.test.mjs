@@ -3,7 +3,6 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {bindContentChannel,installContentChild} from '../content-channel/index.js'
 
-// What a program fault in the renderer or the content channel carries: which part, and in English what went wrong (#545).
 const badCommand = { code: 'content-command', detail: /^Unknown content command, or a value/ }
 
 const flush=()=>new Promise(resolve=>setImmediate(resolve))

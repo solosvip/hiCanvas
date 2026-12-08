@@ -1,11 +1,13 @@
-import { contentText } from './wording.js'
+import { contentText } from './text.js'
 
 // Its sentences, for the page it is written into, where it can import nothing.
-export const legacyAudioWords = Object.freeze({ noOfflineAudio: contentText.film.noOfflineAudio, noSoundtrack: contentText.film.noSoundtrack })
+const legacyAudioWords = Object.freeze({ noOfflineAudio: contentText.film.noOfflineAudio, noSoundtrack: contentText.film.noSoundtrack })
 
-// Written into the page to export as text (src/filmExport.js): it uses nothing from outside but
-// `duration` and `words` (legacyAudioWords).
-export function installLegacyAudioExport(duration, words) {
+// The script that installs it in the page to export (src/filmExport.js), as text: the function
+// below, which uses nothing from outside but the film's `duration` and its sentences.
+export const legacyAudioScript = duration => `(${installLegacyAudioExport.toString()})(${JSON.stringify(duration)}, ${JSON.stringify(legacyAudioWords)});`
+
+function installLegacyAudioExport(duration, words) {
   const contexts = []
   const NativeOffline = window.OfflineAudioContext || window.webkitOfflineAudioContext
   const rate = 48000

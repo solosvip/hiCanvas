@@ -8,7 +8,6 @@ import { createExportFixture, createExternalExportFixture } from './renderer-pre
 import { preflightCanvasExport, renderCanvasExport } from '../renderer/index.js'
 import { readFile } from 'node:fs/promises'
 
-// What a program fault in the renderer or the content channel carries: which part, and in English what went wrong (#545).
 const badScale = { code: 'output', detail: /^Export padding must be non-negative/ }
 const badBackground = { code: 'output', detail: /^An export background must be a plain/ }
 

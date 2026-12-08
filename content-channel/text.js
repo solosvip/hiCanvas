@@ -1,6 +1,6 @@
 // What the content channel says, in 简体中文 (spec #536, ADR 0023, 0024): why a generated page, a
 // film or a Gist could not load, be captured, exported or edited. content-channel/words.js says
-// them in the 界面语言; the English, with the same names, is wording-en.js. The sentences are as
+// them in the 界面语言; the English, with the same names, is text-en.js. The sentences are as
 // they were, except where only a fault in the program can be the reason: one sentence with which
 // part. Every sentence the page's side says is a whole one with nothing to fill in: it crosses to
 // the board as these words, and the board knows it again by them (words.js).

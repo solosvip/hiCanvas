@@ -12,8 +12,8 @@ import * as zhEngine from '../engine/text.js'
 import * as enEngine from '../engine/text-en.js'
 import * as zhRenderer from '../renderer/wording.js'
 import * as enRenderer from '../renderer/wording-en.js'
-import * as zhContent from '../content-channel/wording.js'
-import * as enContent from '../content-channel/wording-en.js'
+import * as zhContent from '../content-channel/text.js'
+import * as enContent from '../content-channel/text-en.js'
 import { checkVisibleChinese, chineseText, compareTextTables, covers, hasChinese, languageScope, pendingLanguage, textTables } from './check-language.mjs'
 
 // #537: the two checks that keep the app's words in tables with their English (spec #536).
@@ -23,7 +23,7 @@ const root = fileURLToPath(new URL('../', import.meta.url))
 const modules = {
   'ui/text.js': zhUi, 'ui/text-en.js': enUi, 'src/text.js': zhApp, 'src/text-en.js': enApp, 'engine/text.js': zhEngine, 'engine/text-en.js': enEngine,
   'renderer/wording.js': zhRenderer, 'renderer/wording-en.js': enRenderer,
-  'content-channel/wording.js': zhContent, 'content-channel/wording-en.js': enContent,
+  'content-channel/text.js': zhContent, 'content-channel/text-en.js': enContent,
 }
 const load = ([file, name]) => {
   assert.ok(modules[file], `${file} 要在这个测试开头导入`)

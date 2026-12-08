@@ -13,7 +13,7 @@ export const textTables = Object.freeze([
   { name: '应用层（宿主、首页、设置）', original: ['src/text.js', 'appText'], english: ['src/text-en.js', 'appTextEn'], complete: true },
   { name: '编辑层', original: ['engine/text.js', 'engineText'], english: ['engine/text-en.js', 'engineTextEn'], complete: true },
   { name: '渲染层', original: ['renderer/wording.js', 'rendererText'], english: ['renderer/wording-en.js', 'rendererTextEn'], complete: true },
-  { name: '内容通道', original: ['content-channel/wording.js', 'contentText'], english: ['content-channel/wording-en.js', 'contentTextEn'], complete: true },
+  { name: '内容通道', original: ['content-channel/text.js', 'contentText'], english: ['content-channel/text-en.js', 'contentTextEn'], complete: true },
 ])
 
 // Where Chinese stays for good, and why.

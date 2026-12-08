@@ -6,7 +6,6 @@ import {fileURLToPath} from 'node:url'
 import {join} from 'node:path'
 import {prepareOfflineSlides} from './slides-export.mjs'
 import {contentSandbox,isolatedContentSandbox,CONTENT_CAPABILITIES} from '../content-channel/content-policy.js'
-// A program fault of the content host's address: which part, and in English what went wrong (#545).
 const badHostAddress={code:'content-host',detail:/^The content host address is not valid/}
 
 async function fixture(t){

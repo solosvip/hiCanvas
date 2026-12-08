@@ -1,5 +1,5 @@
-import { contentText } from './wording.js'
-import { contentTextEn } from './wording-en.js'
+import { contentText } from './text.js'
+import { contentTextEn } from './text-en.js'
 
 // The content channel's words in the 界面语言 (spec #536, ADR 0023, 0024). What one of its failures
 // says is kept apart from how: its sentence's name in the table, under `content.`, said where it
@@ -23,20 +23,19 @@ export function describeContent(said, language, other = ownMessage) {
   const words = contentWords(language), sentence = sentenceAt(words, key.slice(prefix.length))
   if (typeof sentence === 'string') return sentence
   const values = Array.isArray(said.wording.values) ? said.wording.values : []
+  // Only the fault takes a value, its code: nothing said is filled in here.
   return typeof sentence === 'function' ? sentence(...values) : words.fault(said?.code || 'error')
 }
 
-const message = (key, values) => {
-  const sentence = sentenceAt(contentText, key)
-  return typeof sentence === 'function' ? sentence(...values) : sentence
-}
 // A failure a person can meet, in the channel's words; `extra` are its other properties (a code).
+// The channel's sentences take no values (but the fault's code), so they can be known again by
+// their words alone when they come back over the port (recognizedSaid; a test holds it).
 export function contentError(key, extra = {}) {
-  return Object.assign(new Error(message(key, [])), extra, { wording: wording(key) })
+  return Object.assign(new Error(sentenceAt(contentText, key)), extra, { wording: wording(key) })
 }
 // Why something was stopped (an AbortController's reason, an AbortError), in the channel's words.
 export function contentAbort(key) {
-  return Object.assign(new DOMException(message(key, []), 'AbortError'), { wording: wording(key) })
+  return Object.assign(new DOMException(sentenceAt(contentText, key), 'AbortError'), { wording: wording(key) })
 }
 // A failure only a fault in the program makes: one sentence with which part (`code`); what went
 // wrong in full, in English, goes to the log and stays as `detail`.

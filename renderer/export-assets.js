@@ -150,6 +150,7 @@ export function createExportAssets({ document: doc, signal, readAsset = readResp
     return cache.get(key)
   }
   return { stats,
+    // Plain sentences in 简体中文, listed with the service's notes on an SVG (#544); nothing shows them yet.
     warnings: () => omitted.size ? [rendererText.output.imagesOmitted(omitted.size)] : [],
     image(source) {
       signal.throwIfAborted()

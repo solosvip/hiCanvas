@@ -3,8 +3,7 @@ import { textLinkFromInput, normalizeTextLink } from '../model/index.js'
 import { isFormatActive, linkTarget, setLink, textFormats, toggleFormat } from './text-formatting.js'
 import { placeTextToolbar } from './text-toolbar-position.js'
 import { iconFrame } from './icons.js'
-import { checkedLanguage, renderWords } from './words.js'
-import { renderFault } from './words.js'
+import { checkedLanguage, renderFault, renderWords } from './words.js'
 
 const svg = 'http://www.w3.org/2000/svg'
 // Lucide's icons (DESIGN.md「图标」, #359), at the bar's icon size.
@@ -25,7 +24,7 @@ export function createTextToolbar(element, { openLink = () => {}, onInputContext
   }
   const isMac = /mac|iphone|ipad/i.test(view.navigator?.platform || '')
   const keyHint = keys => isMac ? `⌘${keys.replace('Shift+', '⇧')}` : `Ctrl+${keys}`
-  function button(id, label, run) {
+  function button(id, run) {
     const icon = doc.createElementNS(svg, 'svg')
     for (const [name, value] of Object.entries(iconFrame)) icon.setAttribute(name, value)
     icon.setAttribute('aria-hidden', 'true')
@@ -34,32 +33,42 @@ export function createTextToolbar(element, { openLink = () => {}, onInputContext
       for (const [name, value] of Object.entries(attributes)) part.setAttribute(name, value)
       icon.append(part)
     }
-    const node = make('button', { type: 'button', 'data-text-format': id, 'aria-label': label, title: label }, icon)
+    const node = make('button', { type: 'button', 'data-text-format': id }, icon)
     node.addEventListener('click', run); return node
   }
   const formats = make('div', { 'data-text-formats': '' })
   const buttons = new Map(textFormats.map(format => {
-    const node = button(format.id, words.formats[format.id], () => {
+    const node = button(format.id, () => {
       if (!editor || !editable) return
       if (format.id === 'link') { openPanel(); return }
       if (!editor.view.hasFocus()) editor.view.focus()
       toggleFormat(editor, format.id); refresh()
     })
     // The text keeps the focus; from there every format has a shortcut.
-    node.tabIndex = -1; node.title = words.withKeys(words.formats[format.id], keyHint(format.keys))
+    node.tabIndex = -1
     node.setAttribute('aria-keyshortcuts', `${isMac ? 'Meta' : 'Control'}+${format.keys}`)
     formats.append(node); return [format.id, node]
   }))
   const input = make('input', {
     type: 'text', inputmode: 'url', autocomplete: 'off', spellcheck: 'false', maxlength: '8192', placeholder: 'example.com',
-    'aria-label': words.linkAddress, 'data-text-link-input': '',
+    'data-text-link-input': '',
   })
-  const visit = button('visit', words.visitLink, () => { const url = normalizeTextLink(textLinkFromInput(input.value)); if (url) openLink(url) })
-  const remove = button('remove', words.removeLink, () => finishPanel(''))
+  const visit = button('visit', () => { const url = normalizeTextLink(textLinkFromInput(input.value)); if (url) openLink(url) })
+  const remove = button('remove', () => finishPanel(''))
   const linkRow = make('div', { 'data-text-link-panel': '' }, input, visit, remove)
-  const bar = make('div', { 'data-text-toolbar': '', 'data-canvas-input-owner': 'text-tools', role: 'toolbar', 'aria-label': words.toolbar }, formats, linkRow)
+  const bar = make('div', { 'data-text-toolbar': '', 'data-canvas-input-owner': 'text-tools', role: 'toolbar' }, formats, linkRow)
   bar.hidden = true
   linkRow.hidden = true
+  name()
+
+  // What the bar's parts are called, in the words of its language.
+  function name() {
+    const call = (node, label, title = label) => { node.setAttribute('aria-label', label); node.title = title }
+    for (const format of textFormats) call(buttons.get(format.id), words.formats[format.id], words.withKeys(words.formats[format.id], keyHint(format.keys)))
+    call(visit, words.visitLink); call(remove, words.removeLink)
+    input.setAttribute('aria-label', words.linkAddress); bar.setAttribute('aria-label', words.toolbar)
+    if (input.title) input.title = words.linkHint
+  }
 
   // The text being linked stays marked while the focus is in the address.
   function markTarget() {
@@ -174,14 +183,7 @@ export function createTextToolbar(element, { openLink = () => {}, onInputContext
   // Every name in another language; the bar's size has no words in it, so it stays as it was measured.
   function setLanguage(value) {
     words = renderWords(checkedLanguage(value)).text
-    const name = (node, label) => { node.setAttribute('aria-label', label); node.setAttribute('title', label) }
-    for (const format of textFormats) {
-      const node = buttons.get(format.id), label = words.formats[format.id]
-      node.setAttribute('aria-label', label); node.title = words.withKeys(label, keyHint(format.keys))
-    }
-    name(visit, words.visitLink); name(remove, words.removeLink)
-    input.setAttribute('aria-label', words.linkAddress); bar.setAttribute('aria-label', words.toolbar)
-    if (input.title) input.title = words.linkHint
+    name()
   }
   return {
     openPanel, refresh, setLanguage,

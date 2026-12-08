@@ -5,7 +5,7 @@ import {editCommand,largeResultCommand,releaseEditSnapshot} from './edit-protoco
 import {attachCowartFilmController} from './film-controller.js'
 import {PROTOCOL_VERSION,MAX_MESSAGE_BYTES,messageSize,validMessage,createRateLimit} from './protocol.js'
 import {contentError} from './words.js'
-import {contentText} from './wording.js'
+import {contentText} from './text.js'
 
 // This code runs in the content realm. It never receives a parent object or a
 // callable capability over the wire; CowartFilm and DOM stay in this realm.

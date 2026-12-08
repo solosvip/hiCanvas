@@ -10,19 +10,23 @@ import { checkedLanguage, renderFault, renderWords } from './words.js'
 // is told of a press on the page that nothing in it took ('next' or 'previous'), as the old one's. Until
 // the page has loaded, or when it cannot, `loading` or why it failed is written in its place. It follows
 // the board (a page given a new file shows it) and never changes it. What it writes is in `language`
-// (the 界面语言 the show was opened in). Returns update({ title, onUnhandledClick }) and unmount().
+// (the 界面语言), and again in another one given by update, without loading the page again. Returns
+// update({ title, onUnhandledClick, loading, language }) and unmount().
 export function mountSlidePage(element, {
   store, id, title = '', onUnhandledClick = null, loading = '', loadGeneratedFrame = hostFrame, language = 'zh-cn',
 } = {}) {
   if (!element?.ownerDocument || !store?.get) throw renderFault('slides', 'A slide page needs a page element and a model store.')
-  const document = element.ownerDocument, words = renderWords(checkedLanguage(language)), say = sayIn(language)
-  let options = { title, onUnhandledClick }, shown = null, key = null, load = null, unsubscribe = null
+  const document = element.ownerDocument
+  let options = { title, onUnhandledClick, loading, language: checkedLanguage(language) }, shown = null, key = null, load = null, unsubscribe = null
+  // What the page's place says while it shows no page: how to say it, so a new language says it again.
+  let saying = null
   const fill = node => Object.assign(node.style, { display: 'block', width: '100%', height: '100%', border: '0', background: 'var(--color-surface)' })
   const show = node => { shown?.remove(); shown = node; element.append(node) }
-  const status = words => {
+  const said = () => saying({ words: renderWords(options.language), say: sayIn(options.language), loading: options.loading })
+  const status = how => {
     const node = document.createElement('div')
     fill(node); Object.assign(node.style, { display: 'grid', placeItems: 'center' })
-    node.dataset.slideStatus = ''; node.textContent = words; show(node)
+    saying = how; node.dataset.slideStatus = ''; node.textContent = said(); show(node)
   }
   const named = () => { if (shown?.tagName === 'IMG') shown.alt = options.title; else if (shown?.tagName === 'IFRAME') shown.title = options.title }
   function stopLoading() { load?.abort(); load = null; unsubscribe?.(); unsubscribe = null }
@@ -30,7 +34,7 @@ export function mountSlidePage(element, {
     const controller = new AbortController()
     let frame = null
     load = { abort() { controller.abort(); frame?.dispose() } }
-    status(loading)
+    status(({ loading: text }) => text)
     loadEmbedHtml(source, { signal: controller.signal })
       .then(html => loadGeneratedFrame(html, { sourceUrl: source.startsWith('/') ? source : undefined, signal: controller.signal }))
       .then(made => {
@@ -47,7 +51,7 @@ export function mountSlidePage(element, {
         })
         show(iframe); named()
       })
-      .catch(error => { if (!controller.signal.aborted) status(say(error)) })
+      .catch(error => { if (!controller.signal.aborted) status(({ say }) => say(error)) })
   }
   const stop = react('slide page', () => {
     const shape = store.get(id), asset = shape?.type === 'image' && shape.props.assetId ? store.get(shape.props.assetId) : null
@@ -55,14 +59,18 @@ export function mountSlidePage(element, {
     const next = shape?.type === 'image' ? `image ${asset?.props.src}` : `page ${source} ${shape?.meta?.cowartHtmlDraftContentHash}`
     if (next === key) return
     key = next; stopLoading()
-    if (shape?.type !== 'image') { if (source) page(source); else status(words.media.pageMissing); return }
-    if (!asset?.props.src) { status(words.media.pictureMissing); return }
+    if (shape?.type !== 'image') { if (source) page(source); else status(({ words }) => words.media.pageMissing); return }
+    if (!asset?.props.src) { status(({ words }) => words.media.pictureMissing); return }
     const image = document.createElement('img')
     image.src = asset.props.src; image.draggable = false; fill(image); image.style.objectFit = 'contain'
     show(image); named()
   })
   return {
-    update(next) { options = { ...options, ...next }; named() },
+    update(next) {
+      if (next.language !== undefined) checkedLanguage(next.language)
+      options = { ...options, ...next }; named()
+      if (shown?.dataset.slideStatus !== undefined) shown.textContent = said()
+    },
     unmount() { stop(); stopLoading(); shown?.remove(); shown = null },
   }
 }

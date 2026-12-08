@@ -10,8 +10,10 @@ import { mountCanvasMinimap } from '../renderer/index.js'
 import { checkedLanguage, describeRender, renderError, renderFault, renderWords, saidOf } from '../renderer/words.js'
 import { LanguageProvider, sayIn } from '../renderer/language.js'
 import { FilmBar, filmBarLook } from '../renderer/film-bar.js'
+import { FrameState } from '../renderer/frame-state.js'
+import { mountSlidePage } from '../renderer/slide-page.js'
 import { textFormats } from '../renderer/text-formatting.js'
-import { contentText } from '../content-channel/wording.js'
+import { contentText } from '../content-channel/text.js'
 import { contentError, contentFault, describeContent, receivedError, recognizedSaid } from '../content-channel/words.js'
 import { describe } from '../src/app-language.js'
 import { hasChinese } from './check-language.mjs'
@@ -22,11 +24,14 @@ import { hasChinese } from './check-language.mjs'
 
 test('渲染层的出错：消息照旧是中文，显示时按界面语言说；要填的值和嵌在里面的出错一起说', t => {
   t.mock.method(console, 'warn', () => {})
-  const omitted = renderError('output.imagesOmitted', [3])
-  assert.ok(hasChinese(omitted.message), '消息还是中文，旧版和日志照旧')
-  assert.equal(describeRender(omitted, 'en'), '3 outside images weren’t read and are shown as placeholders.')
-  assert.equal(describeRender(renderError('output.imagesOmitted', [1]), 'en'), '1 outside image wasn’t read and is shown as a placeholder.')
-  assert.equal(describeRender(omitted, 'zh-cn'), omitted.message, '中文说出来就是消息本身')
+  const failed = renderError('output.assetFailed', [404])
+  assert.ok(hasChinese(failed.message), '消息还是中文，旧版和日志照旧')
+  assert.equal(describeRender(failed, 'en'), 'A file to export couldn’t be loaded: 404')
+  assert.equal(describeRender(failed, 'zh-cn'), failed.message, '中文说出来就是消息本身')
+  const { imagesOmitted } = renderWords('en').output
+  assert.deepEqual([imagesOmitted(1), imagesOmitted(3)], [
+    '1 outside image wasn’t read and is shown as a placeholder.', '3 outside images weren’t read and are shown as placeholders.',
+  ], '单复数')
   const fonts = renderError('fonts.failed', [saidOf(renderError('fonts.missing'))])
   assert.equal(describeRender(fonts, 'en'), 'The board’s fonts couldn’t be loaded. Open the board again: A font file of the board is missing.')
   const tooLarge = renderError('output.tooLarge', [], { code: 'export-size-limit', width: 9000 })
@@ -55,6 +60,18 @@ test('内容通道那边传过来的只是中文句子：认得出是哪一句�
   assert.equal(describeContent(contentFault('content-timeout'), 'en'), 'This step didn’t work (content-timeout).')
 })
 
+// The page's side posts a sentence alone, so one with a value in it could not be known again (the
+// fault's code is the one value, found by its pattern).
+test('内容通道的句子都不带要填的值，隔着通道传回来每一句都认得出', () => {
+  const walk = (table, path) => Object.entries(table)
+    .flatMap(([name, value]) => typeof value === 'object' ? walk(value, `${path}${name}.`) : [[path + name, value]])
+  for (const [key, sentence] of walk(contentText, '')) {
+    if (key === 'fault') continue
+    assert.equal(typeof sentence, 'string', `${key} 要是一整句`)
+    assert.equal(recognizedSaid(sentence).wording.key, `content.${key}`, key)
+  }
+})
+
 test('应用说出错时，渲染层和内容通道的交给它们自己的表', t => {
   t.mock.method(console, 'warn', () => {})
   const notReady = renderError('content.hostNotReady')
@@ -67,7 +84,7 @@ test('应用说出错时，渲染层和内容通道的交给它们自己的表',
 test('影片播放条的名字和它显示的出错跟着界面语言；同一句在中文里一字不差', () => {
   const status = { duration: 3, currentTime: 0, playing: false, muted: false, ready: false, error: contentText.film.unsupported }
   const english = filmBarLook(status, { language: 'en' })
-  assert.deepEqual([english.play.label, english.mute.label], ['Play film', 'Mute film'])
+  assert.deepEqual([english.play.label, english.mute.label], ['Play Film', 'Mute Film'])
   assert.match(english.error, /^The film has no CowartFilm player/)
   assert.equal(english.play.title, english.error)
   const chinese = filmBarLook(status)
@@ -75,8 +92,8 @@ test('影片播放条的名字和它显示的出错跟着界面语言；同一�
   assert.equal(sayIn('en')(contentText.film.cancelled), 'Film export canceled.')
   const markup = renderToStaticMarkup(createElement(LanguageProvider, { language: atom('language', 'en') },
     createElement(FilmBar, { channel: null, duration: 3, muted: true, editing: false, locked: false, onMute() {} })))
-  assert.match(markup, /aria-label="Play film"/)
-  assert.match(markup, /aria-label="Film progress"/)
+  assert.match(markup, /aria-label="Play Film"/)
+  assert.match(markup, /aria-label="Film Progress"/)
   assert.ok(!hasChinese(markup), markup)
 })
 
@@ -123,4 +140,37 @@ test('小地图的读屏名字跟着界面语言，换语言不重新挂载', t 
   assert.equal(canvases.length, count, '还是原来那几块画布')
   assert.throws(() => map.setLanguage('fr'), { code: 'renderer' })
   assert.equal(minimap().canvases[0].names['aria-label'], renderWords('zh-cn').board.minimap, '没说语言时是中文')
+})
+
+test('生成状态的字跟着界面语言；没设语言时是中文', () => {
+  const shape = { meta: { hicanvasGeneration: { status: 'waiting' } } }
+  const english = renderToStaticMarkup(createElement(LanguageProvider, { language: atom('language', 'en') }, createElement(FrameState, { shape })))
+  assert.match(english, />Waiting for the agent to connect</)
+  assert.ok(!hasChinese(english), english)
+  assert.match(renderToStaticMarkup(createElement(FrameState, { shape })), new RegExp(`>${renderWords('zh-cn').generation.waiting}<`))
+})
+
+// A page's place with only what the slide page touches.
+function slidePlace() {
+  const nodes = []
+  const createElement = tag => {
+    const node = { tagName: tag.toUpperCase(), style: {}, dataset: {}, textContent: '', remove() { node.removed = true } }
+    nodes.push(node); return node
+  }
+  return { nodes, element: { ownerDocument: { createElement }, append() {} } }
+}
+
+test('幻灯片页没有页可画时说的话，换界面语言当场换，不重新加载', t => {
+  t.mock.method(console, 'warn', () => {})
+  const store = createCanvasStore()
+  store.loadStoreSnapshot(createCanvasSnapshot())
+  const { nodes, element } = slidePlace()
+  const page = mountSlidePage(element, { store, id: 'shape:gone', language: 'en' })
+  assert.equal(nodes.length, 1)
+  assert.equal(nodes[0].textContent, 'The web page’s file isn’t available')
+  page.update({ language: 'zh-cn' })
+  assert.equal(nodes[0].textContent, renderWords('zh-cn').media.pageMissing)
+  assert.equal(nodes.length, 1, '还是原来那一块，没有重画')
+  assert.throws(() => page.update({ language: 'fr' }), { code: 'renderer' })
+  page.unmount()
 })

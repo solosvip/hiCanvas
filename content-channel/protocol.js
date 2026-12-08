@@ -9,7 +9,7 @@ export const MAX_PENDING_REQUESTS=32
 export const REQUEST_TIMEOUT=3000
 export const CHILD_ASSETS=Object.freeze([
   'bootstrap.js','child.js','protocol.js','film-controller.js','film-time.js','capture-protocol.js','capture.js','film-export-protocol.js','film-export.js',
-  'edit-protocol.js','edit.js','slides.js','content-policy.js','offline-slides.js','words.js','wording.js','wording-en.js',
+  'edit-protocol.js','edit.js','slides.js','content-policy.js','offline-slides.js','words.js','text.js','text-en.js',
 ])
 
 const plain=value=>value!==null&&typeof value==='object'&&[Object.prototype,null].includes(Object.getPrototypeOf(value))

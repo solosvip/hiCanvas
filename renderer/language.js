@@ -18,7 +18,6 @@ export function LanguageProvider({ language, children }) {
 // anything else (what a page or the service said) as it is. Text alone (a film's status) is first
 // known again as one of the content channel's sentences if it is one.
 export function sayIn(language) {
-  const content = (said, as) => describeContent(said, as)
-  return said => describeRender(typeof said === 'string' ? recognizedSaid(said) : said, language, content)
+  return said => describeRender(typeof said === 'string' ? recognizedSaid(said) : said, language, describeContent)
 }
 export const useSay = () => sayIn(useRenderLanguage())

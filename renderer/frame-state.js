@@ -1,7 +1,8 @@
 import { createElement as h } from 'react'
 import { useRenderWords } from './language.js'
 
-// What its generation is doing, in the 界面语言; why it failed is the service's own words (#544).
+// What its generation is doing, in the 界面语言; why it failed is the service's own words, kept on the
+// frame as they were said (#547 keeps a new one as its sentence's name and says it in the 界面语言).
 export function FrameState({ shape }) {
   const labels = useRenderWords().generation
   const task = shape.meta?.hicanvasGeneration

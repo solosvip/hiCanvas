@@ -5,7 +5,6 @@ import assert from 'node:assert/strict'
 import { canvasToScreen, screenToCanvas, getShapeBounds, getShapePageBounds, shapeToPagePoint, pageToShapePoint, pointInShape } from '../renderer/geometry.js'
 import { topAt } from './top-at.mjs'
 
-// What a program fault in the renderer or the content channel carries: which part, and in English what went wrong (#545).
 const badCamera = { code: 'camera', detail: /^The camera needs finite coordinates/ }
 const parentCycle = { code: 'shape-tree', detail: /^The parents of the shapes go round/ }
 

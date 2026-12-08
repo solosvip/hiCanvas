@@ -16,7 +16,7 @@ test('桌面固定模块白名单随打包服务运行，不借源码目录或�
   await stageContentChannelAssets(stage)
   assert.deepEqual((await readdir(join(stage,'content-channel'))).sort(),[
     'bootstrap.js','capture-protocol.js','capture.js','child.js','content-policy.js','edit-protocol.js','edit.js','film-controller.js',
-    'film-export-protocol.js','film-export.js','film-time.js','offline-slides.js','protocol.js','slides.js','wording-en.js','wording.js','words.js',
+    'film-export-protocol.js','film-export.js','film-time.js','offline-slides.js','protocol.js','slides.js','text-en.js','text.js','words.js',
   ])
   await build({entryPoints:[fileURLToPath(new URL('../server/content-host.mjs',import.meta.url))],outfile:join(stage,'runtime/host.mjs'),bundle:true,platform:'node',format:'esm',external:['esbuild'],logLevel:'silent'})
   // Fresh Node process also proves the packaged module is independent of the

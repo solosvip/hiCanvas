@@ -1,6 +1,6 @@
 import { quantizeFilmTime } from './film-time.js'
 import { contentAbort, contentError, contentFault } from './words.js'
-import { contentText } from './wording.js'
+import { contentText } from './text.js'
 
 // `step` names what is waited for, in what is said when it takes too long (film.timedOut).
 export function waitForFilmTask(task, { signal, timeout = 15000, step = 'render' } = {}) {

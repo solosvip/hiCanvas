@@ -1,18 +1,19 @@
 // The renderer's words in English: the same names and values as wording.js. Its words for things
-// follow the interface's English (ui/text-en.js): a page hiCanvas made is a web page, a film is a film.
+// follow the interface's English (ui/text-en.js): a page hiCanvas made is a web page, a film is a film;
+// names of controls are in title case as there, what is said about them in sentence case.
 export const rendererTextEn = Object.freeze({
   fault: code => `This step didn’t work (${code}).`,
   board: Object.freeze({
     minimap: 'Board minimap. Drag or double-click to move there; arrow keys pan.',
-    links: 'Shape links',
-    openLink: 'Open link',
+    links: 'Shape Links',
+    openLink: 'Open Link',
   }),
   kinds: Object.freeze({
     bookmark: 'Bookmark',
     external: 'Embed',
     film: 'Film',
     slides: 'Slides',
-    page: 'Web page',
+    page: 'Web Page',
     video: 'Video',
   }),
   content: Object.freeze({
@@ -41,11 +42,11 @@ export const rendererTextEn = Object.freeze({
     saved: 'Image saved',
   }),
   film: Object.freeze({
-    play: 'Play film',
-    pause: 'Pause film',
-    mute: 'Mute film',
+    play: 'Play Film',
+    pause: 'Pause Film',
+    mute: 'Mute Film',
     unmute: 'Unmute',
-    progress: 'Film progress',
+    progress: 'Film Progress',
   }),
   media: Object.freeze({
     imageFailed: alt => alt ? `The image couldn’t be loaded: ${alt}` : 'The image couldn’t be loaded',
@@ -60,17 +61,17 @@ export const rendererTextEn = Object.freeze({
       italic: 'Italic',
       code: 'Code',
       link: 'Link',
-      bulletList: 'Bulleted list',
+      bulletList: 'Bulleted List',
       highlight: 'Highlight',
     }),
     withKeys: (label, keys) => `${label} (${keys})`,
-    toolbar: 'Text formatting',
-    linkAddress: 'Link address',
-    visitLink: 'Open link',
-    removeLink: 'Remove link',
+    toolbar: 'Text Formatting',
+    linkAddress: 'Link Address',
+    visitLink: 'Open Link',
+    removeLink: 'Remove Link',
     linkHint: 'Enter a web address, email or phone link',
-    editFrameTitle: 'Edit frame title',
-    editText: 'Edit text on the board',
+    editFrameTitle: 'Edit Frame Title',
+    editText: 'Edit Text on the Board',
   }),
   fonts: Object.freeze({
     unsupported: 'This browser can’t load the board’s fonts.',

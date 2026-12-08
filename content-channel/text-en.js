@@ -1,4 +1,4 @@
-// What the content channel says, in English: the same names and values as wording.js.
+// What the content channel says, in English: the same names and values as text.js.
 
 const timedOut = Object.freeze({
   render: 'Rendering the film took too long.',

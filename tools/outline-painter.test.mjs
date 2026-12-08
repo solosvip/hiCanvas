@@ -16,7 +16,6 @@ import { getGeoContour } from '../renderer/geo-contours.js'
 import { canvasFontFaces } from '../renderer/fonts/manifest.js'
 import { prepareTextLayout } from '../renderer/geometry.js'
 
-// What a program fault in the renderer or the content channel carries: which part, and in English what went wrong (#545).
 const invalidTokens = { code: 'overlays', detail: /^Outlines need valid colour and width/ }
 const missingTokens = { code: 'overlays', detail: /design tokens/ }
 const badOutline = { code: 'overlays', detail: /outline needs|group box needs/ }

@@ -12,7 +12,6 @@ import { applyChromiumVariableMetrics, assertFontkitVersion } from '../renderer/
 import { drawFontAxes } from '../renderer/font-families.js'
 import { build } from 'esbuild'
 
-// What a program fault in the renderer or the content channel carries: which part, and in English what went wrong (#545).
 const uncheckedFontkit = { code: 'text-layout', detail: /has not been checked.*check it before use/ }
 
 const bytes = new Map()

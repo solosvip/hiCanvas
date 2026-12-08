@@ -16,18 +16,18 @@ export const appWords = language => language === 'en' ? appTextEn : appText
 // error with its own wording, or a message) is said in the same language, a list item by item.
 export const wording = (key, values = []) => Object.freeze({ key, values: Object.freeze([...values]) })
 
-// The layers below whose failures say their own words, each through its light entry (ADR 0024).
-const lower = Object.freeze({ 'edit.': describeEdit, 'render.': describeRender, 'content.': describeContent })
-
-// What `said` (an error, the editing layer's copy of one, a notice) says in `language`: in the
-// words of the layer it is one of (the editing layer, the renderer, the content channel), in the
-// app's when it has a wording the table has a sentence for, else its own message (the service's, #544).
+// What `said` (an error, the editing layer's copy of one, a notice) says in `language`. Each layer
+// below says its own through its light entry and passes anything else on (ADR 0024): the editing
+// layer, the renderer, the content channel, then the app's own table.
 export function describe(said, language) {
   if (said == null) return ''
   if (typeof said !== 'object') return String(said)
-  const key = said.wording?.key, layer = typeof key === 'string' && Object.keys(lower).find(prefix => key.startsWith(prefix))
-  if (layer) return lower[layer](said, language, describe)
-  // The table's own entries only (sentenceAt): a key can come back through the editing layer.
+  return describeEdit(said, language, (other, as) => describeRender(other, as, (rest, at) => describeContent(rest, at, describeOwn)))
+}
+
+// The app's: its sentence when it has a wording the table has one for (the table's own entries
+// only, sentenceAt: a key can come back through a layer below), else its own message (the service's, #544).
+function describeOwn(said, language) {
   const sentence = typeof said.wording?.key === 'string' ? sentenceAt(appWords(language), said.wording.key) : undefined
   if (typeof sentence === 'string') return sentence
   if (typeof sentence !== 'function') return String(said.message ?? '')

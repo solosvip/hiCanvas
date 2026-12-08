@@ -175,9 +175,12 @@ export async function mountNewEditor(host, {
         annotate: (kind, id) => annotations[kind](id), exportPage: createPageExport({ session, document, host: canvas }),
         exportSlides: createSlidesExport({ session, channel, document, host: canvas, theme: () => interaction.state.get().theme }),
         editPage: id => pageEdit.begin(id), finishPageEdit: id => pageEdit.finish(id),
-        slidePage: (place, options) => mountSlidePage(place, {
-          ...options, store: session.store, loadGeneratedFrame, language: interaction.state.get().language,
-        }),
+        slidePage: (place, options) => {
+          const page = mountSlidePage(place, { ...options, store: session.store, loadGeneratedFrame, language: interaction.state.get().language })
+          // A new 界面语言 says the page's words again in place, without loading it again (#545).
+          const stop = react('slide page language', () => page.update({ language: interaction.state.get().language }))
+          return { update: page.update, unmount() { stop(); page.unmount() } }
+        },
       },
       generation,
     })

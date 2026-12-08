@@ -4,7 +4,6 @@ import assert from 'node:assert/strict'
 import * as renderer from '../renderer/index.js'
 import { describeRender } from '../renderer/words.js'
 
-// What a program fault in the renderer or the content channel carries: which part, and in English what went wrong (#545).
 const badHostAddress = { code: 'content-host', detail: /^The content host address is not/ }
 const badGistId = { code: 'content-host', detail: /^The Gist ID is not valid\./ }
 const {loadGeneratedFrame}=renderer

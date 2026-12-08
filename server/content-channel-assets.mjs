@@ -8,7 +8,7 @@ const directory=new URL('../content-channel/',import.meta.url)
 const compiled=new Map(),bundledFiles=new Set()
 let assets
 // What the channel says, which every bundle written into a page says its failures with.
-const words=['words.js','wording.js','wording-en.js']
+const words=['words.js','text.js','text-en.js']
 const bundles={
   'offline-slides.js':{format:'iife',files:['offline-slides.js','slides.js','content-policy.js','protocol.js',...words]},
   'edit.js':{files:['edit.js','dom-editor.js','edit-protocol.js',...words]},

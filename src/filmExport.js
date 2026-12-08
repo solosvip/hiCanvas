@@ -1,6 +1,6 @@
 import {openFilmExportSession} from './filmExportSession.js'
 import { AudioBufferSource, BufferTarget, CanvasSource, Mp4OutputFormat, Output, Quality, canEncodeAudio, canEncodeVideo } from 'mediabunny'
-import { installLegacyAudioExport, legacyAudioWords, waitForFilmTask } from '../content-channel/index.js'
+import { legacyAudioScript, waitForFilmTask } from '../content-channel/index.js'
 import { COWART_FILM_FPS } from './filmTimeline.js'
 import { COWART_FILM_EXPORT_PIXEL_RATIO, filmExportDimensions } from './filmExportSize.js'
 
@@ -9,7 +9,7 @@ export { filmExportDimensions } from './filmExportSize.js'
 export function withFilmExportBootstrap(html, duration) {
   // Serialize the existing audio hook for execution inside the content realm;
   // the parent never invokes it or obtains the child's Web Audio objects.
-  const script = `<script>(${installLegacyAudioExport.toString()})(${JSON.stringify(duration)}, ${JSON.stringify(legacyAudioWords)});<\/script>`
+  const script = `<script>${legacyAudioScript(duration)}<\/script>`
   // DOM parsing places the hook before any film script, including head scripts.
   const doc = new DOMParser().parseFromString(html, 'text/html')
   doc.head.insertAdjacentHTML('afterbegin', script)

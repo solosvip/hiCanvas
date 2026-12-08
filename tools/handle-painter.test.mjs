@@ -17,7 +17,7 @@ import { createOutlinePainter } from '../renderer/outline-painter.js'
 import { createOutlinePaths, outlineIds } from '../renderer/outline-paths.js'
 import { checkedOverlays } from '../renderer/overlays.js'
 
-// What a program fault in the renderer or the content channel carries: which part, and in English what went wrong (#545).
+const badOverlay = { detail: /overlay needs/ }
 const badAnchor = { code: 'overlays', detail: /^An anchor needs finite canvas/ }
 
 const paint = Object.freeze({ color: 'blue', handleFill: 'board', pointFill: 'white', halo: 'halo', anchor: 'grey', stroke: 1.5, dash: 4, period: 8, hint: 2.5, corner: 8, point: 4, pointSmall: 3, haloRadius: 12, haloSmall: 8, haloTouch: 20, cropWidth: 8 / 3, cropArm: 8, cropBar: 16, rotateOffset: 15.75, rotateRadius: 4.5, barWidth: 4, barLength: 18, anchorStroke: 2, anchorInset: 4, anchorCross: 3, anchorRing: 4 })
@@ -133,7 +133,7 @@ test('操作提示：列表和编号查一遍；目标算在轮廓里，只算�
   const [first, second, third, fourth] = checkedOverlays([note, line, group, { kind: 'hints' }]); assert.deepEqual(first, note); assert.deepEqual(second, { kind: 'connection', id: 'shape:n', touch: true, bounds: line.bounds, handles: line.handles }); assert.deepEqual([third.kind, third.id, third.bounds], ['focused-group', 'shape:G', group.bounds]); assert.equal(fourth.kind, 'hints')
   const wrongs = [{ ...note, handles: [{ ...note.handles[0], angle: undefined }] }, { ...line, handles: [{ ...line.handles[0], kind: 'corner' }] }]
   for (const wrong of [...wrongs, { ...group, bounds: { x: 0, y: 0, w: NaN, h: 1 } }]) {
-    assert.throws(() => checkedOverlays([wrong]), { detail: /overlay needs/ })
+    assert.throws(() => checkedOverlays([wrong]), badOverlay)
   }
 })
 

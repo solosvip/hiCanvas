@@ -278,7 +278,9 @@ test('执行记录：检查当文字塞进页面运行的函数，那几行算�
   const store = join(root, '.scratch/native-coverage'), before = snapshot(root)
   write(root, { 'lib/guard.mjs': `${guard}// edited while it ran\n` })
   assert.throws(() => saveRecord(store, 'x', root, ran, before), /跑的过程中这些文件改过：lib\/guard\.mjs/)
-  assert.deepEqual(['src/filmExport.js', 'tools/renderer-preview/flatten-smoke.mjs', 'tools/renderer-preview/gist-fixtures.mjs', 'tools/renderer-preview/laser-smoke.mjs'].filter(path => !servesFunctionText(readFileSync(join(repo, path), 'utf8'))), [], '仓库里已知的写法都认得出')
+  const known = ['content-channel/film-export-clock.js', 'tools/renderer-preview/flatten-smoke.mjs', 'tools/renderer-preview/gist-fixtures.mjs']
+  known.push('tools/renderer-preview/laser-smoke.mjs')
+  assert.deepEqual(known.filter(path => !servesFunctionText(readFileSync(join(repo, path), 'utf8'))), [], '仓库里已知的写法都认得出')
 })
 
 test('规则表：每条「全跑」的规则都还对得上仓库里的文件（改名后不会悄悄失去保护）', () => {

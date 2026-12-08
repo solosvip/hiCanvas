@@ -21,6 +21,8 @@ function textPaint({ type, props }, theme) {
 export function createTextEditingView(element, store, callbacks = {}, theme = 'light', language = 'zh-cn') {
   const doc = element.ownerDocument
   let words = renderWords(checkedLanguage(language)).text
+  // What the text being edited is called: a frame's title, or text on the board.
+  const called = kind => kind === 'frame' ? words.editFrameTitle : words.editText
   let current = null, connections = null
   // As on the board: notes and frame titles have none.
   const outline = (shape, zoom) => ['text', 'geo', 'arrow'].includes(shape.type) ? textOutline(theme, zoom) : 'none'
@@ -67,7 +69,7 @@ export function createTextEditingView(element, store, callbacks = {}, theme = 'l
     connections ||= createConnectionContext(store.allRecords())
     const node = doc.createElement(value.kind === 'frame' ? 'input' : 'div')
     node.dataset.canvasTextEditor = ''; node.dataset.canvasInputOwner = 'text-editing'
-    node.setAttribute('aria-label', value.kind === 'frame' ? words.editFrameTitle : words.editText)
+    node.setAttribute('aria-label', called(value.kind))
     if (value.kind !== 'frame') node.setAttribute('role', 'textbox')
     node.addEventListener('focusin', () => callbacks.onInputContext?.({ owner: 'text-editing' }))
     for (const active of [true, false]) node.addEventListener(active ? 'compositionstart' : 'compositionend', () => callbacks.onInputContext?.({ owner: 'text-editing', isComposing: active }))
@@ -80,7 +82,7 @@ export function createTextEditingView(element, store, callbacks = {}, theme = 'l
     for (const type of ['pointerdown', 'pointerup']) node.addEventListener(type, event => { if (!boardPress(event)) event.stopPropagation() })
     node.addEventListener('wheel', event => event.stopPropagation())
     element.append(node)
-    const view = current = { id: value.id, epoch: value.epoch, node, editor: null, shape: store.get(value.id) }
+    const view = current = { id: value.id, epoch: value.epoch, kind: value.kind, node, editor: null, shape: store.get(value.id) }
     const selection = editor => ({ from: editor.state.selection.from, to: editor.state.selection.to })
     if (value.kind === 'frame') {
       node.value = value.content; node.placeholder = 'Frame'
@@ -161,7 +163,7 @@ export function createTextEditingView(element, store, callbacks = {}, theme = 'l
     words = renderWords(checkedLanguage(value)).text
     toolbar.setLanguage(value)
     if (!current) return
-    current.node.setAttribute('aria-label', current.node.tagName === 'INPUT' ? words.editFrameTitle : words.editText)
+    current.node.setAttribute('aria-label', called(current.kind))
     // Through the editor's options, so its own later updates (setEditable) keep the new name.
     const editor = current.editor
     if (!editor || editor.isDestroyed) return

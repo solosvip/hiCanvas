@@ -61,7 +61,7 @@ async function loadFrame(body,{signal,fetcher,kind='generated',onInvalidated}){
       }
     }
     sandbox=isolatedContentSandbox(instance.url,{port:startup.contentHost.port,parentOrigin:globalThis.location?.origin,kind})
-  }catch(error){await release();throw kind==='gist'?Object.assign(renderFault('content-host','The content host address is not valid.'),{cause:error}):error}
+  }catch(error){await release();throw kind==='gist'?renderFault('content-host','The content host address is not valid.',error):error}
   const invalidate=()=>{
     if(disposed)return
     const pending=release()

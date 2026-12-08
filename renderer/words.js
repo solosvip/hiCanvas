@@ -9,7 +9,7 @@ import { rendererTextEn } from './wording-en.js'
 // and the app's words can use it. The layers below share no module that could hold how a layer
 // says its words, so this is the renderer's own small copy of it (as engine/words.js).
 export const renderWords = language => language === 'en' ? rendererTextEn : rendererText
-export const languages = Object.freeze(['zh-cn', 'en'])
+const languages = Object.freeze(['zh-cn', 'en'])
 
 const prefix = 'render.'
 const wording = (key, values = []) => Object.freeze({ key: prefix + key, values: Object.freeze([...values]) })
@@ -27,7 +27,7 @@ export function describeRender(said, language, other = ownMessage) {
   const words = renderWords(language), sentence = sentenceAt(words, key.slice(prefix.length))
   if (typeof sentence === 'string') return sentence
   if (typeof sentence !== 'function') return words.fault(said?.code || 'error')
-  const fill = value => isSaid(value) ? describeRender(value, language, other) : value
+  const fill = value => Array.isArray(value) ? value.map(fill) : isSaid(value) ? describeRender(value, language, other) : value
   return sentence(...(Array.isArray(said.wording.values) ? said.wording.values : []).map(fill))
 }
 
@@ -43,10 +43,12 @@ export function renderError(key, values = [], { cause, ...extra } = {}) {
 }
 
 // A failure only a fault in the program makes (a host passing what it never should): one sentence
-// with which part (`code`); what went wrong in full, in English, goes to the log and stays as `detail`.
-export function renderFault(code, detail) {
+// with which part (`code`); what went wrong in full, in English, goes to the log and stays as
+// `detail`, with the failure that led to it (`cause`) if there is one.
+export function renderFault(code, detail, cause) {
   globalThis.console?.warn?.(`hiCanvas ${code}: ${detail}`)
-  return Object.assign(new Error(rendererText.fault(code)), { code, detail, wording: wording('fault', [code]) })
+  const fault = new Error(rendererText.fault(code), cause === undefined ? undefined : { cause })
+  return Object.assign(fault, { code, detail, wording: wording('fault', [code]) })
 }
 
 // The language a mount is given: one of `languages`.

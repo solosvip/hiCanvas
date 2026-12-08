@@ -6,7 +6,6 @@ import { createCanvasSnapshot, createCanvasStore } from '../model/index.js'
 import { executeCanvasCommands } from '../engine/index.js'
 import { mountCanvasMinimap } from '../renderer/index.js'
 
-// What a program fault in the renderer or the content channel carries: which part, and in English what went wrong (#545).
 const unknownTheme = { code: 'theme', detail: /^The theme must be light or dark\./ }
 const unmountedMinimap = { code: 'minimap', detail: /^The minimap has been unmounted\./ }
 

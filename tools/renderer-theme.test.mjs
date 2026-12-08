@@ -20,7 +20,6 @@ import { exportBookmark } from '../renderer/export-bookmark.js'
 import { Bookmark } from '../renderer/bookmark.js'
 import { themeBoard, themeCard, themeFrame, themePaper, themePlaceholder, themeReadings } from './renderer-preview/theme-readings.js'
 
-// What a program fault in the renderer or the content channel carries: which part, and in English what went wrong (#545).
 const unknownTheme = { code: 'theme', detail: /^The theme must be light or dark\./ }
 
 // The store coalesces its notifications into frames.
