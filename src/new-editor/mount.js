@@ -2,6 +2,7 @@ import { createElement as h } from 'react'
 import { computed, react } from '@tldraw/state'
 import { createEditorSession, createCanvasInteraction, canvasToolRegistry } from '../../engine/index.js'
 import { mountCanvasRenderer, mountSlidePage, prepareCanvasFonts, loadGeneratedFrame, measureFrameTitle } from '../../renderer/index.js'
+import { describeService } from '../../server/words.mjs'
 import { mountCanvasUi } from '../../ui/index.js'
 import { mountMinimalUi } from '../../ui/minimal/index.js'
 import { canvasHandleMetrics } from './handle-metrics.js'
@@ -133,6 +134,8 @@ export async function mountNewEditor(host, {
     const report = error => { hostError = error; speak() }
     const renderer = mountCanvasRenderer(canvas, {
       store: session.store, camera, pageId, loadGeneratedFrame, theme: interaction.state.get().theme, language: interaction.state.get().language,
+      // What the local service kept on a frame with how to say it (a generation's failure, #547).
+      describe: describeService,
       reduceMotion: interaction.state.get().reduceMotion,
       onVideoInput: value => interaction.videoInput(value), onEmbedInput: value => interaction.embed(value),
       textEditing: {

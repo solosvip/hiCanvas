@@ -150,6 +150,21 @@ test('生成状态的字跟着界面语言；没设语言时是中文', () => {
   assert.match(renderToStaticMarkup(createElement(FrameState, { shape })), new RegExp(`>${renderWords('zh-cn').generation.waiting}<`))
 })
 
+test('生图失败的原因：服务存下了怎么说的，按界面语言由宿主说；只存了一句话的照原样（#547）', () => {
+  const wording = { key: 'service.images.failed', values: [] }
+  const failed = (extra = {}) => ({ meta: { hicanvasGeneration: { status: 'failed', error: '图片生成失败。', ...extra } } })
+  const said = []
+  const describe = (what, language) => { said.push([what.wording.key, language]); return language === 'en' ? 'Generating the image failed.' : what.message }
+  const draw = (shape, language, host = describe) => renderToStaticMarkup(createElement(LanguageProvider,
+    { language: atom('language', language), describe: host }, createElement(FrameState, { shape })))
+  assert.match(draw(failed({ errorWording: wording }), 'en'), />Generating the image failed\.</, '英文下由宿主说成英文')
+  assert.match(draw(failed({ errorWording: wording }), 'zh-cn'), />图片生成失败。</, '中文下是原来那句')
+  assert.deepEqual(said, [['service.images.failed', 'en'], ['service.images.failed', 'zh-cn']])
+  assert.match(draw(failed(), 'en'), />图片生成失败。</, '以前存的只有一句中文：照原样')
+  assert.match(draw(failed({ errorWording: wording }), 'en', null), />图片生成失败。</, '没有宿主说的时候：存的那句')
+  assert.match(draw(failed({ errorWording: wording }), 'en', () => ''), />图片生成失败。</, '宿主说不出来：存的那句，不留空')
+})
+
 // A page's place with only what the slide page touches.
 function slidePlace() {
   const nodes = []

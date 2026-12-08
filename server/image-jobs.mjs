@@ -68,7 +68,12 @@ export function createImageJobs(workspace, models, { generate = requestImages, c
     await persist(job)
     await alter(job.conversationId, snapshot => {
       const shape = snapshot.store[item.holderId]
-      if (shape?.meta?.hicanvasGeneration?.itemId === item.id) return [{ type: 'update', id: item.holderId, changes: { meta: { hicanvasGeneration: { jobId: job.id, itemId: item.id, status, ...(error ? { error } : {}) } } } }]
+      // Why it failed stays on the frame as its 简体中文 sentence, for the old app and MCP, and as how to
+      // say it, for the new editor to say in its 界面语言 (#547).
+      const why = error ? { error, ...said.wording && { errorWording: said.wording } } : {}
+      if (shape?.meta?.hicanvasGeneration?.itemId === item.id) {
+        return [{ type: 'update', id: item.holderId, changes: { meta: { hicanvasGeneration: { jobId: job.id, itemId: item.id, status, ...why } } } }]
+      }
       // 目标已换掉时不改内容，仍完成原有的无变化事务，保留版本与收尾顺序。
       return [{ type: 'update', id: singlePageId(snapshot), changes: {} }]
     }).catch(() => {})
