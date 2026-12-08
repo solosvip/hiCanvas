@@ -191,7 +191,8 @@ test('许可提示守卫允许普通样式、SDK 导入和检查用例', () => f
   write('DESIGN.md', '# Design\n')
   write('src/styles.css', '.canvas { display: block; }')
   write('src/sdk.js', 'import { Tldraw } from "tldraw"\n')
-  write('src/image.js', 'export const options = { watermark: "用户图片水印" }\n')
+  // Words a person reads are only in the tables (#547), so the user's watermark here is in English.
+  write('src/image.js', 'export const options = { watermark: "User image watermark" }\n')
   write('tools/license.test.mjs', 'import "./test-sandbox.mjs"\nconst fixture = ".tl-watermark { display: none }"\n')
   assert.equal(check().status, 0)
 }))

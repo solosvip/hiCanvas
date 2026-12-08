@@ -31,7 +31,7 @@ const exceptions = Object.freeze([
 // path ending in `/` is the whole folder, `/*` only the files right in it. A ticket done takes
 // its rows away; #548 releases the language only when none is left.
 export const pendingLanguage = Object.freeze([
-  ['src/*', '#547'], ['server/', '#544'],
+  ['server/', '#544'],
 ])
 
 const scanned = /^(?:ui|src|engine|renderer|content-channel|server|desktop|model|bin|mcp)\/.+\.(?:[cm]?js|jsx)$/

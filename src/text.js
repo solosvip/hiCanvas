@@ -66,7 +66,18 @@ export const appText = Object.freeze({
   }),
   // The old editor's own parts outside src/editor/ (CowartDraggableToolbar.jsx, FilmStyleButtons.jsx):
   // it is always in 简体中文 and goes with the switch; its words are here only so all are in a table.
-  legacy: Object.freeze({ dragToolbar: '拖动工具栏', filmStyles: '影片风格' }),
+  legacy: Object.freeze({
+    dragToolbar: '拖动工具栏', filmStyles: '影片风格',
+    // Its film styles (src/filmConfig.js), each its name and what it is good for (FilmStyleButtons.jsx).
+    films: Object.freeze({
+      'product-launch': ['产品发布', '材质、镜头与产品亮点'], 'kinetic-type': ['动态文字', '字形变换与节拍排版'],
+      'abstract-physics': ['抽象物理', '碰撞、弹性与连续形变'], 'editorial-story': ['叙事短片', '分镜叙事与纸感拼贴'],
+      'data-flow': ['数据流', '粒子、路径与信息可视化'],
+    }),
+  }),
+  // A slide set exported as HTML (src/slides-export-html.js), in the language at the moment of the
+  // export: the pages' language mark, the folder of a set with no name, and Play.html's buttons.
+  slidesExport: Object.freeze({ lang: 'zh-CN', untitled: 'AI 幻灯片', pages: '翻页控制', previous: '上一页', next: '下一页' }),
   // The notices of the board's requests to the Agent (request-feedback.js).
   requests: Object.freeze({
     failed: '画板任务未完成', done: '画板任务已完成', waiting: '等待 Agent 连接', working: 'Agent 正在制作', sent: '画板请求已发送',
@@ -156,5 +167,11 @@ export const appText = Object.freeze({
     pageChanged: '这个网页已在别处修改，这次的文字修改没有保存。', pageNotReady: '网页编辑通道尚未就绪，请稍后重试。',
     printClosed: '打印已关闭。', printBusy: '上一次打印正在准备。', printIncomplete: '打印画面不完整。', printTimeout: '准备打印画面超时。',
     printUnreadable: '打印画面无法读取。',
+    // Exporting a film (src/filmExport.js, src/filmExportSession.js).
+    filmVideoCodec: '当前浏览器不支持 H.264 MP4 编码，请使用支持 WebCodecs 的新版浏览器导出。',
+    filmAudioCodec: '当前浏览器不支持 AAC 音频编码，无法导出带音乐的 MP4。', filmCancelled: '已取消影片导出。',
+    filmSoundtrackInvalid: '影片音轨无效或时长不匹配。', filmSilent: '未获得影片音乐或音效，请重新生成包含完整 renderAudio 音轨的影片。',
+    filmPageReloaded: '影片导出页已重新加载，请重新导出。', filmPageGone: '影片导出页已卸载。', filmPageNavigated: '影片导出页已导航，请重新导出。',
+    filmExportEnded: '影片导出已结束。',
   }),
 })

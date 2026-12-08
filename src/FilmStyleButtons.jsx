@@ -7,13 +7,16 @@ export function FilmStyleButtons({ styleId, disabled, onChange }) {
   const words = useAppWords().legacy
   return (
     <div aria-label={words.filmStyles} className="cowart-film-styles" role="group">
-      {FILM_STYLES.map((item) => (
-        <button aria-pressed={item.id === styleId} disabled={disabled} key={item.id}
-          onClick={() => onChange(item.id)} title={item.description} type="button">
-          <FilmStyleIcon styleId={item.id} />
-          <span>{item.label}</span>
-        </button>
-      ))}
+      {FILM_STYLES.map(({ id }) => {
+        const [label, description] = words.films[id]
+        return (
+          <button aria-pressed={id === styleId} disabled={disabled} key={id}
+            onClick={() => onChange(id)} title={description} type="button">
+            <FilmStyleIcon styleId={id} />
+            <span>{label}</span>
+          </button>
+        )
+      })}
     </div>
   )
 }

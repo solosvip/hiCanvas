@@ -78,14 +78,15 @@ test('中文只许在文字表、写明的例外和还没做的部分；新写�
     'ui/broken.js': 'export const = ;',
   }
   const errors = checkVisibleChinese(Object.keys(files), new Map(Object.entries(files)))
-  assert.deepEqual(errors.map(error => error.split('：')[0]), ['ui/new-part.js:1', 'model/x.js:1', 'engine/x.js:1', 'src/new-editor/x.js:1', 'ui/broken.js'],
-    '新编辑器的宿主（#540）和编辑层的交互、运行时（#542）做完了，也要报红')
-  assert.match(errors[4], /读不懂这个文件/, '读不懂的文件不悄悄放过')
+  assert.deepEqual(errors.map(error => error.split('：')[0]),
+    ['ui/new-part.js:1', 'model/x.js:1', 'engine/x.js:1', 'src/x.js:1', 'src/new-editor/x.js:1', 'ui/broken.js'],
+    '新编辑器的宿主（#540）、编辑层的交互和运行时（#542）、应用层的其余部分（#547）做完了，也要报红')
+  assert.match(errors[5], /读不懂这个文件/, '读不懂的文件不悄悄放过')
   assert.match(errors[0], /「保存」要放进这一层的文字表，配上英文/)
   assert.equal(languageScope('src/editor/App.jsx'), 'exception')
   assert.equal(languageScope('src/new-editor/mount.js'), 'checked')
   assert.equal(languageScope('src/text.js'), 'table')
-  assert.equal(languageScope('src/persistenceFeedback.js'), 'pending')
+  assert.equal(languageScope('src/persistenceFeedback.js'), 'checked', '应用层的导出和影片也做完了（#547）')
   assert.equal(languageScope('engine/interaction/flatten.js'), 'checked')
   assert.equal(languageScope('engine/text.js'), 'table')
   assert.equal(languageScope('engine/commands/create-shape.js'), 'checked', '编辑层的命令、剪贴板和检查也做完了（#543）')

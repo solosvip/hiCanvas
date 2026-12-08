@@ -77,7 +77,15 @@ export const appTextEn = Object.freeze({
     copy: 'Copy Setup Instruction', changeFolder: 'Change Folder', chooseFolder: 'Choose Folder',
     footer: 'The Skill updates with the app; if its folder can’t be found, you choose one. MCP uses the app’s own runtime, so there is no Node to install.',
   }),
-  legacy: Object.freeze({ dragToolbar: 'Drag Toolbar', filmStyles: 'Film Styles' }),
+  legacy: Object.freeze({
+    dragToolbar: 'Drag Toolbar', filmStyles: 'Film Styles',
+    films: Object.freeze({
+      'product-launch': ['Product Launch', 'Materials, shots and product highlights'], 'kinetic-type': ['Kinetic Type', 'Morphing letters, rhythmic layout'],
+      'abstract-physics': ['Abstract Physics', 'Collisions, elasticity and continuous change'],
+      'editorial-story': ['Editorial Story', 'Storyboarded scenes and paper collage'], 'data-flow': ['Data Flow', 'Particles, paths and data visuals'],
+    }),
+  }),
+  slidesExport: Object.freeze({ lang: 'en', untitled: 'AI Slides', pages: 'Page Controls', previous: 'Previous Page', next: 'Next Page' }),
   requests: Object.freeze({
     failed: 'Board task not finished', done: 'Board task finished', waiting: 'Waiting for the Agent to connect', working: 'The Agent is working on it',
     sent: 'Board request sent', waitingHint: 'The request is saved in this conversation. Have the Agent reconnect to this board from REX to carry on.',
@@ -179,5 +187,11 @@ export const appTextEn = Object.freeze({
     pageNotReady: 'Web page editing isn’t ready yet. Try again in a moment.', printClosed: 'Printing was closed.',
     printBusy: 'The last print is still being prepared.', printIncomplete: 'The print preview is incomplete.',
     printTimeout: 'Preparing the print preview took too long.', printUnreadable: 'The print preview couldn’t be read.',
+    filmVideoCodec: 'This browser can’t encode H.264 MP4. Export from a newer browser that supports WebCodecs.',
+    filmAudioCodec: 'This browser can’t encode AAC audio, so an MP4 with music can’t be exported.', filmCancelled: 'Film export canceled.',
+    filmSoundtrackInvalid: 'The film’s soundtrack is invalid or doesn’t match its length.',
+    filmSilent: 'The film has no music or sound effects. Generate it again with a complete renderAudio soundtrack.',
+    filmPageReloaded: 'The film’s export page reloaded. Export again.', filmPageGone: 'The film’s export page was removed.',
+    filmPageNavigated: 'The film’s export page went to another address. Export again.', filmExportEnded: 'The film export has ended.',
   }),
 })
