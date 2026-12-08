@@ -4,10 +4,10 @@ import { centre, pointerSteps, still } from './steps.mjs'
 
 // 创建嵌入 (#443 part 7), met the way a person meets it, on the three shapes readings-check.mjs lays
 // out: opened from the main menu; the dialog where it is painted, its colours, its title bar and close
-// button, the list of services (each row's words, size and colours; the old one's icons are left out,
-// #449), how far the list scrolls; the focus on opening and on Tab; a row under the pointer. A service
-// chosen: the title naming it, URL and its field, the line under it, 返回, 取消 and 创建; an address
-// it will not take, one it will, each button under the pointer; Enter: what is made on the board
+// button, the list of services (each row's words, size and colours, where its name and its mark sit;
+// the marks themselves are each service's own, #449), how far the list scrolls; the focus on opening
+// and on Tab; a row under the pointer. A service chosen: the title naming it, URL and its field, the
+// line under it, 返回, 取消 and 创建; an address it will not take, one it will, each button under the pointer; Enter: what is made on the board
 // (where, how big, its address), what is chosen and where the focus goes. Opened again with ⌘I: 返回
 // to the list, Esc; a service and 取消; a service and the close button; a service and a press on the
 // dimmed board; 创建 pressed. In both themes. The same steps run on the old interface, for the readings
@@ -41,8 +41,13 @@ const embedDialog = parts => {
       scroll: [body.scrollHeight, body.clientHeight],
     }
     if (!input) {
+      // A row's name and its mark, where each sits in the row, and what is under each.
+      const parts = b => [...b.children].filter(shown).map(e => {
+        const r = box(b), q = box(e)
+        return [[round(q[0] - r[0]), round(q[1] - r[1]), q[2], q[3]], style(e, ['background-color', 'border-radius'])]
+      })
       look.rows = buttons.map(b => [at(b), words(b), style(b, ['background-color', 'border-radius', 'padding', 'cursor', 'gap', 'justify-content', ...text]),
-        tile(b)])
+        tile(b), parts(b)])
       return look
     }
     return {
@@ -191,9 +196,9 @@ const leftOut = ['AI 网页', 'Val Town']
 // neither draws. In the old one's readings, what this one does
 // on purpose: no AI 网页 row at the top of the list (a page hiCanvas made is not one to paste an address
 // of) and no Val Town row (it shuts down on 2027-01-10; the user chose on 2026-12-08 to take it off now,
-// #443), so the rows below each, the list's height and where the dialog stands move up; no icon
-// in a row (#449); CodePen
-// spelt as the service spells it (the old one's Codepen); Enter in a field whose address will do makes
+// #443), so the rows below each, the list's height and where the dialog stands move up; each
+// service's own mark where the old one's icon was, with no white tile under it (#449, the user's
+// choice on 2026-12-08); CodePen spelt as the service spells it (the old one's Codepen); Enter in a field whose address will do makes
 // the embed, as 创建 does (the old one's only leaves the field, 创建 then pressed).
 export function adjustEmbedDialog(reading, old) {
   const trim = help => { if (help) help[1] = help[1].trim() }
@@ -218,8 +223,10 @@ export function adjustEmbedDialog(reading, old) {
   }
   for (const step of [reading.listOpened, reading.shortcut, reading.back]) if (step?.rows) step.rows -= leftOut.length
   if (reading.back?.active) reading.back.active = named(reading.back.active)
-  // The row's icon, which this one leaves out (#449).
-  if (reading.rowHovered) reading.rowHovered = reading.rowHovered.slice(0, 3)
+  // No tile under a mark (#449).
+  const bare = look => ({ ...look, 'background-color': 'rgba(0, 0, 0, 0)', ...'border-radius' in look && { 'border-radius': '0px' } })
+  for (const row of list?.rows ?? []) if (row[4]?.[1]) row[4][1] = [row[4][1][0], bare(row[4][1][1])]
+  if (reading.rowHovered?.[3]) reading.rowHovered[3] = bare(reading.rowHovered[3])
   if (reading.tabs) reading.tabs = reading.tabs.map(at => ({ 'AI 网页': 'tldraw', tldraw: 'Figma' })[at] ?? named(at))
   if (reading.enteredCreated) {
     reading.enteredState = null

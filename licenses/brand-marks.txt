@@ -1,0 +1,26 @@
+创建嵌入里各家服务的标志（#449）
+
+用户 2026-12-08 定：每个服务都放它自己的官方标志，原色原样，浅色深色用各家官方给的版本，不垫底。
+其中 tldraw、Google（地图、日历、幻灯片）、Scratch、Canva、Desmos 的公开规定写明用标志要先取得许可；
+用户知道后仍定全部放。哪家要求撤下，就把那一行换成线条图标（改 ui/brand-marks.js 和本表）。
+这些标志是各品牌方的商标，不在本项目的许可证之内；只用来标出「这一行嵌入的是哪家的服务」。
+
+每行：编号 | 服务 | 来源 | 怎么处理的 | 浅色的 SHA-256 [深色的 SHA-256] | 品牌方的规定
+
+G05 | tldraw | https://www.tldraw.com/favicon.svg | 原样 | 24e84d2fce2c999c8e304e2d35365447680947fb5072e30f788da0db638d90b1 | https://github.com/tldraw/tldraw/blob/main/TRADEMARKS.md
+G06 | Figma | https://static.figma.com/app/icon/1/favicon.svg | 原样 | 6506acdc860668f7e16fa11d3ff3b393ef86d89749a8f4a3d694ed7cf910e94b | https://www.figma.com/using-the-figma-brand/
+G07 | Canva | https://www.canva.dev/assets/connect/Canva-logos.zip（svg/Canva Icon logo.svg） | 原样 | ac36f8d0e4fe13f60830ad15fd09a670e0ae1055ef4714576557d93fe0a0a7a6 | https://www.canva.dev/docs/connect/guidelines/brand/
+G08 | Google Maps | https://www.gstatic.com/images/branding/productlogos/maps/v7/192px.svg | 原样 | fe471868820d1c40cc2e57cb7b518bc0fe3935403c9514197009ffe224731455 | https://partnermarketinghub.withgoogle.com/brands/google/branding-guidelines/how-to-show-googles-brand/#product-icons
+G10 | CodeSandbox | https://github.com/codesandbox/codesandbox-client/blob/master/packages/common/src/icons/codesandbox.svg | 深色原样（白）；浅色同一图形用黑 | a0f86bd7544ef729d938d80d9f3b4ccb66da923454d8ed32e0c67e54169b4810 3e18ec66829268b9b149d18f327391bf4131cfd42dca8fe1075d9b717d1129b0 | 没找到公开规定
+G11 | CodePen | https://blog.codepen.io/wp-content/themes/codepen-5/images/favicon/logo-pin.svg | 浅色原样（黑）；深色同一图形用白 | 92f5d451979ee9ef93dd0c9f8408d5471fdfc6c9c9af7fcfca1a815b3fafb2ca af21d504698f457cd3be2375b3088acdf73e497eb40256bf12dfeae18fdde9c8 | https://blog.codepen.io/?p=2014
+G12 | Scratch | https://github.com/scratchfoundation/scratch-desktop/blob/develop/src/icon/ScratchDesktop.svg | 原样 | 166471a3e8af4e5f2b990ef3bdf6083704180496254495f4196dfeee7d6f3b30 | https://mitscratch.freshdesk.com/en/support/solutions/articles/4000156890
+G13 | YouTube | https://www.gstatic.com/marketing-cms/78/29/3e68a1414bb28d0b7e47b44c3c91/youtube-icon.zip（Digital/01 Red） | 官方数码版转成 SVG，裁到图标本身，颜色不动 | 36d95cd37701316a41082f74735127eb2a031a5ee28732d2a244e693095adbef | https://brand.youtube/youtube-icon
+G14 | Google Calendar | https://www.gstatic.com/images/branding/productlogos/calendar_2020q4/v13/192px.svg | 原样 | bfd8e98e8f25861c03ce3e7267cb340f4ea107e19189054ee69321c51bbb685e | https://partnermarketinghub.withgoogle.com/brands/google/branding-guidelines/how-to-show-googles-brand/#product-icons
+G15 | Google Slides | https://www.gstatic.com/images/branding/productlogos/slides_2020q4/v12/192px.svg | 原样 | 454b31008aac5f43571d98a0c247808ccecf5b56f958c8d30f04d32c4c5f07ed | https://partnermarketinghub.withgoogle.com/brands/google/branding-guidelines/how-to-show-googles-brand/#product-icons
+G16 | GitHub Gist | https://github.githubassets.com/favicons/favicon.svg | 浅色原样；深色同一图形用白（GitHub 规定许用白） | 83c0cdf612998697dfc36ca85e327f31728a1088f2c6f8ebd43a92d0e191a45e 070fe641041be86f3e529778a7dd19955caa677104c9cd48122ad660bcd7e7bb | https://brand.github.com/foundations/logo
+G17 | Replit | https://replit-brand.replit.app/api/static/brand-assets/logos/svg/replit-symbol.svg | 原样 | 6c6d8415d7f18c6726197cc812744c5e3c2e5c43038bf910f9547e4153e9bf02 | https://replit.com/brand
+G18 | Felt | https://felt.com/favicon.svg | 原样 | 009835eeae6078f2dc7af8340cdcea64d8b3a3ae34450d33ebcd47bdd7b80b5f | 没找到公开规定
+G19 | Spotify | https://developer.spotify.com/images/guidelines/design/2024-spotify-logo-icon.zip（Primary_Logo_Green_RGB.svg） | 原样（样式表里的颜色写到图形上） | 58143d204d9e8ea834b98e7769a632942f09dac8048f887045e6724b2f7c7582 | https://developer.spotify.com/documentation/design
+G20 | Vimeo | https://f.vimeocdn.com/svg/legacy_view_support/iris_icon_v_64.svg | 同一图形，浅色用 #141A20、深色用白（媒体资料包许用的两种） | 7af4f88ed78f0ac48321d25afe671d42cae658e6b3936da5fa6f187741ee69fd c99b6ec50ef9b340eb6abb98295399b5f814ececfbcceacf24793f5534244ba0 | https://vimeo.com/press/media-kit
+G21 | Observable | https://github.com/observablehq/plot/blob/main/docs/public/observable-light.svg（深色 observable-dark.svg） | 原样，深浅两版都是官方的 | 7ef246b8b64b2cdd311a66231d35863f75c90057fa12e08cdd2403a665b16a00 6c421810709befb4a251786be52480900b39368ddd0d8485a63e1c456b84aad7 | 没找到公开规定
+G22 | Desmos | https://www.desmos.com/assets/img/apps/graphing/favicon.ico | 官方网页图标里 48 像素那一张存成 PNG | e65fbc0c41bef44d7a80febe284cc4be8eb436c99ca0543afd62305d1c92d4c2 | https://www.desmos.com/terms
