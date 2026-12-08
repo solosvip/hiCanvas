@@ -4,6 +4,7 @@ import { X } from 'lucide-react'
 import { useModels, ModelPicker } from './ModelContext.jsx'
 import { AIConnection } from '../ai-connection/AIConnection.jsx'
 import { ModelForm } from './ModelForm.jsx'
+import { openingPlace, placeInside } from './dialogPlace.js'
 import { useAppWords, useDescribe } from '../app-language-react.js'
 
 // The settings dialog (生图模型 and AI 接入), open while the models' context says so: whatever button
@@ -22,12 +23,24 @@ export function SettingsDialog() {
 
   useEffect(() => {
     if (open) {
-      setPosition({ x: Math.max(16, (window.innerWidth - 624) / 2), y: Math.max(16, (window.innerHeight - 560) / 2) })
+      setPosition(openingPlace(windowSize()))
     } else {
       setEditing(null)
       setError(null)
     }
   }, [open])
+
+  // Kept inside the window whenever the dialog grows (a form, a line of error) or the window shrinks (#576).
+  const placed = position !== null
+  useEffect(() => {
+    const panel = panelRef.current
+    if (!open || !placed || !panel) return
+    const fit = () => setPosition(current => current && placeInside(current, panelSize(panel), windowSize()))
+    const watch = new ResizeObserver(fit)
+    watch.observe(panel)
+    window.addEventListener('resize', fit)
+    return () => { watch.disconnect(); window.removeEventListener('resize', fit) }
+  }, [open, placed])
 
   function beginDrag(event) {
     if (event.button !== 0 || !position) return
@@ -35,13 +48,8 @@ export function SettingsDialog() {
     function move(pointerEvent) {
       const current = dragState.current
       if (!current) return
-      const panel = panelRef.current
-      const maxX = Math.max(16, window.innerWidth - (panel?.offsetWidth || 624) - 16)
-      const maxY = Math.max(16, window.innerHeight - (panel?.offsetHeight || 560) - 16)
-      setPosition({
-        x: Math.min(maxX, Math.max(16, current.originX + pointerEvent.clientX - current.startX)),
-        y: Math.min(maxY, Math.max(16, current.originY + pointerEvent.clientY - current.startY))
-      })
+      const to = { x: current.originX + pointerEvent.clientX - current.startX, y: current.originY + pointerEvent.clientY - current.startY }
+      setPosition(placeInside(to, panelSize(panelRef.current), windowSize()))
     }
     function end() {
       dragState.current = null
@@ -121,3 +129,6 @@ export function SettingsDialog() {
 
   return typeof document !== 'undefined' ? createPortal(content, document.body) : null
 }
+
+const windowSize = () => ({ width: window.innerWidth, height: window.innerHeight })
+const panelSize = panel => ({ width: panel?.offsetWidth || 624, height: panel?.offsetHeight || 560 })
