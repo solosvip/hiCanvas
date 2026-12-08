@@ -70,10 +70,19 @@ export function inkInputs(props) {
 // takes the first number seeded with the object's id: size × (1 + n / 2³² / 3).
 export const tapJitter = id => 1 + seededIntegers(id)() / 2 ** 32 / 3
 
-const extent = points => {
-  const xs = points.map(p => p.x), ys = points.map(p => p.y)
-  return Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys))
+// The box around a stroke's points, by a loop: a long stroke has more points than one call
+// can take as its arguments (#562).
+export function pointBox(points) {
+  let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity
+  for (const { x, y } of points) {
+    if (x < left) left = x
+    if (x > right) right = x
+    if (y < top) top = y
+    if (y > bottom) bottom = y
+  }
+  return { x: left, y: top, w: right - left, h: bottom - top }
 }
+const extent = points => { const box = pointBox(points); return Math.max(box.w, box.h) }
 
 // When legacy paints a dot instead of a line (measured, 2026-12-04):
 // - one point: always; its size varies by object for pen ink (mouse) and highlighter.

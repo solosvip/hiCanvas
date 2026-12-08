@@ -2,6 +2,10 @@ import { b64Vecs } from '@tldraw/tlschema'
 import { editError } from '../words.js'
 
 const distance = (a, b) => Math.hypot(b.x - a.x, b.y - a.y)
+// The farthest one move may jump, in page units (#562): more than any screen spans at the smallest
+// zoom (5%), so only a glitch or a malformed input goes past it. The stroke's geometry samples a point
+// every 2 units, so a farther jump costs seconds or all the memory before it could be drawn.
+const farthestJump = 4 * 32752
 const same = (a, b) => distance(a, b) < 1e-9
 const copy = p => ({ ...p })
 
@@ -16,8 +20,9 @@ function encodePath(points) {
     // Float16. A 3500 CSS px line at5% spans70000 page units, over65504.
     // Insert collinear samples before encoding, leaving rendering/scale rules
     // alone. Bound pathological jumps so malformed input cannot block a frame.
-    const steps = previous ? Math.ceil(Math.max(Math.abs(point.x - previous.x), Math.abs(point.y - previous.y)) / 32752) : 1
-    if (!Number.isFinite(steps) || steps > 4096) throw editError('stroke.jumpTooFar', [], { code: 'limit' })
+    const span = previous ? Math.max(Math.abs(point.x - previous.x), Math.abs(point.y - previous.y)) : 0
+    const steps = Math.max(1, Math.ceil(span / 32752))
+    if (!(span <= farthestJump)) throw editError('stroke.jumpTooFar', [], { code: 'limit' })
     for (let i = 1; previous && i < steps; i++) safe.push({ x: previous.x + (point.x - previous.x) * i / steps, y: previous.y + (point.y - previous.y) * i / steps, z: previous.z + (point.z - previous.z) * i / steps })
     safe.push(copy(point))
   }

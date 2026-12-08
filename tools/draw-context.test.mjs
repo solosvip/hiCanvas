@@ -199,3 +199,26 @@ test('超出笔迹编码范围的异常跳跃明确报错并撤销预览，不�
     assert.equal(f.shapes().length, 1); assert.equal(f.commits.length, 1)
   } finally { f.close() }
 })
+
+// #562: a move that jumped farther than any screen can at 5% overflowed the call stack while the
+// stroke's box was measured, and said so in the program's English.
+test('一次移动跳得比任何屏幕在 5% 下都远：这一笔不画上，说「笔迹跳跃过大」，不是程序栈溢出', async () => {
+  const f = await drawFixture()
+  try {
+    f.key('d'); f.pointer('down', 10, 10)
+    assert.throws(() => f.pointer('move', 10, 2e5), error => error.code === 'limit' && error.wording?.key === 'edit.stroke.jumpTooFar')
+    assert.deepEqual([f.shapes().length, f.commits.length, f.state().mode], [0, 0, 'idle'])
+  } finally { f.close() }
+})
+
+test('几次远跳连成的长笔画照常画上，量外框不会让调用栈溢出', async () => {
+  const f = await drawFixture()
+  try {
+    f.key('d'); f.pointer('down', 10, 10)
+    for (const y of [130000, 260000]) f.pointer('move', 10, y)
+    await f.pointer('up', 10, 260000)
+    const box = getStrokeGeometry(f.shapes()[0]).bounds
+    assert.ok(box.h > 259000 && box.h <= 259990, JSON.stringify(box))
+    assert.equal(f.commits.length, 1)
+  } finally { f.close() }
+})
