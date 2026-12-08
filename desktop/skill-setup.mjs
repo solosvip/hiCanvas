@@ -44,8 +44,9 @@ export function createSkillSetup({ configDirectory, bundleDirectory, command, ve
         const answer = await message({ type: 'question', title: '保留修改过的 Skill', message: '现有 hiCanvas Skill 与随附版本不同', detail: `目录：${directory}\n修改文件：${result.conflicts.join('、')}\n保留现有文件不会覆盖你的修改；备份并更新会把完整旧版保存在应用配置目录。`, buttons: ['保留现有文件', '备份并更新'], defaultId: 0, cancelId: 0 })
         if (answer.response === 1) result = await installSkill({ ...args, backup: true })
       }
-      const message = result.status === 'installed' ? await linkPreviousSkill(previous, result.destination) : undefined
-      state = { ...result, message, guidePath: join(result.destination, 'references/connect.md'), command }
+      // Not `message`: that name is the dialog above, which a const here would hide.
+      const note = result.status === 'installed' ? await linkPreviousSkill(previous, result.destination) : undefined
+      state = { ...result, message: note, guidePath: join(result.destination, 'references/connect.md'), command }
       return state
     } catch (error) { return state = { status: 'error', message: error.message } }
   }
