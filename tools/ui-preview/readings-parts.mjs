@@ -92,28 +92,15 @@ export const readingParts = Object.freeze({
   },
   // The main menu (#457). 视图's rows are the navigation's words, and 复制副本, 组合, 解组 and
   // 扁平化成图片 the feature list's where the old ones' were unclear or doubled (#434): the menus
-  // they are in are as wide as each one's words make them. 语言 at the foot of the old one comes
-  // with #434: its row is taken out of the old readings, the row below it moved up by its place.
-  // 恢复 100% leaves the old one open with the keys on the page; the new one closes as after any
-  // other row and gives the keys back to its button (feature list, intentional differences), so
-  // that is what it is held to.
+  // they are in are as wide as each one's words make them. 恢复 100% leaves the old one open with
+  // the keys on the page; the new one closes as after any other row and gives the keys back to its
+  // button (feature list, intentional differences), so that is what it is held to.
   'main-menu': {
     name: '主菜单', read: readMainMenu, readings: 'main-menu-readings.json', ready: '[data-testid="main-menu.button"]', port: 43408,
     adjust: (reading, old) => {
       for (const menu of [reading.none?.['view-button'], reading.empty?.['view-button'], reading.one, reading.two, reading.group, reading.fixedText,
         reading.frame]) {
         if (menu) menu.width = ownWords
-      }
-      for (const top of [reading.none?.top, reading.empty?.top]) {
-        if (!old || !top) continue
-        const language = top.rows.findIndex(row => row[0] === 'help menu language-button')
-        if (language < 0) continue
-        // Its place: from its top to the next row's (main-menu-scenario.mjs, rows).
-        const step = top.rows[language + 1][5] - top.rows[language][5]
-        top.rows.splice(language, 1)
-        for (const row of top.rows.slice(language)) row[5] -= step
-        for (const line of top.lines) if (line[0] > top.rows[language - 1][5]) line[0] -= step
-        top.height -= step
       }
       if (old && reading.zoomReset) reading.zoomReset = [0, 'button', reading.zoomReset[2]]
     },

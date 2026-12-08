@@ -3,6 +3,7 @@ import { useValue } from '@tldraw/state-react'
 import { canvasShortcutFor } from '../engine/index.js'
 import { MenuCheckItem, MenuGroup, MenuSub } from './kit/index.js'
 import { useUiText } from './language.js'
+import { languageNames } from './language-names.js'
 
 // A press leaves the menu open, as the old one's do; 专注模式 hides it with the rest.
 const stayOpen = event => event.preventDefault()
@@ -40,4 +41,18 @@ export function PreferencesMenu({ interaction, onError }) {
       // As wide as the old one's, which is at least a wide group's.
       sub('color-scheme', text.theme,
         h(MenuGroup, { wide: true }, choice('theme', 'light', text.light), choice('theme', 'dark', text.dark), choice('theme', 'system', text.system)))))
+}
+
+// 语言 in the main menu, below 偏好 as the old one's (#548): the two 界面语言, each in its own words,
+// the one in use ticked, each marked as in its language for the screen reader. One chosen changes
+// the whole app at once; the host keeps it.
+export function LanguageMenu({ interaction, onError }) {
+  const text = useUiText().preferences
+  const now = useValue('language', () => interaction.getPreferences().language, [interaction])
+  const choose = language => { try { interaction.setPreferences({ language }) } catch (error) { onError(error) } }
+  return h(MenuSub, { label: text.language, testId: 'main-menu-sub.help menu language-button' },
+    h(MenuGroup, null, Object.entries(languageNames).map(([language, name]) => h(MenuCheckItem, {
+      key: language, label: name, checked: now === language, mark: 'tick', onSelect: stayOpen, onCheckedChange: () => choose(language),
+      testId: `language-menu.${language}`, lang: language === 'en' ? 'en' : 'zh-CN',
+    }))))
 }

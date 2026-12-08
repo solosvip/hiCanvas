@@ -40,7 +40,7 @@ test('菜单在英文下全是英文，中文下除了应用名都是中文；�
 })
 
 test('外壳从哪种语言开始：规则和页面的一字不差，放出开关也是同一个', () => {
-  assert.equal(shellLanguageReleased, languageReleased, '外壳和页面一起放出（#548 一起打开）')
+  assert.deepEqual([shellLanguageReleased, languageReleased], [true, true], '外壳和页面一起放出了（#548）')
   const cases = [['en', ['zh-CN']], [null, ['zh-Hant-TW', 'en']], [null, ['en-US', 'zh-CN']], ['fr', ['zh-CN']], [null, []], [undefined, undefined]]
   for (const released of [true, false]) {
     for (const [kept, system] of cases) {

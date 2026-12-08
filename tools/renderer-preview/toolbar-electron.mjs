@@ -39,7 +39,8 @@ app.whenReady().then(async () => {
     // The board follows the system's look until ⌘/ turns it dark, as the old one was read.
     nativeTheme.themeSource = 'light'
     for (const theme of ['light', 'dark']) {
-      const driver = await openDriver({ url: `${manifest.base}/?conversation=${manifest.boards[theme]}&editor=new`, base: manifest.base,
+      // In 简体中文 whatever the computer's language (#548), as the old one was read.
+      const driver = await openDriver({ url: `${manifest.base}/?conversation=${manifest.boards[theme]}&editor=new&lang=zh-cn`, base: manifest.base,
         ready: `!!document.querySelector('[data-testid="toolbar.handle"]')`, partition: `toolbar-${process.pid}-${theme}` })
       const actual = await readToolbar(driver, { theme })
       result.refused.push(...driver.refused); driver.close()

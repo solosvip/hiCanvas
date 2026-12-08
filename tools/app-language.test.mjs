@@ -89,11 +89,12 @@ test('宿主的说法经过编辑层还在：剪贴板读不了的出错、粘�
   } finally { g.close() }
 })
 
-test('画板打开前的语言：预览时照预览，放出前一律简体中文', () => {
-  const view = { localStorage: { getItem: () => JSON.stringify({ version: 13, user: { id: 'u', locale: 'en' } }) }, navigator: { languages: ['en-US'] } }
-  assert.equal(openingLanguage(view), 'zh-cn')
-  assert.equal(openingLanguage(view, 'en'), 'en')
-  assert.equal(openingLanguage({ get localStorage() { throw new Error('blocked') } }), 'zh-cn')
+test('画板打开前的语言：预览时照预览，否则照记录，没记录跟电脑（#548 放出后）', () => {
+  const view = { localStorage: { getItem: () => JSON.stringify({ version: 13, user: { id: 'u', locale: 'en' } }) }, navigator: { languages: ['zh-CN'] } }
+  assert.equal(openingLanguage(view), 'en', '照记录')
+  assert.equal(openingLanguage(view, 'zh-cn'), 'zh-cn', '预览优先')
+  assert.equal(openingLanguage({ get localStorage() { throw new Error('blocked') }, navigator: { languages: ['zh-TW'] } }), 'zh-cn', '读不了记录时跟电脑')
+  assert.equal(openingLanguage({ get localStorage() { throw new Error('blocked') } }), 'en', '电脑的语言也说不出时用英文')
 })
 
 test('交给生图模型的提示词照旧是中文（写给 AI 看，规格 #536 不做）', () => {

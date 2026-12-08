@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { installCaptureRetry } from './capture-retry.mjs'
 import { flattenStep, mediaIntake, rightPresses } from './host-media-steps.mjs'
 import { boardCursors } from './host-cursor-steps.mjs'
+import { switchLanguage } from './host-language-steps.mjs'
 
 installCaptureRetry(app)
 const manifest = JSON.parse(readFileSync(process.argv.at(-1), 'utf8'))
@@ -98,7 +99,8 @@ app.whenReady().then(async () => {
       const [ux, uy] = path.at(-1) || [x, y]
       page.sendInputEvent({ type: 'mouseUp', x: ux, y: uy, button: 'left', clickCount: 1 })
     }
-    const open = editor => window.loadURL(`${manifest.base}/?conversation=${manifest.board}&editor=${editor}`)
+    // In 简体中文 whatever the computer's language (#548): its words are compared below.
+    const open = editor => window.loadURL(`${manifest.base}/?conversation=${manifest.board}&editor=${editor}&lang=zh-cn`)
     await open('new')
     const shapes = await until(() => count('.hicanvas-new-editor [data-shape-id]'), n => n === 3, '新编辑器画出三个形状')
     // Development mounts it twice and drops the first: one canvas, and it has the keys.
@@ -142,6 +144,8 @@ app.whenReady().then(async () => {
       .map(text => text.startsWith('操作失败：'))
     report.unsaved.stacked = await stacked()
     writeFileSync(join(manifest.output, 'unsaved.png'), (await page.capturePage()).toPNG())
+    // #548: the 界面语言 changed twice while the edit is held, which it leaves be.
+    report.language = await switchLanguage(tools, { writes, notices })
     report.unsaved.leave = await leave()
     report.unsaved.held = await saved('shape:a')
     blocked = []

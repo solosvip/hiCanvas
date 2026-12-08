@@ -1,7 +1,7 @@
 import './test-sandbox.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { languageReleased, showLanguage, startingLanguage } from '../src/new-editor/language.js'
+import { languageReleased, openingLanguage, showLanguage, startingLanguage } from '../src/new-editor/language.js'
 import { keepPreferences } from '../src/new-editor/preferences.js'
 import { openingOptions } from '../src/new-editor/switch.js'
 import { creationFixture } from './creation-test-fixture.mjs'
@@ -29,11 +29,24 @@ test('放出以后：记录里是简体中文或英文就照用，否则看电�
   assert.equal(startingLanguage({ kept: 'zh-cn', system: ['zh-CN'], released: true, preview: 'en' }), 'en', '开发版预览优先')
 })
 
-test('放出以前：不管记录和电脑，一律简体中文；只有开发版预览能看英文；总开关现在是关的', () => {
-  assert.equal(languageReleased, false, '放出切换在 #548，到时连这条一起改')
-  assert.equal(startingLanguage({ kept: 'en', system: ['en-US'] }), 'zh-cn')
-  assert.equal(startingLanguage({ kept: undefined, system: ['fr'] }), 'zh-cn')
-  assert.equal(startingLanguage({ kept: 'zh-cn', system: ['zh-CN'], preview: 'en' }), 'en')
+test('总开关打开了（#548）：电脑是英文的新用户看到英文，老用户记录里是中文的仍是中文', () => {
+  assert.equal(languageReleased, true)
+  assert.equal(startingLanguage({ kept: undefined, system: ['en-US'] }), 'en', '新用户，电脑是英文')
+  assert.equal(startingLanguage({ kept: undefined, system: ['zh-Hans-CN'] }), 'zh-cn', '新用户，电脑是中文')
+  assert.equal(startingLanguage({ kept: 'zh-cn', system: ['en-US'] }), 'zh-cn', '老用户：旧版写进记录的中文')
+  assert.equal(startingLanguage({ kept: 'en', system: ['zh-CN'] }), 'en', '选过英文的照旧')
+  // A window as the app opens one: what its page keeps and its computer's languages.
+  const window = (kept, languages) => ({ localStorage: memory(kept === undefined ? undefined : record(kept)), navigator: { languages } })
+  assert.equal(openingLanguage(window(undefined, ['en-US', 'zh-CN'])), 'en')
+  assert.equal(openingLanguage(window('zh-cn', ['en-US'])), 'zh-cn')
+  assert.equal(openingLanguage(window('en', ['en-US']), 'zh-cn'), 'zh-cn', '开发版预览优先')
+})
+
+test('关着时（放出以前）：不管记录和电脑，一律简体中文；只有开发版预览能换', () => {
+  const start = (kept, system, preview) => startingLanguage({ kept, system, preview, released: false })
+  assert.equal(start('en', ['en-US']), 'zh-cn')
+  assert.equal(start(undefined, ['fr']), 'zh-cn')
+  assert.equal(start('zh-cn', ['zh-CN'], 'en'), 'en')
 })
 
 test('记住：放出以后改了语言写回记录的 locale，别的字段不动；放出以前不写', async () => {
