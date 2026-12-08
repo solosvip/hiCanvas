@@ -52,7 +52,10 @@ export async function laserSmoke(window, output) {
     await until(s => s?.ready)
     await evaluate(`document.querySelector('[data-canvas-renderer]').style.backgroundColor='#ffffff';document.querySelector('#canvas').focus();
       window.__laserRuntimeErrors=[];window.__laserEvents=[];window.__laserExpectedTokenErrors=[];
-      window.addEventListener('error',e=>{if(window.__laserExpectTokenError&&/^(?:Uncaught )?(?:Error: )?激光绘制缺少有效颜色和宽度设计令牌。$/.test(e.message)){window.__laserExpectedTokenErrors.push(e.message);e.preventDefault()}else window.__laserRuntimeErrors.push(e.message)});
+      window.addEventListener('error',e=>{
+        const tokens=e.error?.code==='overlays'&&/^The laser needs valid colour and width design tokens\\.$/.test(e.error.detail)
+        if(window.__laserExpectTokenError&&tokens){window.__laserExpectedTokenErrors.push(e.message);e.preventDefault()}
+        else window.__laserRuntimeErrors.push(e.message)});
       window.addEventListener('unhandledrejection',e=>window.__laserRuntimeErrors.push(String(e.reason)));
       for(const type of ['pointerdown','pointermove','pointerup','keydown','keyup'])document.addEventListener(type,e=>window.__laserEvents.push({type:e.type,t:performance.now(),trusted:e.isTrusted,key:e.key,x:e.clientX,y:e.clientY}),true);
       console.info('HICANVAS_LASER_CONSOLE_SEAM');void 0`)
