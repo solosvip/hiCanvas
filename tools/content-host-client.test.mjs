@@ -2,6 +2,11 @@ import './test-sandbox.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as renderer from '../renderer/index.js'
+import { describeRender } from '../renderer/words.js'
+
+// What a program fault in the renderer or the content channel carries: which part, and in English what went wrong (#545).
+const badHostAddress = { code: 'content-host', detail: /^The content host address is not/ }
+const badGistId = { code: 'content-host', detail: /^The Gist ID is not valid\./ }
 const {loadGeneratedFrame}=renderer
 
 globalThis.location={origin:'http://127.0.0.1:43300',search:''}
@@ -32,13 +37,13 @@ test('Gist拒绝损坏/错代次/错来源发布描述并撤销，不泄露底�
     {revokeToken:'wrong'},{leaseMs:0},{leaseMs:1.5},{leaseMs:'1800000'},
   ]){
     const on=transport({gist:true,override})
-    await assert.rejects(renderer.loadGistFrame('abc012',{fetcher:on.fetcher}),/内容宿主来源无效/)
+    await assert.rejects(renderer.loadGistFrame('abc012',{fetcher:on.fetcher}),badHostAddress)
     assert.equal(on.calls.filter(call=>call.method==='DELETE').length,1)
   }
 })
 test('Gist坏ID在请求前拒绝；登记取消后迟到实例撤销且不挂载',async()=>{
   const invalid=transport({gist:true})
-  for(const id of ['abc.js','abc\n','a'.repeat(65),null])await assert.rejects(renderer.loadGistFrame(id,{fetcher:invalid.fetcher}),/Gist ID 无效/)
+  for(const id of ['abc.js','abc\n','a'.repeat(65),null])await assert.rejects(renderer.loadGistFrame(id,{fetcher:invalid.fetcher}),badGistId)
   assert.equal(invalid.calls.length,0)
   const abort=new AbortController(),cancelled=transport({gist:true,afterPost:()=>abort.abort()})
   await assert.rejects(renderer.loadGistFrame('abc012',{signal:abort.signal,fetcher:cancelled.fetcher}),{name:'AbortError'})
@@ -53,7 +58,8 @@ test('Gist续租失败只撤销一次，重复dispose不再续租',async t=>{
   t.mock.timers.tick(instance.leaseMs/2)
   await new Promise(resolve=>setImmediate(resolve))
   assert.equal(frame.disposed,true)
-  assert.deepEqual(failures,['内容实例已失效，请重新加载。'])
+  assert.deepEqual(failures.map(error=>[error.message,error.wording.key]),[['内容实例已失效，请重新加载。','render.content.invalidatedReload']])
+  assert.equal(describeRender(failures[0],'en'),'This content is no longer available. Load it again.','英文界面说英文（#545）')
   assert.equal(on.calls.filter(call=>call.method==='DELETE').length,1)
   t.mock.timers.tick(instance.leaseMs*2)
   await frame.dispose()
@@ -98,7 +104,7 @@ test('异步登记期间卸载仍回收实例；拒绝错误宿主时也撤销�
   await assert.rejects(loadGeneratedFrame('html',{fetcher:cancelled.fetcher,signal:abort.signal}),{name:'AbortError'})
   assert.equal(cancelled.calls.filter(call=>call.method==='DELETE').length,1)
   const invalid=transport({invalid:true})
-  await assert.rejects(loadGeneratedFrame('html',{fetcher:invalid.fetcher}),/内容宿主来源无效/)
+  await assert.rejects(loadGeneratedFrame('html',{fetcher:invalid.fetcher}),badHostAddress)
   assert.equal(invalid.calls.filter(call=>call.method==='DELETE').length,1)
 })
 test('旧全局素材来源不跟随当前画板参数，续租失败撤销并停止请求',async t=>{

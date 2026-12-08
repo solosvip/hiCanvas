@@ -7,6 +7,7 @@
 import { Hand, HandGrab, MousePointer, Move, MoveHorizontal, Plus, ZoomIn } from 'lucide'
 import { RotateCorner, svgAddress } from './icons.js'
 import { cursorInk, cursorRim, cursorShadow, cursorRimWidth, cursorShadowBlur, cursorShadowOffset } from './text-tokens.js'
+import { renderFault } from './words.js'
 
 const SIZE = 32, ICON = 24, MIDDLE = SIZE / 2, LINE = 2
 const element = ([tag, attributes]) => `<${tag}${Object.entries(attributes).map(([name, value]) => ` ${name}="${value}"`).join('')}/>`
@@ -46,7 +47,7 @@ const cache = new Map()
 export function canvasCursorStyle({ kind, rotation = 0 }) {
   if (system.has(kind)) return kind
   const picture = pictures[kind]
-  if (!picture) throw new Error(`没有这种画布光标：${kind}`)
+  if (!picture) throw renderFault('cursor', `No canvas cursor is called ${kind}.`)
   const degrees = turns.has(kind) ? Math.round(((rotation * 180 / Math.PI) % 360 + 360) % 360 * 10) / 10 % 360 : 0, key = `${kind} ${degrees}`
   if (cache.has(key)) return cache.get(key)
   const fallback = picture.fallback ?? RESIZE[Math.round(degrees / 45) % 4]

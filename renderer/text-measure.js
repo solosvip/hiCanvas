@@ -7,6 +7,7 @@ import { arabicAdvance, hebrewAdvance, isArabic, isHebrew } from './text-fallbac
 import { mirrored } from './text-bidi.js'
 import { drawFontAxes } from './font-families.js'
 import { applyChromiumVariableMetrics } from './text-variable-metrics.js'
+import { renderFault } from './words.js'
 
 registerFormat(WOFF2Font)
 registerShaper(DefaultShaper)
@@ -19,10 +20,12 @@ const faceKey = ({ font = 'sans', weight = 400, style = 'normal' }) => `${font}/
 export function prepareTextLayout(inputs) {
   const next = new Map()
   for (const { key, weight, style, bytes } of inputs) {
-    if (!(bytes instanceof Uint8Array) || bytes.length < 4 || String.fromCharCode(...bytes.subarray(0, 4)) !== 'wOF2') throw new Error('文字排版需要完整的本地 WOFF2 字体。')
+    if (!(bytes instanceof Uint8Array) || bytes.length < 4 || String.fromCharCode(...bytes.subarray(0, 4)) !== 'wOF2') {
+      throw renderFault('text-layout', 'Text layout needs the complete local WOFF2 fonts.')
+    }
     next.set(faceKey({ font: key, weight: Number(weight), style }), bytes)
   }
-  if (next.size !== 16) throw new Error('文字排版需要四套字体的粗细与斜体，共16种样式。')
+  if (next.size !== 16) throw renderFault('text-layout', 'Text layout needs 16 styles: four families, each in two weights, upright and italic.')
   sources = next; faces = new Map(); measured = new Map(); baseFonts = new Map()
 }
 
@@ -30,7 +33,7 @@ function face(options) {
   const key = faceKey(options)
   if (!faces.has(key)) {
     const bytes = sources.get(key)
-    if (!bytes) throw new Error('请先由宿主准备文字排版字体（prepareTextLayout）。')
+    if (!bytes) throw renderFault('text-layout', 'The host must prepare the text layout fonts first (prepareTextLayout).')
     if (!baseFonts.has(bytes)) baseFonts.set(bytes, create(bytes))
     let font = baseFonts.get(bytes)
     if (key.startsWith('draw/')) {
@@ -70,7 +73,7 @@ function shapedWidth(face, text, { hebrew, tabular } = {}, length = text.length)
 export function measureText(source, options = {}) {
   const { size = 24, font = 'sans', style = 'normal', offset = 0, end = source.length, base = options, level = 0, hebrew = false, tabular = false } = options
   const text = level % 2 ? mirrored(source) : source
-  if (!Number.isFinite(size) || size <= 0) throw new Error('字号需要有限正数。')
+  if (!Number.isFinite(size) || size <= 0) throw renderFault('text-layout', 'A font size must be a finite positive number.')
   const tabs = text.includes('\t'), initial = tabs ? offset : 0
   const key = JSON.stringify([faceKey(options), size, text, initial, end, tabs && faceKey(base), hebrew, tabular])
   if (measured.has(key)) return measured.get(key)

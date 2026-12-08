@@ -105,7 +105,7 @@ test('光标图：每张都是 Lucide 的图标按 24 像素原大，加白边�
   assert.equal(cursorName(canvasCursorStyle({ kind: 'rotate', rotation: degrees(120.04) })), 'rotate 120')
   assert.equal(cursorName(canvasCursorStyle({ kind: 'move', rotation: 2 })), 'move', '不会转的不转')
   assert.deepEqual(['text', 'pointer'].map(kind => canvasCursorStyle({ kind })), ['text', 'pointer'], '文字和链接用系统光标')
-  assert.throws(() => canvasCursorStyle({ kind: 'crosshair' }), /没有这种画布光标/)
+  assert.throws(() => canvasCursorStyle({ kind: 'crosshair' }), { code: 'cursor', detail: /^No canvas cursor is called/ })
 })
 
 test('自己补画的图标照 Lucide 的规范：24 格里离边至少 1，线条的端点和拐点都在整数格上，转的光标以格子中心为中心', () => {

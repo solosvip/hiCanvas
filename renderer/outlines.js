@@ -4,6 +4,7 @@ import { connectionView } from './connection-view.js'
 import { createOutlinePainter } from './outline-painter.js'
 import { connected, createOutlinePaths, outlineIds } from './outline-paths.js'
 import { createAnchorLines } from './anchor-painter.js'
+import { renderFault } from './words.js'
 
 // The lines around selected and hovered objects, the selection box, its handles and
 // what a gesture is about to do.
@@ -38,24 +39,29 @@ const checkedIds = new WeakSet()
 // hovering. The caller hands over frozen lists and keeps them while they hold.
 function idList(value) {
   if (checkedIds.has(value)) return value
-  if (!Array.isArray(value) || value.some(id => typeof id !== 'string')) throw new Error('描边需要对象ID列表。')
+  if (!Array.isArray(value) || value.some(id => typeof id !== 'string')) throw renderFault('overlays', 'An outline needs a list of shape ids.')
   const list = Object.isFrozen(value) ? value : Object.freeze([...value])
   checkedIds.add(list)
   return list
 }
 function groupFrames(groups = empty) {
-  if (!Array.isArray(groups) || groups.some(f => !f || ![f.x, f.y, f.w, f.h, f.rotation].every(Number.isFinite) || f.w < 0 || f.h < 0)) throw new Error('编组框需要有效的画布外框。')
+  if (!Array.isArray(groups) || groups.some(f => !f || ![f.x, f.y, f.w, f.h, f.rotation].every(Number.isFinite) || f.w < 0 || f.h < 0)) {
+    throw renderFault('overlays', 'A group box needs valid canvas bounds.')
+  }
   return Object.freeze(groups.map(f => Object.freeze({ x: f.x, y: f.y, w: f.w, h: f.h, rotation: f.rotation })))
 }
 const maybeId = value => value === undefined || value === null || typeof value === 'string'
 export function checkedOutline(item) {
-  if (!maybeId(item.hoveredId)) throw new Error('悬停描边需要对象ID或null。')
+  if (!maybeId(item.hoveredId)) throw renderFault('overlays', 'A hover outline needs a shape id or null.')
   return Object.freeze({ kind: 'outline', ids: idList(item.ids || empty), labelIds: idList(item.labelIds || empty), hoveredId: item.hoveredId ?? null, groups: groupFrames(item.groups) })
 }
 export function checkedHints(item) {
   const { targetId = null, frameId = null, arrowId = null, places = null, marks = false } = item
-  if (![targetId, frameId, arrowId].every(maybeId) || typeof marks !== 'boolean') throw new Error('操作提示需要对象ID或null。')
-  if (places && (!Array.isArray(places.points) || ![...places.points, ...places.at ? [places.at] : []].every(point => Number.isFinite(point?.x) && Number.isFinite(point.y)) || typeof places.edge !== 'boolean')) throw new Error('接点需要画布上的有限坐标。')
+  if (![targetId, frameId, arrowId].every(maybeId) || typeof marks !== 'boolean') throw renderFault('overlays', 'A hint needs a shape id or null.')
+  const finite = point => Number.isFinite(point?.x) && Number.isFinite(point.y)
+  if (places && (!Array.isArray(places.points) || ![...places.points, ...places.at ? [places.at] : []].every(finite) || typeof places.edge !== 'boolean')) {
+    throw renderFault('overlays', 'An anchor needs finite canvas coordinates.')
+  }
   return Object.freeze({ kind: 'hints', targetId, frameId, arrowId, places: places && Object.freeze({ points: Object.freeze(places.points.map(({ x, y }) => Object.freeze({ x, y }))), at: places.at ? Object.freeze({ x: places.at.x, y: places.at.y }) : null, edge: places.edge }), marks })
 }
 

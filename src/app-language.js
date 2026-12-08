@@ -1,6 +1,8 @@
 import { appText } from './text.js'
 import { appTextEn } from './text-en.js'
-import { describeEdit, isEditWording, isSaid, sentenceAt } from '../engine/words.js'
+import { describeEdit, isSaid, sentenceAt } from '../engine/words.js'
+import { describeRender } from '../renderer/words.js'
+import { describeContent } from '../content-channel/words.js'
 
 // The app's own words in the 界面语言 (spec #536, ADR 0023): the table of the language in use. The
 // host learns the language from the editing layer's preference; nothing here keeps one of its own.
@@ -14,13 +16,17 @@ export const appWords = language => language === 'en' ? appTextEn : appText
 // error with its own wording, or a message) is said in the same language, a list item by item.
 export const wording = (key, values = []) => Object.freeze({ key, values: Object.freeze([...values]) })
 
+// The layers below whose failures say their own words, each through its light entry (ADR 0024).
+const lower = Object.freeze({ 'edit.': describeEdit, 'render.': describeRender, 'content.': describeContent })
+
 // What `said` (an error, the editing layer's copy of one, a notice) says in `language`: in the
-// editing layer's words when it is one of its own (engine/words.js, its light entry), in the app's
-// when it has a wording the table has a sentence for, else its own message (the service's, #544).
+// words of the layer it is one of (the editing layer, the renderer, the content channel), in the
+// app's when it has a wording the table has a sentence for, else its own message (the service's, #544).
 export function describe(said, language) {
   if (said == null) return ''
   if (typeof said !== 'object') return String(said)
-  if (isEditWording(said.wording)) return describeEdit(said, language, describe)
+  const key = said.wording?.key, layer = typeof key === 'string' && Object.keys(lower).find(prefix => key.startsWith(prefix))
+  if (layer) return lower[layer](said, language, describe)
   // The table's own entries only (sentenceAt): a key can come back through the editing layer.
   const sentence = typeof said.wording?.key === 'string' ? sentenceAt(appWords(language), said.wording.key) : undefined
   if (typeof sentence === 'string') return sentence

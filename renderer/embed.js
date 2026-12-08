@@ -6,6 +6,7 @@ import {loadGeneratedFrame,loadGistFrame} from './content-host.js'
 import {resolveEmbedUrl} from '../model/index.js'
 import { useShadow } from './card-shadow.js'
 import { FilmBar } from './film-bar.js'
+import { useRenderWords, useSay } from './language.js'
 
 export function ContentPlaceholder({ shape, title, message, shadow }) {
   return h('div', { 'data-content-placeholder': '', role: 'status', style: { width: shape.props.w, height: shape.props.h, boxSizing: 'border-box', display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 'var(--spacing-sm)', padding: 'var(--spacing-md)', overflow: 'hidden', overflowWrap: 'anywhere', borderRadius: 'var(--radius-md)', boxShadow: shadow, background: 'var(--color-placeholder-surface)', color: 'var(--color-canvas-ink)', fontFamily: 'var(--font-body-md)', fontSize: 'var(--text-body-md)' } },
@@ -23,6 +24,8 @@ function InteractiveFrame({ shape, scene, interacting, frame, serviceId, title, 
 export function Embed({ shape, scene, theme }) {
   const interacting = useValue('embed interaction', () => scene.embedInteraction?.get() === shape.id, [scene, shape.id])
   const held = useValue('embed hold', () => scene.heldEmbeds?.get().includes(shape.id) === true, [scene, shape.id])
+  // What it is and why it cannot load, in the 界面语言; `kind` is a mark that never changes with it.
+  const words = useRenderWords(), say = useSay()
   // The board's own pages cast none, films their own, and what comes from outside a card's (#512).
   const { kind, draft, ...shown } = describeEmbed(shape), shadow = useShadow(scene, shape, embedShadow(shape))
   // While a page's words are edited in place (#443) and until they are saved, it keeps the page it
@@ -43,15 +46,16 @@ export function Embed({ shape, scene, theme }) {
     if (!loadKey) return undefined
     const controller = new AbortController()
     let frame
+    const invalidated = error => { if (!controller.signal.aborted) setLoaded({ source: loadKey, revision, error }) }
     const pending = gist
-      ? loadGistFrame(gist.gistId, { signal: controller.signal, onInvalidated: message => { if (!controller.signal.aborted) setLoaded({ source: loadKey, revision, error: message }) } }).then(frame => ({ frame }))
+      ? loadGistFrame(gist.gistId, { signal: controller.signal, onInvalidated: invalidated }).then(frame => ({ frame }))
       : loadEmbedHtml(source, { signal: controller.signal }).then(async html => ({ html, frame: await (scene.loadGeneratedFrame || loadGeneratedFrame)(html, { sourceUrl: source.startsWith('/') ? source : undefined, signal: controller.signal }) }))
     pending.then(result => {
         frame = result.frame
         if (controller.signal.aborted) { frame.dispose(); return }
         setLoaded({ source: loadKey, revision, ...result })
       })
-      .catch(error => { if (!controller.signal.aborted) setLoaded({ source: loadKey, revision, error: error.message }) })
+      .catch(error => { if (!controller.signal.aborted) setLoaded({ source: loadKey, revision, error }) })
     return () => { controller.abort(); frame?.dispose() }
   }, [loadKey, revision])
   const current = loaded?.source === loadKey && loaded?.revision === revision ? loaded : null
@@ -63,17 +67,17 @@ export function Embed({ shape, scene, theme }) {
   }, [gist?.gistId, current?.error, scene, shape.id, shape.props.url])
   if (gist) return current?.frame
     ? h(InteractiveFrame, { shape, scene, interacting, frame: current.frame, serviceId: 'G16', title: 'GitHub Gist', shadow })
-    : h(ContentPlaceholder, { shape, title: 'GitHub Gist', message: current?.error || '内容加载中', shadow })
+    : h(ContentPlaceholder, { shape, title: 'GitHub Gist', message: current?.error ? say(current.error) : words.content.loading, shadow })
   if (embedAsCard(shape)) return h(Bookmark, { shape, scene, theme })
   if (!source && !draft) {
     return h(InteractiveFrame, { shape, scene, interacting, frame: external, serviceId: external.service.id, title: external.service.name, shadow })
   }
-  const film = { film: kind === '影片', duration: filmDuration, muted: shape.meta?.cowartFilmMuted === true }
+  const film = { film: kind === 'film', duration: filmDuration, muted: shape.meta?.cowartFilmMuted === true }
   // What stands for a page or a film not yet there casts no shadow, as the old one's.
   const content = current?.html ? h('iframe', {
-    ...EMBED_FRAME_ATTRIBUTES, 'data-embed-content': shape.id, title: kind, ...current.frame.attributes,
+    ...EMBED_FRAME_ATTRIBUTES, 'data-embed-content': shape.id, title: words.kinds[kind], ...current.frame.attributes,
     onLoad: event => { const { frame } = current; setBound({ frame, channel: frame.bind(event.currentTarget, film) }) },
-    allow: kind === '影片' ? 'autoplay' : undefined,
+    allow: kind === 'film' ? 'autoplay' : undefined,
     // Its words edited in place (#443), it takes the pointer and the keys, as an outside page in use does.
     ...(interacting && { 'data-canvas-input-owner': 'embed' }), tabIndex: interacting ? 0 : -1,
     width: shape.props.w, height: shape.props.h,
@@ -82,7 +86,10 @@ export function Embed({ shape, scene, theme }) {
       background: 'var(--color-surface)',
     },
   })
-    : h(ContentPlaceholder, { shape, title: kind, message: current?.error || (source ? '内容加载中' : draft ? '内容暂不可用' : '外部内容占位') })
+    : h(ContentPlaceholder, {
+      shape, title: words.kinds[kind],
+      message: current?.error ? say(current.error) : source ? words.content.loading : draft ? words.content.unavailable : words.content.externalPlaceholder,
+    })
   if (!film.film) return content
   // A film has its play bar below it, there while it loads too, as the old one's.
   return h('div', { style: { position: 'relative', width: shape.props.w, height: shape.props.h } }, content, h(FilmBar, {

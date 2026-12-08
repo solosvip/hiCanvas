@@ -7,11 +7,18 @@ import {CHILD_ASSETS} from '../content-channel/index.js'
 const directory=new URL('../content-channel/',import.meta.url)
 const compiled=new Map(),bundledFiles=new Set()
 let assets
+// What the channel says, which every bundle written into a page says its failures with.
+const words=['words.js','wording.js','wording-en.js']
 const bundles={
-  'offline-slides.js':{format:'iife',files:['offline-slides.js','slides.js','content-policy.js','protocol.js']},
-  'edit.js':{files:['edit.js','dom-editor.js','edit-protocol.js']},
-  'capture.js':{dependency:'html2canvas',files:['capture.js','capture-realm.js','capture-render.js','capture-clip-fix.js','capture-protocol.js']},
-  'film-export.js':{dependency:'mediabunny',files:['film-export.js','film-export-protocol.js','film-frame-ready.js','film-video-frames.js','film-export-clock.js','film-deadline.js','film-time.js'],external:['./capture.js']},
+  'offline-slides.js':{format:'iife',files:['offline-slides.js','slides.js','content-policy.js','protocol.js',...words]},
+  'edit.js':{files:['edit.js','dom-editor.js','edit-protocol.js',...words]},
+  'capture.js':{dependency:'html2canvas',files:['capture.js','capture-realm.js','capture-render.js','capture-clip-fix.js','capture-protocol.js',...words]},
+  'film-export.js':{
+    dependency:'mediabunny',external:['./capture.js'],
+    files:[
+      'film-export.js','film-export-protocol.js','film-frame-ready.js','film-video-frames.js','film-export-clock.js','film-deadline.js','film-time.js',...words,
+    ],
+  },
 }
 async function bundledAsset(name,source){
   const config=bundles[name],label=name.slice(0,-3)+'-bundle'

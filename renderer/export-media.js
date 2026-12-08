@@ -8,9 +8,10 @@ import { loadGeneratedFrame } from './content-host.js'
 import { videoSource } from './video-source.js'
 import { waitExport } from './export-assets.js'
 import { exportSize } from './export-bounds.js'
+import { renderError, renderFault } from './words.js'
 
 const EMPTY_PICTURE = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'
-function requireDocument(doc) { if (!doc) throw new Error('媒体输出需要浏览器画布。') }
+function requireDocument(doc) { if (!doc) throw renderFault('output', 'Exporting media needs a browser canvas.') }
 function canvasFor(doc, width, height) {
   requireDocument(doc)
   exportSize({ x: 0, y: 0, w: width, h: height }, { scale: 1 })
@@ -21,7 +22,7 @@ function decodeMedia(node, event, signal) {
   return waitExport(new Promise((resolve, reject) => {
     const clean = () => { node.removeEventListener(event, loaded); node.removeEventListener('error', failed); signal.removeEventListener('abort', clean) }
     const loaded = () => { clean(); resolve() }
-    const failed = () => { clean(); reject(new Error('媒体素材无法解码。')) }
+    const failed = () => { clean(); reject(renderError('output.mediaUndecodable')) }
     node.addEventListener(event, loaded, { once: true }); node.addEventListener('error', failed, { once: true })
     signal.addEventListener('abort', clean, { once: true })
   }), signal)
@@ -45,10 +46,10 @@ async function imagePixels(source, doc, signal) {
 export async function captureEmbed(shape, { document: doc, instances, signal, scale, cleanups }) {
   requireDocument(doc)
   const description = describeEmbed(shape)
-  if (!description.source) throw new Error('外部嵌入不提供隔离截图通道，无法输出此对象。')
+  if (!description.source) throw renderError('output.externalEmbed')
   const initial = instances.get(shape.id)
   let iframe = initial?.node, owned = false
-  if (initial && (!iframe.isConnected || iframe.getAttribute('src') !== initial.src)) throw new Error('输出中的内容实例已更换。')
+  if (initial && (!iframe.isConnected || iframe.getAttribute('src') !== initial.src)) throw renderError('output.contentReplaced')
   if (!iframe) {
     const html = await loadEmbedHtml(description.source, { signal })
     let releaseError
@@ -64,7 +65,7 @@ export async function captureEmbed(shape, { document: doc, instances, signal, sc
       } catch (error) { releaseError = error; throw error }
     }
     const frame = await waitExport(loadGeneratedFrame(html, { signal, fetcher, sourceUrl: description.source.startsWith('/') ? description.source : undefined }), signal)
-    cleanups.push(async () => { await frame.dispose(); if (releaseError) throw new Error('输出临时实例释放失败或超过期限。', { cause: releaseError }) })
+    cleanups.push(async () => { await frame.dispose(); if (releaseError) throw renderError('output.releaseFailed', [], { cause: releaseError }) })
     signal.throwIfAborted()
     iframe = doc.createElement('iframe')
     const container = doc.createElement('div')
@@ -79,18 +80,18 @@ export async function captureEmbed(shape, { document: doc, instances, signal, sc
     container.append(iframe); doc.body.append(container)
     cleanups.push(() => container.remove())
     await loaded
-    const channel = frame.bind(iframe, { film: description.kind === '影片', duration: shape.meta?.cowartFilmDuration || 15, muted: true })
+    const channel = frame.bind(iframe, { film: description.kind === 'film', duration: shape.meta?.cowartFilmDuration || 15, muted: true })
     owned = true
-    if (description.kind === '影片') {
+    if (description.kind === 'film') {
       await channel.request('pause', undefined, { signal })
       await channel.request('seek', 0, { signal })
     }
   }
-  if (!getContentChannel(iframe)) throw new Error('隔离内容截图通道尚未就绪。')
+  if (!getContentChannel(iframe)) throw renderError('output.captureNotReady')
   const canvas = await renderContentCapture(iframe, { width: shape.props.w, height: shape.props.h, pixelRatio: Math.max(1, scale) }, { signal })
   try {
     signal.throwIfAborted()
-    if (!owned && (!iframe.isConnected || iframe.getAttribute('src') !== initial.src)) throw new Error('输出中的内容实例已更换。')
+    if (!owned && (!iframe.isConnected || iframe.getAttribute('src') !== initial.src)) throw renderError('output.contentReplaced')
     return canvas.toDataURL('image/png')
   }
   finally { canvas.width = canvas.height = 0 }
@@ -100,10 +101,10 @@ async function captureVideo(shape, asset, { document: doc, instances, signal, sc
   requireDocument(doc)
   const initial = instances.get(shape.id)
   let video = initial?.node, owned = false
-  if (initial && (!video.isConnected || video.getAttribute('src') !== initial.src)) throw new Error('输出中的视频实例已更换。')
+  if (initial && (!video.isConnected || video.getAttribute('src') !== initial.src)) throw renderError('output.videoReplaced')
   if (!video) {
     const source = videoSource(asset?.props.src)
-    if (!source) { stats.blockedResources++; throw new Error('视频不是当前文档的本机资源。') }
+    if (!source) { stats.blockedResources++; throw renderError('output.videoNotOwn') }
     video = doc.createElement('video'); owned = true
     video.muted = true; video.preload = 'auto'
     cleanups.push(() => { video.pause(); video.removeAttribute('src'); video.load(); video.remove() })
@@ -113,11 +114,11 @@ async function captureVideo(shape, asset, { document: doc, instances, signal, sc
   // Never set currentTime, play, pause or controls on an existing instance.
   if (video.readyState < 2) await decodeMedia(video, 'loadeddata', signal)
   signal.throwIfAborted()
-  if (!owned && (!video.isConnected || video.getAttribute('src') !== initial.src)) throw new Error('输出中的视频实例已更换。')
+  if (!owned && (!video.isConnected || video.getAttribute('src') !== initial.src)) throw renderError('output.videoReplaced')
   const canvas = canvasFor(doc, shape.props.w * scale, shape.props.h * scale)
   try {
     const context = canvas.getContext('2d'), ratio = Math.max(canvas.width / video.videoWidth, canvas.height / video.videoHeight)
-    if (!Number.isFinite(ratio)) throw new Error('视频没有可输出的画面。')
+    if (!Number.isFinite(ratio)) throw renderError('output.videoBlank')
     context.drawImage(video, (canvas.width - video.videoWidth * ratio) / 2, (canvas.height - video.videoHeight * ratio) / 2, video.videoWidth * ratio, video.videoHeight * ratio)
     return canvas.toDataURL('image/png')
   } finally { canvas.width = canvas.height = 0; if (owned) video.pause() }

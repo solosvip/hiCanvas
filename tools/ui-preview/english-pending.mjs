@@ -3,14 +3,10 @@
 // service's, the content channel's). Chinese found there is listed apart and does not fail the
 // check; words cut off or sticking out there still do. A ticket that brings its English takes its
 // lines out; #548 releases the language only when both lists are empty.
-const areas = {
-  '#545 渲染层的文字格式条': '[data-text-toolbar]',
-}
+const areas = {}
 const sentences = {
   '#544 本机服务说的话（含检查里模拟的服务回话）': ['请先在“设置”中添加并选择生图模型', '这个框已有请求在等 Agent'],
   '#544 本机服务自己起的画板名（第一次打开时的那块）': ['我的画板'],
-  '#545 内容通道的出错': ['内容实例请求失败'],
-  '#545 渲染层的读屏名字（画布文字、形状链接、小地图）': ['编辑画布文字', '形状链接', '打开链接', '画板小地图'],
   '#547 新建 AI 框时起的名字，读屏念出来的': ['AI 图片, Frame', 'AI 网页, Frame', 'AI 影片, Frame', 'AI 幻灯片, Frame'],
 }
 export const pending = Object.freeze({ areas: Object.values(areas).join(', '), sentences: Object.values(sentences).flat() })

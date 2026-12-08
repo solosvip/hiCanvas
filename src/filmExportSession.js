@@ -30,7 +30,7 @@ export async function openFilmExportSession({html,width,height,duration,sourceUr
     await waitForFilmTask(()=>new Promise(resolve=>{
       iframe.addEventListener('load',resolve,{once:true})
       iframe.src=publication.attributes.src;document.body.append(iframe)
-    }),{...tasks,label:'隔离影片加载'})
+    }),{...tasks,step:'page'})
     check();publication.bind(iframe,{duration,muted:true,film:false})
     iframe.addEventListener('load',reloaded)
     observer=new MutationObserver(()=>{

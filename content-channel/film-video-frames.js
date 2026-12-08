@@ -1,5 +1,6 @@
 import { ALL_FORMATS, BlobSource, Input, VideoSampleSink } from 'mediabunny'
 import { waitForFilmTask } from './film-frame-ready.js'
+import { contentAbort, contentError } from './words.js'
 
 function position(value, space) {
   if (value?.endsWith('%')) return parseFloat(value) / 100 * space
@@ -31,23 +32,23 @@ export function createFilmVideoFrames(options = {}) {
   let disposed = false
   async function sourceFor(video,active) {
     const url = video.currentSrc || video.src || video.querySelector('source')?.src
-    if (!url || video.srcObject) throw new Error('影片中的视频需要可读取的内联或本地文件。')
+    if (!url || video.srcObject) throw contentError('film.videoUnreadable')
     if (!sources.has(url)) {
       const record = { input: null }
       record.ready = (async () => {
         const response = await fetch(url, { signal: active.signal })
-        if (!response.ok) throw new Error('影片中的视频文件读取失败。')
-        if (disposed) throw new DOMException('已取消影片导出。', 'AbortError')
+        if (!response.ok) throw contentError('film.videoReadFailed')
+        if (disposed) throw contentAbort('film.cancelled')
         const blob = await response.blob()
-        if (disposed) throw new DOMException('已取消影片导出。', 'AbortError')
+        if (disposed) throw contentAbort('film.cancelled')
         record.input = new Input({ source: new BlobSource(blob), formats: ALL_FORMATS })
         const track = await record.input.getPrimaryVideoTrack()
-        if (!track || !await track.canDecode()) throw new Error('当前环境无法解码影片中的视频。')
+        if (!track || !await track.canDecode()) throw contentError('film.videoUndecodable')
         return { sink: new VideoSampleSink(track), duration: await track.computeDuration() }
       })()
       sources.set(url, record)
     }
-    return waitForFilmTask(sources.get(url).ready, { ...active, label: '嵌入视频准备' })
+    return waitForFilmTask(sources.get(url).ready, { ...active, step: 'videoReady' })
   }
   return {
     async render(doc,renderOptions={}) {
@@ -63,19 +64,19 @@ export function createFilmVideoFrames(options = {}) {
           if (style.display === 'none' || style.visibility === 'hidden') continue
           active.onStage?.('video-source',media)
           const { sink, duration } = await sourceFor(video,active)
-          if (disposed) throw new DOMException('已取消影片导出。', 'AbortError')
+          if (disposed) throw contentAbort('film.cancelled')
           const seconds = video.loop ? video.currentTime % duration : video.currentTime
           active.onStage?.('video-decode',media)
           const decoding = sink.getSample(Math.max(0, Math.min(seconds, duration - 0.000001))).then((sample) => {
             if (disposed || active.signal?.aborted) {
               sample?.close()
-              throw new DOMException('已取消影片导出。', 'AbortError')
+              throw contentAbort('film.cancelled')
             }
             return sample
           })
           const sample = await waitForFilmTask(decoding,
-            { ...active, label: '嵌入视频帧解码' })
-          if (!sample) throw new Error('嵌入视频缺少指定时间的帧。')
+            { ...active, step: 'videoFrame' })
+          if (!sample) throw contentError('film.videoFrameMissing')
           try {
             // Mediabunny checks the context's realm. Decode/draw in the host
             // realm, then copy the bitmap into the iframe capture clone.

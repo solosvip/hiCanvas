@@ -1,3 +1,4 @@
+import { renderFault } from './words.js'
 // What the lines, handles and hints on the board are painted with. Read when there
 // is something to draw: hosts which only show boards load no editing tokens.
 const colors = { color: 'selection', handleFill: 'handle-fill', pointFill: 'point-fill', halo: 'halo', anchor: 'anchor' }
@@ -12,6 +13,8 @@ export function readOverlayTokens(element) {
   const style = element.ownerDocument.defaultView.getComputedStyle(element), value = {}
   for (const [key, name] of Object.entries(colors)) value[key] = style.getPropertyValue(`--color-overlay-${name}`).trim()
   for (const [key, name] of Object.entries(lengths)) value[key] = parseFloat(style.getPropertyValue(`--spacing-overlay-${name}`))
-  if (Object.keys(colors).some(key => !value[key]) || Object.keys(lengths).some(key => !(value[key] > 0))) throw new Error('描边缺少有效的颜色和线宽设计令牌。')
+  if (Object.keys(colors).some(key => !value[key]) || Object.keys(lengths).some(key => !(value[key] > 0))) {
+    throw renderFault('overlays', 'Outlines need valid colour and width design tokens.')
+  }
   return Object.freeze(value)
 }

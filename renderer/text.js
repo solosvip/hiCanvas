@@ -2,6 +2,7 @@ import { fontMetrics, lineBaseline, measureText } from './text-measure.js'
 import { wrapText } from './text-wrap.js'
 import { HEADING_MARGIN, HEADING_SCALE, lineTextRuns, richTextRuns, runFace, sameMetrics, splitByDirection } from './text-runs.js'
 import { bidiLevels, hasRightToLeft, visualOrder } from './text-bidi.js'
+import { renderFault } from './words.js'
 
 const cached = new WeakMap()
 const layoutKeys = ['size', 'scale', 'autoSize', 'w', 'font', 'richText', 'textAlign']
@@ -48,7 +49,7 @@ export function layoutText(text, options = {}) {
   const { size = 24, width = Infinity, font = 'sans', unit = 1, roundLine = false } = options
   const { runs = [{ text, start: 0, end: text.length, weight: options.weight || 400, style: options.style || 'normal' }] } = options
   const { blocks = [{ start: 0, end: text.length, heading: 0, lists: [], markers: [], direction: 'ltr' }] } = options
-  if (!(width > 0)) throw new Error('排版宽度需要正数或 Infinity。')
+  if (!(width > 0)) throw renderFault('text-layout', 'A layout width must be positive or Infinity.')
   const unknown = new Set(), lines = [], digit = listDigit(font) * size
   // Sizes are added up before multiplying, so equal lines stay bit-identical to
   // lines × size × 1.35 in Node and in the browser.

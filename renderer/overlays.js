@@ -8,19 +8,20 @@ import { checkedGrid } from './grid.js'
 import { checkedEraser, EraserOverlay } from './eraser-overlay.js'
 import { checkedLaser, LaserOverlay } from './laser-overlay.js'
 import { checkedHints, checkedOutline } from './outlines.js'
+import { renderFault } from './words.js'
 const overlayStyle = Object.freeze({ position: 'absolute', inset: 'var(--spacing-none)', pointerEvents: 'none', transformOrigin: '0 0' })
 const itemStyle = Object.freeze({ position: 'absolute', left: 'var(--spacing-none)', top: 'var(--spacing-none)', transformOrigin: '0 0' })
 
 export function checkedOverlays(value) {
-  if (!Array.isArray(value)) throw new Error('覆盖层需要描述数组。')
+  if (!Array.isArray(value)) throw renderFault('overlays', 'Overlays need a list of descriptions.')
   const laserIds = new Set()
   return Object.freeze(value.map(item => {
     if (item?.kind === 'scribble') return checkedScribble(item)
     if (item?.kind === 'eraser') return checkedEraser(item)
     if (item?.kind === 'laser') {
       const checked = checkedLaser(item)
-      if (laserIds.has(checked.id)) throw new Error('激光轨迹ID不能重复。')
-      if (laserIds.size === 32) throw new Error('激光覆盖层最多32段。')
+      if (laserIds.has(checked.id)) throw renderFault('overlays', 'Laser trail ids must be unique.')
+      if (laserIds.size === 32) throw renderFault('overlays', 'There can be at most 32 laser trails.')
       laserIds.add(checked.id)
       return checked
     }
@@ -30,12 +31,20 @@ export function checkedOverlays(value) {
     if (item?.kind === 'hints') return checkedHints(item)
     if (['connection', 'snap', 'note'].includes(item?.kind)) return checkedConnectionOverlay(item)
     const b = item?.bounds
-    if (!['selection', 'marquee', 'crop', 'focused-group'].includes(item?.kind) || !b || ![b.x, b.y, b.w, b.h].every(Number.isFinite) || b.w < 0 || b.h < 0) throw new Error('覆盖层描述需要有效种类和画布外框。')
+    if (!['selection', 'marquee', 'crop', 'focused-group'].includes(item?.kind) || !b || ![b.x, b.y, b.w, b.h].every(Number.isFinite) || b.w < 0 || b.h < 0) {
+      throw renderFault('overlays', 'An overlay needs a valid kind and canvas bounds.')
+    }
     const image = item.image
-    if (item.kind === 'crop' && (!image || typeof image.src !== 'string' || ![image.x, image.y, image.w, image.h].every(Number.isFinite) || image.w <= 0 || image.h <= 0)) throw new Error('裁剪覆盖层需要有效的原图描述。')
-    if (item.rotation !== undefined && !Number.isFinite(item.rotation)) throw new Error('覆盖层旋转需要有限弧度。')
-    if (item.handles !== undefined && (!Array.isArray(item.handles) || item.handles.some(h => !h || typeof h.id !== 'string' || !['resize', 'rotate'].includes(h.kind) || ![h.x, h.y].every(Number.isFinite)))) throw new Error('手柄需要有效的种类和选择框内坐标。')
-    if (item.edges !== undefined && typeof item.edges !== 'boolean') throw new Error('选择框描边开关需要布尔值。')
+    if (item.kind === 'crop'
+      && (!image || typeof image.src !== 'string' || ![image.x, image.y, image.w, image.h].every(Number.isFinite) || image.w <= 0 || image.h <= 0)) {
+      throw renderFault('overlays', 'A crop overlay needs a valid description of the original.')
+    }
+    if (item.rotation !== undefined && !Number.isFinite(item.rotation)) throw renderFault('overlays', 'An overlay rotation must be a finite number of radians.')
+    const badHandle = h => !h || typeof h.id !== 'string' || !['resize', 'rotate'].includes(h.kind) || ![h.x, h.y].every(Number.isFinite)
+    if (item.handles !== undefined && (!Array.isArray(item.handles) || item.handles.some(badHandle))) {
+      throw renderFault('overlays', 'A handle needs a valid kind and a position in the selection.')
+    }
+    if (item.edges !== undefined && typeof item.edges !== 'boolean') throw renderFault('overlays', 'The selection outline switch must be true or false.')
     return Object.freeze({ ...(item.edges === false && { edges: false }), ...(item.kind === 'crop' && { image: Object.freeze({ src: image.src, x: image.x, y: image.y, w: image.w, h: image.h, flipX: Boolean(image.flipX), flipY: Boolean(image.flipY), isAnimated: Boolean(image.isAnimated), playing: image.playing !== false }) }), ...(item.rotation !== undefined && { rotation: item.rotation }), ...(item.handles && { handles: Object.freeze(item.handles.map(h => Object.freeze({ ...h }))) }), kind: item.kind, ...(typeof item.id === 'string' && { id: item.id }), bounds: Object.freeze({ x: b.x, y: b.y, w: b.w, h: b.h }) })
   }))
 }

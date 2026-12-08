@@ -6,6 +6,10 @@ import { createCanvasSnapshot, createCanvasStore } from '../model/index.js'
 import { executeCanvasCommands } from '../engine/index.js'
 import { mountCanvasMinimap } from '../renderer/index.js'
 
+// What a program fault in the renderer or the content channel carries: which part, and in English what went wrong (#545).
+const unknownTheme = { code: 'theme', detail: /^The theme must be light or dark\./ }
+const unmountedMinimap = { code: 'minimap', detail: /^The minimap has been unmounted\./ }
+
 // A canvas that writes down its fills, and a page whose tokens follow the mark on it.
 function harness(options) {
   const fills = [], frames = [], canvases = []
@@ -31,11 +35,11 @@ test('小地图按主题取色；切换后重新取色、连缓存的方块一�
   h.map.setTheme('dark'); assert.equal(h.waiting(), 1); assert.deepEqual(h.frame(), drawn('dark'))
   h.map.setTheme('dark'); assert.equal(h.waiting(), 0)
   h.map.setTheme('light'); assert.deepEqual(h.frame(), drawn('light'))
-  assert.throws(() => h.map.setTheme('system'), /主题/); assert.equal(h.canvas.dataset.canvasTheme, 'light'); assert.equal(h.waiting(), 0)
-  h.map.unmount(); assert.throws(() => h.map.setTheme('dark'), /已卸载/)
+  assert.throws(() => h.map.setTheme('system'), unknownTheme); assert.equal(h.canvas.dataset.canvasTheme, 'light'); assert.equal(h.waiting(), 0)
+  h.map.unmount(); assert.throws(() => h.map.setTheme('dark'), unmountedMinimap)
 })
 
 test('小地图可以直接以深色打开；认不得的主题拒绝', () => {
   assert.deepEqual(harness({ theme: 'dark' }).frame(), drawn('dark'))
-  assert.throws(() => harness({ theme: 'system' }), /主题/)
+  assert.throws(() => harness({ theme: 'system' }), unknownTheme)
 })

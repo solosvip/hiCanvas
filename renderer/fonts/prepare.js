@@ -2,6 +2,7 @@ import { canvasFontFaces } from './manifest.js'
 import { canvasFontStyle } from '../font-families.js'
 import { prepareTextLayout } from '../text-measure.js'
 import { checkTextCalibration } from './calibration.js'
+import { renderError, saidOf } from '../words.js'
 
 const preparations = new WeakMap()
 
@@ -9,14 +10,14 @@ const preparations = new WeakMap()
 // while the local faces are still loading. Failure is retryable per document.
 export function prepareCanvasFonts(target = globalThis.document, { onWarning } = {}) {
   const Face = target?.defaultView?.FontFace
-  if (!Face || !target.fonts?.add || !target.fonts?.delete) throw new Error('当前环境不支持本地字体加载。')
+  if (!Face || !target.fonts?.add || !target.fonts?.delete) throw renderError('fonts.unsupported')
   if (preparations.has(target)) return preparations.get(target)
   const added = []
   const fetched = new Map()
   const pending = Promise.all(canvasFontFaces.map(async source => {
     const { family, url, weight, style, key } = source
     if (!fetched.has(url.href)) fetched.set(url.href, target.defaultView.fetch(url.href).then(async response => {
-      if (!response.ok) throw new Error('找不到本地字体文件。')
+      if (!response.ok) throw renderError('fonts.missing')
       return new Uint8Array(await response.arrayBuffer())
     }))
     const bytes = await fetched.get(url.href)
@@ -30,7 +31,7 @@ export function prepareCanvasFonts(target = globalThis.document, { onWarning } =
     }).catch(error => {
       for (const face of added) target.fonts.delete(face)
       preparations.delete(target)
-      throw new Error(`画板字体加载失败，请重新打开画板：${error.message}`, { cause: error })
+      throw renderError('fonts.failed', [saidOf(error)], { cause: error })
     })
   preparations.set(target, pending)
   return pending

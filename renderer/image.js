@@ -1,8 +1,7 @@
 import { createElement as h, useEffect, useRef, useState } from 'react'
 import { useValue } from '@tldraw/state-react'
 import { MediaPlaceholder } from './media-placeholder.js'
-
-const failedLabel = alt => `图片加载失败${alt ? `：${alt}` : ''}`
+import { useRenderWords } from './language.js'
 
 export function StaticFrame({ src, alt, width, height, style, onError }) {
   const ref = useRef(null), report = useRef(onError)
@@ -39,10 +38,10 @@ export function ImageShape({ scene, props }) {
   const width = props.w / (b.x - a.x), height = props.h / (b.y - a.y)
   const reflected = props.flipX || props.flipY
   const style = { ...(crop && { position: 'absolute', left: -a.x * width, top: -a.y * height }), ...(reflected && { transform: `scale(${props.flipX ? -1 : 1},${props.flipY ? -1 : 1})` }) }
-  const source = asset?.props.src, alt = props.altText || '', [failed, setFailed] = useState(null)
+  const source = asset?.props.src, alt = props.altText || '', [failed, setFailed] = useState(null), { media } = useRenderWords()
   // Nothing to show: the box is drawn as it is, without the picture's crop or turn.
   const missing = !source || failed === source
-  if (missing) return h(MediaPlaceholder, { kind: 'image', label: source ? failedLabel(alt) : alt || '图片不可用', w: props.w, h: props.h })
+  if (missing) return h(MediaPlaceholder, { kind: 'image', label: source ? media.imageFailed(alt) : alt || media.imageMissing, w: props.w, h: props.h })
   const image = asset?.props.isAnimated && (reduceMotion || !props.playing)
     ? h(StaticFrame, { src: source, alt, width, height, style, onError: () => setFailed(source) })
     : h('img', { src: source, alt, width, height, draggable: false, decoding: 'async', onError: () => setFailed(source), ...((crop || reflected) && { style }) })

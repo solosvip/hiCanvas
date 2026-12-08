@@ -1,10 +1,12 @@
 import { createElement as h, useId } from 'react'
 import { useValue } from '@tldraw/state-react'
+import { renderFault } from './words.js'
 
 const style = Object.freeze({ position: 'absolute', inset: 'var(--spacing-none)', width: '100%', height: '100%', pointerEvents: 'none' })
 export function checkedGrid(item) {
   const b = item.bounds
-  if (!b || ![b.x, b.y, b.w, b.h].every(Number.isFinite) || b.w < 0 || b.h < 0 || !Number.isFinite(item.spacing * 64) || typeof item.spacing !== 'number' || item.spacing <= 0) throw new Error('网格描述需要有限外框和正数格距。')
+  if (!b || ![b.x, b.y, b.w, b.h].every(Number.isFinite) || b.w < 0 || b.h < 0 || !Number.isFinite(item.spacing * 64) || typeof item.spacing !== 'number'
+    || item.spacing <= 0) throw renderFault('overlays', 'A grid needs finite bounds and a positive spacing.')
   return Object.freeze({ kind: 'grid', bounds: Object.freeze({ x: b.x, y: b.y, w: b.w, h: b.h }), spacing: item.spacing })
 }
 

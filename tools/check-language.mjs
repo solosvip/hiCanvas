@@ -12,6 +12,8 @@ export const textTables = Object.freeze([
   { name: '界面层', original: ['ui/text.js', 'uiText'], english: ['ui/text-en.js', 'uiTextEn'], complete: true },
   { name: '应用层（宿主、首页、设置）', original: ['src/text.js', 'appText'], english: ['src/text-en.js', 'appTextEn'], complete: true },
   { name: '编辑层', original: ['engine/text.js', 'engineText'], english: ['engine/text-en.js', 'engineTextEn'], complete: true },
+  { name: '渲染层', original: ['renderer/wording.js', 'rendererText'], english: ['renderer/wording-en.js', 'rendererTextEn'], complete: true },
+  { name: '内容通道', original: ['content-channel/wording.js', 'contentText'], english: ['content-channel/wording-en.js', 'contentTextEn'], complete: true },
 ])
 
 // Where Chinese stays for good, and why.
@@ -20,13 +22,15 @@ const exceptions = Object.freeze([
   ['mcp/', '写给接入的 AI 看的工具说明，不随界面语言（规格 #536 不做）'],
   ['src/agent-prompts.js', '交给 Agent 的提示词，写给 AI 看'],
   ['renderer/fonts/calibration.js', '量字体用的中文样字，不是给人看的字'],
+  ['renderer/text-bidi.js', '成对括号的字符表（含全角括号），排版用，不是给人看的字'],
+  ['renderer/text-fallback.js', '中文标点的字符表，排版换字体用，不是给人看的字'],
 ])
 
 // Parts whose words are not in tables yet, each with the ticket that moves them (spec #536). A
 // path ending in `/` is the whole folder, `/*` only the files right in it. A ticket done takes
 // its rows away; #548 releases the language only when none is left.
 export const pendingLanguage = Object.freeze([
-  ['src/*', '#547'], ['server/', '#544'], ['renderer/', '#545'], ['content-channel/', '#545'],
+  ['src/*', '#547'], ['server/', '#544'],
   ['desktop/', '#546'],
 ])
 

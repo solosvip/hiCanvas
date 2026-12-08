@@ -1,4 +1,11 @@
-export function installLegacyAudioExport(duration) {
+import { contentText } from './wording.js'
+
+// Its sentences, for the page it is written into, where it can import nothing.
+export const legacyAudioWords = Object.freeze({ noOfflineAudio: contentText.film.noOfflineAudio, noSoundtrack: contentText.film.noSoundtrack })
+
+// Written into the page to export as text (src/filmExport.js): it uses nothing from outside but
+// `duration` and `words` (legacyAudioWords).
+export function installLegacyAudioExport(duration, words) {
   const contexts = []
   const NativeOffline = window.OfflineAudioContext || window.webkitOfflineAudioContext
   const rate = 48000
@@ -52,14 +59,14 @@ export function installLegacyAudioExport(duration) {
   }))
   window.__cowartDisposeExport = () => { pending.clear(); channel.port1.close(); channel.port2.close() }
   window.__cowartRenderLegacyAudio = async (film) => {
-    if (!NativeOffline) throw new Error('当前环境不支持离线音频渲染。')
+    if (!NativeOffline) throw new Error(words.noOfflineAudio)
     await film.pause()
     await film.seek(0)
     await film.setMuted(false)
     await film.play()
     await new Promise((resolve) => setTimeout(resolve, 0))
     if (audioError) throw audioError
-    if (!contexts.length) throw new Error('影片没有可导出的音轨，请重新生成包含 renderAudio 接口的影片。')
+    if (!contexts.length) throw new Error(words.noSoundtrack)
     const buffers = await Promise.all(contexts.map((context) => context.startRendering()))
     await film.pause()
     const result = new AudioBuffer({ numberOfChannels: 2, length, sampleRate: rate })

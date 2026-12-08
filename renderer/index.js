@@ -1,5 +1,7 @@
-// Framework-neutral mount: mountCanvasRenderer(element, {store,camera?,pageId?,loadGeneratedFrame?,theme?,reduceMotion?})
-// returns setCamera/getCamera, setOverlays, setTheme, setReduceMotion and unmount.
+// Framework-neutral mount: mountCanvasRenderer(element, {store,camera?,pageId?,loadGeneratedFrame?,theme?,language?,reduceMotion?})
+// returns setCamera/getCamera, setOverlays, setTheme, setLanguage, setReduceMotion and unmount. language is
+// 'zh-cn' or 'en' (the 界面语言, spec #536): the words it draws are in it; its failures say theirs where
+// they are shown, through the light entry renderer/words.js (describeRender).
 // theme is 'light' or 'dark' and only picks paints: it marks element and is never
 // stored with the board. renderCanvasExport takes it too, light unless given.
 // setOverlays takes outline/selection/marquee/crop/connection/snap-guides/grid descriptions

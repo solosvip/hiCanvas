@@ -1,6 +1,6 @@
 import {openFilmExportSession} from './filmExportSession.js'
 import { AudioBufferSource, BufferTarget, CanvasSource, Mp4OutputFormat, Output, Quality, canEncodeAudio, canEncodeVideo } from 'mediabunny'
-import { installLegacyAudioExport, waitForFilmTask } from '../content-channel/index.js'
+import { installLegacyAudioExport, legacyAudioWords, waitForFilmTask } from '../content-channel/index.js'
 import { COWART_FILM_FPS } from './filmTimeline.js'
 import { COWART_FILM_EXPORT_PIXEL_RATIO, filmExportDimensions } from './filmExportSize.js'
 
@@ -9,7 +9,7 @@ export { filmExportDimensions } from './filmExportSize.js'
 export function withFilmExportBootstrap(html, duration) {
   // Serialize the existing audio hook for execution inside the content realm;
   // the parent never invokes it or obtains the child's Web Audio objects.
-  const script = `<script>(${installLegacyAudioExport.toString()})(${JSON.stringify(duration)});<\/script>`
+  const script = `<script>(${installLegacyAudioExport.toString()})(${JSON.stringify(duration)}, ${JSON.stringify(legacyAudioWords)});<\/script>`
   // DOM parsing places the hook before any film script, including head scripts.
   const doc = new DOMParser().parseFromString(html, 'text/html')
   doc.head.insertAdjacentHTML('afterbegin', script)
@@ -43,7 +43,7 @@ export async function renderCowartFilmMp4({ html, width, height, duration, onPro
     source.buffer = audio
     source.connect(offline.destination)
     source.start(0)
-    const soundtrack = await waitForFilmTask(() => offline.startRendering(), { ...options, label: '影片音轨混音' })
+    const soundtrack = await waitForFilmTask(() => offline.startRendering(), { ...options, step: 'mix' })
     let audible = false
     for (let channel = 0; channel < soundtrack.numberOfChannels && !audible; channel++) {
       audible = soundtrack.getChannelData(channel).some((sample) => Math.abs(sample) > 0.0001)
@@ -58,8 +58,8 @@ export async function renderCowartFilmMp4({ html, width, height, duration, onPro
     audioSource = new AudioBufferSource({ codec: 'aac', quality: audioQuality })
     output.addVideoTrack(videoSource, { frameRate: COWART_FILM_FPS })
     output.addAudioTrack(audioSource)
-    await waitForFilmTask(() => output.start(), { ...options, label: '影片编码启动' })
-    await waitForFilmTask(() => audioSource.add(soundtrack), { ...options, label: '影片音频编码' })
+    await waitForFilmTask(() => output.start(), { ...options, step: 'encoder' })
+    await waitForFilmTask(() => audioSource.add(soundtrack), { ...options, step: 'audio' })
     audioSource.close()
     const frames = Math.ceil(duration * COWART_FILM_FPS)
     for (let index = 0; index < frames; index++) {
@@ -73,7 +73,7 @@ export async function renderCowartFilmMp4({ html, width, height, duration, onPro
         context.drawImage(frame, 0, 0, size.width, size.height)
         await waitForFilmTask(() => videoSource.add(time, Math.min(1 / COWART_FILM_FPS, duration - time), {
           keyFrame: index % (COWART_FILM_FPS * 2) === 0
-        }), { ...options, label: '影片帧编码' })
+        }), { ...options, step: 'frame' })
       } finally {
         if (frame) frame.width = frame.height = 0
         context.clearRect(0,0,canvas.width,canvas.height)
@@ -81,7 +81,7 @@ export async function renderCowartFilmMp4({ html, width, height, duration, onPro
       onProgress((index + 1) / frames * 0.95)
     }
     videoSource.close()
-    await waitForFilmTask(() => output.finalize(), { ...options, label: 'MP4 封装' })
+    await waitForFilmTask(() => output.finalize(), { ...options, step: 'mp4' })
     checkCanceled()
     onProgress(1)
     return new Blob([output.target.buffer], { type: 'video/mp4' })

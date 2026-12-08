@@ -1,4 +1,5 @@
 import { createElement as h } from 'react';
+import { renderFault } from './words.js'
 const style = Object.freeze({
   position: 'absolute',
   left: 'var(--spacing-none)',
@@ -7,7 +8,7 @@ const style = Object.freeze({
   pointerEvents: 'none'
 });
 const point = p => {
-  if (!p || ![p.x, p.y].every(Number.isFinite)) throw new Error('吸附提示线需要有限画布坐标。');
+  if (!p || ![p.x, p.y].every(Number.isFinite)) throw renderFault('overlays', 'Snap guides need finite canvas coordinates.');
   return Object.freeze({
     x: p.x,
     y: p.y
@@ -15,11 +16,14 @@ const point = p => {
 };
 export function checkedSnapGuides(item) {
   const b = item.bounds;
-  if (!b || ![b.x, b.y, b.w, b.h].every(Number.isFinite) || b.w < 0 || b.h < 0 || !Array.isArray(item.lines)) throw new Error('吸附提示线需要有效外框和线段数组。');
+  if (!b || ![b.x, b.y, b.w, b.h].every(Number.isFinite) || b.w < 0 || b.h < 0 || !Array.isArray(item.lines)) {
+    throw renderFault('overlays', 'Snap guides need valid bounds and a list of segments.');
+  }
   const lines = item.lines.map(line => {
-    if (!line || !Array.isArray(line.points) || line.ticks !== undefined && !Array.isArray(line.ticks) || line.gap !== undefined && typeof line.gap !== 'boolean') throw new Error('吸附提示线需要锚点和刻度数组。');
+    if (!line || !Array.isArray(line.points) || line.ticks !== undefined && !Array.isArray(line.ticks)
+      || line.gap !== undefined && typeof line.gap !== 'boolean') throw renderFault('overlays', 'Snap guides need lists of anchors and ticks.');
     const start = point(line.start), end = point(line.end);
-    if (!Number.isFinite(Math.hypot(end.x - start.x, end.y - start.y))) throw new Error('吸附提示线需要有限长度。');
+    if (!Number.isFinite(Math.hypot(end.x - start.x, end.y - start.y))) throw renderFault('overlays', 'A snap guide needs a finite length.');
     return Object.freeze({
       start,
       end,

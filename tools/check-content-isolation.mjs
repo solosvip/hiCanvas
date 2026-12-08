@@ -75,7 +75,8 @@ export function checkContentIsolation(path,content){
     if(board.test(path)&&['ObjectProperty','JSXAttribute'].includes(node.type)&&['srcdoc','srcDoc'].includes(node.key?.name||node.key?.value||node.name?.name))report(node,'生成网页必须经内容宿主加载，不能回退 srcdoc。')
     if(board.test(path)&&node.type==='CallExpression'&&member(node.callee)&&['setAttribute','setAttributeNS'].includes(key(node.callee))&&['srcdoc','srcDoc'].includes(literal(node.arguments[key(node.callee)==='setAttributeNS'?1:0])))report(node,'生成网页不能使用 srcdoc 属性。')
     if(board.test(path)&&node.source?.value?.includes('content-channel')){
-      if(!/content-channel\/index\.js$/.test(node.source.value))report(node,'画板只能经内容通道公开入口导入能力。')
+      // Its two public entries: the channel itself, and the light one that only says its words (spec #536).
+      if(!/content-channel\/(?:index|words)\.js$/.test(node.source.value))report(node,'画板只能经内容通道公开入口导入能力。')
       for(const specifier of node.specifiers||[])if(specifier.type==='ImportNamespaceSpecifier'||childOnly.has(specifier.imported?.name||specifier.local?.name))report(node,'画板不能导入或转导出子页 DOM 执行工具；使用父通道能力接口。')
       if(node.type==='ExportAllDeclaration')report(node,'画板不能整体转导出子页能力。')
     }

@@ -3,6 +3,8 @@ import { textLinkFromInput, normalizeTextLink } from '../model/index.js'
 import { isFormatActive, linkTarget, setLink, textFormats, toggleFormat } from './text-formatting.js'
 import { placeTextToolbar } from './text-toolbar-position.js'
 import { iconFrame } from './icons.js'
+import { checkedLanguage, renderWords } from './words.js'
+import { renderFault } from './words.js'
 
 const svg = 'http://www.w3.org/2000/svg'
 // Lucide's icons (DESIGN.md「图标」, #359), at the bar's icon size.
@@ -10,8 +12,10 @@ const icons = { bold: Bold, italic: Italic, code: Code, link: Link, bulletList: 
 
 // Format bar of the text view: it belongs to the text being edited and works on
 // that view's live editor. Shown while text is selected and no pointer is down
-// in the text; its position follows the selection, also under a moving camera.
-export function createTextToolbar(element, { openLink = () => {}, onInputContext } = {}) {
+// in the text; its position follows the selection, also under a moving camera. Its names are in
+// `language` (the 界面语言), and again in another one after setLanguage.
+export function createTextToolbar(element, { openLink = () => {}, onInputContext, language = 'zh-cn' } = {}) {
+  let words = renderWords(checkedLanguage(language)).text
   const doc = element.ownerDocument, view = doc.defaultView
   let editor = null, textNode = null, editable = true, selecting = false, panel = null, sizes = null
   const make = (tag, attributes = {}, ...children) => {
@@ -35,22 +39,25 @@ export function createTextToolbar(element, { openLink = () => {}, onInputContext
   }
   const formats = make('div', { 'data-text-formats': '' })
   const buttons = new Map(textFormats.map(format => {
-    const node = button(format.id, format.label, () => {
+    const node = button(format.id, words.formats[format.id], () => {
       if (!editor || !editable) return
       if (format.id === 'link') { openPanel(); return }
       if (!editor.view.hasFocus()) editor.view.focus()
       toggleFormat(editor, format.id); refresh()
     })
     // The text keeps the focus; from there every format has a shortcut.
-    node.tabIndex = -1; node.title = `${format.label}（${keyHint(format.keys)}）`
+    node.tabIndex = -1; node.title = words.withKeys(words.formats[format.id], keyHint(format.keys))
     node.setAttribute('aria-keyshortcuts', `${isMac ? 'Meta' : 'Control'}+${format.keys}`)
     formats.append(node); return [format.id, node]
   }))
-  const input = make('input', { type: 'text', inputmode: 'url', autocomplete: 'off', spellcheck: 'false', maxlength: '8192', placeholder: 'example.com', 'aria-label': '链接地址', 'data-text-link-input': '' })
-  const visit = button('visit', '访问链接', () => { const url = normalizeTextLink(textLinkFromInput(input.value)); if (url) openLink(url) })
-  const remove = button('remove', '删除链接', () => finishPanel(''))
+  const input = make('input', {
+    type: 'text', inputmode: 'url', autocomplete: 'off', spellcheck: 'false', maxlength: '8192', placeholder: 'example.com',
+    'aria-label': words.linkAddress, 'data-text-link-input': '',
+  })
+  const visit = button('visit', words.visitLink, () => { const url = normalizeTextLink(textLinkFromInput(input.value)); if (url) openLink(url) })
+  const remove = button('remove', words.removeLink, () => finishPanel(''))
   const linkRow = make('div', { 'data-text-link-panel': '' }, input, visit, remove)
-  const bar = make('div', { 'data-text-toolbar': '', 'data-canvas-input-owner': 'text-tools', role: 'toolbar', 'aria-label': '文字格式' }, formats, linkRow)
+  const bar = make('div', { 'data-text-toolbar': '', 'data-canvas-input-owner': 'text-tools', role: 'toolbar', 'aria-label': words.toolbar }, formats, linkRow)
   bar.hidden = true
   linkRow.hidden = true
 
@@ -81,7 +88,7 @@ export function createTextToolbar(element, { openLink = () => {}, onInputContext
   function checkInput() {
     const link = textLinkFromInput(input.value)
     input.setAttribute('aria-invalid', String(link === null))
-    input.title = link === null ? '请输入网址、邮箱或电话链接' : ''
+    input.title = link === null ? words.linkHint : ''
     visit.disabled = !link
     return link
   }
@@ -119,7 +126,7 @@ export function createTextToolbar(element, { openLink = () => {}, onInputContext
     if (sizes) return sizes
     const style = view.getComputedStyle(bar), value = name => parseFloat(style.getPropertyValue(name))
     const gap = value('--spacing-sm'), margin = value('--spacing-lg')
-    if (![gap, margin].every(Number.isFinite)) throw new Error('文字格式栏需要 DESIGN 生成的间距令牌。')
+    if (![gap, margin].every(Number.isFinite)) throw renderFault('text-tools', 'The text format bar needs the spacing tokens generated from DESIGN.')
     // Both rows are measured once, independent of which one is showing.
     const shown = [bar.hidden, formats.hidden, linkRow.hidden]
     bar.hidden = formats.hidden = false; linkRow.hidden = true
@@ -164,8 +171,20 @@ export function createTextToolbar(element, { openLink = () => {}, onInputContext
     if (event.key === 'Escape') { event.preventDefault(); closePanel(true) }
     else if (event.key === 'Enter' && event.target === input) { event.preventDefault(); finishPanel() }
   })
+  // Every name in another language; the bar's size has no words in it, so it stays as it was measured.
+  function setLanguage(value) {
+    words = renderWords(checkedLanguage(value)).text
+    const name = (node, label) => { node.setAttribute('aria-label', label); node.setAttribute('title', label) }
+    for (const format of textFormats) {
+      const node = buttons.get(format.id), label = words.formats[format.id]
+      node.setAttribute('aria-label', label); node.title = words.withKeys(label, keyHint(format.keys))
+    }
+    name(visit, words.visitLink); name(remove, words.removeLink)
+    input.setAttribute('aria-label', words.linkAddress); bar.setAttribute('aria-label', words.toolbar)
+    if (input.title) input.title = words.linkHint
+  }
   return {
-    openPanel, refresh,
+    openPanel, refresh, setLanguage,
     attach(nextEditor, node) {
       editor = nextEditor; textNode = node; selecting = false; panel = null
       node.addEventListener('pointerdown', pressed)

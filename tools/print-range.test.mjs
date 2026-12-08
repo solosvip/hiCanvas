@@ -85,6 +85,6 @@ test('再大的画板也能打印：声明尺寸缩进上限，画面范围和�
 
 test('量法只有墨迹和几何两种，未知量法拒绝；默认量法不变', () => {
   const snapshot = build([geo('a', 230, 220)])
-  assert.throws(() => preflightCanvasExport(snapshot, { measure: 'paper' }), /量法/)
+  assert.throws(() => preflightCanvasExport(snapshot, { measure: 'paper' }), { code: 'output', detail: /^Export bounds are measured by ink or/ })
   assert.deepEqual(preflightCanvasExport(snapshot, { scale: 1 }), preflightCanvasExport(snapshot, { scale: 1, measure: 'ink' }))
 })

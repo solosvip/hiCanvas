@@ -16,6 +16,12 @@ import { getGeoContour } from '../renderer/geo-contours.js'
 import { canvasFontFaces } from '../renderer/fonts/manifest.js'
 import { prepareTextLayout } from '../renderer/geometry.js'
 
+// What a program fault in the renderer or the content channel carries: which part, and in English what went wrong (#545).
+const invalidTokens = { code: 'overlays', detail: /^Outlines need valid colour and width/ }
+const missingTokens = { code: 'overlays', detail: /design tokens/ }
+const badOutline = { code: 'overlays', detail: /outline needs|group box needs/ }
+const badEdgesSwitch = { code: 'overlays', detail: /^The selection outline switch must be/ }
+
 await prepareTextLayout(await Promise.all(canvasFontFaces.map(async face => ({ ...face, bytes: new Uint8Array(await readFile(face.url)) }))))
 
 // Records what is drawn; nothing here knows what it should look like.
@@ -44,8 +50,12 @@ const nothing = { entries: [], groups: [], box: null }
 test('没有要画的就藏起画布，从没画过的不读令牌；有了才显示，没了就擦掉', () => {
   const f = fake({}), painter = createOutlinePainter(f.canvas)
   painter.resize(size); painter.paint({ view: at(0, 0), ...nothing }); assert.deepEqual(f.take(), []); assert.deepEqual([f.canvas.width, f.canvas.height, f.canvas.style.width, f.canvas.style.height], [800, 600, '800px', '600px'], '大小先定好')
-  assert.throws(() => painter.paint({ view: at(0, 0), ...nothing, entries: [entry(0, 0)] }), /描边缺少有效的颜色和线宽设计令牌/)
-  for (const name of Object.keys(tokens)) { const lacking = fake({ ...tokens, [name]: name.startsWith('--color') ? ' ' : '0px' }), other = createOutlinePainter(lacking.canvas); other.resize(size); assert.throws(() => other.paint({ view: at(0, 0), ...nothing, entries: [entry(0, 0)] }), /设计令牌/, name) }
+  assert.throws(() => painter.paint({ view: at(0, 0), ...nothing, entries: [entry(0, 0)] }), invalidTokens)
+  for (const name of Object.keys(tokens)) {
+    const lacking = fake({ ...tokens, [name]: name.startsWith('--color') ? ' ' : '0px' }), other = createOutlinePainter(lacking.canvas)
+    other.resize(size)
+    assert.throws(() => other.paint({ view: at(0, 0), ...nothing, entries: [entry(0, 0)] }), missingTokens, name)
+  }
   const g = fake(), full = createOutlinePainter(g.canvas)
   g.canvas.style.visibility = 'hidden'; full.resize(size); full.paint({ view: at(0, 0), ...nothing, entries: [entry(0, 0)] })
   assert.equal(g.canvas.style.visibility, ''); assert.deepEqual(g.take().map(c => c[0]), ['clear', 'stroke'])
@@ -195,9 +205,15 @@ test('描边描述：列表原样用，不合规的拒绝；几千个编号只�
   assert.equal(item.ids, ids); assert.equal(item.labelIds, ids); assert.deepEqual(item, { kind: 'outline', ids, labelIds: ids, hoveredId: 'shape:c', groups: [{ x: 1, y: 2, w: 3, h: 4, rotation: 5 }] }); assert.ok([item, item.groups, item.groups[0]].every(Object.isFrozen))
   const loose = ['shape:a'], copy = checkedOutline({ kind: 'outline', ids: loose }); loose.push(7); assert.deepEqual(copy, { kind: 'outline', ids: ['shape:a'], labelIds: [], hoveredId: null, groups: [] })
   let reads = 0; const counted = Object.freeze(new Proxy(['shape:a'], { get: (target, key) => { if (key === '0') reads++; return target[key] } })); checkedOutline({ kind: 'outline', ids: counted }); const once = reads; checkedOutline({ kind: 'outline', ids: counted }); assert.ok(once > 0); assert.equal(reads, once)
-  for (const bad of [{ ids: 'shape:a' }, { ids: [1] }, { labelIds: [null] }, { hoveredId: 3 }, { groups: {} }, { groups: [null] }, { groups: [{ x: 0, y: 0, w: -1, h: 1, rotation: 0 }] }, { groups: [{ x: 0, y: 0, w: 1, h: -1, rotation: 0 }] }, { groups: [{ x: 0, y: NaN, w: 1, h: 1, rotation: 0 }] }, { groups: [{ x: 0, y: 0, w: 1, h: 1 }] }]) assert.throws(() => checkedOutline({ kind: 'outline', ids: [], ...bad }), /描边需要|编组框需要/, JSON.stringify(bad))
+  const badGroups = [{ x: 0, y: 0, w: -1, h: 1, rotation: 0 }, { x: 0, y: 0, w: 1, h: -1, rotation: 0 }, { x: 0, y: NaN, w: 1, h: 1, rotation: 0 }]
+  badGroups.push({ x: 0, y: 0, w: 1, h: 1 })
+  const bads = [{ ids: 'shape:a' }, { ids: [1] }, { labelIds: [null] }, { hoveredId: 3 }, { groups: {} }, { groups: [null] }]
+  bads.push(...badGroups.map(group => ({ groups: [group] })))
+  for (const bad of bads) assert.throws(() => checkedOutline({ kind: 'outline', ids: [], ...bad }), badOutline, JSON.stringify(bad))
   const bounds = { x: 0, y: 0, w: 1, h: 1 }; assert.equal(checkedOverlays([{ kind: 'outline', ids }])[0].ids, ids)
-  assert.equal(checkedOverlays([{ kind: 'selection', bounds, edges: false }])[0].edges, false); assert.ok(!('edges' in checkedOverlays([{ kind: 'selection', bounds, edges: true }])[0])); assert.throws(() => checkedOverlays([{ kind: 'selection', bounds, edges: 1 }]), /描边开关/)
+  assert.equal(checkedOverlays([{ kind: 'selection', bounds, edges: false }])[0].edges, false)
+  assert.ok(!('edges' in checkedOverlays([{ kind: 'selection', bounds, edges: true }])[0]))
+  assert.throws(() => checkedOverlays([{ kind: 'selection', bounds, edges: 1 }]), badEdgesSwitch)
 })
 
 test('画布不接指针、不给读屏、没画之前藏着', () => {

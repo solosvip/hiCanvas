@@ -1,8 +1,9 @@
 import {getContentChannel} from './parent.js'
+import {contentError} from './words.js'
 
 export async function createContentEditorSession(iframe,{onSave,onState=()=>{},onRequestExit=()=>{},onError=error=>console.error(error)}){
   const channel=getContentChannel(iframe)
-  if(!channel)throw new Error('网页编辑通道尚未就绪，请稍后重试。')
+  if(!channel)throw contentError('edit.notReady')
   let stopped=false,flight=null,finishing=null,terminalError=null,exiting=false
   const unsubscribe=channel.subscribeEditing(event=>{
     if(event.error){terminalError=event.error;unsubscribe()}
@@ -10,7 +11,7 @@ export async function createContentEditorSession(iframe,{onSave,onState=()=>{},o
     if(event.exitRequested&&!exiting&&!stopped){exiting=true;Promise.resolve().then(()=>onRequestExit()).catch(onError).finally(()=>{exiting=false})}
   })
   try{onState(await channel.request('edit-start'))}catch(error){unsubscribe();void channel.request('edit-stop',false).catch(()=>{});throw error}
-  const guard=()=>{if(terminalError)throw terminalError;if(stopped)throw new Error('网页编辑已结束。')}
+  const guard=()=>{if(terminalError)throw terminalError;if(stopped)throw contentError('edit.ended')}
   function flush(){
     if(flight)return flight
     flight=(async()=>{

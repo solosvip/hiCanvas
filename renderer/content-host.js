@@ -1,14 +1,15 @@
 // Shared loading interface for generated content. Storage URLs and HTML stay unchanged.
 import {bindContentChannel,isolatedContentSandbox} from '../content-channel/index.js'
 import {normalizeGistId} from '../model/index.js'
+import { renderError, renderFault } from './words.js'
 const startupByFetcher=new WeakMap()
 function readStartup(fetcher){
   if(!startupByFetcher.has(fetcher))startupByFetcher.set(fetcher,(async()=>{
     // A mount's cancellation must not cancel other mounts' page-wide startup.
     const health=await fetcher('/api/health',{credentials:'same-origin',mode:'same-origin',redirect:'error',signal:AbortSignal.timeout(15000)})
-    if(!health.ok)throw new Error('无法读取内容宿主启动信息。')
+    if(!health.ok)throw renderError('content.hostUnknown')
     const startup=await health.json()
-    if(!Number.isInteger(startup.contentHost?.port)||startup.contentHost.port<1||startup.contentHost.port>65535)throw new Error('内容宿主尚未就绪，无法加载生成网页。')
+    if(!Number.isInteger(startup.contentHost?.port)||startup.contentHost.port<1||startup.contentHost.port>65535)throw renderError('content.hostNotReady')
     return startup
   })())
   return startupByFetcher.get(fetcher)
@@ -18,7 +19,7 @@ export async function loadGeneratedFrame(html,{sourceUrl,conversationId,directUr
   signal?.throwIfAborted()
   if(originalHtml!==undefined)html=originalHtml
   if(directUrl){
-    if(!/^data:text\/html(?:;[^,]*)?,/i.test(directUrl))throw new Error('内联网页来源无效。')
+    if(!/^data:text\/html(?:;[^,]*)?,/i.test(directUrl))throw renderFault('content-host', 'The inline page address is not valid.')
     html=await(await fetcher(directUrl,{signal})).text()
   }
   const sourcePath=sourceUrl&&new URL(sourceUrl,'http://cowart.local').pathname
@@ -27,7 +28,7 @@ export async function loadGeneratedFrame(html,{sourceUrl,conversationId,directUr
 }
 export async function loadGistFrame(value,{signal,fetcher=globalThis.fetch,onInvalidated}={}){
   const gistId=normalizeGistId(value)
-  if(!gistId)throw new Error('Gist ID 无效。')
+  if(!gistId)throw renderFault('content-host', 'The Gist ID is not valid.')
   return loadFrame({kind:'gist',gistId},{signal,fetcher,kind:'gist',onInvalidated})
 }
 async function loadFrame(body,{signal,fetcher,kind='generated',onInvalidated}){
@@ -36,7 +37,7 @@ async function loadFrame(body,{signal,fetcher,kind='generated',onInvalidated}){
   const endpoint='/api/content-host/instances'
   async function request(method,body,keepalive=false){
     const response=await fetcher(endpoint,{method,credentials:'same-origin',mode:'same-origin',redirect:'error',headers:{'content-type':'application/json','x-hicanvas-client':'1'},body:JSON.stringify(body),keepalive,signal:keepalive?undefined:AbortSignal.timeout(15000)})
-    if(!response.ok)throw new Error(`内容实例请求失败：${response.status}`)
+    if(!response.ok)throw renderError('content.requestFailed',[response.status])
     return response.json()
   }
   // Complete registration even if the mount is cancelled, so its capability can be revoked.
@@ -54,14 +55,17 @@ async function loadFrame(body,{signal,fetcher,kind='generated',onInvalidated}){
   try{
     if(kind==='gist'){
       const url=new URL(instance.url)
-      if(!/^[a-f0-9]{48}$/.test(instance.id)||!/^[a-f0-9]{48}$/.test(instance.revokeToken)||url.hostname!==instance.id+'.localhost'||url.pathname!=='/gist.html'||url.search||url.hash||!Number.isSafeInteger(instance.leaseMs)||instance.leaseMs<=0)throw new Error('内容宿主来源无效。')
+      if(!/^[a-f0-9]{48}$/.test(instance.id)||!/^[a-f0-9]{48}$/.test(instance.revokeToken)||url.hostname!==instance.id+'.localhost'||url.pathname!=='/gist.html'
+        ||url.search||url.hash||!Number.isSafeInteger(instance.leaseMs)||instance.leaseMs<=0){
+        throw renderFault('content-host','The content host gave an instance that is not valid.')
+      }
     }
     sandbox=isolatedContentSandbox(instance.url,{port:startup.contentHost.port,parentOrigin:globalThis.location?.origin,kind})
-  }catch(error){await release();throw kind==='gist'?new Error('内容宿主来源无效。',{cause:error}):error}
+  }catch(error){await release();throw kind==='gist'?Object.assign(renderFault('content-host','The content host address is not valid.'),{cause:error}):error}
   const invalidate=()=>{
     if(disposed)return
     const pending=release()
-    onInvalidated?.('内容实例已失效，请重新加载。')
+    onInvalidated?.(renderError('content.invalidatedReload'))
     return pending
   }
   timer=setInterval(()=>{void request('PUT',{id:instance.id,revokeToken:instance.revokeToken}).catch(invalidate)},Math.max(1000,instance.leaseMs/2))
@@ -71,7 +75,7 @@ async function loadFrame(body,{signal,fetcher,kind='generated',onInvalidated}){
     get disposed(){return disposed},
   }
   if(kind==='generated')frame.bind=(iframe,options={})=>{
-      if(disposed)throw new Error('内容实例已失效。')
+      if(disposed)throw renderError('content.invalidated')
       if(boundIframe!==iframe){channel?.dispose();boundIframe=iframe;channel=bindContentChannel(iframe,{url:instance.url,instanceId:instance.id,...options})}
       return channel
   }

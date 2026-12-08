@@ -5,6 +5,7 @@ import { boxPolygon, clipPolygon } from './polygon-clip.js'
 import { pageRotation } from './card-shadow.js'
 import { embedShadow } from './embed-content.js'
 import { noteShadowReach } from './note-shadow.js'
+import { renderError, renderFault } from './words.js'
 
 export const CANVAS_EXPORT_LIMITS = Object.freeze({ edge: 8192, pixels: 16_000_000, bytes: 64_000_000, timeout: 30_000 })
 const union = boxes => {
@@ -61,7 +62,7 @@ function geometryBox(shape, { snapshot, records }) {
 // 'ink' follows strokes and decorations; 'geometry' is the page box of each shape
 // (used by print), where only what frames cut off is left out.
 export function exportBounds(scene, measure = 'ink') {
-  if (!['ink', 'geometry'].includes(measure)) throw new Error('输出范围的量法仅支持墨迹或几何。')
+  if (!['ink', 'geometry'].includes(measure)) throw renderFault('output', 'Export bounds are measured by ink or by geometry only.')
   const boxes = []
   for (const shape of scene.shapes) {
     if (measure === 'geometry') {
@@ -84,14 +85,21 @@ export function exportBounds(scene, measure = 'ink') {
 
 // fit lowers the scale until the size is allowed instead of refusing.
 export function exportSize(bounds, { padding = 0, scale = 2, fit = false } = {}) {
-  if (!Number.isFinite(padding) || padding < 0 || !Number.isFinite(scale) || scale <= 0) throw new Error('输出留白与倍率需要有效的非负留白和正数倍率。')
+  if (!Number.isFinite(padding) || padding < 0 || !Number.isFinite(scale) || scale <= 0) {
+    throw renderFault('output', 'Export padding must be non-negative and its scale positive.')
+  }
   if (!bounds) return { status: 'empty' }
-  if (![bounds.x, bounds.y, bounds.w, bounds.h].every(Number.isFinite) || bounds.w <= 0 || bounds.h <= 0) throw new Error('输出范围需要有限坐标和正数宽高。')
+  if (![bounds.x, bounds.y, bounds.w, bounds.h].every(Number.isFinite) || bounds.w <= 0 || bounds.h <= 0) {
+    throw renderFault('output', 'Export bounds need finite coordinates and a positive size.')
+  }
   const x = Math.floor(bounds.x - padding), y = Math.floor(bounds.y - padding)
   const w = Math.ceil(bounds.x + bounds.w + padding) - x, h = Math.ceil(bounds.y + bounds.h + padding) - y
   // Rounding up both sides may pass the pixel limit by less than one percent.
   if (fit) scale = Math.min(scale, CANVAS_EXPORT_LIMITS.edge / w, CANVAS_EXPORT_LIMITS.edge / h, Math.sqrt(CANVAS_EXPORT_LIMITS.pixels * .99 / (w * h)))
   const width = Math.ceil(w * scale), height = Math.ceil(h * scale)
-  if (!Number.isSafeInteger(width) || !Number.isSafeInteger(height) || width > CANVAS_EXPORT_LIMITS.edge || height > CANVAS_EXPORT_LIMITS.edge || width * height > CANVAS_EXPORT_LIMITS.pixels) throw Object.assign(new Error('输出超过8192边长或1600万像素上限。'), { code: 'export-size-limit', width, height, limits: CANVAS_EXPORT_LIMITS })
+  if (!Number.isSafeInteger(width) || !Number.isSafeInteger(height) || width > CANVAS_EXPORT_LIMITS.edge || height > CANVAS_EXPORT_LIMITS.edge
+    || width * height > CANVAS_EXPORT_LIMITS.pixels) {
+    throw renderError('output.tooLarge', [], { code: 'export-size-limit', width, height, limits: CANVAS_EXPORT_LIMITS })
+  }
   return Object.freeze({ status: 'ready', bounds: Object.freeze({ x, y, w, h }), width, height, scale })
 }

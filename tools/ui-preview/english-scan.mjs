@@ -44,7 +44,8 @@ export function scanPage({ skip, pending }) {
       || !/rgba\(\d+, \d+, \d+, 0\)|transparent/.test(look.backgroundColor) || look.boxShadow !== 'none'
       || ['Top', 'Right', 'Bottom', 'Left'].some(side => parseFloat(look[`border${side}Width`]) > 0)
   }
-  const expected = (element, text) => Boolean(element.closest(pending.areas)) || pending.sentences.some(sentence => text.includes(sentence))
+  // No areas left is an empty selector, which closest would refuse.
+  const expected = (element, text) => Boolean(pending.areas && element.closest(pending.areas)) || pending.sentences.some(sentence => text.includes(sentence))
   const report = (kind, text, element, rect, by, over) => findings.push({
     kind: kind === 'chinese' && expected(element, text) ? 'pending' : kind, text: text.slice(0, 120), where: named(element),
     by: by && named(by), over: Math.round(over * 10) / 10,

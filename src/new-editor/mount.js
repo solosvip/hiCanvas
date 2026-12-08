@@ -128,7 +128,8 @@ export async function mountNewEditor(host, {
     disposers.push(() => dark.removeEventListener('change', followSystem))
     const report = error => { hostError = error; speak() }
     const renderer = mountCanvasRenderer(canvas, {
-      store: session.store, camera, pageId, loadGeneratedFrame, theme: interaction.state.get().theme, reduceMotion: interaction.state.get().reduceMotion,
+      store: session.store, camera, pageId, loadGeneratedFrame, theme: interaction.state.get().theme, language: interaction.state.get().language,
+      reduceMotion: interaction.state.get().reduceMotion,
       onVideoInput: value => interaction.videoInput(value), onEmbedInput: value => interaction.embed(value),
       textEditing: {
         onChange: (content, selection) => interaction.editText({ type: 'update', content, selection }),
@@ -174,7 +175,9 @@ export async function mountNewEditor(host, {
         annotate: (kind, id) => annotations[kind](id), exportPage: createPageExport({ session, document, host: canvas }),
         exportSlides: createSlidesExport({ session, channel, document, host: canvas, theme: () => interaction.state.get().theme }),
         editPage: id => pageEdit.begin(id), finishPageEdit: id => pageEdit.finish(id),
-        slidePage: (place, options) => mountSlidePage(place, { ...options, store: session.store, loadGeneratedFrame }),
+        slidePage: (place, options) => mountSlidePage(place, {
+          ...options, store: session.store, loadGeneratedFrame, language: interaction.state.get().language,
+        }),
       },
       generation,
     })

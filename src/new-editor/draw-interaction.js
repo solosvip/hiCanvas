@@ -5,6 +5,7 @@ import { canvasCursor } from '../../engine/index.js'
 export function drawInteraction(renderer, interaction) {
   const state = interaction.state.get()
   renderer.setTheme(state.theme)
+  renderer.setLanguage(state.language)
   renderer.setReduceMotion(state.reduceMotion)
   renderer.setCamera(state.camera)
   renderer.setOverlays(state.overlays)

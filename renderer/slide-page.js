@@ -1,17 +1,21 @@
 import { react } from '@tldraw/state'
 import { describeEmbed, loadEmbedHtml, EMBED_FRAME_ATTRIBUTES } from './embed-content.js'
 import { loadGeneratedFrame as hostFrame } from './content-host.js'
+import { sayIn } from './language.js'
+import { checkedLanguage, renderFault, renderWords } from './words.js'
 
 // One page of a slide set as its show draws it (#447, the old one's 演示幻灯片), filling `element` (which the
 // show sizes and scales to the page's own size): a picture from its file, or a page hiCanvas made, from the
 // content host, as the board draws it. `title` names it; while it is played, `onUnhandledClick(direction)`
 // is told of a press on the page that nothing in it took ('next' or 'previous'), as the old one's. Until
 // the page has loaded, or when it cannot, `loading` or why it failed is written in its place. It follows
-// the board (a page given a new file shows it) and never changes it. Returns update({ title,
-// onUnhandledClick }) and unmount().
-export function mountSlidePage(element, { store, id, title = '', onUnhandledClick = null, loading = '', loadGeneratedFrame = hostFrame } = {}) {
-  if (!element?.ownerDocument || !store?.get) throw new Error('幻灯片的页需要页面元素和模型 Store。')
-  const document = element.ownerDocument
+// the board (a page given a new file shows it) and never changes it. What it writes is in `language`
+// (the 界面语言 the show was opened in). Returns update({ title, onUnhandledClick }) and unmount().
+export function mountSlidePage(element, {
+  store, id, title = '', onUnhandledClick = null, loading = '', loadGeneratedFrame = hostFrame, language = 'zh-cn',
+} = {}) {
+  if (!element?.ownerDocument || !store?.get) throw renderFault('slides', 'A slide page needs a page element and a model store.')
+  const document = element.ownerDocument, words = renderWords(checkedLanguage(language)), say = sayIn(language)
   let options = { title, onUnhandledClick }, shown = null, key = null, load = null, unsubscribe = null
   const fill = node => Object.assign(node.style, { display: 'block', width: '100%', height: '100%', border: '0', background: 'var(--color-surface)' })
   const show = node => { shown?.remove(); shown = node; element.append(node) }
@@ -43,7 +47,7 @@ export function mountSlidePage(element, { store, id, title = '', onUnhandledClic
         })
         show(iframe); named()
       })
-      .catch(error => { if (!controller.signal.aborted) status(error.message) })
+      .catch(error => { if (!controller.signal.aborted) status(say(error)) })
   }
   const stop = react('slide page', () => {
     const shape = store.get(id), asset = shape?.type === 'image' && shape.props.assetId ? store.get(shape.props.assetId) : null
@@ -51,8 +55,8 @@ export function mountSlidePage(element, { store, id, title = '', onUnhandledClic
     const next = shape?.type === 'image' ? `image ${asset?.props.src}` : `page ${source} ${shape?.meta?.cowartHtmlDraftContentHash}`
     if (next === key) return
     key = next; stopLoading()
-    if (shape?.type !== 'image') { if (source) page(source); else status('HTML 草稿资源不可用'); return }
-    if (!asset?.props.src) { status('图片资源不可用'); return }
+    if (shape?.type !== 'image') { if (source) page(source); else status(words.media.pageMissing); return }
+    if (!asset?.props.src) { status(words.media.pictureMissing); return }
     const image = document.createElement('img')
     image.src = asset.props.src; image.draggable = false; fill(image); image.style.objectFit = 'contain'
     show(image); named()

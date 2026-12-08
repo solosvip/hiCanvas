@@ -1,29 +1,32 @@
 import { createElement as h } from 'react'
 import { orderedChildren } from './geometry.js'
 import { exportShape } from './export-shapes.js'
+import { renderFault } from './words.js'
 
 export function createExportScene(snapshot, { pageId, ids } = {}) {
-  if (!snapshot?.store || typeof snapshot.store !== 'object') throw new Error('输出需要文档快照。')
+  if (!snapshot?.store || typeof snapshot.store !== 'object') throw renderFault('output', 'An export needs a document snapshot.')
   const fixed = structuredClone(snapshot), records = fixed.store
   const page = pageId || Object.values(records).find(r => r.typeName === 'page')?.id
-  if (records[page]?.typeName !== 'page') throw new Error('输出页面不存在。')
+  if (records[page]?.typeName !== 'page') throw renderFault('output', 'The page to export does not exist.')
   const children = orderedChildren(Object.values(records)), included = new Set(), wrappers = new Set()
   function descendants(id, chain = new Set()) {
-    if (chain.has(id)) throw new Error('形状父子关系存在环。')
+    if (chain.has(id)) throw renderFault('shape-tree', 'The parents of the shapes go round in a loop.')
     const shape = records[id]
-    if (shape?.typeName !== 'shape') throw new Error('输出对象不存在。')
+    if (shape?.typeName !== 'shape') throw renderFault('output', 'A shape to export does not exist.')
     included.add(id)
     for (const child of children.get(id) || []) descendants(child.id, new Set([...chain, id]))
   }
-  if (ids !== undefined && (!Array.isArray(ids) || ids.some(id => typeof id !== 'string'))) throw new Error('输出对象列表无效。')
+  if (ids !== undefined && (!Array.isArray(ids) || ids.some(id => typeof id !== 'string'))) {
+    throw renderFault('output', 'The list of shapes to export is not valid.')
+  }
   for (const id of ids === undefined ? (children.get(page) || []).map(r => r.id) : ids) {
     descendants(id)
     let record = records[id], seen = new Set()
     while (record?.typeName === 'shape') {
-      if (seen.has(record.id)) throw new Error('形状父子关系存在环。')
+      if (seen.has(record.id)) throw renderFault('shape-tree', 'The parents of the shapes go round in a loop.')
       seen.add(record.id); wrappers.add(record.id); record = records[record.parentId]
     }
-    if (record?.id !== page) throw new Error('输出对象不属于指定页面。')
+    if (record?.id !== page) throw renderFault('output', 'A shape to export is not on the given page.')
   }
   for (const id of included) wrappers.add(id)
   const shapes = Object.values(records).filter(r => included.has(r.id))

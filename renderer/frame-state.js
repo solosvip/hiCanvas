@@ -1,8 +1,9 @@
 import { createElement as h } from 'react'
+import { useRenderWords } from './language.js'
 
-const labels = Object.freeze({ queued: '排队中', running: '正在生成', pending: '已发送至 Agent', working: 'Agent 正在制作', waiting: '等待 Agent 连接', failed: '生成失败', interrupted: '生成已中断', saved: '图片已保存' })
-
+// What its generation is doing, in the 界面语言; why it failed is the service's own words (#544).
 export function FrameState({ shape }) {
+  const labels = useRenderWords().generation
   const task = shape.meta?.hicanvasGeneration
   if (typeof task?.status !== 'string' || !Object.hasOwn(labels, task.status)) return null
   const title = labels[task.status]

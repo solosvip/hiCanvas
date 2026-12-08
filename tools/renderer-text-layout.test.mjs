@@ -12,6 +12,9 @@ import { applyChromiumVariableMetrics, assertFontkitVersion } from '../renderer/
 import { drawFontAxes } from '../renderer/font-families.js'
 import { build } from 'esbuild'
 
+// What a program fault in the renderer or the content channel carries: which part, and in English what went wrong (#545).
+const uncheckedFontkit = { code: 'text-layout', detail: /has not been checked.*check it before use/ }
+
 const bytes = new Map()
 await prepareTextLayout(await Promise.all(canvasFontFaces.map(async face => {
   if (!bytes.has(face.url.href)) bytes.set(face.url.href, readFile(face.url))
@@ -81,11 +84,12 @@ test('the variable adapter leaves all twelve static IBM font advances bit-identi
 
 test('a different installed fontkit version fails immediately and requests reassessment', async () => {
   assert.doesNotThrow(() => assertFontkitVersion('3.0.0'))
-  for (const version of ['2.0.4', '3.0.1', '3.1.0']) assert.throws(() => assertFontkitVersion(version), /重新评估/)
+  for (const version of ['2.0.4', '3.0.1', '3.1.0']) assert.throws(() => assertFontkitVersion(version), uncheckedFontkit)
   const result = await build({ entryPoints: [new URL('../renderer/text-variable-metrics.js', import.meta.url).pathname], bundle: true, write: false, platform: 'browser', format: 'esm', plugins: [{ name: 'synthetic-installed-version', setup(builder) {
     builder.onLoad({ filter: /fontkit[/\\]package\.json$/ }, () => ({ contents: '{"version":"3.0.1"}', loader: 'json' }))
   } }] })
-  assert.throws(() => execFileSync(process.execPath, ['--input-type=module', '--eval', result.outputFiles[0].text], { stdio: 'pipe' }), error => /fontkit 3\.0\.1.*重新评估/.test(String(error.stderr)))
+  const run = () => execFileSync(process.execPath, ['--input-type=module', '--eval', result.outputFiles[0].text], { stdio: 'pipe' })
+  assert.throws(run, error => /fontkit 3\.0\.1 has not been checked/.test(String(error.stderr)))
 })
 
 test('second-round corpus retains 336 widths, 208 wraps, and an explicit unknown list', () => {

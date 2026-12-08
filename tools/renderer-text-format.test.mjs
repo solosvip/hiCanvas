@@ -56,7 +56,7 @@ test('浮动栏五种格式切换与快捷键同一结果，选区不变', () =>
     assert.equal(editor.state.selection.empty, false)
     assert.equal(press1(editor, id), 'p("Alpha")'); assert.equal(editor.isActive(id), false)
   }
-  assert.deepEqual(textFormats.map(format => format.label), ['粗体', '斜体', '代码', '链接', '项目符号列表', '高亮'])
+  assert.deepEqual(textFormats.map(format => format.id), ['bold', 'italic', 'code', 'link', 'bulletList', 'highlight'])
 })
 
 const A = 'https://example.invalid/a', B = 'https://example.invalid/b'

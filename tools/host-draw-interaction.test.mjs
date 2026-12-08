@@ -7,7 +7,7 @@ import { drawInteraction } from '../src/new-editor/draw-interaction.js'
 // among it (#519): the one the editing layer says, its turn and all, for the app and the preview
 // page alike (before, only the preview page put one on its canvas).
 const base = {
-  theme: 'light', reduceMotion: false, camera: { x: 0, y: 0, z: 1 }, overlays: [], textEditing: null, interactingEmbedId: null,
+  theme: 'light', language: 'zh-cn', reduceMotion: false, camera: { x: 0, y: 0, z: 1 }, overlays: [], textEditing: null, interactingEmbedId: null,
   toolId: 'select', temporaryTool: null, mode: 'idle', handleCursor: null, cursorRotation: 0,
 }
 const drawn = extra => {
@@ -26,6 +26,7 @@ test('画布的光标跟着编辑层：选择时看指针下面，抓手、拖�
   assert.deepEqual(drawn({ toolId: 'hand', mode: 'panning' }).setCursor, { kind: 'grabbing', rotation: 0 })
   assert.deepEqual(drawn({ toolId: 'draw' }).setCursor, { kind: 'cross', rotation: 0 })
   const all = drawn({})
-  assert.deepEqual(Object.keys(all).sort(), ['setCamera', 'setCursor', 'setEmbedInteraction', 'setOverlays', 'setReduceMotion', 'setShapeLinks',
-    'setTextEditing', 'setTheme', 'setVideoInteraction'], '别的照旧都交给渲染层')
+  assert.deepEqual(Object.keys(all).sort(), ['setCamera', 'setCursor', 'setEmbedInteraction', 'setLanguage', 'setOverlays', 'setReduceMotion',
+    'setShapeLinks', 'setTextEditing', 'setTheme', 'setVideoInteraction'], '别的照旧都交给渲染层')
+  assert.equal(all.setLanguage, 'zh-cn', '界面语言也交给渲染层（#545）')
 })

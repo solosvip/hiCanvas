@@ -1,4 +1,5 @@
 import { createElement as h } from 'react'
+import { renderFault } from './words.js'
 
 // Where a point being dragged would snap to. The points of connections and notes
 // themselves are on the outlines' canvas.
@@ -13,6 +14,9 @@ export function SnapPoint({ item, zoom }) {
 }
 
 export function checkedConnectionOverlay(item) {
-  if (!item.bounds || ![item.bounds.x, item.bounds.y, item.bounds.w, item.bounds.h].every(Number.isFinite) || item.bounds.w < 0 || item.bounds.h < 0 || !Array.isArray(item.handles) || item.handles.some(handle => !handle || typeof handle.id !== 'string' || !['vertex', 'create', 'bend', 'elbow'].includes(handle.kind) || ![handle.x, handle.y].every(Number.isFinite) || item.kind === 'note' && !Number.isFinite(handle.angle))) throw new Error('连接线覆盖层需要有效的控制点。')
+  const badHandle = handle => !handle || typeof handle.id !== 'string' || !['vertex', 'create', 'bend', 'elbow'].includes(handle.kind)
+    || ![handle.x, handle.y].every(Number.isFinite) || item.kind === 'note' && !Number.isFinite(handle.angle)
+  if (!item.bounds || ![item.bounds.x, item.bounds.y, item.bounds.w, item.bounds.h].every(Number.isFinite) || item.bounds.w < 0 || item.bounds.h < 0
+    || !Array.isArray(item.handles) || item.handles.some(badHandle)) throw renderFault('connections', 'A connection overlay needs valid control points.')
   return Object.freeze({ kind: item.kind, ...(typeof item.id === 'string' && { id: item.id }), ...(typeof item.activeId === 'string' && { activeId: item.activeId }), ...(item.touch && { touch: true }), bounds: Object.freeze({ ...item.bounds }), handles: Object.freeze(item.handles.map(handle => Object.freeze({ ...handle }))) })
 }

@@ -1,3 +1,4 @@
+import { contentFault } from './words.js'
 // Native legacy observation (Electron 42.5 / Chromium, 2026-11-26): clicking
 // a text paragraph adds plaintext-only; tail input + Enter + input produces
 // literal "Alpha beta gamma!\nnext". Four Shift+Left keys select "next";
@@ -240,7 +241,9 @@ function createCowartHtmlDraftDomEditorSession(iframeDocument, { onSave, onReque
   function getState() { return { revision, savedRevision, dirty: revision > savedRevision } }
   function snapshot() { return { revision, savedRevision, html: serialize(iframeDocument) } }
   function acknowledge(targetRevision) {
-    if (!Number.isSafeInteger(targetRevision) || targetRevision < savedRevision || targetRevision > revision) throw new Error('网页保存版本无效。')
+    if (!Number.isSafeInteger(targetRevision) || targetRevision < savedRevision || targetRevision > revision) {
+      throw contentFault('page-edit', 'The revision to save is not valid.')
+    }
     savedRevision = targetRevision
     onChange(getState())
     return getState()

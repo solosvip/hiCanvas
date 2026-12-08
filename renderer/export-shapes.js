@@ -14,9 +14,10 @@ import { cardRadius, embedRadius } from './text-tokens.js'
 import { noteLayout } from './note-layout.js'
 import { noteShadowSvg, NOTE_RADIUS } from './note-shadow.js'
 import { exportFrameTitle } from './export-frame-title.js'
+import { renderFault } from './words.js'
 
 function image(shape, source) {
-  if (!source) throw new Error('媒体输出未准备好。')
+  if (!source) throw renderFault('output', 'The media to export has not been prepared.')
   const p = shape.props, crop = shape.type === 'image' ? p.crop : null
   const a = crop?.topLeft || { x: 0, y: 0 }, b = crop?.bottomRight || { x: 1, y: 1 }
   const w = p.w / (b.x - a.x), height = p.h / (b.y - a.y)
@@ -48,7 +49,7 @@ export function exportShape(shape, { scene, store, media, background, theme }) {
   }
   if (shape.type === 'frame') {
     const title = media.get(shape.id)
-    if (!title) throw new Error('画框标题输出需要先在浏览器里量好标题。')
+    if (!title) throw renderFault('output', 'A frame title must be measured in the browser before it is exported.')
     return [h('g', { key: 'frame' }, frameRect(shape.props, theme)), h('g', { key: 'title' }, exportFrameTitle(title, plainId(shape), theme))]
   }
   if (['image', 'video'].includes(shape.type)) return media.get(shape.id) === null ? exportPlaceholder(shape.type, shape.props, theme) : image(shape, media.get(shape.id))
@@ -61,5 +62,5 @@ export function exportShape(shape, { scene, store, media, background, theme }) {
         : h('g', { key: 'picture' }, rounded(shape, image(shape, media.get(shape.id))))]
   }
   if (shape.type === 'group') return null
-  throw new Error(`不支持输出对象类型：${shape.type}`)
+  throw renderFault('output', `Shapes of type ${shape.type} cannot be exported.`)
 }

@@ -1,4 +1,5 @@
 import { canvasBackgrounds, cardPaints } from './text-tokens.js'
+import { renderFault } from './words.js'
 
 // 对照运行中的旧版画面取色，未参照任何源码：2026-11-25 浅色截图取样，2026-11-30
 // 深浅两套逐色重读（合成对象，离屏窗口；画面像素和对象自己的颜色属性逐个相同，
@@ -65,7 +66,7 @@ export const NOTE_SHADOW = Object.freeze({ near: 'rgba(15,23,31,.6)', far: 'rgba
 // The theme is always named by the caller: a paint that forgot it would stay
 // light in the dark without any sign.
 export function checkedTheme(value) {
-  if (!Object.hasOwn(PALETTES, value)) throw new Error('画面主题需要 light 或 dark。')
+  if (!Object.hasOwn(PALETTES, value)) throw renderFault('theme', 'The theme must be light or dark.')
   return value
 }
 const set = (tables, theme) => tables[checkedTheme(theme)]

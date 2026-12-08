@@ -1,9 +1,10 @@
 // What the format bar can do to the text being edited. Works on the live editor
-// it is given; the document itself is saved by the editing session.
+// it is given; the document itself is saved by the editing session. Their names are in the
+// renderer's words (text.formats, by `id`).
 export const textFormats = Object.freeze([
-  ['bold', '粗体', 'B', 'toggleBold'], ['italic', '斜体', 'I', 'toggleItalic'], ['code', '代码', 'E', 'toggleCode'],
-  ['link', '链接', 'Shift+K', null], ['bulletList', '项目符号列表', 'Shift+8', 'toggleBulletList'], ['highlight', '高亮', 'Shift+H', 'toggleHighlight'],
-].map(([id, label, keys, command]) => Object.freeze({ id, label, keys, command })))
+  ['bold', 'B', 'toggleBold'], ['italic', 'I', 'toggleItalic'], ['code', 'E', 'toggleCode'],
+  ['link', 'Shift+K', null], ['bulletList', 'Shift+8', 'toggleBulletList'], ['highlight', 'Shift+H', 'toggleHighlight'],
+].map(([id, keys, command]) => Object.freeze({ id, keys, command })))
 
 export const isFormatActive = (editor, id) => editor.isActive(id)
 export function toggleFormat(editor, id) {

@@ -23,7 +23,7 @@ test('换进去的英文在哪种引号里都还是原来的字', () => {
 test('两张表配出的中英对照够多、都是中文对英文；暂缓的地方写成一句能用的选择器，暂缓的句子都是中文', () => {
   assert.ok(englishOf.size > 300, `配出的对照太少（${englishOf.size}）`)
   for (const [zh, en] of englishOf) { assert.match(zh, /[㐀-鿿]/); assert.notEqual(zh, en) }
-  assert.match(pending.areas, /^[^,]+(, [^,]+)*$/)
+  assert.match(pending.areas, /^([^,]+(, [^,]+)*)?$/)
   for (const sentence of pending.sentences) assert.match(sentence, /[㐀-鿿]/)
 })
 

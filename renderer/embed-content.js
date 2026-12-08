@@ -1,6 +1,7 @@
 import { EMBED_SERVICES, resolveEmbedUrl, getEmbedServiceConstraints } from '../model/index.js'
 import {contentSandbox} from '../content-channel/index.js'
 import { shadows } from './card-shadow.js'
+import { renderError } from './words.js'
 
 // Until a validated publication supplies its own attributes, the frame is opaque.
 export const EMBED_FRAME_ATTRIBUTES = Object.freeze({ sandbox: contentSandbox(), referrerPolicy: 'no-referrer', tabIndex: -1, draggable: false, frameBorder: '0' })
@@ -63,7 +64,9 @@ const inlineHtml = value => typeof value === 'string' && /^data:text\/html(?:;[^
 export function describeEmbed(shape) {
   const source = inlineHtml(shape.props.url) ? shape.props.url : assetUrl(shape.meta?.cowartHtmlDraftAssetUrl) || assetUrl(shape.props.url)
   const draft = !!source || shape.meta?.cowartHtmlDraft === true
-  const kind = shape.type === 'bookmark' ? '书签' : !draft ? '外部嵌入' : shape.meta?.cowartFilm ? '影片' : shape.meta?.cowartAiSlidesParentShapeId ? '幻灯片' : '网页'
+  // What it is, as a mark that never changes with the 界面语言 (its name is the renderer's words, kinds).
+  const kind = shape.type === 'bookmark' ? 'bookmark' : !draft ? 'external'
+    : shape.meta?.cowartFilm ? 'film' : shape.meta?.cowartAiSlidesParentShapeId ? 'slides' : 'page'
   return { kind, source: shape.type === 'bookmark' ? null : source, draft }
 }
 
@@ -81,14 +84,14 @@ export function embedAsCard(shape) {
 export function embedShadow(shape) {
   if (shape.type === 'bookmark') return shadows.card
   const { kind, draft } = describeEmbed(shape)
-  return !draft ? shadows.card : kind === '影片' ? shadows.film : null
+  return !draft ? shadows.card : kind === 'film' ? shadows.film : null
 }
 
 async function readAsset(url, { fetcher, signal }, image = false) {
   const response = await fetcher(url, { method: 'GET', mode: 'same-origin', credentials: 'same-origin', redirect: 'error', signal })
-  if (!response.ok) throw new Error(`内容加载失败：${response.status}`)
+  if (!response.ok) throw renderError('content.loadFailed', [response.status])
   const type = (response.headers.get('content-type') || '').split(';')[0].trim().toLowerCase()
-  if (image ? !/^image\/(?:png|jpe?g|gif|webp|avif|apng|svg\+xml)$/i.test(type) : type !== 'text/html') throw new Error('本机资源的内容类型不匹配。')
+  if (image ? !/^image\/(?:png|jpe?g|gif|webp|avif|apng|svg\+xml)$/i.test(type) : type !== 'text/html') throw renderError('content.wrongType')
   if (!image) return response.text()
   const bytes = new Uint8Array(await response.arrayBuffer()), chunks = []
   for (let offset = 0; offset < bytes.length; offset += 32768) chunks.push(String.fromCharCode(...bytes.subarray(offset, offset + 32768)))
@@ -102,10 +105,10 @@ export async function loadEmbedHtml(source, { fetcher = globalThis.fetch, signal
     // 浏览器 data URL 解码能保留裸百分号并处理百分号编码的 base64；与旧版一致。
     // 此处仅接受 data:text/html，既不请求 HTTP，也不经本机资源 fetcher。
     try { html = await (await globalThis.fetch(source, { signal })).text() }
-    catch (error) { if (signal?.aborted) throw error; throw new Error('HTML 内容无法解析。', { cause: error }) }
+    catch (error) { if (signal?.aborted) throw error; throw renderError('content.unreadable', [], { cause: error }) }
   } else {
     const url = assetUrl(source)
-    if (!url) throw new Error('仅允许当前文档引用的本机 HTML 内容。')
+    if (!url) throw renderError('content.notOwn')
     html = await readAsset(url, { fetcher, signal })
   }
   if (!pictures) return html
@@ -122,6 +125,6 @@ export async function loadEmbedHtml(source, { fetcher = globalThis.fetch, signal
     try { images.set(url, await readAsset(url, { fetcher, signal }, true)) }
     catch (error) { if (signal?.aborted || error.name === 'AbortError') throw error }
   }
-  if (!html.trim()) throw new Error('HTML 内容为空。')
+  if (!html.trim()) throw renderError('content.empty')
   return html.replace(pattern, value => images.get(references.get(value)) || value)
 }

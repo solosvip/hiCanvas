@@ -18,7 +18,7 @@ test('覆盖层内部校验复制擦除ID和尾迹，拒绝坏坐标/ID/宽度�
   assert.deepEqual(checked.bounds, { x: 20, y: 30, w: 20, h: 20 })
   assert.deepEqual(checkedOverlays([{ kind: 'eraser', ids: ['shape:a'], points: [] }])[0].points, [])
   for (const bad of [{ ids: ['bad'] }, { points: [{ x: NaN, y: 0 }] }, { points: Array(1) }, { points: Array.from({ length: 257 }, () => ({ x: 0, y: 0 })) }, { tailScale: 2 }]) {
-    assert.throws(() => checkedOverlays([{ kind: 'eraser', ids: [], points: [], ...bad }]), /擦除/)
+    assert.throws(() => checkedOverlays([{ kind: 'eraser', ids: [], points: [], ...bad }]), { code: 'overlays', detail: /^An eraser/ })
   }
 })
 
@@ -65,7 +65,7 @@ test('淡化解析令牌alpha并乘原opacity，清除后不残留；缺令牌�
       try {
         assert.equal(unstyled.opacity('shape:a', .5), .5)
         unstyled.set([]); unstyled.set([{ kind: 'eraser', ids: ['shape:missing'] }])
-        assert.throws(() => unstyled.set([{ kind: 'eraser', ids: ['shape:a'] }]), /淡化.*令牌/)
+        assert.throws(() => unstyled.set([{ kind: 'eraser', ids: ['shape:a'] }]), { code: 'overlays', detail: /^The eraser fade needs its/ })
         assert.equal(unstyled.read('shape:a'), false)
       } finally { unstyled.dispose() }
     }
