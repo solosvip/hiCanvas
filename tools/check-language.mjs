@@ -29,6 +29,7 @@ const exceptions = Object.freeze([
   ['server/fixed-words.mjs', '本机服务交给 AI 的提示词（Agent、生图模型）和写进画板数据的内部页名，不随界面语言'],
   ['server/test-helpers.mjs', '服务测试用的辅助代码'],
   ['server/fixtures/', '服务测试用的样本'],
+  ['ui/language-names.js', '语言菜单里每种语言用它自己的字写名字，不随界面语言（#548）'],
 ])
 
 // Parts whose words are not in tables yet, each with the ticket that moves them (spec #536). A

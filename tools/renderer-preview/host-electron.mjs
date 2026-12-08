@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { installCaptureRetry } from './capture-retry.mjs'
 import { flattenStep, mediaIntake, rightPresses } from './host-media-steps.mjs'
 import { boardCursors } from './host-cursor-steps.mjs'
+import { switchLanguage } from './host-language-steps.mjs'
 
 installCaptureRetry(app)
 const manifest = JSON.parse(readFileSync(process.argv.at(-1), 'utf8'))
@@ -142,6 +143,8 @@ app.whenReady().then(async () => {
       .map(text => text.startsWith('操作失败：'))
     report.unsaved.stacked = await stacked()
     writeFileSync(join(manifest.output, 'unsaved.png'), (await page.capturePage()).toPNG())
+    // #548: the 界面语言 changed twice while the edit is held, which it leaves be.
+    report.language = await switchLanguage(tools, { writes, notices })
     report.unsaved.leave = await leave()
     report.unsaved.held = await saved('shape:a')
     blocked = []

@@ -7,7 +7,7 @@ import { chosenRowsFor, useMenuRows } from './menu-rows.js'
 import { useAfterClose } from './row-button.js'
 import { useUiText } from './language.js'
 import { viewRows } from './view-rows.js'
-import { PreferencesMenu } from './preferences-menu.js'
+import { LanguageMenu, PreferencesMenu } from './preferences-menu.js'
 
 // What the menu shows and what can be pressed now, by name: the history ('undo', 'redo'), the
 // actions on what is chosen, the moves of the view, whether there is anything on the board
@@ -36,7 +36,7 @@ export function mainMenuState(interaction) {
 // The main menu at the start of the row at the top left (#457), as the old one on 2026-12-05: 编辑
 // (history, clipboard, 复制为 and 导出为, what fits the chosen objects, locks, 选中全部), 视图 (the
 // moves of the view), 全部导出为, 创建嵌入 and 上传媒体文件, each row with its keys, greyed where it
-// would do nothing; then 偏好 (preferences-menu.js) and 键盘快捷方式. Its button says its name as its title. A row
+// would do nothing; then 偏好 and 语言 (preferences-menu.js) and 键盘快捷方式. Its button says its name as its title. A row
 // chosen runs once the menu has closed (useAfterClose); 透明 and the preferences leave it open.
 // `navigate` moves the view.
 export function MainMenu({ interaction, navigate, onError }) {
@@ -82,7 +82,7 @@ export function MainMenu({ interaction, navigate, onError }) {
     h(MenuGroup, null, edit, view, formats('export-all-as', text.exportAll),
       row('insert-embed', text.embed, canvasShortcutFor('embed-open'), () => interaction.embed({ type: 'open' })),
       row('insert-media', text.media, canvasShortcutFor({ media: true }), () => interaction.pressToolbarButton({ media: true }))),
-    // 偏好, then the row that opens 键盘快捷方式 (#459), which shows no keys, as the old one's.
-    h(MenuGroup, null, h(PreferencesMenu, { interaction, onError }),
+    // 偏好, 语言 (#548), then the row that opens 键盘快捷方式 (#459), which shows no keys, as the old one's.
+    h(MenuGroup, null, h(PreferencesMenu, { interaction, onError }), h(LanguageMenu, { interaction, onError }),
       row('keyboard-shortcuts-button', all.shortcuts.name, null, () => interaction.setDialog('shortcuts'))))
 }

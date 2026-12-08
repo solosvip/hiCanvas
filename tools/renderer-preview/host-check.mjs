@@ -10,6 +10,7 @@ import { createServer } from 'vite'
 import { spawnElectron } from '../electron-launch.mjs'
 import { previewCacheDir } from './native-lane.mjs'
 import { cursorKinds, cursorNames, oldCursorKinds } from './host-cursor-steps.mjs'
+import { hasChinese } from '../check-language.mjs'
 
 // #395: the product app as `npm run dev` serves it, on a port of its own and the test
 // sandbox's data. Behind the development switch a synthetic board opens in the new editor,
@@ -74,6 +75,15 @@ try {
     leave: '画板修改尚未保存：本机服务没有回应，改动先留在窗口里。', held: [100, 100], saved: [150, 100],
     after: [true], leaveAfter: '放行',
   })
+  // #548: 语言 in the main menu, its two rows each in its own words, English and back while the edit
+  // is held: the words change, the board, the view, the canvas and the held edit (saved below) stay.
+  const { english: { notices: englishNotices, ...english }, ...language } = report.language
+  assert.deepEqual({ ...language, english }, {
+    labels: ['语言', 'Language'], rows: [[['简体中文', 'true', 'zh-CN'], ['English', 'false', 'en']], [['简体中文', 'false', 'zh-CN'], ['English', 'true', 'en']]],
+    english: { lang: 'en', same: true }, back: { lang: 'zh-CN', notices: true, same: true }, canvas: true, written: [],
+  })
+  assert.equal(englishNotices[0], 'Not saved yet: board changes. Keep this page open, check the local service and try again.Retry Saving')
+  assert.ok(englishNotices.length === 2 && !englishNotices.some(hasChinese), englishNotices.join(' / '))
   assert.deepEqual(oldUnsaved, {
     notices: [notice], leave: 'Failed to fetch', saved: [300, 400], after: [], logged: ['TypeError: Failed to fetch'],
   })

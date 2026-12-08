@@ -87,13 +87,13 @@ export function MenuItem({ label, shortcut, onSelect, disabled, testId, icon }) 
 
 // An item that is on or off, shown on its left as the old menus show it: by a switch, its knob to
 // the right when on, as their 透明 (#457); or, `mark: 'tick'`, by a tick, its place empty when off,
-// as their 偏好 (#458).
+// as their 偏好 (#458). `lang` marks its words as in that language, where they are not the page's.
 const marks = Object.freeze({ switch: [ToggleLeft, ToggleRight], tick: [null, Check] })
-export function MenuCheckItem({ label, shortcut, checked, onCheckedChange, onSelect, disabled, testId, mark = 'switch' }) {
+export function MenuCheckItem({ label, shortcut, checked, onCheckedChange, onSelect, disabled, testId, mark = 'switch', lang }) {
   const K = useContext(Kind)
   return h(K.CheckboxItem, { className: 'ui-menu-item ui-menu-check', checked, onCheckedChange, onSelect, disabled, 'data-testid': testId },
     h(Icon, { icon: marks[mark][checked ? 1 : 0], small: true }),
-    h('span', { className: 'ui-menu-label' }, label), h(Kbd, { shortcut }))
+    h('span', { className: 'ui-menu-label', lang }, label), h(Kbd, { shortcut }))
 }
 
 // An item that opens a menu of its own beside it, overlapping its edge a little.
