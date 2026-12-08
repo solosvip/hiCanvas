@@ -24,8 +24,10 @@ import { checkedLanguage, renderFault } from './words.js'
 // The caller owns the Store and input events. Coordinates are CSS pixels
 // relative to element's upper-left corner. This mount never writes to the Store.
 // `language` is the 界面语言 its words are drawn in (spec #536); setLanguage changes it in place.
+// `describe(said, language)` is how the host says what the renderer does not know (language.js).
 export function mountCanvasRenderer(element, {
   store, camera, pageId, loadGeneratedFrame, theme = 'light', language = 'zh-cn', reduceMotion = false, textEditing, onVideoInput, onEmbedInput,
+  describe = null,
 } = {}) {
   if (!element?.ownerDocument || !store?.getStoreSnapshot) throw renderFault('renderer', 'The renderer needs a page element and a model store.')
   if (typeof reduceMotion !== 'boolean') throw renderFault('renderer', 'The reduce-motion preference must be true or false.')
@@ -69,7 +71,7 @@ export function mountCanvasRenderer(element, {
       }
     }
   }
-  try { flushSync(() => root.render(createElement(LanguageProvider, { language: spoken }, createElement(Fragment, null,
+  try { flushSync(() => root.render(createElement(LanguageProvider, { language: spoken, describe }, createElement(Fragment, null,
     createElement('style', null, textEditingStyle + textToolbarStyle + filmBarStyle),
     createElement('style', null, '[data-canvas-renderer] [contenteditable] { text-spacing-trim: space-all; text-autospace: no-autospace; word-break: normal; overflow-wrap: break-word; white-space: pre-wrap; tab-size: 2; }'),
     createElement(TextOutline, { camera: view, board }),

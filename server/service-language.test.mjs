@@ -117,6 +117,9 @@ test('存下的生图失败原因，读任务时按请求的语言说；存的�
   assert.equal(kept.items[0].error, zh.items[0].error, '存的是中文，旧版和 MCP 照旧读')
   const frame = Object.values((await workspace.read(id)).snapshot.store).find(r => r.meta?.hicanvasGeneration?.jobId === jobId)
   assert.equal(frame.meta.hicanvasGeneration.error, zh.items[0].error, '画板数据里的也还是中文')
+  // Kept on the frame with how to say it, the new editor says it in its 界面语言 (#547).
+  const onFrame = { message: frame.meta.hicanvasGeneration.error, wording: frame.meta.hicanvasGeneration.errorWording }
+  assert.deepEqual([describeService(onFrame, 'en'), describeService(onFrame, 'zh-cn')], [en.items[0].error, zh.items[0].error])
 })
 
 test('第一次打开时的第一块画板：英文请求叫 My Board，不带语言叫我的画板', async t => {

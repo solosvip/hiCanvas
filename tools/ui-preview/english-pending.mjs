@@ -5,6 +5,5 @@
 // lines out; #548 releases the language only when both lists are empty.
 const areas = {}
 const sentences = {
-  '#547 新建 AI 框时起的名字，读屏念出来的': ['AI 图片, Frame', 'AI 网页, Frame', 'AI 影片, Frame', 'AI 幻灯片, Frame'],
 }
 export const pending = Object.freeze({ areas: Object.values(areas).join(', '), sentences: Object.values(sentences).flat() })
