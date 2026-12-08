@@ -99,7 +99,8 @@ app.whenReady().then(async () => {
       const [ux, uy] = path.at(-1) || [x, y]
       page.sendInputEvent({ type: 'mouseUp', x: ux, y: uy, button: 'left', clickCount: 1 })
     }
-    const open = editor => window.loadURL(`${manifest.base}/?conversation=${manifest.board}&editor=${editor}`)
+    // In 简体中文 whatever the computer's language (#548): its words are compared below.
+    const open = editor => window.loadURL(`${manifest.base}/?conversation=${manifest.board}&editor=${editor}&lang=zh-cn`)
     await open('new')
     const shapes = await until(() => count('.hicanvas-new-editor [data-shape-id]'), n => n === 3, '新编辑器画出三个形状')
     // Development mounts it twice and drops the first: one canvas, and it has the keys.

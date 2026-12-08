@@ -3,10 +3,10 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { desktopFault, desktopLanguages } from './words.mjs'
 
-// Until every part has its English the shell stays in 简体中文 like the page and keeps nothing; #548
-// turns this on together with the page's languageReleased (src/new-editor/language.js), and a test
-// holds the two the same.
-export const shellLanguageReleased = false
+// Released with the page's languageReleased (src/new-editor/language.js, #548), which a test holds
+// the same: the shell starts where the page last told it or the computer says, and keeps it. Off, it
+// would stay in 简体中文 like the page and keep nothing.
+export const shellLanguageReleased = true
 
 // Where the shell's 界面语言 starts (#546): the one the page last told it, else the computer's first
 // language, by the page's own rule: Chinese of any kind is 简体中文, anything else (none known too)
