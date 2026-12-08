@@ -118,10 +118,12 @@ export async function readFilmBar(driver, { theme = 'light' } = {}) {
 
   // Played, and played to its end; the keys on the bar then. While it plays the page never holds
   // still (the bar follows the film), so these steps wait a set time.
+  // Its end is when the button is named as before it was pressed, in whichever 界面语言 (#545).
+  const idle = (await state()).play[0]
   await driver.click(...await control(0)); await driver.wait(400)
   r.played = { state: (await state()).play, active: await read('t => t.active()'), chosen: await read('t => t.chosen()') }
   await until(async () => (await state()).progress[0] > 0, '影片走起来')
-  await until(async () => (await state()).play[0] === '播放影片', '放到头', 6000)
+  await until(async () => (await state()).play[0] === idle, '放到头', 6000)
   await settle()
   r.ended = await state()
   await steps.letter('r'); await driver.wait(300)

@@ -46,19 +46,25 @@ export function contentFault(code, detail) {
 
 // What the page's side said crosses to the board as its words only, so the messages between the
 // two stay as they are; the board knows the channel's own sentences again by them. Anything else
-// (what the page itself said) stays as it is.
-const known = new Map()
-const collect = (table, path) => {
-  for (const [name, value] of Object.entries(table)) {
-    if (typeof value === 'string') known.set(value, path + name)
-    else if (value && typeof value === 'object') collect(value, `${path}${name}.`)
+// (what the page itself said) stays as it is. Made the first time it is needed, so that a bundle
+// which never knows a sentence again (the offline slides player) leaves the tables out.
+let sentences = null
+function knownSentences() {
+  if (sentences) return sentences
+  const known = new Map()
+  const collect = (table, path) => {
+    for (const [name, value] of Object.entries(table)) {
+      if (typeof value === 'string') known.set(value, path + name)
+      else if (value && typeof value === 'object') collect(value, `${path}${name}.`)
+    }
   }
+  collect(contentText, '')
+  // A fault's sentence with its code, as the table writes it.
+  const [before, after] = contentText.fault('\0').split('\0'), literal = text => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  return sentences = { known, fault: new RegExp(`^${literal(before)}([a-z0-9-]{1,40})${literal(after)}$`) }
 }
-collect(contentText, '')
-// A fault's sentence with its code, as the table writes it.
-const [before, after] = contentText.fault('\0').split('\0'), literal = text => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-const fault = new RegExp(`^${literal(before)}([a-z0-9-]{1,40})${literal(after)}$`)
 export function recognizedSaid(text) {
+  const { known, fault } = knownSentences()
   const words = String(text ?? ''), key = known.get(words), code = !key && fault.exec(words)?.[1]
   if (key) return Object.freeze({ message: words, wording: wording(key) })
   return Object.freeze({ message: words, ...code && { code, wording: wording('fault', [code]) } })
