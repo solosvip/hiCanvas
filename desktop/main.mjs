@@ -2,6 +2,9 @@ import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
 import { createSkillSetup } from './skill-setup.mjs'
 import { createLicenseWindow } from './license-window.mjs'
+import { createShellLanguage } from './language.mjs'
+import { menuTemplate } from './menu.mjs'
+import { describeDesktop, desktopError, desktopWords } from './words.mjs'
 import { app, BrowserWindow, Menu, dialog, shell, ipcMain, clipboard } from 'electron'
 import { ensureService } from '../mcp/startup.mjs'
 import { loadConnection, connectionEnv, desktopConfigDir, parseDeepLink } from '../mcp/connection.mjs'
@@ -10,6 +13,12 @@ import { allowedNavigation, externalLink, validateCanvasLink } from './navigatio
 
 app.setName('hiCanvas')
 app.setPath('userData', desktopConfigDir())
+// The shell's 界面语言 (#546): what the page last told it, else the computer's (language.mjs). A
+// change builds the menu again and puts an open notices window in it.
+const systemLanguages = app.getPreferredSystemLanguages()
+const relabel = () => { installMenu(); licenseWindow.relabel().catch(report) }
+const language = createShellLanguage({ configDirectory: app.getPath('userData'), system: systemLanguages, onChange: relabel })
+const words = () => desktopWords(language.get())
 if (process.env.HICANVAS_DESKTOP_DEBUG_PORT) app.commandLine.appendSwitch('remote-debugging-port', process.env.HICANVAS_DESKTOP_DEBUG_PORT)
 app.commandLine.appendSwitch('remote-debugging-address', '127.0.0.1')
 const locked = app.requestSingleInstanceLock()
@@ -17,11 +26,12 @@ if (!locked) app.quit()
 let window
 let connection
 let skillSetup
-const showLicenses = createLicenseWindow({ BrowserWindow, directory: join(process.resourcesPath, 'third-party-licenses'), openExternal: url => shell.openExternal(url) })
+const licenses = { BrowserWindow, directory: join(process.resourcesPath, 'third-party-licenses'), openExternal: url => shell.openExternal(url) }
+const licenseWindow = createLicenseWindow({ ...licenses, language: language.get })
 let quitting = false
 let pendingLink
 let opening = Promise.resolve()
-const report = error => dialog.showErrorBox('hiCanvas 无法打开', error.message)
+const report = error => dialog.showErrorBox(words().cannotOpen, describeDesktop(error, language.get()))
 function queueLink(value) {
   pendingLink = value
   if (app.isReady() && connection) opening = opening.then(() => showCanvas(value)).catch(report)
@@ -33,20 +43,21 @@ app.on('second-instance', (_event, argv) => {
   else if (window) { window.showInactive(); if (window.isMinimized()) window.restore() }
   else opening = opening.then(() => showCanvas()).catch(report)
 })
+// Built again when the 界面语言 changes.
 function installMenu() {
-  Menu.setApplicationMenu(Menu.buildFromTemplate([
-    { label: 'hiCanvas', submenu: [{ label: '关于 hiCanvas', role: 'about' }, { label: 'AI 接入…', click: () => skillSetup.showConnection().catch(report) }, { label: '第三方许可声明…', click: () => showLicenses().catch(report) }, { type: 'separator' }, { label: '隐藏 hiCanvas', role: 'hide' }, { label: '隐藏其他应用', role: 'hideOthers' }, { label: '显示全部', role: 'unhide' }, { type: 'separator' }, { label: '退出 hiCanvas', role: 'quit' }] },
-    { label: '编辑', submenu: [{ label: '撤销', role: 'undo' }, { label: '重做', role: 'redo' }, { type: 'separator' }, { label: '剪切', role: 'cut' }, { label: '复制', role: 'copy' }, { label: '粘贴', role: 'paste' }, { label: '全选', role: 'selectAll' }] },
-    { label: '视图', submenu: [{ label: '重新加载画板', role: 'reload' }, { label: '实际大小', role: 'resetZoom' }, { label: '放大', role: 'zoomIn' }, { label: '缩小', role: 'zoomOut' }, { type: 'separator' }, { label: '进入全屏', role: 'togglefullscreen' }] },
-    { label: '窗口', submenu: [{ label: '最小化', role: 'minimize' }, { label: '缩放', role: 'zoom' }, { label: '关闭窗口', role: 'close' }] }
-  ]))
+  const open = { connection: () => skillSetup.showConnection().catch(report), licenses: () => licenseWindow.show().catch(report) }
+  Menu.setApplicationMenu(Menu.buildFromTemplate(menuTemplate(words().menu, open)))
 }
 async function showCanvas(link) {
   let url = connection.baseUrl + '/'
   if (link) url = await validateCanvasLink(parseDeepLink(link))
   else await ensureService(connection.baseUrl, { ...connection, appRoot: app.getAppPath() })
   if (!window) {
-    window = new BrowserWindow({ width: 1440, height: 940, minWidth: 640, minHeight: 480, title: 'hiCanvas', show: false, webPreferences: { preload: fileURLToPath(new URL('./preload.cjs', import.meta.url)), nodeIntegration: false, contextIsolation: true, sandbox: true, webviewTag: false } })
+    const preload = fileURLToPath(new URL('./preload.cjs', import.meta.url))
+    // The computer's preferred languages for the page, which its own list may not show (#546).
+    const additionalArguments = [`--hicanvas-system-languages=${JSON.stringify(systemLanguages)}`]
+    const webPreferences = { preload, nodeIntegration: false, contextIsolation: true, sandbox: true, webviewTag: false, additionalArguments }
+    window = new BrowserWindow({ width: 1440, height: 940, minWidth: 640, minHeight: 480, title: 'hiCanvas', show: false, webPreferences })
     const contents = window.webContents
     contents.session.setPermissionRequestHandler((_webContents, _permission, callback) => callback(false))
     contents.session.setPermissionCheckHandler(() => false)
@@ -74,11 +85,25 @@ async function showCanvas(link) {
 if (locked) app.whenReady().then(async () => {
   connection = loadConnection()
   Object.assign(process.env, connectionEnv(connection))
-  skillSetup = createSkillSetup({ configDirectory: app.getPath('userData'), bundleDirectory: join(app.getAppPath(), 'skills/hicanvas'), command: join(process.resourcesPath, 'hicanvas-mcp'), version: app.getVersion(), home: process.env.HICANVAS_SKILL_HOME, env: process.env.HICANVAS_SKILL_HOME ? {} : process.env, dialog, clipboard, parent: () => window })
-  for (const [channel, action] of Object.entries({ 'skill-status': () => skillSetup.status(), 'skill-choose': () => skillSetup.setup(true), 'skill-copy': () => skillSetup.copyPrompt() })) {
-    ipcMain.handle(`hicanvas:${channel}`, event => {
-      if (event.sender !== window?.webContents || event.senderFrame !== window.webContents.mainFrame || new URL(event.senderFrame.url).origin !== new URL(connection.baseUrl).origin) throw new Error('不允许此页面操作 Skill。')
-      return action()
+  skillSetup = createSkillSetup({
+    configDirectory: app.getPath('userData'), bundleDirectory: join(app.getAppPath(), 'skills/hicanvas'), command: join(process.resourcesPath, 'hicanvas-mcp'),
+    version: app.getVersion(), home: process.env.HICANVAS_SKILL_HOME, env: process.env.HICANVAS_SKILL_HOME ? {} : process.env, dialog, clipboard,
+    parent: () => window, language: language.get,
+  })
+  const actions = {
+    'skill-status': () => skillSetup.status(), 'skill-choose': () => skillSetup.setup(true), 'skill-copy': () => skillSetup.copyPrompt(),
+    // The page tells the shell its 界面语言 as it changes.
+    language: value => language.tell(value),
+  }
+  const ownPage = event => event.sender === window?.webContents && event.senderFrame === window.webContents.mainFrame
+    && new URL(event.senderFrame.url).origin === new URL(connection.baseUrl).origin
+  for (const [channel, action] of Object.entries(actions)) {
+    ipcMain.handle(`hicanvas:${channel}`, async (event, ...values) => {
+      // Only a message crosses to the page, so a failure goes as said in the shell's language.
+      try {
+        if (!ownPage(event)) throw desktopError('notAllowed')
+        return await action(...values)
+      } catch (error) { throw new Error(describeDesktop(error, language.get())) }
     })
   }
   installMenu()

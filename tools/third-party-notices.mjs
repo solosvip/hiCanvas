@@ -3,11 +3,16 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { mkdir, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { bundledFiles, bundledPackages, packageDirectory } from './bundled-packages.mjs'
+import { noticesPages } from '../desktop/license-window.mjs'
+import { desktopWords } from '../desktop/words.mjs'
 
 export const NOTICES_DIRECTORY = 'third-party-licenses'
 // Electron ships these next to the app; the archive holds only the app, so the
 // packer copies them inside.
 export const RUNTIME_LICENSES = { electron: 'LICENSE.electron.txt', chromium: 'LICENSES.chromium.html' }
+// The notices page in each 界面语言 (#546), with the shell's words for it; the window shows the one
+// in the shell's language (desktop/license-window.mjs).
+export const NOTICE_PAGES = Object.freeze(Object.fromEntries(Object.entries(noticesPages).map(([language, name]) => [name, desktopWords(language).notices])))
 const LICENSE_FILE = /^(?:licen[cs]e|copying|notice|unlicense)(?:[.-][^/]*)?$/i
 const read = path => readFileSync(path, 'utf8')
 const json = path => JSON.parse(read(path))
@@ -75,7 +80,7 @@ export function sourceNotices(root, files) {
 const escape = text => String(text).replace(/[&<>"]/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[char])
 const link = url => url ? `<a href="${escape(url)}">${escape(url)}</a>` : ''
 
-export function renderNotices({ version, entries, license, originals, notices, tokens }) {
+export function renderNotices({ version, entries, license, originals, notices, tokens, words = desktopWords('zh-cn').notices }) {
   const texts = new Map()
   for (const entry of entries) {
     const text = entry.texts.join('\n\n')
@@ -83,9 +88,16 @@ export function renderNotices({ version, entries, license, originals, notices, t
     texts.get(text).push(entry)
   }
   const anchors = new Map([...texts.keys()].map((text, index) => [text, `license-${index + 1}`]))
-  const rows = entries.map(entry => `<tr><td>${escape(entry.name)}</td><td>${escape(entry.version)}</td><td><a href="#${anchors.get(entry.texts.join('\n\n'))}">${escape(entry.license)}</a></td><td>${link(entry.source)}${entry.archive ? `<br>此版本：${link(entry.archive)}` : ''}</td></tr>`)
+  const row = entry => {
+    const anchor = anchors.get(entry.texts.join('\n\n')), archive = entry.archive ? `<br>${escape(words.thisVersion)}${link(entry.archive)}` : ''
+    return `<tr><td>${escape(entry.name)}</td><td>${escape(entry.version)}</td><td><a href="#${anchor}">${escape(entry.license)}</a></td>`
+      + `<td>${link(entry.source)}${archive}</td></tr>`
+  }
+  const rows = entries.map(row)
+  const owned = owners => owners.map(owner => escape(`${owner.name} ${owner.version}`)).join(words.separator)
+  const { columns } = words
   return `<!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><title>hiCanvas 第三方许可声明</title>
+<html lang="${words.lang}"><head><meta charset="utf-8"><title>${escape(words.title)}</title>
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
 <style>
 ${tokens}
@@ -96,22 +108,23 @@ td:nth-child(-n+2){white-space:nowrap}
 pre{padding:var(--spacing-md);border:thin solid var(--color-outline);border-radius:var(--radius-md);white-space:pre-wrap;overflow-wrap:anywhere;font-size:var(--text-label-md)}
 a{color:inherit}
 </style></head><body>
-<h1>第三方许可声明</h1>
-<p>hiCanvas ${escape(version)} 随附以下第三方软件。每一项都列出版本、许可和源码地址，许可原文在页面下方。</p>
-<h2>运行环境</h2>
-<ul><li><a href="${RUNTIME_LICENSES.electron}">Electron 许可</a></li><li><a href="${RUNTIME_LICENSES.chromium}">Chromium 及其组件的许可</a></li></ul>
-<h2>软件包</h2>
-<table><thead><tr><th>名称</th><th>版本</th><th>许可</th><th>源码地址</th></tr></thead><tbody>
+<h1>${escape(words.heading)}</h1>
+<p>${escape(words.intro(version))}</p>
+<h2>${escape(words.runtime)}</h2>
+<ul><li><a href="${RUNTIME_LICENSES.electron}">${escape(words.electron)}</a></li>
+<li><a href="${RUNTIME_LICENSES.chromium}">${escape(words.chromium)}</a></li></ul>
+<h2>${escape(words.packages)}</h2>
+<table><thead><tr>${[columns.name, columns.version, columns.license, columns.source].map(name => `<th>${escape(name)}</th>`).join('')}</tr></thead><tbody>
 ${rows.join('\n')}
 </tbody></table>
-<h2>hiCanvas 自身与上游 Cowart</h2>
+<h2>${escape(words.own)}</h2>
 <pre>${escape(license)}</pre>
-<h2>字体与其他原文</h2>
+<h2>${escape(words.originals)}</h2>
 ${originals.map(({ name, text }) => `<h3>${escape(name)}</h3>\n<pre>${escape(text)}</pre>`).join('\n')}
-<h2>源码里的声明</h2>
-${notices.map(({ names, text }) => `<h3>${escape(names.join('、'))}</h3>\n<pre>${escape(text)}</pre>`).join('\n')}
-<h2>软件包的许可原文</h2>
-${[...texts].map(([text, owners]) => `<p id="${anchors.get(text)}">${owners.map(owner => escape(`${owner.name} ${owner.version}`)).join('、')}</p>\n<pre>${escape(text)}</pre>`).join('\n')}
+<h2>${escape(words.sourceNotices)}</h2>
+${notices.map(({ names, text }) => `<h3>${escape(names.join(words.separator))}</h3>\n<pre>${escape(text)}</pre>`).join('\n')}
+<h2>${escape(words.texts)}</h2>
+${[...texts].map(([text, owners]) => `<p id="${anchors.get(text)}">${owned(owners)}</p>\n<pre>${escape(text)}</pre>`).join('\n')}
 </body></html>
 `
 }
@@ -124,25 +137,32 @@ export async function writeNotices(root, files, out) {
   await rm(out, { recursive: true, force: true })
   await mkdir(out, { recursive: true })
   await writeFile(join(out, 'packages.json'), JSON.stringify(entries.map(({ texts, ...entry }) => entry), null, 2) + '\n')
-  await writeFile(join(out, 'index.html'), renderNotices({ version, entries, license: normalize(read(join(root, 'LICENSE'))), originals, notices: sourceNotices(root, files), tokens: read(join(root, 'src/styles/tokens.css')) }))
+  const parts = { version, entries, license: normalize(read(join(root, 'LICENSE'))), originals, notices: sourceNotices(root, files) }
+  const tokens = read(join(root, 'src/styles/tokens.css'))
+  for (const [name, words] of Object.entries(NOTICE_PAGES)) await writeFile(join(out, name), renderNotices({ ...parts, tokens, words }))
   return entries
 }
 
 // Reads the finished directory, not the generator's memory: what is missing here
 // is missing for the person who installs the app.
 export function checkNotices(root, directory, { runtime = false } = {}) {
-  const problems = [], page = join(directory, 'index.html'), list = join(directory, 'packages.json')
-  if (!existsSync(page) || !existsSync(list)) return ['缺少第三方许可声明。']
-  const html = read(page), lock = json(join(root, 'package-lock.json')).packages, entries = json(list)
+  const problems = [], list = join(directory, 'packages.json'), pages = Object.keys(NOTICE_PAGES)
+  if (!existsSync(list) || pages.some(name => !existsSync(join(directory, name)))) return ['缺少第三方许可声明。']
+  const lock = json(join(root, 'package-lock.json')).packages, entries = json(list)
   const { version } = json(join(root, 'package.json'))
-  if (!html.includes(`hiCanvas ${version} `)) problems.push(`声明不是 ${version} 版的。`)
   if (!entries.length) problems.push('依赖清单是空的。')
   const locked = new Set(Object.entries(lock).filter(([path]) => path).map(([path, entry]) => `${path.split('node_modules/').at(-1)}@${entry.version}`))
-  for (const entry of entries) {
-    if (!locked.has(`${entry.name}@${entry.version}`)) problems.push(`${entry.name} ${entry.version} 不是锁定的版本。`)
-    if (!html.includes(`<td>${escape(entry.name)}</td><td>${escape(entry.version)}</td>`)) problems.push(`声明里没有 ${entry.name} ${entry.version}。`)
+  for (const entry of entries) if (!locked.has(`${entry.name}@${entry.version}`)) problems.push(`${entry.name} ${entry.version} 不是锁定的版本。`)
+  const originals = ['LICENSE', ...readdirSync(join(root, 'licenses')).map(file => `licenses/${file}`)]
+  // Each language's page lists the same; a problem in the English one says which page.
+  for (const name of pages) {
+    const html = read(join(directory, name)), found = problem => problems.push(name === pages[0] ? problem : `${name}：${problem}`)
+    if (!html.includes(escape(NOTICE_PAGES[name].intro(version)))) found(`声明不是 ${version} 版的。`)
+    for (const entry of entries) {
+      if (!html.includes(`<td>${escape(entry.name)}</td><td>${escape(entry.version)}</td>`)) found(`声明里没有 ${entry.name} ${entry.version}。`)
+    }
+    for (const file of originals) if (!html.includes(escape(normalize(read(join(root, file)))))) found(`声明里缺少 ${file} 的原文。`)
   }
-  for (const name of ['LICENSE', ...readdirSync(join(root, 'licenses')).map(file => `licenses/${file}`)]) if (!html.includes(escape(normalize(read(join(root, name)))))) problems.push(`声明里缺少 ${name} 的原文。`)
   if (runtime) for (const file of Object.values(RUNTIME_LICENSES)) if (!existsSync(join(directory, file)) || !read(join(directory, file)).trim()) problems.push(`缺少运行环境的许可文件 ${file}。`)
   return problems
 }

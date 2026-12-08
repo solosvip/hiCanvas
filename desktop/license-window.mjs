@@ -1,8 +1,11 @@
 import { pathToFileURL } from 'node:url'
 import { join } from 'node:path'
 import { externalLink } from './navigation.mjs'
+import { desktopError, desktopWords } from './words.mjs'
 
-const PAGES = ['index.html', 'LICENSES.chromium.html', 'LICENSE.electron.txt']
+// The notices page in each 界面语言; the packer writes one for each (tools/third-party-notices.mjs).
+export const noticesPages = Object.freeze({ 'zh-cn': 'index.html', en: 'index-en.html' })
+const PAGES = [...Object.values(noticesPages), 'LICENSES.chromium.html', 'LICENSE.electron.txt']
 
 // Only the notices page and the runtime licenses it links to, nothing else on disk.
 export function noticePage(value, directory) {
@@ -12,11 +15,16 @@ export function noticePage(value, directory) {
   return url.protocol === 'file:' && !url.search && PAGES.some(name => url.pathname === base.pathname + name)
 }
 
-// Read-only window: no scripts, no preload, web links open in the browser.
-export function createLicenseWindow({ BrowserWindow, directory, openExternal }) {
+// Read-only window: no scripts, no preload, web links open in the browser. It shows the notices in
+// the shell's 界面语言 `language()` (#546): `show` opens it or brings it to the front; `relabel`, when
+// the language changes, puts the notices in the new one where it stands, without bringing it forward.
+export function createLicenseWindow({ BrowserWindow, directory, openExternal, language = () => 'zh-cn' }) {
   let window
+  const page = () => join(directory, noticesPages[language()] ?? noticesPages['zh-cn'])
   const create = () => {
-    const opened = new BrowserWindow({ width: 900, height: 720, minWidth: 480, minHeight: 360, title: '第三方许可声明', show: false, webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true, webviewTag: false, javascript: false, partition: 'license-notices' } })
+    const webPreferences = { nodeIntegration: false, contextIsolation: true, sandbox: true, webviewTag: false, javascript: false, partition: 'license-notices' }
+    const title = desktopWords(language()).licenses.title
+    const opened = new BrowserWindow({ width: 900, height: 720, minWidth: 480, minHeight: 360, title, show: false, webPreferences })
     const contents = opened.webContents
     contents.session.setPermissionRequestHandler((_contents, _permission, callback) => callback(false))
     contents.session.setPermissionCheckHandler(() => false)
@@ -26,18 +34,26 @@ export function createLicenseWindow({ BrowserWindow, directory, openExternal }) 
     opened.on('closed', () => { if (window === opened) window = undefined })
     return opened
   }
-  return async () => {
+  async function show() {
     const opened = window ||= create()
-    try { await opened.loadFile(join(directory, 'index.html')) }
+    try { await opened.loadFile(page()) }
     catch (error) {
       // Leaving a page that is still loading reports that page as aborted; the
       // notices load regardless.
       if (error.errno !== -3) {
         opened.destroy()
-        throw new Error('应用里的第三方许可声明打不开，请重新安装 hiCanvas。', { cause: error })
+        throw desktopError('licenses.unopenable', [], { cause: error })
       }
     }
     if (window === opened) opened.show()
     return opened
   }
+  // Only while it shows the notices: the runtime's own license pages are in English either way.
+  async function relabel() {
+    const at = window?.webContents.getURL?.() ?? ''
+    if (!window || at && !Object.values(noticesPages).some(name => new URL(at).pathname.endsWith(`/${name}`))) return
+    try { await window.loadFile(page()) }
+    catch (error) { if (error.errno !== -3) throw desktopError('licenses.unopenable', [], { cause: error }) }
+  }
+  return { show, relabel }
 }

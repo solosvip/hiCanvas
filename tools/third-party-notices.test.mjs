@@ -151,6 +151,21 @@ test('写出的声明带全部原文和清单，同一原文只放一次，内�
   assert.deepEqual(checkNotices(f.root, out), [])
 })
 
+test('英文的声明页列的和中文一样，字是英文；少了它也算声明不全（#546）', async t => {
+  const f = await project(t, { second: {} })
+  await f.review(suggested(f.collect({}).problems))
+  const out = join(f.root, 'build/out'); await writeNotices(f.root, f.files, out)
+  const english = await readFile(join(out, 'index-en.html'), 'utf8')
+  assert.match(english, /<html lang="en">/)
+  assert.match(english, /<title>hiCanvas Third-Party Notices<\/title>/)
+  assert.match(english, /<td>second<\/td><td>1\.0\.0<\/td>/)
+  assert.match(english, /This version: <a href/)
+  assert.doesNotMatch(english, /第三方许可声明|软件包|此版本|运行环境/)
+  assert.deepEqual(checkNotices(f.root, out), [])
+  await rm(join(out, 'index-en.html'))
+  assert.deepEqual(checkNotices(f.root, out), ['缺少第三方许可声明。'])
+})
+
 test('有没核对过的包时不写出任何声明', async t => {
   const f = await project(t); await f.review({})
   const out = join(f.root, 'build/out')

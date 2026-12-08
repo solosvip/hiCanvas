@@ -1,6 +1,7 @@
 import { readdir, readFile, writeFile, mkdir, realpath, lstat, mkdtemp, cp, rename, rm, readlink } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
 import { join, dirname } from 'node:path'
+import { desktopError } from './words.mjs'
 const digest = data => createHash('sha256').update(data).digest('hex')
 async function json(path) {
   try { return JSON.parse(await readFile(path, 'utf8')) } catch (error) { if (error.code === 'ENOENT') return null; throw error }
@@ -11,7 +12,7 @@ async function files(root, prefix = '') {
     const path = join(prefix, entry.name)
     if (entry.isDirectory()) Object.assign(result, await files(root, path))
     else if (entry.isFile()) result[path] = await readFile(join(root, path))
-    else throw new Error('随附 Skill 包含不支持的文件。')
+    else throw desktopError('skill.unsupportedFile')
   }
   return result
 }
@@ -19,7 +20,7 @@ async function existingFile(root, path) {
   let current = root
   for (const part of path.split('/')) {
     current = join(current, part)
-    try { if ((await lstat(current)).isSymbolicLink()) throw new Error('Skill 文件包含符号链接，请选择其他目录或手动整理后重试。') }
+    try { if ((await lstat(current)).isSymbolicLink()) throw desktopError('skill.symlink') }
     catch (error) { if (error.code === 'ENOENT') return null; throw error }
   }
   return readFile(current)
@@ -43,7 +44,7 @@ export async function installSkill({ bundleDirectory, skillDirectory, configDire
   let destination = requested, exists = false
   try {
     destination = await realpath(requested)
-    if (!(await lstat(destination)).isDirectory()) throw new Error('hicanvas 已存在，但不是文件夹。')
+    if (!(await lstat(destination)).isDirectory()) throw desktopError('skill.notFolder')
     exists = true
   } catch (error) { if (error.code !== 'ENOENT') throw error }
   const bundled = await files(bundleDirectory)
@@ -76,7 +77,7 @@ export async function installSkill({ bundleDirectory, skillDirectory, configDire
     }
     if (exists) {
       await rename(destination, old); movedOld = true
-      if (JSON.stringify(await fingerprint(old)) !== initial) throw new Error('部署期间 Skill 已被修改，原文件已保留，请重试。')
+      if (JSON.stringify(await fingerprint(old)) !== initial) throw desktopError('skill.changedDuring')
     }
     await rename(next, destination); movedNew = true
     const manifest = join(configDirectory, 'skill-install.json')

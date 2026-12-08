@@ -1,6 +1,7 @@
 import { readdir, readFile, realpath, lstat, mkdtemp, rename, symlink, rm } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
 import { join, dirname } from 'node:path'
+import { desktopSaid } from './words.mjs'
 
 export async function linkPreviousSkill(previous, destination) {
   if (!previous?.destination || previous.destination === destination) return null
@@ -24,12 +25,12 @@ export async function linkPreviousSkill(previous, destination) {
       }
       return await visit(directory) && remaining.size === 0
     }
-    if ((await lstat(old)).isSymbolicLink() || !await unchanged(old)) return `原目录 ${old} 包含用户文件或修改，已保留，请手动确认其接入位置。`
+    if ((await lstat(old)).isSymbolicLink() || !await unchanged(old)) return desktopSaid('skill.keptChanged', [old])
     const stage = await mkdtemp(join(dirname(old), '.hicanvas-move-'))
     const held = join(stage, 'previous')
     await rename(old, held)
     try {
-      if (!await unchanged(held)) { await rename(held, old); return `原目录 ${old} 在迁移期间发生修改，已保留，请手动确认其接入位置。` }
+      if (!await unchanged(held)) { await rename(held, old); return desktopSaid('skill.changedWhileMoving', [old]) }
       await symlink(destination, old, 'dir')
     }
     catch (error) { await rename(held, old); throw error }
@@ -37,6 +38,6 @@ export async function linkPreviousSkill(previous, destination) {
     return null
   } catch (error) {
     if (error.code === 'ENOENT') return null
-    return `新目录已部署；原目录链接未完成：${error.message}`
+    return desktopSaid('skill.linkUnfinished', [error.message])
   }
 }

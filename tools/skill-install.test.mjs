@@ -118,9 +118,25 @@ test('changing directory keeps old harness links current, but preserves modified
   const current = await skillInstallState(f.config)
   const third = join(f.home, 'third'); await mkdir(third)
   await installSkill({ ...args, skillDirectory: third })
-  assert.match(await linkPreviousSkill(current, join(third, 'hicanvas')), /包含用户文件或修改/)
+  assert.match((await linkPreviousSkill(current, join(third, 'hicanvas'))).message, /包含用户文件或修改/)
   assert.equal(await readFile(join(nextRoot, 'hicanvas/SKILL.md'), 'utf8'), 'new shared content')
   assert.equal(await linkPreviousSkill(current, previous.destination), null) // 同一真实目录不重复迁移。
+})
+
+// The dialog that asks was hidden by a later const of the same name, so it failed before asking.
+test('a Skill changed by hand asks whether to keep it, and backing up updates it', async t => {
+  const { createSkillSetup } = await import('../desktop/skill-setup.mjs')
+  const f = await fixture(t)
+  const args = { bundleDirectory: f.bundle, skillDirectory: f.target, configDirectory: f.config, version: '1', command: '/app/mcp' }
+  await installSkill(args)
+  await writeFile(join(f.target, 'hicanvas/SKILL.md'), 'my change')
+  await writeFile(join(f.bundle, 'SKILL.md'), 'next skill')
+  const asked = []
+  const dialog = { showMessageBox: async options => { asked.push(options); return { response: 1 } } }
+  const state = await createSkillSetup({ ...args, version: '2', home: f.home, env: {}, dialog, clipboard: {} }).setup()
+  assert.equal(asked.length, 1)
+  assert.equal(state.status, 'installed', state.message)
+  assert.equal(await readFile(join(f.target, 'hicanvas/SKILL.md'), 'utf8'), 'next skill')
 })
 
 test('user-deleted owned reference is a conflict and custom-named skill symlink stays valid', async t => {
@@ -179,7 +195,7 @@ test('moving a skill with user-deleted files keeps the old directory and reports
   await rm(join(previous.destination, 'references/connect.md'))
   const next = join(f.home, 'next'); await mkdir(next)
   await installSkill({ ...args, skillDirectory: next })
-  assert.match(await linkPreviousSkill(previous, join(next, 'hicanvas')), /包含用户文件或修改/)
+  assert.match((await linkPreviousSkill(previous, join(next, 'hicanvas'))).message, /包含用户文件或修改/)
   assert.equal((await lstat(previous.destination)).isSymbolicLink(), false)
   await assert.rejects(readFile(join(previous.destination, 'references/connect.md')), { code: 'ENOENT' })
 })

@@ -14,6 +14,7 @@ export const textTables = Object.freeze([
   { name: '编辑层', original: ['engine/text.js', 'engineText'], english: ['engine/text-en.js', 'engineTextEn'], complete: true },
   { name: '渲染层', original: ['renderer/wording.js', 'rendererText'], english: ['renderer/wording-en.js', 'rendererTextEn'], complete: true },
   { name: '内容通道', original: ['content-channel/text.js', 'contentText'], english: ['content-channel/text-en.js', 'contentTextEn'], complete: true },
+  { name: '桌面外壳', original: ['desktop/text.mjs', 'desktopText'], english: ['desktop/text-en.mjs', 'desktopTextEn'], complete: true },
 ])
 
 // Where Chinese stays for good, and why.
@@ -31,7 +32,6 @@ const exceptions = Object.freeze([
 // its rows away; #548 releases the language only when none is left.
 export const pendingLanguage = Object.freeze([
   ['src/*', '#547'], ['server/', '#544'],
-  ['desktop/', '#546'],
 ])
 
 const scanned = /^(?:ui|src|engine|renderer|content-channel|server|desktop|model|bin|mcp)\/.+\.(?:[cm]?js|jsx)$/
