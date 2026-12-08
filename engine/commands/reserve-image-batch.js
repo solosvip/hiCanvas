@@ -3,13 +3,12 @@ import { createShape } from './create-shape.js'
 import { updateRecord } from './update.js'
 import { editError, editWords } from '../words.js'
 
-// Frames reserved through the local service (MCP) are named in 简体中文: it sends no interface
-// language, and how they should be named waits for the user's choice (#547).
-const holderName = editWords('zh-cn').frames['ai-image']
+// A frame it makes is named in `language`, the one the local service names in (#573): the request's
+// own, or for AI through MCP the page's last; 简体中文 when none is given.
 
 // Grid layout and holder reuse form one edit. Store validation/transaction
 // rollback is shared with every other command, including partial failures.
-export function reserveImageBatch(store, { jobId, items, args = {} }) {
+export function reserveImageBatch(store, { jobId, items, args = {}, language }) {
   if (!Array.isArray(items) || !items.length || items.length > 64) throw editError('reserve.count')
   if (typeof jobId !== 'string' || !jobId
     || items.some(item => !item || typeof item.id !== 'string' || !item.id || typeof item.holderId !== 'string' || !item.holderId)) {
@@ -51,7 +50,7 @@ export function reserveImageBatch(store, { jobId, items, args = {} }) {
       createShape(store, {
         id: holderId, shapeType: 'frame', parentId: anchor?.parentId || pageId,
         x: startX + (i % columns) * (width + gap), y: startY + Math.floor(i / columns) * (rowHeight + gap),
-        props: { w: width, h: heights[i], name: holderName, color: 'blue' },
+        props: { w: width, h: heights[i], name: editWords(language).frames['ai-image'], color: 'blue' },
         meta: { cowartAiImageHolder: true, hicanvasGeneration: status },
       })
     }

@@ -47,7 +47,7 @@ export function createConversations(root = defaultRoot) {
     return id
   }
   // The boards there are. With none kept yet, the first one, named in `language`: the one the request
-  // that asks reads (MCP and the old app ask in none, so 简体中文).
+  // that asks reads; for AI through MCP the page's last (#573, page-language.mjs); the old app's 简体中文.
   async function index(language = 'zh-cn') {
     try {
       const data = await readJsonFile(indexFile)

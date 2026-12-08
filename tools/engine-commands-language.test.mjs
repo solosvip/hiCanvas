@@ -63,9 +63,10 @@ test('图片、视频和替代文字：要什么样的图片、视频，替代�
 test('预留生图框（本机服务经它放图）：每行几张、比例怎么写', () => {
   const reserve = args => run([{ type: 'reserve_image_batch', jobId: 'job', items: [{ id: 'item', holderId: 'shape:holder' }], args }])
   says(reserve({ pageId: 'page:page', columns: 99 }), '每行数量需要 1 至 16。', 'Images per row must be from 1 to 16.')
-  // The service sends no 界面语言: its frames keep their 简体中文 name until #547 decides.
-  const { snapshot } = executeCanvasCommands(board(), [{ type: 'reserve_image_batch', jobId: 'job', items: [{ id: 'item', holderId: 'shape:holder' }] }])
-  assert.equal(snapshot.store['shape:holder'].props.name, 'AI 图片')
+  // A frame it makes is named in the language the command carries (#573), 简体中文 without one.
+  const named = language => executeCanvasCommands(board(), [{ type: 'reserve_image_batch', jobId: 'job',
+    items: [{ id: 'item', holderId: 'shape:holder' }], ...language && { language } }]).snapshot.store['shape:holder'].props.name
+  assert.deepEqual([named(), named('zh-cn'), named('en')], ['AI 图片', 'AI 图片', 'AI Image'])
 })
 
 test('网址和链接：要什么样的网址', () => {

@@ -14,6 +14,7 @@ import { createContentRoutes } from './content-routes.mjs'
 import { createClipboardAssets } from './clipboard-assets.mjs'
 import { createBookmarkRoutes } from './bookmark-routes.mjs'
 import { describeService, notesIn, requestLanguage, serviceError, serviceWords } from './words.mjs'
+import { pageLanguageOf } from './page-language.mjs'
 
 export function createCanvasMiddleware({ root, workspace = root ? createConversations(root) : conversations, agentOptions, settingsDir, bookmarkOptions } = {}) {
   const events = getCanvasEvents(workspace)
@@ -22,6 +23,7 @@ export function createCanvasMiddleware({ root, workspace = root ? createConversa
   const content = createContentRoutes(workspace)
   const clipboard = createClipboardAssets(workspace)
   const bookmarks = createBookmarkRoutes(bookmarkOptions)
+  const pageLanguage = pageLanguageOf(workspace)
   const middleware = async (req, res, next) => {
     const url = new URL(req.url, 'http://localhost')
     const path = url.pathname
@@ -32,6 +34,9 @@ export function createCanvasMiddleware({ root, workspace = root ? createConversa
     const actor = req.headers['x-hicanvas-actor'] || 'http'
     // The language the answer is in: the one the request reads (only the new editor says one).
     const language = requestLanguage(req)
+    // The names it gives a board it opens unnamed: what the page last said, when AI asks through MCP (#573).
+    pageLanguage.hear(req)
+    const names = pageLanguage.namesFor(req)
     // An editor that asks for it (the new editor's channel does, by x-hicanvas-history) gets back
     // besides whether it has anything left to undo and to redo (#439): only in the answer to it,
     // not in what goes to the other windows, nor to MCP, which names itself but has no buttons.
@@ -61,9 +66,9 @@ export function createCanvasMiddleware({ root, workspace = root ? createConversa
       if (path === '/api/bookmark/metadata') return await bookmarks.handle(req,res)
       if (path === '/api/bookmark/preview') return await bookmarks.handle(req,res,{preview:true})
       if (['/api/content-host/instances','/api/content-host/slides-export'].includes(path)) return await content.handle(req, res)
-      if (path === '/api/conversations' && req.method === 'GET') return sendJson(res, 200, { conversations: await workspace.list({ language }) })
+      if (path === '/api/conversations' && req.method === 'GET') return sendJson(res, 200, { conversations: await workspace.list({ language: names }) })
       if (path === '/api/conversations/open' && req.method === 'POST') {
-        const conversation = await workspace.open(await jsonBody(req), { language })
+        const conversation = await workspace.open(await jsonBody(req), { language: names })
         await workspace.read(conversation.id)
         return sendJson(res, 200, { conversation, url: `/?conversation=${conversation.id}` })
       }

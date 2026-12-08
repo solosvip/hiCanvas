@@ -8,6 +8,7 @@ import { readRequestBody, sendJson } from './protocol.mjs'
 import { createImageJobs } from './image-jobs.mjs'
 import { imageSettingsDirectory } from './image-settings-path.mjs'
 import { describeService, requestLanguage, serviceError, serviceWords } from './words.mjs'
+import { pageLanguageOf } from './page-language.mjs'
 
 export function createImageMiddleware({ settingsDir, assetsDir, workspace = conversations } = {}) {
   if (process.env.NODE_TEST_CONTEXT && workspace === conversations) {
@@ -16,6 +17,7 @@ export function createImageMiddleware({ settingsDir, assetsDir, workspace = conv
   const projectDir = process.env.HICANVAS_PROJECT_DIR || join(homedir(), 'Documents', 'hiCanvas')
   const models = createModelStore(settingsDir || imageSettingsDirectory())
   const jobs = createImageJobs(workspace, models)
+  const pageLanguage = pageLanguageOf(workspace)
   const legacyResults = createImageResults(assetsDir || join(process.env.HICANVAS_CANVAS_DIR || join(projectDir, 'canvas'), 'assets'))
   // waitForIdle: background jobs go on after a request is answered; whoever closes the
   // service and removes its folder waits for them first (#354).
@@ -23,6 +25,7 @@ export function createImageMiddleware({ settingsDir, assetsDir, workspace = conv
     const url = new URL(req.url, 'http://localhost')
     const pathname = url.pathname
     if (!pathname.startsWith('/api/image-models') && !pathname.startsWith('/api/images')) return next()
+    pageLanguage.hear(req)
     res.setHeader('cache-control', 'no-store')
     try {
       const host = req.headers.host || ''
@@ -42,7 +45,9 @@ export function createImageMiddleware({ settingsDir, assetsDir, workspace = conv
         if (!body || typeof body !== 'object' || Array.isArray(body)) throw serviceError('request.objectNeeded')
       }
       if (pathname === '/api/images/results' && req.method === 'GET') return sendJson(res, 200, { images: await results.list() })
-      if (pathname === '/api/images/jobs' && req.method === 'POST') return sendJson(res, 202, await jobs.submit(url.searchParams.get('conversation'), body))
+      if (pathname === '/api/images/jobs' && req.method === 'POST') {
+        return sendJson(res, 202, await jobs.submit(url.searchParams.get('conversation'), body, pageLanguage.namesFor(req)))
+      }
       const jobMatch = pathname.match(/^\/api\/images\/jobs\/([a-f0-9-]{36})$/)
       if (jobMatch && req.method === 'GET') return sendJson(res, 200, await jobs.get(url.searchParams.get('conversation'), jobMatch[1], requestLanguage(req)))
       if (pathname === '/api/images' && req.method === 'POST') {
