@@ -1,5 +1,5 @@
 import {parse} from '@babel/parser'
-import {httpError} from './file-lock.mjs'
+import {serviceError} from './words.mjs'
 
 // Literal dependency enumeration, never a sanitizer. HTML raw-text contexts
 // stay separate from JS; Babel supplies real import ranges, not prose matches.
@@ -62,12 +62,12 @@ export function contentBase(text,base){
 export function contentReferences(text,options){return spans(text,options).filter(item=>item.tag!=='base').map(item=>item.decoded??decode(item.raw))}
 export function rewriteContentReferences(text,rewrite,{maxBytes=Infinity,...options}={}){
   let bytes=Buffer.byteLength(text)
-  if(bytes>maxBytes)throw httpError('离线资源展开超过32 MiB。',413)
+  if(bytes>maxBytes)throw serviceError('offline.expandedTooLarge',[],413)
   for(const item of spans(text,options).reverse()){
     const original=item.decoded??decode(item.raw),replacement=rewrite(original,item)
     if(replacement!==original){
       bytes+=Buffer.byteLength(replacement)-Buffer.byteLength(item.raw)
-      if(bytes>maxBytes)throw httpError('离线资源展开超过32 MiB。',413)
+      if(bytes>maxBytes)throw serviceError('offline.expandedTooLarge',[],413)
       text=text.slice(0,item.start)+replacement+text.slice(item.end)
     }
   }

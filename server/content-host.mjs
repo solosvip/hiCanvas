@@ -1,9 +1,9 @@
 import {isolatedContentSandbox} from '../content-channel/index.js'
 import { createServer } from 'node:http'
 import { randomBytes, timingSafeEqual } from 'node:crypto'
-import { httpError } from './file-lock.mjs'
 import {readChannelAssets} from './content-channel-assets.mjs'
 import {createGistPublication} from './content-gist.mjs'
+import { serviceError } from './words.mjs'
 
 // Read-only, disposable publications; no canvas API, file system or network proxy.
 export function createContentHost({now=Date.now,ttl=30*60*1000,maxHtmlBytes=5*1024*1024,maxTotalBytes=128*1024*1024,maxInstances=64,prepare=async html=>({path:'/document.html',files:new Map([['/document.html',{bytes:Buffer.from(html),type:'text/html; charset=utf-8'}]])})} = {}) {
@@ -27,7 +27,7 @@ export function createContentHost({now=Date.now,ttl=30*60*1000,maxHtmlBytes=5*10
     res.end(req.method==='HEAD'?undefined:file.bytes)
   })
   async function info() {
-    if(closed)throw httpError('内容宿主已关闭。',503)
+    if(closed)throw serviceError('content.hostClosed',[],503)
     listening ||= new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve)})
     await listening
     return {port:server.address().port,leaseMs:ttl}
@@ -36,15 +36,19 @@ export function createContentHost({now=Date.now,ttl=30*60*1000,maxHtmlBytes=5*10
     sweep()
     const instance=[...instances.values()].find(value=>value.id===id)
     const supplied=typeof token==='string'?Buffer.from(token):Buffer.alloc(0)
-    if(!instance||supplied.length!==Buffer.byteLength(instance.revokeToken)||!timingSafeEqual(supplied,Buffer.from(instance.revokeToken)))throw httpError('内容实例已失效。',403)
+    if(!instance||supplied.length!==Buffer.byteLength(instance.revokeToken)||!timingSafeEqual(supplied,Buffer.from(instance.revokeToken))){
+      throw serviceError('content.instanceInvalid',[],403)
+    }
     return instance
   }
   async function registerPublication({html,parentOrigin,context={},publication}) {
       if(publication)html=publication.files.get(publication.path).bytes.toString('utf8')
-      if(typeof html!=='string'||!html.trim())throw httpError('需要非空HTML。')
-      if(Buffer.byteLength(html)>maxHtmlBytes)throw httpError('HTML超过内容宿主上限。',413)
-      if(typeof parentOrigin!=='string'||!/^http:\/\/(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?$/.test(parentOrigin))throw httpError('父窗口来源无效。',403)
-      if(preparing>=4)throw httpError('内容宿主登记繁忙，请稍后重试。',429)
+      if(typeof html!=='string'||!html.trim())throw serviceError('content.htmlNeeded')
+      if(Buffer.byteLength(html)>maxHtmlBytes)throw serviceError('content.htmlTooLarge',[],413)
+      if(typeof parentOrigin!=='string'||!/^http:\/\/(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?$/.test(parentOrigin)){
+        throw serviceError('content.parentInvalid',[],403)
+      }
+      if(preparing>=4)throw serviceError('content.hostBusy',[],429)
       preparing++
       try {
       const {port}=await info()
@@ -56,8 +60,8 @@ export function createContentHost({now=Date.now,ttl=30*60*1000,maxHtmlBytes=5*10
       const editSource=Buffer.from(html)
       const size=[...prepared.files.values()].reduce((sum,file)=>sum+file.bytes.length,0)+(publication?0:editSource.length)
       sweep()
-      if(closed)throw httpError('内容宿主已关闭。',503)
-      if(instances.size>=maxInstances||size+usedBytes>maxTotalBytes)throw httpError('内容宿主容量已满。',413)
+      if(closed)throw serviceError('content.hostClosed',[],503)
+      if(instances.size>=maxInstances||size+usedBytes>maxTotalBytes)throw serviceError('content.hostFull',[],413)
       const id=randomBytes(24).toString('hex'),hostname=`${id}.localhost:${port}`,revokeToken=randomBytes(24).toString('hex')
       const prefix='/.hicanvas-channel/'+id+'/',files=new Map(prepared.files)
       if(!publication){
@@ -79,9 +83,13 @@ export function createContentHost({now=Date.now,ttl=30*60*1000,maxHtmlBytes=5*10
   return {
     info,
     register({html,parentOrigin,...context}){return registerPublication({html,parentOrigin,context})},
+    // `language`: the one the page's words are in (content-gist.mjs).
     async registerGist(options){
-      if(!options||typeof options!=='object'||Array.isArray(options)||Reflect.ownKeys(options).some(key=>!['gistId','parentOrigin'].includes(key)))throw httpError('Gist 发布只接受 ID。')
-      return registerPublication({parentOrigin:options.parentOrigin,publication:createGistPublication(options.gistId)})
+      const allowed=['gistId','parentOrigin','language']
+      if(!options||typeof options!=='object'||Array.isArray(options)||Reflect.ownKeys(options).some(key=>!allowed.includes(key))){
+        throw serviceError('content.gistIdOnly')
+      }
+      return registerPublication({parentOrigin:options.parentOrigin,publication:createGistPublication(options.gistId,options.language)})
     },
     revoke(id,token){remove(authorize(id,token))},
     renew(id,token){const instance=authorize(id,token);instance.expiresAt=now()+ttl;return {expiresAt:instance.expiresAt}},

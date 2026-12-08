@@ -1,5 +1,6 @@
 import { canvasApiUrl, currentConversationId } from '../conversations/client.js'
 import { appError } from '../app-language.js'
+import { serviceLanguageHeader } from '../service-language.js'
 
 // The old app sets no time limit on its saves (src/cowartClient.js, fetchJson). Moving one
 // shape saves in about 60 ms on a board of 500 shapes and 580 ms on one of 5000 (#395,
@@ -37,8 +38,12 @@ export function createCanvasChannel({
       try {
         response = await fetch(address, {
           method, signal: controller.signal, body: body === undefined ? undefined : JSON.stringify(body),
-          // Naming the editor, it also asks whether it has anything left to undo and redo (#439).
-          headers: { 'x-hicanvas-client': '1', 'content-type': 'application/json', ...(actor && { 'x-hicanvas-actor': actor, 'x-hicanvas-history': '1' }) },
+          // Naming the editor, it also asks whether it has anything left to undo and redo (#439). The
+          // service says why it turns one down in the language the page asks in (#544).
+          headers: {
+            'x-hicanvas-client': '1', 'content-type': 'application/json', ...serviceLanguageHeader(),
+            ...(actor && { 'x-hicanvas-actor': actor, 'x-hicanvas-history': '1' }),
+          },
         })
       } catch (cause) { throw noAnswer(cause) }
       let data

@@ -30,7 +30,8 @@ export async function draftBoard(api, id, at) {
 
 // Runs in the page: the pictures kept with the board and the requests to the Agent caught on their way
 // and answered here (`__agentAnswer` the next one's: { status, body }), the first held until
-// `window.__agentRelease()`.
+// `window.__agentRelease()`. A refusal said in both languages (`body.said`) is answered in the one
+// the request reads, as the local service does (#544): the old app and MCP ask in none, so 简体中文.
 export const catchAgent = () => {
   window.__kept = []
   window.__asked = []
@@ -57,7 +58,8 @@ export const catchAgent = () => {
     })
     await window.__agentHold
     const { status, body: reply } = window.__agentAnswer
-    return answer(status, reply)
+    const language = new Headers(init.headers).get('x-hicanvas-language') === 'en' ? 'en' : 'zh-cn'
+    return answer(status, reply.said ? { error: reply.said[language] } : reply)
   }
 }
 
@@ -112,7 +114,8 @@ export async function readDraftPanel(driver, { theme, out = {} }) {
   await driver.wait(2600)
   out.afterSent = await settle()
   // Refused by the service: what it says.
-  await driver.run(`window.__agentAnswer = { status: 409, body: { error: '模拟：这个框已有请求在等 Agent。' } }`)
+  await driver.run(`window.__agentAnswer = { status: 409, body: { said: {
+    'zh-cn': '模拟：这个框已有请求在等 Agent。', en: 'Simulated: this frame already has a request waiting for the Agent.' } } }`)
   await steps.choose(await point(names.prompt))
   await type('A pricing page')
   await steps.key('Enter')

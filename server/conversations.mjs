@@ -5,11 +5,13 @@ import { documentRecordTypes } from './canvas-documents.mjs'
 import { createHash, randomUUID } from 'node:crypto'
 import { join, resolve } from 'node:path'
 import { createCanvasStorage, canvasDir as defaultRoot, readJsonFile, writeJsonAtomic } from './storage.mjs'
-import { httpError, withFileLock } from './file-lock.mjs'
+import { withFileLock } from './file-lock.mjs'
 import { mergeLegacyPages, restoreSingleCanvasView, singlePageId } from './single-canvas.mjs'
 import { createCanvasHistory } from './canvas-history.mjs'
 import { prepareNodeTextLayout } from './text-layout.mjs'
 import { checkMediaImportFiles, protectMediaImportFiles } from './media-import-attempts.mjs'
+import { serviceError, serviceFailure, serviceSaid, serviceWords } from './words.mjs'
+import { internalPageName } from './fixed-words.mjs'
 
 function readOnly(value) {
   for (const child of Object.values(value)) if (child && typeof child === 'object') readOnly(child)
@@ -25,7 +27,9 @@ function assertDependencyCoverage(snapshot, changes, { ids }) {
   for (const id of [...Object.keys(changes.updated), ...Object.keys(changes.removed)]) {
     if (Object.hasOwn(snapshot.store, id) && !covered.has(id)) kinds.add(snapshot.store[id].typeName)
   }
-  if (kinds.size) throw new CanvasEditError(`服务端依赖未覆盖本次实际修改的既有记录（类别 ${[...kinds].sort().join('、')}）；画板未改动。`, 'conflict')
+  if (!kinds.size) return
+  const { message, wording } = serviceSaid('boards.dependencies', [[...kinds].sort()])
+  throw new CanvasEditError(message, 'conflict', { wording })
 }
 
 export function createConversations(root = defaultRoot) {
@@ -39,48 +43,51 @@ export function createConversations(root = defaultRoot) {
   const stateFile = id => join(directory, id, 'state.json')
   const now = () => new Date().toISOString()
   function validId(id) {
-    if (typeof id !== 'string' || !/^(legacy|[a-f0-9-]{36})$/.test(id)) throw httpError('无效的画板 ID。')
+    if (typeof id !== 'string' || !/^(legacy|[a-f0-9-]{36})$/.test(id)) throw serviceError('boards.invalidId')
     return id
   }
-  async function index() {
+  // The boards there are. With none kept yet, the first one, named in `language`: the one the request
+  // that asks reads (MCP and the old app ask in none, so 简体中文).
+  async function index(language = 'zh-cn') {
     try {
       const data = await readJsonFile(indexFile)
       if (data.version !== 1 || !Array.isArray(data.conversations) || !data.bindings) throw new Error('Invalid conversation index')
       return data
     } catch (error) {
       if (error.code !== 'ENOENT') throw error
-      return { version: 1, conversations: [{ id: 'legacy', title: '我的画板', createdAt: now() }], bindings: {} }
+      return { version: 1, conversations: [{ id: 'legacy', title: serviceWords(language).boards.firstName, createdAt: now() }], bindings: {} }
     }
   }
   async function requireConversation(id) {
     validId(id)
     const conversation = (await index()).conversations.find(c => c.id === id)
-    if (!conversation) throw httpError('找不到这个画板，请检查画板 ID；未创建替代画板。', 404)
-    if (conversation.deletedAt) throw httpError('这个画板已删除，请选择其他画板或明确新建。', 410, { storage: 'conversation-deleted' })
+    if (!conversation) throw serviceError('boards.missing', [], 404)
+    if (conversation.deletedAt) throw serviceError('boards.deleted', [], 410, { storage: 'conversation-deleted' })
     return conversation
   }
-  function title(value) {
-    if (value === undefined) return '新画板'
-    if (typeof value !== 'string' || !value.trim() || value.trim().length > 100) throw httpError('画板名称需要 1 至 100 个字。')
+  // A new board's name; without one given, the default in `language`.
+  function title(value, language) {
+    if (value === undefined) return serviceWords(language).boards.untitled
+    if (typeof value !== 'string' || !value.trim() || value.trim().length > 100) throw serviceError('boards.nameLength')
     return value.trim()
   }
-  async function open({ conversationId, bindingKey, title: name, createNew = false } = {}) {
-    if (createNew && conversationId) throw httpError('新建画板时不能同时指定已有画板 ID。')
-    if (bindingKey !== undefined && (typeof bindingKey !== 'string' || !bindingKey.trim() || bindingKey.length > 500)) throw httpError('需要有效的外部会话键。')
+  async function open({ conversationId, bindingKey, title: name, createNew = false } = {}, { language } = {}) {
+    if (createNew && conversationId) throw serviceError('boards.newWithId')
+    if (bindingKey !== undefined && (typeof bindingKey !== 'string' || !bindingKey.trim() || bindingKey.length > 500)) throw serviceError('boards.bindingKey')
     const key = bindingKey === undefined ? null : createHash('sha256').update(bindingKey).digest('hex')
     return lock('index', async () => {
-      const data = await index()
+      const data = await index(language)
       const boundId = key && data.bindings[key]
-      if (boundId && !createNew && conversationId && conversationId !== boundId) throw httpError('这个会话键已绑定其他画板；请使用原画板，或明确新建。', 409)
+      if (boundId && !createNew && conversationId && conversationId !== boundId) throw serviceError('boards.bindingTaken', [], 409)
       const id = createNew ? undefined : conversationId || boundId
       let conversation
       if (id) {
         validId(id)
         conversation = data.conversations.find(c => c.id === id)
-        if (!conversation) throw httpError('找不到指定画板，未创建替代画板。', 404)
-        if (conversation.deletedAt) throw httpError('这个画板已删除，请选择其他画板或明确新建。', 410, { storage: 'conversation-deleted' })
+        if (!conversation) throw serviceError('boards.missingChosen', [], 404)
+        if (conversation.deletedAt) throw serviceError('boards.deleted', [], 410, { storage: 'conversation-deleted' })
       } else {
-        conversation = { id: randomUUID(), title: title(name), createdAt: now() }
+        conversation = { id: randomUUID(), title: title(name, language), createdAt: now() }
         data.conversations.push(conversation)
       }
       if (key) data.bindings[key] = conversation.id
@@ -98,7 +105,7 @@ export function createConversations(root = defaultRoot) {
       if (!local || !/^\/(?:assets|page-assets|c)\//.test(parsed.pathname)) return value
       const normalized = /^\/(assets|page-assets)\//.test(parsed.pathname) ? `/c/${id}${parsed.pathname}` : parsed.pathname
       // URL 会折叠普通及百分号编码的 ..；只比较原始前缀会漏过跨画板地址。
-      if (!normalized.startsWith(`/c/${id}/assets/`) && !normalized.startsWith(`/c/${id}/page-assets/`)) throw httpError('不能引用另一个画板的本机资源。')
+      if (!normalized.startsWith(`/c/${id}/assets/`) && !normalized.startsWith(`/c/${id}/page-assets/`)) throw serviceError('boards.otherBoardAsset')
       return `${normalized}${parsed.search}${parsed.hash}`
     }
     const entries = Object.entries(snapshot.store).map(([key, record]) => {
@@ -113,20 +120,26 @@ export function createConversations(root = defaultRoot) {
   }
   async function checked(snapshot) {
     const { sanitizeCanvasSnapshotForServer } = storageFor('legacy')
-    if (!snapshot?.store || Object.entries(snapshot.store).some(([key, record]) => record?.id !== key || !documentRecordTypes.has(record?.typeName))) throw httpError('画板记录 ID 或类型无效。')
+    if (!snapshot?.store || Object.entries(snapshot.store).some(([key, record]) => record?.id !== key || !documentRecordTypes.has(record?.typeName))) {
+      throw serviceError('boards.recordsInvalid')
+    }
     const result = await sanitizeCanvasSnapshotForServer(snapshot)
-    if (!result.snapshot || result.skippedRecords.length || Object.keys(result.snapshot.store).some(k => result.snapshot.store[k]?.id !== k) || !Object.values(result.snapshot.store).some(r => r.typeName === 'page')) throw httpError('画板含无效记录；已拒绝保存，原内容保持不变。')
+    const store = result.snapshot?.store
+    const misnamed = store && Object.keys(store).some(k => store[k]?.id !== k), pageless = store && !Object.values(store).some(r => r.typeName === 'page')
+    if (!result.snapshot || result.skippedRecords.length || misnamed || pageless) {
+      throw serviceError('boards.recordsRefused')
+    }
     const records = result.snapshot.store
     for (const record of Object.values(records)) {
       if (record.typeName !== 'shape') continue
       let parent = records[record.parentId]
       const visited = new Set([record.id])
       while (parent?.typeName === 'shape') {
-        if (visited.has(parent.id)) throw httpError('形状的父子关系形成循环。')
+        if (visited.has(parent.id)) throw serviceError('boards.parentLoop')
         visited.add(parent.id)
         parent = records[parent.parentId]
       }
-      if (parent?.typeName !== 'page') throw httpError('形状必须属于有效页面。')
+      if (parent?.typeName !== 'page') throw serviceError('boards.pageNeeded')
     }
     return result.snapshot
   }
@@ -136,12 +149,12 @@ export function createConversations(root = defaultRoot) {
       if (error.code !== 'ENOENT') throw error
       const legacy = id === 'legacy' ? (await storageFor(id).loadCanvasSnapshot()).snapshot : null
       let initial = legacy ?? createCanvasSnapshot()
-      if (!legacy) initial = executeCanvasCommands(initial, [{ type: 'update', id: singlePageId(initial), changes: { name: '第 1 页' } }]).snapshot
+      if (!legacy) initial = executeCanvasCommands(initial, [{ type: 'update', id: singlePageId(initial), changes: { name: internalPageName } }]).snapshot
       state = { revision: randomUUID(), snapshot: await checked(initial) }
       state.snapshot = await qualify(state.snapshot, id)
       await writeJsonAtomic(stateFile(id), state)
     }
-    if (typeof state.revision !== 'string' || !state.snapshot) throw new Error('损坏的画板文件，已停止读取。')
+    if (typeof state.revision !== 'string' || !state.snapshot) throw serviceFailure('boards.damaged')
     await checked(state.snapshot)
     const migration = mergeLegacyPages(state.snapshot)
     if (migration) {
@@ -160,8 +173,8 @@ export function createConversations(root = defaultRoot) {
     return lock(id, async () => { await requireConversation(id); return readState(id) })
   }
   async function prepareCommands(snapshot, revision, expectedRevision, createCommands, recordBasis) {
-    if (typeof expectedRevision !== 'string' || !expectedRevision) throw httpError('写入前必须读取画板并提供版本。', 428)
-    if (recordBasis === undefined && expectedRevision !== revision) throw httpError('画板已被其他操作更新。请读取最新版本后合并修改。', 409, { storage: 'revision-conflict', revision })
+    if (typeof expectedRevision !== 'string' || !expectedRevision) throw serviceError('boards.readFirst', [], 428)
+    if (recordBasis === undefined && expectedRevision !== revision) throw serviceError('boards.changed', [], 409, { storage: 'revision-conflict', revision })
     const commands = structuredClone(await createCommands(snapshot))
     const dependencies = recordBasis === undefined ? null : getRecordDependencies(snapshot, commands)
     if (dependencies) assertRecordBasis(snapshot, recordBasis, dependencies)
@@ -182,14 +195,16 @@ export function createConversations(root = defaultRoot) {
     return lock(id, async () => {
       await requireConversation(id)
       const current = await readState(id)
-      if (typeof expectedRevision !== 'string' || !expectedRevision) throw httpError('写入前必须读取画板并提供版本。', 428)
-      if (!checkCurrent && expectedRevision !== current.revision) throw httpError('画板已被其他操作更新。请读取最新版本后合并修改。', 409, { storage: 'revision-conflict', revision: current.revision })
-      if (typeof actor !== 'string' || !actor.trim()) throw httpError('写入需要有效的操作者。')
+      if (typeof expectedRevision !== 'string' || !expectedRevision) throw serviceError('boards.readFirst', [], 428)
+      if (!checkCurrent && expectedRevision !== current.revision) {
+        throw serviceError('boards.changed', [], 409, { storage: 'revision-conflict', revision: current.revision })
+      }
+      if (typeof actor !== 'string' || !actor.trim()) throw serviceError('boards.writerNeeded')
       const before = readOnly(structuredClone(current.snapshot))
       await checkCurrent?.(before, current.revision)
       const edit = await prepare(before)
       const snapshot = await qualify(await checked(edit.snapshot), id)
-      if (singlePageId(snapshot) !== singlePageId(current.snapshot)) throw httpError('不能替换画板的内部画布。')
+      if (singlePageId(snapshot) !== singlePageId(current.snapshot)) throw serviceError('boards.innerCanvas')
       const result = { snapshot, actor, revision: randomUUID(), updatedAt: now(), ...(current.singleCanvasMigration && { singleCanvasMigration: current.singleCanvasMigration }) }
       // 本机资源地址归一化后，变化中的新值必须与最终保存值一致。
       const changes = edit.changes && structuredClone({
@@ -247,7 +262,7 @@ export function createConversations(root = defaultRoot) {
     historyLeft: (id, actor) => history.left(id, actor),
     // Leaves the board as it is; only that editor's undo and redo go (#398).
     forgetHistory(id, actor) {
-      if (typeof actor !== 'string' || !actor.trim()) throw httpError('需要操作者。')
+      if (typeof actor !== 'string' || !actor.trim()) throw serviceError('boards.actorNeeded')
       history.forgetActor(id, actor)
     },
     // ADR 0006：仅供 PUT /api/canvas，换上新编辑器后删除的临时例外。
@@ -260,18 +275,23 @@ export function createConversations(root = defaultRoot) {
     },
     storageFor: async id => { await requireConversation(id); return storageFor(id) },
     assetsDir: async id => { const s = await requireConversation(id); return join(s.id === 'legacy' ? root : join(directory, id), 'assets') },
-    async list() { return (await index()).conversations.filter(c => !c.deletedAt).toSorted((a, b) => b.createdAt.localeCompare(a.createdAt)) },
+    // The boards not deleted, newest first; the first one's name in `language` while none is kept yet (index).
+    async list({ language } = {}) {
+      return (await index(language)).conversations.filter(c => !c.deletedAt).toSorted((a, b) => b.createdAt.localeCompare(a.createdAt))
+    },
     async remove(id, expectedRevision) {
       validId(id)
-      if (!expectedRevision) throw httpError('删除前必须读取画板并提供版本。', 428)
+      if (!expectedRevision) throw serviceError('boards.readBeforeDelete', [], 428)
       // 与保存共用画板锁；索引仅追加删除标记，原文件与旧绑定保留，避免迟到写入或重连复活。
       return lock(`lifecycle-${id}`, () => lock(id, () => lock('index', async () => {
         const data = await index()
         const conversation = data.conversations.find(c => c.id === id)
-        if (!conversation) throw httpError('找不到这个画板。', 404)
+        if (!conversation) throw serviceError('boards.gone', [], 404)
         if (!conversation.deletedAt) {
           const current = await readState(id)
-          if (expectedRevision !== current.revision) throw httpError('画板已更新，请检查最新内容后再删除。', 409, { storage: 'revision-conflict', revision: current.revision })
+          if (expectedRevision !== current.revision) {
+            throw serviceError('boards.changedBeforeDelete', [], 409, { storage: 'revision-conflict', revision: current.revision })
+          }
           conversation.deletedAt = now()
           await writeJsonAtomic(indexFile, data)
         }
@@ -284,8 +304,8 @@ export function createConversations(root = defaultRoot) {
       return lock('index', async () => {
         const data = await index()
         const conversation = data.conversations.find(c => c.id === validId(id))
-        if (!conversation) throw httpError('找不到这个画板。', 404)
-        if (conversation.deletedAt) throw httpError('这个画板已删除。', 410, { storage: 'conversation-deleted' })
+        if (!conversation) throw serviceError('boards.gone', [], 404)
+        if (conversation.deletedAt) throw serviceError('boards.alreadyDeleted', [], 410, { storage: 'conversation-deleted' })
         conversation.title = title(name)
         await writeJsonAtomic(indexFile, data)
         return conversation

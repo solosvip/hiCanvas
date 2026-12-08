@@ -2,6 +2,7 @@ import { mkdir } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { setTimeout as delay } from 'node:timers/promises'
+import { serviceError } from './words.mjs'
 
 export function httpError(message, status = 400, extra = {}) {
   return Object.assign(new Error(message), { status, ...extra })
@@ -18,7 +19,7 @@ export async function withFileLock(path, operation) {
     while (true) {
       try { database.exec('BEGIN IMMEDIATE'); break } catch (error) {
         if (error.errcode !== 5 && error.errcode !== 6) throw error
-        if (Date.now() >= deadline) throw httpError('该对话正在保存，请稍后重试。', 503)
+        if (Date.now() >= deadline) throw serviceError('boards.saving', [], 503)
         await delay(25)
       }
     }

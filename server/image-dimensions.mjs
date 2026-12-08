@@ -1,4 +1,4 @@
-import { httpError } from './file-lock.mjs'
+import { serviceError } from './words.mjs'
 
 export function imageDimensions(bytes) {
   if (bytes.length >= 24 && bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))) return size(bytes.readUInt32BE(16), bytes.readUInt32BE(20))
@@ -25,9 +25,9 @@ export function imageDimensions(bytes) {
       return size((bits & 0x3fff) + 1, ((bits >>> 14) & 0x3fff) + 1)
     }
   }
-  throw httpError('图片已保存，但无法读取尺寸。请使用结果地址找回，未重新请求生图。', 422)
+  throw serviceError('media.sizeUnreadable', [], 422)
 }
 function size(w, h) {
-  if (!w || !h || w > 100000 || h > 100000) throw httpError('图片尺寸无效。', 422)
+  if (!w || !h || w > 100000 || h > 100000) throw serviceError('media.sizeInvalid', [], 422)
   return { w, h }
 }

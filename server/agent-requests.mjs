@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import { readJsonFile, writeJsonAtomic } from './storage.mjs'
-import { withFileLock, httpError } from './file-lock.mjs'
+import { withFileLock } from './file-lock.mjs'
 import { getCanvasEvents } from './events.mjs'
 import { prepareRexReceiver, deliverRexRequest } from './rex-delivery.mjs'
+import { describeService, serviceError, serviceSaid } from './words.mjs'
 
 export function createAgentRequests(workspace, { prepare = prepareRexReceiver, deliver = deliverRexRequest } = {}) {
   const events = getCanvasEvents(workspace)
@@ -52,7 +53,7 @@ export function createAgentRequests(workspace, { prepare = prepareRexReceiver, d
     if (claim.skip) return claim.skip
     let delivery
     try { delivery = await deliver(claim.receiver, id, request.id) }
-    catch { delivery = { status: 'waiting', message: '请求已保存，Agent 暂时无法接收；重新连接后可继续处理。' } }
+    catch { delivery = { status: 'waiting', ...serviceSaid('agent.unreachable') } }
     const updated = await update(id, state => {
       const current = state.requests.find(r => r.id === request.id)
       if (current.delivery?.attemptId === attemptId) current.delivery = delivery
@@ -73,13 +74,20 @@ export function createAgentRequests(workspace, { prepare = prepareRexReceiver, d
     return { connected: !!prepared, mode: prepared ? 'rex' : 'mcp', pending: pending.length }
   }
   async function submit(id, input) {
-    if (typeof input.prompt !== 'string' || !input.prompt.trim() || input.prompt.length > 64000) throw httpError('请求描述需要 1 至 64000 个字符。')
-    if (input.context !== undefined && (!input.context || typeof input.context !== 'object' || Array.isArray(input.context))) throw httpError('请求上下文无效。')
-    if (input.content !== undefined && (!Array.isArray(input.content) || JSON.stringify(input.content).length > 30 * 1024 * 1024)) throw httpError('请求附件无效或过大。')
+    if (typeof input.prompt !== 'string' || !input.prompt.trim() || input.prompt.length > 64000) throw serviceError('agent.promptLength')
+    if (input.context !== undefined && (!input.context || typeof input.context !== 'object' || Array.isArray(input.context))) {
+      throw serviceError('agent.contextInvalid')
+    }
+    if (input.content !== undefined && (!Array.isArray(input.content) || JSON.stringify(input.content).length > 30 * 1024 * 1024)) {
+      throw serviceError('agent.contentInvalid')
+    }
     const request = await update(id, state => {
       const duplicate = input.clientRequestId && state.requests.find(r => r.clientRequestId === input.clientRequestId)
       if (duplicate) return duplicate
-      if (input.context?.targetShapeId && state.requests.some(r => r.context.targetShapeId === input.context.targetShapeId && ['pending', 'working'].includes(r.status))) throw httpError('这个目标已有待处理任务，请等待完成。', 409)
+      const waiting = r => r.context.targetShapeId === input.context.targetShapeId && ['pending', 'working'].includes(r.status)
+      if (input.context?.targetShapeId && state.requests.some(waiting)) {
+        throw serviceError('agent.targetBusy', [], 409)
+      }
       const value = { id: randomUUID(), conversationId: id, prompt: input.prompt, content: input.content || [], context: input.context || {}, status: 'pending', createdAt: new Date().toISOString(), clientRequestId: input.clientRequestId }
       state.requests.push(value)
       return value
@@ -102,9 +110,9 @@ export function createAgentRequests(workspace, { prepare = prepareRexReceiver, d
   async function complete(id, requestId, input) {
     const request = await update(id, state => {
       const request = state.requests.find(r => r.id === requestId)
-      if (!request) throw httpError('找不到这个画板请求。', 404)
-      if (input.claimBy && request.claimedBy && request.claimedBy !== input.claimBy) throw httpError('这个请求已由另一 Agent 领取。', 409)
-      if (!['completed', 'failed'].includes(input.status)) throw httpError('完成状态无效。')
+      if (!request) throw serviceError('agent.requestMissing', [], 404)
+      if (input.claimBy && request.claimedBy && request.claimedBy !== input.claimBy) throw serviceError('agent.claimedByOther', [], 409)
+      if (!['completed', 'failed'].includes(input.status)) throw serviceError('agent.statusInvalid')
       request.status = input.status; request.message = String(input.message || '').slice(0, 2000); request.finishedAt = new Date().toISOString()
       return request
     })
@@ -112,4 +120,12 @@ export function createAgentRequests(workspace, { prepare = prepareRexReceiver, d
     return { ...request, actor: 'agent-requests' }
   }
   return { connect, submit, list, complete }
+}
+
+// A request as it is answered: what its delivery says (kept with how to say it) said in `language`,
+// the one the request that asks reads.
+export function requestIn(request, language) {
+  if (!request?.delivery?.message) return request
+  const { wording: _wording, ...delivery } = request.delivery
+  return { ...request, delivery: { ...delivery, message: describeService(request.delivery, language) } }
 }

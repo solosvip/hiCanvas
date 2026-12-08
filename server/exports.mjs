@@ -1,16 +1,18 @@
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join, basename } from 'node:path'
-import { httpError } from './file-lock.mjs'
+import { serviceError } from './words.mjs'
 
 function name(value) {
-  if (typeof value !== 'string' || !value || basename(value) !== value || /[\\/\x00-\x1f]/.test(value) || ['.', '..'].includes(value)) throw httpError('导出文件名或目录名无效。')
+  if (typeof value !== 'string' || !value || basename(value) !== value || /[\\/\x00-\x1f]/.test(value) || ['.', '..'].includes(value)) {
+    throw serviceError('exports.nameInvalid')
+  }
   return value
 }
 export async function saveExport(root, input) {
   const match = typeof input.dataUrl === 'string' && input.dataUrl.match(/^data:([^,]*?),(.*)$/s)
-  if (!match) throw httpError('导出内容无效。')
+  if (!match) throw serviceError('exports.contentInvalid')
   const bytes = /;base64$/i.test(match[1]) ? Buffer.from(match[2], 'base64') : Buffer.from(decodeURIComponent(match[2]))
-  if (bytes.length > 100 * 1024 * 1024) throw httpError('导出文件超过 100 MB。')
+  if (bytes.length > 100 * 1024 * 1024) throw serviceError('exports.tooLarge')
   const base = join(root, 'exports')
   let directoryName = name(input.directoryName || 'hiCanvas')
   if (input.uniqueDirectory) {

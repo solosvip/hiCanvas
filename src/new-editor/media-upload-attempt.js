@@ -1,4 +1,5 @@
 import { appError, appFault } from '../app-language.js'
+import { serviceLanguageHeader } from '../service-language.js'
 
 // Shared host-only lease protocol. Keep the token even when a begin receipt
 // arrives after cancellation: cleanup must not depend on an upload URL.
@@ -6,7 +7,7 @@ import { appError, appFault } from '../app-language.js'
 // owns them is created after the attempt, and begin is the first server call.
 export function createMediaUploadAttempt({ metadata, fileCount, signal, beginFields }) {
   let importToken
-  const headers = { 'content-type': 'application/json', 'x-hicanvas-client': '1', 'x-hicanvas-actor': metadata.actor || 'http' }
+  const headers = { 'content-type': 'application/json', 'x-hicanvas-client': '1', 'x-hicanvas-actor': metadata.actor || 'http', ...serviceLanguageHeader() }
   async function post(body, activeSignal) {
     const response = await fetch(`/api/canvas/reference?conversation=${encodeURIComponent(metadata.conversationId)}`, { method: 'POST', signal: activeSignal, headers, body: JSON.stringify(body), ...(body.purpose === 'file-import-abort' && { keepalive: true }) })
     const result = await response.json()

@@ -6,6 +6,7 @@ import { createReadStream } from 'node:fs'
 import { copyFile, mkdir, readFile, readdir, rename, stat, writeFile } from 'node:fs/promises'
 import { basename, dirname, extname, join, relative, resolve, sep } from 'node:path'
 import { homedir } from 'node:os'
+import { serviceFailure } from './words.mjs'
 const projectDir = resolve(process.env.HICANVAS_PROJECT_DIR ?? process.env.COWART_PROJECT_DIR ?? join(homedir(), 'Documents', 'hiCanvas'))
 const defaultCanvasDir = resolve(process.env.HICANVAS_CANVAS_DIR ?? process.env.COWART_CANVAS_DIR ?? join(projectDir, 'canvas'))
 function createCanvasStorage(canvasDir = defaultCanvasDir) {
@@ -248,7 +249,7 @@ async function readPageSnapshots() {
   try {
     const manifest = await readJsonFile(pagesManifestFile)
     if (!Array.isArray(manifest.pages) || manifest.pages.some(page => typeof page.id !== 'string' || !page.id.startsWith(pageIdPrefix))) {
-      throw new Error('画板页面索引无效，已停止读取以保护原有文件。')
+      throw serviceFailure('boards.pageIndexInvalid')
     }
     files = manifest.pages.map(page => pageFilePath(page.id))
   } catch (error) {
@@ -265,7 +266,7 @@ async function readPageSnapshots() {
   const snapshots = []
   for (const filePath of files) {
     const snapshot = await readJsonFile(filePath)
-    if (!isCanvasSnapshot(snapshot)) throw new Error('页面文件不是有效画板，已停止读取。')
+    if (!isCanvasSnapshot(snapshot)) throw serviceFailure('boards.pageFileInvalid')
     snapshots.push({ filePath, snapshot })
   }
   return snapshots

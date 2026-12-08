@@ -74,8 +74,10 @@ export const panelLook = (names = { form: 'AI 图片生成', prompt: '自定义 
 }
 
 // Runs in the page: requests for a picture caught on their way and answered here (`answer` the next
-// one's: { status, body }), the first held until `window.__release()`; the file chooser caught before
-// it opens; pictures made here to hand to the panel (a PNG drawn on a canvas, the same bytes each time).
+// one's: { status, body }, a refusal said in both languages, `body.said`, in the one the request
+// reads, as the local service does, #544), the first held until `window.__release()`; the file
+// chooser caught before it opens; pictures made here to hand to the panel (a PNG drawn on a canvas,
+// the same bytes each time).
 export const catchRequests = (names = { form: 'AI 图片生成', prompt: '自定义 prompt' }) => {
   window.__jobs = []
   window.__answer = { status: 200, body: { jobId: 'probe-job' } }
@@ -97,7 +99,9 @@ export const catchRequests = (names = { form: 'AI 图片生成', prompt: '自定
     })
     await window.__hold
     const { status, body: answer } = window.__answer
-    return new Response(JSON.stringify(answer), { status, headers: { 'content-type': 'application/json' } })
+    const language = new Headers(init.headers).get('x-hicanvas-language') === 'en' ? 'en' : 'zh-cn'
+    const said = answer.said ? { error: answer.said[language] } : answer
+    return new Response(JSON.stringify(said), { status, headers: { 'content-type': 'application/json' } })
   }
   window.__chooser = []
   HTMLInputElement.prototype.click = function () {
@@ -192,7 +196,8 @@ export async function readGenerationPanel(driver, { theme, out = {} }) {
   await driver.wait(2600)
   out.afterSent = await settle()
   // Refused by the service: what it says, and the frame's 生成 again once written in.
-  await driver.run(`window.__answer = { status: 400, body: { error: '模拟：请先在“设置”中添加并选择生图模型。' } }`)
+  await driver.run(`window.__answer = { status: 400, body: { said: {
+    'zh-cn': '模拟：请先在“设置”中添加并选择生图模型。', en: 'Simulated: Add and choose an image model in Settings first.' } } }`)
   await steps.choose(await point('自定义 prompt'))
   await type('A blue bird')
   await steps.key('Enter')

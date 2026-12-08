@@ -15,6 +15,7 @@ export const textTables = Object.freeze([
   { name: '渲染层', original: ['renderer/wording.js', 'rendererText'], english: ['renderer/wording-en.js', 'rendererTextEn'], complete: true },
   { name: '内容通道', original: ['content-channel/text.js', 'contentText'], english: ['content-channel/text-en.js', 'contentTextEn'], complete: true },
   { name: '桌面外壳', original: ['desktop/text.mjs', 'desktopText'], english: ['desktop/text-en.mjs', 'desktopTextEn'], complete: true },
+  { name: '本机服务', original: ['server/text.mjs', 'serverText'], english: ['server/text-en.mjs', 'serverTextEn'], complete: true },
 ])
 
 // Where Chinese stays for good, and why.
@@ -25,13 +26,15 @@ const exceptions = Object.freeze([
   ['renderer/fonts/calibration.js', '量字体用的中文样字，不是给人看的字'],
   ['renderer/text-bidi.js', '成对括号的字符表（含全角括号），排版用，不是给人看的字'],
   ['renderer/text-fallback.js', '中文标点的字符表，排版换字体用，不是给人看的字'],
+  ['server/fixed-words.mjs', '本机服务交给 AI 的提示词（Agent、生图模型）和写进画板数据的内部页名，不随界面语言'],
+  ['server/test-helpers.mjs', '服务测试用的辅助代码'],
+  ['server/fixtures/', '服务测试用的样本'],
 ])
 
 // Parts whose words are not in tables yet, each with the ticket that moves them (spec #536). A
 // path ending in `/` is the whole folder, `/*` only the files right in it. A ticket done takes
 // its rows away; #548 releases the language only when none is left.
 export const pendingLanguage = Object.freeze([
-  ['server/', '#544'],
 ])
 
 const scanned = /^(?:ui|src|engine|renderer|content-channel|server|desktop|model|bin|mcp)\/.+\.(?:[cm]?js|jsx)$/

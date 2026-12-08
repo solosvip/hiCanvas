@@ -3,8 +3,8 @@ import { createAttemptFiles } from './asset-attempt-files.mjs'
 import { createCanvasMedia } from './canvas-media.mjs'
 import { createContentAssets, localContentAssetPath, contentAssetType } from './content-assets.mjs'
 import { contentBase, rewriteContentReferences } from './content-references.mjs'
-import { httpError } from './file-lock.mjs'
 import { createClipboardContent, validateClipboardContent, MAX_CLIPBOARD_BYTES, MAX_CLIPBOARD_FILES, MAX_CLIPBOARD_FILE_BYTES, MAX_CLIPBOARD_RESOURCE_BYTES } from '../engine/index.js'
+import { serviceError, serviceSaid } from './words.mjs'
 
 const virtual = 'http://cowart.local'
 const limits = { maxFileBytes: MAX_CLIPBOARD_FILE_BYTES, maxBytes: MAX_CLIPBOARD_RESOURCE_BYTES, maxFiles: MAX_CLIPBOARD_FILES, recursiveText: true, preserveUrls: true }
@@ -23,10 +23,12 @@ function inlineHtml(value) {
   let decoded = bytes.subarray(0, length)
   if (/;base64$/i.test(match[1])) {
     const base64 = decoded.toString('latin1').replace(/[\t\n\r\f ]/g, '')
-    if (!/^[A-Za-z0-9+/]*={0,2}$/.test(base64) || base64.length % 4 === 1 || base64.includes('=') && base64.length % 4) throw httpError('内部HTML的数据地址无效。')
+    if (!/^[A-Za-z0-9+/]*={0,2}$/.test(base64) || base64.length % 4 === 1 || base64.includes('=') && base64.length % 4) {
+      throw serviceError('clipboard.dataInvalid')
+    }
     decoded = Buffer.from(base64, 'base64')
   }
-  if (decoded.length > MAX_CLIPBOARD_BYTES) throw httpError('内部HTML超过大小上限。', 413)
+  if (decoded.length > MAX_CLIPBOARD_BYTES) throw serviceError('clipboard.htmlTooLarge', [], 413)
   return decoded.toString('utf8')
 }
 function rewriteText(source, base, kind, resolve) {
@@ -86,7 +88,7 @@ export function createClipboardAssets(workspace) {
           return `data:text/html;base64,${Buffer.from(rewriteText(inline, base, 'html', canonical)).toString('base64')}`
         }
         else {
-          if (value.startsWith('blob:')) throw httpError('临时资源不能跨画板复制。')
+          if (value.startsWith('blob:')) throw serviceError('clipboard.temporaryAcross')
           visit(value, base)
         }
         return canonical(value, base)
@@ -105,27 +107,27 @@ export function createClipboardAssets(workspace) {
     const content = validateClipboardContent(command.content), board = content.origin.boardId
     const resources = new Map(content.resources.map(resource => {
       const path = local(resource.url, virtual + '/', board, parentOrigin)
-      if (!path || path !== resource.url) throw httpError('剪贴板资源路径无效。', 403)
-      if (resource.mimeType.toLowerCase() !== contentAssetType(path).toLowerCase()) throw httpError('剪贴板资源格式与文件类型不一致。')
+      if (!path || path !== resource.url) throw serviceError('clipboard.pathInvalid', [], 403)
+      if (resource.mimeType.toLowerCase() !== contentAssetType(path).toLowerCase()) throw serviceError('clipboard.typeMismatch')
       return [path, { ...resource, bytes: Buffer.from(resource.data, 'base64') }]
     }))
     const reached = new Set(), queue = []
     const visit = (value, base) => {
       const path = local(value, base, board, parentOrigin)
-      if (path && !resources.has(path)) throw httpError('剪贴板缺少本地资源。')
+      if (path && !resources.has(path)) throw serviceError('clipboard.missing')
       if (path && !reached.has(path)) { reached.add(path); queue.push(path) }
     }
     mapFields(content, (value, base) => {
       const inline = inlineHtml(value)
       if (inline !== null) references(inline, base, 'html', visit)
-      else { if (value.startsWith('blob:')) throw httpError('剪贴板含临时资源。'); visit(value, base) }
+      else { if (value.startsWith('blob:')) throw serviceError('clipboard.temporary'); visit(value, base) }
       return value
     })
     while (queue.length) {
       const path = queue.shift(), resource = resources.get(path), kind = kindOf(resource.mimeType)
       if (kind) references(resource.bytes.toString('utf8'), virtual + path, kind, visit)
     }
-    if (resources.size !== reached.size) throw httpError('剪贴板含未引用的附件。')
+    if (resources.size !== reached.size) throw serviceError('clipboard.unreferenced')
     const destinations = new Map()
     for (const path of resources.keys()) destinations.set(path, await media.assetDestination(id, decodeURIComponent(basename(path))))
     const rewrite = (value, base) => {
@@ -149,11 +151,14 @@ export function createClipboardAssets(workspace) {
       const bytes = kind ? Buffer.from(text(resource.bytes.toString('utf8'), virtual + path, kind)) : resource.bytes
       return { ...destinations.get(path), bytes }
     })
-    if (files.some(file => file.bytes.length > MAX_CLIPBOARD_FILE_BYTES) || files.reduce((sum, file) => sum + file.bytes.length, 0) > MAX_CLIPBOARD_RESOURCE_BYTES) throw httpError('重写后的剪贴板资源超过上限。', 413)
+    const total = files.reduce((sum, file) => sum + file.bytes.length, 0)
+    if (files.some(file => file.bytes.length > MAX_CLIPBOARD_FILE_BYTES) || total > MAX_CLIPBOARD_RESOURCE_BYTES) {
+      throw serviceError('clipboard.tooLarge', [], 413)
+    }
     return { command: prepared, files }
   }
   async function paste(id, { expectedRevision, commands, recordBasis, parentOrigin = virtual }, actor) {
-    if (!Array.isArray(commands) || commands.length !== 1 || commands[0]?.type !== 'paste_content') throw httpError('需要一次内部粘贴命令。')
+    if (!Array.isArray(commands) || commands.length !== 1 || commands[0]?.type !== 'paste_content') throw serviceError('clipboard.pasteNeeded')
     const created = createAttemptFiles((await workspace.storageFor(id)).canvasDir)
     let prepared
     try {
@@ -166,7 +171,10 @@ export function createClipboardAssets(workspace) {
     } catch (error) {
       // Only files created by this attempt, never a pre-existing target file.
       const { failures } = await created.rollback()
-      if (failures.length) throw new AggregateError([error, ...failures], '粘贴失败且新资源清理不完整。')
+      if (failures.length) {
+        const { message, wording } = serviceSaid('clipboard.cleanupIncomplete')
+        throw Object.assign(new AggregateError([error, ...failures], message), { wording })
+      }
       throw error
     }
   }
