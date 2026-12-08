@@ -137,7 +137,8 @@ export function createImageJobs(workspace, models, { generate = requestImages, c
     }
     pump()
   })()
-  async function submit(id, args) {
+  // The frames it reserves are named in `language` (#573: the page's last, when AI asks through MCP).
+  async function submit(id, args, language = 'zh-cn') {
     await ready
     if (!Array.isArray(args.requests) || !args.requests.length || args.requests.length > 64) throw serviceError('images.batchSize')
     const selectedModel = await models.get(args.modelId)
@@ -154,7 +155,8 @@ export function createImageJobs(workspace, models, { generate = requestImages, c
       }
     }
     const job = { id: randomUUID(), conversationId: id, modelId: selectedModel.id, createdAt: new Date().toISOString(), items: args.requests.map(r => ({ ...r, id: randomUUID(), holderId: r.anchorShapeId || `shape:${randomUUID()}`, status: 'queued' })) }
-    const reserved = await writeCanvas(id, () => commitCommands(workspace, id, args.expectedRevision, () => [{ type: 'reserve_image_batch', jobId: job.id, items: job.items, args }]))
+    const reserve = { type: 'reserve_image_batch', jobId: job.id, items: job.items, args, language }
+    const reserved = await writeCanvas(id, () => commitCommands(workspace, id, args.expectedRevision, () => [reserve]))
     const holderIds = reserved.results[0].holderIds
     // Apply the receipt only after the complete reservation was saved. A failed
     // transaction cannot leak partially resolved holder IDs into persisted jobs.
