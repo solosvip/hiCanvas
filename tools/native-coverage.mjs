@@ -13,11 +13,12 @@ import { mainScratch } from './scratch-prune.mjs'
 const git = (root, args, options = {}) => execFileSync('git', ['-c', 'core.quotePath=false', ...args], { cwd: root, encoding: 'utf8', maxBuffer: 64 << 20, ...options })
 
 // The records are kept by the main checkout, for every worktree to use: each holds the
-// version of what it ran, so one made on other code is matched against it line by line. On
-// this Mac each check keeps one per branch (`slot`: <id>/<branch>.json), the newest
-// `keptRecords` of them, so that a run in one worktree does not replace what another's run
-// found (#557); main's run on the cloud keeps one per check (<id>.json, as all did before),
-// which counts as one of them.
+// version of what it ran, so one made on other code is matched against it line by line. Each
+// check keeps one per branch (`slot`: <id>/<branch>.json), the `keptRecords` most recently
+// kept, so that a run in one worktree does not take away what another's run found (#557).
+// A single <id>.json is one record per check: here one left from before #557, read as one of
+// them until newer ones push it out; in the store main's cloud run leaves for the pull
+// requests (.scratch/cloud-records, tools/cloud-records.mjs), the only kind.
 export const coverageStore = root => join(mainScratch(root), 'native-coverage')
 export const keptRecords = 8
 export const recordPath = (store, id, slot = null) => slot ? join(store, id, `${encodeURIComponent(slot)}.json`) : join(store, `${id}.json`)
@@ -25,21 +26,31 @@ export const recordPath = (store, id, slot = null) => slot ? join(store, id, `${
 export function recordSlot(root) {
   try { return git(root, ['symbolic-ref', '--short', '-q', 'HEAD'], { stdio: ['ignore', 'pipe', 'ignore'] }).trim() } catch { return `(${basename(root)})` }
 }
-// Every record of a check, newest first, each with its slot (null: one per check). One that
-// cannot be read is left out: one record fewer can only make the check run.
+// Every record of a check, the most recently kept first (`saved`: when kept for this branch,
+// if after it ran), each with its slot (null: one per check). One that cannot be read is
+// left out: one record fewer can only make the check run.
+const keptAt = record => String(record.saved ?? record.measured)
 function recordFiles(store, id) {
   const folder = join(store, id), named = existsSync(folder) ? readdirSync(folder).filter(name => name.endsWith('.json')) : []
   const files = [...existsSync(recordPath(store, id)) ? [{ path: recordPath(store, id), slot: null }] : [],
     ...named.map(name => ({ path: join(folder, name), slot: decodeURIComponent(name.slice(0, -5)) }))]
   return files.flatMap(file => { try { return [{ ...file, record: JSON.parse(readFileSync(file.path, 'utf8')) }] } catch { return [] } })
-    .sort((a, b) => String(b.record.measured).localeCompare(String(a.record.measured)))
+    .sort((a, b) => keptAt(b.record).localeCompare(keptAt(a.record)))
 }
-// A record of before #535 names the files changed on top of its commit without their versions:
-// read as versions unknown, which no file matches.
-export function readRecords(store, id) {
-  return recordFiles(store, id).map(({ slot, record }) => ({
-    ...Array.isArray(record.dirty) ? { ...record, dirty: Object.fromEntries(record.dirty.map(path => [path, undefined])) } : record, slot,
-  }))
+export const readRecords = (store, id) => recordFiles(store, id).map(({ slot, record }) => ({ ...record, slot }))
+// Puts a record where it belongs (with a slot, the oldest beyond keptRecords then go).
+function writeRecord(store, check, record, slot) {
+  const target = recordPath(store, check, slot)
+  mkdirSync(dirname(target), { recursive: true })
+  writeFileSync(`${target}.tmp`, JSON.stringify(record, null, 1)); renameSync(`${target}.tmp`, target)
+  if (slot) for (const { path } of recordFiles(store, check).slice(keptRecords)) rmSync(path, { force: true })
+  return record
+}
+// A record that let a check be left out on this branch, made by another (as readRecords gives
+// it), kept under this branch's slot as well, as it is (`from`: whose run it was): another run
+// on that branch then cannot take it away (#557).
+export function keepRecord(store, check, { slot: from, ...record }, slot, now = new Date()) {
+  return writeRecord(store, check, { ...record, from: record.from ?? from ?? undefined, saved: now.toISOString() }, slot)
 }
 // When all the local checks last passed in one go, and on what code: the fingerprint of the
 // version of every file then (snapshot below), which a release is held to (#338,
@@ -208,13 +219,14 @@ export function snapshot(root) {
 
 // The record of a check: for each file it ran, which lines ('*': the whole file), and the
 // file as it was then, kept by git as a blob so that later versions can be compared with
-// it line by line (git keeps a blob no commit holds for two weeks; records are renewed
-// daily). Also the commit it was made on and what was changed on top of it, for the files
-// it does not hold, with the version of each when the run began (before; null: gone), so
-// that the same work committed later is known to be what ran (#535); one changed during
-// the run then differs from it, and runs again. A file the check ran that changed since the
-// run began may not be what ran: then there is no record. With a `slot` it replaces only that
-// branch's record, and the oldest beyond `keptRecords` go.
+// it line by line (git keeps a blob no commit holds for about two weeks: a record older
+// than that may name versions no longer there, and then its check runs). Also the commit
+// it was made on and what was changed on top of it, for the files it does not hold, with
+// the version of each when the run began (before; null: gone), so that the same work
+// committed later is known to be what ran (#535); one changed during the run then differs
+// from it, and runs again. A file the check ran that changed since the run began may not be
+// what ran: then there is no record. With a `slot` it replaces only that branch's record,
+// and the oldest beyond `keptRecords` go.
 export function saveRecord(store, check, root, { files, unknown }, before = null, { slot = null, now = new Date() } = {}) {
   const paths = [...new Set([...files.keys(), ...unknown])].sort()
   const blobs = versionsOf(root, paths, { write: true })
@@ -226,9 +238,5 @@ export function saveRecord(store, check, root, { files, unknown }, before = null
   const dirty = Object.fromEntries(changed.map(path => [path, then.get(path) ?? null]))
   const record = { check, measured: now.toISOString(), commit: git(root, ['rev-parse', 'HEAD']).trim(), dirty, files: {} }
   paths.forEach(path => { record.files[path] = { blob: blobs.get(path), lines: unknown.has(path) ? '*' : packLines(files.get(path)) } })
-  const target = recordPath(store, check, slot)
-  mkdirSync(dirname(target), { recursive: true })
-  writeFileSync(`${target}.tmp`, JSON.stringify(record, null, 1)); renameSync(`${target}.tmp`, target)
-  if (slot) for (const { path } of recordFiles(store, check).slice(keptRecords)) rmSync(path, { force: true })
-  return record
+  return writeRecord(store, check, record, slot)
 }

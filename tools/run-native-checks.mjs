@@ -13,7 +13,8 @@ import { basename, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { retriesFile } from './cloud-records.mjs'
 import { holdMachine, localConfig } from './native-lease.mjs'
-import { coverageStore, fingerprint, markFull, readCoverage, recordingEnv, recordPath, recordSlot, saveRecord, snapshot } from './native-coverage.mjs'
+import { coverageStore, fingerprint, keepRecord, markFull, readCoverage, recordingEnv, recordPath } from './native-coverage.mjs'
+import { recordSlot, saveRecord, snapshot } from './native-coverage.mjs'
 import { selectChecks } from './native-select.mjs'
 import { cloudRules } from './native-select-rules.mjs'
 import { allowedRetries, retriesIn } from './renderer-preview/capture-retry.mjs'
@@ -163,15 +164,26 @@ function chosen() {
 // change (#322): a check runs only when something it ran has changed, and its record then
 // moves on to the code it has now passed on; on this Mac each branch keeps its own (`slot`,
 // #557), main's cloud run one per check. Recording slows a check by about half. A record is
-// kept when its check passes, and dropped if it cannot be read, so that the check runs next
-// time.
+// kept when its check passes; if what it ran cannot be read, this branch's record of it is
+// dropped, and it runs next time unless another branch's record shows it need not.
 async function record(check, folder, store, before, slot) {
   try {
     saveRecord(store, check.id, root, await readCoverage(root, folder), before, { slot })
   } catch (error) {
-    rmSync(recordPath(store, check.id, slot), { force: true })
-    console.log(`    ${check.id} 的执行记录没存下（${error.message}），下次按改动挑时它一定会跑。`)
+    try { rmSync(recordPath(store, check.id, slot), { force: true }) } catch { /* nothing more to drop: the check runs */ }
+    console.log(`    ${check.id} 的执行记录没存下（${error.message}），本分支这项的记录删了；下次按改动挑时，别的分支没有对得上的记录就会跑它。`)
   } finally { rmSync(folder, { recursive: true, force: true }) }
+}
+
+// A check left out because another branch's record shows it passed on code that is the same
+// where the check reaches keeps that record under this branch too, so that a later run on the
+// other branch cannot take it away (#557). Choosing alone (--list, the merge command) keeps
+// nothing.
+function keepHeld(store, slot, held) {
+  const kept = held.filter(({ id, record }) => {
+    try { keepRecord(store, id, record, slot); return true } catch (error) { console.log(`  ${id} 沿用的记录没存下（${error.message}）`); return false }
+  })
+  if (kept.length) console.log(`本分支（${slot}）沿用别的分支对得上的记录：${kept.map(({ id, record }) => `${id}（${record.slot ?? '旧记录'}）`).join('、')}\n`)
 }
 
 // A check whose screenshots had to be taken again more than once in the run failed, whatever
@@ -231,12 +243,14 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   // (--record).
   const store = system === 'mac' && !process.env.CI ? coverageStore(root) : null, localChecks = nativeChecks.filter(check => check.where === 'local')
   const cloud = option('--select'), keep = option('--record') ?? store, slot = store && keep === store ? recordSlot(root) : null
+  const listing = process.argv.includes('--list')
   if ((cloud || store && option('--where') === 'local' && !option('--shard')) && !option('--only') && !process.argv.includes('--all')) {
-    const { ids, lines } = selectChecks(root, cloud ?? store, checks, cloud ? { rules: cloudRules } : {})
+    const { ids, lines, held } = selectChecks(root, cloud ?? store, checks, cloud ? { rules: cloudRules } : {})
     console.log(`按改动挑${cloud ? '云端' : '本机'}真机检查（--all 全跑）：\n${lines.map(line => `  ${line}`).join('\n')}\n要跑：${ids.length ? ids.join('、') : '不用跑'}\n`)
     checks = checks.filter(check => ids.includes(check.id))
+    if (!cloud && slot && !listing) keepHeld(store, slot, held)
   }
-  if (process.argv.includes('--list') || !checks.length) { console.log(checks.map(check => check.id).join(' ')); process.exit(0) }
+  if (listing || !checks.length) { console.log(checks.map(check => check.id).join(' ')); process.exit(0) }
   const full = localChecks.every(check => checks.includes(check))
   const base = Number(option('--port') || 43400), count = laneCount(checks, { lanes: option('--lanes'), shard: option('--shard') })
   if (!(Number.isInteger(count) && count >= 1)) throw new Error('--lanes 写成同时跑几路，比如 4。')
