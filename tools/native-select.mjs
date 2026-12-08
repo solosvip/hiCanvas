@@ -1,6 +1,7 @@
-// Chooses the local native checks a change needs (#322). Each check has a record of what it
-// last ran (tools/native-coverage.mjs): the files, the lines in them and the version of
-// each. A check runs again when something it ran is now different where it ran: a line it
+// Chooses the local native checks a change needs (#322). Each check has records of what it
+// ran (tools/native-coverage.mjs), one per branch that ran it (#557): the files, the lines in
+// them and the version of each. A check that one of them shows nothing has reached since
+// need not run. One runs again when something it ran is now different where it ran: a line it
 // ran, a file it ran as a whole, a file of it that no longer reads as code. Besides, since
 // the commit the record was made on: what a rule names (tools/native-select-rules.mjs),
 // and any file that is not code, which a check may read without that being recorded. All
@@ -11,7 +12,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { transformSync } from 'esbuild'
 import { packageFiles, scriptPattern, selectRules } from './native-select-rules.mjs'
-import { fullStamp, packLines, readRecord, unpackLines, versionsOf } from './native-coverage.mjs'
+import { fullStamp, packLines, readRecords, recordSlot, unpackLines, versionsOf } from './native-coverage.mjs'
 import { parseHunks } from './git-diff.mjs'
 
 const day = 24 * 60 * 60 * 1000
@@ -115,11 +116,23 @@ export function selectChecks(root, store, checks, { now = Date.now(), rules = se
   const stamp = existsSync(fullStamp(store)) ? JSON.parse(readFileSync(fullStamp(store), 'utf8')) : null
   if (!stamp) return all('还没有全部通过过一次，全跑。')
   if (now - Date.parse(stamp.at) > day) return all(`上次全部通过是 ${stamp.at.slice(0, 16).replace('T', ' ')}（UTC），超过 24 小时，全跑。`)
-  const chosen = new Set(), paths = new Map(), lines = [], tree = workspace(root)
+  const chosen = new Set(), paths = new Map(), lines = [], tree = workspace(root), own = recordSlot(root)
   for (const id of ids) {
-    const record = readRecord(store, id)
-    if (!record) { chosen.add(id); lines.push(`${id}：没有执行记录，要跑`); continue }
-    for (const { path, label = path, why, note, loose } of needs(record, tree, rules)) {
+    // This branch's own first, then the newest: the first that needs nothing will do; else the
+    // reasons are the closest one's, with the fewest paths that make it run (#557).
+    const records = readRecords(store, id).sort((a, b) => (b.slot === own) - (a.slot === own))
+    if (!records.length) { chosen.add(id); lines.push(`${id}：没有执行记录，要跑`); continue }
+    let closest = null
+    for (const record of records) {
+      const found = needs(record, tree, rules), count = found.filter(item => item.why).length
+      if (!closest || count < closest.count) closest = { record, found, count }
+      if (!count) break
+    }
+    if (closest.count && records.length > 1) {
+      const { slot, measured } = closest.record, when = `${String(measured).slice(0, 16).replace('T', ' ')}（UTC）`
+      lines.push(`${id}：${records.length} 份记录都对不上，理由按最接近的一份（${slot ?? '一项一份的旧记录'}，${when}）`)
+    }
+    for (const { path, label = path, why, note, loose } of closest.found) {
       const entry = paths.get(path) || paths.set(path, { label, ids: [], whys: new Set(), notes: new Set(), loose: new Set() }).get(path)
       if (why) { chosen.add(id); entry.ids.push(id); entry.whys.add(why); entry.label = label } else { entry[loose ? 'loose' : 'notes'].add(note); if (!loose) entry.label = label }
     }

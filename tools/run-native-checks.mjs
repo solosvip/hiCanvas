@@ -13,7 +13,7 @@ import { basename, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { retriesFile } from './cloud-records.mjs'
 import { holdMachine, localConfig } from './native-lease.mjs'
-import { coverageStore, fingerprint, markFull, readCoverage, recordingEnv, recordPath, saveRecord, snapshot } from './native-coverage.mjs'
+import { coverageStore, fingerprint, markFull, readCoverage, recordingEnv, recordPath, recordSlot, saveRecord, snapshot } from './native-coverage.mjs'
 import { selectChecks } from './native-select.mjs'
 import { cloudRules } from './native-select-rules.mjs'
 import { allowedRetries, retriesIn } from './renderer-preview/capture-retry.mjs'
@@ -161,14 +161,15 @@ function chosen() {
 
 // What a local check runs on the Mac is recorded every time it runs, for choosing by the
 // change (#322): a check runs only when something it ran has changed, and its record then
-// moves on to the code it has now passed on. Recording slows a check by about half. A
-// record is kept when its check passes, and dropped if it cannot be read, so that the
-// check runs next time.
-async function record(check, folder, store, before) {
+// moves on to the code it has now passed on; on this Mac each branch keeps its own (`slot`,
+// #557), main's cloud run one per check. Recording slows a check by about half. A record is
+// kept when its check passes, and dropped if it cannot be read, so that the check runs next
+// time.
+async function record(check, folder, store, before, slot) {
   try {
-    saveRecord(store, check.id, root, await readCoverage(root, folder), before)
+    saveRecord(store, check.id, root, await readCoverage(root, folder), before, { slot })
   } catch (error) {
-    rmSync(recordPath(store, check.id), { force: true })
+    rmSync(recordPath(store, check.id, slot), { force: true })
     console.log(`    ${check.id} 的执行记录没存下（${error.message}），下次按改动挑时它一定会跑。`)
   } finally { rmSync(folder, { recursive: true, force: true }) }
 }
@@ -229,7 +230,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   // are kept by the Mac for its local ones, and by main's run on the cloud for all it ran
   // (--record).
   const store = system === 'mac' && !process.env.CI ? coverageStore(root) : null, localChecks = nativeChecks.filter(check => check.where === 'local')
-  const cloud = option('--select'), keep = option('--record') ?? store
+  const cloud = option('--select'), keep = option('--record') ?? store, slot = store && keep === store ? recordSlot(root) : null
   if ((cloud || store && option('--where') === 'local' && !option('--shard')) && !option('--only') && !process.argv.includes('--all')) {
     const { ids, lines } = selectChecks(root, cloud ?? store, checks, cloud ? { rules: cloudRules } : {})
     console.log(`按改动挑${cloud ? '云端' : '本机'}真机检查（--all 全跑）：\n${lines.map(line => `  ${line}`).join('\n')}\n要跑：${ids.length ? ids.join('、') : '不用跑'}\n`)
@@ -268,7 +269,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     }
     const recording = keep && (option('--record') || check.where === 'local') ? join(root, '.scratch/native-coverage-run', check.id) : null
     const { result, output } = await attempt(check, env, recording, { fallback: Boolean(option('--record')) })
-    if (recording && result.code === 0 && !result.unrecorded) await record(check, recording, keep, before)
+    if (recording && result.code === 0 && !result.unrecorded) await record(check, recording, keep, before, slot)
     else if (recording) rmSync(recording, { recursive: true, force: true })
     results.push(result)
     const passed = result.code === 0, logged = `.scratch/native-checks/${result.id}-recorded`
