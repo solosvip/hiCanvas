@@ -102,7 +102,8 @@ test('交给生图模型的提示词照旧是中文（写给 AI 看，规格 #53
 })
 
 // The names of sentences the host's code gives (appError, appSaid, appFault, and those handed on to
-// them: boardSaved, frameFor, the local service's `failed`, an Excalidraw paste's `invalid`, annotation-send's `busy`), found in its source:
+// them: boardSaved, frameFor, the local service's `failed`, an Excalidraw paste's `invalid`, annotation-send's `busy`, a film
+// export's filmAborted), found in its source:
 // every one is in both tables, and every sentence of `errors` is named somewhere. A name mistyped would
 // otherwise be said as the name itself, found only when someone meets it.
 const root = fileURLToPath(new URL('../', import.meta.url))
@@ -110,7 +111,7 @@ const sources = dir => readdirSync(join(root, dir), { withFileTypes: true }).fla
   entry.isDirectory() ? sources(join(dir, entry.name)) : /\.jsx?$/.test(entry.name) ? [join(dir, entry.name)] : [])
 const handedOn = {
   appError: [0, 'errors.'], appSaid: [0, 'errors.'], boardSaved: [1, 'errors.'], frameFor: [1, 'errors.'], saved: [0, 'errors.'],
-  serviceJson: [3, 'errors.'], serviceError: [2, 'errors.'], invalid: [0, 'errors.excalidraw.'],
+  serviceJson: [3, 'errors.'], serviceError: [2, 'errors.'], invalid: [0, 'errors.excalidraw.'], filmAborted: [0, 'errors.'],
 }
 function namedIn(source) {
   const names = [], ast = parse(source, { sourceType: 'module', plugins: ['jsx'] })

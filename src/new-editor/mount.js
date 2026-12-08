@@ -174,7 +174,7 @@ export async function mountNewEditor(host, {
       media: {
         replace: id => media?.chooseReplacement(id), download: file => saveOriginal(document, file),
         annotate: (kind, id) => annotations[kind](id), exportPage: createPageExport({ session, document, host: canvas }),
-        exportSlides: createSlidesExport({ session, channel, document, host: canvas, theme: () => interaction.state.get().theme }),
+        exportSlides: createSlidesExport({ session, channel, document, host: canvas, theme: () => interaction.state.get().theme, language }),
         editPage: id => pageEdit.begin(id), finishPageEdit: id => pageEdit.finish(id),
         slidePage: (place, options) => {
           const page = mountSlidePage(place, { ...options, store: session.store, loadGeneratedFrame, language: interaction.state.get().language })

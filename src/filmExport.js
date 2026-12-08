@@ -1,8 +1,9 @@
-import {openFilmExportSession} from './filmExportSession.js'
+import {filmAborted,openFilmExportSession} from './filmExportSession.js'
 import { AudioBufferSource, BufferTarget, CanvasSource, Mp4OutputFormat, Output, Quality, canEncodeAudio, canEncodeVideo } from 'mediabunny'
 import { legacyAudioScript, waitForFilmTask } from '../content-channel/index.js'
 import { COWART_FILM_FPS } from './filmTimeline.js'
 import { COWART_FILM_EXPORT_PIXEL_RATIO, filmExportDimensions } from './filmExportSize.js'
+import { appError, appFault } from './app-language.js'
 
 export { filmExportDimensions } from './filmExportSize.js'
 
@@ -16,19 +17,21 @@ export function withFilmExportBootstrap(html, duration) {
   return '<!doctype html>\n' + doc.documentElement.outerHTML
 }
 
+const cancelled = () => filmAborted('filmCancelled')
+
 export async function renderCowartFilmMp4({ html, width, height, duration, onProgress = () => {}, signal, taskTimeout = 15000, sourceUrl }) {
-  if (!Number.isFinite(duration) || duration <= 0 || duration > 120) throw new Error('影片时长必须为 1–120 秒。')
+  if (!Number.isFinite(duration) || duration <= 0 || duration > 120) throw appFault('film', 'A film must be 1 to 120 seconds long.')
   const size = filmExportDimensions(width, height)
   const videoQuality = new Quality({ bitrate: 5_000_000 * COWART_FILM_EXPORT_PIXEL_RATIO ** 2 })
   const audioQuality = new Quality({ bitrate: 192_000 })
   let options = { signal, timeout: taskTimeout }
   if (!await waitForFilmTask(() => canEncodeVideo('avc', { ...size, frameRate: COWART_FILM_FPS, quality: videoQuality }), options)) {
-    throw new Error('当前浏览器不支持 H.264 MP4 编码，请使用支持 WebCodecs 的新版浏览器导出。')
+    throw appError('filmVideoCodec')
   }
   if (!await waitForFilmTask(() => canEncodeAudio('aac', { numberOfChannels: 2, sampleRate: 48000, quality: audioQuality }), options)) {
-    throw new Error('当前浏览器不支持 AAC 音频编码，无法导出带音乐的 MP4。')
+    throw appError('filmAudioCodec')
   }
-  const checkCanceled = () => { session?.check(); if (signal?.aborted) throw new DOMException('已取消影片导出。', 'AbortError') }
+  const checkCanceled = () => { session?.check(); if (signal?.aborted) throw cancelled() }
   let output, session, canvas, videoSource, audioSource
   try {
     checkCanceled()
@@ -36,7 +39,7 @@ export async function renderCowartFilmMp4({ html, width, height, duration, onPro
     session = await openFilmExportSession({html:withFilmExportBootstrap(html,duration),width,height,duration,sourceUrl},options)
     options=session.options
     const audio = await session.audio()
-    if (!audio?.getChannelData || Math.abs(audio.duration - duration) > 0.05) throw new Error('影片音轨无效或时长不匹配。')
+    if (!audio?.getChannelData || Math.abs(audio.duration - duration) > 0.05) throw appError('filmSoundtrackInvalid')
     // Normalize to the encoder configuration, including mono/custom-rate scores.
     const offline = new OfflineAudioContext(2, Math.ceil(duration * 48000), 48000)
     const source = offline.createBufferSource()
@@ -48,7 +51,7 @@ export async function renderCowartFilmMp4({ html, width, height, duration, onPro
     for (let channel = 0; channel < soundtrack.numberOfChannels && !audible; channel++) {
       audible = soundtrack.getChannelData(channel).some((sample) => Math.abs(sample) > 0.0001)
     }
-    if (!audible) throw new Error('未获得影片音乐或音效，请重新生成包含完整 renderAudio 音轨的影片。')
+    if (!audible) throw appError('filmSilent')
     checkCanceled()
     canvas = document.createElement('canvas')
     Object.assign(canvas, size)

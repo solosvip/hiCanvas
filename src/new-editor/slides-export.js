@@ -3,7 +3,7 @@ import { captureGeneratedPage, readGeneratedPage, renderCanvasExport } from '../
 import { cowartImageSlideHtml, cowartSlidesPlayerHtml, slidesExportName } from '../slides-export-html.js'
 import { bytesDataUrl } from './data-url.js'
 import { pageAddress, pagePixelRatio } from './page-export.js'
-import { appError } from '../app-language.js'
+import { appError, appWords } from '../app-language.js'
 
 const most = { pages: 200, bytes: 20 * 1024 * 1024 }
 const pageName = (index, ending) => `page-${String(index + 1).padStart(2, '0')}.${ending}`
@@ -17,10 +17,12 @@ const textUrl = (text, type) => bytesDataUrl(type, new TextEncoder().encode(text
 // 'html': pages/page-01.html and on (a picture as a page of its own), with what they use put in them
 // by the service (`channel.prepareSlides`), then Play.html, which turns them; it says which online
 // addresses they still need (`online`). At most 200 pages and 20 MiB of HTML, as the old one's.
+// What a person reads in the files is in the 界面语言 at the moment of the export, `language()`
+// (#547): a set with no name is exported as「AI 幻灯片」or「AI Slides」, and the pages are marked so.
 // `render`, `capture`, `read` and `fetch` stand in for the renderer's and the browser's in tests.
 export function createSlidesExport({
-  session, channel, document, host, theme, render = renderCanvasExport, capture = captureGeneratedPage, read = readGeneratedPage,
-  fetch = (...args) => globalThis.fetch(...args),
+  session, channel, document, host, theme, language = () => 'zh-cn', render = renderCanvasExport, capture = captureGeneratedPage,
+  read = readGeneratedPage, fetch = (...args) => globalThis.fetch(...args),
 }) {
   async function imageUrl(shape, signal) {
     const src = shape.props.assetId ? session.store.get(shape.props.assetId)?.props.src : null
@@ -45,7 +47,8 @@ export function createSlidesExport({
     if (!isSlidesContainer(slides)) throw appError('chooseSlides')
     const pages = getSlidesPages(slides, session.store.allRecords())
     if (!pages.length) throw appError('slidesEmpty')
-    let directoryName = slidesExportName(slides)
+    const said = language()
+    let directoryName = slidesExportName(slides, appWords(said).slidesExport.untitled)
     // The first file makes the folder; the rest go where the service put it.
     const save = async (file, first) => {
       signal?.throwIfAborted()
@@ -64,7 +67,7 @@ export function createSlidesExport({
     for (const [index, shape] of pages.entries()) {
       const generated = isGeneratedHtmlEmbed(shape)
       const html = generated ? await read(shape, { signal, pictures: false })
-        : cowartImageSlideHtml(await imageUrl(shape, signal), `${directoryName} · ${index + 1}`)
+        : cowartImageSlideHtml(await imageUrl(shape, signal), `${directoryName} · ${index + 1}`, said)
       bytes += new TextEncoder().encode(html).length
       if (written.length >= most.pages || bytes > most.bytes) throw appError('slidesTooLarge')
       written.push({ html, sourceUrl: generated ? pageAddress(shape) ?? undefined : undefined })
@@ -76,7 +79,7 @@ export function createSlidesExport({
       files.push(`pages/${pageName(index, 'html')}`)
       await save({ dataUrl: textUrl(html, 'text/html'), subdirectory: 'pages', fileName: pageName(index, 'html'), mimeType: 'text/html' }, index === 0)
     }
-    const player = cowartSlidesPlayerHtml(directoryName, files, prepared.playerScript)
+    const player = cowartSlidesPlayerHtml(directoryName, files, prepared.playerScript, said)
     await save({ dataUrl: textUrl(player, 'text/html'), fileName: 'Play.html', mimeType: 'text/html' })
     return { online: prepared.externalResources ?? [] }
   }

@@ -1,8 +1,12 @@
 // 基于 Cowart 38bdafeff47374ddbc11b12bddbc4f1f4cf14587 的 App.jsx 按职责拆分；MIT，© 2026 Twox。
 // What a slide set exported as HTML is made of (C36, #443): the old app's (src/editor/exports.jsx) and the
-// new editor's host (src/new-editor/slides-export.js) write the same files from here.
+// new editor's host (src/new-editor/slides-export.js) write the same files from here. What a person
+// reads in them is in the 界面语言 at the moment of the export (`language`, #547); the old app's in
+// 简体中文, as they were.
+import { appFault, appWords } from './app-language.js'
+
 // The folder a slide set is exported into: its name, or what a new set is called.
-export function slidesExportName(slidesShape, fallback = 'AI 幻灯片') {
+export function slidesExportName(slidesShape, fallback = appWords('zh-cn').slidesExport.untitled) {
   const name = String(slidesShape?.props?.name || '').trim()
   return name || fallback
 }
@@ -13,11 +17,11 @@ export function escapeHtmlText(value) {
     .replaceAll('>', '&gt;')
 }
 // A picture page as a page of its own, filling the window on black.
-export function cowartImageSlideHtml(dataUrl, title) {
+export function cowartImageSlideHtml(dataUrl, title, language = 'zh-cn') {
   const safeDataUrl = JSON.stringify(dataUrl).replaceAll('<', '\\u003c')
   const safeTitle = JSON.stringify(title).replaceAll('<', '\\u003c')
   return `<!doctype html>
-<html lang="zh-CN">
+<html lang="${appWords(language).slidesExport.lang}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -45,17 +49,19 @@ const playerStyle = Object.freeze({
   states: '    button:hover{background:#ffffff26}button:disabled{opacity:.35;cursor:default}'
     + '.count{min-width:42px;text-align:center;font-size:12px;font-variant-numeric:tabular-nums}',
 })
-const playerControls = '  <nav class="controls" id="controls" aria-label="翻页控制"><button id="prev" aria-label="上一页">‹</button>'
-  + '<span class="count" id="count"></span><button id="next" aria-label="下一页">›</button></nav>'
+const playerControls = ({ pages, previous, next }) => `  <nav class="controls" id="controls" aria-label="${pages}">`
+  + `<button id="prev" aria-label="${previous}">‹</button><span class="count" id="count"></span><button id="next" aria-label="${next}">›</button></nav>`
 const playerLayout = "    function layout(){const scale=Math.min(innerWidth/1024,innerHeight/576);canvas.style.left=(innerWidth-1024*scale)/2+'px';"
   + "canvas.style.top=(innerHeight-576*scale)/2+'px';canvas.style.transform='scale('+scale+')'}"
 
 // Play.html beside the pages, which turns them with the keys and the pointer.
-export function cowartSlidesPlayerHtml(slidesName, pageFiles, isolatedScript) {
+export function cowartSlidesPlayerHtml(slidesName, pageFiles, isolatedScript, language = 'zh-cn') {
+  if (!isolatedScript) throw appFault('slides-player', 'The offline slides player script is not ready.')
+  const words = appWords(language).slidesExport
   const safeTitle = JSON.stringify(slidesName).replaceAll('<', '\\u003c')
   const safePages = JSON.stringify(pageFiles).replaceAll('<', '\\u003c')
-  const player = `<!doctype html>
-<html lang="zh-CN">
+  return `<!doctype html>
+<html lang="${words.lang}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -72,7 +78,7 @@ ${playerStyle.states}
 </head>
 <body>
   <main class="stage" id="stage"><div class="canvas" id="canvas"><iframe id="slide" title="Slides player"></iframe></div></main>
-${playerControls}
+${playerControls(words)}
   <script>${(isolatedScript + `
     document.title=${safeTitle}+' · Play';
     const canvas=document.getElementById('canvas');
@@ -82,6 +88,4 @@ ${playerLayout}
   `).replaceAll('</script','<\\/script')}</script>
 </body>
 </html>`
-  if (!isolatedScript) throw new Error('离线播放器模块尚未就绪。')
-  return player
 }
