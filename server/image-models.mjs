@@ -13,9 +13,9 @@ export function validateBaseUrl(value) {
   return url.href.replace(/\/+$/, '')
 }
 
-// `field`: which, by its name in the service's words (models.fields).
+// `field`: which, as the service says it (models.fields).
 function textField(value, field, max = 256) {
-  if (typeof value !== 'string' || !value.trim() || value.length > max) throw serviceError('models.fieldLength', [serviceSaid(`models.fields.${field}`), max])
+  if (typeof value !== 'string' || !value.trim() || value.length > max) throw serviceError('models.fieldLength', [field, max])
   return value.trim()
 }
 
@@ -74,8 +74,8 @@ export function createModelStore(settingsDir) {
           throw serviceError('models.keyAgain')
         }
         const model = {
-          id: previous?.id || randomUUID(), name: textField(body.name, 'name', 80), protocol, baseUrl,
-          model: textField(body.model, 'model'),
+          id: previous?.id || randomUUID(), name: textField(body.name, serviceSaid('models.fields.name'), 80), protocol, baseUrl,
+          model: textField(body.model, serviceSaid('models.fields.model')),
           apiKey: body.clearApiKey ? '' : (newKey || previous?.apiKey || '')
         }
         if (previous) state.models[state.models.indexOf(previous)] = model

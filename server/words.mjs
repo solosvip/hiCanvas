@@ -24,8 +24,9 @@ export function describeService(said, language) {
   if (!isServiceWording(said.wording)) return describeEdit(said, language, other)
   const sentence = sentenceAt(serviceWords(language), said.wording.key.slice(prefix.length))
   if (typeof sentence === 'string') return sentence
-  // A name the table lacks (a test holds every name the service uses to both tables): its message.
-  if (typeof sentence !== 'function') return ownMessage(said)
+  // A name the table lacks (a test holds every name the service uses to both tables): its message,
+  // or the name itself, never an empty answer.
+  if (typeof sentence !== 'function') return ownMessage(said) || said.wording.key.slice(prefix.length)
   const fill = value => Array.isArray(value) ? value.map(fill) : isSaid(value) ? describeService(value, language) : value
   return sentence(...(Array.isArray(said.wording.values) ? said.wording.values : []).map(fill))
 }
@@ -38,7 +39,7 @@ export function serviceSaid(key, values = []) {
 }
 
 // A request turned down, in the service's words: answered with `status`, `extra` its other
-// properties (storage, revision). As httpError (file-lock.mjs), with how to say it.
+// properties (storage, revision).
 export function serviceError(key, values = [], status = 400, extra = {}) {
   const { message, wording: worded } = serviceSaid(key, values)
   return Object.assign(new Error(message), { status, ...extra, wording: worded })

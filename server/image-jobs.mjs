@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import { readdir } from 'node:fs/promises'
 import { readJsonFile, writeJsonAtomic } from './storage.mjs'
-import { httpError } from './file-lock.mjs'
 import { CanvasEditError } from '../engine/index.js'
 import { createCanvasMedia } from './canvas-media.mjs'
 import { createImageResults } from './image-results.mjs'
@@ -20,7 +19,8 @@ async function commitCommands(workspace, id, revision, createCommands) {
   try { return await workspace.submitCommands(id, revision, 'image-jobs', createCommands) }
   catch (error) {
     if (!(error instanceof CanvasEditError)) throw error
-    throw Object.assign(httpError(error.message, error.code === 'conflict' ? 409 : 400), error.wording && { wording: error.wording })
+    const status = error.code === 'conflict' ? 409 : 400
+    throw Object.assign(new Error(error.message), { status }, error.wording && { wording: error.wording })
   }
 }
 

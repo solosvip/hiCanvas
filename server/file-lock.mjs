@@ -4,10 +4,6 @@ import { DatabaseSync } from 'node:sqlite'
 import { setTimeout as delay } from 'node:timers/promises'
 import { serviceError } from './words.mjs'
 
-export function httpError(message, status = 400, extra = {}) {
-  return Object.assign(new Error(message), { status, ...extra })
-}
-
 // SQLite 的进程锁由系统在崩溃时释放；不靠删除 PID 文件接管锁。
 // 画板数据仍用原子 JSON 保存，数据库只承载互斥锁。
 export async function withFileLock(path, operation) {

@@ -79,6 +79,8 @@ test('SVG 净化时拿掉的东西和拒收的原因，按请求的语言说', a
   assert.deepEqual(en.body.warnings, zh.body.warnings.map(note => serverTextEn.svg.removed[Object.keys(serverText.svg.removed)
     .find(key => serverText.svg.removed[key] === note)]))
   assert.ok(en.body.warnings.every(note => !hasChinese(note)), JSON.stringify(en.body.warnings))
+  // Shown one after another with a space between (the app's notes), each is a sentence of its own.
+  for (const note of Object.values(serverTextEn.svg.removed)) assert.match(note, /^[A-Z].*\.$/, note)
   const refused = await api(path, 'POST', { purpose: 'file-import-prepare', dataUrl: data('<svg') }, english)
   assert.deepEqual([refused.status, refused.body.error], [400, 'The SVG can’t be used: the XML isn’t closed.'])
   const over = serviceError('svg.invalid', [serviceSaid('svg.reasons.overLimit', ['nodes'])])
@@ -153,6 +155,8 @@ test('服务用到的每一句都在中英两张表里；英文表里没有一�
     }
   }
   assert.ok(named.length > 200, `只找到 ${named.length} 处`)
+  // Were one missing all the same, the answer names it rather than saying nothing.
+  assert.equal(describeService(serviceSaid('boards.nothingLikeThis'), 'en'), 'boards.nothingLikeThis')
   for (const key of named) {
     for (const table of [serverText, serverTextEn]) assert.ok(['string', 'function'].includes(typeof sentenceAt(table, key)), key)
   }

@@ -34,8 +34,9 @@ async function jsonRequest(url, options, signal) {
   if (!response.ok) {
     await response.body?.cancel()
     // 不回显供应商原始响应，避免其把 Authorization、地址参数或参考图带回界面/日志。
-    const advice = response.status === 401 || response.status === 403 ? 'key' : response.status === 429 ? 'quota' : 'format'
-    throw serviceError('images.httpStatus', [response.status, serviceSaid(`images.advice.${advice}`)], 502)
+    const advice = response.status === 401 || response.status === 403 ? serviceSaid('images.advice.key')
+      : response.status === 429 ? serviceSaid('images.advice.quota') : serviceSaid('images.advice.format')
+    throw serviceError('images.httpStatus', [response.status, advice], 502)
   }
   try { return JSON.parse((await limitedBytes(response, IMAGE_LIMIT * 2)).toString()) }
   catch (error) { if (error.status) throw error; throw serviceError('images.answerInvalid', [], 502) }
