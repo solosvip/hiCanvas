@@ -2,7 +2,7 @@
 // (spec #536): areas of the page, and sentences another layer says wherever they show (the local
 // service's, the content channel's). Chinese found there is listed apart and does not fail the
 // check; words cut off or sticking out there still do. A ticket that brings its English takes its
-// lines out; #548 releases the language only when both lists are empty.
+// lines out. Since #548 released the language, both lists stay empty (language-check.test.mjs).
 const areas = {}
 const sentences = {
 }

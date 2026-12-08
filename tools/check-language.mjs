@@ -34,9 +34,8 @@ const exceptions = Object.freeze([
 
 // Parts whose words are not in tables yet, each with the ticket that moves them (spec #536). A
 // path ending in `/` is the whole folder, `/*` only the files right in it. A ticket done takes
-// its rows away; #548 releases the language only when none is left.
-export const pendingLanguage = Object.freeze([
-])
+// its rows away. Since #548 released the language, none may be left (language-check.test.mjs).
+export const pendingLanguage = Object.freeze([])
 
 const scanned = /^(?:ui|src|engine|renderer|content-channel|server|desktop|model|bin|mcp)\/.+\.(?:[cm]?js|jsx)$/
 const chinese = /[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\u3000-\u303f\uff00-\uffef]/

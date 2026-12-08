@@ -19,6 +19,9 @@ import * as enDesktop from '../desktop/text-en.mjs'
 import * as zhServer from '../server/text.mjs'
 import * as enServer from '../server/text-en.mjs'
 import { checkVisibleChinese, chineseText, compareTextTables, covers, hasChinese, languageScope, pendingLanguage, textTables } from './check-language.mjs'
+import { pending } from './ui-preview/english-pending.mjs'
+import { languageReleased } from '../src/new-editor/language.js'
+import { shellLanguageReleased } from '../desktop/language.mjs'
 
 // #537: the two checks that keep the app's words in tables with their English (spec #536).
 const root = fileURLToPath(new URL('../', import.meta.url))
@@ -118,4 +121,10 @@ test('界面层的英文表里没有一个中文字，句子填上值以后也�
   assert.ok(words.length > 400, `英文表只有 ${words.length} 句`)
   assert.deepEqual(words.filter(hasChinese), [])
   assert.equal(enUi.uiTextEn.slidesShow.deck('AI 幻灯片'), 'AI Slides', '新版建的幻灯片名字是中文的默认名，英文下也是默认名')
+})
+
+test('放出以后，没有一处还等着别的工单做英文：两张待做名单都只能是空的（#548）', () => {
+  assert.deepEqual([languageReleased, shellLanguageReleased], [true, true])
+  assert.deepEqual(pendingLanguage, [], '语言检查的待做名单')
+  assert.deepEqual([pending.areas, pending.sentences], ['', []], '英文排版检查的待做名单')
 })
