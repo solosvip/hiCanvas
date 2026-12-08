@@ -16,6 +16,19 @@ test('网址模型保留实测 YouTube 起始时间和显示参数，并给出�
   assert.deepEqual(result.size, [800, 450])
 })
 
+test('Val Town 拿掉以后：画板上已有的 Val Town 嵌入照旧认得、照旧显示，可以转成书签；书签不能再转回嵌入，对话框也不能再选它（#443）', () => {
+  const url = 'https://www.val.town/v/demo/app'
+  const embed = model.resolveEmbedUrl(url)
+  assert.equal(embed?.id, 'G09')
+  assert.equal(model.isEmbedServiceAvailable('G09'), false)
+  assert.equal(model.isEmbedServiceAvailable('G13'), true)
+  assert.equal(resolveExternalEmbed(url)?.service.id, 'G09', '渲染层照旧画它')
+  assert.deepEqual(engine.planUrlConversion({ type: 'embed', props: { url: embed.url }, meta: {} }, 'bookmark').type, 'bookmark')
+  assert.throws(() => engine.planUrlConversion({ type: 'bookmark', props: { url }, meta: {} }, 'embed'), { message: '此书签没有可用的嵌入服务。' })
+  assert.throws(() => engine.planUrlInsertion(url, { source: 'dialog', serviceId: 'G09' }), { message: '此嵌入服务暂不可用。' })
+  assert.equal(engine.planUrlInsertion('https://youtu.be/demo', { source: 'dialog', serviceId: 'G13' }).type, 'embed')
+})
+
 test('网址插入只经一个语义命令创建默认嵌入或无图书签，落点在指定page的视口中心', () => {
   for (const [url, source, type, size] of [
     ['https://youtu.be/demo?t=73', 'url', 'embed', [800, 450]],
@@ -24,6 +37,9 @@ test('网址插入只经一个语义命令创建默认嵌入或无图书签，�
     ['http://www.youtube.com/watch?v=demo', 'iframe', 'bookmark', [300, 46]],
     ['https://example.invalid/demo', 'iframe', 'bookmark', [300, 46]],
     ['https://gist.github.com/demo/0123456789abcdef0123456789abcdef', 'url', 'embed', [720, 500]],
+    // Val Town is off 创建嵌入 (#443): its address makes a bookmark whichever way it comes.
+    ['https://www.val.town/v/demo/app', 'url', 'bookmark', [300, 46]],
+    ['https://www.val.town/v/demo/app', 'iframe', 'bookmark', [300, 46]],
   ]) {
     const initial = model.createCanvasSnapshot(), pageId = Object.values(initial.store).find(r => r.typeName === 'page').id
     const result = engine.executeCanvasCommands(initial, [{ type: 'insert_url', id: 'shape:new-url', url, source, pageId, point: { x: 500, y: 350 } }])

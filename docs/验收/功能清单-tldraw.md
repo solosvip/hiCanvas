@@ -249,7 +249,7 @@ G05–G22 各自是一种服务。触发均为「主菜单 → 插入嵌入（Mo
 | G06 | Figma | 嵌入对话框选 Figma/粘贴匹配 URL | 创建 Figma 嵌入 | `T/defaultEmbedDefinitions.ts#DEFAULT_EMBED_DEFINITIONS(figma)` | 是（H5）；在线效果未核实 |
 | G07 | Canva | 同上选 Canva | 创建 Canva 嵌入 | `T/defaultEmbedDefinitions.ts#DEFAULT_EMBED_DEFINITIONS(canva)` | 是（H5）；在线效果未核实 |
 | G08 | Google Maps | 同上选 Google Maps | 创建地图嵌入 | `T/defaultEmbedDefinitions.ts#DEFAULT_EMBED_DEFINITIONS(google_maps)` | 是（H5）；在线效果未核实 |
-| G09 | Val Town | 同上选 Val Town | 创建 Val Town 嵌入 | `T/defaultEmbedDefinitions.ts#DEFAULT_EMBED_DEFINITIONS(val_town)` | 是（H5）；在线效果未核实 |
+| G09 | Val Town | 同上选 Val Town | 创建 Val Town 嵌入 | `T/defaultEmbedDefinitions.ts#DEFAULT_EMBED_DEFINITIONS(val_town)` | 有意差异：新界面不再列出、新贴的地址变书签，画板上已有的照旧显示（#443，用户 2026-12-08 定） |
 | G10 | CodeSandbox | 同上选 CodeSandbox | 创建沙盒嵌入 | `T/defaultEmbedDefinitions.ts#DEFAULT_EMBED_DEFINITIONS(codesandbox)` | 是（H5）；在线效果未核实 |
 | G11 | Codepen | 同上选 Codepen | 创建 Codepen 嵌入 | `T/defaultEmbedDefinitions.ts#DEFAULT_EMBED_DEFINITIONS(codepen)` | 是（H5）；在线效果未核实 |
 | G12 | Scratch | 同上选 Scratch | 创建 Scratch 嵌入；定义不允许普通调整尺寸 | `T/defaultEmbedDefinitions.ts#DEFAULT_EMBED_DEFINITIONS(scratch)` | 是（H5）；在线效果未核实 |
@@ -2144,7 +2144,7 @@ F23/F24在独立export合成预览由编辑动作表登记，右键/编辑菜单
 
 ## 新界面的「创建嵌入」对话框（#443 第七部分）
 
-主菜单「创建嵌入」或 ⌘I 打开它（`ui/embed-dialog.js`，和「编辑链接」同一身的对话框，宽 300、标题下不画线）。先是一列服务，每个一行（菜单行那样，指针移上去铺一块浅底）：tldraw、Figma、Canva、Google Maps、Val Town、CodeSandbox、CodePen、Scratch、YouTube、Google Calendar、Google Slides、GitHub Gist、Replit、Felt、Spotify、Vimeo、Observable、Desmos；窗口矮时列表滚动。打开时焦点在关闭按钮，下一个 Tab 是列表。按一个服务，同一个对话框换成「创建嵌入 — 服务名」：URL 输入框（焦点在这）和下面一行说明，底下左边「返回」、右边「取消」「创建」。没写时说「粘贴网站 URL 创建嵌入。」，这个服务认不出的地址说「我们无法从该 URL 创建嵌入。」（红字），认得出时这一行空着、「创建」变蓝能按。「创建」或在输入框里回车，按服务的大小在视野正中放一个嵌入并选中它，地址照写的存；「返回」回到列表，「取消」、关闭按钮、Esc、点暗下去的画板都不建；关掉后焦点回到画板，按键直接作用于画板。
+主菜单「创建嵌入」或 ⌘I 打开它（`ui/embed-dialog.js`，和「编辑链接」同一身的对话框，宽 300、标题下不画线）。先是一列服务，每个一行（菜单行那样，指针移上去铺一块浅底）：tldraw、Figma、Canva、Google Maps、CodeSandbox、CodePen、Scratch、YouTube、Google Calendar、Google Slides、GitHub Gist、Replit、Felt、Spotify、Vimeo、Observable、Desmos（没有 Val Town，见下面 #443 一节）；窗口矮时列表滚动。打开时焦点在关闭按钮，下一个 Tab 是列表。按一个服务，同一个对话框换成「创建嵌入 — 服务名」：URL 输入框（焦点在这）和下面一行说明，底下左边「返回」、右边「取消」「创建」。没写时说「粘贴网站 URL 创建嵌入。」，这个服务认不出的地址说「我们无法从该 URL 创建嵌入。」（红字），认得出时这一行空着、「创建」变蓝能按。「创建」或在输入框里回车，按服务的大小在视野正中放一个嵌入并选中它，地址照写的存；「返回」回到列表，「取消」、关闭按钮、Esc、点暗下去的画板都不建；关掉后焦点回到画板，按键直接作用于画板。
 
 | 条目 | 新编辑器上的覆盖 | 守卫 |
 | --- | --- | --- |
@@ -2568,3 +2568,15 @@ AI 图片框生图失败时框上那句原因，英文下是英文，换回中�
 | AI 已自测及防止的问题 | 需用户验证（操作 → 期望） |
 | --- | --- |
 | `tools/new-editor-language.test.mjs`：总开关打开；电脑是英文的新用户是英文、电脑是中文的新用户是中文、旧版写过中文的老用户仍是中文、选过英文的照旧——防放出后老用户被换成英文；按应用打开窗口的方式读记录和电脑语言，结果相同；关着时一律中文。`tools/desktop-language.test.mjs`：外壳和页面的总开关一起打开。`tools/language-check.test.mjs`：放出以后语言检查和英文排版检查的两张待做名单都只能是空的——防还有地方没做完英文就放出；语言名字的例外写明理由。真机 `host`：在一处改动没存上时从主菜单换成英文、再换回中文，子菜单两行各用自己的文字、当前那项打勾，提示换成英文且没有一个中文字，形状位置、视角、画布都不变，选中和视角没有另存，换回后提示和原来一字不差，服务恢复后那处改动照样存上——防换语言丢改动、重载画布。真机 `main-menu`：主菜单和旧版读数整行比，「语言」一行不再拿掉。 | 主菜单 → 语言 → English：整个界面换成英文，画板不动 → 再选 简体中文 换回。关掉再打开应用：还是上次选的语言。 |
+
+## 创建嵌入不再列出 Val Town（#443，用户 2026-12-08 定）
+
+Val Town 官网写着 2027-01-10 关停，用户定现在就拿掉，不等到那天。
+- 「创建嵌入」的列表里没有 Val Town，其余 17 家的先后不变。
+- 往画板上贴 Val Town 的地址，做成普通书签，不再新建嵌入；书签也不能再「转成嵌入」。
+- 画板上已经嵌着的 Val Town 照旧显示、照旧能调大小，也能转成书签。
+- 新旧对照里，旧版那一行记为有意差异：它下面的行、列表高度和对话框的位置照少一行比。
+
+| AI 已自测及防止的问题 | 需用户验证（操作 → 期望） |
+| --- | --- |
+| `tools/ui-embed-dialog.test.mjs`：列表里的 17 家里没有 Val Town，选它说「此嵌入服务暂不可用。」——防列表还带着它。`server/engine-embeds.test.mjs`：Val Town 地址不论粘贴还是从网页框贴进来都是书签；已有的 Val Town 嵌入照旧认得、渲染层照旧画它、能转成书签；书签转嵌入和对话框选它都被拒——防已有的嵌入跟着消失，或换条路又新建出来。真机检查 embed-dialog 和旧版读数照少一行比。 | 创建嵌入 → 列表里找不到 Val Town；往画板上贴一个 Val Town 地址 → 出来的是书签。 |

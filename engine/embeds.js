@@ -1,4 +1,4 @@
-import { normalizeHttpUrl, resolveEmbedUrl } from '../model/index.js'
+import { normalizeHttpUrl, resolveEmbedUrl, isEmbedServiceAvailable } from '../model/index.js'
 import { editError, editSaid } from './words.js'
 
 // A pure plan: no metadata fetch, browser node or frame permissions cross this
@@ -8,10 +8,12 @@ export function planUrlInsertion(value, { source = 'url', serviceId = null } = {
   const url = normalizeHttpUrl(value)
   if (!url) throw editError('fullUrl')
   const embed = resolveEmbedUrl(url)
+  if (source === 'dialog' && !isEmbedServiceAvailable(serviceId)) throw editError('embed.unavailable')
   if (source === 'dialog' && (!embed || embed.id !== serviceId)) throw editError('embed.wrongService')
   // The isolated legacy paste probe intentionally creates a bookmark for a
-  // tldraw URL; the explicit iframe/dialog entry still creates its embed.
-  const useEmbed = embed && !(source === 'url' && embed.id === 'G05')
+  // tldraw URL; the explicit iframe/dialog entry still creates its embed. A service
+  // taken off 创建嵌入 (#443) makes a bookmark whichever way its address comes.
+  const useEmbed = embed && isEmbedServiceAvailable(embed.id) && !(source === 'url' && embed.id === 'G05')
   const notice = source === 'iframe' && !useEmbed
     ? Object.freeze({ source: 'clipboard', ...editSaid('embed.bookmarkFallback'), counts: Object.freeze({ bookmarkFallbacks: 1 }) })
     : null
@@ -24,6 +26,6 @@ export function planUrlConversion(shape, to) {
   if (shape.meta?.cowartHtmlDraft === true || shape.meta?.cowartHtmlDraftAssetUrl || !normalizeHttpUrl(shape.props.url)) throw editError('embed.generated')
   if (to === 'bookmark') return Object.freeze({ type: to, url: normalizeHttpUrl(shape.props.url), size: Object.freeze([300, 46]) })
   const embed = resolveEmbedUrl(shape.props.url)
-  if (!embed) throw editError('embed.noService')
+  if (!embed || !isEmbedServiceAvailable(embed.id)) throw editError('embed.noService')
   return Object.freeze({ type: to, url: embed.url, size: embed.size })
 }

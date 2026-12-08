@@ -59,7 +59,12 @@ const services = [
   entry('G21', 'Observable', [720, 500], u => at(u, 'observablehq.com', /^\/embed\/(?:@[^/]+\/[^/]+|[^/]+)$/) || at(u, 'observablehq.com', /^\/(?:d\/[^/]+|@[^/]+\/[^/]+)$/), u => u.pathname.startsWith('/embed/') ? u.href : `https://observablehq.com/embed/${u.pathname.startsWith('/d/') ? u.pathname.slice(3) : u.pathname.slice(1)}?cell=*`),
   entry('G22', 'Desmos', [700, 450], u => at(u, 'www.desmos.com', /^\/calculator\/[a-z0-9]{10}$/) && !u.hash && ['', '?embed'].includes(u.search), u => u.search ? u.href : u.href + '?embed'),
 ]
-export const EMBED_SERVICES = Object.freeze(services.map(({ id, name, size }) => Object.freeze({ id, name, size, available: true })))
+// Services 创建嵌入 no longer offers and no address makes anew; their embeds already on a board still
+// show. Val Town shuts down on 2027-01-10, and the user chose on 2026-12-08 to take it off now (#443).
+const retired = new Set(['G09'])
+export const EMBED_SERVICES = Object.freeze(services.map(({ id, name, size }) => Object.freeze({ id, name, size, available: !retired.has(id) })))
+// Whether a new embed of this service can be made: listed in 创建嵌入, or made from a pasted address.
+export const isEmbedServiceAvailable = id => services.some(service => service.id === id) && !retired.has(id)
 export const getEmbedServiceConstraints = id => services.find(s => s.id === id)?.value || null
 
 function decoded(value) {
