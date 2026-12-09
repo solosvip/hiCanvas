@@ -50,10 +50,17 @@ function installMenu() {
   const open = { connection: () => skillSetup.showConnection().catch(report), licenses: () => licenseWindow.show().catch(report), switchEditor }
   Menu.setApplicationMenu(Menu.buildFromTemplate(menuTemplate(words().menu, open, editor)))
 }
-// The page saves the board first and refuses when it cannot (src/new-editor/switch.js); then it loads again.
+// The page saves the board first and refuses when it cannot (src/new-editor/switch.js); then it loads again,
+// and an answer cut off by that is not a refusal.
 function switchEditor() {
-  window?.webContents.executeJavaScript("typeof window.hiCanvasSwitchEditor === 'function' ? window.hiCanvasSwitchEditor() : undefined")
-    .catch(error => dialog.showErrorBox(words().cannotSwitch, describeDesktop(error, language.get())))
+  const page = window?.webContents
+  if (!page) return
+  let left = false
+  const leaving = () => { left = true }
+  page.once('did-start-loading', leaving)
+  page.executeJavaScript("typeof window.hiCanvasSwitchEditor === 'function' ? window.hiCanvasSwitchEditor() : undefined")
+    .catch(error => { if (!left) dialog.showErrorBox(words().cannotSwitch, describeDesktop(error, language.get())) })
+    .finally(() => page.removeListener('did-start-loading', leaving))
 }
 async function showCanvas(link) {
   let url = connection.baseUrl + '/'
