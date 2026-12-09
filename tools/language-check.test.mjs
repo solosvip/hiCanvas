@@ -79,7 +79,7 @@ test('中文只许在文字表、写明的例外和还没做的部分；新写�
   const said = "export const x = '保存'"
   const files = {
     'ui/new-part.js': said, 'model/x.js': said, 'ui/text.js': said, 'ui/text-en.js': said, 'ui/new-part.test.mjs': said,
-    'tools/x.mjs': said, 'src/editor/App.jsx': said, 'mcp/server.mjs': said, 'src/agent-prompts.js': said,
+    'tools/x.mjs': said, 'mcp/server.mjs': said, 'src/agent-prompts.js': said,
     'engine/x.js': said, 'src/x.js': said, 'src/new-editor/x.js': said, 'ui/plain.js': "export const x = 'Save'",
     'ui/broken.js': 'export const = ;',
   }
@@ -89,7 +89,8 @@ test('中文只许在文字表、写明的例外和还没做的部分；新写�
     '新编辑器的宿主（#540）、编辑层的交互和运行时（#542）、应用层的其余部分（#547）做完了，也要报红')
   assert.match(errors[5], /读不懂这个文件/, '读不懂的文件不悄悄放过')
   assert.match(errors[0], /「保存」要放进这一层的文字表，配上英文/)
-  assert.equal(languageScope('src/editor/App.jsx'), 'exception')
+  assert.equal(languageScope('mcp/server.mjs'), 'exception')
+  assert.equal(languageScope('src/editor/App.jsx'), 'checked', '旧编辑器随 #587 拿掉，它的例外也去掉了')
   assert.equal(languageScope('src/new-editor/mount.js'), 'checked')
   assert.equal(languageScope('src/text.js'), 'table')
   assert.equal(languageScope('src/persistenceFeedback.js'), 'checked', '应用层的导出和影片也做完了（#547）')

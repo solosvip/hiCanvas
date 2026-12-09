@@ -1,5 +1,5 @@
 // The film styles, in the old one's order. Each one's name and what it is good for are in the app's
-// tables (legacy.films, #547); what the Agent is told of it, in src/agent-prompts.js.
+// tables (films, #547); what the Agent is told of it, in src/agent-prompts.js.
 export const FILM_STYLES = Object.freeze(['product-launch', 'kinetic-type', 'abstract-physics', 'editorial-story', 'data-flow']
   .map(id => Object.freeze({ id })))
 
