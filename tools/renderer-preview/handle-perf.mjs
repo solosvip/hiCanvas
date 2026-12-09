@@ -1,10 +1,10 @@
 import { performance } from 'node:perf_hooks'
 import { setTimeout as delay } from 'node:timers/promises'
-import { startFrames, stopFrames } from '../perf/frame-probe.mjs'
-import { summarizeFrames } from '../perf/config.mjs'
+import { startFrames, stopFrames, assertInputCoverage } from '../perf/frame-probe.mjs'
+import { summarizeFrames, inputRate } from '../perf/config.mjs'
 
 // Both renderers receive the same selected 96×72 target at fit-all zoom and the
-// same 60Hz corner path. The full 5000-shape document remains mounted/decoded.
+// same corner path at inputRate. The full 5000-shape document remains mounted/decoded.
 // The start point sits 5px outside its bottom-right corner to avoid overlap
 // between corner hit areas at low zoom.
 export async function measureSelectionHandles(target, { renderer, camera, targetId = 'shape:perf-4999', durationMs = 3000, cornerOffset = 5 }) {
@@ -35,8 +35,8 @@ export async function measureSelectionHandles(target, { renderer, camera, target
     button('mouseDown', x, y)
     while (performance.now() - start < durationMs) {
       const progress = Math.min(1, (performance.now() - start) / durationMs)
-      move(x + progress * 40, y + progress * 30, true); inputEvents++; next += 1000 / 60
-      if (next < performance.now()) next = performance.now() + 1000 / 60
+      move(x + progress * 40, y + progress * 30, true); inputEvents++; next += 1000 / inputRate
+      if (next < performance.now()) next = performance.now() + 1000 / inputRate
       await delay(Math.max(1, next - performance.now()))
     }
     const frames = await evaluate(`(${stopFrames.toString()})()`)
@@ -47,6 +47,7 @@ export async function measureSelectionHandles(target, { renderer, camera, target
     if (!legacy && (after.revision !== before.revision || after.commitCalls !== before.commitCalls)) throw new Error('手柄移动途中发生提交。')
     const result = { before, after, inputEvents, raf: summarizeFrames(frames.times, frames.start, frames.end), paint: summarizeFrames(paints, start, end), snapshotsDuringPointer: legacy ? null : after.snapshotReads - before.snapshotReads }
     if (['raf', 'paint'].some(kind => result[kind].frames < 2 || !Number.isFinite(result[kind].fps) || result[kind].fps <= 0)) throw new Error('手柄无有效绘制帧。')
+    assertInputCoverage('手柄', frames)
     return result
   } catch (error) { failure = error; throw error } finally {
     contents.removeListener('paint', paint)

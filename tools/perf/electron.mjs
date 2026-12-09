@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { performance } from 'node:perf_hooks'
 import { setTimeout as delay } from 'node:timers/promises'
 import os from 'node:os'
-import { benchmarkViewport, isolatedDirectories, parseOptions, scratchPath } from './config.mjs'
+import { benchmarkViewport, frameRate, isolatedDirectories, parseOptions, scratchPath } from './config.mjs'
 import { pageObserver, cameraReaderScript } from './observers.mjs'
 import { measureCanvasPhase, waitForSelection } from './canvas-phase.mjs'
 import { measureSelectionHandles } from '../renderer-preview/handle-perf.mjs'
@@ -55,7 +55,7 @@ async function run() {
       const startedAt = new Date().toISOString(), loadBefore = os.loadavg()
       const paints = [], boardWrites = []
       window = new BrowserWindow({ show: false, ...benchmarkViewport, useContentSize: true, webPreferences: { offscreen: true, backgroundThrottling: false, contextIsolation: true, sandbox: true, nodeIntegration: false, partition: `perf-${process.pid}-${i}` } })
-      window.webContents.setFrameRate(60)
+      window.webContents.setFrameRate(frameRate)
       window.webContents.on('paint', () => paints.push(performance.now()))
       const session = window.webContents.session
       session.setPermissionRequestHandler((_contents, _permission, callback) => callback(false))

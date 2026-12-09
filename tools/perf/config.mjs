@@ -5,6 +5,14 @@ import { fileURLToPath } from 'node:url'
 export const repositoryRoot = fileURLToPath(new URL('../../', import.meta.url))
 export const directoryVariables = ['HICANVAS_PROJECT_DIR', 'HICANVAS_CANVAS_DIR', 'HICANVAS_SETTINGS_DIR', 'HICANVAS_DESKTOP_CONFIG_DIR']
 export const benchmarkViewport = Object.freeze({ width: 1280, height: 800 })
+// Offscreen windows draw at frameRate; timed gestures send pointer or wheel input at inputRate (#188).
+// Input at the frame rate itself beats against the frame clock: where the sender's phase lands
+// decides whether each frame gets one new input or none (two then merge into the next frame),
+// and either version fell to 30–37 FPS in some samples with nothing slower to draw. Twice the
+// frame rate gives every frame new input whatever the phase; frame-probe.mjs rejects samples
+// in which frames still went without it.
+export const frameRate = 60
+export const inputRate = 2 * frameRate
 
 function childOf(parent, child) {
   const part = relative(parent, child)

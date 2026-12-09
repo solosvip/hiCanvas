@@ -1,7 +1,7 @@
 import {performance} from 'node:perf_hooks'
 import {setTimeout as delay} from 'node:timers/promises'
-import {benchmarkViewport,summarizeFrames,phaseChanged} from './config.mjs'
-import {startFrames,stopFrames} from './frame-probe.mjs'
+import {benchmarkViewport,summarizeFrames,phaseChanged,inputRate} from './config.mjs'
+import {startFrames,stopFrames,assertInputCoverage} from './frame-probe.mjs'
 import * as probe from './strokes-probe.mjs'
 
 export async function selected(evaluate,fixture){
@@ -41,8 +41,8 @@ export async function measureStrokePhase({name,fixture,contents,paints,evaluate,
         const wheel=12*Math.sin(progress*Math.PI*4)+6*progress
         input({type:'mouseWheel',x:point.x,y:point.y,deltaX:0,deltaY:wheel-lastWheel,modifiers:['control'],canScroll:true});lastWheel=wheel
       }else move(point.x+progress*100,point.y+Math.sin(progress*Math.PI/2)*70,{button:name==='pan'?'middle':'left',modifiers:[name==='pan'?'middleButtonDown':'leftButtonDown']})
-      inputs++;nextInput+=1000/60
-      if(nextInput<performance.now())nextInput=performance.now()+1000/60
+      inputs++;nextInput+=1000/inputRate
+      if(nextInput<performance.now())nextInput=performance.now()+1000/inputRate
       await delay(Math.max(1,nextInput-performance.now()))
     }
   }finally{
@@ -53,5 +53,6 @@ export async function measureStrokePhase({name,fixture,contents,paints,evaluate,
   assertStrokeChange(name,before,after,frames.zoomRange)
   const result={raf:summarizeFrames(frames.times,frames.start,frames.end),paint:summarizeFrames(paints,start,end),zoomRange:frames.zoomRange,inputEvents:inputs,before,after,trace}
   if(result.raf.frames<2||result.paint.frames<2)throw new Error(`${name}没有有效绘制帧。`)
+  assertInputCoverage(name,frames)
   return result
 }

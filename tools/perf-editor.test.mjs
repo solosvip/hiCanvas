@@ -12,8 +12,9 @@ import { observeEditorTarget } from './perf/editor-observation.js'
 import { createFixture } from './perf/fixture.mjs'
 import { assertGesturePreview, assertGestureCommitted } from './perf/gesture-guard.mjs'
 import { comparisonSummary, isFormalComparison } from './perf/comparison.mjs'
-import { measurementPlan } from './perf/config.mjs'
+import { measurementPlan, frameRate, inputRate } from './perf/config.mjs'
 import { measureCanvasPhase } from './perf/canvas-phase.mjs'
+import { startFrames, stopFrames, assertInputCoverage } from './perf/frame-probe.mjs'
 
 test('通用对照默认观察真实编辑器，兼容观察模式仍明确不测拖动', () => {
   assert.equal(pageObserver('preview').canDrag, true)
@@ -114,16 +115,18 @@ test('5000档小目标从未选择状态开始真实拖动，不误中选择框�
   const f = createFixture(5000), transport = memoryTransport(f.snapshot)
   const session = await createEditorSession({ transport, actor: 'small-target' })
   const interaction = createCanvasInteraction({ session, camera: f.viewState.camera, viewport: { w: 1280, h: 800 }, edgeScrolling: false })
-  const paints = [], errors = [], timers = new Set(), probe = pageObserver('preview')
+  const paints = [], errors = [], timers = new Set(), probe = pageObserver('preview'), listeners = new Map()
   let time = 1000
   const browser = { performance, requestAnimationFrame: callback => {
     const timer = setTimeout(() => { timers.delete(timer); paints.push(performance.now()); callback(performance.now()) }, 16)
     timers.add(timer); return timer
-  }, window: { __HICANVAS_RENDERER_PREVIEW__: {
+  }, window: { addEventListener: (type, listener) => listeners.set(type, listener), removeEventListener: type => listeners.delete(type),
+    __HICANVAS_RENDERER_PREVIEW__: {
     inspectTarget: id => observeEditorTarget(session, interaction, transport, id, 0),
     resetCamera: () => interaction.select('clear'),
   }, __hiCanvasPerfCamera: () => interaction.state.get().camera } }
   const contents = { executeJavaScript: async script => runInNewContext(script, browser), sendInputEvent: input => {
+    if (input.type === 'mouseMove') listeners.get('pointermove')?.()
     const type = { mouseDown: 'pointer_down', mouseUp: 'pointer_up', mouseMove: 'pointer_move', keyDown: 'key_down', keyUp: 'key_up' }[input.type]
     const result = interaction.dispatch({ type, key: input.keyCode, point: { x: input.x || 0, y: input.y || 0 }, time: ++time, pointerId: 1, pointerType: 'mouse', button: 0, buttons: input.type === 'mouseUp' ? 0 : 1 })
     if (result?.catch) result.catch(error => errors.push(error))
@@ -134,6 +137,7 @@ test('5000档小目标从未选择状态开始真实拖动，不误中选择框�
     assert.equal(result.during.mode, 'dragging')
     assert.equal(result.after.commitCalls, 1)
     assert.equal(result.after.shape.w, 96); assert.equal(result.after.shape.h, 72)
+    assert.equal(listeners.size, 0, '停帧后页面里不留输入监听')
     assert.deepEqual(errors, [])
   } finally { for (const timer of timers) clearTimeout(timer); interaction.dispose(); session.dispose() }
 })
@@ -189,4 +193,52 @@ test('拖动输入失败仍停帧并取消/释放指针，清理错误不覆盖�
   assert.equal(active, false)
   assert.equal(inputs.filter(input => input.type === 'mouseUp').length, 1)
   assert.ok(inputs.some(input => input.type === 'keyUp' && input.keyCode === 'Escape'))
+})
+
+// #188: a 60Hz sender beside the 60Hz offscreen frame clock left whole runs of frames without new
+// input, depending only on phase; both versions then fell to 30–37 FPS with nothing slower to draw.
+test('手势输入至少是帧率的两倍，每帧都有新输入，与相位无关', () => {
+  assert.ok(inputRate >= 2 * frameRate, `输入${inputRate}Hz对帧率${frameRate}Hz会按相位漏帧`)
+})
+
+test('帧探针只数首个输入之后没收到新输入的帧，停帧时撤掉监听', () => {
+  const listeners = new Map(), frames = [], page = { performance, requestAnimationFrame: callback => frames.push(callback), window: {
+    addEventListener: (type, listener, options) => { assert.equal(options.capture, true); assert.equal(options.passive, true); listeners.set(type, listener) },
+    removeEventListener: type => listeners.delete(type), __hiCanvasPerfCamera: () => ({ z: 1 }) } }
+  const frame = () => frames.shift()(performance.now()), input = type => listeners.get(type)()
+  runInNewContext(`(${startFrames})()`, page)
+  assert.deepEqual([...listeners.keys()].sort(), ['pointermove', 'wheel'])
+  frame(); frame()
+  input('pointermove'); frame()
+  frame()
+  input('wheel'); input('pointermove'); frame()
+  frame(); frame()
+  const result = runInNewContext(`(${stopFrames})()`, page)
+  assert.equal(result.times.length, 7)
+  assert.equal(result.withoutInput, 3, '首个输入前的两帧不算，之后空了三帧')
+  assert.equal(listeners.size, 0)
+})
+
+test('没收到新输入的帧超过边缘两帧加3%时样本作废', () => {
+  const frames = withoutInput => ({ times: Array.from({ length: 150 }), withoutInput })
+  assert.doesNotThrow(() => assertInputCoverage('平移', frames(6)))
+  assert.throws(() => assertInputCoverage('平移', frames(7)), /平移有7\/150帧没收到新输入.*作废/)
+  assert.throws(() => assertInputCoverage('平移', { times: [1, 2] }), /作废/, '探针没数就不能当作每帧都有输入')
+})
+
+test('平移样本里多数帧没收到新输入时拒绝输出帧率', async () => {
+  const camera = { x: 0, y: 0, z: 1 }, probe = { canDrag: false, resetCamera() {}, inspectState: function inspectFake() {} }
+  const pan = async withoutInput => {
+    let reads = 0
+    const times = Array.from({ length: 60 }, (_, i) => i * 16), paints = []
+    const contents = { async executeJavaScript(source) {
+      if (source.includes('function stopFrames')) return { start: 0, end: 1000, times, zoomRange: { min: 1, max: 1 }, withoutInput }
+      if (source.includes('function inspectFake')) {
+        return { camera: { ...camera, x: reads++ ? 50 : 0 }, point: { x: 640, y: 400 }, selected: false, selectedIds: [] }
+      }
+    }, sendInputEvent() { paints.push(performance.now()) } }
+    return measureCanvasPhase({ name: 'pan', fixture: { renderer: 'legacy', targetId: 'shape:test', camera }, contents, paints, probe, durationMs: 100 })
+  }
+  assert.ok((await pan(2)).paint.frames >= 2)
+  await assert.rejects(pan(20), /20\/60帧没收到新输入.*作废/)
 })
