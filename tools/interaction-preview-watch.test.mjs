@@ -67,12 +67,15 @@ test('交互预览：人工默认响应文件改动，自动检查关闭监听�
 test('原生自动检查和性能测量入口显式关闭预览文件监听', async () => {
   // Derive the entries instead of listing them: a new native check (as #128's
   // snapping-check once was) is covered the moment it starts a preview. Only the
-  // two hosts' own command lines are manual previews and keep watching.
+  // two hosts' own command lines are manual previews and keep watching. perf-baseline serves a production
+  // build since #585, which watches nothing, so it is no longer among them.
   const tools = fileURLToPath(new URL('.', import.meta.url)), manual = ['renderer-preview.mjs', 'renderer-preview/service.mjs']
   const files = (await readdir(tools, { recursive: true })).filter(file => file.endsWith('.mjs') && !file.endsWith('.test.mjs') && !manual.includes(file))
   const entries = []
   for (const file of files) if (/\bstart(?:Interaction|Renderer)Preview\s*\(/.test(await readFile(join(tools, file), 'utf8'))) entries.push(relative(tools, join(tools, file)))
-  for (const known of ['renderer-smoke.mjs', 'perf-baseline.mjs', 'renderer-preview/snapping-check.mjs', 'renderer-preview/verify.mjs']) assert.ok(entries.includes(known), `没有找到 ${known}，入口扫描失效。`)
+  for (const known of ['renderer-smoke.mjs', 'renderer-preview/snapping-check.mjs', 'renderer-preview/verify.mjs']) {
+    assert.ok(entries.includes(known), `没有找到 ${known}，入口扫描失效。`)
+  }
   for (const entry of entries) {
     const source = await readFile(join(tools, entry), 'utf8')
     const calls = [...source.matchAll(/\bstart(?:Interaction|Renderer)Preview\s*\(\s*\{([\s\S]*?)\}\s*\)/g)]
