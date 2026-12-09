@@ -1,7 +1,7 @@
 import './test-sandbox.mjs'
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { rules, summaryTable, voidedSamples, waitForQuiet } from './perf-window.mjs'
+import { informalReports, rules, summaryTable, voidedSamples, waitForQuiet } from './perf-window.mjs'
 
 test('性能正式测量的时段规则是用户 2026-12-08 定的数：开跑不超过 12，样本超过 15 作废，等 48 小时', () => {
   assert.deepEqual({ ...rules }, { startLoad: 12, voidLoad: 15, giveUpHours: 48, pollSeconds: 60 })
@@ -40,4 +40,10 @@ test('汇总表写出每档打开、平移、缩放、拖动的新旧比值和�
   ] })
   assert.match(table, /^### 混合元素/)
   assert.match(table, /\| 2000 \| 96\.9% \| 64\.6% \| 99\.5% \| 102\.5% \| 不达标 \| 3-round median \|/)
+})
+
+test('正式批次要求两套工具的报告都自称正式；开发服务器上测的或没写的都点名退回（#585）', () => {
+  const report = formal => ({ metadata: formal === undefined ? {} : { formal } })
+  assert.deepEqual(informalReports([{ title: '混合元素', report: report(true) }, { title: '笔迹', report: report(true) }]), [])
+  assert.deepEqual(informalReports([{ title: '混合元素', report: report(false) }, { title: '笔迹', report: report(undefined) }]), ['混合元素', '笔迹'])
 })

@@ -416,7 +416,7 @@ npm run perf:baseline -- --renderer both --sizes 5000 --videos 3 --port 43326 --
 npm run perf:baseline -- --renderer both --sizes 5000 --videos 3 --video-playback default --port 43326 --preview-port 43328
 ```
 
-脚本拒绝缺少上述变量、路径越出本 worktree 的 `.scratch/`、符号链接，以及使用端口 43218/43219。默认 `--renderer legacy` 测旧版正式构建；`preview` 单测新预览，`both` 按「旧 500、新 500、旧 2000、新 2000、旧 5000、新 5000」交替，再重复三轮；后两种须额外指定不同的 `--preview-port`（43300–65535）。新版默认 `--preview-mode editor`，使用既有预览的真实编辑会话和输入状态机，自动运行关闭文件监听；人工预览默认热更新不变。新版使用Vite开发宿主，旧版使用生产dist，这一差别写入报告。可用`HICANVAS_TEST_ELECTRON`指向已有的项目锁定版本Electron，不下载运行时。
+脚本拒绝缺少上述变量、路径越出本 worktree 的 `.scratch/`、符号链接，以及使用端口 43218/43219。默认 `--renderer legacy` 测旧版正式构建；`preview` 单测新预览，`both` 按「旧 500、新 500、旧 2000、新 2000、旧 5000、新 5000」交替，再重复三轮；后两种须额外指定不同的 `--preview-port`（43300–65535）。新版默认 `--preview-mode editor`，使用既有预览的真实编辑会话和输入状态机，自动运行关闭文件监听；人工预览默认热更新不变。两侧都是正式构建（#585）：旧版用生产 dist，新版在每次运行时把预览页按正式方式打包（约 4 秒，放在本次输出目录里，跑完删掉）再起静态服务，报告里记下两侧宿主；只有两侧都是正式构建的三档三轮交替才算正式对照。可用`HICANVAS_TEST_ELECTRON`指向已有的项目锁定版本Electron，不下载运行时。
 
 `--dash draw` 将合成画板的几何形状设为手绘线型，默认 `--dash solid`；其余合成规则与测量方法不变。
 

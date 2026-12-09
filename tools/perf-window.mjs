@@ -40,6 +40,9 @@ export async function waitForQuiet({
 }
 
 const percent = value => typeof value === 'number' ? `${(value * 100).toFixed(1)}%` : '—'
+// A batch counts only if each tool called its own report formal: two production hosts, every size, three rounds.
+export const informalReports = results => results.filter(({ report }) => report.metadata?.formal !== true).map(({ title }) => title)
+
 export function summaryTable(title, report) {
   const rows = (report.comparisons || []).map(item => {
     const ratios = [item.openRatio, item.panPaintRatio, item.zoomPaintRatio, item.dragPaintRatio].map(percent)
@@ -102,6 +105,8 @@ async function main(args) {
       }
       const voided = results.flatMap(({ title, report }) => voidedSamples(report.samples || []).map(sample => ({ title, ...sample })))
       if (voided.length) { console.log(`第 ${batch} 批作废：有样本开跑前负载超过 ${rules.voidLoad}：${JSON.stringify(voided)}`); continue }
+      const informal = trial ? [] : informalReports(results)
+      if (informal.length) throw new Error(`${informal.join('、')} 的报告不是正式对照（要两边都是正式构建、三档三轮完整），这一批不能当正式结果。`)
       const passed = results.every(({ report }) => (report.comparisons || []).every(item => item.pass))
       const out = join(base, new Date().toISOString().replace(/[:.]/g, '-')); mkdirSync(out, { recursive: true })
       const tables = results.flatMap(({ title, folder, report }) => [summaryTable(title, report), '', `证据：${folder}`, ''])

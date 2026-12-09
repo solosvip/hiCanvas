@@ -158,9 +158,9 @@ test('正式报告保留原始三轮和失败即时复测，手柄不把移动FP
     ready: { camera: { x: 1, y: 2, z: .1 }, viewport: { width: 1280, height: 800, devicePixelRatio: 1 }, renderedImages: 1000 }, openMs: 100,
     phases: { resize: { raf: { fps, p95FrameMs: 17 }, paint: { fps, p95FrameMs: 17 } } } })
   const rows = measurementPlan(options).map(row => sample(row, 'baseline', row.renderer === 'legacy' ? 60 : 30))
-  assert.equal(isFormalComparison(options), true)
-  assert.equal(isFormalComparison(options, true), false)
-  assert.equal(isFormalComparison({ ...options, previewMode: 'renderer' }), false)
+  assert.equal(isFormalComparison(options, false, true), true)
+  assert.equal(isFormalComparison(options, true, true), false)
+  assert.equal(isFormalComparison({ ...options, previewMode: 'renderer' }, false, true), false)
   assert.throws(() => comparisonSummary(rows, { ...options, requireRetests: true }), /复测/)
   const retest = measurementPlan({ ...options, runs: 1 }).map(row => sample(row, 'retest', row.renderer === 'legacy' ? 60 : 40))
   const report = comparisonSummary([...rows, ...retest], { ...options, requireRetests: true })

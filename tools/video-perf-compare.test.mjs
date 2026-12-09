@@ -29,9 +29,9 @@ test('正式对照两边都只播一条；参考组旧版按它自己的默认�
   assert.deepEqual(['legacy', 'preview'].map(renderer => playingVideos(one, renderer)), [1, 1])
   assert.deepEqual(['legacy', 'preview'].map(renderer => playingVideos(own, renderer)), [null, 1])
   assert.equal(playingVideos(parseOptions(base, {}), 'legacy'), 0)
-  assert.equal(isFormalComparison(one), true)
-  assert.equal(isFormalComparison(own), false)
-  assert.equal(isFormalComparison(parseOptions(base, {})), false)
+  assert.equal(isFormalComparison(one, false, true), true)
+  assert.equal(isFormalComparison(own, false, true), false)
+  assert.equal(isFormalComparison(parseOptions(base, {}), false, true), false)
 })
 
 test('两边换成视频的是同一批图片，旧版服务收得下这块画板', async t => {
