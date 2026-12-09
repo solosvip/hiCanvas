@@ -7,7 +7,8 @@ const connection = loadConnection()
 Object.assign(process.env, connectionEnv(connection))
 const { baseUrl } = connection
 try {
-  await ensureService(baseUrl)
+  // 后台比这一版旧时换成这一版的；比它新的照旧沿用（#601）。
+  await ensureService(baseUrl, { replace: 'older' })
   const server = createHiCanvasMcp({ baseUrl })
   await server.connect(new StdioServerTransport())
 } catch (error) {

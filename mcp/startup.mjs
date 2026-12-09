@@ -1,11 +1,12 @@
 import { spawn, execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { fileURLToPath } from 'node:url'
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join, dirname, resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { withFileLock } from '../server/file-lock.mjs'
 import { loadConnection, connectionEnv, localBaseUrl, workspaceIdentity, canvasDeepLink } from './connection.mjs'
+import { serviceVersion, shouldReplace, otherServiceProcess, retireProcess } from './service-version.mjs'
 const exec = promisify(execFile)
 
 export async function openBrowser(url) {
@@ -34,11 +35,28 @@ export async function ensureService(baseUrl, options = {}) {
     if (health.settingsWorkspace && health.settingsWorkspace !== workspaceIdentity(connection.settingsDir)) throw new Error('服务使用其他模型设置目录，请核对 HICANVAS_SETTINGS_DIR。')
     return true
   }
-  if (await running()) return
   const appRoot = options.appRoot || process.env.HICANVAS_APP_ROOT || fileURLToPath(new URL('../', import.meta.url))
-  if (!existsSync(join(appRoot, 'dist', 'index.html'))) throw new Error('hiCanvas 尚未构建，请先在项目目录运行 npm run build。')
+  // 另一版的后台（#601）：`replace` 是 'different'（桌面应用）或 'older'（MCP），见 service-version.mjs。
+  const own = options.version ?? (options.replace ? appVersion(appRoot) : undefined)
+  async function other() {
+    const found = await serviceVersion(base)
+    return shouldReplace(found, own, options.replace) ? found : null
+  }
+  const built = () => {
+    if (!existsSync(join(appRoot, 'dist', 'index.html'))) throw new Error('hiCanvas 尚未构建，请先在项目目录运行 npm run build。')
+  }
+  const up = await running()
+  if (up && !(await other())) return
+  if (!up) built()
   await withFileLock(join(root, 'conversations', 'service-start.lock'), async () => {
-    if (await running()) return
+    if (await running()) {
+      const found = await other()
+      const pid = found && await otherServiceProcess(base, found, options)
+      if (!pid) return
+      // 起得来新的才停旧的。
+      built()
+      await retireProcess(pid, options)
+    }
     const entry = existsSync(join(appRoot, 'runtime', 'service.mjs')) ? join(appRoot, 'runtime', 'service.mjs') : join(appRoot, 'bin', 'hicanvas-service.mjs')
     const child = spawn(process.execPath, [entry], { cwd: appRoot.endsWith('.asar') ? dirname(appRoot) : appRoot, env: { ...process.env, ...connectionEnv(connection), HICANVAS_APP_ROOT: appRoot, ...(process.versions.electron ? { ELECTRON_RUN_AS_NODE: '1' } : {}) }, detached: true, stdio: 'ignore' })
     let failed = null
@@ -53,4 +71,7 @@ export async function ensureService(baseUrl, options = {}) {
     }
     throw new Error('本机画板启动超时，请运行 npm start 查看原因。')
   })
+}
+const appVersion = appRoot => {
+  try { return JSON.parse(readFileSync(join(appRoot, 'package.json'), 'utf8')).version } catch { return undefined }
 }
