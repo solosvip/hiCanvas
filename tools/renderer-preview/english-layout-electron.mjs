@@ -37,7 +37,7 @@ app.whenReady().then(async () => {
     const size = part.width ? { width: part.width, height: 800 } : {}
     try {
       result.parts[id] = await walkOne(id, () => openDriver({ url: url(board), base: manifest.base, ready, ...size,
-        partition: `english-${id}-${process.pid}`, pages: Boolean(part.pages || part.content) }),
+        partition: `english-${id}-${process.pid}`, pages: Boolean(part.pages || part.content), desktop: Boolean(part.desktop) }),
       (walk, driver) => part.walk ? part.walk(walk, driver, { theme }) : part.read(walk.driver, { theme }))
       result.parts[id].theme = theme
     } catch (error) { result.parts[id] = { error: String(error?.stack || error), theme } }

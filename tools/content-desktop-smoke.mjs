@@ -92,6 +92,10 @@ try{
   if(patched.exceptionDetails)throw new Error(patched.exceptionDetails.exception?.description||patched.exceptionDetails.text)
   await inspector.request('Debugger.resume')
   await until(()=>evaluate(`${electron}.BrowserWindow.getAllWindows()[0]?.webContents.getURL().startsWith(${JSON.stringify(base)})`))
+  // The desktop app opens boards in the new editor during the trial (#584); this check is written for the
+  // old one, chosen here in the check's own made-up profile, as the menu would.
+  await until(()=>browser('typeof hiCanvasDesktop?.skillStatus==="function"&&document.readyState==="complete"'))
+  await browser("localStorage.getItem('hicanvas:editor')==='old'||(localStorage.setItem('hicanvas:editor', 'old'),location.reload(),true)")
   await until(()=>browser('typeof hiCanvasDesktop?.skillStatus==="function"&&document.readyState==="complete"&&!!window.__cowartEditor'))
   const preferences=await evaluate(`${contents}.getLastWebPreferences()`)
   for(const [key,value] of Object.entries({nodeIntegration:false,contextIsolation:true,sandbox:true,webviewTag:false}))assert.equal(preferences[key],value,key)

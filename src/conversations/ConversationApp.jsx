@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import App from '../editor/App.jsx'
-import { openingOptions, wantsNewEditor } from '../new-editor/switch.js'
+import { followEditorSwitch, offerEditorSwitch, openingOptions, wantsNewEditor } from '../new-editor/switch.js'
 import { initializeConversation } from './client.js'
 import { BoardHome } from './BoardHome.jsx'
 import { appWords, describe } from '../app-language.js'
@@ -8,11 +8,14 @@ import { AppLanguage } from '../app-language-react.js'
 import { openingLanguage, tellDesktop } from '../new-editor/language.js'
 import { askServiceIn } from '../service-language.js'
 
-// The new editor only in development builds (#395); production builds drop it entirely.
-// Asked before the board's address replaces the page's, which drops `?editor=` (and `?ui=`, `?lang=`).
-const NewEditor = import.meta.env.DEV ? lazy(() => import('../new-editor/NewEditor.jsx')) : null
+// Which editor opens the board (switch.js): the new one in the desktop app unless the old one was chosen
+// there, the trial (#584), elsewhere when chosen with `?editor=new` (#395). Asked before the board's
+// address replaces the page's, which drops `?editor=` (and `?ui=`, `?lang=`).
+const NewEditor = lazy(() => import('../new-editor/NewEditor.jsx'))
 const local = () => { try { return window.localStorage } catch { return null } }
-const newEditorOn = import.meta.env.DEV && wantsNewEditor({ search: window.location.search, storage: local() })
+const desktop = Boolean(window.hiCanvasDesktop)
+const newEditorOn = wantsNewEditor({ search: window.location.search, storage: local(), desktop })
+const editor = newEditorOn ? 'new' : 'old'
 const openWith = newEditorOn ? openingOptions({ search: window.location.search }) : null
 // In the 界面语言 the new editor will open in (#540): what is shown before a board is, and the home
 // page when there is none (#541); the old one is in 简体中文.
@@ -30,6 +33,15 @@ export function ConversationApp() {
   // The desktop shell's words follow the page's (#546): the old editor's are always 简体中文; the new
   // editor tells it again as its language changes.
   useEffect(() => tellDesktop(() => language, window), [])
+  // The desktop app's menu switches to the other editor; a switch made in another window is followed
+  // here, so that the board is not written by both (#584).
+  useEffect(() => {
+    const storage = local()
+    if (!storage) return undefined
+    const stopOffering = offerEditorSwitch({ view: window, storage, current: editor })
+    const stopFollowing = followEditorSwitch({ view: window, storage, current: editor, desktop })
+    return () => { stopOffering(); stopFollowing() }
+  }, [])
   useEffect(() => {
     let active = true
     function deleted() {

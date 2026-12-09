@@ -18,4 +18,6 @@ contextBridge.exposeInMainWorld('hiCanvasDesktop', {
   copySkillPrompt: () => invoke('hicanvas:skill-copy'),
   // The page's 界面语言, as it changes: the shell's menu and dialogs follow it.
   setLanguage: language => invoke('hicanvas:language', language),
+  // Which editor the page shows (#584): the shell's menu offers the other.
+  setEditor: editor => invoke('hicanvas:editor', editor),
 })

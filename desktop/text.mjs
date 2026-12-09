@@ -4,12 +4,14 @@
 export const desktopText = Object.freeze({
   fault: code => `这一步没做成（${code}）。`,
   cannotOpen: 'hiCanvas 无法打开',
+  cannotSwitch: '没能换编辑器',
   menu: Object.freeze({
     about: '关于 hiCanvas', ai: 'AI 接入…', licenses: '第三方许可声明…', hide: '隐藏 hiCanvas', hideOthers: '隐藏其他应用', showAll: '显示全部',
     quit: '退出 hiCanvas',
     edit: '编辑', undo: '撤销', redo: '重做', cut: '剪切', copy: '复制', paste: '粘贴', selectAll: '全选',
     view: '视图', reload: '重新加载画板', actualSize: '实际大小', zoomIn: '放大', zoomOut: '缩小', fullScreen: '进入全屏',
     window: '窗口', minimize: '最小化', zoom: '缩放', close: '关闭窗口',
+    newEditor: '换用新编辑器', oldEditor: '换回旧编辑器',
   }),
   licenses: Object.freeze({ title: '第三方许可声明', unopenable: '应用里的第三方许可声明打不开，请重新安装 hiCanvas。' }),
   // The notices page the packer writes (tools/third-party-notices.mjs), one in each language.
