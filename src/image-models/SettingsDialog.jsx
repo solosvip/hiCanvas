@@ -50,7 +50,9 @@ export function SettingsDialog() {
   }, [open, placed])
 
   function beginDrag(event) {
-    if (event.button !== 0 || !position || event.target.closest('button')) return
+    // A section's button takes the press as a button does; on the close button the press, as on the
+    // rest of the title row, keeps the keys where they were, so closing gives them back there.
+    if (event.button !== 0 || !position || event.target.closest('[role="tab"]')) return
     dragState.current = { startX: event.clientX, startY: event.clientY, originX: position.x, originY: position.y }
     function move(pointerEvent) {
       const current = dragState.current
