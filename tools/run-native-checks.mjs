@@ -107,6 +107,12 @@ function option(name) {
   return at === -1 ? null : process.argv[at + 1]
 }
 
+// On this Mac, off the cloud, a run told neither --where, --only nor --shard is the local one, chosen by the
+// change on as many lanes as the cores allow (#597): before, it took every check, the cloud's too, on one lane.
+export const whereFor = ({ where, only, shard, mac = system === 'mac', cloud = Boolean(process.env.CI) }) =>
+  where ?? (mac && !cloud && !only && !shard ? 'local' : null)
+const whereGiven = () => whereFor({ where: option('--where'), only: option('--only'), shard: option('--shard') })
+
 // Longest first, each to the machine with the least so far.
 export function shard(checks, times, index, count) {
   const loads = Array.from({ length: count }, () => ({ total: 0, ids: [] }))
@@ -147,7 +153,7 @@ export const checkTimes = () => ({
 })
 
 function chosen() {
-  const only = option('--only'), part = option('--shard'), where = option('--where')
+  const only = option('--only'), part = option('--shard'), where = whereGiven()
   if (where && !['linux', 'mac', 'local'].includes(where)) throw new Error('--where 只能是 linux、mac 或 local。')
   if (only) {
     const ids = only.split(','), unknown = ids.filter(id => !nativeChecks.some(check => check.id === id))
@@ -245,7 +251,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const store = system === 'mac' && !process.env.CI ? coverageStore(root) : null, localChecks = nativeChecks.filter(check => check.where === 'local')
   const cloud = option('--select'), keep = option('--record') ?? store, slot = store && keep === store ? recordSlot(root) : null
   const listing = process.argv.includes('--list')
-  if ((cloud || store && option('--where') === 'local' && !option('--shard')) && !option('--only') && !process.argv.includes('--all')) {
+  if (!option('--where') && whereGiven() === 'local') console.log('本机默认只跑上不了云端的几项，按改动挑（全跑加 --all）。')
+  if ((cloud || store && whereGiven() === 'local' && !option('--shard')) && !option('--only') && !process.argv.includes('--all')) {
     const { ids, lines, held } = selectChecks(root, cloud ?? store, checks, cloud ? { rules: cloudRules } : {})
     console.log(`按改动挑${cloud ? '云端' : '本机'}真机检查（--all 全跑）：\n${lines.map(line => `  ${line}`).join('\n')}\n要跑：${ids.length ? ids.join('、') : '不用跑'}\n`)
     checks = checks.filter(check => ids.includes(check.id))
