@@ -357,6 +357,21 @@ colors:
   ui-show-present-ink: "#ffffff"
   ui-show-controls: "#0000008c"
   ui-show-controls-hover: "#ffffff26"
+  settings-sidebar: "#f6f7f9"
+  settings-divider: "#eceef1"
+  settings-nav-ink: "#4b5260"
+  settings-nav-hover: "#eceef1"
+  settings-muted: "#6b7280"
+  settings-selected: "#e8f0fd"
+  settings-selected-ink: "#1f63d6"
+  settings-card-line: "#e3e6ea"
+  settings-button-line: "#d9dde3"
+  settings-button-hover: "#f3f4f6"
+  settings-count: "#eef0f3"
+  settings-close: "#f2f3f5"
+  settings-close-hover: "#e6e8eb"
+  settings-code: "#f5f6f8"
+  settings-ok: "#e4f4ea"
 typography:
   body-md:
     fontFamily: 'Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
@@ -478,6 +493,55 @@ typography:
   ui-gen-pages-on:
     fontSize: 13px
     fontWeight: 500
+  settings-title:
+    fontSize: 17px
+    fontWeight: 600
+    lineHeight: 28px
+  settings-nav:
+    fontSize: 14px
+    fontWeight: 500
+    lineHeight: 20px
+  settings-help:
+    fontSize: 13px
+    fontWeight: 400
+    lineHeight: 20px
+  settings-label:
+    fontSize: 13px
+    fontWeight: 500
+    lineHeight: 20px
+  settings-section:
+    fontSize: 13px
+    fontWeight: 600
+    lineHeight: 20px
+  settings-count:
+    fontSize: 12px
+    fontWeight: 500
+    lineHeight: 20px
+  settings-strong:
+    fontSize: 14px
+    fontWeight: 600
+    lineHeight: 20px
+  settings-tag:
+    fontSize: 12px
+    fontWeight: 500
+    lineHeight: 18px
+  settings-detail:
+    fontSize: 13px
+    fontWeight: 400
+    lineHeight: 18px
+  settings-small:
+    fontSize: 12px
+    fontWeight: 400
+    lineHeight: 18px
+  settings-button:
+    fontSize: 13px
+    fontWeight: 500
+    lineHeight: 18px
+  settings-code:
+    fontFamily: 'ui-monospace, "SF Mono", Menlo, monospace'
+    fontSize: 12px
+    fontWeight: 400
+    lineHeight: 18px
 spacing:
   shape-link-hit: 44px
   shape-link-icon: 15px
@@ -857,6 +921,20 @@ spacing:
   ui-show-control: 26px
   ui-show-control-counter: 42px
   ui-show-breakpoint: 900px
+  settings-width: 680px
+  settings-height: 600px
+  settings-nav: 176px
+  settings-nav-row: 34px
+  settings-hair: 2px
+  settings-gap: 6px
+  settings-inset: 10px
+  settings-card: 14px
+  settings-edge: 20px
+  settings-tag: 18px
+  settings-pill: 20px
+  settings-close: 28px
+  settings-button: 32px
+  settings-control: 36px
 rounded:
   text-highlight: 2px
   toast: 9px
@@ -900,6 +978,8 @@ rounded:
   ui-gen-pages: 10px
   ui-gen-pages-option: 7px
   minimap-viewport: 3.6px
+  settings-glyph: 9px
+  settings-tag: 5px
 motion:
   toast-in: 200ms
   ui-tooltip-delay: 700ms
@@ -925,6 +1005,7 @@ opacity:
   ui-gen-film-shown: 1
   ui-gen-pages-unticked: 0
   ui-gen-pages-ticked: 1
+  settings-disabled: 0.45
 layer:
   ui-gen-menu: 1
   ui-gen-pages: 20
@@ -1091,7 +1172,7 @@ AI 影片框下面的面板（`ui/film-options.js`、`ui/film-options.css`，#44
 
 动效时长（#422）：官方格式没有时长这一组，令牌区另加 `motion:`，每个时长写成毫秒或秒（如 `200ms`）。官方导出不带这一组（`npm run design:lint` 会提示「不认识的分组」，属预期），由 `npm run design:tokens` 另外写进 `src/styles/tokens.css`，名字是 `--motion-<名字>`。界面里的动画和过渡时长只能引用它，0 除外。百分比也算样式值，只有 0% 和 100%（没有、占满）不算；`transform-origin` 写的是图形绕哪一点转，属于那张图，不算样式值。新增 hiCanvas 界面使用由本文件生成的令牌，优先扩展现有组件。修改上游视觉时先提炼涉及的实际值并确认，不借独立运行改造重画界面。API、MCP、模型配置尚未接入的能力不得提示已经成功执行。
 
-统一设置入口位于画板现有左上菜单栏，与菜单按钮保持同一排；点击后使用原生模态窗口承载设置分区。设置以紧凑页签切换「生图模型」和「AI 接入」；AI 接入显示部署状态、目录、更改目录和复制接入指令。当前生图设置包含可增删改的模型配置，沿用画板浮层的白色表面、圆角和间距。主按钮使用正文色底与白字。图片结果使用菜单栏独立入口，按当前画板显示小图、放入画板和下载，不放在设置内。
+统一设置入口位于画板现有左上菜单栏，与菜单按钮保持同一排；点击后使用原生模态窗口承载设置分区。设置面板左边一栏是分类导航（「生图模型」「AI 接入」，以后的分类往下加），选中的那一行铺浅蓝底、字和图标变蓝；右边是内容，标题跟着分类变。面板宽 680、高 600（窗口不够高时取窗口高减上下各 16），切换分类、内容多少都不改变大小，放不下的在右边内容区里滚动（#607）；面板在深色画板上也保持浅色。AI 接入显示部署状态、目录、更改目录和复制接入指令。当前生图设置包含可增删改的模型配置，沿用画板浮层的白色表面、圆角和间距。主按钮使用正文色底与白字。图片结果使用菜单栏独立入口，按当前画板显示小图、放入画板和下载，不放在设置内。
 
 ## 画板与图片结果
 

@@ -3,9 +3,11 @@
 // (--spacing-lg each) and scrolls the rest inside it, so a dialog taller than the window still fits.
 export const EDGE = 16
 
-// Where the dialog first opens: centred across, and down by where a 560-pixel dialog would be centred
-// (the old app's place; a taller one is then moved up by `placeInside`).
-export const openingPlace = view => ({ x: Math.max(EDGE, (view.width - 624) / 2), y: Math.max(EDGE, (view.height - 560) / 2) })
+// Where the dialog first opens: in the middle of the window by its own size (#607), on whole pixels
+// so its words stay sharp, and never nearer the edge than EDGE.
+export const openingPlace = (view, size) => ({
+  x: Math.max(EDGE, Math.round((view.width - size.width) / 2)), y: Math.max(EDGE, Math.round((view.height - size.height) / 2)),
+})
 
 // The nearest place to `place` that keeps a dialog of `size` inside a window of `view`: the same
 // object when it already fits, so a caller can tell nothing moved.

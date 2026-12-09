@@ -17,8 +17,9 @@ export async function hostBoard(api, id) {
 
 // Where the walk first rests the pointer: on the board, clear of the menus and dialogs it opens.
 const restingPointer = [700, 420]
-// Runs in the page: the box [x, y, w, h] of what `element` (an expression) finds, or null.
-const boxOf = element => `(e => e && (r => [r.x, r.y, r.width, r.height])(e.getBoundingClientRect()))(${element})`
+// Runs in the page: the box [x, y, w, h] of what `element` (an expression) finds, or null; scrolled
+// into sight first, as a person scrolls down to a button below a long form (#607).
+const boxOf = element => `(e => e && (e.scrollIntoView({ block: 'nearest' }), (r => [r.x, r.y, r.width, r.height])(e.getBoundingClientRect())))(${element})`
 const query = selector => `document.querySelector(${JSON.stringify(selector)})`
 // The edit button of the model whose key is kept.
 const keyedEdit = `[...document.querySelectorAll('.hc-model-list li')].find(li => li.textContent.includes('Keyed probe'))

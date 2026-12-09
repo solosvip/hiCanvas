@@ -42,10 +42,10 @@ export const appText = Object.freeze({
   }),
   // 设置 (src/image-models/SettingsDialog.jsx): its 生图模型 tab, and the 生图模型 picker in it (ModelContext.jsx).
   settings: Object.freeze({
-    eyebrow: '画板设置', title: '设置', close: '关闭设置', tabs: '设置分类', models: '生图模型', ai: 'AI 接入',
+    title: '设置', close: '关闭设置', tabs: '设置分类', models: '生图模型', ai: 'AI 接入',
     help: '自行添加服务和模型。密钥只保存在本机；保存设置不会调用生图接口。', loading: '加载中…', reload: '重新加载',
-    count: n => `${n} 个`, none: '尚未添加模型。添加后即可在 AI 图片框中生成或使用参考图改图。', edit: '编辑', remove: '删除',
-    editModel: name => `编辑模型 ${name}`, removeModel: name => `删除模型 ${name}`, add: '添加模型', addMark: '＋',
+    use: '生图时使用', added: '已添加的模型', inUse: '使用中', none: '尚未添加模型。添加后即可在 AI 图片框中生成或使用参考图改图。', edit: '编辑', remove: '删除',
+    editModel: name => `编辑模型 ${name}`, removeModel: name => `删除模型 ${name}`, add: '添加模型',
     confirmRemove: name => `删除模型配置“${name}”？已生成的图片会保留。`,
     picker: '生图模型', pickerLoading: '加载模型…', pickerEmpty: '请添加生图模型', choose: '请选择',
   }),
