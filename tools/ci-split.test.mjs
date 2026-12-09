@@ -2,7 +2,7 @@ import './test-sandbox.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
-import { checkTimes, laneCount, nativeChecks, queueOrder, shard, timedShares } from './run-native-checks.mjs'
+import { checkTimes, laneCount, nativeChecks, queueOrder, shard, timedShares, whereFor } from './run-native-checks.mjs'
 import { selectNativeSuite } from './renderer-preview/native-suites.mjs'
 import { sectionsOf, smokeSections, smokeShare } from './renderer-preview/smoke-sections.mjs'
 import { englishParts, englishShare } from './ui-preview/english-parts.mjs'
@@ -190,4 +190,16 @@ test('英文排版检查的几份合起来正好是每个部件和窄窗口各�
   const count = nativeChecks.filter(check => check.file === 'english-layout').length
   const walked = Array.from({ length: count }, (_, i) => englishShare(i + 1, count).ids).flat()
   assert.deepEqual(walked.sort(), Object.keys(englishParts).sort())
+})
+
+test('真机检查：这台 Mac 上不在云端、没说 --where、--only、--shard 时按本机跑（按改动挑、分路），说了的和云端照旧（#597）', () => {
+  const mac = { mac: true, cloud: false }
+  assert.equal(whereFor({ ...mac }), 'local')
+  assert.equal(whereFor({ ...mac, where: 'mac' }), 'mac')
+  assert.equal(whereFor({ ...mac, only: 'text' }), null)
+  assert.equal(whereFor({ ...mac, shard: '1/3' }), null)
+  assert.equal(whereFor({ mac: true, cloud: true }), null)
+  assert.equal(whereFor({ mac: false, cloud: false }), null)
+  const local = nativeChecks.filter(check => check.where === 'local')
+  assert.ok(laneCount(local, {}, 10) > 1, '本机那几项分几路同时跑')
 })
