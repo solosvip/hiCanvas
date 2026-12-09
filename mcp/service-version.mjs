@@ -32,15 +32,16 @@ export function compareVersions(a, b) {
   return 0
 }
 
-// 请旧后台退出并等它退干净；它报了进程号就用，不报的按端口找，认出是 hiCanvas 的后台才停。
-export async function retireOtherVersion(base, found, { processes = systemProcesses, retireWait = 10 * 60_000 } = {}) {
-  let pid = found.pid
-  if (!pid) {
-    pid = await processes.listening(Number(base.port || 80))
-    if (!pid || !hiCanvasService(await processes.command(pid))) {
-      throw new Error('端口上在跑的不是 hiCanvas 的后台，没有停止它。请核对 HICANVAS_URL，或先退出占用端口的程序。')
-    }
-  }
+// 要换掉的后台是哪个进程：它报了进程号就用；不报的按端口找，认出是 hiCanvas 的后台才算，
+// 认不出（比如开发时的 Vite 服务）答 null，照旧沿用它。
+export async function otherServiceProcess(base, found, { processes = systemProcesses } = {}) {
+  if (found.pid) return found.pid
+  const pid = await processes.listening(Number(base.port || 80))
+  return pid && hiCanvasService(await processes.command(pid)) ? pid : null
+}
+
+// 请它退出（它先做完手上的生图），等它退干净；超时报错，不另起一个。
+export async function retireProcess(pid, { processes = systemProcesses, retireWait = 10 * 60_000 } = {}) {
   processes.signal(pid, 'SIGTERM')
   const deadline = Date.now() + retireWait
   while (processes.alive(pid)) {

@@ -1,4 +1,5 @@
 import { createServer } from 'node:http'
+import { readFileSync } from 'node:fs'
 import { readFile, stat } from 'node:fs/promises'
 import { resolve, sep, extname } from 'node:path'
 import { createConversations } from './conversations.mjs'
@@ -10,8 +11,9 @@ import { sendJson } from './protocol.mjs'
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.woff2': 'font/woff2', '.woff': 'font/woff', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.mp4': 'video/mp4' }
 
 // 桌面版和 MCP 使用与 Vite 插件完全相同的接口，只替换静态文件宿主。
-// `version`：应用的版本，后台连同进程号在 /api/service 报出，换了版本的应用据此换掉它（#601）。
-export function createHiCanvasService({ distDir, canvasDir, settingsDir, version }) {
+// `version`：应用的版本（默认读程序旁边的 package.json，打包后是 app.asar 里那份），后台连同进程号在
+// /api/service 报出，换了版本的应用据此换掉它（#601）。
+export function createHiCanvasService({ distDir, canvasDir, settingsDir, version = ownVersion() }) {
   const workspace = createConversations(canvasDir)
   const images = createImageMiddleware({ workspace, settingsDir })
   const canvas = createCanvasMiddleware({ workspace, settingsDir })
@@ -54,3 +56,4 @@ export async function retireService(service) {
   service.closeAllConnections()
   await Promise.all([closed, service.waitForIdle()])
 }
+const ownVersion = () => JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version

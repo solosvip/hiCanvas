@@ -1,7 +1,7 @@
 import './test-sandbox.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises'
+import { mkdtemp, mkdir, readFile, writeFile, rm } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -85,12 +85,28 @@ test('不报版本的旧后台：按端口找到进程、认出是 hiCanvas 后�
   assert.equal((await answer(base)).version, '0.0.2')
 })
 
-test('端口上的进程认不出是 hiCanvas 后台时不停它', async t => {
+test('端口上的进程认不出是 hiCanvas 后台时（比如开发时的 Vite 服务）不停它，照旧沿用', async t => {
   const { base, options, signals } = await setup(t, { oldStyle: true })
-  const processes = { ...options.processes, command: async () => 'node /somewhere/else/server.mjs' }
-  await assert.rejects(ensureService(base, { ...options, processes, version: '0.0.2', replace: 'different' }), /不是 hiCanvas 的后台/)
+  const processes = { ...options.processes, command: async () => 'node /somewhere/node_modules/.bin/vite' }
+  await ensureService(base, { ...options, processes, version: '0.0.2', replace: 'different' })
   assert.deepEqual(signals, [])
-  assert.equal((await fetch(base + '/api/health')).status, 200, '旧后台照常在跑')
+  assert.equal((await fetch(base + '/api/service')).status, 404, '还是原来那个不报版本的服务')
+})
+
+test('没指定版本的后台报的是程序旁边 package.json 的版本，MCP 不会把同一份代码的后台当成旧的', async t => {
+  const { version } = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'))
+  const dir = await mkdtemp(join(tmpdir(), 'hicanvas-version-'))
+  const server = createHiCanvasService({ distDir: dir, canvasDir: join(dir, 'canvas'), settingsDir: join(dir, 'settings') })
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+  t.after(async () => { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); await rm(dir, { recursive: true, force: true }) })
+  assert.equal((await answer(`http://127.0.0.1:${server.address().port}`)).version, version)
+})
+
+test('自己这一版起不来（还没构建）时不停旧后台', async t => {
+  const { base, options, signals } = await setup(t, { version: '0.0.1' })
+  await assert.rejects(ensureService(base, { ...options, appRoot: join(options.appRoot, 'missing'), version: '0.0.2', replace: 'different' }), /尚未构建/)
+  assert.deepEqual(signals, [])
+  assert.equal((await answer(base)).version, '0.0.1')
 })
 
 test('旧后台迟迟不退出时报错，不另起一个', async t => {
