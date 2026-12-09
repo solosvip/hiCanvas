@@ -65,7 +65,8 @@ function switchEditor() {
 async function showCanvas(link) {
   let url = connection.baseUrl + '/'
   if (link) url = await validateCanvasLink(parseDeepLink(link))
-  else await ensureService(connection.baseUrl, { ...connection, appRoot: app.getAppPath() })
+  // 后台是另一版时请它做完手上的生图后退出，换成这一版的（#601）。
+  else await ensureService(connection.baseUrl, { ...connection, appRoot: app.getAppPath(), version: app.getVersion(), replace: 'different' })
   if (!window) {
     const preload = fileURLToPath(new URL('./preload.cjs', import.meta.url))
     // The computer's preferred languages for the page, which its own list may not show (#546).
