@@ -7,7 +7,7 @@ import { openingOptions } from '../src/new-editor/opening.js'
 import { creationFixture } from './creation-test-fixture.mjs'
 
 // #537: the 界面语言 the new editor starts in, keeps and shows (spec #536).
-const key = 'TLDRAW_USER_DATA_v3'
+const key = 'hicanvas:preferences'
 function memory(initial) {
   const items = new Map(initial === undefined ? [] : [[key, JSON.stringify(initial)]])
   return {

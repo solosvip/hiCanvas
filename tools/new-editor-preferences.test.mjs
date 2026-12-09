@@ -1,17 +1,17 @@
 import './test-sandbox.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { keepPreferences, readKeptPreferences } from '../src/new-editor/preferences.js'
+import { keepPreferences, readKeptLanguage, readKeptPreferences } from '../src/new-editor/preferences.js'
 import { creationFixture } from './creation-test-fixture.mjs'
 
-// #458: the new editor keeps its preferences in the old interface's record, in its form (read off
-// the old app on a synthetic board, 2026-12-05), so what was chosen in either carries over.
-const key = 'TLDRAW_USER_DATA_v3'
-function memory(initial) {
-  const items = new Map(initial === undefined ? [] : [[key, JSON.stringify(initial)]])
+// #458, #587: the editor keeps its preferences in a record under hiCanvas's own key, in the form the old
+// interface wrote under its key (read off the old app on a synthetic board, 2026-12-05).
+const key = 'hicanvas:preferences', oldKey = 'TLDRAW_USER_DATA_v3'
+function memory(initial, at = key) {
+  const items = new Map(initial === undefined ? [] : [[at, JSON.stringify(initial)]])
   return {
     getItem: name => items.get(name) ?? null, setItem: (name, value) => { items.set(name, String(value)) },
-    saved: () => JSON.parse(items.get(key) ?? 'null'),
+    saved: (name = key) => JSON.parse(items.get(name) ?? 'null'),
   }
 }
 const old = {
@@ -23,7 +23,7 @@ const old = {
   },
 }
 
-test('旧版记下的偏好打开就用上；工具锁定、网格、专注模式旧版不记，照默认', async () => {
+test('记下的偏好打开就用上；工具锁定、网格、专注模式旧版不记，照默认', async () => {
   const storage = memory(old), f = await creationFixture({ edgeScrolling: true })
   const stop = keepPreferences({ interaction: f.interaction, storage })
   try {
@@ -35,7 +35,7 @@ test('旧版记下的偏好打开就用上；工具锁定、网格、专注模�
   } finally { stop(); f.close() }
 })
 
-test('改了就写回那一条记录的对应字段，旧版的身份、颜色、语言原样留着；不记的三项不写', async () => {
+test('改了就写回那一条记录的对应字段，记录里的身份、颜色、语言原样留着；不记的三项不写', async () => {
   const storage = memory(old), f = await creationFixture()
   const stop = keepPreferences({ interaction: f.interaction, storage })
   try {
@@ -86,4 +86,30 @@ test('停下以后不再写；存不进去时不出错，这次打开里照样�
     g.interaction.setPreferences({ grid: true, snapMode: true })
     assert.equal(g.interaction.getPreferences().snapMode, true)
   } finally { stopFull(); g.close() }
+})
+
+test('第一次打开时旧键的记录复制到自己的键，旧键原样再留一个版本；之后只写自己的键（#587）', async () => {
+  assert.equal(readKeptLanguage(memory(old, oldKey)), 'zh-cn', '开场读语言时也从旧键接过来')
+  const storage = memory(old, oldKey), f = await creationFixture({ edgeScrolling: true })
+  const stop = keepPreferences({ interaction: f.interaction, storage })
+  try {
+    const now = f.interaction.getPreferences()
+    assert.deepEqual([now.snapMode, now.theme, now.shortcuts, now.reduceMotion], [true, 'dark', false, true])
+    assert.deepEqual([storage.saved(), storage.saved(oldKey)], [old, old], '复制过去，旧的不动')
+    f.interaction.setPreferences({ snapMode: false })
+    assert.equal(storage.saved().user.isSnapMode, false)
+    assert.deepEqual(storage.saved(oldKey), old, '旧键不再写')
+  } finally { stop(); f.close() }
+})
+
+test('自己的键已有记录就不看旧键；自己的键坏了才从旧键接', () => {
+  const mine = { version: 13, user: { id: 'mine', isSnapMode: false } }
+  const both = memory(mine)
+  both.setItem(oldKey, JSON.stringify(old))
+  assert.equal(readKeptPreferences(both).snapMode, false)
+  assert.deepEqual([both.saved(), both.saved(oldKey)], [mine, old])
+  const broken = memory({ version: 13, user: {} })
+  broken.setItem(oldKey, JSON.stringify(old))
+  assert.equal(readKeptPreferences(broken).snapMode, true)
+  assert.deepEqual(broken.saved(), old)
 })

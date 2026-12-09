@@ -1,12 +1,16 @@
 import { react } from '@tldraw/state'
 
-// The editor's preferences kept on this machine between visits (#458), where the old interface
-// keeps them: one record in the page's storage under its key, in its form, so that what was chosen
-// in either carries over to the other (read off the old app on a synthetic board, 2026-12-05). Tool
-// lock, the grid and 专注模式 the old one does not keep, so each visit starts without them. It throws
-// away a record without its `id`, and the language kept with it, so the record is only ever changed
-// field by field, and one made on a machine that has none gets an id of its own.
-const key = 'TLDRAW_USER_DATA_v3', version = 13
+// The editor's preferences kept on this machine between visits (#458): one record in the page's
+// storage under hiCanvas's own key (#587), in the form the old interface wrote under its key (read off
+// the old app on a synthetic board, 2026-12-05). Tool lock, the grid and 专注模式 the old one did not
+// keep, so each visit starts without them. A record without its `id` is thrown away, as the old one
+// did, and the language kept with it, so the record is only ever changed field by field, and one made
+// on a machine that has none gets an id of its own.
+const key = 'hicanvas:preferences', version = 13
+// Where the old interface kept them. The first time a machine opens without a record of its own, the
+// old one is copied over and left where it is for one more version, so the version before still finds
+// it (#587); only the new key is written after.
+const oldKey = 'TLDRAW_USER_DATA_v3'
 
 // Each kept preference: its field in the record and, where the record holds it otherwise, how a
 // value is written there and read back (else as it is).
@@ -19,14 +23,22 @@ const fields = Object.freeze({
   reduceMotion: ['animationSpeed', on => on ? 0 : 1, speed => typeof speed === 'number' ? speed === 0 : speed],
 })
 
-function record(storage) {
+function stored(storage, name) {
   try {
-    const value = JSON.parse(storage?.getItem(key) ?? 'null')
+    const value = JSON.parse(storage?.getItem(name) ?? 'null')
     return value && typeof value.user === 'object' && value.user && typeof value.user.id === 'string' ? value : null
   } catch { return null }
 }
 
-// Where the old one starts when its record does not say: light, whatever the computer uses.
+function record(storage) {
+  const own = stored(storage, key)
+  if (own) return own
+  const old = stored(storage, oldKey)
+  if (old) try { storage.setItem(key, JSON.stringify(old)) } catch { /* 存不下时这次照旧记录读。 */ }
+  return old
+}
+
+// Where the old one started when its record did not say: light, whatever the computer uses.
 const oldDefaults = Object.freeze({ theme: 'light' })
 
 // What the record holds, as preferences, over where the old one starts.
