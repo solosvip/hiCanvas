@@ -10,28 +10,27 @@ import { holdVideos, readVideos } from './perf/video-playback.mjs'
 import { addVideoLoad } from './renderer-preview/video-fixtures.js'
 import { createConversations } from '../server/conversations.mjs'
 
-// #181: new and legacy compared on 5000 elements with the same three videos.
-const base = ['--port', '43326', '--renderer', 'both', '--preview-port', '43328', '--sizes', '5000']
+// #181: 5000 elements with three videos; only the new editor is measured since the old one went (#587).
+const base = ['--port', '43326', '--renderer', 'preview', '--preview-port', '43328', '--sizes', '5000']
 
 test('视频对照只在5000档、平移缩放拖动下开，参数写错就拒绝', () => {
-  const plain = parseOptions(['--port', '43326'], {})
+  const plain = parseOptions(['--port', '43326', '--preview-port', '43328'], {})
   assert.equal(plain.videos, 0); assert.equal(plain.videoPlayback, 'one')
   const options = parseOptions([...base, '--videos', '3'], {})
   assert.equal(options.videos, 3)
   for (const args of [['--videos', '2'], ['--videos', '3', '--video-playback', 'all'], ['--videos', '3', '--workload', 'handles']]) {
     assert.throws(() => parseOptions([...base, ...args], {}))
   }
-  assert.throws(() => parseOptions(['--port', '43326', '--videos', '3'], {}), /5000/)
+  assert.throws(() => parseOptions(['--port', '43326', '--preview-port', '43328', '--videos', '3'], {}), /5000/)
 })
 
-test('正式对照两边都只播一条；参考组旧版按它自己的默认，只记录不判定', () => {
+test('新版只播一条；正式对照要新旧两版，只量新版时不算正式对照（#587）', () => {
   const one = parseOptions([...base, '--videos', '3'], {}), own = parseOptions([...base, '--videos', '3', '--video-playback', 'default'], {})
-  assert.deepEqual(['legacy', 'preview'].map(renderer => playingVideos(one, renderer)), [1, 1])
-  assert.deepEqual(['legacy', 'preview'].map(renderer => playingVideos(own, renderer)), [null, 1])
-  assert.equal(playingVideos(parseOptions(base, {}), 'legacy'), 0)
-  assert.equal(isFormalComparison(one, false, true), true)
+  assert.deepEqual([one, own].map(options => playingVideos(options, 'preview')), [1, 1])
+  assert.equal(playingVideos(parseOptions(base, {}), 'preview'), 0)
+  assert.equal(isFormalComparison({ ...one, renderer: 'both' }, false, true), true, '成对的判定规则还在，等切换后怎么对照定下来')
+  assert.equal(isFormalComparison(one, false, true), false)
   assert.equal(isFormalComparison(own, false, true), false)
-  assert.equal(isFormalComparison(parseOptions(base, {}), false, true), false)
 })
 
 test('两边换成视频的是同一批图片，旧版服务收得下这块画板', async t => {

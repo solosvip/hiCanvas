@@ -42,7 +42,7 @@ test('合成内存transport的只读提交计数覆盖真实提交调用', async
 })
 
 test('编辑/兼容协议和手柄单项有明确参数，拒绝不能缩放的兼容组合', () => {
-  const args = ['--port', '43392', '--renderer', 'both', '--preview-port', '43393']
+  const args = ['--port', '43392', '--renderer', 'preview', '--preview-port', '43393']
   assert.equal(parseOptions(args, {}).previewMode, 'editor')
   assert.equal(parseOptions([...args, '--preview-mode', 'renderer'], {}).previewMode, 'renderer')
   assert.equal(parseOptions([...args, '--workload', 'handles', '--sizes', '5000'], {}).workload, 'handles')

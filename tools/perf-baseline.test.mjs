@@ -133,20 +133,23 @@ test('measurement options require a dedicated port and bounded workloads', () =>
   for (const port of ['43218', '43219', '0']) assert.throws(() => parseOptions(['--port', port], {}), /端口/)
   assert.throws(() => parseOptions(['--port', '43326', '--sizes', '500,500'], {}), /不重复/)
   assert.throws(() => parseOptions(['--port', '43326', '--runs', '0'], {}), /runs/)
-  assert.deepEqual(parseOptions(['--port', '43326'], {}).sizes, [500, 2000, 5000])
+  assert.deepEqual(parseOptions(['--port', '43326', '--preview-port', '43328'], {}).sizes, [500, 2000, 5000])
 })
 
-test('renderer selection preserves legacy defaults and alternates matched scales and repeats', () => {
-  assert.equal(parseOptions(['--port', '43326'], {}).renderer, 'legacy')
-  const options = parseOptions(['--port', '43326', '--renderer', 'both', '--preview-port', '43328'], {})
+test('只量新版：旧版和成对对照一问就拒绝；成对的测量计划仍按规模、轮次交替（#587）', () => {
+  assert.equal(parseOptions(['--port', '43326', '--preview-port', '43328'], {}).renderer, 'preview')
+  for (const renderer of ['legacy', 'both']) {
+    assert.throws(() => parseOptions(['--port', '43326', '--renderer', renderer, '--preview-port', '43328'], {}), /旧编辑器已拿掉（#587）/)
+  }
+  const options = { renderer: 'both', sizes: [500, 2000, 5000], runs: 3 }
   assert.deepEqual(measurementPlan(options).map(({ renderer, count, repeat }) => [renderer, count, repeat]),
     [1, 2, 3].flatMap(repeat => [500, 2000, 5000].flatMap(count => [['legacy', count, repeat], ['preview', count, repeat]])))
   assert.deepEqual(measurementPlan({ ...options, renderer: 'preview', sizes: [500], runs: 1 }), [{ renderer: 'preview', count: 500, repeat: 1 }])
   for (const args of [
-    ['--renderer', 'unknown'], ['--renderer', 'both'],
+    ['--renderer', 'unknown'], ['--renderer', 'preview'],
     ['--renderer', 'preview', '--preview-port', '43326'],
     ['--renderer', 'preview', '--preview-port', '43218'],
-    ['--renderer', 'both', '--preview-port', '43328', '--sizes', '123']
+    ['--renderer', 'preview', '--preview-port', '43328', '--sizes', '123']
   ]) assert.throws(() => parseOptions(['--port', '43326', ...args], {}))
 })
 
@@ -190,7 +193,7 @@ test('preview readiness requires every decoded image and propagates public hook 
   assert.equal(frames, 0, '预览 ready 已等待双帧，不得重复计时')
   assert.equal(decodes, 0, '公开钩子已确认全部解码，不重复解码')
   assert.equal(observer.canDrag, false)
-  assert.equal(pageObserver('legacy').canDrag, true)
+  assert.throws(() => pageObserver('legacy'), /未知页面观察实现/)
   assert.deepEqual(runInNewContext(`(${observer.getCamera})()`, { window: { __HICANVAS_RENDERER_PREVIEW__: {
     getCamera: () => ({ x: 10, y: 20, z: .5 }), getState: () => { throw new Error('逐帧不应全量统计画面') }
   } } }), { x: 10, y: 20, z: .5 })
@@ -214,8 +217,8 @@ test('browser camera installation returns a clonable value and zoom checks remai
 })
 
 test('性能线型参数默认实线，只允许实线或手绘，画板内容与统计不被改写', () => {
-  assert.equal(parseOptions(['--port', '43326'], {}).dash, 'solid')
-  assert.equal(parseOptions(['--port', '43326', '--dash', 'draw'], {}).dash, 'draw')
+  assert.equal(parseOptions(['--port', '43326', '--preview-port', '43328'], {}).dash, 'solid')
+  assert.equal(parseOptions(['--port', '43326', '--preview-port', '43328', '--dash', 'draw'], {}).dash, 'draw')
   assert.throws(() => parseOptions(['--port', '43326', '--dash', 'dotted'], {}), /dash/)
   const solid = createFixture(500), drawn = createFixture(500, solid.snapshot, undefined, { dash: 'draw' })
   assert.deepEqual(drawn.viewState, solid.viewState)
@@ -248,7 +251,7 @@ test('混合元素新版一侧用正式构建：页面是打包后的，合成�
   const fixture = await (await fetch(`${preview.url}/__renderer_fixture?count=500&dash=solid`)).json()
   assert.equal(fixture.count, 500)
   assert.equal((await fetch(`${preview.url}/__renderer_fixture?count=7`)).status, 400)
-  const options = parseOptions(['--renderer', 'both', '--port', '43392', '--preview-port', '43393'], {})
-  assert.equal(isFormalComparison(options, false, true), true)
+  const options = { ...parseOptions(['--port', '43392', '--preview-port', '43393'], {}), renderer: 'both' }
+  assert.equal(isFormalComparison(options, false, true), true, '成对的判定规则还在（#587 以后入口只收新版）')
   assert.equal(isFormalComparison(options, false, false), false, '开发服务器上的新版不算正式')
 })

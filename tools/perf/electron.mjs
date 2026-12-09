@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { performance } from 'node:perf_hooks'
 import { setTimeout as delay } from 'node:timers/promises'
 import os from 'node:os'
-import { benchmarkViewport, frameRate, isolatedDirectories, parseOptions, scratchPath } from './config.mjs'
+import { benchmarkViewport, checkedDuration, checkedPort, frameRate, isolatedDirectories, scratchPath } from './config.mjs'
 import { pageObserver, cameraReaderScript } from './observers.mjs'
 import { measureCanvasPhase, waitForSelection } from './canvas-phase.mjs'
 import { measureSelectionHandles } from '../renderer-preview/handle-perf.mjs'
@@ -22,11 +22,12 @@ const manifest = JSON.parse(await readFile(manifestPath, 'utf8'))
 await scratchPath(manifest.resultPath)
 await scratchPath(manifest.outputDir)
 const base = new URL(manifest.baseUrl)
-parseOptions(['--port', base.port, '--duration-ms', String(manifest.durationMs)])
+checkedPort(Number(base.port))
+checkedDuration(manifest.durationMs)
 const origins = manifest.origins || [base.origin]
 for (const origin of origins) {
   const url = new URL(origin)
-  parseOptions(['--port', url.port])
+  checkedPort(Number(url.port))
   if (url.origin !== `http://127.0.0.1:${url.port}` || url.origin !== origin) throw new Error('测量清单必须只指向本机专用服务。')
 }
 if ([...manifest.cases, ...(manifest.retests || [])].some(fixture => !origins.includes(new URL(fixture.url).origin))) throw new Error('测量清单含未登记的服务。')
