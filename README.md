@@ -393,6 +393,8 @@ HICANVAS_CLIP_BASELINE=.scratch/clip-guard-evidence/baseline-mask.js HICANVAS_CL
 
 每次运行保留原PNG及 `restoration.json`，分别记录相机、页面状态、视口／devicePixelRatio、截图实际倍率与严格整图差异；可取得时另记真实paint缓冲的尺寸和差异。不同分辨率只各自比较前后，不缩放后冒充同一像素来源。失败结果保留实际PID、运行时版本、源码与旧基线指纹；取证本身失败也另记，不覆盖最初失败原因。
 
+切换前的正式性能测量（#585）不用手动挑时段：`node tools/perf-window.mjs` 自己等机器 1 分钟负载降到 12 以下，在占用白板排队并给 himind 让路，再依次跑混合元素（perf-baseline）和笔迹（strokes）两套新旧交替三轮。任一样本开跑前负载超过 15，这一批作废、重新等；48 小时等不到就退出（退出码 3），按约定问用户要夜里的时段。达标退出 0，有不达标退出 1，汇总表写在本工作区 `.scratch/perf-acceptance/<时间>/summary.md`。加 `--try` 只测 500 档一轮，用来确认整条链路接得通，不算正式。
+
 性能基线使用项目锁定版本的 Electron，在后台离屏窗口测量正式构建。先在占用白板登记专用端口，避开其他重任务，再运行（端口按实际登记替换）：
 
 ```sh
