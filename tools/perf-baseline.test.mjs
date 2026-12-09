@@ -231,7 +231,9 @@ test('性能线型参数默认实线，只允许实线或手绘，画板内容�
   assert.throws(() => createFixture(500, undefined, undefined, { dash: 'wrong' }), /线型/)
 })
 
-test('混合元素新版一侧用正式构建：页面是打包后的，合成资料照样供给；不是正式构建的预览不算正式对照（#585）', async t => {
+// It builds the preview for production first: about 12 seconds on the Mac, past the runner's 15 on the cloud's
+// machines (#599), so it is given two minutes.
+test('混合元素新版一侧用正式构建：页面是打包后的，合成资料照样供给；不是正式构建的预览不算正式对照（#585）', { timeout: 120_000 }, async t => {
   const { startProductionRendererPreview } = await import('./renderer-preview.mjs')
   const { isFormalComparison } = await import('./perf/comparison.mjs')
   await mkdir(join(repositoryRoot, '.scratch'), { recursive: true })
