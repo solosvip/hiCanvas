@@ -3,7 +3,7 @@
 // page, run, until, wait, api, beside.
 
 // Pictures chosen with ⌘U, dropped (one, then two), pasted, and a file the editor cannot take
-// dropped, the same way in either editor. Each picture is told by its corner on screen;
+// dropped, as the old editor was checked. Each picture is told by its corner on screen;
 // `shape(id)` is the editor's selector for a shape, `said()` reads what it said last.
 export async function mediaIntake({ page, run, until, wait, api }, { shape, said }) {
   await run(`(async () => {
@@ -84,7 +84,7 @@ async function shutMenus({ page, run, until, wait }) {
   await until(open, shown => !shown, '右键菜单关上')
 }
 
-// New editor only. While a rectangle's words are being written, a middle press in its corner
+// While a rectangle's words are being written, a middle press in its corner
 // leaves them with the keys: a letter typed next goes in (the old app keeps the writing on but
 // takes the keys away; feature list difference). A right press on them ends the writing, the
 // words kept, and keeps it selected; on a Mac, Control with the main button is a right press
@@ -142,7 +142,7 @@ export async function rightPresses({ page, run, until, wait, api, beside }) {
   return report
 }
 
-// New editor only (#465). ⇧F makes the chosen rectangle one picture saved with the board: the
+// #465: ⇧F makes the chosen rectangle one picture saved with the board: the
 // rectangle goes, a picture of the board's own takes its place and stays chosen.
 export async function flattenStep({ page, run, until, wait, api, beside }, id) {
   const store = async () => (await api('/api/canvas')).snapshot.store
