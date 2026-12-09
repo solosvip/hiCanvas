@@ -16,7 +16,8 @@ import { hasChinese } from '../check-language.mjs'
 // sandbox's data. Behind the development switch a synthetic board opens in the new editor,
 // a drag is saved by the local service and undo takes it back, while selecting and moving
 // the view write nothing; `?editor=old` turns the switch off again and the old editor opens
-// the same board. Then the app is built as it ships: nothing of the new editor is in it.
+// the same board. Then the app is built as it ships: since the trial (#584) the new editor is in it, in a piece
+// of its own loaded only when it opens, so the old one opens as it did before.
 const root = fileURLToPath(new URL('../../', import.meta.url)), base = join(root, '.scratch/host-check')
 const executable = process.env.HICANVAS_TEST_ELECTRON
 if (!executable) throw new Error('先设置 HICANVAS_TEST_ELECTRON，复用现有 Electron。')
@@ -191,10 +192,14 @@ try {
   const files = (await readdir(assets)).filter(name => /\.(js|css)$/.test(name))
   const shipped = (await Promise.all(files.map(name => readFile(join(assets, name), 'utf8')))).join('\n')
   assert.ok(shipped.includes('cowart-status'), '正式构建里找不到旧界面：查的不是这份构建')
-  // The new editor's own class, its records' and its channel's own header; its words are no mark,
-  // the old app sharing the host's table of them (src/text.js, #540).
-  for (const mark of ['hicanvas-new-editor', 'hicanvas:editor', 'hicanvas:actor:', 'x-hicanvas-history']) {
-    assert.ok(!shipped.includes(mark), `正式构建里有新编辑器：${mark}`)
+  // The new editor's own class, its records' and its channel's own header, only in its own piece; its words are no
+  // mark, the old app sharing the host's table of them (src/text.js, #540).
+  const own = name => name.startsWith('NewEditor-'), read = names => Promise.all(names.map(name => readFile(join(assets, name), 'utf8')))
+  assert.equal(files.filter(name => own(name) && name.endsWith('.js')).length, 1, '正式构建里新编辑器没有单独成一块')
+  const piece = (await read(files.filter(own))).join('\n'), entry = (await read(files.filter(name => !own(name)))).join('\n')
+  for (const mark of ['hicanvas-new-editor', 'hicanvas:actor:', 'x-hicanvas-history']) {
+    assert.ok(piece.includes(mark), `新编辑器那一块里没有：${mark}`)
+    assert.ok(!entry.includes(mark), `新编辑器的东西混进了旧版也载入的部分：${mark}`)
   }
 } finally {
   if (child && child.exitCode === null && child.signalCode === null) child.kill('SIGKILL')
