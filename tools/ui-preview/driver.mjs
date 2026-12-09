@@ -2,14 +2,18 @@
 // through the browser's own input protocol, so hover, focus rings, hints and menus behave as
 // they do for real. The page may only load from `base` (and, with `pages`, the isolated content host
 // on its own loopback port under *.localhost, where generated pages are shown); anything else is
-// refused and listed.
+// refused and listed. With `desktop`, the page has the desktop shell's own preload, as in the app (#584).
 import { BrowserWindow } from 'electron'
+import { fileURLToPath } from 'node:url'
+
+const shellPreload = fileURLToPath(new URL('../../desktop/preload.cjs', import.meta.url))
 
 const wait = ms => new Promise(done => setTimeout(done, ms))
 
-export async function openDriver({ url, base, width = 1440, height = 900, ready, partition, pages = false }) {
+export async function openDriver({ url, base, width = 1440, height = 900, ready, partition, pages = false, desktop = false }) {
   const window = new BrowserWindow({ show: false, width, height, useContentSize: true, webPreferences: {
-    offscreen: true, sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false, partition } })
+    offscreen: true, sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false, partition,
+    ...desktop ? { preload: shellPreload } : {} } })
   const page = window.webContents, refused = []
   page.session.webRequest.onBeforeRequest((details, callback) => {
     const ok = [base, base.replace(/^http/, 'ws'), 'data:', 'blob:', 'devtools:'].some(start => details.url.startsWith(start))

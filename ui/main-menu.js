@@ -38,8 +38,10 @@ export function mainMenuState(interaction) {
 // moves of the view), 全部导出为, 创建嵌入 and 上传媒体文件, each row with its keys, greyed where it
 // would do nothing; then 偏好 and 语言 (preferences-menu.js) and 键盘快捷方式. Its button says its name as its title. A row
 // chosen runs once the menu has closed (useAfterClose); 透明 and the preferences leave it open.
-// `navigate` moves the view.
-export function MainMenu({ interaction, navigate, onError }) {
+// `navigate` moves the view. Where the host gives `editorSwitch` (the desktop app's trial, #584), a last
+// row, 换回旧编辑器, opens the board in the old editor; it fails, told to `onError`, while the board
+// cannot be saved.
+export function MainMenu({ interaction, navigate, editorSwitch = null, onError }) {
   const all = useUiText()
   const text = all.mainMenu
   const words = all.actions
@@ -84,5 +86,6 @@ export function MainMenu({ interaction, navigate, onError }) {
       row('insert-media', text.media, canvasShortcutFor({ media: true }), () => interaction.pressToolbarButton({ media: true }))),
     // 偏好, 语言 (#548), then the row that opens 键盘快捷方式 (#459), which shows no keys, as the old one's.
     h(MenuGroup, null, h(PreferencesMenu, { interaction, onError }), h(LanguageMenu, { interaction, onError }),
-      row('keyboard-shortcuts-button', all.shortcuts.name, null, () => interaction.setDialog('shortcuts'))))
+      row('keyboard-shortcuts-button', all.shortcuts.name, null, () => interaction.setDialog('shortcuts'))),
+    editorSwitch && h(MenuGroup, null, row('switch-to-old-editor', text.oldEditor, null, editorSwitch)))
 }

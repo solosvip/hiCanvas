@@ -3,12 +3,14 @@
 export const desktopTextEn = Object.freeze({
   fault: code => `This step didn’t work (${code}).`,
   cannotOpen: 'hiCanvas Can’t Open',
+  cannotSwitch: 'Couldn’t Switch Editors',
   menu: Object.freeze({
     about: 'About hiCanvas', ai: 'AI Access…', licenses: 'Third-Party Notices…', hide: 'Hide hiCanvas', hideOthers: 'Hide Others', showAll: 'Show All',
     quit: 'Quit hiCanvas',
     edit: 'Edit', undo: 'Undo', redo: 'Redo', cut: 'Cut', copy: 'Copy', paste: 'Paste', selectAll: 'Select All',
     view: 'View', reload: 'Reload Board', actualSize: 'Actual Size', zoomIn: 'Zoom In', zoomOut: 'Zoom Out', fullScreen: 'Enter Full Screen',
     window: 'Window', minimize: 'Minimize', zoom: 'Zoom', close: 'Close Window',
+    newEditor: 'Switch to New Editor', oldEditor: 'Switch to Old Editor',
   }),
   licenses: Object.freeze({ title: 'Third-Party Notices', unopenable: 'The app’s third-party notices can’t be opened. Reinstall hiCanvas.' }),
   notices: Object.freeze({

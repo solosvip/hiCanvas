@@ -36,7 +36,7 @@ app.whenReady().then(async () => {
       const driver = await openDriver({ url: `${manifest.base}/?conversation=${manifest.boards[theme]}&editor=new&lang=zh-cn`, base: manifest.base,
         ready: `!!document.querySelector(${JSON.stringify(part.ready)})`, partition: `${manifest.part}-${process.pid}-${theme}`,
         // Pages hiCanvas made are shown from the content host: let through where the board has them.
-        pages: Boolean(part.pages || part.content) })
+        pages: Boolean(part.pages || part.content), desktop: Boolean(part.desktop) })
       const actual = await part.read(driver, { theme })
       // Turned away as they always are; a part that makes an outside service's embed names the pages it
       // expects to be turned away (`refuses`), and only those are not counted against it.

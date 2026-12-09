@@ -136,6 +136,7 @@
 | H40 | 随应用升级与修改冲突处理 | 后台：启动检测新版本；界面：保留或备份更新 | 只更新自有 Skill 文件；用户修改/删除视为冲突，确认前保持原文件；可备份后更新，拒绝符号链接越界及暂存期新修改覆盖。 | [skill-install.mjs](../../desktop/skill-install.mjs) `installSkill`、`skillInstallState` | 有 T25：升级归属、冲突、备份、链接和并发修改。 |
 | H41 | AI 接入状态、复制指令与菜单入口 | 界面：设置→AI 接入，或应用菜单「AI 接入…」 | 显示部署状态和目录，部署成功才可复制接入指令；即使没有画板也可从应用菜单操作；IPC 仅允许主画板页面调用。 | [AIConnection.jsx](../../src/ai-connection/AIConnection.jsx) `AIConnection`；`createSkillSetup.copyPrompt`、`createSkillSetup.showConnection`；[preload.cjs](../../desktop/preload.cjs) | 无：复制剪贴板、菜单和 IPC 来源校验的专门回归；T24/T25 只覆盖安装状态。 |
 | H42 | 零上下文接入与按需创作说明 | 后台/Agent：读取部署的 `SKILL.md`、`installation.json` 与参考说明 | 单一 hicanvas 入口按图片、改图、HTML、Slides、影片路由；接入文档要求识别当前宿主、保留其他配置并只读验证；应用不自动修改真实 MCP 配置。影片附分镜、五种风格、播放协议与视觉检查说明。 | [SKILL.md](../../skills/hicanvas/SKILL.md)；[connect.md](../../skills/hicanvas/references/connect.md)；[skill-install.mjs](../../desktop/skill-install.mjs) `installSkill` | 部分 T25：installation 信息和文件部署；无零上下文 Agent 实际执行全部说明的回归。 |
+| H43 | 试用新编辑器、换回旧编辑器 | 界面：桌面应用打开画板；新界面主菜单最后一行「换回旧编辑器」；旧编辑器在应用菜单「换用新编辑器」 | 桌面应用默认用新编辑器打开画板，浏览器和检查工具开的普通窗口照旧开旧编辑器（地址加 `?editor=new` 或 `?editor=old` 选，记在这台电脑上）；换之前先把画板存好，存不上不换、提示原因；一个窗口换了，其它窗口各自存好后跟着换，同一画板任何时候只有一种编辑器在写。 | [switch.js](../../src/new-editor/switch.js) `wantsNewEditor`、`switchEditor`、`followEditorSwitch`、`offerEditorSwitch`；[menu.mjs](../../desktop/menu.mjs) `menuTemplate` | 有 [editor-switch.test.mjs](../../tools/editor-switch.test.mjs)：默认值、地址参数、记住选择、别的窗口跟着换、存不上不换、性能对照的旧版一侧仍是旧编辑器、外壳菜单两种语言；真机 `editor-switch`：菜单行和旧版对照（两种主题），按下换到旧编辑器、再用外壳菜单的入口换回，画板不变（#584）。 |
 
 ## M：全部公开 MCP 工具
 
