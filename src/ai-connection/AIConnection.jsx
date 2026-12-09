@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react'
 import { Check, Copy, FolderOpen } from 'lucide-react'
 import { useAppWords, useDescribe } from '../app-language-react.js'
 
-// 设置's AI 接入 tab. What the desktop app says here (the Skill's state, the instruction copied for
-// the AI) it writes itself, in its own language (#546).
+// 设置's AI 接入 section; its title is the dialog's, over it (#607). What the desktop app says here
+// (the Skill's state, the instruction copied for the AI) it writes itself, in its own language (#546).
 export function AIConnection() {
   const say = useDescribe()
   const words = useAppWords().ai
@@ -32,14 +32,13 @@ export function AIConnection() {
   }
   // The Skill's state as the desktop app gives it; installed with a tick.
   const states = {
-    installed: <><Check className="hc-settings-icon" aria-hidden="true" />{words.installed}</>,
+    installed: <><span className="hc-ai-ok"><Check aria-hidden="true" size={13} strokeWidth={3} /></span>{words.installed}</>,
     conflict: words.conflict,
     checking: words.checking,
   }
   const status = states[state.status] ?? words.missing
   return <div className="hc-ai-connection">
-    <h3>{words.title}</h3>
-    <p className="hc-model-help">{words.help}</p>
+    <p className="hc-settings-help">{words.help}</p>
     {!desktop ? <p role="status">{words.desktopOnly}</p> : <>
       <div className="hc-ai-installation">
         <span className="hc-ai-status">{status}</span>
@@ -48,15 +47,15 @@ export function AIConnection() {
         <div className="hc-model-actions">
           <button className="hc-primary" disabled={busy || state.status !== 'installed'} type="button"
             onClick={() => run(async () => setFeedback(await desktop.copySkillPrompt()))}>
-            <Copy className="hc-settings-icon" aria-hidden="true" />{words.copy}
+            <Copy aria-hidden="true" size={16} strokeWidth={2} />{words.copy}
           </button>
           <button disabled={busy} onClick={() => run(async () => setState(await desktop.chooseSkillDirectory()))} type="button">
-            <FolderOpen className="hc-settings-icon" aria-hidden="true" />{state.directory ? words.changeFolder : words.chooseFolder}
+            <FolderOpen aria-hidden="true" size={16} strokeWidth={2} />{state.directory ? words.changeFolder : words.chooseFolder}
           </button>
         </div>
       </div>
       {feedback && <p role="status">{say(feedback)}</p>}
     </>}
-    <p className="hc-model-help">{words.footer}</p>
+    <p className="hc-settings-foot">{words.footer}</p>
   </div>
 }

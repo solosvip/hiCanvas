@@ -277,9 +277,12 @@ export const readingParts = Object.freeze({
     board: screenReaderBoard, adjust: adjustScreenReader,
   },
   // hiCanvas's own buttons after the main menu (#446): 设置, the board menu and 图片结果, and the panels they open.
+  // 设置's panel was drawn anew (#607: sections down its left, a fixed size); the old and the new editor
+  // open the same one, so its look is not held to the old readings. What has the keys once it opens,
+  // Esc and its own close button still are; its size is held by settings-dialog-place.test.mjs.
   'host-menu': {
     name: '设置画板和图片结果', read: readHostMenu, readings: 'host-menu-readings.json', ready: '.hc-conversation-trigger', port: 43421,
-    board: hostMenuBoard,
+    board: hostMenuBoard, adjust: reading => { if (reading.settings?.panel) reading.settings.panel = '（#607 重画，新旧编辑器同一个，不比）' },
   },
   // A slide set's show (#447), on the slide sets of the slides toolbar's check (shown from the content
   // host); what is left out on purpose is in slides-show-scenario.mjs.

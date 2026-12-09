@@ -1,0 +1,261 @@
+/* 设置面板（#607）：左边一栏分类导航，右边是内容。面板大小固定，切换分类、内容多少都不变，
+   放不下的在右边内容区里滚动；窗口不够高时取窗口高减上下各 16（与挪位置留的边一样，见 dialogPlace.js）。
+   外框、阴影、表单零件沿用 models.css 的 .hc-model-dialog。 */
+.hc-model-dialog.hc-settings-dialog {
+  display: grid;
+  grid-template-columns: var(--spacing-settings-nav) minmax(var(--spacing-none), 1fr);
+  grid-template-rows: minmax(var(--spacing-none), 1fr);
+  width: var(--spacing-settings-width);
+  max-width: calc(100dvw - var(--spacing-lg) * 2);
+  height: min(var(--spacing-settings-height), 100dvh - var(--spacing-lg) * 2);
+  padding: var(--spacing-none);
+  overflow: hidden;
+  line-height: var(--leading-settings-help);
+}
+.hc-settings-dialog.is-placing { visibility: hidden; }
+
+/* 左边：标题和分类。空白处可以拖动面板。 */
+.hc-settings-side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-md);
+  padding: var(--spacing-settings-edge) var(--spacing-settings-inset);
+  overflow: auto;
+  background: var(--color-settings-sidebar);
+  border-right: thin solid var(--color-settings-divider);
+  cursor: grab;
+  user-select: none;
+}
+.hc-settings-dialog h2, .hc-settings-dialog .hc-settings-head h3 {
+  margin: var(--spacing-none);
+  font-size: var(--text-settings-title);
+  font-weight: var(--font-weight-settings-title);
+  line-height: var(--leading-settings-title);
+}
+.hc-settings-dialog h2 { padding: var(--spacing-none) var(--spacing-settings-inset); }
+.hc-settings-nav { display: grid; gap: var(--spacing-settings-hair); }
+.hc-settings-dialog .hc-settings-nav button {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-sm);
+  height: var(--spacing-settings-nav-row);
+  padding: var(--spacing-none) var(--spacing-settings-inset);
+  border: none;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-settings-nav-ink);
+  font-size: var(--text-settings-nav);
+  font-weight: var(--font-weight-settings-nav);
+  line-height: var(--leading-settings-nav);
+  text-align: left;
+}
+.hc-settings-dialog .hc-settings-nav button svg { flex: none; color: var(--color-settings-muted); }
+.hc-settings-dialog .hc-settings-nav button:hover { background: var(--color-settings-nav-hover); }
+.hc-settings-dialog .hc-settings-nav button[aria-selected="true"] { background: var(--color-settings-selected); color: var(--color-settings-selected-ink); }
+.hc-settings-dialog .hc-settings-nav button[aria-selected="true"] svg { color: inherit; }
+.hc-settings-dialog .hc-settings-nav button:focus-visible { outline-offset: var(--spacing-none); }
+
+/* 右边：标题行（可拖动）固定在上面，下面的内容区自己滚动。 */
+.hc-settings-main { display: grid; grid-template-rows: auto minmax(var(--spacing-none), 1fr); min-width: var(--spacing-none); }
+.hc-settings-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-md);
+  padding: var(--spacing-settings-edge) var(--spacing-xl) var(--spacing-sm);
+  cursor: grab;
+  user-select: none;
+}
+.hc-settings-side:active, .hc-settings-head:active { cursor: grabbing; }
+.hc-settings-dialog .hc-model-close {
+  flex: none;
+  width: var(--spacing-settings-close);
+  height: var(--spacing-settings-close);
+  border: none;
+  background: var(--color-settings-close);
+  color: var(--color-secondary);
+}
+.hc-settings-dialog .hc-model-close:hover { background: var(--color-settings-close-hover) !important; }
+.hc-settings-body { overflow: auto; padding: var(--spacing-none) var(--spacing-xl) var(--spacing-xl); }
+.hc-settings-body p {
+  text-wrap: pretty;
+  margin: var(--spacing-none);
+  color: var(--color-secondary);
+  font-size: var(--text-settings-help);
+  line-height: var(--leading-settings-help);
+}
+.hc-settings-body .hc-settings-help { margin-bottom: var(--spacing-settings-edge); }
+.hc-settings-body .hc-model-error { margin-top: var(--spacing-md); }
+
+/* 生图模型：用哪个、已添加的模型（每个一张卡片）、添加模型。 */
+.hc-settings-label, .hc-settings-dialog label {
+  font-size: var(--text-settings-label);
+  font-weight: var(--font-weight-settings-label);
+  line-height: var(--leading-settings-label);
+}
+.hc-settings-label { display: block; margin-bottom: var(--spacing-sm); }
+.hc-settings-dialog .hc-model-picker { margin: var(--spacing-none); }
+.hc-settings-dialog .hc-model-picker [role="alert"] { margin-top: var(--spacing-sm); }
+.hc-settings-dialog .hc-select-trigger {
+  height: var(--spacing-settings-control);
+  padding: var(--spacing-none) var(--spacing-settings-inset) var(--spacing-none) var(--spacing-md);
+  font-size: var(--text-body-md);
+  font-weight: var(--font-weight-settings-help);
+}
+.hc-settings-dialog .hc-select-trigger svg { flex: none; color: var(--color-secondary); }
+.hc-settings-dialog .hc-select-option { border: none; border-radius: var(--radius-sm); font-weight: var(--font-weight-settings-help); }
+.hc-settings-dialog .hc-select-trigger:hover, .hc-settings-dialog .hc-select-option:hover { background: var(--color-settings-button-hover); }
+.hc-settings-list-head {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-sm);
+  margin: var(--spacing-xl) var(--spacing-none) var(--spacing-settings-inset);
+}
+.hc-settings-list-head h4 {
+  margin: var(--spacing-none);
+  font-size: var(--text-settings-section);
+  font-weight: var(--font-weight-settings-section);
+  line-height: var(--leading-settings-section);
+}
+.hc-settings-count {
+  min-width: var(--spacing-settings-pill);
+  height: var(--spacing-settings-pill);
+  padding: var(--spacing-none) var(--spacing-settings-gap);
+  box-sizing: border-box;
+  border-radius: var(--radius-full);
+  background: var(--color-settings-count);
+  color: var(--color-secondary);
+  font-size: var(--text-settings-count);
+  font-weight: var(--font-weight-settings-count);
+  line-height: var(--leading-settings-count);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.hc-model-list { display: grid; gap: var(--spacing-sm); margin: var(--spacing-none); padding: var(--spacing-none); list-style: none; }
+.hc-model-list li {
+  display: grid;
+  grid-template-columns: auto minmax(var(--spacing-none), 1fr) auto;
+  align-items: center;
+  gap: var(--spacing-settings-card);
+  padding: var(--spacing-settings-card) var(--spacing-settings-card) var(--spacing-settings-card) var(--spacing-lg);
+  border: thin solid var(--color-settings-card-line);
+  border-radius: var(--radius-lg);
+}
+.hc-settings-glyph {
+  display: grid;
+  place-items: center;
+  width: var(--spacing-settings-control);
+  height: var(--spacing-settings-control);
+  border-radius: var(--radius-settings-glyph);
+  background: var(--color-settings-selected);
+  color: var(--color-settings-selected-ink);
+}
+.hc-settings-name { display: flex; align-items: center; gap: var(--spacing-sm); min-width: var(--spacing-none); }
+.hc-settings-name strong, .hc-settings-detail, .hc-settings-url { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hc-settings-name strong, .hc-ai-status {
+  font-size: var(--text-settings-strong);
+  font-weight: var(--font-weight-settings-strong);
+  line-height: var(--leading-settings-strong);
+}
+.hc-settings-tag {
+  flex: none;
+  height: var(--spacing-settings-tag);
+  padding: var(--spacing-none) var(--spacing-settings-gap);
+  border-radius: var(--radius-settings-tag);
+  background: var(--color-settings-selected);
+  color: var(--color-settings-selected-ink);
+  font-size: var(--text-settings-tag);
+  font-weight: var(--font-weight-settings-tag);
+  line-height: var(--leading-settings-tag);
+}
+.hc-settings-detail, .hc-settings-url { display: block; margin-top: var(--spacing-settings-hair); }
+.hc-settings-detail { color: var(--color-secondary); font-size: var(--text-settings-detail); line-height: var(--leading-settings-detail); }
+.hc-settings-url, .hc-settings-body .hc-settings-foot {
+  color: var(--color-settings-muted);
+  font-size: var(--text-settings-small);
+  line-height: var(--leading-settings-small);
+}
+
+/* 按钮：卡片里、AI 接入里、表单里的都一样高；主按钮是正文色底白字。 */
+.hc-settings-dialog .hc-model-actions { flex-wrap: nowrap; gap: var(--spacing-settings-gap); }
+.hc-settings-dialog .hc-model-actions button, .hc-settings-dialog .hc-add-model {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--spacing-settings-gap);
+  height: var(--spacing-settings-button);
+  padding: var(--spacing-none) var(--spacing-md);
+  border: thin solid var(--color-settings-button-line);
+  border-radius: var(--radius-md);
+  font-size: var(--text-settings-button);
+  font-weight: var(--font-weight-settings-button);
+  line-height: var(--leading-settings-button);
+  white-space: nowrap;
+}
+.hc-settings-dialog .hc-model-actions button:hover { background: var(--color-settings-button-hover); }
+.hc-settings-dialog .hc-model-actions button svg, .hc-settings-dialog .hc-add-model svg { flex: none; }
+.hc-settings-dialog .hc-model-actions .hc-settings-danger { color: var(--color-error); }
+.hc-settings-dialog .hc-model-actions .hc-primary, .hc-settings-dialog .hc-add-model {
+  border-color: transparent;
+  background: var(--color-on-surface);
+  color: var(--color-surface);
+}
+.hc-settings-dialog .hc-model-actions .hc-primary:hover, .hc-settings-dialog .hc-add-model:hover { background: var(--color-secondary); }
+.hc-settings-dialog .hc-model-actions button:disabled, .hc-settings-dialog .hc-add-model:disabled { opacity: var(--opacity-settings-disabled); }
+.hc-settings-dialog .hc-model-actions button:disabled { background: var(--color-surface); color: var(--color-on-surface); }
+.hc-settings-dialog .hc-model-actions .hc-primary:disabled, .hc-settings-dialog .hc-add-model:disabled {
+  background: var(--color-on-surface);
+  color: var(--color-surface);
+}
+.hc-settings-dialog .hc-add-model {
+  height: var(--spacing-settings-control);
+  margin-top: var(--spacing-lg);
+  padding: var(--spacing-none) var(--spacing-settings-card) var(--spacing-none) var(--spacing-md);
+}
+
+/* 添加、编辑模型的表单。 */
+.hc-settings-dialog .hc-model-form h3 {
+  margin: var(--spacing-none) var(--spacing-none) var(--spacing-lg);
+  font-size: var(--text-settings-strong);
+  line-height: var(--leading-settings-strong);
+}
+.hc-settings-dialog .hc-model-form fieldset { gap: var(--spacing-lg); margin: var(--spacing-none) var(--spacing-none) var(--spacing-xl); }
+.hc-settings-dialog .hc-model-form input:not([type="checkbox"]) {
+  height: var(--spacing-settings-control);
+  min-height: var(--spacing-none);
+  padding: var(--spacing-none) var(--spacing-md);
+  font-size: var(--text-body-md);
+  font-weight: var(--font-weight-settings-help);
+}
+.hc-settings-dialog .hc-model-form .hc-model-actions { justify-content: flex-end; }
+.hc-settings-dialog .hc-model-form fieldset p { margin-top: calc(var(--spacing-sm) * -1); }
+
+/* AI 接入：部署状态卡片（状态、目录、两个按钮）和底下的说明。 */
+.hc-ai-installation { padding: var(--spacing-lg); border: thin solid var(--color-settings-card-line); border-radius: var(--radius-lg); }
+.hc-ai-status { display: flex; align-items: center; gap: var(--spacing-sm); }
+.hc-ai-ok {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--spacing-settings-pill);
+  height: var(--spacing-settings-pill);
+  border-radius: var(--radius-full);
+  background: var(--color-settings-ok);
+  color: var(--color-success);
+}
+.hc-ai-installation code {
+  display: block;
+  margin-top: var(--spacing-settings-inset);
+  padding: var(--spacing-settings-gap) var(--spacing-settings-inset);
+  border-radius: var(--radius-sm);
+  background: var(--color-settings-code);
+  color: var(--color-secondary);
+  font-family: var(--font-settings-code);
+  font-size: var(--text-settings-code);
+  line-height: var(--leading-settings-code);
+  overflow-wrap: anywhere;
+}
+.hc-ai-installation p { margin-top: var(--spacing-settings-inset); }
+.hc-ai-installation .hc-model-actions { margin-top: var(--spacing-settings-card); gap: var(--spacing-sm); }
+.hc-ai-connection > [role="status"] { margin-top: var(--spacing-md); }
+.hc-settings-body .hc-settings-foot { margin-top: var(--spacing-settings-card); }
