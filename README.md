@@ -454,7 +454,7 @@ SVG单份输入/输出各2 MiB、单批原始合计8 MiB；树10000节点/64层�
 
 导入 Cowart `0.1.38`，来源提交 [`38bdafeff47374ddbc11b12bddbc4f1f4cf14587`](https://github.com/zhongerxin/Cowart/tree/38bdafeff47374ddbc11b12bddbc4f1f4cf14587)。保留 Cowart 的 [MIT 许可证](LICENSE) 和原作者版权，拆分原来的大界面文件以便维护。本版未启用 Cowart 自带的遥测发送。
 
-**底层 tldraw 不是 MIT。** 依赖的 5.1.1 版使用[单独许可证](licenses/tldraw.txt)，允许开发/测试，生产环境需要相应授权；保留其官方许可检查和提示，正式交付前须解决授权。该许可证也说明它可能为许可合规收集使用数据。其他依赖遵循各自许可证。
+画板数据沿用 tldraw 的 MIT 数据层（`@tldraw/state`、`state-react`、`store`、`tlschema`、`utils`、`validate`，锁定 5.1.1），许可原文随包，列在应用的第三方许可声明里。tldraw 的受限部分（`tldraw`、`@tldraw/editor`、`@tldraw/assets`）已由 hiCanvas 自己的编辑层、渲染层和界面替换，不再安装，它的许可校验、许可证文件和画面上的未授权提示随之去掉（#587）；受限引用检查守住它们不再回来。其他依赖遵循各自许可证。
 
 ## 项目入口
 

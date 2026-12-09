@@ -94,15 +94,6 @@ function checkWidths() {
   for (const problem of widthProblems(added)) errors.push(`${problem}拆成几行，不要把几条语句或几个属性挤进一行。`)
 }
 
-function checkLicenseWatermark(path, content) {
-  if (path === 'tools/check.mjs' || /\.test\.[cm]?[jt]sx?$/.test(path)
-    || !/\.(?:[cm]?[jt]sx?|css|html)$/.test(path)) return
-  // 提示由 SDK 管理；应用不应再选择、替换或重新命名它。
-  if (/tl[-_]watermark/i.test(content) || /\b(?:Watermark\s*[:=]|TldrawLogo\b)/.test(content)) {
-    errors.push(`${path}：不得改写、隐藏或遮挡 tldraw 许可提示；保留 SDK 原始组件与样式。`)
-  }
-}
-
 function checkTestSandbox(path, content) {
   if (!path.endsWith('.test.mjs')) return
   let source = content.replace(/^\uFEFF/, '').replace(/^#![^\n]*(?:\n|$)/, '')
@@ -275,7 +266,6 @@ try {
       const content = read(path)
       contents.set(path, content)
       if (!perCommit) checkSource(path, content)
-      checkLicenseWatermark(path, content)
       checkTestSandbox(path, content)
       checkCommandWrites(path, content)
       errors.push(...checkContentIsolation(path, content), ...checkElectronLaunch(path, content))
