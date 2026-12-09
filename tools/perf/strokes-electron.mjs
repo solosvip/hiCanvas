@@ -3,7 +3,7 @@ import {readFile,writeFile} from 'node:fs/promises'
 import {join} from 'node:path'
 import {performance} from 'node:perf_hooks'
 import os from 'node:os'
-import {benchmarkViewport,isolatedDirectories,scratchPath} from './config.mjs'
+import {benchmarkViewport,frameRate,isolatedDirectories,scratchPath} from './config.mjs'
 import {cameraReaderScript} from './observers.mjs'
 import {startPhaseTrace} from './trace.mjs'
 import {measureStrokePhase,selected} from './strokes-phase.mjs'
@@ -28,7 +28,7 @@ const record=()=>writeFile(manifest.resultPath,JSON.stringify({samples,warmups,r
 async function sample(fixture,serial){
   const startedAt=new Date().toISOString(),loadBefore=os.loadavg(),paints=[]
   window=new BrowserWindow({show:false,...benchmarkViewport,useContentSize:true,webPreferences:{offscreen:true,backgroundThrottling:false,contextIsolation:true,sandbox:true,nodeIntegration:false,partition:`stroke-${process.pid}-${serial}`}})
-  window.webContents.setFrameRate(60);window.webContents.on('paint',()=>paints.push(performance.now()))
+  window.webContents.setFrameRate(frameRate);window.webContents.on('paint',()=>paints.push(performance.now()))
   const session=window.webContents.session,origin=new URL(fixture.url).origin
   session.setPermissionRequestHandler((_c,_p,callback)=>callback(false));session.setPermissionCheckHandler(()=>false)
   session.webRequest.onBeforeRequest((details,callback)=>{const url=new URL(details.url),allowed=url.origin===origin||['data:','blob:'].includes(url.protocol)||url.protocol==='ws:'&&url.host===new URL(origin).host;if(!allowed)blockedHosts.add(url.host);callback({cancel:!allowed})})

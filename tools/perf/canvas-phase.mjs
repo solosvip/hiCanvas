@@ -1,7 +1,7 @@
 import { performance } from 'node:perf_hooks'
 import { setTimeout as delay } from 'node:timers/promises'
-import { benchmarkViewport, summarizeFrames, phaseChanged } from './config.mjs'
-import { startFrames, stopFrames } from './frame-probe.mjs'
+import { benchmarkViewport, summarizeFrames, phaseChanged, inputRate } from './config.mjs'
+import { startFrames, stopFrames, assertInputCoverage } from './frame-probe.mjs'
 import { assertGesturePreview, assertGestureCommitted } from './gesture-guard.mjs'
 
 export async function waitForSelection(evaluate, probe, fixture) {
@@ -14,7 +14,7 @@ export async function waitForSelection(evaluate, probe, fixture) {
   throw new Error(`真实指针未仅选中目标：${fixture.targetId}`)
 }
 
-// Same 60Hz native paths and frame statistics for both versions (#47/#64).
+// Same native input paths at inputRate and frame statistics for both versions (#47/#64/#188).
 // Observe the still-held gesture after stopping its clock, then release it;
 // commit work is outside the pointer-move interval in both versions (#100).
 export async function measureCanvasPhase({ name, fixture, contents, paints, probe, durationMs, startTrace }) {
@@ -45,8 +45,8 @@ export async function measureCanvasPhase({ name, fixture, contents, paints, prob
         input({ type: 'mouseWheel', x: point.x, y: point.y, deltaX: 0, deltaY: wheel - lastWheel, modifiers: ['control'], canScroll: true })
         lastWheel = wheel
       } else move(point.x + progress * 100, point.y + Math.sin(progress * Math.PI / 2) * 70, { button: name === 'pan' ? 'middle' : 'left', modifiers: [name === 'pan' ? 'middleButtonDown' : 'leftButtonDown'] })
-      inputs++; nextInput += 1000 / 60
-      if (nextInput < performance.now()) nextInput = performance.now() + 1000 / 60
+      inputs++; nextInput += 1000 / inputRate
+      if (nextInput < performance.now()) nextInput = performance.now() + 1000 / inputRate
       await delay(Math.max(1, nextInput - performance.now()))
     }
     // Keep #64's pan/zoom clock boundary; only the new drag transaction guard
@@ -71,6 +71,7 @@ export async function measureCanvasPhase({ name, fixture, contents, paints, prob
     const trace = await stopTrace?.()
     const result = { raf: summarizeFrames(frames.times, frames.start, frames.end), paint: summarizeFrames(paints, start, end), zoomRange: frames.zoomRange, inputEvents: inputs, before, during, after, trace }
     if (result.raf.frames < 2 || result.paint.frames < 2) throw new Error(`${name}无有效绘制帧。`)
+    assertInputCoverage(name, frames)
     return result
   } catch (error) { failure = error; throw error } finally {
     const errors = [], clean = async fn => { try { await fn() } catch (error) { errors.push(error) } }
