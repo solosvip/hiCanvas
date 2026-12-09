@@ -3,7 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { languageReleased, openingLanguage, showLanguage, startingLanguage } from '../src/new-editor/language.js'
 import { keepPreferences } from '../src/new-editor/preferences.js'
-import { openingOptions } from '../src/new-editor/switch.js'
+import { openingOptions } from '../src/new-editor/opening.js'
 import { creationFixture } from './creation-test-fixture.mjs'
 
 // #537: the 界面语言 the new editor starts in, keeps and shows (spec #536).

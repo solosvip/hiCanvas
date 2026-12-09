@@ -29,7 +29,6 @@ import { createPageEditing } from './page-edit.js'
 import { createResultInsert, measureInWindow } from './image-results.js'
 import { MenuExtras } from './MenuExtras.jsx'
 import { createImageGeneration } from './image-generation.js'
-import { switchEditor } from './switch.js'
 import { appError, appWords, describe } from '../app-language.js'
 import { askServiceIn } from '../service-language.js'
 
@@ -171,10 +170,8 @@ export async function mountNewEditor(host, {
       insertImage: createResultInsert({ session, interaction, pageId, measure: measureInWindow(view) }),
     })
     // Or the minimal one (#444): the same interaction, nothing else of the host's.
-    // In the desktop app, the main menu's row that opens the board in the old editor again (#584).
-    const editorSwitch = view.hiCanvasDesktop ? () => switchEditor('old', { view, storage: pageStorage(view) }) : null
     ui = minimalUi ? mountMinimalUi(host, { interaction, onError: report }) : mountCanvasUi(host, {
-      interaction, onError: report, menuExtras, editorSwitch, describe,
+      interaction, onError: report, menuExtras, describe,
       beginToolDrag: (event, options) => input.beginToolDrag(event, options),
       navigate: action => input.navigate(action, null, view.performance.now()),
       attachMinimap: place => attachMinimap(place, interaction, { store: session.store, pageId, host: canvas, dispatch: input.dispatch }),

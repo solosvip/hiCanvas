@@ -80,7 +80,7 @@ const editorCounts = `(() => { const editor = window.__cowartEditor; if (!editor
 
 async function checkNew({ id, n }) {
   const before = await board(id), shapes = Object.values(before.snapshot.store).filter(record => record.typeName === 'shape').length
-  const page = await openPage(`${manifest.base}/?conversation=${encodeURIComponent(id)}&editor=new`, `data-compat-new-${n}`)
+  const page = await openPage(`${manifest.base}/?conversation=${encodeURIComponent(id)}`, `data-compat-new-${n}`)
   try {
     step(n, '页面载入')
     const ready = await settle(() => page.run('!!document.querySelector(\'[data-testid="toolbar.handle"]\')'), { want: true })

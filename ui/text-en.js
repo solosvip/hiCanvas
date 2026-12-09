@@ -32,7 +32,7 @@ export const uiTextEn = Object.freeze({
   }),
   mainMenu: Object.freeze({
     name: 'Menu', edit: 'Edit', view: 'View', exportAll: 'Export All As', embed: 'Insert Embed', media: 'Upload Media',
-    copyAs: 'Copy As', exportAs: 'Export As', selectAll: 'Select All', transparent: 'Transparent', oldEditor: 'Switch to Old Editor',
+    copyAs: 'Copy As', exportAs: 'Export As', selectAll: 'Select All', transparent: 'Transparent',
   }),
   preferences: Object.freeze({
     name: 'Preferences', snapMode: 'Always Snap', toolLock: 'Tool Lock', grid: 'Show Grid', wrapMode: 'Select Only Enclosed', focusMode: 'Focus Mode',

@@ -45,14 +45,14 @@ const englishShares = 6
 const englishIds = Array.from({ length: englishShares }, (_, i) => `english-layout-${i + 1}`)
 // ui-kit, toolbar, navigation, quick-actions, main-menu, preferences, shortcuts-dialog, context-menu,
 // style-panel, image-toolbar, video-toolbar, page-toolbar, slides-toolbar, link-dialog, film-bar,
-// generation-panel, screen-reader, host-menu, slides-show, draft-panel, film-panel, slides-panel, embed-dialog and editor-switch compare
+// generation-panel, screen-reader, host-menu, slides-show, draft-panel, film-panel, slides-panel and embed-dialog compare
 // the interface with readings of the old one taken on this Mac, text widths included, so they run where its fonts are
-// (#437, #438, #442, #439, #457, #458, #459, #440, #441, #443, #510, #447, #498, #446, #584).
+// (#437, #438, #442, #439, #457, #458, #459, #440, #441, #443, #510, #447, #498, #446).
 const places = {
   mac: ['outlines-1', 'outlines-2', 'outlines-3'],
   local: ['text', 'details', 'ui-kit', 'toolbar', 'navigation', 'quick-actions', 'main-menu', 'preferences', 'shortcuts-dialog', 'context-menu',
     'style-panel', 'image-toolbar', 'video-toolbar', 'page-toolbar', 'slides-toolbar', 'link-dialog', 'film-bar', 'generation-panel',
-    'screen-reader', 'host-menu', 'slides-show', 'draft-panel', 'film-panel', 'slides-panel', 'embed-dialog', 'editor-switch', ...smokeIds, ...englishIds],
+    'screen-reader', 'host-menu', 'slides-show', 'draft-panel', 'film-panel', 'slides-panel', 'embed-dialog', ...smokeIds, ...englishIds],
 }
 const placeOf = id => Object.keys(places).find(where => places[where].includes(id)) ?? 'linux'
 export const nativeChecks = [
@@ -81,7 +81,6 @@ export const nativeChecks = [
   ['film-panel', 'readings', ['film-panel']],
   ['slides-panel', 'readings', ['slides-panel']],
   ['embed-dialog', 'readings', ['embed-dialog']],
-  ['editor-switch', 'readings', ['editor-switch']],
   ...smokeIds.map((id, i) => [id, 'renderer-smoke', [], `${i + 1}/${smokeShares}`]),
   ...englishIds.map((id, i) => [id, 'english-layout', [], `${i + 1}/${englishShares}`]),
 ].map(([id, file = id, args = [], part]) => ({ id, file, args, part, where: placeOf(id) }))

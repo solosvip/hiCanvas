@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { createElement as h } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MinimalUi } from '../ui/minimal/index.js'
-import { openingOptions } from '../src/new-editor/switch.js'
+import { openingOptions } from '../src/new-editor/opening.js'
 import { creationFixture } from './creation-test-fixture.mjs'
 import { noChinese } from './ui-english-render.mjs'
 

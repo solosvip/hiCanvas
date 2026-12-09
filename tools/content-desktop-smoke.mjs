@@ -92,11 +92,9 @@ try{
   if(patched.exceptionDetails)throw new Error(patched.exceptionDetails.exception?.description||patched.exceptionDetails.text)
   await inspector.request('Debugger.resume')
   await until(()=>evaluate(`${electron}.BrowserWindow.getAllWindows()[0]?.webContents.getURL().startsWith(${JSON.stringify(base)})`))
-  // The desktop app opens boards in the new editor during the trial (#584); this check is written for the
-  // old one, chosen here in the check's own made-up profile, as the menu would.
-  await until(()=>browser('typeof hiCanvasDesktop?.skillStatus==="function"&&document.readyState==="complete"'))
-  await browser("localStorage.getItem('hicanvas:editor')==='old'||(localStorage.setItem('hicanvas:editor', 'old'),location.reload(),true)")
-  await until(()=>browser('typeof hiCanvasDesktop?.skillStatus==="function"&&document.readyState==="complete"&&!!window.__cowartEditor'))
+  // The board open in the editor (#587): its canvas is on the page.
+  const opened='typeof hiCanvasDesktop?.skillStatus==="function"&&document.readyState==="complete"'
+  await until(()=>browser(opened+'&&!!document.querySelector(".hicanvas-new-editor-canvas")'))
   const preferences=await evaluate(`${contents}.getLastWebPreferences()`)
   for(const [key,value] of Object.entries({nodeIntegration:false,contextIsolation:true,sandbox:true,webviewTag:false}))assert.equal(preferences[key],value,key)
   assert.equal(await evaluate(`${electron}.app.getPath('userData')`),config,'正式入口必须使用合成配置目录')

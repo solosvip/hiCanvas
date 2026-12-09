@@ -12,7 +12,7 @@ import { UiLanguage, useUiText } from '../language.js'
 // interface needs nothing but the editing layer's object (ADR 0021): of ui/ it reaches only the
 // shared parts (ui/kit) and the words in the 界面语言 (ui/language.js), none of the default interface's files, as
 // tools/check-ui-boundary.mjs holds. Only the development build opens it, with `?ui=minimal`
-// (src/new-editor/switch.js). Its styles: ui/minimal/minimal.css, after ui/kit/kit.css.
+// (src/new-editor/opening.js). Its styles: ui/minimal/minimal.css, after ui/kit/kit.css.
 const tool = (toolId, icon) => ({ id: toolId, icon, button: { toolId } })
 const tools = Object.freeze([
   tool('select', MousePointer2), tool('hand', Hand), tool('draw', Pencil),

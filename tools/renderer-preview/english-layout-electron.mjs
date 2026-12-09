@@ -30,7 +30,7 @@ app.on('window-all-closed', () => {})
 app.whenReady().then(async () => {
   const result = { parts: {} }
   nativeTheme.themeSource = 'light'
-  const url = board => `${manifest.base}/?conversation=${board}&editor=new&lang=en`
+  const url = board => `${manifest.base}/?conversation=${board}&lang=en`
   for (const [id, board] of Object.entries(manifest.boards)) {
     const part = englishParts[id], theme = englishTheme(id)
     const ready = `!!document.querySelector(${JSON.stringify(part.ready)})`
