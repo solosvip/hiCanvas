@@ -39,8 +39,10 @@ app.whenReady().then(async () => {
         pages: Boolean(part.pages || part.content), desktop: Boolean(part.desktop) })
       const actual = await part.read(driver, { theme })
       // Turned away as they always are; a part that makes an outside service's embed names the pages it
-      // expects to be turned away (`refuses`), and only those are not counted against it.
-      result.refused.push(...driver.refused.filter(url => !part.refuses?.includes(url))); driver.close()
+      // expects to be turned away (`refuses`, each a page or a pattern), and only those are not counted against it.
+      const expected = url => part.refuses?.some(page => page instanceof RegExp ? page.test(url) : page === url)
+      result.refused.push(...driver.refused.filter(url => !expected(url)))
+      driver.close()
       result.themes[theme] = { differences: differences(adjusted(actual, false, theme), adjusted(readings[theme], true, theme)), actual }
     }
     result.ok = !result.refused.length && Object.values(result.themes).every(theme => !theme.differences.length)

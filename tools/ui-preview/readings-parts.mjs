@@ -318,10 +318,13 @@ export const readingParts = Object.freeze({
   },
   // The trial's switch between the editors (#584), in a window with the desktop shell's preload, as in the
   // app: the main menu's last row 换回旧编辑器 like 键盘快捷方式, the rest as the old main menu with nothing
-  // chosen; pressed, the old editor with the board as it was, and the shell's menu bringing the new one back.
+  // chosen; pressed, the old editor with the board as it was, and the shell's menu bringing the new one back. The
+  // old editor asks tldraw's site for its fonts, icons and translations, turned away as every outside page is (the
+  // new one is held to asking nothing outside by every other part here).
   'editor-switch': {
     name: '换编辑器', read: readEditorSwitch, walk: walkEditorSwitch, readings: 'main-menu-readings.json', desktop: true,
     ready: '.ui-canvas [data-testid="main-menu.button"]', port: 43427, adjust: adjustEditorSwitch,
+    refuses: [/^https:\/\/cdn\.tldraw\.com\//],
   },
 })
 
