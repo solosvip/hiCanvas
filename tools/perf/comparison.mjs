@@ -2,11 +2,12 @@ import { summarizeSamples } from './report.mjs'
 import { assertPairedFixtures } from './strokes-report.mjs'
 import { measurementPlan } from './config.mjs'
 
-export function isFormalComparison(options, tracing = false) {
+// Only two production hosts make a formal run: a development preview's opening times are not the release's (#585).
+export function isFormalComparison(options, tracing = false, productionPreview = false) {
   const sizes = options.workload === 'handles' || options.videos ? options.sizes.length === 1 && options.sizes[0] === 5000
     : [500, 2000, 5000].every(count => options.sizes.includes(count))
   // With videos only the run where both sides play one counts (#181).
-  return !tracing && options.renderer === 'both' && options.previewMode === 'editor' && options.runs === 3 && options.durationMs >= 2500
+  return productionPreview && !tracing && options.renderer === 'both' && options.previewMode === 'editor' && options.runs === 3 && options.durationMs >= 2500
     && sizes && (!options.videos || options.videoPlayback === 'one')
 }
 

@@ -1,4 +1,4 @@
-import { createServer } from 'vite'
+import { createServer, build, preview as previewBuild } from 'vite'
 import { captureLibraryImports } from './check-renderer-boundary.mjs'
 import { createServer as createHttpServer } from 'node:http'
 import { resolve } from 'node:path'
@@ -15,6 +15,38 @@ const root = fileURLToPath(new URL('../', import.meta.url))
 export function createRendererFixture(count, { dash = 'solid' } = {}) {
   if (![500, 2000, 5000].includes(count)) throw new Error('预览只支持 500、2000、5000 个元素。')
   return createFixture(count, undefined, undefined, { dash })
+}
+
+// The page's own routes, the same whether Vite serves the sources or a production build does.
+function previewRoutes(fixtures, content) {
+  return async (request, response, next) => {
+    const url = new URL(request.url, 'http://127.0.0.1')
+    if (url.pathname === fontWarningPath) return takeFontWarning(request, response, root)
+    if (url.pathname === '/api/health' || url.pathname === '/api/content-host/instances') {
+      try {
+        requireLocalRead(request)
+        if(url.pathname==='/api/health' && request.method==='GET') {
+          response.setHeader('content-type','application/json');response.end(JSON.stringify({contentHost:await content.info()}))
+        } else if(url.pathname==='/api/content-host/instances') {requireLocalRequest(request);await content.handle(request,response)}
+        else {response.writeHead(405);response.end()}
+      }catch(error){response.writeHead(error.status||400,{'content-type':'application/json'});response.end(JSON.stringify({error:error.message}))}
+      return
+    }
+    if (url.pathname === '/') request.url = `/tools/renderer-preview/index.html${url.search}`
+    if (url.pathname !== '/__renderer_fixture') return next()
+    if (request.method !== 'GET') { response.writeHead(405); response.end(); return }
+    if (url.searchParams.get('gallery') === 'videos') {
+      response.setHeader('content-type', 'application/json'); response.end(JSON.stringify(createVideoFixture())); return
+    }
+    const count = Number(url.searchParams.get('count'))
+    if (![500, 2000, 5000].includes(count)) { response.writeHead(400); response.end('Invalid synthetic size'); return }
+    const dash = url.searchParams.get('dash') || 'solid', key = `${count}:${dash}`
+    if (!['solid', 'draw'].includes(dash)) { response.writeHead(400); response.end('Invalid synthetic dash'); return }
+    if (!fixtures.has(key)) fixtures.set(key, JSON.stringify(createRendererFixture(count, { dash })))
+    response.setHeader('Content-Type', 'application/json')
+    response.setHeader('Cache-Control', 'no-store')
+    response.end(fixtures.get(key))
+  }
 }
 
 // watch: false is for automated runs. A merge pipeline rebases files seconds
@@ -38,32 +70,7 @@ export async function startRendererPreview({ port = 0, geometryFixtures = false,
     optimizeDeps: { entries: ['tools/renderer-preview/index.html'], noDiscovery: true, include: prebundled },
     server: { middlewareMode: true, hmr: { server: http, host: '127.0.0.1', clientPort: http.address().port }, ...(!watch && { watch: null }) },
     plugins: [{ name: 'readonly-renderer-preview', configureServer(vite) {
-    vite.middlewares.use(async (request, response, next) => {
-      const url = new URL(request.url, 'http://127.0.0.1')
-      if (url.pathname === fontWarningPath) return takeFontWarning(request, response, root)
-      if (url.pathname === '/api/health' || url.pathname === '/api/content-host/instances') {
-        try {
-          requireLocalRead(request)
-          if(url.pathname==='/api/health' && request.method==='GET') {
-            response.setHeader('content-type','application/json');response.end(JSON.stringify({contentHost:await content.info()}))
-          } else if(url.pathname==='/api/content-host/instances') {requireLocalRequest(request);await content.handle(request,response)}
-          else {response.writeHead(405);response.end()}
-        }catch(error){response.writeHead(error.status||400,{'content-type':'application/json'});response.end(JSON.stringify({error:error.message}))}
-        return
-      }
-      if (url.pathname === '/') request.url = `/tools/renderer-preview/index.html${url.search}`
-      if (url.pathname !== '/__renderer_fixture') return next()
-      if (request.method !== 'GET') { response.writeHead(405); response.end(); return }
-      if (url.searchParams.get('gallery') === 'videos') { response.setHeader('content-type', 'application/json'); response.end(JSON.stringify(createVideoFixture())); return }
-      const count = Number(url.searchParams.get('count'))
-      if (![500, 2000, 5000].includes(count)) { response.writeHead(400); response.end('Invalid synthetic size'); return }
-      const dash = url.searchParams.get('dash') || 'solid', key = `${count}:${dash}`
-      if (!['solid', 'draw'].includes(dash)) { response.writeHead(400); response.end('Invalid synthetic dash'); return }
-      if (!fixtures.has(key)) fixtures.set(key, JSON.stringify(createRendererFixture(count, { dash })))
-      response.setHeader('Content-Type', 'application/json')
-      response.setHeader('Cache-Control', 'no-store')
-      response.end(fixtures.get(key))
-    })
+    vite.middlewares.use(previewRoutes(fixtures, content))
   }, async load(id) {
     // Test-only geometry registration: prove that a geometry provider alone
     // never opts a new type into drawing. Production modules remain untouched.
@@ -77,6 +84,27 @@ export async function startRendererPreview({ port = 0, geometryFixtures = false,
     await content.close()
     http.closeAllConnections()
     await new Promise((accept, reject) => http.close(error => error ? reject(error) : accept()))
+  } }
+}
+
+// The page built as for release, so timings set against the old editor's production dist compare like with
+// like (#585): the development server answers with React's development build and per-module requests. Built
+// with the development server's settings, into outputDir, which the caller owns and removes.
+export async function startProductionRendererPreview({ port = 0, outputDir }) {
+  if (port !== 0 && (!Number.isInteger(port) || port < 43300 || port > 65535)) throw new Error('预览端口须在 43300–65535，测试可使用系统分配端口。')
+  const settings = { root, configFile: false, publicDir: false, logLevel: 'error' }
+  await build({ ...settings, build: { outDir: outputDir, emptyOutDir: true, chunkSizeWarningLimit: Infinity,
+    rollupOptions: { input: resolve(root, 'tools/renderer-preview/index.html') } } })
+  const content = createContentRoutes({ storageFor() { throw new Error('只读预览不发布磁盘素材。') } })
+  let server
+  try {
+    server = await previewBuild({ ...settings, build: { outDir: outputDir }, preview: { host: '127.0.0.1', port, strictPort: true },
+      plugins: [{ name: 'readonly-renderer-preview', configurePreviewServer(preview) { preview.middlewares.use(previewRoutes(new Map(), content)) } }] })
+  } catch (error) { await content.close(); throw error }
+  return { url: `http://127.0.0.1:${server.httpServer.address().port}`, build: 'production', async close() {
+    server.httpServer.closeAllConnections()
+    await new Promise((accept, reject) => server.httpServer.close(error => error ? reject(error) : accept()))
+    await content.close()
   } }
 }
 

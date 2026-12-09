@@ -49,8 +49,9 @@ try {
     await new Promise((yes, no) => { service.once('error', no); service.listen(options.port, '127.0.0.1', yes) })
   }
   if (options.renderer !== 'legacy') {
-    const { startRendererPreview } = await import('./renderer-preview.mjs')
-    preview = await startRendererPreview({ port: options.previewPort, watch: false })
+    // Built as for release, like the old editor's dist, so opening times compare (#585).
+    const { startProductionRendererPreview } = await import('./renderer-preview.mjs')
+    preview = await startProductionRendererPreview({ port: options.previewPort, outputDir: join(outputDir, 'preview-dist') })
     // Both hosts prepare synthetic data before navigation starts. Otherwise the
     // first preview sample would also time PNG generation absent from legacy.
     for (const count of options.sizes) {
@@ -79,8 +80,23 @@ try {
       ...(options.videos && { videoCount: options.videos, playingVideoCount: playingVideos(options, renderer) }) })
   }
   if (wasInterrupted) throw new Error('测量已中断。')
-  const formal = isFormalComparison(options, process.env.HICANVAS_PERF_TRACE === '1')
-  const metadata = { formal, diagnosticTracing: process.env.HICANVAS_PERF_TRACE === '1', timestamp: new Date().toISOString(), revision: command('git', ['-C', repositoryRoot, 'rev-parse', 'HEAD']), dirty: Boolean(command('git', ['-C', repositoryRoot, 'status', '--porcelain'])), platform: os.platform(), release: os.release(), architecture: os.arch(), hardwareModel: command('/usr/sbin/sysctl', ['-n', 'hw.model']), cpu: os.cpus()[0]?.model, logicalCpus: os.cpus().length, memoryGiB: os.totalmem() / 2 ** 30, loadBefore: os.loadavg(), loadNote: options.loadNote, viewport: benchmarkViewport, mode: 'Electron offscreen, 60 Hz cap, GPU defaults; unthrottled background renderer', cache: 'Fresh in-memory session per sample; browser/GPU process and OS file cache warm; synthetic fixtures prepared before navigation', opening: 'Navigation start through shape count, fonts, rendered-image decode and two rAFs; canvas editing observers additionally wait for native pointer selection; handles select once after installing their shared zoom; excludes process/service startup', hosts: { legacy: 'production dist', preview: 'Vite development preview' }, knownDifferences: ['Preview uses the real editing session and in-memory transport; legacy uses its isolated HTTP board', 'Compatibility renderer observer skips selection/drag; full image decoding remains required', 'Drag clocks stop before release/commit in both versions; raw still-held and released state are recorded'], options }
+  const formal = isFormalComparison(options, process.env.HICANVAS_PERF_TRACE === '1', preview?.build === 'production')
+  const metadata = {
+    formal, diagnosticTracing: process.env.HICANVAS_PERF_TRACE === '1', timestamp: new Date().toISOString(),
+    revision: command('git', ['-C', repositoryRoot, 'rev-parse', 'HEAD']),
+    dirty: Boolean(command('git', ['-C', repositoryRoot, 'status', '--porcelain'])),
+    platform: os.platform(), release: os.release(), architecture: os.arch(), hardwareModel: command('/usr/sbin/sysctl', ['-n', 'hw.model']),
+    cpu: os.cpus()[0]?.model, logicalCpus: os.cpus().length, memoryGiB: os.totalmem() / 2 ** 30, loadBefore: os.loadavg(), loadNote: options.loadNote,
+    viewport: benchmarkViewport, mode: 'Electron offscreen, 60 Hz cap, GPU defaults; unthrottled background renderer',
+    cache: 'Fresh in-memory session per sample; browser/GPU process and OS file cache warm; synthetic fixtures prepared before navigation',
+    opening: 'Navigation start through shape count, fonts, rendered-image decode and two rAFs; canvas editing observers additionally wait for '
+      + 'native pointer selection; handles select once after installing their shared zoom; excludes process/service startup',
+    hosts: { legacy: 'production dist', preview: preview?.build === 'production' ? 'production build (vite build, vite preview)' : 'none' },
+    knownDifferences: ['Preview uses the real editing session and in-memory transport; legacy uses its isolated HTTP board',
+      'Compatibility renderer observer skips selection/drag; full image decoding remains required',
+      'Drag clocks stop before release/commit in both versions; raw still-held and released state are recorded'],
+    options,
+  }
   const manifest = { cases: cases.filter(row => row.stage === 'baseline'), retests: cases.filter(row => row.stage === 'retest'), options, formal, baseUrl, origins: [...new Set(cases.map(fixture => new URL(fixture.url).origin))], durationMs: options.durationMs, outputDir, resultPath }
   const manifestPath = join(outputDir, 'manifest.json')
   await writeFile(manifestPath, JSON.stringify(manifest))
@@ -108,6 +124,7 @@ try {
   service?.closeAllConnections()
   if (service) await new Promise(resolve => service.close(resolve))
   await preview?.close()
+  await rm(join(outputDir, 'preview-dist'), { recursive: true, force: true })
   for (const path of Object.values(runDirectories)) await rm(await scratchPath(path), { recursive: true, force: true })
   process.removeListener('SIGINT', interrupted)
   process.removeListener('SIGTERM', interrupted)

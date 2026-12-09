@@ -230,3 +230,23 @@ test('性能线型参数默认实线，只允许实线或手绘，画板内容�
   }
   assert.throws(() => createFixture(500, undefined, undefined, { dash: 'wrong' }), /线型/)
 })
+
+test('混合元素新版一侧用正式构建：页面是打包后的，合成资料照样供给；不是正式构建的预览不算正式对照（#585）', async t => {
+  const { startProductionRendererPreview } = await import('./renderer-preview.mjs')
+  const { isFormalComparison } = await import('./perf/comparison.mjs')
+  await mkdir(join(repositoryRoot, '.scratch'), { recursive: true })
+  const outputDir = await mkdtemp(join(repositoryRoot, '.scratch/perf-production-preview-'))
+  t.after(() => rm(outputDir, { recursive: true, force: true }))
+  const preview = await startProductionRendererPreview({ outputDir })
+  t.after(() => preview.close())
+  assert.equal(preview.build, 'production')
+  const page = await (await fetch(`${preview.url}/?count=500&dash=solid`)).text()
+  assert.match(page, /<script type="module" crossorigin src="\/assets\/[^"]+\.js">/, '页面载入打包后的脚本')
+  assert.doesNotMatch(page, /@vite\/client|\/tools\/renderer-preview\/main\.js/, '不经开发服务器逐个模块载入')
+  const fixture = await (await fetch(`${preview.url}/__renderer_fixture?count=500&dash=solid`)).json()
+  assert.equal(fixture.count, 500)
+  assert.equal((await fetch(`${preview.url}/__renderer_fixture?count=7`)).status, 400)
+  const options = parseOptions(['--renderer', 'both', '--port', '43392', '--preview-port', '43393'], {})
+  assert.equal(isFormalComparison(options, false, true), true)
+  assert.equal(isFormalComparison(options, false, false), false, '开发服务器上的新版不算正式')
+})
