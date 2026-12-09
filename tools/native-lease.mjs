@@ -52,14 +52,14 @@ export async function holdMachine({ config, name, resources, ports, minutes, not
   await until(() => { const busy = board('查看').out.split('\n').filter(line => config.yieldTo.some(resource => line.startsWith(`${resource}：`))); return busy.length && busy }, {
     wait, patience, log, waiting: busy => `等别的项目让出这台 Mac：${busy.join('；')}`, gaveUp: busy => `等了 ${patience / 60_000} 分钟，这台 Mac 还被占着：${busy.join('；')}`,
   })
+  // One at a time, in the callers' order (the machine, then its ports): a place's minutes run from its turn, and
+  // free ports have theirs at once, so ports asked for up front ran out while the machine was still busy (#594).
   try {
     for (const resource of resources) {
       const asked = board('申请', '--名字', name, '--资源', resource, '--分钟', String(minutes), '--说明', note)
       if (asked.code) throw new Error(`占用白板登记「${resource}」没成：${asked.out.trim()}`)
       taken.push(resource)
       if (!asked.out.includes('轮到你了')) log(`排队：${asked.out.trim().split('\n')[0]}`)
-    }
-    for (const resource of resources) {
       const turn = board('等待', '--名字', name, '--资源', resource, '--最多等分钟', minutesLeft())
       if (turn.code) throw new Error(`排「${resource}」没轮到：${turn.out.trim()}`)
     }

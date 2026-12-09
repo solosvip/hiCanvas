@@ -27,10 +27,10 @@ const run = (board, more = {}) => holdMachine({
   ports: [43400, 43401], minutes: 10, note: '本机真机检查', wait: 0, log: () => {}, portFree: async () => true, ...more,
 })
 
-test('本机检查：先等要让路的项目，再登记、排到再跑，跑完释放；释放两次也只释放一次', async () => {
+test('本机检查：先等要让路的项目，再一项项登记、排到再登记下一项（端口在轮到机器后才登记，排队时不会到期，#594），跑完释放；释放两次也只释放一次', async () => {
   const { board, calls } = whiteboard({ views: ['other 全量检查：himind 占用中，到 12:08\n', 'other 全量检查：himind 占用中，到 12:08\nmine 全量检查：x 占用中', 'mine 全量检查：x 占用中\n'] })
   const lines = [], release = await run(board, { log: line => lines.push(line) })
-  assert.deepEqual(calls, ['查看', '查看', '查看', '申请 hiCanvas 全量检查', '申请 hiCanvas 端口 43400-43401', '等待 hiCanvas 全量检查', '等待 hiCanvas 端口 43400-43401'])
+  assert.deepEqual(calls, ['查看', '查看', '查看', '申请 hiCanvas 全量检查', '等待 hiCanvas 全量检查', '申请 hiCanvas 端口 43400-43401', '等待 hiCanvas 端口 43400-43401'])
   assert.equal(lines.length, 1, '等让路只说一次'); assert.match(lines[0], /himind 占用中/)
   release(); release()
   assert.deepEqual(calls.slice(7), ['释放 hiCanvas 全量检查', '释放 hiCanvas 端口 43400-43401'])
@@ -44,7 +44,8 @@ test('本机检查：登记不成、排不到、等让路等太久、端口一�
   const lines = []
   await assert.rejects(run(board.board, { log: line => lines.push(line) }), /没轮到/)
   assert.match(lines[0], /^排队：.*还没轮到/)
-  assert.deepEqual(board.calls.slice(-2), ['释放 hiCanvas 全量检查', '释放 hiCanvas 端口 43400-43401'])
+  assert.deepEqual(board.calls.slice(-1), ['释放 hiCanvas 全量检查'])
+  assert.ok(!board.calls.includes('申请 hiCanvas 端口 43400-43401'), '没轮到机器就不登记端口')
   board = whiteboard({ views: Array(9).fill('other 全量检查：himind 占用中\n') })
   await assert.rejects(run(board.board, { patience: 0 }), /还被占着/)
   assert.ok(!board.calls.some(call => call.startsWith('申请')), '没轮到让路就不登记')
