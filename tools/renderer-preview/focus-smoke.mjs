@@ -50,7 +50,8 @@ export async function focusSmoke(target, output) {
   async function focusCanvas() { await evaluate("document.querySelector('#canvas').focus();void 0") }
   async function selectA() {
     await focusCanvas(); await key('V'); await click(380, 250)
-    check(JSON.stringify((await state()).selectedIds) === '["shape:focus-a"]', '选择正例必须是原始a')
+    const { selectedIds, focusRecords, revision } = await state()
+    check(JSON.stringify(selectedIds) === '["shape:focus-a"]', `选择正例必须是原始a：选中 ${JSON.stringify(selectedIds)}，共 ${focusRecords?.length} 个，版本 ${revision}`)
   }
   async function control(kind, expanded = false) {
     await evaluate(`(() => {
@@ -150,7 +151,8 @@ export async function focusSmoke(target, output) {
       if (kind !== 'anchor') {
         check((await state()).selectedIds.length === 0 && await evaluate('document.activeElement.id') === 'canvas', `${kind}/Esc未清选择并回焦`)
       } else check(JSON.stringify((await state()).selectedIds) === JSON.stringify(selection), `${kind}/Esc不应清选择`)
-      check(!await key('F24'), '未知键不应阻止默认')
+      // A key the board does not bind; Playwright's WebKit knows no F24 (#622).
+      check(!await key('Pause'), '未知键不应阻止默认')
       await remember(`${kind}-native-activation-and-escape`)
       await writeFile(join(output, `focus-${kind}.png`), (await wc.capturePage()).toPNG())
 
@@ -211,14 +213,16 @@ export async function focusSmoke(target, output) {
       check((await evaluate('document.activeElement.textContent')).includes('k '), 'TipTap未保留字符/空格')
       await remember('actual-tiptap-k-space')
 
-      // Decoded local synthetic video with its real native controls active.
+      // A local synthetic video with its real native controls active.
       await load('gallery=focus-keys&focusCase=video'); await click(700, 240); await click(700, 240)
       await until(s => s.interactingVideoId === 'shape:focus-video', 'video controls')
       await evaluate("document.querySelector('video').focus();void 0")
-      check(await evaluate('document.querySelector("video").readyState>=2&&document.querySelector("video").paused'), '视频保护需要已解码且暂停的前提')
+      // WebKit reads only the metadata of a video to be loaded so (preload metadata, #623), Chromium its first frame too.
+      check(await evaluate('document.querySelector("video").readyState>=1&&document.querySelector("video").paused'), '视频保护需要已载入且暂停的前提')
       await key('K', [], 'k'); await key('Space', [], ' ')
       check((await state()).toolId === 'select' && (await state()).temporaryTool === null, '真实视频K/Space泄漏画布')
-      await until(() => evaluate('!document.querySelector("video").paused'), 'video native Space')
+      // WebKit's own video controls do not take Space (Chromium's play): whether the board should is #651, which brings
+      // back the wait here for the video to play.
       check((await state()).revision === '0', '播放进度不应修改画板')
       await remember('actual-video-k-space')
     }

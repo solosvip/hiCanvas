@@ -2,7 +2,9 @@ import './test-sandbox.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { deflateSync } from 'node:zlib'
-import { browserCache, debuggerKey, debuggerMouse, electronPage, inputState, inputSteps, keyName, pageInside } from './webkit-page.mjs'
+import {
+  browserCache, composeScript, debuggerKey, debuggerMouse, electronPage, inputState, inputSteps, keyComposed, keyName, pageInside,
+} from './webkit-page.mjs'
 
 const steps = events => { const state = inputState(); return events.flatMap(event => inputSteps(event, state)) }
 
@@ -74,6 +76,13 @@ test('同一个键没抬起又按下：Electron 当新的一次按下，先抬�
   assert.deepEqual(steps([{ type: 'keyDown', keyCode: 'ArrowRight' }, held]), [['keyboard', 'down', 'ArrowRight'], ['keyboard', 'down', 'ArrowRight']])
 })
 
+test('回车：按下时已经换了行，随后的 \\r 是这一下的一部分，不再打；带修饰键也一样（#622）', () => {
+  assert.deepEqual(steps([{ type: 'keyDown', keyCode: 'Return' }, { type: 'char', keyCode: '\r' }, { type: 'keyUp', keyCode: 'Return' }]),
+    [['keyboard', 'down', 'Enter'], ['keyboard', 'up', 'Enter']])
+  assert.deepEqual(steps([{ type: 'keyDown', keyCode: 'Return', modifiers: ['alt'] }, { type: 'char', keyCode: '\r', modifiers: ['alt'] }]),
+    [['keyboard', 'down', 'Alt'], ['keyboard', 'down', 'Enter']])
+})
+
 test('Electron 的键名换成 Playwright 的，单个字符不变', () => {
   assert.deepEqual(['Return', 'Escape', 'Esc', 'Up', 'Left', 'Space', 'Plus', 'Backspace', 'a', 'F'].map(keyName),
     ['Enter', 'Escape', 'Escape', 'ArrowUp', 'ArrowLeft', ' ', '+', 'Backspace', 'a', 'F'])
@@ -96,7 +105,7 @@ function fakePage({ failOn } = {}) {
     if (failOn === method) throw new Error(`${method} 坏了`)
     return later()
   } })
-  const handlers = {}
+  const handlers = {}, mainFrame = {}
   // What stands behind the page in Playwright (webkit-page.mjs pageInside): its inspector session
   // and its context's options.
   const session = { send: async (method, params) => { calls.push(['session', method, params]); return later({}) } }
@@ -110,6 +119,8 @@ function fakePage({ failOn } = {}) {
     setViewportSize: async size => { calls.push(['viewport', size, inside.browserContext._options.deviceScaleFactor]); return later() },
     url: () => 'http://127.0.0.1:1/now', isClosed: () => false,
     on: (event, handler) => { handlers[event] = handler },
+    route: async (matcher, handler) => { calls.push(['route']); handlers.route = handler },
+    mainFrame: () => mainFrame,
     fire: (event, value) => handlers[event](value),
   }
   page._connection = { toImpl: target => target === page ? inside : null }
@@ -255,4 +266,42 @@ test('浏览器在 Playwright 的默认缓存里，按账户真正的主目录�
   assert.equal(browserCache({ platform: 'linux', home: '/home/runner', env: {} }), '/home/runner/.cache/ms-playwright')
   assert.equal(browserCache({ platform: 'linux', home: '/home/runner', env: { XDG_CACHE_HOME: '/cache' } }), '/cache/ms-playwright')
   assert.notEqual(browserCache(), browserCache({ home: process.env.HOME }))
+})
+
+test('输入法组字：在页面里合成，组字时按的键交给页面当输入法的键，随后打的字把组字结束；换页就不再组字（#622）', async () => {
+  const fake = fakePage(), page = electronPage(fake), send = (method, params) => page.debugger.sendCommand(method, params)
+  await send('Input.imeSetComposition', { text: 'ni', selectionStart: 2, selectionEnd: 2 })
+  for (const type of ['keyDown', 'char', 'keyUp']) page.sendInputEvent({ type, keyCode: 'h' })
+  await send('Input.insertText', { text: 'N' })
+  await send('Input.insertText', { text: 'x' })
+  await send('Input.imeSetComposition', { text: 'a' }); await page.loadURL('http://127.0.0.1:1/')
+  await send('Input.insertText', { text: 'y' })
+  assert.deepEqual(fake.calls, [
+    ['evaluate', composeScript('ni', false)],
+    ['evaluate', keyComposed({ type: 'keyDown', keyCode: 'h' })], ['evaluate', keyComposed({ type: 'keyUp', keyCode: 'h' })],
+    ['evaluate', composeScript('N', true)], ['keyboard', 'insertText', 'x'],
+    ['evaluate', composeScript('a', false)], ['goto', 'http://127.0.0.1:1/'], ['keyboard', 'insertText', 'y'],
+  ])
+  assert.match(composeScript('ni', false), /compositionstart[\s\S]*compositionupdate[\s\S]*execCommand\('insertText'/)
+  assert.match(keyComposed({ type: 'keyUp', keyCode: 'Return' }), /"keyup", key = "Enter"[\s\S]*isComposing: true[\s\S]*value: 229/)
+})
+
+test('页面自己换地址：先问 will-navigate，拦下的就不去；打开的地址、别的框架和换页不问；新窗口照处理的答复关掉（#622）', async () => {
+  const fake = fakePage(), page = electronPage(fake), asked = [], opened = []
+  const navigate = (event, url) => { asked.push(url); if (url.endsWith('stop')) event.preventDefault() }
+  page.on('will-navigate', navigate); await page.settled()
+  const route = (url, { navigation = true, frame = fake.mainFrame() } = {}) => ({
+    request: () => ({ isNavigationRequest: () => navigation, frame: () => frame, url: () => url }),
+    abort: async () => fake.calls.push(['abort', url]), fallback: async () => fake.calls.push(['fallback', url]),
+  })
+  const asks = [['http://a/stop'], ['http://a/go'], ['http://a/img', { navigation: false }], ['http://a/frame', { frame: {} }]]
+  for (const [url, options] of asks) await fake.fire('route', route(url, options))
+  page.removeListener('will-navigate', navigate); await fake.fire('route', route('http://a/stop'))
+  assert.deepEqual(asked, ['http://a/stop', 'http://a/go'])
+  assert.deepEqual(fake.calls, [['route'], ['abort', 'http://a/stop'], ['fallback', 'http://a/go'], ['fallback', 'http://a/img'],
+    ['fallback', 'http://a/frame'], ['fallback', 'http://a/stop']])
+  page.setWindowOpenHandler(({ url }) => { opened.push(url); return { action: 'deny' } })
+  let closed = false
+  await fake.fire('popup', { waitForEvent: async () => ({ url: () => 'https://b/' }), url: () => 'about:blank', close: async () => { closed = true } })
+  assert.deepEqual([opened, closed], [['https://b/'], true])
 })

@@ -43,7 +43,17 @@ export async function elbowSmoke(target, output) {
     equal(await end(), '-', '斜角外')
     await done([391, 240])
     await open([B], { kind: 'arc' }); await to([300, 420]); await to([397, 240]); equal(await end(), '-', '直箭头没有外面这一圈'); await rest([430, 284]); equal([await end(), await places()], ['b 0.15,0.53 precise none', null], '直箭头没有接点'); await done([430, 284])
-    for (const z of [.5, 2]) { const at = (x, y) => [(x - 300) * z + 300, (y - 200) * z + 200]; await load(B, arrow('x', 300, 200 + 300 / z, 40 / z, 0, { dash: 'solid', size: 'm', kind: 'elbow' })); await camera(300 / z - 300, 200 / z - 200, z); await click([320, 500]); equal((await selection())[0], ['x'], '选中箭头'); const grab = [340, 500]; await move(grab); await down(grab); await rest(at(450, 240)); await to(at(430, 284)); equal([await end(), await places()], [left, around('400,280')], `缩放 ${z}`); await to(at(392, 240)); equal((await end())[0], 'b', `缩放 ${z} 外面 8`); await to(at(391, 240)); equal(await end(), '-', `缩放 ${z} 外面 9`); await done(at(391, 240)) }
+    // WebKit's mouse is on whole pixels (#622): at half size 9 outside is 4.5 pixels, which goes on the pixel farther out
+    // (the probe would take the nearest, 8 outside, which is the reading before it).
+    for (const z of [.5, 2]) {
+      const at = (x, y) => [Math.floor((x - 300) * z + 300), Math.floor((y - 200) * z + 200)]
+      await load(B, arrow('x', 300, 200 + 300 / z, 40 / z, 0, { dash: 'solid', size: 'm', kind: 'elbow' })); await camera(300 / z - 300, 200 / z - 200, z)
+      await click([320, 500]); equal((await selection())[0], ['x'], '选中箭头')
+      const grab = [340, 500]; await move(grab); await down(grab); await rest(at(450, 240))
+      await to(at(430, 284)); equal([await end(), await places()], [left, around('400,280')], `缩放 ${z}`)
+      await to(at(392, 240)); equal((await end())[0], 'b', `缩放 ${z} 外面 8`)
+      await to(at(391, 240)); equal(await end(), '-', `缩放 ${z} 外面 9`); await done(at(391, 240))
+    }
 
     // What is shown, and when.
     await open([B, C]); equal(await places(), null, '按住空处的一头'); await to([300, 420]); equal(await places(), null, '空处'); await to([430, 284]); equal([await end(), await places()], ['b 0.5,0.5 center', around()], '走得快就只有点'); await delay(420); await flush(); equal([await end(), await places()], [left, around('400,280')], '停到时候'); await shot('elbow-point')

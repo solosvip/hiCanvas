@@ -10,14 +10,16 @@ import { runWebKitSuite } from './webkit-suite.mjs'
 
 // Words on the board. --format: editing formats, the format bar and links instead of plain editing.
 // --typing: clicks that begin editing, and presses while it lasts. --command: with the Command key
-// held. The Command key runs in WebKit (#622). Plain editing and formats stay in Electron for now:
-// WebKit lays the letters out up to a pixel apart from Chromium (rich text against the browser's own,
-// the format bar a pixel lower), which the user is to see first (#623). Typing follows in a later batch.
+// held. The Command key and typing run in WebKit (#622). Plain editing and formats stay in Electron for
+// now: WebKit lays the letters out up to a pixel apart from Chromium (rich text against the browser's
+// own, the format bar a pixel lower), which the user is to see first (#623). So does the last share of
+// typing, until a click beside the words with the link panel open stops failing in WebKit (#650).
 const kinds = { '--format': ['text-format', 'textFormatOnly'], '--typing': ['typing', 'typingOnly'], '--command': ['command', 'commandOnly'] }
 const [name, flag] = Object.entries(kinds).find(([option]) => process.argv.includes(option))?.[1] ?? ['text', 'textEditingOnly']
 const root = fileURLToPath(new URL('../../', import.meta.url)), output = partFolder(join(root, `.scratch/${name}-smoke`))
 const timeout = ['typing', 'command'].includes(name) ? 540000 : 240000
-const inWebKit = name === 'command', executable = inWebKit ? null : process.env.HICANVAS_TEST_ELECTRON
+const inWebKit = name === 'command' || name === 'typing' && process.env.HICANVAS_NATIVE_PART !== '7/7'
+const executable = inWebKit ? null : process.env.HICANVAS_TEST_ELECTRON
 if (!inWebKit && !executable) throw new Error('先设置 HICANVAS_TEST_ELECTRON，复用已有 Electron，不下载运行时。')
 if (executable) await access(executable, constants.X_OK)
 await mkdir(output, { recursive: true })

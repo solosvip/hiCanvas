@@ -83,7 +83,8 @@ export function inputSteps(event, state) {
     steps.push(['keyboard', type === 'keyDown' ? 'down' : 'up', key])
     if (type === 'keyDown') {
       state.down.add(key)
-      state.typed = [...key].length === 1 && !['Control', 'Alt', 'Meta'].some(name => wanted.has(name)) ? key : null
+      // Enter types its line break on its keyDown with any modifiers: the '\r' after it is part of it.
+      state.typed = key === 'Enter' ? '\r' : [...key].length === 1 && !['Control', 'Alt', 'Meta'].some(name => wanted.has(name)) ? key : null
     } else {
       state.down.delete(key)
       letGo()
@@ -143,6 +144,29 @@ function fingerTaps(page) {
   }
 }
 
+// An input method's composing (#622): Playwright's WebKit has none, so the words being composed are
+// put in the page as one does it: composition events on what has the focus, and the words typed with
+// execCommand (so the editor sees its input) over what was composed so far; `done` ends it with them.
+// Keys pressed meanwhile reach the page as the input method's (keyComposed). A real input method is
+// checked in the real shell (#623).
+export const composeScript = (text, done) => `(() => {
+  const target = document.activeElement, composed = window.__webkitComposed ?? 0, words = ${JSON.stringify(text)}
+  const fire = (type, data) => target.dispatchEvent(new CompositionEvent(type, { bubbles: true, cancelable: true, data }))
+  if (!window.__webkitComposing) { window.__webkitComposing = true; fire('compositionstart', '') }
+  if (!${done}) fire('compositionupdate', words)
+  if (typeof target.setSelectionRange === 'function') target.setSelectionRange(target.selectionStart - composed, target.selectionStart)
+  else for (let i = 0; i < composed; i++) getSelection().modify('extend', 'backward', 'character')
+  document.execCommand('insertText', false, words)
+  window.__webkitComposed = ${done} ? 0 : words.length
+  if (${done}) { window.__webkitComposing = false; fire('compositionend', words) }
+})()`
+export const keyComposed = ({ type, keyCode }) => `(() => {
+  const name = ${JSON.stringify(type === 'keyDown' ? 'keydown' : 'keyup')}, key = ${JSON.stringify(keyName(keyCode))}
+  const event = new KeyboardEvent(name, { key, isComposing: true, bubbles: true, cancelable: true })
+  Object.defineProperty(event, 'keyCode', { value: 229 }); Object.defineProperty(event, 'which', { value: 229 })
+  document.activeElement.dispatchEvent(event)
+})()`
+
 // Electron's names for the levels of a console message.
 const levels = { error: 'error', warning: 'warning', debug: 'debug' }
 
@@ -150,8 +174,8 @@ const levels = { error: 'error', warning: 'warning', debug: 'debug' }
 // order it was asked, as Electron's messages to its page do: an input event is not waited for,
 // and one that fails fails whatever is asked next.
 export function electronPage(page) {
-  const state = inputState(), listeners = { 'console-message': new Set(), 'render-process-gone': new Set() }
-  let chain = Promise.resolve(), failed = null, attached = false, completed = null
+  const state = inputState(), listeners = { 'console-message': new Set(), 'render-process-gone': new Set(), 'will-navigate': new Set() }
+  let chain = Promise.resolve(), failed = null, attached = false, completed = null, composing = false, loading = false, routed = false
   const queue = work => {
     const result = chain.then(() => { if (failed) throw failed; return work() })
     chain = result.catch(error => { failed ??= error })
@@ -168,6 +192,15 @@ export function electronPage(page) {
   page.on('pageerror', error => emit('console-message', { level: 'error', message: `Uncaught ${error.name}: ${error.message}` }))
   page.on('crash', () => emit('render-process-gone', {}, { reason: 'crashed' }))
   page.on('response', response => completed?.({ url: response.url(), statusCode: response.status() }))
+  // The page going to another address by itself (a link, location), as Electron's will-navigate: a
+  // listener that prevents it stops it there. loadURL's own are not asked about.
+  const navigating = route => {
+    const request = route.request()
+    if (loading || !request.isNavigationRequest() || request.frame() !== page.mainFrame()) return route.fallback()
+    let prevented = false
+    emit('will-navigate', { preventDefault() { prevented = true } }, request.url())
+    return prevented ? route.abort() : route.fallback()
+  }
   // The debugger commands the moved checks send; any other is refused, not left undone.
   const opened = page.viewportSize()
   const scale = async ({ width, height, deviceScaleFactor = 1 }) => {
@@ -184,7 +217,13 @@ export function electronPage(page) {
     'Emulation.setFocusEmulationEnabled': () => {},
     'Input.dispatchKeyEvent': params => perform(inputSteps(debuggerKey(params), state)),
     'Input.dispatchMouseEvent': params => perform(inputSteps(debuggerMouse(params), state)),
-    'Input.insertText': ({ text }) => page.keyboard.insertText(text),
+    'Input.imeSetComposition': ({ text }) => { composing = true; return page.evaluate(composeScript(text, false)) },
+    // Text typed while words are composed ends the composing with it, as Chromium does.
+    'Input.insertText': ({ text }) => {
+      if (!composing) return page.keyboard.insertText(text)
+      composing = false
+      return page.evaluate(composeScript(text, true))
+    },
     'Input.dispatchTouchEvent': fingerTaps(page),
     'Emulation.setTouchEmulationEnabled': ({ enabled }) => touch(Boolean(enabled)),
     'Emulation.setDeviceMetricsOverride': scale,
@@ -192,7 +231,13 @@ export function electronPage(page) {
     'Page.captureScreenshot': async () => ({ data: (await page.screenshot({ type: 'png' })).toString('base64') }),
   }
   return {
-    sendInputEvent(event) { const steps = inputSteps(event, state); queue(() => perform(steps)).catch(() => {}) },
+    sendInputEvent(event) {
+      if (composing && /^key|^char$/.test(event.type)) {
+        if (event.type !== 'char') queue(() => page.evaluate(keyComposed(event))).catch(() => {})
+        return
+      }
+      const steps = inputSteps(event, state); queue(() => perform(steps)).catch(() => {})
+    },
     insertText: text => queue(() => page.keyboard.insertText(text)),
     executeJavaScript: script => queue(() => page.evaluate(script)),
     // A picture of the page or of `rect` (x, y, width, height). Its PNG's bytes are the same exactly
@@ -203,15 +248,30 @@ export function electronPage(page) {
       const read = () => (pixels ??= pngPixels(png))
       return { toPNG: () => png, toBitmap: () => bgra(read()), getSize: () => ({ width: read().width, height: read().height }) }
     }),
-    loadURL: url => queue(() => page.goto(url)),
+    loadURL: url => queue(async () => {
+      composing = false; loading = true
+      try { return await page.goto(url) } finally { loading = false }
+    }),
     getURL: () => page.url(),
     isDestroyed: () => page.isClosed(),
     // Nothing to paint again: Electron's offscreen window drew only when asked, WebKit's page draws.
     invalidate() {},
     // Nor to focus: the page Playwright opens has the focus already.
     focus() {},
-    on(event, listener) { listeners[event].add(listener); return this },
+    on(event, listener) {
+      if (event === 'will-navigate' && !routed) { routed = true; queue(() => page.route(() => true, navigating)).catch(() => {}) }
+      listeners[event].add(listener); return this
+    },
     off(event, listener) { listeners[event].delete(listener); return this },
+    removeListener(event, listener) { return this.off(event, listener) },
+    // A window the page opens (window.open, a link to a new one), as Electron's: `handler` is told
+    // its address and one it does not allow is shut.
+    setWindowOpenHandler(handler) {
+      page.on('popup', async popup => {
+        const request = await popup.waitForEvent('request', { timeout: 2000 }).catch(() => null)
+        if (handler({ url: request?.url() ?? popup.url() }).action !== 'allow') await popup.close()
+      })
+    },
     session: { webRequest: { onCompleted(listener) { completed = listener } } },
     debugger: {
       attach() { attached = true },

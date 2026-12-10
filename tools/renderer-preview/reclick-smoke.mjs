@@ -93,7 +93,10 @@ export async function reclickSmoke(target, output, part) {
     for (let i = 0; i < 2 && (await selection())[0].length; i++) await press('Escape')
     await click([380, 460])
     await click([380, 460], SHIFT); equal([await edits(), ...await selection()], [null, [], 'page:page'], '按着 Shift 取消'); await click([380, 460]); await click([600, 460], SHIFT); equal(await selection(), [['b', 'c'], 'page:page'], '两个')
-    await click([380, 460]); equal([await edits(), ...await selection()], [null, ['b'], 'page:page'], '点其中一个只选它'); await click([380, 460]); equal(await edits(), 'b', '再点就写字'); equal(await caret(), 1, '光标'); await calm()
+    await click([380, 460]); equal([await edits(), ...await selection()], [null, ['b'], 'page:page'], '点其中一个只选它')
+    // 380 is the middle of the B, which WebKit on Linux puts the caret before (#622): the click is on its right.
+    { const [b] = await letters('B', 'b'); await click([(b[0] + b[2] * 3) / 4, 460]) }
+    equal(await edits(), 'b', '再点就写字'); equal(await caret(), 1, '光标'); await calm()
     await apart(); await move([380, 460]); await down([380, 460]); await move([386, 460], { buttons: 1, button: 'left' }); equal((await state()).mode, 'dragging', '移过 4 像素是拖动'); await press('Escape'); await up([386, 460]); equal(await edits(), null, '拖动不写字')
     await click([600, 460]); await press('Enter'); equal([await edits(), await caret()], ['c', ALL], 'Enter 全选'); await calm(); await click(BLANK); await double([600, 460]); equal([await edits(), await caret()], ['c', ALL], '双击全选'); await calm(); await click(BLANK)
     // Fingers as well.
@@ -104,7 +107,11 @@ export async function reclickSmoke(target, output, part) {
     // Groups: one level for every click, hovering shows the object itself.
     await load(geo('a', 300, 200, 120, 100, label('A')), geo('b', 460, 200, 120, 100, label('B')), group('in', 'a', 'b'), geo('c', 660, 200, 120, 100, label('C')), group('out', 'in', 'c')); await camera(0, 0, 1)
     equal(await hover([360, 250]), 'out', '没选中时悬停整组'); await click([360, 250]); equal(await selection(), [['out'], 'page:page'], '选中整组'); equal(await hover([520, 250]), 'b', '选中以后悬停里面的'); await shot('reclick-group-hover')
-    await click([360, 250]); equal(await selection(), [['in'], 'out'], '进一层'); await click([360, 250]); equal(await selection(), [['a'], 'in'], '再进一层'); equal(await edits(), null, '还没写字'); await click([360, 250]); equal([await edits(), await caret()], ['a', 1], '最后写字'); await shot('reclick-group'); await calm()
+    await click([360, 250]); equal(await selection(), [['in'], 'out'], '进一层')
+    await click([360, 250]); equal(await selection(), [['a'], 'in'], '再进一层'); equal(await edits(), null, '还没写字')
+    // 360 is the middle of the A, which Chromium put the caret after and WebKit before (#622): the last click is on its right.
+    { const [a] = await letters('A'); await click([(a[0] + a[2] * 3) / 4, 250]) }
+    equal([await edits(), await caret()], ['a', 1], '最后写字'); await shot('reclick-group'); await calm()
     await click(BLANK); await click([720, 250]); await double([720, 250]); equal([await edits(), await caret(), (await selection())[1]], ['c', ALL, 'out'], '双击组里的对象'); await calm(); await click(BLANK); equal(await selection(), [[], 'page:page'], '离开组')
     await click([360, 250]); await apart(); await move([360, 250]); await down([360, 250]); await move([380, 270], { buttons: 1, button: 'left' }); equal([(await state()).mode, ...await selection()], ['dragging', ['out'], 'page:page'], '拖着整组走'); await press('Escape'); await up([380, 270]); await click(BLANK)
 
