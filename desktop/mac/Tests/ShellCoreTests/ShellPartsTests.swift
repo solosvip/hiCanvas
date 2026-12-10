@@ -28,7 +28,7 @@ import Testing
     let refused = try InstanceLock.acquire(file) == nil
     let other = try InstanceLock.acquire(folder.appending(path: "other/shell.lock")) != nil
     first = nil
-    let again = try InstanceLock.acquire(file) != nil
+    let again = try reacquired(file)
     #expect(held)
     #expect(refused)
     #expect(other)
@@ -54,5 +54,17 @@ import Testing
     // Electron's ⌘+ is on the = key and took ⌘= too (#621); no other role has another key.
     #expect(MenuRole.named("zoomIn") == MenuRole("hiCanvasZoomIn:", "+", hiddenKeys: ["="]))
     #expect(MenuRole.roles.filter { !$0.value.hiddenKeys.isEmpty }.map(\.key) == ["zoomIn"])
+  }
+
+  // The lock taken again once its holder has let go. A program another test starts meanwhile in this
+  // process (HelperProcessTests) is handed, for a moment, a copy of what the process has open, the lock
+  // among them, and the lock goes when that copy does, before a millisecond is out (#636): so a while.
+  private func reacquired(_ file: URL, within seconds: Double = 2) throws -> Bool {
+    let end = Date().addingTimeInterval(seconds)
+    repeat {
+      if try InstanceLock.acquire(file) != nil { return true }
+      Thread.sleep(forTimeInterval: 0.01)
+    } while Date() < end
+    return false
   }
 }
