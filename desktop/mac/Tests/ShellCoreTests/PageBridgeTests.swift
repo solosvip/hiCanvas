@@ -32,10 +32,11 @@ import Testing
     #expect(PageBridge.calls["copySkillPrompt"] == .init(method: "skill.copy", sendsValue: false))
     #expect(PageBridge.calls["setLanguage"] == .init(method: "language", sendsValue: true))
     #expect(PageBridge.calls["paste"] == .init(method: "paste", sendsValue: false, byShell: true))
-    #expect(PageBridge.calls.filter(\.value.byShell).map(\.key) == ["paste"])
+    #expect(PageBridge.calls["print"] == .init(method: "print", sendsValue: true, byShell: true))
+    #expect(PageBridge.calls.filter(\.value.byShell).map(\.key).sorted() == ["paste", "print"])
     #expect(PageBridge.calls["constructor"] == nil)
     let script = PageBridge.script(systemLanguages: ["zh-Hans-CN", "en-\"x"])
-    for name in ["systemLanguages", "skillStatus", "chooseSkillDirectory", "copySkillPrompt", "setLanguage", "paste", "Object.freeze"] {
+    for name in ["systemLanguages", "skillStatus", "chooseSkillDirectory", "copySkillPrompt", "setLanguage", "paste", "print", "Object.freeze"] {
       #expect(script.contains(name))
     }
     #expect(script.contains(#"["zh-Hans-CN","en-\"x"]"#))
