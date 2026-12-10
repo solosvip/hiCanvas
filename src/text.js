@@ -121,6 +121,7 @@ export const appText = Object.freeze({
     notSaved: '画板未能保存。', conflictFirst: '请先处理画板版本冲突。', backupNotSaved: '备份未保存，请重试。', finishFirst: '请先结束当前操作，再加载最新画布。',
     // Copying and pasting.
     clipboardReadUnsupported: '此窗口不支持读取剪贴板。', clipboardWriteUnsupported: '此窗口不支持写入剪贴板。',
+    clipboardCopyLate: '复制的内容没来得及放进剪贴板，请再复制一次。', clipboardPasteMissed: '没拿到剪贴板里的内容，请再粘贴一次。',
     clipboardTooLarge: '剪贴板内容超过大小上限。', clipboardDamaged: '内部剪贴板 JSON 无效。', oldTldrawFormat: '暂不支持旧版 data-tldraw 复制格式。',
     externalTooLarge: '外部剪贴板内容超过大小上限。', plainTooLarge: '外部纯文本超过大小上限。', htmlTooDeep: 'HTML 节点或深度超过上限。',
     htmlTooLarge: 'HTML 节点超过上限。', iframeTooLarge: 'iframe HTML 超过结构上限。', iframeAlone: '请只粘贴一个独立 iframe；不能混有其他代码。',

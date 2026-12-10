@@ -78,8 +78,9 @@ export async function mountNewEditor(host, {
     const mac = controlClickIsRight(view)
     const camera = openingCamera(savedView, pageId)
     // The system clipboard (#404): copying asks the local service for the content, pasting goes
-    // through its paste route (both on the channel).
-    const clipboard = createWindowClipboard({ host: canvas, transport: channel, onError: error => report(error) })
+    // through its paste route (both on the channel). The Swift shell's bridge pastes for the page (#635).
+    const shellPaste = view.hiCanvasDesktop?.paste
+    const clipboard = createWindowClipboard({ host: canvas, transport: channel, shellPaste, onError: error => report(error) })
     // A pasted web address's card reads the page's title, description and pictures through the
     // local service, the pictures saved with the board (#410, ADR 0016; what the old app fetches
     // was seen on synthetic pages for #203 and #204, feature list F11). Temporary files left
@@ -148,7 +149,7 @@ export async function mountNewEditor(host, {
       },
     })
     disposers.push(() => renderer.unmount())
-    const input = attachCanvasInput(canvas, interaction, { onError: report, mac })
+    const input = attachCanvasInput(canvas, interaction, { onError: report, mac, leavesKey: clipboard.leavesKey })
     disposers.push(() => input.dispose())
     // A page's words edited in place and saved (#443); how its saves go is the save notice's.
     let saveGuard = null

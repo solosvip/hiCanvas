@@ -51,9 +51,11 @@ import Testing
     #expect(MenuRole.named("togglefullscreen") == MenuRole("hiCanvasFullScreen:", "f", [.command, .control]))
     #expect(MenuRole.named("about")?.modifiers == [])
     #expect(MenuRole.named("services") == nil)
-    // Electron's ⌘+ is on the = key and took ⌘= too (#621); no other role has another key.
+    // Electron's ⌘+ is on the = key and took ⌘= too (#621); the board's ⌘⇧V needs the system's paste
+    // in WebKit (#635); no other role has another key.
     #expect(MenuRole.named("zoomIn") == MenuRole("hiCanvasZoomIn:", "+", hiddenKeys: ["="]))
-    #expect(MenuRole.roles.filter { !$0.value.hiddenKeys.isEmpty }.map(\.key) == ["zoomIn"])
+    #expect(MenuRole.named("paste") == MenuRole("paste:", "v", hiddenKeys: ["V"]))
+    #expect(MenuRole.roles.filter { !$0.value.hiddenKeys.isEmpty }.map(\.key).sorted() == ["paste", "zoomIn"])
   }
 
   // The lock taken again once its holder has let go. A program another test starts meanwhile in this

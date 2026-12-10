@@ -7,16 +7,29 @@ import { appError } from '../app-language.js'
 // document's copy, cut and paste events into the interaction's actions. Fixtures explicitly
 // choose private memory (`sandbox`). Production clipboard bytes never enter diagnostics; the
 // editing layer receives only ordinary format strings.
-export function createWindowClipboard({ host, transport, sandbox = false, onError = () => {} }) {
+//
+// In the Swift shell (`shellPaste`, the bridge's paste, #635) WebKit gives a page the clipboard
+// only in the paste event of the system's paste, and cleans the HTML put through the clipboard
+// API of what hiCanvas keeps in it. There ⌘V (⌘⇧V as plain text) is left to the menu's 粘贴
+// (`leavesKey`), the page's own 粘贴 asks the shell for the system's paste and takes what comes
+// in its paste event, and a copy puts its formats as they are in a copy event of its own; the
+// menu's 复制, 剪切 and 粘贴 stay on for the board, as Electron's are.
+export function createWindowClipboard({ host, transport, sandbox = false, shellPaste = null, onError = () => {} }) {
   const doc = host.ownerDocument, view = doc.defaultView
-  let formats = {}, active = null, reads = 0, writes = 0
+  let formats = {}, active = null, reads = 0, writes = 0, waiting = null, pasteKey = null
   const readTransfer = transfer => Object.fromEntries(['text/plain', 'text/html'].filter(type => transfer.types.includes(type)).map(type => [type, transfer.getData(type)]))
+  const leavesKey = event => Boolean(shellPaste) && event.metaKey && !event.ctrlKey && !event.altKey && event.key?.toLowerCase() === 'v'
+  // ⌘⇧V: the paste event that follows it, within a second, is plain text.
+  const plainKey = event => Boolean(pasteKey?.shift && event.timeStamp - pasteKey.time <= 1000)
   const port = {
     copyContent: transport.copyContent || (({ snapshot, ids, boardId }) => createClipboardContent(snapshot, ids, { boardId })),
     async read({ plainText = false } = {}) {
       reads++
-      if (active?.clipboardData) return parseExternalClipboard(readTransfer(active.clipboardData), { document: doc, plainText })
+      if (active?.clipboardData) {
+        return parseExternalClipboard(readTransfer(active.clipboardData), { document: doc, plainText: plainText || plainKey(active) })
+      }
       if (sandbox) return parseExternalClipboard(structuredClone(formats), { document: doc, plainText })
+      if (shellPaste) return parseExternalClipboard(await pasteByShell(), { document: doc, plainText })
       const clipboard = view.navigator.clipboard
       if (!clipboard) throw appError('clipboardReadUnsupported')
       if (!clipboard.read) return parseExternalClipboard({ 'text/plain': await clipboard.readText() }, { document: doc, plainText })
@@ -35,6 +48,7 @@ export function createWindowClipboard({ host, transport, sandbox = false, onErro
         if (active?.clipboardData) for (const [type, text] of Object.entries(value)) active.clipboardData.setData(type, text)
         return
       }
+      if (shellPaste) return copyNow(value)
       const clipboard = view.navigator.clipboard
       if (!clipboard) throw appError('clipboardWriteUnsupported')
       if (!clipboard.write) return clipboard.writeText(value['text/plain'])
@@ -42,8 +56,33 @@ export function createWindowClipboard({ host, transport, sandbox = false, onErro
       await clipboard.write([new view.ClipboardItem(data)])
     },
   }
+  // A copy event of the page's own, with `value` as it is; WebKit fires it within a second of the
+  // person's input only (a script the shell runs in the page counts as such).
+  function copyNow(value) {
+    let put = false
+    const fill = event => {
+      event.stopImmediatePropagation(); event.preventDefault()
+      for (const [type, text] of Object.entries(value)) event.clipboardData.setData(type, text)
+      put = true
+    }
+    view.addEventListener('copy', fill, true)
+    try { doc.execCommand('copy') } finally { view.removeEventListener('copy', fill, true) }
+    if (!put) throw appError('clipboardCopyLate')
+  }
+  // The system's paste, asked of the shell: what is on the clipboard comes in its paste event.
+  function pasteByShell() {
+    return new Promise((resolve, reject) => {
+      const entry = { take: transfer => settle(() => resolve(readTransfer(transfer))) }
+      const missed = () => settle(() => reject(appError('clipboardPasteMissed')))
+      const settle = done => { if (waiting !== entry) return; waiting = null; view.clearTimeout(timer); done() }
+      const timer = view.setTimeout(missed, 2000)
+      waiting = entry
+      Promise.resolve().then(shellPaste).catch(missed)
+    })
+  }
   return {
     port,
+    leavesKey,
     inspect: () => sandbox ? { reads, writes, formats: structuredClone(formats) } : null,
     attach(interaction, { onFiles } = {}) {
       const handle = event => {
@@ -64,8 +103,15 @@ export function createWindowClipboard({ host, transport, sandbox = false, onErro
           Promise.resolve(result).catch(onError).finally(() => { if (active === event) active = null })
         } catch (error) { active = null; onError(error) }
       }
-      for (const type of ['copy', 'cut', 'paste']) doc.addEventListener(type, handle)
-      return () => { active = null; for (const type of ['copy', 'cut', 'paste']) doc.removeEventListener(type, handle) }
+      // The shell's: the paste the page asked for, first; the menu's items on; ⌘⇧V remembered.
+      const forPage = event => { if (!waiting) return; event.stopImmediatePropagation(); event.preventDefault(); waiting.take(event.clipboardData) }
+      const enable = event => event.preventDefault()
+      const key = event => { if (leavesKey(event)) pasteKey = { shift: event.shiftKey, time: event.timeStamp } }
+      const menu = ['beforecopy', 'beforecut', 'beforepaste'].map(type => [doc, type, enable, false])
+      const shell = shellPaste ? [[view, 'paste', forPage, true], [view, 'keydown', key, true], ...menu] : []
+      const listeners = [...['copy', 'cut', 'paste'].map(type => [doc, type, handle, false]), ...shell]
+      for (const [target, type, listener, capture] of listeners) target.addEventListener(type, listener, capture)
+      return () => { active = null; for (const [target, type, listener, capture] of listeners) target.removeEventListener(type, listener, capture) }
     },
   }
 }

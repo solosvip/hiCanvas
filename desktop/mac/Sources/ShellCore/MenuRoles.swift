@@ -18,7 +18,9 @@ public struct MenuRole: Equatable, Sendable {
   public let modifiers: Modifiers
   /// Keys that do the same with the same modifiers, not shown. Electron matched its keys by the key on
   /// the keyboard: Zoom In's ⌘+ is on the = key, and ⌘= (no Shift) zoomed in too (#621). The system's
-  /// menu matches by the character typed, so ⌘= has an item of its own, hidden, as Safari's has.
+  /// menu matches by the character typed, so ⌘= has an item of its own, hidden, as Safari's has. A
+  /// capital letter is the key with Shift: Paste's "V" is ⌘⇧V, the board's paste as plain text, which
+  /// the page took itself in Electron; in WebKit only the system's paste gives the page the clipboard (#635).
   public let hiddenKeys: [String]
 
   init(_ selector: String, _ key: String = "", _ modifiers: Modifiers = .command, hiddenKeys: [String] = []) {
@@ -40,7 +42,7 @@ public struct MenuRole: Equatable, Sendable {
     "redo": MenuRole("redo:", "z", [.command, .shift]),
     "cut": MenuRole("cut:", "x"),
     "copy": MenuRole("copy:", "c"),
-    "paste": MenuRole("paste:", "v"),
+    "paste": MenuRole("paste:", "v", hiddenKeys: ["V"]),
     "selectAll": MenuRole("selectAll:", "a"),
     "reload": MenuRole("hiCanvasReload:", "r"),
     "resetZoom": MenuRole("hiCanvasActualSize:", "0"),

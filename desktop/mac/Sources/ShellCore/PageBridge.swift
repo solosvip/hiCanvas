@@ -3,18 +3,51 @@ import Foundation
 /// What the board's page may ask the shell through `window.hiCanvasDesktop`, as Electron's preload
 /// gave it (desktop/preload.cjs, the same names and answers): the computer's languages, given with
 /// the bridge; the Skill's state, a folder chosen again and its instruction copied; the page's
-/// 界面语言. Each call goes to the helper, by the method `calls` names for it.
+/// 界面语言. Each call goes to the helper, by the method `calls` names for it; one Electron's had no
+/// need of, `paste`, the shell answers itself (PasteGate).
 public enum PageBridge {
   public struct Call: Equatable, Sendable {
     public let method: String
     /// Whether the page's value goes with it (as the language).
     public let sendsValue: Bool
+    /// Whether the shell answers it itself, not the helper.
+    public let byShell: Bool
+
+    init(method: String, sendsValue: Bool, byShell: Bool = false) {
+      self.method = method
+      self.sendsValue = sendsValue
+      self.byShell = byShell
+    }
   }
 
   public static let calls: [String: Call] = [
     "skillStatus": Call(method: "skill.status", sendsValue: false), "chooseSkillDirectory": Call(method: "skill.choose", sendsValue: false),
     "copySkillPrompt": Call(method: "skill.copy", sendsValue: false), "setLanguage": Call(method: "language", sendsValue: true),
+    "paste": Call(method: "paste", sendsValue: false, byShell: true),
   ]
+
+  /// The page's own 粘贴, from its menus (#635). WebKit gives a page what is on the clipboard only in
+  /// the paste event of the system's paste (the menu's 粘贴, ⌘V), or after the person has said yes
+  /// to its own 粘贴 button: the page asks the shell for the system's paste instead, which the shell
+  /// does only as the person's, within a second of their last click or key in the page, once for
+  /// each. The shell never reads the clipboard itself; the page gets it in the paste event, as from
+  /// the menu.
+  public struct PasteGate: Sendable {
+    public static let within: Double = 1
+    private var pressed: Double?
+
+    public init() {}
+
+    /// The person clicked or pressed a key in the page at `time` (seconds, the system's uptime).
+    public mutating func press(at time: Double) { pressed = time }
+
+    /// Whether a paste the page asks for at `time` is the person's: the press it follows is used up.
+    public mutating func allows(at time: Double) -> Bool {
+      defer { pressed = nil }
+      guard let pressed, time >= pressed else { return false }
+      return time - pressed <= Self.within
+    }
+  }
 
   /// Only the board's own page, as Electron allowed it: the main frame of the board's window, on the
   /// origin of the board's service. A frame inside it, or any other page, is refused.
@@ -45,6 +78,7 @@ public enum PageBridge {
           chooseSkillDirectory: () => call('chooseSkillDirectory'),
           copySkillPrompt: () => call('copySkillPrompt'),
           setLanguage: language => call('setLanguage', language),
+          paste: () => call('paste'),
         }) })
       })()
       """
