@@ -23,7 +23,7 @@ import WebKit
 /// page's bridge to the shell (PageBridge) answered only for the board's own page on `service`.
 @MainActor final class CanvasWindow: NSObject, NSWindowDelegate, WKNavigationDelegate {
   let window: NSWindow
-  let webView: WKWebView
+  let webView: PageView
   private weak var host: (any CanvasHost)?
   private let panels: WebPanels
   private(set) var savedForClose = false
@@ -181,9 +181,18 @@ import WebKit
     else { return (nil, host.words?.notAllowed ?? "") }
     let body = message.body as? [String: Any]
     guard let name = body?["method"] as? String, let call = PageBridge.calls[name] else { return (nil, host.words?.helperFault ?? "") }
+    if call.byShell { return pasteForPage() }
     do { return (try await host.bridge(call.method, value: call.sendsValue ? body?["value"] as? String : nil) ?? NSNull(), nil) } catch {
       return (nil, Shell.said(error))
     }
+  }
+
+  // The page's own 粘贴 (PageBridge.PasteGate): the system's paste into the page, as the menu's, when
+  // the person has just clicked or pressed a key in it. Refused, the page says so in its own words.
+  private func pasteForPage() -> (Any?, String?) {
+    guard webView.pressedJustNow() else { return (nil, "The page's paste did not follow the person's click or key.") }
+    NSApp.sendAction(NSSelectorFromString("paste:"), to: webView, from: nil)
+    return (NSNull(), nil)
   }
 
   // The page's process ended under it: the page loads again rather than stay blank.
@@ -206,8 +215,43 @@ import WebKit
 }
 
 /// The page's view: no menu of its own on a right click, as Electron gave none; the page shows its own.
+/// It keeps the person's last click or key in the page, for the page's own 粘贴 (PageBridge.PasteGate),
+/// and gives the menu's 复制 and 剪切 to the page as the person's (#635): the board's copy waits for
+/// the board's service, and WebKit lets the page put it on the clipboard then only within a second of
+/// the person's own input, which a menu's command is not, but a script the shell runs in the page is.
 final class PageView: WKWebView {
+  private var gate = PageBridge.PasteGate()
+
   override func willOpenMenu(_ menu: NSMenu, with event: NSEvent) { menu.removeAllItems() }
+
+  override func mouseDown(with event: NSEvent) { pressed(); super.mouseDown(with: event) }
+  override func mouseUp(with event: NSEvent) { pressed(); super.mouseUp(with: event) }
+  override func rightMouseDown(with event: NSEvent) { pressed(); super.rightMouseDown(with: event) }
+  override func keyDown(with event: NSEvent) { pressed(); super.keyDown(with: event) }
+
+  private func pressed() { gate.press(at: ProcessInfo.processInfo.systemUptime) }
+  /// Whether the page's paste now is the person's; once for each press.
+  func pressedJustNow() -> Bool { gate.allows(at: ProcessInfo.processInfo.systemUptime) }
+
+  @objc(copy:) func copyByPage(_ sender: Any?) { byPage("copy", sender) }
+  @objc(cut:) func cutByPage(_ sender: Any?) { byPage("cut", sender) }
+
+  // The page's own copy or cut, which a board's shapes go by, and the page's text as the system's
+  // would; a frame inside the page (an AI web frame) has the focus: the system's, which is the frame's.
+  private func byPage(_ command: String, _ sender: Any?) {
+    Task {
+      let script = "if (document.activeElement?.tagName === 'IFRAME') return false; document.execCommand(command); return true"
+      let done = try? await callAsyncJavaScript(script, arguments: ["command": command], contentWorld: .page)
+      if done as? Bool != true { system(command, sender) }
+    }
+  }
+
+  private func system(_ command: String, _ sender: Any?) {
+    let selector = NSSelectorFromString("\(command):")
+    guard let method = class_getInstanceMethod(WKWebView.self, selector) else { return }
+    typealias Action = @convention(c) (AnyObject, Selector, Any?) -> Void
+    unsafeBitCast(method_getImplementation(method), to: Action.self)(self, selector, sender)
+  }
 }
 
 extension WKWebView {

@@ -29,10 +29,18 @@ import ShellCore
     ]
   }
 
-  static func put(_ text: String) throws {
+  /// Puts on the shell's clipboard what another app would, any of them at once: `text`, `html`, `url`
+  /// (a web address, with its text) and `png` (a picture, in base64).
+  static func put(_ params: [String: Any]) throws {
     let board = try own()
     board.clearContents()
-    board.setString(text, forType: .string)
+    if let url = params["url"] as? String { board.setString(url, forType: .URL) }
+    if let text = (params["text"] ?? params["url"]) as? String { board.setString(text, forType: .string) }
+    if let html = params["html"] as? String { board.setString(html, forType: .html) }
+    if let png = params["png"] as? String {
+      guard let data = Data(base64Encoded: png) else { throw HelperError("png is a picture in base64.") }
+      board.setData(data, forType: .png)
+    }
   }
 
   // Nothing is read from or put on a clipboard that is not the shell's own.

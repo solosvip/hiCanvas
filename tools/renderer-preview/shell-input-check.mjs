@@ -1,12 +1,13 @@
 import '../test-sandbox.mjs'
 import assert from 'node:assert/strict'
 import { shellBoard } from './shell-board.mjs'
+import { syntheticPng } from '../perf/fixture.mjs'
 
 // #621: the keyboard, the mouse wheel and the trackpad as the Swift shell itself hands them to the
 // board's page, from its control port (tools/shell-control.mjs) on a synthetic board (./shell-board.mjs):
 // what Playwright's WebKit cannot give the pages of #618. An input method composing, the keys the edit
-// and view menus carry, a wheel and a pinch. The clipboard is the shell's own (ControlSystem.swift), never
-// the person's.
+// and view menus carry, a wheel and a pinch, and pasting on the board (#635). The clipboard is the shell's
+// own (ControlSystem.swift), never the person's.
 const it = await shellBoard({ name: 'shell-input-check', port: Number(process.env.HICANVAS_SHELL_INPUT_PORT || 43473), title: '合成外壳输入检查' })
 const { until, canvasWindow } = it, report = {}
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
@@ -46,8 +47,7 @@ try {
 
   // The edit menu's keys on the board, which the page takes: ⌘A all, ⌘X cut onto the clipboard, ⌘Z back,
   // ⌘⇧Z again, ⌘Z back; ⌘C the one with text, which the clipboard holds as the board's own. ⌘V on the
-  // board waits for #635: system WebKit cleans the HTML the page writes, and asks the person before the
-  // page reads what another app put there.
+  // board is the menu's, with what another app put there: below, once the board's moves are done.
   await onBoard()
   await press('a', 0, ['command'])
   await until(told, text => text.includes('已选择 2 个形状'), '⌘A 选中两个方块')
@@ -159,6 +159,72 @@ try {
   assert.ok(Math.abs(report.pinchIn - 0.95 ** 5) < 0.04, `捏合收拢 0.77 倍，画板缩小到 ${report.pinchIn}`)
   assert.equal(await pageZoom(), 1, '捏合动了整页的大小')
   assert.equal(await shell.evaluate('return visualViewport.scale'), 1, '捏合把整页放大了')
+
+  // #635: pasting on the board, each once and with no 粘贴 button of WebKit's: the page never reads the
+  // clipboard itself (WebKit lets it only once the person has pressed that button), it takes what the
+  // system's paste gives it in the paste event. ⌘V, ⌘⇧V (plain text) and the menu's 粘贴 are the
+  // system's; the board's own menu asks the shell for it, which pastes only just after the person's
+  // click or key. The board's copy goes on the clipboard as it is, from ⌘C and from the menu's 复制.
+  await shell.evaluate(`window.clipboardAsked = 0
+    navigator.clipboard.read = navigator.clipboard.readText = async () => { clipboardAsked++; throw new Error('asked') }`)
+  const shapesNow = async () => Object.values(await it.store()).filter(record => record.typeName === 'shape')
+  // The shapes `act` adds to the saved board, at least `count`.
+  const pasted = async (act, what, count = 1) => {
+    const before = new Set((await shapesNow()).map(shape => shape.id))
+    await act()
+    return until(async () => (await shapesNow()).filter(shape => !before.has(shape.id)), shapes => shapes.length >= count, what)
+  }
+  const words = shape => JSON.stringify(shape.props.richText ?? null)
+  // What WebKit keeps of a page's copy for the page's own origin, the board's objects in it as they are.
+  const boardsOwn = 'com.apple.WebKit.custom-pasteboard-data'
+  const copiedAll = async (copy, what) => {
+    await shell.writeClipboard('')
+    await press('a', 0, ['command'])
+    await until(told, text => /已选择 \d+ 个形状/.test(text), '⌘A 全选')
+    await copy()
+    await until(() => shell.clipboard(), board => board.types.includes(boardsOwn), what)
+    await press('Escape', 53)
+  }
+  await copiedAll(() => press('c', 8, ['command']), '⌘C 把两个方块放上剪贴板')
+  const copies = await pasted(() => press('v', 9, ['command']), '⌘V 把两个方块贴回画板', 2)
+  assert.ok(copies.some(shape => words(shape).includes('汉')), `⌘V 贴回的方块丢了字：${copies.map(words)}`)
+  await copiedAll(() => shell.perform(['编辑', '复制']), '菜单「复制」把四个方块放上剪贴板')
+  report.menuPasted = (await pasted(() => shell.perform(['编辑', '粘贴']), '菜单「粘贴」把四个方块贴回画板', 4)).length
+  await shell.writeClipboard('别的应用里的字')
+  const [text] = await pasted(() => press('v', 9, ['command']), '⌘V 贴上别的应用的字')
+  assert.ok(text.type === 'text' && words(text).includes('别的应用里的字'), `⌘V 贴上的字不对：${text.type} ${words(text)}`)
+  await shell.writeClipboard({ html: '<p><b>粗体</b>字</p>', text: '粗体字' })
+  const [rich] = await pasted(() => press('v', 9, ['command']), '⌘V 贴上带格式的字')
+  assert.ok(words(rich).includes('"bold"'), `⌘V 丢了格式：${words(rich)}`)
+  const [plain] = await pasted(() => press('V', 9, ['command', 'shift']), '⌘⇧V 只贴上字')
+  assert.ok(words(plain).includes('粗体字') && !words(plain).includes('"bold"'), `⌘⇧V 没有只贴字：${words(plain)}`)
+  await shell.writeClipboard({ png: syntheticPng(7, 48, 32).toString('base64') })
+  const [picture] = await pasted(() => press('v', 9, ['command']), '⌘V 贴上别的应用的图片')
+  assert.equal(picture.type, 'image')
+  const address = 'https://hicanvas.invalid/paste-check'
+  await shell.writeClipboard({ url: address })
+  const [card] = await pasted(() => press('v', 9, ['command']), '⌘V 贴上别的应用的网址')
+  assert.ok(card.type === 'bookmark' && card.props.url === address, `⌘V 贴上网址没成书签：${card.type} ${card.props.url}`)
+  await shell.writeClipboard('右键菜单贴的字')
+  const [byMenu] = await pasted(async () => {
+    await shell.mouse('move', 700, 500)
+    await shell.mouse('down', 700, 500, { modifiers: ['control'] })
+    await shell.mouse('up', 700, 500, { modifiers: ['control'] })
+    const row = await until(() => shell.evaluate(`const rows = [...document.querySelectorAll('[role=menuitem]')]
+      const box = rows.find(item => item.textContent.startsWith('粘贴'))?.getBoundingClientRect()
+      return box ? [box.x + box.width / 2, box.y + box.height / 2] : null`), Boolean, '右键菜单打开')
+    await shell.click(...row)
+  }, '右键菜单「粘贴」贴上别的应用的字')
+  assert.ok(words(byMenu).includes('右键菜单贴的字'), `右键菜单贴上的字不对：${words(byMenu)}`)
+  // The page asking for the shell's paste with no click or key of the person's: refused, nothing pasted.
+  await shell.writeClipboard('不该贴上的字')
+  await wait(1200)
+  const count = (await shapesNow()).length
+  report.refused = await shell.evaluate(`try { await hiCanvasDesktop.paste(); return 'pasted' } catch (error) { return error.message }`)
+  assert.notEqual(report.refused, 'pasted', '没人按，外壳也替页面粘贴了')
+  await wait(800)
+  assert.equal((await shapesNow()).length, count, '没人按，页面也贴上了')
+  assert.equal(await shell.evaluate('return clipboardAsked'), 0, '页面自己读了剪贴板（WebKit 会弹「粘贴」小按钮问人）')
 
   await it.noteScripts()
   report.events = shell.events.filter(event => event.event !== 'ready')

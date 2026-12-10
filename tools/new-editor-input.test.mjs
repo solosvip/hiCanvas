@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { attachCanvasInput } from '../src/new-editor/input.js'
 
 // The window's input on a stand-in window: what reaches the editor for each press (#400).
-function setup({ mac }) {
+function setup({ mac, leavesKey }) {
   const sent = [], keys = new EventTarget(), host = new EventTarget(), dragged = [], contexts = []
   const state = { mode: 'idle', overlays: [], camera: { x: 0, y: 0, z: 1 }, interactingEmbedId: null, textEditing: null }
   let focused = 0
@@ -15,10 +15,12 @@ function setup({ mac }) {
     setPointerCapture() {}, hasPointerCapture: () => true, releasePointerCapture() {}, contains: () => true, focus: () => { focused++ },
   })
   const interaction = {
-    state: { get: () => state }, dispatch: input => { sent.push(input) }, setInputContext: context => { contexts.push(context) }, setViewport() {},
+    // The board takes every key it hears.
+    state: { get: () => state }, dispatch: input => { sent.push(input); return input.type.startsWith('key_') || undefined },
+    setInputContext: context => { contexts.push(context) }, setViewport() {},
     beginToolDrag: options => { dragged.push(options) },
   }
-  const controls = attachCanvasInput(host, interaction, { mac, onError: error => { throw error } })
+  const controls = attachCanvasInput(host, interaction, { mac, leavesKey, onError: error => { throw error } })
   const event = (type, { owner, ...extra } = {}) => {
     const value = Object.assign(new Event(type, { cancelable: true }), {
       pointerId: 1, pointerType: 'mouse', button: 0, buttons: 0, pressure: 0, clientX: 50, clientY: 40, ctrlKey: false, ...extra,
@@ -135,5 +137,22 @@ test('影片播放条：按下和键盘是播放条的；右键照样开画板�
     f.contexts.length = 0
     f.fire('keydown', { owner: 'film', key: 'r', code: 'KeyR' }, f.keys)
     assert.equal(f.contexts.at(-1).owner, 'form', '按过播放条以后按 R 不换工具，同旧版')
+  } finally { f.dispose() }
+})
+
+// The Swift shell's ⌘V (#635): a key the page leaves to the shell's menu reaches neither the board nor
+// stops the menu; its key up, and every other key, go to the board as before.
+test('留给外壳菜单的键（Swift 外壳的 ⌘V）不进画板、也不拦着菜单；别的键照旧', () => {
+  const f = setup({ mac: true, leavesKey: event => event.metaKey && event.key === 'v' })
+  try {
+    const down = (key, extra = {}) => {
+      const event = Object.assign(new Event('keydown', { cancelable: true }), { key, code: `Key${key.toUpperCase()}`, metaKey: true, ...extra })
+      f.keys.dispatchEvent(event)
+      return event.defaultPrevented
+    }
+    assert.equal(down('v'), false)
+    assert.equal(down('c'), true)
+    assert.equal(down('v', { metaKey: false }), true)
+    assert.deepEqual(f.fire('keyup', { key: 'v', metaKey: true }, f.keys).map(([type]) => type), ['key_up'])
   } finally { f.dispose() }
 })

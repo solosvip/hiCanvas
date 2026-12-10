@@ -111,7 +111,8 @@ export async function openShell({ app, environment, args = [], env = process.env
     ime: (type, text = '', { selected, window = 'canvas' } = {}) => request('ime', { window, type, text, ...selected && { selected } }),
     // The shell's own clipboard, never the person's (ControlSystem.swift): what it holds, and text put on it.
     clipboard: () => request('clipboard'),
-    writeClipboard: text => request('clipboard.write', { text }),
+    // What another app puts there: words alone, or any of { text, html, url, png } (png in base64).
+    writeClipboard: items => request('clipboard.write', typeof items === 'string' ? { text: items } : items),
     // Ends the shell as a crash does, and waits for it to end: what it ended with (128 and the signal).
     crash: async (ms = 10000) => {
       request('crash').catch(() => {})

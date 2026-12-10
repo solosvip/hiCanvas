@@ -54,11 +54,12 @@ try {
   writeFileSync(join(output, 'opened.png'), (await shell.snapshot()).png)
 
   // The page's bridge to the shell, as Electron's preload gave it (desktop/preload.cjs): the names, the
-  // Skill as the shell set it up, and a frame inside the page refused.
+  // Skill as the shell set it up, and a frame inside the page refused. One more, the shell's own: the
+  // system's paste for the page's own 粘贴 (#635, ./shell-input-check.mjs), which Electron needed not.
   const bridge = await shell.evaluate(`const desktop = window.hiCanvasDesktop
     return { names: Object.keys(desktop), languages: desktop.systemLanguages, status: await desktop.skillStatus() }`)
   report.bridge = { names: bridge.names, status: bridge.status.status }
-  assert.deepEqual(bridge.names, ['systemLanguages', 'skillStatus', 'chooseSkillDirectory', 'copySkillPrompt', 'setLanguage'])
+  assert.deepEqual(bridge.names, ['systemLanguages', 'skillStatus', 'chooseSkillDirectory', 'copySkillPrompt', 'setLanguage', 'paste'])
   assert.ok(bridge.languages.length && bridge.languages.every(tag => typeof tag === 'string'), '没给页面电脑的语言')
   assert.equal(bridge.status.status, 'installed')
   assert.equal(bridge.status.directory, realpathSync(it.skills))

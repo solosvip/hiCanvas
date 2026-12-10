@@ -18,7 +18,8 @@ export function wheelDelta(event, host) {
 // Only host normalization and scheduling live here. Decisions, camera physics
 // and tool transitions remain in the window-free interaction module.
 // `mac` says whether Control with the main button is a right press (controlClickIsRight).
-export function attachCanvasInput(host, interaction, { onError = () => {}, mac } = {}) {
+// `leavesKey`: a key the page leaves to the shell's menu (the Swift shell's ⌘V, ./clipboard.js).
+export function attachCanvasInput(host, interaction, { onError = () => {}, mac, leavesKey } = {}) {
   const keys = host.ownerDocument?.defaultView || host
   const document = host.ownerDocument
   const captured = new Set(), asRight = new Set()
@@ -127,6 +128,7 @@ export function attachCanvasInput(host, interaction, { onError = () => {}, mac }
   }
   const key = type => event => {
     reportContext(event.target)
+    if (type === 'key_down' && leavesKey?.(event)) return
     const name = event.code?.startsWith('Digit') && event.shiftKey ? event.code.slice(5) : event.key
     const result = send({ type, time: event.timeStamp, key: name, code: event.code, repeat: event.repeat, isComposing: event.isComposing, keyCode: event.keyCode, ...modifiers(event) })
     if (result) event.preventDefault()

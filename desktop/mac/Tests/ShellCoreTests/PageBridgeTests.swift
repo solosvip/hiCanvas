@@ -31,11 +31,34 @@ import Testing
     #expect(PageBridge.calls["chooseSkillDirectory"] == .init(method: "skill.choose", sendsValue: false))
     #expect(PageBridge.calls["copySkillPrompt"] == .init(method: "skill.copy", sendsValue: false))
     #expect(PageBridge.calls["setLanguage"] == .init(method: "language", sendsValue: true))
+    #expect(PageBridge.calls["paste"] == .init(method: "paste", sendsValue: false, byShell: true))
+    #expect(PageBridge.calls.filter(\.value.byShell).map(\.key) == ["paste"])
     #expect(PageBridge.calls["constructor"] == nil)
     let script = PageBridge.script(systemLanguages: ["zh-Hans-CN", "en-\"x"])
-    for name in ["systemLanguages", "skillStatus", "chooseSkillDirectory", "copySkillPrompt", "setLanguage", "Object.freeze"] {
+    for name in ["systemLanguages", "skillStatus", "chooseSkillDirectory", "copySkillPrompt", "setLanguage", "paste", "Object.freeze"] {
       #expect(script.contains(name))
     }
     #expect(script.contains(#"["zh-Hans-CN","en-\"x"]"#))
+  }
+
+  // The page's own 粘贴 is the system's only within a second of the person's click or key, once (#635).
+  @Test func thePagesPasteFollowsThePersonsPress() {
+    var gate = PageBridge.PasteGate()
+    func paste(at time: Double) -> Bool { gate.allows(at: time) }
+    #expect(!paste(at: 10))
+    gate.press(at: 10)
+    #expect(paste(at: 10.4))
+    // Once for each press: the page cannot paste again on the same click.
+    #expect(!paste(at: 10.5))
+    gate.press(at: 20)
+    #expect(!paste(at: 21.2))
+    // The late try used the press up too.
+    #expect(!paste(at: 21.3))
+    gate.press(at: 30)
+    gate.press(at: 31)
+    #expect(paste(at: 31.9))
+    gate.press(at: 40)
+    #expect(!paste(at: 39))
+    #expect(PageBridge.PasteGate.within == 1)
   }
 }

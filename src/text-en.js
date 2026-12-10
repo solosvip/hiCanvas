@@ -131,6 +131,7 @@ export const appTextEn = Object.freeze({
     conflictFirst: 'Resolve the board’s version conflict first.', backupNotSaved: 'The backup wasn’t saved. Try again.',
     finishFirst: 'Finish what you’re doing first, then load the latest canvas.',
     clipboardReadUnsupported: 'This window can’t read the clipboard.', clipboardWriteUnsupported: 'This window can’t write to the clipboard.',
+    clipboardCopyLate: 'The copy didn’t reach the clipboard in time. Copy again.', clipboardPasteMissed: 'The clipboard’s content didn’t arrive. Paste again.',
     clipboardTooLarge: 'The clipboard content is over the size limit.', clipboardDamaged: 'The copied hiCanvas content is damaged.',
     oldTldrawFormat: 'Content copied in the old data-tldraw format isn’t supported yet.', externalTooLarge: 'The pasted content is over the size limit.',
     plainTooLarge: 'The pasted text is over the size limit.', htmlTooDeep: 'The pasted HTML has too many elements or is nested too deeply.',

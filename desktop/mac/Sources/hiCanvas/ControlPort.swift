@@ -95,7 +95,7 @@ import WebKit
     case "quit": fromRunLoop { NSApp.terminate(nil) }
     case "mouse", "wheel", "magnify", "key", "ime": try ControlInput.perform(method, params, in: webView(params))
     case "clipboard": return try ControlSystem.read()
-    case "clipboard.write": try ControlSystem.put(params["text"] as? String ?? "")
+    case "clipboard.write": try ControlSystem.put(params)
     // Ends the shell as a crash would, for the check to see it end quietly (ControlSystem).
     case "crash": fromRunLoop { fatalError("The control port was asked to crash.") }
     default: throw HelperError("The control port does no \(method).")
