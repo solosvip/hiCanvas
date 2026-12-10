@@ -39,6 +39,10 @@ export function infoPlist({ version, bundleId = devBundleId, links = false }) {
     CFBundlePackageType: 'APPL', CFBundleShortVersionString: version, CFBundleVersion: version, CFBundleIconFile: 'hiCanvas',
     LSMinimumSystemVersion: '26.0', NSPrincipalClass: 'NSApplication', NSHighResolutionCapable: true,
     LSApplicationCategoryType: 'public.app-category.graphics-design', CFBundleDevelopmentRegion: 'en', CFBundleLocalizations: shellLocalizations,
+    // App Transport Security lets the app's WebKit load plain http from IP addresses and localhost alone;
+    // the content pages' own origins, <id>.localhost:<port> (server/content-host.mjs), are refused
+    // without this exception, and no web frame, film or slide loads (#654). *.localhost is loopback only.
+    NSAppTransportSecurity: { NSExceptionDomains: { localhost: { NSIncludesSubdomains: true, NSExceptionAllowsInsecureHTTPLoads: true } } },
     ...links ? { CFBundleURLTypes: [{ CFBundleURLName: 'hiCanvas canvas', CFBundleURLSchemes: ['hicanvas'] }] } : {},
   }
   const text = item => `<string>${String(item).replace(/&/g, '&amp;').replace(/</g, '&lt;')}</string>`

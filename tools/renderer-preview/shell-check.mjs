@@ -5,6 +5,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSyn
 import { userInfo } from 'node:os'
 import { join } from 'node:path'
 import { shellBoard } from './shell-board.mjs'
+import { attackServer, writeAttackFiles } from '../content-host/attack-pages.mjs'
 import { menuTemplate } from '../../desktop/menu.mjs'
 import { desktopWords } from '../../desktop/words.mjs'
 
@@ -29,6 +30,7 @@ const holdSaves = (request, response, next) => {
 const slowSaves = { name: 'shell-check-slow-saves', enforce: 'pre', configureServer: server => { server.middlewares.use(holdSaves) } }
 const it = await shellBoard({ name: 'shell-check', port: Number(process.env.HICANVAS_SHELL_PORT || 43472), title: '合成外壳检查', plugins: [slowSaves] })
 const { output, until, canvasWindow } = it, report = {}
+let attack
 // Where a shape's top left is drawn in the page, as the view opened (the board at 100%, its origin at the page's).
 const corner = async id => (await it.drawn(id)).slice(0, 2).map(Math.round)
 // The crash reports the system keeps for the person, the shell's among them were it to crash for the system.
@@ -49,6 +51,9 @@ function inked(bmp) {
   return dark / (width * height)
 }
 try {
+  // What the content pages' attacks below aim at (tools/content-host/attack-pages.mjs).
+  attack = await attackServer([`${it.url}/`])
+  writeAttackFiles(join(process.env.HICANVAS_CANVAS_DIR, 'assets'), it.url)
   // Opened by a hicanvas: link, as the system hands one to the app: the link's board, in a window where
   // Electron's opened (the middle of the main screen, #628), titled as the page is, drawn and running.
   let shell = await it.open()
@@ -89,6 +94,20 @@ try {
     try { await frame.contentWindow.webkit.messageHandlers.hiCanvasDesktop.postMessage({ method: 'skillStatus' }); return 'answered' }
     catch (error) { return String(error?.message ?? error) } finally { frame.remove() }`)
   assert.equal(refused, desktopWords('zh-cn').notAllowed, '页面里的框也拿到了外壳的回答')
+
+  // The content attack suite (tools/content-host/probe.js), as Electron's packaged app ran it in its own
+  // window (tools/content-desktop-smoke.mjs, which goes with Electron, #624): web, film and slides pages
+  // each on an origin of its own, none reaching the board's page, its storage, a sibling, the service's
+  // API or the shell's bridge, which the main frame alone is given (CanvasWindow.swift).
+  const boards = await it.api('/api/conversations')
+  const security = await shell.evaluate(`const { runContentSecurity } = await import('/tools/content-host/probe.js')
+    const { checks, urls } = await runContentSecurity({ desktop: true, scriptUrl })
+    return { failed: checks.filter(check => !check.pass).map(check => check.name), checks: checks.length, pages: urls.length }`,
+  { scriptUrl: attack.url }, 'canvas', 120000)
+  report.security = security
+  assert.deepEqual(security.failed, [], '内容页在外壳窗口里越了界')
+  assert.ok(security.checks > 40 && security.pages === 3, `内容攻击没跑全：${JSON.stringify(security)}`)
+  assert.deepEqual(await it.api('/api/conversations'), boards, '内容页的攻击建了画板')
 
   // The menu: Electron's template in the 界面语言, followed when the page tells another.
   const menus = { 'zh-cn': await shell.menu() }
@@ -250,6 +269,7 @@ try {
   await new Promise(resolve => setTimeout(resolve, 2000))
   assert.deepEqual(crashReports().filter(name => !before.includes(name)), [], '外壳崩掉时系统留了崩溃报告，会在用户屏幕上问要不要重开')
 } finally {
+  await attack?.close()
   await it.finish()
 }
 console.log(JSON.stringify({ output, ...report }))
