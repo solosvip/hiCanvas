@@ -116,6 +116,37 @@ function option(name) {
   return at === -1 ? null : process.argv[at + 1]
 }
 
+// What the runner takes. Anything else stops it before it starts a check (#622): it used to pass
+// over what it did not know, so `--help` set off the whole local run.
+const valued = {
+  '--where': 'linux、mac 或 local：只跑在那里跑的检查（本机默认 local，按改动挑）',
+  '--only': '名字,名字：只跑这几项（不按改动挑）',
+  '--shard': '第几份/共几份：云端分机器时跑自己那份',
+  '--lanes': '几路：同时跑几项',
+  '--port': '端口：各路从这个端口往上用（默认 43400）',
+  '--select': '记录的文件夹：云端按 main 的执行记录挑检查',
+  '--record': '记录的文件夹：边跑边记执行了哪些代码，存到这里',
+}
+const flags = {
+  '--all': '本机不按改动挑，全跑',
+  '--list': '只列出要跑哪几项，不跑',
+  '--browsers': '只列出这些检查要开哪几种浏览器',
+  '--help': '打印这段用法',
+}
+export const usage = ['用法：node tools/run-native-checks.mjs [选项]（npm run check:native -- [选项]）',
+  ...Object.entries(valued).map(([name, what]) => `  ${name} ${what}`), ...Object.entries(flags).map(([name, what]) => `  ${name}：${what}`)].join('\n')
+// 'help' when the run is only to say how to use it; an error naming what it does not take.
+export function readArguments(args) {
+  for (let i = 0; i < args.length; i++) {
+    const name = args[i]
+    if (Object.hasOwn(valued, name)) {
+      if (args[i + 1] === undefined || args[i + 1].startsWith('--')) throw new Error(`${name} 后面要写${valued[name].split('：')[0]}。`)
+      i++
+    } else if (!Object.hasOwn(flags, name)) throw new Error(`不认识的参数：${name}`)
+  }
+  return args.includes('--help') ? 'help' : null
+}
+
 // On this Mac, off the cloud, a run told neither --where, --only nor --shard is the local one, chosen by the
 // change on as many lanes as the cores allow (#597): before, it took every check, the cloud's too, on one lane.
 export const whereFor = ({ where, only, shard, mac = system === 'mac', cloud = Boolean(process.env.CI) }) =>
@@ -252,6 +283,9 @@ function run(check, env, recording) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  try {
+    if (readArguments(process.argv.slice(2)) === 'help') { console.log(usage); process.exit(0) }
+  } catch (error) { console.error(`${error.message}\n\n${usage}`); process.exit(2) }
   let checks = chosen()
   // On the Mac the local ones run as the change needs, unless --all (#322); on the cloud a
   // pull request's run so by the records main's run left there (--select, #329). Records
