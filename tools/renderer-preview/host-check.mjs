@@ -16,10 +16,12 @@ import { hasChinese } from '../check-language.mjs'
 // sandbox's data. A synthetic board opens in the editor, a drag is saved by the local service
 // and undo takes it back, while selecting and moving the view write nothing. The old editor
 // once opened the same board to set beside it; since #587 its readings are kept instead
-// (host-old-readings.json, read on this Mac with its fonts). Then the app is built as it
-// ships: the editor in a piece of its own, loaded only when a board opens.
+// (host-old-readings.json, one set per system, since words are as wide as its fonts make them:
+// the Mac's and the cloud's Linux). Then the app is built as it ships: the editor in a piece of
+// its own, loaded only when a board opens.
 const root = fileURLToPath(new URL('../../', import.meta.url)), base = join(root, '.scratch/host-check')
-const old = JSON.parse(await readFile(new URL('./host-old-readings.json', import.meta.url), 'utf8'))
+const old = JSON.parse(await readFile(new URL('./host-old-readings.json', import.meta.url), 'utf8'))[process.platform]
+if (!old) throw new Error(`没有旧编辑器在 ${process.platform} 上的读数（host-old-readings.json 只有 darwin、linux）。`)
 const executable = process.env.HICANVAS_TEST_ELECTRON
 if (!executable) throw new Error('先设置 HICANVAS_TEST_ELECTRON，复用现有 Electron。')
 const port = Number(process.env.HICANVAS_HOST_PORT || 43464)
