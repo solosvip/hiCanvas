@@ -182,6 +182,8 @@ swift test --package-path desktop/mac
 
 开发版只用 `.scratch/swift-shell/` 下自己的资料和设置目录、自己的技能目录（`skill-home/`，经 `HICANVAS_SKILL_HOME`，不往你的 AI 工具里部署）、`127.0.0.1:43238` 上自己的后台（`HICANVAS_SWIFT_SHELL_PORT` 可换端口），不接 hicanvas: 链接，不碰已安装应用的资料和后台。仓库在「文稿」里，开发版第一次打开时系统会问一次能否访问「文稿」文件夹；有项目签名证书时开发版用它签名，之后重新构建不再问。
 
+打包 Swift 版（#620）：`npm run desktop:pack-swift`，和 Electron 版一样先过发版闸门、最后用 `tools/smoke-desktop.mjs` 试包里的 MCP。产物为 `build/swift/hiCanvas.app` 与 `build/swift/hiCanvas-版本号-mac-arm64.zip`，需要 macOS 26：外壳是 Swift 的 release 构建，`Contents/Resources/app/` 是和 Electron 版同样打好的画板页面、后台服务、MCP、技能和字体，`Contents/Resources/node/` 是 Node 官网的 24 版官方构建（版本和 SHA-256 锁在 `tools/bundled-node.mjs`，第一次打包时下载到 `~/Library/Caches/hiCanvas-pack/`，可用 `HICANVAS_PACK_CACHE` 换位置，下载时核对官网的 SHASUMS256.txt，每次打包都再核对一遍），后台服务和 `hicanvas-mcp` 启动器都用它。外壳和 Node 都用项目的 Developer ID 签名、开强化运行时，只有 Node 另有即时编译的权限（`desktop/mac/node.entitlements`）；没做公证。许可声明的「运行环境」列 Node 的许可，网页内核是系统自带的 WebKit。
+
 ## 添加自己的生图模型
 
 点击画板左上菜单栏的设置图标→“添加模型”，自行填写显示名称、接口格式、API 基础地址、模型名和密钥，可以保存多组并随时切换、修改或删除。没有预设的服务地址、账号或模型名单。保存设置不会发送生图请求。

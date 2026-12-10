@@ -38,7 +38,7 @@ test('发版闸门：全部通过的记录带上那份代码的指纹——和�
 
 test('发版闸门：打包先过闸门；会话里手动建 GitHub 发布也先过闸门', () => {
   const scripts = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).scripts
-  assert.match(scripts['desktop:pack'], /^node tools\/release-gate\.mjs && /)
+  for (const pack of ['desktop:pack', 'desktop:pack-swift']) assert.match(scripts[pack], /^node tools\/release-gate\.mjs && /, pack)
   const branch = () => 'main'
   assert.match(stopped('gh release create v0.1.0 --notes x', branch, () => '本机还没有在这份代码上全部通过过真机检查'), /^不发版：本机还没有/)
   assert.equal(stopped('gh release create v0.1.0 --notes x', branch, () => null), null)

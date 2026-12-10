@@ -5,7 +5,8 @@ import { desktopError, desktopWords } from './words.mjs'
 
 // The notices page in each 界面语言; the packer writes one for each (tools/third-party-notices.mjs).
 export const noticesPages = Object.freeze({ 'zh-cn': 'index.html', en: 'index-en.html' })
-const PAGES = [...Object.values(noticesPages), 'LICENSES.chromium.html', 'LICENSE.electron.txt']
+// The runtime licenses the notices link to: Electron's two, the Swift app's Node (tools/third-party-notices.mjs RUNTIMES).
+const PAGES = [...Object.values(noticesPages), 'LICENSES.chromium.html', 'LICENSE.electron.txt', 'LICENSE.node.txt']
 
 // Only the notices page and the runtime licenses it links to, nothing else on disk.
 export function noticePage(value, directory) {

@@ -18,7 +18,8 @@ export const desktopText = Object.freeze({
   notices: Object.freeze({
     lang: 'zh-CN', title: 'hiCanvas 第三方许可声明', heading: '第三方许可声明',
     intro: version => `hiCanvas ${version} 随附以下第三方软件。每一项都列出版本、许可和源码地址，许可原文在页面下方。`,
-    runtime: '运行环境', electron: 'Electron 许可', chromium: 'Chromium 及其组件的许可', packages: '软件包',
+    runtime: '运行环境', electron: 'Electron 许可', chromium: 'Chromium 及其组件的许可', node: 'Node.js 许可',
+    webkit: '网页内核：macOS 自带的 WebKit，随系统提供，不在本应用里', packages: '软件包',
     columns: Object.freeze({ name: '名称', version: '版本', license: '许可', source: '源码地址' }), thisVersion: '此版本：',
     own: 'hiCanvas 自身与上游 Cowart', originals: '字体与其他原文', sourceNotices: '源码里的声明', texts: '软件包的许可原文', separator: '、',
   }),

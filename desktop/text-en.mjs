@@ -16,7 +16,8 @@ export const desktopTextEn = Object.freeze({
     lang: 'en', title: 'hiCanvas Third-Party Notices', heading: 'Third-Party Notices',
     intro: version => `hiCanvas ${version} includes the third-party software below, each with its version, license and a link to its source code. `
       + 'The license texts follow further down the page.',
-    runtime: 'Runtime', electron: 'Electron License', chromium: 'Licenses of Chromium and Its Components', packages: 'Packages',
+    runtime: 'Runtime', electron: 'Electron License', chromium: 'Licenses of Chromium and Its Components', node: 'Node.js License',
+    webkit: 'Web engine: the WebKit that comes with macOS, part of the system rather than this app', packages: 'Packages',
     columns: Object.freeze({ name: 'Name', version: 'Version', license: 'License', source: 'Source' }), thisVersion: 'This version: ',
     own: 'hiCanvas and Upstream Cowart', originals: 'Fonts and Other License Texts', sourceNotices: 'Notices in the Source Code',
     texts: 'License Texts of the Packages', separator: ', ',

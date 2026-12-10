@@ -186,8 +186,29 @@ test('检查成品：缺声明、清单空、少一个包、少原文、旧版�
   await broken(edit(page, 'font license', ''), /缺少 licenses\/font\.txt 的原文/)
   await broken(edit(page, 'hiCanvas 9.9.9 ', 'hiCanvas 9.9.8 '), /不是 9\.9\.9 版的/)
   await broken(edit(list, '"1.0.0"', '"1.0.1"'), /plain 1\.0\.1 不是锁定的版本/)
-  await broken(async () => {}, /缺少运行环境的许可文件 LICENSE\.electron\.txt[\s\S]*LICENSES\.chromium\.html/, { runtime: true })
+  await broken(async () => {}, /缺少运行环境的许可文件 LICENSE\.electron\.txt[\s\S]*LICENSES\.chromium\.html/, { runtime: 'electron' })
   await writeNotices(f.root, f.files, out)
   for (const file of ['LICENSE.electron.txt', 'LICENSES.chromium.html']) await writeFile(join(out, file), 'text')
-  assert.deepEqual(checkNotices(f.root, out, { runtime: true }), [])
+  assert.deepEqual(checkNotices(f.root, out, { runtime: 'electron' }), [])
+})
+
+// The Swift app (#620) carries Node and shows its pages in the system's WebKit: its notices list what
+// it runs on, not Electron and Chromium, and a package whose page says otherwise does not pass.
+test('Swift 版的声明「运行环境」列 Node 许可和系统自带的 WebKit，不列 Electron、Chromium；页面和文件对不上就报红', async t => {
+  const f = await project(t); await f.review(suggested(f.collect({}).problems))
+  const out = join(f.root, 'build/out')
+  await writeNotices(f.root, f.files, out, { runtime: 'swift' })
+  const pages = [['index.html', /Node\.js 许可[\s\S]*macOS 自带的 WebKit/], ['index-en.html', /Node\.js License[\s\S]*WebKit that comes with macOS/]]
+  for (const [name, words] of pages) {
+    const page = await readFile(join(out, name), 'utf8')
+    assert.match(page, /<li><a href="LICENSE\.node\.txt">/, name)
+    assert.match(page, words, name)
+    assert.doesNotMatch(page, /LICENSE\.electron|LICENSES\.chromium|Electron|Chromium/, name)
+  }
+  assert.match(checkNotices(f.root, out, { runtime: 'swift' }).join('\n'), /缺少运行环境的许可文件 LICENSE\.node\.txt/)
+  await writeFile(join(out, 'LICENSE.node.txt'), 'Node.js is licensed for use as follows')
+  assert.deepEqual(checkNotices(f.root, out, { runtime: 'swift' }), [])
+  // Electron's runtime files next to the Swift page: the page links neither.
+  for (const file of ['LICENSE.electron.txt', 'LICENSES.chromium.html']) await writeFile(join(out, file), 'text')
+  assert.match(checkNotices(f.root, out, { runtime: 'electron' }).join('\n'), /声明里没有链到运行环境的许可 LICENSE\.electron\.txt/)
 })

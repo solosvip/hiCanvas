@@ -1,6 +1,6 @@
 {
   "name": "hicanvas",
-  "version": "0.0.327",
+  "version": "0.0.328",
   "private": true,
   "description": "Standalone canvas based on Cowart. Conversation isolation, custom image providers and MCP.",
   "type": "module",
@@ -24,7 +24,9 @@
     "design:lint": "design.md lint DESIGN.md",
     "design:tokens": "node tools/generate-tokens.mjs",
     "desktop:bundle": "node tools/pack-desktop.mjs --bundle-only",
-    "desktop:pack": "node tools/release-gate.mjs && npm run build && node tools/app-icon.mjs build/hiCanvas.iconset && iconutil -c icns build/hiCanvas.iconset -o build/hiCanvas.icns && node tools/pack-desktop.mjs && npm run desktop:smoke",
+    "desktop:icon": "node tools/app-icon.mjs build/hiCanvas.iconset && iconutil -c icns build/hiCanvas.iconset -o build/hiCanvas.icns",
+    "desktop:pack": "node tools/release-gate.mjs && npm run build && npm run desktop:icon && node tools/pack-desktop.mjs && npm run desktop:smoke",
+    "desktop:pack-swift": "node tools/release-gate.mjs && npm run build && npm run desktop:icon && node tools/pack-swift.mjs && node tools/smoke-desktop.mjs build/swift/hiCanvas.app",
     "desktop:smoke": "node tools/smoke-desktop.mjs"
   },
   "dependencies": {
