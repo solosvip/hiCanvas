@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { electronArgs, spawnElectron } from './electron-launch.mjs'
+import { electronArgs, runElectron, spawnElectron } from './electron-launch.mjs'
 import { checkElectronLaunch } from './check-electron-launch.mjs'
 
 const check = (source, path = 'tools/renderer-preview/new-check.mjs') => checkElectronLaunch(path, source).length
@@ -43,6 +43,20 @@ test('记录检查执行的代码时，入口照旧，记录器在入口之前�
   const [entry, options] = await run({ HICANVAS_NATIVE_COVERAGE: join(dir, 'page'), NODE_OPTIONS: '--max-old-space-size=4096' })
   assert.equal(entry, 'entry.mjs')
   assert.match(options, /^--max-old-space-size=4096 --import=file:\/\/\S+\/tools\/renderer-preview\/coverage-main\.mjs$/)
+})
+
+test('入口脚本一载入就出错时马上结束，报出它的错误，不等到超时（#610）', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'electron-launch-')), program = join(dir, 'app')
+  t.after(() => rm(dir, { recursive: true }))
+  // As Electron does: the error on stderr, then it stays up with no window.
+  await writeFile(program, '#!/bin/sh\nprintf "noise\\nApp threw an error during load\\nSyntaxError: Unexpected token\\n" >&2\nsleep 30\n', { mode: 0o755 })
+  const started = Date.now()
+  await assert.rejects(runElectron(program, ['entry.mjs'], { timeout: 20000, late: '超时', stdio: ['ignore', 'ignore', 'pipe'] }),
+    error => /载入入口脚本出错/.test(error.message) && /SyntaxError: Unexpected token/.test(error.message) && !/noise/.test(error.message))
+  assert.ok(Date.now() - started < 5000, `${Date.now() - started} ms`)
+  // An app that loads and ends gives its exit code as before.
+  await writeFile(program, '#!/bin/sh\nprintf "warning\\n" >&2\nexit 4\n', { mode: 0o755 })
+  assert.equal(await runElectron(program, ['entry.mjs'], { timeout: 20000, late: '超时', stdio: ['ignore', 'ignore', 'pipe'] }), 4)
 })
 
 test('绕过它启动 Electron 的脚本报红', () => {

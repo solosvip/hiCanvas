@@ -48,7 +48,11 @@ try {
     child = spawnElectron(executable, [join(root, 'tools/renderer-preview/host-electron.mjs'), manifest], { cwd: root })
     const timer = setTimeout(() => { child.kill('SIGKILL'); reject(new Error('宿主检查超时。')) }, 180000)
     child.once('error', error => { clearTimeout(timer); reject(error) })
-    child.once('close', exit => { clearTimeout(timer); resolve(exit) })
+    child.once('close', exit => {
+      clearTimeout(timer)
+      if (child.loadError) reject(new Error(`宿主检查的 Electron 载入脚本出错：\n${child.loadError}`))
+      else resolve(exit)
+    })
   })
   report = JSON.parse(await readFile(join(output, 'report.json'), 'utf8'))
   assert.equal(code, 0, `宿主检查失败，见 ${output}：${report.error || ''}`)

@@ -12,7 +12,29 @@ export const electronArgs = ([entry, ...rest]) => [entry, '-ApplePersistenceIgno
 // when the tool did not pass its own environment on.
 export function spawnElectron(executable, args, { env = process.env, ...options } = {}) {
   const recorded = env.HICANVAS_NATIVE_COVERAGE ? { NODE_OPTIONS: withRecorder(env.NODE_OPTIONS) } : {}
-  return spawn(executable, electronArgs(args), { stdio: 'inherit', ...options, env: { ...env, ...recorded, ELECTRON_RUN_AS_NODE: undefined } })
+  const own = options.stdio === undefined
+  const child = spawn(executable, electronArgs(args), {
+    ...options, stdio: own ? ['inherit', 'inherit', 'pipe'] : options.stdio, env: { ...env, ...recorded, ELECTRON_RUN_AS_NODE: undefined },
+  })
+  return endOnLoadError(child, own)
+}
+
+// An Electron that cannot load its entry (a syntax error, a throw at the top) says so on stderr
+// and then stays up with no window, so a check waited out its whole time before failing (#610).
+// Its stderr is watched (and passed on when the caller left it to us): on that line the error,
+// with the lines after it, is kept as `child.loadError` and the run is ended at once.
+const LOAD_FAILED = 'App threw an error during load'
+function endOnLoadError(child, forward) {
+  let text = ''
+  child.stderr?.on('data', data => {
+    if (forward) process.stderr.write(data)
+    if (child.loadError !== undefined) return void (child.loadError = `${child.loadError}${data}`.trim())
+    text = `${text}${data}`.slice(-4000)
+    if (!text.includes(LOAD_FAILED)) return
+    child.loadError = text.slice(text.indexOf(LOAD_FAILED)).trim()
+    setTimeout(() => child.kill('SIGKILL'), 200)
+  })
+  return child
 }
 
 // Runs `args` in Electron to its end, as spawnElectron starts it; its exit code. One that has not
@@ -30,7 +52,8 @@ export function runElectron(executable, args, { timeout, late, ...options }) {
     })
     child.once('exit', code => {
       clearTimeout(timer)
-      yes(code)
+      if (child.loadError) no(new Error(`Electron 载入入口脚本出错：\n${child.loadError}`))
+      else yes(code)
     })
   })
 }
