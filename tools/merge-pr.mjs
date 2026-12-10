@@ -7,7 +7,8 @@
 //   2. the branch's worktree is at that commit with nothing uncommitted, and choosing the
 //      local native checks by the change finds none left to run (#322: they ran and passed
 //      on this code, and all of them passed within 24 hours);
-//   3. it adds the entry of its version to 版本管理.md, and that version is above main's;
+//   3. it adds the entry of its version to 版本管理.md, last in the log, and that version is the
+//      one right after main's (#663: no number skipped, none merged out of turn);
 //   4. main's own full run is not failing (an open main-broken issue, tools/main-alarm.mjs),
 //      or this is the pull request that closes it (#329).
 // Then it merges (a merge commit, only if the head is still that commit), tags the version,
@@ -44,11 +45,22 @@ export function localVerdict({ worktree, head, oid, dirty, selection }) {
 
 const newer = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i]; return false }
 const entry = (log, version) => log.split('\n').find(line => line.startsWith(`## v${version}｜`)) ?? null
-// The version the pull request brings: null when it is in order.
+// The versions that may follow main's: the next patch, or the next minor or major from zero.
+export function nextVersions(mainVersion) {
+  const [major, minor, patch] = mainVersion.split('.').map(Number)
+  return [`${major}.${minor}.${patch + 1}`, `${major}.${minor + 1}.0`, `${major + 1}.0.0`]
+}
+// The version the pull request brings: null when it is in order. Pull requests made side by side
+// each take a number; the one merged first must hold the next, so that the log has no gap and no
+// number lands before a smaller one still waiting (#663). The other renumbers when it rebases.
 export function versionVerdict({ version, mainVersion, log, mainLog }) {
   if (!newer(version, mainVersion)) return `package.json 的版本 ${version} 不比 main 的 ${mainVersion} 大：先用 npm version <新版本> --no-git-tag-version 升版本。`
+  const next = nextVersions(mainVersion)
+  if (!next.includes(version)) return `版本 ${version} 跳过了号：main 是 ${mainVersion}，这个 PR 应该用 ${next[0]}（变基后改 package.json、package-lock.json 和版本管理.md 的条目）。`
   if (!entry(log, version)) return `版本管理.md 里没有 v${version} 的条目（「## v${version}｜日期｜标题」），和功能同一次提交写上。`
   if (entry(mainLog, version)) return `main 的版本管理.md 里已经有 v${version}，换一个版本号。`
+  const last = log.split('\n').filter(line => /^## v\d+\.\d+\.\d+｜/.test(line)).at(-1)
+  if (last !== entry(log, version)) return `版本管理.md 里 v${version} 的条目不在最后（最后一条是「${last?.slice(3)}」）：版本日志从旧到新，新条目放最后。`
   return null
 }
 
