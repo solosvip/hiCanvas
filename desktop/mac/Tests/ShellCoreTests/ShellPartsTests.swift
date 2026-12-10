@@ -21,12 +21,18 @@ import Testing
     let folder = FileManager.default.temporaryDirectory.appending(path: "hicanvas-lock-\(UUID().uuidString)")
     defer { try? FileManager.default.removeItem(at: folder) }
     let file = folder.appending(path: "shell.lock")
+    // Only yes or no goes to #expect: a lock it is handed may be kept by it (Swift Testing keeps the
+    // values it checks on some versions), and a lock kept is a lock held.
     var first = try InstanceLock.acquire(file)
-    #expect(first != nil)
-    #expect(try InstanceLock.acquire(file) == nil)
-    #expect(try InstanceLock.acquire(folder.appending(path: "other/shell.lock")) != nil)
+    let held = first != nil
+    let refused = try InstanceLock.acquire(file) == nil
+    let other = try InstanceLock.acquire(folder.appending(path: "other/shell.lock")) != nil
     first = nil
-    #expect(try InstanceLock.acquire(file) != nil)
+    let again = try InstanceLock.acquire(file) != nil
+    #expect(held)
+    #expect(refused)
+    #expect(other)
+    #expect(again)
   }
 
   @Test func theSameFolderHasTheSameStorageAndOthersTheirOwn() {
