@@ -116,7 +116,7 @@ import WebKit
     window.sendEvent(event)
   }
 
-  private static func place(_ params: [String: Any], in view: WKWebView) throws -> NSPoint {
+  static func place(_ params: [String: Any], in view: WKWebView) throws -> NSPoint {
     if params["x"] == nil && params["y"] == nil { return .zero }
     guard let x = params["x"] as? NSNumber, let y = params["y"] as? NSNumber else { throw HelperError("A place is x and y.") }
     let zoom = view.pageZoom, down = y.doubleValue * zoom

@@ -109,7 +109,9 @@ export async function openShell({ app, environment, args = [], env = process.env
     // What an input method does as the person types: `mark` shows text not yet chosen (`selected` the
     // chosen part within it, a place and a length), `insert` puts the chosen text in its place.
     ime: (type, text = '', { selected, window = 'canvas' } = {}) => request('ime', { window, type, text, ...selected && { selected } }),
-    // The shell's own clipboard, never the person's (ControlSystem.swift): what it holds, and text put on it.
+    // Files let go at a place, as dragged from the Finder (ControlDrag.swift): their whole paths.
+    drop: (x, y, paths, window = 'canvas') => request('drop', { ...at(window, x, y), paths }),
+    // The shell's own clipboard, never the person's (ControlSystem.swift): what it holds (a picture as PNG in base64), and text put on it.
     clipboard: () => request('clipboard'),
     // What another app puts there: words alone, or any of { text, html, url, png } (png in base64).
     writeClipboard: items => request('clipboard.write', typeof items === 'string' ? { text: items } : items),
