@@ -8,6 +8,7 @@
 const excalidrawNotes = Object.freeze({
   unsupportedTypes: n => `${n} 个元素类型暂不支持，已跳过`, unsupportedFeatures: n => `${n} 个元素含暂不支持的特性，已跳过`,
   droppedBindings: n => `${n} 个缺失对象的绑定已去掉`, deletedElements: n => `${n} 个已删除元素已跳过`,
+  nearestColors: n => `${n} 处颜色已换成画板里最接近的颜色`,
   colorsToBlack: n => `${n} 处描边颜色已换成黑色`, backgroundFallbacks: n => `${n} 处背景色已改用描边颜色`,
   mergedColors: n => `${n} 处描边与填充已合并为单色`, patternFills: n => `${n} 处填充已转成图案`, solidFills: n => `${n} 处未知填充已转成实色`,
   binnedWidths: n => `${n} 处线宽已分档`, roughLines: n => `${n} 处粗糙度已转成手绘线`, unsupportedFiles: n => `${n} 份附件暂不导入`,

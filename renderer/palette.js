@@ -72,6 +72,8 @@ export function checkedTheme(value) {
 const set = (tables, theme) => tables[checkedTheme(theme)]
 const named = (table, name, fallback) => Object.hasOwn(table, name) ? table[name] : table[fallback]
 export const colorPaint = (props, theme) => named(set(PALETTES, theme), props.color, 'black')
+// The thirteen colour names, in the order the paints list them.
+export const colorNames = Object.freeze(Object.keys(paints.light))
 export const highlighterPaint = (props, theme) => named(set(HIGHLIGHTERS, theme), props.color, 'yellow')
 export const notePaint = theme => set(NOTES, theme)
 export const framePaint = theme => set(FRAMES, theme)

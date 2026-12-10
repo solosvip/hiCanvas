@@ -1490,9 +1490,9 @@ Command 是哪个键只在 `engine/interaction/modifiers.js` 一处判断；吸�
 | F10、F11 | 普通URL暂作文本；独立iframe代码或HTML iframe明确提示 | 自动书签/外部嵌入归#138 |
 | F07、F08 | 文件粘贴保留#137媒体入口，文件优先于文字，不加第二套监听 | SVG文件/纯SVG文字入口归#189；HTML中的SVG/MathML子树整棵丢弃 |
 
-Excalidraw明确转换表（与旧版相同的转换，加上计数提示）：描边`#1e1e1e/#ffffff/#e03131/#1971c2/#2f9e44/#f08c00`对应black/white/red/blue/green/orange，其余描边转black；背景`#ffc9c9/#a5d8ff`对应light-red/light-blue，transparent无填充，其他背景使用描边映射色。填充与描边共用一个颜色，因此已知背景覆盖独立描边时也计数提示。hachure与cross-hatch合为pattern，未知fillStyle按solid；roughness 1/2配solid线型合为draw，dashed/dotted保留；opacity除以100。有限正线宽分档≤1.5/≤2.5/≤3.5/其余对应s/m/l/xl，修正旧版线宽8部分写入后报错的缺陷。
+Excalidraw明确转换表（与旧版相同的转换，加上计数提示）：描边`#1e1e1e/#ffffff/#e03131/#1971c2/#2f9e44/#f08c00`对应black/white/red/blue/green/orange；背景`#ffc9c9/#a5d8ff`对应light-red/light-blue，transparent无填充。其余写成`#rgb`/`#rrggbb`（可带透明度）的颜色换成画板13色里最接近的一种（#613，用户2026-12-09在试用验收页选定）：几乎无彩度的按明暗分black/grey/white，有颜色的按色相找最近、同色系深浅两档按明暗挑；背景换出黑白灰（如近乎白色）时沿用描边映射色，免得图形整个变白；读不懂的写法照旧，描边转black、背景使用描边映射色。填充与描边共用一个颜色，因此已知背景覆盖独立描边时也计数提示。hachure与cross-hatch合为pattern，未知fillStyle按solid；roughness 1/2配solid线型合为draw，dashed/dotted保留；opacity除以100。有限正线宽分档≤1.5/≤2.5/≤3.5/其余对应s/m/l/xl，修正旧版线宽8部分写入后报错的缺陷。
 
-不能表达的类型、组/画框归属、圆角、链接、锁定及有效绑定等特性跳过整个元素；引用不存在对象的boundElements只去掉绑定，几何仍导入。删除元素不导入，附件不导入。转换、跳过和丢弃绑定合为一条按类别计数的普通提示，不回显输入原文；全跳过提示“没有可导入的内容”，零提交。**可选改进，待用户决定**：其他Excalidraw颜色可按色系映射到最接近的现有颜色。
+不能表达的类型、组/画框归属、圆角、链接、锁定及有效绑定等特性跳过整个元素；引用不存在对象的boundElements只去掉绑定，几何仍导入。删除元素不导入，附件不导入。转换、跳过和丢弃绑定合为一条按类别计数的普通提示，不回显输入原文；全跳过提示“没有可导入的内容”，零提交。其他Excalidraw颜色按色系换成最接近的现有颜色：用户2026-12-09在试用验收页选定，#613做完，Excalidraw调色板12个色系各5档的换色结果由`tools/excalidraw-colors.test.mjs`守着。
 
 Excalidraw整批联合边界中心移至视口中心、父级固定page，不受指针、光标偏好、画框和聚焦组影响；旋转原点按元素中心换算，相机变化只产生统一平移。旋转椭圆边界引用上文“通用几何”有意差异，导入器不单独修正。
 

@@ -99,7 +99,8 @@ test('两个旋转Excalidraw按解析边界居中，相机缩放后只统一平�
 
 test('Excalidraw先全部校验，再按审定映射转换、跳过，返回一条不含原文的计数通知', () => {
   const result = parseExternalClipboard(excal([
-    element({ strokeWidth: 8, strokeColor: '#6741d9' }),
+    // A colour written some other way is still black; one written #rrggbb is the nearest (#613, excalidraw-colors.test.mjs).
+    element({ strokeWidth: 8, strokeColor: 'rgb(103, 65, 217)' }),
     element({ id: 'b', type: 'synthetic-unknown', label: 'PRIVATE-RAW' }),
     element({ id: 'c', groupIds: ['g'] }),
     element({ id: 'd', boundElements: [{ id: 'not-present', type: 'text' }] }),

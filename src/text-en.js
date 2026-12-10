@@ -13,6 +13,7 @@ const excalidrawNotes = Object.freeze({
   unsupportedFeatures: n => `skipped ${plural(n, 'element with features not supported yet', 'elements with features not supported yet')}`,
   droppedBindings: n => `removed ${plural(n, 'binding to a missing object', 'bindings to missing objects')}`,
   deletedElements: n => `skipped ${plural(n, 'deleted element', 'deleted elements')}`,
+  nearestColors: n => `matched ${plural(n, 'color', 'colors')} to the nearest board ${n === 1 ? 'color' : 'colors'}`,
   colorsToBlack: n => `turned ${plural(n, 'stroke color', 'stroke colors')} black`,
   backgroundFallbacks: n => `used the stroke color for ${plural(n, 'background color', 'background colors')}`,
   mergedColors: n => `merged stroke and fill into one color in ${plural(n, 'place', 'places')}`,
