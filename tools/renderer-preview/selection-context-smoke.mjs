@@ -9,14 +9,14 @@ export async function selectionContextSmoke(target) {
   const focus = id => evaluate(`document.querySelector('#${id}').focus();void 0`)
   const key = async (keyCode, modifiers = [], type) => {
     if (keyCode === 'a' && modifiers.includes('meta')) {
-      // Offscreen macOS windows have no application menu to translate Cmd+A
-      // into Blink's native editing command. Send that same command with the
-      // native key event; the canvas may still prevent its default normally.
-      const debuggerApi = contents.debugger, owned = !debuggerApi.isAttached()
+      // Select all as the computer has it: ⌘A on a Mac, Ctrl+A elsewhere, where WebKit's ⌘A selects nothing
+      // in a field (#622). The canvas takes either as Mod+A, and may still prevent its default normally.
+      const debuggerApi = contents.debugger, owned = !debuggerApi.isAttached(), command = process.platform === 'darwin' ? 4 : 2
       if (owned) debuggerApi.attach('1.3')
       try {
-        await debuggerApi.sendCommand('Input.dispatchKeyEvent', { type: 'keyDown', key: 'a', code: 'KeyA', windowsVirtualKeyCode: 65, modifiers: 4, commands: ['selectAll'] })
-        await debuggerApi.sendCommand('Input.dispatchKeyEvent', { type: 'keyUp', key: 'a', code: 'KeyA', windowsVirtualKeyCode: 65, modifiers: 4 })
+        const press = { key: 'a', code: 'KeyA', windowsVirtualKeyCode: 65, modifiers: command }
+        await debuggerApi.sendCommand('Input.dispatchKeyEvent', { type: 'keyDown', ...press, commands: ['selectAll'] })
+        await debuggerApi.sendCommand('Input.dispatchKeyEvent', { type: 'keyUp', ...press })
       } finally { if (owned) debuggerApi.detach() }
       await delay(30); return
     }
@@ -53,15 +53,22 @@ export async function selectionContextSmoke(target) {
     await key(name, [], 'keyDown'); await focus(`selection-probe-${owner}`); await focus('canvas'); await key(name, [], 'keyUp')
     check(same(await state(), before), `${name} 跨 ${owner} 焦点后残留待松键选择`)
   }
+  // Keys while a word is being put together (#622: made in the page, as Playwright's WebKit has no
+  // input method; each says it is composing, as the system's do).
   await focus('selection-probe-input')
-  contents.debugger.attach('1.3')
-  try {
-    await contents.debugger.sendCommand('Input.imeSetComposition', { text: 'han', selectionStart: 0, selectionEnd: 3 })
-    const before = await state()
-    await key('a', ['meta']); await key('Escape')
-    check(same(await state(), before), '原生 IME 按键泄漏到选择工具')
-    await contents.debugger.sendCommand('Input.insertText', { text: '汉' })
-  } finally { contents.debugger.detach() }
+  const composition = (type, data) => evaluate(`document.activeElement.dispatchEvent(new CompositionEvent('${type}',
+    { data: '${data}', bubbles: true }));void 0`)
+  const composing = (type, key, code, meta) => evaluate(`document.activeElement.dispatchEvent(new KeyboardEvent('${type}',
+    { key: '${key}', code: '${code}', metaKey: ${meta}, isComposing: true, bubbles: true, cancelable: true, composed: true }));void 0`)
+  await composition('compositionstart', '')
+  const before = await state()
+  for (const [name, code, meta] of [['a', 'KeyA', true], ['Escape', 'Escape', false]]) {
+    for (const type of ['keydown', 'keyup']) await composing(type, name, code, meta)
+  }
+  await delay(30)
+  check(same(await state(), before), '原生 IME 按键泄漏到选择工具')
+  await composition('compositionend', '汉')
+  await contents.insertText('汉')
   const ime = await evaluate('window.__selectionKeys.filter(e=>e.composing)')
   check(ime.length > 0 && ime.every(e => !e.prevented), '没有收到原生组字按键，或其默认输入被截获')
   await focus('canvas'); await key('Escape'); await key('Escape')

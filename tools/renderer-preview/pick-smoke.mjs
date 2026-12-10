@@ -12,7 +12,11 @@ export async function pickSmoke(target, output) {
   const flush = () => evaluate('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))')
   const short = id => id ? id.replace('shape:', '') : null, selected = async () => (await state()).selectedIds.map(short)
   const equal = (actual, expected, message) => { rows.push({ message, actual }); if (JSON.stringify(actual) !== JSON.stringify(expected)) throw new Error(`${message}：应为 ${JSON.stringify(expected)}，实为 ${JSON.stringify(actual)}`) }
-  const mouse = (type, [x, y], extra) => send('Input.dispatchMouseEvent', { type, x, y, ...(type !== 'mouseMoved' && { button: 'left', clickCount: 1 }), ...extra })
+  // A pen hovering is made in the page (#622): Playwright's WebKit has no pen.
+  const pen = (x, y) => evaluate(`document.elementFromPoint(${x}, ${y}).dispatchEvent(new PointerEvent('pointermove', { pointerId: 1, pointerType: 'pen',
+    isPrimary: true, button: -1, buttons: 0, clientX: ${x}, clientY: ${y}, bubbles: true, cancelable: true, composed: true }));void 0`)
+  const mouse = (type, [x, y], { pointerType, ...extra } = {}) => pointerType === 'pen' && type === 'mouseMoved' ? pen(x, y)
+    : send('Input.dispatchMouseEvent', { type, x, y, ...(type !== 'mouseMoved' && { button: 'left', clickCount: 1 }), ...extra })
   const move = async (point, extra) => { await mouse('mouseMoved', point, extra); await flush() }
   const down = async (point, extra) => { await mouse('mousePressed', point, { buttons: 1, ...extra }); await flush() }
   const up = async (point, extra) => { await mouse('mouseReleased', point, extra); await flush() }
@@ -56,9 +60,14 @@ export async function pickSmoke(target, output) {
     await camera(0, 0, 1)
     await send('Emulation.setTouchEmulationEnabled', { enabled: true })
     for (const [dx, expected] of [[-8, ['solid']], [-10, []]]) {
-      await clear(); await apart(); await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 100 + dx, y: 150 }] }); await flush()
-      equal(await selected(), expected, `手指 ${dx}`); equal((await state()).hoveredId, null, '手指不悬停')
-      await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await flush()
+      // A tap, and what it picked after (#622: WebKit's finger only taps).
+      await clear()
+      await apart()
+      await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 100 + dx, y: 150 }] })
+      await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+      await flush()
+      equal(await selected(), expected, `手指 ${dx}`)
+      equal((await state()).hoveredId, null, '手指不悬停')
     }
     await send('Emulation.setTouchEmulationEnabled', { enabled: false })
     await load(); await camera(0, 0, 1)

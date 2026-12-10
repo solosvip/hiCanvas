@@ -2,11 +2,11 @@ import './test-sandbox.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { deflateSync } from 'node:zlib'
-import { browserCache, debuggerKey, electronPage, inputState, inputSteps, keyName } from './webkit-page.mjs'
+import { browserCache, debuggerKey, debuggerMouse, electronPage, inputState, inputSteps, keyName, pageInside } from './webkit-page.mjs'
 
 const steps = events => { const state = inputState(); return events.flatMap(event => inputSteps(event, state)) }
 
-test('鼠标：按下、拖动、松开照原样走，移到按下的地方再按', () => {
+test('鼠标：按下、拖动、松开照原样走；按下前先移过去，松开时已经在那儿就不多移一次（#622）', () => {
   assert.deepEqual(steps([
     { type: 'mouseMove', x: 10, y: 20 },
     { type: 'mouseDown', x: 10, y: 20, button: 'left', clickCount: 1 },
@@ -14,8 +14,10 @@ test('鼠标：按下、拖动、松开照原样走，移到按下的地方再�
     { type: 'mouseUp', x: 30, y: 40, button: 'left', clickCount: 1 },
   ]), [
     ['mouse', 'move', 10, 20], ['mouse', 'move', 10, 20], ['mouse', 'down', { button: 'left', clickCount: 1 }],
-    ['mouse', 'move', 30, 40], ['mouse', 'move', 30, 40], ['mouse', 'up', { button: 'left', clickCount: 1 }],
+    ['mouse', 'move', 30, 40], ['mouse', 'up', { button: 'left', clickCount: 1 }],
   ])
+  assert.deepEqual(steps([{ type: 'mouseMove', x: 1, y: 2 }, { type: 'mouseMove', x: 1, y: 2 }, { type: 'mouseUp', x: 3, y: 2 }]),
+    [['mouse', 'move', 1, 2], ['mouse', 'move', 1, 2], ['mouse', 'move', 3, 2], ['mouse', 'up', { button: 'left', clickCount: 1 }]])
   assert.deepEqual(steps([{ type: 'mouseDown', x: 1, y: 2, button: 'middle' }]),
     [['mouse', 'move', 1, 2], ['mouse', 'down', { button: 'middle', clickCount: 1 }]])
 })
@@ -28,7 +30,7 @@ test('事件带的修饰键先按住，键或按钮抬起后放开；拖动途�
   ]), [
     ['keyboard', 'down', 'Control'], ['mouse', 'move', 5, 5], ['mouse', 'down', { button: 'left', clickCount: 1 }],
     ['mouse', 'move', 9, 5],
-    ['mouse', 'move', 9, 5], ['mouse', 'up', { button: 'left', clickCount: 1 }], ['keyboard', 'up', 'Control'],
+    ['mouse', 'up', { button: 'left', clickCount: 1 }], ['keyboard', 'up', 'Control'],
   ])
   // ⌘Z, then ⇧F: each combination's modifiers come up with it.
   assert.deepEqual(steps([
@@ -41,7 +43,7 @@ test('事件带的修饰键先按住，键或按钮抬起后放开；拖动途�
   // Shift on a press, none on the release: let go before the release, as Electron's says.
   assert.deepEqual(steps([{ type: 'mouseDown', x: 1, y: 1, modifiers: ['shift'] }, { type: 'mouseUp', x: 1, y: 1 }]), [
     ['keyboard', 'down', 'Shift'], ['mouse', 'move', 1, 1], ['mouse', 'down', { button: 'left', clickCount: 1 }],
-    ['keyboard', 'up', 'Shift'], ['mouse', 'move', 1, 1], ['mouse', 'up', { button: 'left', clickCount: 1 }],
+    ['keyboard', 'up', 'Shift'], ['mouse', 'up', { button: 'left', clickCount: 1 }],
   ])
 })
 
@@ -50,7 +52,7 @@ test('修饰键单独按下就一直按着，直到它自己抬起', () => {
     { type: 'keyDown', keyCode: 'Shift' }, { type: 'mouseDown', x: 1, y: 1 }, { type: 'mouseUp', x: 1, y: 1 }, { type: 'keyUp', keyCode: 'Shift' },
   ]), [
     ['keyboard', 'down', 'Shift'], ['mouse', 'move', 1, 1], ['mouse', 'down', { button: 'left', clickCount: 1 }],
-    ['mouse', 'move', 1, 1], ['mouse', 'up', { button: 'left', clickCount: 1 }], ['keyboard', 'up', 'Shift'],
+    ['mouse', 'up', { button: 'left', clickCount: 1 }], ['keyboard', 'up', 'Shift'],
   ])
 })
 
@@ -59,6 +61,17 @@ test('字符：按下已经打出字，随后的 char 不再打；单独的 char
   assert.deepEqual(steps([{ type: 'char', keyCode: 'y' }]), [['keyboard', 'insertText', 'y']])
   assert.deepEqual(steps([{ type: 'keyDown', keyCode: 'v', modifiers: ['meta'] }, { type: 'char', keyCode: 'v', modifiers: ['meta'] }]),
     [['keyboard', 'down', 'Meta'], ['keyboard', 'down', 'v'], ['keyboard', 'insertText', 'v']])
+})
+
+test('同一个键没抬起又按下：Electron 当新的一次按下，先抬起再按；说了是按住重复的照 Playwright 的重复发', () => {
+  assert.deepEqual(steps([{ type: 'keyDown', keyCode: 'D' }, { type: 'keyDown', keyCode: 'D', modifiers: ['shift'] }]), [
+    ['keyboard', 'down', 'D'], ['keyboard', 'down', 'Shift'], ['keyboard', 'up', 'D'], ['keyboard', 'down', 'D'],
+  ])
+  assert.deepEqual(steps(['keyDown', 'keyUp', 'keyDown'].map(type => ({ type, keyCode: 'x' }))),
+    [['keyboard', 'down', 'x'], ['keyboard', 'up', 'x'], ['keyboard', 'down', 'x']])
+  const held = debuggerKey({ type: 'keyDown', key: 'ArrowRight', code: 'ArrowRight', autoRepeat: true })
+  assert.deepEqual(held, { type: 'keyDown', keyCode: 'ArrowRight', modifiers: [], isAutoRepeat: true })
+  assert.deepEqual(steps([{ type: 'keyDown', keyCode: 'ArrowRight' }, held]), [['keyboard', 'down', 'ArrowRight'], ['keyboard', 'down', 'ArrowRight']])
 })
 
 test('Electron 的键名换成 Playwright 的，单个字符不变', () => {
@@ -84,15 +97,23 @@ function fakePage({ failOn } = {}) {
     return later()
   } })
   const handlers = {}
-  return {
-    calls, mouse: device('mouse'), keyboard: device('keyboard'),
+  // What stands behind the page in Playwright (webkit-page.mjs pageInside): its inspector session
+  // and its context's options.
+  const session = { send: async (method, params) => { calls.push(['session', method, params]); return later({}) } }
+  const inside = { delegate: { _session: session, _updateViewport() {} }, browserContext: { _options: { deviceScaleFactor: 1 } } }
+  const page = {
+    calls, inside, mouse: device('mouse'), keyboard: device('keyboard'), touchscreen: device('touchscreen'),
     evaluate: async script => { calls.push(['evaluate', script]); return later(`ran ${script}`) },
     screenshot: async options => { calls.push(['screenshot', options]); return later(picture) },
     goto: async url => { calls.push(['goto', url]); return later() },
+    viewportSize: () => ({ width: 1280, height: 800 }),
+    setViewportSize: async size => { calls.push(['viewport', size, inside.browserContext._options.deviceScaleFactor]); return later() },
     url: () => 'http://127.0.0.1:1/now', isClosed: () => false,
     on: (event, handler) => { handlers[event] = handler },
     fire: (event, value) => handlers[event](value),
   }
+  page._connection = { toImpl: target => target === page ? inside : null }
+  return page
 }
 // A 2 by 1 PNG, red then half-clear blue, unfiltered.
 const picture = (() => {
@@ -119,7 +140,7 @@ test('网页替身：输入不等、按顺序排在后来的脚本前面；截�
   assert.equal((await page.capturePage()).toPNG(), picture)
   assert.deepEqual(fake.calls, [
     ['goto', 'http://127.0.0.1:1/'],
-    ['mouse', 'move', 3, 4], ['mouse', 'down', { button: 'left', clickCount: 1 }], ['mouse', 'move', 3, 4], ['mouse', 'up', { button: 'left', clickCount: 1 }],
+    ['mouse', 'move', 3, 4], ['mouse', 'down', { button: 'left', clickCount: 1 }], ['mouse', 'up', { button: 'left', clickCount: 1 }],
     ['keyboard', 'insertText', 'Hi'], ['evaluate', '1 + 1'],
     ['screenshot', { type: 'png', clip: { x: 1, y: 2, width: 3, height: 4 } }], ['screenshot', { type: 'png' }],
   ])
@@ -171,6 +192,62 @@ test('调试命令：按键照 Electron 换算，保持焦点不用做，没换�
   page.debugger.detach(); assert.equal(page.debugger.isAttached(), false)
   assert.deepEqual(debuggerKey({ type: 'keyUp', key: 'a', code: 'KeyA', modifiers: 1 | 2 }), { type: 'keyUp', keyCode: 'a', modifiers: ['alt', 'control'] })
   assert.throws(() => debuggerKey({ type: 'keyDown', key: 'å', code: 'KeyA', modifiers: 1 }), /按不出打成「å」的 KeyA/)
+})
+
+test('调试命令的鼠标：按下、移动、松开、双击和滚轮照 Electron 换算，滚轮的方向和页面一样；笔的事件明说发不出', () => {
+  const state = inputState(), mouse = params => inputSteps(debuggerMouse(params), state)
+  assert.deepEqual([
+    ...mouse({ type: 'mouseMoved', x: 1, y: 2, button: 'none' }),
+    ...mouse({ type: 'mousePressed', x: 1, y: 2, button: 'left', buttons: 1, clickCount: 2, modifiers: 8 }),
+    ...mouse({ type: 'mouseMoved', x: 3, y: 4, button: 'left', buttons: 1, modifiers: 8 }),
+    ...mouse({ type: 'mouseReleased', x: 3, y: 4, button: 'left', clickCount: 2, modifiers: 8 }),
+    ...mouse({ type: 'mouseWheel', x: 5, y: 6, deltaX: 0, deltaY: 120, button: 'none', clickCount: 0, modifiers: 2 }),
+  ], [
+    ['mouse', 'move', 1, 2],
+    ['keyboard', 'down', 'Shift'], ['mouse', 'move', 1, 2], ['mouse', 'down', { button: 'left', clickCount: 2 }],
+    ['mouse', 'move', 3, 4],
+    ['mouse', 'up', { button: 'left', clickCount: 2 }], ['keyboard', 'up', 'Shift'],
+    ['keyboard', 'down', 'Control'], ['mouse', 'move', 5, 6], ['mouse', 'wheel', 0, 120],
+  ])
+  assert.throws(() => debuggerMouse({ type: 'mousePressed', x: 1, y: 1, pointerType: 'pen', force: .5 }), /发不出 pen 的指针事件：在页面里合成/)
+  assert.throws(() => debuggerMouse({ type: 'mouseDragged', x: 1, y: 1 }), /不认识这种鼠标事件：mouseDragged/)
+})
+
+test('调试命令：换倍数改的是这一页的，恢复回打开时的大小和 1 倍；手指开关跟着页面；截图给 base64', async () => {
+  const fake = fakePage(), page = electronPage(fake)
+  await page.debugger.sendCommand('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 4, mobile: false })
+  await page.debugger.sendCommand('Emulation.clearDeviceMetricsOverride')
+  await page.debugger.sendCommand('Emulation.setTouchEmulationEnabled', { enabled: true })
+  assert.equal(fake.inside.browserContext._options.hasTouch, true)
+  await page.debugger.sendCommand('Emulation.setTouchEmulationEnabled', { enabled: false })
+  await page.debugger.sendCommand('Input.insertText', { text: '汉' })
+  const { data } = await page.debugger.sendCommand('Page.captureScreenshot', { format: 'png' })
+  assert.deepEqual(Buffer.from(data, 'base64'), picture)
+  assert.deepEqual(fake.calls, [
+    ['viewport', { width: 1280, height: 800 }, 4], ['viewport', { width: 1280, height: 800 }, 1],
+    ['session', 'Page.setTouchEmulationEnabled', { enabled: true }], ['session', 'Page.setTouchEmulationEnabled', { enabled: false }],
+    ['keyboard', 'insertText', '汉'], ['screenshot', { type: 'png' }],
+  ])
+})
+
+test('调试命令的手指：一个手指按下又抬起是点一下；拖动、两个手指都明说做不到（#622 拿掉了）', async () => {
+  const fake = fakePage(), page = electronPage(fake)
+  await page.debugger.sendCommand('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 7, y: 8 }] })
+  assert.deepEqual(fake.calls, [])
+  await page.debugger.sendCommand('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  assert.deepEqual(fake.calls, [['touchscreen', 'tap', 7, 8]])
+  const moved = electronPage(fakePage())
+  await moved.debugger.sendCommand('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 1, y: 1 }] })
+  await assert.rejects(moved.debugger.sendCommand('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 2, y: 2 }] }),
+    /手指只会点一下（touchMove，1 个触点）/)
+  const two = electronPage(fakePage())
+  await assert.rejects(two.debugger.sendCommand('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 1, y: 1 }, { x: 9, y: 9 }] }),
+    /手指只会点一下（touchStart，2 个触点）/)
+})
+
+test('Playwright 内部写法变了就明说，不悄悄少做', () => {
+  assert.throws(() => pageInside({}), /playwright-core 的内部写法变了/)
+  assert.throws(() => pageInside({ _connection: { toImpl: () => ({ delegate: {}, browserContext: { _options: {} } }) } }), /照新版改 tools\/webkit-page\.mjs/)
 })
 
 test('浏览器在 Playwright 的默认缓存里，按账户真正的主目录找，不随测试隔离挪走的 HOME', () => {

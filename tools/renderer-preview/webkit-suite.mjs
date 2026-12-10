@@ -58,6 +58,8 @@ async function openWindow(browser, { origin, contentPort, errors, blocked }) {
     loadURL: url => contents.loadURL(url),
     isDestroyed: () => closed,
     destroy: () => { closed = true; return opened.close() },
+    // The system's light or dark ('system' for neither), as Electron's nativeTheme.themeSource.
+    systemTheme: source => contents.settled().then(() => opened.playwright.emulateMedia({ colorScheme: source === 'system' ? null : source })),
   }
 }
 

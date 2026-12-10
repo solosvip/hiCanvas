@@ -24,7 +24,19 @@ export async function placesSmoke(target, output) {
       await open([B, C], { kind }); await to([300, 420]); await to([430, 230]); equal(await end(), centre, `${kind} 快着到`); await to([432, 232]); equal(await end(), centre, `${kind} 再动`)
       await delay(420); await flush(); equal(await end(), 'b 0.16,0.2 precise none', `${kind} 停到时候，不用再动`); await to([440, 240]); equal(await end(), 'b 0.2,0.25 precise none', `${kind} 跟着走`)
       await to([720, 230]); equal(await end(), 'c 0.5,0.5 center', `${kind} 快着到另一个`); await to([300, 420]); equal(await end(), '-', `${kind} 离开`); await to([430, 230]); equal(await end(), centre, `${kind} 快着回来`); await done([430, 230])
-      await open([B, beside], { kind }); await to([380, 250]); await slowly(382, 398, 250); await delay(60); await slowly(400, 406, 250); equal(await end(), kind === 'elbow' ? 'b 0,0.3125 precise edge' : 'b 0.03,0.3125 precise none', `${kind} 慢着到`); await to([596, 250]); await delay(80); await slowly(597, 607, 250); equal(await end(), kind === 'elbow' ? 'c 0,0.5 precise edge-point' : 'c 0.07,0.5 precise none', `${kind} 慢着到旁边那个`); await done([607, 250])
+      await open([B, beside], { kind })
+      await to([380, 250])
+      await slowly(382, 398, 250)
+      await delay(60)
+      await slowly(400, 406, 250)
+      equal(await end(), kind === 'elbow' ? 'b 0,0.3125 precise edge' : 'b 0.03,0.3125 precise none', `${kind} 慢着到`)
+      await to([596, 250])
+      // An elbow holds on to the one beside from here, 4 px off it, and counts it once it has been on it 320 ms: the rest
+      // is long enough for that to be so at 607 (#622: in WebKit the steps come sooner than they did in Electron).
+      await delay(160)
+      await slowly(597, 607, 250)
+      equal(await end(), kind === 'elbow' ? 'c 0,0.5 precise edge-point' : 'c 0.07,0.5 precise none', `${kind} 慢着到旁边那个`)
+      await done([607, 250])
       // The middle, with Alt, and beside another end of its own; an elbow's middle
       // reaches further (elbow-smoke.mjs).
       if (kind === 'arc') {
