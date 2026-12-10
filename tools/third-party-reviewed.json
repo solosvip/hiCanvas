@@ -119,6 +119,7 @@
   "nanoid": {"license":"MIT","hash":"33dc6a453e22e1f8"},
   "orderedmap": {"license":"MIT","hash":"4c54c0a6cedf9284"},
   "picocolors": {"license":"ISC","hash":"fa11af88c78d3b5a"},
+  "playwright-core": {"license":"Apache-2.0","hash":"a4ff5a425248c73a"},
   "postcss": {"license":"MIT","hash":"a2764f26c5041bac"},
   "prosemirror-commands": {"license":"MIT","hash":"32b18408ca2d9dd6"},
   "prosemirror-dropcursor": {"license":"MIT","hash":"32b18408ca2d9dd6"},
