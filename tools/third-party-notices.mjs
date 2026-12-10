@@ -7,9 +7,14 @@ import { noticesPages } from '../desktop/license-window.mjs'
 import { desktopWords } from '../desktop/words.mjs'
 
 export const NOTICES_DIRECTORY = 'third-party-licenses'
-// Electron ships these next to the app; the archive holds only the app, so the
-// packer copies them inside.
-export const RUNTIME_LICENSES = { electron: 'LICENSE.electron.txt', chromium: 'LICENSES.chromium.html' }
+// What each shell runs on, listed under the notices' 运行环境: the licenses of what the app carries
+// (the packer copies them in next to the notices, the archive holding only the app) and what it uses
+// of the system without carrying it. Electron carries Chromium and its Node; the Swift app (#620)
+// carries Node and shows its pages in the WebKit that comes with macOS.
+export const RUNTIMES = Object.freeze({
+  electron: Object.freeze({ licenses: Object.freeze({ electron: 'LICENSE.electron.txt', chromium: 'LICENSES.chromium.html' }), system: [] }),
+  swift: Object.freeze({ licenses: Object.freeze({ node: 'LICENSE.node.txt' }), system: ['webkit'] }),
+})
 // The notices page in each 界面语言 (#546), with the shell's words for it; the window shows the one
 // in the shell's language (desktop/license-window.mjs).
 export const NOTICE_PAGES = Object.freeze(Object.fromEntries(Object.entries(noticesPages).map(([language, name]) => [name, desktopWords(language).notices])))
@@ -80,7 +85,7 @@ export function sourceNotices(root, files) {
 const escape = text => String(text).replace(/[&<>"]/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[char])
 const link = url => url ? `<a href="${escape(url)}">${escape(url)}</a>` : ''
 
-export function renderNotices({ version, entries, license, originals, notices, tokens, words = desktopWords('zh-cn').notices }) {
+export function renderNotices({ version, entries, license, originals, notices, tokens, words = desktopWords('zh-cn').notices, runtime = RUNTIMES.electron }) {
   const texts = new Map()
   for (const entry of entries) {
     const text = entry.texts.join('\n\n')
@@ -96,6 +101,8 @@ export function renderNotices({ version, entries, license, originals, notices, t
   const rows = entries.map(row)
   const owned = owners => owners.map(owner => escape(`${owner.name} ${owner.version}`)).join(words.separator)
   const { columns } = words
+  const runs = [...Object.entries(runtime.licenses).map(([word, file]) => `<li><a href="${file}">${escape(words[word])}</a></li>`),
+    ...runtime.system.map(word => `<li>${escape(words[word])}</li>`)]
   return `<!doctype html>
 <html lang="${words.lang}"><head><meta charset="utf-8"><title>${escape(words.title)}</title>
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
@@ -111,8 +118,7 @@ a{color:inherit}
 <h1>${escape(words.heading)}</h1>
 <p>${escape(words.intro(version))}</p>
 <h2>${escape(words.runtime)}</h2>
-<ul><li><a href="${RUNTIME_LICENSES.electron}">${escape(words.electron)}</a></li>
-<li><a href="${RUNTIME_LICENSES.chromium}">${escape(words.chromium)}</a></li></ul>
+<ul>${runs.join('\n')}</ul>
 <h2>${escape(words.packages)}</h2>
 <table><thead><tr>${[columns.name, columns.version, columns.license, columns.source].map(name => `<th>${escape(name)}</th>`).join('')}</tr></thead><tbody>
 ${rows.join('\n')}
@@ -129,7 +135,8 @@ ${[...texts].map(([text, owners]) => `<p id="${anchors.get(text)}">${owned(owner
 `
 }
 
-export async function writeNotices(root, files, out) {
+// `runtime` names the shell the notices go with (RUNTIMES).
+export async function writeNotices(root, files, out, { runtime = 'electron' } = {}) {
   const { entries, problems } = collectNotices(root, bundledPackages(root, files), json(join(root, 'tools/third-party-reviewed.json')))
   if (problems.length) throw new Error(`第三方许可没有核对完：\n${problems.map(line => `- ${line}`).join('\n')}`)
   const originals = readdirSync(join(root, 'licenses')).sort().map(name => ({ name, text: normalize(read(join(root, 'licenses', name))) }))
@@ -139,13 +146,16 @@ export async function writeNotices(root, files, out) {
   await writeFile(join(out, 'packages.json'), JSON.stringify(entries.map(({ texts, ...entry }) => entry), null, 2) + '\n')
   const parts = { version, entries, license: normalize(read(join(root, 'LICENSE'))), originals, notices: sourceNotices(root, files) }
   const tokens = read(join(root, 'src/styles/tokens.css'))
-  for (const [name, words] of Object.entries(NOTICE_PAGES)) await writeFile(join(out, name), renderNotices({ ...parts, tokens, words }))
+  for (const [name, words] of Object.entries(NOTICE_PAGES)) {
+    await writeFile(join(out, name), renderNotices({ ...parts, tokens, words, runtime: RUNTIMES[runtime] }))
+  }
   return entries
 }
 
 // Reads the finished directory, not the generator's memory: what is missing here
-// is missing for the person who installs the app.
-export function checkNotices(root, directory, { runtime = false } = {}) {
+// is missing for the person who installs the app. With `runtime` (a shell in RUNTIMES), the
+// runtime's licenses must be there too, and every page must link them.
+export function checkNotices(root, directory, { runtime = null } = {}) {
   const problems = [], list = join(directory, 'packages.json'), pages = Object.keys(NOTICE_PAGES)
   if (!existsSync(list) || pages.some(name => !existsSync(join(directory, name)))) return ['缺少第三方许可声明。']
   const lock = json(join(root, 'package-lock.json')).packages, entries = json(list)
@@ -162,7 +172,10 @@ export function checkNotices(root, directory, { runtime = false } = {}) {
       if (!html.includes(`<td>${escape(entry.name)}</td><td>${escape(entry.version)}</td>`)) found(`声明里没有 ${entry.name} ${entry.version}。`)
     }
     for (const file of originals) if (!html.includes(escape(normalize(read(join(root, file)))))) found(`声明里缺少 ${file} 的原文。`)
+    for (const file of runtime ? Object.values(RUNTIMES[runtime].licenses) : []) if (!html.includes(`href="${file}"`)) found(`声明里没有链到运行环境的许可 ${file}。`)
   }
-  if (runtime) for (const file of Object.values(RUNTIME_LICENSES)) if (!existsSync(join(directory, file)) || !read(join(directory, file)).trim()) problems.push(`缺少运行环境的许可文件 ${file}。`)
+  for (const file of runtime ? Object.values(RUNTIMES[runtime].licenses) : []) {
+    if (!existsSync(join(directory, file)) || !read(join(directory, file)).trim()) problems.push(`缺少运行环境的许可文件 ${file}。`)
+  }
   return problems
 }

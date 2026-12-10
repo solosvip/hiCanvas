@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- The Node the Swift app carries (#620), under the hardened runtime: V8 compiles JavaScript and
+     WebAssembly to machine code as it runs, which needs JIT memory. The shell itself needs nothing. -->
+<plist version="1.0"><dict>
+  <key>com.apple.security.cs.allow-jit</key><true/>
+</dict></plist>

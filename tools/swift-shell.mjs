@@ -31,16 +31,19 @@ export const shellLocalizations = Object.freeze(['af', 'am', 'ar', 'bg', 'bn', '
   'et', 'fa', 'fi', 'fil', 'fr', 'gu', 'he', 'hi', 'hr', 'hu', 'id', 'it', 'ja', 'kn', 'ko', 'lt', 'lv', 'ml', 'mr', 'ms', 'nb', 'nl', 'pl',
   'pt_BR', 'pt_PT', 'ro', 'ru', 'sk', 'sl', 'sr', 'sv', 'sw', 'ta', 'te', 'th', 'tr', 'uk', 'ur', 'vi', 'zh_CN', 'zh_TW'])
 
-// The bundle's Info.plist: the packed app's name and version, its own identity, and no URL types.
-export function infoPlist({ version }) {
+// The bundle's Info.plist: the app's name and version and, while developing, its own identity and no
+// URL types. Packed (tools/pack-swift.mjs), it is the app's identity and it takes the hicanvas: links.
+export function infoPlist({ version, bundleId = devBundleId, links = false }) {
   const entries = {
-    CFBundleName: 'hiCanvas', CFBundleDisplayName: 'hiCanvas', CFBundleIdentifier: devBundleId, CFBundleExecutable: 'hiCanvas',
+    CFBundleName: 'hiCanvas', CFBundleDisplayName: 'hiCanvas', CFBundleIdentifier: bundleId, CFBundleExecutable: 'hiCanvas',
     CFBundlePackageType: 'APPL', CFBundleShortVersionString: version, CFBundleVersion: version, CFBundleIconFile: 'hiCanvas',
     LSMinimumSystemVersion: '26.0', NSPrincipalClass: 'NSApplication', NSHighResolutionCapable: true,
     LSApplicationCategoryType: 'public.app-category.graphics-design', CFBundleDevelopmentRegion: 'en', CFBundleLocalizations: shellLocalizations,
+    ...links ? { CFBundleURLTypes: [{ CFBundleURLName: 'hiCanvas canvas', CFBundleURLSchemes: ['hicanvas'] }] } : {},
   }
   const text = item => `<string>${String(item).replace(/&/g, '&amp;').replace(/</g, '&lt;')}</string>`
-  const value = item => item === true ? '<true/>' : Array.isArray(item) ? `<array>${item.map(text).join('')}</array>` : text(item)
+  const value = item => item === true ? '<true/>' : Array.isArray(item) ? `<array>${item.map(value).join('')}</array>`
+    : typeof item === 'object' ? `<dict>${Object.entries(item).map(([key, inner]) => `<key>${key}</key>${value(inner)}`).join('')}</dict>` : text(item)
   const body = Object.entries(entries).map(([key, item]) => `  <key>${key}</key>${value(item)}`).join('\n')
   return `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -74,7 +77,7 @@ export function buildDevApp() {
   writeFileSync(join(contents, 'Resources', 'shell.json'), JSON.stringify(shell, null, 2) + '\n')
   const icon = join(root, 'build', 'hiCanvas.icns')
   if (existsSync(icon)) copyFileSync(icon, join(contents, 'Resources', 'hiCanvas.icns'))
-  else console.log('没有 build/hiCanvas.icns（npm run desktop:pack 会画出它），这一版先用系统的默认图标。')
+  else console.log('没有 build/hiCanvas.icns（npm run desktop:icon 会画出它），这一版先用系统的默认图标。')
   execFileSync('/usr/bin/codesign', ['--force', '--sign', signingIdentity(), devApp])
   if (!existsSync(join(root, 'dist', 'index.html'))) console.log('页面还没构建：先运行 npm run build，画板才打得开。')
   if (!existsSync(join(root, 'build', 'third-party-licenses', 'index.html'))) console.log('许可声明还没生成：运行 npm run desktop:bundle 后许可窗口才打得开。')

@@ -27,8 +27,10 @@ function fixture({ fail, failReload } = {}) {
   return { windows, opened, show: createLicenseWindow({ BrowserWindow, directory, openExternal: async url => { opened.push(url) } }).show }
 }
 
-test('只认声明页和两份运行环境许可，别的本机文件一律不是声明页', () => {
-  for (const name of ['index.html', 'index.html#license-1', 'LICENSES.chromium.html', 'LICENSE.electron.txt']) assert.equal(noticePage(page(name), directory), true, name)
+test('只认声明页和运行环境许可（Electron 版两份、Swift 版的 Node），别的本机文件一律不是声明页', () => {
+  for (const name of ['index.html', 'index.html#license-1', 'LICENSES.chromium.html', 'LICENSE.electron.txt', 'LICENSE.node.txt']) {
+    assert.equal(noticePage(page(name), directory), true, name)
+  }
   for (const value of [page('packages.json'), page('../app.asar'), page('index.html?x=1'), page('sub/index.html'), 'file:///etc/passwd', 'file:///index.html', 'https://example.test/index.html', page('index.html').replace('file://', 'https://example.test'), 'data:text/html,x', 'javascript:alert(1)', 'not a url', '']) assert.equal(noticePage(value, directory), false, value)
 })
 

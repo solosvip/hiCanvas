@@ -106,7 +106,8 @@ try {
     if (health.workspace === workspaceIdentity(canvasDir)) {
       const pid = execFileSync('/usr/sbin/lsof', ['-t', `-iTCP:${port}`, '-sTCP:LISTEN'], { encoding: 'utf8' }).trim()
       const command = execFileSync('/bin/ps', ['-p', pid, '-o', 'command='], { encoding: 'utf8' }).trim()
-      if (command.startsWith(join(app, 'Contents/MacOS/hiCanvas') + ' ')) process.kill(Number(pid), 'SIGTERM')
+      // Electron's app runs it on its own executable, the Swift app (#620) on the Node in its resources.
+      if (command.startsWith(join(app, 'Contents') + '/')) process.kill(Number(pid), 'SIGTERM')
     }
   } catch { /* 启动失败时服务可能不存在 */ }
   await delay(200)
