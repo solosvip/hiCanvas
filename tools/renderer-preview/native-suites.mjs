@@ -29,6 +29,7 @@ import { creationSmoke } from './creation-smoke.mjs'
 import { selectionSemanticsSmoke } from './selection-semantics-smoke.mjs'
 import { pickSmoke } from './pick-smoke.mjs'
 import { keyboardSmoke } from './keyboard-smoke.mjs'
+import { minimapSmoke } from './minimap-smoke.mjs'
 import { handleSmoke } from './handle-smoke.mjs'
 import { cameraSmoke } from './camera-smoke.mjs'
 import { createGistFixtureAdapter } from './gist-fixtures.mjs'
@@ -148,6 +149,7 @@ const suites = [
   // are truthy. Their adjacent rows preserve that choice and all other ranks.
   suite('selectionSemanticsOnly', 'selection-semantics', 'gallery=selection-semantics', [sample('selectionSemantics', selectionSemanticsSmoke), sample('pick', pickSmoke)], { shares: true }),
   suite('keyboardOnly', 'keyboard', 'count=500', [sample('keyboard', keyboardSmoke)]),
+  suite('minimapOnly', 'minimap', 'count=500', [sample('minimap', minimapSmoke)]),
   suite('handlesOnly', 'handles', 'count=500', [{
     ...sample('handles', handleSmoke), cameraLayout: context => context.cameraLayoutProbe(true),
   }]),
