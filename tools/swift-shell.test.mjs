@@ -6,10 +6,10 @@ import { devBundleId, devEnvironment, infoPlist, shellLocalizations } from './sw
 
 // The Swift shell while developing (#617) runs beside the person's installed app: it must keep to
 // folders and a port of its own and never take the app's identity or its hicanvas: links.
-test('开发版外壳只用自己的目录和端口，不顶替正式应用的身份，也不接 hicanvas: 链接', () => {
+test('开发版外壳只用自己的目录、技能目录和端口，不顶替正式应用的身份，也不接 hicanvas: 链接', () => {
   const base = join('/tmp', 'swift-shell-test')
   const env = devEnvironment(base, '43238')
-  for (const name of ['HICANVAS_DESKTOP_CONFIG_DIR', 'HICANVAS_PROJECT_DIR', 'HICANVAS_CANVAS_DIR', 'HICANVAS_SETTINGS_DIR']) {
+  for (const name of ['HICANVAS_DESKTOP_CONFIG_DIR', 'HICANVAS_PROJECT_DIR', 'HICANVAS_CANVAS_DIR', 'HICANVAS_SETTINGS_DIR', 'HICANVAS_SKILL_HOME']) {
     assert.ok(env[name].startsWith(`${base}/`), `${name}: ${env[name]}`)
   }
   assert.equal(env.HICANVAS_URL, 'http://127.0.0.1:43238')

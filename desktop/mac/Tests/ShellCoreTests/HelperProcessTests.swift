@@ -17,7 +17,7 @@ import Testing
     let environment = [
       "HICANVAS_DESKTOP_CONFIG_DIR": folder.appending(path: "config").path, "HICANVAS_PROJECT_DIR": folder.appending(path: "project").path,
       "HICANVAS_CANVAS_DIR": folder.appending(path: "project/canvas").path, "HICANVAS_SETTINGS_DIR": folder.appending(path: "project/settings").path,
-      "HICANVAS_PORT": "1",
+      "HICANVAS_PORT": "1", "HICANVAS_SKILL_HOME": folder.appending(path: "skill-home").path,
     ]
     let places = ShellPlaces(node: Self.node!, appRoot: Self.repository, environment: environment, packed: false)
     let ended = Mutex<Int32?>(nil)
@@ -28,6 +28,7 @@ import Testing
     #expect(start.licenses.directory == Self.repository.appending(path: "build/third-party-licenses").path)
     #expect(start.words.language == "zh-cn")
     #expect(start.words.dialog == DialogWords(ok: "好", cancel: "取消"))
+    #expect(start.words.notAllowed == "不允许此页面操作 Skill。")
     // The Electron shell's menu, every role one the shell knows, every command one it has or will.
     let menu = start.words.menu
     #expect(menu.map(\.label) == ["hiCanvas", "编辑", "视图", "窗口"])

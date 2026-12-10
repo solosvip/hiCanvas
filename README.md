@@ -170,7 +170,7 @@ npm run desktop:pack
 
 ### Swift 外壳（开发中，#375）
 
-桌面外壳正在从 Electron 换成 Swift＋系统 WebKit（ADR 0025），代码在 `desktop/mac/`，需要 macOS 26 和 Xcode 命令行工具。外壳只管窗口、菜单和系统的事，其余交给 `desktop/helper.mjs`：外壳用 Node 起它，双方在它的标准输入输出上一行一条 JSON 对话。开发时：
+桌面外壳正在从 Electron 换成 Swift＋系统 WebKit（ADR 0025），代码在 `desktop/mac/`，需要 macOS 26 和 Xcode 命令行工具。外壳只管窗口、菜单和系统的事（对话框、选文件夹、剪贴板），其余交给 `desktop/helper.mjs`：外壳用 Node 起它，双方在它的标准输入输出上一行一条 JSON 对话，两边都能问对方。页面经 `window.hiCanvasDesktop` 调外壳（设置里的「AI 接入」、告诉外壳界面语言），外壳只接受它自己打开的本机服务页面的调用。开发时：
 
 ```sh
 npm run build                       # 画板页面
@@ -180,7 +180,7 @@ node tools/swift-shell.mjs open     # 构建并在后台打开（加 --behind �
 swift test --package-path desktop/mac
 ```
 
-开发版只用 `.scratch/swift-shell/` 下自己的资料和设置目录、`127.0.0.1:43238` 上自己的后台（`HICANVAS_SWIFT_SHELL_PORT` 可换端口），不接 hicanvas: 链接，不碰已安装应用的资料和后台。仓库在「文稿」里，开发版第一次打开时系统会问一次能否访问「文稿」文件夹；有项目签名证书时开发版用它签名，之后重新构建不再问。
+开发版只用 `.scratch/swift-shell/` 下自己的资料和设置目录、自己的技能目录（`skill-home/`，经 `HICANVAS_SKILL_HOME`，不往你的 AI 工具里部署）、`127.0.0.1:43238` 上自己的后台（`HICANVAS_SWIFT_SHELL_PORT` 可换端口），不接 hicanvas: 链接，不碰已安装应用的资料和后台。仓库在「文稿」里，开发版第一次打开时系统会问一次能否访问「文稿」文件夹；有项目签名证书时开发版用它签名，之后重新构建不再问。
 
 ## 添加自己的生图模型
 

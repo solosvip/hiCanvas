@@ -15,8 +15,10 @@ public struct NoParams: Encodable, Sendable {
 
 /// The shell's side of the conversation with its Node helper (desktop/helper-protocol.mjs): JSON, one
 /// message a line. `request` writes { id, method, params } with `send` and waits for the line with
-/// that id; a line with an `event` is the helper telling something of its own accord (`onEvent`). What
-/// arrives from the helper is handed to `receive` as it comes, in pieces of any size.
+/// that id; a line with an `event` is the helper telling something of its own accord (`onEvent`); one
+/// with a `method` is the helper asking the shell (`onRequest`, given the params' JSON, giving the
+/// result's), answered the same way. What arrives from the helper is handed to `receive` as it
+/// comes, in pieces of any size.
 public final class HelperConnection: Sendable {
   private struct State {
     var buffer = Data()
@@ -28,10 +30,14 @@ public final class HelperConnection: Sendable {
   private let state = Mutex(State())
   private let send: @Sendable (Data) throws -> Void
   private let onEvent: @Sendable (String, Data) -> Void
+  private let onRequest: @Sendable (String, Data) async throws -> Data
 
-  public init(send: @escaping @Sendable (Data) throws -> Void, onEvent: @escaping @Sendable (String, Data) -> Void = { _, _ in }) {
+  public init(send: @escaping @Sendable (Data) throws -> Void, onEvent: @escaping @Sendable (String, Data) -> Void = { _, _ in },
+    onRequest: @escaping @Sendable (String, Data) async throws -> Data = { method, _ in throw HelperError("The shell does no \(method).") })
+  {
     self.send = send
     self.onEvent = onEvent
+    self.onRequest = onRequest
   }
 
   /// Asks the helper `method` and decodes its answer as `Answer`.
@@ -86,6 +92,11 @@ public final class HelperConnection: Sendable {
       return Self.complain("The helper sent what is not a message: \(String(decoding: line.prefix(80), as: UTF8.self))")
     }
     if let event = message["event"] as? String { return onEvent(event, line) }
+    if let method = message["method"] as? String {
+      guard let id = message["id"] as? Int else { return Self.complain("The helper asked \(method) without an id.") }
+      let params = (try? JSONSerialization.data(withJSONObject: message["params"] ?? [String: Any](), options: .fragmentsAllowed)) ?? Data("{}".utf8)
+      return reply(id, method, params)
+    }
     guard let id = message["id"] as? Int else {
       // Only a fault in the shell's own lines gets an answer without an id.
       return Self.complain("The helper could not read a request: \((message["error"] as? [String: Any])?["message"] ?? "")")
@@ -98,6 +109,18 @@ public final class HelperConnection: Sendable {
     }
     do { continuation.resume(returning: try JSONSerialization.data(withJSONObject: message["result"] ?? NSNull(), options: .fragmentsAllowed)) }
     catch { continuation.resume(throwing: error) }
+  }
+
+  // The shell's answer to what the helper asked: its result, or its failure's message.
+  private func reply(_ id: Int, _ method: String, _ params: Data) {
+    Task { [onRequest, send] in
+      var answer: [String: Any] = ["id": id]
+      do { answer["result"] = try JSONSerialization.jsonObject(with: try await onRequest(method, params), options: .fragmentsAllowed) } catch {
+        answer["error"] = ["message": (error as? HelperError)?.message ?? error.localizedDescription]
+      }
+      guard let line = try? JSONSerialization.data(withJSONObject: answer, options: [.sortedKeys, .withoutEscapingSlashes]) else { return }
+      try? send(line + Data("\n".utf8))
+    }
   }
 
   private struct Request<Params: Encodable>: Encodable {

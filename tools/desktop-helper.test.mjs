@@ -3,7 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { createServer } from 'node:http'
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -37,6 +37,21 @@ test('一行一条消息：分几次到的行拼起来答，各答各的编号�
   assert.equal(helperLine({ id: 1, result: '一\n二' }), '{"id":1,"result":"一\\n二"}\n')
 })
 
+test('助手也能问外壳：一行一条请求，外壳的回答按编号找回，出错带外壳的原话，别的编号的回答不会认错', async () => {
+  const written = []
+  const protocol = createHelperProtocol({ actions: {}, write: message => written.push(message), describe: error => error.message })
+  const folder = protocol.ask('dialog.folder', { title: '选' })
+  const copy = protocol.ask('clipboard', { text: 'x' })
+  assert.deepEqual(written, [{ id: 1, method: 'dialog.folder', params: { title: '选' } }, { id: 2, method: 'clipboard', params: { text: 'x' } }])
+  written.length = 0
+  await protocol.receive('{"id":2,"error":{"message":"剪贴板不可用"}}\n{"id":1,"result":{"canceled":true,"filePaths":[]}}\n')
+  assert.deepEqual(await folder, { canceled: true, filePaths: [] })
+  await assert.rejects(copy, /剪贴板不可用/)
+  // An answer to nothing the helper asked is a fault in the shell's lines.
+  await protocol.receive('{"id":1,"result":null}\n')
+  assert.deepEqual(written.map(message => message.id), [null])
+})
+
 // A folder of the shell's own and board folders of the test's, none of the person's.
 async function place(t) {
   const dir = await mkdtemp(join(tmpdir(), 'hicanvas-helper-'))
@@ -58,6 +73,7 @@ test('开场：设置目录、本机服务地址和资料目录取自环境，�
   assert.deepEqual(english.licenses, { directory: join(root, 'build', 'third-party-licenses'), pages: { 'zh-cn': 'index.html', en: 'index-en.html' } })
   assert.deepEqual([english.words.language, quit(english.words), english.words.cannotOpen, english.words.licensesTitle, english.words.dialog.ok],
     ['en', 'Quit hiCanvas', 'hiCanvas Can’t Open', 'Third-Party Notices', 'OK'])
+  assert.equal(english.words.notAllowed, 'This page isn’t allowed to manage the Skill.')
   // The menu is the Electron shell's own template, its items' commands named for the shell.
   assert.deepEqual(english.words.menu, menuTemplate(desktopWords('en').menu, { connection: 'connection', licenses: 'licenses' }))
   const shellEnv = { ...env }
@@ -177,4 +193,77 @@ test('另一版的后台在跑时，开场请它让位（#601 的规矩），由
   assert.equal(baseUrl, 'http://127.0.0.1:1')
   assert.deepEqual({ appRoot: options.appRoot, version: options.version, replace: options.replace, canvasDir: options.canvasDir },
     { appRoot: root, version, replace: 'different', canvasDir: join(dir, 'project', 'canvas') })
+})
+
+// The Skill as the page's AI 接入 and the menu use it (#619), in a home of the test's own: what the
+// helper asks the shell is kept, and answered as `answers` says.
+async function skillPlace(t, roots) {
+  const { dir, env } = await place(t)
+  const home = join(dir, 'home')
+  for (const root of roots) await mkdir(join(home, root), { recursive: true })
+  const asks = [], answers = {}
+  const ask = async (method, params) => {
+    asks.push({ method, params })
+    const answer = answers[method]
+    return typeof answer === 'function' ? answer(params) : answer ?? null
+  }
+  const { requests } = actions({ env: { ...env, HICANVAS_SKILL_HOME: home, CODEX_HOME: join(dir, 'codex') }, ask })
+  requests.start({ systemLanguages: ['zh-CN'] })
+  return { dir, home: await realpath(home), asks, answers, requests }
+}
+
+test('技能：开场找到唯一的技能目录就直接部署；页面查状态、复制接入指令都经外壳，复制写进剪贴板后才回答', async t => {
+  const { home, asks, answers, requests } = await skillPlace(t, ['.claude/skills'])
+  assert.equal(requests['skill.status']().status, 'checking')
+  const state = await requests['skill.setup']()
+  assert.equal(state.status, 'installed')
+  assert.equal(state.destination, join(home, '.claude/skills/hicanvas'))
+  assert.equal(state.command, join(root, 'bin', 'hicanvas-mcp.mjs'))
+  assert.deepEqual(asks, [])
+  assert.equal(requests['skill.status']().status, 'installed')
+  let release, done = false
+  answers.clipboard = () => new Promise(resolve => { release = resolve })
+  const copy = requests['skill.copy']().then(said => { done = true; return said })
+  await new Promise(resolve => setImmediate(resolve))
+  assert.deepEqual(asks.map(({ method }) => method), ['clipboard'])
+  assert.ok(asks[0].params.text.includes(join(home, '.claude/skills/hicanvas/references/connect.md')))
+  assert.equal(done, false)
+  release(null)
+  assert.equal(await copy, '接入指令已复制，粘贴给要接入的 AI 即可。')
+})
+
+test('技能：找到多个目录、或在 AI 接入里换目录时，经外壳弹选文件夹；取消就记下不再自动问；只认测试自己的目录', async t => {
+  const { dir, home, asks, answers, requests } = await skillPlace(t, ['.claude/skills', '.codex/skills'])
+  // CODEX_HOME is the person's own setting: with a home of the shell's, it is not looked at.
+  await mkdir(join(dir, 'codex', 'skills'), { recursive: true })
+  answers['dialog.folder'] = { canceled: true, filePaths: [] }
+  assert.equal((await requests['skill.setup']()).status, 'deferred')
+  assert.equal(asks.length, 1)
+  assert.equal(asks[0].method, 'dialog.folder')
+  assert.deepEqual(asks[0].params.properties, ['openDirectory', 'createDirectory'])
+  assert.equal(asks[0].params.defaultPath, join(home, '.claude/skills'))
+  assert.ok(asks[0].params.message.includes(join(home, '.codex/skills')))
+  assert.ok(!asks[0].params.message.includes(join(dir, 'codex')))
+  const chosen = join(dir, 'chosen')
+  await mkdir(chosen)
+  answers['dialog.folder'] = { canceled: false, filePaths: [chosen] }
+  const state = await requests['skill.choose']()
+  assert.equal(state.status, 'installed')
+  assert.equal(state.destination, join(await realpath(chosen), 'hicanvas'))
+})
+
+test('技能：菜单的 AI 接入对话框经外壳弹出，按钮按界面语言；选「复制」时剪贴板写好才结束；没部署时复制被拒绝', async t => {
+  const { asks, answers, requests } = await skillPlace(t, ['.claude/skills'])
+  await assert.rejects(async () => requests['skill.copy'](), /先完成/)
+  await requests['skill.setup']()
+  answers['dialog.message'] = { response: 1 }
+  await requests['skill.connection']()
+  assert.deepEqual(asks.map(({ method }) => method), ['dialog.message', 'clipboard'])
+  assert.deepEqual(asks[0].params.buttons, ['关闭', '复制接入指令', '更改部署目录'])
+  await requests.language({ value: 'en' })
+  answers['dialog.message'] = { response: 0 }
+  await requests['skill.connection']()
+  assert.deepEqual(asks[2].params.buttons.length, 3)
+  assert.notDeepEqual(asks[2].params.buttons, asks[0].params.buttons)
+  assert.equal(asks.length, 3)
 })

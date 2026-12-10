@@ -15,12 +15,13 @@ const packageDirectory = join(root, 'desktop', 'mac')
 export const devApp = join(root, 'build', 'swift-shell.noindex', 'hiCanvas.app')
 export const devBundleId = 'com.suxingxing.hicanvas.swift-dev'
 
-// The folders and port the developing shell keeps to (`HICANVAS_SWIFT_SHELL_PORT` for another port).
+// The folders and port the developing shell keeps to (`HICANVAS_SWIFT_SHELL_PORT` for another port);
+// its Skill goes only under its own home, never into the person's AI tools.
 export function devEnvironment(base = join(root, '.scratch', 'swift-shell'), port = process.env.HICANVAS_SWIFT_SHELL_PORT || '43238') {
   const project = join(base, 'project')
   return {
     HICANVAS_DESKTOP_CONFIG_DIR: join(base, 'config'), HICANVAS_PROJECT_DIR: project, HICANVAS_CANVAS_DIR: join(project, 'canvas'),
-    HICANVAS_SETTINGS_DIR: join(project, 'settings'), HICANVAS_URL: `http://127.0.0.1:${port}`,
+    HICANVAS_SETTINGS_DIR: join(project, 'settings'), HICANVAS_URL: `http://127.0.0.1:${port}`, HICANVAS_SKILL_HOME: join(base, 'skill-home'),
   }
 }
 
