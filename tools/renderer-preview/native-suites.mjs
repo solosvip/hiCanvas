@@ -3,6 +3,8 @@ import { prepareSlidesProbe, slidesSmoke } from './slides-smoke.mjs'
 import { frameSmoke } from './frame-smoke.mjs'
 import { prepareVideoProbe, videoSmoke } from './video-smoke.mjs'
 import { mediaCleanupSmoke } from './media-cleanup-smoke.mjs'
+import { imageImportSmoke, prepareImageProbe } from './image-smoke.mjs'
+import { svgImportSmoke, svgSecuritySmoke } from './svg-smoke.mjs'
 import { snappingSmoke } from './snapping-smoke.mjs'
 import { noteSmoke } from './note-smoke.mjs'
 import { connectionSmoke } from './connection-smoke.mjs'
@@ -59,9 +61,11 @@ const suites = [
   suite('copyImageOnly', 'copy-image', 'gallery=export&case=static&edgeScrolling=0&reduceMotion=1', [{
     copyImage: async context => (await import('./copy-image-smoke.mjs')).copyImageSmoke(context.window, context.manifest.output, context.prepared, context.manifest.url),
   }], {
+    // Each engine installs its guards its own way (#622); imported lazily, as Electron's needs electron itself.
     open: async context => {
-      const { prepareCopyImageProbe } = await import('./copy-image-smoke.mjs')
-      const prepared = await prepareCopyImageProbe(context)
+      const prepare = context.engine === 'webkit' ? (await import('./copy-image-webkit.mjs')).prepareCopyImageWebKit
+        : (await import('./copy-image-electron.mjs')).prepareCopyImageProbe
+      const prepared = await prepare(context)
       return { window: prepared.window, prepared }
     },
     reportBefore: ['pid', 'fingerprint'], guardKey: 'native',
@@ -125,7 +129,19 @@ const suites = [
     guardCalls: context => context.prepared.calls,
   }),
   suite('framesOnly', 'frames', 'gallery=frame-interaction&edgeScrolling=0', [sample('frames', frameSmoke)]),
-  legacy('imagesOnly'),
+  // Its SVG security sample opens a window of its own that counts every request (an audit), as the
+  // legacy branch did; the image window stays the one a failure pictures.
+  suite('imagesOnly', 'image-import', 'gallery=image-import&edgeScrolling=0', [
+    sample('images', imageImportSmoke, context => [context.manifest.imageFiles]),
+    {
+      ...sample('svg', svgImportSmoke, context => [context.manifest.imageFiles]),
+      svgSecurity: ({ createWindow, manifest }) => svgSecuritySmoke(createWindow, new URL(manifest.url).origin, manifest.svgSecurity, manifest.output),
+    },
+    sample('mediaCleanup', mediaCleanupSmoke, context => [context.manifest.imageFiles]),
+  ], {
+    prepare: context => prepareImageProbe(context.window, context.clipboard),
+    guardKey: 'clipboardCalls', guardCalls: context => context.prepared.clipboardCalls,
+  }),
   suite('videosOnly', 'videos', 'gallery=videos&edgeScrolling=0', [
     sample('videos', videoSmoke, context => [context.manifest.videoFiles]),
     sample('mediaCleanup', mediaCleanupSmoke, context => [context.manifest.videoFiles, 'video']),

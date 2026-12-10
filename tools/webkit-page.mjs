@@ -8,8 +8,9 @@
 // (on Linux with --with-deps). The test sandbox moves HOME away, so the cache is found from the
 // account's real home; nothing else of it is read.
 import { mkdirSync, writeFileSync } from 'node:fs'
+import { readFile } from 'node:fs/promises'
 import { userInfo } from 'node:os'
-import { join } from 'node:path'
+import { extname, basename, join } from 'node:path'
 import { bgra, pngPixels } from './png-pixels.mjs'
 import { contentScript, ownScript } from './renderer-preview/page-scripts.mjs'
 
@@ -42,6 +43,8 @@ export const inputState = () => ({ modifiers: new Set(), keys: new Set(), down: 
 // deltas point the other way from the page's (deltaY -120 reaches it as 120; tried 2026-12-09).
 export function inputSteps(event, state) {
   const steps = [], { type } = event
+  // Electron also takes "a key held down" (isAutoRepeat) among an event's modifiers.
+  if (event.modifiers?.some(name => name.toLowerCase() === 'isautorepeat')) event = { ...event, isAutoRepeat: true }
   const wanted = new Set([...(event.modifiers || []).map(name => modifierNames[name.toLowerCase()]).filter(Boolean), ...state.keys])
   const hold = () => {
     for (const key of [...state.modifiers]) if (!wanted.has(key)) { steps.push(['keyboard', 'up', key]); state.modifiers.delete(key) }
@@ -75,6 +78,14 @@ export function inputSteps(event, state) {
       hold()
       steps.push(['keyboard', type === 'keyDown' ? 'down' : 'up', key])
       return steps
+    }
+    // ⌘C, ⌘X and ⌘V (⌘ alone: with Shift, Option or Control they are none) Playwright sends to WebKit
+    // with its Mac editing commands (copy:, cut:, paste:), which WebKit carries out on a pasteboard: the
+    // account's real one, for all a check can tell. A check never presses them; it makes the clipboard
+    // event in the page instead (#622).
+    const commandOnly = wanted.has('Meta') && !['Shift', 'Alt', 'Control'].some(name => wanted.has(name))
+    if (type === 'keyDown' && commandOnly && ['c', 'x', 'v'].includes(key.toLowerCase())) {
+      throw new Error(`WebKit 会把 ⌘${key.toUpperCase()} 当系统剪贴板命令执行，可能碰到真的剪贴板：在页面里合成剪贴板事件。`)
     }
     hold()
     // A keyDown again before its keyUp is a fresh press to Electron, unless it says it repeats;
@@ -167,6 +178,42 @@ export const keyComposed = ({ type, keyCode }) => `(() => {
   document.activeElement.dispatchEvent(event)
 })()`
 
+// Files dragged into the page (#622): Playwright's WebKit drags only what is in the page, so the
+// debugger command's files are put in a DataTransfer there and its drag events sent to what is under
+// the point, as Chromium's real ones reach it (dragenter, dragover, drop; dragCancel lets go). They are
+// the page's own events (not trusted); a real drag from the Finder is checked in the real shell
+// (#623). Each file's type is the one Chromium gives its name.
+const fileTypes = {
+  '.png': 'image/png', '.apng': 'image/apng', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp',
+  '.avif': 'image/avif', '.svg': 'image/svg+xml', '.mp4': 'video/mp4', '.webm': 'video/webm', '.mov': 'video/quicktime', '.txt': 'text/plain',
+}
+export const fileType = path => fileTypes[extname(path).toLowerCase()] ?? ''
+const dragTypes = { dragEnter: 'dragenter', dragOver: 'dragover', drop: 'drop', dragCancel: 'dragleave' }
+export function dragScript({ type, x, y, files = [], items = [] }) {
+  if (!dragTypes[type]) throw new Error(`WebKit 驱动不认识这种拖放事件：${type}`)
+  return `(() => {
+  const files = ${JSON.stringify(files)}, items = ${JSON.stringify(items)}
+  let data = window.__webkitDrag
+  if (!data) {
+    data = window.__webkitDrag = new DataTransfer()
+    for (const { name, type, base64 } of files) data.items.add(new File([Uint8Array.from(atob(base64), c => c.charCodeAt(0))], name, { type }))
+    for (const { mimeType, data: text } of items) data.setData(mimeType, text)
+  }
+  const target = document.elementFromPoint(${x}, ${y}) ?? document.body
+  const init = { bubbles: true, cancelable: true, composed: true, clientX: ${x}, clientY: ${y}, dataTransfer: data }
+  target.dispatchEvent(new DragEvent(${JSON.stringify(dragTypes[type])}, init))
+  if (${JSON.stringify(type)} === 'drop' || ${JSON.stringify(type)} === 'dragCancel') delete window.__webkitDrag
+})()`
+}
+
+// Whether `text` is WebKit's word for a read of the app's own under /api/ at `origin` (the page being
+// left; none when no page is) that leaving the page cut short (#622).
+export function cutShort(text, origin) {
+  const [, address] = /^Fetch API cannot load (\S+) due to access control checks\.?$/.exec(text) ?? []
+  if (!origin || !address) return false
+  try { const url = new URL(address); return url.origin === origin && url.pathname.startsWith('/api/') } catch { return false }
+}
+
 // Electron's names for the levels of a console message.
 const levels = { error: 'error', warning: 'warning', debug: 'debug' }
 
@@ -174,7 +221,10 @@ const levels = { error: 'error', warning: 'warning', debug: 'debug' }
 // order it was asked, as Electron's messages to its page do: an input event is not waited for,
 // and one that fails fails whatever is asked next.
 export function electronPage(page) {
-  const state = inputState(), listeners = { 'console-message': new Set(), 'render-process-gone': new Set(), 'will-navigate': new Set() }
+  const state = inputState()
+  const listeners = { 'console-message': new Set(), 'render-process-gone': new Set(), 'will-navigate': new Set(), 'before-input-event': new Set() }
+  const messages = new Set(), choosers = new Map()
+  let chooserIds = 0, scripts = 0
   let chain = Promise.resolve(), failed = null, attached = false, completed = null, composing = false, loading = false, routed = false
   const queue = work => {
     const result = chain.then(() => { if (failed) throw failed; return work() })
@@ -186,8 +236,20 @@ export function electronPage(page) {
   // What the page says, as Electron passes it on. WebKit also writes each answer of 400 or more
   // there ("Failed to load resource: …"), which Chromium keeps to itself: those are left out, as
   // the answers themselves are there to see (session.webRequest.onCompleted).
+  // WebKit also writes a read of the app's own (/api/) that leaving the page cut short as an error
+  // ("Fetch API cannot load … due to access control checks"), where Chromium says nothing; the app
+  // takes the failure itself (side-state.js). Only that one is left out: while the main frame is going
+  // to another page (from its request to its load), same origin as the page being left, under /api/.
+  // A going stopped on its way (will-navigate prevented it, say) leaves the page where it was.
+  let leaving = null
+  const going = request => request.isNavigationRequest() && request.frame() === page.mainFrame()
+  page.on('request', request => { if (going(request)) leaving = new URL(page.url()).origin })
+  page.on('requestfailed', request => { if (going(request)) leaving = null })
+  page.on('load', () => { leaving = null })
   page.on('console', message => {
-    if (!message.text().startsWith('Failed to load resource: ')) emit('console-message', { level: levels[message.type()] ?? 'info', message: message.text() })
+    const text = message.text()
+    if (text.startsWith('Failed to load resource: ') || cutShort(text, leaving)) return
+    emit('console-message', { level: levels[message.type()] ?? 'info', message: text })
   })
   page.on('pageerror', error => emit('console-message', { level: 'error', message: `Uncaught ${error.name}: ${error.message}` }))
   page.on('crash', () => emit('render-process-gone', {}, { reason: 'crashed' }))
@@ -212,9 +274,38 @@ export function electronPage(page) {
     options.hasTouch = enabled
     await delegate._session.send('Page.setTouchEmulationEnabled', { enabled })
   }
+  // What the debugger tells its listeners ('message'), as Electron's debugger does.
+  const message = (method, params) => { for (const listener of messages) listener({}, method, params) }
+  // A file chooser the page opens, held under a number that stands in for its input's node.
+  const chosen = chooser => {
+    const id = ++chooserIds
+    choosers.set(id, chooser)
+    message('Page.fileChooserOpened', { mode: chooser.isMultiple() ? 'selectMultiple' : 'selectSingle', backendNodeId: id })
+  }
   const commands = {
     // Not needed: the page Playwright opens has the focus, unlike a hidden Electron window.
     'Emulation.setFocusEmulationEnabled': () => {},
+    // Nor these: Playwright follows the page and says what it does without being asked.
+    'Page.enable': () => {},
+    // Runs before the page's own scripts in every page loaded after it; with runImmediately in this one too.
+    'Page.addScriptToEvaluateOnNewDocument': async ({ source, runImmediately }) => {
+      await page.addInitScript(source)
+      if (runImmediately) await page.evaluate(source)
+      return { identifier: String(++scripts) }
+    },
+    // File choosers the page opens are held, not shown, and told to the debugger's listeners.
+    'Page.setInterceptFileChooserDialog': ({ enabled }) => { page.off('filechooser', chosen); if (enabled) page.on('filechooser', chosen) },
+    'DOM.setFileInputFiles': ({ files, backendNodeId }) => {
+      const chooser = choosers.get(backendNodeId)
+      if (!chooser) throw new Error(`没有这个文件选择框：${backendNodeId}`)
+      choosers.delete(backendNodeId)
+      return chooser.setFiles(files)
+    },
+    'Input.dispatchDragEvent': async ({ type, x, y, data = {} }) => {
+      const file = async path => ({ name: basename(path), type: fileType(path), base64: (await readFile(path)).toString('base64') })
+      const files = await Promise.all((data.files ?? []).map(file))
+      return page.evaluate(dragScript({ type, x, y, files, items: data.items }))
+    },
     'Input.dispatchKeyEvent': params => perform(inputSteps(debuggerKey(params), state)),
     'Input.dispatchMouseEvent': params => perform(inputSteps(debuggerMouse(params), state)),
     'Input.imeSetComposition': ({ text }) => { composing = true; return page.evaluate(composeScript(text, false)) },
@@ -230,8 +321,22 @@ export function electronPage(page) {
     'Emulation.clearDeviceMetricsOverride': () => scale(opened),
     'Page.captureScreenshot': async () => ({ data: (await page.screenshot({ type: 'png' })).toString('base64') }),
   }
+  // Electron's before-input-event: a key event a listener prevents does not reach the page.
+  const prevented = event => {
+    if (!listeners['before-input-event'].size || !/^key(Down|Up)$/.test(event.type)) return false
+    const held = new Set([...(event.modifiers || []).map(name => name.toLowerCase()), ...[...state.keys].map(name => name.toLowerCase())])
+    const input = {
+      type: event.type, key: keyName(event.keyCode), isAutoRepeat: Boolean(event.isAutoRepeat) || held.has('isautorepeat'),
+      shift: held.has('shift'), control: held.has('control') || held.has('ctrl'), alt: held.has('alt') || held.has('option'),
+      meta: held.has('meta') || held.has('command') || held.has('cmd'),
+    }
+    let stopped = false
+    emit('before-input-event', { preventDefault() { stopped = true } }, input)
+    return stopped
+  }
   return {
     sendInputEvent(event) {
+      if (prevented(event)) return
       if (composing && /^key|^char$/.test(event.type)) {
         if (event.type !== 'char') queue(() => page.evaluate(keyComposed(event))).catch(() => {})
         return
@@ -277,6 +382,8 @@ export function electronPage(page) {
       attach() { attached = true },
       detach() { attached = false },
       isAttached: () => attached,
+      on(event, listener) { if (event !== 'message') throw new Error(`WebKit 驱动的调试器没有 ${event} 事件。`); messages.add(listener); return this },
+      removeListener(_event, listener) { messages.delete(listener); return this },
       sendCommand: (method, params = {}) => queue(() => {
         if (!commands[method]) throw new Error(`WebKit 驱动还没换算调试命令 ${method}。`)
         return commands[method](params)

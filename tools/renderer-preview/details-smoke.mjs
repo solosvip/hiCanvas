@@ -1,6 +1,7 @@
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
+import { pngPixels } from '../png-pixels.mjs'
 import { detailsPicture, detailsReadings } from './details-fixture.js'
 import { outlineRest } from '../../renderer/text-outline.js'
 import { selectionCorner } from './outlines-probe.mjs'
@@ -17,7 +18,6 @@ const EXPORT_ONLY_LIMITS = { max: 112, over: 3 }
 
 // Pixels of the window, of real exports and of the legacy board, side by side.
 export async function detailsSmoke(target, output) {
-  const { nativeImage } = await import('electron')
   const contents = target.webContents, evaluate = code => contents.executeJavaScript(code), shots = [], results = { lines: 0, outlines: 0, readings: 0, compared: [], manyMs: 0 }
   const flush = () => evaluate('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))')
   const state = () => evaluate('window.__HICANVAS_RENDERER_PREVIEW__?.getState()')
@@ -25,14 +25,15 @@ export async function detailsSmoke(target, output) {
   const equal = (actual, expected, message) => check(JSON.stringify(actual) === JSON.stringify(expected), `${message}：应为 ${JSON.stringify(expected)}，实为 ${JSON.stringify(actual)}`)
   const near = (actual, hex, message, tolerance = 1) => { results.readings++; check(apart(actual, rgb(hex)) <= tolerance, `${message}：应为 ${rgb(hex)}，实为 ${actual}`) }
   const metrics = scale => contents.debugger.sendCommand('Emulation.setDeviceMetricsOverride', { ...VIEW, deviceScaleFactor: scale, mobile: false })
-  // The compositor's screenshot holds the pixels themselves, at any density.
+  // The compositor's screenshot holds the pixels themselves, at any density; read from its PNG
+  // (png-pixels.mjs), so the check needs nothing of Electron's to read them (#622).
   async function capture(name, scale = 2) {
     await flush(); await delay(150)
     const { data } = await contents.debugger.sendCommand('Page.captureScreenshot', { format: 'png' }), png = Buffer.from(data, 'base64')
-    const image = nativeImage.createFromBuffer(png, { scaleFactor: 1 }), bitmap = image.toBitmap(), { width, height } = image.getSize()
+    const { width, height, data: pixels } = pngPixels(png)
     equal([width, height], [VIEW.width * scale, VIEW.height * scale], '截图大小')
     if (name) { shots.push(name); await writeFile(join(output, `${name}.png`), png) }
-    return { width, height, bitmap, scale, at: (x, y) => { const i = (y * width + x) * 4; return [bitmap[i + 2], bitmap[i + 1], bitmap[i]] } }
+    return { width, height, scale, at: (x, y) => { const i = (y * width + x) * 4; return [pixels[i], pixels[i + 1], pixels[i + 2]] } }
   }
   async function load(name, theme) {
     const url = new URL(contents.getURL()); url.search = `?gallery=details&detailsCase=${name}&theme=${theme}&edgeScrolling=0&reduceMotion=1`

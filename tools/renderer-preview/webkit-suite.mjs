@@ -14,10 +14,12 @@ const here = fileURLToPath(import.meta.url)
 
 // Runs the suite `manifest` (a file) names in its own process to its end: its exit code. One still
 // running after `timeout` ms, or when this process is told to stop, is stopped (Playwright closes
-// its browser on SIGTERM; SIGKILL two seconds later) and the run fails saying why.
-export function runWebKitSuite(manifest, { timeout, late }) {
+// its browser on SIGTERM; SIGKILL two seconds later) and the run fails saying why. `started` is told
+// the process's id (a suite's report may name it).
+export function runWebKitSuite(manifest, { timeout, late, started }) {
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [here, manifest], { stdio: 'inherit' })
+    started?.(child.pid)
     let reason = null, hard = null
     const stop = why => {
       reason ??= why
@@ -42,8 +44,10 @@ export function runWebKitSuite(manifest, { timeout, late }) {
 // none unless asked), requests only to the preview and what it serves, and what goes wrong in its
 // page counted as an error. With `guardEffects` what the page would do outside itself (a dialog,
 // printing, a download) is stopped and counted with the blocked, as the focus check's Electron
-// launch stopped the native ones.
-async function openWindow(browser, { origin, contentPort, errors, blocked, guardEffects }) {
+// launch stopped the native ones. With an `audit` (the SVG security sample's) every request but
+// its expected document is counted there, and what the page says and stops goes there, not to the
+// suite's: as electron.mjs's createWindow with one.
+async function openWindow(browser, { origin, contentPort, errors, blocked, guardEffects, audit = null }) {
   const opened = await newWebKitPage(browser, { width: 1280, height: 800 }), contents = opened.page
   if (guardEffects) {
     await opened.context.exposeFunction('__hicanvasEffect', name => { blocked.push(name) })
@@ -51,18 +55,25 @@ async function openWindow(browser, { origin, contentPort, errors, blocked, guard
     opened.playwright.on('dialog', dialog => { blocked.push(`dialog ${dialog.type()}`); dialog.dismiss().catch(() => {}) })
     opened.playwright.on('download', download => { blocked.push('download'); download.cancel().catch(() => {}) })
   }
+  const expected = request => request.isNavigationRequest() && request.frame() === opened.playwright.mainFrame() && request.url() === audit.expectedDocument
   await opened.context.route(() => true, route => {
     const url = new URL(route.request().url())
     const content = /^[a-f0-9]{48}\.localhost$/.test(url.hostname) && Number(url.port) === contentPort
+    if (audit && ['http:', 'https:', 'file:', 'ws:', 'wss:'].includes(url.protocol) && !expected(route.request())) audit.requests.push(url.href)
     if (url.origin === origin || content) return route.continue()
-    blocked.push(url.href)
+    ;(audit?.blocked || blocked).push(url.href)
     return route.abort()
   })
-  contents.on('console-message', detail => { if (detail.level === 'error') errors.push(detail.message.slice(0, 500)) })
+  contents.on('console-message', detail => {
+    if (audit && detail.message.includes('HICANVAS_SVG_EXEC')) audit.executions.push(detail.message)
+    if (detail.level === 'error') (audit?.errors || errors).push(detail.message.slice(0, 500))
+  })
   contents.on('render-process-gone', (_event, detail) => errors.push(`renderer gone: ${detail.reason}`))
   let closed = false
   return {
     webContents: contents,
+    // The page and its context themselves, for a suite's preparation that needs more than Electron's.
+    playwright: opened.playwright, context: opened.context,
     loadURL: url => contents.loadURL(url),
     isDestroyed: () => closed,
     destroy: () => { closed = true; return opened.close() },
@@ -85,8 +96,12 @@ async function run(file) {
   let window = null
   try {
     await runNativeSuite(suite, {
-      manifest, samples, errors, blocked,
-      createWindow: async () => (window = await openWindow(browser, { origin, contentPort, errors, blocked, guardEffects: manifest.guardEffects })),
+      manifest, samples, errors, blocked, engine: 'webkit',
+      // A window with an audit is a side window its sample closes; the suite's stays the one pictured.
+      createWindow: async (_key, audit) => {
+        const opened = await openWindow(browser, { origin, contentPort, errors, blocked, guardEffects: manifest.guardEffects, audit })
+        return audit ? opened : (window = opened)
+      },
     })
     return 0
   } catch (error) {

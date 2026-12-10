@@ -116,8 +116,13 @@ export async function imageSmoke(window, output) {
   return { mirrorX: true, mirrorY: true, crop: true, circle: true, unchangedPixels: true, nativeCropEscapeResetAspectZoom: true, nativeDoubleAndTimeout:true, fileReplacement: true, moving: [...moving], playing }
 }
 
-export async function prepareImageProbe(window) {
-  const wc = window.webContents
+// `clipboard` is Electron's own (its main process), when the check runs there: each of its
+// functions is replaced by one that counts the call and refuses. The page's is refused below.
+export async function prepareImageProbe(window, clipboard = null) {
+  const wc = window.webContents, clipboardCalls = []
+  for (const name of Object.keys(clipboard ?? {})) {
+    if (typeof clipboard[name] === 'function') clipboard[name] = () => { clipboardCalls.push(name); throw new Error(`System clipboard blocked: ${name}`) }
+  }
   await window.loadURL('data:text/html,<title>isolated image probe</title>')
   wc.on('before-input-event', (event, input) => { if ((input.meta || input.control) && ['c', 'x', 'v'].includes(input.key.toLowerCase())) event.preventDefault() })
   const debug = wc.debugger
@@ -138,6 +143,7 @@ export async function prepareImageProbe(window) {
     addEventListener('error', e => window.__imageUncaught.push(e.message));
     addEventListener('unhandledrejection', e => window.__imageUncaught.push(String(e.reason)));
   })()` })
+  return { clipboardCalls }
 }
 
 export async function imageImportSmoke(window, output, files) {

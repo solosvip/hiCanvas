@@ -2,8 +2,12 @@ import './test-sandbox.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { deflateSync } from 'node:zlib'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { tmpdir } from 'node:os'
 import {
-  browserCache, composeScript, debuggerKey, debuggerMouse, electronPage, inputState, inputSteps, keyComposed, keyName, pageInside,
+  browserCache, composeScript, cutShort, debuggerKey, debuggerMouse, dragScript, electronPage, fileType, inputState, inputSteps, keyComposed, keyName,
+  pageInside,
 } from './webkit-page.mjs'
 
 const steps = events => { const state = inputState(); return events.flatMap(event => inputSteps(event, state)) }
@@ -61,8 +65,8 @@ test('修饰键单独按下就一直按着，直到它自己抬起', () => {
 test('字符：按下已经打出字，随后的 char 不再打；单独的 char 当文字输入；带 ⌘ 的按键不打字', () => {
   assert.deepEqual(steps(['keyDown', 'char', 'keyUp'].map(type => ({ type, keyCode: 'x' }))), [['keyboard', 'down', 'x'], ['keyboard', 'up', 'x']])
   assert.deepEqual(steps([{ type: 'char', keyCode: 'y' }]), [['keyboard', 'insertText', 'y']])
-  assert.deepEqual(steps([{ type: 'keyDown', keyCode: 'v', modifiers: ['meta'] }, { type: 'char', keyCode: 'v', modifiers: ['meta'] }]),
-    [['keyboard', 'down', 'Meta'], ['keyboard', 'down', 'v'], ['keyboard', 'insertText', 'v']])
+  assert.deepEqual(steps([{ type: 'keyDown', keyCode: 'b', modifiers: ['meta'] }, { type: 'char', keyCode: 'b', modifiers: ['meta'] }]),
+    [['keyboard', 'down', 'Meta'], ['keyboard', 'down', 'b'], ['keyboard', 'insertText', 'b']])
 })
 
 test('同一个键没抬起又按下：Electron 当新的一次按下，先抬起再按；说了是按住重复的照 Playwright 的重复发', () => {
@@ -119,6 +123,8 @@ function fakePage({ failOn } = {}) {
     setViewportSize: async size => { calls.push(['viewport', size, inside.browserContext._options.deviceScaleFactor]); return later() },
     url: () => 'http://127.0.0.1:1/now', isClosed: () => false,
     on: (event, handler) => { handlers[event] = handler },
+    off: (event, handler) => { if (handlers[event] === handler) delete handlers[event] },
+    addInitScript: async source => { calls.push(['init', source]); return later() },
     route: async (matcher, handler) => { calls.push(['route']); handlers.route = handler },
     mainFrame: () => mainFrame,
     fire: (event, value) => handlers[event](value),
@@ -304,4 +310,98 @@ test('页面自己换地址：先问 will-navigate，拦下的就不去；打开
   let closed = false
   await fake.fire('popup', { waitForEvent: async () => ({ url: () => 'https://b/' }), url: () => 'about:blank', close: async () => { closed = true } })
   assert.deepEqual([opened, closed], [['https://b/'], true])
+})
+
+test('⌘C、⌘X、⌘V 不发：WebKit 会当系统剪贴板命令执行；带 Shift、Option、Control 的不是剪贴板命令，照发（#622）', () => {
+  for (const key of ['C', 'c', 'X', 'v']) {
+    assert.throws(() => steps([{ type: 'keyDown', keyCode: key, modifiers: ['meta'] }]), /当系统剪贴板命令执行/, key)
+  }
+  assert.throws(() => steps([{ type: 'keyDown', keyCode: 'Meta' }, { type: 'keyDown', keyCode: 'v' }]), /⌘V/)
+  assert.deepEqual(steps([{ type: 'keyDown', keyCode: 'C', modifiers: ['meta', 'shift'] }]),
+    [['keyboard', 'down', 'Meta'], ['keyboard', 'down', 'Shift'], ['keyboard', 'down', 'C']])
+  assert.deepEqual(steps([{ type: 'keyDown', keyCode: 'c', modifiers: ['control'] }]), [['keyboard', 'down', 'Control'], ['keyboard', 'down', 'c']])
+})
+
+test('修饰键里的 isAutoRepeat 是按住重复：照 Playwright 的重复发，不先抬起', () => {
+  assert.deepEqual(steps([
+    { type: 'keyDown', keyCode: 'C', modifiers: ['meta', 'shift'] }, { type: 'keyDown', keyCode: 'C', modifiers: ['meta', 'shift', 'isAutoRepeat'] },
+  ]), [['keyboard', 'down', 'Meta'], ['keyboard', 'down', 'Shift'], ['keyboard', 'down', 'C'], ['keyboard', 'down', 'C']])
+})
+
+test('before-input-event：按键先问听的人，拦下的不进页面；听的人看到 Electron 的写法', async () => {
+  const fake = fakePage(), page = electronPage(fake), seen = []
+  page.on('before-input-event', (event, input) => { seen.push(input); if (input.meta && input.key.toLowerCase() === 'v') event.preventDefault() })
+  page.sendInputEvent({ type: 'keyDown', keyCode: 'V', modifiers: ['meta'] })
+  page.sendInputEvent({ type: 'keyDown', keyCode: 'P', modifiers: ['control', 'isAutoRepeat'] })
+  page.sendInputEvent({ type: 'mouseMove', x: 1, y: 2 })
+  await page.settled()
+  assert.deepEqual(seen, [
+    { type: 'keyDown', key: 'V', isAutoRepeat: false, shift: false, control: false, alt: false, meta: true },
+    { type: 'keyDown', key: 'P', isAutoRepeat: true, shift: false, control: true, alt: false, meta: false },
+  ])
+  assert.deepEqual(fake.calls, [['keyboard', 'down', 'Control'], ['keyboard', 'down', 'P'], ['keyboard', 'up', 'Control'], ['mouse', 'move', 1, 2]])
+})
+
+test('调试命令：页面初始脚本交给 addInitScript，要马上跑的这一页也跑；Page.enable 不用做', async () => {
+  const fake = fakePage(), page = electronPage(fake)
+  await page.debugger.sendCommand('Page.enable')
+  assert.deepEqual(await page.debugger.sendCommand('Page.addScriptToEvaluateOnNewDocument', { source: 'a()' }), { identifier: '1' })
+  assert.deepEqual(await page.debugger.sendCommand('Page.addScriptToEvaluateOnNewDocument', { source: 'b()', runImmediately: true }), { identifier: '2' })
+  assert.deepEqual(fake.calls, [['init', 'a()'], ['init', 'b()'], ['evaluate', 'b()']])
+})
+
+test('调试命令：文件选择框拦下来、编上号告诉听 message 的人，按号填文件；号不对明说；别的调试事件不认', async () => {
+  const fake = fakePage(), page = electronPage(fake), heard = [], filled = []
+  const listener = (_event, method, params) => heard.push([method, params])
+  page.debugger.on('message', listener)
+  assert.throws(() => page.debugger.on('detach', () => {}), /没有 detach 事件/)
+  await page.debugger.sendCommand('Page.setInterceptFileChooserDialog', { enabled: true })
+  fake.fire('filechooser', { isMultiple: () => true, setFiles: async files => { filled.push(files) } })
+  assert.deepEqual(heard, [['Page.fileChooserOpened', { mode: 'selectMultiple', backendNodeId: 1 }]])
+  await page.debugger.sendCommand('DOM.setFileInputFiles', { files: ['/x/a.png'], backendNodeId: 1 })
+  assert.deepEqual(filled, [['/x/a.png']])
+  page.debugger.removeListener('message', listener)
+  await page.debugger.sendCommand('Page.setInterceptFileChooserDialog', { enabled: false })
+  assert.throws(() => fake.fire('filechooser', {}), TypeError)
+  await assert.rejects(page.debugger.sendCommand('DOM.setFileInputFiles', { files: [], backendNodeId: 1 }), /没有这个文件选择框：1/)
+  assert.equal(heard.length, 1)
+})
+
+test('调试命令：拖文件进来，在页面里放进 DataTransfer、发到那一点下面的东西；类型照 Chromium 按文件名给', async () => {
+  const folder = await mkdtemp(join(tmpdir(), 'webkit-drag-'))
+  try {
+    const file = join(folder, 'a.PNG'); await writeFile(file, 'png bytes')
+    const fake = fakePage(), page = electronPage(fake)
+    await page.debugger.sendCommand('Input.dispatchDragEvent', { type: 'drop', x: 5, y: 6, data: { items: [], files: [file], dragOperationsMask: 1 } })
+    const files = [{ name: 'a.PNG', type: 'image/png', base64: Buffer.from('png bytes').toString('base64') }]
+    assert.deepEqual(fake.calls, [['evaluate', dragScript({ type: 'drop', x: 5, y: 6, files, items: [] })]])
+  } finally { await rm(folder, { recursive: true, force: true }) }
+  assert.match(dragScript({ type: 'dragEnter', x: 1, y: 2 }), /new DragEvent\("dragenter"/)
+  assert.match(dragScript({ type: 'dragCancel', x: 1, y: 2 }), /new DragEvent\("dragleave"[\s\S]*delete window\.__webkitDrag/)
+  assert.throws(() => dragScript({ type: 'dragEnd', x: 1, y: 2 }), /不认识这种拖放事件：dragEnd/)
+  assert.deepEqual(['x.apng', 'x.jpg', 'x.svg', 'x.mov', 'x.txt', 'x.unknown'].map(fileType),
+    ['image/apng', 'image/jpeg', 'image/svg+xml', 'video/quicktime', 'text/plain', ''])
+})
+
+test('页面换页时被取消的本应用 /api/ 读取，WebKit 记成的出错不算；没在换页、别的来源、别的路径、别的话照算（#622）', () => {
+  const fake = fakePage(), page = electronPage(fake), heard = []
+  page.on('console-message', detail => heard.push(detail.message))
+  const cut = url => `Fetch API cannot load ${url} due to access control checks.`
+  const say = text => fake.fire('console', { type: () => 'error', text: () => text })
+  const leave = frame => fake.fire('request', { isNavigationRequest: () => true, frame: () => frame })
+  say(cut('http://127.0.0.1:1/api/view-state?board=a'))
+  leave({}); say(cut('http://127.0.0.1:1/api/view-state?board=a'))
+  leave(fake.mainFrame()); fake.fire('requestfailed', { isNavigationRequest: () => true, frame: () => fake.mainFrame() })
+  say(cut('http://127.0.0.1:1/api/selection'))
+  leave(fake.mainFrame())
+  say(cut('http://127.0.0.1:1/api/view-state?board=a')); say(cut('http://127.0.0.1:1/api/selection'))
+  say(cut('http://localhost:1/api/view-state')); say(cut('http://127.0.0.1:1/c/board/a.png')); say('TypeError: Load failed')
+  fake.fire('request', { isNavigationRequest: () => false, frame: () => fake.mainFrame() })
+  fake.fire('load'); say(cut('http://127.0.0.1:1/api/view-state?board=b'))
+  assert.deepEqual(heard, [cut('http://127.0.0.1:1/api/view-state?board=a'), cut('http://127.0.0.1:1/api/view-state?board=a'),
+    cut('http://127.0.0.1:1/api/selection'), cut('http://localhost:1/api/view-state'), cut('http://127.0.0.1:1/c/board/a.png'),
+    'TypeError: Load failed', cut('http://127.0.0.1:1/api/view-state?board=b')])
+  assert.equal(cutShort(cut('http://127.0.0.1:1/api/x'), null), false)
+  assert.equal(cutShort('Fetch API cannot load not-a-url due to access control checks.', 'http://127.0.0.1:1'), false)
+  assert.equal(cutShort(`${cut('http://127.0.0.1:1/api/x')} Extra`, 'http://127.0.0.1:1'), false)
 })
