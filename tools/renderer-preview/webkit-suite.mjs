@@ -2,43 +2,18 @@
 // script, it does for one manifest what electron.mjs does in Electron, with a WebKit page standing
 // in for each window; a check starts it with runWebKitSuite. Suites move over a few at a time:
 // one that has not refuses to run here.
-import { spawn } from 'node:child_process'
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { launchWebKit, newWebKitPage } from '../webkit-page.mjs'
 import { selectNativeSuite } from './native-suites.mjs'
 import { runNativeSuite } from './native-suite-runner.mjs'
+import { runWebKitProcess } from './webkit-process.mjs'
 
 const here = fileURLToPath(import.meta.url)
 
-// Runs the suite `manifest` (a file) names in its own process to its end: its exit code. One still
-// running after `timeout` ms, or when this process is told to stop, is stopped (Playwright closes
-// its browser on SIGTERM; SIGKILL two seconds later) and the run fails saying why. `started` is told
-// the process's id (a suite's report may name it).
-export function runWebKitSuite(manifest, { timeout, late, started }) {
-  return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [here, manifest], { stdio: 'inherit' })
-    started?.(child.pid)
-    let reason = null, hard = null
-    const stop = why => {
-      reason ??= why
-      if (child.exitCode !== null || child.signalCode !== null) return
-      child.kill('SIGTERM'); hard ??= setTimeout(() => child.kill('SIGKILL'), 2000)
-    }
-    const timer = setTimeout(() => stop(late), timeout)
-    const signals = { SIGINT: () => stop('检查被中断。'), SIGTERM: () => stop('检查被中断。') }
-    for (const [signal, handler] of Object.entries(signals)) process.on(signal, handler)
-    const done = () => { clearTimeout(timer); clearTimeout(hard); for (const [signal, handler] of Object.entries(signals)) process.off(signal, handler) }
-    child.once('error', error => { done(); reject(error) })
-    child.once('close', code => {
-      done()
-      if (!reason) return resolve(code)
-      if (reason === '检查被中断。') process.exitCode = 130
-      reject(new Error(reason))
-    })
-  })
-}
+// Runs the suite `manifest` (a file) names in its own process to its end: its exit code.
+export const runWebKitSuite = (manifest, options) => runWebKitProcess(here, manifest, options)
 
 // A window as electron.mjs makes one: 1280 by 800, its own storage, no permissions (WebKit gives
 // none unless asked), requests only to the preview and what it serves, and what goes wrong in its
