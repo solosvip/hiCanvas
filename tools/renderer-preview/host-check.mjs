@@ -32,6 +32,17 @@ function unlike(actual, expected, at = '') {
   const keys = [...new Set([...Object.keys(actual), ...Object.keys(expected)])]
   return keys.flatMap(key => unlike(actual[key], expected[key], `${at}/${key}`))
 }
+// The cloud's Linux readings were taken in Electron, where Chinese words drew much narrower (the
+// notice 216 wide); WebKit there, with the Chinese fonts Playwright installs for it, draws them as
+// wide as the Mac does (306). There a box ([left, top, width, height]) is held to them only by how
+// far down it is and how high, which do not follow the words' width; on the Mac by all four.
+const widths = process.platform === 'darwin'
+const upright = value => {
+  if (Array.isArray(value) && value.length === 4 && value.every(Number.isFinite)) return widths ? value : [value[1], value[3]]
+  if (Array.isArray(value)) return value.map(upright)
+  if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([key, part]) => [key, upright(part)]))
+  return value
+}
 const root = fileURLToPath(new URL('../../', import.meta.url)), base = join(root, '.scratch/host-check')
 const old = JSON.parse(await readFile(new URL('./host-old-readings.json', import.meta.url), 'utf8'))[process.platform]
 if (!old) throw new Error(`没有旧编辑器在 ${process.platform} 上的读数（host-old-readings.json 只有 darwin、linux）。`)
@@ -151,7 +162,8 @@ try {
   // after it is shown; a failure stays until 「关闭」, which keeps to the right edge however short
   // the words. The list is read out at once whenever a notice comes or changes. The waiting one is
   // still sliding in when first seen, so only its words count. Boxes are right, bottom, width and
-  // height; the width follows the machine's fonts, so it is held to the old app's on this machine (within 2 pixels).
+  // height; the width follows the machine's fonts, so it is held to the old app's on this machine (within 2 pixels; on the
+  // Mac only, see `upright`).
   const { looks: requestNotice, ...requests } = report.requests
   const [waiting] = requests.waiting
   const edges = ({ box: [right, bottom, , height], ...rest }) => ({ ...rest, box: [right, bottom, height] })
@@ -159,12 +171,12 @@ try {
   assert.deepEqual(requests.working.map(edges), [
     { words: ['Agent 正在制作', '可继续编辑画板，结果会回到本对话。'], live: 'assertive', box: [1192, 736, 65], closeRight: 1192 },
   ])
-  assert.deepEqual(unlike(requests.working[0].box[2], old.requestLooks.toast[0][2], '宽'), [], '和旧版一样宽')
+  if (widths) assert.deepEqual(unlike(requests.working[0].box[2], old.requestLooks.toast[0][2], '宽'), [], '和旧版一样宽')
   assert.deepEqual(requests.failed.map(edges), [{ words: ['画板任务未完成', '合成失败原因。'], live: 'assertive', box: [1192, 736, 65], closeRight: 1192 }])
   assert.ok(requests.failed[0].box[2] < requests.working[0].box[2], '字少的窄')
   assert.deepEqual(requests.closed, [])
   // It looks as the old app's: the same places for its words and 「关闭」, type, colours and shadow.
-  assert.deepEqual(unlike(requestNotice, old.requestLooks), [], '和旧版的提示一样')
+  assert.deepEqual(unlike(upright(requestNotice), upright(old.requestLooks)), [], '和旧版的提示一样')
   assert.ok(report.timing.requestToast >= 3800 && report.timing.requestToast <= 4600, `提示停了 ${report.timing.requestToast} 毫秒`)
   // Someone else's change shows at once, and the board deleted elsewhere while it is open takes
   // the window to the start page, which says so (H16).
