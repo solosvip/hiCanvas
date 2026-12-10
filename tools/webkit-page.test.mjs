@@ -3,7 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { deflateSync } from 'node:zlib'
 import {
-  browserCache, composeScript, debuggerKey, debuggerMouse, electronPage, inputState, inputSteps, keyComposed, keyName, pageInside,
+  browserCache, composeScript, cutShort, debuggerKey, debuggerMouse, electronPage, inputState, inputSteps, keyComposed, keyName, pageInside,
 } from './webkit-page.mjs'
 
 const steps = events => { const state = inputState(); return events.flatMap(event => inputSteps(event, state)) }
@@ -304,4 +304,27 @@ test('页面自己换地址：先问 will-navigate，拦下的就不去；打开
   let closed = false
   await fake.fire('popup', { waitForEvent: async () => ({ url: () => 'https://b/' }), url: () => 'about:blank', close: async () => { closed = true } })
   assert.deepEqual([opened, closed], [['https://b/'], true])
+})
+
+test('页面换页时被取消的本应用 /api/ 读取，WebKit 记成的出错不算；没在换页、别的来源、别的路径、别的话照算（#622）', () => {
+  const fake = fakePage(), page = electronPage(fake), heard = []
+  page.on('console-message', detail => heard.push(detail.message))
+  const cut = url => `Fetch API cannot load ${url} due to access control checks.`
+  const say = text => fake.fire('console', { type: () => 'error', text: () => text })
+  const leave = frame => fake.fire('request', { isNavigationRequest: () => true, frame: () => frame })
+  say(cut('http://127.0.0.1:1/api/view-state?board=a'))
+  leave({}); say(cut('http://127.0.0.1:1/api/view-state?board=a'))
+  leave(fake.mainFrame()); fake.fire('requestfailed', { isNavigationRequest: () => true, frame: () => fake.mainFrame() })
+  say(cut('http://127.0.0.1:1/api/selection'))
+  leave(fake.mainFrame())
+  say(cut('http://127.0.0.1:1/api/view-state?board=a')); say(cut('http://127.0.0.1:1/api/selection'))
+  say(cut('http://localhost:1/api/view-state')); say(cut('http://127.0.0.1:1/c/board/a.png')); say('TypeError: Load failed')
+  fake.fire('request', { isNavigationRequest: () => false, frame: () => fake.mainFrame() })
+  fake.fire('load'); say(cut('http://127.0.0.1:1/api/view-state?board=b'))
+  assert.deepEqual(heard, [cut('http://127.0.0.1:1/api/view-state?board=a'), cut('http://127.0.0.1:1/api/view-state?board=a'),
+    cut('http://127.0.0.1:1/api/selection'), cut('http://localhost:1/api/view-state'), cut('http://127.0.0.1:1/c/board/a.png'),
+    'TypeError: Load failed', cut('http://127.0.0.1:1/api/view-state?board=b')])
+  assert.equal(cutShort(cut('http://127.0.0.1:1/api/x'), null), false)
+  assert.equal(cutShort('Fetch API cannot load not-a-url due to access control checks.', 'http://127.0.0.1:1'), false)
+  assert.equal(cutShort(`${cut('http://127.0.0.1:1/api/x')} Extra`, 'http://127.0.0.1:1'), false)
 })

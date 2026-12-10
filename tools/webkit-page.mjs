@@ -167,6 +167,14 @@ export const keyComposed = ({ type, keyCode }) => `(() => {
   document.activeElement.dispatchEvent(event)
 })()`
 
+// Whether `text` is WebKit's word for a read of the app's own under /api/ at `origin` (the page being
+// left; none when no page is) that leaving the page cut short (#622).
+export function cutShort(text, origin) {
+  const [, address] = /^Fetch API cannot load (\S+) due to access control checks\.?$/.exec(text) ?? []
+  if (!origin || !address) return false
+  try { const url = new URL(address); return url.origin === origin && url.pathname.startsWith('/api/') } catch { return false }
+}
+
 // Electron's names for the levels of a console message.
 const levels = { error: 'error', warning: 'warning', debug: 'debug' }
 
@@ -186,8 +194,20 @@ export function electronPage(page) {
   // What the page says, as Electron passes it on. WebKit also writes each answer of 400 or more
   // there ("Failed to load resource: …"), which Chromium keeps to itself: those are left out, as
   // the answers themselves are there to see (session.webRequest.onCompleted).
+  // WebKit also writes a read of the app's own (/api/) that leaving the page cut short as an error
+  // ("Fetch API cannot load … due to access control checks"), where Chromium says nothing; the app
+  // takes the failure itself (side-state.js). Only that one is left out: while the main frame is going
+  // to another page (from its request to its load), same origin as the page being left, under /api/.
+  // A going stopped on its way (will-navigate prevented it, say) leaves the page where it was.
+  let leaving = null
+  const going = request => request.isNavigationRequest() && request.frame() === page.mainFrame()
+  page.on('request', request => { if (going(request)) leaving = new URL(page.url()).origin })
+  page.on('requestfailed', request => { if (going(request)) leaving = null })
+  page.on('load', () => { leaving = null })
   page.on('console', message => {
-    if (!message.text().startsWith('Failed to load resource: ')) emit('console-message', { level: levels[message.type()] ?? 'info', message: message.text() })
+    const text = message.text()
+    if (text.startsWith('Failed to load resource: ') || cutShort(text, leaving)) return
+    emit('console-message', { level: levels[message.type()] ?? 'info', message: text })
   })
   page.on('pageerror', error => emit('console-message', { level: 'error', message: `Uncaught ${error.name}: ${error.message}` }))
   page.on('crash', () => emit('render-process-gone', {}, { reason: 'crashed' }))
