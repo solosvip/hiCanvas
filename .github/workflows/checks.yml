@@ -176,9 +176,9 @@ jobs:
       - if: steps.pick.outputs.ids != '' && runner.os == 'Linux'
         run: sudo chown root:root node_modules/electron/dist/chrome-sandbox && sudo chmod 4755 node_modules/electron/dist/chrome-sandbox
       # Playwright's WebKit, in its own cache outside the project; on Linux with the system's
-      # libraries it needs.
+      # libraries it needs, after putting back the Ubuntu archive a machine may lack (#648).
       - if: contains(steps.pick.outputs.browsers, 'webkit')
-        run: node node_modules/playwright-core/cli.js install ${{ runner.os == 'Linux' && '--with-deps' || '' }} webkit
+        run: node tools/install-webkit.mjs
       - if: steps.pick.outputs.ids != ''
         run: |
           wrap=(); [ "$RUNNER_OS" = Linux ] && wrap=(xvfb-run -a --server-args="-screen 0 1920x1080x24")
@@ -267,7 +267,7 @@ jobs:
         run: sudo chown root:root node_modules/electron/dist/chrome-sandbox && sudo chmod 4755 node_modules/electron/dist/chrome-sandbox
       - run: |
           if node tools/run-native-checks.mjs --only "$TRY" --browsers | grep -qw webkit; then
-            node node_modules/playwright-core/cli.js install ${{ runner.os == 'Linux' && '--with-deps' || '' }} webkit
+            node tools/install-webkit.mjs
           fi
         env:
           TRY: ${{ inputs.try }}
