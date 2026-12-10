@@ -1,7 +1,7 @@
 import './test-sandbox.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { archiveSource, codenameOf, hasUbuntuArchive } from './install-webkit.mjs'
+import { archiveSource, codenameOf, hasUbuntuArchive, playwrightArgs } from './install-webkit.mjs'
 
 // Trimmed `apt-cache policy` from two machines of the same cloud run (#648): one that installed
 // WebKit, and one that had only Microsoft's source and found no library.
@@ -51,4 +51,9 @@ test('the release name is read from os-release', () => {
   assert.equal(codenameOf('NAME="Ubuntu"\nVERSION_ID="26.04"\nVERSION_CODENAME=resolute\nID=ubuntu\n'), 'resolute')
   assert.equal(codenameOf('VERSION_CODENAME="resolute"\n'), 'resolute')
   assert.equal(codenameOf('NAME="Ubuntu"\n'), undefined)
+})
+
+test('Linux installs WebKit with the system libraries it needs, the Mac WebKit alone', () => {
+  assert.deepEqual(playwrightArgs(true), ['node_modules/playwright-core/cli.js', 'install', '--with-deps', 'webkit'])
+  assert.deepEqual(playwrightArgs(false), ['node_modules/playwright-core/cli.js', 'install', 'webkit'])
 })

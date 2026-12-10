@@ -25,6 +25,9 @@ export function archiveSource(codename) {
   ].join('\n')
 }
 
+// On Linux the system libraries WebKit needs come with it; the Mac has them.
+export const playwrightArgs = linux => ['node_modules/playwright-core/cli.js', 'install', ...(linux ? ['--with-deps'] : []), 'webkit']
+
 export const codenameOf = osRelease => /^VERSION_CODENAME=(.*)$/m.exec(osRelease)?.[1].replace(/"/g, '')
 
 function main() {
@@ -38,8 +41,7 @@ function main() {
     }
   }
   // Playwright updates apt's lists again before it installs the libraries.
-  const args = ['node_modules/playwright-core/cli.js', 'install', ...(linux ? ['--with-deps'] : []), 'webkit']
-  execFileSync(process.execPath, args, { stdio: 'inherit' })
+  execFileSync(process.execPath, playwrightArgs(linux), { stdio: 'inherit' })
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) main()
