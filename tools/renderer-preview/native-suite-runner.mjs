@@ -24,7 +24,8 @@ export async function runNativeSuite(suite, context) {
     const opened = await suite.open(execution)
     execution.window = opened.window; execution.prepared = opened.prepared
   } else {
-    execution.window = context.createWindow(suite.key)
+    // Awaited: a WebKit window opens its page asynchronously (webkit-suite.mjs).
+    execution.window = await context.createWindow(suite.key)
     execution.prepared = await suite.prepare?.(execution)
   }
   const { window } = execution

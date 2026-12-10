@@ -1,7 +1,8 @@
 import './test-sandbox.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { browserCache, electronPage, inputState, inputSteps, keyName } from './webkit-page.mjs'
+import { deflateSync } from 'node:zlib'
+import { browserCache, debuggerKey, electronPage, inputState, inputSteps, keyName } from './webkit-page.mjs'
 
 const steps = events => { const state = inputState(); return events.flatMap(event => inputSteps(event, state)) }
 
@@ -82,24 +83,40 @@ function fakePage({ failOn } = {}) {
     if (failOn === method) throw new Error(`${method} 坏了`)
     return later()
   } })
+  const handlers = {}
   return {
     calls, mouse: device('mouse'), keyboard: device('keyboard'),
     evaluate: async script => { calls.push(['evaluate', script]); return later(`ran ${script}`) },
-    screenshot: async options => { calls.push(['screenshot', options]); return later(Buffer.from('png')) },
+    screenshot: async options => { calls.push(['screenshot', options]); return later(picture) },
     goto: async url => { calls.push(['goto', url]); return later() },
+    url: () => 'http://127.0.0.1:1/now', isClosed: () => false,
+    on: (event, handler) => { handlers[event] = handler },
+    fire: (event, value) => handlers[event](value),
   }
 }
+// A 2 by 1 PNG, red then half-clear blue, unfiltered.
+const picture = (() => {
+  const chunk = (kind, body) => {
+    const length = Buffer.alloc(4); length.writeUInt32BE(body.length)
+    return Buffer.concat([length, Buffer.from(kind), body, Buffer.alloc(4)])
+  }
+  const header = Buffer.from([0, 0, 0, 2, 0, 0, 0, 1, 8, 6, 0, 0, 0])
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', header),
+    chunk('IDAT', deflateSync(Buffer.from([0, 255, 0, 0, 255, 0, 0, 255, 128]))), chunk('IEND', Buffer.alloc(0))])
+})()
 
-test('网页替身：输入不等、按顺序排在后来的脚本前面；截图只给 PNG', async () => {
+test('网页替身：输入不等、按顺序排在后来的脚本前面；截图给 PNG，也给 Electron 排法的像素', async () => {
   const fake = fakePage(), page = electronPage(fake)
   await page.loadURL('http://127.0.0.1:1/')
   assert.equal(page.sendInputEvent({ type: 'mouseDown', x: 3, y: 4 }), undefined)
   page.sendInputEvent({ type: 'mouseUp', x: 3, y: 4 })
   await page.insertText('Hi')
   assert.equal(await page.executeJavaScript('1 + 1'), 'ran 1 + 1')
-  const picture = await page.capturePage({ x: 1, y: 2, width: 3, height: 4 })
-  assert.equal(picture.toPNG().toString(), 'png')
-  assert.equal((await page.capturePage()).toPNG().toString(), 'png')
+  const shot = await page.capturePage({ x: 1, y: 2, width: 3, height: 4 })
+  assert.equal(shot.toPNG(), picture)
+  assert.deepEqual(shot.getSize(), { width: 2, height: 1 })
+  assert.deepEqual([...shot.toBitmap()], [0, 0, 255, 255, 255, 0, 0, 128])
+  assert.equal((await page.capturePage()).toPNG(), picture)
   assert.deepEqual(fake.calls, [
     ['goto', 'http://127.0.0.1:1/'],
     ['mouse', 'move', 3, 4], ['mouse', 'down', { button: 'left', clickCount: 1 }], ['mouse', 'move', 3, 4], ['mouse', 'up', { button: 'left', clickCount: 1 }],
@@ -116,6 +133,44 @@ test('网页替身：一个输入出错，之后要的每一样都报这个错�
   await assert.rejects(page.settled(), /down 坏了/)
   assert.ok(!fake.calls.some(([name]) => name === 'evaluate'), JSON.stringify(fake.calls))
   assert.throws(() => page.sendInputEvent({ type: 'mouseEnter', x: 1, y: 1 }), /不认识/)
+})
+
+test('网页替身：控制台照 Electron 的样子转出，WebKit 自己记的出错回应不算；页面崩溃也转出；回应交给 onCompleted', () => {
+  const fake = fakePage(), page = electronPage(fake), heard = [], gone = [], answers = []
+  const listener = detail => heard.push(detail)
+  page.on('console-message', listener).on('render-process-gone', (_event, detail) => gone.push(detail.reason))
+  page.session.webRequest.onCompleted(detail => answers.push(detail))
+  const message = (type, text) => fake.fire('console', { type: () => type, text: () => text })
+  message('error', 'boom'); message('log', 'hello'); message('warning', 'careful')
+  message('error', 'Failed to load resource: the server responded with a status of 409 (Conflict)')
+  fake.fire('pageerror', new TypeError('x is not a function'))
+  fake.fire('crash'); fake.fire('response', { url: () => 'http://127.0.0.1:1/a', status: () => 404 })
+  assert.deepEqual(heard, [
+    { level: 'error', message: 'boom' }, { level: 'info', message: 'hello' }, { level: 'warning', message: 'careful' },
+    { level: 'error', message: 'Uncaught TypeError: x is not a function' },
+  ])
+  assert.deepEqual(gone, ['crashed'])
+  assert.deepEqual(answers, [{ url: 'http://127.0.0.1:1/a', statusCode: 404 }])
+  page.off('console-message', listener); page.session.webRequest.onCompleted(null)
+  message('error', 'later'); fake.fire('response', { url: () => 'http://127.0.0.1:1/b', status: () => 500 })
+  assert.equal(heard.length, 4); assert.equal(answers.length, 1)
+  assert.equal(page.getURL(), 'http://127.0.0.1:1/now'); assert.equal(page.isDestroyed(), false)
+  assert.equal(page.invalidate(), undefined); assert.equal(page.focus(), undefined)
+})
+
+test('调试命令：按键照 Electron 换算，保持焦点不用做，没换算的命令明说', async () => {
+  const fake = fakePage(), page = electronPage(fake)
+  page.debugger.attach(); assert.equal(page.debugger.isAttached(), true)
+  await page.debugger.sendCommand('Emulation.setFocusEmulationEnabled', { enabled: true })
+  await page.debugger.sendCommand('Input.dispatchKeyEvent', { type: 'keyDown', key: 'ArrowRight', code: 'ArrowRight', autoRepeat: false })
+  await page.debugger.sendCommand('Input.dispatchKeyEvent', { type: 'keyUp', key: 'ArrowRight', code: 'ArrowRight' })
+  await page.debugger.sendCommand('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'z', code: 'KeyZ', modifiers: 4 | 8 })
+  assert.deepEqual(fake.calls, [['keyboard', 'down', 'ArrowRight'], ['keyboard', 'up', 'ArrowRight'],
+    ['keyboard', 'down', 'Meta'], ['keyboard', 'down', 'Shift'], ['keyboard', 'down', 'z']])
+  await assert.rejects(page.debugger.sendCommand('Page.printToPDF', {}), /还没换算调试命令 Page\.printToPDF/)
+  page.debugger.detach(); assert.equal(page.debugger.isAttached(), false)
+  assert.deepEqual(debuggerKey({ type: 'keyUp', key: 'a', code: 'KeyA', modifiers: 1 | 2 }), { type: 'keyUp', keyCode: 'a', modifiers: ['alt', 'control'] })
+  assert.throws(() => debuggerKey({ type: 'keyDown', key: 'å', code: 'KeyA', modifiers: 1 }), /按不出打成「å」的 KeyA/)
 })
 
 test('浏览器在 Playwright 的默认缓存里，按账户真正的主目录找，不随测试隔离挪走的 HOME', () => {

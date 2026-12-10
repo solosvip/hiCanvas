@@ -76,12 +76,12 @@ export async function actionsSmoke(target, output) {
   await press('D', ['shift']); await press('Escape'); check((await state()).toolId === 'select' && (await state()).selectedIds.length === 1, '荧光笔空闲Esc错误')
 
   await reset(); await selectThree()
-  contents.debugger.attach('1.3')
-  try {
-    const revision = (await state()).revision
-    for (const type of ['keyDown', 'keyUp']) await contents.debugger.sendCommand('Input.dispatchKeyEvent', { type, key: 'å', code: 'KeyA', modifiers: 1, windowsVirtualKeyCode: 65 })
-    s = await saved(revision)
-  } finally { contents.debugger.detach() }
+  // Option+A types å on a Mac, and the action goes by the key's code. WebKit gets only a key's own
+  // character from Playwright (#622), so that key is made in the page, where the board has the focus.
+  const revision = (await state()).revision
+  await evaluate(`for (const type of ['keydown', 'keyup']) document.activeElement.dispatchEvent(new KeyboardEvent(type,
+    { key: 'å', code: 'KeyA', altKey: true, bubbles: true, cancelable: true, composed: true }));void 0`)
+  s = await saved(revision)
   check(s.selectedIds.every(id => s.actionShapes.find(r => r.id === id).x === 100), 'Option+A特殊字符没有对齐')
   check((await evaluate('window.__actionKeys')).some(e => e.key === 'å' && e.code === 'KeyA' && e.alt), 'Option样本未送达DOM')
   s = await edit(() => press('H', ['shift'])); check(s.toolId === 'select', '多选镜像误切工具')

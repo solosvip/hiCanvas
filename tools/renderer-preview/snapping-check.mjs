@@ -1,33 +1,20 @@
 import '../test-sandbox.mjs'
-import { spawnElectron } from '../electron-launch.mjs'
-import { access, mkdir, mkdtemp, readFile, writeFile, rm } from 'node:fs/promises'
-import { constants } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { mkdir, mkdtemp, readFile, writeFile, rm } from 'node:fs/promises'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { startRendererPreview } from '../renderer-preview.mjs'
+import { runWebKitSuite } from './webkit-suite.mjs'
 
+// Snapping to objects, gaps and the grid while dragging, in WebKit (#622).
 const root = fileURLToPath(new URL('../../', import.meta.url)), output = join(root, '.scratch/snapping-smoke')
-const executable = process.env.HICANVAS_TEST_ELECTRON
-if (!executable) throw new Error('先设置 HICANVAS_TEST_ELECTRON，复用已有 Electron。')
-await access(executable, constants.X_OK); await mkdir(output, { recursive: true })
+await mkdir(output, { recursive: true })
 const run = await mkdtemp(join(output, 'run-'))
-let preview, child, childClosed
+let preview
 try {
   preview = await startRendererPreview({ port: Number(process.env.HICANVAS_SNAPPING_PORT || 43386), watch: false })
   const manifest = join(run, 'manifest.json')
-  await writeFile(manifest, JSON.stringify({ url: preview.url, profile: join(run, 'profile'), output, result: join(output, 'result.json'), snappingOnly: true }))
-  const code = await new Promise((yes, no) => {
-    child = spawnElectron(executable, [resolve(root, 'tools/renderer-preview/electron.mjs'), manifest], { cwd: root })
-    childClosed = new Promise(resolve => child.once('close', resolve))
-    let timedOut = false
-    const timer = setTimeout(() => { timedOut = true; child.kill('SIGKILL') }, 120000)
-    child.once('error', error => { clearTimeout(timer); no(error) })
-    child.once('close', code => { clearTimeout(timer); timedOut ? no(new Error('吸附离屏验证超时。')) : yes(code) })
-  })
-  if (code !== 0) throw new Error('吸附离屏验证失败，见 .scratch/snapping-smoke/result.json。')
+  await writeFile(manifest, JSON.stringify({ url: preview.url, output, result: join(output, 'result.json'), snappingOnly: true }))
+  const code = await runWebKitSuite(manifest, { timeout: 120000, late: '吸附检查超时。' })
+  if (code !== 0) throw new Error('吸附检查失败，见 .scratch/snapping-smoke/result.json。')
   console.log(await readFile(join(output, 'result.json'), 'utf8'))
-} finally {
-  if (child && child.exitCode === null && child.signalCode === null) child.kill('SIGKILL')
-  await childClosed
-  try { await preview?.close() } finally { await rm(run, { recursive: true, force: true }) }
-}
+} finally { try { await preview?.close() } finally { await rm(run, { recursive: true, force: true }) } }
