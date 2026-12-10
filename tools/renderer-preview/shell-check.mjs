@@ -1,6 +1,7 @@
 import '../test-sandbox.mjs'
 import assert from 'node:assert/strict'
-import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs'
 import { userInfo } from 'node:os'
 import { join } from 'node:path'
 import { shellBoard } from './shell-board.mjs'
@@ -12,7 +13,8 @@ import { desktopWords } from '../../desktop/words.mjs'
 // shell keeps out of the person's way (its windows clear and letting clicks through, the app never the
 // active one, a crash ending it quietly). What the WebKit pages of #618 cannot show: the window, the
 // menu, a hicanvas: link, the page's bridge to the shell, the dialogs and panels it shows over the board,
-// the addresses it hands to the browser, and the board saved before the window closes or the app quits.
+// the addresses it hands to the browser, the board's print, and the board saved before the window closes
+// or the app quits.
 // The keyboard, the mouse wheel and the trackpad are ./shell-input-check.mjs's.
 // A slow local service, while `slow` is set: each board save held this long, and dropped when what sent
 // it has gone meanwhile. A shell that quits or closes the window without waiting for the save loses it.
@@ -32,6 +34,20 @@ const corner = async id => (await it.drawn(id)).slice(0, 2).map(Math.round)
 // The crash reports the system keeps for the person, the shell's among them were it to crash for the system.
 const reports = join(userInfo().homedir, 'Library', 'Logs', 'DiagnosticReports')
 const crashReports = () => { try { return readdirSync(reports).filter(name => /^hiCanvas/i.test(name)) } catch { return [] } }
+// How much of a BMP (as sips writes a page) is not white: its share of pixels with a channel under 200.
+function inked(bmp) {
+  const start = bmp.readUInt32LE(10), width = bmp.readInt32LE(18), height = Math.abs(bmp.readInt32LE(22)), bytes = bmp.readUInt16LE(28) / 8
+  const row = Math.ceil(width * bytes / 4) * 4
+  let dark = 0
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const at = start + y * row + x * bytes
+      if (bytes === 4 && bmp[at + 3] === 0) continue
+      if (bmp[at] < 200 || bmp[at + 1] < 200 || bmp[at + 2] < 200) dark++
+    }
+  }
+  return dark / (width * height)
+}
 try {
   // Opened by a hicanvas: link, as the system hands one to the app: the link's board, in a window where
   // Electron's opened (the middle of the main screen, #628), titled as the page is, drawn and running.
@@ -55,12 +71,13 @@ try {
   writeFileSync(join(output, 'opened.png'), (await shell.snapshot()).png)
 
   // The page's bridge to the shell, as Electron's preload gave it (desktop/preload.cjs): the names, the
-  // Skill as the shell set it up, and a frame inside the page refused. One more, the shell's own: the
-  // system's paste for the page's own 粘贴 (#635, ./shell-input-check.mjs), which Electron needed not.
+  // Skill as the shell set it up, and a frame inside the page refused. Two more, the shell's own, which
+  // Electron needed not: the system's paste for the page's own 粘贴 (#635, ./shell-input-check.mjs), and
+  // the page's print (#644, below).
   const bridge = await shell.evaluate(`const desktop = window.hiCanvasDesktop
     return { names: Object.keys(desktop), languages: desktop.systemLanguages, status: await desktop.skillStatus() }`)
   report.bridge = { names: bridge.names, status: bridge.status.status }
-  assert.deepEqual(bridge.names, ['systemLanguages', 'skillStatus', 'chooseSkillDirectory', 'copySkillPrompt', 'setLanguage', 'paste'])
+  assert.deepEqual(bridge.names, ['systemLanguages', 'skillStatus', 'chooseSkillDirectory', 'copySkillPrompt', 'setLanguage', 'paste', 'print'])
   assert.ok(bridge.languages.length && bridge.languages.every(tag => typeof tag === 'string'), '没给页面电脑的语言')
   assert.equal(bridge.status.status, 'installed')
   assert.equal(bridge.status.directory, realpathSync(it.skills))
@@ -162,6 +179,32 @@ try {
   report.browser = toBrowser()
   assert.deepEqual(report.browser.toSorted(), ['http://example.org/b', 'https://example.com/a'])
   assert.equal((await shell.windows()).length, windowsBefore, '应用里多开了窗口')
+
+  // The board's print (#644, PrintSheet.swift): ⌘P on the board hands the print port's sheet to the
+  // shell, which prints it from a page of its own on the board's window. Here it is saved as a PDF in the
+  // check's folder, never shown in the system's panel nor sent to a printer. As Electron's: one page,
+  // upright, on the system's paper, the picture drawn on it.
+  const pdf = join(output, '打印.pdf'), drawn = join(output, '打印.bmp')
+  await shell.expectPanels({ paths: [pdf] })
+  // The page takes the click on a later frame; a key before then finds the board still being pressed.
+  await shell.click(700, 500)
+  await shell.evaluate(`await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))`)
+  await shell.press('p', 35, ['command'])
+  await until(async () => existsSync(pdf) && statSync(pdf).size, Boolean, '⌘P 把画板打印成 PDF')
+  report.print = panels().at(-1)
+  const { kind: printKind, window: printWindow, panel, orientation, paper } = report.print
+  assert.deepEqual({ printKind, printWindow, panel, orientation }, { printKind: 'print', printWindow: (await canvasWindow()).id, panel: true,
+    orientation: 'portrait' }, '打印没在画板窗口上、不弹面板或不是竖放')
+  const printed = readFileSync(pdf, 'latin1')
+  report.pages = printed.match(/\/Type\s*\/Page(?![a-z])/g)?.length ?? 0
+  assert.equal(report.pages, 1, `打印成了 ${report.pages} 页`)
+  const box = printed.match(/\/MediaBox\s*\[\s*([\d.]+)\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)\s*\]/)?.slice(1).map(Number)
+  assert.ok(box, 'PDF 里没有纸张大小')
+  assert.deepEqual([box[2] - box[0], box[3] - box[1]].map(Math.round), paper.map(Math.round), 'PDF 的纸不是系统给的纸')
+  // Not a blank page: the page drawn by the system (sips), and some of it not white.
+  execFileSync('sips', ['-s', 'format', 'bmp', pdf, '--out', drawn], { stdio: 'ignore' })
+  report.inked = inked(readFileSync(drawn))
+  assert.ok(report.inked > 0.001 && report.inked < 0.9, `打印出来不像画板（有色的占 ${report.inked}）`)
 
   // A drag with the mouse on a slow service, and at once ⌘Q: the page has its go at the key and leaves it
   // to the menu, and the app ends only once the board is saved (applicationShouldTerminate).
