@@ -183,7 +183,7 @@ test('WebKit 只装在要用它的机器上，经 install-webkit.mjs（Linux 连
   assert.deepEqual(nativeChecks.filter(check => check.browser === 'webkit').map(check => check.id).sort(),
     ['actions', 'command-1', 'command-2', 'command-3', 'command-4', 'connection-1', 'connection-2', 'connection-3', 'connection-4', 'draw',
       'eraser', 'focus-1', 'focus-2', 'frame', 'host', 'laser', 'minimap', 'note', 'selection-semantics-1', 'selection-semantics-2', 'snapping', 'theme',
-      'typing-1', 'typing-2', 'typing-3', 'typing-4', 'typing-5', 'typing-6'])
+      'typing-1', 'typing-2', 'typing-3', 'typing-4', 'typing-5', 'typing-6', 'typing-7'])
   // The Swift shell's own checks (#621) need no browser, and run only on the Mac that does the work.
   assert.deepEqual(nativeChecks.filter(check => check.browser === 'swift').map(check => [check.id, check.where]),
     [['shell', 'local'], ['shell-input', 'local']])

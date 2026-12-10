@@ -59,7 +59,12 @@ export function createTextEditingView(element, store, callbacks = {}, theme = 'l
     room.dataset.textRoom = ''
     room.addEventListener('mousedown', event => {
       event.preventDefault()
-      if (event.button === 0 && !view.editor.view.composing) select(view).focus(null, { scrollIntoView: false }).run()
+      if (event.button !== 0 || view.editor.view.composing) return
+      // The words have the focus back before their selection is made: an open link panel applies its
+      // address as the focus leaves it (text-toolbar.js), and a change made before then no longer fits
+      // the text. WebKit focuses at once inside TipTap's focus command, Chromium a frame later (#650).
+      view.editor.view.focus()
+      select(view).focus(null, { scrollIntoView: false }).run()
     })
     view.node.prepend(room)
     return room
