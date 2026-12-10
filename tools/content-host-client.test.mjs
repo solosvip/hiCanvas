@@ -85,6 +85,20 @@ test('生成网页只用内容实例，data URL解码后登记且卸载只撤销
   assert.throws(()=>frame.bind({}),/内容实例已失效/)
   assert.equal(on.calls.filter(call=>call.method==='DELETE').length,1)
 })
+// 页面是 no-referrer：'same-origin' 模式的写请求在系统 WebKit 里带 Origin: null，服务当外来请求拒掉，内容页一个都出不来（#654）。
+test('登记和撤销内容实例按 cors 模式发到本页自己的地址，带同源凭据、不跟重定向，系统 WebKit 里也带得上本页来源（#654）',async()=>{
+  const loaders=[[false,fetcher=>loadGeneratedFrame('<h1>x</h1>',{fetcher})],[true,fetcher=>renderer.loadGistFrame('abc012',{fetcher})]]
+  for(const [gist,load] of loaders){
+    const on=transport({gist}),frame=await load(on.fetcher)
+    await frame.dispose()
+    const writes=on.calls.filter(call=>call.method!==undefined&&call.method!=='GET')
+    assert.deepEqual(writes.map(call=>call.method),['POST','DELETE'])
+    for(const call of writes){
+      assert.equal(call.url,'/api/content-host/instances')
+      assert.deepEqual([call.mode,call.credentials,call.redirect],['cors','same-origin','error'])
+    }
+  }
+})
 test('同页并发挂载共用启动信息，取消一个挂载不取消其余挂载的启动请求',async t=>{
   const original=transport(),abort=new AbortController()
   const continuations=[],healthSignals=[]

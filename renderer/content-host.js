@@ -39,7 +39,10 @@ async function loadFrame(body,{signal,fetcher,kind='generated',onInvalidated,lan
   const endpoint='/api/content-host/instances'
   async function request(method,body,keepalive=false){
     const headers={'content-type':'application/json','x-hicanvas-client':'1',...language&&{'x-hicanvas-language':language}}
-    const response=await fetcher(endpoint,{method,credentials:'same-origin',mode:'same-origin',redirect:'error',headers,
+    // 'cors', not 'same-origin', as the canvas's other writes: under the page's no-referrer, system WebKit
+    // sends a 'same-origin' POST with Origin: null, which the service refuses as not from this page (#654).
+    // The endpoint is this page's own path and redirects are errors, so it still goes nowhere else.
+    const response=await fetcher(endpoint,{method,credentials:'same-origin',mode:'cors',redirect:'error',headers,
       body:JSON.stringify(body),keepalive,signal:keepalive?undefined:AbortSignal.timeout(15000)})
     if(!response.ok)throw renderError('content.requestFailed',[response.status])
     return response.json()
