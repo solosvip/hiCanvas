@@ -61,7 +61,7 @@ const placeOf = id => Object.keys(places).find(where => places[where].includes(i
 // follow in #622), or the Swift shell's own (#621), which needs no browser. The cloud installs only
 // what a machine's checks need (--browsers).
 const webkit = ['host', 'frame', 'eraser', 'actions', 'snapping', 'note', 'laser', 'theme', 'selection-semantics-1', 'selection-semantics-2',
-  'connection-1', 'connection-2', 'connection-3', 'connection-4', 'draw']
+  'connection-1', 'connection-2', 'connection-3', 'connection-4', 'draw', 'command-1', 'command-2', 'command-3', 'command-4']
 const swift = ['shell', 'shell-input']
 const browserOf = id => webkit.includes(id) ? 'webkit' : swift.includes(id) ? 'swift' : 'electron'
 export const nativeChecks = [
