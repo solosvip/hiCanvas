@@ -20,12 +20,13 @@ import ShellCore
     endQuietly()
   }
 
-  /// What is on the shell's clipboard: each kind it holds, its text and its HTML.
+  /// What is on the shell's clipboard: each kind it holds, its text, its HTML and its picture (PNG, base64).
   static func read() throws -> [String: Any] {
     let board = try own()
     return [
       "name": board.name.rawValue, "types": board.types?.map(\.rawValue) ?? [],
       "text": board.string(forType: .string) ?? NSNull(), "html": board.string(forType: .html) ?? NSNull(),
+      "png": board.data(forType: .png)?.base64EncodedString() ?? NSNull(),
     ]
   }
 
