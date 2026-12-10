@@ -173,7 +173,7 @@ test('云端按改动挑 (#329)：PR 按 main 的记录挑，main 全跑并记�
   assert.match(alarm, /issues: write[\s\S]*node tools\/main-alarm\.mjs "\$NEEDS"\n\s+env:\n\s+NEEDS: \$\{\{ toJSON\(needs\) \}\}/)
 })
 
-test('WebKit 只装在要用它的机器上，经 install-webkit.mjs（Linux 连系统库、缺 Ubuntu 源先补，#648）；宿主检查（#618）和前六批（#622）已搬过去', () => {
+test('WebKit 只装在要用它的机器上，经 install-webkit.mjs（Linux 连系统库、缺 Ubuntu 源先补，#648）；宿主检查（#618）、前六批（#622）和视频第一帧（#661）已搬过去', () => {
   const install = /node tools\/install-webkit\.mjs\n/.source
   const listed = /echo "browsers=\$\(node tools\/run-native-checks\.mjs --only "\$ids" --browsers\)" >> "\$GITHUB_OUTPUT"; fi\n/
   assert.match(job('native'), new RegExp(`if \\[ -n "\\$ids" \\]; then ${listed.source}`))
@@ -183,7 +183,7 @@ test('WebKit 只装在要用它的机器上，经 install-webkit.mjs（Linux 连
   assert.deepEqual(nativeChecks.filter(check => check.browser === 'webkit').map(check => check.id).sort(),
     ['actions', 'command-1', 'command-2', 'command-3', 'command-4', 'connection-1', 'connection-2', 'connection-3', 'connection-4', 'copy-image', 'draw',
       'eraser', 'focus-1', 'focus-2', 'frame', 'host', 'laser', 'minimap', 'note', 'selection-semantics-1', 'selection-semantics-2', 'snapping', 'theme',
-      'typing-1', 'typing-2', 'typing-3', 'typing-4', 'typing-5', 'typing-6', 'typing-7'])
+      'typing-1', 'typing-2', 'typing-3', 'typing-4', 'typing-5', 'typing-6', 'typing-7', 'video-frames'])
   // The Swift shell's own checks (#621) need no browser, and run only on the Mac that does the work.
   assert.deepEqual(nativeChecks.filter(check => check.browser === 'swift').map(check => [check.id, check.where]),
     [['shell', 'local'], ['shell-input', 'local']])
