@@ -57,7 +57,7 @@ const places = {
 const placeOf = id => Object.keys(places).find(where => places[where].includes(id)) ?? 'linux'
 // The page each opens: Electron's, or WebKit's for those moved to it (#618, ADR 0025; the rest
 // follow in #622). The cloud installs only what a machine's checks need (--browsers).
-const webkit = ['host']
+const webkit = ['host', 'frame', 'eraser', 'actions', 'snapping', 'note', 'laser']
 export const nativeChecks = [
   ['selection-semantics-1', 'selection-semantics', [], '1/2'], ['selection-semantics-2', 'selection-semantics', [], '2/2'], ['outlines-1', 'outlines', [], '1/3'], ['outlines-2', 'outlines', [], '2/3'], ['outlines-3', 'outlines', [], '3/3'], ['details'], ['theme'], ['image', 'image', ['--port']],
   ['text'], ['text-format', 'text', ['--format']], ...[1, 2, 3, 4, 5, 6, 7].map(part => [`typing-${part}`, 'text', ['--typing'], `${part}/7`]),

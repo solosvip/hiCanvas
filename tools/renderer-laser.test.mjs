@@ -36,7 +36,7 @@ test('激光圆头路径使用设计令牌反缩放线宽，单击留点，空�
   for (const zoom of [.5, 1, 2]) {
     const html = renderToStaticMarkup(createElement(LaserOverlay, { item, zoom }))
     assert.match(html, /data-overlay-kind="laser"/)
-    assert.match(html, /M20,30 L20,30/)
+    assert.ok(html.includes(`d="M20,30 L${20 + .01 / zoom},30"`), html)
     assert.match(html, /stroke-linecap="round"/)
     assert.match(html, /var\(--color-overlay-laser-stroke\)/)
     assert.ok(html.includes(`calc(var(--spacing-overlay-laser-stroke) * 1 / ${zoom})`))

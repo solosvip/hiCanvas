@@ -173,14 +173,15 @@ test('云端按改动挑 (#329)：PR 按 main 的记录挑，main 全跑并记�
   assert.match(alarm, /issues: write[\s\S]*node tools\/main-alarm\.mjs "\$NEEDS"\n\s+env:\n\s+NEEDS: \$\{\{ toJSON\(needs\) \}\}/)
 })
 
-test('WebKit 只装在要用它的机器上，Linux 连它要的系统库一起装；宿主检查先搬过去 (#618)', () => {
+test('WebKit 只装在要用它的机器上，Linux 连它要的系统库一起装；宿主检查（#618）和第一批（#622）已搬过去', () => {
   const install = /node node_modules\/playwright-core\/cli\.js install \$\{\{ runner\.os == 'Linux' && '--with-deps' \|\| '' \}\} webkit\n/.source
   const listed = /echo "browsers=\$\(node tools\/run-native-checks\.mjs --only "\$ids" --browsers\)" >> "\$GITHUB_OUTPUT"; fi\n/
   assert.match(job('native'), new RegExp(`if \\[ -n "\\$ids" \\]; then ${listed.source}`))
   assert.match(job('native'), new RegExp(`- if: contains\\(steps\\.pick\\.outputs\\.browsers, 'webkit'\\)\\n\\s+run: ${install}`))
   assert.match(job('try'), new RegExp(`node tools/run-native-checks\\.mjs --only "\\$TRY" --browsers \\| grep -qw webkit; then\\n\\s+${install}`))
   assert.ok(nativeChecks.every(check => ['electron', 'webkit'].includes(check.browser)))
-  assert.deepEqual(nativeChecks.filter(check => check.browser === 'webkit').map(check => check.id), ['host'])
+  assert.deepEqual(nativeChecks.filter(check => check.browser === 'webkit').map(check => check.id).sort(),
+    ['actions', 'eraser', 'frame', 'host', 'laser', 'note', 'snapping'])
   assert.deepEqual(browsersFor(nativeChecks), ['electron', 'webkit'])
   assert.deepEqual(browsersFor(nativeChecks.filter(check => check.id === 'host')), ['webkit'])
   assert.deepEqual(browsersFor([]), [])

@@ -60,6 +60,10 @@ export async function snappingSmoke(target, output) {
     url.search = `?gallery=snapping&snapCase=${mode}&snapping=${Number(enabled)}&grid=${Number(grid)}&edgeScrolling=0`;
     await target.loadURL(url.href);
     await until(s => s?.ready, '就绪');
+    // The preview's own bar of buttons is not part of this check. Out of the way, as the other checks
+    // that press near the bottom put it: on Linux, WebKit's Chinese fonts are wider, and the bar wraps
+    // onto a second row over the shapes pressed at 200% (#622).
+    await evaluate("document.head.append(Object.assign(document.createElement('style'),{textContent:'body > :not(#canvas){visibility:hidden}'}));void 0");
     await evaluate(`window.__HICANVAS_RENDERER_PREVIEW__.resetCamera({x:0,y:0,z:${zoom}});document.querySelector('#canvas').focus();void 0`);
     await delay(60);
     check((await state()).snappingPreferences.enabled === enabled, '吸附偏好没有传到会话');

@@ -25,7 +25,12 @@ test('覆盖层内部校验复制擦除ID和尾迹，拒绝坏坐标/ID/宽度�
 test('尾迹宽度随视角反比换算，点击淡化不画空尾迹，收尾倍率通过同一令牌', () => {
   const [item] = checkedOverlays([{ kind: 'eraser', ids: [], points: [{ x: 20, y: 30 }], tailScale: .5 }])
   const html = renderToStaticMarkup(createElement(EraserOverlay, { item, zoom: 2 }))
-  assert.match(html, /M20,30 L20,30/); assert.match(html, /stroke-linecap="round"/)
+  // A dot is a segment of a hundredth of a screen pixel: WebKit paints one of no length twice over (#622).
+  assert.match(html, /d="M20,30 L20.005,30"/); assert.match(html, /stroke-linecap="round"/)
+  const [still] = checkedOverlays([{ kind: 'eraser', ids: [], points: [{ x: 20, y: 30 }, { x: 20, y: 30 }] }])
+  assert.match(renderToStaticMarkup(createElement(EraserOverlay, { item: still, zoom: 1 })), /d="M20,30 L20.01,30"/)
+  const [moved] = checkedOverlays([{ kind: 'eraser', ids: [], points: [{ x: 20, y: 30 }, { x: 20, y: 31 }] }])
+  assert.match(renderToStaticMarkup(createElement(EraserOverlay, { item: moved, zoom: 1 })), /d="M20,30 L20,31"/)
   assert.match(html, /calc\(var\(--spacing-overlay-eraser-stroke\) \* 0.5 \/ 2\)/)
   assert.equal(renderToStaticMarkup(createElement(EraserOverlay, { item: { ...item, points: [] }, zoom: 1 })), '')
 })

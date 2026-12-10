@@ -18,6 +18,14 @@ export function checkedTrailPoints(value, maxPoints, label) {
 export function TrailOverlay({ item, zoom, checkPaint }) {
   if (!item.points.length) return null
   const first = item.points[0], path = item.points.map((p, i) => `${i ? 'L' : 'M'}${p.x},${p.y}`).join(' ')
+  // A trail still on one spot is a round dot. WebKit paints a path of no length with round caps
+  // twice over, its colour twice as strong (tried 2026-12-10, #622), so the dot is a segment too
+  // short to see: a hundredth of a screen pixel.
+  const still = item.points.every(p => p.x === first.x && p.y === first.y)
+  const d = still ? `M${first.x},${first.y} L${first.x + 0.01 / zoom},${first.y}` : path
+  const width = `calc(var(--spacing-overlay-${item.kind}-stroke) * ${item.tailScale ?? 1} / ${zoom})`
   return h('svg', { ref: checkPaint, 'data-overlay-kind': item.kind, 'data-overlay-id': item.id, 'aria-hidden': true, width: '100%', height: '100%', style: { position: 'absolute', left: 'var(--spacing-none)', top: 'var(--spacing-none)', overflow: 'visible', pointerEvents: 'none' } },
-    h('path', { d: item.points.length === 1 ? `${path} L${first.x},${first.y}` : path, fill: 'none', stroke: `var(--color-overlay-${item.kind}-stroke)`, strokeLinecap: 'round', strokeLinejoin: 'round', style: { strokeWidth: `calc(var(--spacing-overlay-${item.kind}-stroke) * ${item.tailScale ?? 1} / ${zoom})` } }))
+    h('path', {
+      d, fill: 'none', stroke: `var(--color-overlay-${item.kind}-stroke)`, strokeLinecap: 'round', strokeLinejoin: 'round', style: { strokeWidth: width },
+    }))
 }
