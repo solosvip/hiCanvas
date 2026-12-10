@@ -47,17 +47,21 @@ const englishIds = Array.from({ length: englishShares }, (_, i) => `english-layo
 // style-panel, image-toolbar, video-toolbar, page-toolbar, slides-toolbar, link-dialog, film-bar,
 // generation-panel, screen-reader, host-menu, slides-show, draft-panel, film-panel, slides-panel and embed-dialog compare
 // the interface with readings of the old one taken on this Mac, text widths included, so they run where its fonts are
-// (#437, #438, #442, #439, #457, #458, #459, #440, #441, #443, #510, #447, #498, #446).
+// (#437, #438, #442, #439, #457, #458, #459, #440, #441, #443, #510, #447, #498, #446). shell starts the
+// Swift shell itself (#621), which only a Mac runs and only the Mac that does the work builds now.
 const places = {
   mac: ['outlines-1', 'outlines-2', 'outlines-3'],
   local: ['text', 'details', 'ui-kit', 'toolbar', 'navigation', 'quick-actions', 'main-menu', 'preferences', 'shortcuts-dialog', 'context-menu',
     'style-panel', 'image-toolbar', 'video-toolbar', 'page-toolbar', 'slides-toolbar', 'link-dialog', 'film-bar', 'generation-panel',
-    'screen-reader', 'host-menu', 'slides-show', 'draft-panel', 'film-panel', 'slides-panel', 'embed-dialog', ...smokeIds, ...englishIds],
+    'screen-reader', 'host-menu', 'slides-show', 'draft-panel', 'film-panel', 'slides-panel', 'embed-dialog', ...smokeIds, ...englishIds,
+    'shell'],
 }
 const placeOf = id => Object.keys(places).find(where => places[where].includes(id)) ?? 'linux'
 // The page each opens: Electron's, or WebKit's for those moved to it (#618, ADR 0025; the rest
-// follow in #622). The cloud installs only what a machine's checks need (--browsers).
-const webkit = ['host', 'frame', 'eraser', 'actions', 'snapping', 'note', 'laser']
+// follow in #622), or the Swift shell's own (#621), which needs no browser. The cloud installs only
+// what a machine's checks need (--browsers).
+const webkit = ['host', 'frame', 'eraser', 'actions', 'snapping', 'note', 'laser'], swift = ['shell']
+const browserOf = id => webkit.includes(id) ? 'webkit' : swift.includes(id) ? 'swift' : 'electron'
 export const nativeChecks = [
   ['selection-semantics-1', 'selection-semantics', [], '1/2'], ['selection-semantics-2', 'selection-semantics', [], '2/2'], ['outlines-1', 'outlines', [], '1/3'], ['outlines-2', 'outlines', [], '2/3'], ['outlines-3', 'outlines', [], '3/3'], ['details'], ['theme'], ['image', 'image', ['--port']],
   ['text'], ['text-format', 'text', ['--format']], ...[1, 2, 3, 4, 5, 6, 7].map(part => [`typing-${part}`, 'text', ['--typing'], `${part}/7`]),
@@ -84,9 +88,10 @@ export const nativeChecks = [
   ['film-panel', 'readings', ['film-panel']],
   ['slides-panel', 'readings', ['slides-panel']],
   ['embed-dialog', 'readings', ['embed-dialog']],
+  ['shell'],
   ...smokeIds.map((id, i) => [id, 'renderer-smoke', [], `${i + 1}/${smokeShares}`]),
   ...englishIds.map((id, i) => [id, 'english-layout', [], `${i + 1}/${englishShares}`]),
-].map(([id, file = id, args = [], part]) => ({ id, file, args, part, where: placeOf(id), browser: webkit.includes(id) ? 'webkit' : 'electron' }))
+].map(([id, file = id, args = [], part]) => ({ id, file, args, part, where: placeOf(id), browser: browserOf(id) }))
 // The browsers some checks need, in a fixed order, for the cloud to install those only.
 export const browsersFor = checks => ['electron', 'webkit'].filter(browser => checks.some(check => check.browser === browser))
 
@@ -94,7 +99,7 @@ export const browsersFor = checks => ['electron', 'webkit'].filter(browser => ch
 // with the old interface's readings are told theirs by name, every part on the list (#457).
 const ports = ['SELECTION', 'DETAILS', 'OUTLINES', 'THEME', 'BOOKMARK_MEDIA', 'ACTION', 'ANNOTATION', 'CLIPBOARD', 'CONNECTION', 'CLIP',
   'EMBED', 'COPY_IMAGE', 'DRAW', 'ERASER', 'EXPORT', 'FLATTEN', 'SHAPE_LINK', 'LASER', 'PRINT', 'FRAME', 'MINIMAP', 'SLIDES', 'FOCUS',
-  'SNAPPING', 'NOTE', 'TEXT', 'CONTROL_CLIPBOARD', 'RECORD_CONFLICTS', 'RESOURCE_CONFLICTS', 'HOST', 'UI_KIT', 'TOOLBAR']
+  'SNAPPING', 'NOTE', 'TEXT', 'CONTROL_CLIPBOARD', 'RECORD_CONFLICTS', 'RESOURCE_CONFLICTS', 'HOST', 'UI_KIT', 'TOOLBAR', 'SHELL']
   .map(name => `HICANVAS_${name}_PORT`).concat(Object.keys(readingParts).map(portVariable))
 const system = process.platform === 'darwin' ? 'mac' : 'linux'
 // Which work copy, branch and commit a run was on, for the evidence a failure keeps.

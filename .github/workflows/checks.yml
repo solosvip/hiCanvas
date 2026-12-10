@@ -230,6 +230,9 @@ jobs:
         with:
           node-version: '24'
       - run: swift test --package-path desktop/mac
+      # The checks' control port (#621): in the development build, and none of it in the release build packing ships.
+      - run: swift build --package-path desktop/mac && node tools/shell-control.mjs --present desktop/mac/.build/debug/hiCanvas
+      - run: swift build -c release --package-path desktop/mac && node tools/shell-control.mjs --absent desktop/mac/.build/release/hiCanvas
 
   # One machine for the checks named by hand (#345): to move the Mac's checks to the cloud
   # one by one, or to chase one that fails now and then. The rest of the run is left out.

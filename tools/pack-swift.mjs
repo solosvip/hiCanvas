@@ -13,6 +13,7 @@ import { NOTICES_DIRECTORY, RUNTIMES } from './third-party-notices.mjs'
 import { requireNotices, signingIdentity, stageApp } from './desktop-stage.mjs'
 import { bundledNode, nodeCompiles } from './bundled-node.mjs'
 import { infoPlist } from './swift-shell.mjs'
+import { holdControlPort } from './shell-control.mjs'
 
 export const appBundleId = 'com.suxingxing.hicanvas'
 
@@ -36,6 +37,8 @@ export async function packSwift() {
   execFileSync('swift', ['build', '-c', 'release', '--package-path', packageDirectory], { stdio: 'inherit' })
   const built = execFileSync('swift', ['build', '-c', 'release', '--package-path', packageDirectory, '--show-bin-path'], { encoding: 'utf8' })
   const binary = join(built.trim(), 'hiCanvas')
+  // The checks' control port is in the development build only (#621).
+  holdControlPort(binary, false)
   const out = join(root, 'build', 'swift'), app = join(out, 'hiCanvas.app'), contents = join(app, 'Contents')
   const resources = join(contents, 'Resources'), notices = join(resources, NOTICES_DIRECTORY)
   rmSync(out, { recursive: true, force: true })

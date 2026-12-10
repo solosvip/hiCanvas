@@ -29,6 +29,9 @@ import WebKit
   }
 
   func applicationDidFinishLaunching(_ notification: Notification) {
+    #if DEBUG
+    if ControlPort.enabled { ControlPort.start() }
+    #endif
     Task { await open() }
   }
 
@@ -111,7 +114,11 @@ import WebKit
 
   // The page's storage, kept apart for each settings folder as Electron kept it in its own.
   private static func store(for directory: String) -> WKWebsiteDataStore {
-    WKWebsiteDataStore(forIdentifier: StoreIdentity.uuid(for: directory))
+    #if DEBUG
+    // A check's run leaves no storage behind (#621).
+    if ControlPort.enabled { return .nonPersistent() }
+    #endif
+    return WKWebsiteDataStore(forIdentifier: StoreIdentity.uuid(for: directory))
   }
 
   // The links are the packed app's to take (its Info.plist names the scheme); the bundle built while
@@ -194,6 +201,9 @@ import WebKit
   }
 
   func report(_ error: any Error) {
+    #if DEBUG
+    if ControlPort.enabled { return ControlPort.reported(Self.said(error)) }
+    #endif
     let alert = NSAlert()
     alert.alertStyle = .critical
     alert.messageText = words?.cannotOpen ?? "hiCanvas"

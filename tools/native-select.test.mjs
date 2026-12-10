@@ -345,6 +345,10 @@ test('执行记录：有进程没写下记录、或记下了出错，整份记�
   await assert.rejects(readCoverage(root, folder), /没记全/)
   writeFileSync(join(folder, 'page', 'page-7-1.json'), JSON.stringify({ scripts: [], lost: ['http://127.0.0.1:43400/renderer/bounds.js'], failures: [], content: 0 }))
   assert.deepEqual([...(await readCoverage(root, folder)).unknown], ['renderer/bounds.js'])
+  // What the Swift shell ran (#621), which cannot say which lines: each of its files as a whole.
+  const whole = ['desktop/mac/Package.swift', 'desktop/mac/Sources/hiCanvas/Shell.swift']
+  writeFileSync(join(folder, 'page', 'page-7-1.json'), JSON.stringify({ scripts: [], lost: [], failures: [], content: 0, whole }))
+  assert.deepEqual([...(await readCoverage(root, folder)).unknown], whole)
   writeFileSync(join(folder, 'node', 'started-8'), '')
   await assert.rejects(readCoverage(root, folder), /1 个进程没写下执行记录/)
   writeFileSync(join(folder, 'node', 'coverage-8-1-0.json'), JSON.stringify({ result: [] }))

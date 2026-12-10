@@ -184,6 +184,8 @@ export async function readCoverage(root, folder) {
     const page = JSON.parse(readFileSync(join(folder, 'page', name), 'utf8'))
     if (page.failures.length) throw new Error(`页面没记全：${page.failures[0].error}`)
     content += page.content
+    // Files a check ran that cannot say which lines (the Swift shell's, #621): each as a whole.
+    for (const path of page.whole ?? []) { const own = ownPath(root, join(root, path)); if (own) unknown.add(own) }
     // Loaded, but gone before what it ran could be taken: as a whole.
     for (const url of page.lost) { const path = served(root, url); if (path) unknown.add(path); else if (path === false) foreign(url, null) }
     for (const { url, text, takes } of page.scripts) {
