@@ -47,7 +47,17 @@ import ShellCore
     if let message = options.message { panel.message = message }
     if let label = options.buttonLabel, !label.isEmpty { panel.prompt = label }
     if let path = options.defaultPath, !path.isEmpty { panel.directoryURL = URL(filePath: path, directoryHint: .isDirectory) }
+    return await choose(panel, on: window)?.map(\.path)
+  }
+
+  /// A save or open panel, a sheet on `window` when it is showing, else a dialog of its own: what the
+  /// person chose (a save panel's one place), or nil when they cancelled.
+  static func choose(_ panel: NSSavePanel, on window: NSWindow?) async -> [URL]? {
+    #if DEBUG
+    if ControlPort.enabled { return ControlPanels.chosen(panel) }
+    #endif
     let response = if let window, window.isVisible { await panel.beginSheetModal(for: window) } else { panel.runModal() }
-    return response == .OK ? panel.urls.map(\.path) : nil
+    guard response == .OK else { return nil }
+    return (panel as? NSOpenPanel)?.urls ?? panel.url.map { [$0] }
   }
 }

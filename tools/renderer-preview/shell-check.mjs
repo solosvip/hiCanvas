@@ -1,6 +1,6 @@
 import '../test-sandbox.mjs'
 import assert from 'node:assert/strict'
-import { readdirSync, realpathSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { userInfo } from 'node:os'
 import { join } from 'node:path'
 import { shellBoard } from './shell-board.mjs'
@@ -11,8 +11,9 @@ import { desktopWords } from '../../desktop/words.mjs'
 // it, under its control port (tools/shell-control.mjs), on a synthetic board (./shell-board.mjs); the
 // shell keeps out of the person's way (its windows clear and letting clicks through, the app never the
 // active one, a crash ending it quietly). What the WebKit pages of #618 cannot show: the window, the
-// menu, a hicanvas: link, the page's bridge to the shell, and the board saved before the window closes or
-// the app quits. The keyboard, the mouse wheel and the trackpad are ./shell-input-check.mjs's.
+// menu, a hicanvas: link, the page's bridge to the shell, the dialogs and panels it shows over the board,
+// the addresses it hands to the browser, and the board saved before the window closes or the app quits.
+// The keyboard, the mouse wheel and the trackpad are ./shell-input-check.mjs's.
 // A slow local service, while `slow` is set: each board save held this long, and dropped when what sent
 // it has gone meanwhile. A shell that quits or closes the window without waiting for the save loses it.
 const SLOW_MS = 1500
@@ -88,6 +89,80 @@ try {
   await shell.perform(['视图', '实际大小'])
   await until(zoom, value => value === 1, '菜单「实际大小」')
 
+  // What the shell asks the person on the board's window (ShellDialogs, WebPanels): its alerts, read
+  // and pressed on the port's clear window; the save and open panels, which the system draws where the
+  // port cannot reach, told and answered as the check says (ControlPanels.swift); never the person's
+  // folders. A file the page hands over is saved where the person said, or nowhere when they cancel.
+  const saved = join(output, 'saved'), moved = join(output, 'other-skills'), skill = desktopWords('zh-cn').skill
+  for (const folder of [saved, moved]) mkdirSync(folder, { recursive: true })
+  const panels = () => shell.events.filter(event => event.event === 'panel')
+  const handOver = name => shell.evaluate(`const link = document.createElement('a')
+    link.href = URL.createObjectURL(new Blob(['合成导出'], { type: 'text/plain' }))
+    link.download = name
+    link.click()`, { name })
+  const target = join(saved, '存到这里.txt')
+  await shell.expectPanels({ paths: [target] })
+  await handOver('导出.txt')
+  await until(async () => existsSync(target) && readFileSync(target, 'utf8'), text => text === '合成导出', '页面交出的文件存到选的位置')
+  report.savePanel = panels()[0]
+  assert.equal(report.savePanel.kind, 'save')
+  assert.equal(report.savePanel.name, '导出.txt', '存储面板里不是页面给的文件名')
+  assert.match(report.savePanel.directory, /\/Downloads$/, '存储面板不是先开在「下载」')
+  await handOver('不要了.txt')
+  await until(async () => panels().length, count => count === 2, '第二次交出文件也问存哪')
+  await new Promise(resolve => setTimeout(resolve, 500))
+  assert.deepEqual(readdirSync(saved), ['存到这里.txt'], '取消了也存了文件')
+
+  // The menu's AI 接入: the Skill's dialog, then the folder it is put in changed through the open panel.
+  const skillStatus = () => shell.evaluate('return await window.hiCanvasDesktop.skillStatus()')
+  const deployed = await skillStatus()
+  const access = async () => {
+    await shell.perform(['hiCanvas', desktopWords('zh-cn').menu.ai])
+    return until(() => shell.alert(), Boolean, '「AI 接入」的对话框挂在画板窗口上')
+  }
+  report.access = await access()
+  assert.deepEqual(report.access.texts, [skill.deployed, skill.folder(deployed.destination)])
+  assert.deepEqual(report.access.buttons.toSorted(), [skill.close, skill.copy, skill.change].toSorted())
+  // Electron's defaultId and cancelId are both 关闭: Escape presses it, as there (ShellDialogs).
+  assert.equal(report.access.cancel, skill.close)
+  await shell.pressAlert(skill.copy)
+  await until(() => shell.alert(), value => value === null, '按「复制接入指令」关掉对话框')
+  await until(async () => (await shell.clipboard()).text, text => text?.includes(deployed.guidePath), '接入指令放上外壳自己的剪贴板')
+  await shell.expectPanels({ paths: [moved] })
+  await access()
+  await shell.pressAlert(skill.change)
+  await until(skillStatus, status => status.directory === moved, 'Skill 换到在面板里选的目录')
+  report.folderPanel = panels().at(-1)
+  const { kind, title, prompt, folders, files, many, createsFolders, directory } = report.folderPanel
+  assert.deepEqual({ kind, title, prompt, folders, files, many, createsFolders, directory },
+    { kind: 'open', title: skill.chooseTitle, prompt: skill.chooseButton, folders: true, files: false, many: false, createsFolders: true,
+      directory: realpathSync(it.skills) })
+  assert.ok(existsSync(join(moved, 'hicanvas', 'SKILL.md')), '选的目录里没有部署好的 Skill')
+  await access()
+  await shell.pressAlert(skill.change)
+  await until(async () => panels().length, count => count === 4, '再换一次目录的面板')
+  assert.deepEqual(panels()[3].answer, { cancel: true })
+  // Cancelled, as in Electron (desktop/skill-setup.mjs): the Skill left where it is, counted skipped until the app next opens.
+  assert.equal((await until(skillStatus, status => status.status !== 'installed', '在面板里取消')).status, 'deferred')
+  assert.ok(existsSync(join(moved, 'hicanvas', 'SKILL.md')), '取消后 Skill 不在原处了')
+
+  // New windows: none in the app; a web address goes to the browser, told here rather than opened; any
+  // other address goes nowhere (desktop/navigation.mjs externalLink).
+  const windowsBefore = (await shell.windows()).length
+  const handed = await shell.evaluate(`const given = ['file:///etc/hosts', 'javascript:void 0', 'https://example.com/a'].map(address => window.open(address))
+    const link = Object.assign(document.createElement('a'), { href: 'http://example.org/b', target: '_blank' })
+    document.body.append(link)
+    link.click()
+    link.remove()
+    return given.map(value => value === null)`)
+  assert.deepEqual(handed, [true, true, true], '页面拿到了新窗口')
+  const toBrowser = () => shell.events.filter(event => event.event === 'open').map(event => event.url)
+  await until(async () => toBrowser(), urls => urls.length === 2, '两个网址交给浏览器')
+  await new Promise(resolve => setTimeout(resolve, 500))
+  report.browser = toBrowser()
+  assert.deepEqual(report.browser.toSorted(), ['http://example.org/b', 'https://example.com/a'])
+  assert.equal((await shell.windows()).length, windowsBefore, '应用里多开了窗口')
+
   // A drag with the mouse on a slow service, and at once ⌘Q: the page has its go at the key and leaves it
   // to the menu, and the app ends only once the board is saved (applicationShouldTerminate).
   assert.deepEqual(await corner('shape:a'), [100, 100], '第一个方块不在打开时的位置')
@@ -98,7 +173,9 @@ try {
   await shell.press('q', 12, ['command'])
   report.quit = await Promise.race([shell.exited, new Promise(resolve => setTimeout(() => resolve('没有退出'), 30000))])
   assert.equal(report.quit, 0, `⌘Q 之后外壳没有好好退出：${report.quit}\n${shell.said()}`)
-  report.quitEvents = shell.events.filter(event => event.event !== 'ready')
+  // Anything the shell told besides the panels and addresses above is an error it would have shown.
+  const told = () => shell.events.filter(event => !['ready', 'panel', 'open'].includes(event.event))
+  report.quitEvents = told()
   assert.deepEqual(report.quitEvents, [], '退出时外壳报了错')
   slow = false
   report.savedOnQuit = await it.saved('shape:a')
@@ -117,7 +194,7 @@ try {
   slow = false
   report.savedOnClose = await it.saved('shape:b')
   assert.deepEqual(report.savedOnClose, [440, 200], '关窗前那一下拖动没存上')
-  report.closeEvents = shell.events.filter(event => event.event !== 'ready')
+  report.closeEvents = told()
   assert.deepEqual(report.closeEvents, [], '关窗时外壳报了错')
 
   // A crash of the development shell in a check ends it quietly (ControlSystem.swift): 128 and the signal,

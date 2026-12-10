@@ -111,6 +111,12 @@ export async function openShell({ app, environment, args = [], env = process.env
     ime: (type, text = '', { selected, window = 'canvas' } = {}) => request('ime', { window, type, text, ...selected && { selected } }),
     // Files let go at a place, as dragged from the Finder (ControlDrag.swift): their whole paths.
     drop: (x, y, paths, window = 'canvas') => request('drop', { ...at(window, x, y), paths }),
+    // The alert over a window's page (ControlPanels.swift): its words, its buttons, which Return and Escape press; null when none.
+    alert: (window = 'canvas') => request('alert', { window }),
+    pressAlert: (button, window = 'canvas') => request('alert.press', { window, button }),
+    // How the next save or open panels are answered, in turn: { paths } (whole paths; a save panel's one,
+    // where it saves) or { cancel: true }. Each is told as a 'panel' event, never shown.
+    expectPanels: (...answers) => request('panels.expect', { answers }),
     // The shell's own clipboard, never the person's (ControlSystem.swift): what it holds (a picture as PNG in base64), and text put on it.
     clipboard: () => request('clipboard'),
     // What another app puts there: words alone, or any of { text, html, url, png } (png in base64).

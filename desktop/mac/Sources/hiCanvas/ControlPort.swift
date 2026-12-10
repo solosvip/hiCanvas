@@ -61,6 +61,12 @@ import WebKit
   /// A failure the shell would have shown in a dialog of its own.
   static func reported(_ text: String) { send(["event": "error", "text": text]) }
 
+  /// An address the shell would have handed to the browser (WebPanels.openOutside), only told here.
+  static func opened(_ url: URL) { send(["event": "open", "url": url.absoluteString]) }
+
+  /// Something the shell did, told as an event of the port's own (ControlPanels).
+  static func tell(_ event: [String: Any]) { send(event) }
+
   private static func send(_ event: [String: Any]) {
     guard let line = try? JSONSerialization.data(withJSONObject: event) else { return }
     write(line + Data("\n".utf8))
@@ -97,6 +103,9 @@ import WebKit
     case "drop":
       let view = try webView(params)
       try await ControlDrag.drop(params["paths"] as? [String] ?? [], at: ControlInput.place(params, in: view), in: view)
+    case "alert": return try ControlPanels.alert(window(params)) ?? NSNull()
+    case "alert.press": try ControlPanels.press(window(params), params["button"] as? String ?? "")
+    case "panels.expect": try ControlPanels.expect(params["answers"] as? [[String: Any]] ?? [])
     case "clipboard": return try ControlSystem.read()
     case "clipboard.write": try ControlSystem.put(params)
     // Ends the shell as a crash would, for the check to see it end quietly (ControlSystem).
@@ -107,7 +116,7 @@ import WebKit
   }
 
   // A window by its number, or the board's or the notices' by name ("canvas", "licenses").
-  private static func window(_ params: [String: Any]) throws -> NSWindow {
+  static func window(_ params: [String: Any]) throws -> NSWindow {
     let wanted = params["window"] ?? "canvas"
     let found = NSApp.windows.first { window in
       if let number = wanted as? Int { return window.windowNumber == number }
