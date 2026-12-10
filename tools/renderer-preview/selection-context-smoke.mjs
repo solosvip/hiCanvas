@@ -9,14 +9,14 @@ export async function selectionContextSmoke(target) {
   const focus = id => evaluate(`document.querySelector('#${id}').focus();void 0`)
   const key = async (keyCode, modifiers = [], type) => {
     if (keyCode === 'a' && modifiers.includes('meta')) {
-      // Offscreen macOS windows have no application menu to translate Cmd+A
-      // into Blink's native editing command. Send that same command with the
-      // native key event; the canvas may still prevent its default normally.
-      const debuggerApi = contents.debugger, owned = !debuggerApi.isAttached()
+      // Select all as the computer has it: ⌘A on a Mac, Ctrl+A elsewhere, where WebKit's ⌘A selects nothing
+      // in a field (#622). The canvas takes either as Mod+A, and may still prevent its default normally.
+      const debuggerApi = contents.debugger, owned = !debuggerApi.isAttached(), command = process.platform === 'darwin' ? 4 : 2
       if (owned) debuggerApi.attach('1.3')
       try {
-        await debuggerApi.sendCommand('Input.dispatchKeyEvent', { type: 'keyDown', key: 'a', code: 'KeyA', windowsVirtualKeyCode: 65, modifiers: 4, commands: ['selectAll'] })
-        await debuggerApi.sendCommand('Input.dispatchKeyEvent', { type: 'keyUp', key: 'a', code: 'KeyA', windowsVirtualKeyCode: 65, modifiers: 4 })
+        const press = { key: 'a', code: 'KeyA', windowsVirtualKeyCode: 65, modifiers: command }
+        await debuggerApi.sendCommand('Input.dispatchKeyEvent', { type: 'keyDown', ...press, commands: ['selectAll'] })
+        await debuggerApi.sendCommand('Input.dispatchKeyEvent', { type: 'keyUp', ...press })
       } finally { if (owned) debuggerApi.detach() }
       await delay(30); return
     }
