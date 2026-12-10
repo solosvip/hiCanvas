@@ -1,13 +1,16 @@
 import '../test-sandbox.mjs'
 import assert from 'node:assert/strict'
+import { writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { shellBoard } from './shell-board.mjs'
 import { syntheticPng } from '../perf/fixture.mjs'
 
 // #621: the keyboard, the mouse wheel and the trackpad as the Swift shell itself hands them to the
 // board's page, from its control port (tools/shell-control.mjs) on a synthetic board (./shell-board.mjs):
 // what Playwright's WebKit cannot give the pages of #618. An input method composing, the keys the edit
-// and view menus carry, a wheel and a pinch, and pasting on the board (#635). The clipboard is the shell's
-// own (ControlSystem.swift), never the person's.
+// and view menus carry, a wheel and a pinch, pasting on the board (#635), what other apps get of the
+// board's copies, and files dragged in from the Finder. The clipboard is the shell's own
+// (ControlSystem.swift), never the person's.
 const it = await shellBoard({ name: 'shell-input-check', port: Number(process.env.HICANVAS_SHELL_INPUT_PORT || 43473), title: '合成外壳输入检查' })
 const { until, canvasWindow } = it, report = {}
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
@@ -68,6 +71,14 @@ try {
   await press('c', 8, ['command'])
   const copied = await until(() => shell.clipboard(), board => board.html?.includes('data-hicanvas-clipboard'), '⌘C 把带字的方块放上剪贴板')
   report.copied = copied.types
+  // What another app gets of it: the words, as plain text and in the HTML; with ⌘⇧C, a picture of it.
+  assert.equal(copied.text, '汉', `别的应用拿到的字不对：${copied.text}`)
+  assert.ok(copied.html.includes('汉'), '别的应用拿到的 HTML 里没有字')
+  await press('C', 8, ['command', 'shift'])
+  const asPicture = Buffer.from((await until(() => shell.clipboard(), board => board.png, '⌘⇧C 把方块作为图片放上剪贴板')).png, 'base64')
+  report.picture = [asPicture.readUInt32BE(16), asPicture.readUInt32BE(20)]
+  assert.equal(asPicture.subarray(1, 4).toString(), 'PNG')
+  assert.ok(report.picture[0] >= 100 && report.picture[1] >= 80, `图片比方块还小：${report.picture}`)
 
   // The same keys where the page leaves them to the menu, in a text field: the menu's items do them,
   // with the system's undo. ⌘= is the person's zoom in as Electron took it, though the menu shows ⌘+
@@ -225,6 +236,21 @@ try {
   await wait(800)
   assert.equal((await shapesNow()).length, count, '没人按，页面也贴上了')
   assert.equal(await shell.evaluate('return clipboardAsked'), 0, '页面自己读了剪贴板（WebKit 会弹「粘贴」小按钮问人）')
+
+  // Files dragged in from the Finder (#621): a picture is put on the board centred where it is let go,
+  // two in a row; a file the board cannot take puts nothing there.
+  const file = (name, bytes) => { const path = join(it.output, name); writeFileSync(path, bytes); return path }
+  const one = file('dropped-a.png', syntheticPng(3, 64, 48)), two = file('dropped-b.png', syntheticPng(4, 64, 48))
+  const [dropped] = await pasted(() => shell.drop(1000, 250, [one]), '从访达拖进一张图')
+  assert.equal(dropped.type, 'image')
+  const [left, , width] = await until(() => it.drawn(dropped.id), Boolean, '拖进的图画出来')
+  report.droppedAt = Math.round(left + width / 2)
+  assert.ok(Math.abs(report.droppedAt - 1000) <= 2, `拖进的图没有以松手处为中心：${report.droppedAt}`)
+  assert.equal((await pasted(() => shell.drop(1000, 250, [one, two]), '从访达拖进两张图', 2)).length, 2)
+  const before = (await shapesNow()).length
+  await shell.drop(1000, 250, [file('notes.txt', '不是图片')])
+  await wait(1500)
+  assert.equal((await shapesNow()).length, before, '拖进不能用的文件，画板上也放了东西')
 
   await it.noteScripts()
   report.events = shell.events.filter(event => event.event !== 'ready')
