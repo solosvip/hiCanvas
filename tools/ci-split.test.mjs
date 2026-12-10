@@ -182,9 +182,10 @@ test('WebKit 只装在要用它的机器上，Linux 连它要的系统库一起�
   assert.ok(nativeChecks.every(check => ['electron', 'webkit', 'swift'].includes(check.browser)))
   assert.deepEqual(nativeChecks.filter(check => check.browser === 'webkit').map(check => check.id).sort(),
     ['actions', 'eraser', 'frame', 'host', 'laser', 'note', 'snapping'])
-  // The Swift shell's own check (#621) needs no browser, and runs only on the Mac that does the work.
-  assert.deepEqual(nativeChecks.filter(check => check.browser === 'swift').map(check => [check.id, check.where]), [['shell', 'local']])
-  assert.deepEqual(browsersFor(nativeChecks.filter(check => check.id === 'shell')), [])
+  // The Swift shell's own checks (#621) need no browser, and run only on the Mac that does the work.
+  assert.deepEqual(nativeChecks.filter(check => check.browser === 'swift').map(check => [check.id, check.where]),
+    [['shell', 'local'], ['shell-input', 'local']])
+  assert.deepEqual(browsersFor(nativeChecks.filter(check => check.browser === 'swift')), [])
   assert.deepEqual(browsersFor(nativeChecks), ['electron', 'webkit'])
   assert.deepEqual(browsersFor(nativeChecks.filter(check => check.id === 'host')), ['webkit'])
   assert.deepEqual(browsersFor([]), [])

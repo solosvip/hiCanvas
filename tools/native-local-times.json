@@ -24,5 +24,6 @@
   "film-panel": 70,
   "slides-panel": 60,
   "embed-dialog": 45,
-  "shell": 50
+  "shell": 50,
+  "shell-input": 40
 }

@@ -1,29 +1,18 @@
 import '../test-sandbox.mjs'
 import assert from 'node:assert/strict'
-import { mkdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { readdirSync, realpathSync, writeFileSync } from 'node:fs'
+import { userInfo } from 'node:os'
 import { join } from 'node:path'
-import { fileURLToPath } from 'node:url'
-import { createServer } from 'vite'
-import { previewCacheDir } from './native-lane.mjs'
-import { openShell, shellRecord } from '../shell-control.mjs'
-import { canvasDeepLink } from '../../mcp/connection.mjs'
-import { workspaceIdentity } from '../../server/workspace-identity.mjs'
+import { shellBoard } from './shell-board.mjs'
 import { menuTemplate } from '../../desktop/menu.mjs'
 import { desktopWords } from '../../desktop/words.mjs'
 
 // #621: the Swift shell itself (desktop/mac), started as the person starts it and worked as they work
-// it, under its control port (tools/shell-control.mjs). The board is a synthetic one in the test
-// sandbox, served as `npm run dev` serves it on a port of its own; the shell keeps out of the person's
-// way (its windows clear and letting clicks through, the app never the active one). What the WebKit
-// pages of #618 cannot show: the window, the menu and its shortcuts, a hicanvas: link, the page's
-// bridge to the shell, and the board saved before the window closes or the app quits.
-if (process.platform !== 'darwin') throw new Error('外壳检查只在 Mac 上跑（Swift 外壳只有 Mac 版）。')
-const root = fileURLToPath(new URL('../../', import.meta.url)), base = join(root, '.scratch/shell-check')
-const port = Number(process.env.HICANVAS_SHELL_PORT || 43472)
-// The run's own folder, emptied each time: the bundle it builds, and what it saw as it opened.
-const output = join(base, process.env.HICANVAS_NATIVE_LANE ? `lane-${process.env.HICANVAS_NATIVE_LANE}` : 'run')
-rmSync(output, { recursive: true, force: true })
-mkdirSync(output, { recursive: true })
+// it, under its control port (tools/shell-control.mjs), on a synthetic board (./shell-board.mjs); the
+// shell keeps out of the person's way (its windows clear and letting clicks through, the app never the
+// active one, a crash ending it quietly). What the WebKit pages of #618 cannot show: the window, the
+// menu, a hicanvas: link, the page's bridge to the shell, and the board saved before the window closes or
+// the app quits. The keyboard, the mouse wheel and the trackpad are ./shell-input-check.mjs's.
 // A slow local service, while `slow` is set: each board save held this long, and dropped when what sent
 // it has gone meanwhile. A shell that quits or closes the window without waiting for the save loses it.
 const SLOW_MS = 1500
@@ -35,61 +24,17 @@ const holdSaves = (request, response, next) => {
   setTimeout(() => gone ? request.socket.destroy() : next(), SLOW_MS)
 }
 const slowSaves = { name: 'shell-check-slow-saves', enforce: 'pre', configureServer: server => { server.middlewares.use(holdSaves) } }
-const server = await createServer({
-  root, configFile: join(root, 'vite.config.js'), cacheDir: previewCacheDir(root, 'shell'), logLevel: 'warn', plugins: [slowSaves],
-  server: { port, strictPort: true, hmr: false, watch: null },
-})
-const record = shellRecord(), loaded = new Set(), report = {}
-let shell
-async function until(read, done, what, ms = 30000) {
-  const end = Date.now() + ms
-  for (;;) {
-    const value = await read().catch(error => error)
-    if (!(value instanceof Error) && done(value)) return value
-    if (Date.now() <= end) { await new Promise(resolve => setTimeout(resolve, 150)); continue }
-    const last = value instanceof Error ? value.message : JSON.stringify(value)
-    throw new Error(`等不到：${what}（最后读到 ${last}）\n${JSON.stringify(shell?.events)}\n${shell?.said() ?? ''}`)
-  }
-}
-// The scripts the page loaded (the styles Vite serves as modules among them), for the record
-// (tools/shell-control.mjs shellRecord).
-const noteScripts = async () => {
-  const urls = await shell.evaluate(`return performance.getEntriesByType('resource')
-    .filter(entry => entry.initiatorType === 'script').map(entry => entry.name)`)
-  for (const url of urls) loaded.add(url)
-}
+const it = await shellBoard({ name: 'shell-check', port: Number(process.env.HICANVAS_SHELL_PORT || 43472), title: '合成外壳检查', plugins: [slowSaves] })
+const { output, until, canvasWindow } = it, report = {}
+// Where a shape's top left is drawn in the page, as the view opened (the board at 100%, its origin at the page's).
+const corner = async id => (await it.drawn(id)).slice(0, 2).map(Math.round)
+// The crash reports the system keeps for the person, the shell's among them were it to crash for the system.
+const reports = join(userInfo().homedir, 'Library', 'Logs', 'DiagnosticReports')
+const crashReports = () => { try { return readdirSync(reports).filter(name => /^hiCanvas/i.test(name)) } catch { return [] } }
 try {
-  await server.listen()
-  const url = `http://127.0.0.1:${port}`
-  const api = async (path, method = 'GET', body) => (await fetch(url + path, {
-    method, headers: { 'x-hicanvas-client': '1', 'content-type': 'application/json' }, body: body && JSON.stringify(body),
-  })).json()
-  const { conversation } = await api('/api/conversations/open', 'POST', { createNew: true, title: '合成外壳检查' })
-  const board = `?conversation=${conversation.id}`, { revision } = await api(`/api/canvas${board}`)
-  const geo = (name, x, y) => ({ type: 'create_shape', id: `shape:${name}`, shapeType: 'geo', x, y, props: { w: 100, h: 80 } })
-  const drawn = await api(`/api/canvas/operations${board}`, 'POST', { expectedRevision: revision, operations: [geo('a', 100, 100), geo('b', 400, 120)] })
-  assert.ok(drawn.revision, '合成画板没画上')
-  const saved = async id => (shape => [Math.round(shape.x), Math.round(shape.y)])((await api(`/api/canvas${board}`)).snapshot.store[id])
-  // One AI tool's Skill folder in the sandbox's home: the shell puts the Skill there as it opens, asking nothing.
-  const skillHome = join(process.env.HOME, 'skill-home'), skills = join(skillHome, '.claude', 'skills')
-  mkdirSync(skills, { recursive: true })
-  const { HICANVAS_DESKTOP_CONFIG_DIR, HICANVAS_PROJECT_DIR, HICANVAS_CANVAS_DIR, HICANVAS_SETTINGS_DIR } = process.env
-  const environment = {
-    HICANVAS_DESKTOP_CONFIG_DIR, HICANVAS_PROJECT_DIR, HICANVAS_CANVAS_DIR, HICANVAS_SETTINGS_DIR, HICANVAS_URL: url, HICANVAS_SKILL_HOME: skillHome,
-  }
-  // In 简体中文 whatever the computer's language (#548).
-  const page = `${url}/${board}&lang=zh-cn`, link = canvasDeepLink(page, workspaceIdentity(HICANVAS_CANVAS_DIR))
-  const app = join(output, 'hiCanvas.app')
-  const shapes = () => shell.evaluate(`return document.querySelectorAll('.hicanvas-new-editor [data-shape-id]').length`)
-  // Where a shape's top left is drawn in the page, as the view opened (the board at 100%, its origin at the page's).
-  const corner = id => shell.evaluate(`const r = document.querySelector('[data-shape-id="' + id + '"]').getBoundingClientRect()
-    return [r.left, r.top].map(Math.round)`, { id })
-  const canvasWindow = async () => (await shell.windows()).find(window => window.kind === 'canvas')
-
   // Opened by a hicanvas: link, as the system hands one to the app: the link's board, in a window where
   // Electron's opened (the middle of the main screen, #628), titled as the page is, drawn and running.
-  shell = await openShell({ app, environment, args: [link] })
-  await until(shapes, n => n === 2, '外壳按链接打开画板、画出两个形状', 60000)
+  let shell = await it.open()
   const opened = await canvasWindow(), [main] = await shell.screens()
   const seen = await shell.evaluate(`let frames = 0
     const tick = () => { frames++; requestAnimationFrame(tick) }
@@ -98,7 +43,7 @@ try {
     return { title: document.title, visible: document.visibilityState, frames }`)
   report.opened = { url: opened.url, frame: opened.frame, title: opened.title, ...seen }
   // The page takes the board's own address once it has read the language asked of it (src/new-editor/opening.js).
-  assert.equal(opened.url, `${url}/${board}`, '打开的不是链接里的画板')
+  assert.equal(opened.url, `${it.url}/${it.board}`, '打开的不是链接里的画板')
   const [left, top, width, height] = main.frame
   assert.deepEqual(opened.frame, [left + Math.round((width - 1440) / 2), top + Math.round((height - 940) / 2), 1440, 940], '窗口没开在主屏幕正中')
   assert.equal(opened.title, seen.title, '窗口标题不是页面的标题')
@@ -116,7 +61,7 @@ try {
   assert.deepEqual(bridge.names, ['systemLanguages', 'skillStatus', 'chooseSkillDirectory', 'copySkillPrompt', 'setLanguage'])
   assert.ok(bridge.languages.length && bridge.languages.every(tag => typeof tag === 'string'), '没给页面电脑的语言')
   assert.equal(bridge.status.status, 'installed')
-  assert.equal(bridge.status.directory, realpathSync(skills))
+  assert.equal(bridge.status.directory, realpathSync(it.skills))
   const refused = await shell.evaluate(`const frame = document.createElement('iframe')
     frame.srcdoc = '<p>frame</p>'
     const loaded = new Promise(resolve => { frame.onload = resolve })
@@ -148,38 +93,43 @@ try {
   slow = true
   await shell.mouse('move', 101, 140)
   await shell.drag([[101, 140], [131, 160], [191, 200], [251, 240]])
-  await noteScripts()
+  await it.noteScripts()
   await shell.press('q', 12, ['command'])
   report.quit = await Promise.race([shell.exited, new Promise(resolve => setTimeout(() => resolve('没有退出'), 30000))])
   assert.equal(report.quit, 0, `⌘Q 之后外壳没有好好退出：${report.quit}\n${shell.said()}`)
   report.quitEvents = shell.events.filter(event => event.event !== 'ready')
   assert.deepEqual(report.quitEvents, [], '退出时外壳报了错')
   slow = false
-  report.savedOnQuit = await saved('shape:a')
+  report.savedOnQuit = await it.saved('shape:a')
   assert.deepEqual(report.savedOnQuit, [250, 200], '退出前那一下拖动没存上')
 
   // Opened again on the same link, the board is as it was saved. A drag of the other, slow again, and at
   // once ⌘W: the window closes only once that is saved too; the app stays, with no window.
-  shell = await openShell({ app, environment, args: [link] })
-  await until(shapes, n => n === 2, '再次打开画板', 60000)
+  shell = await it.open()
   assert.deepEqual(await corner('shape:a'), [250, 200], '再次打开时第一个方块不在存下的位置')
   slow = true
   await shell.mouse('move', 401, 160)
   await shell.drag([[401, 160], [421, 200], [441, 240]])
-  await noteScripts()
+  await it.noteScripts()
   await shell.press('w', 13, ['command'])
   await until(async () => (await shell.windows()).some(window => window.kind === 'canvas'), open => !open, '⌘W 关掉画板窗口')
   slow = false
-  report.savedOnClose = await saved('shape:b')
+  report.savedOnClose = await it.saved('shape:b')
   assert.deepEqual(report.savedOnClose, [440, 200], '关窗前那一下拖动没存上')
   report.closeEvents = shell.events.filter(event => event.event !== 'ready')
   assert.deepEqual(report.closeEvents, [], '关窗时外壳报了错')
-  assert.equal(await shell.quit(), 0)
+
+  // A crash of the development shell in a check ends it quietly (ControlSystem.swift): 128 and the signal,
+  // its line said, and no report kept or reopening asked on the person's screen. The app, with no
+  // window left, ends so; its quitting is ⌘Q's above.
+  const before = crashReports()
+  report.crashed = await shell.crash()
+  assert.ok(Number.isInteger(report.crashed) && report.crashed > 128, `外壳崩掉时不是安静地结束：${report.crashed}\n${shell.said()}`)
+  assert.match(shell.said(), /crashed under the control port/)
+  await new Promise(resolve => setTimeout(resolve, 2000))
+  assert.deepEqual(crashReports().filter(name => !before.includes(name)), [], '外壳崩掉时系统留了崩溃报告，会在用户屏幕上问要不要重开')
 } finally {
-  shell?.kill()
-  await server.close()
-  if (record) { record.write([...loaded]); await record.settled() }
-  rmSync(join(output, 'hiCanvas.app'), { recursive: true, force: true })
+  await it.finish()
 }
 console.log(JSON.stringify({ output, ...report }))
 
