@@ -169,7 +169,7 @@ test('云端按改动挑 (#329)：PR 按 main 的记录挑，main 全跑并记�
   const records = job('records'), alarm = job('alarm')
   assert.match(records, /needs: \[native, native-mac\]\n\s+if: github\.event_name == 'push' \|\| inputs\.mode == 'record'\n/, '真机检查全过才存记录')
   assert.match(records, /pattern: native-records-\*[\s\S]*merge-multiple: true[\s\S]*node tools\/cloud-records\.mjs settle \.scratch\/cloud-records[\s\S]*actions\/cache\/save@v6[\s\S]*key: native-records-\$\{\{ github\.sha \}\}/)
-  assert.match(alarm, /needs: \[rules, tests, native, native-mac, records\]\n\s+if: always\(\) && github\.event_name == 'push'\n/)
+  assert.match(alarm, /needs: \[rules, tests, native, native-mac, swift-shell, records\]\n\s+if: always\(\) && github\.event_name == 'push'\n/)
   assert.match(alarm, /issues: write[\s\S]*node tools\/main-alarm\.mjs "\$NEEDS"\n\s+env:\n\s+NEEDS: \$\{\{ toJSON\(needs\) \}\}/)
 })
 

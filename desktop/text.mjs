@@ -11,6 +11,8 @@ export const desktopText = Object.freeze({
     view: '视图', reload: '重新加载画板', actualSize: '实际大小', zoomIn: '放大', zoomOut: '缩小', fullScreen: '进入全屏',
     window: '窗口', minimize: '最小化', zoom: '缩放', close: '关闭窗口',
   }),
+  // The buttons of a page's alert and confirm boxes in the Swift shell (#617).
+  dialog: Object.freeze({ ok: '好', cancel: '取消' }),
   licenses: Object.freeze({ title: '第三方许可声明', unopenable: '应用里的第三方许可声明打不开，请重新安装 hiCanvas。' }),
   // The notices page the packer writes (tools/third-party-notices.mjs), one in each language.
   notices: Object.freeze({

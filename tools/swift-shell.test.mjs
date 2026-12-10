@@ -1,0 +1,26 @@
+import './test-sandbox.mjs'
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { join } from 'node:path'
+import { devBundleId, devEnvironment, infoPlist, shellLocalizations } from './swift-shell.mjs'
+
+// The Swift shell while developing (#617) runs beside the person's installed app: it must keep to
+// folders and a port of its own and never take the app's identity or its hicanvas: links.
+test('开发版外壳只用自己的目录和端口，不顶替正式应用的身份，也不接 hicanvas: 链接', () => {
+  const base = join('/tmp', 'swift-shell-test')
+  const env = devEnvironment(base, '43238')
+  for (const name of ['HICANVAS_DESKTOP_CONFIG_DIR', 'HICANVAS_PROJECT_DIR', 'HICANVAS_CANVAS_DIR', 'HICANVAS_SETTINGS_DIR']) {
+    assert.ok(env[name].startsWith(`${base}/`), `${name}: ${env[name]}`)
+  }
+  assert.equal(env.HICANVAS_URL, 'http://127.0.0.1:43238')
+  assert.notEqual(new URL(devEnvironment(base).HICANVAS_URL).port, '43218')
+  const plist = infoPlist({ version: '1.2.3' })
+  assert.notEqual(devBundleId, 'com.suxingxing.hicanvas')
+  assert.match(plist, new RegExp(`<key>CFBundleIdentifier</key><string>${devBundleId.replace(/\./g, '\\.')}</string>`))
+  assert.doesNotMatch(plist, /CFBundleURLTypes|CFBundleURLSchemes|hicanvas</)
+  assert.match(plist, /<key>CFBundleShortVersionString<\/key><string>1\.2\.3<\/string>/)
+  assert.match(plist, /<key>LSMinimumSystemVersion<\/key><string>26\.0<\/string>/)
+  // The system's own menu items and buttons come in the computer's language, as Electron's did.
+  assert.ok(['en', 'zh_CN', 'zh_TW'].every(language => shellLocalizations.includes(language)))
+  assert.match(plist, /<key>CFBundleLocalizations<\/key><array><string>af<\/string>/)
+})

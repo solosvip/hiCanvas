@@ -16,6 +16,7 @@ export const selectRules = [
   [/^(docs|licenses|skills)\//, 'none', '文档与许可'],
   [/^(LICENSE|\.gitignore|\.gitattributes)$/, 'none', '仓库设置'],
   [/^\.github\//, 'none', '云端检查的设置'],
+  [/^desktop\/mac\//, 'none', 'Swift 外壳（云端另有它自己的检查）'],
   [/^\.githooks\//, 'none', '提交前检查'],
   [/^\.claude\//, 'none', 'AI 会话设置'],
   [/^(tools|server)\/[^/]+\.test\.mjs$/, 'none', '单元测试'],

@@ -210,6 +210,20 @@ jobs:
         part: [1, 2, 3]
     steps: *native-steps
 
+  # The Swift shell (desktop/mac, ADR 0025): its own tests, with the Mac's Swift and the
+  # helper it starts on this Node (the helper loads no installed packages).
+  swift-shell:
+    name: Swift 外壳
+    if: ${{ !inputs.try }}
+    runs-on: macos-26
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - run: swift test --package-path desktop/mac
+
   # One machine for the checks named by hand (#345): to move the Mac's checks to the cloud
   # one by one, or to chase one that fails now and then. The rest of the run is left out.
   try:
@@ -293,7 +307,7 @@ jobs:
   # Main's run failing opens an issue that stops other merges; passing again closes it.
   alarm:
     name: main 兜底
-    needs: [rules, tests, native, native-mac, records]
+    needs: [rules, tests, native, native-mac, swift-shell, records]
     if: always() && github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 3

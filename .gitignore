@@ -1,5 +1,7 @@
 # Dependencies and generated output
 node_modules
+# The Swift shell's build (desktop/mac, ADR 0025)
+.build/
 dist/
 build/
 coverage/
