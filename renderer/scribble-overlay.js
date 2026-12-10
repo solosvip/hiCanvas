@@ -15,6 +15,14 @@ export function checkedScribble(item) {
 
 export function ScribbleOverlay({ item, zoom }) {
   const points = item.points, first = points[0], path = points.map((p, i) => `${i ? 'L' : 'M'}${p.x},${p.y}`).join(' ')
-  return h('svg', { 'data-overlay-kind': 'scribble', 'aria-hidden': true, width: '100%', height: '100%', style: { position: 'absolute', left: 'var(--spacing-none)', top: 'var(--spacing-none)', overflow: 'visible', pointerEvents: 'none' } },
-    h('path', { d: points.length === 1 ? `${path} L${first.x},${first.y}` : path, fill: 'none', stroke: 'var(--color-overlay-scribble-stroke)', strokeLinecap: 'round', strokeLinejoin: 'round', style: { strokeWidth: `calc(var(--spacing-overlay-scribble-stroke) / ${zoom})` } }))
+  // Still on one spot it is a round dot. WebKit paints a path of no length with round caps twice over,
+  // its colour twice as strong (seen 2026-12-10, #622, as in trail-overlay.js), so the dot is a segment
+  // too short to see: a hundredth of a screen pixel.
+  const still = points.every(p => p.x === first.x && p.y === first.y)
+  const style = { position: 'absolute', left: 'var(--spacing-none)', top: 'var(--spacing-none)', overflow: 'visible', pointerEvents: 'none' }
+  return h('svg', { 'data-overlay-kind': 'scribble', 'aria-hidden': true, width: '100%', height: '100%', style },
+    h('path', {
+      d: still ? `M${first.x},${first.y} L${first.x + 0.01 / zoom},${first.y}` : path, fill: 'none', stroke: 'var(--color-overlay-scribble-stroke)',
+      strokeLinecap: 'round', strokeLinejoin: 'round', style: { strokeWidth: `calc(var(--spacing-overlay-scribble-stroke) / ${zoom})` },
+    }))
 }

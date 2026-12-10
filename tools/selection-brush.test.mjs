@@ -115,6 +115,16 @@ test('新覆盖层逐点验证、拷贝冻结、丢弃额外字段并限制长�
   assert.match(html, /var\(--color-overlay-scribble-stroke\)/); assert.match(html, /calc\(var\(--spacing-overlay-scribble-stroke\) \/ 2\)/)
 })
 
+// WebKit paints a path of no length with round caps twice over (#622): a scribble still on one spot is
+// a segment a hundredth of a screen pixel long, however many points it has there; one that moved is its points.
+test('涂抹停在一点时画成百分之一屏幕像素长的线段，不画没有长度的路径；动过的照点画', () => {
+  const d = (points, zoom) => renderToStaticMarkup(createElement(ScribbleOverlay, { item: checkedOverlays([{ kind: 'scribble', points }])[0], zoom }))
+    .match(/<path d="([^"]+)"/)[1]
+  assert.equal(d([{ x: 20, y: 30 }], 2), 'M20,30 L20.005,30')
+  assert.equal(d([{ x: 20, y: 30 }, { x: 20, y: 30 }, { x: 20, y: 30 }], 1), 'M20,30 L20.01,30')
+  assert.equal(d([{ x: 2, y: 3 }, { x: 8, y: 10 }, { x: 8, y: 10 }], 1), 'M2,3 L8,10 L8,10')
+})
+
 test('修饰键在指针静止时仍即时切换框选判据和锁轴', async () => {
   const f = await selectionFixture()
   try {
