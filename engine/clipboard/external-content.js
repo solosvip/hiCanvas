@@ -1,3 +1,4 @@
+import { DefaultColorStyle } from '@tldraw/tlschema'
 import { createCanvasSnapshot } from '../../model/index.js'
 import { executeCanvasCommands } from '../execute.js'
 import { createClipboardContent } from './content.js'
@@ -57,7 +58,8 @@ function geometryData(shape) {
   keys(shape, ['geo', 'x', 'y', 'w', 'h', 'rotation', 'size', 'color', 'fill', 'dash', 'opacity'])
   if (!['rectangle', 'ellipse', 'diamond'].includes(shape.geo) || !['x', 'y', 'w', 'h', 'rotation', 'opacity'].every(key => Number.isFinite(shape[key]))
     || shape.w <= 0 || shape.h <= 0 || shape.opacity < 0 || shape.opacity > 1) fail('external.badGeometry')
-  if (!['s', 'm', 'l', 'xl'].includes(shape.size) || !['black', 'white', 'red', 'blue', 'green', 'orange', 'light-red', 'light-blue'].includes(shape.color)
+  // Any of the board's colours: a pasted colour may be the nearest one of all of them (#613).
+  if (!['s', 'm', 'l', 'xl'].includes(shape.size) || !DefaultColorStyle.values.includes(shape.color)
     || !['none', 'solid', 'pattern'].includes(shape.fill) || !['solid', 'dashed', 'dotted', 'draw'].includes(shape.dash)) fail('external.badStyle')
   return shape
 }

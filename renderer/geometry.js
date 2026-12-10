@@ -18,6 +18,6 @@ export { getHandDrawnContour } from './hand-drawn.js'
 export { createSpatialIndex } from './spatial-index.js'
 export { getMinimapLayout, minimapToPagePoint, pageToMinimapPoint, hitMinimapViewport } from './minimap-geometry.js'
 // The board's paints by colour and theme, also pure data: the interface shows its swatches in them.
-export { colorPaint } from './palette.js'
+export { colorNames, colorPaint } from './palette.js'
 // The board's fonts by name, pure data too: the interface shows each font's button in it.
 export { canvasFontStyle } from './font-families.js'

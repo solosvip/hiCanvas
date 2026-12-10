@@ -1,5 +1,6 @@
 import { EXTERNAL_CLIPBOARD_LIMITS as limits } from '../../engine/index.js'
 import { appError, describe, wording } from '../app-language.js'
+import { nearestBoardColor } from './nearest-color.js'
 
 const colors = new Map([['#1e1e1e', 'black'], ['#ffffff', 'white'], ['#e03131', 'red'], ['#1971c2', 'blue'], ['#2f9e44', 'green'], ['#f08c00', 'orange']])
 const backgrounds = new Map([['#ffc9c9', 'light-red'], ['#a5d8ff', 'light-blue']])
@@ -71,11 +72,19 @@ function convert(element, ids, counts) {
   if (bindings.some(binding => ids.has(binding.id)) || element.groupIds?.length || element.frameId || element.roundness != null || element.link || element.fileId || element.locked || element.startBinding || element.endBinding || ![0, 1, 2].includes(element.roughness) || !['solid', 'dashed', 'dotted'].includes(element.strokeStyle)) {
     add(counts, 'unsupportedFeatures'); return null
   }
-  const stroke = colors.get(element.strokeColor.toLowerCase())
-  if (!stroke) add(counts, 'colorsToBlack')
-  let color = stroke || 'black', fill = 'none'
+  let color = colors.get(element.strokeColor.toLowerCase()), fill = 'none'
+  if (!color) {
+    // Another colour is the board's nearest one (#613); one written some other way is black as before.
+    color = nearestBoardColor(element.strokeColor)?.color
+    add(counts, color ? 'nearestColors' : 'colorsToBlack')
+    color ||= 'black'
+  }
   if (element.backgroundColor !== 'transparent') {
-    const background = backgrounds.get(element.backgroundColor.toLowerCase())
+    let background = backgrounds.get(element.backgroundColor.toLowerCase())
+    // A background nearest to black, grey or white (one next to white, say) leaves the stroke's colour,
+    // so that the shape is not drawn all in white.
+    const nearest = background ? null : nearestBoardColor(element.backgroundColor)
+    if (nearest && !nearest.neutral) { background = nearest.color; add(counts, 'nearestColors') }
     if (!background) add(counts, 'backgroundFallbacks')
     else { if (background !== color) add(counts, 'mergedColors'); color = background }
     if (['hachure', 'cross-hatch'].includes(element.fillStyle)) { fill = 'pattern'; add(counts, 'patternFills') }
