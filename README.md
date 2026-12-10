@@ -48,7 +48,7 @@ export PATH="/opt/homebrew/opt/node@24/bin:$PATH"
 
 `npm test` 包含宿主、资源授权及卸载回归。`tools/check.mjs` 同时检查工作区和暂存区，拦截画板直接访问内容 DOM、旧 srcdoc 回退及两个构造入口之外的来源权限。画板响应禁止被 iframe 嵌入，生成 HTML/SVG 资源使用响应级沙箱；父接口的来源检查保持不变。`npm run renderer:smoke` 先执行真实 Electron 浏览器安全门禁，再运行渲染回归；也可只运行 `node tools/content-host-smoke.mjs`。它使用 `.scratch/` 合成资料和独立后台窗口，使用固定隔离路径，检查网页、影片、幻灯片脚本、父窗口／存储／兄弟访问、document.domain、第三来源脚本，以及真实写接口的服务端拒绝计数。证据在 `.scratch/content-host-smoke/`。复用已安装的项目 Electron，不下载浏览器；云端普通 `npm run check` 不自动运行此浏览器门禁。
 
-桌面打包安全门禁：先完成 `npm run build` 和 `npm run desktop:bundle`，登记专用端口后，运行 `HICANVAS_DESKTOP_SECURITY_PORT=43398 HICANVAS_TEST_ELECTRON_ZIP=/已有缓存ZIP的目录 node tools/content-desktop-smoke.mjs`。缓存中须有项目锁定版本的 `electron-v版本-darwin-arm64.zip`，工具不下载运行时。它重新打出 ASAR 测试包，启动正式桌面入口、preload 与打包服务；资料和配置全部隔离，只在输出边界截获系统协议注册、显示窗口和错误弹框，保留生产窗口安全配置及 IPC。随机实例、直接 HTML/SVG、重定向和画板被嵌入都跑同一组攻击；证据在 `.scratch/content-desktop-smoke/`。此测试包不作发行签名，发行签名与用户真实 MCP 操作另行验收。
+桌面打包安全门禁：先完成 `npm run build` 和 `npm run desktop:bundle`，登记专用端口后，运行 `HICANVAS_DESKTOP_SECURITY_PORT=43398 HICANVAS_TEST_ELECTRON_ZIP=/已有缓存ZIP的目录 node tools/content-desktop-smoke.mjs`。缓存中须有项目锁定版本的 `electron-v版本-darwin-arm64.zip`，工具不下载运行时。它重新打出 ASAR 测试包，启动正式桌面入口、preload 与打包服务；资料和配置全部隔离，只在输出边界截获系统协议注册、显示窗口和错误弹框，保留生产窗口安全配置及 IPC。随机实例、直接 HTML/SVG、重定向和画板被嵌入都跑同一组攻击；证据在 `.scratch/content-desktop-smoke/`。此测试包不作发行签名，发行签名与用户真实 MCP 操作另行验收。这项门禁只认 Electron 的包，随 #624 拿掉 Electron 一起删；同一套攻击（`tools/content-host/probe.js`）改在 Swift 外壳的真窗口里跑，进外壳检查 `shell`，等 #654（外壳里内容页载不出来）修好一起加上。
 
 实例通道的原生回归：在占用白板登记专用端口后运行 `HICANVAS_CHANNEL_PORT=43396 node tools/content-channel-smoke.mjs`（按登记替换端口，可用 `HICANVAS_TEST_ELECTRON` 复用已有运行时）。它使用合成画板操作旧影片工具栏，并验证新渲染宿主、重载和共用启动请求；证据在 `.scratch/content-channel-smoke/`。消息接受四个播放命令、截图、影片导出、编辑会话命令及纯值状态，普通消息单条最多4 KiB、每秒最多60条请求及120条普通回复/状态、同时最多32个请求；握手与普通播放请求最多3秒。合法匹配的导出阶段、二进制结果、编辑状态／整页结果和结束回执有各自的每请求保留额度，避免垃圾消息挤掉在途结果；未知、迟到消息继续占普通额度。时间轴合并高频定位并保留最后位置，取消会撤回未执行请求，已开始的播放操作由暂停命令停止。既有仅实现 cowart-film 消息的影片保留一条严格绑定窗口与来源、校验字段和额度的状态兼容入口；控制和导出命令仍走Port。
 
@@ -113,7 +113,8 @@ node tools/data-compat-check.mjs --copy "$PWD/.scratch/<副本文件夹>"
 
 - 工具拒绝默认资料位置、它的子路径、符号链接，以及 `.scratch/` 以外的路径。
 - 新版用 `npm run dev` 同一套服务指向副本，逐块画板离屏打开，再做一次保存往返（全选、右移一步、左移一步）。
-- 然后用 `build/hiCanvas-0.0.16-mac-arm64.zip` 里的旧版服务指向同一份副本，逐块打开。旧版安装包可用 `--old <zip 或 .app>` 换成别的。
+- 然后用 `build/hiCanvas-0.0.16-mac-arm64.zip` 里的旧版服务指向同一份副本，逐块打开。旧版安装包可用 `--old <zip 或 .app>` 换成别的。旧版服务用它安装包里自带的程序跑。
+- 两边的画板都在 WebKit 里打开，和 Swift 外壳同一个内核（#621，`tools/data-compat/webkit.mjs`）。第一次用先装一次 WebKit：`node tools/install-webkit.mjs`。
 - 两个服务都用运行目录里自己的主目录、设置和连接配置，开跑前先核对服务确实指向副本。
 - 报告只有数量、记录类型、画板序号和内部 id，明细写到 `.scratch/data-compat-report.json`。
 - 副本会被写入，查完由复制的人删掉。
@@ -442,6 +443,8 @@ npm run perf:baseline -- --sizes 5000 --videos 3 --preview-port 43328
 分别记录rAF与离屏paint FPS、各轮原值、中位数、帧间隔、逐样本负载和环境。离屏含图像回读且上限60FPS，不等同前台手感。报告只有新版自己的数字（`summary` 是各档各轮的中位数），不和旧版比、不判达标；缺样本、浏览器错误或外部请求一律不能当完成，完整报告标`measurementComplete:true`。输出在`.scratch/perf-results/run-*/`，合成资料结束清理；不作普通CI速度门禁。#64存档数字仅作背景，不把旧负载数字当新基线。
 
 需要诊断耗时分布时，可在同一隔离环境加 `HICANVAS_PERF_TRACE=1`，例如 `HICANVAS_PERF_TRACE=1 npm run perf:baseline -- --sizes 5000 --runs 1 --preview-port 43328 --load-note "诊断追踪，非验收"`。工具通过 Electron 的 Chromium 追踪与 Performance 域，把各阶段时间线写入同一输出目录的 `*.trace.json`，并在样本 `trace.metricsDelta` 中记录脚本、样式和布局耗时及次数；报告 `metadata.diagnosticTracing` 标明是否开启。时间线中的 `hiCanvas-perf-start/end` 标记限定输入阶段；事件可能嵌套、线程可能并行，耗时不能直接相加。开启追踪会明显拖慢运行，测出的帧率不能用来验收；正式对照须关闭该开关。
+
+外壳里的帧率（#621）：`npm run perf:shell -- --port 43329`（端口先在占用白板登记，避开其他重任务，最好整机空着；只在 Mac 上）。它把页面按正式方式打包，用应用自己的本机服务（`server/local-service.mjs`）在登记的端口上起来，资料都在测试隔离目录里；每档每轮新建一块画板，放上和 perf-baseline 同一份合成画板（`tools/perf/fixture.mjs`，默认 500、2000、5000 三档各三轮），再起一次开发版外壳、按 hicanvas: 链接打开。量的是：从导航到形状全部画出、字体和图片就绪、再过两帧的打开时间；然后每个手势前按 Esc 清掉选择、按 ⇧1 让整块画板进窗口，经外壳的控制口每秒发 120 下输入，量滚轮平移、Control 加滚轮缩放、在目标形状上按住拖 100×70 来回的 rAF 帧率和帧间隔（`tools/perf/shell-gestures.mjs`）。每帧有没有收到新输入也记下。WebKit 在页面忙时会把几下滚轮并成一下，控制口的输入也要经过外壳的主线程，所以不像 perf-baseline 那样超过 5% 就作废，而是报两个数：所有帧的帧率，和跟着手动了的帧率（`followFps`）。帧率上限是窗口所在屏幕的刷新率，报告里的 `idleFps`（不操作时的帧率）就是这个上限；窗口按屏幕的倍数画（Retina 是 2 倍）。报告只有这一边的数字，不判达标；和 Electron 的对照在 #623 做。和 perf-baseline 的已知差别写进报告：平移用滚轮（那边用中键拖），WebKit 没有绘制事件、只有 rAF，上限是屏幕刷新率（那边离屏 60），外壳窗口透明、点击穿透。输出在 `.scratch/perf-results/shell-*/report.json`，打包的页面和外壳跑完就删。
 
 本次浏览器验证使用合成图片与文字，实际操作了新建、重命名、切换和刷新恢复画板，确认 MCP 修改实时显示；模拟保存断网时切换被阻止、恢复后可继续切换。图片结果独立显示并能放入画板，其他画板保持空结果；1440 和 390 像素窗口中检查了浮层布局及 Escape 后焦点恢复。另在独立 REX 测试服务和合成接收程序中，实际操作画板按钮→终端通知→模拟 Agent 领取→原框写回，验证网页、影片和幻灯片流程；这不等于验证真实语言模型的内容质量。浏览器走查尚未接入持续执行的界面守卫；数据、并发、MCP 和保存切换逻辑由回归测试保护。
 

@@ -10,6 +10,7 @@ import { checkCopyFolder } from './data-compat/guard.mjs'
 import { boardReferences, changedFields, countDifference, recordCounts, snapshotDifference } from './data-compat/inspect.mjs'
 import { report } from './data-compat/report.mjs'
 import { makeSyntheticData, secrets } from './data-compat/synthetic.mjs'
+import { thrownAt } from './data-compat/webkit.mjs'
 
 const scratchOf = async t => {
   const scratch = new URL('../.scratch/', import.meta.url).pathname
@@ -51,6 +52,16 @@ test('资料副本：拒绝已安装应用的资料位置、它的子路径和�
   await unlink(inner)
   await symlink(other, join(scratch, 'via'))
   await assert.rejects(checkCopyFolder(join(scratch, 'via'), { scratch, homes: [home] }), /符号链接/)
+})
+
+test('页面抛出的错：只记种类和在哪个文件第几行，不记它说了什么', () => {
+  const thrown = (name, stack) => Object.assign(new Error(secrets.text), { name, stack })
+  // WebKit writes a stack as name@address:line:column; Chromium as "at name (address:line:column)".
+  assert.equal(thrownAt(thrown('TypeError', `draw@http://127.0.0.1:5173/assets/index-a1.js?v=2:12:34\nglobal code@http://127.0.0.1:5173/x.js:1:1`)),
+    'TypeError @ index-a1.js:12')
+  assert.equal(thrownAt(thrown('RangeError', `RangeError: ${secrets.text}\n    at f (http://127.0.0.1:5173/src/main.jsx:7:3)`)), 'RangeError @ main.jsx:7')
+  assert.equal(thrownAt(thrown('', `${secrets.text}`)), 'Error')
+  assert.equal(thrownAt(undefined), 'Error')
 })
 
 test('比较两次读到的画板：数字在容差内算相同，只报字段名不报值', () => {
