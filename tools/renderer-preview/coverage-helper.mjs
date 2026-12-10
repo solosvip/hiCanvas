@@ -7,6 +7,8 @@ import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { runQueue } from '../work-queue.mjs'
+// Only the project's own files, and a script a page loads from the content host.
+import { contentScript, ownScript as own } from './page-scripts.mjs'
 
 const folder = process.env.HICANVAS_NATIVE_COVERAGE
 const sessions = new Map(), pages = [], taken = new Map(), failures = [], replies = new Map()
@@ -22,10 +24,6 @@ function send(method, params = {}, sessionId, ms = 20000) {
   })
   return ms ? within(reply, ms, method) : reply
 }
-// Only the project's own files, as the preview servers serve them.
-const own = url => /^http:\/\/127\.0\.0\.1:\d+\//.test(url) && !/\/(node_modules|@vite|@id|@react-refresh)\//.test(url)
-// A script a page loads from the content host.
-const contentHost = /^https?:\/\/[^/]+\.localhost[:/]/
 
 // Every page is held at its start: coverage goes on before its first script. A page
 // answers only once its renderer runs, which for a window loaded later is later, so
@@ -67,7 +65,7 @@ function event({ method, params, sessionId }) {
 }
 function arrived(page, url) {
   if (own(url)) page.loaded.set(`${page.document} ${url}`, url)
-  else if (contentHost.test(url)) content++
+  else if (contentScript(url)) content++
 }
 
 async function connect({ port, path }) {

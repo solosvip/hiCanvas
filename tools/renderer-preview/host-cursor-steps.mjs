@@ -1,10 +1,10 @@
 import { cursorName } from './cursor-name.mjs'
 
-// A step of the window check (host-electron.mjs) for the board's cursor in the product app (#519),
+// A step of the window check (host-webkit.mjs) for the board's cursor in the product app (#519),
 // read where the window shows it: on the element under the pointer. The same places the old editor
 // was read at (host-old-readings.json), nothing moved and nothing panned: the board, inside a rectangle once chosen, its top left
 // corner and top edge, just out past that corner, then the hand and the pen over the board. The
-// pen and the hand are put down again, and the rectangle let go. `tools` are host-electron's;
+// pen and the hand are put down again, and the rectangle let go. `tools` are host-webkit's;
 // `shapes` the editor's selectors for the rectangles, `ground` for its bare board.
 export async function boardCursors({ page, run, wait }, { shapes, ground }) {
   const mouse = (type, [x, y]) => page.sendInputEvent({ type, x, y, button: 'left', clickCount: 1 })
