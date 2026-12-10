@@ -1,5 +1,5 @@
-// Steps of the window check (host-electron.mjs) for pictures that come onto the board (from
-// outside, or made of what is chosen) and for right presses (#400). `tools` are host-electron's:
+// Steps of the window check (host-webkit.mjs) for pictures that come onto the board (from
+// outside, or made of what is chosen) and for right presses (#400). `tools` are host-webkit's:
 // page, run, until, wait, api, beside.
 
 // Pictures chosen with ⌘U, dropped (one, then two), pasted, and a file the editor cannot take

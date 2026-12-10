@@ -55,6 +55,9 @@ const places = {
     'screen-reader', 'host-menu', 'slides-show', 'draft-panel', 'film-panel', 'slides-panel', 'embed-dialog', ...smokeIds, ...englishIds],
 }
 const placeOf = id => Object.keys(places).find(where => places[where].includes(id)) ?? 'linux'
+// The page each opens: Electron's, or WebKit's for those moved to it (#618, ADR 0025; the rest
+// follow in #622). The cloud installs only what a machine's checks need (--browsers).
+const webkit = ['host']
 export const nativeChecks = [
   ['selection-semantics-1', 'selection-semantics', [], '1/2'], ['selection-semantics-2', 'selection-semantics', [], '2/2'], ['outlines-1', 'outlines', [], '1/3'], ['outlines-2', 'outlines', [], '2/3'], ['outlines-3', 'outlines', [], '3/3'], ['details'], ['theme'], ['image', 'image', ['--port']],
   ['text'], ['text-format', 'text', ['--format']], ...[1, 2, 3, 4, 5, 6, 7].map(part => [`typing-${part}`, 'text', ['--typing'], `${part}/7`]),
@@ -83,7 +86,9 @@ export const nativeChecks = [
   ['embed-dialog', 'readings', ['embed-dialog']],
   ...smokeIds.map((id, i) => [id, 'renderer-smoke', [], `${i + 1}/${smokeShares}`]),
   ...englishIds.map((id, i) => [id, 'english-layout', [], `${i + 1}/${englishShares}`]),
-].map(([id, file = id, args = [], part]) => ({ id, file, args, part, where: placeOf(id) }))
+].map(([id, file = id, args = [], part]) => ({ id, file, args, part, where: placeOf(id), browser: webkit.includes(id) ? 'webkit' : 'electron' }))
+// The browsers some checks need, in a fixed order, for the cloud to install those only.
+export const browsersFor = checks => ['electron', 'webkit'].filter(browser => checks.some(check => check.browser === browser))
 
 // One port for all the checks of a lane: they run one after another in it. The parts compared
 // with the old interface's readings are told theirs by name, every part on the list (#457).
@@ -257,6 +262,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     checks = checks.filter(check => ids.includes(check.id))
     if (!cloud && slot && !listing) keepHeld(store, slot, held)
   }
+  if (process.argv.includes('--browsers')) { console.log(browsersFor(checks).join(' ')); process.exit(0) }
   if (listing || !checks.length) { console.log(checks.map(check => check.id).join(' ')); process.exit(0) }
   const full = localChecks.every(check => checks.includes(check))
   const base = Number(option('--port') || 43400), count = laneCount(checks, { lanes: option('--lanes'), shard: option('--shard') })
@@ -279,13 +285,14 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     child.stdout.on('data', part => out.push(part)); child.stderr.on('data', part => out.push(part))
     child.once('error', error => resolve(`清理主目录 .scratch 没跑成：${error.message}`)); child.once('close', code => resolve(`${Buffer.concat(out).toString().trim()}${code ? `\n清理主目录 .scratch 出错（退出码 ${code}），这次没清完。` : ''}`))
   }) : null
-  const electron = process.env.HICANVAS_TEST_ELECTRON || config?.electron || join(root, 'node_modules/electron/dist', readFileSync(join(root, 'node_modules/electron/path.txt'), 'utf8').trim())
+  const electron = browsersFor(checks).includes('electron') ? process.env.HICANVAS_TEST_ELECTRON || config?.electron
+    || join(root, 'node_modules/electron/dist', readFileSync(join(root, 'node_modules/electron/path.txt'), 'utf8').trim()) : null
   const started = performance.now(), results = []
   mkdirSync(logs, { recursive: true })
   await runQueue(order, used, async (check, i) => {
     const port = String(base + i)
     const env = {
-      ...process.env, HICANVAS_TEST_ELECTRON: electron, HICANVAS_NATIVE_PORT: port, ...used > 1 && { HICANVAS_NATIVE_LANE: String(i + 1) },
+      ...process.env, ...electron && { HICANVAS_TEST_ELECTRON: electron }, HICANVAS_NATIVE_PORT: port, ...used > 1 && { HICANVAS_NATIVE_LANE: String(i + 1) },
       ...Object.fromEntries(ports.map(variable => [variable, port])),
     }
     const recording = keep && (option('--record') || check.where === 'local') ? join(root, '.scratch/native-coverage-run', check.id) : null

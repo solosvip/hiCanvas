@@ -2,7 +2,7 @@ import './test-sandbox.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
-import { checkTimes, laneCount, nativeChecks, queueOrder, shard, timedShares, whereFor } from './run-native-checks.mjs'
+import { browsersFor, checkTimes, laneCount, nativeChecks, queueOrder, shard, timedShares, whereFor } from './run-native-checks.mjs'
 import { selectNativeSuite } from './renderer-preview/native-suites.mjs'
 import { sectionsOf, smokeSections, smokeShare } from './renderer-preview/smoke-sections.mjs'
 import { englishParts, englishShare } from './ui-preview/english-parts.mjs'
@@ -171,6 +171,19 @@ test('云端按改动挑 (#329)：PR 按 main 的记录挑，main 全跑并记�
   assert.match(records, /pattern: native-records-\*[\s\S]*merge-multiple: true[\s\S]*node tools\/cloud-records\.mjs settle \.scratch\/cloud-records[\s\S]*actions\/cache\/save@v6[\s\S]*key: native-records-\$\{\{ github\.sha \}\}/)
   assert.match(alarm, /needs: \[rules, tests, native, native-mac, swift-shell, records\]\n\s+if: always\(\) && github\.event_name == 'push'\n/)
   assert.match(alarm, /issues: write[\s\S]*node tools\/main-alarm\.mjs "\$NEEDS"\n\s+env:\n\s+NEEDS: \$\{\{ toJSON\(needs\) \}\}/)
+})
+
+test('WebKit 只装在要用它的机器上，Linux 连它要的系统库一起装；宿主检查先搬过去 (#618)', () => {
+  const install = /node node_modules\/playwright-core\/cli\.js install \$\{\{ runner\.os == 'Linux' && '--with-deps' \|\| '' \}\} webkit\n/.source
+  const listed = /echo "browsers=\$\(node tools\/run-native-checks\.mjs --only "\$ids" --browsers\)" >> "\$GITHUB_OUTPUT"; fi\n/
+  assert.match(job('native'), new RegExp(`if \\[ -n "\\$ids" \\]; then ${listed.source}`))
+  assert.match(job('native'), new RegExp(`- if: contains\\(steps\\.pick\\.outputs\\.browsers, 'webkit'\\)\\n\\s+run: ${install}`))
+  assert.match(job('try'), new RegExp(`node tools/run-native-checks\\.mjs --only "\\$TRY" --browsers \\| grep -qw webkit; then\\n\\s+${install}`))
+  assert.ok(nativeChecks.every(check => ['electron', 'webkit'].includes(check.browser)))
+  assert.deepEqual(nativeChecks.filter(check => check.browser === 'webkit').map(check => check.id), ['host'])
+  assert.deepEqual(browsersFor(nativeChecks), ['electron', 'webkit'])
+  assert.deepEqual(browsersFor(nativeChecks.filter(check => check.id === 'host')), ['webkit'])
+  assert.deepEqual(browsersFor([]), [])
 })
 
 test('试跑 (#345)：手动点名几项真机检查，只开一台试跑机器跑它们，整轮的机器都不开；Linux 套虚拟屏幕，遇到没过就停，不论成败都留现场', () => {

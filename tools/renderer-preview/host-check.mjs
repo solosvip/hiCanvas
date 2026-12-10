@@ -1,13 +1,11 @@
 import '../test-sandbox.mjs'
 import assert from 'node:assert/strict'
-import { access, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
-import { constants } from 'node:fs'
-import { execFile } from 'node:child_process'
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { execFile, spawn } from 'node:child_process'
 import { promisify } from 'node:util'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createServer } from 'vite'
-import { spawnElectron } from '../electron-launch.mjs'
 import { previewCacheDir } from './native-lane.mjs'
 import { cursorKinds, cursorNames } from './host-cursor-steps.mjs'
 import { hasChinese } from '../check-language.mjs'
@@ -18,14 +16,26 @@ import { hasChinese } from '../check-language.mjs'
 // once opened the same board to set beside it; since #587 its readings are kept instead
 // (host-old-readings.json, one set per system, since words are as wide as its fonts make them:
 // the Mac's and the cloud's Linux). Then the app is built as it ships: the editor in a piece of
-// its own, loaded only when a board opens.
+// its own, loaded only when a board opens. The page is WebKit's, as the app ships (#618).
+//
+// Those readings were taken in Electron. WebKit lays the same words out a pixel or two from where
+// Chromium did, and writes some values its own way ("system-ui" as BlinkMacSystemFont, 16.8px as
+// 16.799999px): a look is held to the old one within 2 pixels, its values read alike.
+const near = 2
+const written = text => text.replaceAll('"', '').replaceAll('BlinkMacSystemFont', 'system-ui').replace(/\d+\.\d+/g, n => String(Math.round(n * 10) / 10))
+function unlike(actual, expected, at = '') {
+  if (typeof actual === 'number' && typeof expected === 'number') return Math.abs(actual - expected) <= near ? [] : [`${at}：${actual}，旧版 ${expected}`]
+  if (typeof actual === 'string' && typeof expected === 'string') return written(actual) === written(expected) ? [] : [`${at}：${actual}，旧版 ${expected}`]
+  if (!actual || !expected || typeof actual !== 'object' || Array.isArray(actual) !== Array.isArray(expected)) {
+    return [`${at}：${JSON.stringify(actual)}，旧版 ${JSON.stringify(expected)}`]
+  }
+  const keys = [...new Set([...Object.keys(actual), ...Object.keys(expected)])]
+  return keys.flatMap(key => unlike(actual[key], expected[key], `${at}/${key}`))
+}
 const root = fileURLToPath(new URL('../../', import.meta.url)), base = join(root, '.scratch/host-check')
 const old = JSON.parse(await readFile(new URL('./host-old-readings.json', import.meta.url), 'utf8'))[process.platform]
 if (!old) throw new Error(`没有旧编辑器在 ${process.platform} 上的读数（host-old-readings.json 只有 darwin、linux）。`)
-const executable = process.env.HICANVAS_TEST_ELECTRON
-if (!executable) throw new Error('先设置 HICANVAS_TEST_ELECTRON，复用现有 Electron。')
 const port = Number(process.env.HICANVAS_HOST_PORT || 43464)
-await access(executable, constants.X_OK)
 await mkdir(base, { recursive: true })
 const output = await mkdtemp(join(base, 'run-'))
 const server = await createServer({
@@ -46,20 +56,22 @@ try {
   const drawn = await api(`/api/canvas/operations${board}`, 'POST', { expectedRevision: revision, operations })
   assert.ok(drawn.revision, JSON.stringify(drawn))
   const manifest = join(output, 'manifest.json')
-  await writeFile(manifest, JSON.stringify({ base: url, board: conversation.id, profile: join(output, 'profile'), output }))
+  await writeFile(manifest, JSON.stringify({ base: url, board: conversation.id, output }))
   const code = await new Promise((resolve, reject) => {
-    child = spawnElectron(executable, [join(root, 'tools/renderer-preview/host-electron.mjs'), manifest], { cwd: root })
+    child = spawn(process.execPath, [join(root, 'tools/renderer-preview/host-webkit.mjs'), manifest], { cwd: root, stdio: 'inherit' })
     const timer = setTimeout(() => { child.kill('SIGKILL'); reject(new Error('宿主检查超时。')) }, 180000)
     child.once('error', error => { clearTimeout(timer); reject(error) })
-    child.once('close', exit => {
-      clearTimeout(timer)
-      if (child.loadError) reject(new Error(`宿主检查的 Electron 载入脚本出错：\n${child.loadError}`))
-      else resolve(exit)
-    })
+    child.once('close', exit => { clearTimeout(timer); resolve(exit) })
   })
-  report = JSON.parse(await readFile(join(output, 'report.json'), 'utf8'))
+  report = JSON.parse(await readFile(join(output, 'report.json'), 'utf8').catch(() => {
+    throw new Error(`宿主检查的 WebKit 页面进程没写出报告就退出了（退出码 ${code}），出错信息在上面的输出里。`)
+  }))
   assert.equal(code, 0, `宿主检查失败，见 ${output}：${report.error || ''}`)
   assert.deepEqual(report.errors, [])
+  // The service's answers to the edit stuck in a conflict (409) and to the board deleted while open
+  // (410), as WebKit notes them; no other answer fails.
+  const answered = [...new Set(report.failedLoads.map(text => text.match(/status of (\d+)/)?.[1] ?? text))].sort()
+  assert.deepEqual(answered, ['409', '410'], report.failedLoads.join('\n'))
   // Opening the page binds the board (twice: development mounts twice); nothing else is written.
   assert.ok(report.openWrites.length && report.openWrites.every(write => write === 'POST /api/conversations/open'), report.openWrites.join())
   const { selection, beside, reopened, ...newEditor } = report.newEditor
@@ -101,7 +113,8 @@ try {
   // #398: the edit stuck in a conflict: the old app's words and buttons, 「加载最新画布」 only once
   // the backup holds what the window showed, then the latest board, which undo leaves be. Unlike
   // the old app, the 「尚未保存」 notice goes and the view stays; the notice comes first in its
-  // column (the old one floated over), and after the backup the keyboard stays on its button.
+  // column (the old one floated over), and after the backup the keyboard stays on its button if
+  // the press gave it the keyboard.
   const ask = '画布已被其他操作更新，当前修改尚未保存。请先备份，再加载最新画布。'
   const saved = '备份已保存到下载目录。现在可以加载最新画布。'
   const conflict = (first, backup, latest, focused) => ({
@@ -111,7 +124,9 @@ try {
     gone: null, loaded: latest, afterUndo: latest,
   })
   const { looks, notices: afterLoad, ...newConflict } = report.conflict
-  assert.deepEqual(newConflict, conflict(true, [120, 100], [150, 300], '备份当前修改'))
+  // A press on a button gives it the keyboard in WebKit on Linux (and in Chromium), not on a Mac, as
+  // in Safari: there the keyboard stays where it was, and the notice has nothing to hand back.
+  assert.deepEqual(newConflict, conflict(true, [120, 100], [150, 300], process.platform === 'darwin' ? null : '备份当前修改'))
   // The history went with the load: undo finds nothing (it would otherwise trip on the edit the
   // conflict touched), and, as in the old app, says nothing (#415).
   assert.deepEqual(afterLoad, [])
@@ -136,7 +151,7 @@ try {
   // after it is shown; a failure stays until 「关闭」, which keeps to the right edge however short
   // the words. The list is read out at once whenever a notice comes or changes. The waiting one is
   // still sliding in when first seen, so only its words count. Boxes are right, bottom, width and
-  // height; the width follows the machine's fonts, so it is held to the old app's on this machine.
+  // height; the width follows the machine's fonts, so it is held to the old app's on this machine (within 2 pixels).
   const { looks: requestNotice, ...requests } = report.requests
   const [waiting] = requests.waiting
   const edges = ({ box: [right, bottom, , height], ...rest }) => ({ ...rest, box: [right, bottom, height] })
@@ -144,12 +159,12 @@ try {
   assert.deepEqual(requests.working.map(edges), [
     { words: ['Agent 正在制作', '可继续编辑画板，结果会回到本对话。'], live: 'assertive', box: [1192, 736, 65], closeRight: 1192 },
   ])
-  assert.equal(requests.working[0].box[2], old.requestLooks.toast[0][2], '和旧版一样宽')
+  assert.deepEqual(unlike(requests.working[0].box[2], old.requestLooks.toast[0][2], '宽'), [], '和旧版一样宽')
   assert.deepEqual(requests.failed.map(edges), [{ words: ['画板任务未完成', '合成失败原因。'], live: 'assertive', box: [1192, 736, 65], closeRight: 1192 }])
   assert.ok(requests.failed[0].box[2] < requests.working[0].box[2], '字少的窄')
   assert.deepEqual(requests.closed, [])
   // It looks as the old app's: the same places for its words and 「关闭」, type, colours and shadow.
-  assert.deepEqual(requestNotice, old.requestLooks)
+  assert.deepEqual(unlike(requestNotice, old.requestLooks), [], '和旧版的提示一样')
   assert.ok(report.timing.requestToast >= 3800 && report.timing.requestToast <= 4600, `提示停了 ${report.timing.requestToast} 毫秒`)
   // Someone else's change shows at once, and the board deleted elsewhere while it is open takes
   // the window to the start page, which says so (H16).
@@ -202,6 +217,6 @@ try {
 } finally {
   if (child && child.exitCode === null && child.signalCode === null) child.kill('SIGKILL')
   await server.close()
-  await Promise.all(['profile', 'dist'].map(name => rm(join(output, name), { recursive: true, force: true })))
+  await rm(join(output, 'dist'), { recursive: true, force: true })
 }
 console.log(JSON.stringify({ output, ...report }))

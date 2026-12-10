@@ -150,11 +150,14 @@ jobs:
           key: native-records-${{ github.event.pull_request.base.sha || github.sha }}
           restore-keys: native-records-
       # Each machine keeps its share of every check whatever is chosen, so that one that
-      # found other records than the next can drop only its own.
+      # found other records than the next can drop only its own. Which browsers they open
+      # (#618): WebKit is installed only where a check needs it.
       - id: pick
         run: |
           node tools/run-native-checks.mjs --where "$NATIVE_WHERE" --shard "$NATIVE_SHARE" $NATIVE_SELECT --list | tee .scratch/pick.txt
-          echo "ids=$(tail -n 1 .scratch/pick.txt | tr ' ' ',')" >> "$GITHUB_OUTPUT"
+          ids=$(tail -n 1 .scratch/pick.txt | tr ' ' ',')
+          echo "ids=$ids" >> "$GITHUB_OUTPUT"
+          if [ -n "$ids" ]; then echo "browsers=$(node tools/run-native-checks.mjs --only "$ids" --browsers)" >> "$GITHUB_OUTPUT"; fi
         env:
           NATIVE_SHARE: ${{ matrix.part }}/${{ strategy.job-total }}
           NATIVE_SELECT: ${{ env.NATIVE_MODE == 'select' && '--select .scratch/cloud-records' || '' }}
@@ -172,6 +175,10 @@ jobs:
       # virtual one. The Mac has both.
       - if: steps.pick.outputs.ids != '' && runner.os == 'Linux'
         run: sudo chown root:root node_modules/electron/dist/chrome-sandbox && sudo chmod 4755 node_modules/electron/dist/chrome-sandbox
+      # Playwright's WebKit, in its own cache outside the project; on Linux with the system's
+      # libraries it needs.
+      - if: contains(steps.pick.outputs.browsers, 'webkit')
+        run: node node_modules/playwright-core/cli.js install ${{ runner.os == 'Linux' && '--with-deps' || '' }} webkit
       - if: steps.pick.outputs.ids != ''
         run: |
           wrap=(); [ "$RUNNER_OS" = Linux ] && wrap=(xvfb-run -a --server-args="-screen 0 1920x1080x24")
@@ -255,6 +262,12 @@ jobs:
         run: node node_modules/electron/install.js
       - if: runner.os == 'Linux'
         run: sudo chown root:root node_modules/electron/dist/chrome-sandbox && sudo chmod 4755 node_modules/electron/dist/chrome-sandbox
+      - run: |
+          if node tools/run-native-checks.mjs --only "$TRY" --browsers | grep -qw webkit; then
+            node node_modules/playwright-core/cli.js install ${{ runner.os == 'Linux' && '--with-deps' || '' }} webkit
+          fi
+        env:
+          TRY: ${{ inputs.try }}
       # Linux has no screen: a virtual one, as for the whole run. The Mac has its own.
       - run: |
           wrap=(); [ "$RUNNER_OS" = Linux ] && wrap=(xvfb-run -a --server-args="-screen 0 1920x1080x24")

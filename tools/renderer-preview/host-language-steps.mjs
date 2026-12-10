@@ -1,8 +1,8 @@
-// A step of the window check (host-electron.mjs) for the 界面语言 (#548): chosen in the main menu's
+// A step of the window check (host-webkit.mjs) for the 界面语言 (#548): chosen in the main menu's
 // 语言, English and then 简体中文 again, while an edit is held unsaved. Each time the page's words
 // change and nothing else does: the shapes stay where they are drawn (the board, the view and the
 // held edit), the canvas is the one it was, and nothing is written beside the board (the selection,
-// the view). `tools` are host-electron's; `writes` its list of the page's writes, which the held
+// the view). `tools` are host-webkit's; `writes` its list of the page's writes, which the held
 // edit's retries add to; `notices` reads the save notices.
 export async function switchLanguage({ page, run, until, wait }, { writes, notices }) {
   const found = selector => run(`!!document.querySelector(${JSON.stringify(selector)})`)

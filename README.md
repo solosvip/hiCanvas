@@ -139,7 +139,7 @@ npm run desktop:pack
 
 应用菜单「第三方许可声明…」打开随包的声明：每个打进应用的软件包的名称、版本、许可、源码地址和许可原文，加上 `LICENSE`、`licenses/` 里的原文、包源码里带的版权声明，以及 Electron 和 Chromium 自己的许可。声明在打包时生成：`npm run build` 记下网页用到的文件（`build/bundled-web-files.json`），`npm run desktop:bundle` 加上桌面、服务、MCP 和内容脚本用到的文件，按锁定的版本写出 `build/third-party-licenses/`，打包时放进应用的 `Contents/Resources/third-party-licenses/`。
 
-许可核对表是 `tools/third-party-reviewed.json`，一个包一行，记许可和许可原文的指纹。新增依赖、许可变了、原文变了、缺原文、缺源码地址、MPL 的包没写这个版本的源码地址，`npm run check` 和打包都会报红，并给出核对后该登记的那一行；先读许可原文再登记。`text` 指明包里没有的原文，`declared` 记包里写法不标准的许可名，`source` 指明源码地址（`{version}` 换成版本号），`embeds` 列出已经编进这个包里的别的包。
+许可核对表是 `tools/third-party-reviewed.json`，一个包一行，记许可和许可原文的指纹。检查用的开发工具 playwright-core（Apache-2.0，#618）也登记在里面：它不打进应用，登记只为记下核对过它的许可；它下载的 WebKit 留在 Playwright 自己的缓存里。新增依赖、许可变了、原文变了、缺原文、缺源码地址、MPL 的包没写这个版本的源码地址，`npm run check` 和打包都会报红，并给出核对后该登记的那一行；先读许可原文再登记。`text` 指明包里没有的原文，`declared` 记包里写法不标准的许可名，`source` 指明源码地址（`{version}` 换成版本号），`embeds` 列出已经编进这个包里的别的包。
 
 桌面版默认资料位置与源码版一致，也可在 `~/Library/Application Support/hiCanvas/connection.json` 保存连接；MCP 启动器读取同一份配置。文件只包含地址和目录，不放模型密钥：
 
@@ -326,6 +326,8 @@ npm run renderer:smoke
 ```
 
 启动 Electron 一律用 `tools/electron-launch.mjs`：它让系统不恢复上次的窗口，崩溃或被强制结束之后再启动不弹框、不卡住。绕过它的脚本由 `npm run check` 报红。
+
+看页面的检查改到 WebKit 里跑（#618，ADR 0025）：应用要装进系统自带的 WebKit，检查就用 Playwright 的 WebKit 打开页面，本机和云端 Linux 都能跑。驱动在 `tools/webkit-page.mjs`：它给检查一个和 Electron 窗口用法相同的替身（发鼠标键盘、跑脚本、截图、打开网址），原来的步骤文件照用，两边不同的地方写在它的注释里；检查记执行记录时，WebKit 说不出跑了哪几行，页面载入的项目文件按整个文件记。WebKit 放在 Playwright 自己的缓存里，不进仓库、不进安装包：第一次用前运行 `node node_modules/playwright-core/cli.js install webkit`（Linux 加 `--with-deps`，连系统库一起装）；云端只在分到 WebKit 检查的机器上装。哪项检查开哪种浏览器写在 `tools/run-native-checks.mjs` 的 `webkit` 名单里：现在搬过去的是宿主检查（`host`），其余由 #622 分批搬；WebKit 做不到、要在真外壳里查的归 #621。
 
 原生专项的共用入口由 `tools/renderer-preview/native-suites.mjs` 登记，`native-suite-runner.mjs` 统一执行；原有 check 命令及结果格式保持。新增普通专项时，在登记模块导入它的检查函数并加一项，例如 `suite('exampleOnly', 'example', 'gallery=example&edgeScrolling=0', [sample('example', exampleSmoke)])`，不再给 `electron.mjs` 加分支。普通登记项的 `prepare` 在导航前执行；shapeLinks 的 `open` 复用原准备函数，在首个窗口前安装守卫，再交回窗口及准备结果；`samples` 数组声明结果分组，对象里的字段依次求值，每个完整 sample 完成后立即保留；`report` 声明原有附加字段，camera 保持不带 runtime，focus/slides/laser 保留 sourceHash。slides 的剪贴板准备和 calls 核对、视频的两阶段媒体检查及手柄的相机布局检查也由登记项表达。
 

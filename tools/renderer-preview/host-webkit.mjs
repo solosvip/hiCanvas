@@ -1,18 +1,15 @@
-// The product app's window for tools/renderer-preview/host-check.mjs (#395): the board in the
-// editor. The old editor once opened the same board halfway through; it went with #587 and its
-// readings are kept beside the check (host-old-readings.json).
-import { app, BrowserWindow } from 'electron'
+// The product app's page for tools/renderer-preview/host-check.mjs (#395): the board in the
+// editor, in WebKit as the app ships (#618, tools/webkit-page.mjs). The old editor once opened the
+// same board halfway through; it went with #587 and its readings are kept beside the check
+// (host-old-readings.json).
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { installCaptureRetry } from './capture-retry.mjs'
+import { openWebKit } from '../webkit-page.mjs'
 import { flattenStep, mediaIntake, rightPresses } from './host-media-steps.mjs'
 import { boardCursors } from './host-cursor-steps.mjs'
 import { switchLanguage } from './host-language-steps.mjs'
 
-installCaptureRetry(app)
 const manifest = JSON.parse(readFileSync(process.argv.at(-1), 'utf8'))
-app.setPath('userData', manifest.profile)
-app.setPath('sessionData', manifest.profile)
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
 // A picture one pixel across, for a web page's preview.
 const PIXEL = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
@@ -56,7 +53,7 @@ const agent = async (path, method, body) => (await fetch(`${manifest.base}/api/a
   method, body: JSON.stringify(body), headers: { 'x-hicanvas-client': '1', 'content-type': 'application/json' },
 })).json()
 
-app.whenReady().then(async () => {
+{
   const report = { errors: [], timing: {} }, writes = []
   // Requests ("METHOD /path") that get no answer, as when the local service is gone (#397), and
   // when each one was turned away.
@@ -64,29 +61,33 @@ app.whenReady().then(async () => {
   const refusals = []
   const refused = request => refusals.filter(item => item.request === request).map(item => item.time)
   const gaps = times => times.slice(1).map((time, i) => time - times[i])
+  const browser = await openWebKit()
   try {
-    const window = new BrowserWindow({
-      show: false, width: 1200, height: 800, useContentSize: true,
-      webPreferences: { offscreen: true, sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false },
-    })
-    const page = window.webContents, run = script => page.executeJavaScript(script)
+    const { page, playwright } = browser, run = script => page.executeJavaScript(script)
     // Files the page downloads land in the check's folder (#398).
     const downloads = []
-    page.session.on('will-download', (event, item) => {
-      const path = join(manifest.output, item.getFilename())
-      item.setSavePath(path)
-      item.once('done', (done, state) => downloads.push({ name: item.getFilename(), state, path }))
+    playwright.on('download', async download => {
+      const name = download.suggestedFilename(), path = join(manifest.output, name), failure = await download.failure()
+      if (!failure) await download.saveAs(path)
+      downloads.push({ name, state: failure ? 'failed' : 'completed', path })
     })
     // Every write the page sends to the local service, as "METHOD /path".
-    page.session.webRequest.onBeforeRequest((details, callback) => {
-      if (!details.url.startsWith(manifest.base)) return callback({})
-      const request = `${details.method} ${new URL(details.url).pathname}`
-      if (details.method !== 'GET') writes.push(request)
-      const cancel = blocked.includes(request)
-      if (cancel) refusals.push({ request, time: Date.now() })
-      callback({ cancel })
+    await browser.context.route(url => url.href.startsWith(manifest.base), route => {
+      const method = route.request().method(), request = `${method} ${new URL(route.request().url()).pathname}`
+      if (method !== 'GET') writes.push(request)
+      if (!blocked.includes(request)) return route.continue()
+      refusals.push({ request, time: Date.now() })
+      return route.abort()
     })
-    page.on('console-message', detail => { if (detail.level === 'error') report.errors.push(detail.message.slice(0, 500)) })
+    // WebKit also notes in the console every answer with an error status, which Electron's window
+    // did not pass on: kept apart, for the check to hold them to the ones it brings about.
+    report.failedLoads = []
+    playwright.on('console', message => {
+      if (message.type() !== 'error') return
+      const text = message.text().slice(0, 500)
+      report[text.startsWith('Failed to load resource: ') ? 'failedLoads' : 'errors'].push(text)
+    })
+    playwright.on('pageerror', error => report.errors.push(String(error).slice(0, 500)))
     const count = selector => run(`document.querySelectorAll(${JSON.stringify(selector)}).length`)
     const tools = { page, run, until, wait, api, beside }
     const place = selector => run(`(r => r && [Math.round(r.left), Math.round(r.top)])(
@@ -99,7 +100,7 @@ app.whenReady().then(async () => {
       page.sendInputEvent({ type: 'mouseUp', x: ux, y: uy, button: 'left', clickCount: 1 })
     }
     // In 简体中文 whatever the computer's language (#548): its words are compared below.
-    const open = () => window.loadURL(`${manifest.base}/?conversation=${manifest.board}&lang=zh-cn`)
+    const open = () => page.loadURL(`${manifest.base}/?conversation=${manifest.board}&lang=zh-cn`)
     await open()
     const shapes = await until(() => count('.hicanvas-new-editor [data-shape-id]'), n => n === 3, '新编辑器画出三个形状')
     // Development mounts it twice and drops the first: one canvas, and it has the keys.
@@ -225,9 +226,9 @@ app.whenReady().then(async () => {
     const second = '[data-shape-id="shape:b"]', around = { x: 380, y: 100, width: 140, height: 120 }
     page.sendInputEvent({ type: 'mouseMove', x: 401, y: 160 })
     await wait(300)
-    const hovered = (await page.capturePage(around)).toBitmap()
+    const hovered = (await page.capturePage(around)).toPNG()
     press([401, 160])
-    await until(async () => !(await page.capturePage(around)).toBitmap().equals(hovered), changed => changed, '点选第二个矩形')
+    await until(async () => !(await page.capturePage(around)).toPNG().equals(hovered), changed => changed, '点选第二个矩形')
     await until(() => beside('selection'), value => selected(value) === 'shape:b', '存下选中')
     // Shift adds the third rectangle (by its left edge): saved in the order they were picked.
     press([251, 440], [], ['shift'])
@@ -249,7 +250,7 @@ app.whenReady().then(async () => {
     // conflict (#587 took that half away), so what follows sits where it did: the page left
     // first, so nothing of it saves the view after.
     const view = await beside('view-state')
-    await window.loadURL('about:blank')
+    await page.loadURL('about:blank')
     await wait(500)
     const putView = await fetch(`${manifest.base}/api/view-state?conversation=${manifest.board}`, {
       method: 'PUT', body: JSON.stringify({ ...view, camera: { x: 0, y: 0, z: 1 } }),
@@ -378,6 +379,7 @@ app.whenReady().then(async () => {
     if (!deleted.ok) throw new Error(`删除画板没成功：${deleted.status}`)
     report.deleted = { home: await until(home, Boolean, '删除后回到起始页', 5000), editor: await count('.hicanvas-new-editor') }
   } catch (error) { report.error = String(error?.stack || error) }
+  await browser.close()
   writeFileSync(join(manifest.output, 'report.json'), JSON.stringify(report, null, 2))
-  app.exit(report.error ? 1 : 0)
-})
+  process.exit(report.error ? 1 : 0)
+}
