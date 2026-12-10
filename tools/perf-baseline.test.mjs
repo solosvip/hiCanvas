@@ -58,7 +58,8 @@ test('launcher refuses every missing isolation variable before creating data', a
   const env = { ...process.env, ...Object.fromEntries(directoryVariables.map(name => [name, join(root, name)])) }
   for (const name of directoryVariables) {
     const partial = { ...env }; delete partial[name]
-    const run = spawnSync(process.execPath, ['tools/perf-baseline.mjs', '--port', '43326'], { cwd: repositoryRoot, env: partial, encoding: 'utf8', timeout: 5000 })
+    const run = spawnSync(process.execPath, ['tools/perf-baseline.mjs', '--preview-port', '43328'],
+      { cwd: repositoryRoot, env: partial, encoding: 'utf8', timeout: 5000 })
     assert.equal(run.status, 1)
     assert.ok(run.stderr.includes(`未显式设置 ${name}`), run.stderr)
     assert.deepEqual(await readdir(root), [])
@@ -130,27 +131,27 @@ test('statistics preserve slow frames and use medians instead of fastest samples
 
 test('measurement options require a dedicated port and bounded workloads', () => {
   assert.throws(() => parseOptions([], {}), /显式指定/)
-  for (const port of ['43218', '43219', '0']) assert.throws(() => parseOptions(['--port', port], {}), /端口/)
-  assert.throws(() => parseOptions(['--port', '43326', '--sizes', '500,500'], {}), /不重复/)
-  assert.throws(() => parseOptions(['--port', '43326', '--runs', '0'], {}), /runs/)
-  assert.deepEqual(parseOptions(['--port', '43326', '--preview-port', '43328'], {}).sizes, [500, 2000, 5000])
+  for (const port of ['43218', '43219', '0']) assert.throws(() => parseOptions(['--preview-port', port], {}), /端口/)
+  assert.throws(() => parseOptions(['--port', '43326', '--preview-port', '43328'], {}), /无效参数：--port/, '旧版服务的端口随旧版一起不要了')
+  assert.throws(() => parseOptions(['--sizes', '500,500'], {}), /不重复/)
+  assert.throws(() => parseOptions(['--runs', '0'], {}), /runs/)
+  assert.deepEqual(parseOptions(['--preview-port', '43328'], {}).sizes, [500, 2000, 5000])
 })
 
 test('只量新版：问旧版或新旧成对一问就拒绝；测量计划按轮次排各档规模（#587）', () => {
-  const options = parseOptions(['--port', '43326', '--preview-port', '43328'], {})
+  const options = parseOptions(['--preview-port', '43328'], {})
   assert.equal(options.renderer, 'preview')
   for (const renderer of ['legacy', 'both']) {
-    assert.throws(() => parseOptions(['--port', '43326', '--renderer', renderer, '--preview-port', '43328'], {}), /旧编辑器已拿掉（#587）/)
+    assert.throws(() => parseOptions(['--renderer', renderer, '--preview-port', '43328'], {}), /旧编辑器已拿掉（#587）/)
   }
   assert.deepEqual(measurementPlan(options).map(({ renderer, count, repeat }) => [renderer, count, repeat]),
     [1, 2, 3].flatMap(repeat => [500, 2000, 5000].map(count => ['preview', count, repeat])))
   assert.deepEqual(measurementPlan({ ...options, sizes: [500], runs: 1 }), [{ renderer: 'preview', count: 500, repeat: 1 }])
   for (const args of [
     ['--renderer', 'unknown'], ['--renderer', 'preview'],
-    ['--renderer', 'preview', '--preview-port', '43326'],
     ['--renderer', 'preview', '--preview-port', '43218'],
     ['--renderer', 'preview', '--preview-port', '43328', '--sizes', '123']
-  ]) assert.throws(() => parseOptions(['--port', '43326', ...args], {}))
+  ]) assert.throws(() => parseOptions(args, {}))
 })
 
 test('summary takes the medians of each size and never treats unsupported drag as zero FPS', () => {
@@ -214,9 +215,9 @@ test('browser camera installation returns a clonable value and zoom checks remai
 })
 
 test('性能线型参数默认实线，只允许实线或手绘，画板内容与统计不被改写', () => {
-  assert.equal(parseOptions(['--port', '43326', '--preview-port', '43328'], {}).dash, 'solid')
-  assert.equal(parseOptions(['--port', '43326', '--preview-port', '43328', '--dash', 'draw'], {}).dash, 'draw')
-  assert.throws(() => parseOptions(['--port', '43326', '--dash', 'dotted'], {}), /dash/)
+  assert.equal(parseOptions(['--preview-port', '43328'], {}).dash, 'solid')
+  assert.equal(parseOptions(['--preview-port', '43328', '--dash', 'draw'], {}).dash, 'draw')
+  assert.throws(() => parseOptions(['--dash', 'dotted'], {}), /dash/)
   const solid = createFixture(500), drawn = createFixture(500, solid.snapshot, undefined, { dash: 'draw' })
   assert.deepEqual(drawn.viewState, solid.viewState)
   assert.deepEqual(drawn.counts, solid.counts)

@@ -5,17 +5,17 @@ import { parseOptions, playingVideos } from './perf/config.mjs'
 import { holdVideos, readVideos } from './perf/video-playback.mjs'
 
 // #181: 5000 elements with three videos; only the new editor is measured since the old one went (#587).
-const base = ['--port', '43326', '--renderer', 'preview', '--preview-port', '43328', '--sizes', '5000']
+const base = ['--renderer', 'preview', '--preview-port', '43328', '--sizes', '5000']
 
 test('视频负载只在5000档、平移缩放拖动下开，参数写错就拒绝', () => {
-  const plain = parseOptions(['--port', '43326', '--preview-port', '43328'], {})
+  const plain = parseOptions(['--preview-port', '43328'], {})
   assert.equal(plain.videos, 0)
   const options = parseOptions([...base, '--videos', '3'], {})
   assert.equal(options.videos, 3)
   for (const args of [['--videos', '2'], ['--videos', '3', '--video-playback', 'default'], ['--videos', '3', '--workload', 'handles']]) {
     assert.throws(() => parseOptions([...base, ...args], {}))
   }
-  assert.throws(() => parseOptions(['--port', '43326', '--preview-port', '43328', '--videos', '3'], {}), /5000/)
+  assert.throws(() => parseOptions(['--preview-port', '43328', '--videos', '3'], {}), /5000/)
 })
 
 test('带视频时只让一条在播，不带时一条都不播；旧版那种各按默认播放的参考组随旧编辑器去掉（#587）', () => {

@@ -76,20 +76,20 @@ export function checkedDuration(durationMs) {
 // refused, not left to time out waiting for the old editor's page.
 export const oldEditorGone = '旧编辑器已拿掉（#587），只能量新版（--renderer preview）；新旧对照以 #585 的正式测量为准。'
 
-export function parseOptions(args, env = process.env) {
+export function parseOptions(args) {
   const options = {
-    sizes: [500, 2000, 5000], runs: 3, durationMs: 2500, port: Number(env.HICANVAS_PORT), renderer: 'preview', previewMode: 'editor',
+    sizes: [500, 2000, 5000], runs: 3, durationMs: 2500, renderer: 'preview', previewMode: 'editor',
     workload: 'canvas', dash: 'solid', output: '.scratch/perf-results', loadNote: '未注明其他任务负载', videos: 0,
   }
   const names = {
-    '--sizes': 'sizes', '--runs': 'runs', '--duration-ms': 'durationMs', '--port': 'port', '--preview-port': 'previewPort',
+    '--sizes': 'sizes', '--runs': 'runs', '--duration-ms': 'durationMs', '--preview-port': 'previewPort',
     '--renderer': 'renderer', '--preview-mode': 'previewMode', '--workload': 'workload', '--dash': 'dash', '--videos': 'videos',
     '--output': 'output', '--load-note': 'loadNote',
   }
   for (let i = 0; i < args.length; i += 2) {
     const key = names[args[i]], value = args[i + 1]
     if (!key || !value || value.startsWith('--')) throw new Error(`无效参数：${args[i]}`)
-    const numeric = ['runs', 'durationMs', 'port', 'previewPort', 'videos'].includes(key)
+    const numeric = ['runs', 'durationMs', 'previewPort', 'videos'].includes(key)
     options[key] = key === 'sizes' ? value.split(',').map(Number) : numeric ? Number(value) : value
   }
   checkedDash(options.dash)
@@ -103,12 +103,9 @@ export function parseOptions(args, env = process.env) {
   if (!options.sizes.length || options.sizes.some(n => !Number.isInteger(n) || n < 10 || n > 10000) || new Set(options.sizes).size !== options.sizes.length) throw new Error('sizes 需要不重复的整数（10–10000）。')
   if (!Number.isInteger(options.runs) || options.runs < 1 || options.runs > 20) throw new Error('runs 需要 1–20。正式基线至少 3 次。')
   checkedDuration(options.durationMs)
-  checkedPort(options.port)
   if (['legacy', 'both'].includes(options.renderer)) throw new Error(oldEditorGone)
   if (options.renderer !== 'preview') throw new Error('renderer 只能是 preview。')
-  if (!Number.isInteger(options.previewPort) || options.previewPort < 43300 || options.previewPort > 65535 || options.previewPort === options.port) {
-    throw new Error('显式指定不同的预览端口（43300–65535）。')
-  }
+  if (!Number.isInteger(options.previewPort) || options.previewPort < 43300 || options.previewPort > 65535) throw new Error('显式指定预览端口（43300–65535）。')
   if (options.sizes.some(n => ![500, 2000, 5000].includes(n))) throw new Error('新预览只支持 500、2000、5000 三档规模。')
   return options
 }

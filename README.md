@@ -400,17 +400,16 @@ export HICANVAS_PROJECT_DIR="$PWD/.scratch/perf-data/project"
 export HICANVAS_CANVAS_DIR="$PWD/.scratch/perf-data/canvas"
 export HICANVAS_SETTINGS_DIR="$PWD/.scratch/perf-data/settings"
 export HICANVAS_DESKTOP_CONFIG_DIR="$PWD/.scratch/perf-data/desktop"
-npm run build
-npm run perf:baseline -- --port 43326 --preview-port 43328 --load-note "测量期间无其他重任务"
+npm run perf:baseline -- --preview-port 43328 --load-note "测量期间无其他重任务"
 # 兼容原只读观察协议（不测拖动）。
-npm run perf:baseline -- --preview-mode renderer --port 43326 --preview-port 43328
+npm run perf:baseline -- --preview-mode renderer --preview-port 43328
 # 5000档手柄缩放：目标144×108屏幕像素，三轮。
-npm run perf:baseline -- --workload handles --sizes 5000 --port 43326 --preview-port 43328
+npm run perf:baseline -- --workload handles --sizes 5000 --preview-port 43328
 # 5000档加3个视频，只让1个在播（#181）。
-npm run perf:baseline -- --sizes 5000 --videos 3 --port 43326 --preview-port 43328
+npm run perf:baseline -- --sizes 5000 --videos 3 --preview-port 43328
 ```
 
-脚本拒绝缺少上述变量、路径越出本 worktree 的 `.scratch/`、符号链接，以及使用端口 43218/43219。只有 `--renderer preview`（默认）可用，`legacy`、`both` 一问就拒绝（#587）。须另指定不同的 `--preview-port`（43300–65535）。默认 `--preview-mode editor`，使用既有预览的真实编辑会话和输入状态机，自动运行关闭文件监听；人工预览默认热更新不变。每次运行时把预览页按正式方式打包（约 4 秒，放在本次输出目录里，跑完删掉）再起静态服务，报告里记下宿主（#585）。可用`HICANVAS_TEST_ELECTRON`指向已有的项目锁定版本Electron，不下载运行时。
+脚本拒绝缺少上述变量、路径越出本 worktree 的 `.scratch/`、符号链接，以及使用端口 43218/43219。只有 `--renderer preview`（默认）可用，`legacy`、`both` 一问就拒绝（#587）。须指定 `--preview-port`（43300–65535）；旧版服务用的 `--port` 已不收。默认 `--preview-mode editor`，使用既有预览的真实编辑会话和输入状态机，自动运行关闭文件监听；人工预览默认热更新不变。每次运行时把预览页按正式方式打包（约 4 秒，放在本次输出目录里，跑完删掉）再起静态服务，报告里记下宿主（#585）。可用`HICANVAS_TEST_ELECTRON`指向已有的项目锁定版本Electron，不下载运行时。
 
 `--dash draw` 将合成画板的几何形状设为手绘线型，默认 `--dash solid`；其余合成规则与测量方法不变。
 
@@ -422,7 +421,7 @@ npm run perf:baseline -- --sizes 5000 --videos 3 --port 43326 --preview-port 433
 
 分别记录rAF与离屏paint FPS、各轮原值、中位数、帧间隔、逐样本负载和环境。离屏含图像回读且上限60FPS，不等同前台手感。报告只有新版自己的数字（`summary` 是各档各轮的中位数），不和旧版比、不判达标；缺样本、浏览器错误或外部请求一律不能当完成，完整报告标`measurementComplete:true`。输出在`.scratch/perf-results/run-*/`，合成资料结束清理；不作普通CI速度门禁。#64存档数字仅作背景，不把旧负载数字当新基线。
 
-需要诊断耗时分布时，可在同一隔离环境加 `HICANVAS_PERF_TRACE=1`，例如 `HICANVAS_PERF_TRACE=1 npm run perf:baseline -- --sizes 5000 --runs 1 --port 43326 --preview-port 43328 --load-note "诊断追踪，非验收"`。工具通过 Electron 的 Chromium 追踪与 Performance 域，把各阶段时间线写入同一输出目录的 `*.trace.json`，并在样本 `trace.metricsDelta` 中记录脚本、样式和布局耗时及次数；报告 `metadata.diagnosticTracing` 标明是否开启。时间线中的 `hiCanvas-perf-start/end` 标记限定输入阶段；事件可能嵌套、线程可能并行，耗时不能直接相加。开启追踪会明显拖慢运行，测出的帧率不能用来验收；正式对照须关闭该开关。
+需要诊断耗时分布时，可在同一隔离环境加 `HICANVAS_PERF_TRACE=1`，例如 `HICANVAS_PERF_TRACE=1 npm run perf:baseline -- --sizes 5000 --runs 1 --preview-port 43328 --load-note "诊断追踪，非验收"`。工具通过 Electron 的 Chromium 追踪与 Performance 域，把各阶段时间线写入同一输出目录的 `*.trace.json`，并在样本 `trace.metricsDelta` 中记录脚本、样式和布局耗时及次数；报告 `metadata.diagnosticTracing` 标明是否开启。时间线中的 `hiCanvas-perf-start/end` 标记限定输入阶段；事件可能嵌套、线程可能并行，耗时不能直接相加。开启追踪会明显拖慢运行，测出的帧率不能用来验收；正式对照须关闭该开关。
 
 本次浏览器验证使用合成图片与文字，实际操作了新建、重命名、切换和刷新恢复画板，确认 MCP 修改实时显示；模拟保存断网时切换被阻止、恢复后可继续切换。图片结果独立显示并能放入画板，其他画板保持空结果；1440 和 390 像素窗口中检查了浮层布局及 Escape 后焦点恢复。另在独立 REX 测试服务和合成接收程序中，实际操作画板按钮→终端通知→模拟 Agent 领取→原框写回，验证网页、影片和幻灯片流程；这不等于验证真实语言模型的内容质量。浏览器走查尚未接入持续执行的界面守卫；数据、并发、MCP 和保存切换逻辑由回归测试保护。
 
