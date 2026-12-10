@@ -14,9 +14,9 @@ export async function waitForSelection(evaluate, probe, fixture) {
   throw new Error(`真实指针未仅选中目标：${fixture.targetId}`)
 }
 
-// Same native input paths at inputRate and frame statistics for both versions (#47/#64/#188).
+// Native input paths at inputRate and frame statistics (#47/#64/#188).
 // Observe the still-held gesture after stopping its clock, then release it;
-// commit work is outside the pointer-move interval in both versions (#100).
+// commit work is outside the pointer-move interval (#100).
 export async function measureCanvasPhase({ name, fixture, contents, paints, probe, durationMs, startTrace }) {
   const evaluate = (fn, arg) => contents.executeJavaScript(`(${fn.toString()})(${JSON.stringify(arg)})`)
   const input = event => contents.sendInputEvent(event)
@@ -54,7 +54,7 @@ export async function measureCanvasPhase({ name, fixture, contents, paints, prob
     if (name === 'pan') { button('mouseUp', { x: point.x + 100, y: point.y + 70 }, 'middle'); held = false }
     const frames = await evaluate(stopFrames); sampling = false
     const end = performance.now(), during = await evaluate(probe.inspectState, fixture)
-    const editing = fixture.renderer === 'preview' && probe.canDrag
+    const editing = probe.canDrag
     if (editing) assertGesturePreview(before, during, name)
     if (held) { button('mouseUp', { x: point.x + 100, y: point.y + 70 }, name === 'pan' ? 'middle' : 'left'); held = false }
     let after = await evaluate(probe.inspectState, fixture)

@@ -70,20 +70,21 @@ export function checkedDuration(durationMs) {
   return durationMs
 }
 
-// #587: the old editor is gone, so only the new one is measured. What it was measured against
-// before the switch is #585's formal run; a pair asked for now is refused, not left to time out
-// waiting for the old editor's page.
+// #587: the old editor is gone, so only the new one is measured, with no verdict against anything:
+// what it was measured against before the switch is #585's formal run (the results are in that
+// ticket), and stored numbers were never a basis (架构说明.md section 8). A pair asked for now is
+// refused, not left to time out waiting for the old editor's page.
 export const oldEditorGone = '旧编辑器已拿掉（#587），只能量新版（--renderer preview）；新旧对照以 #585 的正式测量为准。'
 
 export function parseOptions(args, env = process.env) {
   const options = {
     sizes: [500, 2000, 5000], runs: 3, durationMs: 2500, port: Number(env.HICANVAS_PORT), renderer: 'preview', previewMode: 'editor',
-    workload: 'canvas', dash: 'solid', output: '.scratch/perf-results', loadNote: '未注明其他任务负载', videos: 0, videoPlayback: 'one',
+    workload: 'canvas', dash: 'solid', output: '.scratch/perf-results', loadNote: '未注明其他任务负载', videos: 0,
   }
   const names = {
     '--sizes': 'sizes', '--runs': 'runs', '--duration-ms': 'durationMs', '--port': 'port', '--preview-port': 'previewPort',
     '--renderer': 'renderer', '--preview-mode': 'previewMode', '--workload': 'workload', '--dash': 'dash', '--videos': 'videos',
-    '--video-playback': 'videoPlayback', '--output': 'output', '--load-note': 'loadNote',
+    '--output': 'output', '--load-note': 'loadNote',
   }
   for (let i = 0; i < args.length; i += 2) {
     const key = names[args[i]], value = args[i + 1]
@@ -96,9 +97,8 @@ export function parseOptions(args, env = process.env) {
   if (!['canvas', 'handles'].includes(options.workload)) throw new Error('workload 需要 canvas 或 handles。')
   if (options.workload === 'handles' && (options.sizes.length !== 1 || options.sizes[0] !== 5000)) throw new Error('手柄测量只使用5000档。')
   if (options.workload === 'handles' && options.previewMode !== 'editor') throw new Error('手柄测量需要真实编辑器。')
-  // #181: 5000 elements with three videos, the same ones on both sides (see playingVideos).
+  // #181: 5000 elements with three videos, one of them playing (see playingVideos).
   if (![0, 3].includes(options.videos)) throw new Error('videos 只能是 0 或 3。')
-  if (!['one', 'default'].includes(options.videoPlayback)) throw new Error('video-playback 需要 one 或 default。')
   if (options.videos && (options.workload !== 'canvas' || options.sizes.length !== 1 || options.sizes[0] !== 5000)) throw new Error('视频对照只用5000档平移缩放拖动。')
   if (!options.sizes.length || options.sizes.some(n => !Number.isInteger(n) || n < 10 || n > 10000) || new Set(options.sizes).size !== options.sizes.length) throw new Error('sizes 需要不重复的整数（10–10000）。')
   if (!Number.isInteger(options.runs) || options.runs < 1 || options.runs > 20) throw new Error('runs 需要 1–20。正式基线至少 3 次。')
@@ -113,17 +113,12 @@ export function parseOptions(args, env = process.env) {
   return options
 }
 
-// How many of the videos must be playing while a sample is measured, or null when the
-// renderer is left to its own default and the count is only recorded. The new renderer
-// plays one at a time (#186); legacy plays all, so the formal run pauses the others there.
-export function playingVideos({ videos, videoPlayback }, renderer) {
-  if (!videos) return 0
-  return videoPlayback === 'one' || renderer === 'preview' ? 1 : null
-}
+// How many of the videos must be playing while a sample is measured: the new renderer plays one
+// at a time (#186).
+export const playingVideos = ({ videos }) => videos ? 1 : 0
 
 export function measurementPlan({ renderer, sizes, runs }) {
-  const renderers = renderer === 'both' ? ['legacy', 'preview'] : [renderer]
-  return Array.from({ length: runs }, (_, i) => sizes.flatMap(count => renderers.map(renderer => ({ renderer, count, repeat: i + 1 })))).flat()
+  return Array.from({ length: runs }, (_, i) => sizes.map(count => ({ renderer, count, repeat: i + 1 }))).flat()
 }
 
 export const measuredPhases = options => options.workload === 'handles' ? ['resize'] : ['pan', 'zoom', 'drag']

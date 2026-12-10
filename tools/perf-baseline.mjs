@@ -8,14 +8,15 @@ import { fileURLToPath } from 'node:url'
 import {
   benchmarkViewport, isolatedDirectories, parseOptions, repositoryRoot, scratchPath, makeDirectories, measurementPlan, playingVideos,
 } from './perf/config.mjs'
-import { comparisonSummary, isFormalComparison } from './perf/comparison.mjs'
+import { summarizeSamples } from './perf/report.mjs'
 import { electronArgs } from './electron-launch.mjs'
 import { runStrokeProcess as runBrowserProcess } from './perf/strokes-process.mjs'
 
 // No application module may be loaded before this guard: some modules resolve
 // default storage paths at import time, even if a caller later supplies options.
 const directories = await isolatedDirectories()
-// Only the new editor: the old one it was paired with is gone (#587).
+// Only the new editor, and only its own numbers: the old one it was paired with is gone (#587), and
+// the switch's comparison with it is #585's formal run, never set against stored numbers.
 const options = parseOptions(process.argv.slice(2))
 const outputParent = await scratchPath(resolve(repositoryRoot, options.output))
 await makeDirectories(directories)
@@ -47,20 +48,18 @@ try {
     if (!response.ok || (await response.json()).count !== count) throw new Error('新预览的合成资料准备失败。')
   }
   const cases = []
-  const plan = [...measurementPlan(options).map(row => ({ ...row, stage: 'baseline' })), ...measurementPlan({ ...options, runs: 1 }).map(row => ({ ...row, stage: 'retest' }))]
-  for (const { renderer, repeat, count, stage } of plan) {
+  for (const { renderer, repeat, count } of measurementPlan(options)) {
     if (wasInterrupted) throw new Error('测量已中断。')
     const fixture = load(createFixture(count, undefined, undefined, { dash: options.dash }))
     const url = `${preview.url}/?count=${count}&dash=${options.dash}${options.videos ? `&videos=${options.videos}` : ''}`
     const { snapshot: _snapshot, viewState: _viewState, ...description } = fixture
     const snapshotHash = createHash('sha256').update(JSON.stringify(Object.entries(fixture.snapshot.store).filter(([, record]) => ['shape', 'asset'].includes(record.typeName)).sort(([a], [b]) => a.localeCompare(b)))).digest('hex')
-    cases.push({ ...description, snapshotHash, camera: fixture.viewState.camera, renderer, repeat, stage, url,
-      ...(options.videos && { videoCount: options.videos, playingVideoCount: playingVideos(options, renderer) }) })
+    cases.push({ ...description, snapshotHash, camera: fixture.viewState.camera, renderer, repeat, url,
+      ...(options.videos && { videoCount: options.videos, playingVideoCount: playingVideos(options) }) })
   }
   if (wasInterrupted) throw new Error('测量已中断。')
-  const formal = isFormalComparison(options, process.env.HICANVAS_PERF_TRACE === '1', preview?.build === 'production')
   const metadata = {
-    formal, diagnosticTracing: process.env.HICANVAS_PERF_TRACE === '1', timestamp: new Date().toISOString(),
+    diagnosticTracing: process.env.HICANVAS_PERF_TRACE === '1', timestamp: new Date().toISOString(),
     revision: command('git', ['-C', repositoryRoot, 'rev-parse', 'HEAD']),
     dirty: Boolean(command('git', ['-C', repositoryRoot, 'status', '--porcelain'])),
     platform: os.platform(), release: os.release(), architecture: os.arch(), hardwareModel: command('/usr/sbin/sysctl', ['-n', 'hw.model']),
@@ -76,7 +75,7 @@ try {
     options,
   }
   const manifest = {
-    cases: cases.filter(row => row.stage === 'baseline'), retests: cases.filter(row => row.stage === 'retest'), options, formal,
+    cases, options,
     baseUrl: preview.url, origins: [...new Set(cases.map(fixture => new URL(fixture.url).origin))], durationMs: options.durationMs, outputDir, resultPath,
   }
   const manifestPath = join(outputDir, 'manifest.json')
@@ -93,13 +92,11 @@ try {
   }).finally(() => writeFile(join(outputDir, 'electron.log'), Buffer.concat(logs)))
   const measured = JSON.parse(await readFile(resultPath, 'utf8'))
   if (measured.error || measured.consoleErrors.length || measured.blockedHosts.length) throw new Error('浏览器报告不完整或存在错误。')
-  const result = comparisonSummary(measured.samples, { ...options, requireRetests: formal })
-  const { summary, comparison } = result.baseline
-  const report = { metadata: { ...metadata, finishedAt: new Date().toISOString(), loadAfter: os.loadavg() }, ...measured, measurementComplete: true, summary, comparison, ...result }
+  const { summary } = summarizeSamples(measured.samples, options)
+  const report = { metadata: { ...metadata, finishedAt: new Date().toISOString(), loadAfter: os.loadavg() }, ...measured, measurementComplete: true, summary }
   await writeFile(join(outputDir, 'report.json'), JSON.stringify(report, null, 2))
   console.table(summary.map(s => ({ renderer: s.renderer, elements: s.count, openMs: Math.round(s.medianOpenMs),
     ...Object.fromEntries(Object.entries(s.phases).map(([name, phase]) => [name + 'PaintFps', phase.applicable === false ? '不适用' : phase.paint.medianFps.toFixed(1)])) })))
-  if (formal && result.acceptancePassed === false) process.exitCode = 1
   console.log(`原始样本、画面与环境记录：${outputDir}`)
 } finally {
   await preview?.close()

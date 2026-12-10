@@ -9,7 +9,6 @@ import { pageObserver, cameraReaderScript } from './observers.mjs'
 import { measureCanvasPhase, waitForSelection } from './canvas-phase.mjs'
 import { measureSelectionHandles } from '../renderer-preview/handle-perf.mjs'
 import { handleCamera, assertHandleRestored } from './handle-camera.mjs'
-import { comparisonSummary } from './comparison.mjs'
 import { startPhaseTrace } from './trace.mjs'
 import { holdVideos, readVideos } from './video-playback.mjs'
 
@@ -30,7 +29,7 @@ for (const origin of origins) {
   checkedPort(Number(url.port))
   if (url.origin !== `http://127.0.0.1:${url.port}` || url.origin !== origin) throw new Error('测量清单必须只指向本机专用服务。')
 }
-if ([...manifest.cases, ...(manifest.retests || [])].some(fixture => !origins.includes(new URL(fixture.url).origin))) throw new Error('测量清单含未登记的服务。')
+if (manifest.cases.some(fixture => !origins.includes(new URL(fixture.url).origin))) throw new Error('测量清单含未登记的服务。')
 app.setName('hiCanvas performance harness')
 app.setPath('userData', directories.HICANVAS_DESKTOP_CONFIG_DIR)
 app.setPath('sessionData', directories.HICANVAS_DESKTOP_CONFIG_DIR)
@@ -88,7 +87,10 @@ async function run() {
       const openMs = performance.now() - navigationStart
       await window.webContents.executeJavaScript(cameraReaderScript(probe))
       console.log(`Ready after ${Math.round(openMs)} ms`)
-      if (fixture.repeat === 1) await writeFile(join(manifest.outputDir, `${fixture.stage}-${fixture.renderer}-${fixture.count}-elements.png`), (await window.webContents.capturePage()).toPNG())
+      if (fixture.repeat === 1) {
+        const picture = (await window.webContents.capturePage()).toPNG()
+        await writeFile(join(manifest.outputDir, `${fixture.renderer}-${fixture.count}-elements.png`), picture)
+      }
       const phases = {}
       // #181: the same number of videos playing on both sides before anything is measured.
       const videos = fixture.videoCount ? { held: await evaluate(holdVideos, { expected: fixture.videoCount, playing: fixture.playingVideoCount }) } : undefined
@@ -105,7 +107,8 @@ async function run() {
         phases[name] = name === 'drag' && !probe.canDrag ? { applicable: false, reason: '兼容旧只读观察协议，不测拖动。' }
           : await measureCanvasPhase({ name, fixture: { ...fixture, camera: ready.camera }, contents: window.webContents, paints, probe, durationMs: manifest.durationMs,
             startTrace: process.env.HICANVAS_PERF_TRACE === '1' ? async () => {
-              activeTrace = await startPhaseTrace({ tracing: contentTracing, contents: window.webContents, outputDir: manifest.outputDir, label: `${fixture.stage}-${fixture.renderer}-${fixture.count}-${fixture.repeat}-${name}` })
+              const label = `${fixture.renderer}-${fixture.count}-${fixture.repeat}-${name}`
+              activeTrace = await startPhaseTrace({ tracing: contentTracing, contents: window.webContents, outputDir: manifest.outputDir, label })
               return async () => { const stop = activeTrace; activeTrace = undefined; return stop() }
             } : undefined })
       }
@@ -114,7 +117,7 @@ async function run() {
         if (videos.after.playing > videos.held.playing) throw new Error(`测量中多了在播的视频：${JSON.stringify(videos)}`)
       }
       samples.push({
-        videos, stage: fixture.stage, snapshotHash: fixture.snapshotHash, renderer: fixture.renderer, count: fixture.count, repeat: fixture.repeat,
+        videos, snapshotHash: fixture.snapshotHash, renderer: fixture.renderer, count: fixture.count, repeat: fixture.repeat,
         counts: fixture.counts, assetCount: fixture.assetCount, openMs, ready, phases, boardWrites, startedAt, finishedAt: new Date().toISOString(),
         loadBefore, loadAfter: os.loadavg(),
       })
@@ -123,9 +126,6 @@ async function run() {
     }
     let serial = 0
     for (const fixture of manifest.cases) await sample(fixture, serial++)
-    const first = comparisonSummary(samples, manifest.options)
-    const failed = new Set(first.comparisons.filter(item => !item.pass).map(item => item.count))
-    if (manifest.formal) for (const fixture of (manifest.retests || []).filter(item => failed.has(item.count))) await sample(fixture, serial++)
     if (blockedHosts.size || consoleErrors.length) throw new Error('浏览器存在错误或外部请求，拒绝性能结论。')
     app.exit(0)
   } catch (error) {

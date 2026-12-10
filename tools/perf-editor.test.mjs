@@ -11,8 +11,7 @@ import { createEditorSession, createCanvasInteraction } from '../engine/index.js
 import { observeEditorTarget } from './perf/editor-observation.js'
 import { createFixture } from './perf/fixture.mjs'
 import { assertGesturePreview, assertGestureCommitted } from './perf/gesture-guard.mjs'
-import { comparisonSummary, isFormalComparison } from './perf/comparison.mjs'
-import { measurementPlan, frameRate, inputRate } from './perf/config.mjs'
+import { frameRate, inputRate } from './perf/config.mjs'
 import { measureCanvasPhase } from './perf/canvas-phase.mjs'
 import { startFrames, stopFrames, assertInputCoverage } from './perf/frame-probe.mjs'
 
@@ -152,30 +151,6 @@ test('手柄取消必须恢复位置/尺寸/相机，不把idle或无提交当�
   assert.throws(() => assertHandleRestored(before, { ...final, commitCalls: 1 }), /恢复/)
 })
 
-test('正式报告保留原始三轮和失败即时复测，手柄不把移动FPS冒充缩放', () => {
-  const options = { renderer: 'both', previewMode: 'editor', workload: 'handles', sizes: [5000], runs: 3, durationMs: 2500 }
-  const sample = (row, stage, fps) => ({ ...row, stage, snapshotHash: 'a'.repeat(64), counts: { geo: 3000, text: 1000, image: 1000 }, assetCount: 16,
-    ready: { camera: { x: 1, y: 2, z: .1 }, viewport: { width: 1280, height: 800, devicePixelRatio: 1 }, renderedImages: 1000 }, openMs: 100,
-    phases: { resize: { raf: { fps, p95FrameMs: 17 }, paint: { fps, p95FrameMs: 17 } } } })
-  const rows = measurementPlan(options).map(row => sample(row, 'baseline', row.renderer === 'legacy' ? 60 : 30))
-  assert.equal(isFormalComparison(options, false, true), true)
-  assert.equal(isFormalComparison(options, true, true), false)
-  assert.equal(isFormalComparison({ ...options, previewMode: 'renderer' }, false, true), false)
-  assert.throws(() => comparisonSummary(rows, { ...options, requireRetests: true }), /复测/)
-  const retest = measurementPlan({ ...options, runs: 1 }).map(row => sample(row, 'retest', row.renderer === 'legacy' ? 60 : 40))
-  const report = comparisonSummary([...rows, ...retest], { ...options, requireRetests: true })
-  assert.equal(report.baseline.comparison[0].resizePaintRatio, .5)
-  assert.equal(report.comparisons[0].resizePaintRatio, 2 / 3)
-  assert.equal(report.comparisons[0].basis, 'immediate paired retest')
-  assert.equal(report.acceptancePassed, false)
-  assert.throws(() => comparisonSummary([...rows.slice(1), rows[0]], options), /次序/)
-  assert.throws(() => comparisonSummary([...rows, ...retest.slice(1)], options), /配对|复测/)
-  const wrong = structuredClone(rows); wrong[1].snapshotHash = 'b'.repeat(64)
-  assert.throws(() => comparisonSummary(wrong, options), /不一致/)
-  const unsupported = structuredClone(rows); unsupported[1].phases.resize = { applicable: false }
-  assert.throws(() => comparisonSummary(unsupported, options), /适用|无效/)
-})
-
 test('拖动输入失败仍停帧并取消/释放指针，清理错误不覆盖原错误', async () => {
   const camera = { x: 0, y: 0, z: 1 }, first = new Error('native boundary failed'), inputs = []
   let downs = 0, active = false
@@ -237,7 +212,7 @@ test('平移样本里多数帧没收到新输入时拒绝输出帧率', async ()
         return { camera: { ...camera, x: reads++ ? 50 : 0 }, point: { x: 640, y: 400 }, selected: false, selectedIds: [] }
       }
     }, sendInputEvent() { paints.push(performance.now()) } }
-    return measureCanvasPhase({ name: 'pan', fixture: { renderer: 'legacy', targetId: 'shape:test', camera }, contents, paints, probe, durationMs: 100 })
+    return measureCanvasPhase({ name: 'pan', fixture: { renderer: 'preview', targetId: 'shape:test', camera }, contents, paints, probe, durationMs: 100 })
   }
   assert.ok((await pan(2)).paint.frames >= 2)
   await assert.rejects(pan(20), /20\/60帧没收到新输入.*作废/)
