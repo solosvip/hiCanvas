@@ -40,14 +40,15 @@ const root = fileURLToPath(new URL('../', import.meta.url))
 const smokeShares = 6
 const smokeIds = Array.from({ length: smokeShares }, (_, i) => `renderer-smoke-${i + 1}`)
 // The interface in English with nothing cut off or sticking out (#539), every part walked by its
-// own steps: on the Mac, where its fonts are, in shares as long as its longest part.
+// own steps: on the Mac, where its fonts are, in shares as long as its longest part; in WebKit (#622).
 const englishShares = 6
 const englishIds = Array.from({ length: englishShares }, (_, i) => `english-layout-${i + 1}`)
 // ui-kit, toolbar, navigation, quick-actions, main-menu, preferences, shortcuts-dialog, context-menu,
 // style-panel, image-toolbar, video-toolbar, page-toolbar, slides-toolbar, link-dialog, film-bar,
 // generation-panel, screen-reader, host-menu, slides-show, draft-panel, film-panel, slides-panel and embed-dialog compare
 // the interface with readings of the old one taken on this Mac, text widths included, so they run where its fonts are
-// (#437, #438, #442, #439, #457, #458, #459, #440, #441, #443, #510, #447, #498, #446). shell and shell-input
+// (#437, #438, #442, #439, #457, #458, #459, #440, #441, #443, #510, #447, #498, #446), in Electron: WebKit lays words
+// out up to a few pixels apart, which the user is to see first (#622, #623). shell and shell-input
 // start the Swift shell itself (#621), which only a Mac runs and only the Mac that does the work builds now.
 const places = {
   mac: ['outlines-1', 'outlines-2', 'outlines-3'],
@@ -62,7 +63,7 @@ const placeOf = id => Object.keys(places).find(where => places[where].includes(i
 // what a machine's checks need (--browsers).
 const webkit = ['host', 'frame', 'eraser', 'actions', 'snapping', 'note', 'laser', 'theme', 'selection-semantics-1', 'selection-semantics-2',
   'connection-1', 'connection-2', 'connection-3', 'connection-4', 'draw', 'command-1', 'command-2', 'command-3', 'command-4',
-  ...[1, 2, 3, 4, 5, 6, 7].map(part => `typing-${part}`), 'focus-1', 'focus-2', 'minimap', 'copy-image']
+  ...[1, 2, 3, 4, 5, 6, 7].map(part => `typing-${part}`), 'focus-1', 'focus-2', 'minimap', 'copy-image', ...englishIds]
 const swift = ['shell', 'shell-input']
 const browserOf = id => webkit.includes(id) ? 'webkit' : swift.includes(id) ? 'swift' : 'electron'
 export const nativeChecks = [
