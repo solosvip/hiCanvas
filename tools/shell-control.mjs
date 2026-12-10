@@ -85,6 +85,14 @@ export async function openShell({ app, environment, args = [], env = process.env
     // A menu bar item by its titles, as chosen with the shell's window in front.
     perform: path => request('menu.perform', { path }),
     mouse: (type, x, y, { window = 'canvas', modifiers = [] } = {}) => request('mouse', { ...at(window, x, y), type, modifiers }),
+    // Over the point, then down and up `count` times, as a person clicks or double-clicks.
+    click: async (x, y, { count = 1, ...options } = {}) => {
+      await shellMouse(request, 'move', [x, y], options)
+      for (let clickCount = 1; clickCount <= count; clickCount++) {
+        await shellMouse(request, 'down', [x, y], { ...options, clickCount })
+        await shellMouse(request, 'up', [x, y], { ...options, clickCount })
+      }
+    },
     // Down at the first point, through the rest held, up at the last.
     drag: async (points, options) => {
       await shellMouse(request, 'down', points[0], options)
@@ -98,6 +106,19 @@ export async function openShell({ app, environment, args = [], env = process.env
     },
     wheel: (x, y, deltaX, deltaY, modifiers = [], window = 'canvas') => request('wheel', { ...at(window, x, y), deltaX, deltaY, modifiers }),
     magnify: (x, y, amount, phase, window = 'canvas') => request('magnify', { ...at(window, x, y), amount, phase }),
+    // What an input method does as the person types: `mark` shows text not yet chosen (`selected` the
+    // chosen part within it, a place and a length), `insert` puts the chosen text in its place.
+    ime: (type, text = '', { selected, window = 'canvas' } = {}) => request('ime', { window, type, text, ...selected && { selected } }),
+    // The shell's own clipboard, never the person's (ControlSystem.swift): what it holds, and text put on it.
+    clipboard: () => request('clipboard'),
+    writeClipboard: text => request('clipboard.write', { text }),
+    // Ends the shell as a crash does, and waits for it to end: what it ended with (128 and the signal).
+    crash: async (ms = 10000) => {
+      request('crash').catch(() => {})
+      const ended = await Promise.race([exited, new Promise(done => setTimeout(() => done(null), ms))])
+      if (ended === null) { child.kill('SIGKILL'); throw new Error(`外壳 ${ms} 毫秒内没有崩掉。\n${said}`) }
+      return ended
+    },
     close: (window = 'canvas') => request('close', { window }),
     // Quit as the menu's Quit does, and wait for the shell to end; a kill when it does not.
     quit: async (ms = 30000) => {
@@ -109,7 +130,8 @@ export async function openShell({ app, environment, args = [], env = process.env
     kill: () => { if (child.exitCode === null) child.kill('SIGKILL') },
   }
 }
-const shellMouse = (request, type, [x, y], { window = 'canvas', modifiers = [] } = {}) => request('mouse', { window, type, x, y, modifiers })
+const shellMouse = (request, type, [x, y], { window = 'canvas', modifiers = [], clickCount } = {}) =>
+  request('mouse', { window, type, x, y, modifiers, ...clickCount && { clickCount } })
 
 // What the shell ran, for choosing checks by the change (#322): the project's scripts its pages loaded
 // (`write` takes the addresses of all they loaded) and the shell's Swift source, each as a whole (neither

@@ -10,8 +10,8 @@ import { controlMarker, controlPort, holdControlPort, lineReader, shellRecord } 
 // packing ships, and its lines read whole however they arrive.
 const sources = new URL('../desktop/mac/Sources/hiCanvas/', import.meta.url)
 
-test('控制口只在开发版里：它的三个文件整份包在 #if DEBUG 里，开关的名字只在控制口里出现', () => {
-  const own = ['ControlPort.swift', 'ControlInput.swift', 'ControlTarget.swift']
+test('控制口只在开发版里：它的四个文件整份包在 #if DEBUG 里，开关的名字只在控制口里出现', () => {
+  const own = ['ControlPort.swift', 'ControlInput.swift', 'ControlTarget.swift', 'ControlSystem.swift']
   for (const name of own) {
     const text = readFileSync(new URL(name, sources), 'utf8')
     assert.match(text, /^#if DEBUG\n/, `${name} 开头不是 #if DEBUG`)

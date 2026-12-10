@@ -16,11 +16,16 @@ public struct MenuRole: Equatable, Sendable {
   public let selector: String
   public let key: String
   public let modifiers: Modifiers
+  /// Keys that do the same with the same modifiers, not shown. Electron matched its keys by the key on
+  /// the keyboard: Zoom In's ⌘+ is on the = key, and ⌘= (no Shift) zoomed in too (#621). The system's
+  /// menu matches by the character typed, so ⌘= has an item of its own, hidden, as Safari's has.
+  public let hiddenKeys: [String]
 
-  init(_ selector: String, _ key: String = "", _ modifiers: Modifiers = .command) {
+  init(_ selector: String, _ key: String = "", _ modifiers: Modifiers = .command, hiddenKeys: [String] = []) {
     self.selector = selector
     self.key = key
     self.modifiers = key.isEmpty ? [] : modifiers
+    self.hiddenKeys = hiddenKeys
   }
 
   public static func named(_ role: String) -> MenuRole? { roles[role] }
@@ -39,7 +44,7 @@ public struct MenuRole: Equatable, Sendable {
     "selectAll": MenuRole("selectAll:", "a"),
     "reload": MenuRole("hiCanvasReload:", "r"),
     "resetZoom": MenuRole("hiCanvasActualSize:", "0"),
-    "zoomIn": MenuRole("hiCanvasZoomIn:", "+"),
+    "zoomIn": MenuRole("hiCanvasZoomIn:", "+", hiddenKeys: ["="]),
     "zoomOut": MenuRole("hiCanvasZoomOut:", "-"),
     "togglefullscreen": MenuRole("hiCanvasFullScreen:", "f", [.command, .control]),
     "minimize": MenuRole("performMiniaturize:", "m"),

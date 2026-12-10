@@ -51,5 +51,8 @@ import Testing
     #expect(MenuRole.named("togglefullscreen") == MenuRole("hiCanvasFullScreen:", "f", [.command, .control]))
     #expect(MenuRole.named("about")?.modifiers == [])
     #expect(MenuRole.named("services") == nil)
+    // Electron's ⌘+ is on the = key and took ⌘= too (#621); no other role has another key.
+    #expect(MenuRole.named("zoomIn") == MenuRole("hiCanvasZoomIn:", "+", hiddenKeys: ["="]))
+    #expect(MenuRole.roles.filter { !$0.value.hiddenKeys.isEmpty }.map(\.key) == ["zoomIn"])
   }
 }

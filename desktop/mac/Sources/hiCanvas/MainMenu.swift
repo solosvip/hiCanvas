@@ -12,7 +12,10 @@ import ShellCore
     for entry in entries {
       let menu = NSMenu(title: entry.label ?? "")
       menu.autoenablesItems = false
-      for item in entry.submenu ?? [] { menu.addItem(self.item(item, commands: commands, target: target)) }
+      for item in entry.submenu ?? [] {
+        menu.addItem(self.item(item, commands: commands, target: target))
+        for twin in hidden(item) { menu.addItem(twin) }
+      }
       let top = NSMenuItem(title: entry.label ?? "", action: nil, keyEquivalent: "")
       top.submenu = menu
       bar.addItem(top)
@@ -36,6 +39,18 @@ import ShellCore
     let item = NSMenuItem(title: title, action: NSSelectorFromString(role.selector), keyEquivalent: role.key)
     item.keyEquivalentModifierMask = modifiers(role.modifiers)
     return item
+  }
+
+  // A role's other keys (MenuRole.hiddenKeys): items not shown that still take their key.
+  private static func hidden(_ entry: MenuEntry) -> [NSMenuItem] {
+    guard !entry.separator, entry.click == nil, let role = entry.role.flatMap(MenuRole.named) else { return [] }
+    return role.hiddenKeys.map { key in
+      let item = NSMenuItem(title: entry.label ?? "", action: NSSelectorFromString(role.selector), keyEquivalent: key)
+      item.keyEquivalentModifierMask = modifiers(role.modifiers)
+      item.isHidden = true
+      item.allowsKeyEquivalentWhenHidden = true
+      return item
+    }
   }
 
   private static func modifiers(_ modifiers: MenuRole.Modifiers) -> NSEvent.ModifierFlags {
