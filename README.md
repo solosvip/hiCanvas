@@ -113,7 +113,8 @@ node tools/data-compat-check.mjs --copy "$PWD/.scratch/<副本文件夹>"
 
 - 工具拒绝默认资料位置、它的子路径、符号链接，以及 `.scratch/` 以外的路径。
 - 新版用 `npm run dev` 同一套服务指向副本，逐块画板离屏打开，再做一次保存往返（全选、右移一步、左移一步）。
-- 然后用 `build/hiCanvas-0.0.16-mac-arm64.zip` 里的旧版服务指向同一份副本，逐块打开。旧版安装包可用 `--old <zip 或 .app>` 换成别的。
+- 然后用 `build/hiCanvas-0.0.16-mac-arm64.zip` 里的旧版服务指向同一份副本，逐块打开。旧版安装包可用 `--old <zip 或 .app>` 换成别的。旧版服务用它安装包里自带的程序跑。
+- 两边的画板都在 WebKit 里打开，和 Swift 外壳同一个内核（#621，`tools/data-compat/webkit.mjs`）。第一次用先装一次 WebKit：`node tools/install-webkit.mjs`。
 - 两个服务都用运行目录里自己的主目录、设置和连接配置，开跑前先核对服务确实指向副本。
 - 报告只有数量、记录类型、画板序号和内部 id，明细写到 `.scratch/data-compat-report.json`。
 - 副本会被写入，查完由复制的人删掉。

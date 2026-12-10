@@ -15,7 +15,7 @@
 import { createHash } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { mkdir, mkdtemp, readFile, rm, unlink, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, unlink, writeFile } from 'node:fs/promises'
 import { createServer as listenOnce } from 'node:net'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -26,7 +26,6 @@ const root = fileURLToPath(new URL('../', import.meta.url))
 const argv = process.argv.slice(2), option = name => { const i = argv.indexOf(name); return i < 0 ? undefined : argv[i + 1] }
 const flag = name => argv.includes(name)
 const scratch = mainScratch(root), mainRoot = dirname(scratch)
-const executable = process.env.HICANVAS_TEST_ELECTRON || join(root, 'node_modules/electron/dist/Electron.app/Contents/MacOS/Electron')
 const oldPath = resolve(option('--old') ?? join(mainRoot, 'build/hiCanvas-0.0.16-mac-arm64.zip'))
 const reportPath = resolve(option('--report') ?? join(scratch, 'data-compat-report.json'))
 if (!flag('--synthetic') && !option('--copy')) throw new Error('用法：--copy <资料副本> 或 --synthetic，见文件开头。')
@@ -46,7 +45,7 @@ Object.assign(process.env, {
 for (const name of Object.keys(process.env)) if (/^COWART_.+_DIR$/.test(name) || ['HICANVAS_URL', 'HICANVAS_PORT'].includes(name)) delete process.env[name]
 for (const folder of ['home', 'settings', 'desktop-config']) await mkdir(join(run, folder), { recursive: true })
 
-const { runElectron } = await import('./electron-launch.mjs')
+const { openBoards } = await import('./data-compat/webkit.mjs')
 const { launchDesktopProcess } = await import('./content-host/desktop-process.mjs')
 const { checkBoardFiles } = await import('./data-compat/fetch-files.mjs')
 const { countDifference, recordCounts, snapshotDifference } = await import('./data-compat/inspect.mjs')
@@ -73,13 +72,8 @@ async function servesCopy(base, alive = () => {}) {
   }
   throw new Error('服务没有启动起来。')
 }
-async function windows(mode, base, boards) {
-  const manifest = join(run, `${mode}.json`), result = join(run, `${mode}-result.json`)
-  await writeFile(manifest, JSON.stringify({ mode, base, boards, profile: join(run, `profile-${mode}`), result }))
-  await runElectron(executable, [join(root, 'tools/data-compat/electron.mjs'), manifest], { cwd: root, timeout: 120000 + boards.length * 90000,
-    late: `${mode === 'new' ? '新版' : '旧版'}窗口检查超时。` })
-  return JSON.parse(await readFile(result, 'utf8')).boards
-}
+// Each board opened offscreen in WebKit, the Swift shell's engine (./data-compat/webkit.mjs).
+const windows = (mode, base, boards) => openBoards({ mode, base, boards })
 
 const boards = [], finalSnapshots = new Map()
 let oldVersion = '0.0.16', skippedOld = flag('--skip-old') ? '用了 --skip-old' : null, problems = []
