@@ -82,7 +82,9 @@ export async function selectionSemanticsSmoke(target, output) {
     await key('Escape'); await key('Escape'); await selected([])
     await camera({ x: -10000, y: -10000, z: 1 })
     await evaluate("document.querySelector('#canvas').focus();void 0")
-    await key('Tab')
+    // Option with it: a Mac's WebKit tabs to buttons only so, unless the computer is set to (#622; whether
+    // the shell lets Tab alone reach them is in #623). Elsewhere Tab with Option moves on as Tab does.
+    await key('Tab', ['alt'])
     check(await evaluate("document.activeElement?.dataset.action === 'first-content'"), 'Tab 未到达跳到画布内容按钮')
     const debuggerApi = target.webContents.debugger; debuggerApi.attach('1.3')
     try {

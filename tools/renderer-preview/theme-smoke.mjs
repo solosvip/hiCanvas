@@ -13,8 +13,9 @@ const css = hex => `rgb(${rgb(hex).join(', ')})`
 // Native keys, clicks and a real change of the computer's theme (this test
 // process only). Pixels are read from the window and from a real export.
 export async function themeSmoke(target, output) {
-  const { nativeImage, nativeTheme } = await import('electron')
   const contents = target.webContents, evaluate = code => contents.executeJavaScript(code), shots = [], results = { pixels: 0, exported: 0 }
+  // The computer's light or dark (#622: WebKit's page is told; Electron's nativeTheme was set).
+  const system = source => target.systemTheme(source)
   const flush = () => evaluate('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))')
   const state = () => evaluate('window.__HICANVAS_RENDERER_PREVIEW__.getState()')
   const check = (value, message) => { if (!value) throw new Error(message) }
@@ -28,12 +29,10 @@ export async function themeSmoke(target, output) {
   const click = async (x, y) => { await mouse('mouseMove', x, y); await mouse('mouseDown', x, y); await mouse('mouseUp', x, y) }
   const key = async (keyCode, modifiers = []) => { for (const type of ['keyDown', 'keyUp']) contents.sendInputEvent({ type, keyCode, modifiers }); await flush() }
   const style = (selector, ...names) => evaluate(`(()=>{const n=document.querySelector(${JSON.stringify(selector)});if(!n)return null;const s=getComputedStyle(n);return ${JSON.stringify(names)}.map(k=>s.getPropertyValue(k))})()`)
-  // The window's own capture enlarges a 1x surface, which rings beside every edge.
-  // The compositor's screenshot at 2x holds the pixels themselves.
+  // The page's own pixels at 2x (#622: WebKit's screenshot; Electron's window enlarged a 1x surface).
   async function capture(name) {
     await flush(); await delay(150)
-    const { data } = await contents.debugger.sendCommand('Page.captureScreenshot', { format: 'png' }), png = Buffer.from(data, 'base64')
-    const image = nativeImage.createFromBuffer(png, { scaleFactor: 1 }), bitmap = image.toBitmap(), { width } = image.getSize(), ratio = width / 1280
+    const image = await contents.capturePage(), png = image.toPNG(), bitmap = image.toBitmap(), { width } = image.getSize(), ratio = width / 1280
     equal(ratio, 2, '截图倍数')
     if (name) { shots.push(name); await writeFile(join(output, `${name}.png`), png) }
     return (x, y) => { const at = (Math.round(y * ratio) * width + Math.round(x * ratio)) * 4; return [bitmap[at + 2], bitmap[at + 1], bitmap[at]] }
@@ -53,7 +52,12 @@ export async function themeSmoke(target, output) {
           // Between the marks lies the paper, on them the pattern colour.
           const seen = []
           for (let dx = -8; dx <= 8; dx++) for (let dy = -8; dy <= 8; dy++) seen.push(color(cell.x + dx, cell.y + dy))
-          for (const [name, hex] of [['底', themePaper[theme]], ['斜线', row.pattern]]) { const distance = value => Math.max(...value.map((channel, i) => Math.abs(channel - rgb(hex)[i]))); near(seen.reduce((best, value) => distance(value) < distance(best) ? value : best), rgb(hex), `${label} 图案${name}`, 3) }
+          // WebKit's export draws the hatching up to 5 off Chromium's (#622); a theme's pattern colours lie more than 25 apart.
+          const within = { 底: 3, 斜线: where === '导出' ? 6 : 3 }
+          for (const [name, hex] of [['底', themePaper[theme]], ['斜线', row.pattern]]) {
+            const distance = value => Math.max(...value.map((channel, i) => Math.abs(channel - rgb(hex)[i])))
+            near(seen.reduce((best, value) => distance(value) < distance(best) ? value : best), rgb(hex), `${label} 图案${name}`, within[name])
+          }
         }
       }
     }
@@ -123,21 +127,32 @@ export async function themeSmoke(target, output) {
     equal((await state()).theme, 'light', '切两次回到浅色')
 
     // The computer's own theme, followed until somebody chooses.
-    nativeTheme.themeSource = 'light'; await load('theme=system'); equal([(await state()).theme, (await state()).themePreference], ['light', 'system'], '跟随系统，浅色')
-    nativeTheme.themeSource = 'dark'; await until(value => value.theme === 'dark', '跟随系统变深')
+    await system('light')
+    await load('theme=system')
+    equal([(await state()).theme, (await state()).themePreference], ['light', 'system'], '跟随系统，浅色')
+    await system('dark')
+    await until(value => value.theme === 'dark', '跟随系统变深')
     checkBoard(await capture(), themeCells, 'dark', '跟随系统')
     await key('/', ['meta']); equal([(await state()).theme, (await state()).themePreference], ['light', 'light'], '选过之后')
-    nativeTheme.themeSource = 'light'; await flush(); nativeTheme.themeSource = 'dark'; await delay(200); equal((await state()).theme, 'light', '选过之后不再跟随')
+    await system('light')
+    await flush()
+    await system('dark')
+    await delay(200)
+    equal((await state()).theme, 'light', '选过之后不再跟随')
 
     // A switch while text is edited changes its colours and nothing else.
     for (const [id, x, y, light, dark] of [['shape:text', 1112, 203, '#1d1d1d', '#f2f2f2'], ['shape:geo', 1175, 335, '#e03131', '#e03131'], ['shape:note', 960, 270, '#000000', '#f2f2f2'], ['shape:frame-red', 1100, 26, '#000000', '#f2f2f2']]) {
-      nativeTheme.themeSource = 'light'; await load('theme=system')
+      await system('light')
+      await load('theme=system')
       await click(x, y); await click(x, y); await until(value => value.textEditing?.id === id, `编辑 ${id}`); await flush()
       const editor = '[data-canvas-text-editor]'
-      await key('End'); await evaluate(`window.__node=document.querySelector('${editor}');void 0`)
+      // → closes what the double click selected to a caret (#622: End only scrolls in a Mac's WebKit).
+      await key('Right')
+      await evaluate(`window.__node=document.querySelector('${editor}');void 0`)
       const read = () => evaluate(`(()=>{const n=document.querySelector('${editor}'),s=getComputedStyle(n),f=n.querySelector('.tiptap');return {same:n===window.__node,focus:n.contains(document.activeElement),text:f?f.textContent:n.value,at:f?[getSelection().anchorOffset,getSelection().focusOffset]:[n.selectionStart,n.selectionEnd],ink:s.color,caret:s.caretColor,mark:f?.querySelector('mark')?getComputedStyle(f.querySelector('mark')).backgroundColor:null}})()`)
       const was = await read(); check(id !== 'shape:frame-red' ? was.at[0] === was.at[1] : true, `${id} 光标没有收拢`); equal([was.same, was.focus, was.ink, was.caret], [true, true, css(light), css('#000000')], `${id} 浅色编辑`)
-      nativeTheme.themeSource = 'dark'; await until(value => value.theme === 'dark', '编辑中变深')
+      await system('dark')
+      await until(value => value.theme === 'dark', '编辑中变深')
       const now = await read()
       equal([now.same, now.focus, now.text, now.at, now.ink, now.caret], [true, true, was.text, was.at, css(dark), css('#f9fafb')], `${id} 编辑中切换`)
       if (was.mark) equal([was.mark, now.mark], [css('#fddd00'), css('#d1b500')], `${id} 高亮`)
@@ -182,5 +197,10 @@ export async function themeSmoke(target, output) {
     equal(inks, ['rgb(0, 0, 0)', 'rgb(242, 242, 242)'], '单独切换主题')
     equal(mounted, ['light', 'refused', 'light', 'unmarked', 0, 'light', 'refused', 'light', 'unmarked', 0, 'dark', 'refused', 'dark', 'unmarked', 0, 'refused', 'unmarked', 0], '挂载、拒绝与卸载')
     return { ...results, shots }
-  } finally { clearInterval(painting); nativeTheme.themeSource = 'system'; await contents.debugger.sendCommand('Emulation.clearDeviceMetricsOverride').catch(() => {}); contents.debugger.detach() }
+  } finally {
+    clearInterval(painting)
+    await system('system')
+    await contents.debugger.sendCommand('Emulation.clearDeviceMetricsOverride').catch(() => {})
+    contents.debugger.detach()
+  }
 }

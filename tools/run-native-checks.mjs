@@ -60,7 +60,9 @@ const placeOf = id => Object.keys(places).find(where => places[where].includes(i
 // The page each opens: Electron's, or WebKit's for those moved to it (#618, ADR 0025; the rest
 // follow in #622), or the Swift shell's own (#621), which needs no browser. The cloud installs only
 // what a machine's checks need (--browsers).
-const webkit = ['host', 'frame', 'eraser', 'actions', 'snapping', 'note', 'laser'], swift = ['shell', 'shell-input']
+const webkit = ['host', 'frame', 'eraser', 'actions', 'snapping', 'note', 'laser', 'theme', 'selection-semantics-1', 'selection-semantics-2',
+  'connection-1', 'connection-2', 'connection-3', 'connection-4', 'draw']
+const swift = ['shell', 'shell-input']
 const browserOf = id => webkit.includes(id) ? 'webkit' : swift.includes(id) ? 'swift' : 'electron'
 export const nativeChecks = [
   ['selection-semantics-1', 'selection-semantics', [], '1/2'], ['selection-semantics-2', 'selection-semantics', [], '2/2'], ['outlines-1', 'outlines', [], '1/3'], ['outlines-2', 'outlines', [], '2/3'], ['outlines-3', 'outlines', [], '3/3'], ['details'], ['theme'], ['image', 'image', ['--port']],

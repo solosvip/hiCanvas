@@ -30,8 +30,9 @@ export const keyName = keyCode => keyNames[keyCode] ?? keyCode
 const flip = delta => delta ? -delta : 0
 
 // What is held between events: modifiers pressed for an event's `modifiers`, modifier keys sent
-// down by themselves, and the key whose keyDown already typed its character.
-export const inputState = () => ({ modifiers: new Set(), keys: new Set(), typed: null })
+// down by themselves, other keys sent down and not yet up, the key whose keyDown already typed
+// its character, and where the mouse is.
+export const inputState = () => ({ modifiers: new Set(), keys: new Set(), down: new Set(), typed: null, at: null })
 
 // One Electron input event as the Playwright calls that make it ([device, method, ...arguments]),
 // with what is held moved on. Electron says the modifiers on each event; Playwright holds keys, so
@@ -48,10 +49,16 @@ export function inputSteps(event, state) {
   }
   const letGo = () => { for (const key of state.modifiers) steps.push(['keyboard', 'up', key]); state.modifiers.clear() }
   const button = { button: event.button || 'left', clickCount: event.clickCount || 1 }
-  if (type === 'mouseMove') { hold(); steps.push(['mouse', 'move', event.x, event.y]) }
-  else if (type === 'mouseDown') { hold(); steps.push(['mouse', 'move', event.x, event.y], ['mouse', 'down', button]) }
-  else if (type === 'mouseUp') { hold(); steps.push(['mouse', 'move', event.x, event.y], ['mouse', 'up', button]); letGo() }
-  else if (type === 'mouseWheel') { hold(); steps.push(['mouse', 'move', event.x, event.y], ['mouse', 'wheel', flip(event.deltaX), flip(event.deltaY)]) }
+  // Playwright presses and lets go where the mouse is, so it goes there first; not when it is there
+  // already, as that would be one more move to the page, which Electron does not send (#622).
+  const to = always => {
+    if (always || state.at?.x !== event.x || state.at?.y !== event.y) steps.push(['mouse', 'move', event.x, event.y])
+    state.at = { x: event.x, y: event.y }
+  }
+  if (type === 'mouseMove') { hold(); to(true) }
+  else if (type === 'mouseDown') { hold(); to(); steps.push(['mouse', 'down', button]) }
+  else if (type === 'mouseUp') { hold(); to(); steps.push(['mouse', 'up', button]); letGo() }
+  else if (type === 'mouseWheel') { hold(); to(); steps.push(['mouse', 'wheel', flip(event.deltaX), flip(event.deltaY)]) }
   else if (type === 'keyDown' || type === 'keyUp' || type === 'char') {
     const key = keyName(event.keyCode)
     if (typeof key !== 'string' || !key) throw new Error(`按键事件没有 keyCode：${JSON.stringify(event)}`)
@@ -67,9 +74,17 @@ export function inputSteps(event, state) {
       return steps
     }
     hold()
+    // A keyDown again before its keyUp is a fresh press to Electron, unless it says it repeats;
+    // Playwright would send it as the key held down (repeat), so the key comes up first.
+    if (type === 'keyDown' && state.down.has(key) && !event.isAutoRepeat) steps.push(['keyboard', 'up', key])
     steps.push(['keyboard', type === 'keyDown' ? 'down' : 'up', key])
-    if (type === 'keyDown') state.typed = [...key].length === 1 && !['Control', 'Alt', 'Meta'].some(name => wanted.has(name)) ? key : null
-    else letGo()
+    if (type === 'keyDown') {
+      state.down.add(key)
+      state.typed = [...key].length === 1 && !['Control', 'Alt', 'Meta'].some(name => wanted.has(name)) ? key : null
+    } else {
+      state.down.delete(key)
+      letGo()
+    }
   } else throw new Error(`WebKit 驱动不认识这种输入事件：${type}`)
   return steps
 }
@@ -78,12 +93,51 @@ export function inputSteps(event, state) {
 // Meta 4, Shift 8). Playwright types a key's own character, so one that Option turns into another
 // (å for KeyA) cannot be sent: such a check makes that key in the page instead, and says so.
 const modifierBits = [[1, 'alt'], [2, 'control'], [4, 'meta'], [8, 'shift']]
-export function debuggerKey({ type, key, code, modifiers = 0 }) {
+export function debuggerKey({ type, key, code, modifiers = 0, autoRepeat = false }) {
   if ([...key].length === 1 && /^Key[A-Z]$/.test(code ?? '') && key.toLowerCase() !== code.at(-1).toLowerCase()) {
     throw new Error(`WebKit 按不出打成「${key}」的 ${code}（Option 组出的字之类）：在页面里合成这个键。`)
   }
   const kind = type === 'keyUp' ? 'keyUp' : type === 'char' ? 'char' : 'keyDown'
-  return { type: kind, keyCode: key, modifiers: modifierBits.filter(([bit]) => modifiers & bit).map(([, name]) => name) }
+  const names = modifierBits.filter(([bit]) => modifiers & bit).map(([, name]) => name)
+  return { type: kind, keyCode: key, modifiers: names, ...autoRepeat && { isAutoRepeat: true } }
+}
+
+// A debugger command's mouse event as Electron's (#622). Its wheel deltas point the way the page's
+// do, so they are turned round once here for inputSteps to turn back. A pen's pressure Playwright
+// cannot send: such a check makes the pen's events in the page instead.
+const mouseTypes = { mouseMoved: 'mouseMove', mousePressed: 'mouseDown', mouseReleased: 'mouseUp', mouseWheel: 'mouseWheel' }
+export function debuggerMouse({ type, x, y, button, clickCount, modifiers = 0, deltaX = 0, deltaY = 0, pointerType = 'mouse' }) {
+  if (pointerType !== 'mouse') throw new Error(`WebKit 发不出 ${pointerType} 的指针事件：在页面里合成。`)
+  if (!mouseTypes[type]) throw new Error(`WebKit 驱动不认识这种鼠标事件：${type}`)
+  return {
+    type: mouseTypes[type], x, y, ...button && button !== 'none' && { button }, ...clickCount && { clickCount },
+    modifiers: modifierBits.filter(([bit]) => modifiers & bit).map(([, name]) => name), deltaX: -deltaX, deltaY: -deltaY,
+  }
+}
+
+// What some debugger commands need and Playwright does not offer (#622): another pixel ratio on an
+// open page, and touch turned on and off. Playwright runs in this process, so the objects behind a
+// page can be reached through its connection. They are
+// not Playwright's published interface (playwright-core is pinned in package.json): they are
+// reached here only, and a Playwright that has changed them is said plainly.
+export function pageInside(page) {
+  const inside = page._connection?.toImpl?.(page), delegate = inside?.delegate, options = inside?.browserContext?._options
+  if (!delegate?._session?.send || typeof delegate._updateViewport !== 'function' || !options) {
+    throw new Error('playwright-core 的内部写法变了：照新版改 tools/webkit-page.mjs 的 pageInside。')
+  }
+  return { delegate, options }
+}
+
+// One finger that only taps (#622: the checks keep taps; fingers that drag or hold and several at
+// once were taken out of them, as Playwright's WebKit has nothing else). It touches on touchEnd.
+function fingerTaps(page) {
+  let down = null
+  return ({ type, touchPoints = [] }) => {
+    if (type === 'touchStart' && touchPoints.length === 1 && !down) { down = touchPoints[0]; return }
+    if (type === 'touchEnd' && down) { const { x, y } = down; down = null; return page.touchscreen.tap(x, y) }
+    down = null
+    throw new Error(`WebKit 的手指只会点一下（${type}，${touchPoints.length} 个触点）：拖动、按住和几个手指在 #622 里拿掉了。`)
+  }
 }
 
 // Electron's names for the levels of a console message.
@@ -112,10 +166,27 @@ export function electronPage(page) {
   page.on('crash', () => emit('render-process-gone', {}, { reason: 'crashed' }))
   page.on('response', response => completed?.({ url: response.url(), statusCode: response.status() }))
   // The debugger commands the moved checks send; any other is refused, not left undone.
+  const opened = page.viewportSize()
+  const scale = async ({ width, height, deviceScaleFactor = 1 }) => {
+    pageInside(page).options.deviceScaleFactor = deviceScaleFactor
+    await page.setViewportSize({ width, height })
+  }
+  const touch = async enabled => {
+    const { delegate, options } = pageInside(page)
+    options.hasTouch = enabled
+    await delegate._session.send('Page.setTouchEmulationEnabled', { enabled })
+  }
   const commands = {
     // Not needed: the page Playwright opens has the focus, unlike a hidden Electron window.
     'Emulation.setFocusEmulationEnabled': () => {},
     'Input.dispatchKeyEvent': params => perform(inputSteps(debuggerKey(params), state)),
+    'Input.dispatchMouseEvent': params => perform(inputSteps(debuggerMouse(params), state)),
+    'Input.insertText': ({ text }) => page.keyboard.insertText(text),
+    'Input.dispatchTouchEvent': fingerTaps(page),
+    'Emulation.setTouchEmulationEnabled': ({ enabled }) => touch(Boolean(enabled)),
+    'Emulation.setDeviceMetricsOverride': scale,
+    'Emulation.clearDeviceMetricsOverride': () => scale(opened),
+    'Page.captureScreenshot': async () => ({ data: (await page.screenshot({ type: 'png' })).toString('base64') }),
   }
   return {
     sendInputEvent(event) { const steps = inputSteps(event, state); queue(() => perform(steps)).catch(() => {}) },

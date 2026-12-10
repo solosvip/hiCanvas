@@ -3,8 +3,8 @@ import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { b64Vecs } from '@tldraw/tlschema'
 
-// Native mouse/keyboard and Chromium pen input only. The preview accessor is
-// read-only, except camera fixture setup; no tool actions are invoked from JS.
+// Native mouse and keyboard; the pen's events are made in the page (#622). The preview accessor
+// is read-only, except camera fixture setup; no tool actions are invoked from JS.
 export async function drawSmoke(window, output) {
   const contents = window.webContents, samples = []
   const evaluate = code => contents.executeJavaScript(code)
@@ -67,18 +67,21 @@ export async function drawSmoke(window, output) {
     check(latest(joined).id === id && decoded(latest(joined)).length === 2, '保持Shift没有向同一笔迹追加直线')
     await key('Shift', [], 'keyUp')
 
-    contents.debugger.attach('1.3')
-    const pen = async (type, x, y, force) => {
-      await contents.debugger.sendCommand('Input.dispatchMouseEvent', { type, x, y, button: type === 'mouseMoved' ? 'none' : 'left', buttons: type === 'mouseReleased' ? 0 : 1, pointerType: 'pen', force, clickCount: type === 'mouseMoved' ? 0 : 1 })
+    // A pen with its pressure, made in the page (#622): Playwright's WebKit has no pen. It has the
+    // mouse's pointer id, the one WebKit always has, so the board takes hold of it as of a real pen.
+    // Whether a real tablet reaches the system's WebKit as a pen is seen in the real shell (#623).
+    const pen = async (type, x, y, pressure) => {
+      await evaluate(`document.elementFromPoint(${x}, ${y}).dispatchEvent(new PointerEvent('${type}', { pointerId: 1, pointerType: 'pen',
+        isPrimary: true, pressure: ${pressure}, button: ${type === 'pointermove' ? -1 : 0}, buttons: ${type === 'pointerup' ? 0 : 1},
+        clientX: ${x}, clientY: ${y}, bubbles: true, cancelable: true, composed: true }));void 0`)
       await flush()
     }
-    try {
-      for (const [y, pressure] of [[500, .1], [550, 1]]) {
-        await pen('mousePressed', 100, y, pressure)
-        for (let x = 120; x <= 340; x += 20) await pen('mouseMoved', x, y, pressure)
-        await pen('mouseReleased', 340, y, 0); await until(s => !s.submitting)
-      }
-    } finally { contents.debugger.detach() }
+    for (const [y, pressure] of [[500, .1], [550, 1]]) {
+      await pen('pointerdown', 100, y, pressure)
+      for (let x = 120; x <= 340; x += 20) await pen('pointermove', x, y, pressure)
+      await pen('pointerup', 340, y, 0)
+      await until(s => !s.submitting)
+    }
     const pressures = await remember('native-pen-pressure')
     const penShapes = pressures.strokes.slice(-2)
     check(pressures.isPenMode && penShapes.every(r => r.props.isPen), '原生pen没有进入笔模式')

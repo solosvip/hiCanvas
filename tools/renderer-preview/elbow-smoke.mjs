@@ -24,10 +24,24 @@ export async function elbowSmoke(target, output) {
     const all = [[430, 284, left], [430, 230, 'b 0.15,0.19 precise none'], [412, 296, left], [404, 303, left], [403, 240, 'b 0,0.25 precise edge'], [450, 206, 'b 0.25,0 precise edge'], [402, 202, 'b 0.01,0 precise edge'], [450, 240, 'b 0.25,0.25 precise none'], [500, 257, middle], [500, 255, top], [513, 230, top], [500, 340, bottom], [477, 280, middle], [475, 280, left], [560, 290, right], [394, 280, left], [394, 240, 'b 0,0.25 precise edge']]
     await spots('实心', all, [B], [450, 240]); await spots('空心', all, [hollow], [450, 240])
     await spots('在画框里', [[430, 284, left], [403, 240, 'b 0,0.25 precise edge']], [frame('f', 300, 100, 400, 400), { ...geo('b', 100, 100, 200, 160), parentId: 'shape:f' }], [450, 240]); await spots('组里', [[430, 284, left], [650, 250, '-']], [B, C, group('g', 'b', 'c')], [450, 240]); await spots('便签', [[500, 206, top], [404, 240, 'b 0,0.2 precise edge']], [note(400, 200, undefined, 'b')], [460, 250])
-    await spots('窄的', [[402, 260, 'b 0,0.5 precise edge'], [415.5, 202, top], [415.5, 318, bottom], [409.3, 260, 'b 0.3,0.5 precise none']], [geo('b', 400, 200, 31, 120)], [410, 230]); await spots('32 宽', [[402, 260, left], [430, 260, right], [416, 202, top]], [geo('b', 400, 200, 32, 120)], [408, 230])
+    // Whole pixels: WebKit's mouse from Playwright is on whole pixels only (#622), so 409.3 and 394.4,194.4 of the
+    // readings are 409 and 395,194 here, as far in as they were.
+    const narrow = [[402, 260, 'b 0,0.5 precise edge'], [415.5, 202, top], [415.5, 318, bottom], [409, 260, 'b 0.29,0.5 precise none']]
+    await spots('窄的', narrow, [geo('b', 400, 200, 31, 120)], [410, 230])
+    await spots('32 宽', [[402, 260, left], [430, 260, right], [416, 202, top]], [geo('b', 400, 200, 32, 120)], [408, 230])
     await spots('线条', [[480, 276, 'b 0.5,0 precise edge'], [402, 280, 'b 0.01,0 precise edge']], [line], [440, 280])
     await spots('Option', [[430, 284, 'b 0.15,0.53 precise exact none', 1], [430, 284, left], [430, 284, '-', 2], [430, 284, '-', 4], [430, 284, left, 8]], [B], [450, 240])
-    await open([B]); await to([300, 420]); await to([392, 240]); equal((await end())[0], 'b', '外面 8'); await to([391, 240]); equal(await end(), '-', '外面 9'); await to([394.4, 194.4]); equal((await end())[0], 'b', '斜角里'); await to([394, 194]); equal(await end(), '-', '斜角外'); await done([391, 240])
+    await open([B])
+    await to([300, 420])
+    await to([392, 240])
+    equal((await end())[0], 'b', '外面 8')
+    await to([391, 240])
+    equal(await end(), '-', '外面 9')
+    await to([395, 194])
+    equal((await end())[0], 'b', '斜角里')
+    await to([394, 194])
+    equal(await end(), '-', '斜角外')
+    await done([391, 240])
     await open([B], { kind: 'arc' }); await to([300, 420]); await to([397, 240]); equal(await end(), '-', '直箭头没有外面这一圈'); await rest([430, 284]); equal([await end(), await places()], ['b 0.15,0.53 precise none', null], '直箭头没有接点'); await done([430, 284])
     for (const z of [.5, 2]) { const at = (x, y) => [(x - 300) * z + 300, (y - 200) * z + 200]; await load(B, arrow('x', 300, 200 + 300 / z, 40 / z, 0, { dash: 'solid', size: 'm', kind: 'elbow' })); await camera(300 / z - 300, 200 / z - 200, z); await click([320, 500]); equal((await selection())[0], ['x'], '选中箭头'); const grab = [340, 500]; await move(grab); await down(grab); await rest(at(450, 240)); await to(at(430, 284)); equal([await end(), await places()], [left, around('400,280')], `缩放 ${z}`); await to(at(392, 240)); equal((await end())[0], 'b', `缩放 ${z} 外面 8`); await to(at(391, 240)); equal(await end(), '-', `缩放 ${z} 外面 9`); await done(at(391, 240)) }
 

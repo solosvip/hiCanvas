@@ -173,7 +173,7 @@ test('云端按改动挑 (#329)：PR 按 main 的记录挑，main 全跑并记�
   assert.match(alarm, /issues: write[\s\S]*node tools\/main-alarm\.mjs "\$NEEDS"\n\s+env:\n\s+NEEDS: \$\{\{ toJSON\(needs\) \}\}/)
 })
 
-test('WebKit 只装在要用它的机器上，Linux 连它要的系统库一起装；宿主检查（#618）和第一批（#622）已搬过去', () => {
+test('WebKit 只装在要用它的机器上，Linux 连它要的系统库一起装；宿主检查（#618）和前两批（#622）已搬过去', () => {
   const install = /node node_modules\/playwright-core\/cli\.js install \$\{\{ runner\.os == 'Linux' && '--with-deps' \|\| '' \}\} webkit\n/.source
   const listed = /echo "browsers=\$\(node tools\/run-native-checks\.mjs --only "\$ids" --browsers\)" >> "\$GITHUB_OUTPUT"; fi\n/
   assert.match(job('native'), new RegExp(`if \\[ -n "\\$ids" \\]; then ${listed.source}`))
@@ -181,7 +181,8 @@ test('WebKit 只装在要用它的机器上，Linux 连它要的系统库一起�
   assert.match(job('try'), new RegExp(`node tools/run-native-checks\\.mjs --only "\\$TRY" --browsers \\| grep -qw webkit; then\\n\\s+${install}`))
   assert.ok(nativeChecks.every(check => ['electron', 'webkit', 'swift'].includes(check.browser)))
   assert.deepEqual(nativeChecks.filter(check => check.browser === 'webkit').map(check => check.id).sort(),
-    ['actions', 'eraser', 'frame', 'host', 'laser', 'note', 'snapping'])
+    ['actions', 'connection-1', 'connection-2', 'connection-3', 'connection-4', 'draw', 'eraser', 'frame', 'host', 'laser', 'note',
+      'selection-semantics-1', 'selection-semantics-2', 'snapping', 'theme'])
   // The Swift shell's own checks (#621) need no browser, and run only on the Mac that does the work.
   assert.deepEqual(nativeChecks.filter(check => check.browser === 'swift').map(check => [check.id, check.where]),
     [['shell', 'local'], ['shell-input', 'local']])
