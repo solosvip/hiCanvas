@@ -179,9 +179,12 @@ test('WebKit 只装在要用它的机器上，Linux 连它要的系统库一起�
   assert.match(job('native'), new RegExp(`if \\[ -n "\\$ids" \\]; then ${listed.source}`))
   assert.match(job('native'), new RegExp(`- if: contains\\(steps\\.pick\\.outputs\\.browsers, 'webkit'\\)\\n\\s+run: ${install}`))
   assert.match(job('try'), new RegExp(`node tools/run-native-checks\\.mjs --only "\\$TRY" --browsers \\| grep -qw webkit; then\\n\\s+${install}`))
-  assert.ok(nativeChecks.every(check => ['electron', 'webkit'].includes(check.browser)))
+  assert.ok(nativeChecks.every(check => ['electron', 'webkit', 'swift'].includes(check.browser)))
   assert.deepEqual(nativeChecks.filter(check => check.browser === 'webkit').map(check => check.id).sort(),
     ['actions', 'eraser', 'frame', 'host', 'laser', 'note', 'snapping'])
+  // The Swift shell's own check (#621) needs no browser, and runs only on the Mac that does the work.
+  assert.deepEqual(nativeChecks.filter(check => check.browser === 'swift').map(check => [check.id, check.where]), [['shell', 'local']])
+  assert.deepEqual(browsersFor(nativeChecks.filter(check => check.id === 'shell')), [])
   assert.deepEqual(browsersFor(nativeChecks), ['electron', 'webkit'])
   assert.deepEqual(browsersFor(nativeChecks.filter(check => check.id === 'host')), ['webkit'])
   assert.deepEqual(browsersFor([]), [])
