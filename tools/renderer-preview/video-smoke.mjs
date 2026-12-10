@@ -1,6 +1,7 @@
 import { writeFile, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
+import { pausedFrames, putFile } from './video-frames-smoke.mjs'
 
 const check = (condition, message) => { if (!condition) throw new Error(message) }
 export async function prepareVideoProbe(window) {
@@ -22,17 +23,7 @@ export async function videoSmoke(window, output, files = null) {
   const validIds = ['shape:video-0', 'shape:video-1', 'shape:video-4']
   const opened = await Promise.all(validIds.map(videoState))
   await writeFile(join(output, 'video-initial-ready.json'), JSON.stringify({ opened, preloadTrial: 'metadata' }, null, 2))
-  await until(async () => (await Promise.all(validIds.map(videoState))).every(v => v?.ready >= 2 && !v.seeking), '#186 三个暂停视频解帧')
-  const initialFrames = []
-  for (const id of validIds) {
-    const v = await videoState(id), b = v.box
-    check(v.paused, '#186 存档playing/autoplay让旧画板起播了')
-    const bitmap = (await wc.capturePage({ x: Math.round(b.x + 8), y: Math.round(b.y + 8), width: 24, height: 24 })).toBitmap()
-    let coloured = 0
-    for (let i = 0; i < bitmap.length; i += 4) if (Math.max(...bitmap.subarray(i, i + 3)) - Math.min(...bitmap.subarray(i, i + 3)) > 60) coloured++
-    check(coloured > bitmap.length / 16, '#186 暂停视频没有绘出合成彩色格，可能是黑块或背景')
-    initialFrames.push({ id, ...v, colouredPixels: coloured })
-  }
+  const initialFrames = await pausedFrames(wc, validIds, '#186 三个暂停视频')
   await writeFile(join(output, 'video-initial-ready.json'), JSON.stringify({ opened, initialFrames, preloadTrial: 'metadata' }, null, 2))
   await writeFile(join(output, 'video-initial-frames.png'), (await wc.capturePage()).toPNG())
   const before = await record('initial'), original = before.videoRecords.find(r => r.id === subject)
@@ -100,10 +91,7 @@ export async function videoSmoke(window, output, files = null) {
     const asset = replaced.videoRecords.find(r => r.id === next.props.assetId)
     check(asset.props.src.startsWith('/c/') && !asset.props.src.startsWith('data:'), '新视频未以相对路径保存')
     // File events use only supplied synthetic bytes; no system clipboard APIs.
-    const inject = async (filePath, mime, kind = 'drop') => {
-      const bytes = (await readFile(filePath)).toString('base64')
-      await evaluate(`(() => {const bytes=Uint8Array.from(atob(${JSON.stringify(bytes)}),c=>c.charCodeAt(0)), f=new File([bytes],'synthetic.${mime === 'video/webm' ? 'webm' : mime === 'video/quicktime' ? 'mov' : 'mp4'}',{type:${JSON.stringify(mime)}}), dt=new DataTransfer();dt.items.add(f);const host=document.querySelector('#canvas');host.focus();host.dispatchEvent(${kind === 'drop' ? "new DragEvent('drop',{bubbles:true,cancelable:true,clientX:700,clientY:600,dataTransfer:dt})" : "new ClipboardEvent('paste',{bubbles:true,cancelable:true,clipboardData:dt})"});})()`)
-    }
+    const inject = (filePath, mime, kind = 'drop') => putFile(wc, filePath, mime, kind)
     for (const [path, mime, kind] of [[files.mp4,'video/mp4','drop'], [files.webm,'video/webm','paste'], [files.mov,'video/quicktime','drop']]) {
       const existing = (await state()).videoRecords.filter(r => r.typeName === 'shape').map(r => r.id), count = existing.length
       await inject(path, mime, kind)

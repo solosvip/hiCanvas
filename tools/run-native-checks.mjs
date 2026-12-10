@@ -49,8 +49,9 @@ const englishIds = Array.from({ length: englishShares }, (_, i) => `english-layo
 // the interface with readings of the old one taken on this Mac, text widths included, so they run where its fonts are
 // (#437, #438, #442, #439, #457, #458, #459, #440, #441, #443, #510, #447, #498, #446). shell and shell-input
 // start the Swift shell itself (#621), which only a Mac runs and only the Mac that does the work builds now.
+// video-frames runs on the Macs: the first frame is missing only in a Mac's WebKit (#661).
 const places = {
-  mac: ['outlines-1', 'outlines-2', 'outlines-3'],
+  mac: ['outlines-1', 'outlines-2', 'outlines-3', 'video-frames'],
   local: ['text', 'details', 'ui-kit', 'toolbar', 'navigation', 'quick-actions', 'main-menu', 'preferences', 'shortcuts-dialog', 'context-menu',
     'style-panel', 'image-toolbar', 'video-toolbar', 'page-toolbar', 'slides-toolbar', 'link-dialog', 'film-bar', 'generation-panel',
     'screen-reader', 'host-menu', 'slides-show', 'draft-panel', 'film-panel', 'slides-panel', 'embed-dialog', ...smokeIds, ...englishIds,
@@ -62,7 +63,7 @@ const placeOf = id => Object.keys(places).find(where => places[where].includes(i
 // what a machine's checks need (--browsers).
 const webkit = ['host', 'frame', 'eraser', 'actions', 'snapping', 'note', 'laser', 'theme', 'selection-semantics-1', 'selection-semantics-2',
   'connection-1', 'connection-2', 'connection-3', 'connection-4', 'draw', 'command-1', 'command-2', 'command-3', 'command-4',
-  ...[1, 2, 3, 4, 5, 6, 7].map(part => `typing-${part}`), 'focus-1', 'focus-2', 'minimap', 'copy-image']
+  ...[1, 2, 3, 4, 5, 6, 7].map(part => `typing-${part}`), 'focus-1', 'focus-2', 'minimap', 'copy-image', 'video-frames']
 const swift = ['shell', 'shell-input']
 const browserOf = id => webkit.includes(id) ? 'webkit' : swift.includes(id) ? 'swift' : 'electron'
 export const nativeChecks = [
@@ -73,7 +74,8 @@ export const nativeChecks = [
   ['command-1', 'text', ['--command'], '1/4'], ['command-2', 'text', ['--command'], '2/4'], ['command-3', 'text', ['--command'], '3/4'], ['command-4', 'text', ['--command'], '4/4'],
   ['note'], ['minimap'], ['frame'], ['embeds'], ['bookmark-media'], ['shape-links'],
   ['connection-1', 'connection', [], '1/4'], ['connection-2', 'connection', [], '2/4'], ['connection-3', 'connection', [], '3/4'], ['connection-4', 'connection', [], '4/4'], ['eraser'],
-  ['laser'], ['snapping'], ['draw'], ['video', 'video', ['--port']], ['copy-image'], ['print'], ['annotation'], ['recorder'],
+  ['laser'], ['snapping'], ['draw'], ['video', 'video', ['--port']], ['video-frames', 'video', ['--port', '--frames']],
+  ['copy-image'], ['print'], ['annotation'], ['recorder'],
   ['slides'], ['actions'], ['host'], ['focus-1', 'focus', [], '1/2'], ['focus-2', 'focus', [], '2/2'],
   ['clipboard'], ['control-clipboard'], ['record-conflicts'], ['resource-conflicts'], ['ui-kit'], ['toolbar'],
   ['navigation', 'readings', ['navigation']], ['quick-actions', 'readings', ['quick-actions']], ['main-menu', 'readings', ['main-menu']],
