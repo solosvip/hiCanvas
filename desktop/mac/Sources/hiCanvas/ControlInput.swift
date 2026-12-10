@@ -4,9 +4,10 @@ import ShellCore
 import WebKit
 
 /// The input the control port (#621) gives a page's view: what the system would send it for a mouse, a
-/// wheel, a trackpad pinch and the keyboard, as the person's own to the page (isTrusted). Mouse events
-/// go to the view itself: through the window, a click in a window of an app that is not the active one
-/// would only bring it forward. Places are the page's CSS pixels from its top left.
+/// wheel, a trackpad pinch, the keyboard and an input method, as the person's own to the page
+/// (isTrusted). Mouse events go to the view itself: through the window, a click in a window of an app
+/// that is not the active one would only bring it forward. Places are the page's CSS pixels from its
+/// top left.
 @MainActor enum ControlInput {
   /// The mouse buttons the port's presses hold. WebKit reads what a drag holds from the system
   /// (NSEvent.pressedMouseButtons), which knows only the real mouse: while the port is open, the
@@ -26,6 +27,7 @@ import WebKit
     case "mouse": try mouse(params["type"] as? String ?? "", at: point, flags: flags, clicks: params["clickCount"] as? Int ?? 1, in: view)
     case "wheel": wheel(x: number(params["deltaX"]), y: number(params["deltaY"]), at: point, flags: flags, in: view)
     case "magnify": try magnify(number(params["amount"]), phase: params["phase"] as? String ?? "", at: point, in: view)
+    case "ime": try compose(params, in: view)
     default: try key(params, flags: flags, in: view)
     }
   }
@@ -68,6 +70,23 @@ import WebKit
     event.setIntegerValueField(stage, value: code)
     guard let made = located(event, at: point), made.type == .magnify else { throw HelperError("The pinch could not be made.") }
     view.magnify(with: made)
+  }
+
+  // What an input method does in the page's view as the person types (the system's NSTextInputClient):
+  // `mark` shows `text` not yet chosen, its `selected` part chosen within it; `insert` puts the chosen
+  // `text` in its place; `unmark` keeps what is shown as it is.
+  private static func compose(_ params: [String: Any], in view: WKWebView) throws {
+    guard let client = (view as AnyObject) as? NSTextInputClient else { throw HelperError("The page's view takes no input method.") }
+    let text = params["text"] as? String ?? "", nowhere = NSRange(location: NSNotFound, length: 0)
+    switch params["type"] as? String {
+    case "mark":
+      let selected = params["selected"] as? [Int] ?? [text.utf16.count, 0]
+      guard selected.count == 2 else { throw HelperError("selected is a place and a length.") }
+      client.setMarkedText(text, selectedRange: NSRange(location: selected[0], length: selected[1]), replacementRange: nowhere)
+    case "insert": client.insertText(text, replacementRange: nowhere)
+    case "unmark": client.unmarkText()
+    default: throw HelperError("An input method marks, inserts or unmarks.")
+    }
   }
 
   // An event made from a system event belongs to no window: the place it has in one is read as its

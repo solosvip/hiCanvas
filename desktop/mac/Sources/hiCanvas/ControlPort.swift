@@ -14,9 +14,10 @@ import WebKit
 ///
 /// While it is open the shell keeps out of the person's way: no Dock icon and never the active app
 /// (main.swift), the pages' storage kept in memory, its errors told here rather than shown, and its
-/// windows clear, letting clicks through, above the person's on every desktop. Behind other windows
-/// WebKit counts a page hidden and runs none of its frames; clear at the front it draws as for a
-/// window in sight, while the person sees nothing of it.
+/// windows clear, letting clicks through, above the person's on every desktop; its clipboard is its own,
+/// and a crash ends it quietly, with no report and nothing asked on the person's screen (ControlSystem).
+/// Behind other windows WebKit counts a page hidden and runs none of its frames; clear at the front it
+/// draws as for a window in sight, while the person sees nothing of it.
 @MainActor enum ControlPort {
   static let enabled = ProcessInfo.processInfo.environment["HICANVAS_SHELL_CONTROL"] == "1"
 
@@ -28,6 +29,7 @@ import WebKit
   static func start() {
     ControlInput.install()
     ControlTarget.install()
+    ControlSystem.install()
     FileHandle.standardInput.readabilityHandler = { input in
       let data = input.availableData
       if !data.isEmpty { return connection.receive(data) }
@@ -91,7 +93,11 @@ import WebKit
       let window = try window(params)
       fromRunLoop { window.performClose(nil) }
     case "quit": fromRunLoop { NSApp.terminate(nil) }
-    case "mouse", "wheel", "magnify", "key": try ControlInput.perform(method, params, in: webView(params))
+    case "mouse", "wheel", "magnify", "key", "ime": try ControlInput.perform(method, params, in: webView(params))
+    case "clipboard": return try ControlSystem.read()
+    case "clipboard.write": try ControlSystem.put(params["text"] as? String ?? "")
+    // Ends the shell as a crash would, for the check to see it end quietly (ControlSystem).
+    case "crash": fromRunLoop { fatalError("The control port was asked to crash.") }
     default: throw HelperError("The control port does no \(method).")
     }
     return nil
