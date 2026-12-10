@@ -1,11 +1,11 @@
 import '../test-sandbox.mjs'
 import { access, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { constants } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createServer } from 'vite'
-import { spawnElectron } from '../electron-launch.mjs'
 import { previewCacheDir } from './native-lane.mjs'
+import { runWalk } from './ui-walk.mjs'
 
 // The new editor's bottom toolbar (#438) in the product app, as `npm run dev` serves it on the
 // test sandbox's data, a blank synthetic board for each theme, against the readings of the old
@@ -13,7 +13,8 @@ import { previewCacheDir } from './native-lane.mjs'
 const root = fileURLToPath(new URL('../../', import.meta.url)), output = join(root, '.scratch/toolbar-check')
 const executable = process.env.HICANVAS_TEST_ELECTRON
 if (!executable) throw new Error('先设置 HICANVAS_TEST_ELECTRON，复用已有 Electron。')
-await access(executable, constants.X_OK); await mkdir(output, { recursive: true })
+await access(executable, constants.X_OK)
+await mkdir(output, { recursive: true })
 const run = await mkdtemp(join(output, 'run-')), report = join(output, 'result.json')
 const server = await createServer({
   root, configFile: join(root, 'vite.config.js'), cacheDir: previewCacheDir(root, 'toolbar'), logLevel: 'warn',
@@ -27,13 +28,9 @@ try {
   })).json()).conversation.id
   const boards = { light: await open('工具栏检查（浅色）'), dark: await open('工具栏检查（深色）') }
   const manifest = join(run, 'manifest.json')
-  await writeFile(manifest, JSON.stringify({ base, boards, profile: join(run, 'profile'), result: report }))
-  const code = await new Promise((yes, no) => {
-    const child = spawnElectron(executable, [resolve(root, 'tools/renderer-preview/toolbar-electron.mjs'), manifest], { cwd: root })
-    const timer = setTimeout(() => { child.kill('SIGKILL'); no(new Error('工具栏离屏验证超时。')) }, 240000)
-    child.once('error', error => { clearTimeout(timer); no(error) }); child.once('exit', code => { clearTimeout(timer); yes(code) })
-  })
-  const result = await readFile(report, 'utf8').then(text => JSON.parse(text)).catch(() => ({ error: `Electron 退出码 ${code}，没有写出结果。` }))
+  await writeFile(manifest, JSON.stringify({ walk: 'toolbar', base, boards, profile: join(run, 'profile'), result: report }))
+  const code = await runWalk(manifest, { electron: executable, timeout: 240000, late: '工具栏离屏验证超时。' })
+  const result = await readFile(report, 'utf8').then(text => JSON.parse(text)).catch(() => ({ error: `退出码 ${code}，没有写出结果。` }))
   const differ = Object.entries(result.themes ?? {}).flatMap(([theme, { differences }]) =>
     differences.map(d => `${theme}${d.path}: ${JSON.stringify(d.actual)} ≠ 旧版 ${JSON.stringify(d.expected)}`))
   const problems = [result.error, ...(result.refused ?? []), ...differ].filter(Boolean)

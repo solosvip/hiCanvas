@@ -1,0 +1,114 @@
+// The interface's parts against the old interface's readings (#437, #438, readings-parts.mjs), in
+// either engine (#622): each walk opens a page per theme with `open` (driver.mjs's openDriver in
+// Electron, webkit-driver.mjs's in WebKit), walks the steps the readings were taken with, and gives
+// what it read, what differs from the old readings and the requests turned away. `open` is given
+// the page's address and options, and a `key` that names the page (Electron's partition).
+import { readFile } from 'node:fs/promises'
+import { isDeepStrictEqual } from 'node:util'
+import { readParts } from './scenario.mjs'
+import { readToolbar } from './toolbar-scenario.mjs'
+import { readingParts } from './readings-parts.mjs'
+import { englishParts, englishTheme } from './english-parts.mjs'
+import { englishWalk } from './english-walk.mjs'
+
+const themes = ['light', 'dark']
+const legacy = async file => JSON.parse(await readFile(new URL(file, import.meta.url), 'utf8')).readings
+
+// Where two readings differ, the paths that differ, each with both values.
+export function differences(actual, expected, path = '') {
+  if (isDeepStrictEqual(actual, expected)) return []
+  if (actual && expected && typeof actual === 'object' && typeof expected === 'object') {
+    return [...new Set([...Object.keys(actual), ...Object.keys(expected)])].flatMap(key => differences(actual[key], expected[key], `${path}/${key}`))
+  }
+  return [{ path, actual, expected }]
+}
+
+// Each theme in a page of its own, closed before the next; the result as the checks write it.
+async function walk(open, read, { compare, refuses = () => false }) {
+  const result = { themes: {}, refused: [] }
+  try {
+    for (const theme of themes) {
+      const driver = await open(theme)
+      try {
+        const actual = await read(driver, theme)
+        result.refused.push(...driver.refused.filter(url => !refuses(url)))
+        result.themes[theme] = { differences: compare(actual, theme), actual }
+      } finally { await driver.close() }
+    }
+    result.ok = !result.refused.length && Object.values(result.themes).every(theme => !theme.differences.length)
+  } catch (error) { result.error = String(error?.stack || error) }
+  return result
+}
+
+// The parts (ui/kit) on their preview page (#437).
+export async function walkUiKit(manifest, open) {
+  const readings = await legacy('./legacy-readings.json')
+  return walk(theme => open({ url: `${manifest.url}/tools/ui-preview/index.html?theme=${theme}`, base: manifest.url,
+    ready: 'window.__uiPreviewReady === true', key: `ui-kit-${theme}` }), driver => readParts(driver, {
+    async openDialog(d) {
+      const b = JSON.parse(await d.run(`JSON.stringify((() => { const r = document.querySelector('[data-testid="preview.shortcuts"]')
+        .getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2] })())`))
+      await d.click(...b)
+    },
+  }), { compare: (actual, theme) => differences(actual, readings[theme]) })
+}
+
+// The old names that hiCanvas writes anew, after the feature list's words (#434, #438).
+const renamed = { '便笺 — N': '便签 — N' }
+const rename = value => typeof value === 'string' ? renamed[value] ?? value
+  : Array.isArray(value) ? value.map(rename)
+  : value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).map(([k, v]) => [k, rename(v)])) : value
+
+// The bottom toolbar on a blank board in each theme (#438). The stops on the way from the board are
+// the same in both now: the button to skip to the board's content (I01, #498) and the board's
+// settings, switch and image results (#446). In 简体中文 whatever the computer's language (#548).
+export async function walkToolbar(manifest, open) {
+  const readings = await legacy('./toolbar-readings.json')
+  return walk(theme => open({ url: `${manifest.base}/?conversation=${manifest.boards[theme]}&lang=zh-cn`, base: manifest.base,
+    ready: `!!document.querySelector('[data-testid="toolbar.handle"]')`, key: `toolbar-${theme}` }),
+  (driver, theme) => readToolbar(driver, { theme }), { compare: (actual, theme) => differences(actual, rename(readings[theme])) })
+}
+
+// One part of the new editor's interface (manifest.part) on a board of three shapes in each theme,
+// every reading equal to the old one except what the part leaves out on purpose. Pages hiCanvas made
+// are shown from the content host: let through where the board has them. A part that makes an
+// outside service's embed names the pages it expects to be turned away (`refuses`, each a page or a
+// pattern), and only those are not counted against it.
+export async function walkReadings(manifest, open) {
+  const part = readingParts[manifest.part], readings = await legacy(`./${part.readings}`)
+  const adjusted = (reading, old, theme) => { const copy = structuredClone(reading); part.adjust?.(copy, old, theme); return copy }
+  return walk(theme => open({ url: `${manifest.base}/?conversation=${manifest.boards[theme]}&lang=zh-cn`, base: manifest.base,
+    ready: `!!document.querySelector(${JSON.stringify(part.ready)})`, key: `${manifest.part}-${theme}`,
+    pages: Boolean(part.pages || part.content), desktop: Boolean(part.desktop) }), (driver, theme) => part.read(driver, { theme }), {
+    compare: (actual, theme) => differences(adjusted(actual, false, theme), adjusted(readings[theme], true, theme)),
+    refuses: url => part.refuses?.some(page => page instanceof RegExp ? page.test(url) : page === url),
+  })
+}
+
+// The interface in English with nothing cut off or sticking out (#539): each part of the share
+// (manifest.boards) walked in English on its own board (english-walk.mjs) in its theme, a narrow
+// window at its width; every part read for words a person could not read in full, the scanner first
+// shown words it must find.
+export async function walkEnglish(manifest, open) {
+  const result = { parts: {} }
+  for (const [id, board] of Object.entries(manifest.boards)) {
+    const part = englishParts[id], theme = englishTheme(id), started = performance.now()
+    try {
+      const driver = await open({ url: `${manifest.base}/?conversation=${board}&lang=en`, base: manifest.base,
+        ready: `!!document.querySelector(${JSON.stringify(part.ready)})`, ...part.width && { width: part.width, height: 800 },
+        key: `english-${id}`, pages: Boolean(part.pages || part.content), desktop: Boolean(part.desktop) })
+      try {
+        const walked = englishWalk(driver, { name: id, shots: manifest.shots })
+        await walked.probe()
+        await (part.walk ? part.walk(walked, driver, { theme }) : part.read(walked.driver, { theme }))
+        // Turned away as they always are; a part that makes an outside service's embed names those.
+        const refused = driver.refused.filter(url => !part.refuses?.includes(url))
+        result.parts[id] = { ...walked.result(), refused, seconds: Math.round((performance.now() - started) / 1000), theme }
+      } finally { await driver.close() }
+    } catch (error) { result.parts[id] = { error: String(error?.stack || error), theme } }
+  }
+  result.ok = Object.values(result.parts).every(walk => !walk.error && !walk.findings.some(f => f.kind !== 'pending') && !walk.refused.length)
+  return result
+}
+
+export const walks = { 'ui-kit': walkUiKit, toolbar: walkToolbar, readings: walkReadings, english: walkEnglish }

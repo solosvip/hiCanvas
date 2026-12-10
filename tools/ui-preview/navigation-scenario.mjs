@@ -154,13 +154,30 @@ export async function readNavigation(driver, { theme = 'light' } = {}) {
   // no longer draws; with the board far away it is above 返回内容; pressed, it goes and a mouse
   // draws again. How many strokes each draws is read in one place, before and after it.
   const drawn = () => driver.run(`document.querySelectorAll('[data-shape-type="draw"]').length`)
+  const points = from => Array.from({ length: 13 }, (_, i) => [from[0] + 25 * i, from[1] + (i % 2) * 6]).concat([[from[0] + 300, from[1]]])
+  // A pen in WebKit is made in the page (#622): Playwright's WebKit has no pen. It has the mouse's
+  // pointer id, as a real pen's events in WebKit do; whether a real tablet reaches the system's WebKit
+  // as a pen is seen in the real shell (#623).
+  const pen = async from => {
+    const path = points(from)
+    for (const [i, [x, y]] of path.entries()) {
+      const type = i === 0 ? 'pointerdown' : i === path.length - 1 ? 'pointerup' : 'pointermove'
+      await driver.run(`document.elementFromPoint(${x}, ${y}).dispatchEvent(new PointerEvent('${type}', { pointerId: 1, pointerType: 'pen',
+        isPrimary: true, pressure: ${type === 'pointerup' ? 0 : 0.5}, button: ${type === 'pointermove' ? -1 : 0},
+        buttons: ${type === 'pointerup' ? 0 : 1}, clientX: ${x}, clientY: ${y}, bubbles: true, cancelable: true, composed: true }));void 0`)
+    }
+  }
   const stroke = async (from, pointerType) => {
     const before = await drawn()
     const held = { buttons: 1, force: 0.5, pointerType }
-    await driver.mouse('mouseMoved', ...from, { pointerType })
-    await driver.mouse('mousePressed', ...from, held)
-    for (let i = 1; i <= 12; i++) await driver.mouse('mouseMoved', from[0] + 25 * i, from[1] + (i % 2) * 6, held)
-    await driver.mouse('mouseReleased', from[0] + 300, from[1], { pointerType })
+    if (pointerType === 'pen' && driver.engine === 'webkit') await pen(from)
+    else {
+      const [first, ...rest] = points(from), last = rest.pop()
+      await driver.mouse('mouseMoved', ...first, { pointerType })
+      await driver.mouse('mousePressed', ...first, held)
+      for (const point of rest) await driver.mouse('mouseMoved', ...point, held)
+      await driver.mouse('mouseReleased', ...last, { pointerType })
+    }
     await driver.wait(600)
     return (await drawn()) - before
   }
