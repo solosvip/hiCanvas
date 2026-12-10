@@ -71,6 +71,19 @@ export async function mediaIntake({ page, run, until, wait, api }, { shape, said
   return report
 }
 
+// Shuts whatever menu is open with Esc and waits until none shows (#610). On a Mac a press with
+// Control opens the right-click menu, and while it is open a press on the board only shuts it,
+// so a step after it that presses to select would select nothing.
+async function shutMenus({ page, run, until, wait }) {
+  const open = () => run(`[...document.querySelectorAll('[role="menu"]')].some(menu => menu.getClientRects().length)`)
+  for (let tries = 0; tries < 3 && await open(); tries++) {
+    page.sendInputEvent({ type: 'keyDown', keyCode: 'Escape' })
+    page.sendInputEvent({ type: 'keyUp', keyCode: 'Escape' })
+    await wait(200)
+  }
+  await until(open, shown => !shown, '右键菜单关上')
+}
+
 // New editor only. While a rectangle's words are being written, a middle press in its corner
 // leaves them with the keys: a letter typed next goes in (the old app keeps the writing on but
 // takes the keys away; feature list difference). A right press on them ends the writing, the
@@ -125,6 +138,7 @@ export async function rightPresses({ page, run, until, wait, api, beside }) {
   mouse('mouseUp', [edge[0] + 120, edge[1] + 40], 'left', ['control'])
   await wait(600)
   report.controlDragged = JSON.stringify(await place()) !== JSON.stringify(start)
+  await shutMenus({ page, run, until, wait })
   return report
 }
 
@@ -134,11 +148,13 @@ export async function flattenStep({ page, run, until, wait, api, beside }, id) {
   const store = async () => (await api('/api/canvas')).snapshot.store
   const before = await store()
   if (!before[id]) throw new Error(`扁平化前 ${id} 不在画板上。`)
+  await shutMenus({ page, run, until, wait })
   const [left, top, , height] = await run(`(r => [r.left, r.top, r.width, r.height])(
     document.querySelector('.hicanvas-new-editor [data-shape-id="${id}"]').getBoundingClientRect())`)
   const at = { x: Math.round(left) + 1, y: Math.round(top + height / 2) }
   for (const type of ['mouseMove', 'mouseDown', 'mouseUp']) page.sendInputEvent({ type, ...at, button: 'left', clickCount: 1 })
-  await wait(400)
+  const chosen = async () => (await beside('selection'))?.selectedShapes?.map(item => item.id).join() ?? ''
+  await until(chosen, ids => ids === id, `扁平化前选中 ${id}`, 5000)
   const pressed = Date.now()
   page.sendInputEvent({ type: 'keyDown', keyCode: 'F', modifiers: ['shift'] })
   page.sendInputEvent({ type: 'keyUp', keyCode: 'F', modifiers: ['shift'] })
