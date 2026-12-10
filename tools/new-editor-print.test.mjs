@@ -79,3 +79,27 @@ test('系统拒绝打印时原样报错并清理；同一时刻第二次调用�
   release(); await first
   assert.equal(slow.log.filter(row => row === 'print').length, 1)
 })
+
+test('Swift 外壳里（#644）：整张打印页交给外壳，图片换成 data: 地址、只许 data: 图片；外壳答完才清掉隐藏页，框自己不打印', async () => {
+  const w = world(), value = result(), handed = []
+  let finish
+  const port = createBrowserPrint({ document: w.document, shellPrint: page => { handed.push(page); return new Promise(resolve => { finish = resolve }) } })
+  const printing = port.print(value)
+  while (!handed.length) await new Promise(resolve => setImmediate(resolve))
+  const [page] = handed, encoded = Buffer.from(value.bytes).toString('base64')
+  assert.match(page, /default-src 'none'; img-src data:; style-src 'unsafe-inline'/)
+  assert.doesNotMatch(page, /blob:|<script|合成画板/)
+  assert.ok(page.includes(`<main><img width="224" height="164" src="data:image/svg+xml;base64,${encoded}"></main>`), page)
+  assert.equal(w.body.children.length, 1, '外壳还没答完，隐藏页就清掉了')
+  assert.equal(w.log.filter(row => row === 'print').length, 0, '框自己也打印了')
+  finish(true)
+  await printing
+  assert.equal(w.body.children.length, 0); assert.equal(w.urls.size, 0)
+})
+
+test('Swift 外壳打印出错时照原话报给调用方，隐藏页也清掉', async () => {
+  const w = world()
+  const port = createBrowserPrint({ document: w.document, shellPrint: async () => { throw new Error('外壳的原话') } })
+  await assert.rejects(port.print(result()), /外壳的原话/)
+  assert.equal(w.body.children.length, 0); assert.equal(w.urls.size, 0)
+})

@@ -7,7 +7,8 @@ import ShellCore
 /// pressing one. A save or open panel is never shown: the system draws it in a process of its own, where
 /// the port can neither read nor press it, and what it answers would be its own folder (Downloads), not
 /// the check's. It is told as an event of the port instead, with all it would show, and answered as the
-/// check said beforehand; cancelled when the check said nothing.
+/// check said beforehand; cancelled when the check said nothing. So is the system's print panel, and
+/// nothing goes to a printer (PrintSheet).
 @MainActor enum ControlPanels {
   private static var answers: [[String: Any]] = []
 
@@ -42,8 +43,8 @@ import ShellCore
   /// The panel the shell would have shown, told and answered as the check said.
   static func chosen(_ panel: NSSavePanel) -> [URL]? {
     let answer = answers.isEmpty ? ["cancel": true] : answers.removeFirst()
-    var told: [String: Any] = ["event": "panel", "kind": panel is NSOpenPanel ? "open" : "save", "title": panel.title,
-      "message": panel.message, "prompt": panel.prompt, "name": panel.nameFieldStringValue,
+    var told: [String: Any] = ["event": "panel", "kind": panel is NSOpenPanel ? "open" : "save", "title": panel.title ?? "",
+      "message": panel.message ?? "", "prompt": panel.prompt ?? "", "name": panel.nameFieldStringValue,
       "directory": panel.directoryURL?.path ?? NSNull(), "createsFolders": panel.canCreateDirectories, "answer": answer]
     if let open = panel as? NSOpenPanel {
       told["folders"] = open.canChooseDirectories
@@ -53,6 +54,23 @@ import ShellCore
     ControlPort.tell(told)
     guard answer["cancel"] as? Bool != true, let paths = answer["paths"] as? [String] else { return nil }
     return paths.map { URL(filePath: $0) }
+  }
+
+  /// The board's print (PrintSheet), told as the system's print panel would show it and never shown:
+  /// saved as a PDF where the check said (`paths`, the PDF's one), without the panel and never on a
+  /// printer; else not printed at all, as the panel cancelled. Whether the print goes on.
+  static func printing(_ operation: NSPrintOperation, on window: NSWindow) -> Bool {
+    let answer = answers.isEmpty ? ["cancel": true] : answers.removeFirst()
+    let info = operation.printInfo
+    ControlPort.tell(["event": "panel", "kind": "print", "window": window.windowNumber, "title": operation.jobTitle ?? "",
+      "panel": operation.showsPrintPanel, "paper": [Double(info.paperSize.width), Double(info.paperSize.height)],
+      "orientation": info.orientation == .landscape ? "landscape" : "portrait", "answer": answer])
+    guard answer["cancel"] as? Bool != true, let path = (answer["paths"] as? [String])?.first else { return false }
+    info.jobDisposition = .save
+    info.dictionary()[NSPrintInfo.AttributeKey.jobSavingURL] = URL(filePath: path)
+    operation.showsPrintPanel = false
+    operation.showsProgressPanel = false
+    return true
   }
 
   private static func all(in view: NSView?) -> [NSView] {

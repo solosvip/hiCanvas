@@ -181,7 +181,7 @@ import WebKit
     else { return (nil, host.words?.notAllowed ?? "") }
     let body = message.body as? [String: Any]
     guard let name = body?["method"] as? String, let call = PageBridge.calls[name] else { return (nil, host.words?.helperFault ?? "") }
-    if call.byShell { return pasteForPage() }
+    if call.byShell { return name == "print" ? await printForPage(body?["value"] as? String) : pasteForPage() }
     do { return (try await host.bridge(call.method, value: call.sendsValue ? body?["value"] as? String : nil) ?? NSNull(), nil) } catch {
       return (nil, Shell.said(error))
     }
@@ -193,6 +193,13 @@ import WebKit
     guard webView.pressedJustNow() else { return (nil, "The page's paste did not follow the person's click or key.") }
     NSApp.sendAction(NSSelectorFromString("paste:"), to: webView, from: nil)
     return (NSNull(), nil)
+  }
+
+  // The page's print (PrintSheet): its print port's sheet printed from a page of the shell's own, the
+  // system's print panel on this window; whether it was printed, as the person left the panel.
+  private func printForPage(_ sheet: String?) async -> (Any?, String?) {
+    guard let sheet else { return (nil, host?.words?.helperFault ?? "") }
+    do { return (try await PrintSheet.print(sheet, title: webView.title ?? "", on: window), nil) } catch { return (nil, Shell.said(error)) }
   }
 
   // The page's process ended under it: the page loads again rather than stay blank.

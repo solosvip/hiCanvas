@@ -13,7 +13,8 @@ import { appFault } from '../app-language.js'
 // interface (#457). `canvas` is the board's element, where the pictures are laid out to be drawn;
 // `render`, `clipboard` and `printer` stand in for the browser's in tests.
 export function createCanvasOutputPort({
-  canvas, clipboard = createCopyImageClipboard(), printer = createBrowserPrint({ document: canvas.ownerDocument }),
+  canvas, clipboard = createCopyImageClipboard(),
+  printer = createBrowserPrint({ document: canvas.ownerDocument, shellPrint: canvas.ownerDocument.defaultView?.hiCanvasDesktop?.print }),
   render = (snapshot, options) => renderCanvasExport(snapshot, { ...options, document: canvas.ownerDocument, host: canvas }),
 }) {
   const document = canvas.ownerDocument

@@ -17,7 +17,12 @@ main { box-sizing: border-box; height: 100%; padding: 10mm; overflow: hidden; }
 img { display: block; width: 100%; height: 100%; object-fit: contain; }
 </style></head><body><main></main></body></html>`
 
-export function createBrowserPrint({ document = globalThis.document, timeout = 10000, invoke = frame => frame.contentWindow.print() } = {}) {
+// The Swift shell's system WebKit tells the shell nothing of a frame's print() (#644): there
+// `shellPrint` (its bridge's) takes the same sheet whole, the picture inside as a data: address, and
+// prints it from a page of the shell's own, the system's print panel on the board's window; it answers
+// once the panel has closed. Electron prints the frame itself.
+export function createBrowserPrint({ document = globalThis.document, timeout = 10000, shellPrint = null,
+  invoke = shellPrint ? (frame, result) => shellPrint(shellSheet(result)) : frame => frame.contentWindow.print() } = {}) {
   // Same origin so the page can be filled and printed from here; never scripts.
   const SANDBOX = 'allow-same-origin allow-modals'
   let current = null, preparing = null, disposed = false
@@ -31,7 +36,7 @@ export function createBrowserPrint({ document = globalThis.document, timeout = 1
     }
     current?.release()
     const job = preparing = open(result)
-    let timer, abort
+    let timer, abort, printing
     const interrupted = new Promise((_, reject) => {
       job.interrupt = reject
       timer = setTimeout(() => reject(appError('printTimeout')), timeout)
@@ -44,9 +49,11 @@ export function createBrowserPrint({ document = globalThis.document, timeout = 1
       signal?.throwIfAborted()
       if (disposed) throw appError('printClosed')
       current = job
-      invoke(job.frame)
+      printing = invoke(job.frame, result)
     } catch (error) { job.release(); throw error }
     finally { preparing = null; clearTimeout(timer); signal?.removeEventListener('abort', abort) }
+    // The shell's print is done when it answers: the frame goes then, as after afterprint.
+    if (shellPrint) await Promise.resolve(printing).finally(() => job.release())
   }
   function open(result) {
     const { Blob, URL } = document.defaultView, frame = document.createElement('iframe')
@@ -77,4 +84,12 @@ export function createBrowserPrint({ document = globalThis.document, timeout = 1
     return job
   }
   return Object.freeze({ print, dispose() { disposed = true; preparing?.interrupt(appError('printClosed')); current?.release() } })
+}
+
+// The port's sheet whole, for the shell: the picture in it as a data: address, which alone it may show.
+function shellSheet({ bytes, mime, width, height }) {
+  let binary = ''
+  for (let at = 0; at < bytes.length; at += 0x8000) binary += String.fromCharCode(...bytes.subarray(at, at + 0x8000))
+  const picture = `<img width="${width}" height="${height}" src="data:${mime};base64,${btoa(binary)}">`
+  return PAGE.replace('img-src blob:', 'img-src data:').replace('<main></main>', `<main>${picture}</main>`)
 }

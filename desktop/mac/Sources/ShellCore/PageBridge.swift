@@ -3,8 +3,9 @@ import Foundation
 /// What the board's page may ask the shell through `window.hiCanvasDesktop`, as Electron's preload
 /// gave it (desktop/preload.cjs, the same names and answers): the computer's languages, given with
 /// the bridge; the Skill's state, a folder chosen again and its instruction copied; the page's
-/// 界面语言. Each call goes to the helper, by the method `calls` names for it; one Electron's had no
-/// need of, `paste`, the shell answers itself (PasteGate).
+/// 界面语言. Each call goes to the helper, by the method `calls` names for it; two Electron's had no
+/// need of the shell answers itself: `paste` (PasteGate) and `print`, the page's print port's sheet
+/// printed from a page of the shell's own (#644), as the system's WebKit hears nothing of a frame's print().
 public enum PageBridge {
   public struct Call: Equatable, Sendable {
     public let method: String
@@ -23,7 +24,7 @@ public enum PageBridge {
   public static let calls: [String: Call] = [
     "skillStatus": Call(method: "skill.status", sendsValue: false), "chooseSkillDirectory": Call(method: "skill.choose", sendsValue: false),
     "copySkillPrompt": Call(method: "skill.copy", sendsValue: false), "setLanguage": Call(method: "language", sendsValue: true),
-    "paste": Call(method: "paste", sendsValue: false, byShell: true),
+    "paste": Call(method: "paste", sendsValue: false, byShell: true), "print": Call(method: "print", sendsValue: true, byShell: true),
   ]
 
   /// The page's own 粘贴, from its menus (#635). WebKit gives a page what is on the clipboard only in
@@ -79,6 +80,7 @@ public enum PageBridge {
           copySkillPrompt: () => call('copySkillPrompt'),
           setLanguage: language => call('setLanguage', language),
           paste: () => call('paste'),
+          print: sheet => call('print', sheet),
         }) })
       })()
       """
