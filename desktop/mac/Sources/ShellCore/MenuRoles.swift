@@ -1,0 +1,49 @@
+/// What an item of the Electron shell's menu (desktop/menu.mjs) does by its role, as Electron did it:
+/// the action it sends (`selector`, to whichever window or view takes it) and its key. The roles
+/// Electron did itself rather than by the system's action (reload, page zoom, full screen) send the
+/// shell's own (`hiCanvas…:`), which the board's and the notices' windows take: the system would
+/// otherwise put its own words on the full screen item, and the board is saved before reloading.
+public struct MenuRole: Equatable, Sendable {
+  public struct Modifiers: OptionSet, Equatable, Sendable {
+    public let rawValue: Int
+    public init(rawValue: Int) { self.rawValue = rawValue }
+    public static let command = Modifiers(rawValue: 1)
+    public static let shift = Modifiers(rawValue: 2)
+    public static let option = Modifiers(rawValue: 4)
+    public static let control = Modifiers(rawValue: 8)
+  }
+
+  public let selector: String
+  public let key: String
+  public let modifiers: Modifiers
+
+  init(_ selector: String, _ key: String = "", _ modifiers: Modifiers = .command) {
+    self.selector = selector
+    self.key = key
+    self.modifiers = key.isEmpty ? [] : modifiers
+  }
+
+  public static func named(_ role: String) -> MenuRole? { roles[role] }
+
+  static let roles: [String: MenuRole] = [
+    "about": MenuRole("orderFrontStandardAboutPanel:"),
+    "hide": MenuRole("hide:", "h"),
+    "hideOthers": MenuRole("hideOtherApplications:", "h", [.command, .option]),
+    "unhide": MenuRole("unhideAllApplications:"),
+    "quit": MenuRole("terminate:", "q"),
+    "undo": MenuRole("undo:", "z"),
+    "redo": MenuRole("redo:", "z", [.command, .shift]),
+    "cut": MenuRole("cut:", "x"),
+    "copy": MenuRole("copy:", "c"),
+    "paste": MenuRole("paste:", "v"),
+    "selectAll": MenuRole("selectAll:", "a"),
+    "reload": MenuRole("hiCanvasReload:", "r"),
+    "resetZoom": MenuRole("hiCanvasActualSize:", "0"),
+    "zoomIn": MenuRole("hiCanvasZoomIn:", "+"),
+    "zoomOut": MenuRole("hiCanvasZoomOut:", "-"),
+    "togglefullscreen": MenuRole("hiCanvasFullScreen:", "f", [.command, .control]),
+    "minimize": MenuRole("performMiniaturize:", "m"),
+    "zoom": MenuRole("performZoom:"),
+    "close": MenuRole("performClose:", "w"),
+  ]
+}

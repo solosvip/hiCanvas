@@ -10,6 +10,7 @@ export const desktopTextEn = Object.freeze({
     view: 'View', reload: 'Reload Board', actualSize: 'Actual Size', zoomIn: 'Zoom In', zoomOut: 'Zoom Out', fullScreen: 'Enter Full Screen',
     window: 'Window', minimize: 'Minimize', zoom: 'Zoom', close: 'Close Window',
   }),
+  dialog: Object.freeze({ ok: 'OK', cancel: 'Cancel' }),
   licenses: Object.freeze({ title: 'Third-Party Notices', unopenable: 'The app’s third-party notices can’t be opened. Reinstall hiCanvas.' }),
   notices: Object.freeze({
     lang: 'en', title: 'hiCanvas Third-Party Notices', heading: 'Third-Party Notices',

@@ -168,6 +168,20 @@ npm run desktop:pack
 
 `open_conversation` 的 `openWindow: true` 或 `open_canvas` 会在已安装的 hiCanvas 应用中打开目标画板。未安装桌面应用时使用浏览器；多 Agent 操作仍按各自的 `conversationId` 隔离。自定义安装位置可设置 `HICANVAS_DESKTOP_APP`。
 
+### Swift 外壳（开发中，#375）
+
+桌面外壳正在从 Electron 换成 Swift＋系统 WebKit（ADR 0025），代码在 `desktop/mac/`，需要 macOS 26 和 Xcode 命令行工具。外壳只管窗口、菜单和系统的事，其余交给 `desktop/helper.mjs`：外壳用 Node 起它，双方在它的标准输入输出上一行一条 JSON 对话。开发时：
+
+```sh
+npm run build                       # 画板页面
+npm run desktop:bundle              # 许可声明（许可窗口要用）
+node tools/swift-shell.mjs build    # 构建开发版 build/swift-shell.noindex/hiCanvas.app
+node tools/swift-shell.mjs open     # 构建并在后台打开（加 --behind 则放到所有窗口后面）
+swift test --package-path desktop/mac
+```
+
+开发版只用 `.scratch/swift-shell/` 下自己的资料和设置目录、`127.0.0.1:43238` 上自己的后台（`HICANVAS_SWIFT_SHELL_PORT` 可换端口），不接 hicanvas: 链接，不碰已安装应用的资料和后台。仓库在「文稿」里，开发版第一次打开时系统会问一次能否访问「文稿」文件夹；有项目签名证书时开发版用它签名，之后重新构建不再问。
+
 ## 添加自己的生图模型
 
 点击画板左上菜单栏的设置图标→“添加模型”，自行填写显示名称、接口格式、API 基础地址、模型名和密钥，可以保存多组并随时切换、修改或删除。没有预设的服务地址、账号或模型名单。保存设置不会发送生图请求。
