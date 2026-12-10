@@ -14,10 +14,12 @@ const here = fileURLToPath(import.meta.url)
 
 // Runs the suite `manifest` (a file) names in its own process to its end: its exit code. One still
 // running after `timeout` ms, or when this process is told to stop, is stopped (Playwright closes
-// its browser on SIGTERM; SIGKILL two seconds later) and the run fails saying why.
-export function runWebKitSuite(manifest, { timeout, late }) {
+// its browser on SIGTERM; SIGKILL two seconds later) and the run fails saying why. `started` is told
+// the process's id (a suite's report may name it).
+export function runWebKitSuite(manifest, { timeout, late, started }) {
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [here, manifest], { stdio: 'inherit' })
+    started?.(child.pid)
     let reason = null, hard = null
     const stop = why => {
       reason ??= why
@@ -70,6 +72,8 @@ async function openWindow(browser, { origin, contentPort, errors, blocked, guard
   let closed = false
   return {
     webContents: contents,
+    // The page and its context themselves, for a suite's preparation that needs more than Electron's.
+    playwright: opened.playwright, context: opened.context,
     loadURL: url => contents.loadURL(url),
     isDestroyed: () => closed,
     destroy: () => { closed = true; return opened.close() },
@@ -92,7 +96,7 @@ async function run(file) {
   let window = null
   try {
     await runNativeSuite(suite, {
-      manifest, samples, errors, blocked,
+      manifest, samples, errors, blocked, engine: 'webkit',
       // A window with an audit is a side window its sample closes; the suite's stays the one pictured.
       createWindow: async (_key, audit) => {
         const opened = await openWindow(browser, { origin, contentPort, errors, blocked, guardEffects: manifest.guardEffects, audit })

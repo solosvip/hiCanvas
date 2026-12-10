@@ -61,9 +61,11 @@ const suites = [
   suite('copyImageOnly', 'copy-image', 'gallery=export&case=static&edgeScrolling=0&reduceMotion=1', [{
     copyImage: async context => (await import('./copy-image-smoke.mjs')).copyImageSmoke(context.window, context.manifest.output, context.prepared, context.manifest.url),
   }], {
+    // Each engine installs its guards its own way (#622); imported lazily, as Electron's needs electron itself.
     open: async context => {
-      const { prepareCopyImageProbe } = await import('./copy-image-smoke.mjs')
-      const prepared = await prepareCopyImageProbe(context)
+      const prepare = context.engine === 'webkit' ? (await import('./copy-image-webkit.mjs')).prepareCopyImageWebKit
+        : (await import('./copy-image-electron.mjs')).prepareCopyImageProbe
+      const prepared = await prepare(context)
       return { window: prepared.window, prepared }
     },
     reportBefore: ['pid', 'fingerprint'], guardKey: 'native',

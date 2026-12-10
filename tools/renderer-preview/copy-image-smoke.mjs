@@ -1,4 +1,3 @@
-import { app, clipboard, dialog, shell, net as electronNet, nativeImage } from 'electron'
 import http from 'node:http'
 import https from 'node:https'
 import net from 'node:net'
@@ -7,6 +6,7 @@ import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { createHash } from 'node:crypto'
 import { setTimeout as delay } from 'node:timers/promises'
+import { pngPixels } from '../png-pixels.mjs'
 
 const check = (condition, message) => { if (!condition) throw new Error(message) }
 const lock = (object, name, value) => Object.defineProperty(object, name, { value, configurable: false, writable: false })
@@ -69,60 +69,53 @@ function pageBoundary(printSandbox) {
   send(JSON.stringify({ ready: true, url: location.href }))
 }
 
-export async function prepareCopyImageProbe({ createWindow, errors, manifest, printSandbox = null }) {
-  const blocked = [], frames = [], proof = [], pending = new Set()
-  const denied = name => { blocked.push(name); throw new Error(`COPY_IMAGE_DENIED:${name}`) }
-  const block = (object, prefix, names = functions(object)) => { for (const name of names) lock(object, name, () => denied(`${prefix}.${name}`)) }
-  block(clipboard, 'clipboard'); block(dialog, 'dialog'); block(shell, 'shell', ['openExternal', 'openPath', 'showItemInFolder'])
-  block(electronNet, 'electronNet', ['request', 'fetch']); block(globalThis, 'node', ['fetch'])
-  block(http, 'http', ['request', 'get']); block(https, 'https', ['request', 'get']); block(net, 'net', ['connect', 'createConnection']); block(net.Socket.prototype, 'socket', ['connect']); block(tls, 'tls', ['connect'])
-  // Never continue to product input after a silently escaped async failure.
-  const fatal = error => { void writeFile(join(manifest.output, 'fatal.json'), JSON.stringify({ error: String(error?.stack || error), blocked, errors, frames })).finally(() => app.exit(1)) }
-  process.on('uncaughtException', fatal); process.on('unhandledRejection', fatal)
-  for (const [label, run] of [['native-clipboard', () => clipboard.readText()], ['native-dialog', () => dialog.showErrorBox('synthetic', 'synthetic')], ['native-open', () => shell.openExternal('https://copy-denied.invalid')], ['native-network', () => globalThis.fetch('https://copy-denied.invalid')]]) {
-    const before = blocked.length; try { run() } catch (error) { check(error.message.startsWith('COPY_IMAGE_DENIED:'), label) }
-    check(blocked.length === before + 1, `${label} did not reach a deny stub`); proof.push({ label, denied: blocked.pop() })
-  }
-  const window = createWindow('copy-image'), wc = window.webContents, debug = wc.debugger
-  block(wc, 'webContents', ['copy', 'cut', 'paste', 'pasteAndMatchStyle', 'copyImageAt', 'print', 'printToPDF'])
-  for (const name of ['copy', 'print']) { const before = blocked.length; try { wc[name]() } catch {} check(blocked.length === before + 1, `native ${name} guard missing`); proof.push({ label: name, denied: blocked.pop() }) }
-  wc.on('context-menu', event => event.preventDefault())
-  wc.on('before-input-event', (event, input) => {
-    if ((input.meta || input.control) && ['c', 'x', 'v'].includes(input.key.toLowerCase()) && !(input.key.toLowerCase() === 'c' && input.shift && !input.alt)) event.preventDefault()
-  })
-  wc.on('will-navigate', (event, url) => { event.preventDefault(); blocked.push(`navigation:${url}`) })
-  wc.session.on('will-download', (event, item) => { event.preventDefault(); item.cancel(); blocked.push('native-download') })
-  const origin = new URL(manifest.url).origin, port = new URL(origin).port
-  wc.session.webRequest.onBeforeRequest((details, callback) => {
-    let allowed = false
-    try { const url = new URL(details.url); allowed = ['data:', 'blob:', 'about:'].includes(url.protocol) || ['127.0.0.1', 'localhost'].includes(url.hostname) && url.port === port && ['http:', 'ws:'].includes(url.protocol) } catch {}
-    callback({ cancel: !allowed }); if (!allowed) blocked.push(`network:${details.url}`)
-  })
-  await window.loadURL('about:blank'); debug.attach('1.3')
-  async function setup(sessionId) {
-    const send = (method, params = {}) => debug.sendCommand(method, params, sessionId)
-    await send('Runtime.enable'); await send('Page.enable'); await send('Runtime.addBinding', { name: '__copyImageBoundary' })
-    const source = `try{(${pageBoundary.toString()})(${JSON.stringify(printSandbox)})}catch(error){__copyImageBoundary(JSON.stringify({error:'boundary installation:'+error}));window.stop();throw error}`
-    const registered = await send('Page.addScriptToEvaluateOnNewDocument', { source, runImmediately: true })
-    await send('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: true, flatten: true, filter: [{ type: 'iframe' }, { exclude: true }] })
-    if (sessionId) { check(registered.identifier, 'Child boundary not registered'); await send('Runtime.runIfWaitingForDebugger'); frames.find(row => row.id === sessionId).resumed = true }
-  }
-  debug.on('message', (_event, method, params, sessionId) => {
-    if (method === 'Target.attachedToTarget') {
-      frames.push({ id: params.sessionId, ready: false, resumed: false }); pending.add(params.sessionId)
-      void setup(params.sessionId).then(() => pending.delete(params.sessionId)).catch(error => { errors.push(error.message); if (!window.isDestroyed()) window.destroy() })
-    }
-    if (method === 'Runtime.bindingCalled' && params.name === '__copyImageBoundary') {
-      const value = JSON.parse(params.payload)
-      if (value.denied) blocked.push(value.denied)
-      if (value.error) errors.push(value.error)
-      if (value.ready && sessionId) { const row = frames.find(row => row.id === sessionId); if (row) { row.ready = true; row.url = value.url } }
-    }
-  })
-  await setup(); await debug.sendCommand('Emulation.setFocusEmulationEnabled', { enabled: true })
-  const evaluate = code => wc.executeJavaScript(code)
+// What the two engines' preparations share (#622): copy-image-electron.mjs makes Electron's window,
+// copy-image-webkit.mjs a WebKit page; each installs the page's boundary its own way, then both prove
+// it here. The page's own denials, its children's and its private writes are the same in both.
+export const boundarySource = printSandbox => `try{(${pageBoundary.toString()})(${JSON.stringify(printSandbox)})}catch(error){`
+  + `__copyImageBoundary(JSON.stringify({error:'boundary installation:'+error}));window.stop();throw error}`
+
+// Each function `names` of `object` (all it has by default) replaced by one that refuses through `denied`.
+export function lockFunctions(object, prefix, denied, names = functions(object)) {
+  for (const name of names) lock(object, name, () => denied(`${prefix}.${name}`))
+}
+
+// The check's own process reaches no network either: its fetch and Node's sockets refuse. Proved once.
+export function lockNodeNetwork({ denied, blocked, proof }) {
+  lockFunctions(globalThis, 'node', denied, ['fetch'])
+  lockFunctions(http, 'http', denied, ['request', 'get']); lockFunctions(https, 'https', denied, ['request', 'get'])
+  lockFunctions(net, 'net', denied, ['connect', 'createConnection']); lockFunctions(net.Socket.prototype, 'socket', denied, ['connect'])
+  lockFunctions(tls, 'tls', denied, ['connect'])
+  refuses('native-network', () => globalThis.fetch('https://copy-denied.invalid'), { blocked, proof })
+}
+
+// `run` must reach a deny stub once, and only once: proof of it is kept, the denial taken back.
+export function refuses(label, run, { blocked, proof }) {
+  const before = blocked.length
+  try { run() } catch (error) { check(error.message.startsWith('COPY_IMAGE_DENIED:'), label) }
+  check(blocked.length === before + 1, `${label} did not reach a deny stub`); proof.push({ label, denied: blocked.pop() })
+}
+
+// ⌘C, ⌘X and ⌘V (Control on other systems) never reach the page; ⇧⌘C, the copy-as-image shortcut, does.
+export function holdClipboardKeys(event, input) {
+  const key = input.key.toLowerCase()
+  if ((input.meta || input.control) && ['c', 'x', 'v'].includes(key) && !(key === 'c' && input.shift && !input.alt)) event.preventDefault()
+}
+
+// A request the page may make: data, blobs, and the preview on its own port, as 127.0.0.1 or localhost.
+export function allowedRequest(address, port) {
+  try {
+    const url = new URL(address)
+    if (['data:', 'blob:', 'about:'].includes(url.protocol)) return true
+    return ['127.0.0.1', 'localhost'].includes(url.hostname) && url.port === port && ['http:', 'ws:'].includes(url.protocol)
+  } catch { return false }
+}
+
+// With the boundary in the page at `origin`'s /__export_guard: every way out is denied once, in the
+// page and in a child of each origin (`inChild` runs a script in the cross-origin one, once it is
+// ready), uncaught errors are counted, and the private writes keep what they are given.
+export async function proveBoundary({ evaluate, blocked, errors, proof, pending, origin, inChild }) {
   const wait = async condition => { const end = Date.now() + 10000; while (!await condition()) { check(Date.now() < end, 'Boundary proof timed out'); await delay(20) } }
-  await window.loadURL(`${origin}/__export_guard`)
   check(await evaluate('__COPY_IMAGE_BOUNDARY__.intact()'), 'Private browser clipboard not installed')
   for (const [label, code] of [['browser-read', 'navigator.clipboard.read()'], ['browser-readText', 'navigator.clipboard.readText()'], ['exec-copy', "document.execCommand('copy')"], ['print', 'print()'], ['dialog', "alert('synthetic')"], ['open', "open('https://copy-denied.invalid')"], ['file', 'showOpenFilePicker()'], ['worker', "new Worker('data:text/javascript,0')"], ['download', "(()=>{const a=document.createElement('a');a.download='synthetic';a.href='data:text/plain,no';document.body.append(a);try{a.click()}finally{a.remove()}})()"]]) {
     const before = blocked.length
@@ -134,12 +127,7 @@ export async function prepareCopyImageProbe({ createWindow, errors, manifest, pr
     await evaluate(`new Promise(resolve=>{const f=document.createElement('iframe');f.src=${JSON.stringify(origin.replace('127.0.0.1', host) + '/__export_guard')};f.onload=()=>resolve(true);document.body.append(f)})`)
     const probe = `(()=>{try{navigator.clipboard.readText()}catch(error){if(!String(error).includes('COPY_IMAGE_DENIED:'))throw error}return __COPY_IMAGE_BOUNDARY__.intact()})()`
     if (host === '127.0.0.1') check(await evaluate(`document.querySelector('iframe').contentWindow.eval(${JSON.stringify(probe)})`), 'Same-origin child guard missing')
-    else {
-      await wait(() => !pending.size && frames.some(row => row.ready && row.resumed && row.url.includes('localhost')))
-      const frame = frames.findLast(row => row.ready && row.url.includes('localhost'))
-      const value = await debug.sendCommand('Runtime.evaluate', { expression: probe, returnByValue: true }, frame.id)
-      check(value.result.value === true, 'Cross-origin child boundary missing')
-    }
+    else check(await inChild(probe, wait) === true, 'Cross-origin child boundary missing')
     await wait(() => blocked.length > before); proof.push({ label: `${host}-child-read`, denied: blocked.pop() })
     await evaluate('document.querySelectorAll("iframe").forEach(f=>f.remove());true')
   }
@@ -153,8 +141,6 @@ export async function prepareCopyImageProbe({ createWindow, errors, manifest, pr
   check(positive.writes.length === 2 && positive.writes.every(row => row.completed && row.items[0].blobs[0].bytes), 'Private write positive failed')
   proof.push({ label: 'private-writes', writes: positive.writes })
   check(!blocked.length && !errors.length && !pending.size, 'Boundary proof left unexpected failures')
-  await writeFile(join(manifest.output, 'guard-proof.json'), JSON.stringify({ proof, frames }, null, 2))
-  return { window, blocked, frames, proof, pending }
 }
 
 export async function copyImageSmoke(window, output, prepared, url) {
@@ -217,11 +203,13 @@ export async function copyImageSmoke(window, output, prepared, url) {
   await until(async () => (await memory()).writes.length === menuCount + 1 && !(await outputState()).busy, 'keyboard menu')
   await record('focus-and-keyboard-menu')
   await pointClick({ x: 230, y: 265 }); await click('[data-export=background]')
-  const transparent = await copy('png', false, true), image = nativeImage.createFromBuffer(transparent.bytes)
-  check(image.getSize().width === 408 && image.getSize().height === 208 && image.toBitmap()[3] === 0, 'Transparent PNG dimensions/corner incorrect')
+  const transparent = await copy('png', false, true), image = pngPixels(transparent.bytes)
+  check(image.width === 408 && image.height === 208 && image.data[3] === 0, 'Transparent PNG dimensions/corner incorrect')
   await record('transparent-png'); await click('[data-export=background]')
-  // The checkbox owns form input; return focus to the canvas before Escape.
-  await pointClick({ x: 230, y: 265 }); await key('Escape'); await until(async () => (await state()).selectedIds.length === 0, 'no-selection premise')
+  // The checkbox may own form input (Chromium focuses it when clicked, WebKit on a Mac does not): return focus
+  // to the canvas on its empty part before Escape. On the selected shape WebKit would begin editing its text,
+  // a second click on it with the canvas already in charge.
+  await pointClick({ x: 1100, y: 150 }); await key('Escape'); await until(async () => (await state()).selectedIds.length === 0, 'no-selection premise')
   window.setContentSize(580, 800); await flush()
   const { camera } = await state()
   check(await evaluate('innerWidth') < (620 + camera.x) * camera.z, 'One object must be outside the viewport')
@@ -254,12 +242,15 @@ export async function copyImageSmoke(window, output, prepared, url) {
   check((await outputState()).history.length === 0, 'Image copying invoked download')
   // Only fixture setup edits the private board. Copying the now unselectable
   // object must neither alter selection nor fall back to the full page.
+  // The shape is still selected from the held write: a click on it with the canvas in charge edits its text
+  // (in WebKit the cancel button never took focus), so clear the selection first and select it afresh.
+  await pointClick({ x: 1100, y: 150 }); await key('Escape'); await until(async () => (await state()).selectedIds.length === 0, 'lock premise')
   await pointClick({ x: 230, y: 265 }); await key('L', ['shift'])
   await until(async () => { const current = await state(); return current.commitCalls === final.commitCalls + 1 && !current.submitting && current.selectedIds.length === 0 }, 'lock fixture')
   const locked = await state(), copiedLock = await copy('svg', true)
   check(/width="204"/.test(copiedLock.bytes.toString()), 'Right-clicking a locked shape copied other shapes')
-  const lockedPng = nativeImage.createFromBuffer((await copy('png', true)).bytes)
-  check(lockedPng.getSize().width === 408 && lockedPng.getSize().height === 208, 'Right-clicking a locked shape did not constrain PNG')
+  const lockedPng = pngPixels((await copy('png', true)).bytes)
+  check(lockedPng.width === 408 && lockedPng.height === 208, 'Right-clicking a locked shape did not constrain PNG')
   // The right press chose the locked shape for the board's menu, as the old app does (#482): copying
   // it commits nothing, and a press on the board shuts the menu and lets it go.
   const afterLock = await state()

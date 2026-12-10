@@ -9,15 +9,18 @@ import { channel } from 'node:diagnostics_channel'
 import assert from 'node:assert/strict'
 import { setTimeout as delay } from 'node:timers/promises'
 import { startInteractionPreview } from './service.mjs'
+import { runWebKitSuite } from './webkit-suite.mjs'
 
 const root = fileURLToPath(new URL('../../', import.meta.url))
 
 // One offscreen Electron run with a private profile, a source fingerprint and
 // Node network observation. Each output capability passes its own native suite.
-export async function runOutputCheck({ name, label, flag, sample, port, minStages }) {
+// With `webkit` the suite runs in WebKit instead (#622, webkit-suite.mjs), in a process of its own.
+export async function runOutputCheck({ name, label, flag, sample, port, minStages, webkit = false }) {
   const base = join(root, '.scratch', `${name}-smoke`), executable = process.env.HICANVAS_TEST_ELECTRON
-  if (!executable) throw new Error('先设置 HICANVAS_TEST_ELECTRON，复用现有 Electron。')
-  await access(executable, constants.X_OK); await mkdir(base, { recursive: true })
+  if (!webkit && !executable) throw new Error('先设置 HICANVAS_TEST_ELECTRON，复用现有 Electron。')
+  if (!webkit) await access(executable, constants.X_OK)
+  await mkdir(base, { recursive: true })
   const output = await mkdtemp(join(base, 'run-')), result = join(output, 'result.json')
   async function fingerprint() {
     const hash = createHash('sha256'), files = ['package-lock.json', 'tools/test-sandbox.mjs']
@@ -64,14 +67,15 @@ export async function runOutputCheck({ name, label, flag, sample, port, minStage
     const manifest = join(output, 'manifest.json')
     await writeFile(manifest, JSON.stringify({ url: preview.url, profile: join(output, 'profile'), output, result, fingerprint: source, [flag]: true }))
     let childPid
-    const code = await new Promise((yes, no) => {
+    const late = `${label}原生检查超时。`
+    const code = webkit ? await runWebKitSuite(manifest, { timeout: 180000, late, started: pid => { childPid = pid } }) : await new Promise((yes, no) => {
       stop.signal.throwIfAborted()
       child = spawnElectron(executable, [join(root, 'tools/renderer-preview/electron.mjs'), manifest], { cwd: root })
       childPid = child.pid; childClosed = new Promise(resolve => child.once('close', resolve))
       let timedOut = false
       const timer = setTimeout(() => { timedOut = true; child.kill('SIGKILL') }, 180000)
       child.once('error', error => { clearTimeout(timer); no(error) })
-      child.once('close', code => { clearTimeout(timer); timedOut ? no(new Error(`${label}原生检查超时。`)) : yes(code) })
+      child.once('close', code => { clearTimeout(timer); timedOut ? no(new Error(late)) : yes(code) })
     })
     stop.signal.throwIfAborted()
     report = JSON.parse(await readFile(result, 'utf8'))

@@ -2,7 +2,7 @@ import { BrowserWindow } from 'electron'
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
-import { prepareCopyImageProbe } from './copy-image-smoke.mjs'
+import { prepareCopyImageProbe } from './copy-image-electron.mjs'
 
 const check = (condition, message) => { if (!condition) throw new Error(message) }
 
