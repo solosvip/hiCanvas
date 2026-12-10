@@ -49,10 +49,9 @@ import WebKit
       backing: .buffered, defer: false)
     panels = WebPanels(host: host)
     super.init()
-    // Electron's sizes are the whole window's, title bar included.
-    window.setFrame(NSRect(x: 0, y: 0, width: 1440, height: 940), display: false)
+    // Electron's sizes are the whole window's, title bar included; it opens where Electron's did (#628).
+    window.setFrame(WindowPlacement.centered(CGSize(width: 1440, height: 940), on: NSScreen.screens.first?.frame ?? .zero), display: false)
     window.minSize = NSSize(width: 640, height: 480)
-    window.center()
     window.title = "hiCanvas"
     window.isReleasedWhenClosed = false
     window.isRestorable = false

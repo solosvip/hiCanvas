@@ -30,9 +30,9 @@ import WebKit
       backing: .buffered, defer: false)
     panels = WebPanels(host: host)
     super.init()
-    window.setFrame(NSRect(x: 0, y: 0, width: 900, height: 720), display: false)
+    // Opens where Electron's did (#628).
+    window.setFrame(WindowPlacement.centered(CGSize(width: 900, height: 720), on: NSScreen.screens.first?.frame ?? .zero), display: false)
     window.minSize = NSSize(width: 480, height: 360)
-    window.center()
     window.isReleasedWhenClosed = false
     window.isRestorable = false
     window.tabbingMode = .disallowed

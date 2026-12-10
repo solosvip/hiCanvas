@@ -18,7 +18,9 @@ import WebKit
   private var pendingLink: String?
   private var opening: Task<Void, Never>?
   /// Windows behind all others, for the checks that run the shell while the person works on
-  /// (HICANVAS_SHELL_BEHIND=1): they are seen in screenshots, never in the person's way.
+  /// (HICANVAS_SHELL_BEHIND=1): never in the person's way. WebKit paints nothing in a window that
+  /// is wholly covered, so its screenshot and accessibility tree read blank until some of it shows
+  /// (once taken for a blank notices page, #630): to look at one, move it where nothing covers it.
   static let behind = ProcessInfo.processInfo.environment["HICANVAS_SHELL_BEHIND"] == "1"
 
   func applicationWillFinishLaunching(_ notification: Notification) {
