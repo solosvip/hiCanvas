@@ -43,13 +43,14 @@ import Testing
     async let first = connection.request("one", Params(link: "hicanvas://open?url=http://127.0.0.1:1/"), as: Answer.self)
     async let second = connection.request("two", as: Answer.self)
     try await waitFor { wire.sent.all.count == 2 }
-    let sent = wire.sent.all.sorted()
-    #expect(sent == [
-      #"{"id":1,"method":"one","params":{"link":"hicanvas://open?url=http://127.0.0.1:1/"}}"# + "\n",
-      #"{"id":2,"method":"two","params":{}}"# + "\n",
-    ].sorted())
-    connection.receive(Data(#"{"id":2,"res"#.utf8))
-    connection.receive(Data("ult\":{\"n\":2}}\n\n{\"id\":1,\"result\":{\"n\":1}}\n".utf8))
+    // Numbered as they reach the connection: which of the two, sent at once, comes first is not fixed (#636).
+    let sent = wire.sent.all
+    let one = #""method":"one","params":{"link":"hicanvas://open?url=http://127.0.0.1:1/"}}"# + "\n"
+    let two = #""method":"two","params":{}}"# + "\n"
+    let (oneID, twoID) = sent.contains(#"{"id":1,"# + one) ? (1, 2) : (2, 1)
+    #expect(sent.sorted() == [#"{"id":\#(oneID),"# + one, #"{"id":\#(twoID),"# + two].sorted())
+    connection.receive(Data(#"{"id":\#(twoID),"res"#.utf8))
+    connection.receive(Data("ult\":{\"n\":2}}\n\n{\"id\":\(oneID),\"result\":{\"n\":1}}\n".utf8))
     #expect(try await [first, second] == [Answer(n: 1), Answer(n: 2)])
   }
 
