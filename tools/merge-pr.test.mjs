@@ -2,7 +2,7 @@ import './test-sandbox.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { listedSelection, cloudVerdict, localVerdict, mainVerdict, mergePr, versionVerdict, worktreeOf } from './merge-pr.mjs'
+import { listedSelection, cloudVerdict, localVerdict, mainVerdict, mergePr, nextVersions, versionVerdict, worktreeOf } from './merge-pr.mjs'
 import { stopped } from './merge-guard.mjs'
 
 // A pull request goes into main only through tools/merge-pr.mjs, which checks what used to
@@ -31,9 +31,22 @@ test('合并闸门：版本号没升、没写版本条目、条目 main 上已�
   const log = '# 版本\n\n## v0.0.173｜2026-12-02｜合并闸门\n', mainLog = '## v0.0.172｜2026-12-02｜排队\n'
   assert.equal(versionVerdict({ version: '0.0.173', mainVersion: '0.0.172', log, mainLog }), null)
   assert.equal(versionVerdict({ version: '0.1.0', mainVersion: '0.0.172', log: '## v0.1.0｜x｜y', mainLog }), null)
+  assert.equal(versionVerdict({ version: '1.0.0', mainVersion: '0.0.172', log: '## v1.0.0｜x｜y', mainLog }), null)
   assert.match(versionVerdict({ version: '0.0.172', mainVersion: '0.0.172', log, mainLog }), /不比 main 的 0\.0\.172 大/)
-  assert.match(versionVerdict({ version: '0.0.174', mainVersion: '0.0.172', log, mainLog }), /没有 v0\.0\.174 的条目/)
+  assert.match(versionVerdict({ version: '0.0.173', mainVersion: '0.0.172', log: '# 版本\n', mainLog }), /没有 v0\.0\.173 的条目/)
   assert.match(versionVerdict({ version: '0.0.173', mainVersion: '0.0.172', log, mainLog: `${mainLog}## v0.0.173｜x｜y\n` }), /已经有 v0\.0\.173/)
+})
+
+// 2026-12-10: v0.0.348 was merged while #659 still held v0.0.347, which then had to become v0.0.349
+// and leave v0.0.347 unused (#663).
+test('合并闸门：版本号跳号（另一个 PR 还占着更小的号）、条目不在版本日志最后，都不合并', () => {
+  const mainLog = '## v0.0.346｜a｜b\n'
+  const log = `${mainLog}\n## v0.0.348｜2026-12-10｜检查第六批\n`
+  assert.match(versionVerdict({ version: '0.0.348', mainVersion: '0.0.346', log, mainLog }), /跳过了号：main 是 0\.0\.346，这个 PR 应该用 0\.0\.347/)
+  assert.match(versionVerdict({ version: '0.2.0', mainVersion: '0.0.346', log: '## v0.2.0｜x｜y', mainLog }), /跳过了号/)
+  const early = `## v0.0.347｜2026-12-10｜新的\n\n${mainLog}`
+  assert.match(versionVerdict({ version: '0.0.347', mainVersion: '0.0.346', log: early, mainLog }), /不在最后（最后一条是「v0\.0\.346｜a｜b」）/)
+  assert.deepEqual(nextVersions('0.0.346'), ['0.0.347', '0.1.0', '1.0.0'])
 })
 
 // A fake gh and git that answer like the real ones and keep what they were asked.
