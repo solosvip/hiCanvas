@@ -49,16 +49,19 @@ export function inputSteps(event, state) {
   }
   const letGo = () => { for (const key of state.modifiers) steps.push(['keyboard', 'up', key]); state.modifiers.clear() }
   const button = { button: event.button || 'left', clickCount: event.clickCount || 1 }
-  // Playwright presses and lets go where the mouse is, so it goes there first; not when it is there
-  // already, as that would be one more move to the page, which Electron does not send (#622).
+  // Playwright presses and lets go where the mouse is, so it goes there first. A release where the
+  // mouse already is goes without: that move would reach the page, where Electron sends none (#622;
+  // an arrow tool let go of after Escape showed its places again). A press keeps its move: on a Mac,
+  // WebKit pressed without one missed what was under the mouse, every time (snapping, picking an
+  // arrow, a double click in a group; tried 2026-12-10), though not on Linux.
   const to = always => {
     if (always || state.at?.x !== event.x || state.at?.y !== event.y) steps.push(['mouse', 'move', event.x, event.y])
     state.at = { x: event.x, y: event.y }
   }
   if (type === 'mouseMove') { hold(); to(true) }
-  else if (type === 'mouseDown') { hold(); to(); steps.push(['mouse', 'down', button]) }
+  else if (type === 'mouseDown') { hold(); to(true); steps.push(['mouse', 'down', button]) }
   else if (type === 'mouseUp') { hold(); to(); steps.push(['mouse', 'up', button]); letGo() }
-  else if (type === 'mouseWheel') { hold(); to(); steps.push(['mouse', 'wheel', flip(event.deltaX), flip(event.deltaY)]) }
+  else if (type === 'mouseWheel') { hold(); to(true); steps.push(['mouse', 'wheel', flip(event.deltaX), flip(event.deltaY)]) }
   else if (type === 'keyDown' || type === 'keyUp' || type === 'char') {
     const key = keyName(event.keyCode)
     if (typeof key !== 'string' || !key) throw new Error(`按键事件没有 keyCode：${JSON.stringify(event)}`)

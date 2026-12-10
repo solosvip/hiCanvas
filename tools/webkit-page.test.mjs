@@ -6,14 +6,14 @@ import { browserCache, debuggerKey, debuggerMouse, electronPage, inputState, inp
 
 const steps = events => { const state = inputState(); return events.flatMap(event => inputSteps(event, state)) }
 
-test('鼠标：按下、拖动、松开照原样走；不在按下的地方先移过去，已经在那儿不多移一次（#622）', () => {
+test('鼠标：按下、拖动、松开照原样走；按下前先移过去，松开时已经在那儿就不多移一次（#622）', () => {
   assert.deepEqual(steps([
     { type: 'mouseMove', x: 10, y: 20 },
     { type: 'mouseDown', x: 10, y: 20, button: 'left', clickCount: 1 },
     { type: 'mouseMove', x: 30, y: 40, button: 'left', modifiers: ['leftButtonDown'] },
     { type: 'mouseUp', x: 30, y: 40, button: 'left', clickCount: 1 },
   ]), [
-    ['mouse', 'move', 10, 20], ['mouse', 'down', { button: 'left', clickCount: 1 }],
+    ['mouse', 'move', 10, 20], ['mouse', 'move', 10, 20], ['mouse', 'down', { button: 'left', clickCount: 1 }],
     ['mouse', 'move', 30, 40], ['mouse', 'up', { button: 'left', clickCount: 1 }],
   ])
   assert.deepEqual(steps([{ type: 'mouseMove', x: 1, y: 2 }, { type: 'mouseMove', x: 1, y: 2 }, { type: 'mouseUp', x: 3, y: 2 }]),
@@ -204,7 +204,7 @@ test('调试命令的鼠标：按下、移动、松开、双击和滚轮照 Elec
     ...mouse({ type: 'mouseWheel', x: 5, y: 6, deltaX: 0, deltaY: 120, button: 'none', clickCount: 0, modifiers: 2 }),
   ], [
     ['mouse', 'move', 1, 2],
-    ['keyboard', 'down', 'Shift'], ['mouse', 'down', { button: 'left', clickCount: 2 }],
+    ['keyboard', 'down', 'Shift'], ['mouse', 'move', 1, 2], ['mouse', 'down', { button: 'left', clickCount: 2 }],
     ['mouse', 'move', 3, 4],
     ['mouse', 'up', { button: 'left', clickCount: 2 }], ['keyboard', 'up', 'Shift'],
     ['keyboard', 'down', 'Control'], ['mouse', 'move', 5, 6], ['mouse', 'wheel', 0, 120],
