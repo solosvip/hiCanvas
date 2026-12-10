@@ -22,6 +22,9 @@ import WebKit
   func openOutside(_ url: URL) {
     Task {
       guard await host?.verdict(url, origin: nil)?.external == true else { return }
+      #if DEBUG
+      if ControlPort.enabled { return ControlPort.opened(url) }
+      #endif
       NSWorkspace.shared.open(url)
     }
   }
@@ -37,7 +40,7 @@ import WebKit
     panel.allowsMultipleSelection = parameters.allowsMultipleSelection
     panel.canChooseDirectories = parameters.allowsDirectories
     panel.canChooseFiles = true
-    return await present(panel) == .OK ? panel.urls : nil
+    return await ShellDialogs.choose(panel, on: window)
   }
 
   func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo) async {
@@ -71,14 +74,9 @@ import WebKit
     let panel = NSSavePanel()
     panel.nameFieldStringValue = suggestedFilename
     panel.directoryURL = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
-    guard await present(panel) == .OK, let url = panel.url else { return nil }
+    guard let url = await ShellDialogs.choose(panel, on: window)?.first else { return nil }
     // The panel has asked whether to replace a file of that name; WebKit will not write over it.
     try? FileManager.default.removeItem(at: url)
     return url
-  }
-
-  private func present(_ panel: NSSavePanel) async -> NSApplication.ModalResponse {
-    guard let window else { return panel.runModal() }
-    return await panel.beginSheetModal(for: window)
   }
 }
