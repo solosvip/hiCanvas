@@ -89,6 +89,23 @@ import Testing
     connection.receive(Data("{\"id\":1,\"result\":null}\n".utf8))
     #expect(String(decoding: try await nothing, as: UTF8.self) == "null")
   }
+
+  @Test func whatTheHelperAsksIsAnsweredUnderItsOwnId() async throws {
+    let sent = Log()
+    let connection = HelperConnection(send: { sent.add(String(decoding: $0, as: UTF8.self)) }, onRequest: { method, params in
+      if method == "clipboard" { return Data(#"{"seen":\#(String(decoding: params, as: UTF8.self))}"#.utf8) }
+      throw HelperError("不认识 \(method)")
+    })
+    connection.receive(Data((#"{"id":7,"method":"clipboard","params":{"text":"a/b"}}"# + "\n").utf8))
+    connection.receive(Data((#"{"id":8,"method":"dialog.nothing"}"# + "\n").utf8))
+    try await waitFor { sent.all.count == 2 }
+    #expect(Set(sent.all) == [#"{"id":7,"result":{"seen":{"text":"a/b"}}}"# + "\n", #"{"error":{"message":"不认识 dialog.nothing"},"id":8}"# + "\n"])
+    // The helper's own ids do not meet the shell's: an answer the shell asked for still finds its request.
+    async let answer = connection.answer("words")
+    try await waitFor { sent.all.count == 3 }
+    connection.receive(Data((#"{"id":1,"result":"ok"}"# + "\n").utf8))
+    #expect(String(decoding: try await answer, as: UTF8.self) == #""ok""#)
+  }
 }
 
 /// Waits a little at a time until `done` holds, at most a second.

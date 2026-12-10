@@ -10,6 +10,8 @@ public struct ShellWords: Decodable, Equatable, Sendable {
   public let licensesTitle: String
   public let licensesUnopenable: String
   public let helperFault: String
+  /// Said to a page that is not the board's own when it calls the bridge (PageBridge).
+  public let notAllowed: String
   public let dialog: DialogWords
   public let menu: [MenuEntry]
 }
@@ -86,4 +88,47 @@ public struct NavigationParams: Encodable, Sendable {
     self.url = url
     self.origin = origin
   }
+}
+
+// What the helper asks the shell (#619): the Skill's dialogs, as Electron's dialog module took them,
+// and the clipboard.
+
+/// dialog.showMessageBox's options.
+public struct MessageOptions: Decodable, Equatable, Sendable {
+  public let type: String?
+  public let message: String
+  public let detail: String?
+  public let buttons: [String]
+  public let defaultId: Int?
+  public let cancelId: Int?
+}
+
+public struct MessageAnswer: Encodable, Equatable, Sendable {
+  public let response: Int
+  public init(response: Int) { self.response = response }
+}
+
+/// dialog.showOpenDialog's options.
+public struct FolderOptions: Decodable, Equatable, Sendable {
+  public let title: String?
+  public let message: String?
+  public let buttonLabel: String?
+  public let defaultPath: String?
+  public let properties: [String]?
+}
+
+public struct FolderAnswer: Encodable, Equatable, Sendable {
+  public let canceled: Bool
+  public let filePaths: [String]
+  public init(canceled: Bool, filePaths: [String]) { (self.canceled, self.filePaths) = (canceled, filePaths) }
+}
+
+public struct ClipboardParams: Decodable, Equatable, Sendable {
+  public let text: String
+}
+
+/// The page's 界面语言, as it tells it (setLanguage); none when what it gave is not a word.
+public struct LanguageParams: Encodable, Sendable {
+  public let value: String?
+  public init(value: String?) { self.value = value }
 }

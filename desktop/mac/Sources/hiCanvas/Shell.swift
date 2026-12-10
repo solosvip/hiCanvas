@@ -9,7 +9,7 @@ import WebKit
 @MainActor final class Shell: NSObject, NSApplicationDelegate {
   private var helper: HelperProcess?
   private var start: ShellStart?
-  private var words: ShellWords?
+  private(set) var words: ShellWords?
   private var lock: InstanceLock?
   private var canvas: CanvasWindow?
   private var licenses: LicenseWindow?
@@ -36,6 +36,7 @@ import WebKit
       let places = try ShellPlaces.resolve(resources: resources)
       let helper = try HelperProcess(places: places, environment: places.environment,
         onEvent: { name, data in Task { @MainActor in self.heard(name, data) } },
+        onRequest: { method, params in try await self.asked(method, params) },
         onExit: { code in Task { @MainActor in self.helperEnded(code) } })
       self.helper = helper
       let params = StartParams(systemLanguages: Locale.preferredLanguages, resourcesPath: places.packed ? resources.path : nil)
@@ -53,6 +54,13 @@ import WebKit
       pendingLink = nil
       // 首次深链也只接受已运行、资料标识相符的本机服务，不按链接创建资料目录。
       enqueue(initial)
+      // As the Electron shell, once the first board has opened: the Skill found and put in place, or
+      // the person asked where (H38–H41).
+      let first = opening
+      Task {
+        await first?.value
+        if canvas != nil { _ = try? await helper.connection.answer("skill.setup") }
+      }
     } catch {
       report(error)
       NSApp.terminate(nil)
@@ -92,7 +100,8 @@ import WebKit
     // 后台是另一版时请它做完手上的生图后退出，换成这一版的（#601）。
     let target = try await helper.connection.request("canvas", CanvasParams(link: link), as: CanvasTarget.self)
     guard let url = URL(string: target.url) else { throw HelperError(words?.helperFault ?? "") }
-    let window = canvas ?? CanvasWindow(host: self, store: Self.store(for: start.configDirectory))
+    guard let service = URL(string: start.baseUrl) else { throw HelperError(words?.helperFault ?? "") }
+    let window = canvas ?? CanvasWindow(host: self, store: Self.store(for: start.configDirectory), service: service)
     canvas = window
     try await window.navigate(to: url)
     window.showInactive()
@@ -114,7 +123,37 @@ import WebKit
   // Built again when the 界面语言 changes.
   private func installMenu() {
     guard let words else { return }
-    NSApp.mainMenu = MainMenu.build(words.menu, commands: ["licenses": #selector(showLicenses(_:))], target: self)
+    let commands = ["connection": #selector(showConnection(_:)), "licenses": #selector(showLicenses(_:))]
+    NSApp.mainMenu = MainMenu.build(words.menu, commands: commands, target: self)
+  }
+
+  // The menu's AI 接入: the Skill's own dialog (skill-setup.mjs showConnection).
+  @objc func showConnection(_ sender: Any?) {
+    guard let helper else { return }
+    Task {
+      do { _ = try await helper.connection.answer("skill.connection") } catch { report(error) }
+    }
+  }
+
+  // What the helper asks of the shell (helper-actions.mjs): the Skill's dialogs, on the board's window
+  // while it shows, and the clipboard.
+  private func asked(_ method: String, _ params: Data) async throws -> Data {
+    let decoder = JSONDecoder(), window = canvas?.window
+    switch method {
+    case "dialog.message":
+      let response = await ShellDialogs.message(try decoder.decode(MessageOptions.self, from: params), on: window)
+      return try JSONEncoder().encode(MessageAnswer(response: response))
+    case "dialog.folder":
+      let paths = await ShellDialogs.folder(try decoder.decode(FolderOptions.self, from: params), on: window)
+      return try JSONEncoder().encode(FolderAnswer(canceled: paths == nil, filePaths: paths ?? []))
+    case "clipboard":
+      let text = try decoder.decode(ClipboardParams.self, from: params).text
+      NSPasteboard.general.clearContents()
+      NSPasteboard.general.setString(text, forType: .string)
+      return Data("null".utf8)
+    default:
+      throw HelperError("The shell does no \(method).")
+    }
   }
 
   @objc func showLicenses(_ sender: Any?) {
@@ -193,4 +232,10 @@ extension Shell: CanvasHost, LicenseHost {
   }
 
   func licensesClosed() { licenses = nil }
+
+  func bridge(_ method: String, value: String?) async throws -> Any? {
+    guard let helper else { throw HelperError(words?.helperFault ?? "") }
+    let answer = method == "language" ? try await helper.connection.answer(method, LanguageParams(value: value)) : try await helper.connection.answer(method)
+    return try JSONSerialization.jsonObject(with: answer, options: .fragmentsAllowed)
+  }
 }

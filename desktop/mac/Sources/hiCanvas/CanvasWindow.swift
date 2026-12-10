@@ -12,11 +12,15 @@ import WebKit
 @MainActor protocol CanvasHost: PageHost {
   func canvasClosed()
   func canvasNotClosed(_ error: any Error)
+  var words: ShellWords? { get }
+  /// The helper's answer to `method` (PageBridge) as the page gets it; `value` the page's, when sent.
+  func bridge(_ method: String, value: String?) async throws -> Any?
 }
 
 /// The board's window (desktop/main.mjs showCanvas): the system's WebKit at the size Electron's window
 /// had, every permission refused, only the board's own service's home page to go to, web links sent
-/// to the browser, and closing only once the page has saved the board (window-navigation.mjs).
+/// to the browser, closing only once the page has saved the board (window-navigation.mjs), and the
+/// page's bridge to the shell (PageBridge) answered only for the board's own page on `service`.
 @MainActor final class CanvasWindow: NSObject, NSWindowDelegate, WKNavigationDelegate {
   let window: NSWindow
   let webView: WKWebView
@@ -27,10 +31,16 @@ import WebKit
   private var permitted: URL?
   private var loading: [ObjectIdentifier: CheckedContinuation<Void, any Error>] = [:]
   private var title: NSKeyValueObservation?
+  private let service: URL
+  private let bridge = BridgeHandler()
 
-  init(host: any CanvasHost, store: WKWebsiteDataStore) {
+  init(host: any CanvasHost, store: WKWebsiteDataStore, service: URL) {
     self.host = host
+    self.service = service
     let configuration = WKWebViewConfiguration()
+    let script = PageBridge.script(systemLanguages: Locale.preferredLanguages)
+    configuration.userContentController.addUserScript(WKUserScript(source: script, injectionTime: .atDocumentStart, forMainFrameOnly: true, in: .page))
+    configuration.userContentController.addScriptMessageHandler(bridge, contentWorld: .page, name: "hiCanvasDesktop")
     configuration.websiteDataStore = store
     configuration.preferences.isElementFullscreenEnabled = true
     configuration.mediaTypesRequiringUserActionForPlayback = []
@@ -52,6 +62,7 @@ import WebKit
     webView.navigationDelegate = self
     webView.uiDelegate = panels
     panels.window = window
+    bridge.owner = self
     title = webView.observe(\.title) { [weak self] view, _ in
       MainActor.assumeIsolated { self?.window.title = view.title.flatMap { $0.isEmpty ? nil : $0 } ?? "hiCanvas" }
     }
@@ -111,6 +122,7 @@ import WebKit
 
   func windowWillClose(_ notification: Notification) {
     title = nil
+    webView.configuration.userContentController.removeAllScriptMessageHandlers()
     host?.canvasClosed()
   }
 
@@ -157,6 +169,21 @@ import WebKit
     settle(navigation, error)
   }
 
+  // A call of the page's bridge: answered for the board's own page only, as Electron's shell did; what
+  // fails goes back as the shell says it, in its 界面语言.
+  fileprivate func answer(_ message: WKScriptMessage) async -> (Any?, String?) {
+    guard let host else { return (nil, nil) }
+    let frame = message.frameInfo, origin = frame.securityOrigin
+    guard PageBridge.allowed(ownWindow: message.webView === webView, mainFrame: frame.isMainFrame, scheme: origin.protocol, host: origin.host,
+      port: origin.port, service: service)
+    else { return (nil, host.words?.notAllowed ?? "") }
+    let body = message.body as? [String: Any]
+    guard let name = body?["method"] as? String, let call = PageBridge.calls[name] else { return (nil, host.words?.helperFault ?? "") }
+    do { return (try await host.bridge(call.method, value: call.sendsValue ? body?["value"] as? String : nil) ?? NSNull(), nil) } catch {
+      return (nil, Shell.said(error))
+    }
+  }
+
   // The page's process ended under it: the page loads again rather than stay blank.
   func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { webView.reload() }
 
@@ -164,6 +191,15 @@ import WebKit
     guard let navigation, let continuation = loading.removeValue(forKey: ObjectIdentifier(navigation)) else { return }
     // A load another one took the place of is not a failure: the other is the one that counts.
     if let error, (error as NSError).code != NSURLErrorCancelled { continuation.resume(throwing: error) } else { continuation.resume() }
+  }
+}
+
+/// The bridge's messages, for the window that owns it (held weakly: the page's configuration keeps it).
+@MainActor private final class BridgeHandler: NSObject, WKScriptMessageHandlerWithReply {
+  weak var owner: CanvasWindow?
+
+  func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) async -> (Any?, String?) {
+    await owner?.answer(message) ?? (nil, nil)
   }
 }
 

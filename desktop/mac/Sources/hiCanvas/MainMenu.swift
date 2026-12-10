@@ -4,8 +4,8 @@ import ShellCore
 /// The app's menu from the Electron shell's template (desktop/menu.mjs), in the 界面语言 the helper
 /// said it in: each role does what Electron's did (MenuRole); an item whose `click` names a command
 /// of the shell's sends it to `target`. As Electron's, every item shows ready whatever has the focus
-/// (the system does not grey them by what could take them). 「AI 接入」 has no command until the
-/// Skill moves to this shell (#619): it shows, greyed.
+/// (the system does not grey them by what could take them); an item whose command the shell does not
+/// have shows greyed.
 @MainActor enum MainMenu {
   static func build(_ entries: [MenuEntry], commands: [String: Selector], target: AnyObject) -> NSMenu {
     let bar = NSMenu()

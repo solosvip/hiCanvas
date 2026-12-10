@@ -8,6 +8,7 @@ import { createHelperProtocol, helperLine } from './helper-protocol.mjs'
 const write = message => process.stdout.write(helperLine(message))
 const { requests, describe } = createShellActions({
   appRoot: fileURLToPath(new URL('../', import.meta.url)), tell: (event, values) => protocol.event(event, values),
+  ask: (method, params) => protocol.ask(method, params),
 })
 const protocol = createHelperProtocol({ actions: requests, write, describe })
 process.stdin.setEncoding('utf8')
