@@ -40,9 +40,17 @@ export function runWebKitSuite(manifest, { timeout, late }) {
 
 // A window as electron.mjs makes one: 1280 by 800, its own storage, no permissions (WebKit gives
 // none unless asked), requests only to the preview and what it serves, and what goes wrong in its
-// page counted as an error.
-async function openWindow(browser, { origin, contentPort, errors, blocked }) {
+// page counted as an error. With `guardEffects` what the page would do outside itself (a dialog,
+// printing, a download) is stopped and counted with the blocked, as the focus check's Electron
+// launch stopped the native ones.
+async function openWindow(browser, { origin, contentPort, errors, blocked, guardEffects }) {
   const opened = await newWebKitPage(browser, { width: 1280, height: 800 }), contents = opened.page
+  if (guardEffects) {
+    await opened.context.exposeFunction('__hicanvasEffect', name => { blocked.push(name) })
+    await opened.context.addInitScript(() => { window.print = () => window.__hicanvasEffect('print') })
+    opened.playwright.on('dialog', dialog => { blocked.push(`dialog ${dialog.type()}`); dialog.dismiss().catch(() => {}) })
+    opened.playwright.on('download', download => { blocked.push('download'); download.cancel().catch(() => {}) })
+  }
   await opened.context.route(() => true, route => {
     const url = new URL(route.request().url())
     const content = /^[a-f0-9]{48}\.localhost$/.test(url.hostname) && Number(url.port) === contentPort
@@ -58,6 +66,8 @@ async function openWindow(browser, { origin, contentPort, errors, blocked }) {
     loadURL: url => contents.loadURL(url),
     isDestroyed: () => closed,
     destroy: () => { closed = true; return opened.close() },
+    // The size of the page, as Electron's setContentSize: once what was asked before it is done.
+    setContentSize: (width, height) => { contents.settled().then(() => opened.playwright.setViewportSize({ width, height })).catch(() => {}) },
     // The system's light or dark ('system' for neither), as Electron's nativeTheme.themeSource.
     systemTheme: source => contents.settled().then(() => opened.playwright.emulateMedia({ colorScheme: source === 'system' ? null : source })),
   }
@@ -76,7 +86,7 @@ async function run(file) {
   try {
     await runNativeSuite(suite, {
       manifest, samples, errors, blocked,
-      createWindow: async () => (window = await openWindow(browser, { origin, contentPort, errors, blocked })),
+      createWindow: async () => (window = await openWindow(browser, { origin, contentPort, errors, blocked, guardEffects: manifest.guardEffects })),
     })
     return 0
   } catch (error) {

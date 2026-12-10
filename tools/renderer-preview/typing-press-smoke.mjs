@@ -9,7 +9,9 @@ const spots = [['last', 4, 0], ['last', 14, 0], ['last', 60, 0], ['first', -4, 0
 const near = [ALL, ALL, null, ALL, ALL, null, ALL, null, ALL, null], start = { align: 'start', verticalAlign: 'start' }
 const beside = [
   ['图形', geo('a', 300, 200, 300, 160, label('Plenty')), 'Plenty', near], ['图形靠左上', geo('a', 300, 200, 300, 160, { ...label('Plenty'), ...start }), 'Plenty', near], ['便签', note(300, 200, doc('Plenty')), 'Plenty', near],
-  ['两段', geo('a', 300, 200, 300, 200, { richText: doc('A long first line', 'abc') }), 'abc', [20, 20, 20, 17, 17, 17, 8, 0, ALL, null]],
+  // Pressed just above the first line (0,-45), Chromium put the caret at its start; WebKit puts it where the press is
+  // across, as half way up (#622).
+  ['两段', geo('a', 300, 200, 300, 200, { richText: doc('A long first line', 'abc') }), 'abc', [20, 20, 20, 17, 17, 17, 8, 8, ALL, null]],
   ['箭头', arrow('a', 300, 300, 400, 0, label('Plenty')), 'Plenty', [ALL, null, null, ALL, null, null, null, null, null, null]], ['文字', text(300, 250, doc('Plenty')), 'Plenty', Array(10).fill(null)],
 ]
 // Where the handles would be: [what, the shape, [[place; pressed and dragged: moves,
