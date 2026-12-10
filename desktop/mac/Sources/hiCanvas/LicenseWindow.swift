@@ -64,6 +64,9 @@ import WebKit
       window.close()
       throw HelperError(words.licensesUnopenable)
     }
+    #if DEBUG
+    if ControlPort.enabled { return ControlPort.present(window) }
+    #endif
     if Shell.behind { window.orderBack(nil) } else { window.makeKeyAndOrderFront(nil) }
   }
 

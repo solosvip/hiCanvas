@@ -62,26 +62,28 @@ function signingIdentity() {
   return known.includes(`"${identity}"`) ? identity : '-'
 }
 
-export function buildDevApp() {
+// `app` and `environment` are a check's own (tools/shell-control.mjs, #621): a bundle where it says, on its
+// folders and port; else the one above, on .scratch/swift-shell.
+export function buildDevApp({ app = devApp, environment = devEnvironment() } = {}) {
   if (process.platform !== 'darwin') throw new Error('Swift 外壳只在 Mac 上构建。')
   execFileSync('swift', ['build', '--package-path', packageDirectory], { stdio: 'inherit' })
   const binary = join(execFileSync('swift', ['build', '--package-path', packageDirectory, '--show-bin-path'], { encoding: 'utf8' }).trim(), 'hiCanvas')
   const { version } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
-  rmSync(devApp, { recursive: true, force: true })
-  const contents = join(devApp, 'Contents')
+  rmSync(app, { recursive: true, force: true })
+  const contents = join(app, 'Contents')
   mkdirSync(join(contents, 'MacOS'), { recursive: true })
   mkdirSync(join(contents, 'Resources'), { recursive: true })
   copyFileSync(binary, join(contents, 'MacOS', 'hiCanvas'))
   writeFileSync(join(contents, 'Info.plist'), infoPlist({ version }))
-  const shell = { node: process.env.HICANVAS_SHELL_NODE || process.execPath, appRoot: root, environment: devEnvironment() }
+  const shell = { node: process.env.HICANVAS_SHELL_NODE || process.execPath, appRoot: root, environment }
   writeFileSync(join(contents, 'Resources', 'shell.json'), JSON.stringify(shell, null, 2) + '\n')
   const icon = join(root, 'build', 'hiCanvas.icns')
   if (existsSync(icon)) copyFileSync(icon, join(contents, 'Resources', 'hiCanvas.icns'))
   else console.log('没有 build/hiCanvas.icns（npm run desktop:icon 会画出它），这一版先用系统的默认图标。')
-  execFileSync('/usr/bin/codesign', ['--force', '--sign', signingIdentity(), devApp])
+  execFileSync('/usr/bin/codesign', ['--force', '--sign', signingIdentity(), app])
   if (!existsSync(join(root, 'dist', 'index.html'))) console.log('页面还没构建：先运行 npm run build，画板才打得开。')
   if (!existsSync(join(root, 'build', 'third-party-licenses', 'index.html'))) console.log('许可声明还没生成：运行 npm run desktop:bundle 后许可窗口才打得开。')
-  return devApp
+  return app
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

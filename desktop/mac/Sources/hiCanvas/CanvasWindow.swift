@@ -93,6 +93,9 @@ import WebKit
   /// Shows the window without taking the person away from what they are in; in front when the app is.
   func showInactive() {
     if window.isMiniaturized { window.deminiaturize(nil) }
+    #if DEBUG
+    if ControlPort.enabled { return ControlPort.present(window) }
+    #endif
     if Shell.behind { window.orderBack(nil) } else if NSApp.isActive { window.makeKeyAndOrderFront(nil) } else { window.orderFrontRegardless() }
   }
 
