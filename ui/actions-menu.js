@@ -14,7 +14,7 @@ import { useUiText } from './language.js'
 
 // The panel's buttons in the old one's order, four to a row, each by the old app's test id (which
 // the new one keeps, so that the same steps find the same parts), the action it runs and its icon
-// (the ones the old interface shows, src/editor/interface-icons.js).
+// (the ones the old interface showed).
 const buttons = Object.freeze([
   ['align-left', 'align-left', AlignStartVertical], ['align-center-horizontal', 'align-center-horizontal', AlignCenterVertical],
   ['align-right', 'align-right', AlignEndVertical], ['stretch-horizontal', 'stretch-x', StretchHorizontal],

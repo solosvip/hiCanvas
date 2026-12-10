@@ -1,8 +1,6 @@
-import { parse } from '@babel/parser'
-
 // The canvas has one icon family, Lucide (DESIGN.md「图标」): the interface draws it with
 // lucide-react, the renderer and the cursors take the same icons as data from lucide (so
-// does the interface where it needs single parts or hands tldraw a picture).
+// does the interface where it needs single parts).
 // Both are pinned to one exact version so the two never drift apart, and any other icon
 // package is refused: a missing icon is drawn to Lucide's rules in renderer/icons.js.
 const iconPackage = /(?:^|[-/@])(?:icons?|lucide|phosphor|feather|heroicons|remixicon|material-symbols|fontawesome|octicons|ionicons)(?:$|[-/])/i
@@ -51,25 +49,4 @@ export function checkIconSources(files, contents) {
     if (path === 'renderer/icons.js' && /^\s*(?:import|export\s[^\n]*\sfrom\s)/m.test(text)) errors.push(`${path}：图标入口不引用任何东西，界面也直接用它。`)
   }
   return errors
-}
-
-// The names of tldraw's interface icons a file asks for: text given as an icon, directly,
-// through a condition, or through a constant whose name ends in icon.
-export function iconNamesIn(source) {
-  const names = new Set()
-  const given = node => {
-    if (node?.type === 'StringLiteral') names.add(node.value)
-    else if (node?.type === 'ConditionalExpression') [node.consequent, node.alternate].forEach(given)
-    else if (node?.type === 'LogicalExpression') [node.left, node.right].forEach(given)
-    else if (node?.type === 'JSXExpressionContainer') given(node.expression)
-    else if (node?.type === 'TemplateLiteral' && !node.expressions.length) names.add(node.quasis[0].value.cooked)
-  }
-  const visit = node => {
-    if (node.type === 'JSXAttribute' && node.name.name === 'icon') given(node.value)
-    if (node.type === 'ObjectProperty' && (node.key.name ?? node.key.value) === 'icon') given(node.value)
-    if (node.type === 'VariableDeclarator' && /icon$/i.test(node.id.name ?? '')) given(node.init)
-    for (const value of Object.values(node)) for (const child of [value].flat()) if (typeof child?.type === 'string') visit(child)
-  }
-  visit(parse(source, { sourceType: 'module', plugins: ['jsx'] }).program)
-  return [...names]
 }

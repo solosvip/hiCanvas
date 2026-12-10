@@ -2,7 +2,7 @@ import './test-sandbox.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { checkIconLibrary, checkIconSources, iconNamesIn } from './check-icon-library.mjs'
+import { checkIconLibrary, checkIconSources } from './check-icon-library.mjs'
 
 const pinned = (extra = {}) => ({ dependencies: { lucide: '1.24.0', react: '^19.0.0', ...extra }, devDependencies: { 'lucide-react': '1.24.0', 'iconv-lite': '1.0.0' } })
 
@@ -51,16 +51,4 @@ test('图标不能手画：SVG 文件、引用 SVG 文件、代码和样式里�
   assert.match(check('renderer/icons.js', "export * from './cursors.js'"), /图标入口不引用任何东西/)
   assert.equal(check('renderer/icons.js', "export const A = Object.freeze([['path', { d: 'M5 12h14' }]])"), '', '图标入口里画图标')
   assert.equal(check('src/editor/Toolbar.jsx', "<Rocket aria-hidden /> <TldrawUiButtonIcon icon=\"check\" />"), '')
-})
-
-test('读出界面要的 tldraw 图标名：直接写的、条件里的、名字以 icon 结尾的常量', () => {
-  const source = `
-    const statusIcon = status === 'sent' ? 'check' : status === 'error' ? 'warning-triangle' : icon
-    const tool = { id: 'image', icon: 'tool-media', label: 'tool-label' }
-    const other = { icon: \`geo-star\`, iconSize: 'small' }
-    export const A = () => <>
-      <TldrawUiButtonIcon icon="cross-2" /><TldrawUiButtonIcon icon={busy && 'tool-highlight'} /><X icon={Rocket} title="menu" />
-    </>
-  `
-  assert.deepEqual(iconNamesIn(source).sort(), ['check', 'cross-2', 'geo-star', 'tool-highlight', 'tool-media', 'warning-triangle'])
 })

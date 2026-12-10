@@ -3,11 +3,11 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { languageReleased, openingLanguage, showLanguage, startingLanguage } from '../src/new-editor/language.js'
 import { keepPreferences } from '../src/new-editor/preferences.js'
-import { openingOptions } from '../src/new-editor/switch.js'
+import { openingOptions } from '../src/new-editor/opening.js'
 import { creationFixture } from './creation-test-fixture.mjs'
 
 // #537: the 界面语言 the new editor starts in, keeps and shows (spec #536).
-const key = 'TLDRAW_USER_DATA_v3'
+const key = 'hicanvas:preferences'
 function memory(initial) {
   const items = new Map(initial === undefined ? [] : [[key, JSON.stringify(initial)]])
   return {

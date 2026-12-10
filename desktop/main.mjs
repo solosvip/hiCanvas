@@ -25,8 +25,6 @@ const locked = app.requestSingleInstanceLock()
 if (!locked) app.quit()
 let window
 let connection
-// Which editor the window's page shows, as it last said (#584): the menu offers the other.
-let editor = null
 let skillSetup
 const licenses = { BrowserWindow, directory: join(process.resourcesPath, 'third-party-licenses'), openExternal: url => shell.openExternal(url) }
 const licenseWindow = createLicenseWindow({ ...licenses, language: language.get })
@@ -47,20 +45,8 @@ app.on('second-instance', (_event, argv) => {
 })
 // Built again when the 界面语言 changes.
 function installMenu() {
-  const open = { connection: () => skillSetup.showConnection().catch(report), licenses: () => licenseWindow.show().catch(report), switchEditor }
-  Menu.setApplicationMenu(Menu.buildFromTemplate(menuTemplate(words().menu, open, editor)))
-}
-// The page saves the board first and refuses when it cannot (src/new-editor/switch.js); then it loads again,
-// and an answer cut off by that is not a refusal.
-function switchEditor() {
-  const page = window?.webContents
-  if (!page) return
-  let left = false
-  const leaving = () => { left = true }
-  page.once('did-start-loading', leaving)
-  page.executeJavaScript("typeof window.hiCanvasSwitchEditor === 'function' ? window.hiCanvasSwitchEditor() : undefined")
-    .catch(error => { if (!left) dialog.showErrorBox(words().cannotSwitch, describeDesktop(error, language.get())) })
-    .finally(() => page.removeListener('did-start-loading', leaving))
+  const open = { connection: () => skillSetup.showConnection().catch(report), licenses: () => licenseWindow.show().catch(report) }
+  Menu.setApplicationMenu(Menu.buildFromTemplate(menuTemplate(words().menu, open)))
 }
 async function showCanvas(link) {
   let url = connection.baseUrl + '/'
@@ -109,7 +95,6 @@ if (locked) app.whenReady().then(async () => {
     'skill-status': () => skillSetup.status(), 'skill-choose': () => skillSetup.setup(true), 'skill-copy': () => skillSetup.copyPrompt(),
     // The page tells the shell its 界面语言 as it changes.
     language: value => language.tell(value),
-    editor: value => { editor = value === 'new' || value === 'old' ? value : null; installMenu() },
   }
   const ownPage = event => event.sender === window?.webContents && event.senderFrame === window.webContents.mainFrame
     && new URL(event.senderFrame.url).origin === new URL(connection.baseUrl).origin

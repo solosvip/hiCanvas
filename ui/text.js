@@ -38,7 +38,7 @@ export const uiText = Object.freeze({
   // rows are named above, its 视图 rows are the navigation's.
   mainMenu: Object.freeze({
     name: '菜单', edit: '编辑', view: '视图', exportAll: '全部导出为', embed: '创建嵌入', media: '上传媒体文件',
-    copyAs: '复制为', exportAs: '导出为', selectAll: '选中全部', transparent: '透明', oldEditor: '换回旧编辑器',
+    copyAs: '复制为', exportAs: '导出为', selectAll: '选中全部', transparent: '透明',
   }),
   // 偏好 in the main menu and the button 专注模式 leaves (#458): the old app's words, except two it
   // put wrongly, which say what they do: its 选择换行 chooses only what the box goes all round

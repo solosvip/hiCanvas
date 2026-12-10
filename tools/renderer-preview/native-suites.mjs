@@ -152,7 +152,6 @@ const suites = [
     ...sample('handles', handleSmoke), cameraLayout: context => context.cameraLayoutProbe(true),
   }]),
   legacy('contentFilmOnly'),
-  legacy('contentCaptureOnly'),
   legacy('contentChannelOnly'),
   legacy('contentSecurityOnly'),
   suite('cameraOnly', 'camera', 'count=500', [sample('camera', cameraSmoke, () => [{ persistent: true }])], { report: [] }),

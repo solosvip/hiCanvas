@@ -64,16 +64,12 @@ export const appText = Object.freeze({
     checking: '正在检查 Skill…', missing: 'Skill 尚未部署', copy: '复制接入指令', changeFolder: '更改部署目录', chooseFolder: '选择部署目录',
     footer: 'Skill 随应用更新；找不到目录时由你选择。MCP 使用应用自带的运行环境，无需另装 Node。',
   }),
-  // The old editor's own parts outside src/editor/ (CowartDraggableToolbar.jsx, FilmStyleButtons.jsx):
-  // it is always in 简体中文 and goes with the switch; its words are here only so all are in a table.
-  legacy: Object.freeze({
-    dragToolbar: '拖动工具栏', filmStyles: '影片风格',
-    // Its film styles (src/filmConfig.js), each its name and what it is good for (FilmStyleButtons.jsx).
-    films: Object.freeze({
-      'product-launch': ['产品发布', '材质、镜头与产品亮点'], 'kinetic-type': ['动态文字', '字形变换与节拍排版'],
-      'abstract-physics': ['抽象物理', '碰撞、弹性与连续形变'], 'editorial-story': ['叙事短片', '分镜叙事与纸感拼贴'],
-      'data-flow': ['数据流', '粒子、路径与信息可视化'],
-    }),
+  // The film styles (src/filmConfig.js), each its name and what it is good for; what the Agent is told
+  // of them is in 简体中文 (src/agent-prompts.js).
+  films: Object.freeze({
+    'product-launch': ['产品发布', '材质、镜头与产品亮点'], 'kinetic-type': ['动态文字', '字形变换与节拍排版'],
+    'abstract-physics': ['抽象物理', '碰撞、弹性与连续形变'], 'editorial-story': ['叙事短片', '分镜叙事与纸感拼贴'],
+    'data-flow': ['数据流', '粒子、路径与信息可视化'],
   }),
   // A slide set exported as HTML (src/slides-export-html.js), in the language at the moment of the
   // export: the pages' language mark, the folder of a set with no name, and Play.html's buttons.
@@ -119,13 +115,6 @@ export const appText = Object.freeze({
     serviceUnreachable: '无法连接 hiCanvas 本机服务，请检查服务是否正在运行。', serviceGarbled: '本机接口返回异常，请重启 hiCanvas 服务后重试。',
     requestFailed: status => `本机请求失败：${status}`, boardFailed: '画板操作失败。', failed: '操作失败。', boardNotLoaded: '画板尚未加载，已停止读写。',
     oldService: '旧版画板服务仍在运行，请先保存作品并更新服务，再重新打开 hiCanvas。',
-    // The old editor's web page drafts (src/cowartClient.js, src/htmlEditMerge.js) and its requests (src/agentBridge.js, src/analytics.js).
-    noClipboardBridge: '当前 Cowart 画布没有可用的系统剪贴板桥。', htmlChanged: '网页内容已变化。', htmlRevisionChanged: '画板版本已变化，网页草稿仍保留。',
-    htmlBoardSwitched: '画板已切换或无法读取最新内容，网页草稿仍保留。', htmlChangedWhileReading: '读取期间画板再次变化，网页草稿仍保留，请重试。',
-    htmlChangedWhileMerging: '合并期间画板已变化，网页草稿仍保留，请重试。', htmlStructureChanged: '画板结构已变化，网页草稿仍保留，请先处理冲突。',
-    htmlDeleted: '网页已被删除，当前网页草稿仍保留。', htmlChangedElsewhere: '网页内容已被其他窗口修改，当前网页草稿仍保留，请先合并。',
-    htmlOverlap: '画板有重叠修改，网页草稿仍保留，请先处理冲突。', agentNotSent: '请求未能提交到画板服务。',
-    notYetAvailable: '此版本已支持本地画板；自定义生图模型与外部 Agent 接入将在后续版本开放。',
     // Saving and leaving (save-guard.js, src/canvasNavigation.js, src/backupCanvas.js).
     unsaved: reason => `画板修改尚未保存：${reason}`, noReply: '本机服务没有答复', changedWhileSaving: '保存期间画板又有修改，请稍后再切换。',
     notSaved: '画板未能保存。', conflictFirst: '请先处理画板版本冲突。', backupNotSaved: '备份未保存，请重试。', finishFirst: '请先结束当前操作，再加载最新画布。',
@@ -155,7 +144,6 @@ export const appText = Object.freeze({
     videoType: '请选择 MP4、WebM 或 MOV 视频。', videoTooLarge: '视频需要非空且不超过 37 MB。', videoReadFailed: '视频读取失败。',
     videoReadCancelled: '视频读取已取消。', videoReadTimeout: '视频读取超时。', videoDamaged: '视频损坏或当前浏览器不支持该编码。', videoSize: '视频尺寸无效。',
     resultNotLoaded: '结果已保存，但图片未能载入。可在“菜单栏 → 图片结果”中找回或下载。',
-    frameGone: '原图片框已被删除。结果已保存，请在“菜单栏 → 图片结果”中找回。',
     // Generating, editing, exporting and printing.
     notSavedNoImage: '画板尚未保存，未调用生图。', notSavedNoRequest: '画板尚未保存，未发送请求。', slidesNotSaved: '幻灯片尚未保存，未发送请求。',
     targetGoneNoImage: '原目标已删除，未调用生图。', targetGoneNoRequest: '原目标已删除，未发送请求。', busyEditing: '画板正在编辑或保存，请稍后再试。',

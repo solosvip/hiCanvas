@@ -2,11 +2,8 @@
 @import './styles/ui-tokens.css';
 @import './styles/feedback.css';
 @import './styles/cowart-1.css';
-@import './styles/cowart-2.css';
-@import './styles/cowart-3.css';
 
 @import "./styles/models.css";
 @import "./styles/settings.css";
 
 @import './styles/conversations.css';
-@import './styles/generation-state.css';

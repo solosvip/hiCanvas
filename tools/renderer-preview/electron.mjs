@@ -17,7 +17,6 @@ import { measureSelectionPointer } from './selection-perf.mjs'
 import { externalSamples } from './external-samples.js'
 import { imageSmoke, prepareImageProbe, imageImportSmoke } from './image-smoke.mjs'
 import { prepareVideoProbe, videoSmoke } from './video-smoke.mjs'
-import {captureSmoke} from '../content-host/capture-smoke.mjs'
 import {filmSmoke} from '../content-host/film-smoke.mjs'
 import {channelSmoke} from '../content-host/channel-smoke.mjs'
 import { connectionSmoke } from './connection-smoke.mjs'
@@ -175,14 +174,6 @@ async function run() {
       const result=await filmSmoke(window,manifest)
       check(blocked.length===0,`影片回归不应请求公网：${blocked.join('; ')}`)
       check(errors.length===0,`影片回归控制台错误：${errors.join('; ')}`)
-      await writeFile(manifest.result,JSON.stringify({...result,errors,blocked,runtime:process.versions},null,2))
-      window.destroy();app.exit(0);return
-    }
-    if(manifest.contentCaptureOnly){
-      window=createWindow('content-capture')
-      const result=await captureSmoke(window,manifest)
-      check(blocked.length===0,`截图回归不应请求公网：${blocked.join('; ')}`)
-      check(errors.length===0,`截图回归控制台错误：${errors.join('; ')}`)
       await writeFile(manifest.result,JSON.stringify({...result,errors,blocked,runtime:process.versions},null,2))
       window.destroy();app.exit(0);return
     }

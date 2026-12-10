@@ -96,7 +96,7 @@ test('导出影片的出错按界面语言说；中文消息照旧；尺寸、�
 test('影片风格的名字和说明两种语言都有，和风格一一对应；中文和旧版一样', () => {
   const ids = FILM_STYLES.map(style => style.id)
   assert.deepEqual(ids, ['product-launch', 'kinetic-type', 'abstract-physics', 'editorial-story', 'data-flow'])
-  assert.deepEqual(Object.keys(appWords('zh-cn').legacy.films), ids)
-  assert.deepEqual(appWords('zh-cn').legacy.films['data-flow'], ['数据流', '粒子、路径与信息可视化'])
-  for (const id of ids) assert.ok(appWords('en').legacy.films[id].every(words => words && !hasChinese(words)), id)
+  assert.deepEqual(Object.keys(appWords('zh-cn').films), ids)
+  assert.deepEqual(appWords('zh-cn').films['data-flow'], ['数据流', '粒子、路径与信息可视化'])
+  for (const id of ids) assert.ok(appWords('en').films[id].every(words => words && !hasChinese(words)), id)
 })

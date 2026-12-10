@@ -13,7 +13,7 @@
 /* The notice of what is not saved yet and the editor's own error line stack in one column where
    the old app shows its notice, so neither covers the other's 「重试保存」 (#397). */
 .hicanvas-new-editor-alerts {
-  position: fixed; z-index: var(--tl-layer-toasts); top: calc(var(--spacing-xl) + var(--spacing-xl)); left: var(--spacing-md);
+  position: fixed; top: calc(var(--spacing-xl) + var(--spacing-xl)); left: var(--spacing-md);
   right: var(--spacing-md); display: flex; flex-direction: column; gap: var(--spacing-sm); pointer-events: none;
 }
 .hicanvas-new-editor-alerts .hicanvas-save-feedback { position: static; margin: var(--spacing-none); pointer-events: auto; }
@@ -34,7 +34,6 @@
    words at most 256 wide, 「关闭」 40 high in the bottom right corner; text drawn thin, as there. */
 .hicanvas-new-editor-toasts {
   position: fixed;
-  z-index: var(--tl-layer-toasts);
   right: var(--spacing-sm);
   bottom: var(--spacing-toast-bottom);
   display: flex;

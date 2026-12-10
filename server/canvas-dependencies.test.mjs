@@ -64,15 +64,20 @@ test('服务端、MCP 与桌面实际打包的依赖图不含受限包或界面�
   }
 })
 
-test('使用的数据包为直接精确依赖，与锁定编辑器版本一致且许可原文为 MIT', async () => {
+test('使用的数据包为直接精确依赖，彼此同一版本且许可原文为 MIT；tldraw 受限包不再安装（#587）', async () => {
   const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'))
   const lock = JSON.parse(await readFile(new URL('../package-lock.json', import.meta.url), 'utf8'))
-  const version = lock.packages['node_modules/tldraw'].version
-  for (const name of ['store', 'tlschema', 'utils']) {
+  const version = pkg.devDependencies['@tldraw/store']
+  assert.match(version, /^\d+\.\d+\.\d+$/)
+  for (const name of ['state', 'state-react', 'store', 'tlschema', 'utils', 'validate']) {
     const key = `@tldraw/${name}`
-    assert.equal(pkg.devDependencies[key], version)
-    assert.equal(lock.packages[''].devDependencies[key], version)
-    assert.equal(lock.packages[`node_modules/${key}`].version, version)
-    assert.match(await readFile(new URL(`../node_modules/${key}/LICENSE.md`, import.meta.url), 'utf8'), /^MIT License/)
+    if (name !== 'validate') {
+      assert.equal(pkg.devDependencies[key], version, key)
+      assert.equal(lock.packages[''].devDependencies[key], version, key)
+    }
+    assert.equal(lock.packages[`node_modules/${key}`].version, version, key)
+    assert.match(await readFile(new URL(`../node_modules/${key}/LICENSE.md`, import.meta.url), 'utf8'), /^MIT License/, key)
   }
+  const restricted = Object.keys(lock.packages).filter(path => /(?:^|\/)node_modules\/(?:tldraw|@tldraw\/(?:editor|assets|driver))$/.test(path))
+  assert.deepEqual(restricted, [])
 })

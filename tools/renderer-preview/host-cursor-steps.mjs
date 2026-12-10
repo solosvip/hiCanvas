@@ -1,8 +1,8 @@
 import { cursorName } from './cursor-name.mjs'
 
 // A step of the window check (host-electron.mjs) for the board's cursor in the product app (#519),
-// read where the window shows it: on the element under the pointer. The same places in either
-// editor, nothing moved and nothing panned: the board, inside a rectangle once chosen, its top left
+// read where the window shows it: on the element under the pointer. The same places the old editor
+// was read at (host-old-readings.json), nothing moved and nothing panned: the board, inside a rectangle once chosen, its top left
 // corner and top edge, just out past that corner, then the hand and the pen over the board. The
 // pen and the hand are put down again, and the rectangle let go. `tools` are host-electron's;
 // `shapes` the editor's selectors for the rectangles, `ground` for its bare board.
@@ -49,9 +49,8 @@ export async function boardCursors({ page, run, wait }, { shapes, ground }) {
   return read
 }
 
-// The new editor's cursor by the name of its picture ("resize 45"), and the kind of each as the old
-// one tells it: by the system cursor its picture falls back to, the same for its resize and turn.
+// The editor's cursor by the name of its picture ("resize 45"), and the kind of each as the old
+// one told it: by the system cursor its picture fell back to, the same for its resize and turn.
 export const cursorNames = read => Object.fromEntries(Object.entries(read).map(([place, value]) => [place, cursorName(value)]))
 const fallbacks = { default: 'default', resize: 'pointer', rotate: 'pointer', move: 'move', grab: 'grab', grabbing: 'grabbing', cross: 'crosshair' }
 export const cursorKinds = names => Object.fromEntries(Object.entries(names).map(([place, name]) => [place, fallbacks[name.split(' ')[0]]]))
-export const oldCursorKinds = read => Object.fromEntries(Object.entries(read).map(([place, value]) => [place, /,\s*([a-z-]+)\s*$/.exec(value)?.[1] ?? value]))

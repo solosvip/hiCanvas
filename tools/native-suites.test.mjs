@@ -9,8 +9,13 @@ import { runNativeSuite } from './renderer-preview/native-suite-runner.mjs'
 
 // The priority and report contracts below come from the pre-refactor entry,
 // not from iterating the new registry and accepting whatever it contains.
-const priority = ['shapeLinksOnly', 'embedsOnly', 'focusOnly', 'slidesOnly', 'framesOnly', 'imagesOnly', 'videosOnly', 'snappingOnly', 'notesOnly', 'connectionsOnly', 'textEditingOnly', 'textFormatOnly', 'typingOnly', 'commandOnly', 'themeOnly', 'detailsOnly', 'outlinesOnly', 'actionsOnly', 'lasersOnly', 'erasersOnly', 'drawOnly', 'creationOnly', 'selectionSemanticsOnly', 'keyboardOnly', 'handlesOnly', 'contentFilmOnly', 'contentCaptureOnly', 'contentChannelOnly', 'contentSecurityOnly', 'cameraOnly', 'selectionOnly']
-const legacy = new Set(['embedsOnly', 'imagesOnly', 'contentFilmOnly', 'contentCaptureOnly', 'contentChannelOnly', 'contentSecurityOnly', 'selectionOnly'])
+const priority = [
+  'shapeLinksOnly', 'embedsOnly', 'focusOnly', 'slidesOnly', 'framesOnly', 'imagesOnly', 'videosOnly', 'snappingOnly', 'notesOnly',
+  'connectionsOnly', 'textEditingOnly', 'textFormatOnly', 'typingOnly', 'commandOnly', 'themeOnly', 'detailsOnly', 'outlinesOnly', 'actionsOnly',
+  'lasersOnly', 'erasersOnly', 'drawOnly', 'creationOnly', 'selectionSemanticsOnly', 'keyboardOnly', 'handlesOnly', 'contentFilmOnly',
+  'contentChannelOnly', 'contentSecurityOnly', 'cameraOnly', 'selectionOnly'
+]
+const legacy = new Set(['embedsOnly', 'imagesOnly', 'contentFilmOnly', 'contentChannelOnly', 'contentSecurityOnly', 'selectionOnly'])
 const contracts = [
   ['resourceConflictsOnly', 'resource-conflicts', 'gallery=image-import&edgeScrolling=0&reduceMotion=1&resourceConflicts=1', [['resourceConflicts']]],
   ['shapeLinksOnly', 'shape-links', 'gallery=shape-links&edgeScrolling=0', [['shapeLinks']]],

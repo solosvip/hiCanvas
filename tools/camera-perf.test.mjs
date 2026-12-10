@@ -21,7 +21,7 @@ test('相机性能探针中途失败仍停帧、松鼠标和清除监听，同�
     if (event.type === 'mouseMove' && held) { failed = true; throw primary }
     if (event.type === 'mouseUp') { held = false; released = true }
   }
-  await assert.rejects(measureCameraNavigation({ webContents: contents }, { camera: { x: 0, y: 0, z: 1 }, renderer: 'legacy' }), error => error === primary)
+  await assert.rejects(measureCameraNavigation({ webContents: contents }, { camera: { x: 0, y: 0, z: 1 }, renderer: 'preview' }), error => error === primary)
   assert.ok(stopped && released && reset)
   assert.equal(held, false)
   assert.equal(contents.listenerCount('paint'), 0)

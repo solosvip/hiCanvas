@@ -20,7 +20,6 @@ export const textTables = Object.freeze([
 
 // Where Chinese stays for good, and why.
 const exceptions = Object.freeze([
-  ['src/editor/', '旧编辑器，切换到新编辑器时整个替换，它的字是 tldraw 自带的译文（不做）'],
   ['mcp/', '写给接入的 AI 看的工具说明，不随界面语言（规格 #536 不做）'],
   ['src/agent-prompts.js', '交给 Agent 的提示词，写给 AI 看'],
   ['renderer/fonts/calibration.js', '量字体用的中文样字，不是给人看的字'],

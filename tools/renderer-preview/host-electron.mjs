@@ -1,5 +1,6 @@
 // The product app's window for tools/renderer-preview/host-check.mjs (#395): the board in the
-// new editor behind the development switch, then in the old one once the switch is off.
+// editor. The old editor once opened the same board halfway through; it went with #587 and its
+// readings are kept beside the check (host-old-readings.json).
 import { app, BrowserWindow } from 'electron'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -85,9 +86,7 @@ app.whenReady().then(async () => {
       if (cancel) refusals.push({ request, time: Date.now() })
       callback({ cancel })
     })
-    // Console errors, but those the old editor writes for each save it expects to fail go to its report.
-    let logged = report.errors
-    page.on('console-message', detail => { if (detail.level === 'error') logged.push(detail.message.slice(0, 500)) })
+    page.on('console-message', detail => { if (detail.level === 'error') report.errors.push(detail.message.slice(0, 500)) })
     const count = selector => run(`document.querySelectorAll(${JSON.stringify(selector)}).length`)
     const tools = { page, run, until, wait, api, beside }
     const place = selector => run(`(r => r && [Math.round(r.left), Math.round(r.top)])(
@@ -100,13 +99,13 @@ app.whenReady().then(async () => {
       page.sendInputEvent({ type: 'mouseUp', x: ux, y: uy, button: 'left', clickCount: 1 })
     }
     // In 简体中文 whatever the computer's language (#548): its words are compared below.
-    const open = editor => window.loadURL(`${manifest.base}/?conversation=${manifest.board}&editor=${editor}&lang=zh-cn`)
-    await open('new')
+    const open = () => window.loadURL(`${manifest.base}/?conversation=${manifest.board}&lang=zh-cn`)
+    await open()
     const shapes = await until(() => count('.hicanvas-new-editor [data-shape-id]'), n => n === 3, '新编辑器画出三个形状')
     // Development mounts it twice and drops the first: one canvas, and it has the keys.
     const canvases = await count('.hicanvas-new-editor-canvas')
     const focused = await run(`document.activeElement?.className ?? ''`)
-    report.newEditor = { shapes, canvases, focused, oldEditor: await count('.tl-container') }
+    report.newEditor = { shapes, canvases, focused }
     // Opening saves beside the board at once what is selected (nothing), and soon the view.
     report.newEditor.openedSelection = selected(await until(() => beside('selection'), Boolean, '打开时存下选中'))
     report.newEditor.openedCamera = (await until(() => beside('view-state'), Boolean, '打开时存下视角')).camera
@@ -243,91 +242,23 @@ app.whenReady().then(async () => {
     report.newEditor.beside = { camera, saved: ['PUT /api/selection', 'PUT /api/view-state'].filter(write => sideWrites.includes(write)) }
     // Opened again, the board comes back as it was left.
     const left = await place(second)
-    await open('new')
+    await open()
     report.newEditor.reopened = await until(() => place(second), at => at?.[0] === left[0] && at?.[1] === left[1], '再打开回到上次的视角')
-    writes.splice(0)
-    await open('old')
-    report.oldEditor = { shapes: await until(() => count('.tl-shape'), n => n === 3, '旧编辑器画出三个形状') }
-    report.oldEditor.newEditor = await count('.hicanvas-new-editor')
-    // The old app's notice of a request taken by an Agent (#399), to set the new editor's beside;
-    // the request is then finished, so neither editor tells of it again.
-    const oldRequest = (await agent('', 'POST', { prompt: '旧版的合成请求' })).request
-    await until(() => count('.tlui-toast__title'), n => n === 1, '旧编辑器提示等待 Agent', 10000)
-    await agent('/claim', 'POST', { claimBy: 'host-check', requestId: oldRequest.id })
-    const oldTitle = () => run(`document.querySelector('.tlui-toast__title')?.textContent`)
-    await until(oldTitle, title => title === 'Agent 正在制作', '旧编辑器提示正在制作', 10000)
-    await wait(600)
-    report.oldEditor.requestLooks = await toastLooks('.tlui-toast__')
-    await agent(`/${oldRequest.id}`, 'PUT', { claimBy: 'host-check', status: 'completed' })
-    // The old editor opens at the view the new one left: the second rectangle where the new one
-    // showed it. Once it has settled, it has saved that view as it is.
-    const same = at => at?.[0] === left[0] && at?.[1] === left[1]
-    report.oldEditor.placed = await until(() => place(`.tl-shape${second}`), same, '旧编辑器打开在新编辑器留下的视角', 3000)
-    report.oldEditor.left = left
-    await wait(700)
-    report.oldEditor.camera = (await beside('view-state')).camera
-    // #400 in the old app: pictures chosen with ⌘U, dropped and pasted, and a file it cannot take
-    // (its notice, the newest, is closed after). What it put on the board is taken away elsewhere.
-    const newestToast = () => run(`[...document.querySelectorAll('.tlui-toast__title')].at(-1)?.textContent ?? ''`)
-    report.oldEditor.media = await mediaIntake(tools, { shape: id => `.tl-shape[data-shape-id="${id}"]`, said: newestToast })
-    await run(`[...document.querySelectorAll('.tlui-toast__title')].at(-1).closest('li').querySelector('button').click(); 0`)
-    const store = (await api('/api/canvas')).snapshot.store
-    await elsewhere([{ type: 'delete', ids: Object.values(store).filter(record => record.type === 'image').map(record => record.id) }])
-    report.oldEditor.cursors = await boardCursors(tools, {
-      shapes: ['b', 'c', 'a'].map(name => `.tl-shape[data-shape-id="shape:${name}"]`), ground: '.tl-background',
-    })
-    // Picking the same rectangles there saves the same description the new editor saved: only
-    // what it saved after the first click counts (the new editor's is still there before).
-    const onScreen = (view, [x, y]) => [Math.round((x + view.x) * view.z), Math.round((y + view.y) * view.z)]
-    const at = point => onScreen(camera, point)
-    const clicked = Date.now()
-    press(at([401, 160]))
-    await until(() => beside('selection', clicked), value => selected(value) === 'shape:b', '旧编辑器存下选中')
-    press(at([251, 440]), [], ['shift'])
-    report.oldEditor.selection = await until(() => beside('selection', clicked), value => value?.selectedShapes.length === 2, '旧编辑器存下两个选中')
     report.newEditor.selection = selection
-    // The same in the old editor, to set the new one beside: the third rectangle (clear of its
-    // toolbars and of the clipboard's below), picked on its own and then moved 50 to the right
-    // (it moves only once picked) while its board saves get no answer.
-    const [cx, cy] = at([300, 440])
-    press([cx, cy])
-    await until(() => beside('selection', clicked), value => selected(value) === 'shape:c', '旧编辑器只选中第三个矩形')
-    refusals.length = 0
-    const oldLogged = logged = []
-    blocked = ['PUT /api/canvas']
-    press([cx, cy], [[cx + 20, cy], [cx + 50, cy]])
-    await until(notices, list => list.length > 0, '旧编辑器出现尚未保存的提示')
-    const oldTries = await until(() => refused('PUT /api/canvas'), times => times.length >= 3, '旧编辑器自动再存两次')
-    report.timing.oldRetries = gaps(oldTries)
-    report.oldEditor.unsaved = { notices: await notices(), leave: await leave() }
-    blocked = []
-    report.oldEditor.unsaved.saved = await until(() => saved('shape:c'), at => at[0] === 300, '旧编辑器服务答复后自动存上')
-    report.oldEditor.unsaved.after = await until(notices, list => list.length === 0, '旧编辑器提示消失')
-    report.oldEditor.unsaved.logged = [...new Set(oldLogged)]
-    // #398 in the old app: the third rectangle moved again while its board saves and reads get
-    // no answer, and someone else moves it meanwhile; its save then meets the newer version.
-    const oldConflictLogged = logged = []
-    blocked = ['PUT /api/canvas', 'GET /api/canvas']
-    const [mx, my] = at([350, 440])
-    press([mx, my], [[mx + 20, my], [mx + 50, my]])
-    await until(notices, list => list.length > 0, '旧编辑器又出现尚未保存的提示')
-    await elsewhere([{ type: 'update', id: 'shape:c', changes: { y: 500 } }])
-    blocked = []
-    await until(() => conflictNotice('[data-cowart-save-conflict]'), Boolean, '旧编辑器出现冲突提示')
-    writeFileSync(join(manifest.output, 'old-conflict.png'), (await page.capturePage()).toPNG())
-    report.oldEditor.conflict = await resolveConflict('[data-cowart-save-conflict]', 'shape:c')
-    report.oldEditor.conflict.notices = await notices()
-    logged = report.errors
-    report.oldEditor.conflict.logged = [...new Set(oldConflictLogged)]
-    // Loading the latest board puts the old app's view back at the origin, and it saves that.
-    report.oldEditor.conflict.view = (await beside('view-state')).camera
-    // Copy, paste and cut through the clipboard (#404), without touching the system's: the
-    // page's clipboard is swapped for one in memory, and copy, cut and paste events carrying
-    // their own data are sent to the focused canvas. (The Edit menu's commands, which send these
-    // events from the system clipboard, and what that clipboard does to the formats, are checked
-    // by hand.)
-    await open('new')
-    await until(() => count('.hicanvas-new-editor [data-shape-id]'), n => n === 3, '新编辑器再画出三个形状')
+    // The board opened again at the start of the view, as the old editor left it after its own
+    // conflict (#587 took that half away), so what follows sits where it did: the page left
+    // first, so nothing of it saves the view after.
+    const view = await beside('view-state')
+    await window.loadURL('about:blank')
+    await wait(500)
+    const putView = await fetch(`${manifest.base}/api/view-state?conversation=${manifest.board}`, {
+      method: 'PUT', body: JSON.stringify({ ...view, camera: { x: 0, y: 0, z: 1 } }),
+      headers: { 'x-hicanvas-client': '1', 'content-type': 'application/json' },
+    })
+    if (!putView.ok) throw new Error(`视角没存上：${putView.status}`)
+    writes.splice(0)
+    await open()
+    await until(() => place(second), at => at?.[0] === 400 && at?.[1] === 120, '新编辑器再打开在视角起点')
     await run(`(() => {
       window.__copied = null
       const write = async items => {
@@ -343,7 +274,7 @@ app.whenReady().then(async () => {
     // click), until the editor that stays saves the second rectangle as chosen (#466).
     const picked = Date.now(), chosen = () => beside('selection', picked).then(value => selected(value) === 'shape:b')
     await until(async () => {
-      press(onScreen(report.oldEditor.conflict.view, [401, 160]))
+      press([401, 160])
       return until(chosen, Boolean, '选中存下', 4000).catch(() => false)
     }, Boolean, '新编辑器选中第二个矩形', 20000)
     writes.splice(0)

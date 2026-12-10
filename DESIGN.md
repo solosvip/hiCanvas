@@ -1029,13 +1029,13 @@ components:
 
 来源是 Cowart 提交 `38bdafeff47374ddbc11b12bddbc4f1f4cf14587`。用户已确认以它为基础、保留现有界面；本轮只改变运行方式，不重新安排组件，也不把近似样式值合并。
 
-Cowart 与 tldraw 的既有组件是本轮沿用的上游界面。`src/styles/cowart-*.css` 是按完整规则拆分的上游样式；画板形状的坐标、比例、尺寸、颜色属于用户文档数据，不作为应用界面令牌收敛。
+Cowart 的既有组件是本轮沿用的上游界面。`src/styles/cowart-1.css` 是留下的上游全局样式（页面底色、字体、打开中的提示），只给旧编辑器用的 cowart-2、cowart-3 和 tldraw 的样式随它拿掉（#587）；画板形状的坐标、比例、尺寸、颜色属于用户文档数据，不作为应用界面令牌收敛。
 
 ## Colors
 
 画布外层使用原有暖色底板，浮层和工具栏保持原有表面、文字与焦点色。成功、错误与禁用状态沿用来源组件的反馈；不得用品牌色重染用户画出的形状。
 
-新编辑器的画布有浅色和深色两套。令牌名以 `-dark` 结尾的，是同名令牌在深色画板上的取值：生成时统一写进 `[data-canvas-theme="dark"]`，渲染层按当前主题给画板元素标上 light 或 dark，样式只引用不带 `-dark` 的名字；只有 `-dark` 而没有同名浅色令牌时生成报错。没有 `-dark` 的令牌两套相同。没有标记主题的页面（旧编辑器、设置、对话）不受影响。两套值都是 2026-11-30 在隔离旧版同一张合成画板上逐像素读到的。
+新编辑器的画布有浅色和深色两套。令牌名以 `-dark` 结尾的，是同名令牌在深色画板上的取值：生成时统一写进 `[data-canvas-theme="dark"]`，渲染层按当前主题给画板元素标上 light 或 dark，样式只引用不带 `-dark` 的名字；只有 `-dark` 而没有同名浅色令牌时生成报错。没有 `-dark` 的令牌两套相同。没有标记主题的页面（设置、对话）不受影响。两套值都是 2026-11-30 在隔离旧版同一张合成画板上逐像素读到的。
 
 画板底色是 canvas-background，画布里的界面文字用 canvas-ink，出错提示用 canvas-error，还没载入的内容用 placeholder-surface 打底。缺图、缺视频的占位是 placeholder-surface 底、placeholder-border 边（1 宽，画在框里，跟着画布缩放）、正中一个 15 见方的 placeholder-ink 图标，框装不下时图标跟着缩小；图标是 Lucide 的 image 和 square-play，24 格缩到 15 见方。四角手柄里面填的是画板底色（overlay-handle-fill），选择框、框选、涂抹、橡皮、激光、吸附线、网格两套相同：选择框和手柄的描边是 overlay-selection，与界面主色差一点，是旧版画布上的蓝；框选和橡皮的灰用半透明中灰写成，浅底深底都看得见。
 
@@ -1112,7 +1112,7 @@ Cowart 与 tldraw 的既有组件是本轮沿用的上游界面。`src/styles/co
 
 图标（2026-12-03 用户定）：整个画板只用一套图标 Lucide（ISC），界面用 `lucide-react`，画布和鼠标光标用同一套图标的数据版 `lucide`（界面里要拆开部件做动画、或交给 tldraw 当图片的地方也用数据版），两者锁定同一个确切版本；引入别的图标库，基础检查报错（`tools/check-icon-library.mjs`）。照 Lucide 自己的规范：24 格、线宽 2、圆头圆角、离边至少 1、部件间隔至少 2，按 24 的原大显示时线条落在整像素上。Lucide 没有的图标，按同一规范补画在 `renderer/icons.js`，格式和 `lucide` 的图标一样；不另画同一种东西的第二个版本，能转的就取一张转。补画的有：激光笔、跑道形、两种斜平行四边形、梯形、五种填充、手绘与点线两种描边、四个尺寸字母、六种箭头端、弧形箭头、折线、颜色色块和角上的旋转光标。
 
-原有界面的图标已全部换成 Lucide（#359）。tldraw 的图标按名字对照到 Lucide 或补画的图标（`src/editor/interface-icons.js`），以数据地址交给 tldraw；只有字体选择的四个样张（font-draw、font-sans、font-serif、font-mono）留用 tldraw 的，它们展示的是字体本身，线条图标表达不了，新界面改用真字体写出。AI 工具按钮是 image-plus、app-window、clapperboard、presentation，标注是 message-square-text；动效影片的五种风格是 rocket、a-large-small、atom、clapperboard、workflow；悬停时一起动的部件编成一组，绕这组自己的轮廓转，不写死坐标；数据流风格的小点补画在 `renderer/icons.js`，沿 workflow 自己的连线跑。基础检查拦下手画的图标：SVG 文件、引用 SVG 文件、样式里的 SVG 图、界面里写出的线条；渲染层只有登记过的画形状、文字、覆盖层和导出的文件可以画线条。界面代码要的 tldraw 图标名，测试核对每个都有对照；补画的图标，测试核对横竖的线落在整像素上、离边至少 1。
+原有界面的图标已全部换成 Lucide（#359）。旧编辑器曾把 tldraw 的图标按名字对照到 Lucide 或补画的图标，随它一起拿掉（#587）；字体选择的四个样张（font-draw、font-sans、font-serif、font-mono）展示的是字体本身，线条图标表达不了，新界面用真字体写出。AI 工具按钮是 image-plus、app-window、clapperboard、presentation，标注是 message-square-text；动效影片的五种风格是 rocket、a-large-small、atom、clapperboard、workflow；悬停时一起动的部件编成一组，绕这组自己的轮廓转，不写死坐标；数据流风格的小点补画在 `renderer/icons.js`，沿 workflow 自己的连线跑。基础检查拦下手画的图标：SVG 文件、引用 SVG 文件、样式里的 SVG 图、界面里写出的线条；渲染层只有登记过的画形状、文字、覆盖层和导出的文件可以画线条。补画的图标，测试核对横竖的线落在整像素上、离边至少 1。
 
 画布上的鼠标光标（#302）全部是 Lucide 的图标，按 24px 原大放在 32px 方格正中：先垫一层白边 cursor-rim（每边宽 cursor-rim），再画图标本身的黑线 cursor-ink；箭头（mouse-pointer）是实心的，其余都是线，Lucide 的线不是为填色画的，填白会露出缝。投影用 Mac 系统光标自己的设定：往下 cursor-shadow-offset、模糊 cursor-shadow-blur、颜色 cursor-shadow（45% 黑）。深浅两套画板同一个样子。共八种：箭头（热点在尖上）、改大小（move-horizontal，一张两头箭头，按角度转）、旋转（Lucide 没有，`renderer/icons.js` 的 RotateCorner：朝角外拱的四分之一弧，两头各一个折线箭头）、移动（move）、十字（plus）、放大镜（zoom-in，热点在镜片中心）、张开的手（hand）、握住的手（hand-grab）；其余热点都在正中。文字上和链接上用系统的文字光标和小手。改大小和旋转跟着对象转到任意角度，不取最近的四个方向：改大小沿着从中心穿过手柄的方向；旋转在左上角时弧朝左上，每换一个角顺时针转 90 度，拖着旋转时跟着转。选择工具下看指针下面是什么：角和边是改大小，角外是旋转，拖着对象是移动，线条、箭头和便签的点是张开的手、按住拖是握住的手，其余是箭头；抓手工具张开、拖动时握住，放大镜工具是放大镜，其余画东西的工具都是十字。旧版在 2026-12-03 量过（隔离旧版，C01–C19）：它也全是自己画的、同样的热点和转法，深色画板上也不变。画法在 `renderer/cursors.js`，换不了图时退回最接近的系统光标。
 

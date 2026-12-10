@@ -16,9 +16,5 @@ export function summarizeSamples(samples, options) {
     }))
     return { renderer, count, samples: group.length, counts: group[0].counts, assetCount: group[0].assetCount, medianOpenMs: median(group.map(s => s.openMs)), phases }
   })
-  const comparison = options.renderer === 'both' ? options.sizes.map(count => {
-    const legacy = summary.find(s => s.renderer === 'legacy' && s.count === count), preview = summary.find(s => s.renderer === 'preview' && s.count === count)
-    return { count, openRatio: preview.medianOpenMs / legacy.medianOpenMs, ...Object.fromEntries(measuredPhases(options).map(name => [`${name}PaintRatio`, preview.phases[name].applicable === false || legacy.phases[name].applicable === false ? null : preview.phases[name].paint.medianFps / legacy.phases[name].paint.medianFps])) }
-  }) : []
-  return { summary, comparison }
+  return { summary }
 }

@@ -8,7 +8,7 @@ export const languages = Object.freeze(['zh-cn', 'en'])
 
 // Released with the main menu's 语言 once every part had its English (#548): the language starts
 // from the record or the computer and the choice is kept. Off, everyone would see 简体中文 and
-// nothing be kept; the development build can show a language with `?lang=en` (switch.js).
+// nothing be kept; the development build can show a language with `?lang=en` (opening.js).
 export const languageReleased = true
 
 // Where the language starts: the preview when there is one; unreleased 简体中文; released the one

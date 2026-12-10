@@ -3,12 +3,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createCanvasSnapshot } from '../model/index.js'
 import { executeCanvasCommands, getSlidesPages, planSlidesLayout, isSlidesPage } from '../engine/index.js'
-import * as engine from '../engine/index.js'
 import { Store } from '@tldraw/store'
 import { getIndicesAbove } from '@tldraw/utils'
-import { build } from 'esbuild'
-import { runInNewContext } from 'node:vm'
-import { fileURLToPath } from 'node:url'
 
 const frame = (meta = {}) => ({ type: 'create_shape', id: 'shape:d', shapeType: 'frame', rotation: .37, props: { w: 1600, h: 900 }, meta: { cowartAiSlides: true, ...meta } })
 const page = (id, x, w, h, extra = {}) => ({ type: 'create_shape', id: `shape:${id}`, shapeType: 'image', parentId: 'shape:d', x, y: 80, rotation: .2, props: { w, h }, ...extra })
@@ -58,23 +54,6 @@ test('负间距不能反转页中心：夹到相邻中心差1，meta不变，再
   assert.deepEqual(pages(snapshot).map(r => [r.id, r.x]), [['shape:p1', 12], ['shape:p2', -47]])
   assert.equal(snapshot.store['shape:d'].meta.cowartAiSlidesGap, -1000)
   assert.deepEqual(planSlidesLayout(snapshot.store['shape:d'], Object.values(snapshot.store)), [])
-})
-
-test('旧界面公开适配对编辑层最终结果再排时零写入，锁页不部分排版', async () => {
-  const bundled = await build({ stdin: { contents: "export {layoutAiSlides,getAiSlidesItems,adoptGeneratedAiSlidesItems} from './src/editor/slidesLayout.jsx'", resolveDir: fileURLToPath(new URL('../', import.meta.url)) }, bundle: true, write: false, format: 'cjs', platform: 'node', plugins: [{ name: 'public-boundary', setup(builder) {
-    builder.onResolve({ filter: /./ }, args => args.path === '../../engine/index.js' || /\/(?:assets|configuration)\.jsx$/.test(args.path) ? { path: args.path, external: true, sideEffects: false } : undefined)
-  } }] })
-  const adapter = runInNewContext(bundled.outputFiles[0].text + ';module.exports', { module: { exports: {} }, exports: {}, require: path => { assert.equal(path, '../../engine/index.js'); return engine } })
-  const snapshot = create([frame(), page('p1', 40, 240, 140), page('p2', 400, 360, 220)])
-  let writes = 0
-  const editor = { getShape: id => snapshot.store[id], getSortedChildIdsForParent: id => Object.values(snapshot.store).filter(r => r.parentId === id).map(r => r.id), updateShapes: () => { writes++ } }
-  assert.equal(adapter.layoutAiSlides(editor, 'shape:d'), false)
-  assert.equal(writes, 0)
-  snapshot.store['shape:p2'].isLocked = true
-  snapshot.store['shape:p1'].x = 999
-  assert.equal(adapter.layoutAiSlides(editor, 'shape:d'), false)
-  assert.equal(writes, 0, '旧计时器不能绕过新锁门禁只移动其他页')
-  assert.equal(adapter.adoptGeneratedAiSlidesItems({ getCurrentPageShapes() { assert.fail('旧计时器不应扫描历史页') }, reparentShapes() { assert.fail('旧计时器不应把历史页拉回') } }), false)
 })
 
 test('5000 个无关元素的事务不会查询 Slides 子页', () => {

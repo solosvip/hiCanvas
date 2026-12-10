@@ -30,7 +30,7 @@ npm start
 
 开发时用 `npm run dev`；修改本机服务后需要重启，预览时修改源码还需重新构建。
 
-开发版本里在地址后加 `?editor=new`，正式应用就改用正在建设的新编辑器打开画板（带整套新界面），之后一直用它，直到加 `?editor=old` 换回。试用阶段（#584）桌面应用默认用新编辑器，新界面主菜单最后一行「换回旧编辑器」，旧编辑器在应用菜单（hiCanvas 菜单）里「换用新编辑器」；所有窗口一起换，换之前先存好画板。浏览器和检查工具开的普通窗口照旧默认旧编辑器，性能对照的旧版一侧靠这一点。新编辑器打开时旧编辑器不挂载、不写画板。再加 `&ui=minimal` 这一次改用极简界面（只有一条工具栏和撤销重做，#444）；加 `&lang=en` 这一次用英文预览界面（英文还没写完的地方仍是中文，#536）。安装的应用里没有地址开关，只有上面两个菜单入口。
+画板一律由新编辑器打开（带整套新界面）；旧编辑器、开发开关 `?editor=` 和试用阶段换编辑器的两个菜单已拿掉（#587）。开发版本里地址加 `?ui=minimal` 这一次改用极简界面（只有一条工具栏和撤销重做，#444）；加 `?lang=en` 这一次用英文预览界面（英文还没写完的地方仍是中文，#536）。安装的应用里没有地址开关。
 
 本机已有 Homebrew Node 24、但默认 Node 是其他版本时，可以先在当前终端运行：
 
@@ -353,8 +353,6 @@ npm run renderer:smoke
 
 画框交互的独立入口：登记全量检查时段和端口，设置已有 `HICANVAS_TEST_ELECTRON`，运行 `HICANVAS_FRAME_PORT=43396 node tools/renderer-preview/frame-check.mjs`。只编辑内存合成夹具 `/?gallery=frame-interaction`，证据存 `.scratch/frame-smoke/`；`frameCase=crop`、`crop-rotated`、`fit`、`fit-rotated` 可单独预览。拖入拖出按指针选择一个可用框，组只换根；Command 同时翻转对象吸附、绕过网格并补偿未锁的直接子项，锁子随框移动。双击左右边适配宽度、上下边适配高度、四角适配两轴，留白10且所有孩子画布位置保持；整次操作一次撤销。共享 `reparent_shapes` 在服务器重查锁和父链；无关远端更新可有限重试，相关子树/父级变化拒绝。本入口不调用系统剪贴板、真实资料或外部接口，服务端原子拒绝和历史回归并入 `npm run check`。
 
-#128 性能复用 #96 入口：完成生产构建、登记两个端口后，运行 `HICANVAS_STROKE_SNAPPING=1 node tools/perf/strokes.mjs --sizes 5000 --port 43392 --preview-port 43393 --output .scratch/snapping-perf --load-note '白板独占及实际负载说明'`（同样设置已有 Electron）。三轮新旧交替，原生菜单开启旧版偏好，并在两端拖动前读回开启状态；按拖动 paint 帧率不低于旧版90%判定，失败自动补测两版各一轮并保留初测。其余性能指标仍记录；不带环境开关时原有 #96 四组全指标门禁保持原样。
-
 登记专用端口及已有 `HICANVAS_TEST_ELECTRON` 后，运行 `HICANVAS_CONNECTION_PORT=43386 node tools/renderer-preview/connection-check.mjs`；原生鼠标、键盘及标签文字守卫的结果写入 `.scratch/connection-smoke/`，也纳入完整 `npm run renderer:smoke`。普通 `npm run check` 自动执行连接线的定向事务与几何回归。正式应用尚未切换；旧版标签拖动和端帽双击未取得可靠正例，差异及待集中确认项见功能清单。
 
 宿主通过 `interaction.editText({type:'begin',id})`、`update`（`content,selection?`）、`selection`、`finish`、`cancel` 管理会话；`style`（`id,changes`）只接受适用的 `size/font/textAlign/align/verticalAlign`，`auto-size` 接受 `id,enabled`。订阅 `state.textEditing`，交给 `renderer.setTextEditing(description)`；挂载渲染器时提供 `textEditing.onChange/onSelection/onInputContext/onError` 回调，`onOpenLink(url)` 接链接面板的「访问链接」。`onChange` 单向调用编辑层，TipTap 内容和选区是输入权威，视图仅进入时初始化，不随预览回灌。标题写 `name`，其余写 `richText`。远端改位置或尺寸时只叠文字并携新版本重试一次；远端改原文或删除目标时保留草稿，`conflict` 给出纯数据状态，停止自动提交。`isSaving` 表示提交中。正式界面尚未切换，冲突选择界面由后续产品接入。
@@ -395,42 +393,35 @@ HICANVAS_CLIP_BASELINE=.scratch/clip-guard-evidence/baseline-mask.js HICANVAS_CL
 
 每次运行保留原PNG及 `restoration.json`，分别记录相机、页面状态、视口／devicePixelRatio、截图实际倍率与严格整图差异；可取得时另记真实paint缓冲的尺寸和差异。不同分辨率只各自比较前后，不缩放后冒充同一像素来源。失败结果保留实际PID、运行时版本、源码与旧基线指纹；取证本身失败也另记，不覆盖最初失败原因。
 
-切换前的正式性能测量（#585）不用手动挑时段：`node tools/perf-window.mjs` 自己等机器 1 分钟负载降到 12 以下，在占用白板排队并给 himind 让路，再依次跑混合元素（perf-baseline）和笔迹（strokes）两套新旧交替三轮。任一样本开跑前负载超过 15，这一批作废、重新等；48 小时等不到就退出（退出码 3），按约定问用户要夜里的时段。达标退出 0，有不达标退出 1，汇总表写在本工作区 `.scratch/perf-acceptance/<时间>/summary.md`。加 `--try` 只测 500 档一轮，用来确认整条链路接得通，不算正式。
-
-性能基线使用项目锁定版本的 Electron，在后台离屏窗口测量正式构建。先在占用白板登记专用端口，避开其他重任务，再运行（端口按实际登记替换）：
+性能基线使用项目锁定版本的 Electron，在后台离屏窗口只量新版自己的数字，不和旧版比、也不判达标（#587）：切换前和旧版的对照是 #585 的正式测量，结果留在 #585 的评论里；存下的旧数字从来不作对照依据（`架构说明.md` 第 8 节）。先在占用白板登记专用端口，避开其他重任务，再运行（端口按实际登记替换）：
 
 ```sh
 export HICANVAS_PROJECT_DIR="$PWD/.scratch/perf-data/project"
 export HICANVAS_CANVAS_DIR="$PWD/.scratch/perf-data/canvas"
 export HICANVAS_SETTINGS_DIR="$PWD/.scratch/perf-data/settings"
 export HICANVAS_DESKTOP_CONFIG_DIR="$PWD/.scratch/perf-data/desktop"
-npm run build
-npm run perf:baseline -- --port 43326 --load-note "测量期间无其他重任务"
-# 新旧交替：两个端口都须先登记；每档旧、新相邻，各三轮。
-npm run perf:baseline -- --renderer both --port 43326 --preview-port 43328 --load-note "实际同时运行的任务"
-# 兼容原只读观察协议，作同窗对照（不测新版拖动，不用于完整切换验收）。
-npm run perf:baseline -- --renderer both --preview-mode renderer --port 43326 --preview-port 43328
-# 5000档手柄缩放：同目标144×108屏幕像素，同倍率交替三轮。
-npm run perf:baseline -- --renderer both --workload handles --sizes 5000 --port 43326 --preview-port 43328
-# 5000档加3个视频：两版都只让1个在播（旧版另外两个暂停），交替三轮（#181）。
-npm run perf:baseline -- --renderer both --sizes 5000 --videos 3 --port 43326 --preview-port 43328
-# 同一画板两版各按默认播放（旧版三个一起播，新版只播一个），只作参考，不算判定。
-npm run perf:baseline -- --renderer both --sizes 5000 --videos 3 --video-playback default --port 43326 --preview-port 43328
+npm run perf:baseline -- --preview-port 43328 --load-note "测量期间无其他重任务"
+# 兼容原只读观察协议（不测拖动）。
+npm run perf:baseline -- --preview-mode renderer --preview-port 43328
+# 5000档手柄缩放：目标144×108屏幕像素，三轮。
+npm run perf:baseline -- --workload handles --sizes 5000 --preview-port 43328
+# 5000档加3个视频，只让1个在播（#181）。
+npm run perf:baseline -- --sizes 5000 --videos 3 --preview-port 43328
 ```
 
-脚本拒绝缺少上述变量、路径越出本 worktree 的 `.scratch/`、符号链接，以及使用端口 43218/43219。默认 `--renderer legacy` 测旧版正式构建；`preview` 单测新预览，`both` 按「旧 500、新 500、旧 2000、新 2000、旧 5000、新 5000」交替，再重复三轮；后两种须额外指定不同的 `--preview-port`（43300–65535）。新版默认 `--preview-mode editor`，使用既有预览的真实编辑会话和输入状态机，自动运行关闭文件监听；人工预览默认热更新不变。两侧都是正式构建（#585）：旧版用生产 dist，新版在每次运行时把预览页按正式方式打包（约 4 秒，放在本次输出目录里，跑完删掉）再起静态服务，报告里记下两侧宿主；只有两侧都是正式构建的三档三轮交替才算正式对照。可用`HICANVAS_TEST_ELECTRON`指向已有的项目锁定版本Electron，不下载运行时。
+脚本拒绝缺少上述变量、路径越出本 worktree 的 `.scratch/`、符号链接，以及使用端口 43218/43219。只有 `--renderer preview`（默认）可用，`legacy`、`both` 一问就拒绝（#587）。须指定 `--preview-port`（43300–65535）；旧版服务用的 `--port` 已不收。默认 `--preview-mode editor`，使用既有预览的真实编辑会话和输入状态机，自动运行关闭文件监听；人工预览默认热更新不变。每次运行时把预览页按正式方式打包（约 4 秒，放在本次输出目录里，跑完删掉）再起静态服务，报告里记下宿主（#585）。可用`HICANVAS_TEST_ELECTRON`指向已有的项目锁定版本Electron，不下载运行时。
 
 `--dash draw` 将合成画板的几何形状设为手绘线型，默认 `--dash solid`；其余合成规则与测量方法不变。
 
-合成规则、输入轨迹与统计共用：默认500、2000、5000个元素（60%几何、20%文字、20%图片；复用16张本地生成的256×192 PNG），每项2.5秒；`--sizes 500,2000,5000 --runs 3 --duration-ms 2500`可调整，新预览只支持三档。合成资料在导航前准备，每样本新建内存浏览会话，进程和系统文件缓存保持温热。打开从导航开始，到数量、字体、图片解码和双帧就绪，**两版编辑入口都再等真实指针选中同一目标**，不含进程/宿主启动；兼容renderer观察模式仍保留旧版只读ready口径、不测新版拖动。旧版保留可见图片解码口径，新版检查全部图片解码。
+合成规则、输入轨迹与统计共用：默认500、2000、5000个元素（60%几何、20%文字、20%图片；复用16张本地生成的256×192 PNG），每项2.5秒；`--sizes 500,2000,5000 --runs 3 --duration-ms 2500`可调整，新预览只支持三档。合成资料在导航前准备，每样本新建内存浏览会话，进程和系统文件缓存保持温热。打开从导航开始，到数量、字体、图片解码和双帧就绪，**编辑入口再等真实指针选中目标**，不含进程/宿主启动；兼容renderer观察模式只用只读ready口径、不测拖动。全部图片解码完才算就绪。
 
-两版共用中键平移、Ctrl+滚轮缩放和100×70屏幕像素拖动轨迹，输入约120Hz、是离屏帧率60的两倍：与帧率相同时输入和帧的相位决定每帧有没有新输入，两版都会无故掉到30多帧（#188）；某帧没收到新输入的超过5%，样本作废。阶段前重置相机、清除选择；拖动由真实按下选中目标并继续移动，避免低倍率小目标中心误中已选框的缩放手柄。平移/缩放保留原计时边界；拖动的rAF和paint区间在松手前结束，两版一致，提交工作不计入移动帧率。记录仍按下时和松手后的状态，断言新版途中提交调用/版本号/整板快照读取均不增加、实际进入拖动且没有变形，松手只提交一次。新版合成画板仅在内存保存、刷新还原。观察器只读单记录和相机，重置只用于阶段准备，不代替输入；ready已有双帧等待，不重复计时。文字采用共享fontkit排版；字体差异与后备校准随报告保留。图鉴使用固定层序键，两版记录指纹必须相同，不以忽略随机字段放行。
+中键平移、Ctrl+滚轮缩放和100×70屏幕像素拖动轨迹，输入约120Hz、是离屏帧率60的两倍：与帧率相同时输入和帧的相位决定每帧有没有新输入，会无故掉到30多帧（#188）；某帧没收到新输入的超过5%，样本作废。阶段前重置相机、清除选择；拖动由真实按下选中目标并继续移动，避免低倍率小目标中心误中已选框的缩放手柄。平移/缩放保留原计时边界；拖动的rAF和paint区间在松手前结束，提交工作不计入移动帧率。记录仍按下时和松手后的状态，断言途中提交调用/版本号/整板快照读取均不增加、实际进入拖动且没有变形，松手只提交一次。合成画板仅在内存保存、刷新还原。观察器只读单记录和相机，重置只用于阶段准备，不代替输入；ready已有双帧等待，不重复计时。文字采用共享fontkit排版；字体差异与后备校准随报告保留。图鉴使用固定层序键，每个样本记下合成画板的指纹。
 
-`--workload handles --sizes 5000`保留整份5000元素文档，用同一目标与相机倍率，让96×72画布单位目标显示为144×108屏幕像素。调倍率后只选择一次，避免重复点击进入文字编辑，开始前必须处于空闲选择状态。新旧共用约120Hz、40×30屏幕像素角点轨迹，从角点外侧5像素按下；断言宽高增长、位置不动且确实处于缩放模式，期间不提交，测后Esc取消恢复。该负载只判手柄帧率，打开时间仅作上下文；兼容renderer模式不能测手柄。
+`--workload handles --sizes 5000`保留整份5000元素文档，用同一目标与相机倍率，让96×72画布单位目标显示为144×108屏幕像素。调倍率后只选择一次，避免重复点击进入文字编辑，开始前必须处于空闲选择状态。约120Hz、40×30屏幕像素角点轨迹，从角点外侧5像素按下；断言宽高增长、位置不动且确实处于缩放模式，期间不提交，测后Esc取消恢复。该负载只看手柄帧率，打开时间仅作上下文；兼容renderer模式不能测手柄。
 
-分别记录rAF与离屏paint FPS、各轮原值、中位数、帧间隔、逐样本负载和环境。离屏含图像回读且上限60FPS，不等同前台手感。无追踪、两版、规定规模、三轮且每阶段至少2.5秒才标正式；某档打开超过旧版110%或操作低于90%，立即两版各复测一次并以复测为准。完整报告标`measurementComplete:true`，`acceptancePassed`单独表示预算结果；正式预算红灯仍完整保存报告、命令退出1，缺样本、浏览器错误或缺复测一律不能当完成。`baseline`保留三轮，`comparisons`保留最终判断和原始比较，旧`summary`/`comparison`字段仍为三轮结果。输出在`.scratch/perf-results/run-*/`，合成资料结束清理；不作普通CI速度门禁。#64存档数字仅作背景，接线变化以同窗兼容观察组对照，不把旧负载数字当新基线。
+分别记录rAF与离屏paint FPS、各轮原值、中位数、帧间隔、逐样本负载和环境。离屏含图像回读且上限60FPS，不等同前台手感。报告只有新版自己的数字（`summary` 是各档各轮的中位数），不和旧版比、不判达标；缺样本、浏览器错误或外部请求一律不能当完成，完整报告标`measurementComplete:true`。输出在`.scratch/perf-results/run-*/`，合成资料结束清理；不作普通CI速度门禁。#64存档数字仅作背景，不把旧负载数字当新基线。
 
-需要诊断耗时分布时，可在同一隔离环境加 `HICANVAS_PERF_TRACE=1`，例如 `HICANVAS_PERF_TRACE=1 npm run perf:baseline -- --renderer both --sizes 5000 --runs 1 --port 43326 --preview-port 43328 --load-note "诊断追踪，非验收"`。工具通过 Electron 的 Chromium 追踪与 Performance 域，把各阶段时间线写入同一输出目录的 `*.trace.json`，并在样本 `trace.metricsDelta` 中记录脚本、样式和布局耗时及次数；报告 `metadata.diagnosticTracing` 标明是否开启。时间线中的 `hiCanvas-perf-start/end` 标记限定输入阶段；事件可能嵌套、线程可能并行，耗时不能直接相加。开启追踪会明显拖慢运行，测出的帧率不能用来验收；正式对照须关闭该开关。
+需要诊断耗时分布时，可在同一隔离环境加 `HICANVAS_PERF_TRACE=1`，例如 `HICANVAS_PERF_TRACE=1 npm run perf:baseline -- --sizes 5000 --runs 1 --preview-port 43328 --load-note "诊断追踪，非验收"`。工具通过 Electron 的 Chromium 追踪与 Performance 域，把各阶段时间线写入同一输出目录的 `*.trace.json`，并在样本 `trace.metricsDelta` 中记录脚本、样式和布局耗时及次数；报告 `metadata.diagnosticTracing` 标明是否开启。时间线中的 `hiCanvas-perf-start/end` 标记限定输入阶段；事件可能嵌套、线程可能并行，耗时不能直接相加。开启追踪会明显拖慢运行，测出的帧率不能用来验收；正式对照须关闭该开关。
 
 本次浏览器验证使用合成图片与文字，实际操作了新建、重命名、切换和刷新恢复画板，确认 MCP 修改实时显示；模拟保存断网时切换被阻止、恢复后可继续切换。图片结果独立显示并能放入画板，其他画板保持空结果；1440 和 390 像素窗口中检查了浮层布局及 Escape 后焦点恢复。另在独立 REX 测试服务和合成接收程序中，实际操作画板按钮→终端通知→模拟 Agent 领取→原框写回，验证网页、影片和幻灯片流程；这不等于验证真实语言模型的内容质量。浏览器走查尚未接入持续执行的界面守卫；数据、并发、MCP 和保存切换逻辑由回归测试保护。
 
@@ -454,7 +445,7 @@ SVG单份输入/输出各2 MiB、单批原始合计8 MiB；树10000节点/64层�
 
 导入 Cowart `0.1.38`，来源提交 [`38bdafeff47374ddbc11b12bddbc4f1f4cf14587`](https://github.com/zhongerxin/Cowart/tree/38bdafeff47374ddbc11b12bddbc4f1f4cf14587)。保留 Cowart 的 [MIT 许可证](LICENSE) 和原作者版权，拆分原来的大界面文件以便维护。本版未启用 Cowart 自带的遥测发送。
 
-**底层 tldraw 不是 MIT。** 依赖的 5.1.1 版使用[单独许可证](licenses/tldraw.txt)，允许开发/测试，生产环境需要相应授权；保留其官方许可检查和提示，正式交付前须解决授权。该许可证也说明它可能为许可合规收集使用数据。其他依赖遵循各自许可证。
+画板数据沿用 tldraw 的 MIT 数据层（`@tldraw/state`、`state-react`、`store`、`tlschema`、`utils`、`validate`，锁定 5.1.1），许可原文随包，列在应用的第三方许可声明里。tldraw 的受限部分（`tldraw`、`@tldraw/editor`、`@tldraw/assets`）已由 hiCanvas 自己的编辑层、渲染层和界面替换，不再安装，它的许可校验、许可证文件和画面上的未授权提示随之去掉（#587）；受限引用检查守住它们不再回来。其他依赖遵循各自许可证。
 
 ## 项目入口
 

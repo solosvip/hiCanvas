@@ -386,7 +386,7 @@ export function buildAiSlidesGenerationPrompt({ slidesShape, pageCount, userProm
 function buildFilmGenerationPrompt({ holderShape, userPrompt, target, referenceLines = [], canvasContext = {}, alreadyOpenLine }) {
   const { style, duration, muted } = getFilmOptions(holderShape)
   // The style named as the old one named it, in Chinese whatever the interface's language.
-  const [label] = appWords('zh-cn').legacy.films[style.id]
+  const [label] = appWords('zh-cn').films[style.id]
   return [
     '使用 $cowart:cowart-film-gen 生成 AI 影片',
     alreadyOpenLine,

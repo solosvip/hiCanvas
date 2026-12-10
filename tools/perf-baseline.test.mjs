@@ -58,7 +58,8 @@ test('launcher refuses every missing isolation variable before creating data', a
   const env = { ...process.env, ...Object.fromEntries(directoryVariables.map(name => [name, join(root, name)])) }
   for (const name of directoryVariables) {
     const partial = { ...env }; delete partial[name]
-    const run = spawnSync(process.execPath, ['tools/perf-baseline.mjs', '--port', '43326'], { cwd: repositoryRoot, env: partial, encoding: 'utf8', timeout: 5000 })
+    const run = spawnSync(process.execPath, ['tools/perf-baseline.mjs', '--preview-port', '43328'],
+      { cwd: repositoryRoot, env: partial, encoding: 'utf8', timeout: 5000 })
     assert.equal(run.status, 1)
     assert.ok(run.stderr.includes(`未显式设置 ${name}`), run.stderr)
     assert.deepEqual(await readdir(root), [])
@@ -130,41 +131,41 @@ test('statistics preserve slow frames and use medians instead of fastest samples
 
 test('measurement options require a dedicated port and bounded workloads', () => {
   assert.throws(() => parseOptions([], {}), /显式指定/)
-  for (const port of ['43218', '43219', '0']) assert.throws(() => parseOptions(['--port', port], {}), /端口/)
-  assert.throws(() => parseOptions(['--port', '43326', '--sizes', '500,500'], {}), /不重复/)
-  assert.throws(() => parseOptions(['--port', '43326', '--runs', '0'], {}), /runs/)
-  assert.deepEqual(parseOptions(['--port', '43326'], {}).sizes, [500, 2000, 5000])
+  for (const port of ['43218', '43219', '0']) assert.throws(() => parseOptions(['--preview-port', port], {}), /端口/)
+  assert.throws(() => parseOptions(['--port', '43326', '--preview-port', '43328'], {}), /无效参数：--port/, '旧版服务的端口随旧版一起不要了')
+  assert.throws(() => parseOptions(['--sizes', '500,500'], {}), /不重复/)
+  assert.throws(() => parseOptions(['--runs', '0'], {}), /runs/)
+  assert.deepEqual(parseOptions(['--preview-port', '43328'], {}).sizes, [500, 2000, 5000])
 })
 
-test('renderer selection preserves legacy defaults and alternates matched scales and repeats', () => {
-  assert.equal(parseOptions(['--port', '43326'], {}).renderer, 'legacy')
-  const options = parseOptions(['--port', '43326', '--renderer', 'both', '--preview-port', '43328'], {})
+test('只量新版：问旧版或新旧成对一问就拒绝；测量计划按轮次排各档规模（#587）', () => {
+  const options = parseOptions(['--preview-port', '43328'], {})
+  assert.equal(options.renderer, 'preview')
+  for (const renderer of ['legacy', 'both']) {
+    assert.throws(() => parseOptions(['--renderer', renderer, '--preview-port', '43328'], {}), /旧编辑器已拿掉（#587）/)
+  }
   assert.deepEqual(measurementPlan(options).map(({ renderer, count, repeat }) => [renderer, count, repeat]),
-    [1, 2, 3].flatMap(repeat => [500, 2000, 5000].flatMap(count => [['legacy', count, repeat], ['preview', count, repeat]])))
-  assert.deepEqual(measurementPlan({ ...options, renderer: 'preview', sizes: [500], runs: 1 }), [{ renderer: 'preview', count: 500, repeat: 1 }])
+    [1, 2, 3].flatMap(repeat => [500, 2000, 5000].map(count => ['preview', count, repeat])))
+  assert.deepEqual(measurementPlan({ ...options, sizes: [500], runs: 1 }), [{ renderer: 'preview', count: 500, repeat: 1 }])
   for (const args of [
-    ['--renderer', 'unknown'], ['--renderer', 'both'],
-    ['--renderer', 'preview', '--preview-port', '43326'],
+    ['--renderer', 'unknown'], ['--renderer', 'preview'],
     ['--renderer', 'preview', '--preview-port', '43218'],
-    ['--renderer', 'both', '--preview-port', '43328', '--sizes', '123']
-  ]) assert.throws(() => parseOptions(['--port', '43326', ...args], {}))
+    ['--renderer', 'preview', '--preview-port', '43328', '--sizes', '123']
+  ]) assert.throws(() => parseOptions(args, {}))
 })
 
-test('comparison summarizes each renderer separately and never treats unsupported drag as zero FPS', () => {
-  const options = { sizes: [5000], runs: 3, renderer: 'both' }
-  const samples = ['legacy', 'preview'].flatMap(renderer => [1, 2, 3].map(repeat => ({
-    renderer, count: 5000, repeat, openMs: repeat * (renderer === 'legacy' ? 100 : 200), counts: { image: 1000, text: 1000, geo: 3000 }, assetCount: 16,
-    phases: Object.fromEntries(['pan', 'zoom', 'drag'].map(name => [name, renderer === 'preview' && name === 'drag' ? { applicable: false, reason: '新版尚无编辑能力。' }
-      : Object.fromEntries(['raf', 'paint'].map(kind => [kind, { fps: repeat * (renderer === 'legacy' ? 10 : 8), p95FrameMs: repeat * 10 }]))]))
+test('summary takes the medians of each size and never treats unsupported drag as zero FPS', () => {
+  const options = { sizes: [500, 5000], runs: 3, renderer: 'preview' }
+  const samples = [500, 5000].flatMap(count => [1, 2, 3].map(repeat => ({
+    renderer: 'preview', count, repeat, openMs: repeat * (count === 500 ? 100 : 200), counts: { image: 1000, text: 1000, geo: 3000 }, assetCount: 16,
+    phases: Object.fromEntries(['pan', 'zoom', 'drag'].map(name => [name, count === 5000 && name === 'drag' ? { applicable: false, reason: '只读观察不测拖动。' }
+      : Object.fromEntries(['raf', 'paint'].map(kind => [kind, { fps: repeat * 10, p95FrameMs: repeat * 10 }]))]))
   })))
   const result = summarizeSamples(samples, options)
-  assert.equal(result.summary.length, 2)
-  assert.deepEqual(result.summary.map(s => s.medianOpenMs), [200, 400])
-  assert.deepEqual(result.summary[1].phases.drag, { applicable: false, reason: '新版尚无编辑能力。' })
-  assert.equal(result.comparison[0].panPaintRatio, .8)
-  assert.equal(result.comparison[0].zoomPaintRatio, .8)
-  assert.equal(result.comparison[0].openRatio, 2)
-  assert.equal(result.comparison[0].dragPaintRatio, null)
+  assert.deepEqual(Object.keys(result), ['summary'], '没有和旧版的比例')
+  assert.deepEqual(result.summary.map(s => [s.count, s.medianOpenMs, s.samples]), [[500, 200, 3], [5000, 400, 3]])
+  assert.deepEqual(result.summary[0].phases.pan.paint, { medianFps: 20, medianP95FrameMs: 20 })
+  assert.deepEqual(result.summary[1].phases.drag, { applicable: false, reason: '只读观察不测拖动。' })
   assert.throws(() => summarizeSamples(samples.slice(1), options), /样本/)
   assert.throws(() => summarizeSamples([...samples.slice(0, -1), samples.at(-2)], options), /样本/)
   const inconsistent = structuredClone(samples)
@@ -190,7 +191,7 @@ test('preview readiness requires every decoded image and propagates public hook 
   assert.equal(frames, 0, '预览 ready 已等待双帧，不得重复计时')
   assert.equal(decodes, 0, '公开钩子已确认全部解码，不重复解码')
   assert.equal(observer.canDrag, false)
-  assert.equal(pageObserver('legacy').canDrag, true)
+  assert.throws(() => pageObserver('legacy'), /未知页面观察实现/)
   assert.deepEqual(runInNewContext(`(${observer.getCamera})()`, { window: { __HICANVAS_RENDERER_PREVIEW__: {
     getCamera: () => ({ x: 10, y: 20, z: .5 }), getState: () => { throw new Error('逐帧不应全量统计画面') }
   } } }), { x: 10, y: 20, z: .5 })
@@ -214,9 +215,9 @@ test('browser camera installation returns a clonable value and zoom checks remai
 })
 
 test('性能线型参数默认实线，只允许实线或手绘，画板内容与统计不被改写', () => {
-  assert.equal(parseOptions(['--port', '43326'], {}).dash, 'solid')
-  assert.equal(parseOptions(['--port', '43326', '--dash', 'draw'], {}).dash, 'draw')
-  assert.throws(() => parseOptions(['--port', '43326', '--dash', 'dotted'], {}), /dash/)
+  assert.equal(parseOptions(['--preview-port', '43328'], {}).dash, 'solid')
+  assert.equal(parseOptions(['--preview-port', '43328', '--dash', 'draw'], {}).dash, 'draw')
+  assert.throws(() => parseOptions(['--dash', 'dotted'], {}), /dash/)
   const solid = createFixture(500), drawn = createFixture(500, solid.snapshot, undefined, { dash: 'draw' })
   assert.deepEqual(drawn.viewState, solid.viewState)
   assert.deepEqual(drawn.counts, solid.counts)
@@ -233,9 +234,8 @@ test('性能线型参数默认实线，只允许实线或手绘，画板内容�
 
 // It builds the preview for production first: about 12 seconds on the Mac, past the runner's 15 on the cloud's
 // machines (#599), so it is given two minutes.
-test('混合元素新版一侧用正式构建：页面是打包后的，合成资料照样供给；不是正式构建的预览不算正式对照（#585）', { timeout: 120_000 }, async t => {
+test('混合元素测量的新版用正式构建：页面是打包后的，合成资料照样供给（#585）', { timeout: 120_000 }, async t => {
   const { startProductionRendererPreview } = await import('./renderer-preview.mjs')
-  const { isFormalComparison } = await import('./perf/comparison.mjs')
   await mkdir(join(repositoryRoot, '.scratch'), { recursive: true })
   const outputDir = await mkdtemp(join(repositoryRoot, '.scratch/perf-production-preview-'))
   t.after(() => rm(outputDir, { recursive: true, force: true }))
@@ -248,7 +248,4 @@ test('混合元素新版一侧用正式构建：页面是打包后的，合成�
   const fixture = await (await fetch(`${preview.url}/__renderer_fixture?count=500&dash=solid`)).json()
   assert.equal(fixture.count, 500)
   assert.equal((await fetch(`${preview.url}/__renderer_fixture?count=7`)).status, 400)
-  const options = parseOptions(['--renderer', 'both', '--port', '43392', '--preview-port', '43393'], {})
-  assert.equal(isFormalComparison(options, false, true), true)
-  assert.equal(isFormalComparison(options, false, false), false, '开发服务器上的新版不算正式')
 })

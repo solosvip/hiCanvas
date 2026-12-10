@@ -13,7 +13,7 @@ import { still } from './steps.mjs'
 // asked to, and where each thing found is first found, always.
 const skip = '[data-shape-id], iframe'
 const key = finding => `${finding.kind} ${finding.where} ${finding.text}`
-// The page takes the board's address once open, which has no `lang=en` (src/new-editor/switch.js):
+// The page takes the board's address once open, which has no `lang=en` (src/new-editor/opening.js):
 // a step that reloads it opens it again in English.
 const reload = "location.replace(location.href + (location.search ? '&' : '?') + 'lang=en')"
 

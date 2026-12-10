@@ -4,7 +4,7 @@ import { pageObserver, cameraReaderScript } from '../perf/observers.mjs'
 import { startFrames, stopFrames } from '../perf/frame-probe.mjs'
 import { summarizeFrames } from '../perf/config.mjs'
 
-// #85: same native 60Hz trajectories for both editors. Unlike #64's middle-pan
+// #85: native 60Hz trajectories. Unlike #64's middle-pan
 // and fixed-anchor wheel workload, this measures H hand-pan and a moving pinch
 // center. Archived #64 FPS is context, not an acceptance baseline. One wheel
 // stream avoids Chromium coalescing interleaved plain/Ctrl modifier streams.
