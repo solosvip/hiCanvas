@@ -20,6 +20,9 @@ test('开发版外壳只用自己的目录、技能目录和端口，不顶替�
   assert.doesNotMatch(plist, /CFBundleURLTypes|CFBundleURLSchemes|hicanvas</)
   assert.match(plist, /<key>CFBundleShortVersionString<\/key><string>1\.2\.3<\/string>/)
   assert.match(plist, /<key>LSMinimumSystemVersion<\/key><string>26\.0<\/string>/)
+  // The development build loads the content pages' *.localhost origins as the packed app does (#654).
+  assert.match(plist, /<key>NSAppTransportSecurity<\/key><dict><key>NSExceptionDomains<\/key><dict><key>localhost<\/key><dict>/)
+  assert.doesNotMatch(plist, /NSAllowsArbitraryLoads/)
   // The system's own menu items and buttons come in the computer's language, as Electron's did.
   assert.ok(['en', 'zh_CN', 'zh_TW'].every(language => shellLocalizations.includes(language)))
   assert.match(plist, /<key>CFBundleLocalizations<\/key><array><string>af<\/string>/)

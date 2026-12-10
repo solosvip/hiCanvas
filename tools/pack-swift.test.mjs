@@ -24,6 +24,8 @@ test('打出的 Swift 版用正式应用的身份、接 hicanvas: 链接、最�
   const read = JSON.parse(execFileSync('/usr/bin/plutil', ['-convert', 'json', '-o', '-', join(folder, 'Info.plist')], { encoding: 'utf8' }))
   assert.deepEqual(read.CFBundleURLTypes, [{ CFBundleURLName: 'hiCanvas canvas', CFBundleURLSchemes: ['hicanvas'] }])
   assert.equal(read.CFBundleShortVersionString, '1.2.3')
+  // Plain http to *.localhost alone, where the content pages are (#654): nothing broader.
+  assert.deepEqual(read.NSAppTransportSecurity, { NSExceptionDomains: { localhost: { NSIncludesSubdomains: true, NSExceptionAllowsInsecureHTTPLoads: true } } })
 })
 
 test('MCP 启动器用包里的 Node 跑包里的 MCP，参数原样转交，不靠电脑上装的 Node', t => {
