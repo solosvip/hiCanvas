@@ -3,6 +3,8 @@ import { prepareSlidesProbe, slidesSmoke } from './slides-smoke.mjs'
 import { frameSmoke } from './frame-smoke.mjs'
 import { prepareVideoProbe, videoSmoke } from './video-smoke.mjs'
 import { mediaCleanupSmoke } from './media-cleanup-smoke.mjs'
+import { imageImportSmoke, prepareImageProbe } from './image-smoke.mjs'
+import { svgImportSmoke, svgSecuritySmoke } from './svg-smoke.mjs'
 import { snappingSmoke } from './snapping-smoke.mjs'
 import { noteSmoke } from './note-smoke.mjs'
 import { connectionSmoke } from './connection-smoke.mjs'
@@ -125,7 +127,19 @@ const suites = [
     guardCalls: context => context.prepared.calls,
   }),
   suite('framesOnly', 'frames', 'gallery=frame-interaction&edgeScrolling=0', [sample('frames', frameSmoke)]),
-  legacy('imagesOnly'),
+  // Its SVG security sample opens a window of its own that counts every request (an audit), as the
+  // legacy branch did; the image window stays the one a failure pictures.
+  suite('imagesOnly', 'image-import', 'gallery=image-import&edgeScrolling=0', [
+    sample('images', imageImportSmoke, context => [context.manifest.imageFiles]),
+    {
+      ...sample('svg', svgImportSmoke, context => [context.manifest.imageFiles]),
+      svgSecurity: ({ createWindow, manifest }) => svgSecuritySmoke(createWindow, new URL(manifest.url).origin, manifest.svgSecurity, manifest.output),
+    },
+    sample('mediaCleanup', mediaCleanupSmoke, context => [context.manifest.imageFiles]),
+  ], {
+    prepare: context => prepareImageProbe(context.window, context.clipboard),
+    guardKey: 'clipboardCalls', guardCalls: context => context.prepared.clipboardCalls,
+  }),
   suite('videosOnly', 'videos', 'gallery=videos&edgeScrolling=0', [
     sample('videos', videoSmoke, context => [context.manifest.videoFiles]),
     sample('mediaCleanup', mediaCleanupSmoke, context => [context.manifest.videoFiles, 'video']),

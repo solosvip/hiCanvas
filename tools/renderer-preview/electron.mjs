@@ -15,7 +15,7 @@ import { selectionSmoke } from './selection-smoke.mjs'
 import { creationSmoke } from './creation-smoke.mjs'
 import { measureSelectionPointer } from './selection-perf.mjs'
 import { externalSamples } from './external-samples.js'
-import { imageSmoke, prepareImageProbe, imageImportSmoke } from './image-smoke.mjs'
+import { imageSmoke } from './image-smoke.mjs'
 import { prepareVideoProbe, videoSmoke } from './video-smoke.mjs'
 import {filmSmoke} from '../content-host/film-smoke.mjs'
 import {channelSmoke} from '../content-host/channel-smoke.mjs'
@@ -25,8 +25,6 @@ import { checkCameraGeometry } from './camera-geometry-guard.mjs'
 import { checkOpaqueBorderCut } from './clip-negative-guard.mjs'
 import { noteSmoke } from './note-smoke.mjs'
 import { richTextSmoke } from './rich-text-smoke.mjs'
-import { svgImportSmoke, svgSecuritySmoke } from './svg-smoke.mjs'
-import { mediaCleanupSmoke } from './media-cleanup-smoke.mjs'
 import { embedsSmoke, prepareEmbedsProbe } from './embeds-smoke.mjs'
 import { resizeWindow } from './resize-window.mjs'
 import { collectAfterEachLoad } from './renderer-memory.mjs'
@@ -133,7 +131,8 @@ async function run() {
     app.dock?.hide()
     if (await runNativeSuite(selectNativeSuite(manifest), {
       manifest, samples, errors, blocked, clipboard, cameraLayoutProbe,
-      createWindow: key => (window = createWindow(key)),
+      // A window with an audit (the SVG security sample's) is a side window it closes itself.
+      createWindow: (key, audit) => audit ? createWindow(key, audit) : (window = createWindow(key)),
     })) {
       window.destroy(); app.exit(0); return
     }
@@ -155,19 +154,6 @@ async function run() {
       check(simulated.some(item => item.service === 'G06' && item.local === `${origin}/tools/renderer-preview/fake-embed.html?service=G06`), '编码后的Figma没有指向本地假页')
       check(!errors.length && !blocked.length && !clipboardCalls.length, JSON.stringify({ errors, blocked, clipboardCalls }))
       await writeFile(manifest.result, JSON.stringify({ pid: process.pid, fingerprint: manifest.fingerprint, samples, mainProof, browserProof, guarded, errors, blocked, simulated, clipboardCalls, runtime: process.versions }, null, 2)); window.destroy(); app.exit(0); return
-    }
-    if (manifest.imagesOnly) {
-      const clipboardCalls = []
-      for (const name of Object.keys(clipboard)) if (typeof clipboard[name] === 'function') clipboard[name] = () => { clipboardCalls.push(name); throw new Error(`System clipboard blocked: ${name}`) }
-      window = createWindow('image-import')
-      await prepareImageProbe(window)
-      await window.loadURL(`${manifest.url}/?gallery=image-import&edgeScrolling=0`)
-      await until(async () => { const s = await state(); if (s?.error) throw new Error(s.error); return s?.ready })
-      samples.push({ images: await imageImportSmoke(window, manifest.output, manifest.imageFiles) })
-      samples.push({ svg: await svgImportSmoke(window, manifest.output, manifest.imageFiles), svgSecurity: await svgSecuritySmoke(createWindow, origin, manifest.svgSecurity, manifest.output) })
-      samples.push({ mediaCleanup: await mediaCleanupSmoke(window, manifest.output, manifest.imageFiles) })
-      check(!errors.length && !blocked.length && !clipboardCalls.length, JSON.stringify({ errors, blocked, clipboardCalls }))
-      await writeFile(manifest.result, JSON.stringify({ samples, errors, blocked, clipboardCalls, runtime: process.versions }, null, 2)); window.destroy(); app.exit(0); return
     }
     if(manifest.contentFilmOnly){
       window=createWindow('content-film')

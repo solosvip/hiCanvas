@@ -5,7 +5,8 @@ import { svgDimensions, svgAttacks } from './svg-fixtures.js'
 
 const check = (value, message) => { if (!value) throw new Error(message) }
 export async function svgSecuritySmoke(createWindow, origin, config, output) {
-  const audit = { blocked: [], errors: [], executions: [], requests: [] }, window = createWindow('svg-security', audit)
+  // Awaited: a WebKit window opens its page asynchronously (webkit-suite.mjs).
+  const audit = { blocked: [], errors: [], executions: [], requests: [] }, window = await createWindow('svg-security', audit)
   const board = await (await fetch(origin + '/__renderer_fixture?gallery=image-import')).json()
   const api = async args => {
     const response = await fetch(`${origin}/api/canvas/reference?conversation=${board.conversationId}`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-hicanvas-client': '1' }, body: JSON.stringify(args) })
@@ -41,7 +42,7 @@ export async function svgSecuritySmoke(createWindow, origin, config, output) {
     const result = { positive, clean: results, audit }
     await writeFile(join(output, 'svg-security.json'), JSON.stringify(result, null, 2))
     return result
-  } finally { window.destroy() }
+  } finally { await window.destroy() }
 }
 
 export async function svgImportSmoke(window, output, files) {

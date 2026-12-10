@@ -15,13 +15,14 @@ const priority = [
   'lasersOnly', 'erasersOnly', 'drawOnly', 'creationOnly', 'selectionSemanticsOnly', 'keyboardOnly', 'handlesOnly', 'contentFilmOnly',
   'contentChannelOnly', 'contentSecurityOnly', 'cameraOnly', 'selectionOnly'
 ]
-const legacy = new Set(['embedsOnly', 'imagesOnly', 'contentFilmOnly', 'contentChannelOnly', 'contentSecurityOnly', 'selectionOnly'])
+const legacy = new Set(['embedsOnly', 'contentFilmOnly', 'contentChannelOnly', 'contentSecurityOnly', 'selectionOnly'])
 const contracts = [
   ['resourceConflictsOnly', 'resource-conflicts', 'gallery=image-import&edgeScrolling=0&reduceMotion=1&resourceConflicts=1', [['resourceConflicts']]],
   ['shapeLinksOnly', 'shape-links', 'gallery=shape-links&edgeScrolling=0', [['shapeLinks']]],
   ['focusOnly', 'focus-keys', 'gallery=focus-keys&edgeScrolling=0', [['focus']], ['runtime', 'sourceHash']],
   ['slidesOnly', 'slides', 'gallery=slides&edgeScrolling=0', [['slides', 'guards']], ['runtime', 'sourceHash']],
   ['framesOnly', 'frames', 'gallery=frame-interaction&edgeScrolling=0', [['frames']]],
+  ['imagesOnly', 'image-import', 'gallery=image-import&edgeScrolling=0', [['images'], ['svg', 'svgSecurity'], ['mediaCleanup']]],
   ['videosOnly', 'videos', 'gallery=videos&edgeScrolling=0', [['videos'], ['mediaCleanup']]],
   ['snappingOnly', 'snapping', 'gallery=snapping&snapping=1&edgeScrolling=0', [['snapping']]],
   ['notesOnly', 'note-editing', 'gallery=note-editing&edgeScrolling=0', [['notes']]],
@@ -128,7 +129,7 @@ async function fixture(t, options = {}) {
 
 test('没有登记或选中保留分支时不创建窗口、不写结果', async t => {
   const f = await fixture(t)
-  for (const suite of [undefined, { flag: 'imagesOnly', legacy: true }]) assert.equal(await runNativeSuite(suite, f.context), false)
+  for (const suite of [undefined, { flag: 'embedsOnly', legacy: true }]) assert.equal(await runNativeSuite(suite, f.context), false)
   assert.deepEqual(f.events, [])
   await assert.rejects(f.report, { code: 'ENOENT' })
 })
@@ -383,4 +384,19 @@ test('所有原生专项均保持离屏隐藏视图与相同沙箱权限', async
     assert.equal(captured.webPreferences.contextIsolation, true, key)
     assert.equal(captured.webPreferences.nodeIntegration, false, key)
   }
+})
+
+test('图片检查入表（#622）：准备时锁住 Electron 主进程的剪贴板，调用一次记一次并拒绝；在 WebKit 里没有主进程剪贴板，只装页面守卫', async () => {
+  const suite = selectNativeSuite({ imagesOnly: true }), sent = []
+  const window = {
+    async loadURL(url) { sent.push(['load', url]) },
+    webContents: { on() {}, debugger: { attach() {}, async sendCommand(method) { sent.push([method]) } } },
+  }
+  const clipboard = { readText() { assert.fail('真的剪贴板不许读') }, writeText() { assert.fail('真的剪贴板不许写') } }
+  const prepared = await suite.prepare({ window, clipboard })
+  assert.throws(() => clipboard.readText(), /System clipboard blocked: readText/)
+  assert.deepEqual(suite.guardCalls({ prepared }), ['readText'])
+  assert.deepEqual(sent.map(([what]) => what).slice(-1), ['Page.addScriptToEvaluateOnNewDocument'])
+  assert.deepEqual((await suite.prepare({ window })).clipboardCalls, [])
+  assert.equal(suite.guardKey, 'clipboardCalls')
 })
