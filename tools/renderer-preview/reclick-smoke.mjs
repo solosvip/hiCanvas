@@ -93,7 +93,10 @@ export async function reclickSmoke(target, output, part) {
     for (let i = 0; i < 2 && (await selection())[0].length; i++) await press('Escape')
     await click([380, 460])
     await click([380, 460], SHIFT); equal([await edits(), ...await selection()], [null, [], 'page:page'], '按着 Shift 取消'); await click([380, 460]); await click([600, 460], SHIFT); equal(await selection(), [['b', 'c'], 'page:page'], '两个')
-    await click([380, 460]); equal([await edits(), ...await selection()], [null, ['b'], 'page:page'], '点其中一个只选它'); await click([380, 460]); equal(await edits(), 'b', '再点就写字'); equal(await caret(), 1, '光标'); await calm()
+    await click([380, 460]); equal([await edits(), ...await selection()], [null, ['b'], 'page:page'], '点其中一个只选它')
+    // 380 is the middle of the B, which WebKit on Linux puts the caret before (#622): the click is on its right.
+    { const [b] = await letters('B', 'b'); await click([(b[0] + b[2] * 3) / 4, 460]) }
+    equal(await edits(), 'b', '再点就写字'); equal(await caret(), 1, '光标'); await calm()
     await apart(); await move([380, 460]); await down([380, 460]); await move([386, 460], { buttons: 1, button: 'left' }); equal((await state()).mode, 'dragging', '移过 4 像素是拖动'); await press('Escape'); await up([386, 460]); equal(await edits(), null, '拖动不写字')
     await click([600, 460]); await press('Enter'); equal([await edits(), await caret()], ['c', ALL], 'Enter 全选'); await calm(); await click(BLANK); await double([600, 460]); equal([await edits(), await caret()], ['c', ALL], '双击全选'); await calm(); await click(BLANK)
     // Fingers as well.
