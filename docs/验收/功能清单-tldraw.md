@@ -280,7 +280,7 @@ G05–G22 各自是一种服务。触发均为「主菜单 → 插入嵌入（Mo
 | H07 | 适合全部内容 | 缩放/视图菜单；Shift+1 | 当前页全部内容进入视口 | `U/context/actions.tsx#ActionsProvider(zoom-to-fit)` | 是（H4、H6） |
 | H08 | 适合所选 | 缩放/视图菜单；Shift+2 | 将选择范围放入视口 | `U/context/actions.tsx#ActionsProvider(zoom-to-selection)` | 是（H4、H6） |
 | H09 | 缩放工具 | 按 Z；单击或拖框；Alt 反向 | 点击缩放或缩放到框选区域，结束回原工具 | `U/context/actions.tsx#ActionsProvider(select-zoom-tool)`；`T/tools/ZoomTool/childStates/ZoomBrushing.ts#ZoomBrushing` | 是（H1、H4） |
-| H10 | 快速缩放概览 | Shift+Z/缩放工具中按 Shift，移动指针后释放 | 临时展示全局；释放返回原视口或移到新的区域 | `T/tools/ZoomTool/childStates/ZoomQuick.ts#ZoomQuick` | 是（H1、H4） 2026-11-25 运行中的旧版按上述方式未能触发（步骤见 #85），新版暂不实现，验收时由用户确认是否需要。 |
+| H10 | 快速缩放概览 | Shift+Z/缩放工具中按 Shift，移动指针后释放 | 临时展示全局；释放返回原视口或移到新的区域 | `T/tools/ZoomTool/childStates/ZoomQuick.ts#ZoomQuick` | 是（H1、H4） 2026-11-25 运行中的旧版按上述方式未能触发（步骤见 #85），新版暂不实现；用户 2026-12-09 在试用验收页上定先不做（#586）。 |
 | H11 | 小地图 | 导航面板展开小地图；点击/拖动/双击、滚轮；Shift 拖动 | 显示内容概览；双击将目标置中，Shift 拖动锁定单轴，滚轮沿用画布导航规则；可折叠 | `U/components/NavigationPanel/DefaultNavigationPanel.tsx#DefaultNavigationPanel`；`U/components/Minimap/DefaultMinimap.tsx#DefaultMinimap`；`U/components/Minimap/MinimapManager.ts#MinimapManager(minimapScreenPointToPagePoint)` | 是（H6）；小窗口按断点隐藏 |
 | H12 | 返回内容 | 平移到作品全在视口外 → 返回内容按钮 | 回到选择或当前页内容，缩放不过度放大 | `U/context/actions.tsx#ActionsProvider(back-to-content)`；`U/components/HelperButtons/DefaultHelperButtons.tsx#DefaultHelperButtons` | 是（H4、H6） |
 | H13 | 吸附偏好 | 主菜单 → 偏好 → 吸附 | 保存 isSnapMode，影响直接变换 | `U/components/MainMenu/DefaultMainMenuContent.tsx#PreferencesGroup`；`U/context/actions.tsx#ActionsProvider(toggle-snap-mode)` | 是（H4、H6、H8） |
@@ -2619,3 +2619,61 @@ Val Town 官网写着 2027-01-10 关停，用户定现在就拿掉，不等到�
 | --- | --- |
 | 原生 `embed-dialog` 检查：建好 Desmos 嵌入后选着它，主菜单「编辑」每一行（含「转成书签」）的有无、变灰、键、位置和颜色，浅色深色都和旧版相等，只有菜单宽度按各自的字——防这一行掉了或排错位置；故意改坏一个旧版读数时这项检查会报错。`tools/ui-main-menu.test.mjs`：认得出服务的书签有「转成嵌入」、认不出的没有——防书签转嵌入的入口丢了 | 阶段 6 切换后在桌面应用里：设置 → AI 接入，按上面几步看部署、复制接入指令和更改目录 |
 
+## 阶段 6 用户试用验收（#586，2026-12-09）
+
+用户在试用版 0.0.320 上按本机验收页逐条验，2026-12-09 交回结论：主清单 42 条里通过 10 条、跳过 32 条、有问题 0 条。另有 37 条手感项放在「日常用着留意」，用户没有报问题。跳过的是用户没有验，不算通过；它们的自动检查照旧在仓库里守着，切换后用着发现问题再记工单。
+
+「涉及条目」沿用验收页的写法；「清单」一栏说条目在哪份清单里：tldraw 指本清单，Cowart 指 `功能清单-cowart-hicanvas.md`，两份指两份都有。
+
+| 验收项 | 内容 | 涉及条目 | 清单 | 结论 |
+| --- | --- | --- | --- | --- |
+| N1 | 设置面板的新样子 | H03 · #607 | Cowart | 通过 |
+| A1 | 用中文输入法写字并加格式 | E08–E19（编辑中） | tldraw | 通过 |
+| A2 | 便签的创建、四向续写和输入法 | A06、B33、B34（便签） | 两份 | 通过 |
+| A3 | 标注：拖出箭头后用输入法写字 | C08（Cowart） | Cowart | 通过 |
+| A4 | 输入法组字时按快捷键不抢字 | I12 及各处输入保护 | tldraw | 通过 |
+| A5 | 对话框和小输入框里用输入法 | E20、G01、F11、F17、C05 | 两份 | 通过 |
+| B1 | 便签复制到备忘录再贴回 | F01、F02 | tldraw | 通过 |
+| B2 | 别的软件里带格式的文字贴到画布 | E19、F05、F06 | tldraw | 用户跳过，未验 |
+| B3 | 带格式的文字贴进正在写的字 | E19（编辑中粘贴） | tldraw | 用户跳过，未验 |
+| B4 | 从别的软件复制图片、SVG、视频文件再粘贴 | F07、F08、F19 | tldraw | 用户跳过，未验 |
+| B5 | 用系统选文件框和拖入放日常图片、SVG、视频 | A12、F07、F08、F12、F20 | tldraw | 用户跳过，未验 |
+| B6 | 从别的软件复制网址和 iframe 代码 | F10、G23 | tldraw | 用户跳过，未验 |
+| B7 | 从 Excalidraw 粘贴基础图形 | F09 | tldraw | 用户跳过，未验 |
+| B8 | 复制成 PNG、SVG 粘到别的应用 | F23、F24 | tldraw | 用户跳过，未验 |
+| B9 | 焦点停在按钮上时复制粘贴和便签续建 | F01–F03、B33 | tldraw | 用户跳过，未验 |
+| C18 | 触控板和鼠标看画板 | H01、H02 | tldraw | 用户跳过，未验 |
+| D5 | 鼠标光标 | 画板光标 | tldraw | 用户跳过，未验 |
+| E1 | 用 VoiceOver 读画板 | I01、I07、I08、F17 | tldraw | 用户跳过，未验 |
+| E2 | 对话框和嵌入的键盘、读屏 | G01、G02、E20 | tldraw | 用户跳过，未验 |
+| F1 | 导出后在别的应用里打开 | F25–F29、F22 | tldraw | 用户跳过，未验 |
+| F2 | 打印 | F31 | tldraw | 用户跳过，未验 |
+| G1 | 设置里的 AI 接入：状态和复制接入指令（桌面应用） | H41 | Cowart | 用户跳过，未验 |
+| G2 | AI 接入：更改目录、取消、旧位置变链接（桌面应用） | H39 | Cowart | 用户跳过，未验 |
+| G3 | 装上试用版后 Skill 跟着升级 | H38、H40 | Cowart | 用户跳过，未验 |
+| G4 | 用自己的真实模型生图 | C07、H18、H21 | Cowart | 用户跳过，未验 |
+| G5 | 图片按标注修改（真实模型） | C09、C10 | Cowart | 用户跳过，未验 |
+| G6 | 交给你接入的 AI 做网页、影片、幻灯片 | C11、C12、C15、C16、C21、C29、C34 | Cowart | 用户跳过，未验 |
+| G8 | AI 在别处写画板时扁平化 | F30 | tldraw | 用户跳过，未验 |
+| G9 | 英文界面下 AI 不给名字时的默认名 | 界面语言 | tldraw | 用户跳过，未验 |
+| H2 | 演示幻灯片和全屏播放 | C32、C33 | 两份 | 用户跳过，未验 |
+| H3 | 幻灯片跨应用复制 | C30、F03 | 两份 | 用户跳过，未验 |
+| H4 | 导出影片 MP4、幻灯片和网页 HTML 在外部打开 | C17、C26、C36 | Cowart | 用户跳过，未验 |
+| I1 | 和嵌入的真实网页互动 | G02 | tldraw | 用户跳过，未验 |
+| I2 | GitHub Gist 嵌入 | G16 | tldraw | 用户跳过，未验 |
+| I3 | 书签从真实网站取标题、改网址 | F10、F11 | tldraw | 用户跳过，未验 |
+| I5 | 点链接用系统浏览器打开 | E18、E20 | tldraw | 用户跳过，未验 |
+| J1 | 手写笔画笔迹 | A03、A10、A36 | tldraw | 用户跳过，未验 |
+| J2 | 退出手写笔模式 | H28 | tldraw | 用户跳过，未验 |
+| J3 | 用手指操作（触屏） | A01、B14、F13 | tldraw | 用户跳过，未验 |
+| K1 | 桌面应用的菜单跟着语言变 | 界面语言（桌面外壳） | tldraw | 通过 |
+| K2 | 菜单、关窗、Dock 重开、退出前保存 | H36 | Cowart | 通过 |
+| K3 | 关窗后生成继续、AI 打开画板窗口 | H26、H37、M10 | Cowart | 通过 |
+
+同一页上用户定的事：
+- 快速缩放看全局（H10）：先不做，见 H10 行。
+- 从 Excalidraw 粘贴的其他颜色：换成画板里最接近的颜色，#613 已做（v0.0.323），见 F09 的转换表说明。
+- 清掉 0.0.317、0.0.318 两个旧安装包：已删。0.0.16（切换前备份）和 0.0.320 留着；0.0.316 当时没列在验收页上，也还留着。
+- 正式切换以后的退路：同意。应用里不再能换回旧编辑器，新版出了挡事的问题时装回切换前备份的 0.0.16；规则已在 #587 里照改。
+
+用户随后（2026-12-09）定：正式切换（#588）先停，先把桌面外壳从 Electron 换成 Swift＋系统 WebKit（#375），做好后新编辑器和新外壳一起装成正式版。
