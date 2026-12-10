@@ -221,8 +221,8 @@ export async function focusSmoke(target, output) {
       check(await evaluate('document.querySelector("video").readyState>=1&&document.querySelector("video").paused'), '视频保护需要已载入且暂停的前提')
       await key('K', [], 'k'); await key('Space', [], ' ')
       check((await state()).toolId === 'select' && (await state()).temporaryTool === null, '真实视频K/Space泄漏画布')
-      // WebKit's own video controls do not take Space (Chromium's play): whether the board should is #651, which brings
-      // back the wait here for the video to play.
+      // Space plays it: Chromium's own controls do so, WebKit's do not and the board's video does it for them (#651).
+      await until(() => evaluate('!document.querySelector("video").paused'), 'video Space')
       check((await state()).revision === '0', '播放进度不应修改画板')
       await remember('actual-video-k-space')
     }

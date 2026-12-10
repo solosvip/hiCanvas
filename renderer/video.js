@@ -3,6 +3,7 @@ import { useValue } from '@tldraw/state-react'
 import { videoSource } from './video-source.js'
 import { MediaPlaceholder } from './media-placeholder.js'
 import { useRenderWords } from './language.js'
+import { playOnSpace } from './video-space.js'
 
 export function Video({ scene, shape }) {
   const words = useRenderWords()
@@ -29,6 +30,8 @@ export function Video({ scene, shape }) {
     apply(); node.addEventListener('loadedmetadata', apply)
     return () => node.removeEventListener('loadedmetadata', apply)
   }, [src, current.time, current.playing])
+  // With its controls showing, Space plays and pauses it in WebKit too (#651).
+  useEffect(() => interacting && ref.current ? playOnSpace(ref.current) : undefined, [interacting, src])
   const report = event => scene.onVideoInput?.({ type: 'playback', event: event.type, id: shape.id, assetId: shape.props.assetId, time: event.currentTarget.currentTime, playing: !event.currentTarget.paused })
   const broken = !src || failed === src
   return h('div', { 'data-video-state': broken ? 'missing' : 'ready', ...(interacting && { 'data-canvas-input-owner': 'video' }), style: { position: 'relative', width: shape.props.w, height: shape.props.h, overflow: 'hidden', pointerEvents: interacting ? 'auto' : 'none', background: broken ? undefined : 'var(--color-placeholder-surface)' } },
