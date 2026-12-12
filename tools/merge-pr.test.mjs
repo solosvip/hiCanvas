@@ -3,7 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { listedSelection, cloudVerdict, localVerdict, mainVerdict, mergePr, nextVersions, versionVerdict, worktreeOf } from './merge-pr.mjs'
-import { stopped } from './merge-guard.mjs'
+import { repoSlug, stopped } from './merge-guard.mjs'
 
 // A pull request goes into main only through tools/merge-pr.mjs, which checks what used to
 // rest on whoever merged remembering it (#336).
@@ -120,4 +120,31 @@ test('合并闸门：本机检查按分支自己的名单和规则挑——在�
   await ready.merge()
   assert.ok(ready.calls.includes(`/wt/a: ${process.execPath} tools/run-native-checks.mjs --where local --list`), '在分支工作区里用它自己的工具')
   await assert.rejects(repo({ listed: some }).merge(), /还没在这份代码上跑过：text、typing-1[\s\S]*renderer\/text\.js/)
+})
+
+// The gate looks after hiCanvas only (#667): a session here also merges and pushes for other
+// projects, whose own rules may merge with gh pr merge; tools/merge-pr.mjs cannot merge them.
+test('合并闸门：只管 hiCanvas 自己，别的仓库的合并和推送放行；认不出目标的照旧拦', () => {
+  const seen = []
+  const ours = target => {
+    seen.push(target)
+    return target.repo ? repoSlug(target.repo) === 'solosvip/hicanvas' : !/other/.test(target.dir ?? '')
+  }
+  const onMain = () => 'main', onBranch = () => 'feat/a'
+  const passing = [
+    'gh pr merge 339 -R solosvip/histyle-next --merge', 'gh pr merge 9 --repo=solosvip/other', 'cd /x/other && gh pr merge 9 --merge',
+    'gh api -X PUT repos/solosvip/other/pulls/9/merge', 'git -C /x/other push origin main', 'git -C "/x/other repo" push',
+    "cd '/x/other' && git push origin v0.0.9", 'gh release create v1.0.0 -R solosvip/other']
+  for (const command of passing) assert.equal(stopped(command, onMain, () => 'x', ours), null, command)
+  const stopping = [
+    'gh pr merge 9 --merge', 'gh pr merge 9 -R solosvip/hiCanvas', 'gh pr merge 9 --repo github.com/solosvip/hiCanvas',
+    'cd /x/mine && gh pr merge 9', 'gh api -X PUT repos/solosvip/hiCanvas/pulls/9/merge', 'git -C /x/mine push origin main',
+    'cd /x/other && echo x; cd /x/mine && gh pr merge 9']
+  for (const command of stopping) assert.ok(stopped(command, onBranch, () => null, ours), command)
+  assert.ok(stopped('git -C /x/mine push', dir => (dir === '/x/mine' ? 'main' : 'feat/a'), () => null, ours), '推送看的是那个工作区的分支')
+  assert.equal(stopped('git push', dir => (dir === undefined ? 'feat/a' : 'main'), () => null, ours), null, '没写目录就看会话所在的工作区')
+  assert.ok(seen.some(target => target.repo === 'solosvip/histyle-next'), '认出 -R 写的仓库')
+  const urls = [['git@github.com:solosvip/hiCanvas.git', 'solosvip/hicanvas'], ['https://github.com/solosvip/hiCanvas', 'solosvip/hicanvas'],
+    ['github.com/solosvip/hiCanvas', 'solosvip/hicanvas'], ['solosvip/hiCanvas', 'solosvip/hicanvas']]
+  for (const [url, slug] of urls) assert.equal(repoSlug(url), slug, url)
 })
