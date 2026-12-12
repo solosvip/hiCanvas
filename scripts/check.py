@@ -7,7 +7,7 @@
           只许变短），行宽只查加进来的行。没给：只查行数硬线（任何源码文件不超过 900 行），行宽跳过。
   --lines-only  只跑 ①② 两项，几秒钟：部署、发版前拿上次上线的版本当 --base 对账，拦住绕过提交前检查的提交。
 检查项：① 文件行数 ② 行宽 ③ 不该提交的内容（密钥、调试标记、删留档文件） ④ 文档登记 ⑤ 规则文件 ⑥ 会话钩子登记
-        ⑦ 锁约定自洽 ⑧ 本项目自己的检查 ⑨ 自动测试（tests/ 下的 unittest）
+        ⑦ 锁约定自洽 ⑧ 本项目自己的检查 ⑨ 自动测试（tests/ 下的 unittest，目录可在 guard.json 的 test_dirs 改）
 规则的数字和文档地图在 scripts/guard/guard.json；规则本身在 scripts/guard/ 下各个文件里，这里只负责跑和报。
 """
 from __future__ import annotations
@@ -156,20 +156,26 @@ def check_project_commands():
         found, _ = run_command(name, command)
         errors += found
     if not PROJECT_CHECKS:
-        notes.append('没有（tests/ 下的 unittest 在「测试」一项里跑；有别的测试命令再加进 scripts/check.py 的 PROJECT_CHECKS）')
+        notes.append('没有（guard.json 的 test_dirs 下的 unittest 在「自动测试」一项里跑；有别的测试命令再加进 scripts/check.py 的 PROJECT_CHECKS）')
     return errors, notes
 
 
-def check_tests():
-    if not (ROOT / 'tests').is_dir():
-        return [], ['没有 tests 目录']
-    command = [sys.executable, '-m', 'unittest', 'discover', '-s', 'tests', '-t', '.']
-    result = subprocess.run(command, cwd=str(ROOT), stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-    lines = result.stdout.decode('utf-8', 'replace').strip().splitlines()
-    ran = next((line for line in reversed(lines) if line.startswith('Ran ')), '')
-    if result.returncode == 0:
-        return [], [ran] if ran else []
-    return ['自动测试没通过：\n        ' + '\n        '.join(lines[-OUTPUT_TAIL:])], []
+def check_tests(config):
+    """跑 guard.json 的 test_dirs 下的 unittest（默认 tests）；项目自己的测试另有命令跑的，那里只写套件的 tests/guard"""
+    folders = [folder for folder in config.test_dirs if (ROOT / folder).is_dir()]
+    if not folders:
+        return [], [f'没有 {"、".join(config.test_dirs)} 目录']
+    errors, notes = [], []
+    for folder in folders:
+        command = [sys.executable, '-m', 'unittest', 'discover', '-s', folder, '-t', '.']
+        result = subprocess.run(command, cwd=str(ROOT), stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        lines = result.stdout.decode('utf-8', 'replace').strip().splitlines()
+        ran = next((line for line in reversed(lines) if line.startswith('Ran ')), '')
+        if result.returncode == 0:
+            notes += [f'{folder}：{ran}'] if ran else []
+        else:
+            errors.append(f'{folder} 下的自动测试没通过：\n        ' + '\n        '.join(lines[-OUTPUT_TAIL:]))
+    return errors, notes
 
 
 def main():
@@ -198,7 +204,7 @@ def main():
         ('会话钩子登记', check_hooks),
         ('锁约定自洽', check_lock_contract),
         ('本项目自己的检查', check_project_commands),
-        ('自动测试', check_tests),
+        ('自动测试', lambda: check_tests(config)),
     ]
     if args.lines_only:
         steps = steps[:2]

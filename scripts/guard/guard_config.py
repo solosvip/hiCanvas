@@ -46,6 +46,7 @@ class GuardConfig:
         self.commit_questions = [str(question) for question in optional('commit_questions', [], list, '一句一问的列表')]
         self.ui_paths = [str(entry) for entry in optional('ui_paths', [], list, '路径的列表')]
         self.ui_question = optional('ui_question', UI_QUESTION, str, '一句话')
+        self.test_dirs = [str(entry) for entry in optional('test_dirs', ['tests'], list, '目录的列表')]
         commands = optional('pre_commit_commands', [], list, '命令的列表')
         if not all(isinstance(command, list) and command and all(isinstance(word, str) for word in command) for command in commands):
             raise ValueError('guard.json 的「pre_commit_commands」每条命令要写成字符串列表，比如 ["npm", "run", "check:staged"]')

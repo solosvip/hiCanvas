@@ -3,7 +3,9 @@
 防的问题：大文件悄悄变长、新文件一口气超过上限、把代码压进一行绕过行数规则；
 同时不能误拦：原有长行没动、网址和长编码串、文档和第三方代码、没暂存的改动。
 """
+import json
 import os
+import re
 import shutil
 import unittest
 
@@ -279,6 +281,42 @@ class LinesOnlyTest(unittest.TestCase):
         self.assertEqual(self.check().returncode, 1, '超过 500 行的文件又变长，要拦下')
         self.repo.git('commit', '-q', '--allow-empty', '-m', '行数例外：拆开要先改调用方（用户已同意）')
         self.assertEqual(self.check().returncode, 1, '例外要写在改到那个文件的提交里，空提交不算')
+
+
+class TestDirsTest(unittest.TestCase):
+    """检查入口「自动测试」那一步跑哪几个目录下的 unittest（guard.json 的 test_dirs，默认 tests）。
+    防的问题：项目自己的测试要特别的运行环境（模块搜索路径、依赖），已经由「本项目自己的检查」跑过，
+    套件这一步再从 tests 整个跑一遍，就会报错或跑两遍"""
+
+    def setUp(self):
+        self.repo = TempRepo(make_temp_dir('guard-test-dirs-'), {})
+        self.addCleanup(shutil.rmtree, self.repo.dir, True)
+        shutil.copy2(str(KIT_ROOT / 'scripts' / 'check.py'), os.path.join(self.repo.dir, 'scripts', 'check.py'))
+        self.repo.put('tests/__init__.py', [''])
+        self.repo.put('tests/guard/__init__.py', [''])
+        self.repo.put('tests/guard/test_kit.py', ['import unittest', '', '', 'class KitTest(unittest.TestCase):',
+                                                  '    def test_ok(self):', '        pass'])
+        self.repo.put('tests/test_project.py', ['import module_only_on_the_project_path  # noqa: F401'])
+
+    def step_result(self, test_dirs=None):
+        if test_dirs is not None:
+            path = os.path.join(self.repo.dir, 'scripts', 'guard', 'guard.json')
+            with open(path, encoding='utf-8') as file:
+                raw = json.load(file)
+            raw['test_dirs'] = {'说明': '测试用', '值': test_dirs}
+            with open(path, 'w', encoding='utf-8') as file:
+                json.dump(raw, file, ensure_ascii=False)
+        output = self.repo.run(['python3', '-B', 'scripts/check.py']).stdout
+        # 从这一步的标题行（✓ 或 ✗ 开头）取起；别的步骤的提醒里也可能提到「自动测试」
+        return output[re.search(r'^[✓✗] 自动测试', output, re.M).start():]
+
+    def test_by_default_everything_under_tests_runs(self):
+        self.assertTrue(self.step_result().startswith('✗'), '默认跑 tests 下全部，项目那份要的模块找不到，报红')
+
+    def test_only_the_listed_folders_run(self):
+        step = self.step_result(['tests/guard'])
+        self.assertTrue(step.startswith('✓'), step)
+        self.assertIn('Ran 1 test', step, '只跑了 tests/guard 那一条')
 
 
 if __name__ == '__main__':

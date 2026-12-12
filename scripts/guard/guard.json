@@ -88,5 +88,9 @@
   "pre_commit_commands": {
     "说明": "git 提交前检查在套件那几项（行数、行宽、密钥）之后，再按顺序跑的本项目自己的检查：一条命令写成字符串列表（如 [\"npm\", \"run\", \"check:staged\"]），在项目根目录执行，退出码不是 0 就拦下。只放几秒钟跑完的；单元测试、构建交给 CI。不要改 .githooks/pre-commit。没有就留空。",
     "值": [["npm", "run", "check:staged"]]
+  },
+  "test_dirs": {
+    "说明": "检查入口「自动测试」那一步跑哪几个目录下的 unittest（python3 -m unittest discover -s 目录 -t .）。项目自己的测试要特别的运行环境（比如模块搜索路径、要先装依赖），已经写进 scripts/check.py 的 PROJECT_CHECKS 用自己的命令跑的，这里只写 tests/guard，免得跑两遍。",
+    "值": ["tests"]
   }
 }
