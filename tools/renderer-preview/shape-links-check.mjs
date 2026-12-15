@@ -26,7 +26,13 @@ let preview, closing, report
 const assertRunning = () => stop.signal.throwIfAborted()
 // The WebKit process stops itself with this one (webkit-process.mjs); the host closes once it has.
 async function cleanup() {
-  closing ??= (async () => { try { await preview?.close() } finally { await rm(join(output, 'data'), { recursive: true, force: true }) } })()
+  closing ??= (async () => {
+    try {
+      await preview?.close()
+    } finally {
+      await rm(join(output, 'data'), { recursive: true, force: true })
+    }
+  })()
   return closing
 }
 for (const signal of ['SIGTERM', 'SIGINT']) process.once(signal, () => stop.abort(new Error(`形状链接检查收到 ${signal}，停止后续启动。`)))

@@ -109,7 +109,9 @@ export async function shapeLinksSmoke(window, output, probe) {
   }
   async function point(x, y, count = 1) { for (const type of ['mouseDown', 'mouseUp']) wc.sendInputEvent({ type, x, y, button: 'left', clickCount: count }); await flush() }
   async function typeUrl(value) {
-    await key('Home'); await key('End', ['shift']); await key('Backspace')
+    // The field's words all chosen, then gone: Home and End scroll in WebKit on a Mac, as in Safari.
+    await key('A', [mod])
+    await key('Backspace')
     check(await evaluate('document.querySelector("[data-shape-link-action=url]").value===""'), '原生输入未清空旧网址')
     await wc.insertText(value); await flush()
     check(await evaluate(`document.querySelector('[data-shape-link-action=url]').value===${JSON.stringify(value)}`), '网址输入读回不符')
