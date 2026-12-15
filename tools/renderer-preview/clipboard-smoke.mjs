@@ -86,7 +86,11 @@ async function externalPaste(fixture) {
     })
     check(!s.lastError, `${fixture.name}: 成功导入走了错误通道。`)
   }
-  if (fixture.notice) check(s.lastNotice?.source === 'clipboard' && !after.status.includes('操作失败'), `${fixture.name}: 缺少独立汇总通知。`)
+  if (fixture.notice) {
+    // Once in the cloud this failed with nothing to tell which half (#698): say what was there.
+    const seen = JSON.stringify({ notice: s.lastNotice, error: s.lastError?.message ?? null, status: after.status, bookmarkJobs: s.bookmarkJobs })
+    check(s.lastNotice?.source === 'clipboard' && !after.status.includes('操作失败'), `${fixture.name}: 缺少独立汇总通知。看到的是 ${seen}`)
+  }
   samples.push({ label: fixture.name, before, after, pasteRequests: pasteRequests.length - requests, lastNotice: s.lastNotice, lastError: s.lastError })
   return { before, after, state: s }
 }
