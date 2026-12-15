@@ -22,6 +22,28 @@ const failing = `Package files:
 Pinned packages:
 `
 
+// Most cloud machines name Azure's copy of the archive through a mirror list, not by its address
+// (#679): apt-cache policy shows the list's file, and the release line says the source is Ubuntu.
+// Taking it for a missing archive put the slow archive.ubuntu.com back beside it, and apt then
+// fetched the 190 MB of libraries from there, past the shard's 10 minutes.
+const mirrored = `Package files:
+ 100 /var/lib/dpkg/status
+     release a=now
+ 500 https://packages.microsoft.com/ubuntu/26.04/prod resolute/main amd64 Packages
+     release o=microsoft-ubuntu-resolute-prod resolute,a=resolute,n=resolute,l=microsoft-ubuntu-resolute-prod resolute,c=main,b=amd64
+ 500 mirror+file:/etc/apt/apt-mirrors.txt resolute-security/main amd64 Packages
+     release v=26.04,o=Ubuntu,a=resolute-security,n=resolute,l=Ubuntu,c=main,b=amd64
+ 500 mirror+file:/etc/apt/apt-mirrors.txt resolute/universe amd64 Packages
+     release v=26.04,o=Ubuntu,a=resolute,n=resolute,l=Ubuntu,c=universe,b=amd64
+Pinned packages:
+`
+
+test('a machine with the archive behind a mirror list is left as it is (#679)', () => {
+  assert.equal(hasUbuntuArchive(mirrored), true)
+  // Only a release that says it is Ubuntu counts, not one whose name begins so.
+  assert.equal(hasUbuntuArchive(' 500 mirror+file:/etc/apt/other.txt resolute/main amd64 Packages\n     release o=UbuntuLike,a=resolute,c=main'), false)
+})
+
 test('a machine with the Ubuntu archive is left as it is', () => {
   assert.equal(hasUbuntuArchive(passing), true)
   assert.equal(hasUbuntuArchive(' 500 http://archive.ubuntu.com/ubuntu resolute/universe amd64 Packages'), true)
