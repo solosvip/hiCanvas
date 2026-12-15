@@ -148,7 +148,7 @@ const suites = [
     prepare: context => prepareVideoProbe(context.window),
   }),
   suite('videosOnly', 'videos', 'gallery=videos&edgeScrolling=0', [
-    sample('videos', videoSmoke, context => [context.manifest.videoFiles]),
+    sample('videos', videoSmoke, context => [context.manifest.videoFiles, context.engine]),
     sample('mediaCleanup', mediaCleanupSmoke, context => [context.manifest.videoFiles, 'video']),
   ], { prepare: context => prepareVideoProbe(context.window) }),
   suite('snappingOnly', 'snapping', 'gallery=snapping&snapping=1&edgeScrolling=0', [sample('snapping', snappingSmoke)]),

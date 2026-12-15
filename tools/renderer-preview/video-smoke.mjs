@@ -4,6 +4,28 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { pausedFrames, putFile } from './video-frames-smoke.mjs'
 
 const check = (condition, message) => { if (!condition) throw new Error(message) }
+// Where a video's own controls are, on its box `b` (#622). Chromium's: play at the bar's left, 48
+// above the bottom; the timeline 22 above it, 24 in from each side. WebKit's on the Mac, at the 320
+// points wide the check's videos are: one big button in the middle until the video has played,
+// then a bar 29 above the bottom, play at 33 and the timeline from 98 in to 103 short of the right.
+// The bar, timeline and all, comes only once the video has played (`bar`).
+const controlsIn = {
+  chromium: {
+    play: b => [b.x + 24, b.y + b.h - 48],
+    seek: (b, fraction) => [b.x + 24 + (b.w - 48) * fraction, b.y + b.h - 22],
+    bar: () => true,
+    settled: video => !video.seeking && video.ready >= 2,
+  },
+  webkit: {
+    play: (b, played) => played ? [b.x + 33, b.y + b.h - 29] : [b.x + b.w / 2, b.y + b.h / 2],
+    seek: (b, fraction) => [b.x + 98 + (b.w - 201) * fraction, b.y + b.h - 29],
+    bar: played => played,
+    // Playwright's WebKit often never ends a seek of a file the board's service sends, its own
+    // controls' or the page's alike (#622): the time is where it was sent, the seek still going.
+    // What the check needs is the click on the timeline reaching it.
+    settled: () => true,
+  },
+}
 export async function prepareVideoProbe(window) {
   const debug = window.webContents.debugger
   if (!debug.isAttached()) debug.attach('1.3')
@@ -12,13 +34,37 @@ export async function prepareVideoProbe(window) {
   await debug.sendCommand('Page.setInterceptFileChooserDialog', { enabled: true })
   await debug.sendCommand('Page.addScriptToEvaluateOnNewDocument', { source: `(() => { const denied = () => { throw new Error('System clipboard blocked by video probe') }; for (const name of ['read','readText','write','writeText']) Object.defineProperty(navigator.clipboard, name, { value: denied }); const exec = document.execCommand.bind(document); document.execCommand = (name, ...args) => name.toLowerCase() === 'paste' ? denied() : exec(name, ...args); })()` })
 }
-export async function videoSmoke(window, output, files = null) {
+export async function videoSmoke(window, output, files = null, engine = 'chromium') {
   const wc = window.webContents, evaluate = code => wc.executeJavaScript(code), debug = wc.debugger
   const state = () => evaluate('window.__HICANVAS_RENDERER_PREVIEW__.getState()')
   const until = async (predicate, label = '视频操作') => { const end = Date.now() + 20000; while (Date.now() < end) { const value = await predicate(); if (value) return value; await delay(30) } throw new Error(`${label}超时`) }
   const click = async (x, y, count = 1) => { wc.sendInputEvent({ type: 'mouseMove', x, y }); for (const type of ['mouseDown', 'mouseUp']) wc.sendInputEvent({ type, x, y, button: 'left', clickCount: count }); await delay(80) }
-  const subject = 'shape:video-0'
-  const videoState = (id = subject) => evaluate(`(() => { const v = document.querySelector('[data-shape-id="${id}"] video'); if (!v) return null; const b = v.getBoundingClientRect(); return { time:v.currentTime, paused:v.paused, preload:v.preload, duration:v.duration, controls:v.controls, seeking:v.seeking, ready:v.readyState, src:v.currentSrc.slice(0,100), box:{x:b.x,y:b.y,w:b.width,h:b.height}, fit:getComputedStyle(v).objectFit, buffered:Array.from({length:v.buffered.length},(_,i)=>[v.buffered.start(i),v.buffered.end(i)]) } })()`)
+  const subject = 'shape:video-0', controls = controlsIn[engine]
+  const videoState = (id = subject) => evaluate(`(() => {
+    const v = document.querySelector('[data-shape-id="${id}"] video')
+    if (!v) return null
+    const b = v.getBoundingClientRect()
+    return {
+      time: v.currentTime, paused: v.paused, preload: v.preload, duration: v.duration, controls: v.controls, seeking: v.seeking,
+      ready: v.readyState, src: v.currentSrc.slice(0, 100), box: { x: b.x, y: b.y, w: b.width, h: b.height },
+      played: v.played.length > 0, fit: getComputedStyle(v).objectFit,
+      buffered: Array.from({ length: v.buffered.length }, (_, i) => [v.buffered.start(i), v.buffered.end(i)]),
+    }
+  })()`)
+  // Plays or pauses it with its own control.
+  const toggle = async (id = subject) => {
+    const { box, played } = await videoState(id), [x, y] = controls.play(box, played)
+    await click(Math.round(x), Math.round(y))
+  }
+  // Brings up the bar of one that has not played yet, by playing it and pausing it again. Paused
+  // within a tenth of a second of starting, WebKit never ends the next seek: it plays a while first.
+  const bar = async id => {
+    if (controls.bar((await videoState(id)).played)) return
+    await toggle(id)
+    await until(async () => { const video = await videoState(id); return !video.paused && video.time > .3 }, '起播出控制条')
+    await toggle(id)
+    await until(async () => (await videoState(id)).paused, '暂停出控制条')
+  }
   const stages = [], record = async label => { const s = await state(); stages.push({ label, state: { revision: s.revision, selectedIds: s.selectedIds, interactingVideoId: s.interactingVideoId, videoPlayback: s.videoPlayback, shapes: s.videoRecords?.filter(r => r.typeName === 'shape') }, video: await videoState() }); await writeFile(join(output, 'video-native.json'), JSON.stringify({ stages }, null, 2)); return s }
   const validIds = ['shape:video-0', 'shape:video-1', 'shape:video-4']
   const opened = await Promise.all(validIds.map(videoState))
@@ -34,7 +80,7 @@ export async function videoSmoke(window, output, files = null) {
   await until(async () => (await state()).interactingVideoId === subject)
   check((await videoState()).controls, '双击未打开原生控件')
   const box = (await videoState()).box
-  await click(Math.round(box.x + 24), Math.round(box.y + box.h - 48))
+  await toggle()
   await until(async () => !(await videoState()).paused && (await videoState()).time > .05, '原生播放')
   await record('playing')
   // Starting B pauses A in the editing session and preserves A's actual frame,
@@ -43,7 +89,7 @@ export async function videoSmoke(window, output, files = null) {
   await click(Math.round(other.x + 100), Math.round(other.y + 50)); await click(Math.round(other.x + 100), Math.round(other.y + 50), 2)
   await until(async () => (await state()).interactingVideoId === second)
   const beforeSwitch = (await videoState()).time
-  await click(Math.round(other.x + 24), Math.round(other.y + other.h - 48))
+  await toggle(second)
   await until(async () => (await videoState()).paused && !(await videoState(second)).paused, '#186 B起播后A暂停')
   const stopped = await videoState()
   const forward = (stopped.time - beforeSwitch + stopped.duration) % stopped.duration
@@ -53,15 +99,20 @@ export async function videoSmoke(window, output, files = null) {
   await record('one-owner-after-switch')
   await click(Math.round(box.x + 100), Math.round(box.y + 50)); await click(Math.round(box.x + 100), Math.round(box.y + 50), 2)
   await until(async () => (await state()).interactingVideoId === subject)
-  await click(Math.round(box.x + 24), Math.round(box.y + box.h - 48))
+  await toggle()
   await until(async () => !(await videoState()).paused && (await videoState(second)).paused, '#186 A恢复后B暂停')
-  await click(Math.round(box.x + 24), Math.round(box.y + box.h - 48))
+  await toggle()
   await until(async () => (await videoState()).paused, '原生暂停')
   async function seek(fraction, id = subject) {
-    const b = (await videoState(id)).box, x = Math.round(b.x + 24 + (b.w - 48) * fraction), y = Math.round(b.y + b.h - 22)
-    await click(x, y)
+    await bar(id)
+    const [x, y] = controls.seek((await videoState(id)).box, fraction)
+    await click(Math.round(x), Math.round(y))
     const target = (await videoState(id)).duration * fraction
-    await until(async () => !(await videoState(id)).seeking && (await videoState(id)).ready >= 2 && Math.abs((await videoState(id)).time - target) < Math.max(.15, (await videoState(id)).duration * .01), '原生进度跳转')
+    const landed = v => controls.settled(v) && Math.abs(v.time - target) < Math.max(.15, v.duration * .01)
+    try { await until(async () => landed(await videoState(id)), '原生进度跳转') } catch (error) {
+      const { box, src, buffered, ...video } = await videoState(id)
+      throw new Error(`${error.message}（跳到 ${fraction}）：${JSON.stringify(video)}`)
+    }
     return videoState(id)
   }
   await seek(.8); await record('seeked')
@@ -118,15 +169,15 @@ export async function videoSmoke(window, output, files = null) {
     await evaluate(`window.__HICANVAS_RENDERER_PREVIEW__.resetCamera({x:${100-small.x},y:${100-small.y},z:1});void 0`); await delay(80)
     await click(200,150); await click(200,150,2)
     const activeSmall = (await state()).interactingVideoId
-    const smallBox = (await videoState(activeSmall)).box
-    if (!(await videoState(activeSmall)).paused) await click(Math.round(smallBox.x+24),Math.round(smallBox.y+smallBox.h-48))
+    if (!(await videoState(activeSmall)).paused) await toggle(activeSmall)
     const smallMiddle = await seek(.5, activeSmall), smallEnd = await seek(.9, activeSmall)
-    const sb = smallEnd.box
-    if ((await videoState(activeSmall)).paused) await click(Math.round(sb.x+24),Math.round(sb.y+sb.h-48))
+    if ((await videoState(activeSmall)).paused) await toggle(activeSmall)
     await until(async () => !(await videoState(activeSmall)).paused)
     const smallPlayingSeek = await seek(.6, activeSmall)
     stages.push({ label: 'small-relative-seeks', middle:smallMiddle, end:smallEnd, playingSeek:smallPlayingSeek })
     await click(1100,650)
+    // It slows the download with Chromium's debugger, which WebKit has nothing like (#700).
+    if (files.large && engine === 'webkit') throw new Error('大视频限速跳转样本在 WebKit 里还没有限速办法（#700），先不设 HICANVAS_VIDEO_SEEK_LARGE。')
     if (files.large) {
       // A constrained download proves seeking while the 30+ MB file is not
       // already fully buffered. Upload itself keeps the normal local speed.
@@ -145,13 +196,13 @@ export async function videoSmoke(window, output, files = null) {
       await evaluate(`window.__HICANVAS_RENDERER_PREVIEW__.resetCamera({x:${100-large.x},y:${100-large.y},z:1});void 0`); await delay(80)
       await click(300, 200); await click(300, 200, 2)
       await until(async () => (await state()).interactingVideoId === largeId)
-      const largeBox = (await videoState(largeId)).box
-      if (!(await videoState(largeId)).paused) await click(Math.round(largeBox.x+24),Math.round(largeBox.y+largeBox.h-48))
+      if (!(await videoState(largeId)).paused) await toggle(largeId)
       const loaded = await videoState(largeId)
       check(loaded.duration >= 60 && loaded.buffered.every(([, end]) => end < loaded.duration - 1), '大视频已全部缓冲，跳转样本无效')
       stages.push({ label: 'large-before-seeking', loaded }); await writeFile(join(output, 'video-native.json'), JSON.stringify({ stages }, null, 2))
       const middle = await seek(.5, largeId), end = await seek(.9, largeId)
-      const b = end.box; if ((await videoState(largeId)).paused) await click(Math.round(b.x+24),Math.round(b.y+b.h-48)); await until(async () => !(await videoState(largeId)).paused)
+      if ((await videoState(largeId)).paused) await toggle(largeId)
+      await until(async () => !(await videoState(largeId)).paused)
       const playingSeek = await seek(.6, largeId)
       stages.push({ label:'large-relative-seeks', fileSize:(await readFile(files.large)).length, loaded, middle, end, playingSeek })
       await debug.sendCommand('Network.emulateNetworkConditions', { offline:false, latency:0, downloadThroughput:-1, uploadThroughput:-1 })
