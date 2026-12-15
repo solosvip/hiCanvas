@@ -1,38 +1,24 @@
-import { app, BrowserWindow, clipboard, Menu } from 'electron'
-import { installCaptureRetry } from './capture-retry.mjs'
+// The clipboard check's page in WebKit (#622), run by clipboard-check.mjs in a Node process of its own.
+// The page reaches no clipboard: copy and paste go through synthetic ClipboardEvents with a private
+// DataTransfer, its own clipboard and execCommand's copy, cut and paste refuse (browserGuard), in its
+// children too, and the driver never sends ⌘C, ⌘X or ⌘V (webkit-page.mjs). There is no main process
+// whose clipboard would need locking, as Electron's had (its red proof left with it).
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { prepareNodeTextLayout } from '../../server/text-layout.mjs'
 import { getShapeTextLayout } from '../../renderer/geometry.js'
-installCaptureRetry(app)
+import { launchWebKit, newWebKitPage } from '../webkit-page.mjs'
 
 const manifest = JSON.parse(await readFile(process.argv.at(-1), 'utf8'))
 const origin = new URL(manifest.url).origin
 if (!origin.startsWith('http://127.0.0.1:')) throw new Error('仅允许隔离的本机合成宿主。')
-const violations = [], errors = [], samples = [], guarded = [], locked = [], pasteRequests = [], trapRequests = []
+const violations = [], errors = [], samples = [], pasteRequests = [], trapRequests = []
 const controlledErrors = [], controlledResponses = []
 const externalRequests = []
+const guarded = ['browser.clipboard', 'browser.execCommand', 'trusted-copy', 'trusted-cut', 'trusted-paste']
 let expectingRuntimeFailure = false
-function deny(target, prefix, only) {
-  const names = new Set()
-  for (let current = target; current && current !== Object.prototype; current = Object.getPrototypeOf(current)) for (const name of Object.getOwnPropertyNames(current)) if (name !== 'constructor') names.add(name)
-  for (const name of names) {
-    if (only && !only.includes(name)) continue
-    let descriptor
-    for (let current = target; current && !descriptor; current = Object.getPrototypeOf(current)) descriptor = Object.getOwnPropertyDescriptor(current, name)
-    if (typeof descriptor?.value !== 'function') continue
-    const path = `${prefix}.${name}`, blocked = () => { violations.push(path); throw new Error(`SYSTEM_CLIPBOARD_FORBIDDEN:${path}`) }
-    Object.defineProperty(target, name, { value: blocked, writable: false, configurable: false })
-    locked.push([target, name, blocked]); guarded.push(path)
-  }
-}
-deny(clipboard, 'electron.clipboard')
-if (!guarded.includes('electron.clipboard.readText') || !guarded.includes('electron.clipboard.writeText')) throw new Error('未锁住系统剪贴板接口。')
-app.setPath('userData', manifest.profile); app.setPath('sessionData', manifest.profile)
-if (process.platform === 'darwin') app.setActivationPolicy('prohibited')
-app.on('window-all-closed', () => {})
-let target
+let target, browser
 const check = (value, message) => { if (!value) throw new Error(message) }
 const evaluate = code => target.webContents.executeJavaScript(code)
 const state = () => evaluate('window.__HICANVAS_RENDERER_PREVIEW__?.getState()')
@@ -191,61 +177,33 @@ function browserGuard() {
   for (const type of ['copy', 'cut', 'paste']) document.addEventListener(type, event => { if (event.isTrusted) { event.preventDefault(); event.stopImmediatePropagation(); violation(`trusted-${type}`) } }, true)
 }
 async function run() {
-  app.dock?.hide(); Menu.setApplicationMenu(null)
-  if (manifest.mode === 'main-red') {
-    check(locked.some(([object, name, blocked]) => object === clipboard && name === 'readText' && Object.getOwnPropertyDescriptor(object, name)?.value === blocked), '主进程红灯前未确认自有桩。')
-    clipboard.readText(); throw new Error('主进程守卫没有报错。')
-  }
-  target = new BrowserWindow({ show: false, useContentSize: true, width: 1000, height: 700, webPreferences: { offscreen: true, contextIsolation: true, sandbox: true, nodeIntegration: false, backgroundThrottling: false, partition: `clipboard-${process.pid}` } })
+  browser = await launchWebKit()
+  // 1000 by 700, its own storage, no permissions (WebKit gives none unless asked); the page Playwright
+  // opens has the focus, so pointer clicks move it as the host's focus routing expects.
+  const opened = await newWebKitPage(browser, { width: 1000, height: 700 }), page = opened.playwright
+  target = { webContents: opened.page, loadURL: url => opened.page.loadURL(url) }
   const contents = target.webContents
-  deny(contents, 'webContents', ['copy', 'cut', 'paste', 'pasteAndMatchStyle', 'copyImageAt', 'copyVideoFrameAt'])
-  check(['copy', 'cut', 'paste'].every(name => guarded.includes(`webContents.${name}`)), '未锁住窗口原生剪贴板方法。')
-  contents.setIgnoreMenuShortcuts(true)
-  contents.on('before-input-event', (event, value) => {
-    if ((value.meta || value.control) && ['c', 'x', 'v'].includes(String(value.key).toLowerCase()) || value.key === 'Insert' || value.shift && value.key === 'Delete') event.preventDefault()
-  })
-  contents.on('context-menu', event => event.preventDefault())
-  contents.on('console-message', details => {
-    if (details.level === 'error' || details.level >= 3) {
-      let url
-      try { url = new URL(details.sourceId) } catch { /* An unlocated error is never an expected HTTP failure. */ }
-      const refused = /Failed to load resource: the server responded with a status of 400\b/.test(details.message)
-      if (expectingRuntimeFailure && url?.origin === origin && url.pathname === '/api/canvas/operations' && refused) {
-        controlledErrors.push({ message: details.message, url: url.href })
-      }
-      else errors.push(details.message)
-    }
-  })
+  // What the page says in error, and what it throws (the driver passes both on as errors). WebKit's own
+  // line for an answer of 400 or more stays out of it (webkit-page.mjs): the answer is counted below.
+  contents.on('console-message', details => { if (details.level === 'error') errors.push(details.message) })
   contents.setWindowOpenHandler(() => ({ action: 'deny' }))
-  contents.session.setPermissionRequestHandler((_contents, _permission, reply) => reply(false))
-  contents.session.setPermissionCheckHandler(() => false)
-  contents.session.webRequest.onBeforeRequest((details, reply) => {
-    const url = new URL(details.url), allowed = url.origin === origin || url.protocol === 'ws:' && url.host === new URL(origin).host || ['data:', 'blob:', 'about:'].includes(url.protocol)
-    if (details.method === 'POST' && url.pathname === '/api/canvas/clipboard/paste') pasteRequests.push({ url: details.url, method: details.method })
-    if (url.pathname.includes('__clipboard_trap__')) trapRequests.push({ url: details.url, type: details.resourceType })
-    if (!allowed) { externalRequests.push(details.url); errors.push(`Unexpected network: ${details.url}`) }
-    reply({ cancel: !allowed })
+  // Requests: the preview's own, its socket and data only; a trap in pasted HTML must never be asked for.
+  await opened.context.route(() => true, route => {
+    const request = route.request(), url = new URL(request.url())
+    const allowed = url.origin === origin || url.protocol === 'ws:' && url.host === new URL(origin).host || ['data:', 'blob:', 'about:'].includes(url.protocol)
+    if (request.method() === 'POST' && url.pathname === '/api/canvas/clipboard/paste') pasteRequests.push({ url: request.url(), method: request.method() })
+    if (url.pathname.includes('__clipboard_trap__')) { trapRequests.push({ url: request.url(), type: request.resourceType() }); return route.abort() }
+    if (!allowed) { externalRequests.push(request.url()); errors.push(`Unexpected network: ${request.url()}`); return route.abort() }
+    return route.continue()
   })
-  contents.session.webRequest.onCompleted(details => {
-    const url = new URL(details.url)
-    if (expectingRuntimeFailure && details.method === 'POST' && url.origin === origin && url.pathname === '/api/canvas/operations') {
-      controlledResponses.push({ url: details.url, status: details.statusCode })
+  page.on('response', response => {
+    const url = new URL(response.url())
+    if (expectingRuntimeFailure && response.request().method() === 'POST' && url.origin === origin && url.pathname === '/api/canvas/operations') {
+      controlledResponses.push({ url: response.url(), status: response.status() })
     }
   })
-  contents.on('will-frame-navigate', event => { if (event.url.includes('__clipboard_trap__')) { event.preventDefault(); trapRequests.push({ url: event.url, type: 'frame-navigation' }) } })
-  await target.loadURL('about:blank')
-  contents.debugger.attach('1.3')
-  contents.debugger.on('message', (_event, method, params) => {
-    if (method === 'Runtime.bindingCalled' && params.name === '__clipboardViolation') violations.push(params.payload)
-    if (method === 'Runtime.exceptionThrown') errors.push(params.exceptionDetails?.exception?.description || params.exceptionDetails?.text || 'Runtime exception')
-  })
-  await contents.debugger.sendCommand('Runtime.enable')
-  await contents.debugger.sendCommand('Page.enable')
-  // A hidden offscreen window has no OS focus. Emulate document focus so native
-  // pointer clicks emit focusin/out and exercise the host's real focus routing.
-  await contents.debugger.sendCommand('Emulation.setFocusEmulationEnabled', { enabled: true })
-  await contents.debugger.sendCommand('Runtime.addBinding', { name: '__clipboardViolation' })
-  await contents.debugger.sendCommand('Page.addScriptToEvaluateOnNewDocument', { source: `(${browserGuard.toString()})();` })
+  await opened.context.exposeBinding('__clipboardViolation', (_source, path) => { violations.push(path) })
+  await opened.context.addInitScript(`(${browserGuard.toString()})();`)
   await open('source')
   if (manifest.mode === 'browser-red') { await evaluate('(()=>{if(!globalThis.__HICANVAS_CLIPBOARD_BOUNDARY__?.check())throw new Error("Missing own browser guard");return navigator.clipboard})()'); throw new Error('浏览器守卫没有报错。') }
   if (manifest.mode === 'frame-red') { await evaluate('(async()=>{const f=document.createElement("iframe");await new Promise(r=>{f.onload=r;f.src="about:blank";document.body.append(f)});if(!f.contentWindow.__HICANVAS_CLIPBOARD_BOUNDARY__?.check())throw new Error("Missing own child guard");f.contentWindow.document.execCommand("copy")})()'); throw new Error('子框守卫没有报错。') }
@@ -298,18 +256,25 @@ async function run() {
   await writeFile(join(manifest.output, 'clipboard-target.png'), (await contents.capturePage()).toPNG())
   await externalSmoke()
   check(!violations.length && !errors.length, JSON.stringify({ violations, errors }))
-  for (const [object, name, blocked] of locked) check(Object.getOwnPropertyDescriptor(object, name)?.value === blocked, '系统剪贴板守卫被替换。')
+  check(await evaluate('globalThis.__HICANVAS_CLIPBOARD_BOUNDARY__?.check()'), '剪贴板守卫被替换。')
 }
+const boundary = 'synthetic ClipboardEvent/private DataTransfer; WebKit page with the focus, its pointers, modifiers, '
+  + 'preference button and form click; system clipboard never used'
 async function main() {
   try {
     await run()
-    await writeFile(manifest.result, JSON.stringify({ ok: true, mode: manifest.mode, fingerprint: manifest.fingerprint, pid: process.pid, boundary: 'synthetic ClipboardEvent/private DataTransfer; emulated document focus with native pointers, modifiers, preference button and form click; system clipboard never used', samples, guarded, violations, errors, controlledErrors, controlledResponses, pasteRequests, trapRequests, runtime: process.versions }, null, 2))
-    target?.destroy(); app.exit(0)
+    const report = { ok: true, mode: manifest.mode, fingerprint: manifest.fingerprint, pid: process.pid, boundary, samples, guarded, violations, errors }
+    const requests = { controlledErrors, controlledResponses, pasteRequests, trapRequests }
+    await writeFile(manifest.result, JSON.stringify({ ...report, ...requests, runtime: process.versions }, null, 2))
+    return 0
   } catch (error) {
-    await writeFile(manifest.result, JSON.stringify({ ok: false, mode: manifest.mode, fingerprint: manifest.fingerprint, pid: process.pid, guarded, violations, errors: [...errors, String(error.stack || error)], samples, controlledErrors, controlledResponses, pasteRequests, trapRequests }, null, 2))
-    target?.destroy(); app.exit(1)
-  }
+    // A red proof's refusal reaches the page's binding before its throw reaches here, but is told after.
+    const end = Date.now() + 2000
+    while (manifest.mode !== 'smoke' && !violations.length && Date.now() < end) await delay(20)
+    const said = [...errors, String(error.stack || error)]
+    const report = { ok: false, mode: manifest.mode, fingerprint: manifest.fingerprint, pid: process.pid, guarded, violations, errors: said }
+    await writeFile(manifest.result, JSON.stringify({ ...report, samples, controlledErrors, controlledResponses, pasteRequests, trapRequests }, null, 2))
+    return 1
+  } finally { await browser?.close().catch(() => {}) }
 }
-// Electron waits for its entry module to finish before emitting ready. Awaiting
-// run() at module scope while run waits for ready would deadlock this probe.
-app.whenReady().then(main).catch(error => { console.error(error); app.exit(1) })
+process.exit(await main())
