@@ -44,7 +44,8 @@ test('真机检查起的每个 Electron 入口都装了截图重试', () => {
   const folder = new URL('./renderer-preview/', import.meta.url), entries = new Set()
   const scripts = [...readdirSync(folder).filter(name => name.endsWith('-check.mjs')).map(name => new URL(name, folder)), new URL('./renderer-smoke.mjs', import.meta.url)]
   for (const script of scripts) for (const [, path] of readFileSync(script, 'utf8').matchAll(/spawnElectron\([^,]+,\s*\[\s*(?:resolve|join)\(root,\s*'tools\/renderer-preview\/([^']+\.mjs)'/g)) entries.add(path)
-  assert.ok(entries.has('electron.mjs') && entries.size >= 5, [...entries].join(' '))
+  // At least those left: fewer as the checks move to WebKit (#622), none once Electron goes (#624).
+  assert.ok(entries.has('electron.mjs') && entries.size >= 4, [...entries].join(' '))
   for (const entry of entries) assert.match(readFileSync(new URL(entry, folder), 'utf8'), /\ninstallCaptureRetry\(app\)\n/, entry)
 })
 
