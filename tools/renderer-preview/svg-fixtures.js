@@ -2,11 +2,14 @@ import { rasterFiles } from './image-fixtures.js'
 // Synthetic SVGs only; shared by server tests and the isolated native probe.
 export const svg = (body, attributes = 'width="320" height="180"') => `<svg xmlns="http://www.w3.org/2000/svg" ${attributes}>${body}</svg>`
 const rect = '<rect width="100%" height="100%" fill="red"/>'
+// The size the browser gives each (the app keeps it, src/new-editor/image-decode.js). Sized by its
+// viewBox alone, one is 150 high and 266.67 wide: Chromium rounds that to 267, WebKit cuts it to
+// 266 (#622; the difference is listed for the user in #623).
 export const svgDimensions = [
   { name: 'explicit', attributes: 'width="320" height="180"', w: 320, h: 180 },
-  { name: 'viewbox', attributes: 'viewBox="0 0 320 180"', w: 267, h: 150 },
-  { name: 'offset', attributes: 'viewBox="-100 -50 320 180"', w: 267, h: 150 },
-  { name: 'percent', attributes: 'width="100%" height="100%" viewBox="0 0 320 180"', w: 267, h: 150 },
+  { name: 'viewbox', attributes: 'viewBox="0 0 320 180"', w: 267, h: 150, webkitW: 266 },
+  { name: 'offset', attributes: 'viewBox="-100 -50 320 180"', w: 267, h: 150, webkitW: 266 },
+  { name: 'percent', attributes: 'width="100%" height="100%" viewBox="0 0 320 180"', w: 267, h: 150, webkitW: 266 },
   { name: 'inches', attributes: 'width="2in" height="1in"', w: 192, h: 96 },
   { name: 'default', attributes: '', w: 300, h: 150 },
 ]

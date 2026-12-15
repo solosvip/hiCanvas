@@ -175,7 +175,7 @@ test('云端按改动挑 (#329)：PR 按 main 的记录挑，main 全跑并记�
   assert.match(alarm, /issues: write[\s\S]*node tools\/main-alarm\.mjs "\$NEEDS"\n\s+env:\n\s+NEEDS: \$\{\{ toJSON\(needs\) \}\}/)
 })
 
-test('WebKit 只装在要用它的机器上，经 install-webkit.mjs（Linux 连系统库、缺 Ubuntu 源先补，#648）；宿主检查（#618）、前七批（#622）、视频第一帧（#661）、打印、剪贴板和控件剪贴板已搬过去', () => {
+test('WebKit 只装在要用它的机器上，经 install-webkit.mjs（Linux 连系统库、缺 Ubuntu 源先补，#648）；宿主检查（#618）、前七批（#622）、视频第一帧（#661）、打印、剪贴板、控件剪贴板和图片已搬过去', () => {
   const install = /node tools\/install-webkit\.mjs\n/.source
   const listed = /echo "browsers=\$\(node tools\/run-native-checks\.mjs --only "\$ids" --browsers\)" >> "\$GITHUB_OUTPUT"; fi\n/
   assert.match(job('native'), new RegExp(`if \\[ -n "\\$ids" \\]; then ${listed.source}`))
@@ -194,7 +194,7 @@ test('WebKit 只装在要用它的机器上，经 install-webkit.mjs（Linux 连
     assert.match(steps, /WEBKIT_DEB_CACHE: \$\{\{ runner\.temp \}\}\/webkit-debs\n/, name)
   }
   // The clipboard checks' pages are WebKit's, run in a Node process: nothing of Electron is left in it.
-  for (const name of ['clipboard-check.mjs', 'clipboard-smoke.mjs', 'control-clipboard-check.mjs', 'control-clipboard-smoke.mjs']) {
+  for (const name of ['clipboard-check.mjs', 'clipboard-smoke.mjs', 'control-clipboard-check.mjs', 'control-clipboard-smoke.mjs', 'image-check.mjs']) {
     const source = readFileSync(new URL(`./renderer-preview/${name}`, import.meta.url), 'utf8')
     assert.doesNotMatch(source, /from 'electron'|spawnElectron|HICANVAS_TEST_ELECTRON/, name)
   }
@@ -203,7 +203,7 @@ test('WebKit 只装在要用它的机器上，经 install-webkit.mjs（Linux 连
     ['actions', 'clipboard', 'command-1', 'command-2', 'command-3', 'command-4', 'connection-1', 'connection-2', 'connection-3', 'connection-4',
       'control-clipboard', 'copy-image', 'draw',
       'english-layout-1', 'english-layout-2', 'english-layout-3', 'english-layout-4', 'english-layout-5', 'english-layout-6',
-      'eraser', 'focus-1', 'focus-2', 'frame', 'host', 'laser', 'minimap', 'note', 'print',
+      'eraser', 'focus-1', 'focus-2', 'frame', 'host', 'image', 'laser', 'minimap', 'note', 'print',
       'selection-semantics-1', 'selection-semantics-2', 'snapping', 'theme',
       'typing-1', 'typing-2', 'typing-3', 'typing-4', 'typing-5', 'typing-6', 'typing-7', 'video-frames'])
   // The English layout is walked in WebKit on the Mac that does the work, where its fonts are; the
