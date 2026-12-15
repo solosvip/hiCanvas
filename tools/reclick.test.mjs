@@ -68,6 +68,18 @@ test('Enter 和双击全选，再点一下才有光标；公开入口也全选',
   })
 })
 
+// #662: a press on a panel's button never reaches the board. The mouse left the board for it, so the clicks before and
+// after are not two in a row, in WebKit as in Chromium (where the button also takes the focus). A finger leaves on lifting.
+test('鼠标离开画板（去点面板按钮）再回来点选中的对象，和前一下不算双击、不写字；手指照旧双击', async () => {
+  for (const [pointerType, leaves, expected] of [['mouse', false, 'a'], ['mouse', true, null], ['touch', true, 'a'], ['pen', true, 'a']]) {
+    await board([geo('a', 300, 200, 300, 240)], async ({ f, editing, seen }) => {
+      f.wait(); await f.click(330, 230, { pointerType }); assert.deepEqual(seen()[0], ['a'])
+      if (leaves) f.pointer('leave', 1150, 720)
+      await f.click(330, 230, { pointerType }); assert.deepEqual([pointerType, leaves, editing(), seen()[0]], [pointerType, leaves, expected, ['a']])
+    })
+  }
+})
+
 const nested = [geo('a', 300, 200, 120, 100), geo('b', 460, 200, 120, 100), group('in', 'a', 'b'), geo('c', 660, 200, 120, 100), group('out', 'in', 'c'), geo('z', 860, 200, 120, 100)]
 test('点选中的组：一下进一层，直到里面的对象；拖动还是整组；组里的空处离开', async () => {
   await board(nested, async ({ f, click, seen, editing, press, drag, pointer, key, hover }) => {

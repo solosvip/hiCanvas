@@ -4,8 +4,9 @@ import { editFault } from '../words.js'
 // pointer_*: point, pointerId, pointerType, pressure, button, buttons, modifiers.
 // key_*: key, code, repeat, modifiers. wheel: point, delta in CSS pixels, modifiers.
 // pointer_leave: the pointer is no longer over the board (it left, or is over some
-// interface on it); nothing is hovered until it moves over the board again. Never
-// sent for a captured pointer. It carries no position.
+// interface on it); nothing is hovered until it moves over the board again, and a mouse's
+// clicks before and after it are not one double click (#662). Never sent for a captured
+// pointer. It carries no position.
 // clickCount is editor-derived after normalization (click-count.js); hosts do not supply it.
 // longPress marks a pointer_move the editor makes itself when a press is held still (long-press.js).
 // double_click is only for the minimap widget: the host forwards the native dblclick there
