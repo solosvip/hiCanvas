@@ -124,7 +124,8 @@ const suites = [
   suite('slidesOnly', 'slides', 'gallery=slides&edgeScrolling=0', [{
     ...sample('slides', slidesSmoke), guards: context => context.prepared.negative,
   }], {
-    ...source, prepare: context => prepareSlidesProbe(context.window, context.clipboard),
+    // In WebKit only (#622): its guard goes in through the window's context (slides-smoke.mjs).
+    ...source, prepare: context => prepareSlidesProbe(context.window),
     guardCalls: context => context.prepared.calls,
   }),
   suite('framesOnly', 'frames', 'gallery=frame-interaction&edgeScrolling=0', [sample('frames', frameSmoke)]),
