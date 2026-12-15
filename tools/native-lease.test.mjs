@@ -97,5 +97,8 @@ test('锁屏：外壳检查等到解锁，只说一次；锁太久就带着原�
   // Only the shell's checks wait: the others run as the screen is.
   const source = readFileSync(new URL('./run-native-checks.mjs', import.meta.url), 'utf8')
   assert.match(source, /if \(check\.browser === 'swift'\) \{\n\s+try \{\n\s+if \(locked\) throw locked\n\s+await whileLocked\(\)\n/)
+  // And before the run takes the machine, so that waiting holds no place on the whiteboard.
+  const waits = source.indexOf("if (order.some(check => check.browser === 'swift')) {\n    try { await whileLocked() }")
+  assert.ok(waits > 0 && waits < source.indexOf('await holdMachine('), '有外壳检查时没在占白板之前等解锁')
 })
 

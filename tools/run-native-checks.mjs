@@ -332,6 +332,13 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   // it ends (#335, tools/native-lease.mjs).
   const config = process.env.CI ? null : localConfig(mainScratch(root)), seconds = order.map(check => times[check.id] ?? 60)
   const longest = Math.max(...seconds, seconds.reduce((sum, value) => sum + value, 0) / used)
+  // With the shell's checks, a locked screen is waited for before the machine is taken (#690): waiting holds nothing.
+  if (order.some(check => check.browser === 'swift')) {
+    try { await whileLocked() } catch (error) {
+      console.error(error.message)
+      process.exit(1)
+    }
+  }
   const release = config && await holdMachine({
     config, name: `hiCanvas 检查 ${basename(root).replace(/-{2,}/g, '-')}`, resources: ['hiCanvas 全量检查', `hiCanvas 端口 ${base}-${base + used - 1}`],
     ports: Array.from({ length: used }, (_, i) => base + i), minutes: Math.min(60, Math.max(10, Math.ceil(longest * 2 / 60))),
