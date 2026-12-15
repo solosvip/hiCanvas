@@ -193,8 +193,21 @@ jobs:
         run: sudo chown root:root node_modules/electron/dist/chrome-sandbox && sudo chmod 4755 node_modules/electron/dist/chrome-sandbox
       # Playwright's WebKit, in its own cache outside the project; on Linux with the system's
       # libraries it needs, after putting back the Ubuntu archive a machine may lack (#648).
+      # The system libraries' packages, kept between runs (#679): one cache per runner image and
+      # Playwright version, starting from an older one when either moved on.
+      - if: contains(steps.pick.outputs.browsers, 'webkit') && runner.os == 'Linux'
+        id: debs
+        run: echo "key=webkit-debs-$ImageOS-$ImageVersion-$(node -p "require('./node_modules/playwright-core/package.json').version")" >> "$GITHUB_OUTPUT"
+      - if: contains(steps.pick.outputs.browsers, 'webkit') && runner.os == 'Linux'
+        uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/webkit-debs
+          key: ${{ steps.debs.outputs.key }}
+          restore-keys: webkit-debs-
       - if: contains(steps.pick.outputs.browsers, 'webkit')
         run: node tools/install-webkit.mjs
+        env:
+          WEBKIT_DEB_CACHE: ${{ runner.temp }}/webkit-debs
       - if: steps.pick.outputs.ids != ''
         run: |
           wrap=(); [ "$RUNNER_OS" = Linux ] && wrap=(xvfb-run -a --server-args="-screen 0 1920x1080x24")
@@ -281,12 +294,22 @@ jobs:
         run: node node_modules/electron/install.js
       - if: runner.os == 'Linux'
         run: sudo chown root:root node_modules/electron/dist/chrome-sandbox && sudo chmod 4755 node_modules/electron/dist/chrome-sandbox
+      - if: runner.os == 'Linux'
+        id: debs
+        run: echo "key=webkit-debs-$ImageOS-$ImageVersion-$(node -p "require('./node_modules/playwright-core/package.json').version")" >> "$GITHUB_OUTPUT"
+      - if: runner.os == 'Linux'
+        uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/webkit-debs
+          key: ${{ steps.debs.outputs.key }}
+          restore-keys: webkit-debs-
       - run: |
           if node tools/run-native-checks.mjs --only "$TRY" --browsers | grep -qw webkit; then
             node tools/install-webkit.mjs
           fi
         env:
           TRY: ${{ inputs.try }}
+          WEBKIT_DEB_CACHE: ${{ runner.temp }}/webkit-debs
       # Linux has no screen: a virtual one, as for the whole run. The Mac has its own.
       - run: |
           wrap=(); [ "$RUNNER_OS" = Linux ] && wrap=(xvfb-run -a --server-args="-screen 0 1920x1080x24")
