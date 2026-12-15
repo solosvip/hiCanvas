@@ -39,6 +39,10 @@ export async function videoSmoke(window, output, files = null, engine = 'chromiu
   const state = () => evaluate('window.__HICANVAS_RENDERER_PREVIEW__.getState()')
   const until = async (predicate, label = '视频操作') => { const end = Date.now() + 20000; while (Date.now() < end) { const value = await predicate(); if (value) return value; await delay(30) } throw new Error(`${label}超时`) }
   const click = async (x, y, count = 1) => { wc.sendInputEvent({ type: 'mouseMove', x, y }); for (const type of ['mouseDown', 'mouseUp']) wc.sendInputEvent({ type, x, y, button: 'left', clickCount: count }); await delay(80) }
+  // A video's own controls take a double-click, which the board counts itself: two presses within 400 ms (click-count.js).
+  // The first click may end another video's turn, and on GitHub's slower Macs that pushed the second past it (#622):
+  // choose the video first, let that settle, then press twice on what is chosen.
+  const enter = async (x, y) => { await click(x, y); await delay(450); await click(x, y); await click(x, y, 2) }
   const subject = 'shape:video-0', controls = controlsIn[engine]
   const videoState = (id = subject) => evaluate(`(() => {
     const v = document.querySelector('[data-shape-id="${id}"] video')
@@ -76,7 +80,7 @@ export async function videoSmoke(window, output, files = null, engine = 'chromiu
   check((await videoState()).fit === 'cover' && (await videoState()).box.w === 320, 'F19 视频外框或 cover 不符')
   check(await evaluate("document.querySelectorAll('[data-video-state=missing]').length === 2"), '缺资源/外链占位未显示')
   await evaluate(`window.__videoNode = document.querySelector('[data-shape-id="${subject}"] video'); window.__unrelatedMutations=0; window.__unrelatedObserver=new MutationObserver(list=>window.__unrelatedMutations+=list.length); window.__unrelatedObserver.observe(document.querySelector('[data-shape-id="shape:video-unrelated"]'),{attributes:true,childList:true,subtree:true,characterData:true}); void 0`)
-  await click(200, 150); await click(200, 150, 2)
+  await enter(200, 150)
   await until(async () => (await state()).interactingVideoId === subject)
   check((await videoState()).controls, '双击未打开原生控件')
   const box = (await videoState()).box
@@ -86,7 +90,7 @@ export async function videoSmoke(window, output, files = null, engine = 'chromiu
   // Starting B pauses A in the editing session and preserves A's actual frame,
   // including the fraction after its most recent timeupdate notification.
   const second = 'shape:video-1', other = (await videoState(second)).box
-  await click(Math.round(other.x + 100), Math.round(other.y + 50)); await click(Math.round(other.x + 100), Math.round(other.y + 50), 2)
+  await enter(Math.round(other.x + 100), Math.round(other.y + 50))
   await until(async () => (await state()).interactingVideoId === second)
   const beforeSwitch = (await videoState()).time
   await toggle(second)
@@ -97,7 +101,7 @@ export async function videoSmoke(window, output, files = null, engine = 'chromiu
   await delay(180)
   check(Math.abs((await videoState()).time - stopped.time) < .01, '#186 暂停视频的进度继续走动')
   await record('one-owner-after-switch')
-  await click(Math.round(box.x + 100), Math.round(box.y + 50)); await click(Math.round(box.x + 100), Math.round(box.y + 50), 2)
+  await enter(Math.round(box.x + 100), Math.round(box.y + 50))
   await until(async () => (await state()).interactingVideoId === subject)
   await toggle()
   await until(async () => !(await videoState()).paused && (await videoState(second)).paused, '#186 A恢复后B暂停')
@@ -167,7 +171,9 @@ export async function videoSmoke(window, output, files = null, engine = 'chromiu
     const smallState = await state(), candidates = smallState.videoRecords.filter(r => r.typeName === 'shape' && r.type === 'video' && !['shape:video-0','shape:video-1','shape:video-2','shape:video-3'].includes(r.id))
     const small = candidates.find(r => { const asset = smallState.videoRecords.find(a => a.id === r.props.assetId); return asset?.props.mimeType === 'video/mp4' && asset.props.src.startsWith('/c/') && r.props.w === 320 })
     await evaluate(`window.__HICANVAS_RENDERER_PREVIEW__.resetCamera({x:${100-small.x},y:${100-small.y},z:1});void 0`); await delay(80)
-    await click(200,150); await click(200,150,2)
+    // Imported copies lie on one another: whichever is on top is the one to use.
+    await enter(200, 150)
+    await until(async () => { const id = (await state()).interactingVideoId; return candidates.some(r => r.id === id) }, '小视频进入互动')
     const activeSmall = (await state()).interactingVideoId
     if (!(await videoState(activeSmall)).paused) await toggle(activeSmall)
     const smallMiddle = await seek(.5, activeSmall), smallEnd = await seek(.9, activeSmall)
@@ -194,7 +200,7 @@ export async function videoSmoke(window, output, files = null, engine = 'chromiu
       await debug.sendCommand('Network.emulateNetworkConditions', { offline:false, latency:20, downloadThroughput:2*1024*1024, uploadThroughput:-1 })
       await new Promise(resolve => { wc.once('did-finish-load', resolve); wc.reload() }); await until(async () => (await state())?.ready, '大视频重载')
       await evaluate(`window.__HICANVAS_RENDERER_PREVIEW__.resetCamera({x:${100-large.x},y:${100-large.y},z:1});void 0`); await delay(80)
-      await click(300, 200); await click(300, 200, 2)
+      await enter(300, 200)
       await until(async () => (await state()).interactingVideoId === largeId)
       if (!(await videoState(largeId)).paused) await toggle(largeId)
       const loaded = await videoState(largeId)
