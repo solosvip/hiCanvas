@@ -71,8 +71,10 @@ export function createBrowserPrint({ document = globalThis.document, timeout = 1
       image.width = result.width; image.height = result.height; image.src = url
       page.querySelector('main').append(image)
       await image.decode().catch(() => { throw appError('printUnreadable') })
-      // Absent in some systems: the next print or dispose then releases it.
-      frame.contentWindow.addEventListener('afterprint', () => job.release(), { once: true })
+      // Where the frame prints itself; absent in some systems: the next print or dispose then
+      // releases it. In the shell its answer does: WebKit calls no listener of a frame that runs no
+      // scripts, and would log a refusal at every print.
+      if (!shellPrint) frame.contentWindow.addEventListener('afterprint', () => job.release(), { once: true })
     } }
     // Printing needs a laid-out frame, so it is invisible rather than absent.
     frame.setAttribute('sandbox', SANDBOX)

@@ -1,6 +1,6 @@
 // A page with only the few DOM members the print port uses (#212, #531), shared by its tests and
-// the host's. Real layout, sandbox and paging are covered by print-check.mjs in an offscreen
-// Electron window.
+// the host's. Real layout and sandbox are covered by print-check.mjs in WebKit (#622), paging by the
+// shell check on the real shell (#644).
 export function printWorld({ decode = async () => {}, load = true } = {}) {
   const log = [], frames = [], urls = new Map(); let next = 0
   const element = tag => {
