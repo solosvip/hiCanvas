@@ -7,16 +7,13 @@ import { parse } from '@babel/parser'
 import { checkElectronLaunch } from './check-electron-launch.mjs'
 import {checkContentIsolation} from './check-content-isolation.mjs'
 import { checkIconLibrary, checkIconSources } from './check-icon-library.mjs'
-import { countLines, isSourcePath, lineProblem, widthProblems } from './file-lines.mjs'
-import { addedLines } from './git-diff.mjs'
-import { checkCommits } from './commit-lines.mjs'
 import { checkImportCycles } from './check-import-cycles.mjs'
 import { checkVisibleChinese } from './check-language.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const staged = process.argv.includes('--staged')
 const errors = []
-let baseline, changed
+let baseline
 
 function git(args) {
   return execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 256 * 1024 * 1024 })
@@ -58,40 +55,6 @@ function resolveBaseline() {
     if (requested) throw new Error(`无法读取指定基点 ${requested}，请获取对应 Git 历史。`, { cause: error })
     return undefined
   }
-}
-
-// Only files changed since the baseline answer to the line rules, so a file the user once let
-// past them (「行数例外」, tools/commit-lines.mjs) is not reported again until it is changed again.
-function changedSince() {
-  const listed = git(['-c', 'core.quotePath=false', 'diff', '--name-only', '-z', '--no-renames', ...(staged ? ['--cached'] : []), baseline])
-  const untracked = staged ? '' : git(['ls-files', '--others', '--exclude-standard', '-z'])
-  return new Set(`${listed}\0${untracked}`.split('\0').filter(Boolean))
-}
-
-function checkSource(path, content) {
-  if (!isSourcePath(path) || (changed && !changed.has(path))) return
-  let previous
-  try {
-    if (baseline) previous = countLines(git(['show', `${baseline}:${path}`]))
-  } catch {
-    // 新文件在基点中没有可比较的旧版本。
-  }
-  const problem = lineProblem(countLines(content), previous)
-  if (problem) errors.push(`${path}：${problem}`)
-}
-
-// Source lines written or changed since the baseline (the staged ones before a commit; in the
-// cloud, the whole pull request) may be at most 160 characters; untouched long lines are not reported.
-// Without a baseline (a first commit or first push) there is nothing to tell new lines from old ones.
-function checkWidths() {
-  const added = addedLines(git(['-c', 'core.quotePath=false', 'diff', '-U0', '--no-color', '--no-ext-diff', '-M',
-    ...(staged ? ['--cached'] : []), baseline]))
-  if (!staged) {
-    for (const path of git(['ls-files', '--others', '--exclude-standard', '-z']).split('\0').filter(isSourcePath)) {
-      readFileSync(join(root, path), 'utf8').split('\n').forEach((text, index) => added.push({ path, line: index + 1, text }))
-    }
-  }
-  for (const problem of widthProblems(added)) errors.push(`${problem}拆成几行，不要把几条语句或几个属性挤进一行。`)
 }
 
 function checkTestSandbox(path, content) {
@@ -202,16 +165,6 @@ function checkCommandWrites(path, content) {
   }
 }
 
-const rootDocs = new Set(['README.md', 'AGENTS.md', 'CONTEXT.md', 'DESIGN.md', '版本管理.md', 'todolist.md', '架构说明.md'])
-function checkDocument(path) {
-  if (!/\.md$/i.test(path)) return
-  const allowed = rootDocs.has(path)
-    || /^docs\/(?:adr|agents|验收)\/.+\.md$/.test(path)
-    || path === 'docs/事故档案.md'
-    || /^skills\/hicanvas\/(?:SKILL\.md|references\/(?!SKILL\.md$)[^/]+\.md)$/.test(path)
-  if (!allowed) errors.push(`${path}：文档位置尚未登记，请先更新 AGENTS.md 文档地图及检查。`)
-}
-
 function checkPrivateFile(path) {
   const segments = path.split('/')
   if (segments.some((part) => ['canvas', 'data', 'userdata', 'models', '.scratch', '.local', 'node_modules', '.venv'].includes(part))) {
@@ -224,59 +177,30 @@ function checkPrivateFile(path) {
   }
 }
 
-function checkRules(files, contents) {
-  const forbidden = new Set(['CLAUDE.md', 'CLAUDE.local.md'])
-  for (const path of files) {
-    if (forbidden.has(path.split('/').at(-1))) errors.push(`${path}：AI 规则统一放在 AGENTS.md。`)
-  }
-  let parent = dirname(root)
-  while (true) {
-    for (const name of ['CLAUDE.md', 'CLAUDE.local.md', '.claude/CLAUDE.md']) {
-      if (existsSync(join(parent, name))) errors.push(`${join(parent, name)}：上级规则入口会阻止读取 AGENTS.md。`)
-    }
-    const next = dirname(parent)
-    if (next === parent) break
-    parent = next
-  }
+// The rule files themselves (CLAUDE.md, the 32KB the rules may take) and where documents may live are the
+// guard kit's (scripts/check.py); here only what is hiCanvas's own.
+function checkProjectFiles(files, contents) {
   if (!contents.has('AGENTS.md')) errors.push('缺少项目根 AGENTS.md。')
-  const rules = files.filter((path) => path.split('/').at(-1) === 'AGENTS.md')
-  for (const path of rules) {
-    const parents = path.split('/').slice(0, -1)
-    let bytes = Buffer.byteLength(contents.get('AGENTS.md') ?? '')
-    for (let i = 1; i <= parents.length; i += 1) {
-      bytes += Buffer.byteLength(contents.get(`${parents.slice(0, i).join('/')}/AGENTS.md`) ?? '')
-    }
-    if (bytes > 32 * 1024) errors.push(`${path}：规则链合计 ${bytes} 字节，超过 32KB。`)
-  }
   const hasPages = files.some((path) => /^(?:src|web\/src)\/.+\.(?:jsx|tsx|css)$/.test(path))
   if (hasPages && !contents.has('DESIGN.md')) errors.push('已有正式界面，但缺少经确认的 DESIGN.md。')
 }
 
 try {
   baseline = resolveBaseline()
-  // In the cloud (a --base given) the line rules are checked commit by commit instead.
-  const perCommit = Boolean(baseline) && !staged && process.argv.includes('--base')
-  if (baseline && !perCommit) changed = changedSince()
   const files = listFiles()
   const contents = new Map()
   for (const path of files) {
-    checkDocument(path)
     checkPrivateFile(path)
     if (/\.(?:[cm]?js|jsx|tsx?|py|sh|swift|rs|css|html|md|json|ya?ml)$/.test(path)) {
       const content = read(path)
       contents.set(path, content)
-      if (!perCommit) checkSource(path, content)
       checkTestSandbox(path, content)
       checkCommandWrites(path, content)
       errors.push(...checkContentIsolation(path, content), ...checkElectronLaunch(path, content))
     }
   }
-  checkRules(files, contents)
+  checkProjectFiles(files, contents)
   errors.push(...checkImportCycles(contents))
-  if (baseline && !perCommit) checkWidths()
-  const excepted = perCommit ? checkCommits(root, baseline) : { errors: [], excepted: [] }
-  errors.push(...excepted.errors)
-  for (const commit of excepted.excepted) process.stdout.write(`行数例外放行（用户已同意）：${commit}\n`)
   if (contents.has('package.json')) errors.push(...checkIconLibrary(JSON.parse(contents.get('package.json'))))
   errors.push(...checkIconSources(files, contents))
   errors.push(...checkVisibleChinese(files, contents))
