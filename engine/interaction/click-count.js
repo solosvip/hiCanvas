@@ -1,3 +1,5 @@
+import { matchesCanvasShortcut } from './shortcuts.js'
+
 // Shared editor input policy. The 400ms / 16 screen-CSS-pixel limits come
 // from the previously observed hand-tool behaviour in camera-pan.js.
 // camera-pan retains its own counting until its separate migration.
@@ -6,6 +8,19 @@ export function createClickCounter() {
   const pressed = new Map()
   return function countClicks(input) {
     const result = { ...input }
+    // A mouse that left the board in between, to press a panel's button say, did not click twice in a row on it: that
+    // press never reaches the board. Chromium's button also takes the focus, WebKit's on a Mac does not (#662). A finger
+    // or a pen leaves whenever it lifts, so theirs go on.
+    if (input.type === 'pointer_leave') {
+      if (previous?.pointerType === 'mouse') previous = null
+      return result
+    }
+    // Physical-pointer Escape cancels through the tool; it ends the run too, before a later ordinary click can become click #2.
+    if (input.type === 'key_down' && matchesCanvasShortcut('escape', input)) {
+      previous = null
+      pressed.clear()
+      return result
+    }
     if (input.type === 'pointer_cancel') {
       pressed.delete(input.pointerId)
       previous = null

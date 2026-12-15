@@ -207,9 +207,8 @@ export async function copyImageSmoke(window, output, prepared, url) {
   check(image.width === 408 && image.height === 208 && image.data[3] === 0, 'Transparent PNG dimensions/corner incorrect')
   await record('transparent-png'); await click('[data-export=background]')
   // The checkbox may own form input (Chromium focuses it when clicked, WebKit on a Mac does not): return focus
-  // to the canvas on its empty part before Escape. On the selected shape WebKit would begin editing its text,
-  // a second click on it with the canvas already in charge.
-  await pointClick({ x: 1100, y: 150 }); await key('Escape'); await until(async () => (await state()).selectedIds.length === 0, 'no-selection premise')
+  // to the canvas before Escape.
+  await pointClick({ x: 230, y: 265 }); await key('Escape'); await until(async () => (await state()).selectedIds.length === 0, 'no-selection premise')
   window.setContentSize(580, 800); await flush()
   const { camera } = await state()
   check(await evaluate('innerWidth') < (620 + camera.x) * camera.z, 'One object must be outside the viewport')
@@ -242,9 +241,8 @@ export async function copyImageSmoke(window, output, prepared, url) {
   check((await outputState()).history.length === 0, 'Image copying invoked download')
   // Only fixture setup edits the private board. Copying the now unselectable
   // object must neither alter selection nor fall back to the full page.
-  // The shape is still selected from the held write: a click on it with the canvas in charge edits its text
-  // (in WebKit the cancel button never took focus), so clear the selection first and select it afresh.
-  await pointClick({ x: 1100, y: 150 }); await key('Escape'); await until(async () => (await state()).selectedIds.length === 0, 'lock premise')
+  // The shape is still selected from the held write: clicked again after the cancel button, it is not a double click
+  // with the click before that, so Shift+L locks it and types nothing into it, in WebKit as in Chromium (#662).
   await pointClick({ x: 230, y: 265 }); await key('L', ['shift'])
   await until(async () => { const current = await state(); return current.commitCalls === final.commitCalls + 1 && !current.submitting && current.selectedIds.length === 0 }, 'lock fixture')
   const locked = await state(), copiedLock = await copy('svg', true)

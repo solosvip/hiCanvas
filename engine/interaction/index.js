@@ -315,9 +315,6 @@ export function createCanvasInteraction({
     if (embeds.handle(input)) return true
     // ⌘U: the host lets the user choose pictures or videos (old app, #400), once nothing else is under way.
     if (matchesCanvasShortcut('media-choose', input) && openMedia()) return true
-    // Physical-pointer Escape cancels through tool.dispatch below; clear its
-    // click sequence too, before a later ordinary click can become click #2.
-    if (input.type === 'key_down' && matchesCanvasShortcut('escape', input)) countClicks = createClickCounter()
     if (minimap.handle(input)) { navigation.finishFrame(); return input.type.startsWith('key_') ? true : undefined }
     if (noteEditing.candidate(input)) {
       const routed = navigation.handle(input)
@@ -479,6 +476,8 @@ export function createCanvasInteraction({
       let input = normalizeInput(value)
       if (input.time < lastTime) throw editFault('input', 'Input time must never go back.')
       lastTime = input.time
+      // A leave never reaches dispatchCore, yet it may end a run of clicks (click-count.js, #662).
+      if (input.type === 'pointer_leave') countClicks(input)
       if (input.type === 'pointer_leave') { pointer = null; tool.hoverEnd?.(); change({ hoveredId: null, handleCursor: null, ...(read().mode === 'idle' && { bindingTargetId: null }) }); return }
       if (input.type.startsWith('pointer_') && input.point && input.target === 'canvas') pointer = input
       if (input.type.startsWith('pointer_')) longPress.observe(input, read().toolId === 'select')
