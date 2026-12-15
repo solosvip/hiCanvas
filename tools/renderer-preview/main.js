@@ -219,7 +219,9 @@ try {
     disposers.push(installFlattenProbe({ host, session, interaction, transport }))
   }
   if (metadata.exportFixture) {
-    const output = canvasOutput = attachExportUi(navigation.element, host, session, interaction, showError, { clipboard: createCopyImageClipboard(), printer: createBrowserPrint({ document: host.ownerDocument }) })
+    // Printing goes to the shell's bridge where the page has one, as the product's output (#622).
+    const printer = createBrowserPrint({ document: host.ownerDocument, shellPrint: host.ownerDocument.defaultView?.hiCanvasDesktop?.print })
+    const output = canvasOutput = attachExportUi(navigation.element, host, session, interaction, showError, { clipboard: createCopyImageClipboard(), printer })
     output.update()
     disposers.push(() => output.dispose())
     disposers.push(installExportProbe({ host, session, interaction, transport, output }))

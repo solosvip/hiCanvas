@@ -571,7 +571,7 @@ GitHub Gist（#220）只接受 `https://gist.github.com/<十六进制ID>` 或 `/
 
 浏览器端口是 `src/new-editor/print.js` 的 `createBrowserPrint({document,timeout,invoke})`，正式应用（经 `src/new-editor/output.js`）和预览页共用：把 SVG 放进一个不能运行脚本、不联网的隐藏页，四周 10 毫米、等比放大或缩小到一页居中，再调用系统打印；`invoke(frame)` 可替换。系统通知打印结束就清掉隐藏页，没通知的由下一次打印或 `dispose()` 清。浏览器不会告知纸有没有打出来，交给系统就算完成。
 
-独立原生打印检查：登记检查机及专用端口后，运行 `HICANVAS_TEST_ELECTRON="<既有Electron可执行文件>" HICANVAS_PRINT_PORT=43397 node tools/renderer-preview/print-check.mjs`，证据在 `.scratch/print-smoke/`。它复用复制检查的守卫，另把隐藏页的打印换成只记录的替身，先证明替身装上且换不掉才加载产品页；记录到的画面再放到 A4 尺寸的离屏窗口量位置、像素，并在内存里生成 PDF 数页数，不弹系统打印窗口。真实打印机、纸张和 Safari 由用户集中验证。
+独立原生打印检查：登记检查机及专用端口后，运行 `HICANVAS_PRINT_PORT=43397 node tools/renderer-preview/print-check.mjs`，在 Playwright 的 WebKit 里跑（#622），证据在 `.scratch/print-smoke/`。它复用复制检查的守卫，页面里放一个照 Swift 外壳打印接口写的替身（`hiCanvasDesktop.print`，#644）：收下整张打印页、记下当时的隐藏页，马上答完、照系统拒绝作答或按住不答（像打印面板还开着）；隐藏页自己的打印一律拒绝。先证明这些替身装上且换不掉才加载产品页；收下的打印页再放到 A4 尺寸的 WebKit 页面里按打印样式量位置、像素，不弹系统打印窗口。打出来几页由真外壳上的外壳检查数（#644）。真实打印机、纸张由用户集中验证。
 
 Slides 容器（#142）在正式编辑事务收尾时整理直接图片/自有 HTML 页，按局部横向中心、同中心按父级 index 排序。默认留白12、间距32；非空框按内容重算且至少1048×600，可以缩回，空框保留大小。页自己的旋转归零，容器及祖先旋转保留。普通元素、组及组内作品不拆成页；显式换父优先于旧提示，只有本次新建且未指定父级的页可自动收纳。锁页需要补位时整笔拒绝，返回 `slides-layout-locked`；不动锁页的后方追加仍可完成。极端负间距按不反转页中心的边界夹住，保存的meta不变；非有限最终几何整笔拒绝。
 

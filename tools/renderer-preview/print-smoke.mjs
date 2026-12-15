@@ -1,98 +1,133 @@
-import { BrowserWindow } from 'electron'
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
-import { prepareCopyImageProbe } from './copy-image-electron.mjs'
+import { pngPixels } from '../png-pixels.mjs'
+import { newWebKitPage } from '../webkit-page.mjs'
+import { prepareCopyImageWebKit } from './copy-image-webkit.mjs'
 
 const check = (condition, message) => { if (!condition) throw new Error(message) }
 
 const SANDBOX = 'allow-same-origin allow-modals'
 
-// Serialized before page scripts. The print frame runs no scripts, so nothing
-// can be installed inside it: its window is replaced at the only way in, the
-// contentWindow getter. The recorder stands in for the OS dialog and follows
-// the HTML standard (beforeprint, print, afterprint). No original is kept.
-function printBoundary() {
-  if (window.__PRINT_BOUNDARY__) return
-  const rows = [], original = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, 'contentWindow').get
-  let fault = null, held = false, pending = Promise.resolve()
-  const recorders = new WeakSet()
-  function recorder(frame, view) {
-    const print = function () {
-      const doc = view.document, image = doc.querySelector('img'), row = { title: doc.title, sandbox: frame.getAttribute('sandbox'), html: doc.documentElement.outerHTML, image: image && { complete: image.complete, natural: [image.naturalWidth, image.naturalHeight], attributes: [image.width, image.height] }, visibility: getComputedStyle(frame).visibility, rect: (({ width, height }) => [width, height])(frame.getBoundingClientRect()), active: document.activeElement?.id || document.activeElement?.tagName, fault: !!fault }
-      rows.push(row)
-      if (image) pending = fetch(image.src).then(response => response.text()).then(svg => { row.svg = svg })
-      if (fault) throw new Error(fault)
-      view.dispatchEvent(new Event('beforeprint'))
-      if (!held) view.dispatchEvent(new Event('afterprint'))
-    }
-    recorders.add(print); return print
-  }
+// Serialized before page scripts, in the page's context (#622). In the shell the product hands the
+// whole sheet to the shell's bridge (window.hiCanvasDesktop.print, #644), which prints it from a page
+// of its own and answers once its panel has closed: WebKit tells nobody of a frame's own print().
+// Here the page has that bridge, as a recorder: it keeps the sheet, and the print frame as it is when
+// called, and answers at once, or with the system's refusal, or (held) when told, as the panel
+// closing. The frame's own print is denied: the frame runs no scripts, so its window is reached at the
+// only way in, the contentWindow getter. No original is kept.
+function printBoundary(sandbox) {
+  if (window.__PRINT_BOUNDARY__ || window !== window.top) return
+  const send = globalThis.__copyImageBoundary, rows = [], answers = []
+  const set = (object, name, value) => Object.defineProperty(object, name, { value, configurable: false, writable: false })
+  const original = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, 'contentWindow').get
+  const printFrames = () => document.querySelectorAll(`iframe[sandbox="${sandbox}"]`)
+  let fault = null, held = false
+  const denied = function () { send(JSON.stringify({ denied: 'frame-print' })); throw new Error('COPY_IMAGE_DENIED:frame-print') }
   Object.defineProperty(HTMLIFrameElement.prototype, 'contentWindow', { configurable: false, get() {
     const view = original.call(this)
     try {
-      const own = view && Object.getOwnPropertyDescriptor(view, 'print')
-      if (view && own?.configurable !== false) Object.defineProperty(view, 'print', { value: recorder(this, view), configurable: false, writable: false })
+      const own = view && this.getAttribute('sandbox') === sandbox && Object.getOwnPropertyDescriptor(view, 'print')
+      if (own && own.configurable !== false) set(view, 'print', denied)
     } catch (error) { if (error.name !== 'SecurityError') throw error }
     return view
   } })
-  Object.defineProperty(window, '__PRINT_BOUNDARY__', { configurable: false, value: Object.freeze({
-    guarded: frame => { const own = Object.getOwnPropertyDescriptor(frame.contentWindow, 'print'); return recorders.has(own?.value) && !own.configurable && !own.writable && !String(own.value).includes('[native code]') },
-    inspect: async () => { await pending; return structuredClone(rows) },
-    configure(value = {}) { fault = value.fault || null; held = !!value.hold },
-  }) })
+  function print(sheet) {
+    const frame = printFrames()[0], image = frame?.contentDocument.querySelector('img')
+    const picture = /src="data:image\/svg\+xml;base64,([^"]+)"/.exec(sheet)?.[1]
+    rows.push({
+      sheet, svg: picture && new TextDecoder().decode(Uint8Array.from(atob(picture), letter => letter.charCodeAt(0))),
+      frames: printFrames().length, sandbox: frame?.getAttribute('sandbox'), visibility: frame && getComputedStyle(frame).visibility,
+      image: image && { complete: image.complete, natural: [image.naturalWidth, image.naturalHeight], attributes: [image.width, image.height] },
+      active: document.activeElement?.id || document.activeElement?.tagName, fault: !!fault,
+    })
+    if (fault) return Promise.reject(new Error(fault))
+    return held ? new Promise(resolve => answers.push(resolve)) : Promise.resolve(true)
+  }
+  set(window, 'hiCanvasDesktop', Object.freeze({ print }))
+  set(window, '__PRINT_BOUNDARY__', Object.freeze({
+    guarded: frame => Object.getOwnPropertyDescriptor(frame.contentWindow, 'print')?.value === denied,
+    inspect: () => structuredClone(rows),
+    configure(value = {}) {
+      fault = value.fault || null; held = !!value.hold
+      if (!held) for (const answer of answers.splice(0)) answer(true)
+    },
+  }))
 }
 
 export async function preparePrintProbe(context) {
   // Clipboard, dialogs, downloads, network and the top-level window.print stay
   // denied by the copy-image guards, whose red proofs run first.
-  const prepared = await prepareCopyImageProbe({ ...context, printSandbox: SANDBOX }), { window, blocked, proof } = prepared, wc = window.webContents
-  const source = `try{(${printBoundary.toString()})()}catch(error){__copyImageBoundary(JSON.stringify({error:'print boundary:'+error}));window.stop();throw error}`
-  await wc.debugger.sendCommand('Page.addScriptToEvaluateOnNewDocument', { source })
+  const prepared = await prepareCopyImageWebKit({ ...context, printSandbox: SANDBOX }), { window, blocked, proof } = prepared, wc = window.webContents
+  const source = `try{(${printBoundary.toString()})(${JSON.stringify(SANDBOX)})}`
+    + `catch(error){__copyImageBoundary(JSON.stringify({error:'print boundary:'+error}));window.stop();throw error}`
+  await window.context.addInitScript(source)
   await window.loadURL(new URL(context.manifest.url).origin + '/__export_guard')
-  const rows = await wc.executeJavaScript(`(async()=>{
+  const result = await wc.executeJavaScript(`(async()=>{
     const frame=document.createElement('iframe');frame.setAttribute('sandbox','${SANDBOX}');
     frame.srcdoc='<!doctype html><title>proof</title><p>synthetic';
     await new Promise(resolve=>{frame.onload=resolve;document.body.append(frame)});
     if(!__PRINT_BOUNDARY__.guarded(frame))throw Error('Print frame is not guarded; refusing to call print');
     let replaced=false;try{Object.defineProperty(frame.contentWindow,'print',{value(){}})}catch{replaced=true}
-    if(!replaced)throw Error('Print recorder can be replaced');
-    frame.contentWindow.print();frame.remove();
-    return __PRINT_BOUNDARY__.inspect()})()`)
-  check(rows.length === 1 && rows[0].html.includes('synthetic'), 'Recorder did not receive the proof page')
-  check(!blocked.length, 'Print proof reached a denied path')
-  proof.push({ label: 'print-recorder', rows: rows.length })
+    if(!replaced)throw Error('Frame print can be replaced');
+    let refused=false;try{frame.contentWindow.print()}catch(error){refused=String(error).includes('COPY_IMAGE_DENIED:frame-print')}
+    frame.remove();
+    let kept=false;try{Object.defineProperty(window,'hiCanvasDesktop',{value:{}})}catch{kept=true}
+    const answer=await hiCanvasDesktop.print('<!doctype html><p>synthetic sheet');
+    return {refused,kept,answer,rows:__PRINT_BOUNDARY__.inspect()}})()`)
+  const end = Date.now() + 10000
+  while (!blocked.length) { check(Date.now() < end, 'Frame print reached no deny stub'); await delay(20) }
+  check(result.refused && blocked.length === 1 && blocked[0] === 'frame-print', 'Frame print was not denied')
+  proof.push({ label: 'frame-print', denied: blocked.pop() })
+  const taken = result.rows.length === 1 && result.rows[0].sheet.includes('synthetic sheet')
+  check(result.kept && result.answer === true && taken, 'Shell print stand-in did not take the sheet')
+  proof.push({ label: 'shell-print', rows: result.rows.length })
   await writeFile(join(context.manifest.output, 'guard-proof.json'), JSON.stringify({ proof, frames: prepared.frames }, null, 2))
   return prepared
 }
 
-// The recorded page, with its picture as data, laid out by print rules on paper.
-// printToPDF writes bytes to memory: no dialog, printer or file is involved.
-async function paper(row, size, name, output) {
-  check(/img-src blob:/.test(row.html) && row.svg?.startsWith('<svg'), 'Recorded page or picture is incomplete')
-  const html = '<!doctype html>' + row.html.replace('img-src blob:', 'img-src data:').replace(/src="blob:[^"]+"/, () => `src="data:image/svg+xml;base64,${Buffer.from(row.svg).toString('base64')}"`)
-  const target = new BrowserWindow({ show: false, useContentSize: true, webPreferences: { offscreen: true, sandbox: true, contextIsolation: true, nodeIntegration: false, partition: 'print-paper' } }), wc = target.webContents
-  wc.session.webRequest.onBeforeRequest(({ url }, callback) => callback({ cancel: !url.startsWith('data:') }))
+// Where a picture put its ink (what is not near white), and how many of its pixels are not opaque.
+function inkOf({ width, height, data }) {
+  let left = width, top = height, right = -1, bottom = -1, transparent = 0
+  for (let n = 0; n < data.length; n += 4) {
+    if (data[n + 3] < 255) transparent++
+    if (data[n] < 250 || data[n + 1] < 250 || data[n + 2] < 250) {
+      const x = n / 4 % width, y = n / 4 / width | 0
+      left = Math.min(left, x); right = Math.max(right, x); top = Math.min(top, y); bottom = Math.max(bottom, y)
+    }
+  }
+  return { left, top, right, bottom, transparent }
+}
+
+// The sheet the shell was handed, its picture inside as data, laid out by print rules on a page of
+// the paper's size, as the shell's own page does, in a WebKit page that reaches no network. How many
+// sheets it takes is the real shell's print to say (the shell check, #644): WebKit here writes no PDF.
+async function paper(browser, row, size, name, output) {
+  check(/img-src data:/.test(row.sheet) && row.svg?.startsWith('<svg'), 'Handed sheet or picture is incomplete')
+  const opened = await newWebKitPage(browser, { width: size[0], height: size[1], record: null }), page = opened.playwright
   try {
-    target.setContentSize(...size)
-    await target.loadURL('data:text/html;base64,' + Buffer.from(html).toString('base64'))
-    wc.debugger.attach('1.3')
-    await wc.debugger.sendCommand('Emulation.setEmulatedMedia', { media: 'print' })
-    await wc.debugger.sendCommand('Emulation.setDeviceMetricsOverride', { width: size[0], height: size[1], deviceScaleFactor: 1, mobile: false })
-    const layout = await wc.executeJavaScript(`document.querySelector('img').decode().then(()=>{const r=document.querySelector('img').getBoundingClientRect(),i=document.querySelector('img');return{image:[r.x,r.y,r.width,r.height],natural:[i.naturalWidth,i.naturalHeight],page:[document.documentElement.scrollWidth,document.documentElement.scrollHeight],background:getComputedStyle(document.body).backgroundColor}})`)
+    await opened.context.route(() => true, route => route.abort())
+    await page.emulateMedia({ media: 'print' })
+    await page.goto('data:text/html;base64,' + Buffer.from(row.sheet).toString('base64'))
+    const layout = await page.evaluate(async () => {
+      const image = document.querySelector('img')
+      await image.decode()
+      const rect = image.getBoundingClientRect()
+      return {
+        image: [rect.x, rect.y, rect.width, rect.height], natural: [image.naturalWidth, image.naturalHeight],
+        page: [document.documentElement.scrollWidth, document.documentElement.scrollHeight], background: getComputedStyle(document.body).backgroundColor,
+      }
+    })
     await delay(150)
-    const { data } = await wc.debugger.sendCommand('Page.captureScreenshot', { format: 'png' })
-    await writeFile(join(output, `paper-${name}.png`), Buffer.from(data, 'base64'))
-    const ink = await wc.executeJavaScript(`(async()=>{const i=new Image();i.src='data:image/png;base64,${data}';await i.decode();const c=new OffscreenCanvas(i.width,i.height).getContext('2d');c.drawImage(i,0,0);const{data:d}=c.getImageData(0,0,i.width,i.height);let l=i.width,t=i.height,r=-1,b=-1,transparent=0;for(let n=0;n<d.length;n+=4){if(d[n+3]<255)transparent++;if(d[n]<250||d[n+1]<250||d[n+2]<250){const x=n/4%i.width,y=n/4/i.width|0;l=Math.min(l,x);r=Math.max(r,x);t=Math.min(t,y);b=Math.max(b,y)}}return{left:l,top:t,right:r,bottom:b,transparent}})()`)
-    const pdf = await wc.printToPDF({ pageSize: 'A4', landscape: size[0] > size[1], margins: { marginType: 'none' }, printBackground: true })
-    const pages = pdf.toString('latin1').match(/\/Type\s*\/Page(?![a-z])/gi)?.length || 0
-    await writeFile(join(output, `paper-${name}.pdf`), pdf)
-    return { name, size, layout, ink, pages, pdfBytes: pdf.length }
-  } finally { if (wc.debugger.isAttached()) wc.debugger.detach(); target.destroy() }
+    const png = await page.screenshot({ type: 'png' })
+    await writeFile(join(output, `paper-${name}.png`), png)
+    return { name, size, layout, ink: inkOf(pngPixels(png)) }
+  } finally { await opened.close() }
 }
 
 export async function printSmoke({ window, manifest, prepared }) {
   const { output, url } = manifest, wc = window.webContents, evaluate = code => wc.executeJavaScript(code), stages = [], papers = []
+  const browser = window.context.browser()
   const state = () => evaluate('globalThis.__HICANVAS_RENDERER_PREVIEW__?.getState()')
   const outputState = () => evaluate('__HICANVAS_EXPORT_PROBE__.inspect()')
   const prints = () => evaluate('__PRINT_BOUNDARY__.inspect()')
@@ -106,7 +141,8 @@ export async function printSmoke({ window, manifest, prepared }) {
   async function key(keyCode, modifiers = [], types = ['keyDown', 'keyUp']) { for (const type of types) wc.sendInputEvent({ type, keyCode, modifiers }); await flush() }
   const mod = process.platform === 'darwin' ? 'meta' : 'control'
   async function record(label) {
-    stages.push({ label, state: await state(), output: await outputState(), prints: (await prints()).map(({ html, svg, ...row }) => ({ ...row, html: html.length, svg: svg?.length })) })
+    const handed = (await prints()).map(({ sheet, svg, ...row }) => ({ ...row, sheet: sheet.length, svg: svg?.length }))
+    stages.push({ label, state: await state(), output: await outputState(), prints: handed })
     await writeFile(join(output, 'native-stages.json'), JSON.stringify({ stages, papers }, null, 2))
   }
   async function print(modifiers = [mod]) {
@@ -125,11 +161,12 @@ export async function printSmoke({ window, manifest, prepared }) {
   const selected = (await state()).selectedIds, single = await print()
   check(/<svg[^>]*width="264"[^>]*height="164"[^>]*viewBox="168 208 264 164"/.test(single.svg), 'Selection print included another object')
   check(single.image.complete && JSON.stringify(single.image.natural) === '[264,164]', 'Picture was not decoded before printing')
-  check(single.sandbox === SANDBOX && single.visibility === 'hidden' && !/<script/i.test(single.html), 'Print frame is visible or can run scripts')
-  check(await frames() === 0, 'Print frame stayed after afterprint')
+  check(single.frames === 1 && single.sandbox === SANDBOX && single.visibility === 'hidden', 'Print frame is visible or can run scripts')
+  check(!/<script/i.test(single.sheet), 'The handed sheet can run scripts')
+  check(await frames() === 0, 'Print frame stayed after the shell answered')
   check((await outputState()).message === '已交给系统打印', 'Handover was not reported')
   check(JSON.stringify((await state()).selectedIds) === JSON.stringify(selected), 'Printing changed the selection')
-  await record('selection'); papers.push(await paper(single, [794, 1123], 'selection', output))
+  await record('selection'); papers.push(await paper(browser, single, [794, 1123], 'selection', output))
 
   const control = await print(['control'])
   check(control.svg === single.svg, 'Control+P printed another picture'); await record('control-key')
@@ -151,11 +188,11 @@ export async function printSmoke({ window, manifest, prepared }) {
   await click('[data-export=background]'); await pointClick({ x: 230, y: 265 })
 
   await key('Escape'); await until(async () => (await state()).selectedIds.length === 0, 'no selection')
-  window.setContentSize(580, 800); await flush()
+  window.setContentSize(580, 800); await until(async () => await evaluate('innerWidth') === 580, 'narrow window')
   const { camera } = await state(); check(await evaluate('innerWidth') < (620 + camera.x) * camera.z, 'One object must be outside the viewport')
   const all = await print(); check(/<svg[^>]*width="684"[^>]*height="334"/.test(all.svg), 'Whole page print missed the offscreen object')
-  window.setContentSize(1280, 800); await flush(); await record('whole-page-offscreen')
-  papers.push(await paper(all, [794, 1123], 'page', output))
+  window.setContentSize(1280, 800); await until(async () => await evaluate('innerWidth') === 1280, 'wide window'); await record('whole-page-offscreen')
+  papers.push(await paper(browser, all, [794, 1123], 'page', output))
 
   await key('D'); check((await state()).toolId === 'draw', 'Draw tool premise missing')
   await print(); check((await state()).toolId === 'draw', 'Printing left the draw tool'); await key('V'); await record('draw-tool')
@@ -164,9 +201,17 @@ export async function printSmoke({ window, manifest, prepared }) {
   await evaluate("__PRINT_BOUNDARY__.configure({fault:'合成系统拒绝打印'});true")
   await print(); check((await outputState()).message.startsWith('打印失败：合成系统拒绝打印') && await frames() === 0, 'Refusal was not reported or left its frame'); await record('system-refusal')
   await writeFile(join(output, 'refused.png'), (await wc.capturePage()).toPNG())
+  // While the shell's panel is open the print goes on: its frame stays and another ⌘P is refused;
+  // the panel closing ends it.
   await evaluate('__PRINT_BOUNDARY__.configure({hold:true});true')
-  for (let n = 0; n < 2; n++) { await print(); check(await frames() === 1, 'Frames accumulate when the system never reports the end') }
-  await evaluate('__PRINT_BOUNDARY__.configure();true'); await print(); check(await frames() === 0, 'A later print did not clean up'); await record('no-afterprint')
+  const handed = (await prints()).length
+  await key('P', [mod])
+  await until(async () => (await prints()).length === handed + 1 && await frames() === 1 && (await outputState()).busy, 'panel open')
+  await key('P', [mod]); await delay(120)
+  check((await prints()).length === handed + 1 && await frames() === 1, 'A second print reached the shell while its panel was open')
+  await evaluate('__PRINT_BOUNDARY__.configure();true')
+  await until(async () => !(await outputState()).busy && await frames() === 0, 'panel closed')
+  await print(); check(await frames() === 0, 'A later print did not clean up'); await record('panel-open')
 
   const before = await state(); check(before.revision === initial.revision && before.commitCalls === initial.commitCalls, 'Printing wrote a document transaction')
   check((await outputState()).history.length === 0 && (await outputState()).copies.length === 0, 'Printing downloaded or copied')
@@ -181,15 +226,17 @@ export async function printSmoke({ window, manifest, prepared }) {
   for (const [name, [w, h]] of Object.entries(shapes)) {
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><rect width="${w}" height="${h}" fill="#1c4870"/>${name === 'hostile' ? '<script>parent.__printEscaped=true;top.__printEscaped=true</script><image href="https://print-denied.invalid/a.png" width="10" height="10"/>' : ''}</svg>`
     const picture = `{status:'complete',mime:'image/svg+xml',bytes:new TextEncoder().encode(${JSON.stringify(svg)}),width:${w},height:${h}}`
-    await evaluate(`(async()=>{const{createBrowserPrint}=await import('/src/new-editor/print.js');const port=createBrowserPrint({document});
+    await evaluate(`(async()=>{const{createBrowserPrint}=await import('/src/new-editor/print.js');
+      const port=createBrowserPrint({document,shellPrint:hiCanvasDesktop.print});
       await port.print(${picture});port.dispose();return true})()`)
     const row = (await prints()).at(-1); check(row.svg === svg, 'Host printed another picture')
-    for (const size of [[794, 1123], [1123, 794]]) papers.push(await paper(row, size, `${name}-${size[0] > size[1] ? 'landscape' : 'portrait'}`, output))
+    for (const size of [[794, 1123], [1123, 794]]) {
+      papers.push(await paper(browser, row, size, `${name}-${size[0] > size[1] ? 'landscape' : 'portrait'}`, output))
+    }
   }
   check(await evaluate('typeof window.__printEscaped') === 'undefined', 'A script inside the picture ran')
   for (const row of papers) {
     const pad = 10 / 25.4 * 96, [w, h] = row.size, box = [w - 2 * pad, h - 2 * pad], [nw, nh] = row.layout.natural, scale = Math.min(box[0] / nw, box[1] / nh)
-    check(row.pages === 1, `${row.name}: ${row.pages} pages instead of one`)
     check(row.layout.background === 'rgb(255, 255, 255)' && row.ink.transparent === 0, `${row.name}: paper is not white`)
     check(row.layout.page[0] <= w && row.layout.page[1] <= h, `${row.name}: content exceeds the page`)
     check([pad, pad, ...box].every((value, n) => Math.abs(row.layout.image[n] - value) < .5), `${row.name}: 10 mm padding missing`)
