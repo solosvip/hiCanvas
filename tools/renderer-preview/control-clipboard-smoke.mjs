@@ -58,12 +58,16 @@ async function click(selector) {
   await point(p.x, p.y)
 }
 // WebKit on a Mac gives a button or a link no focus when clicked, as Safari: the page's body has it, and the canvas owns
-// the input. A control has it when the keyboard reaches it (Option-Tab) or the app gives it (a menu gives it back to its
-// trigger on closing): so it is given here, after the click.
+// the input. A control has it there when the keyboard reaches it (Option-Tab) or the app gives it (a menu gives it back
+// to its trigger on closing): so it is given here, after the click. WebKit elsewhere (the cloud's Linux) gives it on the
+// click, as Chromium does.
+const clickFocuses = process.platform !== 'darwin'
 async function focus(owner) {
   const selector = `[data-control-225="${owner}"]`
   await click(selector)
-  check(await evaluate('document.activeElement===document.body') && (await state()).inputContext.owner === 'canvas', `${owner}点了之后画布不管输入`)
+  const clicked = clickFocuses ? `document.querySelector(${JSON.stringify(selector)})` : 'document.body'
+  const after = await state()
+  check(await evaluate(`document.activeElement===${clicked}`) && after.inputContext.owner === (clickFocuses ? owner : 'canvas'), `${owner}点了之后焦点不对`)
   await evaluate(`document.querySelector(${JSON.stringify(selector)}).focus();void 0`); await flush()
   check((await state()).inputContext.owner === owner, `${owner}真实焦点未到位`)
   check(await evaluate(`document.activeElement?.getAttribute('data-control-225')===${JSON.stringify(owner)}`), `${owner}焦点前提失败`)
