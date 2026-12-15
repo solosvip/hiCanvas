@@ -284,16 +284,32 @@ test('copyImageOnly先装私有写入守卫，使用输出夹具且不改变旧�
   assert.equal(selectNativeSuite({ recordConflictsOnly: true, shapeLinksOnly: true }).flag, 'recordConflictsOnly')
 })
 
-test('printOnly先装守卫和打印替身；替身没装上就拒绝调用，其余打印入口仍一律拒绝', async () => {
+test('复制图片和打印都只在 WebKit 里准备守卫（#622），Electron 那份已删', async () => {
+  const read = name => readFile(new URL(`./renderer-preview/${name}`, import.meta.url), 'utf8')
+  await assert.rejects(read('copy-image-electron.mjs'), { code: 'ENOENT' })
+  const suites = await read('native-suites.mjs')
+  assert.doesNotMatch(suites, /copy-image-electron|prepareCopyImageProbe/)
+  const webkitOnly = /open: async context => \{\n\s+const prepared = /.source
+    + /await \(await import\('\.\/copy-image-webkit\.mjs'\)\)\.prepareCopyImageWebKit\(context\)/.source
+  assert.match(suites, new RegExp(webkitOnly))
+})
+
+test('printOnly先装守卫和外壳打印替身；框没守住就拒绝调用，框自己打印和其余打印入口一律拒绝', async () => {
   const selected = selectNativeSuite({ printOnly: true, recordConflictsOnly: true })
   assert.equal(selected.flag, 'printOnly'); assert.equal(selected.key, 'print')
   assert.equal(typeof selected.open, 'function'); assert.deepEqual(selected.samples.map(sample => Object.keys(sample)), [['print']])
   assert.deepEqual(selected.reportBefore, ['pid', 'fingerprint']); assert.equal(selected.guardKey, 'native')
   assert.deepEqual(selected.guardCalls({ prepared: { blocked: ['denied'] } }), ['denied'])
   const read = name => readFile(new URL(`./renderer-preview/${name}`, import.meta.url), 'utf8')
-  const probe = await read('print-smoke.mjs'), guard = probe.indexOf('refusing to call print'), call = probe.indexOf('frame.contentWindow.print();')
+  const probe = await read('print-smoke.mjs'), guard = probe.indexOf('refusing to call print'), call = probe.indexOf('frame.contentWindow.print()}')
   assert.ok(guard > 0 && call > guard)
-  assert.match(probe, /prepareCopyImageProbe\(\{ \.\.\.context, printSandbox: SANDBOX \}\)/)
+  // In WebKit (#622): its guards are copy-image's WebKit ones, and nothing of Electron is left in it.
+  assert.match(probe, /prepareCopyImageWebKit\(\{ \.\.\.context, printSandbox: SANDBOX \}\)/)
+  assert.doesNotMatch(probe, /from 'electron'|copy-image-electron|printToPDF/)
+  // The page prints as the product does in the shell (#644): through its bridge, as the preview's output takes it.
+  assert.match(probe, /set\(window, 'hiCanvasDesktop', Object\.freeze\(\{ print \}\)\)/)
+  const preview = await read('main.js')
+  assert.match(preview, /createBrowserPrint\(\{ document: host\.ownerDocument, shellPrint: host\.ownerDocument\.defaultView\?\.hiCanvasDesktop\?\.print \}\)/)
   // The product reaches the print frame only through the guarded getter.
   const host = (await readFile(new URL('../src/new-editor/print.js', import.meta.url), 'utf8')).replace(/^\s*\/\/.*$/gm, '')
   // In the Swift shell the sheet goes to the shell's print instead (#644); the frame itself only here.

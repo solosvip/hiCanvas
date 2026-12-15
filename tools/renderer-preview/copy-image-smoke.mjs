@@ -69,9 +69,8 @@ function pageBoundary(printSandbox) {
   send(JSON.stringify({ ready: true, url: location.href }))
 }
 
-// What the two engines' preparations share (#622): copy-image-electron.mjs makes Electron's window,
-// copy-image-webkit.mjs a WebKit page; each installs the page's boundary its own way, then both prove
-// it here. The page's own denials, its children's and its private writes are the same in both.
+// The page's boundary, as copy-image-webkit.mjs installs it in its WebKit page (#622) and proves it
+// here: the page's own denials, its children's and its private writes.
 export const boundarySource = printSandbox => `try{(${pageBoundary.toString()})(${JSON.stringify(printSandbox)})}catch(error){`
   + `__copyImageBoundary(JSON.stringify({error:'boundary installation:'+error}));window.stop();throw error}`
 

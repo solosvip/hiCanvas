@@ -11,10 +11,13 @@ import { appError } from '../app-language.js'
 // everything else hidden, 10 mm padding, the picture centred and scaled up or down to the full
 // 718 px content width. Its box was also a whole page tall, so tall pictures lost 20 mm at the
 // bottom; here the padding is inside the page and the whole picture stays on one sheet.
+// The picture's own viewBox (the output always writes one) keeps its proportions and centres it in
+// the box: WebKit rounds an object-fit box down to whole pixels, and very tall or wide pictures came
+// out up to 6 px short of the padding (#622).
 const PAGE = `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src blob:; style-src 'unsafe-inline'"><style>
 html, body { height: 100%; margin: 0; background: white; }
 main { box-sizing: border-box; height: 100%; padding: 10mm; overflow: hidden; }
-img { display: block; width: 100%; height: 100%; object-fit: contain; }
+img { display: block; width: 100%; height: 100%; }
 </style></head><body><main></main></body></html>`
 
 // The Swift shell's system WebKit tells the shell nothing of a frame's print() (#644): there
@@ -71,8 +74,10 @@ export function createBrowserPrint({ document = globalThis.document, timeout = 1
       image.width = result.width; image.height = result.height; image.src = url
       page.querySelector('main').append(image)
       await image.decode().catch(() => { throw appError('printUnreadable') })
-      // Absent in some systems: the next print or dispose then releases it.
-      frame.contentWindow.addEventListener('afterprint', () => job.release(), { once: true })
+      // Where the frame prints itself; absent in some systems: the next print or dispose then
+      // releases it. In the shell its answer does: WebKit calls no listener of a frame that runs no
+      // scripts, and would log a refusal at every print.
+      if (!shellPrint) frame.contentWindow.addEventListener('afterprint', () => job.release(), { once: true })
     } }
     // Printing needs a laid-out frame, so it is invisible rather than absent.
     frame.setAttribute('sandbox', SANDBOX)

@@ -2,7 +2,7 @@ import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { allowedRequest, boundarySource, holdClipboardKeys, lockNodeNetwork, proveBoundary } from './copy-image-smoke.mjs'
 
-// The copy-image check's page in WebKit (#622), as copy-image-electron.mjs's window: the boundary
+// The page of the copy-image and print checks in WebKit (#622): the boundary
 // (copy-image-smoke.mjs) is a script of its context, which runs in every frame of every origin before
 // the frame's own, and reports through a binding of the context. There is no main process to lock:
 // what the page could do outside itself in WebKit is a dialog, a download, a window or a page of its

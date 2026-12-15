@@ -92,6 +92,10 @@ test('Swift 外壳里（#644）：整张打印页交给外壳，图片换成 dat
   assert.ok(page.includes(`<main><img width="224" height="164" src="data:image/svg+xml;base64,${encoded}"></main>`), page)
   assert.equal(w.body.children.length, 1, '外壳还没答完，隐藏页就清掉了')
   assert.equal(w.log.filter(row => row === 'print').length, 0, '框自己也打印了')
+  // Nothing listens to the frame here: WebKit calls no listener of a frame that runs no scripts, and
+  // says so in the console at every print; the shell's answer alone ends it.
+  w.frames[0].frame.contentWindow.emit('afterprint')
+  assert.equal(w.body.children.length, 1, '外壳还没答完，框的 afterprint 就清掉了隐藏页')
   finish(true)
   await printing
   assert.equal(w.body.children.length, 0); assert.equal(w.urls.size, 0)
