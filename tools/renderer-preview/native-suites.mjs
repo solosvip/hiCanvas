@@ -2,6 +2,7 @@ import { focusSmoke } from './focus-smoke.mjs'
 import { prepareSlidesProbe, slidesSmoke } from './slides-smoke.mjs'
 import { frameSmoke } from './frame-smoke.mjs'
 import { prepareVideoProbe, videoSmoke } from './video-smoke.mjs'
+import { videoFramesSmoke } from './video-frames-smoke.mjs'
 import { mediaCleanupSmoke } from './media-cleanup-smoke.mjs'
 import { imageImportSmoke, prepareImageProbe } from './image-smoke.mjs'
 import { svgImportSmoke, svgSecuritySmoke } from './svg-smoke.mjs'
@@ -141,6 +142,12 @@ const suites = [
   ], {
     prepare: context => prepareImageProbe(context.window, context.clipboard),
     guardKey: 'clipboardCalls', guardCalls: context => context.prepared.clipboardCalls,
+  }),
+  // The first frames alone, in WebKit (#661): video-check.mjs --frames.
+  suite('videoFramesOnly', 'video-frames', 'gallery=videos&edgeScrolling=0', [
+    sample('videoFrames', videoFramesSmoke, context => [context.manifest.videoFiles]),
+  ], {
+    prepare: context => prepareVideoProbe(context.window),
   }),
   suite('videosOnly', 'videos', 'gallery=videos&edgeScrolling=0', [
     sample('videos', videoSmoke, context => [context.manifest.videoFiles]),

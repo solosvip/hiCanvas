@@ -4,6 +4,7 @@ import { videoSource } from './video-source.js'
 import { MediaPlaceholder } from './media-placeholder.js'
 import { useRenderWords } from './language.js'
 import { playOnSpace } from './video-space.js'
+import { drawPausedFrame } from './video-frame.js'
 
 export function Video({ scene, shape }) {
   const words = useRenderWords()
@@ -30,6 +31,8 @@ export function Video({ scene, shape }) {
     apply(); node.addEventListener('loadedmetadata', apply)
     return () => node.removeEventListener('loadedmetadata', apply)
   }, [src, current.time, current.playing])
+  // A paused video shows its frame in WebKit too, as in Chromium (#661).
+  useEffect(() => ref.current ? drawPausedFrame(ref.current) : undefined, [src])
   // With its controls showing, Space plays and pauses it in WebKit too (#651).
   useEffect(() => interacting && ref.current ? playOnSpace(ref.current) : undefined, [interacting, src])
   const report = event => scene.onVideoInput?.({ type: 'playback', event: event.type, id: shape.id, assetId: shape.props.assetId, time: event.currentTarget.currentTime, playing: !event.currentTarget.paused })
