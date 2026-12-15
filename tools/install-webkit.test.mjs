@@ -1,7 +1,7 @@
 import './test-sandbox.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { archiveSource, codenameOf, hasUbuntuArchive, playwrightArgs } from './install-webkit.mjs'
+import { archiveSource, codenameOf, hasUbuntuArchive, newDebs, playwrightArgs } from './install-webkit.mjs'
 
 // Trimmed `apt-cache policy` from two machines of the same cloud run (#648): one that installed
 // WebKit, and one that had only Microsoft's source and found no library.
@@ -21,6 +21,28 @@ const failing = `Package files:
      release o=microsoft-ubuntu-resolute-prod resolute,a=resolute,n=resolute,l=microsoft-ubuntu-resolute-prod resolute,c=main,b=amd64
 Pinned packages:
 `
+
+// Most cloud machines name Azure's copy of the archive through a mirror list, not by its address
+// (#679): apt-cache policy shows the list's file, and the release line says the source is Ubuntu.
+// Taking it for a missing archive put the slow archive.ubuntu.com back beside it, and apt then
+// fetched the 190 MB of libraries from there, past the shard's 10 minutes.
+const mirrored = `Package files:
+ 100 /var/lib/dpkg/status
+     release a=now
+ 500 https://packages.microsoft.com/ubuntu/26.04/prod resolute/main amd64 Packages
+     release o=microsoft-ubuntu-resolute-prod resolute,a=resolute,n=resolute,l=microsoft-ubuntu-resolute-prod resolute,c=main,b=amd64
+ 500 mirror+file:/etc/apt/apt-mirrors.txt resolute-security/main amd64 Packages
+     release v=26.04,o=Ubuntu,a=resolute-security,n=resolute,l=Ubuntu,c=main,b=amd64
+ 500 mirror+file:/etc/apt/apt-mirrors.txt resolute/universe amd64 Packages
+     release v=26.04,o=Ubuntu,a=resolute,n=resolute,l=Ubuntu,c=universe,b=amd64
+Pinned packages:
+`
+
+test('a machine with the archive behind a mirror list is left as it is (#679)', () => {
+  assert.equal(hasUbuntuArchive(mirrored), true)
+  // Only a release that says it is Ubuntu counts, not one whose name begins so.
+  assert.equal(hasUbuntuArchive(' 500 mirror+file:/etc/apt/other.txt resolute/main amd64 Packages\n     release o=UbuntuLike,a=resolute,c=main'), false)
+})
 
 test('a machine with the Ubuntu archive is left as it is', () => {
   assert.equal(hasUbuntuArchive(passing), true)
@@ -56,4 +78,12 @@ test('the release name is read from os-release', () => {
 test('Linux installs WebKit with the system libraries it needs, the Mac WebKit alone', () => {
   assert.deepEqual(playwrightArgs(true), ['node_modules/playwright-core/cli.js', 'install', '--with-deps', 'webkit'])
   assert.deepEqual(playwrightArgs(false), ['node_modules/playwright-core/cli.js', 'install', 'webkit'])
+})
+
+test('only packages not kept yet are added to the cloud cache (#679)', () => {
+  const archive = ['lock', 'partial', 'libwoff1_1.0.2-2build1_amd64.deb', 'libgtk-4-1_4.20.1-1_amd64.deb', 'fonts-noto-color-emoji_2.047-1_all.deb']
+  const kept = ['libwoff1_1.0.2-2build1_amd64.deb']
+  assert.deepEqual(newDebs(archive, kept), ['libgtk-4-1_4.20.1-1_amd64.deb', 'fonts-noto-color-emoji_2.047-1_all.deb'])
+  assert.deepEqual(newDebs(['lock', 'partial'], []), [])
+  assert.deepEqual(newDebs(kept, kept), [])
 })

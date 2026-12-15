@@ -181,6 +181,18 @@ test('WebKit 只装在要用它的机器上，经 install-webkit.mjs（Linux 连
   assert.match(job('native'), new RegExp(`if \\[ -n "\\$ids" \\]; then ${listed.source}`))
   assert.match(job('native'), new RegExp(`- if: contains\\(steps\\.pick\\.outputs\\.browsers, 'webkit'\\)\\n\\s+run: ${install}`))
   assert.match(job('try'), new RegExp(`node tools/run-native-checks\\.mjs --only "\\$TRY" --browsers \\| grep -qw webkit; then\\n\\s+${install}`))
+  // Both places keep the Linux libraries' packages between runs (#679): a cache keyed by runner
+  // image and Playwright version, and the installer told where it is.
+  for (const name of ['native', 'try']) {
+    const steps = job(name)
+    const key = /id: debs\n\s+run: echo "key=webkit-debs-\$ImageOS-\$ImageVersion-/.source +
+      /\$\(node -p "require\('\.\/node_modules\/playwright-core\/package\.json'\)\.version"\)" >> "\$GITHUB_OUTPUT"\n/.source
+    assert.match(steps, new RegExp(key), name)
+    const cache = /uses: actions\/cache@v6\n\s+with:\n\s+path: \$\{\{ runner\.temp \}\}\/webkit-debs\n/.source +
+      /\s+key: \$\{\{ steps\.debs\.outputs\.key \}\}\n\s+restore-keys: webkit-debs-\n/.source
+    assert.match(steps, new RegExp(cache), name)
+    assert.match(steps, /WEBKIT_DEB_CACHE: \$\{\{ runner\.temp \}\}\/webkit-debs\n/, name)
+  }
   assert.ok(nativeChecks.every(check => ['electron', 'webkit', 'swift'].includes(check.browser)))
   assert.deepEqual(nativeChecks.filter(check => check.browser === 'webkit').map(check => check.id).sort(),
     ['actions', 'command-1', 'command-2', 'command-3', 'command-4', 'connection-1', 'connection-2', 'connection-3', 'connection-4', 'copy-image', 'draw',
