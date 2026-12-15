@@ -284,6 +284,16 @@ test('copyImageOnly先装私有写入守卫，使用输出夹具且不改变旧�
   assert.equal(selectNativeSuite({ recordConflictsOnly: true, shapeLinksOnly: true }).flag, 'recordConflictsOnly')
 })
 
+test('复制图片和打印都只在 WebKit 里准备守卫（#622），Electron 那份已删', async () => {
+  const read = name => readFile(new URL(`./renderer-preview/${name}`, import.meta.url), 'utf8')
+  await assert.rejects(read('copy-image-electron.mjs'), { code: 'ENOENT' })
+  const suites = await read('native-suites.mjs')
+  assert.doesNotMatch(suites, /copy-image-electron|prepareCopyImageProbe/)
+  const webkitOnly = /open: async context => \{\n\s+const prepared = /.source
+    + /await \(await import\('\.\/copy-image-webkit\.mjs'\)\)\.prepareCopyImageWebKit\(context\)/.source
+  assert.match(suites, new RegExp(webkitOnly))
+})
+
 test('printOnly先装守卫和外壳打印替身；框没守住就拒绝调用，框自己打印和其余打印入口一律拒绝', async () => {
   const selected = selectNativeSuite({ printOnly: true, recordConflictsOnly: true })
   assert.equal(selected.flag, 'printOnly'); assert.equal(selected.key, 'print')
