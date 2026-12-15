@@ -370,11 +370,18 @@ export function electronPage(page) {
     off(event, listener) { listeners[event].delete(listener); return this },
     removeListener(event, listener) { return this.off(event, listener) },
     // A window the page opens (window.open, a link to a new one), as Electron's: `handler` is told
-    // its address and one it does not allow is shut.
+    // its address and one it does not allow is shut. One opened with noopener (a link with target
+    // _blank) asks for its address before WebKit has made its window, so before the page hears of
+    // it: such an ask (one to go somewhere, of a frame that is not there yet) is the next window's.
     setWindowOpenHandler(handler) {
+      const early = []
+      page.context().on('request', request => {
+        if (!request.isNavigationRequest()) return
+        try { request.frame() } catch { early.push(request.url()) }
+      })
       page.on('popup', async popup => {
-        const request = await popup.waitForEvent('request', { timeout: 2000 }).catch(() => null)
-        if (handler({ url: request?.url() ?? popup.url() }).action !== 'allow') await popup.close()
+        const url = early.shift() ?? (await popup.waitForEvent('request', { timeout: 2000 }).catch(() => null))?.url() ?? popup.url()
+        if (handler({ url }).action !== 'allow') await popup.close()
       })
     },
     session: { webRequest: { onCompleted(listener) { completed = listener } } },
