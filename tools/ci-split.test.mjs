@@ -99,10 +99,12 @@ test('单元测试：几份合起来正好是全部测试文件，不漏不重',
   }
 })
 
-test('CI 跑的就是完整检查的全部：规则与构建、每一份单元测试、每一台的真机检查', () => {
-  assert.equal(scripts.check, 'npm test && npm run check:rules --')
+test('CI 跑的就是完整检查的全部：护栏、规则与构建、每一份单元测试、每一台的真机检查', () => {
+  assert.equal(scripts.check, 'python3 scripts/check.py --base HEAD && npm test && npm run check:rules --')
   assert.equal(scripts.test, 'node tools/check.mjs && node tools/run-tests.mjs')
   assert.match(workflow, /npm run check:rules -- --base/)
+  // The guard kit goes commit by commit from the pull request's base, so it needs the whole history.
+  assert.match(job('guard'), /fetch-depth: 0\n[\s\S]*python3 scripts\/check\.py --base "\$HICANVAS_CHECK_BASE"\n/)
   const tests = parts('tests'), native = parts('native'), mac = parts('native-mac'), counting = list => Array.from({ length: list.length }, (_, i) => i + 1)
   assert.deepEqual(tests, counting(tests))
   assert.ok(job('tests').includes(`node tools/run-test-shard.mjs \${{ matrix.part }}/${tests.length}\n`))
@@ -169,7 +171,7 @@ test('云端按改动挑 (#329)：PR 按 main 的记录挑，main 全跑并记�
   const records = job('records'), alarm = job('alarm')
   assert.match(records, /needs: \[native, native-mac\]\n\s+if: github\.event_name == 'push' \|\| inputs\.mode == 'record'\n/, '真机检查全过才存记录')
   assert.match(records, /pattern: native-records-\*[\s\S]*merge-multiple: true[\s\S]*node tools\/cloud-records\.mjs settle \.scratch\/cloud-records[\s\S]*actions\/cache\/save@v6[\s\S]*key: native-records-\$\{\{ github\.sha \}\}/)
-  assert.match(alarm, /needs: \[rules, tests, native, native-mac, swift-shell, records\]\n\s+if: always\(\) && github\.event_name == 'push'\n/)
+  assert.match(alarm, /needs: \[guard, rules, tests, native, native-mac, swift-shell, records\]\n\s+if: always\(\) && github\.event_name == 'push'\n/)
   assert.match(alarm, /issues: write[\s\S]*node tools\/main-alarm\.mjs "\$NEEDS"\n\s+env:\n\s+NEEDS: \$\{\{ toJSON\(needs\) \}\}/)
 })
 
@@ -195,7 +197,7 @@ test('WebKit 只装在要用它的机器上，经 install-webkit.mjs（Linux 连
 
 test('试跑 (#345)：手动点名几项真机检查，只开一台试跑机器跑它们，整轮的机器都不开；Linux 套虚拟屏幕，遇到没过就停，不论成败都留现场', () => {
   assert.match(workflow, /workflow_dispatch:\n\s+inputs:[\s\S]*\n\s+try:\n\s+description: [^\n]+\n\s+type: string\n[\s\S]*\n\s+runner:\n[\s\S]*options: \[ubuntu-latest, macos-26, macos-15\][\s\S]*\n\s+repeat:\n[^\n]+\n\s+type: number\n/)
-  for (const name of ['rules', 'tests', 'native', 'native-mac']) assert.match(job(name), /\n\s+if: \$\{\{ !inputs\.try \}\}\n/, `${name} 试跑时不开`)
+  for (const name of ['guard', 'rules', 'tests', 'native', 'native-mac']) assert.match(job(name), /\n\s+if: \$\{\{ !inputs\.try \}\}\n/, `${name} 试跑时不开`)
   const trial = job('try')
   assert.match(trial, /\n\s+if: \$\{\{ inputs\.try \}\}\n\s+runs-on: \$\{\{ inputs\.runner \}\}\n/)
   assert.match(trial, /wrap=\(\); \[ "\$RUNNER_OS" = Linux \] && wrap=\(xvfb-run [^\n]+\)\n/)
