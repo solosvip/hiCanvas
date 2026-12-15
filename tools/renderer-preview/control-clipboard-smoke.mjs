@@ -1,51 +1,40 @@
+// The control-clipboard check's page in WebKit (#622), run by control-clipboard-check.mjs in a Node process of its
+// own. Buttons, toolbar buttons, links and closed menu triggers own copy, cut and paste for the canvas; forms, text
+// editing, open menus, video and composing keep theirs. The page reaches no clipboard: copy, cut and paste are
+// untrusted ClipboardEvents with a private DataTransfer, the page's clipboard and execCommand's refuse (embeds-smoke.mjs),
+// and the driver never sends ⌘C, ⌘X or ⌘V (webkit-page.mjs). There is no main process whose clipboard, dialogs and
+// shell would need locking, as Electron's had: a dialog, download, window or page of its own is stopped and counted.
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
-import { installCaptureRetry } from './capture-retry.mjs'
+import { launchWebKit, newWebKitPage } from '../webkit-page.mjs'
+import { prepareEmbedsProbeWebKit } from './embeds-smoke.mjs'
 
-// Fail quietly before Electron can turn an uncaught entry error into a dialog.
-let app, target, manifest, finishing = false
-const errors = [], violations = [], samples = [], locked = [], commits = [], proof = {}
+let browser, target, manifest, finishing = false
+const errors = [], violations = [], samples = [], commits = [], proof = {}
+const boundary = 'WebKit pointer/focus/history/text; untrusted private ClipboardEvent only. Page clipboard denied.'
 async function finish(error) {
   if (finishing) return
   finishing = true
   if (error) errors.push(String(error.stack || error))
   try {
-    if (error && target && !target.isDestroyed()) {
+    if (error && target && !target.webContents.isDestroyed()) {
       await writeFile(join(manifest.output, 'failure.png'), (await target.webContents.capturePage()).toPNG())
-      await writeFile(join(manifest.output, 'failure-state.json'), JSON.stringify(await state(), null, 2))
+      await writeFile(join(manifest.output, 'failure-state.json'), JSON.stringify((await state()) ?? null, null, 2))
     }
   } catch (failure) { errors.push(`Failure capture: ${failure.stack || failure}`) }
   try {
     if (manifest) await writeFile(manifest.result, JSON.stringify({ ok: !errors.length && !violations.length, pid: process.pid,
-      fingerprint: manifest.fingerprint, boundary: 'Native pointer/focus/history/text; untrusted private ClipboardEvent only. OS clipboard denied.',
-      samples, proof, errors, violations, commits, runtime: process.versions }, null, 2))
+      fingerprint: manifest.fingerprint, boundary, samples, proof, errors, violations, commits, runtime: process.versions }, null, 2))
     else process.stderr.write(`${errors.join('\n')}\n`)
   } catch (failure) { process.stderr.write(`${failure.stack || failure}\n`) }
-  target?.destroy(); app ? app.exit(error || errors.length || violations.length ? 1 : 0) : process.exit(1)
+  await browser?.close().catch(() => {})
+  process.exit(error || errors.length || violations.length ? 1 : 0)
 }
 process.on('uncaughtException', finish); process.on('unhandledRejection', finish)
-const electron = await import('electron')
-app = electron.app
-installCaptureRetry(app)
 manifest = JSON.parse(await readFile(process.argv.at(-1), 'utf8'))
 const origin = new URL(manifest.url).origin
 if (!origin.startsWith('http://127.0.0.1:')) throw new Error('仅允许本机隔离宿主。')
-app.setPath('userData', manifest.profile); app.setPath('sessionData', manifest.profile)
-if (process.platform === 'darwin') app.setActivationPolicy('prohibited')
-app.on('window-all-closed', () => {})
-function deny(object, prefix, only) {
-  for (let current = object; current && current !== Object.prototype; current = Object.getPrototypeOf(current)) {
-    for (const name of Object.getOwnPropertyNames(current)) {
-      if (name === 'constructor' || only && !only.includes(name) || typeof Object.getOwnPropertyDescriptor(current, name)?.value !== 'function') continue
-      const guard = () => { violations.push(`${prefix}.${name}`); throw Error(`Native boundary blocked: ${prefix}.${name}`) }
-      Object.defineProperty(current, name, { value: guard, configurable: false, writable: false }); locked.push([current, name, guard])
-    }
-  }
-}
-deny(electron.clipboard, 'clipboard')
-deny(electron.dialog, 'dialog', ['showOpenDialog', 'showOpenDialogSync', 'showSaveDialog', 'showSaveDialogSync', 'showMessageBox', 'showMessageBoxSync', 'showErrorBox'])
-deny(electron.shell, 'shell', ['openExternal', 'openPath', 'showItemInFolder'])
 const check = (ok, message) => { if (!ok) throw Error(message) }
 const evaluate = code => target.webContents.executeJavaScript(code)
 const state = () => evaluate('window.__HICANVAS_RENDERER_PREVIEW__?.getState()')
@@ -68,8 +57,18 @@ async function click(selector) {
   const p = await evaluate(`(()=>{const n=document.querySelector(${JSON.stringify(selector)}),r=n?.getBoundingClientRect();if(!r?.width||!r.height)throw Error('缺少可见控件');return{x:Math.round(r.x+r.width/2),y:Math.round(r.y+r.height/2)}})()`)
   await point(p.x, p.y)
 }
+// WebKit on a Mac gives a button or a link no focus when clicked, as Safari: the page's body has it, and the canvas owns
+// the input. A control has it there when the keyboard reaches it (Option-Tab) or the app gives it (a menu gives it back
+// to its trigger on closing): so it is given here, after the click. WebKit elsewhere (the cloud's Linux) gives it on the
+// click, as Chromium does.
+const clickFocuses = process.platform !== 'darwin'
 async function focus(owner) {
-  await click(`[data-control-225="${owner}"]`)
+  const selector = `[data-control-225="${owner}"]`
+  await click(selector)
+  const clicked = clickFocuses ? `document.querySelector(${JSON.stringify(selector)})` : 'document.body'
+  const after = await state()
+  check(await evaluate(`document.activeElement===${clicked}`) && after.inputContext.owner === (clickFocuses ? owner : 'canvas'), `${owner}点了之后焦点不对`)
+  await evaluate(`document.querySelector(${JSON.stringify(selector)}).focus();void 0`); await flush()
   check((await state()).inputContext.owner === owner, `${owner}真实焦点未到位`)
   check(await evaluate(`document.activeElement?.getAttribute('data-control-225')===${JSON.stringify(owner)}`), `${owner}焦点前提失败`)
 }
@@ -180,57 +179,58 @@ async function protectedCase(kind) {
   await pageBoundary()
 }
 async function run() {
-  const { prepareEmbedsProbe } = await import('./embeds-smoke.mjs')
-  electron.Menu.setApplicationMenu(null); app.dock?.hide()
-  target = new electron.BrowserWindow({ show: false, useContentSize: true, width: 1280, height: 800,
-    webPreferences: { offscreen: true, contextIsolation: true, sandbox: true, nodeIntegration: false, backgroundThrottling: false, partition: `control225-${process.pid}` } })
+  browser = await launchWebKit()
+  // 1280 by 800, its own storage, no permissions (WebKit gives none unless asked); the page Playwright opens has the
+  // focus, so pointer clicks move it as the host's focus routing expects.
+  const opened = await newWebKitPage(browser, { width: 1280, height: 800 }), page = opened.playwright
+  target = { webContents: opened.page, context: opened.context, loadURL: url => opened.page.loadURL(url) }
   const wc = target.webContents
-  deny(wc, 'webContents', ['copy', 'cut', 'paste', 'pasteAndMatchStyle', 'copyImageAt', 'copyVideoFrameAt', 'print', 'printToPDF'])
-  wc.setIgnoreMenuShortcuts(true); wc.setWindowOpenHandler(() => { violations.push('new-window'); return { action: 'deny' } })
-  for (const name of ['will-navigate', 'will-redirect']) wc.on(name, e => { e.preventDefault(); violations.push(name) })
-  wc.on('context-menu', e => e.preventDefault())
-  wc.on('before-input-event', (e, v) => { if ((v.meta || v.control) && ['c', 'x', 'v'].includes(v.key.toLowerCase()) || v.key === 'Insert' || v.shift && v.key === 'Delete') e.preventDefault() })
-  wc.on('console-message', details => { if (details.level === 'error' || details.level >= 3) errors.push(details.message) })
+  wc.setWindowOpenHandler(() => { violations.push('new-window'); return { action: 'deny' } })
+  wc.on('will-navigate', e => { e.preventDefault(); violations.push('will-navigate') })
+  page.on('download', download => { violations.push('download'); download.cancel().catch(() => {}) })
+  page.on('dialog', dialog => { violations.push(`dialog:${dialog.type()}`); dialog.dismiss().catch(() => {}) })
+  // What the page says in error, and what it throws (the driver passes both on as errors).
+  wc.on('console-message', details => { if (details.level === 'error') errors.push(details.message) })
   wc.on('render-process-gone', (_e, details) => { errors.push(`render-process-gone:${details.reason}`) })
-  wc.session.setPermissionRequestHandler((_wc, _permission, reply) => reply(false)); wc.session.setPermissionCheckHandler(() => false)
-  wc.session.on('will-download', e => { e.preventDefault(); violations.push('download') })
-  wc.session.webRequest.onBeforeRequest((details, reply) => {
-    const u = new URL(details.url), allowed = u.origin === origin || u.protocol === 'ws:' && u.host === new URL(origin).host || ['data:', 'blob:', 'about:'].includes(u.protocol)
+  // Requests: the preview's own, its socket and data only. Saves are counted: each case's one commit.
+  await opened.context.route(() => true, route => {
+    const request = route.request(), u = new URL(request.url())
+    const allowed = u.origin === origin || u.protocol === 'ws:' && u.host === new URL(origin).host || ['data:', 'blob:', 'about:'].includes(u.protocol)
     const saves = ['/api/canvas/clipboard/paste', '/api/canvas/operations']
-    if (details.method === 'POST' && saves.includes(u.pathname)) commits.push({ path: u.pathname, method: details.method })
-    if (!allowed) violations.push(`network:${details.url}`)
-    reply({ cancel: !allowed })
+    if (request.method() === 'POST' && saves.includes(u.pathname)) commits.push({ path: u.pathname, method: request.method() })
+    if (!allowed) { violations.push(`network:${request.url()}`); return route.abort() }
+    return route.continue()
   })
-  // Offscreen contents need an initial document before Runtime.enable can
-  // answer. Install native/request guards first; the blank page has no script.
-  await target.loadURL('about:blank')
-  wc.debugger.attach('1.3')
-  await wc.debugger.sendCommand('Runtime.enable'); await wc.debugger.sendCommand('Runtime.addBinding', { name: '__controlFault' })
-  wc.debugger.on('message', (_e, method, params) => { if (method === 'Runtime.bindingCalled' && params.name === '__controlFault') errors.push(params.payload) })
-  await wc.debugger.sendCommand('Page.enable'); await wc.debugger.sendCommand('Emulation.setFocusEmulationEnabled', { enabled: true })
-  await wc.debugger.sendCommand('Page.addScriptToEvaluateOnNewDocument', { source: `(()=>{
-    addEventListener('error',e=>{__controlFault(String(e.error?.stack||e.message));e.preventDefault()});addEventListener('unhandledrejection',e=>{__controlFault(String(e.reason?.stack||e.reason));e.preventDefault()});
+  await opened.context.exposeBinding('__controlFault', (_source, payload) => { errors.push(payload) })
+  await opened.context.addInitScript(`(()=>{
+    // WebKit's stack holds only where it was thrown, not what: the error itself goes first.
+    const told=value=>value instanceof Error?value+'\\n'+value.stack:String(value);
+    addEventListener('error',e=>{__controlFault(e.error?told(e.error):e.message);e.preventDefault()});
+    addEventListener('unhandledrejection',e=>{__controlFault(told(e.reason));e.preventDefault()});
     const deny=name=>()=>{__controlFault('Page boundary:'+name);throw Error('Page boundary:'+name)};
     for(const name of ['alert','confirm','prompt','print','open','showOpenFilePicker','showSaveFilePicker','showDirectoryPicker'])Object.defineProperty(window,name,{value:deny(name),configurable:false});
     for(const type of ['copy','cut','paste'])document.addEventListener(type,e=>{if(e.isTrusted){e.preventDefault();e.stopImmediatePropagation();__controlFault('Trusted OS clipboard event:'+type)}},true);
     document.addEventListener('click',e=>{if(e.target.closest?.('input[type=file],input[type=color]')){e.preventDefault();__controlFault('Native picker')}} ,true);
-  })()` })
-  proof.clipboard = await prepareEmbedsProbe(target)
+  })()`)
+  proof.clipboard = await prepareEmbedsProbeWebKit(target)
   await target.loadURL('data:text/html,<title>control clipboard guard proof</title>')
   for (const marker of ['CONTROL_UNCAUGHT', 'CONTROL_REJECTION']) {
     const before = errors.length
-    await evaluate(marker === 'CONTROL_UNCAUGHT' ? "queueMicrotask(()=>{throw Error('CONTROL_UNCAUGHT')});void 0" : "Promise.reject(Error('CONTROL_REJECTION'));void 0")
-    await delay(40); check(errors.slice(before).some(e => e.includes(marker)), `${marker}静默负探针失效`)
+    // From a script of the page's: WebKit tells the page only "Script error." of a throw in code it did not load.
+    const probe = marker === 'CONTROL_UNCAUGHT' ? "queueMicrotask(()=>{throw Error('CONTROL_UNCAUGHT')})" : "Promise.reject(Error('CONTROL_REJECTION'))"
+    await evaluate(`(()=>{const s=document.createElement('script');s.textContent=${JSON.stringify(probe)};document.head.append(s)})();void 0`)
+    // The page tells its fault through a binding, and WebKit may tell the same throw again a moment later.
+    const end = Date.now() + 2000
+    while (!errors.slice(before).some(e => e.includes(marker)) && Date.now() < end) await delay(20)
+    check(errors.slice(before).some(e => e.includes(marker)), `${marker}静默负探针失效`)
+    await delay(100)
     for (let i = errors.length - 1; i >= before; i--) if (errors[i].includes(marker)) errors.splice(i, 1)
     check(errors.length === before, `${marker}期间有非预期异常`)
   }
-  check(locked.some(([object, name, guard]) => name === 'readText' && object[name] === guard && electron.clipboard.readText === guard), '没有确证主进程自有剪贴板桩')
-  try { electron.clipboard.readText() } catch { /* Replaced stub only. */ }
-  check(violations.length === 1, '主进程剪贴板红例漏记'); violations.length = 0
-  proof.quietExceptions = true; proof.mainClipboard = true
+  proof.quietExceptions = true
   for (const owner of ['button', 'toolbar-button', 'anchor', 'menu-trigger']) { await clipboardCases(owner); await noteCase(owner) }
   for (const kind of ['input', 'textarea', 'contenteditable', 'text-editing', 'menu', 'select', 'video', 'composition']) await protectedCase(kind)
-  for (const [object, name, guard] of locked) check(Object.getOwnPropertyDescriptor(object, name)?.value === guard, '原生守卫身份变化')
+  await pageBoundary()
   check(!errors.length && !violations.length, '原生边界异常')
 }
-app.whenReady().then(() => run()).then(() => finish()).catch(finish)
+await run().then(() => finish(), finish)

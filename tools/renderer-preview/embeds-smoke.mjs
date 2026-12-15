@@ -7,12 +7,9 @@ import { bookmarkMetadataSmoke } from './bookmark-metadata-smoke.mjs'
 import { resizeWindow } from './resize-window.mjs'
 
 const check = (condition, message) => { if (!condition) throw new Error(message) }
-export async function prepareEmbedsProbe(window) {
-  const debug = window.webContents.debugger
-  if (!debug.isAttached()) debug.attach('1.3')
-  await window.loadURL('data:text/html,<title>isolated embed probe</title>')
-  await debug.sendCommand('Page.enable')
-  const source = `(() => {
+// The page's own clipboard and execCommand's copy, cut and paste throw, in the page and in each of its
+// frames; each try is counted. Installed before the page's scripts run.
+const embedClipboardGuard = `(() => {
     if(window.__hicanvasEmbedClipboardBoundary?.check())return;
     window.__embedClipboardViolations = [];
     const denied = () => { window.__embedClipboardViolations.push('system clipboard'); throw new Error('System clipboard blocked by embed probe') };
@@ -25,13 +22,41 @@ export async function prepareEmbedsProbe(window) {
       check: () => Object.getOwnPropertyDescriptor(navigator, 'clipboard')?.get === denied && Object.getOwnPropertyDescriptor(Navigator.prototype, 'clipboard')?.get === denied && Object.getOwnPropertyDescriptor(Document.prototype, 'execCommand')?.value === guardedExec
     }) });
   })()`
+
+const embedGuardProof = `(async()=>{
+  if(!window.__hicanvasEmbedClipboardBoundary?.check())throw Error('Browser clipboard guard identity missing; do not call native methods');
+  let blocked=0;
+  for(const run of [()=>navigator.clipboard,()=>document.execCommand('copy')]){try{run()}catch{blocked++}}
+  const frame=document.createElement('iframe'),loaded=new Promise(resolve=>frame.onload=resolve);
+  frame.src='about:blank';
+  document.body.append(frame);
+  await loaded;
+  const child=frame.contentWindow;
+  if(!child.__hicanvasEmbedClipboardBoundary?.check())throw Error('Child clipboard guard identity missing; do not call native methods');
+  let childBlocked=0;
+  try{child.document.execCommand('copy')}catch{childBlocked++}
+  const violations=window.__embedClipboardViolations.length,childViolations=child.__embedClipboardViolations.length;
+  frame.remove();
+  return {blocked,violations,childBlocked,childViolations};
+})()`
+
+// The guard refuses in the page and in a child frame, each once, and counts it: proof of it on a page of no script of
+// the app's, before any of the app's is loaded.
+const guardProved = proof => check(proof.blocked === 2 && proof.violations === 2 && proof.childBlocked === 1 && proof.childViolations === 1,
+  '浏览器或子框架剪贴板报错桩红例未达到预期')
+
+export async function prepareEmbedsProbe(window) {
+  const debug = window.webContents.debugger
+  if (!debug.isAttached()) debug.attach('1.3')
+  await window.loadURL('data:text/html,<title>isolated embed probe</title>')
+  await debug.sendCommand('Page.enable')
   // Cross-origin frames may use separate renderer targets. Pause each target
   // and install the same guard before any page script can run there.
   const frames = [], guardErrors = []
   async function setup(sessionId, targetId) {
     const send = (method, params = {}) => debug.sendCommand(method, params, sessionId)
     await send('Page.enable')
-    const registration = await send('Page.addScriptToEvaluateOnNewDocument', { source, runImmediately: true })
+    const registration = await send('Page.addScriptToEvaluateOnNewDocument', { source: embedClipboardGuard, runImmediately: true })
     await send('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: true, flatten: true, filter: [{ type: 'iframe' }, { exclude: true }] })
     if (sessionId) {
       check(registration.identifier, '跨进程子框未登记剪贴板守卫')
@@ -44,16 +69,19 @@ export async function prepareEmbedsProbe(window) {
   await setup()
   await debug.sendCommand('Emulation.setFocusEmulationEnabled', { enabled: true })
   await window.loadURL('data:text/html,<title>embed clipboard guard proof</title>')
-  const proof = await window.webContents.executeJavaScript(`(async()=>{
-    if(!window.__hicanvasEmbedClipboardBoundary?.check())throw Error('Browser clipboard guard identity missing; do not call native methods');
-    let blocked=0;for(const run of [()=>navigator.clipboard,()=>document.execCommand('copy')]){try{run()}catch{blocked++}}
-    const frame=document.createElement('iframe'),loaded=new Promise(resolve=>frame.onload=resolve);frame.src='about:blank';document.body.append(frame);await loaded;
-    const child=frame.contentWindow;if(!child.__hicanvasEmbedClipboardBoundary?.check())throw Error('Child clipboard guard identity missing; do not call native methods');
-    let childBlocked=0;try{child.document.execCommand('copy')}catch{childBlocked++}
-    const result={blocked,violations:window.__embedClipboardViolations.length,childBlocked,childViolations:child.__embedClipboardViolations.length};frame.remove();return result;
-  })()`)
-  check(proof.blocked === 2 && proof.violations === 2 && proof.childBlocked === 1 && proof.childViolations === 1, '浏览器或子框架剪贴板报错桩红例未达到预期')
+  const proof = await window.webContents.executeJavaScript(embedGuardProof)
+  guardProved(proof)
   return { ...proof, frames, guardErrors }
+}
+
+// The same in WebKit (#622): a script of the window's context runs in every frame before the frame's own,
+// so there are no frames to hold and resume as in Electron. `window` is webkit-suite.mjs's stand-in.
+export async function prepareEmbedsProbeWebKit(window) {
+  await window.context.addInitScript(embedClipboardGuard)
+  await window.loadURL('data:text/html,<title>embed clipboard guard proof</title>')
+  const proof = await window.webContents.executeJavaScript(embedGuardProof)
+  guardProved(proof)
+  return { ...proof, frames: [], guardErrors: [] }
 }
 
 // Ordinary native pointer/key input plus explicitly untrusted ClipboardEvents.
