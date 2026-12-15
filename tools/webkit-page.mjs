@@ -246,12 +246,18 @@ export function electronPage(page) {
   page.on('request', request => { if (going(request)) leaving = new URL(page.url()).origin })
   page.on('requestfailed', request => { if (going(request)) leaving = null })
   page.on('load', () => { leaving = null })
+  // And it says it does not know the embed frames' allow-presentation (#693), which Chromium does.
+  const presentation = "Error while parsing the 'sandbox' attribute: 'allow-presentation' is an invalid sandbox flag."
   page.on('console', message => {
     const text = message.text()
-    if (text.startsWith('Failed to load resource: ') || cutShort(text, leaving)) return
+    if (text.startsWith('Failed to load resource: ') || cutShort(text, leaving) || text === presentation) return
     emit('console-message', { level: levels[message.type()] ?? 'info', message: text })
   })
-  page.on('pageerror', error => emit('console-message', { level: 'error', message: `Uncaught ${error.name}: ${error.message}` }))
+  // It may say that one as an error nothing caught, which Playwright splits at its first colon.
+  page.on('pageerror', error => {
+    if (cutShort(`${error.name}:${error.message}`, leaving)) return
+    emit('console-message', { level: 'error', message: `Uncaught ${error.name}: ${error.message}` })
+  })
   page.on('crash', () => emit('render-process-gone', {}, { reason: 'crashed' }))
   page.on('response', response => completed?.({ url: response.url(), statusCode: response.status() }))
   // The page going to another address by itself (a link, location), as Electron's will-navigate: a

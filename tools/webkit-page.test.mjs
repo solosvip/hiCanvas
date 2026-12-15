@@ -403,6 +403,14 @@ test('调试命令：拖文件进来，在页面里放进 DataTransfer、发到�
     ['image/apng', 'image/jpeg', 'image/svg+xml', 'video/quicktime', 'text/plain', ''])
 })
 
+test('嵌入框权限里的 allow-presentation：WebKit 不认识、记成出错的那条不算（Chromium 认识它，什么也不说）；别的权限照算（#693）', () => {
+  const fake = fakePage(), page = electronPage(fake), heard = []
+  page.on('console-message', detail => heard.push(detail.message))
+  const flag = name => `Error while parsing the 'sandbox' attribute: '${name}' is an invalid sandbox flag.`
+  for (const name of ['allow-presentation', 'allow-everything']) fake.fire('console', { type: () => 'error', text: () => flag(name) })
+  assert.deepEqual(heard, [flag('allow-everything')])
+})
+
 test('页面换页时被取消的本应用 /api/ 读取，WebKit 记成的出错不算；没在换页、别的来源、别的路径、别的话照算（#622）', () => {
   const fake = fakePage(), page = electronPage(fake), heard = []
   page.on('console-message', detail => heard.push(detail.message))
@@ -421,6 +429,17 @@ test('页面换页时被取消的本应用 /api/ 读取，WebKit 记成的出错
   assert.deepEqual(heard, [cut('http://127.0.0.1:1/api/view-state?board=a'), cut('http://127.0.0.1:1/api/view-state?board=a'),
     cut('http://127.0.0.1:1/api/selection'), cut('http://localhost:1/api/view-state'), cut('http://127.0.0.1:1/c/board/a.png'),
     'TypeError: Load failed', cut('http://127.0.0.1:1/api/view-state?board=b')])
+  // WebKit may also say it as an uncaught error, which Playwright splits at its first colon (record-conflicts).
+  const thrown = url => {
+    const text = cut(url), colon = text.indexOf(':')
+    fake.fire('pageerror', { name: text.slice(0, colon), message: text.slice(colon + 1) })
+  }
+  heard.length = 0
+  leave(fake.mainFrame())
+  thrown('http://127.0.0.1:1/api/canvas?conversation=a')
+  fake.fire('load')
+  thrown('http://127.0.0.1:1/api/canvas?conversation=a')
+  assert.deepEqual(heard, ['Uncaught Fetch API cannot load http: //127.0.0.1:1/api/canvas?conversation=a due to access control checks.'])
   assert.equal(cutShort(cut('http://127.0.0.1:1/api/x'), null), false)
   assert.equal(cutShort('Fetch API cannot load not-a-url due to access control checks.', 'http://127.0.0.1:1'), false)
   assert.equal(cutShort(`${cut('http://127.0.0.1:1/api/x')} Extra`, 'http://127.0.0.1:1'), false)
