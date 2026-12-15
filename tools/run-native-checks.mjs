@@ -12,7 +12,7 @@ import { availableParallelism } from 'node:os'
 import { basename, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { retriesFile } from './cloud-records.mjs'
-import { holdMachine, localConfig } from './native-lease.mjs'
+import { holdMachine, localConfig, whileLocked } from './native-lease.mjs'
 import { coverageStore, fingerprint, keepRecord, markFull, readCoverage, recordingEnv, recordPath } from './native-coverage.mjs'
 import { recordSlot, saveRecord, snapshot } from './native-coverage.mjs'
 import { selectChecks } from './native-select.mjs'
@@ -272,8 +272,21 @@ export async function attempt(check, env, recording, { fallback = false, start =
   return { result: { ...settle(third, last), seconds: result.seconds + second.seconds + third.seconds, rerun: true, unrecorded: true }, output: last }
 }
 
-// Its output goes to its own file: some checks print what cuts GitHub's log short.
-function run(check, env, recording) {
+// Its output goes to its own file: some checks print what cuts GitHub's log short. The Swift shell's
+// checks first wait while the screen is locked (#690): its window takes no focus then. Once one has
+// waited in vain, the others of the run (and its reruns) fail at once, for the same reason.
+let locked = null
+async function run(check, env, recording) {
+  if (check.browser === 'swift') {
+    try {
+      if (locked) throw locked
+      await whileLocked()
+    } catch (error) {
+      locked = error
+      writeFileSync(join(logs, `${check.id}.log`), `${error.message}\n`)
+      return { id: check.id, code: 1, seconds: 0 }
+    }
+  }
   const script = check.file === 'renderer-smoke' ? 'tools/renderer-smoke.mjs' : `tools/renderer-preview/${check.file}-check.mjs`
   const args = check.args.flatMap(arg => arg === '--port' ? [arg, env.HICANVAS_NATIVE_PORT] : [arg])
   const started = performance.now()
