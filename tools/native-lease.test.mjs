@@ -1,10 +1,10 @@
 import './test-sandbox.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { holdMachine, localConfig, localConfigPath } from './native-lease.mjs'
+import { holdMachine, localConfig, localConfigPath, screenLocked, whileLocked } from './native-lease.mjs'
 import { pruneList } from './scratch-prune.mjs'
 
 // The local native checks queue on this Mac's whiteboard themselves (#335): a fake
@@ -75,3 +75,30 @@ test('本机检查：没有这台电脑的配置就不跑，配置写错也不�
     assert.deepEqual(pruned, [])
   } finally { rmSync(scratch, { recursive: true, force: true }) }
 })
+
+// The Swift shell's window takes no focus while the screen is locked, and its checks fail for that
+// (#690): the session on the console says whether it is; what cannot be read counts as unlocked.
+test('锁屏：只看坐在屏幕前的那个会话锁没锁，读不到按没锁', () => {
+  const session = (onConsole, locked) => ({ kCGSSessionOnConsoleKey: onConsole, CGSSessionScreenIsLocked: locked })
+  assert.equal(screenLocked(() => [session(true, true)]), true)
+  assert.equal(screenLocked(() => [session(true, false)]), false)
+  assert.equal(screenLocked(() => [session(false, true), session(true, false)]), false)
+  assert.equal(screenLocked(() => [session(true, undefined)]), false)
+  assert.equal(screenLocked(() => []), false)
+  assert.equal(screenLocked(() => { throw new Error('ioreg 读不到') }), false)
+})
+
+test('锁屏：外壳检查等到解锁，只说一次；锁太久就带着原因失败', async () => {
+  const said = [], answers = [true, true, false]
+  await whileLocked({ locked: () => answers.shift(), wait: 0, log: line => said.push(line) })
+  assert.deepEqual(said, ['屏幕锁着，外壳检查要等解锁…'])
+  assert.equal(answers.length, 0)
+  await assert.rejects(whileLocked({ locked: () => true, wait: 0, patience: 0, log: () => {} }), /屏幕锁了 0 分钟，外壳检查没法跑/)
+  // Only the shell's checks wait: the others run as the screen is.
+  const source = readFileSync(new URL('./run-native-checks.mjs', import.meta.url), 'utf8')
+  assert.match(source, /if \(check\.browser === 'swift'\) \{\n\s+try \{\n\s+if \(locked\) throw locked\n\s+await whileLocked\(\)\n/)
+  // And before the run takes the machine, so that waiting holds no place on the whiteboard.
+  const waits = source.indexOf("if (order.some(check => check.browser === 'swift')) {\n    try { await whileLocked() }")
+  assert.ok(waits > 0 && waits < source.indexOf('await holdMachine('), '有外壳检查时没在占白板之前等解锁')
+})
+
