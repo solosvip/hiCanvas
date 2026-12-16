@@ -1,23 +1,22 @@
 import '../test-sandbox.mjs'
-import { spawnElectron } from '../electron-launch.mjs'
-import { access, mkdir, mkdtemp, readFile, writeFile, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, writeFile, rm } from 'node:fs/promises'
 import { resolve, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { startInteractionPreview } from './service.mjs'
 import { rasterFiles, animatedImage } from './image-fixtures.js'
 import { base64 as webm } from './video-data-grid-webm.js'
 import { svgFiles, svg } from './svg-fixtures.js'
+import { runWebKitSuite } from './webkit-suite.mjs'
 
 const root = fileURLToPath(new URL('../../', import.meta.url)), output = resolve(root, '.scratch/image-check')
 const args = process.argv.slice(2)
 if (args.length && (args.length !== 2 || args[0] !== '--port')) throw new Error('用法：node tools/renderer-preview/image-check.mjs --port 43397')
 await mkdir(output, { recursive: true })
-const executable = process.env.HICANVAS_TEST_ELECTRON || join(root, 'node_modules/electron/dist', (await readFile(join(root, 'node_modules/electron/path.txt'), 'utf8')).trim())
-await access(executable)
 const runtime = await mkdtemp(join(output, 'runtime-'))
-let preview, child, closed
+let preview
 let interrupted = false
-const interrupt = () => { interrupted = true; child?.kill('SIGKILL') }
+// The WebKit process stops itself when this one is told to (webkit-process.mjs).
+const interrupt = () => { interrupted = true }
 for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, interrupt)
 try {
   await writeFile(join(output, 'result.json'), JSON.stringify({ status: 'running', startedAt: new Date().toISOString() }))
@@ -39,18 +38,12 @@ try {
   const svgSecurity = { positive: `${preview.url}/c/${board.conversationId}/assets/svg-positive-control.svg` }
   if (interrupted) throw new Error('图片检查已取消。')
   const manifest = join(runtime, 'manifest.json')
-  await writeFile(manifest, JSON.stringify({ url: preview.url, profile: join(runtime, 'profile'), output, result: join(output, 'result.json'), imagesOnly: true, imageFiles: files, svgSecurity }))
+  await writeFile(manifest, JSON.stringify({ url: preview.url, output, result: join(output, 'result.json'), imagesOnly: true, imageFiles: files, svgSecurity }))
   if (interrupted) throw new Error('图片检查已取消。')
-  await new Promise((yes, no) => {
-    child = spawnElectron(executable, [join(root, 'tools/renderer-preview/electron.mjs'), manifest], { cwd: root })
-    closed = new Promise(resolve => child.once('close', resolve))
-    const timer = setTimeout(() => child.kill('SIGKILL'), 180000)
-    child.once('error', no); child.once('close', code => { clearTimeout(timer); code === 0 ? yes() : no(new Error(`图片原生回归失败：${code}；${output}/result.json`)) })
-  })
+  const code = await runWebKitSuite(manifest, { timeout: 180000, late: '图片原生回归超时。' })
+  if (code !== 0) throw new Error(`图片原生回归失败：${code}；${output}/result.json`)
   console.log(`图片原生回归通过：${output}`)
 } finally {
   for (const signal of ['SIGINT', 'SIGTERM']) process.removeListener(signal, interrupt)
-  if (child && child.exitCode === null && child.signalCode === null) child.kill('SIGKILL')
-  await closed
   try { await preview?.close() } finally { await rm(runtime, { recursive: true, force: true }) }
 }

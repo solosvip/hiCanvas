@@ -246,12 +246,18 @@ export function electronPage(page) {
   page.on('request', request => { if (going(request)) leaving = new URL(page.url()).origin })
   page.on('requestfailed', request => { if (going(request)) leaving = null })
   page.on('load', () => { leaving = null })
+  // And it says it does not know the embed frames' allow-presentation (#693), which Chromium does.
+  const presentation = "Error while parsing the 'sandbox' attribute: 'allow-presentation' is an invalid sandbox flag."
   page.on('console', message => {
     const text = message.text()
-    if (text.startsWith('Failed to load resource: ') || cutShort(text, leaving)) return
+    if (text.startsWith('Failed to load resource: ') || cutShort(text, leaving) || text === presentation) return
     emit('console-message', { level: levels[message.type()] ?? 'info', message: text })
   })
-  page.on('pageerror', error => emit('console-message', { level: 'error', message: `Uncaught ${error.name}: ${error.message}` }))
+  // It may say that one as an error nothing caught, which Playwright splits at its first colon.
+  page.on('pageerror', error => {
+    if (cutShort(`${error.name}:${error.message}`, leaving)) return
+    emit('console-message', { level: 'error', message: `Uncaught ${error.name}: ${error.message}` })
+  })
   page.on('crash', () => emit('render-process-gone', {}, { reason: 'crashed' }))
   page.on('response', response => completed?.({ url: response.url(), statusCode: response.status() }))
   // The page going to another address by itself (a link, location), as Electron's will-navigate: a
@@ -370,11 +376,18 @@ export function electronPage(page) {
     off(event, listener) { listeners[event].delete(listener); return this },
     removeListener(event, listener) { return this.off(event, listener) },
     // A window the page opens (window.open, a link to a new one), as Electron's: `handler` is told
-    // its address and one it does not allow is shut.
+    // its address and one it does not allow is shut. One opened with noopener (a link with target
+    // _blank) asks for its address before WebKit has made its window, so before the page hears of
+    // it: such an ask (one to go somewhere, of a frame that is not there yet) is the next window's.
     setWindowOpenHandler(handler) {
+      const early = []
+      page.context().on('request', request => {
+        if (!request.isNavigationRequest()) return
+        try { request.frame() } catch { early.push(request.url()) }
+      })
       page.on('popup', async popup => {
-        const request = await popup.waitForEvent('request', { timeout: 2000 }).catch(() => null)
-        if (handler({ url: request?.url() ?? popup.url() }).action !== 'allow') await popup.close()
+        const url = early.shift() ?? (await popup.waitForEvent('request', { timeout: 2000 }).catch(() => null))?.url() ?? popup.url()
+        if (handler({ url }).action !== 'allow') await popup.close()
       })
     },
     session: { webRequest: { onCompleted(listener) { completed = listener } } },
@@ -396,10 +409,12 @@ export function electronPage(page) {
 
 // Which of the project's scripts the page loaded, for choosing checks by the change (#322): WebKit
 // cannot say which lines ran, so each counts as run as a whole, as the recorder of Electron's
-// pages does with one it could not take (tools/native-coverage.mjs readCoverage).
+// pages does with one it could not take (tools/native-coverage.mjs readCoverage). Written once its
+// context closes, however that comes: its own close or the whole browser's, which closes each
+// context before it is done; a check that closed only the browser left none.
 let pages = 0
-function pageRecord(folder, context) {
-  if (!folder) return null
+export function pageRecord(folder, context) {
+  if (!folder) return
   const id = `${process.pid}w${Date.now()}n${++pages}`, loaded = new Set()
   let content = 0
   mkdirSync(folder, { recursive: true })
@@ -409,7 +424,10 @@ function pageRecord(folder, context) {
     if (ownScript(response.url())) loaded.add(response.url())
     else if (contentScript(response.url())) content++
   })
-  return () => writeFileSync(join(folder, `page-${id}-${Date.now()}.json`), JSON.stringify({ scripts: [], lost: [...loaded], failures: [], content }))
+  context.once('close', () => {
+    const record = { scripts: [], lost: [...loaded], failures: [], content }
+    writeFileSync(join(folder, `page-${id}-${Date.now()}.json`), JSON.stringify(record))
+  })
 }
 
 // Playwright's WebKit, from its cache (see the top).
@@ -420,14 +438,14 @@ export async function launchWebKit() {
 }
 
 // A page of its own on `browser` (its own storage, as each Electron window had its own partition),
-// `width` by `height` at one pixel per point. `close` ends it and writes the record when the check
-// is recorded.
+// `width` by `height` at one pixel per point. `close` ends it; the record, when the check is
+// recorded, is written as it closes.
 export async function newWebKitPage(browser, { width = 1200, height = 800, record = process.env.HICANVAS_NATIVE_COVERAGE } = {}) {
   const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, acceptDownloads: true })
   try {
-    const written = pageRecord(record, context), page = await context.newPage()
-    const close = async () => { await context.close(); written?.() }
-    return { context, playwright: page, page: electronPage(page), close }
+    pageRecord(record, context)
+    const page = await context.newPage()
+    return { context, playwright: page, page: electronPage(page), close: () => context.close() }
   } catch (error) { await context.close(); throw error }
 }
 

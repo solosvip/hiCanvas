@@ -252,6 +252,24 @@ try {
   await wait(1500)
   assert.equal((await shapesNow()).length, before, '拖进不能用的文件，画板上也放了东西')
 
+  // Tab walks the board's controls as in Electron's (#688): a toolbar button and a shape's link each get the
+  // focus in turn. WebKit's Tab stops on fields only, unless the window lets it on links and controls.
+  const { revision } = await it.api(`/api/canvas${it.board}`)
+  const url = 'https://hicanvas.invalid/tab-check', props = { w: 100, h: 80, url }
+  const linked = await it.api(`/api/canvas/operations${it.board}`, 'POST', { expectedRevision: revision,
+    operations: [{ type: 'create_shape', id: 'shape:linked', shapeType: 'geo', x: 700, y: 120, props }] })
+  assert.ok(linked.revision, `带链接的方块没画上：${JSON.stringify(linked)}`)
+  await until(() => shell.evaluate(`return Boolean(document.querySelector('a[data-shape-link="shape:linked"]'))`), Boolean, '带链接的方块画出来')
+  await onBoard()
+  report.tabbed = []
+  for (let step = 0; step < 80 && !['button', 'link'].every(kind => report.tabbed.includes(kind)); step++) {
+    await press('\t', 48)
+    await settle()
+    report.tabbed.push(await shell.evaluate(`const at = document.activeElement
+      return at.matches('a[data-shape-link]') ? 'link' : at.tagName === 'BUTTON' ? 'button' : at.tagName.toLowerCase()`))
+  }
+  assert.ok(['button', 'link'].every(kind => report.tabbed.includes(kind)), `按 Tab 走不到按钮和形状链接：${report.tabbed.join(' ')}`)
+
   await it.noteScripts()
   report.events = shell.events.filter(event => event.event !== 'ready')
   assert.deepEqual(report.events, [], '外壳报了错')

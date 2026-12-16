@@ -14,30 +14,25 @@ const guardSource = `(()=>{
   const click=HTMLInputElement.prototype.click;Object.defineProperty(HTMLInputElement.prototype,'click',{value:function(){if(this.type==='file')return deny('file.click');return click.call(this)},configurable:false,writable:false});
 })()`
 
-export async function prepareSlidesProbe(target, clipboard) {
-  const calls = []
-  for (const name of Object.keys(clipboard)) if (typeof clipboard[name] === 'function') Object.defineProperty(clipboard, name, { value() { calls.push(name); throw new Error('SLIDES_SYSTEM_CLIPBOARD_DENIED:' + name) }, writable: false, configurable: false })
-  check(typeof clipboard.readText === 'function', '系统剪贴板守卫缺失')
-  try { clipboard.readText() } catch { /* Positive guard probe, never reads OS. */ }
-  check(calls.length === 1 && calls[0] === 'readText', '系统剪贴板负探针没有被阻止')
-  calls.length = 0
-  const contents = target.webContents
-  contents.setWindowOpenHandler(() => { calls.push('window.open'); return { action: 'deny' } })
+// In WebKit (#622): the guard goes into every document the window loads, before the page's own
+// scripts, and each refusal comes back through a binding, so one refused on an earlier page still
+// counts at the end. No Electron main process holds a system clipboard to guard.
+export async function prepareSlidesProbe(target) {
+  const calls = [], contents = target.webContents
+  contents.setWindowOpenHandler(() => {
+    calls.push('window.open')
+    return { action: 'deny' }
+  })
+  await target.context.exposeBinding('__slidesViolation', (_source, payload) => { calls.push(payload) })
+  await target.context.addInitScript(guardSource)
   await target.loadURL('data:text/html,<!doctype html><title>Slides guard</title>')
-  contents.debugger.attach('1.3')
-  contents.debugger.on('message', (_event, method, params) => { if (method === 'Runtime.bindingCalled' && params.name === '__slidesViolation') calls.push(params.payload) })
-  await contents.debugger.sendCommand('Runtime.enable')
-  await contents.debugger.sendCommand('Runtime.addBinding', { name: '__slidesViolation' })
-  await contents.debugger.sendCommand('Page.enable')
-  await contents.debugger.sendCommand('Page.addScriptToEvaluateOnNewDocument', { source: guardSource })
-  await contents.executeJavaScript(guardSource)
   const negative = await contents.executeJavaScript("(()=>{try{navigator.clipboard.readText()}catch{}return [...window.__slidesDenied]})()")
   check(JSON.stringify(negative) === '["browser.clipboard"]', '浏览器剪贴板负探针没有被阻止')
   const deadline = Date.now() + 2000
   while (!calls.length && Date.now() < deadline) await delay(5)
-  check(JSON.stringify(calls) === '["browser.clipboard"]', '跨导航拒绝记录的负探针没有送达主进程')
+  check(JSON.stringify(calls) === '["browser.clipboard"]', '跨导航拒绝记录的负探针没有送达')
   calls.length = 0
-  return { calls, negative: { main: 'readText blocked', browser: negative } }
+  return { calls, negative: { browser: negative } }
 }
 
 export async function slidesSmoke(target, output) {
@@ -107,7 +102,9 @@ export async function slidesSmoke(target, output) {
   check(after.slidesRecords.filter(r => r.parentId === pasted).length === 3, '整套粘贴树被拆开')
   check(after.slidesRecords.filter(r => r.parentId === 'shape:d').length === 3, 'C03反例：副本塞回原框')
   await cycle(before, after); samples.push({ case: 'whole-private-copy-paste', treePreserved: true })
-  await new Promise(resolve => { contents.once('did-finish-load', resolve); target.reload() }); await until(s => s?.ready)
+  // Loaded again where it is, as a reload.
+  await target.loadURL(contents.getURL())
+  await until(s => s?.ready)
   check(signature(await state()) === signature(before), '保存重载和撤销后记录不一致')
   before = await load('empty')
   await drag([80, 520], [100, 90]); after = await saved(before)
@@ -129,5 +126,5 @@ export async function slidesSmoke(target, output) {
   }
   check((await evaluate('window.__slidesDenied')).length === 0, '原生过程触碰系统能力')
   await writeFile(join(output, 'slides-native.png'), (await contents.capturePage()).toPNG())
-  return { samples, clipboard: 'private ClipboardEvent', input: 'Electron sendInputEvent', persistent: true }
+  return { samples, clipboard: 'private ClipboardEvent', input: 'WebKit (Electron-like sendInputEvent)', persistent: true }
 }
