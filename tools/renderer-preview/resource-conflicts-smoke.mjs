@@ -35,22 +35,32 @@ export async function resourceConflictsSmoke(window, output, probe, origin) {
     })
     const result = await response.json(); check(response.ok, JSON.stringify(result)); return result
   }
-  const listener = (_event, method, params) => {
-    if (method === 'Network.responseReceived' || method === 'Network.loadingFinished') {
-      const request = requests.find(request => request.id === params.requestId)
-      if (request) { if (params.response) request.status = params.response.status; else request.finished = true }
-      return
-    }
-    if (method !== 'Network.requestWillBeSent') return
-    const url = new URL(params.request.url)
-    if (url.origin === origin && url.pathname === '/api/canvas' && params.request.method === 'GET') requests.push({ id: params.requestId, path: url.pathname })
-    if (params.request.method !== 'POST') return
-    const watched = ['/api/canvas/operations', '/api/canvas/reference', '/api/canvas/clipboard/copy', '/api/canvas/clipboard/paste']
-    if (url.origin === origin && watched.includes(url.pathname)) {
-      requests.push({ id: params.requestId, path: url.pathname, body: JSON.parse(params.request.postData) })
-    }
+  // The page's own asks, as WebKit sends them: its reads of the board and the saves and uploads watched,
+  // each with its answer's status and whether it was all received.
+  const watched = ['/api/canvas/operations', '/api/canvas/reference', '/api/canvas/clipboard/copy', '/api/canvas/clipboard/paste']
+  const tracked = new Map()
+  const asked = request => {
+    const url = new URL(request.url())
+    if (url.origin !== origin) return
+    let entry = null
+    if (url.pathname === '/api/canvas' && request.method() === 'GET') entry = { path: url.pathname }
+    if (request.method() === 'POST' && watched.includes(url.pathname)) entry = { path: url.pathname, body: JSON.parse(request.postData()) }
+    if (!entry) return
+    tracked.set(request, entry)
+    requests.push(entry)
   }
-  wc.debugger.on('message', listener); await wc.debugger.sendCommand('Network.enable')
+  const answered = response => {
+    const entry = tracked.get(response.request())
+    if (entry) entry.status = response.status()
+  }
+  const received = request => {
+    const entry = tracked.get(request)
+    if (entry) entry.finished = true
+  }
+  const page = window.playwright
+  page.on('request', asked)
+  page.on('response', answered)
+  page.on('requestfinished', received)
   const commits = () => requests.filter(request => ['/api/canvas/operations', '/api/canvas/clipboard/paste'].includes(request.path))
   const aborted = () => requests.some(request => request.body?.purpose === 'file-import-abort' && request.finished && request.status === 200)
   async function key(keyCode, modifiers = []) {
@@ -185,5 +195,10 @@ export async function resourceConflictsSmoke(window, output, probe, origin) {
   } catch (error) {
     await writeFile(join(output, 'failure-state.json'), JSON.stringify({ message: error.message, samples, requests, state: await state(), gate: await evaluate(`${gate}?.inspect()`), native: probe.blocked, opens: probe.opens }, null, 2))
     throw error
-  } finally { await release().catch(() => {}); wc.debugger.off('message', listener) }
+  } finally {
+    await release().catch(() => {})
+    page.off('request', asked)
+    page.off('response', answered)
+    page.off('requestfinished', received)
+  }
 }
