@@ -374,48 +374,50 @@ colors:
   settings-ok: "#e4f4ea"
 typography:
   body-md:
-    fontFamily: 'Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
+    fontFamily: '"hiCanvas CJK", Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
     fontSize: 14px
   label-md:
-    fontFamily: 'Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
+    fontFamily: '"hiCanvas CJK", Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
     fontSize: 13px
     fontWeight: 500
     lineHeight: 1
   toast-title:
-    fontFamily: 'Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
+    fontFamily: '"hiCanvas CJK", Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
     fontSize: 12px
     fontWeight: 700
   toast-body:
-    fontFamily: 'Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
+    fontFamily: '"hiCanvas CJK", Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
     fontSize: 12px
     fontWeight: 500
   film-bar-time:
-    fontFamily: 'Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
+    fontFamily: '"hiCanvas CJK", Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
     fontSize: 11px
-  ui-label:
+  card:
     fontFamily: 'Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
+  ui-label:
+    fontFamily: '"hiCanvas CJK", Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
     fontSize: 12px
     fontWeight: 400
   ui-kbd:
-    fontFamily: 'Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
+    fontFamily: '"hiCanvas CJK", Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
     fontSize: 11px
     fontWeight: 400
     lineHeight: 11px
   ui-tool-label:
-    fontFamily: 'Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
+    fontFamily: '"hiCanvas CJK", Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
     fontSize: 13px
     fontWeight: 500
     lineHeight: 13px
   ui-export-row:
-    fontFamily: 'Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
+    fontFamily: '"hiCanvas CJK", Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
     fontSize: 13px
     fontWeight: 400
   ui-export-failure:
-    fontFamily: 'Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
+    fontFamily: '"hiCanvas CJK", Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
     fontSize: 12px
     fontWeight: 400
   ui-button-label:
-    fontFamily: 'Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
+    fontFamily: '"hiCanvas CJK", Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
     fontSize: 12px
     fontWeight: 500
     lineHeight: 1.6
@@ -423,17 +425,17 @@ typography:
     fontSize: 16px
     lineHeight: 18px
   ui-style-heading:
-    fontFamily: 'Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
+    fontFamily: '"hiCanvas CJK", Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
     fontSize: 12px
     fontWeight: 500
     lineHeight: 1.6
   ui-ai-heading:
-    fontFamily: 'Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
+    fontFamily: '"hiCanvas CJK", Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
     fontSize: 12px
     fontWeight: 600
     lineHeight: 1.2
   ui-ai-letter:
-    fontFamily: 'Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
+    fontFamily: '"hiCanvas CJK", Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
     fontSize: 12px
     fontWeight: 500
     lineHeight: 1
@@ -446,11 +448,11 @@ typography:
     fontWeight: 500
     lineHeight: 1
   ui-gen-panel:
-    fontFamily: 'Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
+    fontFamily: '"hiCanvas CJK", Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
     fontSize: 12px
     fontWeight: 400
   ui-gen-select:
-    fontFamily: 'Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
+    fontFamily: '"hiCanvas CJK", Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
     fontSize: 14px
     fontWeight: 400
   ui-gen-reference:
@@ -463,7 +465,7 @@ typography:
     fontSize: 13px
     lineHeight: 1.3
   ui-show:
-    fontFamily: 'Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
+    fontFamily: '"hiCanvas CJK", Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
     fontSize: 12px
     fontWeight: 400
   ui-show-button:
@@ -1043,7 +1045,7 @@ Cowart 的既有组件是本轮沿用的上游界面。`src/styles/cowart-1.css`
 
 ## Typography
 
-字体沿用系统无衬线字体序列。标注按钮的字号、字重和行高直接取自 Cowart。tldraw 自带的字体、形状文字与编辑器内部尺寸由其组件维护。
+字体沿用系统无衬线字体序列。界面的字体序列最前面是 hiCanvas CJK，它只管汉字和中文标点，在苹果自带的网页内核（新外壳）里指向系统的苹方（常规、中黑、中粗三档，见 src/styles/fonts.css，随令牌一起先加载，打开画板时的「正在打开画板…」也用上；整页默认字体也取 body-md；#708，2026-12-16 用户定中文要和旧版一样）。WebKit 自己从系统字体补上的苹方带系统字体的字距，每个字窄 0.7%，默认行高也只按英文字体算，中文行矮 2～3 像素；点名用苹方后，字宽和旧版一样，有汉字的行和旧版一样高（12 号 17、13 号 18、14 号 20 像素），只有英文的行照旧，和旧版的 Chromium 一样按这一行用到的字体算。Chromium 里没有这个名字，自动跳过。加了「字更清晰」（optimizeLegibility）的按钮、菜单行、输入框和提示条，WebKit 会给点名的苹方再套它自带的字距表（宽 2.1%），英文则逐像素不变，所以 WebKit 里这几处不加它。画板上的书签卡片用 card 字体序列，不带 hiCanvas CJK：导出成图片时拿不到这份字体，卡片的字要和导出一致。还差的：相邻的两个中文标点（如「）。」）旧版会挤掉半个字宽，WebKit 不支持这项（text-spacing-trim），界面里只有几条报错提示碰得到。标注按钮的字号、字重和行高直接取自 Cowart。tldraw 自带的字体、形状文字与编辑器内部尺寸由其组件维护。
 
 ## Layout
 

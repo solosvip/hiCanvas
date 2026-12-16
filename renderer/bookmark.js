@@ -63,7 +63,10 @@ export function Bookmark({ shape, scene, theme, blank }) {
   // Opened by a click, but no stop of Tab, as the old card's links (#498): Tab from the board goes on to 将焦点移至画布.
   const link = { href: url?.href, target: '_blank', rel: 'noopener noreferrer', draggable: false, tabIndex: -1, style: { ...linkStyle, maxWidth: '100%' } }
   const words = () => h('p', { 'data-bookmark-description': '', style: { ...clamp(lines), width: '100%', margin: '4px 0', fontSize: 12, lineHeight: `${lineHeight}px` } }, description)
-  return h('div', { 'data-bookmark': shape.id, style: { width: w, height, boxSizing: 'border-box', display: 'flex', flexDirection: 'column', overflow: 'hidden', border: `1px solid ${paint.border}`, borderRadius: cardRadius, background: paint.background, color: paint.ink, fontFamily: 'var(--font-body-md)', fontSize: 12, boxShadow: shadow } },
+  // The card's own fonts, without the interface's Chinese face: an exported picture has none (#708).
+  const card = { width: w, height, boxSizing: 'border-box', display: 'flex', flexDirection: 'column', overflow: 'hidden', border: `1px solid ${paint.border}`,
+    borderRadius: cardRadius, background: paint.background, color: paint.ink, fontFamily: 'var(--font-card)', fontSize: 12, boxShadow: shadow }
+  return h('div', { 'data-bookmark': shape.id, style: card },
     area ? h('div', { 'data-bookmark-preview': area, style: { position: 'relative', flex: '1 1 auto', minHeight: 0 } },
       h('div', { style: { ...cover, borderRadius: '4px 4px 0 0', boxShadow: `inset 0 0 0 1px ${paint.line}` } }),
       image ? h('img', { 'data-bookmark-image': '', src: image, alt: title, draggable: false, referrerPolicy: 'no-referrer', onError: () => setFailedImage(image), style: { ...picture, objectFit: 'cover' } }) : h('div', { style: { ...picture, background: paint.muted } }),

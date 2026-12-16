@@ -1,7 +1,7 @@
 // Reading text the browser has laid out, for exports that redraw it as SVG letters.
 
 // What a box inherits that changes how its letters are laid out.
-export const INHERITED_TEXT = Object.freeze(['--font-body-md', 'letter-spacing', 'word-spacing', 'text-spacing-trim', 'text-autospace', 'word-break',
+export const INHERITED_TEXT = Object.freeze(['--font-card', 'letter-spacing', 'word-spacing', 'text-spacing-trim', 'text-autospace', 'word-break',
   'line-break', 'font-style', 'font-kerning', 'font-feature-settings', 'font-variant', 'text-align', 'text-transform', 'direction'])
 
 const graphemes = text => [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(text)]

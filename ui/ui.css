@@ -29,6 +29,12 @@
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
+/* Not in WebKit, where it only gives the Chinese face's PingFang its own tracking (kit.css, #708). */
+@supports (font: -apple-system-body) {
+  .ui-layout {
+    text-rendering: auto;
+  }
+}
 
 .ui-canvas [data-radix-popper-content-wrapper] {
   pointer-events: auto;
