@@ -2,7 +2,6 @@ import './test-sandbox.mjs'
 import './renderer-test-fonts.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { EventEmitter } from 'node:events'
 import { createContext, runInContext } from 'node:vm'
 import { launchSlidesBrowser } from './renderer-preview/slides-check.mjs'
 import { prepareSlidesProbe } from './renderer-preview/slides-smoke.mjs'
@@ -50,7 +49,7 @@ for (const change of ['peer', 'membership']) test(`同父级拖页也保护 Slid
 })
 
 
-test('清单写入挂起时取消，不再创建 Electron 进程并完成释放', async () => {
+test('清单写入挂起时取消，不再启动 WebKit 进程并完成释放', async () => {
   const cancellation = new AbortController()
   let finishWrite, started = 0, released = false
   const pending = launchSlidesBrowser({ manifest: 'synthetic.json', data: '{}', signal: cancellation.signal,
@@ -64,26 +63,25 @@ test('清单写入挂起时取消，不再创建 Electron 进程并完成释放'
 })
 
 test('早期被捕获的系统能力拒绝跨导航保留，不被最终空记录掩盖', async () => {
-  // Browser/OS stand-ins are external boundaries; the real guard code runs in
-  // fresh JS contexts for each document, exactly as navigation would replace it.
-  const debuggerApi = new EventEmitter()
-  let context, documentScript, rawReads = 0
+  // Browser stand-ins are external boundaries; the real guard code runs in fresh JS contexts for each
+  // document, exactly as navigation would replace it, and WebKit runs a context's scripts in each (#622).
+  let context, documentScript, binding
   const makeDocument = () => {
     context = createContext({})
     runInContext('window=globalThis;class Navigator{};navigator=new Navigator();class Document{execCommand(){}};class HTMLInputElement{click(){}}', context)
-    context.__slidesViolation = payload => debuggerApi.emit('message', {}, 'Runtime.bindingCalled', { name: '__slidesViolation', payload })
+    context.__slidesViolation = payload => binding({}, payload)
     if (documentScript) runInContext(documentScript, context)
   }
-  debuggerApi.attach = () => {}
-  debuggerApi.sendCommand = async (method, args) => { if (method === 'Page.addScriptToEvaluateOnNewDocument') documentScript = args.source }
-  const contents = { debugger: debuggerApi, setWindowOpenHandler() {}, executeJavaScript: async code => runInContext(code, context) }
-  const target = { webContents: contents, loadURL: async () => makeDocument() }
-  const clipboard = { readText() { rawReads++; return 'never read' } }
-  const guard = await prepareSlidesProbe(target, clipboard)
+  const contents = { setWindowOpenHandler() {}, executeJavaScript: async code => runInContext(code, context) }
+  const browserContext = {
+    async exposeBinding(name, callback) { if (name === '__slidesViolation') binding = callback },
+    async addInitScript(source) { documentScript = source },
+  }
+  const target = { webContents: contents, context: browserContext, loadURL: async () => makeDocument() }
+  const guard = await prepareSlidesProbe(target)
   await target.loadURL('synthetic:first')
   await contents.executeJavaScript('try{navigator.clipboard.readText()}catch{}')
   await target.loadURL('synthetic:second')
   assert.equal((await contents.executeJavaScript('window.__slidesDenied')).length, 0)
   assert.deepEqual(guard.calls, ['browser.clipboard'], '最终门禁必须仍看见前一页的拒绝')
-  assert.equal(rawReads, 0)
 })
