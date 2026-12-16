@@ -5,6 +5,8 @@ import assert from 'node:assert/strict'
 import { getShapeTextLayout, layoutText, measureText, textLayout } from '../renderer/geometry.js'
 import { geoLabelLayout } from '../renderer/geo-label.js'
 import { fontMetrics, lineBaseline } from '../renderer/text-measure.js'
+import { stackedHeight } from '../renderer/text.js'
+import { prepareNodeTextLayout } from '../server/text-layout.mjs'
 import { lineHighlights, linePieces } from '../renderer/text-pieces.js'
 import { richTextRuns } from '../renderer/text-runs.js'
 import { richCases, richTextCorpus } from './renderer-preview/rich-text-corpus.js'
@@ -22,6 +24,8 @@ const items = count => Array.from({ length: count }, (_, i) => li(p(t(`item ${i 
 const layout = (richText, rest) => textLayout({ font: 'sans', size: 'm', scale: 1, autoSize: true, w: 200, richText, ...rest })
 const markers = (richText, rest) => layout(richText, rest).lines.flatMap(line => line.markers || [])
 const near = (actual, expected, limit = 1e-9) => assert.ok(Math.abs(actual - expected) <= limit, `${actual} 应接近 ${expected}`)
+// Electron's pages until it goes: the same layout with Chromium's placement (#709).
+const inChromium = run => { prepareNodeTextLayout({ engine: 'chromium' }); try { return run() } finally { prepareNodeTextLayout({ engine: 'webkit' }) } }
 
 test('七种行内格式各自成段，只在外观变化处分段，普通文字不带多余字段', () => {
   const { runs } = richTextRuns(doc(p(t('a'), t('b', 'bold'), t('c', 'italic'), t('d', 'code'), t('e', 'highlight'), t('f', 'strike'), t('g', 'underline'), t('h', link), t('i', 'bold', 'italic', 'code'))))
@@ -111,11 +115,20 @@ test('序号用等宽数字并紧靠缩进左侧，圆点按列表字体的上�
   assert.notEqual(measureText('1', { font: 'draw', size: 24 }).width, measureText('8', { font: 'draw', size: 24 }).width)
   const line = layout(doc(ol(1, ...items(1)))).lines[0], [number] = line.markers
   near(number.x + number.width, line.indent); assert.equal(number.top + number.baseline, line.top + line.baseline)
-  const item = layout(doc(ul(li(p(t('a')))))).lines[0], [dot] = item.markers, { ascent } = fontMetrics({ font: 'sans', size: 24 }), third = Math.floor(ascent * 2 / 3)
-  near(dot.x, item.indent - third - 7); assert.equal(dot.side, Math.floor((third + 1) / 2))
-  assert.equal(dot.top, item.top + item.baseline - ascent + Math.floor(3 * (ascent - third) / 2))
+  const bullet = () => {
+    const item = layout(doc(ul(li(p(t('a')))))).lines[0]
+    return { item, dot: item.markers[0], ascent: fontMetrics({ font: 'sans', size: 24 }).ascent }
+  }
+  // WebKit 26，2026-12-16 量得（#709）：圆点边长 (⅔ 上升部 + 1) / 2，上边在基线上方半个上升部，左边离文字 23 像素。
+  const webkit = bullet()
+  near(webkit.dot.x, webkit.item.indent - 23)
+  near(webkit.dot.side, 8.7, 1e-9)
+  near(webkit.dot.top, webkit.item.top + webkit.item.baseline - 12.3, 1e-9)
+  const chromium = inChromium(bullet), third = Math.floor(chromium.ascent * 2 / 3)
+  near(chromium.dot.x, chromium.item.indent - third - 7); assert.equal(chromium.dot.side, Math.floor((third + 1) / 2))
+  assert.equal(chromium.dot.top, chromium.item.top + chromium.item.baseline - chromium.ascent + Math.floor(3 * (chromium.ascent - third) / 2))
   // 加粗标题条目的标记仍用列表自己的字体和字号。
-  assert.equal(markers(doc(ul(li(h(1, t('A'))))))[0].side, dot.side)
+  assert.equal(markers(doc(ul(li(h(1, t('A'))))))[0].side, webkit.dot.side)
 })
 
 test('换行宽度扣除缩进，折到下一行的条目文字与首行对齐', () => {
@@ -213,7 +226,18 @@ test('测宽缓存区分等宽数字、希伯来排版、前缀、镜像和段�
   }
 })
 
-test('基线取整：上升部和下降部取整像素，半像素向下', () => {
+test('WebKit 的基线：上升部和下降部取字体原值，基线落在 1/64 像素上、向下取', () => {
+  // 2026-12-16 在 WebKit 26 里量得（#709），以 1/64 像素计。手写体 12.5、20、32 号正落在整数上，WebKit 读的
+  // 上升部比字体表低一丝，基线就低 1/64。
+  assert.deepEqual(fontMetrics({ font: 'sans', size: 24 }), { ascent: 24.6, descent: 6.6 })
+  const measured = [['sans', 12, 806], ['mono', 20, 1344], ['serif', 41.25, 2772],
+    ['draw', 12, 786], ['draw', 12.5, 819], ['draw', 20, 1311], ['draw', 32, 2098]]
+  for (const [font, size, sixtyfourths] of measured) {
+    assert.equal(lineBaseline(stackedHeight(size), fontMetrics({ font, size })) * 64, sixtyfourths, `${font} ${size}`)
+  }
+})
+
+test('Chromium 的基线：上升部和下降部取整像素，半像素向下', () => inChromium(() => {
   assert.deepEqual(fontMetrics({ font: 'sans', size: 24 }), { ascent: 25, descent: 7 })
   for (const font of ['draw', 'sans', 'serif', 'mono']) for (const size of [12, 18, 24.5, 48]) {
     const { ascent, descent } = fontMetrics({ font, size })
@@ -221,7 +245,7 @@ test('基线取整：上升部和下降部取整像素，半像素向下', () =>
     assert.ok(Number.isInteger(lineBaseline(size * 1.35, { ascent, descent })))
   }
   assert.equal(lineBaseline(32.390625, { ascent: 25, descent: 7 }), 25)
-})
+}))
 
 test('绘制分组：同字形的格式连排，代码和加粗另起一组，位置首尾相接', () => {
   const [line] = layout(doc(p(t('A'), t('V', 'underline'), t('A', 'highlight'), t('b', 'bold'), t('c', 'code')))).lines

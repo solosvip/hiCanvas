@@ -11,13 +11,16 @@ import { renderFault } from './words.js'
 
 registerFormat(WOFF2Font)
 registerShaper(DefaultShaper)
-let sources = new Map(), faces = new Map(), measured = new Map(), baseFonts = new Map()
+let sources = new Map(), faces = new Map(), measured = new Map(), baseFonts = new Map(), engine = 'webkit'
 const stats = { parsedFaces: 0, shapedRuns: 0, measurements: 0 }
 const faceKey = ({ font = 'sans', weight = 400, style = 'normal' }) => `${font}/${weight === 700 ? 700 : 400}/${style === 'italic' ? 'italic' : 'normal'}`
 
 // The host reads/fetches bytes. This module does no I/O and has no platform
 // objects; Node and the browser use exactly the same shaping and fallback math.
-export function prepareTextLayout(inputs) {
+// `engine` is whose text placement to follow: WebKit's, the shell's (ADR 0025), or
+// Chromium's while Electron is there (#624). They place baselines, list markers and
+// the lines under and through text each their own way (#709).
+export function prepareTextLayout(inputs, { engine: chosen = 'webkit' } = {}) {
   const next = new Map()
   for (const { key, weight, style, bytes } of inputs) {
     if (!(bytes instanceof Uint8Array) || bytes.length < 4 || String.fromCharCode(...bytes.subarray(0, 4)) !== 'wOF2') {
@@ -26,8 +29,10 @@ export function prepareTextLayout(inputs) {
     next.set(faceKey({ font: key, weight: Number(weight), style }), bytes)
   }
   if (next.size !== 16) throw renderFault('text-layout', 'Text layout needs 16 styles: four families, each in two weights, upright and italic.')
-  sources = next; faces = new Map(); measured = new Map(); baseFonts = new Map()
+  sources = next; faces = new Map(); measured = new Map(); baseFonts = new Map(); engine = chosen === 'chromium' ? 'chromium' : 'webkit'
 }
+
+export const textEngine = () => engine
 
 function face(options) {
   const key = faceKey(options)
@@ -116,20 +121,29 @@ export function measureText(source, options = {}) {
 }
 
 // Content area of one font at a CSS size. Chromium rounds ascent and descent to
-// whole pixels, an exact half downwards (304 samples over all 16 faces).
+// whole pixels, an exact half downwards (304 samples over all 16 faces). WebKit keeps
+// them as they are, but reads the hand-drawn font's 0.0024 units lower and deeper than
+// its hhea table says (WebKit 26 on macOS, at 6400 px, 2026-12-16, #709).
 const wholePixel = value => Math.ceil(value - 0.5 - 1e-6)
+const coreTextShift = { draw: 0.0024 }
 export function fontMetrics(options = {}) {
   const f = face(options), { size } = options
   f.metrics ||= new Map()
   if (!f.metrics.has(size)) {
     if (f.metrics.size >= 1024) f.metrics.clear()
-    f.metrics.set(size, Object.freeze({ ascent: wholePixel(f.font.ascent * size / f.units), descent: wholePixel(-f.font.descent * size / f.units) }))
+    const shift = engine === 'webkit' ? coreTextShift[faceKey(options).split('/')[0]] ?? 0 : 0
+    const ascent = (f.font.ascent - shift) * size / f.units, descent = (shift - f.font.descent) * size / f.units
+    f.metrics.set(size, Object.freeze(engine === 'webkit' ? { ascent, descent } : { ascent: wholePixel(ascent), descent: wholePixel(descent) }))
   }
   return f.metrics.get(size)
 }
 
-// Distance from the top of a line box to its baseline, as Chromium places it.
+// Distance from the top of a line box to its baseline. Chromium halves the leading
+// around its whole-pixel content area in whole pixels; WebKit halves it exactly and
+// keeps the baseline in 1/64 px, rounded down (168 samples over the four fonts, #709).
+// The millionth keeps a sum that is whole from falling below it in floating point.
 export function lineBaseline(lineHeight, { ascent, descent }) {
+  if (engine === 'webkit') return Math.floor(32 * (lineHeight + ascent - descent) + 1e-6) / 64
   return Math.floor((Math.floor(lineHeight * 64) / 64 - ascent - descent) / 2) + ascent
 }
 

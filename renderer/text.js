@@ -1,4 +1,4 @@
-import { fontMetrics, lineBaseline, measureText } from './text-measure.js'
+import { fontMetrics, lineBaseline, measureText, textEngine } from './text-measure.js'
 import { wrapText } from './text-wrap.js'
 import { HEADING_MARGIN, HEADING_SCALE, lineTextRuns, richTextRuns, runFace, sameMetrics, splitByDirection } from './text-runs.js'
 import { bidiLevels, hasRightToLeft, visualOrder } from './text-bidi.js'
@@ -29,18 +29,23 @@ export function measureRuns(runs, { size, font = 'sans', weight, style }, offset
   return width
 }
 
-// Chromium draws outside list markers from the list font's ascent, next to the
-// baseline of the item's first line. Number markers have a line box of their own
-// and digits of equal width.
+// Outside list markers stand by the baseline of the item's first line, sized from
+// the list font's ascent. Chromium takes its whole-pixel ascent and keeps to whole
+// pixels; WebKit takes it as it is, half of it above the baseline, and sets the mark
+// off the text by two thirds of the rounded ascent and 7 px (32 samples, #709).
+// Number markers have a line box of their own and digits of equal width.
 function placeMarker(marker, indents, line, size, font) {
   const left = indents.slice(0, marker.depth).reduce((sum, value) => sum + value, 0)
-  const metrics = fontMetrics({ font, size }), baseline = line.top + line.baseline
+  const metrics = fontMetrics({ font, size }), baseline = line.top + line.baseline, { ascent } = metrics
   if (marker.kind === 'decimal') {
     const height = size * LINE_HEIGHT, width = measureText(`${marker.text} `, { font, size, tabular: true }).width
     return { kind: 'decimal', text: marker.text, x: left - width, top: baseline - lineBaseline(height, metrics), baseline: lineBaseline(height, metrics), width, height, size }
   }
-  const third = Math.floor(metrics.ascent * 2 / 3), side = Math.floor((third + 1) / 2)
-  return { kind: marker.kind, x: left - third - 7, top: baseline - metrics.ascent + Math.floor(3 * (metrics.ascent - third) / 2), side }
+  if (textEngine() === 'webkit') {
+    return { kind: marker.kind, x: left - Math.floor(Math.round(ascent) * 2 / 3) - 7, top: baseline - ascent / 2, side: (ascent * 2 / 3 + 1) / 2 }
+  }
+  const third = Math.floor(ascent * 2 / 3), side = Math.floor((third + 1) / 2)
+  return { kind: marker.kind, x: left - third - 7, top: baseline - ascent + Math.floor(3 * (ascent - third) / 2), side }
 }
 
 // All lengths are unscaled CSS pixels. Bounds apply shape scale exactly once.

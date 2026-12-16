@@ -31,8 +31,15 @@ export function measureBookmark(doc, host, markup, { w, h: height }) {
       // letters that gave way to one could not be found.
       Object.assign(node.style, { boxSizing: 'border-box', height: `${at.height}px`, maxHeight: 'none', textOverflow: 'clip', ...(node.dataset.bookmarkUrl === undefined && { display: 'block', webkitLineClamp: 'none' }) })
       context.font = `${font.fontStyle} ${font.fontWeight} ${font.fontSize} ${font.fontFamily}`
-      const ascent = Math.round(context.measureText('x').fontBoundingBoxAscent), ellipsis = context.measureText('…').width
+      const ellipsis = context.measureText('…').width
       const lines = brokenLines(node.firstChild, doc), shown = lines.filter(line => line.top < at.bottom - 1)
+      // The first line's baseline, off an empty box resting on it: engines round the
+      // font's ascent each their own way (#709). Each line below has its own as much lower.
+      const rest = doc.createElement('span')
+      rest.style.cssText = 'display:inline-block;width:0;height:0'
+      node.prepend(rest)
+      const ascent = rest.getBoundingClientRect().bottom - (lines[0]?.top ?? 0)
+      rest.remove()
       shown.forEach((line, i) => {
         const last = i === shown.length - 1, over = line.letters.at(-1).right > at.right + .01
         const cut = last && (shown.length < lines.length || over)

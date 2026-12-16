@@ -14,6 +14,7 @@ import { svgLines } from '../renderer/text-svg.js'
 import { moveLines } from '../renderer/text.js'
 import { canvasTextExtensions } from '../renderer/text-schema.js'
 import { textEditingStyle } from '../renderer/text-editing-style.js'
+import { prepareNodeTextLayout } from '../server/text-layout.mjs'
 import { textHighlightColors, textLinkColor } from '../renderer/text-tokens.js'
 import { readFile } from 'node:fs/promises'
 
@@ -29,6 +30,8 @@ const svg = (richText, rest) => renderToStaticMarkup(createElement('svg', null, 
 const count = (markup, pattern) => (markup.match(pattern) || []).length
 const tags = (markup, name) => [...markup.matchAll(new RegExp(`<${name}\\b[^>]*>`, 'g'))].map(([tag]) => tag)
 const value = (tag, name) => Number(tag.match(new RegExp(`\\s${name}="([^"]*)"`))[1])
+// Electron's pages until it goes: the same layout with Chromium's placement (#709).
+const inChromium = run => { prepareNodeTextLayout({ engine: 'chromium' }); try { return run() } finally { prepareNodeTextLayout({ engine: 'webkit' }) } }
 
 test('画面与导出都不产生可点击的链接，也不写出链接地址', () => {
   for (const markup of [page(doc(p(t('a', link)))), svg(doc(p(t('a', link))))]) {
@@ -74,16 +77,29 @@ test('列表标记对读屏隐藏，序号用等宽数字，圆点圆圈方块�
   assert.match(exported, /<g data-text-marker="square"><rect[^>]*fill="#123456"/)
 })
 
+const decorated = size => {
+  const richText = doc(p(t('a '), t('b', 'underline', 'strike'))), { lines: [line] } = layout(richText, { size }), markup = svg(richText, { size })
+  const [under] = tags(markup, 'svg').slice(1), [strike] = tags(markup, 'rect')
+  assert.ok(Number.isInteger(line.top)); assert.equal(value(under, 'x'), value(strike, 'x')); assert.equal(value(under, 'width'), value(strike, 'width'))
+  return { line, under, strike, row: Math.round(line.top + line.baseline) }
+}
+
 test('导出的下划线、删除线和画面一样是整像素粗细，落在整像素行上', () => {
-  // 2026-11-30 在浏览器里量得的删除线顶边：基线上方 7、10、14、17 像素。
-  for (const [size, pixels, strikeTop] of [['s', 18, -7], ['m', 24, -10], ['l', 36, -14], ['xl', 44, -17]]) {
-    const { lines: [line] } = layout(doc(p(t('a '), t('b', 'underline', 'strike'))), { size }), markup = svg(doc(p(t('a '), t('b', 'underline', 'strike'))), { size })
-    const [under] = tags(markup, 'svg').slice(1), [strike] = tags(markup, 'rect'), row = Math.round(line.top + line.baseline)
-    assert.equal(value(under, 'height'), Math.floor(pixels / 10)); assert.equal(value(strike, 'height'), Math.floor(pixels / 10))
-    assert.equal(value(under, 'y'), row + Math.ceil(pixels / 20))
-    assert.equal(value(under, 'x'), value(strike, 'x')); assert.equal(value(under, 'width'), value(strike, 'width'))
-    assert.equal(value(strike, 'y') - row, strikeTop)
+  // 2026-12-16 在 WebKit 26 里量得（#709）：从行顶量起的下划线、删除线顶边和粗细。
+  for (const [size, under, through, thick] of [['s', 20, 13, 2], ['m', 26, 17, 2], ['l', 40, 26, 3], ['xl', 48, 32, 3]]) {
+    const { line, ...lines } = decorated(size)
+    assert.deepEqual([value(lines.under, 'y') - line.top, value(lines.strike, 'y') - line.top], [under, through], size)
+    assert.deepEqual([value(lines.under, 'height'), value(lines.strike, 'height')], [thick, thick], size)
   }
+  // 2026-11-30 在 Chromium 里量得的删除线顶边：基线上方 7、10、14、17 像素。
+  inChromium(() => {
+    for (const [size, pixels, strikeTop] of [['s', 18, -7], ['m', 24, -10], ['l', 36, -14], ['xl', 44, -17]]) {
+      const { under, strike, row } = decorated(size)
+      assert.equal(value(under, 'height'), Math.floor(pixels / 10)); assert.equal(value(strike, 'height'), Math.floor(pixels / 10))
+      assert.equal(value(under, 'y'), row + Math.ceil(pixels / 20))
+      assert.equal(value(strike, 'y') - row, strikeTop)
+    }
+  })
   // 带下划线的文字先画线、后画字，只有开窗里的那份带装饰线。
   const markup = svg(doc(p(t('b', 'underline'))))
   assert.equal(count(markup, /text-decoration-line:underline/g), 1); assert.equal(count(markup, /<text\b/g), 2)

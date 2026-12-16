@@ -1,15 +1,27 @@
 import { createElement as h } from 'react'
 import { bullet, formatLayers, highlightCorners, markerStyle } from './text-format.js'
-import { fontMetrics } from './text-measure.js'
+import { fontMetrics, textEngine } from './text-measure.js'
 import { lineHighlights, linePieces } from './text-pieces.js'
 import { textHighlightColors, textLinkColor } from './text-tokens.js'
 import { exportCopies, pageCopies } from './text-outline.js'
 
-// Where Chromium draws lines across text, in whole pixels from the baseline. SVG
-// text would draw them thicker and between pixels.
-const lineThickness = size => Math.max(1, Math.floor(size / 10))
-const underlineTop = size => Math.max(1, Math.ceil(size / 20))
-const strikeTop = (size, { ascent }) => Math.round(ascent * 2 / 3 - size / 20) - ascent
+// Where the browser draws lines across text, in whole pixels: SVG text would draw them
+// thicker and between pixels. Chromium a tenth of the size thick, a twentieth under the
+// baseline (in whole pixels from it). WebKit a sixteenth thick, whole pixels up, half of
+// that under the baseline, and the line through from two thirds of the way down the
+// content area's ascent (WebKit 26, 128 samples over the four fonts, #709).
+const decorations = {
+  chromium: {
+    thickness: size => Math.max(1, Math.floor(size / 10)), under: size => Math.max(1, Math.ceil(size / 20)),
+    through: (baseline, size, { ascent }) => Math.round(baseline) + Math.round(ascent * 2 / 3 - size / 20) - ascent,
+  },
+  webkit: {
+    thickness: size => Math.ceil(size / 16), under: size => Math.max(1, Math.ceil(size / 32)),
+    through: (baseline, size, { ascent }) => Math.ceil(baseline - ascent / 3),
+  },
+}
+const lineThickness = size => decorations[textEngine()].thickness(size)
+const underlineTop = size => decorations[textEngine()].under(size)
 const linked = run => run.link !== undefined
 const linkPaint = run => linked(run) && { fill: textLinkColor }
 
@@ -63,9 +75,10 @@ function underlines(group, pieces, line, font, key, outline, inherit) {
 }
 
 function strikes(pieces, line, font, key, inherit) {
-  const row = Math.round(line.top + line.baseline)
+  const metrics = (run, size) => fontMetrics({ font, weight: run.weight, style: run.style, size })
+  const through = (run, size) => decorations[textEngine()].through(line.top + line.baseline, size, metrics(run, size))
   return pieces.filter(({ run }) => run.strike).map(({ run, left, width }, i) => h('rect', { key: `${key}-${i}`, 'data-text-strike': '', ...(!inherit && linkPaint(run)),
-    x: line.left + left, y: row + strikeTop(line.size, fontMetrics({ font, weight: run.weight, style: run.style, size: line.size })), width, height: lineThickness(line.size) }))
+    x: line.left + left, y: through(run, line.size), width, height: lineThickness(line.size) }))
 }
 
 // From back to front as the page has it: outlines, the line under, letters, the line
