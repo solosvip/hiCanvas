@@ -113,7 +113,10 @@ export function measureText(source, options = {}) {
     }
     if (silent) continue
     if (covered) run += visible
-    else { flush(); fallback += isHebrew(cluster) ? hebrewAdvance(cluster, font, weight, style) : fallbackAdvance(cluster, font, style, unknown, size) }
+    else {
+      flush()
+      fallback += isHebrew(cluster) ? hebrewAdvance(cluster, font, weight, style) : fallbackAdvance(cluster, { font, style, size, engine, unknown })
+    }
   }
   flush()
   const result = Object.freeze({ width: (primary * FALLBACK_UNITS + fallback * f.units) * size / (f.units * FALLBACK_UNITS) - initial, unknown: Object.freeze([...unknown]) })
