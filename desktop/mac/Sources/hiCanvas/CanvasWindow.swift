@@ -43,6 +43,8 @@ import WebKit
     configuration.userContentController.addScriptMessageHandler(bridge, contentWorld: .page, name: "hiCanvasDesktop")
     configuration.websiteDataStore = store
     configuration.preferences.isElementFullscreenEnabled = true
+    // Tab goes on to links and buttons too, as in Electron's; WebKit's own stops on fields only (#688).
+    configuration.preferences.tabFocusesLinks = true
     configuration.mediaTypesRequiringUserActionForPlayback = []
     webView = PageView(frame: .zero, configuration: configuration)
     window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1440, height: 940), styleMask: [.titled, .closable, .miniaturizable, .resizable],

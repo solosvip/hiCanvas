@@ -44,8 +44,8 @@ test('真机检查起的每个 Electron 入口都装了截图重试', () => {
   const folder = new URL('./renderer-preview/', import.meta.url), entries = new Set()
   const scripts = [...readdirSync(folder).filter(name => name.endsWith('-check.mjs')).map(name => new URL(name, folder)), new URL('./renderer-smoke.mjs', import.meta.url)]
   for (const script of scripts) for (const [, path] of readFileSync(script, 'utf8').matchAll(/spawnElectron\([^,]+,\s*\[\s*(?:resolve|join)\(root,\s*'tools\/renderer-preview\/([^']+\.mjs)'/g)) entries.add(path)
-  // At least those left: fewer as the checks move to WebKit (#622), none once Electron goes (#624).
-  assert.ok(entries.has('electron.mjs') && entries.size >= 4, [...entries].join(' '))
+  // Not a count: the entries go one by one as their checks move to WebKit (#622).
+  assert.ok(entries.has('electron.mjs'), [...entries].join(' '))
   for (const entry of entries) assert.match(readFileSync(new URL(entry, folder), 'utf8'), /\ninstallCaptureRetry\(app\)\n/, entry)
 })
 
@@ -62,18 +62,21 @@ test('一次运行里同一项截图重试超过 1 次就判失败，1 次照常
 
 test('起 Electron 的地方都把它的输出交给检查日志，重试的行才数得到 (#337)', () => {
   const files = [...readdirSync(new URL('./renderer-preview/', import.meta.url)).map(name => `renderer-preview/${name}`), ...readdirSync(new URL('./', import.meta.url))].filter(name => name.endsWith('.mjs') && !name.endsWith('.test.mjs'))
-  let calls = 0
+  const found = []
   for (const name of files) {
     const text = readFileSync(new URL(`./${name}`, import.meta.url), 'utf8')
     if (name === 'electron-launch.mjs' || !text.includes('spawnElectron(')) continue
-    calls++
+    found.push(name)
     const spawns = [...text.matchAll(/spawnElectron\(/g)].map(({ index }) => { const rest = text.slice(index, index + 800), end = rest.indexOf('})'); return end === -1 ? rest : rest.slice(0, end) }).join('\n')
     for (const [, stdio] of spawns.matchAll(/stdio\s*:\s*(\[[^\]]*\]|'[^']*'|"[^"]*")/g)) {
       const parts = stdio.startsWith('[') ? stdio.slice(1, -1).split(',').map(part => part.trim().replace(/['"]/g, '')) : [stdio.replace(/['"]/g, '')]
       assert.equal(parts.length === 1 ? parts[0] : parts[1], 'inherit', `${name}：${stdio}`)
     }
   }
-  assert.ok(calls >= 20, `只找到 ${calls} 个起 Electron 的文件`)
+  // Not a count: it shrinks with every check moved to WebKit (#622) and is none once Electron goes (#624).
+  // Some in each folder shows the scan reached both.
+  assert.ok(found.some(name => name.startsWith('renderer-preview/')), `renderer-preview 里没找到起 Electron 的文件：${found}`)
+  assert.ok(found.some(name => !name.includes('/')), `tools 里没找到起 Electron 的文件：${found}`)
 })
 
 test('边记录边跑没过的检查再跑一次（照样记录），第二次算数并记下重跑；不记录的不重跑；真坏的两次都没过；main 上记录两次都过不了的不记录再跑一次 (#329)', async () => {

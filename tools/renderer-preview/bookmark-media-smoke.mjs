@@ -1,23 +1,17 @@
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
-import { prepareEmbedsProbe } from './embeds-smoke.mjs'
+import { prepareEmbedsProbeWebKit } from './embeds-smoke.mjs'
 
 const check = (value, message) => { if (!value) throw Error(message) }
 const stable = records => JSON.stringify([...records].sort((a, b) => a.id.localeCompare(b.id)))
 
-export async function prepareBookmarkMediaProbe({ createWindow, clipboard }) {
-  const calls = [], guards = new Map()
-  for (const name of Object.getOwnPropertyNames(clipboard)) if (typeof clipboard[name] === 'function') {
-    const denied = () => { calls.push(name); throw Error(`System clipboard blocked: ${name}`) }
-    Object.defineProperty(clipboard, name, { value: denied }); guards.set(name, denied)
-  }
-  check(guards.has('readText') && guards.has('writeText') && [...guards].every(([name, denied]) => clipboard[name] === denied), '主进程剪贴板接口未锁住，拒绝调用原生方法')
-  try { clipboard.readText() } catch { /* Verify the installed stub, never native. */ }
-  check(calls.length === 1, '主进程剪贴板红例失败')
-  const mainProof = calls.splice(0), window = createWindow('bookmark-media')
-  const browserProof = await prepareEmbedsProbe(window)
-  return { window, calls, mainProof, browserProof }
+// In WebKit (#622): the page's clipboard and its frames' are guarded before the board opens (embeds-smoke.mjs).
+// Nothing of the system's is there to guard: no Electron main process holds one.
+export async function prepareBookmarkMediaProbe({ createWindow }) {
+  const window = await createWindow('bookmark-media')
+  const browserProof = await prepareEmbedsProbeWebKit(window)
+  return { window, calls: [], browserProof }
 }
 
 // Native inputs drive the real controls. The service substitutes only outbound
@@ -63,7 +57,7 @@ export async function bookmarkMediaSmoke(window, output, prepared) {
   const imageStatus = src => evaluate(`fetch(${JSON.stringify(src)}).then(r=>r.status)`)
   window.setContentSize(1280, 900); await flush()
   const initial = await until(s => s.ready && s.embedRecords?.length, '媒体夹具')
-  check(prepared.mainProof.length === 1 && prepared.browserProof.blocked === 2 && prepared.browserProof.childBlocked === 1, '剪贴板边界未先完成红例')
+  check(prepared.browserProof.blocked === 2 && prepared.browserProof.childBlocked === 1, '剪贴板边界未先完成红例')
   check((await status()).calls.length === 0, '加载既有画板不应自动抓取')
   check(size(initial, 'both', 46), '双图夹具应从默认尺寸开始')
   await record('initial-no-fetch')
@@ -116,7 +110,10 @@ export async function bookmarkMediaSmoke(window, output, prepared) {
   await record('cancel-no-document-write')
 
   await select('image-only'); const beforeUrl = await state(); await action('open')
-  await click('[data-bookmark-action=url]'); await key('Home'); await key('End', ['shift']); await key('Backspace')
+  // The field's words all chosen, then gone: Home and End scroll in WebKit on a Mac, as in Safari.
+  await click('[data-bookmark-action=url]')
+  await key('A', [mod])
+  await key('Backspace')
   await wc.insertText('https://bookmark-media.example.net/icon-only'); await flush(); await action('submit')
   const changed = await until(s => !s.bookmarkEditing && !s.bookmarkJobs.length && s.revision !== beforeUrl.revision, '网址和媒体一次保存')
   check(asset(changed, 'image-only').props.image === '' && local(asset(changed, 'image-only').props.favicon), '改网址继承旧站图片')
@@ -145,6 +142,6 @@ export async function bookmarkMediaSmoke(window, output, prepared) {
   check(audit.externalConnections === 0 && audit.activeSockets === 0, '有未关闭或实际外连')
   check(audit.calls.every(row => row.host === 'bookmark-media.example.net' && row.method === 'GET' && row.closed), '目标/方法不在合成清单或连接未关闭')
   await record('complete')
-  return { stages, audit, mainProof: prepared.mainProof, browserProof: prepared.browserProof, systemClipboardCalls: prepared.calls.length,
+  return { stages, audit, browserProof: prepared.browserProof, systemClipboardCalls: prepared.calls.length,
     syntheticClipboardEvents: true, syntheticTargetsOnly: true, liveWebsitesTested: false, nativePixelDecoding: true }
 }
