@@ -40,6 +40,23 @@ async function until(ready, { wait, patience, waiting, gaveUp, log }) {
   }
 }
 
+// Whether this Mac's screen is locked (#690): the session on the console says so. The Swift shell's
+// window takes no focus then, and its checks fail for that, not for what they check. What cannot be
+// read counts as unlocked, so that nothing waits for ever.
+const consoleUsers = () => {
+  const tree = execFileSync('ioreg', ['-n', 'Root', '-d1', '-a'], { encoding: 'utf8' })
+  return JSON.parse(execFileSync('plutil', ['-extract', 'IOConsoleUsers', 'json', '-o', '-', '-'], { input: tree, encoding: 'utf8' }))
+}
+export function screenLocked(users = consoleUsers) {
+  try { return users().some(user => user.kCGSSessionOnConsoleKey === true && user.CGSSessionScreenIsLocked === true) } catch { return false }
+}
+
+// Waits while the screen is locked, saying so once; past `patience` it fails, saying why.
+export const whileLocked = ({ locked = screenLocked, wait = 20_000, patience = 2 * 60 * 60_000, log = console.log } = {}) =>
+  until(() => locked() && ['locked'], {
+    wait, patience, log, waiting: () => '屏幕锁着，外壳检查要等解锁…', gaveUp: () => `屏幕锁了 ${patience / 60_000} 分钟，外壳检查没法跑：解锁后再跑。`,
+  })
+
 // Holds the machine for one run; returns the function that lets it go, which is safe to
 // call more than once and from an exit handler.
 export async function holdMachine({ config, name, resources, ports, minutes, note, board = config.board && command(config.board), portFree = free, log = console.log, wait = 20_000, patience = 60 * 60_000, portPatience = 2 * 60_000 }) {

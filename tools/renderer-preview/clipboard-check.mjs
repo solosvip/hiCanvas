@@ -28,7 +28,13 @@ let preview, closing
 const stop = new AbortController(), assertRunning = () => stop.signal.throwIfAborted()
 // The WebKit process stops itself with this one (webkit-process.mjs); the host closes once it has.
 async function cleanup() {
-  closing ??= (async () => { try { await preview?.close() } finally { await rm(run, { recursive: true, force: true }) } })()
+  closing ??= (async () => {
+    try {
+      await preview?.close()
+    } finally {
+      await rm(run, { recursive: true, force: true })
+    }
+  })()
   return closing
 }
 // No later step starts once told to stop.
