@@ -42,6 +42,8 @@ import { bookmarkMediaSmoke, prepareBookmarkMediaProbe } from './bookmark-media-
 const sample = (key, run, args = () => []) => ({
   [key]: context => run(context.window, context.manifest.output, ...args(context)),
 })
+// The engine a sample runs in, for those that read pixels the two draw differently (#622).
+const engineOf = context => [context.engine]
 const suite = (flag, key, query, samples, options = {}) => ({ flag, key, query, samples, report: ['runtime'], ...options })
 const legacy = flag => ({ flag, legacy: true })
 const source = { report: ['runtime', 'sourceHash'] }
@@ -161,7 +163,9 @@ const suites = [
   suite('commandOnly', 'command', 'gallery=text-format&edgeScrolling=0', [sample('command', commandSmoke)]),
   suite('themeOnly', 'theme', 'gallery=theme&theme=light&edgeScrolling=0', [sample('theme', themeSmoke)]),
   suite('detailsOnly', 'details', 'gallery=details&theme=light&edgeScrolling=0', [sample('details', detailsSmoke)]),
-  suite('outlinesOnly', 'outlines', 'gallery=outlines&theme=light&edgeScrolling=0', [sample('outlines', outlinesSmoke), sample('hints', hintsSmoke), sample('crop', cropSmoke)], { shares: true }),
+  suite('outlinesOnly', 'outlines', 'gallery=outlines&theme=light&edgeScrolling=0', [
+    sample('outlines', outlinesSmoke, engineOf), sample('hints', hintsSmoke, engineOf), sample('crop', cropSmoke, engineOf),
+  ], { shares: true }),
   suite('actionsOnly', 'selection-actions', 'gallery=selection-actions&edgeScrolling=0&reduceMotion=1', [sample('actions', actionsSmoke), sample('duplicates', duplicateSmoke)]),
   suite('lasersOnly', 'laser', 'gallery=laser&edgeScrolling=0', [sample('laser', laserSmoke)], source),
   suite('erasersOnly', 'eraser', 'gallery=eraser&edgeScrolling=0', [sample('eraser', eraserSmoke, context => [context.manifest.eraserColorOnly])]),

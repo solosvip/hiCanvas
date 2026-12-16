@@ -32,10 +32,18 @@ export function attachCreationUi(host, interaction, controls, onError, { annotat
   doc.body.append(toolbar)
   return {
     element: toolbar,
+    // Each value only when it changed: WebKit lays the page out again for a select told the value it
+    // has, and this runs on every frame the board moves (#622).
     update(state, submitting) {
-      geo.value = state.creation.geo; geo.disabled = submitting
-      for (const [id, button] of buttons) { button.disabled = submitting; button.setAttribute('aria-pressed', String(id === 'locked' ? state.creation.toolLocked : id === 'dynamic' ? state.creation.dynamicSize : state.toolId === id)) }
-      host.dataset.creationTool = String(buttons.has(state.toolId) && !state.temporaryTool)
+      if (geo.value !== state.creation.geo) geo.value = state.creation.geo
+      if (geo.disabled !== submitting) geo.disabled = submitting
+      for (const [id, button] of buttons) {
+        if (button.disabled !== submitting) button.disabled = submitting
+        const pressed = String(id === 'locked' ? state.creation.toolLocked : id === 'dynamic' ? state.creation.dynamicSize : state.toolId === id)
+        if (button.getAttribute('aria-pressed') !== pressed) button.setAttribute('aria-pressed', pressed)
+      }
+      const tool = String(buttons.has(state.toolId) && !state.temporaryTool)
+      if (host.dataset.creationTool !== tool) host.dataset.creationTool = tool
     },
     dispose() { for (const stop of listeners) stop(); toolbar.remove(); delete host.dataset.creationTool },
   }

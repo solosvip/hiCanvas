@@ -52,6 +52,7 @@ const englishIds = Array.from({ length: englishShares }, (_, i) => `english-layo
 // start the Swift shell itself (#621), which only a Mac runs and only the Mac that does the work builds now.
 // video-frames runs on the Macs: the first frame is missing only in a Mac's WebKit (#661); video too, as it
 // clicks the video's own controls where WebKit puts them on the Mac (#622).
+// outlines-1～3 read the canvas's pixels as the system draws them in a Mac's WebKit (#622, #623).
 const places = {
   mac: ['outlines-1', 'outlines-2', 'outlines-3', 'video', 'video-frames'],
   local: ['text', 'details', 'ui-kit', 'toolbar', 'navigation', 'quick-actions', 'main-menu', 'preferences', 'shortcuts-dialog', 'context-menu',
@@ -67,7 +68,7 @@ const webkit = ['host', 'frame', 'eraser', 'actions', 'snapping', 'note', 'laser
   'connection-1', 'connection-2', 'connection-3', 'connection-4', 'draw', 'command-1', 'command-2', 'command-3', 'command-4',
   ...[1, 2, 3, 4, 5, 6, 7].map(part => `typing-${part}`), 'focus-1', 'focus-2', 'minimap', 'copy-image', 'print', 'clipboard', 'control-clipboard',
   'shape-links', 'record-conflicts', 'resource-conflicts',
-  'bookmark-media', 'annotation', 'slides', 'recorder', 'image', 'video', 'video-frames',
+  'bookmark-media', 'annotation', 'slides', 'recorder', 'image', 'video', 'video-frames', 'outlines-1', 'outlines-2', 'outlines-3',
   ...englishIds]
 const swift = ['shell', 'shell-input']
 const browserOf = id => webkit.includes(id) ? 'webkit' : swift.includes(id) ? 'swift' : 'electron'

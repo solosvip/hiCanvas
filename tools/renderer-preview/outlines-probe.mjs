@@ -4,8 +4,12 @@ import { setTimeout as delay } from 'node:timers/promises'
 
 // Native input on the board of outlines, and its canvas of lines and handles read
 // back. Every number the checks compare with is a pixel of the legacy overlay
-// canvas (colour and alpha of 255), not one of ours.
-export const LINE = 191, LINE_AND_BOX = 239
+// canvas (colour and alpha of 255), not one of ours, but where the system's drawing
+// in WebKit on a Mac, where they run (#622), draws otherwise: those are its pixels,
+// read 2026-12-16 (the user took its drawing that day, #623). SHARED is one of them:
+// lines that lie on each other in one path add up there, so the edge two touching
+// objects share is full where one line is LINE.
+export const LINE = 191, LINE_AND_BOX = 239, SHARED = 255
 export const VIEW = { width: 1280, height: 800 }, BOARD = [60, 700]
 
 // The first corner of what is selected, off the canvas it is painted on: the colour
@@ -17,7 +21,7 @@ export async function selectionCorner(evaluate) {
   return { ...corner, share: line.every((value, i) => Math.abs(value - (fill[i] + (blue[i] - fill[i]) * share)) <= 3) ? share : 0 }
 }
 
-export function createOutlinesProbe(target, output) {
+export function createOutlinesProbe(target, output, engine = 'electron') {
   const contents = target.webContents, evaluate = code => contents.executeJavaScript(code), results = { states: 0, pixels: 0, shots: [] }
   const flush = () => evaluate('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))')
   const state = () => evaluate('window.__HICANVAS_RENDERER_PREVIEW__?.getState()')
@@ -86,11 +90,12 @@ export function createOutlinesProbe(target, output) {
     for (const end = Date.now() + 15000; ;) { const value = await state(); if (value?.error) throw new Error(value.error); if (value?.ready) break; check(Date.now() < end, `${name} 未就绪`); await delay(20) }
     await evaluate("document.head.append(Object.assign(document.createElement('style'),{textContent:'body > :not(#canvas):not([data-outlines-keep]){visibility:hidden}'}));document.querySelector('#canvas').focus();void 0"); await reset()
   }
-  // The debugger's own screenshot has the pixels of the screen it pretends to be, but
-  // leaves the canvas out when that is a finer one; what the window shows has it.
+  // Electron's debugger screenshot has the pixels of the screen it pretends to be, but leaves the
+  // canvas out when that is a finer one; what the window shows has it. WebKit's has both (#622).
   async function shot(name, { shown = false } = {}) {
     await delay(60)
-    const image = shown ? await contents.capturePage() : (await import('electron')).nativeImage.createFromBuffer(Buffer.from((await contents.debugger.sendCommand('Page.captureScreenshot', { format: 'png' })).data, 'base64'))
+    const debuggerShot = async () => Buffer.from((await contents.debugger.sendCommand('Page.captureScreenshot', { format: 'png' })).data, 'base64')
+    const image = shown || engine === 'webkit' ? await contents.capturePage() : (await import('electron')).nativeImage.createFromBuffer(await debuggerShot())
     await writeFile(join(output, `${name}.png`), image.toPNG()); results.shots.push(name)
     return image
   }

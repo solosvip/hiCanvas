@@ -12,6 +12,7 @@ import { readFile } from 'node:fs/promises'
 import { userInfo } from 'node:os'
 import { extname, basename, join } from 'node:path'
 import { bgra, pngPixels } from './png-pixels.mjs'
+import { layoutTimeline } from './webkit-layouts.mjs'
 import { contentScript, ownScript } from './renderer-preview/page-scripts.mjs'
 
 export function browserCache({ platform = process.platform, home = userInfo().homedir, env = process.env } = {}) {
@@ -224,7 +225,8 @@ export function electronPage(page) {
   const state = inputState()
   const listeners = { 'console-message': new Set(), 'render-process-gone': new Set(), 'will-navigate': new Set(), 'before-input-event': new Set() }
   const messages = new Set(), choosers = new Map()
-  let chooserIds = 0, scripts = 0
+  let chooserIds = 0, scripts = 0, timeline = null
+  const layouts = () => (timeline ??= layoutTimeline(pageInside(page).delegate._session, page))
   let chain = Promise.resolve(), failed = null, attached = false, completed = null, composing = false, loading = false, routed = false
   const queue = work => {
     const result = chain.then(() => { if (failed) throw failed; return work() })
@@ -326,6 +328,10 @@ export function electronPage(page) {
     'Emulation.setDeviceMetricsOverride': scale,
     'Emulation.clearDeviceMetricsOverride': () => scale(opened),
     'Page.captureScreenshot': async () => ({ data: (await page.screenshot({ type: 'png' })).toString('base64') }),
+    // Layouts, counted from the inspector's timeline as Chromium counts them (webkit-layouts.mjs).
+    'Performance.enable': () => layouts().start(),
+    'Performance.disable': () => layouts().stop(),
+    'Performance.getMetrics': () => layouts().metrics(),
   }
   // Electron's before-input-event: a key event a listener prevents does not reach the page.
   const prevented = event => {

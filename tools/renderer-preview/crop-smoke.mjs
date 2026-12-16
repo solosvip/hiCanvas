@@ -8,8 +8,12 @@ const WIDE = 8 / 3, BAR = 16 * (WIDE - .75), CORNER = WIDE * (16 + WIDE) - .75 *
 const full = (w, h) => LINES(w, h) + 4 * (CORNER + BAR), few = (w, h) => LINES(w, h) + 2 * CORNER
 const within = { tolerance: 26 }
 
-export async function cropSmoke(target, output) {
-  const probe = createOutlinesProbe(target, output), { evaluate, flush, state, check, near, metrics, move, down, up, click, drag, key, press, alphas, ink, row, strengths, load, shot, seen, touch, tap, fingers, results } = probe
+export async function cropSmoke(target, output, engine = 'electron') {
+  const probe = createOutlinesProbe(target, output, engine)
+  const {
+    evaluate, flush, state, check, near, metrics, move, down, up, click, drag, key, press, alphas, ink, row, strengths, load, shot, seen, tap,
+    fingers, results
+  } = probe
   const equal = (...values) => { results.states++; return probe.equal(...values) }
   const shape = async () => (await state()).selectedShapes[0], overlay = async () => (await state()).overlays.find(item => item.kind === 'crop') || null
   const cursor = async () => cursorName(await evaluate("getComputedStyle(document.querySelector('#canvas')).cursor"))
@@ -80,14 +84,11 @@ export async function cropSmoke(target, output) {
     await load('crops'); await open(0, 400, 280); await move(290, 190); await down(290, 190); await drag([[310, 170], [330, 150]]); await press('Escape'); equal([(await shape()).rotation, (await state()).croppingId], [0, 'shape:0'], '转到一半取消'); await up(330, 150); await inks(full(200, 160), '取消以后'); await press('Enter'); equal((await state()).croppingId, null, 'Enter 结束')
     await open(0, 400, 280); await key('keyDown', 'Meta', ['meta']); await move(290, 190, { modifiers: 4 }); await down(290, 190, { modifiers: 4 }); equal([(await state()).croppingId, (await state()).mode], [null, 'marquee'], 'Command 按旋转区'); await up(290, 190, { modifiers: 4 }); await key('keyUp', 'Meta')
 
-    // A finger: the rotate handle under the bottom; corners, sides and it all reach 22 px.
+    // A finger: the rotate handle under the bottom. How far a finger reaches the corners, sides and it
+    // was dragged here till #622: WebKit's finger only taps, and a Mac has none (decided 2026-12-09).
     await fingers(true); await load('crops')
     const reopen = async () => { await load('crops'); await tap(400, 280); await press('Enter'); await until(async () => (await state()).croppingId, '手指没有进入裁剪') }
     await reopen(); await inks(full(200, 160) + Math.PI * 5.25 ** 2, '手指的裁剪框'); equal((await alphas([[400, 376]]))[0], 255, '旋转柄里面'); await shot('crop-finger')
-    for (const [name, at, dx, dy, part] of [['左上角', [280, 180], 20, 14, 'left top'], ['左上角里面', [320, 220], 20, 14, 'left top'], ['左上角靠左', [305, 215], 20, 14, 'left top'], ['上边', [430, 180], 0, 14, 'top'], ['上边里面', [430, 220], 0, 14, 'top'], ['左边', [280, 250], 20, 0, 'left'], ['右边', [520, 250], -20, 0, 'right'], ['下边', [450, 380], 0, -14, 'bottom'], ['中间', [400, 280], 20, 14, 'move'], ['旋转柄', [400, 375], 30, -3, 'turn'], ['旋转柄边上', [381, 375], 30, -3, 'turn']]) {
-      await reopen(); await touch('touchStart', [at]); await touch('touchMove', [[at[0] + dx / 2, at[1] + dy / 2]]); await touch('touchMove', [[at[0] + dx, at[1] + dy]]); const { mode } = await state(); near([await ink()], [0], `手指拖${name}`, 0); await touch('touchEnd', []); await saved()
-      const after = await shape(), moved = mode === 'crop-moving' ? 'move' : after.rotation ? 'turn' : [after.x !== 300 && 'left', after.y !== 200 && 'top', after.x + after.w !== 500 && 'right', after.y + after.h !== 360 && 'bottom'].filter(Boolean).join(' '); equal(moved, part, `手指按${name}`); equal((await state()).croppingId, 'shape:0', `手指按${name}后`)
-    }
     await reopen(); await tap(250, 150); equal([(await state()).croppingId, (await state()).selectedIds], [null, []], '手指点框外')
     await fingers(false); await flush()
     return results
