@@ -5,10 +5,15 @@ import { spawn } from 'node:child_process'
 // Runs `script` on `manifest` in a Node process of its own to its end: its exit code. One still
 // running after `timeout` ms, or when this process is told to stop, is stopped (Playwright closes
 // its browser on SIGTERM; SIGKILL two seconds later) and the run fails saying why. `started` is told
-// the process's id (a suite's report may name it).
-export function runWebKitProcess(script, manifest, { timeout, late, started }) {
+// the process's id (a suite's report may name it). `told`, when given, hears what the process says on
+// stderr, which still shows here too.
+export function runWebKitProcess(script, manifest, { timeout, late, started, told }) {
   return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [script, manifest], { stdio: 'inherit' })
+    const child = spawn(process.execPath, [script, manifest], { stdio: ['inherit', 'inherit', told ? 'pipe' : 'inherit'] })
+    child.stderr?.on('data', chunk => {
+      process.stderr.write(chunk)
+      told(chunk)
+    })
     started?.(child.pid)
     let reason = null, hard = null
     const stop = why => {
