@@ -12,7 +12,7 @@ import { availableParallelism } from 'node:os'
 import { basename, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { retriesFile } from './cloud-records.mjs'
-import { holdMachine, localConfig } from './native-lease.mjs'
+import { holdMachine, localConfig, whileLocked } from './native-lease.mjs'
 import { coverageStore, fingerprint, keepRecord, markFull, readCoverage, recordingEnv, recordPath } from './native-coverage.mjs'
 import { recordSlot, saveRecord, snapshot } from './native-coverage.mjs'
 import { selectChecks } from './native-select.mjs'
@@ -66,7 +66,8 @@ const placeOf = id => Object.keys(places).find(where => places[where].includes(i
 const webkit = ['host', 'frame', 'eraser', 'actions', 'snapping', 'note', 'laser', 'theme', 'selection-semantics-1', 'selection-semantics-2',
   'connection-1', 'connection-2', 'connection-3', 'connection-4', 'draw', 'command-1', 'command-2', 'command-3', 'command-4',
   ...[1, 2, 3, 4, 5, 6, 7].map(part => `typing-${part}`), 'focus-1', 'focus-2', 'minimap', 'copy-image', 'print', 'clipboard', 'control-clipboard',
-  'video', 'video-frames',
+  'shape-links', 'record-conflicts', 'resource-conflicts',
+  'bookmark-media', 'annotation', 'slides', 'recorder', 'image', 'video', 'video-frames',
   ...englishIds]
 const swift = ['shell', 'shell-input']
 const browserOf = id => webkit.includes(id) ? 'webkit' : swift.includes(id) ? 'swift' : 'electron'
@@ -273,8 +274,21 @@ export async function attempt(check, env, recording, { fallback = false, start =
   return { result: { ...settle(third, last), seconds: result.seconds + second.seconds + third.seconds, rerun: true, unrecorded: true }, output: last }
 }
 
-// Its output goes to its own file: some checks print what cuts GitHub's log short.
-function run(check, env, recording) {
+// Its output goes to its own file: some checks print what cuts GitHub's log short. The Swift shell's
+// checks first wait while the screen is locked (#690): its window takes no focus then. Once one has
+// waited in vain, the others of the run (and its reruns) fail at once, for the same reason.
+let locked = null
+async function run(check, env, recording) {
+  if (check.browser === 'swift') {
+    try {
+      if (locked) throw locked
+      await whileLocked()
+    } catch (error) {
+      locked = error
+      writeFileSync(join(logs, `${check.id}.log`), `${error.message}\n`)
+      return { id: check.id, code: 1, seconds: 0 }
+    }
+  }
   const script = check.file === 'renderer-smoke' ? 'tools/renderer-smoke.mjs' : `tools/renderer-preview/${check.file}-check.mjs`
   const args = check.args.flatMap(arg => arg === '--port' ? [arg, env.HICANVAS_NATIVE_PORT] : [arg])
   const started = performance.now()
@@ -320,6 +334,13 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   // it ends (#335, tools/native-lease.mjs).
   const config = process.env.CI ? null : localConfig(mainScratch(root)), seconds = order.map(check => times[check.id] ?? 60)
   const longest = Math.max(...seconds, seconds.reduce((sum, value) => sum + value, 0) / used)
+  // With the shell's checks, a locked screen is waited for before the machine is taken (#690): waiting holds nothing.
+  if (order.some(check => check.browser === 'swift')) {
+    try { await whileLocked() } catch (error) {
+      console.error(error.message)
+      process.exit(1)
+    }
+  }
   const release = config && await holdMachine({
     config, name: `hiCanvas 检查 ${basename(root).replace(/-{2,}/g, '-')}`, resources: ['hiCanvas 全量检查', `hiCanvas 端口 ${base}-${base + used - 1}`],
     ports: Array.from({ length: used }, (_, i) => base + i), minutes: Math.min(60, Math.max(10, Math.ceil(longest * 2 / 60))),
