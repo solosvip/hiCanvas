@@ -1,7 +1,7 @@
 import './test-sandbox.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { archiveSource, codenameOf, hasUbuntuArchive, newDebs, playwrightArgs } from './install-webkit.mjs'
+import { archiveSource, codenameOf, hasUbuntuArchive, newDebs, playwrightArgs, unusedSources } from './install-webkit.mjs'
 
 // Trimmed `apt-cache policy` from two machines of the same cloud run (#648): one that installed
 // WebKit, and one that had only Microsoft's source and found no library.
@@ -86,4 +86,18 @@ test('only packages not kept yet are added to the cloud cache (#679)', () => {
   assert.deepEqual(newDebs(archive, kept), ['libgtk-4-1_4.20.1-1_amd64.deb', 'fonts-noto-color-emoji_2.047-1_all.deb'])
   assert.deepEqual(newDebs(['lock', 'partial'], []), [])
   assert.deepEqual(newDebs(kept, kept), [])
+})
+
+test('Microsoft\'s own sources are put aside before apt reads them; Ubuntu\'s and the rest stay (#679)', () => {
+  const files = [
+    { name: 'microsoft-prod.list', text: 'deb [arch=amd64,arm64,armhf] https://packages.microsoft.com/ubuntu/26.04/prod resolute main\n' },
+    { name: 'azure-cli.sources', text: 'Types: deb\nURIs: https://packages.microsoft.com/repos/azure-cli/\nSuites: resolute\n' },
+    { name: 'ubuntu.sources', text: 'Types: deb\nURIs: http://azure.archive.ubuntu.com/ubuntu/\nSuites: resolute resolute-updates\n' },
+    { name: 'mirrors.sources', text: 'Types: deb\nURIs: mirror+file:/etc/apt/apt-mirrors.txt\nSuites: resolute\n' },
+    { name: 'both.list', text: 'deb https://packages.microsoft.com/ubuntu/26.04/prod resolute main\ndeb http://archive.ubuntu.com/ubuntu resolute main\n' },
+    { name: 'microsoft-prod.list.save', text: 'deb https://packages.microsoft.com/ubuntu/26.04/prod resolute main\n' },
+    { name: 'hicanvas-ubuntu.sources', text: archiveSource('resolute') },
+  ]
+  assert.deepEqual(unusedSources(files), ['microsoft-prod.list', 'azure-cli.sources'])
+  assert.deepEqual(unusedSources([]), [])
 })
