@@ -40,3 +40,12 @@ test('界面层 .js 里 createElement 的内联样式同样要用令牌', () => 
   assert.deepEqual(styleLiterals('ui/kit/a.js', js), ['color:#fff', 'padding:12'])
   assert.deepEqual(styleLiterals('ui/kit/b.js', "export const marks = { x: 12, color: '#fff' }"), [])
 })
+
+// #708: what a font face is (a system font's file, its weight, the letters it holds) is not a style value.
+test('@font-face 里写的字体文件、粗细和字符范围不算字面量，规则里的照样要令牌', () => {
+  const css = `@supports (font: -apple-system-body) {
+    @font-face { font-family: "hiCanvas CJK"; src: local("PingFangSC-Medium"); font-weight: 500; unicode-range: U+4E00-9FFF; }
+    .a { font-weight: 500; line-height: 20px; }
+  }`
+  assert.deepEqual(styleLiterals('new.css', css), ['font-weight:500', 'line-height:20px'])
+})

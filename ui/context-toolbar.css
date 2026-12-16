@@ -102,6 +102,12 @@
   font-weight: var(--font-weight-ui-label);
   text-rendering: optimizeLegibility;
 }
+/* Not in WebKit, where it only gives the Chinese face's PingFang its own tracking (kit.css, #708). */
+@supports (font: -apple-system-body) {
+  .ui-image-alt-field {
+    text-rendering: auto;
+  }
+}
 
 .ui-image-alt-field::placeholder {
   color: var(--color-ui-muted);

@@ -23,6 +23,15 @@ export function differences(actual, expected, path = '') {
   return [{ path, actual, expected }]
 }
 
+// A reading with the interface's Chinese face taken out of its font lists: it leads every list
+// (src/styles/fonts.css, #708), and the old app, whose readings these are, had none.
+export function withoutFace(reading) {
+  if (typeof reading === 'string') return reading.replaceAll('"hiCanvas CJK", ', '').replaceAll('hiCanvas CJK, ', '')
+  if (Array.isArray(reading)) return reading.map(withoutFace)
+  if (!reading || typeof reading !== 'object') return reading
+  return Object.fromEntries(Object.entries(reading).map(([key, value]) => [key, withoutFace(value)]))
+}
+
 // Each theme in a page of its own, closed before the next; the result as the checks write it.
 async function walk(open, read, { compare, refuses = () => false }) {
   const result = { themes: {}, refused: [] }
@@ -80,7 +89,7 @@ export async function walkReadings(manifest, open) {
   return walk(theme => open({ url: `${manifest.base}/?conversation=${manifest.boards[theme]}&lang=zh-cn`, base: manifest.base,
     ready: `!!document.querySelector(${JSON.stringify(part.ready)})`, key: `${manifest.part}-${theme}`,
     pages: Boolean(part.pages || part.content), desktop: Boolean(part.desktop) }), (driver, theme) => part.read(driver, { theme }), {
-    compare: (actual, theme) => differences(adjusted(actual, false, theme), adjusted(readings[theme], true, theme)),
+    compare: (actual, theme) => differences(adjusted(withoutFace(actual), false, theme), adjusted(readings[theme], true, theme)),
     refuses: url => part.refuses?.some(page => page instanceof RegExp ? page.test(url) : page === url),
   })
 }

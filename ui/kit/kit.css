@@ -27,6 +27,16 @@
 .ui-field {
   text-rendering: optimizeLegibility;
 }
+/* Not in WebKit: there it only gives the Chinese face's PingFang (src/styles/fonts.css) its own
+   tracking, 2.1% wider, and Latin words come out the same pixel for pixel either way (#708). */
+@supports (font: -apple-system-body) {
+  .ui-tool,
+  .ui-button,
+  .ui-menu-item,
+  .ui-field {
+    text-rendering: auto;
+  }
+}
 
 /* The icon is the text's colour cut out by the icon's drawing (icon.js), set at the bottom of its
    box as the old interface's. */

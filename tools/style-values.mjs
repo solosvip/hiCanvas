@@ -29,6 +29,9 @@ export function styleLiterals(path, source) {
   const values = []
   if (path.endsWith('.css')) {
     postcss.parse(source).walkDecls(declaration => {
+      // An @font-face says which font file a family's face is (its weight, the letters it holds),
+      // not how anything looks; and a token cannot stand there, as var() is not read in it (#708).
+      if (declaration.parent?.type === 'atrule' && declaration.parent.name === 'font-face') return
       if (containsLiteral(declaration.value, declaration.prop)) values.push(`${declaration.prop}:${declaration.value}`)
     })
   } else if (/\.(?:[jt]sx|js)$/.test(path)) {
