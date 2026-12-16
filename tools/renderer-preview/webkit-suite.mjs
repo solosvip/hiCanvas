@@ -6,11 +6,29 @@ import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { launchWebKit, newWebKitPage } from '../webkit-page.mjs'
+import { resolveEmbedUrl } from '../../model/index.js'
+import { externalSamples } from './external-samples.js'
 import { selectNativeSuite } from './native-suites.mjs'
 import { runNativeSuite } from './native-suite-runner.mjs'
 import { runWebKitProcess } from './webkit-process.mjs'
 
 const here = fileURLToPath(import.meta.url)
+// The pages of the synthetic embed samples' providers (external-samples.js), each with its sample.
+const providers = new Map(externalSamples.flatMap(sample => {
+  const src = resolveEmbedUrl(sample.input)?.src
+  return src ? [[new URL(src).href.split('#')[0], sample.id]] : []
+}))
+// A frame in the page asking for a provider's page: its sample, else nothing. An ask with no frame
+// yet is a new window's, not a frame's.
+function providerFrame(request, page) {
+  const service = providers.get(request.url().split('#')[0])
+  if (!service || !request.isNavigationRequest()) return null
+  try {
+    return request.frame() === page.mainFrame() ? null : service
+  } catch {
+    return null
+  }
+}
 
 // Runs the suite `manifest` (a file) names in its own process to its end: its exit code.
 export const runWebKitSuite = (manifest, options) => runWebKitProcess(here, manifest, options)
@@ -21,7 +39,10 @@ export const runWebKitSuite = (manifest, options) => runWebKitProcess(here, mani
 // printing, a download) is stopped and counted with the blocked, as the focus check's Electron
 // launch stopped the native ones. With an `audit` (the SVG security sample's) every request but
 // its expected document is counted there, and what the page says and stops goes there, not to the
-// suite's: as electron.mjs's createWindow with one.
+// suite's: as electron.mjs's createWindow with one. A frame's ask for a provider's page is turned
+// down too, but noted in its `providerFrames`, not counted with the blocked: electron.mjs sends it
+// to the local fake page instead, which Playwright cannot (it will not answer an ask with a
+// redirect); the checks here so far only need to know it was asked for.
 async function openWindow(browser, { origin, contentPort, errors, blocked, guardEffects, audit = null }) {
   const opened = await newWebKitPage(browser, { width: 1280, height: 800 }), contents = opened.page
   if (guardEffects) {
@@ -30,13 +51,16 @@ async function openWindow(browser, { origin, contentPort, errors, blocked, guard
     opened.playwright.on('dialog', dialog => { blocked.push(`dialog ${dialog.type()}`); dialog.dismiss().catch(() => {}) })
     opened.playwright.on('download', download => { blocked.push('download'); download.cancel().catch(() => {}) })
   }
+  const providerFrames = []
   const expected = request => request.isNavigationRequest() && request.frame() === opened.playwright.mainFrame() && request.url() === audit.expectedDocument
   await opened.context.route(() => true, route => {
     const url = new URL(route.request().url())
     const content = /^[a-f0-9]{48}\.localhost$/.test(url.hostname) && Number(url.port) === contentPort
     if (audit && ['http:', 'https:', 'file:', 'ws:', 'wss:'].includes(url.protocol) && !expected(route.request())) audit.requests.push(url.href)
     if (url.origin === origin || content) return route.continue()
-    ;(audit?.blocked || blocked).push(url.href)
+    const service = providerFrame(route.request(), opened.playwright)
+    if (service) providerFrames.push({ service, url: url.href })
+    else (audit?.blocked || blocked).push(url.href)
     return route.abort()
   })
   contents.on('console-message', detail => {
@@ -48,7 +72,7 @@ async function openWindow(browser, { origin, contentPort, errors, blocked, guard
   return {
     webContents: contents,
     // The page and its context themselves, for a suite's preparation that needs more than Electron's.
-    playwright: opened.playwright, context: opened.context,
+    playwright: opened.playwright, context: opened.context, providerFrames,
     loadURL: url => contents.loadURL(url),
     isDestroyed: () => closed,
     destroy: () => { closed = true; return opened.close() },

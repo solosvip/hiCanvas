@@ -175,7 +175,7 @@ test('云端按改动挑 (#329)：PR 按 main 的记录挑，main 全跑并记�
   assert.match(alarm, /issues: write[\s\S]*node tools\/main-alarm\.mjs "\$NEEDS"\n\s+env:\n\s+NEEDS: \$\{\{ toJSON\(needs\) \}\}/)
 })
 
-test('WebKit 只装在要用它的机器上，经 install-webkit.mjs（Linux 连系统库、缺 Ubuntu 源先补，#648）；宿主检查（#618）、前七批（#622）、视频第一帧（#661）、打印、剪贴板、控件剪贴板和标注已搬过去', () => {
+test('WebKit 只装在要用它的机器上，经 install-webkit.mjs（Linux 连系统库、缺 Ubuntu 源先补，#648）；宿主检查（#618）、前七批（#622）、视频第一帧（#661）、打印、剪贴板、控件剪贴板、形状链接、两项冲突检查、书签媒体和标注已搬过去', () => {
   const install = /node tools\/install-webkit\.mjs\n/.source
   const listed = /echo "browsers=\$\(node tools\/run-native-checks\.mjs --only "\$ids" --browsers\)" >> "\$GITHUB_OUTPUT"; fi\n/
   assert.match(job('native'), new RegExp(`if \\[ -n "\\$ids" \\]; then ${listed.source}`))
@@ -194,18 +194,19 @@ test('WebKit 只装在要用它的机器上，经 install-webkit.mjs（Linux 连
     assert.match(steps, /WEBKIT_DEB_CACHE: \$\{\{ runner\.temp \}\}\/webkit-debs\n/, name)
   }
   // These checks' pages are WebKit's, run in a Node process: nothing of Electron is left in them.
-  const moved = ['clipboard', 'control-clipboard', 'annotation'].flatMap(name => [`${name}-check.mjs`, `${name}-smoke.mjs`])
+  const moved = ['clipboard', 'control-clipboard', 'shape-links', 'record-conflicts', 'resource-conflicts', 'bookmark-media', 'annotation']
+    .flatMap(name => [`${name}-check.mjs`, `${name}-smoke.mjs`])
   for (const name of moved) {
     const source = readFileSync(new URL(`./renderer-preview/${name}`, import.meta.url), 'utf8')
     assert.doesNotMatch(source, /from 'electron'|spawnElectron|HICANVAS_TEST_ELECTRON/, name)
   }
   assert.ok(nativeChecks.every(check => ['electron', 'webkit', 'swift'].includes(check.browser)))
   assert.deepEqual(nativeChecks.filter(check => check.browser === 'webkit').map(check => check.id).sort(),
-    ['actions', 'annotation', 'clipboard', 'command-1', 'command-2', 'command-3', 'command-4',
+    ['actions', 'annotation', 'bookmark-media', 'clipboard', 'command-1', 'command-2', 'command-3', 'command-4',
       'connection-1', 'connection-2', 'connection-3', 'connection-4', 'control-clipboard', 'copy-image', 'draw',
       'english-layout-1', 'english-layout-2', 'english-layout-3', 'english-layout-4', 'english-layout-5', 'english-layout-6',
-      'eraser', 'focus-1', 'focus-2', 'frame', 'host', 'laser', 'minimap', 'note', 'print',
-      'selection-semantics-1', 'selection-semantics-2', 'snapping', 'theme',
+      'eraser', 'focus-1', 'focus-2', 'frame', 'host', 'laser', 'minimap', 'note', 'print', 'record-conflicts', 'resource-conflicts',
+      'selection-semantics-1', 'selection-semantics-2', 'shape-links', 'snapping', 'theme',
       'typing-1', 'typing-2', 'typing-3', 'typing-4', 'typing-5', 'typing-6', 'typing-7', 'video-frames'])
   // The English layout is walked in WebKit on the Mac that does the work, where its fonts are; the
   // interface's parts held to the old one's readings stay in Electron until the user has seen how

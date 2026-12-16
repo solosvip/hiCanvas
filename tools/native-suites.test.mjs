@@ -54,16 +54,16 @@ test('书签媒体独立入口登记，不替代既有embeds；纯Node选择不�
   assert.equal(selectNativeSuite({ bookmarkMediaOnly: true, embedsOnly: true }).flag, 'embedsOnly')
 })
 
-test('书签媒体登记的open将准备对象交给runner及守卫，不丢失prepared', async t => {
+test('书签媒体登记的open将准备对象交给runner及守卫，不丢失prepared；剪贴板守卫先装进 WebKit 窗口（#622）', async t => {
   const f = await fixture(t), selected = selectNativeSuite({ bookmarkMediaOnly: true })
   // Interface-only fixture: these values do not prove real browser guards.
-  f.context.clipboard = { readText() { assert.fail('native read') }, writeText() { assert.fail('native write') } }
-  f.window.webContents.debugger = { isAttached: () => true, on() {}, async sendCommand() { return { identifier: 'fixture' } } }
+  const guards = []
+  f.window.context = { async addInitScript(source) { guards.push(source) } }
   f.window.webContents.executeJavaScript = async code => code.includes('getState()')
     ? { ready: true } : { blocked: 2, violations: 2, childBlocked: 1, childViolations: 1 }
   const suite = { ...selected, samples: [{ bookmarkMedia: async context => {
     assert.equal(context.window, f.window)
-    assert.deepEqual(context.prepared.mainProof, ['readText'])
+    assert.equal(guards.length, 1)
     assert.equal(context.prepared.browserProof.childBlocked, 1)
     assert.deepEqual(selected.guardCalls(context), [])
     return { preparedDelivered: true }
