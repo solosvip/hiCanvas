@@ -2,12 +2,12 @@ import './test-sandbox.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { deflateSync } from 'node:zlib'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import {
   browserCache, composeScript, cutShort, debuggerKey, debuggerMouse, dragScript, electronPage, fileType, inputState, inputSteps, keyComposed, keyName,
-  pageInside,
+  pageInside, pageRecord,
 } from './webkit-page.mjs'
 
 const steps = events => { const state = inputState(); return events.flatMap(event => inputSteps(event, state)) }
@@ -443,4 +443,30 @@ test('页面换页时被取消的本应用 /api/ 读取，WebKit 记成的出错
   assert.equal(cutShort(cut('http://127.0.0.1:1/api/x'), null), false)
   assert.equal(cutShort('Fetch API cannot load not-a-url due to access control checks.', 'http://127.0.0.1:1'), false)
   assert.equal(cutShort(`${cut('http://127.0.0.1:1/api/x')} Extra`, 'http://127.0.0.1:1'), false)
+})
+
+// A check that closes only the browser closes each page's context with it (#622): the record
+// is written then, once, as when the page itself is closed.
+test('页面的执行记录在它关掉时写下，只写一次', async () => {
+  const folder = await mkdtemp(join(tmpdir(), 'webkit-record-'))
+  try {
+    const handlers = {}
+    const context = {
+      on: (event, handler) => { handlers[event] = handler },
+      once: (event, handler) => { handlers[event] = (...values) => { delete handlers[event]; handler(...values) } },
+    }
+    const response = (url, type = 'script', status = 200) => ({ url: () => url, status: () => status, request: () => ({ resourceType: () => type }) })
+    pageRecord(folder, context)
+    handlers.response(response('http://127.0.0.1:1/engine/index.js'))
+    handlers.response(response('http://127.0.0.1:1/engine/missing.js', 'script', 404))
+    handlers.response(response('http://127.0.0.1:1/ui/ui.css', 'stylesheet'))
+    assert.deepEqual((await readdir(folder)).map(name => name.split('-')[0]), ['started'], '关掉之前只记着开始')
+    handlers.close()
+    assert.equal(handlers.close, undefined, '只在第一次关掉时写')
+    const names = await readdir(folder), page = names.find(name => name.startsWith('page-'))
+    assert.equal(names.length, 2)
+    const record = JSON.parse(await readFile(join(folder, page), 'utf8'))
+    assert.deepEqual(record, { scripts: [], lost: ['http://127.0.0.1:1/engine/index.js'], failures: [], content: 0 })
+    assert.equal(page.split('-')[1], names.find(name => name.startsWith('started-')).slice(8), '记录和开始对得上')
+  } finally { await rm(folder, { recursive: true, force: true }) }
 })
