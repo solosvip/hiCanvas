@@ -134,7 +134,7 @@ const suites = [
   suite('imagesOnly', 'image-import', 'gallery=image-import&edgeScrolling=0', [
     sample('images', imageImportSmoke, context => [context.manifest.imageFiles]),
     {
-      ...sample('svg', svgImportSmoke, context => [context.manifest.imageFiles]),
+      ...sample('svg', svgImportSmoke, context => [context.manifest.imageFiles, context.engine]),
       svgSecurity: ({ createWindow, manifest }) => svgSecuritySmoke(createWindow, new URL(manifest.url).origin, manifest.svgSecurity, manifest.output),
     },
     sample('mediaCleanup', mediaCleanupSmoke, context => [context.manifest.imageFiles]),
