@@ -109,7 +109,9 @@ function fakePage({ failOn } = {}) {
     if (failOn === method) throw new Error(`${method} 坏了`)
     return later()
   } })
-  const handlers = {}, mainFrame = {}
+  const handlers = {}, mainFrame = {}, contextHandlers = {}
+  // Its context: what it hears of every page's requests, the windows it opens included.
+  const context = { on: (event, handler) => { contextHandlers[event] = handler }, fire: (event, value) => contextHandlers[event](value) }
   // What stands behind the page in Playwright (webkit-page.mjs pageInside): its inspector session
   // and its context's options.
   const session = { send: async (method, params) => { calls.push(['session', method, params]); return later({}) } }
@@ -126,7 +128,7 @@ function fakePage({ failOn } = {}) {
     off: (event, handler) => { if (handlers[event] === handler) delete handlers[event] },
     addInitScript: async source => { calls.push(['init', source]); return later() },
     route: async (matcher, handler) => { calls.push(['route']); handlers.route = handler },
-    mainFrame: () => mainFrame,
+    mainFrame: () => mainFrame, context: () => context,
     fire: (event, value) => handlers[event](value),
   }
   page._connection = { toImpl: target => target === page ? inside : null }
@@ -310,6 +312,24 @@ test('页面自己换地址：先问 will-navigate，拦下的就不去；打开
   let closed = false
   await fake.fire('popup', { waitForEvent: async () => ({ url: () => 'https://b/' }), url: () => 'about:blank', close: async () => { closed = true } })
   assert.deepEqual([opened, closed], [['https://b/'], true])
+  // One opened with noopener asks for its address before its window is made (a link with target _blank), so
+  // Playwright has no frame for that ask: the address is that ask's, not waited for again. The page's own asks,
+  // and asks for anything but a page, are not a window's.
+  const popup = { waitForEvent: () => new Promise(() => {}), url: () => '', close: async () => { closed = 'again' } }
+  const ask = (url, { navigation = true, framed = true } = {}) => ({
+    isNavigationRequest: () => navigation,
+    url: () => url,
+    frame: () => {
+      if (!framed) throw new Error('Frame for this navigation request is not available')
+      return mainFrame
+    },
+  })
+  const mainFrame = fake.mainFrame()
+  fake.context().fire('request', ask('http://a/own'))
+  fake.context().fire('request', ask('http://a/picture.png', { navigation: false, framed: false }))
+  fake.context().fire('request', ask('https://c/linked', { framed: false }))
+  await fake.fire('popup', popup)
+  assert.deepEqual([opened, closed], [['https://b/', 'https://c/linked'], 'again'])
 })
 
 test('⌘C、⌘X、⌘V 不发：WebKit 会当系统剪贴板命令执行；带 Shift、Option、Control 的不是剪贴板命令，照发（#622）', () => {
@@ -383,6 +403,14 @@ test('调试命令：拖文件进来，在页面里放进 DataTransfer、发到�
     ['image/apng', 'image/jpeg', 'image/svg+xml', 'video/quicktime', 'text/plain', ''])
 })
 
+test('嵌入框权限里的 allow-presentation：WebKit 不认识、记成出错的那条不算（Chromium 认识它，什么也不说）；别的权限照算（#693）', () => {
+  const fake = fakePage(), page = electronPage(fake), heard = []
+  page.on('console-message', detail => heard.push(detail.message))
+  const flag = name => `Error while parsing the 'sandbox' attribute: '${name}' is an invalid sandbox flag.`
+  for (const name of ['allow-presentation', 'allow-everything']) fake.fire('console', { type: () => 'error', text: () => flag(name) })
+  assert.deepEqual(heard, [flag('allow-everything')])
+})
+
 test('页面换页时被取消的本应用 /api/ 读取，WebKit 记成的出错不算；没在换页、别的来源、别的路径、别的话照算（#622）', () => {
   const fake = fakePage(), page = electronPage(fake), heard = []
   page.on('console-message', detail => heard.push(detail.message))
@@ -401,6 +429,17 @@ test('页面换页时被取消的本应用 /api/ 读取，WebKit 记成的出错
   assert.deepEqual(heard, [cut('http://127.0.0.1:1/api/view-state?board=a'), cut('http://127.0.0.1:1/api/view-state?board=a'),
     cut('http://127.0.0.1:1/api/selection'), cut('http://localhost:1/api/view-state'), cut('http://127.0.0.1:1/c/board/a.png'),
     'TypeError: Load failed', cut('http://127.0.0.1:1/api/view-state?board=b')])
+  // WebKit may also say it as an uncaught error, which Playwright splits at its first colon (record-conflicts).
+  const thrown = url => {
+    const text = cut(url), colon = text.indexOf(':')
+    fake.fire('pageerror', { name: text.slice(0, colon), message: text.slice(colon + 1) })
+  }
+  heard.length = 0
+  leave(fake.mainFrame())
+  thrown('http://127.0.0.1:1/api/canvas?conversation=a')
+  fake.fire('load')
+  thrown('http://127.0.0.1:1/api/canvas?conversation=a')
+  assert.deepEqual(heard, ['Uncaught Fetch API cannot load http: //127.0.0.1:1/api/canvas?conversation=a due to access control checks.'])
   assert.equal(cutShort(cut('http://127.0.0.1:1/api/x'), null), false)
   assert.equal(cutShort('Fetch API cannot load not-a-url due to access control checks.', 'http://127.0.0.1:1'), false)
   assert.equal(cutShort(`${cut('http://127.0.0.1:1/api/x')} Extra`, 'http://127.0.0.1:1'), false)

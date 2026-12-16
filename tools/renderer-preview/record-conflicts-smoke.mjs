@@ -18,8 +18,8 @@ export async function recordConflictsSmoke(window, output, probe, origin) {
   const flush = () => evaluate('new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))')
   const mod = process.platform === 'darwin' ? 'meta' : 'control', requests = [], samples = []
   const sampleUrl = externalSamples.find(sample => sample.id === 'G13' && sample.kind === 'base').input
-  const fakeEmbed = `${origin}/tools/renderer-preview/fake-embed.html?service=G13`
-  const assertNavigation = () => check(probe.opens.every(item => item.kind === 'will-redirect' && item.url === fakeEmbed), '确认流程触发了非夹具导航')
+  // Nothing navigates: the only frames asked for are G13's, which the window turns down (webkit-suite.mjs).
+  const assertNavigation = () => check(!probe.opens.length && window.providerFrames.every(frame => frame.service === 'G13'), '确认流程触发了非夹具导航')
   const fixture = await (await fetch(`${origin}/__renderer_fixture?gallery=image-import`)).json()
   check(fixture.persistent && fixture.conversationId, '专项必须使用隔离持久化夹具')
   const query = `?conversation=${encodeURIComponent(fixture.conversationId)}`
@@ -37,11 +37,12 @@ export async function recordConflictsSmoke(window, output, probe, origin) {
   const pageId = Object.values((await read()).snapshot.store).find(record => record.typeName === 'page').id
   const otherId = 'shape:record-conflicts-other'
   await remote([{ type: 'create_shape', id: otherId, shapeType: 'geo', x: 1000, y: 600 }])
-  const listener = (_event, method, params) => {
-    const saving = params.request?.method === 'POST' && params.request.url.startsWith(`${origin}/api/canvas/operations?`)
-    if (method === 'Network.requestWillBeSent' && saving) requests.push(JSON.parse(params.request.postData))
+  // The page's own saves, as WebKit sends them.
+  const listener = request => {
+    const saving = request.method() === 'POST' && request.url().startsWith(`${origin}/api/canvas/operations?`)
+    if (saving) requests.push(JSON.parse(request.postData()))
   }
-  wc.debugger.on('message', listener); await wc.debugger.sendCommand('Network.enable')
+  window.playwright.on('request', listener)
   async function until(predicate, label) {
     const end = Date.now() + 15000
     while (Date.now() < end) {
@@ -67,7 +68,10 @@ export async function recordConflictsSmoke(window, output, probe, origin) {
     await until(s => s.selectedIds.length === 1 && s.selectedIds[0] === 'shape:image-0', '图片选择')
   }
   async function type(selector, text) {
-    await click(selector); await key('Home'); await key('End', ['shift']); await key('Backspace')
+    // The field's words all chosen, then gone: Home and End scroll in WebKit on a Mac, as in Safari.
+    await click(selector)
+    await key('A', [mod])
+    await key('Backspace')
     const cleared = await evaluate(`document.querySelector(${JSON.stringify(selector)}).value`)
     check(cleared === '', `原生输入未清空：${selector} ${cleared}`)
     await wc.insertText(text); await flush()
@@ -127,14 +131,17 @@ export async function recordConflictsSmoke(window, output, probe, origin) {
       await writeFile(join(output, 'stages.json'), JSON.stringify({ guards: probe.proof, samples }, null, 2))
       if (insertedId) await remote([{ type: 'delete', ids: [insertedId] }])
     }
-    // The host rewrites the two G13 frame loads (create/redo) to this local
-    // fake page; the shared deny guard still blocks both redirects. Retain them.
-    assertNavigation(); check(probe.opens.length === 2, '嵌入创建和重做的两次本机框架重定向记录不符')
+    // Embedding asked for the G13 frame twice (create, redo); the window turned both down.
+    assertNavigation(); check(window.providerFrames.length === 2, '嵌入创建和重做的两次服务框架记录不符')
     const boundary = await evaluate('({clipboard:window.__embedClipboardViolations,blocked:window.__shapeLinkAudit.blocked,opens:window.__shapeLinkAudit.opens})')
     check(Object.values(boundary).every(value => value.length === 0), '确认流程触发系统或导航边界')
-    return { samples, guards: probe.proof, native: probe.blocked, deniedFixtureRedirects: probe.opens, boundary }
+    return { samples, guards: probe.proof, native: probe.blocked, providerFrames: window.providerFrames, boundary }
   } catch (error) {
-    await writeFile(join(output, 'failure-state.json'), JSON.stringify({ message: error.message, samples, requests, state: await state(), native: probe.blocked, opens: probe.opens }, null, 2))
+    const failure = {
+      message: error.message, samples, requests, state: await state(),
+      native: probe.blocked, opens: probe.opens, providerFrames: window.providerFrames,
+    }
+    await writeFile(join(output, 'failure-state.json'), JSON.stringify(failure, null, 2))
     throw error
-  } finally { wc.debugger.off('message', listener) }
+  } finally { window.playwright.off('request', listener) }
 }

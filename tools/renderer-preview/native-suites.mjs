@@ -99,8 +99,7 @@ const suites = [
   suite('shapeLinksOnly', 'shape-links', 'gallery=shape-links&edgeScrolling=0', [{
     shapeLinks: async context => (await import('./shape-links-smoke.mjs')).shapeLinksSmoke(context.window, context.manifest.output, context.prepared),
   }], {
-    // Its native guards must precede the first window. Keep this module lazy:
-    // selecting a suite in Node must not import Electron or install its guards.
+    // In WebKit only (#622): its window is opened and guarded by its preparation (shape-links-smoke.mjs).
     open: async context => {
       const { prepareShapeLinksProbe } = await import('./shape-links-smoke.mjs')
       const prepared = await prepareShapeLinksProbe({ createWindow: context.createWindow, errors: context.errors })
