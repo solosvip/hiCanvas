@@ -111,6 +111,7 @@ const suites = [
   // Its existing branch owns clipboard proofs and its richer report. Register
   // the optional Gist extension here without migrating that control flow.
   { ...legacy('embedsOnly'), windowAdapter: createGistFixtureAdapter, gist: gistSecuritySmoke },
+  // In WebKit only (#622): its window is opened and guarded by its preparation (bookmark-media-smoke.mjs).
   suite('bookmarkMediaOnly', 'bookmark-media', 'gallery=bookmark-media&edgeScrolling=0', [sample('bookmarkMedia', bookmarkMediaSmoke, context => [context.prepared])], {
     ...source, reportBefore: ['pid'],
     open: async context => {
