@@ -25,6 +25,8 @@ import WebKit
     let configuration = WKWebViewConfiguration()
     configuration.websiteDataStore = .nonPersistent()
     configuration.defaultWebpagePreferences.allowsContentJavaScript = false
+    // Tab goes on to the notices' links, as in Electron's (#688).
+    configuration.preferences.tabFocusesLinks = true
     webView = PageView(frame: .zero, configuration: configuration)
     window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 900, height: 720), styleMask: [.titled, .closable, .miniaturizable, .resizable],
       backing: .buffered, defer: false)

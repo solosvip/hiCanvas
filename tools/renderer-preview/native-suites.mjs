@@ -99,8 +99,7 @@ const suites = [
   suite('shapeLinksOnly', 'shape-links', 'gallery=shape-links&edgeScrolling=0', [{
     shapeLinks: async context => (await import('./shape-links-smoke.mjs')).shapeLinksSmoke(context.window, context.manifest.output, context.prepared),
   }], {
-    // Its native guards must precede the first window. Keep this module lazy:
-    // selecting a suite in Node must not import Electron or install its guards.
+    // In WebKit only (#622): its window is opened and guarded by its preparation (shape-links-smoke.mjs).
     open: async context => {
       const { prepareShapeLinksProbe } = await import('./shape-links-smoke.mjs')
       const prepared = await prepareShapeLinksProbe({ createWindow: context.createWindow, errors: context.errors })
@@ -112,6 +111,7 @@ const suites = [
   // Its existing branch owns clipboard proofs and its richer report. Register
   // the optional Gist extension here without migrating that control flow.
   { ...legacy('embedsOnly'), windowAdapter: createGistFixtureAdapter, gist: gistSecuritySmoke },
+  // In WebKit only (#622): its window is opened and guarded by its preparation (bookmark-media-smoke.mjs).
   suite('bookmarkMediaOnly', 'bookmark-media', 'gallery=bookmark-media&edgeScrolling=0', [sample('bookmarkMedia', bookmarkMediaSmoke, context => [context.prepared])], {
     ...source, reportBefore: ['pid'],
     open: async context => {
@@ -124,7 +124,8 @@ const suites = [
   suite('slidesOnly', 'slides', 'gallery=slides&edgeScrolling=0', [{
     ...sample('slides', slidesSmoke), guards: context => context.prepared.negative,
   }], {
-    ...source, prepare: context => prepareSlidesProbe(context.window, context.clipboard),
+    // In WebKit only (#622): its guard goes in through the window's context (slides-smoke.mjs).
+    ...source, prepare: context => prepareSlidesProbe(context.window),
     guardCalls: context => context.prepared.calls,
   }),
   suite('framesOnly', 'frames', 'gallery=frame-interaction&edgeScrolling=0', [sample('frames', frameSmoke)]),
