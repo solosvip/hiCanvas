@@ -25,6 +25,23 @@ const APT_ARCHIVE = '/var/cache/apt/archives'
 export const hasUbuntuArchive = policy => /\/\/[\w.-]+\.ubuntu\.com\/ubuntu(-ports)?[\s/]/.test(policy) ||
   /^\s+release\s(?:\S*,)?o=Ubuntu(?:,|\s|$)/m.test(policy)
 
+// The cloud machines come with Microsoft's own source (packages.microsoft.com), of no use here; yet
+// when it answers 403, apt-get update fails, ours and the one Playwright runs before the libraries,
+// and the shard with it (#679, twice in one day). Its files are put aside before apt reads them
+// (apt reads only those ending .list or .sources); one that also names an Ubuntu source is left.
+const UBUNTU = /\/\/[\w.-]*ubuntu\.com\/ubuntu|apt-mirrors/
+export const unusedSources = files => files
+  .filter(({ name, text }) => /\.(list|sources)$/.test(name) && /packages\.microsoft\.com/.test(text) && !UBUNTU.test(text))
+  .map(({ name }) => name)
+
+const SOURCES = '/etc/apt/sources.list.d'
+function setAsideUnused() {
+  const names = readdirSync(SOURCES, { withFileTypes: true }).filter(entry => entry.isFile()).map(entry => entry.name)
+  const aside = unusedSources(names.map(name => ({ name, text: readFileSync(join(SOURCES, name), 'utf8') })))
+  for (const name of aside) execFileSync('sudo', ['mv', join(SOURCES, name), join(SOURCES, `${name}.hicanvas-off`)], { stdio: 'inherit' })
+  console.log(aside.length ? `停用用不上的微软软件源：${aside.join('、')}` : '没有要停用的微软软件源')
+}
+
 // The cloud machines are x86, which the main archive serves.
 export function archiveSource(codename) {
   if (!/^[a-z]+$/.test(codename || '')) throw new Error(`不认识的 Ubuntu 代号：${codename}`)
@@ -77,7 +94,8 @@ function timed(name, work) {
 function main() {
   const linux = process.platform === 'linux'
   if (linux) {
-    timed('更新软件源列表', () => execFileSync('sudo', ['apt-get', 'update', '-qq'], { stdio: 'inherit' }))
+    timed('停用用不上的软件源', setAsideUnused)
+    timed('更新软件源列表',() => execFileSync('sudo', ['apt-get', 'update', '-qq'], { stdio: 'inherit' }))
     if (hasUbuntuArchive(execFileSync('apt-cache', ['policy'], { encoding: 'utf8' }))) console.log('apt 的源里有 Ubuntu 软件源，照用')
     else {
       const source = archiveSource(codenameOf(readFileSync('/etc/os-release', 'utf8')))
