@@ -212,6 +212,9 @@ test('前缀在整段文字的上下文里测量，制表位取段落字体的�
   near(measureText('\t', { ...bold, base: regular }).width, space(regular) * 2)
   near(measureText('\t', bold).width, space(bold) * 2)
   near(layout(doc(p(t('\t', 'bold'))), { font: 'draw' }).w, space(regular) * 2)
+  // 离下一个制表位不到半个「0」宽就跳到再下一个（WebKit 26，2026-12-16 量得 276 组，#709）；Chromium 是半个空格。
+  near(measureText('mi\t', { font: 'sans', size: 18 }).width, 33.984, 1e-6)
+  near(inChromium(() => measureText('mi\t', { font: 'sans', size: 18 }).width), 25.488, 1e-6)
 })
 
 test('测宽缓存区分等宽数字、希伯来排版、前缀、镜像和段落字体', () => {

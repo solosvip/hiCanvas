@@ -104,8 +104,10 @@ export function measureText(source, options = {}) {
       const current = primary * FALLBACK_UNITS + fallback * f.units
       let target = (Math.floor(current / (stop * FALLBACK_UNITS)) + 1) * stop * FALLBACK_UNITS
       // Chromium 148 advances an extra tab stop if less than half a SPACE
-      // remains. It uses space advance here, not the CSS draft's half ch.
-      if (target - current < space / 2 * FALLBACK_UNITS) target += stop * FALLBACK_UNITS
+      // remains. It uses space advance here, not the CSS draft's half ch;
+      // WebKit keeps to the draft, half a zero (276 samples, #709).
+      const least = engine === 'webkit' ? shapedWidth(block, '0') * f.units / block.units / 2 : space / 2
+      if (target - current < least * FALLBACK_UNITS) target += stop * FALLBACK_UNITS
       primary = target / FALLBACK_UNITS; fallback = 0
       continue
     }
