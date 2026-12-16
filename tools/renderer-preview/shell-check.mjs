@@ -132,10 +132,10 @@ try {
   const saved = join(output, 'saved'), moved = join(output, 'other-skills'), skill = desktopWords('zh-cn').skill
   for (const folder of [saved, moved]) mkdirSync(folder, { recursive: true })
   const panels = () => shell.events.filter(event => event.event === 'panel')
-  const handOver = name => shell.evaluate(`const link = document.createElement('a')
-    link.href = URL.createObjectURL(new Blob(['合成导出'], { type: 'text/plain' }))
-    link.download = name
-    link.click()`, { name })
+  // Handed over by the app's own saveFile, which lets the address go a turn after the click: before
+  // the shell has asked where to save, so the file must be kept by then (#623).
+  const handOver = name => shell.evaluate(`const { saveFile } = await import('/src/new-editor/save-file.js')
+    await saveFile(document, new Blob(['合成导出'], { type: 'text/plain' }), name)`, { name })
   const target = join(saved, '存到这里.txt')
   await shell.expectPanels({ paths: [target] })
   await handOver('导出.txt')
