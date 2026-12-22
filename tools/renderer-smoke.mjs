@@ -41,6 +41,9 @@ try {
     if (moved.length || galleries.length) {
       const result = join(output, 'result.json')
       await writeFile(manifest, JSON.stringify({ url: preview.url, output, result, galleryOnly: true, counts: moved, galleries }))
+      // On the 5000 board Playwright's WebKit on this Mac crashed its page more often than not, in its
+      // top compiler tier (JSC FTL, #718). Off for this window: it changes speed, not what is drawn.
+      process.env.JSC_useFTLJIT = process.env.__XPC_JSC_useFTLJIT = 'false'
       const code = await runWebKitSuite(manifest, { timeout: 300000, late: '图库窗口验证超过 300 秒。' })
       if (code !== 0) throw new Error(`图库窗口验证失败（${code}），详见 ${result}。`)
     }

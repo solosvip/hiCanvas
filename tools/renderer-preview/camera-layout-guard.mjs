@@ -2,8 +2,42 @@ import { setTimeout as delay } from 'node:timers/promises'
 
 const check = (condition, message) => { if (!condition) throw new Error(message) }
 
-// Zooming with the wheel and panning with the middle button over a still board lays nothing out again,
-// with a shape selected or not. Both engines' windows: WebKit's counts come from its timeline (#622).
+// Zooming with the wheel and panning with the middle button over a still board lays nothing of it out
+// again, with a shape selected or not. Chromium records no layout at all. WebKit records one pass for
+// a change of a transform and for the pointer's events, a few milliseconds each on the 5000 board, and
+// how many it records varies with timing (#718). So there: none while the board rests, no shape is
+// written to, and a pass costs on average less than a third of laying the board out again (measured in
+// the same window, so a busy machine slows both).
+const watchShapes = `(() => {
+  const written = []
+  const observer = new MutationObserver(records => records.forEach(record => {
+    const element = record.target.nodeType === 1 ? record.target : record.target.parentElement
+    const shape = element?.closest('[data-shape-id]')
+    if (shape) written.push([shape.dataset.shapeId, element.tagName, record.type, record.attributeName])
+  }))
+  observer.observe(document.body, { subtree: true, attributes: true, childList: true, characterData: true })
+  window.__hicanvasShapeWrites = () => { observer.disconnect(); delete window.__hicanvasShapeWrites; return written.slice(0, 8) }
+})()`
+
+// The board's world taken out and put back: everything in it is laid out again.
+const layOutBoard = `new Promise(done => {
+  const world = document.querySelector('[data-renderer-world]'), display = world.style.display
+  world.style.display = 'none'; document.body.offsetHeight
+  world.style.display = display; document.body.offsetHeight
+  requestAnimationFrame(() => setTimeout(done, 0))
+})`
+
+async function webKitPasses({ evaluate, metrics }, layouts, seconds) {
+  const written = await evaluate('window.__hicanvasShapeWrites()')
+  check(written.length === 0, `相机平移缩放改写了画板元素：${JSON.stringify(written)}`)
+  const before = await metrics()
+  await evaluate(layOutBoard)
+  const boardLayoutMs = ((await metrics()).LayoutDuration - before.LayoutDuration) * 1000, passMs = seconds * 1000 / Math.max(1, layouts)
+  const cheap = boardLayoutMs > 0 && passMs < boardLayoutMs / 3
+  check(cheap, `相机平移缩放把画板重排了：单次 ${passMs.toFixed(1)} 毫秒，整板重排 ${boardLayoutMs.toFixed(1)} 毫秒`)
+  return { passMs, boardLayoutMs }
+}
+
 export async function cameraLayoutProbe(window, selected = false) {
   const contents = window.webContents
   const evaluate = code => contents.executeJavaScript(code)
@@ -24,6 +58,12 @@ export async function cameraLayoutProbe(window, selected = false) {
     const read = async () => (await contents.debugger.sendCommand('Performance.getMetrics')).metrics
     const metrics = async () => Object.fromEntries((await read()).map(({ name, value }) => [name, value]))
     await frames()
+    if (window.playwright) {
+      const atRest = await metrics()
+      await delay(300)
+      check((await metrics()).LayoutCount === atRest.LayoutCount, '画板静止时仍在排版')
+      await evaluate(watchShapes)
+    }
     const before = await metrics()
     let zoom = (await camera()).z
     for (const deltaY of [-3, 3, -3, 3]) {
@@ -42,28 +82,9 @@ export async function cameraLayoutProbe(window, selected = false) {
     const moved = await camera()
     check(moved.x !== pan.x && moved.y !== pan.y, '布局回归检查的真实中键没有改变平移')
     const after = await metrics(), layouts = after.LayoutCount - before.LayoutCount
-    if (layouts && window.playwright) {
-      const { timelineDuring } = await import('../webkit-inspect.mjs')
-      const seen = []
-      const one = async (name, work) => {
-        const records = await timelineDuring(window.playwright, work)
-        const kept = records.filter(record => /Layout/.test(record.type))
-        seen.push([name, kept.map(record => [record.type, record.data?.root, record.stackTrace])])
-      }
-      await one('idle', async () => { await frames(); await delay(300) })
-      for (const deltaY of [-3, 3]) {
-        await one(`wheel ${deltaY}`, async () => {
-          contents.sendInputEvent({ type: 'mouseWheel', x: 640, y: 400, deltaX: 0, deltaY, modifiers: ['control'], canScroll: true })
-          await frames(); await delay(400)
-        })
-      }
-      await one('pan', async () => {
-        contents.sendInputEvent({ type: 'mouseDown', x: 640, y: 400, button: 'middle', clickCount: 1 })
-        contents.sendInputEvent({ type: 'mouseMove', x: 680, y: 430, button: 'middle', modifiers: ['middleButtonDown'] })
-        contents.sendInputEvent({ type: 'mouseUp', x: 680, y: 430, button: 'middle', clickCount: 1 })
-        await frames()
-      })
-      console.error('LAYOUTS', layouts, JSON.stringify(seen).slice(0, 6000))
+    if (window.playwright) {
+      const passes = await webKitPasses({ evaluate, metrics }, layouts, after.LayoutDuration - before.LayoutDuration)
+      return { selected, cameraLayouts: layouts, ...passes }
     }
     check(layouts === 0, `相机平移缩放触发了 ${layouts} 次布局；静态内容不应逐帧重排`)
     return { selected, cameraLayouts: layouts }
