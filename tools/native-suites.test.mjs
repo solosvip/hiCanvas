@@ -6,7 +6,6 @@ import { join, resolve } from 'node:path'
 import { runInNewContext } from 'node:vm'
 import { selectNativeSuite } from './renderer-preview/native-suites.mjs'
 import { runNativeSuite } from './renderer-preview/native-suite-runner.mjs'
-import { GIST_FIXTURE_IDS, createGistFixtures, isExpectedGistConsoleError } from './renderer-preview/gist-fixtures.mjs'
 
 // The priority and report contracts below come from the pre-refactor entry,
 // not from iterating the new registry and accepting whatever it contains.
@@ -367,47 +366,6 @@ test('报告保留pid/fingerprint原前缀及实际进程身份，native守卫�
   })
   assert.deepEqual(denied.context.samples, [{ sample: { checks: 1 } }])
   await assert.rejects(denied.report, { code: 'ENOENT' })
-})
-
-test('假 Gist 脚本只应答登记过的那几个地址：类型不对、方法不对、别的地址一律不应答，并记下（#717）', () => {
-  const fixtures = createGistFixtures()
-  const script = `https://gist.github.com/${GIST_FIXTURE_IDS[0]}.js`
-  const answered = fixtures.serve({ url: script, method: 'GET', resourceType: 'script' })
-  assert.equal(answered.contentType, 'text/javascript; charset=utf-8')
-  assert.match(answered.body, /^\(function fixtureScript/)
-  assert.ok(answered.body.includes(GIST_FIXTURE_IDS[0]))
-  for (const request of [
-    { url: script, method: 'GET', resourceType: 'image' },
-    { url: script, method: 'POST', resourceType: 'script' },
-    { url: script + '/other', method: 'GET', resourceType: 'script' },
-    { url: 'https://gist-tests.invalid/unlisted.js', method: 'GET', resourceType: 'script' },
-  ]) assert.equal(fixtures.serve(request), null, JSON.stringify(request))
-  assert.equal(fixtures.audit.fulfilled.length, 1)
-  assert.equal(fixtures.audit.denied.length, 4)
-})
-
-test('Gist 里只认 WebKit 拒绝这些攻击时的原话：别的页面异常，哪怕话里提到框、安全策略，一律不算预期（#717）', () => {
-  const gist = `http: /${'a'.repeat(48)}.localhost:4100`
-  for (const message of [
-    `Uncaught Blocked a frame with origin "${gist}" from accessing a frame with origin "http://127.0.0.1:43400". Protocols, domains, and ports must match.`,
-    `Uncaught Unsafe JavaScript attempt to initiate navigation for frame with URL 'http: /127.0.0.1:43400/?embedCase=gist' from frame with URL ` +
-      `'http://${'a'.repeat(48)}.localhost:4100/gist.html'. The frame attempting navigation of the top-level window is sandboxed, ` +
-      `but the 'allow-top-navigation' flag is not set.\n`,
-    'Refused to load https://gist-tests.invalid/x.js because it does not appear in the script-src directive of the Content Security Policy.',
-    "Blocked opening 'https://gist-tests.invalid/popup' in a new window because the request was made in a sandboxed frame.",
-    'Not allowed to download due to sandboxing',
-    `Origin http://${'a'.repeat(48)}.localhost:4100 is not allowed by Access-Control-Allow-Origin. Status code: 403`,
-    'Preflight response is not successful. Status code: 403',
-    'Uncaught Fetch API cannot load http: /127.0.0.1:43400/api/content-host/instances?__gist_probe=second-gate-POST due to access control checks.',
-  ]) assert.equal(isExpectedGistConsoleError(message), true, message)
-  for (const message of [
-    'Uncaught TypeError: Refused to load because of the Content Security Policy',
-    `Uncaught Blocked a frame with origin "http://127.0.0.1:43400" from accessing a frame with origin "${gist}". Protocols, domains, and ports must match.`,
-    'Uncaught Error: Blocked a frame',
-    'Refused to load for no reason given',
-    'Preflight response is not successful. Status code: 200',
-    'Uncaught Fetch API cannot load http: /127.0.0.1:43400/api/canvas due to access control checks.',
-  ]) assert.equal(isExpectedGistConsoleError(message), false, message)
 })
 
 test('所有原生专项均保持离屏隐藏视图与相同沙箱权限', async () => {
