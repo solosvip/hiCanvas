@@ -31,7 +31,7 @@ function fixture(run) {
     // 临时仓库复用正式检查器所用的解析器，不另装环境或软链依赖。
     const parser = `from '${import.meta.resolve('@babel/parser')}'`
     const checks = ['check.mjs', 'check-content-isolation.mjs', 'check-electron-launch.mjs', 'check-icon-library.mjs', 'check-language.mjs']
-    for (const name of [...checks, 'check-import-cycles.mjs', 'source-imports.mjs']) {
+    for (const name of [...checks, 'check-import-cycles.mjs', 'check-old-classes.mjs', 'source-imports.mjs']) {
       write(`tools/${name}`, readFileSync(join(dirname(checker), name), 'utf8').replace("from '@babel/parser'", parser))
     }
     // Like a real repository, the checker's own files are already history, so their old long lines are not new ones.
@@ -90,6 +90,13 @@ test('拦住模块互相引用（循环依赖）', () => fixture(({ write, check
   const result = check()
   assert.equal(result.status, 1, result.output)
   assert.ok(result.output.includes('模块互相引用（循环依赖）：src/a.js → src/b.js → src/a.js。'), result.output)
+}))
+
+test('检查脚本里写旧编辑器界面的类名报红', () => fixture(({ write, check }) => {
+  write('tools/ui-preview/old.mjs', "export const icon = e => e.querySelector('svg, .tlui-icon')\n")
+  const result = check()
+  assert.equal(result.status, 1, result.output)
+  assert.ok(result.output.includes('tools/ui-preview/old.mjs:1：写了旧编辑器界面的类名'), result.output)
 }))
 
 test('无效基点必须报错，首次推送的全零基点允许通过', () => fixture(({ check }) => {
