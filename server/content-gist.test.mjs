@@ -5,6 +5,7 @@ import http from 'node:http'
 import net from 'node:net'
 import { createHash } from 'node:crypto'
 import { runInNewContext } from 'node:vm'
+import { readdirSync, readFileSync } from 'node:fs'
 import { createContentHost } from './content-host.mjs'
 import { isolatedContentSandbox } from '../content-channel/index.js'
 import { serverTextEn } from './text-en.mjs'
@@ -130,37 +131,41 @@ test('Gist固定包装计入同一字节预算，繁忙和并发登记不能突�
   assert.equal(results.filter(result => result.status === 'rejected' && result.reason.status === 413).length, 3)
 })
 
-test('假官方响应只在Gist专项安装，精确URL与资源类型匹配，钩子错误必须拒绝', async () => {
-  const { createGistFixtureAdapter, allowGistFixtureRequest } = await import('../tools/renderer-preview/gist-fixtures.mjs')
-  const handlers = new Map(), session = { protocol: { handle: (name, handler) => handlers.set(name, handler), unhandle: name => handlers.delete(name) } }
-  for (const key of ['500', 'external', 'videos', 'content-security']) assert.equal(createGistFixtureAdapter({ key, manifest: { embedsOnly: true }, session }), null)
-  assert.equal(createGistFixtureAdapter({ key: 'embed-editing', manifest: {}, session }), null)
-  assert.equal(handlers.size, 0)
-  const adapter = createGistFixtureAdapter({ key: 'embed-editing', manifest: { embedsOnly: true }, session })
-  const known = { url: 'https://gist.github.com/0123456789abcdef0123456789abcdef.js', resourceType: 'script', method: 'GET' }
-  assert.equal(allowGistFixtureRequest(adapter, known), true)
-  for (const extra of [
+test('假 Gist 脚本和样式只应答登记过的那几个地址：网址、请求方式、资源类型有一样不对就不给', async () => {
+  const { GIST_FIXTURE_IDS, createGistFixtures } = await import('../tools/renderer-preview/gist-fixtures.mjs')
+  const fixtures = createGistFixtures()
+  const known = { url: `https://gist.github.com/${GIST_FIXTURE_IDS[0]}.js`, resourceType: 'script', method: 'GET' }
+  assert.match(fixtures.serve(known).body, /HICANVAS_GIST_FIXTURE/)
+  const extras = [
     { url: 'https://unlisted.invalid/a.js' }, { url: 'https://gist.github.com/other.js' },
     { url: known.url + '?file=a' }, { url: known.url + '/other' }, { url: known.url + '#hash' },
-    { resourceType: 'subFrame' }, { resourceType: 'xhr' }, { resourceType: 'image' }, { method: 'POST' },
-  ]) assert.equal(allowGistFixtureRequest(adapter, { ...known, ...extra }), false, JSON.stringify(extra))
-  for (const value of [true, false, undefined, null, 1, 'allow', {}, Promise.resolve('local')]) assert.equal(allowGistFixtureRequest({ match: () => value }, known), false)
-  assert.equal(allowGistFixtureRequest({ match() { throw new Error('broken adapter') } }, known), false)
-  assert.equal(allowGistFixtureRequest(null, known), false)
-  const response = await handlers.get('https')(new Request(known.url))
-  assert.equal(response.status, 200); assert.match(await response.text(), /HICANVAS_GIST_FIXTURE/)
-  const denied = await handlers.get('https')(new Request('https://gist.github.com/other.js'))
-  assert.equal(denied.status, 403)
-  adapter.dispose()
-  assert.equal(allowGistFixtureRequest(adapter, known), false)
-  assert.equal((await handlers.get('https')(new Request(known.url))).status, 403)
-  assert.equal(createGistFixtureAdapter({ key: 'embed-editing', manifest: { embedsOnly: true }, session }), null)
+    { resourceType: 'document' }, { resourceType: 'xhr' }, { resourceType: 'image' }, { method: 'POST' },
+  ]
+  for (const extra of extras) assert.equal(fixtures.serve({ ...known, ...extra }), null, JSON.stringify(extra))
+  assert.equal(fixtures.audit.fulfilled.length, 1)
+  assert.equal(fixtures.audit.denied.length, extras.length)
 })
 
-test('适配器意外返回拒绝Promise也按拒绝处理，不产生未处理错误', async () => {
-  const { allowGistFixtureRequest } = await import('../tools/renderer-preview/gist-fixtures.mjs')
-  assert.equal(allowGistFixtureRequest({ match: () => Promise.reject(new Error('async hook failure')) }, { url: 'https://unlisted.invalid/x', method: 'GET', resourceType: 'script' }), false)
-  await new Promise(resolve => setImmediate(resolve))
+test('假应答只由嵌入检查装；不在名单上的请求交回窗口自己的放行名单去拒绝', async () => {
+  const { GIST_FIXTURE_IDS, createGistFixtures, routeGistFixtures } = await import('../tools/renderer-preview/gist-fixtures.mjs')
+  let match, handle
+  await routeGistFixtures({ route: async (matches, handler) => { match = matches; handle = handler } }, createGistFixtures())
+  assert.equal(match(new URL('https://unlisted.invalid/a.js')), false)
+  const ask = async url => {
+    const done = []
+    await handle({
+      request: () => ({ url: () => url, method: () => 'GET', resourceType: () => 'script' }),
+      fulfill: async response => done.push(response.status),
+      fallback: async () => done.push('fallback'),
+    })
+    return done
+  }
+  assert.deepEqual(await ask(`https://gist.github.com/${GIST_FIXTURE_IDS[0]}.js`), [200])
+  assert.deepEqual(await ask('https://gist.github.com/other.js'), ['fallback'])
+  const folder = new URL('../tools/renderer-preview/', import.meta.url)
+  const installers = readdirSync(folder).filter(name => name.endsWith('.mjs') && name !== 'gist-fixtures.mjs'
+    && readFileSync(new URL(name, folder), 'utf8').includes('routeGistFixtures'))
+  assert.deepEqual(installers.sort(), ['embeds-smoke.mjs', 'gist-security-smoke.mjs'])
 })
 
 test('Gist专项Node出站桩只让自有回环请求通过，连接前拒绝其他地址/端口/路径，结束后恢复', async () => {
@@ -180,12 +185,32 @@ test('Gist专项Node出站桩只让自有回环请求通过，连接前拒绝其
   assert.equal(net.Socket.prototype.connect, original)
 })
 
-test('Gist预期拒绝不掩盖含frame、CSP或ERR字样的真实浏览器异常', async () => {
+test('Gist预期拒绝不掩盖含frame、CSP或ERR字样的真实浏览器异常：只认 WebKit 拒绝这些攻击时的原话', async () => {
   const { isExpectedGistConsoleError } = await import('../tools/renderer-preview/gist-fixtures.mjs')
-  for (const message of ['Uncaught ReferenceError: frame is not defined', 'Uncaught TypeError: Content Security Policy probe failed', 'Uncaught Error: ERR_FAILED', 'frame disappeared', 'unexpected failure']) assert.equal(isExpectedGistConsoleError(message), false, message)
-  for (const message of ['Failed to load resource: net::ERR_BLOCKED_BY_CLIENT', "Refused to load the script 'https://gist-tests.invalid/a' because it violates Content Security Policy.", 'Loading the script violates the following Content Security Policy directive: script-src', "Blocked opening 'x' in a new window because the request was made in a sandboxed frame."]) assert.equal(isExpectedGistConsoleError(message), true, message)
-  const fetchRefusal = "Fetch API cannot load http://127.0.0.1:43396/api/health?__gist_probe=csp-fetch. Refused to connect because it violates the document's Content Security Policy."
-  assert.equal(isExpectedGistConsoleError(fetchRefusal), true)
-  assert.equal(isExpectedGistConsoleError('Uncaught Error: ' + fetchRefusal), false)
-  assert.equal(isExpectedGistConsoleError(fetchRefusal.replace('csp-fetch', 'unexpected')), false)
+  for (const message of ['Uncaught ReferenceError: frame is not defined', 'Uncaught TypeError: Content Security Policy probe failed',
+    'Uncaught Error: ERR_FAILED', 'frame disappeared', 'unexpected failure']) assert.equal(isExpectedGistConsoleError(message), false, message)
+  const gist = `http: /${'a'.repeat(48)}.localhost:4100`
+  const frame = (from, to) => `Uncaught Blocked a frame with origin "${from}" from accessing a frame with origin "${to}". ` +
+    'Protocols, domains, and ports must match.'
+  const fetching = path => `Uncaught Fetch API cannot load http: /127.0.0.1:43400${path} due to access control checks.`
+  for (const message of [
+    frame(gist, 'http://127.0.0.1:43400'),
+    "Uncaught Unsafe JavaScript attempt to initiate navigation for frame with URL 'http: /127.0.0.1:43400/?embedCase=gist' from frame with URL " +
+      `'http://${'a'.repeat(48)}.localhost:4100/gist.html'. The frame attempting navigation of the top-level window is sandboxed, ` +
+      "but the 'allow-top-navigation' flag is not set.\n",
+    'Refused to load https://gist-tests.invalid/x.js because it does not appear in the script-src directive of the Content Security Policy.',
+    "Blocked opening 'https://gist-tests.invalid/popup' in a new window because the request was made in a sandboxed frame.",
+    'Not allowed to download due to sandboxing',
+    `Origin http://${'a'.repeat(48)}.localhost:4100 is not allowed by Access-Control-Allow-Origin. Status code: 403`,
+    'Preflight response is not successful. Status code: 403',
+    fetching('/api/content-host/instances?__gist_probe=second-gate-POST'),
+  ]) assert.equal(isExpectedGistConsoleError(message), true, message)
+  for (const message of [
+    frame('http://127.0.0.1:43400', gist),
+    'Uncaught Error: Blocked a frame',
+    'Uncaught Error: Refused to connect because it violates the Content Security Policy.',
+    'Refused to load for no reason given',
+    'Preflight response is not successful. Status code: 200',
+    fetching('/api/canvas'),
+  ]) assert.equal(isExpectedGistConsoleError(message), false, message)
 })

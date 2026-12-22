@@ -1,6 +1,11 @@
 import './test-sandbox.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { tmpdir } from 'node:os'
+import { createHiCanvasService } from '../server/local-service.mjs'
+import { loadGeneratedFrame } from '../renderer/index.js'
 import { createPageExport, pageFileName } from '../src/new-editor/page-export.js'
 
 // #443: 导出 on a web page's or film's toolbar, as the old app's on 2026-12-05: what each format
@@ -47,10 +52,38 @@ test('导出为影片：从头渲染成 MP4（尺寸、时长、来源照影片�
   assert.deepEqual(await f.exportPage('shape:film', 'film', { onProgress: value => progress.push(value) }), { fileName: '7-film.mp4' })
   await f.exportPage('shape:plain', 'film')
   assert.deepEqual(f.calls.filter(([kind]) => kind === 'film'), [
-    ['film', '<html>shape:film</html>', 640, 360, 3, 'data:text/html,<p>a</p>'], ['film', '<html>shape:plain</html>', 400, 225, 15, 'data:text/html,<p>a</p>']])
+    ['film', '<html>shape:film</html>', 640, 360, 3, '/c/b1/assets/7-film.html'], ['film', '<html>shape:plain</html>', 400, 225, 15, undefined]])
   assert.deepEqual(progress, [0.5])
   assert.deepEqual(f.saved.map(([name, type, body]) => [name, type, body]), [['7-film.mp4', 'video/mp4', 'mp4'], ['ai-draft.mp4', 'video/mp4', 'mp4']])
   await assert.rejects(f.exportPage('shape:web', 'film'), /请选择 AI 影片/)
+})
+
+test('AI 写进画板的影片导得出：网页整段存在画板里，送给内容服务的来源是它自己的文件（#736）', async t => {
+  const root = await mkdtemp(join(tmpdir(), 'page-export-')), distDir = join(root, 'dist')
+  await mkdir(distDir); await writeFile(join(distDir, 'index.html'), '')
+  const service = createHiCanvasService({ distDir, canvasDir: join(root, 'canvas'), settingsDir: join(root, 'settings') })
+  await new Promise(resolve => service.listen(0, '127.0.0.1', resolve))
+  globalThis.location = { origin: `http://127.0.0.1:${service.address().port}`, search: '' }
+  t.after(async () => {
+    delete globalThis.location
+    service.closeAllConnections()
+    await new Promise(resolve => service.close(resolve))
+    await rm(root, { recursive: true, force: true })
+  })
+  const ask = (path, options = {}) => fetch(new URL(path, location.origin), {
+    ...options, headers: { 'x-hicanvas-client': '1', 'content-type': 'application/json', ...options.headers } })
+  const api = async (path, body) => (await ask(path, body && { method: 'POST', body: JSON.stringify(body) })).json()
+  const { conversation } = await api('/api/conversations/open', { createNew: true, title: '合成影片' }), board = `?conversation=${conversation.id}`
+  const made = await api(`/api/canvas/html${board}`, { expectedRevision: (await api(`/api/canvas${board}`)).revision,
+    htmlContent: '<h1>合成影片</h1>', fileName: 'film.html', shapeMeta: { cowartFilm: true, cowartFilmDuration: 2 } })
+  const shape = (await api(`/api/canvas${board}`)).snapshot.store[made.shapeId], pages = []
+  assert.match(shape.props.url, /^data:text\/html/, '服务现在不把网页整段存进画板了，这条测试要跟着改')
+  const exportPage = createPageExport({ session: { store: { get: () => shape } }, document: { defaultView: { Blob } }, host: null,
+    read: async () => '<h1>合成影片</h1>', save: async () => {},
+    film: async ({ html, sourceUrl }) => { pages.push(await loadGeneratedFrame(html, { sourceUrl, fetcher: ask })); return new Blob([]) } })
+  await exportPage(made.shapeId, 'film')
+  assert.equal(pages.length, 1)
+  await pages[0].dispose()
 })
 
 test('不是生成的网页时不导', async () => {
