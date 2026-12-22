@@ -15,15 +15,18 @@ import { build } from 'esbuild'
 const uncheckedFontkit = { code: 'text-layout', detail: /has not been checked.*check it before use/ }
 
 const bytes = new Map()
-await prepareTextLayout(await Promise.all(canvasFontFaces.map(async face => {
+const fonts = await Promise.all(canvasFontFaces.map(async face => {
   if (!bytes.has(face.url.href)) bytes.set(face.url.href, readFile(face.url))
   return { ...face, bytes: new Uint8Array(await bytes.get(face.url.href)) }
-})))
+}))
+prepareTextLayout(fonts)
+const inChromium = run => { prepareTextLayout(fonts, { engine: 'chromium' }); try { return run() } finally { prepareTextLayout(fonts) } }
 
 test('shared layout shapes Latin runs and uses calibrated Chinese, emoji and grapheme boundaries', () => {
   assert.equal(measureText('天地かな', { font: 'sans', size: 24 }).width, 96)
-  assert.equal(measureText('👨‍👩‍👧‍👦', { font: 'sans', size: 24 }).width, 24)
-  assert.deepEqual(layoutText('👨‍👩‍👧‍👦中', { font: 'sans', size: 24, width: 25 }).lines.map(l => l.text), ['👨‍👩‍👧‍👦', '中'])
+  assert.equal(measureText('👨‍👩‍👧‍👦', { font: 'sans', size: 24 }).width, 25)
+  const family = '👨‍👩‍👧‍👦'
+  assert.deepEqual(layoutText(`${family}中`, { font: 'sans', size: 24, width: 26 }).lines.map(l => l.text), [family, '中'])
   assert.ok(measureText('AV', { font: 'sans', size: 24 }).width < measureText('A', { font: 'sans', size: 24 }).width + measureText('V', { font: 'sans', size: 24 }).width)
 })
 
@@ -40,9 +43,13 @@ test('unknown fallback graphemes are explicit and rich text uses bold and italic
 })
 
 test('macOS colour emoji advances follow the calibrated small-size and pixel rounding rules', () => {
-  for (const [size, width] of [[4, 5], [10, 13], [12.25, 15], [16, 20], [17.5, 21], [18, 21], [20, 22], [22, 23], [23.9, 24], [24, 24], [24.1, 24], [44, 44]]) {
-    for (const text of ['😀', '👨‍👩‍👧‍👦', '❤️']) assert.equal(measureText(text, { font: 'sans', size }).width, width)
-  }
+  // WebKit 26, measured 2026-12-16 at 273 sizes (#709): wider below 29.5px, one whole pixel.
+  const webkit = [[3, 4], [4, 5], [8, 11], [10, 13], [12.25, 16], [16, 21], [17.5, 22], [18, 22], [20, 23], [22, 24],
+    [23.9, 25], [24, 25], [24.1, 25], [26, 26], [26.25, 27], [29.25, 29], [29.5, 30], [44, 44], [72, 72]]
+  const chromium = [[4, 5], [10, 13], [12.25, 15], [16, 20], [17.5, 21], [18, 21], [20, 22], [22, 23], [23.9, 24], [24, 24], [24.1, 24], [44, 44]]
+  const widths = sizes => sizes.map(([size]) => ['😀', '👨‍👩‍👧‍👦', '❤️'].map(text => measureText(text, { font: 'sans', size }).width))
+  assert.deepEqual(widths(webkit), webkit.map(([, width]) => [width, width, width]))
+  assert.deepEqual(inChromium(() => widths(chromium)), chromium.map(([, width]) => [width, width, width]))
 })
 
 test('plain geometry callers can replace layout fields without receiving stale cached bounds', () => {

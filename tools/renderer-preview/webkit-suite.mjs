@@ -11,6 +11,7 @@ import { externalSamples } from './external-samples.js'
 import { selectNativeSuite } from './native-suites.mjs'
 import { runNativeSuite } from './native-suite-runner.mjs'
 import { runWebKitProcess } from './webkit-process.mjs'
+import { prepareNodeTextLayout } from '../../server/text-layout.mjs'
 
 const here = fileURLToPath(import.meta.url)
 // The pages of the synthetic embed samples' providers (external-samples.js), each with its sample.
@@ -84,6 +85,8 @@ async function openWindow(browser, { origin, contentPort, errors, blocked, guard
 }
 
 async function run(file) {
+  // The text layout the checks compare the page with, WebKit's (#709).
+  prepareNodeTextLayout({ engine: 'webkit' })
   const manifest = JSON.parse(await readFile(file, 'utf8')), origin = new URL(manifest.url).origin
   if (!origin.startsWith('http://127.0.0.1:')) throw new Error('仅允许本机合成预览。')
   const suite = selectNativeSuite(manifest)

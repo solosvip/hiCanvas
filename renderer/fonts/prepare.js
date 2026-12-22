@@ -5,6 +5,9 @@ import { checkTextCalibration } from './calibration.js'
 import { renderError, saidOf } from '../words.js'
 
 const preparations = new WeakMap()
+// Whose text placement the layout follows: Chromium's in Electron, until it goes (#624);
+// WebKit's in the shell and anywhere else (#709).
+const engineOf = target => /\bChrome\//.test(target.defaultView?.navigator?.userAgent ?? '') ? 'chromium' : 'webkit'
 
 // Call before mounting. Layout must never measure a transient system fallback
 // while the local faces are still loading. Failure is retryable per document.
@@ -24,7 +27,7 @@ export function prepareCanvasFonts(target = globalThis.document, { onWarning } =
     const face = await new Face(family, bytes, { weight, style, variationSettings: canvasFontStyle(key, Number(weight), style).fontVariationSettings }).load()
     return { source: { ...source, bytes }, face }
   })).then(prepared => {
-      prepareTextLayout(prepared.map(item => item.source))
+      prepareTextLayout(prepared.map(item => item.source), { engine: engineOf(target) })
       const faces = prepared.map(item => item.face)
       for (const face of faces) { target.fonts.add(face); added.push(face) }
       if (target.createElement) checkTextCalibration(target, onWarning)

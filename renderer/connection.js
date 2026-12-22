@@ -1,5 +1,5 @@
 import { createElement as h, useCallback, useId, useSyncExternalStore } from 'react'
-import { svgLines } from './text-svg.js'
+import { copiedLetters, svgLines } from './text-svg.js'
 import { connectionView } from './connection-view.js'
 import { colorPaint } from './palette.js'
 import { PATTERN_METRICS, dashLayout } from './geo-metrics.js'
@@ -49,5 +49,7 @@ export function Connection({ scene, shape, theme, exported = false }) {
         strokeDasharray: dash?.array.join(' '), strokeDashoffset: dash?.offset, mask: `url(#${maskId})` })
     }),
     heads.map((head, i) => h('path', { key: i, 'data-connection-head': head.kind, d: head.d, fill: head.closed ? fill : 'none', ...stroke })),
-    label ? h('g', { 'data-connection-label': '', 'aria-label': label.text, fill: labelPaint, textAnchor: 'start' }, svgLines(label.lines, label.font, labelPaint, theme, exported ? exportOutline(theme, plainId(shape)) : pageOutline(theme))) : null)
+    label ? h('g', { 'data-connection-label': '', 'aria-label': label.text, fill: labelPaint, textAnchor: 'start',
+      style: copiedLetters() ? { textShadow: 'none' } : undefined },
+    svgLines(label.lines, label.font, labelPaint, theme, exported ? exportOutline(theme, plainId(shape)) : pageOutline(theme))) : null)
 }

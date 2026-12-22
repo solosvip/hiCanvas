@@ -42,7 +42,9 @@ function page(snapshot, theme) {
 }
 // Letters outside notes have an outline in the board colour. On the page that is a
 // rule for all of them (renderer-details.test.mjs), in an export copies of each.
-const outlined = (name, theme) => name === '导出' ? [themeBoard[theme]] : []
+// A picture copies the outline of its letters, and so does an arrow label on a WebKit
+// page; the rest of a page has it as a text shadow.
+const outlined = (name, theme, arrowLabel) => name === '导出' || arrowLabel ? [themeBoard[theme]] : []
 // Both painters: what the page shows and what an export holds.
 const painters = { '画面': (snapshot, theme) => page(snapshot, theme), '导出': (snapshot, theme) => picture(snapshot, { theme }) }
 const colors = markup => new Set([...markup.matchAll(/#[0-9a-f]{6}\b/g)].map(match => match[0]))
@@ -84,7 +86,9 @@ test('笔迹、线条、箭头、正文、几何标签和箭头标签都按主�
       shape('text', 'text', { color, richText: doc(p(t('Text'))) }, { y: 200 }),
       shape('arrow', 'arrow', { color, labelColor: color, fill: 'none', end: { x: 200, y: 0 }, richText: doc(p(t('Arrow'))) }, { y: 300 }),
       shape('geo', 'geo', { color, labelColor: color, fill: 'none', dash: 'solid', w: 120, h: 80, richText: doc(p(t('Label'))) }, { y: 400 }))
-    for (const [name, paint] of Object.entries(painters)) assert.deepEqual(colors(await paint(snapshot, theme)), new Set([expected, ...outlined(name, theme)]), `${name} ${theme} ${color}`)
+    for (const [name, paint] of Object.entries(painters)) {
+      assert.deepEqual(colors(await paint(snapshot, theme)), new Set([expected, ...outlined(name, theme, true)]), `${name} ${theme} ${color}`)
+    }
   }
 })
 
@@ -95,7 +99,10 @@ test('标签颜色和图形颜色分开取；便签的黑字浅色是纯黑、�
     const geo = board(shape('geo', 'geo', { color: 'red', labelColor: 'blue', fill: 'none', dash: 'solid', richText: doc(p(t('Label'))) }))
     const note = labelColor => board(shape('note', 'note', { color: 'blue', labelColor, richText: doc(p(t('Note'))) }))
     for (const [name, paint] of Object.entries(painters)) {
-      for (const labelled of [geo, arrow]) assert.deepEqual(colors(await paint(labelled, theme)), new Set([inks.red, inks.blue, ...outlined(name, theme)]), `${name} ${theme}`)
+      for (const labelled of [geo, arrow]) {
+        const drawn = colors(await paint(labelled, theme))
+        assert.deepEqual(drawn, new Set([inks.red, inks.blue, ...outlined(name, theme, labelled === arrow)]), `${name} ${theme}`)
+      }
       assert.ok((await paint(note('black'), theme)).includes(black), `${name} ${theme} 黑`)
       // Orange has an ink of its own in each theme.
       const orange = await paint(note('orange'), theme)

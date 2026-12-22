@@ -1,6 +1,7 @@
 import './test-sandbox.mjs'
 import './renderer-test-fonts.mjs'
 import test from 'node:test'
+import { textEngine } from '../renderer/text-measure.js'
 import assert from 'node:assert/strict'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -14,6 +15,7 @@ import { svgLines } from '../renderer/text-svg.js'
 import { moveLines } from '../renderer/text.js'
 import { canvasTextExtensions } from '../renderer/text-schema.js'
 import { textEditingStyle } from '../renderer/text-editing-style.js'
+import { prepareNodeTextLayout } from '../server/text-layout.mjs'
 import { textHighlightColors, textLinkColor } from '../renderer/text-tokens.js'
 import { readFile } from 'node:fs/promises'
 
@@ -29,6 +31,8 @@ const svg = (richText, rest) => renderToStaticMarkup(createElement('svg', null, 
 const count = (markup, pattern) => (markup.match(pattern) || []).length
 const tags = (markup, name) => [...markup.matchAll(new RegExp(`<${name}\\b[^>]*>`, 'g'))].map(([tag]) => tag)
 const value = (tag, name) => Number(tag.match(new RegExp(`\\s${name}="([^"]*)"`))[1])
+// Electron's pages until it goes: the same layout with Chromium's placement (#709).
+const inChromium = run => { prepareNodeTextLayout({ engine: 'chromium' }); try { return run() } finally { prepareNodeTextLayout({ engine: 'webkit' }) } }
 
 test('画面与导出都不产生可点击的链接，也不写出链接地址', () => {
   for (const markup of [page(doc(p(t('a', link)))), svg(doc(p(t('a', link))))]) {
@@ -74,31 +78,68 @@ test('列表标记对读屏隐藏，序号用等宽数字，圆点圆圈方块�
   assert.match(exported, /<g data-text-marker="square"><rect[^>]*fill="#123456"/)
 })
 
+const lineBox = path => {
+  const [, x, y, width, height] = /d="M([\d.]+),([\d.]+)h([\d.]+)v([\d.]+)h/.exec(path)
+  return `<rect x="${x}" y="${y}" width="${width}" height="${height}"`
+}
+const decorated = size => {
+  const richText = doc(p(t('a '), t('b', 'underline', 'strike'))), { lines: [line] } = layout(richText, { size }), markup = svg(richText, { size })
+  // WebKit draws the line under itself; Chromium shows it through a window on the letters.
+  const under = textEngine() === 'webkit' ? lineBox(tags(markup, 'path')[0]) : tags(markup, 'svg')[1], [strike] = tags(markup, 'rect')
+  assert.ok(Number.isInteger(line.top)); assert.equal(value(under, 'x'), value(strike, 'x')); assert.equal(value(under, 'width'), value(strike, 'width'))
+  return { line, under, strike, row: Math.round(line.top + line.baseline) }
+}
+
 test('导出的下划线、删除线和画面一样是整像素粗细，落在整像素行上', () => {
-  // 2026-11-30 在浏览器里量得的删除线顶边：基线上方 7、10、14、17 像素。
-  for (const [size, pixels, strikeTop] of [['s', 18, -7], ['m', 24, -10], ['l', 36, -14], ['xl', 44, -17]]) {
-    const { lines: [line] } = layout(doc(p(t('a '), t('b', 'underline', 'strike'))), { size }), markup = svg(doc(p(t('a '), t('b', 'underline', 'strike'))), { size })
-    const [under] = tags(markup, 'svg').slice(1), [strike] = tags(markup, 'rect'), row = Math.round(line.top + line.baseline)
-    assert.equal(value(under, 'height'), Math.floor(pixels / 10)); assert.equal(value(strike, 'height'), Math.floor(pixels / 10))
-    assert.equal(value(under, 'y'), row + Math.ceil(pixels / 20))
-    assert.equal(value(under, 'x'), value(strike, 'x')); assert.equal(value(under, 'width'), value(strike, 'width'))
-    assert.equal(value(strike, 'y') - row, strikeTop)
+  // 2026-12-16 在 WebKit 26 里量得（#709）：从行顶量起的下划线、删除线顶边和粗细。
+  for (const [size, under, through, thick] of [['s', 20, 13, 2], ['m', 26, 17, 2], ['l', 40, 26, 3], ['xl', 48, 32, 3]]) {
+    const { line, ...lines } = decorated(size)
+    assert.deepEqual([value(lines.under, 'y') - line.top, value(lines.strike, 'y') - line.top], [under, through], size)
+    assert.deepEqual([value(lines.under, 'height'), value(lines.strike, 'height')], [thick, thick], size)
   }
-  // 带下划线的文字先画线、后画字，只有开窗里的那份带装饰线。
-  const markup = svg(doc(p(t('b', 'underline'))))
-  assert.equal(count(markup, /text-decoration-line:underline/g), 1); assert.equal(count(markup, /<text\b/g), 2)
-  assert.ok(markup.indexOf('data-text-underline') < markup.lastIndexOf('<text'))
+  // 2026-11-30 在 Chromium 里量得的删除线顶边：基线上方 7、10、14、17 像素。
+  inChromium(() => {
+    for (const [size, pixels, strikeTop] of [['s', 18, -7], ['m', 24, -10], ['l', 36, -14], ['xl', 44, -17]]) {
+      const { under, strike, row } = decorated(size)
+      assert.equal(value(under, 'height'), Math.floor(pixels / 10)); assert.equal(value(strike, 'height'), Math.floor(pixels / 10))
+      assert.equal(value(under, 'y'), row + Math.ceil(pixels / 20))
+      assert.equal(value(strike, 'y') - row, strikeTop)
+    }
+  })
+  // 带下划线的文字先画线、后画字。WebKit 的线是自己画的，不带装饰线；Chromium 只有开窗里的那份带。
+  const lined = () => {
+    const markup = svg(doc(p(t('b', 'underline')))); assert.ok(markup.indexOf('data-text-underline') < markup.lastIndexOf('<text'))
+    return [count(markup, /text-decoration-line:underline/g), count(markup, /<text\b/g)]
+  }
+  assert.deepEqual(lined(), [0, 1])
+  inChromium(() => assert.deepEqual(lined(), [1, 2]))
   assert.equal(count(svg(doc(p(t('b')))), /data-text-underline|data-text-strike|text-decoration/g), 0)
 })
 
-test('导出的高亮落在整像素上，移动文字时基线、标记和高亮一起移动', () => {
+test('WebKit 导出的下划线在下伸笔画处断开，两边各让出一个线宽，和画面一样', () => {
+  const lines = content => tags(svg(doc(p(t(content, 'underline'))), { size: 'l' }), 'path')[0].match(/M[^M]+z/g)
+    .map(stretch => stretch.match(/M([\d.]+),[\d.]+h([\d.]+)/).slice(1).map(Number))
+  const whole = lines('abc'), broken = lines('agb')
+  assert.equal(whole.length, 1)
+  assert.equal(broken.length, 2)
+  const [[x, first], [after, second]] = broken, gap = after - x - first
+  // 36 号字的线宽 3：断口比 g 穿过线的那段笔画两边各宽 3。
+  assert.ok(gap > 12 && gap < 30, `断口 ${gap}`)
+  assert.ok(first > 0 && second > 0 && after > x + first)
+  // 中文由系统补字，拿不到字形，线不断开（画面上汉字下面也不断）。
+  assert.equal(lines('下划线').length, 1)
+})
+
+test('导出的高亮落在画面画它的像素上，移动文字时基线、标记和高亮一起移动', () => {
   const richText = doc({ type: 'bulletList', content: [li(p(t('a '), t('b', 'highlight')))] }), { lines } = layout(richText)
   const [moved] = moveLines(lines, 10.3, 20.6)
   assert.equal(moved.left, lines[0].left + 10.3); assert.equal(moved.top, lines[0].top + 20.6)
   assert.equal(moved.markers[0].x, lines[0].markers[0].x + 10.3); assert.equal(moved.markers[0].top, lines[0].markers[0].top + 20.6)
   const markup = renderToStaticMarkup(createElement('svg', null, svgLines([moved], 'sans', '#000', 'light')))
-  const [path] = tags(markup, 'path'), numbers = path.match(/d="([^"]+)"/)[1].match(/-?\d+(?:\.\d+)?/g).map(Number)
-  assert.ok(numbers.every(Number.isInteger), path)
+  // WebKit's page rests on device pixels of a 2x screen, Chromium's on whole units.
+  const corners = drawn => { const [path] = tags(drawn, 'path'); return path.match(/d="([^"]+)"/)[1].match(/-?\d+(?:\.\d+)?/g).map(Number) }
+  assert.ok(corners(markup).every(number => Number.isInteger(number * 2)), String(corners(markup)))
+  inChromium(() => assert.ok(corners(renderToStaticMarkup(createElement('svg', null, svgLines([moved], 'sans', '#000', 'light')))).every(Number.isInteger)))
   const [circle] = tags(markup, 'circle'); assert.ok(Number.isInteger(value(circle, 'cx') - value(circle, 'r')))
   assert.equal(value(tags(markup, 'text')[0], 'y'), moved.top + moved.baseline)
 })
