@@ -57,6 +57,14 @@ test('WebKit 驱动：点和按键之后的停顿走 rest，默认就是固定�
   assert.deepEqual(rested, [250, 250])
 })
 
+test('英文排版检查的等待：等到一半页面被刷新掉，剩下的时间照原样等完（#733）', async () => {
+  const { driver, done, now, pass } = fakeDriver()
+  driver.run = async () => { pass(30); throw new Error('Execution context was destroyed') }
+  paced(driver, { now })
+  await driver.wait(800)
+  assert.deepEqual(done, [['等满', 770]])
+})
+
 // The page's side on a clock of its own: each frame is 16 ms, timers fire as they come due.
 function fakePage() {
   let clock = 0, next = 1
@@ -67,14 +75,15 @@ function fakePage() {
     fetch: () => new Promise(done => answers.push(done)),
   }
   window.top = window
+  const document = { readyState: 'complete', getAnimations: () => [] }
   vm.runInNewContext(pendingScript, {
-    window, performance: { now: () => clock }, requestAnimationFrame: run => frames.push(run),
-    MutationObserver: class { observe() {} disconnect() {} }, document: { getAnimations: () => [] },
+    window, document, performance: { now: () => clock }, requestAnimationFrame: run => frames.push(run),
+    MutationObserver: class { observe() {} disconnect() {} },
   })
-  const settle = async (most, at = {}) => {
+  const settle = async (most, at = {}, saved = 0) => {
     const start = clock
     let over = false
-    window.__settle(most, 80).then(() => { over = true })
+    window.__settle(most, 80, saved).then(() => { over = true })
     while (!over && clock - start < 5000) {
       clock += 16
       at[clock - start]?.()
@@ -84,12 +93,15 @@ function fakePage() {
     }
     return clock - start
   }
-  return { window, settle, answer: () => answers.shift()(), pass: ms => { clock += ms } }
+  return { window, document, settle, answer: () => answers.shift()(), pass: ms => { clock += ms } }
 }
 
 test('页面里的忙完判断：没事就很快放行；等得到的定时器和请求要等；最多等原来那么久（#733）', async () => {
-  const { window, settle, answer, pass } = fakePage()
+  const { window, document, settle, answer, pass } = fakePage()
   assert.equal(await settle(600), 80, '没事可做：静 80 毫秒就走')
+  document.readyState = 'loading'
+  const loading = await settle(900, { 320: () => { document.readyState = 'complete' } })
+  assert.ok(loading >= 320 && loading < 450, `页面还在载入时等着：${loading}`)
   let shown = false
   window.setTimeout(() => { shown = true }, 500)
   const took = await settle(900)
@@ -106,4 +118,20 @@ test('页面里的忙完判断：没事就很快放行；等得到的定时器�
   const cancelled = window.setTimeout(() => {}, 100)
   window.clearTimeout(cancelled)
   assert.equal(await settle(600), 80, '取消掉的定时器不等')
+})
+
+test('页面里的忙完判断：省下的时间记着账，两段等待合起来轮得到的定时器照样等到（#733）', async () => {
+  // A hint after 700 ms, across a wait of 250 and one of 500, as the two whole waits would have shown it.
+  const { window, settle } = fakePage()
+  let hint = false
+  window.setTimeout(() => { hint = true }, 700)
+  const first = await settle(250, {}, 0)
+  assert.ok(!hint && first < 120, `第一段里轮不到，先放行：${first}`)
+  const second = await settle(500, {}, 250 - first)
+  assert.ok(hint && first + second >= 700 && first + second <= 800, `两段合起来轮得到，要等到：${first} + ${second}`)
+  // One set after a long saving is not owed it: only what is saved from then on.
+  await settle(2000, {}, 0)
+  let late = false
+  window.setTimeout(() => { late = true }, 700)
+  assert.ok(await settle(300, {}, 1920) < 120 && !late, '之前省下的时间不算到新定时器头上')
 })
