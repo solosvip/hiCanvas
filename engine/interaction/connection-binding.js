@@ -1,5 +1,6 @@
 import { getConnectionTarget } from '../../renderer/geometry.js'
 import { connectionCoordinates } from './connection-coordinates.js'
+import { happenedAt } from './input.js'
 import { centred, edgePoints, landing } from './landing.js'
 import { holdsCommand } from './modifiers.js'
 import { createPace } from './pointer-pace.js'
@@ -68,7 +69,7 @@ export function targetShown(context, target, point, { exact, counts, elbow, zoom
   return { bindingTargetId: targetId, bindingPlaces: Object.freeze({ points: Object.freeze(edgePoints(target, zoom).map(({ point }) => Object.freeze(page(point)))), at, edge }) }
 }
 export function createTerminalBinding(context, shapeId, terminal, press, grip) {
-  const { index, targets } = context, pace = createPace(press)
+  const { index, targets } = context, sample = input => ({ time: happenedAt(input), point: input.point }), pace = createPace(sample(press))
   const bindingAt = end => targets.records.bindingsFrom(shapeId).find(({ props }) => (props.terminal === terminal) === end)
   const original = bindingAt(true), beside = bindingAt(false)
   let bindingId = original?.id || null
@@ -79,7 +80,7 @@ export function createTerminalBinding(context, shapeId, terminal, press, grip) {
   const beyond = ({ x, y }) => ({ x: x + apart, y })
   function commands(point, input) {
     const { camera } = context.read(), elbow = isElbow(), target = bindingTargetAt(context, point, input, { camera, elbow }), { targetId } = target, exact = Boolean(input.altKey)
-    pace.add(input)
+    pace.add(sample(input))
     if (candidate !== targetId) { candidate = targetId; counts = pace.speed <= slow; since = null }
     since ??= input.time
     counts ||= input.time - since >= dwell
