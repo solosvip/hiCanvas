@@ -2,8 +2,10 @@ import { createElement as h } from 'react'
 import { bullet, formatLayers, highlightCorners, markerStyle } from './text-format.js'
 import { fontMetrics, textEngine } from './text-measure.js'
 import { lineHighlights, linePieces } from './text-pieces.js'
+import { runFace } from './text-runs.js'
 import { textHighlightColors, textLinkColor } from './text-tokens.js'
 import { exportCopies, pageCopies } from './text-outline.js'
+import { underlineStretches } from './text-underline.js'
 
 // Where the browser draws lines across text, in whole pixels: SVG text would draw them
 // thicker and between pixels. Chromium a tenth of the size thick, a twentieth under the
@@ -25,19 +27,29 @@ const underlineTop = size => decorations[textEngine()].under(size)
 const linked = run => run.link !== undefined
 const linkPaint = run => linked(run) && { fill: textLinkColor }
 
+// Where the page stands the letters and boxes of its HTML: Chromium on whole pixels of the
+// shape, WebKit on the nearest device pixel of a 2x screen (768 samples, #709).
+export const onPagePixel = value => textEngine() === 'webkit' ? Math.round(value * 2) / 2 : Math.round(value)
+
+// And where a stretch of text starts: WebKit's page keeps it in 64ths of a unit, rounded
+// down, and its SVG text stands the letters as its page does only from the same place.
+export const onLayoutUnit = value => textEngine() === 'webkit' ? Math.floor(value * 64 + 1e-6) / 64 : value
+
 // Where the caller wants the letters, if not where they were laid out.
 const baselineOf = item => item.y ?? item.top + item.baseline
 
 // Numbers are letters too and have their outline; on the page, and here.
 function marker(item, font, paint, key, outline) {
   const named = { key, 'data-text-marker': item.kind }
-  if (item.kind !== 'decimal') return h('g', named, bullet(item, Math.round(item.x), Math.round(item.top), paint))
-  const number = props => h('text', { ...props, x: item.x, y: baselineOf(item), fontSize: item.size, style: { ...markerStyle(font), whiteSpace: 'pre' } }, item.text)
-  return [...outlined(outline?.id && outline, `${key}-outline`, [number({ key: 'text' })]), number(named)]
+  if (item.kind !== 'decimal') return h('g', named, bullet(item, onPagePixel(item.x), onPagePixel(item.top), paint))
+  const number = props => h('text', { ...props, x: onLayoutUnit(item.x), y: baselineOf(item), fontSize: item.size,
+    style: { ...markerStyle(font), whiteSpace: 'pre' } }, item.text)
+  return [...outlined(outline && (outline.id || copiedLetters()) && outline, `${key}-outline`, [number({ key: 'text' })]), number(named)]
 }
 
 function highlight({ left, top, width, height, starts, ends }, line, theme, key) {
-  const x = Math.round(line.left + left), y = Math.round(line.top + top), right = Math.round(line.left + left + width), bottom = Math.round(line.top + top + height)
+  const x = onPagePixel(line.left + left), y = onPagePixel(line.top + top)
+  const right = onPagePixel(line.left + left + width), bottom = onPagePixel(line.top + top + height)
   const [a, b, c, d] = highlightCorners(starts, ends).map(value => Math.min(value, (right - x) / 2, (bottom - y) / 2))
   const arc = (r, px, py) => r ? `A${r},${r} 0 0 1 ${px},${py}` : ''
   return h('path', { key, 'data-text-highlight': '', fill: textHighlightColors[theme], d: `M${x + a},${y}H${right - b}${arc(b, right, y + b)}V${bottom - c}${arc(c, right - c, bottom)}H${x + d}${arc(d, x, bottom - d)}V${y + a}${arc(a, x + a, y)}Z` })
@@ -49,10 +61,16 @@ function words({ left, width, rtl, pieces }, line, font, { key, y, underline = f
   return h('text', { key, y, fontSize: line.size, style: { whiteSpace: 'pre', ...(rtl && { direction: 'rtl', unicodeBidi: 'bidi-override' }) } },
     pieces.map((piece, i) => {
       const { text, run } = piece, hidden = only && piece !== only
+      const first = !i && { x: onLayoutUnit(line.left + left) + (rtl ? width : 0) }
       return formatLayers(run, line, font, { underline, strike: false })
-        .reduceRight((child, { style }, depth) => h('tspan', { key: i, ...(!i && !depth && { x: line.left + left + (rtl ? width : 0) }), ...(hidden ? { fill: 'none' } : !inherit && linkPaint(run)), style }, child), text)
+        .reduceRight((child, { style }, depth) => h('tspan', { key: i, ...(!depth && first), ...(hidden ? { fill: 'none' } : !inherit && linkPaint(run)),
+          style }, child), text)
     }))
 }
+
+// WebKit lays the text shadow of SVG text in device pixels: half as wide on a 2x screen,
+// and not growing with the board. There the page's letters are copies, like their lines.
+export const copiedLetters = () => textEngine() === 'webkit'
 
 // Copies in the colour of the outline, behind what they are copies of. A picture holds
 // one of them and refers to it: a board full of labels would weigh twice as much.
@@ -64,13 +82,21 @@ function outlined(outline, key, drawn) {
   return [h('g', { key, ...named }, h('g', { transform: first }, h('g', { id }, drawn)), rest.map(transform => h('use', { key: transform, href: `#${id}`, transform })))]
 }
 
-// An underline leaves gaps around descenders, which only the browser knows. It is
-// drawn with its text, through a window of the right thickness.
+// An underline leaves gaps around descenders. Chromium draws it with its text, and only
+// it knows the gaps: it is shown through a window of the right thickness. WebKit's SVG
+// text draws another line than its page does, so that one is drawn as the page has it.
 function underlines(group, pieces, line, font, key, outline, inherit) {
-  const row = Math.round(line.top + line.baseline), y = row + underlineTop(line.size), height = lineThickness(line.size)
-  return pieces.filter(({ run, width }) => (run.underline || linked(run)) && width > 0).map(({ left, width }, i) => {
-    const x = line.left + left
-    return h('svg', { key: `${key}-${i}`, 'data-text-underline': '', 'aria-hidden': true, x, y, width, height, viewBox: `${x} ${y} ${width} ${height}`, ...(outline && { style: { textShadow: 'none' } }) }, words(group, line, font, { key: 'text', y: row, underline: true, inherit }))
+  const row = onPagePixel(line.top + line.baseline), under = underlineTop(line.size), y = row + under, height = lineThickness(line.size)
+  return pieces.filter(({ run, width }) => (run.underline || linked(run)) && width > 0).map(({ text, run, left, width }, i) => {
+    const x = line.left + left, named = { key: `${key}-${i}`, 'data-text-underline': '', 'aria-hidden': true }
+    if (textEngine() !== 'webkit') {
+      const window = { ...named, x, y, width, height, viewBox: `${x} ${y} ${width} ${height}`, ...(outline && { style: { textShadow: 'none' } }) }
+      return h('svg', window, words(group, line, font, { key: 'text', y: row, underline: true, inherit }))
+    }
+    // Letters in a right-to-left stretch are the system's, which are not known here.
+    const stretches = group.rtl ? [[0, width]] : underlineStretches(text, { ...runFace(run, font), size: line.size }, width, under, height)
+    const d = stretches.map(([from, to]) => `M${x + from},${y}h${to - from}v${height}h${from - to}z`).join('')
+    return h('path', { ...named, ...(!inherit && linkPaint(run)), d })
   })
 }
 
@@ -82,19 +108,21 @@ function strikes(pieces, line, font, key, inherit) {
 }
 
 // From back to front as the page has it: outlines, the line under, letters, the line
-// through with its own outline. In an exported picture letters are copied like their
-// lines: text shadows are no part of SVG, and where Chromium 146 draws them, it does
-// not enlarge them with the picture. On the page they have a text shadow, and the line
-// under them is drawn after, or their shadow would cut it.
+// through. Chromium's line through has an outline of its own, WebKit's page gives it
+// none (#709). In an exported picture letters are copied like their lines: text shadows
+// are no part of SVG, and where Chromium 146 draws them, it does not enlarge them with
+// the picture. On the page they have a text shadow, and the line under them is drawn
+// after, or their shadow would cut it.
 function paintPieces(group, pieces, line, font, key, outline) {
   const y = baselineOf(line), only = pieces.length < group.pieces.length ? pieces[0] : undefined, plain = outline ? pieces.filter(({ run }) => !run.highlight) : []
   const copy = (name, drawn) => outlined(outline, `${key}-${name}-outline`, drawn)
   const under = underlines(group, pieces, line, font, `${key}-underline`, outline), text = words(group, line, font, { key: `${key}-text`, y, only })
+  const shadowed = outline && !outline.id && !copiedLetters()
   return [
     ...copy('underline', underlines(group, plain, line, font, 'line', outline, true)),
-    ...(outline?.id && plain.length ? copy('text', [words(group, line, font, { key: 'text', y, inherit: true, only })]) : []),
-    ...(outline && !outline.id ? [text, ...under] : [...under, text]),
-    ...copy('strike', strikes(plain, line, font, 'line', true)), ...strikes(pieces, line, font, `${key}-strike`),
+    ...(!shadowed && plain.length ? copy('text', [words(group, line, font, { key: 'text', y, inherit: true, only })]) : []),
+    ...(shadowed ? [text, ...under] : [...under, text]),
+    ...(textEngine() === 'webkit' ? [] : copy('strike', strikes(plain, line, font, 'line', true))), ...strikes(pieces, line, font, `${key}-strike`),
   ]
 }
 

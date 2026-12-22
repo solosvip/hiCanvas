@@ -153,7 +153,8 @@ test('文字对象的列表不随对齐移动，图形标签整块收窄后再�
   const widest = Math.max(...label('start').lines.map(line => line.indent + line.alignWidth))
   for (const align of ['start', 'middle', 'end']) {
     const result = label(align), start = { start: 16, middle: (400 - widest) / 2, end: 384 - widest }[align]
-    near(result.x, start); near(result.w, widest, 1e-6)
+    // WebKit's page rounds widths to 64ths before centring.
+    near(result.x, start, align === 'start' ? 1e-9 : 1 / 32); near(result.w, widest, 1 / 32)
     for (const line of result.lines) near(line.left, line.indent)
   }
   // 有任何一行折行时标签占满可用宽度，列表贴左内边距。
@@ -167,7 +168,15 @@ test('收窄的标签里，短段落按标签对齐方式落位，右到左段�
   const start = place('start'), [long, short, hebrew] = start.lines
   near(long.left, 0); near(short.left, 0); near(hebrew.left, start.w - hebrew.alignWidth)
   const end = place('end'); near(end.lines[1].left, end.w - end.lines[1].alignWidth); near(end.lines[2].left, 0)
-  const middle = place('middle'); for (const line of middle.lines) near(line.left, (middle.w - line.alignWidth) / 2)
+  const middle = place('middle'); for (const line of middle.lines) near(line.left, (middle.w - line.alignWidth) / 2, 1 / 32)
+})
+
+test('WebKit 里居中标签的每一行从 64 分之一点起，和画面上的行一样；Chromium 按精确值居中', () => {
+  const label = () => geoLabelLayout({ font: 'sans', size: 'l', scale: 1, w: 360, h: 320, growY: 0, align: 'middle', verticalAlign: 'middle',
+    richText: doc(p(t('Under Strike Code')), p(t('Link next minimum'))) })
+  const starts = () => { const { x, lines } = label(); return lines.map(line => x + line.left) }
+  for (const start of starts()) assert.ok(Number.isInteger(start * 64), String(start))
+  inChromium(() => { const exact = label().lines.map(line => (360 - line.alignWidth) / 2); starts().forEach((start, i) => near(start, exact[i])) })
 })
 
 test('便签、图形、连线与文字对象共用同一套断行和格式', () => {

@@ -92,12 +92,16 @@ export function layoutText(text, options = {}) {
 // that box whatever the alignment, and right-to-left text ends at its right.
 export function placeLines(layout, { left = 0, right, top = 0, align, fit = false }) {
   const side = align?.startsWith('middle') ? 'middle' : align?.startsWith('end') ? 'end' : 'start'
-  const box = fit && !layout.lines.some(line => line.wrapped) ? Math.min(right - left, layout.w) : right - left
-  const boxLeft = side === 'start' ? left : side === 'end' ? right - box : (left + right - box) / 2
+  // WebKit's page rounds the widths of a label and its lines up to 64ths of a unit, and
+  // centres them down to 64ths: a picture of it starts where it does (#709).
+  const inLayoutUnits = fit && textEngine() === 'webkit'
+  const up = value => inLayoutUnits ? Math.ceil(value * 64 - 1e-6) / 64 : value, down = value => inLayoutUnits ? Math.floor(value * 64 + 1e-6) / 64 : value
+  const box = fit && !layout.lines.some(line => line.wrapped) ? Math.min(right - left, up(layout.w)) : right - left
+  const boxLeft = side === 'start' ? left : side === 'end' ? right - box : down((left + right - box) / 2)
   return layout.lines.map(line => {
     const towardsLeft = (side === 'end') === (line.direction === 'rtl')
     const x = line.list ? boxLeft + line.indent
-      : side === 'middle' ? (left + right - line.alignWidth) / 2
+      : side === 'middle' ? boxLeft + down((box - up(line.alignWidth)) / 2)
         : towardsLeft ? boxLeft : (side === 'end' ? right : boxLeft + box) - line.alignWidth
     return { ...line, left: x, top: top + line.top, ...(line.markers && { markers: line.markers.map(marker => ({ ...marker, x: boxLeft + marker.x, top: top + marker.top })) }) }
   })

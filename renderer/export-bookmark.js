@@ -4,6 +4,7 @@ import { cardRadius } from './text-tokens.js'
 import { cardPaint } from './palette.js'
 import { alphaFill } from './card-shadow.js'
 import { brokenLines, INHERITED_TEXT } from './dom-lines.js'
+import { onPagePixel } from './text-svg.js'
 
 // What the card looks like once the browser has laid it out, in the card's own
 // pixels. The browser moves boxes and baselines to whole ones, and so do we.
@@ -18,7 +19,8 @@ export function measureBookmark(doc, host, markup, { w, h: height }) {
   try {
     const card = container.firstElementChild, origin = card.getBoundingClientRect(), context = doc.createElement('canvas').getContext('2d')
     const find = name => card.querySelector(`[data-bookmark-${name}]`), style = node => doc.defaultView.getComputedStyle(node)
-    const place = rect => ({ x: Math.round(rect.left - origin.left), y: Math.round(rect.top - origin.top), right: Math.round(rect.right - origin.left), bottom: Math.round(rect.bottom - origin.top) })
+    const place = rect => ({ x: onPagePixel(rect.left - origin.left), y: onPagePixel(rect.top - origin.top),
+      right: onPagePixel(rect.right - origin.left), bottom: onPagePixel(rect.bottom - origin.top) })
     const box = node => node && place(node.getBoundingClientRect())
     const result = { area: find('preview') && { ...box(find('preview')), kind: find('preview').dataset.bookmarkPreview }, copy: box(find('copy')), icons: [], texts: [], lang: doc.documentElement.lang || undefined }
     for (const node of card.querySelectorAll('[data-bookmark-link-icon], [data-bookmark-favicon]')) result.icons.push({ kind: node.dataset.bookmarkFavicon === undefined ? 'link' : 'favicon', ...box(node) })
@@ -46,7 +48,8 @@ export function measureBookmark(doc, host, markup, { w, h: height }) {
         let letters = cut ? line.letters.filter(letter => letter.right + ellipsis <= at.right + .01) : line.letters
         while (letters.at(-1)?.text === ' ') letters = letters.slice(0, -1)
         const left = line.left - origin.left
-        result.texts.push({ x: left, y: Math.round(line.top - origin.top + ascent), size: parseFloat(font.fontSize), weight: font.fontWeight, family: font.fontFamily, text: letters.map(letter => letter.text).join(''),
+        result.texts.push({ x: left, y: onPagePixel(line.top - origin.top + ascent), size: parseFloat(font.fontSize), weight: font.fontWeight,
+          family: font.fontFamily, text: letters.map(letter => letter.text).join(''),
           ...(cut && { ellipsis: letters.length ? letters.at(-1).right - origin.left : left }) })
       })
     }

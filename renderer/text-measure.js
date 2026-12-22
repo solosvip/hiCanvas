@@ -73,6 +73,11 @@ function shapedWidth(face, text, { hebrew, tabular } = {}, length = text.length)
   return face.widths.get(key)
 }
 
+const painted = cluster => cluster.replace(/[\uFE00-\uFE0F]/gu, '')
+// Whether the canvas's own font draws a cluster; what it does not, the system fills in.
+const covers = (f, cluster) => !isArabic(cluster) && cluster !== '\t' && !isColourEmoji(cluster)
+  && [...painted(cluster).normalize('NFC')].every(c => f.covered.has(c.codePointAt(0)))
+
 // `end` measures only the text before it, in the context of all of it. `base` is
 // the font of the block around the text: Chromium places tab stops by its space.
 export function measureText(source, options = {}) {
@@ -92,8 +97,8 @@ export function measureText(source, options = {}) {
     run = ''; word = []
   }
   for (const { text: cluster, start } of textSegments(text)) {
-    const visible = cluster.replace(/[\uFE00-\uFE0F]/gu, ''), arabic = isArabic(cluster), silent = /^[\r\n\u00ad\u200b\u200c\u200d\u2060\ufeff]+$/u.test(cluster)
-    const covered = !arabic && !silent && cluster !== '\t' && !isColourEmoji(cluster) && [...visible.normalize('NFC')].every(c => f.covered.has(c.codePointAt(0)))
+    const visible = painted(cluster), arabic = isArabic(cluster), silent = /^[\r\n\u00ad\u200b\u200c\u200d\u2060\ufeff]+$/u.test(cluster)
+    const covered = !silent && covers(f, cluster)
     if (cut < 0 && start >= end) cut = run.length
     if (cut >= 0 && (!run || !covered && !silent)) break
     if (arabic) { if (run) flush(); word.push(cluster); continue }
@@ -123,6 +128,30 @@ export function measureText(source, options = {}) {
   if (measured.size >= 8192) measured.delete(measured.keys().next().value)
   measured.set(key, result)
   return result
+}
+
+// The glyphs the canvas's own fonts draw for a text, each with its origin in CSS px
+// from the start of the text. What the system fills in has no outline here.
+export function textGlyphs(text, options) {
+  const f = face(options), scale = options.size / f.units, glyphs = []
+  let run = '', from = 0
+  const flush = () => {
+    if (!run) return
+    let x = measureText(text.slice(0, from), options).width
+    const { glyphs: drawn, positions } = f.font.layout(run)
+    drawn.forEach((glyph, i) => {
+      glyphs.push({ glyph, x: x + positions[i].xOffset * scale, scale })
+      x += positions[i].xAdvance * scale
+    })
+    run = ''
+  }
+  for (const { text: cluster, start } of textSegments(text)) {
+    if (!covers(f, cluster)) { flush(); continue }
+    if (!run) from = start
+    run += painted(cluster)
+  }
+  flush()
+  return glyphs
 }
 
 // Content area of one font at a CSS size. Chromium rounds ascent and descent to
