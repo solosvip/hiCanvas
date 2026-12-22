@@ -70,8 +70,11 @@ export function attachCanvasInput(host, interaction, { onError = () => {}, mac, 
     animation = keys.requestAnimationFrame(time => { animation = null; send({ type: 'frame', time }) })
   }
   // The editor's time never goes back; the event's own goes with it, for judging how quick it was (#747).
+  // A press counts from now, when the editor is given it: what waits on it held still (long-press.js) would
+  // take the time a stuck page kept it for time it was held, and a click for a drag (#760).
   function send(input) {
-    lastTime = Math.max(lastTime, Number.isFinite(input.time) ? input.time : lastTime)
+    const given = input.type === 'pointer_down' ? keys.performance?.now?.() : undefined
+    lastTime = Math.max(lastTime, ...[input.time, given].filter(Number.isFinite))
     let result
     try {
       result = interaction.dispatch({ ...input, time: lastTime, ...(lastTime > input.time && { eventTime: input.time }) })

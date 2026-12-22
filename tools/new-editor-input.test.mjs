@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { attachCanvasInput } from '../src/new-editor/input.js'
 import { createClickCounter } from '../engine/interaction/click-count.js'
 import { normalizeInput } from '../engine/interaction/input.js'
+import { createLongPress } from '../engine/interaction/long-press.js'
 
 // The window's input on a stand-in window: what reaches the editor for each press (#400).
 function setup({ mac, leavesKey, document = {} }) {
@@ -231,5 +232,31 @@ test('两下真的隔了超过 400 毫秒，时间被同一帧抬到一起也不
     f.frame(3000)
     assert.equal(f.click(2000), 1)
     assert.equal(f.click(2600), 1)
+  } finally { f.dispose() }
+})
+
+// Seen on a GitHub Mac, 2026-12-22 (#760): a page stuck for 1.3 s was then given a press and, one frame
+// later, its release, 1 ms apart as they happened. That frame took the press for one held half a second,
+// and the click for a drag. Waiting is counted from when the editor is given the press.
+test('页面卡住以后才收到的按下，不把卡住的时间算成按住不放；真按住半秒仍开始拖（#760）', () => {
+  const f = setup({ mac: false }), press = createLongPress()
+  let clock = 9584
+  f.keys.performance = { now: () => clock }
+  const give = (type, at) => {
+    f.fire(type, { at, buttons: type === 'pointerdown' ? 1 : 0 })
+    const input = normalizeInput(f.sent[0])
+    press.observe(input, true)
+    return [input.time, input.eventTime]
+  }
+  try {
+    f.frame(8316)
+    assert.deepEqual(give('pointerdown', 8303), [9584, 8303])
+    assert.equal(press.due(9600), false)
+    assert.deepEqual(give('pointerup', 8304), [9584, 8304])
+    assert.equal(press.waiting, false)
+    clock = 20000
+    give('pointerdown', 19999)
+    assert.equal(press.due(20499), false)
+    assert.equal(press.due(20500), true)
   } finally { f.dispose() }
 })
