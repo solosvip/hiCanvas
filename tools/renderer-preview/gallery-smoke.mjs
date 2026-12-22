@@ -1,4 +1,4 @@
-import { readFile, writeFile } from 'node:fs/promises'
+import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { resolveEmbedUrl } from '../../model/index.js'
@@ -40,23 +40,38 @@ async function resize(window, width, height) {
   await run(window, nextFrames)
 }
 
-// A provider's page a frame asks for is answered with the local fake page under the provider's own
-// address: electron.mjs sent it there by a redirect, which Playwright cannot answer an ask with.
+// A provider's page a frame asks for sends the frame on to the local fake page, which is then the
+// preview's own: the external probe reads into it. electron.mjs redirected the request itself, which
+// Playwright cannot do in WebKit.
 async function providerPages(origin) {
   const sources = new Map(externalSamples.flatMap(sample => {
     const src = resolveEmbedUrl(sample.input)?.src
     return src ? [[new URL(src).href.split('#')[0], sample.id]] : []
   }))
-  const fake = await readFile(new URL('./fake-embed.html', import.meta.url), 'utf8')
   const simulated = []
   const serve = window => window.context.route(url => sources.has(url.href.split('#')[0]), route => {
     const request = route.request()
     if (!request.isNavigationRequest() || request.frame() === window.playwright.mainFrame()) return route.fallback()
     const service = sources.get(request.url().split('#')[0])
-    simulated.push({ service, source: request.url(), local: `${origin}/tools/renderer-preview/fake-embed.html?service=${service}` })
-    return route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fake })
+    const local = `${origin}/tools/renderer-preview/fake-embed.html?service=${service}`
+    simulated.push({ service, source: request.url(), local })
+    return route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: `<script>location.replace(${JSON.stringify(local)})</script>` })
   })
-  return { serve, simulated }
+  return { serve, simulated, origins: [...new Set([...sources.keys()].map(source => new URL(source).origin))] }
+}
+
+// The embed probes ask each frame who it is until it answers, and check that they cannot reach into a
+// generated page: WebKit says so in the console, where Chromium says nothing. Taken out of the errors by
+// their exact words, only for the addresses of generated pages and of the sampled providers (their
+// frames are not the preview's until the fake page arrives), and kept with the section's sample.
+export function frameProbeSaid(errors, from, own, providerOrigins) {
+  const literal = text => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const generated = 'http://[a-f0-9]{48}\\.localhost:\\d+', stranger = [generated, ...providerOrigins.map(literal)].join('|')
+  const unready = new RegExp(`^Unable to post message to ${generated}\\. Recipient has origin ${literal(own)}\\.\\s*$`)
+  const refused = new RegExp(`^Uncaught Blocked a frame with origin "http:[^"]*127\\.0\\.0\\.1:\\d+" from accessing a frame with origin "(${stranger})"\\.`)
+  const fresh = errors.slice(from), said = fresh.filter(message => unready.test(message) || refused.test(message))
+  errors.splice(from, fresh.length, ...fresh.filter(message => !said.includes(message)))
+  return said
 }
 
 // A navigating frame may not have parsed its root yet. Exercise that state deliberately; a failure
@@ -97,8 +112,8 @@ async function countSection(window, initial, count, output) {
   return { count, initial, pan: pan.camera, zoom: zoom.camera, cameraLayout, frameTitles, compositing, cameraGeometry }
 }
 
-async function gallerySection(createWindow, window, initial, gallery, output) {
-  const count = galleryCounts[gallery]
+async function gallerySection({ createWindow, errors, providerOrigins }, window, initial, gallery, output) {
+  const before = errors.length, count = galleryCounts[gallery]
   const type = gallery === 'images' ? 'image' : gallery.startsWith('note-') ? 'note' : gallery === 'frame-titles' ? 'frame' : 'geo'
   const complete = gallery === 'embeds' ? initial.counts.embed === 6 && initial.counts.bookmark === 1
     : gallery === 'bookmarks' ? initial.counts.bookmark === 9
@@ -128,6 +143,8 @@ async function gallerySection(createWindow, window, initial, gallery, output) {
   const notePaint = painted ? await probe(window, 'note-probe', `checkNoteGallery('${gallery}')`) : undefined
   const bookmarks = gallery === 'bookmarks' ? await probe(window, 'bookmark-probe', 'runBookmarkProbe()') : undefined
   const external = gallery === 'external' ? await probe(window, 'external-probe', 'runExternalProbe()') : undefined
+  const framed = gallery === 'embeds' || gallery === 'external'
+  const said = framed ? frameProbeSaid(errors, before, new URL(window.webContents.getURL()).origin, providerOrigins) : undefined
   if (['embeds', 'bookmarks', 'external'].includes(gallery)) {
     await resize(window, 390, 800)
     await run(window, `window.__HICANVAS_RENDERER_PREVIEW__.resetCamera({x: 15, y: 180, z: ${gallery === 'external' ? .13 : .26}})`)
@@ -135,7 +152,7 @@ async function gallerySection(createWindow, window, initial, gallery, output) {
     await picture(window, output, `${gallery}-narrow.png`)
   }
   const connections = gallery === 'bindings' ? await probe(window, 'arrow-probe', 'runConnectionProbe()') : undefined
-  return { gallery, initial, images, geometry, embeds, bookmarks, external, connections, handDrawn, notes, titles, notePaint, cameraGeometry }
+  return { gallery, initial, images, geometry, embeds, said, bookmarks, external, connections, handDrawn, notes, titles, notePaint, cameraGeometry }
 }
 
 async function strokeSection(window, initial, gallery, output) {
@@ -168,10 +185,10 @@ const editing = {
 
 // Every section of `manifest.counts` and `manifest.galleries`, each in a new window; its sample is kept
 // as soon as it passes.
-export async function gallerySmoke({ createWindow, manifest, samples }) {
+export async function gallerySmoke({ createWindow, manifest, samples, errors }) {
   const { url, output, counts, galleries } = manifest
   const providers = await providerPages(new URL(url).origin)
-  const clock = caseClock('renderer-smoke')
+  const clock = caseClock('renderer-smoke'), shared = { createWindow, errors, providerOrigins: providers.origins }
   async function section(name, query, work, prepare) {
     clock.start(name)
     const window = await createWindow(String(name))
@@ -183,7 +200,7 @@ export async function gallerySmoke({ createWindow, manifest, samples }) {
   }
   for (const count of counts) await section(`count-${count}`, `count=${count}`, (window, initial) => countSection(window, initial, count, output))
   for (const gallery of Object.keys(galleryCounts).filter(name => galleries.includes(name))) {
-    await section(gallery, `gallery=${gallery}`, (window, initial) => gallerySection(createWindow, window, initial, gallery, output))
+    await section(gallery, `gallery=${gallery}`, (window, initial) => gallerySection(shared, window, initial, gallery, output))
   }
   // A share of the regression opens only its own galleries (#321). Each is named in
   // smoke-sections.mjs, or a split run would leave it out: one that is not stops the run.

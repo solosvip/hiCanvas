@@ -42,6 +42,29 @@ export async function cameraLayoutProbe(window, selected = false) {
     const moved = await camera()
     check(moved.x !== pan.x && moved.y !== pan.y, '布局回归检查的真实中键没有改变平移')
     const after = await metrics(), layouts = after.LayoutCount - before.LayoutCount
+    if (layouts && window.playwright) {
+      const { timelineDuring } = await import('../webkit-inspect.mjs')
+      const seen = []
+      const one = async (name, work) => {
+        const records = await timelineDuring(window.playwright, work)
+        const kept = records.filter(record => /Layout/.test(record.type))
+        seen.push([name, kept.map(record => [record.type, record.data?.root, record.stackTrace])])
+      }
+      await one('idle', async () => { await frames(); await delay(300) })
+      for (const deltaY of [-3, 3]) {
+        await one(`wheel ${deltaY}`, async () => {
+          contents.sendInputEvent({ type: 'mouseWheel', x: 640, y: 400, deltaX: 0, deltaY, modifiers: ['control'], canScroll: true })
+          await frames(); await delay(400)
+        })
+      }
+      await one('pan', async () => {
+        contents.sendInputEvent({ type: 'mouseDown', x: 640, y: 400, button: 'middle', clickCount: 1 })
+        contents.sendInputEvent({ type: 'mouseMove', x: 680, y: 430, button: 'middle', modifiers: ['middleButtonDown'] })
+        contents.sendInputEvent({ type: 'mouseUp', x: 680, y: 430, button: 'middle', clickCount: 1 })
+        await frames()
+      })
+      console.error('LAYOUTS', layouts, JSON.stringify(seen).slice(0, 6000))
+    }
     check(layouts === 0, `相机平移缩放触发了 ${layouts} 次布局；静态内容不应逐帧重排`)
     return { selected, cameraLayouts: layouts }
   } finally { contents.debugger.detach() }
