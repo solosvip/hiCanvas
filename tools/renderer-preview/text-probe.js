@@ -63,7 +63,8 @@ export async function runTextProbe() {
     check(JSON.stringify(store.get(text.id).props.richText) === JSON.stringify(tabbed.props.richText), '显示规范化不应修改原始文字记录')
     const editable = document.createElement('div'); editable.contentEditable = 'true'; host.querySelector('[data-canvas-renderer]').append(editable)
     const editingStyle = getComputedStyle(editable)
-    check(editingStyle.textSpacingTrim === 'space-all' && editingStyle.textAutospace === 'no-autospace', '编辑态未明确关闭标点挤压和自动加距')
+    // WebKit has no text-spacing-trim and squeezes no punctuation (#718); where the property is, it has to be off.
+    check((editingStyle.textSpacingTrim ?? 'space-all') === 'space-all' && editingStyle.textAutospace === 'no-autospace', '编辑态未明确关闭标点挤压和自动加距')
     editable.remove()
     return { mixedTextAndEmptyLines: true, naturalLineWidths: true, cameraDoesNotMeasure: true, editingSpacing: true, scaledBounds: true, textRecordUpdates: true, frameTitle: true }
   } finally { view.unmount(); host.remove() }

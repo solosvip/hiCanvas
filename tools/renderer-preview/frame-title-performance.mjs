@@ -1,9 +1,34 @@
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { checkTitleLayoutTrace } from './title-layout-guard.mjs'
+import { timelineDuring } from '../webkit-inspect.mjs'
+import { checkTitleLayoutRoots } from './title-layout-guard.mjs'
 
 const modulePath = '/tools/renderer-preview/frame-title-performance.js'
-export async function measureFrameTitlePerformance(contents, output) {
+const nextFrames = 'new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))'
+
+// One title's width written as a zoom writes it, and put back. WebKit lays the whole page out once
+// two places ask at the same time, so each title is asked alone (#718).
+async function isolation(window, evaluate) {
+  const boxes = await evaluate(`[...document.querySelectorAll('[data-frame-title-root]')].map(root => {
+    const { left, top, right, bottom } = root.getBoundingClientRect(); return { left, top, right, bottom } })`)
+  if (boxes.length !== 50) throw new Error(`标题性能合成规模不符：${boxes.length} 个标题框`)
+  const title = index => `document.querySelectorAll('[data-frame-title-root] > [data-frame-title]')[${index}]`
+  let layouts = 0
+  for (const [index, box] of boxes.entries()) {
+    const width = await evaluate(`${title(index)}.style.width`)
+    const narrower = `${Math.max(1, parseFloat(width) - 9)}px`
+    const records = await timelineDuring(window.playwright, () => evaluate(`(${title(index)}.style.width = '${narrower}', ${nextFrames})`))
+    await evaluate(`(${title(index)}.style.width = '${width}', ${nextFrames})`)
+    layouts += checkTitleLayoutRoots(records, box)
+  }
+  return { isolatedTitles: boxes.length, titleLayouts: layouts }
+}
+
+// 50 frame titles over 5000 shapes while the camera zooms: the titles follow by their own writes (the
+// page's guard throws if a shape is read or anything else written), and a title written alone lays
+// out nothing outside itself. Frame rates and layout times are kept, not judged.
+export async function measureFrameTitlePerformance(window, output) {
+  const contents = window.webContents
   const evaluate = code => contents.executeJavaScript(code)
   const call = code => evaluate(`import('${modulePath}').then(module => ${code})`)
   const count = await call('module.mountTitleWorkload()'), samples = []
@@ -18,38 +43,25 @@ export async function measureFrameTitlePerformance(contents, output) {
       samples.push({ ...sample, layouts: after.LayoutCount - before.LayoutCount, layoutMs: (after.LayoutDuration - before.LayoutDuration) * 1000 })
     }
     await writeFile(join(output, 'frame-title-samples.json'), JSON.stringify({ ...count, samples }, null, 2))
-    // Layout roots / invalidations are retained for inspection, with backend IDs
-    // of titles and all their descendants so the guard can identify their scope.
-    const document = await contents.debugger.sendCommand('DOM.getDocument', { depth: -1 })
-    const allowed = new Set()
-    const walk = (node, inTitle = false) => {
-      const attrs = node.attributes || []
-      const title = inTitle || attrs.includes('data-frame-title-root')
-      if (title) allowed.add(node.backendNodeId)
-      for (const child of node.children || []) walk(child, title)
-    }
-    walk(document.root)
-    const events = []
-    let complete
-    const done = new Promise(resolve => { complete = resolve })
-    const message = (_event, method, params) => {
-      if (method === 'Tracing.dataCollected') events.push(...params.value)
-      if (method === 'Tracing.tracingComplete') complete()
-    }
-    contents.debugger.on('message', message)
-    try {
-      await call('module.prepareTitleFrames(false)')
-      await contents.debugger.sendCommand('Tracing.start', { categories: 'devtools.timeline,disabled-by-default-devtools.timeline,disabled-by-default-devtools.timeline.invalidationTracking,cc', transferMode: 'ReportEvents' })
-      await call('module.runTitleFrames({frames:30,prepared:true})')
-      await contents.debugger.sendCommand('Tracing.end'); await done
-    } finally { contents.debugger.off('message', message) }
-    await writeFile(join(output, 'frame-title-layout-trace.json'), JSON.stringify({ allowedTitleBackendIds: [...allowed], traceEvents: events }))
-    const isolation = checkTitleLayoutTrace(events, allowed)
+    await call('module.prepareTitleFrames(false)')
+    const records = await timelineDuring(window.playwright, () => call('module.runTitleFrames({frames:30,prepared:true})'))
+    await writeFile(join(output, 'frame-title-layout-trace.json'), JSON.stringify({ records }))
+    await call('module.prepareTitleFrames(false)')
+    const isolated = await isolation(window, evaluate)
     const visible = samples.filter(sample => !sample.hidden), hidden = samples.filter(sample => sample.hidden)
     const median = values => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)]
     const ratio = median(visible.map(sample => sample.fps)) / median(hidden.map(sample => sample.fps))
-    const slices = names => events.filter(event => event.ph === 'X' && names.includes(event.name))
-    const activity = names => { const matching = slices(names); return { slices: matching.length, sumMs: matching.reduce((sum, event) => sum + (event.dur || 0), 0) / 1000 } }
-    return { ...count, baseline: 'same records and frame bodies; title display:none; 50 subscriptions retained; diagnostic ratio only, not acceptance threshold', samples, fpsRatio: ratio, trace: { ...isolation, allowedTitleBackendIds: allowed.size, activities: { layout: activity(['Layout']), style: activity(['UpdateLayoutTree', 'RecalculateStyles']), paint: activity(['Paint']), raster: activity(['RasterTask']) }, activityUnits: 'sum of slice wall durations in ms; parallel raster threads may overlap' } }
+    const activity = types => {
+      const matching = records.filter(record => types.includes(record.type))
+      return { slices: matching.length, sumMs: matching.reduce((sum, record) => sum + ((record.endTime ?? record.startTime) - record.startTime) * 1000, 0) }
+    }
+    return {
+      ...count, baseline: 'same records and frame bodies; title display:none; 50 subscriptions retained; diagnostic ratio only, not acceptance threshold',
+      samples, fpsRatio: ratio,
+      trace: {
+        ...isolated, activities: { layout: activity(['Layout']), style: activity(['RecalculateStyles']), paint: activity(['Paint']) },
+        activityUnits: 'sum of timeline record durations in ms, from WebKit’s inspector; it records no raster work',
+      },
+    }
   } finally { contents.debugger.detach(); await call('module.unmountTitleWorkload()') }
 }
