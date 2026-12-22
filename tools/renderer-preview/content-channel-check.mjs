@@ -76,9 +76,12 @@ try {
       opened.page.on('console-message', detail => { if (detail.level === 'error') errors.push(detail.message.slice(0, 500)) })
       await view.goto(`${url}/${board}`)
       const button = name => view.locator(`button[aria-label="${name}"]`), range = view.locator('input[aria-label="影片进度"]')
+      // A step that never comes leaves the page's picture and says what the page asked and complained of.
       const at = async (done, what) => {
         for (const end = Date.now() + 15000; Date.now() < end; await view.waitForTimeout(50)) if (await done()) return
-        throw new Error(`${kind} 影片：等不到${what}`)
+        await writeFile(join(output, `${kind}-failed.png`), await view.screenshot())
+        const frames = view.frames().map(frame => frame.url().slice(0, 100))
+        throw new Error(`${kind} 影片：等不到${what} ${JSON.stringify({ errors, blocked, frames })}`)
       }
       const time = () => range.evaluate(input => input.valueAsNumber)
       await at(() => button('播放影片').isEnabled().catch(() => false), '播放按钮可按')
