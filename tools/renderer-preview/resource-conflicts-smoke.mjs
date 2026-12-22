@@ -4,6 +4,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import assert from 'node:assert/strict'
 import { rasterFiles } from './image-fixtures.js'
 import { videoData } from './video-fixtures.js'
+import { stepLimits } from './resource-conflicts-steps.mjs'
 
 const check = (value, message) => { if (!value) throw new Error(message) }
 export async function prepareResourceConflictsProbe(context) {
@@ -12,23 +13,27 @@ export async function prepareResourceConflictsProbe(context) {
 }
 
 export async function resourceConflictsSmoke(window, output, probe, origin) {
-  const wc = window.webContents, evaluate = code => wc.executeJavaScript(code), requests = [], samples = []
-  const state = () => evaluate('window.__HICANVAS_RENDERER_PREVIEW__?.getState()')
+  const wc = window.webContents, requests = [], samples = [], { within, at, here } = stepLimits()
+  const evaluate = (code, step = code) => within(`页面脚本 ${step.replace(/\s+/g, ' ').slice(0, 80)}`, wc.executeJavaScript(code))
+  const stateCode = 'window.__HICANVAS_RENDERER_PREVIEW__?.getState()'
+  const state = () => evaluate(stateCode, '读状态')
   const gate = 'window.__HICANVAS_RESOURCE_CONFLICTS_PROBE__', otherId = 'shape:resource-conflicts-other'
-  const flush = () => evaluate('new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))')
+  const flush = () => evaluate('new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))', '两帧画面 requestAnimationFrame')
   const mod = process.platform === 'darwin' ? 'meta' : 'control'
   let board, targetId, pageId
   async function until(predicate, label) {
     const end = Date.now() + 15000
     while (Date.now() < end) { const s = await state(); if (s?.error) throw new Error(s.error); if (s && await predicate(s)) return s; await delay(20) }
-    throw new Error(`${label}超时：${JSON.stringify(await state()).slice(0, 1000)}`)
+    throw new Error(`${here()}：${label}超时：${JSON.stringify(await state()).slice(0, 1000)}`)
   }
-  async function read() {
+  const read = () => within('读合成板', readBoard())
+  async function readBoard() {
     const response = await fetch(`${origin}/api/canvas?conversation=${board.conversationId}`, { headers: { 'x-hicanvas-client': '1' } })
     check(response.ok, '合成板读取失败'); return response.json()
   }
   const files = () => readdir(join(output, 'data/canvas/conversations', board.conversationId, 'assets')).then(names => names.sort()).catch(error => { if (error.code === 'ENOENT') return []; throw error })
-  async function remote(commands) {
+  const remote = commands => within('远端改合成板', change(commands))
+  async function change(commands) {
     const response = await fetch(`${origin}/api/canvas/operations?conversation=${board.conversationId}`, {
       method: 'POST', headers: { 'content-type': 'application/json', 'x-hicanvas-client': '1', 'x-hicanvas-actor': 'remote:239' },
       body: JSON.stringify({ expectedRevision: (await read()).revision, operations: commands }),
@@ -73,7 +78,7 @@ export async function resourceConflictsSmoke(window, output, probe, origin) {
   }
   async function load(kind = 'image') {
     const gallery = kind === 'video' ? 'videos' : 'image-import'
-    board = await (await fetch(`${origin}/__renderer_fixture?gallery=${gallery}`)).json()
+    board = await within('准备合成板', fetch(`${origin}/__renderer_fixture?gallery=${gallery}`).then(response => response.json()))
     check(board.persistent && board.conversationId, '资源专项必须使用隔离持久化夹具')
     let current = await read()
     targetId = kind === 'image' ? 'shape:image-0' : Object.values(current.snapshot.store).find(r => r.typeName === 'shape' && r.type === 'video').id
@@ -82,7 +87,7 @@ export async function resourceConflictsSmoke(window, output, probe, origin) {
       { type: 'update', id: targetId, changes: { x: 100, y: 120 } },
       current.snapshot.store[otherId] ? { type: 'update', id: otherId, changes: { x: 1200 } } : { type: 'create_shape', id: otherId, shapeType: 'geo', x: 1200, y: 700 },
     ])
-    await window.loadURL(`${origin}/?gallery=${gallery}&edgeScrolling=0&reduceMotion=1&resourceConflicts=1`)
+    await within('打开页面', window.loadURL(`${origin}/?gallery=${gallery}&edgeScrolling=0&reduceMotion=1&resourceConflicts=1`))
     await until(s => s.ready && s.imageRecords || s.ready && s.videoRecords, '合成媒体加载')
     await evaluate("document.querySelector('#canvas').focus();window.__HICANVAS_RENDERER_PREVIEW__.resetCamera({x:0,y:0,z:1});void 0")
     const p = await evaluate(`(()=>{const r=document.querySelector('[data-shape-id="${targetId}"]').getBoundingClientRect();return{x:Math.round(r.x+r.width/2),y:Math.round(r.y+r.height/2)}})()`)
@@ -108,7 +113,7 @@ export async function resourceConflictsSmoke(window, output, probe, origin) {
   async function remember(label, details) {
     const boundary = await evaluate('({clipboard:window.__embedClipboardViolations,blocked:window.__shapeLinkAudit.blocked,opens:window.__shapeLinkAudit.opens})')
     check(Object.values(boundary).every(calls => calls.length === 0) && !probe.blocked.length && !probe.opens.length, '触碰系统剪贴板、弹窗或导航边界')
-    await writeFile(join(output, `${label}.png`), (await wc.capturePage()).toPNG())
+    await writeFile(join(output, `${label}.png`), (await within('截图', wc.capturePage())).toPNG())
     samples.push({ label, ...details, boundary })
     await writeFile(join(output, 'stages.json'), JSON.stringify({ guards: probe.proof, samples }, null, 2))
   }
@@ -125,6 +130,8 @@ export async function resourceConflictsSmoke(window, output, probe, origin) {
   }
   try {
     for (const action of ['copy', 'cut', 'paste']) for (const related of [false, true]) {
+      const label = `${action}-${related ? 'related-rejected' : 'unrelated-saved'}`
+      at(label)
       await load()
       let formats
       if (action === 'paste') { await clipboard('copy'); const copied = await until(s => !s.clipboardBusy && s.privateClipboard.writes === 1, '准备私有内容'); formats = copied.privateClipboard.formats }
@@ -141,8 +148,9 @@ export async function resourceConflictsSmoke(window, output, probe, origin) {
       if (related || action === 'copy') assert.deepEqual(saved.snapshot, changed.snapshot)
       else { check(saved.snapshot.store[otherId].x === 444, '覆盖无关远端对象'); await history(changed, saved) }
       if (action === 'copy') check(finished.privateClipboard.writes === (related ? 0 : 1), '复制拒绝后仍输出内容')
-      await remember(`${action}-${related ? 'related-rejected' : 'unrelated-saved'}`, { commits: action === 'copy' ? 0 : 1, undoRedo: !related && action !== 'copy', privateEvent: true })
+      await remember(label, { commits: action === 'copy' ? 0 : 1, undoRedo: !related && action !== 'copy', privateEvent: true })
     }
+    at('cut-private-write-failed')
     await load(); const before = await read()
     await arm('write', true); await clipboard('cut'); await paused('write'); await release()
     await until(s => !s.clipboardBusy && Boolean(s.lastError), '私有写失败')
@@ -150,6 +158,8 @@ export async function resourceConflictsSmoke(window, output, probe, origin) {
     await remember('cut-private-write-failed', { commits: 0, originalRetained: true })
 
     for (const kind of ['image', 'video']) for (const replace of [false, true]) for (const mode of ['unrelated', 'upload-related', 'commit-related', 'lost-receipt']) {
+      const label = `${kind}-${replace ? 'replace' : 'insert'}-${mode}`
+      at(label)
       await load(kind)
       const beforeFiles = await files(), related = mode.endsWith('-related'), lost = mode === 'lost-receipt', stage = mode === 'upload-related' ? 'upload' : 'commit'
       await arm(stage, lost); await privateFile(kind, replace); await paused(stage)
@@ -183,20 +193,27 @@ export async function resourceConflictsSmoke(window, output, probe, origin) {
         }
         check((await files()).length === beforeFiles.length + 1, '保存资源被误清理或产生额外文件')
         const added = Object.values(saved.snapshot.store).find(r => r.typeName === 'asset' && !changed.snapshot.store[r.id])
-        const asset = await fetch(new URL(added.props.src, origin))
+        const asset = await within('读保存的资源', fetch(new URL(added.props.src, origin)))
         check(asset.status === 200, '保存后的资源不可读')
-        assert.deepEqual(Buffer.from(await asset.arrayBuffer()), Buffer.from(kind === 'image' ? rasterFiles.png.base64 : videoData.mp4.split(',')[1], 'base64'))
+        const kept = Buffer.from(await within('读保存的资源内容', asset.arrayBuffer()))
+        assert.deepEqual(kept, Buffer.from(kind === 'image' ? rasterFiles.png.base64 : videoData.mp4.split(',')[1], 'base64'))
         await history(changed, saved)
         check(commits().length === 1, '保存或丢回执后自动补发了修改')
       }
-      await remember(`${kind}-${replace ? 'replace' : 'insert'}-${mode}`, { commits: count, uploadGuard: true, privateFile: true, undoRedo: !related, lostReceipt: lost, resourceFiles: (await files()).length })
+      const resourceFiles = (await files()).length
+      await remember(label, { commits: count, uploadGuard: true, privateFile: true, undoRedo: !related, lostReceipt: lost, resourceFiles })
     }
     return { samples, guards: probe.proof, native: probe.blocked, opens: probe.opens, systemClipboardUsed: false }
   } catch (error) {
-    await writeFile(join(output, 'failure-state.json'), JSON.stringify({ message: error.message, samples, requests, state: await state(), gate: await evaluate(`${gate}?.inspect()`), native: probe.blocked, opens: probe.opens }, null, 2))
+    // What can still be learnt. The page's own thread is asked past the queue a stuck step holds.
+    const ask = (step, work) => within(step, work, 5000).catch(late => late.message)
+    const alive = await ask('页面主线程', page.evaluate(() => document.visibilityState))
+    const left = { state: await ask('读状态', wc.executeJavaScript(stateCode)), gate: await ask('读闸门', wc.executeJavaScript(`${gate}?.inspect()`)) }
+    const found = { message: error.message, alive, samples, requests, ...left, native: probe.blocked, opens: probe.opens }
+    await writeFile(join(output, 'failure-state.json'), JSON.stringify(found, null, 2))
     throw error
   } finally {
-    await release().catch(() => {})
+    await within('放开闸门', release(), 3000).catch(() => {})
     page.off('request', asked)
     page.off('response', answered)
     page.off('requestfinished', received)

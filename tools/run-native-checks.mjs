@@ -68,7 +68,7 @@ const webkit = ['host', 'frame', 'eraser', 'actions', 'snapping', 'note', 'laser
   'connection-1', 'connection-2', 'connection-3', 'connection-4', 'draw', 'command-1', 'command-2', 'command-3', 'command-4',
   ...[1, 2, 3, 4, 5, 6, 7].map(part => `typing-${part}`), 'focus-1', 'focus-2', 'minimap', 'copy-image', 'print', 'clipboard', 'control-clipboard',
   'shape-links', 'record-conflicts', 'resource-conflicts',
-  'bookmark-media', 'annotation', 'slides', 'recorder', 'image', 'video', 'video-frames', 'outlines-1', 'outlines-2', 'outlines-3', 'details',
+  'embeds', 'bookmark-media', 'annotation', 'slides', 'recorder', 'image', 'video', 'video-frames', 'outlines-1', 'outlines-2', 'outlines-3', 'details',
   'ui-kit', 'toolbar', 'navigation', 'quick-actions', 'main-menu', 'preferences', 'shortcuts-dialog', 'context-menu', 'style-panel', 'image-toolbar',
   'video-toolbar', 'page-toolbar', 'slides-toolbar', 'link-dialog', 'film-bar', 'generation-panel', 'screen-reader', 'host-menu', 'slides-show',
   'draft-panel', 'film-panel', 'slides-panel', 'embed-dialog', ...englishIds]

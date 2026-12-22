@@ -1,10 +1,12 @@
-import { writeFile } from 'node:fs/promises'
+import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { externalSamples } from './external-samples.js'
+import { resolveEmbedUrl } from '../../model/index.js'
+import { createGistFixtures, routeGistFixtures } from './gist-fixtures.mjs'
 import { embedsInteractionSmoke } from './embeds-interaction-smoke.mjs'
 import { bookmarkMetadataSmoke } from './bookmark-metadata-smoke.mjs'
-import { resizeWindow } from './resize-window.mjs'
+import { resizePage, tabModifiers as tab } from './embeds-page.mjs'
 
 const check = (condition, message) => { if (!condition) throw new Error(message) }
 // The page's own clipboard and execCommand's copy, cut and paste throw, in the page and in each of its
@@ -84,10 +86,39 @@ export async function prepareEmbedsProbeWebKit(window) {
   return { ...proof, frames: [], guardErrors: [] }
 }
 
+// The embeds check's window, in WebKit (#622, #717). A provider's page asked for by a frame is answered with
+// the local fake page under the provider's own address, so nothing goes out; a redirect to the local one, as
+// Electron made, Playwright cannot send. There is no main process to lock, as Electron's had (its clipboard):
+// what the page could do outside itself is open a window, show a dialog, download or reach the network, and
+// each of those is shut and counted as blocked.
+export async function prepareEmbedsCheck({ createWindow, manifest }) {
+  const blocked = [], simulated = []
+  const window = await createWindow('embed-editing'), wc = window.webContents, page = window.playwright
+  const origin = new URL(manifest.url).origin
+  const sources = new Map(externalSamples.flatMap(sample => {
+    const src = resolveEmbedUrl(sample.input)?.src
+    return src ? [[new URL(src).href.split('#')[0], sample.id]] : []
+  }))
+  const fake = await readFile(new URL('./fake-embed.html', import.meta.url), 'utf8')
+  await window.context.route(url => sources.has(url.href.split('#')[0]), route => {
+    const request = route.request(), service = sources.get(request.url().split('#')[0])
+    if (!request.isNavigationRequest() || request.frame() === page.mainFrame()) return route.fallback()
+    simulated.push({ service, source: request.url(), local: `${origin}/tools/renderer-preview/fake-embed.html?service=${service}` })
+    return route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fake })
+  })
+  const fixtures = createGistFixtures()
+  await routeGistFixtures(window.context, fixtures)
+  wc.setWindowOpenHandler(({ url }) => { blocked.push(`new window ${url}`); return { action: 'deny' } })
+  page.on('dialog', dialog => { blocked.push(`dialog ${dialog.type()}`); dialog.dismiss().catch(() => {}) })
+  page.on('download', download => { blocked.push('download'); download.cancel().catch(() => {}) })
+  const browserProof = await prepareEmbedsProbeWebKit(window)
+  return { window, blocked, simulated, browserProof, fixtures }
+}
+
 // Ordinary native pointer/key input plus explicitly untrusted ClipboardEvents.
 // No real clipboard, provider page or input HTML is ever loaded.
-export async function embedsSmoke(window, output, { createWindow, runGist } = {}) {
-  const gist = await runGist(window, output, createWindow, prepareEmbedsProbe)
+export async function embedsSmoke(window, output, probe, { createWindow, runGist }) {
+  const gist = await runGist(window, output, createWindow, prepareEmbedsProbeWebKit)
   const wc = window.webContents, evaluate = code => wc.executeJavaScript(code)
   const state = () => evaluate('window.__HICANVAS_RENDERER_PREVIEW__.getState()')
   const stages = [], mod = process.platform === 'darwin' ? 'meta' : 'control'
@@ -95,8 +126,7 @@ export async function embedsSmoke(window, output, { createWindow, runGist } = {}
   const flush = () => evaluate('new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))')
   async function key(keyCode, modifiers = []) {
     wc.sendInputEvent({ type: 'keyDown', keyCode, modifiers })
-    // Electron's raw keyDown/Up omits the character event used by native form
-    // activation. Send the real carriage return, rather than calling click().
+    // The carriage return native form activation takes, rather than calling click().
     if (keyCode === 'Enter') wc.sendInputEvent({ type: 'char', keyCode: '\r', modifiers })
     wc.sendInputEvent({ type: 'keyUp', keyCode, modifiers }); await flush()
   }
@@ -106,7 +136,8 @@ export async function embedsSmoke(window, output, { createWindow, runGist } = {}
     await flush()
   }
   async function type(value) {
-    await key('Home'); await key('End', ['shift']); await key('Backspace')
+    // The field's words all chosen, then gone: Home and End scroll in WebKit on a Mac, as in Safari.
+    await key('A', [mod]); await key('Backspace')
     check(await evaluate('document.querySelector("[data-embed-action=url]").value===""'), '原生输入未清空旧网址')
     await wc.insertText(value); await flush()
     check(await evaluate(`document.querySelector('[data-embed-action=url]').value===${JSON.stringify(value)}`), '原生输入读回与网址不一致')
@@ -119,9 +150,9 @@ export async function embedsSmoke(window, output, { createWindow, runGist } = {}
   await until(s => s.embedEditing && !s.embedEditing.serviceId, '打开列表')
   check(await evaluate('document.querySelectorAll("[data-embed-action^=service-]").length===18 && !document.querySelector("[data-embed-action=service-G16]").disabled'), '服务列表或Gist状态错误')
   await capture('services-wide')
-  await resizeWindow(window, 520, 780); await flush(); await capture('services-narrow')
+  await resizePage(window, 520, 780); await flush(); await capture('services-narrow')
   check(await evaluate('(()=>{const d=document.querySelector("dialog[open]"),r=d.getBoundingClientRect();return r.x>=0&&r.right<=innerWidth&&r.y>=0&&r.bottom<=innerHeight})()'), '窄窗对话框越界')
-  await resizeWindow(window, 1280, 800); await flush()
+  await resizePage(window, 1280, 800); await flush()
   await click('[data-embed-action=service-G06]'); await until(s => s.embedEditing?.serviceId === 'G06', '选择Figma')
   await click('[data-embed-action=back]'); await until(s => s.embedEditing && !s.embedEditing.serviceId, '返回列表')
   await click('[data-embed-action=cancel]'); await until(s => !s.embedEditing, '取消')
@@ -137,12 +168,12 @@ export async function embedsSmoke(window, output, { createWindow, runGist } = {}
   await type('https://www.youtube.com/watch?v=synthetic83')
   await until(s => s.embedEditing?.valid, '有效网址')
   await capture('valid-url')
-  await key('Tab')
+  await key('Tab', tab)
   check(await evaluate('document.activeElement?.dataset.embedAction==="back"'), 'Tab没有到返回按钮')
   await key('Enter'); await until(s => s.embedEditing && !s.embedEditing.serviceId, '原生Enter返回')
   check((await state()).commitCalls === 0, '返回按钮Enter误提交')
   await click('[data-embed-action=service-G13]'); await type('https://www.youtube.com/watch?v=synthetic83')
-  await key('Tab'); await key('Tab'); await key('Tab')
+  await key('Tab', tab); await key('Tab', tab); await key('Tab', tab)
   check(await evaluate('document.activeElement?.dataset.embedAction==="cancel"'), 'Tab没有到取消按钮')
   await key('Enter'); await until(s => !s.embedEditing, '原生Enter取消')
   check((await state()).commitCalls === 0 && (await state()).revision === initial.revision, '取消按钮Enter误提交')
@@ -209,5 +240,10 @@ export async function embedsSmoke(window, output, { createWindow, runGist } = {}
   await record('complete'); await capture('paste-result')
   const interaction = await embedsInteractionSmoke(window, output)
   const bookmarks = await bookmarkMetadataSmoke(window, output)
-  return { stages, interaction, bookmarks, gist, syntheticClipboardEvents: true, systemClipboardCalls: 0, inputHtmlExecutions: 0, dialog: true, history: true, sameIdConversion: true, detachedFrames: true, bookmarkAssetUndo: true }
+  check(probe.simulated.some(item => item.service === 'G06' && item.local.endsWith('/tools/renderer-preview/fake-embed.html?service=G06')), '编码后的Figma没有指向本地假页')
+  return {
+    stages, interaction, bookmarks, gist, browserProof: probe.browserProof, simulated: probe.simulated,
+    syntheticClipboardEvents: true, systemClipboardCalls: 0, inputHtmlExecutions: 0,
+    dialog: true, history: true, sameIdConversion: true, detachedFrames: true, bookmarkAssetUndo: true,
+  }
 }
