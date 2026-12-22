@@ -253,3 +253,16 @@ test('真机检查：这台 Mac 上不在云端、没说 --where、--only、--sh
   const local = nativeChecks.filter(check => check.where === 'local')
   assert.ok(laneCount(local, {}, 10) > 1, '本机那几项分几路同时跑')
 })
+
+test('真机检查：Linux 上先把检查用的端口留出来；还是撞上了，失败时写明谁占着（#745）', () => {
+  for (const name of ['native', 'try']) {
+    const steps = job(name), reserve = steps.match(/ip_local_reserved_ports=(\d+)-(\d+)/)
+    assert.ok(reserve, `${name} 没有留端口`)
+    const [low, high] = reserve.slice(1).map(Number)
+    // The previews take 43300 and up; the runs count their ports up from 43400, one a lane.
+    assert.ok(low <= 43300 && high >= 43480, `${name} 留的 ${low}-${high} 盖不住检查用的端口`)
+    assert.ok(reserve.index < steps.indexOf('actions/checkout'), `${name} 要在拉代码、装依赖之前留`)
+    const told = new RegExp(`if: failure\\(\\) && runner\\.os == 'Linux'[^]*?EADDRINUSE[^]*?sport ge :${low} and sport le :${high}`)
+    assert.match(steps, told, `${name} 端口被占时要写明谁占着`)
+  }
+})
