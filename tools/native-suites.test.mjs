@@ -41,13 +41,13 @@ const contracts = [
   ['creationOnly', 'creation', 'gallery=creation&edgeScrolling=0', [['creation']]],
   ['selectionSemanticsOnly', 'selection-semantics', 'gallery=selection-semantics', [['selectionSemantics'], ['pick']]],
   ['keyboardOnly', 'keyboard', 'count=500', [['keyboard']]],
-  ['handlesOnly', 'handles', 'count=500', [['handles', 'cameraLayout']]],
+  ['handlesOnly', 'handles', 'count=500', [['handles']]],
   ['cameraOnly', 'camera', 'count=500', [['camera']], []],
   ['galleryOnly', 'gallery', 'gallery=shapes', [['gallery']]],
   ['contentSecurityOnly', 'content-security', '', [['content']]],
 ]
 
-test('书签媒体独立入口登记，不替代既有embeds；纯Node选择不加载Electron', () => {
+test('书签媒体独立入口登记，不替代既有embeds；纯Node选择不开浏览器', () => {
   const selected = selectNativeSuite({ bookmarkMediaOnly: true })
   assert.equal(selected?.key, 'bookmark-media')
   assert.equal(selected.query, 'gallery=bookmark-media&edgeScrolling=0')
@@ -117,12 +117,10 @@ async function fixture(t, options = {}) {
     webContents: { async executeJavaScript() { events.push(['state']); return options.state || { ready: true } } },
     destroy() { events.push(['destroy']) },
   }
-  const clipboard = { readText() { assert.fail('System clipboard must not be read by the runner') } }
   let currentWindow
   const context = {
-    manifest, samples, errors, blocked, clipboard,
+    manifest, samples, errors, blocked,
     createWindow(key) { events.push(['create', key]); currentWindow = window; return window },
-    async cameraLayoutProbe(selected) { calls.push(selected); return { selected, cameraLayouts: 0 } },
   }
   const suite = { flag: 'fixtureOnly', key: 'fixture', query: 'gallery=fixture&edgeScrolling=0', samples: [{ sample: async () => ({ checks: 1 }) }], report: ['runtime'] }
   return { context, suite, window, events, calls, directory, current: () => currentWindow, report: async () => JSON.parse(await readFile(manifest.result, 'utf8')) }
@@ -140,7 +138,6 @@ test('先公布当前窗口、准备再导航；每个字段顺序await，每个
   f.suite.prepare = async context => {
     assert.equal(f.current(), f.window)
     assert.equal(context.window, f.window)
-    assert.equal(context.clipboard, f.context.clipboard)
     f.events.push(['prepare'])
     return prepared
   }
@@ -179,12 +176,14 @@ test('camera报告不补runtime，带指纹的登记项回传当次sourceHash', 
   assert.equal((await hashed.report()).sourceHash, hashed.context.manifest.sourceHash)
 })
 
-test('同一sample内额外相机检查顺序执行，原字段仍在同一个对象中', async t => {
+test('同一sample里的几个字段顺序执行，都在同一个对象中', async t => {
   const f = await fixture(t)
-  f.suite.samples = [{ handles: async () => ({ undo: true }), cameraLayout: context => context.cameraLayoutProbe(true) }]
+  f.suite.samples = [{
+    first: async () => { await null; f.calls.push('first'); return { undo: true } }, second: () => { f.calls.push('second'); return { seen: 1 } },
+  }]
   await runNativeSuite(f.suite, f.context)
-  assert.deepEqual((await f.report()).samples, [{ handles: { undo: true }, cameraLayout: { selected: true, cameraLayouts: 0 } }])
-  assert.deepEqual(f.calls, [true])
+  assert.deepEqual((await f.report()).samples, [{ first: { undo: true }, second: { seen: 1 } }])
+  assert.deepEqual(f.calls, ['first', 'second'])
 })
 
 test('第二sample失败时第一sample仍可取证，当前窗口不被提前销毁', async t => {
@@ -377,19 +376,15 @@ test('报告保留pid/fingerprint原前缀及实际进程身份，native守卫�
   await assert.rejects(denied.report, { code: 'ENOENT' })
 })
 
-test('图片检查入表（#622）：准备时锁住 Electron 主进程的剪贴板，调用一次记一次并拒绝；在 WebKit 里没有主进程剪贴板，只装页面守卫', async () => {
+test('图片检查入表（#622）：没有主进程剪贴板可锁，准备时只装页面里的守卫', async () => {
   const suite = selectNativeSuite({ imagesOnly: true }), sent = []
   const window = {
     async loadURL(url) { sent.push(['load', url]) },
     webContents: { on() {}, debugger: { attach() {}, async sendCommand(method) { sent.push([method]) } } },
   }
-  const clipboard = { readText() { assert.fail('真的剪贴板不许读') }, writeText() { assert.fail('真的剪贴板不许写') } }
-  const prepared = await suite.prepare({ window, clipboard })
-  assert.throws(() => clipboard.readText(), /System clipboard blocked: readText/)
-  assert.deepEqual(suite.guardCalls({ prepared }), ['readText'])
+  await suite.prepare({ window })
   assert.deepEqual(sent.map(([what]) => what).slice(-1), ['Page.addScriptToEvaluateOnNewDocument'])
-  assert.deepEqual((await suite.prepare({ window })).clipboardCalls, [])
-  assert.equal(suite.guardKey, 'clipboardCalls')
+  assert.equal(suite.guardCalls, undefined)
 })
 
 test('画框标题量之前先等页面静下来：还在整页排版就接着等，一直不静就报红并说清还在做什么（#733）', async () => {

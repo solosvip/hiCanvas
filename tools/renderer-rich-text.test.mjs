@@ -24,7 +24,7 @@ const items = count => Array.from({ length: count }, (_, i) => li(p(t(`item ${i 
 const layout = (richText, rest) => textLayout({ font: 'sans', size: 'm', scale: 1, autoSize: true, w: 200, richText, ...rest })
 const markers = (richText, rest) => layout(richText, rest).lines.flatMap(line => line.markers || [])
 const near = (actual, expected, limit = 1e-9) => assert.ok(Math.abs(actual - expected) <= limit, `${actual} 应接近 ${expected}`)
-// Electron's pages until it goes: the same layout with Chromium's placement (#709).
+// A board opened in Chrome: the same layout with Chromium's placement (#709).
 const inChromium = run => { prepareNodeTextLayout({ engine: 'chromium' }); try { return run() } finally { prepareNodeTextLayout({ engine: 'webkit' }) } }
 
 test('七种行内格式各自成段，只在外观变化处分段，普通文字不带多余字段', () => {

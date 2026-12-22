@@ -40,8 +40,8 @@ export function lineReader(take) {
 // check's folders and port), `args` its own (a hicanvas: link). Resolves once the port is open.
 export async function openShell({ app, environment, args = [], env = process.env, timeout = 60000 }) {
   buildDevApp({ app, environment })
-  // Not Electron (tools/electron-launch.mjs): started as it starts Electron, without the windows of last time,
-  // so that after a kill macOS does not ask on the person's screen whether to reopen them.
+  // Started without the windows of last time, so that after a kill macOS does not ask on the
+  // person's screen whether to reopen them.
   const program = join(app, 'Contents', 'MacOS', 'hiCanvas')
   const child = spawn(program, ['-ApplePersistenceIgnoreState', 'YES', ...args], {
     env: { ...env, [controlMarker]: '1' }, stdio: ['pipe', 'pipe', 'pipe'],

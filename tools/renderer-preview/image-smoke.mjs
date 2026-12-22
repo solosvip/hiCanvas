@@ -14,7 +14,7 @@ export async function imageSmoke(window, output) {
   }
   const state = () => evaluate('window.__HICANVAS_RENDERER_PREVIEW__.getState()')
   const frame = () => evaluate('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))')
-  // Electron requires a native single-click count for DOM button activation.
+  // A press counts as a click, and activates a button, only with a click count.
   // Always send 1, including the second click; no host-derived double count
   // reaches the editor's input adapter.
   const pointer = async (type, x, y) => { contents.sendInputEvent({ type, x, y, button: 'left', clickCount: 1, ...(type === 'mouseMove' && { modifiers: ['leftButtonDown'] }) }); await frame() }
@@ -116,13 +116,9 @@ export async function imageSmoke(window, output) {
   return { mirrorX: true, mirrorY: true, crop: true, circle: true, unchangedPixels: true, nativeCropEscapeResetAspectZoom: true, nativeDoubleAndTimeout:true, fileReplacement: true, moving: [...moving], playing }
 }
 
-// `clipboard` is Electron's own (its main process), when the check runs there: each of its
-// functions is replaced by one that counts the call and refuses. The page's is refused below.
-export async function prepareImageProbe(window, clipboard = null) {
-  const wc = window.webContents, clipboardCalls = []
-  for (const name of Object.keys(clipboard ?? {})) {
-    if (typeof clipboard[name] === 'function') clipboard[name] = () => { clipboardCalls.push(name); throw new Error(`System clipboard blocked: ${name}`) }
-  }
+// The page's clipboard, all there is to guard here, is refused below.
+export async function prepareImageProbe(window) {
+  const wc = window.webContents
   await window.loadURL('data:text/html,<title>isolated image probe</title>')
   wc.on('before-input-event', (event, input) => { if ((input.meta || input.control) && ['c', 'x', 'v'].includes(input.key.toLowerCase())) event.preventDefault() })
   const debug = wc.debugger
@@ -143,7 +139,6 @@ export async function prepareImageProbe(window, clipboard = null) {
     addEventListener('error', e => window.__imageUncaught.push(e.message));
     addEventListener('unhandledrejection', e => window.__imageUncaught.push(String(e.reason)));
   })()` })
-  return { clipboardCalls }
 }
 
 export async function imageImportSmoke(window, output, files) {

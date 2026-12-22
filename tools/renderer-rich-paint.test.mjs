@@ -31,7 +31,7 @@ const svg = (richText, rest) => renderToStaticMarkup(createElement('svg', null, 
 const count = (markup, pattern) => (markup.match(pattern) || []).length
 const tags = (markup, name) => [...markup.matchAll(new RegExp(`<${name}\\b[^>]*>`, 'g'))].map(([tag]) => tag)
 const value = (tag, name) => Number(tag.match(new RegExp(`\\s${name}="([^"]*)"`))[1])
-// Electron's pages until it goes: the same layout with Chromium's placement (#709).
+// A board opened in Chrome: the same layout with Chromium's placement (#709).
 const inChromium = run => { prepareNodeTextLayout({ engine: 'chromium' }); try { return run() } finally { prepareNodeTextLayout({ engine: 'webkit' }) } }
 
 test('画面与导出都不产生可点击的链接，也不写出链接地址', () => {
