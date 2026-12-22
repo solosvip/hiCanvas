@@ -59,8 +59,10 @@ export async function runContentHostSmoke(){
       if(code!==0)throw new Error(`内容安全门禁失败(${code})：${result}`)
       const report=JSON.parse(await readFile(result,'utf8'))
       const evidence={...report.samples[0].content,blocked:report.blocked,runtime:report.runtime}
-      const fromContent=writes.filter(write=>write.origin?.includes('.localhost:'))
-      const acceptedWrites=fromContent.filter(write=>write.status<400).length,deniedWrites=fromContent.length-acceptedWrites
+      // The pages of the instances ask from their own origins; a request they send without asking the server
+      // first (no-cors) says "null" in WebKit. Nobody at all may get a write through.
+      const acceptedWrites=writes.filter(write=>write.status<400).length
+      const deniedWrites=writes.filter(write=>write.status>=400&&(write.origin==='null'||write.origin?.includes('.localhost:'))).length
       if(acceptedWrites!==0||deniedWrites<9)throw new Error('隔离内容对真实写接口的服务端拒绝计数不符：'+JSON.stringify(writes))
       for(const url of evidence.urls){
         if(await contentStatus(url)!==403)throw new Error('卸载后内容实例仍可读取')
