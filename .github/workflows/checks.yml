@@ -208,6 +208,9 @@ jobs:
         run: node tools/install-webkit.mjs
         env:
           WEBKIT_DEB_CACHE: ${{ runner.temp }}/webkit-debs
+      # The Swift shell's window is bigger than a GitHub Mac's screen (#733).
+      - if: runner.os == 'macOS' && contains(steps.pick.outputs.ids, 'shell')
+        run: swift tools/cloud-screen.swift
       - if: steps.pick.outputs.ids != ''
         run: |
           wrap=(); [ "$RUNNER_OS" = Linux ] && wrap=(xvfb-run -a --server-args="-screen 0 1920x1080x24")
@@ -310,7 +313,10 @@ jobs:
         env:
           TRY: ${{ inputs.try }}
           WEBKIT_DEB_CACHE: ${{ runner.temp }}/webkit-debs
-      # Linux has no screen: a virtual one, as for the whole run. The Mac has its own.
+      # Linux has no screen: a virtual one, as for the whole run. The Mac has its own, made bigger
+      # for the Swift shell's window (#733).
+      - if: runner.os == 'macOS' && contains(inputs.try, 'shell')
+        run: swift tools/cloud-screen.swift
       - run: |
           wrap=(); [ "$RUNNER_OS" = Linux ] && wrap=(xvfb-run -a --server-args="-screen 0 1920x1080x24")
           for i in $(seq "$REPEAT"); do
