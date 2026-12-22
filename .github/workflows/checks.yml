@@ -1,8 +1,8 @@
 name: hiCanvas checks
 
 # The whole check, split over machines that run at once (#316, #328, #329): rules and build
-# on one, the tests in six shares, the native checks on twenty-four Linux machines and those
-# that need a Mac on four of GitHub's Macs (#369, #733). A pull request's native
+# on one, the tests in six shares, the native checks on twenty-four Linux machines and the
+# few that only pass on a Mac on three of GitHub's Macs (#369). A pull request's native
 # checks run only what its change touches, by the records main's run left of what each
 # check ran (tools/native-select.mjs): a machine with nothing to run stops in seconds.
 # Main runs every one, recording, as the net for what that choice missed: when it fails an
@@ -35,10 +35,6 @@ on:
         description: 试跑连跑几次，遇到没过就停、留下那次的现场
         type: number
         default: 1
-      lanes:
-        description: 试跑时同时跑几项（不填照跑的那台机器默认）
-        type: string
-        default: ''
 
 permissions:
   contents: read
@@ -212,9 +208,6 @@ jobs:
         run: node tools/install-webkit.mjs
         env:
           WEBKIT_DEB_CACHE: ${{ runner.temp }}/webkit-debs
-      # The Swift shell's window is bigger than a GitHub Mac's screen (#733).
-      - if: runner.os == 'macOS' && contains(steps.pick.outputs.ids, 'shell')
-        run: swift tools/cloud-screen.swift
       - if: steps.pick.outputs.ids != ''
         run: |
           wrap=(); [ "$RUNNER_OS" = Linux ] && wrap=(xvfb-run -a --server-args="-screen 0 1920x1080x24")
@@ -239,11 +232,9 @@ jobs:
           retention-days: 5
 
   # GitHub's Macs, for the checks that pass there but not on Linux (#369): their machine
-  # count shares them out, as for Linux; GitHub runs at most five of its Macs at once, one of
-  # which the Swift shell's job takes. Each runs one check at a time: the shell's checks fail
-  # beside others on its three cores (#733).
+  # count shares them out, as for Linux; GitHub runs at most five of its Macs at once.
   native-mac:
-    name: 真机检查 Mac ${{ matrix.part }}/4
+    name: 真机检查 Mac ${{ matrix.part }}/3
     if: ${{ !inputs.try }}
     runs-on: macos-26
     timeout-minutes: 10
@@ -252,7 +243,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4]
+        part: [1, 2, 3]
     steps: *native-steps
 
   # The Swift shell (desktop/mac, ADR 0025): its own tests, with the Mac's Swift and the
@@ -319,20 +310,16 @@ jobs:
         env:
           TRY: ${{ inputs.try }}
           WEBKIT_DEB_CACHE: ${{ runner.temp }}/webkit-debs
-      # Linux has no screen: a virtual one, as for the whole run. The Mac has its own, made bigger
-      # for the Swift shell's window (#733).
-      - if: runner.os == 'macOS' && contains(inputs.try, 'shell')
-        run: swift tools/cloud-screen.swift
+      # Linux has no screen: a virtual one, as for the whole run. The Mac has its own.
       - run: |
           wrap=(); [ "$RUNNER_OS" = Linux ] && wrap=(xvfb-run -a --server-args="-screen 0 1920x1080x24")
           for i in $(seq "$REPEAT"); do
             echo "== 第 $i 次（共 $REPEAT 次）"
-            "${wrap[@]}" node tools/run-native-checks.mjs --only "$TRY" ${LANES:+--lanes "$LANES"} || exit 1
+            "${wrap[@]}" node tools/run-native-checks.mjs --only "$TRY" || exit 1
           done
         env:
           TRY: ${{ inputs.try }}
           REPEAT: ${{ inputs.repeat }}
-          LANES: ${{ inputs.lanes }}
       - if: always()
         uses: actions/upload-artifact@v7
         with:

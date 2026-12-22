@@ -214,15 +214,9 @@ test('WebKit 只装在要用它的机器上，经 install-webkit.mjs（Linux 连
   // WebKit lays their words out (#623).
   assert.ok(nativeChecks.filter(check => check.file === 'english-layout').every(check => check.where === 'local'))
   assert.ok(nativeChecks.filter(check => ['ui-kit', 'toolbar', 'readings'].includes(check.file)).every(check => check.browser === 'electron'))
-  // The Swift shell's own checks (#621) need no browser. They run on GitHub's Macs, the screen made
-  // bigger for their window first (#733).
+  // The Swift shell's own checks (#621) need no browser, and run only on the Mac that does the work.
   assert.deepEqual(nativeChecks.filter(check => check.browser === 'swift').map(check => [check.id, check.where]),
-    [['shell', 'mac'], ['shell-input', 'mac']])
-  const bigger = /- if: runner\.os == 'macOS' && contains\([\w.]+, 'shell'\)\n\s+run: swift tools\/cloud-screen\.swift\n/
-  for (const name of ['native', 'try']) assert.match(job(name), bigger, name)
-  // It changes a screen only on GitHub's machines.
-  const screen = readFileSync(new URL('./cloud-screen.swift', import.meta.url), 'utf8')
-  assert.ok(screen.indexOf('environment["GITHUB_ACTIONS"] == "true"') < screen.indexOf('CGMainDisplayID()'), '先认出云端再碰屏幕')
+    [['shell', 'local'], ['shell-input', 'local']])
   assert.deepEqual(browsersFor(nativeChecks.filter(check => check.browser === 'swift')), [])
   assert.deepEqual(browsersFor(nativeChecks), ['electron', 'webkit'])
   assert.deepEqual(browsersFor(nativeChecks.filter(check => check.id === 'host')), ['webkit'])
@@ -235,8 +229,7 @@ test('试跑 (#345)：手动点名几项真机检查，只开一台试跑机器�
   const trial = job('try')
   assert.match(trial, /\n\s+if: \$\{\{ inputs\.try \}\}\n\s+runs-on: \$\{\{ inputs\.runner \}\}\n/)
   assert.match(trial, /wrap=\(\); \[ "\$RUNNER_OS" = Linux \] && wrap=\(xvfb-run [^\n]+\)\n/)
-  const run = /for i in \$\(seq "\$REPEAT"\); do[\s\S]*"\$\{wrap\[@\]\}" node tools\/run-native-checks\.mjs --only "\$TRY" /.source
-  assert.match(trial, new RegExp(run + /\$\{LANES:\+--lanes "\$LANES"\} \|\| exit 1\n/.source))
+  assert.match(trial, /for i in \$\(seq "\$REPEAT"\); do[\s\S]*"\$\{wrap\[@\]\}" node tools\/run-native-checks\.mjs --only "\$TRY" \|\| exit 1\n/)
   assert.match(trial, /TRY: \$\{\{ inputs\.try \}\}\n\s+REPEAT: \$\{\{ inputs\.repeat \}\}\n/, '点名经环境变量传，不拼进命令')
   assert.match(trial, /- if: runner\.os == 'Linux'\n\s+run: sudo chown root:root node_modules\/electron\/dist\/chrome-sandbox/)
   assert.match(trial, /- if: always\(\)\n\s+uses: actions\/upload-artifact@v7\n\s+with:\n\s+name: try\n\s+path: \.scratch\n/)
