@@ -17,6 +17,14 @@ const sentFor = 2200
 // and repeating, does not (the old one's rule).
 export const sends = event => event.key === 'Enter' && !event.shiftKey && !event.altKey && !event.isComposing && event.keyCode !== 229 && !event.repeat
 
+// Nothing sent: the prompt takes the keys again. It could not be written in while it was being sent and so
+// let go of them, and the board had what was typed next, an R choosing its rectangle, as in the old one
+// (#712). What was pressed meanwhile keeps them.
+export function keysToPrompt(form) {
+  const page = form?.ownerDocument, active = page?.activeElement
+  if (form && (!active || active === page.body)) form.querySelector('textarea').focus({ preventScroll: true })
+}
+
 // The panel under a chosen AI image frame (#447), as the old one was read on 2026-12-06: the image
 // model, the reference pictures (reference-images.js) and the prompt, then a line saying how sending
 // went and 生成. Under an AI web page frame (#447 part 2) the same panel, lower, without the model, in
@@ -49,7 +57,7 @@ export function GenerationPanel({ interaction, generation, onError }) {
   const [prompt, setPrompt] = useState('')
   const [status, setStatus] = useState('idle')
   const [message, setMessage] = useState('')
-  const inFlight = useRef(false)
+  const inFlight = useRef(false), unsent = useRef(false)
   const say = problem => { setStatus(problem ? 'error' : 'idle'); setMessage(problem || '') }
   const references = useReferences(say)
   const id = panel?.id, image = panel?.kind === 'image', slides = panel?.kind === 'slides'
@@ -67,6 +75,10 @@ export function GenerationPanel({ interaction, generation, onError }) {
     if (status !== 'sent') return undefined
     const timer = setTimeout(() => setStatus('idle'), sentFor)
     return () => clearTimeout(timer)
+  }, [status])
+  useEffect(() => {
+    if (status === 'error' && unsent.current) keysToPrompt(form.current)
+    unsent.current = false
   }, [status])
   // Its own height, read once it is drawn and whenever it changes: its foot is kept off the toolbar.
   useLayoutEffect(() => {
@@ -96,6 +108,7 @@ export function GenerationPanel({ interaction, generation, onError }) {
       references.clear()
       setStatus('sent')
     } catch (error) {
+      unsent.current = true
       say(error instanceof Error && error.message ? error : words.failed)
     } finally { inFlight.current = false }
   }
