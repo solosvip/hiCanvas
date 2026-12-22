@@ -1,47 +1,26 @@
-import { app, BrowserWindow, nativeImage, clipboard } from 'electron'
+import { app, BrowserWindow, clipboard } from 'electron'
 import { installCaptureRetry } from './capture-retry.mjs'
 import { selectNativeSuite } from './native-suites.mjs'
 import { runNativeSuite } from './native-suite-runner.mjs'
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
-import { measureFrameTitlePerformance } from './frame-title-performance.mjs'
+import { cameraLayoutProbe as probeCameraLayout } from './camera-layout-guard.mjs'
 import { handleSmoke } from './handle-smoke.mjs'
-import { cameraSmoke } from './camera-smoke.mjs'
-import { minimapSmoke } from './minimap-smoke.mjs'
-import { keyboardSmoke } from './keyboard-smoke.mjs'
 import { selectionSmoke } from './selection-smoke.mjs'
-import { creationSmoke } from './creation-smoke.mjs'
 import { measureSelectionPointer } from './selection-perf.mjs'
 import { externalSamples } from './external-samples.js'
-import { imageSmoke } from './image-smoke.mjs'
-import { prepareVideoProbe, videoSmoke } from './video-smoke.mjs'
 import {filmSmoke} from '../content-host/film-smoke.mjs'
 import {channelSmoke} from '../content-host/channel-smoke.mjs'
-import { connectionSmoke } from './connection-smoke.mjs'
-import { checkShapeCompositing } from './compositing-guard.mjs'
-import { checkCameraGeometry } from './camera-geometry-guard.mjs'
-import { checkOpaqueBorderCut } from './clip-negative-guard.mjs'
-import { noteSmoke } from './note-smoke.mjs'
-import { richTextSmoke } from './rich-text-smoke.mjs'
-import { resizeWindow } from './resize-window.mjs'
 import { collectAfterEachLoad } from './renderer-memory.mjs'
 import { resolveEmbedUrl } from '../../model/index.js'
 
 import { prepareNodeTextLayout } from '../../server/text-layout.mjs'
-import { measureText, layoutText } from '../../renderer/geometry.js'
-import { textLayoutCorpus } from './text-layout-corpus.js'
-import { editingGalleries, elementCounts, galleryCounts, strokeGalleries } from './smoke-sections.mjs'
-import { caseClock } from './native-part.mjs'
 installCaptureRetry(app)
 // The layout the checks compare Chromium's pages with follows Chromium (#709).
 prepareNodeTextLayout({ engine: 'chromium' })
-const nodeTextCorpus = textLayoutCorpus(measureText, layoutText)
 
 const manifest = JSON.parse(await readFile(process.argv.at(-1), 'utf8'))
-// Each section of the browser regression says how long it took, from opening its window
-// (#368), so the shares can be balanced by what they take on the Mac.
-const clock = caseClock('renderer-smoke')
 collectAfterEachLoad(app)
 const origin = new URL(manifest.url).origin
 if (!origin.startsWith('http://127.0.0.1:')) throw new Error('仅允许本机合成预览。')
@@ -61,40 +40,7 @@ async function until(predicate) {
   throw new Error('等待渲染器就绪超时。')
 }
 const check = (condition, message) => { if (!condition) throw new Error(message) }
-async function cameraLayoutProbe(selected = false) {
-  const contents = window.webContents
-  await evaluate('window.__HICANVAS_RENDERER_PREVIEW__.resetCamera({x:100,y:100,z:1});void 0')
-  await delay(300) // The outline of labels follows once the zoom has rested.
-  const x = selected ? 140 : 50, y = selected ? 140 : 50
-  for (const type of ['mouseDown', 'mouseUp']) contents.sendInputEvent({ type, x, y, button: 'left', clickCount: 1 })
-  await until(async () => (await state()).selectedIds.length === Number(selected))
-  contents.debugger.attach('1.3')
-  try {
-    await contents.debugger.sendCommand('Performance.enable')
-    const metrics = async () => Object.fromEntries((await contents.debugger.sendCommand('Performance.getMetrics')).metrics.map(({ name, value }) => [name, value]))
-    await evaluate('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))')
-    const before = await metrics()
-    let zoom = await evaluate('window.__HICANVAS_RENDERER_PREVIEW__.getCamera().z')
-    for (const deltaY of [-3, 3, -3, 3]) {
-      contents.sendInputEvent({ type: 'mouseWheel', x: 640, y: 400, deltaX: 0, deltaY, modifiers: ['control'], canScroll: true })
-      await evaluate('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))')
-      const next = await evaluate('window.__HICANVAS_RENDERER_PREVIEW__.getCamera().z')
-      check(next !== zoom, '布局回归检查的真实滚轮没有改变缩放')
-      zoom = next
-    }
-    const pan = await evaluate('window.__HICANVAS_RENDERER_PREVIEW__.getCamera()')
-    contents.sendInputEvent({ type: 'mouseMove', x: 640, y: 400 })
-    contents.sendInputEvent({ type: 'mouseDown', x: 640, y: 400, button: 'middle', clickCount: 1 })
-    contents.sendInputEvent({ type: 'mouseMove', x: 680, y: 430, button: 'middle', modifiers: ['middleButtonDown'] })
-    contents.sendInputEvent({ type: 'mouseUp', x: 680, y: 430, button: 'middle', clickCount: 1 })
-    await evaluate('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))')
-    const moved = await evaluate('window.__HICANVAS_RENDERER_PREVIEW__.getCamera()')
-    check(moved.x !== pan.x && moved.y !== pan.y, '布局回归检查的真实中键没有改变平移')
-    const after = await metrics(), layouts = after.LayoutCount - before.LayoutCount
-    check(layouts === 0, `相机平移缩放触发了 ${layouts} 次布局；静态内容不应逐帧重排`)
-    return { selected, cameraLayouts: layouts }
-  } finally { contents.debugger.detach() }
-}
+const cameraLayoutProbe = selected => probeCameraLayout(window, selected)
 function createWindow(key, audit = null) {
   const target = new BrowserWindow({ show: false, width: 1280, height: 800, useContentSize: true, webPreferences: { offscreen: true, sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false, partition: `renderer-${process.pid}-${key}` } })
   target.webContents.session.webRequest.onBeforeRequest((details, callback) => {
@@ -148,15 +94,6 @@ async function run() {
       await writeFile(manifest.result,JSON.stringify({...result,errors,blocked,runtime:process.versions},null,2))
       window.destroy();app.exit(0);return
     }
-    if (manifest.contentSecurityOnly) {
-      window = createWindow('content-security')
-      await window.loadURL(manifest.url)
-      await until(() => evaluate('typeof window.runContentSecurity === "function"'))
-      const result = await evaluate(`window.runContentSecurity(${JSON.stringify({ scriptUrl: manifest.scriptUrl })})`)
-      check(blocked.length === 0, `安全门禁不应请求公网：${blocked.join('; ')}`)
-      await writeFile(manifest.result, JSON.stringify({ ...result, blocked, runtime: process.versions }, null, 2))
-      window.destroy(); app.exit(0); return
-    }
     if (manifest.selectionOnly) {
       window = createWindow('selection')
       await window.loadURL(`${manifest.url}/?count=500`)
@@ -171,164 +108,8 @@ async function run() {
       await writeFile(manifest.result, JSON.stringify({ samples, errors, blocked, runtime: process.versions }, null, 2))
       window.destroy(); app.exit(0); return
     }
-    for (const count of manifest.counts || (manifest.galleries ? [] : elementCounts)) {
-      clock.start(`count-${count}`)
-      window = createWindow(count)
-      await window.loadURL(`${manifest.url}/?count=${count}`)
-      const initial = await until(async () => { const value = await state(); if (value?.error) throw new Error(value.error); return value?.ready && value })
-      check(initial.renderedShapes === count && initial.imageCount === count / 5 && initial.decodedImages === count / 5, `元素/图片数量不符：${JSON.stringify(initial)}`)
-      const snapshot = (await window.webContents.capturePage()).toPNG()
-      await writeFile(join(manifest.output, `${count}-elements.png`), snapshot)
-      const cameraGeometry = await checkCameraGeometry(window.webContents, count, { directory: manifest.output, label: `${count}-clip`, failureOnly: true })
-      const opaqueBorderCut = count === 500 ? await checkOpaqueBorderCut(window.webContents, { directory: manifest.output, label: 'opaque-one-css-cut', failureOnly: true }, nativeImage.createFromBuffer) : undefined
-      window.webContents.sendInputEvent({ type: 'mouseWheel', x: 640, y: 400, deltaX: 20, deltaY: 30, canScroll: true })
-      const pan = await until(async () => { const value = await state(); return value.camera.x !== initial.camera.x && value })
-      window.webContents.sendInputEvent({ type: 'mouseWheel', x: 640, y: 400, deltaX: 0, deltaY: -40, modifiers: ['control'], canScroll: true })
-      const zoom = await until(async () => { const value = await state(); return value.camera.z !== pan.camera.z && value })
-      let lifecycle, cameraLayout, text, fonts, textLayout, richText, frameTitles, scalingDispatch, compositing
-      if (count === 5000) {
-        cameraLayout = { empty: await cameraLayoutProbe(), selected: await cameraLayoutProbe(true) }
-        await evaluate(`window.__HICANVAS_RENDERER_PREVIEW__.resetCamera(${JSON.stringify(initial.camera)});void 0`)
-        compositing = await checkShapeCompositing(window.webContents, count)
-      }
-      if (count === 5000) frameTitles = await measureFrameTitlePerformance(window.webContents, manifest.output)
-      if (count === 500) {
-        scalingDispatch = await evaluate("import('/tools/renderer-preview/scale-render-probe.js').then(module => module.runScaleRenderProbe())")
-        lifecycle = await evaluate("import('/tools/renderer-preview/probe.js').then(module => module.runLifecycleProbe())")
-        text = await evaluate("import('/tools/renderer-preview/text-probe.js').then(module => module.runTextProbe())")
-        fonts = await evaluate("import('/tools/renderer-preview/font-probe.js').then(module => module.runFontProbe())")
-        textLayout = await evaluate(`import('/tools/renderer-preview/text-layout-probe.js').then(module => module.runTextLayoutProbe(${JSON.stringify(nodeTextCorpus)}))`)
-        richText = await richTextSmoke(window, manifest.output)
-      }
-      const camera = count === 500 ? await cameraSmoke(window, manifest.output) : undefined
-      const selection = count === 500 ? await selectionSmoke(window, manifest.output) : undefined
-      const minimap = count === 500 ? await minimapSmoke(window, manifest.output) : undefined
-      const keyboard = count === 500 ? await keyboardSmoke(window, manifest.output) : undefined
-      samples.push({ count, initial, pan: pan.camera, zoom: zoom.camera, lifecycle, cameraLayout, text, fonts, textLayout, richText, selection, frameTitles, camera, minimap, scalingDispatch, keyboard, compositing, cameraGeometry, opaqueBorderCut })
-      console.log(`${count} 元素与 ${initial.decodedImages} 张图片通过；真实滚轮平移/缩放通过。`)
-      window.destroy(); window = undefined
-    }
-    for (const [gallery, count] of Object.entries(galleryCounts)) {
-      if (manifest.galleries && !manifest.galleries.includes(gallery)) continue
-      clock.start(gallery)
-      window = createWindow(gallery)
-      await window.loadURL(`${manifest.url}/?gallery=${gallery}`)
-      const initial = await until(async () => { const value = await state(); if (value?.error) throw new Error(value.error); return value?.ready && value })
-      const type = gallery === 'images' ? 'image' : gallery.startsWith('note-') ? 'note' : gallery === 'frame-titles' ? 'frame' : 'geo'
-      check(initial.renderedShapes === initial.count && (gallery === 'embeds' ? initial.counts.embed === 6 && initial.counts.bookmark === 1 : gallery === 'bookmarks' ? initial.counts.bookmark === 9 : gallery === 'external' ? initial.counts.embed === 18 : count === null || initial.counts[type] === count), '图鉴元素未完整绘制')
-      if (gallery === 'embeds') {
-        const instanceReady = '!!document.documentElement?.dataset.instance'
-        // A navigating frame may not have parsed its root yet. Exercise that
-        // state deliberately; caught executeJavaScript failures still pollute
-        // the renderer console and must never be hidden by the readiness loop.
-        const pending = createWindow('embed-readiness')
-        try {
-          await pending.loadURL('data:text/html,<html></html>')
-          await pending.webContents.executeJavaScript("document.documentElement.dataset.instance='ready';void 0")
-          check(await pending.webContents.executeJavaScript(instanceReady) === true, '已就绪的实例没有被识别')
-          await pending.webContents.executeJavaScript('document.documentElement.remove();void 0')
-          check(await pending.webContents.executeJavaScript(instanceReady) === false, '未解析根节点的实例不得就绪')
-        } finally { pending.destroy() }
-        await until(async () => {
-          const values=await Promise.all(window.webContents.mainFrame.frames.map(frame=>frame.executeJavaScript(instanceReady).catch(()=>false)))
-          return values.filter(Boolean).length===3
-        })
-      }
-      await writeFile(join(manifest.output, `${gallery}-gallery.png`), (await window.webContents.capturePage()).toPNG())
-      // The images gallery holds an animated GIF whose frames change between the
-      // clip pixel captures. Pause it with the gallery's own reduce-motion control
-      // for this check only, then resume so imageSmoke still sees it play.
-      const pauseImages = async paused => {
-        check(await evaluate(`(() => { const box = document.querySelector('[data-image-action="reduce-motion"]'); if (box.checked !== ${paused}) box.click(); return box.checked })()`) === paused, '图片图鉴的减少动画开关没有切换')
-        if (paused) await until(() => evaluate(`Boolean(document.querySelector('[data-image-static="ready"]'))`))
-      }
-      if (gallery === 'images') await pauseImages(true)
-      const cameraGeometry = await checkCameraGeometry(window.webContents, initial.count, { directory: manifest.output, label: `${gallery}-clip`, failureOnly: true })
-      if (gallery === 'images') await pauseImages(false)
-      const images = gallery === 'images' ? await imageSmoke(window, manifest.output) : undefined
-      const geometry = gallery === 'shapes' ? await evaluate("import('/tools/renderer-preview/geo-probe.js').then(module => module.runGeoProbe())") : undefined
-      const handDrawn = gallery === 'draw' ? await evaluate("import('/tools/renderer-preview/hand-drawn-probe.js').then(module => module.runHandDrawnProbe())") : undefined
-      const embeds = gallery === 'embeds' ? await evaluate("import('/tools/renderer-preview/embed-probe.js').then(module => module.runEmbedProbe())") : undefined
-      const notes = gallery === 'note-layout' ? await evaluate("import('/tools/renderer-preview/note-probe.js').then(module => module.runNoteProbe())") : undefined
-      const titles = gallery === 'frame-titles' ? await evaluate("import('/tools/renderer-preview/note-probe.js').then(module => module.runFrameTitleProbe())") : undefined
-      const notePaint = ['note-colors', 'note-text', 'note-whitespace'].includes(gallery) ? await evaluate(`import('/tools/renderer-preview/note-probe.js').then(module => module.checkNoteGallery('${gallery}'))`) : undefined
-      const bookmarks = gallery === 'bookmarks' ? await evaluate("import('/tools/renderer-preview/bookmark-probe.js').then(module => module.runBookmarkProbe())") : undefined
-      const external = gallery === 'external' ? await evaluate("import('/tools/renderer-preview/external-probe.js').then(module => module.runExternalProbe())") : undefined
-      if (['embeds', 'bookmarks', 'external'].includes(gallery)) {
-        await resizeWindow(window, 390, 800)
-        await evaluate(`window.__HICANVAS_RENDERER_PREVIEW__.resetCamera({x: 15, y: 180, z: ${gallery === 'external' ? .13 : .26}})`)
-        await delay(100)
-        await writeFile(join(manifest.output, `${gallery}-narrow.png`), (await window.webContents.capturePage()).toPNG())
-      }
-      const connections = gallery === 'bindings' ? await evaluate("import('/tools/renderer-preview/arrow-probe.js').then(module => module.runConnectionProbe())") : undefined
-      samples.push({ gallery, initial, images, geometry, embeds, bookmarks, external, connections, handDrawn, notes, titles, notePaint, cameraGeometry })
-
-      window.destroy(); window = undefined
-    }
-    // A share of the regression opens only its own galleries (#321). Each is named in
-    // smoke-sections.mjs, or a split run would leave it out: one that is not stops the run.
-    const opens = gallery => {
-      if (!editingGalleries.includes(gallery)) throw new Error(`${gallery} 没有登记在 smoke-sections.mjs`)
-      const mine = !manifest.galleries || manifest.galleries.includes(gallery)
-      if (mine) clock.start(gallery)
-      return mine
-    }
-    if (opens('creation')) {
-      window = createWindow('creation')
-      await window.loadURL(`${manifest.url}/?gallery=creation&edgeScrolling=0`)
-      await until(async () => { const s = await state(); if (s?.error) throw new Error(s.error); return s?.ready })
-      samples.push({ creation: await creationSmoke(window, manifest.output) })
-      window.destroy(); window = undefined
-    }
-    if (opens('connection-editing')) {
-      window = createWindow('connection-editing')
-      await window.loadURL(`${manifest.url}/?gallery=connection-editing&edgeScrolling=0`)
-      await until(async () => { const s = await state(); if (s?.error) throw new Error(s.error); return s?.ready })
-      samples.push({ connections: await connectionSmoke(window, manifest.output) })
-      window.destroy(); window = undefined
-    }
-    if (opens('note-editing')) {
-      window = createWindow('note-editing')
-      await window.loadURL(`${manifest.url}/?gallery=note-editing&edgeScrolling=0`)
-      await until(async () => { const s = await state(); if (s?.error) throw new Error(s.error); return s?.ready })
-      samples.push({ notes: await noteSmoke(window, manifest.output) })
-      window.destroy(); window = undefined
-    }
-    if (opens('videos')) {
-      window = createWindow('videos')
-      await prepareVideoProbe(window)
-      await window.loadURL(`${manifest.url}/?gallery=videos&edgeScrolling=0`)
-      await until(async () => { const s = await state(); if (s?.error) throw new Error(s.error); return s?.ready })
-      samples.push({ videos: await videoSmoke(window, manifest.output) }); window.destroy(); window = undefined
-    }
-    for (const gallery of strokeGalleries) {
-      if (manifest.galleries && !manifest.galleries.includes(gallery)) continue
-      clock.start(gallery)
-      window = createWindow(gallery)
-      await window.loadURL(`${manifest.url}/?gallery=${gallery}`)
-      const initial = await until(async () => { const value = await state(); if (value?.error) throw new Error(value.error); return value?.ready && value })
-      check(initial.renderedShapes === initial.count && initial.counts.draw + initial.counts.highlight > 0, '笔迹图鉴未完整绘制')
-      const capture = await window.webContents.capturePage()
-      await writeFile(join(manifest.output, `${gallery}-gallery.png`), capture.toPNG())
-      const cameraGeometry = await checkCameraGeometry(window.webContents, initial.count, { directory: manifest.output, label: `${gallery}-clip`, failureOnly: true })
-      let overlaps
-      if (gallery === 'stroke-highlights') {
-        const size = capture.getSize(), bytes = capture.toBitmap(), ratio = size.width / 1280
-        overlaps = Array.from({ length: 4 }, (_, col) => {
-          const x = (130 + col * 280 + initial.camera.x) * initial.camera.z, y = (600 + initial.camera.y) * initial.camera.z
-          const offset = (Math.round(y * ratio) * size.width + Math.round(x * ratio)) * 4
-          return [bytes[offset + 2], bytes[offset + 1], bytes[offset]]
-        })
-        check(overlaps.every(rgb => rgb.every((value, i) => Math.abs(value - [87, 188, 181][i]) <= 2)), `荧光笔全局叠色顺序或透明度不符：${JSON.stringify(overlaps)}`)
-      }
-      const strokes = gallery === 'stroke-styles' ? await evaluate("import('/tools/renderer-preview/stroke-probe.js').then(module => module.runStrokeProbe())") : undefined
-      samples.push({ gallery, initial, strokes, overlaps, cameraGeometry })
-      window.destroy(); window = undefined
-    }
-    clock.done()
-    check(errors.length === 0 && blocked.length === 0, `浏览器错误：${errors.join('; ')}；外部请求：${blocked.join('; ')}`)
-    await writeFile(manifest.result, JSON.stringify({ samples, errors, blocked, simulated, runtime: process.versions }, null, 2))
-    app.exit(0)
+    // The gallery window of the browser regression is gallery-smoke.mjs, in WebKit (#718).
+    throw new Error(`没有要跑的检查：${Object.keys(manifest).join(', ')}`)
   } catch (error) {
     await writeFile(manifest.result, JSON.stringify({ error: error.stack, samples, errors, blocked, simulated }, null, 2))
     if (window && !window.isDestroyed()) { window.webContents.invalidate(); await writeFile(join(manifest.output, 'failure.png'), (await window.webContents.capturePage()).toPNG()) }
