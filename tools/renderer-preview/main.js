@@ -277,7 +277,9 @@ try {
     const message = error ? `操作失败：${error.message}` : state.lastNotice?.message || (ready ? instructions : status.textContent)
     if (status.textContent !== message) status.textContent = message
     clearTimeout(cameraTimer)
-    if (metadata.persistent) cameraTimer = setTimeout(() => { void transport.saveView({ ...metadata.viewState, camera: state.camera }).catch(showError) }, 200)
+    if (metadata.persistent) cameraTimer = setTimeout(() => {
+      void transport.saveView({ version: 1, ...metadata.viewState, camera: state.camera }).catch(showError)
+    }, 200)
   })
   disposers.push(stop)
   window.addEventListener('pagehide', cleanup, { once: true })
