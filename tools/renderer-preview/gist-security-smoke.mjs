@@ -66,6 +66,12 @@ export async function gistSecuritySmoke(parentWindow, output, createWindow, prep
     if (response.url().includes('__gist_probe=')) completions.push({ url: response.url(), method: response.request().method(), status: response.status() })
   })
   let popupCount = 0, downloadCount = 0, boundary
+  // Every probe asked, for a failure's dump: what the browser refuses never becomes a response.
+  const asked = []
+  page.on('request', request => { if (request.url().includes('__gist_probe=')) asked.push({ url: request.url(), method: request.method() }) })
+  page.on('requestfailed', request => {
+    if (request.url().includes('__gist_probe=')) asked.push({ url: request.url(), method: request.method(), failed: request.failure()?.errorText })
+  })
   wc.setWindowOpenHandler(() => { popupCount++; return { action: 'deny' } })
   page.on('download', download => { downloadCount++; download.cancel().catch(() => {}) })
   const fixtureURL = new URL(parentWindow.webContents.getURL()); fixtureURL.searchParams.set('embedCase', 'gist'); fixtureURL.searchParams.set('edgeScrolling', '0')
@@ -287,15 +293,18 @@ export async function gistSecuritySmoke(parentWindow, output, createWindow, prep
     await writeFile(join(output, 'gist-native.json'), JSON.stringify(result, null, 2))
     return result
   } catch (error) {
+    console.error(error.message, JSON.stringify({ asked, errors: audit.errors.slice(-6) }))
     try {
       const seen = `({fixture:window.__gistFixture,focused:document.hasFocus(),active:document.activeElement?.tagName,
         input:document.querySelector("input")?.value,status:document.querySelector("#hicanvas-gist-status")?.textContent,
         links:[...document.querySelectorAll("link")].map(n=>({href:n.href,sheet:!!n.sheet}))})`
-      const look = async frame => ({ url: frame.url(), evidence: await frame.evaluate(seen).catch(e => ({ error: e.message })) })
+      // A frame refused before it loaded never gets a context to ask: give each two seconds.
+      const asked = frame => Promise.race([frame.evaluate(seen), delay(2000).then(() => ({ error: 'no answer' }))])
+      const look = async frame => ({ url: frame.url(), evidence: await asked(frame).catch(e => ({ error: e.message })) })
       const frames = await Promise.all(page.frames().slice(1).map(look))
       const parent = await evaluate(`({state:window.__HICANVAS_RENDERER_PREVIEW__?.getState(),
         active:document.activeElement?.tagName,owner:document.activeElement?.dataset.canvasInputOwner})`)
-      const failure = { error: error.message, audit, fixtures: fixtures.audit, completions, frames, parent }
+      const failure = { error: error.message, audit, fixtures: fixtures.audit, completions, asked, frames, parent }
       await writeFile(join(output, 'gist-failure.json'), JSON.stringify(failure, null, 2))
     } catch { /* Diagnostic capture must preserve the original failure. */ }
     try { await writeFile(join(output, 'gist-failure.png'), (await wc.capturePage()).toPNG()) } catch { /* Preserve the original failure if capture also fails. */ }

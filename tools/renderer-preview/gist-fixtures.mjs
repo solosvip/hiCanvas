@@ -88,19 +88,26 @@ export async function routeGistFixtures(context, fixtures) {
   })
 }
 
+// What WebKit says of the attacks it refused. It writes a refusal of another frame's origin and of a top
+// navigation as a page error even where the script caught the exception, so only those two exact
+// sentences, between one of the Gist instances and another origin of this run, count as expected.
+const instance = String.raw`http: ?\/{1,2}[a-f0-9]{48}\.localhost:\d+`
+const origins = String.raw`http:\/\/(?:127\.0\.0\.1|[a-f0-9]{48}\.localhost):\d+`
+const refusedFrame = new RegExp(`^Uncaught Blocked a frame with origin "${instance}" from accessing a frame with origin "${origins}"\\. ` +
+  'Protocols, domains, and ports must match\\.$')
+const parent = String.raw`http: ?\/{1,2}127\.0\.0\.1:\d+\/\?[^']*`
+const refusedNavigation = new RegExp(String.raw`^Uncaught Unsafe JavaScript attempt to initiate navigation for frame with URL '` + `${parent}' ` +
+  String.raw`from frame with URL 'http:\/\/[a-f0-9]{48}\.localhost:\d+\/gist\.html'\. ` +
+  String.raw`The frame attempting navigation of the top-level window is sandboxed, but the 'allow-top-navigation' flag is not set\.\n?$`)
+
 export function isExpectedGistConsoleError(message) {
-  // A page exception must never become an expected policy refusal merely
+  if (refusedFrame.test(message) || refusedNavigation.test(message)) return true
+  // Any other page exception must never become an expected policy refusal merely
   // because its own text mentions a frame, CSP or a network error code.
   if (/\b(?:Uncaught|Unhandled|ReferenceError|TypeError|SyntaxError)\b/i.test(message)) return false
-  return /^Failed to load resource: net::ERR_(?:BLOCKED_BY_CLIENT|BLOCKED_BY_RESPONSE|FAILED)$/.test(message)
-    || /^Failed to load resource: the server responded with a status of (?:403|404) \(/.test(message)
-    || /^(?:Refused to |Loading |Executing |Connecting |Framing |Applying ).*Content Security Policy/.test(message)
-    || /^Refused to display .* in a frame because it set 'X-Frame-Options'/.test(message)
-    || /^Blocked (?:opening|form submission|script execution|automatic download)\b/i.test(message)
-    || /^Unsafe attempt to (?:initiate navigation|navigate)\b/.test(message)
-    || /^Download is disallowed\. The frame .*sandboxed/.test(message)
-    || /^Access to (?:fetch|XMLHttpRequest) at 'http:\/\/127\.0\.0\.1:\d+\/[^']*__gist_probe=/.test(message)
-    || /^Fetch API cannot load http:\/\/127\.0\.0\.1:\d+\/api\/health\?__gist_probe=csp-fetch\. Refused to connect because it violates the document's Content Security Policy\.$/.test(message)
+  return /^Refused to .*Content Security Policy/.test(message)
+    || /^Blocked (?:opening|form submission|script execution)\b/.test(message)
+    || message === 'Not allowed to download due to sandboxing'
 }
 
 // Scoped to the check's own Node process. The Socket boundary also covers
