@@ -1,4 +1,7 @@
-import { app, clipboard, dialog, shell, net as electronNet, nativeImage } from 'electron'
+// The flatten check's page in WebKit (#622, #719): a suite of native-suites.mjs, run by
+// webkit-suite.mjs in a Node process of its own. There is no main process whose clipboard, dialog or
+// print would need locking, as Electron's had (their three red proofs left with it): what this
+// process could reach outside itself is the network and files, locked and proved below.
 import { writeFile } from 'node:fs/promises'
 import { existsSync, lstatSync, realpathSync } from 'node:fs'
 import { resolve, relative, isAbsolute, join, dirname, sep } from 'node:path'
@@ -8,6 +11,8 @@ import https from 'node:https'
 import net from 'node:net'
 import tls from 'node:tls'
 import { setTimeout as delay } from 'node:timers/promises'
+import { pngPixels } from '../png-pixels.mjs'
+import { lockFunctions } from './copy-image-smoke.mjs'
 
 const check = (value, message) => { if (!value) throw new Error(message) }
 async function until(predicate, label, duration = 30000) {
@@ -53,88 +58,87 @@ function pageGuard(origin, contentPort) {
 // editor is loaded; the deny functions stay installed throughout the real run.
 export async function prepareFlattenProbe({ createWindow, manifest, errors }) {
   const root = fileURLToPath(new URL('../../', import.meta.url)), origin = new URL(manifest.url).origin
-  const blocked = [], network = [], frames = [], proof = [], pending = new Map()
+  const blocked = [], network = [], frames = [], proof = [], guarded = new Set()
   const denied = name => { blocked.push(name); return new Error(`FLATTEN_DENIED:${name}`) }
-  const lock = (object, name, value) => Object.defineProperty(object, name, { value, writable: false, configurable: false })
-  const functions = object => { const names = new Set(); for (let p = object; p && p !== Object.prototype; p = Object.getPrototypeOf(p)) for (const name of Object.getOwnPropertyNames(p)) if (name !== 'constructor' && typeof Object.getOwnPropertyDescriptor(p, name)?.value === 'function') names.add(name); return [...names] }
-  const block = (object, names, label) => { for (const name of names) lock(object, name, () => { throw denied(label) }) }
   const inside = (base, path) => {
     const full = resolve(path), part = relative(base, full)
     if (!part || part === '..' || part.startsWith('..' + sep) || isAbsolute(part)) throw denied('file-path')
-    for (let current = full; current !== base; current = dirname(current)) if (existsSync(current) && (lstatSync(current).isSymbolicLink() || realpathSync(current) !== current)) throw denied('file-path')
+    for (let current = full; current !== base; current = dirname(current)) {
+      if (existsSync(current) && (lstatSync(current).isSymbolicLink() || realpathSync(current) !== current)) throw denied('file-path')
+    }
     return full
   }
   check(/^http:\/\/127\.0\.0\.1:\d+$/.test(origin) && new URL(origin).port !== '43398', '仅允许隔离本机服务。')
-  inside(join(root, '.scratch'), manifest.output); inside(manifest.output, manifest.profile); inside(manifest.output, manifest.result)
-  app.dock?.hide()
-  block(clipboard, functions(clipboard), 'clipboard'); block(dialog, functions(dialog), 'dialog'); block(shell, ['openExternal', 'openPath', 'showItemInFolder'], 'dialog')
-  block(electronNet, ['request', 'fetch'], 'network'); block(globalThis, ['fetch'], 'network')
-  block(http, ['request', 'get'], 'network'); block(https, ['request', 'get'], 'network'); block(net, ['connect', 'createConnection'], 'network'); block(net.Socket.prototype, ['connect'], 'network'); block(tls, ['connect'], 'network')
-  const window = createWindow('flatten'), wc = window.webContents, debug = wc.debugger, evaluate = code => wc.executeJavaScript(code)
-  block(wc, ['copy', 'cut', 'paste', 'pasteAndMatchStyle', 'copyImageAt'], 'clipboard'); block(wc, ['print', 'printToPDF'], 'print')
+  inside(join(root, '.scratch'), manifest.output); inside(manifest.output, manifest.result)
+  const window = await createWindow('flatten'), wc = window.webContents, page = window.playwright, evaluate = code => wc.executeJavaScript(code)
+  const refuse = name => { throw denied(name) }
+  const offline = () => refuse('network')
+  lockFunctions(globalThis, 'node', offline, ['fetch'])
+  lockFunctions(http, 'http', offline, ['request', 'get'])
+  lockFunctions(https, 'https', offline, ['request', 'get'])
+  lockFunctions(net, 'net', offline, ['connect', 'createConnection'])
+  lockFunctions(net.Socket.prototype, 'socket', offline, ['connect'])
+  lockFunctions(tls, 'tls', offline, ['connect'])
   wc.setWindowOpenHandler(() => { denied('dialog'); return { action: 'deny' } })
-  wc.session.setPermissionCheckHandler(() => false); wc.session.setPermissionRequestHandler((_wc, _type, callback) => callback(false))
-  wc.session.on('will-download', (event, item) => { event.preventDefault(); item.cancel(); denied('download') })
-  wc.session.webRequest.onBeforeRequest((details, callback) => {
+  page.on('dialog', dialog => { denied('dialog'); dialog.dismiss().catch(() => {}) })
+  page.on('download', download => { denied('download'); download.cancel().catch(() => {}) })
+  // Over the window's own (later routes come first): this page may also reach localhost.
+  await window.context.route(() => true, route => {
+    const request = route.request()
     let allowed = false
     try {
-      const url = new URL(details.url), content = manifest.contentPort && url.protocol === 'http:' && Number(url.port) === manifest.contentPort && /^[a-f0-9]{48}\.localhost$/.test(url.hostname)
-      allowed = ['data:', 'blob:'].includes(url.protocol) || content || ['http:', 'ws:'].includes(url.protocol) && ['127.0.0.1', 'localhost'].includes(url.hostname) && url.port === new URL(origin).port
+      const url = new URL(request.url())
+      const hosted = /^[a-f0-9]{48}\.localhost$/.test(url.hostname)
+      const content = manifest.contentPort && url.protocol === 'http:' && Number(url.port) === manifest.contentPort && hosted
+      const own = ['http:', 'ws:'].includes(url.protocol) && ['127.0.0.1', 'localhost'].includes(url.hostname) && url.port === new URL(origin).port
+      allowed = ['data:', 'blob:'].includes(url.protocol) || content || own
       if (/^\/api\/(?:image-models|settings|model)/.test(url.pathname)) allowed = false
     } catch { /* invalid protocols remain refused */ }
-    network.push({ url: details.url, type: details.resourceType, allowed })
-    if (!allowed) denied('network')
-    callback({ cancel: !allowed })
+    network.push({ url: request.url(), type: request.resourceType(), allowed })
+    if (allowed) return route.continue()
+    denied('network')
+    return route.abort()
   })
-  // A newly created offscreen window has no completed document yet. Finish
-  // the inert navigation before CDP evaluates a pre-document guard.
-  console.log('FLATTEN_STAGE inert-window')
-  await window.loadURL('about:blank')
-  debug.attach('1.3')
-  const acknowledge = row => { if (row.registered && row.installed && row.resumed) { clearTimeout(pending.get(row.sessionId)); pending.delete(row.sessionId) } }
-  async function setup(sessionId) {
-    const send = (method, params = {}) => debug.sendCommand(method, params, sessionId)
-    await send('Runtime.enable'); await send('Page.enable'); await send('Runtime.addBinding', { name: '__flattenBoundary' })
-    const registration = await send('Page.addScriptToEvaluateOnNewDocument', { source: `(${pageGuard.toString()})(${JSON.stringify(origin)},${JSON.stringify(manifest.contentPort || 0)})`, runImmediately: true })
-    await send('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: true, flatten: true, filter: [{ type: 'iframe' }, { exclude: true }] })
-    if (sessionId) { const row = frames.find(row => row.sessionId === sessionId); check(row && registration.identifier, '子框守卫未登记'); row.registered = true; await send('Runtime.runIfWaitingForDebugger'); row.resumed = true; acknowledge(row) }
-  }
-  debug.on('message', (_event, method, params, sessionId) => {
-    if (method === 'Target.attachedToTarget') {
-      const id = params.sessionId; frames.push({ sessionId: id, registered: false, installed: false, resumed: false })
-      pending.set(id, setTimeout(() => { errors.push('扁平化子框守卫未确认'); window.destroy() }, 3000))
-      void setup(id).catch(error => { errors.push(String(error)); window.destroy() })
-    }
-    if (method === 'Runtime.bindingCalled' && params.name === '__flattenBoundary') {
-      const value = JSON.parse(params.payload)
-      if (value.ready) { const row = frames.find(row => row.sessionId === sessionId); if (row) { row.installed = true; row.url = value.url; acknowledge(row) } }
-      else denied(value.denied)
-    }
+  // A frame's guard is in before its scripts run; each child frame that loaded a page has said so.
+  await window.context.exposeBinding('__flattenBoundary', ({ frame }, payload) => {
+    const value = JSON.parse(payload)
+    if (!value.ready) denied(value.denied)
+    else if (frame !== page.mainFrame()) { guarded.add(frame); frames.push({ url: value.url }) }
   })
   console.log('FLATTEN_STAGE install-guards')
-  await setup(); await debug.sendCommand('Emulation.setFocusEmulationEnabled', { enabled: true })
+  await window.context.addInitScript(`(${pageGuard.toString()})(${JSON.stringify(origin)},${JSON.stringify(manifest.contentPort || 0)})`)
   await window.loadURL(`${origin}/__export_guard`)
   const red = async (name, operation) => {
     const start = blocked.length
     try { await operation() } catch { /* the expected denial is asserted below */ }
+    await until(() => blocked.length > start, `红探针 ${name}`, 5000)
     await delay(50)
-    check(blocked.length > start && blocked.slice(start).every(item => item === name), `红探针未拒绝：${name}`)
+    check(blocked.slice(start).every(item => item === name), `红探针未拒绝：${name}`)
     proof.push({ name, denied: blocked.splice(start) })
   }
-  await red('clipboard', () => clipboard.readText()); await red('dialog', () => dialog.showErrorBox('synthetic', 'blocked'))
-  await red('network', () => globalThis.fetch('https://flatten-denied.example.invalid/probe')); await red('print', () => wc.print())
+  // A probe's refusal stays in the page as a throw: a rejected script would end the page's queue.
+  const probeScript = name => `(()=>{try{window.__HICANVAS_FLATTEN_GUARD__.probe(${JSON.stringify(name)})}`
+    + `catch(error){if(!String(error).includes('FLATTEN_DENIED:'))throw error}return true})()`
+  await red('network', () => globalThis.fetch('https://flatten-denied.example.invalid/probe'))
   await red('file-path', () => inside(manifest.output, join(manifest.output, '../refused.bin')))
-  for (const name of ['clipboard', 'dialog', 'print', 'network', 'model', 'download']) await red(name === 'model' ? 'network' : name, () => evaluate(`window.__HICANVAS_FLATTEN_GUARD__.probe(${JSON.stringify(name)})`))
-  await evaluate(`(()=>{const frame=document.createElement('iframe');frame.src=${JSON.stringify(origin.replace('127.0.0.1', 'localhost') + '/__export_guard')};document.body.append(frame)})()`)
-  const frame = await until(() => frames.find(row => row.registered && row.installed && row.resumed), '跨进程子框保护')
-  for (const name of ['clipboard', 'dialog', 'print', 'network', 'model', 'download']) await red(name === 'model' ? 'network' : name, () => debug.sendCommand('Runtime.evaluate', { expression: `window.__HICANVAS_FLATTEN_GUARD__.probe(${JSON.stringify(name)})`, awaitPromise: true }, frame.sessionId))
-  check(await evaluate('window.__HICANVAS_FLATTEN_GUARD__.intact()') && !pending.size, '绿探针没有完整保护')
+  const probes = ['clipboard', 'dialog', 'print', 'network', 'model', 'download']
+  for (const name of probes) await red(name === 'model' ? 'network' : name, () => evaluate(probeScript(name)))
+  const framed = JSON.stringify(origin.replace('127.0.0.1', 'localhost') + '/__export_guard')
+  await evaluate(`(()=>{const frame=document.createElement('iframe');frame.src=${framed};document.body.append(frame)})()`)
+  await until(() => guarded.size, '跨源子框保护')
+  const child = page.frames().find(frame => frame.url().includes('localhost'))
+  check(child && guarded.has(child), '跨源子框没有装上保护')
+  for (const name of probes) await red(name === 'model' ? 'network' : name, () => child.evaluate(probeScript(name)))
+  check(await evaluate('window.__HICANVAS_FLATTEN_GUARD__.intact()'), '绿探针没有完整保护')
   check(blocked.length === 0, '红探针残留未归档违规')
-  // Expected red exceptions can reach Chromium console; keep the exact red
-  // messages as proof, then collect the application stage independently.
+  // Expected red exceptions can reach the console; keep the exact red messages
+  // as proof, then collect the application stage independently.
   const redErrors = errors.splice(0)
   console.log('FLATTEN_STAGE guards-passed')
-  return { window, prepared: { blocked, network, frames, proof, redErrors, save: (name, bytes) => writeFile(inside(manifest.output, join(manifest.output, name)), bytes), async assertGuards() { await until(() => !pending.size, '子框保护确认', 3500); check(frames.every(row => row.registered && row.installed && row.resumed), '子框保护未完整确认') } } }
+  const unguarded = () => page.frames().filter(frame => frame !== page.mainFrame() && /^https?:/.test(frame.url()) && !guarded.has(frame))
+  const assertGuards = () => until(() => !unguarded().length, '子框保护确认', 3500)
+  const save = (name, bytes) => writeFile(inside(manifest.output, join(manifest.output, name)), bytes)
+  return { window, prepared: { blocked, network, frames, proof, redErrors, save, assertGuards } }
 }
 
 export async function flattenSmoke(window, output, probe) {
@@ -187,9 +191,9 @@ export async function flattenSmoke(window, output, probe) {
     if (kind === 'cross-frame') check(JSON.stringify(images.map(shape => shape.parentId).sort()) === JSON.stringify(['shape:flat-frame', 'shape:flat-frame2']), '跨框没有各回原框')
     if (kind === 'frame-root') check(images.map(shape => shape.parentId === 'shape:flat-frame').sort().join() === 'false,true', '框内和根级没有各回原父级')
     for (const id of { 'group-sibling': ['shape:flat-group', 'shape:flat-sibling'], 'cross-frame': ['shape:flat-frame', 'shape:flat-frame2'], 'frame-root': ['shape:flat-frame'] }[kind] || []) check(JSON.stringify(after.document.store[id]) === JSON.stringify(before.document.store[id]), '组或未选兄弟被改变')
-    const final = await capture(), left = nativeImage.createFromBuffer(Buffer.from(original.base64, 'base64')), right = nativeImage.createFromBuffer(Buffer.from(final.base64, 'base64'))
-    check(left.getSize().width === right.getSize().width && left.getSize().height === right.getSize().height, '像素画布尺寸变化')
-    const a = left.toBitmap(), b = right.toBitmap(); let changed = 0, ink = 0, delta = 0
+    const final = await capture(), left = pngPixels(Buffer.from(original.base64, 'base64')), right = pngPixels(Buffer.from(final.base64, 'base64'))
+    check(left.width === right.width && left.height === right.height, '像素画布尺寸变化')
+    const a = left.data, b = right.data; let changed = 0, ink = 0, delta = 0
     for (let i = 0; i < a.length; i += 4) { if (a[i + 3]) ink++; const d = Math.max(...[0, 1, 2, 3].map(k => Math.abs(a[i + k] - b[i + k]))); if (d) changed++; delta += d }
     check(ink > 1000, '源画面为空，不能算像素通过')
     // Raster resampling may change antialiasing at the same geometry. Keep
