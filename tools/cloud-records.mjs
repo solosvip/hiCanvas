@@ -14,9 +14,10 @@ import { markFull } from './native-coverage.mjs'
 
 export const kept = 10, window = 5, limit = 3
 
-// Each machine's tally of retries in a file of its own: a Linux machine and a Mac with the
-// same share number would otherwise write over each other (#369).
-export const retriesFile = (system, shard = '1/1') => `retries-${system}-${shard.split('/')[0]}.json`
+// Each machine's tally of retries in a file of its own, named by the kind of checks it ran and its share: the
+// first Linux machine, the first Mac and the Mac the shell has to itself are all number 1, and the last two one
+// system, so a name made from the system had one tally written into another (#369, #788).
+export const retriesFile = (checks, shard = '1/1') => `retries-${checks[0].where}-${shard.split('/')[0]}.json`
 const retriesFiles = /^retries-[a-z]+-\d+\.json$/
 
 // The history with this run added, newest last.
