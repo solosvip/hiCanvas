@@ -1,4 +1,5 @@
 {
+  "film-export": 139,
   "typing-7": 71,
   "laser": 68,
   "typing-1": 60,
@@ -34,9 +35,11 @@
   "eraser": 26,
   "connection-1": 16,
   "slides": 15,
+  "handles": 14,
   "image": 13,
   "record-conflicts": 13,
   "print": 12,
+  "content-channel": 11,
   "draw": 10,
   "copy-image": 8,
   "minimap": 8,

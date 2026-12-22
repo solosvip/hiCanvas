@@ -35,19 +35,25 @@ export async function filmFixture(font){
 
 export const legacyAudioFilm=html=>html+`<script>delete CowartFilm.renderAudio;CowartFilm.play=()=>syntheticScore(new AudioContext());<\/script>`
 
+// Both delaying films keep document.fonts in a variable: WebKit collects that object when nothing holds it
+// and makes a new one, without what was set on it, and then the fonts are not waited for at all.
 export function delayedFilm(html){
   return html+`<script>
-  const slowReady=document.fonts.ready,slowSeek=CowartFilm.seek;let slowSeeking=false,slowAssets=true,slowVideo=true;
+  const heldFonts=document.fonts,slowReady=heldFonts.ready,slowSeek=CowartFilm.seek;let slowSeeking=false,slowAssets=true,slowVideo=true;
   CowartFilm.seek=function(time){slowSeeking=true;return slowSeek.call(this,time)};
-  Object.defineProperty(document.fonts,'ready',{get(){if(slowSeeking&&slowAssets){slowAssets=false;return new Promise(resolve=>setTimeout(()=>resolve(slowReady),10000))}return slowReady}});
+  Object.defineProperty(heldFonts,'ready',{get(){
+    if(slowSeeking&&slowAssets){slowAssets=false;return new Promise(resolve=>setTimeout(()=>resolve(slowReady),10000))}
+    return slowReady}});
   const slowFetch=window.fetch;window.fetch=async function(url,options){if(slowVideo&&String(url).startsWith('data:video/mp4')){slowVideo=false;await new Promise(resolve=>setTimeout(resolve,6000))}return slowFetch.call(this,url,options)};
   <\/script>`
 }
 
 export function delayedAudioFilm(html){
   return html+`<script>
-  const ready=document.fonts.ready,render=CowartFilm.renderAudio;let initial=true;
-  Object.defineProperty(document.fonts,'ready',{get(){if(initial){initial=false;return new Promise(resolve=>setTimeout(()=>resolve(ready),6000))}return ready}});
+  const heldFonts=document.fonts,ready=heldFonts.ready,render=CowartFilm.renderAudio;let initial=true;
+  Object.defineProperty(heldFonts,'ready',{get(){
+    if(initial){initial=false;return new Promise(resolve=>setTimeout(()=>resolve(ready),6000))}
+    return ready}});
   CowartFilm.ready={then(resolve){setTimeout(resolve,6000)}};
   CowartFilm.renderAudio=async function(options){await new Promise(resolve=>setTimeout(resolve,6000));return render.call(this,options)};
   <\/script>`
