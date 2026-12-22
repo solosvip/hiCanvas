@@ -33,7 +33,8 @@ export function createBookmarkEditing(context, port) {
   }
   const api = {
     available,
-    auto(id) { if (chosen(id)) void jobs.start({ id, kind: 'auto' }).catch(() => {}) },
+    // insteadOfEmbed: the paste has just said it became a bookmark, not an embed (#761).
+    auto(id, { insteadOfEmbed = false } = {}) { if (chosen(id)) void jobs.start({ id, kind: 'auto', insteadOfEmbed }).catch(() => {}) },
     pulse: jobs.pulse,
     applyChanges() {
       jobs.applyChanges()
