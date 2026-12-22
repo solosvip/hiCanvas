@@ -5,29 +5,15 @@ import { pausedFrames, putFile } from './video-frames-smoke.mjs'
 import { startSlowForwarder } from './slow-forward.mjs'
 
 const check = (condition, message) => { if (!condition) throw new Error(message) }
-// Where a video's own controls are, on its box `b` (#622). Chromium's: play at the bar's left, 48
-// above the bottom; the timeline 22 above it, 24 in from each side. WebKit's on the Mac, at the 320
-// points wide the check's videos are: one big button in the middle until the video has played,
-// then a bar 29 above the bottom, play at 33 and the timeline from 98 in to 103 short of the right.
-// The bar, timeline and all, comes only once the video has played (`bar`).
-const controlsIn = {
-  chromium: {
-    play: b => [b.x + 24, b.y + b.h - 48],
-    seek: (b, fraction) => [b.x + 24 + (b.w - 48) * fraction, b.y + b.h - 22],
-    bar: () => true,
-    settled: video => !video.seeking && video.ready >= 2,
-  },
-  webkit: {
-    // From 480 px wide the bar also has the two 15-second buttons (#700): play sits 29 px further
-    // right and the timeline starts 58 px further right; it ends 103 px from the right edge either way.
-    play: (b, played) => played ? [b.x + (b.w >= 480 ? 62 : 33), b.y + b.h - 29] : [b.x + b.w / 2, b.y + b.h / 2],
-    seek: (b, fraction) => { const from = b.w >= 480 ? 156 : 98; return [b.x + from + (b.w - 103 - from) * fraction, b.y + b.h - 29] },
-    bar: played => played,
-    // Playwright's WebKit often never ends a seek of a file the board's service sends, its own
-    // controls' or the page's alike (#622): the time is where it was sent, the seek still going.
-    // What the check needs is the click on the timeline reaching it.
-    settled: () => true,
-  },
+// Where a video's own controls are, on its box `b` (#622), in WebKit on the Mac, at the 320 points
+// wide the check's videos are: one big button in the middle until the video has played, then a bar 29
+// above the bottom, play at 33 and the timeline from 98 in to 103 short of the right. The bar,
+// timeline and all, comes only once the video has played. From 480 px wide it also has the two
+// 15-second buttons (#700): play sits 29 px further right and the timeline starts 58 px further right;
+// it ends 103 px from the right edge either way.
+const controls = {
+  play: (b, played) => played ? [b.x + (b.w >= 480 ? 62 : 33), b.y + b.h - 29] : [b.x + b.w / 2, b.y + b.h / 2],
+  seek: (b, fraction) => { const from = b.w >= 480 ? 156 : 98; return [b.x + from + (b.w - 103 - from) * fraction, b.y + b.h - 29] },
 }
 export async function prepareVideoProbe(window) {
   const debug = window.webContents.debugger
@@ -37,7 +23,7 @@ export async function prepareVideoProbe(window) {
   await debug.sendCommand('Page.setInterceptFileChooserDialog', { enabled: true })
   await debug.sendCommand('Page.addScriptToEvaluateOnNewDocument', { source: `(() => { const denied = () => { throw new Error('System clipboard blocked by video probe') }; for (const name of ['read','readText','write','writeText']) Object.defineProperty(navigator.clipboard, name, { value: denied }); const exec = document.execCommand.bind(document); document.execCommand = (name, ...args) => name.toLowerCase() === 'paste' ? denied() : exec(name, ...args); })()` })
 }
-export async function videoSmoke(window, output, files = null, engine = 'chromium') {
+export async function videoSmoke(window, output, files = null) {
   const wc = window.webContents, evaluate = code => wc.executeJavaScript(code), debug = wc.debugger
   const state = () => evaluate('window.__HICANVAS_RENDERER_PREVIEW__.getState()')
   const until = async (predicate, label = '视频操作') => { const end = Date.now() + 20000; while (Date.now() < end) { const value = await predicate(); if (value) return value; await delay(30) } throw new Error(`${label}超时`) }
@@ -63,7 +49,7 @@ export async function videoSmoke(window, output, files = null, engine = 'chromiu
     }
     throw new Error('双击进视频超时')
   }
-  const subject = 'shape:video-0', controls = controlsIn[engine]
+  const subject = 'shape:video-0'
   const videoState = (id = subject) => evaluate(`(() => {
     const v = document.querySelector('[data-shape-id="${id}"] video')
     if (!v) return null
@@ -83,7 +69,7 @@ export async function videoSmoke(window, output, files = null, engine = 'chromiu
   // Brings up the bar of one that has not played yet, by playing it and pausing it again. Paused
   // within a tenth of a second of starting, WebKit never ends the next seek: it plays a while first.
   const bar = async id => {
-    if (controls.bar((await videoState(id)).played)) return
+    if ((await videoState(id)).played) return
     await toggle(id)
     await until(async () => { const video = await videoState(id); return !video.paused && video.time > .3 }, '起播出控制条')
     await toggle(id)
@@ -129,7 +115,10 @@ export async function videoSmoke(window, output, files = null, engine = 'chromiu
     const [x, y] = controls.seek((await videoState(id)).box, fraction)
     await click(Math.round(x), Math.round(y))
     const target = (await videoState(id)).duration * fraction
-    const landed = v => controls.settled(v) && Math.abs(v.time - target) < Math.max(.15, v.duration * .01)
+    // Playwright's WebKit often never ends a seek of a file the board's service sends, its own
+    // controls' or the page's alike (#622): the time is where it was sent, the seek still going.
+    // What the check needs is the click on the timeline reaching it.
+    const landed = v => Math.abs(v.time - target) < Math.max(.15, v.duration * .01)
     try { await until(async () => landed(await videoState(id)), '原生进度跳转') } catch (error) {
       const { box, src, buffered, ...video } = await videoState(id)
       throw new Error(`${error.message}（跳到 ${fraction}）：${JSON.stringify(video)}`)

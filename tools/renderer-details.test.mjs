@@ -41,7 +41,7 @@ const markup = (...args) => renderToStaticMarkup(h(...args))
 const places = around.map(([x, y]) => `translate(${x} ${y})`)
 const count = (text, pattern) => (text.match(pattern) || []).length
 
-// Electron's pages until it goes: the same layout with Chromium's placement (#709).
+// A board opened in Chrome: the same layout with Chromium's placement (#709).
 const inChromium = run => { prepareNodeTextLayout({ engine: 'chromium' }); try { return run() } finally { prepareNodeTextLayout({ engine: 'webkit' }) } }
 test('文字描边的粗细等于旧版读数：0.35 以下没有，平时 1 个单位，放大过 2 倍后是屏幕 2 像素', () => {
   for (const zoom of [.05, .1, .2, .25, .3, .34, .3499]) assert.equal(textOutlineUnit(zoom), 0, zoom)

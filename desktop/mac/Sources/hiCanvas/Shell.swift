@@ -2,7 +2,7 @@ import AppKit
 import ShellCore
 import WebKit
 
-/// The shell as the app (desktop/main.mjs in Electron): it starts its Node helper, keeps one shell for
+/// The shell as the app: it starts its Node helper, keeps one shell for
 /// each settings folder, opens the board's window and the boards `hicanvas:` links name, builds the
 /// menu in the 界面语言, and lets the app end only once the board is saved. The business is the
 /// helper's (desktop/helper-actions.mjs); the board's own background service runs on after it ends.

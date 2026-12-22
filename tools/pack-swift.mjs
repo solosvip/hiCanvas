@@ -1,15 +1,18 @@
 // Packs the Swift app (ADR 0025, #620) into build/swift/hiCanvas.app and its zip: the shell built for
-// release; in its resources the app's files staged as for Electron (app/, tools/desktop-stage.mjs),
+// release; in its resources the app's files (app/, tools/desktop-stage.mjs),
 // Node's own build (node/bin/node, tools/bundled-node.mjs), the notices with Node's license, and the
 // hicanvas-mcp launcher that runs MCP on that Node. Both are signed with the Developer ID and the
 // hardened runtime; only Node gets the JIT it needs (desktop/mac/node.entitlements). Not notarized:
 // that sends the app to Apple, and is asked of the person first. Needs npm run build and
 // build/hiCanvas.icns (npm run desktop:pack-swift does both, checks the release first and tries the app).
+// With --bundle-only (npm run desktop:bundle) it stops short of the app: the app's files staged into
+// build/desktop-stage and the notices into build/third-party-licenses, as the checks and the
+// development shell's notices window need them.
 import { chmodSync, cpSync, existsSync, mkdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { NOTICES_DIRECTORY, RUNTIMES } from './third-party-notices.mjs'
+import { NOTICES_DIRECTORY, RUNTIME } from './third-party-notices.mjs'
 import { requireNotices, signingIdentity, stageApp } from './desktop-stage.mjs'
 import { bundledNode, nodeCompiles } from './bundled-node.mjs'
 import { infoPlist } from './swift-shell.mjs'
@@ -29,6 +32,12 @@ exec "$HICANVAS_RESOURCES_DIR/node/bin/node" "$HICANVAS_APP_ROOT/runtime/mcp.mjs
 const root = fileURLToPath(new URL('../', import.meta.url))
 const megabytes = bytes => `${(bytes / 1e6).toFixed(1)} MB`
 
+export async function bundleSwift() {
+  const stage = join(root, 'build', 'desktop-stage')
+  await stageApp({ root, stage, notices: join(root, 'build', NOTICES_DIRECTORY) })
+  console.log(stage)
+}
+
 export async function packSwift() {
   const identity = signingIdentity()
   const icon = join(root, 'build', 'hiCanvas.icns')
@@ -44,14 +53,14 @@ export async function packSwift() {
   rmSync(out, { recursive: true, force: true })
   mkdirSync(join(contents, 'MacOS'), { recursive: true })
   cpSync(binary, join(contents, 'MacOS', 'hiCanvas'))
-  const { version } = await stageApp({ root, stage: join(resources, 'app'), notices, shell: 'desktop/helper.mjs', runtime: 'swift' })
+  const { version } = await stageApp({ root, stage: join(resources, 'app'), notices })
   writeFileSync(join(contents, 'Info.plist'), infoPlist({ version, bundleId: appBundleId, links: true }))
   cpSync(icon, join(resources, 'hiCanvas.icns'))
   const node = await bundledNode(), shippedNode = join(resources, 'node', 'bin', 'node')
   mkdirSync(join(resources, 'node', 'bin'), { recursive: true })
   cpSync(node.node, shippedNode)
-  cpSync(node.license, join(notices, RUNTIMES.swift.licenses.node))
-  requireNotices(root, notices, { runtime: 'swift' })
+  cpSync(node.license, join(notices, RUNTIME.licenses.node))
+  requireNotices(root, notices, { packed: true })
   writeFileSync(join(resources, 'hicanvas-mcp'), mcpLauncher)
   chmodSync(join(resources, 'hicanvas-mcp'), 0o755)
   // Inside out: Node first, with its own entitlements, then the app, which seals everything in it.
@@ -68,4 +77,4 @@ export async function packSwift() {
   return { app, zip }
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) await packSwift()
+if (process.argv[1] === fileURLToPath(import.meta.url)) await (process.argv.includes('--bundle-only') ? bundleSwift() : packSwift())

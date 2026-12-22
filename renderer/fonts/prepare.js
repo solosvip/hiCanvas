@@ -5,7 +5,7 @@ import { checkTextCalibration } from './calibration.js'
 import { renderError, saidOf } from '../words.js'
 
 const preparations = new WeakMap()
-// Whose text placement the layout follows: Chromium's in Electron, until it goes (#624);
+// Whose text placement the layout follows: Chromium's where a board is opened in Chrome;
 // WebKit's in the shell and anywhere else (#709).
 const engineOf = target => /\bChrome\//.test(target.defaultView?.navigator?.userAgent ?? '') ? 'chromium' : 'webkit'
 

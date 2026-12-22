@@ -57,8 +57,8 @@ const elbow = {
   },
 }
 
-export async function hintsSmoke(target, output, engine = 'electron') {
-  const probe = createOutlinesProbe(target, output, engine)
+export async function hintsSmoke(target, output) {
+  const probe = createOutlinesProbe(target, output)
   const {
     contents, evaluate, flush, state, check, equal, near, metrics, move, down, up, click, drag, key, press, alphas, ink, row, strengths, drawn,
     blank, shows, reset, load, shot, seen, tap, fingers, results
@@ -139,9 +139,15 @@ export async function hintsSmoke(target, output, engine = 'electron') {
       const rows = { 1: '0*22 38 41*55 39 0*6 6 35 41*10 35 6 0*101', 2: '0*22 38 41*11 37 0*3 38 41*17 39 0*3 37 41*17 39 0*3 36 41*11 39 0*6 6 35 41*10 35 6 0*85', 3: '0*22 38 41*10 24 0*4 38 41*19 11 0*3 10 41*19 39 0*4 22 41*10 39 0*6 6 35 41*10 35 6 0*81', 4: '0*22 38 41*7 37 0*7 38 41*21 39 0*7 37 41*21 39 0*7 36 41*7 39 0*6 6 35 41*10 35 6 0*73', 5: '0*38 38 41*23 11 0*7 10 41*23 39 0*22 6 35 41*10 35 6 0*69', 6: '0*38 38 41*29 39 0*15 37 41*29 39 0*22 6 35 41*10 35 6 0*49' }
       if (theme === 'light') for (const [k, expected] of Object.entries(rows)) { await held(Number(k)); await strengths(1520, 1200, 1, 0, expected, `锚点在 ${anchors[k][0]} 的虚线`, 14); await drop(160, 300) }
       await held(7); for (const [y, expected] of [[296, '0*17 10 31*2 41 21 0*19 10 31*2 41 21 0*18'], [297, '0*16 31 41*9 10 0*10 10 41*9 31 0*16'], [300, '41*2 31 0*22 10 41*12 10 0*25'], [303, '0*16 31 41*8 10 0*12 10 41*8 31 0*16']]) await strengths(1968, y * 4, 1, 0, expected, `${theme} 叉 ${y}`, 14)
-      await row(1944, 1200, 1, 0, theme === 'light' ? '2:0,0,0,31 3-7:0,0,0,41' : '2:247,247,247,31 3-7:249,249,249,41', `${theme} 虚线的颜色`, { tolerance: 6 }); await shot(`hints-cross-${theme}`, { shown: true }); await drop(160, 300)
+      const dash = theme === 'light' ? '2:0,0,0,31 3-7:0,0,0,41' : '2:247,247,247,31 3-7:249,249,249,41'
+      await row(1944, 1200, 1, 0, dash, `${theme} 虚线的颜色`, { tolerance: 6 }); await shot(`hints-cross-${theme}`); await drop(160, 300)
       if (theme === 'dark') break
-      await held(8); for (const [y, expected] of [[296, '0*19 26 41*24 23 0*19'], [297, '0*15 17 41*11 38 25 12 6 2*2 6 12 25 39 41*11 17 0*15'], [300, '41*3 38 0*8 39 41*7 1 0*22 2 41*7 39 0*12']]) await strengths(1968, y * 4, 1, 0, expected, `圈 ${y}`, 14); const ring = await shot('hints-ring', { shown: true }); check(seen(ring, 495.5, 300).every(value => value > 195 && value < 225) && seen(ring, 500, 300).every(value => value > 240), `屏幕上的圈：${seen(ring, 495.5, 300)} ${seen(ring, 500, 300)}`); await drop(160, 300)
+      await held(8)
+      const circle = [[296, '0*19 26 41*24 23 0*19'], [297, '0*15 17 41*11 38 25 12 6 2*2 6 12 25 39 41*11 17 0*15'],
+        [300, '41*3 38 0*8 39 41*7 1 0*22 2 41*7 39 0*12']]
+      for (const [y, expected] of circle) await strengths(1968, y * 4, 1, 0, expected, `圈 ${y}`, 14)
+      const ring = await shot('hints-ring'), line = seen(ring, 495.5, 300), inside = seen(ring, 500, 300)
+      check(line.every(value => value > 195 && value < 225) && inside.every(value => value > 240), `屏幕上的圈：${line} ${inside}`); await drop(160, 300)
       await held(10, [300, 100], [300, 92], [340, 141.6]); for (const [y, expected] of [[296, '0*28 28 41*7 12 0*27'], [299, '0*12 21 41*23 31 30*12 28 21 4 0*12'], [300, '0*11 34 41*40 38 0*11']]) await strengths(1968, y * 4, 1, 0, expected, `跟着箭头转的叉 ${y}`, 22); await drop(300, 92)
     }
     await metrics(1)
@@ -157,7 +163,10 @@ export async function hintsSmoke(target, output, engine = 'electron') {
       await load('elbow', theme); await click(220, 620); await move(240, 620); await down(240, 620); await drag([[220, 620], [440, 230]]); equal((await overlay('hints')).places.at, null, '刚到没有光晕'); await delay(420); await go(430, 284)
       equal((await overlay('hints')).places, { points: [{ x: 500, y: 200 }, { x: 500, y: 360 }, { x: 400, y: 280 }, { x: 600, y: 280 }], at: { x: 400, y: 280 }, edge: false }, '接点')
       await row(...at(384, 280), 1, 0, want.row, `${theme} 接点横`, { tolerance: 14 }); await row(...at(384, 276), 1, 0, want.rowOff, `${theme} 接点偏上`, { tolerance: 14, soft: [49, 50, 52, 53, 74, 75, 77, 78] }); await row(...at(400, 264), 0, 1, want.column, `${theme} 接点竖`, { tolerance: 14 }); await row(...at(390, 270), 1, 1, want.diagonal, `${theme} 接点斜`, { tolerance: 14, soft: [25, 26, 53, 54] }); await row(...at(584, 280), 1, 0, want.alone, `${theme} 没吸住的接点`, { tolerance: 14 })
-      await shot(`hints-elbow-${theme}`, { shown: true }); await go(450, 206); equal((await overlay('hints')).places.edge, true, '边上'); await row(...at(434, 200), 1, 0, want.edgeRow, `${theme} 边上横`, { tolerance: 14 }); await row(...at(450, 184), 0, 1, want.edgeColumn, `${theme} 边上竖`, { tolerance: 14 }); await row(...at(440, 190), 1, 1, want.edgeDiagonal, `${theme} 边上斜`, { tolerance: 14 }); await shot(`hints-elbow-edge-${theme}`, { shown: true })
+      await shot(`hints-elbow-${theme}`); await go(450, 206); equal((await overlay('hints')).places.edge, true, '边上')
+      await row(...at(434, 200), 1, 0, want.edgeRow, `${theme} 边上横`, { tolerance: 14 })
+      await row(...at(450, 184), 0, 1, want.edgeColumn, `${theme} 边上竖`, { tolerance: 14 })
+      await row(...at(440, 190), 1, 1, want.edgeDiagonal, `${theme} 边上斜`, { tolerance: 14 }); await shot(`hints-elbow-edge-${theme}`)
       await press('Escape'); await up(450, 206); await reset()
     }
     await metrics(1)

@@ -8,8 +8,8 @@ const WIDE = 8 / 3, BAR = 16 * (WIDE - .75), CORNER = WIDE * (16 + WIDE) - .75 *
 const full = (w, h) => LINES(w, h) + 4 * (CORNER + BAR), few = (w, h) => LINES(w, h) + 2 * CORNER
 const within = { tolerance: 26 }
 
-export async function cropSmoke(target, output, engine = 'electron') {
-  const probe = createOutlinesProbe(target, output, engine)
+export async function cropSmoke(target, output) {
+  const probe = createOutlinesProbe(target, output)
   const {
     evaluate, flush, state, check, near, metrics, move, down, up, click, drag, key, press, alphas, ink, row, strengths, load, shot, seen, tap,
     fingers, results
@@ -43,7 +43,11 @@ export async function cropSmoke(target, output, engine = 'electron') {
     for (const z of [.25, .5, 2, 4]) { await open(0, 400, 280); await probe.camera(300 / z - 300, 200 / z - 200, z); const w = 200 * z, h = 160 * z; if (300 + w < 1270 && 200 + h < 790) await inks(full(w, h), `缩放 ${z}`); await row(290, 199, 1, 0, '7:49,131,238,191 8-17:49,130,237,255 18-21:48,131,238,191', `缩放 ${z} 的角`, within); await row(290, 208, 1, 0, '9-10:48,131,238,191', `缩放 ${z} 的角尽头`, within) }
     await open(0, 400, 280); await probe.camera(1200, 800, .2); await inks(few(40, 32), '缩到 20%'); await open(2, 319.5, 219.5); await probe.camera(-2150, -100, 2); await inks(full(78, 78), '39 放到 2 倍')
     await open(0, 400, 280); await probe.camera(.5, .5, 1); await row(290, 199, 1, 0, '7:49,131,238,43 8-17:49,130,237,255 18:49,131,236,160', '半个像素处', within)
-    for (const scale of [2, 4]) { await metrics(scale); await load('crops'); await open(0, 400, 280); const from = 290 * scale, y = 200 * scale - scale; await strengths(from, y, 1, 0, `0*${scale === 2 ? 14 : 29} ${scale === 2 ? 84 : 170} 255*${scale === 2 ? 21 : 42}`, `${scale} 倍屏`, 30); await shot(`crop-${scale}x`, { shown: true }) }
+    for (const scale of [2, 4]) {
+      await metrics(scale); await load('crops'); await open(0, 400, 280)
+      const from = 290 * scale, y = 200 * scale - scale, [empty, edge, full] = scale === 2 ? [14, 84, 21] : [29, 170, 42]
+      await strengths(from, y, 1, 0, `0*${empty} ${edge} 255*${full}`, `${scale} 倍屏`, 30); await shot(`crop-${scale}x`)
+    }
     await metrics(1)
 
     // Under the mouse, pressed, dragged, let go.

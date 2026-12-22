@@ -4,13 +4,6 @@ import { base64 as mp4 } from './video-data-grid-mp4.js'
 import { base64 as webm } from './video-data-grid-webm.js'
 
 export const videoData = { mp4: `data:video/mp4;base64,${mp4}`, webm: `data:video/webm;base64,${webm}` }
-export function addVideoLoad(metadata, amount = 3) {
-  const snapshot = structuredClone(metadata.snapshot), shapes = Object.values(snapshot.store).filter(r => r.typeName === 'shape' && r.type === 'image').slice(0, amount)
-  if (shapes.length !== amount) throw new Error('视频对照需要等量图片占位。')
-  snapshot.store['asset:video-perf'] = { id: 'asset:video-perf', typeName: 'asset', type: 'video', props: { src: videoData.mp4, name: 'Synthetic video', w: 320, h: 180, mimeType: 'video/mp4', isAnimated: true }, meta: {} }
-  for (const shape of shapes) snapshot.store[shape.id] = { ...shape, type: 'video', props: { w: shape.props.w, h: shape.props.h, assetId: 'asset:video-perf', time: 0, playing: true, autoplay: true, url: '', altText: '' } }
-  return { ...metadata, snapshot, counts: { ...metadata.counts, image: metadata.counts.image - amount, video: amount }, assetCount: metadata.assetCount + 1, videoFixture: true }
-}
 export function createVideoFixture(initial = createCanvasSnapshot()) {
   const commands = []
   for (const [i, src] of [videoData.mp4, videoData.webm, null, 'https://example.invalid/forbidden.mp4', videoData.mp4].entries()) {

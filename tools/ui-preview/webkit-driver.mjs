@@ -91,9 +91,7 @@ export function webKitDriver({ page, playwright }, { refused = [], close, asReco
 
 // A page on `browser` (Playwright's WebKit) opened at `url`: `width` by `height` at one pixel per
 // point, no permissions (WebKit gives none unless asked), ready once `ready` (a script) is true.
-// `desktop` (the Electron shell's preload) WebKit cannot have.
-export async function openWebKitDriver(browser, { url, base, width = 1440, height = 900, ready, pages = false, desktop = false, asRecorded = false }) {
-  if (desktop) throw new Error('WebKit 里没有 Electron 外壳的 preload：这一部分要在真外壳里查（#621）。')
+export async function openWebKitDriver(browser, { url, base, width = 1440, height = 900, ready, pages = false, asRecorded = false }) {
   const opened = await newWebKitPage(browser, { width, height }), refused = []
   try {
     await opened.context.route(() => true, route => {

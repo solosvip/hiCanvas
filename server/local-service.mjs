@@ -11,7 +11,7 @@ import { sendJson } from './protocol.mjs'
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.woff2': 'font/woff2', '.woff': 'font/woff', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.mp4': 'video/mp4' }
 
 // 桌面版和 MCP 使用与 Vite 插件完全相同的接口，只替换静态文件宿主。
-// `version`：应用的版本（默认读程序旁边的 package.json，打包后是 app.asar 里那份），后台连同进程号在
+// `version`：应用的版本（默认读程序旁边的 package.json，打包后是应用里 app/ 的那份），后台连同进程号在
 // /api/service 报出，换了版本的应用据此换掉它（#601）。
 export function createHiCanvasService({ distDir, canvasDir, settingsDir, version = ownVersion() }) {
   const workspace = createConversations(canvasDir)
