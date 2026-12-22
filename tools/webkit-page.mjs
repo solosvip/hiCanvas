@@ -223,7 +223,10 @@ const levels = { error: 'error', warning: 'warning', debug: 'debug' }
 // and one that fails fails whatever is asked next.
 export function electronPage(page) {
   const state = inputState()
-  const listeners = { 'console-message': new Set(), 'render-process-gone': new Set(), 'will-navigate': new Set(), 'before-input-event': new Set() }
+  // will-redirect is heard of and never told: the page's own goings are asked at will-navigate first,
+  // and one a listener lets go is not followed through its redirects.
+  const listeners = { 'console-message': new Set(), 'render-process-gone': new Set(), 'will-navigate': new Set(), 'will-redirect': new Set(),
+    'before-input-event': new Set() }
   const messages = new Set(), choosers = new Map()
   let chooserIds = 0, scripts = 0, timeline = null
   const layouts = () => (timeline ??= layoutTimeline(pageInside(page).delegate._session, page))

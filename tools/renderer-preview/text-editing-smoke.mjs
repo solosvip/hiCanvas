@@ -57,7 +57,8 @@ export async function textEditingSmoke(target, output) {
     await contents.debugger.sendCommand('Emulation.setFocusEmulationEnabled', { enabled: true })
     await load()
     await double(130, 212); await until(s => s.textEditing?.id === 'shape:text', '普通文字')
-    check(await evaluate('window.getSelection().toString()') === 'Alpha Beta', '进入文字没有全选原文')
+    // WebKit ends a whole paragraph's words with a line break, which is not selected text.
+    check(await evaluate("window.getSelection().toString().replace(/\\n$/, '')") === 'Alpha Beta', '进入文字没有全选原文')
     await insert('one'); await delay(1100); await insert('two'); await delay(1100); await insert('three')
     check(text(shape(await state(), 'shape:text').props.richText) === 'onetwothree', '逐次预览重建了编辑器或丢了插入点')
     await key('Z', ['meta'])
