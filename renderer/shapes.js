@@ -16,11 +16,11 @@ import { BackgroundLayer } from './backgrounds.js'
 import { ImageShape as Image } from './image.js'
 import { Video } from './video.js'
 
-const drawings = Object.freeze({ draw: { body: Stroke }, highlight: { body: Stroke, background: Stroke } })
+export const drawings = Object.freeze({ draw: { body: Stroke }, highlight: { body: Stroke, background: Stroke } })
 
 const connectionTypes = { line: Connection, arrow: Connection }
 
-const Children = memo(function Children({ scene, parentId, camera }) {
+export const Children = memo(function Children({ scene, parentId, camera }) {
   const ids = useValue('child ids', () => scene.ids(parentId), [scene, parentId])
   return ids.map(id => h(Shape, { scene, id, camera, key: id }))
 })
@@ -48,10 +48,3 @@ const Shape = memo(function Shape({ scene, id, camera }) {
   }
   return h('div', { 'data-shape-id': id, 'data-shape-type': shape.type, ...(editingText && { 'data-shape-editing-text': '' }), ...(erasing && { 'data-erasing': '' }), style: { position: 'absolute', left: 0, top: 0, transform: `translate(${shape.x}px, ${shape.y}px) rotate(${shape.rotation || 0}rad)`, transformOrigin: '0 0', opacity: scene.eraserPreview.opacity(id, shape.opacity ?? 1) } }, body)
 })
-
-export function CanvasWorld({ scene, camera }) {
-  const { x, y, z } = useValue(camera)
-  // A 2D camera lets static siblings share their paint layer. Zero-depth 3D
-  // can promote a shape and overlapping siblings; records stay unchanged.
-  return h('div', { 'data-renderer-world': '', style: { position: 'absolute', left: 0, top: 0, transformOrigin: '0 0', transform: `scale(${z}) translate(${x}px, ${y}px)` } }, h(BackgroundLayer, { scene, drawings }), h(Children, { scene, parentId: scene.pageId, camera }))
-}
