@@ -420,7 +420,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (option('--record')) {
     const retried = Object.fromEntries(results.map(result => [result.id, (result.retries ?? 0) + (result.rerun && !result.unrecorded ? 1 : 0)]))
     mkdirSync(keep, { recursive: true })
-    writeFileSync(join(keep, retriesFile(system, option('--shard') ?? undefined)), JSON.stringify(retried))
+    writeFileSync(join(keep, retriesFile(checks, option('--shard') ?? undefined)), JSON.stringify(retried))
   }
   const cleared = await pruned
   if (cleared) console.log(`\n${cleared}`)
