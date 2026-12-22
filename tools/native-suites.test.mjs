@@ -5,6 +5,7 @@ import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { selectNativeSuite } from './renderer-preview/native-suites.mjs'
 import { runNativeSuite } from './renderer-preview/native-suite-runner.mjs'
+import { quietPage } from './renderer-preview/frame-title-performance.mjs'
 
 // The priority and report contracts below come from the pre-refactor entry,
 // not from iterating the new registry and accepting whatever it contains.
@@ -389,4 +390,19 @@ test('图片检查入表（#622）：准备时锁住 Electron 主进程的剪贴
   assert.deepEqual(sent.map(([what]) => what).slice(-1), ['Page.addScriptToEvaluateOnNewDocument'])
   assert.deepEqual((await suite.prepare({ window })).clipboardCalls, [])
   assert.equal(suite.guardKey, 'clipboardCalls')
+})
+
+test('画框标题量之前先等页面静下来：还在整页排版就接着等，一直不静就报红并说清还在做什么（#733）', async () => {
+  const whole = { type: 'Layout', data: { root: [0, 0, 1280, 0, 1280, 800, 0, 800] } }
+  const title = { type: 'Layout', data: { root: [0, 0, 200, 0, 200, 28, 0, 28] } }
+  // The first two frames still lay the page out, once without saying where; then only a title's own.
+  const frames = [[whole], [title, { type: 'Layout', data: {} }], [title], [whole]]
+  let asked = 0
+  await quietPage(async () => frames[asked++], [1280, 800])
+  assert.equal(asked, 3)
+  let time = 0
+  const script = { type: 'FunctionCall', data: { scriptName: 'http://127.0.0.1:1/deps/react-dom_client.js?v=1' } }
+  await assert.rejects(quietPage(async () => { time += 2000; return [script, whole] }, [1280, 800], { now: () => time }),
+    /页面 5 秒内没静下来，还在整页排版；最后两帧里在做：FunctionCall（react-dom_client\.js）×1、Layout×1/)
+  assert.equal(time, 6000)
 })

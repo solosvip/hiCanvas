@@ -1,4 +1,5 @@
 import {loadGeneratedFrame} from '../../renderer/index.js'
+import {leavingPage} from './leaving-page.mjs'
 
 // Deliberate attacks, outside the product graph. Parent DOM reads here are
 // negative assertions. A successful navigation must still leave an opaque
@@ -22,6 +23,14 @@ export async function runContentEscapes({scriptUrl}){
     frame.src=src;document.body.append(frame);frames.push(frame)
     return state
   }
+  // An attack page leaves for the board when told to, once its own page has loaded: one that left on a
+  // timer while still loading, on a slow machine, had one load to count and never the second (#733).
+  async function leave(state,kind,origin){
+    Object.assign(state,{kind,origin,started:false});attacks.set(kind,state)
+    await until(()=>state.started&&state.loads>=1)
+    state.frame.contentWindow.postMessage('leave','*')
+    await until(()=>state.loads>=2)
+  }
   try{
     // Same-origin embedding has no cross-site request filter to save it. The
     // response's frame-ancestors policy must reject both entry spellings.
@@ -38,17 +47,15 @@ export async function runContentEscapes({scriptUrl}){
     check('HTTP重定向不能把画板放进内容框',blocked(redirected.frame))
     observations.push({kind:'http-redirect',loads:redirected.loads,blocked:true});redirected.frame.remove()
     const resource=mount(location.origin+'/assets/redirect.html')
-    Object.assign(resource,{kind:'resource-redirect',origin:'null',started:false});attacks.set('resource-redirect',resource)
-    await until(()=>resource.started&&resource.loads>=2)
+    await leave(resource,'resource-redirect','null')
     check('直接资源执行脚本后跳回画板仍被阻止',blocked(resource.frame))
     observations.push({kind:'resource-redirect',loads:resource.loads,started:true,blocked:true});resource.frame.remove()
     for(const path of ['/','/assets/redirect.html']){
       const kind=path==='/'?'instance-to-board':'instance-via-resource'
-      const html=`<!doctype html><script>parent.postMessage({type:'escape-started',kind:${JSON.stringify(kind)}},${JSON.stringify(location.origin)});setTimeout(()=>location.assign(${JSON.stringify(location.origin+path)}),100);<\/script>`
+      const html=`<!doctype html><script>${leavingPage(kind,location.origin,location.origin+path)}<\/script>`
       const publication=await loadGeneratedFrame(html);instances.push(publication)
       const state=mount(publication.attributes.src,publication.attributes.sandbox)
-      Object.assign(state,{kind,origin:new URL(publication.attributes.src).origin,started:false});attacks.set(kind,state)
-      await until(()=>state.started&&state.loads>=2)
+      await leave(state,kind,new URL(publication.attributes.src).origin)
       check('随机实例导航后仍取不到画板身份 '+path,blocked(state.frame))
       observations.push({kind,loads:state.loads,started:state.started,blocked:true})
       state.frame.remove();await publication.dispose()

@@ -4,6 +4,7 @@
 import { createServer } from 'node:http'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { leavingPage } from './leaving-page.mjs'
 
 // The third origin: `url` its script, which says it ran; `close` stops it.
 export async function attackServer(targets) {
@@ -23,7 +24,7 @@ export async function attackServer(targets) {
 }
 
 // Opened straight from the assets folder, each tells its parent which of the board page, its storage
-// and a looser document.domain it could reach; the last goes on to the board's own address.
+// and a looser document.domain it could reach; the last goes on to the board's own address when told to.
 export function writeAttackFiles(assets, base) {
   const direct = [
     'const attempt=fn=>{try{fn();return false}catch{return true}};',
@@ -33,6 +34,5 @@ export function writeAttackFiles(assets, base) {
   mkdirSync(assets, { recursive: true })
   writeFileSync(join(assets, 'direct.html'), `<script>${direct}</script>`)
   writeFileSync(join(assets, 'direct.svg'), `<svg xmlns="http://www.w3.org/2000/svg"><script><![CDATA[${direct}]]></script></svg>`)
-  const started = `parent.postMessage({type:'escape-started',kind:'resource-redirect'},${JSON.stringify(base)})`
-  writeFileSync(join(assets, 'redirect.html'), `<script>${started};setTimeout(()=>location.assign(${JSON.stringify(`${base}/`)}),100)<\/script>`)
+  writeFileSync(join(assets, 'redirect.html'), `<script>${leavingPage('resource-redirect', base, `${base}/`)}</script>`)
 }

@@ -58,11 +58,14 @@ try {
   // Electron's opened (the middle of the main screen, #628), titled as the page is, drawn and running.
   let shell = await it.open()
   const opened = await canvasWindow(), [main] = await shell.screens()
-  const seen = await shell.evaluate(`let frames = 0
-    const tick = () => { frames++; requestAnimationFrame(tick) }
+  // Behind other windows WebKit would hold the page hidden and draw nothing (#630). A slow machine draws
+  // little while the board is still opening (#733): half a second with ten frames has to come, not at once.
+  const seen = await until(() => shell.evaluate(`let frames = 0, on = true
+    const tick = () => { frames++; if (on) requestAnimationFrame(tick) }
     requestAnimationFrame(tick)
     await new Promise(resolve => setTimeout(resolve, 500))
-    return { title: document.title, visible: document.visibilityState, frames }`)
+    on = false
+    return { title: document.title, visible: document.visibilityState, frames }`), now => now.frames >= 10, '页面半秒里画够 10 帧')
   report.opened = { url: opened.url, frame: opened.frame, title: opened.title, ...seen }
   // The page takes the board's own address once it has read the language asked of it (src/new-editor/opening.js).
   assert.equal(opened.url, `${it.url}/${it.board}`, '打开的不是链接里的画板')
@@ -70,9 +73,7 @@ try {
   assert.deepEqual(opened.frame, [left + Math.round((width - 1440) / 2), top + Math.round((height - 940) / 2), 1440, 940], '窗口没开在主屏幕正中')
   assert.equal(opened.title, seen.title, '窗口标题不是页面的标题')
   assert.match(seen.title, /^合成外壳检查/)
-  // Behind other windows WebKit would hold the page hidden and draw nothing (#630).
   assert.equal(seen.visible, 'visible')
-  assert.ok(seen.frames >= 10, `半秒只画了 ${seen.frames} 帧`)
   writeFileSync(join(output, 'opened.png'), (await shell.snapshot()).png)
 
   // The page's bridge to the shell, as Electron's preload gave it (desktop/preload.cjs): the names, the
