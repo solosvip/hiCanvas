@@ -1,4 +1,4 @@
-import { appeared, pointerSteps, still } from './steps.mjs'
+import { appeared, middle, pointerSteps, still } from './steps.mjs'
 import { catchRequests, panelLook } from './generation-panel-scenario.mjs'
 import { catchAgent } from './draft-panel-scenario.mjs'
 
@@ -79,10 +79,8 @@ export async function readFilmPanel(driver, { theme, out = {} }) {
   const look = () => driver.run(`({ ...(${panelLook})(${JSON.stringify(names)}), film: (${filmParts})() })`)
   const settle = async () => { await still(driver); return look() }
   const type = async text => { await driver.cdp('Input.insertText', { text }); return settle() }
-  const point = async name => driver.run(`(r => [Math.round(r.x + r.width / 2), Math.round(r.y + r.height / 2)])(
-    document.querySelector('[aria-label="${name}"]').getBoundingClientRect())`)
-  const stylePoint = async index => driver.run(`(r => [Math.round(r.x + r.width / 2), Math.round(r.y + r.height / 2)])(
-    document.querySelectorAll('form[aria-label="AI 影片生成"] [role="group"] button')[${index}].getBoundingClientRect())`)
+  const point = name => middle(driver, `document.querySelector('[aria-label="${name}"]')`)
+  const stylePoint = index => middle(driver, `document.querySelectorAll('form[aria-label="AI 影片生成"] [role="group"] button')[${index}]`)
   await steps.start(theme, away)
   await driver.run(`(${catchRequests})(${JSON.stringify(names)})`)
   await driver.run(`(${catchAgent})()`)
