@@ -1,19 +1,16 @@
-// Guard the actual layout roots as well as the nodes that invalidated layout.
-// Empty / unlocatable traces cannot establish isolation and must fail closed.
-export function checkTitleLayoutTrace(events, allowedTitleIds) {
-  const allowed = new Set(allowedTitleIds)
-  const layouts = events.filter(event => event.name === 'Layout')
-  const invalidations = events.filter(event => event.name === 'LayoutInvalidationTracking')
-  if (!layouts.length || !invalidations.length) throw new Error('缺少标题布局或失效证据')
-  for (const event of invalidations) {
-    const id = event.args?.data?.nodeId
-    if (!id || !allowed.has(id)) throw new Error(`标题以外或无法定位的布局失效：${id}`)
+// Writing one frame title lays out nothing outside that title. `records` are WebKit's timeline records
+// while it was written, `box` the title's box on the screen: every layout has to have begun inside it.
+// No layout recorded, or one that does not say where it began, proves nothing and fails.
+export function checkTitleLayoutRoots(records, box) {
+  const layouts = records.filter(record => record.type === 'Layout')
+  if (!layouts.length) throw new Error('缺少标题布局证据')
+  for (const { data } of layouts) {
+    const root = data?.root
+    if (!Array.isArray(root) || root.length !== 8) throw new Error('无法定位实际布局根')
+    const across = [root[0], root[2], root[4], root[6]], down = [root[1], root[3], root[5], root[7]]
+    const inside = Math.min(...across) >= box.left - 1 && Math.max(...across) <= box.right + 1
+      && Math.min(...down) >= box.top - 1 && Math.max(...down) <= box.bottom + 1
+    if (!inside) throw new Error(`布局传播到标题以外：${JSON.stringify(root)}，标题框 ${JSON.stringify(box)}`)
   }
-  const roots = layouts.flatMap(event => {
-    const roots = event.args?.endData?.layoutRoots
-    if (!roots?.length) throw new Error('无法定位实际布局根')
-    return roots
-  })
-  for (const root of roots) if (!root.nodeId || !allowed.has(root.nodeId)) throw new Error(`布局传播到标题以外：${root.nodeName} (${root.nodeId})`)
-  return { layoutEvents: layouts.length, titleLayoutInvalidations: invalidations.length, titleLayoutRoots: new Set(roots.map(root => root.nodeId)).size, outsideTitleLayoutRoots: 0 }
+  return layouts.length
 }
