@@ -1,5 +1,5 @@
 import { measure } from './scenario.mjs'
-import { centre, pointerSteps } from './steps.mjs'
+import { appeared, centre, pointerSteps } from './steps.mjs'
 
 // The navigation at the bottom left and the button back to the content (#442), met the way a
 // person meets them: at rest (where the panel is painted, and its rim), the zoom under the
@@ -66,7 +66,7 @@ const away = [1300, 300]
 
 export async function readNavigation(driver, { theme = 'light' } = {}) {
   const r = {}, { move, key, letter: digit, start } = pointerSteps(driver)
-  const at = async id => centre(await read(driver, `t => t.box(t.find(${JSON.stringify(id)}))`))
+  const at = async id => centre(await appeared(driver, () => read(driver, `t => t.box(t.find(${JSON.stringify(id)}))`), `找不到 ${id}`))
   const farAway = async () => {
     await driver.click(...away)
     for (let i = 0; i < 6; i++) {

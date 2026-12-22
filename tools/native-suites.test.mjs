@@ -6,6 +6,7 @@ import { join, resolve } from 'node:path'
 import { selectNativeSuite } from './renderer-preview/native-suites.mjs'
 import { runNativeSuite } from './renderer-preview/native-suite-runner.mjs'
 import { quietPage } from './renderer-preview/frame-title-performance.mjs'
+import { appeared } from './ui-preview/steps.mjs'
 
 // The priority and report contracts below come from the pre-refactor entry,
 // not from iterating the new registry and accepting whatever it contains.
@@ -401,3 +402,19 @@ test('画框标题量之前先等页面静下来：还在整页排版就接着�
     /页面 5 秒内没静下来，还在整页排版；最后两帧里在做：FunctionCall（react-dom_client\.js）×1、Layout×1/)
   assert.equal(time, 6000)
 })
+
+test('界面步骤按下前等要点的东西真的出现：出现了再等页面静下来、重新量位置；一直没有就按原话报红（#733）', async () => {
+  const waits = [], driver = { wait: async ms => { waits.push(ms) }, run: async () => { waits.push('still'); return true } }
+  const answers = [null, null, [1, 2, 3, 4], [5, 6, 3, 4]]
+  assert.deepEqual(await appeared(driver, async () => answers.shift(), '找不到 style.font.sans'), [5, 6, 3, 4])
+  assert.deepEqual(waits, [30, 30, 'still'])
+  // There already: taken as it is, nothing waited for.
+  waits.length = 0
+  assert.deepEqual(await appeared(driver, async () => [1, 2, 3, 4], '找不到'), [1, 2, 3, 4])
+  assert.deepEqual(waits, [])
+  let time = 0
+  await assert.rejects(appeared({ wait: async () => { time += 2000 }, run: driver.run }, async () => null, '找不到 style.font.sans', { now: () => time }),
+    /^Error: 找不到 style\.font\.sans$/)
+  assert.equal(time, 6000)
+})
+

@@ -22,6 +22,18 @@ export const still = (driver, { quiet = 120, most = 3000 } = {}) => driver.run(`
   setTimeout(look, 16)
 })`)
 
+// What `look` finds, once it is there. The part a key or a press opens can come after the page has already
+// looked still, on a busy machine (#733): so what is to be pressed is waited for, and the page left to settle
+// again once it came. After `most` ms without it, `missing` is thrown.
+export async function appeared(driver, look, missing, { most = 5000, now = Date.now } = {}) {
+  let found = await look()
+  if (found) return found
+  for (const until = now() + most; !found && now() < until; found = await look()) await driver.wait(30)
+  if (found) { await still(driver); found = await look() }
+  if (!found) throw new Error(missing)
+  return found
+}
+
 // Keys by their names, as the window gets them: the virtual key and the code.
 const codes = {
   ArrowDown: [40, 'ArrowDown'], ArrowUp: [38, 'ArrowUp'], ArrowRight: [39, 'ArrowRight'], ArrowLeft: [37, 'ArrowLeft'],
