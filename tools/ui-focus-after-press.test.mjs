@@ -2,13 +2,15 @@ import './test-sandbox.mjs'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { watchPresses } from '../ui/kit/root.js'
+import { keysLast, watchPresses } from '../ui/kit/presses.js'
 
 // #763: WebKit rings what a window focuses as it opens, though the mouse opened it. The page
 // remembers which it had last, a press or a key, and after a press draws no ring (kit.css).
 function page() {
   const document = new EventTarget(), marks = new Set()
-  document.documentElement = { setAttribute: name => marks.add(name), removeAttribute: name => marks.delete(name) }
+  document.documentElement = {
+    setAttribute: name => marks.add(name), removeAttribute: name => marks.delete(name), hasAttribute: name => marks.has(name),
+  }
   const key = (name, held = {}) => document.dispatchEvent(Object.assign(new Event('keydown'), { key: name, ...held }))
   return { document, key, press: () => document.dispatchEvent(new Event('pointerdown')), pressed: () => marks.has('data-hc-pressed') }
 }
@@ -32,6 +34,16 @@ test('单按修饰键和带 ⌘、⌃、⌥ 的组合不算改用键盘，⌘回
   assert.equal(pressed(), true)
   key('Enter', { metaKey: true })
   assert.equal(pressed(), false)
+})
+
+test('名字提示认不认“键盘在走”：按过键就认，按过鼠标以后、下一次按键以前不认', () => {
+  const { document, key, press } = page()
+  watchPresses(document)
+  assert.equal(keysLast(document), true)
+  press()
+  assert.equal(keysLast(document), false, '鼠标点开面板时把焦点放到第一个按钮上，不该冒提示')
+  key('ArrowRight')
+  assert.equal(keysLast(document), true, '方向键沿着面板走，提示要跟着出来（#776）')
 })
 
 test('不再看以后就不记了', () => {
