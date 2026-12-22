@@ -1,6 +1,7 @@
 import { Extension, Node, getSchema } from '@tiptap/core'
 import { DOMParser, Fragment, Slice } from '@tiptap/pm/model'
-import { Plugin } from '@tiptap/pm/state'
+import { Plugin, PluginKey } from '@tiptap/pm/state'
+import { Decoration, DecorationSet } from '@tiptap/pm/view'
 import StarterKit from '@tiptap/starter-kit'
 import Highlight from '@tiptap/extension-highlight'
 import Code from '@tiptap/extension-code'
@@ -65,6 +66,30 @@ const canvasPaste = Extension.create({ name: 'canvasTextPaste', addProseMirrorPl
   return [new Plugin({ props: { transformPasted: slice => new Slice(cleanPasted(slice.content, marks), slice.openStart, slice.openEnd) } })]
 } })
 
+// Where the model breaks a line and the browser would not by itself (text-line-hints.js): a break
+// opportunity drawn there, no part of the document, so the caret, copying and undo do not see it.
+const lineHints = new PluginKey('canvasLineHints')
+const breakOpportunity = view => view.dom.ownerDocument.createElement('wbr')
+const hintsAt = (doc, positions) => DecorationSet.create(doc, positions.map(position =>
+  Decoration.widget(position, breakOpportunity, { side: -1, ignoreSelection: true, marks: doc.resolve(position).marks() })))
+
+const canvasLineHints = Extension.create({ name: 'canvasLineHints', addProseMirrorPlugins() {
+  return [new Plugin({ key: lineHints,
+    state: {
+      init: () => DecorationSet.empty,
+      // Until the lines are known again, a hint keeps to the words it stands between.
+      apply: (tr, hints) => tr.getMeta(lineHints) ? hintsAt(tr.doc, tr.getMeta(lineHints)) : hints.map(tr.mapping, tr.doc),
+    },
+    props: { decorations: state => lineHints.getState(state) },
+  })]
+} })
+
+export function showLineHints(editor, positions) {
+  const shown = lineHints.getState(editor.state).find().map(hint => hint.from).sort((a, b) => a - b)
+  if (shown.length === positions.length && shown.every((from, i) => from === positions[i])) return
+  editor.view.dispatch(editor.state.tr.setMeta(lineHints, positions))
+}
+
 export function canvasTextExtensions(content, { editLink = () => {} } = {}) {
   const attributes = new Map(), types = new Set()
   function visit(node) {
@@ -97,7 +122,7 @@ export function canvasTextExtensions(content, { editLink = () => {} } = {}) {
     StarterKit.configure({ code: false, blockquote: false, codeBlock: false, horizontalRule: false, trailingNode: false, link: { openOnClick: false } }),
     ...Object.entries(retainedBlocks).filter(([name]) => types.has(name)).map(([name, config]) => Node.create({ name, ...config })),
     // The old editor keeps code together with every other mark.
-    Code.extend({ excludes: '' }), Highlight, retained, direction, canvasPaste, canvasKeys(editLink),
+    Code.extend({ excludes: '' }), Highlight, retained, direction, canvasPaste, canvasKeys(editLink), canvasLineHints,
   ]
 }
 

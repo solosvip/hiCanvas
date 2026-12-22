@@ -1,5 +1,6 @@
 import { Editor } from '@tiptap/core'
-import { canvasTextExtensions } from './text-schema.js'
+import { canvasTextExtensions, showLineHints } from './text-schema.js'
+import { lineHintPositions } from './text-line-hints.js'
 import { canvasFontStyle, canvasFontFamily } from './font-families.js'
 import { getShapeTextLayout, getWordsBox, shapeToPagePoint, createConnectionContext } from './geometry.js'
 import { listDigit } from './text.js'
@@ -88,6 +89,8 @@ export function createTextEditingView(element, store, callbacks = {}, theme = 'l
     node.addEventListener('wheel', event => event.stopPropagation())
     element.append(node)
     const view = current = { id: value.id, epoch: value.epoch, kind: value.kind, node, editor: null, shape: store.get(value.id) }
+    // The lines are read again once composing is over: the editor takes a moment to close it.
+    node.addEventListener('compositionend', () => setTimeout(() => { if (current === view && view.description) update(view.description, view.camera) }, 50))
     const selection = editor => ({ from: editor.state.selection.from, to: editor.state.selection.to })
     if (value.kind === 'frame') {
       node.value = value.content; node.placeholder = 'Frame'
@@ -157,6 +160,8 @@ export function createTextEditingView(element, store, callbacks = {}, theme = 'l
     // lines sit where the layout puts them.
     view.node.toggleAttribute('data-fit', Boolean(layout.fit))
     view.node.dataset.textConflict = value.conflict?.type || ''
+    // Not while words are being composed: redrawing by their side would end the composing.
+    if (view.editor && !view.editor.view.composing) showLineHints(view.editor, lineHintPositions(view.editor.state.doc, layout.lines))
     if (view.editor) toolbar.refresh()
   }
   // Only the ink changes; the document, its selection and focus stay.
