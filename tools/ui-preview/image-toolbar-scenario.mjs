@@ -42,14 +42,12 @@ const imageToolbar = parts => {
     const p = painted(s)
     return { box: p.box, color: p.color, radius: p.radius, rim: p.rim, ...style(s, ['box-shadow', 'padding']), items: items(s) }
   }
-  // 替代文本's 文: where its middle is in the button, and how it is written (the old one writes it
-  // before an empty icon, the new one in a span of its own).
+  // 替代文本's 文: where its middle is in the button, and how it is written.
   const mark = e => {
-    const m = e.querySelector('.tlui-icon, .ui-image-alt-mark')
+    const m = e.querySelector('.ui-image-alt-mark')
     if (!m) return null
-    const r = box(m), b = box(e), written = m.classList.contains('tlui-icon') ? getComputedStyle(m, '::before') : getComputedStyle(m)
-    const text = /^"/.test(written.content) ? written.content.replaceAll('"', '') : m.textContent
-    return { middle: [round(r[0] + r[2] / 2 - b[0]), round(r[1] + r[3] / 2 - b[1])], text,
+    const r = box(m), b = box(e), written = getComputedStyle(m)
+    return { middle: [round(r[0] + r[2] / 2 - b[0]), round(r[1] + r[3] / 2 - b[1])], text: m.textContent,
       font: [written.fontFamily, written.fontSize, written.fontWeight, written.color, written.webkitFontSmoothing, written.textRendering] }
   }
   // Its buttons as they look.
@@ -83,7 +81,7 @@ const imageToolbar = parts => {
     if (!m || !t) return null
     const b = box(m), tb = box(t)
     const rows = [...m.querySelectorAll('[role^="menuitem"]')].map(e => {
-      const r = box(e), tick = [...e.querySelectorAll('svg, .tlui-icon, .ui-icon')].find(x => x.tagName === 'svg' || getComputedStyle(x).maskImage !== 'none')
+      const r = box(e), tick = [...e.querySelectorAll('svg, .ui-icon')].find(x => x.tagName === 'svg' || getComputedStyle(x).maskImage !== 'none')
       const words = [...e.querySelectorAll('span')].find(x => !x.children.length && x.textContent.trim())
       return [e.getAttribute('aria-checked'), document.activeElement === e, round(r[0] - b[0]), round(r[1] - b[1]), r[3],
         tick ? box(tick).map((v, i) => i < 2 ? round(v - r[i]) : v) : null, words ? round(box(words)[0] - r[0]) : null]
@@ -336,8 +334,8 @@ export async function readImageToolbar(driver, { theme = 'light' } = {}) {
   await choose(away); await choose(photo)
   const status = id => read(`t => t.find(${JSON.stringify(id)})?.dataset.status`)
   const look = async id => [await status(id), (await read('t => t.looks()')).find(([found]) => found === id)?.[1], await read('t => t.active()')]
-  const notices = () => read(`t => [...document.querySelectorAll('.tlui-toast__title, .hicanvas-toast-title')]
-    .map(title => [title.textContent, title.parentElement.querySelector('.tlui-toast__description, .hicanvas-toast-description')?.textContent ?? null])
+  const notices = () => read(`t => [...document.querySelectorAll('.hicanvas-toast-title')]
+    .map(title => [title.textContent, title.parentElement.querySelector('.hicanvas-toast-description')?.textContent ?? null])
     .filter(([title]) => title === '按标注修改未完成')`)
   r.annotations = {}
   for (const id of [...annotations].reverse()) {
