@@ -208,6 +208,15 @@ jobs:
         run: node tools/install-webkit.mjs
         env:
           WEBKIT_DEB_CACHE: ${{ runner.temp }}/webkit-debs
+      # A Mac of GitHub's is unlike the one the app is made on in two ways (#754): it is in English, so the words
+      # the system itself says are, and it lacks the PingFang a Mac installs with its system, so Chinese comes
+      # out 1–2% wider than laid out.
+      - &mac-like-ours
+        if: runner.os == 'macOS'
+        run: |
+          defaults write -g AppleLanguages -array zh-Hans-US en-US
+          defaults write -g AppleLocale zh-Hans_US
+          node tools/cloud-pingfang.mjs
       - if: steps.pick.outputs.ids != ''
         run: |
           wrap=(); [ "$RUNNER_OS" = Linux ] && wrap=(xvfb-run -a --server-args="-screen 0 1920x1080x24")
@@ -311,6 +320,7 @@ jobs:
           TRY: ${{ inputs.try }}
           WEBKIT_DEB_CACHE: ${{ runner.temp }}/webkit-debs
       # Linux has no screen: a virtual one, as for the whole run. The Mac has its own.
+      - *mac-like-ours
       - run: |
           wrap=(); [ "$RUNNER_OS" = Linux ] && wrap=(xvfb-run -a --server-args="-screen 0 1920x1080x24")
           for i in $(seq "$REPEAT"); do
