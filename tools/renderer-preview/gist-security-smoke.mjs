@@ -69,8 +69,12 @@ export async function gistSecuritySmoke(parentWindow, output, createWindow, prep
   // Every probe asked, for a failure's dump: what the browser refuses never becomes a response.
   const asked = []
   page.on('request', request => { if (request.url().includes('__gist_probe=')) asked.push({ url: request.url(), method: request.method() }) })
+  // WebKit tells no response of a request its cross-origin check refused: the server's status is in the failure's words.
   page.on('requestfailed', request => {
-    if (request.url().includes('__gist_probe=')) asked.push({ url: request.url(), method: request.method(), failed: request.failure()?.errorText })
+    if (!request.url().includes('__gist_probe=')) return
+    const failed = request.failure()?.errorText, status = /Status code: (\d{3})$/.exec(failed ?? '')?.[1]
+    asked.push({ url: request.url(), method: request.method(), failed })
+    if (status) completions.push({ url: request.url(), method: request.method(), status: Number(status) })
   })
   wc.setWindowOpenHandler(() => { popupCount++; return { action: 'deny' } })
   page.on('download', download => { downloadCount++; download.cancel().catch(() => {}) })

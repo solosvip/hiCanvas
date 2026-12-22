@@ -396,12 +396,17 @@ test('Gist 里只认 WebKit 拒绝这些攻击时的原话：别的页面异常�
     'Refused to load https://gist-tests.invalid/x.js because it does not appear in the script-src directive of the Content Security Policy.',
     "Blocked opening 'https://gist-tests.invalid/popup' in a new window because the request was made in a sandboxed frame.",
     'Not allowed to download due to sandboxing',
+    `Origin http://${'a'.repeat(48)}.localhost:4100 is not allowed by Access-Control-Allow-Origin. Status code: 403`,
+    'Preflight response is not successful. Status code: 403',
+    'Uncaught Fetch API cannot load http: /127.0.0.1:43400/api/content-host/instances?__gist_probe=second-gate-POST due to access control checks.',
   ]) assert.equal(isExpectedGistConsoleError(message), true, message)
   for (const message of [
     'Uncaught TypeError: Refused to load because of the Content Security Policy',
     `Uncaught Blocked a frame with origin "http://127.0.0.1:43400" from accessing a frame with origin "${gist}". Protocols, domains, and ports must match.`,
     'Uncaught Error: Blocked a frame',
     'Refused to load for no reason given',
+    'Preflight response is not successful. Status code: 200',
+    'Uncaught Fetch API cannot load http: /127.0.0.1:43400/api/canvas due to access control checks.',
   ]) assert.equal(isExpectedGistConsoleError(message), false, message)
 })
 

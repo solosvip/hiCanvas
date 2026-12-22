@@ -100,8 +100,17 @@ const refusedNavigation = new RegExp(String.raw`^Uncaught Unsafe JavaScript atte
   String.raw`from frame with URL 'http:\/\/[a-f0-9]{48}\.localhost:\d+\/gist\.html'\. ` +
   String.raw`The frame attempting navigation of the top-level window is sandboxed, but the 'allow-top-navigation' flag is not set\.\n?$`)
 
+// The parent service's refusals of the second gate, as WebKit writes them: the two statuses it saw and the
+// two errors of the fetches, caught by the script, that it reports all the same.
+const refusedGate = [
+  /^Origin http:\/\/[a-f0-9]{48}\.localhost:\d+ is not allowed by Access-Control-Allow-Origin\. Status code: 403$/,
+  /^Preflight response is not successful\. Status code: 403$/,
+  new RegExp(String.raw`^Uncaught Fetch API cannot load http: ?\/{1,2}127\.0\.0\.1:\d+\/api\/content-host\/instances` +
+    String.raw`\?__gist_probe=second-gate-(?:GET|POST) due to access control checks\.$`),
+]
+
 export function isExpectedGistConsoleError(message) {
-  if (refusedFrame.test(message) || refusedNavigation.test(message)) return true
+  if ([refusedFrame, refusedNavigation, ...refusedGate].some(pattern => pattern.test(message))) return true
   // Any other page exception must never become an expected policy refusal merely
   // because its own text mentions a frame, CSP or a network error code.
   if (/\b(?:Uncaught|Unhandled|ReferenceError|TypeError|SyntaxError)\b/i.test(message)) return false
