@@ -543,7 +543,7 @@ GitHub Gist（#220）只接受 `https://gist.github.com/<十六进制ID>` 或 `/
 
 复制与下载共用忙碌/取消门禁，不开编辑事务。实际写入完成才提示成功，失败一次即反馈、不自动重试；默认写入时限30秒。写入前取消不调用剪贴板；写入开始后取消或超时提示“剪贴板写入结果未知”，不读旧剪贴板回滚，迟到结果不改成成功。时限和渲染时限分段计；外部写入是否完成只能由系统决定。
 
-独立原生复制检查：登记检查机及专用端口后，用已有运行时运行 `HICANVAS_TEST_ELECTRON="<既有Electron可执行文件>" HICANVAS_COPY_IMAGE_PORT=43397 node tools/renderer-preview/copy-image-check.mjs`，证据在 `.scratch/copy-image-smoke/`。该入口登记为copyImageOnly；当前完整浏览器入口仍执行原#210下载专项，交付另串行执行本独立复制专项。检查先证明主进程、页面及子框守卫和私有写入，再以原生菜单/键盘验完整MIME/字节、重复键、焦点、失败恢复及取消未知结果；不读写系统剪贴板，不下载、不打开外站。永久Node回归由 `npm test` 自动发现。真实系统权限、跨应用SVG/PNG粘贴、真实IME及最终视觉需用户集中验证。
+独立原生复制检查：登记检查机及专用端口后，运行 `HICANVAS_COPY_IMAGE_PORT=43397 node tools/renderer-preview/copy-image-check.mjs`，在 Playwright 的 WebKit 里跑（#622），证据在 `.scratch/copy-image-smoke/`。该入口登记为copyImageOnly；当前完整浏览器入口仍执行原#210下载专项，交付另串行执行本独立复制专项。检查先证明页面及子框守卫和私有写入，再以原生菜单/键盘验完整MIME/字节、重复键、焦点、失败恢复及取消未知结果；不读写系统剪贴板，不下载、不打开外站。永久Node回归由 `npm test` 自动发现。真实系统权限、跨应用SVG/PNG粘贴、真实IME及最终视觉需用户集中验证。
 
 深浅两套画面（#144）：编辑层 `createCanvasInteraction({ theme: { preference, system } })` 收主题偏好（`light`、`dark`、`system`）和电脑当前的深浅，`interaction.setTheme({ preference?, system? })` 更新，`state.theme` 是正在用的那一套；宿主负责监听系统深浅、把 `state.theme` 交给 `renderer.setTheme` 和小地图的 `setTheme`，以及把偏好存在画板以外。Mod+/ 由编辑层处理。`renderCanvasExport` 的 `theme` 默认浅色，`background: 'board'` 是这套主题的画板底色。预览用 `?theme=light|dark|system`（默认浅色，不看电脑设置），图鉴 `?gallery=theme`；登记端口后运行 `HICANVAS_THEME_PORT=43386 node tools/renderer-preview/theme-check.mjs`，结果和截图在 `.scratch/theme-smoke/`。
 
