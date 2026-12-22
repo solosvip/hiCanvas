@@ -21,6 +21,8 @@ const types = new Set([
 ])
 // When the event behind a pointer input happened.
 export const happenedAt = input => input.eventTime ?? input.time
+// The last pointer input once more, for a frame or a key: at that time, not when it was itself.
+export const again = (input, time, changed) => ({ ...input, ...changed, time, eventTime: undefined })
 export function normalizeInput(input) {
   if (!input || !types.has(input.type)) throw editFault('input', 'Unknown canvas input.')
   if (!Number.isFinite(input.time) || input.time < 0) throw editFault('input', 'Input time must be a finite, non-negative number of milliseconds.')
