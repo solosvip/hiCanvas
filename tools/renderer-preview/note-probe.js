@@ -122,12 +122,14 @@ export async function runFrameTitleProbe() {
         check(getComputedStyle(title).overflow === 'hidden', '多行标题没有按旧版在外层裁切')
         check(near(rect.height, 28) && near(rect.x, (frame.x + 35) * z - 7) && near(rect.y, (frame.y + 40) * z - 28), '画框标题未保持固定屏幕位置或28高度')
         check(rect.width <= frame.props.w * z + 16.15, '标题超过画框允许的截断宽度')
-        // 2026-11-25 旧版DOM实测总宽（含两侧6px）；独立于被测测字实现。
-        const observedWidths = [72.3125, 84, undefined, 47.359375, 54.6875, 49.890625]
+        // 总宽（含两侧6px），独立于被测测字实现。2026-12-22 在 WebKit 里用普通元素实测（#718）；
+        // 旧版 Chromium 实测里中文那个是 84、带表情那个是 49.890625，两个内核量这两种字差 0.5 和 2 像素。
+        const observedWidths = [72.3125, 83.515625, undefined, 47.359375, 54.6875, 51.890625]
         if (observedWidths[index] !== undefined) check(near(rect.width, Math.min(observedWidths[index], frame.props.w * z + 16)), `标题自然字宽与旧版实测不符：${index} / ${rect.width}`)
         const label = title.querySelector('span'), style = getComputedStyle(label)
         check(style.fontSize === '12px' && style.color === 'rgb(0, 0, 0)' && style.textOverflow === 'ellipsis' && style.whiteSpace === 'pre', '标题字号、颜色、省略或换行改变')
-        check(style.textSpacingTrim === 'space-all' && style.textAutospace === 'no-autospace', '画框标题未关闭标点挤压和自动加距')
+        // WebKit has no text-spacing-trim and squeezes no punctuation (#718); where the property is, it has to be off.
+        check((style.textSpacingTrim ?? 'space-all') === 'space-all' && style.textAutospace === 'no-autospace', '画框标题未关闭标点挤压和自动加距')
         check(label.textContent === (frame.props.name || 'Frame'), '空标题后备文案或原文丢失')
       }
     }
