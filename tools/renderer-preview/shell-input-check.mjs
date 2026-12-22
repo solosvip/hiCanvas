@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { shellBoard } from './shell-board.mjs'
+import { videoSeek } from './shell-video-seek.mjs'
 import { syntheticPng } from '../perf/fixture.mjs'
 
 // #621: the keyboard, the mouse wheel and the trackpad as the Swift shell itself hands them to the
@@ -11,8 +12,11 @@ import { syntheticPng } from '../perf/fixture.mjs'
 // and view menus carry, a wheel and a pinch, pasting on the board (#635), what other apps get of the
 // board's copies, and files dragged in from the Finder. The clipboard is the shell's own
 // (ControlSystem.swift), never the person's.
-const it = await shellBoard({ name: 'shell-input-check', port: Number(process.env.HICANVAS_SHELL_INPUT_PORT || 43473), title: '合成外壳输入检查' })
-const { until, canvasWindow } = it, report = {}
+const port = Number(process.env.HICANVAS_SHELL_INPUT_PORT || 43473)
+// Quick clicks on a video's timeline, first and on a board of their own (#757).
+const videoTimeline = await videoSeek(port)
+const it = await shellBoard({ name: 'shell-input-check', port, title: '合成外壳输入检查' })
+const { until, canvasWindow } = it, report = { videoTimeline }
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
 try {
   const shell = await it.open()
