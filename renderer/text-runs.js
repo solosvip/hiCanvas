@@ -1,4 +1,5 @@
 import { bidiControls, hebrewScript, textDirection } from './text-bidi.js'
+import { textEngine } from './text-measure.js'
 import { textHeadingAfter, textHeadingBefore } from './text-tokens.js'
 
 // Legacy samples, 2026-11-29: heading sizes relative to the label's own size,
@@ -22,7 +23,11 @@ const formatKeys = ['weight', 'style', 'code', 'highlight', 'strike', 'underline
 const sameFormat = (a, b) => formatKeys.every(key => a[key] === b[key])
 // The font a run is measured and painted with.
 export const runFace = ({ weight, style, code, level, hebrew }, font) => ({ font: code ? 'mono' : font, weight, style, level, hebrew })
-export const sameMetrics = (a, b) => a.weight === b.weight && a.style === b.style && a.code === b.code && a.level === b.level && a.hebrew === b.hebrew
+// Whether the browser shapes two neighbouring runs as one, so that kerning crosses from one to the
+// other. Chromium does unless their fonts differ. WebKit shapes each element of its own, and runs
+// that follow one another always differ in some format and so in their element (#709).
+export const shapedTogether = (a, b) => textEngine() !== 'webkit'
+  && a.weight === b.weight && a.style === b.style && a.code === b.code && a.level === b.level && a.hebrew === b.hebrew
 
 // Text, formatted runs and the leaf blocks that are laid out one below another.
 // Formats without a layout are reported; record content is never rewritten.

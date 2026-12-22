@@ -35,8 +35,6 @@ import { keyboardSmoke } from './keyboard-smoke.mjs'
 import { minimapSmoke } from './minimap-smoke.mjs'
 import { handleSmoke } from './handle-smoke.mjs'
 import { cameraSmoke } from './camera-smoke.mjs'
-import { createGistFixtureAdapter } from './gist-fixtures.mjs'
-import { gistSecuritySmoke } from './gist-security-smoke.mjs'
 import { bookmarkMediaSmoke, prepareBookmarkMediaProbe } from './bookmark-media-smoke.mjs'
 
 const sample = (key, run, args = () => []) => ({
@@ -45,11 +43,9 @@ const sample = (key, run, args = () => []) => ({
 // The engine a sample runs in, for those that read pixels the two draw differently (#622).
 const engineOf = context => [context.engine]
 const suite = (flag, key, query, samples, options = {}) => ({ flag, key, query, samples, report: ['runtime'], ...options })
-const legacy = flag => ({ flag, legacy: true })
 const source = { report: ['runtime', 'sourceHash'] }
 
-// Keep legacy anchors in the same ordered table: selecting only registered
-// entries would let cameraOnly leapfrog contentFilmOnly in a mixed manifest.
+// The order is the priority: a manifest with two flags takes the earlier row's.
 const suites = [
   suite('resourceConflictsOnly', 'resource-conflicts', 'gallery=image-import&edgeScrolling=0&reduceMotion=1&resourceConflicts=1', [{
     resourceConflicts: async context => (await import('./resource-conflicts-smoke.mjs')).resourceConflictsSmoke(context.window, context.manifest.output, context.prepared, context.manifest.url),
@@ -94,6 +90,7 @@ const suites = [
     reportBefore: ['pid', 'fingerprint'], guardKey: 'native',
     guardCalls: context => context.prepared.blocked,
   }),
+  // In WebKit only (#622, #719): its window is opened and guarded by its preparation (flatten-smoke.mjs).
   suite('flattenOnly', 'flatten', 'gallery=flatten&case=static&edgeScrolling=0', [{ flatten: async context => (await import('./flatten-smoke.mjs')).flattenSmoke(context.window, context.manifest.output, context.prepared) }], {
     open: async context => (await import('./flatten-smoke.mjs')).prepareFlattenProbe(context),
     ...source, guardCalls: context => context.prepared.blocked,
@@ -110,9 +107,21 @@ const suites = [
     reportBefore: ['pid', 'fingerprint'], guardKey: 'native',
     guardCalls: context => context.prepared.blocked,
   }),
-  // Its existing branch owns clipboard proofs and its richer report. Register
-  // the optional Gist extension here without migrating that control flow.
-  { ...legacy('embedsOnly'), windowAdapter: createGistFixtureAdapter, gist: gistSecuritySmoke },
+  // In WebKit only (#622, #717): its window is opened and guarded by its preparation (embeds-smoke.mjs);
+  // its Gist walk opens a side window of its own that counts every request (an audit).
+  suite('embedsOnly', 'embeds', 'gallery=embed-editing&edgeScrolling=0', [{
+    embeds: async context => {
+      const { embedsSmoke } = await import('./embeds-smoke.mjs'), { gistSecuritySmoke } = await import('./gist-security-smoke.mjs')
+      return embedsSmoke(context.window, context.manifest.output, context.prepared, { createWindow: context.createWindow, runGist: gistSecuritySmoke })
+    },
+  }], {
+    open: async context => {
+      const prepared = await (await import('./embeds-smoke.mjs')).prepareEmbedsCheck(context)
+      return { window: prepared.window, prepared }
+    },
+    reportBefore: ['pid', 'fingerprint'], guardKey: 'native',
+    guardCalls: context => context.prepared.blocked,
+  }),
   // In WebKit only (#622): its window is opened and guarded by its preparation (bookmark-media-smoke.mjs).
   suite('bookmarkMediaOnly', 'bookmark-media', 'gallery=bookmark-media&edgeScrolling=0', [sample('bookmarkMedia', bookmarkMediaSmoke, context => [context.prepared])], {
     ...source, reportBefore: ['pid'],
@@ -182,11 +191,28 @@ const suites = [
     // regression counts them, a WebKit run has none to count (#728).
     cameraLayout: context => context.engine === 'webkit' ? null : context.cameraLayoutProbe(true),
   }]),
-  legacy('contentFilmOnly'),
-  legacy('contentChannelOnly'),
-  legacy('contentSecurityOnly'),
+  // The gallery window of the browser regression (#718), in WebKit: each section in a window of its own.
+  suite('galleryOnly', 'gallery', 'gallery=shapes', [{
+    gallery: async context => (await import('./gallery-smoke.mjs')).gallerySmoke(context),
+  }]),
+  // The content security gate (#718), in WebKit: tools/content-host-smoke.mjs serves its page, and from
+  // an origin of its own the third-party script its pages load, which the window lets through.
+  suite('contentSecurityOnly', 'content-security', '', [{
+    content: async context => {
+      const call = `window.runContentSecurity(${JSON.stringify({ scriptUrl: context.manifest.scriptUrl })})`
+      const evidence = await context.window.webContents.executeJavaScript(call)
+      // What the browser says of the attacks it refused is kept with the evidence, not counted: what has
+      // to be refused is what the probe itself checks, as in the old entry.
+      return { ...evidence, said: context.errors.splice(0) }
+    },
+  }], {
+    open: async context => {
+      const window = await context.createWindow('content-security'), script = new URL(context.manifest.scriptUrl).origin
+      await window.context.route(url => url.origin === script, route => route.continue())
+      return { window }
+    },
+  }),
   suite('cameraOnly', 'camera', 'count=500', [sample('camera', cameraSmoke, () => [{ persistent: true }])], { report: [] }),
-  legacy('selectionOnly'),
 ]
 
 export function selectNativeSuite(manifest) {

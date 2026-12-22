@@ -33,7 +33,7 @@ const showLook = () => {
   const viewer = document.querySelector('section[aria-label="AI 幻灯片演示器"]')
   const focused = document.activeElement
   const active = !focused || focused === document.body ? 'body' : focused === viewer ? 'viewer'
-    : focused.matches('[role="application"], .hicanvas-new-editor-canvas, .tl-container') ? 'board'
+    : focused.matches('[role="application"], .hicanvas-new-editor-canvas') ? 'board'
     : focused.getAttribute('aria-label') || focused.textContent.trim().slice(0, 20) || focused.tagName.toLowerCase()
   if (!viewer) return { open: false, active }
   const v = box(viewer)

@@ -29,8 +29,16 @@ const root = fileURLToPath(new URL('../', import.meta.url))
 
 // [id, check file in tools/renderer-preview, arguments, which share of it]; renderer-smoke
 // is the browser regression. Where each runs: on GitHub's Linux machines unless named here.
-// On GitHub's Macs those whose corners read otherwise on Linux; on the Mac that does the
-// work those whose text, pixels or timing differ on both (tried 2026-12-03, #368, #369).
+// On GitHub's Macs those that need a Mac's WebKit or fonts and pass there; on the Mac that does the
+// work the rest (#368, #369; tried again 2026-12-22 on a GitHub Mac, #733):
+// - the interface compared with the old one's readings (ui-kit, toolbar and the readings): in
+//   Electron, words and buttons come out 0.3 to 3 px off the readings there; to be tried again
+//   once they open in WebKit (#716);
+// - renderer-smoke and text: to be tried once their pages all open in WebKit (#718, #719, #722);
+// - english-layout: passes there, but its six shares are about 1300 s of one Mac's time, which on
+//   the Macs a run can have would make the whole run over 2 minutes longer;
+// - shell and shell-input: fail now and then there, even alone with the screen made big enough for
+//   the window: too few frames in half a second, a double click that does not start editing.
 // The browser regression in shares about as long as its longest section (#368), by the
 // times in tools/renderer-preview/smoke-sections.mjs. The Mac's CPU is full while the local
 // checks run, so more shares only add their start-up: with the queue 6 kept every lane busy.
@@ -50,10 +58,10 @@ const englishIds = Array.from({ length: englishShares }, (_, i) => `english-layo
 // video-frames runs on the Macs: the first frame is missing only in a Mac's WebKit (#661); video too, as it
 // clicks the video's own controls where WebKit puts them on the Mac (#622). film-export too: only a Mac's WebKit
 // has the H.264 and AAC encoders the export needs, as the app's (#728).
-// outlines-1～3 read the canvas's pixels as the system draws them in a Mac's WebKit (#622, #623).
+// outlines-1～3 and details read the canvas's pixels as the system draws them in a Mac's WebKit (#622, #623).
 const places = {
-  mac: ['outlines-1', 'outlines-2', 'outlines-3', 'video', 'video-frames', 'film-export'],
-  local: ['text', 'details', 'ui-kit', 'toolbar', 'navigation', 'quick-actions', 'main-menu', 'preferences', 'shortcuts-dialog', 'context-menu',
+  mac: ['outlines-1', 'outlines-2', 'outlines-3', 'video', 'video-frames', 'details', 'film-export'],
+  local: ['text', 'ui-kit', 'toolbar', 'navigation', 'quick-actions', 'main-menu', 'preferences', 'shortcuts-dialog', 'context-menu',
     'style-panel', 'image-toolbar', 'video-toolbar', 'page-toolbar', 'slides-toolbar', 'link-dialog', 'film-bar', 'generation-panel',
     'screen-reader', 'host-menu', 'slides-show', 'draft-panel', 'film-panel', 'slides-panel', 'embed-dialog', ...smokeIds, ...englishIds,
     'shell', 'shell-input'],
@@ -66,9 +74,9 @@ const webkit = ['host', 'frame', 'eraser', 'actions', 'snapping', 'note', 'laser
   'connection-1', 'connection-2', 'connection-3', 'connection-4', 'draw', 'command-1', 'command-2', 'command-3', 'command-4',
   ...[1, 2, 3, 4, 5, 6, 7].map(part => `typing-${part}`), 'focus-1', 'focus-2', 'minimap', 'copy-image', 'print', 'clipboard', 'control-clipboard',
   'shape-links', 'record-conflicts', 'resource-conflicts',
-  'bookmark-media', 'annotation', 'slides', 'recorder', 'image', 'video', 'video-frames', 'film-export', 'content-channel', 'handles',
-  'outlines-1', 'outlines-2', 'outlines-3', 'details',
-  ...englishIds]
+  'embeds', 'bookmark-media', 'annotation', 'slides', 'recorder', 'image', 'video', 'video-frames', 'film-export', 'content-channel', 'handles',
+  'outlines-1', 'outlines-2', 'outlines-3', 'details', 'text', 'text-format',
+  ...smokeIds, ...englishIds]
 const swift = ['shell', 'shell-input']
 const browserOf = id => webkit.includes(id) ? 'webkit' : swift.includes(id) ? 'swift' : 'electron'
 export const nativeChecks = [
