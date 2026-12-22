@@ -67,8 +67,7 @@ async function resize(window, width, height) {
 }
 
 // A provider's page a frame asks for sends the frame on to the local fake page, which is then the
-// preview's own: the external probe reads into it. electron.mjs redirected the request itself, which
-// Playwright cannot do in WebKit.
+// preview's own: the external probe reads into it. Playwright cannot redirect the request itself in WebKit.
 async function providerPages(origin) {
   const sources = new Map(externalSamples.flatMap(sample => {
     const src = resolveEmbedUrl(sample.input)?.src

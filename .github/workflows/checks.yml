@@ -87,8 +87,7 @@ jobs:
           key: modules-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.scratch/npm-cache-key.json') }}
       - if: steps.modules.outputs.cache-hit != 'true'
         run: npm ci --ignore-scripts --no-audit --no-fund
-      # Saved by main for the pull requests (and by a manual run for its branch), as installed:
-      # Electron is cached apart, by the native checks.
+      # Saved by main for the pull requests (and by a manual run for its branch), as installed.
       - if: github.event_name != 'pull_request' && steps.modules.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
@@ -187,20 +186,6 @@ jobs:
         env:
           NATIVE_SHARE: ${{ matrix.part }}/${{ strategy.job-total }}
           NATIVE_SELECT: ${{ env.NATIVE_MODE == 'select' && '--select .scratch/cloud-records' || '' }}
-      - if: steps.pick.outputs.ids != ''
-        uses: actions/cache@v6
-        id: electron
-        with:
-          path: |
-            node_modules/electron/dist
-            node_modules/electron/path.txt
-          key: electron-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('node_modules/electron/package.json') }}
-      - if: steps.pick.outputs.ids != '' && steps.electron.outputs.cache-hit != 'true'
-        run: node node_modules/electron/install.js
-      # Chromium's sandbox stays on: the checks verify sandboxed pages. Linux has no screen: a
-      # virtual one. The Mac has both.
-      - if: steps.pick.outputs.ids != '' && runner.os == 'Linux'
-        run: sudo chown root:root node_modules/electron/dist/chrome-sandbox && sudo chmod 4755 node_modules/electron/dist/chrome-sandbox
       # Playwright's WebKit, in its own cache outside the project; on Linux with the system's
       # libraries it needs, after putting back the Ubuntu archive a machine may lack (#648).
       # The system libraries' packages, kept between runs (#679): one cache per runner image and
@@ -232,9 +217,7 @@ jobs:
         if: runner.os == 'macOS' && contains(steps.pick.outputs.ids || inputs.try, 'shell')
         run: swift tools/cloud-screen.swift
       - if: steps.pick.outputs.ids != ''
-        run: |
-          wrap=(); [ "$RUNNER_OS" = Linux ] && wrap=(xvfb-run -a --server-args="-screen 0 1920x1080x24")
-          "${wrap[@]}" node tools/run-native-checks.mjs --only "$NATIVE_IDS" --shard "$NATIVE_SHARE" $NATIVE_RECORD ${NATIVE_LANES:+--lanes $NATIVE_LANES}
+        run: node tools/run-native-checks.mjs --only "$NATIVE_IDS" --shard "$NATIVE_SHARE" $NATIVE_RECORD ${NATIVE_LANES:+--lanes $NATIVE_LANES}
         env:
           NATIVE_IDS: ${{ steps.pick.outputs.ids }}
           NATIVE_SHARE: ${{ matrix.part }}/${{ strategy.job-total }}
@@ -337,17 +320,6 @@ jobs:
           key: modules-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.scratch/npm-cache-key.json') }}
       - if: steps.modules.outputs.cache-hit != 'true'
         run: npm ci --ignore-scripts --no-audit --no-fund
-      - uses: actions/cache@v6
-        id: electron
-        with:
-          path: |
-            node_modules/electron/dist
-            node_modules/electron/path.txt
-          key: electron-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('node_modules/electron/package.json') }}
-      - if: steps.electron.outputs.cache-hit != 'true'
-        run: node node_modules/electron/install.js
-      - if: runner.os == 'Linux'
-        run: sudo chown root:root node_modules/electron/dist/chrome-sandbox && sudo chmod 4755 node_modules/electron/dist/chrome-sandbox
       - if: runner.os == 'Linux'
         id: debs
         run: echo "key=webkit-debs-$ImageOS-$ImageVersion-$(node -p "require('./node_modules/playwright-core/package.json').version")" >> "$GITHUB_OUTPUT"
@@ -364,14 +336,12 @@ jobs:
         env:
           TRY: ${{ inputs.try }}
           WEBKIT_DEB_CACHE: ${{ runner.temp }}/webkit-debs
-      # Linux has no screen: a virtual one, as for the whole run. The Mac has its own.
       - *mac-like-ours
       - *screen-for-shell
       - run: |
-          wrap=(); [ "$RUNNER_OS" = Linux ] && wrap=(xvfb-run -a --server-args="-screen 0 1920x1080x24")
           for i in $(seq "$REPEAT"); do
             echo "== 第 $i 次（共 $REPEAT 次）"
-            "${wrap[@]}" node tools/run-native-checks.mjs --only "$TRY" ${NATIVE_LANES:+--lanes $NATIVE_LANES} || exit 1
+            node tools/run-native-checks.mjs --only "$TRY" ${NATIVE_LANES:+--lanes $NATIVE_LANES} || exit 1
           done
         env:
           TRY: ${{ inputs.try }}
