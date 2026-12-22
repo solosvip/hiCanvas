@@ -547,7 +547,7 @@ GitHub Gist（#220）只接受 `https://gist.github.com/<十六进制ID>` 或 `/
 - 生成网页、影片和幻灯片的导出与显示使用同一个隔离网络边界；内容自己的外部资源可能再次加载。导出不赋予画板来源权限，不承诺完全离线；完全离线输出另行实现。原生专项分别记录父页、本机测试服务及内容来源的请求；画板素材外部请求必须为0，内容导出外部目标必须是同夹具显示时目标的子集。测试中唯一声明的外部图片在发出连接前重定向为自有合成像素，其他外连仍拒绝；这只是测试边界，不是生产禁网策略。
 - 共享普通截图（包括AI参考图、网页和幻灯片）现在也冻结当前动画计算值，保留暂停位置及已播完入场动画的最终状态；只作用于捕获克隆，不改变正在显示内容的播放或进度。影片专用逐帧路径沿用原有冻结行为。
 
-原生专项：设置 `HICANVAS_TEST_ELECTRON` 指向既有Electron可执行文件后，运行 `HICANVAS_EXPORT_PORT=43392 node tools/renderer-preview/export-check.mjs`，输出在 `.scratch/export-smoke/`；该专项也接入 `npm run renderer:smoke`。平台先用14项拒绝/1项成功验证剪贴板、打印、弹窗、外连与下载边界及子框安装回执，再跑原生下载、真实SVG/PNG像素、媒体初始/当前画面及取消/销毁/超时。只允许本次scratch下载，不打开保存对话框。离线回归是 `tools/canvas-export.test.mjs` 和两组 `renderer-export*.test.mjs`，由统一检查入口自动发现。
+原生专项（页面在 WebKit 里开，需装过 Playwright 的 WebKit：`npx playwright-core install webkit`）：运行 `HICANVAS_EXPORT_PORT=43392 node tools/renderer-preview/export-check.mjs`，输出在 `.scratch/export-smoke/`；该专项也接入 `npm run renderer:smoke`。平台先用11项拒绝/1项成功验证剪贴板、打印、弹窗、外连与下载边界及子框安装回执（检查进程自己只验证外连），再跑原生下载、真实SVG/PNG像素、媒体初始/当前画面及取消/销毁/超时。只允许本次scratch下载，不打开保存对话框。离线回归是 `tools/canvas-export.test.mjs` 和两组 `renderer-export*.test.mjs`，由统一检查入口自动发现。
 
 复制为图像（#211）也在这个合成预览：用右键或“编辑 → 复制为 → SVG/PNG”，PNG另可按 Mod+Shift+C。右键点到选区之外的对象时只复制该目标，包括锁定对象，不改变画板原有选择。无选择且没有指定对象时复制本页全部对象，空页禁用；背景开关和下载共用。菜单可用 Enter、方向键与 Esc；文字输入、展开菜单、select 和输入法组字时不触发画布快捷键。正式 Cowart 界面尚未切换。
 
@@ -599,4 +599,4 @@ Slides 容器（#142）在正式编辑事务收尾时整理直接图片/自有 H
 
 准备期间不打开编辑手势；生效锁、渲染/上传失败、坏回执、目标/工具/选区变化均拒绝整次替换。按记录判冲突（#245）：条件收全部选中对象的子树、祖先、绑定与箭头路线、会解散的组和幻灯片排版，意图写作`{type:'flatten_target',ids}`，申请凭证、每次写文件和提交都核对；别人改无关对象（包括同父的未选兄弟）照样成功，后插进一组源项之间的未选兄弟仍拒绝。选区大到装不下记录条件（合计 20000 条）时，退回比较整板版本。Esc、换工具、换选区在发送提交前可取消；一旦发送，迟到取消不能撤回。提交结果不确定时沿运行时刷新核对，不自动重发。画面按原父级局部坐标生成，保留父级旋转/透明/裁剪；单子组沿用既有解组规则，被解散层的透明度计入新图片。外部箭头仅解绑被替换端并固定原可见端点，另一端绑定保留。合成会触发Slides重新排版时请改选整个Slides框，避免移动未选页面。
 
-离线回归是`tools/flatten-*.test.mjs`、`tools/media-upload-attempt.test.mjs`及原媒体清理回归；真实隔离HTTP在`server/flatten-http.test.mjs`，统一检查自动发现。登记白板与端口、设置已有`HICANVAS_TEST_ELECTRON`后运行`HICANVAS_FLATTEN_PORT=43392 node tools/renderer-preview/flatten-check.mjs`，证据写入`.scratch/flatten-smoke/`；专项也接入`npm run renderer:smoke`。原生入口由`native-suites.mjs`登记，先验证主进程、父页、子框的17个拒绝探针和允许探针，再运行实际选择、上传、替换、撤销/重做及像素检查。
+离线回归是`tools/flatten-*.test.mjs`、`tools/media-upload-attempt.test.mjs`及原媒体清理回归；真实隔离HTTP在`server/flatten-http.test.mjs`，统一检查自动发现。登记白板与端口后运行`HICANVAS_FLATTEN_PORT=43392 node tools/renderer-preview/flatten-check.mjs`（页面在 WebKit 里开），证据写入`.scratch/flatten-smoke/`；专项也接入`npm run renderer:smoke`。原生入口由`native-suites.mjs`登记，先验证检查进程、父页、子框的14个拒绝探针和允许探针，再运行实际选择、上传、替换、撤销/重做及像素检查。

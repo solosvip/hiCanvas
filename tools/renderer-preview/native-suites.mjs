@@ -94,6 +94,7 @@ const suites = [
     reportBefore: ['pid', 'fingerprint'], guardKey: 'native',
     guardCalls: context => context.prepared.blocked,
   }),
+  // In WebKit only (#622, #719): its window is opened and guarded by its preparation (flatten-smoke.mjs).
   suite('flattenOnly', 'flatten', 'gallery=flatten&case=static&edgeScrolling=0', [{ flatten: async context => (await import('./flatten-smoke.mjs')).flattenSmoke(context.window, context.manifest.output, context.prepared) }], {
     open: async context => (await import('./flatten-smoke.mjs')).prepareFlattenProbe(context),
     ...source, guardCalls: context => context.prepared.blocked,
