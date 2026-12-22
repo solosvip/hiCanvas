@@ -23,7 +23,6 @@ import { attachNavigationUi } from './navigation-ui.js'
 import { attachMinimapUi } from './minimap-ui.js'
 import { createImageGallery } from './image-fixtures.js'
 import { attachImageUi } from './image-ui.js'
-import { addVideoLoad } from './video-fixtures.js'
 import { attachVideoUi } from './video-ui.js'
 import { createDrawGallery } from './draw-fixture.js'
 import { createActionsGallery } from './actions-fixture.js'
@@ -47,7 +46,6 @@ import { createBrowserPrint } from '../../src/new-editor/print.js'
 import { installExportProbe } from './export-probe.js'
 import { readBoard } from './board-state.js'
 import { createWindowClipboard } from '../../src/new-editor/clipboard.js'
-import { observeEditorTarget } from '../perf/editor-observation.js'
 import { createExternalClipboardProbe } from './external-clipboard-probe.js'
 import { attachEmbedsUi } from './embeds-ui.js'
 import { createEmbedsFixture } from './embeds-fixture.js'
@@ -89,7 +87,8 @@ const getState = () => {
     minimap: state?.minimap ? structuredClone(state.minimap) : null,
     overlays: state ? structuredClone(state.overlays) : [], snapshotReads, renderedShapes: host.querySelectorAll('[data-shape-id]').length, imageCount: host.querySelectorAll('img').length, decodedImages })
 }
-Object.defineProperty(window, '__HICANVAS_RENDERER_PREVIEW__', { value: Object.freeze({ getState, inspectTarget: id => observeEditorTarget(session, interaction, transport, id, snapshotReads), getCamera: () => controls?.getCamera() || null, resetCamera: (camera, { clearSelection = false } = {}) => {
+Object.defineProperty(window, '__HICANVAS_RENDERER_PREVIEW__', { value: Object.freeze({ getState, getCamera: () => controls?.getCamera() || null,
+  resetCamera: (camera, { clearSelection = false } = {}) => {
   if (!controls) throw new Error('预览尚未挂载。')
   controls.resetCamera(camera)
   if (clearSelection) interaction.select('clear')
@@ -137,7 +136,6 @@ try {
     metadata = await response.json()
     if (params.get('strokes') === '500') metadata = addStrokeLoad(metadata)
   }
-  if (params.get('videos') === '3') metadata = addVideoLoad(metadata)
   if (gallery === 'videos') metadata.videoGallery = true
   // A board the preview service provisioned is read and written as the product does (#405).
   const board = `?conversation=${encodeURIComponent(metadata.conversationId)}`
@@ -283,24 +281,9 @@ try {
   })
   disposers.push(stop)
   window.addEventListener('pagehide', cleanup, { once: true })
-  // Only this synthetic performance workload requests playback explicitly.
-  // Saved autoplay flags never start real or synthetic boards on their own.
-  if (params.get('videos') === '3') {
-    const video = session.store.allRecords().find(r => r.typeName === 'shape' && r.type === 'video' && r.props.assetId === 'asset:video-perf')
-    interaction.videoInput({ type: 'playback', event: 'play', id: video.id, assetId: video.props.assetId, time: 0, playing: true })
-  }
   await document.fonts.ready
   await Promise.all([...host.querySelectorAll('img')].map(async image => { await image.decode(); decodedImages++ }))
   await Promise.all([...host.querySelectorAll('video')].map(video => video.readyState >= 1 || video.error ? null : new Promise((resolve, reject) => { const timer = setTimeout(() => reject(new Error('合成视频未就绪。')), 10000); const done = () => { clearTimeout(timer); video.removeEventListener('loadedmetadata', done); video.removeEventListener('error', done); resolve() }; video.addEventListener('loadedmetadata', done); video.addEventListener('error', done) })))
-  if (params.get('videos') === '3') {
-    const end = performance.now() + 10000
-    while (true) {
-      const videos = [...host.querySelectorAll('video')]
-      if (videos.length === 3 && videos.every(video => video.readyState >= 2) && videos.filter(video => !video.paused && video.currentTime > .05).length === 1 && videos.filter(video => video.paused).length === 2) break
-      if (performance.now() >= end) throw new Error('性能夹具必须三条已解帧、恰好一条在播，拒绝无效样本。')
-      await new Promise(resolve => setTimeout(resolve, 20))
-    }
-  }
   await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
   if (getState().renderedShapes !== metadata.count) throw new Error('渲染元素数量与合成快照不一致。')
   ready = true

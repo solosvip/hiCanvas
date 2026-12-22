@@ -5,7 +5,7 @@
 // ports are free, and give the places back however the run ends. Where the whiteboard is
 // and what to yield to belong to this machine, not to Git: the main checkout's
 // .scratch/native-local.json, kept by the scratch rules (it has no ticket number), as
-//   { "board": ["python3", "<the whiteboard tool>"], "yieldTo": ["<resource>"], "electron": "<Electron binary>" }
+//   { "board": ["python3", "<the whiteboard tool>"], "yieldTo": ["<resource>"] }
 // "board": false says no one else works on this machine. Without the file nothing runs.
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
@@ -23,7 +23,7 @@ export function localConfig(scratch) {
   return { yieldTo: [], ...config }
 }
 
-// The whiteboard's command line, never Electron: (...args) => { code, out }.
+// The whiteboard's command line: (...args) => { code, out }.
 const command = ([program, ...fixed]) => (...args) => {
   try { return { code: 0, out: execFileSync(program, [...fixed, ...args], { encoding: 'utf8' }) } } catch (error) { return { code: error.status ?? 1, out: `${error.stdout ?? ''}${error.stderr ?? ''}${error.status == null ? error.message : ''}` } }
 }

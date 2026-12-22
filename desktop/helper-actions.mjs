@@ -9,8 +9,8 @@ import { createSkillSetup } from './skill-setup.mjs'
 import { allowedNavigation, externalLink, validateCanvasLink } from './navigation.mjs'
 import { describeDesktop, desktopFault, desktopWords } from './words.mjs'
 
-// What the Swift shell asks its Node helper (ADR 0025, #617): the business the Electron shell did in
-// its main process (main.mjs), on the same modules, so that only the system's side is in Swift.
+// What the Swift shell asks its Node helper (ADR 0025, #617): what is not the
+// system's side of the app, so that only that is in Swift; the Electron shell before it did the same.
 // `appRoot` is where the app's files are (the repository while developing, the app's copy when
 // packed); `env` the environment the shell was started with; `tell(event, values)` tells the shell
 // something of the helper's own accord (its words, each time the 界面语言 changes); `ask(method,
@@ -61,7 +61,7 @@ export function createShellActions({ appRoot, env = process.env, service = ensur
       if (typeof resourcesPath !== 'string') resourcesPath = null
       const directory = resourcesPath ? join(resourcesPath, 'third-party-licenses') : join(appRoot, 'build', 'third-party-licenses')
       licenses = { directory, pages: { ...noticesPages } }
-      // The Skill as the Electron shell set it up (main.mjs): HICANVAS_SKILL_HOME, when given, in place
+      // The Skill as the Electron shell set it up: HICANVAS_SKILL_HOME, when given, in place
       // of the person's home and their AI tools' own folders. It names the packed app's MCP launcher
       // (#620), else this repository's.
       const home = env.HICANVAS_SKILL_HOME || undefined

@@ -38,18 +38,6 @@ test('深链拒绝其他资料目录的已运行服务', async t => {
   await assert.rejects(validateCanvasLink({ ...link, workspace: '0'.repeat(64) }), /不匹配/)
 })
 
-test('深链切换和关闭先完成保存，保存失败保持原窗口', async () => {
-  const { navigateCanvas, saveBeforeLeaving } = await import('../desktop/window-navigation.mjs')
-  const steps = []
-  const contents = { getURL: () => 'http://127.0.0.1:43218/?conversation=old', executeJavaScript: async () => { steps.push('save') }, loadURL: async url => { steps.push(url) } }
-  await navigateCanvas(contents, 'http://127.0.0.1:43218/?conversation=new')
-  assert.deepEqual(steps, ['save', 'http://127.0.0.1:43218/?conversation=new'])
-  steps.length = 0
-  contents.executeJavaScript = async () => { throw new Error('保存冲突') }
-  await assert.rejects(navigateCanvas(contents, 'http://127.0.0.1:43218/?conversation=new'), /保存冲突/)
-  await assert.rejects(saveBeforeLeaving(contents), /保存冲突/)
-  assert.deepEqual(steps, [])
-})
 test('GUI 服务没有终端环境时，仍可发现本机 REX，不接收 HTTP 指定的程序', async t => {
   const { findRexBinary } = await import('../server/rex-binary.mjs')
   const { mkdir, chmod } = await import('node:fs/promises')
@@ -72,18 +60,4 @@ test('画板相同、模型设置目录不同时拒绝复用后台', async t => 
   const base = `http://127.0.0.1:${server.address().port}`
   await assert.rejects(ensureService(base, { canvasDir: join(dir, 'canvas'), settingsDir: join(dir, 'settings-b') }), /其他模型设置目录/)
   await ensureService(base, { canvasDir: join(dir, 'canvas'), settingsDir: join(dir, 'settings-a') })
-})
-
-test('尚未挂载编辑器的加载/错误页面也可关闭；已挂载时等待保存', async () => {
-  const { saveBeforeLeaving } = await import('../desktop/window-navigation.mjs')
-  const { runInNewContext } = await import('node:vm')
-  let window = {}
-  const contents = { getURL: () => 'http://127.0.0.1:43218/', executeJavaScript: code => runInNewContext(code, { window }) }
-  await saveBeforeLeaving(contents)
-  let saved = false
-  window.hiCanvasPrepareNavigation = async () => { saved = true }
-  await saveBeforeLeaving(contents)
-  assert.equal(saved, true)
-  window.hiCanvasPrepareNavigation = async () => { throw new Error('未保存') }
-  await assert.rejects(saveBeforeLeaving(contents), /未保存/)
 })

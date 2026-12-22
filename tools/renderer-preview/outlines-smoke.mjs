@@ -5,8 +5,8 @@ const CORNER = 139, BLUE = [49, 130, 237]
 // rect (120,120) 160×100, ell (340,120) 160×100, star (560,120) 160×100.
 const RECT = [200, 170], ELL = [420, 170], STAR = [640, 170]
 
-export async function outlinesSmoke(target, output, engine = 'electron') {
-  const probe = createOutlinesProbe(target, output, engine)
+export async function outlinesSmoke(target, output) {
+  const probe = createOutlinesProbe(target, output)
   const {
     contents, evaluate, READ, flush, state, check, equal, near, metrics, mouse, move, down, up, click, drag, key, press, wheel, camera, alphas, ink,
     across, drawn, box, blank, shows, reset, load, shot, seen, tap, fingers
