@@ -2,7 +2,7 @@ import './test-sandbox.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { listedSelection, cloudVerdict, localVerdict, mainVerdict, mergePr, nextVersions, versionVerdict, worktreeOf } from './merge-pr.mjs'
+import { batchVerdict, listedSelection, cloudVerdict, localVerdict, mainVerdict, mergePr, nextVersions, versionVerdict, worktreeOf } from './merge-pr.mjs'
 import { repoSlug, stopped } from './merge-guard.mjs'
 
 // A pull request goes into main only through tools/merge-pr.mjs, which checks what used to
@@ -50,17 +50,31 @@ test('合并闸门：版本号跳号（另一个 PR 还占着更小的号）、�
 })
 
 // A fake gh and git that answer like the real ones and keep what they were asked.
-function repo({ listed, rollup = [{ name: '规则', ...ok }], selection = { ids: [], lines: [] }, version = '0.0.173', head = 'c'.repeat(40), broken = [], closing = [] } = {}) {
+function repo({ title = '修复', body = '', tickets = [], log = () => {}, listed, rollup = [{ name: '规则', ...ok }],
+  selection = { ids: [], lines: [] }, version = '0.0.173', head = 'c'.repeat(40), broken = [], closing = [],
+  batch, behind = 0, steps = ['t1', 't2', 't3'], unsaved = '' } = {}) {
   const calls = []
   const run = (program, args, { cwd }) => {
     const call = `${program} ${args.join(' ')}`; calls.push(`${cwd}: ${call}`)
-    if (call.startsWith('gh pr view 9 --json number')) return JSON.stringify({ number: 9, state: 'OPEN', baseRefName: 'main', headRefName: 'feat/a', headRefOid: 'c'.repeat(40), isCrossRepository: false, mergeable: 'MERGEABLE', headRepositoryOwner: { login: 'owner' }, statusCheckRollup: rollup, closingIssuesReferences: closing.map(number => ({ number })) })
+    if (call.startsWith('gh pr view 9 --json number')) return JSON.stringify({
+      number: 9, state: 'OPEN', baseRefName: 'main', headRefName: 'feat/a', headRefOid: 'c'.repeat(40), isCrossRepository: false,
+      mergeable: 'MERGEABLE', headRepositoryOwner: { login: 'owner' }, statusCheckRollup: rollup,
+      closingIssuesReferences: closing.map(number => ({ number })), title, body,
+    })
+    if (call.startsWith('gh api --paginate repos/{owner}/{repo}/issues?state=open')) {
+      if (tickets === null) throw new Error('gh: API rate limit exceeded\nmore')
+      return tickets.map(ticket => JSON.stringify({ parts: 0, title: '工单', ...ticket })).join('\n')
+    }
     if (call.startsWith('gh issue list --label main-broken')) return JSON.stringify(broken.map(number => ({ number })))
     if (call.startsWith('gh pr view 9 --json state')) return JSON.stringify({ state: 'MERGED', mergeCommit: { oid: 'd'.repeat(40) } })
     if (call === 'git worktree list --porcelain') return 'worktree /repo\nHEAD 1\nbranch refs/heads/main\n\nworktree /wt/a\nHEAD c\nbranch refs/heads/feat/a\n'
     if (call === 'git rev-parse HEAD') return `${head}\n`
     if (call === 'git rev-parse --git-common-dir') return '/repo/.git\n'
     if (call === 'git branch --show-current') return 'main\n'
+    if (call === 'git status --porcelain' && cwd === batch) return unsaved
+    if (call === `git rev-list --count ${'c'.repeat(40)}..origin/main`) return `${behind}\n`
+    if (call === `git rev-parse ${'c'.repeat(40)}^{tree}`) return 't2\n'
+    if (call === 'git log --first-parent --format=%T origin/main..HEAD') return `${steps.join('\n')}\n`
     if (call === `git show ${'c'.repeat(40)}:package.json`) return JSON.stringify({ version })
     if (call === 'git show origin/main:package.json') return JSON.stringify({ version: '0.0.172' })
     if (call === `git show ${'c'.repeat(40)}:版本管理.md`) return `## v0.0.172｜a｜b\n\n## v${version}｜2026-12-02｜合并闸门\n`
@@ -69,7 +83,7 @@ function repo({ listed, rollup = [{ name: '规则', ...ok }], selection = { ids:
     return ''
   }
   // listed: what the branch's own tool prints, taken instead of a given selection (#349).
-  return { calls, merge: () => mergePr(9, { run, root: '/repo', log: () => {}, ...listed === undefined && { select: () => selection } }) }
+  return { calls, merge: () => mergePr(9, { run, root: '/repo', batch, log, ...listed === undefined && { select: () => selection } }) }
 }
 
 test('合并闸门：都满足才合并，合并后打标签、跟上 main、删分支和工作区；任何一条不满足就停在合并之前', async () => {
@@ -120,6 +134,46 @@ test('合并闸门：本机检查按分支自己的名单和规则挑——在�
   await ready.merge()
   assert.ok(ready.calls.includes(`/wt/a: ${process.execPath} tools/run-native-checks.mjs --where local --list`), '在分支工作区里用它自己的工具')
   await assert.rejects(repo({ listed: some }).merge(), /还没在这份代码上跑过：text、typing-1[\s\S]*renderer\/text\.js/)
+})
+
+// Several pull requests checked on this Mac at once (#749, the user, 2026-12-22): what was checked
+// is the last step, so each of them must be a step of it to the byte, on top of main.
+test('合并闸门：几张拼在一起验过的，和拼好的某一步一模一样、最后一步没有检查没跑，才合并；本机检查只问拼好的工作区', async () => {
+  const none = '按改动挑本机真机检查（--all 全跑）：\n要跑：不用跑\n', some = '按改动挑本机真机检查（--all 全跑）：\n  ui/kit.js：ui-kit（执行过的行变了）\n要跑：ui-kit\n'
+  const said = [], good = repo({ batch: '/wt/batch', listed: none, log: line => said.push(line) })
+  assert.deepEqual(await good.merge(), { version: '0.0.173', commit: 'd'.repeat(40) })
+  assert.deepEqual(good.calls.filter(call => call.includes('run-native-checks')).map(call => call.split(':')[0]), ['/wt/batch'])
+  assert.ok(said.some(line => line.includes('本机真机检查已和同一批的一起通过')), said.join('\n'))
+  const fetched = good.calls.findIndex(call => call.includes('git fetch')), asked = good.calls.findIndex(call => call.includes('origin/main..HEAD'))
+  assert.ok(fetched < asked, '先取最新的 main，再比')
+  const stops = [
+    [{ steps: ['t1', 't3'] }, /和 \/wt\/batch 里拼好的哪一步都不一样/], [{ behind: 2 }, /落后 main 2 个提交/],
+    [{ unsaved: ' M ui/kit.js' }, /拼好的工作区 \/wt\/batch 有没提交的改动/], [{ listed: some }, /还有本机真机检查没跑：ui-kit[\s\S]*ui\/kit\.js/],
+    [{ head: 'e'.repeat(40) }, /对不上/], [{ version: '0.0.174' }, /跳过了号/], [{ rollup: [] }, /云端检查还没开始/],
+  ]
+  for (const [bad, message] of stops) {
+    const pr = repo({ batch: '/wt/batch', listed: none, ...bad })
+    await assert.rejects(pr.merge(), message)
+    assert.ok(!pr.calls.some(call => call.includes('gh pr merge')), '没合并')
+  }
+  assert.equal(batchVerdict({ worktree: '/wt/batch', dirty: '', behind: 0, tree: 't2', steps: ['t1', 't2'], selection: { ids: [], lines: [] } }), null)
+})
+
+// 2026-12-10: #587's work was merged by a pull request that did not say Closes, and the progress
+// page showed it as not started for five days (#676).
+test('合并提醒：PR 提到、合并后不会关的工单打印一行；写了 Closes 的、父单、不是开着的工单不算；提醒不挡合并', async () => {
+  const open = [{ number: 676 }, { number: 622 }, { number: 582, parts: 9 }, { number: 15, title: '路线图：换掉受限部分' }, { number: 700 }]
+  const said = async options => {
+    const lines = []
+    await repo({ tickets: open, log: line => lines.push(line), ...options }).merge()
+    return lines.filter(line => /提醒|没查到/.test(line))
+  }
+  const [line, ...more] = await said({ title: '提醒没关的工单（#676）', body: '分批做 #622，见 #582、#15，接 PR #721。' })
+  assert.match(line, /PR 提到了 #622、#676，合并后不会自动关。.*Closes #号/)
+  assert.deepEqual(more, [])
+  assert.deepEqual(await said({ title: '提醒没关的工单（#676）', body: 'Closes #676', closing: [676] }), [])
+  assert.deepEqual(await said({ title: '改了点东西', body: '不提工单' }), [])
+  assert.match((await said({ tickets: null }))[0], /没查到开着的工单（gh: API rate limit exceeded）/, '查不到也照样合并')
 })
 
 // The gate looks after hiCanvas only (#667): a session here also merges and pushes for other
