@@ -5,6 +5,7 @@ import {join,resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {build} from 'esbuild'
 import {createHiCanvasService} from '../server/local-service.mjs'
+import {leavingPage} from './content-host/leaving-page.mjs'
 import {runWebKitSuite} from './renderer-preview/webkit-suite.mjs'
 
 const root=fileURLToPath(new URL('../',import.meta.url))
@@ -51,7 +52,7 @@ export async function runContentHostSmoke(){
       })
       const url=`http://127.0.0.1:${service.address().port}`,health=await(await fetch(url+'/api/health')).json()
       targets.add(url+'/')
-      await writeFile(join(assets,'redirect.html'),`<script>parent.postMessage({type:'escape-started',kind:'resource-redirect'},${JSON.stringify(url)});setTimeout(()=>location.assign(${JSON.stringify(url+'/')}),100)<\/script>`)
+      await writeFile(join(assets,'redirect.html'),`<script>${leavingPage('resource-redirect',url,url+'/')}<\/script>`)
       const result=join(output,key+'.json'),manifest=join(runtime,'manifest.json')
       const scriptUrl=`http://127.0.0.1:${script.address().port}/third-party.js`
       await writeFile(manifest,JSON.stringify({url,output,result,contentSecurityOnly:true,contentPort:health.contentHost.port,scriptUrl}))

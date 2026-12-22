@@ -50,5 +50,20 @@
   "outlines-2": 117,
   "outlines-3": 97,
   "video-frames": 10,
-  "details": 105
+  "details": 105,
+  "text": 78,
+  "renderer-smoke-1": 125,
+  "renderer-smoke-2": 122,
+  "renderer-smoke-3": 158,
+  "renderer-smoke-4": 200,
+  "renderer-smoke-5": 142,
+  "renderer-smoke-6": 137,
+  "english-layout-1": 232,
+  "english-layout-2": 233,
+  "english-layout-3": 237,
+  "english-layout-4": 238,
+  "english-layout-5": 252,
+  "english-layout-6": 242,
+  "shell": 100,
+  "shell-input": 90
 }
