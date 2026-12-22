@@ -27,9 +27,10 @@ const recordsOf = f => f.session.store.allRecords(), endOf = (f, terminal) => lo
 function pick(f) { f.interaction.select('all'); for (let i = 0; i < 4 && f.interaction.state.get().selectedIds.join() !== 'shape:x'; i++) f.interaction.select('next'); assert.deepEqual(f.interaction.state.get().selectedIds, ['shape:x']) }
 // One end dragged: [x, y, how many ms after the last, where it is held then, more].
 // A wait without a place lets that time pass with the pointer still, frame by frame.
+// `own`: heard of late, after those frames; it happened so many ms after the last move.
 async function drag(commands, steps, { terminal = 'end', held = 0, z = 1, ...options } = {}) {
   const f = await creationFixture({ commands, ...options }), state = () => f.interaction.state.get()
-  let time = 1e5, at
+  let time = 1e5, moved = time, at
   const input = (type, x, y, extra) => { at = [x, y]; f.pointer(type, x, y, { time, ...extra }) }
   const frames = ms => { for (let left = ms; left > 0; left -= 20) { time += Math.min(20, left); f.interaction.dispatch({ type: 'frame', time }) } }
   try {
@@ -39,7 +40,10 @@ async function drag(commands, steps, { terminal = 'end', held = 0, z = 1, ...opt
     const read = () => endOf(f, terminal), other = () => endOf(f, terminal === 'end' ? 'start' : 'end')
     for (const [step, expected, why = ''] of steps) {
       if (typeof step === 'number') frames(step)
-      else { const [x, y, after = 1, extra] = step; time += after; input('move', x, y, extra) }
+      else {
+        const [x, y, after = 1, { own, ...extra } = {}] = step; time += after; moved = own ? moved + own : time
+        input('move', x, y, { ...(own && { eventTime: moved }), ...extra })
+      }
       if (typeof expected === 'function') expected({ ...f, read, other, state, frames }); else if (expected !== undefined) assert.equal(read(), expected, `${why} ${at} ${step}`)
     }
     return { time: () => time, f }
@@ -57,6 +61,19 @@ test('走得多快：每毫秒不到半个像素，碰上就是那一点；更�
   // From the first moment on it: 319 ms, and 320.
   const enter = [[300, 420], undefined], on = [[430, 230], centre]
   await drag([B, arrow()], [enter, on, [319, centre], [1, 'b 0.15,0.1875 precise none']]); await drag([B, arrow()], [enter, on, [[500, 300, 160], centre], [[440, 240, 159], centre], [[441, 240, 1], 'b 0.205,0.25 precise none']])
+})
+
+test('画面卡住一下，补送来的几下移动照它们自己的时间算快慢：慢着过去还是那一点，快着过去还是先连对象（#752）', async () => {
+  // Quick onto the one, on over it at one pace, and a stall of 80 ms just before the other: the frames
+  // are done first, then the moves that waited come in at once. The last of them is on the other.
+  const over = (speed, late) => {
+    const steps = [], step = speed * 8, last = 602 - step * late
+    for (let x = last - step * 18; x < last - .01; x += step) steps.push([[x, 250, 8]])
+    for (let i = 1; i < late; i++) steps.push([[last + step * i, 250, 0, { own: 8 }]])
+    return [[[300, 420]], [[last - step * 18, 250, 1], centre], ...steps.slice(0, 18), [[last, 250, 8]], [80, centre], ...steps.slice(18)]
+  }
+  await drag([B, beside, arrow()], [...over(.45, 8), [[602, 250, 0, { own: 8 }], 'c 0.02,0.5 precise none', '慢着过去']])
+  await drag([B, beside, arrow()], [...over(1, 1), [[602, 250, 0, { own: 8 }], 'c 0.5,0.5 center', '快着过去']])
 })
 
 test('只在还要等的时候要下一帧；从旁边慢慢进去也按按下的地方算快慢', async () => {
@@ -185,7 +202,12 @@ test('箭头工具：画在同一个对象里，快着拖两头都先连对象�
 
 test('一次保存、一次撤销；冲突不动；取消回到原来的样子', async () => {
   const before = [B, arrow(), bind('end', 'b', .5, .5, { snap: 'center' })]
-  await drag(before, [[[450, 240]], [[500, 282]], [1, ({ other }) => assert.equal(other(), 'b 0.55,0.5 precise center')], [1, async f => { f.pointer('cancel', 500, 282); assert.deepEqual([f.read(), f.other(), f.commits.length], ['-', 'b 0.5,0.5 precise center', 0]) }]], { terminal: 'start' })
+  const cancelled = f => {
+    f.pointer('cancel', 500, 282, { time: 1e6 })
+    assert.deepEqual([f.read(), f.other(), f.commits.length], ['-', 'b 0.5,0.5 precise center', 0])
+  }
+  await drag(before, [[[450, 240]], [[500, 282]], [1, ({ other }) => assert.equal(other(), 'b 0.55,0.5 precise center')],
+    [1, cancelled]], { terminal: 'start' })
   const f = await creationFixture({ commands: before })
   try {
     pick(f); const tip = f.interaction.state.get().overlays.find(item => item.kind === 'connection').handles.find(handle => handle.id === 'start'); f.pointer('move', tip.x, tip.y, { buttons: 0 }); f.pointer('down', tip.x, tip.y); f.pointer('move', 450, 240); f.pointer('move', 500, 282); await f.pointer('up', 500, 282)

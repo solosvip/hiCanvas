@@ -2,6 +2,7 @@ import { getConnectionGeometry, screenToCanvas } from '../../renderer/geometry.j
 import { clamp, connectionCoordinates, constrainConnectionPoint, distance, linePoints, projectPath } from './connection-coordinates.js'
 import { connectionMiddle, describeConnection } from './connection-handles.js'
 import { captureBindingTargets, createTerminalBinding } from './connection-binding.js'
+import { again } from './input.js'
 import { hoveredPoint, pointUnder } from './point-handles.js'
 import { holdsCommand } from './modifiers.js'
 import { editError } from '../words.js'
@@ -139,9 +140,10 @@ export function createConnectionEditing(context) {
       if (input.type === 'pointer_down' && !gesture) return { handled: start(input, picked, holdsCommand(input, context)) }
       if (!gesture) return { handled: false }
       if (input.type === 'key_down' && input.key === 'Escape' || input.type === 'pointer_cancel' && input.pointerId === gesture.pointerId) { cancel(); return { handled: true } }
-      if (input.type === 'frame') { if (gesture.lastInput) preview({ ...gesture.lastInput, time: input.time }); return { handled: true } }
+      if (input.type === 'frame') { if (gesture.lastInput) preview(again(gesture.lastInput, input.time)); return { handled: true } }
       if (input.type.startsWith('key_')) {
-        if (gesture.lastInput) preview({ ...gesture.lastInput, ...Object.fromEntries(['altKey', 'ctrlKey', 'shiftKey', 'metaKey'].map(key => [key, input[key]])), time: input.time })
+        const { shiftKey, altKey, ctrlKey, metaKey } = input
+        if (gesture.lastInput) preview(again(gesture.lastInput, input.time, { shiftKey, altKey, ctrlKey, metaKey }))
         return { handled: true }
       }
       if (input.type === 'pointer_move' && input.pointerId === gesture.pointerId) { preview(input); return { handled: true } }
