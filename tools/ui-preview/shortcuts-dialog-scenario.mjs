@@ -39,7 +39,9 @@ export async function readShortcutsDialog(driver, { theme = 'light' } = {}) {
   const s = menuSteps(driver), r = {}, { key: bare } = pointerSteps(driver)
   const toggle = async () => { await bare('/', 1 | 4); await driver.wait(700) }
   const tool = "t => [...document.querySelectorAll('[data-testid^=\"tools.\"][aria-pressed=\"true\"]')].map(e => e.dataset.testid)"
-  const scroll = "t => (b => b ? [b.scrollTop, b.clientHeight] : null)(document.querySelector('[role=\"dialog\"]')?.children[1])"
+  // How far the body has scrolled, to the nearest 2: WebKit's scroll to a key is animated and comes to
+  // rest on 239 or 240 of the 240 by chance (#716). The old one's readings are all even.
+  const scroll = "t => (b => b ? [2 * Math.round(b.scrollTop / 2), b.clientHeight] : null)(document.querySelector('[role=\"dialog\"]')?.children[1])"
   // How the focus shows on what has it: its ring, if any (the old one shows none until the keys move the focus).
   const ring = "t => (s => [s.outlineStyle, s.outlineWidth, s.outlineColor, s.outlineOffset])(getComputedStyle(document.activeElement))"
   const state = async () => [await s.read("t => Boolean(document.querySelector('[role=\"dialog\"]'))"), await s.read('t => t.active()'),
@@ -55,7 +57,7 @@ export async function readShortcutsDialog(driver, { theme = 'light' } = {}) {
   await step('wheel', async () => {
     await driver.cdp('Input.dispatchMouseEvent', { type: 'mouseWheel', x: 720, y: 500, deltaX: 0, deltaY: 200 }); await driver.wait(500)
   })
-  await step('↓', () => s.key('ArrowDown'))
+  await step('↓', async () => { await s.key('ArrowDown'); await driver.wait(500) })
   await step('R', () => s.letter('r'))
   await step('⌘⌥/', toggle)
   await step('⌘.', () => s.key('.', 4))

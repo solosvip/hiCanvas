@@ -1,12 +1,15 @@
-// The driver of driver.mjs in WebKit (#622, ADR 0025): the same few things a scenario asks of it
-// (run, wait, mouse, click, key, cdp, refused, close), over a page of Playwright's WebKit
-// (tools/webkit-page.mjs) instead of an offscreen Electron window. Its debugger commands are the
-// ones webkit-page.mjs turns into Playwright's, and these for a frame of its own: Chromium gives a
-// frame of another origin a session of its own and input straight into it; Playwright's WebKit has
-// none, so a frame is a session here and its input goes in at the page's point over the frame's
-// (through the page above it, as a person's pointer does). The page may only load from `base` (and,
-// with `pages`, the isolated content host under *.localhost); anything else is refused and listed.
-import { newWebKitPage } from '../webkit-page.mjs'
+// A window of the interface driven the way a person would drive it (#437): the few things a
+// scenario asks of it (run, wait, mouse, click, key, cdp, refused, close), over a page of
+// Playwright's WebKit (tools/webkit-page.mjs). Pointer and keys go in through its input protocol,
+// so hover, focus rings, hints and menus behave as they do for real. Its debugger commands are the
+// ones webkit-page.mjs turns into Playwright's, and these for a frame of its own: Chromium, which
+// the steps were written against, gives a frame of another origin a session of its own and input
+// straight into it; Playwright's WebKit has none, so a frame is a session here and its input goes
+// in at the page's point over the frame's (through the page above it, as a person's pointer does).
+// The page may only load from `base` (and, with `pages`, the isolated content host on its own
+// loopback port under *.localhost, where generated pages are shown); anything else is refused and
+// listed.
+import { newWebKitPage, quietKey } from '../webkit-page.mjs'
 
 const wait = ms => new Promise(done => setTimeout(done, ms))
 
@@ -38,9 +41,20 @@ const frameBox = element => element.evaluate(e => {
     scale: [e.offsetWidth ? r.width / e.offsetWidth : 1, e.offsetHeight ? r.height / e.offsetHeight : 1] }
 })
 
+// What the old interface's readings were taken with (#716), where a part is held to them: a key
+// that would type does not (Electron's rawKeyDown), and Tab goes where it goes in the app.
+// Playwright's WebKit on a Mac keeps Tab to fields, as Safari does, and Option+Tab goes to
+// buttons and links too; the shell has Tab do that by itself (tabFocusesLinks, #688). So Tab is
+// sent with Option, and the page told it was without, as the shell's page is.
+export const typesText = (key, modifiers = 0) => !(modifiers & 7) && (key === 'Enter' || [...key].length === 1)
+export const tabAsTheShell = (platform = process.platform) => platform === 'darwin'
+export const hideOption = `for (const type of ['keydown', 'keyup']) window.addEventListener(type, event => {
+  if (event.key === 'Tab' && event.altKey) Object.defineProperty(event, 'altKey', { value: false })
+}, true)`
+
 // The driver over an open WebKit page (newWebKitPage's): `page` is its Electron stand-in, `playwright`
-// the page itself.
-export function webKitDriver({ page, playwright }, { refused = [], close }) {
+// the page itself. With `asRecorded` the keys go as the old readings' did (above).
+export function webKitDriver({ page, playwright }, { refused = [], close, asRecorded = false, quiet = quietKey, platform = process.platform }) {
   const targets = frameTargets(playwright)
   const cdp = async (method, params = {}, session) => {
     if (method === 'Target.getTargets') return { targetInfos: targets.list() }
@@ -62,6 +76,11 @@ export function webKitDriver({ page, playwright }, { refused = [], close }) {
       await driver.mouse('mouseMoved', x, y); await driver.mouse('mousePressed', x, y); await driver.mouse('mouseReleased', x, y); await wait(250)
     },
     async key(key, code, modifiers = 0, { vk = 0 } = {}) {
+      if (asRecorded && typesText(key, modifiers)) {
+        // In the same queue as the rest: after what was asked before it.
+        await page.settled(); await quiet(playwright, { key, code, modifiers, vk }); return wait(250)
+      }
+      if (asRecorded && key === 'Tab' && tabAsTheShell(platform)) modifiers |= 1
       await cdp('Input.dispatchKeyEvent', { type: 'rawKeyDown', key, code, modifiers, windowsVirtualKeyCode: vk })
       await cdp('Input.dispatchKeyEvent', { type: 'keyUp', key, code, modifiers, windowsVirtualKeyCode: vk }); await wait(250)
     },
@@ -70,10 +89,10 @@ export function webKitDriver({ page, playwright }, { refused = [], close }) {
   return driver
 }
 
-// A page on `browser` (Playwright's WebKit) opened at `url` as openDriver opens its window: `width` by
-// `height` at one pixel per point, no permissions (WebKit gives none unless asked), ready once `ready`
-// (a script) is true. `desktop` (the Electron shell's preload) WebKit cannot have.
-export async function openWebKitDriver(browser, { url, base, width = 1440, height = 900, ready, pages = false, desktop = false }) {
+// A page on `browser` (Playwright's WebKit) opened at `url`: `width` by `height` at one pixel per
+// point, no permissions (WebKit gives none unless asked), ready once `ready` (a script) is true.
+// `desktop` (the Electron shell's preload) WebKit cannot have.
+export async function openWebKitDriver(browser, { url, base, width = 1440, height = 900, ready, pages = false, desktop = false, asRecorded = false }) {
   if (desktop) throw new Error('WebKit 里没有 Electron 外壳的 preload：这一部分要在真外壳里查（#621）。')
   const opened = await newWebKitPage(browser, { width, height }), refused = []
   try {
@@ -83,11 +102,12 @@ export async function openWebKitDriver(browser, { url, base, width = 1440, heigh
       refused.push(address)
       return route.abort()
     })
+    if (asRecorded && tabAsTheShell()) await opened.context.addInitScript(hideOption)
     await opened.page.loadURL(url)
     const run = script => opened.page.executeJavaScript(script)
     for (let i = 0; i < 200 && !(await run(ready)); i++) await wait(100)
     if (!(await run(ready))) throw new Error(`页面没有准备好：${url}`)
     await wait(500)
-    return webKitDriver(opened, { refused, close: () => opened.close() })
+    return webKitDriver(opened, { refused, close: () => opened.close(), asRecorded })
   } catch (error) { await opened.close(); throw error }
 }
