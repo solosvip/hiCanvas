@@ -2,7 +2,7 @@ name: hiCanvas checks
 
 # The whole check, split over machines that run at once (#316, #328, #329): rules and build
 # on one, the tests in six shares, the native checks on twenty-four Linux machines and those
-# that need a Mac on four of GitHub's Macs, three side by side on each (#369, #733). A pull request's native
+# that need a Mac on four of GitHub's Macs (#369, #733). A pull request's native
 # checks run only what its change touches, by the records main's run left of what each
 # check ran (tools/native-select.mjs): a machine with nothing to run stops in seconds.
 # Main runs every one, recording, as the net for what that choice missed: when it fails an
@@ -218,7 +218,7 @@ jobs:
       - if: steps.pick.outputs.ids != ''
         run: |
           wrap=(); [ "$RUNNER_OS" = Linux ] && wrap=(xvfb-run -a --server-args="-screen 0 1920x1080x24")
-          "${wrap[@]}" node tools/run-native-checks.mjs --only "$NATIVE_IDS" --shard "$NATIVE_SHARE" ${NATIVE_LANES:+--lanes "$NATIVE_LANES"} $NATIVE_RECORD
+          "${wrap[@]}" node tools/run-native-checks.mjs --only "$NATIVE_IDS" --shard "$NATIVE_SHARE" $NATIVE_RECORD
         env:
           NATIVE_IDS: ${{ steps.pick.outputs.ids }}
           NATIVE_SHARE: ${{ matrix.part }}/${{ strategy.job-total }}
@@ -240,17 +240,15 @@ jobs:
 
   # GitHub's Macs, for the checks that pass there but not on Linux (#369): their machine
   # count shares them out, as for Linux; GitHub runs at most five of its Macs at once, one of
-  # which the Swift shell's job takes. Three checks side by side on each (#733): on the machine's
-  # three cores one of the English layout's shares then takes about 250 s for 220 alone. Main's
-  # run records as well, which slows each by about half.
+  # which the Swift shell's job takes. Each runs one check at a time: the shell's checks fail
+  # beside others on its three cores (#733).
   native-mac:
     name: 真机检查 Mac ${{ matrix.part }}/4
     if: ${{ !inputs.try }}
     runs-on: macos-26
-    timeout-minutes: 15
+    timeout-minutes: 10
     env:
       NATIVE_WHERE: mac
-      NATIVE_LANES: 3
     strategy:
       fail-fast: false
       matrix:
