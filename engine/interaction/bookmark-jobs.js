@@ -24,6 +24,13 @@ export function createBookmarkJobs({ session, pageId, boardId, read, change, por
   const notice = said => {
     if (!disposed) change({ lastNotice: Object.freeze({ source: 'bookmark', ...saidOf(said) }) })
   }
+  // What to tell of a job. One begun by pasted embed code that became a bookmark says that too: its
+  // notice takes the place of the paste's own, which alone said so (#761).
+  const told = (job, said) => {
+    if (!job.insteadOfEmbed) return said
+    const unread = said.code && said.stage !== 'commit'
+    return editSaid('bookmark.insteadOfEmbed', [unread ? editSaid('bookmark.unread') : saidOf(said)])
+  }
   const notify = () => { if (!disposed) change({ bookmarkJobs: Object.freeze([...jobs.values()].map(job => Object.freeze({ id: job.id, phase: job.phase, kind: job.kind }))) }) }
   function current(job) { return jobs.get(job.id) === job && (!disposed || job.phase === 'submitting') }
   function valid(job) {
@@ -37,7 +44,7 @@ export function createBookmarkJobs({ session, pageId, boardId, read, change, por
     jobs.delete(job.id)
     clearTimeout(job.timer)
     void Promise.resolve().then(() => job.release?.()).then(() => job.resolve({ status, ...data }), () => {
-      if (!disposed) notice(withCleanupFailed(data.message ? saidOf(data) : job.mediaNotice || editSaid('bookmark.ended')))
+      if (!disposed) notice(withCleanupFailed(saidOf(told(job, data.message ? data : job.mediaNotice || editSaid('bookmark.ended')))))
       job.resolve({ status, ...data, cleanupFailed: true })
     })
     onEvent?.(job, status, data); notify()
@@ -61,43 +68,43 @@ export function createBookmarkJobs({ session, pageId, boardId, read, change, por
     try {
       if (!bookmarkPlan(session.store, job.command)) {
         finish(job, 'unchanged')
-        if (job.mediaNotice) notice(job.mediaNotice)
+        if (job.mediaNotice) notice(told(job, job.mediaNotice))
         else if (job.kind !== 'auto') notice(editSaid('bookmark.unchanged'))
         return
       }
       job.phase = 'submitting'; onEvent?.(job, 'submitting'); notify()
       const reply = await session.commitCommands([job.command], { expectedRevision: session.state.get().revision })
       finish(job, 'applied', { reply })
-      if (job.mediaNotice) notice(job.mediaNotice)
+      if (job.mediaNotice) notice(told(job, job.mediaNotice))
     } catch (error) {
       if (current(job)) {
         const failure = bookmarkFailure(error), committing = job.phase === 'submitting'
         // A lost acknowledgement can follow an accepted write. The runtime
         // refreshes the host's fact; never present this as a failed fetch.
         finish(job, 'failed', { ...failure, stage: committing ? 'commit' : 'prepare' })
-        notice(committing ? editSaid('bookmark.unconfirmed') : failure)
+        notice(told(job, committing ? editSaid('bookmark.unconfirmed') : failure))
       }
     } finally { pulse() }
   }
-  function start({ id, url, metadata, kind = 'refresh' }) {
+  function start({ id, url, metadata, kind = 'refresh', insteadOfEmbed = false }) {
     if (disposed) return Promise.resolve({ status: 'unavailable' })
     const existing = jobs.get(id)
     if (existing?.phase === 'submitting') return Promise.resolve({ status: 'unavailable' })
     cancel(id)
     if (jobs.size >= 4) {
-      notice(editSaid('bookmark.tooMany'))
+      notice(told({ insteadOfEmbed }, editSaid('bookmark.tooMany')))
       return Promise.resolve({ status: 'unavailable' })
     }
     const target = bookmarkTarget(session.store, id, pageId), controller = new AbortController()
     let resolve
     const promise = new Promise(yes => { resolve = yes })
-    const job = { id, kind, controller, resolve, basis: JSON.stringify(target.records), phase: 'fetching' }
+    const job = { id, kind, insteadOfEmbed, controller, resolve, basis: JSON.stringify(target.records), phase: 'fetching' }
     job.timer = setTimeout(() => {
       if (!current(job) || job.phase === 'submitting') return
       controller.abort()
       const failure = bookmarkFailure({ code: 'metadata_timeout' })
       finish(job, 'failed', { ...failure, stage: 'prepare' })
-      notice(failure)
+      notice(told(job, failure))
     }, 60000)
     job.timer.unref?.()
     const command = { type: kind === 'url' ? 'set_bookmark_url' : 'set_bookmark_metadata', id, assetId: target.asset.id, sourceUrl: target.shape.props.url, ...(kind === 'url' && { url }) }
@@ -137,7 +144,7 @@ export function createBookmarkJobs({ session, pageId, boardId, read, change, por
         if (!current(job)) return
         const failure = bookmarkFailure(error)
         finish(job, 'failed', failure)
-        notice(failure)
+        notice(told(job, failure))
       }
     })()
     return promise
