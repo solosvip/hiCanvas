@@ -67,7 +67,8 @@ export async function runFontProbe() {
       const named = node => getComputedStyle(node).fontFamily.replaceAll('"', '') === family.replaceAll('"', '')
       check([text, arrow, note].every(named), `${font}文字/箭头/便签未使用本地字体`)
       const range = document.createRange(); range.selectNodeContents(note)
-      check(Math.abs(range.getBoundingClientRect().width - measureText(note.textContent, { font, size: 22 }).width) < .15, `${font}便签自然宽度与共享测量不符`)
+      const painted = range.getBoundingClientRect().width, shared = measureText(note.textContent, { font, size: 22 }).width
+      check(Math.abs(painted - shared) < .15, `${font}便签自然宽度与共享测量不符：${painted} / ${shared}（${note.textContent}）`)
       context.font = `20px ${family}`
       widths[font] = context.measureText('AV ffi').width
       for (const id of [`shape:font-${font}-arrow`, `shape:font-${font}-tab`]) {
