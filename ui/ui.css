@@ -29,6 +29,12 @@
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
+/* Not in WebKit, where it only gives the Chinese face's PingFang its own tracking (kit.css, #708). */
+@supports (font: -apple-system-body) {
+  .ui-layout {
+    text-rendering: auto;
+  }
+}
 
 .ui-canvas [data-radix-popper-content-wrapper] {
   pointer-events: auto;
@@ -417,6 +423,37 @@
 
 .ui-url-hint {
   margin-top: var(--spacing-ui-dialog-pad);
+}
+
+/* WebKit centres 编辑链接 on half a pixel and sets its words half a pixel from where Chromium drew the
+   old one's (#708, the user's choice 2026-12-21): the dialog goes on a whole pixel, and the title, the
+   close mark, the words and the buttons each go back by the half; the field's box stays. */
+@supports (font: -apple-system-body) {
+  .ui-dialog-overlay:has(> .ui-link-dialog) {
+    align-items: start;
+  }
+
+  .ui-link-dialog {
+    translate: var(--spacing-none) round(nearest, calc((100dvh - 100%) / 2), var(--spacing-ui-pixel));
+  }
+
+  .ui-link-dialog .ui-dialog-header,
+  .ui-link-dialog .ui-url-label,
+  .ui-link-dialog .ui-dialog-footer {
+    position: relative;
+    top: calc(var(--spacing-ui-half-pixel) * -1);
+  }
+
+  .ui-link-dialog .ui-dialog-header > .ui-button {
+    position: relative;
+    left: var(--spacing-ui-half-pixel);
+  }
+
+  .ui-link-dialog .ui-field {
+    margin-left: var(--spacing-ui-half-pixel);
+    padding-bottom: var(--spacing-ui-pixel);
+    padding-left: calc(var(--spacing-md) - var(--spacing-ui-half-pixel));
+  }
 }
 
 /* Its body shows a scroll bar should a short window ever make it need one, as the old one's. */

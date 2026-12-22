@@ -1,0 +1,28 @@
+/* Chinese in the system's WebKit (the new shell) as the old interface's engine drew it (#708):
+   the app's and the interface's font tokens start with hiCanvas CJK, Chinese letters only, which is
+   PingFang itself. WebKit's own fallback from the system font is PingFang with the system font's
+   tracking, each letter 0.7% narrower, and lines as high as the Latin font alone makes them (2-3 px
+   lower). PingFang named in the list is as wide as the old engine drew it, and a line holding
+   Chinese comes out as high as there, one of Latin letters only as before: as the old engine's,
+   from the fonts each line uses. Chromium, without this face, skips the name. Loaded with the
+   tokens, before the editor, so the words shown while a board opens have it too. */
+@supports (font: -apple-system-body) {
+  @font-face {
+    font-family: "hiCanvas CJK";
+    src: local("PingFangSC-Regular");
+    font-weight: 400;
+    unicode-range: U+2E80-2FDF, U+3000-303F, U+3100-312F, U+31C0-31EF, U+3400-4DBF, U+4E00-9FFF, U+F900-FAFF, U+FE30-FE4F, U+FF00-FFEF;
+  }
+  @font-face {
+    font-family: "hiCanvas CJK";
+    src: local("PingFangSC-Medium");
+    font-weight: 500;
+    unicode-range: U+2E80-2FDF, U+3000-303F, U+3100-312F, U+31C0-31EF, U+3400-4DBF, U+4E00-9FFF, U+F900-FAFF, U+FE30-FE4F, U+FF00-FFEF;
+  }
+  @font-face {
+    font-family: "hiCanvas CJK";
+    src: local("PingFangSC-Semibold");
+    font-weight: 600;
+    unicode-range: U+2E80-2FDF, U+3000-303F, U+3100-312F, U+31C0-31EF, U+3400-4DBF, U+4E00-9FFF, U+F900-FAFF, U+FE30-FE4F, U+FF00-FFEF;
+  }
+}

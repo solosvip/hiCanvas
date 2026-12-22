@@ -61,6 +61,12 @@
   text-rendering: optimizeLegibility;
   animation: hicanvas-toast-in var(--motion-toast-in) ease-in-out;
 }
+/* Not in WebKit, where it only gives the interface's Chinese face its own tracking (ui/kit/kit.css, #708). */
+@supports (font: -apple-system-body) {
+  .hicanvas-toast {
+    text-rendering: auto;
+  }
+}
 /* It slides in from beyond the window's right edge. Design tokens have no durations yet: the
    time is written in DESIGN.md's words (#422). */
 @keyframes hicanvas-toast-in {

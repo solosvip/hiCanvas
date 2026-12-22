@@ -20,9 +20,11 @@ import { hasChinese } from '../check-language.mjs'
 //
 // Those readings were taken in Electron. WebKit lays the same words out a pixel or two from where
 // Chromium did, and writes some values its own way ("system-ui" as BlinkMacSystemFont, 16.8px as
-// 16.799999px): a look is held to the old one within 2 pixels, its values read alike.
+// 16.799999px): a look is held to the old one within 2 pixels, its values read alike. The interface's
+// Chinese face leads every font list now (src/styles/fonts.css, #708); the old app had none.
 const near = 2
-const written = text => text.replaceAll('"', '').replaceAll('BlinkMacSystemFont', 'system-ui').replace(/\d+\.\d+/g, n => String(Math.round(n * 10) / 10))
+const written = text => text.replaceAll('"', '').replaceAll('hiCanvas CJK, ', '').replaceAll('BlinkMacSystemFont', 'system-ui')
+  .replace(/\d+\.\d+/g, n => String(Math.round(n * 10) / 10))
 function unlike(actual, expected, at = '') {
   if (typeof actual === 'number' && typeof expected === 'number') return Math.abs(actual - expected) <= near ? [] : [`${at}：${actual}，旧版 ${expected}`]
   if (typeof actual === 'string' && typeof expected === 'string') return written(actual) === written(expected) ? [] : [`${at}：${actual}，旧版 ${expected}`]

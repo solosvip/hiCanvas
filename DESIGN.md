@@ -374,48 +374,50 @@ colors:
   settings-ok: "#e4f4ea"
 typography:
   body-md:
-    fontFamily: 'Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
+    fontFamily: '"hiCanvas CJK", Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
     fontSize: 14px
   label-md:
-    fontFamily: 'Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
+    fontFamily: '"hiCanvas CJK", Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
     fontSize: 13px
     fontWeight: 500
     lineHeight: 1
   toast-title:
-    fontFamily: 'Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
+    fontFamily: '"hiCanvas CJK", Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
     fontSize: 12px
     fontWeight: 700
   toast-body:
-    fontFamily: 'Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
+    fontFamily: '"hiCanvas CJK", Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
     fontSize: 12px
     fontWeight: 500
   film-bar-time:
-    fontFamily: 'Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
+    fontFamily: '"hiCanvas CJK", Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
     fontSize: 11px
-  ui-label:
+  card:
     fontFamily: 'Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
+  ui-label:
+    fontFamily: '"hiCanvas CJK", Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
     fontSize: 12px
     fontWeight: 400
   ui-kbd:
-    fontFamily: 'Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
+    fontFamily: '"hiCanvas CJK", Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
     fontSize: 11px
     fontWeight: 400
     lineHeight: 11px
   ui-tool-label:
-    fontFamily: 'Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
+    fontFamily: '"hiCanvas CJK", Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
     fontSize: 13px
     fontWeight: 500
     lineHeight: 13px
   ui-export-row:
-    fontFamily: 'Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
+    fontFamily: '"hiCanvas CJK", Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
     fontSize: 13px
     fontWeight: 400
   ui-export-failure:
-    fontFamily: 'Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
+    fontFamily: '"hiCanvas CJK", Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
     fontSize: 12px
     fontWeight: 400
   ui-button-label:
-    fontFamily: 'Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
+    fontFamily: '"hiCanvas CJK", Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
     fontSize: 12px
     fontWeight: 500
     lineHeight: 1.6
@@ -423,17 +425,17 @@ typography:
     fontSize: 16px
     lineHeight: 18px
   ui-style-heading:
-    fontFamily: 'Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
+    fontFamily: '"hiCanvas CJK", Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
     fontSize: 12px
     fontWeight: 500
     lineHeight: 1.6
   ui-ai-heading:
-    fontFamily: 'Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
+    fontFamily: '"hiCanvas CJK", Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
     fontSize: 12px
     fontWeight: 600
     lineHeight: 1.2
   ui-ai-letter:
-    fontFamily: 'Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
+    fontFamily: '"hiCanvas CJK", Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
     fontSize: 12px
     fontWeight: 500
     lineHeight: 1
@@ -446,11 +448,11 @@ typography:
     fontWeight: 500
     lineHeight: 1
   ui-gen-panel:
-    fontFamily: 'Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
+    fontFamily: '"hiCanvas CJK", Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
     fontSize: 12px
     fontWeight: 400
   ui-gen-select:
-    fontFamily: 'Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
+    fontFamily: '"hiCanvas CJK", Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
     fontSize: 14px
     fontWeight: 400
   ui-gen-reference:
@@ -463,7 +465,7 @@ typography:
     fontSize: 13px
     lineHeight: 1.3
   ui-show:
-    fontFamily: 'Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
+    fontFamily: '"hiCanvas CJK", Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
     fontSize: 12px
     fontWeight: 400
   ui-show-button:
@@ -864,6 +866,8 @@ spacing:
   ui-dialog-gutter: 8px
   ui-dialog-max-height: 80%
   ui-dialog-row: 44px
+  ui-pixel: 1px
+  ui-half-pixel: 0.5px
   ui-embed-mark: 24px
   ui-embed-mark-glyph: 20px
   ui-field: 40px
@@ -1043,7 +1047,7 @@ Cowart 的既有组件是本轮沿用的上游界面。`src/styles/cowart-1.css`
 
 ## Typography
 
-字体沿用系统无衬线字体序列。标注按钮的字号、字重和行高直接取自 Cowart。tldraw 自带的字体、形状文字与编辑器内部尺寸由其组件维护。
+字体沿用系统无衬线字体序列。界面的字体序列最前面是 hiCanvas CJK，它只管汉字和中文标点，在苹果自带的网页内核（新外壳）里指向系统的苹方（常规、中黑、中粗三档，见 src/styles/fonts.css，随令牌一起先加载，打开画板时的「正在打开画板…」也用上；整页默认字体也取 body-md；#708，2026-12-16 用户定中文要和旧版一样）。WebKit 自己从系统字体补上的苹方带系统字体的字距，每个字窄 0.7%，默认行高也只按英文字体算，中文行矮 2～3 像素；点名用苹方后，字宽和旧版一样，有汉字的行和旧版一样高（12 号 17、13 号 18、14 号 20 像素），只有英文的行照旧，和旧版的 Chromium 一样按这一行用到的字体算。Chromium 里没有这个名字，自动跳过。加了「字更清晰」（optimizeLegibility）的按钮、菜单行、输入框和提示条，WebKit 会给点名的苹方再套它自带的字距表（宽 2.1%），英文则逐像素不变，所以 WebKit 里这几处不加它。画板上的书签卡片用 card 字体序列，不带 hiCanvas CJK：导出成图片时拿不到这份字体，卡片的字要和导出一致。还差的：相邻的两个中文标点（如「）。」）旧版会挤掉半个字宽，WebKit 不支持这项（text-spacing-trim），界面里只有几条报错提示碰得到。标注按钮的字号、字重和行高直接取自 Cowart。tldraw 自带的字体、形状文字与编辑器内部尺寸由其组件维护。
 
 ## Layout
 
@@ -1134,7 +1138,7 @@ Cowart 的既有组件是本轮沿用的上游界面。`src/styles/cowart-1.css`
 
 键盘快捷方式（`ui/shortcuts-dialog.js`，#459，2026-12-05 对照旧版实测，浅色深色读数相等，读数在 `tools/ui-preview/shortcuts-dialog-readings.json`）：和对话框同一身；正文分三栏，栏距 ui-shortcuts-column-gap，窗口窄于 shortcuts-breakpoint 时两栏；组标题和每一行都高 ui-shortcuts-row，组标题字 ui-muted，组与组之间隔 ui-shortcuts-group-gap，一组不跨栏；一行左边是名字、右边是快捷键，两者至少隔 ui-shortcuts-gap。
 
-编辑链接（`ui/link-dialog.js`，#443 第六部分，2026-12-06 对照旧版实测，浅色深色读数相等，读数在 `tools/ui-preview/link-dialog-readings.json`）：和其他对话框同一身，但宽固定 ui-dialog-min-width，标题下不画线；正文一行高 ui-dialog-row，左边「URL」、隔 md 是占满剩余宽度的输入框，下面隔 ui-dialog-pad 一行说明，这两处字用 ui-ink-strong（旧版是纯黑，比标题深）。输入框是公用零件 TextField：高 ui-field，底 ui-tile，ui-field 圆角，左右内边距 md，占位字 ui-muted，聚焦时不画环。底部一排靠右的文字按钮（公用零件 TextButton：高 ui-button，宽随字、左右 md，底块同普通按钮），相邻两个压住一个 ui-tile-inset；「取消」用 ui-ink，「继续」用 ui-primary（深浅色都是同一个蓝），地址打不开时「继续」变灰（ui-muted），对象原来有链接时换成「清除」、用 ui-danger。打开时焦点在输入框、原地址全选；Tab 依次是取消、继续、关闭按钮、正文；关掉后焦点回到画板。
+编辑链接（`ui/link-dialog.js`，#443 第六部分，2026-12-06 对照旧版实测，浅色深色读数相等，读数在 `tools/ui-preview/link-dialog-readings.json`）：和其他对话框同一身，但宽固定 ui-dialog-min-width，标题下不画线；正文一行高 ui-dialog-row，左边「URL」、隔 md 是占满剩余宽度的输入框，下面隔 ui-dialog-pad 一行说明，这两处字用 ui-ink-strong（旧版是纯黑，比标题深）。输入框是公用零件 TextField：高 ui-field，底 ui-tile，ui-field 圆角，左右内边距 md，占位字 ui-muted，聚焦时不画环。底部一排靠右的文字按钮（公用零件 TextButton：高 ui-button，宽随字、左右 md，底块同普通按钮），相邻两个压住一个 ui-tile-inset；「取消」用 ui-ink，「继续」用 ui-primary（深浅色都是同一个蓝），地址打不开时「继续」变灰（ui-muted），对象原来有链接时换成「清除」、用 ui-danger。打开时焦点在输入框、原地址全选；Tab 依次是取消、继续、关闭按钮、正文；关掉后焦点回到画板。新外壳（WebKit）自己居中会落在半个像素上，所以只在那里让窗口落在整数像素（按 ui-pixel 取整），标题、关闭叉、「URL」、输入框里的字和底部两个按钮再各挪回半个像素（ui-half-pixel），和检查工具拍的旧版逐行对齐；输入框的框本身不动（#708，用户 2026-12-21 定）。
 
 创建嵌入（`ui/embed-dialog.js`、`ui/embed-dialog.css`，#443 第七部分，2026-12-06 对照旧版实测，浅色深色读数相等，读数在 `tools/ui-preview/embed-dialog-readings.json`）：和编辑链接同一身，宽固定 ui-dialog-min-width，标题下不画线，两页都是。服务列表的正文左右 ui-dialog-gutter、下面 ui-dialog-pad，每个服务是一行菜单行（ui-menu-item 高、相邻压 ui-menu-item-overlap、左右 ui-menu-item-pad，名字靠左），右边是这家服务自己的官方标志（#449，用户 2026-12-08 定：原色原样、不垫底）：占 ui-embed-mark 见方、就在旧版白底方块的位置，标志本身 ui-embed-mark-glyph 见方居中；品牌方给了深色版的，深色画板换深色版；来源与处理记在 `licenses/brand-marks.txt`。指针下铺 ui-tile；窗口矮时滚动。填地址这一页沿用编辑链接的那一行和下面的说明（ui-url-row、ui-url-label、ui-url-hint，编辑链接也改用这几个名字），说明用 ui-ink，说地址不行时用 ui-danger；底部「返回」单独靠左，「取消」「创建」靠右，「创建」用 ui-primary、不能按时 ui-muted。正文需要时显示滚动条，同编辑链接。
 
