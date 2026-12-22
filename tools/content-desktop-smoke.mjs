@@ -10,6 +10,7 @@ import {build} from 'esbuild'
 import {workspaceIdentity} from '../server/workspace-identity.mjs'
 import {electronArgs} from './electron-launch.mjs'
 import {launchDesktopProcess} from './content-host/desktop-process.mjs'
+import {leavingPage} from './content-host/leaving-page.mjs'
 
 const root=fileURLToPath(new URL('../',import.meta.url)),output=join(root,'.scratch/content-desktop-smoke')
 const port=Number(process.env.HICANVAS_DESKTOP_SECURITY_PORT)
@@ -72,7 +73,7 @@ try{
   const direct=`const attempt=fn=>{try{fn();return false}catch{return true}};parent.postMessage({type:'direct-security',window:attempt(()=>parent.document.body),storage:attempt(()=>parent.localStorage.length),domain:attempt(()=>{document.domain='localhost'})},new URL(document.URL).origin)`
   await writeFile(join(assets,'direct.html'),'<script>'+direct+'</script>')
   await writeFile(join(assets,'direct.svg'),'<svg xmlns="http://www.w3.org/2000/svg"><script><![CDATA['+direct+']]></script></svg>')
-  await writeFile(join(assets,'redirect.html'),`<script>parent.postMessage({type:'escape-started',kind:'resource-redirect'},${JSON.stringify(base)});setTimeout(()=>location.assign(${JSON.stringify(base+'/')}),100)<\/script>`)
+  await writeFile(join(assets,'redirect.html'),`<script>${leavingPage('resource-redirect',base,base+'/')}<\/script>`)
   service=launchDesktopProcess(executable,[join(appRoot,'runtime/service.mjs')],{env:{...env,ELECTRON_RUN_AS_NODE:'1'},stdio:['ignore','ignore','pipe']});service.child.stderr.on('data',data=>logs.push(data.toString()))
   const health=await until(()=>api('/api/health'))
   assert.equal(health.workspace,workspaceIdentity(canvas))
