@@ -518,7 +518,7 @@ GitHub Gist（#220）只接受 `https://gist.github.com/<十六进制ID>` 或 `/
 
 嵌入互动（#206）：选择工具下双击支持的外部服务进入；第二击按住拖动仍只移动。一次只有一个嵌入或视频拥有互动输入。框外工具栏一直提供“退出嵌入互动”，鼠标或Tab+Enter退出后焦点回到画布；点框外先退出，再正常处理该次点击，保留表单焦点。画布焦点下Esc只退出互动，保留选区；跨来源子框内Esc由网页自己决定。状态不写画板、不占撤销。相机和无关对象变化保留iframe及子页状态；目标或祖先变化、改源、重载、换工具/选择、编辑文字或裁剪时结束互动，撤销不恢复互动。服务尺寸、沙箱与权限沿原规则，生成内容及未知网址不开放此入口。合成夹具 `/?gallery=embed-editing&embedCase=interaction`，上述专项入口保留原创建/转换/剪贴板守卫，再执行互动原生回归；材料增加 `embeds-interaction-native.json` 与截图。真实服务体验、跨来源焦点及辅助技术仍需集中验收。
 
-专项原生入口：按白板规则登记全量时段及专用端口，指定已有的 `HICANVAS_TEST_ELECTRON` 后运行 `HICANVAS_EMBED_PORT=43396 node tools/renderer-preview/embeds-check.mjs`。入口先核对主进程、网页和子框剪贴板报错桩身份，再做故意拒绝证明；服务嵌入转到本机假页，外站请求不得放行。材料在 `.scratch/embeds-smoke/`，含宽窄窗口及有效、无效、取消截图。粘贴使用不受信的合成ClipboardEvent和私有DataTransfer，不能替代真实跨应用粘贴验收；仍须单独运行 `npm run renderer:smoke`。正式应用尚未切换。
+专项原生入口：按白板规则登记全量时段及专用端口后运行 `HICANVAS_EMBED_PORT=43396 node tools/renderer-preview/embeds-check.mjs`，页面在 Playwright 的 WebKit 里（#622、#717）。入口先在页面和子框装上剪贴板报错桩并做故意拒绝证明（系统剪贴板没有 Electron 主进程可锁）；嵌入服务的页面由本机假页在它原来的网址上应答，Gist 的脚本和样式只由本机合成文件应答，外站请求不得放行。Mac 上的 WebKit 按 Tab 跳过按钮，检查用 Option+Tab（新外壳开了 `tabFocusesLinks`，#688）。材料在 `.scratch/embeds-smoke/`，含宽窄窗口及有效、无效、取消截图。粘贴使用不受信的合成ClipboardEvent和私有DataTransfer，不能替代真实跨应用粘贴验收；仍须单独运行 `npm run renderer:smoke`。正式应用尚未切换。
 
 书签信息（#221）：外部网址或独立iframe形成书签、嵌入转书签成功后，自动通过可取消的 `fetchMetadata(url,{signal})` 端口补齐文字；内部复制、载入和撤销/重做不触发抓取。`bookmark({type:'refresh',id?})` 手动刷新，`{type:'cancel',id}` 取消读取。准备阶段不写画板；只更新标题、描述及资源网址，共用资源只更新本卡，保留用户原网址、图片、图标及几何。空字段不覆盖已有文字，全空或重复结果零提交。新卡创建和后续补齐分两次撤销；窗口最多4个准备/待提交任务，满时保留卡片并提示稍后手动刷新，不排队或自动重试。
 
