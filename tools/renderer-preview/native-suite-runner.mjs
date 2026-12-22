@@ -17,7 +17,7 @@ async function waitUntilReady(contents) {
 // window inside createWindow lets its existing catch retain failure.png even
 // when preparation, navigation, a later sample or result I/O throws here.
 export async function runNativeSuite(suite, context) {
-  if (!suite || suite.legacy) return false
+  if (!suite) return false
   const { manifest, samples, errors, blocked } = context
   const execution = { ...context }
   if (suite.open) {

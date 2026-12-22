@@ -83,7 +83,7 @@ export function buildDevApp({ app = devApp, environment = devEnvironment() } = {
   writeFileSync(join(contents, 'Resources', 'shell.json'), JSON.stringify(shell, null, 2) + '\n')
   const icon = join(root, 'build', 'hiCanvas.icns')
   if (existsSync(icon)) copyFileSync(icon, join(contents, 'Resources', 'hiCanvas.icns'))
-  else console.log('没有 build/hiCanvas.icns（npm run desktop:icon 会画出它），这一版先用系统的默认图标。')
+  else console.log('没有 build/hiCanvas.icns（npm run desktop:icon 用 brand/ 里的固定图片打出它），这一版先用系统的默认图标。')
   execFileSync('/usr/bin/codesign', ['--force', '--sign', signingIdentity(), app])
   if (!existsSync(join(root, 'dist', 'index.html'))) console.log('页面还没构建：先运行 npm run build，画板才打得开。')
   if (!existsSync(join(root, 'build', 'third-party-licenses', 'index.html'))) console.log('许可声明还没生成：运行 npm run desktop:bundle 后许可窗口才打得开。')
