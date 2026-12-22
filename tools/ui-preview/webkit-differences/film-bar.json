@@ -1,19 +1,6 @@
 {
   "groups": [
     {
-      "why": "#720：新内核里鼠标点过控制条后焦点没留在控制条上，空格、方向键、字母不归控制条（用户已定改回旧版那样；那张改好后删掉这一组）",
-      "both": {
-        "/editing/0/progress/0": 1.5,
-        "/editing/1/progress/0": 1.5,
-        "/keys/space/0": "播放影片",
-        "/keys/tool/0": "tools.rectangle",
-        "/locked/progress/0": 1.5,
-        "/played/active": "画板",
-        "/seeked/active": "画板",
-        "/seeked/arrow/0": 1.5
-      }
-    },
-    {
       "why": "纯图标按钮和进度滑条没设字体：两个内核给它们的默认字体不同，里面没有字，看不出",
       "both": {
         "/looks/cannot/kids/0/6/font-family": "system-ui",
