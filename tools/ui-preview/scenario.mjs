@@ -62,7 +62,7 @@ export const measure = () => {
     box: box(e), ...style(e, ['background-color', 'border-radius', 'box-shadow']), lines: lines(e),
   }))
   const testId = id => document.querySelector(`[data-testid="${id}"]`)
-  const icon = e => { const i = e.querySelector('svg, .tlui-icon, .ui-icon'); return i && { box: box(i), color: getComputedStyle(i).color } }
+  const icon = e => { const i = e.querySelector('svg, .ui-icon'); return i && { box: box(i), color: getComputedStyle(i).color } }
   // A button as it shows: its box, its tile, its ring and its icon, the icon placed in it.
   const button = id => {
     const e = testId(id), b = box(e), i = icon(e)
@@ -80,7 +80,7 @@ export const measure = () => {
   const find = id => [...document.querySelectorAll(`[data-testid="${id}"]`)].find(e => e.getBoundingClientRect().width) ?? null
   // An icon as its drawing, inline or painted through a mask (toolbar-scenario.mjs reads alike).
   const shape = e => {
-    const i = e && e.querySelector('svg, .tlui-icon, .ui-icon')
+    const i = e && e.querySelector('svg, .ui-icon')
     if (!i) return null
     let svg = i
     if (i.tagName.toLowerCase() !== 'svg') {
@@ -134,7 +134,7 @@ export const measure = () => {
     // Kept to the right: its right and top edges from the dialog's, and its size.
     const right = r => [round(r[0] + r[2] - c[0] - c[2]), round(r[1] - c[1]), r[2], r[3]]
     return { top: c[1], height: c[3], centred: Math.abs((innerWidth - c[2]) / 2 - c[0]) < 0.01,
-      header: across(box(header)), title: across(box(title)), close: right(box(close)), closeIcon: right(box(close.querySelector('svg, .tlui-icon, .ui-icon'))),
+      header: across(box(header)), title: across(box(title)), close: right(box(close)), closeIcon: right(box(close.querySelector('svg, .ui-icon'))),
       closeFocused: document.activeElement === close, closeRing: ring(close),
       overlay: getComputedStyle(content.parentElement).backgroundColor,
       ...style(content, ['background-color', 'border-radius', 'box-shadow']),
