@@ -4,6 +4,7 @@ import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { shellBoard } from './shell-board.mjs'
 import { syntheticPng } from '../perf/fixture.mjs'
+import { checkUrlComposing } from './url-wrap-ime.mjs'
 
 // #621: the keyboard, the mouse wheel and the trackpad as the Swift shell itself hands them to the
 // board's page, from its control port (tools/shell-control.mjs) on a synthetic board (./shell-board.mjs):
@@ -16,6 +17,7 @@ const { until, canvasWindow } = it, report = {}
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
 try {
   const shell = await it.open()
+  report.urlComposing = await checkUrlComposing(it)
   const press = (key, code, modifiers = []) => shell.press(key, code, modifiers)
   const editing = () => shell.evaluate(`return Boolean(document.querySelector('[data-canvas-text-editor]'))`)
   const label = async id => JSON.stringify((await it.store())[id]?.props.richText ?? null)
