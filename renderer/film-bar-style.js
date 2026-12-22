@@ -5,8 +5,8 @@ import { filmBarBreakpoint } from './text-tokens.js'
 // figures of one width; the buttons greyed by opacity, the progress as the browser greys it. A window
 // no wider than the breakpoint leaves the time out and closes the gaps up, as the old one's. In the
 // dark it turns dark, where the old one's stays white (an intentional difference, as the dark 导出
-// menu's); a button reached by Tab is ringed, where the old one's shows nothing. Every value is a
-// design token.
+// menu's); a button reached by Tab is ringed, where the old one's shows nothing, and one that has the
+// focus from a press (film-bar.js) is not. Every value is a design token.
 const bar = '[data-film-bar]'
 const barStyle = `${bar} {
   position: absolute;
@@ -47,7 +47,7 @@ ${bar} button {
   outline: none;
 }
 ${bar} button:hover { background: var(--color-film-bar-hover); }
-${bar} button:focus-visible { outline: var(--spacing-overlay-selection-stroke) solid var(--color-primary); }
+${bar} button:focus-visible:not([data-film-pressed]) { outline: var(--spacing-overlay-selection-stroke) solid var(--color-primary); }
 ${bar} button:disabled { opacity: var(--opacity-film-bar-disabled); cursor: default; }
 ${bar} svg { width: var(--spacing-film-bar-icon); height: var(--spacing-film-bar-icon); }
 [data-film-progress] {
