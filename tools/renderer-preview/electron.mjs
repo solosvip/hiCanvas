@@ -7,13 +7,11 @@ import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { measureFrameTitlePerformance } from './frame-title-performance.mjs'
-import { handleSmoke } from './handle-smoke.mjs'
 import { cameraSmoke } from './camera-smoke.mjs'
 import { minimapSmoke } from './minimap-smoke.mjs'
 import { keyboardSmoke } from './keyboard-smoke.mjs'
 import { selectionSmoke } from './selection-smoke.mjs'
 import { creationSmoke } from './creation-smoke.mjs'
-import { measureSelectionPointer } from './selection-perf.mjs'
 import { externalSamples } from './external-samples.js'
 import { imageSmoke } from './image-smoke.mjs'
 import { prepareVideoProbe, videoSmoke } from './video-smoke.mjs'
@@ -155,20 +153,6 @@ async function run() {
       const result = await evaluate(`window.runContentSecurity(${JSON.stringify({ scriptUrl: manifest.scriptUrl })})`)
       check(blocked.length === 0, `安全门禁不应请求公网：${blocked.join('; ')}`)
       await writeFile(manifest.result, JSON.stringify({ ...result, blocked, runtime: process.versions }, null, 2))
-      window.destroy(); app.exit(0); return
-    }
-    if (manifest.selectionOnly) {
-      window = createWindow('selection')
-      await window.loadURL(`${manifest.url}/?count=500`)
-      await until(async () => { const s = await state(); if (s?.error) throw new Error(s.error); return s?.ready })
-      // Handles undo their edits before the existing selection workflow starts.
-      samples.push({ handles: await handleSmoke(window, manifest.output), selection: await selectionSmoke(window, manifest.output, { persistent: true }) })
-      window.destroy(); window = createWindow('selection-perf')
-      await window.loadURL(`${manifest.url}/?count=5000`)
-      await until(async () => { const s = await state(); if (s?.error) throw new Error(s.error); return s?.ready })
-      samples.push({ count: 5000, pointer: await measureSelectionPointer(window) })
-      check(!errors.length && !blocked.length, `浏览器错误／外部请求：${JSON.stringify({ errors, blocked })}`)
-      await writeFile(manifest.result, JSON.stringify({ samples, errors, blocked, runtime: process.versions }, null, 2))
       window.destroy(); app.exit(0); return
     }
     for (const count of manifest.counts || (manifest.galleries ? [] : elementCounts)) {

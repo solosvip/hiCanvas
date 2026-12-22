@@ -177,7 +177,10 @@ const suites = [
   suite('keyboardOnly', 'keyboard', 'count=500', [sample('keyboard', keyboardSmoke)]),
   suite('minimapOnly', 'minimap', 'count=500', [sample('minimap', minimapSmoke)]),
   suite('handlesOnly', 'handles', 'count=500', [{
-    ...sample('handles', handleSmoke), cameraLayout: context => context.cameraLayoutProbe(true),
+    ...sample('handles', handleSmoke),
+    // Layouts are counted by Chromium's Performance domain: the count-500 section of the browser
+    // regression counts them, a WebKit run has none to count (#728).
+    cameraLayout: context => context.engine === 'webkit' ? null : context.cameraLayoutProbe(true),
   }]),
   legacy('contentFilmOnly'),
   legacy('contentChannelOnly'),
