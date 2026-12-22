@@ -92,12 +92,14 @@ export async function openShell({ app, environment, args = [], env = process.env
         await shellMouse(request, 'down', [x, y], { ...options, clickCount })
         await shellMouse(request, 'up', [x, y], { ...options, clickCount })
       }
+      await taken(request, options)
     },
     // Down at the first point, through the rest held, up at the last.
     drag: async (points, options) => {
       await shellMouse(request, 'down', points[0], options)
       for (const point of points.slice(1)) await shellMouse(request, 'drag', point, options)
       await shellMouse(request, 'up', points.at(-1), options)
+      await taken(request, options)
     },
     // `key` the characters it types, `code` the Mac's key code; down then up.
     press: async (key, code, modifiers = [], window = 'canvas') => {
@@ -141,6 +143,9 @@ export async function openShell({ app, environment, args = [], env = process.env
 }
 const shellMouse = (request, type, [x, y], { window = 'canvas', modifiers = [], clickCount } = {}) =>
   request('mouse', { window, type, x, y, modifiers, ...clickCount && { clickCount } })
+// A click or a drag is done once the page has taken it, so a key pressed next comes after it (#780). Once
+// for the whole gesture: waiting between a double click's two presses would pull them apart.
+const taken = (request, { window = 'canvas' } = {}) => request('mouse.taken', { window })
 
 // What the shell ran, for choosing checks by the change (#322): the project's scripts its pages loaded
 // (`write` takes the addresses of all they loaded) and the shell's Swift source, each as a whole (neither
