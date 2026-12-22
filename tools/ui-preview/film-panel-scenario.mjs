@@ -1,4 +1,4 @@
-import { pointerSteps, still } from './steps.mjs'
+import { appeared, pointerSteps, still } from './steps.mjs'
 import { catchRequests, panelLook } from './generation-panel-scenario.mjs'
 import { catchAgent } from './draft-panel-scenario.mjs'
 
@@ -53,6 +53,13 @@ const filmParts = () => {
   }
 }
 
+// The parts of a gesture held from the moment they start, so that on a busy machine it has not run out before it
+// is read (#733): each is read at the same moments of it as before.
+const held = 'form[aria-label="AI 影片生成"] [role="group"] button svg g[class] { animation-play-state: paused !important }'
+const hold = css => { const style = document.createElement('style'); style.id = 'gesture-held'; style.textContent = css; document.head.append(style) }
+const begun = index => document.querySelectorAll('form[aria-label="AI 影片生成"] [role="group"] button')[index]
+  .querySelector('svg g[class]').getAnimations().length > 0
+
 // Runs in the page: the gesture of the style button under the pointer, each moving part stopped at
 // these moments of it (the old one's classes are not this one's: the parts are taken in order).
 const gesture = index => {
@@ -86,9 +93,11 @@ export async function readFilmPanel(driver, { theme, out = {} }) {
   // Each style under the pointer: how it looks once its gesture has settled, and the gesture itself.
   out.styles = []
   for (const index of [0, 1, 2, 3, 4]) {
+    await driver.run(`(${hold})(${JSON.stringify(held)})`)
     await driver.mouse('mouseMoved', ...await stylePoint(index))
-    await driver.wait(60)
+    await appeared(driver, () => driver.run(`(${begun})(${index})`), `第 ${index + 1} 个影片风格按钮的动效没起来`)
     const moving = await driver.run(`(${gesture})(${index})`)
+    await driver.run(`document.getElementById('gesture-held').remove()`)
     out.styles.push({ moving, settled: await settle() })
   }
   // One pressed; the board pressed (the frame let go), ⌘Z twice (the old one first chooses the frame
