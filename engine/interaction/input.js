@@ -1,5 +1,8 @@
 import { editFault } from '../words.js'
 // Every input carries time: monotonic host-clock milliseconds; no clock is read here.
+// A host that raises an input's time to keep it monotonic (a frame ran before the event was
+// delivered) gives a pointer_* its own, unraised one as eventTime. Whatever judges how quick a
+// person was, two clicks or a flick, reads that (happenedAt, #747); animation and waiting read time.
 // CSS screen coordinates relative to the canvas host; never raw host events.
 // pointer_*: point, pointerId, pointerType, pressure, button, buttons, modifiers.
 // key_*: key, code, repeat, modifiers. wheel: point, delta in CSS pixels, modifiers.
@@ -16,6 +19,8 @@ import { editFault } from '../words.js'
 const types = new Set([
   'pointer_down', 'pointer_move', 'pointer_up', 'pointer_cancel', 'pointer_leave', 'key_down', 'key_up', 'wheel', 'frame', 'double_click', 'context_menu',
 ])
+// When the event behind a pointer input happened.
+export const happenedAt = input => input.eventTime ?? input.time
 export function normalizeInput(input) {
   if (!input || !types.has(input.type)) throw editFault('input', 'Unknown canvas input.')
   if (!Number.isFinite(input.time) || input.time < 0) throw editFault('input', 'Input time must be a finite, non-negative number of milliseconds.')
@@ -38,5 +43,8 @@ export function normalizeInput(input) {
     if (![input.delta?.x, input.delta?.y].every(Number.isFinite)) throw editFault('input', 'A wheel needs a finite movement in pixels.')
     return { ...result, delta: { x: input.delta.x, y: input.delta.y } }
   }
-  return { ...result, pointerId: input.pointerId ?? 1, pointerType: input.pointerType || 'mouse', pressure: Math.min(1, Math.max(0, Number(input.pressure) || 0)), button: input.button ?? 0, buttons: input.buttons ?? 0 }
+  return {
+    ...result, pointerId: input.pointerId ?? 1, pointerType: input.pointerType || 'mouse', pressure: Math.min(1, Math.max(0, Number(input.pressure) || 0)),
+    button: input.button ?? 0, buttons: input.buttons ?? 0, ...(Number.isFinite(input.eventTime) && { eventTime: input.eventTime }),
+  }
 }

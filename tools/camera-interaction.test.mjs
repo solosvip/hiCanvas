@@ -193,3 +193,49 @@ test('H02/H20：自动模式新会话及捏合后均保留触控板滚动，整�
     assert.deepEqual(f.camera(), { x: 0, y: -100, z: 1 })
   } finally { f.close() }
 })
+
+// The host raises an input's time to a frame that ran before it was delivered; eventTime is when the
+// event itself happened, and how quick the person was is judged by that (#747).
+async function raised() {
+  const f = await fixture({ reduceMotion: false })
+  f.key('h')
+  // Frames go on from the last input, 16ms apart.
+  let clock = 0
+  const send = (type, time, eventTime, x = 400) => {
+    clock = time
+    return f.interaction.dispatch({ type: `pointer_${type}`, time, eventTime, point: { x, y: 300 }, pointerId: 1, button: 0 })
+  }
+  const settle = () => { for (let i = 0; i < 200 && f.interaction.state.get().needsFrame; i++) f.interaction.dispatch({ type: 'frame', time: clock += 16 }) }
+  const frame = time => f.interaction.dispatch({ type: 'frame', time })
+  return { ...f, send, settle, frame }
+}
+
+test('#747：手形双击按事件自己的时间数；时间被抬高不丢双击，抬到一起也不凑出双击', async () => {
+  // Only the second click is held up by a frame, then both are, truly 600ms apart.
+  for (const [first, second, zoomed] of [[100, 200, true], [1000, 700, false]]) {
+    const f = await raised()
+    try {
+      if (first === 1000) f.frame(1000)
+      f.send('down', first, 100); await f.send('up', first === 1000 ? 1000 : 110, 110)
+      if (first !== 1000) f.frame(1000)
+      f.send('down', 1000, second); await f.send('up', 1000, second + 10); f.settle()
+      near(f.camera().z, zoomed ? 2 : 1, `第二下晚 ${second - 100} 毫秒`)
+    } finally { f.close() }
+  }
+})
+
+test('#747：甩动的快慢按事件自己的时间算；停住了再放开，时间被抬到一起也不滑', async () => {
+  const slid = async (jank, up) => {
+    const f = await raised()
+    try {
+      f.send('down', 100, 100)
+      if (jank) f.frame(1000)
+      f.send('move', jank ? 1000 : 116, 116, 600); await f.send('up', jank ? 1000 : up, up, 600); f.settle()
+      return f.camera().x
+    } finally { f.close() }
+  }
+  const smooth = await slid(false, 124)
+  assert.ok(smooth > 200, `松手后继续滑：${smooth}`)
+  near(await slid(true, 124), smooth, '忙时和不忙时滑得一样远')
+  near(await slid(true, 600), 200, '停了半秒才放开，不滑')
+})
