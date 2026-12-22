@@ -71,6 +71,8 @@ export function webKitDriver({ page, playwright }, { refused = [], close, asReco
   // `engine` tells a scenario where it must make in the page what WebKit cannot send (a pen).
   const driver = {
     engine: 'webkit', run: script => page.executeJavaScript(script), wait, rest: wait, refused, cdp,
+    // Run after what was asked before it, but apart from the rest: a failure here fails nothing that follows.
+    async aside(script) { await page.settled(); return playwright.evaluate(script) },
     async mouse(type, x, y, extra = {}) { await cdp('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1, ...extra }) },
     async click(x, y) {
       await driver.mouse('mouseMoved', x, y); await driver.mouse('mousePressed', x, y); await driver.mouse('mouseReleased', x, y); await driver.rest(250)

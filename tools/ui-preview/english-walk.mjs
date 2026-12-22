@@ -21,6 +21,7 @@ export function englishWalk(driver, { name, shots, most = 40 }) {
   const findings = new Map(), seen = new Set(), pictures = []
   const scan = () => driver.run(`(${scanPage})(${JSON.stringify({ skip, pending })})`)
   async function look(step, { picture = false } = {}) {
+    await driver.pay?.()
     let { findings: found, shown } = await scan()
     if (found.length) {
       await still(driver)
