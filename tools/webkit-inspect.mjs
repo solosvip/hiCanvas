@@ -30,18 +30,25 @@ export async function timelineDuring(page, work) {
   const walk = record => { records.push(record); for (const child of record.children ?? []) walk(child) }
   const recorded = ({ record }) => walk(record)
   session.on('Timeline.eventRecorded', recorded)
-  // Started already where layouts are being counted (webkit-layouts.mjs): that one is left running.
-  let started = false
+  // Where layouts are being counted (webkit-layouts.mjs) the timeline is on already: that recording is
+  // not stopped here, or the count would stand still and every later check of it would pass.
+  let ours = false
   try {
-    await session.send('Timeline.enable')
+    ours = await session.send('Timeline.enable').then(() => true, error => {
+      if (!/already enabled/.test(error.message)) throw error
+      return false
+    })
     await session.send('Timeline.setInstruments', { instruments: ['Timeline'] })
-    started = await session.send('Timeline.start', {}).then(() => true, () => false)
+    await session.send('Timeline.start', {})
     await work()
     await page.evaluate(() => new Promise(done => requestAnimationFrame(() => setTimeout(done, 0))))
     await new Promise(done => setTimeout(done, 50))
   } finally {
     session.off('Timeline.eventRecorded', recorded)
-    if (started) await session.send('Timeline.stop', {})
+    if (ours) {
+      await session.send('Timeline.stop', {})
+      await session.send('Timeline.disable')
+    }
   }
   return records
 }
