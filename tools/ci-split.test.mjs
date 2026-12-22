@@ -196,7 +196,9 @@ test('WebKit 只装在要用它的机器上，经 install-webkit.mjs（Linux 连
   // These checks' pages are WebKit's, run in a Node process: nothing of Electron is left in them.
   const moved = ['clipboard', 'control-clipboard', 'shape-links', 'record-conflicts', 'resource-conflicts', 'bookmark-media', 'annotation', 'slides', 'embeds']
     .flatMap(name => [`${name}-check.mjs`, `${name}-smoke.mjs`])
-  for (const name of [...moved, 'recorder-check.mjs', 'image-check.mjs', 'video-check.mjs', 'outlines-check.mjs', 'details-check.mjs', 'details-smoke.mjs']) {
+  const others = ['recorder-check.mjs', 'image-check.mjs', 'video-check.mjs', 'outlines-check.mjs', 'details-check.mjs', 'details-smoke.mjs',
+    'text-check.mjs']
+  for (const name of [...moved, ...others]) {
     const source = readFileSync(new URL(`./renderer-preview/${name}`, import.meta.url), 'utf8')
     assert.doesNotMatch(source, /from 'electron'|spawnElectron|HICANVAS_TEST_ELECTRON/, name)
   }
@@ -207,7 +209,7 @@ test('WebKit 只装在要用它的机器上，经 install-webkit.mjs（Linux 连
       'english-layout-1', 'english-layout-2', 'english-layout-3', 'english-layout-4', 'english-layout-5', 'english-layout-6',
       'eraser', 'focus-1', 'focus-2', 'frame', 'host', 'image', 'laser', 'minimap', 'note', 'outlines-1', 'outlines-2', 'outlines-3', 'print',
       'record-conflicts', 'recorder', 'resource-conflicts',
-      'selection-semantics-1', 'selection-semantics-2', 'shape-links', 'slides', 'snapping', 'theme',
+      'selection-semantics-1', 'selection-semantics-2', 'shape-links', 'slides', 'snapping', 'text', 'text-format', 'theme',
       'typing-1', 'typing-2', 'typing-3', 'typing-4', 'typing-5', 'typing-6', 'typing-7', 'video', 'video-frames'])
   // The English layout is walked in WebKit on the Mac that does the work, where its fonts are; the
   // interface's parts held to the old one's readings stay in Electron until the user has seen how
