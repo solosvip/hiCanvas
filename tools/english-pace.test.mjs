@@ -3,6 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import vm from 'node:vm'
 import { paced, pendingScript } from './ui-preview/english-pace.mjs'
+import { englishWalk } from './ui-preview/english-walk.mjs'
 import { webKitDriver } from './ui-preview/webkit-driver.mjs'
 
 // A driver on a clock of its own: a fixed wait takes what it asks, the page is done with a wait after 20 ms and
@@ -68,6 +69,19 @@ test('英文排版检查的等待：原来隔得够开的两次点同一处，�
   await driver.wait(600)
   await press(200)
   assert.equal(whole().length, 1)
+})
+
+test('英文排版走查：松开鼠标后照那一刻的样子扫字，别的步骤扫之前先结账（#733）', async () => {
+  const done = []
+  const driver = { run: async () => ({ findings: [], shown: [] }), pay: async () => done.push('结账'),
+    click: async () => done.push('点'), mouse: async type => done.push(type), key: async () => done.push('键'), wait: async () => done.push('等') }
+  const { driver: walked, look } = englishWalk(driver, { name: 'probe', shots: '' })
+  await walked.click(1, 2)
+  await walked.mouse('mouseReleased', 1, 2)
+  await walked.key('a')
+  await walked.wait(300)
+  await look('名字')
+  assert.deepEqual(done, ['点', '结账', 'mouseReleased', '键', '结账', '等', '结账', '结账'])
 })
 
 test('WebKit 驱动：点和按键之后的停顿走 rest，默认就是固定等待；aside 失败不拖累后面的（#733）', async () => {
