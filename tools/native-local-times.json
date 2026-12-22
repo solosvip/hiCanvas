@@ -1,5 +1,4 @@
 {
-  "details": 85,
   "text": 63,
   "ui-kit": 17,
   "toolbar": 70,
@@ -23,7 +22,5 @@
   "draft-panel": 55,
   "film-panel": 70,
   "slides-panel": 60,
-  "embed-dialog": 45,
-  "shell": 50,
-  "shell-input": 50
+  "embed-dialog": 45
 }

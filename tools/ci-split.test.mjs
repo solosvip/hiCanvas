@@ -18,9 +18,10 @@ const job = name => workflow.split(/\n {2}(?=[a-z-]+:\n)/).find(block => block.s
 const parts = name => job(name).match(/part: \[([\d, ]+)\]/)[1].split(',').map(Number)
 
 test('真机检查：Linux 和 Mac 各自分到几台机器的合起来正好是那边的全部，不漏不重；每台和最多的那台差不到一项', () => {
+  const times = checkTimes()
   for (const where of ['linux', 'mac']) {
     const cloud = nativeChecks.filter(check => check.where === where)
-    for (const count of [1, 3, 8, 12]) {
+    for (const count of [1, 3, 4, 8, 12]) {
       const shares = Array.from({ length: count }, (_, i) => shard(cloud, times, i + 1, count).map(check => check.id))
       assert.deepEqual(shares.flat().sort(), cloud.map(check => check.id).sort(), `${where} ${count} 台`)
       const loads = shares.map(ids => ids.reduce((sum, id) => sum + times[id], 0)), longest = Math.max(...cloud.map(check => times[check.id]))
@@ -33,8 +34,10 @@ test('真机检查：名字不重，检查文件都在，上云端的都有实�
   const ids = nativeChecks.map(check => check.id)
   assert.equal(new Set(ids).size, ids.length)
   for (const check of nativeChecks) assert.ok(check.file === 'renderer-smoke' || existsSync(new URL(`./renderer-preview/${check.file}-check.mjs`, import.meta.url)), check.id)
-  assert.deepEqual(Object.keys(times).sort(), nativeChecks.filter(check => check.where !== 'local').map(check => check.id).sort())
-  // The Mac's own table: its checks apart from those timed piece by piece (#368, #539).
+  // Both tables leave out the checks timed piece by piece (#368, #539), wherever they run (#733).
+  const cloud = nativeChecks.filter(check => check.where !== 'local' && !Object.hasOwn(timedShares, check.file))
+  assert.deepEqual(Object.keys(times).sort(), cloud.map(check => check.id).sort())
+  // The Mac's own table.
   const localTimes = JSON.parse(readFileSync(new URL('./native-local-times.json', import.meta.url), 'utf8'))
   const local = nativeChecks.filter(check => check.where === 'local' && !Object.hasOwn(timedShares, check.file)).map(check => check.id)
   assert.deepEqual(Object.keys(localTimes).sort(), local.sort())
@@ -118,7 +121,11 @@ test('CI 跑的就是完整检查的全部：护栏、规则与构建、每一�
   // request) and runs that, one of as many shares as its job has machines; the Macs run the
   // very same steps (#369).
   assert.ok(job('native').includes('node tools/run-native-checks.mjs --where "$NATIVE_WHERE" --shard "$NATIVE_SHARE" $NATIVE_SELECT --list '))
-  assert.ok(job('native').includes('node tools/run-native-checks.mjs --only "$NATIVE_IDS" --shard "$NATIVE_SHARE" $NATIVE_RECORD\n'))
+  const lanes = '${NATIVE_LANES:+--lanes "$NATIVE_LANES"}'
+  assert.ok(job('native').includes(`node tools/run-native-checks.mjs --only "$NATIVE_IDS" --shard "$NATIVE_SHARE" ${lanes} $NATIVE_RECORD\n`))
+  // Three side by side on each Mac, as tried there (#733); the Linux machines run one at a time.
+  assert.match(job('native-mac'), /\n\s+NATIVE_LANES: 3\n/)
+  assert.doesNotMatch(job('native'), /NATIVE_LANES: /)
   assert.equal(job('native').split('NATIVE_SHARE: ${{ matrix.part }}/${{ strategy.job-total }}\n').length, 3, '挑的和跑的是同一份')
   assert.ok(job('native').includes('NATIVE_IDS: ${{ steps.pick.outputs.ids }}\n'), '挑出的名字经环境变量传，不拼进命令')
   assert.match(job('native'), /\n\s+runs-on: ubuntu-latest\n[\s\S]*\n\s+NATIVE_WHERE: linux\n[\s\S]*\n\s+steps: &native-steps\n/)
@@ -209,14 +216,20 @@ test('WebKit 只装在要用它的机器上，经 install-webkit.mjs（Linux 连
       'record-conflicts', 'recorder', 'resource-conflicts',
       'selection-semantics-1', 'selection-semantics-2', 'shape-links', 'slides', 'snapping', 'theme',
       'typing-1', 'typing-2', 'typing-3', 'typing-4', 'typing-5', 'typing-6', 'typing-7', 'video', 'video-frames'])
-  // The English layout is walked in WebKit on the Mac that does the work, where its fonts are; the
-  // interface's parts held to the old one's readings stay in Electron until the user has seen how
-  // WebKit lays their words out (#623).
-  assert.ok(nativeChecks.filter(check => check.file === 'english-layout').every(check => check.where === 'local'))
+  // The English layout is walked in WebKit on a Mac, where its fonts are (#733); the interface's
+  // parts held to the old one's readings stay in Electron until the user has seen how WebKit lays
+  // their words out (#623).
+  assert.ok(nativeChecks.filter(check => check.file === 'english-layout').every(check => check.where === 'mac'))
   assert.ok(nativeChecks.filter(check => ['ui-kit', 'toolbar', 'readings'].includes(check.file)).every(check => check.browser === 'electron'))
-  // The Swift shell's own checks (#621) need no browser, and run only on the Mac that does the work.
+  // The Swift shell's own checks (#621) need no browser. They run on GitHub's Macs, the screen made
+  // bigger for their window first (#733).
   assert.deepEqual(nativeChecks.filter(check => check.browser === 'swift').map(check => [check.id, check.where]),
-    [['shell', 'local'], ['shell-input', 'local']])
+    [['shell', 'mac'], ['shell-input', 'mac']])
+  const bigger = /- if: runner\.os == 'macOS' && contains\([\w.]+, 'shell'\)\n\s+run: swift tools\/cloud-screen\.swift\n/
+  for (const name of ['native', 'try']) assert.match(job(name), bigger, name)
+  // It changes a screen only on GitHub's machines.
+  const screen = readFileSync(new URL('./cloud-screen.swift', import.meta.url), 'utf8')
+  assert.ok(screen.indexOf('environment["GITHUB_ACTIONS"] == "true"') < screen.indexOf('CGMainDisplayID()'), '先认出云端再碰屏幕')
   assert.deepEqual(browsersFor(nativeChecks.filter(check => check.browser === 'swift')), [])
   assert.deepEqual(browsersFor(nativeChecks), ['electron', 'webkit'])
   assert.deepEqual(browsersFor(nativeChecks.filter(check => check.id === 'host')), ['webkit'])
@@ -229,7 +242,8 @@ test('试跑 (#345)：手动点名几项真机检查，只开一台试跑机器�
   const trial = job('try')
   assert.match(trial, /\n\s+if: \$\{\{ inputs\.try \}\}\n\s+runs-on: \$\{\{ inputs\.runner \}\}\n/)
   assert.match(trial, /wrap=\(\); \[ "\$RUNNER_OS" = Linux \] && wrap=\(xvfb-run [^\n]+\)\n/)
-  assert.match(trial, /for i in \$\(seq "\$REPEAT"\); do[\s\S]*"\$\{wrap\[@\]\}" node tools\/run-native-checks\.mjs --only "\$TRY" \|\| exit 1\n/)
+  const run = /for i in \$\(seq "\$REPEAT"\); do[\s\S]*"\$\{wrap\[@\]\}" node tools\/run-native-checks\.mjs --only "\$TRY" /.source
+  assert.match(trial, new RegExp(run + /\$\{LANES:\+--lanes "\$LANES"\} \|\| exit 1\n/.source))
   assert.match(trial, /TRY: \$\{\{ inputs\.try \}\}\n\s+REPEAT: \$\{\{ inputs\.repeat \}\}\n/, '点名经环境变量传，不拼进命令')
   assert.match(trial, /- if: runner\.os == 'Linux'\n\s+run: sudo chown root:root node_modules\/electron\/dist\/chrome-sandbox/)
   assert.match(trial, /- if: always\(\)\n\s+uses: actions\/upload-artifact@v7\n\s+with:\n\s+name: try\n\s+path: \.scratch\n/)

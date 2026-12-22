@@ -2,7 +2,7 @@
 // Native checks: offscreen Electron driven with real input events.
 // Most run on GitHub's Linux machines and a few on its Macs (#369), split over several with
 // --where linux --shard 2/4 and balanced by the times measured there in
-// tools/native-check-times.json; the rest pass on neither and run on the Mac that does the
+// tools/native-check-times.json; the rest pass on neither yet and run on the Mac that does the
 // work (#316, #368), several at once, longest first by tools/native-local-times.json.
 // While working, --only runs the few a change touches. Each check's output and evidence stay under
 // .scratch/native-checks and its own .scratch folder; only the results are printed.
@@ -29,8 +29,12 @@ const root = fileURLToPath(new URL('../', import.meta.url))
 
 // [id, check file in tools/renderer-preview, arguments, which share of it]; renderer-smoke
 // is the browser regression. Where each runs: on GitHub's Linux machines unless named here.
-// On GitHub's Macs those whose corners read otherwise on Linux; on the Mac that does the
-// work those whose text, pixels or timing differ on both (tried 2026-12-03, #368, #369).
+// On GitHub's Macs those that need a Mac's WebKit or fonts; on the Mac that does the work those
+// that read otherwise on a GitHub Mac or have not been tried there since (#368, #369, #733):
+// - the interface compared with the old one's readings (ui-kit, toolbar and the readings): in
+//   Electron a GitHub Mac lays words and buttons out 0.3 to 3 px off the readings (tried
+//   2026-12-22); to be tried again once they open in WebKit (#716);
+// - renderer-smoke and text: to be tried once their pages all open in WebKit (#718, #719, #722).
 // clip-visibility is not here: it
 // compares with a copy from before its fix that is kept only locally, a one-time
 // red-green proof rather than a regression.
@@ -40,7 +44,7 @@ const root = fileURLToPath(new URL('../', import.meta.url))
 const smokeShares = 6
 const smokeIds = Array.from({ length: smokeShares }, (_, i) => `renderer-smoke-${i + 1}`)
 // The interface in English with nothing cut off or sticking out (#539), every part walked by its
-// own steps: on the Mac, where its fonts are, in shares as long as its longest part; in WebKit (#622).
+// own steps: in a Mac's WebKit, where its fonts are (#622, #733), in shares as long as its longest part.
 const englishShares = 6
 const englishIds = Array.from({ length: englishShares }, (_, i) => `english-layout-${i + 1}`)
 // ui-kit, toolbar, navigation, quick-actions, main-menu, preferences, shortcuts-dialog, context-menu,
@@ -49,16 +53,16 @@ const englishIds = Array.from({ length: englishShares }, (_, i) => `english-layo
 // the interface with readings of the old one taken on this Mac, text widths included, so they run where its fonts are
 // (#437, #438, #442, #439, #457, #458, #459, #440, #441, #443, #510, #447, #498, #446), in Electron: WebKit lays words
 // out up to a few pixels apart, which the user is to see first (#622, #623). shell and shell-input
-// start the Swift shell itself (#621), which only a Mac runs and only the Mac that does the work builds now.
+// start the Swift shell itself (#621), which only a Mac runs: on GitHub's Macs, their screen made
+// bigger first (#733, tools/cloud-screen.swift).
 // video-frames runs on the Macs: the first frame is missing only in a Mac's WebKit (#661); video too, as it
 // clicks the video's own controls where WebKit puts them on the Mac (#622).
-// outlines-1～3 read the canvas's pixels as the system draws them in a Mac's WebKit (#622, #623).
+// outlines-1～3 and details read the canvas's pixels as the system draws them in a Mac's WebKit (#622, #623).
 const places = {
-  mac: ['outlines-1', 'outlines-2', 'outlines-3', 'video', 'video-frames'],
-  local: ['text', 'details', 'ui-kit', 'toolbar', 'navigation', 'quick-actions', 'main-menu', 'preferences', 'shortcuts-dialog', 'context-menu',
+  mac: ['outlines-1', 'outlines-2', 'outlines-3', 'video', 'video-frames', 'details', 'shell', 'shell-input', ...englishIds],
+  local: ['text', 'ui-kit', 'toolbar', 'navigation', 'quick-actions', 'main-menu', 'preferences', 'shortcuts-dialog', 'context-menu',
     'style-panel', 'image-toolbar', 'video-toolbar', 'page-toolbar', 'slides-toolbar', 'link-dialog', 'film-bar', 'generation-panel',
-    'screen-reader', 'host-menu', 'slides-show', 'draft-panel', 'film-panel', 'slides-panel', 'embed-dialog', ...smokeIds, ...englishIds,
-    'shell', 'shell-input'],
+    'screen-reader', 'host-menu', 'slides-show', 'draft-panel', 'film-panel', 'slides-panel', 'embed-dialog', ...smokeIds],
 }
 const placeOf = id => Object.keys(places).find(where => places[where].includes(id)) ?? 'linux'
 // The page each opens: Electron's, or WebKit's for those moved to it (#618, ADR 0025; the rest
@@ -178,7 +182,8 @@ export function shard(checks, times, index, count) {
 // --port and its own prebundled dependencies, taking the next check when it is free (#368). As many lanes
 // as the machine has cores, less two for the system and the rest: 8 on an M1 Max, where
 // the whole lot then took 143 s and checks timed by frames still passed. Only the local ones
-// were proven side by side; the cloud ones keep one lane unless --lanes says otherwise.
+// were proven side by side there; a cloud run keeps one lane unless --lanes says otherwise, as
+// the workflow does for GitHub's Macs, proven at three (#733).
 export function laneCount(checks, { lanes, shard } = {}, cores = availableParallelism()) {
   if (lanes) return Number(lanes)
   return !shard && checks.every(check => check.where === 'local') ? Math.max(1, cores - 2) : 1
