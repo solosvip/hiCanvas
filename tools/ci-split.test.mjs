@@ -118,7 +118,11 @@ test('CI 跑的就是完整检查的全部：护栏、规则与构建、每一�
   // request) and runs that, one of as many shares as its job has machines; the Macs run the
   // very same steps (#369).
   assert.ok(job('native').includes('node tools/run-native-checks.mjs --where "$NATIVE_WHERE" --shard "$NATIVE_SHARE" $NATIVE_SELECT --list '))
-  assert.ok(job('native').includes('node tools/run-native-checks.mjs --only "$NATIVE_IDS" --shard "$NATIVE_SHARE" $NATIVE_RECORD\n'))
+  assert.ok(job('native').includes('node tools/run-native-checks.mjs --only "$NATIVE_IDS" --shard "$NATIVE_SHARE" $NATIVE_RECORD '
+    + '${NATIVE_LANES:+--lanes $NATIVE_LANES}\n'))
+  // The Macs run two at a time; Linux, told nothing, one (#733).
+  assert.match(job('native-mac'), /\n\s+NATIVE_LANES: '2'\n/)
+  assert.doesNotMatch(job('native'), /\n\s+NATIVE_LANES: /)
   assert.equal(job('native').split('NATIVE_SHARE: ${{ matrix.part }}/${{ strategy.job-total }}\n').length, 3, '挑的和跑的是同一份')
   assert.ok(job('native').includes('NATIVE_IDS: ${{ steps.pick.outputs.ids }}\n'), '挑出的名字经环境变量传，不拼进命令')
   assert.match(job('native'), /\n\s+runs-on: ubuntu-latest\n[\s\S]*\n\s+NATIVE_WHERE: linux\n[\s\S]*\n\s+steps: &native-steps\n/)
@@ -232,7 +236,10 @@ test('试跑 (#345)：手动点名几项真机检查，只开一台试跑机器�
   const trial = job('try')
   assert.match(trial, /\n\s+if: \$\{\{ inputs\.try \}\}\n\s+runs-on: \$\{\{ inputs\.runner \}\}\n/)
   assert.match(trial, /wrap=\(\); \[ "\$RUNNER_OS" = Linux \] && wrap=\(xvfb-run [^\n]+\)\n/)
-  assert.match(trial, /for i in \$\(seq "\$REPEAT"\); do[\s\S]*"\$\{wrap\[@\]\}" node tools\/run-native-checks\.mjs --only "\$TRY" \|\| exit 1\n/)
+  assert.match(trial, new RegExp(/for i in \$\(seq "\$REPEAT"\); do[\s\S]*/.source +
+    /"\$\{wrap\[@\]\}" node tools\/run-native-checks\.mjs --only "\$TRY" \$\{NATIVE_LANES:\+--lanes \$NATIVE_LANES\} \|\| exit 1\n/.source))
+  // A trial on a Mac runs them two at a time, as the Mac jobs do (#733).
+  assert.match(trial, /NATIVE_LANES: \$\{\{ runner\.os == 'macOS' && '2' \|\| '' \}\}\n/)
   assert.match(trial, /TRY: \$\{\{ inputs\.try \}\}\n\s+REPEAT: \$\{\{ inputs\.repeat \}\}\n/, '点名经环境变量传，不拼进命令')
   assert.match(trial, /- if: runner\.os == 'Linux'\n\s+run: sudo chown root:root node_modules\/electron\/dist\/chrome-sandbox/)
   assert.match(trial, /- if: always\(\)\n\s+uses: actions\/upload-artifact@v7\n\s+with:\n\s+name: try\n\s+path: \.scratch\n/)
