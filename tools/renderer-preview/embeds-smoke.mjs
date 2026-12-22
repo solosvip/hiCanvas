@@ -123,6 +123,7 @@ export async function embedsSmoke(window, output, probe, { createWindow, runGist
   const state = () => evaluate('window.__HICANVAS_RENDERER_PREVIEW__.getState()')
   const stages = [], mod = process.platform === 'darwin' ? 'meta' : 'control'
   const until = async (predicate, label) => { const end = Date.now() + 15000; while (Date.now() < end) { const value = await state(); if (predicate(value)) return value; await delay(20) } throw new Error(`${label}超时：${JSON.stringify(await state())}`) }
+  const flush = () => evaluate('new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))')
   async function key(keyCode, modifiers = []) {
     wc.sendInputEvent({ type: 'keyDown', keyCode, modifiers })
     // The carriage return native form activation takes, rather than calling click().
