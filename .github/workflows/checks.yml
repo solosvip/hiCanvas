@@ -215,10 +215,19 @@ jobs:
         run: node tools/install-webkit.mjs
         env:
           WEBKIT_DEB_CACHE: ${{ runner.temp }}/webkit-debs
+      # A Mac of GitHub's is unlike the one the app is made on in two ways (#754): it is in English, so the words
+      # the system itself says are, and it lacks the PingFang a Mac installs with its system, so Chinese comes
+      # out 1–2% wider than laid out.
+      - &mac-like-ours
+        if: runner.os == 'macOS' && (steps.pick.outputs.ids != '' || inputs.try)
+        run: |
+          defaults write -g AppleLanguages -array zh-Hans-US en-US
+          defaults write -g AppleLocale zh-Hans_US
+          node tools/cloud-pingfang.mjs
       - if: steps.pick.outputs.ids != ''
         run: |
           wrap=(); [ "$RUNNER_OS" = Linux ] && wrap=(xvfb-run -a --server-args="-screen 0 1920x1080x24")
-          "${wrap[@]}" node tools/run-native-checks.mjs --only "$NATIVE_IDS" --shard "$NATIVE_SHARE" $NATIVE_RECORD
+          "${wrap[@]}" node tools/run-native-checks.mjs --only "$NATIVE_IDS" --shard "$NATIVE_SHARE" $NATIVE_RECORD ${NATIVE_LANES:+--lanes $NATIVE_LANES}
         env:
           NATIVE_IDS: ${{ steps.pick.outputs.ids }}
           NATIVE_SHARE: ${{ matrix.part }}/${{ strategy.job-total }}
@@ -248,16 +257,18 @@ jobs:
   # GitHub's Macs, for the checks that pass there but not on Linux (#369): their machine
   # count shares them out, as for Linux; GitHub runs at most five of its Macs at once.
   native-mac:
-    name: 真机检查 Mac ${{ matrix.part }}/3
+    name: 真机检查 Mac ${{ matrix.part }}/4
     if: ${{ !inputs.try }}
     runs-on: macos-26
-    timeout-minutes: 10
+    timeout-minutes: 12
     env:
       NATIVE_WHERE: mac
+      # Two at a time on each: its 3 cores hold them, and one at a time the run would take half as long again (#733).
+      NATIVE_LANES: '2'
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3]
+        part: [1, 2, 3, 4]
     steps: *native-steps
 
   # The Swift shell (desktop/mac, ADR 0025): its own tests, with the Mac's Swift and the
@@ -332,15 +343,18 @@ jobs:
           TRY: ${{ inputs.try }}
           WEBKIT_DEB_CACHE: ${{ runner.temp }}/webkit-debs
       # Linux has no screen: a virtual one, as for the whole run. The Mac has its own.
+      - *mac-like-ours
       - run: |
           wrap=(); [ "$RUNNER_OS" = Linux ] && wrap=(xvfb-run -a --server-args="-screen 0 1920x1080x24")
           for i in $(seq "$REPEAT"); do
             echo "== 第 $i 次（共 $REPEAT 次）"
-            "${wrap[@]}" node tools/run-native-checks.mjs --only "$TRY" || exit 1
+            "${wrap[@]}" node tools/run-native-checks.mjs --only "$TRY" ${NATIVE_LANES:+--lanes $NATIVE_LANES} || exit 1
           done
         env:
           TRY: ${{ inputs.try }}
           REPEAT: ${{ inputs.repeat }}
+          # On a Mac as the Mac jobs run them, two at a time.
+          NATIVE_LANES: ${{ runner.os == 'macOS' && '2' || '' }}
       # A port taken all the same, by a connection open before the ports were kept out: say whose (#745).
       - if: failure() && runner.os == 'Linux'
         run: |

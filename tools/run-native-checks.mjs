@@ -30,13 +30,11 @@ const root = fileURLToPath(new URL('../', import.meta.url))
 // [id, check file in tools/renderer-preview, arguments, which share of it]; renderer-smoke
 // is the browser regression. Where each runs: on GitHub's Linux machines unless named here.
 // On GitHub's Macs those that need a Mac's WebKit or fonts and pass there; on the Mac that does the
-// work the rest (#368, #369; tried again 2026-12-22 on a GitHub Mac, #733):
+// work the rest (#368, #369; tried again 2026-12-22 on a GitHub Mac, #733, once that was made to be in Chinese
+// and to have the PingFang every Mac installs with its system, #754):
 // - the interface compared with the old one's readings (ui-kit, toolbar and the readings): in
 //   Electron, words and buttons come out 0.3 to 3 px off the readings there; to be tried again
 //   once they open in WebKit (#716);
-// - renderer-smoke and text: to be tried once their pages all open in WebKit (#718, #719, #722);
-// - english-layout: passes there, but its six shares are about 1300 s of one Mac's time, which on
-//   the Macs a run can have would make the whole run over 2 minutes longer;
 // - shell and shell-input: fail now and then there, even alone with the screen made big enough for
 //   the window: too few frames in half a second, a double click that does not start editing.
 // clip-visibility is not here: it
@@ -48,7 +46,7 @@ const root = fileURLToPath(new URL('../', import.meta.url))
 const smokeShares = 6
 const smokeIds = Array.from({ length: smokeShares }, (_, i) => `renderer-smoke-${i + 1}`)
 // The interface in English with nothing cut off or sticking out (#539), every part walked by its
-// own steps: on the Mac, where its fonts are, in shares as long as its longest part; in WebKit (#622).
+// own steps: on a Mac, where its fonts are, in shares as long as its longest part; in WebKit (#622).
 const englishShares = 6
 const englishIds = Array.from({ length: englishShares }, (_, i) => `english-layout-${i + 1}`)
 // ui-kit, toolbar, navigation, quick-actions, main-menu, preferences, shortcuts-dialog, context-menu,
@@ -61,11 +59,12 @@ const englishIds = Array.from({ length: englishShares }, (_, i) => `english-layo
 // video-frames runs on the Macs: the first frame is missing only in a Mac's WebKit (#661); video too, as it
 // clicks the video's own controls where WebKit puts them on the Mac (#622).
 // outlines-1～3 and details read the canvas's pixels as the system draws them in a Mac's WebKit (#622, #623).
+// renderer-smoke, text and english-layout lay words out with a Mac's fonts in its WebKit (#733).
 const places = {
-  mac: ['outlines-1', 'outlines-2', 'outlines-3', 'video', 'video-frames', 'details'],
-  local: ['text', 'ui-kit', 'toolbar', 'navigation', 'quick-actions', 'main-menu', 'preferences', 'shortcuts-dialog', 'context-menu',
+  mac: ['outlines-1', 'outlines-2', 'outlines-3', 'video', 'video-frames', 'details', 'text', ...smokeIds, ...englishIds],
+  local: ['ui-kit', 'toolbar', 'navigation', 'quick-actions', 'main-menu', 'preferences', 'shortcuts-dialog', 'context-menu',
     'style-panel', 'image-toolbar', 'video-toolbar', 'page-toolbar', 'slides-toolbar', 'link-dialog', 'film-bar', 'generation-panel',
-    'screen-reader', 'host-menu', 'slides-show', 'draft-panel', 'film-panel', 'slides-panel', 'embed-dialog', ...smokeIds, ...englishIds,
+    'screen-reader', 'host-menu', 'slides-show', 'draft-panel', 'film-panel', 'slides-panel', 'embed-dialog',
     'shell', 'shell-input'],
 }
 const placeOf = id => Object.keys(places).find(where => places[where].includes(id)) ?? 'linux'
