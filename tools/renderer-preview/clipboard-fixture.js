@@ -7,7 +7,10 @@ export function createClipboardFixture({ empty = false } = {}) {
     { type: 'create_shape', id: 'shape:clipboard-a', shapeType: 'geo', x: 100, y: 160, props: { w: 100, h: 80, fill: 'solid' } },
     { type: 'create_shape', id: 'shape:clipboard-b', shapeType: 'geo', x: 340, y: 260, props: { w: 80, h: 120, fill: 'solid' } },
   ]).snapshot
-  return { snapshot, clipboardFixture: true, count: empty ? 0 : 2, counts: { geo: empty ? 0 : 2 }, assetCount: 0, viewState: { currentPageId: 'page:page', camera: { x: 0, y: 0, z: 1 } } }
+  // The page saves its camera back after each change. A view without `version` is refused, and the status line then
+  // says the action failed a moment later: a check that read it late went red (#698).
+  const viewState = { version: 1, currentPageId: 'page:page', camera: { x: 0, y: 0, z: 1 } }
+  return { snapshot, clipboardFixture: true, count: empty ? 0 : 2, counts: { geo: empty ? 0 : 2 }, assetCount: 0, viewState }
 }
 
 export function externalClipboardCases(origin) {
