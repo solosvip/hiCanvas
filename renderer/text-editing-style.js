@@ -48,6 +48,7 @@ ${within(...headings.map(level => `h${level}`))} {
 }
 ${headings.map(level => `${editor} h${level} { font-size: ${HEADING_SCALE[level]}em; }`).join('\n')}
 ${within('ul', 'ol', 'li')} { direction: ltr; text-align: left; }
+${editor} li::before { content: '\\a0'; display: block; height: var(--spacing-none); pointer-events: none; }
 ${within('ul', 'ol')} { padding-left: calc(var(--canvas-text-digit) * ${listIndent(1, 1)}); }
 ${[2, 3, 4].map(digits => `${editor} ol:has(> li:nth-child(${10 ** (digits - 1)})) { padding-left: calc(var(--canvas-text-digit) * ${listIndent(digits, 1)}); }`).join('\n')}
 ${editor} ul { list-style: disc outside; }
