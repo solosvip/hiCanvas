@@ -6,13 +6,13 @@ import { createClickCounter } from '../engine/interaction/click-count.js'
 import { normalizeInput } from '../engine/interaction/input.js'
 
 // The window's input on a stand-in window: what reaches the editor for each press (#400).
-function setup({ mac, leavesKey }) {
+function setup({ mac, leavesKey, document = {} }) {
   const sent = [], keys = new EventTarget(), host = new EventTarget(), dragged = [], contexts = []
   const state = { mode: 'idle', overlays: [], camera: { x: 0, y: 0, z: 1 }, interactingEmbedId: null, textEditing: null }
   let focused = 0
   Object.assign(keys, { requestAnimationFrame: () => 1, cancelAnimationFrame() {} })
   Object.assign(host, {
-    ownerDocument: { defaultView: keys }, clientWidth: 800, clientHeight: 600, style: {},
+    ownerDocument: { defaultView: keys, ...document }, clientWidth: 800, clientHeight: 600, style: {},
     getBoundingClientRect: () => ({ left: 0, top: 0, width: 800, height: 600 }),
     setPointerCapture() {}, hasPointerCapture: () => true, releasePointerCapture() {}, contains: () => true, focus: () => { focused++ },
   })
@@ -159,6 +159,45 @@ test('留给外壳菜单的键（Swift 外壳的 ⌘V）不进画板、也不拦
     assert.equal(down('c'), true)
     assert.equal(down('v', { metaKey: false }), true)
     assert.deepEqual(f.fire('keyup', { key: 'v', metaKey: true }, f.keys).map(([type]) => type), ['key_up'])
+  } finally { f.dispose() }
+})
+
+// #723: with 设置 open and its empty ground pressed, nothing has the keys but the page; Backspace deleted
+// what was selected on the board behind it.
+test('设置窗口或画板菜单开着、没有东西拿着焦点时，按键不归后面的画板；关掉以后照旧归画板 (#723)', () => {
+  const body = { closest: () => null }, open = new Set()
+  const document = { body, activeElement: body, querySelector: selectors => selectors.split(', ').find(selector => open.has(selector)) ?? null }
+  const f = setup({ mac: true, document })
+  const pressed = target => {
+    const event = Object.assign(new Event('keydown', { cancelable: true }), { key: 'Backspace', code: 'Backspace' })
+    Object.defineProperty(event, 'target', { value: target })
+    f.keys.dispatchEvent(event)
+    assert.equal(event.defaultPrevented, true, 'WebKit 会拿没人接的删除键当后退')
+    return f.contexts.at(-1).owner
+  }
+  try {
+    assert.equal(pressed(body), 'canvas')
+    for (const window of ['[role="dialog"][aria-modal="true"]', '[role="dialog"]:popover-open']) {
+      open.add(window)
+      assert.equal(pressed(body), 'menu', window)
+      open.delete(window)
+      assert.equal(pressed(body), 'canvas', window)
+    }
+  } finally { f.dispose() }
+})
+
+test('删除键：在能打字的地方照常删字；在按钮、勾选框上不让浏览器拿去后退，别的键不管 (#723)', () => {
+  const f = setup({ mac: true, leavesKey: () => true })
+  // A stand-in for an element: what of the selector's kinds it is.
+  const element = kind => ({ closest: selector => kind === 'field' && selector.startsWith('textarea') ? {} : null })
+  const kept = (kind, key) => {
+    const event = Object.assign(new Event('keydown', { cancelable: true }), { key, code: key })
+    Object.defineProperty(event, 'target', { value: element(kind) })
+    f.keys.dispatchEvent(event)
+    return event.defaultPrevented
+  }
+  try {
+    assert.deepEqual([kept('field', 'Backspace'), kept('button', 'Backspace'), kept('button', 'Tab')], [false, true, false])
   } finally { f.dispose() }
 })
 

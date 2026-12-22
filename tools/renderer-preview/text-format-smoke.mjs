@@ -11,6 +11,10 @@ export async function prepareTextFormatProbe(window) {
   const opened = []
   window.webContents.setWindowOpenHandler(({ url }) => { opened.push(url); return { action: 'deny' } })
   for (const event of ['will-navigate', 'will-redirect']) window.webContents.on(event, (detail, url) => { detail.preventDefault(); opened.push(`${event} ${url}`) })
+  // WebKit asks for a link's address before its window can be shut. That goes nowhere, and is not a
+  // request of the page's own, which the suite counts.
+  await window.context?.route(url => ['example.com', 'example.invalid'].includes(url.hostname),
+    route => route.request().isNavigationRequest() ? route.abort() : route.fallback())
   return { opened }
 }
 
@@ -32,6 +36,9 @@ export async function textFormatSmoke(target, output, { opened }) {
   }
   // Mod is Command on the Mac and Control elsewhere, as the editor reads it (#316).
   const names = { Mod: process.platform === 'darwin' ? 'meta' : 'control', Shift: 'shift', Alt: 'alt' }
+  // The Mac's WebKit goes to buttons with Option+Tab: its Tab alone stops at fields (the shell's
+  // stops at buttons too, #688).
+  const toButton = process.platform === 'darwin' ? 'Alt+Tab' : 'Tab'
   async function key(keys) {
     const [name, ...held] = keys.split('+').reverse(), modifiers = held.map(value => names[value]), keyCode = { Enter: 'Return', ArrowRight: 'Right' }[name] || name
     contents.sendInputEvent({ type: 'keyDown', keyCode, modifiers })
@@ -43,8 +50,7 @@ export async function textFormatSmoke(target, output, { opened }) {
   const click = async (x, y, options) => { await mouse('mouseDown', x, y, options); await mouse('mouseUp', x, y, options) }
   const shot = async name => { await delay(120); shots.push(name); await writeFile(join(output, `${name}.png`), (await contents.capturePage()).toPNG()) }
   const box = selector => evaluate(`(()=>{const n=document.querySelector(${JSON.stringify(selector)});if(!n||!n.getClientRects().length)return null;const r=n.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height}})()`)
-  // The menu command, which no offscreen window has, behind Mod+A in a field.
-  const all = async () => { contents.selectAll(); await flush() }
+  const all = () => key('Mod+A')
   const press = async id => { const b = await box(`[data-text-format="${id}"]`); check(b, `没有显示按钮 ${id}`); await click(b.x + b.w / 2, b.y + b.h / 2) }
   const pressed = () => evaluate(`[...document.querySelectorAll('[data-text-formats] [aria-pressed="true"]')].map(n=>n.dataset.textFormat)`)
   const bar = () => box('[data-text-toolbar]')
@@ -56,7 +62,23 @@ export async function textFormatSmoke(target, output, { opened }) {
     throw new Error(message)
   }
   const focus = () => evaluate(`document.activeElement?.closest?.('[data-text-link-input]')?'link':document.activeElement?.closest?.('.tiptap')?'text':document.activeElement?.closest?.('[data-text-toolbar]')?'bar':document.activeElement?.id||document.activeElement?.tagName`)
-  const selected = () => evaluate('window.getSelection().toString()')
+  // WebKit ends a whole paragraph's words with a line break, which is not selected text.
+  const selected = () => evaluate("window.getSelection().toString().replace(/\\n$/, '')")
+  // The letters being edited: the bar keeps its distance from them, not from the line they stand in.
+  const words = () => evaluate(`(() => {
+    const node = document.createTreeWalker(document.querySelector('.tiptap'), NodeFilter.SHOW_TEXT).nextNode(), range = document.createRange()
+    range.selectNodeContents(node)
+    const { x, y, width: w, height: h } = range.getBoundingClientRect()
+    return { x, y, w, h }
+  })()`)
+  // A window is told of a moment after the page opens it: waited for where one is due, and given
+  // the time to show where none is.
+  async function opens(expected, message) {
+    const end = Date.now() + 10000
+    if (!expected.length) await delay(300)
+    while (opened.length < expected.length && Date.now() < end) await delay(20)
+    equal(opened.splice(0), expected, message)
+  }
   const content = async () => show((await state()).textEditing.content)
   async function load(...commands) {
     const url = new URL(contents.getURL()); url.search = `?gallery=text-format&edgeScrolling=0&commands=${encodeURIComponent(JSON.stringify(commands))}`
@@ -134,7 +156,7 @@ export async function textFormatSmoke(target, output, { opened }) {
     await open(doc(p(t('Alpha Beta Gamma Delta'))))
     const textBox = await box('.tiptap'), first = await bar()
     equal([first.w, first.h], [220, 40], '浮动栏尺寸')
-    equal([first.x, first.y], [Math.round(textBox.x + textBox.w / 2 - 110), Math.round(textBox.y - 48)], '浮动栏位置')
+    equal([first.x, first.y], [Math.round(textBox.x + textBox.w / 2 - 110), Math.round((await words()).y - 48)], '浮动栏位置')
     equal(await evaluate(`[...document.querySelectorAll('[data-text-formats] button')].map(n=>{const r=n.getBoundingClientRect(),i=n.querySelector('svg').getBoundingClientRect();return [n.ariaLabel,r.x-${first.x},r.y-${first.y},r.width,r.height,i.x-r.x,i.y-r.y,i.width,i.height]})`),
       ['粗体', '斜体', '代码', '链接', '项目符号列表', '高亮'].map((label, i) => [label, i * 36, 0, 40, 40, 12, 12, 16, 16]), '六个按钮与图标的位置')
     equal(await evaluate("getComputedStyle(document.querySelector('[data-text-toolbar]')).boxShadow"), 'rgba(0, 0, 0, 0.28) 0px 1px 2px 0px, rgba(0, 0, 0, 0.14) 0px 2px 6px 0px, rgb(255, 255, 255) 0px 0px 0px 1px inset', '浮动栏阴影')
@@ -158,15 +180,15 @@ export async function textFormatSmoke(target, output, { opened }) {
     await type('x'); await barShown(false, '打字后浮动栏没有收起')
     await key('Mod+A'); const still = await bar()
     contents.sendInputEvent({ type: 'mouseWheel', x: 700, y: 600, deltaX: 0, deltaY: 60, canScroll: true }); await flush(); await delay(60)
-    const moved = await bar(), textMoved = await box('.tiptap')
+    const moved = await bar(), textMoved = await words()
     check(Math.abs(moved.y - Math.round(textMoved.y - 48)) < .01 && moved.y !== still.y, `浮动栏没有跟随画布：${JSON.stringify([still, moved, textMoved])}`)
     cases.push('浮动栏显示时机、按钮与位置')
 
     for (const [name, rest, side] of [['top', { x: 600, y: 10 }, 'below'], ['left', { x: 2, y: 400 }, 'above'], ['right', { x: 1200, y: 400 }, 'above'], ['bottom', { x: 600, y: 760 }, 'above'], ['rotated', { x: 600, y: 300, rotation: .5 }, 'above']]) {
       await open(doc(p(t('Edge'))), rest); await shot(`toolbar-${name}`)
-      const placed = await bar(), range = await evaluate("(()=>{const r=getSelection().getRangeAt(0).getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height}})()"), text = await evaluate("(()=>{const n=document.createTreeWalker(document.querySelector('.tiptap'),NodeFilter.SHOW_TEXT).nextNode(),r=document.createRange();r.selectNodeContents(n);const b=r.getBoundingClientRect();return {x:b.x,y:b.y,w:b.width,h:b.height}})()")
+      const placed = await bar(), text = await words()
       check(placed.x >= 16 && placed.y >= 16 && placed.x + 220 <= 1264 && placed.y + 40 <= 784, `${name}：浮动栏出界 ${JSON.stringify(placed)}`)
-      check(side === 'below' ? placed.y === Math.round(text.y + text.h + 8) : placed.y === Math.round(text.y - 48), `${name}：浮动栏上下位置 ${JSON.stringify([placed, text, range])}`)
+      check(placed.y === Math.round(side === 'below' ? text.y + text.h + 8 : text.y - 48), `${name}：浮动栏上下位置 ${JSON.stringify([placed, text])}`)
     }
     cases.push('浮动栏靠边与旋转')
 
@@ -184,9 +206,11 @@ export async function textFormatSmoke(target, output, { opened }) {
     equal(await pressed(), ['link'], '链接按下状态'); await shot('link-applied')
     await key('Mod+Shift+K'); equal([await focus(), await evaluate("(()=>{const n=document.querySelector('[data-text-link-input]');return [n.value,n.selectionStart,n.selectionEnd]})()")], ['link', ['https://example.com/x', 0, 21]], '快捷键打开并填好原地址'); await shot('link-existing')
     await type('z'); await key('Escape'); equal([await content(), await focus(), Boolean((await state()).textEditing)], ['p("Alpha Beta":L(https://example.com/x))', 'text', true], 'Esc 不应用也不退出编辑')
-    await key('Mod+Shift+K'); await press('visit'); equal(opened.splice(0), ['https://example.com/x'], '访问链接'); check((await state()).textEditing, '访问链接后编辑应继续')
+    await key('Mod+Shift+K'); await press('visit'); await opens(['https://example.com/x'], '访问链接')
+    check((await state()).textEditing, '访问链接后编辑应继续')
     await press('remove'); equal([await content(), await focus()], ['p("Alpha Beta")', 'text'], '删除链接')
-    await key('Mod+Shift+K'); await type('a@example.invalid'); await key('Tab'); equal([await focus(), await content()], ['bar', 'p("Alpha Beta")'], 'Tab 到按钮不应用'); await key('Shift+Tab'); await key('Enter')
+    await key('Mod+Shift+K'); await type('a@example.invalid'); await key(toButton)
+    equal([await focus(), await content()], ['bar', 'p("Alpha Beta")'], 'Tab 到按钮不应用'); await key(`Shift+${toButton}`); await key('Enter')
     equal(await content(), 'p("Alpha Beta":L(mailto:a@example.invalid))', '邮箱地址')
     await key('Mod+Shift+K'); await all(); await key('Backspace'); await key('Enter'); equal(await content(), 'p("Alpha Beta")', '清空即删除')
     await start(doc(p(t('a '), t('mid', link(A)), t(' z'))), 4); await key('Mod+Shift+K'); equal([await focus(), await evaluate("document.querySelector('[data-text-link-input]').value")], ['link', A], '光标在链接里打开整条链接'); await shot('link-caret')
@@ -213,15 +237,17 @@ export async function textFormatSmoke(target, output, { opened }) {
       for (const [label, x, hit] of [['左端内', b.x + 1.5, true], ['中间', b.x + b.w / 2, true], ['右端内', b.x + b.w - 1.5, true], ['左端外', b.x - 2.5, false], ['右端外', b.x + b.w + 2.5, false]]) {
         await mouse('mouseMove', x, b.y + b.h / 2); equal(await cursor() === 'pointer', hit, `${type} ${label}的指针`)
       }
-      opened.splice(0); await click(b.x + b.w / 2, b.y + b.h / 2); equal(opened.splice(0), [A], `${type} 点开链接`)
+      await click(b.x + b.w / 2, b.y + b.h / 2); await opens([A], `${type} 点开链接`)
       check(!(await state()).textEditing, `${type} 点开链接不应进入编辑`); if (type === 'note') await shot('link-note')
-      await delay(500); await click(b.x - 12, b.y + b.h / 2); equal(opened.splice(0), [], `${type} 旁边的字`)
+      await delay(500); await click(b.x - 12, b.y + b.h / 2); await opens([], `${type} 旁边的字`)
     }
     await load(shape('text', doc(h(2, t('LINK', { type: 'link', attrs: { href: 'javascript:window.__pwned=1' } }))))); await delay(60)
     const bad = await painted(); await mouse('mouseMove', bad.x + 10, bad.y + 10); check(await cursor() !== 'pointer', '不能打开的链接不该显示手形')
-    await click(bad.x + 10, bad.y + 10); equal([opened.splice(0), await evaluate('Boolean(window.__pwned)')], [[], false], '危险地址不打开')
+    await click(bad.x + 10, bad.y + 10); await opens([], '危险地址不打开')
+    check(!await evaluate('Boolean(window.__pwned)'), '危险地址执行了脚本')
     await load(shape('text', rich)); await delay(60); const c = await painted(), x = c.x + c.w / 2, y = c.y + c.h / 2
-    await mouse('mouseDown', x, y); await mouse('mouseMove', x + 40, y, { drag: true }); await mouse('mouseUp', x + 40, y); equal(opened.splice(0), [], '拖动不打开')
+    await mouse('mouseDown', x, y); await mouse('mouseMove', x + 40, y, { drag: true }); await mouse('mouseUp', x + 40, y)
+    await opens([], '拖动不打开')
     cases.push('点开画布上的链接')
 
     await writeFile(join(output, 'text-format.json'), JSON.stringify({ cases, shots, nativeInput: true, systemIme: false, systemClipboard: false }, null, 2))

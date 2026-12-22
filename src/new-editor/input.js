@@ -14,6 +14,11 @@ export function wheelDelta(event, host) {
   return { x: event.deltaX * scale, y: event.deltaY * scale }
 }
 
+// Where Backspace takes a letter out. Anywhere else WebKit goes back a page with it when nothing takes it:
+// away from the board, with 设置 open and one of its buttons holding the keys (#723).
+const writing = 'textarea, [contenteditable]:not([contenteditable="false"]), '
+  + 'input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="button"], [type="submit"])'
+
 // The window's input for the new editor, in the product (#395) and the preview page alike.
 // Only host normalization and scheduling live here. Decisions, camera physics
 // and tool transitions remain in the window-free interaction module.
@@ -25,7 +30,12 @@ export function attachCanvasInput(host, interaction, { onError = () => {}, mac, 
   const captured = new Set(), asRight = new Set()
   mac ??= controlClickIsRight(keys)
   let lastTime = 0, animation = null, disposed = false, composing = false
+  // A window lying open over the board: 设置, the board menu. What was pressed in it without taking the keys (its
+  // ground, a form no longer to be used while it is saved) leaves them with the page, not with the board
+  // behind it, where Backspace deleted what was selected (#723).
+  const windowOpen = () => Boolean(document?.querySelector?.('[role="dialog"][aria-modal="true"], [role="dialog"]:popover-open'))
   const owner = target => {
+    if ((!target || target === document?.body) && windowOpen()) return { owner: 'menu' }
     if (target?.closest?.('[data-canvas-input-owner="video"], [data-canvas-input-owner="embed"], [data-canvas-input-owner="film"]')) return { owner: 'form' }
     if (target?.closest?.('[data-canvas-input-owner="text-editing"]')) return { owner: 'text-editing' }
     if (target?.closest?.('[data-canvas-input-owner="text-tools"]')) return { owner: 'text-tools' }
@@ -132,6 +142,7 @@ export function attachCanvasInput(host, interaction, { onError = () => {}, mac, 
   }
   const key = type => event => {
     reportContext(event.target)
+    if (type === 'key_down' && event.key === 'Backspace' && !event.target?.closest?.(writing)) event.preventDefault()
     if (type === 'key_down' && leavesKey?.(event)) return
     const name = event.code?.startsWith('Digit') && event.shiftKey ? event.code.slice(5) : event.key
     const result = send({ type, time: event.timeStamp, key: name, code: event.code, repeat: event.repeat, isComposing: event.isComposing, keyCode: event.keyCode, ...modifiers(event) })
