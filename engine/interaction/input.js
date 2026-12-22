@@ -1,8 +1,9 @@
 import { editFault } from '../words.js'
 // Every input carries time: monotonic host-clock milliseconds; no clock is read here.
-// A host that raises an input's time to keep it monotonic (a frame ran before the event was
-// delivered) gives a pointer_* its own, unraised one as eventTime. Whatever judges how quick a
-// person was, two clicks or a flick, reads that (happenedAt, #747); animation and waiting read time.
+// A host that raises an input's time (to keep it monotonic when a frame ran before the event was
+// delivered, or to the moment the editor is given a press, #760) gives a pointer_* its own, unraised
+// one as eventTime. Whatever judges how quick a person was, two clicks or a flick, reads that
+// (happenedAt, #747); animation and waiting read time.
 // CSS screen coordinates relative to the canvas host; never raw host events.
 // pointer_*: point, pointerId, pointerType, pressure, button, buttons, modifiers.
 // key_*: key, code, repeat, modifiers. wheel: point, delta in CSS pixels, modifiers.
