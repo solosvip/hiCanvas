@@ -197,7 +197,8 @@ test('WebKit 只装在要用它的机器上，经 install-webkit.mjs（Linux 连
   const moved = ['clipboard', 'control-clipboard', 'shape-links', 'record-conflicts', 'resource-conflicts', 'bookmark-media', 'annotation', 'slides']
     .flatMap(name => [`${name}-check.mjs`, `${name}-smoke.mjs`])
   for (const name of [...moved, 'recorder-check.mjs', 'image-check.mjs', 'video-check.mjs', 'outlines-check.mjs', 'details-check.mjs', 'details-smoke.mjs',
-    'film-export-check.mjs', 'content-channel-check.mjs', 'handles-check.mjs']) {
+    'film-export-check.mjs', 'content-channel-check.mjs', 'handles-check.mjs',
+    'minimap-check.mjs']) {
     const source = readFileSync(new URL(`./renderer-preview/${name}`, import.meta.url), 'utf8')
     assert.doesNotMatch(source, /from 'electron'|spawnElectron|HICANVAS_TEST_ELECTRON/, name)
   }
