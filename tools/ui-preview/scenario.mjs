@@ -24,9 +24,23 @@ export const measure = () => {
     }
     return null
   }
+  // The ring as it is drawn: the part's own outline, or else the border of a box of its own (::after,
+  // #775), named as the old interface's outline was: how far inside the part its inner edge lies,
+  // and the corner an outline so far in was given (the drawn corner plus how far in the box is).
+  const drawnRing = e => {
+    const own = getComputedStyle(e)
+    if (own.outlineStyle !== 'none') {
+      return { style: own.outlineStyle, width: own.outlineWidth, color: own.outlineColor, offset: own.outlineOffset, radius: own.borderRadius }
+    }
+    const s = getComputedStyle(e, '::after')
+    if (s.content === 'none' || s.content === 'normal' || s.borderTopStyle === 'none') return null
+    const inset = parseFloat(s.top), offset = `${-(inset + parseFloat(s.borderTopWidth))}px`
+    const radius = `${parseFloat(s.borderTopLeftRadius) + inset}px`
+    return { style: s.borderTopStyle, width: s.borderTopWidth, color: s.borderTopColor, offset, radius }
+  }
   const ring = e => {
-    const s = getComputedStyle(e)
-    return s.outlineStyle === 'none' ? null : { outline: s.outline, offset: s.outlineOffset, radius: s.borderRadius }
+    const drawn = drawnRing(e)
+    return drawn && { outline: `${drawn.color} ${drawn.style} ${drawn.width}`, offset: drawn.offset, radius: drawn.radius }
   }
   // A row as what shows in it: each piece's left edge and width, the same piece once.
   const row = e => {
@@ -143,13 +157,13 @@ export const measure = () => {
       scrollbar: getComputedStyle(content.children[1], '::-webkit-scrollbar').display === 'none'
         || getComputedStyle(content.children[1]).scrollbarWidth === 'none' }
   }
-  return { box, style, rows, named, menus, button, tooltip, dialog, tile, ring, icon, testId, find, shape, drawn, words, look, painted,
+  return { box, style, rows, named, menus, button, tooltip, dialog, tile, ring, drawnRing, icon, testId, find, shape, drawn, words, look, painted,
     focused: () => document.activeElement?.textContent.trim() }
 }
 
 // An error in the page comes back as its message, which Electron would otherwise drop.
 async function call(driver, expression) {
-  const helpers = 'box, rows, named, menus, button, tooltip, dialog, tile, ring, testId, focused'
+  const helpers = 'box, rows, named, menus, button, tooltip, dialog, tile, ring, drawnRing, testId, focused'
   const answer = await driver.run(`(() => { try { const { ${helpers} } = (${measure})(); return { value: ${expression} } }
     catch (error) { return { error: String(error.stack) } } })()`)
   if (answer.error) throw new Error(`页面里读 ${expression} 出错：${answer.error}`)
