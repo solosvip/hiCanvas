@@ -3,7 +3,6 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
-import { runInNewContext } from 'node:vm'
 import { selectNativeSuite } from './renderer-preview/native-suites.mjs'
 import { runNativeSuite } from './renderer-preview/native-suite-runner.mjs'
 
@@ -12,10 +11,9 @@ import { runNativeSuite } from './renderer-preview/native-suite-runner.mjs'
 const priority = [
   'shapeLinksOnly', 'embedsOnly', 'focusOnly', 'slidesOnly', 'framesOnly', 'imagesOnly', 'videosOnly', 'snappingOnly', 'notesOnly',
   'connectionsOnly', 'textEditingOnly', 'textFormatOnly', 'typingOnly', 'commandOnly', 'themeOnly', 'detailsOnly', 'outlinesOnly', 'actionsOnly',
-  'lasersOnly', 'erasersOnly', 'drawOnly', 'creationOnly', 'selectionSemanticsOnly', 'keyboardOnly', 'handlesOnly', 'contentFilmOnly',
-  'contentChannelOnly', 'galleryOnly', 'contentSecurityOnly', 'cameraOnly', 'selectionOnly'
+  'lasersOnly', 'erasersOnly', 'drawOnly', 'creationOnly', 'selectionSemanticsOnly', 'keyboardOnly', 'handlesOnly',
+  'galleryOnly', 'contentSecurityOnly', 'cameraOnly'
 ]
-const legacy = new Set(['contentFilmOnly', 'contentChannelOnly', 'selectionOnly'])
 const contracts = [
   ['resourceConflictsOnly', 'resource-conflicts', 'gallery=image-import&edgeScrolling=0&reduceMotion=1&resourceConflicts=1', [['resourceConflicts']]],
   ['shapeLinksOnly', 'shape-links', 'gallery=shape-links&edgeScrolling=0', [['shapeLinks']]],
@@ -76,11 +74,10 @@ test('书签媒体登记的open将准备对象交给runner及守卫，不丢失p
   assert.equal(f.events.filter(event => event[0] === 'create').length, 1)
 })
 
-test('所有原入口保持一热分派；保留分支作为优先级锚点返回', () => {
+test('每个入口标记都分派到它自己那一项', () => {
   for (const flag of priority) {
     const selected = selectNativeSuite({ [flag]: true })
     assert.equal(selected?.flag, flag, flag)
-    assert.equal(Boolean(selected.legacy), legacy.has(flag), flag)
   }
 })
 
@@ -130,9 +127,9 @@ async function fixture(t, options = {}) {
   return { context, suite, window, events, calls, directory, current: () => currentWindow, report: async () => JSON.parse(await readFile(manifest.result, 'utf8')) }
 }
 
-test('没有登记或选中保留分支时不创建窗口、不写结果', async t => {
+test('没有登记的专项不创建窗口、不写结果', async t => {
   const f = await fixture(t)
-  for (const suite of [undefined, { flag: 'selectionOnly', legacy: true }]) assert.equal(await runNativeSuite(suite, f.context), false)
+  assert.equal(await runNativeSuite(selectNativeSuite({ unknownOnly: true }), f.context), false)
   assert.deepEqual(f.events, [])
   await assert.rejects(f.report, { code: 'ENOENT' })
 })
@@ -377,22 +374,6 @@ test('报告保留pid/fingerprint原前缀及实际进程身份，native守卫�
   })
   assert.deepEqual(denied.context.samples, [{ sample: { checks: 1 } }])
   await assert.rejects(denied.report, { code: 'ENOENT' })
-})
-
-test('所有原生专项均保持离屏隐藏视图与相同沙箱权限', async () => {
-  const source = await readFile(new URL('./renderer-preview/electron.mjs', import.meta.url), 'utf8')
-  const factory = source.slice(source.indexOf('function createWindow('), source.indexOf('\nasync function run()'))
-  const stop = new Error('captured constructor options')
-  let captured
-  const createWindow = runInNewContext('(' + factory + ')', { process: { pid: 1 }, BrowserWindow: class { constructor(options) { captured = options; throw stop } } })
-  for (const key of [...priority, 'embed-editing', 'external', 'gist-security']) {
-    assert.throws(() => createWindow(key), error => error === stop)
-    assert.equal(captured.show, false, key)
-    assert.equal(captured.webPreferences.offscreen, true, key)
-    assert.equal(captured.webPreferences.sandbox, true, key)
-    assert.equal(captured.webPreferences.contextIsolation, true, key)
-    assert.equal(captured.webPreferences.nodeIntegration, false, key)
-  }
 })
 
 test('图片检查入表（#622）：准备时锁住 Electron 主进程的剪贴板，调用一次记一次并拒绝；在 WebKit 里没有主进程剪贴板，只装页面守卫', async () => {

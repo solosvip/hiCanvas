@@ -73,7 +73,7 @@ test('原生自动检查和性能测量入口显式关闭预览文件监听', as
   const files = (await readdir(tools, { recursive: true })).filter(file => file.endsWith('.mjs') && !file.endsWith('.test.mjs') && !manual.includes(file))
   const entries = []
   for (const file of files) if (/\bstart(?:Interaction|Renderer)Preview\s*\(/.test(await readFile(join(tools, file), 'utf8'))) entries.push(relative(tools, join(tools, file)))
-  for (const known of ['renderer-smoke.mjs', 'renderer-preview/snapping-check.mjs', 'renderer-preview/verify.mjs']) {
+  for (const known of ['renderer-smoke.mjs', 'renderer-preview/snapping-check.mjs', 'renderer-preview/handles-check.mjs']) {
     assert.ok(entries.includes(known), `没有找到 ${known}，入口扫描失效。`)
   }
   for (const entry of entries) {
