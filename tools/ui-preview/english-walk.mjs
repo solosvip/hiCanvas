@@ -75,6 +75,6 @@ export function englishWalk(driver, { name, shots, most = 40 }) {
         .filter(([text, kind]) => !caught.has(`${kind} ${text}`)).map(([text, kind]) => `${kind}「${text}」`)
       if (missed.length) throw new Error(`扫描没认出故意放的 ${missed.join('、')}：检查失灵。`)
     },
-    result: () => ({ steps, findings: [...findings.values()], pictures }),
+    result: () => ({ steps, findings: [...findings.values()], pictures, words: [...seen].sort() }),
   }
 }

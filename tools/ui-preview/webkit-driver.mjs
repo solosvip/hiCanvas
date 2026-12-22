@@ -70,19 +70,19 @@ export function webKitDriver({ page, playwright }, { refused = [], close, asReco
   }
   // `engine` tells a scenario where it must make in the page what WebKit cannot send (a pen).
   const driver = {
-    engine: 'webkit', run: script => page.executeJavaScript(script), wait, refused, cdp,
+    engine: 'webkit', run: script => page.executeJavaScript(script), wait, rest: wait, refused, cdp,
     async mouse(type, x, y, extra = {}) { await cdp('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1, ...extra }) },
     async click(x, y) {
-      await driver.mouse('mouseMoved', x, y); await driver.mouse('mousePressed', x, y); await driver.mouse('mouseReleased', x, y); await wait(250)
+      await driver.mouse('mouseMoved', x, y); await driver.mouse('mousePressed', x, y); await driver.mouse('mouseReleased', x, y); await driver.rest(250)
     },
     async key(key, code, modifiers = 0, { vk = 0 } = {}) {
       if (asRecorded && typesText(key, modifiers)) {
         // In the same queue as the rest: after what was asked before it.
-        await page.settled(); await quiet(playwright, { key, code, modifiers, vk }); return wait(250)
+        await page.settled(); await quiet(playwright, { key, code, modifiers, vk }); return driver.rest(250)
       }
       if (asRecorded && key === 'Tab' && tabAsTheShell(platform)) modifiers |= 1
       await cdp('Input.dispatchKeyEvent', { type: 'rawKeyDown', key, code, modifiers, windowsVirtualKeyCode: vk })
-      await cdp('Input.dispatchKeyEvent', { type: 'keyUp', key, code, modifiers, windowsVirtualKeyCode: vk }); await wait(250)
+      await cdp('Input.dispatchKeyEvent', { type: 'keyUp', key, code, modifiers, windowsVirtualKeyCode: vk }); await driver.rest(250)
     },
     close,
   }
@@ -90,8 +90,9 @@ export function webKitDriver({ page, playwright }, { refused = [], close, asReco
 }
 
 // A page on `browser` (Playwright's WebKit) opened at `url`: `width` by `height` at one pixel per
-// point, no permissions (WebKit gives none unless asked), ready once `ready` (a script) is true.
-export async function openWebKitDriver(browser, { url, base, width = 1440, height = 900, ready, pages = false, asRecorded = false }) {
+// point, no permissions (WebKit gives none unless asked), ready once `ready` (a script) is true. `init` is a
+// script added before the page loads, `pace` changes how the driver waits (english-pace.mjs).
+export async function openWebKitDriver(browser, { url, base, width = 1440, height = 900, ready, pages = false, asRecorded = false, init, pace }) {
   const opened = await newWebKitPage(browser, { width, height }), refused = []
   try {
     await opened.context.route(() => true, route => {
@@ -101,11 +102,14 @@ export async function openWebKitDriver(browser, { url, base, width = 1440, heigh
       return route.abort()
     })
     if (asRecorded && tabAsTheShell()) await opened.context.addInitScript(hideOption)
+    if (init) await opened.context.addInitScript(init)
     await opened.page.loadURL(url)
     const run = script => opened.page.executeJavaScript(script)
     for (let i = 0; i < 200 && !(await run(ready)); i++) await wait(100)
     if (!(await run(ready))) throw new Error(`页面没有准备好：${url}`)
-    await wait(500)
-    return webKitDriver(opened, { refused, close: () => opened.close(), asRecorded })
+    const driver = webKitDriver(opened, { refused, close: () => opened.close(), asRecorded })
+    pace?.(driver)
+    await driver.rest(500)
+    return driver
   } catch (error) { await opened.close(); throw error }
 }
