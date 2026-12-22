@@ -454,6 +454,15 @@ npm run perf:baseline -- --sizes 5000 --videos 3 --preview-port 43328
 
 清理复用reference入口的`file-import-begin`/`file-import-abort`用途，随机凭证绑定画板与actor，不接受待删路径清单。每批最多100项，客户端清理请求独立限时2秒；原错误立即显示，清理失败追加提示。服务端5分钟绝对租约处理失联窗口；每板8个、每工作区32个待定尝试，清理失败仅对同一清单最多自动重试2次、间隔1秒，仍失败保留状态并占用额度，不扫描资料目录。**服务崩溃或重启时正在进行的导入，可能留下未引用的文件**。共享所有权、真实保存竞态、HTTP和宿主回归分别在`server/asset-attempt-files.test.mjs`、`server/media-import-cleanup.test.mjs`、`server/media-import-http.test.mjs`、`tools/media-upload-cleanup.test.mjs`；原生入口为`node tools/renderer-preview/image-check.mjs --port 43397`和`node tools/renderer-preview/video-check.mjs --port 43397`，顺序运行，只使用合成画板。
 
+视频检查里的大文件跳转样本平时不跑（#700）。要跑：现做一份 30 MB 以上、60 秒以上的 640×360 合成视频放进 `.scratch/`，把绝对路径设给 `HICANVAS_VIDEO_SEEK_LARGE`，跑完删掉视频。页面对这个文件的请求改经 `tools/renderer-preview/slow-forward.mjs` 按 2 MB/s 取，先断言跳之前没缓冲完，再跳三次：
+
+```bash
+ffmpeg -f lavfi -i testsrc2=size=640x360:rate=30:duration=70 -f lavfi -i sine=frequency=440:duration=70 \
+  -c:v libx264 -preset ultrafast -b:v 4M -minrate 4M -maxrate 4M -bufsize 8M -x264-params nal-hrd=cbr \
+  -pix_fmt yuv420p -c:a aac -shortest -movflags +faststart .scratch/large.mp4
+HICANVAS_VIDEO_SEEK_LARGE="$PWD/.scratch/large.mp4" node tools/renderer-preview/video-check.mjs
+```
+
 SVG文件通过选择器、拖入及共用文件粘贴入口导入，先由服务端按XML命名空间重建白名单内容，再由浏览器读取安全结果的自然尺寸。`POST /api/canvas/reference?conversation=...` 的 `purpose: 'file-import-prepare'` 仅接受严格UTF-8/base64 SVG，返回规范dataUrl及移除类别提示，不建素材、不改画板；解码成功且未取消后才用 `purpose: 'file-import'` 保存，服务端再次完整净化。准备能力缺失的只读图鉴明确拒绝SVG。六种栅格与视频沿既有路径，生成参考图格式不扩展；SVG文本粘贴策略未变，原始SVG不插入画板DOM。
 
 SVG保留基础几何、文字、简单标签/class/id样式、渐变、clip/mask、内部use与marker箭头，以及有界的六格式内嵌栅格。脚本、事件、foreignObject、动画、外链、xml:base和未知子树移除并提示；DTD、自定义实体、坏XML、循环/悬空/错类型引用及超限输入整份拒绝。filter、pattern、SVG字体仍不开放：旧版图片能显示的滤镜阴影等效果，新底座会移除，属于有意差异。净化器使用原样MIT xmldom 0.9.12与PostCSS 8.5.15；后者连带nanoid（MIT）、picocolors（ISC）、source-map-js（BSD-3-Clause），原许可在 `licenses/`，随桌面包提供。
