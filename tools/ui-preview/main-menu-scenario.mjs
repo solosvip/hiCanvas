@@ -28,7 +28,7 @@ const mainMenu = parts => {
   const inside = e => {
     const r = box(e), right = r[0] + r[2]
     const words = [...e.querySelectorAll('span')].find(s => !s.children.length && s.textContent.trim() && !s.closest('kbd'))
-    const start = words && box(words)[0], i = e.querySelector('svg, .tlui-icon, .ui-icon'), keys = e.querySelector('kbd')
+    const start = words && box(words)[0], i = e.querySelector('svg, .ui-icon'), keys = e.querySelector('kbd')
     const b = i && box(i), before = b && start != null && b[0] < start
     const place = b && [before ? 'left' : 'right', round(before ? b[0] - r[0] : right - b[0] - b[2]), round(b[1] - r[1]), b[2], b[3]]
     return [start == null ? null : round(start - r[0]), place, shape(e), keys && round(right - box(keys)[0] - box(keys)[2])]
