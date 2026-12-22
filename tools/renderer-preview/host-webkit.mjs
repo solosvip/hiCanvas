@@ -71,10 +71,13 @@ const agent = async (path, method, body) => (await fetch(`${manifest.base}/api/a
       if (!failure) await download.saveAs(path)
       downloads.push({ name, state: failure ? 'failed' : 'completed', path })
     })
+    // How long the page's read of the board is held back, set for the deletion below (#711).
+    let lateRead = 0
     // Every write the page sends to the local service, as "METHOD /path".
     await browser.context.route(url => url.href.startsWith(manifest.base), route => {
       const method = route.request().method(), request = `${method} ${new URL(route.request().url()).pathname}`
       if (method !== 'GET') writes.push(request)
+      if (request === 'GET /api/canvas' && lateRead) return void setTimeout(() => route.continue().catch(() => {}), lateRead)
       if (!blocked.includes(request)) return route.continue()
       refusals.push({ request, time: Date.now() })
       return route.abort()
@@ -378,16 +381,13 @@ const agent = async (path, method, body) => (await fetch(`${manifest.base}/api/a
     // The board deleted elsewhere while it is open (H16): the new editor hears it at once and the
     // start page says so.
     const home = () => run(`document.querySelector('.hc-board-home h1')?.textContent ?? null`)
-    const after = []
-    playwright.on('request', request => after.push(`${request.method()} ${new URL(request.url()).pathname}`))
+    lateRead = 500
     const deleted = await fetch(`${manifest.base}/api/conversations/${manifest.board}`, {
       method: 'DELETE', body: JSON.stringify({ expectedRevision: (await api('/api/canvas')).revision }),
       headers: { 'x-hicanvas-client': '1', 'content-type': 'application/json' },
     })
     if (!deleted.ok) throw new Error(`删除画板没成功：${deleted.status}`)
     report.deleted = { home: await until(home, Boolean, '删除后回到起始页', 5000), editor: await count('.hicanvas-new-editor') }
-    await wait(3000)
-    console.log('宿主检查取证', JSON.stringify({ after, answers: report.answers }))
   } catch (error) { report.error = String(error?.stack || error) }
   await browser.close()
   writeFileSync(join(manifest.output, 'report.json'), JSON.stringify(report, null, 2))
