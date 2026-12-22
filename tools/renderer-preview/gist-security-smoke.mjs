@@ -4,7 +4,7 @@ import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { createHash } from 'node:crypto'
-import { GIST_FIXTURE_IDS, createGistFixtureAdapter, getGistFixtureAdapter, installGistNodeBoundary, isExpectedGistConsoleError } from './gist-fixtures.mjs'
+import { GIST_FIXTURE_IDS, createGistFixtures, installGistNodeBoundary, isExpectedGistConsoleError, routeGistFixtures } from './gist-fixtures.mjs'
 
 const check = (value, label) => { if (!value) throw new Error(label) }
 const canonical = value => Array.isArray(value) ? value.map(canonical) : value && typeof value === 'object' ? Object.fromEntries(Object.keys(value).sort().map(key => [key, canonical(value[key])])) : value
@@ -29,69 +29,50 @@ function readPublication(value) {
   })
 }
 
-async function interceptResponses(debug, pattern, transform) {
-  if (!debug.isAttached()) debug.attach('1.3')
+// What the page asks at `match` is answered by `handle` (a later route is asked first); one it leaves
+// (route.fallback) goes on to the window's own. `stop` takes it off again and says whether any failed.
+async function intercept(context, match, handle) {
   const errors = []
-  const listener = (_event, method, params) => {
-    if (method !== 'Fetch.requestPaused') return
-    void (async () => {
-      try {
-        const result = await transform(params, async () => {
-          const value = await debug.sendCommand('Fetch.getResponseBody', { requestId: params.requestId })
-          return value.base64Encoded ? Buffer.from(value.body, 'base64').toString() : value.body
-        })
-        if (!result) return debug.sendCommand('Fetch.continueRequest', { requestId: params.requestId })
-        if (result.errorReason) return debug.sendCommand('Fetch.failRequest', { requestId: params.requestId, errorReason: result.errorReason })
-        const headers = params.responseHeaders.filter(row => !['content-length', 'transfer-encoding'].includes(row.name.toLowerCase()))
-        await debug.sendCommand('Fetch.fulfillRequest', { requestId: params.requestId, responseCode: result.status || params.responseStatusCode, responseHeaders: headers, body: Buffer.from(result.body).toString('base64') })
-      } catch (error) { errors.push(error.message); await debug.sendCommand('Fetch.failRequest', { requestId: params.requestId, errorReason: 'Aborted' }).catch(() => {}) }
-    })()
+  const handler = async route => {
+    try { await handle(route) } catch (error) { errors.push(error.message); await route.abort().catch(() => {}) }
   }
-  debug.on('message', listener)
-  await debug.sendCommand('Fetch.enable', { patterns: [{ urlPattern: pattern, requestStage: 'Response' }] })
-  return async () => { await debug.sendCommand('Fetch.disable'); debug.off('message', listener); check(!errors.length, 'Gist受控响应截获失败：' + errors.join(';')) }
+  await context.route(match, handler)
+  return async () => { await context.unroute(match, handler); check(!errors.length, 'Gist受控响应截获失败：' + errors.join(';')) }
 }
+const sent = headers => Object.fromEntries(Object.entries(headers).filter(([name]) => !['content-length', 'transfer-encoding'].includes(name.toLowerCase())))
 
 // Only the dedicated embeds suite supplies createWindow. Child observations
 // execute in our fixed fake script's own realm, never by parent DOM access.
+// In WebKit (#622, #717): the browser is headless, so no window of it can be shown or take the system's
+// focus, and Electron's hidden-and-unfocused audit of its offscreen window has nothing to look at.
 export async function gistSecuritySmoke(parentWindow, output, createWindow, prepareBrowserBoundary) {
-  const { BrowserWindow } = await import('electron')
   check(typeof createWindow === 'function', 'Gist专项缺少显式可选宿主钩子')
   check(typeof prepareBrowserBoundary === 'function', 'Gist专项缺少独立窗口浏览器剪贴板守卫')
   const origin = new URL(parentWindow.webContents.getURL()).origin
   const audit = { requests: [], blocked: [], errors: [], executions: [] }
-  const probeWindow = createWindow('gist-security', audit, createGistFixtureAdapter)
-  const wc = probeWindow.webContents, evaluate = code => wc.executeJavaScript(code)
-  const stages = [], completions = [], publications = [], unexpected = [], windowAudit = []
-  let visibilityError
-  const hiddenState = phase => ({ phase, visible: probeWindow.isVisible(), focusedWindowId: BrowserWindow.getFocusedWindow()?.id ?? null })
-  const assertHidden = phase => {
-    const value = hiddenState(phase); windowAudit.push(value)
-    check(!visibilityError && value.visible === false && value.focusedWindowId === null, 'Gist专用窗口出现或应用获得系统前台焦点')
-  }
-  const rejectVisible = () => { windowAudit.push(hiddenState('visibility-event')); visibilityError = new Error('Gist专用窗口出现或获得系统焦点'); probeWindow.destroy() }
-  probeWindow.on('show', rejectVisible); probeWindow.on('focus', rejectVisible)
-  const adapter = getGistFixtureAdapter(wc.session)
-  check(adapter, 'Gist专项没有安装固定本地响应适配器')
+  const probeWindow = await createWindow('gist-security', audit)
+  const wc = probeWindow.webContents, page = probeWindow.playwright, context = probeWindow.context, evaluate = code => wc.executeJavaScript(code)
+  const stages = [], completions = [], publications = [], unexpected = []
+  const fixtures = createGistFixtures()
+  await routeGistFixtures(context, fixtures)
   const state = () => evaluate('window.__HICANVAS_RENDERER_PREVIEW__?.getState()')
   const observe = async (label, evidence) => {
-    assertHidden(label)
     const value = await state().catch(() => null)
     stages.push({ label, evidence, revision: value?.revision, commitCalls: value?.commitCalls, recordsSha256: value?.embedRecords && digest(value.embedRecords) })
-    await writeFile(join(output, 'gist-native.json'), JSON.stringify({ stages, audit, completions, fixtures: adapter.audit, windowAudit }, null, 2))
+    await writeFile(join(output, 'gist-native.json'), JSON.stringify({ stages, audit, completions, fixtures: fixtures.audit }, null, 2))
   }
-  // A CORS-rejected response may end in onErrorOccurred instead of onCompleted.
-  // Record the actual HTTP headers before the browser applies that boundary.
-  wc.session.webRequest.onHeadersReceived((details, callback) => { if (details.url.includes('__gist_probe=')) completions.push({ url: details.url, method: details.method, status: details.statusCode }); callback({ cancel: false }) })
+  // The response itself, before the browser applies its cross-origin boundary to what the page may read.
+  page.on('response', response => {
+    if (response.url().includes('__gist_probe=')) completions.push({ url: response.url(), method: response.request().method(), status: response.status() })
+  })
   let popupCount = 0, downloadCount = 0, boundary
   wc.setWindowOpenHandler(() => { popupCount++; return { action: 'deny' } })
-  const download = event => { downloadCount++; event.preventDefault() }
-  wc.session.on('will-download', download)
+  page.on('download', download => { downloadCount++; download.cancel().catch(() => {}) })
   const fixtureURL = new URL(parentWindow.webContents.getURL()); fixtureURL.searchParams.set('embedCase', 'gist'); fixtureURL.searchParams.set('edgeScrolling', '0')
   const frameSelector = id => `[data-embed-content="${id}"]`
   const frameURL = id => evaluate(`document.querySelector(${JSON.stringify(frameSelector(id))})?.src`)
-  const child = id => until(async () => { const url = await frameURL(id); return url && wc.mainFrame.frames.find(frame => frame.url === url) }, '合成Gist子上下文')
-  const readChild = async (id, code) => (await child(id)).executeJavaScript(code)
+  const child = id => until(async () => { const url = await frameURL(id); return url && page.frames().find(frame => frame.url() === url) }, '合成Gist子上下文')
+  const readChild = async (id, code) => (await child(id)).evaluate(code)
   const attrs = id => evaluate(`(()=>{const f=document.querySelector(${JSON.stringify(frameSelector(id))});return f&&{src:f.src,sandbox:f.getAttribute('sandbox'),allow:f.getAttribute('allow'),tab:f.tabIndex,pointer:f.style.pointerEvents,owner:f.dataset.canvasInputOwner}})()`)
   const focus = () => evaluate('document.querySelector("#canvas").focus({preventScroll:true})')
   async function key(keyCode, modifiers = []) { for (const type of ['keyDown', 'keyUp']) wc.sendInputEvent({ type, keyCode, modifiers }); await delay(40) }
@@ -103,7 +84,6 @@ export async function gistSecuritySmoke(parentWindow, output, createWindow, prep
   async function enter(id) { await delay(450); await click(frameSelector(id)); await click(frameSelector(id)); await until(async () => (await state()).interactingEmbedId === id, '两次真实点击进入Gist') }
   const mod = process.platform === 'darwin' ? 'meta' : 'control'
   try {
-    assertHidden('created')
     const clipboardProof = await prepareBrowserBoundary(probeWindow)
     await observe('independent-window-clipboard-boundary', clipboardProof)
     // First prove the optional hook through the actual shared request guard.
@@ -114,7 +94,7 @@ export async function gistSecuritySmoke(parentWindow, output, createWindow, prep
     await probeWindow.loadURL('data:text/html,' + encodeURIComponent(proof))
     await until(() => evaluate('window.guardErrors?.length===3 && window.__gistFixture?.css'), '共用请求守卫红绿')
     check(bad.every(url => audit.blocked.includes(url)) && audit.blocked.includes(good), '未登记URL/同主机其他路径/其他资源类型没有被取消')
-    check(adapter.audit.fulfilled.some(row => row.url === good) && !adapter.audit.fulfilled.some(row => bad.includes(row.url)), '正常精确脚本未本地满足或坏URL被满足')
+    check(fixtures.audit.fulfilled.some(row => row.url === good) && !fixtures.audit.fulfilled.some(row => bad.includes(row.url)), '正常精确脚本未本地满足或坏URL被满足')
     check(audit.errors.every(isExpectedGistConsoleError), '请求守卫证明出现未分类异常：' + JSON.stringify(audit.errors))
     await observe('request-hook-red-green', { denied: [...bad, { url: good, type: 'image' }], allowed: good, consoleErrors: [...audit.errors] })
 
@@ -139,11 +119,11 @@ export async function gistSecuritySmoke(parentWindow, output, createWindow, prep
     check(await readChild(a, 'typeof require==="undefined" && typeof process==="undefined"'), '子页获得Node能力')
     check(await readChild(a, 'window.__hicanvasEmbedClipboardBoundary?.check() && window.__embedClipboardViolations.length===0') && await readChild(b, 'window.__hicanvasEmbedClipboardBoundary?.check() && window.__embedClipboardViolations.length===0'), '独立Gist子框缺少浏览器剪贴板守卫')
     check(first.pointer === 'none' && first.tab === -1 && second.pointer === 'none' && second.tab === -1, 'Gist初始开放了输入')
-    await observe('normal-script-css-passive', { localFulfilled: adapter.audit.fulfilled })
+    await observe('normal-script-css-passive', { localFulfilled: fixtures.audit.fulfilled })
     check(await evaluate(`(()=>{try{document.querySelector(${JSON.stringify(frameSelector(a))}).contentWindow.document;return false}catch(e){return e.name==='SecurityError'}})()`), '父页可读Gist子DOM')
     const otherScript = `https://gist.github.com/${GIST_FIXTURE_IDS[1]}.js`
     await until(() => readChild(b, 'window.__gistFixture?.css'), '相邻Gist已真实加载')
-    const otherScriptLoads = adapter.audit.fulfilled.filter(row => row.url === otherScript).length
+    const otherScriptLoads = fixtures.audit.fulfilled.filter(row => row.url === otherScript).length
     await evaluate(`document.querySelector(${JSON.stringify(frameSelector(a))}).contentWindow.postMessage({kind:'gist-fixture-attacks',parentOrigin:location.origin},new URL(${JSON.stringify(first.src)}).origin)`)
     await until(() => readChild(a, 'window.__gistFixture?.attacksComplete && window.__gistFixture.violations.length>=8'), '恶意假官方脚本尝试')
     await delay(200)
@@ -153,7 +133,7 @@ export async function gistSecuritySmoke(parentWindow, output, createWindow, prep
     check(attack.attempts.find(row => row.label === 'own-storage')?.result === GIST_FIXTURE_IDS[0] && !attack.executions.length && !attack.messages.length, '自己的来源不可用、恶意脚本执行或伪消息得到能力')
     await observe('parent-neighbor-and-storage-red-green', { attempts: attack.attempts.filter(row => blockedLabels.includes(row.label) || row.label === 'own-storage') })
     for (const directive of ['script-src-elem', 'script-src-attr', 'connect-src', 'frame-src', 'object-src', 'img-src', 'font-src']) check(attack.violations.some(row => row.directive === directive), 'CSP未记录拒绝：' + directive)
-    check(adapter.audit.fulfilled.filter(row => row.url === otherScript).length === otherScriptLoads, '另一ID脚本突破精确CSP')
+    check(fixtures.audit.fulfilled.filter(row => row.url === otherScript).length === otherScriptLoads, '另一ID脚本突破精确CSP')
     check(popupCount === 0 && downloadCount === 0, '沙箱未阻断弹窗或下载')
     await observe('csp-sandbox-resource-refusals', { attempts: attack.attempts, violations: attack.violations, popupCount, downloadCount })
     check(wc.getURL() === parentURL && (await state()).revision === revision && signature((await state()).embedRecords) === baseline && await evaluate('!document.documentElement.dataset.gistEscaped && !localStorage.getItem("gist-escaped")'), '恶意脚本改变父身份/画板')
@@ -180,10 +160,12 @@ export async function gistSecuritySmoke(parentWindow, output, createWindow, prep
     // The same permitted official script still runs, but the changed inline
     // script must fail its hash and cannot remove the loading status.
     let tampered = false
-    const stopTamper = await interceptResponses(wc.debugger, 'http://*.localhost:*/gist.html', async (_params, body) => {
-      const html = await body()
-      if (!html.includes(`/${GIST_FIXTURE_IDS[0]}.js`)) return null
-      tampered = true; return { body: html.replace('</script>', ' </script>') }
+    const stopTamper = await intercept(context, url => /\.localhost$/.test(url.hostname) && url.pathname === '/gist.html', async route => {
+      // Read as readPublication does: Node resolves no *.localhost names inside the boundary above.
+      const published = await readPublication(route.request().url())
+      if (!published.body.includes(`/${GIST_FIXTURE_IDS[0]}.js`)) return route.fallback()
+      tampered = true
+      await route.fulfill({ status: published.status, headers: sent(published.headers), body: published.body.replace('</script>', ' </script>') })
     })
     try {
       await probeWindow.loadURL(fixtureURL.href)
@@ -194,7 +176,7 @@ export async function gistSecuritySmoke(parentWindow, output, createWindow, prep
     const brokenURL = new URL(fixtureURL); brokenURL.searchParams.set('embedCase', 'gist-broken')
     await probeWindow.loadURL(brokenURL.href)
     await until(() => readChild(a, 'window.__gistFixture?.css && document.querySelector("#hicanvas-gist-status")?.textContent.includes("失败")'), '未知样式依赖明确显示失败')
-    check(!adapter.audit.fulfilled.some(row => row.url.includes('unknown.css')), '未知样式被放行')
+    check(!fixtures.audit.fulfilled.some(row => row.url.includes('unknown.css')), '未知样式被放行')
     await observe('unknown-dependency-visible-failure', { unknownCssFulfilled: false })
 
     // Reopen clean Gists for real input, history and lifetime checks.
@@ -207,10 +189,8 @@ export async function gistSecuritySmoke(parentWindow, output, createWindow, prep
     const input = await readChild(a, '(()=>{const r=document.querySelector("input").getBoundingClientRect();return{x:r.x+r.width/2,y:r.y+r.height/2}})()')
     const offset = await evaluate(`(()=>{const r=document.querySelector(${JSON.stringify(frameSelector(a))}).getBoundingClientRect();return{x:r.x,y:r.y}})()`)
     check(await evaluate(`document.elementFromPoint(${offset.x + input.x},${offset.y + input.y})===document.querySelector(${JSON.stringify(frameSelector(a))})`), '子输入被父页面覆盖')
-    // Electron 42.5.0 cannot click-focus an OOPIF in offscreen or hidden views;
-    // direct child mouse/text dispatch causes SIGSEGV. Keep native double-click,
-    // real DOM focus and parent shortcut refusal. Real-window typing is manual
-    // if the native character route cannot reach this cross-process child.
+    // The native double click, then the DOM's own focus on the frame and its input; the characters are
+    // typed by the browser into whatever has the focus, across the frame's own origin.
     await evaluate(`document.querySelector(${JSON.stringify(frameSelector(a))}).focus({preventScroll:true})`)
     check(await readChild(a, '(()=>{document.querySelector("input").focus();return document.activeElement?.tagName==="INPUT"})()'), '真实DOM聚焦子输入失败')
     check(await evaluate(`document.activeElement===document.querySelector(${JSON.stringify(frameSelector(a))})`), '父页面焦点未归隔离子框')
@@ -263,14 +243,19 @@ export async function gistSecuritySmoke(parentWindow, output, createWindow, prep
     // The actual server TTL and renewal implementation remain unchanged.
     let renewDenied = 0
     const leaseResponses = []
-    const stopLease = await interceptResponses(wc.debugger, origin + '/api/content-host/instances', async (params, body) => {
-      leaseResponses.push({ method: params.request.method, status: params.responseStatusCode, action: params.request.method === 'PUT' ? 'network-refused' : 'response' })
-      await writeFile(join(output, 'gist-lease-responses.json'), JSON.stringify(leaseResponses, null, 2))
-      if (params.request.method === 'POST' && params.responseStatusCode === 201) {
-        const value = JSON.parse(await body()); value.leaseMs = 4000; return { body: JSON.stringify(value) }
+    const stopLease = await intercept(context, url => url.origin === origin && url.pathname === '/api/content-host/instances', async route => {
+      const method = route.request().method()
+      const record = async status => {
+        leaseResponses.push({ method, status, action: method === 'PUT' ? 'network-refused' : 'response' })
+        await writeFile(join(output, 'gist-lease-responses.json'), JSON.stringify(leaseResponses, null, 2))
       }
-      if (params.request.method === 'PUT') { renewDenied++; return { errorReason: 'BlockedByClient' } }
-      return null
+      if (method === 'PUT') { renewDenied++; await record(null); return route.abort('blockedbyclient') }
+      if (method !== 'POST') return route.fallback()
+      const response = await route.fetch(), status = response.status()
+      await record(status)
+      if (status !== 201) return route.fulfill({ response })
+      const value = await response.json(); value.leaseMs = 4000
+      await route.fulfill({ response, body: JSON.stringify(value) })
     })
     try {
       await probeWindow.loadURL(fixtureURL.href)
@@ -293,20 +278,31 @@ export async function gistSecuritySmoke(parentWindow, output, createWindow, prep
     // else still fails this suite; ordinary embeds use the original global list.
     unexpected.push(...audit.errors.filter(message => !isExpectedGistConsoleError(message)))
     check(!unexpected.length, 'Gist专项有未分类的浏览器错误：' + JSON.stringify(unexpected))
-    const result = { stages, audit, completions, fixtures: adapter.audit, windowAudit, nativeInputVerified, manualTypingRequired: !nativeInputVerified, nodeDenied: boundary.denied, parentApiAccepted: completions.filter(row => row.url.includes('__gist_probe=') && row.status < 400).length, unexpected, onlineCompatibility: 'unknown', syntheticResponsesOnly: true }
+    const parentApiAccepted = completions.filter(row => row.url.includes('__gist_probe=') && row.status < 400).length
+    const result = {
+      stages, audit, completions, fixtures: fixtures.audit, nativeInputVerified, manualTypingRequired: !nativeInputVerified,
+      nodeDenied: boundary.denied, parentApiAccepted, unexpected, onlineCompatibility: 'unknown', syntheticResponsesOnly: true,
+    }
     check(result.parentApiAccepted === 0, '父接口接受了恶意请求')
     await writeFile(join(output, 'gist-native.json'), JSON.stringify(result, null, 2))
     return result
   } catch (error) {
     try {
-      const frames = await Promise.all(wc.mainFrame.frames.map(async frame => ({ url: frame.url, evidence: await frame.executeJavaScript('({fixture:window.__gistFixture,focused:document.hasFocus(),active:document.activeElement?.tagName,input:document.querySelector("input")?.value,status:document.querySelector("#hicanvas-gist-status")?.textContent,links:[...document.querySelectorAll("link")].map(n=>({href:n.href,sheet:!!n.sheet}))})').catch(e => ({ error: e.message })) })))
-      await writeFile(join(output, 'gist-failure.json'), JSON.stringify({ error: error.message, audit, fixtures: adapter.audit, completions, frames, windowAudit, parent: await evaluate('({state:window.__HICANVAS_RENDERER_PREVIEW__?.getState(),active:document.activeElement?.tagName,owner:document.activeElement?.dataset.canvasInputOwner})') }, null, 2))
+      const seen = `({fixture:window.__gistFixture,focused:document.hasFocus(),active:document.activeElement?.tagName,
+        input:document.querySelector("input")?.value,status:document.querySelector("#hicanvas-gist-status")?.textContent,
+        links:[...document.querySelectorAll("link")].map(n=>({href:n.href,sheet:!!n.sheet}))})`
+      const look = async frame => ({ url: frame.url(), evidence: await frame.evaluate(seen).catch(e => ({ error: e.message })) })
+      const frames = await Promise.all(page.frames().slice(1).map(look))
+      const parent = await evaluate(`({state:window.__HICANVAS_RENDERER_PREVIEW__?.getState(),
+        active:document.activeElement?.tagName,owner:document.activeElement?.dataset.canvasInputOwner})`)
+      const failure = { error: error.message, audit, fixtures: fixtures.audit, completions, frames, parent }
+      await writeFile(join(output, 'gist-failure.json'), JSON.stringify(failure, null, 2))
     } catch { /* Diagnostic capture must preserve the original failure. */ }
     try { await writeFile(join(output, 'gist-failure.png'), (await wc.capturePage()).toPNG()) } catch { /* Preserve the original failure if capture also fails. */ }
     throw error
   } finally {
     for (const instance of publications) await fetch(origin + '/api/content-host/instances', { method: 'DELETE', headers: { 'content-type': 'application/json', 'x-hicanvas-client': '1' }, body: JSON.stringify({ id: instance.id, revokeToken: instance.revokeToken }) }).catch(() => {})
-    wc.session.webRequest.onHeadersReceived(null); wc.session.off('will-download', download); adapter.dispose(); boundary?.dispose()
-    if (!probeWindow.isDestroyed()) { assertHidden('before-destroy'); probeWindow.destroy() }
+    boundary?.dispose()
+    if (!probeWindow.isDestroyed()) await probeWindow.destroy()
   }
 }

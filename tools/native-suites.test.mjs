@@ -6,6 +6,7 @@ import { join, resolve } from 'node:path'
 import { runInNewContext } from 'node:vm'
 import { selectNativeSuite } from './renderer-preview/native-suites.mjs'
 import { runNativeSuite } from './renderer-preview/native-suite-runner.mjs'
+import { GIST_FIXTURE_IDS, createGistFixtures } from './renderer-preview/gist-fixtures.mjs'
 
 // The priority and report contracts below come from the pre-refactor entry,
 // not from iterating the new registry and accepting whatever it contains.
@@ -15,10 +16,11 @@ const priority = [
   'lasersOnly', 'erasersOnly', 'drawOnly', 'creationOnly', 'selectionSemanticsOnly', 'keyboardOnly', 'handlesOnly', 'contentFilmOnly',
   'contentChannelOnly', 'contentSecurityOnly', 'cameraOnly', 'selectionOnly'
 ]
-const legacy = new Set(['embedsOnly', 'contentFilmOnly', 'contentChannelOnly', 'contentSecurityOnly', 'selectionOnly'])
+const legacy = new Set(['contentFilmOnly', 'contentChannelOnly', 'contentSecurityOnly', 'selectionOnly'])
 const contracts = [
   ['resourceConflictsOnly', 'resource-conflicts', 'gallery=image-import&edgeScrolling=0&reduceMotion=1&resourceConflicts=1', [['resourceConflicts']]],
   ['shapeLinksOnly', 'shape-links', 'gallery=shape-links&edgeScrolling=0', [['shapeLinks']]],
+  ['embedsOnly', 'embeds', 'gallery=embed-editing&edgeScrolling=0', [['embeds']]],
   ['focusOnly', 'focus-keys', 'gallery=focus-keys&edgeScrolling=0', [['focus']], ['runtime', 'sourceHash']],
   ['slidesOnly', 'slides', 'gallery=slides&edgeScrolling=0', [['slides', 'guards']], ['runtime', 'sourceHash']],
   ['framesOnly', 'frames', 'gallery=frame-interaction&edgeScrolling=0', [['frames']]],
@@ -129,7 +131,7 @@ async function fixture(t, options = {}) {
 
 test('没有登记或选中保留分支时不创建窗口、不写结果', async t => {
   const f = await fixture(t)
-  for (const suite of [undefined, { flag: 'embedsOnly', legacy: true }]) assert.equal(await runNativeSuite(suite, f.context), false)
+  for (const suite of [undefined, { flag: 'selectionOnly', legacy: true }]) assert.equal(await runNativeSuite(suite, f.context), false)
   assert.deepEqual(f.events, [])
   await assert.rejects(f.report, { code: 'ENOENT' })
 })
@@ -367,23 +369,21 @@ test('报告保留pid/fingerprint原前缀及实际进程身份，native守卫�
   await assert.rejects(denied.report, { code: 'ENOENT' })
 })
 
-test('Gist扩展只在embeds登记，原特殊入口报告保持；其他组没有可选HTTPS适配器', () => {
-  const embeds = selectNativeSuite({ embedsOnly: true })
-  assert.equal(embeds.legacy, true)
-  assert.equal(typeof embeds.windowAdapter, 'function')
-  assert.equal(typeof embeds.gist, 'function')
-  for (const flag of priority.filter(flag => flag !== 'embedsOnly')) {
-    const entry = selectNativeSuite({ [flag]: true })
-    assert.equal(entry.windowAdapter, undefined, flag)
-    assert.equal(entry.gist, undefined, flag)
-  }
-  const handlers = []
-  const session = { protocol: { handle: (...args) => handlers.push(args) } }
-  assert.equal(embeds.windowAdapter({ key: 'external', manifest: { embedsOnly: true }, session }), null)
-  assert.equal(embeds.windowAdapter({ key: 'gist-security', manifest: {}, session }), null)
-  assert.equal(handlers.length, 0)
-  const adapter = embeds.windowAdapter({ key: 'gist-security', manifest: { embedsOnly: true }, session })
-  assert.ok(adapter); assert.equal(handlers.length, 1); adapter.dispose()
+test('假 Gist 脚本只应答登记过的那几个地址：类型不对、方法不对、别的地址一律不应答，并记下（#717）', () => {
+  const fixtures = createGistFixtures()
+  const script = `https://gist.github.com/${GIST_FIXTURE_IDS[0]}.js`
+  const answered = fixtures.serve({ url: script, method: 'GET', resourceType: 'script' })
+  assert.equal(answered.contentType, 'text/javascript; charset=utf-8')
+  assert.match(answered.body, /^\(function fixtureScript/)
+  assert.ok(answered.body.includes(GIST_FIXTURE_IDS[0]))
+  for (const request of [
+    { url: script, method: 'GET', resourceType: 'image' },
+    { url: script, method: 'POST', resourceType: 'script' },
+    { url: script + '/other', method: 'GET', resourceType: 'script' },
+    { url: 'https://gist-tests.invalid/unlisted.js', method: 'GET', resourceType: 'script' },
+  ]) assert.equal(fixtures.serve(request), null, JSON.stringify(request))
+  assert.equal(fixtures.audit.fulfilled.length, 1)
+  assert.equal(fixtures.audit.denied.length, 4)
 })
 
 test('所有原生专项均保持离屏隐藏视图与相同沙箱权限', async () => {
