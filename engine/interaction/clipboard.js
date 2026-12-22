@@ -111,7 +111,9 @@ export function createClipboardActions({ session, read, change, report, boardId,
         check(token)
         const reply = await session.commitCommands(token.commands, { recordBasis: token.recordBasis })
         if (!disposed) change({ selectedIds: reply.results[0].rootIds, selectionRotation: null, lastError: null, lastNotice: notice })
-        if (!disposed && external && content.shapes.length === 1 && content.shapes[0].type === 'bookmark') bookmarks?.auto(reply.results[0].rootIds[0])
+        if (!disposed && external && content.shapes.length === 1 && content.shapes[0].type === 'bookmark') {
+          bookmarks?.auto(reply.results[0].rootIds[0], { insteadOfEmbed: Boolean(notice?.counts.bookmarkFallbacks) })
+        }
         return { status: 'applied', reply }
       } catch (error) { if (!disposed) report(error); throw error }
       finally { if (pending === token) { pending = null; if (!disposed) change({ clipboardBusy: false }) } }

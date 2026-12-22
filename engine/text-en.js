@@ -68,6 +68,8 @@ export const engineTextEn = Object.freeze({
     tooMany: 'Four bookmarks are already being read. Refresh this one later.',
     imagesNotSaved: 'The bookmark’s text was read, but its images couldn’t be saved.',
     someImagesNotRead: 'The bookmark’s text was read, but some of its images couldn’t be.',
+    insteadOfEmbed: what => `This site can’t be embedded, so it was added as a bookmark. ${what}`,
+    unread: 'The page’s title and images couldn’t be read.',
     selectOne: 'Finish what you’re doing and select one bookmark.',
     enterUrl: 'Finish what you’re doing and enter a valid address.',
     changed: 'The bookmark has changed.',
