@@ -40,6 +40,7 @@
   "record-conflicts": 13,
   "print": 12,
   "content-channel": 11,
+  "controls": 5,
   "draw": 10,
   "copy-image": 8,
   "minimap": 8,

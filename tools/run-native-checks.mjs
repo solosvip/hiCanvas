@@ -53,8 +53,9 @@ const englishIds = Array.from({ length: englishShares }, (_, i) => `english-layo
 // has the H.264 and AAC encoders the export needs, as the app's (#728).
 // outlines-1～3 and details read the canvas's pixels as the system draws them in a Mac's WebKit (#622, #623).
 // renderer-smoke, text and english-layout lay words out with a Mac's fonts in its WebKit (#733).
+// controls reads how a Mac's WebKit draws a control nobody styled, pixels too (#772).
 const places = {
-  mac: ['outlines-1', 'outlines-2', 'outlines-3', 'video', 'video-frames', 'details', 'film-export', 'text', ...smokeIds, ...englishIds,
+  mac: ['outlines-1', 'outlines-2', 'outlines-3', 'video', 'video-frames', 'details', 'film-export', 'text', 'controls', ...smokeIds, ...englishIds,
     'ui-kit', 'toolbar', 'navigation', 'quick-actions', 'main-menu', 'preferences', 'shortcuts-dialog', 'context-menu', 'style-panel', 'image-toolbar',
     'video-toolbar', 'page-toolbar', 'slides-toolbar', 'link-dialog', 'film-bar', 'generation-panel', 'screen-reader', 'host-menu', 'slides-show',
     'draft-panel', 'film-panel', 'slides-panel', 'embed-dialog'],
@@ -74,7 +75,7 @@ export const nativeChecks = [
   ['note'], ['minimap'], ['frame'], ['embeds'], ['bookmark-media'], ['shape-links'],
   ['connection-1', 'connection', [], '1/4'], ['connection-2', 'connection', [], '2/4'], ['connection-3', 'connection', [], '3/4'], ['connection-4', 'connection', [], '4/4'], ['eraser'],
   ['laser'], ['snapping'], ['draw'], ['video', 'video', ['--port']], ['video-frames', 'video', ['--port', '--frames']],
-  ['film-export'], ['content-channel'], ['handles'],
+  ['film-export'], ['content-channel'], ['handles'], ['controls'],
   ['copy-image'], ['print'], ['annotation'], ['recorder'],
   ['slides'], ['actions'], ['host'], ['focus-1', 'focus', [], '1/2'], ['focus-2', 'focus', [], '2/2'],
   ['clipboard'], ['control-clipboard'], ['record-conflicts'], ['resource-conflicts'], ['ui-kit'], ['toolbar'],
@@ -105,7 +106,7 @@ export const browsersFor = checks => ['webkit'].filter(browser => checks.some(ch
 const ports = ['SELECTION', 'DETAILS', 'OUTLINES', 'THEME', 'BOOKMARK_MEDIA', 'ACTION', 'ANNOTATION', 'CLIPBOARD', 'CONNECTION',
   'EMBED', 'COPY_IMAGE', 'DRAW', 'ERASER', 'EXPORT', 'FLATTEN', 'SHAPE_LINK', 'LASER', 'PRINT', 'FRAME', 'MINIMAP', 'SLIDES', 'FOCUS',
   'SNAPPING', 'NOTE', 'TEXT', 'CONTROL_CLIPBOARD', 'RECORD_CONFLICTS', 'RESOURCE_CONFLICTS', 'HOST', 'UI_KIT', 'TOOLBAR', 'SHELL', 'SHELL_INPUT',
-  'FILM', 'CHANNEL', 'HANDLES']
+  'FILM', 'CHANNEL', 'HANDLES', 'CONTROLS']
   .map(name => `HICANVAS_${name}_PORT`).concat(Object.keys(readingParts).map(portVariable))
 const system = process.platform === 'darwin' ? 'mac' : 'linux'
 // Which work copy, branch and commit a run was on, for the evidence a failure keeps.
