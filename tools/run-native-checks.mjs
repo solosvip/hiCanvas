@@ -31,9 +31,6 @@ const root = fileURLToPath(new URL('../', import.meta.url))
 // is the browser regression. Where each runs: on GitHub's Linux machines unless named here.
 // On GitHub's Macs those whose corners read otherwise on Linux; on the Mac that does the
 // work those whose text, pixels or timing differ on both (tried 2026-12-03, #368, #369).
-// clip-visibility is not here: it
-// compares with a copy from before its fix that is kept only locally, a one-time
-// red-green proof rather than a regression.
 // The browser regression in shares about as long as its longest section (#368), by the
 // times in tools/renderer-preview/smoke-sections.mjs. The Mac's CPU is full while the local
 // checks run, so more shares only add their start-up: with the queue 6 kept every lane busy.
@@ -111,7 +108,7 @@ export const browsersFor = checks => ['electron', 'webkit'].filter(browser => ch
 
 // One port for all the checks of a lane: they run one after another in it. The parts compared
 // with the old interface's readings are told theirs by name, every part on the list (#457).
-const ports = ['SELECTION', 'DETAILS', 'OUTLINES', 'THEME', 'BOOKMARK_MEDIA', 'ACTION', 'ANNOTATION', 'CLIPBOARD', 'CONNECTION', 'CLIP',
+const ports = ['SELECTION', 'DETAILS', 'OUTLINES', 'THEME', 'BOOKMARK_MEDIA', 'ACTION', 'ANNOTATION', 'CLIPBOARD', 'CONNECTION',
   'EMBED', 'COPY_IMAGE', 'DRAW', 'ERASER', 'EXPORT', 'FLATTEN', 'SHAPE_LINK', 'LASER', 'PRINT', 'FRAME', 'MINIMAP', 'SLIDES', 'FOCUS',
   'SNAPPING', 'NOTE', 'TEXT', 'CONTROL_CLIPBOARD', 'RECORD_CONFLICTS', 'RESOURCE_CONFLICTS', 'HOST', 'UI_KIT', 'TOOLBAR', 'SHELL', 'SHELL_INPUT',
   'FILM', 'CHANNEL', 'HANDLES']

@@ -40,8 +40,8 @@ test('真机检查：名字不重，检查文件都在，上云端的都有实�
   assert.deepEqual(Object.keys(localTimes).sort(), local.sort())
   // Every check script in the folder is one of them, or said why not.
   const files = readdirSync(new URL('./renderer-preview/', import.meta.url)).filter(name => name.endsWith('-check.mjs')).map(name => name.replace('-check.mjs', ''))
-  const used = new Set(nativeChecks.map(check => check.file)), parts = ['export', 'flatten', 'output'], kept = ['clip-visibility']
-  assert.deepEqual(files.filter(name => !used.has(name) && !parts.includes(name) && !kept.includes(name)), [])
+  const used = new Set(nativeChecks.map(check => check.file)), parts = ['export', 'flatten', 'output']
+  assert.deepEqual(files.filter(name => !used.has(name) && !parts.includes(name)), [])
 })
 
 test('本机按用时从长到短排队，全部都在、各一次；每项都有用时，渲染总回归各份按分到的各段加出来 (#368)', () => {

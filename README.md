@@ -400,21 +400,7 @@ npm run renderer:smoke
 
 无界面几何入口 `renderer/geometry.js` 可直接在 Node 使用，不依赖 React 或 DOM：`getShapeContour(shape)` 返回共享闭合轮廓及叉勾装饰线，`getShapeBounds(shape)` 返回局部外框，`getShapePageBounds(snapshot, id)` 返回考虑父子旋转后的画布外框；`shapeToPagePoint`／`pageToShapePoint` 互换局部与画布坐标，`canvasToScreen`／`screenToCanvas` 互换画布与屏幕坐标，`pointInShape` 判断局部点，`getShapeHit` 回答一个局部点离边线多远、在不在里面、墨上、文字上，`createSpatialIndex(records, pageId)` 按位置查对象。指着什么算点中由编辑层 `engine/interaction/pick.js` 决定，渲染层不管。几何绘制与命中共用轮廓，无填充形状只命中边线和叉勾装饰线；曲线用多边形近似，椭圆／胶囊弦高误差不大于 `max(0.1, 长边/8192)` 画布单位，云形／心形各取 256 点。文字外框与画面共用纯排版模块；未准备字体时须先执行上述宿主准备步骤。`npm test` 包含几何、边界和合成接口回归；`renderer:smoke` 需已安装的项目 Electron（可用 `HICANVAS_TEST_ELECTRON` 指向已有可执行文件，不会下载运行时），使用自动隔离环境在后台离屏打开三档画板，检查全量图片解码、真实滚轮输入、单记录订阅及卸载，并验证 20 种共享轮廓、六种填充和记录样式更新，结果与三档画板、两张图鉴截图保存到 `.scratch/renderer-smoke/`。截图供检查，不代表人工视觉验收，也不是性能比较报告。
 
-裁剪遮挡守卫先排除隐藏及完全透明元素，半透明祖先下的可见元素仍登记。关闭但声明阴影的dialog不会再误挡整个视口；可见浮层保留实际外框，有阴影、文字阴影或滤镜时仍保留原来的整视口保守保护，避免放行框外绘制区域。零尺寸外框不登记，但布局盒存在且样式可见时，仍为这些效果保留兜底。永久DOM边界回归在 `tools/renderer-clip-mask.test.mjs`；独立原生红绿使用真实dialog和未改的完整像素检查，验证框外真实阴影及零尺寸扩展阴影仍被拒绝；后者是否实际画出像素单独报告，不修改总Electron入口或原有像素阈值。
-
-登记全量时段及端口43397后，复用已有 `HICANVAS_TEST_ELECTRON`，可按下面命令重放。旧版本是公开第一方历史代码，入口核对固定SHA-256；全程离屏、拒绝外站请求与系统剪贴板，证据保留在 `.scratch/clip-guard-evidence/native-*/`，结束清理本轮合成资料与进程。该独立可见性夹具用整数倍率相机，并要求整张位图精确还原；分数倍率的原有裁剪检查仍由完整 `npm run renderer:smoke` 执行，它不能替代后者。
-
-```sh
-mkdir -p .scratch/clip-guard-evidence
-git show 880af4c:tools/renderer-preview/clip-pixel-mask.js > .scratch/clip-guard-evidence/baseline-mask.js
-HICANVAS_CLIP_BASELINE=.scratch/clip-guard-evidence/baseline-mask.js HICANVAS_CLIP_PORT=43397 node tools/renderer-preview/clip-visibility-check.mjs
-```
-
-手动倍率诊断（#226）：在上述命令末尾加 `--zoom 0.79`。该模式保留相同的裁剪守卫及整张位图逐字节相等断言，不相等仍非零退出；CI 和 `renderer:smoke` 不运行此诊断。独立夹具默认用整数倍率1，是为了让可见性门禁保持精确还原要求，而非给差异加容差。
-
-已在合成页面证实：0.79下，临时阴影节点画过再移除，即使不调用裁剪探针、读取的DOM／相机／布局／字体图片状态完全恢复，实际离屏绘制缓冲仍可能停在另一套稳定像素。0.8、0.75、0.8125和1的同组对照未出现，因此不能归因为所有分数倍率或二进制不可精确表示。浏览器内部具体哪一层造成此历史依赖仍未知。本单只增加诊断与取证，不改产品绘制路径；这些像素差是否能被人眼辨认，尚未人工验证。
-
-每次运行保留原PNG及 `restoration.json`，分别记录相机、页面状态、视口／devicePixelRatio、截图实际倍率与严格整图差异；可取得时另记真实paint缓冲的尺寸和差异。不同分辨率只各自比较前后，不缩放后冒充同一像素来源。失败结果保留实际PID、运行时版本、源码与旧基线指纹；取证本身失败也另记，不覆盖最初失败原因。
+裁剪遮挡守卫先排除隐藏及完全透明元素，半透明祖先下的可见元素仍登记。关闭但声明阴影的dialog不会再误挡整个视口；可见浮层保留实际外框，有阴影、文字阴影或滤镜时仍保留原来的整视口保守保护，避免放行框外绘制区域。零尺寸外框不登记，但布局盒存在且样式可见时，仍为这些效果保留兜底。永久DOM边界回归在 `tools/renderer-clip-mask.test.mjs`。
 
 性能基线使用项目锁定版本的 Electron，在后台离屏窗口只量新版自己的数字，不和旧版比、也不判达标（#587）：切换前和旧版的对照是 #585 的正式测量，结果留在 #585 的评论里；存下的旧数字从来不作对照依据（`架构说明.md` 第 8 节）。先在占用白板登记专用端口，避开其他重任务，再运行（端口按实际登记替换）：
 
