@@ -27,15 +27,34 @@ const layOutBoard = `new Promise(done => {
   requestAnimationFrame(() => setTimeout(done, 0))
 })`
 
-async function webKitPasses({ evaluate, metrics }, layouts, seconds) {
+// Holds what `steps` does to the camera to the rule above; says what it saw. `window.webContents` has
+// its debugger attached and Performance enabled.
+export async function holdCameraLayouts(window, steps) {
+  const contents = window.webContents, evaluate = code => contents.executeJavaScript(code)
+  const read = async () => (await contents.debugger.sendCommand('Performance.getMetrics')).metrics
+  const metrics = async () => Object.fromEntries((await read()).map(({ name, value }) => [name, value]))
+  if (window.playwright) {
+    const atRest = await metrics()
+    await delay(300)
+    check((await metrics()).LayoutCount === atRest.LayoutCount, '画板静止时仍在排版')
+    await evaluate(watchShapes)
+  }
+  const before = await metrics()
+  await steps()
+  const after = await metrics(), layouts = after.LayoutCount - before.LayoutCount
+  if (!window.playwright) {
+    check(layouts === 0, `相机平移缩放触发了 ${layouts} 次布局；静态内容不应逐帧重排`)
+    return { cameraLayouts: layouts }
+  }
   const written = await evaluate('window.__hicanvasShapeWrites()')
   check(written.length === 0, `相机平移缩放改写了画板元素：${JSON.stringify(written)}`)
-  const before = await metrics()
+  const start = await metrics()
   await evaluate(layOutBoard)
-  const boardLayoutMs = ((await metrics()).LayoutDuration - before.LayoutDuration) * 1000, passMs = seconds * 1000 / Math.max(1, layouts)
+  const boardLayoutMs = ((await metrics()).LayoutDuration - start.LayoutDuration) * 1000
+  const passMs = (after.LayoutDuration - before.LayoutDuration) * 1000 / Math.max(1, layouts)
   const cheap = boardLayoutMs > 0 && passMs < boardLayoutMs / 3
   check(cheap, `相机平移缩放把画板重排了：单次 ${passMs.toFixed(1)} 毫秒，整板重排 ${boardLayoutMs.toFixed(1)} 毫秒`)
-  return { passMs, boardLayoutMs }
+  return { cameraLayouts: layouts, passMs, boardLayoutMs }
 }
 
 export async function cameraLayoutProbe(window, selected = false) {
@@ -55,38 +74,25 @@ export async function cameraLayoutProbe(window, selected = false) {
   contents.debugger.attach('1.3')
   try {
     await contents.debugger.sendCommand('Performance.enable')
-    const read = async () => (await contents.debugger.sendCommand('Performance.getMetrics')).metrics
-    const metrics = async () => Object.fromEntries((await read()).map(({ name, value }) => [name, value]))
     await frames()
-    if (window.playwright) {
-      const atRest = await metrics()
-      await delay(300)
-      check((await metrics()).LayoutCount === atRest.LayoutCount, '画板静止时仍在排版')
-      await evaluate(watchShapes)
-    }
-    const before = await metrics()
-    let zoom = (await camera()).z
-    for (const deltaY of [-3, 3, -3, 3]) {
-      contents.sendInputEvent({ type: 'mouseWheel', x: 640, y: 400, deltaX: 0, deltaY, modifiers: ['control'], canScroll: true })
+    const seen = await holdCameraLayouts(window, async () => {
+      let zoom = (await camera()).z
+      for (const deltaY of [-3, 3, -3, 3]) {
+        contents.sendInputEvent({ type: 'mouseWheel', x: 640, y: 400, deltaX: 0, deltaY, modifiers: ['control'], canScroll: true })
+        await frames()
+        const next = (await camera()).z
+        check(next !== zoom, '布局回归检查的真实滚轮没有改变缩放')
+        zoom = next
+      }
+      const pan = await camera()
+      contents.sendInputEvent({ type: 'mouseMove', x: 640, y: 400 })
+      contents.sendInputEvent({ type: 'mouseDown', x: 640, y: 400, button: 'middle', clickCount: 1 })
+      contents.sendInputEvent({ type: 'mouseMove', x: 680, y: 430, button: 'middle', modifiers: ['middleButtonDown'] })
+      contents.sendInputEvent({ type: 'mouseUp', x: 680, y: 430, button: 'middle', clickCount: 1 })
       await frames()
-      const next = (await camera()).z
-      check(next !== zoom, '布局回归检查的真实滚轮没有改变缩放')
-      zoom = next
-    }
-    const pan = await camera()
-    contents.sendInputEvent({ type: 'mouseMove', x: 640, y: 400 })
-    contents.sendInputEvent({ type: 'mouseDown', x: 640, y: 400, button: 'middle', clickCount: 1 })
-    contents.sendInputEvent({ type: 'mouseMove', x: 680, y: 430, button: 'middle', modifiers: ['middleButtonDown'] })
-    contents.sendInputEvent({ type: 'mouseUp', x: 680, y: 430, button: 'middle', clickCount: 1 })
-    await frames()
-    const moved = await camera()
-    check(moved.x !== pan.x && moved.y !== pan.y, '布局回归检查的真实中键没有改变平移')
-    const after = await metrics(), layouts = after.LayoutCount - before.LayoutCount
-    if (window.playwright) {
-      const passes = await webKitPasses({ evaluate, metrics }, layouts, after.LayoutDuration - before.LayoutDuration)
-      return { selected, cameraLayouts: layouts, ...passes }
-    }
-    check(layouts === 0, `相机平移缩放触发了 ${layouts} 次布局；静态内容不应逐帧重排`)
-    return { selected, cameraLayouts: layouts }
+      const moved = await camera()
+      check(moved.x !== pan.x && moved.y !== pan.y, '布局回归检查的真实中键没有改变平移')
+    })
+    return { selected, ...seen }
   } finally { contents.debugger.detach() }
 }

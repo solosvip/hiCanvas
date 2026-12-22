@@ -2,11 +2,20 @@ import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { resolveEmbedUrl } from '../../model/index.js'
+import { layoutText, measureText } from '../../renderer/geometry.js'
+import { pngPixels, bgra } from '../png-pixels.mjs'
 import { externalSamples } from './external-samples.js'
 import { caseClock } from './native-part.mjs'
 import { editingGalleries, galleryCounts, strokeGalleries } from './smoke-sections.mjs'
 import { cameraLayoutProbe } from './camera-layout-guard.mjs'
 import { checkCameraGeometry } from './camera-geometry-guard.mjs'
+import { checkOpaqueBorderCut } from './clip-negative-guard.mjs'
+import { textLayoutCorpus } from './text-layout-corpus.js'
+import { richTextSmoke } from './rich-text-smoke.mjs'
+import { cameraSmoke } from './camera-smoke.mjs'
+import { selectionSmoke } from './selection-smoke.mjs'
+import { minimapSmoke } from './minimap-smoke.mjs'
+import { keyboardSmoke } from './keyboard-smoke.mjs'
 import { checkShapeCompositing } from './compositing-guard.mjs'
 import { measureFrameTitlePerformance } from './frame-title-performance.mjs'
 import { imageSmoke } from './image-smoke.mjs'
@@ -16,8 +25,7 @@ import { noteSmoke } from './note-smoke.mjs'
 import { prepareVideoProbe, videoSmoke } from './video-smoke.mjs'
 
 // The gallery window of the browser regression (tools/renderer-smoke.mjs) in WebKit (#718, #622): each
-// count, gallery, stroke gallery and editing gallery of its share in a window of its own. The 500 count
-// is still Electron's (electron.mjs) until its text samples move (#709).
+// count, gallery, stroke gallery and editing gallery of its share in a window of its own.
 
 const check = (condition, message) => { if (!condition) throw new Error(message) }
 const run = (window, code) => window.webContents.executeJavaScript(code)
@@ -32,6 +40,24 @@ async function until(predicate) {
 }
 const ready = window => until(async () => { const value = await state(window); if (value?.error) throw new Error(value.error); return value?.ready && value })
 const picture = async (window, output, name) => writeFile(join(output, name), (await window.webContents.capturePage()).toPNG())
+
+const screenshot = png => { const image = pngPixels(png); return { toBitmap: () => bgra(image) } }
+
+// What the 500 board is asked besides what every count is: its text, its camera, selection, minimap and keys.
+async function probesOf500(window, output) {
+  const corpus = textLayoutCorpus(measureText, layoutText)
+  const scalingDispatch = await probe(window, 'scale-render-probe', 'runScaleRenderProbe()')
+  const lifecycle = await probe(window, 'probe', 'runLifecycleProbe()')
+  const text = await probe(window, 'text-probe', 'runTextProbe()')
+  const fonts = await probe(window, 'font-probe', 'runFontProbe()')
+  const textLayout = await probe(window, 'text-layout-probe', `runTextLayoutProbe(${JSON.stringify(corpus)})`)
+  const richText = await richTextSmoke(window, output)
+  const camera = await cameraSmoke(window, output)
+  const selection = await selectionSmoke(window, output)
+  const minimap = await minimapSmoke(window, output)
+  const keyboard = await keyboardSmoke(window, output)
+  return { scalingDispatch, lifecycle, text, fonts, textLayout, richText, camera, selection, minimap, keyboard }
+}
 
 // The size of the page, waited for: WebKit's window does not say when it has drawn at the new one.
 async function resize(window, width, height) {
@@ -97,6 +123,8 @@ async function countSection(window, initial, count, output) {
   check(initial.renderedShapes === count && initial.imageCount === images && initial.decodedImages === images, `元素/图片数量不符：${JSON.stringify(initial)}`)
   await picture(window, output, `${count}-elements.png`)
   const cameraGeometry = await checkCameraGeometry(window.webContents, count, { directory: output, label: `${count}-clip`, failureOnly: true })
+  const cut = { directory: output, label: 'opaque-one-css-cut', failureOnly: true }
+  const opaqueBorderCut = count === 500 ? await checkOpaqueBorderCut(window.webContents, cut, screenshot) : undefined
   window.webContents.sendInputEvent({ type: 'mouseWheel', x: 640, y: 400, deltaX: 20, deltaY: 30, canScroll: true })
   const pan = await until(async () => { const value = await state(window); return value.camera.x !== initial.camera.x && value })
   window.webContents.sendInputEvent({ type: 'mouseWheel', x: 640, y: 400, deltaX: 0, deltaY: -40, modifiers: ['control'], canScroll: true })
@@ -108,8 +136,9 @@ async function countSection(window, initial, count, output) {
     compositing = await checkShapeCompositing(window, count)
     frameTitles = await measureFrameTitlePerformance(window, output)
   }
+  const probes = count === 500 ? await probesOf500(window, output) : {}
   console.log(`${count} 元素与 ${initial.decodedImages} 张图片通过；真实滚轮平移/缩放通过。`)
-  return { count, initial, pan: pan.camera, zoom: zoom.camera, cameraLayout, frameTitles, compositing, cameraGeometry }
+  return { count, initial, pan: pan.camera, zoom: zoom.camera, cameraLayout, frameTitles, compositing, cameraGeometry, opaqueBorderCut, ...probes }
 }
 
 async function gallerySection({ createWindow, errors, providerOrigins }, window, initial, gallery, output) {

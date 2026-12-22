@@ -1,4 +1,4 @@
-import { app, BrowserWindow, nativeImage, clipboard } from 'electron'
+import { app, BrowserWindow, clipboard } from 'electron'
 import { installCaptureRetry } from './capture-retry.mjs'
 import { selectNativeSuite } from './native-suites.mjs'
 import { runNativeSuite } from './native-suite-runner.mjs'
@@ -8,34 +8,21 @@ import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { cameraLayoutProbe as probeCameraLayout } from './camera-layout-guard.mjs'
 import { handleSmoke } from './handle-smoke.mjs'
-import { cameraSmoke } from './camera-smoke.mjs'
-import { minimapSmoke } from './minimap-smoke.mjs'
-import { keyboardSmoke } from './keyboard-smoke.mjs'
 import { selectionSmoke } from './selection-smoke.mjs'
 import { measureSelectionPointer } from './selection-perf.mjs'
 import { externalSamples } from './external-samples.js'
 import {filmSmoke} from '../content-host/film-smoke.mjs'
 import {channelSmoke} from '../content-host/channel-smoke.mjs'
-import { checkCameraGeometry } from './camera-geometry-guard.mjs'
-import { checkOpaqueBorderCut } from './clip-negative-guard.mjs'
-import { richTextSmoke } from './rich-text-smoke.mjs'
 import { embedsSmoke, prepareEmbedsProbe } from './embeds-smoke.mjs'
 import { collectAfterEachLoad } from './renderer-memory.mjs'
 import { resolveEmbedUrl } from '../../model/index.js'
 
 import { prepareNodeTextLayout } from '../../server/text-layout.mjs'
-import { measureText, layoutText } from '../../renderer/geometry.js'
-import { textLayoutCorpus } from './text-layout-corpus.js'
-import { caseClock } from './native-part.mjs'
 installCaptureRetry(app)
 // The layout the checks compare Chromium's pages with follows Chromium (#709).
 prepareNodeTextLayout({ engine: 'chromium' })
-const nodeTextCorpus = textLayoutCorpus(measureText, layoutText)
 
 const manifest = JSON.parse(await readFile(process.argv.at(-1), 'utf8'))
-// Each section of the browser regression says how long it took, from opening its window
-// (#368), so the shares can be balanced by what they take on the Mac.
-const clock = caseClock('renderer-smoke')
 collectAfterEachLoad(app)
 const origin = new URL(manifest.url).origin
 if (!origin.startsWith('http://127.0.0.1:')) throw new Error('仅允许本机合成预览。')
@@ -139,43 +126,8 @@ async function run() {
       await writeFile(manifest.result, JSON.stringify({ samples, errors, blocked, runtime: process.versions }, null, 2))
       window.destroy(); app.exit(0); return
     }
-    // Only the 500 count is left here (#709); the rest of the gallery window is gallery-smoke.mjs (#718).
-    for (const count of manifest.counts) {
-      clock.start(`count-${count}`)
-      window = createWindow(count)
-      await window.loadURL(`${manifest.url}/?count=${count}`)
-      const initial = await until(async () => { const value = await state(); if (value?.error) throw new Error(value.error); return value?.ready && value })
-      check(initial.renderedShapes === count && initial.imageCount === count / 5 && initial.decodedImages === count / 5, `元素/图片数量不符：${JSON.stringify(initial)}`)
-      const snapshot = (await window.webContents.capturePage()).toPNG()
-      await writeFile(join(manifest.output, `${count}-elements.png`), snapshot)
-      const cameraGeometry = await checkCameraGeometry(window.webContents, count, { directory: manifest.output, label: `${count}-clip`, failureOnly: true })
-      const opaqueBorderCut = count === 500 ? await checkOpaqueBorderCut(window.webContents, { directory: manifest.output, label: 'opaque-one-css-cut', failureOnly: true }, nativeImage.createFromBuffer) : undefined
-      window.webContents.sendInputEvent({ type: 'mouseWheel', x: 640, y: 400, deltaX: 20, deltaY: 30, canScroll: true })
-      const pan = await until(async () => { const value = await state(); return value.camera.x !== initial.camera.x && value })
-      window.webContents.sendInputEvent({ type: 'mouseWheel', x: 640, y: 400, deltaX: 0, deltaY: -40, modifiers: ['control'], canScroll: true })
-      const zoom = await until(async () => { const value = await state(); return value.camera.z !== pan.camera.z && value })
-      let lifecycle, text, fonts, textLayout, richText, scalingDispatch
-      if (count === 500) {
-        scalingDispatch = await evaluate("import('/tools/renderer-preview/scale-render-probe.js').then(module => module.runScaleRenderProbe())")
-        lifecycle = await evaluate("import('/tools/renderer-preview/probe.js').then(module => module.runLifecycleProbe())")
-        text = await evaluate("import('/tools/renderer-preview/text-probe.js').then(module => module.runTextProbe())")
-        fonts = await evaluate("import('/tools/renderer-preview/font-probe.js').then(module => module.runFontProbe())")
-        textLayout = await evaluate(`import('/tools/renderer-preview/text-layout-probe.js').then(module => module.runTextLayoutProbe(${JSON.stringify(nodeTextCorpus)}))`)
-        richText = await richTextSmoke(window, manifest.output)
-      }
-      const camera = count === 500 ? await cameraSmoke(window, manifest.output) : undefined
-      const selection = count === 500 ? await selectionSmoke(window, manifest.output) : undefined
-      const minimap = count === 500 ? await minimapSmoke(window, manifest.output) : undefined
-      const keyboard = count === 500 ? await keyboardSmoke(window, manifest.output) : undefined
-      const probes = { lifecycle, text, fonts, textLayout, richText, selection, camera, minimap, scalingDispatch, keyboard }
-      samples.push({ count, initial, pan: pan.camera, zoom: zoom.camera, ...probes, cameraGeometry, opaqueBorderCut })
-      console.log(`${count} 元素与 ${initial.decodedImages} 张图片通过；真实滚轮平移/缩放通过。`)
-      window.destroy(); window = undefined
-    }
-    clock.done()
-    check(errors.length === 0 && blocked.length === 0, `浏览器错误：${errors.join('; ')}；外部请求：${blocked.join('; ')}`)
-    await writeFile(manifest.result, JSON.stringify({ samples, errors, blocked, simulated, runtime: process.versions }, null, 2))
-    app.exit(0)
+    // The gallery window of the browser regression is gallery-smoke.mjs, in WebKit (#718).
+    throw new Error(`没有要跑的检查：${Object.keys(manifest).join(', ')}`)
   } catch (error) {
     await writeFile(manifest.result, JSON.stringify({ error: error.stack, samples, errors, blocked, simulated }, null, 2))
     if (window && !window.isDestroyed()) { window.webContents.invalidate(); await writeFile(join(manifest.output, 'failure.png'), (await window.webContents.capturePage()).toPNG()) }
