@@ -75,6 +75,10 @@ export const engineText = Object.freeze({
     tooMany: '正在读取四个书签，请稍后手动刷新。',
     imagesNotSaved: '书签文字已读取，图片未能保存。',
     someImagesNotRead: '书签文字已读取，部分图片未能读取。',
+    // Pasted embed code whose site cannot be embedded: that it became a bookmark, and what then went
+    // wrong reading the page, in one notice (#761).
+    insteadOfEmbed: what => `这个网站不能嵌入，已放成书签；${what}`,
+    unread: '网页的标题和图片没读到。',
     selectOne: '请先结束当前操作并选择一个书签。',
     enterUrl: '请先结束当前操作并填写有效网址。',
     changed: '书签已变化。',
