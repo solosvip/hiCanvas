@@ -9,12 +9,12 @@ import { describeEdit } from '../engine/words.js'
 // Pasted embed code whose site cannot be embedded becomes a bookmark. When the page then cannot be
 // read either, both are said in one notice: before, the second took the first away at once and
 // nothing told that the embed had become a bookmark (#761; one notice chosen by the user, 2026-12-22).
-async function paste(source, { fetchMetadata }) {
+async function paste(source, bookmarkMetadata) {
   const url = 'https://example.invalid/embed'
   // As the host's clipboard gives it (src/new-editor/clipboard-external.js).
   const formats = { kind: 'external-content', placement: 'viewport-page', content: createExternalClipboardContent({ type: 'url', url, source }),
     notice: planUrlInsertion(url, { source }).notice }
-  const f = await creationFixture({ clipboard: { read: async () => formats, write: async () => {} }, bookmarkMetadata: { fetchMetadata } })
+  const f = await creationFixture({ clipboard: { read: async () => formats, write: async () => {} }, bookmarkMetadata })
   try {
     f.interaction.setInputContext({ owner: 'canvas' })
     const notices = [], note = () => { const now = f.interaction.state.get().lastNotice; if (now && now !== notices.at(-1)) notices.push(now) }
@@ -45,4 +45,13 @@ test('网页读到了：只说放成了书签；贴的是普通网址：读不�
   const read = async url => ({ title: '合成标题', description: '', url })
   assert.deepEqual(await paste('iframe', { fetchMetadata: read }), [became])
   assert.deepEqual((await paste('url', { fetchMetadata: refused('target_not_public') })).map(([zh]) => zh), ['此网址不在公开网络上，不能读取信息。'])
+})
+
+test('网页的字读到了、图片没存下或只读到一部分：也接在「已放成书签」后面说，不把它盖掉', async () => {
+  const prepared = media => ({ prepareMetadata: async url => ({ metadata: { title: '合成标题', description: '', url }, media, release: () => {} }) })
+  const last = async media => (await paste('iframe', prepared(media))).at(-1)
+  assert.deepEqual(await last(null), ['这个网站不能嵌入，已放成书签；书签文字已读取，图片未能保存。',
+    'This site can’t be embedded, so it was added as a bookmark. The bookmark’s text was read, but its images couldn’t be saved.'])
+  assert.deepEqual(await last({ image: { status: 'failed' }, favicon: { status: 'absent' } }), ['这个网站不能嵌入，已放成书签；书签文字已读取，部分图片未能读取。',
+    'This site can’t be embedded, so it was added as a bookmark. The bookmark’s text was read, but some of its images couldn’t be.'])
 })
