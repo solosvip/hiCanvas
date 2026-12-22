@@ -9,8 +9,10 @@ import { appError } from '../app-language.js'
 // 'html', its HTML as saved with the board's own pictures written in; 'image', a PNG of it, two pixels
 // to a point (1.5 past 1000 points across, 1 past 1600); 'film', a film's MP4, rendered from its start
 // in a page of its own, `onProgress(0..1)` as it goes. Each is handed to the browser to save under the
-// name of the page's own file, with the format's ending. `host` is the board's element, whose mounted
-// page a picture is taken from; the rest stand in for the browser's in tests.
+// name of the page's own file, with the format's ending. A film is rendered as the page in its own
+// file: an AI's film is kept whole in its shape's url, which the service refuses as an address (#736).
+// `host` is the board's element, whose mounted page a picture is taken from; the rest stand in for the
+// browser's in tests.
 export function createPageExport({
   session, document, host, read = readGeneratedPage, capture = captureGeneratedPage, film = renderCowartFilmMp4, save = saveFile,
 }) {
@@ -26,7 +28,7 @@ export function createPageExport({
       if (shape.meta?.cowartFilm !== true) throw appError('chooseFilm')
       const html = await read(shape, { signal })
       blob = await film({ html, width: Number(shape.props.w), height: Number(shape.props.h), duration: getFilmOptions(shape).duration,
-        onProgress, signal, sourceUrl: shape.props.url })
+        onProgress, signal, sourceUrl: pageAddress(shape) ?? undefined })
     } else blob = new view.Blob([await read(shape, { signal })], { type: 'text/html' })
     const name = pageFileName(shape, { image: 'png', film: 'mp4' }[format] ?? 'html')
     await save(document, blob, name, signal)

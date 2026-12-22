@@ -6,11 +6,16 @@
 //   1. every cloud check on the pull request's last commit passed;
 //   2. the branch's worktree is at that commit with nothing uncommitted, and choosing the
 //      local native checks by the change finds none left to run (#322: they ran and passed
-//      on this code, and all of them passed within 24 hours);
+//      on this code, and all of them passed within 24 hours); or, with --batch, it is a step
+//      of pull requests checked together (#749, below);
 //   3. it adds the entry of its version to 版本管理.md, last in the log, and that version is the
 //      one right after main's (#663: no number skipped, none merged out of turn);
 //   4. main's own full run is not failing (an open main-broken issue, tools/main-alarm.mjs),
 //      or this is the pull request that closes it (#329).
+// --batch <worktree>: several pull requests put together there, one commit for each on top of
+// main in the order they are merged, and the local native checks run once, on the last. Each must
+// then hold, on top of main, exactly what its step holds: so main ends as what was checked. The
+// steps between were not checked here alone; going back is safest to the last of a batch.
 // Before them it names the tickets the pull request mentions and will leave open (#676); that only
 // reminds, and stops nothing.
 // Then it merges (a merge commit, only if the head is still that commit), tags the version,
@@ -58,6 +63,17 @@ export function localVerdict({ worktree, head, oid, dirty, selection }) {
   return null
 }
 
+// A pull request checked together with others (#749): null when it holds exactly what one of the
+// batch's steps holds, and the last step has no local check left to run.
+export function batchVerdict({ worktree, dirty, behind, tree, steps, selection }) {
+  if (behind) return `PR 落后 main ${behind} 个提交：拼在一起验的，要先跟上 main、和拼好的那一步一模一样。`
+  if (dirty) return `拼好的工作区 ${worktree} 有没提交的改动：\n${dirty}`
+  if (!steps.includes(tree)) return `PR 的内容和 ${worktree} 里拼好的哪一步都不一样，那里验过的不能算它的：重新拼，或在它自己的工作区里验。`
+  if (!selection.ids.length) return null
+  const why = selection.lines.map(line => `\n  ${line}`).join('')
+  return `拼好的最后一步还有本机真机检查没跑：${selection.ids.join('、')}。在 ${worktree} 里运行 npm run check:native -- --where local，通过后再合并。${why}`
+}
+
 const newer = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i]; return false }
 const entry = (log, version) => log.split('\n').find(line => line.startsWith(`## v${version}｜`)) ?? null
 // The versions that may follow main's: the next patch, or the next minor or major from zero.
@@ -100,7 +116,8 @@ export function listedSelection(output) {
 }
 
 // run(program, args, { cwd }) → its output; every step goes through it.
-export async function mergePr(number, { run, root, log = console.log, select = worktree => listedSelection(run(process.execPath, ['tools/run-native-checks.mjs', '--where', 'local', '--list'], { cwd: worktree })) }) {
+export async function mergePr(number, { run, root, batch, log = console.log, select }) {
+  select ??= at => listedSelection(run(process.execPath, ['tools/run-native-checks.mjs', '--where', 'local', '--list'], { cwd: at }))
   const json = (program, args, cwd = root) => JSON.parse(run(program, args, { cwd }))
   const pr = json('gh', ['pr', 'view', String(number), '--json',
     'number,state,baseRefName,headRefName,headRefOid,isCrossRepository,mergeable,headRepositoryOwner,statusCheckRollup,closingIssuesReferences,title,body'])
@@ -122,14 +139,24 @@ export async function mergePr(number, { run, root, log = console.log, select = w
   const broken = mainVerdict(json('gh', ['issue', 'list', '--label', 'main-broken', '--state', 'open', '--json', 'number']), closing)
   if (broken) stop(broken)
   const worktree = worktreeOf(run('git', ['worktree', 'list', '--porcelain'], { cwd: root }), pr.headRefName)
-  const local = localVerdict(worktree ? { worktree, oid: pr.headRefOid, head: run('git', ['rev-parse', 'HEAD'], { cwd: worktree }).trim(), dirty: run('git', ['status', '--porcelain'], { cwd: worktree }).trim(), selection: select(worktree) } : {})
+  const local = localVerdict(!worktree ? {} : {
+    worktree, oid: pr.headRefOid, head: run('git', ['rev-parse', 'HEAD'], { cwd: worktree }).trim(),
+    dirty: run('git', ['status', '--porcelain'], { cwd: worktree }).trim(), selection: batch ? { ids: [] } : select(worktree),
+  })
   if (local) stop(local)
   run('git', ['fetch', '-q', 'origin', 'main'], { cwd: root })
+  if (batch) {
+    const ask = (...args) => run('git', args, { cwd: batch }).trim()
+    const behind = Number(ask('rev-list', '--count', `${pr.headRefOid}..origin/main`)), tree = ask('rev-parse', `${pr.headRefOid}^{tree}`)
+    const steps = ask('log', '--first-parent', '--format=%T', 'origin/main..HEAD').split('\n')
+    const together = batchVerdict({ worktree: batch, dirty: ask('status', '--porcelain'), behind, tree, steps, selection: select(batch) })
+    if (together) stop(together)
+  }
   const show = (ref, path) => run('git', ['show', `${ref}:${path}`], { cwd: root })
   const version = JSON.parse(show(pr.headRefOid, 'package.json')).version, notes = show(pr.headRefOid, '版本管理.md')
   const versioned = versionVerdict({ version, mainVersion: JSON.parse(show('origin/main', 'package.json')).version, log: notes, mainLog: show('origin/main', '版本管理.md') })
   if (versioned) stop(versioned)
-  log(`#${number}：云端全绿，本机真机检查已在这份代码上通过，版本 v${version} 已登记。合并…`)
+  log(`#${number}：云端全绿，本机真机检查${batch ? '已和同一批的一起通过' : '已在这份代码上通过'}，版本 v${version} 已登记。合并…`)
   run('gh', ['pr', 'merge', String(number), '--merge', '--match-head-commit', pr.headRefOid, '--subject', `Merge pull request #${number} from ${pr.headRepositoryOwner.login}/${pr.headRefName}`], { cwd: root })
   const merged = json('gh', ['pr', 'view', String(number), '--json', 'state,mergeCommit'])
   if (merged.state !== 'MERGED') stop(`合并后状态是 ${merged.state}。`)
@@ -150,8 +177,14 @@ export async function mergePr(number, { run, root, log = console.log, select = w
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const number = Number(process.argv[2])
-  if (!Number.isInteger(number) || number < 1) { console.error('用法：node tools/merge-pr.mjs <PR 号>'); process.exit(2) }
+  const [given, flag, batch, ...more] = process.argv.slice(2), number = Number(given)
+  if (!Number.isInteger(number) || number < 1 || more.length || flag !== undefined && (flag !== '--batch' || !batch)) {
+    console.error('用法：node tools/merge-pr.mjs <PR 号> [--batch <几张拼在一起、验过的工作区>]')
+    process.exit(2)
+  }
   const run = (program, args, options) => execFileSync(program, args, { encoding: 'utf8', maxBuffer: 64 << 20, stdio: ['ignore', 'pipe', 'pipe'], ...options })
-  try { await mergePr(number, { run, root: process.cwd() }) } catch (error) { console.error(error.stderr ? `${error.message}\n${error.stderr}` : error.message); process.exit(1) }
+  try { await mergePr(number, { run, root: process.cwd(), batch: batch && resolve(batch) }) } catch (error) {
+    console.error(error.stderr ? `${error.message}\n${error.stderr}` : error.message)
+    process.exit(1)
+  }
 }

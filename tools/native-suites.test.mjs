@@ -295,6 +295,15 @@ test('复制图片和打印都只在 WebKit 里准备守卫（#622），Electron
   assert.match(suites, new RegExp(webkitOnly))
 })
 
+test('导出和扁平化的页面只在 WebKit 里开（#719），不再起 Electron', async () => {
+  const read = name => readFile(new URL(`./renderer-preview/${name}`, import.meta.url), 'utf8')
+  for (const name of ['export-check.mjs', 'export-smoke.mjs', 'flatten-check.mjs', 'flatten-smoke.mjs']) {
+    assert.doesNotMatch(await read(name), /from 'electron'|spawnElectron|HICANVAS_TEST_ELECTRON|electron\.mjs/, name)
+  }
+  assert.match(await read('export-check.mjs'), /runWebKitProcess\(/)
+  assert.match(await read('flatten-check.mjs'), /runWebKitSuite\(/)
+})
+
 test('printOnly先装守卫和外壳打印替身；框没守住就拒绝调用，框自己打印和其余打印入口一律拒绝', async () => {
   const selected = selectNativeSuite({ printOnly: true, recordConflictsOnly: true })
   assert.equal(selected.flag, 'printOnly'); assert.equal(selected.key, 'print')

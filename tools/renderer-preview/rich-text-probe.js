@@ -4,6 +4,8 @@ import { createCanvasSnapshot, createCanvasStore } from '../../model/index.js'
 import { executeCanvasCommands } from '../../engine/index.js'
 import { canvasFontStyle, mountCanvasRenderer, renderCanvasExport } from '../../renderer/index.js'
 import { getShapeTextLayout, textLayout } from '../../renderer/geometry.js'
+import { hasRightToLeft } from '../../renderer/text-bidi.js'
+import { textEngine } from '../../renderer/text-measure.js'
 import { canvasTextExtensions } from '../../renderer/text-schema.js'
 import { createTextEditingView } from '../../renderer/text-editing-view.js'
 import { richAligns, richCases, richFonts, richSamples, richTextCorpus, richWrapSamples } from './rich-text-corpus.js'
@@ -15,6 +17,14 @@ const trimmed = text => text.replace(/[ \t\n]+$/u, '')
 // A heading may not open a list item, so the editor never opens this record.
 const refused = new Set(['itemHeading'])
 
+// WebKit rounds the boxes of a range to whole pixels, more than once in a line that is itself
+// between two: letters were read up to 2.41 px apart where they are painted alike. They are held to
+// that, and the ends of every line, which it gives exactly, to `endLimits` (#709).
+const letterLimits = () => textEngine() === 'webkit' ? { along: 2.5, vertical: 1.01 } : { along: 0.2, vertical: 0.05 }
+// A line that begins inside a word: the editor's letters there keep the shapes they have within the
+// word, the hand-drawn font's depend on their neighbours (up to 1.17 px), and the board's stand alone.
+const endLimits = { whole: 0.2, cut: 1.25 }
+
 function boardOf(items) {
   const { snapshot } = executeCanvasCommands(createCanvasSnapshot(), items.map(({ command }) => command))
   for (const { command, richText } of items) snapshot.store[command.id].props = { ...snapshot.store[command.id].props, richText }
@@ -22,19 +32,49 @@ function boardOf(items) {
   return { snapshot, store }
 }
 
+const notLetters = '[data-text-marker],[data-text-underline],[data-text-outline-copy],tspan[fill="none"]'
+function textNodes(root) {
+  const found = [], walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+  while (walker.nextNode()) if (!walker.currentNode.parentElement.closest(notLetters)) found.push(walker.currentNode)
+  return found
+}
+
 // Boxes of the visible letters of one element, from left to right.
 function letters(root) {
-  const found = [], walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
-  while (walker.nextNode()) {
-    const node = walker.currentNode
-    if (node.parentElement.closest('[data-text-marker],[data-text-underline],tspan[fill="none"]')) continue
+  const found = []
+  for (const node of textNodes(root)) {
+    // Of letters in a picture a range has neither top nor height in WebKit: their text element has.
+    const picture = textEngine() === 'webkit' && node.parentElement.namespaceURI.endsWith('svg') && startOf(node)
     for (const { segment, index } of graphemeSegments(node.data)) {
       const range = document.createRange(); range.setStart(node, index); range.setEnd(node, index + segment.length)
       const boxes = [...range.getClientRects()], box = boxes.filter(rect => rect.width).at(-1) || boxes.at(-1)
-      if (box) found.push({ text: segment, left: box.left, right: box.right, top: box.top, height: box.height })
+      const { top, height } = picture || box || {}
+      if (box) found.push({ text: segment, left: box.left, right: box.right, top, height })
     }
   }
   return found
+}
+// Where the first letter of a piece of text in a picture stands. The place of the letters after it is
+// told without kerning, and of right-to-left ones in the order they are written: not used here.
+function startOf(node) {
+  const text = node.parentElement, matrix = text.getScreenCTM(), { x, y, height } = text.getExtentOfChar(0)
+  const from = new DOMPoint(x, y).matrixTransform(matrix), to = new DOMPoint(x, y + height).matrixTransform(matrix)
+  return { left: from.x, right: NaN, top: from.y, height: to.y - from.y }
+}
+
+// Where the text of an element begins and ends on each of its rows; of a picture, only where it
+// begins. An element's own boxes are exact, so every piece of text is given one: whoever calls is
+// done with the element.
+function rowEnds(root, rowOf = () => 0) {
+  const rows = [], picture = root.namespaceURI.endsWith('svg'), boxes = picture ? textNodes(root).map(startOf) : textNodes(root).flatMap(node => {
+    const span = document.createElement('span'); node.replaceWith(span); span.append(node)
+    return [...span.getClientRects()].filter(box => box.width)
+  })
+  for (const box of boxes) {
+    const row = rows[rowOf(box)] ??= { left: Infinity, right: -Infinity }
+    row.left = Math.min(row.left, box.left); row.right = Math.max(row.right, box.right)
+  }
+  return rows
 }
 const visible = list => list.filter(letter => !ignorable.test(letter.text)).sort((a, b) => a.left - b.left || a.right - b.right)
 const areas = nodes => nodes.flatMap(node => [...node.getClientRects()]).filter(rect => rect.width > 0.01).map(({ x, y, width, height }) => ({ x, y, w: width, h: height })).sort((a, b) => a.y - b.y || a.x - b.x)
@@ -63,8 +103,14 @@ function edited(shape, store, host, refuses) {
   for (const block of node.querySelectorAll('p,h1,h2,h3,h4,h5,h6')) {
     const frame = block.getBoundingClientRect(), height = Number.parseFloat(getComputedStyle(block).lineHeight), count = Math.max(1, Math.round(frame.height / height))
     const rows = Array.from({ length: count }, () => [])
-    for (const letter of letters(block)) rows[Math.min(count - 1, Math.max(0, Math.round((letter.top + letter.height / 2 - frame.y - height / 2) / height)))].push(letter)
-    for (const row of rows) lines.push({ text: trimmed(row.map(letter => letter.text).join('')), letters: visible(row) })
+    const rowOf = box => Math.min(count - 1, Math.max(0, Math.round((box.top + box.height / 2 - frame.y - height / 2) / height)))
+    for (const letter of letters(block)) rows[rowOf(letter)].push(letter)
+    const ends = rowEnds(block, rowOf)
+    rows.forEach((row, i) => {
+      const text = row.map(letter => letter.text).join('')
+      const before = i ? rows[i - 1].map(letter => letter.text).join('') : ' '
+      lines.push({ text: trimmed(text), spaced: text !== text.trim(), cut: !/\s$/u.test(before), letters: visible(row), ends: ends[i] })
+    })
   }
   const result = { layout, lines, marks: areas([...node.querySelectorAll('mark')]), height: node.getBoundingClientRect().height }
   view?.dispose(); node.remove()
@@ -76,7 +122,9 @@ function edited(shape, store, host, refuses) {
 export async function runRichTextProbe(expectedCorpus) {
   const corpus = richTextCorpus({ textLayout, getShapeTextLayout })
   check(JSON.stringify(corpus) === JSON.stringify(expectedCorpus), '浏览器与Node的带格式文字排版未逐位相同')
-  const counts = { cases: 0, lines: 0, letters: 0, marks: 0 }, worst = { board: 0, svg: 0, vertical: 0, height: 0, mark: 0, snappedMark: 0 }, failures = []
+  const counts = { cases: 0, lines: 0, letters: 0, marks: 0 }, failures = []
+  const worst = { board: 0, svg: 0, vertical: 0, height: 0, mark: 0, snappedMark: 0, ends: 0 }
+  const limits = letterLimits()
   const measure = (name, value, limit, label) => { worst[name] = Math.max(worst[name], value); if (value > limit) failures.push(label()) }
   function compareLine(name, where, expected, actual, offset, vertical) {
     const order = list => list.map(letter => letter.text).join('')
@@ -84,8 +132,8 @@ export async function runRichTextProbe(expectedCorpus) {
     expected.forEach((letter, i) => {
       counts.letters++
       const x = actual[i].left - offset.x, y = actual[i].top - offset.y, label = () => `${where}${name}「${letter.text}」${letter.left},${letter.top} / ${x},${y}`
-      measure(name, Math.abs(letter.left - x), 0.2, label)
-      if (vertical) measure('vertical', Math.abs(letter.top - y), 0.05, label)
+      measure(name, Math.abs(letter.left - x), limits.along, label)
+      if (vertical) measure('vertical', Math.abs(letter.top - y), limits.vertical, label)
     })
   }
   function compareShape(where, shape, store, host, svg, offset, refuses) {
@@ -101,6 +149,14 @@ export async function runRichTextProbe(expectedCorpus) {
       const own = visible(letters(painted[i]))
       compareLine('board', where, line.letters, own, { x: 0, y: 0 }, true)
       compareLine('svg', where, own, visible(letters(exported[i])), offset, false)
+      if (textEngine() !== 'webkit' || line.spaced || !line.ends) return
+      // Spaces at the end of a line hang over it in the editor and are not drawn on the board.
+      const mine = rowEnds(painted[i])[0], drawn = rowEnds(exported[i])[0], width = ({ left, right }, x = 0) => `${left - x}～${right - x}`
+      const picture = bounds => Number.isNaN(bounds.right)
+      if (hasRightToLeft(texts[i]) && (picture(mine) || picture(drawn))) return
+      const apart = (a, b, x = 0) => Math.max(Math.abs(a.left - b.left + x), Math.abs(a.right - b.right + x) || 0)
+      measure('ends', apart(line.ends, mine), endLimits[line.cut ? 'cut' : 'whole'], () => `${where}画板行首尾「${texts[i]}」${width(line.ends)} / ${width(mine)}`)
+      measure('ends', apart(mine, drawn, offset.x), endLimits.whole, () => `${where}导出行首尾「${texts[i]}」${width(mine)} / ${width(drawn, offset.x)}`)
     })
     const board = areas([...node.querySelectorAll('[data-text-highlight],[data-text-line] span,[data-note-line] span')].filter(item => item.style.background || item.namespaceURI.endsWith('svg')))
     const drawn = areas([...group.querySelectorAll('[data-text-highlight]')]).map(rect => ({ ...rect, x: rect.x - offset.x, y: rect.y - offset.y }))
