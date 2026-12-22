@@ -229,3 +229,27 @@ test('时限只能调短不能调长，非法值按默认；正常文件不受�
   assert.match(result.stdout, /看门狗：最慢的测试文件是 .*fine\.mjs，约 [\d.]+ 秒（单个文件时限 300 秒）/)
   assert.equal(/卡在退出阶段|超过单个文件时限/.test(result.stdout + result.stderr), false)
 })
+
+// #756: a failure nobody waited for surfaces after its test has passed, and the force exit ended
+// the process before it did, so the whole run stayed green. Each of these passed that way.
+const late = {
+  '没等的异步回调里断言失败': `test('以为测了取消', () => { (async () => { assert.equal(1, 2, 'late-assert') })() })`,
+  '过一会儿定时器里才抛错': `test('以为测了定时的一步', () => { setTimeout(() => { throw new Error('late-timer') }, 200) })`,
+  '测试文件自己的收尾里没等的失败': `after(() => { (async () => { await null; throw new Error('late-cleanup') })() })
+    describe('套件', () => { test('本身是过的', () => {}) })`,
+}
+for (const [shape, body] of Object.entries(late)) test(`测试结束后才报的错整轮报红，并说出是哪一条：${shape}（#756）`, t => {
+  const file = fixture(t)('late.mjs', `import test, { after, describe } from 'node:test'; import assert from 'node:assert/strict'\n${body}`)
+  const result = run([entry, file], { timeout: 20000 })
+  assert.equal(result.status, 1, result.stdout + result.stderr)
+  assert.match(result.stdout + result.stderr, /没人接住的错误[^\n]*late-(assert|timer|cleanup)/)
+})
+
+test('测完还挂着长定时器、或把定时器换成假的：不算错，也不一直等（#756）', t => {
+  const make = fixture(t)
+  const lingering = make('lingering.mjs', `import test from 'node:test'; test('过', () => { setTimeout(() => {}, 60000) })`)
+  const mocked = make('mocked.mjs', `import test, { mock } from 'node:test'; mock.timers.enable({ apis: ['setTimeout', 'setImmediate'] })
+    test('过', () => { setTimeout(() => { throw new Error('never') }, 5) })`)
+  const result = run([entry, lingering, mocked], { timeout: 20000 })
+  assert.equal(result.status, 0, result.stdout + result.stderr)
+})
