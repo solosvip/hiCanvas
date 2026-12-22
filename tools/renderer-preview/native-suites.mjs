@@ -35,8 +35,6 @@ import { keyboardSmoke } from './keyboard-smoke.mjs'
 import { minimapSmoke } from './minimap-smoke.mjs'
 import { handleSmoke } from './handle-smoke.mjs'
 import { cameraSmoke } from './camera-smoke.mjs'
-import { createGistFixtureAdapter } from './gist-fixtures.mjs'
-import { gistSecuritySmoke } from './gist-security-smoke.mjs'
 import { bookmarkMediaSmoke, prepareBookmarkMediaProbe } from './bookmark-media-smoke.mjs'
 
 const sample = (key, run, args = () => []) => ({
@@ -111,9 +109,21 @@ const suites = [
     reportBefore: ['pid', 'fingerprint'], guardKey: 'native',
     guardCalls: context => context.prepared.blocked,
   }),
-  // Its existing branch owns clipboard proofs and its richer report. Register
-  // the optional Gist extension here without migrating that control flow.
-  { ...legacy('embedsOnly'), windowAdapter: createGistFixtureAdapter, gist: gistSecuritySmoke },
+  // In WebKit only (#622, #717): its window is opened and guarded by its preparation (embeds-smoke.mjs);
+  // its Gist walk opens a side window of its own that counts every request (an audit).
+  suite('embedsOnly', 'embeds', 'gallery=embed-editing&edgeScrolling=0', [{
+    embeds: async context => {
+      const { embedsSmoke } = await import('./embeds-smoke.mjs'), { gistSecuritySmoke } = await import('./gist-security-smoke.mjs')
+      return embedsSmoke(context.window, context.manifest.output, context.prepared, { createWindow: context.createWindow, runGist: gistSecuritySmoke })
+    },
+  }], {
+    open: async context => {
+      const prepared = await (await import('./embeds-smoke.mjs')).prepareEmbedsCheck(context)
+      return { window: prepared.window, prepared }
+    },
+    reportBefore: ['pid', 'fingerprint'], guardKey: 'native',
+    guardCalls: context => context.prepared.blocked,
+  }),
   // In WebKit only (#622): its window is opened and guarded by its preparation (bookmark-media-smoke.mjs).
   suite('bookmarkMediaOnly', 'bookmark-media', 'gallery=bookmark-media&edgeScrolling=0', [sample('bookmarkMedia', bookmarkMediaSmoke, context => [context.prepared])], {
     ...source, reportBefore: ['pid'],

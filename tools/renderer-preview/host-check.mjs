@@ -82,9 +82,10 @@ try {
   assert.equal(code, 0, `宿主检查失败，见 ${output}：${report.error || ''}`)
   assert.deepEqual(report.errors, [])
   // The service's answers to the edit stuck in a conflict (409) and to the board deleted while open
-  // (410), as WebKit notes them; no other answer fails.
+  // (410), as WebKit notes them; no other answer fails. The 410 is there when the page read the
+  // board after being told of the deletion (#711).
   const answered = [...new Set(report.failedLoads.map(text => text.match(/status of (\d+)/)?.[1] ?? text))].sort()
-  assert.deepEqual(answered, ['409', '410'], report.failedLoads.join('\n'))
+  assert.deepEqual(answered, report.deleted.asked ? ['409', '410'] : ['409'], report.failedLoads.join('\n'))
   // Opening the page binds the board (twice: development mounts twice); nothing else is written.
   assert.ok(report.openWrites.length && report.openWrites.every(write => write === 'POST /api/conversations/open'), report.openWrites.join())
   const { selection, beside, reopened, ...newEditor } = report.newEditor
@@ -183,7 +184,8 @@ try {
   // Someone else's change shows at once, and the board deleted elsewhere while it is open takes
   // the window to the start page, which says so (H16).
   assert.equal(report.live, 40)
-  assert.deepEqual(report.deleted, { home: '画板已删除', editor: 0 })
+  const { asked, ...deletedBoard } = report.deleted
+  assert.deepEqual(deletedBoard, { home: '画板已删除', editor: 0, service: 410 }, `删除后页面读了 ${asked} 次画板`)
   // #400: pictures chosen with ⌘U, dropped and pasted land where the old app puts them, told by
   // the top left corners of the 64 by 48 pictures: one dropped is centred where it is let go, two
   // side by side; chosen and pasted ones go to the middle of the view. The chooser is the old one's.
