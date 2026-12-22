@@ -155,6 +155,8 @@ test('页面里的忙完判断：没事就很快放行；等得到的定时器�
 
 test('页面里的忙完判断：按原来的时间表早该到点的定时器，读页面和给输入之前先让它到点（#733）', async () => {
   const { window, settle, pay, pass } = fakePage()
+  // Told its saving once already, so it is not a page just loaded.
+  await settle(100)
   // A hint after 700 ms: a wait of 300 does not reach it, what comes between and after on the old clock does.
   let hint = false
   window.setTimeout(() => { hint = true }, 700)
@@ -169,6 +171,14 @@ test('页面里的忙完判断：按原来的时间表早该到点的定时器�
   window.setTimeout(() => { late = true }, 700)
   assert.equal(await pay(600), 0)
   assert.ok(!late)
+})
+
+test('页面里的忙完判断：刚载入的页面不欠之前页面省下的时间（#733）', async () => {
+  // Set before the page was ever told a saving: the page was just loaded again, the saving is from before it.
+  const { window, pay, settle } = fakePage()
+  window.setTimeout(() => {}, 9000)
+  assert.equal(await pay(60000), 0, '九秒后才到点的定时器不该被当成早该到了')
+  assert.ok(await settle(250, {}, 60000) <= 272)
 })
 
 test('页面里的忙完判断：正等着请求时不为到点的定时器多等，页面照它在等的样子读（#733）', async () => {

@@ -11,8 +11,9 @@ export const quiet = 80
 export const pendingScript = `(() => {
   if (window !== window.top) return
   const due = new Map(), asked = new Set(), set = window.setTimeout, clear = window.clearTimeout, ask = window.fetch
-  // behind: the saving as it stood when a timer was set, which that timer is not ahead by.
-  let last = performance.now(), behind = 0, leaving = false
+  // behind: the saving as it stood when a timer was set, which that timer is not ahead by. Not yet told it (a page
+  // just loaded), a timer takes what it is told first.
+  let last = performance.now(), behind, leaving = false
   const stir = () => { last = performance.now() }
   window.addEventListener('beforeunload', () => { leaving = true })
   window.setTimeout = (run, ms, ...rest) => {
@@ -30,6 +31,10 @@ export const pendingScript = `(() => {
   const asking = () => [...asked].some(one => performance.now() - one.at < 2000)
   // Due by end, or within what has been saved since it was set.
   const owed = (end, saved) => [...due.values()].some(timer => timer.at <= end + Math.max(0, saved - timer.behind))
+  const told = saved => {
+    behind = saved
+    for (const timer of due.values()) timer.behind ??= saved
+  }
   // Until nothing is owed at end and the page is done, or until cap (longer only for what is owed).
   const wait = (quiet, saved, most, end, cap) => new Promise(done => {
     const start = performance.now()
@@ -52,13 +57,13 @@ export const pendingScript = `(() => {
   })
   // A wait of most ms.
   window.__settle = (most, quiet, saved) => {
-    behind = saved
+    told(saved)
     const by = performance.now() + most
     return wait(quiet, saved, most, by, by)
   }
   // Before a look or an input. A request still unanswered is left so: the page is read as it waits.
   window.__pay = (quiet, saved) => {
-    behind = saved
+    told(saved)
     const now = performance.now()
     return owed(now, saved) && !asking() ? wait(quiet, saved, 0, now, now + saved) : Promise.resolve()
   }
