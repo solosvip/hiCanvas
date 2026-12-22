@@ -66,16 +66,6 @@
       }
     },
     {
-      "why": "按钮行在不动的指针下面挪了位置后，新内核要等指针动一下才换悬停的样子（旧内核马上换）",
-      "light": {
-        "/chosen/reference/background-color": "rgb(237, 239, 242)",
-        "/chosen/reference/border": "0px none rgb(111, 119, 132)",
-        "/chosen/reference/color": "rgb(111, 119, 132)",
-        "/chosen/reference/icon/color": "rgb(111, 119, 132)",
-        "/chosen/reference/outline": "rgb(111, 119, 132) none 3px"
-      }
-    },
-    {
       "why": "影片样式小图标停着时：旧内核读成 none，新内核读成原样不动的变换矩阵，画出来一样",
       "both": {
         "/afterSent/film/styles/4/icon/rest/1/transform": "matrix(1, 0, 0, 1, 0, 0)",

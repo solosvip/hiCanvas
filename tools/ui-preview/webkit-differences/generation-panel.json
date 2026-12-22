@@ -48,22 +48,6 @@
         "/running/prompt/cursor": "auto",
         "/sending/prompt/cursor": "auto"
       }
-    },
-    {
-      "why": "按钮行在不动的指针下面挪了位置后，新内核要等指针动一下才换悬停的样子（旧内核马上换）",
-      "light": {
-        "/chosen/reference/background-color": "rgb(237, 239, 242)",
-        "/chosen/reference/border": "0px none rgb(111, 119, 132)",
-        "/chosen/reference/color": "rgb(111, 119, 132)",
-        "/chosen/reference/icon/color": "rgb(111, 119, 132)",
-        "/chosen/reference/outline": "rgb(111, 119, 132) none 3px",
-        "/pasted/previews/0/remove/background-color": "rgb(255, 255, 255)",
-        "/pasted/reference/background-color": "rgb(237, 239, 242)",
-        "/pasted/reference/border": "0px none rgb(111, 119, 132)",
-        "/pasted/reference/color": "rgb(111, 119, 132)",
-        "/pasted/reference/icon/color": "rgb(111, 119, 132)",
-        "/pasted/reference/outline": "rgb(111, 119, 132) none 3px"
-      }
     }
   ]
 }

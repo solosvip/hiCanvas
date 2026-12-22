@@ -1,12 +1,6 @@
 {
   "groups": [
     {
-      "why": "Mac 上新内核点发送按钮不把焦点给按钮（和 Safari 一样），焦点留在正在打字的输入框里",
-      "both": {
-        "/refused/focus": "自定义提示词"
-      }
-    },
-    {
       "why": "Mac 上新内核点按钮不把焦点给按钮（和 Safari 一样），焦点留在页面上",
       "both": {
         "/chosen/focus": "body",
@@ -48,16 +42,6 @@
         "/running/prompt/cursor": "auto",
         "/sending/prompt/cursor": "auto",
         "/waiting/prompt/cursor": "auto"
-      }
-    },
-    {
-      "why": "按钮行在不动的指针下面挪了位置后，新内核要等指针动一下才换悬停的样子（旧内核马上换）",
-      "light": {
-        "/chosen/reference/background-color": "rgb(237, 239, 242)",
-        "/chosen/reference/border": "0px none rgb(111, 119, 132)",
-        "/chosen/reference/color": "rgb(111, 119, 132)",
-        "/chosen/reference/icon/color": "rgb(111, 119, 132)",
-        "/chosen/reference/outline": "rgb(111, 119, 132) none 3px"
       }
     }
   ]

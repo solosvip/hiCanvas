@@ -172,9 +172,13 @@ export async function readGenerationPanel(driver, { theme, out = {} }) {
   await steps.key('Enter', 8)
   out.letters = await settle()
   // 参考图: the file chooser it opens, pictures chosen in it, then something else.
-  await steps.choose(await point('选择参考图'))
+  const add = await point('选择参考图')
+  await steps.choose(add)
   out.chooser = await driver.run('window.__chooser')
   await driver.run('window.__choose(2, "image/png")')
+  // The row has moved under a still pointer: stirred where it is, as the old one showed that at once and WebKit
+  // does only now and then until the pointer moves (#716).
+  await steps.move(add)
   out.chosen = await settle()
   out.hoverRemove = await hover('移除参考图 1')
   await steps.choose(await point('移除参考图 1'))
@@ -182,8 +186,10 @@ export async function readGenerationPanel(driver, { theme, out = {} }) {
   await driver.run('window.__choose(1, "text/plain")')
   out.notPicture = await settle()
   // Pasted: one, taken out; then eleven at once, one more than it holds; a letter clears the warning.
-  await steps.choose(await point('移除参考图 1'))
+  const off = await point('移除参考图 1')
+  await steps.choose(off)
   await driver.run('window.__paste(1)')
+  await steps.move(off)
   out.pasted = await settle()
   await driver.run('window.__paste(11)')
   out.tooMany = await settle()

@@ -1,3 +1,4 @@
+import { happenedAt } from './input.js'
 import { matchesCanvasShortcut } from './shortcuts.js'
 
 // Shared editor input policy. The 400ms / 16 screen-CSS-pixel limits come
@@ -32,7 +33,9 @@ export function createClickCounter() {
       return result
     }
     if (input.type === 'pointer_down') {
-      const consecutive = previous && input.time - previous.time <= 400 && Math.hypot(input.point.x - previous.point.x, input.point.y - previous.point.y) < 16 && input.button === previous.button && input.pointerType === previous.pointerType
+      const consecutive = previous && happenedAt(input) - happenedAt(previous) <= 400
+        && Math.hypot(input.point.x - previous.point.x, input.point.y - previous.point.y) < 16
+        && input.button === previous.button && input.pointerType === previous.pointerType
       const clickCount = consecutive ? previous.clickCount + 1 : 1
       previous = { ...input, point: { ...input.point }, clickCount }
       pressed.set(input.pointerId, { point: { ...input.point }, clickCount })

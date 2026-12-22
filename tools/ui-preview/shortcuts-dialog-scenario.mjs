@@ -20,7 +20,7 @@ function dialogReading(t) {
   const css = (e, names) => Object.fromEntries(names.map(name => [name, getComputedStyle(e).getPropertyValue(name)]))
   const header = d.children[0], body = d.children[1], title = header.querySelector('h2'), close = header.querySelector('button')
   const groups = [...body.children], first = groups[0], heading = first.querySelector('h2'), keys = first.querySelector('kbd')
-  const row = keys.closest('.tlui-shortcuts-dialog__key-pair, .ui-shortcuts-row'), words = row.firstElementChild
+  const row = keys.closest('.ui-shortcuts-row'), words = row.firstElementChild
   const text = ['color', 'font-size', 'font-weight', 'line-height']
   return {
     box: t.box(d).map(round), overlay: css(d.parentElement, ['background-color']),

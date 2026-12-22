@@ -9,6 +9,7 @@ import {checkContentIsolation} from './check-content-isolation.mjs'
 import { checkIconLibrary, checkIconSources } from './check-icon-library.mjs'
 import { checkImportCycles } from './check-import-cycles.mjs'
 import { checkVisibleChinese } from './check-language.mjs'
+import { checkOldClasses } from './check-old-classes.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const staged = process.argv.includes('--staged')
@@ -204,6 +205,7 @@ try {
   if (contents.has('package.json')) errors.push(...checkIconLibrary(JSON.parse(contents.get('package.json'))))
   errors.push(...checkIconSources(files, contents))
   errors.push(...checkVisibleChinese(files, contents))
+  errors.push(...checkOldClasses(contents))
   if (files.includes('tools/check-restricted-imports.mjs')) {
     try {
       execFileSync(process.execPath, ['tools/check-restricted-imports.mjs', ...(staged ? ['--staged'] : []), ...(baseline ? ['--base', baseline] : [])], { cwd: root, stdio: 'pipe' })

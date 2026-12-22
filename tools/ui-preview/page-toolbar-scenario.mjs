@@ -156,7 +156,13 @@ export async function readPageToolbar(driver, { theme = 'light' } = {}) {
   r.filmMenu = await menu()
   await pressExport()
   r.filmHtml = await exported('导出为 HTML')
+  // The film's page is refused a place to run in, for this one export, so the box saying why can be read:
+  // the old one was refused it by a bug since mended (#736), and its readings hold that box.
+  await driver.run(`(() => { const real = window.__unrefused = window.fetch
+    window.fetch = (url, options) => String(url).endsWith('/api/content-host/instances') && options?.method === 'POST'
+      ? Promise.resolve(new Response('{}', { status: 403 })) : real.call(window, url, options) })()`)
   r.filmVideo = await exported('导出为影片')
+  await driver.run('void (window.fetch = window.__unrefused)')
   // The box saying why stays while the film is chosen; another choice takes it away.
   await choose(away); await choose(film); await steps.move(away); await still(driver)
   r.filmAgain = [await page('t => t.failure()'), await button()]

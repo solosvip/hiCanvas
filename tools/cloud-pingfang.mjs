@@ -3,10 +3,10 @@
 // of it, as named with its checksum in macOS's font catalog (com_apple_MobileAsset_Font8), and installs it
 // where a Mac keeps it.
 import { execFileSync } from 'node:child_process'
-import { createHash } from 'node:crypto'
 import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { downloadChecked } from './cloud-pingfang-download.mjs'
 
 // It writes among the system's fonts: never on the Mac the work is done on.
 if (!process.env.GITHUB_ACTIONS) throw new Error('只在 GitHub 的机器上跑：它往系统字体目录里装字体。')
@@ -15,10 +15,7 @@ const url = 'https://updates.cdn-apple.com/2025/mobileassets/072-04650/9FABB3FE-
   + 'com_apple_MobileAsset_Font8/3e99191bcfad76a1b28ab8410e037db50a26d721.zip'
 const sha1 = '8b85010759d49d3e06b66d73df2a7ff52510ab74'
 
-const response = await fetch(url)
-if (!response.ok) throw new Error(`下载苹方失败：${response.status}`)
-const bytes = Buffer.from(await response.arrayBuffer())
-if (createHash('sha1').update(bytes).digest('hex') !== sha1) throw new Error('下载到的苹方和记下的校验值不一致。')
+const bytes = await downloadChecked(url, sha1)
 const work = mkdtempSync(join(tmpdir(), 'pingfang-')), archive = join(work, 'font.zip')
 writeFileSync(archive, bytes)
 execFileSync('unzip', ['-q', archive, '-d', join(work, 'asset')])

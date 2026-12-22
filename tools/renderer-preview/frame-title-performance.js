@@ -46,7 +46,10 @@ export async function runTitleFrames({ hidden = false, frames = 120, prepared = 
     if (element.matches('[data-frame-title]') && record.attributeName === 'style') titleWidthWrites++
     // A frame's line is one screen pixel at any zoom; it follows by its style alone.
     const line = record.type === 'attributes' && record.attributeName === 'style' && element.matches('[data-frame-line]')
-    if (!line && !element.closest('[data-frame-title-root]') && !element.matches('[data-renderer-world], [data-canvas-overlays]')) changes.add(element.closest('[data-shape-id]')?.dataset.shapeId || element.tagName)
+    const moved = element.matches('[data-renderer-carrier], [data-renderer-world], [data-canvas-overlays]')
+    if (!line && !moved && !element.closest('[data-frame-title-root]')) {
+      changes.add(element.closest('[data-shape-id]')?.dataset.shapeId || element.tagName)
+    }
   }))
   observer.observe(workload.host, { attributes: true, childList: true, characterData: true, subtree: true })
   const times = []
