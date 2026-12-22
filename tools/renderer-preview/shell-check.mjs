@@ -5,6 +5,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSyn
 import { userInfo } from 'node:os'
 import { join } from 'node:path'
 import { shellBoard } from './shell-board.mjs'
+import { checkUnsaved, refusableSaves } from './shell-unsaved.mjs'
 import { attackServer, writeAttackFiles } from '../content-host/attack-pages.mjs'
 import { menuTemplate } from '../../desktop/menu.mjs'
 import { desktopWords } from '../../desktop/words.mjs'
@@ -15,7 +16,7 @@ import { desktopWords } from '../../desktop/words.mjs'
 // active one, a crash ending it quietly). What the WebKit pages of #618 cannot show: the window, the
 // menu, a hicanvas: link, the page's bridge to the shell, the dialogs and panels it shows over the board,
 // the addresses it hands to the browser, the board's print, and the board saved before the window closes
-// or the app quits.
+// or the app quits (./shell-unsaved.mjs: what happens while it cannot be).
 // The keyboard, the mouse wheel and the trackpad are ./shell-input-check.mjs's.
 // A slow local service, while `slow` is set: each board save held this long, and dropped when what sent
 // it has gone meanwhile. A shell that quits or closes the window without waiting for the save loses it.
@@ -28,7 +29,9 @@ const holdSaves = (request, response, next) => {
   setTimeout(() => gone ? request.socket.destroy() : next(), SLOW_MS)
 }
 const slowSaves = { name: 'shell-check-slow-saves', enforce: 'pre', configureServer: server => { server.middlewares.use(holdSaves) } }
-const it = await shellBoard({ name: 'shell-check', port: Number(process.env.HICANVAS_SHELL_PORT || 43472), title: '合成外壳检查', plugins: [slowSaves] })
+const refusable = refusableSaves()
+const port = Number(process.env.HICANVAS_SHELL_PORT || 43472), plugins = [slowSaves, refusable.plugin]
+const it = await shellBoard({ name: 'shell-check', port, title: '合成外壳检查', plugins })
 const { output, until, canvasWindow } = it, report = {}
 let attack
 // Where a shape's top left is drawn in the page, as the view opened (the board at 100%, its origin at the page's).
@@ -261,6 +264,10 @@ try {
   assert.deepEqual(report.savedOnClose, [440, 200], '关窗前那一下拖动没存上')
   report.closeEvents = told()
   assert.deepEqual(report.closeEvents, [], '关窗时外壳报了错')
+
+  // And when the board cannot be saved at all (./shell-unsaved.mjs): nothing goes through until it is.
+  report.unsaved = await checkUnsaved(it, refusable)
+  shell = it.shell
 
   // A crash of the development shell in a check ends it quietly (ControlSystem.swift): 128 and the signal,
   // its line said, and no report kept or reopening asked on the person's screen. The app, with no
