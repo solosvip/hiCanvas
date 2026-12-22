@@ -15,6 +15,11 @@ export const pendingScript = `(() => {
   // just loaded), a timer takes what it is told first.
   let last = performance.now(), behind, leaving = false
   const stir = () => { last = performance.now() }
+  // A request held back until released, so that what the page shows while it waits is read every time.
+  let hold = null
+  const held = []
+  window.__hold = part => { hold = part }
+  window.__release = () => { hold = null; held.splice(0).forEach(go => go()) }
   window.addEventListener('beforeunload', () => { leaving = true })
   window.setTimeout = (run, ms, ...rest) => {
     if (typeof run !== 'function') return set.call(window, run, ms, ...rest)
@@ -26,7 +31,8 @@ export const pendingScript = `(() => {
   window.fetch = (...args) => {
     const one = { at: performance.now() }
     asked.add(one); stir()
-    return ask.apply(window, args).finally(() => { asked.delete(one); stir() })
+    const send = () => ask.apply(window, args).finally(() => { asked.delete(one); stir() })
+    return hold && String(args[0]?.url ?? args[0]).includes(hold) ? new Promise(go => held.push(go)).then(send) : send()
   }
   const asking = () => [...asked].some(one => performance.now() - one.at < 2000)
   // Due by end, or within what has been saved since it was set.

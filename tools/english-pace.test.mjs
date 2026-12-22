@@ -204,6 +204,20 @@ test('页面里的忙完判断：正等着请求时不为到点的定时器多�
   assert.ok(await settle(250, {}, 900) <= 272)
 })
 
+test('页面里按住的请求放行之后才发出去，按住期间算还没答复（#733）', async () => {
+  const { window, settle, answer } = fakePage()
+  window.__hold('/api/images/results')
+  let answered = false
+  window.fetch('/api/images/results').then(() => { answered = true })
+  assert.ok(await settle(400) >= 400, '按住时算还在请求')
+  assert.throws(answer, '还没发出去')
+  window.__release()
+  await new Promise(setImmediate)
+  answer()
+  await new Promise(setImmediate)
+  assert.ok(answered)
+})
+
 test('页面里的忙完判断：页面正要换走时不放行（#733）', async () => {
   const { settle, heard } = fakePage()
   heard.beforeunload()
