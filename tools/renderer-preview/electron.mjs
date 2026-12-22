@@ -17,7 +17,6 @@ import { measureSelectionPointer } from './selection-perf.mjs'
 import { externalSamples } from './external-samples.js'
 import { imageSmoke } from './image-smoke.mjs'
 import { prepareVideoProbe, videoSmoke } from './video-smoke.mjs'
-import {channelSmoke} from '../content-host/channel-smoke.mjs'
 import { connectionSmoke } from './connection-smoke.mjs'
 import { checkShapeCompositing } from './compositing-guard.mjs'
 import { checkCameraGeometry } from './camera-geometry-guard.mjs'
@@ -148,14 +147,6 @@ async function run() {
       check(simulated.some(item => item.service === 'G06' && item.local === `${origin}/tools/renderer-preview/fake-embed.html?service=G06`), '编码后的Figma没有指向本地假页')
       check(!errors.length && !blocked.length && !clipboardCalls.length, JSON.stringify({ errors, blocked, clipboardCalls }))
       await writeFile(manifest.result, JSON.stringify({ pid: process.pid, fingerprint: manifest.fingerprint, samples, mainProof, browserProof, guarded, errors, blocked, simulated, clipboardCalls, runtime: process.versions }, null, 2)); window.destroy(); app.exit(0); return
-    }
-    if(manifest.contentChannelOnly){
-      window=createWindow('content-channel')
-      const result=await channelSmoke(window,manifest,()=>createWindow('channel-preview'))
-      check(blocked.length===0,`实例通道冒烟不应请求公网：${blocked.join('; ')}`)
-      check(errors.length===0,`实例通道冒烟控制台错误：${errors.join('; ')}`)
-      await writeFile(manifest.result,JSON.stringify({...result,errors,blocked,runtime:process.versions},null,2))
-      window.destroy();app.exit(0);return
     }
     if (manifest.contentSecurityOnly) {
       window = createWindow('content-security')
