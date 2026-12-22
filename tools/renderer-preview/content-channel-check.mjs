@@ -95,9 +95,12 @@ try {
       await at(async () => await time() > 0.15, '影片走起来')
       await button('暂停影片').click()
       await at(() => button('播放影片').isVisible(), '暂停')
-      const paused = await time()
-      await view.waitForTimeout(300)
-      assert.equal(await time(), paused, `${kind} 影片暂停后还在走`)
+      // Where the film stopped arrives a moment after the click; a film still running never holds still.
+      await at(async () => {
+        const before = await time()
+        await view.waitForTimeout(300)
+        return await time() === before
+      }, '暂停后停住')
       const box = await range.boundingBox()
       await view.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
       await at(async () => await time() > 1.1 && await time() < 1.9, '定位到中间')
