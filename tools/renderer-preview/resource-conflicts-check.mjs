@@ -20,7 +20,7 @@ async function sourceFingerprint() {
     'src/new-editor/clipboard.js', 'src/new-editor/media-upload.js', 'src/new-editor/media-upload-attempt.js', 'src/new-editor/video-file.js',
     ...['resource-conflicts-check.mjs', 'resource-conflicts-smoke.mjs', 'resource-conflicts-probe.js', 'native-suites.mjs', 'native-suite-runner.mjs',
       'webkit-suite.mjs', 'shape-links-smoke.mjs', 'embeds-smoke.mjs', 'main.js', 'image-ui.js', 'video-ui.js',
-      'image-fixtures.js', 'video-fixtures.js', 'transport.js', 'service.mjs'].map(name => `tools/renderer-preview/${name}`)]
+      'image-fixtures.js', 'video-fixtures.js', 'transport.js', 'service.mjs', 'resource-conflicts-steps.mjs'].map(name => `tools/renderer-preview/${name}`)]
   for (const file of files) hash.update(file).update(await readFile(join(root, file)))
   return hash.digest('hex')
 }

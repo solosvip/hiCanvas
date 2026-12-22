@@ -1,18 +1,15 @@
 import '../test-sandbox.mjs'
-import { spawnElectron } from '../electron-launch.mjs'
-import { access, mkdir, mkdtemp, readFile, writeFile, rm } from 'node:fs/promises'
-import { constants } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { mkdir, mkdtemp, readFile, writeFile, rm } from 'node:fs/promises'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { setTimeout as delay } from 'node:timers/promises'
 import { startInteractionPreview } from './service.mjs'
+import { runWebKitSuite } from './webkit-suite.mjs'
 
+// In WebKit (#622, #717): the shared suite's embeds walk, in a Node process of its own (webkit-suite.mjs).
 const root = fileURLToPath(new URL('../../', import.meta.url)), base = join(root, '.scratch/embeds-smoke')
-const executable = process.env.HICANVAS_TEST_ELECTRON
-if (!executable) throw new Error('先设置 HICANVAS_TEST_ELECTRON，复用现有 Electron。')
-await access(executable, constants.X_OK); await mkdir(base, { recursive: true })
+await mkdir(base, { recursive: true })
 const output = await mkdtemp(join(base, 'run-')), result = join(output, 'result.json')
 async function sourceFingerprint() {
   const hash = createHash('sha256')
@@ -26,7 +23,8 @@ async function sourceFingerprint() {
     'tools/renderer-preview/embeds-smoke.mjs', 'tools/renderer-preview/embeds-interaction-smoke.mjs',
     'tools/renderer-preview/bookmark-metadata-client.js', 'tools/renderer-preview/bookmark-metadata-fixture.js',
     'tools/renderer-preview/bookmarks-ui.js', 'tools/renderer-preview/bookmark-metadata-smoke.mjs', 'tools/renderer-preview/embeds-check.mjs',
-    'tools/renderer-preview/electron.mjs', 'tools/renderer-preview/native-suites.mjs', 'tools/renderer-preview/native-suite-runner.mjs',
+    'tools/renderer-preview/embeds-page.mjs', 'tools/renderer-preview/webkit-suite.mjs', 'tools/webkit-page.mjs',
+    'tools/renderer-preview/native-suites.mjs', 'tools/renderer-preview/native-suite-runner.mjs',
     'model/gist.js', 'renderer/content-host.js', 'content-channel/content-policy.js', 'server/content-gist.mjs', 'server/content-host.mjs',
     'server/content-routes.mjs', 'tools/renderer-preview/gist-fixtures.mjs', 'tools/renderer-preview/gist-security-smoke.mjs'
   ]) hash.update(path).update(await readFile(join(root, path)))
@@ -36,42 +34,26 @@ async function sourceFingerprint() {
   return hash.digest('hex')
 }
 const fingerprint = await sourceFingerprint(), stop = new AbortController()
-let preview, child, childClosed, closing, report
+let preview, closing, report
 const assertRunning = () => stop.signal.throwIfAborted()
+// The WebKit process stops itself with this one (webkit-process.mjs); the host closes once it has.
 async function cleanup() {
-  if (!closing) closing = (async () => {
-    if (child && child.exitCode === null && child.signalCode === null) {
-      child.kill('SIGTERM')
-      if (!await Promise.race([childClosed.then(() => true), delay(1000).then(() => false)])) child.kill('SIGKILL')
-    }
-    await childClosed
+  closing ??= (async () => {
     try { await preview?.close() }
-    finally { for (const name of ['data', 'profile']) await rm(join(output, name), { recursive: true, force: true }) }
+    finally { await rm(join(output, 'data'), { recursive: true, force: true }) }
   })()
   return closing
 }
-// A cancellation marks startup first. Cleanup then waits for this run's child
-// before closing its service or removing files the child could still be using.
-for (const signal of ['SIGTERM', 'SIGINT']) process.once(signal, () => {
-  stop.abort(new Error(`网址嵌入检查收到 ${signal}，停止后续启动。`))
-  if (child && child.exitCode === null && child.signalCode === null) child.kill('SIGKILL')
-})
+for (const signal of ['SIGTERM', 'SIGINT']) process.once(signal, () => stop.abort(new Error(`网址嵌入检查收到 ${signal}，停止后续启动。`)))
 try {
   assertRunning()
   preview = await startInteractionPreview({ port: Number(process.env.HICANVAS_EMBED_PORT || 43396), dataDir: join(output, 'data'), watch: false })
   assertRunning()
   const manifest = join(output, 'manifest.json')
-  await writeFile(manifest, JSON.stringify({ url: preview.url, profile: join(output, 'profile'), output, result, fingerprint, embedsOnly: true }))
+  await writeFile(manifest, JSON.stringify({ url: preview.url, output, result, fingerprint, embedsOnly: true }))
   assertRunning()
   let childPid
-  const code = await new Promise((yes, no) => {
-    child = spawnElectron(executable, [resolve(root, 'tools/renderer-preview/electron.mjs'), manifest], { cwd: root })
-    childPid = child.pid; childClosed = new Promise(resolve => child.once('close', resolve))
-    let timedOut = false
-    const timer = setTimeout(() => { timedOut = true; child.kill('SIGKILL') }, 120000)
-    child.once('error', error => { clearTimeout(timer); no(error) })
-    child.once('close', code => { clearTimeout(timer); timedOut ? no(new Error('网址嵌入原生检查超时。')) : yes(code) })
-  })
+  const code = await runWebKitSuite(manifest, { timeout: 180000, late: '网址嵌入原生检查超时。', started: pid => { childPid = pid } })
   assertRunning()
   if (code !== 0) throw new Error(`网址嵌入原生检查失败，见 ${result}。`)
   report = JSON.parse(await readFile(result, 'utf8'))
@@ -88,8 +70,6 @@ try {
   assert.equal(gist.stages.at(-1).label, 'unmount-revokes-all')
   assert.equal(gist.parentApiAccepted, 0); assert.equal(gist.syntheticResponsesOnly, true)
   assert.equal(gist.onlineCompatibility, 'unknown'); assert.deepEqual(gist.unexpected, [])
-  assert.ok(gist.windowAudit.length >= 26 && gist.windowAudit.every(row => row.visible === false && row.focusedWindowId === null))
-  assert.equal(gist.windowAudit.at(-1).phase, 'before-destroy')
   assert.equal(typeof gist.nativeInputVerified, 'boolean')
   assert.equal(gist.manualTypingRequired, !gist.nativeInputVerified)
   const input = gist.stages.find(row => row.label === 'native-input-in-child').evidence

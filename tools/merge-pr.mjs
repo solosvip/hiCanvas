@@ -11,6 +11,8 @@
 //      one right after main's (#663: no number skipped, none merged out of turn);
 //   4. main's own full run is not failing (an open main-broken issue, tools/main-alarm.mjs),
 //      or this is the pull request that closes it (#329).
+// Before them it names the tickets the pull request mentions and will leave open (#676); that only
+// reminds, and stops nothing.
 // Then it merges (a merge commit, only if the head is still that commit), tags the version,
 // and removes the branch and its worktree. tools/merge-guard.mjs stops a merge by hand.
 import { execFileSync } from 'node:child_process'
@@ -27,6 +29,19 @@ export function cloudVerdict(rollup, then = '合并') {
   const failed = rollup.filter(check => !passed.has(check.conclusion ?? check.state))
   return failed.length ? `云端检查没全过：${failed.map(check => `${check.name ?? check.context}（${check.conclusion ?? check.state}）`).join('、')}。` : null
 }
+
+// Tickets the pull request names and will leave open (#676): the progress page takes a ticket for
+// done only once it is closed, and #587 stayed open after its work was merged. closing is what
+// GitHub will close on the merge. A parent (one with sub-issues, or the road map) stays open on
+// purpose; numbers that are no open ticket (a pull request, a closed one) are not counted.
+export function leftOpen({ title = '', body = '' }, open, closing) {
+  const named = new Set([...`${title}\n${body}`.matchAll(/#(\d+)/g)].map(match => Number(match[1])))
+  const stays = ticket => named.has(ticket.number) && !closing.includes(ticket.number) && !ticket.parts && !ticket.title.startsWith('路线图')
+  return open.filter(stays).map(ticket => ticket.number).sort((a, b) => a - b)
+}
+// One line of JSON for each open ticket; GitHub lists pull requests among the issues.
+const OPEN_TICKETS = ['api', '--paginate', 'repos/{owner}/{repo}/issues?state=open&per_page=100',
+  '--jq', '.[] | select(has("pull_request") | not) | {number, title, parts: (.sub_issues_summary.total // 0)}']
 
 // Main's full run failing stops every merge but the one that mends it: null when free.
 export function mainVerdict(open, closing) {
@@ -87,14 +102,24 @@ export function listedSelection(output) {
 // run(program, args, { cwd }) → its output; every step goes through it.
 export async function mergePr(number, { run, root, log = console.log, select = worktree => listedSelection(run(process.execPath, ['tools/run-native-checks.mjs', '--where', 'local', '--list'], { cwd: worktree })) }) {
   const json = (program, args, cwd = root) => JSON.parse(run(program, args, { cwd }))
-  const pr = json('gh', ['pr', 'view', String(number), '--json', 'number,state,baseRefName,headRefName,headRefOid,isCrossRepository,mergeable,headRepositoryOwner,statusCheckRollup,closingIssuesReferences'])
+  const pr = json('gh', ['pr', 'view', String(number), '--json',
+    'number,state,baseRefName,headRefName,headRefOid,isCrossRepository,mergeable,headRepositoryOwner,statusCheckRollup,closingIssuesReferences,title,body'])
   const stop = message => { throw new Error(`#${number} 不合并：${message}`) }
   if (pr.state !== 'OPEN') stop(`PR 的状态是 ${pr.state}。`)
   if (pr.baseRefName !== 'main' || pr.isCrossRepository) stop('只合并本仓库分支进 main 的 PR。')
   if (pr.mergeable === 'CONFLICTING') stop('和 main 有冲突，先在分支上解决。')
+  const closing = (pr.closingIssuesReferences ?? []).map(issue => issue.number)
+  try {
+    const open = run('gh', OPEN_TICKETS, { cwd: root }).split('\n').filter(Boolean).map(line => JSON.parse(line))
+    const left = leftOpen(pr, open, closing)
+    if (left.length) log(`提醒（不挡合并）：PR 提到了 ${left.map(ticket => `#${ticket}`).join('、')}，合并后不会自动关。` +
+      '做完了的现在就在 PR 正文补上「Closes #号」（一个号写一次；合并过了就手动关），分批做的不用管。')
+  } catch (error) {
+    log(`没查到开着的工单（${error.message.split('\n')[0]}）：PR 提到的工单要不要关，自己看一眼。`)
+  }
   const cloud = cloudVerdict(pr.statusCheckRollup)
   if (cloud) stop(cloud)
-  const broken = mainVerdict(json('gh', ['issue', 'list', '--label', 'main-broken', '--state', 'open', '--json', 'number']), (pr.closingIssuesReferences ?? []).map(issue => issue.number))
+  const broken = mainVerdict(json('gh', ['issue', 'list', '--label', 'main-broken', '--state', 'open', '--json', 'number']), closing)
   if (broken) stop(broken)
   const worktree = worktreeOf(run('git', ['worktree', 'list', '--porcelain'], { cwd: root }), pr.headRefName)
   const local = localVerdict(worktree ? { worktree, oid: pr.headRefOid, head: run('git', ['rev-parse', 'HEAD'], { cwd: worktree }).trim(), dirty: run('git', ['status', '--porcelain'], { cwd: worktree }).trim(), selection: select(worktree) } : {})
