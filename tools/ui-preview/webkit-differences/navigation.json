@@ -1,0 +1,21 @@
+{
+  "groups": [
+    {
+      "why": "新内核里界面文字的渲染方式有意改设成自动：原来的设法在新内核只会改掉中文字距，让字和旧版对不上（#708）",
+      "both": {
+        "/rest/zoomLook/words/text-rendering": "auto",
+        "/zoomHovered/0/words/text-rendering": "auto",
+        "/menu/menu/rows/0/7": "auto auto",
+        "/menu/menu/rows/1/7": "auto auto",
+        "/menu/menu/rows/2/7": "auto auto",
+        "/menu/menu/rows/3/7": "auto auto",
+        "/menu/menu/rows/4/7": "auto auto",
+        "/menu/zoom/words/text-rendering": "auto",
+        "/far/back/words/text-rendering": "auto",
+        "/backHovered/0/words/text-rendering": "auto",
+        "/pen/shown/1/words/text-rendering": "auto",
+        "/pen/hovered/0/words/text-rendering": "auto"
+      }
+    }
+  ]
+}

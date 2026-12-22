@@ -1,19 +1,16 @@
 import '../test-sandbox.mjs'
-import { access, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
-import { constants } from 'node:fs'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createServer } from 'vite'
 import { previewCacheDir } from './native-lane.mjs'
 import { runWalk } from './ui-walk.mjs'
+import { describe } from '../ui-preview/webkit-differences.mjs'
 
 // The new editor's bottom toolbar (#438) in the product app, as `npm run dev` serves it on the
 // test sandbox's data, a blank synthetic board for each theme, against the readings of the old
 // toolbar in tools/ui-preview/toolbar-readings.json.
 const root = fileURLToPath(new URL('../../', import.meta.url)), output = join(root, '.scratch/toolbar-check')
-const executable = process.env.HICANVAS_TEST_ELECTRON
-if (!executable) throw new Error('先设置 HICANVAS_TEST_ELECTRON，复用已有 Electron。')
-await access(executable, constants.X_OK)
 await mkdir(output, { recursive: true })
 const run = await mkdtemp(join(output, 'run-')), report = join(output, 'result.json')
 const server = await createServer({
@@ -29,10 +26,9 @@ try {
   const boards = { light: await open('工具栏检查（浅色）'), dark: await open('工具栏检查（深色）') }
   const manifest = join(run, 'manifest.json')
   await writeFile(manifest, JSON.stringify({ walk: 'toolbar', base, boards, profile: join(run, 'profile'), result: report }))
-  const code = await runWalk(manifest, { electron: executable, timeout: 240000, late: '工具栏离屏验证超时。' })
+  const code = await runWalk(manifest, { timeout: 240000, late: '工具栏离屏验证超时。' })
   const result = await readFile(report, 'utf8').then(text => JSON.parse(text)).catch(() => ({ error: `退出码 ${code}，没有写出结果。` }))
-  const differ = Object.entries(result.themes ?? {}).flatMap(([theme, { differences }]) =>
-    differences.map(d => `${theme}${d.path}: ${JSON.stringify(d.actual)} ≠ 旧版 ${JSON.stringify(d.expected)}`))
+  const differ = Object.entries(result.themes ?? {}).flatMap(([theme, { differences }]) => differences.map(d => describe(theme, d)))
   const problems = [result.error, ...(result.refused ?? []), ...differ].filter(Boolean)
   if (code !== 0) throw new Error(`工具栏和旧版不一致，见 .scratch/toolbar-check/result.json：\n${problems.join('\n')}`)
   console.log('工具栏和旧版一致：浅色、深色各走一遍同样的步骤，读数全部相等。')

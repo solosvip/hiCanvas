@@ -1,0 +1,14 @@
+{
+  "groups": [
+    {
+      "why": "Mac 上新内核点按钮不把焦点给按钮（和 Safari 一样），焦点留在页面上",
+      "both": {
+        "/thumb/active": "viewer",
+        "/keys/0/active": "viewer",
+        "/keys/1/active": "viewer",
+        "/keys/2/active": "viewer",
+        "/keys/3/active": "viewer"
+      }
+    }
+  ]
+}

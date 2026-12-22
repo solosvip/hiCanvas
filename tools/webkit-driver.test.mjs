@@ -1,7 +1,7 @@
 import './test-sandbox.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { allowed, framePoint, frameTargets, webKitDriver } from './ui-preview/webkit-driver.mjs'
+import { allowed, framePoint, frameTargets, hideOption, webKitDriver } from './ui-preview/webkit-driver.mjs'
 
 // Frames of a Playwright page: the main one and two of other origins, one placed on the page at
 // 100,50 with a border of 2 and drawn at half its size.
@@ -65,4 +65,43 @@ test('驱动：鼠标、点、键照 Electron 版的调试命令发；框的会�
   assert.deepEqual(await driver.cdp('Page.captureScreenshot', { format: 'png' }), { ok: 'Page.captureScreenshot' })
   assert.deepEqual(driver.refused, []); assert.equal(driver.engine, 'webkit')
   driver.close(); assert.equal(closed, true)
+})
+
+test('照录旧版读数时的按法（#716）：会打字的键只按不打字，带 ⌘、⌃、⌥ 的和别的键照发；Mac 上 Tab 带 ⌥ 发，好走到按钮和链接', async () => {
+  const sent = [], quieted = [], settled = []
+  const sendCommand = async (method, params) => { sent.push([params.type, params.key, params.modifiers]) }
+  const page = { debugger: { sendCommand }, settled: async () => { settled.push(1) } }
+  const open = platform => {
+    const driver = webKitDriver({ page, playwright: fakeFrames() }, { close: () => {}, asRecorded: true, platform,
+      quiet: async (_playwright, key) => { quieted.push(key) } })
+    driver.wait = async () => {}
+    return driver
+  }
+  const driver = open('darwin')
+  await driver.key('r', 'KeyR', 0, { vk: 82 })
+  await driver.key('Enter', 'Enter', 8, { vk: 13 })
+  await driver.key(' ', 'Space', 0, { vk: 32 })
+  assert.deepEqual(quieted, [{ key: 'r', code: 'KeyR', modifiers: 0, vk: 82 }, { key: 'Enter', code: 'Enter', modifiers: 8, vk: 13 },
+    { key: ' ', code: 'Space', modifiers: 0, vk: 32 }])
+  assert.equal(settled.length, 3, '排在之前要的事后面')
+  assert.deepEqual(sent.splice(0), [])
+  await driver.key('a', 'KeyA', 4, { vk: 65 })
+  await driver.key('Escape', 'Escape', 0, { vk: 27 })
+  await driver.key('Tab', 'Tab', 8, { vk: 9 })
+  assert.deepEqual(sent.splice(0), [['rawKeyDown', 'a', 4], ['keyUp', 'a', 4], ['rawKeyDown', 'Escape', 0], ['keyUp', 'Escape', 0],
+    ['rawKeyDown', 'Tab', 9], ['keyUp', 'Tab', 9]])
+  await open('linux').key('Tab', 'Tab', 0, { vk: 9 })
+  assert.deepEqual(sent.splice(0), [['rawKeyDown', 'Tab', 0], ['keyUp', 'Tab', 0]])
+  assert.equal(quieted.length, 3)
+})
+
+test('页面看到的 ⌥Tab 是不带 ⌥ 的 Tab，和应用里自己按 Tab 一样；别的键带的 ⌥ 不动', () => {
+  const listeners = new Map(), window = { addEventListener: (type, listener) => listeners.set(type, listener) }
+  new Function('window', hideOption)(window)
+  assert.deepEqual([...listeners.keys()], ['keydown', 'keyup'])
+  for (const [key, expected] of [['Tab', false], ['a', true]]) {
+    const event = Object.create({ get altKey() { return true } }, { key: { value: key } })
+    listeners.get('keydown')(event)
+    assert.equal(event.altKey, expected, key)
+  }
 })

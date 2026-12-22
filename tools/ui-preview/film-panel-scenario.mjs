@@ -131,8 +131,12 @@ export async function readFilmPanel(driver, { theme, out = {} }) {
   // The prompt, a picture, then sent with Enter: held while the Agent's request is not answered.
   await steps.choose(await point(names.prompt))
   out.typed = await type('A launch film')
-  await steps.choose(await point('选择参考图'))
+  const add = await point('选择参考图')
+  await steps.choose(add)
   await driver.run('window.__choose(1, "image/png")')
+  // The row has moved under a still pointer: stirred where it is, as the old one showed that at once and WebKit
+  // does only now and then until the pointer moves (#716).
+  await steps.move(add)
   out.chosen = await settle()
   await steps.choose(await point(names.prompt))
   await steps.key('Enter')

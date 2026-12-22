@@ -128,6 +128,9 @@ export async function readFilmBar(driver, { theme = 'light' } = {}) {
   r.ended = await state()
   await steps.letter('r'); await driver.wait(300)
   r.keys = { tool: await read('t => t.tool()') }
+  // Back to 选择: WebKit leaves the focus on the board after a click on a button, so there the letter
+  // did change the tool, and the steps after this one would draw with it.
+  await steps.letter('v'); await driver.wait(300)
   await driver.key(' ', 'Space', 0, { vk: 32 }); await driver.wait(400)
   r.keys.space = (await state()).play
   await driver.key(' ', 'Space', 0, { vk: 32 }); await settle()

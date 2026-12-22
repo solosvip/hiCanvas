@@ -2,13 +2,13 @@ import './test-sandbox.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { installCaptureRetry, retryCapture } from './renderer-preview/capture-retry.mjs'
 
 // A screenshot Chromium could not take because no frame was ready (#331) is taken again,
-// and only that one; every Electron entry of the native checks installs the retry.
+// and only that one.
 const viz = () => Object.assign(new Error('UnknownVizError'))
 
 test('截图：遇到 UnknownVizError 重画后再截，最多再截两次，每次都打出来；别的错误照常抛出', async () => {
@@ -40,14 +40,6 @@ test('装上以后，每个新开的页面截图都会重试；装两次也只�
   assert.deepEqual([calls, painted, output.length], [2, 1, 1])
 })
 
-test('真机检查起的每个 Electron 入口都装了截图重试', () => {
-  const folder = new URL('./renderer-preview/', import.meta.url)
-  const entries = readdirSync(folder).filter(name => name.endsWith('-electron.mjs'))
-  // Not a count: the entries go one by one as their checks move to WebKit (#622).
-  assert.ok(entries.length, '没有找到 Electron 入口')
-  for (const entry of entries) assert.match(readFileSync(new URL(entry, folder), 'utf8'), /\ninstallCaptureRetry\(app\)\n/, entry)
-})
-
 test('一次运行里同一项截图重试超过 1 次就判失败，1 次照常通过并记下；本来就失败的不变 (#337)', async () => {
   const { settle } = await import('./run-native-checks.mjs')
   const { retriesIn } = await import('./renderer-preview/capture-retry.mjs')
@@ -57,25 +49,6 @@ test('一次运行里同一项截图重试超过 1 次就判失败，1 次照常
   assert.deepEqual(settle(passed, `${line}\n`), { ...passed, retries: 1 })
   assert.deepEqual(settle(passed, `${line}\nx\n${line}\n`), { ...passed, code: 1, retries: 2 })
   assert.deepEqual(settle({ ...passed, code: 3 }, `${line}\n${line}\n`), { ...passed, code: 3, retries: 2 })
-})
-
-test('起 Electron 的地方都把它的输出交给检查日志，重试的行才数得到 (#337)', () => {
-  const files = [...readdirSync(new URL('./renderer-preview/', import.meta.url)).map(name => `renderer-preview/${name}`), ...readdirSync(new URL('./', import.meta.url))].filter(name => name.endsWith('.mjs') && !name.endsWith('.test.mjs'))
-  const found = []
-  for (const name of files) {
-    const text = readFileSync(new URL(`./${name}`, import.meta.url), 'utf8')
-    if (name === 'electron-launch.mjs' || !/\b(?:spawn|run)Electron\(/.test(text)) continue
-    found.push(name)
-    const call = ({ index }) => { const rest = text.slice(index, index + 800), end = rest.indexOf('})'); return end === -1 ? rest : rest.slice(0, end) }
-    const spawns = [...text.matchAll(/(?:spawn|run)Electron\(/g)].map(call).join('\n')
-    for (const [, stdio] of spawns.matchAll(/stdio\s*:\s*(\[[^\]]*\]|'[^']*'|"[^"]*")/g)) {
-      const parts = stdio.startsWith('[') ? stdio.slice(1, -1).split(',').map(part => part.trim().replace(/['"]/g, '')) : [stdio.replace(/['"]/g, '')]
-      assert.equal(parts.length === 1 ? parts[0] : parts[1], 'inherit', `${name}：${stdio}`)
-    }
-  }
-  // Not a count: it shrinks with every check moved to WebKit (#622) and is none once Electron goes (#624).
-  // Finding one shows the scan still sees them.
-  assert.ok(found.length, '没找到起 Electron 的文件，扫描坏了')
 })
 
 test('边记录边跑没过的检查再跑一次（照样记录），第二次算数并记下重跑；不记录的不重跑；真坏的两次都没过；main 上记录两次都过不了的不记录再跑一次 (#329)', async () => {

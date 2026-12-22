@@ -76,8 +76,8 @@ export const panelLook = (names = { form: 'AI 图片生成', prompt: '自定义 
 // Runs in the page: requests for a picture caught on their way and answered here (`answer` the next
 // one's: { status, body }, a refusal said in both languages, `body.said`, in the one the request
 // reads, as the local service does, #544), the first held until `window.__release()`; the file
-// chooser caught before it opens; pictures made here to hand to the panel (a PNG drawn on a canvas,
-// the same bytes each time).
+// chooser caught before it opens; pictures made here to hand to the panel (a small PNG, the same
+// bytes each time, in every engine).
 export const catchRequests = (names = { form: 'AI 图片生成', prompt: '自定义 prompt' }) => {
   window.__jobs = []
   window.__answer = { status: 200, body: { jobId: 'probe-job' } }
@@ -108,11 +108,13 @@ export const catchRequests = (names = { form: 'AI 图片生成', prompt: '自定
     if (this.type === 'file') window.__chooser.push([this.accept, this.multiple])
     else HTMLElement.prototype.click.call(this)
   }
+  // The picture, 24×16 with a yellow square on blue, is a PNG of fixed bytes: each engine packs the
+  // same drawing into bytes of its own, and what a request carries is compared by its digest (#716).
+  const png = 'iVBORw0KGgoAAAANSUhEUgAAABgAAAAQCAYAAAAMJL+VAAAAT0lEQVR4AeyQwQkAMAgDg/N0QgdwlS7UR7dp/z4UKfqQCnkI'
+    + 'gSRHPPfJFCH5GgbwEFiKEm2IKIrA839EHiHUI5LFsORWVob6BarA85u+4AIAAP//T3sm9QAAAAZJREFUAwCzoF9hZ0vHLwAAAABJRU5ErkJggg=='
   window.__pictures = async (count, kind = 'image/png') => {
-    const canvas = Object.assign(document.createElement('canvas'), { width: 24, height: 16 })
-    const g = canvas.getContext('2d')
-    g.fillStyle = '#7aa7d8'; g.fillRect(0, 0, 24, 16); g.fillStyle = '#f4d35e'; g.fillRect(4, 4, 8, 8)
-    const blob = kind === 'image/png' ? await new Promise(done => canvas.toBlob(done, 'image/png')) : new Blob(['not a picture'], { type: kind })
+    const bytes = kind === 'image/png' ? Uint8Array.from(atob(png), c => c.charCodeAt(0)) : 'not a picture'
+    const blob = new Blob([bytes], { type: kind })
     return Array.from({ length: count }, (_, i) => new File([blob], `probe-ref-${i + 1}.${kind === 'image/png' ? 'png' : 'txt'}`, { type: kind }))
   }
   // Pasted into the prompt, as the window hands a paste of pictures.
@@ -170,9 +172,13 @@ export async function readGenerationPanel(driver, { theme, out = {} }) {
   await steps.key('Enter', 8)
   out.letters = await settle()
   // 参考图: the file chooser it opens, pictures chosen in it, then something else.
-  await steps.choose(await point('选择参考图'))
+  const add = await point('选择参考图')
+  await steps.choose(add)
   out.chooser = await driver.run('window.__chooser')
   await driver.run('window.__choose(2, "image/png")')
+  // The row has moved under a still pointer: stirred where it is, as the old one showed that at once and WebKit
+  // does only now and then until the pointer moves (#716).
+  await steps.move(add)
   out.chosen = await settle()
   out.hoverRemove = await hover('移除参考图 1')
   await steps.choose(await point('移除参考图 1'))
@@ -180,8 +186,10 @@ export async function readGenerationPanel(driver, { theme, out = {} }) {
   await driver.run('window.__choose(1, "text/plain")')
   out.notPicture = await settle()
   // Pasted: one, taken out; then eleven at once, one more than it holds; a letter clears the warning.
-  await steps.choose(await point('移除参考图 1'))
+  const off = await point('移除参考图 1')
+  await steps.choose(off)
   await driver.run('window.__paste(1)')
+  await steps.move(off)
   out.pasted = await settle()
   await driver.run('window.__paste(11)')
   out.tooMany = await settle()
