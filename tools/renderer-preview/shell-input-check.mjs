@@ -31,7 +31,24 @@ try {
   // An input method in a shape's text, as Chinese is typed: the letters marked and not yet chosen, ⌘Enter
   // meanwhile kept for the input method rather than ending the editing, then the character chosen, and
   // the text saved as chosen (the IME steps of text-editing-smoke.mjs, here with the system's own input).
-  await shell.click(150, 140, { count: 2 })
+  // The control port makes a press only once the one before has been taken, so a page still busy from
+  // opening can get the two a second apart (#733), past the app's 400 ms (engine/interaction/click-count.js):
+  // two clicks then, not a double one. Only then pressed again, five times at most, each from the same
+  // start (the empty board clicked, nothing edited); two that came within the 400 ms have to edit.
+  await shell.evaluate(`window.presses = []; addEventListener('pointerdown', event => presses.push(event.timeStamp), true)`)
+  const doubleClick = async () => {
+    await onBoard()
+    await until(editing, value => !value, '点空白回到起点')
+    const before = await shell.evaluate('return presses.length')
+    await shell.click(150, 140, { count: 2 })
+    const both = await until(() => shell.evaluate('return presses.slice(before)', { before }), seen => seen.length === 2, '页面收到双击的两下按下')
+    return Math.round(both[1] - both[0])
+  }
+  const gaps = [await doubleClick()]
+  while (gaps.at(-1) > 400 && gaps.length < 5) gaps.push(await doubleClick())
+  report.doubleClick = gaps
+  if (gaps.length > 1) console.log(`NATIVE-CASE shell-input 双击重按了 ${gaps.length - 1} 次，各次两下隔（毫秒）：${gaps.join('、')}`)
+  assert.ok(gaps.at(-1) <= 400, `双击按了 ${gaps.length} 次，两下都隔得超过 400 毫秒（各次毫秒）：${gaps.join('、')}`)
   await until(editing, Boolean, '双击方块进入文字编辑')
   await shell.evaluate(`window.composed = []
     for (const type of ['compositionstart', 'compositionupdate', 'compositionend'])

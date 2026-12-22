@@ -60,5 +60,7 @@
   "english-layout-3": 220,
   "english-layout-4": 220,
   "english-layout-5": 220,
-  "english-layout-6": 220
+  "english-layout-6": 220,
+  "shell": 100,
+  "shell-input": 90
 }

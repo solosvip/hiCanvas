@@ -7,7 +7,7 @@ import { repoSlug, stopped } from './merge-guard.mjs'
 
 // A pull request goes into main only through tools/merge-pr.mjs, which checks what used to
 // rest on whoever merged remembering it (#336).
-const ok = { status: 'COMPLETED', conclusion: 'SUCCESS' }
+const ok = { status: 'COMPLETED', conclusion: 'SUCCESS' }, done = { status: 'completed', conclusion: 'success' }
 
 test('合并闸门：云端检查没开始、没跑完、没全过都不合并；跳过的算过', () => {
   assert.match(cloudVerdict([]), /还没开始/)
@@ -52,7 +52,7 @@ test('合并闸门：版本号跳号（另一个 PR 还占着更小的号）、�
 // A fake gh and git that answer like the real ones and keep what they were asked.
 function repo({ title = '修复', body = '', tickets = [], log = () => {}, listed, rollup = [{ name: '规则', ...ok }],
   selection = { ids: [], lines: [] }, version = '0.0.173', head = 'c'.repeat(40), broken = [], closing = [],
-  batch, behind = 0, steps = ['t1', 't2', 't3'], unsaved = '' } = {}) {
+  batch, behind = 0, steps = ['t1', 't2', 't3'], unsaved = '', rounds = [{ displayTitle: '整轮 full', ...done }] } = {}) {
   const calls = []
   const run = (program, args, { cwd }) => {
     const call = `${program} ${args.join(' ')}`; calls.push(`${cwd}: ${call}`)
@@ -66,6 +66,7 @@ function repo({ title = '修复', body = '', tickets = [], log = () => {}, liste
       return tickets.map(ticket => JSON.stringify({ parts: 0, title: '工单', ...ticket })).join('\n')
     }
     if (call.startsWith('gh issue list --label main-broken')) return JSON.stringify(broken.map(number => ({ number })))
+    if (call === `gh run list --workflow checks.yml --commit ${head} --json displayTitle,status,conclusion`) return JSON.stringify(rounds)
     if (call.startsWith('gh pr view 9 --json state')) return JSON.stringify({ state: 'MERGED', mergeCommit: { oid: 'd'.repeat(40) } })
     if (call === 'git worktree list --porcelain') return 'worktree /repo\nHEAD 1\nbranch refs/heads/main\n\nworktree /wt/a\nHEAD c\nbranch refs/heads/feat/a\n'
     if (call === 'git rev-parse HEAD') return `${head}\n`
@@ -138,25 +139,30 @@ test('合并闸门：本机检查按分支自己的名单和规则挑——在�
 
 // Several pull requests checked on this Mac at once (#749, the user, 2026-12-22): what was checked
 // is the last step, so each of them must be a step of it to the byte, on top of main.
-test('合并闸门：几张拼在一起验过的，和拼好的某一步一模一样、最后一步没有检查没跑，才合并；本机检查只问拼好的工作区', async () => {
+test('合并闸门：几张拼在一起验过的，和拼好的某一步一模一样、最后一步本机没有检查没跑、云端全跑过一轮，才合并；本机检查只问拼好的工作区', async () => {
   const none = '按改动挑本机真机检查（--all 全跑）：\n要跑：不用跑\n', some = '按改动挑本机真机检查（--all 全跑）：\n  ui/kit.js：ui-kit（执行过的行变了）\n要跑：ui-kit\n'
   const said = [], good = repo({ batch: '/wt/batch', listed: none, log: line => said.push(line) })
   assert.deepEqual(await good.merge(), { version: '0.0.173', commit: 'd'.repeat(40) })
   assert.deepEqual(good.calls.filter(call => call.includes('run-native-checks')).map(call => call.split(':')[0]), ['/wt/batch'])
-  assert.ok(said.some(line => line.includes('本机真机检查已和同一批的一起通过')), said.join('\n'))
+  assert.ok(said.some(line => line.includes('本机真机检查已和同一批的一起通过（最后一步云端也全跑过）')), said.join('\n'))
   const fetched = good.calls.findIndex(call => call.includes('git fetch')), asked = good.calls.findIndex(call => call.includes('origin/main..HEAD'))
   assert.ok(fetched < asked, '先取最新的 main，再比')
   const stops = [
     [{ steps: ['t1', 't3'] }, /和 \/wt\/batch 里拼好的哪一步都不一样/], [{ behind: 2 }, /落后 main 2 个提交/],
     [{ unsaved: ' M ui/kit.js' }, /拼好的工作区 \/wt\/batch 有没提交的改动/], [{ listed: some }, /还有本机真机检查没跑：ui-kit[\s\S]*ui\/kit\.js/],
     [{ head: 'e'.repeat(40) }, /对不上/], [{ version: '0.0.174' }, /跳过了号/], [{ rollup: [] }, /云端检查还没开始/],
+    // A check moved from this Mac to the cloud within the batch (#733) ran for no step before the move: only a whole round of the last has it.
+    ...[[], [{ displayTitle: '试跑 shell', ...done }], [{ displayTitle: '整轮 select', ...done }],
+      [{ displayTitle: '整轮 full', status: 'in_progress', conclusion: '' }],
+      [{ displayTitle: '整轮 full', status: 'completed', conclusion: 'failure' }]].map(rounds => [{ rounds }, /云端还没有一轮全跑、全过的/]),
   ]
   for (const [bad, message] of stops) {
     const pr = repo({ batch: '/wt/batch', listed: none, ...bad })
     await assert.rejects(pr.merge(), message)
     assert.ok(!pr.calls.some(call => call.includes('gh pr merge')), '没合并')
   }
-  assert.equal(batchVerdict({ worktree: '/wt/batch', dirty: '', behind: 0, tree: 't2', steps: ['t1', 't2'], selection: { ids: [], lines: [] } }), null)
+  const fine = { worktree: '/wt/batch', dirty: '', behind: 0, tree: 't2', steps: ['t1', 't2'], selection: { ids: [], lines: [] }, whole: true }
+  assert.equal(batchVerdict(fine), null)
 })
 
 // 2026-12-10: #587's work was merged by a pull request that did not say Closes, and the progress

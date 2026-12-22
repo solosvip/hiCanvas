@@ -34,9 +34,7 @@ const root = fileURLToPath(new URL('../', import.meta.url))
 // and to have the PingFang every Mac installs with its system, #754):
 // - the interface compared with the old one's readings (ui-kit, toolbar and the readings): in
 //   Electron, words and buttons come out 0.3 to 3 px off the readings there; to be tried again
-//   once they open in WebKit (#716);
-// - shell and shell-input: fail now and then there, even alone with the screen made big enough for
-//   the window: too few frames in half a second, a double click that does not start editing.
+//   once they open in WebKit (#716).
 // clip-visibility is not here: it
 // compares with a copy from before its fix that is kept only locally, a one-time
 // red-green proof rather than a regression.
@@ -55,7 +53,9 @@ const englishIds = Array.from({ length: englishShares }, (_, i) => `english-layo
 // the interface with readings of the old one taken on this Mac, text widths included, so they run where its fonts are
 // (#437, #438, #442, #439, #457, #458, #459, #440, #441, #443, #510, #447, #498, #446), in Electron: WebKit lays words
 // out up to a few pixels apart, which the user is to see first (#622, #623). shell and shell-input
-// start the Swift shell itself (#621), which only a Mac runs and only the Mac that does the work builds now.
+// start the Swift shell itself (#621), which only a Mac runs: on one of GitHub's by themselves, one after the
+// other, its screen made big enough for the window (tools/cloud-screen.swift, #733). They time frames and clicks,
+// and beside another check on that machine they fail now and then.
 // video-frames runs on the Macs: the first frame is missing only in a Mac's WebKit (#661); video too, as it
 // clicks the video's own controls where WebKit puts them on the Mac (#622).
 // outlines-1～3 and details read the canvas's pixels as the system draws them in a Mac's WebKit (#622, #623).
@@ -64,8 +64,8 @@ const places = {
   mac: ['outlines-1', 'outlines-2', 'outlines-3', 'video', 'video-frames', 'details', 'text', ...smokeIds, ...englishIds],
   local: ['ui-kit', 'toolbar', 'navigation', 'quick-actions', 'main-menu', 'preferences', 'shortcuts-dialog', 'context-menu',
     'style-panel', 'image-toolbar', 'video-toolbar', 'page-toolbar', 'slides-toolbar', 'link-dialog', 'film-bar', 'generation-panel',
-    'screen-reader', 'host-menu', 'slides-show', 'draft-panel', 'film-panel', 'slides-panel', 'embed-dialog',
-    'shell', 'shell-input'],
+    'screen-reader', 'host-menu', 'slides-show', 'draft-panel', 'film-panel', 'slides-panel', 'embed-dialog'],
+  shell: ['shell', 'shell-input'],
 }
 const placeOf = id => Object.keys(places).find(where => places[where].includes(id)) ?? 'linux'
 // The page each opens: Electron's, or WebKit's for those moved to it (#618, ADR 0025; the rest
@@ -138,7 +138,7 @@ function option(name) {
 // What the runner takes. Anything else stops it before it starts a check (#622): it used to pass
 // over what it did not know, so `--help` set off the whole local run.
 const valued = {
-  '--where': 'linux、mac 或 local：只跑在那里跑的检查（本机默认 local，按改动挑）',
+  '--where': 'linux、mac、shell 或 local：只跑在那里跑的检查（本机默认 local，按改动挑）',
   '--only': '名字,名字：只跑这几项（不按改动挑）',
   '--shard': '第几份/共几份：云端分机器时跑自己那份',
   '--lanes': '几路：同时跑几项',
@@ -213,7 +213,7 @@ export const checkTimes = () => ({
 
 function chosen() {
   const only = option('--only'), part = option('--shard'), where = whereGiven()
-  if (where && !['linux', 'mac', 'local'].includes(where)) throw new Error('--where 只能是 linux、mac 或 local。')
+  if (where && !['linux', 'mac', 'shell', 'local'].includes(where)) throw new Error('--where 只能是 linux、mac、shell 或 local。')
   if (only) {
     const ids = only.split(','), unknown = ids.filter(id => !nativeChecks.some(check => check.id === id))
     if (unknown.length) throw new Error(`没有这些真机检查：${unknown.join('、')}`)
