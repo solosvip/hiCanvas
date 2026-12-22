@@ -381,13 +381,27 @@ const agent = async (path, method, body) => (await fetch(`${manifest.base}/api/a
     // The board deleted elsewhere while it is open (H16): the new editor hears it at once and the
     // start page says so.
     const home = () => run(`document.querySelector('.hc-board-home h1')?.textContent ?? null`)
+    // Told of the deletion, the page may still read the board once: the event stream ends with it,
+    // and a window not yet taken down asks whether the board is gone (channel.js, #399). Whether it
+    // asks depends on which comes first; when it did, its answer is waited for, here made late (#711).
     lateRead = 500
+    const reads = []
+    playwright.on('request', request => {
+      if (request.method() === 'GET' && new URL(request.url()).pathname === '/api/canvas') reads.push(request)
+    })
     const deleted = await fetch(`${manifest.base}/api/conversations/${manifest.board}`, {
       method: 'DELETE', body: JSON.stringify({ expectedRevision: (await api('/api/canvas')).revision }),
       headers: { 'x-hicanvas-client': '1', 'content-type': 'application/json' },
     })
     if (!deleted.ok) throw new Error(`删除画板没成功：${deleted.status}`)
     report.deleted = { home: await until(home, Boolean, '删除后回到起始页', 5000), editor: await count('.hicanvas-new-editor') }
+    await wait(300)
+    for (const request of reads) await (await request.response())?.finished()
+    await wait(100)
+    report.deleted.asked = reads.length
+    // What the service answers a read of the deleted board, whether or not the page got to ask.
+    const gone = await fetch(`${manifest.base}/api/canvas?conversation=${manifest.board}`, { headers: { 'x-hicanvas-client': '1' } })
+    report.deleted.service = gone.status
   } catch (error) { report.error = String(error?.stack || error) }
   await browser.close()
   writeFileSync(join(manifest.output, 'report.json'), JSON.stringify(report, null, 2))
