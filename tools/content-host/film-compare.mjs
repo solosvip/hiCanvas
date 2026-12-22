@@ -17,7 +17,7 @@ const patches=[
 ]
 const near=10
 
-// The mean colour, red first, of the 4 by 4 pixels around a point of a picture in Electron's order.
+// The mean colour, red first, of the 4 by 4 pixels around a point of a picture stored blue first.
 function colourAt(pixels,width,[x,y]){
   const sum=[0,0,0]
   for(let row=y-2;row<y+2;row++)for(let column=x-2;column<x+2;column++){
