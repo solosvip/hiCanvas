@@ -43,11 +43,9 @@ const sample = (key, run, args = () => []) => ({
 // The engine a sample runs in, for those that read pixels the two draw differently (#622).
 const engineOf = context => [context.engine]
 const suite = (flag, key, query, samples, options = {}) => ({ flag, key, query, samples, report: ['runtime'], ...options })
-const legacy = flag => ({ flag, legacy: true })
 const source = { report: ['runtime', 'sourceHash'] }
 
-// Keep legacy anchors in the same ordered table: selecting only registered
-// entries would let cameraOnly leapfrog contentFilmOnly in a mixed manifest.
+// The order is the priority: a manifest with two flags takes the earlier row's.
 const suites = [
   suite('resourceConflictsOnly', 'resource-conflicts', 'gallery=image-import&edgeScrolling=0&reduceMotion=1&resourceConflicts=1', [{
     resourceConflicts: async context => (await import('./resource-conflicts-smoke.mjs')).resourceConflictsSmoke(context.window, context.manifest.output, context.prepared, context.manifest.url),
@@ -188,10 +186,11 @@ const suites = [
   suite('keyboardOnly', 'keyboard', 'count=500', [sample('keyboard', keyboardSmoke)]),
   suite('minimapOnly', 'minimap', 'count=500', [sample('minimap', minimapSmoke)]),
   suite('handlesOnly', 'handles', 'count=500', [{
-    ...sample('handles', handleSmoke), cameraLayout: context => context.cameraLayoutProbe(true),
+    ...sample('handles', handleSmoke),
+    // Layouts are counted by Chromium's Performance domain: the count-500 section of the browser
+    // regression counts them, a WebKit run has none to count (#728).
+    cameraLayout: context => context.engine === 'webkit' ? null : context.cameraLayoutProbe(true),
   }]),
-  legacy('contentFilmOnly'),
-  legacy('contentChannelOnly'),
   // The gallery window of the browser regression (#718), in WebKit: each section in a window of its own.
   suite('galleryOnly', 'gallery', 'gallery=shapes', [{
     gallery: async context => (await import('./gallery-smoke.mjs')).gallerySmoke(context),
@@ -214,7 +213,6 @@ const suites = [
     },
   }),
   suite('cameraOnly', 'camera', 'count=500', [sample('camera', cameraSmoke, () => [{ persistent: true }])], { report: [] }),
-  legacy('selectionOnly'),
 ]
 
 export function selectNativeSuite(manifest) {

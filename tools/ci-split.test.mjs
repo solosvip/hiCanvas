@@ -40,8 +40,8 @@ test('真机检查：名字不重，检查文件都在，上云端的都有实�
   assert.deepEqual(Object.keys(localTimes).sort(), local.sort())
   // Every check script in the folder is one of them, or said why not.
   const files = readdirSync(new URL('./renderer-preview/', import.meta.url)).filter(name => name.endsWith('-check.mjs')).map(name => name.replace('-check.mjs', ''))
-  const used = new Set(nativeChecks.map(check => check.file)), parts = ['export', 'flatten', 'output'], kept = ['clip-visibility']
-  assert.deepEqual(files.filter(name => !used.has(name) && !parts.includes(name) && !kept.includes(name)), [])
+  const used = new Set(nativeChecks.map(check => check.file)), parts = ['export', 'flatten', 'output']
+  assert.deepEqual(files.filter(name => !used.has(name) && !parts.includes(name)), [])
 })
 
 test('本机按用时从长到短排队，全部都在、各一次；每项都有用时，渲染总回归各份按分到的各段加出来 (#368)', () => {
@@ -197,7 +197,7 @@ test('WebKit 只装在要用它的机器上，经 install-webkit.mjs（Linux 连
   const moved = ['clipboard', 'control-clipboard', 'shape-links', 'record-conflicts', 'resource-conflicts', 'bookmark-media', 'annotation', 'slides', 'embeds']
     .flatMap(name => [`${name}-check.mjs`, `${name}-smoke.mjs`])
   const others = ['recorder-check.mjs', 'image-check.mjs', 'video-check.mjs', 'outlines-check.mjs', 'details-check.mjs', 'details-smoke.mjs',
-    'text-check.mjs']
+    'text-check.mjs', 'film-export-check.mjs', 'content-channel-check.mjs', 'handles-check.mjs', 'minimap-check.mjs']
   for (const name of [...moved, ...others]) {
     const source = readFileSync(new URL(`./renderer-preview/${name}`, import.meta.url), 'utf8')
     assert.doesNotMatch(source, /from 'electron'|spawnElectron|HICANVAS_TEST_ELECTRON/, name)
@@ -205,9 +205,10 @@ test('WebKit 只装在要用它的机器上，经 install-webkit.mjs（Linux 连
   assert.ok(nativeChecks.every(check => ['electron', 'webkit', 'swift'].includes(check.browser)))
   assert.deepEqual(nativeChecks.filter(check => check.browser === 'webkit').map(check => check.id).sort(),
     ['actions', 'annotation', 'bookmark-media', 'clipboard', 'command-1', 'command-2', 'command-3', 'command-4',
-      'connection-1', 'connection-2', 'connection-3', 'connection-4', 'control-clipboard', 'copy-image', 'details', 'draw', 'embeds',
+      'connection-1', 'connection-2', 'connection-3', 'connection-4', 'content-channel', 'control-clipboard', 'copy-image', 'details', 'draw', 'embeds',
       'english-layout-1', 'english-layout-2', 'english-layout-3', 'english-layout-4', 'english-layout-5', 'english-layout-6',
-      'eraser', 'focus-1', 'focus-2', 'frame', 'host', 'image', 'laser', 'minimap', 'note', 'outlines-1', 'outlines-2', 'outlines-3', 'print',
+      'eraser', 'film-export', 'focus-1', 'focus-2', 'frame', 'handles', 'host', 'image', 'laser', 'minimap', 'note',
+      'outlines-1', 'outlines-2', 'outlines-3', 'print',
       'record-conflicts', 'recorder',
       'renderer-smoke-1', 'renderer-smoke-2', 'renderer-smoke-3', 'renderer-smoke-4', 'renderer-smoke-5', 'renderer-smoke-6', 'resource-conflicts',
       'selection-semantics-1', 'selection-semantics-2', 'shape-links', 'slides', 'snapping', 'text', 'text-format', 'theme',
