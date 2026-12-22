@@ -35,6 +35,10 @@ on:
         description: 试跑连跑几次，遇到没过就停、留下那次的现场
         type: number
         default: 1
+      lanes:
+        description: 试跑时同时跑几项（不填照跑的那台机器默认）
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -321,11 +325,12 @@ jobs:
           wrap=(); [ "$RUNNER_OS" = Linux ] && wrap=(xvfb-run -a --server-args="-screen 0 1920x1080x24")
           for i in $(seq "$REPEAT"); do
             echo "== 第 $i 次（共 $REPEAT 次）"
-            "${wrap[@]}" node tools/run-native-checks.mjs --only "$TRY" || exit 1
+            "${wrap[@]}" node tools/run-native-checks.mjs --only "$TRY" ${LANES:+--lanes "$LANES"} || exit 1
           done
         env:
           TRY: ${{ inputs.try }}
           REPEAT: ${{ inputs.repeat }}
+          LANES: ${{ inputs.lanes }}
       - if: always()
         uses: actions/upload-artifact@v7
         with:
