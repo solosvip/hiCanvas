@@ -128,7 +128,7 @@ npm ci
 npm run desktop:pack
 ```
 
-打包先过发版闸门（`tools/release-gate.mjs`，#338），不满足就不打包：代码都已提交；本机真机检查在这份代码上全部通过过一次（`npm run check:native -- --where local --all`，全部通过时记下当时每个文件版本的指纹，代码一变就对不上）；云端在当前提交上的检查全部通过。Claude Code 会话里手动 `gh release create` 也先过同一道闸门（`tools/merge-guard.mjs`）。
+打包先过发版闸门（`tools/release-gate.mjs`，#338），不满足就不打包：代码都已提交；云端在当前提交上的检查全部通过。检查里又有了只能在本机跑的（现在一项没有，#716），就再加一条：这几项在这份代码上全部通过过一次（`npm run check:native -- --where local --all`，全部通过时记下当时每个文件版本的指纹，代码一变就对不上）。Claude Code 会话里手动 `gh release create` 也先过同一道闸门（`tools/merge-guard.mjs`）。
 
 产物为 `build/swift/hiCanvas.app` 与 `build/swift/hiCanvas-版本号-mac-arm64.zip`。签名使用 `Developer ID Application: Feng Shu (5QS2RDW5AK)`；没有该证书时停止打包，不生成未签名交付物。本机试用包未做公证和自动更新。`npm run check` 包含桌面服务/MCP 代码的独立打包检查，实际 `.app` 的签名和启动需在 Mac 上验证；打包命令最后自动用 `tools/smoke-desktop.mjs` 试包里的 MCP：使用隔离资料、本机模拟生图接口和应用自带 MCP 冷启动服务，断言脱离源码运行、占位排版、断开后生成与画板恢复。
 
