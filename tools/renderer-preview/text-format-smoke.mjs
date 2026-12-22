@@ -32,6 +32,9 @@ export async function textFormatSmoke(target, output, { opened }) {
   }
   // Mod is Command on the Mac and Control elsewhere, as the editor reads it (#316).
   const names = { Mod: process.platform === 'darwin' ? 'meta' : 'control', Shift: 'shift', Alt: 'alt' }
+  // The Mac's WebKit goes to buttons with Option+Tab: its Tab alone stops at fields (the shell's
+  // stops at buttons too, #688).
+  const toButton = process.platform === 'darwin' ? 'Alt+Tab' : 'Tab'
   async function key(keys) {
     const [name, ...held] = keys.split('+').reverse(), modifiers = held.map(value => names[value]), keyCode = { Enter: 'Return', ArrowRight: 'Right' }[name] || name
     contents.sendInputEvent({ type: 'keyDown', keyCode, modifiers })
@@ -56,7 +59,8 @@ export async function textFormatSmoke(target, output, { opened }) {
     throw new Error(message)
   }
   const focus = () => evaluate(`document.activeElement?.closest?.('[data-text-link-input]')?'link':document.activeElement?.closest?.('.tiptap')?'text':document.activeElement?.closest?.('[data-text-toolbar]')?'bar':document.activeElement?.id||document.activeElement?.tagName`)
-  const selected = () => evaluate('window.getSelection().toString()')
+  // WebKit ends a whole paragraph's words with a line break, which is not selected text.
+  const selected = () => evaluate("window.getSelection().toString().replace(/\\n$/, '')")
   const content = async () => show((await state()).textEditing.content)
   async function load(...commands) {
     const url = new URL(contents.getURL()); url.search = `?gallery=text-format&edgeScrolling=0&commands=${encodeURIComponent(JSON.stringify(commands))}`
@@ -186,7 +190,8 @@ export async function textFormatSmoke(target, output, { opened }) {
     await type('z'); await key('Escape'); equal([await content(), await focus(), Boolean((await state()).textEditing)], ['p("Alpha Beta":L(https://example.com/x))', 'text', true], 'Esc 不应用也不退出编辑')
     await key('Mod+Shift+K'); await press('visit'); equal(opened.splice(0), ['https://example.com/x'], '访问链接'); check((await state()).textEditing, '访问链接后编辑应继续')
     await press('remove'); equal([await content(), await focus()], ['p("Alpha Beta")', 'text'], '删除链接')
-    await key('Mod+Shift+K'); await type('a@example.invalid'); await key('Tab'); equal([await focus(), await content()], ['bar', 'p("Alpha Beta")'], 'Tab 到按钮不应用'); await key('Shift+Tab'); await key('Enter')
+    await key('Mod+Shift+K'); await type('a@example.invalid'); await key(toButton)
+    equal([await focus(), await content()], ['bar', 'p("Alpha Beta")'], 'Tab 到按钮不应用'); await key(`Shift+${toButton}`); await key('Enter')
     equal(await content(), 'p("Alpha Beta":L(mailto:a@example.invalid))', '邮箱地址')
     await key('Mod+Shift+K'); await all(); await key('Backspace'); await key('Enter'); equal(await content(), 'p("Alpha Beta")', '清空即删除')
     await start(doc(p(t('a '), t('mid', link(A)), t(' z'))), 4); await key('Mod+Shift+K'); equal([await focus(), await evaluate("document.querySelector('[data-text-link-input]').value")], ['link', A], '光标在链接里打开整条链接'); await shot('link-caret')
