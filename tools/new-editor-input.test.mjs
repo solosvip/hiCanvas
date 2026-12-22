@@ -2,6 +2,8 @@ import './test-sandbox.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { attachCanvasInput } from '../src/new-editor/input.js'
+import { createClickCounter } from '../engine/interaction/click-count.js'
+import { normalizeInput } from '../engine/interaction/input.js'
 
 // The window's input on a stand-in window: what reaches the editor for each press (#400).
 function setup({ mac, leavesKey }) {
@@ -21,13 +23,15 @@ function setup({ mac, leavesKey }) {
     beginToolDrag: options => { dragged.push(options) },
   }
   const controls = attachCanvasInput(host, interaction, { mac, leavesKey, onError: error => { throw error } })
-  const event = (type, { owner, ...extra } = {}) => {
+  // `at`: when the event says it happened.
+  const event = (type, { owner, at, ...extra } = {}) => {
     const value = Object.assign(new Event(type, { cancelable: true }), {
       pointerId: 1, pointerType: 'mouse', button: 0, buttons: 0, pressure: 0, clientX: 50, clientY: 40, ctrlKey: false, ...extra,
     })
     // A target inside an element owning its input (`owner`): the nearest such element answers.
     const inside = selector => selector.includes(`"${owner}"`) || selector === '[data-canvas-input-owner]'
     if (owner) Object.defineProperty(value, 'target', { value: { closest: selector => inside(selector) ? { getAttribute: () => owner } : null } })
+    if (at !== undefined) Object.defineProperty(value, 'timeStamp', { value: at })
     return value
   }
   const fire = (type, extra, target = host) => {
@@ -36,7 +40,8 @@ function setup({ mac, leavesKey }) {
     return sent.map(({ type, button, buttons, ctrlKey }) => [type, button, buttons, ctrlKey])
   }
   return {
-    fire, state, dragged, contexts, focused: () => focused, keys, dispose: () => controls.dispose(),
+    fire, sent, frame: time => controls.dispatch({ type: 'frame', time }),
+    state, dragged, contexts, focused: () => focused, keys, dispose: () => controls.dispose(),
     dragTool: extra => { sent.length = 0; controls.beginToolDrag(event('pointerdown', extra), { toolId: 'geo' }); return sent.length },
   }
 }
@@ -154,5 +159,38 @@ test('留给外壳菜单的键（Swift 外壳的 ⌘V）不进画板、也不拦
     assert.equal(down('c'), true)
     assert.equal(down('v', { metaKey: false }), true)
     assert.deepEqual(f.fire('keyup', { key: 'v', metaKey: true }, f.keys).map(([type]) => type), ['key_up'])
+  } finally { f.dispose() }
+})
+
+// The editor's time never goes back, so a frame that ran before a press was delivered raises the press's
+// time to the frame's. How quick the person was is judged by when the events themselves happened (#747).
+function clicking() {
+  const f = setup({ mac: false }), count = createClickCounter()
+  // One press and release at these times of their own; the clicks the editor counts for the press.
+  const click = (down, up = down + 10) => {
+    const [clicks] = [['pointerdown', down, 1], ['pointerup', up, 0]].map(([type, at, buttons]) => {
+      f.fire(type, { at, buttons })
+      return f.sent.map(input => count(normalizeInput(input)).clickCount)[0]
+    })
+    return clicks
+  }
+  return { ...f, click }
+}
+
+test('画面忙着先跑了一帧，第二下的时间被抬高：两下本身隔得近，仍算双击（#747）', () => {
+  const f = clicking()
+  try {
+    assert.equal(f.click(100), 1)
+    f.frame(1100)
+    assert.equal(f.click(200), 2)
+  } finally { f.dispose() }
+})
+
+test('两下真的隔了超过 400 毫秒，时间被同一帧抬到一起也不算双击（#747）', () => {
+  const f = clicking()
+  try {
+    f.frame(3000)
+    assert.equal(f.click(2000), 1)
+    assert.equal(f.click(2600), 1)
   } finally { f.dispose() }
 })

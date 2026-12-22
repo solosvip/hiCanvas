@@ -59,10 +59,14 @@ export function attachCanvasInput(host, interaction, { onError = () => {}, mac, 
     if (disposed || animation !== null || !interaction.state.get().needsFrame || !keys.requestAnimationFrame) return
     animation = keys.requestAnimationFrame(time => { animation = null; send({ type: 'frame', time }) })
   }
+  // The editor's time never goes back; the event's own goes with it, for judging how quick it was (#747).
   function send(input) {
     lastTime = Math.max(lastTime, Number.isFinite(input.time) ? input.time : lastTime)
     let result
-    try { result = interaction.dispatch({ ...input, time: lastTime }); Promise.resolve(result).catch(onError) } catch (error) { onError(error) }
+    try {
+      result = interaction.dispatch({ ...input, time: lastTime, ...(lastTime > input.time && { eventTime: input.time }) })
+      Promise.resolve(result).catch(onError)
+    } catch (error) { onError(error) }
     wake()
     return result
   }
