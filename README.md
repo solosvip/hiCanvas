@@ -307,7 +307,9 @@ git config core.hooksPath .githooks
 
 本机真机检查排队（#335）：这台 Mac 上常有几个 AI 同时干活，所以本机跑真机检查时（云端不用），检查命令自己在占用白板上排队，不用谁记着去登记：先等配置里写的别的项目的重活（如别的项目的全量检查）让出机器，再登记「hiCanvas 全量检查」和这次用到的端口（`hiCanvas 端口 43400-43407`）、排到再跑，确认端口确实空着；跑完、失败或被中断都自动释放。白板在哪、给谁让路、用哪个 Electron，是这台电脑自己的事，写在主工作区不进 Git 的 `.scratch/native-local.json`：`{"board": ["python3", "<白板命令>"], "yieldTo": ["<要让路的资源>"], "electron": "<Electron 程序>"}`（`electron` 可不写，`HICANVAS_TEST_ELECTRON` 优先）；没有别人同时干活的电脑写 `{"board": false}`。没有这份配置就不跑；自动清理不会删它。逻辑在 `tools/native-lease.mjs`。外壳检查（shell、shell-input）开跑前先看屏幕锁没锁（#690）：锁屏时外壳窗口拿不到焦点，硬跑只会在别处假失败；锁着就先等解锁再占白板（等的时候不占位置），只说一句「屏幕锁着，外壳检查要等解锁…」；跑到一半才锁屏的，只有外壳检查停下来等，别的项照跑；等满 2 小时还锁着就带着这个原因判失败，同一轮里其余外壳检查和重跑也不再等。
 
-合并进 main（#336）：只用 `node tools/merge-pr.mjs <PR 号>`。它按顺序核对，哪条不满足就停下、说清缺什么：PR 最新提交上的云端检查全部通过；该分支在本机的工作区就在这个提交、没有未提交的改动，且按改动挑本机真机检查的结果是「不用跑」（跑过且通过、24 小时内全部通过过一次）；PR 写了 `版本管理.md` 里和 `package.json` 一致的新版本条目，版本号紧接 main 的下一个、条目在日志最后（#663：并行的几个 PR 谁先合谁拿下一个号，其余变基时改号，不跳号、不插队）。都过了才合并（合并提交，PR 在核对之后又有新提交就不合并），然后自动打同名版本标签并推送、让主工作区跟上 main、删本地和远端分支及工作区。Claude Code 会话里手动 `gh pr merge`、推 main 或推版本标签会被项目钩子（`.claude/settings.json` → `tools/merge-guard.mjs`）拦下，登记见 `docs/agents/钩子登记册.md`；它只管 hiCanvas 自己，命令写明别的仓库、或在别的仓库的目录里执行的放行，认不出目标的照旧拦（#667）。
+合并进 main（#336）：只用 `node tools/merge-pr.mjs <PR 号>`。它按顺序核对，哪条不满足就停下、说清缺什么：PR 最新提交上的云端检查全部通过；该分支在本机的工作区就在这个提交、没有未提交的改动，且按改动挑本机真机检查的结果是「不用跑」（跑过且通过、24 小时内全部通过过一次；几张拼在一起验的见下一段）；PR 写了 `版本管理.md` 里和 `package.json` 一致的新版本条目，版本号紧接 main 的下一个、条目在日志最后（#663：并行的几个 PR 谁先合谁拿下一个号，其余变基时改号，不跳号、不插队）。动手核对前它先打一行提醒：PR 标题和正文提到、合并后却不会自动关的开着工单（挂了子单的父单和路线图除外），只提醒不挡（#676）。都过了才合并（合并提交，PR 在核对之后又有新提交就不合并），然后自动打同名版本标签并推送、让主工作区跟上 main、删本地和远端分支及工作区。Claude Code 会话里手动 `gh pr merge`、推 main 或推版本标签会被项目钩子（`.claude/settings.json` → `tools/merge-guard.mjs`）拦下，登记见 `docs/agents/钩子登记册.md`；它只管 hiCanvas 自己，命令写明别的仓库、或在别的仓库的目录里执行的放行，认不出目标的照旧拦（#667）。
+
+几张改动拼在一起在本机验一次（#749）：从 main 开一个只留在本机的分支和工作区，按合并的先后把各张 PR 的分支合进去，一张一个提交，版本号和版本条目写成合并后的样子；在最后一步上跑 `npm run check:native -- --where local`。全过后逐张把 PR 分支改成和它那一步一模一样、推上去等云端全绿，用 `node tools/merge-pr.mjs <PR 号> --batch <那个工作区>` 按顺序合并。内容差一个字、没跟上 main、还有检查没跑，都不合并。没过就拆开找是哪张。中间几步没单独在本机验过，要回退就退到一批的最后一版。
 
 真机检查截图时，Chromium 偶尔因为机器忙、画面还没准备好而报 `UnknownVizError`（#331）：每个检查的 Electron 入口都装了截图重试（`tools/renderer-preview/capture-retry.mjs`），遇到它就重画后再截，最多再截两次，别的错误照常报出；每次重试都会在该项检查结果下面打出一行 `截图遇到 UnknownVizError，重画后再截`。一次运行里同一项检查重试超过 1 次，就判这项失败（#337）：一次是机器忙，再多就是页面可能真画不出来，不让重试把它盖住；跨几次运行的统计随 #329 放进云端缓存。新加 Electron 入口时也要装上，`tools/capture-retry.test.mjs` 会拦住没装的。
 
@@ -378,7 +380,7 @@ npm run renderer:smoke
 
 宿主通过 `interaction.editText({type:'begin',id})`、`update`（`content,selection?`）、`selection`、`finish`、`cancel` 管理会话；`style`（`id,changes`）只接受适用的 `size/font/textAlign/align/verticalAlign`，`auto-size` 接受 `id,enabled`。订阅 `state.textEditing`，交给 `renderer.setTextEditing(description)`；挂载渲染器时提供 `textEditing.onChange/onSelection/onInputContext/onError` 回调，`onOpenLink(url)` 接链接面板的「访问链接」。`onChange` 单向调用编辑层，TipTap 内容和选区是输入权威，视图仅进入时初始化，不随预览回灌。标题写 `name`，其余写 `richText`。远端改位置或尺寸时只叠文字并携新版本重试一次；远端改原文或删除目标时保留草稿，`conflict` 给出纯数据状态，停止自动提交。`isSaving` 表示提交中。正式界面尚未切换，冲突选择界面由后续产品接入。
 
-登记文字验证端口并设置已有 `HICANVAS_TEST_ELECTRON` 后，运行 `HICANVAS_TEXT_PORT=43386 node tools/renderer-preview/text-check.mjs`，结果在 `.scratch/text-smoke/`。完整 MIT TipTap schema 保留已有节点、标记和属性，依赖许可证见 [文字编辑依赖声明](licenses/text-editor-dependencies.txt)；同一入口也跑带格式文字的逐字对照与截图（`rich-text-*.png`）；画布文本粘贴归 #136。实际 macOS 输入法候选窗及系统剪贴板需集中人工验证。
+登记文字验证端口后运行 `HICANVAS_TEXT_PORT=43386 node tools/renderer-preview/text-check.mjs`（在 WebKit 里，#622；加 `--format` 只查编辑中的格式），结果在 `.scratch/text-smoke/`。完整 MIT TipTap schema 保留已有节点、标记和属性，依赖许可证见 [文字编辑依赖声明](licenses/text-editor-dependencies.txt)；同一入口也跑带格式文字的逐字对照与截图（`rich-text-*.png`）；画布文本粘贴归 #136。实际 macOS 输入法候选窗及系统剪贴板需集中人工验证。
 
 编辑中的格式：快捷键、输入规则、列表的 Tab/回车/退格、粘贴由文字视图自己处理，格式浮动栏和链接面板也属于它（`renderer/text-toolbar.js`）。焦点进了浮动栏时，宿主报告的输入归属是 `text-tools`：文字仍在编辑，画布快捷键不响应；宿主的指针监听要跳过 `data-canvas-input-owner="text-tools"`。画布上点文字里的链接由编辑层判断，`createCanvasInteraction({ openLink(url) })` 负责真正打开，只会收到 http(s)、mailto、tel 地址，不提供就只选中；指针停在链接上时 `state.handleCursor` 为 `pointer`，编辑中停在别的对象写好的字上时为 `text`。画布该显示哪种鼠标光标由编辑层的 `canvasCursor(state)` 给出种类和屏幕上的角度（改大小和旋转的 `state.handleCursor` 为 `resize`、`rotate`，角度在 `state.cursorRotation`），宿主交给渲染层的 `canvasCursorStyle` 变成 CSS（#302，图和规则见 DESIGN.md）。编辑视图只拦下按下、抬起和滚轮，移动留给宿主：指针在 `data-canvas-input-owner="text-editing"` 上就报告 `pointer_leave`。编辑中的点按（开始写字、按在字旁边和另一个对象的字上）的原生回归是 `node tools/renderer-preview/text-check.mjs --typing`，结果在 `.scratch/typing-smoke/`。按住 Command 点和拖的是 `--command`，结果在 `.scratch/command-smoke/`。原生回归 `HICANVAS_TEXT_PORT=43386 node tools/renderer-preview/text-check.mjs --format`，结果与截图在 `.scratch/text-format-smoke/`；粘贴用合成事件，不碰系统剪贴板，新窗口一律拒绝并记录。
 
@@ -453,6 +455,15 @@ npm run perf:baseline -- --sizes 5000 --videos 3 --preview-port 43328
 媒体导入失败清理（#196）覆盖图片、SVG与视频的选择、拖入、替换和共用文件粘贴：后续文件失败、取消、60秒总时限或最终提交失败后，只清本次独占创建且尚未保存的文件；同内容既有文件、其他窗口/MCP上传与已保存文件均保留。提交成功但回执丢失、随后撤销再取消也不会删已保存文件。无关变化允许按原规则重放，最终失败才清理；沿用现有的跨画板门禁。
 
 清理复用reference入口的`file-import-begin`/`file-import-abort`用途，随机凭证绑定画板与actor，不接受待删路径清单。每批最多100项，客户端清理请求独立限时2秒；原错误立即显示，清理失败追加提示。服务端5分钟绝对租约处理失联窗口；每板8个、每工作区32个待定尝试，清理失败仅对同一清单最多自动重试2次、间隔1秒，仍失败保留状态并占用额度，不扫描资料目录。**服务崩溃或重启时正在进行的导入，可能留下未引用的文件**。共享所有权、真实保存竞态、HTTP和宿主回归分别在`server/asset-attempt-files.test.mjs`、`server/media-import-cleanup.test.mjs`、`server/media-import-http.test.mjs`、`tools/media-upload-cleanup.test.mjs`；原生入口为`node tools/renderer-preview/image-check.mjs --port 43397`和`node tools/renderer-preview/video-check.mjs --port 43397`，顺序运行，只使用合成画板。
+
+视频检查里的大文件跳转样本平时不跑（#700）。要跑：现做一份 30 MB 以上、60 秒以上的 640×360 合成视频放进 `.scratch/`，把绝对路径设给 `HICANVAS_VIDEO_SEEK_LARGE`，跑完删掉视频。页面对这个文件的请求改经 `tools/renderer-preview/slow-forward.mjs` 按 2 MB/s 取，先断言跳之前没缓冲完，再跳三次：
+
+```bash
+ffmpeg -f lavfi -i testsrc2=size=640x360:rate=30:duration=70 -f lavfi -i sine=frequency=440:duration=70 \
+  -c:v libx264 -preset ultrafast -b:v 4M -minrate 4M -maxrate 4M -bufsize 8M -x264-params nal-hrd=cbr \
+  -pix_fmt yuv420p -c:a aac -shortest -movflags +faststart .scratch/large.mp4
+HICANVAS_VIDEO_SEEK_LARGE="$PWD/.scratch/large.mp4" node tools/renderer-preview/video-check.mjs
+```
 
 SVG文件通过选择器、拖入及共用文件粘贴入口导入，先由服务端按XML命名空间重建白名单内容，再由浏览器读取安全结果的自然尺寸。`POST /api/canvas/reference?conversation=...` 的 `purpose: 'file-import-prepare'` 仅接受严格UTF-8/base64 SVG，返回规范dataUrl及移除类别提示，不建素材、不改画板；解码成功且未取消后才用 `purpose: 'file-import'` 保存，服务端再次完整净化。准备能力缺失的只读图鉴明确拒绝SVG。六种栅格与视频沿既有路径，生成参考图格式不扩展；SVG文本粘贴策略未变，原始SVG不插入画板DOM。
 
@@ -547,7 +558,7 @@ GitHub Gist（#220）只接受 `https://gist.github.com/<十六进制ID>` 或 `/
 - 生成网页、影片和幻灯片的导出与显示使用同一个隔离网络边界；内容自己的外部资源可能再次加载。导出不赋予画板来源权限，不承诺完全离线；完全离线输出另行实现。原生专项分别记录父页、本机测试服务及内容来源的请求；画板素材外部请求必须为0，内容导出外部目标必须是同夹具显示时目标的子集。测试中唯一声明的外部图片在发出连接前重定向为自有合成像素，其他外连仍拒绝；这只是测试边界，不是生产禁网策略。
 - 共享普通截图（包括AI参考图、网页和幻灯片）现在也冻结当前动画计算值，保留暂停位置及已播完入场动画的最终状态；只作用于捕获克隆，不改变正在显示内容的播放或进度。影片专用逐帧路径沿用原有冻结行为。
 
-原生专项：设置 `HICANVAS_TEST_ELECTRON` 指向既有Electron可执行文件后，运行 `HICANVAS_EXPORT_PORT=43392 node tools/renderer-preview/export-check.mjs`，输出在 `.scratch/export-smoke/`；该专项也接入 `npm run renderer:smoke`。平台先用14项拒绝/1项成功验证剪贴板、打印、弹窗、外连与下载边界及子框安装回执，再跑原生下载、真实SVG/PNG像素、媒体初始/当前画面及取消/销毁/超时。只允许本次scratch下载，不打开保存对话框。离线回归是 `tools/canvas-export.test.mjs` 和两组 `renderer-export*.test.mjs`，由统一检查入口自动发现。
+原生专项（页面在 WebKit 里开，需装过 Playwright 的 WebKit：`npx playwright-core install webkit`）：运行 `HICANVAS_EXPORT_PORT=43392 node tools/renderer-preview/export-check.mjs`，输出在 `.scratch/export-smoke/`；该专项也接入 `npm run renderer:smoke`。平台先用11项拒绝/1项成功验证剪贴板、打印、弹窗、外连与下载边界及子框安装回执（检查进程自己只验证外连），再跑原生下载、真实SVG/PNG像素、媒体初始/当前画面及取消/销毁/超时。只允许本次scratch下载，不打开保存对话框。离线回归是 `tools/canvas-export.test.mjs` 和两组 `renderer-export*.test.mjs`，由统一检查入口自动发现。
 
 复制为图像（#211）也在这个合成预览：用右键或“编辑 → 复制为 → SVG/PNG”，PNG另可按 Mod+Shift+C。右键点到选区之外的对象时只复制该目标，包括锁定对象，不改变画板原有选择。无选择且没有指定对象时复制本页全部对象，空页禁用；背景开关和下载共用。菜单可用 Enter、方向键与 Esc；文字输入、展开菜单、select 和输入法组字时不触发画布快捷键。正式 Cowart 界面尚未切换。
 
@@ -599,4 +610,4 @@ Slides 容器（#142）在正式编辑事务收尾时整理直接图片/自有 H
 
 准备期间不打开编辑手势；生效锁、渲染/上传失败、坏回执、目标/工具/选区变化均拒绝整次替换。按记录判冲突（#245）：条件收全部选中对象的子树、祖先、绑定与箭头路线、会解散的组和幻灯片排版，意图写作`{type:'flatten_target',ids}`，申请凭证、每次写文件和提交都核对；别人改无关对象（包括同父的未选兄弟）照样成功，后插进一组源项之间的未选兄弟仍拒绝。选区大到装不下记录条件（合计 20000 条）时，退回比较整板版本。Esc、换工具、换选区在发送提交前可取消；一旦发送，迟到取消不能撤回。提交结果不确定时沿运行时刷新核对，不自动重发。画面按原父级局部坐标生成，保留父级旋转/透明/裁剪；单子组沿用既有解组规则，被解散层的透明度计入新图片。外部箭头仅解绑被替换端并固定原可见端点，另一端绑定保留。合成会触发Slides重新排版时请改选整个Slides框，避免移动未选页面。
 
-离线回归是`tools/flatten-*.test.mjs`、`tools/media-upload-attempt.test.mjs`及原媒体清理回归；真实隔离HTTP在`server/flatten-http.test.mjs`，统一检查自动发现。登记白板与端口、设置已有`HICANVAS_TEST_ELECTRON`后运行`HICANVAS_FLATTEN_PORT=43392 node tools/renderer-preview/flatten-check.mjs`，证据写入`.scratch/flatten-smoke/`；专项也接入`npm run renderer:smoke`。原生入口由`native-suites.mjs`登记，先验证主进程、父页、子框的17个拒绝探针和允许探针，再运行实际选择、上传、替换、撤销/重做及像素检查。
+离线回归是`tools/flatten-*.test.mjs`、`tools/media-upload-attempt.test.mjs`及原媒体清理回归；真实隔离HTTP在`server/flatten-http.test.mjs`，统一检查自动发现。登记白板与端口后运行`HICANVAS_FLATTEN_PORT=43392 node tools/renderer-preview/flatten-check.mjs`（页面在 WebKit 里开），证据写入`.scratch/flatten-smoke/`；专项也接入`npm run renderer:smoke`。原生入口由`native-suites.mjs`登记，先验证检查进程、父页、子框的14个拒绝探针和允许探针，再运行实际选择、上传、替换、撤销/重做及像素检查。

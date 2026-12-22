@@ -77,6 +77,7 @@ const webkit = ['host', 'frame', 'eraser', 'actions', 'snapping', 'note', 'laser
   ...[1, 2, 3, 4, 5, 6, 7].map(part => `typing-${part}`), 'focus-1', 'focus-2', 'minimap', 'copy-image', 'print', 'clipboard', 'control-clipboard',
   'shape-links', 'record-conflicts', 'resource-conflicts',
   'embeds', 'bookmark-media', 'annotation', 'slides', 'recorder', 'image', 'video', 'video-frames', 'outlines-1', 'outlines-2', 'outlines-3', 'details',
+  'text', 'text-format',
   ...englishIds]
 const swift = ['shell', 'shell-input']
 const browserOf = id => webkit.includes(id) ? 'webkit' : swift.includes(id) ? 'swift' : 'electron'

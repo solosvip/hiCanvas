@@ -196,7 +196,9 @@ test('WebKit 只装在要用它的机器上，经 install-webkit.mjs（Linux 连
   // These checks' pages are WebKit's, run in a Node process: nothing of Electron is left in them.
   const moved = ['clipboard', 'control-clipboard', 'shape-links', 'record-conflicts', 'resource-conflicts', 'bookmark-media', 'annotation', 'slides', 'embeds']
     .flatMap(name => [`${name}-check.mjs`, `${name}-smoke.mjs`])
-  for (const name of [...moved, 'recorder-check.mjs', 'image-check.mjs', 'video-check.mjs', 'outlines-check.mjs', 'details-check.mjs', 'details-smoke.mjs']) {
+  const others = ['recorder-check.mjs', 'image-check.mjs', 'video-check.mjs', 'outlines-check.mjs', 'details-check.mjs', 'details-smoke.mjs',
+    'text-check.mjs']
+  for (const name of [...moved, ...others]) {
     const source = readFileSync(new URL(`./renderer-preview/${name}`, import.meta.url), 'utf8')
     assert.doesNotMatch(source, /from 'electron'|spawnElectron|HICANVAS_TEST_ELECTRON/, name)
   }
@@ -207,7 +209,7 @@ test('WebKit 只装在要用它的机器上，经 install-webkit.mjs（Linux 连
       'english-layout-1', 'english-layout-2', 'english-layout-3', 'english-layout-4', 'english-layout-5', 'english-layout-6',
       'eraser', 'focus-1', 'focus-2', 'frame', 'host', 'image', 'laser', 'minimap', 'note', 'outlines-1', 'outlines-2', 'outlines-3', 'print',
       'record-conflicts', 'recorder', 'resource-conflicts',
-      'selection-semantics-1', 'selection-semantics-2', 'shape-links', 'slides', 'snapping', 'theme',
+      'selection-semantics-1', 'selection-semantics-2', 'shape-links', 'slides', 'snapping', 'text', 'text-format', 'theme',
       'typing-1', 'typing-2', 'typing-3', 'typing-4', 'typing-5', 'typing-6', 'typing-7', 'video', 'video-frames'])
   // The English layout is walked in WebKit on the Mac that does the work, where its fonts are; the
   // interface's parts held to the old one's readings stay in Electron until the user has seen how
@@ -252,4 +254,17 @@ test('真机检查：这台 Mac 上不在云端、没说 --where、--only、--sh
   assert.equal(whereFor({ mac: false, cloud: false }), null)
   const local = nativeChecks.filter(check => check.where === 'local')
   assert.ok(laneCount(local, {}, 10) > 1, '本机那几项分几路同时跑')
+})
+
+test('真机检查：Linux 上先把检查用的端口留出来；还是撞上了，失败时写明谁占着（#745）', () => {
+  for (const name of ['native', 'try']) {
+    const steps = job(name), reserve = steps.match(/ip_local_reserved_ports=(\d+)-(\d+)/)
+    assert.ok(reserve, `${name} 没有留端口`)
+    const [low, high] = reserve.slice(1).map(Number)
+    // The previews take 43300 and up; the runs count their ports up from 43400, one a lane.
+    assert.ok(low <= 43300 && high >= 43480, `${name} 留的 ${low}-${high} 盖不住检查用的端口`)
+    assert.ok(reserve.index < steps.indexOf('actions/checkout'), `${name} 要在拉代码、装依赖之前留`)
+    const told = new RegExp(`if: failure\\(\\) && runner\\.os == 'Linux'[^]*?EADDRINUSE[^]*?sport ge :${low} and sport le :${high}`)
+    assert.match(steps, told, `${name} 端口被占时要写明谁占着`)
+  }
 })
