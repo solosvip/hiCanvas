@@ -17,9 +17,9 @@ import WebKit
   func bridge(_ method: String, value: String?) async throws -> Any?
 }
 
-/// The board's window (desktop/main.mjs showCanvas): the system's WebKit at the size Electron's window
+/// The board's window: the system's WebKit at the size Electron's window
 /// had, every permission refused, only the board's own service's home page to go to, web links sent
-/// to the browser, closing only once the page has saved the board (window-navigation.mjs), and the
+/// to the browser, closing only once the page has saved the board, and the
 /// page's bridge to the shell (PageBridge) answered only for the board's own page on `service`.
 @MainActor final class CanvasWindow: NSObject, NSWindowDelegate, WKNavigationDelegate {
   let window: NSWindow

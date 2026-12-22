@@ -1,8 +1,8 @@
 // Which lines of the project's own files each native check runs (#322), so that a change
 // runs only the checks that run what it changed. A check run with recording on leaves V8
-// coverage of its Node and Electron processes (NODE_V8_COVERAGE) and of its pages
-// (tools/renderer-preview/coverage-main.mjs); this turns it into a record per check, kept
-// with the version of every file in it.
+// coverage of its Node processes (NODE_V8_COVERAGE, tools/renderer-preview/coverage-node.mjs)
+// and of its pages (tools/webkit-page.mjs pageRecord); this turns it into a record per check,
+// kept with the version of every file in it.
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
@@ -63,9 +63,9 @@ export function markFull(store, code = null) {
 }
 
 // The folder one check's run is recorded in, and what its processes are given for it: Node
-// writes its coverage to node/, and every process loads coverage-main.mjs first, which marks
-// it as started there and records the pages of an Electron one in page/.
-const recorder = pathToFileURL(fileURLToPath(new URL('./renderer-preview/coverage-main.mjs', import.meta.url))).href
+// writes its coverage to node/, and every process loads coverage-node.mjs first, which marks
+// it as started there; what opens the pages records them in page/.
+const recorder = pathToFileURL(fileURLToPath(new URL('./renderer-preview/coverage-node.mjs', import.meta.url))).href
 export const withRecorder = options => options?.includes(recorder) ? options : `${options ?? ''} --import=${recorder}`.trim()
 export function recordingEnv(folder, env = process.env) {
   for (const part of ['node', 'page']) mkdirSync(join(folder, part), { recursive: true })
@@ -129,7 +129,7 @@ function bundleSources(root, text) {
 }
 // Page code that turns a function into code text to run elsewhere (`(${fn})(` or
 // `${fn.toString()}`): what runs there is not this page's, so the file counts as a whole.
-// The checks' own Node code needs no such guess (coverage-main.mjs notes every such text).
+// The checks' own Node code needs no such guess (coverage-node.mjs notes every such text).
 export const servesFunctionText = text => /\$\{\s*[A-Za-z_$][\w$.]*\.toString\(\)\s*\}|\(\$\{\s*[A-Za-z_$][\w$.]*\s*\}\)\s*\(|\.toString\(\)\s*\}\)\s*\(/.test(text)
 
 // The lines of a file that a text taken from it covers, wherever it is in it.

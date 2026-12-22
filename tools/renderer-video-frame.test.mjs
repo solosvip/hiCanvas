@@ -38,7 +38,7 @@ test('存了进度的视频问的是它所在的位置，不拉回开头', () =>
   assert.deepEqual(video.seeks, [.05])
 })
 
-test('Chromium 自己画出第一帧：一下也不问（Electron 照旧）', () => {
+test('Chromium 自己画出第一帧：一下也不问（在 Chrome 里打开画板时）', () => {
   const video = new Video()
   drawPausedFrame(video)
   video.chromium()

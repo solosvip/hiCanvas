@@ -30,7 +30,7 @@ function fixture(run) {
     mkdirSync(join(root, 'tools'))
     // 临时仓库复用正式检查器所用的解析器，不另装环境或软链依赖。
     const parser = `from '${import.meta.resolve('@babel/parser')}'`
-    const checks = ['check.mjs', 'check-content-isolation.mjs', 'check-electron-launch.mjs', 'check-icon-library.mjs', 'check-language.mjs']
+    const checks = ['check.mjs', 'check-content-isolation.mjs', 'check-icon-library.mjs', 'check-language.mjs']
     for (const name of [...checks, 'check-import-cycles.mjs', 'check-old-classes.mjs', 'source-imports.mjs']) {
       write(`tools/${name}`, readFileSync(join(dirname(checker), name), 'utf8').replace("from '@babel/parser'", parser))
     }
@@ -195,16 +195,4 @@ test('命令写入守卫区分作用域，同名新对象的修改不会被误�
     }
   `)
   assert.equal(check().status, 0)
-}))
-
-test('绕过 electron-launch.mjs 启动 Electron 的脚本报红，暂存区也查', () => fixture(({ git, write, check }) => {
-  write('tools/new-check.mjs', "import { spawn } from 'node:child_process'\nspawn(process.env.HICANVAS_TEST_ELECTRON, ['entry.mjs'])\n")
-  git('add', '.')
-  for (const args of [[], ['--staged']]) {
-    const { status, output } = check(...args)
-    assert.equal(status, 1); assert.match(output, /tools\/new-check\.mjs:2：启动 Electron 请用/)
-  }
-  write('tools/new-check.mjs', "import { spawn } from 'node:child_process'\nspawn(process.execPath, ['entry.mjs'])\n")
-  git('add', '.')
-  assert.equal(check('--staged').status, 0)
 }))

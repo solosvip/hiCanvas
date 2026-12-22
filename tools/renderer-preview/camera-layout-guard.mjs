@@ -3,11 +3,11 @@ import { setTimeout as delay } from 'node:timers/promises'
 const check = (condition, message) => { if (!condition) throw new Error(message) }
 
 // Zooming with the wheel and panning with the middle button over a still board lays nothing of it out
-// again, with a shape selected or not. Chromium records no layout at all. WebKit records one pass for
-// a change of a transform and for the pointer's events, a few milliseconds each on the 5000 board, and
-// how many it records varies with timing (#718). So there: none while the board rests, no shape is
-// written to, and a pass costs on average less than a third of laying the board out again (measured in
-// the same window, so a busy machine slows both).
+// again, with a shape selected or not. WebKit records one pass for a change of a transform and for the
+// pointer's events, a few milliseconds each on the 5000 board, and how many it records varies with
+// timing (#718). So: none while the board rests, no shape is written to, and a pass costs on average
+// less than a third of laying the board out again (measured in the same window, so a busy machine
+// slows both).
 const watchShapes = `(() => {
   const written = []
   const observer = new MutationObserver(records => records.forEach(record => {
@@ -33,19 +33,13 @@ export async function holdCameraLayouts(window, steps) {
   const contents = window.webContents, evaluate = code => contents.executeJavaScript(code)
   const read = async () => (await contents.debugger.sendCommand('Performance.getMetrics')).metrics
   const metrics = async () => Object.fromEntries((await read()).map(({ name, value }) => [name, value]))
-  if (window.playwright) {
-    const atRest = await metrics()
-    await delay(300)
-    check((await metrics()).LayoutCount === atRest.LayoutCount, '画板静止时仍在排版')
-    await evaluate(watchShapes)
-  }
+  const atRest = await metrics()
+  await delay(300)
+  check((await metrics()).LayoutCount === atRest.LayoutCount, '画板静止时仍在排版')
+  await evaluate(watchShapes)
   const before = await metrics()
   await steps()
   const after = await metrics(), layouts = after.LayoutCount - before.LayoutCount
-  if (!window.playwright) {
-    check(layouts === 0, `相机平移缩放触发了 ${layouts} 次布局；静态内容不应逐帧重排`)
-    return { cameraLayouts: layouts }
-  }
   const written = await evaluate('window.__hicanvasShapeWrites()')
   check(written.length === 0, `相机平移缩放改写了画板元素：${JSON.stringify(written)}`)
   const start = await metrics()

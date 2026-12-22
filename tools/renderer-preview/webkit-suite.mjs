@@ -95,7 +95,7 @@ async function run(file) {
   let window = null
   try {
     await runNativeSuite(suite, {
-      manifest, samples, errors, blocked, engine: 'webkit',
+      manifest, samples, errors, blocked,
       // A window with an audit is a side window its sample closes; the suite's stays the one pictured.
       createWindow: async (_key, audit) => {
         const opened = await openWindow(browser, { origin, contentPort, errors, blocked, guardEffects: manifest.guardEffects, audit })

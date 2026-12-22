@@ -1,6 +1,6 @@
 // What tools/perf-shell.mjs measures in the Swift shell (#621): its options, and the inputs of each
 // gesture as the shell's control port takes them (tools/shell-control.mjs), sent at inputRate, twice
-// the frame clock perf-baseline holds to (#188), so a frame without new input is the drawing's fault.
+// a 60 Hz frame clock (#188), so a frame without new input is the drawing's fault.
 import { inputRate } from './config.mjs'
 
 export const shellPhases = ['pan', 'zoom', 'drag']
@@ -35,7 +35,7 @@ export function parseShellPerfOptions(argv) {
 // The control port's requests for `name` around `at` (a point of the page): the view panned by the wheel,
 // zoomed by Control and the wheel, or a shape pressed at `at` and dragged along a 100 by 70 diagonal.
 // Each turns back every quarter second, so the board stays in view however long it goes. A drag's
-// release is apart (`release`), sent once its frames are counted, as perf-baseline stops its clocks.
+// release is apart (`release`), sent once its frames are counted.
 export function gesturePlan(name, at, durationMs) {
   if (!shellPhases.includes(name)) throw new Error(`不认识的手势：${name}`)
   const count = Math.round(durationMs * inputRate / 1000), turn = inputRate / 4, steps = []

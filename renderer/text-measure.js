@@ -18,7 +18,7 @@ const faceKey = ({ font = 'sans', weight = 400, style = 'normal' }) => `${font}/
 // The host reads/fetches bytes. This module does no I/O and has no platform
 // objects; Node and the browser use exactly the same shaping and fallback math.
 // `engine` is whose text placement to follow: WebKit's, the shell's (ADR 0025), or
-// Chromium's while Electron is there (#624). They place baselines, list markers and
+// Chromium's, for a board opened in Chrome. They place baselines, list markers and
 // the lines under and through text each their own way (#709).
 export function prepareTextLayout(inputs, { engine: chosen = 'webkit' } = {}) {
   const next = new Map()

@@ -1,14 +1,11 @@
 import './test-sandbox.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { EventEmitter } from 'node:events'
 import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { readFile } from 'node:fs/promises'
 import { atom, computed } from '@tldraw/state'
 import { createShellLanguage, shellLanguageReleased, startingShellLanguage } from '../desktop/language.mjs'
-import { createLicenseWindow } from '../desktop/license-window.mjs'
 import { menuTemplate } from '../desktop/menu.mjs'
 import { validateCanvasLink } from '../desktop/navigation.mjs'
 import { createSkillSetup } from '../desktop/skill-setup.mjs'
@@ -68,9 +65,6 @@ test('页面告诉外壳换语言：换了才重建菜单；放出后记下来�
   assert.equal(createShellLanguage({ configDirectory: kept, system: ['zh-CN'], released: true }).get(), 'en')
   const fault = await shell.tell('fr').catch(error => error)
   assert.deepEqual([fault.code, describeDesktop(fault, 'en')], ['language', 'This step didn’t work (language).'])
-  const main = await readFile(new URL('../desktop/main.mjs', import.meta.url), 'utf8')
-  assert.match(main, /const relabel = \(\) => \{ installMenu\(\); licenseWindow\.relabel\(\)\.catch\(report\) \}/)
-  assert.match(main, /createShellLanguage\(\{ [^}]*onChange: relabel \}\)/, '外壳换语言就重建菜单')
   const before = createShellLanguage({ configDirectory: unkept, system: ['en-US'], released: false })
   assert.equal(before.get(), 'zh-cn')
   await before.tell('en')
@@ -130,48 +124,6 @@ test('外壳的出错显示时按界面语言说，要填的值照填；消息�
   assert.equal(describeDesktop(unfinished, 'zh-cn'), unfinished.message)
   assert.equal(describeDesktop(new Error('EPERM: operation not permitted'), 'en'), 'EPERM: operation not permitted')
   assert.equal(describeDesktop({ message: '旧句子', wording: { key: 'desktop.gone', values: [] } }, 'en'), 'This step didn’t work (error).', '表里没有的不漏中文')
-})
-
-// A window with only what the notices window touches; `fails` makes its pages not load, `at` is the
-// page it shows.
-function windows({ fails = false, at = () => '' } = {}) {
-  const made = []
-  class BrowserWindow extends EventEmitter {
-    constructor(options) {
-      super()
-      this.options = options; this.loaded = []; this.shown = 0
-      this.webContents = Object.assign(new EventEmitter(), {
-        session: { setPermissionRequestHandler() {}, setPermissionCheckHandler() {} }, setWindowOpenHandler() {}, getURL: at,
-      })
-      made.push(this)
-    }
-    async loadFile(path) { this.loaded.push(path); if (fails) throw Object.assign(new Error('ERR_FILE_NOT_FOUND'), { errno: -6 }) }
-    show() { this.shown++ }
-    destroy() { this.emit('closed') }
-  }
-  return { made, BrowserWindow }
-}
-
-test('许可声明窗口按界面语言打开那一页；开着时换语言就地换页、不抢到前面；关着时不打开', async () => {
-  let language = 'en', page = 'file:///app/notices/index-en.html'
-  const { made, BrowserWindow } = windows({ at: () => page })
-  const notices = createLicenseWindow({ BrowserWindow, directory: '/app/notices', openExternal: async () => {}, language: () => language })
-  await notices.relabel()
-  assert.equal(made.length, 0)
-  await notices.show()
-  assert.deepEqual([made[0].options.title, made[0].shown], ['Third-Party Notices', 1])
-  language = 'zh-cn'
-  await notices.relabel()
-  assert.deepEqual(made[0].loaded, ['/app/notices/index-en.html', '/app/notices/index.html'])
-  assert.equal(made[0].shown, 1, '没有抢到前面')
-  page = 'file:///app/notices/LICENSES.chromium.html'
-  language = 'en'
-  await notices.relabel()
-  assert.equal(made[0].loaded.length, 2, '看运行环境的许可时不跳回去')
-  const broken = windows({ fails: true })
-  const brokenNotices = createLicenseWindow({ BrowserWindow: broken.BrowserWindow, directory: '/app/notices', openExternal() {}, language: () => 'en' })
-  const failed = await brokenNotices.show().catch(error => error)
-  assert.equal(describeDesktop(failed, 'en'), 'The app’s third-party notices can’t be opened. Reinstall hiCanvas.')
 })
 
 test('页面换语言时告诉桌面外壳，别的状态变了不打扰它；不在桌面应用里什么都不做；外壳拒绝也不影响页面', async () => {
