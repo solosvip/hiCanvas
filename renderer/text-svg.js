@@ -116,11 +116,12 @@ function strikes(pieces, line, font, key, inherit) {
 function paintPieces(group, pieces, line, font, key, outline) {
   const y = baselineOf(line), only = pieces.length < group.pieces.length ? pieces[0] : undefined, plain = outline ? pieces.filter(({ run }) => !run.highlight) : []
   const copy = (name, drawn) => outlined(outline, `${key}-${name}-outline`, drawn)
-  const under = underlines(group, pieces, line, font, `${key}-underline`, outline), text = words(group, line, font, { key: `${key}-text`, y, only })
+  const under = underlines(group, pieces, line, font, `${key}-underline`, outline)
+  const text = !group.tab && words(group, line, font, { key: `${key}-text`, y, only })
   const shadowed = outline && !outline.id && !copiedLetters()
   return [
     ...copy('underline', underlines(group, plain, line, font, 'line', outline, true)),
-    ...(!shadowed && plain.length ? copy('text', [words(group, line, font, { key: 'text', y, inherit: true, only })]) : []),
+    ...(!shadowed && text && plain.length ? copy('text', [words(group, line, font, { key: 'text', y, inherit: true, only })]) : []),
     ...(shadowed ? [text, ...under] : [...under, text]),
     ...(textEngine() === 'webkit' ? [] : copy('strike', strikes(plain, line, font, 'line', true))), ...strikes(pieces, line, font, `${key}-strike`),
   ]
@@ -141,7 +142,8 @@ export function svgLines(lines, font, paint, theme, outline) {
       const apart = group.pieces.length > 1 && (outline || group.pieces.some(({ run }) => run.highlight))
       for (const [j, pieces] of (apart ? group.pieces.map(piece => [piece]) : [group.pieces]).entries()) {
         areasBefore(pieces.at(-1).left + pieces.at(-1).width)
-        if (!group.tab) drawn.push(...paintPieces(group, pieces, line, font, `${g}-${j}`, edge))
+        // The room of a tab has its lines under and through it on the page.
+        if (!group.tab || textEngine() === 'webkit' && !line.order) drawn.push(...paintPieces(group, pieces, line, font, `${g}-${j}`, edge))
       }
     })
     areasBefore(Infinity)

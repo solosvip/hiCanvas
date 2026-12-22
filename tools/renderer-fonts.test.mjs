@@ -12,6 +12,7 @@ import { build as bundle } from 'esbuild'
 import config from '../vite.config.js'
 import { canvasFontFaces, canvasFontFamily } from '../renderer/fonts/manifest.js'
 import { prepareCanvasFonts } from '../renderer/fonts/prepare.js'
+import { canvasFontStyle } from '../renderer/font-families.js'
 import { checkTextCalibration } from '../renderer/fonts/calibration.js'
 import { variableReference } from './renderer-preview/text-variable-reference.js'
 
@@ -62,15 +63,65 @@ test('preparation awaits every face, registers once per document, and isolates d
   const first = prepareCanvasFonts(doc), second = prepareCanvasFonts(doc)
   assert.equal(first, second)
   await first
-  assert.equal(calls.length, 16)
-  assert.equal(added.size, 16)
+  // Sixteen of our own, and the system's four beside the hand-drawn one.
+  assert.equal(calls.length, 20)
+  assert.equal(added.size, 20)
   assert.equal(fetches.length, 13, 'the four variable roles share one fetch')
-  assert.ok(calls.every(call => call.source instanceof Uint8Array))
+  assert.ok(calls.slice(0, 16).every(call => call.source instanceof Uint8Array))
   await prepareCanvasFonts(doc)
-  assert.equal(calls.length, 16)
+  assert.equal(calls.length, 20)
   const other = fontDocument()
   await prepareCanvasFonts(other.doc)
-  assert.equal(other.added.size, 16)
+  assert.equal(other.added.size, 20)
+})
+
+// WebKit chose the system's Hebrew and Arabic by the hand-drawn font's own weight and took the bold
+// ones, wider than laid out: the words of a line ran into each other (#709).
+test('手写字体旁的希伯来文、阿拉伯文用指名的系统字体，只管这两段字；电脑上没有就照旧，旧外壳不登记', async () => {
+  const system = calls => calls.filter(call => call.family === 'hiCanvas Draw System')
+  const { doc, calls } = fontDocument()
+  await prepareCanvasFonts(doc)
+  assert.deepEqual(system(calls).map(call => `${call.source} ${call.weight} ${call.style}`),
+    ['local("LucidaGrande") 400 normal', 'local("GeezaPro") 400 normal', 'local("LucidaGrande-Bold") 700 normal', 'local("GeezaPro-Bold") 700 normal'])
+  const covers = (call, letter) => call.unicodeRange.split(', ').some(range => {
+    const [from, to] = range.slice(2).split('-').map(code => Number.parseInt(code, 16)), code = letter.codePointAt(0)
+    return code >= from && code <= to
+  })
+  const [hebrew, arabic] = system(calls)
+  for (const letter of 'שםﬞ') assert.ok(covers(hebrew, letter) && !covers(arabic, letter), letter)
+  for (const letter of 'مة٣ﷲ') assert.ok(covers(arabic, letter) && !covers(hebrew, letter), letter)
+  for (const letter of 'a 中한Γ→' ) assert.ok(!covers(hebrew, letter) && !covers(arabic, letter), letter)
+  assert.equal(canvasFontFamily('draw'), '"hiCanvas Draw", "hiCanvas Draw System", sans-serif')
+
+  const without = fontDocument()
+  without.doc.defaultView.FontFace = class extends without.doc.defaultView.FontFace {
+    async load() { if (typeof this.source === 'string') throw new Error('no such local font'); return super.load() }
+  }
+  await prepareCanvasFonts(without.doc)
+  assert.equal(without.added.size, 16)
+
+  const electron = fontDocument()
+  electron.doc.defaultView.navigator = { userAgent: 'Mozilla/5.0 Chrome/148.0 Electron/42' }
+  await prepareCanvasFonts(electron.doc)
+  assert.equal(system(electron.calls).length, 0)
+})
+
+// WebKit gives a text's own axes to the system's fonts too: a wght among them made Hebrew, Arabic and
+// Chinese between hand-drawn letters bolder and wider than they were laid out (#709).
+test('手写字体的粗细写在字体登记里，不写在文字样式里；别的字体照旧 400 和 700', async () => {
+  const { doc, calls } = fontDocument()
+  await prepareCanvasFonts(doc)
+  const registered = family => Object.fromEntries(calls.filter(call => call.family === family)
+    .map(call => [`${call.weight} ${call.style}`, call.variationSettings]).sort())
+  assert.deepEqual(Object.keys(registered('hiCanvas Draw')), ['598 normal', '608 italic', '780 normal', '794 italic'])
+  for (const family of ['hiCanvas Sans', 'hiCanvas Serif', 'hiCanvas Mono']) {
+    assert.deepEqual(registered(family), { '400 italic': 'normal', '400 normal': 'normal', '700 italic': 'normal', '700 normal': 'normal' })
+  }
+  for (const weight of [400, 700]) for (const style of ['normal', 'italic']) {
+    const { fontWeight, fontVariationSettings } = canvasFontStyle('draw', weight, style)
+    assert.equal(fontWeight, weight); assert.doesNotMatch(fontVariationSettings, /wght/)
+    assert.match(fontVariationSettings, new RegExp(`^"ital" ${style === 'italic' ? 1 : 0}, "INFM" 78, "BNCE" 0, "SPAC" 0\\.\\d+$`))
+  }
 })
 
 test('a changed system font warns and reaches the host logger without blocking use', async () => {
@@ -92,7 +143,7 @@ test('a failed face rejects preparation, leaves no partial registration, and can
   await assert.rejects(prepareCanvasFonts(doc), /画板字体加载失败/)
   assert.equal(added.size, 0)
   await prepareCanvasFonts(doc)
-  assert.equal(added.size, 16)
+  assert.equal(added.size, 20)
   assert.throws(() => prepareCanvasFonts({}), /不支持本地字体/)
 })
 
