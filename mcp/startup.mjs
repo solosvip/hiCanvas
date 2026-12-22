@@ -2,7 +2,7 @@ import { spawn, execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { fileURLToPath } from 'node:url'
 import { existsSync, readFileSync } from 'node:fs'
-import { join, dirname, resolve } from 'node:path'
+import { join, resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { withFileLock } from '../server/file-lock.mjs'
 import { loadConnection, connectionEnv, localBaseUrl, workspaceIdentity, canvasDeepLink } from './connection.mjs'
@@ -58,7 +58,8 @@ export async function ensureService(baseUrl, options = {}) {
       await retireProcess(pid, options)
     }
     const entry = existsSync(join(appRoot, 'runtime', 'service.mjs')) ? join(appRoot, 'runtime', 'service.mjs') : join(appRoot, 'bin', 'hicanvas-service.mjs')
-    const child = spawn(process.execPath, [entry], { cwd: appRoot.endsWith('.asar') ? dirname(appRoot) : appRoot, env: { ...process.env, ...connectionEnv(connection), HICANVAS_APP_ROOT: appRoot, ...(process.versions.electron ? { ELECTRON_RUN_AS_NODE: '1' } : {}) }, detached: true, stdio: 'ignore' })
+    const env = { ...process.env, ...connectionEnv(connection), HICANVAS_APP_ROOT: appRoot }
+    const child = spawn(process.execPath, [entry], { cwd: appRoot, env, detached: true, stdio: 'ignore' })
     let failed = null
     child.on('error', error => { failed = error })
     child.on('exit', code => { failed = new Error(`服务启动退出：${code}`) })

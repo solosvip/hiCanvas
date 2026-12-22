@@ -64,11 +64,10 @@ test('交互预览：人工默认响应文件改动，自动检查关闭监听�
   } finally { await rm(dir, { recursive: true, force: true }) }
 })
 
-test('原生自动检查和性能测量入口显式关闭预览文件监听', async () => {
+test('原生自动检查的入口显式关闭预览文件监听', async () => {
   // Derive the entries instead of listing them: a new native check (as #128's
   // snapping-check once was) is covered the moment it starts a preview. Only the
-  // two hosts' own command lines are manual previews and keep watching. perf-baseline serves a production
-  // build since #585, which watches nothing, so it is no longer among them.
+  // two hosts' own command lines are manual previews and keep watching.
   const tools = fileURLToPath(new URL('.', import.meta.url)), manual = ['renderer-preview.mjs', 'renderer-preview/service.mjs']
   const files = (await readdir(tools, { recursive: true })).filter(file => file.endsWith('.mjs') && !file.endsWith('.test.mjs') && !manual.includes(file))
   const entries = []

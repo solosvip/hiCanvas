@@ -3,8 +3,8 @@
 // development shell's control port (tools/shell-control.mjs). For each size of tools/perf/fixture.mjs, each
 // run on a board of its own in a shell started afresh: how long the board takes to open (navigation to every
 // shape drawn, fonts and pictures ready, two frames), then the frame rate as the view pans (the wheel), zooms
-// (Control and the wheel) and a shape is dragged (./perf/shell-gestures.mjs). Only its own numbers, as
-// perf-baseline's: set against #585's Electron run in #623, never a gate. Usage: ./perf/shell-gestures.mjs.
+// (Control and the wheel) and a shape is dragged (./perf/shell-gestures.mjs). Only its own numbers,
+// set against #585's Electron run (offscreen, on the preview page) in #623, never a gate. Usage: ./perf/shell-gestures.mjs.
 import './test-sandbox.mjs'
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
@@ -41,7 +41,7 @@ const opening = `if (document.querySelectorAll('.hicanvas-new-editor [data-shape
   await Promise.all([...document.images].map(image => image.decode().catch(() => {})))
   await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
   return performance.now()`
-// After ⇧1 (fit all, as perf-baseline's board starts): whether every shape is in view once the view stops
+// After ⇧1 (fit all): whether every shape is in view once the view stops
 // moving, where the fixture's target is (the gestures start on it), and the frame rate with nothing to do.
 const fitted = `const node = document.querySelector('[data-shape-id="' + id + '"]'), at = () => JSON.stringify(node.getBoundingClientRect())
   for (let last = at(), still = 0; still < 10; ) {
@@ -59,8 +59,8 @@ const fitted = `const node = document.querySelector('[data-shape-id="' + id + '"
   const r = node.getBoundingClientRect()
   return { inside, idleFps: idle * 2, view: [innerWidth, innerHeight], scale: devicePixelRatio, target: [r.width, r.height],
     at: { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) } }`
-// Every frame while a gesture runs, and whether it had input of its own (./perf/frame-probe.mjs); where the
-// shape is, every tenth frame, to show the view did move (a rectangle read each frame costs a layout).
+// Every frame while a gesture runs, and whether it had input of its own; where the shape is, every tenth
+// frame, to show the view did move (a rectangle read each frame costs a layout).
 const startFrames = `const node = document.querySelector('[data-shape-id="' + id + '"]')
   const capture = { start: performance.now(), times: [], inputs: 0, began: false, withoutInput: 0, places: [], widths: [], active: true }
   capture.input = () => { capture.inputs++; capture.began = true }
@@ -111,7 +111,7 @@ async function sample(count, repeat, app, environment) {
       }
     }
     if (openMs === null) throw new Error(`${count} 个元素第 ${repeat} 轮：问到页面时画板已经画完，打开时间没量上。`)
-    // Before each gesture, as perf-baseline readies its phases: nothing selected and the whole board in view.
+    // Before each gesture: nothing selected and the whole board in view.
     const ready = async () => {
       await shell.press('Escape', 53)
       await shell.press('!', 18, ['shift'])
@@ -127,10 +127,9 @@ async function sample(count, repeat, app, environment) {
       await play(shell, steps)
       const frames = await shell.evaluate(stopFrames)
       if (release) await shell.request(release.method, { window: 'canvas', ...release.params })
-      // A frame with no input of its own had nothing new to draw (./perf/frame-probe.mjs). perf-baseline throws
-      // such a sample away past 5%; here they are the engine's own: WebKit merges wheel events while the page is
-      // busy, and the port's events pass the shell's main thread. So both rates: every frame, and the frames
-      // that moved with the hand.
+      // A frame with no input of its own had nothing new to draw, by the engine's own doing: WebKit
+      // merges wheel events while the page is busy, and the port's events pass the shell's main thread. So
+      // both rates: every frame, and the frames that moved with the hand.
       const { fps, p95FrameMs, maxFrameMs } = summarizeFrames(frames.times, frames.start, frames.end)
       const followFps = (frames.times.length - frames.withoutInput) * 1000 / (frames.end - frames.start)
       await sleep(1000)
@@ -179,8 +178,8 @@ try {
     knownDifferences: [
       '平移用滚轮（#585 用中键拖）',
       '帧率只有 rAF（WebKit 没有绘制事件），上限是屏幕刷新率（#585 离屏 60）',
-      '整套应用界面（perf-baseline 是预览页），真窗口按屏幕倍数画（perf-baseline 离屏 1 倍）',
-      '打开时间从导航算起，含整套界面载入（perf-baseline 只算预览页）',
+      '整套应用界面（#585 是预览页），真窗口按屏幕倍数画（#585 离屏 1 倍）',
+      '打开时间从导航算起，含整套界面载入（#585 只算预览页）',
       '外壳窗口透明、点击穿透（控制口）',
     ],
   }

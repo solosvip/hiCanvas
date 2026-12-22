@@ -100,10 +100,10 @@ test('手写字体旁的希伯来文、阿拉伯文用指名的系统字体，�
   await prepareCanvasFonts(without.doc)
   assert.equal(without.added.size, 16)
 
-  const electron = fontDocument()
-  electron.doc.defaultView.navigator = { userAgent: 'Mozilla/5.0 Chrome/148.0 Electron/42' }
-  await prepareCanvasFonts(electron.doc)
-  assert.equal(system(electron.calls).length, 0)
+  const chrome = fontDocument()
+  chrome.doc.defaultView.navigator = { userAgent: 'Mozilla/5.0 Chrome/148.0 Safari/537.36' }
+  await prepareCanvasFonts(chrome.doc)
+  assert.equal(system(chrome.calls).length, 0)
 })
 
 // WebKit gives a text's own axes to the system's fonts too: a wght among them made Hebrew, Arabic and

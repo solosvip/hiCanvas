@@ -109,7 +109,7 @@ export async function walkReadings(manifest, open) {
   const old = { light: await oldOf(manifest.part, 'light'), dark: await oldOf(manifest.part, 'dark') }
   return walk(theme => open({ url: `${manifest.base}/?conversation=${manifest.boards[theme]}&lang=zh-cn`, base: manifest.base,
     ready: `!!document.querySelector(${JSON.stringify(part.ready)})`, key: `${manifest.part}-${theme}`,
-    pages: Boolean(part.pages || part.content), desktop: Boolean(part.desktop), asRecorded: true }), (driver, theme) => part.read(driver, { theme }), {
+    pages: Boolean(part.pages || part.content), asRecorded: true }), (driver, theme) => part.read(driver, { theme }), {
     check: manifest.part, compare: (actual, theme) => differences(readingOf(manifest.part, actual, theme), old[theme]),
     refuses: url => part.refuses?.some(page => page instanceof RegExp ? page.test(url) : page === url),
   })
@@ -126,7 +126,7 @@ export async function walkEnglish(manifest, open) {
     try {
       const driver = await open({ url: `${manifest.base}/?conversation=${board}&lang=en`, base: manifest.base,
         ready: `!!document.querySelector(${JSON.stringify(part.ready)})`, ...part.width && { width: part.width, height: 800 },
-        key: `english-${id}`, pages: Boolean(part.pages || part.content), desktop: Boolean(part.desktop) })
+        key: `english-${id}`, pages: Boolean(part.pages || part.content) })
       try {
         const walked = englishWalk(driver, { name: id, shots: manifest.shots })
         await walked.probe()

@@ -4,7 +4,6 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parse } from '@babel/parser'
-import { checkElectronLaunch } from './check-electron-launch.mjs'
 import {checkContentIsolation} from './check-content-isolation.mjs'
 import { checkIconLibrary, checkIconSources } from './check-icon-library.mjs'
 import { checkImportCycles } from './check-import-cycles.mjs'
@@ -197,7 +196,7 @@ try {
       contents.set(path, content)
       checkTestSandbox(path, content)
       checkCommandWrites(path, content)
-      errors.push(...checkContentIsolation(path, content), ...checkElectronLaunch(path, content))
+      errors.push(...checkContentIsolation(path, content))
     }
   }
   checkProjectFiles(files, contents)

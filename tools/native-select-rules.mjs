@@ -9,8 +9,8 @@ export const packageFiles = /^package(-lock)?\.json$/
 export const selectRules = [
   [packageFiles, 'all', '依赖变了'],
   [/^tools\/(run-native-checks|native-coverage|native-select|native-select-rules|test-sandbox|scratch-prune)\.mjs$/, 'all', '跑真机检查的工具本身'],
-  [/^tools\/(electron-launch|webkit-page|png-pixels)\.mjs$/, 'all', '跑真机检查的工具本身'],
-  [/^tools\/renderer-preview\/(coverage-main|coverage-helper|page-scripts|native-part|native-lane|smoke-sections)\.mjs$/, 'all', '跑真机检查的工具本身'],
+  [/^tools\/(webkit-page|png-pixels)\.mjs$/, 'all', '跑真机检查的工具本身'],
+  [/^tools\/renderer-preview\/(coverage-node|page-scripts|native-part|native-lane|smoke-sections)\.mjs$/, 'all', '跑真机检查的工具本身'],
   [/^tools\/native-local-times\.json$/, 'none', '只影响怎么分路'],
   [/^tools\/native-check-times\.json$/, 'none', '云端检查的用时表'],
   [/(^|\/)[^/]+\.md$/, 'none', '文档'],
@@ -27,7 +27,7 @@ export const selectRules = [
 // Files whose lines the records hold. Anything else a check loads as a module (styles,
 // data) is recorded as a whole; what it reads some other way (fonts, pictures, pages,
 // data from disk) is not recorded at all, so a change to it runs every check unless a rule
-// above says not. A worker fails the recording (tools/renderer-preview/coverage-helper.mjs).
+// above says not.
 export const scriptPattern = /\.(m?js|cjs|jsx)$/
 
 // On the cloud the workflow decides how the checks run, so a change to it runs them all

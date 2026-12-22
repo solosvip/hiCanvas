@@ -7,7 +7,6 @@ import { join } from 'node:path'
 import { shellBoard } from './shell-board.mjs'
 import { checkUnsaved, refusableSaves } from './shell-unsaved.mjs'
 import { attackServer, writeAttackFiles } from '../content-host/attack-pages.mjs'
-import { menuTemplate } from '../../desktop/menu.mjs'
 import { desktopWords } from '../../desktop/words.mjs'
 
 // #621: the Swift shell itself (desktop/mac), started as the person starts it and worked as they work
@@ -79,7 +78,7 @@ try {
   assert.equal(seen.visible, 'visible')
   writeFileSync(join(output, 'opened.png'), (await shell.snapshot()).png)
 
-  // The page's bridge to the shell, as Electron's preload gave it (desktop/preload.cjs): the names, the
+  // The page's bridge to the shell, `window.hiCanvasDesktop`: the names, the
   // Skill as the shell set it up, and a frame inside the page refused. Two more, the shell's own, which
   // Electron needed not: the system's paste for the page's own 粘贴 (#635, ./shell-input-check.mjs), and
   // the page's print (#644, below).
@@ -99,8 +98,7 @@ try {
     catch (error) { return String(error?.message ?? error) } finally { frame.remove() }`)
   assert.equal(refused, desktopWords('zh-cn').notAllowed, '页面里的框也拿到了外壳的回答')
 
-  // The content attack suite (tools/content-host/probe.js), as Electron's packaged app ran it in its own
-  // window (tools/content-desktop-smoke.mjs, which goes with Electron, #624): web, film and slides pages
+  // The content attack suite (tools/content-host/probe.js) in the shell's own window: web, film and slides pages
   // each on an origin of its own, none reaching the board's page, its storage, a sibling, the service's
   // API or the shell's bridge, which the main frame alone is given (CanvasWindow.swift).
   const boards = await it.api('/api/conversations')
@@ -113,7 +111,7 @@ try {
   assert.ok(security.checks > 40 && security.pages === 3, `内容攻击没跑全：${JSON.stringify(security)}`)
   assert.deepEqual(await it.api('/api/conversations'), boards, '内容页的攻击建了画板')
 
-  // The menu: Electron's template in the 界面语言, followed when the page tells another.
+  // The menu: the listed items in the 界面语言, followed when the page tells another.
   const menus = { 'zh-cn': await shell.menu() }
   assertMenu(menus['zh-cn'], 'zh-cn')
   await shell.evaluate(`await window.hiCanvasDesktop.setLanguage('en')`)
@@ -284,29 +282,37 @@ try {
 }
 console.log(JSON.stringify({ output, ...report }))
 
-// Electron's keys for the roles the template uses. Full screen shows the Globe key's on macOS 26, the
-// system's own for it, with Electron's ⌃⌘F kept beside it hidden; the system does so for both shells.
-function roleKey(role) {
-  const keys = { hide: 'command+h', hideOthers: 'option+command+h', quit: 'command+q', undo: 'command+z', redo: 'shift+command+z', cut: 'command+x',
-    copy: 'command+c', paste: 'command+v', selectAll: 'command+a', reload: 'command+r', resetZoom: 'command+0', zoomIn: 'command++',
-    zoomOut: 'command+-', togglefullscreen: 'function+f', minimize: 'command+m', close: 'command+w' }
-  return keys[role] ?? ''
-}
-// The menu as the shell shows it against Electron's template (desktop/menu.mjs): each menu's items in
-// order, titles and keys, items the system shows on its own (dictation, emoji, AutoFill) only after
-// them in the edit menu, and no item greyed.
+// The menu the person is to find, written out here rather than read from the shell's own template, so an
+// item it loses is caught: each menu's title and its items in order, each in 简体中文 and English with the
+// key that does it ('' none; null is a line between items). Full screen shows the Globe key's on macOS 26,
+// the system's own for it, with ⌃⌘F kept beside it hidden.
+const MENU = [
+  [['hiCanvas', 'hiCanvas'], [
+    ['关于 hiCanvas', 'About hiCanvas', ''], ['AI 接入…', 'AI Access…', ''], ['第三方许可声明…', 'Third-Party Notices…', ''], null,
+    ['隐藏 hiCanvas', 'Hide hiCanvas', 'command+h'], ['隐藏其他应用', 'Hide Others', 'option+command+h'], ['显示全部', 'Show All', ''], null,
+    ['退出 hiCanvas', 'Quit hiCanvas', 'command+q']]],
+  [['编辑', 'Edit'], [
+    ['撤销', 'Undo', 'command+z'], ['重做', 'Redo', 'shift+command+z'], null,
+    ['剪切', 'Cut', 'command+x'], ['复制', 'Copy', 'command+c'], ['粘贴', 'Paste', 'command+v'], ['全选', 'Select All', 'command+a']]],
+  [['视图', 'View'], [
+    ['重新加载画板', 'Reload Board', 'command+r'], ['实际大小', 'Actual Size', 'command+0'], ['放大', 'Zoom In', 'command++'],
+    ['缩小', 'Zoom Out', 'command+-'], null, ['进入全屏', 'Enter Full Screen', 'function+f']]],
+  [['窗口', 'Window'], [['最小化', 'Minimize', 'command+m'], ['缩放', 'Zoom', ''], ['关闭窗口', 'Close Window', 'command+w']]],
+]
+// The menu as the shell shows it against that list: titles, keys and order, items the system shows on
+// its own (dictation, emoji, AutoFill) only after them in the edit menu, and no item greyed.
 function assertMenu(menu, language) {
-  const template = menuTemplate(desktopWords(language).menu, { connection: 'connection', licenses: 'licenses' })
+  const at = language === 'en' ? 1 : 0
+  const listed = MENU.map(([title, items]) => ({ label: title[at], items: items.map(item => item ? `${item[at]} [${item[2]}]` : '—') }))
   const key = item => item.key ? `${item.modifiers.join('+')}${item.modifiers.length ? '+' : ''}${item.key}` : ''
   const shown = items => items.filter(item => !item.hidden && !item.alternate)
   const system = item => ['startDictation:', 'orderFrontCharacterPalette:'].includes(item.action)
     || item.items?.every(inner => inner.action?.startsWith('_handleInsertFrom'))
-  assert.deepEqual(menu.map(entry => entry.title), template.map(entry => entry.label), `${language} 菜单栏`)
-  template.forEach((entry, index) => {
-    const items = shown(menu[index].items), extra = items.slice(entry.submenu.length)
-    const expected = entry.submenu.map(item => item.type === 'separator' ? '—' : `${item.label} [${roleKey(item.role)}]`)
-    const named = items.slice(0, entry.submenu.length).map(item => item.separator ? '—' : `${item.title} [${key(item)}]`)
-    assert.deepEqual(named, expected, `${language}「${entry.label}」`)
+  assert.deepEqual(menu.map(entry => entry.title), listed.map(entry => entry.label), `${language} 菜单栏`)
+  listed.forEach((entry, index) => {
+    const items = shown(menu[index].items), extra = items.slice(entry.items.length)
+    const named = items.slice(0, entry.items.length).map(item => item.separator ? '—' : `${item.title} [${key(item)}]`)
+    assert.deepEqual(named, entry.items, `${language}「${entry.label}」`)
     assert.ok(items.every(item => item.separator || item.enabled), `${language}「${entry.label}」有灰掉的项`)
     const added = index === 1 && extra[0]?.separator ? extra.slice(1) : extra
     assert.ok(added.every(system), `${language}「${entry.label}」多出：${JSON.stringify(added.map(item => item.title))}`)

@@ -138,7 +138,7 @@ test('CI 跑的就是完整检查的全部：护栏、规则与构建、每一�
   assert.match(scripts['check:rules'], /node tools\/check\.mjs$/)
 })
 
-test('缓存：每台机器直接恢复装好的依赖，认法不看版本号，只在没恢复到时安装、只由 main 存；Electron 由真机检查自己缓存 (#318, #327, #329)', () => {
+test('缓存：每台机器直接恢复装好的依赖，认法不看版本号，只在没恢复到时安装、只由 main 存 (#318, #327, #329)', () => {
   const key = `jq 'del(.version, .packages[""].version)' package-lock.json > .scratch/npm-cache-key.json`
   const restore = block => block.slice(block.indexOf('actions/cache/restore'), block.indexOf('npm ci'))
   for (const name of ['rules', 'tests', 'native']) {
@@ -155,11 +155,9 @@ test('缓存：每台机器直接恢复装好的依赖，认法不看版本号�
   assert.match(macSave, macOnly, 'Linux 的由 rules 存')
   const rules = job('rules'), save = rules.slice(rules.indexOf('actions/cache/save') - 120, rules.indexOf('actions/cache/save'))
   assert.match(save, /github\.event_name != 'pull_request' && steps\.modules\.outputs\.cache-hit != 'true'/, 'PR 不存，main 或手动跑才存')
-  assert.ok(!rules.includes('electron'), 'main 也跑真机检查，Electron 由它缓存')
-  assert.match(job('native'), /uses: actions\/cache@v6\n\s+id: electron\n\s+with:\n\s+path: \|\n\s+node_modules\/electron\/dist\n\s+node_modules\/electron\/path\.txt\n\s+key: electron-/)
 })
 
-test('云端按改动挑 (#329)：PR 按 main 的记录挑，main 全跑并记下、合起来存进缓存，失败自动开工单；什么都不跑的机器不装 Electron', () => {
+test('云端按改动挑 (#329)：PR 按 main 的记录挑，main 全跑并记下、合起来存进缓存，失败自动开工单；什么都不跑的机器不装 WebKit、不起检查', () => {
   assert.match(workflow, /NATIVE_MODE: \$\{\{ github\.event_name == 'push' && 'record' \|\| github\.event_name == 'pull_request' && 'select' \|\| inputs\.mode \|\| 'full' \}\}/)
   const native = job('native')
   assert.match(native, /fetch-depth: \$\{\{ env\.NATIVE_MODE == 'select' && '0' \|\| '1' \}\}/, '挑的时候要和记录的提交比，取完整历史')
@@ -167,14 +165,8 @@ test('云端按改动挑 (#329)：PR 按 main 的记录挑，main 全跑并记�
   assert.match(native, /NATIVE_SELECT: \$\{\{ env\.NATIVE_MODE == 'select' && '--select \.scratch\/cloud-records' \|\| '' \}\}\n/)
   assert.match(native, /NATIVE_RECORD: \$\{\{ env\.NATIVE_MODE == 'record' && '--record \.scratch\/cloud-records' \|\| '' \}\}\n/)
   const after = native.slice(native.indexOf('id: pick'))
-  // Linux only: Chromium's sandbox set up, and a virtual screen.
-  const sandbox = /- if: steps\.pick\.outputs\.ids != '' && runner\.os == 'Linux'\n\s+run: sudo chown root:root node_modules\/electron\/dist\/chrome-sandbox/
-  assert.match(native, sandbox)
-  const screen = /\n\s+wrap=\(\); \[ "\$RUNNER_OS" = Linux \] && wrap=\(xvfb-run [^\n]+\)\n\s+"\$\{wrap\[@\]\}" node tools\/run-native-checks\.mjs --only /
-  assert.match(native, screen)
-  for (const step of ['actions/cache@v6', 'electron/install.js', 'chrome-sandbox', 'run: |\n          wrap=']) {
-    assert.match(after.slice(0, after.indexOf(step)), /- if: steps\.pick\.outputs\.ids != ''[^\n]*\n[^\n]*$/, `${step} 只在有要跑的时候`)
-  }
+  assert.match(after, /- if: steps\.pick\.outputs\.ids != ''\n\s+run: node tools\/run-native-checks\.mjs --only "\$NATIVE_IDS" /, '只在有要跑的时候跑')
+  assert.match(after, /- if: contains\(steps\.pick\.outputs\.browsers, 'webkit'\)\n\s+run: node tools\/install-webkit\.mjs\n/, '挑出来的没有要用它的就不装')
   const upload = new RegExp([/- if: env\.NATIVE_MODE == 'record'\n\s+uses: actions\/upload-artifact@v7\n\s+with:\n/,
     /\s+name: native-records-\$\{\{ env\.NATIVE_WHERE \}\}-\$\{\{ matrix\.part \}\}\n/].map(part => part.source).join(''))
   assert.match(native, upload, 'Linux 和 Mac 同号的两台不重名')
@@ -186,7 +178,7 @@ test('云端按改动挑 (#329)：PR 按 main 的记录挑，main 全跑并记�
   assert.match(alarm, /issues: write[\s\S]*node tools\/main-alarm\.mjs "\$NEEDS"\n\s+env:\n\s+NEEDS: \$\{\{ toJSON\(needs\) \}\}/)
 })
 
-test('WebKit 只装在要用它的机器上，经 install-webkit.mjs（Linux 连系统库、缺 Ubuntu 源先补，#648）；搬到 WebKit 的检查（#618、#622、#661）列在下面，里面不再有 Electron', () => {
+test('WebKit 只装在要用它的机器上，经 install-webkit.mjs（Linux 连系统库、缺 Ubuntu 源先补，#648）；真机检查不是在 WebKit 里开页面，就是起 Swift 外壳，没有别的内核（#624）', () => {
   const install = /node tools\/install-webkit\.mjs\n/.source
   const listed = /echo "browsers=\$\(node tools\/run-native-checks\.mjs --only "\$ids" --browsers\)" >> "\$GITHUB_OUTPUT"; fi\n/
   assert.match(job('native'), new RegExp(`if \\[ -n "\\$ids" \\]; then ${listed.source}`))
@@ -204,27 +196,12 @@ test('WebKit 只装在要用它的机器上，经 install-webkit.mjs（Linux 连
     assert.match(steps, new RegExp(cache), name)
     assert.match(steps, /WEBKIT_DEB_CACHE: \$\{\{ runner\.temp \}\}\/webkit-debs\n/, name)
   }
-  // These checks' pages are WebKit's, run in a Node process: nothing of Electron is left in them.
-  const moved = ['clipboard', 'control-clipboard', 'shape-links', 'record-conflicts', 'resource-conflicts', 'bookmark-media', 'annotation', 'slides', 'embeds']
-    .flatMap(name => [`${name}-check.mjs`, `${name}-smoke.mjs`])
-  const others = ['recorder-check.mjs', 'image-check.mjs', 'video-check.mjs', 'outlines-check.mjs', 'details-check.mjs', 'details-smoke.mjs',
-    'text-check.mjs', 'film-export-check.mjs', 'content-channel-check.mjs', 'handles-check.mjs', 'minimap-check.mjs',
-    'ui-kit-check.mjs', 'toolbar-check.mjs', 'readings-check.mjs', 'ui-walk.mjs', 'ui-walk-webkit.mjs']
-  for (const name of [...moved, ...others]) {
-    const source = readFileSync(new URL(`./renderer-preview/${name}`, import.meta.url), 'utf8')
-    assert.doesNotMatch(source, /from 'electron'|spawnElectron|HICANVAS_TEST_ELECTRON/, name)
+  // Every check's own files too: nothing of Electron, the engine they ran in before (#624).
+  const folder = new URL('./renderer-preview/', import.meta.url)
+  for (const name of readdirSync(folder).filter(name => /\.m?js$/.test(name))) {
+    assert.doesNotMatch(readFileSync(new URL(name, folder), 'utf8'), /from 'electron'|import\('electron'\)|spawnElectron|HICANVAS_TEST_ELECTRON/, name)
   }
-  assert.ok(nativeChecks.every(check => ['electron', 'webkit', 'swift'].includes(check.browser)))
-  assert.deepEqual(nativeChecks.filter(check => check.browser === 'webkit').map(check => check.id).sort(),
-    ['actions', 'annotation', 'bookmark-media', 'clipboard', 'command-1', 'command-2', 'command-3', 'command-4', 'connection-1', 'connection-2',
-      'connection-3', 'connection-4', 'content-channel', 'context-menu', 'control-clipboard', 'copy-image', 'details', 'draft-panel', 'draw', 'embed-dialog',
-      'embeds', 'english-layout-1', 'english-layout-2', 'english-layout-3', 'english-layout-4', 'english-layout-5', 'english-layout-6', 'eraser', 'film-bar',
-      'film-export', 'film-panel', 'focus-1', 'focus-2', 'frame', 'generation-panel', 'handles', 'host', 'host-menu', 'image', 'image-toolbar', 'laser',
-      'link-dialog', 'main-menu', 'minimap', 'navigation', 'note', 'outlines-1', 'outlines-2', 'outlines-3', 'page-toolbar', 'preferences', 'print',
-      'quick-actions', 'record-conflicts', 'recorder', 'renderer-smoke-1', 'renderer-smoke-2', 'renderer-smoke-3', 'renderer-smoke-4', 'renderer-smoke-5',
-      'renderer-smoke-6', 'resource-conflicts', 'screen-reader', 'selection-semantics-1', 'selection-semantics-2', 'shape-links', 'shortcuts-dialog', 'slides',
-      'slides-panel', 'slides-show', 'slides-toolbar', 'snapping', 'style-panel', 'text', 'text-format', 'theme', 'toolbar', 'typing-1', 'typing-2',
-      'typing-3', 'typing-4', 'typing-5', 'typing-6', 'typing-7', 'ui-kit', 'video', 'video-frames', 'video-toolbar'])
+  assert.ok(nativeChecks.every(check => check.browser === (['shell', 'shell-input'].includes(check.id) ? 'swift' : 'webkit')))
   // What lays words out with a Mac's fonts is on GitHub's Macs, made like the one the work is done on (#733,
   // #754), the interface's parts held to the old one's readings among them (#716). Nothing is left for
   // the Mac that does the work.
@@ -256,19 +233,17 @@ test('调大屏幕的小工具只在 GitHub 的机器上动手：先查在不在
   assert.ok(asks > 0 && asks < source.search(/CGMainDisplayID|CGDisplay|CGBegin|CGConfigure/), '不在 GitHub 上就先停下')
 })
 
-test('试跑 (#345)：手动点名几项真机检查，只开一台试跑机器跑它们，整轮的机器都不开；Linux 套虚拟屏幕，遇到没过就停，不论成败都留现场', () => {
+test('试跑 (#345)：手动点名几项真机检查，只开一台试跑机器跑它们，整轮的机器都不开；遇到没过就停，不论成败都留现场', () => {
   assert.match(workflow, /workflow_dispatch:\n\s+inputs:[\s\S]*\n\s+try:\n\s+description: [^\n]+\n\s+type: string\n[\s\S]*\n\s+runner:\n[\s\S]*options: \[ubuntu-latest, macos-26, macos-15\][\s\S]*\n\s+repeat:\n[^\n]+\n\s+type: number\n/)
   const whole = ['guard', 'rules', 'tests', 'native', 'native-mac', 'native-shell']
   for (const name of whole) assert.match(job(name), /\n\s+if: \$\{\{ !inputs\.try \}\}\n/, `${name} 试跑时不开`)
   const trial = job('try')
   assert.match(trial, /\n\s+if: \$\{\{ inputs\.try \}\}\n\s+runs-on: \$\{\{ inputs\.runner \}\}\n/)
-  assert.match(trial, /wrap=\(\); \[ "\$RUNNER_OS" = Linux \] && wrap=\(xvfb-run [^\n]+\)\n/)
-  assert.match(trial, new RegExp(/for i in \$\(seq "\$REPEAT"\); do[\s\S]*/.source +
-    /"\$\{wrap\[@\]\}" node tools\/run-native-checks\.mjs --only "\$TRY" \$\{NATIVE_LANES:\+--lanes \$NATIVE_LANES\} \|\| exit 1\n/.source))
+  assert.match(trial, new RegExp(/for i in \$\(seq "\$REPEAT"\); do[\s\S]*\n\s+/.source +
+    /node tools\/run-native-checks\.mjs --only "\$TRY" \$\{NATIVE_LANES:\+--lanes \$NATIVE_LANES\} \|\| exit 1\n/.source))
   // A trial on a Mac runs them two at a time, as the Mac jobs do (#733).
   assert.match(trial, /NATIVE_LANES: \$\{\{ runner\.os == 'macOS' && '2' \|\| '' \}\}\n/)
   assert.match(trial, /TRY: \$\{\{ inputs\.try \}\}\n\s+REPEAT: \$\{\{ inputs\.repeat \}\}\n/, '点名经环境变量传，不拼进命令')
-  assert.match(trial, /- if: runner\.os == 'Linux'\n\s+run: sudo chown root:root node_modules\/electron\/dist\/chrome-sandbox/)
   assert.match(trial, /- if: always\(\)\n\s+uses: actions\/upload-artifact@v7\n\s+with:\n\s+name: try\n\s+path: \.scratch\n/)
   assert.match(workflow, /group: checks-\$\{\{ github\.ref \}\}\$\{\{ inputs\.try && format\('-try-\{0\}-\{1\}', inputs\.runner, inputs\.try\) \|\| '' \}\}\n/, 'Linux 和 Mac 的试跑可以同时跑')
 })
