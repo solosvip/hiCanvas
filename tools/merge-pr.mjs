@@ -13,15 +13,17 @@
 //   4. main's own full run is not failing (an open main-broken issue, tools/main-alarm.mjs),
 //      or this is the pull request that closes it (#329).
 // --batch <worktree>: several pull requests put together there, one commit for each on top of
-// main in the order they are merged, and the local native checks run once, on the last. Each must
-// then hold, on top of main, exactly what its step holds: so main ends as what was checked. The
+// main in the order they are merged, and the local native checks run once, on the last, with a whole
+// cloud round of it: that has the checks a later step moved from this Mac to the cloud (#733). Each
+// must then hold, on top of main, exactly what its step holds: so main ends as what was checked. The
 // steps between were not checked here alone; going back is safest to the last of a batch.
 // Before them it names the tickets the pull request mentions and will leave open (#676); that only
 // reminds, and stops nothing.
 // Then it merges (a merge commit, only if the head is still that commit), tags the version,
-// and removes the branch and its worktree. tools/merge-guard.mjs stops a merge by hand.
+// removes the branch and its worktree, and once a day clears the main checkout's .scratch by its
+// rules (#325). tools/merge-guard.mjs stops a merge by hand.
 import { execFileSync } from 'node:child_process'
-import { dirname, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const passed = new Set(['SUCCESS', 'SKIPPED', 'NEUTRAL'])
@@ -64,14 +66,16 @@ export function localVerdict({ worktree, head, oid, dirty, selection }) {
 }
 
 // A pull request checked together with others (#749): null when it holds exactly what one of the
-// batch's steps holds, and the last step has no local check left to run.
-export function batchVerdict({ worktree, dirty, behind, tree, steps, selection }) {
+// batch's steps holds, and the last step has no local check left to run and passed a whole cloud round.
+export function batchVerdict({ worktree, dirty, behind, tree, steps, selection, whole }) {
   if (behind) return `PR 落后 main ${behind} 个提交：拼在一起验的，要先跟上 main、和拼好的那一步一模一样。`
   if (dirty) return `拼好的工作区 ${worktree} 有没提交的改动：\n${dirty}`
   if (!steps.includes(tree)) return `PR 的内容和 ${worktree} 里拼好的哪一步都不一样，那里验过的不能算它的：重新拼，或在它自己的工作区里验。`
-  if (!selection.ids.length) return null
-  const why = selection.lines.map(line => `\n  ${line}`).join('')
-  return `拼好的最后一步还有本机真机检查没跑：${selection.ids.join('、')}。在 ${worktree} 里运行 npm run check:native -- --where local，通过后再合并。${why}`
+  if (selection.ids.length) {
+    const why = selection.lines.map(line => `\n  ${line}`).join('')
+    return `拼好的最后一步还有本机真机检查没跑：${selection.ids.join('、')}。在 ${worktree} 里运行 npm run check:native -- --where local，通过后再合并。${why}`
+  }
+  return whole ? null : `拼好的最后一步在云端还没有一轮全跑、全过的：在 ${worktree} 里推成 try/… 分支，gh workflow run checks.yml --ref <那个分支> -f mode=full，全绿后再合并。`
 }
 
 const newer = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i]; return false }
@@ -149,14 +153,17 @@ export async function mergePr(number, { run, root, batch, log = console.log, sel
     const ask = (...args) => run('git', args, { cwd: batch }).trim()
     const behind = Number(ask('rev-list', '--count', `${pr.headRefOid}..origin/main`)), tree = ask('rev-parse', `${pr.headRefOid}^{tree}`)
     const steps = ask('log', '--first-parent', '--format=%T', 'origin/main..HEAD').split('\n')
-    const together = batchVerdict({ worktree: batch, dirty: ask('status', '--porcelain'), behind, tree, steps, selection: select(batch) })
+    // The workflow names its rounds started by hand (run-name): 整轮 full or record, 整轮 select, 试跑 <checks>.
+    const rounds = json('gh', ['run', 'list', '--workflow', 'checks.yml', '--commit', ask('rev-parse', 'HEAD'), '--json', 'displayTitle,status,conclusion'])
+    const whole = rounds.some(round => /^整轮 (full|record)$/.test(round.displayTitle) && round.conclusion === 'success')
+    const together = batchVerdict({ worktree: batch, dirty: ask('status', '--porcelain'), behind, tree, steps, selection: select(batch), whole })
     if (together) stop(together)
   }
   const show = (ref, path) => run('git', ['show', `${ref}:${path}`], { cwd: root })
   const version = JSON.parse(show(pr.headRefOid, 'package.json')).version, notes = show(pr.headRefOid, '版本管理.md')
   const versioned = versionVerdict({ version, mainVersion: JSON.parse(show('origin/main', 'package.json')).version, log: notes, mainLog: show('origin/main', '版本管理.md') })
   if (versioned) stop(versioned)
-  log(`#${number}：云端全绿，本机真机检查${batch ? '已和同一批的一起通过' : '已在这份代码上通过'}，版本 v${version} 已登记。合并…`)
+  log(`#${number}：云端全绿，本机真机检查${batch ? '已和同一批的一起通过（最后一步云端也全跑过）' : '已在这份代码上通过'}，版本 v${version} 已登记。合并…`)
   run('gh', ['pr', 'merge', String(number), '--merge', '--match-head-commit', pr.headRefOid, '--subject', `Merge pull request #${number} from ${pr.headRepositoryOwner.login}/${pr.headRefName}`], { cwd: root })
   const merged = json('gh', ['pr', 'view', String(number), '--json', 'state,mergeCommit'])
   if (merged.state !== 'MERGED') stop(`合并后状态是 ${merged.state}。`)
@@ -173,6 +180,11 @@ export async function mergePr(number, { run, root, batch, log = console.log, sel
   run('git', ['branch', '-D', pr.headRefName], { cwd: mainCheckout })
   run('git', ['push', '-q', 'origin', '--delete', pr.headRefName], { cwd: mainCheckout })
   log(`已删除分支 ${pr.headRefName} 和工作区 ${worktree}。`)
+  // It used to run beside the local native checks, which this Mac no longer has (#733). The merge is done: a failure here is only told.
+  try {
+    const cleared = run(process.execPath, [join(mainCheckout, 'tools/scratch-prune.mjs'), '--daily'], { cwd: mainCheckout }).trim()
+    if (cleared) log(cleared)
+  } catch (error) { log(`清理主目录 .scratch 没跑成（不影响合并）：${error.message.split('\n')[0]}`) }
   return { version, commit }
 }
 
