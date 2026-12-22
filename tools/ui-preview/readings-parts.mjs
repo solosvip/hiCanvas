@@ -329,7 +329,7 @@ function adjustSlidesPanel(reading, old, theme) {
 
 function adjustGenerationPanel(reading, old, theme) {
   reading.menuEscaped = reading.menuEscaped?.menu ?? null
-  // Refused, the prompt has the keys again; the old one left them with the board (#712).
+  // Refused, the prompt has the keys again; the old one left them with the page (#712).
   if (old && reading.refused) reading.refused.focus = reading.refusedTyped.focus
   const walk = value => {
     if (Array.isArray(value)) return value.map(walk)

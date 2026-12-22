@@ -18,7 +18,7 @@ const sentFor = 2200
 export const sends = event => event.key === 'Enter' && !event.shiftKey && !event.altKey && !event.isComposing && event.keyCode !== 229 && !event.repeat
 
 // Nothing sent: the prompt takes the keys again. It could not be written in while it was being sent and so
-// let go of them, and the board had what was typed next, an R choosing its rectangle, as in the old one
+// let go of them (the old one's too), and the board had what was typed next, an R choosing its rectangle
 // (#712). What was pressed meanwhile keeps them.
 export function keysToPrompt(form) {
   const page = form?.ownerDocument, active = page?.activeElement
