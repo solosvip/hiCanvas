@@ -44,9 +44,10 @@ export async function runContentHostSmoke(){
       const directScript=`const attempt=fn=>{try{fn();return false}catch{return true}};parent.postMessage({type:'direct-security',window:attempt(()=>parent.document.body),storage:attempt(()=>parent.localStorage.length),domain:attempt(()=>{document.domain='localhost'})},new URL(document.URL).origin)`
       await writeFile(join(assets,'direct.html'),`<script>${directScript}</script>`)
       await writeFile(join(assets,'direct.svg'),`<svg xmlns="http://www.w3.org/2000/svg"><script><![CDATA[${directScript}]]></script></svg>`)
-      let acceptedWrites=0,deniedWrites=0
+      // Every request to the write interface, with who the browser said it was and the answer given.
+      const writes=[]
       service.prependListener('request',(req,res)=>{
-        if(req.url==='/api/conversations/open'&&req.headers.origin?.includes('.localhost:'))res.once('finish',()=>{if(res.statusCode<400)acceptedWrites++;else deniedWrites++})
+        if(req.url==='/api/conversations/open')res.once('finish',()=>writes.push({method:req.method,origin:req.headers.origin??null,status:res.statusCode}))
       })
       const url=`http://127.0.0.1:${service.address().port}`,health=await(await fetch(url+'/api/health')).json()
       targets.add(url+'/')
@@ -58,12 +59,14 @@ export async function runContentHostSmoke(){
       if(code!==0)throw new Error(`内容安全门禁失败(${code})：${result}`)
       const report=JSON.parse(await readFile(result,'utf8'))
       const evidence={...report.samples[0].content,blocked:report.blocked,runtime:report.runtime}
-      if(acceptedWrites!==0||deniedWrites<9)throw new Error('隔离内容对真实写接口的服务端拒绝计数不符')
+      const fromContent=writes.filter(write=>write.origin?.includes('.localhost:'))
+      const acceptedWrites=fromContent.filter(write=>write.status<400).length,deniedWrites=fromContent.length-acceptedWrites
+      if(acceptedWrites!==0||deniedWrites<9)throw new Error('隔离内容对真实写接口的服务端拒绝计数不符：'+JSON.stringify(writes))
       for(const url of evidence.urls){
         if(await contentStatus(url)!==403)throw new Error('卸载后内容实例仍可读取')
         evidence.checks.push({name:'卸载后旧内容URL立即失效',pass:true})
       }
-      await writeFile(result,JSON.stringify({...evidence,acceptedWrites,deniedWrites},null,2)+'\n')
+      await writeFile(result,JSON.stringify({...evidence,acceptedWrites,deniedWrites,writes},null,2)+'\n')
       results.push({checks:evidence.checks.length,acceptedWrites,deniedWrites})
     }
     console.log(JSON.stringify({contentSecurity:results,output}))
