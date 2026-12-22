@@ -19,6 +19,13 @@ function paragraphs(text) {
 
 // UAX #14 (linebreak 2.0.0) opportunities are UTF-16 offsets. Filter through
 // Unicode 17 grapheme boundaries so an emergency break cannot split an emoji.
+export function breakOpportunities(text, graphemeEnds = new Set(textSegments(text).map(g => g.end))) {
+  const breaker = new LineBreaker(text), allowed = []
+  let next
+  while ((next = breaker.nextBreak())) if (graphemeEnds.has(next.position)) allowed.push(next.position)
+  return allowed
+}
+
 export function wrapText(text, maxWidth, measure) {
   const lines = []
   for (const { text: paragraph, offset } of paragraphs(text)) {
@@ -27,9 +34,7 @@ export function wrapText(text, maxWidth, measure) {
     // paragraph one after the other would take the square of its length.
     if (maxWidth === Infinity) { lines.push({ text: paragraph, start: offset, end: offset + paragraph.length, width: measure(offset, offset + paragraph.length, false).width, hyphenated: false, wrapped: false }); continue }
     const ends = textSegments(paragraph).map(g => g.end), boundaries = new Set(ends)
-    const breaker = new LineBreaker(paragraph), allowed = []
-    let next
-    while ((next = breaker.nextBreak())) if (boundaries.has(next.position)) allowed.push(next.position)
+    const allowed = breakOpportunities(paragraph, boundaries)
     if (allowed.at(-1) !== paragraph.length) allowed.push(paragraph.length)
     let start = 0, word = 0, letter = 0
     const fit = (candidates, first, hanging) => {
