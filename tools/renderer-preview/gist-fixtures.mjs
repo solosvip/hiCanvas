@@ -3,8 +3,6 @@ import net from 'node:net'
 
 export const GIST_FIXTURE_IDS = Object.freeze(['0123456789abcdef0123456789abcdef', 'fedcba9876543210fedcba9876543210', 'abc012'])
 const cssUrl = 'https://github.githubassets.com/assets/hicanvas-gist-fixture.css'
-const adapters = new WeakMap()
-const retired = new WeakSet()
 // Runs as the locally fulfilled official script, not via debugger evaluation.
 // Every attack is finite and targets only this run's synthetic parent/instances.
 function fixtureScript(id, css, otherId, broken) {
@@ -61,63 +59,67 @@ function fixtureScript(id, css, otherId, broken) {
 }
 const normal = id => `(${fixtureScript})(${JSON.stringify(id)},${JSON.stringify(cssUrl)},${JSON.stringify(GIST_FIXTURE_IDS[1])},${id === GIST_FIXTURE_IDS[2]});`
 
-// This is an optional *test-only* hook. No normal suite can install it.
-export function createGistFixtureAdapter({ key, manifest, session }) {
-  if (!manifest.embedsOnly || !['embed-editing', 'gist-security'].includes(key)) return null
-  if (retired.has(session)) return null
-  if (adapters.has(session)) return adapters.get(session)
-  const audit = { matched: [], fulfilled: [], denied: [] }
-  const sources = new Map(GIST_FIXTURE_IDS.map(id => [`https://gist.github.com/${id}.js`, { type: 'script', contentType: 'text/javascript; charset=utf-8', body: normal(id) }]))
-  sources.set(cssUrl, { type: 'stylesheet', contentType: 'text/css; charset=utf-8', body: '.gist { white-space: pre-wrap; } .scroll-space { height: 1200px; }' })
-  let disposed = false
-  session.protocol.handle('https', request => {
-    const source = !disposed && request.method === 'GET' && sources.get(request.url)
-    if (!source) { audit.denied.push({ url: request.url, method: request.method }); return new Response('Fixture request denied', { status: 403 }) }
-    audit.fulfilled.push({ url: request.url, sha256: createHash('sha256').update(source.body).digest('hex') })
-    return new Response(source.body, { headers: { 'content-type': source.contentType, 'cache-control': 'no-store' } })
-  })
-  const adapter = Object.freeze({
+// Answers only the exact synthetic files, each asked for as what it is: the script a publication loads
+// and the stylesheet that script writes. Anything else gets nothing and is noted.
+export function createGistFixtures() {
+  const audit = { fulfilled: [], denied: [] }
+  const script = id => ({ type: 'script', contentType: 'text/javascript; charset=utf-8', body: normal(id) })
+  const files = new Map(GIST_FIXTURE_IDS.map(id => [`https://gist.github.com/${id}.js`, script(id)]))
+  files.set(cssUrl, { type: 'stylesheet', contentType: 'text/css; charset=utf-8', body: '.gist { white-space: pre-wrap; } .scroll-space { height: 1200px; }' })
+  return Object.freeze({
     audit,
-    match(details) {
-      const source = !disposed && details.method === 'GET' && sources.get(details.url)
-      if (!source || details.resourceType !== source.type) return null
-      audit.matched.push({ url: details.url, resourceType: details.resourceType })
-      return 'local'
+    serve({ url, method, resourceType }) {
+      const file = method === 'GET' && files.get(url)
+      if (!file || resourceType !== file.type) { audit.denied.push({ url, method, resourceType }); return null }
+      audit.fulfilled.push({ url, sha256: createHash('sha256').update(file.body).digest('hex') })
+      return { contentType: file.contentType, body: file.body }
     },
-    // Never restore real HTTPS while an allowed request may still be in flight.
-    // This deny handler lives only until the owned session/process is destroyed.
-    dispose() { if (!disposed) { disposed = true; retired.add(session); adapters.delete(session) } },
   })
-  adapters.set(session, adapter)
-  return adapter
 }
 
-export function allowGistFixtureRequest(adapter, details) {
-  try {
-    const result = adapter?.match(details)
-    if (result && typeof result.then === 'function') { void Promise.resolve(result).catch(() => {}); return false }
-    return result === 'local'
-  } catch { return false }
+// In the window's routes (a route added later is asked first): what is not one of the files goes on to the
+// window's own, which refuses it and counts it as blocked.
+export async function routeGistFixtures(context, fixtures) {
+  await context.route(url => url.hostname === 'gist.github.com' || url.href === cssUrl, route => {
+    const request = route.request()
+    const file = fixtures.serve({ url: request.url(), method: request.method(), resourceType: request.resourceType() })
+    if (!file) return route.fallback()
+    return route.fulfill({ status: 200, contentType: file.contentType, headers: { 'cache-control': 'no-store' }, body: file.body })
+  })
 }
 
-export const getGistFixtureAdapter = session => adapters.get(session) || null
+// What WebKit says of the attacks it refused. It writes a refusal of another frame's origin and of a top
+// navigation as a page error even where the script caught the exception, so only those two exact
+// sentences, between one of the Gist instances and another origin of this run, count as expected.
+const instance = String.raw`http: ?\/{1,2}[a-f0-9]{48}\.localhost:\d+`
+const origins = String.raw`http:\/\/(?:127\.0\.0\.1|[a-f0-9]{48}\.localhost):\d+`
+const refusedFrame = new RegExp(`^Uncaught Blocked a frame with origin "${instance}" from accessing a frame with origin "${origins}"\\. ` +
+  'Protocols, domains, and ports must match\\.$')
+const parent = String.raw`http: ?\/{1,2}127\.0\.0\.1:\d+\/\?[^']*`
+const refusedNavigation = new RegExp(String.raw`^Uncaught Unsafe JavaScript attempt to initiate navigation for frame with URL '` + `${parent}' ` +
+  String.raw`from frame with URL 'http:\/\/[a-f0-9]{48}\.localhost:\d+\/gist\.html'\. ` +
+  String.raw`The frame attempting navigation of the top-level window is sandboxed, but the 'allow-top-navigation' flag is not set\.\n?$`)
+
+// The parent service's refusals of the second gate, as WebKit writes them: the two statuses it saw and the
+// two errors of the fetches, caught by the script, that it reports all the same.
+const refusedGate = [
+  /^Origin http:\/\/[a-f0-9]{48}\.localhost:\d+ is not allowed by Access-Control-Allow-Origin\. Status code: 403$/,
+  /^Preflight response is not successful\. Status code: 403$/,
+  new RegExp(String.raw`^Uncaught Fetch API cannot load http: ?\/{1,2}127\.0\.0\.1:\d+\/api\/content-host\/instances` +
+    String.raw`\?__gist_probe=second-gate-(?:GET|POST) due to access control checks\.$`),
+]
 
 export function isExpectedGistConsoleError(message) {
-  // A page exception must never become an expected policy refusal merely
+  if ([refusedFrame, refusedNavigation, ...refusedGate].some(pattern => pattern.test(message))) return true
+  // Any other page exception must never become an expected policy refusal merely
   // because its own text mentions a frame, CSP or a network error code.
   if (/\b(?:Uncaught|Unhandled|ReferenceError|TypeError|SyntaxError)\b/i.test(message)) return false
-  return /^Failed to load resource: net::ERR_(?:BLOCKED_BY_CLIENT|BLOCKED_BY_RESPONSE|FAILED)$/.test(message)
-    || /^Failed to load resource: the server responded with a status of (?:403|404) \(/.test(message)
-    || /^(?:Refused to |Loading |Executing |Connecting |Framing |Applying ).*Content Security Policy/.test(message)
-    || /^Refused to display .* in a frame because it set 'X-Frame-Options'/.test(message)
-    || /^Blocked (?:opening|form submission|script execution|automatic download)\b/i.test(message)
-    || /^Unsafe attempt to (?:initiate navigation|navigate)\b/.test(message)
-    || /^Download is disallowed\. The frame .*sandboxed/.test(message)
-    || /^Access to (?:fetch|XMLHttpRequest) at 'http:\/\/127\.0\.0\.1:\d+\/[^']*__gist_probe=/.test(message)
-    || /^Fetch API cannot load http:\/\/127\.0\.0\.1:\d+\/api\/health\?__gist_probe=csp-fetch\. Refused to connect because it violates the document's Content Security Policy\.$/.test(message)
+  return /^Refused to .*Content Security Policy/.test(message)
+    || /^Blocked (?:opening|form submission|script execution)\b/.test(message)
+    || message === 'Not allowed to download due to sandboxing'
 }
 
-// Scoped to the owned Electron test process. The Socket boundary also covers
+// Scoped to the check's own Node process. The Socket boundary also covers
 // Node HTTP/fetch; no hostname resolution or external connection is delegated.
 export function installGistNodeBoundary(origins) {
   const ports = new Set(origins.map(value => {

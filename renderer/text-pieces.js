@@ -1,5 +1,5 @@
 import { fontMetrics, measureText } from './text-measure.js'
-import { runFace, sameMetrics, sliceTextRuns } from './text-runs.js'
+import { runFace, shapedTogether, sliceTextRuns } from './text-runs.js'
 
 // What is painted where on one line: groups from left to right, each shaped as a
 // whole and holding one piece per format. Tabs only take up room. Positions are
@@ -20,7 +20,7 @@ export function linePieces(line, font) {
         const tab = text === '\t', previous = list.at(-1)
         const [slice] = sliceTextRuns([run], at, at + text.length)
         const piece = { text, run: slice }
-        if (tab || !previous || previous.tab || !sameMetrics(previous.pieces[0].run, run)) list.push({ tab, rtl: cut.rtl, pieces: [piece] })
+        if (tab || !previous || previous.tab || !shapedTogether(previous.pieces[0].run, run)) list.push({ tab, rtl: cut.rtl, pieces: [piece] })
         else previous.pieces.push(piece)
         at += text.length
       }

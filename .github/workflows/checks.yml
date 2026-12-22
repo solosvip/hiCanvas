@@ -134,6 +134,13 @@ jobs:
       matrix:
         part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24]
     steps: &native-steps
+      # The previews the checks start listen on fixed ports from 43300 up. Linux picks the port of an
+      # outgoing connection from a range that holds them, and one so taken keeps a check from starting
+      # (#745): keep them out, before anything here opens a connection.
+      - if: runner.os == 'Linux'
+        run: |
+          cat /proc/sys/net/ipv4/ip_local_port_range
+          sudo sysctl -w net.ipv4.ip_local_reserved_ports=43300-43499
       # Choosing compares with the commit main's records were made on: the whole history.
       - uses: actions/checkout@v7
         with:
@@ -223,6 +230,13 @@ jobs:
           path: .scratch/cloud-records
           retention-days: 1
           if-no-files-found: error
+      # A port taken all the same, by a connection open before the ports were kept out: say whose (#745).
+      - if: failure() && runner.os == 'Linux'
+        run: |
+          grep -qs EADDRINUSE .scratch/native-checks/*.log || exit 0
+          echo "真机检查要用的端口被占了（EADDRINUSE）。现在占着 43300-43499 的连接和进程："
+          held=$(sudo ss -Htanp '( sport ge :43300 and sport le :43499 )')
+          echo "${held:-（现在已经没有了）}"
       - if: failure()
         uses: actions/upload-artifact@v7
         with:
@@ -271,6 +285,13 @@ jobs:
     runs-on: ${{ inputs.runner }}
     timeout-minutes: 60
     steps:
+      # The previews the checks start listen on fixed ports from 43300 up. Linux picks the port of an
+      # outgoing connection from a range that holds them, and one so taken keeps a check from starting
+      # (#745): keep them out, before anything here opens a connection.
+      - if: runner.os == 'Linux'
+        run: |
+          cat /proc/sys/net/ipv4/ip_local_port_range
+          sudo sysctl -w net.ipv4.ip_local_reserved_ports=43300-43499
       - uses: actions/checkout@v7
       - run: mkdir -p .scratch && jq 'del(.version, .packages[""].version)' package-lock.json > .scratch/npm-cache-key.json
       - uses: actions/setup-node@v7
@@ -320,6 +341,13 @@ jobs:
         env:
           TRY: ${{ inputs.try }}
           REPEAT: ${{ inputs.repeat }}
+      # A port taken all the same, by a connection open before the ports were kept out: say whose (#745).
+      - if: failure() && runner.os == 'Linux'
+        run: |
+          grep -qs EADDRINUSE .scratch/native-checks/*.log || exit 0
+          echo "真机检查要用的端口被占了（EADDRINUSE）。现在占着 43300-43499 的连接和进程："
+          held=$(sudo ss -Htanp '( sport ge :43300 and sport le :43499 )')
+          echo "${held:-（现在已经没有了）}"
       - if: always()
         uses: actions/upload-artifact@v7
         with:

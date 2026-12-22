@@ -53,6 +53,8 @@ export function createSkillSetup({
       let directory = choose ? null : found.directory
       if (!directory && !choose && prefs.deferred) return state = { status: 'deferred', note: desktopSaid('skill.notDeployed') }
       if (!directory) directory = await chooseDirectory(found.candidates)
+      // Cancelled while changing the folder: what there is stays as it is (#647). Only a Skill not yet deployed is skipped.
+      if (!directory && choose && ['installed', 'conflict', 'error'].includes(state.status)) return state
       if (!directory) { await remember({ ...prefs, deferred: true }); return state = { status: 'deferred', note: desktopSaid('skill.skipped') } }
       await remember({ directory, deferred: false })
       const args = { bundleDirectory, skillDirectory: directory, configDirectory, command, version }

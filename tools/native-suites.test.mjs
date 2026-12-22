@@ -15,10 +15,11 @@ const priority = [
   'lasersOnly', 'erasersOnly', 'drawOnly', 'creationOnly', 'selectionSemanticsOnly', 'keyboardOnly', 'handlesOnly', 'contentFilmOnly',
   'contentChannelOnly', 'galleryOnly', 'contentSecurityOnly', 'cameraOnly', 'selectionOnly'
 ]
-const legacy = new Set(['embedsOnly', 'contentFilmOnly', 'contentChannelOnly', 'selectionOnly'])
+const legacy = new Set(['contentFilmOnly', 'contentChannelOnly', 'selectionOnly'])
 const contracts = [
   ['resourceConflictsOnly', 'resource-conflicts', 'gallery=image-import&edgeScrolling=0&reduceMotion=1&resourceConflicts=1', [['resourceConflicts']]],
   ['shapeLinksOnly', 'shape-links', 'gallery=shape-links&edgeScrolling=0', [['shapeLinks']]],
+  ['embedsOnly', 'embeds', 'gallery=embed-editing&edgeScrolling=0', [['embeds']]],
   ['focusOnly', 'focus-keys', 'gallery=focus-keys&edgeScrolling=0', [['focus']], ['runtime', 'sourceHash']],
   ['slidesOnly', 'slides', 'gallery=slides&edgeScrolling=0', [['slides', 'guards']], ['runtime', 'sourceHash']],
   ['framesOnly', 'frames', 'gallery=frame-interaction&edgeScrolling=0', [['frames']]],
@@ -131,7 +132,7 @@ async function fixture(t, options = {}) {
 
 test('没有登记或选中保留分支时不创建窗口、不写结果', async t => {
   const f = await fixture(t)
-  for (const suite of [undefined, { flag: 'embedsOnly', legacy: true }]) assert.equal(await runNativeSuite(suite, f.context), false)
+  for (const suite of [undefined, { flag: 'selectionOnly', legacy: true }]) assert.equal(await runNativeSuite(suite, f.context), false)
   assert.deepEqual(f.events, [])
   await assert.rejects(f.report, { code: 'ENOENT' })
 })
@@ -296,6 +297,15 @@ test('复制图片和打印都只在 WebKit 里准备守卫（#622），Electron
   assert.match(suites, new RegExp(webkitOnly))
 })
 
+test('导出和扁平化的页面只在 WebKit 里开（#719），不再起 Electron', async () => {
+  const read = name => readFile(new URL(`./renderer-preview/${name}`, import.meta.url), 'utf8')
+  for (const name of ['export-check.mjs', 'export-smoke.mjs', 'flatten-check.mjs', 'flatten-smoke.mjs']) {
+    assert.doesNotMatch(await read(name), /from 'electron'|spawnElectron|HICANVAS_TEST_ELECTRON|electron\.mjs/, name)
+  }
+  assert.match(await read('export-check.mjs'), /runWebKitProcess\(/)
+  assert.match(await read('flatten-check.mjs'), /runWebKitSuite\(/)
+})
+
 test('printOnly先装守卫和外壳打印替身；框没守住就拒绝调用，框自己打印和其余打印入口一律拒绝', async () => {
   const selected = selectNativeSuite({ printOnly: true, recordConflictsOnly: true })
   assert.equal(selected.flag, 'printOnly'); assert.equal(selected.key, 'print')
@@ -367,25 +377,6 @@ test('报告保留pid/fingerprint原前缀及实际进程身份，native守卫�
   })
   assert.deepEqual(denied.context.samples, [{ sample: { checks: 1 } }])
   await assert.rejects(denied.report, { code: 'ENOENT' })
-})
-
-test('Gist扩展只在embeds登记，原特殊入口报告保持；其他组没有可选HTTPS适配器', () => {
-  const embeds = selectNativeSuite({ embedsOnly: true })
-  assert.equal(embeds.legacy, true)
-  assert.equal(typeof embeds.windowAdapter, 'function')
-  assert.equal(typeof embeds.gist, 'function')
-  for (const flag of priority.filter(flag => flag !== 'embedsOnly')) {
-    const entry = selectNativeSuite({ [flag]: true })
-    assert.equal(entry.windowAdapter, undefined, flag)
-    assert.equal(entry.gist, undefined, flag)
-  }
-  const handlers = []
-  const session = { protocol: { handle: (...args) => handlers.push(args) } }
-  assert.equal(embeds.windowAdapter({ key: 'external', manifest: { embedsOnly: true }, session }), null)
-  assert.equal(embeds.windowAdapter({ key: 'gist-security', manifest: {}, session }), null)
-  assert.equal(handlers.length, 0)
-  const adapter = embeds.windowAdapter({ key: 'gist-security', manifest: { embedsOnly: true }, session })
-  assert.ok(adapter); assert.equal(handlers.length, 1); adapter.dispose()
 })
 
 test('所有原生专项均保持离屏隐藏视图与相同沙箱权限', async () => {

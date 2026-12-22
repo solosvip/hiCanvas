@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ModelSelect, useModels } from './ModelContext.jsx'
 import { useAppWords, useDescribe } from '../app-language-react.js'
+import { keysBack } from './keys-back.js'
 
 export function ModelForm({ model, onSaved, onCancel }) {
   const { update } = useModels()
@@ -12,10 +13,14 @@ export function ModelForm({ model, onSaved, onCancel }) {
   })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
+  // What had the keys when saving began has them again once it was not saved.
+  const typing = useRef(null)
+  useEffect(() => { if (error) keysBack(typing.current) }, [error])
   function field(name) { return { value: form[name], onChange: event => setForm(current => ({ ...current, [name]: event.target.value })) } }
   async function save(event) {
     event.preventDefault()
     if (busy) return
+    typing.current = event.currentTarget.ownerDocument.activeElement
     setBusy(true)
     setError(null)
     try {
