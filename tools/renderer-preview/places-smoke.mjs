@@ -1,4 +1,5 @@
 import { setTimeout as delay } from 'node:timers/promises'
+import { inTime } from './in-time.mjs'
 import { BLANK, arrow, createTypingProbe, geo } from './typing-probe.mjs'
 
 // Where on an object an arrow's end is put, and from when, with a real mouse and the
@@ -13,6 +14,14 @@ export async function placesSmoke(target, output) {
   const ends = async () => (await state()).textBindings.filter(({ fromId }) => fromId).map(({ toId, props: { terminal, normalizedAnchor: { x, y }, isPrecise, isExact, snap } }) => [terminal, `${toId.replace('shape:', '')} ${round(x)},${round(y)}${isPrecise ? ' precise' : ''}${isExact ? ' exact' : ''} ${snap}`])
   const end = async (terminal = 'end') => (await ends()).find(row => row[0] === terminal)?.[1] ?? '-'
   const to = (point, modifiers = 0) => move(point, { ...held, modifiers })
+  // Where the end is put at each of `points`, come to from `off` and read before it has been on the object for 320 ms,
+  // from when on it stays where the pointer is instead of in the middle.
+  const soon = (off, ...points) => inTime(async () => {
+    const read = []
+    await to(off)
+    for (const point of points) { await to(point); read.push(await end()) }
+    return read
+  }, 320)
   // Two pixels at a time, thirty milliseconds each.
   const slowly = async (from, till, y) => { for (let x = from; x <= till; x += 2) await to([x, y]) }
   const tip = async () => evaluate(`(() => { const path = document.querySelector('[data-shape-id="shape:x"] path[data-connection-body], [data-shape-id="shape:x"] svg path'), p = path.getPointAtLength(path.getTotalLength()), m = path.getScreenCTM(); return [m.a * p.x + m.c * p.y + m.e, m.b * p.x + m.d * p.y + m.f] })()`)
@@ -21,9 +30,13 @@ export async function placesSmoke(target, output) {
   const tool = async shapes => { await load(...shapes); await camera(0, 0, 1); await evaluate("document.querySelector('[data-creation-toolbar] [data-tool=arrow]').click()"); await flush() }
   return run('places', async () => {
     for (const kind of ['arc', 'elbow']) {
-      await open([B, C], { kind }); await to([300, 420]); await to([430, 230]); equal(await end(), centre, `${kind} 快着到`); await to([432, 232]); equal(await end(), centre, `${kind} 再动`)
+      await open([B, C], { kind })
+      equal(await soon([300, 420], [430, 230], [432, 232]), [centre, centre], `${kind} 快着到，再动`)
       await delay(420); await flush(); equal(await end(), 'b 0.16,0.2 precise none', `${kind} 停到时候，不用再动`); await to([440, 240]); equal(await end(), 'b 0.2,0.25 precise none', `${kind} 跟着走`)
-      await to([720, 230]); equal(await end(), 'c 0.5,0.5 center', `${kind} 快着到另一个`); await to([300, 420]); equal(await end(), '-', `${kind} 离开`); await to([430, 230]); equal(await end(), centre, `${kind} 快着回来`); await done([430, 230])
+      equal(await soon([440, 240], [720, 230]), ['c 0.5,0.5 center'], `${kind} 快着到另一个`)
+      await to([300, 420]); equal(await end(), '-', `${kind} 离开`)
+      equal(await soon([300, 420], [430, 230]), [centre], `${kind} 快着回来`)
+      await done([430, 230])
       await open([B, beside], { kind })
       await to([380, 250])
       await slowly(382, 398, 250)

@@ -30,7 +30,7 @@ const navigation = parts => {
   const menu = () => {
     const m = document.querySelector('[role="menu"]')
     if (!m) return null
-    const keys = row => [...row.querySelectorAll('kbd, .tlui-kbd')].filter(k => !k.querySelector('kbd')).map(k => k.textContent.trim()).join('') || null
+    const keys = row => [...row.querySelectorAll('kbd')].filter(k => !k.querySelector('kbd')).map(k => k.textContent.trim()).join('') || null
     return { box: box(m), ...style(m, ['background-color', 'border-radius', 'box-shadow']),
       rows: [...m.querySelectorAll('[role="menuitem"]')].map(r => [r.dataset.testid, ...box(r), getComputedStyle(r).color, keys(r),
         Object.values(style(r, drawn)).join(' ')]) }

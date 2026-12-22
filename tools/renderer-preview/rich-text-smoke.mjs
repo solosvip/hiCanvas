@@ -5,6 +5,17 @@ import { prepareNodeTextLayout } from '../../server/text-layout.mjs'
 import { getShapeTextLayout, textLayout } from '../../renderer/geometry.js'
 import { richTextCorpus } from './rich-text-corpus.js'
 
+// Letters between two formats may rest on another 1/4 px and shadows of notes differ slightly;
+// nothing moves by a pixel. At 2x in WebKit, Hebrew beside numbers stands one device pixel apart, and
+// lines under and through words are three thick on the board and four in an export, which draws them
+// in whole pixels. So there only what is thicker than such an edge counts: what each sheet has of it,
+// in the editor and in the export, and 100 more. A line of words adds up to 84 by one device pixel,
+// 485 and more by two, two bullets on the wrong side 460.
+const thickOf = {
+  'text/draw': [389, 156], 'text/sans': [232, 67], 'geo/draw': [469, 251], 'geo/sans': [262, 186], 'note/draw': [541, 222], 'note/sans': [297, 20],
+}
+const limitsOf = ({ type, font }) => process.versions.electron ? ['strong', 24, 60] : ['thick', ...thickOf[`${type}/${font}`].map(count => count + 100)]
+
 // Formatted text (#262): Node against the browser bit for bit, the board against
 // the real editing view letter by letter, and whole screens pixel by pixel.
 export async function richTextSmoke(target, output) {
@@ -12,7 +23,13 @@ export async function richTextSmoke(target, output) {
   const contents = target.webContents, expected = richTextCorpus({ textLayout, getShapeTextLayout })
   const call = code => contents.executeJavaScript(`import('/tools/renderer-preview/rich-text-probe.js').then(module => ${code})`)
   const capture = async () => { await delay(150); return contents.capturePage() }
+  // WebKit stands its letters on the pixels of a 2x screen, the one the shell runs on, and exports
+  // follow it there (#709): the sheets are compared on one. Electron's stay at 1x until it goes (#624).
+  const scale = process.versions.electron ? 1 : 2
+  const metrics = deviceScaleFactor => contents.debugger.sendCommand('Emulation.setDeviceMetricsOverride',
+    { width: 1280, height: 800, deviceScaleFactor, mobile: false })
   const result = { ...await call(`module.runRichTextProbe(${JSON.stringify(expected)})`), sheets: [] }
+  if (scale > 1) { contents.debugger.attach('1.3'); await metrics(scale) }
   for (const type of ['text', 'geo', 'note']) for (const font of ['draw', 'sans']) {
     await call(`module.showRichSheet('${type}', '${font}')`)
     try {
@@ -25,24 +42,29 @@ export async function richTextSmoke(target, output) {
       for (const [name, image] of Object.entries({ board, exported, editing })) await writeFile(join(output, `rich-text-${type}-${font}-${name}.png`), image.toPNG())
       const sheet = { type, font, editing: different(board, editing), exported: different(board, exported) }
       result.sheets.push(sheet)
-      // Letters between two formats may rest on another 1/4 px and shadows of notes
-      // differ slightly; nothing moves by a pixel.
-      if (sheet.editing.strong > 24) throw new Error(`带格式文字的编辑视图与画面不重合：${JSON.stringify(sheet)}`)
-      if (sheet.exported.strong > 60) throw new Error(`带格式文字的导出与画面不重合：${JSON.stringify(sheet)}`)
+      const [measured, inEditor, inExport] = limitsOf(sheet)
+      if (sheet.editing[measured] > inEditor) throw new Error(`带格式文字的编辑视图与画面不重合：${JSON.stringify(sheet)}`)
+      if (sheet.exported[measured] > inExport) throw new Error(`带格式文字的导出与画面不重合：${JSON.stringify(sheet)}`)
       if (board.toBitmap().every(value => value === 255)) throw new Error('带格式文字的画面是空白，比较无效')
     } finally { await call('window.__HICANVAS_RICH_SHEET__.close()') }
   }
+  if (scale > 1) { await metrics(1); contents.debugger.detach() }
   return result
 }
 
+// `thick`: of the strong ones, those with strong neighbours left, above and between: more than an
+// edge one pixel wide.
 function different(a, b) {
-  const x = a.toBitmap(), y = b.toBitmap()
+  const x = a.toBitmap(), y = b.toBitmap(), across = a.getSize().width
   if (x.length !== y.length) throw new Error('两张截图大小不同')
-  let any = 0, strong = 0
+  const hits = new Uint8Array(x.length / 4)
+  let any = 0, strong = 0, thick = 0
   for (let i = 0; i < x.length; i += 4) {
-    const delta = Math.max(Math.abs(x[i] - y[i]), Math.abs(x[i + 1] - y[i + 1]), Math.abs(x[i + 2] - y[i + 2]))
+    const delta = Math.max(Math.abs(x[i] - y[i]), Math.abs(x[i + 1] - y[i + 1]), Math.abs(x[i + 2] - y[i + 2])), at = i / 4
     if (delta > 8) any++
-    if (delta > 96) strong++
+    if (delta <= 96) continue
+    strong++; hits[at] = 1
+    if (at % across && hits[at - 1] && hits[at - across] && hits[at - across - 1]) thick++
   }
-  return { any, strong }
+  return { any, strong, thick }
 }

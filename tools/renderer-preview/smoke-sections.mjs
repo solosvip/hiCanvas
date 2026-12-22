@@ -1,11 +1,12 @@
 import { nativePart, shareOut } from './native-part.mjs'
 
 // What the browser regression (tools/renderer-smoke.mjs) is made of, so that it can run
-// as shares at the same time (#321). The galleries are read by electron.mjs from here.
+// as shares at the same time (#321). The galleries are read by gallery-smoke.mjs from here.
 export const elementCounts = [500, 2000, 5000]
 export const galleryCounts = { images: 6, shapes: 20, styles: 82, metrics: 22, 'metrics-long': 22, 'metrics-curves': 10, embeds: null, bookmarks: null, external: null, arrows: null, routes: null, lines: null, bindings: null, 'bound-elbows': null, draw: 16, 'draw-filled': 16, 'note-colors': 13, 'note-text': 12, 'note-layout': 15, 'note-fonts': 4, 'note-whitespace': 4, 'frame-titles': 7 }
 export const editingGalleries = ['creation', 'connection-editing', 'note-editing', 'videos']
 export const strokeGalleries = ['stroke-styles', 'stroke-details', 'stroke-highlights', 'stroke-transforms']
+export const allGalleries = [...Object.keys(galleryCounts), ...editingGalleries, ...strokeGalleries]
 
 // Seconds each took on the Mac (M1 Max) with the other local checks running beside it in
 // 8 lanes, 2026-12-03 (#368): each section prints its own (NATIVE-CASE renderer-smoke).
@@ -38,7 +39,7 @@ export function shareSeconds(part, parts) {
 export function smokeShare() {
   const { part, parts } = nativePart()
   const mine = sectionsOf(part, parts), has = id => mine.has(id)
-  const galleries = [...Object.keys(galleryCounts), ...editingGalleries, ...strokeGalleries].filter(has)
+  const galleries = allGalleries.filter(has)
   const counts = elementCounts.filter(count => has(`count-${count}`))
   return { content: has('content'), export: has('export'), flatten: has('flatten'), window: counts.length + galleries.length > 0, manifest: parts > 1 ? { counts, galleries } : {} }
 }
