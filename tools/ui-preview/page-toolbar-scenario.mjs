@@ -61,13 +61,16 @@ const pageParts = parts => {
       ...style(e, ['background-color', 'color', 'font-size', 'font-weight', 'padding', 'border-radius', 'box-shadow']) }
   }
   // The files handed to the window, caught: each one's name, kind and what is in it (an HTML's text,
-  // a picture's size), read before the address is let go.
+  // a picture's size). What an address holds is noted as the address is made: WebKit reads an address
+  // fetched after the click only once it has been let go (#716).
   const catchFiles = () => {
     window.__files = []
+    const held = window.__held ??= new Map(), make = window.__makeURL ??= URL.createObjectURL.bind(URL)
+    URL.createObjectURL = object => { const url = make(object); held.set(url, object); return url }
     HTMLAnchorElement.prototype.click = function () {
       const file = { name: this.download }
       window.__files.push(file)
-      fetch(this.href).then(answer => answer.blob()).then(async blob => {
+      Promise.resolve(held.get(this.href) ?? fetch(this.href).then(answer => answer.blob())).then(async blob => {
         const kind = blob.type.split(';')[0]
         if (kind.startsWith('image/')) { const picture = await createImageBitmap(blob); Object.assign(file, { kind, size: [picture.width, picture.height] }) }
         else Object.assign(file, { kind, text: await blob.text() })

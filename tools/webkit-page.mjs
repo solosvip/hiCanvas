@@ -144,6 +144,19 @@ export function pageInside(page) {
   return { delegate, options }
 }
 
+// A key pressed and let go that types nothing (#716), as Electron's rawKeyDown without a `char`:
+// the page hears keydown and keyup, and no character or line break goes into a field. The old
+// interface's readings were taken so. Playwright types a key's character with it, so this one goes
+// to the inspector protocol beneath it, as pageInside reaches it. Of the debugger's modifier bits
+// only Shift (8) can be here: with Control, Alt or Meta a key types nothing anyway.
+export async function quietKey(page, { key, code, modifiers = 0, vk = 0 }) {
+  const session = pageInside(page).delegate.rawKeyboard?._pageProxySession
+  if (!session?.send) throw new Error('playwright-core 的内部写法变了：照新版改 tools/webkit-page.mjs 的 quietKey。')
+  const event = { key, code, windowsVirtualKeyCode: vk, modifiers: modifiers & 8 ? 1 : 0 }
+  await session.send('Input.dispatchKeyEvent', { ...event, type: 'keyDown' })
+  await session.send('Input.dispatchKeyEvent', { ...event, type: 'keyUp' })
+}
+
 // One finger that only taps (#622: the checks keep taps; fingers that drag or hold and several at
 // once were taken out of them, as Playwright's WebKit has nothing else). It touches on touchEnd.
 function fingerTaps(page) {

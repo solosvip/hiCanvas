@@ -196,24 +196,27 @@ test('WebKit 只装在要用它的机器上，经 install-webkit.mjs（Linux 连
   // These checks' pages are WebKit's, run in a Node process: nothing of Electron is left in them.
   const moved = ['clipboard', 'control-clipboard', 'shape-links', 'record-conflicts', 'resource-conflicts', 'bookmark-media', 'annotation', 'slides']
     .flatMap(name => [`${name}-check.mjs`, `${name}-smoke.mjs`])
-  for (const name of [...moved, 'recorder-check.mjs', 'image-check.mjs', 'video-check.mjs', 'outlines-check.mjs', 'details-check.mjs', 'details-smoke.mjs']) {
+  for (const name of [...moved, 'recorder-check.mjs', 'image-check.mjs', 'video-check.mjs', 'outlines-check.mjs', 'details-check.mjs', 'details-smoke.mjs',
+    'ui-kit-check.mjs', 'toolbar-check.mjs', 'readings-check.mjs', 'ui-walk.mjs', 'ui-walk-webkit.mjs']) {
     const source = readFileSync(new URL(`./renderer-preview/${name}`, import.meta.url), 'utf8')
     assert.doesNotMatch(source, /from 'electron'|spawnElectron|HICANVAS_TEST_ELECTRON/, name)
   }
   assert.ok(nativeChecks.every(check => ['electron', 'webkit', 'swift'].includes(check.browser)))
   assert.deepEqual(nativeChecks.filter(check => check.browser === 'webkit').map(check => check.id).sort(),
     ['actions', 'annotation', 'bookmark-media', 'clipboard', 'command-1', 'command-2', 'command-3', 'command-4',
-      'connection-1', 'connection-2', 'connection-3', 'connection-4', 'control-clipboard', 'copy-image', 'details', 'draw',
-      'english-layout-1', 'english-layout-2', 'english-layout-3', 'english-layout-4', 'english-layout-5', 'english-layout-6',
-      'eraser', 'focus-1', 'focus-2', 'frame', 'host', 'image', 'laser', 'minimap', 'note', 'outlines-1', 'outlines-2', 'outlines-3', 'print',
-      'record-conflicts', 'recorder', 'resource-conflicts',
-      'selection-semantics-1', 'selection-semantics-2', 'shape-links', 'slides', 'snapping', 'theme',
-      'typing-1', 'typing-2', 'typing-3', 'typing-4', 'typing-5', 'typing-6', 'typing-7', 'video', 'video-frames'])
-  // The English layout is walked in WebKit on the Mac that does the work, where its fonts are; the
-  // interface's parts held to the old one's readings stay in Electron until the user has seen how
-  // WebKit lays their words out (#623).
-  assert.ok(nativeChecks.filter(check => check.file === 'english-layout').every(check => check.where === 'local'))
-  assert.ok(nativeChecks.filter(check => ['ui-kit', 'toolbar', 'readings'].includes(check.file)).every(check => check.browser === 'electron'))
+      'connection-1', 'connection-2', 'connection-3', 'connection-4', 'context-menu', 'control-clipboard', 'copy-image', 'details', 'draft-panel', 'draw',
+      'embed-dialog', 'english-layout-1', 'english-layout-2', 'english-layout-3', 'english-layout-4', 'english-layout-5', 'english-layout-6',
+      'eraser', 'film-bar', 'film-panel', 'focus-1', 'focus-2', 'frame', 'generation-panel', 'host', 'host-menu', 'image', 'image-toolbar', 'laser',
+      'link-dialog', 'main-menu', 'minimap', 'navigation', 'note', 'outlines-1', 'outlines-2', 'outlines-3', 'page-toolbar', 'preferences', 'print',
+      'quick-actions', 'record-conflicts', 'recorder', 'resource-conflicts', 'screen-reader',
+      'selection-semantics-1', 'selection-semantics-2', 'shape-links', 'shortcuts-dialog', 'slides', 'slides-panel', 'slides-show', 'slides-toolbar',
+      'snapping', 'style-panel', 'theme', 'toolbar',
+      'typing-1', 'typing-2', 'typing-3', 'typing-4', 'typing-5', 'typing-6', 'typing-7', 'ui-kit', 'video', 'video-frames', 'video-toolbar'])
+  // The English layout is walked in WebKit on the Mac that does the work, where its fonts are, and
+  // so are the interface's parts held to the old one's readings (#716).
+  const held = nativeChecks.filter(check => ['ui-kit', 'toolbar', 'readings'].includes(check.file))
+  assert.equal(held.length, 23)
+  assert.ok([...held, ...nativeChecks.filter(check => check.file === 'english-layout')].every(check => check.where === 'local'))
   // The Swift shell's own checks (#621) need no browser, and run only on the Mac that does the work.
   assert.deepEqual(nativeChecks.filter(check => check.browser === 'swift').map(check => [check.id, check.where]),
     [['shell', 'local'], ['shell-input', 'local']])

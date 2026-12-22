@@ -1,7 +1,6 @@
 // The interface's walks (tools/ui-preview/walks.mjs, the manifest's `walk`) in Playwright's WebKit
-// (#622, ADR 0025), each page with its own storage (tools/ui-preview/webkit-driver.mjs): what
-// ui-walk-electron.mjs does in Electron. Run as a script on a manifest; a check starts it with
-// runWalk (ui-walk.mjs).
+// (#622, ADR 0025), each page with its own storage (tools/ui-preview/webkit-driver.mjs). Run as a
+// script on a manifest; a check starts it with runWalk (ui-walk.mjs).
 import { readFile, writeFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { launchWebKit } from '../webkit-page.mjs'
