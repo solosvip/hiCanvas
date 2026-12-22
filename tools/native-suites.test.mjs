@@ -13,9 +13,9 @@ const priority = [
   'shapeLinksOnly', 'embedsOnly', 'focusOnly', 'slidesOnly', 'framesOnly', 'imagesOnly', 'videosOnly', 'snappingOnly', 'notesOnly',
   'connectionsOnly', 'textEditingOnly', 'textFormatOnly', 'typingOnly', 'commandOnly', 'themeOnly', 'detailsOnly', 'outlinesOnly', 'actionsOnly',
   'lasersOnly', 'erasersOnly', 'drawOnly', 'creationOnly', 'selectionSemanticsOnly', 'keyboardOnly', 'handlesOnly', 'contentFilmOnly',
-  'contentChannelOnly', 'contentSecurityOnly', 'cameraOnly', 'selectionOnly'
+  'contentChannelOnly', 'galleryOnly', 'contentSecurityOnly', 'cameraOnly', 'selectionOnly'
 ]
-const legacy = new Set(['contentFilmOnly', 'contentChannelOnly', 'contentSecurityOnly', 'selectionOnly'])
+const legacy = new Set(['contentFilmOnly', 'contentChannelOnly', 'selectionOnly'])
 const contracts = [
   ['resourceConflictsOnly', 'resource-conflicts', 'gallery=image-import&edgeScrolling=0&reduceMotion=1&resourceConflicts=1', [['resourceConflicts']]],
   ['shapeLinksOnly', 'shape-links', 'gallery=shape-links&edgeScrolling=0', [['shapeLinks']]],
@@ -44,6 +44,8 @@ const contracts = [
   ['keyboardOnly', 'keyboard', 'count=500', [['keyboard']]],
   ['handlesOnly', 'handles', 'count=500', [['handles', 'cameraLayout']]],
   ['cameraOnly', 'camera', 'count=500', [['camera']], []],
+  ['galleryOnly', 'gallery', 'gallery=shapes', [['gallery']]],
+  ['contentSecurityOnly', 'content-security', '', [['content']]],
 ]
 
 test('书签媒体独立入口登记，不替代既有embeds；纯Node选择不加载Electron', () => {
@@ -293,6 +295,15 @@ test('复制图片和打印都只在 WebKit 里准备守卫（#622），Electron
   const webkitOnly = /open: async context => \{\n\s+const prepared = /.source
     + /await \(await import\('\.\/copy-image-webkit\.mjs'\)\)\.prepareCopyImageWebKit\(context\)/.source
   assert.match(suites, new RegExp(webkitOnly))
+})
+
+test('导出和扁平化的页面只在 WebKit 里开（#719），不再起 Electron', async () => {
+  const read = name => readFile(new URL(`./renderer-preview/${name}`, import.meta.url), 'utf8')
+  for (const name of ['export-check.mjs', 'export-smoke.mjs', 'flatten-check.mjs', 'flatten-smoke.mjs']) {
+    assert.doesNotMatch(await read(name), /from 'electron'|spawnElectron|HICANVAS_TEST_ELECTRON|electron\.mjs/, name)
+  }
+  assert.match(await read('export-check.mjs'), /runWebKitProcess\(/)
+  assert.match(await read('flatten-check.mjs'), /runWebKitSuite\(/)
 })
 
 test('printOnly先装守卫和外壳打印替身；框没守住就拒绝调用，框自己打印和其余打印入口一律拒绝', async () => {

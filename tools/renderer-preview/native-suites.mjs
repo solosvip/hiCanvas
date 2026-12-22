@@ -92,6 +92,7 @@ const suites = [
     reportBefore: ['pid', 'fingerprint'], guardKey: 'native',
     guardCalls: context => context.prepared.blocked,
   }),
+  // In WebKit only (#622, #719): its window is opened and guarded by its preparation (flatten-smoke.mjs).
   suite('flattenOnly', 'flatten', 'gallery=flatten&case=static&edgeScrolling=0', [{ flatten: async context => (await import('./flatten-smoke.mjs')).flattenSmoke(context.window, context.manifest.output, context.prepared) }], {
     open: async context => (await import('./flatten-smoke.mjs')).prepareFlattenProbe(context),
     ...source, guardCalls: context => context.prepared.blocked,
@@ -191,7 +192,27 @@ const suites = [
   }]),
   legacy('contentFilmOnly'),
   legacy('contentChannelOnly'),
-  legacy('contentSecurityOnly'),
+  // The gallery window of the browser regression (#718), in WebKit: each section in a window of its own.
+  suite('galleryOnly', 'gallery', 'gallery=shapes', [{
+    gallery: async context => (await import('./gallery-smoke.mjs')).gallerySmoke(context),
+  }]),
+  // The content security gate (#718), in WebKit: tools/content-host-smoke.mjs serves its page, and from
+  // an origin of its own the third-party script its pages load, which the window lets through.
+  suite('contentSecurityOnly', 'content-security', '', [{
+    content: async context => {
+      const call = `window.runContentSecurity(${JSON.stringify({ scriptUrl: context.manifest.scriptUrl })})`
+      const evidence = await context.window.webContents.executeJavaScript(call)
+      // What the browser says of the attacks it refused is kept with the evidence, not counted: what has
+      // to be refused is what the probe itself checks, as in the old entry.
+      return { ...evidence, said: context.errors.splice(0) }
+    },
+  }], {
+    open: async context => {
+      const window = await context.createWindow('content-security'), script = new URL(context.manifest.scriptUrl).origin
+      await window.context.route(url => url.origin === script, route => route.continue())
+      return { window }
+    },
+  }),
   suite('cameraOnly', 'camera', 'count=500', [sample('camera', cameraSmoke, () => [{ persistent: true }])], { report: [] }),
   legacy('selectionOnly'),
 ]

@@ -1,11 +1,36 @@
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
+import { holdCameraLayouts } from './camera-layout-guard.mjs'
 const check = (condition, message) => { if (!condition) throw new Error(message) }
 const until = async predicate => {
   const deadline = Date.now() + 15000
   while (Date.now() < deadline) { const value = await predicate(); if (value) return value; await delay(20) }
   throw new Error('等待视角输入结果超时。')
+}
+
+// Two fingers 200 apart drawn out to 300 around (350, 200): half as much again, the board under their
+// middle staying there.
+async function checkPinch(state) {
+  await until(async () => Math.abs((await state()).camera.z - 1.5) < 1e-6)
+  const pinch = (await state()).camera
+  check(Math.abs(350 / pinch.z - pinch.x - 300) < 1e-6, '真实双指输入没有锚定手指中心')
+}
+
+async function pinchInPage(evaluate, held) {
+  const finger = (type, pointerId, x) => evaluate(`document.elementFromPoint(${x}, 200).dispatchEvent(new PointerEvent('${type}', {
+    pointerId: ${pointerId}, pointerType: 'touch', isPrimary: ${pointerId === 1}, button: ${type === 'pointermove' ? -1 : 0},
+    buttons: ${type === 'pointerup' ? 0 : 1}, clientX: ${x}, clientY: 200, bubbles: true, cancelable: true, composed: true }));void 0`)
+  // WebKit takes hold only of a pointer it has itself, which a made-up second finger is not.
+  await evaluate(`(() => { const take = Element.prototype.setPointerCapture
+    Element.prototype.setPointerCapture = function (id) { try { take.call(this, id) } catch (error) { if (error.name !== 'NotFoundError') throw error } }
+    window.__hicanvasTake = take })()`)
+  try {
+    await finger('pointerdown', 1, 200); await finger('pointerdown', 2, 400)
+    await finger('pointermove', 1, 200); await finger('pointermove', 2, 500)
+    await held()
+    await finger('pointerup', 1, 200); await finger('pointerup', 2, 500)
+  } finally { await evaluate('Element.prototype.setPointerCapture = window.__hicanvasTake;void delete window.__hicanvasTake') }
 }
 
 // Native input exercises shell normalization as well as the window-free engine.
@@ -43,19 +68,25 @@ export async function cameraSmoke(target, output, { persistent = false } = {}) {
   await pointer('mouseDown', 300, 200); await pointer('mouseUp', 300, 200); await settled()
   contents.sendInputEvent({ type: 'keyUp', keyCode: 'z' }); await delay(30)
   check((await state()).camera.z === 2 && (await state()).temporaryTool === null, 'Z 临时缩放没有恢复工具')
-  await reset(); contents.debugger.attach('1.3')
-  try {
-    await contents.debugger.sendCommand('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 2 })
-    const touch = (id, x) => ({ id, x, y: 200, radiusX: 3, radiusY: 3, force: .5 })
-    await contents.debugger.sendCommand('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [touch(1, 200), touch(2, 400)] })
-    await contents.debugger.sendCommand('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [touch(1, 200), touch(2, 500)] })
-    await until(async () => Math.abs((await state()).camera.z - 1.5) < 1e-6)
-    const pinch = (await state()).camera
-    check(Math.abs(350 / pinch.z - pinch.x - 300) < 1e-6, '真实双指输入没有锚定手指中心')
-    await contents.debugger.sendCommand('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  await reset()
+  // Playwright's WebKit has no two fingers (#622): the same two, made in the page. A Mac has no touch
+  // screen; its pinch reaches the shell as a gesture, which the shell's input check holds (#626).
+  if (target.playwright) {
+    await pinchInPage(evaluate, () => checkPinch(state))
     await until(async () => (await state()).mode === 'idle')
-  } finally {
-    await contents.debugger.sendCommand('Emulation.setTouchEmulationEnabled', { enabled: false }); contents.debugger.detach()
+  } else {
+    contents.debugger.attach('1.3')
+    try {
+      await contents.debugger.sendCommand('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 2 })
+      const touch = (id, x) => ({ id, x, y: 200, radiusX: 3, radiusY: 3, force: .5 })
+      await contents.debugger.sendCommand('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [touch(1, 200), touch(2, 400)] })
+      await contents.debugger.sendCommand('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [touch(1, 200), touch(2, 500)] })
+      await checkPinch(state)
+      await contents.debugger.sendCommand('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+      await until(async () => (await state()).mode === 'idle')
+    } finally {
+      await contents.debugger.sendCommand('Emulation.setTouchEmulationEnabled', { enabled: false }); contents.debugger.detach()
+    }
   }
   await reset(); await pointer('mouseMove', 40, 40); await pointer('mouseDown', 40, 40); await pointer('mouseMove', 60, 50)
   if (persistent) {
@@ -86,13 +117,12 @@ export async function cameraSmoke(target, output, { persistent = false } = {}) {
   let layouts
   try {
     await contents.debugger.sendCommand('Performance.enable')
-    const metrics = async () => Object.fromEntries((await contents.debugger.sendCommand('Performance.getMetrics')).metrics.map(({ name, value }) => [name, value]))
-    await delay(50); const start = await metrics()
-    for (const deltaY of [3, -3, 3, -3]) {
-      contents.sendInputEvent({ type: 'mouseWheel', x: 400, y: 300, deltaY, deltaX: 0, modifiers: ['control'], canScroll: true }); await delay(30)
-    }
-    layouts = (await metrics()).LayoutCount - start.LayoutCount
-    check(layouts === 0, `视角更新引发 ${layouts} 次布局`)
+    await delay(50)
+    layouts = (await holdCameraLayouts(target, async () => {
+      for (const deltaY of [3, -3, 3, -3]) {
+        contents.sendInputEvent({ type: 'mouseWheel', x: 400, y: 300, deltaY, deltaX: 0, modifiers: ['control'], canScroll: true }); await delay(30)
+      }
+    })).cameraLayouts
   } finally { contents.debugger.detach() }
   const after = await state(); check(after.snapshotReads === counts.snapshotReads && after.revision === counts.revision, '视角帧读全板或提交了记录')
   await key('v'); await reset()

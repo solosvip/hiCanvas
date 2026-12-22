@@ -139,6 +139,36 @@ test('a Skill changed by hand asks whether to keep it, and backing up updates it
   assert.equal(await readFile(join(f.target, 'hicanvas/SKILL.md'), 'utf8'), 'next skill')
 })
 
+// #647: cancelling the folder panel while moving a deployed Skill leaves it deployed; only a first deployment is skipped.
+test('cancelling a change of folder keeps a deployed Skill as it is; cancelling the first one skips it', async t => {
+  const { createSkillSetup } = await import('../desktop/skill-setup.mjs')
+  const f = await fixture(t)
+  const preferences = async () => JSON.parse(await readFile(join(f.config, 'skill-preferences.json'), 'utf8'))
+  const dialog = { showOpenDialog: async () => ({ canceled: true, filePaths: [] }), showMessageBox: async () => ({ response: 0 }) }
+  const args = { bundleDirectory: f.bundle, configDirectory: f.config, command: '/app/mcp', version: '1', home: f.home, env: {}, dialog, clipboard: {} }
+
+  const first = createSkillSetup(args)
+  assert.equal((await first.setup(true)).status, 'deferred')
+  assert.equal((await preferences()).deferred, true)
+
+  await mkdir(join(f.home, '.claude/skills'), { recursive: true })
+  await rm(join(f.config, 'skill-preferences.json'))
+  const deployed = createSkillSetup(args), installed = await deployed.setup()
+  assert.equal(installed.status, 'installed')
+  const before = await preferences()
+  assert.deepEqual(await deployed.setup(true), installed)
+  assert.deepEqual(deployed.status(), installed)
+  assert.deepEqual(await preferences(), before)
+
+  // Changed by hand and kept: still deployed, so cancelling leaves that too.
+  await writeFile(join(installed.destination, 'SKILL.md'), 'my change')
+  await writeFile(join(f.bundle, 'SKILL.md'), 'next skill')
+  const changed = createSkillSetup({ ...args, version: '2' }), conflict = await changed.setup()
+  assert.equal(conflict.status, 'conflict')
+  assert.deepEqual(await changed.setup(true), conflict)
+  assert.deepEqual(await preferences(), before)
+})
+
 test('user-deleted owned reference is a conflict and custom-named skill symlink stays valid', async t => {
   const { createSkillSetup } = await import('../desktop/skill-setup.mjs')
   const f = await fixture(t)
