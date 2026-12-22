@@ -15,7 +15,7 @@ const priority = [
   'lasersOnly', 'erasersOnly', 'drawOnly', 'creationOnly', 'selectionSemanticsOnly', 'keyboardOnly', 'handlesOnly', 'contentFilmOnly',
   'contentChannelOnly', 'contentSecurityOnly', 'cameraOnly', 'selectionOnly'
 ]
-const legacy = new Set(['embedsOnly', 'contentFilmOnly', 'contentChannelOnly', 'contentSecurityOnly', 'selectionOnly'])
+const legacy = new Set(['embedsOnly', 'contentFilmOnly', 'contentChannelOnly', 'selectionOnly'])
 const contracts = [
   ['resourceConflictsOnly', 'resource-conflicts', 'gallery=image-import&edgeScrolling=0&reduceMotion=1&resourceConflicts=1', [['resourceConflicts']]],
   ['shapeLinksOnly', 'shape-links', 'gallery=shape-links&edgeScrolling=0', [['shapeLinks']]],
@@ -43,6 +43,7 @@ const contracts = [
   ['keyboardOnly', 'keyboard', 'count=500', [['keyboard']]],
   ['handlesOnly', 'handles', 'count=500', [['handles', 'cameraLayout']]],
   ['cameraOnly', 'camera', 'count=500', [['camera']], []],
+  ['contentSecurityOnly', 'content-security', '', [['content']]],
 ]
 
 test('书签媒体独立入口登记，不替代既有embeds；纯Node选择不加载Electron', () => {

@@ -166,15 +166,6 @@ async function run() {
       await writeFile(manifest.result,JSON.stringify({...result,errors,blocked,runtime:process.versions},null,2))
       window.destroy();app.exit(0);return
     }
-    if (manifest.contentSecurityOnly) {
-      window = createWindow('content-security')
-      await window.loadURL(manifest.url)
-      await until(() => evaluate('typeof window.runContentSecurity === "function"'))
-      const result = await evaluate(`window.runContentSecurity(${JSON.stringify({ scriptUrl: manifest.scriptUrl })})`)
-      check(blocked.length === 0, `安全门禁不应请求公网：${blocked.join('; ')}`)
-      await writeFile(manifest.result, JSON.stringify({ ...result, blocked, runtime: process.versions }, null, 2))
-      window.destroy(); app.exit(0); return
-    }
     if (manifest.selectionOnly) {
       window = createWindow('selection')
       await window.loadURL(`${manifest.url}/?count=500`)

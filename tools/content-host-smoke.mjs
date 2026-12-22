@@ -1,12 +1,11 @@
 import './test-sandbox.mjs'
-import {spawnElectron} from './electron-launch.mjs'
 import {createServer,get} from 'node:http'
-import {mkdtemp,mkdir,readFile,writeFile,rm,access} from 'node:fs/promises'
-import {constants} from 'node:fs'
+import {mkdtemp,mkdir,readFile,writeFile,rm} from 'node:fs/promises'
 import {join,resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {build} from 'esbuild'
 import {createHiCanvasService} from '../server/local-service.mjs'
+import {runWebKitSuite} from './renderer-preview/webkit-suite.mjs'
 
 const root=fileURLToPath(new URL('../',import.meta.url))
 const listen=server=>new Promise(resolve=>server.listen(0,'127.0.0.1',resolve))
@@ -30,10 +29,12 @@ export async function runContentHostSmoke(){
   })
   const servers=[script],results=[]
   try{
-    const executable=process.env.HICANVAS_TEST_ELECTRON || join(root,'node_modules/electron/dist',(await readFile(join(root,'node_modules/electron/path.txt'),'utf8')).trim())
-    await access(executable,constants.X_OK)
     await build({absWorkingDir:root,entryPoints:['tools/content-host/probe.js'],bundle:true,format:'esm',outfile:join(distDir,'probe.js'),logLevel:'silent'})
-    await writeFile(join(distDir,'index.html'),'<meta charset="utf-8"><title>hiCanvas content security</title><pre id="result"></pre><script type="module">import {runContentSecurity} from "/probe.js";window.runContentSecurity=runContentSecurity</script>')
+    // Ready, to the suite runner, once the probe can be asked for.
+    const page=['<meta charset="utf-8"><title>hiCanvas content security</title><pre id="result"></pre>',
+      '<script type="module">import {runContentSecurity} from "/probe.js";window.runContentSecurity=runContentSecurity</script>',
+      '<script>window.__HICANVAS_RENDERER_PREVIEW__={getState:()=>({ready:typeof window.runContentSecurity==="function"})}</script>']
+    await writeFile(join(distDir,'index.html'),page.join(''))
     await listen(script)
     {
       const key='isolated'
@@ -51,14 +52,12 @@ export async function runContentHostSmoke(){
       targets.add(url+'/')
       await writeFile(join(assets,'redirect.html'),`<script>parent.postMessage({type:'escape-started',kind:'resource-redirect'},${JSON.stringify(url)});setTimeout(()=>location.assign(${JSON.stringify(url+'/')}),100)<\/script>`)
       const result=join(output,key+'.json'),manifest=join(runtime,'manifest.json')
-      await writeFile(manifest,JSON.stringify({url,profile:join(runtime,'profile-'+key),output,result,contentSecurityOnly:true,contentPort:health.contentHost.port,scriptUrl:`http://127.0.0.1:${script.address().port}/third-party.js`}))
-      await new Promise((resolve,reject)=>{
-        const child=spawnElectron(executable,[join(root,'tools/renderer-preview/electron.mjs'),manifest])
-        const timer=setTimeout(()=>{child.kill();reject(new Error('内容宿主浏览器门禁超时'))},30000)
-        child.once('error',error=>{clearTimeout(timer);reject(error)})
-        child.once('exit',code=>{clearTimeout(timer);code===0?resolve():reject(new Error(`内容安全门禁失败(${code})：${result}`))})
-      })
-      const evidence=JSON.parse(await readFile(result,'utf8'))
+      const scriptUrl=`http://127.0.0.1:${script.address().port}/third-party.js`
+      await writeFile(manifest,JSON.stringify({url,output,result,contentSecurityOnly:true,contentPort:health.contentHost.port,scriptUrl}))
+      const code=await runWebKitSuite(manifest,{timeout:60000,late:'内容宿主浏览器门禁超时'})
+      if(code!==0)throw new Error(`内容安全门禁失败(${code})：${result}`)
+      const report=JSON.parse(await readFile(result,'utf8'))
+      const evidence={...report.samples[0].content,blocked:report.blocked,runtime:report.runtime}
       if(acceptedWrites!==0||deniedWrites<9)throw new Error('隔离内容对真实写接口的服务端拒绝计数不符')
       for(const url of evidence.urls){
         if(await contentStatus(url)!==403)throw new Error('卸载后内容实例仍可读取')
