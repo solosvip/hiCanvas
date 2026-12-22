@@ -39,9 +39,6 @@ const root = fileURLToPath(new URL('../', import.meta.url))
 //   the Macs a run can have would make the whole run over 2 minutes longer;
 // - shell and shell-input: fail now and then there, even alone with the screen made big enough for
 //   the window: too few frames in half a second, a double click that does not start editing.
-// clip-visibility is not here: it
-// compares with a copy from before its fix that is kept only locally, a one-time
-// red-green proof rather than a regression.
 // The browser regression in shares about as long as its longest section (#368), by the
 // times in tools/renderer-preview/smoke-sections.mjs. The Mac's CPU is full while the local
 // checks run, so more shares only add their start-up: with the queue 6 kept every lane busy.
@@ -59,10 +56,11 @@ const englishIds = Array.from({ length: englishShares }, (_, i) => `english-layo
 // out up to a few pixels apart, which the user is to see first (#622, #623). shell and shell-input
 // start the Swift shell itself (#621), which only a Mac runs and only the Mac that does the work builds now.
 // video-frames runs on the Macs: the first frame is missing only in a Mac's WebKit (#661); video too, as it
-// clicks the video's own controls where WebKit puts them on the Mac (#622).
+// clicks the video's own controls where WebKit puts them on the Mac (#622). film-export too: only a Mac's WebKit
+// has the H.264 and AAC encoders the export needs, as the app's (#728).
 // outlines-1～3 and details read the canvas's pixels as the system draws them in a Mac's WebKit (#622, #623).
 const places = {
-  mac: ['outlines-1', 'outlines-2', 'outlines-3', 'video', 'video-frames', 'details'],
+  mac: ['outlines-1', 'outlines-2', 'outlines-3', 'video', 'video-frames', 'details', 'film-export'],
   local: ['text', 'ui-kit', 'toolbar', 'navigation', 'quick-actions', 'main-menu', 'preferences', 'shortcuts-dialog', 'context-menu',
     'style-panel', 'image-toolbar', 'video-toolbar', 'page-toolbar', 'slides-toolbar', 'link-dialog', 'film-bar', 'generation-panel',
     'screen-reader', 'host-menu', 'slides-show', 'draft-panel', 'film-panel', 'slides-panel', 'embed-dialog', ...smokeIds, ...englishIds,
@@ -76,8 +74,8 @@ const webkit = ['host', 'frame', 'eraser', 'actions', 'snapping', 'note', 'laser
   'connection-1', 'connection-2', 'connection-3', 'connection-4', 'draw', 'command-1', 'command-2', 'command-3', 'command-4',
   ...[1, 2, 3, 4, 5, 6, 7].map(part => `typing-${part}`), 'focus-1', 'focus-2', 'minimap', 'copy-image', 'print', 'clipboard', 'control-clipboard',
   'shape-links', 'record-conflicts', 'resource-conflicts',
-  'embeds', 'bookmark-media', 'annotation', 'slides', 'recorder', 'image', 'video', 'video-frames', 'outlines-1', 'outlines-2', 'outlines-3', 'details',
-  'text', 'text-format',
+  'embeds', 'bookmark-media', 'annotation', 'slides', 'recorder', 'image', 'video', 'video-frames', 'film-export', 'content-channel', 'handles',
+  'outlines-1', 'outlines-2', 'outlines-3', 'details', 'text', 'text-format',
   ...smokeIds, ...englishIds]
 const swift = ['shell', 'shell-input']
 const browserOf = id => webkit.includes(id) ? 'webkit' : swift.includes(id) ? 'swift' : 'electron'
@@ -90,6 +88,7 @@ export const nativeChecks = [
   ['note'], ['minimap'], ['frame'], ['embeds'], ['bookmark-media'], ['shape-links'],
   ['connection-1', 'connection', [], '1/4'], ['connection-2', 'connection', [], '2/4'], ['connection-3', 'connection', [], '3/4'], ['connection-4', 'connection', [], '4/4'], ['eraser'],
   ['laser'], ['snapping'], ['draw'], ['video', 'video', ['--port']], ['video-frames', 'video', ['--port', '--frames']],
+  ['film-export'], ['content-channel'], ['handles'],
   ['copy-image'], ['print'], ['annotation'], ['recorder'],
   ['slides'], ['actions'], ['host'], ['focus-1', 'focus', [], '1/2'], ['focus-2', 'focus', [], '2/2'],
   ['clipboard'], ['control-clipboard'], ['record-conflicts'], ['resource-conflicts'], ['ui-kit'], ['toolbar'],
@@ -117,9 +116,10 @@ export const browsersFor = checks => ['electron', 'webkit'].filter(browser => ch
 
 // One port for all the checks of a lane: they run one after another in it. The parts compared
 // with the old interface's readings are told theirs by name, every part on the list (#457).
-const ports = ['SELECTION', 'DETAILS', 'OUTLINES', 'THEME', 'BOOKMARK_MEDIA', 'ACTION', 'ANNOTATION', 'CLIPBOARD', 'CONNECTION', 'CLIP',
+const ports = ['SELECTION', 'DETAILS', 'OUTLINES', 'THEME', 'BOOKMARK_MEDIA', 'ACTION', 'ANNOTATION', 'CLIPBOARD', 'CONNECTION',
   'EMBED', 'COPY_IMAGE', 'DRAW', 'ERASER', 'EXPORT', 'FLATTEN', 'SHAPE_LINK', 'LASER', 'PRINT', 'FRAME', 'MINIMAP', 'SLIDES', 'FOCUS',
-  'SNAPPING', 'NOTE', 'TEXT', 'CONTROL_CLIPBOARD', 'RECORD_CONFLICTS', 'RESOURCE_CONFLICTS', 'HOST', 'UI_KIT', 'TOOLBAR', 'SHELL', 'SHELL_INPUT']
+  'SNAPPING', 'NOTE', 'TEXT', 'CONTROL_CLIPBOARD', 'RECORD_CONFLICTS', 'RESOURCE_CONFLICTS', 'HOST', 'UI_KIT', 'TOOLBAR', 'SHELL', 'SHELL_INPUT',
+  'FILM', 'CHANNEL', 'HANDLES']
   .map(name => `HICANVAS_${name}_PORT`).concat(Object.keys(readingParts).map(portVariable))
 const system = process.platform === 'darwin' ? 'mac' : 'linux'
 // Which work copy, branch and commit a run was on, for the evidence a failure keeps.
