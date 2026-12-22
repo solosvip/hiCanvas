@@ -1,9 +1,32 @@
-import {ALL_FORMATS,AudioBufferSource,BlobSource,Input,Output,VideoSampleSink} from 'mediabunny'
+import {ALL_FORMATS,AudioBufferSink,AudioBufferSource,BlobSource,Input,Output,VideoSampleSink} from 'mediabunny'
 import {renderCowartFilmMp4} from '../../src/filmExport.js'
 import {filmFixture,faultFilm,delayedFilm,delayedAudioFilm,legacyAudioFilm} from './film-fixture.js'
 
 const asData=blob=>new Promise(resolve=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.readAsDataURL(blob)})
 function bytesBase64(values){let text='';const bytes=new Uint8Array(values.buffer,values.byteOffset,values.byteLength);for(let index=0;index<bytes.length;index+=4096)text+=String.fromCharCode(...bytes.subarray(index,index+4096));return btoa(text)}
+// What the AAC sound decodes to: how loud film-fixture.js's two tones are in it, per channel (the
+// music, 220 Hz all along, more to the left; the effect, 880 Hz from 0.5 to 0.65 s, more to the
+// right), and where the effect is first heard.
+async function decodedSound(track){
+  const sound=[new Float32Array(96000),new Float32Array(96000)];let samples=0
+  for await(const {buffer,timestamp}of new AudioBufferSink(track).buffers()){
+    const at=Math.round(timestamp*48000)
+    for(const [channel,out]of sound.entries()){
+      const data=buffer.getChannelData(channel)
+      for(let index=0;index<data.length;index++)if(at+index>=0&&at+index<out.length)out[at+index]=data[index]
+    }
+    samples=Math.max(samples,at+buffer.length)
+  }
+  const level=(data,hz,from,to)=>{
+    const start=Math.round(from*48000),end=Math.round(to*48000);let re=0,im=0
+    for(let index=start;index<end;index++){const turn=2*Math.PI*hz*index/48000;re+=data[index]*Math.cos(turn);im+=data[index]*Math.sin(turn)}
+    return 2*Math.hypot(re,im)/(end-start)
+  }
+  let heard=.4
+  while(heard<.7&&level(sound[1],880,heard,heard+.005)<.1)heard+=.001
+  const all=(hz,from,to)=>sound.map(data=>level(data,hz,from,to))
+  return{samples,music:all(220,.1,.4),effectBefore:all(880,.1,.4),effect:all(880,.56,.64),effectHeardAt:Math.round(heard*1000)/1000}
+}
 window.startFilmPreview=async({font})=>{
   const checks=[],artifacts={},html=await filmFixture(font)
   const check=(name,value)=>{checks.push({name,pass:!!value});if(!value)throw new Error(name)}
@@ -34,6 +57,18 @@ window.startFilmPreview=async({font})=>{
         check('输出尺寸沿用两倍像素比',track.displayWidth===320&&track.displayHeight===180)
         artifacts.audioDuration=await audio.computeDuration()
         check('音轨包含整段音乐与音效',artifacts.audioDuration>=.99&&artifacts.audioDuration<1.1&&pcm.length===2)
+        artifacts.file={
+          video:await track.getCodecParameterString(),audio:await audio.getCodecParameterString(),bytes:blob.size,
+          width:track.displayWidth,height:track.displayHeight,colorSpace:await track.getColorSpace(),frames:frames.length,
+          videoDuration:await track.computeDuration(),audioDuration:artifacts.audioDuration,
+          sampleRate:await audio.getSampleRate(),channels:await audio.getNumberOfChannels(),
+        }
+        check('画面是 H.264，声音是 AAC',await track.getCodec()==='avc'&&await audio.getCodec()==='aac')
+        check('声音是 48 千赫双声道',artifacts.file.sampleRate===48000&&artifacts.file.channels===2)
+        check('画面正好 1 秒，30 帧按每秒 30 帧排开',Math.abs(artifacts.file.videoDuration-1)<.001&&frames.every((frame,index)=>Math.abs(frame.time-index/30)<.001))
+        const {music,effect,effectBefore}=artifacts.decoded=await decodedSound(audio)
+        check('解出来的声音里有音乐，偏左（'+music+'）',music[0]>.08&&music[1]>.05&&music[0]>music[1]*1.2)
+        check('解出来的声音里 0.5 秒后有音效，偏右，之前没有（'+effect+'，之前 '+effectBefore+'）',effect[1]>.12&&effect[1]>effect[0]*1.2&&Math.max(...effectBefore)<.01)
       }finally{input.dispose()}
       check('成功后导出iframe已经移除',document.querySelectorAll('iframe').length===0)
     },
