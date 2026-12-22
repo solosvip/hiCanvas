@@ -7,7 +7,6 @@ const CODE = /\.(?:[cm]?[jt]sx?|css|html)$/
 
 // The files that may name them, each with why. Whole paths only, no patterns.
 export const ALLOWED = new Map([
-  ['tools/ui-preview/generation-panel-scenario.mjs', '#716 正在改这个文件；它合并后删掉文件里的备选和这一项'],
   ['tools/check-old-classes.mjs', '规则本身要写出这些名字'],
   ['tools/check-old-classes.test.mjs', '它的用例要写出这些名字'],
   ['tools/check.test.mjs', '基础检查的用例要写出这些名字'],
