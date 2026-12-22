@@ -158,7 +158,14 @@ export async function readStylePanel(driver, { theme = 'light' } = {}) {
   const steps = pointerSteps(driver, { key: 0, letter: 0, choose: 0 })
   const settled = step => async (...args) => { await step(...args); await still(driver) }
   const letter = settled(steps.letter), key = settled(steps.key), choose = settled(steps.choose)
-  const at = async id => centre(await appeared(driver, () => read(`t => t.box(t.find(${JSON.stringify(id)}))`), `找不到 ${id}`))
+  // A control that never came: the failure says what the page was like then (#733).
+  const missing = async error => {
+    const seen = await driver.run(`[[...document.querySelectorAll('[data-testid^="tools."][aria-pressed="true"]')].map(e => e.dataset.testid),
+      document.activeElement?.outerHTML.slice(0, 120), document.querySelectorAll('[role="dialog"]').length,
+      Boolean(document.querySelector('[data-testid="style.panel"]'))]`)
+    throw new Error(`${error.message}；这时按着的工具、焦点、开着的弹窗数、样式面板在不在：${JSON.stringify(seen)}`)
+  }
+  const at = async id => centre(await appeared(driver, () => read(`t => t.box(t.find(${JSON.stringify(id)}))`), `找不到 ${id}`).catch(missing))
   // A control under the pointer for its hover, read once its look has settled, and whether a hint
   // shows after the pointer has rested there (a hint comes after a timer).
   const hovered = async id => {
