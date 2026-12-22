@@ -7,9 +7,11 @@ import {bgra,pngPixels} from '../png-pixels.mjs'
 
 // Flat places of the 320 by 180 picture (the film is 160 by 90, drawn twice over): where they are
 // in the first and in the last frame, and the colour film-fixture.js gives them. A wrong colour
-// matrix between encoding and decoding moves these by more than what is allowed here.
+// matrix between encoding and decoding moves these by more than what is allowed here. Each point is
+// well inside its patch: an edge mixes its colours with the neighbour's, by as much as the encoder
+// likes (10 of 255 three pixels in, on a cloud Mac).
 const patches=[
-  {name:'内嵌视频的绿底',rgb:[33,148,107],at:{0:[260,103],29:[260,103]}},
+  {name:'内嵌视频的绿底',rgb:[33,148,107],at:{0:[240,132],29:[240,132]}},
   {name:'内嵌视频的黄条',rgb:[255,191,55],at:{0:[212,132],29:[270,132]}},
   {name:'逐帧移动的红点',rgb:[239,101,72],at:{0:[36,148],29:[152,148]}},
 ]
