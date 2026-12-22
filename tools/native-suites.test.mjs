@@ -13,7 +13,7 @@ const priority = [
   'shapeLinksOnly', 'embedsOnly', 'focusOnly', 'slidesOnly', 'framesOnly', 'imagesOnly', 'videosOnly', 'snappingOnly', 'notesOnly',
   'connectionsOnly', 'textEditingOnly', 'textFormatOnly', 'typingOnly', 'commandOnly', 'themeOnly', 'detailsOnly', 'outlinesOnly', 'actionsOnly',
   'lasersOnly', 'erasersOnly', 'drawOnly', 'creationOnly', 'selectionSemanticsOnly', 'keyboardOnly', 'handlesOnly', 'contentFilmOnly',
-  'contentChannelOnly', 'contentSecurityOnly', 'cameraOnly', 'selectionOnly'
+  'contentChannelOnly', 'galleryOnly', 'contentSecurityOnly', 'cameraOnly', 'selectionOnly'
 ]
 const legacy = new Set(['embedsOnly', 'contentFilmOnly', 'contentChannelOnly', 'selectionOnly'])
 const contracts = [
@@ -43,6 +43,7 @@ const contracts = [
   ['keyboardOnly', 'keyboard', 'count=500', [['keyboard']]],
   ['handlesOnly', 'handles', 'count=500', [['handles', 'cameraLayout']]],
   ['cameraOnly', 'camera', 'count=500', [['camera']], []],
+  ['galleryOnly', 'gallery', 'gallery=shapes', [['gallery']]],
   ['contentSecurityOnly', 'content-security', '', [['content']]],
 ]
 

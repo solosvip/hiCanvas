@@ -9,7 +9,8 @@ import { startRendererPreview } from './renderer-preview.mjs'
 import { runCanvasExportSmoke } from './renderer-preview/export-check.mjs'
 import { runFlattenSmoke } from './renderer-preview/flatten-check.mjs'
 import { caseClock, partFolder } from './renderer-preview/native-part.mjs'
-import { smokeShare } from './renderer-preview/smoke-sections.mjs'
+import { allGalleries, elementCounts, smokeShare } from './renderer-preview/smoke-sections.mjs'
+import { runWebKitSuite } from './renderer-preview/webkit-suite.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const output = partFolder(join(root, '.scratch/renderer-smoke')), share = smokeShare()
@@ -34,8 +35,19 @@ try {
     clock.start('window')
     preview = await startRendererPreview({ geometryFixtures: true, watch: false })
     const manifest = join(runtime, 'manifest.json')
-    await writeFile(manifest, JSON.stringify({ url: preview.url, profile: join(runtime, 'profile'), output, result: join(output, 'result.json'), ...share.manifest }))
-    const code = await new Promise((accept, reject) => {
+    // The 500 count is still Electron's (#709); every other section opens in WebKit (#718).
+    const counts = share.manifest.counts ?? elementCounts, galleries = share.manifest.galleries ?? allGalleries
+    const moved = counts.filter(count => count !== 500)
+    if (moved.length || galleries.length) {
+      const result = join(output, 'result.json')
+      await writeFile(manifest, JSON.stringify({ url: preview.url, output, result, galleryOnly: true, counts: moved, galleries }))
+      const code = await runWebKitSuite(manifest, { timeout: 300000, late: '图库窗口验证超过 300 秒。' })
+      if (code !== 0) throw new Error(`图库窗口验证失败（${code}），详见 ${result}。`)
+    }
+    const stayed = counts.filter(count => count === 500), result = join(output, 'result-500.json')
+    const electron = { url: preview.url, profile: join(runtime, 'profile'), output, result, counts: stayed, galleries: [] }
+    if (stayed.length) await writeFile(manifest, JSON.stringify(electron))
+    const code = !stayed.length ? 0 : await new Promise((accept, reject) => {
       child = spawnElectron(executable, [resolve(root, 'tools/renderer-preview/electron.mjs'), manifest], { cwd: root })
       childClosed = new Promise(resolve => child.once('close', resolve))
       // Each merged gallery adds settled native captures (#139), and the full
@@ -47,7 +59,7 @@ try {
       child.once('error', error => { clearTimeout(timer); reject(error) })
       child.once('close', code => { clearTimeout(timer); timedOut ? reject(new Error('离屏验证超过 300 秒。')) : accept(code) })
     })
-    if (code !== 0) throw new Error(`离屏验证失败（${code}），详见 ${join(output, 'result.json')}。`)
+    if (code !== 0) throw new Error(`离屏验证失败（${code}），详见 ${result}。`)
     clock.done()
     console.log(`结果与截图：${output}`)
   }

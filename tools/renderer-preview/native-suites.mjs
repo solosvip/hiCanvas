@@ -181,6 +181,10 @@ const suites = [
   }]),
   legacy('contentFilmOnly'),
   legacy('contentChannelOnly'),
+  // The gallery window of the browser regression (#718), in WebKit: each section in a window of its own.
+  suite('galleryOnly', 'gallery', 'gallery=shapes', [{
+    gallery: async context => (await import('./gallery-smoke.mjs')).gallerySmoke(context),
+  }]),
   // The content security gate (#718), in WebKit: tools/content-host-smoke.mjs serves its page, and from
   // an origin of its own the third-party script its pages load, which the window lets through.
   suite('contentSecurityOnly', 'content-security', '', [{
