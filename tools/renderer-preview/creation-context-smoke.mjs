@@ -51,7 +51,9 @@ export async function creationContextSmoke(target, output) {
     contexts.push({ id, owner, unchanged: true })
   }
   const ordinary = await evaluate('window.__creationKeys.slice()')
-  check(ordinary.length === 48 && ordinary.every(event => !event.prevented), '表单/菜单没有保留全部原生默认按键')
+  // WebKit's window presses ⌘ and ⌃ themselves as keys of their own, Electron's does not (#718).
+  const typed = ordinary.filter(event => !['Meta', 'Control'].includes(event.key))
+  check(typed.length === 48 && ordinary.every(event => !event.prevented), '表单/菜单没有保留全部原生默认按键')
   await evaluate("document.querySelector('#creation-probe-text').focus();void 0")
   contents.debugger.attach('1.3')
   try {
