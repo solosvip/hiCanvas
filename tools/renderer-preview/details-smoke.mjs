@@ -15,12 +15,13 @@ const VIEW = { width: 1280, height: 800 }
 // cut short one column at the cut (up to 108) — the last kept letter's joining stroke runs past
 // its width; the page draws it whole, the export's clip cuts it. Notes and the unknown embed ≤16.
 const EXPORT_ONLY_LIMITS = { max: 112, over: 3 }
-// Where WebKit's SVG text cannot stand exactly on its own page (#709). It centres a label by
-// widths rounded up to 64ths, so a glyph may land a device pixel aside and its edge differ
-// fully: what counts is how many pixels do. A Hebrew run in a mixed line lands a pixel
-// aside, turned letters are smoothed otherwise, and a right-to-left name is cut by ranges
-// that end on whole pixels.
-const TEXT_LIMITS = { max: 255, over: 500 }
+// Measured in WebKit 2026-12-22 (#709), both themes: what is left where its SVG text cannot be
+// its page's to the pixel. Of formatted text 87 pixels: on the page the outline of a round
+// letter takes the edge off the line under it. Of a right-to-left label 15.
+const TEXT_LIMITS = { max: 110, over: 60 }
+const TEXT_REGION_LIMITS = { '格式': { max: 215, over: 110 }, '从右往左': { max: 130, over: 25 } }
+// A Hebrew run in a mixed line lands a pixel aside, turned letters are smoothed otherwise,
+// and a right-to-left name is cut by ranges that end on whole pixels.
 const REGION_LIMITS = { '多种文字': { max: 230, over: 4000 }, '转过': { max: 210, over: 900 }, '从右往左': { max: 255, over: 100 } }
 // Its box shadows are a few levels darker than the old engine's readings.
 const SHADOW_TOLERANCE = 7
@@ -121,7 +122,8 @@ export async function detailsSmoke(target, output) {
       // Along a line through the straight stem of an "l": what lies beside it.
       const stem = (image, y, x0, x1, ink = inks.letter) => {
         const row = Array.from({ length: x1 - x0 }, (_, i) => image.at(x0 + i, y)), dark = row.map((value, i) => apart(value, rgb(ink)) < 24 ? i : -1).filter(i => i >= 0)
-        check(dark.length > 1, `${theme} 没有找到字：${y}，缩放 ${zoomed}`)
+        // At a zoom of .3 the stem is 2.2 device pixels wide: WebKit may leave one of full ink.
+        check(dark.length > 0, `${theme} 没有找到字：${y}，缩放 ${zoomed}`)
         const run = (from, step) => { let count = 0; for (let i = from + step; i >= 0 && i < row.length; i += step) { if (apart(row[i], board) <= 3) count++; else if (count) break; else if (Math.abs(i - from) > 2) break } return count }
         return [run(dark[0], -1), run(dark.at(-1), 1)]
       }
@@ -144,7 +146,8 @@ export async function detailsSmoke(target, output) {
       await camera(0, 0, 1); await delay(outlineRest)
       const text = await capture(), regions = [['几何', 98, 98, 402, 262], ['正文', 455, 95, 545, 190], ['放大的正文', 555, 95, 660, 200], ['箭头', 95, 310, 405, 350], ['格式', 722, 62, 1078, 378], ['从右往左', 722, 422, 1078, 618], ['手写与等宽', 102, 422, 398, 618], ['带格式的箭头标签', 95, 680, 1005, 740]]
       for (const [format, scale] of [['svg', 1], ['png', 2]]) {
-        compare(`${theme} 文字 ${format}`, text, (await exported('text', theme, format, scale)).image, regions, TEXT_LIMITS)
+        const { image } = await exported('text', theme, format, scale)
+        compare(`${theme} 文字 ${format}`, text, image, regions, TEXT_LIMITS, TEXT_REGION_LIMITS)
       }
       const plain = await exported('text', theme, 'svg', 1); check(!/text-shadow:(?! *none)/.test(plain.text), '导出不靠文字投影')
       // Whatever the size of the picture, its outline is one unit wide.
