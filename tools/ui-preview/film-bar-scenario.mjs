@@ -132,6 +132,7 @@ export async function readFilmBar(driver, { theme = 'light' } = {}) {
   r.keys.space = (await state()).play
   await driver.key(' ', 'Space', 0, { vk: 32 }); await settle()
   r.keys.again = (await state()).play
+  r.keys.ring = await read('t => t.ring()')
   r.tabs = []
   for (let i = 0; i < 2; i++) { await steps.key('Tab'); await settle(); r.tabs.push([await read('t => t.active()'), await read('t => t.ring()')]) }
 
@@ -140,6 +141,7 @@ export async function readFilmBar(driver, { theme = 'light' } = {}) {
   r.seeked = { state: await state(), active: await read('t => t.active()') }
   await steps.key('ArrowRight'); await settle()
   r.seeked.arrow = (await state()).progress
+  r.seeked.ring = await read('t => t.ring()')
 
   // 静音, what the record keeps, undone from the board.
   await driver.click(...await control(3)); await settle(800)
@@ -178,10 +180,14 @@ export async function readFilmBar(driver, { theme = 'light' } = {}) {
 // this one always says why: the words and the lines they take are left out (the unit test holds them).
 // In the dark the bar turns dark, where the old one's stays white (as the dark 导出 menu, 阶段 5 决策页),
 // its progress drawn by the bar, a quiet track where the browser's would be near white; a button reached by Tab is ringed, where the old
-// one's shows nothing; locked, the bar greys at once, where the old one's greys only once the board is
+// one's shows nothing, and is held to it; one pressed, and the progress, are not ringed at the keys
+// that follow (#720); locked, the bar greys at once, where the old one's greys only once the board is
 // opened again.
 export function adjustFilmBar(reading, old, theme) {
-  for (const tab of reading.tabs ?? []) if (tab[0] !== '影片进度') tab[1] = '（各自的焦点框，不比）'
+  for (const tab of reading.tabs ?? []) if (tab[0] !== '影片进度') {
+    tab[1] = !old && tab[1]?.['outline-style'] === 'none' ? '（Tab 走到的按钮没有焦点框）' : '（各自的焦点框，不比）'
+  }
+  for (const after of [reading.keys, reading.seeked]) if (after?.ring?.['outline-style'] === 'none') delete after.ring
   for (const look of Object.values(reading.looks ?? {})) for (const kid of look?.kids ?? []) if (kid[0] === 'SPAN') kid[6].cursor = '（画板的光标）'
   const cannot = reading.looks?.cannot, words = '（说明的字，不比）'
   if (cannot?.kids[4]) { cannot.at[3] = words; cannot.kids[0][2] = words; cannot.kids[4][4] = words; cannot.kids[4][5][3] = words }
