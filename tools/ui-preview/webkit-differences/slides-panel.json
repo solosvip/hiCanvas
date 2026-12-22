@@ -1,0 +1,72 @@
+{
+  "groups": [
+    {
+      "why": "Mac 上新内核点按钮不把焦点给按钮（和 Safari 一样），焦点留在页面上",
+      "both": {
+        "/chosen/focus": "body",
+        "/opened/focus": "body",
+        "/optionHover/focus": "body"
+      }
+    },
+    {
+      "why": "输入框没有另设指针样子：两个内核自带样式写法不同（text 和 auto），指到输入框上都是打字的竖线",
+      "both": {
+        "/afterSent/pages/field/cursor": "auto",
+        "/afterSent/prompt/cursor": "auto",
+        "/chosen/pages/field/cursor": "auto",
+        "/chosen/prompt/cursor": "auto",
+        "/custom/pages/field/cursor": "auto",
+        "/custom/prompt/cursor": "auto",
+        "/customLong/pages/field/cursor": "auto",
+        "/customLong/prompt/cursor": "auto",
+        "/customTyped/pages/field/cursor": "auto",
+        "/customTyped/prompt/cursor": "auto",
+        "/done/pages/field/cursor": "auto",
+        "/done/prompt/cursor": "auto",
+        "/focusMode/prompt/cursor": "auto",
+        "/hover/pages/prompt/cursor": "auto",
+        "/hover/reference/prompt/cursor": "auto",
+        "/hover/send/prompt/cursor": "auto",
+        "/opened/prompt/cursor": "auto",
+        "/optionHover/prompt/cursor": "auto",
+        "/outside/prompt/cursor": "auto",
+        "/sent/pages/field/cursor": "auto",
+        "/sent/prompt/cursor": "auto",
+        "/shown/prompt/cursor": "auto",
+        "/small/prompt/cursor": "auto",
+        "/ten/prompt/cursor": "auto",
+        "/typed/pages/field/cursor": "auto",
+        "/typed/prompt/cursor": "auto"
+      }
+    },
+    {
+      "why": "发送中输入框变灰：旧内核自带样式给它指定箭头指针，新内核不指定，由内核自己定",
+      "both": {
+        "/running/pages/field/cursor": "auto",
+        "/running/prompt/cursor": "auto",
+        "/sending/pages/field/cursor": "auto",
+        "/sending/prompt/cursor": "auto",
+        "/waiting/pages/field/cursor": "auto",
+        "/waiting/prompt/cursor": "auto"
+      }
+    },
+    {
+      "why": "按钮行在不动的指针下面挪了位置后，新内核要等指针动一下才换悬停的样子（旧内核马上换）",
+      "light": {
+        "/chosen/reference/background-color": "rgb(237, 239, 242)",
+        "/chosen/reference/border": "0px none rgb(111, 119, 132)",
+        "/chosen/reference/color": "rgb(111, 119, 132)",
+        "/chosen/reference/icon/color": "rgb(111, 119, 132)",
+        "/chosen/reference/outline": "rgb(111, 119, 132) none 3px"
+      }
+    },
+    {
+      "why": "字宽、行高：位置和大小差 1 像素以内",
+      "batch": true,
+      "both": {
+        "/outside/pages/trigger/width": "105.6563px",
+        "/ten/pages/trigger/width": "105.6563px"
+      }
+    }
+  ]
+}
