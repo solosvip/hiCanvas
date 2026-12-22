@@ -1,11 +1,11 @@
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
-import { resizeWindow } from './resize-window.mjs'
+import { resizePage, tabModifiers as tab } from './embeds-page.mjs'
 
 // Native interaction regression; uses only this run's guarded local fake pages.
 // Called by embeds-smoke.mjs after its existing 18 stages. Uses the existing
-// Electron session/request/clipboard boundary, never starts another process.
+// window's request and clipboard boundary, never starts another process.
 // Fixture contract: embedCase=interaction supplies G13/G06/Scratch, one valid
 // synthetic video and one text-capable geo without overlapping their centres.
 // Only fake-embed.html child DOM may be read by this test, never provider DOM.
@@ -94,10 +94,10 @@ export async function embedsInteractionSmoke(window, output) {
   check((await attrs(b)).pointer === 'none' && (await attrs(b)).tab === -1, '非活动iframe同时开放了输入')
   check(await evaluate('(()=>{const n=document.querySelector("[data-embed-action=finish-interaction]"),r=n.getBoundingClientRect();return!n.hidden&&!n.disabled&&r.width>0&&r.y>=0&&r.bottom<=innerHeight&&!n.closest("[data-shape-id]")})()'), '可信父侧退出按钮不可见或被放进画框')
   await record('double-click-enters')
-  await resizeWindow(window, 520, 780); await flush()
+  await resizePage(window, 520, 780); await flush()
   check(await evaluate('(()=>{const n=document.querySelector("[data-embed-action=finish-interaction]"),r=n.getBoundingClientRect();return!n.hidden&&r.x>=0&&r.y>=0&&r.right<=innerWidth&&r.bottom<=innerHeight&&document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===n})()'), '窄窗父侧退出按钮不可见或被iframe遮住')
   await writeFile(join(output, 'embeds-interaction-narrow.png'), (await wc.capturePage()).toPNG())
-  await resizeWindow(window, 1280, 800); await flush()
+  await resizePage(window, 1280, 800); await flush()
   check((await state()).interactingEmbedId === a, '视口变化错误结束了互动')
   await record('narrow-window-keeps-exit-available')
 
@@ -123,7 +123,7 @@ export async function embedsInteractionSmoke(window, output) {
   await record('button-exit-restores-focus')
   await doubleClick(frame(a)); await until(s => s.interactingEmbedId === a, '键盘退出前进入')
   await evaluate('document.querySelector("[data-embed-action=open]").focus({preventScroll:true})')
-  await key('Tab')
+  await key('Tab', tab)
   check(await evaluate('document.activeElement?.dataset.embedAction==="finish-interaction"'), 'Tab无法到达父侧退出按钮')
   await key('Enter'); await until(s => !s.interactingEmbedId, 'Tab+Enter退出')
   check(await evaluate('document.activeElement===document.querySelector("#canvas")'), '键盘退出没有归还画布焦点')

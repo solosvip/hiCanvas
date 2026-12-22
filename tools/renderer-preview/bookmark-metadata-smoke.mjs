@@ -1,13 +1,13 @@
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
-import { resizeWindow } from './resize-window.mjs'
+import { resizePage, tabModifiers as tab } from './embeds-page.mjs'
 
 const check = (value, message) => { if (!value) throw new Error(message) }
 const canonical = value => Array.isArray(value) ? value.map(canonical) : value && typeof value === 'object' ? Object.fromEntries(Object.keys(value).sort().map(key => [key, canonical(value[key])])) : value
 const signature = records => JSON.stringify(canonical([...records].sort((a, b) => a.id.localeCompare(b.id))))
 
-// Same guarded Electron session as the original embeds suites. Only the
+// Same guarded window as the embeds walk before it. Only the
 // fixed metadata client's fetch dependency is replaced, never its UI/engine.
 export async function bookmarkMetadataSmoke(window, output) {
   const wc = window.webContents, evaluate = code => wc.executeJavaScript(code), stages = []
@@ -36,7 +36,8 @@ export async function bookmarkMetadataSmoke(window, output) {
   const action = type => click(`[data-bookmark-action="${type}"]`)
   const select = id => click(`[data-shape-id="${id}"]`, true)
   async function type(url) {
-    await click('[data-bookmark-action=url]'); await key('Home'); await key('End', ['shift']); await key('Backspace')
+    // The field's words all chosen, then gone: Home and End scroll in WebKit on a Mac, as in Safari.
+    await click('[data-bookmark-action=url]'); await key('A', [mod]); await key('Backspace')
     await wc.insertText(url); await flush()
     check(await evaluate(`document.querySelector('[data-bookmark-action=url]').value===${JSON.stringify(url)}`), '原生网址输入读回错误')
   }
@@ -44,7 +45,7 @@ export async function bookmarkMetadataSmoke(window, output) {
   const asset = (s, id) => target(s, target(s, id).props.assetId)
   const unchanged = (before, after, message) => check(signature(before.embedRecords) === signature(after.embedRecords) && before.commitCalls === after.commitCalls, message)
   const url = new URL(wc.getURL()); url.searchParams.set('gallery', 'embed-editing'); url.searchParams.set('embedCase', 'bookmarks')
-  window.setContentSize(1280, 800); await window.loadURL(url.href)
+  await resizePage(window, 1280, 800); await window.loadURL(url.href)
   const initial = await until(s => s.ready, '书签夹具')
   check(initial.bookmarkRequests.length === 0 && initial.commitCalls === 0, '打开画板自行抓取或写入')
   await record('initial-no-fetch')
@@ -61,26 +62,24 @@ export async function bookmarkMetadataSmoke(window, output) {
   await record('refresh-undo-redo')
 
   await action('open'); await until(s => !!s.bookmarkEditing, '改网址对话框')
-  await resizeWindow(window, 520, 780); await flush()
+  await resizePage(window, 520, 780); await flush()
   check(await evaluate('(()=>{const r=document.querySelector("dialog[open]").getBoundingClientRect();return r.x>=0&&r.right<=innerWidth&&r.y>=0&&r.bottom<=innerHeight})()'), '窄窗改网址对话框越界')
   await writeFile(join(output, 'bookmark-url-narrow.png'), (await wc.capturePage()).toPNG())
-  await resizeWindow(window, 1280, 800); await flush(); await record('narrow-dialog')
+  await resizePage(window, 1280, 800); await flush(); await record('narrow-dialog')
   await evaluate(`(()=>{const input=document.querySelector('[data-bookmark-action=url]');window.__bookmarkIme=[];input.addEventListener('keydown',event=>window.__bookmarkIme.push({key:event.key,composing:event.isComposing}));input.focus();input.setSelectionRange(input.value.length,input.value.length)})();void 0`)
-  // The clipboard guard owns this connection across navigations. Reuse it;
-  // attaching twice throws, and detaching it would remove the guard's owner.
-  check(wc.debugger.isAttached(), '既有剪贴板守卫调试连接未保留')
+  // Composing is made in the page (#622, webkit-page.mjs): Playwright's WebKit has no input method.
   await wc.debugger.sendCommand('Input.imeSetComposition', { text: 'han', selectionStart: 0, selectionEnd: 3 })
   await flush()
   check((await state()).bookmarkEditing.valid && (await state()).inputContext.isComposing && await evaluate('document.querySelector("[data-bookmark-action=url]").checkValidity()'), '组字反例需要有效网址和活动组字，不能依赖表单无效阻止提交')
   await key('h'); await key('Enter')
   check((await state()).bookmarkEditing && (await state()).bookmarkRequests.length === 1, '组字时Enter提交了改网址')
   await wc.debugger.sendCommand('Input.insertText', { text: '汉' })
-  check(await evaluate('window.__bookmarkIme.some(event=>event.composing)'), '没有产生真实Chromium组字按键')
+  check(await evaluate('window.__bookmarkIme.some(event=>event.composing)'), '没有产生组字按键')
   unchanged(refreshed, await state(), '组字改变了画板')
   await record('dialog-ime-no-write')
-  await type('https://old.example.invalid/card'); await key('Tab')
+  await type('https://old.example.invalid/card'); await key('Tab', tab)
   check(await evaluate('document.activeElement?.dataset.bookmarkAction==="submit"'), 'Tab未到达保存按钮')
-  await key('Tab')
+  await key('Tab', tab)
   check(await evaluate('document.activeElement?.dataset.bookmarkAction==="cancel"'), 'Tab未到达取消按钮')
   await key('Enter'); await until(s => !s.bookmarkEditing, '按钮Enter取消')
   unchanged(refreshed, await state(), '取消按钮Enter误提交')
