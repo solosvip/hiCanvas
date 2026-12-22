@@ -81,6 +81,10 @@ test('批量修改原子提交，非法记录不会覆盖已有画板，也不�
   assert.deepEqual((await api(path)).body.snapshot, current.snapshot)
   assert.equal((await api('/api/canvas')).status, 400)
   assert.equal((await api(path, 'GET', undefined, { origin: 'https://untrusted.example' })).status, 403)
+  // Content pages are of other origins, an opaque one or their instance's: none may open a board.
+  for (const origin of ['null', `http://${'a'.repeat(48)}.localhost:43399`]) {
+    assert.equal((await api('/api/conversations/open', 'POST', { title: 'forbidden' }, { origin })).status, 403, origin)
+  }
 })
 
 test('服务重建后仍可恢复对话，显式错误 ID 不得偷偷创建空对话', async t => {

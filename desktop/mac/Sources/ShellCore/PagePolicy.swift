@@ -1,6 +1,6 @@
 import Foundation
 
-/// What the shell's windows decide when their page goes somewhere (desktop/main.mjs, license-window.mjs).
+/// What the shell's windows decide when their page goes somewhere (the board's, the notices').
 public enum PageDecision: Equatable, Sendable {
   case allow
   case cancel

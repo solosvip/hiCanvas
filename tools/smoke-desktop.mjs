@@ -33,7 +33,8 @@ const provider = createServer(async (req, res) => {
 await new Promise(resolve => provider.listen(0, '127.0.0.1', resolve))
 await writeFile(join(root, 'connection.json'), JSON.stringify({ baseUrl, projectDir, canvasDir, settingsDir: join(projectDir, 'settings') }))
 const env = { ...process.env, HICANVAS_DESKTOP_CONFIG_DIR: root }
-for (const name of ['HICANVAS_URL', 'HICANVAS_PROJECT_DIR', 'HICANVAS_CANVAS_DIR', 'HICANVAS_SETTINGS_DIR', 'HICANVAS_PORT', 'HICANVAS_APP_ROOT', 'ELECTRON_RUN_AS_NODE']) delete env[name]
+const settled = ['HICANVAS_URL', 'HICANVAS_PROJECT_DIR', 'HICANVAS_CANVAS_DIR', 'HICANVAS_SETTINGS_DIR', 'HICANVAS_PORT', 'HICANVAS_APP_ROOT']
+for (const name of settled) delete env[name]
 async function connect() {
   client = new Client({ name: 'packaged-app-smoke', version: '1' })
   await client.connect(new StdioClientTransport({ command: join(app, 'Contents/Resources/hicanvas-mcp'), env, stderr: 'pipe' }))

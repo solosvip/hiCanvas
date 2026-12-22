@@ -2,29 +2,18 @@ import { writeFile, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { pausedFrames, putFile } from './video-frames-smoke.mjs'
+import { startSlowForwarder } from './slow-forward.mjs'
 
 const check = (condition, message) => { if (!condition) throw new Error(message) }
-// Where a video's own controls are, on its box `b` (#622). Chromium's: play at the bar's left, 48
-// above the bottom; the timeline 22 above it, 24 in from each side. WebKit's on the Mac, at the 320
-// points wide the check's videos are: one big button in the middle until the video has played,
-// then a bar 29 above the bottom, play at 33 and the timeline from 98 in to 103 short of the right.
-// The bar, timeline and all, comes only once the video has played (`bar`).
-const controlsIn = {
-  chromium: {
-    play: b => [b.x + 24, b.y + b.h - 48],
-    seek: (b, fraction) => [b.x + 24 + (b.w - 48) * fraction, b.y + b.h - 22],
-    bar: () => true,
-    settled: video => !video.seeking && video.ready >= 2,
-  },
-  webkit: {
-    play: (b, played) => played ? [b.x + 33, b.y + b.h - 29] : [b.x + b.w / 2, b.y + b.h / 2],
-    seek: (b, fraction) => [b.x + 98 + (b.w - 201) * fraction, b.y + b.h - 29],
-    bar: played => played,
-    // Playwright's WebKit often never ends a seek of a file the board's service sends, its own
-    // controls' or the page's alike (#622): the time is where it was sent, the seek still going.
-    // What the check needs is the click on the timeline reaching it.
-    settled: () => true,
-  },
+// Where a video's own controls are, on its box `b` (#622), in WebKit on the Mac, at the 320 points
+// wide the check's videos are: one big button in the middle until the video has played, then a bar 29
+// above the bottom, play at 33 and the timeline from 98 in to 103 short of the right. The bar,
+// timeline and all, comes only once the video has played. From 480 px wide it also has the two
+// 15-second buttons (#700): play sits 29 px further right and the timeline starts 58 px further right;
+// it ends 103 px from the right edge either way.
+const controls = {
+  play: (b, played) => played ? [b.x + (b.w >= 480 ? 62 : 33), b.y + b.h - 29] : [b.x + b.w / 2, b.y + b.h / 2],
+  seek: (b, fraction) => { const from = b.w >= 480 ? 156 : 98; return [b.x + from + (b.w - 103 - from) * fraction, b.y + b.h - 29] },
 }
 export async function prepareVideoProbe(window) {
   const debug = window.webContents.debugger
@@ -34,7 +23,7 @@ export async function prepareVideoProbe(window) {
   await debug.sendCommand('Page.setInterceptFileChooserDialog', { enabled: true })
   await debug.sendCommand('Page.addScriptToEvaluateOnNewDocument', { source: `(() => { const denied = () => { throw new Error('System clipboard blocked by video probe') }; for (const name of ['read','readText','write','writeText']) Object.defineProperty(navigator.clipboard, name, { value: denied }); const exec = document.execCommand.bind(document); document.execCommand = (name, ...args) => name.toLowerCase() === 'paste' ? denied() : exec(name, ...args); })()` })
 }
-export async function videoSmoke(window, output, files = null, engine = 'chromium') {
+export async function videoSmoke(window, output, files = null) {
   const wc = window.webContents, evaluate = code => wc.executeJavaScript(code), debug = wc.debugger
   const state = () => evaluate('window.__HICANVAS_RENDERER_PREVIEW__.getState()')
   const until = async (predicate, label = '视频操作') => { const end = Date.now() + 20000; while (Date.now() < end) { const value = await predicate(); if (value) return value; await delay(30) } throw new Error(`${label}超时`) }
@@ -60,7 +49,7 @@ export async function videoSmoke(window, output, files = null, engine = 'chromiu
     }
     throw new Error('双击进视频超时')
   }
-  const subject = 'shape:video-0', controls = controlsIn[engine]
+  const subject = 'shape:video-0'
   const videoState = (id = subject) => evaluate(`(() => {
     const v = document.querySelector('[data-shape-id="${id}"] video')
     if (!v) return null
@@ -80,7 +69,7 @@ export async function videoSmoke(window, output, files = null, engine = 'chromiu
   // Brings up the bar of one that has not played yet, by playing it and pausing it again. Paused
   // within a tenth of a second of starting, WebKit never ends the next seek: it plays a while first.
   const bar = async id => {
-    if (controls.bar((await videoState(id)).played)) return
+    if ((await videoState(id)).played) return
     await toggle(id)
     await until(async () => { const video = await videoState(id); return !video.paused && video.time > .3 }, '起播出控制条')
     await toggle(id)
@@ -126,7 +115,10 @@ export async function videoSmoke(window, output, files = null, engine = 'chromiu
     const [x, y] = controls.seek((await videoState(id)).box, fraction)
     await click(Math.round(x), Math.round(y))
     const target = (await videoState(id)).duration * fraction
-    const landed = v => controls.settled(v) && Math.abs(v.time - target) < Math.max(.15, v.duration * .01)
+    // Playwright's WebKit often never ends a seek of a file the board's service sends, its own
+    // controls' or the page's alike (#622): the time is where it was sent, the seek still going.
+    // What the check needs is the click on the timeline reaching it.
+    const landed = v => Math.abs(v.time - target) < Math.max(.15, v.duration * .01)
     try { await until(async () => landed(await videoState(id)), '原生进度跳转') } catch (error) {
       const { box, src, buffered, ...video } = await videoState(id)
       throw new Error(`${error.message}（跳到 ${fraction}）：${JSON.stringify(video)}`)
@@ -195,12 +187,9 @@ export async function videoSmoke(window, output, files = null, engine = 'chromiu
     const smallPlayingSeek = await seek(.6, activeSmall)
     stages.push({ label: 'small-relative-seeks', middle:smallMiddle, end:smallEnd, playingSeek:smallPlayingSeek })
     await click(1100,650)
-    // It slows the download with Chromium's debugger, which WebKit has nothing like (#700).
-    if (files.large && engine === 'webkit') throw new Error('大视频限速跳转样本在 WebKit 里还没有限速办法（#700），先不设 HICANVAS_VIDEO_SEEK_LARGE。')
     if (files.large) {
-      // A constrained download proves seeking while the 30+ MB file is not
-      // already fully buffered. Upload itself keeps the normal local speed.
-      await debug.sendCommand('Network.enable')
+      // Seeking has to work while the 30+ MB file is not all buffered. The upload keeps the normal
+      // local speed; the page is then loaded again with this file fetched at 2 MB/s (#700).
       await evaluate('window.__HICANVAS_RENDERER_PREVIEW__.resetCamera({x:0,y:0,z:1});void 0'); await delay(80)
       await inject(files.large, 'video/mp4')
       await until(async () => (await state()).videoRecords.filter(r => r.typeName === 'shape').length === count + 2, '大视频插入')
@@ -208,22 +197,30 @@ export async function videoSmoke(window, output, files = null, engine = 'chromiu
       check(large.props.w === 640 && large.props.h === 360, '大视频自然尺寸不符')
       const largeId = large.id
       await evaluate(`window.__HICANVAS_RENDERER_PREVIEW__.resetCamera({x:${100-large.x},y:${100-large.y},z:1});void 0`); await delay(80)
-      // Reload via native browser reload under throughput limit. The persisted
-      // source is unchanged, and the new media element starts with an empty buffer.
-      await debug.sendCommand('Network.emulateNetworkConditions', { offline:false, latency:20, downloadThroughput:2*1024*1024, uploadThroughput:-1 })
-      await new Promise(resolve => { wc.once('did-finish-load', resolve); wc.reload() }); await until(async () => (await state())?.ready, '大视频重载')
+      // The persisted source is unchanged, and the new media element starts with an empty buffer.
+      const source = () => evaluate(`document.querySelector('[data-shape-id="${largeId}"] video')?.currentSrc`)
+      await until(source, '大视频地址')
+      const address = new URL(await source()), slow = await startSlowForwarder(address.origin, 2 * 1024 * 1024)
+      let forwarded = 0
+      // Both stay until the page is closed: a video sent there goes on asking it for more.
+      window.context.once('close', () => slow.close())
+      const forward = route => { forwarded++; return route.continue({ url: slow.url + address.pathname + address.search }) }
+      await window.playwright.route(url => url.href === address.href, forward)
+      // WebKit asks again at the new address, which the suite's guard would stop as another origin.
+      await window.playwright.route(url => url.origin === slow.url, route => route.continue())
+      await window.playwright.reload(); await until(async () => (await state())?.ready, '大视频重载')
       await evaluate(`window.__HICANVAS_RENDERER_PREVIEW__.resetCamera({x:${100-large.x},y:${100-large.y},z:1});void 0`); await delay(80)
       await enter(300, 200, id => id === largeId)
       if (!(await videoState(largeId)).paused) await toggle(largeId)
       const loaded = await videoState(largeId)
+      check(forwarded > 0, '大视频没有经过限速转发，跳转样本无效')
       check(loaded.duration >= 60 && loaded.buffered.every(([, end]) => end < loaded.duration - 1), '大视频已全部缓冲，跳转样本无效')
       stages.push({ label: 'large-before-seeking', loaded }); await writeFile(join(output, 'video-native.json'), JSON.stringify({ stages }, null, 2))
       const middle = await seek(.5, largeId), end = await seek(.9, largeId)
       if ((await videoState(largeId)).paused) await toggle(largeId)
       await until(async () => !(await videoState(largeId)).paused)
       const playingSeek = await seek(.6, largeId)
-      stages.push({ label:'large-relative-seeks', fileSize:(await readFile(files.large)).length, loaded, middle, end, playingSeek })
-      await debug.sendCommand('Network.emulateNetworkConditions', { offline:false, latency:0, downloadThroughput:-1, uploadThroughput:-1 })
+      stages.push({ label:'large-relative-seeks', fileSize:(await readFile(files.large)).length, forwarded, loaded, middle, end, playingSeek })
     }
   }
   await writeFile(join(output, 'video-native.json'), JSON.stringify({ stages }, null, 2))

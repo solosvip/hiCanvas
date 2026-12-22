@@ -1,4 +1,4 @@
-import { createServer, build, preview as previewBuild } from 'vite'
+import { createServer } from 'vite'
 import { captureLibraryImports } from './check-renderer-boundary.mjs'
 import { createServer as createHttpServer } from 'node:http'
 import { resolve } from 'node:path'
@@ -84,27 +84,6 @@ export async function startRendererPreview({ port = 0, geometryFixtures = false,
     await content.close()
     http.closeAllConnections()
     await new Promise((accept, reject) => http.close(error => error ? reject(error) : accept()))
-  } }
-}
-
-// The page built as for release, so timings set against the old editor's production dist compare like with
-// like (#585): the development server answers with React's development build and per-module requests. Built
-// with the development server's settings, into outputDir, which the caller owns and removes.
-export async function startProductionRendererPreview({ port = 0, outputDir }) {
-  if (port !== 0 && (!Number.isInteger(port) || port < 43300 || port > 65535)) throw new Error('预览端口须在 43300–65535，测试可使用系统分配端口。')
-  const settings = { root, configFile: false, publicDir: false, logLevel: 'error' }
-  await build({ ...settings, build: { outDir: outputDir, emptyOutDir: true, chunkSizeWarningLimit: Infinity,
-    rollupOptions: { input: resolve(root, 'tools/renderer-preview/index.html') } } })
-  const content = createContentRoutes({ storageFor() { throw new Error('只读预览不发布磁盘素材。') } })
-  let server
-  try {
-    server = await previewBuild({ ...settings, build: { outDir: outputDir }, preview: { host: '127.0.0.1', port, strictPort: true },
-      plugins: [{ name: 'readonly-renderer-preview', configurePreviewServer(preview) { preview.middlewares.use(previewRoutes(new Map(), content)) } }] })
-  } catch (error) { await content.close(); throw error }
-  return { url: `http://127.0.0.1:${server.httpServer.address().port}`, build: 'production', async close() {
-    server.httpServer.closeAllConnections()
-    await new Promise((accept, reject) => server.httpServer.close(error => error ? reject(error) : accept()))
-    await content.close()
   } }
 }
 

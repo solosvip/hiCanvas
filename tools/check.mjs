@@ -4,11 +4,11 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parse } from '@babel/parser'
-import { checkElectronLaunch } from './check-electron-launch.mjs'
 import {checkContentIsolation} from './check-content-isolation.mjs'
 import { checkIconLibrary, checkIconSources } from './check-icon-library.mjs'
 import { checkImportCycles } from './check-import-cycles.mjs'
 import { checkVisibleChinese } from './check-language.mjs'
+import { checkOldClasses } from './check-old-classes.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const staged = process.argv.includes('--staged')
@@ -196,7 +196,7 @@ try {
       contents.set(path, content)
       checkTestSandbox(path, content)
       checkCommandWrites(path, content)
-      errors.push(...checkContentIsolation(path, content), ...checkElectronLaunch(path, content))
+      errors.push(...checkContentIsolation(path, content))
     }
   }
   checkProjectFiles(files, contents)
@@ -204,6 +204,7 @@ try {
   if (contents.has('package.json')) errors.push(...checkIconLibrary(JSON.parse(contents.get('package.json'))))
   errors.push(...checkIconSources(files, contents))
   errors.push(...checkVisibleChinese(files, contents))
+  errors.push(...checkOldClasses(contents))
   if (files.includes('tools/check-restricted-imports.mjs')) {
     try {
       execFileSync(process.execPath, ['tools/check-restricted-imports.mjs', ...(staged ? ['--staged'] : []), ...(baseline ? ['--base', baseline] : [])], { cwd: root, stdio: 'pipe' })

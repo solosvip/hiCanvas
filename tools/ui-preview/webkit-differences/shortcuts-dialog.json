@@ -1,0 +1,22 @@
+{
+  "groups": [
+    {
+      "why": "快捷键弹窗按最长的一行定宽：新内核的字略窄，逐字累加下来弹窗窄 6 像素，三栏和里面的字跟着挪 2 到 6 像素",
+      "both": {
+        "/dialog/box/0": 348.98,
+        "/dialog/box/2": 742.02,
+        "/dialog/header/0/2": 742.02,
+        "/dialog/title/0/2": 690.02,
+        "/dialog/close/0/0": 702.02,
+        "/dialog/body/0/2": 742.02,
+        "/dialog/columns/1": 272.67,
+        "/dialog/columns/2": 533.34,
+        "/dialog/group/0/2": 196.67,
+        "/dialog/heading/0/2": 196.67,
+        "/dialog/row/2": 196.67,
+        "/dialog/words/0/2": 162.11,
+        "/dialog/keys/0/0": 186.11
+      }
+    }
+  ]
+}

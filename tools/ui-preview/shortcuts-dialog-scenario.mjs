@@ -20,7 +20,7 @@ function dialogReading(t) {
   const css = (e, names) => Object.fromEntries(names.map(name => [name, getComputedStyle(e).getPropertyValue(name)]))
   const header = d.children[0], body = d.children[1], title = header.querySelector('h2'), close = header.querySelector('button')
   const groups = [...body.children], first = groups[0], heading = first.querySelector('h2'), keys = first.querySelector('kbd')
-  const row = keys.closest('.tlui-shortcuts-dialog__key-pair, .ui-shortcuts-row'), words = row.firstElementChild
+  const row = keys.closest('.ui-shortcuts-row'), words = row.firstElementChild
   const text = ['color', 'font-size', 'font-weight', 'line-height']
   return {
     box: t.box(d).map(round), overlay: css(d.parentElement, ['background-color']),
@@ -39,7 +39,9 @@ export async function readShortcutsDialog(driver, { theme = 'light' } = {}) {
   const s = menuSteps(driver), r = {}, { key: bare } = pointerSteps(driver)
   const toggle = async () => { await bare('/', 1 | 4); await driver.wait(700) }
   const tool = "t => [...document.querySelectorAll('[data-testid^=\"tools.\"][aria-pressed=\"true\"]')].map(e => e.dataset.testid)"
-  const scroll = "t => (b => b ? [b.scrollTop, b.clientHeight] : null)(document.querySelector('[role=\"dialog\"]')?.children[1])"
+  // How far the body has scrolled, to the nearest 2: WebKit's scroll to a key is animated and comes to
+  // rest on 239 or 240 of the 240 by chance (#716). The old one's readings are all even.
+  const scroll = "t => (b => b ? [2 * Math.round(b.scrollTop / 2), b.clientHeight] : null)(document.querySelector('[role=\"dialog\"]')?.children[1])"
   // How the focus shows on what has it: its ring, if any (the old one shows none until the keys move the focus).
   const ring = "t => (s => [s.outlineStyle, s.outlineWidth, s.outlineColor, s.outlineOffset])(getComputedStyle(document.activeElement))"
   const state = async () => [await s.read("t => Boolean(document.querySelector('[role=\"dialog\"]'))"), await s.read('t => t.active()'),
@@ -55,7 +57,7 @@ export async function readShortcutsDialog(driver, { theme = 'light' } = {}) {
   await step('wheel', async () => {
     await driver.cdp('Input.dispatchMouseEvent', { type: 'mouseWheel', x: 720, y: 500, deltaX: 0, deltaY: 200 }); await driver.wait(500)
   })
-  await step('↓', () => s.key('ArrowDown'))
+  await step('↓', async () => { await s.key('ArrowDown'); await driver.wait(500) })
   await step('R', () => s.letter('r'))
   await step('⌘⌥/', toggle)
   await step('⌘.', () => s.key('.', 4))

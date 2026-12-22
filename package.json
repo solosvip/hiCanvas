@@ -1,6 +1,6 @@
 {
   "name": "hicanvas",
-  "version": "0.0.388",
+  "version": "0.0.412",
   "private": true,
   "description": "Standalone canvas based on Cowart. Conversation isolation, custom image providers and MCP.",
   "type": "module",
@@ -17,7 +17,6 @@
     "start": "vite preview --host 127.0.0.1",
     "mcp": "node bin/hicanvas-mcp.mjs",
     "test": "node tools/check.mjs && node tools/run-tests.mjs",
-    "perf:baseline": "node tools/perf-baseline.mjs",
     "perf:shell": "node tools/perf-shell.mjs",
     "renderer:preview": "node tools/renderer-preview.mjs",
     "renderer:check": "node tools/check-renderer-boundary.mjs",
@@ -25,7 +24,7 @@
     "design:lint": "design.md lint DESIGN.md",
     "design:tokens": "node tools/generate-tokens.mjs",
     "desktop:bundle": "node tools/pack-swift.mjs --bundle-only",
-    "desktop:icon": "node tools/app-icon.mjs build/hiCanvas.iconset && iconutil -c icns build/hiCanvas.iconset -o build/hiCanvas.icns",
+    "desktop:icon": "mkdir -p build && iconutil -c icns brand/app-icon.iconset -o build/hiCanvas.icns",
     "desktop:pack": "npm run desktop:pack-swift",
     "desktop:pack-swift": "node tools/release-gate.mjs && npm run build && npm run desktop:icon && node tools/pack-swift.mjs && node tools/smoke-desktop.mjs build/swift/hiCanvas.app",
     "desktop:smoke": "node tools/smoke-desktop.mjs"
@@ -51,7 +50,6 @@
     "@tldraw/tlschema": "5.1.1",
     "@tldraw/utils": "5.1.1",
     "@vitejs/plugin-react": "^5.0.0",
-    "electron": "42.5.0",
     "esbuild": "^0.27.0",
     "fontkit": "3.0.0",
     "fractional-indexing": "^3.2.0",

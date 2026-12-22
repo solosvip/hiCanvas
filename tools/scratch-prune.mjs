@@ -8,9 +8,9 @@
 //     number in its name stays.
 // Added with #474: 4. the evidence a failed local native check left (native-failures/<run>,
 //     tools/native-failures.mjs) goes once it is older than 14 days.
-// The local native checks run it beside them at most once a day and print what went
-// (--daily, tools/run-native-checks.mjs); run without options it clears now, with --dry it
-// only lists.
+// The merge command runs it after a merge, and local native checks beside them, at most once a day
+// between them, and print what went (--daily, tools/merge-pr.mjs, tools/run-native-checks.mjs); run
+// without options it clears now, with --dry it only lists.
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'

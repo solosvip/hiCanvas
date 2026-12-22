@@ -1,7 +1,7 @@
 import Foundation
 
 /// What the board's page may ask the shell through `window.hiCanvasDesktop`, as Electron's preload
-/// gave it (desktop/preload.cjs, the same names and answers): the computer's languages, given with
+/// gave it (the same names and answers): the computer's languages, given with
 /// the bridge; the Skill's state, a folder chosen again and its instruction copied; the page's
 /// 界面语言. Each call goes to the helper, by the method `calls` names for it; two Electron's had no
 /// need of the shell answers itself: `paste` (PasteGate) and `print`, the page's print port's sheet

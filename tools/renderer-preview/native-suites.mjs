@@ -40,14 +40,10 @@ import { bookmarkMediaSmoke, prepareBookmarkMediaProbe } from './bookmark-media-
 const sample = (key, run, args = () => []) => ({
   [key]: context => run(context.window, context.manifest.output, ...args(context)),
 })
-// The engine a sample runs in, for those that read pixels the two draw differently (#622).
-const engineOf = context => [context.engine]
 const suite = (flag, key, query, samples, options = {}) => ({ flag, key, query, samples, report: ['runtime'], ...options })
-const legacy = flag => ({ flag, legacy: true })
 const source = { report: ['runtime', 'sourceHash'] }
 
-// Keep legacy anchors in the same ordered table: selecting only registered
-// entries would let cameraOnly leapfrog contentFilmOnly in a mixed manifest.
+// The order is the priority: a manifest with two flags takes the earlier row's.
 const suites = [
   suite('resourceConflictsOnly', 'resource-conflicts', 'gallery=image-import&edgeScrolling=0&reduceMotion=1&resourceConflicts=1', [{
     resourceConflicts: async context => (await import('./resource-conflicts-smoke.mjs')).resourceConflictsSmoke(context.window, context.manifest.output, context.prepared, context.manifest.url),
@@ -92,6 +88,7 @@ const suites = [
     reportBefore: ['pid', 'fingerprint'], guardKey: 'native',
     guardCalls: context => context.prepared.blocked,
   }),
+  // In WebKit only (#622, #719): its window is opened and guarded by its preparation (flatten-smoke.mjs).
   suite('flattenOnly', 'flatten', 'gallery=flatten&case=static&edgeScrolling=0', [{ flatten: async context => (await import('./flatten-smoke.mjs')).flattenSmoke(context.window, context.manifest.output, context.prepared) }], {
     open: async context => (await import('./flatten-smoke.mjs')).prepareFlattenProbe(context),
     ...source, guardCalls: context => context.prepared.blocked,
@@ -146,14 +143,11 @@ const suites = [
   suite('imagesOnly', 'image-import', 'gallery=image-import&edgeScrolling=0', [
     sample('images', imageImportSmoke, context => [context.manifest.imageFiles]),
     {
-      ...sample('svg', svgImportSmoke, context => [context.manifest.imageFiles, context.engine]),
+      ...sample('svg', svgImportSmoke, context => [context.manifest.imageFiles]),
       svgSecurity: ({ createWindow, manifest }) => svgSecuritySmoke(createWindow, new URL(manifest.url).origin, manifest.svgSecurity, manifest.output),
     },
     sample('mediaCleanup', mediaCleanupSmoke, context => [context.manifest.imageFiles]),
-  ], {
-    prepare: context => prepareImageProbe(context.window, context.clipboard),
-    guardKey: 'clipboardCalls', guardCalls: context => context.prepared.clipboardCalls,
-  }),
+  ], { prepare: context => prepareImageProbe(context.window) }),
   // The first frames alone, in WebKit (#661): video-check.mjs --frames.
   suite('videoFramesOnly', 'video-frames', 'gallery=videos&edgeScrolling=0', [
     sample('videoFrames', videoFramesSmoke, context => [context.manifest.videoFiles]),
@@ -161,7 +155,7 @@ const suites = [
     prepare: context => prepareVideoProbe(context.window),
   }),
   suite('videosOnly', 'videos', 'gallery=videos&edgeScrolling=0', [
-    sample('videos', videoSmoke, context => [context.manifest.videoFiles, context.engine]),
+    sample('videos', videoSmoke, context => [context.manifest.videoFiles]),
     sample('mediaCleanup', mediaCleanupSmoke, context => [context.manifest.videoFiles, 'video']),
   ], { prepare: context => prepareVideoProbe(context.window) }),
   suite('snappingOnly', 'snapping', 'gallery=snapping&snapping=1&edgeScrolling=0', [sample('snapping', snappingSmoke)]),
@@ -174,7 +168,7 @@ const suites = [
   suite('themeOnly', 'theme', 'gallery=theme&theme=light&edgeScrolling=0', [sample('theme', themeSmoke)]),
   suite('detailsOnly', 'details', 'gallery=details&theme=light&edgeScrolling=0', [sample('details', detailsSmoke)]),
   suite('outlinesOnly', 'outlines', 'gallery=outlines&theme=light&edgeScrolling=0', [
-    sample('outlines', outlinesSmoke, engineOf), sample('hints', hintsSmoke, engineOf), sample('crop', cropSmoke, engineOf),
+    sample('outlines', outlinesSmoke), sample('hints', hintsSmoke), sample('crop', cropSmoke),
   ], { shares: true }),
   suite('actionsOnly', 'selection-actions', 'gallery=selection-actions&edgeScrolling=0&reduceMotion=1', [sample('actions', actionsSmoke), sample('duplicates', duplicateSmoke)]),
   suite('lasersOnly', 'laser', 'gallery=laser&edgeScrolling=0', [sample('laser', laserSmoke)], source),
@@ -186,14 +180,29 @@ const suites = [
   suite('selectionSemanticsOnly', 'selection-semantics', 'gallery=selection-semantics', [sample('selectionSemantics', selectionSemanticsSmoke), sample('pick', pickSmoke)], { shares: true }),
   suite('keyboardOnly', 'keyboard', 'count=500', [sample('keyboard', keyboardSmoke)]),
   suite('minimapOnly', 'minimap', 'count=500', [sample('minimap', minimapSmoke)]),
-  suite('handlesOnly', 'handles', 'count=500', [{
-    ...sample('handles', handleSmoke), cameraLayout: context => context.cameraLayoutProbe(true),
+  suite('handlesOnly', 'handles', 'count=500', [sample('handles', handleSmoke)]),
+  // The gallery window of the browser regression (#718), in WebKit: each section in a window of its own.
+  suite('galleryOnly', 'gallery', 'gallery=shapes', [{
+    gallery: async context => (await import('./gallery-smoke.mjs')).gallerySmoke(context),
   }]),
-  legacy('contentFilmOnly'),
-  legacy('contentChannelOnly'),
-  legacy('contentSecurityOnly'),
+  // The content security gate (#718), in WebKit: tools/content-host-smoke.mjs serves its page, and from
+  // an origin of its own the third-party script its pages load, which the window lets through.
+  suite('contentSecurityOnly', 'content-security', '', [{
+    content: async context => {
+      const call = `window.runContentSecurity(${JSON.stringify({ scriptUrl: context.manifest.scriptUrl })})`
+      const evidence = await context.window.webContents.executeJavaScript(call)
+      // What the browser says of the attacks it refused is kept with the evidence, not counted: what has
+      // to be refused is what the probe itself checks, as in the old entry.
+      return { ...evidence, said: context.errors.splice(0) }
+    },
+  }], {
+    open: async context => {
+      const window = await context.createWindow('content-security'), script = new URL(context.manifest.scriptUrl).origin
+      await window.context.route(url => url.origin === script, route => route.continue())
+      return { window }
+    },
+  }),
   suite('cameraOnly', 'camera', 'count=500', [sample('camera', cameraSmoke, () => [{ persistent: true }])], { report: [] }),
-  legacy('selectionOnly'),
 ]
 
 export function selectNativeSuite(manifest) {

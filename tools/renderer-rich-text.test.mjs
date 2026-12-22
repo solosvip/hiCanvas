@@ -24,7 +24,7 @@ const items = count => Array.from({ length: count }, (_, i) => li(p(t(`item ${i 
 const layout = (richText, rest) => textLayout({ font: 'sans', size: 'm', scale: 1, autoSize: true, w: 200, richText, ...rest })
 const markers = (richText, rest) => layout(richText, rest).lines.flatMap(line => line.markers || [])
 const near = (actual, expected, limit = 1e-9) => assert.ok(Math.abs(actual - expected) <= limit, `${actual} 应接近 ${expected}`)
-// Electron's pages until it goes: the same layout with Chromium's placement (#709).
+// A board opened in Chrome: the same layout with Chromium's placement (#709).
 const inChromium = run => { prepareNodeTextLayout({ engine: 'chromium' }); try { return run() } finally { prepareNodeTextLayout({ engine: 'webkit' }) } }
 
 test('七种行内格式各自成段，只在外观变化处分段，普通文字不带多余字段', () => {
@@ -38,12 +38,17 @@ test('七种行内格式各自成段，只在外观变化处分段，普通文�
   assert.equal(richTextRuns(doc(p(t('a'), t('b')))).runs.length, 1)
 })
 
-test('行内代码用等宽字体测宽，删除线、下划线、高亮和链接不改变宽度与字偶距', () => {
+test('行内代码用等宽字体测宽；WebKit 的字偶距停在换格式处，Chromium 的只在换字体处停', () => {
   assert.equal(layout(doc(p(t('abc', 'code')))).w, measureText('abc', { font: 'mono', size: 24 }).width)
   near(layout(doc(p(t('a'), t('b', 'code')))).w, measureText('a', { font: 'sans', size: 24 }).width + measureText('b', { font: 'mono', size: 24 }).width)
-  const plain = layout(doc(p(t('AVATo')))).w
-  for (const format of ['highlight', 'strike', 'underline', link]) assert.equal(layout(doc(p(t('A'), t('VA', format), t('To')))).w, plain)
-  assert.notEqual(layout(doc(p(t('A'), t('VA', 'bold'), t('To')))).w, plain)
+  const plain = () => layout(doc(p(t('AVATo')))).w, parts = ['A', 'VA', 'To'].map(text => measureText(text, { font: 'sans', size: 24 }).width)
+  const apart = parts.reduce((sum, width) => sum + width, 0)
+  assert.ok(apart > plain() + 2, 'A 和 V 相邻时会收紧')
+  for (const format of ['highlight', 'strike', 'underline', link]) {
+    near(layout(doc(p(t('A'), t('VA', format), t('To')))).w, apart)
+    inChromium(() => assert.equal(layout(doc(p(t('A'), t('VA', format), t('To')))).w, plain()))
+  }
+  assert.notEqual(layout(doc(p(t('A'), t('VA', 'bold'), t('To')))).w, plain())
 })
 
 test('六级标题固定字号比例与粗体，行高不变', () => {
@@ -259,25 +264,33 @@ test('Chromium 的基线：上升部和下降部取整像素，半像素向下',
   assert.equal(lineBaseline(32.390625, { ascent: 25, descent: 7 }), 25)
 }))
 
-test('绘制分组：同字形的格式连排，代码和加粗另起一组，位置首尾相接', () => {
-  const [line] = layout(doc(p(t('A'), t('V', 'underline'), t('A', 'highlight'), t('b', 'bold'), t('c', 'code')))).lines
-  const groups = linePieces(line, 'sans')
-  assert.deepEqual(groups.map(group => group.pieces.map(piece => piece.text)), [['A', 'V', 'A'], ['b'], ['c']])
-  near(groups.reduce((sum, group) => sum + group.width, 0), line.width)
-  let left = 0
-  for (const group of groups) { near(group.left, left); for (const piece of group.pieces) { near(piece.left, left); left += piece.width } }
+test('绘制分组：WebKit 每种格式一组，Chromium 同字形的连排，位置首尾相接', () => {
+  const grouped = expected => {
+    const [line] = layout(doc(p(t('A'), t('V', 'underline'), t('A', 'highlight'), t('b', 'bold'), t('c', 'code')))).lines
+    const groups = linePieces(line, 'sans')
+    assert.deepEqual(groups.map(group => group.pieces.map(piece => piece.text)), expected)
+    near(groups.reduce((sum, group) => sum + group.width, 0), line.width)
+    let left = 0
+    for (const group of groups) { near(group.left, left); for (const piece of group.pieces) { near(piece.left, left); left += piece.width } }
+  }
+  grouped([['A'], ['V'], ['A'], ['b'], ['c']])
+  inChromium(() => grouped([['A', 'V', 'A'], ['b'], ['c']]))
   const tabbed = linePieces(layout(doc(p(t('a\tb')))).lines[0], 'sans')
   assert.deepEqual(tabbed.map(group => Boolean(group.tab)), [false, true, false])
   near(tabbed[2].left + tabbed[2].width, layout(doc(p(t('a\tb')))).w)
 })
 
 test('右到左的行从左到右绘制，组内片段从右往左排', () => {
-  const [line] = layout(doc(p(t('שלום '), t('עולם', 'underline'), t(' abc')))).lines, groups = linePieces(line, 'sans')
-  assert.deepEqual(groups.map(group => [group.pieces.map(piece => piece.text).join(''), group.rtl]), [['abc', false], ['שלום עולם ', true]])
-  const [, hebrew] = groups
-  assert.ok(hebrew.pieces[0].left > hebrew.pieces[1].left)
-  near(hebrew.pieces[0].left + hebrew.pieces[0].width, line.width)
-  near(hebrew.left, groups[0].width)
+  const grouped = expected => {
+    const [line] = layout(doc(p(t('שלום '), t('עולם', 'underline'), t(' abc')))).lines, groups = linePieces(line, 'sans')
+    assert.deepEqual(groups.map(group => [group.pieces.map(piece => piece.text), group.rtl]), expected)
+    const pieces = groups.flatMap(group => group.pieces), at = text => pieces.find(piece => piece.text === text)
+    assert.ok(at('שלום ').left > at('עולם').left)
+    near(at('שלום ').left + at('שלום ').width, line.width)
+    near(groups[1].left, groups[0].width)
+  }
+  grouped([[['abc'], false], [[' '], true], [['עולם'], true], [['שלום '], true]])
+  inChromium(() => grouped([[['abc'], false], [['שלום ', 'עולם', ' '], true]]))
   const [formatted] = layout(doc(p(t('שלום '), t('עולם', 'bold')))).lines
   assert.deepEqual(linePieces(formatted, 'sans').map(group => group.pieces[0].text), ['עולם', 'שלום '])
 })

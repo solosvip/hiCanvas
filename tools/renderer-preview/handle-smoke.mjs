@@ -9,7 +9,7 @@ const near = (a, b, within = .001) => Math.abs(a - b) < within
 // Native events enter the same preview shell as a mouse/keyboard. Observation
 // is read-only; this probe never reads a Store or calls editing commands.
 export async function handleSmoke(target, output) {
-  const contents = target.webContents, evaluate = code => contents.executeJavaScript(code)
+  const contents = target.webContents, page = target.playwright, evaluate = code => contents.executeJavaScript(code)
   const state = () => evaluate('window.__HICANVAS_RENDERER_PREVIEW__?.getState()')
   const until = async predicate => {
     const deadline = Date.now() + 15000
@@ -18,8 +18,8 @@ export async function handleSmoke(target, output) {
   }
   let held = false, commitRequests = 0
   // Count actual host writes, including accidental commits while dragging.
-  const requests = details => { if (new URL(details.url).pathname === '/api/canvas/operations') commitRequests++ }
-  contents.session.webRequest.onSendHeaders(requests)
+  const requests = request => { if (new URL(request.url()).pathname === '/api/canvas/operations') commitRequests++ }
+  page.on('request', requests)
   const pointer = async (type, x, y, modifiers = []) => {
     if (type === 'mouseDown') held = true
     contents.sendInputEvent({ type, x, y, button: 'left', clickCount: 1, modifiers: [...modifiers, ...(type === 'mouseMove' && held ? ['leftButtonDown'] : [])] })
@@ -40,7 +40,7 @@ export async function handleSmoke(target, output) {
     // 8 px with a line of 1.5 astride its edge: 4.75 px out, at every zoom.
     const style = await selectionCorner(evaluate)
     check(near(style.share, .75, .04) && style.fill.join() === '249,250,251' && near(style.reach[0], 191, 8) && style.reach[1] === 0, `手柄尺寸/令牌错误：${JSON.stringify(style)}`)
-    // DOM and compositing finish on different frames in offscreen Chromium.
+    // DOM and compositing finish on different frames.
     // Wait for the actual paint, then assert pixels; never accept CSS alone.
     let image
     await until(async () => {
@@ -74,11 +74,10 @@ export async function handleSmoke(target, output) {
   check(commitRequests === 2, '旋转没有恰好保存一个事务')
   await writeFile(join(output, 'handles-rotated.png'), (await contents.capturePage()).toPNG())
   await key('z', ['meta']); await until(async () => near((await state()).selectedShapes[0].rotation, 0))
-  const reloaded = new Promise(resolve => contents.once('did-finish-load', resolve))
-  contents.reload(); await reloaded; await until(async () => { const v = await state(); return v?.ready })
+  await page.reload(); await until(async () => { const v = await state(); return v?.ready })
   await evaluate('window.__HICANVAS_RENDERER_PREVIEW__.resetCamera({x:100,y:100,z:1});void 0')
   for (const type of ['mouseMove', 'mouseDown', 'mouseUp']) await pointer(type, 112, 112)
   s = await selected(); check(s.selectedShapes[0].w === start.w && near(s.selectedShapes[0].rotation, 0) && !s.lastError, '真实撤销后的磁盘数据/刷新恢复错误')
   return { nativeResizeEscapeShiftAltRotate: true, commitRequests, actorUndoAndReload: true, snapshotReadsDuringPreview: 0, paint }
-  } finally { contents.session.webRequest.onSendHeaders(null) }
+  } finally { page.off('request', requests) }
 }

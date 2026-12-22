@@ -41,7 +41,7 @@ const markup = (...args) => renderToStaticMarkup(h(...args))
 const places = around.map(([x, y]) => `translate(${x} ${y})`)
 const count = (text, pattern) => (text.match(pattern) || []).length
 
-// Electron's pages until it goes: the same layout with Chromium's placement (#709).
+// A board opened in Chrome: the same layout with Chromium's placement (#709).
 const inChromium = run => { prepareNodeTextLayout({ engine: 'chromium' }); try { return run() } finally { prepareNodeTextLayout({ engine: 'webkit' }) } }
 test('文字描边的粗细等于旧版读数：0.35 以下没有，平时 1 个单位，放大过 2 倍后是屏幕 2 像素', () => {
   for (const zoom of [.05, .1, .2, .25, .3, .34, .3499]) assert.equal(textOutlineUnit(zoom), 0, zoom)
@@ -87,7 +87,9 @@ test('导出的描边是真的字：每组字先画六份底色，再画字；�
     assert.equal(count(svg(board(shape('a', 'note', { color: 'blue', labelColor: 'black', richText: doc(p(t('Outline'))) })), theme), /data-text-outline-copy/g), 0)
     const copies = copiesIn(svg(board(shape('a', 'text', { ...props, richText: doc(p(t('Plain'), t('Marked', 'highlight'), t('Link', 'link'))) })), theme)).filter(({ drawn }) => drawn.startsWith('<text'))
     // One after another: the words in front, the highlight, the marked words, the link.
-    assert.deepEqual(copies.map(({ drawn }) => Object.fromEntries([...drawn.matchAll(/<tspan([^>]*)>([^<]+)</g)].map(([, attributes, text]) => [text, !/fill="none"/.test(attributes)]))), [{ Plain: true, Marked: false, Link: false }, { Plain: false, Marked: false, Link: true }])
+    const shown = list => list.map(({ drawn }) => [...drawn.matchAll(/<tspan([^>]*)>([^<]+)</g)]
+      .filter(([, attributes]) => !/fill="none"/.test(attributes)).map(([,, text]) => text))
+    assert.deepEqual(shown(copies), [['Plain'], ['Link']])
     copies.forEach(({ drawn }) => assert.doesNotMatch(drawn, /#3182ed/))
     assert.equal(count(svg(board(shape('a', 'text', { ...props, richText: doc(p(t('Marked', 'highlight'))) })), theme), /data-text-outline-copy/g), 0)
   }
@@ -139,11 +141,18 @@ test('导出的字、线和高亮按画面的先后画：下划线不被描边�
   // Chromium's line through has an outline of its own; WebKit's page gives it none.
   inChromium(() => assert.deepEqual(text(t('A', 'strike'), t('b')), ['描字A', '字A', '描删除线', '删除线', '描字b', '字b']))
   // A line with a visual order has its highlights first, as on the page.
-  assert.deepEqual(text(t('שלום '), t('עולם', 'highlight')), ['高亮', '描字שלום ', '字שלום ', '字עולם'])
+  // WebKit's parts of it stand from left to right; Chromium keeps one group in reading order.
+  assert.deepEqual(text(t('שלום '), t('עולם', 'highlight')), ['高亮', '字עולם', '描字שלום ', '字שלום '])
+  inChromium(() => assert.deepEqual(text(t('שלום '), t('עולם', 'highlight')), ['高亮', '描字שלום ', '字שלום ', '字עולם']))
   assert.deepEqual(text(t('A שלום '), t('B', 'highlight'))[0], '高亮')
   // Without an outline nothing covers anything, unless it is a highlight.
   const note = (...content) => layers(svg(board(shape('a', 'note', { color: 'yellow', labelColor: 'black', font: 'sans', size: 'm', richText: doc(p(...content)) }))))
-  assert.deepEqual(note(t('A', 'underline'), t('b')), ['下划线', '字Ab']); assert.deepEqual(note(t('A'), t('T', 'highlight')), ['字A', '高亮', '字T'])
+  assert.deepEqual(note(t('A', 'underline'), t('b')), ['下划线', '字A', '字b'])
+  inChromium(() => assert.deepEqual(note(t('A', 'underline'), t('b')), ['下划线', '字Ab']))
+  // The page draws the line under a tab too; a tab itself is no letter.
+  assert.deepEqual(note(t('a'), t('\tb', 'underline')), ['字a', '下划线', '字b'])
+  assert.deepEqual(note(t('a'), t('\t', 'strike'), t('b')), ['字a', '删除线', '字b'])
+  assert.deepEqual(note(t('A'), t('T', 'highlight')), ['字A', '高亮', '字T'])
 })
 
 test('箭头标签在画面上：字的描边不切断它自己的下划线', () => {

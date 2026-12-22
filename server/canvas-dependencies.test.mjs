@@ -56,7 +56,7 @@ test('服务端、MCP 与桌面实际打包的依赖图不含受限包或界面�
   for (const entry of ['bin/hicanvas-service.mjs', 'bin/hicanvas-mcp.mjs', 'desktop/helper.mjs']) {
     const result = await build({
       absWorkingDir: root, preserveSymlinks: true, entryPoints: [entry], bundle: true, write: false, metafile: true, platform: 'node', format: 'esm',
-      target: 'node24', external: ['electron'], logLevel: 'silent',
+      target: 'node24', logLevel: 'silent',
     })
     const inputs = Object.keys(result.metafile.inputs)
     if (entry === 'bin/hicanvas-service.mjs') assert.ok(inputs.some(path => path.includes('node_modules/@tldraw/tlschema/')), entry)

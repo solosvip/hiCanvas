@@ -33,7 +33,7 @@ function write(root, files) {
 }
 const commit = root => { git(root, 'add', '-A'); git(root, '-c', 'user.name=hiCanvas Test', '-c', 'user.email=test@example.invalid', 'commit', '-q', '--no-gpg-sign', '--no-verify', '-m', 'fixture') }
 
-// What V8 reports for a script, read the way the Electron and Node processes report it.
+// What V8 reports for a script, read the way Node reports it.
 async function coverageOf(source, run) {
   const filename = join(scratch, 'native-select-subject.js'), session = new Session()
   session.connect()
@@ -337,7 +337,7 @@ test('执行记录：有进程没写下记录、或记下了出错，整份记�
   const root = new URL('../', import.meta.url).pathname, folder = mkdtempSync(join(scratch, 'native-select-run-'))
   t.after(() => rmSync(folder, { recursive: true, force: true }))
   const env = recordingEnv(folder, { NODE_OPTIONS: '--max-old-space-size=4096' })
-  assert.match(env.NODE_OPTIONS, /^--max-old-space-size=4096 --import=file:\S+coverage-main\.mjs$/)
+  assert.match(env.NODE_OPTIONS, /^--max-old-space-size=4096 --import=file:\S+coverage-node\.mjs$/)
   assert.equal(recordingEnv(folder, env).NODE_OPTIONS, env.NODE_OPTIONS, '不重复加载')
   writeFileSync(join(folder, 'page', 'started-7'), 'entry\n')
   await assert.rejects(readCoverage(root, folder), /没留下记录/)
@@ -390,7 +390,9 @@ test('执行记录：检查当文字塞进页面运行的函数，那几行算�
 test('规则表：每条「全跑」的规则都还对得上仓库里的文件（改名后不会悄悄失去保护）', () => {
   const root = new URL('../', import.meta.url).pathname, files = git(root, 'ls-files').split('\n')
   for (const [pattern, choice] of selectRules.filter(([, choice]) => choice === 'all')) assert.ok(files.some(path => pattern.test(path)), `${pattern} 没对上任何文件`)
-  for (const path of ['tools/run-native-checks.mjs', 'tools/electron-launch.mjs', 'tools/renderer-preview/coverage-main.mjs', 'tools/renderer-preview/coverage-helper.mjs', 'tools/native-select-rules.mjs', 'tools/native-select.mjs', 'tools/native-coverage.mjs']) {
+  const own = ['tools/run-native-checks.mjs', 'tools/webkit-page.mjs', 'tools/renderer-preview/coverage-node.mjs',
+    'tools/native-select-rules.mjs', 'tools/native-select.mjs', 'tools/native-coverage.mjs']
+  for (const path of own) {
     assert.ok(files.includes(path), path)
     assert.equal(selectRules.find(([pattern]) => pattern.test(path))?.[1], 'all', path)
   }

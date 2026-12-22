@@ -1,11 +1,11 @@
 import { canvasFontFaces } from './manifest.js'
-import { canvasFontStyle } from '../font-families.js'
+import { canvasFaceWeight, canvasFontStyle, drawSystemFaces } from '../font-families.js'
 import { prepareTextLayout } from '../text-measure.js'
 import { checkTextCalibration } from './calibration.js'
 import { renderError, saidOf } from '../words.js'
 
 const preparations = new WeakMap()
-// Whose text placement the layout follows: Chromium's in Electron, until it goes (#624);
+// Whose text placement the layout follows: Chromium's where a board is opened in Chrome;
 // WebKit's in the shell and anywhere else (#709).
 const engineOf = target => /\bChrome\//.test(target.defaultView?.navigator?.userAgent ?? '') ? 'chromium' : 'webkit'
 
@@ -24,11 +24,15 @@ export function prepareCanvasFonts(target = globalThis.document, { onWarning } =
       return new Uint8Array(await response.arrayBuffer())
     }))
     const bytes = await fetched.get(url.href)
-    const face = await new Face(family, bytes, { weight, style, variationSettings: canvasFontStyle(key, Number(weight), style).fontVariationSettings }).load()
+    const { fontVariationSettings: variationSettings } = canvasFontStyle(key, Number(weight), style)
+    const face = await new Face(family, bytes, { weight: canvasFaceWeight(source), style, variationSettings }).load()
     return { source: { ...source, bytes }, face }
-  })).then(prepared => {
-      prepareTextLayout(prepared.map(item => item.source), { engine: engineOf(target) })
-      const faces = prepared.map(item => item.face)
+  })).then(async prepared => {
+      const engine = engineOf(target)
+      prepareTextLayout(prepared.map(item => item.source), { engine })
+      // A computer without them goes on with what its system picks.
+      const system = engine === 'webkit' ? drawSystemFaces.map(({ family, source, ...as }) => new Face(family, source, as).load().catch(() => null)) : []
+      const faces = [...prepared.map(item => item.face), ...(await Promise.all(system)).filter(Boolean)]
       for (const face of faces) { target.fonts.add(face); added.push(face) }
       if (target.createElement) checkTextCalibration(target, onWarning)
     }).catch(error => {

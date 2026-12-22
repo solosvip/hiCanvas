@@ -11,7 +11,7 @@ test('只认声明页和运行环境许可（应用带的 Node），别的本机
   for (const name of ['index.html', 'index.html#license-1', 'index-en.html', 'LICENSE.node.txt']) {
     assert.equal(noticePage(page(name), directory), true, name)
   }
-  const others = [page('packages.json'), page('../app'), page('LICENSE.electron.txt'), page('index.html?x=1'), page('sub/index.html'),
+  const others = [page('packages.json'), page('../app'), page('index.html?x=1'), page('sub/index.html'),
     'file:///etc/passwd', 'file:///index.html', 'https://example.test/index.html', page('index.html').replace('file://', 'https://example.test'),
     'data:text/html,x', 'javascript:alert(1)', 'not a url', '']
   for (const value of others) assert.equal(noticePage(value, directory), false, value)
