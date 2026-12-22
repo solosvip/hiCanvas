@@ -34,7 +34,8 @@ import { textLayoutCorpus } from './text-layout-corpus.js'
 import { editingGalleries, elementCounts, galleryCounts, strokeGalleries } from './smoke-sections.mjs'
 import { caseClock } from './native-part.mjs'
 installCaptureRetry(app)
-prepareNodeTextLayout()
+// The layout the checks compare Chromium's pages with follows Chromium (#709).
+prepareNodeTextLayout({ engine: 'chromium' })
 const nodeTextCorpus = textLayoutCorpus(measureText, layoutText)
 
 const manifest = JSON.parse(await readFile(process.argv.at(-1), 'utf8'))

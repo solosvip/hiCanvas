@@ -14,6 +14,7 @@ import { cardShadow, cardShadowBoxes, pageRotation, ShadowSvg, alphaFill, shadow
 import { embedShadow } from '../renderer/embed-content.js'
 import { FrameBody, followZoom, frameRect } from '../renderer/frame-body.js'
 import { plainId } from '../renderer/export-ids.js'
+import { prepareNodeTextLayout } from '../server/text-layout.mjs'
 import { sanitizeSvg } from '../server/svg-sanitize.mjs'
 import { MediaPlaceholder, exportPlaceholder } from '../renderer/media-placeholder.js'
 import { ImageShape } from '../renderer/image.js'
@@ -40,6 +41,8 @@ const markup = (...args) => renderToStaticMarkup(h(...args))
 const places = around.map(([x, y]) => `translate(${x} ${y})`)
 const count = (text, pattern) => (text.match(pattern) || []).length
 
+// Electron's pages until it goes: the same layout with Chromium's placement (#709).
+const inChromium = run => { prepareNodeTextLayout({ engine: 'chromium' }); try { return run() } finally { prepareNodeTextLayout({ engine: 'webkit' }) } }
 test('文字描边的粗细等于旧版读数：0.35 以下没有，平时 1 个单位，放大过 2 倍后是屏幕 2 像素', () => {
   for (const zoom of [.05, .1, .2, .25, .3, .34, .3499]) assert.equal(textOutlineUnit(zoom), 0, zoom)
   for (const zoom of [.35, .36, .4, .5, .75, 1, 1.5, 2]) assert.equal(textOutlineUnit(zoom), 1, zoom)
@@ -105,7 +108,10 @@ test('描边引用的编号在整张图里不重复，也不以数字开头', ()
 // What a line is made of, from back to front; copies of one thing count once.
 function layers(xml) {
   const names = []
-  for (const [tag, copy] of xml.slice(xml.indexOf('data-text-line')).matchAll(/(<g data-text-outline-copy[^>]*>(?:<g transform[^>]*><g id[^>]*>)?)?<(?:path data-text-highlight|svg data-text-underline|rect data-text-strike|text)\b[^>]*>(?:<text\b[^>]*>)?(?:<tspan(?![^>]*fill="none")[^>]*>[^<]*|<tspan[^>]*fill="none"[^>]*>[^<]*|<\/tspan>)*/g)) {
+  const layer = /(<g data-text-outline-copy[^>]*>(?:<g transform[^>]*><g id[^>]*>)?)?/.source
+  const painted = /<(?:path data-text-highlight|(?:svg|path) data-text-underline|rect data-text-strike|text)\b[^>]*>(?:<text\b[^>]*>)?/.source
+  const spans = /(?:<tspan(?![^>]*fill="none")[^>]*>[^<]*|<tspan[^>]*fill="none"[^>]*>[^<]*|<\/tspan>)*/.source
+  for (const [tag, copy] of xml.slice(xml.indexOf('data-text-line')).matchAll(new RegExp(layer + painted + spans, 'g'))) {
     const kind = /text-highlight|text-underline|text-strike/.exec(tag)?.[0].slice(5) || 'letters'
     const text = kind === 'letters' ? [...tag.matchAll(/<tspan(?![^>]*fill="none")[^>]*>([^<]+)/g)].map(match => match[1]).join('') : '', name = `${copy ? '描' : ''}${{ highlight: '高亮', underline: '下划线', strike: '删除线', letters: '字' }[kind]}${text}`
     if (names.at(-1) !== name) names.push(name)
@@ -116,16 +122,22 @@ function layers(xml) {
 test('导出的 SVG 贴回来不走样：净化后描边还在，没有滤镜的投影藏在卡片后面', async () => {
   const xml = svg(board(shape('a_b', 'text', { color: 'black', font: 'sans', size: 'm', richText: doc(p(t('A', 'underline'), t('b', 'strike'))) })))
   const clean = sanitizeSvg(xml).bytes.toString()
-  assert.equal(count(clean, /<use /g), count(xml, /<use /g)); assert.ok(count(xml, /<use /g) >= 20)
+  assert.equal(count(clean, /<use /g), count(xml, /<use /g)); assert.ok(count(xml, /<use /g) >= 10)
+  // The picture says which Chinese it is, and keeps saying so through the sanitizer.
+  assert.match(xml, /<svg [^>]*xml:lang="zh-CN"/); assert.match(clean, /<svg [^>]*xml:lang="zh-CN"/)
+  const forged = sanitizeSvg('<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9" xml:lang="javascript:x"><rect width="9" height="9"/></svg>')
+  assert.doesNotMatch(forged.bytes.toString(), /javascript/); assert.equal(forged.warnings.length, 1)
   const shadow = sanitizeSvg(`<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100">${markup(ShadowSvg, { id: plainId({ id: 'shape:a_b' }), w: 100, h: 50, radius: 8, rotation: 1 })}</svg>`).bytes.toString()
   assert.equal(count(shadow, /<rect /g), 2); assert.doesNotMatch(shadow, /filter|<rect [^>]*(?: x=| y=|transform)/)
 })
 
 test('导出的字、线和高亮按画面的先后画：下划线不被描边盖住，高亮盖住前一个字的描边', () => {
   const text = (...content) => layers(svg(board(shape('a', 'text', { color: 'black', font: 'sans', size: 'm', richText: doc(p(...content)) }))))
-  assert.deepEqual(text(t('One', 'underline', 'strike')), ['描下划线', '描字One', '下划线', '字One', '描删除线', '删除线'])
+  assert.deepEqual(text(t('One', 'underline', 'strike')), ['描下划线', '描字One', '下划线', '字One', '删除线'])
   assert.deepEqual(text(t('A'), t('T', 'highlight'), t('o')), ['描字A', '字A', '高亮', '字T', '描字o', '字o'])
-  assert.deepEqual(text(t('A', 'strike'), t('b')), ['描字A', '字A', '描删除线', '删除线', '描字b', '字b'])
+  assert.deepEqual(text(t('A', 'strike'), t('b')), ['描字A', '字A', '删除线', '描字b', '字b'])
+  // Chromium's line through has an outline of its own; WebKit's page gives it none.
+  inChromium(() => assert.deepEqual(text(t('A', 'strike'), t('b')), ['描字A', '字A', '描删除线', '删除线', '描字b', '字b']))
   // A line with a visual order has its highlights first, as on the page.
   assert.deepEqual(text(t('שלום '), t('עולם', 'highlight')), ['高亮', '描字שלום ', '字שלום ', '字עולם'])
   assert.deepEqual(text(t('A שלום '), t('B', 'highlight'))[0], '高亮')
@@ -136,18 +148,42 @@ test('导出的字、线和高亮按画面的先后画：下划线不被描边�
 
 test('箭头标签在画面上：字的描边不切断它自己的下划线', () => {
   const at = richText => { const store = createCanvasStore(); store.loadStoreSnapshot(board(shape('a', 'arrow', { start: { x: 0, y: 0 }, end: { x: 400, y: 0 }, labelColor: 'black', font: 'sans', size: 'm', richText }))); return markup('svg', null, h(Connection, { shape: store.get('shape:a'), scene: { store }, theme: 'light' })) }
-  assert.deepEqual(layers(at(doc(p(t('One', 'underline'), t('two'))))), ['描下划线', '字One', '下划线', '字two'])
+  // WebKit copies the letters' outline like their lines', Chromium gives them a text shadow.
+  const stacked = () => layers(at(doc(p(t('One', 'underline'), t('two')))))
+  assert.deepEqual(stacked(), ['描下划线', '描字One', '下划线', '字One', '描字two', '字two'])
+  assert.match(at(doc(p(t('x')))), /<g data-connection-label=""[^>]*style="text-shadow:none"/)
+  inChromium(() => { assert.deepEqual(stacked(), ['描下划线', '字One', '下划线', '字two']); assert.doesNotMatch(at(doc(p(t('x')))), /text-shadow/) })
   // Their own shadow would cut the line under them, and a window has none of its own.
-  const windows = [...at(doc(p(t('One', 'underline')))).matchAll(/<svg data-text-underline=""[^>]*>/g)].map(match => match[0])
-  assert.equal(windows.length, 7); windows.forEach(window => assert.match(window, /style="text-shadow:none"/))
-  // Numbers have the shadow of the rule, like the letters: no copies of them here.
-  const list = at(doc({ type: 'orderedList', attrs: { start: 1 }, content: [{ type: 'listItem', content: [p(t('x'))] }] }))
-  assert.deepEqual([count(list, />1\.</g), count(list, /data-text-outline-copy/g)], [1, 0])
+  const drawn = tag => [...at(doc(p(t('One', 'underline')))).matchAll(new RegExp(`<${tag} data-text-underline=""[^>]*>`, 'g'))].map(match => match[0])
+  // WebKit: the line and six copies as paths, which take no shadow. Chromium: windows on the letters.
+  assert.equal(drawn('path').length, 7)
+  inChromium(() => {
+    const windows = drawn('svg'); assert.equal(windows.length, 7)
+    windows.forEach(window => assert.match(window, /style="text-shadow:none"/))
+  })
+  // Numbers have their outline as the letters have it: the shadow of the rule, or copies.
+  const listed = () => {
+    const list = at(doc({ type: 'orderedList', attrs: { start: 1 }, content: [{ type: 'listItem', content: [p(t('x'))] }] }))
+    return [count(list, />1\.</g), count(list, /data-text-outline-copy/g)]
+  }
+  assert.deepEqual(listed(), [7, 12])
+  inChromium(() => assert.deepEqual(listed(), [1, 0]))
 })
 
-test('导出的网页文字基线落在整单位上，箭头标签留在排版的位置', () => {
+test('导出的网页文字基线落在画面放字的像素上，箭头标签留在排版的位置', () => {
   const baselines = (type, props) => [...svg(board(shape('a', type, { color: 'black', font: 'sans', richText: doc(p(t('x')), p(t('y', 'code')), { type: 'orderedList', attrs: { start: 1 }, content: [{ type: 'listItem', content: [p(t('z'))] }] }), ...props }))).matchAll(/<text[^>]* y="([^"]+)"/g)].map(match => Number(match[1]))
-  for (const [type, props] of [['text', { size: 'm' }], ['text', { size: 'xl', scale: 1.5 }], ['geo', { labelColor: 'black', size: 'l', w: 301, h: 201.5, fill: 'none', dash: 'solid' }], ['note', { labelColor: 'black', size: 'm' }]]) { const found = baselines(type, props); assert.ok(found.length > 3); assert.ok(found.every(Number.isInteger), `${type} ${found}`) }
+  const labels = [['text', { size: 'm' }], ['text', { size: 'xl', scale: 1.5 }],
+    ['geo', { labelColor: 'black', size: 'l', w: 301, h: 201.5, fill: 'none', dash: 'solid' }], ['note', { labelColor: 'black', size: 'm' }]]
+  const onEvery = step => {
+    for (const [type, props] of labels) {
+      const found = baselines(type, props); assert.ok(found.length > 3)
+      assert.ok(found.every(value => Number.isInteger(value / step)), `${type} ${found}`)
+    }
+  }
+  // WebKit stands the letters of the page on device pixels of a 2x screen, Chromium on whole units.
+  onEvery(0.5)
+  assert.ok(labels.some(([type, props]) => baselines(type, props).some(value => !Number.isInteger(value))))
+  inChromium(() => onEvery(1))
   assert.ok(baselines('arrow', { start: { x: 0, y: 0 }, end: { x: 400, y: 0 }, labelColor: 'black', size: 'm' }).some(value => !Number.isInteger(value)))
 })
 
@@ -161,11 +197,15 @@ test('列表的数字有描边，圆点和方块没有', () => {
 
 test('下划线和删除线也有描边，画面上跟着那条规则，导出时是六份', () => {
   const at = marks => board(shape('a', 'arrow', { color: 'black', labelColor: 'black', font: 'sans', size: 'm', fill: 'none', end: { x: 300, y: 0 }, richText: doc(p(t('Line', ...marks))) }))
-  for (const [marks, each] of [[['underline'], 1], [['strike'], 1], [['link'], 1], [['underline', 'strike'], 2]]) {
-    const xml = svg(at(marks))
-    assert.equal(count(xml, /data-text-outline-copy/g), each + 1, marks.join()); assert.equal(count(xml, /<use /g), 5 * (each + 1)) // the letters and each line
-    assert.equal(count(xml, /data-text-underline=""/g), marks.some(mark => mark !== 'strike') ? 2 : 0); assert.equal(count(xml, /data-text-strike=""/g), marks.includes('strike') ? 2 : 0)
-  }
+  // The letters and each line with an outline: in WebKit the line through has none.
+  const counted = lines => { for (const [marks, outlined] of lines) {
+    const xml = svg(at(marks)), struck = marks.includes('strike'), under = marks.some(mark => mark !== 'strike')
+    assert.equal(count(xml, /data-text-outline-copy/g), outlined + 1, marks.join()); assert.equal(count(xml, /<use /g), 5 * (outlined + 1))
+    assert.equal(count(xml, /data-text-underline=""/g), under ? 2 : 0)
+    assert.equal(count(xml, /data-text-strike=""/g), struck ? 1 + (outlined > Number(under)) : 0)
+  } }
+  counted([[['underline'], 1], [['strike'], 0], [['link'], 1], [['underline', 'strike'], 1]])
+  inChromium(() => counted([[['underline'], 1], [['strike'], 1], [['link'], 1], [['underline', 'strike'], 2]]))
   for (const marks of [['strike', 'highlight'], ['underline', 'highlight']]) assert.equal(count(svg(at(marks)), /data-text-outline-copy/g), 0)
   // What a tab leaves is not drawn at all.
   const tabbed = svg(board(shape('a', 'text', { color: 'black', font: 'sans', size: 'm', richText: doc(p(t('a\tb'))) })))

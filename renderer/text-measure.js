@@ -11,13 +11,16 @@ import { renderFault } from './words.js'
 
 registerFormat(WOFF2Font)
 registerShaper(DefaultShaper)
-let sources = new Map(), faces = new Map(), measured = new Map(), baseFonts = new Map()
+let sources = new Map(), faces = new Map(), measured = new Map(), baseFonts = new Map(), engine = 'webkit'
 const stats = { parsedFaces: 0, shapedRuns: 0, measurements: 0 }
 const faceKey = ({ font = 'sans', weight = 400, style = 'normal' }) => `${font}/${weight === 700 ? 700 : 400}/${style === 'italic' ? 'italic' : 'normal'}`
 
 // The host reads/fetches bytes. This module does no I/O and has no platform
 // objects; Node and the browser use exactly the same shaping and fallback math.
-export function prepareTextLayout(inputs) {
+// `engine` is whose text placement to follow: WebKit's, the shell's (ADR 0025), or
+// Chromium's while Electron is there (#624). They place baselines, list markers and
+// the lines under and through text each their own way (#709).
+export function prepareTextLayout(inputs, { engine: chosen = 'webkit' } = {}) {
   const next = new Map()
   for (const { key, weight, style, bytes } of inputs) {
     if (!(bytes instanceof Uint8Array) || bytes.length < 4 || String.fromCharCode(...bytes.subarray(0, 4)) !== 'wOF2') {
@@ -26,8 +29,10 @@ export function prepareTextLayout(inputs) {
     next.set(faceKey({ font: key, weight: Number(weight), style }), bytes)
   }
   if (next.size !== 16) throw renderFault('text-layout', 'Text layout needs 16 styles: four families, each in two weights, upright and italic.')
-  sources = next; faces = new Map(); measured = new Map(); baseFonts = new Map()
+  sources = next; faces = new Map(); measured = new Map(); baseFonts = new Map(); engine = chosen === 'chromium' ? 'chromium' : 'webkit'
 }
+
+export const textEngine = () => engine
 
 function face(options) {
   const key = faceKey(options)
@@ -68,6 +73,11 @@ function shapedWidth(face, text, { hebrew, tabular } = {}, length = text.length)
   return face.widths.get(key)
 }
 
+const painted = cluster => cluster.replace(/[\uFE00-\uFE0F]/gu, '')
+// Whether the canvas's own font draws a cluster; what it does not, the system fills in.
+const covers = (f, cluster) => !isArabic(cluster) && cluster !== '\t' && !isColourEmoji(cluster)
+  && [...painted(cluster).normalize('NFC')].every(c => f.covered.has(c.codePointAt(0)))
+
 // `end` measures only the text before it, in the context of all of it. `base` is
 // the font of the block around the text: Chromium places tab stops by its space.
 export function measureText(source, options = {}) {
@@ -87,8 +97,8 @@ export function measureText(source, options = {}) {
     run = ''; word = []
   }
   for (const { text: cluster, start } of textSegments(text)) {
-    const visible = cluster.replace(/[\uFE00-\uFE0F]/gu, ''), arabic = isArabic(cluster), silent = /^[\r\n\u00ad\u200b\u200c\u200d\u2060\ufeff]+$/u.test(cluster)
-    const covered = !arabic && !silent && cluster !== '\t' && !isColourEmoji(cluster) && [...visible.normalize('NFC')].every(c => f.covered.has(c.codePointAt(0)))
+    const visible = painted(cluster), arabic = isArabic(cluster), silent = /^[\r\n\u00ad\u200b\u200c\u200d\u2060\ufeff]+$/u.test(cluster)
+    const covered = !silent && covers(f, cluster)
     if (cut < 0 && start >= end) cut = run.length
     if (cut >= 0 && (!run || !covered && !silent)) break
     if (arabic) { if (run) flush(); word.push(cluster); continue }
@@ -99,14 +109,19 @@ export function measureText(source, options = {}) {
       const current = primary * FALLBACK_UNITS + fallback * f.units
       let target = (Math.floor(current / (stop * FALLBACK_UNITS)) + 1) * stop * FALLBACK_UNITS
       // Chromium 148 advances an extra tab stop if less than half a SPACE
-      // remains. It uses space advance here, not the CSS draft's half ch.
-      if (target - current < space / 2 * FALLBACK_UNITS) target += stop * FALLBACK_UNITS
+      // remains. It uses space advance here, not the CSS draft's half ch;
+      // WebKit keeps to the draft, half a zero (276 samples, #709).
+      const least = engine === 'webkit' ? shapedWidth(block, '0') * f.units / block.units / 2 : space / 2
+      if (target - current < least * FALLBACK_UNITS) target += stop * FALLBACK_UNITS
       primary = target / FALLBACK_UNITS; fallback = 0
       continue
     }
     if (silent) continue
     if (covered) run += visible
-    else { flush(); fallback += isHebrew(cluster) ? hebrewAdvance(cluster, font, weight, style) : fallbackAdvance(cluster, font, style, unknown, size) }
+    else {
+      flush()
+      fallback += isHebrew(cluster) ? hebrewAdvance(cluster, font, weight, style) : fallbackAdvance(cluster, { font, style, size, engine, unknown })
+    }
   }
   flush()
   const result = Object.freeze({ width: (primary * FALLBACK_UNITS + fallback * f.units) * size / (f.units * FALLBACK_UNITS) - initial, unknown: Object.freeze([...unknown]) })
@@ -115,21 +130,54 @@ export function measureText(source, options = {}) {
   return result
 }
 
+// The glyphs the canvas's own fonts draw for a text, each with its origin in CSS px
+// from the start of the text. What the system fills in has no outline here.
+export function textGlyphs(text, options) {
+  const f = face(options), scale = options.size / f.units, glyphs = []
+  let run = '', from = 0
+  const flush = () => {
+    if (!run) return
+    let x = measureText(text.slice(0, from), options).width
+    const { glyphs: drawn, positions } = f.font.layout(run)
+    drawn.forEach((glyph, i) => {
+      glyphs.push({ glyph, x: x + positions[i].xOffset * scale, scale })
+      x += positions[i].xAdvance * scale
+    })
+    run = ''
+  }
+  for (const { text: cluster, start } of textSegments(text)) {
+    if (!covers(f, cluster)) { flush(); continue }
+    if (!run) from = start
+    run += painted(cluster)
+  }
+  flush()
+  return glyphs
+}
+
 // Content area of one font at a CSS size. Chromium rounds ascent and descent to
-// whole pixels, an exact half downwards (304 samples over all 16 faces).
+// whole pixels, an exact half downwards (304 samples over all 16 faces). WebKit keeps
+// them as they are, but reads the hand-drawn font's 0.0024 units lower and deeper than
+// its hhea table says (WebKit 26 on macOS, at 6400 px, 2026-12-16, #709).
 const wholePixel = value => Math.ceil(value - 0.5 - 1e-6)
+const coreTextShift = { draw: 0.0024 }
 export function fontMetrics(options = {}) {
   const f = face(options), { size } = options
   f.metrics ||= new Map()
   if (!f.metrics.has(size)) {
     if (f.metrics.size >= 1024) f.metrics.clear()
-    f.metrics.set(size, Object.freeze({ ascent: wholePixel(f.font.ascent * size / f.units), descent: wholePixel(-f.font.descent * size / f.units) }))
+    const shift = engine === 'webkit' ? coreTextShift[faceKey(options).split('/')[0]] ?? 0 : 0
+    const ascent = (f.font.ascent - shift) * size / f.units, descent = (shift - f.font.descent) * size / f.units
+    f.metrics.set(size, Object.freeze(engine === 'webkit' ? { ascent, descent } : { ascent: wholePixel(ascent), descent: wholePixel(descent) }))
   }
   return f.metrics.get(size)
 }
 
-// Distance from the top of a line box to its baseline, as Chromium places it.
+// Distance from the top of a line box to its baseline. Chromium halves the leading
+// around its whole-pixel content area in whole pixels; WebKit halves it exactly and
+// keeps the baseline in 1/64 px, rounded down (168 samples over the four fonts, #709).
+// The millionth keeps a sum that is whole from falling below it in floating point.
 export function lineBaseline(lineHeight, { ascent, descent }) {
+  if (engine === 'webkit') return Math.floor(32 * (lineHeight + ascent - descent) + 1e-6) / 64
   return Math.floor((Math.floor(lineHeight * 64) / 64 - ascent - descent) / 2) + ascent
 }
 

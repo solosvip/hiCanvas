@@ -68,9 +68,19 @@ function rebuildSvg(source) {
       const attribute = element.attributes.item(i)
       if (attribute.namespaceURI === xmlns) continue
       if (href && attribute === oldHref) continue // Identical aliases describe one reference/image.
-      const name = attribute.namespaceURI === xlink && attribute.localName === 'href' ? 'href' : attribute.namespaceURI === xml && attribute.localName === 'space' && ['text', 'tspan'].includes(tag) ? 'xml:space' : attribute.namespaceURI ? null : attribute.name
-      if (!name || !['id', 'class', 'style', 'xml:space'].includes(name) && !elementAttributes.get(tag).has(name) && !presentation.has(name)) {
+      const { namespaceURI: space, localName } = attribute
+      const name = space === xlink && localName === 'href' ? 'href'
+        : space === xml && localName === 'space' && ['text', 'tspan'].includes(tag) ? 'xml:space'
+          : space === xml && localName === 'lang' ? 'xml:lang'
+            : space ? null : attribute.name
+      if (!name || !['id', 'class', 'style', 'xml:space', 'xml:lang'].includes(name) && !elementAttributes.get(tag).has(name) && !presentation.has(name)) {
         warn('attribute')
+        continue
+      }
+      // The language picks the font a browser fills letters in from: a language tag only.
+      if (name === 'xml:lang') {
+        if (/^[a-z]{1,8}(-[a-z0-9]{1,8})*$/i.test(attribute.value)) target.setAttributeNS(xml, name, attribute.value)
+        else warn('attributeValue')
         continue
       }
       if (name === 'style') {

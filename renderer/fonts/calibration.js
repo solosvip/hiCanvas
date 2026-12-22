@@ -1,5 +1,6 @@
 import { canvasFontStyle } from '../font-families.js'
 import { fallbackAdvance, FALLBACK_UNITS } from '../text-fallback.js'
+import { textEngine } from '../text-measure.js'
 
 // Synthetic class probes only: never log document text or user font files.
 export function checkTextCalibration(target, onWarning) {
@@ -11,7 +12,7 @@ export function checkTextCalibration(target, onWarning) {
       Object.assign(probe.style, canvasFontStyle(font, weight, style))
       for (const sample of ['天', 'あ', 'ｱ', '한', '😀', '。']) {
         probe.textContent = sample
-        const actual = probe.getBoundingClientRect().width, expected = fallbackAdvance(sample, font, style, new Set()) * 24 / FALLBACK_UNITS
+        const actual = probe.getBoundingClientRect().width, expected = fallbackAdvance(sample, { font, style, engine: textEngine() }) * 24 / FALLBACK_UNITS
         if (Math.abs(actual - expected) > .5) warnings.push({ font, weight, style, sample, actual, expected })
       }
     }

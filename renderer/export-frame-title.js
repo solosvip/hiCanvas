@@ -1,6 +1,8 @@
 import { createElement as h } from 'react'
 import { framePaint } from './palette.js'
 import { brokenLines, INHERITED_TEXT } from './dom-lines.js'
+import { onPagePixel } from './text-svg.js'
+import { textEngine } from './text-measure.js'
 import { measureFrameTitle, FRAME_TITLE_BOX, FRAME_TITLE_LABEL, FRAME_TITLE_TEXT } from './frame-title-measure.js'
 
 // A frame's title in an export, as the page paints it at its own size (#274): spaces
@@ -24,7 +26,9 @@ export function measureFrameTitleExport(doc, host, name, frameWidth) {
   const [shown, marked] = [false, true].map(mark => {
     const box = doc.createElement('div'), span = doc.createElement('span')
     Object.assign(box.style, { ...FRAME_TITLE_BOX, height: `${FRAME_TITLE_BOX.height}px`, width: `${width}px` })
-    Object.assign(span.style, FRAME_TITLE_LABEL)
+    // Every letter is measured where it would stand: WebKit reports none of those its
+    // ellipsis has taken, and the name would look as if it fitted (#709).
+    Object.assign(span.style, FRAME_TITLE_LABEL, { textOverflow: 'clip' })
     label.split('\n').forEach((line, i, all) => {
       if (mark) span.append(Object.assign(doc.createElement('i'), { style: 'display:inline-block;width:0;height:0' }))
       span.append(doc.createTextNode(i < all.length - 1 ? `${line}\n` : line))
@@ -47,10 +51,12 @@ export function measureFrameTitleExport(doc, host, name, frameWidth) {
     const lines = label.split('\n').map((text, i) => {
       const line = text ? placed[next++] : null
       if (!line) return null
-      const over = line.letters.some(letter => letter.right > right + .01)
-      const kept = over ? line.letters.filter(letter => letter.right + ellipsis <= right + .01) : line.letters
+      // Where the ranges are all there is in WebKit, a letter may end up to a pixel short of them.
+      const slack = textEngine() === 'webkit' && !line.exact ? 1 : .01
+      const over = line.letters.some(letter => letter.right > right + slack)
+      const kept = over ? line.letters.filter(letter => letter.right + ellipsis <= right + slack) : line.letters
       const cut = over && (kept.length ? Math.max(...kept.map(letter => letter.right)) : line.left) - origin.left
-      return { x: line.left - origin.left, y: Math.round(marks[i].getBoundingClientRect().top - marksTop), text, ...(over && { cut }) }
+      return { x: line.left - origin.left, y: onPagePixel(marks[i].getBoundingClientRect().top - marksTop), text, ...(over && { cut }) }
     })
     return { width, lines: lines.filter(Boolean) }
   } finally { root.remove() }

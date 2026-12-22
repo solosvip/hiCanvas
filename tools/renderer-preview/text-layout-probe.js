@@ -5,17 +5,32 @@ import { textLayoutCorpus, textFaces, widthSamples, wrapSamples } from './text-l
 import { variableReference } from './text-variable-reference.js'
 
 const check = (condition, message) => { if (!condition) throw new Error(message) }
+// A hard break ends its line by itself; only the soft breaks are read from where the page put each
+// grapheme. WebKit gives a newline's own box the next line's top, so reading it too added an empty
+// line after each one (#709).
 function nativeLines(element, text) {
   element.textContent = text + (text.endsWith('\n') ? '\u200b' : '')
-  const node = element.firstChild, lines = new Map()
+  const node = element.firstChild, lines = []
   if (!node) return ['']
+  let line = null, top = null
   for (const { segment, index } of graphemeSegments(element.textContent)) {
+    if (segment === '\n') {
+      lines.push(line ?? '')
+      line = null
+      continue
+    }
     const range = document.createRange(); range.setStart(node, index); range.setEnd(node, index + segment.length)
     const boxes = [...range.getClientRects()]
     const rect = boxes.filter(box => box.height && box.width).at(-1) || boxes.filter(box => box.height).at(-1) || range.getBoundingClientRect()
-    lines.set(rect.top, (lines.get(rect.top) || '') + segment)
+    if (line !== null && rect.top !== top) {
+      lines.push(line)
+      line = null
+    }
+    line = (line ?? '') + segment
+    top = rect.top
   }
-  return [...lines.values()].map(value => value.replace(/\n$/, '').replace(/\u200b$/, ''))
+  lines.push(line ?? '')
+  return lines.map(value => value.replace(/\u200b$/, ''))
 }
 
 export function runTextLayoutProbe(expected) {

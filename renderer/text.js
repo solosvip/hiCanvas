@@ -1,4 +1,4 @@
-import { fontMetrics, lineBaseline, measureText } from './text-measure.js'
+import { fontMetrics, lineBaseline, measureText, textEngine } from './text-measure.js'
 import { wrapText } from './text-wrap.js'
 import { HEADING_MARGIN, HEADING_SCALE, lineTextRuns, richTextRuns, runFace, sameMetrics, splitByDirection } from './text-runs.js'
 import { bidiLevels, hasRightToLeft, visualOrder } from './text-bidi.js'
@@ -29,18 +29,23 @@ export function measureRuns(runs, { size, font = 'sans', weight, style }, offset
   return width
 }
 
-// Chromium draws outside list markers from the list font's ascent, next to the
-// baseline of the item's first line. Number markers have a line box of their own
-// and digits of equal width.
+// Outside list markers stand by the baseline of the item's first line, sized from
+// the list font's ascent. Chromium takes its whole-pixel ascent and keeps to whole
+// pixels; WebKit takes it as it is, half of it above the baseline, and sets the mark
+// off the text by two thirds of the rounded ascent and 7 px (32 samples, #709).
+// Number markers have a line box of their own and digits of equal width.
 function placeMarker(marker, indents, line, size, font) {
   const left = indents.slice(0, marker.depth).reduce((sum, value) => sum + value, 0)
-  const metrics = fontMetrics({ font, size }), baseline = line.top + line.baseline
+  const metrics = fontMetrics({ font, size }), baseline = line.top + line.baseline, { ascent } = metrics
   if (marker.kind === 'decimal') {
     const height = size * LINE_HEIGHT, width = measureText(`${marker.text} `, { font, size, tabular: true }).width
     return { kind: 'decimal', text: marker.text, x: left - width, top: baseline - lineBaseline(height, metrics), baseline: lineBaseline(height, metrics), width, height, size }
   }
-  const third = Math.floor(metrics.ascent * 2 / 3), side = Math.floor((third + 1) / 2)
-  return { kind: marker.kind, x: left - third - 7, top: baseline - metrics.ascent + Math.floor(3 * (metrics.ascent - third) / 2), side }
+  if (textEngine() === 'webkit') {
+    return { kind: marker.kind, x: left - Math.floor(Math.round(ascent) * 2 / 3) - 7, top: baseline - ascent / 2, side: (ascent * 2 / 3 + 1) / 2 }
+  }
+  const third = Math.floor(ascent * 2 / 3), side = Math.floor((third + 1) / 2)
+  return { kind: marker.kind, x: left - third - 7, top: baseline - ascent + Math.floor(3 * (ascent - third) / 2), side }
 }
 
 // All lengths are unscaled CSS pixels. Bounds apply shape scale exactly once.
@@ -87,12 +92,16 @@ export function layoutText(text, options = {}) {
 // that box whatever the alignment, and right-to-left text ends at its right.
 export function placeLines(layout, { left = 0, right, top = 0, align, fit = false }) {
   const side = align?.startsWith('middle') ? 'middle' : align?.startsWith('end') ? 'end' : 'start'
-  const box = fit && !layout.lines.some(line => line.wrapped) ? Math.min(right - left, layout.w) : right - left
-  const boxLeft = side === 'start' ? left : side === 'end' ? right - box : (left + right - box) / 2
+  // WebKit's page rounds the widths of a label and its lines up to 64ths of a unit, and
+  // centres them down to 64ths: a picture of it starts where it does (#709).
+  const inLayoutUnits = fit && textEngine() === 'webkit'
+  const up = value => inLayoutUnits ? Math.ceil(value * 64 - 1e-6) / 64 : value, down = value => inLayoutUnits ? Math.floor(value * 64 + 1e-6) / 64 : value
+  const box = fit && !layout.lines.some(line => line.wrapped) ? Math.min(right - left, up(layout.w)) : right - left
+  const boxLeft = side === 'start' ? left : side === 'end' ? right - box : down((left + right - box) / 2)
   return layout.lines.map(line => {
     const towardsLeft = (side === 'end') === (line.direction === 'rtl')
     const x = line.list ? boxLeft + line.indent
-      : side === 'middle' ? (left + right - line.alignWidth) / 2
+      : side === 'middle' ? boxLeft + down((box - up(line.alignWidth)) / 2)
         : towardsLeft ? boxLeft : (side === 'end' ? right : boxLeft + box) - line.alignWidth
     return { ...line, left: x, top: top + line.top, ...(line.markers && { markers: line.markers.map(marker => ({ ...marker, x: boxLeft + marker.x, top: top + marker.top })) }) }
   })

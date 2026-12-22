@@ -15,6 +15,16 @@ const VIEW = { width: 1280, height: 800 }
 // cut short one column at the cut (up to 108) — the last kept letter's joining stroke runs past
 // its width; the page draws it whole, the export's clip cuts it. Notes and the unknown embed ≤16.
 const EXPORT_ONLY_LIMITS = { max: 112, over: 3 }
+// Measured in WebKit 2026-12-22 (#709), both themes: what is left where its SVG text cannot be
+// its page's to the pixel. Of formatted text 87 pixels: on the page the outline of a round
+// letter takes the edge off the line under it. Of a right-to-left label 15.
+const TEXT_LIMITS = { max: 110, over: 60 }
+const TEXT_REGION_LIMITS = { '格式': { max: 215, over: 110 }, '从右往左': { max: 130, over: 25 } }
+// A Hebrew run in a mixed line lands a pixel aside, turned letters are smoothed otherwise,
+// and a right-to-left name is cut by ranges that end on whole pixels.
+const REGION_LIMITS = { '多种文字': { max: 230, over: 4000 }, '转过': { max: 210, over: 900 }, '从右往左': { max: 255, over: 100 } }
+// Its box shadows are a few levels darker than the old engine's readings.
+const SHADOW_TOLERANCE = 7
 
 // Pixels of the window, of real exports and of the legacy board, side by side.
 export async function detailsSmoke(target, output) {
@@ -42,7 +52,11 @@ export async function detailsSmoke(target, output) {
     await evaluate("document.head.append(Object.assign(document.createElement('style'),{textContent:'body > :not(#canvas):not([data-details-export]){visibility:hidden}'}));document.querySelector('#canvas').focus();void 0")
     await delay(300)
   }
-  const camera = async (x, y, z) => { await evaluate(`window.__HICANVAS_RENDERER_PREVIEW__.resetCamera({x:${x},y:${y},z:${z}});void 0`); await flush() }
+  let zoomed = 1
+  const camera = async (x, y, z) => {
+    zoomed = z
+    await evaluate(`window.__HICANVAS_RENDERER_PREVIEW__.resetCamera({x:${x},y:${y},z:${z}});void 0`); await flush()
+  }
   // A picture of the board laid over the page, so that both go through one capture.
   async function exported(name, theme, format, scale, shown = 2) {
     const done = await evaluate(`(async()=>{
@@ -58,8 +72,9 @@ export async function detailsSmoke(target, output) {
     return { ...done, image }
   }
   const uncover = () => evaluate("document.querySelector('[data-details-export]')?.remove();void 0")
-  function compare(label, a, b, regions, { max, over = 0, floor = 16 }) {
+  function compare(label, a, b, regions, limits, own = {}) {
     for (const [name, x0, y0, x1, y1] of regions) {
+      const { max, over = 0, floor = 16 } = own[name] || limits
       let worst = 0, count = 0, where
       for (let y = y0 * a.scale; y < y1 * a.scale; y++) for (let x = x0 * a.scale; x < x1 * a.scale; x++) { const d = apart(a.at(x, y), b.at(x, y)); if (d > worst) { worst = d; where = [x / a.scale, y / a.scale] } if (d > floor) count++ }
       results.compared.push([`${label} ${name}`, worst, count])
@@ -107,7 +122,8 @@ export async function detailsSmoke(target, output) {
       // Along a line through the straight stem of an "l": what lies beside it.
       const stem = (image, y, x0, x1, ink = inks.letter) => {
         const row = Array.from({ length: x1 - x0 }, (_, i) => image.at(x0 + i, y)), dark = row.map((value, i) => apart(value, rgb(ink)) < 24 ? i : -1).filter(i => i >= 0)
-        check(dark.length > 1, `${theme} 没有找到字：${y}`)
+        // At a zoom of .3 the stem is 2.2 device pixels wide: WebKit may leave one of full ink.
+        check(dark.length > 0, `${theme} 没有找到字：${y}，缩放 ${zoomed}`)
         const run = (from, step) => { let count = 0; for (let i = from + step; i >= 0 && i < row.length; i += step) { if (apart(row[i], board) <= 3) count++; else if (count) break; else if (Math.abs(i - from) > 2) break } return count }
         return [run(dark[0], -1), run(dark.at(-1), 1)]
       }
@@ -129,7 +145,10 @@ export async function detailsSmoke(target, output) {
       check(follow.held === 20 && follow.waited >= outlineRest - 30 && follow.waited < 1000 && follow.unit === `${2 / 4.9}px`, `${theme} 缩放停下才改描边：${JSON.stringify(follow)}`); results.rested = follow.waited; results.restRounds = (results.restRounds || 0) + rounds
       await camera(0, 0, 1); await delay(outlineRest)
       const text = await capture(), regions = [['几何', 98, 98, 402, 262], ['正文', 455, 95, 545, 190], ['放大的正文', 555, 95, 660, 200], ['箭头', 95, 310, 405, 350], ['格式', 722, 62, 1078, 378], ['从右往左', 722, 422, 1078, 618], ['手写与等宽', 102, 422, 398, 618], ['带格式的箭头标签', 95, 680, 1005, 740]]
-      for (const [format, scale] of [['svg', 1], ['png', 2]]) compare(`${theme} 文字 ${format}`, text, (await exported('text', theme, format, scale)).image, regions, { max: 110, over: 800 })
+      for (const [format, scale] of [['svg', 1], ['png', 2]]) {
+        const { image } = await exported('text', theme, format, scale)
+        compare(`${theme} 文字 ${format}`, text, image, regions, TEXT_LIMITS, TEXT_REGION_LIMITS)
+      }
       const plain = await exported('text', theme, 'svg', 1); check(!/text-shadow:(?! *none)/.test(plain.text), '导出不靠文字投影')
       // Whatever the size of the picture, its outline is one unit wide.
       for (const scale of [3]) { const { image } = await exported('text', theme, 'png', scale, scale), seen = stem(image, 178 * scale, 190 * scale, 310 * scale); check(seen.every(count => Math.abs(count - scale) <= 1) && seen.every(Boolean), `${theme} 导出 ${scale} 倍描边 ${seen}`); results.outlines++ }
@@ -156,13 +175,19 @@ export async function detailsSmoke(target, output) {
       const column = (x, from, to) => Array.from({ length: (to - from) * 2 }, (_, i) => cards.at(x * 2, from * 2 + i))
       check(column(900, 200, 375).some(value => apart(value, rgb(reading.card.blankDivider)) <= 4), `${theme} 书签分隔线`)
       await metrics(4)
-      const large = await capture(null, 4), profile = (text, read, label) => text.split(' ').forEach((hex, i) => { const pair = [read(2 * i), read(2 * i + 1)]; near(pair[0].map((value, channel) => Math.round((value + pair[1][channel]) / 2)), hex, `${theme} ${label}投影 ${i / 2}`, 4) })
+      const large = await capture(null, 4), profile = (text, read, label) => text.split(' ').forEach((hex, i) => {
+        const pair = [read(2 * i), read(2 * i + 1)], middle = pair[0].map((value, channel) => Math.round((value + pair[1][channel]) / 2))
+        near(middle, hex, `${theme} ${label}投影 ${i / 2}`, SHADOW_TOLERANCE)
+      })
       profile(reading.shadow.below, d => large.at(2200, 161 * 4 + d), '书签下'); profile(reading.shadow.above, d => large.at(2200, 239 - d), '书签上'); profile(reading.shadow.left, d => large.at(1599 - d, 440), '书签左')
       // A turned card: its shadow still falls straight down on the screen.
       profile(reading.shadow.below.split(' ').slice(0, 10).join(' '), d => large.at(1170 * 4, 590 * 4 + d), '转过的书签下')
       await metrics(2)
       const cardRegions = [['带图', 50, 50, 370, 395], ['没图', 390, 50, 710, 175], ['没资料', 730, 50, 1050, 395], ['只有地址', 390, 210, 710, 285], ['只有图', 50, 420, 370, 760], ['多种文字', 390, 420, 710, 760], ['一行', 730, 420, 1050, 490], ['窄', 730, 510, 870, 735], ['矮', 890, 510, 1030, 605], ['转过', 1080, 420, 1260, 605]]
-      for (const [format, scale] of [['svg', 1], ['png', 2]]) compare(`${theme} 书签 ${format}`, cards, (await exported('cards', theme, format, scale)).image, cardRegions, { max: 120, over: 260 })
+      for (const [format, scale] of [['svg', 1], ['png', 2]]) {
+        const { image } = await exported('cards', theme, format, scale)
+        compare(`${theme} 书签 ${format}`, cards, image, cardRegions, { max: 120, over: 260 }, REGION_LIMITS)
+      }
       await uncover()
 
       // What stands for a missing picture or video, and the shadow of embedded pages.
@@ -192,7 +217,7 @@ export async function detailsSmoke(target, output) {
       const mean = (a, b) => a.map((value, channel) => Math.round((value + b[channel]) / 2))
       reading.shadow.below.split(' ').forEach((hex, i) => {
         const half = [0, 1].map(d => fine.at(120 * 4, 520 * 4 + 2 * i + d))
-        near(mean(...half), hex, `${theme} 没法嵌入的投影 ${i / 2}`, 4)
+        near(mean(...half), hex, `${theme} 没法嵌入的投影 ${i / 2}`, SHADOW_TOLERANCE)
         // A page of the board's own casts none (#512).
         near(mean(...[0, 1].map(d => fine.at(340 * 4, 540 * 4 + 2 * i + d))), themeBoard[theme], `${theme} 嵌入网页下没有投影 ${i / 2}`)
       })
@@ -225,7 +250,7 @@ export async function detailsSmoke(target, output) {
         await load(name, theme)
         const page = await capture(`details-${name}-${theme}`)
         for (const [format, scale] of [['svg', 1], ['png', 2]]) {
-          compare(`${theme} ${name} ${format}`, page, (await exported(name, theme, format, scale)).image, regions, EXPORT_ONLY_LIMITS)
+          compare(`${theme} ${name} ${format}`, page, (await exported(name, theme, format, scale)).image, regions, EXPORT_ONLY_LIMITS, REGION_LIMITS)
         }
         await uncover()
       }

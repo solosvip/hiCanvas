@@ -44,8 +44,9 @@ export async function renderCanvasExport(snapshot, options = {}) {
     // A document that enlarges itself loses the kerning between formats where Chromium
     // 146 draws it on a canvas: for a picture it keeps its own size, the canvas enlarges.
     const shown = format === 'svg' ? size : { ...size, width: size.bounds.w, height: size.bounds.h }
-    const svg = serializeExportScene(scene, shown, { background, theme, media, fontCss, renderToStaticMarkup })
-    const bytes = format === 'svg' ? new TextEncoder().encode(svg) : await exportRaster(svg, size, { document: options.document || globalThis.document, signal })
+    const doc = options.document || globalThis.document, lang = doc?.documentElement?.lang || undefined
+    const svg = serializeExportScene(scene, shown, { background, theme, lang, media, fontCss, renderToStaticMarkup })
+    const bytes = format === 'svg' ? new TextEncoder().encode(svg) : await exportRaster(svg, size, { document: doc, signal })
     signal.throwIfAborted()
     if (bytes.length > CANVAS_EXPORT_LIMITS.bytes) throw renderError('output.fileTooLarge')
     return { ...size, status: 'complete', mime: format === 'svg' ? 'image/svg+xml' : 'image/png', bytes, ...assets.stats, warnings: assets.warnings() }

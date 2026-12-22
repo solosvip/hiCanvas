@@ -2,14 +2,14 @@ import { createElement as h } from 'react'
 import { moveLines, textLayout } from './text.js'
 import { noteLayout } from './note-layout.js'
 import { geoLabelLayout } from './geo-label.js'
-import { svgLines } from './text-svg.js'
+import { onPagePixel, svgLines } from './text-svg.js'
 import { colorPaint, noteLabelPaint, notePaint } from './palette.js'
 import { exportOutline } from './text-outline.js'
 import { plainId } from './export-ids.js'
 
-// The page paints these labels as HTML, whose letters stand on whole pixels of the
-// shape. (An arrow's label is SVG on the page too, and stands where it was laid out.)
-const standing = item => ({ ...item, y: Math.round(item.top + item.baseline) })
+// The page paints these labels as HTML, whose letters stand on its pixels (onPagePixel).
+// (An arrow's label is SVG on the page too, and stands where it was laid out.)
+const standing = item => ({ ...item, y: onPagePixel(item.top + item.baseline) })
 const pageLines = lines => lines.map(line => ({ ...standing(line), ...(line.markers && { markers: line.markers.map(standing) }) }))
 
 export function exportText(shape, records, theme) {

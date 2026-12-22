@@ -33,7 +33,7 @@ export function createExportScene(snapshot, { pageId, ids } = {}) {
   return { snapshot: fixed, records, page, children, included, wrappers, shapes }
 }
 
-export function serializeExportScene(scene, size, { background, theme, media = new Map(), fontCss = '', renderToStaticMarkup } = {}) {
+export function serializeExportScene(scene, size, { background, theme, lang = 'zh-CN', media = new Map(), fontCss = '', renderToStaticMarkup } = {}) {
   const store = { allRecords: () => Object.values(scene.records), get: id => scene.records[id] }
   const defs = [], clipIds = new Map()
   for (const shape of Object.values(scene.records)) if (scene.wrappers.has(shape.id) && shape.type === 'frame') {
@@ -51,7 +51,10 @@ export function serializeExportScene(scene, size, { background, theme, media = n
     return h('g', { key: shape.id, 'data-export-shape': shape.id, transform: `translate(${shape.x} ${shape.y}) rotate(${(shape.rotation || 0) * 180 / Math.PI})`, opacity: shape.opacity ?? 1 }, body, children)
   }
   const b = size.bounds
-  return renderToStaticMarkup(h('svg', { xmlns: 'http://www.w3.org/2000/svg', width: size.width, height: size.height, viewBox: `${b.x} ${b.y} ${b.w} ${b.h}` },
+  // A picture has no page around it to say which Chinese it is: without it WebKit fills
+  // the letters in from a heavier font than the page does (#709).
+  return renderToStaticMarkup(h('svg', { xmlns: 'http://www.w3.org/2000/svg', xmlLang: lang, width: size.width, height: size.height,
+    viewBox: `${b.x} ${b.y} ${b.w} ${b.h}` },
     h('defs', null, fontCss ? h('style', null, fontCss) : null, defs),
     background ? h('rect', { x: b.x, y: b.y, width: b.w, height: b.h, fill: background }) : null,
     visitChildren(scene.page, true), visitChildren(scene.page, false)))
