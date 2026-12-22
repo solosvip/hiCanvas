@@ -9,9 +9,31 @@ import { noteProps } from './note-fixtures.js'
 const check = (condition, message) => { if (!condition) throw new Error(message) }
 const settle = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
 
+// WebKit reports an SVG label's width without its kerning, while it paints it kerned, ink for ink as it
+// paints HTML (#718). So a label's painted width is taken from HTML text in each run's own style, placed
+// where the run is, in one piece (keep-all: WebKit drops the kerning across a place the line could break).
+// A run that does not say where it is makes it NaN.
+function paintedWidth(label) {
+  const runs = [...label.querySelectorAll('tspan')].filter(run => !run.closest('[data-text-outline-copy]'))
+  const edges = runs.map(run => {
+    const style = getComputedStyle(run), span = document.createElement('span')
+    for (const key of ['fontFamily', 'fontSize', 'fontWeight', 'fontStyle', 'fontVariationSettings', 'letterSpacing']) span.style[key] = style[key]
+    Object.assign(span.style, { position: 'fixed', left: '0', top: '0', whiteSpace: 'pre', wordBreak: 'keep-all', textAutospace: 'no-autospace' })
+    span.textContent = run.textContent
+    document.body.append(span)
+    const width = span.getBoundingClientRect().width, x = run.x.baseVal.numberOfItems ? run.x.baseVal.getItem(0).value : NaN
+    span.remove()
+    return [x, x + width]
+  })
+  return Math.max(...edges.map(edge => edge[1])) - Math.min(...edges.map(edge => edge[0]))
+}
+
 export async function runFontProbe() {
   await prepareCanvasFonts(document)
-  const loaded = [...document.fonts].filter(face => face.family.includes('hiCanvas'))
+  // The packaged faces. WebKit also borrows the system's Hebrew and Arabic by name beside the hand-drawn
+  // font (#709), under a family of their own, and a computer without them goes on: not among the 16.
+  const registered = () => [...document.fonts].filter(face => face.family.includes('hiCanvas'))
+  const loaded = registered().filter(face => !face.family.includes('Draw System')), faces = registered().length
   check(loaded.length === 16 && loaded.every(face => face.status === 'loaded'), '本地字体未全部准备好')
   const fixture = await (await fetch('/__renderer_fixture?count=500')).json()
   const records = Object.values(fixture.snapshot.store)
@@ -41,15 +63,18 @@ export async function runFontProbe() {
       const text = host.querySelector(`[data-shape-id="shape:font-${font}-text"] [style*="font-family"]`)
       const arrow = host.querySelector(`[data-shape-id="shape:font-${font}-arrow"] [data-connection-label] tspan`)
       const note = host.querySelector(`[data-shape-id="shape:font-${font}-note"] [data-note-line]`)
-      check(getComputedStyle(text).fontFamily === family && getComputedStyle(arrow).fontFamily === family && getComputedStyle(note).fontFamily === family, `${font}文字/箭头/便签未使用本地字体`)
+      // WebKit reads the names back without their quotes.
+      const named = node => getComputedStyle(node).fontFamily.replaceAll('"', '') === family.replaceAll('"', '')
+      check([text, arrow, note].every(named), `${font}文字/箭头/便签未使用本地字体`)
       const range = document.createRange(); range.selectNodeContents(note)
-      check(Math.abs(range.getBoundingClientRect().width - measureText(note.textContent, { font, size: 22 }).width) < .15, `${font}便签自然宽度与共享测量不符`)
+      const painted = range.getBoundingClientRect().width, shared = measureText(note.textContent, { font, size: 22 }).width
+      check(Math.abs(painted - shared) < .15, `${font}便签自然宽度与共享测量不符：${painted} / ${shared}（${note.textContent}）`)
       context.font = `20px ${family}`
       widths[font] = context.measureText('AV ffi').width
       for (const id of [`shape:font-${font}-arrow`, `shape:font-${font}-tab`]) {
         const label = getConnectionGeometry(store.get(id)).label
-        const painted = host.querySelector(`[data-shape-id="${id}"] [data-connection-label]`).getBoundingClientRect()
-        check(Math.abs(painted.width - label.bounds.w) < .15, `${font}箭头标签的自然宽度与共享外框不一致：${id} ${painted.width} / ${label.bounds.w}`)
+        const painted = paintedWidth(host.querySelector(`[data-shape-id="${id}"] [data-connection-label]`))
+        check(Math.abs(painted - label.bounds.w) < .15, `${font}箭头标签的自然宽度与共享外框不一致：${id} ${painted} / ${label.bounds.w}`)
       }
     }
     check(new Set(Object.values(widths)).size === 4, '四套字体未呈现各自的实际字形宽度')
@@ -57,7 +82,7 @@ export async function runFontProbe() {
     // labels above use natural glyph widths, without letter-spacing estimates.
     renderer.setCamera({ x: 10, y: 20, z: 2 }); await settle()
     await prepareCanvasFonts(document)
-    check([...document.fonts].filter(face => face.family.includes('hiCanvas')).length === canvasFontFaces.length, '换视角重复登记字体')
+    check(registered().length === faces, '换视角重复登记字体')
     return { localFaces: loaded.length, fourTextFamilies: true, fourArrowFamilies: true, fourNoteFamilies: true, noteNaturalWidths: true, arrowNaturalWidthsAndTabs: true, widths, preparationIsShared: true }
   } finally { renderer.unmount(); host.remove() }
 }

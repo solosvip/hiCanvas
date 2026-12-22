@@ -178,8 +178,10 @@ try {
   await shell.pressAlert(skill.change)
   await until(async () => panels().length, count => count === 4, '再换一次目录的面板')
   assert.deepEqual(panels()[3].answer, { cancel: true })
-  // Cancelled, as in Electron (desktop/skill-setup.mjs): the Skill left where it is, counted skipped until the app next opens.
-  assert.equal((await until(skillStatus, status => status.status !== 'installed', '在面板里取消')).status, 'deferred')
+  // Cancelled (desktop/skill-setup.mjs, #647): the Skill left where it is and still said to be deployed.
+  await new Promise(resolve => setTimeout(resolve, 500))
+  const kept = await skillStatus()
+  assert.deepEqual([kept.status, kept.directory], ['installed', moved], '在面板里取消后 Skill 的状态变了')
   assert.ok(existsSync(join(moved, 'hicanvas', 'SKILL.md')), '取消后 Skill 不在原处了')
 
   // New windows: none in the app; a web address goes to the browser, told here rather than opened; any

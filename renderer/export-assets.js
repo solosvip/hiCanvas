@@ -1,4 +1,6 @@
 import { canvasFontFaces } from './fonts/manifest.js'
+import { canvasFaceWeight, drawSystemFaces } from './font-families.js'
+import { textEngine } from './text-measure.js'
 import { richTextRuns } from './text-runs.js'
 import { CANVAS_EXPORT_LIMITS, exportSize } from './export-bounds.js'
 import { renderError, renderFault } from './words.js'
@@ -175,7 +177,10 @@ export function createExportAssets({ document: doc, signal, readAsset = readResp
       const rules = []
       for (const face of canvasFontFaces) if (families.has(face.key)) {
         const url = await load(face.url, true)
-        rules.push(`@font-face{font-family:"${face.family}";font-weight:${face.weight};font-style:${face.style};src:url("${url}") format("woff2");}`)
+        rules.push(`@font-face{font-family:"${face.family}";font-weight:${canvasFaceWeight(face)};font-style:${face.style};src:url("${url}") format("woff2");}`)
+      }
+      if (families.has('draw') && textEngine() === 'webkit') for (const { family, weight, style, source, unicodeRange } of drawSystemFaces) {
+        rules.push(`@font-face{font-family:"${family}";font-weight:${weight};font-style:${style};src:${source};unicode-range:${unicodeRange};}`)
       }
       return rules.join('\n')
     },

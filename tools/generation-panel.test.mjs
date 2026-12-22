@@ -5,7 +5,7 @@ import { createElement as h } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { UiRoot } from '../ui/kit/index.js'
 import { UiLanguage } from '../ui/language.js'
-import { GenerationPanel, sends } from '../ui/generation-panel.js'
+import { GenerationPanel, keysToPrompt, sends } from '../ui/generation-panel.js'
 import { placeGenerationPanel } from '../ui/generation-panel-place.js'
 import { createImageGeneration, followSettingsModels } from '../src/new-editor/image-generation.js'
 import { creationFixture } from './creation-test-fixture.mjs'
@@ -142,6 +142,17 @@ test('面板画出来：模型、参考图、提示词、状态和「生成」�
       assert.equal(sends(key(more)), false)
     }
   } finally { f.close() }
+})
+
+// #712: the prompt cannot be used while it is being sent, and the page takes the keys from it.
+test('没发出去：焦点回到提示词框，接着打的字不会变成画板的工具快捷键；已经点到别处就不抢 (#712)', () => {
+  const focused = [], page = { body: {} }, prompt = { focus: options => focused.push(options) }
+  const form = { ownerDocument: page, querySelector: name => name === 'textarea' ? prompt : null }
+  for (const active of [page.body, null]) { page.activeElement = active; keysToPrompt(form) }
+  assert.deepEqual(focused, [{ preventScroll: true }, { preventScroll: true }])
+  for (const active of [{}, prompt]) { page.activeElement = active; keysToPrompt(form) }
+  keysToPrompt(null)
+  assert.equal(focused.length, 2)
 })
 
 // #446: the settings read the models their own way; a change there has the panel's list read again.
