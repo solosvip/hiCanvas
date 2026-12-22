@@ -88,7 +88,7 @@ export async function walkReadings(manifest, open) {
   const adjusted = (reading, old, theme) => { const copy = structuredClone(reading); part.adjust?.(copy, old, theme); return copy }
   return walk(theme => open({ url: `${manifest.base}/?conversation=${manifest.boards[theme]}&lang=zh-cn`, base: manifest.base,
     ready: `!!document.querySelector(${JSON.stringify(part.ready)})`, key: `${manifest.part}-${theme}`,
-    pages: Boolean(part.pages || part.content), desktop: Boolean(part.desktop) }), (driver, theme) => part.read(driver, { theme }), {
+    pages: Boolean(part.pages || part.content) }), (driver, theme) => part.read(driver, { theme }), {
     compare: (actual, theme) => differences(adjusted(withoutFace(actual), false, theme), adjusted(readings[theme], true, theme)),
     refuses: url => part.refuses?.some(page => page instanceof RegExp ? page.test(url) : page === url),
   })
@@ -105,7 +105,7 @@ export async function walkEnglish(manifest, open) {
     try {
       const driver = await open({ url: `${manifest.base}/?conversation=${board}&lang=en`, base: manifest.base,
         ready: `!!document.querySelector(${JSON.stringify(part.ready)})`, ...part.width && { width: part.width, height: 800 },
-        key: `english-${id}`, pages: Boolean(part.pages || part.content), desktop: Boolean(part.desktop) })
+        key: `english-${id}`, pages: Boolean(part.pages || part.content) })
       try {
         const walked = englishWalk(driver, { name: id, shots: manifest.shots })
         await walked.probe()

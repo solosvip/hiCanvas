@@ -48,7 +48,7 @@ export PATH="/opt/homebrew/opt/node@24/bin:$PATH"
 
 `npm test` 包含宿主、资源授权及卸载回归。`tools/check.mjs` 同时检查工作区和暂存区，拦截画板直接访问内容 DOM、旧 srcdoc 回退及两个构造入口之外的来源权限。画板响应禁止被 iframe 嵌入，生成 HTML/SVG 资源使用响应级沙箱；父接口的来源检查保持不变。`npm run renderer:smoke` 先执行真实 Electron 浏览器安全门禁，再运行渲染回归；也可只运行 `node tools/content-host-smoke.mjs`。它使用 `.scratch/` 合成资料和独立后台窗口，使用固定隔离路径，检查网页、影片、幻灯片脚本、父窗口／存储／兄弟访问、document.domain、第三来源脚本，以及真实写接口的服务端拒绝计数。证据在 `.scratch/content-host-smoke/`。复用已安装的项目 Electron，不下载浏览器；云端普通 `npm run check` 不自动运行此浏览器门禁。
 
-桌面打包安全门禁：先完成 `npm run build` 和 `npm run desktop:bundle`，登记专用端口后，运行 `HICANVAS_DESKTOP_SECURITY_PORT=43398 HICANVAS_TEST_ELECTRON_ZIP=/已有缓存ZIP的目录 node tools/content-desktop-smoke.mjs`。缓存中须有项目锁定版本的 `electron-v版本-darwin-arm64.zip`，工具不下载运行时。它重新打出 ASAR 测试包，启动正式桌面入口、preload 与打包服务；资料和配置全部隔离，只在输出边界截获系统协议注册、显示窗口和错误弹框，保留生产窗口安全配置及 IPC。随机实例、直接 HTML/SVG、重定向和画板被嵌入都跑同一组攻击；证据在 `.scratch/content-desktop-smoke/`。此测试包不作发行签名，发行签名与用户真实 MCP 操作另行验收。这项门禁只认 Electron 的包，随 #624 拿掉 Electron 一起删；同一套攻击（`tools/content-host/probe.js`）改在 Swift 外壳的真窗口里跑，进外壳检查 `shell`，等 #654（外壳里内容页载不出来）修好一起加上。
+同一套内容攻击（`tools/content-host/probe.js`：网页、影片、幻灯片和直接打开的 HTML／SVG，连同重定向和画板被嵌入）还在 Swift 外壳的真窗口里跑，进外壳检查 `shell`（#654）。
 
 实例通道的原生回归：在占用白板登记专用端口后运行 `HICANVAS_CHANNEL_PORT=43396 node tools/content-channel-smoke.mjs`（按登记替换端口，可用 `HICANVAS_TEST_ELECTRON` 复用已有运行时）。它使用合成画板操作旧影片工具栏，并验证新渲染宿主、重载和共用启动请求；证据在 `.scratch/content-channel-smoke/`。消息接受四个播放命令、截图、影片导出、编辑会话命令及纯值状态，普通消息单条最多4 KiB、每秒最多60条请求及120条普通回复/状态、同时最多32个请求；握手与普通播放请求最多3秒。合法匹配的导出阶段、二进制结果、编辑状态／整页结果和结束回执有各自的每请求保留额度，避免垃圾消息挤掉在途结果；未知、迟到消息继续占普通额度。时间轴合并高频定位并保留最后位置，取消会撤回未执行请求，已开始的播放操作由暂停命令停止。既有仅实现 cowart-film 消息的影片保留一条严格绑定窗口与来源、校验字段和额度的状态兼容入口；控制和导出命令仍走Port。
 
@@ -123,7 +123,7 @@ node tools/data-compat-check.mjs --copy "$PWD/.scratch/<副本文件夹>"
 
 ## Mac 桌面应用
 
-Apple 芯片 Mac 可直接打开 `hiCanvas.app`，画板、模型设置、图片结果、HTML、影片和幻灯片沿用同一套界面。应用自带运行环境，使用者无需另装 Node。关闭窗口后可点击 Dock 图标重开；关闭窗口或退出应用后，已提交的任务仍由本机服务继续处理。菜单与操作默认使用简体中文。
+Apple 芯片、macOS 26 的 Mac 可直接打开 `hiCanvas.app`，画板、模型设置、图片结果、HTML、影片和幻灯片沿用同一套界面。应用自带运行环境，使用者无需另装 Node。关闭窗口后可点击 Dock 图标重开；关闭窗口或退出应用后，已提交的任务仍由本机服务继续处理。菜单与操作默认使用简体中文。
 
 装上另一个版本（升级或退回）再打开应用时，如果上一版的后台还在跑，应用先请它退出：它不再接新请求，做完手上的生图、写进画板后才退，应用等它退干净再起自己这一版的后台，期间窗口晚一点出现。0.0.318 及更早的后台不会等，正好在发送中的生图会标为“已中断”。端口上在跑的程序认不出是 hiCanvas 的后台时（比如开发时的 Vite 服务）不停它，照旧沿用；这一版还没构建、起不来时也不停旧的。MCP 启动时只把比自己旧的后台换掉，遇到更新的照旧沿用。
 
@@ -136,9 +136,11 @@ npm run desktop:pack
 
 打包先过发版闸门（`tools/release-gate.mjs`，#338），不满足就不打包：代码都已提交；本机真机检查在这份代码上全部通过过一次（`npm run check:native -- --where local --all`，全部通过时记下当时每个文件版本的指纹，代码一变就对不上）；云端在当前提交上的检查全部通过。Claude Code 会话里手动 `gh release create` 也先过同一道闸门（`tools/merge-guard.mjs`）。
 
-产物为 `build/desktop/hiCanvas-darwin-arm64/hiCanvas.app` 与 `build/hiCanvas-版本号-mac-arm64.zip`。签名使用 `Developer ID Application: Feng Shu (5QS2RDW5AK)`；没有该证书时停止打包，不生成未签名交付物。本机试用包未做公证和自动更新。`npm run check` 包含桌面服务/MCP 代码的独立打包检查，实际 `.app` 的签名和启动需在 Mac 上验证；打包命令最后自动运行 `npm run desktop:smoke`，使用隔离资料、本机模拟生图接口和应用自带 MCP 冷启动服务，断言脱离源码运行、占位排版、断开后生成与画板恢复。
+产物为 `build/swift/hiCanvas.app` 与 `build/swift/hiCanvas-版本号-mac-arm64.zip`。签名使用 `Developer ID Application: Feng Shu (5QS2RDW5AK)`；没有该证书时停止打包，不生成未签名交付物。本机试用包未做公证和自动更新。`npm run check` 包含桌面服务/MCP 代码的独立打包检查，实际 `.app` 的签名和启动需在 Mac 上验证；打包命令最后自动用 `tools/smoke-desktop.mjs` 试包里的 MCP：使用隔离资料、本机模拟生图接口和应用自带 MCP 冷启动服务，断言脱离源码运行、占位排版、断开后生成与画板恢复。
 
-应用菜单「第三方许可声明…」打开随包的声明：每个打进应用的软件包的名称、版本、许可、源码地址和许可原文，加上 `LICENSE`、`licenses/` 里的原文、包源码里带的版权声明，以及 Electron 和 Chromium 自己的许可。声明在打包时生成：`npm run build` 记下网页用到的文件（`build/bundled-web-files.json`），`npm run desktop:bundle` 加上桌面、服务、MCP 和内容脚本用到的文件，按锁定的版本写出 `build/third-party-licenses/`，打包时放进应用的 `Contents/Resources/third-party-licenses/`。
+外壳是 Swift 的 release 构建（ADR 0025，#620），`Contents/Resources/app/` 是打好的画板页面、后台服务、MCP、技能和字体，`Contents/Resources/node/` 是 Node 官网的 24 版官方构建（版本和 SHA-256 锁在 `tools/bundled-node.mjs`，第一次打包时下载到 `~/Library/Caches/hiCanvas-pack/`，可用 `HICANVAS_PACK_CACHE` 换位置，下载时核对官网的 SHASUMS256.txt，每次打包都再核对一遍），后台服务和 `hicanvas-mcp` 启动器都用它。外壳和 Node 都用项目的 Developer ID 签名、开强化运行时，只有 Node 另有即时编译的权限（`desktop/mac/node.entitlements`）。
+
+应用菜单「第三方许可声明…」打开随包的声明：每个打进应用的软件包的名称、版本、许可、源码地址和许可原文，加上 `LICENSE`、`licenses/` 里的原文、包源码里带的版权声明，以及随包带的 Node 的许可；网页内核是系统自带的 WebKit，不在应用里。声明在打包时生成：`npm run build` 记下网页用到的文件（`build/bundled-web-files.json`），`npm run desktop:bundle` 加上桌面、服务、MCP 和内容脚本用到的文件，按锁定的版本写出 `build/third-party-licenses/`，打包时放进应用的 `Contents/Resources/third-party-licenses/`。
 
 许可核对表是 `tools/third-party-reviewed.json`，一个包一行，记许可和许可原文的指纹。检查用的开发工具 playwright-core（Apache-2.0，#618）也登记在里面：它不打进应用，登记只为记下核对过它的许可；它下载的 WebKit 留在 Playwright 自己的缓存里。新增依赖、许可变了、原文变了、缺原文、缺源码地址、MPL 的包没写这个版本的源码地址，`npm run check` 和打包都会报红，并给出核对后该登记的那一行；先读许可原文再登记。`text` 指明包里没有的原文，`declared` 记包里写法不标准的许可名，`source` 指明源码地址（`{version}` 换成版本号），`embeds` 列出已经编进这个包里的别的包。
 
@@ -169,9 +171,9 @@ npm run desktop:pack
 
 `open_conversation` 的 `openWindow: true` 或 `open_canvas` 会在已安装的 hiCanvas 应用中打开目标画板。未安装桌面应用时使用浏览器；多 Agent 操作仍按各自的 `conversationId` 隔离。自定义安装位置可设置 `HICANVAS_DESKTOP_APP`。
 
-### Swift 外壳（开发中，#375）
+### 外壳：Swift＋系统 WebKit（#375）
 
-桌面外壳正在从 Electron 换成 Swift＋系统 WebKit（ADR 0025），代码在 `desktop/mac/`，需要 macOS 26 和 Xcode 命令行工具。外壳只管窗口、菜单和系统的事（对话框、选文件夹、剪贴板），其余交给 `desktop/helper.mjs`：外壳用 Node 起它，双方在它的标准输入输出上一行一条 JSON 对话，两边都能问对方。页面经 `window.hiCanvasDesktop` 调外壳（设置里的「AI 接入」、告诉外壳界面语言），外壳只接受它自己打开的本机服务页面的调用。开发时：
+桌面外壳是 Swift＋系统 WebKit（ADR 0025），代码在 `desktop/mac/`，需要 macOS 26 和 Xcode 命令行工具。外壳只管窗口、菜单和系统的事（对话框、选文件夹、剪贴板），其余交给 `desktop/helper.mjs`：外壳用 Node 起它，双方在它的标准输入输出上一行一条 JSON 对话，两边都能问对方。页面经 `window.hiCanvasDesktop` 调外壳（设置里的「AI 接入」、告诉外壳界面语言），外壳只接受它自己打开的本机服务页面的调用。开发时：
 
 ```sh
 npm run build                       # 画板页面
@@ -184,8 +186,6 @@ swift test --package-path desktop/mac
 开发版只用 `.scratch/swift-shell/` 下自己的资料和设置目录、自己的技能目录（`skill-home/`，经 `HICANVAS_SKILL_HOME`，不往你的 AI 工具里部署）、`127.0.0.1:43238` 上自己的后台（`HICANVAS_SWIFT_SHELL_PORT` 可换端口），不接 hicanvas: 链接，不碰已安装应用的资料和后台。仓库在「文稿」里，开发版第一次打开时系统会问一次能否访问「文稿」文件夹；有项目签名证书时开发版用它签名，之后重新构建不再问。
 
 外壳检查（#621）：`npm run check:native -- --only shell,shell-input` 用开发版外壳本身跑（`tools/renderer-preview/shell-check.mjs` 和 `shell-input-check.mjs`，合成画板和起外壳的部分两项共用 `shell-board.mjs`）：检查自己构建一份开发版，在 `HICANVAS_SHELL_PORT`、`HICANVAS_SHELL_INPUT_PORT` 上起合成画板的服务，经外壳的控制口（`tools/shell-control.mjs`，外壳那边是 `desktop/mac/Sources/hiCanvas/Control*.swift`）发鼠标键盘、滚轮、捏合和输入法组字，像访达那样拖文件进来，点菜单、读窗口和截图。shell 看 hicanvas: 链接打开画板、窗口位置和标题、页面和外壳之间的桥、内容页（网页、影片、幻灯片）在外壳窗口里载得出来且内容攻击全套越不了界（`tools/content-host/attack-pages.mjs`，#654）、菜单、外壳在画板窗口上弹的对话框（「AI 接入」，复制接入指令、换 Skill 目录）、页面交出文件时问存哪、新窗口和交给浏览器的网址、⌘P 打印（#644：只存成 `.scratch` 里的 PDF，核对在画板窗口上、一页、竖放、不是白纸）、⌘Q 和 ⌘W 前先存好画板；shell-input 看中文输入法组字、编辑和视图菜单的快捷键（画板上和文字框里，含 ⌘=）、滚轮平移和缩放、触控板捏合，以及画板上的复制粘贴（#635：⌘C／菜单「复制」再 ⌘V／菜单「粘贴」贴回形状，⌘V 贴进别的应用放上的字、带格式的字、图片、网址，⌘⇧V 只贴字，右键菜单「粘贴」；页面始终不自己读剪贴板、不弹 WebKit 的「粘贴」小按钮，没人按时外壳不替页面粘贴），别的应用从画板复制拿到什么（字、HTML，⌘⇧C 的图片），从访达拖文件进窗口（图片以松手处为中心、两张排一行，不能用的文件不放），按 Tab 能走到按钮和形状上的链接（#688：画板窗口和许可窗口开了 `tabFocusesLinks`，WebKit 默认只停在输入框上）。控制口只在开发版（debug 构建）里，用 `HICANVAS_SHELL_CONTROL=1` 打开；打开时外壳不进 Dock、不抢前台，窗口透明、点击穿透，页面存储只在内存里，出错不弹框、报给检查；剪贴板换成外壳自己的私有剪贴板，不碰用户的；存储和选文件夹面板由系统另起进程画、控制口够不着，所以不弹出，改成报给检查、按检查事先给的答案回答，不碰用户的文件夹；交给浏览器的网址只报给检查，不真打开；打印也不弹系统打印面板、不发到打印机，只按检查给的位置存成 PDF；崩溃时直接结束（退出码 128＋信号），系统不留崩溃报告、不在用户屏幕上弹「意外退出」的框。外壳的 Info.plist（`tools/swift-shell.mjs` 的 `infoPlist`，开发版和正式包共用）给 App Transport Security 开了一个例外：只许明文 http 连 `localhost` 及其子域名，内容页的来源 `<随机>.localhost:<端口>` 才载得出来（#654）；`*.localhost` 只解析到本机回环。正式包是 release 构建，里面没有控制口：打包时（`tools/pack-swift.mjs`）和云端「Swift 外壳」都用 `node tools/shell-control.mjs --absent <外壳程序>` 核对。这两项只在本机 Mac 上跑。
-
-打包 Swift 版（#620）：`npm run desktop:pack-swift`，和 Electron 版一样先过发版闸门、最后用 `tools/smoke-desktop.mjs` 试包里的 MCP。产物为 `build/swift/hiCanvas.app` 与 `build/swift/hiCanvas-版本号-mac-arm64.zip`，需要 macOS 26：外壳是 Swift 的 release 构建，`Contents/Resources/app/` 是和 Electron 版同样打好的画板页面、后台服务、MCP、技能和字体，`Contents/Resources/node/` 是 Node 官网的 24 版官方构建（版本和 SHA-256 锁在 `tools/bundled-node.mjs`，第一次打包时下载到 `~/Library/Caches/hiCanvas-pack/`，可用 `HICANVAS_PACK_CACHE` 换位置，下载时核对官网的 SHASUMS256.txt，每次打包都再核对一遍），后台服务和 `hicanvas-mcp` 启动器都用它。外壳和 Node 都用项目的 Developer ID 签名、开强化运行时，只有 Node 另有即时编译的权限（`desktop/mac/node.entitlements`）；没做公证。许可声明的「运行环境」列 Node 的许可，网页内核是系统自带的 WebKit。
 
 ## 添加自己的生图模型
 

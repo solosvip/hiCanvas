@@ -9,7 +9,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import { workspaceIdentity } from '../mcp/connection.mjs'
 
-const app = resolve(process.argv[2] || 'build/desktop/hiCanvas-darwin-arm64/hiCanvas.app')
+const app = resolve(process.argv[2] || 'build/swift/hiCanvas.app')
 const root = await mkdtemp(join(tmpdir(), 'hicanvas-app-smoke-'))
 const projectDir = join(root, 'project')
 const canvasDir = join(projectDir, 'canvas')
@@ -49,7 +49,7 @@ async function api(path, method = 'GET', body) {
   return response.json()
 }
 try {
-  await connect() // 服务必须从签名 .app 内的 app.asar 冷启动，不能借用源码或全局 Node。
+  await connect() // 服务必须从签名 .app 内的文件冷启动，不能借用源码或全局 Node。
   assert.equal((await client.listTools()).tools.length, 17)
   assert.equal((await api('/api/health')).workspace, workspaceIdentity(canvasDir))
   const page = await fetch(baseUrl)
@@ -106,7 +106,7 @@ try {
     if (health.workspace === workspaceIdentity(canvasDir)) {
       const pid = execFileSync('/usr/sbin/lsof', ['-t', `-iTCP:${port}`, '-sTCP:LISTEN'], { encoding: 'utf8' }).trim()
       const command = execFileSync('/bin/ps', ['-p', pid, '-o', 'command='], { encoding: 'utf8' }).trim()
-      // Electron's app runs it on its own executable, the Swift app (#620) on the Node in its resources.
+      // The app runs it on the Node in its resources (#620).
       if (command.startsWith(join(app, 'Contents') + '/')) process.kill(Number(pid), 'SIGTERM')
     }
   } catch { /* 启动失败时服务可能不存在 */ }
