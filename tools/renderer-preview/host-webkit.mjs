@@ -88,6 +88,12 @@ const agent = async (path, method, body) => (await fetch(`${manifest.base}/api/a
       report[text.startsWith('Failed to load resource: ') ? 'failedLoads' : 'errors'].push(text)
     })
     playwright.on('pageerror', error => report.errors.push(String(error).slice(0, 500)))
+    // Which request each error status answered, for the report (#711): the console does not say.
+    report.answers = []
+    playwright.on('response', response => {
+      if (response.status() < 400) return
+      report.answers.push(`${response.status()} ${response.request().method()} ${new URL(response.url()).pathname}`)
+    })
     const count = selector => run(`document.querySelectorAll(${JSON.stringify(selector)}).length`)
     const tools = { page, run, until, wait, api, beside }
     const place = selector => run(`(r => r && [Math.round(r.left), Math.round(r.top)])(
@@ -372,12 +378,16 @@ const agent = async (path, method, body) => (await fetch(`${manifest.base}/api/a
     // The board deleted elsewhere while it is open (H16): the new editor hears it at once and the
     // start page says so.
     const home = () => run(`document.querySelector('.hc-board-home h1')?.textContent ?? null`)
+    const after = []
+    playwright.on('request', request => after.push(`${request.method()} ${new URL(request.url()).pathname}`))
     const deleted = await fetch(`${manifest.base}/api/conversations/${manifest.board}`, {
       method: 'DELETE', body: JSON.stringify({ expectedRevision: (await api('/api/canvas')).revision }),
       headers: { 'x-hicanvas-client': '1', 'content-type': 'application/json' },
     })
     if (!deleted.ok) throw new Error(`删除画板没成功：${deleted.status}`)
     report.deleted = { home: await until(home, Boolean, '删除后回到起始页', 5000), editor: await count('.hicanvas-new-editor') }
+    await wait(3000)
+    console.log('宿主检查取证', JSON.stringify({ after, answers: report.answers }))
   } catch (error) { report.error = String(error?.stack || error) }
   await browser.close()
   writeFileSync(join(manifest.output, 'report.json'), JSON.stringify(report, null, 2))
