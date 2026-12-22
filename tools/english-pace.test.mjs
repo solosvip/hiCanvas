@@ -39,6 +39,15 @@ test('英文排版检查的等待：页面忙完就走，按住鼠标时和很�
   assert.deepEqual(sent, ['mousePressed', 'mouseReleased'])
 })
 
+test('英文排版检查的等待：两秒以上的等待照原样等满，页面看不出它在忙什么（#733）', async () => {
+  const { driver, done, now } = fakeDriver()
+  paced(driver, { now })
+  await driver.wait(2400)
+  await driver.wait(2000)
+  await driver.wait(1999)
+  assert.deepEqual(done, [['等满', 2400], ['等满', 2000], ['等页面忙完', 1999]])
+})
+
 test('英文排版检查的等待：省过时间以后，给页面按键、插字、动鼠标之前先结账（#733）', async () => {
   const { driver, done, sent, now } = fakeDriver()
   paced(driver, { now })

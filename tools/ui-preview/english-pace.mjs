@@ -4,6 +4,9 @@
 // it. What it saves is kept count of: the whole waits' clock is that much ahead, and before the page is read or
 // given input, the timers run out on that clock are let run (a hint due 700 ms after a key, say).
 export const quiet = 80
+// A wait this long stays whole: it is written for what the page gives no sign of doing (the screenshot taken
+// before a request is sent, which its refusal then follows).
+export const long = 2000
 
 // Added to the page before it loads: it keeps note of the timers and the requests the page is waiting on.
 // `saved` is how far ahead the whole waits' clock is. A request unanswered for 2 s is one held open (a stream),
@@ -87,7 +90,7 @@ export function paced(driver, { now = () => performance.now() } = {}) {
   // Runs a wait in the page; false if the page went away under it (a step that loads it again).
   const inPage = script => driver.aside(script).then(() => true, () => false)
   const rest = async ms => {
-    if (held || ms <= quiet) return sleep(ms)
+    if (held || ms <= quiet || ms >= long) return sleep(ms)
     const from = now()
     // Gone, the wait stays whole.
     if (!await inPage(`window.__settle(${ms}, ${quiet}, ${Math.round(saved)})`)) return sleep(Math.max(0, ms - (now() - from)))
