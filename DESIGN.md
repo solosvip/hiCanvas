@@ -866,6 +866,8 @@ spacing:
   ui-dialog-gutter: 8px
   ui-dialog-max-height: 80%
   ui-dialog-row: 44px
+  ui-pixel: 1px
+  ui-half-pixel: 0.5px
   ui-embed-mark: 24px
   ui-embed-mark-glyph: 20px
   ui-field: 40px
@@ -1136,7 +1138,7 @@ Cowart 的既有组件是本轮沿用的上游界面。`src/styles/cowart-1.css`
 
 键盘快捷方式（`ui/shortcuts-dialog.js`，#459，2026-12-05 对照旧版实测，浅色深色读数相等，读数在 `tools/ui-preview/shortcuts-dialog-readings.json`）：和对话框同一身；正文分三栏，栏距 ui-shortcuts-column-gap，窗口窄于 shortcuts-breakpoint 时两栏；组标题和每一行都高 ui-shortcuts-row，组标题字 ui-muted，组与组之间隔 ui-shortcuts-group-gap，一组不跨栏；一行左边是名字、右边是快捷键，两者至少隔 ui-shortcuts-gap。
 
-编辑链接（`ui/link-dialog.js`，#443 第六部分，2026-12-06 对照旧版实测，浅色深色读数相等，读数在 `tools/ui-preview/link-dialog-readings.json`）：和其他对话框同一身，但宽固定 ui-dialog-min-width，标题下不画线；正文一行高 ui-dialog-row，左边「URL」、隔 md 是占满剩余宽度的输入框，下面隔 ui-dialog-pad 一行说明，这两处字用 ui-ink-strong（旧版是纯黑，比标题深）。输入框是公用零件 TextField：高 ui-field，底 ui-tile，ui-field 圆角，左右内边距 md，占位字 ui-muted，聚焦时不画环。底部一排靠右的文字按钮（公用零件 TextButton：高 ui-button，宽随字、左右 md，底块同普通按钮），相邻两个压住一个 ui-tile-inset；「取消」用 ui-ink，「继续」用 ui-primary（深浅色都是同一个蓝），地址打不开时「继续」变灰（ui-muted），对象原来有链接时换成「清除」、用 ui-danger。打开时焦点在输入框、原地址全选；Tab 依次是取消、继续、关闭按钮、正文；关掉后焦点回到画板。
+编辑链接（`ui/link-dialog.js`，#443 第六部分，2026-12-06 对照旧版实测，浅色深色读数相等，读数在 `tools/ui-preview/link-dialog-readings.json`）：和其他对话框同一身，但宽固定 ui-dialog-min-width，标题下不画线；正文一行高 ui-dialog-row，左边「URL」、隔 md 是占满剩余宽度的输入框，下面隔 ui-dialog-pad 一行说明，这两处字用 ui-ink-strong（旧版是纯黑，比标题深）。输入框是公用零件 TextField：高 ui-field，底 ui-tile，ui-field 圆角，左右内边距 md，占位字 ui-muted，聚焦时不画环。底部一排靠右的文字按钮（公用零件 TextButton：高 ui-button，宽随字、左右 md，底块同普通按钮），相邻两个压住一个 ui-tile-inset；「取消」用 ui-ink，「继续」用 ui-primary（深浅色都是同一个蓝），地址打不开时「继续」变灰（ui-muted），对象原来有链接时换成「清除」、用 ui-danger。打开时焦点在输入框、原地址全选；Tab 依次是取消、继续、关闭按钮、正文；关掉后焦点回到画板。新外壳（WebKit）自己居中会落在半个像素上，所以只在那里让窗口落在整数像素（按 ui-pixel 取整），标题、关闭叉、「URL」、输入框里的字和底部两个按钮再各挪回半个像素（ui-half-pixel），和检查工具拍的旧版逐行对齐；输入框的框本身不动（#708，用户 2026-12-21 定）。
 
 创建嵌入（`ui/embed-dialog.js`、`ui/embed-dialog.css`，#443 第七部分，2026-12-06 对照旧版实测，浅色深色读数相等，读数在 `tools/ui-preview/embed-dialog-readings.json`）：和编辑链接同一身，宽固定 ui-dialog-min-width，标题下不画线，两页都是。服务列表的正文左右 ui-dialog-gutter、下面 ui-dialog-pad，每个服务是一行菜单行（ui-menu-item 高、相邻压 ui-menu-item-overlap、左右 ui-menu-item-pad，名字靠左），右边是这家服务自己的官方标志（#449，用户 2026-12-08 定：原色原样、不垫底）：占 ui-embed-mark 见方、就在旧版白底方块的位置，标志本身 ui-embed-mark-glyph 见方居中；品牌方给了深色版的，深色画板换深色版；来源与处理记在 `licenses/brand-marks.txt`。指针下铺 ui-tile；窗口矮时滚动。填地址这一页沿用编辑链接的那一行和下面的说明（ui-url-row、ui-url-label、ui-url-hint，编辑链接也改用这几个名字），说明用 ui-ink，说地址不行时用 ui-danger；底部「返回」单独靠左，「取消」「创建」靠右，「创建」用 ui-primary、不能按时 ui-muted。正文需要时显示滚动条，同编辑链接。
 
