@@ -3,6 +3,7 @@ import { screenToCanvas } from '../../renderer/geometry.js'
 import { captureCreationParent } from './creation-parent.js'
 import { connectionCoordinates, constrainConnectionPoint, distance, linePoints } from './connection-coordinates.js'
 import { bindingTargetAt, captureBindingTargets, createTerminalBinding, noTarget, targetShown } from './connection-binding.js'
+import { again } from './input.js'
 import { isTouch } from './point-handles.js'
 import { styledCreation } from './style-definitions.js'
 import { editError } from '../words.js'
@@ -100,13 +101,16 @@ function createConnectionTool(context, type) {
   }
   return { cancel, hoverAt, hoverEnd: () => { over = null }, applyChanges: changes => gesture?.targetsMatch.apply(changes), get needsFrame() { return gesture ? Boolean(gesture.moved && gesture.endBinding?.needsFrame) : Boolean(over?.waits) },
     frame(time) {
-      if (gesture?.lastInput) preview({ ...gesture.lastInput, time })
-      else if (over?.waits && read().mode === 'idle' && time - over.since >= rest) hover({ ...over.input, time })
+      if (gesture?.lastInput) preview(again(gesture.lastInput, time))
+      else if (over?.waits && read().mode === 'idle' && time - over.since >= rest) hover(again(over.input, time))
     }, dispatch(input) {
     if (input.type === 'pointer_down') return down(input)
     if (input.type === 'pointer_move') return gesture ? preview(input) : hover(input)
     if (input.type === 'pointer_up' && input.pointerId === gesture?.pointerId) return up(input)
     if (input.type === 'pointer_cancel' && input.pointerId === gesture?.pointerId || input.type === 'key_down' && input.key === 'Escape') { const idle = !gesture; cancel(); if (idle) context.returnToSelect() }
-    else if ((input.type.startsWith('key_') || input.type === 'frame') && gesture?.lastInput) preview({ ...gesture.lastInput, time: input.time, ...(input.type.startsWith('key_') && { shiftKey: input.shiftKey, altKey: input.altKey, ctrlKey: input.ctrlKey, metaKey: input.metaKey }) })
+    else if ((input.type.startsWith('key_') || input.type === 'frame') && gesture?.lastInput) {
+      const { shiftKey, altKey, ctrlKey, metaKey } = input
+      preview(again(gesture.lastInput, input.time, input.type.startsWith('key_') && { shiftKey, altKey, ctrlKey, metaKey }))
+    }
   } }
 }
