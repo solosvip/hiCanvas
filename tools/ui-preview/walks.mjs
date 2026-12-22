@@ -9,6 +9,7 @@ import { readParts } from './scenario.mjs'
 import { readToolbar } from './toolbar-scenario.mjs'
 import { readingParts } from './readings-parts.mjs'
 import { englishParts, englishTheme } from './english-parts.mjs'
+import { putModels } from './english-models.mjs'
 import { englishWalk } from './english-walk.mjs'
 import { paced, pendingScript } from './english-pace.mjs'
 import { against, listed, written } from './webkit-differences.mjs'
@@ -125,6 +126,7 @@ export async function walkEnglish(manifest, open) {
   for (const [id, board] of Object.entries(manifest.boards)) {
     const part = englishParts[id], theme = englishTheme(id), started = performance.now()
     try {
+      await putModels(manifest.settings, manifest.models[id])
       const driver = await open({ url: `${manifest.base}/?conversation=${board}&lang=en`, base: manifest.base,
         ready: `!!document.querySelector(${JSON.stringify(part.ready)})`, ...part.width && { width: part.width, height: 800 },
         key: `english-${id}`, pages: Boolean(part.pages || part.content), init: pendingScript, pace: paced })
