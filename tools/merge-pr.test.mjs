@@ -52,10 +52,11 @@ test('合并闸门：版本号跳号（另一个 PR 还占着更小的号）、�
 // A fake gh and git that answer like the real ones and keep what they were asked.
 function repo({ title = '修复', body = '', tickets = [], log = () => {}, listed, rollup = [{ name: '规则', ...ok }],
   selection = { ids: [], lines: [] }, version = '0.0.173', head = 'c'.repeat(40), broken = [], closing = [],
-  batch, behind = 0, steps = ['t1', 't2', 't3'], unsaved = '', rounds = [{ displayTitle: '整轮 full', ...done }] } = {}) {
+  batch, behind = 0, steps = ['t1', 't2', 't3'], unsaved = '', cleared = () => '', rounds = [{ displayTitle: '整轮 full', ...done }] } = {}) {
   const calls = []
   const run = (program, args, { cwd }) => {
     const call = `${program} ${args.join(' ')}`; calls.push(`${cwd}: ${call}`)
+    if (call.includes('scratch-prune.mjs')) return cleared()
     if (call.startsWith('gh pr view 9 --json number')) return JSON.stringify({
       number: 9, state: 'OPEN', baseRefName: 'main', headRefName: 'feat/a', headRefOid: 'c'.repeat(40), isCrossRepository: false,
       mergeable: 'MERGEABLE', headRepositoryOwner: { login: 'owner' }, statusCheckRollup: rollup,
@@ -97,6 +98,7 @@ test('合并闸门：都满足才合并，合并后打标签、跟上 main、删
     '/repo: git tag -a v0.0.173 -m v0.0.173｜2026-12-02｜合并闸门 d', '/repo: git push -q origin refs/tags/v0.0.173', '/repo: git rev-parse --git-common-dir',
     '/repo: git branch --show-current', '/repo: git status --porcelain --untracked-files=no', '/repo: git merge -q --ff-only origin/main',
     '/repo: git worktree remove --force /wt/a', '/repo: git branch -D feat/a', '/repo: git push -q origin --delete feat/a',
+    `/repo: ${process.execPath} /repo/tools/scratch-prune.mjs --daily`,
   ])
   assert.deepEqual(await repo({ broken: [50], closing: [50] }).merge(), { version: '0.0.173', commit: 'd'.repeat(40) }, '修 main 的那个 PR 照常合并')
   for (const [bad, message] of [[{ broken: [50] }, /main 上的整轮检查没过（#50）/], [{ rollup: [] }, /云端检查还没开始/], [{ head: 'e'.repeat(40) }, /对不上/], [{ selection: { ids: ['text'], lines: [] } }, /还没在这份代码上跑过/], [{ version: '0.0.172' }, /不比 main/]]) {
@@ -104,6 +106,16 @@ test('合并闸门：都满足才合并，合并后打标签、跟上 main、删
     await assert.rejects(pr.merge(), message)
     assert.ok(!pr.calls.some(call => call.includes('gh pr merge')), '没合并')
   }
+})
+
+test('合并成功后每天清一次主目录的 .scratch，删了什么照说；没清成只说一声，合并照样算成 (#325)', async () => {
+  const merged = async cleared => { const said = []; await repo({ cleared, log: line => said.push(line) }).merge(); return said }
+  assert.equal((await merged(() => '清理主目录 .scratch：删了 2 项，0.1 GB。\n')).at(-1), '清理主目录 .scratch：删了 2 项，0.1 GB。')
+  assert.match((await merged(() => '')).at(-1), /已删除分支/, '没到一天、没东西可删就不说')
+  assert.match((await merged(() => { throw new Error('gh 断了\n更多') })).at(-1), /没跑成（不影响合并）：gh 断了$/)
+  const stopped = repo({ rollup: [] })
+  await assert.rejects(stopped.merge())
+  assert.ok(!stopped.calls.some(call => call.includes('scratch-prune')), '没合并就不清')
 })
 
 test('合并闸门：会话钩子拦住手动合并、推 main、推版本标签，放行合并命令和平常的推送', () => {

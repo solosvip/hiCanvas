@@ -20,9 +20,10 @@
 // Before them it names the tickets the pull request mentions and will leave open (#676); that only
 // reminds, and stops nothing.
 // Then it merges (a merge commit, only if the head is still that commit), tags the version,
-// and removes the branch and its worktree. tools/merge-guard.mjs stops a merge by hand.
+// removes the branch and its worktree, and once a day clears the main checkout's .scratch by its
+// rules (#325). tools/merge-guard.mjs stops a merge by hand.
 import { execFileSync } from 'node:child_process'
-import { dirname, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const passed = new Set(['SUCCESS', 'SKIPPED', 'NEUTRAL'])
@@ -179,6 +180,11 @@ export async function mergePr(number, { run, root, batch, log = console.log, sel
   run('git', ['branch', '-D', pr.headRefName], { cwd: mainCheckout })
   run('git', ['push', '-q', 'origin', '--delete', pr.headRefName], { cwd: mainCheckout })
   log(`已删除分支 ${pr.headRefName} 和工作区 ${worktree}。`)
+  // It used to run beside the local native checks, which this Mac no longer has (#733). The merge is done: a failure here is only told.
+  try {
+    const cleared = run(process.execPath, [join(mainCheckout, 'tools/scratch-prune.mjs'), '--daily'], { cwd: mainCheckout }).trim()
+    if (cleared) log(cleared)
+  } catch (error) { log(`清理主目录 .scratch 没跑成（不影响合并）：${error.message.split('\n')[0]}`) }
   return { version, commit }
 }
 

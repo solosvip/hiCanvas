@@ -313,7 +313,7 @@ git config core.hooksPath .githooks
 
 真机检查截图时，Chromium 偶尔因为机器忙、画面还没准备好而报 `UnknownVizError`（#331）：每个检查的 Electron 入口都装了截图重试（`tools/renderer-preview/capture-retry.mjs`），遇到它就重画后再截，最多再截两次，别的错误照常报出；每次重试都会在该项检查结果下面打出一行 `截图遇到 UnknownVizError，重画后再截`。一次运行里同一项检查重试超过 1 次，就判这项失败（#337）：一次是机器忙，再多就是页面可能真画不出来，不让重试把它盖住；跨几次运行的统计随 #329 放进云端缓存。新加 Electron 入口时也要装上，`tools/capture-retry.test.mjs` 会拦住没装的。
 
-主工作区的 `.scratch` 不会一直涨（#325）：本机跑真机检查时，每天顺带按规则清一次，和检查同时进行、不占检查时间，跑完列出删了什么。规则：旧版对照的观察记录（`<名字>-observation/runs/<某次>`）超过 7 天、main 上没有文件提到它就删；工单的证据（`证据/<名字>-<号>`）和以工单号结尾的文件夹或文件，工单或 PR 关了就删；main 上提到的、7 天内的、工单还开着的、名字里没有工单号的都留。问不到 GitHub 时这次不删工单的东西。清完还超过 2 GB 就报黄，列出最大的几项给人看。`node tools/scratch-prune.mjs --dry` 只列不删，不带参数立即清；规则在 `tools/scratch-prune.mjs`。
+主工作区的 `.scratch` 不会一直涨（#325）：合并命令合并成功后，每天顺带按规则清一次，列出删了什么；没清成只说一声，不影响合并。规则：旧版对照的观察记录（`<名字>-observation/runs/<某次>`）超过 7 天、main 上没有文件提到它就删；工单的证据（`证据/<名字>-<号>`）和以工单号结尾的文件夹或文件，工单或 PR 关了就删；main 上提到的、7 天内的、工单还开着的、名字里没有工单号的都留。问不到 GitHub 时这次不删工单的东西。清完还超过 2 GB 就报黄，列出最大的几项给人看。`node tools/scratch-prune.mjs --dry` 只列不删，不带参数立即清；规则在 `tools/scratch-prune.mjs`。
 
 新渲染层的合成开发预览单独启动，不加载真实资料。原 `npm run renderer:preview` 仅在内存里临时编辑，刷新还原。先登记专用端口，再运行：
 
