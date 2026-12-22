@@ -178,7 +178,10 @@
 
 .ui-focus-rings .ui-tool:focus-visible:not(:hover),
 .ui-focus-rings .ui-button:focus-visible:not(:hover),
-.ui-focus-rings .ui-menu-item:focus-visible:not(:hover) {
+.ui-focus-rings .ui-menu-item:focus-visible:not(:hover),
+/* A dialog's close button holds the focus it was given at opening: Tab with nowhere to go moves
+   nothing, and WebKit rings only what has moved (Chromium, the old app, at the key). */
+.ui-focus-rings .ui-dialog-header .ui-button:focus:not(:hover) {
   outline: var(--spacing-ui-focus-ring) solid var(--color-ui-focus);
   outline-offset: calc((var(--spacing-ui-tile-inset) + var(--spacing-ui-focus-ring) / 2) * -1);
   border-radius: calc(var(--radius-ui-button-tile) + var(--spacing-ui-tile-inset));
@@ -190,6 +193,12 @@
 
 .ui-focus-rings .ui-tool-panel:focus-visible:not(:hover) {
   border-radius: calc(var(--radius-ui-button-tile) + var(--spacing-ui-tile-inset));
+}
+
+/* After a press no ring on any window of the page, those outside the root too (root.js, #763).
+   What is typed into keeps showing its focus. */
+:root[data-hc-pressed] :focus-visible:not(input, textarea, [contenteditable="true"]) {
+  outline: none;
 }
 
 /* Menus, and dialogs, which look the same: the light surface, two shadows and a rim inside. */
