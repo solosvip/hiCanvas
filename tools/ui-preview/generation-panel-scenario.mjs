@@ -48,7 +48,7 @@ export const panelLook = (names = { form: 'AI 图片生成', prompt: '自定义 
   const looks = ['color', 'background-color', 'border', 'border-radius', 'box-shadow', 'font-family', 'font-size', 'line-height', 'font-weight', 'padding',
     'outline', 'cursor', 'opacity']
   // An icon, drawn as SVG or cut out of the text's colour (the old app's own and the kit's).
-  const icon = e => { const i = e.querySelector('svg, .tlui-icon, .ui-icon'); return i && { at: from(i), color: getComputedStyle(i).color } }
+  const icon = e => { const i = e.querySelector('svg, .ui-icon'); return i && { at: from(i), color: getComputedStyle(i).color } }
   const part = e => e && { at: from(e), ...style(e, looks), text: e.textContent.trim(), disabled: e.disabled ?? null, icon: icon(e) }
   const named = name => form.querySelector(`[aria-label="${name}"]`)
   const focused = document.activeElement, prompt = named(names.prompt), menu = document.querySelector('[role="listbox"][aria-label="生图模型"]')
