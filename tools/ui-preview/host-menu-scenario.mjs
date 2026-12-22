@@ -69,7 +69,7 @@ const hostMenu = parts => {
   const active = () => {
     const e = document.activeElement
     if (!e || e === document.body) return 'body'
-    if (e.matches('[role="application"], .hicanvas-new-editor-canvas, .tl-container, .tl-canvas')) return 'board'
+    if (e.matches('[role="application"], .hicanvas-new-editor-canvas')) return 'board'
     return e.getAttribute('aria-label') || e.textContent.trim().slice(0, 24) || e.tagName
   }
   // The open dialog or board menu: its box and look, and what is in it, placed from its corner.
