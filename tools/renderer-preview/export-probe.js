@@ -167,9 +167,12 @@ export function installExportProbe({ host, session, interaction, transport, outp
         let initialPixels, expectedInitialVideo
         if (video) {
           // The committed four-quadrant MP4 starts red/yellow at these points;
-          // its .5s mounted frame is cyan/lavender. Independent first-frame
-          // decoding gives RGB 254/0/0 and 254/254/0 (allow codec rounding).
-          expectedInitialVideo = [[254, 0, 0, 255], [254, 254, 0, 255]]
+          // its .5s mounted frame is cyan/lavender. The file carries no colour
+          // tags: WebKit takes so small a video for SMPTE-C primaries and converts
+          // them, which makes pure red 248/36/0 and pure yellow 254/253/0 (decoded
+          // without that, as ffmpeg and Chromium do: 254/0/0 and 254/254/0). Measured
+          // 2026-12-22 in WebKit (#719); allow codec rounding.
+          expectedInitialVideo = [[248, 36, 0, 255], [254, 253, 0, 255]]
           const initialPng = await render({ ids: ['shape:export-video'], host: null })
           initialPixels = await pixels(initialPng, doc, [[20, 100], [initialPng.width - 20, initialPng.height - 20]])
           insist(initialPixels.every((rgba, i) => rgba.every((value, channel) => Math.abs(value - expectedInitialVideo[i][channel]) <= 4)), `未挂载视频不是第0帧：${JSON.stringify({ initialPixels, expectedInitialVideo })}`)
