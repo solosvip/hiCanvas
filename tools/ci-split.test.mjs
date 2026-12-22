@@ -52,7 +52,8 @@ test('本机按用时从长到短排队，全部都在、各一次；每项都�
 })
 
 test('默认几路：只有本机实测过能并排跑的才默认分路，核数减 2；带云端检查或 --shard 时一路；--lanes 说了算 (#321)', () => {
-  const local = nativeChecks.filter(check => check.where === 'local'), cloud = nativeChecks.filter(check => check.where !== 'local')
+  // Ten checks of this Mac's own, made up: none is left in the list at present (#716).
+  const local = Array.from({ length: 10 }, () => ({ where: 'local' })), cloud = nativeChecks.filter(check => check.where !== 'local')
   assert.equal(laneCount(local, {}, 10), 8)
   assert.equal(laneCount(local.slice(0, 1), {}, 2), 1)
   assert.equal(laneCount([...local, cloud[0]], {}, 10), 1)
@@ -127,7 +128,7 @@ test('CI 跑的就是完整检查的全部：护栏、规则与构建、每一�
   assert.ok(job('native').includes('NATIVE_IDS: ${{ steps.pick.outputs.ids }}\n'), '挑出的名字经环境变量传，不拼进命令')
   assert.match(job('native'), /\n\s+runs-on: ubuntu-latest\n[\s\S]*\n\s+NATIVE_WHERE: linux\n[\s\S]*\n\s+steps: &native-steps\n/)
   assert.match(job('native-mac'), /\n\s+runs-on: macos-[\d.]+\n[\s\S]*\n\s+NATIVE_WHERE: mac\n[\s\S]*\n\s+steps: \*native-steps\n/)
-  assert.deepEqual([...new Set(nativeChecks.map(check => check.where))].sort(), ['linux', 'local', 'mac', 'shell'])
+  assert.deepEqual([...new Set(nativeChecks.map(check => check.where))].sort(), ['linux', 'mac', 'shell'])
   // The checks in the app's own window have a Mac to themselves, one at a time, its screen made big enough first (#733).
   assert.match(job('native-shell'), /\n\s+runs-on: macos-26\n[\s\S]*\n\s+NATIVE_WHERE: shell\n[\s\S]*\n\s+part: \[1\]\n\s+steps: \*native-steps\n/)
   assert.doesNotMatch(job('native-shell'), /NATIVE_LANES/)
@@ -207,33 +208,36 @@ test('WebKit 只装在要用它的机器上，经 install-webkit.mjs（Linux 连
   const moved = ['clipboard', 'control-clipboard', 'shape-links', 'record-conflicts', 'resource-conflicts', 'bookmark-media', 'annotation', 'slides', 'embeds']
     .flatMap(name => [`${name}-check.mjs`, `${name}-smoke.mjs`])
   const others = ['recorder-check.mjs', 'image-check.mjs', 'video-check.mjs', 'outlines-check.mjs', 'details-check.mjs', 'details-smoke.mjs',
-    'text-check.mjs', 'film-export-check.mjs', 'content-channel-check.mjs', 'handles-check.mjs', 'minimap-check.mjs']
+    'text-check.mjs', 'film-export-check.mjs', 'content-channel-check.mjs', 'handles-check.mjs', 'minimap-check.mjs',
+    'ui-kit-check.mjs', 'toolbar-check.mjs', 'readings-check.mjs', 'ui-walk.mjs', 'ui-walk-webkit.mjs']
   for (const name of [...moved, ...others]) {
     const source = readFileSync(new URL(`./renderer-preview/${name}`, import.meta.url), 'utf8')
     assert.doesNotMatch(source, /from 'electron'|spawnElectron|HICANVAS_TEST_ELECTRON/, name)
   }
   assert.ok(nativeChecks.every(check => ['electron', 'webkit', 'swift'].includes(check.browser)))
   assert.deepEqual(nativeChecks.filter(check => check.browser === 'webkit').map(check => check.id).sort(),
-    ['actions', 'annotation', 'bookmark-media', 'clipboard', 'command-1', 'command-2', 'command-3', 'command-4',
-      'connection-1', 'connection-2', 'connection-3', 'connection-4', 'content-channel', 'control-clipboard', 'copy-image', 'details', 'draw', 'embeds',
-      'english-layout-1', 'english-layout-2', 'english-layout-3', 'english-layout-4', 'english-layout-5', 'english-layout-6',
-      'eraser', 'film-export', 'focus-1', 'focus-2', 'frame', 'handles', 'host', 'image', 'laser', 'minimap', 'note',
-      'outlines-1', 'outlines-2', 'outlines-3', 'print',
-      'record-conflicts', 'recorder',
-      'renderer-smoke-1', 'renderer-smoke-2', 'renderer-smoke-3', 'renderer-smoke-4', 'renderer-smoke-5', 'renderer-smoke-6', 'resource-conflicts',
-      'selection-semantics-1', 'selection-semantics-2', 'shape-links', 'slides', 'snapping', 'text', 'text-format', 'theme',
-      'typing-1', 'typing-2', 'typing-3', 'typing-4', 'typing-5', 'typing-6', 'typing-7', 'video', 'video-frames'])
+    ['actions', 'annotation', 'bookmark-media', 'clipboard', 'command-1', 'command-2', 'command-3', 'command-4', 'connection-1', 'connection-2',
+      'connection-3', 'connection-4', 'content-channel', 'context-menu', 'control-clipboard', 'copy-image', 'details', 'draft-panel', 'draw', 'embed-dialog',
+      'embeds', 'english-layout-1', 'english-layout-2', 'english-layout-3', 'english-layout-4', 'english-layout-5', 'english-layout-6', 'eraser', 'film-bar',
+      'film-export', 'film-panel', 'focus-1', 'focus-2', 'frame', 'generation-panel', 'handles', 'host', 'host-menu', 'image', 'image-toolbar', 'laser',
+      'link-dialog', 'main-menu', 'minimap', 'navigation', 'note', 'outlines-1', 'outlines-2', 'outlines-3', 'page-toolbar', 'preferences', 'print',
+      'quick-actions', 'record-conflicts', 'recorder', 'renderer-smoke-1', 'renderer-smoke-2', 'renderer-smoke-3', 'renderer-smoke-4', 'renderer-smoke-5',
+      'renderer-smoke-6', 'resource-conflicts', 'screen-reader', 'selection-semantics-1', 'selection-semantics-2', 'shape-links', 'shortcuts-dialog', 'slides',
+      'slides-panel', 'slides-show', 'slides-toolbar', 'snapping', 'style-panel', 'text', 'text-format', 'theme', 'toolbar', 'typing-1', 'typing-2',
+      'typing-3', 'typing-4', 'typing-5', 'typing-6', 'typing-7', 'ui-kit', 'video', 'video-frames', 'video-toolbar'])
   // What lays words out with a Mac's fonts is on GitHub's Macs, made like the one the work is done on (#733,
-  // #754); the interface's parts held to the old one's readings stay in Electron until the user has seen
-  // how WebKit lays their words out (#623).
+  // #754), the interface's parts held to the old one's readings among them (#716). Nothing is left for
+  // the Mac that does the work.
   const lays = nativeChecks.filter(check => ['english-layout', 'renderer-smoke', 'text'].includes(check.id.replace(/-\d+$/, '')))
   assert.ok(lays.length === 13 && lays.every(check => check.where === 'mac'))
-  assert.ok(nativeChecks.filter(check => ['ui-kit', 'toolbar', 'readings'].includes(check.file)).every(check => check.browser === 'electron'))
+  const held = nativeChecks.filter(check => ['ui-kit', 'toolbar', 'readings'].includes(check.file))
+  assert.ok(held.length === 23 && held.every(check => check.browser === 'webkit' && check.where === 'mac'))
+  assert.deepEqual(nativeChecks.filter(check => check.where === 'local'), [])
   // The Swift shell's own checks (#621) need no browser.
   assert.deepEqual(nativeChecks.filter(check => check.browser === 'swift').map(check => [check.id, check.where]),
     [['shell', 'shell'], ['shell-input', 'shell']])
   assert.deepEqual(browsersFor(nativeChecks.filter(check => check.browser === 'swift')), [])
-  assert.deepEqual(browsersFor(nativeChecks), ['electron', 'webkit'])
+  assert.deepEqual(browsersFor(nativeChecks), ['webkit'])
   assert.deepEqual(browsersFor(nativeChecks.filter(check => check.id === 'host')), ['webkit'])
   assert.deepEqual(browsersFor([]), [])
 })

@@ -6,7 +6,7 @@
 // work (#316, #368), several at once, longest first by tools/native-local-times.json.
 // While working, --only runs the few a change touches. Each check's output and evidence stay under
 // .scratch/native-checks and its own .scratch folder; only the results are printed.
-import { execFileSync, spawn } from 'node:child_process'
+import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { appendFileSync, createWriteStream, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { availableParallelism } from 'node:os'
 import { basename, join, relative } from 'node:path'
@@ -29,15 +29,11 @@ const root = fileURLToPath(new URL('../', import.meta.url))
 
 // [id, check file in tools/renderer-preview, arguments, which share of it]; renderer-smoke
 // is the browser regression. Where each runs: on GitHub's Linux machines unless named here.
-// On GitHub's Macs those that need a Mac's WebKit or fonts and pass there; on the Mac that does the
-// work the rest (#368, #369; tried again 2026-12-22 on a GitHub Mac, #733, once that was made to be in Chinese
-// and to have the PingFang every Mac installs with its system, #754):
-// - the interface compared with the old one's readings (ui-kit, toolbar and the readings): in
-//   Electron, words and buttons come out 0.3 to 3 px off the readings there; to be tried again
-//   once they open in WebKit (#716).
+// On GitHub's Macs those that need a Mac's WebKit or fonts (#368, #369, #716; the machine made to be
+// in Chinese and to have the PingFang every Mac installs with its system, #754). None is left for the
+// Mac that does the work; a check that passes nowhere in the cloud goes in `local`.
 // The browser regression in shares about as long as its longest section (#368), by the
-// times in tools/renderer-preview/smoke-sections.mjs. The Mac's CPU is full while the local
-// checks run, so more shares only add their start-up: with the queue 6 kept every lane busy.
+// times in tools/renderer-preview/smoke-sections.mjs.
 const smokeShares = 6
 const smokeIds = Array.from({ length: smokeShares }, (_, i) => `renderer-smoke-${i + 1}`)
 // The interface in English with nothing cut off or sticking out (#539), every part walked by its
@@ -48,8 +44,8 @@ const englishIds = Array.from({ length: englishShares }, (_, i) => `english-layo
 // style-panel, image-toolbar, video-toolbar, page-toolbar, slides-toolbar, link-dialog, film-bar,
 // generation-panel, screen-reader, host-menu, slides-show, draft-panel, film-panel, slides-panel and embed-dialog compare
 // the interface with readings of the old one taken on this Mac, text widths included, so they run where its fonts are
-// (#437, #438, #442, #439, #457, #458, #459, #440, #441, #443, #510, #447, #498, #446), in Electron: WebKit lays words
-// out up to a few pixels apart, which the user is to see first (#622, #623). shell and shell-input
+// (#437, #438, #442, #439, #457, #458, #459, #440, #441, #443, #510, #447, #498, #446), in WebKit, with what WebKit
+// reads otherwise listed path by path (tools/ui-preview/webkit-differences/, #716). shell and shell-input
 // start the Swift shell itself (#621), which only a Mac runs: on one of GitHub's by themselves, one after the
 // other, its screen made big enough for the window (tools/cloud-screen.swift, #733). They time frames and clicks,
 // and beside another check on that machine they fail now and then.
@@ -59,10 +55,11 @@ const englishIds = Array.from({ length: englishShares }, (_, i) => `english-layo
 // outlines-1～3 and details read the canvas's pixels as the system draws them in a Mac's WebKit (#622, #623).
 // renderer-smoke, text and english-layout lay words out with a Mac's fonts in its WebKit (#733).
 const places = {
-  mac: ['outlines-1', 'outlines-2', 'outlines-3', 'video', 'video-frames', 'details', 'film-export', 'text', ...smokeIds, ...englishIds],
-  local: ['ui-kit', 'toolbar', 'navigation', 'quick-actions', 'main-menu', 'preferences', 'shortcuts-dialog', 'context-menu',
-    'style-panel', 'image-toolbar', 'video-toolbar', 'page-toolbar', 'slides-toolbar', 'link-dialog', 'film-bar', 'generation-panel',
-    'screen-reader', 'host-menu', 'slides-show', 'draft-panel', 'film-panel', 'slides-panel', 'embed-dialog'],
+  mac: ['outlines-1', 'outlines-2', 'outlines-3', 'video', 'video-frames', 'details', 'film-export', 'text', ...smokeIds, ...englishIds,
+    'ui-kit', 'toolbar', 'navigation', 'quick-actions', 'main-menu', 'preferences', 'shortcuts-dialog', 'context-menu', 'style-panel', 'image-toolbar',
+    'video-toolbar', 'page-toolbar', 'slides-toolbar', 'link-dialog', 'film-bar', 'generation-panel', 'screen-reader', 'host-menu', 'slides-show',
+    'draft-panel', 'film-panel', 'slides-panel', 'embed-dialog'],
+  local: [],
   shell: ['shell', 'shell-input'],
 }
 const placeOf = id => Object.keys(places).find(where => places[where].includes(id)) ?? 'linux'
@@ -75,7 +72,9 @@ const webkit = ['host', 'frame', 'eraser', 'actions', 'snapping', 'note', 'laser
   'shape-links', 'record-conflicts', 'resource-conflicts',
   'embeds', 'bookmark-media', 'annotation', 'slides', 'recorder', 'image', 'video', 'video-frames', 'film-export', 'content-channel', 'handles',
   'outlines-1', 'outlines-2', 'outlines-3', 'details', 'text', 'text-format',
-  ...smokeIds, ...englishIds]
+  'ui-kit', 'toolbar', 'navigation', 'quick-actions', 'main-menu', 'preferences', 'shortcuts-dialog', 'context-menu', 'style-panel', 'image-toolbar',
+  'video-toolbar', 'page-toolbar', 'slides-toolbar', 'link-dialog', 'film-bar', 'generation-panel', 'screen-reader', 'host-menu', 'slides-show',
+  'draft-panel', 'film-panel', 'slides-panel', 'embed-dialog', ...smokeIds, ...englishIds]
 const swift = ['shell', 'shell-input']
 const browserOf = id => webkit.includes(id) ? 'webkit' : swift.includes(id) ? 'swift' : 'electron'
 export const nativeChecks = [
@@ -326,6 +325,14 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const store = system === 'mac' && !process.env.CI ? coverageStore(root) : null, localChecks = nativeChecks.filter(check => check.where === 'local')
   const cloud = option('--select'), keep = option('--record') ?? store, slot = store && keep === store ? recordSlot(root) : null
   const listing = process.argv.includes('--list')
+  // Nothing is left that only this Mac can run (#716): say so and end well, the main checkout's
+  // .scratch still cleared once a day (#325). merge-pr.mjs reads the line printed for --list.
+  if (!localChecks.length && whereGiven() === 'local' && !option('--only') && !process.argv.includes('--browsers')) {
+    const prune = [join(root, 'tools/scratch-prune.mjs'), '--daily']
+    if (!listing && store && due(mainScratch(root))) spawnSync(process.execPath, prune, { cwd: root, stdio: 'inherit' })
+    console.log(listing ? '要跑：不用跑\n' : '没有要在本机跑的。')
+    process.exit(0)
+  }
   if (!option('--where') && whereGiven() === 'local') console.log('本机默认只跑上不了云端的几项，按改动挑（全跑加 --all）。')
   if ((cloud || store && whereGiven() === 'local' && !option('--shard')) && !option('--only') && !process.argv.includes('--all')) {
     const { ids, lines, held } = selectChecks(root, cloud ?? store, checks, cloud ? { rules: cloudRules } : {})
@@ -335,7 +342,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   }
   if (process.argv.includes('--browsers')) { console.log(browsersFor(checks).join(' ')); process.exit(0) }
   if (listing || !checks.length) { console.log(checks.map(check => check.id).join(' ')); process.exit(0) }
-  const full = localChecks.every(check => checks.includes(check))
+  const full = localChecks.length > 0 && localChecks.every(check => checks.includes(check))
   const base = Number(option('--port') || 43400), count = laneCount(checks, { lanes: option('--lanes'), shard: option('--shard') })
   if (!(Number.isInteger(count) && count >= 1)) throw new Error('--lanes 写成同时跑几路，比如 4。')
   const times = checkTimes(), order = queueOrder(checks, times), used = Math.min(count, checks.length)
