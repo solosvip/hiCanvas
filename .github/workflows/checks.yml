@@ -147,8 +147,14 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: ${{ env.NATIVE_MODE == 'select' && '0' || '1' }}
+      # A runner can be cut off from GitHub for a minute (#734): three tries, red only when all three fail.
       - if: env.NATIVE_MODE == 'select'
-        run: git fetch -q --no-tags origin main
+        run: |
+          for try in 1 2 3; do
+            git fetch -q --no-tags origin main && exit 0
+            sleep $((try * 10))
+          done
+          exit 1
       - run: mkdir -p .scratch && jq 'del(.version, .packages[""].version)' package-lock.json > .scratch/npm-cache-key.json
       - uses: actions/setup-node@v7
         with:
