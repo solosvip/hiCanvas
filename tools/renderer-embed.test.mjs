@@ -89,6 +89,17 @@ test('网页照存的样子给出去，一张图也不去读；要写进图片�
   await assert.rejects(loadEmbedHtml('data:text/html;base64,%%%'), /内容无法解析/)
 })
 
+test('写进图片时，本机服务地址开头的图也写进去；别的网站、别的端口的一个字都不动（#873）', async () => {
+  const image = '/c/synthetic/assets/pixel.png', here = 'http://127.0.0.1:43218'
+  const others = `<img src="http://localhost:5173${image}"><script>const all=["https://example.com${image}",cdn+"x${image}"]</script>`
+  const fetcher = async url => url === image
+    ? new Response(new Uint8Array([1, 2, 3]), { headers: { 'content-type': 'image/png' } })
+    : new Response('', { status: 404 })
+  globalThis.location = { origin: here }
+  try { assert.equal(await writePicturesIn(`<img src="${here}${image}">${others}`, { fetcher }), `<img src="data:image/png;base64,AQID">${others}`) }
+  finally { delete globalThis.location }
+})
+
 test('嵌入与书签复用记录的尺寸、旋转、透明度和点中查询', () => {
   for (const type of ['embed', 'bookmark']) {
     const record = { ...shape(), type }, snapshot = { store: { 'page:one': { id: 'page:one', typeName: 'page' }, [record.id]: record } }

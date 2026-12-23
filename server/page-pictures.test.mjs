@@ -80,15 +80,20 @@ test('缺了图、样式、脚本、字体，或地址写错了，网页照样�
 
 test('写在脚本里的图片：地址写全了的给，拼出来的不猜；带不带旧的虚拟域名都认', async t => {
   const on = await boards(t)
-  for (const name of ['full', 'virtual', 'data', 'pieced']) await on.write('one', `assets/${name}.png`, name)
+  for (const name of ['full', 'virtual', 'data', 'service', 'pieced', 'elsewhere']) await on.write('one', `assets/${name}.png`, name)
   const page = await on.show(`<div data-later="/c/one/assets/data.png?v=2"></div><script>
     const one = new Image(); one.src = '/c/one/assets/full.png'
     const two = { cover: "http://cowart.local/c/one/assets/virtual.png" }
-    const three = '/c/' + 'one' + '/assets/' + 'pieced' + '.png'</script>`)
-  assert.deepEqual(await statuses(page, ['full', 'virtual', 'data', 'pieced'].map(name => `/c/one/assets/${name}.png`)), {
-    '/c/one/assets/full.png': 200, '/c/one/assets/virtual.png': 200, '/c/one/assets/data.png': 200, '/c/one/assets/pieced.png': 404,
-  })
-  assert.match((await get(page, page.url)).body.toString(), /cover: "\/c\/one\/assets\/virtual\.png"/, '旧的虚拟域名换成网页打得开的')
+    const three = '/c/' + 'one' + '/assets/' + 'pieced' + '.png', four = 'http://127.0.0.1:43218/c/one/assets/service.png'
+    const five = ['https://example.com/c/one/assets/elsewhere.png', cdn + 'x/c/one/assets/elsewhere.png']</script>`)
+  assert.deepEqual(await statuses(page, ['full', 'virtual', 'data', 'service', 'pieced', 'elsewhere'].map(name => `/c/one/assets/${name}.png`)), {
+    '/c/one/assets/full.png': 200, '/c/one/assets/virtual.png': 200, '/c/one/assets/data.png': 200, '/c/one/assets/service.png': 200,
+    '/c/one/assets/pieced.png': 404, '/c/one/assets/elsewhere.png': 404,
+  }, '别的网站的地址，尾巴像画板的图也不算（#873）')
+  const body = (await get(page, page.url)).body.toString()
+  assert.match(body, /cover: "\/c\/one\/assets\/virtual\.png"/, '旧的虚拟域名换成网页打得开的')
+  assert.match(body, /four = '\/c\/one\/assets\/service\.png'/)
+  assert.match(body, /five = \['https:\/\/example\.com\/c\/one\/assets\/elsewhere\.png'/)
 })
 
 // 按标注生成网页 asks the Agent to put a page's pictures in the first board's page folder, by addresses without a board;
