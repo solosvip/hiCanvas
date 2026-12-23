@@ -1,4 +1,4 @@
-import { centre, pointerSteps, still } from './steps.mjs'
+import { centre, middle, pointerSteps, still } from './steps.mjs'
 
 // 演示幻灯片 (#447 part 4), met the way a person meets it, on the slide sets of the slides toolbar's
 // check (`slidesBoard`: a set of a web page hiCanvas made and a picture, and an empty set). The set
@@ -93,8 +93,7 @@ export async function readSlidesShow(driver, { theme, out: r = {} }) {
   const steps = pointerSteps(driver, { key: 250 })
   const look = () => driver.run(`(${showLook})()`)
   const settle = async () => { await driver.wait(250); await still(driver); return look() }
-  const point = async expression => driver.run(`(e => { const r = e.getBoundingClientRect(); return [Math.round(r.x + r.width / 2),
-    Math.round(r.y + r.height / 2)] })(${expression})`)
+  const point = expression => middle(driver, expression)
   const named = name => point(`document.querySelector('section[aria-label="AI 幻灯片演示器"] [aria-label="${name}"]')`)
   // (Let go first: a press on a chosen set's name would rename it.)
   const present = async at => {

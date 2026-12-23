@@ -1,5 +1,5 @@
 import { measure } from './scenario.mjs'
-import { centre, still } from './steps.mjs'
+import { appeared, centre, still } from './steps.mjs'
 import { readToolbarPage, toolbarSteps } from './image-toolbar-scenario.mjs'
 import { readPageAnnotations } from './page-annotation-steps.mjs'
 import { readPageEditing } from './page-edit-steps.mjs'
@@ -93,12 +93,8 @@ export async function readPageToolbar(driver, { theme = 'light' } = {}) {
   const r = {}, { read, steps, key, choose, press } = toolbarSteps(driver), page = expression => readPage(driver, expression)
   const button = () => page('t => t.button()'), menu = () => page('t => t.menu()')
   const pressExport = async () => { await driver.click(...centre(await page('t => t.trigger()'))); await driver.wait(300); await still(driver) }
-  const rowAt = async words => {
-    const at = await driver.run(`(e => e && (r => [r.x + r.width / 2, r.y + r.height / 2])(e.getBoundingClientRect()))(
-      [...document.querySelectorAll('[role="menuitem"]')].find(e => e.textContent === ${JSON.stringify(words)}))`)
-    if (!at) throw new Error(`菜单里没有「${words}」`)
-    return at
-  }
+  const rowAt = words => appeared(driver, () => driver.run(`(e => e && (r => [r.x + r.width / 2, r.y + r.height / 2])(e.getBoundingClientRect()))(
+      [...document.querySelectorAll('[role="menuitem"]')].find(e => e.textContent === ${JSON.stringify(words)}))`), `菜单里没有「${words}」`)
   // A format chosen from the menu: how 导出 goes on (each change, until it is as it was or 15 s: a
   // picture of a page takes seconds on a busy Mac, and 导出完成 stays a while after), and the files
   // handed.
