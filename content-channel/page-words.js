@@ -154,7 +154,8 @@ export function readPageWords(document, source) {
   // What stands in an element itself: its characters, the parts in it, and what a person put there, written out (`html`;
   // `tag`: one that opens, 1, or closes, -1). `rich`: in what the author made editable, its tags are kept; elsewhere
   // it can only be lines, or more of the author's paragraphs. (The browser leaves out a new line right after <pre>.)
-  function stand(element, { rich, exact }) {
+  // `caret` (a node and an offset in it) is told how many of them stand before it (`place`), when it is among them.
+  function stand(element, { rich, exact }, caret = {}) {
     const items = []
     // The last that shows, and whether its line is over: what shows next is on another. Tags in a line are not looked at,
     // nor the spaces at its ends.
@@ -169,11 +170,20 @@ export function readPageWords(document, source) {
       }
       items.push(item)
     }
+    const pass = (node, offset) => { if (node === caret.node && offset === caret.offset) caret.place = items.length }
     // `isKept`: spaces and new lines that the browser brought here with their look, from where each of them shows.
     const through = (parent, isKept) => {
+      let offset = 0
       for (const node of parent.childNodes) {
-        if (node.nodeType === 3) for (const char of node.data.split('')) add(!isKept || !isSpace(char) ? char : char === '\n' ? { html: BREAK } : '\u00a0')
-        else if (node.nodeType !== 1) continue
+        pass(parent, offset++)
+        if (node.nodeType === 3) {
+          for (let n = 0; n < node.data.length; n++) {
+            const char = node.data[n]
+            pass(node, n)
+            add(!isKept || !isSpace(char) ? char : char === '\n' ? { html: BREAK } : '\u00a0')
+          }
+          pass(node, node.data.length)
+        } else if (node.nodeType !== 1) continue
         else if (at.has(node) || islands.has(node)) add(node)
         else if (wraps.has(node)) through(node)
         else if (node.localName === 'br') add({ html: BREAK })
@@ -193,6 +203,7 @@ export function readPageWords(document, source) {
           } else through(node, !exact && keepsSpaces(node))
         }
       }
+      pass(parent, offset)
     }
     through(element)
     return items
@@ -252,13 +263,18 @@ export function readPageWords(document, source) {
     touched.clear()
     return found
   }
-  // Takes down what a person left in an element: all but one stretch of it is what it was.
-  function read(element) {
-    const record = records.get(element), { now, refs } = record, next = stand(element, record), most = Math.min(now.length, next.length)
+  // Takes down what a person left in an element: all but one stretch of it is what it was. That stretch ends at the
+  // caret, when it is there: of a space beside another only the caret says which is new. `typed`: how much was just typed.
+  function read(element, { typed, ...end }) {
+    const record = records.get(element), { now, refs } = record, caret = { ...end }, next = stand(element, record, caret)
+    if (!typed && now.length === next.length && next.every((item, n) => alike(record, now[n], item))) return false
+    const most = Math.min(now.length, next.length), { place } = caret
     let head = 0, tail = 0
-    while (head < most && alike(record, now[head], next[head])) head++
-    while (tail < most - head && alike(record, now.at(-1 - tail), next.at(-1 - tail))) tail++
-    if (head === now.length && head === next.length) return false
+    const goBack = limit => { while (tail < limit && alike(record, now.at(-1 - tail), next.at(-1 - tail))) tail++ }
+    if (place !== undefined) goBack(Math.min(most, next.length - place))
+    const before = place === undefined ? most : Math.min(most - tail, place - typed)
+    while (head < before && alike(record, now[head], next[head])) head++
+    if (place === undefined) goBack(most - head)
     record.now = next
     record.refs = [...refs.slice(0, head), ...next.slice(head, next.length - tail).fill(-1), ...refs.slice(refs.length - tail)]
     return true
@@ -396,8 +412,12 @@ export function readPageWords(document, source) {
     islands: element => [...islands].filter(island => element.contains(island)),
     // Before something is written in an element: whether the page has changed what is there since.
     isChanged: element => look(element).some(other => isOther(other)),
-    // Once it is written: takes it down, and says whether anything was.
-    accept: element => look(element).filter(read).length > 0,
+    // Once it is written: takes it down, and says whether anything was. `inputType` and `data` are the event's.
+    accept(element, { inputType, data } = {}) {
+      const selection = document.getSelection(), range = selection?.rangeCount ? selection.getRangeAt(0) : null
+      const caret = { node: range?.endContainer, offset: range?.endOffset, typed: inputType === 'insertText' && data ? data.length : 0 }
+      return look(element).filter(other => read(other, caret)).length > 0
+    },
     // The page's file as it is to be saved, or null when it would not say what the page does.
     write() {
       const edited = [...records].filter(([, record]) => isEdited(record))

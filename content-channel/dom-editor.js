@@ -202,7 +202,7 @@ function createCowartHtmlDraftDomEditorSession(iframeDocument, { words, onReques
     refuse(true)
   }
   function handleInput(event) {
-    if (!words.accept(event.target)) return
+    if (!words.accept(event.target, event)) return
     refuse(false)
     revision += 1
     onChange(getState())
