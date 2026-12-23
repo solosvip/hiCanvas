@@ -53,7 +53,8 @@ const readings = ['ui-kit', 'toolbar', 'navigation', 'quick-actions', 'main-menu
 // frames and clicks, and beside another check on that machine they fail now and then.
 // video-frames runs on the Macs: the first frame is missing only in a Mac's WebKit (#661); video too, as it
 // clicks the video's own controls where WebKit puts them on the Mac (#622). film-export too: only a Mac's WebKit
-// has the H.264 and AAC encoders the export needs, as the app's (#728).
+// has the H.264 and AAC encoders the export needs, as the app's (#728); film-failures, where an export is stopped or
+// runs out of time, runs on Linux (#884).
 const places = {
   mac: ['video', 'video-frames', 'film-export'],
   local: [],
@@ -76,7 +77,8 @@ export const nativeChecks = [
   ['note'], ['minimap'], ['frame'], ['embeds'], ['bookmark-media'], ['shape-links'],
   ...shares('connection', 4), ['eraser'],
   ['laser'], ['snapping'], ['draw'], ['video', 'video', ['--port']], ['video-frames', 'video', ['--port', '--frames']],
-  ['film-export'], ['content-channel'], ['handles'], ['controls'], ['dark-windows'],
+  ['film-export', 'film-export', ['--export']], ['film-failures', 'film-export', ['--failures']],
+  ['content-channel'], ['handles'], ['controls'], ['dark-windows'],
   ['copy-image'], ['print'], ['annotation'], ['recorder'],
   ['slides'], ['actions'], ...shares('focus', 3),
   // The app itself opened, by what is done there (#884).
