@@ -1,4 +1,4 @@
-import {createContentAssets} from './content-assets.mjs'
+import {createContentAssets,ofBoard} from './content-assets.mjs'
 import {contentBase,rewriteContentReferences} from './content-references.mjs'
 import {readChannelAssets} from './content-channel-assets.mjs'
 import {serviceError} from './words.mjs'
@@ -6,7 +6,7 @@ import {serviceError} from './words.mjs'
 const virtual='http://cowart.local',maxBytes=32*1024*1024
 export async function prepareOfflineSlides(workspace,{pages,parentOrigin,conversationId}){
   if(!Array.isArray(pages)||!pages.length||pages.length>200)throw serviceError('offline.pageCount')
-  const prepare=createContentAssets(workspace,{recursiveText:true,preserveUrls:true}),externalResources=new Set(),prepared=[],completed=[]
+  const prepare=createContentAssets(workspace,{recursiveText:true,preserveUrls:true,shown:true}),externalResources=new Set(),prepared=[],completed=[]
   let total=0,outputBytes=0
   // Snapshot every page before assembling anything. This function never writes
   // files; the caller receives all complete pages or a single explicit failure.
@@ -36,9 +36,11 @@ export async function prepareOfflineSlides(workspace,{pages,parentOrigin,convers
         }
         return value
       }
-      if(!snapshot.files.has(url.pathname))throw serviceError('offline.unpackable',[url.pathname])
-      return encode(url.pathname)+url.hash
-    },{modules:true,kind,maxBytes:maxBytes-outputBytes})
+      if(snapshot.files.has(url.pathname))return encode(url.pathname)+url.hash
+      // What the page does without on the board, it does without here.
+      if(ofBoard(url.pathname))return value
+      throw serviceError('offline.unpackable',[url.pathname])
+    },{modules:true,kind,pictures:true,maxBytes:maxBytes-outputBytes})
     }
     function encode(path){
       if(cache.has(path))return cache.get(path)

@@ -4,6 +4,7 @@ import {FontMetrics} from 'html2canvas/dist/lib/render/font-metrics.js'
 import {captureFontEnvironment,createFontCaptureClone} from './capture-realm.js'
 
 import { DocumentCloner } from 'html2canvas/dist/lib/dom/document-cloner.js'
+import { CacheStorage } from 'html2canvas/dist/lib/core/cache-storage.js'
 
 const metricDocuments = new WeakMap()
 const originalMetrics = FontMetrics.prototype.parseMetrics
@@ -59,6 +60,9 @@ export async function renderHtmlDraftDocument(iframeDocument, { width, height, p
   const previous = activeCaptures.get(iframeDocument)
   const fonts = captureFontEnvironment(iframeDocument,document)
   const previousMetrics = metricDocuments.get(document)
+  // This code runs in a document without an address, by which html2canvas took the page's own pictures for another
+  // site's and asked for them in another way than the page does: each was read again (#859).
+  CacheStorage.setContext(iframeDocument.defaultView)
   try {
   if (fonts.canvas) metricDocuments.set(document,fonts.document)
   // WebKit's canvas picks the font of a generic family (sans-serif) by the canvas's own lang, not the

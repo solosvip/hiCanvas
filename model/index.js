@@ -6,6 +6,7 @@ export { normalizeHttpUrl, MAX_HTTP_URL_BYTES } from './http-url.js'
 export { normalizeTextLink, textLinkFromInput } from './text-link.js'
 export { cleanBookmarkText, normalizeBookmarkMetadata } from './bookmark-metadata.js'
 export { normalizeBookmarkMedia } from './bookmark-media.js'
+export { PICTURE_ADDRESS } from './picture-address.js'
 
 // 界面与服务端共用的快照入口；只依赖 MIT 数据层，保留旧格式和校验行为。
 export function createCanvasStore() {

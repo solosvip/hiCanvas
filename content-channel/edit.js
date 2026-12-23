@@ -3,6 +3,8 @@ import {MAX_EDIT_HTML_BYTES,CONTENT_DEFAULT_MARK,cleanEditHtml} from './edit-pro
 import {writtenFonts} from './system-fonts.js'
 import {contentError,contentFault} from './words.js'
 
+// Where an attribute, a style or a script may name a board's file: a whole address, never the end of a longer one.
+const ADDRESS=/(?<![\w.:/-])(?:https?:\/\/[^/"'()\s<>]+)?\/(?:c|assets|page-assets)\/[^"'()\s<>]+/g
 // All DOM parsing stays in this instance's realm. Never ask the parent to parse
 // returned HTML: resource-loading side effects must keep the child's authority.
 function restoreResources(original,root,parentOrigin){
@@ -21,6 +23,29 @@ function restoreResources(original,root,parentOrigin){
     }
   }
   walk(original.documentElement,root)
+  // What the page's scripts put in moves the elements after it out of their places. An address that
+  // the page spells in one way only has that spelling back wherever it is.
+  const spellings=new Map()
+  eachText(original.documentElement,text=>{
+    for(const [spelling] of text.matchAll(ADDRESS)){
+      const plain=normalize(spelling)
+      spellings.set(plain,(spellings.get(plain)??spelling)===spelling?spelling:plain)
+    }
+    return text
+  })
+  eachText(root,text=>text.replace(ADDRESS,address=>spellings.get(address)??address))
+}
+// The attributes of an element and all in it, and the text of its scripts and styles, as `change` returns them.
+function eachText(root,change){
+  for(const element of [root,...root.querySelectorAll('*')]){
+    for(const attribute of element.attributes){
+      const text=change(attribute.value)
+      if(text!==attribute.value)attribute.value=text
+    }
+    if(!['SCRIPT','STYLE'].includes(element.tagName))continue
+    const text=change(element.textContent)
+    if(text!==element.textContent)element.textContent=text
+  }
 }
 export async function createContentEditController(host,{instanceId,parentOrigin,onChange,onRequestExit,signal}){
   const response=await host.fetch('/.hicanvas-channel/'+instanceId+'/edit-source.txt',{mode:'same-origin',credentials:'omit',redirect:'error',signal})

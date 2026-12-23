@@ -19,7 +19,7 @@ function setup(shapes) {
   const document = { defaultView: { fetch: globalThis.fetch, Blob } }
   const exportPage = createPageExport({
     session: { store: { get: id => records.get(id) } }, document, host: 'board',
-    read: async (shape, options) => { calls.push(['read', shape.id, Boolean(options.signal)]); return `<html>${shape.id}</html>` },
+    read: async (shape, options) => { calls.push(['read', shape.id, Boolean(options.signal), options.pictures]); return `<html>${shape.id}</html>` },
     capture: async (shape, options) => { calls.push(['capture', shape.id, options.scale, options.host]); return 'data:image/png;base64,iVBORw0K' },
     film: async options => {
       calls.push(['film', options.html, options.width, options.height, options.duration, options.sourceUrl])
@@ -34,7 +34,7 @@ function setup(shapes) {
 test('导出为 HTML：读出存着的网页（本机图片已写进去），按网页自己的文件名存成 .html', async () => {
   const f = setup([page('shape:web')]), signal = new AbortController().signal
   assert.deepEqual(await f.exportPage('shape:web', 'html', { signal }), { fileName: '42-probe-page.html' })
-  assert.deepEqual(f.calls, [['read', 'shape:web', true]])
+  assert.deepEqual(f.calls, [['read', 'shape:web', true, true]])
   assert.deepEqual(f.saved, [['42-probe-page.html', 'text/html', '<html>shape:web</html>', true, signal]])
 })
 
