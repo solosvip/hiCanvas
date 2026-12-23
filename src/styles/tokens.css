@@ -37,7 +37,12 @@
   --color-film-bar-hover: #f0f3f8;
   --color-film-bar-hover-dark: #ffffff0d;
   --color-film-bar-progress: #2878df;
+  --color-film-bar-progress-edge: #4f77aa;
   --color-film-bar-track: #efefef;
+  --color-film-bar-track-edge: #b2b2b2;
+  --color-film-bar-track-disabled: #fafafa;
+  --color-film-bar-track-edge-disabled: #d2d2d2;
+  --color-film-bar-thumb-disabled: #cbcbcb;
   --color-film-bar-track-dark: #ffffff1a;
   --color-film-bar-error: #bd492e;
   --color-film-bar-error-dark: #fb923c;
@@ -296,6 +301,7 @@
   --spacing-film-bar-progress-width: 60px;
   --spacing-film-bar-progress-min: 30px;
   --spacing-film-bar-track: 8px;
+  --spacing-film-bar-track-edge: 1px;
   --spacing-film-bar-thumb: 15px;
   --spacing-film-bar-range: 16px;
   --spacing-film-bar-shadow-y: 3px;

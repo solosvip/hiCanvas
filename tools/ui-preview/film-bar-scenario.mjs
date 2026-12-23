@@ -178,11 +178,11 @@ export async function readFilmBar(driver, { theme = 'light' } = {}) {
 // for now it is the system's. A film that cannot play: the old one's says why, or,
 // where its sound is set before it has learnt that (a race of its own), only that it is not ready;
 // this one always says why: the words and the lines they take are left out (the unit test holds them).
-// In the dark the bar turns dark, where the old one's stays white (as the dark 导出 menu, 阶段 5 决策页),
-// its progress drawn by the bar, a quiet track where the browser's would be near white; a button reached by Tab is ringed, where the old
-// one's shows nothing, and is held to it; one pressed, and the progress, are not ringed at the keys
-// that follow (#720); locked, the bar greys at once, where the old one's greys only once the board is
-// opened again.
+// The progress is drawn by the bar, so it has no box of its own behind its track (#815). In the dark the
+// bar turns dark, where the old one's stays white (as the dark 导出 menu, 阶段 5 决策页), its progress a
+// quiet track; a button reached by Tab is ringed, where the old one's shows nothing, and is held to it;
+// one pressed, and the progress, are not ringed at the keys that follow (#720); locked, the bar greys at
+// once, where the old one's greys only once the board is opened again.
 export function adjustFilmBar(reading, old, theme) {
   for (const tab of reading.tabs ?? []) if (tab[0] !== '影片进度') {
     tab[1] = !old && tab[1]?.['outline-style'] === 'none' ? '（Tab 走到的按钮没有焦点框）' : '（各自的焦点框，不比）'
@@ -193,16 +193,15 @@ export function adjustFilmBar(reading, old, theme) {
   if (cannot?.kids[4]) { cannot.at[3] = words; cannot.kids[0][2] = words; cannot.kids[4][4] = words; cannot.kids[4][5][3] = words }
   if (!old) return
   if (reading.locked) for (const part of ['play', 'progress', 'mute']) reading.locked[part][reading.locked[part].length - 1] = true
+  for (const look of Object.values(reading.looks ?? {})) for (const kid of look.kids) if (kid[0] === 'INPUT') kid[6]['background-color'] = 'rgba(0, 0, 0, 0)'
   if (theme !== 'dark') return
   const dark = { 'background-color': 'rgb(32, 32, 37)', color: 'rgb(217, 217, 217)', 'border-top': '1px solid rgb(51, 51, 61)',
     'box-shadow': 'rgba(0, 0, 0, 0.5) 0px 3px 12px 0px' }
   for (const look of Object.values(reading.looks ?? {})) {
     Object.assign(look, dark)
     for (const kid of look.kids) {
-      // The progress drawn by the bar in the dark (film-bar-style.js): no box of its own, greyed by
-      // opacity as the buttons; its words' colour is still the browser's.
-      if (kid[0] === 'INPUT') Object.assign(kid[6], { color: kid[3] ? 'rgb(197, 197, 197)' : 'rgb(255, 255, 255)', 'background-color': 'rgba(0, 0, 0, 0)' },
-        kid[3] && { opacity: '0.4' })
+      // The dark progress is greyed by opacity as the buttons; its words' colour is still the browser's.
+      if (kid[0] === 'INPUT') Object.assign(kid[6], { color: kid[3] ? 'rgb(197, 197, 197)' : 'rgb(255, 255, 255)' }, kid[3] && { opacity: '0.4' })
       else kid[6].color = kid[6].color === 'rgb(189, 73, 46)' ? 'rgb(251, 146, 60)' : dark.color
       if (kid[7]) kid[7][1].color = dark.color
     }
