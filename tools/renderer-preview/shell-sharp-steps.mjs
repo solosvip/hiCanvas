@@ -10,9 +10,9 @@ import { base64 } from './video-data-grid-mp4.js'
 // #836: zoomed in, a board with a video or a web page on it is drawn at the size it shows, not magnified from a
 // drawing at 100%, its pictures, the video among them, stay under the interface, and a frame that is faded is
 // faded as one. What lies over the shapes is as sharp (#846): the icon of a link, and the line that shows what a
-// shape dragged is in line with; and what is drawn there for a moment (#878, ./shell-sharp-drawn.mjs). Only the
-// window itself shows any of it: a picture the web view takes of its page draws it anew, not as the system puts the
-// layers together, and so do Playwright's.
+// shape dragged is in line with; and what is drawn there for a moment (#878, ./shell-sharp-drawn.mjs). So is what a
+// web page shows, though something moves on it (#847). Only the window itself shows any of it: a picture the web view
+// takes of its page draws it anew, not as the system puts the layers together, and so do Playwright's.
 // The board is opened at 100% with everything in the middle and zoomed four times about the middle, so that
 // what then covers the window lay clear of the toolbars before.
 const zoom = 4, side = 100, stripe = 2, lower = 6
@@ -36,9 +36,10 @@ function stripes() {
   return { size, png: Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', header),
     chunk('IDAT', deflateSync(Buffer.concat(Array.from({ length: size }, () => row)))), chunk('IEND', Buffer.alloc(0))]) }
 }
-const moving = '<!doctype html><meta charset="utf-8"><style>html,body{margin:0;background:#1c4870}'
-  + 'i{display:block;width:20px;height:6px;background:#ef3800;animation:go 1s linear infinite alternate}'
-  + '@keyframes go{to{transform:translateX(30px)}}</style><i></i>'
+// A page of the same stripes, and something that moves on it.
+const moving = `<!doctype html><meta charset="utf-8"><style>html,body{margin:0;height:100%}
+body{background:repeating-linear-gradient(90deg,#000 0 ${stripe}px,#fff ${stripe}px ${stripe * 2}px)}
+i{display:block;width:20px;height:6px;background:#ef3800;animation:go 1s linear infinite alternate}@keyframes go{to{transform:translateX(30px)}}</style><i></i>`
 
 async function add(it, [width, height]) {
   const upload = async dataUrl => (await it.api(`/api/canvas/reference${it.board}`, 'POST', { dataUrl })).assetUrl
@@ -126,11 +127,11 @@ async function shootUntil(it, name, measure, good) {
 
 // The steepest step from a pixel to the next in each row of a shape's picture, averaged: at its size the edge of
 // a stripe falls within one or two pixels (255, or half of it each); magnified from 100% it takes four or more.
-async function steepest(it, shot, id) {
+async function steepest(it, shot, id, [wide, high] = [side * zoom, side * zoom]) {
   const [left, top, shown] = await it.drawn(id), { width, data, scale, bar } = shot
-  assert.ok(Math.abs(shown - side * zoom) < 8, `画板没放大到 ${zoom} 倍：${id} 显示宽 ${shown}`)
+  assert.ok(Math.abs(shown - wide) < 8, `画板没放大到 ${zoom} 倍：${id} 显示宽 ${shown}`)
   let sum = 0, rows = 0
-  for (let y = Math.ceil((top + bar + 8) * scale); y < (top + bar + shown - 8) * scale; y += 5) {
+  for (let y = Math.ceil((top + bar + 8) * scale); y < (top + bar + high - 8) * scale; y += 2) {
     let steep = 0
     for (let x = Math.ceil((left + 8) * scale); x < (left + shown - 8) * scale; x++) {
       steep = Math.max(steep, Math.abs(data[(y * width + x + 1) * 4] - data[(y * width + x) * 4]))
@@ -239,13 +240,14 @@ export async function sharpSteps(it) {
       await new Promise(requestAnimationFrame)
     }`)
   const read = await shootUntil(it, 'at-400', async after => ({ under: await steepest(it, after, 'shape:under'),
-    over: await steepest(it, after, 'shape:over'), covered: changed(before, after, buttons), buttons: buttons.length,
+    over: await steepest(it, after, 'shape:over'), page: await steepest(it, after, 'shape:page', [40 * zoom, 30 * zoom]),
+    covered: changed(before, after, buttons), buttons: buttons.length,
     faded: await showsThrough(it, after), link: await iconEdges(it, after) }),
-  ({ under, over, link, faded }) => under > 100 && over > 100 && link > .5 && faded.video > 30)
+  ({ under, over, page, link, faded }) => under > 100 && over > 100 && page > 100 && link > .5 && faded.video > 30)
   read.guide = await guide(it)
   read.moment = await drawnForAMoment(it, { shoot, shootStill, shootUntil })
-  for (const where of ['under', 'over']) {
-    assert.ok(read[where] > 100, `${where}：放大到 ${zoom} 倍后图是糊的，边缘最陡处只有 ${read[where]}`)
+  for (const where of ['under', 'over', 'page']) {
+    assert.ok(read[where] > 100, `${where}：放大到 ${zoom} 倍后是糊的，边缘最陡处只有 ${read[where]}`)
   }
   assert.ok(read.covered < .02, `放大后画面盖住了工具条：按钮上有 ${read.covered} 的像素变了`)
   assert.ok(read.faded.video > 30 && read.faded.even <= 6, `半透明画框里的视频或盖着它的色块没画出来，量不到 ${JSON.stringify(read.faded)}`)

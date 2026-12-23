@@ -89,7 +89,7 @@ const listed = [
   ['bookmark-media'], ...shares('shape-links', 2), ...shares('connection', 8), ['eraser'], ...shares('laser', 3), ...shares('snapping', 3), ['draw'],
   ['video', 'video', ['--port']], ['video-frames', 'video', ['--port', '--frames']],
   ['film-export', 'film-export', ['--export']], ['film-failures', 'film-export', ['--failures']],
-  ...shares('content-channel', 2), ['handles'], ['controls'], ...shares('dark-windows', 2),
+  ...shares('content-channel', 2), ['handles'], ['controls'], ...shares('dark-windows', 2), ...shares('sharp-pages', 3),
   ['copy-image'], ['print'], ...shares('annotation', 3), ['recorder'],
   ['slides'], ...shares('actions', 2), ...shares('focus', 7), ...shares('export', 3), ...shares('flatten', 3),
   // The app itself opened, by what is done there (#884).

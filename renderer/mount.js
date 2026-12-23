@@ -4,7 +4,7 @@ import { flushSync } from 'react-dom'
 import { atom } from '@tldraw/state'
 import { checkedCamera } from './geometry.js'
 import { createScene } from './scene.js'
-import { CanvasWorld } from './world.js'
+import { CanvasWorld, drawOnceMore } from './world.js'
 import { CanvasOverlays, checkedOverlays } from './overlays.js'
 import { CanvasGrid } from './grid.js'
 import { CanvasOutlines } from './outlines.js'
@@ -15,6 +15,7 @@ import { filmBarStyle } from './film-bar-style.js'
 import { createEraserPreview } from './eraser-preview.js'
 import { createPictureScale } from './picture-scale.js'
 import { ShapeLinks, createShapeLinkState, shapeLinkHitSize } from './shape-links.js'
+import { createSharpPages } from './sharp-pages.js'
 import { checkedTheme } from './palette.js'
 import { ThemeProvider } from './theme.js'
 import { TextOutline, nextOutlineBoard } from './text-outline.js'
@@ -51,6 +52,7 @@ export function mountCanvasRenderer(element, {
   scene.embedInteraction = atom('renderer embed interaction', null)
   scene.heldEmbeds = atom('renderer held embeds', Object.freeze([]))
   scene.onEmbedInput = onEmbedInput
+  const sharpPages = scene.sharpPages = createSharpPages(element.ownerDocument.defaultView, () => view.get().z, drawOnceMore)
   scene.eraserPreview = eraserPreview
   const textView = createTextEditingView(element, store, textEditing, theme, language)
   scene.loadGeneratedFrame = loadGeneratedFrame
@@ -65,6 +67,7 @@ export function mountCanvasRenderer(element, {
   const unmount = () => {
     if (!active) return
     active = false
+    sharpPages.stop()
     try { textView.dispose() }
     finally {
       try { flushSync(() => root.unmount()) }
@@ -88,7 +91,15 @@ export function mountCanvasRenderer(element, {
   let cursor = null
   return Object.freeze({
     getCamera() { assertActive(); return { ...view.get() } },
-    setCamera(value) { assertActive(); const next = checkedCamera(value), previous = view.get(); if (next.x !== previous.x || next.y !== previous.y || next.z !== previous.z) view.set(next); if (editingDescription) textView.update(editingDescription, view.get()) },
+    setCamera(value) {
+      assertActive()
+      const next = checkedCamera(value), previous = view.get()
+      if (next.x !== previous.x || next.y !== previous.y || next.z !== previous.z) {
+        view.set(next)
+        sharpPages.moved()
+      }
+      if (editingDescription) textView.update(editingDescription, view.get())
+    },
     setTextEditing(value) {
       assertActive()
       if (value && typeof textEditing?.onChange !== 'function') throw renderFault('renderer', 'The text view needs the host’s draft callback.')

@@ -15,7 +15,8 @@ export function bindContentChannel(iframe,{url,instanceId,duration=15,muted=fals
     throw contentFault('content-instance','The content instance address is not valid.')
   }
   const navigationSubscribers=new Set()
-  const subscribers=new Set(),editSubscribers=new Set(),pending=new Map(),captureJobs=new Map(),retired=new Map(),invalidators=new Set()
+  const subscribers=new Set(),editSubscribers=new Set(),drawnSubscribers=new Set()
+  const pending=new Map(),captureJobs=new Map(),retired=new Map(),invalidators=new Set()
   let session=null,disposed=false,sequence=0,lastStatus=null
   const notify=status=>{lastStatus={...status};for(const subscriber of subscribers)subscriber({...status})}
   const offline=error=>notify({duration,currentTime:0,playing:false,muted,ready:false,error:error.message})
@@ -119,9 +120,19 @@ export function bindContentChannel(iframe,{url,instanceId,duration=15,muted=fals
       if(!active.allowIncoming()){releaseBinary(data?.value);return}
       if(!bounded)return
       if(data.type==='slide-nav'){if(slides&&active.connected)navigate(data.value);return}
-      if(data.type==='ready'){active.connected=true;clearTimeout(active.timer);active.resolve();if(data.legacy&&!active.legacy){active.legacy=true;active.port.postMessage({...base,type:'legacy-poll'})}return}
+      if(data.type==='ready'){
+        active.connected=true;clearTimeout(active.timer);active.resolve()
+        if(data.legacy&&!active.legacy){active.legacy=true;active.port.postMessage({...base,type:'legacy-poll'})}
+        return
+      }
       if(data.type==='capture-end'){releaseCapture(data.id);return}
       if(data.type==='close'){invalidate();return}
+      if(data.type==='drawn'){for(const listener of drawnSubscribers)listener();return}
+      if(data.type==='sharp-result'){
+        const task=pending.get(data.id)
+        if(task?.command==='sharp')task.finish(null,data.value)
+        return
+      }
       if(data.type==='status'){notify(data.value);return}
       if(data.type==='edit-status'){for(const subscriber of editSubscribers)subscriber({...data.value});return}
       if(data.type==='edit-exit'){for(const subscriber of editSubscribers)subscriber({exitRequested:true});return}
@@ -211,8 +222,13 @@ export function bindContentChannel(iframe,{url,instanceId,duration=15,muted=fals
   const observer=host.MutationObserver?new host.MutationObserver(()=>invalidate()):null
   observer?.observe(iframe,{attributes:true,attributeFilter:['src','srcdoc']})
   start()
-  const api={request,subscribeNavigation(listener){navigationSubscribers.add(listener);return ()=>navigationSubscribers.delete(listener)},subscribe(listener){subscribers.add(listener);if(lastStatus)listener({...lastStatus});return ()=>subscribers.delete(listener)},
+  const api={
+    request,
+    subscribeNavigation(listener){navigationSubscribers.add(listener);return ()=>navigationSubscribers.delete(listener)},
+    subscribe(listener){subscribers.add(listener);if(lastStatus)listener({...lastStatus});return ()=>subscribers.delete(listener)},
     subscribeEditing(listener){editSubscribers.add(listener);return ()=>editSubscribers.delete(listener)},
+    // Told once the page is drawn another way, asked for or not: request('sharp').
+    subscribeDrawn(listener){drawnSubscribers.add(listener);return ()=>drawnSubscribers.delete(listener)},
     attachFilmController({onStatus=()=>{}}={}){
       const unsubscribe=this.subscribe(onStatus)
       let stopped=false,seekTimer=null,queuedSeek,lastSeekAt=-Infinity
@@ -239,7 +255,17 @@ export function bindContentChannel(iframe,{url,instanceId,duration=15,muted=fals
         if(!disposed&&session)try{session.port.postMessage({...session.base,type:'pause'})}catch{/* Detached. */}
       }}
     },
-    dispose(){if(disposed)return;disposed=true;if(channels.get(iframe)===api)channels.delete(iframe);iframe.removeEventListener('load',loaded);host.removeEventListener('pagehide',pagehide);host.removeEventListener('message',legacyStatus);observer?.disconnect();invalidate();subscribers.clear();editSubscribers.clear();navigationSubscribers.clear()},
+    dispose(){
+      if(disposed)return
+      disposed=true
+      if(channels.get(iframe)===api)channels.delete(iframe)
+      iframe.removeEventListener('load',loaded)
+      host.removeEventListener('pagehide',pagehide)
+      host.removeEventListener('message',legacyStatus)
+      observer?.disconnect()
+      invalidate()
+      for(const listeners of [subscribers,editSubscribers,drawnSubscribers,navigationSubscribers])listeners.clear()
+    },
   }
   channels.set(iframe,api)
   return api
