@@ -19,8 +19,13 @@ export async function runExternalProbe() {
   const host = document.createElement('div'); host.style.position = 'fixed'; host.style.inset = '0'; document.body.append(host)
   const before = JSON.stringify(store.getStoreSnapshot()), renderer = mountCanvasRenderer(host, { store })
   const iframe = id => host.querySelector(`[data-external-service="${id}"]`)
+  // YouTube's frame shows the content host's page that frames its player (#781), of another origin, so it
+  // is not read into: its address stands for its instance, and the smoke hears from outside what that
+  // page asks YouTube for.
+  const relay = /^http:\/\/embed\.localhost:\d+\/youtube\//
+  const relayed = node => relay.test(node?.getAttribute('src') ?? '')
   // Navigation can expose a document before its root element exists.
-  const instance = node => node?.contentDocument?.documentElement?.dataset.instance
+  const instance = node => relayed(node) ? node.getAttribute('src') : node?.contentDocument?.documentElement?.dataset.instance
   try {
     const bases = externalSamples.filter(sample => sample.kind === 'base' && sample.src)
     await until(() => bases.every(sample => instance(iframe(sample.id))))
@@ -34,17 +39,18 @@ export async function runExternalProbe() {
         encoded.searchParams.set('embed_host', 'share'); encoded.searchParams.set('url', sample.input)
         expected = encoded.href
       }
-      check(node.getAttribute('src') === expected, `实际src与获批规范地址不同：${sample.id}`)
+      const shown = node.getAttribute('src').replace(relay, 'https://www.youtube.com/embed/')
+      check(relayed(node) === (sample.id === 'G13') && shown === expected, `实际src与获批规范地址不同：${sample.id}`)
       check(node.getAttribute('sandbox') === attrs.sandbox && node.getAttribute('referrerpolicy') === attrs.referrerpolicy && node.getAttribute('allow') === attrs.allow && node.hasAttribute('allowfullscreen') === (attrs.allowfullscreen !== null), `iframe 权限与旧版不同：${sample.id}`)
       check(node.width === String(sample.size[0]) && node.height === String(sample.size[1]), `嵌入尺寸不同：${sample.id}`)
     }
     const gist = host.querySelector('[data-shape-id="shape:external-G16"]')
     check(gist.querySelector('[data-bookmark-url]')?.textContent === 'gist.github.com.example.invalid' && !gist.querySelector('iframe'), 'Gist 相似域名不能获得嵌入权限；合法 Gist 由 Gist 专项验证')
-    const input = iframe('G13').contentDocument.querySelector('input'); input.value = '离屏后保留此状态'
+    const input = iframe('G20').contentDocument.querySelector('input'); input.value = '离屏后保留此状态'
     renderer.setCamera({ x: -20000, y: -20000, z: .05 }); await settle()
     renderer.setCamera({ x: 10, y: 15, z: 1.2 }); await settle()
     for (const [id, before] of identities) check(iframe(id) === before.node && instance(iframe(id)) === before.instance, `平移/缩放/离屏重新加载了 ${id}`)
-    check(iframe('G13').contentDocument.querySelector('input').value === '离屏后保留此状态', '离屏丢失子页面状态')
+    check(iframe('G20').contentDocument.querySelector('input').value === '离屏后保留此状态', '离屏丢失子页面状态')
     check(JSON.stringify(store.getStoreSnapshot()) === before, '挂载或相机变化写回了嵌入记录')
     const record = store.get('shape:external-G06'), node = iframe('G06'), identity = instance(node)
     store.put([{ ...record, x: 100, y: 110, rotation: .3, opacity: .6, props: { ...record.props, w: 500, h: 300 } }]); await settle()

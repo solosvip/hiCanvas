@@ -1,18 +1,26 @@
 // Shared loading interface for generated content. Storage URLs and HTML stay unchanged.
-import {bindContentChannel,isolatedContentSandbox} from '../content-channel/index.js'
+import {bindContentChannel,isolatedContentSandbox,embedRelayUrl} from '../content-channel/index.js'
 import {normalizeGistId} from '../model/index.js'
 import { renderError, renderFault } from './words.js'
 const startupByFetcher=new WeakMap()
 function readStartup(fetcher){
-  if(!startupByFetcher.has(fetcher))startupByFetcher.set(fetcher,(async()=>{
-    // A mount's cancellation must not cancel other mounts' page-wide startup.
-    const health=await fetcher('/api/health',{credentials:'same-origin',mode:'same-origin',redirect:'error',signal:AbortSignal.timeout(15000)})
-    if(!health.ok)throw renderError('content.hostUnknown')
-    const startup=await health.json()
-    if(!Number.isInteger(startup.contentHost?.port)||startup.contentHost.port<1||startup.contentHost.port>65535)throw renderError('content.hostNotReady')
-    return startup
-  })())
+  // A mount's cancellation must not cancel other mounts' page-wide startup.
+  if(!startupByFetcher.has(fetcher))startupByFetcher.set(fetcher,askStartup(fetcher))
   return startupByFetcher.get(fetcher)
+}
+async function askStartup(fetcher){
+  const health=await fetcher('/api/health',{credentials:'same-origin',mode:'same-origin',redirect:'error',signal:AbortSignal.timeout(15000)})
+  if(!health.ok)throw renderError('content.hostUnknown')
+  const startup=await health.json()
+  if(!Number.isInteger(startup.contentHost?.port)||startup.contentHost.port<1||startup.contentHost.port>65535)throw renderError('content.hostNotReady')
+  return startup
+}
+// The address a player's frame is to show (#781): a page of the content host's own that frames it, or the
+// player's address itself where there is no host to ask, as before. The host is asked afresh each time:
+// its port is new whenever the service starts again, and nothing would tell the frame the old one is dead.
+export async function embedRelayFrame(source,{fetcher=globalThis.fetch}={}) {
+  try { return embedRelayUrl(source,(await askStartup(fetcher)).contentHost.port)??source }
+  catch { return source }
 }
 export async function loadGeneratedFrame(html,{sourceUrl,conversationId,directUrl,originalHtml,signal,fetcher=globalThis.fetch}={}) {
   await readStartup(fetcher)

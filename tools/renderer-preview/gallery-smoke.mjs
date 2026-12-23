@@ -1,4 +1,4 @@
-import { writeFile } from 'node:fs/promises'
+import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { resolveEmbedUrl } from '../../model/index.js'
@@ -73,14 +73,18 @@ async function providerPages(origin) {
     const src = resolveEmbedUrl(sample.input)?.src
     return src ? [[new URL(src).href.split('#')[0], sample.id]] : []
   }))
+  const fake = await readFile(new URL('./fake-embed.html', import.meta.url), 'utf8')
   const simulated = []
   const serve = window => window.context.route(url => sources.has(url.href.split('#')[0]), route => {
     const request = route.request()
     if (!request.isNavigationRequest() || request.frame() === window.playwright.mainFrame()) return route.fallback()
     const service = sources.get(request.url().split('#')[0])
     const local = `${origin}/tools/renderer-preview/fake-embed.html?service=${service}`
-    simulated.push({ service, source: request.url(), local })
-    return route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: `<script>location.replace(${JSON.stringify(local)})</script>` })
+    simulated.push({ service, source: request.url(), referer: request.headers().referer, local })
+    // A player in the content host's page (#781) is answered with the fake page itself: that page frames only HTTPS.
+    const hosted = request.frame().parentFrame()?.url().startsWith('http://embed.localhost:')
+    const body = hosted ? fake : `<script>location.replace(${JSON.stringify(local)})</script>`
+    return route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body })
   })
   return { serve, simulated, origins: [...new Set([...sources.keys()].map(source => new URL(source).origin))] }
 }
@@ -140,7 +144,7 @@ async function countSection(window, initial, count, output) {
   return { count, initial, pan: pan.camera, zoom: zoom.camera, cameraLayout, frameTitles, compositing, cameraGeometry, opaqueBorderCut, ...probes }
 }
 
-async function gallerySection({ createWindow, errors, providerOrigins }, window, initial, gallery, output) {
+async function gallerySection({ createWindow, errors, providerOrigins, simulated }, window, initial, gallery, output) {
   const before = errors.length, count = galleryCounts[gallery]
   const type = gallery === 'images' ? 'image' : gallery.startsWith('note-') ? 'note' : gallery === 'frame-titles' ? 'frame' : 'geo'
   const complete = gallery === 'embeds' ? initial.counts.embed === 6 && initial.counts.bookmark === 1
@@ -171,6 +175,9 @@ async function gallerySection({ createWindow, errors, providerOrigins }, window,
   const notePaint = painted ? await probe(window, 'note-probe', `checkNoteGallery('${gallery}')`) : undefined
   const bookmarks = gallery === 'bookmarks' ? await probe(window, 'bookmark-probe', 'runBookmarkProbe()') : undefined
   const external = gallery === 'external' ? await probe(window, 'external-probe', 'runExternalProbe()') : undefined
+  // YouTube is asked for its player by the content host's page, and told that it is shown there (#781).
+  const told = one => one.service === 'G13' && /^http:\/\/embed\.localhost:\d+\/$/.test(one.referer)
+  if (gallery === 'external') await until(() => simulated.some(told))
   const framed = gallery === 'embeds' || gallery === 'external'
   const said = framed ? frameProbeSaid(errors, before, new URL(window.webContents.getURL()).origin, providerOrigins) : undefined
   if (['embeds', 'bookmarks', 'external'].includes(gallery)) {
@@ -216,7 +223,7 @@ const editing = {
 export async function gallerySmoke({ createWindow, manifest, samples, errors }) {
   const { url, output, counts, galleries } = manifest
   const providers = await providerPages(new URL(url).origin)
-  const clock = caseClock('renderer-smoke'), shared = { createWindow, errors, providerOrigins: providers.origins }
+  const clock = caseClock('renderer-smoke'), shared = { createWindow, errors, providerOrigins: providers.origins, simulated: providers.simulated }
   async function section(name, query, work, prepare) {
     clock.start(name)
     const window = await createWindow(String(name))

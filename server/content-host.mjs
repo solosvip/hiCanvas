@@ -1,4 +1,5 @@
-import {isolatedContentSandbox} from '../content-channel/index.js'
+import {isolatedContentSandbox,EMBED_RELAY_HOST} from '../content-channel/index.js'
+import {serveEmbedRelay} from './content-embed-relay.mjs'
 import { createServer } from 'node:http'
 import { randomBytes, timingSafeEqual } from 'node:crypto'
 import {readChannelAssets} from './content-channel-assets.mjs'
@@ -15,6 +16,8 @@ export function createContentHost({now=Date.now,ttl=30*60*1000,maxHtmlBytes=5*10
   const timer=setInterval(sweep,Math.min(ttl,60000));timer.unref()
   const server=createServer((req,res)=>{
     sweep()
+    // Beside the publications, one fixed page that frames a player (content-embed-relay.mjs).
+    if(req.headers.host===`${EMBED_RELAY_HOST}:${server.address().port}`)return serveEmbedRelay(req,res)
     const instance=instances.get(req.headers.host)
     if(!instance){res.writeHead(403).end();return}
     if(!['GET','HEAD'].includes(req.method)){res.writeHead(405).end();return}
