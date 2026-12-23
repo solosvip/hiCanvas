@@ -134,6 +134,8 @@ try {
   // folders. A file the page hands over is saved where the person said, or nowhere when they cancel.
   const saved = join(output, 'saved'), moved = join(output, 'other-skills'), skill = desktopWords('zh-cn').skill
   for (const folder of [saved, moved]) mkdirSync(folder, { recursive: true })
+  // A panel is told on the shell's output, which can be read after the file it led to is already on disk:
+  // after waiting for a file, the panel's line is waited for too (#786).
   const panels = () => shell.events.filter(event => event.event === 'panel')
   // Handed over by the app's own saveFile, which lets the address go a turn after the click: before
   // the shell has asked where to save, so the file must be kept by then (#623).
@@ -143,7 +145,7 @@ try {
   await shell.expectPanels({ paths: [target] })
   await handOver('导出.txt')
   await until(async () => existsSync(target) && readFileSync(target, 'utf8'), text => text === '合成导出', '页面交出的文件存到选的位置')
-  report.savePanel = panels()[0]
+  report.savePanel = await until(async () => panels()[0], Boolean, '存储面板被问到')
   assert.equal(report.savePanel.kind, 'save')
   assert.equal(report.savePanel.name, '导出.txt', '存储面板里不是页面给的文件名')
   assert.match(report.savePanel.directory, /\/Downloads$/, '存储面板不是先开在「下载」')
@@ -215,7 +217,7 @@ try {
   await shell.evaluate(`await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))`)
   await shell.press('p', 35, ['command'])
   await until(async () => existsSync(pdf) && statSync(pdf).size, Boolean, '⌘P 把画板打印成 PDF')
-  report.print = panels().at(-1)
+  report.print = await until(async () => panels().at(-1), last => last?.kind === 'print', '打印被问到外壳')
   const { kind: printKind, window: printWindow, panel, orientation, paper } = report.print
   assert.deepEqual({ printKind, printWindow, panel, orientation }, { printKind: 'print', printWindow: (await canvasWindow()).id, panel: true,
     orientation: 'portrait' }, '打印没在画板窗口上、不弹面板或不是竖放')
