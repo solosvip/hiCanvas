@@ -22,12 +22,13 @@ await u.step('标志菜单', async () => {
     '偏好设置⌘,',
     '键盘快捷键?',
   ])
-  const box = await page.locator('[role="menu"]').first().boundingBox()
-  await page.getByRole('menuitem', { name: '查看' }).hover()
+  const view = page.getByRole('menuitem', { name: '查看' }),
+    row = await view.boundingBox()
+  await view.hover()
   await u.wait(500)
   await u.shot('logo-view')
   const sub = await page.locator('[role="menu"]').nth(1).boundingBox()
-  u.is('子菜单从这一级的边外面开始，不盖住行里的字', sub.x >= box.x + box.width - 1, true)
+  u.is('子菜单从打开它的那一行的右边开始，不盖住旁边行里的键', sub.x >= row.x + row.width - 0.5, true)
   await u.key('Escape', 2)
 })
 await u.step('设置', async () => {

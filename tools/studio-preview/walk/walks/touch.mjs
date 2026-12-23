@@ -12,35 +12,22 @@ if (u.engine !== 'chromium') {
 const wire = await u.context.newCDPSession(u.page)
 await wire.send('DOM.enable')
 await wire.send('CSS.enable')
-const places = ['board', 'shapes', 'pen', 'image', 'image-more', 'image-tune', 'text', 'text-colour', 'frame', 'many', 'layers', 'layers-history'],
-  more = [
-    'paper',
-    'quick',
-    'mark',
-    'chat-mode',
-    'reply',
-    'reply-steps',
-    'settings',
-    'models',
-    'model-new',
-    'library-hover',
-    'boards-all',
-    'export',
-    'logo',
-    'empty',
-    'show',
-  ]
+const places = `board shapes pen image image-more image-tune image-expand crop text text-colour frame many many-align layers layers-history
+  paper map zoom quick mark mark-chip-menu chat-mode chats reply reply-many reply-steps settings models model-new library-hover boards-all
+  export logo boards title toasts away shut empty show`
+  .split(/\s+/)
+  .filter(Boolean)
 const done = new Set()
 
-for (const place of [...places, ...more])
+for (const place of places)
   await u.step(place, async () => {
     const [, open, fresh] = states.find(([name]) => name === place)
     await clean(u, fresh || place === places[0])
     await open(u)
     const all = await u.run(() => {
-      const list = [
-        ...document.querySelectorAll('button, [role^="menuitem"], [role="treeitem"], a[href], [role="switch"], input[type="range"]'),
-      ].filter(one => {
+      document.querySelectorAll('[data-walk]').forEach(one => one.removeAttribute('data-walk'))
+      const sorts = 'button, [role^="menuitem"], [role="treeitem"], .st-chip[role="button"], [role="switch"], input[type="range"]'
+      const list = [...document.querySelectorAll(sorts)].filter(one => {
         const box = one.getBoundingClientRect(),
           hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)
         return box.width > 4 && !one.matches(':disabled, [data-disabled]') && hit && (one.contains(hit) || hit.contains(one))
@@ -48,40 +35,45 @@ for (const place of [...places, ...more])
       return list.map((one, i) => {
         one.dataset.walk = i
         const { left, top, width, height } = one.getBoundingClientRect(),
-          kind = [...one.classList].filter(c => !/focus/.test(c)).join('.')
+          kind = [...one.classList].filter(c => !/focus/.test(c)).join('.'),
+          chosen = '[aria-pressed="true"], [aria-checked="true"], [aria-selected="true"], [data-on], [data-lit] *'
         return {
           i,
-          kind,
-          name: one.getAttribute('aria-label') ?? one.textContent.trim().slice(0, 12),
-          box: [left - 4, top - 4, width + 8, height + 8],
-          on: one.matches('[aria-pressed="true"], [aria-checked="true"], [aria-selected="true"], [data-on]'),
+          name: `${kind}「${one.getAttribute('aria-label') ?? one.textContent.trim().slice(0, 12)}」`,
+          box: [left - 10, top - 10, width + 20, height + 20],
+          on: one.matches(chosen),
         }
       })
     })
-    const { root } = await wire.send('DOM.getDocument', { depth: 0 }),
+    // Each with what it lies in: a pointer over a button is over its row as well.
+    const { root } = await wire.send('DOM.getDocument', { depth: -1 }),
+      chains = new Map(),
       dull = []
-    for (const { i, kind, name, box, on } of all) {
-      const key = `${kind} ${name} ${on}`
-      if (done.has(key)) continue
+    const visit = (node, above) => {
+      const chain = [node.nodeId, ...above].slice(0, 5),
+        at = node.attributes?.indexOf('data-walk') ?? -1
+      if (at >= 0) chains.set(Number(node.attributes[at + 1]), chain)
+      node.children?.forEach(one => visit(one, chain))
+    }
+    visit(root, [])
+    for (const { i, name, box, on } of all) {
+      const key = `${name}${on ? '（选着）' : ''}`
+      if (done.has(key) || !chains.has(i)) continue
       done.add(key)
-      const { nodeId } = await wire.send('DOM.querySelector', { nodeId: root.nodeId, selector: `[data-walk="${i}"]` })
-      if (!nodeId) continue
-      const clip = {
-        x: Math.max(0, box[0]),
-        y: Math.max(0, box[1]),
-        width: Math.min(box[2], u.width - box[0]),
-        height: Math.min(box[3], u.height - box[1]),
-      }
+      const x = Math.max(0, box[0]),
+        y = Math.max(0, box[1]),
+        clip = { x, y, width: Math.min(box[2], u.width - x), height: Math.min(box[3], u.height - y) }
       const as = async forced => {
-        await wire.send('CSS.forcePseudoState', { nodeId, forcedPseudoClasses: forced })
+        for (const nodeId of chains.get(i)) await wire.send('CSS.forcePseudoState', { nodeId, forcedPseudoClasses: forced })
         await u.wait(30)
         return u.page.screenshot({ clip })
       }
       const [rest, hover, press] = [await as([]), await as(['hover']), await as(['hover', 'active'])]
       await as([])
       // The one that is chosen already may stay as it is.
-      if (rest.equals(hover) && !on) dull.push(`${key}：停上去没变化`)
-      if (hover.equals(press) && !on) dull.push(`${key}：按下没变化`)
+      if (on) continue
+      if (rest.equals(hover)) dull.push(`${key} 停上去没变化`)
+      if (hover.equals(press)) dull.push(`${key} 按下没变化`)
     }
     u.is(`${place}：每个钮都有反应`, dull.join('\n     '), '')
   })

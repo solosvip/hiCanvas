@@ -14,7 +14,7 @@ await u.step('图层', async () => {
   const now = await u.at('shape:bailu')
   u.is('打开时画面还在原来的地方', [Math.abs(now.x - seen.x) < 1, Math.abs(now.y - seen.y) < 1], [true, true])
   u.is('从上到下，画框里的缩进一层', await rows(), [
-    '四张一套：版式不变，换景、换色、换字',
+    '四张一套，版式不变 换景、换色、换字',
     '参考',
     '节气历 · 首页',
     '晨雾山林',
@@ -77,7 +77,7 @@ await u.step('历史', async () => {
   await page.getByRole('tab', { name: /历史/ }).click()
   await u.wait(260)
   await u.shot('history')
-  await page.locator('.st-drawer').getByRole('button', { name: '收起' }).click()
+  await page.locator('.st-drawer').getByRole('button', { name: '收起', exact: true }).click()
   await u.wait(500)
   u.is('收起', await u.run(() => window.studio.ui.studio.ui.layers.get()), false)
 })

@@ -14,6 +14,8 @@ await u.step('发一句，看过程', async () => {
   await u.wait(500)
   await u.shot('working')
   u.is('在做', await now(), { title: '大雪 换成夜景，再亮一点', n: 2, last: 'working', queue: 0, working: true })
+  await page.locator('.st-making').first().waitFor({ timeout: 6000 })
+  await u.shot('making')
   u.is('画板上有个等着的位置', await page.locator('.st-making').count(), 1)
 })
 await u.step('再写一句，排在后面', async () => {

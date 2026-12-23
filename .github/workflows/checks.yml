@@ -23,6 +23,10 @@ on:
         description: 只走这几项（名字的正则）
         type: string
         default: "."
+      linux_pictures:
+        description: linux 上拍哪几套
+        type: string
+        default: "chromium-light-1440"
       pictures:
         description: mac 上拍哪几套
         type: string
@@ -60,9 +64,17 @@ jobs:
         run: npm ci --ignore-scripts --no-audit --no-fund
       - &chromium
         run: node node_modules/playwright-core/cli.js install chromium --only-shell
-      - run: node tools/studio-preview/walk/run.mjs checks walks:chromium --only "$WALKS" --lanes 4
+      - &letters
+        run: |
+          sudo apt-get update -qq || true
+          sudo apt-get install -y -qq --no-install-recommends fonts-noto-cjk > /dev/null
+          fc-list :lang=zh family | sort -u
+      - run: |
+          for set in $LINUX_PICTURES; do sets="$sets pictures:$set"; done
+          node tools/studio-preview/walk/run.mjs checks walks:chromium $sets --only "$WALKS" --lanes 4
         env:
           WALKS: ${{ inputs.walks }}
+          LINUX_PICTURES: ${{ inputs.linux_pictures }}
       - &keep
         if: always()
         uses: actions/upload-artifact@v7
@@ -92,6 +104,7 @@ jobs:
       - *modules
       - *install
       - *chromium
+      - *letters
       - run: node tools/studio-preview/walk/run.mjs checks walks:chromium --only "$WALKS" --lanes 4
         env:
           WALKS: ${{ inputs.walks }}

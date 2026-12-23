@@ -239,10 +239,6 @@
   box-shadow: var(--st-shadow-2);
 }
 
-.st-way:active {
-  transform: none;
-}
-
 .ui-focus-rings .st-way:focus-visible {
   box-shadow: var(--st-ring);
 }

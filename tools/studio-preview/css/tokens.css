@@ -34,6 +34,7 @@
   --st-brand-press: #164dad;
   --st-brand-ink: #1a59c6;
   --st-brand-soft: #1f66e017;
+  --st-brand-held: #1f66e02e; /* what is chosen, or an idea, held down */
   --st-on-brand: #ffffff;
   --st-red: #d13b25;
   --st-red-ink: #b22f1c;
@@ -41,6 +42,8 @@
   --st-red-hover: #d13b252b;
   --st-red-line: #d13b2547;
   --st-on-red: #ffffff;
+  --st-seal-over: #bd3320; /* the mark tool in hand, pointed at and held down */
+  --st-seal-press: #a62b1a;
   --st-seal-rim: #ffffff;
   --st-warn: #9a6200;
   --st-warn-soft: #e6a11a24;
@@ -49,16 +52,21 @@
   --st-tip-ink: #ffffff;
   --st-tip-ink-2: #ffffffa8;
   --st-tip-hover: #ffffff24;
+  --st-tip-held: #ffffff3d;
+  --st-tip-over: #2b3546; /* the button beside a seal */
+  --st-tip-press: #3b475b;
   --st-tip-good: #4cc292;
   --st-tip-warn: #f0b24a;
   /* Raised in the dark only: the chosen one of a few, the box a message is written in; the knob of a switch. */
   --st-segment: var(--st-surface);
   --st-box: var(--st-surface);
   --st-knob: #ffffff;
+  --st-track-over: #1a263842; /* a switch that is off, pointed at */
   --st-stage: #0b0d11;
   --st-stage-bar: #242a33eb;
   --st-stage-ink: #ffffff;
   --st-stage-hover: #ffffff1f;
+  --st-stage-held: #ffffff38;
   --st-drop: color-mix(in srgb, var(--st-brand) 9%, color-mix(in srgb, var(--st-surface) 82%, transparent));
 
   /* Light passing: over what is waited for, over a name being read, over a picture being made. */
@@ -182,6 +190,7 @@
   --st-spin-line: 1.5px;
   --st-switch: 34px;
   --st-switch-knob: 16px;
+  --st-knob-held: 4px; /* how much longer it is held down */
   --st-slider-line: 3px;
   --st-count: 48px;
   --st-key: 22px;
@@ -240,6 +249,8 @@
   --st-ring-in: inset 0 0 0 2px var(--st-brand);
   --st-ring-chosen: 0 0 0 3px var(--st-surface), 0 0 0 5px var(--st-brand);
   --st-halo: 0 0 0 3px var(--st-brand-soft);
+  --st-halo-over: 0 0 0 5px var(--st-brand-soft); /* the knob of a slider, pointed at and held down */
+  --st-halo-held: 0 0 0 8px var(--st-brand-held);
   --st-halo-seal: 0 0 0 3px var(--st-red-line);
   --st-ink-ring: 0 0 0 2px var(--st-red);
   --st-blur: blur(16px) saturate(1.4);
@@ -322,6 +333,7 @@
   --st-brand-press: #2563cc;
   --st-brand-ink: #83b2ff;
   --st-brand-soft: #4b8bf52b;
+  --st-brand-held: #4b8bf54d;
   --st-red: #d9442d;
   --st-red-ink: #ff9682;
   --st-red-soft: #e2553d2b;
@@ -333,6 +345,10 @@
   --st-tip-ink: #18202c;
   --st-tip-ink-2: #18202ca8;
   --st-tip-hover: #18202c1a;
+  --st-tip-held: #18202c33;
+  --st-tip-over: #e3e7ed;
+  --st-tip-press: #d0d6de;
+  --st-track-over: #ffffff45;
   --st-tip-good: #17805a;
   --st-tip-warn: #9a6200;
   --st-segment: #3a424e;

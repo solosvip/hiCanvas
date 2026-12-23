@@ -71,7 +71,7 @@ await u.step('改名', async () => {
   await u.type('荷塘')
   await u.key('Enter', 1, 300)
   u.is('改了', await u.run(() => window.studio.current.get().picture('shape:dashu').name), '荷塘')
-  await page.locator('.st-drawer').getByRole('button', { name: '收起' }).click()
+  await page.locator('.st-drawer').getByRole('button', { name: '收起', exact: true }).click()
   await u.wait(500)
 })
 await u.step('复制成图片', async () => {

@@ -5,7 +5,7 @@
   right: var(--st-right, var(--spacing-none));
   bottom: var(--spacing-none);
   left: var(--st-left, var(--spacing-none));
-  overflow: hidden;
+  overflow: clip;
   pointer-events: none !important;
   transition:
     left var(--st-slow) var(--st-ease),
@@ -212,6 +212,10 @@
 .st-dock .st-btn[data-tool="mark"][aria-pressed="true"] {
   background: var(--st-red);
   color: var(--st-on-red);
+}
+
+.st-dock .st-btn[data-tool="mark"][aria-pressed="true"]:hover {
+  background: var(--st-seal-over);
 }
 
 /* What more there is under a tool, over it and in the middle of it; between the two the pointer stays on both. */

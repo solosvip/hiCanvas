@@ -138,7 +138,12 @@
   box-shadow: var(--st-shadow-tip);
   cursor: pointer;
   pointer-events: auto;
+  transition: background-color var(--st-fast) var(--st-ease);
   animation: st-pill var(--st-mid) var(--st-fast) var(--st-ease) backwards;
+}
+
+.st-pill:hover {
+  background: var(--st-tip-over);
 }
 
 .st-pin[data-flip] .st-pill {

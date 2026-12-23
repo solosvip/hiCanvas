@@ -11,7 +11,7 @@ const known = new Set([
     ImageData FontFace CSS self Range Selection InputEvent devicePixelRatio HTMLCanvasElement HTMLImageElement DataTransfer
     DOMPoint XMLSerializer DOMParser getSelection matchMedia innerWidth innerHeight`.split(/\s+/),
 ])
-const jumps = new Set(['LabeledStatement', 'BreakStatement', 'ContinueStatement'])
+const jumps = new Set(['LabeledStatement', 'BreakStatement', 'ContinueStatement', 'MetaProperty'])
 
 export function namesIn(text) {
   const made = new Set(),

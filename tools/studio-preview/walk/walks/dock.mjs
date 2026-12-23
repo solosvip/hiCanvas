@@ -77,6 +77,8 @@ await u.step('A 键', async () => {
   u.is('马上能写', await u.run(() => document.activeElement.placeholder), '画一张什么样的图')
   await u.key('Escape', 2)
 })
+// The button of the shapes is named after the one used last.
+const shapes = page.locator('.st-dock .st-group').nth(1).locator('.st-btn').first()
 await u.step('从工具条拖出来', async () => {
   await u.fit()
   const pull = async (button, to, picture) => {
@@ -93,7 +95,7 @@ await u.step('从工具条拖出来', async () => {
   u.is('拖出一张便签', await made(async () => pull(u.button('便签'), from(330, 250), 'drag-note')), ['note'])
   await u.key('Escape')
   const star = await made(async () => {
-    await u.button('矩形').hover()
+    await shapes.hover()
     await u.wait(400)
     await pull(u.button('星形'), from(620, 200), 'drag-star')
   })
@@ -101,13 +103,14 @@ await u.step('从工具条拖出来', async () => {
   u.is('拖完回到选择', await u.tool(), 'select')
 })
 await u.step('方向键走工具条', async () => {
+  const now = await u.names('.st-dock button')
   await u.run(() => document.querySelector('.st-dock button').focus())
   const seen = [await u.focus()]
   for (let i = 0; i < 4; i++) {
     await u.key('ArrowRight', 1, 80)
     seen.push(await u.focus())
   }
-  u.is('每按一下走一个', seen, tools.slice(0, 5))
+  u.is('每按一下走一个', seen, now.slice(0, 5))
   await u.key('End', 1, 80)
   u.is('到尾', await u.focus(), 'AI 幻灯片')
   await u.key('Home', 1, 80)

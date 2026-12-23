@@ -15,15 +15,18 @@ const sheets = all('tools/studio-preview/css', /\.css$/),
   table = Object.fromEntries(sheets)['tokens.css']
 const names = (from, pattern) => new Set([...from.matchAll(pattern)].map(([, name]) => name))
 const project = ['src/styles/tokens.css', 'src/styles/ui-tokens.css'].map(read).join('\n'),
-  written = new Set([...names(project, /(--[\w-]+)\s*:/g), ...names(text, /(--[\w-]+)['"]?\s*:/g)]),
+  // Radix sets some itself; the interface sets one by its name.
+  written = new Set([...names(project, /(--[\w-]+)\s*:/g), ...names(text, /(--[\w-]+)['"]?\s*:/g), ...names(text, /setProperty\('(--[\w-]+)'/g)]),
   own = [...names(table, /(--st-[\w-]+)\s*:/g)],
-  used = names(text, /var\((--[\w-]+)/g)
+  used = names(text, /var\((--[\w-]+)/g),
+  // Named in part, the rest filled in: `var(--st-paper${…})`.
+  begun = [...names(text, /var\((--[\w-]+)\$\{/g)]
 const styled = names(sheets.map(([, sheet]) => sheet.replace(/\/\*[\s\S]*?\*\//g, '')).join('\n'), /\.(st-[\w-]+)/g),
   given = code.map(([, one]) => one).join('\n')
 
 const wrong = [
-  ['用到了、表里没有', [...used].filter(name => !written.has(name))],
-  ['表里有、没人用', own.filter(name => !used.has(name) && !new RegExp(`['"\`]${name}`).test(text))],
+  ['用到了、表里没有', [...used].filter(name => !written.has(name) && !begun.includes(name) && !name.startsWith('--radix-'))],
+  ['表里有、没人用', own.filter(name => !used.has(name) && !begun.some(one => name.startsWith(one)) && !new RegExp(`['"\`]${name}`).test(text))],
   [
     '别的样式里还写着数值',
     sheets

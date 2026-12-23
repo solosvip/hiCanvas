@@ -38,10 +38,8 @@ await u.step('一笔能选、在图层里、能单独删', async () => {
   await u.press('画笔')
   await u.drag({ x: 200, y: 300 }, { x: 330, y: 420 })
   await u.key('v', 1, 200)
-  const [pen] = await kind('draw'),
-    { x, y } = await u.empty()
-  await page.mouse.click(x, y)
-  await u.wait(200)
+  const [pen] = await kind('draw')
+  await u.key('Escape')
   await page.mouse.click(265, 360)
   await u.wait(260)
   u.is('点得中', await u.chosen(), [pen.id])
