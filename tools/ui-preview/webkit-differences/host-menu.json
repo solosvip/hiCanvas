@@ -28,6 +28,19 @@
         "/board/closed/trigger/placed/1/4": 148,
         "/board/closed/trigger/placed/2/2": 192
       }
+    },
+    {
+      "why": "深色画板上，这两个窗口跟着变深色了（#782，用户 2026-12-22 同意）；旧版深色画板上也是白的。底、字、边和投影是 dark-windows 的令牌",
+      "dark": {
+        "/board/menu/background-color": "rgb(32, 32, 37)",
+        "/board/menu/color": "rgb(217, 217, 217)",
+        "/board/menu/border-top-color": "rgb(53, 52, 66)",
+        "/board/menu/box-shadow": "rgba(0, 0, 0, 0.5) 0px 12px 24px 0px",
+        "/results/panel/background-color": "rgb(32, 32, 37)",
+        "/results/panel/color": "rgb(217, 217, 217)",
+        "/results/panel/border-top-color": "rgb(53, 52, 66)",
+        "/results/panel/box-shadow": "rgba(0, 0, 0, 0.5) 0px 12px 24px 0px"
+      }
     }
   ]
 }
