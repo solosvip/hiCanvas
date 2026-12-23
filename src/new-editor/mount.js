@@ -24,6 +24,7 @@ import { createCanvasOutputPort } from './output.js'
 import { createFlattenUpload } from './flatten-upload.js'
 import { createAnnotationSend } from './annotation-send.js'
 import { keepPreferences } from './preferences.js'
+import { showTheme } from './window-theme.js'
 import { languageReleased, pageStorage, showLanguage, startingLanguage, systemLanguages, tellDesktop } from './language.js'
 import { createPageEditing } from './page-edit.js'
 import { createResultInsert, measureInWindow } from './image-results.js'
@@ -198,7 +199,7 @@ export async function mountNewEditor(host, {
     disposers.push(clipboard.attach(interaction, { onFiles: media.paste }))
     disposers.push(react('new editor view', () => {
       const runtime = session.state.get()
-      drawInteraction(renderer, interaction)
+      showTheme(document, drawInteraction(renderer, interaction).theme)
       if (runtime.revision !== savedAt) { savedAt = runtime.revision; hostError = null }
       speak()
     }))
