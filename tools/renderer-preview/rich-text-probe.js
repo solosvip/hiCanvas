@@ -9,6 +9,7 @@ import { textEngine } from '../../renderer/text-measure.js'
 import { canvasTextExtensions } from '../../renderer/text-schema.js'
 import { createTextEditingView } from '../../renderer/text-editing-view.js'
 import { richAligns, richCases, richFonts, richSamples, richTextCorpus, richWrapSamples } from './rich-text-corpus.js'
+import { comparable } from './on-linux.js'
 
 const settle = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
 const check = (condition, message) => { if (!condition) throw new Error(message) }
@@ -176,6 +177,7 @@ export async function runRichTextProbe(expectedCorpus) {
   try {
     for (const font of richFonts) for (const type of ['draw', 'sans'].includes(font) ? ['text', 'geo', 'note', 'arrow'] : ['text']) {
       const all = richCases().filter(item => item.font === font).map((item, i) => ({ ...item, align: type === 'arrow' ? 'middle' : richAligns[i % 3] }))
+        .filter(item => comparable(JSON.stringify(item.richText)))
       for (let from = 0; from < all.length; from += page) {
         const cases = all.slice(from, from + page).map((item, i) => ({ ...item, command: { type: 'create_shape', id: `shape:rich-${i}`, shapeType: type, x: i % cell.columns * cell.w, y: Math.floor(i / cell.columns) * cell.h, props: {
           text: { font, size: 'm', autoSize: !item.w, w: item.w || 100, textAlign: item.align },
@@ -203,11 +205,14 @@ export async function runRichTextProbe(expectedCorpus) {
 export async function showRichSheet(type, font) {
   const names = ['plain', 'everything', 'kerning', 'tabs', 'headingMarks', 'headingLast', 'nested', 'numbers', 'numbersNested', 'mixedLists', 'itemMarks', 'listAround', 'hebrewMixed', 'hebrewNumbers', 'hebrewMarks', 'arabicMarks', 'rtlList', 'numbers9', 'code', 'highlight']
   const columns = type === 'note' ? 6 : 4, pitch = type === 'note' ? { x: 210, y: 250 } : { x: 315, y: 156 }
-  const items = names.slice(0, type === 'note' ? 18 : 20).map((name, i) => ({ richText: richSamples[name] || richWrapSamples[name], command: { type: 'create_shape', id: `shape:sheet-${i}`, shapeType: type, x: 8 + i % columns * pitch.x, y: 8 + Math.floor(i / columns) * pitch.y, props: {
+  const place = i => ({ x: 8 + i % columns * pitch.x, y: 8 + Math.floor(i / columns) * pitch.y })
+  const all = names.slice(0, type === 'note' ? 18 : 20).map((name, i) => ({ richText: richSamples[name] || richWrapSamples[name], command: {
+    type: 'create_shape', id: `shape:sheet-${i}`, shapeType: type, ...place(i), props: {
     text: { font, size: 's', autoSize: false, w: 300, textAlign: richAligns[i % 3] },
     geo: { font, size: 's', w: 300, h: 148, align: richAligns[i % 3], verticalAlign: 'middle' },
     note: { font, size: 's', align: richAligns[i % 3], verticalAlign: 'middle' },
   }[type] } }))
+  const items = all.filter(item => comparable(JSON.stringify(item.richText)))
   const { snapshot, store } = boardOf(items), host = document.createElement('div')
   host.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:#fff;overflow:hidden'
   document.body.append(host)

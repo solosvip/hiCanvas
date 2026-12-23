@@ -1,0 +1,11 @@
+{
+  "groups": [
+    {
+      "why": "Linux 上的字和 Mac 不是同一套，字宽、行高不同：位置和大小差 1 像素以内",
+      "batch": true,
+      "both": {
+        "/menus/preferences-button/width": 137
+      }
+    }
+  ]
+}

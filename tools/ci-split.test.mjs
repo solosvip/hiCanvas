@@ -161,7 +161,10 @@ test('CI 跑的就是完整检查的全部：护栏、规则与构建、每一�
   assert.deepEqual(parts('native-shell'), counting(parts('native-shell')))
   assert.ok(job('native-shell').includes(`name: 真机检查 外壳 \${{ matrix.part }}/${parts('native-shell').length}\n`))
   assert.doesNotMatch(job('native-shell'), /NATIVE_LANES/)
-  assert.match(job('native'), /- &screen-for-shell\n\s+if: runner\.os == 'macOS' && contains\([^\n]+, 'shell'\)\n\s+run: swift tools\/cloud-screen\.swift\n/)
+  // The small program that makes the screen bigger is built once and kept with the shell (#892).
+  const screen = job('native').match(/- &screen-for-shell\n\s+if: runner\.os == 'macOS' && contains\([^\n]+, 'shell'\)\n\s+run: \|\n((?: {10}[^\n]+\n)+)/)?.[1]
+  assert.match(screen, /\[ -x cloud-screen \] \|\| swiftc -o cloud-screen "\$GITHUB_WORKSPACE\/tools\/cloud-screen\.swift"\n\s+\.\/cloud-screen\n/)
+  assert.match(screen, /HICANVAS_SHELL_BINARY=/)
   assert.match(job('try'), /- \*screen-for-shell\n/)
   // The rules job also runs check.mjs, which npm test begins with.
   assert.match(scripts['check:rules'], /node tools\/check\.mjs$/)
@@ -206,8 +209,14 @@ test('云端按改动挑 (#329)：PR 按 main 的记录挑，main 全跑并记�
   const records = job('records'), alarm = job('alarm')
   assert.match(records, /needs: \[native, native-mac, native-shell\]\n\s+if: github\.event_name == 'push' \|\| inputs\.mode == 'record'\n/, '真机检查全过才存记录')
   assert.match(records, /pattern: native-records-\*[\s\S]*merge-multiple: true[\s\S]*node tools\/cloud-records\.mjs settle \.scratch\/cloud-records[\s\S]*actions\/cache\/save@v6[\s\S]*key: native-records-\$\{\{ github\.sha \}\}/)
-  assert.match(alarm, /needs: \[guard, rules, tests, native, native-mac, native-shell, swift-shell, records\]\n/)
+  assert.match(alarm, /needs: \[guard, rules, tests, native, native-mac, native-shell, swift-inputs, swift-shell, records\]\n/)
   assert.match(alarm, /\n\s+if: always\(\) && github\.event_name == 'push'\n/)
+  // The Swift tests stay out only of a pull request, and only when all they run on has passed (#883).
+  const [inputs, shell] = [job('swift-inputs'), job('swift-shell')]
+  assert.match(inputs, /number=\$\(node tools\/swift-inputs\.mjs\)/)
+  assert.match(inputs, /- if: github\.event_name == 'pull_request'\n\s+id: passed\n\s+uses: actions\/cache\/restore@v6/)
+  assert.match(shell, /needs: swift-inputs\n\s+if: \$\{\{ !inputs\.try && needs\.swift-inputs\.outputs\.passed != 'true' \}\}\n/)
+  assert.ok(shell.indexOf('actions/cache/save@v6') > shell.lastIndexOf('swift build'), '全过了才记下')
   assert.match(alarm, /issues: write[\s\S]*node tools\/main-alarm\.mjs "\$NEEDS"\n\s+env:\n\s+NEEDS: \$\{\{ toJSON\(needs\) \}\}/)
 })
 
@@ -239,13 +248,16 @@ test('WebKit 只装在要用它的机器上，经 install-webkit.mjs（Linux 连
     assert.doesNotMatch(readFileSync(new URL(name, folder), 'utf8'), /from 'electron'|import\('electron'\)|spawnElectron|HICANVAS_TEST_ELECTRON/, name)
   }
   assert.ok(nativeChecks.every(check => check.browser === (['shell', 'shell-input', 'shell-sharp'].includes(check.id) ? 'swift' : 'webkit')))
-  // What lays words out with a Mac's fonts is on GitHub's Macs, made like the one the work is done on (#733,
-  // #754), the interface's parts held to the old one's readings among them (#716): in every round, or after a
-  // merge (#883). Nothing is left for the Mac that does the work.
-  const lays = nativeChecks.filter(check => ['renderer-smoke', 'text'].includes(check.id.replace(/-\d+$/, '')))
-  assert.ok(lays.length === 7 && lays.every(check => check.where === 'mac'))
-  const held = nativeChecks.filter(check => check.where === 'mac' && ['ui-kit', 'toolbar', 'readings'].includes(check.file))
-  assert.ok(held.length === 23 && held.every(check => check.browser === 'webkit' && check.where === 'mac'))
+  // What lays words out with a Mac's fonts or holds pixels to its drawing is on GitHub's Macs, made like the one the
+  // work is done on (#733, #754), after a merge; a pull request has it from Linux (#883, #893), the interface's parts held
+  // to the old one's readings too (#716, #886). Nothing is left for the Mac that does the work.
+  const drawn = ['renderer-smoke', 'outlines', 'details', 'text']
+  const lays = nativeChecks.filter(check => drawn.includes(check.id.replace(/-mac$/, '').replace(/-\d+$/, '')))
+  assert.ok(lays.length === 22 && lays.every(check => check.where === (check.merged ? 'mac' : 'linux')))
+  assert.equal(lays.filter(check => check.merged).length, 11)
+  const held = nativeChecks.filter(check => ['ui-kit', 'toolbar', 'readings'].includes(check.file))
+  assert.ok(held.length === 46 && held.every(check => check.browser === 'webkit' && check.where === (check.merged ? 'mac' : 'linux')))
+  assert.deepEqual(nativeChecks.filter(check => check.where === 'mac' && !check.merged).map(check => check.id), ['video', 'video-frames', 'film-export'])
   assert.deepEqual(nativeChecks.filter(check => check.where === 'local'), [])
   // The Swift shell's own checks (#621) need no browser.
   assert.deepEqual(nativeChecks.filter(check => check.browser === 'swift').map(check => [check.id, check.where]),

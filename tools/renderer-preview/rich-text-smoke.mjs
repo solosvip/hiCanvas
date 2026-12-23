@@ -11,9 +11,11 @@ import { richTextCorpus } from './rich-text-corpus.js'
 // in whole pixels. So there only what is thicker than such an edge counts: what each sheet has of it,
 // in the editor and in the export, and 100 more. A line of words adds up to 84 by one device pixel,
 // 485 and more by two, two bullets on the wrong side 460.
-const thickOf = {
-  'text/draw': [389, 156], 'text/sans': [232, 67], 'geo/draw': [469, 251], 'geo/sans': [262, 186], 'note/draw': [541, 222], 'note/sans': [297, 20],
-}
+// On the cloud's Linux machines (#893) the editor is the board's to that edge everywhere, and in an export a line with
+// letters of several faces stands one device pixel higher.
+const thickOf = process.platform === 'linux'
+  ? { 'text/draw': [0, 604], 'text/sans': [0, 637], 'geo/draw': [0, 951], 'geo/sans': [0, 391], 'note/draw': [0, 985], 'note/sans': [0, 463] }
+  : { 'text/draw': [389, 156], 'text/sans': [232, 67], 'geo/draw': [469, 251], 'geo/sans': [262, 186], 'note/draw': [541, 222], 'note/sans': [297, 20] }
 const limitsOf = ({ type, font }) => thickOf[`${type}/${font}`].map(count => count + 100)
 
 // Formatted text (#262): Node against the browser bit for bit, the board against
@@ -28,6 +30,7 @@ export async function richTextSmoke(target, output) {
   const metrics = deviceScaleFactor => contents.debugger.sendCommand('Emulation.setDeviceMetricsOverride',
     { width: 1280, height: 800, deviceScaleFactor, mobile: false })
   const result = { ...await call(`module.runRichTextProbe(${JSON.stringify(expected)})`), sheets: [] }
+  const apart = []
   contents.debugger.attach('1.3'); await metrics(2)
   for (const type of ['text', 'geo', 'note']) for (const font of ['draw', 'sans']) {
     await call(`module.showRichSheet('${type}', '${font}')`)
@@ -42,12 +45,12 @@ export async function richTextSmoke(target, output) {
       const sheet = { type, font, editing: different(board, editing), exported: different(board, exported) }
       result.sheets.push(sheet)
       const [inEditor, inExport] = limitsOf(sheet)
-      if (sheet.editing.thick > inEditor) throw new Error(`带格式文字的编辑视图与画面不重合：${JSON.stringify(sheet)}`)
-      if (sheet.exported.thick > inExport) throw new Error(`带格式文字的导出与画面不重合：${JSON.stringify(sheet)}`)
+      if (sheet.editing.thick > inEditor || sheet.exported.thick > inExport) apart.push(JSON.stringify(sheet))
       if (board.toBitmap().every(value => value === 255)) throw new Error('带格式文字的画面是空白，比较无效')
     } finally { await call('window.__HICANVAS_RICH_SHEET__.close()') }
   }
   await metrics(1); contents.debugger.detach()
+  if (apart.length) throw new Error(`带格式文字的编辑视图或导出与画面不重合：${apart.join('；')}`)
   return result
 }
 

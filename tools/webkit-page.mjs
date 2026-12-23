@@ -7,13 +7,12 @@
 // The browser is Playwright's own, kept in its default cache: `npx playwright-core install webkit`
 // (on Linux with --with-deps). The test sandbox moves HOME away, so the cache is found from the
 // account's real home; nothing else of it is read.
-import { mkdirSync, writeFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { userInfo } from 'node:os'
 import { extname, basename, join } from 'node:path'
 import { bgra, pngPixels } from './png-pixels.mjs'
 import { layoutTimeline } from './webkit-layouts.mjs'
-import { contentScript, ownScript } from './renderer-preview/page-scripts.mjs'
+import { pageRecord } from './page-record.mjs'
 
 export function browserCache({ platform = process.platform, home = userInfo().homedir, env = process.env } = {}) {
   if (platform === 'darwin') return join(home, 'Library/Caches/ms-playwright')
@@ -447,29 +446,6 @@ export function electronPage(page) {
   }
 }
 
-// Which of the project's scripts the page loaded, for choosing checks by the change (#322): WebKit
-// cannot say which lines ran, so each counts as run as a whole, as the recorder of Electron's
-// pages does with one it could not take (tools/native-coverage.mjs readCoverage). Written once its
-// context closes, however that comes: its own close or the whole browser's, which closes each
-// context before it is done; a check that closed only the browser left none.
-let pages = 0
-export function pageRecord(folder, context) {
-  if (!folder) return
-  const id = `${process.pid}w${Date.now()}n${++pages}`, loaded = new Set()
-  let content = 0
-  mkdirSync(folder, { recursive: true })
-  writeFileSync(join(folder, `started-${id}`), `${process.argv[1]}\n`)
-  context.on('response', response => {
-    if (response.request().resourceType() !== 'script' || response.status() >= 400) return
-    if (ownScript(response.url())) loaded.add(response.url())
-    else if (contentScript(response.url())) content++
-  })
-  context.once('close', () => {
-    const record = { scripts: [], lost: [...loaded], failures: [], content }
-    writeFileSync(join(folder, `page-${id}-${Date.now()}.json`), JSON.stringify(record))
-  })
-}
-
 // Playwright's WebKit, from its cache (see the top).
 export async function launchWebKit() {
   process.env.PLAYWRIGHT_BROWSERS_PATH ||= browserCache()
@@ -480,10 +456,12 @@ export async function launchWebKit() {
 // A page of its own on `browser` (its own storage, as each Electron window had its own partition),
 // `width` by `height` at one pixel per point. `close` ends it; the record, when the check is
 // recorded, is written as it closes.
-export async function newWebKitPage(browser, { width = 1200, height = 800, record = process.env.HICANVAS_NATIVE_COVERAGE } = {}) {
-  const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, acceptDownloads: true })
+export async function newWebKitPage(browser, { width = 1200, height = 800, locale, record = process.env.HICANVAS_NATIVE_COVERAGE } = {}) {
+  const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, acceptDownloads: true, locale })
   try {
     pageRecord(record, context)
+    // For the page's side of the checks (renderer-preview/on-linux.js).
+    if (process.platform === 'linux') await context.addInitScript(() => { window.__HICANVAS_LINUX__ = true })
     const page = await context.newPage()
     return { context, playwright: page, page: electronPage(page), close: () => context.close() }
   } catch (error) { await context.close(); throw error }

@@ -1,0 +1,31 @@
+{
+  "groups": [
+    {
+      "why": "Linux 上的字和 Mac 不是同一套，字宽、行高不同：位置和大小差 1 像素以内",
+      "batch": true,
+      "both": {
+        "/beside/copy-as-button/width": 108.7344,
+        "/beside/top/width": 118,
+        "/edge/at/0": -120,
+        "/edge/width": 118,
+        "/empty/1/width": 94,
+        "/fixedText/top/width": 118,
+        "/group/top/width": 118,
+        "/locked/width": 118,
+        "/low/width": 118,
+        "/one/top/width": 118,
+        "/three/arrange-button/rows/3/11": 12.0001,
+        "/three/arrange-button/width": 132.9063,
+        "/three/top/width": 118,
+        "/two/top/width": 118
+      }
+    },
+    {
+      "why": "Linux 上的字和 Mac 不是同一套，字宽、行高不同：跟着一整行字或好几行字走的位置和大小",
+      "both": {
+        "/group/arrange-button/width": 116.2188,
+        "/one/reorder-button/width": 119.6875
+      }
+    }
+  ]
+}

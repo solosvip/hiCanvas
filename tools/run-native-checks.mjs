@@ -33,35 +33,29 @@ function shares(name, count, file = name, args = []) {
 
 // [id, check file in tools/renderer-preview, arguments, which share of it]; renderer-smoke
 // is the browser regression. Where each runs: on GitHub's Linux machines unless named here.
-// On GitHub's Macs those that need a Mac's WebKit or fonts (#368, #369, #716; the machine made to be
-// in Chinese and to have the PingFang every Mac installs with its system, #754). None is left for the
-// Mac that does the work; a check that passes nowhere in the cloud goes in `local`.
+// On GitHub's Macs those that need a Mac's WebKit (#368, #369) and, after a merge, those that lay words out with its
+// fonts (`onMacToo`; the machine made to be in Chinese and to have the PingFang every Mac installs with its system,
+// #754). None is left for the Mac that does the work; a check that passes nowhere in the cloud goes in `local`.
 // The browser regression in shares about as long as its longest section (#368), by the
 // times in tools/renderer-preview/smoke-sections.mjs.
 const smoke = shares('renderer-smoke', 6)
 // The interface in English with nothing cut off or sticking out (#539), every part walked by its
 // own steps, in shares as long as its longest part; in WebKit (#622).
 const english = shares('english-layout', 14)
-// ui-kit, toolbar, navigation, quick-actions, main-menu, preferences, shortcuts-dialog, context-menu,
-// style-panel, image-toolbar, video-toolbar, page-toolbar, slides-toolbar, link-dialog, film-bar,
-// generation-panel, screen-reader, host-menu, slides-show, draft-panel, film-panel, slides-panel and embed-dialog compare
-// the interface with readings of the old one taken on this Mac, text widths included, so they run where its fonts are
-// (#437, #438, #442, #439, #457, #458, #459, #440, #441, #443, #510, #447, #498, #446), in WebKit, with what WebKit
-// reads otherwise listed path by path (tools/ui-preview/webkit-differences/, #716). shell, shell-input and shell-sharp
-// start the Swift shell itself (#621), which only a Mac runs: on one of GitHub's by themselves, one after the
-// other, its screen made big enough for the window (tools/cloud-screen.swift, #733). They time frames and clicks,
-// and beside another check on that machine they fail now and then.
+// The interface's parts, each compared with readings of the old one taken on this Mac, text widths included (#437, #438,
+// #442, #439, #457, #458, #459, #440, #441, #443, #510, #447, #498, #446). What WebKit reads otherwise is listed path by
+// path in tools/ui-preview/webkit-differences/ (#716), and what Linux reads otherwise again in linux-differences/ (#886).
+const readings = ['ui-kit', 'toolbar', 'navigation', 'quick-actions', 'main-menu', 'preferences', 'shortcuts-dialog', 'context-menu',
+  'style-panel', 'image-toolbar', 'video-toolbar', 'page-toolbar', 'slides-toolbar', 'link-dialog', 'film-bar', 'generation-panel',
+  'screen-reader', 'host-menu', 'slides-show', 'draft-panel', 'film-panel', 'slides-panel', 'embed-dialog']
+// shell, shell-input and shell-sharp start the Swift shell itself (#621), which only a Mac runs: on one of GitHub's by
+// themselves, one after the other, its screen made big enough for the window (tools/cloud-screen.swift, #733). They time
+// frames and clicks, and beside another check on that machine they fail now and then.
 // video-frames runs on the Macs: the first frame is missing only in a Mac's WebKit (#661); video too, as it
 // clicks the video's own controls where WebKit puts them on the Mac (#622). film-export too: only a Mac's WebKit
 // has the H.264 and AAC encoders the export needs, as the app's (#728).
-// outlines-1～3 and details read the canvas's pixels as the system draws them in a Mac's WebKit (#622, #623).
-// renderer-smoke and text lay words out with a Mac's fonts in its WebKit (#733).
-// controls reads how a Mac's WebKit draws a control nobody styled, pixels too (#772).
 const places = {
-  mac: [...smoke.map(([id]) => id),
-    'outlines-1', 'outlines-2', 'outlines-3', 'video', 'video-frames', 'details', 'film-export', 'text',
-    'ui-kit', 'toolbar', 'navigation', 'quick-actions', 'main-menu', 'preferences', 'shortcuts-dialog', 'context-menu', 'style-panel', 'image-toolbar',
-    'video-toolbar', 'link-dialog', 'film-bar', 'generation-panel', 'host-menu', 'slides-show', 'draft-panel', 'film-panel', 'slides-panel', 'embed-dialog'],
+  mac: ['video', 'video-frames', 'film-export'],
   local: [],
   shell: ['shell', 'shell-input', 'shell-sharp'],
 }
@@ -73,8 +67,9 @@ const swift = ['shell', 'shell-input', 'shell-sharp']
 // they do not (#883): nothing else runs on the machine meanwhile.
 const alone = ['connection-3']
 // Of those on Linux, these run on a Mac as well, under a name of their own, once a change is merged (#883): they lay
-// words out, and only there with the fonts people see. Main's round sees to it; no pull request waits for a Mac's time.
-const onMacToo = ['controls', 'page-toolbar', 'screen-reader', 'slides-toolbar', ...english.map(([id]) => id)]
+// words out, and only there with the fonts people see, or hold pixels to a Mac's (outlines, details, #893; controls, how
+// WebKit draws a control nobody styled, #772). Main's round sees to it; no pull request waits for a Mac's time.
+const onMacToo = ['controls', ...readings, ...[...english, ...smoke].map(([id]) => id), 'outlines-1', 'outlines-2', 'outlines-3', 'details', 'text']
 export const nativeChecks = [
   ...shares('selection-semantics', 2), ...shares('outlines', 3), ['details'], ...shares('theme', 3), ['image', 'image', ['--port']],
   ['text'], ['text-format', 'text', ['--format']], ...shares('typing', 7, 'text', ['--typing']), ...shares('command', 8, 'text', ['--command']),
@@ -83,7 +78,10 @@ export const nativeChecks = [
   ['laser'], ['snapping'], ['draw'], ['video', 'video', ['--port']], ['video-frames', 'video', ['--port', '--frames']],
   ['film-export'], ['content-channel'], ['handles'], ['controls'], ['dark-windows'],
   ['copy-image'], ['print'], ['annotation'], ['recorder'],
-  ['slides'], ['actions'], ['host'], ...shares('focus', 3),
+  ['slides'], ['actions'], ...shares('focus', 3),
+  // The app itself opened, by what is done there (#884).
+  ['host', 'host', ['opening', 'clipboard']], ['host-saving', 'host', ['saving', 'requests']],
+  ['host-hands', 'host', ['hands']], ['host-built', 'host', ['built']],
   ['clipboard'], ['control-clipboard'], ['record-conflicts'], ['resource-conflicts'], ['ui-kit'], ['toolbar'],
   ['navigation', 'readings', ['navigation']], ['quick-actions', 'readings', ['quick-actions']], ['main-menu', 'readings', ['main-menu']],
   ['preferences', 'readings', ['preferences']],
