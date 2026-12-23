@@ -246,14 +246,15 @@ test('WebKit 只装在要用它的机器上，经 install-webkit.mjs（Linux 连
   }
   assert.ok(nativeChecks.every(check => check.browser === (['shell', 'shell-input', 'shell-sharp'].includes(check.id) ? 'swift' : 'webkit')))
   // What lays words out with a Mac's fonts or holds pixels to its drawing is on GitHub's Macs, made like the one the
-  // work is done on (#733, #754), after a merge; a pull request has it from Linux (#883, #893). The interface's parts held
-  // to the old one's readings are there in every round (#716). Nothing is left for the Mac that does the work.
+  // work is done on (#733, #754), after a merge; a pull request has it from Linux (#883, #893), the interface's parts held
+  // to the old one's readings too (#716, #886). Nothing is left for the Mac that does the work.
   const drawn = ['renderer-smoke', 'outlines', 'details', 'text']
   const lays = nativeChecks.filter(check => drawn.includes(check.id.replace(/-mac$/, '').replace(/-\d+$/, '')))
   assert.ok(lays.length === 22 && lays.every(check => check.where === (check.merged ? 'mac' : 'linux')))
   assert.equal(lays.filter(check => check.merged).length, 11)
-  const held = nativeChecks.filter(check => check.where === 'mac' && ['ui-kit', 'toolbar', 'readings'].includes(check.file))
-  assert.ok(held.length === 23 && held.every(check => check.browser === 'webkit' && check.where === 'mac'))
+  const held = nativeChecks.filter(check => ['ui-kit', 'toolbar', 'readings'].includes(check.file))
+  assert.ok(held.length === 46 && held.every(check => check.browser === 'webkit' && check.where === (check.merged ? 'mac' : 'linux')))
+  assert.deepEqual(nativeChecks.filter(check => check.where === 'mac' && !check.merged).map(check => check.id), ['video', 'video-frames', 'film-export'])
   assert.deepEqual(nativeChecks.filter(check => check.where === 'local'), [])
   // The Swift shell's own checks (#621) need no browser.
   assert.deepEqual(nativeChecks.filter(check => check.browser === 'swift').map(check => [check.id, check.where]),
