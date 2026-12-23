@@ -30,6 +30,8 @@ export async function prepareOfflineSlides(workspace,{pages,parentOrigin,convers
       const local=[virtual,'https://cowart.local',parentOrigin].includes(url.origin)
       if(ref.tag==='base'&&local)return './'
       if(!local){
+        // Mentioned in a script, it may be nothing the page asks for.
+        if(ref.mention)return value
         if(['http:','https:'].includes(url.protocol)){
           if(/^(?:localhost|127\.0\.0\.1|\[::1\])$|\.localhost$/.test(url.hostname))throw serviceError('offline.needsService')
           externalResources.add(url.href)

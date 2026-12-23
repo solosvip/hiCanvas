@@ -129,9 +129,9 @@ export async function loadEmbedHtml(source, { fetcher = globalThis.fetch, signal
 // The same HTML with the boards' pictures written into it, for a file that shows them wherever it is opened
 // (导出为 HTML). One that cannot be read keeps its address.
 export async function writePicturesIn(html, { fetcher = globalThis.fetch, signal } = {}) {
-  const references = new Map()
+  const references = new Map(), here = globalThis.location?.origin
   for (const match of html.matchAll(PICTURE_ADDRESS)) {
-    const url = assetUrl(match[0], /\.(?:apng|avif|gif|jpe?g|png|svg|webp)$/i)
+    const url = assetUrl(match[0].startsWith(here + '/') ? match[0].slice(here.length) : match[0], /\.(?:apng|avif|gif|jpe?g|png|svg|webp)$/i)
     if (url) references.set(match[0], url)
   }
   const images = new Map()

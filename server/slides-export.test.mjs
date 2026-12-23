@@ -42,6 +42,14 @@ test('打包的图和画板上看见的一样多：脚本里写全了地址的�
   const {pages:[page]}=await prepareOfflineSlides(boards,{...context,pages:[{html}]}),data=text=>`data:image/png;base64,${Buffer.from(text).toString('base64')}`
   assert.ok(page.endsWith(`<img src="${data('theirs')}"><script>const listed=["${data('listed')}"],put="/assets/"+"listed.png"</script>`))
 })
+test('脚本里提到别的网站、本机别的端口上的图片，不拦导出，地址一个字都不动（#873）',async t=>{
+  const {workspace,assets}=await fixture(t);await writeFile(join(assets,'listed.png'),'listed')
+  const others='b="http://localhost:5173/assets/listed.png",c="https://example.com/assets/listed.png"'
+  const html=`<script>const a="${context.parentOrigin}/assets/listed.png",${others}</script>`
+  const {pages:[page],externalResources}=await prepareOfflineSlides(workspace,{...context,pages:[{html}]})
+  assert.ok(page.endsWith(`<script>const a="data:image/png;base64,${Buffer.from('listed').toString('base64')}",${others}</script>`),page.slice(-300))
+  assert.deepEqual(externalResources,[])
+})
 test('后页缺的图、别的画板的样式照画板上那样空着（#859）；循环依赖明确失败，预检不留下任何导出目录',async t=>{
   const {workspace,assets,directory}=await fixture(t)
   for(const html of ['<img src="/assets/missing.svg">','<link rel="stylesheet" href="/c/other/assets/style.css">']){

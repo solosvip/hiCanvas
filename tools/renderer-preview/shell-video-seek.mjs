@@ -82,11 +82,9 @@ export async function videoSeek(port) {
 async function addFilm(it) {
   const saved = await it.api(`/api/canvas/reference${it.board}`, 'POST', { dataUrl: `data:video/mp4;base64,${base64}` })
   assert.ok(saved.assetUrl, `片子没传上：${JSON.stringify(saved)}`)
-  const { revision } = await it.api(`/api/canvas${it.board}`)
   const props = { src: saved.assetUrl, name: 'film.mp4', ...size, mimeType: 'video/mp4', isAnimated: true }
   const asset = { id: 'asset:film', typeName: 'asset', type: 'video', meta: {}, props }
   const shape = { type: 'create_shape', id: 'shape:film', shapeType: 'video', x: 100, y: 120,
     props: { ...size, assetId: asset.id, time: 0, playing: false, autoplay: false } }
-  const done = await it.api(`/api/canvas/operations${it.board}`, 'POST', { expectedRevision: revision, operations: [{ type: 'put', record: asset }, shape] })
-  assert.ok(done.revision, `视频没画上：${JSON.stringify(done)}`)
+  await it.draw([{ type: 'put', record: asset }, shape])
 }

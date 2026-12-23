@@ -53,16 +53,14 @@ export async function overFrames(port) {
     const asset = { id: 'asset:video', typeName: 'asset', type: 'video', meta: {},
       props: { src: saved.assetUrl, name: 'video.mp4', w: vw, h: vh, mimeType: 'video/mp4', isAnimated: true } }
     // A bookmark is written by its whole record; its address answers nothing, so it has no picture or title.
-    const [cx, cy, cw, ch] = places.card, { revision, snapshot } = await it.api(`/api/canvas${it.board}`)
-    const parentId = Object.values(snapshot.store).find(record => record.typeName === 'page').id
-    const added = await it.api(`/api/canvas/operations${it.board}`, 'POST', { expectedRevision: revision, operations: [
+    const [cx, cy, cw, ch] = places.card, parentId = Object.values(await it.store()).find(record => record.typeName === 'page').id
+    await it.draw([
       { type: 'put', record: asset },
       { type: 'create_shape', id: ids.video, shapeType: 'video', x: vx, y: vy,
         props: { w: vw, h: vh, assetId: asset.id, time: 0, playing: false, autoplay: false } },
       { type: 'put', record: { id: ids.card, typeName: 'shape', type: 'bookmark', x: cx, y: cy, rotation: 0, index: 'aZ', parentId,
         isLocked: false, opacity: 1, meta: {}, props: { w: cw, h: ch, url: 'https://hicanvas.invalid/card', assetId: null } } },
-    ] })
-    assert.ok(added.revision, `书签和视频没画上：${JSON.stringify(added)}`)
+    ])
     await until(heard, lines => ['web ready', 'film ready'].every(line => lines.includes(line)), '网页框和影片框里的页读完')
     await until(() => shell.evaluate(`return Boolean(document.querySelector('video') && document.querySelector('[data-shape-id="shape:card"]'))`),
       Boolean, '书签和视频画出来')

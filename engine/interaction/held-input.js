@@ -16,6 +16,7 @@ const MAX_HELD = 4000
 const SLICE = 50
 const VIEW_KEYS = ['space', 'camera-zoom', 'camera-view', 'zoom-hold', 'zoom-release']
 const OWN_KEYS = ['theme-toggle', 'grid-toggle', 'focus-toggle', 'shortcuts-dialog']
+const CLIPBOARD_KEYS = ['action-copy', 'action-cut', 'action-paste']
 
 // What the host is told at once of a kept key, so the browser does not act on it too. Its own,
 // ⌘R or ⌘Q, stay its own.
@@ -205,6 +206,10 @@ export function createHeldInput({ session, read, change, report, pick, boundsOf,
   }
 
   const holding = () => !disposed && !replaying && (queue.length > 0 || busy())
+  // While something is still being copied the board goes on, but nothing else gets to the clipboard: it would be
+  // refused, and what a second copy or a paste was meant to do lost (#835).
+  const copying = () => !disposed && !replaying && Boolean(read().clipboardBusy)
+  const waitsForCopy = input => keyed(input) && copying() && CLIPBOARD_KEYS.some(id => matchesCanvasShortcut(id, input))
   // A press given late keeps to where its object went until it is let go.
   function followed(value, input) {
     if (input.type === 'pointer_down' && !queue.length) press = null
@@ -263,7 +268,7 @@ export function createHeldInput({ session, read, change, report, pick, boundsOf,
             if (input.pointerId === looking) looking = null
             if (input.pointerId === given && !queue.length) given = null
           }
-          if (!holding() || passes(input)) return direct(value, input, api.dispatch)
+          if (!holding() && !waitsForCopy(input) || passes(input)) return direct(value, input, api.dispatch)
           // Which keys are held is followed also for what is kept.
           clipboard.observeKeys(input)
           return take(input)
@@ -280,8 +285,10 @@ export function createHeldInput({ session, read, change, report, pick, boundsOf,
           later(() => api.setTool(id))
           return true
         },
-        // For what the host was handed and cannot be asked for again, a paste.
         isHolding: holding,
+        // For what the host was handed and cannot be asked for again, a paste or a menu's copy or cut: whether it
+        // waits here. In a field of the page it is the field's (#835).
+        holdsClipboard: () => (holding() || copying()) && boardKey({ key: 'v' }),
         later,
         dispose() {
           disposed = true
