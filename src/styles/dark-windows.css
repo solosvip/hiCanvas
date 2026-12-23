@@ -1,0 +1,103 @@
+/* 深色画板上的应用层窗口（#782）：只把这些窗口里的颜色变量换成界面层深色那一套，它们原有的样式照旧引用；
+   浅色不受影响，画板内容（网页框、幻灯片页）的颜色也不跟着变。<html data-hc-theme> 由编辑器的主题给。 */
+[data-hc-theme="dark"] :is(.hc-model-dialog, .hc-board-menu, .hc-settings-layer, .hc-board-home, .cowart-status,
+  .hicanvas-save-feedback, .hicanvas-conflict-notice, .hicanvas-toast, .hicanvas-new-editor-notice) {
+  --color-surface: var(--color-ui-surface-dark);
+  --color-on-surface: var(--color-ui-ink-dark);
+  --color-on-neutral: var(--color-ui-ink-dark);
+  --color-secondary: var(--color-ui-muted-dark);
+  --color-outline: var(--color-ui-rim-dark);
+  --color-neutral: var(--color-ui-tile-on-dark);
+  --color-primary: var(--color-ui-focus-dark);
+  --color-error: var(--color-canvas-error-dark);
+  --color-success: var(--color-window-dark-success);
+  --color-scrim: var(--color-ui-overlay-dark);
+  --color-disabled-ink: var(--color-text-toolbar-disabled-dark);
+  /* 没人写样式的控件（controls.css）：提示条上的按钮、重试按钮、输入框的占位字。 */
+  --color-control-ink: var(--color-ui-ink-dark);
+  --color-control-face: var(--color-ui-surface-dark);
+  --color-control-edge: var(--color-ui-rim-dark);
+  --color-control-edge-lit: var(--color-ui-rim-dark);
+  --color-control-off-ink: var(--color-text-toolbar-disabled-dark);
+  --color-control-off-face: var(--color-ui-surface-dark);
+  --color-control-off-edge: var(--color-ui-line-dark);
+  --color-control-off-edge-lit: var(--color-ui-line-dark);
+  --color-control-placeholder: var(--color-window-dark-placeholder);
+  /* 原生勾选框、数字框箭头、滚动条也用深色的。 */
+  color-scheme: dark;
+}
+
+/* 设置：左栏下凹一层，和浅色一样分出两块。 */
+[data-hc-theme="dark"] .hc-settings-dialog {
+  --color-settings-sidebar: var(--color-ui-zone-dark);
+  --color-settings-divider: var(--color-ui-line-dark);
+  --color-settings-nav-ink: var(--color-ui-muted-dark);
+  --color-settings-nav-hover: var(--color-ui-tile-dark);
+  --color-settings-muted: var(--color-window-dark-placeholder);
+  --color-settings-selected: var(--color-settings-selected-dark);
+  --color-settings-selected-ink: var(--color-ui-focus-dark);
+  --color-settings-card-line: var(--color-ui-line-dark);
+  --color-settings-button-line: var(--color-ui-rim-dark);
+  --color-settings-button-hover: var(--color-ui-tile-on-dark);
+  --color-settings-count: var(--color-ui-tile-on-dark);
+  --color-settings-close: var(--color-ui-tile-dark);
+  --color-settings-close-hover: var(--color-ui-tile-on-dark);
+  --color-settings-code: var(--color-ui-zone-dark);
+  --color-settings-ok: var(--color-settings-ok-dark);
+}
+
+[data-hc-theme="dark"] .hicanvas-conflict-notice {
+  --color-warning-surface: var(--color-warning-surface-dark);
+  --color-warning-ink: var(--color-warning-ink-dark);
+  --color-warning-border: var(--color-warning-border-dark);
+  --color-alert-shadow: var(--color-ui-menu-shadow-near-dark);
+  --color-control-off-face: var(--color-ui-surface-dark);
+}
+
+[data-hc-theme="dark"] .hicanvas-toast {
+  --color-toast-surface: var(--color-ui-surface-dark);
+  --color-toast-ink: var(--color-ui-ink-dark);
+  --color-toast-rim: var(--color-ui-rim-dark);
+  --color-toast-error: var(--color-canvas-error-dark);
+  --color-toast-shadow-near: var(--color-ui-menu-shadow-near-dark);
+  --color-toast-shadow-mid: var(--color-ui-menu-shadow-far-dark);
+  --color-toast-tile: var(--color-ui-tile-on-dark);
+}
+
+/* 两种提示条上的按钮：半透明白的框和底，自然带上条子自己的色调（版本冲突条偏暖）。 */
+[data-hc-theme="dark"] :is(.hicanvas-conflict-notice, .hicanvas-save-feedback) {
+  --color-control-edge: var(--color-ui-slider-line-dark);
+  --color-control-edge-lit: var(--color-ui-slider-line-dark);
+  --color-control-off-edge: var(--color-ui-tile-dark);
+  --color-control-off-edge-lit: var(--color-ui-tile-dark);
+}
+[data-hc-theme="dark"] :is(.hicanvas-conflict-notice, .hicanvas-save-feedback) button { background: var(--color-ui-tile-dark); }
+[data-hc-theme="dark"] :is(.hicanvas-conflict-notice, .hicanvas-save-feedback) button:active:enabled {
+  background: var(--color-ui-slider-line-dark);
+}
+
+/* 提示条按钮原来用系统默认的焦点圈，深底上发暗；换成和弹窗一样的实线圈。 */
+[data-hc-theme="dark"] :is(.hicanvas-conflict-notice, .hicanvas-save-feedback) button:focus-visible {
+  outline: medium solid var(--color-primary);
+  outline-offset: var(--spacing-xs);
+}
+
+/* 打开画板时的两屏和首页：和深色画板同一个底色，打开时不闪白。 */
+[data-hc-theme="dark"] body { background: var(--color-canvas-background-dark); }
+[data-hc-theme="dark"] :is(.hc-board-home, .hicanvas-new-editor-cover) { background: var(--color-canvas-background-dark); }
+[data-hc-theme="dark"] .cowart-status { color: var(--color-ui-muted-dark); }
+
+/* 输入框和下拉垫一层浅浅的底（界面层的输入框是这样），和窗口底分得开。 */
+[data-hc-theme="dark"] .hc-model-dialog :is(input:not([type="checkbox"]), .hc-select-trigger) { background: var(--color-ui-tile-dark); }
+
+/* 按下（浅色没有单独的按下样子，深色里悬停只亮一点，再给按下一档才看得出按到了）。 */
+[data-hc-theme="dark"] :is(.hc-model-dialog, .hc-board-menu) button:not(.hc-primary, .hc-danger-primary):active:enabled {
+  background: var(--color-ui-slider-line-dark);
+}
+[data-hc-theme="dark"] .hc-model-dialog :is(.hc-primary, .hc-add-model):active:enabled { background: var(--color-window-dark-primary-pressed); }
+
+/* 不能按的主按钮：浅色是深底上的灰字，深色直接照搬会是亮底上的灰字、几乎看不出，改成暗底灰字。 */
+[data-hc-theme="dark"] .hc-model-dialog .hc-primary:disabled {
+  background: var(--color-ui-tile-on-dark);
+  color: var(--color-text-toolbar-disabled-dark);
+}

@@ -387,6 +387,14 @@ colors:
   control-off-edge: "#b6b6b6"
   control-off-edge-lit: "#d2d2d2"
   control-placeholder: "#757575"
+  settings-selected-dark: "#4387f42e"
+  settings-ok-dark: "#5fd08e26"
+  warning-surface-dark: "#2c241f"
+  warning-ink-dark: "#fdba74"
+  warning-border-dark: "#7c4a25"
+  window-dark-success: "#5fd08e"
+  window-dark-placeholder: "#9a9da1"
+  window-dark-primary-pressed: "#a9acae"
 typography:
   control:
     fontFamily: Arial
@@ -1148,6 +1156,8 @@ Cowart 的既有组件是本轮沿用的上游界面。`src/styles/cowart-1.css`
 画布上的鼠标光标（#302）全部是 Lucide 的图标，按 24px 原大放在 32px 方格正中：先垫一层白边 cursor-rim（每边宽 cursor-rim），再画图标本身的黑线 cursor-ink；箭头（mouse-pointer）是实心的，其余都是线，Lucide 的线不是为填色画的，填白会露出缝。投影用 Mac 系统光标自己的设定：往下 cursor-shadow-offset、模糊 cursor-shadow-blur、颜色 cursor-shadow（45% 黑）。深浅两套画板同一个样子。共八种：箭头（热点在尖上）、改大小（move-horizontal，一张两头箭头，按角度转）、旋转（Lucide 没有，`renderer/icons.js` 的 RotateCorner：朝角外拱的四分之一弧，两头各一个折线箭头）、移动（move）、十字（plus）、放大镜（zoom-in，热点在镜片中心）、张开的手（hand）、握住的手（hand-grab）；其余热点都在正中。文字上和链接上用系统的文字光标和小手。改大小和旋转跟着对象转到任意角度，不取最近的四个方向：改大小沿着从中心穿过手柄的方向；旋转在左上角时弧朝左上，每换一个角顺时针转 90 度，拖着旋转时跟着转。选择工具下看指针下面是什么：角和边是改大小，角外是旋转，拖着对象是移动，线条、箭头和便签的点是张开的手、按住拖是握住的手，其余是箭头；抓手工具张开、拖动时握住，放大镜工具是放大镜，其余画东西的工具都是十字。旧版在 2026-12-03 量过（隔离旧版，C01–C19）：它也全是自己画的、同样的热点和转法，深色画板上也不变。画法在 `renderer/cursors.js`，换不了图时退回最接近的系统光标。
 
 没写样式的原生控件（`src/styles/controls.css`，#772、#773、#779，2026-12-22 对照旧版逐个量）：新内核（WebKit）对没人写样式的按钮、输入框另有一套默认值（11px 系统字、颜色淡一档的框线、更浅的占位字、一直露着的数字框上下箭头），这里按旧版补齐。按钮、输入框、下拉用 control 字（多行框用 control-multiline）；按钮底 control-face、字 control-ink、框 control-edge 宽的实线，上左 control-edge-lit、下右 control-edge，内边距 control-pad-y、control-pad-x；按不了的换成 control-off- 那几个色。占位字 control-placeholder。数字框的上下箭头只在指针停上或正在填时显示。这些规则优先级为零：任何部件自己写了就照它的。
+
+深色画板上的应用层窗口（`src/styles/dark-windows.css`，#782）：画板列表和它的改名、删除、新建窗口，设置，图片结果，请求提示卡，没存上和版本冲突的提示条，打开画板时的两屏和没有画板时的首页。颜色用界面层深色那一套：底 ui-surface-dark、框和分隔 ui-rim-dark 与 ui-line-dark、字 ui-ink-dark 与 ui-muted-dark、悬停 ui-tile-on-dark、下凹处 ui-zone-dark、焦点圈 ui-focus-dark、红色 canvas-error-dark（界面层菜单的 ui-danger-dark 压在悬停底上只有 4.1:1）、按不了的字 text-toolbar-disabled-dark、阴影 ui-menu-shadow 与 ui-overlay 的深色值。主按钮反过来：浅底深字。界面层没有的几个颜色另立：选中底 settings-selected-dark、接入成功 settings-ok-dark 与 window-dark-success、版本冲突条 warning-surface-dark、warning-ink-dark、warning-border-dark、占位字 window-dark-placeholder、主按钮按下 window-dark-primary-pressed。浅色一概不变；画板上的内容（网页框、幻灯片页）也不跟着变。第一帧之前就按记住的偏好标好深浅（`index.html` 开头一小段），深色画板不会先闪白页；首页、打开中和出错这几屏没有编辑器，系统换深浅时照样当场跟着换。
 
 版本冲突提示（#398，2026-12-04 对照旧版实测）：浅橙底 warning-surface、深橙字 warning-ink，边是 alert-border 宽的 warning-border，圆角 md、内边距 md；投影用 alert-shadow 色，下移 alert-shadow-y、模糊 alert-shadow-blur。这些都取自旧版。新编辑器里它排在「尚未保存」提示那一列的最前面，字号 body-md，按钮和「重试保存」一个样子；按不了的按钮，字用 disabled-ink。旧版的提示浮在最上面，字 16px，按钮是系统默认的；这些不同记在功能清单里。
 
