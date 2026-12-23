@@ -8,6 +8,7 @@ import { previewCacheDir } from './native-lane.mjs'
 import { launchWebKit, newWebKitPage } from '../webkit-page.mjs'
 import { filmSmoke } from '../content-host/film-smoke.mjs'
 import { compareFilms } from '../content-host/film-compare.mjs'
+import { overWithoutEncoder } from '../content-host/encoder-retry.mjs'
 
 // #728: a film's MP4 export, the product's own code (src/filmExport.js) in WebKit as the app ships
 // (ADR 0025): a synthetic film with sound is exported twice, each time in a page of its own, its
@@ -31,7 +32,8 @@ try {
   const url = `http://127.0.0.1:${port}`
   const { contentHost } = await (await fetch(`${url}/api/health`)).json()
   browser = await launchWebKit()
-  for (const sample of ['first', 'repeat']) {
+  // One sample: exported in a page of its own.
+  async function exportOnce(sample) {
     const opened = await newWebKitPage(browser), blocked = [], errors = []
     // Only the app and its isolated content; anything else is stopped and fails the check.
     await opened.context.route(() => true, route => {
@@ -52,6 +54,7 @@ try {
     assert.deepEqual(blocked, [], '影片导出不该请求外面的地址')
     assert.deepEqual(errors, [], '影片导出页面报了错')
   }
+  for (const sample of ['first', 'repeat']) await overWithoutEncoder(() => exportOnce(sample))
   const { file, decoded, colours, elapsed } = await compareFilms(output)
   console.log(JSON.stringify({ output, file, decoded, worstColour: Math.max(...colours.map(colour => colour.off)), elapsed }))
 } finally {

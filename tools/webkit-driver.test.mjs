@@ -105,3 +105,24 @@ test('页面看到的 ⌥Tab 是不带 ⌥ 的 Tab，和应用里自己按 Tab �
     assert.equal(event.altKey, expected, key)
   }
 })
+
+test('按键一起发：按下还没回话，松开已经发出；平时等回话再松（#840）', async () => {
+  const sent = [], answers = []
+  const page = { debugger: { sendCommand: (_method, params) => new Promise(done => { sent.push(params.type); answers.push(done) }) } }
+  const driver = webKitDriver({ page, playwright: {} }, { close: () => {} })
+  driver.rest = async () => {}
+  const turn = () => new Promise(setImmediate)
+  const together = driver.key('ArrowDown', 'ArrowDown', 0, { vk: 40, together: true })
+  await turn()
+  assert.deepEqual(sent.splice(0), ['rawKeyDown', 'keyUp'])
+  answers.splice(0).forEach(done => done())
+  await together
+  const apart = driver.key('ArrowDown', 'ArrowDown', 0, { vk: 40 })
+  await turn()
+  assert.deepEqual(sent, ['rawKeyDown'])
+  answers.shift()()
+  await turn()
+  answers.shift()()
+  await apart
+  assert.deepEqual(sent, ['rawKeyDown', 'keyUp'])
+})

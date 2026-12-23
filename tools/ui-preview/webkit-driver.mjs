@@ -77,14 +77,18 @@ export function webKitDriver({ page, playwright }, { refused = [], close, asReco
     async click(x, y) {
       await driver.mouse('mouseMoved', x, y); await driver.mouse('mousePressed', x, y); await driver.mouse('mouseReleased', x, y); await driver.rest(250)
     },
-    async key(key, code, modifiers = 0, { vk = 0 } = {}) {
+    async key(key, code, modifiers = 0, { vk = 0, together = false } = {}) {
       if (asRecorded && typesText(key, modifiers)) {
         // In the same queue as the rest: after what was asked before it.
         await page.settled(); await quiet(playwright, { key, code, modifiers, vk }); return driver.rest(250)
       }
       if (asRecorded && key === 'Tab' && tabAsTheShell(platform)) modifiers |= 1
-      await cdp('Input.dispatchKeyEvent', { type: 'rawKeyDown', key, code, modifiers, windowsVirtualKeyCode: vk })
-      await cdp('Input.dispatchKeyEvent', { type: 'keyUp', key, code, modifiers, windowsVirtualKeyCode: vk }); await driver.rest(250)
+      const send = type => cdp('Input.dispatchKeyEvent', { type, key, code, modifiers, windowsVirtualKeyCode: vk })
+      // `together`: the key is let go without waiting to hear that it went down, so it is down no longer than
+      // the page takes to hear both (#840).
+      if (together) await Promise.all([send('rawKeyDown'), send('keyUp')])
+      else { await send('rawKeyDown'); await send('keyUp') }
+      await driver.rest(250)
     },
     close,
   }

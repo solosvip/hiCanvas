@@ -113,10 +113,12 @@ try {
   // API or the shell's bridge, which the main frame alone is given (CanvasWindow.swift).
   const boards = await it.api('/api/conversations')
   const security = await shell.evaluate(`const { runContentSecurity } = await import('/tools/content-host/probe.js')
-    const { checks, urls } = await runContentSecurity({ desktop: true, scriptUrl })
-    return { failed: checks.filter(check => !check.pass).map(check => check.name), checks: checks.length, pages: urls.length }`,
-  { scriptUrl: attack.url }, 'canvas', 120000)
+    const { checks, urls, waits } = await runContentSecurity({ desktop: true, scriptUrl })
+    return { failed: checks.filter(check => !check.pass).map(check => check.name), checks: checks.length, pages: urls.length, waits }`,
+  // Longer than several of the suite's own waits (content-host/gate-wait.js), so a slow one says which it was.
+  { scriptUrl: attack.url }, 'canvas', 300000)
   report.security = security
+  console.log('内容自查各步用时（毫秒）', JSON.stringify(security.waits))
   assert.deepEqual(security.failed, [], '内容页在外壳窗口里越了界')
   assert.ok(security.checks > 40 && security.pages === 3, `内容攻击没跑全：${JSON.stringify(security)}`)
   assert.deepEqual(await it.api('/api/conversations'), boards, '内容页的攻击建了画板')
