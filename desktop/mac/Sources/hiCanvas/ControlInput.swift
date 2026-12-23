@@ -45,8 +45,33 @@ import WebKit
     case .leftMouseDown: view.mouseDown(with: event)
     case .leftMouseDragged: view.mouseDragged(with: event)
     case .leftMouseUp: view.mouseUp(with: event)
-    default: view.mouseMoved(with: event)
+    default: moved(event, over: view)
     }
+  }
+
+  /// Waits until the page has taken the mouse events sent so far. WebKit hands a page one mouse event at
+  /// a time, the next only once the one before is taken, so a key pressed or a script run at once can get
+  /// in before those still waiting (#780: once moves arrived too, ⌘W after a drag came before the
+  /// button's release). Three seconds at most: a press that opens a dialog is not taken until answered.
+  static func taken(by view: WKWebView) async {
+    let after = NSSelectorFromString("_doAfterProcessingAllPendingMouseEvents:")
+    guard view.responds(to: after) else { return }
+    await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+      var waiting: CheckedContinuation<Void, Never>? = continuation
+      let done: @MainActor () -> Void = { waiting?.resume(); waiting = nil }
+      let block: @convention(block) () -> Void = { MainActor.assumeIsolated(done) }
+      view.perform(after, with: unsafeBitCast(block, to: AnyObject.self))
+      DispatchQueue.main.asyncAfter(deadline: .now() + 3) { MainActor.assumeIsolated(done) }
+    }
+  }
+
+  // A move with no button held. WebKit hears it through the owner of its view's tracking area, not
+  // through the view itself (#780): handed to the view, the page got none and showed no hover.
+  private static func moved(_ event: NSEvent, over view: WKWebView) {
+    let move = #selector(NSResponder.mouseMoved(with:))
+    let owners = view.trackingAreas.filter { $0.options.contains(.mouseMoved) }.compactMap { $0.owner as? NSObject }
+    for owner in owners where owner.responds(to: move) { owner.perform(move, with: event) }
+    if owners.isEmpty { view.mouseMoved(with: event) }
   }
 
   // `x` and `y` as the page reads them (deltaX, deltaY): the system's wheel turns the other way.
