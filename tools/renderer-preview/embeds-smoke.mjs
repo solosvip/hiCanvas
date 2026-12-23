@@ -229,7 +229,10 @@ export async function embedsSmoke(window, output, probe, { createWindow, runGist
     return record(`paste-${stages.length}`)
   }
   await paste({ 'text/html': '<iframe src="https://www.youtube.com/embed/synthetic83" width="900" height="300" sandbox="allow-top-navigation" allow="camera" onload="window.__hicanvasExternalExecuted++" srcdoc="&lt;script&gt;window.parent.__hicanvasExternalExecuted++&lt;/script&gt;"></iframe>' }, { type: 'embed', size: [800, 450] })
-  check(await evaluate('(()=>{const f=[...document.querySelectorAll("iframe")].at(-1);return !f.hasAttribute("srcdoc")&&!f.hasAttribute("onload")&&f.getAttribute("sandbox").includes("allow-presentation")&&!f.getAttribute("sandbox").includes("allow-top-navigation")})()'), '输入权限或srcdoc进入实际iframe')
+  check(await evaluate(`(()=>{const f=[...document.querySelectorAll("iframe")].at(-1),words=f.getAttribute("sandbox");
+    return !f.hasAttribute("srcdoc")&&!f.hasAttribute("onload")&&words.includes("allow-popups-to-escape-sandbox")
+      &&words.includes("allow-presentation")===f.sandbox.supports("allow-presentation")&&!words.includes("allow-top-navigation")})()`),
+    '输入权限或srcdoc进入实际iframe')
   for (const url of ['https://unknown.example.invalid/page', 'http://www.youtube.com/watch?v=synthetic83']) await paste({ 'text/html': `<iframe src="${url}"></iframe>` }, { type: 'bookmark', size: [300, 46], notice: true })
   for (const html of ['<iframe src="javascript:alert(1)"></iframe>', '<iframe src="/relative"></iframe>', '<iframe srcdoc="bad"></iframe>', '<iframe src="https://youtu.be/synthetic83"></iframe><iframe src="https://youtu.be/other"></iframe>', '<script>window.__hicanvasExternalExecuted++</script><iframe src="https://youtu.be/synthetic83"></iframe>']) await paste({ 'text/html': html }, { rejected: true })
   for (const url of ['https://www.tldraw.com/r/synthetic83', 'https://ordinary.example.invalid/page']) await paste({ 'text/plain': url }, { type: 'bookmark', size: [300, 46] })
