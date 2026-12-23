@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createServer } from 'vite'
 import { previewCacheDir } from './native-lane.mjs'
+import { bundledPage } from '../page-bundle.mjs'
 import { openShell, shellRecord } from '../shell-control.mjs'
 import { canvasDeepLink } from '../../mcp/connection.mjs'
 import { workspaceIdentity } from '../../server/workspace-identity.mjs'
@@ -19,8 +20,8 @@ export async function shellBoard({ name, port, title, plugins = [] }) {
   rmSync(output, { recursive: true, force: true })
   mkdirSync(output, { recursive: true })
   const server = await createServer({
-    root, configFile: join(root, 'vite.config.js'), cacheDir: previewCacheDir(root, name), logLevel: 'warn', plugins,
-    server: { port, strictPort: true, hmr: false, watch: null },
+    root, configFile: join(root, 'vite.config.js'), cacheDir: previewCacheDir(root, name), logLevel: 'warn',
+    server: { port, strictPort: true, hmr: false, watch: null }, plugins: [bundledPage(root), ...plugins],
   })
   const record = shellRecord(), loaded = new Set(), app = join(output, 'hiCanvas.app')
   const it = { output, shell: null }

@@ -13,7 +13,7 @@ await mkdir(output, { recursive: true })
 const run = await mkdtemp(join(output, 'run-')), report = join(output, 'result.json')
 let preview
 try {
-  preview = await startRendererPreview({ port: Number(process.env.HICANVAS_UI_KIT_PORT || 43404), watch: false })
+  preview = await startRendererPreview({ port: Number(process.env.HICANVAS_UI_KIT_PORT || 43404), watch: false, page: 'tools/ui-preview/index.html' })
   const manifest = join(run, 'manifest.json')
   await writeFile(manifest, JSON.stringify({ walk: 'ui-kit', url: preview.url, profile: join(run, 'profile'), result: report }))
   const code = await runWalk(manifest, { timeout: 180000, late: '界面零件离屏验证超时。' })

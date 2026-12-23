@@ -13,11 +13,12 @@ import { boardApi, readingBoard } from './readings-boards.mjs'
 import { hostBoard } from '../ui-preview/english-host.mjs'
 import { launchWebKit } from '../webkit-page.mjs'
 import { look } from './dark-windows-look.mjs'
+import { bundledPage } from '../page-bundle.mjs'
 
 const root = fileURLToPath(new URL('../../', import.meta.url))
 const cache = await mkdtemp(join(tmpdir(), 'hc-dark-windows-'))
 const server = await createServer({ root, configFile: join(root, 'vite.config.js'), cacheDir: cache, logLevel: 'error',
-  server: { host: '127.0.0.1', port: 0, hmr: false, watch: null } })
+  server: { host: '127.0.0.1', port: 0, hmr: false, watch: null }, plugins: [bundledPage(root)] })
 let browser
 const record = colorScheme => JSON.stringify({ version: 13, user: { id: 'check', locale: 'zh-cn', colorScheme } })
 

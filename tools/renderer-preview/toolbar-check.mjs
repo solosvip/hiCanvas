@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createServer } from 'vite'
 import { previewCacheDir } from './native-lane.mjs'
+import { bundledPage } from '../page-bundle.mjs'
 import { runWalk } from './ui-walk.mjs'
 import { describe } from '../ui-preview/webkit-differences.mjs'
 
@@ -15,7 +16,7 @@ await mkdir(output, { recursive: true })
 const run = await mkdtemp(join(output, 'run-')), report = join(output, 'result.json')
 const server = await createServer({
   root, configFile: join(root, 'vite.config.js'), cacheDir: previewCacheDir(root, 'toolbar'), logLevel: 'warn',
-  server: { port: Number(process.env.HICANVAS_TOOLBAR_PORT || 43405), strictPort: true, hmr: false, watch: null },
+  server: { port: Number(process.env.HICANVAS_TOOLBAR_PORT || 43405), strictPort: true, hmr: false, watch: null }, plugins: [bundledPage(root)],
 })
 try {
   await server.listen()

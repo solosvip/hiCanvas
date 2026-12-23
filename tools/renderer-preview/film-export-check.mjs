@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createServer } from 'vite'
 import { previewCacheDir } from './native-lane.mjs'
+import { bundledPage } from '../page-bundle.mjs'
 import { launchWebKit, newWebKitPage } from '../webkit-page.mjs'
 import { filmSmoke } from '../content-host/film-smoke.mjs'
 import { compareFilms } from '../content-host/film-compare.mjs'
@@ -13,9 +14,8 @@ import { overWithoutEncoder } from '../content-host/encoder-retry.mjs'
 // #728: a film's MP4 export, the product's own code (src/filmExport.js) in WebKit as the app ships
 // (ADR 0025): a synthetic film with sound is exported twice, each time in a page of its own, its
 // frames and sound read back from the MP4 and set against each other; the failures that must leave
-// no half a file are gone through too (content-host/film-probe.js). The page is served as
-// `npm run dev` serves the app, so that the export's code is recorded as run (#322). On the Mac:
-// only there has WebKit H.264 and AAC encoders, as the app's own.
+// no half a file are gone through too (content-host/film-probe.js). On the Mac: only there has
+// WebKit H.264 and AAC encoders, as the app's own.
 const root = fileURLToPath(new URL('../../', import.meta.url)), base = join(root, '.scratch/film-export-check')
 const port = Number(process.env.HICANVAS_FILM_PORT || 43466)
 await mkdir(base, { recursive: true })
@@ -23,8 +23,7 @@ const output = await mkdtemp(join(base, 'run-'))
 const captureFont = (await readFile(join(root, 'renderer/fonts/files/ibm-plex-sans/IBMPlexSans-Bold.woff2'))).toString('base64')
 const server = await createServer({
   root, configFile: join(root, 'vite.config.js'), cacheDir: previewCacheDir(root, 'film'), logLevel: 'warn',
-  // The film page's dependencies are found before it opens, not while it runs (which reloads it).
-  optimizeDeps: { entries: ['tools/content-host/film.html'] }, server: { port, strictPort: true, hmr: false, watch: null },
+  server: { port, strictPort: true, hmr: false, watch: null }, plugins: [bundledPage(root, 'tools/content-host/film.html')],
 })
 let browser
 try {
