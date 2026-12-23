@@ -68,7 +68,7 @@ test('关闭快捷键拦住全部创建动作，重新开启恢复且不改变�
   } finally { f.close(); other.close() }
 })
 
-test('保存中先拒绝创建快捷键，撤销仍由运行时拒绝且保留正在保存的内容', async () => {
+test('保存中先拒绝创建快捷键，撤销等存完再做，期间正在保存的内容不动', async () => {
   let release
   const f = await creationFixture({ beforeCommit: () => new Promise(resolve => { release = resolve }) })
   let pending
@@ -81,12 +81,13 @@ test('保存中先拒绝创建快捷键，撤销仍由运行时拒绝且保留�
       assert.deepEqual(creationState(f), before)
       assert.deepEqual(f.session.store.getStoreSnapshot(), records)
     }
-    await assert.rejects(f.key('z', { metaKey: true }))
+    const undone = f.key('z', { metaKey: true })
     assert.equal(f.session.state.get().isSubmitting, true)
     assert.deepEqual(f.session.store.getStoreSnapshot(), records)
     assert.equal(f.commits.length, 1)
     release(); await pending; pending = null
-    assert.equal(f.shapes().length, 1)
+    await undone
+    assert.equal(f.shapes().length, 0)
   } finally { release?.(); await pending; f.close() }
 })
 
