@@ -13,6 +13,7 @@ import { extname, basename, join } from 'node:path'
 import { bgra, pngPixels } from './png-pixels.mjs'
 import { layoutTimeline } from './webkit-layouts.mjs'
 import { pageRecord } from './page-record.mjs'
+import { askStuckVideosAgain } from './stuck-videos.mjs'
 
 export function browserCache({ platform = process.platform, home = userInfo().homedir, env = process.env } = {}) {
   if (platform === 'darwin') return join(home, 'Library/Caches/ms-playwright')
@@ -464,8 +465,11 @@ export async function newWebKitPage(browser, { width = 1200, height = 800, local
   const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, acceptDownloads: true, locale })
   try {
     pageRecord(record, context)
-    // For the page's side of the checks (renderer-preview/on-linux.js).
-    if (process.platform === 'linux') await context.addInitScript(() => { window.__HICANVAS_LINUX__ = true })
+    if (process.platform === 'linux') {
+      // For the page's side of the checks (renderer-preview/on-linux.js).
+      await context.addInitScript(() => { window.__HICANVAS_LINUX__ = true })
+      await context.addInitScript(askStuckVideosAgain)
+    }
     const page = await context.newPage()
     return { context, playwright: page, page: electronPage(page), close: () => context.close() }
   } catch (error) { await context.close(); throw error }
