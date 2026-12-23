@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto'
+import { samePlayer } from './same-names.mjs'
 import { appeared, centre, still } from './steps.mjs'
 import { toolbarSteps } from './image-toolbar-scenario.mjs'
 import { darkExportMenu as dark, readPageToolbarPage } from './page-toolbar-scenario.mjs'
@@ -51,6 +53,13 @@ export async function slidesBoard(api, id, at) {
 // Each file: its folder, subfolder, name, kind, whether it may overwrite or must make a new folder,
 // what is in it (an HTML's text, or its length and digest when long; a picture's size) and the folder
 // it went into; the pages made ready: how many, from where, and the online addresses they still need.
+// A long one is compared by its length and digest, the player in it by what it does rather than by
+// the names its variables got (same-names.mjs, #799).
+const fingerprint = save => {
+  if (typeof save.text !== 'string' || save.text.length < 2000) return save
+  const text = samePlayer(save.text)
+  return { ...save, text: { length: text.length, sha256: createHash('sha256').update(text).digest('hex') } }
+}
 const catchSaves = () => {
   window.__saves = []
   const hold = new Promise(release => { window.__release = release })
@@ -63,10 +72,7 @@ const catchSaves = () => {
   const content = async (entry, dataUrl, kind) => {
     const blob = await (await real(dataUrl)).blob()
     if (kind.startsWith('image/')) { const picture = await createImageBitmap(blob); entry.size = [picture.width, picture.height]; return }
-    const text = own(await blob.text())
-    if (text.length < 2000) { entry.text = text; return }
-    const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))
-    entry.text = { length: text.length, sha256: [...digest].map(b => b.toString(16).padStart(2, '0')).join('') }
+    entry.text = own(await blob.text())
   }
   window.fetch = async (input, init) => {
     const path = new URL(String(input?.url ?? input), location.href).pathname
@@ -97,7 +103,7 @@ export async function readSlidesToolbar(driver, { theme = 'light' } = {}) {
   const pressExport = async () => { await driver.click(...centre(await page('t => t.trigger()'))); await driver.wait(300); await still(driver) }
   const rowAt = words => appeared(driver, () => driver.run(`(e => e && (r => [r.x + r.width / 2, r.y + r.height / 2])(e.getBoundingClientRect()))(
       [...document.querySelectorAll('[role="menuitem"]')].find(e => e.textContent === ${JSON.stringify(words)}))`), `菜单里没有「${words}」`)
-  const saves = () => driver.run('window.__saves')
+  const saves = async () => (await driver.run('window.__saves')).map(fingerprint)
   // A format chosen from the menu: how 导出 goes on (each change, until it is as it was or 10 s; once
   // 正在导出 is read, 导出 is pressed again, which opens nothing, and the service is answered), and what
   // was handed to the local service.
@@ -159,7 +165,8 @@ export async function readSlidesToolbar(driver, { theme = 'light' } = {}) {
   await steps.letter('l', 8); await driver.wait(300); await still(driver)
   r.locked = { after: await read('t => t.shown()') }
   await steps.rightClick(full); await still(driver)
-  r.locked.menu = await read('t => t.bar()')
+  // A slow machine draws the toolbar late, so each reading waits until it is there (#799).
+  r.locked.menu = await appeared(driver, () => read('t => t.bar()'), '锁定后点右键，工具条没出来')
   await key('Escape')
   r.locked.bar = await read('t => t.bar()')
   r.locked.button = await button()
