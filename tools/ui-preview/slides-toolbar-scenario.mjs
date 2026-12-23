@@ -1,4 +1,4 @@
-import { centre, still } from './steps.mjs'
+import { appeared, centre, still } from './steps.mjs'
 import { toolbarSteps } from './image-toolbar-scenario.mjs'
 import { darkExportMenu as dark, readPageToolbarPage } from './page-toolbar-scenario.mjs'
 import { readSlidesAnnotation } from './slides-annotation-steps.mjs'
@@ -95,12 +95,8 @@ export async function readSlidesToolbar(driver, { theme = 'light' } = {}) {
   const r = {}, { read, steps, key, choose, press } = toolbarSteps(driver), page = expression => readPageToolbarPage(driver, expression)
   const button = () => page('t => t.button()'), menu = () => page('t => t.menu()')
   const pressExport = async () => { await driver.click(...centre(await page('t => t.trigger()'))); await driver.wait(300); await still(driver) }
-  const rowAt = async words => {
-    const at = await driver.run(`(e => e && (r => [r.x + r.width / 2, r.y + r.height / 2])(e.getBoundingClientRect()))(
-      [...document.querySelectorAll('[role="menuitem"]')].find(e => e.textContent === ${JSON.stringify(words)}))`)
-    if (!at) throw new Error(`菜单里没有「${words}」`)
-    return at
-  }
+  const rowAt = words => appeared(driver, () => driver.run(`(e => e && (r => [r.x + r.width / 2, r.y + r.height / 2])(e.getBoundingClientRect()))(
+      [...document.querySelectorAll('[role="menuitem"]')].find(e => e.textContent === ${JSON.stringify(words)}))`), `菜单里没有「${words}」`)
   const saves = () => driver.run('window.__saves')
   // A format chosen from the menu: how 导出 goes on (each change, until it is as it was or 10 s; once
   // 正在导出 is read, 导出 is pressed again, which opens nothing, and the service is answered), and what

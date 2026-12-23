@@ -21,13 +21,13 @@ export const englishParts = Object.freeze({
 // Light and dark in turn, in the order above, but where a part says which: a part's place and size
 // are the same in both (its readings check holds the two equal), so each is walked in one, and both are walked.
 export const englishTheme = id => englishParts[id]?.theme ?? (Object.keys(englishParts).indexOf(id) % 2 ? 'dark' : 'light')
-// Seconds each takes on the Mac with the other local checks beside it, measured 2026-12-07; a new
-// one counts as 40 until it is.
+// Seconds each takes on a cloud Mac with the other share beside it, measured 2026-12-22 (#733); a
+// new one counts as 40 until it is.
 const seconds = {
-  'narrow-620': 97, 'narrow-560': 92, 'narrow-820': 92, 'narrow-1000': 91, 'page-toolbar': 74, toolbar: 62, preferences: 56, 'context-menu': 55,
-  'main-menu': 53, 'style-panel': 50, 'image-toolbar': 50, 'link-dialog': 45, navigation: 44, 'quick-actions': 43, 'film-panel': 40,
-  'slides-toolbar': 36, 'slides-show': 36, 'screen-reader': 36, 'embed-dialog': 29, 'draft-panel': 28, 'generation-panel': 27, 'film-bar': 27,
-  'slides-panel': 22, 'host-menu': 19, 'video-toolbar': 18, 'host-dialogs': 16, 'shortcuts-dialog': 11,
+  'narrow-620': 92, 'narrow-1000': 87, 'narrow-820': 85, 'narrow-560': 80, 'page-toolbar': 61, preferences: 58, 'main-menu': 57, 'image-toolbar': 42,
+  'style-panel': 41, toolbar: 41, 'slides-toolbar': 31, 'link-dialog': 30, 'context-menu': 28, 'quick-actions': 27, navigation: 27, 'slides-show': 23,
+  'embed-dialog': 23, 'screen-reader': 21, 'film-panel': 21, 'film-bar': 18, 'generation-panel': 18, 'draft-panel': 17, 'video-toolbar': 17,
+  'slides-panel': 15, 'host-dialogs': 13, 'host-menu': 12, 'shortcuts-dialog': 8,
 }
 const pieces = () => Object.keys(englishParts).map(id => ({ id, seconds: seconds[id] ?? 40 }))
 
