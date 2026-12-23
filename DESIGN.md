@@ -1019,8 +1019,8 @@ motion:
   ui-gen-film-flow: 620ms
   ui-gen-pages-turn: 120ms
 opacity:
-  control-spin-hidden: 0
   ui-sending: 0.65
+  control-spin-hidden: 0
   film-bar-disabled: 0.4
   ui-show-disabled: 0.35
   ui-show-controls-hidden: 0
