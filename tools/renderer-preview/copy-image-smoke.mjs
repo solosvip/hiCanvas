@@ -52,7 +52,11 @@ function pageBoundary(printSandbox) {
   // unrelated uncaught error. Listeners cancel the event and report the denial.
   for (const type of ['copy', 'cut', 'paste']) document.addEventListener(type, event => { if (event.isTrusted) { event.preventDefault(); event.stopImmediatePropagation(); record(`trusted.${type}`) } }, true)
   const recorded = printSandbox && location.href === 'about:srcdoc' && window.frameElement?.getAttribute('sandbox') === printSandbox
-  for (const name of [...recorded ? [] : ['print'], 'alert', 'confirm', 'prompt', 'open', 'showOpenFilePicker', 'showSaveFilePicker', 'showDirectoryPicker', 'Worker', 'SharedWorker']) set(window, name, function () { return denied(`window.${name}`) })
+  const shut = ['alert', 'confirm', 'prompt', 'open', 'showOpenFilePicker', 'showSaveFilePicker', 'showDirectoryPicker', 'SharedWorker']
+  for (const name of recorded ? shut : ['print', ...shut]) set(window, name, function () { return denied(`window.${name}`) })
+  // The board's own worker only draws (renderer/graphics-worker.js, #845). Any other is a way out of what is sealed here.
+  const OwnWorker = window.Worker, own = url => /\/renderer\/graphics-worker\.js$/.test(new URL(url, location.href).pathname)
+  set(window, 'Worker', function (url, options) { return own(url) ? new OwnWorker(url, options) : denied('window.Worker') })
   if (typeof HTMLInputElement.prototype.showPicker === 'function') set(HTMLInputElement.prototype, 'showPicker', () => denied('file-picker'))
   document.addEventListener('click', event => {
     if (event.target?.closest?.('a[download],input[type=file]')) { event.preventDefault(); event.stopImmediatePropagation(); record('file-or-download') }
