@@ -35,6 +35,24 @@ const cases = [
     file: '<p id=x>&nbsp;甲\n</p>',
   },
   {
+    name: '英文段落在源码里折了行，每行头尾各加一个词：换行和缩进都不动',
+    page: '<p id=x>\n    Hello there, my\n    good friend.\n  </p>',
+    edit: async on => {
+      await on.click('#x'); await on.caret('my|'); await on.type(' dear'); await on.caret('|good'); await on.type('very ')
+      await on.caret('friend.|'); await on.type(' Bye.'); await on.caret('|Hello'); await on.type('Well. ')
+    },
+    file: '<p id=x>\n    Well. Hello there, my dear\n    very good friend. Bye.\n  </p>',
+  },
+  {
+    name: '英文段落在源码里折了行，删掉行尾、行头的词：换行和缩进都不动',
+    page: '<p id=x>\n    Hello there, my dear\n    very good friend.\n  </p>',
+    edit: async on => {
+      await on.click('#x'); await on.select('my| dear', 'dear|'); await on.press('Backspace')
+      await on.select('|very ', 'very |'); await on.press('Backspace')
+    },
+    file: '<p id=x>\n    Hello there, my\n    good friend.\n  </p>',
+  },
+  {
     name: '在缩进的段落开头打字，换行标签前后的缩进也不动',
     page: '<p id=x>\n    第一行\n    <br>\n    第二行\n  </p>',
     edit: async on => {
@@ -106,6 +124,15 @@ const cases = [
     file: '<p id=x>新<!-- 记 -->的话</p>',
   },
   {
+    name: '在缩进的段落开头、换行标签后面打空格：看得见的，存回去也看得见',
+    page: '<p id=x>\n    甲<br>\n    乙</p>',
+    edit: async on => {
+      await on.click('#x', { x: 9, y: 9 }); await on.caret('|甲'); await on.type('  ')
+      await on.caret('|乙'); await on.type(' ')
+    },
+    file: '<p id=x>\n    &nbsp;&nbsp;甲<br>\n    &nbsp;乙</p>',
+  },
+  {
     name: '段落里回车是换行标签，代码块里回车照文件的换行写',
     page: '<p id=x>甲乙</p>\r\n<pre id=y>一二</pre>',
     edit: async on => {
@@ -160,13 +187,13 @@ const cases = [
     file: '<ul><li id=x>甲 <a href="#">乙一</a><br>二<a href="#">丙</a></li></ul>',
   },
   {
-    name: '贴进几行把一块断成两块，再把后一块删掉：前一块还是原来那种',
+    name: '贴进几行把标题断成两块，再把后一块删掉：和只在标题里打字一样',
     page: '<div id=x>前言<h3 class=k>甲乙</h3></div>',
     edit: async on => {
       await on.click('#x', { x: 5, y: 9 }); await on.caret('甲|'); await on.paste('一\n二')
       await on.select('|二', '乙|'); await on.press('Backspace'); await on.press('Backspace')
     },
-    file: '<div id=x>前言<h3 class="k">甲一</h3></div>',
+    file: '<div id=x>前言<h3 class=k>甲一</h3></div>',
   },
   {
     name: '代码块里在换行后面贴进两行：不多出空行，也照文件的换行写',

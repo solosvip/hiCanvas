@@ -264,6 +264,40 @@ export function readPageWords(document, source) {
     return true
   }
 
+  // `refs`, put right for spaces. Of the author's in a row one shows, and none where a line starts or ends; beside what is
+  // typed the browser lets all of them show, or leaves one. So a row is the author's, whole, where most of it stands, and
+  // a space that shows beside it or elsewhere a person typed.
+  function spaced({ old, now }, refs, isLineEdge) {
+    const right = [...refs], stands = new Map(refs.map((ref, n) => [ref, n]))
+    const isHard = n => now[n] === '\u00a0'
+    // A row that ends a line does not show either, unless it is all there is.
+    const shows = row => {
+      const [starts, ends] = [now[row[0] - 1], now[row.at(-1) + 1]].map(isLineEdge)
+      return row.some(isHard) ? starts || !ends : !starts && !ends
+    }
+    for (let first = 0, last; first < old.length; first = last + 1) {
+      last = first
+      if (!folds(old[first].is)) continue
+      while (folds(old[last + 1]?.is)) last++
+      const isIn = n => isSpace(now[n]) && (refs[n] < 0 || first <= refs[n] && refs[n] <= last), rows = []
+      for (let ref = first; ref <= last; ref++) {
+        let n = stands.get(ref)
+        if (n === undefined || rows.at(-1)?.includes(n)) continue
+        while (isIn(n - 1)) n--
+        const row = []
+        for (; isIn(n); n++) row.push(n)
+        rows.push(row)
+      }
+      const most = last + 1 - first, isUnseen = isLineEdge(old[first - 1]?.is) || isLineEdge(old[last + 1]?.is)
+      const [own] = rows.filter(row => !isUnseen || !shows(row)).sort((one, other) => other.length - one.length)
+      for (const row of rows) {
+        const isOneLeft = !isUnseen && row.length < most && row.some(isHard), kept = row !== own ? 0 : isOneLeft ? 1 : most
+        row.forEach((n, k) => { right[n] = k < kept ? first + k : -1 })
+      }
+    }
+    return right
+  }
+
   // What to put in the file for an element, from `from` to `to`, for each stretch that is not what it was: `text`, and
   // where the parts that came there from elsewhere are written.
   function changes(element, record) {
@@ -296,12 +330,11 @@ export function readPageWords(document, source) {
       for (let other = first; other === first || old[other]?.inner; other++) if (refs[n + other - ref] !== other) return false
       return true
     }
-    // Where a person has left nothing but a space that shows, it is none of the author's that do not.
-    const isBlank = now.includes('\u00a0') && now.every(isSpace)
-    refs = refs.map((ref, n) => ref >= 0 && !isBlank && isWhole(ref, n) ? ref : -1)
-    // Beside another space, and where a line starts or ends, the author's do not show: the browser may drop them, a
-    // person cannot.
-    const isQuiet = ({ is } = {}) => folds(is) || (is === undefined ? !/^(?:inline|contents)$/.test(styleOf(element).display) : endsLine(is))
+    refs = refs.map((ref, n) => ref >= 0 && isWhole(ref, n) ? ref : -1)
+    const isLineEdge = item => item === undefined ? !/^(?:inline|contents)$/.test(styleOf(element).display) : endsLine(item)
+    if (!exact) refs = spaced(record, refs, isLineEdge)
+    // Those of the author's spaces that do not show the browser may drop: a person, who does not see them, cannot.
+    const isQuiet = ({ is } = {}) => folds(is) || isLineEdge(is)
     return [...stretches()].map(({ start, stop, begin, end }) => {
       if (!exact && isQuiet(old[stop])) while (stop > start && folds(old[stop - 1].is)) stop--
       if (!exact && isQuiet(old[start - 1])) while (start < stop && folds(old[start].is)) start++
