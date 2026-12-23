@@ -100,6 +100,8 @@ import WebKit
       fromRunLoop { window.performClose(nil) }
     case "quit": fromRunLoop { NSApp.terminate(nil) }
     case "mouse", "wheel", "magnify", "key", "ime": try ControlInput.perform(method, params, in: webView(params))
+    // The window may be gone by now: a press that closed it.
+    case "mouse.taken": if let view = try? webView(params) { await ControlInput.taken(by: view) }
     case "drop":
       let view = try webView(params)
       try await ControlDrag.drop(params["paths"] as? [String] ?? [], at: ControlInput.place(params, in: view), in: view)
