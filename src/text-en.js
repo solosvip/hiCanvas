@@ -175,6 +175,7 @@ export const appTextEn = Object.freeze({
     printBusy: 'The last print is still being prepared.', printIncomplete: 'The print preview is incomplete.',
     printTimeout: 'Preparing the print preview took too long.', printUnreadable: 'The print preview couldn’t be read.',
     filmVideoCodec: 'This browser can’t encode H.264 MP4. Export from a newer browser that supports WebCodecs.',
+    filmEncoderBusy: 'The system has no encoder free right now. Try exporting again in a moment.',
     filmAudioCodec: 'This browser can’t encode AAC audio, so an MP4 with music can’t be exported.', filmCancelled: 'Film export canceled.',
     filmSoundtrackInvalid: 'The film’s soundtrack is invalid or doesn’t match its length.',
     filmSilent: 'The film has no music or sound effects. Generate it again with a complete renderAudio soundtrack.',
