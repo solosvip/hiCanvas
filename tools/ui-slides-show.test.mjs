@@ -1,6 +1,7 @@
 import './test-sandbox.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { createElement as h } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createCanvasInteraction, createEditorSession, executeCanvasCommands } from '../engine/index.js'
@@ -62,6 +63,35 @@ test('没有页的演示：0 / 0，翻页和播放都不能按，中间一句提
     assert.match(shown, /<aside class="ui-show-list" aria-label="幻灯片页面预览"><\/aside>/)
     assert.equal(f.draw('shape:image-0'), '')
   } finally { f.close() }
+})
+
+// A rule's colours as the sheets give them, by theme: a token named -dark takes over on a dark board.
+function colours(selector, properties, theme) {
+  const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
+  const rule = read('ui/slides-show.css').split(`\n${selector} {\n`)[1].split('\n}')[0]
+  const tokens = Object.fromEntries([...read('src/styles/ui-tokens-show.css').matchAll(/(--color-[\w-]+): (#[0-9a-f]{6});/g)].map(m => [m[1], m[2]]))
+  return Object.fromEntries(properties.map(property => {
+    const name = rule.match(new RegExp(`^  ${property}: var\\((--color-[\\w-]+)\\);`, 'm'))[1]
+    return [property, (theme === 'dark' && tokens[`${name}-dark`]) || tokens[name]]
+  }))
+}
+const emptyCard = theme => colours('.ui-show-empty', ['color', 'background'], theme)
+const luminance = hex => [1, 3, 5].map(at => parseInt(hex.slice(at, at + 2), 16) / 255)
+  .map(value => value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4)
+  .reduce((sum, value, i) => sum + value * [0.2126, 0.7152, 0.0722][i], 0)
+const contrast = ({ color, background }) => {
+  const [high, low] = [luminance(color), luminance(background)].sort((a, b) => b - a)
+  return (high + 0.05) / (low + 0.05)
+}
+
+test('没有页的提示卡：深色下字看得清，浅色和原来一样（#783）', () => {
+  assert.ok(contrast(emptyCard('dark')) >= 4.5, `深色下对比度 ${contrast(emptyCard('dark')).toFixed(2)}`)
+  assert.deepEqual(emptyCard('light'), { color: '#7b8493', background: '#ffffff' })
+})
+
+test('列表里白纸卡片上的「正在加载」，深色下和浅色一个灰，不用深色的浅灰字（#783）', () => {
+  assert.deepEqual(colours('.ui-show-shell', ['background'], 'dark'), { background: '#ffffff' })
+  assert.deepEqual(colours('.ui-show-shell .ui-show-page', ['color'], 'dark'), { color: '#7b8493' })
 })
 
 test('演示页的字：页数、跳转和页名按第几页说', () => {
