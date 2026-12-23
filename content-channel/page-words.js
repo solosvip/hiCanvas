@@ -138,24 +138,33 @@ export function readPageWords(document, source) {
     const isTwin = other => other.localName === node.localName && at.has(other) && tagsOf(other)[1] === tagsOf(node)[1]
     return authored.get(at.get([...node.parentNode.children].find(isTwin)))
   }
-  // What stands in an element itself: its characters, the parts in it, and what a person put there, written out (`html`;
-  // `step`: a tag that opens, 1, or closes, -1). `rich`: in what the author made editable, its tags are kept; elsewhere
-  // it can only be lines, or more of the author's paragraphs.
   const styleOf = element => document.defaultView.getComputedStyle(element)
-  const isBlock = item => item?.step !== undefined || item?.nodeType === 1 && !/^(?:inline|contents|none)/.test(styleOf(item).display)
+  const keepsSpaces = element => !/^(?:normal|nowrap)$/.test(styleOf(element).whiteSpace)
+  const isBlock = item => item?.isBlock ?? (item?.nodeType === 1 && !/^(?:inline|contents|none)/.test(styleOf(item).display))
   // Whether what comes after it is on a line of its own.
   const endsLine = item => isBlock(item) || item?.html === BREAK || item?.localName === 'br'
-  function stand(element, rich) {
-    const items = [], isOpen = () => items.length > 0 && !endsLine(items.at(-1))
-    let broken = false
+  // What stands in an element itself: its characters, the parts in it, and what a person put there, written out (`html`;
+  // `tag`: one that opens, 1, or closes, -1). `rich`: in what the author made editable, its tags are kept; elsewhere
+  // it can only be lines, or more of the author's paragraphs.
+  function stand(element, { rich, exact }) {
+    const items = []
+    // The last that shows, and whether its line is over: what shows next is on another. Tags in a line are not looked at,
+    // nor the spaces at its ends.
+    let last, isOver = false
+    const isOpen = () => last !== undefined && !endsLine(last) && !(exact && last === '\n')
+    const isSilent = item => typeof item === 'string' ? !exact && ' \t\n\r\f'.includes(item) : item.tag < 0 && !item.isBlock
     const add = item => {
-      if (broken && !isBlock(item)) items.push({ html: BREAK })
-      broken = false
+      if (!isSilent(item)) {
+        if (isOver && !isBlock(item)) items.push(last = { html: BREAK })
+        isOver = false
+        if (item.tag === undefined || item.isBlock) last = item
+      }
       items.push(item)
     }
-    const through = parent => {
+    // `isKept`: spaces and new lines that the browser brought here with their look, from where each of them shows.
+    const through = (parent, isKept) => {
       for (const node of parent.childNodes) {
-        if (node.nodeType === 3) for (const char of node.data.split('')) add(char)
+        if (node.nodeType === 3) for (const char of node.data.split('')) add(!isKept || !isSpace(char) ? char : char === '\n' ? { html: BREAK } : '\u00a0')
         else if (node.nodeType !== 1) continue
         else if (at.has(node) || islands.has(node)) add(node)
         else if (wraps.has(node)) through(node)
@@ -163,16 +172,16 @@ export function readPageWords(document, source) {
         else {
           const tags = rich ? node : sourceOf(node)
           if (tags) {
-            const [, opening, closing] = tagsOf(tags)
-            add({ html: opening, step: 1 })
+            const [, opening, closing] = tagsOf(tags), its = { isBlock: isBlock(node) }
+            add({ ...its, html: opening, tag: 1 })
             through(node)
-            if (closing) add({ html: closing, step: -1 })
+            if (closing) add({ ...its, html: closing, tag: -1 })
           } else if (['div', 'p'].includes(node.localName)) {
             // A line of its own; an empty one is the <br> that stands in it.
-            broken = isOpen()
-            through(node)
-            broken = isOpen()
-          } else through(node)
+            isOver = isOpen()
+            through(node, isKept)
+            isOver = isOpen()
+          } else through(node, !exact && keepsSpaces(node))
         }
       }
     }
@@ -182,7 +191,7 @@ export function readPageWords(document, source) {
   // Where runs of spaces show as one, the browser changes those beside what is typed as it likes.
   const alike = ({ exact }, one, other) => one === other || !exact && isSpace(one) && isSpace(other) || one?.html !== undefined && one.html === other?.html
   const isOther = (element, record = records.get(element)) => {
-    const now = stand(element, record.rich)
+    const now = stand(element, record)
     return now.length !== record.now.length || now.some((item, n) => !alike(record, item, record.now[n]))
   }
   const isEdited = ({ old, refs }) => refs.length !== old.length || refs.some((ref, n) => ref !== n)
@@ -210,7 +219,7 @@ export function readPageWords(document, source) {
     for (const { is, from, to } of parts) ranges.set(is, { from, to })
     records.set(element, {
       start: said.start, hidden: said.pieces.filter(({ words, from }) => words === undefined && !places.has(from)), rich,
-      exact: !/^(?:normal|nowrap)$/.test(styleOf(element).whiteSpace),
+      exact: keepsSpaces(element),
       old, now: old.map(({ is }) => is), refs: old.map((_, n) => n),
     })
     for (const { is } of parts) if (!islands.has(is) && !open(is, rich)) islands.add(is)
@@ -236,7 +245,7 @@ export function readPageWords(document, source) {
   }
   // Takes down what a person left in an element: all but one stretch of it is what it was.
   function read(element) {
-    const record = records.get(element), { now, refs } = record, next = stand(element, record.rich), most = Math.min(now.length, next.length)
+    const record = records.get(element), { now, refs } = record, next = stand(element, record), most = Math.min(now.length, next.length)
     let head = 0, tail = 0
     while (head < most && alike(record, now[head], next[head])) head++
     while (tail < most - head && alike(record, now.at(-1 - tail), next.at(-1 - tail))) tail++
@@ -278,7 +287,9 @@ export function readPageWords(document, source) {
       for (let other = first; other === first || old[other]?.inner; other++) if (refs[n + other - ref] !== other) return false
       return true
     }
-    refs = refs.map((ref, n) => ref >= 0 && isWhole(ref, n) ? ref : -1)
+    // Where a person has left nothing but a space, that is to show, as none of the author's would.
+    const isBlank = now.every(isSpace)
+    refs = refs.map((ref, n) => ref >= 0 && !isBlank && isWhole(ref, n) ? ref : -1)
     // Where a line starts or ends, the author's spaces do not show: the browser may drop them, a person cannot.
     const isLineEdge = item => item === undefined ? !/^(?:inline|contents)$/.test(styleOf(element).display) : endsLine(item)
     return [...stretches()].map(({ start, stop, begin, end }) => {
@@ -292,7 +303,10 @@ export function readPageWords(document, source) {
       if (!exact && isSpace(before?.is)) for (let n = 0; isSpace(items[n]); n++) items[n] = '\u00a0'
       if (!exact && isSpace(next?.is)) for (let n = items.length - 1; isSpace(items[n]); n--) items[n] = '\u00a0'
       const text = record.hidden.filter(piece => piece.from >= from && piece.to <= to).map(piece => source.slice(piece.from, piece.to))
-        .concat(items.map(item => item === '\n' ? newline : ESCAPED[item] ?? item.html ?? (typeof item === 'string' ? item : ranges.get(item) ?? '')))
+        .concat(items.map(item => item === '\n' || exact && item.html === BREAK ? newline
+          : ESCAPED[item] ?? item.html ?? (typeof item === 'string' ? item : ranges.get(item) ?? '')))
+      // The browser leaves out a new line right after <pre>.
+      if (element.localName === 'pre' && from === record.start && /^\r?\n/.test(text.length ? text[0] : source.slice(to, to + 2))) text.unshift(newline)
       // An & or a < that the author left bare may read as something else beside other words: it is spelled out then.
       const bare = source.slice(Math.max(0, from - 40), from).match(/(?:&#?\w*|<)$/)?.[0] ?? ''
       const after = text.filter(piece => typeof piece === 'string').join('') + source.slice(to, to + 40)
@@ -312,7 +326,7 @@ export function readPageWords(document, source) {
       const parts = new Map(old.filter(({ is, from, to }) => typeof is !== 'string' && from < to).map(({ is, from }) => [is, moved(from)]))
       let depth = 0
       const says = now.flatMap(item => {
-        depth += item.step ?? 0
+        depth += item.tag ?? 0
         if (depth || isSpace(item) || item.html !== undefined) return []
         // One that came there from elsewhere is not where it was; one that nothing is known of cannot be saved.
         return typeof item === 'string' ? item : ranges.has(item) ? parts.get(item) ?? [] : null

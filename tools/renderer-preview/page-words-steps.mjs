@@ -139,9 +139,45 @@ const cases = [
     file: '<div id=x>前言<ul><li class=k>一甲</li><li class=k>乙</li><li>二</li></ul></div>',
   },
   {
+    name: '在句子里的链接中间贴进两行：断成两行，两边都还是链接',
+    page: '<ul><li id=x>甲 <a href="#">乙丙</a></li></ul>',
+    edit: async on => { await on.click('#x', { x: 5, y: 9 }); await on.caret('乙|'); await on.paste('一\n二') },
+    file: '<ul><li id=x>甲 <a href="#">乙一</a><br><a href="#">二丙</a></li></ul>',
+  },
+  {
+    name: '代码块里在换行后面贴进两行：不多出空行，也照文件的换行写',
+    page: '<pre id=x>一\n二</pre>',
+    edit: async on => { await on.click('#x'); await on.caret('|二'); await on.paste('甲\n乙') },
+    file: '<pre id=x>一\n甲\n乙二</pre>',
+  },
+  {
+    name: '代码块最前面回车、删掉第一行的字：空出来的那行还在',
+    page: '<pre id=x>一</pre><pre id=y>甲\n乙</pre>',
+    edit: async on => {
+      await on.click('#x'); await on.caret('|一'); await on.press('Enter')
+      await on.click('#y'); await on.select('|甲', '甲|'); await on.press('Backspace')
+    },
+    file: '<pre id=x>\n\n一</pre><pre id=y>\n\n乙</pre>',
+  },
+  {
+    name: '一段字全换成一个空格：那一行还空着',
+    page: '<p id=x>\n  甲乙\n</p>',
+    edit: async on => { await on.click('#x'); await on.press('ControlOrMeta+a'); await on.type(' ') },
+    file: /^<p id=x>\n {2}(?:&nbsp;)+\n<\/p>$/,
+  },
+  {
+    name: '句子里夹着输入框',
+    page: '<p id=x>姓名 <input type=number step=1 size=3> 请填</p>',
+    edit: async on => { await on.click('#x', { x: 5, y: 9 }); await on.caret('填|'); await on.type('写') },
+    file: '<p id=x>姓名 <input type=number step=1 size=3> 请填写</p>',
+  },
+  {
     name: '按钮里删字、打字，两头的缩进不动',
     page: '<button id=x>\n    新建订单\n  </button>',
-    edit: async on => { await on.click('#x'); await on.caret('单|'); await on.press('Backspace'); await on.type('子'); await on.caret('|新'); await on.type('再') },
+    edit: async on => {
+      await on.click('#x'); await on.caret('单|'); await on.press('Backspace'); await on.type('子')
+      await on.caret('|新'); await on.type('再')
+    },
     file: '<button id=x>\n    再新建订子\n  </button>',
   },
   {

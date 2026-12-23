@@ -88,10 +88,10 @@ export async function pageSourceSteps({ api, url, browser }) {
     await view.keyboard.press('Shift+1')
     let frame = await begin(page)
     await frame.locator('#cards h3').first().waitFor()
-    for (const [target] of edits) {
-      await type(frame, target, '改')
-      assert.equal(await notice.count(), 0, `${target} 是作者写的字，该能改`)
-    }
+    for (const [target] of edits) await type(frame, target, '改')
+    // What the page says of itself comes to the board a moment later.
+    await view.waitForTimeout(300)
+    assert.equal(await notice.count(), 0, '都是作者写的字，不该说改不了')
     for (const [what, target] of made) {
       const before = await frame.locator('body').innerText()
       await type(frame, target, '坏')
@@ -100,7 +100,7 @@ export async function pageSourceSteps({ api, url, browser }) {
     }
     // In a sentence of the author's, the part the page works out stays: it can be neither changed nor taken out.
     await type(frame, '#sum', '')
-    assert.equal(await notice.count(), 0, '回到作者写的字上，刚才那句话该收起')
+    await until(async () => !await notice.count(), '回到作者写的字上，刚才那句话收起')
     await view.keyboard.press('ControlOrMeta+a')
     await view.keyboard.press('Backspace')
     assert.match(await frame.locator('#sum').innerText(), /共 12 单/, '网页算的数夹在句子里，不该连着删掉')
