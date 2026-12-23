@@ -1,5 +1,5 @@
 import { measure } from './scenario.mjs'
-import { centre, pointerSteps, still } from './steps.mjs'
+import { appeared, centre, pointerSteps, still } from './steps.mjs'
 
 // The main menu (#457), met the way a person meets it: its button at rest, under the pointer and
 // with its hint; the menu and each of its submenus opened by the pointer with nothing chosen, and
@@ -126,11 +126,7 @@ export function menuSteps(driver) {
     for (const end = Date.now() + 3000; !(await read(expression)) && Date.now() < end;) await driver.wait(30)
     await still(driver)
   }
-  const at = async id => {
-    const found = await read(`t => t.box(t.find(${JSON.stringify(id)}))`)
-    if (!found) throw new Error(`找不到 ${id}`)
-    return centre(found)
-  }
+  const at = async id => centre(await appeared(driver, () => read(`t => t.box(t.find(${JSON.stringify(id)}))`), `找不到 ${id}`))
   // A part by its test id, or a point.
   const click = async target => {
     const point = Array.isArray(target) ? target : await at(target)
