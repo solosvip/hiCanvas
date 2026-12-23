@@ -5,7 +5,7 @@ import { createElement as h } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { UiRoot } from '../ui/kit/index.js'
 import { QuickActions } from '../ui/quick-actions.js'
-import { actionsAvailable } from '../ui/actions-menu.js'
+import { actionsAvailable, tabFromEmptyPanel } from '../ui/actions-menu.js'
 import { creationFixture } from './creation-test-fixture.mjs'
 import { drawInEnglish, noChinese } from './ui-english-render.mjs'
 
@@ -71,4 +71,17 @@ test('界面语言是英文时，快捷按钮的名字都是英文，没有一�
     noChinese(row)
     for (const name of ['Quick Actions', 'Undo', 'Redo', 'Delete', 'Duplicate', 'Actions']) assert.match(row, new RegExp(`aria-label="${name}`))
   } finally { f.close() }
+})
+
+test('面板里没东西可按时按 Tab：焦点先回“操作”按钮，让浏览器从那儿接着走；有东西可按、⇧Tab、组合键都不管', () => {
+  const tried = (key, { nothing = true, ...held } = {}) => {
+    let focused = 0
+    const panel = { querySelector: () => nothing ? null : {} }
+    tabFromEmptyPanel({ current: { focus: () => focused++ } })({ key, currentTarget: panel, ...held })
+    return focused
+  }
+  assert.equal(tried('Tab'), 1)
+  assert.equal(tried('Tab', { nothing: false }), 0, '选了东西时走法不变')
+  for (const held of ['shiftKey', 'altKey', 'ctrlKey', 'metaKey']) assert.equal(tried('Tab', { [held]: true }), 0, held)
+  for (const key of ['Escape', 'Enter', 'ArrowRight']) assert.equal(tried(key), 0, key)
 })
