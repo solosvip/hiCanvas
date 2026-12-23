@@ -1,15 +1,13 @@
 // The old kernel and the system's WebKit read the three "system font" names differently, so a page written
 // for one is laid out anew by the other (#848): the old one did not know -apple-system, and drew
 // BlinkMacSystemFont and system-ui with PingFang's Chinese and the system's Latin. What is shown is
-// rewritten by the table below; what is saved or handed out keeps the author's spelling.
+// rewritten by the table below; what is saved or handed out is the author's file, in the author's spelling.
 //
 //   one font list in the page's CSS        中文界面                                  英文界面
 //   -apple-system, then other fonts        -apple-system → a name no machine has     the same
 //   -apple-system, the only font           the same, and sans-serif after it         the same as above
 //   with BlinkMacSystemFont or system-ui   our two families go in front              untouched, but:
 //   BlinkMacSystemFont, the only one       the same, and system-ui after them        system-ui goes in front
-//
-// Every addition is a spelling of ours, so taking it out again gives the page back byte for byte.
 const LATIN = 'hicanvas-system', CHINESE = 'hicanvas-chinese'
 const UNKNOWN = 'hicanvas-no-apple-system'
 const ADDED = { joined: `${LATIN},${CHINESE},`, ui: 'system-ui,hicanvas-ui,', sans: ',hicanvas-sans,sans-serif' }
@@ -58,8 +56,3 @@ const DECLARATION = new RegExp(`(${SKIP})|((?:^|[{;]|\\*\\/)\\s*(?:font-family|f
 export const shownCss = (css, language) =>
   css.replace(DECLARATION, (all, skipped, property, value) => skipped ? all : property + shownList(value, language))
 export const shownFontList = shownList
-
-// Also after the engine has written a declaration out again, with spaces after its commas.
-const spelled = text => new RegExp(text.replaceAll(',', ',\\s*'), 'g')
-const OURS = [[spelled(ADDED.joined), ''], [spelled(ADDED.ui), ''], [spelled(ADDED.sans), ''], [new RegExp(UNKNOWN, 'g'), '-apple-system']]
-export const writtenFonts = text => OURS.reduce((out, [ours, written]) => out.replace(ours, written), text)

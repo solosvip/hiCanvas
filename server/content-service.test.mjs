@@ -33,7 +33,7 @@ test('启动信息始终提供内容宿主运行时端口，只有父来源可�
   assert.equal(created.status,201)
   const html=(await contentGet(created.body.url)).text
   assert.match(html,/^<script type="module" src="\/\.hicanvas-channel\//)
-  assert.ok(html.endsWith('<h1>x</h1>'))
+  assert.ok(html.endsWith('<h1 data-hicanvas-at=0 >x</h1>'))
   // A page speaks for all its frames at once: what the host does not have for it is named, and a wrong token undoes nothing.
   const tell=(method,instances)=>on.api('/api/content-host/instances',method,{instances})
   const {id,revokeToken}=created.body,stranger='c'.repeat(48)

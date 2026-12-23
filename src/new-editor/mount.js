@@ -30,7 +30,7 @@ import { createPageEditing } from './page-edit.js'
 import { createResultInsert, measureInWindow } from './image-results.js'
 import { MenuExtras } from './MenuExtras.jsx'
 import { createImageGeneration } from './image-generation.js'
-import { appError, appWords, describe } from '../app-language.js'
+import { appError, appSaid, appWords, describe } from '../app-language.js'
 import { askServiceIn } from '../service-language.js'
 
 // The page's own storage, or none where it is refused.
@@ -60,6 +60,8 @@ export async function mountNewEditor(host, {
   const say = next => { if (next.error !== said.error || next.notice !== said.notice) onStatus(said = next) }
   // What the window's input or the text view reported stays up until the next save lands.
   let hostError = null, savedAt = null
+  // That the words pressed in a page are the page's own work, while they are the ones chosen (page-edit.js).
+  let madeWords = null
   try {
     await prepareCanvasFonts(document)
     stillWanted()
@@ -128,7 +130,7 @@ export async function mountNewEditor(host, {
       const state = interaction.state.get(), runtime = session.state.get()
       // Why work is held back is the save notice's to show (save-guard.js).
       const error = state.lastError || (noticeShows(runtime) ? null : runtime.lastError) || hostError || null
-      say({ error, notice: state.lastNotice || null })
+      say({ error, notice: madeWords || state.lastNotice || null })
     }
     const followSystem = () => interaction.setTheme({ system: system() })
     dark.addEventListener('change', followSystem)
@@ -157,6 +159,7 @@ export async function mountNewEditor(host, {
     const pageEdit = createPageEditing({
       session, interaction, renderer, canvas, channel, actor,
       onFailed: error => saveGuard?.report('html', error), onSaved: () => saveGuard?.report('html', null), onDropped: report,
+      onRefused: refused => { madeWords = refused ? appSaid('pageWordsMade') : null; speak() },
     })
     disposers.push(() => pageEdit.dispose())
     // The default interface over the board (ADR 0021): its toolbar drags tools on through the input (#438),

@@ -40,6 +40,7 @@ for(const [name,html] of [
   ['编辑标记','<p data-cowart-dom-editor-selected="true">字</p>'],
   ['截图运行层','<iframe data-hicanvas-capture-realm></iframe>'],
   ['显示用的默认值','<html lang="zh-CN" '+CONTENT_DEFAULT_MARK+'><body></body></html>'],
+  ['标出字写在原文哪里的记号','<p data-hicanvas-at=12 >字</p>'],
   ['显示时换上的字体名','<p style="font-family:hicanvas-system,system-ui">字</p>'],
   ['显示时换上的中文字体名','<p style="font-family:hicanvas-chinese,system-ui">字</p>'],
   ['顶掉苹果字体的名字','<style>p{font-family:hicanvas-no-apple-system,serif}</style>'],
@@ -170,4 +171,10 @@ test('状态回调接收实际脏版本与持久化确认，供父页未保存�
   remote.reply({type:'edit-state-result',id:request.id,value:editState(1,1)})
   await saving
   assert.deepEqual(states.at(-1),editState(1,1))
+  // The words pressed are the page's own work (#876); anything but yes or no in its place is not taken in.
+  for(const [refused,told] of [[true,true],['x',true],[false,false]]){
+    remote.reply({type:'edit-status',value:{...editState(1,1),refused}})
+    await turn();await turn()
+    assert.deepEqual(states.at(-1),{...editState(1,1),refused:told})
+  }
 })

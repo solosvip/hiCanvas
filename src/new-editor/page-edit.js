@@ -19,6 +19,8 @@ import { appError } from '../app-language.js'
 // before writing again, never without the version). When someone else did save the page meanwhile,
 // what was written here is let go of rather than written over theirs, and `onDropped(error)` says so
 // (on purpose: the old app kept trying, and its editing could then never end).
+// Words the page made itself cannot be edited, as they are nowhere in its file (#876): `onRefused(true)` when they are
+// pressed, `onRefused(false)` once something else is, or the editing ends.
 
 // A page still loading is waited for this long, looked at this often.
 const READY_WITHIN_MS = 10000
@@ -32,7 +34,7 @@ const identity = shape => shape ? JSON.stringify([shape.props?.url, shape.meta?.
 // `begin` starts the editing as 编辑文本 does; `finish` saves and then ends it (rejects, and the editing
 // goes on, when it could not save); `unsaved` says whether anything written is not saved yet.
 export function createPageEditing({
-  session, interaction, renderer, canvas, channel, actor, onFailed = () => {}, onSaved = () => {}, onDropped = () => {},
+  session, interaction, renderer, canvas, channel, actor, onFailed = () => {}, onSaved = () => {}, onDropped = () => {}, onRefused = () => {},
   content = { channelOf: getContentChannel, startEditor: createContentEditorSession },
 }) {
   const view = canvas.ownerDocument.defaultView
@@ -118,7 +120,10 @@ export function createPageEditing({
       }
       const editor = await content.startEditor(iframe, {
         onSave: html => save(entry, html),
-        onState: state => { entry.dirty = state.dirty },
+        onState: ({ dirty, refused }) => {
+          entry.dirty = dirty
+          if (typeof refused === 'boolean' && editing() === id) onRefused(refused)
+        },
         onRequestExit: () => finish(id),
         onError: onFailed,
       })
@@ -138,6 +143,7 @@ export function createPageEditing({
 
   // Ended by anything but 完成编辑 or Esc in the page: saved after.
   function close(entry) {
+    onRefused(false)
     if (!entry.editor) entry.cancelled = true
     entry.closing = (async () => {
       const editor = await entry.ready.catch(() => null)
@@ -157,6 +163,7 @@ export function createPageEditing({
     const editor = entry && await entry.ready
     if (editor) await saved(entry, editor)
     if (entry) forget(entry)
+    onRefused(false)
     if (editing() === id) interaction.embed({ type: 'finish-interaction' })
   }
 

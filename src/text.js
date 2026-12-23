@@ -155,6 +155,7 @@ export const appText = Object.freeze({
     slidesTooLarge: '离线幻灯片超过200页或20 MiB原始HTML。', originalMissing: '当前图片没有可读取的原始文件。',
     originalUnreadable: status => `读取当前图片失败：${status}`, slidePageNotDrawn: '图片页没有画出来。', downloadFailed: status => `读取原图失败：${status}`,
     pageChanged: '这个网页已在别处修改，这次的文字修改没有保存。', pageNotReady: '网页编辑通道尚未就绪，请稍后重试。',
+    pageWordsMade: '这段字是网页自己算出来的，要改请让 Agent 改。',
     printClosed: '打印已关闭。', printBusy: '上一次打印正在准备。', printIncomplete: '打印画面不完整。', printTimeout: '准备打印画面超时。',
     printUnreadable: '打印画面无法读取。',
     // Exporting a film (src/filmExport.js, src/filmExportSession.js).
