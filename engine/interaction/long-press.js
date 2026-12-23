@@ -6,14 +6,19 @@
 // start the wait again; a pointer moved further, let go or cancelled ends it, and so
 // does whatever cancels the tool (another tool, the window losing focus).
 export const LONG_PRESS_MS = 500
+// The most a frame adds to the time held. A page that was stuck for longer hears only afterwards that the button was let go
+// meanwhile: the time it was stuck is not time held, or a click would be taken for a drag (#909).
+const FRAME_MS = 100
 const DRAG_DISTANCE = 4
 
 export function createLongPress() {
   let press = null
   return {
     observe(input, selecting) {
-      if (input.type === 'pointer_down') press = selecting && input.target === 'canvas' && input.button === 0 ? { time: input.time, point: input.point } : null
-      else if (!press) return
+      if (input.type === 'pointer_down') {
+        const waits = selecting && input.target === 'canvas' && input.button === 0
+        press = waits ? { held: 0, last: input.time, point: input.point } : null
+      } else if (!press) return
       else if (input.type === 'pointer_up' || input.type === 'pointer_cancel') press = null
       else if (input.type === 'pointer_move' && Math.hypot(input.point.x - press.point.x, input.point.y - press.point.y) > DRAG_DISTANCE) press = null
     },
@@ -21,7 +26,10 @@ export function createLongPress() {
     get waiting() { return press !== null },
     // True once, when the press has been held long enough.
     due(time) {
-      if (!press || time - press.time < LONG_PRESS_MS) return false
+      if (!press) return false
+      press.held += Math.min(time - press.last, FRAME_MS)
+      press.last = time
+      if (press.held < LONG_PRESS_MS) return false
       press = null
       return true
     },
