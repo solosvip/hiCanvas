@@ -6,6 +6,7 @@ import { createFixture } from './perf/fixture.mjs'
 import {createContentRoutes} from '../server/content-routes.mjs'
 import { requireLocalRequest, requireLocalRead } from '../server/local-request.mjs'
 import { listen, pageAnswers, shut } from './page-server.mjs'
+import { mayListen } from './renderer-preview/native-lane.mjs'
 import { geometryFixture } from './renderer-preview/geometry-fixture.mjs'
 import { fontWarningPath, takeFontWarning } from './renderer-preview/font-warning.mjs'
 
@@ -51,7 +52,7 @@ function previewRoutes(fixtures, content) {
 // macOS can report those writes late; a watching server then reloads the page under test
 // mid-assertion (#123 smoke). They get `page` bundled as it is when they start, and no Vite (page-server.mjs).
 export async function startRendererPreview({ port = 0, geometryFixtures = false, watch = true, page = 'tools/renderer-preview/index.html' } = {}) {
-  if (port !== 0 && (!Number.isInteger(port) || port < 43300 || port > 65535)) throw new Error('预览端口须在 43300–65535，测试可使用系统分配端口。')
+  if (!mayListen(port)) throw new Error('预览端口须在 43300–65535，测试可使用系统分配端口。')
   const content = createContentRoutes({ storageFor() { throw new Error('只读预览不发布磁盘素材。') } }), own = previewRoutes(new Map(), content)
   let rest, vite
   const http = createServer((request, response) => rest ? own(request, response, () => rest(request, response)) : response.end())

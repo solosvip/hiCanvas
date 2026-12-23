@@ -19,6 +19,7 @@ import { selectChecks } from './native-select.mjs'
 import { selectLater } from './native-later.mjs'
 import { cloudRules } from './native-select-rules.mjs'
 import { haveCommits } from './record-commits.mjs'
+import { firstPort } from './renderer-preview/native-lane.mjs'
 import { sectionsOf, shareSeconds } from './renderer-preview/smoke-sections.mjs'
 import { runQueue } from './work-queue.mjs'
 import { portVariable, readingParts } from './ui-preview/readings-parts.mjs'
@@ -139,7 +140,7 @@ const valued = {
   '--only': '名字,名字：只跑这几项（不按改动挑）',
   '--shard': '第几份/共几份：云端分机器时跑自己那份',
   '--lanes': '几路：同时跑几项',
-  '--port': '端口：各路从这个端口往上用（默认 43400）',
+  '--port': `端口：各路从这个端口往上用（默认 ${firstPort}）`,
   '--select': '记录的文件夹：云端按 main 的执行记录挑检查',
   '--record': '记录的文件夹：边跑边记执行了哪些代码，存到这里',
   '--later': '记录的文件夹：合并后在 GitHub 的 Mac 上再看一遍的，只跑改动碰得到的和一天没跑过的',
@@ -346,7 +347,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (process.argv.includes('--browsers')) { console.log(browsersFor(checks).join(' ')); process.exit(0) }
   if (listing || !checks.length) { console.log(checks.map(check => check.id).join(' ')); process.exit(0) }
   const full = localChecks.length > 0 && localChecks.every(check => checks.includes(check))
-  const base = Number(option('--port') || 43400), count = laneCount(checks, { lanes: option('--lanes'), shard: option('--shard') })
+  const base = Number(option('--port') || firstPort), count = laneCount(checks, { lanes: option('--lanes'), shard: option('--shard') })
   if (!(Number.isInteger(count) && count >= 1)) throw new Error('--lanes 写成同时跑几路，比如 4。')
   const times = checkTimes(), order = queueOrder(checks, times), used = Math.min(count, checks.length)
   // Off the cloud the run queues on this machine's whiteboard first and lets it go however

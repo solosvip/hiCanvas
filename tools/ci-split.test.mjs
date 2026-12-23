@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { browsersFor, checkTimes, laneCount, nativeChecks, queueOrder, shard, timedShares, whereFor } from './run-native-checks.mjs'
+import { firstPort, mayListen } from './renderer-preview/native-lane.mjs'
 import { everyStage, stages } from './renderer-preview/native-part.mjs'
 import { selectNativeSuite } from './renderer-preview/native-suites.mjs'
 import { sectionsOf, smokeSections, smokeShare } from './renderer-preview/smoke-sections.mjs'
@@ -176,9 +177,11 @@ test('在 Linux 上跑、又要看 Mac 字体的检查：合并后在 Mac 上再
 test('CI 跑的就是完整检查的全部：护栏、规则与构建、每一份单元测试、每一台的真机检查', () => {
   assert.equal(scripts.check, 'python3 scripts/check.py --base HEAD && npm test && npm run check:rules --')
   assert.equal(scripts.test, 'node tools/check.mjs && node tools/run-tests.mjs')
-  assert.match(workflow, /npm run check:rules -- --base/)
-  // The guard kit goes commit by commit from the pull request's base, so it needs the whole history.
-  assert.match(job('guard'), /fetch-depth: 0\n[\s\S]*python3 scripts\/check\.py --base "\$HICANVAS_CHECK_BASE"\n/)
+  // The guard kit goes commit by commit from the pull request's base, so it needs the whole history; beside it, each on
+  // a core of its own, hiCanvas's rules and the build (#906).
+  const both = [/ {6}- parallel:\n {10}- run: python3 scripts\/check\.py --base "\$HICANVAS_CHECK_BASE"\n/,
+    / {10}- run: npm run check:rules -- --base "\$HICANVAS_CHECK_BASE"\n/].map(part => part.source).join('')
+  assert.match(job('rules'), new RegExp(`HICANVAS_CHECK_BASE: [^\n]+\\n[\\s\\S]*fetch-depth: 0\\n[\\s\\S]*${both}`))
   const tests = parts('tests'), native = parts('native'), counting = list => Array.from({ length: list.length }, (_, i) => i + 1)
   assert.deepEqual(tests, counting(tests))
   assert.ok(job('tests').includes(`node tools/run-test-shard.mjs \${{ matrix.part }}/${tests.length}\n`))
@@ -193,7 +196,7 @@ test('CI 跑的就是完整检查的全部：护栏、规则与构建、每一�
   assert.ok(macs[0].length + parts('native-shell').length <= 5, 'GitHub 同时最多开 5 台 Mac，PR 一次用的不能超过')
   // And forty machines in all: one more, and the last waits for the first to be done (#906). The Swift tests come after
   // the machine that says whether they are needed.
-  const alone = ['guard', 'rules', 'swift-inputs'], all = alone.length + tests.length + native.length + macs[0].length + parts('native-shell').length
+  const alone = ['rules', 'swift-inputs'], all = alone.length + tests.length + native.length + macs[0].length + parts('native-shell').length
   assert.ok(all <= 40, `PR 一次开 ${all} 台，GitHub 同时最多给 40 台`)
   // Each machine lists its own share of its place's checks (chosen by the change on a pull
   // request) and runs that, one of as many shares as its job has machines; the Macs run the
@@ -273,7 +276,7 @@ test('云端按改动挑 (#329)：PR 按 main 的记录挑，main 全跑并记�
   const records = job('records'), alarm = job('alarm')
   assert.match(records, /needs: \[native, native-mac, native-shell\]\n\s+if: github\.event_name == 'push' \|\| inputs\.mode == 'record'\n/, '真机检查全过才存记录')
   assert.match(records, /pattern: native-records-\*[\s\S]*merge-multiple: true[\s\S]*node tools\/cloud-records\.mjs settle \.scratch\/cloud-records[\s\S]*actions\/cache\/save@v6[\s\S]*key: native-records-\$\{\{ github\.sha \}\}/)
-  assert.match(alarm, /needs: \[guard, rules, tests, native, native-mac, native-shell, swift-inputs, swift-shell, records\]\n/)
+  assert.match(alarm, /needs: \[rules, tests, native, native-mac, native-shell, swift-inputs, swift-shell, records\]\n/)
   assert.match(alarm, /\n\s+if: always\(\) && github\.event_name == 'push'\n/)
   // The Swift tests stay out only of a pull request, and only when all they run on has passed (#883).
   const [inputs, shell] = [job('swift-inputs'), job('swift-shell')]
@@ -371,7 +374,7 @@ test('调大屏幕的小工具只在 GitHub 的机器上动手：先查在不在
 
 test('试跑 (#345)：手动点名几项真机检查，只开一台试跑机器跑它们，整轮的机器都不开；遇到没过就停，不论成败都留现场', () => {
   assert.match(workflow, /workflow_dispatch:\n\s+inputs:[\s\S]*\n\s+try:\n\s+description: [^\n]+\n\s+type: string\n[\s\S]*\n\s+runner:\n[\s\S]*options: \[ubuntu-latest, macos-26, macos-15\][\s\S]*\n\s+repeat:\n[^\n]+\n\s+type: number\n/)
-  const whole = ['guard', 'rules', 'tests', 'native', 'native-mac', 'native-shell']
+  const whole = ['rules', 'tests', 'native', 'native-mac', 'native-shell']
   for (const name of whole) assert.match(job(name), /\n\s+if: \$\{\{ !inputs\.try \}\}\n/, `${name} 试跑时不开`)
   const trial = job('try')
   assert.match(trial, /\n\s+if: \$\{\{ inputs\.try \}\}\n\s+runs-on: \$\{\{ inputs\.runner \}\}\n/)
@@ -402,15 +405,11 @@ test('真机检查：这台 Mac 上不在云端、没说 --where、--only、--sh
   assert.ok(laneCount(local, {}, 10) > 1, '本机那几项分几路同时跑')
 })
 
-test('真机检查：Linux 上先把检查用的端口留出来；还是撞上了，失败时写明谁占着（#745）', () => {
-  for (const name of ['native', 'try']) {
-    const steps = job(name), reserve = steps.match(/ip_local_reserved_ports=(\d+)-(\d+)/)
-    assert.ok(reserve, `${name} 没有留端口`)
-    const [low, high] = reserve.slice(1).map(Number)
-    // The previews take 43300 and up; the runs count their ports up from 43400, one a lane.
-    assert.ok(low <= 43300 && high >= 43480, `${name} 留的 ${low}-${high} 盖不住检查用的端口`)
-    assert.ok(reserve.index < steps.indexOf('git fetch'), `${name} 要在拉代码、装依赖之前留`)
-    const told = new RegExp(`if: failure\\(\\) && runner\\.os == 'Linux'[^]*?EADDRINUSE[^]*?sport ge :${low} and sport le :${high}`)
-    assert.match(steps, told, `${name} 端口被占时要写明谁占着`)
-  }
+test('真机检查用的端口不在系统自己往外连要用的那一段里，机器上谁也占不走（#745、#906）', () => {
+  const lanes = Array.from({ length: 16 }, (_, i) => firstPort + i)
+  assert.ok(lanes.every(mayListen) && mayListen(0) && !mayListen(43218), '预览认这几个端口，不认应用自己的')
+  assert.ok(lanes.every(port => port > 1024 && port < (process.platform === 'linux' ? 32768 : 49152)), String(firstPort))
+  if (process.platform !== 'linux') return
+  const [low] = readFileSync('/proc/sys/net/ipv4/ip_local_port_range', 'utf8').trim().split(/\s+/).map(Number)
+  assert.ok(lanes.every(port => port < low), `这台机器从 ${low} 往上给`)
 })
