@@ -187,6 +187,29 @@ test('设置窗口或画板菜单开着、没有东西拿着焦点时，按键�
   } finally { f.dispose() }
 })
 
+// #814: in WebKit a press on a button leaves the keys with the page. Esc with the model list open went to
+// the board as well as to the list, and the board let the frame go, panel and all.
+test('从按钮点开的下拉或菜单开着、焦点还在页面上时，按键不归后面的画板；关掉以后照旧归画板 (#814)', () => {
+  const body = { closest: () => null }, open = new Set()
+  const document = { body, activeElement: body, querySelector: selectors => selectors.split(', ').find(selector => open.has(selector)) ?? null }
+  const f = setup({ mac: true, document })
+  const pressed = () => {
+    const event = Object.assign(new Event('keydown', { cancelable: true }), { key: 'Escape', code: 'Escape' })
+    Object.defineProperty(event, 'target', { value: body })
+    f.keys.dispatchEvent(event)
+    return f.contexts.at(-1).owner
+  }
+  try {
+    assert.equal(pressed(), 'canvas')
+    for (const list of ['[aria-haspopup="listbox"][aria-expanded="true"]', '[aria-haspopup="menu"][aria-expanded="true"]']) {
+      open.add(list)
+      assert.equal(pressed(), 'menu', list)
+      open.delete(list)
+      assert.equal(pressed(), 'canvas', list)
+    }
+  } finally { f.dispose() }
+})
+
 test('删除键：在能打字的地方照常删字；在按钮、勾选框上不让浏览器拿去后退，别的键不管 (#723)', () => {
   const f = setup({ mac: true, leavesKey: () => true })
   // A stand-in for an element: what of the selector's kinds it is.

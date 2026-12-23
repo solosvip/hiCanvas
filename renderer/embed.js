@@ -1,4 +1,4 @@
-import { createElement as h, useEffect, useRef, useState } from 'react'
+import { createElement as h, Fragment, useEffect, useRef, useState } from 'react'
 import { useValue } from '@tldraw/state-react'
 import { describeEmbed, embedAsCard, embedShadow, loadEmbedHtml, resolveExternalEmbed, EMBED_FRAME_ATTRIBUTES } from './embed-content.js'
 import { Bookmark } from './bookmark.js'
@@ -14,14 +14,25 @@ export function ContentPlaceholder({ shape, title, message, shadow }) {
     h('strong', null, title), h('span', null, message))
 }
 
+// WebKit gives a right press to the page in the frame under the pointer even where that frame takes no pointer (#813: the words in it were
+// chosen and no menu came). So while a frame is not in use a clear sheet lies over it, which the window does hit: what is pressed there is
+// the board's own page's. It is there in use too, letting the pointer through: a frame moved in the document would load its page again.
+const covered = (shape, interacting, frame) => h(Fragment, null, frame, h('div', { 'data-embed-cover': shape.id, style: {
+  position: 'absolute', left: 'var(--spacing-none)', top: 'var(--spacing-none)', width: shape.props.w, height: shape.props.h,
+  pointerEvents: interacting ? 'none' : 'auto',
+} }))
+
 function InteractiveFrame({ shape, scene, interacting, frame, serviceId, title, shadow }) {
   const src = frame.src || frame.attributes.src
-  return h('iframe', { ...EMBED_FRAME_ATTRIBUTES, ...frame.attributes, key: frame.key ?? src, src,
+  return covered(shape, interacting, h('iframe', { ...EMBED_FRAME_ATTRIBUTES, ...frame.attributes, key: frame.key ?? src, src,
     'data-embed-content': shape.id, 'data-external-service': serviceId, ...(interacting && { 'data-canvas-input-owner': 'embed' }),
     tabIndex: interacting ? 0 : -1, title,
     onLoad: event => { if (src && event.currentTarget.isConnected) scene.onEmbedInput?.({ type: 'frame-load', id: shape.id, url: shape.props.url }) },
     onError: event => { if (event.currentTarget.isConnected) scene.onEmbedInput?.({ type: 'frame-error', id: shape.id, url: shape.props.url }) },
-    width: shape.props.w, height: shape.props.h, style: { display: 'block', pointerEvents: interacting ? 'auto' : 'none', borderRadius: 'var(--radius-md)', boxShadow: shadow, background: 'var(--color-surface)' } })
+    width: shape.props.w, height: shape.props.h,
+    style: {
+      display: 'block', pointerEvents: interacting ? 'auto' : 'none', borderRadius: 'var(--radius-md)', boxShadow: shadow, background: 'var(--color-surface)',
+    } }))
 }
 
 // The address the frame of an outside page is to show: null for the page's own; for a player framed by a page
@@ -95,7 +106,7 @@ export function Embed({ shape, scene, theme }) {
   }
   const film = { film: kind === 'film', duration: filmDuration, muted: shape.meta?.cowartFilmMuted === true }
   // What stands for a page or a film not yet there casts no shadow, as the old one's.
-  const content = current?.html ? h('iframe', {
+  const content = current?.html ? covered(shape, interacting, h('iframe', {
     ...EMBED_FRAME_ATTRIBUTES, 'data-embed-content': shape.id, title: words.kinds[kind], ...current.frame.attributes,
     onLoad: event => { const { frame } = current; setBound({ frame, channel: frame.bind(event.currentTarget, film) }) },
     allow: kind === 'film' ? 'autoplay' : undefined,
@@ -106,7 +117,7 @@ export function Embed({ shape, scene, theme }) {
       display: 'block', pointerEvents: interacting ? 'auto' : 'none', borderRadius: 'var(--radius-md)', boxShadow: shadow,
       background: 'var(--color-surface)',
     },
-  })
+  }))
     : h(ContentPlaceholder, {
       shape, title: words.kinds[kind],
       message: current?.error ? say(current.error) : source ? words.content.loading : draft ? words.content.unavailable : words.content.externalPlaceholder,
