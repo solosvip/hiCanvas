@@ -75,7 +75,7 @@ export const nativeChecks = [
   ['note'], ['minimap'], ['frame'], ['embeds'], ['bookmark-media'], ['shape-links'],
   ['connection-1', 'connection', [], '1/4'], ['connection-2', 'connection', [], '2/4'], ['connection-3', 'connection', [], '3/4'], ['connection-4', 'connection', [], '4/4'], ['eraser'],
   ['laser'], ['snapping'], ['draw'], ['video', 'video', ['--port']], ['video-frames', 'video', ['--port', '--frames']],
-  ['film-export'], ['content-channel'], ['handles'], ['controls'],
+  ['film-export'], ['content-channel'], ['handles'], ['controls'], ['dark-windows'],
   ['copy-image'], ['print'], ['annotation'], ['recorder'],
   ['slides'], ['actions'], ['host'], ['focus-1', 'focus', [], '1/2'], ['focus-2', 'focus', [], '2/2'],
   ['clipboard'], ['control-clipboard'], ['record-conflicts'], ['resource-conflicts'], ['ui-kit'], ['toolbar'],

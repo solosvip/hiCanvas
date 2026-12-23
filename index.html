@@ -5,6 +5,24 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="referrer" content="no-referrer" />
     <title>hiCanvas</title>
+    <script>
+      // The theme of the first paint (#782), before any file of the app has run, so a dark board never
+      // opens on a white page. It reads what src/new-editor/window-theme.js reads, which then takes over
+      // (tools/window-theme.test.mjs holds the two to the same answer).
+      (() => {
+        let theme = 'light'
+        for (const key of ['hicanvas:preferences', 'TLDRAW_USER_DATA_v3']) {
+          try {
+            const user = JSON.parse(localStorage.getItem(key))?.user
+            if (typeof user?.id !== 'string') continue
+            theme = user.colorScheme ?? theme
+            break
+          } catch { /* a record that cannot be read is passed over */ }
+        }
+        if (theme === 'system') theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+        document.documentElement.dataset.hcTheme = theme
+      })()
+    </script>
     <link rel="icon" type="image/svg+xml" href="/brand/favicon.svg" />
   </head>
   <body>

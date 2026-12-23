@@ -151,6 +151,14 @@
   --color-control-off-edge: #b6b6b6;
   --color-control-off-edge-lit: #d2d2d2;
   --color-control-placeholder: #757575;
+  --color-settings-selected-dark: #4387f42e;
+  --color-settings-ok-dark: #5fd08e26;
+  --color-warning-surface-dark: #2c241f;
+  --color-warning-ink-dark: #fdba74;
+  --color-warning-border-dark: #7c4a25;
+  --color-window-dark-success: #5fd08e;
+  --color-window-dark-placeholder: #9a9da1;
+  --color-window-dark-primary-pressed: #a9acae;
   --font-control: Arial;
   --font-control-multiline: monospace;
   --font-body-md: "hiCanvas CJK", Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -401,6 +409,11 @@
   --color-text-toolbar-rim: var(--color-text-toolbar-rim-dark);
   --color-text-toolbar-shadow-near: var(--color-text-toolbar-shadow-near-dark);
   --color-text-toolbar-shadow-far: var(--color-text-toolbar-shadow-far-dark);
+  --color-settings-selected: var(--color-settings-selected-dark);
+  --color-settings-ok: var(--color-settings-ok-dark);
+  --color-warning-surface: var(--color-warning-surface-dark);
+  --color-warning-ink: var(--color-warning-ink-dark);
+  --color-warning-border: var(--color-warning-border-dark);
   --spacing-text-toolbar-shadow-near-blur: var(--spacing-text-toolbar-shadow-near-blur-dark);
   --spacing-text-toolbar-shadow-far-blur: var(--spacing-text-toolbar-shadow-far-blur-dark);
 }

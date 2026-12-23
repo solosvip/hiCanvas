@@ -5,6 +5,7 @@ import { BoardHome } from './BoardHome.jsx'
 import { appWords, describe } from '../app-language.js'
 import { AppLanguage } from '../app-language-react.js'
 import { openingLanguage, tellDesktop } from '../new-editor/language.js'
+import { markTheme } from '../new-editor/window-theme.js'
 import { askServiceIn } from '../service-language.js'
 
 // The board opens in hiCanvas's own editor (#587). What the address asks of this opening is read before
@@ -15,6 +16,8 @@ const openWith = openingOptions({ search: window.location.search })
 // there is none (#541). The local service answers it in that language too (#544): why it turns a request
 // down, the first board's name.
 const language = openingLanguage(window, openWith.previewLanguage)
+// The app's windows are dark on a dark board (#782), from the first screen on.
+markTheme(window)
 askServiceIn(language)
 const words = appWords(language)
 const opening = <main className="cowart-status" role="status">{words.editor.openingBoard}</main>
