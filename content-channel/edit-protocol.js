@@ -7,11 +7,20 @@ export const editCommand=command=>['edit-start','edit-snapshot','edit-ack','edit
 export const editStateCommand=command=>['edit-start','edit-ack','edit-stop'].includes(command)
 export const largeResultCommand=command=>['capture','film-frame','film-audio','edit-snapshot'].includes(command)
 export function releaseEditSnapshot(value){if(value&&typeof value==='object'&&Object.hasOwn(value,'html'))value.html=''}
+// Marks what the content host puts before a page's own first line so it reads as in the old kernel
+// (#774, server/content-defaults.mjs): shown, never saved.
+export const CONTENT_DEFAULT_MARK='data-hicanvas-default'
+// What a saved page may never carry: the editor's own marks, the channel and the addresses it was shown at.
+const ours = new RegExp([
+  '\\.hicanvas-channel', 'data-(?:cowart-dom-editor|hicanvas-capture)-', CONTENT_DEFAULT_MARK, 'cowart-dom-editor-style',
+  '[a-f0-9]{48}\\.localhost', 'blob:', '\\0',
+].join('|'), 'i')
+
 export function cleanEditHtml(html,instance=''){
   if(typeof html!=='string'||!html.trim()||html.length>MAX_EDIT_HTML_BYTES||new TextEncoder().encode(html).byteLength>MAX_EDIT_HTML_BYTES)return false
   // Reject leftovers at the receiving boundary too: the child is untrusted.
   // This is a persistence invariant, not a script/content sanitizer.
-  return !/(?:\.hicanvas-channel|data-(?:cowart-dom-editor|hicanvas-capture)-|cowart-dom-editor-style|[a-f0-9]{48}\.localhost|blob:|\0)/i.test(html)&&(!instance||!html.includes(instance))
+  return !ours.test(html)&&(!instance||!html.includes(instance))
 }
 export function validEditState(value){
   return exact(value,['revision','savedRevision','dirty'])&&editRevision(value.revision)&&editRevision(value.savedRevision)&&value.savedRevision<=value.revision&&value.dirty===(value.revision>value.savedRevision)

@@ -11,7 +11,8 @@ import { launchWebKit, newWebKitPage } from '../webkit-page.mjs'
 // WebKit as the app ships (ADR 0025), for both kinds of film an agent may write (src/agent-prompts.js):
 // one with the CowartFilm interface and one that speaks the older cowart-film messages. The film-bar
 // check holds the looks and the gestures, the unit tests the protocol; this one that the real channel
-// reaches a message film too. The page is served as `npm run dev` serves it.
+// reaches a message film too. The page is served as `npm run dev` serves it. Also what the content host
+// puts before a generated page to show it (#774).
 const root = fileURLToPath(new URL('../../', import.meta.url)), base = join(root, '.scratch/content-channel-check')
 const port = Number(process.env.HICANVAS_CHANNEL_PORT || 43467)
 await mkdir(base, { recursive: true })
@@ -110,6 +111,69 @@ try {
       await writeFile(join(output, `${kind}.png`), await view.screenshot())
       assert.deepEqual(blocked, [], `${kind} 影片不该请求外面的地址`)
       assert.deepEqual(errors, [], `${kind} 影片页面报了错`)
+    } finally { await opened.close() }
+  }
+  // #774: a page that states no language, with a bare button, is shown as the old kernel showed it (lang,
+  // font, the button's size: what the content host puts before it), and what is saved back once its words
+  // are edited carries none of that.
+  {
+    const { conversation } = await api('/api/conversations/open', { createNew: true, title: '默认字体检查' })
+    const board = `?conversation=${conversation.id}`, { revision } = await api(`/api/canvas${board}`)
+    const htmlContent = '<!doctype html><html><head><meta charset="utf-8"><title>默认字体</title></head>'
+      + '<body><h1 style="margin:0;font-size:40px">画板里的标题</h1><button>提交</button></body></html>'
+    const { shapeId } = await api(`/api/canvas/html${board}`, {
+      expectedRevision: revision, htmlContent, fileName: 'fonts.html', x: 150, y: 100, displayWidth: 640, displayHeight: 360, avoidOverlap: false,
+    })
+    const opened = await newWebKitPage(browser), view = opened.playwright
+    try {
+      await view.goto(`${url}/${board}&lang=zh-cn`)
+      const frame = view.frameLocator('iframe[data-embed-content]')
+      await frame.locator('h1').waitFor({ timeout: 90000 })
+      assert.deepEqual(await frame.locator('button').evaluate(button => ({
+        lang: document.documentElement.lang, family: getComputedStyle(document.body).fontFamily, button: getComputedStyle(button).fontSize,
+      })), { lang: 'zh-CN', family: 'sans-serif', button: '13.3333px' }, '没写语言的网页该像旧版那样显示')
+      // Its picture (export, copy as image) is drawn on a canvas, which goes by its own lang.
+      const inside = view.frames().find(one => new URL(one.url()).hostname.endsWith('.localhost'))
+      // The capture runs in a small frame of its own, made for it: its canvas is watched as it appears.
+      await inside.evaluate(() => {
+        window.drawnIn = []
+        const watch = frame => {
+          const prototype = frame.contentWindow.CanvasRenderingContext2D.prototype, real = prototype.fillText
+          prototype.fillText = function (...values) { window.drawnIn.push(this.canvas.lang); return real.apply(this, values) }
+        }
+        new MutationObserver(records => records.flatMap(record => [...record.addedNodes]).filter(node => node.tagName === 'IFRAME').forEach(watch))
+          .observe(document.body, { childList: true })
+      })
+      await view.evaluate(async () => {
+        const channel = await import('/content-channel/index.js')
+        const shown = document.querySelector('iframe[data-embed-content]'), size = { width: 640, height: 360, pixelRatio: 1 }
+        await channel.renderContentCapture(shown, size, { signal: new AbortController().signal })
+      })
+      assert.deepEqual(await inside.evaluate(() => [...new Set(window.drawnIn)]), ['zh-CN'], '截图画字的画布该带网页的语言')
+      const at = await view.locator('iframe[data-embed-content]').boundingBox()
+      await view.mouse.click(at.x + at.width / 2, at.y + at.height / 2)
+      const edit = view.locator('[data-testid="tool.cowart-html-draft-dom-edit"]')
+      await edit.click()
+      await frame.locator('h1').click()
+      await view.keyboard.type('改')
+      await edit.click()
+      const saved = async () => {
+        const meta = (await api(`/api/canvas${board}`)).snapshot.store[shapeId].meta
+        return (await fetch(url + meta.cowartHtmlDraftAssetUrl.replace(/^https?:\/\/cowart\.local/, ''))).text()
+      }
+      let file = ''
+      for (const end = Date.now() + 15000; Date.now() < end && !file.includes('改'); await view.waitForTimeout(100)) file = await saved()
+      assert.ok(file.includes('改'), '改过的字该存回网页文件')
+      assert.ok(!/data-hicanvas-default|13\.3333px|\blang=/.test(file), `存回的网页不该带显示用的默认值：${file.slice(0, 300)}`)
+      // With the interface in English nothing Chinese is put on it; the controls stay as the old ones.
+      await view.goto(`${url}/${board}&lang=en`)
+      await frame.locator('h1').waitFor({ timeout: 90000 })
+      const english = await frame.locator('button').evaluate(button => ({
+        lang: document.documentElement.lang,
+        family: getComputedStyle(document.body).fontFamily === 'sans-serif',
+        button: getComputedStyle(button).fontSize,
+      }))
+      assert.deepEqual(english, { lang: '', family: false, button: '13.3333px' }, '英文界面下不该给网页加中文')
     } finally { await opened.close() }
   }
   console.log(JSON.stringify({ output, films: Object.keys(films) }))

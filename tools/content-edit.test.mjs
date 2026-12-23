@@ -39,6 +39,7 @@ for(const [name,html] of [
   ['内容宿主资源','<img src="http://'+ 'a'.repeat(48)+'.localhost:12345/c/test/assets/a.png">'],
   ['编辑标记','<p data-cowart-dom-editor-selected="true">字</p>'],
   ['截图运行层','<iframe data-hicanvas-capture-realm></iframe>'],
+  ['显示用的默认值','<html lang="zh-CN" data-hicanvas-default><body></body></html>'],
   ['UTF-8字节超限','<p>'+ '字'.repeat(Math.ceil(5*1024*1024/3))+'</p>'],
 ])test('拒绝保存残留或超限：'+name,async t=>{
   const remote=peer(t),result=remote.channel.request('edit-snapshot')
