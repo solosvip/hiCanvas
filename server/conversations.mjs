@@ -274,6 +274,8 @@ export function createConversations(root = defaultRoot) {
       return lock(`lifecycle-${id}`, async () => { await requireConversation(id); return operation() })
     },
     storageFor: async id => { await requireConversation(id); return storageFor(id) },
+    // A deleted board's files stay on the disk: what was copied from it before can still be pasted (#873).
+    keptStorageFor: async id => { validId(id); return storageFor(id) },
     assetsDir: async id => { const s = await requireConversation(id); return join(s.id === 'legacy' ? root : join(directory, id), 'assets') },
     // The boards not deleted, newest first; the first one's name in `language` while none is kept yet (index).
     async list({ language } = {}) {

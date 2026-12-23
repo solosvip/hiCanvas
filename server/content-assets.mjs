@@ -44,6 +44,13 @@ function shownFile(value,base,parentOrigin,id) {
   if(!file?.complete)return null
   return file.id===id||/^(?:https?:\/)?\//i.test(value)&&contentAssetType(file.path).startsWith('image/')?file:null
 }
+// The file of a board an address in a page names, there or not, and whether it is one the page gets (`shown`); null for
+// an address of anything else. One written so that it can be no file has only its path.
+export function namedFile(value,base,parentOrigin,id) {
+  const shown=shownFile(value,base,parentOrigin,id)
+  if(shown)return {...shown,shown:true}
+  try{return boardFile(value,base,parentOrigin)}catch{return {path:new URL(value,base).pathname}}
+}
 // Opens a board's file; what leads out of the board is refused.
 async function openFile(workspace,{id,tail}) {
   const {canvasDir}=await workspace.storageFor(id)
@@ -58,6 +65,7 @@ async function openFile(workspace,{id,tail}) {
   await file.close()
   throw serviceError('content.fileTooLarge',[],413)
 }
+export { openFile as openContentAsset }
 // This is a conservative literal-reference allowlist, not an HTML sanitizer.
 // Missing/dynamic references are denied, never fetched or served by directory fallback.
 function projectUrls(text,parentOrigin) {
@@ -69,7 +77,7 @@ function projectUrls(text,parentOrigin) {
 // A page's own HTML and what it uses of the board, as it is now: a copy, whole in memory, that is all there or fails.
 // `shown`: what it has when it is shown (shownFile), the addresses of pictures in its scripts too, and without what is
 // missing (#859). `onDisk`: its pictures, sound, films and fonts stay there and are opened when they are asked for
-// (`open`), counting towards no size.
+// (`open`), counting towards no size; one that is not there has no `size`.
 export function createContentAssets(workspace,{
   maxFileBytes=20*1024*1024,maxBytes=32*1024*1024,maxFiles=128,recursiveText=false,preserveUrls=false,shown=false,onDisk=false,
 }={}) {
@@ -94,9 +102,10 @@ export function createContentAssets(workspace,{
       if(files.size>=maxFiles||size>maxBytes)throw serviceError('content.setTooLarge',[],413)
       const ref=queue.shift(),openRef=()=>openFile(workspace,ref)
       const extension=extname(ref.path).toLowerCase(),type=contentAssetType(ref.path)
+      const inMemory=!onDisk||/^(?:text\/|application\/json)/.test(type)||recursiveText&&extension==='.svg'
       let opened,bytes
       try{opened=await openRef()}catch(error){if(!shown||error.status===403)throw error}
-      if(onDisk&&!/^(?:text\/|application\/json)/.test(type)){await opened?.file.close();files.set(ref.path,{type,open:openRef});continue}
+      if(!inMemory){await opened?.file.close();files.set(ref.path,{type,open:openRef,size:opened?.size});continue}
       if(!opened)continue
       try{
         if(opened.size>maxFileBytes||size+opened.size>maxBytes)throw serviceError('content.fileTooLarge',[],413)
