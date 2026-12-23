@@ -10,6 +10,7 @@ import { createEmbedGallery } from './renderer-preview/embed-gallery.js'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { FrameState } from '../renderer/frame-state.js'
+import { Embed } from '../renderer/embed.js'
 
 const shape = (meta = {}, props = {}) => ({ id: 'shape:embed', typeName: 'shape', type: 'embed', parentId: 'page:one', index: 'a1', x: 80, y: 100, rotation: .3, opacity: .7, props: { w: 640, h: 360, url: 'https://example.invalid', ...props }, meta })
 const data = html => 'data:text/html;charset=utf-8,' + encodeURIComponent(html)
@@ -91,6 +92,17 @@ test('嵌入与书签复用记录的尺寸、旋转、透明度和点中查询',
     assert.equal(topAt(snapshot, shapeToPagePoint(snapshot, record.id, { x: 320, y: 180 })), record.id)
     snapshot.store[record.id] = { ...record, opacity: 0 }
     assert.equal(topAt(snapshot, { x: 100, y: 100 }), null)
+  }
+})
+
+test('没进操作状态的框上盖一层点得到的透明层，进了放它过去；框本身的写法两样时一样（#813）', () => {
+  const record = shape({}, { url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' })
+  const drawn = used => renderToStaticMarkup(createElement(Embed, { shape: record, theme: 'light',
+    scene: { embedInteraction: { get: () => used ? record.id : null } } }))
+  const cover = used => drawn(used).match(/<div data-embed-cover="shape:embed" style="([^"]*)">/)?.[1]
+  for (const [used, pointer] of [[false, 'auto'], [true, 'none']]) {
+    assert.match(cover(used), new RegExp(`width:640px;height:360px;pointer-events:${pointer}$`))
+    assert.ok(drawn(used).indexOf('<iframe') < drawn(used).indexOf('data-embed-cover'), '透明层要在框之后画，才盖得住它')
   }
 })
 
