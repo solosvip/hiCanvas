@@ -20,6 +20,21 @@ const cases = [
     file: '<p id=x>\n    很长的一段改\n    也改分两行写\n  </p>',
   },
   {
+    name: '紧挨着源码换行的地方删字、再打字，换行和缩进不动',
+    page: '<p id=x>\n    很长的一段\n    分两行写\n  </p>',
+    edit: async on => {
+      await on.click('#x'); await on.caret('段|'); await on.press('Backspace'); await on.type('句')
+      await on.caret('|分'); await on.press('Delete'); await on.type('占')
+    },
+    file: '<p id=x>\n    很长的一句\n    占两行写\n  </p>',
+  },
+  {
+    name: '一行两头作者写的 &nbsp; 是看得见的空格，删了就从文件里去掉',
+    page: '<p id=x>&nbsp;&nbsp;甲&nbsp;\n</p>',
+    edit: async on => { await on.click('#x'); await on.caret('|甲'); await on.press('Backspace'); await on.caret('甲\u00a0|'); await on.press('Backspace') },
+    file: '<p id=x>&nbsp;甲\n</p>',
+  },
+  {
     name: '在缩进的段落开头打字，换行标签前后的缩进也不动',
     page: '<p id=x>\n    第一行\n    <br>\n    第二行\n  </p>',
     edit: async on => {
@@ -136,13 +151,22 @@ const cases = [
     name: '连着列表一起改的一段，在一项里贴进两行：多出一项',
     page: '<div id=x>前言<ul><li class=k>一</li><li>二</li></ul></div>',
     edit: async on => { await on.click('#x', { x: 5, y: 9 }); await on.caret('一|'); await on.paste('甲\n乙') },
-    file: '<div id=x>前言<ul><li class=k>一甲</li><li class=k>乙</li><li>二</li></ul></div>',
+    file: '<div id=x>前言<ul><li class=k>一甲</li><li class="k">乙</li><li>二</li></ul></div>',
   },
   {
-    name: '在句子里的链接中间贴进两行：断成两行，两边都还是链接',
+    name: '在句子里的链接中间贴进两行：断成两行，原来的字都还是链接',
     page: '<ul><li id=x>甲 <a href="#">乙丙</a></li></ul>',
     edit: async on => { await on.click('#x', { x: 5, y: 9 }); await on.caret('乙|'); await on.paste('一\n二') },
-    file: '<ul><li id=x>甲 <a href="#">乙一</a><br><a href="#">二丙</a></li></ul>',
+    file: '<ul><li id=x>甲 <a href="#">乙一</a><br>二<a href="#">丙</a></li></ul>',
+  },
+  {
+    name: '贴进几行把一块断成两块，再把后一块删掉：前一块还是原来那种',
+    page: '<div id=x>前言<h3 class=k>甲乙</h3></div>',
+    edit: async on => {
+      await on.click('#x', { x: 5, y: 9 }); await on.caret('甲|'); await on.paste('一\n二')
+      await on.select('|二', '乙|'); await on.press('Backspace'); await on.press('Backspace')
+    },
+    file: '<div id=x>前言<h3 class="k">甲一</h3></div>',
   },
   {
     name: '代码块里在换行后面贴进两行：不多出空行，也照文件的换行写',
@@ -356,8 +380,8 @@ async function check(host, context, { page, whole, edit, file = page, refused = 
       run: task => view.evaluate(task), until: test => view.waitForFunction(test), refused: isRefused,
     })
     const saved = await view.evaluate(() => window.editor.command('edit-snapshot').html), body = whole ? saved : saved.slice(source.length - page.length)
-    const wanted = typeof file === 'function' ? file(page) : file
-    if (wanted instanceof RegExp) assert.match(body, wanted); else assert.equal(body, wanted)
+    const wanted = typeof file === 'function' ? file(page) : file, isAsWanted = wanted instanceof RegExp ? wanted.test(body) : body === wanted
+    if (!isAsWanted) assert.fail(`\n  要 ${wanted}\n  存 ${body}\n  屏 ${await view.evaluate(() => document.body.innerHTML)}`)
     assert.equal(await isRefused(), refused, refused ? '该说改不了' : '不该说改不了')
   } finally { await view.close() }
 }

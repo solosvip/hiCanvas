@@ -8,6 +8,8 @@ import { PLACE, PLACES, placed } from './page-places.js'
 const EDGE = 'hicanvas-at:', BREAK = '<br>'
 const ESCAPED = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '\u00a0': '&nbsp;' }
 const isSpace = item => typeof item === 'string' && /^[ \t\n\r\f\u00a0]$/.test(item)
+// Of these, several in a row show as one, and none at a line's start or end, unless their element keeps them.
+const folds = item => item !== '\u00a0' && isSpace(item)
 const edge = node => node?.nodeType === 8 && node.data.startsWith(EDGE) ? +node.data.slice(EDGE.length) : null
 const lastEdge = node => { while (node.lastChild) node = node.lastChild; return edge(node) }
 
@@ -133,10 +135,16 @@ export function readPageWords(document, source) {
     for (const name of copy.getAttributeNames()) if (name === 'id' || name === PLACE || name.startsWith('data-cowart-dom-editor')) copy.removeAttribute(name)
     return copy.outerHTML.match(/^([^]*?)(<\/[^<>]*>)?$/)
   }
-  // The author's element that the browser has made `node` of, to break its words in two: a list item, a paragraph.
-  function sourceOf(node) {
-    const isTwin = other => other.localName === node.localName && at.has(other) && tagsOf(other)[1] === tagsOf(node)[1]
-    return authored.get(at.get([...node.parentNode.children].find(isTwin)))
+  // The author's part of an element that the browser has made `node` of, to break its words in two: a list item, a link.
+  // The first may be gone later. A <div> is more likely a line of the browser's own, unless it stands beside the author's.
+  const twins = new WeakMap()
+  function sourceOf(node, element) {
+    if (!twins.has(node)) {
+      const [, opening] = tagsOf(node), near = opening === '<div>' ? node.parentNode.children : element.querySelectorAll(node.localName)
+      const isTwin = other => at.has(other) && other.localName === node.localName && tagsOf(other)[1] === opening
+      twins.set(node, authored.get(at.get([...near].find(isTwin))))
+    }
+    return twins.get(node)
   }
   const styleOf = element => document.defaultView.getComputedStyle(element)
   const keepsSpaces = element => !/^(?:normal|nowrap)$/.test(styleOf(element).whiteSpace)
@@ -145,14 +153,14 @@ export function readPageWords(document, source) {
   const endsLine = item => isBlock(item) || item?.html === BREAK || item?.localName === 'br'
   // What stands in an element itself: its characters, the parts in it, and what a person put there, written out (`html`;
   // `tag`: one that opens, 1, or closes, -1). `rich`: in what the author made editable, its tags are kept; elsewhere
-  // it can only be lines, or more of the author's paragraphs.
+  // it can only be lines, or more of the author's paragraphs. (The browser leaves out a new line right after <pre>.)
   function stand(element, { rich, exact }) {
     const items = []
     // The last that shows, and whether its line is over: what shows next is on another. Tags in a line are not looked at,
     // nor the spaces at its ends.
     let last, isOver = false
     const isOpen = () => last !== undefined && !endsLine(last) && !(exact && last === '\n')
-    const isSilent = item => typeof item === 'string' ? !exact && ' \t\n\r\f'.includes(item) : item.tag < 0 && !item.isBlock
+    const isSilent = item => folds(item) ? !exact : item.tag < 0 && !item.isBlock
     const add = item => {
       if (!isSilent(item)) {
         if (isOver && !isBlock(item)) items.push(last = { html: BREAK })
@@ -170,10 +178,11 @@ export function readPageWords(document, source) {
         else if (wraps.has(node)) through(node)
         else if (node.localName === 'br') add({ html: BREAK })
         else {
-          const tags = rich ? node : sourceOf(node)
+          const tags = rich ? node : sourceOf(node, element)
           if (tags) {
             const [, opening, closing] = tagsOf(tags), its = { isBlock: isBlock(node) }
-            add({ ...its, html: opening, tag: 1 })
+            const blank = node.localName === 'pre' && node.textContent[0] === '\n' ? newline : ''
+            add({ ...its, html: opening + blank, tag: 1 })
             through(node)
             if (closing) add({ ...its, html: closing, tag: -1 })
           } else if (['div', 'p'].includes(node.localName)) {
@@ -287,14 +296,15 @@ export function readPageWords(document, source) {
       for (let other = first; other === first || old[other]?.inner; other++) if (refs[n + other - ref] !== other) return false
       return true
     }
-    // Where a person has left nothing but a space, that is to show, as none of the author's would.
-    const isBlank = now.every(isSpace)
+    // Where a person has left nothing but a space that shows, it is none of the author's that do not.
+    const isBlank = now.includes('\u00a0') && now.every(isSpace)
     refs = refs.map((ref, n) => ref >= 0 && !isBlank && isWhole(ref, n) ? ref : -1)
-    // Where a line starts or ends, the author's spaces do not show: the browser may drop them, a person cannot.
-    const isLineEdge = item => item === undefined ? !/^(?:inline|contents)$/.test(styleOf(element).display) : endsLine(item)
+    // Beside another space, and where a line starts or ends, the author's do not show: the browser may drop them, a
+    // person cannot.
+    const isQuiet = ({ is } = {}) => folds(is) || (is === undefined ? !/^(?:inline|contents)$/.test(styleOf(element).display) : endsLine(is))
     return [...stretches()].map(({ start, stop, begin, end }) => {
-      if (!exact && isLineEdge(old[stop]?.is)) while (stop > start && isSpace(old[stop - 1].is)) stop--
-      if (!exact && isLineEdge(old[start - 1]?.is)) while (start < stop && isSpace(old[start].is)) start++
+      if (!exact && isQuiet(old[stop])) while (stop > start && folds(old[stop - 1].is)) stop--
+      if (!exact && isQuiet(old[start - 1])) while (start < stop && folds(old[start].is)) start++
       const before = old[start - 1], next = old[stop], items = now.slice(begin, end)
       let from = old[start]?.from ?? before?.to ?? record.start
       if (start === stop) from = before?.to ?? next?.from ?? record.start
@@ -305,8 +315,8 @@ export function readPageWords(document, source) {
       const text = record.hidden.filter(piece => piece.from >= from && piece.to <= to).map(piece => source.slice(piece.from, piece.to))
         .concat(items.map(item => item === '\n' || exact && item.html === BREAK ? newline
           : ESCAPED[item] ?? item.html ?? (typeof item === 'string' ? item : ranges.get(item) ?? '')))
-      // The browser leaves out a new line right after <pre>.
-      if (element.localName === 'pre' && from === record.start && /^\r?\n/.test(text.length ? text[0] : source.slice(to, to + 2))) text.unshift(newline)
+      const isBlankFirst = element.localName === 'pre' && from === record.start && /^\r?\n/.test(text.length ? text[0] : source.slice(to, to + 2))
+      if (isBlankFirst) text.unshift(newline)
       // An & or a < that the author left bare may read as something else beside other words: it is spelled out then.
       const bare = source.slice(Math.max(0, from - 40), from).match(/(?:&#?\w*|<)$/)?.[0] ?? ''
       const after = text.filter(piece => typeof piece === 'string').join('') + source.slice(to, to + 40)
