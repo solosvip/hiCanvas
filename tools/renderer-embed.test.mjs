@@ -53,6 +53,25 @@ test('加载未确认内容宿主前保持opaque默认，实例属性由受控�
   assert.ok(Object.isFrozen(EMBED_FRAME_ATTRIBUTES))
 })
 
+test('嵌入框的权限里不写浏览器不认识的词：WebKit 不认投屏那一项，认识它的照旧带着，别的一项不少（#693）', async () => {
+  const before = globalThis.document
+  // Each load is a copy of its own, by its address: the words are settled as the module loads.
+  const sandbox = async (supports, load) => {
+    globalThis.document = supports && { createElement: () => ({ sandbox: { supports } }) }
+    const { EXTERNAL_EMBED_SERVICES } = await load()
+    return Object.fromEntries(EXTERNAL_EMBED_SERVICES.map(service => [service.id, service.attributes.sandbox]))
+  }
+  try {
+    const chromium = await sandbox(() => true, () => import('../renderer/embed-content.js?chromium'))
+    const webkit = await sandbox(word => word !== 'allow-presentation', () => import('../renderer/embed-content.js?webkit'))
+    assert.equal(chromium.G13, 'allow-popups allow-popups-to-escape-sandbox allow-presentation allow-scripts allow-same-origin allow-forms')
+    assert.equal(webkit.G13, 'allow-popups allow-popups-to-escape-sandbox allow-scripts allow-same-origin allow-forms')
+    assert.equal(webkit.G08, 'allow-popups allow-scripts allow-same-origin allow-forms')
+    for (const [id, words] of Object.entries(webkit)) assert.equal(words, chromium[id].replace(' allow-presentation', ''), id)
+    assert.deepEqual(await sandbox(null, () => import('../renderer/embed-content.js?server')), chromium, '没有页面的地方照全写')
+  } finally { globalThis.document = before }
+})
+
 test('本机图片去重内联，缺图保留正文，取消请求不继续加载', async () => {
   const image = '/c/synthetic/assets/pixel.png', html = `<h1>正文</h1><img src="${image}"><img src="https://cowart.local${image}">`, requests = []
   const result = await loadEmbedHtml(data(html), { fetcher: async url => { requests.push(url); return new Response(new Uint8Array([1, 2, 3]), { headers: { 'content-type': 'image/png' } }) } })

@@ -11,6 +11,7 @@ import { selectNativeSuite } from './native-suites.mjs'
 import { runNativeSuite } from './native-suite-runner.mjs'
 import { runWebKitProcess } from './webkit-process.mjs'
 import { prepareNodeTextLayout } from '../../server/text-layout.mjs'
+import { EMBED_RELAY_HOST } from '../../content-channel/index.js'
 
 const here = fileURLToPath(import.meta.url)
 // The pages of the synthetic embed samples' providers (external-samples.js), each with its sample.
@@ -53,7 +54,9 @@ async function openWindow(browser, { origin, contentPort, errors, blocked, guard
   const expected = request => request.isNavigationRequest() && request.frame() === opened.playwright.mainFrame() && request.url() === audit.expectedDocument
   await opened.context.route(() => true, route => {
     const url = new URL(route.request().url())
-    const content = /^[a-f0-9]{48}\.localhost$/.test(url.hostname) && Number(url.port) === contentPort
+    // Its publications, and its page that frames a player (#781).
+    const named = /^[a-f0-9]{48}\.localhost$/.test(url.hostname) || url.hostname === EMBED_RELAY_HOST
+    const content = named && Number(url.port) === contentPort
     if (audit && ['http:', 'https:', 'file:', 'ws:', 'wss:'].includes(url.protocol) && !expected(route.request())) audit.requests.push(url.href)
     if (url.origin === origin || content) return route.continue()
     const service = providerFrame(route.request(), opened.playwright)
