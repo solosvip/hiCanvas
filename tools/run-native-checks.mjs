@@ -54,12 +54,9 @@ const english = shares('english-layout', 14)
 // video-frames runs on the Macs: the first frame is missing only in a Mac's WebKit (#661); video too, as it
 // clicks the video's own controls where WebKit puts them on the Mac (#622). film-export too: only a Mac's WebKit
 // has the H.264 and AAC encoders the export needs, as the app's (#728).
-// outlines-1～3 and details read the canvas's pixels as the system draws them in a Mac's WebKit (#622, #623).
-// renderer-smoke and text lay words out with a Mac's fonts in its WebKit (#733).
 // controls reads how a Mac's WebKit draws a control nobody styled, pixels too (#772).
 const places = {
-  mac: [...smoke.map(([id]) => id),
-    'outlines-1', 'outlines-2', 'outlines-3', 'video', 'video-frames', 'details', 'film-export', 'text',
+  mac: ['video', 'video-frames', 'film-export',
     'ui-kit', 'toolbar', 'navigation', 'quick-actions', 'main-menu', 'preferences', 'shortcuts-dialog', 'context-menu', 'style-panel', 'image-toolbar',
     'video-toolbar', 'link-dialog', 'film-bar', 'generation-panel', 'host-menu', 'slides-show', 'draft-panel', 'film-panel', 'slides-panel', 'embed-dialog'],
   local: [],
@@ -73,8 +70,10 @@ const swift = ['shell', 'shell-input', 'shell-sharp']
 // they do not (#883): nothing else runs on the machine meanwhile.
 const alone = ['connection-3']
 // Of those on Linux, these run on a Mac as well, under a name of their own, once a change is merged (#883): they lay
-// words out, and only there with the fonts people see. Main's round sees to it; no pull request waits for a Mac's time.
-const onMacToo = ['controls', 'page-toolbar', 'screen-reader', 'slides-toolbar', ...english.map(([id]) => id)]
+// words out, and only there with the fonts people see, or hold pixels to a Mac's (outlines, details, #893).
+// Main's round sees to it; no pull request waits for a Mac's time.
+const onMacToo = ['controls', 'page-toolbar', 'screen-reader', 'slides-toolbar', ...english.map(([id]) => id),
+  ...smoke.map(([id]) => id), 'outlines-1', 'outlines-2', 'outlines-3', 'details', 'text']
 export const nativeChecks = [
   ...shares('selection-semantics', 2), ...shares('outlines', 3), ['details'], ...shares('theme', 3), ['image', 'image', ['--port']],
   ['text'], ['text-format', 'text', ['--format']], ...shares('typing', 7, 'text', ['--typing']), ...shares('command', 8, 'text', ['--command']),

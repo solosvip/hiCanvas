@@ -245,11 +245,13 @@ test('WebKit 只装在要用它的机器上，经 install-webkit.mjs（Linux 连
     assert.doesNotMatch(readFileSync(new URL(name, folder), 'utf8'), /from 'electron'|import\('electron'\)|spawnElectron|HICANVAS_TEST_ELECTRON/, name)
   }
   assert.ok(nativeChecks.every(check => check.browser === (['shell', 'shell-input', 'shell-sharp'].includes(check.id) ? 'swift' : 'webkit')))
-  // What lays words out with a Mac's fonts is on GitHub's Macs, made like the one the work is done on (#733,
-  // #754), the interface's parts held to the old one's readings among them (#716): in every round, or after a
-  // merge (#883). Nothing is left for the Mac that does the work.
-  const lays = nativeChecks.filter(check => ['renderer-smoke', 'text'].includes(check.id.replace(/-\d+$/, '')))
-  assert.ok(lays.length === 7 && lays.every(check => check.where === 'mac'))
+  // What lays words out with a Mac's fonts or holds pixels to its drawing is on GitHub's Macs, made like the one the
+  // work is done on (#733, #754), after a merge; a pull request has it from Linux (#883, #893). The interface's parts held
+  // to the old one's readings are there in every round (#716). Nothing is left for the Mac that does the work.
+  const drawn = ['renderer-smoke', 'outlines', 'details', 'text']
+  const lays = nativeChecks.filter(check => drawn.includes(check.id.replace(/-mac$/, '').replace(/-\d+$/, '')))
+  assert.ok(lays.length === 22 && lays.every(check => check.where === (check.merged ? 'mac' : 'linux')))
+  assert.equal(lays.filter(check => check.merged).length, 11)
   const held = nativeChecks.filter(check => check.where === 'mac' && ['ui-kit', 'toolbar', 'readings'].includes(check.file))
   assert.ok(held.length === 23 && held.every(check => check.browser === 'webkit' && check.where === 'mac'))
   assert.deepEqual(nativeChecks.filter(check => check.where === 'local'), [])

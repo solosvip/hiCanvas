@@ -7,8 +7,9 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import {
   browserCache, composeScript, cutShort, debuggerKey, debuggerMouse, dragScript, electronPage, fileType, inputState, inputSteps, keyComposed, keyName,
-  pageInside, pageRecord,
+  pageInside,
 } from './webkit-page.mjs'
+import { pageRecord } from './page-record.mjs'
 
 const steps = events => { const state = inputState(); return events.flatMap(event => inputSteps(event, state)) }
 

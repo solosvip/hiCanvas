@@ -1,7 +1,7 @@
 import { setTimeout as delay } from 'node:timers/promises'
-import { BOARD, createOutlinesProbe, LINE, LINE_AND_BOX, SHARED } from './outlines-probe.mjs'
+import { BOARD, createOutlinesProbe, here, LINE, LINE_AND_BOX, SHARED } from './outlines-probe.mjs'
 
-const CORNER = 139, BLUE = [49, 130, 237]
+const CORNERS = here([139, 139, 139, 139], [64, 64, 96, 64]), BLUE = [49, 130, 237]
 // rect (120,120) 160×100, ell (340,120) 160×100, star (560,120) 160×100.
 const RECT = [200, 170], ELL = [420, 170], STAR = [640, 170]
 
@@ -19,8 +19,8 @@ export async function outlinesSmoke(target, output) {
       // The first line there ever was may come up while the board moves.
       const still = (await metric()).LayoutCount; await move(...RECT); results.layouts = (await metric()).LayoutCount - still; check(results.layouts === 0, `${theme} 第一次画线引起 ${results.layouts} 次排版`); equal((await state()).hoveredId, 'shape:rect', `${theme} 悬停`)
       await box([120, 120, 160, 100], LINE, `${theme} 悬停方框`)
-      near(await alphas([[119, 119], [280, 119], [119, 220], [280, 220]]), Array(4).fill(CORNER), `${theme} 圆角`)
-      near([await ink()], [(2 * (160 + 100)) * 1.5 - 0.1], `${theme} 悬停的总墨量`, 2)
+      near(await alphas([[119, 119], [280, 119], [119, 220], [280, 220]]), CORNERS, `${theme} 圆角`)
+      near([await ink()], [here(779.9, 777.9)], `${theme} 悬停的总墨量`, 2)
       await shows(`${theme} 悬停没有选择框`, { box: 0, handles: 0, points: 0 })
       equal((await evaluate(`(()=>{${READ};const i=(119*image.width+200)*4;return [...image.data.slice(i,i+3)]})()`)).map((value, i) => Math.abs(value - BLUE[i]) <= 1), [true, true, true], `${theme} 蓝`)
       await move(...BOARD); await blank(`${theme} 移开`)
@@ -109,11 +109,11 @@ export async function outlinesSmoke(target, output) {
     // Groups: dashes instead of a box, and one box round several.
     await load('groups'); await move(180, 150); equal((await state()).hoveredId, 'shape:g', '悬停编组')
     const dashes = async row => { const line = await alphas(Array.from({ length: 364 }, (_, i) => [108 + i, row])); return [line.filter((value, i) => value > 96 && !(line[i - 1] > 96)).length, line.reduce((a, b) => a + b) / 47] }
-    // 380 px: 47 dashes, one every 8.085 px; legacy has 909–913 of ink to a dash, WebKit 1035 (#623).
+    // 380 px: 47 dashes, one every 8.085 px; legacy has 909–913 of ink to a dash, WebKit on a Mac 1035 (#623), on Linux 907.
     for (const label of ['悬停编组', '选中编组']) {
       const [count, amount] = await dashes(99)
       check(count === 45 || count === 46, `${label}每边虚线 ${count} 段`)
-      check(Math.abs(amount * 380 / 364 - 1035) < 12, `${label}每段墨量 ${amount}`)
+      check(Math.abs(amount * 380 / 364 - here(1035, 907)) < 12, `${label}每段墨量 ${amount}`)
       const corners = await alphas([[99, 99], [480, 99], [99, 200], [480, 200]]); results.pixels += 4
       check(corners.every(value => value >= 60), `${label}的四个角都连着：${corners}`)
       if (label === '悬停编组') { await click(180, 150); await move(...BOARD); await shows('单选编组', { box: 1, handles: 4, points: 0 }) }

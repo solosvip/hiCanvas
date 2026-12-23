@@ -23,6 +23,16 @@ const TEXT_REGION_LIMITS = { '格式': { max: 215, over: 110 }, '从右往左': 
 // A Hebrew run in a mixed line lands a pixel aside, turned letters are smoothed otherwise,
 // and a right-to-left name is cut by ranges that end on whole pixels.
 const REGION_LIMITS = { '多种文字': { max: 230, over: 4000 }, '转过': { max: 210, over: 900 }, '从右往左': { max: 255, over: 100 } }
+// On the cloud's Linux machines (#893): a line with letters of several faces sits one device pixel lower on the page
+// than in its export, a right-to-left run lands aside, and what is turned or enlarged is smoothed otherwise. Read
+// 2026-12-23 in two runs, alike to the pixel. After a merge the check runs on a Mac too, held to the limits above.
+const LINUX_LIMITS = process.platform !== 'linux' ? {} : {
+  '格式': { max: 250, over: 7000 }, '手写与等宽': { max: 240, over: 5200 }, '从右往左': { max: 255, over: 260 }, '混排': { max: 255, over: 330 },
+  '箭头': { max: 140, over: 95 }, '带格式的箭头标签': { max: 110, over: 115 }, '斜': { max: 50, over: 460 },
+  '小图与转过的图': { max: 80, over: 175 }, '第二排': { max: 80, over: 270 }, '认不出的网址': { max: 100, over: 120 },
+  '嵌入': { max: 100, over: 120 }, '影片': { max: 100, over: 120 }, '放大的': { max: 112, over: 12 }, '转过的': { max: 112, over: 95 },
+  '全部': { max: 120, over: 4200 },
+}
 // Its box shadows are a few levels darker than the old engine's readings.
 const SHADOW_TOLERANCE = 7
 
@@ -74,7 +84,7 @@ export async function detailsSmoke(target, output) {
   const uncover = () => evaluate("document.querySelector('[data-details-export]')?.remove();void 0")
   function compare(label, a, b, regions, limits, own = {}) {
     for (const [name, x0, y0, x1, y1] of regions) {
-      const { max, over = 0, floor = 16 } = own[name] || limits
+      const { max, over = 0, floor = 16 } = LINUX_LIMITS[name] || own[name] || limits
       let worst = 0, count = 0, where
       for (let y = y0 * a.scale; y < y1 * a.scale; y++) for (let x = x0 * a.scale; x < x1 * a.scale; x++) { const d = apart(a.at(x, y), b.at(x, y)); if (d > worst) { worst = d; where = [x / a.scale, y / a.scale] } if (d > floor) count++ }
       results.compared.push([`${label} ${name}`, worst, count])

@@ -1,6 +1,6 @@
 import { setTimeout as delay } from 'node:timers/promises'
 import { anchors } from './outlines-fixture.js'
-import { BOARD, createOutlinesProbe, LINE } from './outlines-probe.mjs'
+import { BOARD, createOutlinesProbe, here, LINE } from './outlines-probe.mjs'
 import { cursorName } from './cursor-name.mjs'
 
 // Handles, points and what a gesture is about to do, against pixels of the isolated
@@ -110,7 +110,7 @@ export async function hintsSmoke(target, output) {
 
     // At four pixels to the CSS pixel: the ring, the halo, the note.
     await metrics(4); await load('handles'); await look(3); await click(400, 300); await move(...BOARD)
-    await strengths(1600, 1568, 0, 1, '0*29 255*14 242 0*20', '四倍屏便签', 12)
+    await strengths(1600, 1568, 0, 1, `0*29 255*14 ${here(242, 223)} 0*20`, '四倍屏便签', 12)
     await metrics(1)
 
     // What an arrow would hold on to is lined, at once, and only over it.
@@ -210,7 +210,9 @@ export async function hintsSmoke(target, output) {
     await shot('hints-touch')
     for (const [k, w, h, at] of [[11, 31, 31, null], [12, 32, 32, 'top'], [13, 20, 200, 'left'], [14, 30, 200, 'left'], [5, 200, 160, 'bottom'], [20, 200, 160, 'screen bottom'], [9, 200, 8, 'top']]) { await finger(k, 300 + w / 2, 200 + h / 2); const spots = { top: [300 + w / 2, 184], bottom: [300 + w / 2, 200 + h + 16], left: [284, 200 + h / 2] }; for (const [name, [x, y]] of Object.entries(spots)) equal((await alphas([[Math.floor(x), Math.floor(y)]]))[0] > 200, at === name || at === `screen ${name}`, `${w}×${h} 的旋转手柄在${name}`) }
     for (const [k, x, y, n] of [[1, 340, 200, 3], [2, 340, 200, 3], [3, 400, 300, 0]]) { await finger(k, x, y); equal((await drawn()).points, n, `手指选中 ${k} 的点`); if (n) equal((await overlay('selection'))?.handles.some(handle => handle.touch) || false, false, '连线没有旋转手柄') }
-    await finger(1, 340, 200); near(await alphas([[421, 200], [423, 200], [424, 200], [420, 203], [420, 204]]), [255, 234, LINE, 171, 0], '新增点的圈半径 3', 12)
+    await finger(1, 340, 200)
+    const added = await alphas([[421, 200], [423, 200], [424, 200], [420, 203], [420, 204]])
+    near(added, here([255, 234, LINE, 171, 0], [255, 225, LINE, 136, 0]), '新增点的圈半径 3', 12)
     await finger(4, 340, 270); near(await alphas([[299, 270], [300, 270], [301, 270], [298, 270]]), [255, 255, 255, 255], '横条', 2)
     // How far a finger takes hold (22 px, the corners a quarter of a small object inwards) and its wider
     // halo while it presses were dragged and held here till #622: WebKit's finger only taps, and a Mac
