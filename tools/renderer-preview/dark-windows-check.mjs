@@ -5,6 +5,7 @@
 import '../test-sandbox.mjs'
 import assert from 'node:assert/strict'
 import { fileURLToPath } from 'node:url'
+import { stages } from './native-part.mjs'
 import { boardApi, readingBoard } from './readings-boards.mjs'
 import { hostBoard } from '../ui-preview/english-host.mjs'
 import { launchWebKit } from '../webkit-page.mjs'
@@ -13,6 +14,8 @@ import { startAppPage } from '../page-server.mjs'
 
 const root = fileURLToPath(new URL('../../', import.meta.url))
 const server = await startAppPage({ root }), base = server.url
+// Each part opens pages of its own, so the machines that share the check take them in turn (native-part.mjs).
+const stage = stages('dark-windows')
 let browser
 const record = colorScheme => JSON.stringify({ version: 13, user: { id: 'check', locale: 'zh-cn', colorScheme } })
 
@@ -79,7 +82,7 @@ try {
     }
   }
 
-  { // 画板列表、它的小窗口、图片结果
+  if (stage('画板列表、它的小窗口、图片结果')) {
     const { page, close } = await open()
     await press(page, '.hc-conversation-trigger')
     await dark(page, '画板列表', '.hc-board-popover')
@@ -107,7 +110,7 @@ try {
     await dark(page, '图片结果', '[aria-labelledby="hc-image-results-title"]')
     await close()
   }
-  { // 设置：模型、添加与出错、AI 接入（桌面应用给的几种状态）
+  if (stage('设置：模型、添加与出错、AI 接入（桌面应用给的几种状态）')) {
     const { page, close } = await open()
     const dialog = '.hc-settings-dialog'
     await press(page, '[data-testid="hicanvas.settings-button"]')
@@ -138,7 +141,7 @@ try {
     }
     await close()
   }
-  { // 请求提示卡、没存上、版本冲突；开着时切深浅色
+  if (stage('请求提示卡、没存上、版本冲突；开着时切深浅色')) {
     const { page, close } = await open()
     const tell = requests => page.evaluate(value => { window.__requests = value }, requests)
     await tell([{ id: 'one', status: 'pending', delivery: { status: 'waiting' } }])
@@ -176,12 +179,13 @@ try {
   // 打开画板时的两屏。类名一样，后一屏要等它自己的元素：机器慢的时候，先看到的还是前一屏（#861）
   for (const [state, hold, screen] of [['正在打开画板', '**/api/health', 'main.cowart-status'],
     ['正在加载画布', /\/api\/canvas\?/, '.cowart-status.hicanvas-new-editor-cover']]) {
+    if (!stage(state)) continue
     const { page, close } = await open({ hold, ready: screen })
     await rest(page)
     await dark(page, state, screen)
     await close()
   }
-  { // 第一次打开与跟随系统
+  if (stage('第一次打开与跟随系统')) {
     const first = await open({ kept: null, system: 'dark' })
     assert.equal(await themeOf(first.page), 'light', '没记过偏好时和编辑器一样从浅色起')
     await first.close()
@@ -196,7 +200,7 @@ try {
     await dark(follows.page, '系统换回深色', '.hc-board-popover')
     await follows.close()
   }
-  { // 第一帧：应用的脚本一行还没跑时就已经按记住的偏好标好
+  if (stage('第一帧')) { // 应用的脚本一行还没跑时就已经按记住的偏好标好
     const context = await browser.newContext()
     await context.addInitScript(value => localStorage.setItem('hicanvas:preferences', value), record('dark'))
     const page = await context.newPage()
@@ -205,7 +209,7 @@ try {
     assert.equal(await themeOf(page), 'dark', '第一帧就该是深色')
     await context.close()
   }
-  { // 画板删掉以后的首页：没有编辑器，系统换了也跟着换
+  if (stage('画板删掉以后的首页')) { // 没有编辑器，系统换了也跟着换
     const { revision } = await api(`/api/canvas?conversation=${gone}`)
     await api(`/api/conversations/${gone}`, 'DELETE', { expectedRevision: revision })
     const { page, close } = await open({ kept: 'system', system: 'dark', url: `${base}/?conversation=${gone}`, ready: '.hc-board-welcome' })
@@ -216,6 +220,7 @@ try {
     assert.equal(await themeOf(page), 'light', '首页上系统换浅色该跟着换')
     await close()
   }
+  stage.done()
   console.log(`深色窗口检查通过：逐处量了 ${seen} 段字和图标。`)
 } finally {
   await browser?.close()

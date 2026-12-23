@@ -51,9 +51,11 @@ const staged = (flag, key, samples, options) =>
 
 // The order is the priority: a manifest with two flags takes the earlier row's.
 const suites = [
-  suite('resourceConflictsOnly', 'resource-conflicts', 'gallery=image-import&edgeScrolling=0&reduceMotion=1&resourceConflicts=1', [{
-    resourceConflicts: async context => (await import('./resource-conflicts-smoke.mjs')).resourceConflictsSmoke(context.window, context.manifest.output, context.prepared, context.manifest.url),
+  suite('resourceConflictsOnly', 'resource-conflicts', null, [{
+    resourceConflicts: async ({ window, manifest, prepared, stage }) =>
+      (await import('./resource-conflicts-smoke.mjs')).resourceConflictsSmoke(window, manifest.output, prepared, manifest.url, stage),
   }], {
+    shares: true,
     open: async context => {
       const { prepareResourceConflictsProbe } = await import('./resource-conflicts-smoke.mjs')
       const prepared = await prepareResourceConflictsProbe({ createWindow: context.createWindow, errors: context.errors })
@@ -101,9 +103,11 @@ const suites = [
     open: async context => (await import('./flatten-smoke.mjs')).prepareFlattenProbe(context),
     ...source, shares: true, guardCalls: context => context.prepared.blocked,
   }),
-  suite('shapeLinksOnly', 'shape-links', 'gallery=shape-links&edgeScrolling=0', [{
-    shapeLinks: async context => (await import('./shape-links-smoke.mjs')).shapeLinksSmoke(context.window, context.manifest.output, context.prepared),
+  suite('shapeLinksOnly', 'shape-links', null, [{
+    shapeLinks: async ({ window, manifest, prepared, stage }) =>
+      (await import('./shape-links-smoke.mjs')).shapeLinksSmoke(window, manifest.output, prepared, manifest.url, stage),
   }], {
+    shares: true,
     // In WebKit only (#622): its window is opened and guarded by its preparation (shape-links-smoke.mjs).
     open: async context => {
       const { prepareShapeLinksProbe } = await import('./shape-links-smoke.mjs')
@@ -115,12 +119,13 @@ const suites = [
   }),
   // In WebKit only (#622, #717): its window is opened and guarded by its preparation (embeds-smoke.mjs);
   // its Gist walk opens a side window of its own that counts every request (an audit).
-  suite('embedsOnly', 'embeds', 'gallery=embed-editing&edgeScrolling=0', [{
-    embeds: async context => {
+  suite('embedsOnly', 'embeds', null, [{
+    embeds: async ({ window, manifest, prepared, stage, createWindow }) => {
       const { embedsSmoke } = await import('./embeds-smoke.mjs'), { gistSecuritySmoke } = await import('./gist-security-smoke.mjs')
-      return embedsSmoke(context.window, context.manifest.output, context.prepared, { createWindow: context.createWindow, runGist: gistSecuritySmoke })
+      return embedsSmoke(window, manifest.output, prepared, { origin: manifest.url, stage, createWindow, runGist: gistSecuritySmoke })
     },
   }], {
+    shares: true,
     open: async context => {
       const prepared = await (await import('./embeds-smoke.mjs')).prepareEmbedsCheck(context)
       return { window: prepared.window, prepared }
@@ -169,18 +174,20 @@ const suites = [
     sample('bands', bandsSmoke),
   ], { prepare: context => prepareVideoProbe(context.window) }),
   staged('snappingOnly', 'snapping', [['snapping', snappingSmoke]]),
-  suite('notesOnly', 'note-editing', 'gallery=note-editing&edgeScrolling=0', [sample('notes', noteSmoke)]),
+  staged('notesOnly', 'note-editing', [['notes', noteSmoke]]),
   staged('connectionsOnly', 'connection-editing', [
     ['connections', connectionSmoke], ['targets', targetsSmoke], ['places', placesSmoke], ['elbow', elbowSmoke],
   ]),
   staged('textEditingOnly', 'text-editing', [['textEditing', textEditingSmoke], ['richText', richTextSmoke]]),
-  suite('textFormatOnly', 'text-format', 'gallery=text-format&edgeScrolling=0', [sample('textFormat', textFormatSmoke, context => [context.prepared])], { prepare: context => prepareTextFormatProbe(context.window) }),
+  suite('textFormatOnly', 'text-format', null, [sample('textFormat', textFormatSmoke, context => [context.prepared, context.stage])], {
+    shares: true, prepare: context => prepareTextFormatProbe(context.window),
+  }),
   staged('typingOnly', 'typing', [['reclick', reclickSmoke], ['typingPress', typingPressSmoke]]),
   staged('commandOnly', 'command', [['command', commandSmoke]]),
   staged('themeOnly', 'theme', [['theme', themeSmoke]]),
   staged('detailsOnly', 'details', [['details', detailsSmoke]]),
   staged('outlinesOnly', 'outlines', [['outlines', outlinesSmoke], ['hints', hintsSmoke], ['crop', cropSmoke]]),
-  suite('actionsOnly', 'selection-actions', 'gallery=selection-actions&edgeScrolling=0&reduceMotion=1', [sample('actions', actionsSmoke), sample('duplicates', duplicateSmoke)]),
+  staged('actionsOnly', 'selection-actions', [['actions', actionsSmoke], ['duplicates', duplicateSmoke]]),
   staged('lasersOnly', 'laser', [['laser', laserSmoke]], source),
   suite('erasersOnly', 'eraser', 'gallery=eraser&edgeScrolling=0', [sample('eraser', eraserSmoke, context => [context.manifest.eraserColorOnly])]),
   suite('drawOnly', 'draw-input', 'gallery=draw-input', [sample('draw', drawSmoke)]),

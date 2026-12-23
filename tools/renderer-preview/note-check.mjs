@@ -3,10 +3,11 @@ import { mkdir, mkdtemp, readFile, writeFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { startRendererPreview } from '../renderer-preview.mjs'
+import { partFolder } from './native-part.mjs'
 import { runWebKitSuite } from './webkit-suite.mjs'
 
 // Notes made, typed in and resized with native input, in WebKit (#622).
-const root = fileURLToPath(new URL('../../', import.meta.url)), output = join(root, '.scratch/note-smoke')
+const root = fileURLToPath(new URL('../../', import.meta.url)), output = partFolder(join(root, '.scratch/note-smoke'))
 await mkdir(output, { recursive: true })
 const run = await mkdtemp(join(output, 'run-'))
 let preview
@@ -15,6 +16,6 @@ try {
   const manifest = join(run, 'manifest.json')
   await writeFile(manifest, JSON.stringify({ url: preview.url, output, result: join(output, 'result.json'), notesOnly: true }))
   const code = await runWebKitSuite(manifest, { timeout: 120000, late: '便签检查超时。' })
-  if (code !== 0) throw new Error('便签检查失败，见 .scratch/note-smoke/result.json。')
+  if (code !== 0) throw new Error(`便签检查失败，见 ${join(output, 'result.json')}。`)
   console.log(await readFile(join(output, 'result.json'), 'utf8'))
 } finally { try { await preview?.close() } finally { await rm(run, { recursive: true, force: true }) } }

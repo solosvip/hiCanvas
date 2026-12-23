@@ -2,11 +2,12 @@ import '../test-sandbox.mjs'
 import { mkdir, mkdtemp, readFile, writeFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { partFolder } from './native-part.mjs'
 import { startInteractionPreview } from './service.mjs'
 import { runWebKitSuite } from './webkit-suite.mjs'
 
 // Selection actions with native keys and pointer, in WebKit (#622).
-const root = fileURLToPath(new URL('../../', import.meta.url)), output = join(root, '.scratch/actions-smoke')
+const root = fileURLToPath(new URL('../../', import.meta.url)), output = partFolder(join(root, '.scratch/actions-smoke'))
 await mkdir(output, { recursive: true })
 const run = await mkdtemp(join(output, 'run-'))
 let preview

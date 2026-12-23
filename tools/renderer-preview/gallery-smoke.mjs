@@ -210,7 +210,7 @@ async function strokeSection(window, initial, gallery, output) {
 const editing = {
   creation: async (window, output) => ({ creation: await creationSmoke(window, output) }),
   'connection-editing': async (window, output) => ({ connections: await connectionSmoke(window, output, everyStage) }),
-  'note-editing': async (window, output) => ({ notes: await noteSmoke(window, output) }),
+  'note-editing': async (window, output) => ({ notes: await noteSmoke(window, output, everyStage) }),
   videos: async (window, output) => ({ videos: await videoSmoke(window, output, null, 'webkit') }),
 }
 
