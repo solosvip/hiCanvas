@@ -44,11 +44,19 @@ export function actionsAvailable(interaction) {
 // not open it from inside an open panel).
 // With nothing in it to press, the panel takes the focus itself as it opens, as the old one does
 // (#451), rather than its row of greyed buttons.
+const nothingToPress = panel => !panel.querySelector('button:not(:disabled)')
 const focusPanelItself = event => {
   const panel = event.target
-  if (panel.querySelector('button:not(:disabled)')) return
+  if (!nothingToPress(panel)) return
   event.preventDefault()
   panel.focus()
+}
+// Tab from such a panel closes it and goes on from its button, as in the old one (#764), rather
+// than stopping on the greyed row: the button takes the focus, the browser's own Tab moves on from
+// there, and the panel closes as the focus leaves it.
+export const tabFromEmptyPanel = opener => event => {
+  if (event.key !== 'Tab' || event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) return
+  if (nothingToPress(event.currentTarget)) opener.current?.focus()
 }
 
 export function ActionsMenu({ interaction, opens = 'below', onError }) {
@@ -65,6 +73,7 @@ export function ActionsMenu({ interaction, opens = 'below', onError }) {
   return h(Popover, {
     trigger, open, onOpenChange: setOpen, side: opens === 'below' ? 'bottom' : 'top', sideOffset: menuOffset, className: 'ui-actions-panel',
     'data-testid': 'actions-menu.content', onCloseAutoFocus: afterClose.onCloseAutoFocus, onOpenAutoFocus: focusPanelItself,
+    onKeyDown: tabFromEmptyPanel(opener),
   }, h(T.Root, { className: 'ui-actions-grid', 'aria-label': text.actions, loop: true },
     buttons.map(([id, action, icon]) => button(id, {
       icon, label: text.panel[action], shortcut: canvasShortcutFor(`action-${action}`), disabled: !available.has(action), onClick: () => run(action),
