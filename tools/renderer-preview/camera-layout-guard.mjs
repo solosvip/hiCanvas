@@ -27,15 +27,27 @@ const layOutBoard = `new Promise(done => {
   requestAnimationFrame(() => setTimeout(done, 0))
 })`
 
+// Waits until the board rests: `layouts` says how many times it has been laid out so far. On a busy
+// machine what came before may still be finishing after 300 ms (#810); then a whole second without a
+// layout is asked for. A board that goes on laying itself out never has one, and fails.
+export async function boardAtRest(layouts, { limit = 5000, wait = delay, now = Date.now } = {}) {
+  const from = now()
+  for (let count = await layouts(), rest = 300; ; rest = 1000) {
+    await wait(rest)
+    const next = await layouts()
+    if (next === count) return
+    check(now() - from < limit, `画板静止时仍在排版：等了 ${now() - from} 毫秒，没有一秒是安静的`)
+    count = next
+  }
+}
+
 // Holds what `steps` does to the camera to the rule above; says what it saw. `window.webContents` has
 // its debugger attached and Performance enabled.
 export async function holdCameraLayouts(window, steps) {
   const contents = window.webContents, evaluate = code => contents.executeJavaScript(code)
   const read = async () => (await contents.debugger.sendCommand('Performance.getMetrics')).metrics
   const metrics = async () => Object.fromEntries((await read()).map(({ name, value }) => [name, value]))
-  const atRest = await metrics()
-  await delay(300)
-  check((await metrics()).LayoutCount === atRest.LayoutCount, '画板静止时仍在排版')
+  await boardAtRest(async () => (await metrics()).LayoutCount)
   await evaluate(watchShapes)
   const before = await metrics()
   await steps()
