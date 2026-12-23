@@ -1,4 +1,4 @@
-import { pointerSteps, still } from './steps.mjs'
+import { middle, pointerSteps, still } from './steps.mjs'
 import { catchRequests, panelLook } from './generation-panel-scenario.mjs'
 import { catchAgent } from './draft-panel-scenario.mjs'
 
@@ -56,12 +56,10 @@ export async function readSlidesPanel(driver, { theme, out = {} }) {
   const look = () => driver.run(`({ ...(${panelLook})(${JSON.stringify(names)}), pages: (${pagesParts})() })`)
   const settle = async () => { await still(driver); return look() }
   const type = async text => { await driver.cdp('Input.insertText', { text }); return settle() }
-  const point = async selector => driver.run(`(r => [Math.round(r.x + r.width / 2), Math.round(r.y + r.height / 2)])(
-    document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect())`)
+  const point = selector => middle(driver, `document.querySelector(${JSON.stringify(selector)})`)
   const named = name => point(`[aria-label="${name}"]`)
   const trigger = () => point('form button[aria-haspopup="listbox"]')
-  const option = index => driver.run(`(r => [Math.round(r.x + r.width / 2), Math.round(r.y + r.height / 2)])(
-    document.querySelectorAll('[role="listbox"][aria-label="幻灯片页数"] [role="option"]')[${index}].getBoundingClientRect())`)
+  const option = index => middle(driver, `document.querySelectorAll('[role="listbox"][aria-label="幻灯片页数"] [role="option"]')[${index}]`)
   const hover = async at => { await steps.move(await at); return settle() }
   await steps.start(theme, away)
   await driver.run(`(${catchRequests})(${JSON.stringify(names)})`)

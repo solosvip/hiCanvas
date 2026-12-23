@@ -8,6 +8,7 @@ import { runWalk } from './ui-walk.mjs'
 import { nativePart, partFolder } from './native-part.mjs'
 import { boardApi, readingBoard } from './readings-boards.mjs'
 import { englishParts, englishShare } from '../ui-preview/english-parts.mjs'
+import { ownModels } from '../ui-preview/english-models.mjs'
 
 // The interface in English with nothing cut off or sticking out (#539): this share's parts
 // (english-parts.mjs) in the product app, as `npm run dev` serves it on the test sandbox's data,
@@ -38,10 +39,13 @@ const server = await createServer({
 try {
   await server.listen()
   const base = `http://127.0.0.1:${server.config.server.port}`, api = boardApi(base, 'en'), boards = {}
+  const settings = join(process.env.HICANVAS_SETTINGS_DIR, 'image-models.json'), models = {}
   // Named short: a long name is shortened on purpose where the board's name shows.
-  for (const id of ids) boards[id] = await namedInEnglish(api, await readingBoard(api, englishParts[id] ?? {}, 'Test board'))
+  for (const id of ids) models[id] = await ownModels(settings, async () => {
+    boards[id] = await namedInEnglish(api, await readingBoard(api, englishParts[id] ?? {}, 'Test board'))
+  })
   const manifest = join(run, 'manifest.json')
-  const fields = { walk: 'english', base, boards, profile: join(run, 'profile'), shots: join(output, 'shots'), result: report }
+  const fields = { walk: 'english', base, boards, settings, models, profile: join(run, 'profile'), shots: join(output, 'shots'), result: report }
   await writeFile(manifest, JSON.stringify(fields))
   const code = await runWalk(manifest, { timeout: 600000, late: '英文排版验证超时。' })
   const result = await readFile(report, 'utf8').then(text => JSON.parse(text)).catch(() => ({ error: `退出码 ${code}，没有写出结果。` }))

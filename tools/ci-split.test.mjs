@@ -161,6 +161,10 @@ test('云端按改动挑 (#329)：PR 按 main 的记录挑，main 全跑并记�
   assert.match(workflow, /NATIVE_MODE: \$\{\{ github\.event_name == 'push' && 'record' \|\| github\.event_name == 'pull_request' && 'select' \|\| inputs\.mode \|\| 'full' \}\}/)
   const native = job('native')
   assert.match(native, /fetch-depth: \$\{\{ env\.NATIVE_MODE == 'select' && '0' \|\| '1' \}\}/, '挑的时候要和记录的提交比，取完整历史')
+  // A runner cut off from GitHub for a minute is not a failed check (#734).
+  const fetching = new RegExp(/for try in 1 2 3; do\n\s+git fetch -q --no-tags origin main && exit 0\n/.source
+    + /\s+sleep \$\(\(try \* 10\)\)\n\s+done\n\s+exit 1\n/.source)
+  assert.match(native, fetching, '取 main 没成隔几秒再试，共三次，三次都不行才报红')
   assert.match(native, /- if: env\.NATIVE_MODE == 'select'\n\s+uses: actions\/cache\/restore@v6\n\s+with:\n\s+path: \.scratch\/cloud-records\n\s+key: native-records-\$\{\{ github\.event\.pull_request\.base\.sha \|\| github\.sha \}\}\n\s+restore-keys: native-records-\n/)
   assert.match(native, /NATIVE_SELECT: \$\{\{ env\.NATIVE_MODE == 'select' && '--select \.scratch\/cloud-records' \|\| '' \}\}\n/)
   assert.match(native, /NATIVE_RECORD: \$\{\{ env\.NATIVE_MODE == 'record' && '--record \.scratch\/cloud-records' \|\| '' \}\}\n/)
