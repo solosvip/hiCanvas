@@ -1,7 +1,7 @@
-import { centre, still } from './steps.mjs'
+import { centre, over, still, underPointer } from './steps.mjs'
 
-// A web page's 按标注修改 and 按标注生图 (#443 part 4c), met as a person meets them, after the page
-// toolbar's other steps (page-toolbar-scenario.mjs) on the same board: the page chosen, each button's
+// A web page's 按标注修改 and 按标注生图 (#443 part 4c), met as a person meets them, a stage of the page
+// toolbar's steps (page-toolbar-scenario.mjs): the page chosen, each button's
 // hint; 按标注生图 pressed, then 按标注修改, each as it is once sent and as it was after its time; 按标注修改
 // pressed again while its first request waits (the service refuses a second for the same page); and
 // what reached the Agent: each request's words, what it is about, and the screenshot's kind and what
@@ -19,7 +19,8 @@ export async function readPageAnnotations(driver, { read, choose, press, steps }
   // Pressed: as it is once sent (or not), and after its time.
   const pressed = async id => {
     await press(id)
-    for (let tries = 0; tries < 80 && await status(id) === 'sending'; tries++) await driver.wait(100)
+    await over(driver, async () => await status(id) === 'sending')
+    await underPointer(driver, id)
     const done = await look(id)
     await steps.move(away); await driver.wait(2400); await still(driver)
     return { done, after: await look(id) }

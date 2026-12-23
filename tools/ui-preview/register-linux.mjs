@@ -4,12 +4,11 @@
 // its place given with its reason. Run from the project's root on what a trial run brought back (its .scratch):
 //   gh run download <run> -n try -D <folder>
 //   node tools/ui-preview/register-linux.mjs <folder> <check> [--why <path's end> <reason>]
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { mkdir, rm, writeFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { against, apart, asOld, fromMac, listFile, listed } from './webkit-differences.mjs'
 import { oldOf } from './walks.mjs'
-import { gathered, resultFile } from './register-webkit.mjs'
+import { gathered, readResult } from './register-webkit.mjs'
 
 const themes = ['light', 'dark']
 export const at = (reading, path) => path.split('/').slice(1).reduce((value, key) => value?.[key], reading)
@@ -48,11 +47,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     if (rest[i] !== '--why' || !rest[i + 2]?.trim()) throw new Error('--why 后面要写路径的结尾和原因。')
     given.push({ why: rest[i + 2], is: ({ path }) => path.endsWith(rest[i + 1]) })
   }
-  const result = JSON.parse(await readFile(join(folder, resultFile(check).replace('.scratch/', '')), 'utf8'))
-  if (result.error || result.refused.length) throw new Error(`这一次 ${check} 没走完，不能照它登记：${result.error?.split('\n')[0] ?? result.refused}`)
-  const mac = await listed(check), problems = {}, old = {}
+  const taken = await readResult(folder, check), mac = await listed(check), problems = {}, old = {}
   for (const theme of themes) {
-    problems[theme] = fromMac(against(result.themes[theme].found, mac, theme))
+    problems[theme] = fromMac(against(taken[theme].found, mac, theme))
     old[theme] = await oldOf(check, theme)
   }
   const { groups, left } = listLinux(problems, old, given)

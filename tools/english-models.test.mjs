@@ -18,18 +18,18 @@ test('英文排版走查：每个零件看到的图片模型只有它自己开�
   // Set up one after another on one service, as a share does.
   const models = {
     'host-dialogs': await ownModels(file, () => store.save(profile)),
-    'image-toolbar': await ownModels(file, async () => {}),
+    'video-toolbar': await ownModels(file, async () => {}),
   }
-  assert.equal(models['image-toolbar'], null)
+  assert.equal(models['video-toolbar'], null)
   const seen = {}
   let walking
-  const boards = { 'host-dialogs': 'one', 'image-toolbar': 'two' }
+  const boards = { 'host-dialogs': 'one', 'video-toolbar': 'two' }
   await walkEnglish({ base: 'http://127.0.0.1:1', boards, models, settings: file }, async ({ key }) => {
     walking = key.replace('english-', '')
     seen[walking] = await names()
     throw new Error('这里只看开窗时服务里有什么')
   })
-  assert.deepEqual(seen, { 'host-dialogs': ['Keyed probe'], 'image-toolbar': [] })
+  assert.deepEqual(seen, { 'host-dialogs': ['Keyed probe'], 'video-toolbar': [] })
   // The key kept comes back with it: the edit form of that part says so.
   await putModels(file, models['host-dialogs'])
   assert.equal((await store.list()).models[0].hasApiKey, true)

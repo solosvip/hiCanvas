@@ -57,9 +57,11 @@ export function registered(groups, theme) {
 }
 
 // What of the differences `found` (walks.mjs) the list does not account for: a difference not
-// listed, one that reads otherwise than listed, and a listing that is no longer so.
-export function against(found, groups, theme) {
+// listed, one that reads otherwise than listed, and a listing that is no longer so. Read in stages (stages.mjs),
+// only what is listed for the readings this one `gives` is held to.
+export function against(found, groups, theme, gives) {
   const at = registered(groups, theme), problems = []
+  for (const path of gives ? [...at.keys()] : []) if (!gives.includes(path.split('/')[1])) at.delete(path)
   for (const difference of found) {
     const entry = at.get(difference.path)
     if (!entry) problems.push({ ...difference, problem: 'unlisted' })
