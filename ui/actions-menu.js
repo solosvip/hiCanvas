@@ -74,7 +74,7 @@ export function ActionsMenu({ interaction, opens = 'below', onError }) {
     trigger, open, onOpenChange: setOpen, side: opens === 'below' ? 'bottom' : 'top', sideOffset: menuOffset, className: 'ui-actions-panel',
     'data-testid': 'actions-menu.content', onCloseAutoFocus: afterClose.onCloseAutoFocus, onOpenAutoFocus: focusPanelItself,
     onKeyDown: tabFromEmptyPanel(opener),
-  }, h(T.Root, { className: 'ui-actions-grid ui-ring-at-key', 'aria-label': text.actions, loop: true },
+  }, h(T.Root, { className: 'ui-actions-grid', 'aria-label': text.actions, loop: true },
     buttons.map(([id, action, icon]) => button(id, {
       icon, label: text.panel[action], shortcut: canvasShortcutFor(`action-${action}`), disabled: !available.has(action), onClick: () => run(action),
     })),

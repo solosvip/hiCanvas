@@ -57,3 +57,10 @@ test('记着鼠标时整页不画焦点圈，界面根外面的窗口也一样�
   const style = readFileSync(new URL('../ui/kit/kit.css', import.meta.url), 'utf8')
   assert.match(style, /:root\[data-hc-pressed\] :focus-visible:not\(input, textarea, \[contenteditable="true"\]\) \{\s*outline: none;\s*\}/)
 })
+
+// The real shell check holds what is drawn (shell-arrows.mjs): only the system's WebKit refuses :focus-visible there.
+test('按钮点开的菜单和小面板里，按键挪到哪一项就圈哪一项，不靠 :focus-visible（#816）', () => {
+  const style = readFileSync(new URL('../ui/kit/kit.css', import.meta.url), 'utf8')
+  assert.match(style, /\n\.ui-focus-rings \.ui-menu :is\(\.ui-tool, \.ui-button, \.ui-menu-item\):focus:not\(:hover\)::after,/)
+  assert.match(style, /\n\.ui-focus-rings \.ui-menu-item:focus::before \{/)
+})
