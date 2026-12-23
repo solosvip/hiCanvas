@@ -80,17 +80,19 @@ export function Many({ studio, board, ids }) {
     h(Save, { studio }),
   )
 }
-export const Framed = ({ studio, board, id, ids }) =>
-  h(
+export function Framed({ studio, board, id, ids }) {
+  const inside = useValue('pictures in it', () => board.picturesIn(id).join(' '), [board, id])
+  return h(
     Fragment,
     null,
-    h(Ask, { studio, ids: board.picturesIn(id) }),
+    h(Ask, { studio, ids: inside.split(' ').filter(Boolean) }),
     line('a'),
     h(Button, { icon: Shrink, label: said.fit, onClick: act(studio, 'fit-frame') }),
     h(Button, { icon: Ungroup, label: said.unframe, onClick: act(studio, 'remove-frame') }),
     h(Merge, { studio, board, ids }),
     h(Save, { studio }),
   )
+}
 export const Grouped = ({ studio, board, ids }) =>
   h(
     Fragment,
