@@ -15,6 +15,9 @@
   --color-ui-show-stage: #f8f9fb;
   --color-ui-show-stage-dark: #101011;
   --color-ui-show-page: #ffffff;
+  --color-ui-show-card: #ffffff;
+  --color-ui-show-card-dark: #202025;
+  --color-ui-show-page-ink: #7b8493;
   --color-ui-show-accent: #0ea5e9;
   --color-ui-show-accent-dark: #38bdf8;
   --color-ui-show-muted: #7b8493;
@@ -114,6 +117,7 @@
   --color-ui-show-list-line: var(--color-ui-show-list-line-dark);
   --color-ui-show-hover: var(--color-ui-show-hover-dark);
   --color-ui-show-stage: var(--color-ui-show-stage-dark);
+  --color-ui-show-card: var(--color-ui-show-card-dark);
   --color-ui-show-accent: var(--color-ui-show-accent-dark);
   --color-ui-show-muted: var(--color-ui-show-muted-dark);
   --color-ui-show-thumb-shadow: var(--color-ui-show-thumb-shadow-dark);
