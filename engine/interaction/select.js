@@ -44,11 +44,11 @@ export function createSelectionTool(context) {
     handles.cancel()
     if (!gesture) return
     const previous = gesture; gesture = null
-    if (previous.made && session.state.get().isGestureActive && !session.state.get().isSubmitting) {
+    if (previous.made && session.state.get().isGestureActive) {
       change({ mode: 'idle', marquee: null, needsFrame: false, selectedIds: [previous.made], handleCursor: null })
       return session.commitGesture().catch(report)
     }
-    if (session.state.get().isGestureActive && !session.state.get().isSubmitting) session.cancelGesture()
+    if (session.state.get().isGestureActive) session.cancelGesture()
     if (previous.cloned) previous.restoreDuplicate()
     change({ mode: 'idle', marquee: null, scribble: null, needsFrame: false, selectedIds: previous.base, ...(previous.kind === 'dragging' && { handleCursor: null }), ...(previous.brush && previous.base.length && { focusedGroupId: targets.commonScope(previous.base) }) })
   }
@@ -58,7 +58,7 @@ export function createSelectionTool(context) {
     return expected
   }
   function down(input) {
-    if (gesture || handles.active || session.state.get().isSubmitting || ![0, 2].includes(input.button)) return
+    if (gesture || handles.active || session.state.get().isBlocked || ![0, 2].includes(input.button)) return
     const state = read(), start = screenToCanvas(input.point, state.camera), overlay = state.overlays.find(o => o.kind === 'selection')
     if (input.button === 2) return menu(start, state, overlay)
     const command = holdsCommand(input, context)
@@ -240,10 +240,15 @@ export function createSelectionTool(context) {
     change({ mode: 'idle', marquee: null, scribble: null, needsFrame: false, ...(previous.kind === 'dragging' && { handleCursor: null }), ...(click && clicked(previous, input)) })
     const followed = click && context.textLinks.open(input)
     if (previous.made && session.state.get().isGestureActive) return keep(previous.made)
+    const left = read().selectedIds
     if (previous.kind === 'dragging' && session.state.get().isGestureActive) return previous.frames.commit(previous.copy?.starts || previous.starts).then(reply => {
       if (previous.copy) context.duplicates.remember(previous.base, previous.copy.idMap, previous.delta)
       return reply
-    }).catch(error => { if (previous.cloned) { previous.restoreDuplicate(); change({ selectedIds: previous.base }) }; report(error); throw error })
+    }).catch(error => {
+      // The copies are gone: the originals are chosen again, unless something else has been since.
+      if (previous.cloned) { previous.restoreDuplicate(); if (read().selectedIds.every(id => left.includes(id))) change({ selectedIds: previous.base }) }
+      report(error); throw error
+    })
     if (session.state.get().isGestureActive) session.cancelGesture()
     if (click && input.clickCount === 2 && !holdsCommand(input, context)) return context.doubleClick.at(input)
     const { selectedIds: [id], camera } = read()

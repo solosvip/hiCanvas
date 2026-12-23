@@ -9,7 +9,7 @@ export function createImageAlt({ session, read, change, prepare }) {
   let basis = null, disposed = false, pending = null
   const cancel = () => { basis = null; if (!disposed && read().imageAltEditing) change({ imageAltEditing: null }) }
   function start(id = read().selectedIds.length === 1 && read().selectedIds[0]) {
-    if (session.state.get().isSubmitting || session.state.get().isGestureActive || read().toolId !== 'select' || read().selectedIds.length !== 1
+    if (session.state.get().isBlocked || session.state.get().isGestureActive || read().toolId !== 'select' || read().selectedIds.length !== 1
       || read().selectedIds[0] !== id) throw editError('alt.selectOne', [], { code: 'interaction' })
     const shape = editableMedia(session.store, id)
     prepare()
@@ -23,7 +23,7 @@ export function createImageAlt({ session, read, change, prepare }) {
     const draft = read().imageAltEditing, expected = basis
     if (!draft || disposed) return false
     const shape = editableMedia(session.store, draft.id)
-    if (session.state.get().isSubmitting || session.state.get().isGestureActive) throw editError('alt.changed', [], { code: 'interaction' })
+    if (session.state.get().isBlocked || session.state.get().isGestureActive) throw editError('alt.changed', [], { code: 'interaction' })
     const commands = [{ type: 'set_image_alt_text', id: draft.id, altText: draft.text }], snapshot = session.store.getStoreSnapshot()
     assertRecordBasis(snapshot, expected, getRecordDependencies(snapshot, commands))
     if (draft.text === (shape.props.altText || '')) { cancel(); return false }

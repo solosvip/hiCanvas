@@ -97,6 +97,8 @@ export function createMediaUpload({ session, interaction, metadata, document, on
     const request = attempt.request
     try {
       ticket = media.begin({ point, replaceId })
+      // The service checks the files against what it has: what was done a moment ago gets there first.
+      await session.whenIdle()
       const items = [], warnings = new Set()
       for (const file of supported) {
         signal.throwIfAborted()

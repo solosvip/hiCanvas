@@ -81,5 +81,12 @@ export function createCreationControls({ read, change, switchTool, canUseTool, s
     switchTool(binding.tool)
     return { handled: true }
   }
-  return { setOptions, useRecentTool, beginToolDrag, pickTool, checkButton, takeSource, endToolbar, toolChanged, handle, generation: () => generation }
+  // Leaves for select as a finished shape asks, and says how to take the tool back should the
+  // service then refuse it: only if nothing has switched tools since.
+  function leaving(id, leave) {
+    leave()
+    const at = generation
+    return () => { if (generation === at) switchTool(id) }
+  }
+  return { leaving, setOptions, useRecentTool, beginToolDrag, pickTool, checkButton, takeSource, endToolbar, toolChanged, handle, generation: () => generation }
 }

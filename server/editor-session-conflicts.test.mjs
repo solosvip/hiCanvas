@@ -74,7 +74,7 @@ test('提交回执丢失时重新读取已保存结果，不重复提交，算�
   assert.equal(session.state.get().lastError, null)
 })
 
-test('提交期间阻止交错写入，关闭后取消订阅，迟到的回执不再改状态', async t => {
+test('提交期间照样接下一个手势；关闭后取消订阅，迟到的回执不再改状态', async t => {
   const { host, session } = await open(t)
   let release
   host.beforeCommit(() => new Promise(resolve => { release = resolve }))
@@ -82,13 +82,17 @@ test('提交期间阻止交错写入，关闭后取消订阅，迟到的回执�
   session.preview([shape('pending')])
   const pending = session.commitGesture()
   await Promise.resolve()
-  for (const call of [() => session.beginGesture(), () => session.preview([shape('busy')]), () => session.cancelGesture(), () => session.commitGesture()]) assert.throws(call, error => error.code === 'busy')
+  session.beginGesture()
+  session.preview([shape('next')])
+  const next = session.commitGesture()
+  assert.deepEqual([session.state.get().queued, session.state.get().isSubmitting, session.state.get().isBlocked], [2, true, false])
   assert.equal(host.listenerCount(), 1)
   session.dispose()
   assert.equal(host.listenerCount(), 0)
   const before = session.state.get()
   release()
   await assert.rejects(pending, error => error.code === 'disposed')
+  await assert.rejects(next, error => error.code === 'disposed')
   assert.equal(session.state.get(), before)
   assert.throws(() => session.beginGesture(), error => error.code === 'disposed')
 })

@@ -40,14 +40,14 @@ export function createImageCrop(context, requestFocus) {
     if (!gesture) return
     const { temporary } = gesture, cursor = movesPicture(gesture) && { handleCursor: null }
     gesture = null
-    if (session.state.get().isGestureActive && !session.state.get().isSubmitting) session.cancelGesture()
+    if (session.state.get().isGestureActive) session.cancelGesture()
     change({ ...cursor, ...(temporary && { croppingId: null }), mode: !temporary && read().croppingId ? 'cropping' : 'idle' })
   }
   function finish() { cancel(); change({ croppingId: null, mode: 'idle', handleCursor: null }) }
   function begin(id = read().selectedIds.length === 1 ? read().selectedIds[0] : null) {
     if (gesture && !read().croppingId) cancel()
     const shape = editableImage(session.store, id)
-    if (session.state.get().isSubmitting || session.state.get().isGestureActive) throw editError('crop.finishFirst', [], { code: 'busy' })
+    if (session.state.get().isBlocked || session.state.get().isGestureActive) throw editError('crop.finishFirst', [], { code: 'busy' })
     change({ croppingId: shape.id, selectedIds: [shape.id], cropAspectRatio: shape.props.crop?.isCircle ? 1 : null, mode: 'cropping', lastError: null })
   }
   function verify() {

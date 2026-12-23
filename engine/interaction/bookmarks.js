@@ -23,7 +23,8 @@ export function createBookmarkEditing(context, port) {
   }
   function available() {
     const state = read(), runtime = session.state.get()
-    return !runtime.isSubmitting && !runtime.isGestureActive && state.mode === 'idle' && !state.temporaryTool && !state.clipboardBusy && !state.textEditing && !state.imageAltEditing && !state.embedEditing && !state.croppingId && !state.inputContext.isComposing && !!chosen()
+    return !runtime.isBlocked && !runtime.isGestureActive && state.mode === 'idle' && !state.temporaryTool && !state.clipboardBusy
+      && !state.textEditing && !state.imageAltEditing && !state.embedEditing && !state.croppingId && !state.inputContext.isComposing && !!chosen()
   }
   function close() {
     const value = draft()
@@ -70,7 +71,7 @@ export function createBookmarkEditing(context, port) {
         return true
       }
       if (['submit', 'save-url-only'].includes(value.type)) {
-        if (!current.valid || session.state.get().isGestureActive || session.state.get().isSubmitting || read().inputContext.isComposing) {
+        if (!current.valid || session.state.get().isGestureActive || session.state.get().isBlocked || read().inputContext.isComposing) {
           throw editError('bookmark.enterUrl')
         }
         if (value.type === 'save-url-only' && current.phase !== 'failed') throw editFault('bookmark', 'Saving only the address comes after reading has failed.')

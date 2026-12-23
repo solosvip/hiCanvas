@@ -31,7 +31,7 @@ export function createNoteEditing(context, editing) {
     return handle && { id: overlay.id, direction: handle.id }
   }
   async function continueEditing(direction) {
-    if (continuing || session.state.get().isSubmitting) return false
+    if (continuing || session.state.get().isBlocked) return false
     const source = index.getRecord(read().textEditing?.id)
     if (source?.type !== 'note' || !targets.isSelectable(source.id)) return false
     const id = `shape:${globalThis.crypto.randomUUID()}`

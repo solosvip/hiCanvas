@@ -21,7 +21,8 @@ export function createShapeLinkEditing({ session, targets, initial, pageId, read
   let basis = null, pending = null, disposed = false, cacheKey = null, cachedItems = Object.freeze([])
   function blocked() {
     const s = read(), runtime = session.state.get()
-    return disposed || runtime.isSubmitting || runtime.isGestureActive || s.mode !== 'idle' || s.temporaryTool || s.clipboardBusy || s.textEditing || s.imageAltEditing || s.croppingId || s.embedEditing || s.aiFrameSizeEditing || s.inputContext.isComposing
+    return disposed || runtime.isBlocked || runtime.isGestureActive || s.mode !== 'idle' || s.temporaryTool || s.clipboardBusy
+      || s.textEditing || s.imageAltEditing || s.croppingId || s.embedEditing || s.aiFrameSizeEditing || s.inputContext.isComposing
   }
   const target = () => read().selectedIds.length === 1 && targets.isSelectable(read().selectedIds[0]) && supportsShapeLink(session.store.get(read().selectedIds[0])) ? session.store.get(read().selectedIds[0]) : null
   function available() { return !blocked() && !read().linkEditing && canvasOwnsFocus(read().inputContext) && Boolean(target()) }

@@ -17,7 +17,7 @@ export function createCreationTool(context, definition) {
   function cancel() {
     if (gesture) {
       const previous = gesture.selectedIds; gesture = null
-      if (session.state.get().isGestureActive && !session.state.get().isSubmitting) session.cancelGesture()
+      if (session.state.get().isGestureActive) session.cancelGesture()
       change({ mode: 'idle', selectedIds: previous })
     }
     source = 'canvas'
@@ -86,11 +86,13 @@ export function createCreationTool(context, definition) {
     gesture = null; source = 'canvas'
     context.creation.endToolbar()
     change({ mode: 'idle', selectedIds: [current.id] })
-    return session.commitGesture().then(result => {
-      if (current.generation === context.creation.generation() && (current.forceSelect || !read().creation.toolLocked)) context.returnToSelect()
-      return result
-    }).catch(error => {
-      if (current.generation === context.creation.generation()) change({ selectedIds: current.selectedIds })
+    const saved = session.commitGesture(), tool = read().toolId
+    const takeBack = current.generation === context.creation.generation() && (current.forceSelect || !read().creation.toolLocked)
+      ? context.creation.leaving(tool, context.returnToSelect) : null
+    const left = read().selectedIds
+    return saved.catch(error => {
+      takeBack?.()
+      if (read().selectedIds.every(id => left.includes(id))) change({ selectedIds: current.selectedIds })
       report(error); throw error
     })
   }
