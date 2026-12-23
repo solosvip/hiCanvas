@@ -9,6 +9,11 @@ export const engineTextEn = Object.freeze({
     gestureConflict: cause => `This edit conflicts with the board on the service: ${cause}`,
     gestureActive: 'Another edit is still in progress.',
     gestureOver: 'This edit has already ended.',
+    lostSteps: (steps, shapes, cause) => {
+      const what = shapes === 1 ? '1 object' : `${shapes} objects`
+      return `Your last ${steps} changes (${what}) weren’t saved and have been taken back. ${cause}`
+    },
+    builtOnLost: 'The step before this one wasn’t saved, so this one wasn’t done.',
     tooMuch: 'Too many changes to save at once.',
     replayLimit: 'The board keeps changing on the service, so this edit couldn’t be applied.',
     finishBeforeRetry: 'Finish the current edit before saving again.',

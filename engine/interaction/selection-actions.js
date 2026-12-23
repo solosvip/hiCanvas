@@ -19,7 +19,7 @@ export function createSelectionActions({ session, targets, selection, duplicates
   }
   function reason(allowHeld = false) {
     if (disposed) return 'disposed'
-    if (session.state.get().isSubmitting) return 'submitting'
+    if (session.state.get().isBlocked) return 'submitting'
     if (textOwnsFocus(read().inputContext)) return 'text-editing'
     if (read().croppingId) return 'cropping'
     if (read().mode !== 'idle' || session.state.get().isGestureActive && !(allowHeld && held)) return 'pointer-gesture'
@@ -28,16 +28,21 @@ export function createSelectionActions({ session, targets, selection, duplicates
   function cancel() {
     if (!held) return
     const previous = held.selectedIds; held = null
-    if (session.state.get().isGestureActive && !session.state.get().isSubmitting) session.cancelGesture()
+    if (session.state.get().isGestureActive) session.cancelGesture()
     change({ selectedIds: previous })
   }
   function finish(plan, preview, previous) {
     if (!changed(preview.changes)) { session.cancelGesture(); return { status: 'unchanged' } }
-    return session.commitGesture().then(reply => {
-      const ids = plan.selectDuplicateResult ? duplicates.remember(plan.selectedIds, preview.results[0].idMap, plan.duplicateOffset) : plan.selectGroupResult ? [preview.results[0]?.groupId].filter(Boolean) : plan.selectedIds
-      if (!disposed) change({ selectedIds: ids, ...(plan.resetRotation && { selectionRotation: null }), lastError: null })
-      return { status: 'applied', reply }
-    }).catch(error => { if (!disposed) { change({ selectedIds: previous }); report(error) }; throw error })
+    const saved = session.commitGesture()
+    const ids = plan.selectDuplicateResult ? duplicates.remember(plan.selectedIds, preview.results[0].idMap, plan.duplicateOffset)
+      : plan.selectGroupResult ? [preview.results[0]?.groupId].filter(Boolean) : plan.selectedIds
+    if (!disposed) change({ selectedIds: ids, ...(plan.resetRotation && { selectionRotation: null }), lastError: null })
+    const left = read().selectedIds
+    return saved.then(reply => ({ status: 'applied', reply }), error => {
+      // Given up: chosen as before, unless something else has been chosen since.
+      if (!disposed) { if (read().selectedIds.every(id => left.includes(id))) change({ selectedIds: previous }); report(error) }
+      throw error
+    })
   }
   function run(id, options) {
     const blocked = reason()
@@ -55,7 +60,7 @@ export function createSelectionActions({ session, targets, selection, duplicates
       session.beginGesture()
       return finish(plan, session.preview(plan.commands), previous)
     } catch (error) {
-      if (session.state.get().isGestureActive && !session.state.get().isSubmitting) session.cancelGesture()
+      if (session.state.get().isGestureActive) session.cancelGesture()
       change({ selectedIds: previous }); report(error); throw error
     }
   }
@@ -101,9 +106,15 @@ export function createSelectionActions({ session, targets, selection, duplicates
     // A parent can change after the last repeated down but before keyup.
     // Validate its coordinate basis here too; another preview is not required.
     try { checkHeldBasis() } catch (error) { cancel(); report(error); throw error }
-    const previous = held.selectedIds; held = null
+    const previous = held.selectedIds, left = [...read().selectedIds]; held = null
     if (!session.state.get().isGestureActive) return unavailable('conflict')
-    return session.commitGesture().then(reply => { if (!disposed) change({ lastError: null }); return { status: 'applied', reply } }).catch(error => { if (!disposed) { change({ selectedIds: previous }); report(error) }; throw error })
+    change({ lastError: null })
+    return session.commitGesture().then(reply => ({ status: 'applied', reply }))
+      // Given up: chosen as before, unless something else has been chosen since.
+      .catch(error => {
+        if (!disposed) { if (read().selectedIds.every(id => left.includes(id))) change({ selectedIds: previous }); report(error) }
+        throw error
+      })
   }
   return {
     run, cancel,

@@ -112,7 +112,7 @@ test('不相关远端刷新保留笔画，父框改变则冲突回滚，不覆�
   } finally { f.close() }
 })
 
-test('移动帧不取全板快照；外来指针、非主键和忙碌输入不形成多余提交', async () => {
+test('移动帧不取全板快照；外来指针、非主键不形成多余提交，保存中接着画的一笔也存上', async () => {
   const f = await drawFixture()
   let resume, pending
   try {
@@ -124,8 +124,9 @@ test('移动帧不取全板快照；外来指针、非主键和忙碌输入不�
     assert.equal(points(f.shapes()[0])[0].points.length, 2)
     f.session.store.getStoreSnapshot = snapshot
     resume = f.hold(); pending = f.pointer('up', 200, 200)
-    f.pointer('down', 300, 300); await f.pointer('up', 400, 400); f.key('Escape')
-    resume(); await pending; assert.equal(f.commits.length, 1); assert.equal(f.shapes().length, 1)
+    f.pointer('down', 300, 300); const second = f.pointer('up', 400, 400); f.key('Escape')
+    assert.equal(f.shapes().length, 2)
+    resume(); await pending; await second; assert.equal(f.commits.length, 2); assert.equal(f.shapes().length, 2)
   } finally { resume?.(); await pending?.catch(() => {}); f.close() }
 })
 

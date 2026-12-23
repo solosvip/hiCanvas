@@ -168,14 +168,16 @@ test('TL-B09 起点或父框被并发更改时取消，不用旧坐标复制；�
   }
 })
 
-test('TL-B10 提交中拒绝下一次复制，失败恢复原选择', async () => {
+test('TL-B10 提交中接着复制的排在后面做，复制的是刚复制出来的那个；失败恢复原选择', async () => {
   let release
   const gate = new Promise(resolve => { release = resolve })
   const f = await fixture(undefined, { beforeCommit: () => gate })
   try {
-    await f.select(); const pending = f.duplicate(), before = structuredClone(f.records())
-    await f.duplicate(); assert.deepEqual(f.records(), before); assert.equal(f.commits.length, 0)
-    release(); await pending; assert.equal(f.commits.length, 1)
+    await f.select(); const pending = f.duplicate(), first = f.selected()[0]
+    const again = f.duplicate(), second = f.selected()[0]
+    assert.notEqual(second, first); assert.equal(f.commits.length, 0)
+    release(); await pending; await again; assert.equal(f.commits.length, 2)
+    assert.deepEqual(f.selected(), [second])
   } finally { release(); f.close() }
   const rejected = await fixture(undefined, { beforeCommit: () => { throw new Error('synthetic rejection') } })
   try {

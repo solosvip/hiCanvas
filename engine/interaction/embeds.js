@@ -23,7 +23,7 @@ export function createEmbedEditing({ session, pageId, index, targets, read, chan
   function finish() { interactionBasis = null; if (read().interactingEmbedId) change({ interactingEmbedId: null }) }
   function interact(id) {
     const state = read(), runtime = session.state.get()
-    if (disposed || pending || runtime.isSubmitting || runtime.isGestureActive || state.toolId !== 'select' || state.mode !== 'idle' || state.temporaryTool
+    if (disposed || pending || runtime.isBlocked || runtime.isGestureActive || state.toolId !== 'select' || state.mode !== 'idle' || state.temporaryTool
       || state.clipboardBusy || state.textEditing || state.imageAltEditing || state.croppingId || state.embedEditing || state.inputContext.isComposing
       || state.inputContext.owner === 'text-editing' || !interactive(id) || targets.target(id, state.focusedGroupId) !== id) return false
     // Validate before releasing another owner. Preparation cancels only the
@@ -35,7 +35,9 @@ export function createEmbedEditing({ session, pageId, index, targets, read, chan
   }
   function blocked() {
     const state = read(), runtime = session.state.get()
-    return disposed || runtime.isSubmitting || runtime.isGestureActive || state.mode !== 'idle' || state.temporaryTool || state.clipboardBusy || state.textEditing || state.imageAltEditing || state.croppingId || state.bookmarkEditing || state.inputContext.isComposing || state.inputContext.owner === 'text-editing'
+    return disposed || runtime.isBlocked || runtime.isGestureActive || state.mode !== 'idle' || state.temporaryTool || state.clipboardBusy
+      || state.textEditing || state.imageAltEditing || state.croppingId || state.bookmarkEditing
+      || state.inputContext.isComposing || state.inputContext.owner === 'text-editing'
   }
   function cancel() { basis = null; if (!disposed) change({ embedEditing: null }) }
   function draft(serviceId, url) {

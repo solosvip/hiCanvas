@@ -109,17 +109,18 @@ test('双击来自两次真实点击，超过400毫秒或16屏幕像素重新计
   }
 })
 
-test('保存期间被忽略的点击不参与计数，保存结束后的单击不会误进裁剪', async () => {
+test('结果还看不见的写入期间被忽略的点击不参与计数，回来后的单击不会误进裁剪', async () => {
   const f=await setup(); let resume, saving
   try {
     f.crop({type:'start',id:'shape:image-0'}); f.pointer('down',340,210); f.pointer('move',280,210)
-    resume=f.holdCommit(); saving=f.pointer('up',280,210)
-    assert.equal(f.session.state.get().isSubmitting,true)
+    await f.pointer('up',280,210)
+    resume=f.holdCommit(); saving=f.session.commitCommands([{type:'update',id:'shape:image-0',changes:{meta:{note:'held'}}}])
+    assert.equal(f.session.state.get().isBlocked,true)
     await f.click(220,210)
     resume(); await saving; f.key('Enter')
     await f.click(220,210)
     assert.ok(!f.interaction.state.get().croppingId)
-    assert.equal(f.commits.length,1)
+    assert.equal(f.commits.length,2)
   } finally { resume?.(); await saving?.catch(()=>{}); f.close() }
 })
 

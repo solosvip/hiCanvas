@@ -9,7 +9,7 @@ export function createSnapshotOutput({ session, interaction }) {
     if (disposed) return 'disposed'
     if (active) return 'exporting'
     const state = interaction.state.get(), runtime = session.state.get()
-    if (runtime.isSubmitting) return 'submitting'
+    if (runtime.isBlocked) return 'submitting'
     if (state.croppingId) return 'cropping'
     if (state.textEditing || state.inputContext?.owner === 'text-editing') return 'text-editing'
     if (runtime.isGestureActive || state.mode !== 'idle') return 'pointer-gesture'

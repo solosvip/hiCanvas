@@ -202,7 +202,7 @@ test('世界坐标不随滚轮相机变动；尾迹帧不打断其他工具的�
     try {
       assert.equal(f.session.state.get().isSubmitting, true)
       f.input({ type: 'frame', time: 1317 }); assert.deepEqual(trails(f), [])
-      f.key('k'); assert.equal(f.state().toolId, 'draw')
+      f.key('k'); assert.equal(f.state().toolId, 'laser', '保存中照样切工具')
     } finally { release(); await saved }
     f.interaction.dispose(); assert.equal(f.state().needsFrame, false)
   } finally { f.close() }

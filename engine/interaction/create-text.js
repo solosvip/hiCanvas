@@ -12,7 +12,7 @@ export function createTextTool(context) {
   function cancel() {
     if (gesture) {
       const previous = gesture.before; gesture = null
-      if (session.state.get().isGestureActive && !session.state.get().isSubmitting) session.cancelGesture()
+      if (session.state.get().isGestureActive) session.cancelGesture()
       change({ mode: 'idle', selectedIds: previous })
     }
     source = 'canvas'; context.creation.endToolbar()

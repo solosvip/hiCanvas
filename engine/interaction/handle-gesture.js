@@ -15,11 +15,11 @@ export function createHandleGesture(context) {
     const rotation = gesture.beforeRotation
     gesture = null
     snapping.clear()
-    if (session.state.get().isGestureActive && !session.state.get().isSubmitting) session.cancelGesture()
+    if (session.state.get().isGestureActive) session.cancelGesture()
     change({ mode: 'idle', selectionRotation: rotation })
   }
   function begin(input, handle, frame) {
-    if (gesture || session.state.get().isSubmitting) return
+    if (gesture || session.state.get().isBlocked) return
     const ids = selection.roots(read().selectedIds)
     session.beginGesture()
     const fit = input.clickCount === 2 && selection.children(ids[0]).length > 0 && frameFitCommand(index, ids, handle)
