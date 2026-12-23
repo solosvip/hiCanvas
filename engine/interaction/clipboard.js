@@ -70,7 +70,8 @@ export function createClipboardActions({ session, read, change, report, boardId,
     if (!port || typeof port[action === 'paste' ? 'read' : 'write'] !== 'function') return unavailable('unsupported')
     // What is copied is taken at once: choosing something else meanwhile leaves it as it is, so the
     // menu may drop what is locked once it has shut (#482). Cutting and pasting go by the selection.
-    const token = { revision: session.state.get().revision, selection: action === 'copy' ? null : JSON.stringify(read().selectedIds), cancelled: false }
+    const writes = action !== 'copy', { revision } = session.state.get()
+    const token = { writes, revision, selection: writes ? JSON.stringify(read().selectedIds) : null, cancelled: false }
     const snapshot = structuredClone(session.store.getStoreSnapshot())
     const state = { ...read(), selectedIds: [...read().selectedIds] }, screenPoint = point || { x: state.viewport.w / 2, y: state.viewport.h / 2 }
     const worldPoint = screenToCanvas(screenPoint, state.camera)
@@ -123,6 +124,8 @@ export function createClipboardActions({ session, read, change, report, boardId,
   }
   return {
     run, reason, cancel,
+    // Whether a cut or a paste is still to be seen on the board.
+    unsettled: () => Boolean(pending?.writes),
     fileTarget() {
       const blocked = reason()
       if (blocked) return unavailable(blocked)
