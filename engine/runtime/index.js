@@ -17,6 +17,8 @@ export { MAX_REPLAYS } from './changes.js'
  * history 是这位操作者还有没有可撤销、可重做的 {undo, redo}（#439），宿主给了就记进 state.history。
  * 可选 undo / redo({expectedRevision,actor}) 与 commit 返回相同格式；调用时才检查支持。
  * 会话应使用随机生成的标识。撤销历史由宿主保管，不在窗口中另存。
+ * 保存还没回来时的撤销、重做排在它后面做（#804）；它若被放弃或拒绝，排着的撤销、重做什么也不做，
+ * 返回空改动和 skipped，不往前多退一步。
  * 广播只需通知有变化，运行时再读服务端；冲突抛 code='conflict'；撤销重做到头抛 code='history-empty'，
  * 这时画面本来就是最新的，运行时不读回、不记错误（#415）。
  * store 供渲染层只读挂载。手势走 preview + commitGesture；离散语义命令走 commitCommands。
@@ -48,6 +50,10 @@ export async function createEditorSession({ transport, actor }) {
   let savedFrom = null
   let closed = false
   let queue = Promise.resolve()
+  // Writes not finished yet, and whether the latest of them took: what an undo or redo pressed
+  // meanwhile waits to hear (#804).
+  let writing = 0
+  let lastWrite = null
   let unsubscribe = () => {}
 
   const pendingState = () => pending && Object.freeze({ reason: pending.reason, records: changedIds(pending.changes).length, error: pending.error })
@@ -246,10 +252,14 @@ export async function createEditorSession({ transport, actor }) {
     return outcome
   }
   function submitting(fn) {
+    writing += 1
     status({ isSubmitting: true })
-    return schedule(async () => {
-      try { return await fn() } finally { if (!closed) status({ isSubmitting: false }) }
+    const write = schedule(async () => {
+      try { return await fn() } finally { writing -= 1; if (!closed && !writing) status({ isSubmitting: false }) }
     })
+    // Nothing left to undo is no failure: the board is as the person expects it.
+    lastWrite = write.then(reply => !reply?.skipped, error => error.code === 'history-empty')
+    return write
   }
   function commitGesture() {
     idle()
@@ -325,8 +335,11 @@ export async function createEditorSession({ transport, actor }) {
     })
   }
   async function moveHistory(direction) {
-    idle()
-    if (gesture) throw editError('runtime.finishBeforeHistory', [], { code: 'busy' })
+    open()
+    // Pressed while a save is under way (the gesture still here is the one being saved): queued
+    // behind it rather than refused, which lost the press (#804).
+    const behind = state.get().isSubmitting ? lastWrite : null
+    if (gesture && !behind) throw editError('runtime.finishBeforeHistory', [], { code: 'busy' })
     notStuck()
     if (typeof transport[direction] !== 'function') {
       const error = editFault('unsupported', `The host cannot ${direction}.`)
@@ -334,6 +347,8 @@ export async function createEditorSession({ transport, actor }) {
       throw error
     }
     return submitting(async () => {
+      // What it would take back was never saved: going on would take back the step before.
+      if (behind && !await behind) return { revision: confirmed.revision, changes: emptyChanges(), results: [], skipped: true }
       try {
         // Undo then takes back the gesture that was waiting to be saved, as the user expects.
         await saveUnsavedFirst(confirmed.revision)
