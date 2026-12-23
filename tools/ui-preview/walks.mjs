@@ -3,6 +3,7 @@
 // walks the steps the readings were taken with, and gives what it read, what differs from the old
 // readings and the requests turned away. `open` is given the page's address and options, and a
 // `key` that names the page.
+import { EMBED_RELAY_HOST, embedRelayPlayer } from '../../content-channel/index.js'
 import { readFile } from 'node:fs/promises'
 import { isDeepStrictEqual } from 'node:util'
 import { readParts } from './scenario.mjs'
@@ -101,6 +102,14 @@ export async function walkToolbar(manifest, open) {
   { check: 'toolbar', compare: (actual, theme) => differences(readingOf('toolbar', actual, theme), old[theme]) })
 }
 
+// Whether a turned-away address is one the part names in `refuses` (each a page or a pattern). hiCanvas's
+// own page that frames a player (#781) is turned away here in that player's place, so it counts as it.
+export function turnedAway(part, url) {
+  const { protocol, hostname, pathname, search } = new URL(url)
+  const meant = protocol === 'http:' && hostname === EMBED_RELAY_HOST && embedRelayPlayer(pathname + search) || url
+  return part.refuses?.some(page => page instanceof RegExp ? page.test(meant) : page === meant) ?? false
+}
+
 // One part of the new editor's interface (manifest.part) on a board of three shapes in each theme,
 // every reading equal to the old one except what the part leaves out on purpose. Pages hiCanvas made
 // are shown from the content host: let through where the board has them. A part that makes an
@@ -113,7 +122,7 @@ export async function walkReadings(manifest, open) {
     ready: `!!document.querySelector(${JSON.stringify(part.ready)})`, key: `${manifest.part}-${theme}`,
     pages: Boolean(part.pages || part.content), asRecorded: true }), (driver, theme) => part.read(driver, { theme }), {
     check: manifest.part, compare: (actual, theme) => differences(readingOf(manifest.part, actual, theme), old[theme]),
-    refuses: url => part.refuses?.some(page => page instanceof RegExp ? page.test(url) : page === url),
+    refuses: url => turnedAway(part, url),
   })
 }
 
@@ -135,7 +144,7 @@ export async function walkEnglish(manifest, open) {
         await walked.probe()
         await (part.walk ? part.walk(walked, driver, { theme }) : part.read(walked.driver, { theme }))
         // Turned away as they always are; a part that makes an outside service's embed names those.
-        const refused = driver.refused.filter(url => !part.refuses?.includes(url))
+        const refused = driver.refused.filter(url => !turnedAway(part, url))
         result.parts[id] = { ...walked.result(), refused, seconds: Math.round((performance.now() - started) / 1000), theme }
       } finally { await driver.close() }
     } catch (error) { result.parts[id] = { error: String(error?.stack || error), theme } }

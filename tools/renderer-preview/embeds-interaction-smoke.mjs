@@ -74,8 +74,11 @@ export async function embedsInteractionSmoke(window, output) {
   const fixtureNavigation = await evaluate(`(async()=>{
     const frames=[...document.querySelectorAll('iframe[data-external-service]')], rows=[];
     for(const f of frames){
+      // YouTube's frame is empty until the host has said where the page that frames its player is (#781).
+      while(!f.getAttribute('src'))await new Promise(next=>setTimeout(next,20));
       const source=f.src, service=f.dataset.externalService;
-      if(!/^https:/.test(source)||!['G13','G06','G12'].includes(service))throw Error('非批准合成服务');
+      const expected=service==='G13'?/^http:\\/\\/embed\\.localhost:\\d+\\/youtube\\//:/^https:/;
+      if(!expected.test(source)||!['G13','G06','G12'].includes(service))throw Error('非批准合成服务');
       const local=new URL('/tools/renderer-preview/fake-embed.html',location.origin);local.searchParams.set('service',service);
       const done=new Promise(resolve=>f.addEventListener('load',resolve,{once:true}));f.src=local.href;await done;
       const doc=f.contentDocument;if(!doc||doc.URL!==local.href||!doc.querySelector('input'))throw Error('假子页未实际载入');
