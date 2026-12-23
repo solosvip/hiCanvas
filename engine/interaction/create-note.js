@@ -12,7 +12,7 @@ export function createNoteTool(context) {
   function cancel() {
     if (gesture) {
       const before = gesture.before; gesture = null
-      if (session.state.get().isGestureActive && !session.state.get().isSubmitting) session.cancelGesture()
+      if (session.state.get().isGestureActive) session.cancelGesture()
       change({ mode: 'idle', selectedIds: before })
     }
     source = 'canvas'; context.creation.endToolbar()

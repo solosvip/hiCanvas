@@ -68,27 +68,22 @@ test('关闭快捷键拦住全部创建动作，重新开启恢复且不改变�
   } finally { f.close(); other.close() }
 })
 
-test('保存中先拒绝创建快捷键，撤销等存完再做，期间正在保存的内容不动', async () => {
+test('保存中照样接创建快捷键，撤销排在后面做、撤的是最后一笔', async () => {
   let release
-  const f = await creationFixture({ beforeCommit: () => new Promise(resolve => { release = resolve }) })
-  let pending
+  const gate = new Promise(resolve => { release = resolve })
+  const f = await creationFixture({ beforeCommit: () => gate })
   try {
-    pending = f.key('a')
+    const first = f.key('a')
     assert.equal(f.session.state.get().isSubmitting, true)
-    const before = creationState(f), records = f.session.store.getStoreSnapshot()
-    for (const key of keys) {
-      assert.equal(await f.key(key), undefined)
-      assert.deepEqual(creationState(f), before)
-      assert.deepEqual(f.session.store.getStoreSnapshot(), records)
-    }
+    const second = f.key('a')
+    const shown = () => f.session.store.allRecords().filter(record => record.typeName === 'shape').length
+    assert.equal(shown(), 2, '第二个马上看得见')
     const undone = f.key('z', { metaKey: true })
-    assert.equal(f.session.state.get().isSubmitting, true)
-    assert.deepEqual(f.session.store.getStoreSnapshot(), records)
-    assert.equal(f.commits.length, 1)
-    release(); await pending; pending = null
-    await undone
-    assert.equal(f.shapes().length, 0)
-  } finally { release?.(); await pending; f.close() }
+    assert.equal(shown(), 2, '撤销的结果回来才看得见')
+    release(); await first; await second; await undone
+    assert.equal(f.shapes().length, 1)
+    assert.equal(f.commits.length, 2)
+  } finally { release(); f.close() }
 })
 
 for (const modifier of ['metaKey', 'ctrlKey']) test(`${modifier}+Z 保留活动创建预览，松手后撤销重做仍是整次创建`, async () => {

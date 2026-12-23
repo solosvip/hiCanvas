@@ -32,7 +32,7 @@ test('撤销重做按钮做的和 ⌘Z、⇧⌘Z 一样；有没有可撤销、�
 // #439: the buttons at the top left and in the 操作 panel grey by canRunAction. A save or a drag
 // under way does not grey them for that moment (that would take the focus off the button just
 // pressed); getActions() still says they cannot run then.
-test('按钮变灰看 canRunAction：存盘中、拖动中不跟着变灰，getActions 照样说不能做；不认识的操作报错', async () => {
+test('按钮变灰看 canRunAction：存盘中照样能做；拖动中不跟着变灰，getActions 照样说不能做；不认识的操作报错', async () => {
   let release
   const gate = new Promise(resolve => { release = resolve })
   const f = await creationFixture({ commands: [shape], beforeCommit: () => gate })
@@ -42,7 +42,7 @@ test('按钮变灰看 canRunAction：存盘中、拖动中不跟着变灰，getA
     assert.deepEqual([f.interaction.canRunAction('delete'), listed('delete')], [true, true])
     const saving = f.interaction.runAction('nudge-right')
     assert.equal(f.session.state.get().isSubmitting, true)
-    assert.deepEqual([f.interaction.canRunAction('delete'), listed('delete')], [true, false], '存盘中')
+    assert.deepEqual([f.interaction.canRunAction('delete'), listed('delete')], [true, true], '存盘中')
     release(); await saving
     f.pointer('down', 150, 150); f.pointer('move', 250, 250)
     assert.notEqual(f.interaction.state.get().mode, 'idle')

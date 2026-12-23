@@ -12,6 +12,8 @@ export const engineText = Object.freeze({
     gestureConflict: cause => `手势与服务端冲突：${cause}`,
     gestureActive: '已有手势尚未结束。',
     gestureOver: '手势已结束。',
+    lostSteps: (steps, shapes, cause) => `刚才的 ${steps} 步改动没存上（涉及 ${shapes} 个元素），画面已退回。${cause}`,
+    builtOnLost: '前面那一步没存上，这一步没做。',
     tooMuch: '改动太多，无法一次提交',
     replayLimit: '服务端持续变化，已达到手势重放上限。',
     finishBeforeRetry: '请先结束当前手势，再重试保存。',

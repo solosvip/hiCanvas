@@ -21,7 +21,7 @@ function createConnectionTool(context, type) {
   let gesture = null, source = context.creation.takeSource(type), continuation = null, over = null
   function cancel() {
     const current = gesture; gesture = null
-    if (current && session.state.get().isGestureActive && !session.state.get().isSubmitting) session.cancelGesture()
+    if (current && session.state.get().isGestureActive) session.cancelGesture()
     if (current) change({ mode: 'idle', selectedIds: current.before, bindingTargetId: null, needsFrame: false })
     source = 'canvas'; context.creation.endToolbar()
   }
@@ -93,11 +93,19 @@ function createConnectionTool(context, type) {
     if (source === 'toolbar' && (!current.moved || input.point.x < 0 || input.point.y < 0 || input.point.x >= read().viewport.w || input.point.y >= read().viewport.h)) return cancel()
     gesture = null; source = 'canvas'; context.creation.endToolbar()
     change({ mode: 'idle' })
-    return session.commitGesture().then(result => {
-      continuation = type === 'line' ? { id: current.id, seed: !current.continuing && !current.moved } : null
-      if (current.generation === context.creation.generation() && !read().creation.toolLocked && (type !== 'line' || current.moved && !current.continuing)) context.returnToSelect()
-      return result
-    }).catch(error => { if (current.generation === context.creation.generation()) change({ selectedIds: current.before }); report(error); throw error })
+    const saved = session.commitGesture()
+    continuation = type === 'line' ? { id: current.id, seed: !current.continuing && !current.moved } : null
+    const leaves = current.generation === context.creation.generation() && !read().creation.toolLocked
+      && (type !== 'line' || current.moved && !current.continuing)
+    const takeBack = leaves ? context.creation.leaving(type, context.returnToSelect) : null
+    const left = read().selectedIds
+    return saved.catch(error => {
+      continuation = null
+      takeBack?.()
+      if (read().selectedIds.every(id => left.includes(id))) change({ selectedIds: current.before })
+      report(error)
+      throw error
+    })
   }
   return { cancel, hoverAt, hoverEnd: () => { over = null }, applyChanges: changes => gesture?.targetsMatch.apply(changes), get needsFrame() { return gesture ? Boolean(gesture.moved && gesture.endBinding?.needsFrame) : Boolean(over?.waits) },
     frame(time) {

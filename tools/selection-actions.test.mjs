@@ -71,9 +71,10 @@ test('Option+A特殊字符仍对齐；Shift H/V、旋转逗号、对象缩放各
   } finally { f.close() }
 })
 
-test('输入上下文门禁及程序调用拒绝：文字、指针、提交中，不排队', async () => {
+test('输入上下文门禁及程序调用拒绝：文字、指针时不做；提交中接着做的排在后面', async () => {
   let release
-  const f = await selectionFixture(undefined, { beforeCommit: () => new Promise(resolve => { release = resolve }) })
+  const gate = new Promise(resolve => { release = resolve })
+  const f = await selectionFixture(undefined, { beforeCommit: () => gate })
   try {
     await f.click(120, 120)
     for (const owner of ['form', 'menu', 'text-editing', 'text-tools']) {
@@ -85,10 +86,10 @@ test('输入上下文门禁及程序调用拒绝：文字、指针、提交中�
     assert.equal((await f.interaction.runAction('delete')).reason, 'pointer-gesture')
     key(f, 'Escape')
     const saving = f.interaction.runAction('nudge-right')
-    assert.equal((await f.interaction.runAction('delete')).reason, 'submitting')
-    for (let i = 0; i < 10 && !release; i++) await Promise.resolve()
-    release(); await saving
-    assert.equal(f.commits.length, 1); assert.ok(f.session.store.has('shape:a'))
+    const deleting = f.interaction.runAction('delete')
+    assert.ok(!f.session.store.has('shape:a'), '画面上马上没了')
+    release(); await saving; await deleting
+    assert.equal(f.commits.length, 2); assert.ok(!f.session.store.has('shape:a'))
   } finally { f.close() }
 })
 
