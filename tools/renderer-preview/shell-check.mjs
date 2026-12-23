@@ -6,6 +6,7 @@ import { userInfo } from 'node:os'
 import { join } from 'node:path'
 import { shellBoard } from './shell-board.mjs'
 import { assertMenu } from './shell-menu.mjs'
+import { assertLines } from './shell-lines.mjs'
 import { checkUnsaved, refusableSaves } from './shell-unsaved.mjs'
 import { attackServer, writeAttackFiles } from '../content-host/attack-pages.mjs'
 import { desktopWords } from '../../desktop/words.mjs'
@@ -78,6 +79,7 @@ try {
   assert.match(seen.title, /^合成外壳检查/)
   assert.equal(seen.visible, 'visible')
   writeFileSync(join(output, 'opened.png'), (await shell.snapshot()).png)
+  report.text = await assertLines(shell)
 
   // The page's bridge to the shell, `window.hiCanvasDesktop`: the names, the
   // Skill as the shell set it up, and a frame inside the page refused. Two more, the shell's own, which
