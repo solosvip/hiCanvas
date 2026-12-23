@@ -10,11 +10,10 @@ export function releaseEditSnapshot(value){if(value&&typeof value==='object'&&Ob
 // Marks what the content host puts before a page's own first line so it reads as in the old kernel
 // (#774, server/content-defaults.mjs): shown, never saved.
 export const CONTENT_DEFAULT_MARK='data-hicanvas-default'
-// What a saved page may never carry: the editor's own marks, the channel and the addresses it was shown at.
-const ours = new RegExp([
-  '\\.hicanvas-channel', 'data-(?:cowart-dom-editor|hicanvas-capture)-', CONTENT_DEFAULT_MARK, 'cowart-dom-editor-style',
-  '[a-f0-9]{48}\\.localhost', 'blob:', '\\0',
-].join('|'), 'i')
+// What a saved page may never carry: the editor's own marks, the channel, the mark above and the addresses it was shown
+// at. Written out whole: put together at load, it would go into every exported slide set's player too.
+const ours =
+  /\.hicanvas-channel|data-(?:cowart-dom-editor|hicanvas-capture)-|data-hicanvas-default|cowart-dom-editor-style|[a-f0-9]{48}\.localhost|blob:|\0/i
 
 export function cleanEditHtml(html,instance=''){
   if(typeof html!=='string'||!html.trim()||html.length>MAX_EDIT_HTML_BYTES||new TextEncoder().encode(html).byteLength>MAX_EDIT_HTML_BYTES)return false
