@@ -29,7 +29,10 @@ export async function cropSmoke(target, output) {
       await row(290, 207, 1, 0, '7:49,131,238,191 8-9:49,130,237,255 10:48,131,238,191', `${theme} 角的竖边`, within); await row(290, 208, 1, 0, '9-10:48,131,238,191', `${theme} 角的尽头`, within)
       await row(388, 198, 1, 0, '4-19:49,130,237,255', `${theme} 上边的短条`, within); await row(400, 194, 0, 1, '3:49,131,238,191 4-5:49,130,237,255 6:48,131,238,191', `${theme} 短条的厚`, within); await row(298, 268, 0, 1, '4-19:49,130,237,255', `${theme} 左边的短条`, within); await row(501, 268, 0, 1, '4-19:49,130,237,255', `${theme} 右边的短条`, within); await row(388, 361, 1, 0, '4-19:49,130,237,255', `${theme} 下边的短条`, within)
       await row(490, 361, 1, 0, '2-11:49,130,237,255 12:49,131,238,191', `${theme} 右下角`, within); await row(490, 198, 1, 0, '2-11:49,130,237,255 12:49,131,238,191', `${theme} 右上角`, within); await row(290, 361, 1, 0, '7:49,131,238,191 8-17:49,130,237,255', `${theme} 左下角`, within)
-      const picture = await shot(`crop-${theme}`), board = theme === 'dark' ? 16 : 249, [red, , blue] = seen(picture, 260, 280); check(Math.abs(seen(picture, 60, 700)[0] - board) < 3, `${theme} 画板`); check(Math.abs(red - blue) > 8, `${theme} 框外的原图：${seen(picture, 260, 280)}`); equal(await evaluate("document.querySelectorAll('[data-overlay-kind=crop] [data-overlay-stroke],[data-crop-handle],[data-selection-handle]').length"), 0, '没有页面元素')
+      const picture = await shot(`crop-${theme}`), board = theme === 'dark' ? 16 : 249, [red, , blue] = seen(picture, 260, 280)
+      check(Math.abs(seen(picture, 60, 700)[0] - board) < 3, `${theme} 画板`)
+      check(Math.abs(red - blue) > 8, `${theme} 框外的原图：${seen(picture, 260, 280)}`)
+      equal(await evaluate("document.querySelectorAll('[data-crop-handle],[data-selection-handle]').length"), 0, '没有页面元素')
       check(seen(picture, 400, 240)[2] < 40, `${theme} 框里是图：${seen(picture, 400, 240)}`)
     }
     await load('crops')

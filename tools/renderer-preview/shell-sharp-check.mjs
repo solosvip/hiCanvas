@@ -6,13 +6,15 @@ import { join } from 'node:path'
 import { crc32, deflateSync } from 'node:zlib'
 import { pngPixels } from '../png-pixels.mjs'
 import { shellBoard } from './shell-board.mjs'
+import { drawnForAMoment, edgeShare } from './shell-sharp-drawn.mjs'
 import { base64 } from './video-data-grid-mp4.js'
 
 // #836: zoomed in, a board with a video or a web page on it is drawn at the size it shows, not magnified from a
 // drawing at 100%, its pictures, the video among them, stay under the interface, and a frame that is faded is
 // faded as one. What lies over the shapes is as sharp (#846): the icon of a link, and the line that shows what a
-// shape dragged is in line with. Only the window itself shows any of it: a picture the web view takes of its page
-// draws it anew, not as the system puts the layers together, and so do Playwright's.
+// shape dragged is in line with; and what is drawn there for a moment (#878, ./shell-sharp-drawn.mjs). Only the
+// window itself shows any of it: a picture the web view takes of its page draws it anew, not as the system puts the
+// layers together, and so do Playwright's.
 // The board is opened at 100% with everything in the middle and zoomed four times about the middle, so that
 // what then covers the window lay clear of the toolbars before.
 // The window has to be seen for that: in the cloud only, never over what someone is doing.
@@ -141,22 +143,10 @@ async function showsThrough(it, shot) {
   return { through: far(along(25, 50)), video: far(along(0, 25)), even: far(rest) }
 }
 
-// The icon of the link: the steepest step in each row across it, as a share of how far its darkest and lightest are
-// apart. At its size the edge of a stroke takes one or two pixels; magnified from 100% it takes four or more.
-async function iconEdges(it, shot) {
-  const { left, top, width, height } = await it.shell.evaluate(`const icon = document.querySelector('[data-shape-link="shape:linked"] svg')
-    const { left, top, width, height } = icon.getBoundingClientRect()
-    return { left, top, width, height }`)
-  const across = Math.floor((width - 4) * shot.scale), shares = []
-  const light = at => shot.data[at] * .3 + shot.data[at + 1] * .59 + shot.data[at + 2] * .11
-  for (let y = top + 2; y < top + height - 2; y += 1 / shot.scale) {
-    const from = shot.at(left + 2, y), row = Array.from({ length: across }, (_, x) => light(from + x * 4))
-    const range = Math.max(...row) - Math.min(...row)
-    if (range > 60) shares.push(Math.max(...row.slice(1).map((value, x) => Math.abs(value - row[x]))) / range)
-  }
-  assert.ok(shares.length > 20, '量不到链接图标：它没画出来，或者不在窗口里')
-  return Math.round(shares.reduce((sum, share) => sum + share, 0) / shares.length * 100) / 100
-}
+// The icon of the link: at its size the edge of a stroke takes one or two pixels; magnified from 100%, four or more.
+const iconEdges = async (it, shot) => edgeShare(shot, await it.shell.evaluate(`const icon = document.querySelector('[data-shape-link="shape:linked"] svg')
+  const { left, top, width, height } = icon.getBoundingClientRect()
+  return { left, top, width, height }`), '链接图标')
 
 // `linked` dragged down until its top is in line with `beside`, and held: across the line between the two, how wide
 // it is in points, all its rows together, and how much of its colour the strongest row has.
@@ -223,6 +213,7 @@ try {
   const read = { under: await steepest(it, after, 'shape:under'), over: await steepest(it, after, 'shape:over'),
     covered: changed(before, after, buttons), buttons: buttons.length, faded: await showsThrough(it, after),
     link: await iconEdges(it, after), guide: await guide(it) }
+  read.moment = await drawnForAMoment(it, shoot)
   for (const where of ['under', 'over']) {
     assert.ok(read[where] > 100, `${where}：放大到 ${zoom} 倍后图是糊的，边缘最陡处只有 ${read[where]}`)
   }
@@ -232,6 +223,12 @@ try {
   assert.ok(read.link > .5, `放大到 ${zoom} 倍后链接图标是糊的：边缘最陡的一步只有深浅差的 ${read.link}`)
   assert.ok(read.guide.wide > 1.3 && read.guide.wide < 1.7 && read.guide.strongest > .7,
     `吸附线该是清楚的 1.5 像素宽，量到 ${JSON.stringify(read.guide)}`)
+  // The edge of a trail, a round dot's, takes a pixel or two.
+  const { brush, laser, eraser, scribble, crop, words, writing } = read.moment
+  const soft = Object.entries({ brush, laser, eraser, scribble }).filter(([, points]) => points > 2)
+  assert.deepEqual(soft, [], `放大到 ${zoom} 倍后这几样的边是糊的（从一边到另一边隔着几个点）：${JSON.stringify(read.moment)}`)
+  assert.ok(crop > .5, `放大到 ${zoom} 倍后裁剪时外面的淡图是糊的：${JSON.stringify(read.moment)}`)
+  assert.ok(writing > words * .8, `放大到 ${zoom} 倍后正在改的字比放着的糊：${JSON.stringify(read.moment)}`)
   assert.equal(await it.shell.quit(), 0)
   console.log(JSON.stringify({ output: it.output, ...read }))
 } finally {
