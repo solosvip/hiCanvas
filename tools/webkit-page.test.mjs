@@ -166,6 +166,15 @@ test('网页替身：输入不等、按顺序排在后来的脚本前面；截�
   ])
 })
 
+test('网页替身：改窗口大小也排队，后来要的都等它改完（#883）', async () => {
+  const fake = fakePage(), page = electronPage(fake), done = [], change = fake.setViewportSize
+  fake.setViewportSize = async size => { await change(size); done.push('改完') }
+  page.resize(390, 800)
+  await page.executeJavaScript('innerWidth').then(() => done.push('问到'))
+  assert.deepEqual(done, ['改完', '问到'])
+  assert.deepEqual(fake.calls, [['viewport', { width: 390, height: 800 }, 1], ['evaluate', 'innerWidth']])
+})
+
 test('网页替身：一个输入出错，之后要的每一样都报这个错，不悄悄跳过', async () => {
   const fake = fakePage({ failOn: 'down' }), page = electronPage(fake)
   page.sendInputEvent({ type: 'mouseDown', x: 1, y: 1 })

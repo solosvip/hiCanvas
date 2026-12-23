@@ -3,9 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { createServer } from 'vite'
-import { previewCacheDir } from './native-lane.mjs'
-import { bundledPage } from '../page-bundle.mjs'
+import { startAppPage } from '../page-server.mjs'
 import { launchWebKit, newWebKitPage } from '../webkit-page.mjs'
 import { filmSmoke } from '../content-host/film-smoke.mjs'
 import { compareFilms } from '../content-host/film-compare.mjs'
@@ -30,14 +28,9 @@ const port = Number(process.env.HICANVAS_FILM_PORT || 43466)
 await mkdir(base, { recursive: true })
 const output = await mkdtemp(join(base, 'run-'))
 const captureFont = (await readFile(join(root, 'renderer/fonts/files/ibm-plex-sans/IBMPlexSans-Bold.woff2'))).toString('base64')
-const server = await createServer({
-  root, configFile: join(root, 'vite.config.js'), cacheDir: previewCacheDir(root, 'film'), logLevel: 'warn',
-  server: { port, strictPort: true, hmr: false, watch: null }, plugins: [bundledPage(root, 'tools/content-host/film.html')],
-})
+const server = await startAppPage({ root, port, page: 'tools/content-host/film.html' }), { url } = server
 let browser
 try {
-  await server.listen()
-  const url = `http://127.0.0.1:${port}`
   const { contentHost } = await (await fetch(`${url}/api/health`)).json()
   browser = await launchWebKit()
   // One page: `steps` gone through in it under the name of a sample.

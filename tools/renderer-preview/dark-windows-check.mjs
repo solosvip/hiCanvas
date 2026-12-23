@@ -4,27 +4,19 @@
 // paint on. Runs without a window, on Linux too.
 import '../test-sandbox.mjs'
 import assert from 'node:assert/strict'
-import { mkdtemp, rm } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { createServer } from 'vite'
 import { boardApi, readingBoard } from './readings-boards.mjs'
 import { hostBoard } from '../ui-preview/english-host.mjs'
 import { launchWebKit } from '../webkit-page.mjs'
 import { look } from './dark-windows-look.mjs'
-import { bundledPage } from '../page-bundle.mjs'
+import { startAppPage } from '../page-server.mjs'
 
 const root = fileURLToPath(new URL('../../', import.meta.url))
-const cache = await mkdtemp(join(tmpdir(), 'hc-dark-windows-'))
-const server = await createServer({ root, configFile: join(root, 'vite.config.js'), cacheDir: cache, logLevel: 'error',
-  server: { host: '127.0.0.1', port: 0, hmr: false, watch: null }, plugins: [bundledPage(root)] })
+const server = await startAppPage({ root }), base = server.url
 let browser
 const record = colorScheme => JSON.stringify({ version: 13, user: { id: 'check', locale: 'zh-cn', colorScheme } })
 
 try {
-  await server.listen()
-  const base = `http://127.0.0.1:${server.httpServer.address().port}`
   const api = boardApi(base, 'zh-cn')
   const gone = await readingBoard(api, {}, '要删掉的画板')
   const id = await readingBoard(api, {}, '品牌手册')
@@ -228,5 +220,4 @@ try {
 } finally {
   await browser?.close()
   await server.close()
-  await rm(cache, { recursive: true, force: true })
 }

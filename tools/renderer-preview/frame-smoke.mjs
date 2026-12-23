@@ -10,7 +10,8 @@ const world = (state, id) => { const r = at(state, id); return r.parentId === 'p
 const samePoint = (a, b) => close(a.x, b.x) && close(a.y, b.y)
 const handles = { top_left: [0, 0], top: [.5, 0], top_right: [1, 0], right: [1, .5], bottom_right: [1, 1], bottom: [.5, 1], bottom_left: [0, 1], left: [0, .5] }
 
-export async function frameSmoke(target, output) {
+// Each stage from a board of its own (#883).
+export async function frameSmoke(target, output, stage) {
   const contents = target.webContents, evaluate = code => contents.executeJavaScript(code)
   const state = () => evaluate('window.__HICANVAS_RENDERER_PREVIEW__?.getState()')
   async function until(predicate) {
@@ -41,18 +42,30 @@ export async function frameSmoke(target, output) {
     await key('z', ['meta'])
     await until(async () => { const s = await state(); return !s.submitting && JSON.stringify(s.frameRecords) === JSON.stringify(before.frameRecords) })
   }
-  let before = await load('drag')
-  await pointer('mouseDown', { x: 205, y: 130 }); await pointer('mouseMove', { x: 405, y: 270 })
-  let s = await state()
-  check(at(s, 'a').parentId === 'shape:target' && samePoint(world(s, 'a'), { x: 300, y: 240 }) && s.revision === before.revision, '指针入框预览/保存边界错误')
-  await pointer('mouseMove', { x: 770, y: 270 }); s = await state()
-  check(at(s, 'a').parentId === 'page:page', '指针出框没有退出')
-  await pointer('mouseMove', { x: 460, y: 270 }); await pointer('mouseUp', { x: 460, y: 270 })
-  await until(async () => !(await state()).submitting)
-  s = await state(); check(at(s, 'a').parentId === 'shape:target' && Number(s.revision) === Number(before.revision) + 1, '拖入没有一次提交')
-  await writeFile(join(output, 'frame-enter.png'), (await contents.capturePage()).toPNG())
-  await undo(before); samples.push({ dragEnterExitOneUndo: true })
+  let before, s
+  if (stage('拖进拖出')) {
+    before = await load('drag')
+    await pointer('mouseDown', { x: 205, y: 130 })
+    await pointer('mouseMove', { x: 405, y: 270 })
+    s = await state()
+    check(
+      at(s, 'a').parentId === 'shape:target' && samePoint(world(s, 'a'), { x: 300, y: 240 }) && s.revision === before.revision,
+      '指针入框预览/保存边界错误',
+    )
+    await pointer('mouseMove', { x: 770, y: 270 })
+    s = await state()
+    check(at(s, 'a').parentId === 'page:page', '指针出框没有退出')
+    await pointer('mouseMove', { x: 460, y: 270 })
+    await pointer('mouseUp', { x: 460, y: 270 })
+    await until(async () => !(await state()).submitting)
+    s = await state()
+    check(at(s, 'a').parentId === 'shape:target' && Number(s.revision) === Number(before.revision) + 1, '拖入没有一次提交')
+    await writeFile(join(output, 'frame-enter.png'), (await contents.capturePage()).toPNG())
+    await undo(before)
+    samples.push({ dragEnterExitOneUndo: true })
+  }
   for (const kind of ['crop', 'crop-rotated']) for (const [handle, [hx, hy]] of Object.entries(handles)) {
+    if (!stage(`${kind} ${handle}`)) continue
     before = await load(kind)
     const f = at(before, 'f'), a = world(before, 'a'), locked = at(before, 'b')
     await click(point(f, 320, 260))
@@ -75,6 +88,7 @@ export async function frameSmoke(target, output) {
     samples.push({ kind, handle, cropUndoEscape: true })
   }
   for (const enabled of [false, true]) for (const grid of [false, true]) {
+    if (!stage(`按着 Command${enabled ? '，开着吸附' : ''}${grid ? '，开着网格' : ''}`)) continue
     before = await load('crop', `${enabled ? '&snapping=1' : ''}${grid ? '&grid=1' : ''}`)
     await click({ x: 540, y: 440 }); await pointer('mouseDown', { x: 220, y: 310 }); await pointer('mouseMove', { x: 247, y: 310 })
     s = await state(); check(close(at(s, 'f').x, enabled ? 253 : grid ? 250 : 247), '普通对象/网格优先级错误')
@@ -85,6 +99,7 @@ export async function frameSmoke(target, output) {
     samples.push({ enabled, grid, modifierSnapAndCrop: true })
   }
   for (const [handle, x, y, expected] of [['left', 220, 310, { x: 280, y: 180, w: 300, h: 260 }], ['bottom_right', 580, 440, { x: 220, y: 180, w: 420, h: 300 }]]) {
+    if (!stage(`第二下拖着走 ${handle}`)) continue
     before = await load('crop')
     await click({ x: 540, y: 440 }); await double({ x, y }, true)
     await pointer('mouseMove', { x: x + 60, y: y + 40 }); await pointer('mouseUp', { x: x + 60, y: y + 40 })
@@ -96,6 +111,7 @@ export async function frameSmoke(target, output) {
     await undo(before); samples.push({ handle, secondClickDrag: true })
   }
   for (const kind of ['fit', 'fit-rotated']) for (const [handle, [hx, hy]] of Object.entries(handles)) {
+    if (!stage(`${kind} ${handle}`)) continue
     before = await load(kind)
     const f = at(before, 'f'), a = world(before, 'a'), b = world(before, 'b')
     await click(point(f, 330, 260)); await until(async () => (await state()).selectedIds[0] === 'shape:f')

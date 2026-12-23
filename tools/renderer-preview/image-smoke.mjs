@@ -152,8 +152,15 @@ export async function imageImportSmoke(window, output, files) {
   const click = async (x, y) => { wc.sendInputEvent({ type: 'mouseMove', x, y }); for (const type of ['mouseDown', 'mouseUp']) wc.sendInputEvent({ type, x, y, button: 'left', clickCount: 1 }); await delay(80) }
   const key = async (keyCode, modifiers = []) => { for (const type of ['keyDown', 'keyUp']) wc.sendInputEvent({ type, keyCode, modifiers }); await delay(60) }
   const control = async id => {
-    const box = await evaluate(`(() => {const n=document.querySelector('[data-image-action="${id}"]'),b=n.getBoundingClientRect();return {x:Math.round(b.x+b.width/2),y:Math.round(b.y+b.height/2),disabled:n.disabled}})()`)
-    check(!box.disabled, `图片控件不可用：${id}`); await click(box.x, box.y)
+    const place = () => evaluate(`new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => {
+      const n = document.querySelector('[data-image-action="${id}"]'), b = n.getBoundingClientRect()
+      done({ x: Math.round(b.x + b.width / 2), y: Math.round(b.y + b.height / 2), disabled: n.disabled })
+    })))`)
+    // Where it stands still: a busy machine moves the controls some frames after the window's size changed (#883).
+    let box = await place()
+    for (let next; (next = await place()).x !== box.x || next.y !== box.y;) box = next
+    check(!box.disabled, `图片控件不可用：${id}`)
+    await click(box.x, box.y)
   }
   const stages = [], record = async label => { const value = await state(); stages.push({ label, state: value }); await writeFile(join(output, 'image-native.json'), JSON.stringify(stages, null, 2)); return value }
   // An import that failed shows its message before it has cleaned up (media-upload.js

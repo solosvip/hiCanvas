@@ -4,7 +4,7 @@ name: hiCanvas checks
 run-name: "${{ github.event_name == 'workflow_dispatch' && (inputs.try && format('试跑 {0}', inputs.try) || format('整轮 {0}', inputs.mode)) || '' }}"
 
 # The whole check, split over machines that run at once (#316, #328, #329): rules and build
-# on one, the tests in six shares, the native checks on twenty-seven Linux machines, three
+# on one, the tests in six shares, the native checks on twenty-seven Linux machines, five
 # at a time on each (#883), and those that only pass on a Mac on GitHub's Macs (#369), of
 # which it runs five at once, with forty machines in all. Some that run on Linux run on a
 # Mac too once a change is merged, and no pull request waits for them. A pull request's native
@@ -41,7 +41,7 @@ on:
         type: number
         default: 1
       lanes:
-        description: 试跑同时跑几项；不填就和整轮一样，三项
+        description: 试跑同时跑几项；不填就和整轮一样：Linux 五项，GitHub 的 Mac 两项
         type: string
         default: ''
 
@@ -137,9 +137,10 @@ jobs:
     timeout-minutes: 10
     env:
       NATIVE_WHERE: linux
-      # Three at a time on each: with the pages bundled one check leaves two thirds of its 4 cores idle; four at a
-      # time took as long in all and some were late for the board's own timers (#883).
-      NATIVE_LANES: '3'
+      # Five at a time on each: with the pages bundled and drawn by the processor one check leaves most of its 4 cores
+      # idle. The same 24 checks took 785 seconds in all four at a time, 657 five at a time, and longer again seven at a
+      # time (#883).
+      NATIVE_LANES: '5'
     strategy:
       fail-fast: false
       matrix:
@@ -426,7 +427,7 @@ jobs:
           TRY: ${{ inputs.try }}
           REPEAT: ${{ inputs.repeat }}
           # As many at a time as the whole round's machines run, unless told otherwise.
-          NATIVE_LANES: ${{ inputs.lanes || '3' }}
+          NATIVE_LANES: ${{ inputs.lanes || (runner.os == 'Linux' && '5' || '2') }}
       # A port taken all the same, by a connection open before the ports were kept out: say whose (#745).
       - if: failure() && runner.os == 'Linux'
         run: |

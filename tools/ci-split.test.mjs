@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { browsersFor, checkTimes, laneCount, nativeChecks, queueOrder, shard, timedShares, whereFor } from './run-native-checks.mjs'
+import { everyStage, stages } from './renderer-preview/native-part.mjs'
 import { selectNativeSuite } from './renderer-preview/native-suites.mjs'
 import { sectionsOf, smokeSections, smokeShare } from './renderer-preview/smoke-sections.mjs'
 import { englishParts, englishShare } from './ui-preview/english-parts.mjs'
@@ -44,7 +45,7 @@ test('真机检查：名字不重，检查文件都在，上云端的都有实�
   assert.deepEqual(Object.keys(localTimes).sort(), local.sort())
   // Every check script in the folder is one of them, or said why not.
   const files = readdirSync(new URL('./renderer-preview/', import.meta.url)).filter(name => name.endsWith('-check.mjs')).map(name => name.replace('-check.mjs', ''))
-  const used = new Set(nativeChecks.map(check => check.file)), parts = ['export', 'flatten', 'output']
+  const used = new Set(nativeChecks.map(check => check.file)), parts = ['output']
   assert.deepEqual(files.filter(name => !used.has(name) && !parts.includes(name)), [])
 })
 
@@ -66,18 +67,38 @@ test('默认几路：只有本机实测过能并排跑的才默认分路，核�
 })
 
 test('拆成几份的真机检查：份数从 1 数到总份数，每份都分得到东西，不会什么都不跑也算通过 (#321)', () => {
-  const groups = Map.groupBy(nativeChecks.filter(check => check.part && !check.merged), check => [check.file, ...check.args].join(' '))
-  // Suites shared sample by sample, and a check whose cases are shared one by one.
-  const byCase = ['text --command', 'focus'], suites = {
-    outlines: 'outlinesOnly', connection: 'connectionsOnly', 'text --typing': 'typingOnly', 'selection-semantics': 'selectionSemanticsOnly', theme: 'themeOnly',
+  const groups = Map.groupBy(nativeChecks.filter(check => check.part), check => [check.where, check.file, ...check.args].join(' '))
+  // Those that ask for their stages one by one, where a share that got none fails (native-part.mjs `stages`).
+  const staged = {
+    outlines: 'outlinesOnly', connection: 'connectionsOnly', 'text --typing': 'typingOnly', 'text --command': 'commandOnly', focus: 'focusOnly',
+    'selection-semantics': 'selectionSemanticsOnly', theme: 'themeOnly', details: 'detailsOnly', flatten: 'flattenOnly',
+    text: 'textEditingOnly', frame: 'framesOnly', laser: 'lasersOnly', snapping: 'snappingOnly',
   }
-  for (const [name, checks] of groups) {
-    const parts = checks.map(check => check.part.split('/').map(Number)), count = parts[0][1]
-    assert.deepEqual(parts, Array.from({ length: count }, (_, i) => [i + 1, count]), name)
-    if (timedShares[name]) for (let part = 1; part <= count; part++) assert.ok(timedShares[name].pieces(part, count).length > 0, `${name} 第 ${part} 份`)
-    else if (suites[name]) { const suite = selectNativeSuite({ [suites[name]]: true }); assert.ok(suite.shares && suite.samples.length >= count, name) }
-    else assert.ok(byCase.includes(name), `${name} 拆份方式没有登记`)
+  for (const [where, checks] of groups) {
+    const parts = checks.map(check => check.part.split('/').map(Number)), count = parts[0][1], name = where.slice(where.indexOf(' ') + 1)
+    assert.deepEqual(parts, Array.from({ length: count }, (_, i) => [i + 1, count]), where)
+    if (timedShares[name]) for (let part = 1; part <= count; part++) assert.ok(timedShares[name].pieces(part, count).length > 0, `${where} 第 ${part} 份`)
+    else if (staged[name]) {
+      const suite = selectNativeSuite({ [staged[name]]: true })
+      assert.deepEqual([suite.shares, suite.query], [true, null], where)
+    } else assert.equal(name, 'export', `${name} 拆份方式没有登记`)
   }
+})
+
+test('一段一段的检查：几份合起来正好是全部各段，不漏不重；分到一段都没有的那份报红，不拆就全走 (#883)', () => {
+  const walk = stage => ['甲', '乙', '丙', '丁', '戊'].filter(name => stage(name))
+  for (const count of [1, 2, 3, 5]) {
+    const shares = Array.from({ length: count }, (_, i) => {
+      const stage = stages('试', { part: i + 1, parts: count, mine: index => index % count === i }), went = walk(stage)
+      stage.done()
+      return went
+    })
+    assert.deepEqual(shares.flat().sort(), ['丁', '丙', '乙', '戊', '甲'].sort(), `${count} 份`)
+  }
+  const idle = stages('试', { part: 6, parts: 6, mine: index => index % 6 === 5 })
+  assert.deepEqual(walk(idle), [])
+  assert.throws(() => idle.done(), /试 只有 5 段，分成 6 份，第 6 份什么都没跑。/)
+  assert.deepEqual(walk(everyStage), ['甲', '乙', '丙', '丁', '戊'])
 })
 
 test('渲染总回归拆成几份：合起来正好是全部各段，不漏不重；不拆就是原来的整组 (#321)', () => {
@@ -88,12 +109,13 @@ test('渲染总回归拆成几份：合起来正好是全部各段，不漏不�
       const shares = Array.from({ length: count }, (_, i) => [...sectionsOf(i + 1, count)])
       assert.deepEqual(shares.flat().sort(), [...all].sort(), `${count} 份`)
     }
+    const opened = ({ manifest }) => [...manifest.counts, ...manifest.galleries].sort()
     delete process.env.HICANVAS_NATIVE_PART
-    assert.deepEqual(smokeShare(), { content: true, export: true, flatten: true, window: true, manifest: {} })
+    const whole = smokeShare()
+    assert.deepEqual([whole.content, whole.window, opened(whole)], [true, true, all.filter(id => id !== 'content').sort()])
     process.env.HICANVAS_NATIVE_PART = '2/3'
     const share = smokeShare(), mine = sectionsOf(2, 3)
-    assert.deepEqual([...share.manifest.counts.map(count => `count-${count}`), ...share.manifest.galleries].sort(), [...mine].filter(id => !['content', 'export', 'flatten'].includes(id)).sort())
-    assert.deepEqual([share.content, share.export, share.flatten], ['content', 'export', 'flatten'].map(id => mine.has(id)))
+    assert.deepEqual([share.content, opened(share)], [mine.has('content'), [...mine].filter(id => id !== 'content').sort()])
   } finally { if (saved === undefined) delete process.env.HICANVAS_NATIVE_PART; else process.env.HICANVAS_NATIVE_PART = saved }
 })
 
@@ -107,11 +129,11 @@ test('单元测试：几份合起来正好是全部测试文件，不漏不重',
 })
 
 test('在 Linux 上跑、又要看 Mac 字体的检查：合并后在 Mac 上再跑一遍，PR 不等它们（#883）', () => {
-  const later = nativeChecks.filter(check => check.merged), plain = ({ file, args, part }) => ({ file, args, part })
+  const later = nativeChecks.filter(check => check.merged), plain = ({ file, args }) => [file, ...args].join(' ')
   assert.ok(later.length > 0)
   for (const check of later) {
-    const first = nativeChecks.find(other => `${other.id}-mac` === check.id)
-    assert.deepEqual([check.where, first.where, first.merged, plain(check)], ['mac', 'linux', undefined, plain(first)], check.id)
+    assert.deepEqual([check.where, check.id.endsWith('-mac')], ['mac', true], check.id)
+    assert.ok(nativeChecks.some(other => other.where === 'linux' && !other.merged && plain(other) === plain(check)), check.id)
   }
   const none = mkdtempSync(join(tmpdir(), 'no-records-')), runner = fileURLToPath(new URL('./run-native-checks.mjs', import.meta.url))
   const listed = (...more) => {
@@ -150,7 +172,7 @@ test('CI 跑的就是完整检查的全部：护栏、规则与构建、每一�
     + '${NATIVE_LANES:+--lanes $NATIVE_LANES}\n'))
   // Several at a time on each machine, by what its cores hold (#733, #883).
   assert.match(job('native-mac'), /\n\s+NATIVE_LANES: '2'\n/)
-  assert.match(job('native'), /\n\s+NATIVE_LANES: '3'\n/)
+  assert.match(job('native'), /\n\s+NATIVE_LANES: '5'\n/)
   assert.equal(job('native').split('NATIVE_SHARE: ${{ matrix.part }}/${{ strategy.job-total }}\n').length, 3, '挑的和跑的是同一份')
   assert.ok(job('native').includes('NATIVE_IDS: ${{ steps.pick.outputs.ids }}\n'), '挑出的名字经环境变量传，不拼进命令')
   assert.match(job('native'), /\n\s+runs-on: ubuntu-latest\n[\s\S]*\n\s+NATIVE_WHERE: linux\n[\s\S]*\n\s+steps: &native-steps\n/)
@@ -251,10 +273,10 @@ test('WebKit 只装在要用它的机器上，经 install-webkit.mjs（Linux 连
   // What lays words out with a Mac's fonts or holds pixels to its drawing is on GitHub's Macs, made like the one the
   // work is done on (#733, #754), after a merge; a pull request has it from Linux (#883, #893), the interface's parts held
   // to the old one's readings too (#716, #886). Nothing is left for the Mac that does the work.
-  const drawn = ['renderer-smoke', 'outlines', 'details', 'text']
-  const lays = nativeChecks.filter(check => drawn.includes(check.id.replace(/-mac$/, '').replace(/-\d+$/, '')))
-  assert.ok(lays.length === 22 && lays.every(check => check.where === (check.merged ? 'mac' : 'linux')))
-  assert.equal(lays.filter(check => check.merged).length, 11)
+  for (const name of ['renderer-smoke', 'outlines', 'details', 'text', 'export', 'flatten', 'controls']) {
+    const all = nativeChecks.filter(check => check.id.replace(/-mac$/, '').replace(/-\d+$/, '') === name)
+    assert.deepEqual([...new Set(all.map(check => `${check.merged ? '合并后' : '每次'} ${check.where}`))].sort(), ['合并后 mac', '每次 linux'], name)
+  }
   const held = nativeChecks.filter(check => ['ui-kit', 'toolbar', 'readings'].includes(check.file))
   assert.ok(held.length === 46 && held.every(check => check.browser === 'webkit' && check.where === (check.merged ? 'mac' : 'linux')))
   assert.deepEqual(nativeChecks.filter(check => check.where === 'mac' && !check.merged).map(check => check.id), ['video', 'video-frames', 'film-export'])
@@ -291,7 +313,7 @@ test('试跑 (#345)：手动点名几项真机检查，只开一台试跑机器�
   assert.match(trial, new RegExp(/for i in \$\(seq "\$REPEAT"\); do[\s\S]*\n\s+/.source +
     /node tools\/run-native-checks\.mjs --only "\$TRY" \$\{NATIVE_LANES:\+--lanes \$NATIVE_LANES\} \|\| exit 1\n/.source))
   // A trial runs as many at a time as the round's own machines do (#733), or as told.
-  assert.match(trial, /NATIVE_LANES: \$\{\{ inputs\.lanes \|\| '3' \}\}\n/)
+  assert.match(trial, /NATIVE_LANES: \$\{\{ inputs\.lanes \|\| \(runner\.os == 'Linux' && '5' \|\| '2'\) \}\}\n/)
   assert.match(trial, /TRY: \$\{\{ inputs\.try \}\}\n\s+REPEAT: \$\{\{ inputs\.repeat \}\}\n/, '点名经环境变量传，不拼进命令')
   assert.match(trial, /- if: always\(\)\n\s+uses: actions\/upload-artifact@v7\n\s+with:\n\s+name: try\n\s+path: \.scratch\n/)
   assert.match(workflow, /group: checks-\$\{\{ github\.ref \}\}\$\{\{ inputs\.try && format\('-try-\{0\}-\{1\}', inputs\.runner, inputs\.try\) \|\| '' \}\}\n/, 'Linux 和 Mac 的试跑可以同时跑')

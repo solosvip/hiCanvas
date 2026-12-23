@@ -2,9 +2,9 @@ import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 
-// All edits use real Electron pointer/key events. Page script only reads the
-// public preview state / DOM, focuses the canvas, or sets the public camera.
-export async function snappingSmoke(target, output) {
+// All edits use real pointer/key events. Page script only reads the public preview state / DOM, focuses the canvas, or
+// sets the public camera. Each stage from a board of its own (#883).
+export async function snappingSmoke(target, output, stage) {
   const contents = target.webContents,
     samples = [];
   const evaluate = code => contents.executeJavaScript(code);
@@ -69,7 +69,6 @@ export async function snappingSmoke(target, output) {
     check((await state()).snappingPreferences.enabled === enabled, '吸附偏好没有传到会话');
     check((await state()).snappingPreferences.grid === grid, '网格偏好没有传到会话');
   }
-  const pump = setInterval(() => contents.invalidate(), 30);
   let attached = false;
   try {
     contents.debugger.attach('1.3');
@@ -77,12 +76,17 @@ export async function snappingSmoke(target, output) {
     await contents.debugger.sendCommand('Emulation.setFocusEmulationEnabled', {
       enabled: true
     });
-    const overlayContract = await evaluate("import('/tools/renderer-preview/snapping-probe.js').then(module=>module.snappingOverlayProbe())");
+    let overlayContract, s;
+    if (stage('提示线怎么画')) {
+      await load()
+      overlayContract = await evaluate("import('/tools/renderer-preview/snapping-probe.js').then(module=>module.snappingOverlayProbe())")
+    }
     for (const zoom of [.5, 1, 2]) for (const offset of [8, 9]) {
+      if (!stage(`移动 ${zoom} 差 ${offset}`)) continue;
       await load('move', zoom);
       await mouse('mouseDown', 460 * zoom, 345 * zoom);
       await mouse('mouseMove', 330 * zoom + offset, 345 * zoom);
-      let s = await until(s => s.mode === 'dragging', '开始移动');
+      s = await until(s => s.mode === 'dragging', '开始移动');
       check(Math.abs(moving(s).x - (offset === 8 ? 300 : 300 + offset / zoom)) < 1e-6, `移动阈值错误：${zoom}/${offset}`);
       check(Boolean(guides(s).length) === (offset === 8), '移动提示线与吸附状态不符');
       if (offset === 8) {
@@ -100,48 +104,50 @@ export async function snappingSmoke(target, output) {
       check(moving(s).x === 430, '吸附移动未整次撤销');
       await remember(`move-${zoom}-${offset}-save-undo`);
     }
-    await load();
-    await mouse('mouseDown', 460, 345);
-    await mouse('mouseMove', 333, 345);
-    check(moving(await state()).x === 300, '修饰键前没有吸附');
-    contents.sendInputEvent({
-      type: 'keyDown',
-      keyCode: 'Meta',
-      modifiers: ['meta']
-    });
-    await delay(60);
-    check(moving(await state()).x === 303, '原生Command按下未临时反转');
-    contents.sendInputEvent({
-      type: 'keyUp',
-      keyCode: 'Meta',
-      modifiers: []
-    });
-    await delay(60);
-    check(moving(await state()).x === 300, '原生Command释放未恢复吸附');
-    await key('Escape');
-    await mouse('mouseUp', 333, 345);
-    check(moving(await state()).x === 430 && (await state()).revision === '0' && !guides(await state()).length, '取消未恢复对象或清理提示线');
-    await remember('modifier-live-cancel');
-    await load('move', 1, false);
-    await mouse('mouseDown', 460, 345);
-    await mouse('mouseMove', 333, 345);
-    check(moving(await state()).x === 303, '关闭偏好仍吸附');
-    await mouse('mouseMove', 333, 345, ['meta']);
-    check(moving(await state()).x === 300, '关闭偏好时Command未临时启用');
-    await key('Escape');
-    await mouse('mouseUp', 333, 345);
-    await remember('disabled-inversion');
-    await load('gap');
-    await mouse('mouseDown', 740, 390);
-    await mouse('mouseMove', 603, 280);
-    let s = await state();
-    check(moving(s).x === 560 && moving(s).y === 240, '等间距或行对齐错误');
-    check(guides(s).some(g => g.lines.some(l => l.gap)) && (await evaluate("document.querySelectorAll('[data-snap-tick]').length")) >= 2, '缺少等间距测量线或中点刻度');
-    await writeFile(join(output, 'equal-gap.png'), (await contents.capturePage()).toPNG());
-    await mouse('mouseUp', 603, 280);
-    await until(s => s.revision === '1', '等间距保存');
-    await remember('equal-gap');
+    if (stage('按着 Command 反过来')) {
+      await load()
+      await mouse('mouseDown', 460, 345)
+      await mouse('mouseMove', 333, 345)
+      check(moving(await state()).x === 300, '修饰键前没有吸附')
+      contents.sendInputEvent({ type: 'keyDown', keyCode: 'Meta', modifiers: ['meta'] })
+      await delay(60)
+      check(moving(await state()).x === 303, '原生Command按下未临时反转')
+      contents.sendInputEvent({ type: 'keyUp', keyCode: 'Meta', modifiers: [] })
+      await delay(60)
+      check(moving(await state()).x === 300, '原生Command释放未恢复吸附')
+      await key('Escape')
+      await mouse('mouseUp', 333, 345)
+      check(moving(await state()).x === 430 && (await state()).revision === '0' && !guides(await state()).length, '取消未恢复对象或清理提示线')
+      await remember('modifier-live-cancel')
+    }
+    if (stage('关着吸附')) {
+      await load('move', 1, false)
+      await mouse('mouseDown', 460, 345)
+      await mouse('mouseMove', 333, 345)
+      check(moving(await state()).x === 303, '关闭偏好仍吸附')
+      await mouse('mouseMove', 333, 345, ['meta'])
+      check(moving(await state()).x === 300, '关闭偏好时Command未临时启用')
+      await key('Escape')
+      await mouse('mouseUp', 333, 345)
+      await remember('disabled-inversion')
+    }
+    if (stage('等间距')) {
+      await load('gap')
+      await mouse('mouseDown', 740, 390)
+      await mouse('mouseMove', 603, 280)
+      s = await state()
+      check(moving(s).x === 560 && moving(s).y === 240, '等间距或行对齐错误')
+      check(
+        guides(s).some(g => g.lines.some(l => l.gap)) && (await evaluate("document.querySelectorAll('[data-snap-tick]').length")) >= 2,
+        '缺少等间距测量线或中点刻度',
+      )
+      await writeFile(join(output, 'equal-gap.png'), (await contents.capturePage()).toPNG())
+      await mouse('mouseUp', 603, 280)
+      await until(s => s.revision === '1', '等间距保存')
+      await remember('equal-gap')
+    }
     for (const zoom of [.5, 1, 2]) for (const offset of [8, 9]) {
+      if (!stage(`缩放 ${zoom} 差 ${offset}`)) continue;
       await load('resize', zoom);
       await click(175 * zoom, 230 * zoom);
       await mouse('mouseDown', 250 * zoom, 230 * zoom);
@@ -157,6 +163,7 @@ export async function snappingSmoke(target, output) {
       await remember(`resize-${zoom}-${offset}-save-undo`);
     }
     for (const zoom of [.5, 1, 2]) {
+      if (!stage(`网格里移动 ${zoom}`)) continue;
       await load('grid', zoom, false, true);
       await mouse('mouseDown', 130 * zoom, 130 * zoom); await mouse('mouseMove', 177 * zoom, 163 * zoom);
       s = await state(); check(moving(s).x === 150 && moving(s).y === 140, `网格移动坐标错误：${zoom}`);
@@ -171,6 +178,7 @@ export async function snappingSmoke(target, output) {
       await remember(`grid-move-${zoom}-save-undo`);
     }
     for (const enabled of [false, true]) {
+      if (!stage(`网格和对象谁先${enabled ? '，开着吸附' : ''}`)) continue;
       await load('grid-priority', 1, enabled, true);
       await mouse('mouseDown', 460, 345); await mouse('mouseMove', 339, 345);
       check(moving(await state()).x === (enabled ? 303 : 310), '更近网格抢走对象吸附');
@@ -183,6 +191,7 @@ export async function snappingSmoke(target, output) {
       await remember(`grid-priority-${enabled}-cancel`);
     }
     for (const zoom of [.5, 1, 2]) for (const enabled of [false, true]) {
+      if (!stage(`网格里缩放 ${zoom}${enabled ? '，开着吸附' : ''}`)) continue;
       await load('grid-resize', zoom, enabled, true); await click(175 * zoom, 230 * zoom);
       await mouse('mouseDown', 250 * zoom, 230 * zoom); await mouse('mouseMove', 387 * zoom, 230 * zoom);
       check(moving(await state()).w === (enabled && zoom !== 2 ? 283 : 290), `网格缩放顺序或对象半径错误：${zoom}/${enabled}`);
@@ -192,6 +201,7 @@ export async function snappingSmoke(target, output) {
       await remember(`grid-resize-${zoom}-${enabled}-save-undo`);
     }
     for (const constrained of ['centre', 'uniform']) {
+      if (!stage(`网格里缩放 ${constrained}`)) continue;
       await load('grid-resize', 1, false, true); await click(175, 230);
       const centre = constrained === 'centre', modifiers = [centre ? 'alt' : 'shift'];
       await mouse('mouseDown', 250, centre ? 230 : 280);
@@ -205,19 +215,30 @@ export async function snappingSmoke(target, output) {
       check(moving(await state()).w === 150, '网格约束未整次撤销');
       await remember(`grid-${constrained}-save-undo`);
     }
-    await load('grid', 1, false, true); await click(130, 130);
-    contents.sendInputEvent({ type: 'keyDown', keyCode: 'Right' }); await delay(60);
-    s = await state();
-    check(moving(s).x === 113 && s.revision === '0', `网格微移未预览10单位或提前保存：${JSON.stringify(s)}`);
-    contents.sendInputEvent({ type: 'keyUp', keyCode: 'Right' }); await until(s => s.revision === '1', '网格微移保存');
-    contents.sendInputEvent({ type: 'keyDown', keyCode: 'Shift', modifiers: ['shift'] }); await key('Down', ['shift']);
-    contents.sendInputEvent({ type: 'keyUp', keyCode: 'Shift' }); await until(s => s.revision === '2', '网格Shift微移保存');
-    check(moving(await state()).y === 157, '网格实体Shift微移未保留偏移并移动50单位');
-    await key('Z', ['meta']); await until(s => s.revision === '3', '网格Shift微移撤销');
-    check(moving(await state()).y === 107, '网格微移未整次撤销'); await remember('grid-nudge-10-50');
-    await load('grid', 1, false, false);
-    check((await evaluate("document.querySelectorAll('[data-overlay-kind=grid]').length")) === 0, '关闭网格仍绘制点阵');
-    await remember('grid-disabled');
+    if (stage('网格里用方向键')) {
+      await load('grid', 1, false, true)
+      await click(130, 130)
+      contents.sendInputEvent({ type: 'keyDown', keyCode: 'Right' })
+      await delay(60)
+      s = await state()
+      check(moving(s).x === 113 && s.revision === '0', `网格微移未预览10单位或提前保存：${JSON.stringify(s)}`)
+      contents.sendInputEvent({ type: 'keyUp', keyCode: 'Right' })
+      await until(s => s.revision === '1', '网格微移保存')
+      contents.sendInputEvent({ type: 'keyDown', keyCode: 'Shift', modifiers: ['shift'] })
+      await key('Down', ['shift'])
+      contents.sendInputEvent({ type: 'keyUp', keyCode: 'Shift' })
+      await until(s => s.revision === '2', '网格Shift微移保存')
+      check(moving(await state()).y === 157, '网格实体Shift微移未保留偏移并移动50单位')
+      await key('Z', ['meta'])
+      await until(s => s.revision === '3', '网格Shift微移撤销')
+      check(moving(await state()).y === 107, '网格微移未整次撤销')
+      await remember('grid-nudge-10-50')
+    }
+    if (stage('关着网格')) {
+      await load('grid', 1, false, false)
+      check((await evaluate("document.querySelectorAll('[data-overlay-kind=grid]').length")) === 0, '关闭网格仍绘制点阵')
+      await remember('grid-disabled')
+    }
     await writeFile(join(output, 'snapping.json'), JSON.stringify({
       samples,
       nativeInput: true
@@ -228,7 +249,6 @@ export async function snappingSmoke(target, output) {
       nativeInput: true
     };
   } finally {
-    clearInterval(pump);
     if (attached && contents.debugger.isAttached()) contents.debugger.detach();
   }
 }

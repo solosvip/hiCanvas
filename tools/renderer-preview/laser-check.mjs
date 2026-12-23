@@ -4,9 +4,10 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createHash } from 'node:crypto'
 import { startInteractionPreview } from './service.mjs'
+import { partFolder } from './native-part.mjs'
 import { runWebKitSuite } from './webkit-suite.mjs'
 
-const root = fileURLToPath(new URL('../../', import.meta.url)), output = join(root, '.scratch/laser-smoke')
+const root = fileURLToPath(new URL('../../', import.meta.url)), output = partFolder(join(root, '.scratch/laser-smoke'))
 await mkdir(output, { recursive: true })
 const files = ['engine/interaction/laser.js', 'engine/interaction/pointer-trail.js', 'engine/interaction/eraser.js', 'engine/interaction/index.js',
   'engine/interaction/shortcuts.js', 'renderer/laser-overlay.js', 'renderer/trail-overlay.js', 'renderer/eraser-overlay.js', 'renderer/overlays.js',

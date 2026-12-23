@@ -441,16 +441,20 @@ export function electronPage(page) {
         return commands[method](params)
       }),
     },
+    // The page's size, in its turn: what is asked after it is asked of a page that has it (#883).
+    resize: (width, height) => queue(() => page.setViewportSize({ width, height })),
     // Settles once everything asked so far is done.
     settled: () => queue(() => {}),
   }
 }
 
-// Playwright's WebKit, from its cache (see the top).
+// Playwright's WebKit, from its cache (see the top). On Linux the pages are drawn by the processor itself: the cloud's
+// machines have no graphics card, and going through a graphics library that imitates one cost half as much again (#883).
+const byProcessor = { WEBKIT_SKIA_ENABLE_CPU_RENDERING: '1', LP_NUM_THREADS: '1' }
 export async function launchWebKit() {
   process.env.PLAYWRIGHT_BROWSERS_PATH ||= browserCache()
   const { webkit } = await import('playwright-core')
-  return webkit.launch()
+  return webkit.launch(process.platform === 'linux' ? { env: { ...process.env, ...byProcessor } } : {})
 }
 
 // A page of its own on `browser` (its own storage, as each Electron window had its own partition),
