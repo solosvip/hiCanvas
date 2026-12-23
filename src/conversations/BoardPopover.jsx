@@ -45,7 +45,8 @@ export function BoardPopover({ anchor, currentId = null, onClose, beforeNavigate
     try {
       await action()
     } catch (e) {
-      setError(e)
+      // Asked whether to leave and told no (save-guard.js): nothing went wrong.
+      if (!e?.stayed) setError(e)
     } finally {
       setBusy(false)
     }

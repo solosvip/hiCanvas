@@ -1,7 +1,7 @@
 import { react } from '@tldraw/state'
 import { createPersistenceFeedback } from '../persistenceFeedback.js'
 import { offerNavigationGuard } from '../canvasNavigation.js'
-import { appError, appSaid, describe } from '../app-language.js'
+import { appError, appSaid, appWords, describe } from '../app-language.js'
 import { followLanguage } from './language.js'
 
 // While something is not saved, the old app's notice and its 「重试保存」 button
@@ -14,6 +14,7 @@ import { followLanguage } from './language.js'
 // window asks first while anything is unsaved (beforeunload); the desktop app's
 // window.hiCanvasPrepareNavigation waits for the board to be saved before it switches boards or
 // closes, and refuses while it is not; the board menu waits the same way (prepareNavigation, #446).
+// An export under way would be broken off by leaving (#907): once all is saved, that is asked about.
 const RETRY_AFTER_MS = 500
 // A service that answers every save with an error is not asked twice a second for ever: after
 // each retry that fails, the next waits twice as long, up to this.
@@ -26,15 +27,23 @@ export const noticeShows = runtime => runtime.pending !== null && runtime.lastEr
 // `session` is the editor runtime; the notice goes into `notices`, in the 界面语言 `language()`, said
 // again as it changes; `onRetry` saves the selection,
 // the view and a page's edited words again at once; `alsoUnsaved()` says whether a page's edited words
-// are not saved yet. Returns { report(kind, error), dispose }: `report` hears how the selection
+// are not saved yet, `exporting()` whether an export is under way. Returns { report(kind, error), dispose }: `report` hears how the selection
 // ('selection'), view ('view') and edited page ('html') saves go, an error while one fails, null once
 // saved; a page's error is said in the notice, as the old one's.
-export function guardSaves({ host, notices = host, session, onRetry = () => {}, alsoUnsaved = () => false, language = () => 'zh-cn' }) {
+export function guardSaves({
+  host, notices = host, session, onRetry = () => {}, alsoUnsaved = () => false, exporting = () => false, language = () => 'zh-cn',
+}) {
   const view = host.ownerDocument.defaultView
   let timer = null, retries = 0, disposed = false
+  // Said leave in the box below: the browser's own question on the way out is not put on top of it,
+  // until something else is done on the page (a board's delete asks first, and may be called off).
+  let leaving = false
+  const stayed = () => { leaving = false }
+  const acts = ['pointerdown', 'keydown']
+  for (const type of acts) view.addEventListener(type, stayed, true)
   const unsaved = () => {
     const { pending, isSubmitting, isGestureActive } = session.state.get()
-    return pending !== null || isSubmitting || isGestureActive || alsoUnsaved()
+    return pending !== null || isSubmitting || isGestureActive || alsoUnsaved() || !leaving && exporting()
   }
   // Only work kept because the service did not answer is sent again; work that no longer fits
   // the server's version waits for the backup first (#398).
@@ -65,9 +74,20 @@ export function guardSaves({ host, notices = host, session, onRetry = () => {}, 
   })
   // Read as it is by those outside the host (the desktop shell, the board menu: #546, #541), what
   // refuses is said in the 界面语言 now; its wording stays on it, to be said again where it is shown.
-  const prepareNavigation = () => waitForSaves().catch(error => {
+  // The shell, which asks in a box of its own with buttons that say what they do, passes `asked`
+  // and is handed the words; the board menu has the page ask.
+  const prepareNavigation = ({ asked = false } = {}) => waitForSaves().catch(error => {
     throw Object.assign(new Error(describe(error, language()), { cause: error }), { code: error.code, wording: error.wording })
-  })
+  }).then(() => askToLeave(asked))
+  // Saying no is not a failure: whoever asked hears `stayed` and shows nothing.
+  function askToLeave(asked) {
+    if (!exporting()) return undefined
+    const { message, leave, stay } = appWords(language()).exports.leaving
+    if (asked) return { message, leave, stay }
+    if (!view.confirm(message)) throw Object.assign(new Error(message), { stayed: true })
+    leaving = true
+    return undefined
+  }
   async function waitForSaves() {
     await session.whenIdle()
     if (unanswered()) {
@@ -95,6 +115,7 @@ export function guardSaves({ host, notices = host, session, onRetry = () => {}, 
       clearTimeout(timer)
       feedback.dispose()
       withdraw()
+      for (const type of acts) view.removeEventListener(type, stayed, true)
     },
   }
 }

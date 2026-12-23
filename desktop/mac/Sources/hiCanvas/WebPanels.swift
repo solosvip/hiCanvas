@@ -58,6 +58,16 @@ import WebKit
     nil
   }
 
+  /// Whether the person leaves although the page says something would be broken off (#907): its
+  /// words on the two buttons, Escape the one that stays.
+  func leaves(_ question: LeaveQuestion) async -> Bool {
+    let alert = NSAlert()
+    alert.messageText = question.message
+    alert.addButton(withTitle: question.leave)
+    alert.addButton(withTitle: question.stay).keyEquivalent = "\u{1b}"
+    return await first(alert)
+  }
+
   private func ask(_ message: String, cancel: Bool) async -> Bool {
     let alert = NSAlert()
     alert.messageText = message
@@ -65,6 +75,11 @@ import WebKit
       alert.addButton(withTitle: words.ok)
       if cancel { alert.addButton(withTitle: words.cancel) }
     }
+    return await first(alert)
+  }
+
+  // Whether its first button was pressed, asked on the window when there is one.
+  private func first(_ alert: NSAlert) async -> Bool {
     guard let window else { return alert.runModal() == .alertFirstButtonReturn }
     return await alert.beginSheetModal(for: window) == .alertFirstButtonReturn
   }

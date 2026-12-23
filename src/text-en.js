@@ -84,6 +84,15 @@ export const appTextEn = Object.freeze({
     'editorial-story': ['Editorial Story', 'Storyboarded scenes and paper collage'], 'data-flow': ['Data Flow', 'Particles, paths and data visuals'],
   }),
   slidesExport: Object.freeze({ lang: 'en', untitled: 'AI Slides', pages: 'Page Controls', previous: 'Previous Page', next: 'Next Page' }),
+  exports: Object.freeze({
+    web: 'Web page', film: 'Film', slides: 'Slides', done: kind => `${kind} exported`, failed: kind => `${kind} export failed`,
+    online: (name, addresses) => {
+      const needs = addresses.length === 1 ? 'resource needs' : 'resources need'
+      return `${name}; ${addresses.length} online ${needs} a connection: ${list(addresses)}`
+    },
+    unexplained: 'Try again.',
+    leaving: Object.freeze({ message: 'An export is under way, and leaving now would break it off. Leave anyway?', leave: 'Leave', stay: 'Cancel' }),
+  }),
   requests: Object.freeze({
     failed: 'Board task not finished', done: 'Board task finished', waiting: 'Waiting for the Agent to connect', working: 'The Agent is working on it',
     sent: 'Board request sent', waitingHint: 'The request is saved in this conversation. Have the Agent reconnect to this board from REX to carry on.',

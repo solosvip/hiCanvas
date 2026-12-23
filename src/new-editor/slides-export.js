@@ -61,7 +61,7 @@ export function createSlidesExport({
       for (const [index, shape] of pages.entries()) {
         await save({ dataUrl: await pngUrl(shape, signal), fileName: pageName(index, 'png'), mimeType: 'image/png' }, index === 0)
       }
-      return {}
+      return { directoryName }
     }
     if (pages.length > most.pages) throw appError('slidesTooMany', [most.pages])
     // Page by page, each packed and saved before the next is read (#874): however many there are, one is held at a time.
@@ -90,6 +90,6 @@ export function createSlidesExport({
     const player = cowartSlidesPlayerHtml(directoryName, files, playerScript, said)
     try { await save({ dataUrl: textUrl(player, 'text/html'), fileName: 'Play.html', mimeType: 'text/html' }) }
     catch (error) { throw signal?.aborted ? error : appError('slidesNotPlayable', [directoryName, error], { cause: error }) }
-    return { online: [...online].sort() }
+    return { directoryName, online: [...online].sort() }
   }
 }
