@@ -37,17 +37,17 @@ export async function embedRelayFrame(source,{fetcher=globalThis.fetch}={}) {
   try { return embedRelayUrl(source,(await askStartup(fetcher)).contentHost.port)??source }
   catch { return source }
 }
-export async function loadGeneratedFrame(html,{sourceUrl,conversationId,directUrl,originalHtml,signal,fetcher=globalThis.fetch,onInvalidated}={}) {
+// `forExport`: a film whose frames are drawn one by one from it (server/content-host.mjs).
+export async function loadGeneratedFrame(html,{sourceUrl,conversationId,directUrl,forExport,signal,fetcher=globalThis.fetch,onInvalidated}={}) {
   await readStartup(fetcher)
   signal?.throwIfAborted()
-  if(originalHtml!==undefined)html=originalHtml
   if(directUrl){
     if(!/^data:text\/html(?:;[^,]*)?,/i.test(directUrl))throw renderFault('content-host', 'The inline page address is not valid.')
     html=await(await fetcher(directUrl,{signal})).text()
   }
   const sourcePath=sourceUrl&&new URL(sourceUrl,'http://cowart.local').pathname
   conversationId ||= sourcePath?.match(/^\/c\/([^/]+)\//)?.[1] || (sourcePath?'legacy':new URLSearchParams(globalThis.location?.search).get('conversation')) || 'legacy'
-  return loadFrame({html,sourceUrl,conversationId},{signal,fetcher,onInvalidated})
+  return loadFrame({html,sourceUrl,conversationId,forExport},{signal,fetcher,onInvalidated})
 }
 // `language`: the 界面语言 the Gist page's own words are in (loading, failed), as the board's at the
 // time it is loaded (#571); without one, 简体中文.

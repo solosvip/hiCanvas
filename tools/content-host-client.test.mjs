@@ -122,11 +122,14 @@ test('旧全局素材来源不跟随当前画板参数',async t=>{
   await frame.dispose()
 })
 
-test('发布未水合原文，保留本机图片地址供实例资源授权',async()=>{
-  const original='<img src="/c/synthetic/assets/a.png">',hydrated='<img src="data:image/png;base64,AA==">'
-  const on=transport(),frame=await loadGeneratedFrame(hydrated,{originalHtml:original,fetcher:on.fetcher})
-  assert.equal(JSON.parse(on.calls.find(call=>call.method==='POST').body).html,original)
-  await frame.dispose()
+test('网页照原文登记，图片地址留给内容宿主；只有导出影片时说明要逐格画（#859）',async()=>{
+  const html='<img src="/c/synthetic/assets/a.png">'
+  for(const [options,forExport] of [[{},undefined],[{forExport:true},true]]){
+    const on=transport(),frame=await loadGeneratedFrame(html,{...options,fetcher:on.fetcher})
+    const body=JSON.parse(on.calls.find(call=>call.method==='POST').body)
+    assert.deepEqual([body.html,body.forExport],[html,forExport])
+    await frame.dispose()
+  }
 })
 
 test('缺失或损坏启动描述及旧服务器均明确失败，绝不降级为同源加载',async()=>{

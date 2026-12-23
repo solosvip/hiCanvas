@@ -1,8 +1,11 @@
-import { createElement as h, useEffect, useReducer, useRef } from 'react'
+import { createElement as h, useEffect, useMemo, useReducer, useRef } from 'react'
+import { computed } from '@tldraw/state'
 import { useValue } from '@tldraw/state-react'
 import { BackgroundLayer } from './backgrounds.js'
 import { Children, drawings } from './shapes.js'
 import { outlineRest } from './text-outline.js'
+import { layersOf, levelsOf, paintBands, sameBands, sameLevels } from './paint-bands.js'
+import { createPaintReach } from './paint-reach.js'
 
 // The board's world under the camera. WebKit lays the page out and paints everything in sight again
 // for each change of a transform that has no layer of its own: about 35 ms a frame with 5000 shapes,
@@ -32,8 +35,60 @@ export const isHeavy = children => {
   return false
 }
 
+// The bands as they stand in the page: in the order the board painted them when it opened, and never moved
+// after (a node that moved would load its page anew); a new one goes in after the one painted just before it.
+// The first, with the bottom of the board, stays first, and reading and Tab keep their order.
+export function standing(order, list) {
+  const present = new Set(list.map(band => band.key)), next = order.filter(key => present.has(key))
+  list.forEach(({ key }, i) => { if (!next.includes(key)) next.splice(i ? next.indexOf(list[i - 1].key) + 1 : 0, 0, key) })
+  return next
+}
+
+const uncut = Object.freeze([{ key: 'below' }])
+// The bands of the page, and apart from them the list of bands, which changes only when the cut does. How high up each
+// shape goes is asked by itself: of something dragged at every frame, and the answer is seldom another one.
+export function cutSignals(scene) {
+  const layers = layersOf(scene.store), reach = createPaintReach(scene)
+  const levels = computed('paint levels', () => {
+    const isLayer = layers()
+    return isLayer ? levelsOf(scene.ids, isLayer, scene.pageId, reach) : null
+  }, { isEqual: sameLevels })
+  const bands = computed('paint bands', () => {
+    const isLayer = layers()
+    return isLayer ? paintBands(scene.ids, isLayer, scene.pageId, levels.get()) : null
+  })
+  return { bands, list: computed('paint band list', () => bands.get()?.bands ?? uncut, { isEqual: sameBands }) }
+}
+function useBands(scene) {
+  const signals = useMemo(() => cutSignals(scene), [scene])
+  return [signals.bands, useValue(signals.list)]
+}
+
+const corner = Object.freeze({ position: 'absolute', left: 0, top: 0 })
+
+// One cut of the board: its bands, each above the one before by its zIndex. Each but the bottom of the board is
+// made a layer and has no transform, so that what is in it is drawn into it at the size it shows. A shape with a
+// cut of its own (paint-bands.js) is a box with that inside, faded here for all of them.
+function Bands({ scene, list, world, bottom, ...drawing }) {
+  const order = useRef([]), depths = new Map(list.map((one, depth) => [one.key, depth]))
+  order.current = standing(order.current, list)
+  return order.current.map(key => {
+    const depth = depths.get(key), { bands: inside } = list[depth], raised = depth || !bottom
+    if (inside) return h(Box, { key, scene, id: key, depth }, h(Bands, { scene, list: inside, world, ...drawing }))
+    return h('div', { key, 'data-renderer-band': key, style: { ...corner, ...(raised && { zIndex: depth, willChange: 'transform' }) } },
+      h('div', { 'data-renderer-world': '', style: world },
+        key === 'below' && h(BackgroundLayer, { scene, drawings }), h(Children, { scene, parentId: scene.pageId, band: key, ...drawing })))
+  })
+}
+
+function Box({ scene, id, depth, children }) {
+  const opacity = useValue('box opacity', () => scene.eraserPreview.opacity(id, scene.store.get(id)?.opacity ?? 1), [scene, id])
+  return h('div', { 'data-renderer-box': id, style: { ...corner, zIndex: depth, opacity } }, children)
+}
+
 export function CanvasWorld({ scene, camera }) {
   const now = useValue(camera), heavy = useValue('many shapes', () => isHeavy(scene.children.get()), [scene])
+  const [bands, list] = useBands(scene)
   const last = useRef(now), [, drawAgain] = useReducer(count => count + 1, 0)
   if (!heavy || !reaches(last.current, now)) last.current = now
   const drawn = last.current, place = carried(drawn, now, globalThis.devicePixelRatio || 1)
@@ -44,8 +99,15 @@ export function CanvasWorld({ scene, camera }) {
   }, [place, now])
   // A 2D camera lets static siblings share their paint layer. Zero-depth 3D
   // can promote a shape and overlapping siblings; records stay unchanged.
-  const { x, y, z } = drawn, style = { position: 'absolute', left: 0, top: 0, transformOrigin: '0 0' }
-  return h('div', { 'data-renderer-carrier': '', style: { ...style, ...(heavy && { willChange: 'transform', transform: place ?? 'none' }) } },
-    h('div', { 'data-renderer-world': '', style: { ...style, transform: `scale(${z}) translate(${x}px, ${y}px)` } },
-      h(BackgroundLayer, { scene, drawings }), h(Children, { scene, parentId: scene.pageId, camera })))
+  const { x, y, z } = drawn, world = { ...corner, transformOrigin: '0 0', transform: `scale(${z}) translate(${x}px, ${y}px)` }
+  // Cut into bands the page is one stack of its own (zIndex: 0).
+  const stack = list.length > 1
+  const carrier = { ...corner, ...(stack && { zIndex: 0 }), ...(heavy && { transformOrigin: '0 0', willChange: 'transform', transform: place ?? 'none' }) }
+  // Round it all, while something on the board is a layer of its own: a layer of one size that clips. What is
+  // drawn after it (the handles, the interface over the board) then stays above it at every zoom; a zoom that
+  // changes only what is inside left WebKit drawing those underneath. On every other board the box makes none
+  // (display: contents), and it is always in the page: a node that moved would load its page anew.
+  const held = stack ? { ...corner, right: 0, bottom: 0, overflow: 'hidden', willChange: 'transform' } : { display: 'contents' }
+  return h('div', { 'data-renderer-held': '', style: held }, h('div', { 'data-renderer-carrier': '', style: carrier },
+    h(Bands, { scene, list, world, bottom: true, camera, bands })))
 }

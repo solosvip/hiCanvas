@@ -14,7 +14,8 @@ const reactPackages = /^(?:react|react-dom)(?:\/|$)/
 const iconPackages = /^lucide$/
 const captureImports={
   'film-video-frames.js':['mediabunny'],
-  'capture-render.js':['html2canvas/dist/lib/dom/document-cloner.js','html2canvas/dist/lib/render/font-metrics.js'],
+  'capture-render.js':['html2canvas/dist/lib/dom/document-cloner.js','html2canvas/dist/lib/render/font-metrics.js',
+    'html2canvas/dist/lib/core/cache-storage.js'],
   'capture-clip-fix.js':['html2canvas/dist/lib/index.js','html2canvas/dist/lib/render/stacking-context.js','html2canvas/dist/lib/render/effects.js','html2canvas/dist/lib/render/bound-curves.js','html2canvas/dist/lib/render/path.js'],
 }
 // The development previews pre-bundle these exact html2canvas internals

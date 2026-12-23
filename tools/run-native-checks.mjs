@@ -44,7 +44,7 @@ const englishIds = Array.from({ length: englishShares }, (_, i) => `english-layo
 // generation-panel, screen-reader, host-menu, slides-show, draft-panel, film-panel, slides-panel and embed-dialog compare
 // the interface with readings of the old one taken on this Mac, text widths included, so they run where its fonts are
 // (#437, #438, #442, #439, #457, #458, #459, #440, #441, #443, #510, #447, #498, #446), in WebKit, with what WebKit
-// reads otherwise listed path by path (tools/ui-preview/webkit-differences/, #716). shell and shell-input
+// reads otherwise listed path by path (tools/ui-preview/webkit-differences/, #716). shell, shell-input and shell-sharp
 // start the Swift shell itself (#621), which only a Mac runs: on one of GitHub's by themselves, one after the
 // other, its screen made big enough for the window (tools/cloud-screen.swift, #733). They time frames and clicks,
 // and beside another check on that machine they fail now and then.
@@ -60,12 +60,12 @@ const places = {
     'video-toolbar', 'page-toolbar', 'slides-toolbar', 'link-dialog', 'film-bar', 'generation-panel', 'screen-reader', 'host-menu', 'slides-show',
     'draft-panel', 'film-panel', 'slides-panel', 'embed-dialog'],
   local: [],
-  shell: ['shell', 'shell-input'],
+  shell: ['shell', 'shell-input', 'shell-sharp'],
 }
 const placeOf = id => Object.keys(places).find(where => places[where].includes(id)) ?? 'linux'
 // What each opens: a page in Playwright's WebKit (#618, ADR 0025), or the Swift shell itself (#621), which
 // needs no browser. The cloud installs only what a machine's checks need (--browsers).
-const swift = ['shell', 'shell-input']
+const swift = ['shell', 'shell-input', 'shell-sharp']
 export const nativeChecks = [
   ['selection-semantics-1', 'selection-semantics', [], '1/2'], ['selection-semantics-2', 'selection-semantics', [], '2/2'], ['outlines-1', 'outlines', [], '1/3'], ['outlines-2', 'outlines', [], '2/3'], ['outlines-3', 'outlines', [], '3/3'], ['details'], ['theme'], ['image', 'image', ['--port']],
   ['text'], ['text-format', 'text', ['--format']], ...[1, 2, 3, 4, 5, 6, 7].map(part => [`typing-${part}`, 'text', ['--typing'], `${part}/7`]),
@@ -94,7 +94,7 @@ export const nativeChecks = [
   ['film-panel', 'readings', ['film-panel']],
   ['slides-panel', 'readings', ['slides-panel']],
   ['embed-dialog', 'readings', ['embed-dialog']],
-  ['shell'], ['shell-input'],
+  ['shell'], ['shell-input'], ['shell-sharp'],
   ...smokeIds.map((id, i) => [id, 'renderer-smoke', [], `${i + 1}/${smokeShares}`]),
   ...englishIds.map((id, i) => [id, 'english-layout', [], `${i + 1}/${englishShares}`]),
 ].map(([id, file = id, args = [], part]) => ({ id, file, args, part, where: placeOf(id), browser: swift.includes(id) ? 'swift' : 'webkit' }))
@@ -105,7 +105,7 @@ export const browsersFor = checks => ['webkit'].filter(browser => checks.some(ch
 // with the old interface's readings are told theirs by name, every part on the list (#457).
 const ports = ['SELECTION', 'DETAILS', 'OUTLINES', 'THEME', 'BOOKMARK_MEDIA', 'ACTION', 'ANNOTATION', 'CLIPBOARD', 'CONNECTION',
   'EMBED', 'COPY_IMAGE', 'DRAW', 'ERASER', 'EXPORT', 'FLATTEN', 'SHAPE_LINK', 'LASER', 'PRINT', 'FRAME', 'MINIMAP', 'SLIDES', 'FOCUS',
-  'SNAPPING', 'NOTE', 'TEXT', 'CONTROL_CLIPBOARD', 'RECORD_CONFLICTS', 'RESOURCE_CONFLICTS', 'HOST', 'UI_KIT', 'TOOLBAR', 'SHELL', 'SHELL_INPUT',
+  'SNAPPING', 'NOTE', 'TEXT', 'CONTROL_CLIPBOARD', 'RECORD_CONFLICTS', 'RESOURCE_CONFLICTS', 'HOST', 'UI_KIT', 'TOOLBAR', 'SHELL', 'SHELL_INPUT', 'SHELL_SHARP',
   'FILM', 'CHANNEL', 'HANDLES', 'CONTROLS']
   .map(name => `HICANVAS_${name}_PORT`).concat(Object.keys(readingParts).map(portVariable))
 const system = process.platform === 'darwin' ? 'mac' : 'linux'

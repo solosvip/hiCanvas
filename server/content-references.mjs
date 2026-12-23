@@ -1,4 +1,5 @@
 import {parse} from '@babel/parser'
+import {PICTURE_ADDRESS} from '../model/index.js'
 import {serviceError} from './words.mjs'
 
 // A comment, a raw-text element with what is in it, or any other tag.
@@ -11,7 +12,9 @@ const markup = new RegExp([
 
 // Literal dependency enumeration, never a sanitizer. HTML raw-text contexts
 // stay separate from JS; Babel supplies real import ranges, not prose matches.
-function spans(text,{modules=false,kind='html'}={}){
+// `pictures`: also a board's picture whose address is written out anywhere else in a page, as in a script's list of them;
+// one that a script puts together is not guessed.
+function spans(text,{modules=false,kind='html',pictures=false}={}){
   const result=[]
   const capture=(source,offset,patterns)=>{
     for(const pattern of patterns)for(const match of source.matchAll(pattern)){
@@ -53,6 +56,7 @@ function spans(text,{modules=false,kind='html'}={}){
       if(tag==='style')css(token[3]||'',token.indices[3][0])
       if(tag==='script'&&!attributes.src&&(!attributes.type||/^(?:module|(?:text|application)\/(?:java|ecma)script)$/i.test(attributes.type)))javascript(token[3]||'',token.indices[3][0])
     }
+    if(pictures)for(const {0:raw,index} of text.matchAll(PICTURE_ADDRESS))result.push({start:index,end:index+raw.length,raw})
   }
   return result.sort((a,b)=>a.start-b.start).filter((value,index,all)=>!index||value.start>=all[index-1].end)
 }

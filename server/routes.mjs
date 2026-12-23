@@ -11,6 +11,7 @@ import { createCanvasMedia } from './canvas-media.mjs'
 import { createAgentRequests, requestIn } from './agent-requests.mjs'
 import { saveExport } from './exports.mjs'
 import { createContentRoutes } from './content-routes.mjs'
+import { unembedPictures } from './embedded-pictures.mjs'
 import { createClipboardAssets } from './clipboard-assets.mjs'
 import { createBookmarkRoutes } from './bookmark-routes.mjs'
 import { describeService, notesIn, requestLanguage, serviceError, serviceWords } from './words.mjs'
@@ -139,7 +140,8 @@ export function createCanvasMiddleware({ root, workspace = root ? createConversa
       }
       if (path === '/api/html-draft' && req.method === 'PUT') {
         const body = await jsonBody(req)
-        const result = await media.insertHtml(id, { ...body, updateExistingDraft: true }, actor)
+        const htmlContent = await unembedPictures(workspace, id, body.htmlContent)
+        const result = await media.insertHtml(id, { ...body, htmlContent, updateExistingDraft: true }, actor)
         events.broadcast(result)
         return sendJson(res, 200, result)
       }

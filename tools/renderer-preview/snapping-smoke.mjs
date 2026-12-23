@@ -87,7 +87,8 @@ export async function snappingSmoke(target, output) {
       check(Boolean(guides(s).length) === (offset === 8), '移动提示线与吸附状态不符');
       if (offset === 8) {
         const visual = await evaluate("Array.from(document.querySelectorAll('[data-snap-guide]'),n=>{const b=n.getBoundingClientRect(),s=getComputedStyle(n);return{thickness:Math.min(b.width,b.height),color:s.backgroundColor,pointer:s.pointerEvents}})");
-        check(visual.length > 0 && visual.every(v => Math.abs(v.thickness - 1) < .05 && v.color === 'rgb(194, 65, 12)' && v.pointer === 'none'), `提示线屏幕线宽或令牌色错误：${JSON.stringify(visual)}`);
+        check(visual.length > 0 && visual.every(v => Math.abs(v.thickness - 1.5) < .05 && v.color === 'rgb(194, 65, 12)' && v.pointer === 'none'),
+          `提示线屏幕线宽或令牌色错误：${JSON.stringify(visual)}`);
         check((await evaluate("document.querySelectorAll('[data-snap-marker]').length")) > 0, '缺少叉形锚点');
         await writeFile(join(output, `move-${zoom}.png`), (await contents.capturePage()).toPNG());
       }

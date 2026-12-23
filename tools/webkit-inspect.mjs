@@ -1,9 +1,12 @@
 // What the checks ask of WebKit's own inspector about a page of webkit-page.mjs (#718): the layers it
 // composites and what its timeline records.
 import { pageInside } from './webkit-page.mjs'
+import { counted } from './webkit-layouts.mjs'
 
 // The layers WebKit composites the page into, each with the board shape it belongs to, if any (#718):
-// what the Chromium checks asked of its LayerTree, asked of WebKit's inspector.
+// what the Chromium checks asked of its LayerTree, asked of WebKit's inspector. `tag` is the element the layer
+// is for, `world` says it is a drawing of the board that carries the camera's scale, and `mixed` that such a
+// drawing holds more than videos and framed pages (#836).
 export async function compositedLayers(page) {
   const session = pageInside(page).delegate._session
   await session.send('LayerTree.enable')
@@ -15,10 +18,14 @@ export async function compositedLayers(page) {
       const { result } = await session.send('Runtime.callFunctionOn', {
         objectId: object.objectId, returnByValue: true,
         functionDeclaration: 'function () { const element = this.nodeType === 1 ? this : this.parentElement; ' +
-          'return element?.closest("[data-shape-id]")?.getAttribute("data-shape-id") ?? null }',
+          'return { shape: element?.closest("[data-shape-id]")?.getAttribute("data-shape-id") ?? null, ' +
+          'tag: element?.tagName ?? null, world: Boolean(element?.hasAttribute("data-renderer-world")), ' +
+          // A drawing of the board that holds anything but videos and framed pages.
+          'mixed: Boolean(element?.hasAttribute("data-renderer-world") && element.querySelector(' +
+          '"[data-shape-id]:not([data-shape-type=video]):not([data-shape-type=embed])")) } }',
       })
       const { compositingReasons } = await session.send('LayerTree.reasonsForCompositingLayer', { layerId })
-      return { layerId, shape: result.value, reasons: compositingReasons }
+      return { layerId, ...result.value, reasons: compositingReasons }
     }))
   } finally { await session.send('LayerTree.disable') }
 }
@@ -41,8 +48,7 @@ export async function timelineDuring(page, work) {
     await session.send('Timeline.setInstruments', { instruments: ['Timeline'] })
     await session.send('Timeline.start', {})
     await work()
-    await page.evaluate(() => new Promise(done => requestAnimationFrame(() => setTimeout(done, 0))))
-    await new Promise(done => setTimeout(done, 50))
+    await counted(page, () => records.filter(record => record.type === 'Layout').length)
   } finally {
     session.off('Timeline.eventRecorded', recorded)
     if (ours) {
