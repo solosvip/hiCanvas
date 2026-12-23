@@ -10,6 +10,10 @@
   border-radius: var(--radius-sm); background: var(--color-surface); color: var(--color-on-surface);
   font-family: var(--font-body-md); font-size: var(--text-body-md);
 }
+/* On a dark board (#782). The app's windows and notices are in src/styles/dark-windows.css, which the
+   start page loads as well: this editor's own class stays out of it. */
+[data-hc-theme="dark"] .hicanvas-new-editor-cover { background: var(--color-canvas-background-dark); }
+[data-hc-theme="dark"] .hicanvas-new-editor-notice { background: var(--color-ui-surface-dark); color: var(--color-ui-ink-dark); }
 /* The notice of what is not saved yet and the editor's own error line stack in one column where
    the old app shows its notice, so neither covers the other's 「重试保存」 (#397). */
 .hicanvas-new-editor-alerts {
