@@ -234,8 +234,7 @@ async function readNarrow(driver, { key, letter, at }) {
   n.w600 = await parts()
   await letter('d'); await driver.wait(200)
   n.pen = await parts()
-  // Long enough for a hint to come: none does, so one Esc closes the panel.
-  await driver.click(...await at('mobile-styles.button')); await driver.wait(1200)
+  await driver.click(...await at('mobile-styles.button')); await driver.wait(400)
   n.styles = await read(driver, `t => (${opened})(t, 'mobile-styles.button')`)
   await key('Escape'); await driver.wait(300)
   n.styles.after = await read(driver, 't => t.stop()')

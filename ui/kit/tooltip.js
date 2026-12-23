@@ -15,6 +15,12 @@ export function hintWaits(shown, now) {
   return !shown.open && now - shown.at >= skipDelay
 }
 
+// Whether the keys brought the focus to `target`: a key came after the last press. Not
+// :focus-visible: the system's WebKit withholds it from a focus the arrows move along a panel the
+// pointer opened (#776), and gives it to the one a script puts in a panel a click opened (the narrow
+// window's slider, which then took an Esc of its own).
+export const broughtByKeys = target => keysLast(target.ownerDocument)
+
 // The name of a button, after the old interface's wait (ui-tooltip-delay), in a dark bubble
 // with a small point toward it (light on a dark board). It goes as the pointer leaves the
 // button, as the old one does, rather than waiting for the pointer to reach it.
@@ -49,10 +55,7 @@ export function Tooltip({ content, side = 'top', unseen = true, children }) {
   // button (the slider's thumb, `unseen: false`) opens nothing then, as the old one's, so that Esc
   // closes the panel it is in rather than its unseen hint (#451).
   const onFocus = event => {
-    // The keys brought it if a key came after the last press. Not :focus-visible: the system's
-    // WebKit withholds it from a focus the arrows move along a panel the pointer opened (#776), and
-    // gives it to the one a script puts in a panel a click opened (the narrow window's slider).
-    if (!keysLast(event.currentTarget.ownerDocument)) {
+    if (!broughtByKeys(event.currentTarget)) {
       if (unseen) setQuiet(true)
       else event.preventDefault()
       return
