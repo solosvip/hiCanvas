@@ -127,8 +127,11 @@ const stylePanel = parts => {
       return { box: [round(r[0] - b[0]), round(r[1] - b[1]), r[2], r[3]], text: e.textContent.trim(), ...style(e, words) }
     })
   }
-  const rings = () => [...(find('style.panel')?.querySelectorAll('[aria-checked="true"]') ?? [])]
-    .map(e => ({ id: e.dataset.testid, ...style(e, ['outline', 'outline-offset', 'border-radius']) }))
+  const rings = () => [...(find('style.panel')?.querySelectorAll('[aria-checked="true"]') ?? [])].map(e => {
+    const drawn = parts.ring(e)
+    return { id: e.dataset.testid, ...drawn ? { outline: drawn.outline, 'outline-offset': drawn.offset, 'border-radius': drawn.radius }
+      : style(e, ['outline', 'outline-offset', 'border-radius']) }
+  })
   return { panel, on, more, active, find, look, box, ai, aiAt, headings, rings, tooltip: parts.tooltip }
 }
 

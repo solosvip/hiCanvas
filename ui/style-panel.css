@@ -48,10 +48,13 @@
   margin-right: var(--spacing-ui-style-heading-right);
 }
 
-.ui-style-panel[data-enhanced] [data-state="on"]:not(:focus-visible) {
-  outline: var(--spacing-ui-style-ring) solid var(--color-ui-ink-strong);
-  outline-offset: calc(var(--spacing-ui-style-ring-inset) * -1);
+.ui-style-panel[data-enhanced] .ui-button[data-state="on"]:not(:focus-visible)::after {
+  content: "";
+  position: absolute;
+  inset: calc(var(--spacing-ui-style-ring-inset) - var(--spacing-ui-style-ring));
+  border: var(--spacing-ui-style-ring) solid var(--color-ui-ink-strong);
   border-radius: var(--radius-ui-style-ring);
+  pointer-events: none;
 }
 
 /* A font's sample in its button: ui-style-font-sample, in the ink, the font the board's. */
@@ -165,6 +168,7 @@
    surface ringed in ink, ui-slider-thumb-rise above the middle. The keyboard's ring goes round all
    of it, as round a button's tile. */
 .ui-slider-box {
+  position: relative;
   height: var(--spacing-ui-slider);
 }
 
@@ -213,8 +217,12 @@
   cursor: grab;
 }
 
-.ui-focus-rings .ui-slider-box:has(:focus-visible):not(:hover) {
-  outline: var(--spacing-ui-focus-ring) solid var(--color-ui-focus);
-  outline-offset: calc((var(--spacing-ui-tile-inset) + var(--spacing-ui-focus-ring) / 2) * -1);
-  border-radius: calc(var(--radius-ui-button-tile) + var(--spacing-ui-tile-inset));
+/* The ring a button's (kit.css), on the slider's box. */
+.ui-focus-rings .ui-slider-box:has(:focus-visible):not(:hover)::after {
+  content: "";
+  position: absolute;
+  inset: calc(var(--spacing-ui-tile-inset) - var(--spacing-ui-focus-ring) / 2);
+  border: var(--spacing-ui-focus-ring) solid var(--color-ui-focus);
+  border-radius: calc(var(--radius-ui-button-tile) + var(--spacing-ui-focus-ring) / 2);
+  pointer-events: none;
 }
