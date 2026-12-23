@@ -1,11 +1,9 @@
-import '../test-sandbox.mjs'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { crc32, deflateSync } from 'node:zlib'
 import { pngPixels } from '../png-pixels.mjs'
-import { shellBoard } from './shell-board.mjs'
 import { drawnForAMoment, edgeShare } from './shell-sharp-drawn.mjs'
 import { base64 } from './video-data-grid-mp4.js'
 
@@ -17,11 +15,6 @@ import { base64 } from './video-data-grid-mp4.js'
 // layers together, and so do Playwright's.
 // The board is opened at 100% with everything in the middle and zoomed four times about the middle, so that
 // what then covers the window lay clear of the toolbars before.
-// The window has to be seen for that: in the cloud only, never over what someone is doing.
-if (!process.env.GITHUB_ACTIONS) {
-  console.error('shell-sharp（放大后清不清、画面盖没盖住工具条）：本机不跑，没验。要开一个看得见的窗口，只在云端机器上做。')
-  process.exit(1)
-}
 const zoom = 4, side = 100, stripe = 2, lower = 6
 
 const chunk = (kind, data) => {
@@ -92,6 +85,45 @@ async function shoot(it, name) {
   return { ...picture, scale, bar, at: (x, y) => (Math.round((y + bar) * scale) * picture.width + Math.round(x * scale)) * 4 }
 }
 
+// The window once nothing in it changes any more (#884): pictures are taken until two in a row are the same all over,
+// but for the page in the board, which never stops moving. The first is taken `after` so long: the board is drawn
+// anew at its size 120 ms after the last step of a zoom, and what that covers or blurs shows with it. What still
+// changes after four seconds fails the check.
+async function shootStill(it, name, after = 300) {
+  await pause(after)
+  const [left, top, wide] = await it.drawn('shape:page'), high = wide * 30 / 40
+  const same = (a, b) => {
+    const from = Math.floor(left * a.scale) * 4, to = Math.ceil((left + wide) * a.scale) * 4, row = a.width * 4
+    const equal = (start, end) => a.data.subarray(start, end).equals(b.data.subarray(start, end))
+    for (let y = 0; y < a.data.length / row; y++) {
+      const down = y / a.scale - a.bar, beside = down >= top - 1 && down <= top + high + 1
+      if (!(beside ? equal(y * row, y * row + from) && equal(y * row + to, (y + 1) * row) : equal(y * row, (y + 1) * row))) return false
+    }
+    return true
+  }
+  let last = await shoot(it, name)
+  for (const end = Date.now() + 4000; Date.now() < end;) {
+    const next = await shoot(it, name)
+    if (next.data.length === last.data.length && same(last, next)) return next
+    last = next
+  }
+  throw new Error(`等不到：画面停稳（${name}，四秒里没有两张一样的）`)
+}
+
+// What `measure` reads off the window, once it is `good`: the board is drawn anew at its size 120 ms after the last step
+// of a zoom, soft until then, and later on a busy Mac. Three seconds at most, and what it read last is then what is held
+// against the limits below: what stays soft is found out.
+async function shootUntil(it, name, measure, good) {
+  await pause(150)
+  for (const end = Date.now() + 3000; ;) {
+    const shot = await shoot(it, name), got = await measure(shot).catch(error => error), read = !(got instanceof Error)
+    if (read && good(got) || Date.now() > end) {
+      if (read) return got
+      throw got
+    }
+  }
+}
+
 // The steepest step from a pixel to the next in each row of a shape's picture, averaged: at its size the edge of
 // a stripe falls within one or two pixels (255, or half of it each); magnified from 100% it takes four or more.
 async function steepest(it, shot, id) {
@@ -146,6 +178,9 @@ const iconEdges = async (it, shot) => edgeShare(shot, await it.shell.evaluate(`c
   const { left, top, width, height } = icon.getBoundingClientRect()
   return { left, top, width, height }`), '链接图标')
 
+// A line of a point and a half, clear and solid.
+const clearGuide = ({ wide, strongest }) => wide > 1.3 && wide < 1.7 && strongest > .7
+
 // `linked` dragged down until its top is in line with `beside`, and held: across the line between the two, how wide
 // it is in points, all its rows together, and how much of its colour the strongest row has.
 async function guide(it) {
@@ -161,43 +196,40 @@ async function guide(it) {
     await pause(60)
   }
   await it.until(() => it.shell.evaluate(`return document.querySelectorAll('[data-snap-guide]').length`), count => count > 0, '拖着对齐时画出吸附线')
-  await pause(1000)
-  const shot = await shoot(it, 'guide'), ink = await it.shell.evaluate(`const line = document.querySelector('[data-snap-guide]')
+  const ink = await it.shell.evaluate(`const line = document.querySelector('[data-snap-guide]')
     return getComputedStyle(line).backgroundColor.match(/[0-9.]+/g).slice(0, 3).map(Number)`)
+  const across = shot => {
+    const reach = 5 * shot.scale, column = Math.round(((right + beside.left) / 2) * shot.scale) / shot.scale
+    const rows = Array.from({ length: reach * 2 + 1 }, (_, i) => {
+      const at = shot.at(column, beside.top + (i - reach) / shot.scale)
+      return [...shot.data.subarray(at, at + 3)]
+    })
+    const along = ink.map((value, channel) => value - rows[0][channel]), long = along.reduce((sum, value) => sum + value * value, 0)
+    const shares = rows.map(row => row.reduce((sum, value, channel) => sum + (value - rows[0][channel]) * along[channel], 0) / long)
+    const two = value => Math.round(value * 100) / 100
+    return { wide: two(shares.reduce((sum, share) => sum + share, 0) / shot.scale), strongest: two(Math.max(...shares)) }
+  }
+  const read = await shootUntil(it, 'guide', async shot => across(shot), clearGuide)
   await it.shell.mouse('up', x, y + far, held)
-  const reach = 5 * shot.scale, column = Math.round(((right + beside.left) / 2) * shot.scale) / shot.scale
-  const rows = Array.from({ length: reach * 2 + 1 }, (_, i) => {
-    const at = shot.at(column, beside.top + (i - reach) / shot.scale)
-    return [...shot.data.subarray(at, at + 3)]
-  })
-  const along = ink.map((value, channel) => value - rows[0][channel]), long = along.reduce((sum, value) => sum + value * value, 0)
-  const shares = rows.map(row => row.reduce((sum, value, channel) => sum + (value - rows[0][channel]) * along[channel], 0) / long)
-  const two = value => Math.round(value * 100) / 100
-  return { wide: two(shares.reduce((sum, share) => sum + share, 0) / shot.scale), strongest: two(Math.max(...shares)) }
+  return read
 }
 
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms))
 
-const port = Number(process.env.HICANVAS_SHELL_SHARP_PORT || 43479)
-const it = await shellBoard({ name: 'shell-sharp-check', port, title: '合成清晰度检查' })
-try {
-  const { snapshot } = await it.api(`/api/canvas${it.board}`)
-  const page = Object.values(snapshot.store).find(record => record.typeName === 'page')
-  await it.api(`/api/view-state${it.board}`, 'PUT', { version: 1, currentPageId: page.id, camera: { x: 0, y: 0, z: 1 } })
-  await it.open()
+export async function sharpSteps(it) {
   await it.shell.showOpaque()
   await add(it, await it.shell.evaluate('return [innerWidth, innerHeight]'))
   await it.until(() => it.shell.evaluate(`return [document.querySelectorAll('[data-shape-id] iframe').length,
     [...document.querySelectorAll('[data-shape-id] video')].filter(video => video.readyState >= 2).length,
     [...document.querySelectorAll('[data-shape-type="image"] img')].filter(img => img.complete && img.naturalWidth).length]`),
     ([frames, videos, pictures]) => frames === 1 && videos === 2 && pictures === 2, '两个视频、网页框和两张条纹图都画出来')
-  await pause(2000)
   // Every button of the toolbars in sight, but the one that says how far the board is zoomed: its words change.
   // The one that skips to the board waits outside the window for the keyboard.
   const buttons = await it.shell.evaluate(`return [...document.querySelectorAll('.ui-layout button')]
     .filter(button => !button.textContent.includes('%')).map(button => button.getBoundingClientRect())
     .filter(box => box.width > 16 && box.height > 16 && box.left >= 0 && box.top >= 0 && box.right <= innerWidth && box.bottom <= innerHeight)
     .map(box => [box.left, box.top, box.width, box.height].map(Math.round))`)
+  await pause(300)
   const before = await shoot(it, 'at-100')
   // Four times about the middle, a step of a pinch to a frame.
   await it.shell.evaluate(`const board = document.querySelector('.hicanvas-new-editor-canvas')
@@ -206,12 +238,12 @@ try {
       board.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, ctrlKey: true, deltaY: -8, ...at }))
       await new Promise(requestAnimationFrame)
     }`)
-  await pause(2000)
-  const after = await shoot(it, 'at-400')
-  const read = { under: await steepest(it, after, 'shape:under'), over: await steepest(it, after, 'shape:over'),
-    covered: changed(before, after, buttons), buttons: buttons.length, faded: await showsThrough(it, after),
-    link: await iconEdges(it, after), guide: await guide(it) }
-  read.moment = await drawnForAMoment(it, shoot)
+  const read = await shootUntil(it, 'at-400', async after => ({ under: await steepest(it, after, 'shape:under'),
+    over: await steepest(it, after, 'shape:over'), covered: changed(before, after, buttons), buttons: buttons.length,
+    faded: await showsThrough(it, after), link: await iconEdges(it, after) }),
+  ({ under, over, link, faded }) => under > 100 && over > 100 && link > .5 && faded.video > 30)
+  read.guide = await guide(it)
+  read.moment = await drawnForAMoment(it, { shoot, shootStill, shootUntil })
   for (const where of ['under', 'over']) {
     assert.ok(read[where] > 100, `${where}：放大到 ${zoom} 倍后图是糊的，边缘最陡处只有 ${read[where]}`)
   }
@@ -219,7 +251,7 @@ try {
   assert.ok(read.faded.video > 30 && read.faded.even <= 6, `半透明画框里的视频或盖着它的色块没画出来，量不到 ${JSON.stringify(read.faded)}`)
   assert.ok(read.faded.through <= 6, `半透明画框里，盖住视频的色块后面透出了视频 ${JSON.stringify(read.faded)}`)
   assert.ok(read.link > .5, `放大到 ${zoom} 倍后链接图标是糊的：边缘最陡的一步只有深浅差的 ${read.link}`)
-  assert.ok(read.guide.wide > 1.3 && read.guide.wide < 1.7 && read.guide.strongest > .7,
+  assert.ok(clearGuide(read.guide),
     `吸附线该是清楚的 1.5 像素宽，量到 ${JSON.stringify(read.guide)}`)
   // The edge of a trail, a round dot's, takes a pixel or two.
   const { brush, laser, eraser, scribble, crop, words, writing } = read.moment
@@ -227,8 +259,5 @@ try {
   assert.deepEqual(soft, [], `放大到 ${zoom} 倍后这几样的边是糊的（从一边到另一边隔着几个点）：${JSON.stringify(read.moment)}`)
   assert.ok(crop > .5, `放大到 ${zoom} 倍后裁剪时外面的淡图是糊的：${JSON.stringify(read.moment)}`)
   assert.ok(writing > words * .8, `放大到 ${zoom} 倍后正在改的字比放着的糊：${JSON.stringify(read.moment)}`)
-  assert.equal(await it.shell.quit(), 0)
-  console.log(JSON.stringify({ output: it.output, ...read }))
-} finally {
-  await it.finish()
+  return read
 }

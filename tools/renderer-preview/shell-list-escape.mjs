@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 
 // #814: Esc with a list dropped in a generation panel shuts that list alone, in the Swift shell itself:
 // only WebKit there leaves the keys with the page when a button is pressed. On the board of the check
-// that runs it (./shell-input-check.mjs): two made-up image models that are never asked for anything, an
+// that runs it (./shell-key-steps.mjs): two made-up image models that are never asked for anything, an
 // AI image frame and an AI slide set, each with its panel once chosen, both taken off again at the end.
 const models = ['Probe model A', 'Probe model B']
 const frames = [

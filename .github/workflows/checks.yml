@@ -288,9 +288,11 @@ jobs:
           retention-days: 5
 
   # GitHub's Macs, for the checks that pass there but not on Linux (#369): their machine
-  # count shares them out, as for Linux; GitHub runs at most five of its Macs at once.
+  # count shares them out, as for Linux; GitHub runs at most five of its Macs at once. A pull
+  # request has only those, a minute for one machine, which leaves the shell four (#884); after
+  # a merge what looks at a Mac's fonts runs here as well.
   native-mac:
-    name: 真机检查 Mac ${{ matrix.part }}/3
+    name: 真机检查 Mac ${{ matrix.part }}/${{ strategy.job-total }}
     if: ${{ !inputs.try }}
     runs-on: macos-26
     timeout-minutes: 20
@@ -301,13 +303,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3]
+        part: ${{ fromJSON(github.event_name == 'pull_request' && '[1]' || '[1, 2, 3]') }}
     steps: *native-steps
 
   # The checks in the app's own window (#621), by themselves on a Mac: they wait for frames and for
   # clicks that come in time, and beside another check on the machine they fail now and then (#733).
   native-shell:
-    name: 真机检查 外壳 ${{ matrix.part }}/2
+    name: 真机检查 外壳 ${{ matrix.part }}/4
     if: ${{ !inputs.try }}
     runs-on: macos-26
     timeout-minutes: 12
@@ -316,7 +318,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2]
+        part: [1, 2, 3, 4]
     steps: *native-steps
 
   # Whether a pull request's Swift tests have anything new to say: not when all they run on has passed before (#883),

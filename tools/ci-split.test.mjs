@@ -163,15 +163,18 @@ test('CI 跑的就是完整检查的全部：护栏、规则与构建、每一�
   assert.match(workflow, /npm run check:rules -- --base/)
   // The guard kit goes commit by commit from the pull request's base, so it needs the whole history.
   assert.match(job('guard'), /fetch-depth: 0\n[\s\S]*python3 scripts\/check\.py --base "\$HICANVAS_CHECK_BASE"\n/)
-  const tests = parts('tests'), native = parts('native'), mac = parts('native-mac'), counting = list => Array.from({ length: list.length }, (_, i) => i + 1)
+  const tests = parts('tests'), native = parts('native'), counting = list => Array.from({ length: list.length }, (_, i) => i + 1)
   assert.deepEqual(tests, counting(tests))
   assert.ok(job('tests').includes(`node tools/run-test-shard.mjs \${{ matrix.part }}/${tests.length}\n`))
   assert.ok(job('tests').includes(`name: 单元测试 \${{ matrix.part }}/${tests.length}\n`))
   assert.deepEqual(native, counting(native))
-  assert.deepEqual(mac, counting(mac))
   assert.ok(job('native').includes(`name: 真机检查 \${{ matrix.part }}/${native.length}\n`))
-  assert.ok(job('native-mac').includes(`name: 真机检查 Mac \${{ matrix.part }}/${mac.length}\n`))
-  assert.ok(mac.length <= 5, 'GitHub 同时最多开 5 台 Mac')
+  // A pull request's Macs, and those of a round after a merge (#884).
+  const mac = job('native-mac').match(/part: \$\{\{ fromJSON\(github\.event_name == 'pull_request' && '(\[[\d, ]+\])' \|\| '(\[[\d, ]+\])'\) \}\}\n/)
+  const macs = mac.slice(1).map(text => JSON.parse(text))
+  for (const machines of macs) assert.deepEqual(machines, counting(machines))
+  assert.ok(job('native-mac').includes('name: 真机检查 Mac ${{ matrix.part }}/${{ strategy.job-total }}\n'))
+  assert.ok(macs[0].length + parts('native-shell').length <= 5, 'GitHub 同时最多开 5 台 Mac，PR 一次用的不能超过')
   // Each machine lists its own share of its place's checks (chosen by the change on a pull
   // request) and runs that, one of as many shares as its job has machines; the Macs run the
   // very same steps (#369).
@@ -277,7 +280,7 @@ test('WebKit 只装在要用它的机器上，经 install-webkit.mjs（Linux 连
   for (const name of readdirSync(folder).filter(name => /\.m?js$/.test(name))) {
     assert.doesNotMatch(readFileSync(new URL(name, folder), 'utf8'), /from 'electron'|import\('electron'\)|spawnElectron|HICANVAS_TEST_ELECTRON/, name)
   }
-  assert.ok(nativeChecks.every(check => check.browser === (['shell', 'shell-input', 'shell-sharp'].includes(check.id) ? 'swift' : 'webkit')))
+  assert.ok(nativeChecks.every(check => check.browser === (check.file === 'shell' ? 'swift' : 'webkit')))
   // What lays words out with a Mac's fonts or holds pixels to its drawing is on GitHub's Macs, made like the one the
   // work is done on (#733, #754), after a merge; a pull request has it from Linux (#883, #893), the interface's parts held
   // to the old one's readings too (#716, #886). Nothing is left for the Mac that does the work.
@@ -290,8 +293,12 @@ test('WebKit 只装在要用它的机器上，经 install-webkit.mjs（Linux 连
   assert.deepEqual(nativeChecks.filter(check => check.where === 'mac' && !check.merged).map(check => check.id), ['video', 'video-frames', 'film-export'])
   assert.deepEqual(nativeChecks.filter(check => check.where === 'local'), [])
   // The Swift shell's own checks (#621) need no browser.
-  assert.deepEqual(nativeChecks.filter(check => check.browser === 'swift').map(check => [check.id, check.where]),
-    [['shell', 'shell'], ['shell-input', 'shell'], ['shell-sharp', 'shell']])
+  const inWindow = nativeChecks.filter(check => check.browser === 'swift')
+  assert.ok(inWindow.every(check => check.where === 'shell'))
+  // One for each of its machines, which opens the app once for all it goes through; between them every part, once (#884).
+  assert.equal(inWindow.length, parts('native-shell').length)
+  const written = readFileSync(new URL('./renderer-preview/shell-check.mjs', import.meta.url), 'utf8').match(/\nconst parts = \{\n([\s\S]*?)\n\}\n/)[1]
+  assert.deepEqual(inWindow.flatMap(check => check.args).sort(), [...written.matchAll(/^ {2}([a-z]+): \{/gm)].map(part => part[1]).sort())
   assert.deepEqual(browsersFor(nativeChecks.filter(check => check.browser === 'swift')), [])
   assert.deepEqual(browsersFor(nativeChecks), ['webkit'])
   assert.deepEqual(browsersFor(nativeChecks.filter(check => check.id === 'host')), ['webkit'])
