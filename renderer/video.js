@@ -4,7 +4,7 @@ import { videoSource } from './video-source.js'
 import { MediaPlaceholder } from './media-placeholder.js'
 import { useRenderWords } from './language.js'
 import { playOnSpace } from './video-space.js'
-import { drawPausedFrame } from './video-frame.js'
+import { drawPausedFrame, retryStuckSeek } from './video-frame.js'
 import { landWherePressed } from './video-scrub.js'
 
 export function Video({ scene, shape }) {
@@ -33,7 +33,11 @@ export function Video({ scene, shape }) {
     return () => node.removeEventListener('loadedmetadata', apply)
   }, [src, current.time, current.playing])
   // A paused video shows its frame in WebKit too, as in Chromium (#661).
-  useEffect(() => ref.current ? drawPausedFrame(ref.current) : undefined, [src])
+  const kept = useRef(current.time)
+  kept.current = current.time
+  useEffect(() => ref.current ? drawPausedFrame(ref.current, () => kept.current) : undefined, [src])
+  // A seek that never finishes leaves it blank: asked once more (#802).
+  useEffect(() => ref.current ? retryStuckSeek(ref.current) : undefined, [src])
   // A quick click on WebKit's own timeline lands where it was clicked (#757).
   useEffect(() => ref.current ? landWherePressed(ref.current) : undefined, [src])
   // With its controls showing, Space plays and pauses it in WebKit too (#651).

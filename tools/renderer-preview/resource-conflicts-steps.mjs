@@ -9,3 +9,13 @@ export function stepLimits(ms = 30000) {
   }
   return { within, at: name => { testCase = name }, here: () => testCase }
 }
+
+// What the page is doing, asked when a step is late: whether it still draws frames, where the focus
+// is, how many dialogs are open and what each video is at. The answer comes within `ms`.
+export const pageDoing = (ms = 2000) => `new Promise(done => {
+  const say = frames => done({ frames, shown: document.visibilityState, focus: document.activeElement?.outerHTML.slice(0, 120),
+    dialogs: document.querySelectorAll('[role="dialog"]').length,
+    videos: [...document.querySelectorAll('video')].map(v => ({ readyState: v.readyState, seeking: v.seeking, paused: v.paused, time: v.currentTime })) })
+  const late = setTimeout(() => say('${ms / 1000} 秒没有出一帧画面'), ${ms})
+  requestAnimationFrame(() => { clearTimeout(late); say('照常出帧') })
+})`
