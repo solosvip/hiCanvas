@@ -109,9 +109,11 @@ export const exportSteps = held => async it => {
   assert.equal(await it.shell.evaluate(`return document.querySelector('.hc-board-popover .hc-model-error') !== null`), false, '取消了却显示出错')
   assert.equal(await it.shell.evaluate(`return location.search.includes(id)`, { id }), true, '取消了却换了画板')
   await it.shell.press('\u{1b}', 53)
+  await it.until(() => middle('.hc-board-popover'), value => value === null, '画板菜单收起')
 
   // Its button gone (the set let go of), the export still finishes, and a short notice says so.
-  await it.shell.click(900, 700)
+  // A point with nothing on it, as the slide set's own walk-through uses (slides-toolbar-scenario.mjs).
+  await it.shell.click(700, 120)
   await it.until(state, status => status === null, '点别处后按钮收起')
   assert.equal(held.waiting.length, 1, '按钮收起，导出被打断了')
   held.release()
