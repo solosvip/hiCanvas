@@ -192,6 +192,26 @@ test('一段一段的专项不先开画板，由各段自己开；段经 stage �
   await assert.rejects(idle.f.report, { code: 'ENOENT' })
 })
 
+test('样本按份轮流跑的专项（inTurns）只跑分到的那几个，不分份时全跑；一个都没分到就报红', async t => {
+  const saved = process.env.HICANVAS_NATIVE_PART
+  t.after(() => { if (saved === undefined) delete process.env.HICANVAS_NATIVE_PART; else process.env.HICANVAS_NATIVE_PART = saved })
+  const walk = async part => {
+    const f = await fixture(t), went = []
+    if (part) process.env.HICANVAS_NATIVE_PART = part; else delete process.env.HICANVAS_NATIVE_PART
+    Object.assign(f.suite, { inTurns: true, samples: ['甲', '乙', '丙'].map(name => ({ [name]: async () => went.push(name) })) })
+    return { f, run: runNativeSuite(f.suite, f.context), went }
+  }
+  const whole = await walk()
+  assert.equal(await whole.run, true)
+  assert.deepEqual(whole.went, ['甲', '乙', '丙'])
+  const second = await walk('2/2')
+  await second.run
+  const { samples, stages } = await second.f.report()
+  assert.deepEqual([second.went, samples.length, stages], [['乙'], 1, { asked: 3, ran: 1 }])
+  await assert.rejects((await walk('4/4')).run, /只有 3 段，分成 4 份，第 4 份什么都没跑。/)
+  assert.equal(selectNativeSuite({ imagesOnly: true }).inTurns, true)
+})
+
 test('camera报告不补runtime，带指纹的登记项回传当次sourceHash', async t => {
   const camera = await fixture(t)
   camera.suite.report = []

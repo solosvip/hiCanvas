@@ -34,11 +34,12 @@ export async function runNativeSuite(suite, context) {
     await waitUntilReady(window.webContents)
   }
   // The machines that share a suite take its stages in turn, those its samples ask for (native-part.mjs); a sample of
-  // any other is a stage by itself.
-  const stage = stages(suite.key, suite.shares ? nativePart() : { mine: () => true })
+  // any other is a stage by itself, and in a suite shared `inTurns` those samples are what the machines take.
+  const shared = suite.shares || suite.inTurns
+  const stage = stages(suite.key, shared ? nativePart() : { mine: () => true })
   execution.stage = stage
   for (const [index, fields] of suite.samples.entries()) {
-    if (!suite.shares) stage(`${index}:${Object.keys(fields).join(',')}`)
+    if (!suite.shares && !stage(`${index}:${Object.keys(fields).join(',')}`)) continue
     const sample = {}
     for (const [key, run] of Object.entries(fields)) sample[key] = await run(execution)
     // Push each completed sample now. Never lose an earlier successful stage
@@ -51,7 +52,7 @@ export async function runNativeSuite(suite, context) {
   if (Object.values(failures).some(calls => calls.length)) throw new Error(JSON.stringify(failures))
   const reportValue = field => field === 'runtime' ? process.versions : field === 'pid' ? process.pid : manifest[field]
   const report = Object.fromEntries((suite.reportBefore || []).map(field => [field, reportValue(field)]))
-  Object.assign(report, { samples, ...suite.shares && { stages: went }, errors, blocked })
+  Object.assign(report, { samples, ...shared && { stages: went }, errors, blocked })
   for (const field of suite.report) report[field] = reportValue(field)
   await writeFile(manifest.result, JSON.stringify(report, null, 2))
   return true

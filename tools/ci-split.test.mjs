@@ -88,6 +88,8 @@ test('拆成几份的真机检查：份数从 1 数到总份数，每份都分�
     'text --format': 'textFormatOnly', actions: 'actionsOnly', 'resource-conflicts': 'resourceConflictsOnly', embeds: 'embedsOnly',
     'shape-links': 'shapeLinksOnly',
   }
+  // Those whose samples are the stages, taken in turn (`inTurns`): no more shares than samples.
+  const turns = { 'image --port': 'imagesOnly' }
   // And those with an entry of their own, which ask for them there.
   const own = ['export', 'clipboard', 'control-clipboard', 'content-channel', 'dark-windows', 'annotation']
   const stagedOf = name => name === 'toolbar' ? name : name.match(/^readings (.+)$/)?.[1]
@@ -100,6 +102,9 @@ test('拆成几份的真机检查：份数从 1 数到总份数，每份都分�
     } else if (staged[name]) {
       const suite = selectNativeSuite({ [staged[name]]: true })
       assert.deepEqual([suite.shares, suite.query], [true, null], where)
+    } else if (turns[name]) {
+      const suite = selectNativeSuite({ [turns[name]]: true })
+      assert.ok(suite.inTurns && suite.samples.length >= count, where)
     } else {
       assert.ok(own.includes(name), `${name} 拆份方式没有登记`)
       const entry = ['check', 'smoke'].map(kind => new URL(`./renderer-preview/${name}-${kind}.mjs`, import.meta.url)).filter(existsSync)

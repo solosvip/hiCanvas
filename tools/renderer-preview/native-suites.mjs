@@ -172,7 +172,7 @@ const suites = [
     sample('mediaCleanup', mediaCleanupSmoke, context => [context.manifest.imageFiles]),
     // Last: it adds to the board.
     sample('pictures', picturesSmoke),
-  ], { prepare: context => prepareImageProbe(context.window) }),
+  ], { inTurns: true, prepare: context => prepareImageProbe(context.window) }),
   // The first frames alone, in WebKit (#661): video-check.mjs --frames.
   suite('videoFramesOnly', 'video-frames', 'gallery=videos&edgeScrolling=0', [
     sample('videoFrames', videoFramesSmoke, context => [context.manifest.videoFiles]),
