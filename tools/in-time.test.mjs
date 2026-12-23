@@ -22,3 +22,12 @@ test('有时限的读数：一直赶不上就明说机器太慢，不拿超时�
   await assert.rejects(inTime(slow.steps, 320, { ...slow, times: 3 }), /机器太慢：3 次都没能在 320 毫秒里走完这几步（最后一次 512 毫秒）/)
   assert.equal(slow.runs(), 3)
 })
+
+test('有时限的读数：每次重走前后要做的事都做，用掉的时间不算进时限 (#797)', async () => {
+  const busy = machine(400, 40), done = []
+  let clock = 0
+  const now = () => busy.now() + clock
+  const around = { before: async () => { clock += 5000; done.push('摆好') }, after: async () => { clock += 5000; done.push('收好') } }
+  assert.equal(await inTime(busy.steps, 320, { now, ...around }), 2)
+  assert.deepEqual(done, ['摆好', '收好', '摆好', '收好'])
+})

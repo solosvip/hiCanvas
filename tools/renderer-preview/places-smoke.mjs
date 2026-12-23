@@ -61,9 +61,28 @@ export async function placesSmoke(target, output) {
     await open([line]); await to([300, 420]); await to([482, 276]); equal(await end(), 'b 0.5125,0 precise edge', '线条'); await done([482, 276])
     // Let go of, saved once, undone once; the picture.
     await open([B]); await to([300, 420]); await to([430, 230]); await delay(420); await to([500, 270]); await up([500, 270]); await move(BLANK); await delay(60); equal(await end(), 'b 0.5,0.5 precise center', '放下'); await shot('places-middle'); await press('z', ['meta']); await delay(60); equal(await end(), '-', '撤销一次'); await apart()
-    // Drawn with the tool: what it starts on, rested on and pressed for so long.
-    for (const [over, hold, expected] of [[0, 0, centre], [300, 0, centre], [700, 0, 'b 0.2,0.25 precise none'], [0, 420, 'b 0.2,0.25 precise none']]) {
-      await tool([B]); equal((await state()).toolId, 'arrow', '箭头工具'); await move([300, 420]); await move([440, 240]); await delay(over); await down([440, 240]); equal((await ends()).length, 0, '只按下还不连'); await delay(hold); await to([300, 300]); equal(await end('start'), expected, `待 ${over} 按 ${hold}`); await done([300, 300])
+    // Drawn with the tool: what it starts on, rested on and pressed for so long. Rested on for 600 ms, or pressed on for
+    // 320, it starts where the pointer is; the first two are read before that, so only in time (#797).
+    const tried = {
+      before: async () => {
+        await tool([B])
+        equal((await state()).toolId, 'arrow', '箭头工具')
+        await move([300, 420])
+      },
+      after: () => done([300, 300]),
+    }
+    const there = 'b 0.2,0.25 precise none'
+    for (const [over, hold, expected, limit = Infinity] of [[0, 0, centre, 320], [300, 0, centre, 600], [700, 0, there], [0, 420, there]]) {
+      const start = await inTime(async () => {
+        await move([440, 240])
+        await delay(over)
+        await down([440, 240])
+        equal((await ends()).length, 0, '只按下还不连')
+        await delay(hold)
+        await to([300, 300])
+        return end('start')
+      }, limit, tried)
+      equal(start, expected, `待 ${over} 按 ${hold}`)
     }
     await tool([B]); await move([300, 420]); await move([500, 280]); await delay(700); await down([500, 280]); await to([505, 283]); equal([await end('start'), await end()], ['b 0.5,0.5 precise center', 'b 0.55,0.5 precise center'], '两头都在正中间'); await to([560, 320]); await up([560, 320]); await move(BLANK); await delay(60); equal([await end('start'), await end()], ['b 0.5,0.5 precise center', 'b 0.8,0.75 precise none'], '画在同一个对象里'); await shot('places-inside')
     await press('z', ['meta']); await delay(60); equal((await ends()).length, 0, '撤销一次全没了'); await apart()
