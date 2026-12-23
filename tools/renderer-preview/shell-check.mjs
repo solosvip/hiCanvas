@@ -8,7 +8,7 @@ import { shellBoard } from './shell-board.mjs'
 import { assertMenu } from './shell-menu.mjs'
 import { assertLines } from './shell-lines.mjs'
 import { assertRing } from './shell-ring.mjs'
-import { assertArrowHint } from './shell-arrows.mjs'
+import { assertArrowHint, assertGridRing } from './shell-arrows.mjs'
 import { assertPanelTab } from './shell-panel-tab.mjs'
 import { checkUnsaved, refusableSaves } from './shell-unsaved.mjs'
 import { attackServer, writeAttackFiles } from '../content-host/attack-pages.mjs'
@@ -85,6 +85,7 @@ try {
   report.text = await assertLines(shell)
   report.ring = await assertRing(shell)
   report.arrows = await assertArrowHint(shell)
+  report.grid = await assertGridRing(shell)
   report.tab = await assertPanelTab(shell)
 
   // The page's bridge to the shell, `window.hiCanvasDesktop`: the names, the
