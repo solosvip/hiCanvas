@@ -175,8 +175,8 @@ test('切换画板、关窗口前（hiCanvasPrepareNavigation）：等排队的�
 })
 
 test('正在导出时离开（#907）：外壳问得到话和两个按钮的字；页面自己问，说取消就留下、什么错都不报；没存上的先说没存上', async t => {
-  let under = true
-  const saves = harness(t, { exporting: () => under })
+  let under = true, broken = 0
+  const saves = harness(t, { exporting: () => under, breakOff: () => { broken += 1 } })
   const { defaultView: view } = saves.document, prepare = view.hiCanvasPrepareNavigation, asked = []
   let answer = false
   view.confirm = message => (asked.push(message), answer)
@@ -200,6 +200,10 @@ test('正在导出时离开（#907）：外壳问得到话和两个按钮的字�
   assert.equal(leave(), false, '刚答应离开，浏览器不再问第二遍')
   view.dispatchEvent(new Event('pointerdown'))
   assert.equal(leave(), true, '又在页面上做了别的事（比如取消删画板）：离开时照样问')
+  assert.equal(broken, 0, '页面自己问到「好」不用中断：换走时页面本身就没了')
+  view.hiCanvasLeave()
+  assert.deepEqual([broken, leave()], [1, false], '外壳里点了「离开」：正在导出的中断，不再问')
+  view.dispatchEvent(new Event('pointerdown'))
   saves.set({ pending: unanswered })
   asked.length = 0
   await assert.rejects(saves.guard.prepareNavigation(), /画板修改尚未保存/)

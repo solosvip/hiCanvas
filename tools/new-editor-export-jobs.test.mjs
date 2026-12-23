@@ -123,3 +123,16 @@ test('离开画板：正在导出的都叫停，之后什么都不记、不说�
   f.jobs.start('shape:deck', 'html')
   assert.equal(f.runs.length, 1)
 })
+
+test('答应离开：正在导出的中断、什么都不说；页面要是留了下来，还能再导，旧的收尾不会把新的顶掉', async () => {
+  const f = setup()
+  f.jobs.watch('shape:web')
+  f.jobs.start('shape:web', 'html')
+  f.jobs.breakOff()
+  assert.deepEqual([f.runs[0].signal.aborted, f.jobs.running(), f.jobs.of('shape:web')], [true, 0, null])
+  f.jobs.start('shape:web', 'image')
+  f.runs[0].reject(f.runs[0].signal.reason)
+  await settle()
+  assert.deepEqual([f.runs.length, f.jobs.running(), f.jobs.of('shape:web').status, f.shown], [2, 1, 'sending', []])
+})
+

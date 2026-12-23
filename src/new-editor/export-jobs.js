@@ -55,8 +55,17 @@ export function createExportJobs({ session, page, slides, toasts }) {
     } catch (error) {
       if (!signal.aborted) finish(id, kind, { status: 'error', failure: error instanceof Error ? error : null })
     } finally {
-      controllers.delete(id)
+      // Broken off and started again meanwhile, the newer one stays.
+      if (controllers.get(id) === controller) controllers.delete(id)
     }
+  }
+
+  function breakOff() {
+    for (const [id, controller] of controllers) {
+      controller.abort()
+      forget(id)
+    }
+    controllers.clear()
   }
 
   return {
@@ -77,11 +86,13 @@ export function createExportJobs({ session, page, slides, toasts }) {
       }
     },
     running: () => controllers.size,
-    // The board is left or the window closed: nothing more is made, saved or said.
+    // What is under way is broken off and nothing is said of it, as the person chose in leaving: a page that stays
+    // after all can export again.
+    breakOff,
+    // The board is taken down: nothing more is made, saved or said.
     stop() {
       stopped = true
-      for (const controller of controllers.values()) controller.abort()
-      controllers.clear()
+      breakOff()
     },
   }
 }

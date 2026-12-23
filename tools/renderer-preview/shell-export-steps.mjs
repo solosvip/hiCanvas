@@ -10,11 +10,13 @@ import { slidesBoard } from '../ui-preview/slides-toolbar-scenario.mjs'
 const MESSAGE = '正在导出，现在离开会中断。仍要离开？'
 
 // Holds every file the service is asked to save until the check lets it go, so an export is under way exactly as long
-// as the check says. `first`: what the board's server asks first (../page-server.mjs).
+// as the check says, and counts what it is asked. `first`: what the board's server asks first (../page-server.mjs).
 export function heldExports() {
-  const held = { waiting: [], holding: false }
+  const held = { waiting: [], holding: false, asked: 0 }
   held.first = (request, response, next) => {
-    if (request.method !== 'POST' || !request.url.startsWith('/api/exports/file') || !held.holding) return next()
+    if (request.method !== 'POST' || !request.url.startsWith('/api/exports/file')) return next()
+    held.asked += 1
+    if (!held.holding) return next()
     let gone = false
     response.once('close', () => { gone = true })
     held.waiting.push(() => gone ? request.socket.destroy() : next())
@@ -121,16 +123,17 @@ export const exportSteps = held => async it => {
   report.saved = saved()
   assert.equal(report.saved.length, 2, `两页应各有一张图：${report.saved}`)
 
-  // 离开: the window closes, and nothing more is saved.
+  // 离开: the window closes and the export goes no further: what was already handed over may still be saved.
   await startExport()
   await command('w', 13)
   await asked('⌘W 离开')
   await it.noteScripts()
   await it.shell.pressAlert('离开')
   await it.until(windowOpen, open => !open, '选「离开」后窗口关掉')
+  const handed = held.asked
   held.release()
   await pause(2000)
-  assert.deepEqual(saved(), report.saved, '离开以后又存了文件')
+  assert.equal(held.asked, handed, '离开以后页面还在导出')
   assert.deepEqual(errors(), [], '离开不是出错')
 
   // The part after this one finds an app with a window, on a board of two squares.

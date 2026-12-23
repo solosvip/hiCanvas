@@ -31,7 +31,7 @@ export const noticeShows = runtime => runtime.pending !== null && runtime.lastEr
 // ('selection'), view ('view') and edited page ('html') saves go, an error while one fails, null once
 // saved; a page's error is said in the notice, as the old one's.
 export function guardSaves({
-  host, notices = host, session, onRetry = () => {}, alsoUnsaved = () => false, exporting = () => false, language = () => 'zh-cn',
+  host, notices = host, session, onRetry = () => {}, alsoUnsaved = () => false, exporting = () => false, breakOff = () => {}, language = () => 'zh-cn',
 }) {
   const view = host.ownerDocument.defaultView
   let timer = null, retries = 0, disposed = false
@@ -101,7 +101,11 @@ export function guardSaves({
     if (pending?.reason === 'unsaved') throw appError('unsaved', [pending.error?.message ? pending.error : appSaid('noReply')])
     if (pending) throw appError('conflictFirst')
   }
-  const withdraw = offerNavigationGuard(view, prepareNavigation)
+  // The shell's window, closed, keeps its page running: told the person is going, what is under way stops (#907).
+  const withdraw = offerNavigationGuard(view, prepareNavigation, () => {
+    leaving = true
+    breakOff()
+  })
   return {
     prepareNavigation,
     report(kind, error) {

@@ -98,6 +98,8 @@ struct Stayed: Error {}
     guard let question = LeaveQuestion(answer) else { return }
     showInactive()
     guard await panels.leaves(question) else { throw Stayed() }
+    // A window that is closed keeps its page running: told the person is going, it breaks off what is under way.
+    _ = try await webView.callAsyncJavaScript("window.hiCanvasLeave?.()", contentWorld: .page)
   }
 
   /// Shows the window without taking the person away from what they are in; in front when the app is.

@@ -3,11 +3,16 @@ import { appError } from './app-language.js'
 const navigation = new WeakMap()
 
 // The desktop app calls window.hiCanvasPrepareNavigation before it switches boards or closes
-// the window, and keeps the window as it is when that rejects. Returns the way to take it back,
-// which leaves it alone once someone else has offered theirs.
-export function offerNavigationGuard(view, flush) {
-  if (view) view.hiCanvasPrepareNavigation = flush
-  return () => { if (view?.hiCanvasPrepareNavigation === flush) delete view.hiCanvasPrepareNavigation }
+// the window, and keeps the window as it is when that rejects. `leave`, when given, is what it calls
+// once the person has said they are going, whatever was asked (window.hiCanvasLeave). Returns the way
+// to take them back, which leaves them alone once someone else has offered theirs.
+export function offerNavigationGuard(view, flush, leave) {
+  if (view) Object.assign(view, { hiCanvasPrepareNavigation: flush, hiCanvasLeave: leave })
+  return () => {
+    if (view?.hiCanvasPrepareNavigation !== flush) return
+    delete view.hiCanvasPrepareNavigation
+    delete view.hiCanvasLeave
+  }
 }
 
 export function attachCanvasNavigation(editor, { save, didSave }) {

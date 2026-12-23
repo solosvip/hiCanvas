@@ -218,7 +218,7 @@ export async function mountNewEditor(host, {
     let sideState = null
     saveGuard = guardSaves({
       host, notices, session, onRetry: () => { sideState?.saveNow(); pageEdit.retry() }, alsoUnsaved: pageEdit.unsaved, language,
-      exporting: () => exporting.running() > 0,
+      exporting: () => exporting.running() > 0, breakOff: exporting.breakOff,
     })
     disposers.push(() => saveGuard.dispose())
     // Work the service will not take: back it up, then load the latest board (#398).
