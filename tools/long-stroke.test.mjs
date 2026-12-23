@@ -12,18 +12,18 @@ const placed = shape => shape.props.segments.flatMap(segment => b64Vecs.decodePo
 const near = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) < .1
 const middle = list => [...list].sort((a, b) => a - b)[list.length >> 1]
 
-async function drawn(tool, moves, run) {
+async function drawn(tool, moves, run, extra = {}) {
   const f = await drawFixture()
   try {
     f.interaction.setTool(tool)
-    f.pointer('down', ...at(0))
+    f.pointer('down', ...at(0), extra)
     const times = []
     for (let n = 1; n <= moves; n++) {
       const from = performance.now()
       f.pointer('move', ...at(n))
       times.push(performance.now() - from)
     }
-    await f.pointer('up', ...at(moves))
+    await f.pointer('up', ...at(moves), extra)
     await run(f, times)
   } finally { f.close() }
 }
@@ -43,6 +43,33 @@ test('满600个点另起一条：从上一条的末点接着画，点一个不�
   await f.interaction.undo()
   assert.deepEqual(f.shapes(), [])
 }))
+
+test('转了九十度的画框里画长线：分出的每一条都接在指针走过的地方', async () => {
+  const turned = { type: 'create_shape', id: 'shape:frame', shapeType: 'frame', x: 900, y: 0, rotation: Math.PI / 2, props: { w: 800, h: 800 } }
+  const f = await drawFixture([turned])
+  try {
+    f.interaction.setTool('draw')
+    f.pointer('down', ...at(0))
+    for (let n = 1; n <= 1300; n++) f.pointer('move', ...at(n))
+    await f.pointer('up', ...at(1300))
+    const pieces = f.shapes()
+    assert.deepEqual(pieces.map(shape => [shape.parentId, placed(shape).length]), [['shape:frame', 600], ['shape:frame', 600], ['shape:frame', 103]])
+    // Back from the frame's own directions to the board's.
+    const onBoard = p => ({ x: 900 - p.y, y: p.x })
+    pieces.flatMap((shape, i) => placed(shape).slice(i ? 1 : 0))
+      .forEach((p, n) => assert.ok(near(onBoard(p), { x: at(n)[0], y: at(n)[1] }), `第${n}个点`))
+  } finally { f.close() }
+})
+
+test('按着Shift接着画：接的是最后一条', () => drawn('draw', 700, async f => {
+  const [first, second] = structuredClone(f.shapes())
+  f.pointer('down', 900, 700, { shiftKey: true })
+  await f.pointer('up', 900, 700, { shiftKey: true })
+  assert.equal(f.shapes().length, 2)
+  assert.equal(f.shapes()[0].props.segments[0].path, first.props.segments[0].path)
+  assert.equal(f.shapes()[1].id, second.id)
+  assert.ok(f.shapes()[1].props.segments.length > second.props.segments.length)
+}, { shiftKey: true }))
 
 test('刚好600个点时原地松手：不多出一个点', () => drawn('draw', 599, f => {
   assert.equal(f.shapes().length, 1)
@@ -67,3 +94,13 @@ test('画长线时只有最近两版笔画留着轮廓', () => {
   assert.equal(getStrokeGeometry(two), second)
   assert.notEqual(getStrokeGeometry(one), first)
 })
+
+test('还在画的半成品不进按内容共享的缓存，画完的才进', () => {
+  const segments = [{ type: 'free', path: b64Vecs.encodePoints([{ x: 0, y: 0, z: .5 }, { x: 40, y: 8, z: .5 }, { x: 90, y: 3, z: .5 }]) }]
+  const of = (id, isComplete) => ({ id, type: 'draw', props: {
+    color: 'black', fill: 'none', dash: 'draw', size: 'm', isComplete, isClosed: false, isPen: false, scale: 1, scaleX: 1, scaleY: 1, segments,
+  } })
+  assert.notEqual(getStrokeGeometry(of('shape:a', false)), getStrokeGeometry(of('shape:b', false)))
+  assert.equal(getStrokeGeometry(of('shape:c', true)), getStrokeGeometry(of('shape:d', true)))
+})
+

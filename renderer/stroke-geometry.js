@@ -58,7 +58,9 @@ export function getStrokeGeometry(shape) {
   } else {
     value = readonlyGeometry(buildStrokeGeometry(shape))
     const points = value ? value.outline.length + value.center.length + value.outlines.reduce((sum, list) => sum + list.length, 0) : 0
-    if (key && key.length <= sharedKeyLimit && points <= sharedPointLimit) {
+    // Ink still being drawn is not met again as a copy, and kept here for some dozens of moves it
+    // lived long enough to be slow to collect: the memory went up threefold (#837).
+    if (key && props.isComplete !== false && key.length <= sharedKeyLimit && points <= sharedPointLimit) {
       shared.set(key, { value, points }); sharedPoints += points
       while (shared.size > sharedLimit || sharedPoints > sharedPointLimit) {
         const oldest = shared.keys().next().value
