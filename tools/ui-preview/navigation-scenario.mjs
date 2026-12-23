@@ -103,8 +103,7 @@ export async function readNavigation(driver, { theme = 'light' } = {}) {
     await driver.click(...await at(id)); await move(away, 700); r.zooms.push(await read(driver, 't => t.zoom()'))
   }
   const percent = await at('minimap.zoom-menu-button')
-  await driver.mouse('mousePressed', ...percent, { clickCount: 1 }); await driver.mouse('mouseReleased', ...percent, { clickCount: 1 })
-  await driver.mouse('mousePressed', ...percent, { clickCount: 2 }); await driver.mouse('mouseReleased', ...percent, { clickCount: 2 })
+  await driver.doubleClick(...percent)
   await driver.wait(700)
   r.zooms.push([await read(driver, 't => t.zoom()'), await read(driver, 't => Boolean(t.menu())')])
   if (await read(driver, 't => Boolean(t.menu())')) await key('Escape')

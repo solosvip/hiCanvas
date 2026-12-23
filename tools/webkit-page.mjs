@@ -249,7 +249,8 @@ export function electronPage(page) {
     chain = result.catch(error => { failed ??= error })
     return result
   }
-  const perform = async steps => { for (const [device, method, ...args] of steps) await page[device][method](...args) }
+  const call = ([device, method, ...args]) => page[device][method](...args)
+  const perform = async steps => { for (const step of steps) await call(step) }
   const emit = (event, ...args) => { for (const listener of listeners[event]) listener(...args) }
   // What the page says, as Electron passes it on. WebKit also writes each answer of 400 or more
   // there ("Failed to load resource: …"), which Chromium keeps to itself: those are left out, as
@@ -368,6 +369,25 @@ export function electronPage(page) {
         return
       }
       const steps = inputSteps(event, state); queue(() => perform(steps)).catch(() => {})
+    },
+    // Not Electron's: mouse events, the modifiers of all the same, sent at once. The app tells some things by the
+    // time between two events (two presses within 400 ms are a double click: engine/interaction/click-count.js),
+    // and sent as the others are, each once the last is answered, they came further apart the busier the machine
+    // was (#852). Never two moves in a row: WebKit makes one of them.
+    sendTogether(events) {
+      const steps = events.flatMap(event => inputSteps(event, state)), mouse = ([device]) => device === 'mouse'
+      const from = steps.findIndex(mouse), to = steps.findLastIndex(mouse) + 1
+      return queue(async () => {
+        await perform(steps.slice(0, from))
+        await Promise.all(steps.slice(from, to).filter(mouse).map(call))
+        await perform(steps.slice(to))
+      })
+    },
+    // A double click so. Its second press says it is click `clickCount`: 2 as the system says of a person's, 1 to
+    // leave the counting to the app alone. With `hold` it stays down, for a drag.
+    doubleClick(x, y, { modifiers = [], clickCount = 1, hold = false } = {}) {
+      const click = count => ['mouseDown', 'mouseUp'].map(type => ({ type, x, y, clickCount: count, modifiers }))
+      return this.sendTogether([...click(1), ...click(clickCount)].slice(0, hold ? 3 : 4))
     },
     insertText: text => queue(() => page.keyboard.insertText(text)),
     executeJavaScript: script => queue(() => page.evaluate(script)),

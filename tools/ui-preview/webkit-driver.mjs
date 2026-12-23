@@ -1,5 +1,5 @@
 // A window of the interface driven the way a person would drive it (#437): the few things a
-// scenario asks of it (run, wait, mouse, click, key, cdp, refused, close), over a page of
+// scenario asks of it (run, wait, mouse, click, doubleClick, key, cdp, refused, close), over a page of
 // Playwright's WebKit (tools/webkit-page.mjs). Pointer and keys go in through its input protocol,
 // so hover, focus rings, hints and menus behave as they do for real. Its debugger commands are the
 // ones webkit-page.mjs turns into Playwright's, and these for a frame of its own: Chromium, which
@@ -77,6 +77,8 @@ export function webKitDriver({ page, playwright }, { refused = [], close, asReco
     async click(x, y) {
       await driver.mouse('mouseMoved', x, y); await driver.mouse('mousePressed', x, y); await driver.mouse('mouseReleased', x, y); await driver.rest(250)
     },
+    // Both clicks sent at once (webkit-page.mjs), the second saying it is one, as a person's does.
+    async doubleClick(x, y) { await page.doubleClick(x, y, { clickCount: 2 }) },
     async key(key, code, modifiers = 0, { vk = 0, together = false } = {}) {
       if (asRecorded && typesText(key, modifiers)) {
         // In the same queue as the rest: after what was asked before it.

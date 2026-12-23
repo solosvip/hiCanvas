@@ -88,9 +88,7 @@ export async function textFormatSmoke(target, output, { opened }) {
   }
   const shape = (shapeType, richText, rest = {}) => ({ type: 'create_shape', id: 'shape:it', shapeType, x: 400, y: 400, ...rest, props: { richText, font: 'sans', ...rest.props } })
   async function edit(x, y) {
-    // Both clicks sent at once: each event has the time it was sent, so they are a double
-    // click however long a busy machine then takes over them (#321).
-    for (const type of ['mouseDown', 'mouseUp', 'mouseDown', 'mouseUp']) contents.sendInputEvent({ type, x: Math.round(x), y: Math.round(y), button: 'left', clickCount: 1, modifiers: [] })
+    await contents.doubleClick(Math.round(x), Math.round(y))
     await until(value => value.textEditing, '进入编辑'); await flush()
     // The text takes the keys, with what it opens on selected, a moment after editing starts; a key
     // sent before that is lost, later on a busy machine (#469).

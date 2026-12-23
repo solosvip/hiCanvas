@@ -26,6 +26,8 @@ export async function frameSmoke(target, output) {
     await delay(25)
   }
   const click = async p => { await pointer('mouseMove', p); await pointer('mouseDown', p); await pointer('mouseUp', p) }
+  // With `hold` the second press stays down, for a drag.
+  const double = async (p, hold = false) => { held = hold; await contents.doubleClick(Math.round(p.x), Math.round(p.y), { hold }); await delay(25) }
   const keyEvent = async (type, keyCode, modifiers = []) => { contents.sendInputEvent({ type, keyCode, modifiers }); await delay(30) }
   const key = async (keyCode, modifiers = []) => { await keyEvent('keyDown', keyCode, modifiers); await keyEvent('keyUp', keyCode, modifiers) }
   const samples = []
@@ -84,8 +86,8 @@ export async function frameSmoke(target, output) {
   }
   for (const [handle, x, y, expected] of [['left', 220, 310, { x: 280, y: 180, w: 300, h: 260 }], ['bottom_right', 580, 440, { x: 220, y: 180, w: 420, h: 300 }]]) {
     before = await load('crop')
-    await click({ x: 540, y: 440 }); await click({ x, y })
-    await pointer('mouseDown', { x, y }); await pointer('mouseMove', { x: x + 60, y: y + 40 }); await pointer('mouseUp', { x: x + 60, y: y + 40 })
+    await click({ x: 540, y: 440 }); await double({ x, y }, true)
+    await pointer('mouseMove', { x: x + 60, y: y + 40 }); await pointer('mouseUp', { x: x + 60, y: y + 40 })
     await until(async () => !(await state()).submitting)
     s = await state()
     const f = at(s, 'f')
@@ -98,7 +100,7 @@ export async function frameSmoke(target, output) {
     const f = at(before, 'f'), a = world(before, 'a'), b = world(before, 'b')
     await click(point(f, 330, 260)); await until(async () => (await state()).selectedIds[0] === 'shape:f')
     const p = point(f, hx * f.props.w, hy * f.props.h)
-    await click(p); await click(p)
+    await double(p)
     await until(async () => !(await state()).submitting && (await state()).revision !== before.revision)
     s = await state()
     check(close(at(s, 'f').props.w, hx === .5 ? 360 : 370) && close(at(s, 'f').props.h, hy === .5 ? 260 : 270), '边角适配方向/留白错误')

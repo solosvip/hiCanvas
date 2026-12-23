@@ -23,7 +23,9 @@ const handles = [
 const points = [['便签', note(300, 200, doc('Note')), [320, 220], [[500, 300], [400, 400]]], ['箭头', arrow('a', 300, 300, 240, 0), [340, 300], [[540, 300], [420, 300], [300, 300]]], ['线条', line, [340, 300], [[540, 300], [420, 300]]]]
 
 export async function commandSmoke(target, output) {
-  const { send, equal, state, flush, move, down, up, apart, press, click, camera, cursorAt, shot, selection, record, edits, load, run } = createTypingProbe(target, output)
+  const {
+    send, equal, state, flush, move, down, up, apart, press, click, double, camera, cursorAt, shot, selection, record, edits, load, run,
+  } = createTypingProbe(target, output)
   const ids = async () => (await selection())[0], mode = async () => (await state()).mode
   const modifiers = { meta: 4, shift: 12, alt: 5 }, names = { Meta: ['MetaLeft', 91], Shift: ['ShiftLeft', 16], Alt: ['AltLeft', 18] }
   const key = async (name, on, held) => { await send('Input.dispatchKeyEvent', { type: on ? 'rawKeyDown' : 'keyUp', key: name, code: names[name][0], windowsVirtualKeyCode: names[name][1], modifiers: held }); await flush() }
@@ -75,7 +77,13 @@ export async function commandSmoke(target, output) {
     if (mine()) { await open([solid, z], []); await hold('meta'); await pressed([640, 440], 4); for (const at of [[660, 460], [760, 560]]) await move(at, { buttons: 1, button: 'left', modifiers: 4 }); equal(await ids(), [], '按着要圈住'); await letGo('meta'); equal(await ids(), ['z'], '放开碰到就算'); await hold('meta'); equal(await ids(), [], '又按上'); await move([800, 600], { buttons: 1, button: 'left', modifiers: 4 }); equal(await ids(), ['z'], '圈住了'); await shot('command-marquee'); await key('Alt', true, 5); equal(await mode(), 'scribble', 'Option'); await key('Alt', false, 4); equal(await mode(), 'marquee', '放开 Option'); await press('Escape'); equal([await mode(), await ids()], ['idle', []], 'Escape'); await up([800, 600], { modifiers: 4 }); await letGo('meta') }
     if (mine()) { for (const [downs, ups, left] of [[4, 0, ['a']], [0, 4, []], [8, 0, ['a']], [0, 8, []]]) { await open([geo('a', 300, 200, 200, 160), z], [[320, 220]]); await pressed([340, 240], downs); await up([340, 240], { modifiers: ups }); equal(await ids(), left, `松手看 ${downs} → ${ups}`) } }
     // Double clicks are two clicks; a frame is cropped by its handles, a picture too.
-    if (mine()) { for (const [name, shapes, clicks, point, left] of [['图形', [solid, z], [], [400, 280], []], ['图片', [image, z], [], [400, 280], []], ['空白', [z], [], [400, 280], []]]) { await open(shapes, clicks); await apart(); for (const clickCount of [1, 2]) { await move(point, { modifiers: 4 }); await down(point, { clickCount, modifiers: 4 }); await up(point, { clickCount, modifiers: 4 }) } const now = await state(); equal([await ids(), await edits(), now.croppingId || null, now.renderedShapes], [left, null, null, shapes.length], `双击${name}`) } }
+    if (mine()) {
+      for (const [name, shapes] of [['图形', [solid, z]], ['图片', [image, z]], ['空白', [z]]]) {
+        await open(shapes, []); await double([400, 280], { modifiers: ['meta'] })
+        const now = await state()
+        equal([await ids(), await edits(), now.croppingId || null, now.renderedShapes], [[], null, null, shapes.length], `双击${name}`)
+      }
+    }
     if (mine()) { await open([frame('a', 300, 200, 300, 240, 'a'), geo('k', 200, 60, 60, 60, {}, { parentId: 'shape:a' }), z], [[300, 260]]); await hold('meta'); await pressed([300, 340], 4); await pulled([300, 340], 4); equal(await mode(), 'resizing', '画框手柄'); await up([330, 360], { modifiers: 4 }); await letGo('meta'); equal([(await record('a')).x, (await record('k')).x], [330, 170], '裁框') }
     if (mine()) { await open([image, z], [[320, 220]]); await hold('meta'); await pressed([500, 280], 4); await move([490, 280], { buttons: 1, button: 'left', modifiers: 4 }); await move([470, 280], { buttons: 1, button: 'left', modifiers: 4 }); equal(await mode(), 'crop-resizing', '图片手柄'); await up([470, 280], { modifiers: 4 }); await letGo('meta'); equal([(await state()).selectedShapes[0].w, await mode()], [170, 'idle'], '裁图') }
     if (mine()) { for (const [point, left] of [[[400, 280], []], [[640, 640], ['a']], [Z, ['a', 'z']]]) { await open([image, z], [[320, 220]]); await press('Enter'); equal(await mode(), 'cropping', '裁剪中'); await hold('meta'); await pressed(point, 4); await up(point, { modifiers: 4 }); await letGo('meta'); equal([await ids(), await mode()], [left, 'idle'], `裁剪中点 ${point}`) } }

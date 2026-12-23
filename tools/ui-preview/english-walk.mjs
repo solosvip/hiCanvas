@@ -60,6 +60,7 @@ export function englishWalk(driver, { name, shots, most = 40 }) {
       }
     },
     click: (x, y) => after(`点 ${Math.round(x)},${Math.round(y)}`, driver.click(x, y)),
+    doubleClick: (x, y) => after(`双击 ${Math.round(x)},${Math.round(y)}`, driver.doubleClick(x, y), { atOnce: true }),
     key: (...args) => after(`键 ${args[0]}`, driver.key(...args)),
     mouse: (type, x, y, extra) => type === 'mouseReleased'
       ? after(`松开 ${Math.round(x)},${Math.round(y)}`, driver.mouse(type, x, y, extra), { atOnce: true }) : driver.mouse(type, x, y, extra),

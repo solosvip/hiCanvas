@@ -72,10 +72,8 @@ export async function urlWrapSmoke(target, output) {
   check(copied[1].includes('canvas-guide') && !/<wbr|ProseMirror-widget|\u200b/.test(copied[1]), `复制出来的网页内容里多了东西：${copied[1]}`)
 
   const doubled = async () => {
-    const at = await board(`pointAt(${WORDS.indexOf('articles') + 3})`), x = Math.round(at.x), y = Math.round(at.y)
-    for (const [type, clickCount] of [['mouseDown', 1], ['mouseUp', 1], ['mouseDown', 2], ['mouseUp', 2]]) {
-      contents.sendInputEvent({ type, x, y, button: 'left', clickCount })
-    }
+    const at = await board(`pointAt(${WORDS.indexOf('articles') + 3})`)
+    await contents.doubleClick(Math.round(at.x), Math.round(at.y), { clickCount: 2 })
     await flush()
     const picked = await board('selected()')
     check(picked && picked !== WORDS, `双击没有选中一个词：${JSON.stringify(picked)}`)

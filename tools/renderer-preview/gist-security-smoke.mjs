@@ -86,12 +86,23 @@ export async function gistSecuritySmoke(parentWindow, output, createWindow, prep
   const attrs = id => evaluate(`(()=>{const f=document.querySelector(${JSON.stringify(frameSelector(id))});return f&&{src:f.src,sandbox:f.getAttribute('sandbox'),allow:f.getAttribute('allow'),tab:f.tabIndex,pointer:f.style.pointerEvents,owner:f.dataset.canvasInputOwner}})()`)
   const focus = () => evaluate('document.querySelector("#canvas").focus({preventScroll:true})')
   async function key(keyCode, modifiers = []) { for (const type of ['keyDown', 'keyUp']) wc.sendInputEvent({ type, keyCode, modifiers }); await delay(40) }
+  const centre = selector => evaluate(`(() => {
+    const n = document.querySelector(${JSON.stringify(selector)})
+    if (!n || n.hidden || n.disabled) throw Error('Gist合成控件不可用')
+    const r = n.getBoundingClientRect()
+    return { x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2) }
+  })()`)
   async function click(selector) {
-    const point = await evaluate(`(()=>{const n=document.querySelector(${JSON.stringify(selector)});if(!n||n.hidden||n.disabled)throw Error('Gist合成控件不可用');const r=n.getBoundingClientRect();return{x:Math.round(r.x+r.width/2),y:Math.round(r.y+r.height/2)}})()`)
+    const point = await centre(selector)
     for (const type of ['mouseMove', 'mouseDown', 'mouseUp']) wc.sendInputEvent({ type, ...point, button: 'left', clickCount: 1 })
     await delay(40)
   }
-  async function enter(id) { await delay(450); await click(frameSelector(id)); await click(frameSelector(id)); await until(async () => (await state()).interactingEmbedId === id, '两次真实点击进入Gist') }
+  async function enter(id) {
+    await delay(450)
+    const { x, y } = await centre(frameSelector(id))
+    await wc.doubleClick(x, y)
+    await until(async () => (await state()).interactingEmbedId === id, '真实双击进入Gist')
+  }
   const mod = process.platform === 'darwin' ? 'meta' : 'control'
   try {
     const clipboardProof = await prepareBrowserBoundary(probeWindow)

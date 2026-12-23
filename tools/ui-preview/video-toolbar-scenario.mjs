@@ -64,9 +64,7 @@ export async function readVideoToolbar(driver, { theme = 'light' } = {}) {
 
   // A double press takes the video's own controls: whether the toolbar stays, and after Esc.
   await choose(away)
-  for (const clickCount of [1, 2]) {
-    await driver.mouse('mousePressed', ...clip, { clickCount }); await driver.mouse('mouseReleased', ...clip, { clickCount })
-  }
+  await driver.doubleClick(...clip)
   await steps.move(away); await still(driver)
   r.controls = [await read('t => t.shown()')]
   await key('Escape')

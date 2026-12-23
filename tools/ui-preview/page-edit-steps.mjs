@@ -58,14 +58,7 @@ export async function readPageEditing(driver, { read, choose, press, steps }) {
     const f = [...document.querySelectorAll('iframe')]
       .find(f => (b => b.x < ${web[0]} && b.right > ${web[0]} && b.y < ${web[1]} && b.bottom > ${web[1]})(f.getBoundingClientRect()))
     return { focused: document.activeElement === f, pointer: getComputedStyle(f).pointerEvents, tab: f.tabIndex } })()`)
-  const double = async point => {
-    await driver.mouse('mouseMoved', ...point)
-    for (const clickCount of [1, 2]) {
-      await driver.mouse('mousePressed', ...point, { clickCount })
-      await driver.mouse('mouseReleased', ...point, { clickCount })
-    }
-    await driver.wait(1200); await still(driver)
-  }
+  const double = async point => { await driver.doubleClick(...point); await driver.wait(1200); await still(driver) }
   const settled = async () => { await steps.move(away); await driver.wait(300); await still(driver) }
 
   await choose(away); await choose(web); await settled()

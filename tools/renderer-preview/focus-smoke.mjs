@@ -206,7 +206,7 @@ export async function focusSmoke(target, output) {
       await remember('expanded-trigger')
 
       // Actual TipTap, not merely a contenteditable marker.
-      await load(); await click(330, 465); await click(330, 465)
+      await load(); await wc.doubleClick(330, 465)
       await until(s => s.textEditing?.id === 'shape:focus-text', 'TipTap')
       await key('K', [], 'k'); await key('Space', [], ' ')
       check((await state()).textEditing?.id === 'shape:focus-text' && (await state()).toolId === 'select', '真实文字K/Space被画布抢走')
@@ -214,7 +214,7 @@ export async function focusSmoke(target, output) {
       await remember('actual-tiptap-k-space')
 
       // A local synthetic video with its real native controls active.
-      await load('gallery=focus-keys&focusCase=video'); await click(700, 240); await click(700, 240)
+      await load('gallery=focus-keys&focusCase=video'); await wc.doubleClick(700, 240)
       await until(s => s.interactingVideoId === 'shape:focus-video', 'video controls')
       await evaluate("document.querySelector('video').focus();void 0")
       // WebKit reads only the metadata of a video to be loaded so (preload metadata, #623), Chromium its first frame too.

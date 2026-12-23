@@ -159,7 +159,7 @@ export async function detailsSmoke(target, output) {
       const rest = await evaluate("getComputedStyle(document.querySelector('[data-shape-id=\"shape:geo\"] [data-shape-text]')).textShadow")
       for (const z of [.3, 1, 4]) {
         await camera(400 / z - 250, 300 / z - 180, z)
-        for (const type of ['mouseMove', 'mouseDown', 'mouseUp', 'mouseDown', 'mouseUp']) { contents.sendInputEvent({ type, x: 400, y: 300, button: 'left', clickCount: 1 }); await flush() }
+        await contents.doubleClick(400, 300); await flush()
         for (const end = Date.now() + 5000; !(await state()).textEditing; await delay(20)) check(Date.now() < end, '没有进入编辑')
         await flush(); await delay(100 + outlineRest)
         const [edited, shape] = await evaluate("[getComputedStyle(document.querySelector('[data-canvas-text-editor] .tiptap p')).textShadow,getComputedStyle(document.querySelector('[data-shape-id=\"shape:text\"] [data-shape-text]')).textShadow]")

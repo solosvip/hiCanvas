@@ -52,7 +52,7 @@ export async function embedsInteractionSmoke(window, output) {
     await flush()
   }
   const click = async selector => clickAt(await point(selector))
-  async function doubleClick(selector) { await delay(450); await click(selector); await click(selector) }
+  async function doubleClick(selector) { await delay(450); const { x, y } = await point(selector); await wc.doubleClick(x, y); await flush() }
   const frame = id => `[data-embed-content="${id}"]`
   const attrs = id => evaluate(`(()=>{const f=document.querySelector(${JSON.stringify(frame(id))});return{pointer:f.style.pointerEvents,tab:f.tabIndex,owner:f.dataset.canvasInputOwner,sandbox:f.getAttribute('sandbox'),allow:f.getAttribute('allow'),referrer:f.getAttribute('referrerpolicy')}})()`)
   const focusCanvas = () => evaluate('document.querySelector("#canvas").focus({preventScroll:true})')
@@ -176,9 +176,8 @@ export async function embedsInteractionSmoke(window, output) {
   await record('text-mutual-exclusion')
 
   await focusCanvas(); await delay(550)
-  await click(frame(a))
   const p = await point(frame(a)), beforeDrag = (await state()).embedRecords.find(r => r.id === a)
-  wc.sendInputEvent({ type: 'mouseDown', ...p, button: 'left', clickCount: 1 })
+  await wc.doubleClick(p.x, p.y, { hold: true })
   wc.sendInputEvent({ type: 'mouseMove', x: p.x + 40, y: p.y + 30, button: 'left', modifiers: ['leftButtonDown'] }); await flush()
   check(!(await state()).interactingEmbedId, '第二击拖动在松手前进入了iframe')
   wc.sendInputEvent({ type: 'mouseUp', x: p.x + 40, y: p.y + 30, button: 'left', clickCount: 1 })

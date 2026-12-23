@@ -199,7 +199,7 @@ export async function laserSmoke(window, output) {
     await load(); await evaluate("(()=>{const button=document.createElement('button');button.dataset.canvasInputOwner='canvas';button.textContent='Canvas control';document.body.append(button);button.focus()})()")
     await key('K'); check((await state()).toolId === 'laser', '显式画布归属按钮没有把K交给激光笔。')
     await remember('keyboard-explicit-canvas-button')
-    await load('scene'); await click(130, 215); await click(130, 215)
+    await load('scene'); await wc.doubleClick(130, 215)
     await until(s => Boolean(s.textEditing)); wc.sendInputEvent({ type: 'keyDown', keyCode: 'K' }); wc.sendInputEvent({ type: 'char', keyCode: 'k' }); wc.sendInputEvent({ type: 'keyUp', keyCode: 'K' }); await flush()
     check((await state()).toolId !== 'laser' && (await evaluate('document.activeElement.textContent')).includes('k'), '激光抢走真实画布文字编辑输入。')
     await remember('actual-text-editor-keeps-k')

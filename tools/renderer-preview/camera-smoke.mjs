@@ -52,7 +52,9 @@ export async function cameraSmoke(target, output, { persistent = false } = {}) {
   const settled = () => until(async () => !(await state()).needsFrame)
   await reset(); await key('h'); check((await state()).toolId === 'hand', 'H 没有切换手形')
   const before = await state()
-  await pointer('mouseDown', 400, 300); await pointer('mouseMove', 440, 320); await pointer('mouseUp', 440, 320)
+  await pointer('mouseDown', 400, 300)
+  // Let go within 100 ms of its last move, the board slides on (engine/interaction/camera-pan.js).
+  await contents.sendTogether([{ type: 'mouseMove', x: 440, y: 320 }, { type: 'mouseUp', x: 440, y: 320 }])
   await settled(); const hand = await state()
   check(hand.camera.x > 40 && hand.camera.y > 20 && hand.revision === before.revision, '手形惯性未生效或错误提交')
   await key('v'); await reset()
