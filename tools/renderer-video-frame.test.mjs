@@ -1,7 +1,7 @@
 import './test-sandbox.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { drawPausedFrame } from '../renderer/video-frame.js'
+import { drawPausedFrame, retryStuckSeek } from '../renderer/video-frame.js'
 
 // A board video as each engine loads it with preload=metadata (read in Playwright, 2026-12-10, #661).
 // WebKit stops at the metadata: progress, suspend and loadedmetadata come together, ready 1 and idle,
@@ -78,4 +78,90 @@ test('元数据已经到了才接上的，当场就问；拿掉之后不再听',
   drawPausedFrame(removed)()
   removed.webkit()
   assert.deepEqual(removed.seeks, [])
+})
+
+test('画板存着位置的视频：直接问那个位置，停止装载和元数据谁先到都只跳一次（#802）', () => {
+  // The listener the board already has for the metadata: it sends a video that is elsewhere.
+  const board = video => video.addEventListener('loadedmetadata', () => { if (Math.abs(video.currentTime - 1.25) > .1) video.currentTime = 1.25 })
+  for (const events of [['suspend', 'loadedmetadata'], ['loadedmetadata', 'suspend']]) {
+    const video = new Video()
+    board(video)
+    drawPausedFrame(video, () => 1.25)
+    for (const type of events) video.fire(type, 1, 1)
+    assert.deepEqual(video.seeks, [1.25], events.join(' → '))
+  }
+})
+
+test('存着的位置超过视频长度时问到末尾为止', () => {
+  const video = new Video()
+  video.duration = 4
+  drawPausedFrame(video, () => 9)
+  video.webkit()
+  assert.deepEqual(video.seeks, [4])
+})
+
+// A video with a seek under way, and a clock the test winds by hand.
+const watched = (state = {}) => {
+  const video = Object.assign(new Video(), { seeking: true, readyState: 4, at: .5 }, state), timers = new Map()
+  let next = 0
+  const stop = retryStuckSeek(video, { later: look => { timers.set(++next, look); return next }, forget: id => timers.delete(id) })
+  const wait = () => { const due = [...timers.values()]; timers.clear(); for (const look of due) look() }
+  return { video, wait, stop, timers }
+}
+
+test('跳转迟迟不完成、数据已经在：过一会儿原地再跳一次，同一个位置只补一次（#802）', () => {
+  const { video, wait } = watched()
+  assert.deepEqual(video.seeks, [])
+  wait()
+  assert.deepEqual(video.seeks, [.5])
+  video.fire('seeking')
+  wait()
+  wait()
+  assert.deepEqual(video.seeks, [.5])
+  // Sent somewhere else later and stuck there too: that place gets its one more go.
+  video.at = 2
+  video.fire('seeking')
+  wait()
+  assert.deepEqual(video.seeks, [.5, 2])
+})
+
+test('装载已经停了、数据却没到位也算卡住', () => {
+  const { video, wait } = watched({ readyState: 1, networkState: 1 })
+  wait()
+  assert.deepEqual(video.seeks, [.5])
+})
+
+test('跳完了、还在读、正在播放的都不动；读完仍卡着才补（#802）', () => {
+  const finished = watched()
+  finished.video.seeking = false
+  finished.video.fire('seeked')
+  assert.equal(finished.timers.size, 0)
+  finished.wait()
+  assert.deepEqual(finished.video.seeks, [])
+
+  const loading = watched({ readyState: 1, networkState: 2 })
+  loading.wait()
+  assert.deepEqual(loading.video.seeks, [])
+  loading.video.readyState = 4
+  loading.wait()
+  assert.deepEqual(loading.video.seeks, [.5])
+
+  const playing = watched({ paused: false })
+  playing.wait()
+  assert.deepEqual(playing.video.seeks, [])
+
+  // Given up loading: not looked at again.
+  const broken = watched({ error: { code: 4 }, readyState: 0, networkState: 3 })
+  broken.wait()
+  assert.equal(broken.timers.size, 0)
+  assert.deepEqual(broken.video.seeks, [])
+})
+
+test('拿掉之后不再看着', () => {
+  const { video, wait, stop, timers } = watched()
+  stop()
+  assert.equal(timers.size, 0)
+  video.fire('seeking')
+  wait()
+  assert.deepEqual(video.seeks, [])
 })
