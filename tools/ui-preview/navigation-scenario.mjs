@@ -1,5 +1,5 @@
 import { measure } from './scenario.mjs'
-import { appeared, centre, pointerSteps } from './steps.mjs'
+import { appeared, centre, pointerSteps, reloaded } from './steps.mjs'
 
 // The navigation at the bottom left and the button back to the content (#442), met the way a
 // person meets them: at rest (where the panel is painted, and its rim), the zoom under the
@@ -139,16 +139,13 @@ export async function readNavigation(driver, { theme = 'light' } = {}) {
   }
   await driver.cdp('Emulation.clearDeviceMetricsOverride', {}); await driver.wait(400)
   // The minimap, left open since it was opened above, and then closed, over a reload of the page.
-  const ready = `!window.__navigationReloading && Boolean(document.querySelector('[data-testid="minimap.zoom-menu-button"]'))`
-  const reloaded = async () => {
-    await driver.run('window.__navigationReloading = true; setTimeout(() => location.reload(), 0); true')
-    for (let i = 0; i < 100 && !(await driver.run(ready).catch(() => false)); i++) await driver.wait(150)
-    await driver.wait(800)
+  const remembered = async () => {
+    await reloaded(driver, `document.querySelector('[data-testid="minimap.zoom-menu-button"]')`)
     return [await read(driver, 't => Boolean(t.minimap())'), await driver.run("localStorage.getItem('minimap')")]
   }
-  r.remembered = [await reloaded()]
+  r.remembered = [await remembered()]
   await driver.click(...await at('minimap.toggle-button')); await move(away, 400)
-  r.remembered.push(await reloaded())
+  r.remembered.push(await remembered())
 
   // Drawn with a pen (#550, H28): 退出手写笔模式 shows in the column at the top left and a mouse
   // no longer draws; with the board far away it is above 返回内容; pressed, it goes and a mouse
