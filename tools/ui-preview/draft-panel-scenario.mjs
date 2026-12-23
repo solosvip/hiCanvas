@@ -1,4 +1,4 @@
-import { pointerSteps, still } from './steps.mjs'
+import { middle, pointerSteps, still } from './steps.mjs'
 import { catchRequests, panelLook } from './generation-panel-scenario.mjs'
 
 // The panel under a chosen AI web page frame (#447 part 2), met the way a person meets it, on the board
@@ -68,8 +68,7 @@ export async function readDraftPanel(driver, { theme, out = {} }) {
   const look = () => driver.run(`(${panelLook})(${JSON.stringify(names)})`)
   const settle = async () => { await still(driver); return look() }
   const type = async text => { await driver.cdp('Input.insertText', { text }); return settle() }
-  const point = async name => driver.run(`(r => [Math.round(r.x + r.width / 2), Math.round(r.y + r.height / 2)])(
-    document.querySelector('[aria-label="${name}"]').getBoundingClientRect())`)
+  const point = name => middle(driver, `document.querySelector('[aria-label="${name}"]')`)
   const hover = async name => { await steps.move(await point(name)); return settle() }
   await steps.start(theme, away)
   await driver.run(`(${catchRequests})(${JSON.stringify(names)})`)
