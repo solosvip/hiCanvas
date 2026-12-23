@@ -14,6 +14,7 @@ import { createSelectionShortcuts } from './selection-shortcuts.js'
 import { createAnnouncements } from './announcements.js'
 import { createSelectionActions } from './selection-actions.js'
 import { createClipboardActions } from './clipboard.js'
+import { createHeldInput } from './held-input.js'
 import { createDuplicateMemory } from './duplicate-memory.js'
 import { followGrouping } from './grouping-history.js'
 import { createHandTool } from './camera-pan.js'
@@ -253,11 +254,12 @@ export function createCanvasInteraction({
   change({ bookmarkJobs: Object.freeze([]), bookmarkEditing: null })
   embeds = createEmbedEditing({ ...context, prepare: prepareText }); context.embeds = embeds
   const links = createShapeLinkEditing({ ...context, initial, prepare: prepareText })
-  const textInput = createTextInput({ ...context, replay: dispatchCore }, textEditing)
+  const textInput = createTextInput({ ...context, finishText: (saving, first) => held.finishText(saving, first) }, textEditing)
   const selectionNavigation = createSelectionNavigation(context)
   context.select = selectionNavigation.run
   context.doubleClick = createDoubleClick({ ...context, canCreate: () => toolIds.includes('text') })
   clipboard = createClipboardActions({ ...context, boardId }, clipboardPort); context.clipboard = clipboard
+  const held = createHeldInput({ session, read, change, report, pick, boundsOf: index.getBounds, navigation, minimap, clipboard })
   flatten = createFlatten(context, flattenPort)
   change({ pasteAtCursor: false, clipboardBusy: false })
   selectionKeys = createSelectionShortcuts(context)
@@ -302,12 +304,7 @@ export function createCanvasInteraction({
     if (matchesCanvasShortcut('history', input)) return stepHistory(input.shiftKey ? 'redo' : 'undo')
     // A preference owns no gesture and no transaction, so it never waits for one.
     if (themes.handle(input) || preferences.handle(input) || dialogs.handle(input) || contextMenu.handle(input)) return true
-    if (session.state.get().isBlocked) {
-      // Laser owns no document gesture: a pending undo must not swallow its physical release/cancel, leaving a permanently held session overlay.
-      if (tool === laserTool && (['pointer_up', 'pointer_cancel'].includes(input.type) || input.type === 'key_down' && matchesCanvasShortcut('escape', input))) return tool.dispatch(input)
-      if (input.type === 'frame') navigation.finishFrame()
-      return
-    }
+    if (session.state.get().isBlocked) return held.blocked(input, tool, laserTool)
     // Held still for half a second with the select tool, a press is dragged as if moved (#299).
     if (input.type === 'frame' && longPress.due(input.time)) dispatchCore({ ...pointer, type: 'pointer_move', time: input.time, longPress: true })
     // Count only input that reaches the canvas: a rejected click must not prime a later double click (#139). The minimap keeps native dblclick.
@@ -507,5 +504,5 @@ export function createCanvasInteraction({
     },
     dispose() { if (disposed) return; flatten.dispose(); links.dispose(); bookmarks.dispose(); aiFrameSize.dispose(); styles.dispose(); imageAlt.dispose(); embeds.dispose(); clipboard.dispose(); noteEditing.dispose(); textInput.dispose(); textEditing.dispose(); keyboard.cancel(); minimap.cancel(); navigation.cancel(); cropTool.finish(); cancelTool(); laserTool?.cancel(); actions.dispose(); stop(); disposed = true },
   })
-  return api
+  return held.wrap(api)
 }
