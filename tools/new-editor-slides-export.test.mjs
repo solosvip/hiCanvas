@@ -59,7 +59,7 @@ test('导出为图片：按页序（左到右）一页一张 PNG，存进以幻�
 test('导出为 HTML：网页照存着的原样、图片做成单独一页交给本机服务打包，存 pages/page-NN.html 再存 Play.html，说出要联网的资源', async () => {
   const f = setup({ prepared: { externalResources: ['https://fonts.example/a.css'] } })
   assert.deepEqual(await f.exportSlides('shape:deck', 'html'), { online: ['https://fonts.example/a.css'] })
-  assert.deepEqual(f.calls.slice(0, 2), [['fetch', '/c/b1/assets/photo.png'], ['read', 'shape:page', false]])
+  assert.deepEqual(f.calls.slice(0, 2), [['fetch', '/c/b1/assets/photo.png'], ['read', 'shape:page', undefined]])
   assert.deepEqual(f.calls[2], ['prepare', [
     { html: cowartImageSlideHtml('data:image/png;base64,cG5n', '发布会 · 1'), sourceUrl: undefined },
     { html: '<html>shape:page</html>', sourceUrl: '/c/b1/assets/7-page.html' },

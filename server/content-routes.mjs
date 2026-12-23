@@ -10,7 +10,7 @@ const done=act=>{try{act();return true}catch(error){if(error.status!==403)throw 
 
 // Called only after the main service's unchanged read AND client guards.
 export function createContentRoutes(workspace) {
-  const host=createContentHost({prepare:createContentAssets(workspace)})
+  const host=createContentHost({prepare:createContentAssets(workspace,{shown:true,onDisk:true,maxFiles:1000})})
   const pageLanguage=pageLanguageOf(workspace)
   return {
     info:()=>host.info(),

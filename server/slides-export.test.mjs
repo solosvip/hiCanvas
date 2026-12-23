@@ -33,10 +33,21 @@ test('离线封装本画板CSS、脚本及递归资源，外部在线引用原�
   assert.doesNotMatch(result.pages[0],/127\.0\.0\.1|cowart\.local/)
   assert.match(result.playerScript,/hiCanvas offline-slides-bundle sha256:/)
 })
-test('后页缺资源、跨画板或循环依赖明确失败，预检不留下任何导出目录',async t=>{
+test('打包的图和画板上看见的一样多：脚本里写全了地址的、别的画板的都带上，拼出来的不猜（#859）',async t=>{
+  const {workspace,assets,directory}=await fixture(t),other=join(directory,'other')
+  await mkdir(join(other,'assets'),{recursive:true})
+  await writeFile(join(assets,'listed.png'),'listed');await writeFile(join(other,'assets','theirs.png'),'theirs')
+  const boards={storageFor:async id=>id==='other'?{canvasDir:other}:workspace.storageFor(id)}
+  const html='<img src="/c/other/assets/theirs.png"><script>const listed=["/assets/listed.png"],put="/assets/"+"listed.png"</script>'
+  const {pages:[page]}=await prepareOfflineSlides(boards,{...context,pages:[{html}]}),data=text=>`data:image/png;base64,${Buffer.from(text).toString('base64')}`
+  assert.ok(page.endsWith(`<img src="${data('theirs')}"><script>const listed=["${data('listed')}"],put="/assets/"+"listed.png"</script>`))
+})
+test('后页缺的图、别的画板的样式照画板上那样空着（#859）；循环依赖明确失败，预检不留下任何导出目录',async t=>{
   const {workspace,assets,directory}=await fixture(t)
-  await assert.rejects(prepareOfflineSlides(workspace,{...context,pages:[{html:'<p>first</p>'},{html:'<img src="/assets/missing.svg">'}]}),/ENOENT/)
-  await assert.rejects(prepareOfflineSlides(workspace,{...context,pages:[{html:'<img src="/c/other/assets/image.svg">'}]}),/本画板/)
+  for(const html of ['<img src="/assets/missing.svg">','<link rel="stylesheet" href="/c/other/assets/style.css">']){
+    const {pages}=await prepareOfflineSlides(workspace,{...context,pages:[{html:'<p>first</p>'},{html}]})
+    assert.ok(pages[1].endsWith(html))
+  }
   await writeFile(join(assets,'cycle.css'),'@import "cycle.css";')
   await assert.rejects(prepareOfflineSlides(workspace,{...context,pages:[{html:'<link href="/assets/cycle.css">'}]}),/循环/)
   assert.deepEqual(await readdir(directory),['assets'])

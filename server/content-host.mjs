@@ -8,10 +8,12 @@ import {contentDefaults,shownFontsIn} from './content-defaults.mjs'
 import { serviceError } from './words.mjs'
 import { awakeTime } from './awake-time.mjs'
 import { createWaitingLine } from './waiting-line.mjs'
+import { sendFile } from './send-file.mjs'
 
 const onePage=html=>({path:'/document.html',files:new Map([['/document.html',{bytes:Buffer.from(html),type:'text/html; charset=utf-8'}]])})
 
-// Read-only, disposable publications; no canvas API, file system or network proxy.
+// Read-only, disposable publications; no canvas API or network proxy, and of the file system only the files that
+// `prepare` says a page uses, each opened when it is asked for (`open`) and sent as it is read.
 // A publication lasts `ttl` from the last word of the page that shows it, in the time `now` counts (the service's
 // waking time); that page says every minute that it is still there (renderer/content-lease.js). What limits them is
 // `maxTotalBytes`. When there is no room, those not heard of for `silence` go first, the longest silent before the
@@ -44,7 +46,13 @@ export function createContentHost({now=awakeTime(),ttl=30*60*1000,silence=150*10
     if(!file){res.writeHead(404).end();return}
     const sandbox=isolatedContentSandbox(`http://${instance.hostname}`,{port:server.address().port,parentOrigin:instance.parentOrigin,kind:instance.kind})
     const policy=instance.policy?`sandbox ${sandbox}; ${instance.policy}; frame-ancestors ${instance.parentOrigin}`:`sandbox ${sandbox}; frame-ancestors ${instance.parentOrigin} 'self'`
-    res.writeHead(200,{'content-type':file.type,'content-length':file.bytes.length,'cache-control':'no-store','content-security-policy':policy,'x-content-type-options':'nosniff','referrer-policy':'no-referrer','cross-origin-resource-policy':'same-origin'})
+    const headers={
+      'content-type':file.type,'cache-control':instance.forExport?'private, max-age=86400, immutable':'no-store','content-security-policy':policy,
+      'x-content-type-options':'nosniff','referrer-policy':'no-referrer','cross-origin-resource-policy':'same-origin',
+    }
+    // One that is missing is not there, for the page to go on without.
+    if(file.open){file.open().then(opened=>sendFile(req,res,opened,headers),()=>{res.writeHead(404).end()}).catch(()=>res.destroy());return}
+    res.writeHead(200,{...headers,'content-length':file.bytes.length})
     res.end(req.method==='HEAD'?undefined:file.bytes)
   })
   async function info() {
@@ -62,7 +70,7 @@ export function createContentHost({now=awakeTime(),ttl=30*60*1000,silence=150*10
     }
     return instance
   }
-  async function registerPublication({html,parentOrigin,context={},publication,language}) {
+  async function registerPublication({html,parentOrigin,context={},publication,language,forExport=false}) {
       if(publication)html=publication.files.get(publication.path).bytes.toString('utf8')
       if(typeof html!=='string'||!html.trim())throw serviceError('content.htmlNeeded')
       if(Buffer.byteLength(html)>maxHtmlBytes)throw serviceError('content.htmlTooLarge',[],413)
@@ -77,7 +85,7 @@ export function createContentHost({now=awakeTime(),ttl=30*60*1000,silence=150*10
       // Its immutable original is instance-local plain text, charged to the
       // same user-content memory budget; it is never fetched by the parent.
       const editSource=Buffer.from(html)
-      const size=[...prepared.files.values()].reduce((sum,file)=>sum+file.bytes.length,0)+(publication?0:editSource.length)
+      const size=[...prepared.files.values()].reduce((sum,file)=>sum+(file.bytes?.length??0),0)+(publication?0:editSource.length)
       sweep()
       if(closed)throw serviceError('content.hostClosed',[],503)
       makeRoom(size)
@@ -96,15 +104,18 @@ export function createContentHost({now=awakeTime(),ttl=30*60*1000,silence=150*10
       files.set(prepared.path,{...document,bytes:Buffer.from(injected)})
       }
       // User-content quota is unchanged. The finite bridge is shared host code.
-      const instance={id,hostname,parentOrigin,revokeToken,files,size,heardAt:now(),kind:publication?'gist':'generated',policy:publication?.policy}
+      const instance={id,hostname,parentOrigin,revokeToken,files,size,heardAt:now(),kind:publication?'gist':'generated',policy:publication?.policy,forExport}
       instances.set(hostname,instance);usedBytes+=size
       return {id,url:`http://${hostname}${prepared.path}`,revokeToken,leaseMs:ttl}
       })
   }
   return {
     info,
-    // `language`: the 界面语言 of the page that shows it.
-    register({html,parentOrigin,language,...context}){return registerPublication({html,parentOrigin,context,language})},
+    // `language`: the 界面语言 of the page that shows it. `forExport`: a film to be drawn frame by frame, each in a
+    // document of its own that asks for the film's files again; the browser may keep them (#859).
+    register({html,parentOrigin,language,forExport,...context}){
+      return registerPublication({html,parentOrigin,context,language,forExport:forExport===true})
+    },
     // `language`: the one the page's words are in (content-gist.mjs).
     async registerGist(options){
       const allowed=['gistId','parentOrigin','language']

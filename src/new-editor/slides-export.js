@@ -66,7 +66,7 @@ export function createSlidesExport({
     let bytes = 0
     for (const [index, shape] of pages.entries()) {
       const generated = isGeneratedHtmlEmbed(shape)
-      const html = generated ? await read(shape, { signal, pictures: false })
+      const html = generated ? await read(shape, { signal })
         : cowartImageSlideHtml(await imageUrl(shape, signal), `${directoryName} · ${index + 1}`, said)
       bytes += new TextEncoder().encode(html).length
       if (written.length >= most.pages || bytes > most.bytes) throw appError('slidesTooLarge')

@@ -29,7 +29,7 @@ export function createPageExport({
       const html = await read(shape, { signal })
       blob = await film({ html, width: Number(shape.props.w), height: Number(shape.props.h), duration: getFilmOptions(shape).duration,
         onProgress, signal, sourceUrl: pageAddress(shape) ?? undefined })
-    } else blob = new view.Blob([await read(shape, { signal })], { type: 'text/html' })
+    } else blob = new view.Blob([await read(shape, { signal, pictures: true })], { type: 'text/html' })
     const name = pageFileName(shape, { image: 'png', film: 'mp4' }[format] ?? 'html')
     await save(document, blob, name, signal)
     return { fileName: name }

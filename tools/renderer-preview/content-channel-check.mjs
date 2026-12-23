@@ -6,13 +6,14 @@ import { fileURLToPath } from 'node:url'
 import { createServer } from 'vite'
 import { previewCacheDir } from './native-lane.mjs'
 import { launchWebKit, newWebKitPage } from '../webkit-page.mjs'
+import { pagePicturesSteps } from './page-pictures-steps.mjs'
 
 // #728: the board's play bar drives a film in its isolated page through the instance channel, in
 // WebKit as the app ships (ADR 0025), for both kinds of film an agent may write (src/agent-prompts.js):
 // one with the CowartFilm interface and one that speaks the older cowart-film messages. The film-bar
 // check holds the looks and the gestures, the unit tests the protocol; this one that the real channel
 // reaches a message film too. The page is served as `npm run dev` serves it. Also what the content host
-// puts before a generated page to show it (#774).
+// puts before a generated page to show it (#774), and a page's pictures (page-pictures-steps.mjs).
 const root = fileURLToPath(new URL('../../', import.meta.url)), base = join(root, '.scratch/content-channel-check')
 const port = Number(process.env.HICANVAS_CHANNEL_PORT || 43467)
 await mkdir(base, { recursive: true })
@@ -176,6 +177,7 @@ try {
       assert.deepEqual(english, { lang: '', family: false, button: '13.3333px' }, '英文界面下不该给网页加中文')
     } finally { await opened.close() }
   }
+  await pagePicturesSteps({ api, url, browser })
   console.log(JSON.stringify({ output, films: Object.keys(films) }))
 } finally {
   await browser?.close()
