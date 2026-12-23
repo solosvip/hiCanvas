@@ -169,30 +169,35 @@
 
 /* The keyboard's ring traces the tile's edge: centred on it, its corners the tile's own. It
    gives way while the pointer is on the part, and a click shows none. Rings show only while the
-   root says the keys are moving the focus (ui-focus-rings, root.js). */
+   root says the keys are moving the focus (ui-focus-rings, root.js). It is a border of its own box
+   (::after), not an outline drawn inward: the system's WebKit gives such an outline the part's
+   corners, too round, and newer WebKit draws it another way again (#775). */
 .ui-tool,
 .ui-button,
 .ui-menu-item {
   outline: none;
 }
 
-.ui-focus-rings .ui-tool:focus-visible:not(:hover),
-.ui-focus-rings .ui-button:focus-visible:not(:hover),
-.ui-focus-rings .ui-menu-item:focus-visible:not(:hover),
+.ui-focus-rings .ui-tool:focus-visible:not(:hover)::after,
+.ui-focus-rings .ui-button:focus-visible:not(:hover)::after,
+.ui-focus-rings .ui-menu-item:focus-visible:not(:hover)::after,
 /* A dialog's close button holds the focus it was given at opening: Tab with nowhere to go moves
    nothing, and WebKit rings only what has moved (Chromium, the old app, at the key). */
-.ui-focus-rings .ui-dialog-header .ui-button:focus:not(:hover) {
-  outline: var(--spacing-ui-focus-ring) solid var(--color-ui-focus);
-  outline-offset: calc((var(--spacing-ui-tile-inset) + var(--spacing-ui-focus-ring) / 2) * -1);
-  border-radius: calc(var(--radius-ui-button-tile) + var(--spacing-ui-tile-inset));
+.ui-focus-rings .ui-dialog-header .ui-button:focus:not(:hover)::after {
+  content: "";
+  position: absolute;
+  inset: calc(var(--spacing-ui-tile-inset) - var(--spacing-ui-focus-ring) / 2);
+  border: var(--spacing-ui-focus-ring) solid var(--color-ui-focus);
+  border-radius: calc(var(--radius-ui-button-tile) + var(--spacing-ui-focus-ring) / 2);
+  pointer-events: none;
 }
 
-.ui-focus-rings .ui-tool:focus-visible:not(:hover) {
-  border-radius: calc(var(--radius-ui-tool-tile) + var(--spacing-ui-tile-inset));
+.ui-focus-rings .ui-tool:focus-visible:not(:hover)::after {
+  border-radius: calc(var(--radius-ui-tool-tile) + var(--spacing-ui-focus-ring) / 2);
 }
 
-.ui-focus-rings .ui-tool-panel:focus-visible:not(:hover) {
-  border-radius: calc(var(--radius-ui-button-tile) + var(--spacing-ui-tile-inset));
+.ui-focus-rings .ui-tool-panel:focus-visible:not(:hover)::after {
+  border-radius: calc(var(--radius-ui-button-tile) + var(--spacing-ui-focus-ring) / 2);
 }
 
 /* After a press no ring on any window of the page, those outside the root too (root.js, #763).

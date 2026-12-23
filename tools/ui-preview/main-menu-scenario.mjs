@@ -88,7 +88,7 @@ const mainMenu = parts => {
     const e = menus().at(-1)?.querySelector('[role="menuitemcheckbox"]')
     return e ? [e.getAttribute('aria-checked'), shape(e)] : null
   }
-  return { box, find, look, tooltip, menus, menu, active, open, zoom, lit, shapes, checked }
+  return { box, find, look, tooltip, menus, menu, active, open, zoom, lit, shapes, checked, drawnRing: parts.drawnRing }
 }
 
 async function readPage(driver, expression) {
