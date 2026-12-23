@@ -42,6 +42,8 @@ export async function checkLateCopy(it, { press, onBoard, shapesSaved }) {
   await until(shapesSaved, n => n === 2, '⌘Z 撤销粘贴')
   await until(it.shapes, n => n === 2, '页面上还是两个方块')
   await quick()
+  // An undo leaves nothing chosen.
+  await press('a', 0, ['command'])
 
   // ⌘⇧C, the PNG encoded late.
   await shell.writeClipboard('')

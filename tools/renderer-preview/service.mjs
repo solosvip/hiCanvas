@@ -1,6 +1,4 @@
-import { createServer as createHttpServer } from 'node:http'
-import { captureLibraryImports } from '../check-renderer-boundary.mjs'
-import { createServer as createViteServer } from 'vite'
+import { createServer } from 'node:http'
 import { resolve, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { mkdir } from 'node:fs/promises'
@@ -13,7 +11,7 @@ import { createClipboardFixture } from './clipboard-fixture.js'
 import { createSlidesFixture, slidesFixtureCases } from './slides-fixture.js'
 import { createFlattenFixture, flattenFixtureCases } from './flatten-fixture.js'
 import { createBookmarkMediaFixture, createBookmarkMediaBoundary } from './bookmark-media-fixtures.mjs'
-import { previewCacheDir } from './native-lane.mjs'
+import { listen, pageAnswers, shut } from '../page-server.mjs'
 import { fontWarningPath, takeFontWarning } from './font-warning.mjs'
 
 const root = fileURLToPath(new URL('../../', import.meta.url))
@@ -60,7 +58,7 @@ export async function startInteractionPreview({ port = 0, dataDir = resolve(root
     const shapes = Object.values(current.snapshot.store).filter(record => record.typeName === 'shape')
     return { ...data, count: shapes.length, counts: Object.fromEntries([...new Set(shapes.map(record => record.type))].map(type => [type, shapes.filter(record => record.type === type).length])) }
   }
-  let vite
+  let rest, vite
   async function handle(req, res) {
     const url = new URL(req.url, 'http://127.0.0.1'), path = url.pathname
     try {
@@ -120,20 +118,22 @@ export async function startInteractionPreview({ port = 0, dataDir = resolve(root
         return canvas(req, res, () => { res.writeHead(404); res.end() })
       }
       if (path === '/') req.url = `/tools/renderer-preview/index.html${url.search}`
-      vite.middlewares(req, res)
+      rest(req, res)
     } catch (error) { sendJson(res, error.status || (error.code === 'conflict' ? 409 : 400), { error: error.message, code: error.code }) }
   }
-  const http = createHttpServer((req, res) => { void handle(req, res) })
-  await new Promise((yes, no) => { http.once('error', no); http.listen(port, '127.0.0.1', yes) })
+  const http = createServer((req, res) => { void handle(req, res) }), url = await listen(http, port)
   try {
-    // Keep the Vite connection on this HTTP port; disabling its watcher stops
-    // updates without making the browser retry a missing WebSocket server.
-    vite = await createViteServer({ root, cacheDir: previewCacheDir(root, 'interaction'), configFile: false, publicDir: false, appType: 'mpa', optimizeDeps: { entries: ['tools/renderer-preview/index.html'], noDiscovery: true, include: [...captureLibraryImports, 'react', 'react-dom', 'react-dom/client', 'react-dom/server.browser', '@tldraw/state', '@tldraw/state-react', '@tldraw/store', '@tldraw/tlschema', '@tldraw/utils', 'fontkit/core', 'fontkit/formats/WOFF2Font', 'fontkit/shapers/DefaultShaper', 'linebreak', 'unicode-segmenter/grapheme', 'unicode-segmenter/emoji', 'lucide'] }, server: { middlewareMode: true, ...(!watch && { watch: null }), hmr: { server: http, host: '127.0.0.1', clientPort: http.address().port } } })
+    // Checks (`watch` false) get the page bundled as it is when they start (page-server.mjs); a person's
+    // preview its modules, the Vite connection for their updates on this HTTP port.
+    if (watch) {
+      vite = await (await import('./live-modules.mjs')).liveModules(root, http, 'interaction')
+      rest = vite.middlewares
+    } else rest = await pageAnswers(root, 'tools/renderer-preview/index.html')
   } catch (error) { http.closeAllConnections(); http.close(); throw error }
   // A read-only diagnostic snapshot lets checks distinguish no watchers from a
   // broken update connection. Do not expose the mutable Vite server or watcher.
-  return { url: `http://127.0.0.1:${http.address().port}`, getWatchedPaths: () => Object.keys(vite.watcher.getWatched()), async close() {
-    await vite.close(); await canvas.close(); bookmarkMedia.close(); http.closeAllConnections(); await new Promise((yes, no) => http.close(error => error ? no(error) : yes()))
+  return { url, getWatchedPaths: () => Object.keys(vite?.watcher.getWatched() ?? {}), async close() {
+    await vite?.close(); await canvas.close(); bookmarkMedia.close(); await shut(http)
   } }
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

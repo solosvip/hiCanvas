@@ -1,7 +1,7 @@
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
-import { selectionCorner } from './outlines-probe.mjs'
+import { here, selectionCorner } from './outlines-probe.mjs'
 
 const check = (value, message) => { if (!value) throw new Error(message) }
 const until = async predicate => {
@@ -32,7 +32,8 @@ async function screenStrokeProbe(target, output) {
       // Integrate coverage against the full paint color. Using the darkest
       // sampled pixel as 100% would mistake fractional-pixel blur for extra width.
       const width = contrasts.reduce((sum, contrast) => sum + Math.max(0, (contrast - background) / (box.paintContrast - background)), 0) / ratio
-      check(Math.abs(width - 1.875) < .3, `缩放 ${z} 的实际选择线宽为 ${width}px`)
+      // Lines on each other add up to 1.875 on a Mac, and nothing on Linux (./outlines-probe.mjs).
+      check(Math.abs(width - here(1.875, 1.5)) < .3, `缩放 ${z} 的实际选择线宽为 ${width}px`)
       measurements.push({ zoom: z, screenStroke: width })
     }
     return measurements

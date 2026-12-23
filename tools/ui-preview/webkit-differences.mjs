@@ -4,6 +4,10 @@
 // the listed one, exactly. A list is groups of paths, each with `why` they differ, under `both`
 // themes or one (`light`, `dark`). A group marked `batch` holds only places and sizes within a pixel
 // of the old (register-webkit.mjs writes it); any other difference is listed with its own reason.
+//
+// That is what a Mac reads. GitHub's Linux machines, where the checks run (#886), lay the same page out
+// with other fonts: what is read there and differs from what a Mac should read is listed in
+// linux-differences/<check>.json, written by register-linux.mjs from a run there and held to as exactly.
 import { readFile } from 'node:fs/promises'
 import { isDeepStrictEqual } from 'node:util'
 
@@ -26,10 +30,12 @@ export function written(reading, key) {
 
 // Listed for a path WebKit's reading has nothing at.
 export const missing = '〈没有〉'
-export const listFile = check => new URL(`./webkit-differences/${check}.json`, import.meta.url)
+// Listed for Linux where it reads what the old interface did and a Mac does not.
+export const asOld = '〈和旧版一样〉'
+export const listFile = (check, on = 'webkit') => new URL(`./${on}-differences/${check}.json`, import.meta.url)
 
-export async function listed(check) {
-  try { return JSON.parse(await readFile(listFile(check), 'utf8')).groups } catch (error) {
+export async function listed(check, on) {
+  try { return JSON.parse(await readFile(listFile(check, on), 'utf8')).groups } catch (error) {
     if (error.code === 'ENOENT') return []
     throw error
   }
@@ -65,6 +71,11 @@ export function against(found, groups, theme) {
   return [...problems, ...[...at].map(([path, { value }]) => ({ path, listed: value, problem: 'stale' }))]
 }
 
+// What a Mac's list does not account for (`against`), as differences to hold to the Linux one: each with what was read.
+export const fromMac = problems => problems.map(({ path, actual, expected, listed: value, problem }) => ({
+  path, actual: problem === 'stale' ? asOld : actual, expected: problem === 'unlisted' ? expected : value,
+}))
+
 export function describe(theme, { path, actual, expected, listed: value, problem }) {
   const where = `${theme}${path}`, say = JSON.stringify
   if (problem === 'stale') return `${where}: 登记的是 ${say(value)}，实际和旧版一样：把这一条删掉`
@@ -72,19 +83,23 @@ export function describe(theme, { path, actual, expected, listed: value, problem
   return `${where}: ${say(actual)} ≠ 旧版 ${say(expected)}`
 }
 
-// Within a pixel of the old, as places and sizes are written: a number, px lengths, or a row's
-// piece (`words@left/width`). Numbers that mean something else than a place (the Tab order) are not.
-const within = (a, b) => a.length === b.length && a.every((n, i) => Math.abs(n - b[i]) <= 1)
+// How far apart two readings of a place or a size are, as those are written: a number, px lengths, or a row's
+// piece (`words@left/width`); null for anything else. Numbers that mean something else (the Tab order) are not.
 const lengths = text => /^(?:-?\d+(?:\.\d+)?px)(?: -?\d+(?:\.\d+)?px)*$/.test(text) ? text.split(' ').map(parseFloat) : null
 const piece = text => {
   const [, words, left, width] = /^(.*)@(-?\d+(?:\.\d+)?)\/(\d+(?:\.\d+)?)$/s.exec(text) ?? []
   return left === undefined ? null : { words, at: [Number(left), Number(width)] }
 }
-export function geometry(path, old, now) {
-  if (typeof old === 'number' && typeof now === 'number') return !/\/(?:tab|tabIndex)$/.test(path) && within([old], [now])
-  if (typeof old !== 'string' || typeof now !== 'string') return false
+const most = (a, b) => a.length === b.length ? Math.max(...a.map((n, i) => Math.abs(n - b[i]))) : null
+export function apart(path, old, now) {
+  if (typeof old === 'number' && typeof now === 'number') return /\/(?:tab|tabIndex)$/.test(path) ? null : most([old], [now])
+  if (typeof old !== 'string' || typeof now !== 'string') return null
   const [a, b] = [lengths(old), lengths(now)]
-  if (a && b) return within(a, b)
+  if (a && b) return most(a, b)
   const [c, d] = [piece(old), piece(now)]
-  return Boolean(c && d && c.words === d.words && within(c.at, d.at))
+  return c && d && c.words === d.words ? most(c.at, d.at) : null
+}
+export const geometry = (path, old, now) => {
+  const off = apart(path, old, now)
+  return off !== null && off <= 1
 }

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -9,7 +10,22 @@ import { setTimeout as delay } from 'node:timers/promises'
 // read 2026-12-16 (the user took its drawing that day, #623). SHARED is one of them:
 // lines that lie on each other in one path add up there, so the edge two touching
 // objects share is full where one line is LINE.
-export const LINE = 191, LINE_AND_BOX = 239, SHARED = 255
+// The cloud's Linux machines draw as the legacy canvas did (Skia, #893): lines on each other add nothing there, and round
+// edges are a little softer or harder. Its pixels, each under the name of its row, are in outlines-on-linux.json, read
+// 2026-12-23; a place not written there is as on the Mac. After a merge the same checks run on a Mac too.
+const linux = process.platform === 'linux'
+export const here = (onMac, onLinux) => linux ? onLinux : onMac
+export const LINE = 191, LINE_AND_BOX = here(239, LINE), SHARED = here(255, LINE)
+const ownRows = linux ? JSON.parse(readFileSync(new URL('./outlines-on-linux.json', import.meta.url), 'utf8')) : {}
+
+// 'offset:red,green,blue,alpha', a run of alike ones as 'first-last': pixel → colour.
+export function rowPixels(words = '', into = new Map()) {
+  for (const run of words.split(' ').filter(Boolean)) {
+    const [where, value] = run.split(':'), [first, last = first] = where.split('-').map(Number)
+    for (let i = first; i <= last; i++) into.set(i, value.split(',').map(Number))
+  }
+  return into
+}
 export const VIEW = { width: 1280, height: 800 }, BOARD = [60, 700]
 
 // The first corner of what is selected, off the canvas it is painted on: the colour
@@ -44,7 +60,17 @@ export function createOutlinesProbe(target, output) {
   // from a copy: a canvas that is read itself is rasterised differently from then
   // on (a corner 163 instead of 202), and nobody sees that one.
   const READ = `const canvas=document.querySelector('[data-canvas-outlines]'),shown=getComputedStyle(canvas).visibility==='visible',copy=shown?Object.assign(document.createElement('canvas'),{width:canvas.width,height:canvas.height}).getContext('2d',{willReadFrequently:true}):null,image=copy?(copy.drawImage(canvas,0,0),copy.getImageData(0,0,canvas.width,canvas.height)):null,at=(x,y)=>image?image.data[(y*image.width+x)*4+3]:0`
-  const alphas = points => evaluate(`(()=>{${READ};return ${JSON.stringify(points)}.map(([x,y])=>at(x,y))})()`)
+  // Of a few pixels, only the part they lie in is copied: whole, at four pixels to the CSS pixel, it is 65 MB each time.
+  const alphas = points => evaluate(`(() => {
+    const points = ${JSON.stringify(points)}, canvas = document.querySelector('[data-canvas-outlines]')
+    if (getComputedStyle(canvas).visibility !== 'visible') return points.map(() => 0)
+    const [xs, ys] = [points.map(([x]) => x), points.map(([, y]) => y)], left = Math.min(...xs), top = Math.min(...ys)
+    const width = Math.max(...xs) - left + 1, height = Math.max(...ys) - top + 1
+    const copy = Object.assign(document.createElement('canvas'), { width, height }).getContext('2d', { willReadFrequently: true })
+    copy.drawImage(canvas, -left, -top)
+    const { data } = copy.getImageData(0, 0, width, height)
+    return points.map(([x, y]) => data[((y - top) * width + x - left) * 4 + 3])
+  })()`)
   const ink = (x0 = 0, y0 = 0, x1 = VIEW.width, y1 = VIEW.height) => evaluate(`(()=>{${READ};let sum=0;if(image)for(let y=${y0};y<${y1};y++)for(let x=${x0};x<${x1};x++)sum+=at(x,y);return sum/255})()`)
   // Colours too: 'offset:red,green,blue,alpha', a run of alike ones as 'first-last',
   // empty ones left out. The readings were taken in the same words.
@@ -59,8 +85,7 @@ export function createOutlinesProbe(target, output) {
   // Reading a canvas once has it painted without the GPU from then on, so most of
   // the legacy's round edges have a softness of their own: those pixels are 'soft'.
   async function row(x, y, dx, dy, expected, message, { tolerance = 2, soft = [] } = {}) {
-    const wanted = new Map()
-    for (const run of expected.split(' ').filter(Boolean)) { const [where, value] = run.split(':'), [first, last = first] = where.split('-').map(Number); for (let i = first; i <= last; i++) wanted.set(i, value.split(',').map(Number)) }
+    const wanted = rowPixels(ownRows[message], rowPixels(expected))
     const length = Math.max(...wanted.keys()) + 1, actual = await colors(x, y, dx, dy, length)
     results.pixels += length
     actual.forEach((value, i) => {
@@ -104,13 +129,11 @@ export function createOutlinesProbe(target, output) {
   const tap = async (x, y) => { await touch('touchStart', [[x, y]]); await touch('touchEnd', []); await delay(320); await flush() }
   async function attached(work) {
     contents.debugger.attach('1.3')
-    const painting = setInterval(() => contents.invalidate(), 30)
     try {
       await contents.debugger.sendCommand('Emulation.setFocusEmulationEnabled', { enabled: true }); await metrics(1)
       await contents.debugger.sendCommand('Performance.enable')
       return await work()
     } finally {
-      clearInterval(painting)
       await contents.debugger.sendCommand('Emulation.setTouchEmulationEnabled', { enabled: false }).catch(() => {})
       await contents.debugger.sendCommand('Emulation.clearDeviceMetricsOverride').catch(() => {}); contents.debugger.detach()
     }

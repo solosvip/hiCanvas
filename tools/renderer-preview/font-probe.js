@@ -5,6 +5,7 @@ import { mountCanvasRenderer, prepareCanvasFonts } from '../../renderer/index.js
 import { canvasFontFaces, canvasFontFamily } from '../../renderer/fonts/manifest.js'
 import { getConnectionGeometry, measureText } from '../../renderer/geometry.js'
 import { noteProps } from './note-fixtures.js'
+import { ownLetters } from './on-linux.js'
 
 const check = (condition, message) => { if (!condition) throw new Error(message) }
 const settle = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
@@ -35,13 +36,15 @@ export async function runFontProbe() {
   const registered = () => [...document.fonts].filter(face => face.family.includes('hiCanvas'))
   const loaded = registered().filter(face => !face.family.includes('Draw System')), faces = registered().length
   check(loaded.length === 16 && loaded.every(face => face.status === 'loaded'), '本地字体未全部准备好')
+  const words = ownLetters('AV ffi 中文 日本語 한글').trim()
   const fixture = await (await fetch('/__renderer_fixture?count=500')).json()
   const records = Object.values(fixture.snapshot.store)
   const empty = { ...fixture.snapshot, store: Object.fromEntries(records.filter(record => record.typeName !== 'shape' && record.typeName !== 'asset').map(record => [record.id, record])) }
   const commands = []
   for (const [row, font] of ['draw', 'sans', 'serif', 'mono'].entries()) {
     for (const shapeType of ['text', 'arrow']) commands.push({ type: 'create_shape', id: `shape:font-${font}-${shapeType}`, shapeType, x: shapeType === 'text' ? 20 : 360, y: 50 + row * 100,
-      props: { font, richText: toRichText('AV ffi 中文 日本語 한글'), ...(shapeType === 'text' ? { w: 280, autoSize: false } : shapeType === 'arrow' ? { start: { x: 0, y: 0 }, end: { x: 320, y: 0 } } : {}) } })
+      props: { font, richText: toRichText(words),
+        ...{ text: { w: 280, autoSize: false }, arrow: { start: { x: 0, y: 0 }, end: { x: 320, y: 0 } } }[shapeType] } })
     commands.push({ type: 'create_shape', id: `shape:font-${font}-tab`, shapeType: 'arrow', x: 20, y: 60 + row * 100,
       props: { font, richText: toRichText('A\tB'), start: { x: 0, y: 0 }, end: { x: 200, y: 0 } } })
   }
@@ -49,7 +52,7 @@ export async function runFontProbe() {
   store.loadStoreSnapshot(executeCanvasCommands(empty, commands).snapshot)
   store.put(['draw', 'sans', 'serif', 'mono'].map(font => ({
     ...store.get(`shape:font-${font}-text`), id: `shape:font-${font}-note`, type: 'note', x: 360,
-    props: noteProps({ font, richText: toRichText('AV ffi 中文 日本語 한글') }),
+    props: noteProps({ font, richText: toRichText(words) }),
   })))
   const host = document.createElement('div')
   host.style.cssText = 'position:fixed;left:0;top:0;width:720px;height:500px'

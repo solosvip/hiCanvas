@@ -1,14 +1,11 @@
-import { createServer } from 'vite'
-import { captureLibraryImports } from './check-renderer-boundary.mjs'
-import { createServer as createHttpServer } from 'node:http'
+import { createServer } from 'node:http'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { readFile } from 'node:fs/promises'
 import { createVideoFixture } from './renderer-preview/video-fixtures.js'
 import { createFixture } from './perf/fixture.mjs'
 import {createContentRoutes} from '../server/content-routes.mjs'
 import { requireLocalRequest, requireLocalRead } from '../server/local-request.mjs'
-import { previewCacheDir } from './renderer-preview/native-lane.mjs'
+import { listen, pageAnswers, shut } from './page-server.mjs'
 import { fontWarningPath, takeFontWarning } from './renderer-preview/font-warning.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
@@ -17,7 +14,7 @@ export function createRendererFixture(count, { dash = 'solid' } = {}) {
   return createFixture(count, undefined, undefined, { dash })
 }
 
-// The page's own routes, the same whether Vite serves the sources or a production build does.
+// The page's own routes, the same whether Vite serves its modules or it comes bundled.
 function previewRoutes(fixtures, content) {
   return async (request, response, next) => {
     const url = new URL(request.url, 'http://127.0.0.1')
@@ -49,42 +46,30 @@ function previewRoutes(fixtures, content) {
   }
 }
 
-// watch: false is for automated runs. A merge pipeline rebases files seconds
-// before the run, and macOS can report those writes late; a watching server
-// then reloads the page under test mid-assertion (#123 smoke). Only the file
-// watcher goes: the page's HMR client still connects on this port, so it never
-// retries a closed socket and logs errors the smoke counts (#118 found that).
-export async function startRendererPreview({ port = 0, geometryFixtures = false, watch = true } = {}) {
+// Test-only geometry registration: prove that a geometry provider alone never opts a new type into
+// drawing. Production modules remain untouched.
+function withGeometryFixture(source) {
+  const anchor = 'const geometryByType = Object.freeze({'
+  if (!source.includes(anchor)) throw new Error('合成几何注册入口已变化，请更新绘制分派守卫。')
+  return source.replace(anchor, anchor + '\n  synthetic_geometry_only: boxType(stored),')
+}
+
+// watch: false is for automated runs. A merge pipeline rebases files seconds before the run, and
+// macOS can report those writes late; a watching server then reloads the page under test
+// mid-assertion (#123 smoke). They get `page` bundled as it is when they start, and no Vite (page-server.mjs).
+export async function startRendererPreview({ port = 0, geometryFixtures = false, watch = true, page = 'tools/renderer-preview/index.html' } = {}) {
   if (port !== 0 && (!Number.isInteger(port) || port < 43300 || port > 65535)) throw new Error('预览端口须在 43300–65535，测试可使用系统分配端口。')
-  const fixtures = new Map()
-  const content=createContentRoutes({storageFor(){throw new Error('只读预览不发布磁盘素材。')}})
-  let server
-  const http = createHttpServer((request, response) => server ? server.middlewares(request, response) : response.end())
-  await new Promise((accept, reject) => { http.once('error', reject); http.listen(port, '127.0.0.1', accept) })
-  // Bundled ahead, so a page starts without a dependency scan; the interface's parts (#437) also
-  // need lucide-react and radix-ui.
-  const prebundled = [...captureLibraryImports, 'react', 'react-dom', 'react-dom/client', 'react-dom/server.browser', '@tldraw/state',
-    '@tldraw/state-react', '@tldraw/store', '@tldraw/tlschema', '@tldraw/utils', 'fontkit/core', 'fontkit/formats/WOFF2Font',
-    'fontkit/shapers/DefaultShaper', 'linebreak', 'unicode-segmenter/grapheme', 'unicode-segmenter/emoji', 'lucide', 'lucide-react', 'radix-ui']
-  try { server = await createServer({ root, cacheDir: previewCacheDir(root, 'renderer'), configFile: false, publicDir: false, appType: 'mpa',
-    optimizeDeps: { entries: ['tools/renderer-preview/index.html'], noDiscovery: true, include: prebundled },
-    server: { middlewareMode: true, hmr: { server: http, host: '127.0.0.1', clientPort: http.address().port }, ...(!watch && { watch: null }) },
-    plugins: [{ name: 'readonly-renderer-preview', configureServer(vite) {
-    vite.middlewares.use(previewRoutes(fixtures, content))
-  }, async load(id) {
-    // Test-only geometry registration: prove that a geometry provider alone
-    // never opts a new type into drawing. Production modules remain untouched.
-    if (!geometryFixtures || id !== resolve(root, 'renderer/bounds.js')) return
-    const source = await readFile(id, 'utf8'), anchor = 'const geometryByType = Object.freeze({'
-    if (!source.includes(anchor)) throw new Error('合成几何注册入口已变化，请更新绘制分派守卫。')
-    return source.replace(anchor, anchor + '\n  synthetic_geometry_only: boxType(stored),')
-  } }] }) } catch (error) { http.close(); await content.close(); throw error }
-  return { url: `http://127.0.0.1:${http.address().port}`, async close() {
-    await server.close()
-    await content.close()
-    http.closeAllConnections()
-    await new Promise((accept, reject) => http.close(error => error ? reject(error) : accept()))
-  } }
+  const content = createContentRoutes({ storageFor() { throw new Error('只读预览不发布磁盘素材。') } }), own = previewRoutes(new Map(), content)
+  let rest, vite
+  const http = createServer((request, response) => rest ? own(request, response, () => rest(request, response)) : response.end())
+  const url = await listen(http, port)
+  try {
+    if (watch) {
+      vite = await (await import('./renderer-preview/live-modules.mjs')).liveModules(root, http, 'renderer')
+      rest = vite.middlewares
+    } else rest = await pageAnswers(root, page, { change: geometryFixtures ? { 'renderer/bounds.js': withGeometryFixture } : {} })
+  } catch (error) { http.close(); await content.close(); throw error }
+  return { url, async close() { await vite?.close(); await content.close(); await shut(http) } }
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

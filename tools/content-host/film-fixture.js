@@ -33,6 +33,24 @@ export async function filmFixture(font){
   <\/script>`
 }
 
+// A still film with words in the system's own font, bold and slanted (#888): the 中文界面 gives a page faces of ours for
+// that font, and none of them has this slant, so the words go by the fonts after it. `style` normal: the same, upright.
+export const SYSTEM_FONT_FILM={width:160,height:90,duration:.2}
+export const systemFontFilm=style=>`<!doctype html><meta charset="utf-8"><style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#18253b}
+  p{position:absolute;left:12px;top:24px;margin:0;white-space:nowrap;color:white;font:${style} 700 30px system-ui}
+  </style><p>斜体 Hill</p>
+  <script>
+  window.CowartFilm={duration:${SYSTEM_FONT_FILM.duration},play(){},pause(){},setMuted(){},seek(){},
+    async renderAudio(){
+      const ctx=new OfflineAudioContext(2,${SYSTEM_FONT_FILM.duration*48000},48000),tone=ctx.createOscillator()
+      tone.connect(ctx.destination)
+      tone.start()
+      return ctx.startRendering()
+    }
+  };
+  <\/script>`
+
 export const legacyAudioFilm=html=>html+`<script>delete CowartFilm.renderAudio;CowartFilm.play=()=>syntheticScore(new AudioContext());<\/script>`
 
 // Both delaying films keep document.fonts in a variable: WebKit collects that object when nothing holds it

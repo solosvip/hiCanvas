@@ -2,25 +2,33 @@ import { nativePart, shareOut } from './native-part.mjs'
 
 // What the browser regression (tools/renderer-smoke.mjs) is made of, so that it can run
 // as shares at the same time (#321). The galleries are read by gallery-smoke.mjs from here.
-export const elementCounts = [500, 2000, 5000]
+// The boards of so many elements: each of these opens one and asks one thing of it (gallery-smoke.mjs `asked`), so that
+// the long ones can run at once too (#883).
+export const countSections = Object.freeze({
+  'count-500': [500, 'board'], 'count-500-scaling': [500, 'scaling'], 'count-500-words': [500, 'words'],
+  'count-500-layout': [500, 'layout'], 'count-500-camera': [500, 'camera'], 'count-500-selection': [500, 'selection'],
+  'count-500-keys': [500, 'keys'],
+  'count-2000': [2000, 'board'],
+  'count-5000': [5000, 'board'], 'count-5000-still': [5000, 'still'], 'count-5000-selected': [5000, 'selected'],
+  'count-5000-painting': [5000, 'painting'], 'count-5000-titles': [5000, 'titles'],
+})
 export const galleryCounts = { images: 6, shapes: 20, styles: 82, metrics: 22, 'metrics-long': 22, 'metrics-curves': 10, embeds: null, bookmarks: null, external: null, arrows: null, routes: null, lines: null, bindings: null, 'bound-elbows': null, draw: 16, 'draw-filled': 16, 'note-colors': 13, 'note-text': 12, 'note-layout': 15, 'note-fonts': 4, 'note-whitespace': 4, 'frame-titles': 7 }
 export const editingGalleries = ['creation', 'connection-editing', 'note-editing', 'videos']
 export const strokeGalleries = ['stroke-styles', 'stroke-details', 'stroke-highlights', 'stroke-transforms']
-export const allGalleries = [...Object.keys(galleryCounts), ...editingGalleries, ...strokeGalleries]
+const allGalleries = [...Object.keys(galleryCounts), ...editingGalleries, ...strokeGalleries]
 
-// Seconds each took on a cloud Mac with another check beside it: the middle of six green rounds on
-// 2026-12-22 (#793), each section printing its own (NATIVE-CASE renderer-smoke). A new one counts as 6
-// until it is measured.
+// Seconds each took on a Linux machine with four other checks beside it, on 2026-12-23 (#883), each section printing its
+// own (NATIVE-CASE renderer-smoke). A new one counts as 6 until it is measured.
 const seconds = {
-  'count-5000': 187, export: 99, 'count-500': 93, flatten: 79, 'note-editing': 49, styles: 40, 'connection-editing': 25, creation: 17,
-  'count-2000': 15, images: 11, 'stroke-highlights': 11, external: 11, embeds: 10, shapes: 9, videos: 9, bookmarks: 8, draw: 8, 'frame-titles': 8,
-  content: 7, metrics: 7, arrows: 7, 'note-text': 7, 'note-layout': 7, 'note-fonts': 7, 'stroke-styles': 7, 'stroke-transforms': 7,
-  'metrics-long': 6, 'metrics-curves': 6, bindings: 6, 'bound-elbows': 6, routes: 6, 'draw-filled': 6, 'note-colors': 6, 'note-whitespace': 6,
-  'stroke-details': 6, lines: 5,
+  styles: 50, 'count-5000': 36, 'count-5000-titles': 27, 'note-editing': 25, 'count-2000': 24, 'count-500-keys': 21, 'count-5000-selected': 18,
+  'connection-editing': 16, 'count-500': 16, 'count-500-camera': 15, 'count-5000-painting': 15, 'count-500-layout': 14, 'count-5000-still': 13,
+  embeds: 13, images: 13, content: 11, 'count-500-selection': 10, shapes: 10, bindings: 9, creation: 9, draw: 9, 'count-500-words': 8, external: 8,
+  'metrics-long': 8, 'note-fonts': 8, routes: 8, arrows: 7, 'count-500-scaling': 7, 'note-text': 7, 'metrics-curves': 5, 'note-whitespace': 5,
+  'stroke-details': 5, 'stroke-highlights': 4,
 }
 
 export function smokeSections() {
-  const ids = ['content', 'export', 'flatten', ...elementCounts.map(count => `count-${count}`), ...Object.keys(galleryCounts), ...editingGalleries, ...strokeGalleries]
+  const ids = ['content', ...Object.keys(countSections), ...Object.keys(galleryCounts), ...editingGalleries, ...strokeGalleries]
   return ids.map(id => ({ id, seconds: seconds[id] ?? 6 }))
 }
 
@@ -35,12 +43,12 @@ export function shareSeconds(part, parts) {
   return [...sectionsOf(part, parts)].reduce((total, id) => total + times.get(id), 8)
 }
 
-// What the share runs: the three smokes outside the gallery window, and which counts and
-// galleries the window opens. The whole check, when it is not shared.
+// What the share runs: the smoke outside the gallery window, and which counts and galleries
+// the window opens. The whole check, when it is not shared.
 export function smokeShare() {
   const { part, parts } = nativePart()
   const mine = sectionsOf(part, parts), has = id => mine.has(id)
   const galleries = allGalleries.filter(has)
-  const counts = elementCounts.filter(count => has(`count-${count}`))
-  return { content: has('content'), export: has('export'), flatten: has('flatten'), window: counts.length + galleries.length > 0, manifest: parts > 1 ? { counts, galleries } : {} }
+  const counts = Object.keys(countSections).filter(has)
+  return { content: has('content'), window: counts.length + galleries.length > 0, manifest: { counts, galleries } }
 }

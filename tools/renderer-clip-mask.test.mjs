@@ -27,16 +27,20 @@ function probe(setup) {
   const navigation = new Element({ box: { x: 8, y: 8, width: 20, height: 20 } })
   const transform = { toMatrix: () => ({ toFloat64Array: () => [1, 0, 0, 1, 0, 0] }) }
   const world = { attributeStyleMap: new Map([['transform', transform]]) }
-  const fixture = setup(navigation), { target = fixture, svgs = [], shapes = [] } = fixture
+  const fixture = setup(navigation), { target = fixture, svgs = [], shapes = [] } = fixture, styles = []
   Object.assign(globalThis, {
     HTMLElement: Element, getComputedStyle: node => node.paint, innerWidth: 1280, innerHeight: 800,
     window: { __HICANVAS_RENDERER_PREVIEW__: { getCamera: () => ({ x: 0, y: 0, z: 1 }) } },
-    document: { querySelector: () => world, querySelectorAll: selector => selector === '#status, #navigation' ? [navigation] : selector === '[data-shape-type=geo] > svg' ? svgs : shapes, createElement: () => new Element() },
+    document: {
+      querySelector: () => world, createElement: () => new Element(), head: { append: node => styles.push(node) },
+      querySelectorAll: selector => selector === '#status, #navigation' ? [navigation] : selector === '[data-shape-type=geo] > svg' ? svgs : shapes,
+    },
   })
   try {
-    const metadata = beginClipPixelProbe({ overflowProbe: false })
+    const metadata = beginClipPixelProbe({ overflowProbe: false }), during = styles.filter(style => style.isConnected !== false)
     assert.equal(endClipPixelProbe(), true)
-    return { metadata, target }
+    assert.ok(styles.every(style => style.isConnected === false), '检查完页面上不留样式')
+    return { metadata, target, during: during.map(style => style.textContent) }
   } finally {
     endClipPixelProbe()
     for (const [key, descriptor] of originals) descriptor ? Object.defineProperty(globalThis, key, descriptor) : delete globalThis[key]
@@ -151,4 +155,12 @@ for (const [name, paint, box] of [
   })
   assert.equal(metadata.semiShapes.length, name.startsWith('visible') ? 1 : 0)
   if (metadata.semiShapes.length) assert.equal(metadata.semiShapes[0].opacity, .4)
+})
+
+test('斜纹填充的笔画只在 Linux 上收起来，底色照画，检查完放回去 (#893)', t => {
+  t.after(() => { delete globalThis.__HICANVAS_LINUX__ })
+  const shape = parent => new Element({ parent })
+  assert.deepEqual(probe(shape).during, [])
+  globalThis.__HICANVAS_LINUX__ = true
+  assert.deepEqual(probe(shape).during, ['svg pattern path { display: none }'])
 })
