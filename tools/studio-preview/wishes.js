@@ -25,7 +25,7 @@ const numbers = Object.freeze({ 一: 1, 两: 2, 二: 2, 三: 3, 四: 4, 几: 3 }
 const whole = [
   [/夜景|夜晚|晚上|夜里|入夜|黑夜|天黑|半夜/, { time: 'night' }, '换成夜里'],
   [/白天|日景|大白天/, { time: 'day' }, '换成白天'],
-  [/不要雪|雪停|不要雨|雨停|天晴|放晴|雾散/, { weather: null }, '天气放晴'],
+  [/天晴|放晴/, { weather: null }, '天气放晴'],
   [/下[点场]?雪|加[点场]?雪|飘雪|雪花|来场雪/, { weather: 'snow' }, '下起雪'],
   [/下[点场]?雨|加[点场]?雨|雨天|小雨|雨丝/, { weather: 'rain' }, '下起雨'],
   [/起雾|薄雾|加[点层]?雾|雾气|雾蒙蒙/, { weather: 'fog' }, '加一层薄雾'],
@@ -48,25 +48,25 @@ const seasons = [
   ['photo', /照片|山|雾|森林/],
   ['app', /界面|日历|应用/],
 ]
-const alias = Object.freeze({
-  字: '标题',
-  大字: '标题',
-  主标题: '标题',
-  背景: '天空',
-  天: '天空',
-  日: '太阳',
-  月: '月亮',
-  荷: '荷花',
-  花: '桃花',
-  柳树: '柳枝',
-  燕: '燕子',
-  雁: '大雁',
-  船: '小船',
-  房子: '小屋',
-  树: '松林',
-  伞: '撑伞的人',
-  按钮: '添加提醒按钮',
-})
+const alias = Object.freeze({ 大字: '标题', 主标题: '标题', 背景: '天空', 柳树: '柳枝', 房子: '小屋', 按钮: '添加提醒按钮' })
+// Called by one character, every part of that kind is meant: 把山换成蓝色 is for all the hills of a picture.
+const kinds = [
+  [/山/, /山|峰/],
+  [/雾/, /雾/],
+  [/水/, /水/],
+  [/花/, /花/],
+  [/叶/, /叶/],
+  [/树/, /松|柳/],
+  [/月/, /月亮/],
+  [/鸟/, /燕|雁/],
+  [/雁/, /雁/],
+  [/燕/, /燕/],
+  [/船/, /船/],
+  [/伞/, /伞/],
+  [/屋/, /屋/],
+  [/(?<![春夏秋冬今明白])天(?![气晴黑])/, /天空/],
+]
+const clearing = /(?:去掉|去除|删掉|拿掉|不要|别有)(?:那?些|点)?(?:薄?雾气?|雪花?|雨丝?)|(?:薄?雾气?|雪花?|雨丝?)(?:去掉|停|散|不要)/
 const circled = n => (n <= 20 ? String.fromCodePoint(0x2460 + n - 1) : `(${n})`)
 
 function local(text, size) {
@@ -133,6 +133,19 @@ export async function readWishes(message, { partsOf, chosen, names }) {
         .filter(Boolean)
     if (!words.trim() && !marks.length) continue
     let rest = words
+    const cleared = clearing.exec(rest)
+    if (cleared) {
+      // Mist that is a part of the picture goes as a part does; what falls or drifts over it is the weather's.
+      for (const id of targets) {
+        const mist = /雾/.test(cleared[0]) && (await partsOf(id)).find(({ name }) => /雾/.test(name))
+        if (mist) put(id, mist.id, { hidden: true }, `${mist.name}去掉`)
+        else {
+          task(id).wish.weather = null
+          task(id).says.push('天气放晴')
+        }
+      }
+      rest = rest.replace(clearing, '')
+    }
     for (const [pattern, wish, say] of whole)
       if (pattern.test(rest) && !(marks.length && /亮|暗|暖|冷|淡|素/.test(rest) && !/整|全/.test(rest) && wish.adjust)) {
         for (const id of targets) {
@@ -162,15 +175,16 @@ export async function readWishes(message, { partsOf, chosen, names }) {
       }
     let on = marks.filter(mark => mark.part !== 'whole').map(mark => ({ id: mark.shapeId, part: mark.part, say: `${circled(mark.n)} ${mark.name}` }))
     if (!on.length)
-      for (const id of targets)
-        for (const { id: part, name } of await partsOf(id)) {
-          if (
+      for (const id of targets) {
+        const parts = await partsOf(id),
+          called = ({ name }) =>
             rest.includes(name) ||
-            Object.entries(alias).some(([word, means]) => means === name && word.length > 1 && rest.includes(word)) ||
-            (name === '标题' && /字/.test(rest))
-          )
-            on.push({ id, part, say: name })
-        }
+            Object.entries(alias).some(([word, means]) => means === name && rest.includes(word)) ||
+            (name === '标题' && /字/.test(rest)),
+          kind = ({ name }) => kinds.some(([word, means]) => word.test(rest) && means.test(name)),
+          meant = parts.some(called) ? parts.filter(called) : parts.filter(kind)
+        on.push(...meant.map(({ id: part, name }) => ({ id, part, say: name })))
+      }
     const changes = local(rest, 1200)
     if (changes.length && !on.length) on = before
     // 换成月亮 is for a sun, whatever else is marked beside it.
