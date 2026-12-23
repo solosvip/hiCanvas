@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 // WebKit does). The arrows' hint opened unseen (#776), and Tab, which moves nothing there, drew no
 // ring (#800). No ring before a key. The ⋮ panel, two shapes brushed over.
 const RIGHT = '\uF703' // the Mac's character for →, its key code 124
+const DOWN = '\uF701' // ↓, its key code 125
 
 const LOOK = `await new Promise(done => setTimeout(done, 300))
   const hint = document.querySelector('.ui-tooltip:not([data-quiet])')
@@ -39,4 +40,23 @@ export async function assertArrowHint(shell) {
   assert.ok(got.hint?.includes(got.name), `→ 走到的按钮没出名字提示（#776）：${JSON.stringify(got)}`)
   assert.deepEqual([unkeyed, tabbed], [null, '2px'], '鼠标点开、没按键不出圈，按 Tab 才出（#800）')
   return { ...got, ring: tabbed }
+}
+
+// The grid of more tools, opened by the pointer: ↓ brings the rings, → moves along it, and the tool
+// it is on is ringed (#816). The board's menus are ringed by the same rule. Nothing is chosen.
+export async function assertGridRing(shell) {
+  const button = await shell.evaluate(`const b = document.querySelector('[data-testid="tools.more-button"]').getBoundingClientRect()
+    return [b.x + b.width / 2, b.y + b.height / 2]`)
+  await shell.click(...button)
+  await new Promise(done => setTimeout(done, 800))
+  await shell.press(DOWN, 125)
+  await shell.press(RIGHT, 124)
+  const got = await shell.evaluate(LOOK)
+  const ring = await shell.evaluate(RING)
+  for (let left = 4; left && await shell.evaluate(`return !!document.querySelector('[data-testid="tools.more-content"]')`); left -= 1) {
+    await shell.press('\u001B', 53)
+    await new Promise(done => setTimeout(done, 300))
+  }
+  assert.equal(ring, '2px', `鼠标点开「更多工具」，方向键挪到的那一格没有圈（#816）：${JSON.stringify(got)}`)
+  return { ...got, ring }
 }

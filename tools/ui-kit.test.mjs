@@ -7,7 +7,7 @@ import { EllipsisVertical, Hand } from 'lucide-react'
 import { EllipsisVertical as lucideEllipsisVertical, Hand as lucideHand } from 'lucide'
 import { iconMarkup } from '../renderer/icons.js'
 import { formatShortcut, Icon, IconButton, Kbd, shortcutKeys, showsFocusRings, unmasked, ToolButton, UiRoot } from '../ui/kit/index.js'
-import { hintWaits } from '../ui/kit/tooltip.js'
+import { broughtByKeys, hintWaits } from '../ui/kit/tooltip.js'
 
 test('快捷键照旧版的写法：修饰键在前，一键一格，方向键连成一格（#459）', () => {
   assert.equal(formatShortcut({ keys: ['h'], mod: true, shift: true }), '⌘\u2009⇧\u2009H')
@@ -89,4 +89,10 @@ test('键盘带来的提示照指针的规矩：别的提示开着或刚关不�
   assert.equal(hintWaits({ open: true, at: -Infinity }, 1000), false, '别的提示开着：立刻')
   assert.equal(hintWaits({ open: false, at: 900 }, 1000), false, '方向键挪到旁边：前一个刚关，立刻')
   assert.equal(hintWaits({ open: false, at: 700 }, 1000), true, '关了 300 毫秒以上：又要等')
+})
+
+test('提示认不认焦点只看最后一下是按键还是鼠标：系统说是键盘焦点也不算（窄窗口样式面板多要一次 Esc）', () => {
+  const after = pressed => ({ documentElement: { hasAttribute: () => pressed } })
+  assert.equal(broughtByKeys({ ownerDocument: after(true), matches: () => true }), false, '鼠标点开面板、代码放焦点：不冒提示')
+  assert.equal(broughtByKeys({ ownerDocument: after(false), matches: () => false }), true, '按键挪过来的：冒提示（#776）')
 })

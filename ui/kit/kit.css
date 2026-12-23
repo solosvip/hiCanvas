@@ -181,10 +181,12 @@
 .ui-focus-rings .ui-tool:focus-visible:not(:hover)::after,
 .ui-focus-rings .ui-button:focus-visible:not(:hover)::after,
 .ui-focus-rings .ui-menu-item:focus-visible:not(:hover)::after,
-/* A dialog's close button holds the focus it was given at opening: Tab with nowhere to go moves
-   nothing, and WebKit rings only what has moved (Chromium, the old app, at the key). The same in a
-   panel that puts the focus on one of its buttons as it opens (ui-ring-at-key, #800). */
-.ui-focus-rings .ui-ring-at-key .ui-button:focus:not(:hover)::after,
+/* In a menu or a panel a button opened (ui-menu) the focus is put there by script, and after a
+   press the system's WebKit does not count that as the keyboard's: the focus itself is enough there
+   once the keys show rings (the ⋮ panel #800, menus and the grid of more tools #816). A dialog's
+   close button too, which holds the focus it was given at opening: Tab with nowhere to go moves
+   nothing, and WebKit rings only what has moved (Chromium, the old app, at the key). */
+.ui-focus-rings .ui-menu :is(.ui-tool, .ui-button, .ui-menu-item):focus:not(:hover)::after,
 .ui-focus-rings .ui-dialog-header .ui-button:focus:not(:hover)::after {
   content: "";
   position: absolute;
@@ -282,7 +284,8 @@
 
 /* A row's tile shows under the pointer and on the keyboard's row; the row whose submenu is open
    keeps a tile that fades in toward it. */
-.ui-menu-item:is(:hover, :focus-visible)::before {
+.ui-menu-item:is(:hover, :focus-visible)::before,
+.ui-focus-rings .ui-menu-item:focus::before {
   background: var(--color-ui-tile);
 }
 
