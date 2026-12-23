@@ -2,7 +2,7 @@ import './test-sandbox.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { runInNewContext } from 'node:vm'
-import { centre, pointerSteps, still } from './ui-preview/steps.mjs'
+import { centre, pointerSteps, reloaded, still } from './ui-preview/steps.mjs'
 
 // #471: the pointer and keys the interface scenarios share send what each of them sent before, and
 // wait as long after as the scenario says (its old readings were taken so).
@@ -129,4 +129,30 @@ test('滚动键：轻按只按一次，滚多远它不看；一直按不轻也�
   const heavy = scrolling(90, 90, 90, 90, 90)
   await pointerSteps(heavy.driver).tapToScroll('ArrowDown', 'body', { say: () => {} })
   assert.equal(heavy.calls.filter(([what]) => what === 'ArrowDown').length, 4)
+})
+
+// A page that is told to reload: the telling answers or fails as said, then the new page is ready after `after` asks.
+function reloading(answer, after = 1) {
+  let clock = 0, asks = 0
+  const driver = {
+    run: async script => {
+      if (script.startsWith('window.__reloading = true')) { if (answer) throw new Error(answer); return true }
+      if (++asks <= after) throw new Error('page.evaluate: Execution context was destroyed')
+      return true
+    },
+    wait: async ms => { clock += ms },
+  }
+  return { driver, now: () => clock }
+}
+
+test('重新载入：叫它的那句回话被页面带走不算错，别的报错照旧抛出', async () => {
+  const lost = reloading('page.evaluate: Execution context was destroyed, most likely because of a navigation')
+  await reloaded(lost.driver, 'true', { now: lost.now })
+  const broken = reloading('page.evaluate: ReferenceError: x is not defined')
+  await assert.rejects(reloaded(broken.driver, 'true', { now: broken.now }), /ReferenceError/)
+})
+
+test('重新载入：新页面到时限还没好就红，说清在等什么', async () => {
+  const never = reloading('', Infinity)
+  await assert.rejects(reloaded(never.driver, 'window.button', { most: 3000, now: never.now }), /3 秒还没好，在等：window\.button/)
 })
