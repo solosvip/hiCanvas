@@ -60,16 +60,20 @@ export async function renderHtmlDraftDocument(iframeDocument, { width, height, p
   const fonts = captureFontEnvironment(iframeDocument,document)
   const previousMetrics = metricDocuments.get(document)
   try {
-  if (fonts.canvas) {
-    fonts.canvas.width=Math.floor(width*pixelRatio);fonts.canvas.height=Math.floor(height*pixelRatio)
-    metricDocuments.set(document,fonts.document)
-  }
+  if (fonts.canvas) metricDocuments.set(document,fonts.document)
+  // WebKit's canvas picks the font of a generic family (sans-serif) by the canvas's own lang, not the
+  // page's (#774): without it letters are drawn narrower than the page laid them out.
+  const canvas = fonts.canvas ?? document.createElement('canvas')
+  const { lang } = iframeDocument.documentElement
+  if (lang) canvas.lang = lang
+  canvas.width = Math.floor(width * pixelRatio)
+  canvas.height = Math.floor(height * pixelRatio)
   let rendering
   activeCaptures.set(iframeDocument,capture)
   try {
   rendering = html2canvas(iframeDocument.documentElement, {
     allowTaint: false,
-    canvas: fonts.canvas,
+    canvas,
     backgroundColor: '#ffffff',
     height,
     logging: false,
