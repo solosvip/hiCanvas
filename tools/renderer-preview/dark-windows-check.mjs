@@ -12,7 +12,7 @@ import { createServer } from 'vite'
 import { boardApi, readingBoard } from './readings-boards.mjs'
 import { hostBoard } from '../ui-preview/english-host.mjs'
 import { launchWebKit } from '../webkit-page.mjs'
-import { judge } from './dark-windows-look.mjs'
+import { look } from './dark-windows-look.mjs'
 
 const root = fileURLToPath(new URL('../../', import.meta.url))
 const cache = await mkdtemp(join(tmpdir(), 'hc-dark-windows-'))
@@ -77,7 +77,7 @@ try {
   let seen = 0
   // Every piece of words and every icon of the windows at `selector`, and the ground each window has.
   async function dark(page, state, selector) {
-    const windows = await page.locator(selector).evaluateAll(judge)
+    const windows = await look(page, selector)
     assert.ok(windows.length, `${state}：没找到 ${selector}`)
     for (const { ground, faint, count } of windows) {
       assert.ok(ground < 0.06, `${state}：这个窗口在深色画板上还是浅底（亮度 ${ground}）`)
@@ -169,7 +169,7 @@ try {
     await page.waitForSelector('.hicanvas-conflict-notice', { timeout: 20000 })
     await page.waitForTimeout(600)
     await dark(page, '版本冲突', '.hicanvas-conflict-notice')
-    const notice = () => page.locator('.hicanvas-conflict-notice').evaluateAll(judge).then(([one]) => one.ground)
+    const notice = () => look(page, '.hicanvas-conflict-notice').then(([one]) => one.ground)
     await page.keyboard.press('Meta+/')
     await rest(page)
     assert.equal(await themeOf(page), 'light', '按 ⌘/ 该换成浅色')
@@ -180,11 +180,12 @@ try {
     assert.ok(await notice() < 0.06, '开着的提示条该当场换成深色')
     await close()
   }
-  // 打开画板时的两屏
-  for (const [state, hold] of [['正在打开画板', '**/api/health'], ['正在加载画布', /\/api\/canvas\?/]]) {
-    const { page, close } = await open({ hold, ready: '.cowart-status' })
+  // 打开画板时的两屏。类名一样，后一屏要等它自己的元素：机器慢的时候，先看到的还是前一屏（#861）
+  for (const [state, hold, screen] of [['正在打开画板', '**/api/health', 'main.cowart-status'],
+    ['正在加载画布', /\/api\/canvas\?/, '.cowart-status.hicanvas-new-editor-cover']]) {
+    const { page, close } = await open({ hold, ready: screen })
     await rest(page)
-    await dark(page, state, '.cowart-status')
+    await dark(page, state, screen)
     await close()
   }
   { // 第一次打开与跟随系统
