@@ -93,6 +93,9 @@ import WebKit
       guard let script = params["script"] as? String else { throw HelperError("evaluate needs a script.") }
       return try await webView(params).callAsyncJavaScript(script, arguments: params["args"] as? [String: Any] ?? [:], contentWorld: .page)
     case "snapshot": return try await snapshot(webView(params))
+    // For a check that reads the window as the screen has it (tools/renderer-preview/shell-sharp-check.mjs), which a
+    // clear window does not show. Asked for in the cloud only, where nobody sits at the screen.
+    case "window.showOpaque": try window(params).alphaValue = 1
     case "menu": return NSApp.mainMenu.map(tree) ?? []
     case "menu.perform": try performMenu(params["path"] as? [String] ?? [])
     case "close":

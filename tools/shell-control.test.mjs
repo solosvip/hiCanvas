@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
-import { controlMarker, controlPort, holdControlPort, lineReader, shellRecord } from './shell-control.mjs'
+import { controlMarker, controlPort, holdControlPort, lineReader, opaqueMethod, shellRecord } from './shell-control.mjs'
 
 // The Swift shell's control port for the checks (#621): in the development build only, never in what
 // packing ships, and its lines read whole however they arrive.
@@ -28,12 +28,15 @@ test('控制口的标记：有就认出、没有就不认；要它有却没有�
   assert.equal(controlPort(Buffer.from(`abc\0${controlMarker}\0def`)), true)
   assert.equal(controlPort(Buffer.from('abc\0HICANVAS_SHELL\0def')), false)
   const debug = join(folder, 'debug'), release = join(folder, 'release')
-  writeFileSync(debug, `\0${controlMarker}\0`)
+  writeFileSync(debug, `\0${controlMarker}\0${opaqueMethod}\0`)
   writeFileSync(release, '\0nothing here\0')
   holdControlPort(debug, true)
   holdControlPort(release, false)
   assert.throws(() => holdControlPort(debug, false), /有检查用的控制口.*正式版只能是 release 构建/)
   assert.throws(() => holdControlPort(release, true), /没有控制口.*空过/)
+  // The method that shows a clear window, alone in a release build, is reported too.
+  writeFileSync(release, `\0${opaqueMethod}\0`)
+  assert.throws(() => holdControlPort(release, false), /有检查用的控制口/)
 })
 
 test('控制口的行：一块里几行、一行拆在几块里，都按整行各读一次；空行跳过', () => {

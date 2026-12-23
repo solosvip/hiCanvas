@@ -15,10 +15,13 @@ const root = resolve(fileURLToPath(new URL('..', import.meta.url)))
 
 // The port's switch, which only a program with the port names.
 export const controlMarker = 'HICANVAS_SHELL_CONTROL'
-export const controlPort = bytes => Buffer.from(bytes).includes(controlMarker)
+// The one method that would show a window the port keeps clear: a release build names neither it nor the switch.
+export const opaqueMethod = 'window.showOpaque'
+export const controlPort = bytes => [controlMarker, opaqueMethod].some(name => Buffer.from(bytes).includes(name))
 
 export function holdControlPort(program, wanted) {
-  if (controlPort(readFileSync(program)) === wanted) return
+  const bytes = readFileSync(program)
+  if (wanted ? [controlMarker, opaqueMethod].every(name => bytes.includes(name)) : !controlPort(bytes)) return
   throw new Error(wanted ? `${program} 里没有控制口：标记 ${controlMarker} 改了名，检查就成了空过，要和 ControlPort.swift 一起改。`
     : `${program} 里有检查用的控制口（${controlMarker}）：正式版只能是 release 构建，控制口只在 #if DEBUG 里。`)
 }
@@ -80,6 +83,7 @@ export async function openShell({ app, environment, args = [], env = process.env
     windows: () => request('windows'),
     screens: () => request('screens'),
     evaluate: (script, args = {}, window = 'canvas', ms) => request('evaluate', { window, script, args }, ms),
+    showOpaque: (window = 'canvas') => request('window.showOpaque', { window }),
     snapshot: (window = 'canvas') => request('snapshot', { window }).then(({ png, ...size }) => ({ ...size, png: Buffer.from(png, 'base64') })),
     menu: () => request('menu'),
     // A menu bar item by its titles, as chosen with the shell's window in front.
