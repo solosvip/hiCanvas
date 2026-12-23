@@ -169,6 +169,11 @@
 }
 
 /* Its edge fades where there is more beyond it (Edges in parts.js). */
+/* It has the keys when a window opens, so that arrows scroll it: nothing to ring. */
+.st-scroll:focus {
+  outline: none;
+}
+
 .st-scroll:is([data-above], [data-below]) {
   --above: 0px;
   --below: 0px;
@@ -217,14 +222,15 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .st-app *,
-  .st-app *::before,
-  .st-app *::after {
-    animation-duration: 1ms !important;
-    animation-delay: 0ms !important;
-    transition-duration: 1ms !important;
-  }
+/* Less motion, as the system or the settings ask. What turns stands still. */
+.st-app[data-calm] *,
+.st-app[data-calm] *::before,
+.st-app[data-calm] *::after {
+  animation-duration: 1ms !important;
+  animation-delay: 0ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 1ms !important;
+  transition-delay: 0ms !important;
 }
 
 .st-sub {

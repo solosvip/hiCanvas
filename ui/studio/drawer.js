@@ -78,13 +78,17 @@ function LayerList({ studio, board }) {
   const all = useValue('layers', () => board.layers.get(), [board]),
     chosen = useValue('chosen', () => interaction.state.get().selectedIds, [interaction]),
     finding = useValue('finding', () => ui.finding.get(), [ui]),
+    entering = useValue('entering', () => ui.entering.get(), [ui]),
     renaming = useValue('renaming', () => ui.renaming.get(), [ui])
   useEffect(() => {
     if (finding) {
-      field.current.focus()
+      field.current.focus({ preventScroll: true })
       field.current.select()
-    }
-  }, [finding])
+    } else if (entering) place.current?.querySelector('[role="treeitem"][tabindex="0"]')?.focus({ preventScroll: true })
+    // Asked for once: opened again another way, the keys stay where they are.
+    ui.finding.set(0)
+    ui.entering.set(0)
+  }, [finding, entering])
   const rows = useMemo(() => {
     if (asked.trim())
       return all.filter(one => one.name.toLowerCase().includes(asked.trim().toLowerCase())).map(one => ({ ...one, depth: 0, kids: 0 }))
@@ -104,7 +108,7 @@ function LayerList({ studio, board }) {
     const at = rows.findIndex(one => one.id === first),
       box = place.current
     if (at >= 0 && box && (at * tall < box.scrollTop || (at + 1) * tall > box.scrollTop + box.clientHeight - 16))
-      box.scrollTo({ top: at * tall - box.clientHeight / 2, behavior: 'smooth' })
+      box.scrollTo({ top: at * tall - box.clientHeight / 2, behavior: studio.calm() ? 'auto' : 'smooth' })
   }, [first])
   const from = Math.max(0, Math.floor(view.top / tall) - 12),
     to = Math.min(rows.length, Math.ceil((view.top + view.tall) / tall) + 12)
@@ -171,6 +175,11 @@ function LayerList({ studio, board }) {
       const row = rows[next]
       if (!row) return
       place.current.querySelector(`[data-row="${CSS.escape(row.id)}"]`)?.focus()
+    }
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      event.stopPropagation()
+      board.focus()
     }
     if (event.key === 'ArrowDown') go(at + 1)
     if (event.key === 'ArrowUp') go(at - 1)

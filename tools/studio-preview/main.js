@@ -27,6 +27,7 @@ app.append(slot)
 await prepareCanvasFonts(document)
 const dark = matchMedia('(prefers-color-scheme: dark)'),
   still = matchMedia('(prefers-reduced-motion: reduce)').matches
+app.toggleAttribute('data-calm', still)
 const memory = {
   read: (name, or) => {
     try {

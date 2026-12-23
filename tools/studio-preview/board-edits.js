@@ -245,7 +245,7 @@ export function createEdits({
     // Several things drawn as one picture in their place.
     async merge(ids) {
       const one = await drawn(ids, { format: 'png', background: null })
-      if (one.status !== 'complete') return
+      if (one.status !== 'complete') throw new Error('They could not be drawn as one picture.')
       const { bounds } = one,
         assetId = newId('asset'),
         id = newId('shape'),

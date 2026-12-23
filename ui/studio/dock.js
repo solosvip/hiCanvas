@@ -24,7 +24,7 @@ import {
 import { colorPaint } from '../../renderer/geometry.js'
 import { FillNone, FillSolid, Laser } from '../../renderer/icons.js'
 import { AiFilm, AiImage, AiPage, AiSlides, Seal } from './icons.js'
-import { Button, glyph, useArrows } from './parts.js'
+import { Button, glyph, useRow } from './parts.js'
 import { words } from './words.js'
 
 const said = words.tool
@@ -65,7 +65,7 @@ export function Dock({ studio, board }) {
   const { ui } = studio,
     { interaction } = board,
     dock = useRef(null),
-    arrows = useArrows('.st-btn:not(:disabled)')
+    row = useRow('.st-btn:not(:disabled)', dock)
   const { tool, geo } = useValue(
     'tool in hand',
     () => {
@@ -121,7 +121,7 @@ export function Dock({ studio, board }) {
     h(Pen, { studio, board }),
     h(
       'div',
-      { ref: dock, className: 'st-dock', role: 'toolbar', 'aria-label': said.dock, onKeyDown: arrows },
+      { ...row, className: 'st-dock', role: 'toolbar', 'aria-label': said.dock },
       h(
         Group,
         { icon: hand[1], name: said[hand[0]], keys: hand[2], on: !marking && ['select', 'hand'].includes(tool), onTake: () => take(hand[0]) },
@@ -369,14 +369,14 @@ export const Swatch = ({ color, theme, on, onPick }) =>
 export function Swatches({ value, theme, onPick, colours = palette }) {
   return h(
     'div',
-    { role: 'radiogroup', 'aria-label': said.colour, style: { display: 'flex' }, onKeyDown: useArrows() },
+    { ...useRow(), role: 'radiogroup', 'aria-label': said.colour, style: { display: 'flex' } },
     colours.map(color => h(Swatch, { key: color, color, theme, on: value === color, onPick: () => onPick(color) })),
   )
 }
 export function Weights({ value, onPick, names = said.weights }) {
   return h(
     'div',
-    { role: 'radiogroup', 'aria-label': said.weight, style: { display: 'flex' }, onKeyDown: useArrows() },
+    { ...useRow(), role: 'radiogroup', 'aria-label': said.weight, style: { display: 'flex' } },
     weights.map(([id, size]) =>
       h(
         Button,

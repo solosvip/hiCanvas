@@ -37,10 +37,16 @@ const spread = [
   ['distribute-x', AlignHorizontalDistributeCenter],
   ['distribute-y', AlignVerticalDistributeCenter],
 ]
+// Made one picture; its button turns while that is being drawn.
+function Merge({ studio, board, ids }) {
+  const busy = useBusy(studio, ids[0])
+  return h(Button, { icon: Combine, label: said.merge, busy: Boolean(busy), onClick: () => studio.work(ids[0], said.merge, () => board.merge(ids)) })
+}
+const Save = ({ studio }) =>
+  h(Button, { icon: ImageDown, label: said.export, onClick: () => studio.ui.dialog.set({ name: 'export', what: 'chosen' }) })
 export function Many({ studio, board, ids }) {
   const pictures = ids.filter(id => board.picture(id)),
-    can = useValue('can run', () => ['align-left', 'distribute-x', 'pack', 'group'].filter(id => board.interaction.canRunAction(id)).join(), [board]),
-    busy = useBusy(studio, ids[0])
+    can = useValue('can run', () => ['align-left', 'distribute-x', 'pack', 'group'].filter(id => board.interaction.canRunAction(id)).join(), [board])
   return h(
     Fragment,
     null,
@@ -69,9 +75,9 @@ export function Many({ studio, board, ids }) {
     ),
     h(Button, { icon: LayoutDashboard, label: said.tidy, disabled: !can.includes('pack'), onClick: () => board.tidy(ids) }),
     h(Button, { icon: Group, label: said.group, keys: '⌘G', disabled: !can.includes('group'), onClick: act(studio, 'group') }),
-    h(Button, { icon: Combine, label: said.merge, busy: Boolean(busy), onClick: () => studio.work(ids[0], said.merge, () => board.merge(ids)) }),
+    h(Merge, { studio, board, ids }),
     line('b'),
-    h(Button, { icon: ImageDown, label: said.export, onClick: () => studio.ui.dialog.set({ name: 'export', what: 'chosen' }) }),
+    h(Save, { studio }),
   )
 }
 export const Framed = ({ studio, board, id, ids }) =>
@@ -82,8 +88,8 @@ export const Framed = ({ studio, board, id, ids }) =>
     line('a'),
     h(Button, { icon: Shrink, label: said.fit, onClick: act(studio, 'fit-frame') }),
     h(Button, { icon: Ungroup, label: said.unframe, onClick: act(studio, 'remove-frame') }),
-    h(Button, { icon: Combine, label: said.merge, onClick: () => studio.work(id, said.merge, () => board.merge(ids)) }),
-    h(Button, { icon: ImageDown, label: said.export, onClick: () => studio.ui.dialog.set({ name: 'export', what: 'chosen' }) }),
+    h(Merge, { studio, board, ids }),
+    h(Save, { studio }),
   )
 export const Grouped = ({ studio, board, ids }) =>
   h(
@@ -91,8 +97,8 @@ export const Grouped = ({ studio, board, ids }) =>
     null,
     h(Button, { icon: Ungroup, label: said.ungroup, keys: '⌘⇧G', onClick: act(studio, 'ungroup') }, said.ungroup),
     line('a'),
-    h(Button, { icon: Combine, label: said.merge, onClick: () => studio.work(ids[0], said.merge, () => board.merge(ids)) }),
-    h(Button, { icon: ImageDown, label: said.export, onClick: () => studio.ui.dialog.set({ name: 'export', what: 'chosen' }) }),
+    h(Merge, { studio, board, ids }),
+    h(Save, { studio }),
   )
 export const Locked = ({ board, id }) =>
   h(
@@ -101,5 +107,4 @@ export const Locked = ({ board, id }) =>
     h('span', { className: 'st-bar-size' }, said.locked),
     h(Button, { icon: LockOpen, label: said.unlock, tip: false, onClick: () => board.toggleLock(id) }, said.unlock),
   )
-export const Other = ({ studio }) =>
-  h(Button, { icon: ImageDown, label: said.export, onClick: () => studio.ui.dialog.set({ name: 'export', what: 'chosen' }) })
+export const Other = Save

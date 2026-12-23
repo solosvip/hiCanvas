@@ -101,14 +101,24 @@ export function peekAt(studio) {
 export function MarkMenu({ studio }) {
   const [open, setOpen] = useState(null),
     { marks, ui } = studio,
-    trigger = useRef(null)
+    trigger = useRef(null),
+    back = useRef(null)
   useEffect(() => {
     studio.openMarkMenu = (id, box) => {
+      back.current = document.activeElement
       ui.peek.set(null)
       setOpen({ id, box, others: marks.known(id)?.others ?? [] })
       void marks.lookup(id).then(found => setOpen(now => (now?.id === id ? { ...now, others: found?.others ?? [] } : now)))
     }
   }, [studio])
+  // Shut, the keys are back where they were: on the seal, in the message.
+  useEffect(() => {
+    if (open || !back.current) return
+    const node = back.current
+    back.current = null
+    if (node.isConnected && node !== document.body) node.focus({ preventScroll: true })
+    else studio.here()?.focus()
+  }, [open])
   const mark = useValue('mark with its menu', () => open && marks.get(open.id), [open?.id, marks])
   if (!open || !mark) return null
   const names = [{ name: mark.name, part: mark.part }, ...open.others.filter(one => one.name !== mark.name)]

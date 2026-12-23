@@ -1,4 +1,4 @@
-import { createElement as h, Fragment, forwardRef, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { createElement as h, Fragment, forwardRef, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { DropdownMenu } from 'radix-ui'
 import { Check, ChevronDown } from 'lucide-react'
 import { colorPaint } from '../../renderer/geometry.js'
@@ -145,17 +145,48 @@ export const Slider = ({ label, value, min = 0, max = 100, rest = min < 0 ? 0 : 
     },
   })
 
-// A row of buttons the arrows move along, one stop of Tab for all.
-export function useArrows(selector = 'button:not(:disabled)') {
-  return event => {
-    const by = { ArrowRight: 1, ArrowLeft: -1 }[event.key]
-    if (!by || event.metaKey || event.altKey) return
-    const all = [...event.currentTarget.querySelectorAll(selector)].filter(one => one.offsetParent !== null),
-      at = all.indexOf(event.target.closest('button'))
-    if (at < 0) return
-    event.preventDefault()
-    event.stopPropagation()
-    all[(at + by + all.length) % all.length].focus()
+// A row of buttons the arrows move along, one stop of Tab for all: the one last on; to begin with, the one that is
+// picked, or the first. What it returns goes on the row; `row` holds its element, where that is asked for as well.
+export function useRow(selector = 'button:not(:disabled)', row = null) {
+  const last = useRef(null),
+    watch = useRef(null),
+    own = useRef(null),
+    held = row ?? own
+  // Its own ones: a row in the row (the colours, the weights) is a stop for itself.
+  const all = () =>
+    [...(held.current?.querySelectorAll(selector) ?? [])].filter(
+      one => one.offsetParent !== null && one.closest('[role="toolbar"], [role="radiogroup"]') === held.current,
+    )
+  const settle = () => {
+    const list = all(),
+      stop = list.includes(last.current) ? last.current : (list.find(one => one.getAttribute('aria-checked') === 'true') ?? list[0])
+    for (const one of list) one.tabIndex = one === stop ? 0 : -1
+  }
+  const ref = useCallback(node => {
+    watch.current?.disconnect()
+    held.current = node
+    if (!node) return
+    watch.current = new MutationObserver(settle)
+    watch.current.observe(node, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled', 'aria-checked'] })
+    settle()
+  }, [])
+  return {
+    ref,
+    onFocus: event => {
+      const one = event.target.closest('button')
+      if (!all().includes(one)) return
+      last.current = one
+      settle()
+    },
+    onKeyDown: event => {
+      const list = all(),
+        at = list.indexOf(event.target.closest('button')),
+        to = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: list.length - 1 }[event.key]
+      if (at < 0 || to === undefined || event.metaKey || event.altKey || event.ctrlKey) return
+      event.preventDefault()
+      event.stopPropagation()
+      list[(to + list.length) % list.length].focus()
+    },
   }
 }
 

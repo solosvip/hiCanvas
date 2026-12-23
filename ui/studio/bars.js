@@ -4,7 +4,7 @@ import { Film, Made } from './bar-made.js'
 import { Cropping, Picture } from './bar-picture.js'
 import { Styled } from './bar-styles.js'
 import { Framed, Grouped, Locked, Many, Other } from './bar-things.js'
-import { useArrows } from './parts.js'
+import { useRow } from './parts.js'
 import { words } from './words.js'
 
 const said = words.bar,
@@ -93,20 +93,19 @@ export function Bars({ studio, board }) {
     const away = box.right < 0 || box.left > view.w || box.bottom < 0 || box.top > view.h
     setAt({ transform: `translate(${Math.round(x)}px, ${Math.round(y)}px)`, ...(away && { visibility: 'hidden' }) })
   }, [text, view, key])
-  const arrows = useArrows('.st-btn:not(:disabled)')
+  const row = useRow('.st-btn:not(:disabled)', bar)
   if (!now) return null
   const Inner = inners[now.kind] ?? Other
   return h(
     'div',
     {
       key,
-      ref: bar,
+      ...row,
       className: 'st-bar',
       role: 'toolbar',
       'aria-label': said.label,
       'data-measuring': at ? undefined : '',
       style: at ?? undefined,
-      onKeyDown: arrows,
       onPointerDown: event => event.stopPropagation(),
     },
     h(Inner, { studio, board, ids: now.ids, id: now.ids[0], ai: now.ai }),

@@ -80,7 +80,7 @@
   user-select: none;
   -webkit-user-select: none;
   transition: var(--st-fast) var(--st-ease);
-  transition-property: background-color, color, box-shadow, transform;
+  transition-property: background-color, color, transform;
 }
 
 .st-btn:hover,

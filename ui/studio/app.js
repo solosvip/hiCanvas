@@ -25,7 +25,8 @@ export function App({ studio, app, slot, logo }) {
     theme = useValue('theme', () => host.board.get()?.theme() ?? app.dataset.studioTheme ?? 'light', [host])
   const layers = useValue('layers open', () => ui.layers.get(), [ui]),
     agent = useValue('conversation open', () => ui.agent.get(), [ui]),
-    marking = useValue('marking', () => ui.marking.get(), [ui])
+    marking = useValue('marking', () => ui.marking.get(), [ui]),
+    calm = useValue('less motion', () => studio.calm(), [studio])
   const paper = useValue(
       'paper',
       () => {
@@ -41,6 +42,9 @@ export function App({ studio, app, slot, logo }) {
   useEffect(() => {
     app.classList.toggle('st-marking', marking)
   }, [marking])
+  useEffect(() => {
+    if (board) app.toggleAttribute('data-calm', calm)
+  }, [board, calm])
   useEffect(() => {
     paper ? app.style.setProperty('--st-board', paperColour[paper]) : app.style.removeProperty('--st-board')
   }, [paper])

@@ -157,8 +157,7 @@
   cursor: pointer;
   transition:
     background-color var(--st-fast) var(--st-ease),
-    color var(--st-fast) var(--st-ease),
-    box-shadow var(--st-fast) var(--st-ease);
+    color var(--st-fast) var(--st-ease);
   animation: st-idea var(--st-slow) calc(var(--i, 0) * 50ms) var(--st-ease) backwards;
 }
 

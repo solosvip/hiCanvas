@@ -48,9 +48,10 @@ export function createMarks({ host, ui, toast }) {
     }, 1100)
   }
 
-  async function add(point) {
+  // `keyed`: put by a key, it has the keys from then on.
+  async function add(point, { keyed = false } = {}) {
     const board = here(),
-      hit = board.pictureAt(point)
+      hit = point && board.pictureAt(point)
     if (!hit) {
       toast({ text: words.mark.offPicture })
       return null
@@ -60,7 +61,20 @@ export function createMarks({ host, ui, toast }) {
       n = Math.max(0, ...list.get().map(one => one.n)) + 1
     making.set([
       ...making.get(),
-      { id, n, x: hit.x, y: hit.y, name: null, part: null, shapeId: hit.id, picture: picture.name, src: picture.src, board: board.id, fresh: true },
+      {
+        id,
+        n,
+        x: hit.x,
+        y: hit.y,
+        name: null,
+        part: null,
+        shapeId: hit.id,
+        picture: picture.name,
+        src: picture.src,
+        board: board.id,
+        fresh: true,
+        keyed,
+      },
     ])
     ui.active.set(id)
     ui.region.set(null)
@@ -77,6 +91,30 @@ export function createMarks({ host, ui, toast }) {
     drop(id)
     if (seen && here() === board && get(id)) flash(hit.id, seen)
     return id
+  }
+  // Where a key puts one: in the middle of the chosen picture as far as it is seen, else of the one nearest to the
+  // middle of the view; beside the marks that are there.
+  function middle() {
+    const board = here(),
+      { viewport, selectedIds } = board.interaction.state.get(),
+      within = (n, from, to) => Math.max(from, Math.min(to, n)),
+      far = (a, b) => Math.hypot(a.x - b.x, a.y - b.y)
+    const places = board.pictures().flatMap(({ id }) => {
+      const mid = board.toScreen(id, { x: 0.5, y: 0.5 }),
+        at = { x: within(mid.x, 24, viewport.w - 24), y: within(mid.y, 80, viewport.h - 120) }
+      if (board.pictureAt(at)?.id !== id) return []
+      return { id, at, far: selectedIds.includes(id) ? -1 : far(at, { x: viewport.w / 2, y: viewport.h / 2 }) }
+    })
+    const best = places.sort((a, b) => a.far - b.far)[0]
+    if (!best) return null
+    const taken = list.get().map(one => (one.loose ? board.onScreen(one.loose) : board.toScreen(one.shapeId, one)))
+    let { at } = best
+    while (taken.some(one => one && far(one, at) < 28)) {
+      const next = { x: at.x + 32, y: at.y + 32 }
+      if (board.pictureAt(next)?.id !== best.id) break
+      at = next
+    }
+    return at
   }
   // Taken off the pictures in one step; gone from the interface at once. `sent`: they went with a message.
   function remove(ids, { sent = false } = {}) {
@@ -102,6 +140,7 @@ export function createMarks({ host, ui, toast }) {
   function carry(id, point) {
     const hit = here().pictureAt(point),
       at = here().toPage(point)
+    if (ui.region.get()?.how === 'flash') ui.region.set(null)
     moving.set({ id, loose: hit ? null : at, ...(hit && { shapeId: hit.id, x: hit.x, y: hit.y }) })
     return hit
   }
@@ -113,17 +152,35 @@ export function createMarks({ host, ui, toast }) {
       moving.set(null)
       return
     }
-    moving.set({ ...to, name: null })
+    const now = { ...to, name: null }
+    moving.set(now)
     const seen = await board.at(to.shapeId, to).catch(() => null)
-    if (moving.get()?.id !== id) return
+    // Moved on meanwhile, or put back.
+    if (moving.get() !== now) return
     found.set(id, seen)
     const mark = { id, n: old.n, x: to.x, y: to.y, name: seen?.name ?? words.mark.spot, part: seen?.part ?? null }
     await inTurn(() => {
       const changes = without(board, [id])
       return board.setMarks({ ...changes, [to.shapeId]: [...(changes[to.shapeId] ?? board.marksOn(to.shapeId)), mark] })
     })
+    if (moving.get() !== now) return
     moving.set(null)
     if (seen && here() === board) flash(to.shapeId, seen)
+  }
+  // Moved a little by its keys, within its picture; let go once they rest.
+  let resting = 0
+  function nudge(id, [x, y]) {
+    const mark = get(id),
+      at = mark && !isMaking(id) && here().toScreen(mark.shapeId, mark),
+      to = at && { x: at.x + x, y: at.y + y }
+    if (!to || here().pictureAt(to)?.id !== mark.shapeId) return
+    carry(id, to)
+    hint(to)
+    clearTimeout(resting)
+    resting = setTimeout(() => {
+      ui.region.set(null)
+      void letGo(id)
+    }, 450)
   }
   // What a mark is on: its outline, and what else it may be meant to be on.
   async function lookup(id) {
@@ -151,6 +208,8 @@ export function createMarks({ host, ui, toast }) {
     list,
     get,
     add,
+    middle,
+    nudge,
     remove,
     rename,
     carry,

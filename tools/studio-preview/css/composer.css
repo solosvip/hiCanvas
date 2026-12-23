@@ -105,7 +105,6 @@
   -webkit-user-select: none;
   transition:
     background-color var(--st-fast) var(--st-ease),
-    box-shadow var(--st-fast) var(--st-ease),
     opacity var(--st-mid) var(--st-ease);
 }
 

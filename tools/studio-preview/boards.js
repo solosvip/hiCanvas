@@ -49,7 +49,7 @@ function starting(pictures) {
           shapeType: 'note',
           x: 860,
           y: 492,
-          props: { richText: plainTextDocument('四张一套：版式不变，换景、换色、换字'), color: 'yellow', size: 's', font: 'sans' },
+          props: { richText: plainTextDocument('四张一套，版式不变\n换景、换色、换字'), color: 'yellow', size: 's', font: 'sans' },
         },
       ],
       into: { 'shape:refs': ['shape:photo', 'shape:app'] },

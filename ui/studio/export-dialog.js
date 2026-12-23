@@ -49,7 +49,7 @@ export function Export({ studio, board, open, shut }) {
   }
   return h(
     Window,
-    { studio, title: said.title, className: 'st-small-dialog', shut },
+    { studio, title: said.title, className: 'st-small-dialog', first: '[data-tone="brand"]', shut },
     h(
       'div',
       { className: 'st-export' },

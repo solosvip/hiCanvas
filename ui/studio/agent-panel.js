@@ -67,17 +67,7 @@ export function AgentButton({ studio }) {
   if (open) return null
   return h(
     Button,
-    {
-      className: 'st-agent-open',
-      icon: busy ? null : MessageCircle,
-      label: said.open,
-      keys: '⌘J',
-      side: 'bottom',
-      onClick: () => {
-        ui.agent.set(true)
-        setTimeout(() => studio.composer?.focus(), 340)
-      },
-    },
+    { className: 'st-agent-open', icon: busy ? null : MessageCircle, label: said.open, keys: '⌘J', side: 'bottom', onClick: () => studio.talk() },
     busy && h('i', { className: 'st-spin' }),
     said.open,
   )

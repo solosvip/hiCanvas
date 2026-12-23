@@ -183,15 +183,7 @@ export function Emptiness({ studio, board }) {
   const said = words.empty,
     ways = [
       [ImageUp, said.upload, said.uploadNote, () => board.choosePictures()],
-      [
-        MessageCircle,
-        said.say,
-        said.sayNote,
-        () => {
-          ui.agent.set(true)
-          setTimeout(() => studio.composer?.focus(true), 340)
-        },
-      ],
+      [MessageCircle, said.say, said.sayNote, () => studio.talk(true)],
       [Images, said.library, said.libraryNote, () => ui.dialog.set({ name: 'library' })],
     ]
   return h(

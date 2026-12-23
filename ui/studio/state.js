@@ -1,3 +1,4 @@
+import { flushSync } from 'react-dom'
 import { atom } from '@tldraw/state'
 import { createMarks } from './marks-state.js'
 import { words } from './words.js'
@@ -30,6 +31,7 @@ export function createStudio(host) {
     map: kept('map', false),
     tab: atom('studio drawer tab', 'layers'),
     finding: atom('studio finding', 0),
+    entering: atom('studio layers opened by key', 0),
     renaming: atom('studio renaming', null),
     marking: atom('studio marking', false),
     active: atom('studio mark with its pill', null),
@@ -124,14 +126,20 @@ export function createStudio(host) {
       ui.busy.set(rest)
     }
   }
+  // Less motion asked for, of the system or in the settings.
+  const calm = () => here()?.interaction.state.get().reduceMotion ?? false
+  // The conversation opened with the caret in its message at once: what is typed next must not fall on the board.
+  function talk(end) {
+    flushSync(() => ui.agent.set(true))
+    studio.composer?.focus(end)
+  }
   // Chosen pictures taken into the message box, to be written about.
   function askAbout(ids) {
     if (!ids.length) {
       toast({ text: words.agent.nonePicture })
       return
     }
-    ui.agent.set(true)
-    studio.composer?.focus(true)
+    talk(true)
     for (const id of ids) {
       const { name, src } = here().picture(id)
       studio.composer?.insert(newId('ref'), { kind: 'picture', shapeId: id, name, src })
@@ -183,6 +191,8 @@ export function createStudio(host) {
     failed,
     say,
     save,
+    calm,
+    talk,
     askAbout,
     composer: null,
     openMarkMenu: () => {},

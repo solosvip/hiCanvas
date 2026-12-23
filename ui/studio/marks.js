@@ -38,6 +38,9 @@ function Pin({ mark, studio, board, lit, active, past }) {
     },
     [ui, mark.id],
   )
+  useEffect(() => {
+    if (mark.keyed) seal.current.focus({ preventScroll: true })
+  }, [mark.keyed])
   const at = mark.loose ? board.onScreen(mark.loose) : board.toScreen(mark.shapeId, mark)
   if (!at) return null
   const flip = at.x > board.interaction.state.get().viewport.w - 170
@@ -75,19 +78,6 @@ function Pin({ mark, studio, board, lit, active, past }) {
     }
     ui.active.set(active ? null : mark.id)
     seal.current?.focus({ preventScroll: true })
-  }
-  const keys = event => {
-    if (['Backspace', 'Delete'].includes(event.key)) {
-      event.preventDefault()
-      event.stopPropagation()
-      void marks.remove([mark.id])
-      board.focus()
-    }
-    if (['Enter', ' '].includes(event.key)) {
-      event.preventDefault()
-      ui.active.set(mark.id)
-      if (event.key === 'Enter') studio.openQuick(mark.shapeId, mark.id)
-    }
   }
   const menu = event => {
     event.preventDefault()
@@ -136,7 +126,6 @@ function Pin({ mark, studio, board, lit, active, past }) {
             held.current = null
             marks.moving.set(null)
           },
-          onKeyDown: keys,
           onContextMenu: menu,
           onPointerEnter: () => over(true),
           onPointerLeave: () => over(false),
@@ -219,6 +208,7 @@ function name(own, d, [a, b, c, e, x, y]) {
 
 // Marks put with the pointer: while marking, wherever one presses and lets go; at any time with ⌘ held on a
 // picture. The editing layer does not hear of those presses; the wheel and the space bar still move the view.
+// Without a pointer Enter puts one in the middle (keys.js), to be moved by the arrows.
 export function MarkInput({ studio, board }) {
   const { ui, marks } = studio
   useEffect(() => {

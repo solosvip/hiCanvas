@@ -10,14 +10,16 @@
   width: var(--st-agent);
   background: var(--st-surface);
   box-shadow: -1px 0 0 var(--st-line);
-  transition:
-    transform var(--st-slow) var(--st-ease),
-    visibility var(--st-slow);
+  transition: transform var(--st-slow) var(--st-ease);
 }
 
+/* Unseen only once it has slid away; seen from the first moment when it opens, so that it can have the keys. */
 .st-agent[data-shut] {
   visibility: hidden;
   transform: translateX(calc(100% + 1px));
+  transition:
+    transform var(--st-slow) var(--st-ease),
+    visibility 0s var(--st-slow);
 }
 
 .st-agent-open {

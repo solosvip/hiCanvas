@@ -41,7 +41,7 @@ export function Talk({ studio, logo }) {
     end.current = scrollHeight - scrollTop - clientHeight < 48
     setAway(!end.current)
   }
-  const toEnd = smooth => place.current.scrollTo({ top: place.current.scrollHeight, behavior: smooth ? 'smooth' : 'auto' })
+  const toEnd = smooth => place.current.scrollTo({ top: place.current.scrollHeight, behavior: smooth && !studio.calm() ? 'smooth' : 'auto' })
   useLayoutEffect(() => {
     end.current = true
     toEnd()

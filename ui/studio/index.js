@@ -21,13 +21,12 @@ export function mountStudioUi(app, { host, slot, logo }) {
     const board = host.board.get(),
       now = studio.room ?? { left: 0, right: 0 }
     if (!board) return undefined
-    const grows = room.left > now.left || room.right > now.right,
-      still = board.interaction.state.get().reduceMotion
+    const grows = room.left > now.left || room.right > now.right
     const set = () => {
       studio.room = room
       host.board.get()?.setRoom(room)
     }
-    if (grows && !still && studio.settled === board.id) timer = setTimeout(set, sizes.slide)
+    if (grows && !studio.calm() && studio.settled === board.id) timer = setTimeout(set, sizes.slide)
     else set()
     studio.settled = board.id
     return () => clearTimeout(timer)
