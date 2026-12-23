@@ -182,7 +182,9 @@
 .ui-focus-rings .ui-button:focus-visible:not(:hover)::after,
 .ui-focus-rings .ui-menu-item:focus-visible:not(:hover)::after,
 /* A dialog's close button holds the focus it was given at opening: Tab with nowhere to go moves
-   nothing, and WebKit rings only what has moved (Chromium, the old app, at the key). */
+   nothing, and WebKit rings only what has moved (Chromium, the old app, at the key). The same in a
+   panel that puts the focus on one of its buttons as it opens (ui-ring-at-key, #800). */
+.ui-focus-rings .ui-ring-at-key .ui-button:focus:not(:hover)::after,
 .ui-focus-rings .ui-dialog-header .ui-button:focus:not(:hover)::after {
   content: "";
   position: absolute;

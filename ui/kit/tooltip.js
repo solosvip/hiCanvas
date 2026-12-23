@@ -1,6 +1,7 @@
 import { createContext, createElement as h, useContext, useEffect, useRef, useState } from 'react'
 import { Tooltip as T } from 'radix-ui'
 import { usePortalContainer } from './portal.js'
+import { keysLast } from './presses.js'
 import { tooltipArrowHeight, tooltipArrowWidth, tooltipDelay, tooltipEdge, tooltipOffset } from './tokens.js'
 
 // How long after a hint goes the next one shows at once rather than after the wait: Radix's own
@@ -48,7 +49,10 @@ export function Tooltip({ content, side = 'top', unseen = true, children }) {
   // button (the slider's thumb, `unseen: false`) opens nothing then, as the old one's, so that Esc
   // closes the panel it is in rather than its unseen hint (#451).
   const onFocus = event => {
-    if (!event.currentTarget.matches?.(':focus-visible')) {
+    // The keys brought it if the system's WebKit says so, or a key came after the last press: it
+    // does not count a focus the arrows move along a panel the pointer opened (#776).
+    const target = event.currentTarget
+    if (!target.matches?.(':focus-visible') && !keysLast(target.ownerDocument)) {
       if (unseen) setQuiet(true)
       else event.preventDefault()
       return
