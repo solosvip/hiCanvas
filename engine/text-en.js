@@ -198,6 +198,7 @@ export const engineTextEn = Object.freeze({
     'ai-film': 'AI Film',
     'ai-slides': 'AI Slides',
   }),
+  held: Object.freeze({ overflow: 'Too much was done while waiting, so it wasn’t applied. Do it again once the board updates.' }),
   clipboard: Object.freeze({
     changed: 'The board, the selection or where you were typing changed while using the clipboard.',
     nothing: 'Nothing to paste',

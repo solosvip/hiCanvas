@@ -187,7 +187,7 @@ test('保存期间、撤销重做时和别的输入归属里松开的 Shift 也�
   key('key_down', 'Shift', { shiftKey: true })
   const saving = session.commitCommands([{ type: 'create_shape', id: 'shape:saving', shapeType: 'geo' }])
   assert.equal(session.state.get().isSubmitting, true)
-  key('key_up', 'Shift'); await saving; await paste()
+  key('key_up', 'Shift'); await saving; await new Promise(done => setTimeout(done)); await paste()
   await assert.rejects(key('key_down', 'Z', { shiftKey: true, metaKey: true })); await paste()
   await assert.rejects(key('key_down', 'z', { metaKey: true })); await paste()
   key('key_down', 'Shift', { shiftKey: true }); ui.setInputContext({ owner: 'form' }); key('key_down', 'Shift', { shiftKey: true }); key('key_up', 'Shift'); ui.setInputContext({ owner: 'canvas' }); await paste()
