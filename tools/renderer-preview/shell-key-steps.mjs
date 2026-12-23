@@ -1,50 +1,24 @@
-import '../test-sandbox.mjs'
 import assert from 'node:assert/strict'
-import { writeFileSync } from 'node:fs'
-import { join } from 'node:path'
-import { shellBoard } from './shell-board.mjs'
-import { videoSeek } from './shell-video-seek.mjs'
-import { overFrames } from './shell-over-frames.mjs'
-import { syntheticPng } from '../perf/fixture.mjs'
 import { checkUrlComposing } from './url-wrap-ime.mjs'
-import { checkLateCopy } from './shell-late-copy.mjs'
 import { checkListEscape } from './shell-list-escape.mjs'
-import { checkFirstSelection } from './shell-first-selection.mjs'
+import { handsOn } from './shell-hands.mjs'
 
-// #621: the keyboard, the mouse wheel and the trackpad as the Swift shell itself hands them to the
-// board's page, from its control port (tools/shell-control.mjs) on a synthetic board (./shell-board.mjs):
-// what Playwright's WebKit cannot give the pages of #618. An input method composing, the keys the edit
-// and view menus carry, a wheel and a pinch, pasting on the board (#635), what other apps get of the
-// board's copies, and files dragged in from the Finder. The clipboard is the shell's own
-// (ControlSystem.swift), never the person's.
-const port = Number(process.env.HICANVAS_SHELL_INPUT_PORT || 43473)
-// Quick clicks on a video's timeline, first and on a board of their own (#757).
-const videoTimeline = await videoSeek(port)
-// The right press and the rest on a frame and what lies beside it (#813), on a board of their own.
-const onFrames = await overFrames(port)
-const it = await shellBoard({ name: 'shell-input-check', port, title: '合成外壳输入检查' })
-const { until, canvasWindow } = it, report = { videoTimeline, onFrames }
+// The keyboard, the mouse wheel and the trackpad as the Swift shell itself hands them to the board's page
+// (./shell-check.mjs), which Playwright's WebKit cannot give the pages of #618: an input method composing, the keys
+// the edit and view menus carry, a wheel and a pinch. The clipboard is the shell's own (ControlSystem.swift), never
+// the person's.
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
-try {
-  await it.open()
-  // The first thing selected after the app opens does not hold the page (#845): before anything else is.
-  report.firstSelection = await checkFirstSelection(it)
-  const { shell } = it
+
+export async function keySteps(it) {
+  const { shell, until, canvasWindow } = it, report = {}
   // Esc with a list dropped in a generation panel (the models, the number of pages) shuts the list alone (#814):
   // on the board as it is opened, with the two squares; what it adds it takes away again.
   await checkListEscape(it)
   report.urlComposing = await checkUrlComposing(it)
-  const press = (key, code, modifiers = []) => shell.press(key, code, modifiers)
+  const { press, shapesSaved, settle, onBoard, told } = handsOn(it)
   const editing = () => shell.evaluate(`return Boolean(document.querySelector('[data-canvas-text-editor]'))`)
   const label = async id => JSON.stringify((await it.store())[id]?.props.richText ?? null)
   const pageZoom = async () => (await canvasWindow()).zoom
-  const shapesSaved = async () => Object.keys(await it.store()).filter(key => key.startsWith('shape:')).length
-  // Two frames of the page's, by when it has done with the input before.
-  const settle = () => shell.evaluate(`await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))`)
-  // Somewhere on the board with nothing on it, clicked to put the keys back on the board.
-  const onBoard = async () => { await shell.click(700, 500); await settle() }
-  // What the board tells screen readers of the selection (ui/text.js screenReader).
-  const told = () => shell.evaluate(`return [...document.querySelectorAll('[role=status]')].map(region => region.textContent).join(' ')`)
 
   // The pointer moved over a tool's button and off it, no button held (#780): the page hears it, the
   // button is under the pointer and then is not. The presses and drags below act as before after it.
@@ -76,7 +50,7 @@ try {
   const gaps = [await doubleClick()]
   while (gaps.at(-1) > 400 && gaps.length < 5) gaps.push(await doubleClick())
   report.doubleClick = gaps
-  if (gaps.length > 1) console.log(`NATIVE-CASE shell-input 双击重按了 ${gaps.length - 1} 次，各次两下隔（毫秒）：${gaps.join('、')}`)
+  if (gaps.length > 1) console.log(`NATIVE-CASE shell keys 双击重按了 ${gaps.length - 1} 次，各次两下隔（毫秒）：${gaps.join('、')}`)
   assert.ok(gaps.at(-1) <= 400, `双击按了 ${gaps.length} 次，两下都隔得超过 400 毫秒（各次毫秒）：${gaps.join('、')}`)
   await until(editing, Boolean, '双击方块进入文字编辑')
   await shell.evaluate(`window.composed = []
@@ -111,7 +85,6 @@ try {
   await press('z', 6, ['command'])
   await until(shapesSaved, n => n === 2, '再按 ⌘Z 撤销剪切')
   await until(it.shapes, n => n === 2, '页面上两个方块回来')
-  await checkLateCopy(it, { press, onBoard, shapesSaved })
   await onBoard()
   await shell.click(101, 140)
   await settle()
@@ -131,12 +104,12 @@ try {
   // with the system's undo. ⌘= is the person's zoom in as Electron took it, though the menu shows ⌘+
   // (MenuRoles.swift); ⌘+ itself, ⌘- and ⌘0 too, each the whole page's zoom as Electron's menu did.
   await shell.evaluate(`const field = document.createElement('textarea')
-    field.id = 'shell-input-field'
+    field.id = 'shell-check-field'
     field.style.cssText = 'position: fixed; left: 600px; top: 300px; width: 200px; height: 60px; z-index: 99999'
     document.body.append(field)
     field.focus()`)
   // The menu's items reach the page through WebKit's own process: each key's doing is waited for.
-  const field = () => shell.evaluate(`const field = document.getElementById('shell-input-field')
+  const field = () => shell.evaluate(`const field = document.getElementById('shell-check-field')
     return [field.value, field.selectionStart, field.selectionEnd].join(' ')`)
   const keyed = async (key, code, modifiers, wanted, what) => { await press(key, code, modifiers); await until(field, value => value === wanted, what) }
   // First what another app put on the clipboard, then typed.
@@ -164,7 +137,7 @@ try {
   assert.ok(Math.abs(report.fieldZoomOut - 1.2 ** -0.5) < 1e-9, `⌘- 缩小到了 ${report.fieldZoomOut}`)
   await press('0', 29, ['command'])
   await until(pageZoom, zoom => zoom === 1, '再按 ⌘0 回到实际大小')
-  await shell.evaluate(`document.getElementById('shell-input-field').remove()`)
+  await shell.evaluate(`document.getElementById('shell-check-field').remove()`)
 
   // On the board ⌘= and ⌘- are the board's own zoom, which the page takes, from 100% to 200% and back;
   // the page keeps its size.
@@ -189,7 +162,9 @@ try {
   assert.deepEqual(right.map(Math.round), [down[0] - 60, down[1], down[2]].map(Math.round), `滚轮往右滚 60 没把画板往左移 60：${right}`)
   const aboutPoint = (before, after, what) => {
     const scale = after[2] / before[2]
-    for (const i of [0, 1]) assert.ok(Math.abs(point[i] - (point[i] - before[i]) * scale - after[i]) < 1, `${what}不是以指针为中心：${before} → ${after}`)
+    for (const i of [0, 1]) {
+      assert.ok(Math.abs(point[i] - (point[i] - before[i]) * scale - after[i]) < 1, `${what}不是以指针为中心：${before} → ${after}`)
+    }
     return scale
   }
   await shell.wheel(...point, 0, -20, ['control'])
@@ -218,107 +193,6 @@ try {
   assert.equal(await pageZoom(), 1, '捏合动了整页的大小')
   assert.equal(await shell.evaluate('return visualViewport.scale'), 1, '捏合把整页放大了')
 
-  // #635: pasting on the board, each once and with no 粘贴 button of WebKit's: the page never reads the
-  // clipboard itself (WebKit lets it only once the person has pressed that button), it takes what the
-  // system's paste gives it in the paste event. ⌘V, ⌘⇧V (plain text) and the menu's 粘贴 are the
-  // system's; the board's own menu asks the shell for it, which pastes only just after the person's
-  // click or key. The board's copy goes on the clipboard as it is, from ⌘C and from the menu's 复制.
-  await shell.evaluate(`window.clipboardAsked = 0
-    navigator.clipboard.read = navigator.clipboard.readText = async () => { clipboardAsked++; throw new Error('asked') }`)
-  const shapesNow = async () => Object.values(await it.store()).filter(record => record.typeName === 'shape')
-  // The shapes `act` adds to the saved board, at least `count`.
-  const pasted = async (act, what, count = 1) => {
-    const before = new Set((await shapesNow()).map(shape => shape.id))
-    await act()
-    return until(async () => (await shapesNow()).filter(shape => !before.has(shape.id)), shapes => shapes.length >= count, what)
-  }
-  const words = shape => JSON.stringify(shape.props.richText ?? null)
-  // What WebKit keeps of a page's copy for the page's own origin, the board's objects in it as they are.
-  const boardsOwn = 'com.apple.WebKit.custom-pasteboard-data'
-  const copiedAll = async (copy, what) => {
-    await shell.writeClipboard('')
-    await press('a', 0, ['command'])
-    await until(told, text => /已选择 \d+ 个形状/.test(text), '⌘A 全选')
-    await copy()
-    await until(() => shell.clipboard(), board => board.types.includes(boardsOwn), what)
-    await press('Escape', 53)
-  }
-  await copiedAll(() => press('c', 8, ['command']), '⌘C 把两个方块放上剪贴板')
-  const copies = await pasted(() => press('v', 9, ['command']), '⌘V 把两个方块贴回画板', 2)
-  assert.ok(copies.some(shape => words(shape).includes('汉')), `⌘V 贴回的方块丢了字：${copies.map(words)}`)
-  await copiedAll(() => shell.perform(['编辑', '复制']), '菜单「复制」把四个方块放上剪贴板')
-  report.menuPasted = (await pasted(() => shell.perform(['编辑', '粘贴']), '菜单「粘贴」把四个方块贴回画板', 4)).length
-  await shell.writeClipboard('别的应用里的字')
-  const [text] = await pasted(() => press('v', 9, ['command']), '⌘V 贴上别的应用的字')
-  assert.ok(text.type === 'text' && words(text).includes('别的应用里的字'), `⌘V 贴上的字不对：${text.type} ${words(text)}`)
-  await shell.writeClipboard({ html: '<p><b>粗体</b>字</p>', text: '粗体字' })
-  const [rich] = await pasted(() => press('v', 9, ['command']), '⌘V 贴上带格式的字')
-  assert.ok(words(rich).includes('"bold"'), `⌘V 丢了格式：${words(rich)}`)
-  const [plain] = await pasted(() => press('V', 9, ['command', 'shift']), '⌘⇧V 只贴上字')
-  assert.ok(words(plain).includes('粗体字') && !words(plain).includes('"bold"'), `⌘⇧V 没有只贴字：${words(plain)}`)
-  await shell.writeClipboard({ png: syntheticPng(7, 48, 32).toString('base64') })
-  const [picture] = await pasted(() => press('v', 9, ['command']), '⌘V 贴上别的应用的图片')
-  assert.equal(picture.type, 'image')
-  const address = 'https://hicanvas.invalid/paste-check'
-  await shell.writeClipboard({ url: address })
-  const [card] = await pasted(() => press('v', 9, ['command']), '⌘V 贴上别的应用的网址')
-  assert.ok(card.type === 'bookmark' && card.props.url === address, `⌘V 贴上网址没成书签：${card.type} ${card.props.url}`)
-  await shell.writeClipboard('右键菜单贴的字')
-  const [byMenu] = await pasted(async () => {
-    await shell.mouse('move', 700, 500)
-    await shell.mouse('down', 700, 500, { modifiers: ['control'] })
-    await shell.mouse('up', 700, 500, { modifiers: ['control'] })
-    const row = await until(() => shell.evaluate(`const rows = [...document.querySelectorAll('[role=menuitem]')]
-      const box = rows.find(item => item.textContent.startsWith('粘贴'))?.getBoundingClientRect()
-      return box ? [box.x + box.width / 2, box.y + box.height / 2] : null`), Boolean, '右键菜单打开')
-    await shell.click(...row)
-  }, '右键菜单「粘贴」贴上别的应用的字')
-  assert.ok(words(byMenu).includes('右键菜单贴的字'), `右键菜单贴上的字不对：${words(byMenu)}`)
-  // The page asking for the shell's paste with no click or key of the person's: refused, nothing pasted.
-  await shell.writeClipboard('不该贴上的字')
-  await wait(1200)
-  const count = (await shapesNow()).length
-  report.refused = await shell.evaluate(`try { await hiCanvasDesktop.paste(); return 'pasted' } catch (error) { return error.message }`)
-  assert.notEqual(report.refused, 'pasted', '没人按，外壳也替页面粘贴了')
-  await wait(800)
-  assert.equal((await shapesNow()).length, count, '没人按，页面也贴上了')
-  assert.equal(await shell.evaluate('return clipboardAsked'), 0, '页面自己读了剪贴板（WebKit 会弹「粘贴」小按钮问人）')
-
-  // Files dragged in from the Finder (#621): a picture is put on the board centred where it is let go,
-  // two in a row; a file the board cannot take puts nothing there.
-  const file = (name, bytes) => { const path = join(it.output, name); writeFileSync(path, bytes); return path }
-  const one = file('dropped-a.png', syntheticPng(3, 64, 48)), two = file('dropped-b.png', syntheticPng(4, 64, 48))
-  const [dropped] = await pasted(() => shell.drop(1000, 250, [one]), '从访达拖进一张图')
-  assert.equal(dropped.type, 'image')
-  const [left, , width] = await until(() => it.drawn(dropped.id), Boolean, '拖进的图画出来')
-  report.droppedAt = Math.round(left + width / 2)
-  assert.ok(Math.abs(report.droppedAt - 1000) <= 2, `拖进的图没有以松手处为中心：${report.droppedAt}`)
-  assert.equal((await pasted(() => shell.drop(1000, 250, [one, two]), '从访达拖进两张图', 2)).length, 2)
-  const before = (await shapesNow()).length
-  await shell.drop(1000, 250, [file('notes.txt', '不是图片')])
-  await wait(1500)
-  assert.equal((await shapesNow()).length, before, '拖进不能用的文件，画板上也放了东西')
-
-  // Tab walks the board's controls as in Electron's (#688): a toolbar button and a shape's link each get the
-  // focus in turn. WebKit's Tab stops on fields only, unless the window lets it on links and controls.
-  const url = 'https://hicanvas.invalid/tab-check', props = { w: 100, h: 80, url }
-  await it.draw([{ type: 'create_shape', id: 'shape:linked', shapeType: 'geo', x: 700, y: 120, props }])
-  await until(() => shell.evaluate(`return Boolean(document.querySelector('a[data-shape-link="shape:linked"]'))`), Boolean, '带链接的方块画出来')
-  await onBoard()
-  report.tabbed = []
-  for (let step = 0; step < 80 && !['button', 'link'].every(kind => report.tabbed.includes(kind)); step++) {
-    await press('\t', 48)
-    await settle()
-    report.tabbed.push(await shell.evaluate(`const at = document.activeElement
-      return at.matches('a[data-shape-link]') ? 'link' : at.tagName === 'BUTTON' ? 'button' : at.tagName.toLowerCase()`))
-  }
-  assert.ok(['button', 'link'].every(kind => report.tabbed.includes(kind)), `按 Tab 走不到按钮和形状链接：${report.tabbed.join(' ')}`)
-
-  await it.noteScripts()
-  report.events = shell.events.filter(event => event.event !== 'ready')
-  assert.deepEqual(report.events, [], '外壳报了错')
-  assert.equal(await shell.quit(), 0)
-} finally {
-  await it.finish()
+  assert.deepEqual(it.told(), [], '外壳报了错')
+  return report
 }
-console.log(JSON.stringify({ output: it.output, ...report }))

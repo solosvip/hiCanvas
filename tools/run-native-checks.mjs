@@ -46,7 +46,7 @@ const english = shares('english-layout', 14)
 const readings = ['ui-kit', 'toolbar', 'navigation', 'quick-actions', 'main-menu', 'preferences', 'shortcuts-dialog', 'context-menu',
   'style-panel', 'image-toolbar', 'video-toolbar', 'page-toolbar', 'slides-toolbar', 'link-dialog', 'film-bar', 'generation-panel',
   'screen-reader', 'host-menu', 'slides-show', 'draft-panel', 'film-panel', 'slides-panel', 'embed-dialog']
-// shell, shell-input and shell-sharp start the Swift shell itself (#621), which only a Mac runs: on one of GitHub's by
+// Those named `shell…` start the Swift shell itself (#621), which only a Mac runs: on one of GitHub's by
 // themselves, one after the other, its screen made big enough for the window (tools/cloud-screen.swift, #733). They time
 // frames and clicks, and beside another check on that machine they fail now and then.
 // video-frames runs on the Macs: the first frame is missing only in a Mac's WebKit (#661); video too, as it
@@ -56,12 +56,12 @@ const readings = ['ui-kit', 'toolbar', 'navigation', 'quick-actions', 'main-menu
 const places = {
   mac: ['video', 'video-frames', 'film-export'],
   local: [],
-  shell: ['shell', 'shell-input', 'shell-sharp'],
+  shell: ['shell', 'shell-keys', 'shell-video', 'shell-saving'],
 }
 const placeOf = id => Object.keys(places).find(where => places[where].includes(id)) ?? 'linux'
 // What each opens: a page in Playwright's WebKit (#618, ADR 0025), or the Swift shell itself (#621), which
 // needs no browser. The cloud installs only what a machine's checks need (--browsers).
-const swift = ['shell', 'shell-input', 'shell-sharp']
+const swift = places.shell
 // Of those on Linux, these run on a Mac as well, under a name of their own, once a change is merged (#883): they lay
 // words out, and only there with the fonts people see, or hold pixels to a Mac's (outlines, details, #893; controls, how
 // WebKit draws a control nobody styled, #772). Main's round sees to it; no pull request waits for a Mac's time. In fewer
@@ -99,7 +99,10 @@ const listed = [
   ['film-panel', 'readings', ['film-panel']],
   ['slides-panel', 'readings', ['slides-panel']],
   ['embed-dialog', 'readings', ['embed-dialog']],
-  ['shell'], ['shell-input'], ['shell-sharp'],
+  // One for each of the shell's machines, their parts about as long together (NATIVE-CASE shell in the logs): the app is
+  // opened once for all of a machine's, which takes some seven seconds with the board's server (#884).
+  ['shell', 'shell', ['window', 'late', 'unsaved']], ['shell-keys', 'shell', ['panels', 'keys', 'sharp']],
+  ['shell-video', 'shell', ['paused', 'playing']], ['shell-saving', 'shell', ['frames', 'paste', 'saving']],
   ...shares('renderer-smoke', 14), ...english,
 ]
 const native = ([id, file = id, args = [], part]) => ({ id, file, args, part, where: placeOf(id), browser: swift.includes(id) ? 'swift' : 'webkit' })
