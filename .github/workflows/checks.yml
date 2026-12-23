@@ -276,8 +276,8 @@ jobs:
     timeout-minutes: 20
     env:
       NATIVE_WHERE: mac
-      # As many at a time as on Linux, with the pages bundled (#883).
-      NATIVE_LANES: '3'
+      # Two at a time: three took each half as long again, so as long in all, and a step was read too late (#883).
+      NATIVE_LANES: '2'
     strategy:
       fail-fast: false
       matrix:

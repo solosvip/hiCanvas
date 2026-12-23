@@ -149,7 +149,7 @@ test('CI 跑的就是完整检查的全部：护栏、规则与构建、每一�
   assert.ok(job('native').includes('node tools/run-native-checks.mjs --only "$NATIVE_IDS" --shard "$NATIVE_SHARE" $NATIVE_RECORD '
     + '${NATIVE_LANES:+--lanes $NATIVE_LANES}\n'))
   // Several at a time on each machine, by what its cores hold (#733, #883).
-  assert.match(job('native-mac'), /\n\s+NATIVE_LANES: '3'\n/)
+  assert.match(job('native-mac'), /\n\s+NATIVE_LANES: '2'\n/)
   assert.match(job('native'), /\n\s+NATIVE_LANES: '3'\n/)
   assert.equal(job('native').split('NATIVE_SHARE: ${{ matrix.part }}/${{ strategy.job-total }}\n').length, 3, '挑的和跑的是同一份')
   assert.ok(job('native').includes('NATIVE_IDS: ${{ steps.pick.outputs.ids }}\n'), '挑出的名字经环境变量传，不拼进命令')
