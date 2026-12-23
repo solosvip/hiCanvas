@@ -135,13 +135,14 @@ export async function detailsSmoke(target, output) {
       // While the zoom goes on the labels are left alone, and they follow once it has
       // rested, though the board is moved on. A busy machine (#321) can leave so long between
       // two frames that the zoom has in truth rested: such a round is read again.
+      // The rest is counted from the last zoom itself: the frame after it can be late too (#810).
       let follow, rounds = 0
       for (; rounds < 5 && !(follow?.gap < outlineRest / 2); rounds++) follow = await evaluate(`(async()=>{
         const preview=window.__HICANVAS_RENDERER_PREVIEW__,rule=[...document.querySelectorAll('style')].find(s=>s.textContent.startsWith('[data-text-outline=')),frame=()=>new Promise(requestAnimationFrame)
         const prior=rule.textContent,from=performance.now();preview.resetCamera({x:0,y:0,z:3});while(rule.textContent===prior&&performance.now()-from<3000)await frame();await new Promise(r=>setTimeout(r,${outlineRest * 2}))
         const before=rule.textContent;let held=0,gap=0,last=performance.now();for(let i=0;i<20;i++){const now=performance.now();if(i)gap=Math.max(gap,now-last);last=now;preview.resetCamera({x:0,y:0,z:3+i/10});await frame();if(rule.textContent===before)held++}
-        const start=performance.now();let x=0;while(rule.textContent===before&&performance.now()-start<3000){preview.resetCamera({x:x++,y:0,z:4.9});await frame()}
-        return {held,gap:Math.round(gap),waited:Math.round(performance.now()-start),unit:rule.textContent.match(/--canvas-text-outline: ([^;]+);/)[1]}})()`)
+        let x=0;while(rule.textContent===before&&performance.now()-last<3000){preview.resetCamera({x:x++,y:0,z:4.9});await frame()}
+        return {held,gap:Math.round(gap),waited:Math.round(performance.now()-last),unit:rule.textContent.match(/--canvas-text-outline: ([^;]+);/)[1]}})()`)
       check(follow.held === 20 && follow.waited >= outlineRest - 30 && follow.waited < 1000 && follow.unit === `${2 / 4.9}px`, `${theme} 缩放停下才改描边：${JSON.stringify(follow)}`); results.rested = follow.waited; results.restRounds = (results.restRounds || 0) + rounds
       await camera(0, 0, 1); await delay(outlineRest)
       const text = await capture(), regions = [['几何', 98, 98, 402, 262], ['正文', 455, 95, 545, 190], ['放大的正文', 555, 95, 660, 200], ['箭头', 95, 310, 405, 350], ['格式', 722, 62, 1078, 378], ['从右往左', 722, 422, 1078, 618], ['手写与等宽', 102, 422, 398, 618], ['带格式的箭头标签', 95, 680, 1005, 740]]
