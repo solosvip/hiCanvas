@@ -1,4 +1,12 @@
-.hc-conversation-trigger { display: flex; align-items: center; gap: var(--spacing-sm); max-width: calc(var(--spacing-xl) * 9); pointer-events: auto; }
+/* The xs over nine xl: the system WebKit draws PingFang Medium 2% wider than the old engine, and a name of
+   Chinese letters that just fitted there was cut off (#777). */
+.hc-conversation-trigger {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-sm);
+  max-width: calc(var(--spacing-xl) * 9 + var(--spacing-xs));
+  pointer-events: auto;
+}
 .hc-conversation-trigger span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hc-conversation-trigger svg { flex: none; }
 .hc-model-dialog.hc-board-popover { position: fixed; inset: auto; margin: var(--spacing-none); width: min(calc(var(--spacing-xl) * 14), calc(100% - var(--spacing-sm) * 2)); max-height: calc(100dvh - var(--spacing-lg)); padding: var(--spacing-sm); overflow: auto; border-radius: var(--radius-lg); }
