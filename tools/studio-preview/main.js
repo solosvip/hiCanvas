@@ -9,6 +9,7 @@ import { mountBoard } from './board.js'
 import { createBoards } from './boards.js'
 import { bytesOf, fileName, pdf, zip } from './files.js'
 import { createPictures } from './pictures.js'
+import { serviceBoard } from './service-board.js'
 import logo from '../../brand/favicon.svg'
 import '../../src/styles/tokens.css'
 import '../../src/styles/ui-tokens.css'
@@ -18,7 +19,8 @@ import './studio.css'
 import './preview.css'
 
 // The studio interface on real boards, all in memory: nothing is read from or written to the local service,
-// and no model is asked. `?quick` has the stand-in agent answer at once, for checks.
+// and no model is asked. `?quick` has the stand-in agent answer at once, for checks; `?service=<id>` opens a board of
+// the service instead, for a walk only.
 const options = new URLSearchParams(location.search),
   app = document.querySelector('#app'),
   slot = document.createElement('div')
@@ -160,6 +162,8 @@ agent.seed([
     ],
   },
 ])
-await open('jieqi')
+const real = options.get('service')
+if (real) boards.putBack(serviceBoard(real))
+await open(real ?? 'jieqi')
 window.studio = { host, current, agent, pictures, ui }
 document.body.dataset.ready = '1'

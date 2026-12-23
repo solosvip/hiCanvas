@@ -26,7 +26,7 @@ export async function serve(folder) {
     configFile: false,
     logLevel: 'error',
     plugins: [react()],
-    build: { outDir: folder, emptyOutDir: true, minify: false, assetsInlineLimit: 0, chunkSizeWarningLimit: 9000 },
+    build: { outDir: folder, emptyOutDir: true, assetsDir: 'app-assets', minify: false, assetsInlineLimit: 0, chunkSizeWarningLimit: 9000 },
   })
   cpSync(join(root, 'assets'), join(folder, 'assets'), { recursive: true })
   const server = createServer(async (request, response) => {

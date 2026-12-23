@@ -235,4 +235,5 @@
 
 .st-none span {
   text-wrap: balance;
+  white-space: pre-line;
 }

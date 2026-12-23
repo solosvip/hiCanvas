@@ -38,13 +38,14 @@ const jobs = args.flatMap(what => {
   }))
 })
 
-const server = await serve(resolve('.scratch/studio-built'))
+const built = resolve('.scratch/studio-built'),
+  server = await serve(built)
 const results = []
 async function one({ name, folder = name, file, env }) {
   const began = Date.now(),
     said = []
   const child = spawn(process.execPath, [`${here}${file}`], {
-    env: { ...process.env, ...env, STUDIO_AT: server.url, STUDIO_OUT: `${out}/${folder}` },
+    env: { ...process.env, ...env, STUDIO_AT: server.url, STUDIO_BUILT: built, STUDIO_OUT: `${out}/${folder}` },
   })
   for (const stream of [child.stdout, child.stderr]) stream.on('data', data => said.push(data))
   const stop = setTimeout(() => child.kill('SIGKILL'), 12 * 60 * 1000),

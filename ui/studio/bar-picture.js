@@ -29,7 +29,7 @@ const said = words.bar
 export function Picture({ studio, board, id }) {
   const { host, ui } = studio,
     busy = useBusy(studio, id),
-    picture = board.picture(id),
+    picture = useValue('picture', () => board.picture(id), [board, id]),
     tuning = useValue('tuning', () => ui.tuning.get()?.id === id, [ui, id]),
     [title, setTitle] = useState(null)
   const one = (icon, name, run, label = name) =>
@@ -41,7 +41,7 @@ export function Picture({ studio, board, id }) {
     )
   const ask = text => host.agent.ask(id, text)
   useEffect(() => {
-    void host.pictures.meet(picture.src, picture.name)
+    if (picture) void host.pictures.meet(picture.src, picture.name)
   }, [picture?.src])
   if (!picture) return h(Fragment, null, h(Button, { icon: Replace, label: said.replace, onClick: () => board.chooseReplacement(id) }, said.replace))
   return h(
