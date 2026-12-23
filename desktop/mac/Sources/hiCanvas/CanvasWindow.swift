@@ -183,7 +183,13 @@ import WebKit
     else { return (nil, host.words?.notAllowed ?? "") }
     let body = message.body as? [String: Any]
     guard let name = body?["method"] as? String, let call = PageBridge.calls[name] else { return (nil, host.words?.helperFault ?? "") }
-    if call.byShell { return name == "print" ? await printForPage(body?["value"] as? String) : pasteForPage() }
+    if call.byShell {
+      switch call.method {
+      case "print": return await printForPage(body?["value"] as? String)
+      case "asPressed": return await pressForPage()
+      default: return pasteForPage()
+      }
+    }
     do { return (try await host.bridge(call.method, value: call.sendsValue ? body?["value"] as? String : nil) ?? NSNull(), nil) } catch {
       return (nil, Shell.said(error))
     }
@@ -195,6 +201,14 @@ import WebKit
     guard webView.pressedJustNow() else { return (nil, "The page's paste did not follow the person's click or key.") }
     NSApp.sendAction(NSSelectorFromString("paste:"), to: webView, from: nil)
     return (NSNull(), nil)
+  }
+
+  // What the page has ready and may do as the person's input only (PageBridge.pressed).
+  private func pressForPage() async -> (Any?, String?) {
+    do {
+      _ = try await webView.callAsyncJavaScript(PageBridge.pressed, arguments: [:], contentWorld: .page)
+      return (NSNull(), nil)
+    } catch { return (nil, Shell.said(error)) }
   }
 
   // The page's print (PrintSheet): its print port's sheet printed from a page of the shell's own, the

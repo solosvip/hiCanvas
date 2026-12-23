@@ -9,6 +9,7 @@ import { canvasHandleMetrics } from './handle-metrics.js'
 import { drawInteraction } from './draw-interaction.js'
 import { attachCanvasInput, controlClickIsRight, isRightPress } from './input.js'
 import { keepSideState, readSavedView, openingCamera } from './side-state.js'
+import { createAsPressed } from './as-pressed.js'
 import { createWindowClipboard } from './clipboard.js'
 import { createBookmarkMediaClient } from './bookmark-media-client.js'
 import { createMediaIntake } from './media-intake.js'
@@ -80,8 +81,8 @@ export async function mountNewEditor(host, {
     const camera = openingCamera(savedView, pageId)
     // The system clipboard (#404): copying asks the local service for the content, pasting goes
     // through its paste route (both on the channel). The Swift shell's bridge pastes for the page (#635).
-    const shellPaste = view.hiCanvasDesktop?.paste
-    const clipboard = createWindowClipboard({ host: canvas, transport: channel, shellPaste, onError: error => report(error) })
+    const shellPaste = view.hiCanvasDesktop?.paste, asPressed = createAsPressed(view)
+    const clipboard = createWindowClipboard({ host: canvas, transport: channel, shellPaste, asPressed, onError: error => report(error) })
     // A pasted web address's card reads the page's title, description and pictures through the
     // local service, the pictures saved with the board (#410, ADR 0016; what the old app fetches
     // was seen on synthetic pages for #203 and #204, feature list F11). Temporary files left
