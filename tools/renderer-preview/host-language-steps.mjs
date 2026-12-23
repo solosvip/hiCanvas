@@ -1,10 +1,10 @@
-// A step of the window check (host-webkit.mjs) for the 界面语言 (#548): chosen in the main menu's
+// A step of the window check (host-saving-steps.mjs) for the 界面语言 (#548): chosen in the main menu's
 // 语言, English and then 简体中文 again, while an edit is held unsaved. Each time the page's words
 // change and nothing else does: the shapes stay where they are drawn (the board, the view and the
 // held edit), the canvas is the one it was, and nothing is written beside the board (the selection,
-// the view). `tools` are host-webkit's; `writes` its list of the page's writes, which the held
+// the view). On a board of host-window.mjs's; `writes` is its list of the page's writes, which the held
 // edit's retries add to; `notices` reads the save notices.
-export async function switchLanguage({ page, run, until, wait }, { writes, notices }) {
+export async function switchLanguage({ page, run, until, settle }, { writes, notices }) {
   const found = selector => run(`!!document.querySelector(${JSON.stringify(selector)})`)
   const press = async selector => {
     const point = await run(`(r => r && [Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)])(
@@ -35,9 +35,9 @@ export async function switchLanguage({ page, run, until, wait }, { writes, notic
     const mark = language === 'en' ? 'en' : 'zh-CN'
     await until(() => run('document.documentElement.lang'), lang => lang === mark, `换成 ${language}`)
     // A row chosen leaves the menu open, as the old one's; Escape closes it.
-    for (let tries = 0; tries < 3 && await found('[role="menu"]'); tries++) { escape(); await wait(200) }
+    for (let tries = 0; tries < 3 && await found('[role="menu"]'); tries++) { escape(); await settle() }
     await until(() => found('[role="menu"]'), open => !open, '菜单关上')
-    await wait(300)
+    await settle()
     return look()
   }
   await run(`document.querySelector('.hicanvas-new-editor-canvas').hicanvasLanguageCheck = true`)
