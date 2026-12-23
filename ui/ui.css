@@ -90,6 +90,7 @@
 /* The handle: muted at rest; under the pointer or held, darker on a faint tile as tall as the
    bar; the keyboard's ring just inside its edge. */
 .ui-toolbar-grip {
+  position: relative;
   display: flex;
   flex: none;
   align-items: center;
@@ -122,9 +123,15 @@
   cursor: grabbing;
 }
 
-.ui-focus-rings .ui-toolbar-grip:focus-visible {
-  outline: var(--spacing-ui-focus-ring) solid var(--color-ui-grip-focus);
-  outline-offset: calc(var(--spacing-ui-grip-ring-inset) * -1);
+/* A border of its own box, as the buttons' ring (kit.css): ui-grip-ring-inset is how far in its
+   inner edge lies less its width, and its corners are the grip's less as much. */
+.ui-focus-rings .ui-toolbar-grip:focus-visible::after {
+  content: "";
+  position: absolute;
+  inset: calc(var(--spacing-ui-grip-ring-inset) - var(--spacing-ui-focus-ring));
+  border: var(--spacing-ui-focus-ring) solid var(--color-ui-grip-focus);
+  border-radius: calc(var(--radius-ui-bar) - var(--spacing-ui-grip-ring-inset) + var(--spacing-ui-focus-ring));
+  pointer-events: none;
 }
 
 .ui-toolbar-divider {
@@ -347,9 +354,13 @@
   display: none;
 }
 
-.ui-focus-rings .ui-skip:focus-visible:hover {
-  outline: var(--spacing-ui-focus-ring) solid var(--color-ui-focus);
-  outline-offset: calc((var(--spacing-ui-tile-inset) + var(--spacing-ui-focus-ring) / 2) * -1);
+.ui-focus-rings .ui-skip:focus-visible:hover::after {
+  content: "";
+  position: absolute;
+  inset: calc(var(--spacing-ui-tile-inset) - var(--spacing-ui-focus-ring) / 2);
+  border: var(--spacing-ui-focus-ring) solid var(--color-ui-focus);
+  border-radius: calc(var(--radius-ui-button-tile) + var(--spacing-ui-focus-ring) / 2);
+  pointer-events: none;
 }
 
 /* The status region that tells a screen reader what is chosen, out of sight. */
