@@ -161,7 +161,10 @@ test('CI 跑的就是完整检查的全部：护栏、规则与构建、每一�
   assert.deepEqual(parts('native-shell'), counting(parts('native-shell')))
   assert.ok(job('native-shell').includes(`name: 真机检查 外壳 \${{ matrix.part }}/${parts('native-shell').length}\n`))
   assert.doesNotMatch(job('native-shell'), /NATIVE_LANES/)
-  assert.match(job('native'), /- &screen-for-shell\n\s+if: runner\.os == 'macOS' && contains\([^\n]+, 'shell'\)\n\s+run: swift tools\/cloud-screen\.swift\n/)
+  // The small program that makes the screen bigger is built once and kept with the shell (#892).
+  const screen = job('native').match(/- &screen-for-shell\n\s+if: runner\.os == 'macOS' && contains\([^\n]+, 'shell'\)\n\s+run: \|\n((?: {10}[^\n]+\n)+)/)?.[1]
+  assert.match(screen, /\[ -x cloud-screen \] \|\| swiftc -o cloud-screen "\$GITHUB_WORKSPACE\/tools\/cloud-screen\.swift"\n\s+\.\/cloud-screen\n/)
+  assert.match(screen, /HICANVAS_SHELL_BINARY=/)
   assert.match(job('try'), /- \*screen-for-shell\n/)
   // The rules job also runs check.mjs, which npm test begins with.
   assert.match(scripts['check:rules'], /node tools\/check\.mjs$/)
