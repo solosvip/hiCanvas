@@ -45,8 +45,12 @@
   padding: var(--spacing-none) var(--spacing-sm) var(--spacing-lg);
 }
 
-.st-row {
+.st-row,
+.st-drop-line {
   --at: calc(var(--gutter, var(--st-gap-words)) + var(--depth, 0) * var(--spacing-lg));
+}
+
+.st-row {
   position: relative;
   display: flex;
   align-items: center;

@@ -91,6 +91,7 @@ export function BoardMenu({ studio, board }) {
       {
         at: now?.at ?? null,
         keys: now?.keys,
+        className: 'st-at-point',
         onOpenChange: open => {
           if (!open) shut()
         },
@@ -262,6 +263,7 @@ export function CreateMenu({ studio, board }) {
       ContextMenu,
       {
         at,
+        className: 'st-at-point',
         onOpenChange: open => {
           if (!open) ui.create.set(null)
         },

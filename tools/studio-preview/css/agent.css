@@ -326,6 +326,11 @@
   min-height: 100%;
 }
 
+/* The list of an @ or a / lies over it: no halves of words above the list. */
+.st-agent:has(.st-pick) .st-hello {
+  visibility: hidden;
+}
+
 .st-hello > img {
   width: var(--st-logo-hello);
   height: var(--st-logo-hello);
