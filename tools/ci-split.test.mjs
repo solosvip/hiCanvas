@@ -206,8 +206,14 @@ test('云端按改动挑 (#329)：PR 按 main 的记录挑，main 全跑并记�
   const records = job('records'), alarm = job('alarm')
   assert.match(records, /needs: \[native, native-mac, native-shell\]\n\s+if: github\.event_name == 'push' \|\| inputs\.mode == 'record'\n/, '真机检查全过才存记录')
   assert.match(records, /pattern: native-records-\*[\s\S]*merge-multiple: true[\s\S]*node tools\/cloud-records\.mjs settle \.scratch\/cloud-records[\s\S]*actions\/cache\/save@v6[\s\S]*key: native-records-\$\{\{ github\.sha \}\}/)
-  assert.match(alarm, /needs: \[guard, rules, tests, native, native-mac, native-shell, swift-shell, records\]\n/)
+  assert.match(alarm, /needs: \[guard, rules, tests, native, native-mac, native-shell, swift-inputs, swift-shell, records\]\n/)
   assert.match(alarm, /\n\s+if: always\(\) && github\.event_name == 'push'\n/)
+  // The Swift tests stay out only of a pull request, and only when all they run on has passed (#883).
+  const [inputs, shell] = [job('swift-inputs'), job('swift-shell')]
+  assert.match(inputs, /number=\$\(node tools\/swift-inputs\.mjs\)/)
+  assert.match(inputs, /- if: github\.event_name == 'pull_request'\n\s+id: passed\n\s+uses: actions\/cache\/restore@v6/)
+  assert.match(shell, /needs: swift-inputs\n\s+if: \$\{\{ !inputs\.try && needs\.swift-inputs\.outputs\.passed != 'true' \}\}\n/)
+  assert.ok(shell.indexOf('actions/cache/save@v6') > shell.lastIndexOf('swift build'), '全过了才记下')
   assert.match(alarm, /issues: write[\s\S]*node tools\/main-alarm\.mjs "\$NEEDS"\n\s+env:\n\s+NEEDS: \$\{\{ toJSON\(needs\) \}\}/)
 })
 
