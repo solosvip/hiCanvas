@@ -28,9 +28,9 @@ async function drawn(tool, moves, run, extra = {}) {
   } finally { f.close() }
 }
 
-test('满600个点另起一条：从上一条的末点接着画，点一个不差，一次撤销全撤', () => drawn('draw', 1500, async f => {
+test('每条满601个点另起一条：从上一条的末点接着画，点一个不差，一次撤销全撤', () => drawn('draw', 1500, async f => {
   const pieces = f.shapes().sort((a, b) => a.index < b.index ? -1 : 1)
-  assert.deepEqual(pieces.map(shape => placed(shape).length), [600, 600, 303])
+  assert.deepEqual(pieces.map(shape => placed(shape).length), [601, 601, 301])
   assert.ok(pieces.every(shape => shape.props.isComplete))
   for (let i = 1; i < pieces.length; i++) {
     const end = placed(pieces[i - 1]).at(-1), begin = placed(pieces[i])[0]
@@ -53,7 +53,7 @@ test('转了九十度的画框里画长线：分出的每一条都接在指针�
     for (let n = 1; n <= 1300; n++) f.pointer('move', ...at(n))
     await f.pointer('up', ...at(1300))
     const pieces = f.shapes()
-    assert.deepEqual(pieces.map(shape => [shape.parentId, placed(shape).length]), [['shape:frame', 600], ['shape:frame', 600], ['shape:frame', 103]])
+    assert.deepEqual(pieces.map(shape => [shape.parentId, placed(shape).length]), [['shape:frame', 601], ['shape:frame', 601], ['shape:frame', 101]])
     // Back from the frame's own directions to the board's.
     const onBoard = p => ({ x: 900 - p.y, y: p.x })
     pieces.flatMap((shape, i) => placed(shape).slice(i ? 1 : 0))
@@ -71,9 +71,13 @@ test('按着Shift接着画：接的是最后一条', () => drawn('draw', 700, as
   assert.ok(f.shapes()[1].props.segments.length > second.props.segments.length)
 }, { shiftKey: true }))
 
-test('刚好600个点时原地松手：不多出一个点', () => drawn('draw', 599, f => {
-  assert.equal(f.shapes().length, 1)
-}))
+// Legacy saves the same pieces on either side of the boundary; released right on it, it also leaves
+// a line of one point there, which this does not.
+test('分段的临界处和旧版一样：601个点一条，再多挪一步才有第二条', async () => {
+  const sizes = moves => drawn('draw', moves, f => assert.deepEqual(f.shapes().map(shape => placed(shape).length).sort((a, b) => b - a),
+    moves > 600 ? [601, 2] : [moves + 1]))
+  for (const moves of [599, 600, 601]) await sizes(moves)
+})
 
 test('一步的耗时基本不随点数涨：画到3000个点时和500个点时差不到几倍', () => drawn('draw', 3000, (f, times) => {
   const early = middle(times.slice(400, 600)), late = middle(times.slice(2800))
@@ -103,4 +107,3 @@ test('还在画的半成品不进按内容共享的缓存，画完的才进', ()
   assert.notEqual(getStrokeGeometry(of('shape:a', false)), getStrokeGeometry(of('shape:b', false)))
   assert.equal(getStrokeGeometry(of('shape:c', true)), getStrokeGeometry(of('shape:d', true)))
 })
-

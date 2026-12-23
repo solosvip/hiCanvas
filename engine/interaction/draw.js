@@ -9,9 +9,9 @@ const toLocal = (point, r) => {
   return { x: x * c + y * s, y: -x * s + y * c }
 }
 
-// A pen line is one object up to this many points, then another takes over from its last point, as
-// in legacy (read off its saved lines: 1,804 points made 600 + 600 + 600 + 4, each begun on the
-// last one's end). What every move works out and paints again stays that short (#837).
+// A pen line is one object for this many points after its first, then another takes over from its
+// last point, as in legacy (read off its saved lines: 1,300 moves made 601 + 601 + 101 points, each
+// begun on the last one's end). What every move works out and paints again stays that short (#837).
 const PIECE = 600
 
 export const createDrawTool = context => createStrokeTool(context, 'draw')
@@ -92,7 +92,7 @@ function createStrokeTool({ session, index, targets, pick, read, change, report,
     if (!gesture || input.pointerId !== gesture.pointerId) return
     gesture.last = input
     // A straight run moves its end about rather than adding points.
-    if (type === 'draw' && !input.shiftKey && gesture.path.size() >= PIECE && gesture.path.adds(localPoint(input, gesture.shape))) carryOn(input)
+    if (type === 'draw' && !input.shiftKey && gesture.path.size() > PIECE && gesture.path.adds(localPoint(input, gesture.shape))) carryOn(input)
     gesture.path.move(localPoint(input, gesture.shape), input.shiftKey); preview()
   }
   function up(input) {
