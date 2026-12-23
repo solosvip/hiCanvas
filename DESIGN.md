@@ -372,7 +372,25 @@ colors:
   settings-close-hover: "#e6e8eb"
   settings-code: "#f5f6f8"
   settings-ok: "#e4f4ea"
+  # A control nobody styled, as the old kernel drew it (#772, #773).
+  control-ink: "#000000"
+  control-face: "#efefef"
+  control-edge: "#000000"
+  control-edge-lit: "#444444"
+  control-off-ink: "#1010104d"
+  control-off-face: "#efefef4d"
+  control-off-edge: "#b6b6b6"
+  control-off-edge-lit: "#d2d2d2"
+  control-placeholder: "#757575"
 typography:
+  control:
+    fontFamily: Arial
+    fontSize: 13.3333px
+    fontWeight: 400
+  control-multiline:
+    fontFamily: monospace
+    fontSize: 13.3333px
+    fontWeight: 400
   body-md:
     fontFamily: '"hiCanvas CJK", Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
     fontSize: 14px
@@ -545,6 +563,9 @@ typography:
     fontWeight: 400
     lineHeight: 18px
 spacing:
+  control-edge: 2px
+  control-pad-y: 1px
+  control-pad-x: 6px
   shape-link-hit: 44px
   shape-link-icon: 15px
   shape-link-tile: 32px
@@ -999,6 +1020,7 @@ motion:
   ui-gen-pages-turn: 120ms
 opacity:
   ui-sending: 0.65
+  control-spin-hidden: 0
   film-bar-disabled: 0.4
   ui-show-disabled: 0.35
   ui-show-controls-hidden: 0
@@ -1119,6 +1141,8 @@ Cowart 的既有组件是本轮沿用的上游界面。`src/styles/cowart-1.css`
 原有界面的图标已全部换成 Lucide（#359）。旧编辑器曾把 tldraw 的图标按名字对照到 Lucide 或补画的图标，随它一起拿掉（#587）；字体选择的四个样张（font-draw、font-sans、font-serif、font-mono）展示的是字体本身，线条图标表达不了，新界面用真字体写出。AI 工具按钮是 image-plus、app-window、clapperboard、presentation，标注是 message-square-text；动效影片的五种风格是 rocket、a-large-small、atom、clapperboard、workflow；悬停时一起动的部件编成一组，绕这组自己的轮廓转，不写死坐标；数据流风格的小点补画在 `renderer/icons.js`，沿 workflow 自己的连线跑。基础检查拦下手画的图标：SVG 文件、引用 SVG 文件、样式里的 SVG 图、界面里写出的线条；渲染层只有登记过的画形状、文字、覆盖层和导出的文件可以画线条。补画的图标，测试核对横竖的线落在整像素上、离边至少 1。
 
 画布上的鼠标光标（#302）全部是 Lucide 的图标，按 24px 原大放在 32px 方格正中：先垫一层白边 cursor-rim（每边宽 cursor-rim），再画图标本身的黑线 cursor-ink；箭头（mouse-pointer）是实心的，其余都是线，Lucide 的线不是为填色画的，填白会露出缝。投影用 Mac 系统光标自己的设定：往下 cursor-shadow-offset、模糊 cursor-shadow-blur、颜色 cursor-shadow（45% 黑）。深浅两套画板同一个样子。共八种：箭头（热点在尖上）、改大小（move-horizontal，一张两头箭头，按角度转）、旋转（Lucide 没有，`renderer/icons.js` 的 RotateCorner：朝角外拱的四分之一弧，两头各一个折线箭头）、移动（move）、十字（plus）、放大镜（zoom-in，热点在镜片中心）、张开的手（hand）、握住的手（hand-grab）；其余热点都在正中。文字上和链接上用系统的文字光标和小手。改大小和旋转跟着对象转到任意角度，不取最近的四个方向：改大小沿着从中心穿过手柄的方向；旋转在左上角时弧朝左上，每换一个角顺时针转 90 度，拖着旋转时跟着转。选择工具下看指针下面是什么：角和边是改大小，角外是旋转，拖着对象是移动，线条、箭头和便签的点是张开的手、按住拖是握住的手，其余是箭头；抓手工具张开、拖动时握住，放大镜工具是放大镜，其余画东西的工具都是十字。旧版在 2026-12-03 量过（隔离旧版，C01–C19）：它也全是自己画的、同样的热点和转法，深色画板上也不变。画法在 `renderer/cursors.js`，换不了图时退回最接近的系统光标。
+
+没写样式的原生控件（`src/styles/controls.css`，#772、#773、#779，2026-12-22 对照旧版逐个量）：新内核（WebKit）对没人写样式的按钮、输入框另有一套默认值（11px 系统字、颜色淡一档的框线、更浅的占位字、一直露着的数字框上下箭头），这里按旧版补齐。按钮、输入框、下拉用 control 字（多行框用 control-multiline）；按钮底 control-face、字 control-ink、框 control-edge 宽的实线，上左 control-edge-lit、下右 control-edge，内边距 control-pad-y、control-pad-x；按不了的换成 control-off- 那几个色。占位字 control-placeholder。数字框的上下箭头只在指针停上或正在填时显示。这些规则优先级为零：任何部件自己写了就照它的。
 
 版本冲突提示（#398，2026-12-04 对照旧版实测）：浅橙底 warning-surface、深橙字 warning-ink，边是 alert-border 宽的 warning-border，圆角 md、内边距 md；投影用 alert-shadow 色，下移 alert-shadow-y、模糊 alert-shadow-blur。这些都取自旧版。新编辑器里它排在「尚未保存」提示那一列的最前面，字号 body-md，按钮和「重试保存」一个样子；按不了的按钮，字用 disabled-ink。旧版的提示浮在最上面，字 16px，按钮是系统默认的；这些不同记在功能清单里。
 
