@@ -61,7 +61,7 @@ export function delayedAudioFilm(html){
 
 // A hostile synthetic instance tests the production parent's failure path,
 // including a real encoder already started and one valid frame consumed.
-export function faultFilm(kind){
+export function faultFilm(kind,step=1000){
   return `<!doctype html><meta charset="utf-8"><script>
   addEventListener('message',event=>{
     if(event.data?.type!=='connect'||event.source!==parent)return;
@@ -69,7 +69,11 @@ export function faultFilm(kind){
     const post=value=>port.postMessage({...base,...value});post({type:'ready'});
     port.onmessage=({data:m})=>{if(m.type!=='request')return;
       if(m.command==='film-audio'){
-        if(${JSON.stringify(kind)}==='audio-hard'){for(const [stage,delay]of [['assets',0],['api',1000],['pause',3000],['render-audio',4000],['pause-after',5000],['mute',6000]])setTimeout(()=>post({type:'film-audio-stage',id:m.id,stage}),delay);return}
+        if(${JSON.stringify(kind)}==='audio-hard'){
+          // Each stage comes inside its own limit of one step; only the seven-step total runs out.
+          for(const [stage,steps]of [['assets',0],['api',1],['pause',3],['render-audio',4],['pause-after',5],['mute',6]])
+            setTimeout(()=>post({type:'film-audio-stage',id:m.id,stage}),steps*${step});
+          return}
         const a=new Float32Array(48000);for(let i=0;i<a.length;i++)a[i]=.2*Math.sin(i/48000*220*Math.PI*2);post({type:'film-audio-result',id:m.id,videoSources:0,value:{sampleRate:48000,numberOfChannels:1,length:48000,channels:[a.buffer]}});return}
       if(m.command!=='film-frame')return;
       if(m.value.index>0&&${JSON.stringify(kind)}!=='invalid-pixels')return;
