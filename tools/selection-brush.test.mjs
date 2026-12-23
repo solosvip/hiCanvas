@@ -102,7 +102,7 @@ test('Shift 锁轴实时切换，释放恢复自由拖动；Esc 不保存，完�
   } finally { f.close() }
 })
 
-test('新覆盖层逐点验证、拷贝冻结、丢弃额外字段并限制长度；线宽仅经令牌逆缩放', () => {
+test('新覆盖层逐点验证、拷贝冻结、丢弃额外字段并限制长度；放到多大线宽都是设计令牌的', () => {
   const input = { kind: 'scribble', points: [{ x: 2, y: 3 }, { x: 8, y: 10 }], bogus: true }
   const [checked] = checkedOverlays([input])
   assert.deepEqual(checked.bounds, { x: 2, y: 3, w: 6, h: 7 }); assert.equal(checked.bogus, undefined)
@@ -112,7 +112,7 @@ test('新覆盖层逐点验证、拷贝冻结、丢弃额外字段并限制长�
     assert.throws(() => checkedOverlays([{ kind: 'scribble', points }]), badScribblePoints)
   }
   const html = renderToStaticMarkup(createElement(ScribbleOverlay, { item: checked, zoom: 2 }))
-  assert.match(html, /var\(--color-overlay-scribble-stroke\)/); assert.match(html, /calc\(var\(--spacing-overlay-scribble-stroke\) \/ 2\)/)
+  assert.match(html, /var\(--color-overlay-scribble-stroke\)/); assert.match(html, /calc\(var\(--spacing-overlay-scribble-stroke\) \* 1\)/)
 })
 
 // WebKit paints a path of no length with round caps twice over (#622): a scribble still on one spot is
@@ -120,9 +120,9 @@ test('新覆盖层逐点验证、拷贝冻结、丢弃额外字段并限制长�
 test('涂抹停在一点时画成百分之一屏幕像素长的线段，不画没有长度的路径；动过的照点画', () => {
   const d = (points, zoom) => renderToStaticMarkup(createElement(ScribbleOverlay, { item: checkedOverlays([{ kind: 'scribble', points }])[0], zoom }))
     .match(/<path d="([^"]+)"/)[1]
-  assert.equal(d([{ x: 20, y: 30 }], 2), 'M20,30 L20.005,30')
-  assert.equal(d([{ x: 20, y: 30 }, { x: 20, y: 30 }, { x: 20, y: 30 }], 1), 'M20,30 L20.01,30')
-  assert.equal(d([{ x: 2, y: 3 }, { x: 8, y: 10 }, { x: 8, y: 10 }], 1), 'M2,3 L8,10 L8,10')
+  assert.equal(d([{ x: 20, y: 30 }], 2), 'M0,0 L0.01,0')
+  assert.equal(d([{ x: 20, y: 30 }, { x: 20, y: 30 }, { x: 20, y: 30 }], 1), 'M0,0 L0.01,0')
+  assert.equal(d([{ x: 2, y: 3 }, { x: 8, y: 10 }, { x: 8, y: 10 }], 1), 'M0,0 L6,7 6,7')
 })
 
 test('修饰键在指针静止时仍即时切换框选判据和锁轴', async () => {
