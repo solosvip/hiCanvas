@@ -1,22 +1,22 @@
 /* What lies on the board and moves with it: marks, and pictures being made. */
 .st-marks {
   position: absolute;
-  inset: 0;
-  z-index: 5;
+  inset: var(--spacing-none);
+  z-index: var(--st-layer-marks);
   pointer-events: none !important;
 }
 
 .st-marking .st-canvas,
 .st-marking .st-canvas * {
-  cursor: var(--st-seal-cursor, crosshair) !important;
+  cursor: crosshair !important;
 }
 
 .st-pin {
   position: absolute;
-  top: 0;
-  left: 0;
-  width: 0;
-  height: 0;
+  top: var(--spacing-none);
+  left: var(--spacing-none);
+  width: var(--spacing-none);
+  height: var(--spacing-none);
 }
 
 /* A mark is a small vermilion seal: pressed on the picture, its ink spreading a little. */
@@ -28,13 +28,16 @@
   place-items: center;
   width: var(--st-seal);
   height: var(--st-seal);
-  padding: 0;
-  border: 2px solid var(--st-seal-rim);
-  border-radius: 8px;
+  padding: var(--spacing-none);
+  border: var(--st-seal-line) solid var(--st-seal-rim);
+  border-radius: var(--radius-md);
   outline: none;
   background: var(--st-red);
   color: var(--st-on-red);
-  font: 700 12px/1 var(--st-font);
+  font-family: var(--st-font);
+  font-size: var(--st-text-small);
+  font-weight: var(--st-weight-number);
+  line-height: normal;
   font-variant-numeric: tabular-nums;
   box-shadow: var(--st-shadow-seal);
   cursor: pointer;
@@ -54,9 +57,7 @@
 }
 
 .st-pin[data-chosen] .st-seal {
-  box-shadow:
-    0 0 0 3px var(--st-red-line),
-    var(--st-shadow-seal);
+  box-shadow: var(--st-halo-seal), var(--st-shadow-seal);
 }
 
 .st-seal:active {
@@ -65,17 +66,15 @@
 
 /* Carried off the pictures: let go here, it goes back. */
 .st-pin[data-loose] .st-seal {
-  opacity: 0.5;
+  opacity: var(--st-half);
 }
 
 .ui-focus-rings .st-seal:focus-visible {
-  box-shadow:
-    0 0 0 2px var(--st-surface),
-    0 0 0 5px var(--st-brand);
+  box-shadow: var(--st-ring);
 }
 
 .st-pin[data-new] .st-seal {
-  animation: st-stamp 360ms var(--st-ease) backwards;
+  animation: st-stamp var(--st-stamp) var(--st-ease) backwards;
 }
 
 .st-pin[data-new]::before {
@@ -85,24 +84,20 @@
   left: calc(var(--st-seal) / -2);
   width: var(--st-seal);
   height: var(--st-seal);
-  border-radius: 8px;
-  box-shadow: 0 0 0 2px var(--st-red);
-  opacity: 0;
+  border-radius: var(--radius-md);
+  box-shadow: var(--st-ink-ring);
+  opacity: var(--st-unseen);
   pointer-events: none;
-  animation: st-ink 620ms 130ms var(--st-ease);
-}
-
-.st-pin[data-past] .st-seal {
-  opacity: 0.92;
+  animation: st-ink var(--st-inked) var(--st-fast) var(--st-ease);
 }
 
 @keyframes st-stamp {
   0% {
-    opacity: 0;
+    opacity: var(--st-unseen);
     transform: scale(2.1) rotate(-9deg);
   }
   42% {
-    opacity: 1;
+    opacity: var(--st-seen);
     transform: scale(0.86) rotate(0deg);
   }
   68% {
@@ -115,59 +110,58 @@
 
 @keyframes st-ink {
   0% {
-    opacity: 0.85;
+    opacity: var(--st-seen);
     transform: scale(1);
   }
   100% {
-    opacity: 0;
+    opacity: var(--st-unseen);
     transform: scale(2.3);
   }
 }
 
+/* Beside the seal, in line with it. */
 .st-pill {
   position: absolute;
-  top: -15px;
-  left: 20px;
+  top: calc(var(--st-small) / -2);
+  left: calc(var(--st-seal) / 2 + var(--spacing-sm));
   display: flex;
   align-items: center;
-  gap: 8px;
-  height: 30px;
-  padding: 0 10px;
-  border: 0;
-  border-radius: 9px;
+  gap: var(--spacing-sm);
+  height: var(--st-small);
+  padding: var(--spacing-none) var(--st-gap-row);
+  border: none;
+  border-radius: var(--radius-md);
   outline: none;
   background: var(--st-tip);
   color: var(--st-tip-ink);
   white-space: nowrap;
-  box-shadow: 0 4px 16px #00000033;
+  box-shadow: var(--st-shadow-tip);
   cursor: pointer;
   pointer-events: auto;
-  animation: st-pill var(--st-mid) 160ms var(--st-ease) backwards;
+  animation: st-pill var(--st-mid) var(--st-fast) var(--st-ease) backwards;
 }
 
 .st-pin[data-flip] .st-pill {
-  right: 20px;
+  right: calc(var(--st-seal) / 2 + var(--spacing-sm));
   left: auto;
 }
 
-.st-pill > kbd {
+.st-root .st-pill > kbd {
   color: var(--st-tip-ink-2);
-  font: inherit;
-  font-size: 12px;
 }
 
 @keyframes st-pill {
   from {
-    opacity: 0;
-    transform: translateX(-6px);
+    opacity: var(--st-unseen);
+    translate: calc(-1 * var(--st-rise));
   }
 }
 
 /* The outline of what a mark is on. */
 .st-region {
   position: absolute;
-  top: 0;
-  left: 0;
+  top: var(--spacing-none);
+  left: var(--spacing-none);
   overflow: visible;
   pointer-events: none;
 }
@@ -175,18 +169,14 @@
 .st-region path {
   fill: none;
   stroke: var(--st-seal-rim);
-  stroke-width: 3px;
+  stroke-width: var(--st-region-line);
   stroke-linejoin: round;
   vector-effect: non-scaling-stroke;
 }
 
 .st-region path + path {
   stroke: var(--st-red);
-  stroke-width: 1.5px;
-}
-
-.st-region[data-ghost] path {
-  stroke-opacity: 0.9;
+  stroke-width: var(--st-region-ink);
 }
 
 .st-region[data-ghost] {
@@ -194,78 +184,77 @@
 }
 
 .st-region[data-flash] {
-  animation: st-flash 1100ms var(--st-ease) forwards;
+  animation: st-flash var(--st-flash) var(--st-ease) forwards;
 }
 
 .st-region[data-flash] path + path {
   fill: var(--st-red);
-  fill-opacity: 0.16;
+  fill-opacity: var(--st-washed);
 }
 
 @keyframes st-flash {
   0% {
-    opacity: 0;
+    opacity: var(--st-unseen);
   }
   12%,
   55% {
-    opacity: 1;
+    opacity: var(--st-seen);
   }
   100% {
-    opacity: 0;
+    opacity: var(--st-unseen);
   }
 }
 
 .st-region-name {
   position: absolute;
-  top: 0;
-  left: 0;
-  padding: 3px 8px;
-  border-radius: 7px;
+  top: var(--spacing-none);
+  left: var(--spacing-none);
+  padding: var(--st-gap-tight) var(--spacing-sm);
+  border-radius: var(--radius-sm);
   background: var(--st-red);
   color: var(--st-on-red);
-  font-size: 12px;
-  line-height: 16px;
+  font-size: var(--st-text-small);
+  line-height: var(--st-lead-small);
   white-space: nowrap;
-  box-shadow: 0 2px 8px #00000033;
+  box-shadow: var(--st-shadow-tip);
   pointer-events: none;
 }
 
 /* A picture being made: its place on the board held, light passing over it. */
 .st-making {
   position: absolute;
-  top: 0;
-  left: 0;
-  z-index: 4;
+  top: var(--spacing-none);
+  left: var(--spacing-none);
+  z-index: var(--st-layer-making);
   overflow: hidden;
-  border-radius: 3px;
-  background: linear-gradient(110deg, var(--st-shimmer-1) 20%, var(--st-shimmer-2) 38%, var(--st-shimmer-3) 52%, var(--st-shimmer-1) 76%) 0
-    0 / 240% 100%;
-  box-shadow: 0 0 0 1.5px var(--st-brand);
+  background: var(--st-shine-picture);
+  background-size: var(--st-shine-size);
+  box-shadow: var(--st-rim-making);
   pointer-events: none !important;
-  animation: st-shine 2.2s linear infinite;
+  animation: st-shine var(--st-shining-picture) linear infinite;
 }
 
 .st-making[data-done] {
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0 33.3%, #000 66.6% 100%);
-  mask-image: linear-gradient(to bottom, transparent 0 33.3%, #000 66.6% 100%);
-  -webkit-mask-size: 100% 300%;
-  mask-size: 100% 300%;
-  animation: st-reveal 760ms var(--st-ease) forwards;
+  -webkit-mask-image: var(--st-reveal);
+  mask-image: var(--st-reveal);
+  -webkit-mask-size: var(--st-reveal-size);
+  mask-size: var(--st-reveal-size);
+  animation: st-reveal var(--st-revealing) var(--st-ease) forwards;
 }
 
 .st-making-words {
   position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
+  right: var(--spacing-none);
+  bottom: var(--spacing-none);
+  left: var(--spacing-none);
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 10px 12px;
+  gap: var(--st-gap-words);
+  padding: var(--st-gap-row) var(--spacing-md);
   color: var(--st-brand-ink);
-  font-size: 12px;
-  line-height: 16px;
-  font-weight: 500;
+  font-size: var(--st-text-small);
+  line-height: var(--st-lead-small);
+  font-weight: var(--st-weight-name);
   font-variant-numeric: tabular-nums;
 }
 
@@ -275,31 +264,31 @@
 
 .st-making-bar {
   position: absolute;
-  bottom: 0;
-  left: 0;
+  bottom: var(--spacing-none);
+  left: var(--spacing-none);
   width: 100%;
-  height: 3px;
+  height: var(--st-progress);
   background: var(--st-brand);
   transform-origin: 0 0;
 }
 
 @keyframes st-shine {
   from {
-    background-position: 120% 0;
+    background-position: var(--st-shine-from);
   }
   to {
-    background-position: -120% 0;
+    background-position: var(--st-shine-to);
   }
 }
 
 @keyframes st-reveal {
   from {
-    -webkit-mask-position: 0 100%;
-    mask-position: 0 100%;
+    -webkit-mask-position: left bottom;
+    mask-position: left bottom;
   }
   to {
-    -webkit-mask-position: 0 0;
-    mask-position: 0 0;
-    opacity: 0.4;
+    -webkit-mask-position: left top;
+    mask-position: left top;
+    opacity: var(--st-half);
   }
 }

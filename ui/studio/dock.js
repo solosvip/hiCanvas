@@ -101,11 +101,12 @@ export function Dock({ studio, board }) {
       const stage = dock.current?.parentElement,
         strip = stage?.querySelector('.st-strip')
       if (!stage) return
-      const width = stage.clientWidth,
+      const { edge } = studio.sizes,
+        width = stage.clientWidth,
         own = dock.current.offsetWidth,
-        need = strip ? strip.offsetWidth + 12 + 16 : 0,
+        need = strip ? edge + strip.offsetWidth + edge : 0,
         left = (width - own) / 2
-      const raised = width < own + need + 24
+      const raised = width < need + own + edge
       ui.narrow.set(raised)
       stage.style.setProperty('--st-dock-shift', `${raised ? 0 : Math.max(0, need - left)}px`)
     }
@@ -341,12 +342,7 @@ function Group({ icon, name, keys, on, onTake, grid, drag, children }) {
 
 // The colour and the weight of what the tool in hand will draw.
 const palette = ['black', 'grey', 'red', 'orange', 'yellow', 'green', 'blue', 'violet'],
-  weights = [
-    ['s', 4],
-    ['m', 6],
-    ['l', 9],
-    ['xl', 13],
-  ]
+  weights = ['s', 'm', 'l', 'xl']
 const fills = [
   ['none', FillNone],
   ['solid', FillSolid],
@@ -377,7 +373,7 @@ export function Weights({ value, onPick, names = said.weights }) {
   return h(
     'div',
     { ...useRow(), role: 'radiogroup', 'aria-label': said.weight, style: { display: 'flex' } },
-    weights.map(([id, size]) =>
+    weights.map(id =>
       h(
         Button,
         {
@@ -390,7 +386,7 @@ export function Weights({ value, onPick, names = said.weights }) {
           on: value === id,
           onClick: () => onPick(id),
         },
-        h('i', { style: { width: size, height: size } }),
+        h('i', { 'data-weight': id }),
       ),
     ),
   )

@@ -236,7 +236,7 @@ export function Compose({ studio, only, hint = said.hint, foot, onSent }) {
         { className: only ? 'st-quick-foot' : 'st-compose-foot' },
         foot ?? h(Foot, { studio, write: box }),
         working && !full && !only
-          ? h(Button, { icon: Square, iconSize: 13, label: said.stop, tone: 'brand', className: 'st-send', onClick: () => agent.stop() })
+          ? h(Button, { icon: Square, iconSize: 14, label: said.stop, tone: 'brand', className: 'st-send', onClick: () => agent.stop() })
           : h(Button, {
               icon: ArrowUp,
               label: full ? said.send : said.nothing,

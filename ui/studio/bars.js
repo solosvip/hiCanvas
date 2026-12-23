@@ -81,11 +81,10 @@ export function Bars({ studio, board }) {
     }
     const { offsetWidth: w, offsetHeight: tall } = bar.current,
       { box } = now,
-      gap = 14,
-      name = ['frame', 'ai'].includes(now.kind) ? 24 : 0,
-      top = 58,
-      low = view.h - 84
-    const x = Math.max(12, Math.min(view.w - w - 12, (box.left + box.right) / 2 - w / 2)),
+      { edge, apart: gap, head: top, foot, tag } = studio.sizes,
+      name = ['frame', 'ai'].includes(now.kind) ? tag : 0,
+      low = view.h - foot
+    const x = Math.max(edge, Math.min(view.w - w - edge, (box.left + box.right) / 2 - w / 2)),
       above = box.top - gap - name - tall,
       below = box.bottom + gap
     const y =

@@ -13,14 +13,13 @@ import { BoardMenu, CreateMenu } from './menus.js'
 import { DropHint, Emptiness, FrameNames, Making, QuickEdit, Tuned } from './over-board.js'
 import { Button } from './parts.js'
 import { Show } from './show.js'
-import { Strip, paperColour, paperIn } from './strip.js'
+import { Strip, paperIn, paperPaint } from './strip.js'
 import { Toasts } from './toasts.js'
 import { TopBar } from './top-bar.js'
 import { words } from './words.js'
 
-export const sizes = Object.freeze({ drawer: 280, agent: 392, slide: 320 })
 export function App({ studio, app, slot, logo }) {
-  const { host, ui } = studio,
+  const { host, ui, sizes } = studio,
     board = useValue('board', () => host.board.get(), [host]),
     theme = useValue('theme', () => host.board.get()?.theme() ?? app.dataset.studioTheme ?? 'light', [host])
   const layers = useValue('layers open', () => ui.layers.get(), [ui]),
@@ -46,7 +45,7 @@ export function App({ studio, app, slot, logo }) {
     if (board) app.toggleAttribute('data-calm', calm)
   }, [board, calm])
   useEffect(() => {
-    paper ? app.style.setProperty('--st-board', paperColour[paper]) : app.style.removeProperty('--st-board')
+    paper ? app.style.setProperty('--st-board', paperPaint(paper)) : app.style.removeProperty('--st-board')
   }, [paper])
   // Opened, a panel slides over the board and then the board gives it room; shut, the board takes the room
   // back first. What is seen of the board stays where it is.

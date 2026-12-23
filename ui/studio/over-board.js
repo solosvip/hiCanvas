@@ -127,7 +127,7 @@ export function QuickEdit({ studio, board }) {
             h(
               'button',
               { key: idea, type: 'button', className: 'st-idea st-focus', style: { '--i': i }, onClick: () => use(idea) },
-              glyph(Spark, 13),
+              glyph(Spark, 14),
               idea,
             ),
           )
@@ -195,7 +195,7 @@ export function Emptiness({ studio, board }) {
       'div',
       { className: 'st-empty-ways' },
       ways.map(([icon, name, note, run]) =>
-        h('button', { key: name, type: 'button', className: 'st-way', onClick: run }, glyph(icon, 20), h('b', null, name), h('small', null, note)),
+        h('button', { key: name, type: 'button', className: 'st-way', onClick: run }, glyph(icon, 22), h('b', null, name), h('small', null, note)),
       ),
     ),
   )
@@ -206,7 +206,8 @@ export function FrameNames({ studio, board }) {
   const text = useValue(
     'frames above',
     () => {
-      const { camera, viewport, focusMode } = board.interaction.state.get()
+      const { camera, viewport, focusMode } = board.interaction.state.get(),
+        { edge } = studio.sizes
       if (focusMode || studio.ui.quick.get()) return '[]'
       return JSON.stringify(
         board.layers
@@ -217,8 +218,8 @@ export function FrameNames({ studio, board }) {
           .map(({ one, box }) => ({
             id: one.id,
             name: one.name,
-            x: Math.round(Math.max(12, box.x + 4)),
-            room: Math.round(Math.min(viewport.w, box.x + box.w) - Math.max(12, box.x + 4)),
+            x: Math.round(Math.max(edge, box.x)),
+            room: Math.round(Math.min(viewport.w, box.x + box.w) - Math.max(edge, box.x)),
           })),
       )
     },
@@ -234,7 +235,7 @@ export function FrameNames({ studio, board }) {
           key: one.id,
           type: 'button',
           className: 'st-frame-name st-cut st-focus',
-          style: { transform: `translateX(${one.x}px)`, maxWidth: Math.min(240, one.room - 8) },
+          style: { transform: `translateX(${one.x}px)`, '--room': `${one.room}px` },
           tabIndex: -1,
           onClick: () => {
             board.choose(one.id)

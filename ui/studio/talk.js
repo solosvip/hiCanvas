@@ -120,7 +120,7 @@ function Hello({ studio, logo }) {
         h(
           'button',
           { key: name, type: 'button', className: 'st-hello-row', onClick: run, disabled: ui.marking.get() && key === 'C' },
-          h('i', null, glyph(icon, 17)),
+          h('i', null, glyph(icon, 16)),
           h('span', null, h('b', null, name), h('small', null, note)),
           h('kbd', null, key),
         ),
@@ -217,7 +217,7 @@ function Reply({ message, studio, onSize }) {
           h(
             'div',
             { key: i, 'data-state': one.state },
-            h('span', null, one.state === 'working' ? h('i', { className: 'st-spin' }) : h(Check, { size: 14, strokeWidth: 2 })),
+            h('span', null, one.state === 'working' ? h('i', { className: 'st-spin' }) : glyph(Check, 14)),
             one.state === 'working' ? (one.doing ?? one.label) : one.label,
           ),
         ),
@@ -235,7 +235,7 @@ function Reply({ message, studio, onSize }) {
       h(
         'button',
         { type: 'button', className: 'st-steps-fold st-focus', 'aria-expanded': open, onClick: () => setOpen(!open) },
-        h(ChevronRight, { size: 14, strokeWidth: 2 }),
+        glyph(ChevronRight, 14),
         said.steps(steps.length),
       ),
     !going &&
@@ -243,13 +243,13 @@ function Reply({ message, studio, onSize }) {
       h(
         'div',
         { className: 'st-steps' },
-        steps.map((one, i) => h('div', { key: i }, h('span', null, h(Check, { size: 14, strokeWidth: 2 })), one.label)),
+        steps.map((one, i) => h('div', { key: i }, h('span', null, glyph(Check, 14)), one.label)),
       ),
     state === 'failed'
       ? h(
           'div',
           { className: 'st-fault' },
-          h('div', null, h(CircleAlert, { size: 16, strokeWidth: 2 }), h('span', null, text)),
+          h('div', null, glyph(CircleAlert, 16), h('span', null, text)),
           h(
             'div',
             null,

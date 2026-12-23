@@ -3,25 +3,14 @@ import { react } from '@tldraw/state'
 import { useValue } from '@tldraw/state-react'
 import { ChevronDown, Layers, Map, Search } from 'lucide-react'
 import { Menu, Popover } from '../kit/index.js'
-import { Button, Place, Row, Rows } from './parts.js'
+import { Button, Place, Row, Rows, glyph } from './parts.js'
 import { words } from './words.js'
 
 const said = words.strip
 const papers = { light: ['white', 'warm', 'mist', 'sage', 'rose'], dark: ['ink', 'night', 'pine', 'clay', 'plum'] }
-export const paperColour = Object.freeze({
-  white: '#ffffff',
-  warm: '#f6f0e4',
-  mist: '#e6edf5',
-  sage: '#e4eee7',
-  rose: '#f4e8ec',
-  ink: '#0c0e11',
-  night: '#131b2c',
-  pine: '#12211c',
-  clay: '#2a1c18',
-  plum: '#241a2b',
-})
 // The colours go with the theme: one chosen for the other is left waiting.
-export const paperIn = (theme, id) => (papers[theme].includes(id) ? id : null)
+export const paperIn = (theme, id) => (papers[theme].includes(id) ? id : null),
+  paperPaint = id => `var(--st-paper${id ? `-${id}` : ''})`
 
 // What concerns the whole view, at the bottom left: the board's colour, its layers, the small map, the zoom.
 export function Strip({ studio, board }) {
@@ -80,7 +69,7 @@ export function Strip({ studio, board }) {
             Button,
             { label: said.zoom, size: 'small', className: 'st-zoom' },
             `${zoom}%`,
-            h(ChevronDown, { className: 'st-caret', size: 13, strokeWidth: 2.4 }),
+            glyph(ChevronDown, 14, { className: 'st-caret' }),
           ),
           side: 'top',
           align: 'start',
@@ -118,7 +107,7 @@ function Papers({ board }) {
         'aria-label': said.papers[id ?? 'none'],
         title: said.papers[id ?? 'none'],
         className: 'st-swatch st-focus',
-        style: { '--paint': id ? paperColour[id] : 'var(--st-paper)' },
+        style: { '--paint': paperPaint(id) },
         onClick: () => board.background.set(id),
       },
       h('i'),
@@ -129,7 +118,7 @@ function Papers({ board }) {
       trigger: h(
         Button,
         { label: said.background, size: 'small', quiet: true },
-        h('i', { className: 'st-dot', style: { '--paint': now ? paperColour[now] : undefined } }),
+        h('i', { className: 'st-dot', style: { '--paint': paperPaint(now) } }),
       ),
       open,
       onOpenChange: setOpen,

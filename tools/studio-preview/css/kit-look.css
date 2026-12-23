@@ -1,9 +1,9 @@
 /* The kit's menus, panels, hints and dialogs in this interface's look. */
 .st-root .ui-menu {
-  min-width: 208px;
-  padding: 6px;
-  border: 0;
-  border-radius: 14px;
+  min-width: var(--st-menu);
+  padding: var(--st-gap-words);
+  border: none;
+  border-radius: var(--st-round-menu);
   background: var(--st-surface);
   box-shadow: var(--st-shadow-2);
   color: var(--st-ink);
@@ -13,27 +13,27 @@
 }
 
 .st-root .ui-menu-group {
-  padding: 0;
-  border: 0;
+  padding: var(--spacing-none);
+  border: none;
 }
 
 .st-root .ui-menu-group:not(:last-child) {
-  padding-bottom: 6px;
-  margin-bottom: 6px;
-  border-bottom: 1px solid var(--st-line);
+  padding-bottom: var(--st-gap-words);
+  margin-bottom: var(--st-gap-words);
+  border-bottom: var(--spacing-ui-pixel) solid var(--st-line);
 }
 
 .st-root .ui-menu-item {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--st-gap-row);
   width: 100%;
   height: auto;
-  min-height: 34px;
-  margin: 0;
-  padding: 0 10px;
-  border: 0;
-  border-radius: 9px;
+  min-height: var(--st-row);
+  margin: var(--spacing-none);
+  padding: var(--spacing-none) var(--st-gap-row);
+  border: none;
+  border-radius: var(--radius-md);
   outline: none;
   background: transparent;
   color: var(--st-ink);
@@ -66,40 +66,78 @@
 }
 
 .st-root .ui-menu-label {
-  line-height: 20px;
+  line-height: var(--st-lead);
 }
 
 .st-keys {
   flex: none;
   margin-left: auto;
-  padding-left: 16px;
+  padding-left: var(--spacing-lg);
   color: var(--st-ink-3);
-  font-size: 12px;
-  letter-spacing: 0.04em;
+  font-size: var(--st-text-small);
+  letter-spacing: var(--st-tracking-keys);
 }
 
 .st-root [data-disabled] .st-keys {
   color: inherit;
 }
 
+.st-tick {
+  margin-left: auto;
+  color: var(--st-brand-ink);
+}
+
 .st-menu-title {
-  padding: 4px 10px 6px;
+  padding: var(--st-gap-words) var(--st-gap-row);
   color: var(--st-ink-3);
-  font-size: 12px;
-  line-height: 16px;
+  font-size: var(--st-text-small);
+  line-height: var(--st-lead-small);
+}
+
+.st-menu-field {
+  padding: var(--spacing-xs);
+}
+
+.st-sub {
+  display: flex;
+  align-items: center;
+  gap: var(--st-gap-row);
+}
+
+.st-root .ui-menu.st-mark-menu {
+  min-width: var(--st-menu-mark);
+}
+
+/* A menu whose rows have a second line. */
+.st-root .st-rich .ui-menu-item {
+  min-height: var(--st-row-two);
+  padding: var(--spacing-xs) var(--st-gap-row);
+}
+
+.st-rich .ui-menu-label {
+  white-space: normal;
+}
+
+/* Where a menu opens from that has no button of its own. */
+.st-point {
+  position: absolute;
+  pointer-events: none !important;
 }
 
 .st-root .ui-tooltip {
   display: flex;
   align-items: center;
-  gap: 8px;
-  max-width: 260px;
-  padding: 5px 9px;
-  border-radius: 8px;
+  gap: var(--spacing-sm);
+  max-width: var(--st-tip-most);
+  padding: var(--st-gap-words) var(--st-gap-row);
+  border-radius: var(--radius-md);
   background: var(--st-tip);
   color: var(--st-tip-ink);
-  font: 400 12px/16px var(--st-font);
-  box-shadow: 0 4px 14px #0000002e;
+  font-family: var(--st-font);
+  font-size: var(--st-text-small);
+  font-weight: var(--st-weight);
+  line-height: var(--st-lead-small);
+  box-shadow: var(--st-shadow-tip);
   animation: st-fade var(--st-fast) var(--st-ease);
 }
 
@@ -109,21 +147,21 @@
 
 .st-root .ui-tooltip .st-tip-keys {
   color: var(--st-tip-ink-2);
-  letter-spacing: 0.04em;
+  letter-spacing: var(--st-tracking-keys);
 }
 
 .st-root .ui-dialog-overlay {
-  z-index: 60;
-  padding: 24px;
+  z-index: var(--st-layer-window);
+  padding: var(--spacing-xl);
   background: var(--st-veil);
   animation: st-fade var(--st-mid) var(--st-ease);
 }
 
 .st-root .ui-dialog {
-  min-width: 0;
-  max-height: min(880px, calc(100vh - 48px));
-  border: 0;
-  border-radius: 18px;
+  min-width: var(--spacing-none);
+  max-height: var(--st-window-most);
+  border: none;
+  border-radius: var(--st-round-window);
   outline: none;
   background: var(--st-surface);
   box-shadow: var(--st-shadow-3);
@@ -132,33 +170,36 @@
 }
 
 .st-root .ui-dialog-header {
-  height: 56px;
-  padding: 0 12px 0 20px;
-  border: 0;
+  height: var(--st-head);
+  padding: var(--spacing-none) var(--spacing-md) var(--spacing-none) var(--st-gap-part);
+  border: none;
 }
 
 .st-root .ui-dialog-title {
-  font: 600 15px/22px var(--st-font);
+  font-family: var(--st-font);
+  font-size: var(--st-text-window);
+  font-weight: var(--st-weight-title);
+  line-height: var(--st-lead-read);
 }
 
 .st-root .ui-dialog-header .ui-button {
-  width: 32px;
-  height: 32px;
-  border-radius: 9px;
+  width: var(--st-button);
+  height: var(--st-button);
+  border-radius: var(--radius-md);
   color: var(--st-ink-2);
 }
 
 .st-root .ui-dialog-header .ui-button::before {
-  inset: 0;
-  border-radius: 9px;
+  inset: var(--spacing-none);
+  border-radius: var(--radius-md);
 }
 
 .st-root .ui-dialog-body {
-  padding: 4px 20px 20px;
+  padding: var(--spacing-xs) var(--st-gap-part) var(--st-gap-part);
 }
 
 .st-root [data-radix-popper-content-wrapper] {
-  z-index: 70 !important;
+  z-index: var(--st-layer-menu) !important;
 }
 
 .st-scroll {
@@ -168,25 +209,26 @@
   overscroll-behavior: contain;
 }
 
-/* Its edge fades where there is more beyond it (Edges in parts.js). */
 /* It has the keys when a window opens, so that arrows scroll it: nothing to ring. */
 .st-scroll:focus {
   outline: none;
 }
 
+/* Its edge fades where there is more beyond it (Edges in parts.js). */
 .st-scroll:is([data-above], [data-below]) {
-  --above: 0px;
-  --below: 0px;
-  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 var(--above) calc(100% - var(--below)), transparent);
-  mask-image: linear-gradient(to bottom, transparent, #000 var(--above) calc(100% - var(--below)), transparent);
+  --above: var(--spacing-none);
+  --below: var(--spacing-none);
+  --fade: linear-gradient(to bottom, transparent, black var(--above) calc(100% - var(--below)), transparent);
+  -webkit-mask-image: var(--fade);
+  mask-image: var(--fade);
 }
 
 .st-scroll[data-above] {
-  --above: 20px;
+  --above: var(--spacing-xl);
 }
 
 .st-scroll[data-below] {
-  --below: 28px;
+  --below: var(--spacing-xl);
 }
 
 @keyframes st-spin {
@@ -197,28 +239,37 @@
 
 @keyframes st-fade {
   from {
-    opacity: 0;
+    opacity: var(--st-unseen);
   }
 }
 
+/* A menu, out of where it was opened. */
 @keyframes st-pop {
   from {
-    opacity: 0;
-    transform: scale(0.97) translateY(3px);
+    opacity: var(--st-unseen);
+    transform: scale(0.97);
   }
 }
 
+/* What comes up from below: a part of the window; a notice; a whole window. */
 @keyframes st-up {
   from {
-    opacity: 0;
-    translate: 0 8px;
+    opacity: var(--st-unseen);
+    translate: var(--spacing-none) var(--st-rise);
+  }
+}
+
+@keyframes st-far {
+  from {
+    opacity: var(--st-unseen);
+    translate: var(--spacing-none) var(--st-rise-far);
   }
 }
 
 @keyframes st-rise {
   from {
-    opacity: 0;
-    transform: translateY(12px) scale(0.985);
+    opacity: var(--st-unseen);
+    transform: translateY(var(--st-rise-far)) scale(0.985);
   }
 }
 
@@ -227,20 +278,13 @@
 .st-app[data-calm] *,
 .st-app[data-calm] *::before,
 .st-app[data-calm] *::after {
-  animation-duration: 1ms !important;
-  animation-delay: 0ms !important;
-  animation-iteration-count: 1 !important;
+  animation-duration: var(--st-at-once) !important;
+  animation-delay: 0s !important;
+  animation-iteration-count: var(--st-once) !important;
   transition: none !important;
 }
 
-.st-sub {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-/* Where a menu opens from that has no button of its own. */
-.st-point {
-  position: absolute;
-  pointer-events: none !important;
+/* What is shown for a moment is still shown for that moment. */
+.st-app[data-calm] .st-region[data-flash] {
+  animation: none !important;
 }

@@ -160,7 +160,8 @@ function Region({ studio, board }) {
     [a, b, c, e, x, y] = board.matrix(region.shapeId)
   const to = [a / w, b / w, c / tall, e / tall, x, y],
     show = { 'data-ghost': region.how === 'ghost' ? '' : undefined, 'data-flash': region.how === 'flash' ? '' : undefined }
-  const spot = name(own, d, to)
+  const spot = name(own, d, to),
+    { near, tag } = studio.sizes
   return h(
     Fragment,
     { key: region.key ?? 'ghost' },
@@ -179,7 +180,7 @@ function Region({ studio, board }) {
         {
           className: 'st-region-name',
           ...show,
-          style: { transform: `translate(${Math.round(Math.max(4, spot.x))}px, ${Math.round(Math.max(4, spot.y - 32))}px)` },
+          style: { transform: `translate(${Math.round(Math.max(near, spot.x))}px, ${Math.round(Math.max(near, spot.y - tag - near))}px)` },
         },
         region.name,
       ),

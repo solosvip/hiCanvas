@@ -57,11 +57,12 @@ export function Peek({ studio }) {
   useLayoutEffect(() => {
     if (!peek) return setAt(null)
     const root = card.current.offsetParent.getBoundingClientRect(),
-      box = card.current.getBoundingClientRect(),
+      { offsetWidth: w, offsetHeight: tall } = card.current,
+      { near } = studio.sizes,
       chip = peek.box
-    const left = Math.max(8, Math.min(root.width - box.width - 8, chip.left - root.left + chip.width / 2 - box.width / 2)),
-      over = chip.top - root.top - card.current.offsetHeight - 8
-    setAt({ left, top: over > 8 ? over : chip.bottom - root.top + 8 })
+    const left = Math.max(near, Math.min(root.width - w - near, chip.left - root.left + chip.width / 2 - w / 2)),
+      over = chip.top - root.top - tall - near
+    setAt({ left, top: over > near ? over : chip.bottom - root.top + near })
   }, [peek])
   if (!peek) return null
   const { src, n, name, picture, x, y, gone } = peek

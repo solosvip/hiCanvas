@@ -2,7 +2,7 @@ import { createElement as h, Fragment, useState } from 'react'
 import { useValue } from '@tldraw/state-react'
 import { ChevronDown, Copy, Cpu, ImageDown, Images, Keyboard, LayoutGrid, Monitor, Moon, Plus, Settings, SquarePen, Sun, View } from 'lucide-react'
 import { Menu } from '../kit/index.js'
-import { Button, Look, NameField, Row, Rows, SubMenu } from './parts.js'
+import { Button, Look, NameField, Row, Rows, SubMenu, glyph } from './parts.js'
 import { words } from './words.js'
 
 const said = words.menu
@@ -57,7 +57,7 @@ function MainMenu({ studio, board, logo }) {
         Button,
         { className: 'st-brand', label: words.brand.menu, side: 'bottom', disabled: !board },
         h('img', { src: logo, alt: '', draggable: false }),
-        h(ChevronDown, { className: 'st-caret', size: 14, strokeWidth: 2.4 }),
+        glyph(ChevronDown, 14, { className: 'st-caret' }),
       ),
       align: 'start',
     },

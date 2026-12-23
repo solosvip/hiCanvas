@@ -1,42 +1,61 @@
 /* Windows over everything. */
-.st-library {
-  width: min(960px, 100%);
+.st-small-dialog {
+  width: min(var(--st-window-small), 100%);
 }
 
+.st-settings {
+  width: min(var(--st-window-settings), 100%);
+}
+
+.st-all-boards {
+  width: min(var(--st-window-boards), 100%);
+}
+
+.st-library {
+  width: min(var(--st-window-library), 100%);
+}
+
+.st-shortcuts {
+  width: min(var(--st-window-keys), 100%);
+}
+
+.st-dialog-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--spacing-sm);
+  padding-top: var(--st-gap-part);
+}
+
+/* The pictures that were kept. */
 .st-library-tools {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding-bottom: 14px;
-}
-
-.st-library-tools .st-field {
-  flex: 1;
+  gap: var(--st-gap-row);
+  padding-bottom: var(--st-gap-card);
 }
 
 .st-library-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
-  gap: 14px;
+  grid-template-columns: repeat(auto-fill, minmax(var(--st-card-library), 1fr));
+  gap: var(--spacing-lg);
 }
 
 .st-kept {
   position: relative;
-  border-radius: 14px;
 }
 
 .st-kept-picture {
   position: relative;
   display: block;
   width: 100%;
-  height: 208px;
-  padding: 0;
-  border: 0;
-  border-radius: 14px;
+  height: var(--st-card-library-tall);
+  padding: var(--spacing-none);
+  border: none;
+  border-radius: var(--radius-lg);
   outline: none;
   overflow: hidden;
   background: var(--st-sunk);
-  box-shadow: inset 0 0 0 1px var(--st-line);
+  box-shadow: var(--st-rim-in);
   cursor: pointer;
 }
 
@@ -44,7 +63,7 @@
   display: block;
   width: 100%;
   height: 100%;
-  padding: 10px;
+  padding: var(--st-gap-row);
   object-fit: contain;
   transition: transform var(--st-slow) var(--st-ease);
 }
@@ -59,29 +78,29 @@
 
 .st-kept-tools {
   position: absolute;
-  top: 8px;
-  right: 8px;
+  top: var(--st-gap-words);
+  right: var(--st-gap-words);
   display: flex;
-  gap: 2px;
-  padding: 2px;
-  border-radius: 10px;
+  gap: var(--st-gap-tight);
+  padding: var(--st-gap-tight);
+  border-radius: var(--st-round-tool);
   background: var(--st-surface);
   box-shadow: var(--st-shadow-1);
-  opacity: 0;
+  opacity: var(--st-unseen);
   transition: opacity var(--st-fast) var(--st-ease);
 }
 
 .st-kept:is(:hover, :focus-within) .st-kept-tools {
-  opacity: 1;
+  opacity: var(--st-seen);
 }
 
 .st-kept p {
   display: flex;
   justify-content: space-between;
-  gap: 8px;
-  margin: 8px 4px 0;
-  font-size: 12px;
-  line-height: 16px;
+  gap: var(--spacing-sm);
+  margin: var(--spacing-sm) var(--spacing-xs) var(--spacing-none);
+  font-size: var(--st-text-small);
+  line-height: var(--st-lead-small);
 }
 
 .st-kept p > span:last-child {
@@ -89,31 +108,28 @@
   color: var(--st-ink-3);
 }
 
-.st-settings {
-  width: min(720px, 100%);
-}
-
+/* Settings: the sections at the left, one of them at the right. */
 .st-settings-body {
   display: grid;
-  grid-template-columns: 168px 1fr;
-  gap: 20px;
-  min-height: 400px;
+  grid-template-columns: var(--st-settings-tabs) 1fr;
+  gap: var(--st-gap-part);
+  min-height: var(--st-settings-least);
 }
 
 .st-settings-tabs {
   display: grid;
   align-content: start;
-  gap: 2px;
+  gap: var(--st-gap-tight);
 }
 
 .st-settings-tab {
   display: flex;
   align-items: center;
-  gap: 9px;
-  height: 36px;
-  padding: 0 10px;
-  border: 0;
-  border-radius: 10px;
+  gap: var(--st-gap-row);
+  height: var(--st-row);
+  padding: var(--spacing-none) var(--st-gap-row);
+  border: none;
+  border-radius: var(--radius-md);
   outline: none;
   background: none;
   color: var(--st-ink-2);
@@ -129,89 +145,77 @@
 .st-settings-tab[aria-selected="true"] {
   background: var(--st-brand-soft);
   color: var(--st-brand-ink);
-  font-weight: 500;
+  font-weight: var(--st-weight-name);
 }
 
 .st-settings-page {
   display: grid;
   align-content: start;
-  gap: 4px;
-  min-width: 0;
+  min-width: var(--spacing-none);
 }
 
 .st-setting {
   display: flex;
   align-items: center;
-  gap: 16px;
-  min-height: 48px;
-  padding: 7px 0;
+  gap: var(--spacing-lg);
+  min-height: var(--st-setting);
+  padding: var(--st-gap-row) var(--spacing-none);
 }
 
 .st-setting + .st-setting {
-  border-top: 1px solid var(--st-line);
+  border-top: var(--spacing-ui-pixel) solid var(--st-line);
 }
 
 .st-setting > div:first-child {
-  flex: 1;
-  min-width: 0;
+  flex: auto;
+  min-width: var(--spacing-none);
 }
 
-.st-setting small {
-  display: block;
-  color: var(--st-ink-3);
-  font-size: 12px;
-  line-height: 18px;
+.st-root .st-setting small {
+  line-height: var(--st-lead-note);
 }
 
 .st-setting .st-segments {
   flex: none;
 }
 
+/* The models that make the pictures, each with its key. */
 .st-model {
   display: grid;
-  gap: 10px;
-  padding: 12px 14px;
-  border-radius: 14px;
-  box-shadow: inset 0 0 0 1px var(--st-line-firm);
+  gap: var(--st-gap-row);
+  padding: var(--st-gap-card);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--st-rim-in-firm);
   transition: box-shadow var(--st-mid) var(--st-ease);
 }
 
-.st-model + .st-model {
-  margin-top: 6px;
+.st-model + .st-model,
+.st-setting + .st-model,
+.st-model + .st-btn {
+  margin-top: var(--st-gap-row);
 }
 
 .st-model[data-on] {
-  box-shadow: inset 0 0 0 1.5px var(--st-brand);
+  box-shadow: var(--st-rim-on);
 }
 
 .st-model-head {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--st-gap-row);
 }
 
 .st-model-head > div {
-  flex: 1;
-}
-
-.st-model-head b {
-  font-weight: 500;
-}
-
-.st-model-head small {
-  display: block;
-  color: var(--st-ink-3);
-  font-size: 12px;
-  line-height: 16px;
+  flex: auto;
 }
 
 .st-badge {
-  padding: 2px 8px;
-  border-radius: 7px;
+  padding: var(--st-gap-tight) var(--spacing-sm);
+  border-radius: var(--radius-sm);
   background: var(--st-brand-soft);
   color: var(--st-brand-ink);
-  font-size: 12px;
-  line-height: 18px;
+  font-size: var(--st-text-small);
+  line-height: var(--st-lead-small);
 }
 
 .st-badge[data-tone="warn"] {
@@ -221,94 +225,79 @@
 
 .st-model-key {
   display: flex;
-  gap: 8px;
+  gap: var(--spacing-sm);
 }
 
-.st-model-key + small {
+.st-root :is(.st-model-key + small, .st-model-foot > small) {
   color: var(--st-red-ink);
-  font-size: 12px;
 }
 
 /* A model of one's own, written in. */
-.st-root .st-model-add {
+.st-btn.st-model-add {
   justify-self: start;
-  margin-top: 6px;
   color: var(--st-brand-ink);
-}
-
-.st-model-new {
-  margin-top: 6px;
 }
 
 .st-model-new > label {
   display: grid;
-  grid-template-columns: 64px 1fr;
+  grid-template-columns: var(--st-label) 1fr;
   align-items: center;
 }
 
 .st-model-foot {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--spacing-sm);
 }
 
 .st-model-foot > small {
-  flex: 1;
-  color: var(--st-red-ink);
-  font-size: 12px;
+  flex: auto;
 }
 
-.st-shortcuts {
-  width: min(1080px, 100%);
-}
-
-/* All of them at a glance: a column for each group where there is room. */
+/* All the keys at a glance: a column for each group where there is room. */
 .st-shortcut-groups {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(216px, 1fr));
-  gap: 20px 40px;
+  grid-template-columns: repeat(auto-fit, minmax(var(--st-card-keys), 1fr));
+  gap: var(--st-gap-part) var(--st-gap-far);
 }
 
 .st-shortcut-groups h3 {
-  margin: 0 0 4px;
+  margin: var(--spacing-none) var(--spacing-none) var(--spacing-xs);
   color: var(--st-ink-3);
-  font-size: 12px;
-  font-weight: 400;
+  font-size: var(--st-text-small);
+  font-weight: var(--st-weight);
 }
 
 .st-shortcut-groups div {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 32px;
+  height: var(--st-button);
 }
 
 .st-cap {
   display: flex;
-  gap: 4px;
+  gap: var(--spacing-xs);
 }
 
-.st-cap > kbd {
+.st-root .st-cap > kbd {
   display: grid;
   place-items: center;
-  min-width: 22px;
-  height: 22px;
-  padding: 0 6px;
-  border-radius: 6px;
+  min-width: var(--st-key);
+  height: var(--st-key);
+  padding: var(--spacing-none) var(--st-gap-words);
+  border-radius: var(--radius-sm);
   background: var(--st-sunk);
   color: var(--st-ink-2);
-  font: 400 12px/1 var(--st-font);
-  box-shadow: inset 0 0 0 1px var(--st-line);
+  line-height: normal;
+  box-shadow: var(--st-rim-in);
 }
 
-.st-all-boards {
-  width: min(880px, 100%);
-}
-
+/* The boards. */
 .st-board-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(232px, 1fr));
-  gap: 18px 16px;
+  grid-template-columns: repeat(auto-fill, minmax(var(--st-card-board), 1fr));
+  gap: var(--st-gap-part) var(--spacing-lg);
 }
 
 .st-board-card {
@@ -318,9 +307,9 @@
 .st-board-open {
   display: block;
   width: 100%;
-  padding: 0;
-  border: 0;
-  border-radius: 14px;
+  padding: var(--spacing-none);
+  border: none;
+  border-radius: var(--radius-lg);
   outline: none;
   background: none;
   text-align: left;
@@ -329,19 +318,17 @@
 
 .st-board-open .st-look {
   width: 100%;
-  height: 152px;
-  border-radius: 14px;
+  height: var(--st-card-board-tall);
+  border-radius: var(--radius-lg);
   transition: box-shadow var(--st-mid) var(--st-ease);
 }
 
 .st-board-card:hover .st-look {
-  box-shadow:
-    inset 0 0 0 1px var(--st-line-firm),
-    0 8px 24px -8px #1a263838;
+  box-shadow: var(--st-rim-lift);
 }
 
 .st-board-card[data-on] .st-look {
-  box-shadow: inset 0 0 0 1.5px var(--st-brand);
+  box-shadow: var(--st-rim-on);
 }
 
 .ui-focus-rings .st-board-open:focus-visible .st-look {
@@ -351,36 +338,24 @@
 .st-board-words {
   display: flex;
   align-items: center;
-  height: 40px;
-  padding-left: 2px;
+  margin-top: var(--spacing-sm);
+  padding-left: var(--spacing-xs);
 }
 
 .st-board-words > div {
-  flex: 1;
-  min-width: 0;
-}
-
-.st-board-words b {
-  display: block;
-  font-weight: 500;
-}
-
-.st-board-words small {
-  display: block;
-  color: var(--st-ink-3);
-  font-size: 12px;
-  line-height: 16px;
+  flex: auto;
+  min-width: var(--spacing-none);
 }
 
 .st-board-new {
   display: grid;
   place-content: center;
   justify-items: center;
-  gap: 6px;
+  gap: var(--st-gap-words);
   width: 100%;
-  height: 152px;
-  border: 0;
-  border-radius: 14px;
+  height: var(--st-card-board-tall);
+  border: none;
+  border-radius: var(--radius-lg);
   outline: none;
   background: var(--st-sunk);
   color: var(--st-ink-2);
@@ -393,51 +368,15 @@
   color: var(--st-brand-ink);
 }
 
-.st-dialog-note {
-  margin: 0;
-  color: var(--st-ink-2);
-}
-
-.st-dialog-foot {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  padding-top: 18px;
-}
-
-.st-small-dialog {
-  width: min(420px, 100%);
-}
-
+/* A file made of what is on the board: its form, a line for each choice. */
 .st-export {
   display: grid;
-  gap: 14px;
+  gap: var(--st-gap-row);
 }
 
-.st-export > label,
 .st-export > div {
   display: grid;
-  grid-template-columns: 76px 1fr;
+  grid-template-columns: var(--st-label) 1fr;
   align-items: center;
-}
-
-.st-export > label > .st-switch {
-  justify-self: end;
-}
-
-.st-find {
-  position: relative;
-  flex: 1;
-}
-
-.st-find > svg {
-  position: absolute;
-  top: 10px;
-  left: 10px;
-  color: var(--st-ink-3);
-  pointer-events: none;
-}
-
-.st-find > .st-field {
-  padding-left: 31px;
+  min-height: var(--st-button);
 }

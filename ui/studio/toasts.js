@@ -1,7 +1,7 @@
 import { createElement as h } from 'react'
 import { useValue } from '@tldraw/state-react'
 import { CircleCheck, TriangleAlert } from 'lucide-react'
-import { Button } from './parts.js'
+import { Button, glyph } from './parts.js'
 
 const icons = { good: CircleCheck, warn: TriangleAlert }
 // Short notices, over the dock; while a window is open, in it, for only there can what they offer be pressed.
@@ -16,7 +16,7 @@ export function Toasts({ studio, inWindow = false }) {
         h(
           'div',
           { key: one.id, className: 'st-toast', 'data-tone': one.tone, 'data-leaving': one.leaving ? '' : undefined },
-          icons[one.tone] && h(icons[one.tone], { size: 16, strokeWidth: 2 }),
+          icons[one.tone] && glyph(icons[one.tone], 16),
           h('span', null, one.text),
           one.action &&
             h(

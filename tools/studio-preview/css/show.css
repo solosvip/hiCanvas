@@ -1,8 +1,8 @@
 /* A slide set over the whole window. */
 .st-show {
   position: absolute;
-  inset: 0;
-  z-index: 90;
+  inset: var(--spacing-none);
+  z-index: var(--st-layer-show);
   overflow: hidden;
   outline: none;
   background: var(--st-stage);
@@ -12,24 +12,24 @@
 
 .st-show > img {
   position: absolute;
-  inset: 0;
+  inset: var(--spacing-none);
   width: 100%;
   height: 100%;
   object-fit: contain;
-  opacity: 0;
+  opacity: var(--st-unseen);
   pointer-events: none;
-  transform: translateX(24px);
+  transform: translateX(var(--st-slide));
   transition:
     opacity var(--st-slow) var(--st-ease),
     transform var(--st-slow) var(--st-ease);
 }
 
 .st-show > img[data-past] {
-  transform: translateX(-24px);
+  transform: translateX(calc(-1 * var(--st-slide)));
 }
 
 .st-show > img[data-on] {
-  opacity: 1;
+  opacity: var(--st-seen);
   pointer-events: auto;
   transform: none;
 }
@@ -40,23 +40,25 @@
 
 .st-show-bar {
   position: absolute;
-  bottom: 24px;
-  left: 50%;
+  right: var(--spacing-none);
+  bottom: var(--spacing-xl);
+  left: var(--spacing-none);
   display: flex;
   align-items: center;
-  gap: 2px;
-  padding: 4px;
-  border-radius: 14px;
+  gap: var(--st-gap-tight);
+  width: fit-content;
+  height: var(--st-bar);
+  margin-inline: auto;
+  padding: var(--spacing-xs);
+  border-radius: var(--radius-lg);
   background: var(--st-stage-bar);
   box-shadow: var(--st-shadow-2);
-  font-size: 13px;
   font-variant-numeric: tabular-nums;
-  transform: translateX(-50%);
   transition: opacity var(--st-slow) var(--st-ease);
 }
 
 .st-show-bar > span {
-  min-width: 48px;
+  min-width: var(--st-count);
   text-align: center;
 }
 
@@ -69,9 +71,9 @@
 }
 
 .st-show-bar .st-btn:disabled {
-  opacity: 0.36;
+  opacity: var(--st-half);
 }
 
 .st-show[data-still] .st-show-bar:not(:hover, :focus-within) {
-  opacity: 0;
+  opacity: var(--st-unseen);
 }

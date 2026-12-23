@@ -94,7 +94,8 @@ export function createStudio(host) {
     const board = here()
     if (!board?.picture(shapeId)) return
     const back = ui.quick.get()?.back ?? board.interaction.state.get().camera,
-      near = board.fitted(board.box(shapeId), { top: 68, bottom: 268, left: 40, right: 40, max: 2 })
+      { head, edge, foot, quick, part, far } = studio.sizes,
+      near = board.fitted(board.box(shapeId), { top: head + edge, bottom: foot + quick + part, left: far, right: far, max: 2 })
     ui.marking.set(false)
     ui.region.set(null)
     ui.active.set(markId)
@@ -195,6 +196,7 @@ export function createStudio(host) {
     talk,
     askAbout,
     composer: null,
+    sizes: null,
     openMarkMenu: () => {},
   }
   return studio

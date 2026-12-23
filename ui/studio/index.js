@@ -1,7 +1,8 @@
 import { createElement as h } from 'react'
 import { createRoot } from 'react-dom/client'
-import { App, sizes } from './app.js'
+import { App } from './app.js'
 import { createKeys } from './keys.js'
+import { readSizes } from './sizes.js'
 import { createStudio } from './state.js'
 
 // The studio interface (a third one beside the default and the minimal, ADR 0021): the board edge to edge,
@@ -14,6 +15,8 @@ export function mountStudioUi(app, { host, slot, logo }) {
     element = app.ownerDocument.createElement('div')
   app.classList.add('st-app')
   app.append(element)
+  const sizes = readSizes(app)
+  studio.sizes = sizes
   let timer = 0
   // The board given its room, at once or when a panel has slid in over it.
   studio.makeRoom = room => {

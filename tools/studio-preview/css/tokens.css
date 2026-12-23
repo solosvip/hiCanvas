@@ -1,14 +1,30 @@
-/* The studio interface's values, the only place that writes them. Blue (the brand's) is what is chosen and
-   what the agent does; vermilion is a mark, a seal put on a picture. */
+/* The studio interface's values, the only place that writes them: the other sheets name them. The sections are those
+   of DESIGN.md and a name says what the value is for, so that registering them there is a matter of copying. What the
+   project's own scale holds is used as it is, not named again: --spacing-none 0, -xs 4, -sm 8, -md 12, -lg 16, -xl 24,
+   --spacing-ui-pixel 1, --radius-xs 4, -sm 6, -md 8, -lg 12, -xl 16, -full. */
 .st-app {
+  /* colors. Blue (the brand's) is what is chosen and what the agent does; vermilion is a mark, a seal on a picture. */
   --st-paper: #f2f4f6;
+  --st-paper-white: #ffffff;
+  --st-paper-warm: #f6f0e4;
+  --st-paper-mist: #e6edf5;
+  --st-paper-sage: #e4eee7;
+  --st-paper-rose: #f4e8ec;
+  --st-paper-ink: #0c0e11;
+  --st-paper-night: #131b2c;
+  --st-paper-pine: #12211c;
+  --st-paper-clay: #2a1c18;
+  --st-paper-plum: #241a2b;
   --st-board: var(--st-paper);
+  --st-frame: #ffffff;
   --st-surface: #ffffff;
   --st-sunk: #f5f6f8;
   --st-hover: #1a26380d;
   --st-press: #1a26381a;
   --st-line: #1a263817;
   --st-line-firm: #1a26382b;
+  --st-glass: color-mix(in srgb, var(--st-board) 94%, transparent);
+  --st-veil: #0f172533;
   --st-ink: #18202c;
   --st-ink-2: #566172;
   --st-ink-3: #6d7887;
@@ -18,50 +34,267 @@
   --st-brand-press: #164dad;
   --st-brand-ink: #1a59c6;
   --st-brand-soft: #1f66e017;
-  --st-brand-line: #1f66e052;
   --st-on-brand: #ffffff;
   --st-red: #d13b25;
   --st-red-ink: #b22f1c;
   --st-red-soft: #d13b2514;
+  --st-red-hover: #d13b252b;
   --st-red-line: #d13b2547;
   --st-on-red: #ffffff;
   --st-seal-rim: #ffffff;
-  --st-good: #17805a;
   --st-warn: #9a6200;
   --st-warn-soft: #e6a11a24;
+  /* Hints and notices, dark on the light board and light on the dark one. */
   --st-tip: #1b2330;
   --st-tip-ink: #ffffff;
   --st-tip-ink-2: #ffffffa8;
-  --st-veil: #0f172533;
+  --st-tip-hover: #ffffff24;
+  --st-tip-good: #4cc292;
+  --st-tip-warn: #f0b24a;
+  /* Raised in the dark only: the chosen one of a few, the box a message is written in; the knob of a switch. */
+  --st-segment: var(--st-surface);
+  --st-box: var(--st-surface);
+  --st-knob: #ffffff;
   --st-stage: #0b0d11;
   --st-stage-bar: #242a33eb;
   --st-stage-ink: #ffffff;
   --st-stage-hover: #ffffff1f;
-  --st-glass: color-mix(in srgb, var(--st-board) 94%, transparent);
-  --st-shimmer-1: #dfe6f1;
-  --st-shimmer-2: #f3f6fb;
-  --st-shimmer-3: #cfdcf3;
-  --st-shadow-1: 0 0 0 1px #1a263812, 0 1px 2px #1a26380d, 0 4px 12px -2px #1a263814;
-  --st-shadow-2: 0 0 0 1px #1a263814, 0 2px 6px #1a26380d, 0 14px 36px -8px #1a263829;
-  --st-shadow-3: 0 0 0 1px #1a263814, 0 24px 72px -12px #1a26384d;
-  --st-shadow-seal: 0 1px 2px #0000004d, 0 2px 8px #00000040;
-  --st-ring: 0 0 0 2px var(--st-surface), 0 0 0 4px var(--st-brand);
+  --st-drop: color-mix(in srgb, var(--st-brand) 9%, color-mix(in srgb, var(--st-surface) 82%, transparent));
 
+  /* Light passing: over what is waited for, over a name being read, over a picture being made. */
+  --st-shine-size: 220% 100%;
+  --st-shine: linear-gradient(100deg, var(--st-sunk) 30%, var(--st-press) 50%, var(--st-sunk) 70%);
+  --st-shine-red: linear-gradient(100deg, var(--st-red-line) 30%, var(--st-red-soft) 50%, var(--st-red-line) 70%);
+  --st-shine-1: #dfe6f1;
+  --st-shine-2: #f3f6fb;
+  --st-shine-3: #cfdcf3;
+  --st-shine-picture: linear-gradient(110deg, var(--st-shine-1) 20%, var(--st-shine-2) 38%, var(--st-shine-3) 52%, var(--st-shine-1) 76%);
+  --st-shine-from: 120% 0;
+  --st-shine-to: -120% 0;
+  --st-reveal-size: 100% 300%;
+  --st-reveal: linear-gradient(to bottom, transparent 0 33.3%, black 66.6% 100%);
+
+  /* typography: the size, the height of a line, the weight. */
   --st-font: "hiCanvas CJK", -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", sans-serif;
-  --st-ease: cubic-bezier(0.2, 0, 0, 1);
-  --st-back: cubic-bezier(0.3, 1.5, 0.5, 1);
-  --st-fast: 120ms;
-  --st-mid: 200ms;
-  --st-slow: 320ms;
+  --st-font-dots: -apple-system, system-ui, sans-serif;
+  --st-text: 13px;
+  --st-text-small: 12px;
+  --st-text-tiny: 11px;
+  --st-text-title: 14px;
+  --st-text-window: 15px;
+  --st-text-hello: 18px;
+  --st-text-empty: 20px;
+  --st-lead: 20px;
+  --st-lead-small: 16px;
+  --st-lead-note: 18px;
+  --st-lead-read: 22px;
+  --st-lead-chips: 26px;
+  --st-lead-hello: 26px;
+  --st-lead-empty: 28px;
+  --st-weight: 400;
+  --st-weight-name: 500;
+  --st-weight-title: 600;
+  --st-weight-number: 700;
+  --st-tracking-keys: 0.04em;
 
+  /* spacing, the steps the project's scale leaves out: how near things stand. */
+  --st-gap-tight: 2px; /* buttons side by side, rows one under another */
+  --st-gap-words: 6px; /* an icon and its words; a menu's edge and its rows */
+  --st-gap-row: 10px; /* a row's picture and its words, its two ends */
+  --st-gap-card: 14px; /* a card's edge and what is in it */
+  --st-gap-part: 20px; /* one part and the next: a window's edge, two turns of the conversation */
+  --st-gap-far: 40px; /* columns that have nothing to do with each other */
+  --st-gap-none: 48px; /* round the words of an empty list */
+  --st-edge: 12px; /* what floats over the board and the window's edge */
+
+  /* spacing: the heights shared across parts. */
+  --st-head: 56px; /* the top of a panel or a window */
+  --st-tool: 36px; /* a button of the dock */
+  --st-button: 32px; /* a button, a field, a choice of a few */
+  --st-small: 28px;
+  --st-tiny: 24px;
+  --st-row: 34px; /* a row of a menu or a list */
+  --st-row-two: 44px; /* a row with a second line */
+  --st-bar: 40px; /* a bar that floats: over what is chosen, the pen's; what lies along the top */
+  --st-tile: 32px; /* the picture or icon a row begins with */
+  --st-divider: 20px;
+
+  /* spacing: the size of each part. */
   --st-drawer: 280px;
   --st-agent: 392px;
   --st-dock: 48px;
-  --st-edge: 12px;
-  --st-tool: 36px;
-  --st-button: 32px;
-  --st-small: 28px;
+  --st-dock-more: 2.5px; /* the corner that says there is more under a tool */
+  --st-strip: 36px;
+  --st-zoom: 52px;
+  --st-dot: 16px;
+  --st-map-wide: 192px;
+  --st-map-tall: 124px;
+  --st-swatch: 28px;
+  --st-swatch-dot: 18px;
+  --st-menu: 208px;
+  --st-menu-mark: 188px;
+  --st-menu-shapes: 172px;
+  --st-menu-colours: 236px;
+  --st-menu-tune: 268px;
+  --st-menu-words: 288px;
+  --st-menu-list: 300px; /* the boards, the conversations */
+  --st-tip-most: 260px;
+  --st-notice-most: 460px;
+  --st-title-most: 232px;
+  --st-title-edit-most: 300px;
+  --st-logo: 24px;
+  --st-logo-hello: 40px;
+  --st-quick: 520px;
+  --st-quick-tall: 126px; /* with one line written: what the picture over it makes room for */
+  --st-empty: 560px;
+  --st-made-field: 256px;
+  --st-crop-slider: 116px;
+  --st-idea-wait: 104px;
+  --st-frame-name-most: 240px;
+  --st-write-most: 232px;
+  --st-write-small-most: 160px;
+  --st-pick-most: 304px;
+  --st-chip: 24px;
+  --st-chip-most: 196px;
+  --st-chip-inset: 3px;
+  --st-chip-number: 16px;
+  --st-chip-wait: 46px;
+  --st-peek: 196px;
+  --st-peek-most: 216px;
+  --st-result-one: 216px;
+  --st-result-many: 176px;
+  --st-bullet: 4px;
+  --st-thumb: 22px;
+  --st-fold: 18px;
+  --st-step: 8px;
   --st-seal: 24px;
+  --st-seal-small: 20px;
+  --st-seal-line: 2px;
+  --st-region-line: 3px;
+  --st-region-ink: 1.5px;
+  --st-progress: 3px;
+  --st-find-glass: 14px;
+  --st-nib-s: 4px; /* the dots that stand for how thick a line is */
+  --st-nib-m: 6px;
+  --st-nib-l: 9px;
+  --st-nib-xl: 13px;
+  --st-spin: 14px;
+  --st-spin-line: 1.5px;
+  --st-switch: 34px;
+  --st-switch-knob: 16px;
+  --st-slider-line: 3px;
+  --st-count: 48px;
+  --st-key: 22px;
+  --st-window-small: 420px;
+  --st-window-settings: 720px;
+  --st-window-boards: 880px;
+  --st-window-library: 960px;
+  --st-window-keys: 1080px;
+  --st-window-most: min(880px, calc(100vh - 48px));
+  --st-settings-tabs: 168px;
+  --st-settings-least: 400px;
+  --st-setting: 52px;
+  --st-label: 76px; /* the words before a field */
+  --st-label-tune: 44px;
+  --st-label-number: 34px;
+  --st-card-library: 168px;
+  --st-card-library-tall: 208px;
+  --st-card-board: 232px;
+  --st-card-board-tall: 152px;
+  --st-card-keys: 216px;
+  --st-look-wide: 52px;
+  --st-look-tall: 36px;
+
+  /* rounded, beside the project's steps. A corner inside another is rounder by the room between the two:
+     a button 8, the bar round it 12; a tool 10, the dock 16; a row 8, its menu 14; a window's button 8, the window 20. */
+  --st-round-thumb: 5px;
+  --st-round-tool: 10px;
+  --st-round-menu: 14px;
+  --st-round-window: 20px;
+
+  /* shadows and rims, each whole. */
+  --st-shadow-1: 0 0 0 1px #1a263812, 0 1px 2px #1a26380d, 0 4px 12px -2px #1a263814;
+  --st-shadow-2: 0 0 0 1px #1a263814, 0 2px 6px #1a26380d, 0 14px 36px -8px #1a263829;
+  --st-shadow-3: 0 0 0 1px #1a263814, 0 24px 72px -12px #1a26384d;
+  --st-shadow-tip: 0 4px 16px #00000033;
+  --st-shadow-seal: 0 1px 2px #0000004d, 0 2px 8px #00000040;
+  --st-shadow-knob: 0 1px 3px #00000040;
+  --st-shadow-box: 0 0 0 1px var(--st-line-firm), 0 2px 10px -2px #1a26381a;
+  --st-shadow-box-on: 0 0 0 1px var(--st-brand), 0 0 0 4px var(--st-brand-soft);
+  --st-shadow-segment: 0 0 0 1px var(--st-line), 0 1px 2px var(--st-line);
+  --st-rim: 0 0 0 1px var(--st-line-firm);
+  --st-rim-panel: 0 0 0 1px var(--st-line);
+  --st-rim-lift: 0 0 0 1px var(--st-line-firm), 0 8px 24px -8px #1a263838;
+  --st-rim-in: inset 0 0 0 1px var(--st-line);
+  --st-rim-in-firm: inset 0 0 0 1px var(--st-line-firm);
+  --st-rim-picture: inset 0 0 0 1px #0000001a;
+  --st-rim-swatch: inset 0 0 0 1px #0000001f;
+  --st-rim-mark: inset 0 0 0 1px var(--st-red-line);
+  --st-rim-on: inset 0 0 0 1.5px var(--st-brand);
+  --st-rim-wrong: inset 0 0 0 1.5px var(--st-red);
+  --st-rim-none: inset 0 0 0 1px transparent;
+  --st-rim-step: inset 0 0 0 1.5px var(--st-ink-3);
+  --st-rim-dot: 0 0 0 1.5px var(--st-surface), 0 0 0 2.5px var(--st-line-firm);
+  --st-rim-making: 0 0 0 1.5px var(--st-brand);
+  --st-ring: 0 0 0 2px var(--st-surface), 0 0 0 4px var(--st-brand);
+  --st-ring-in: inset 0 0 0 2px var(--st-brand);
+  --st-ring-chosen: 0 0 0 3px var(--st-surface), 0 0 0 5px var(--st-brand);
+  --st-halo: 0 0 0 3px var(--st-brand-soft);
+  --st-halo-seal: 0 0 0 3px var(--st-red-line);
+  --st-ink-ring: 0 0 0 2px var(--st-red);
+  --st-blur: blur(16px) saturate(1.4);
+
+  /* motion */
+  --st-ease: cubic-bezier(0.2, 0, 0, 1);
+  --st-back: cubic-bezier(0.3, 1.5, 0.5, 1);
+  --st-at-once: 1ms; /* with less motion: over before it is seen */
+  --st-fast: 120ms;
+  --st-mid: 200ms;
+  --st-slow: 320ms;
+  --st-stagger: 50ms; /* one after another */
+  --st-stamp: 360ms; /* a seal pressed */
+  --st-inked: 620ms; /* its ink spreading */
+  --st-flash: 1100ms; /* what a mark is on, shown once */
+  --st-revealing: 760ms; /* a picture that has come */
+  --st-turn: 720ms;
+  --st-shining: 1400ms;
+  --st-shining-picture: 2200ms;
+  --st-rise: 6px;
+  --st-rise-far: 12px;
+  --st-slide: 24px;
+  --st-once: 1;
+
+  /* opacity */
+  --st-unseen: 0;
+  --st-seen: 1;
+  --st-half: 0.5;
+  --st-ghost: 0.62; /* a chosen picture offered to the message */
+  --st-washed: 0.16; /* the outline of a mark, filled for a moment */
+
+  /* layer: what lies over what, from the board up. */
+  --st-layer-ring: 1;
+  --st-layer-empty: 2;
+  --st-layer-draft: 3;
+  --st-layer-making: 4;
+  --st-layer-marks: 5;
+  --st-layer-frame-name: 6;
+  --st-layer-away: 11;
+  --st-layer-bar: 12;
+  --st-layer-quick: 14;
+  --st-layer-map: 17;
+  --st-layer-strip: 18;
+  --st-layer-pen: 19;
+  --st-layer-dock: 20;
+  --st-layer-open: 24;
+  --st-layer-drawer: 25;
+  --st-layer-agent: 26;
+  --st-layer-top: 30;
+  --st-layer-list: 40;
+  --st-layer-notice: 50;
+  --st-layer-window: 60;
+  --st-layer-peek: 65;
+  --st-layer-menu: 70;
+  --st-layer-show: 90;
 
   /* The board's own colours, as this interface wants them (the renderer's tokens). */
   --color-canvas-background: var(--st-board);
@@ -79,6 +312,7 @@
   --st-press: #ffffff21;
   --st-line: #ffffff17;
   --st-line-firm: #ffffff2e;
+  --st-veil: #00000080;
   --st-ink: #eef1f5;
   --st-ink-2: #aeb7c3;
   --st-ink-3: #8f99a7;
@@ -88,23 +322,28 @@
   --st-brand-press: #2563cc;
   --st-brand-ink: #83b2ff;
   --st-brand-soft: #4b8bf52b;
-  --st-brand-line: #5c97f773;
   --st-red: #d9442d;
   --st-red-ink: #ff9682;
   --st-red-soft: #e2553d2b;
+  --st-red-hover: #e2553d47;
   --st-red-line: #e2553d73;
-  --st-good: #56c79a;
   --st-warn: #e6b04a;
   --st-warn-soft: #e6a11a29;
   --st-tip: #f2f4f7;
   --st-tip-ink: #18202c;
   --st-tip-ink-2: #18202ca8;
-  --st-veil: #00000080;
+  --st-tip-hover: #18202c1a;
+  --st-tip-good: #17805a;
+  --st-tip-warn: #9a6200;
+  --st-segment: #3a424e;
+  --st-box: #232830;
   --st-frame: #1b1f25;
-  --st-shimmer-1: #252b35;
-  --st-shimmer-2: #303845;
-  --st-shimmer-3: #2b3c5c;
+  --st-shine-1: #252b35;
+  --st-shine-2: #303845;
+  --st-shine-3: #2b3c5c;
   --st-shadow-1: 0 0 0 1px #ffffff14, 0 4px 14px -2px #00000080;
   --st-shadow-2: 0 0 0 1px #ffffff17, 0 14px 40px -8px #000000b3;
   --st-shadow-3: 0 0 0 1px #ffffff1c, 0 24px 80px -12px #000000d9;
+  --st-rim-picture: inset 0 0 0 1px #ffffff1f;
+  --st-rim-swatch: inset 0 0 0 1px #ffffff2e;
 }

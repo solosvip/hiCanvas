@@ -4,11 +4,12 @@ import { Check, ChevronDown } from 'lucide-react'
 import { colorPaint } from '../../renderer/geometry.js'
 import { MenuSub, Tooltip } from '../kit/index.js'
 
-// The studio's small parts. Icons are Lucide's, or this interface's own (icons.js), 1.5 pixels thick at any size.
+// The studio's small parts. Icons are Lucide's, or this interface's own (icons.js), 1.5 pixels thick at any size: 14 in
+// something small, 16 in menus and small buttons, 18 for the tools, 22 where there is nothing else.
 const named = values => Object.fromEntries(Object.entries(values).map(([key, value]) => [key.replace(/-([a-z])/g, (_, c) => c.toUpperCase()), value]))
-export function glyph(icon, size = 18) {
+export function glyph(icon, size = 18, rest) {
   const thick = (1.5 * 24) / size
-  if (!Array.isArray(icon)) return h(icon, { size, strokeWidth: thick, 'aria-hidden': true, focusable: false })
+  if (!Array.isArray(icon)) return h(icon, { size, strokeWidth: thick, 'aria-hidden': true, focusable: false, ...rest })
   return h(
     'svg',
     {
@@ -21,6 +22,7 @@ export function glyph(icon, size = 18) {
       strokeLinecap: 'round',
       strokeLinejoin: 'round',
       'aria-hidden': true,
+      ...rest,
     },
     icon.map(([tag, values], i) => h(tag, { key: i, ...named(values) })),
   )
@@ -49,7 +51,7 @@ export const Button = forwardRef(function Button(
     },
     busy ? h('i', { className: 'st-spin', 'aria-hidden': true }) : icon && glyph(icon, iconSize ?? (size === 'small' ? 16 : 18)),
     children,
-    caret && h(ChevronDown, { className: 'st-caret', size: 14, strokeWidth: 2.4, 'aria-hidden': true }),
+    caret && glyph(ChevronDown, 14, { className: 'st-caret' }),
   )
   if (!tip || !label || rest.disabled) return button
   return h(Tooltip, { content: h(Fragment, null, label, keys && h('span', { className: 'st-tip-keys' }, keys)), side }, button)
@@ -72,7 +74,7 @@ export function Row({ icon, picture, label, note, keys, ticked, onPick, disabled
     icon && glyph(icon, 16),
     picture,
     h('span', { className: 'ui-menu-label' }, label, note && h('small', null, note)),
-    ticked ? h(Check, { className: 'st-tick', size: 16, strokeWidth: 2 }) : keys && h('span', { className: 'st-keys' }, keys),
+    ticked ? glyph(Check, 16, { className: 'st-tick' }) : keys && h('span', { className: 'st-keys' }, keys),
   )
 }
 export const Rows = ({ title, children, className }) =>

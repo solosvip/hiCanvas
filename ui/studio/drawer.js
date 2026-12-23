@@ -24,8 +24,7 @@ import {
 import { Button, Edges, NameField, Segments, glyph } from './parts.js'
 import { words } from './words.js'
 
-const said = words.drawer,
-  tall = 34
+const said = words.drawer
 const icons = {
   frame: Frame,
   group: Group,
@@ -67,8 +66,9 @@ export function Drawer({ studio, board }) {
 }
 
 function LayerList({ studio, board }) {
-  const { ui } = studio,
+  const { ui, sizes } = studio,
     { interaction } = board,
+    tall = sizes.row,
     place = useRef(null),
     field = useRef(null)
   const [asked, setAsked] = useState(''),
@@ -244,12 +244,12 @@ function LayerList({ studio, board }) {
             'aria-expanded': !shut.has(one.id),
             onClick: () => fold(one.id),
           },
-          h(ChevronRight, { size: 14, strokeWidth: 2.2 }),
+          glyph(ChevronRight, 14),
         ),
       h(
         'span',
         { className: 'st-thumb', 'data-picture': one.src ? '' : undefined, style: one.src ? { backgroundImage: `url("${one.src}")` } : undefined },
-        !one.src && glyph(icons[one.type] ?? Shapes, 15),
+        !one.src && glyph(icons[one.type] ?? Shapes, 14),
       ),
       renaming === one.id
         ? h(NameField, {
@@ -289,8 +289,8 @@ function LayerList({ studio, board }) {
   return [
     h(
       'div',
-      { key: 'find', className: 'st-drawer-find' },
-      h(Search, { size: 14, strokeWidth: 2 }),
+      { key: 'find', className: 'st-find st-drawer-find' },
+      glyph(Search, 14),
       h('input', {
         ref: field,
         className: 'st-field',
@@ -334,7 +334,7 @@ function LayerList({ studio, board }) {
       : h(
           'div',
           { key: 'none', className: 'st-none' },
-          h(Layers, { size: 22, strokeWidth: 1.6 }),
+          glyph(Layers, 22),
           h('b', null, asked ? said.missing : said.none),
           !asked && h('span', null, said.noneHint),
         ),
@@ -355,8 +355,7 @@ function Steps({ board }) {
         setGoing(false)
       }
     }
-  if (!list.length)
-    return h('div', { className: 'st-none' }, h(History, { size: 22, strokeWidth: 1.6 }), h('b', null, said.steps), h('span', null, said.stepsHint))
+  if (!list.length) return h('div', { className: 'st-none' }, glyph(History, 22), h('b', null, said.steps), h('span', null, said.stepsHint))
   const row = (key, label, time, index) =>
     h(
       'div',

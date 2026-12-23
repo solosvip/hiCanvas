@@ -1,23 +1,23 @@
 /* The drawer: what is on the board, and what was done to it. */
 .st-drawer {
   position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  z-index: 25;
+  top: var(--spacing-none);
+  bottom: var(--spacing-none);
+  left: var(--spacing-none);
+  z-index: var(--st-layer-drawer);
   display: flex;
   flex-direction: column;
   width: var(--st-drawer);
-  padding-top: 56px;
+  padding-top: var(--st-head);
   background: var(--st-surface);
-  box-shadow: 1px 0 0 var(--st-line);
+  box-shadow: var(--st-rim-panel);
   transition: transform var(--st-slow) var(--st-ease);
 }
 
 /* As the conversation at the right (agent.css). */
 .st-drawer[data-shut] {
   visibility: hidden;
-  transform: translateX(calc(-100% - 1px));
+  transform: translateX(calc(-100% - var(--spacing-ui-pixel)));
   transition:
     transform var(--st-slow) var(--st-ease),
     visibility 0s var(--st-slow);
@@ -26,45 +26,34 @@
 .st-drawer-head {
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding: 0 8px 8px 12px;
+  gap: var(--spacing-xs);
+  padding: var(--spacing-none) var(--spacing-sm) var(--spacing-sm) var(--spacing-md);
 }
 
 .st-drawer-head .st-segments {
-  flex: 1;
+  flex: auto;
 }
 
 .st-drawer-find {
-  position: relative;
-  padding: 0 12px 8px;
-}
-
-.st-drawer-find > svg {
-  position: absolute;
-  top: 10px;
-  left: 21px;
-  color: var(--st-ink-3);
-  pointer-events: none;
-}
-
-.st-drawer-find .st-field {
-  padding-left: 31px;
+  flex: none;
+  margin: var(--spacing-none) var(--spacing-md) var(--spacing-sm);
 }
 
 .st-rows {
-  flex: 1;
-  min-height: 0;
-  padding: 0 8px 16px;
+  flex: auto;
+  min-height: var(--spacing-none);
+  padding: var(--spacing-none) var(--spacing-sm) var(--spacing-lg);
 }
 
 .st-row {
+  --at: calc(var(--gutter, var(--st-gap-words)) + var(--depth, 0) * var(--spacing-lg));
   position: relative;
   display: flex;
   align-items: center;
-  gap: 8px;
-  height: 34px;
-  padding: 0 4px 0 calc(var(--gutter, 6px) + var(--depth, 0) * 16px);
-  border-radius: 9px;
+  gap: var(--spacing-sm);
+  height: var(--st-row);
+  padding: var(--spacing-none) var(--spacing-xs) var(--spacing-none) var(--at);
+  border-radius: var(--radius-md);
   outline: none;
   cursor: default;
   user-select: none;
@@ -82,30 +71,35 @@
 }
 
 .st-row[data-faint] > :is(.st-thumb, .st-row-name) {
-  opacity: 0.42;
+  opacity: var(--st-half);
 }
 
 .ui-focus-rings .st-row:focus-visible {
-  box-shadow: inset 0 0 0 2px var(--st-brand);
+  box-shadow: var(--st-ring-in);
 }
 
 /* With something to fold in the list every row leaves room for the arrow, so that the pictures stand in line. */
 .st-rows[data-folds] {
-  --gutter: 22px;
+  --gutter: calc(var(--st-gap-tight) + var(--st-fold) + var(--st-gap-tight));
 }
 
 .st-row-fold {
   position: absolute;
-  left: calc(3px + var(--depth, 0) * 16px);
+  left: calc(var(--at) - var(--st-fold) - var(--st-gap-tight));
   display: grid;
   place-items: center;
-  width: 18px;
-  height: 24px;
-  padding: 0;
-  border: 0;
+  width: var(--st-fold);
+  height: var(--st-tiny);
+  padding: var(--spacing-none);
+  border: none;
+  border-radius: var(--radius-sm);
   background: none;
   color: var(--st-ink-3);
   cursor: pointer;
+}
+
+.st-row-fold:hover {
+  color: var(--st-ink);
 }
 
 .st-row-fold > svg {
@@ -120,20 +114,20 @@
   display: grid;
   flex: none;
   place-items: center;
-  width: 22px;
-  height: 22px;
+  width: var(--st-thumb);
+  height: var(--st-thumb);
   overflow: hidden;
-  border-radius: 5px;
-  background: var(--st-sunk) center / cover no-repeat;
+  border-radius: var(--st-round-thumb);
+  background-color: var(--st-sunk);
   color: var(--st-ink-2);
 }
 
 .st-thumb[data-picture] {
-  box-shadow: inset 0 0 0 1px #0000001a;
+  box-shadow: var(--st-rim-picture);
 }
 
 .st-row-name {
-  flex: 1;
+  flex: auto;
 }
 
 .st-row-tools {
@@ -151,42 +145,42 @@
 }
 
 .st-row-tools .st-btn {
-  min-width: 24px;
-  width: 24px;
-  height: 24px;
-  border-radius: 7px;
+  min-width: var(--spacing-none);
+  width: var(--st-tiny);
+  height: var(--st-tiny);
+  border-radius: var(--radius-sm);
 }
 
 .st-row-input {
-  flex: 1;
-  min-width: 0;
-  height: 26px;
-  padding: 0 6px;
-  margin-left: -6px;
-  border: 0;
-  border-radius: 7px;
+  flex: auto;
+  min-width: var(--spacing-none);
+  height: var(--st-small);
+  padding: var(--spacing-none) var(--st-gap-words);
+  margin-left: calc(-1 * var(--st-gap-words));
+  border: none;
+  border-radius: var(--radius-sm);
   outline: none;
   background: var(--st-surface);
-  box-shadow: inset 0 0 0 1.5px var(--st-brand);
+  box-shadow: var(--st-rim-on);
 }
 
 .st-drop-line {
   position: absolute;
-  right: 6px;
-  left: calc(var(--gutter, 6px) + var(--depth, 0) * 16px);
-  height: 2px;
-  border-radius: 1px;
+  right: var(--st-gap-words);
+  left: var(--at);
+  height: var(--st-gap-tight);
+  border-radius: var(--radius-full);
   background: var(--st-brand);
   pointer-events: none;
 }
 
 .st-row[data-drop="into"] {
-  box-shadow: inset 0 0 0 1.5px var(--st-brand);
+  box-shadow: var(--st-rim-on);
 }
 
 .st-step {
-  gap: 10px;
-  padding-left: 8px;
+  gap: var(--st-gap-row);
+  padding-left: var(--spacing-sm);
   cursor: pointer;
 }
 
@@ -196,43 +190,43 @@
 
 .st-step time {
   margin-left: auto;
-  padding-right: 6px;
+  padding-right: var(--st-gap-words);
   color: var(--st-ink-3);
-  font-size: 12px;
+  font-size: var(--st-text-small);
   font-variant-numeric: tabular-nums;
 }
 
 .st-step::before {
   content: "";
   flex: none;
-  width: 7px;
-  height: 7px;
-  margin: 0 5px;
-  border-radius: 50%;
-  box-shadow: inset 0 0 0 1.5px var(--st-ink-3);
+  width: var(--st-step);
+  height: var(--st-step);
+  margin: var(--spacing-none) var(--spacing-xs);
+  border-radius: var(--radius-full);
+  box-shadow: var(--st-rim-step);
 }
 
 .st-step[aria-current="step"]::before {
   background: var(--st-brand);
-  box-shadow: 0 0 0 3px var(--st-brand-soft);
+  box-shadow: var(--st-halo);
 }
 
+/* Nothing to list yet: what would be here, and how it comes. */
 .st-none {
   display: grid;
   justify-items: center;
-  gap: 4px;
-  padding: 48px 24px;
+  gap: var(--spacing-xs);
+  padding: var(--st-gap-none) var(--spacing-xl);
   color: var(--st-ink-3);
   text-align: center;
 }
 
 .st-none > svg {
-  margin-bottom: 6px;
+  margin-bottom: var(--st-gap-words);
 }
 
 .st-none b {
   color: var(--st-ink-2);
-  font-weight: 500;
 }
 
 .st-none span {

@@ -2,7 +2,7 @@ import { createElement as h, useState } from 'react'
 import { useValue } from '@tldraw/state-react'
 import { ArrowDownToLine, Copy, Images, PenLine, Plus, Search, SquarePlus, Trash2 } from 'lucide-react'
 import { Export } from './export-dialog.js'
-import { Button, Look, NameField, Segments } from './parts.js'
+import { Button, Look, NameField, Segments, glyph } from './parts.js'
 import { Settings } from './settings.js'
 import { Shortcuts } from './shortcuts.js'
 import { copyBoard, create, removeBoard } from './top-bar.js'
@@ -54,7 +54,7 @@ function Library({ studio, board, shut }) {
       h(
         'div',
         { className: 'st-find' },
-        h(Search, { size: 14, strokeWidth: 2 }),
+        glyph(Search, 14),
         h('input', {
           className: 'st-field',
           role: 'searchbox',
@@ -102,7 +102,7 @@ function Library({ studio, board, shut }) {
       : h(
           'div',
           { className: 'st-none' },
-          h(Images, { size: 24, strokeWidth: 1.6 }),
+          glyph(Images, 22),
           h('b', null, asked || which !== 'all' ? said.missing : said.none),
           !asked && which === 'all' && h('span', null, said.noneHint),
         ),
@@ -133,7 +133,7 @@ function Boards({ studio, board, shut }) {
               void create(host)
             },
           },
-          h(Plus, { size: 22, strokeWidth: 1.6 }),
+          glyph(Plus, 22),
           said.new,
         ),
       ),
