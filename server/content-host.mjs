@@ -3,6 +3,7 @@ import { createServer } from 'node:http'
 import { randomBytes, timingSafeEqual } from 'node:crypto'
 import {readChannelAssets} from './content-channel-assets.mjs'
 import {createGistPublication} from './content-gist.mjs'
+import {contentDefaults} from './content-defaults.mjs'
 import { serviceError } from './words.mjs'
 
 // Read-only, disposable publications; no canvas API, file system or network proxy.
@@ -41,7 +42,7 @@ export function createContentHost({now=Date.now,ttl=30*60*1000,maxHtmlBytes=5*10
     }
     return instance
   }
-  async function registerPublication({html,parentOrigin,context={},publication}) {
+  async function registerPublication({html,parentOrigin,context={},publication,language}) {
       if(publication)html=publication.files.get(publication.path).bytes.toString('utf8')
       if(typeof html!=='string'||!html.trim())throw serviceError('content.htmlNeeded')
       if(Buffer.byteLength(html)>maxHtmlBytes)throw serviceError('content.htmlTooLarge',[],413)
@@ -71,7 +72,8 @@ export function createContentHost({now=Date.now,ttl=30*60*1000,maxHtmlBytes=5*10
       const source=prefix+'bootstrap.js?instance='+id+'&parent='+encodeURIComponent(parentOrigin)
       const script=`<script type="module" src="${source}"></script>`
       const original=document.bytes.toString('utf8')
-      const injected=/^\s*<!doctype[^>]*>/i.test(original)?original.replace(/^(\s*<!doctype[^>]*>)/i,'$1'+script):script+original
+      const first=script+contentDefaults(original,language)
+      const injected=/^\s*<!doctype[^>]*>/i.test(original)?original.replace(/^(\s*<!doctype[^>]*>)/i,'$1'+first):first+original
       files.set(prepared.path,{...document,bytes:Buffer.from(injected)})
       }
       // User-content quota is unchanged. The finite bridge is shared host code.
@@ -82,7 +84,8 @@ export function createContentHost({now=Date.now,ttl=30*60*1000,maxHtmlBytes=5*10
   }
   return {
     info,
-    register({html,parentOrigin,...context}){return registerPublication({html,parentOrigin,context})},
+    // `language`: the 界面语言 of the page that shows it.
+    register({html,parentOrigin,language,...context}){return registerPublication({html,parentOrigin,context,language})},
     // `language`: the one the page's words are in (content-gist.mjs).
     async registerGist(options){
       const allowed=['gistId','parentOrigin','language']
