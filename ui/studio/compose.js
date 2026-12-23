@@ -193,6 +193,8 @@ export function Compose({ studio, only, hint = said.hint, foot, onSent }) {
         block = node && box.current.blocks.get(node.dataset.key)
       if (!block) return
       peek.out()
+      // What is written next goes on behind it, not where the browser puts the caret.
+      box.current.behind(node.dataset.key)
       const root = node.closest('.st-root').getBoundingClientRect(),
         { left, top, width, height } = node.getBoundingClientRect()
       if (block.kind === 'mark') studio.openMarkMenu(block.id, { left: left - root.left, top: top - root.top, width, height })
@@ -229,6 +231,8 @@ export function Compose({ studio, only, hint = said.hint, foot, onSent }) {
         'data-hint': hint,
         'data-small': only ? '' : undefined,
         spellCheck: false,
+        // Written on with a mark's menu still open: the menu is out of the way.
+        onInput: () => studio.shutMarkMenu?.(),
         ...on,
       }),
       h(
@@ -411,7 +415,7 @@ function Foot({ studio, write }) {
     h(Button, { icon: Lightbulb, label: said.deep, size: 'small', quiet: true, on: deep, onClick: () => agent.set({ deep: !deep }) }),
     h(
       Menu,
-      { ...low, className: 'st-rich', trigger: h(Button, { label: said.model, size: 'small', quiet: true, caret: true }, using.name) },
+      { ...low, align: 'end', className: 'st-rich', trigger: h(Button, { label: said.model, size: 'small', quiet: true, caret: true }, using.name) },
       models.map(one =>
         h(Row, {
           key: one.id,

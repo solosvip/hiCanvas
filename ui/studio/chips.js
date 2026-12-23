@@ -111,6 +111,7 @@ export function MarkMenu({ studio }) {
       setOpen({ id, box, others: marks.known(id)?.others ?? [] })
       void marks.lookup(id).then(found => setOpen(now => (now?.id === id ? { ...now, others: found?.others ?? [] } : now)))
     }
+    studio.shutMarkMenu = () => setOpen(null)
   }, [studio])
   // Shut, the keys are back where they were: on the seal, in the message.
   useEffect(() => {

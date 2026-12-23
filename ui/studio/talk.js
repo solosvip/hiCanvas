@@ -174,7 +174,7 @@ function Said({ message, studio }) {
 
 function Reply({ message, studio, onSize }) {
   const { agent } = studio,
-    { id, state, steps = [], text, results = [], next = [], kind, liked } = message,
+    { id, state, steps = [], text, results = [], next = [], about, kind, liked } = message,
     [open, setOpen] = useState(false),
     [copied, setCopied] = useState(false)
   const going = state === 'working',
@@ -320,11 +320,10 @@ function Reply({ message, studio, onSize }) {
               className: 'st-idea st-focus',
               style: { '--i': i },
               onClick: () => {
-                const about = results[0] && studio.here().picture(results.at(-1).shapeId)
-                void studio.send(
-                  about ? [{ picture: { shapeId: about.id, name: about.name, src: about.src } }, { text: ` ${idea}` }] : [{ text: idea }],
-                  { chosen: about ? [about.id] : [] },
-                )
+                const one = studio.here().picture(results.at(-1)?.shapeId ?? about)
+                void studio.send(one ? [{ picture: { shapeId: one.id, name: one.name, src: one.src } }, { text: ` ${idea}` }] : [{ text: idea }], {
+                  chosen: one ? [one.id] : [],
+                })
               },
             },
             idea,
@@ -395,7 +394,7 @@ function Result({ one, studio, small, onSize }) {
     h(
       'button',
       { type: 'button', className: 'st-result-picture', onClick: find, 'aria-label': said.locateNamed(one.name) },
-      h('img', { src: one.src, alt: one.name, draggable: false, onLoad: onSize }),
+      h('img', { src: one.src, alt: one.name, width: Math.round(one.w), height: Math.round(one.h), draggable: false, onLoad: onSize }),
       one.fromSrc && h('img', { src: one.fromSrc, alt: '', draggable: false }),
       before && h('span', { className: 'st-result-tag' }, said.before),
     ),

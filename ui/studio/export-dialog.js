@@ -57,7 +57,17 @@ export function Export({ studio, board, open, shut }) {
         'div',
         null,
         said.what,
-        h(Segments, { label: said.what, options: [['all', said.all], ...(some ? [['chosen', said.chosen]] : [])], value: what, onPick: setWhat }),
+        some
+          ? h(Segments, {
+              label: said.what,
+              options: [
+                ['all', said.all],
+                ['chosen', said.chosen],
+              ],
+              value: what,
+              onPick: setWhat,
+            })
+          : h('span', null, said.all),
       ),
       many &&
         h(

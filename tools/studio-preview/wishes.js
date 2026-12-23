@@ -96,6 +96,11 @@ function local(text, size) {
   return found
 }
 
+// Asked, not told. A wish in the shape of a question (能不能换成夜景？) stays a wish.
+const asking = /什么|为啥|哪[一张个里处种]|谁|多少|多大|几[张个种处]|怎么样|是不是|有没有|好看吗|合适吗/,
+  wishing = /把|换[成个一]|改[成一下得]|去掉|加[点上个一层]|变[成得]|[做画出来][一两三四几]|生成|能不能|可不可以|帮我|给我/
+const isQuestion = line => /[?？吗呢]\s*$/.test(line) && asking.test(line) && !wishing.test(line)
+
 // `partsOf(shapeId)` gives a picture's parts by name; `chosen` the pictures the message goes with when it names none.
 export async function readWishes(message, { partsOf, chosen, names }) {
   const refs = [],
@@ -104,6 +109,7 @@ export async function readWishes(message, { partsOf, chosen, names }) {
     pictures = [...new Set([...refs.map(ref => (ref.mark ?? ref.picture)?.shapeId).filter(Boolean)])]
   const named = names.filter(({ name }) => name && line.includes(name)).map(({ id }) => id)
   const targets = pictures.length ? pictures : named.length ? named : chosen
+  if (isQuestion(line)) return { make: null, tasks: [], targets: targets.length ? targets : names.map(({ id }) => id) }
   const task = id => {
     if (!tasks.has(id)) tasks.set(id, { shapeId: id, wish: {}, says: [], count: 1 })
     return tasks.get(id)

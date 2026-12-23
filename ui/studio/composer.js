@@ -10,6 +10,7 @@ export function createComposer(element, { draw, onChange, onKey, onGone, onTypin
   const blocks = new Map(),
     places = new Map()
   let composing = false,
+    writing = false,
     past = [],
     future = [],
     stamp = 0,
@@ -63,7 +64,8 @@ export function createComposer(element, { draw, onChange, onKey, onGone, onTypin
     }
     return [element, element.childNodes.length]
   }
-  const mine = () => document.activeElement === element
+  // Words may come in while a menu has the keys: then too the caret is this box's.
+  const mine = () => writing || document.activeElement === element
   const place = index => {
     if (mine()) view.getSelection().collapse(...locate(index))
   }
@@ -333,9 +335,11 @@ export function createComposer(element, { draw, onChange, onKey, onGone, onTypin
     },
     input() {
       if (!composing) {
+        writing = true
         tidy()
         tell()
         toCaret()
+        writing = false
       } else {
         element.removeAttribute('data-empty')
         query()
@@ -424,6 +428,11 @@ export function createComposer(element, { draw, onChange, onKey, onGone, onTypin
       element.focus({ preventScroll: true })
       if (end || !was) place(length())
       toCaret()
+    },
+    // The caret right behind a block.
+    behind(name) {
+      element.focus({ preventScroll: true })
+      place((places.get(name) ?? length()) + 1)
     },
     dispose() {
       for (const [type, listener] of Object.entries(listeners)) element.removeEventListener(type, listener)

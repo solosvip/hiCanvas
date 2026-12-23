@@ -1,4 +1,5 @@
 import { atom } from '@tldraw/state'
+import { answerTo, suggestions } from './answers.js'
 import { createMakers } from './makers.js'
 import { fresh, readWishes, variants } from './wishes.js'
 
@@ -112,6 +113,10 @@ export function createAgent({ pictures, board, library, speed = 1 }) {
       const picture = here.picture(shapeId)
       return picture ? pictures.parts(picture.src) : []
     }
+    const sizeOf = shapeId => {
+      const { w, h } = pictures.info(here.picture(shapeId)?.src) ?? here.picture(shapeId)
+      return `${Math.round(w)} × ${Math.round(h)}`
+    }
     try {
       if (!ready(state.get().model)) {
         await step(chatId, id, ['正在连接模型', '连接模型'], 700, signal)
@@ -126,7 +131,8 @@ export function createAgent({ pictures, board, library, speed = 1 }) {
         .map(name => `「${name}」`)
         .join('')}${seen.length > 3 ? ` 等 ${seen.length} 张` : ''}`
       if (seen.length) await step(chatId, id, [`正在看${about}`, `看了${about}`], 850, signal)
-      if (request.mode === 'ask' || (!asked.make && !asked.tasks.length)) return await answer(chatId, id, request, asked, { nameOf, partsOf }, signal)
+      if (request.mode === 'ask' || (!asked.make && !asked.tasks.length))
+        return await answer(chatId, id, request, asked, { nameOf, partsOf, sizeOf }, signal)
       const jobs = asked.make ? newOnes(asked.make) : asked.tasks.flatMap(task => changed(task, here))
       if (asked.tasks.length && asked.tasks.some(task => task.says.length))
         await step(chatId, id, ['正在想怎么改', `想好了，要改 ${asked.tasks.reduce((sum, task) => sum + task.says.length, 0)} 处`], 800, signal)
@@ -316,45 +322,25 @@ export function createAgent({ pictures, board, library, speed = 1 }) {
     })
   }
 
-  // 只聊: what is in the picture, or what it did not make out, with things it can do.
-  async function answer(chatId, id, request, asked, { nameOf, partsOf }, signal) {
-    const shapeId = asked.targets?.[0],
-      parts = shapeId ? [...new Set((await partsOf(shapeId)).map(part => part.name))] : []
+  // Nothing to be done: said in words (answers.js), a few at a time.
+  async function answer(chatId, id, request, asked, ways, signal) {
     await wait(500 * speed, signal)
-    const words = request.parts
-        .map(part => part.text ?? '')
-        .join('')
-        .trim(),
-      marks = request.parts.map(part => part.mark).filter(Boolean)
-    const text = !shapeId
-      ? '画板上还没有图。放一张进来，或者直接告诉我想要什么样的画面，我来画第一张。'
-      : request.mode === 'ask'
-        ? `「${nameOf(shapeId)}」里能认出 ${parts.length || 1} 处：${parts.join('、') || '整张图'}。现在是「只聊」，我不会动画板；要改的话换成「智能体」再说一遍。`
-        : marks.length && !words
-          ? `看到你标了 ${marks.map(mark => `${mark.n} ${mark.name}`).join('、')}。想怎么改？可以说放大、换颜色、去掉，或者改成别的。`
-          : `这句我没听出要改什么。可以点图上的某一处，再说「放大」「换成红色」「去掉」这类话。`
+    const { text, next, about } = await answerTo({
+      ...ways,
+      line: request.parts.map(part => part.text ?? '').join(''),
+      targets: asked.targets ?? [],
+      talkOnly: request.mode === 'ask',
+      wished: Boolean(asked.make || asked.tasks.length),
+      marks: request.parts.map(part => part.mark).filter(Boolean),
+    })
     let shown = ''
     for (const piece of text.match(/.{1,6}/gsu)) {
       shown += piece
       setMessage(chatId, id, { text: shown })
       await wait(34 * speed, signal)
     }
-    setMessage(chatId, id, message => ({
-      state: 'done',
-      steps: message.steps.map(one => ({ ...one, state: 'done' })),
-      next: shapeId ? suggestions(parts) : ['做一张冬天的海报', '画一张白露'],
-    }))
+    setMessage(chatId, id, message => ({ state: 'done', steps: message.steps.map(one => ({ ...one, state: 'done' })), next, about }))
   }
-  const suggestions = parts =>
-    [
-      parts.includes('标题') && '把标题放大 20%',
-      parts.includes('太阳') ? '把太阳换成月亮' : parts.includes('月亮') && '把月亮换成太阳',
-      '换成夜景',
-      '下点雪',
-      '来三个方向',
-    ]
-      .filter(Boolean)
-      .slice(0, 3)
   function told(asked, results, nameOf) {
     if (asked.make) return results.length > 1 ? `画了 ${results.length} 张，都放在画板上了。` : `画好了「${results[0].name}」，放在画板上。`
     const [first] = asked.tasks,
