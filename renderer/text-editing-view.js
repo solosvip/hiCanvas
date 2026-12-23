@@ -39,7 +39,7 @@ export function createTextEditingView(element, store, callbacks = {}, theme = 'l
     toolbar.detach()
     try { previous.editor?.destroy() }
     finally {
-      previous.node.remove()
+      previous.layer.remove()
       if (focused) { element.focus({ preventScroll: true }); callbacks.onInputContext?.({ owner: 'canvas' }) }
     }
   }
@@ -87,8 +87,13 @@ export function createTextEditingView(element, store, callbacks = {}, theme = 'l
     const boardPress = callbacks.isBoardPress ?? (event => event.button === 2)
     for (const type of ['pointerdown', 'pointerup']) node.addEventListener(type, event => { if (!boardPress(event)) event.stopPropagation() })
     node.addEventListener('wheel', event => event.stopPropagation())
-    element.append(node)
-    const view = current = { id: value.id, epoch: value.epoch, kind: value.kind, node, editor: null, shape: store.get(value.id) }
+    // Over the board WebKit gives the words a layer of their own. One that is magnified it draws at 100% first, and they
+    // are soft (#878): so the layer is this, which is not, and they are drawn in it as large as they show.
+    const layer = doc.createElement('div')
+    Object.assign(layer.style, { position: 'absolute', left: 'var(--spacing-none)', top: 'var(--spacing-none)', transform: 'translate3d(0,0,0)' })
+    layer.append(node)
+    element.append(layer)
+    const view = current = { id: value.id, epoch: value.epoch, kind: value.kind, node, layer, editor: null, shape: store.get(value.id) }
     // The lines are read again once composing is over: the editor takes a moment to close it.
     node.addEventListener('compositionend', () => setTimeout(() => { if (current === view && view.description) update(view.description, view.camera) }, 50))
     const selection = editor => ({ from: editor.state.selection.from, to: editor.state.selection.to })

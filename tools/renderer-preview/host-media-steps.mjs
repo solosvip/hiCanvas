@@ -120,7 +120,8 @@ export async function rightPresses({ page, run, until, wait, api, beside, settle
   await settle()
   report.pressedOn = await run(`document.elementFromPoint(${middle}).closest('[data-canvas-input-owner]')?.dataset.canvasInputOwner`)
   await click(middle, 'right')
-  report.editing = await editing()
+  // The writing ends once what was typed is saved, on a busy machine later than two frames.
+  report.editing = await until(editing, on => !on, '右键后写完')
   const words = async () => JSON.stringify((await api('/api/canvas')).snapshot.store['shape:c'].props.richText)
   report.words = (await until(words, text => text.includes('Hi'), '写的字存下')).match(/Hix?/)[0]
   report.selected = await chosen()

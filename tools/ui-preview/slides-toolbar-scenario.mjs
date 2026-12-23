@@ -99,8 +99,8 @@ const catchSaves = () => {
   return true
 }
 
-export async function readSlidesToolbar(driver, { theme = 'light' } = {}) {
-  const r = {}, { read, steps, key, choose, press } = toolbarSteps(driver), page = expression => readPageToolbarPage(driver, expression)
+export async function readSlidesToolbar(driver, { theme = 'light', stage }) {
+  const r = {}, s = toolbarSteps(driver), { steps } = s, page = expression => readPageToolbarPage(driver, expression)
   const button = () => page('t => t.button()'), menu = () => page('t => t.menu()')
   const pressExport = async () => { await driver.click(...centre(await page('t => t.trigger()'))); await driver.wait(300); await still(driver) }
   const rowAt = words => appeared(driver, () => driver.run(`(e => e && (r => [r.x + r.width / 2, r.y + r.height / 2])(e.getBoundingClientRect()))(
@@ -131,7 +131,11 @@ export async function readSlidesToolbar(driver, { theme = 'light' } = {}) {
     return { seen, again, saves: await saves(), failure: await page('t => t.failure()') }
   }
   await steps.start(theme, away); await still(driver)
+  await slidesToolbarStages[stage].walk(r, driver, { ...s, page, button, menu, pressExport, rowAt, exported })
+  return JSON.parse(JSON.stringify(r).replaceAll(/tool\.cowart-export-slides-shape:[\w-]+/g, 'tool.cowart-export-slides'))
+}
 
+async function readExports(r, driver, { read, steps, choose, button, menu, pressExport, rowAt, exported, page }) {
   // The set chosen: the toolbar, 导出 and the hint over it.
   await choose(full); await steps.move(away); await still(driver)
   r.bar = await read('t => t.bar()')
@@ -150,9 +154,11 @@ export async function readSlidesToolbar(driver, { theme = 'light' } = {}) {
   await steps.move(away); await still(driver)
   r.image = await exported('导出为图片')
   r.html = await exported('导出为 HTML')
+}
 
+async function readEmptyAndNotes(r, driver, { read, steps, key, choose, press, button, menu, pressExport }) {
   // The empty set: 导出 greyed; pressed, nothing opens.
-  await choose(away); await choose(empty); await steps.move(away); await still(driver)
+  await choose(empty); await steps.move(away); await still(driver)
   r.empty = { bar: await read('t => t.bar()'), looks: await read('t => t.looks()'), button: await button() }
   await pressExport()
   r.empty.pressed = [await menu(), await button()]
@@ -172,7 +178,11 @@ export async function readSlidesToolbar(driver, { theme = 'light' } = {}) {
   await key('Escape')
   r.locked.bar = await read('t => t.bar()')
   r.locked.button = await button()
-  return JSON.parse(JSON.stringify(r).replaceAll(/tool\.cowart-export-slides-shape:[\w-]+/g, 'tool.cowart-export-slides'))
+}
+
+export const slidesToolbarStages = {
+  exports: { seconds: 10, walk: readExports, gives: ['bar', 'looks', 'button', 'hint', 'open', 'again', 'image', 'html'] },
+  notes: { seconds: 14, walk: readEmptyAndNotes, gives: ['empty', 'annotation', 'locked'] },
 }
 
 // What is left out of the comparison on purpose (readings-parts.mjs), in the old one's readings: as the

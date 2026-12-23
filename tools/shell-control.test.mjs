@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
-import { controlMarker, controlPort, holdControlPort, lineReader, opaqueMethod, shellRecord } from './shell-control.mjs'
+import { controlMarker, controlPort, holdControlPort, lineReader, makeApp, opaqueMethod, shellRecord } from './shell-control.mjs'
 
 // The Swift shell's control port for the checks (#621): in the development build only, never in what
 // packing ships, and its lines read whole however they arrive.
@@ -80,4 +80,9 @@ test('外壳跑过什么：等外壳的 Node 助手写下它的执行记录，�
   await assert.rejects(record.settled(50), /Node 助手 50 毫秒内没写下执行记录/)
   writeFileSync(join(nodes, 'coverage-123-1-0.json'), '{}')
   await record.settled(50)
+})
+
+test('外壳趁服务还在起先打包：没打成的话照原话报出来，不会当成打好了', { skip: process.platform === 'darwin' && '在 Mac 上会真去编译外壳' }, async () => {
+  const app = join(tmpdir(), 'hicanvas-no-shell.app')
+  await assert.rejects(makeApp({ app, environment: {} }), /Swift 外壳只在 Mac 上构建/)
 })

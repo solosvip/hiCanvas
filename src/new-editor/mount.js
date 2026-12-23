@@ -1,7 +1,7 @@
 import { createElement as h } from 'react'
 import { computed, react } from '@tldraw/state'
 import { createEditorSession, createCanvasInteraction, canvasToolRegistry } from '../../engine/index.js'
-import { mountCanvasRenderer, mountSlidePage, prepareCanvasFonts, loadGeneratedFrame, measureFrameTitle } from '../../renderer/index.js'
+import { mountCanvasRenderer, mountSlidePage, prepareCanvasFonts, checkTextCalibration, loadGeneratedFrame, measureFrameTitle } from '../../renderer/index.js'
 import { describeService } from '../../server/words.mjs'
 import { mountCanvasUi } from '../../ui/index.js'
 import { mountMinimalUi } from '../../ui/minimal/index.js'
@@ -231,6 +231,7 @@ export async function mountNewEditor(host, {
     sideState = keepSideState({ interaction, store: session.store, channel, pageId, keepView: savedView.unread, onStatus: saveGuard.report })
     disposers.push(() => sideState.stop())
     canvas.focus({ preventScroll: true })
+    void checkTextCalibration(document)
     return dispose
   } catch (error) {
     dispose()

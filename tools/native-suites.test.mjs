@@ -18,25 +18,25 @@ const priority = [
 ]
 // Those without an address are made of stages, each of which opens a board of its own (#883).
 const contracts = [
-  ['resourceConflictsOnly', 'resource-conflicts', 'gallery=image-import&edgeScrolling=0&reduceMotion=1&resourceConflicts=1', [['resourceConflicts']]],
-  ['shapeLinksOnly', 'shape-links', 'gallery=shape-links&edgeScrolling=0', [['shapeLinks']]],
-  ['embedsOnly', 'embeds', 'gallery=embed-editing&edgeScrolling=0', [['embeds']]],
+  ['resourceConflictsOnly', 'resource-conflicts', null, [['resourceConflicts']]],
+  ['shapeLinksOnly', 'shape-links', null, [['shapeLinks']]],
+  ['embedsOnly', 'embeds', null, [['embeds']]],
   ['focusOnly', 'focus-keys', null, [['focus']], ['runtime', 'sourceHash']],
   ['slidesOnly', 'slides', 'gallery=slides&edgeScrolling=0', [['slides', 'guards']], ['runtime', 'sourceHash']],
   ['framesOnly', 'frames', null, [['frames']]],
   ['imagesOnly', 'image-import', 'gallery=image-import&edgeScrolling=0', [['images'], ['svg', 'svgSecurity'], ['mediaCleanup']]],
   ['videosOnly', 'videos', 'gallery=videos&edgeScrolling=0', [['videos'], ['mediaCleanup'], ['bands']]],
   ['snappingOnly', 'snapping', null, [['snapping']]],
-  ['notesOnly', 'note-editing', 'gallery=note-editing&edgeScrolling=0', [['notes']]],
+  ['notesOnly', 'note-editing', null, [['notes']]],
   ['connectionsOnly', 'connection-editing', null, [['connections'], ['targets'], ['places'], ['elbow']]],
   ['textEditingOnly', 'text-editing', null, [['textEditing'], ['richText']]],
-  ['textFormatOnly', 'text-format', 'gallery=text-format&edgeScrolling=0', [['textFormat']]],
+  ['textFormatOnly', 'text-format', null, [['textFormat']]],
   ['typingOnly', 'typing', null, [['reclick'], ['typingPress']]],
   ['commandOnly', 'command', null, [['command']]],
   ['themeOnly', 'theme', null, [['theme']]],
   ['detailsOnly', 'details', null, [['details']]],
   ['outlinesOnly', 'outlines', null, [['outlines'], ['hints'], ['crop']]],
-  ['actionsOnly', 'selection-actions', 'gallery=selection-actions&edgeScrolling=0&reduceMotion=1', [['actions'], ['duplicates']]],
+  ['actionsOnly', 'selection-actions', null, [['actions'], ['duplicates']]],
   ['lasersOnly', 'laser', null, [['laser']], ['runtime', 'sourceHash']],
   ['erasersOnly', 'eraser', 'gallery=eraser&edgeScrolling=0', [['eraser']]],
   ['drawOnly', 'draw-input', 'gallery=draw-input', [['draw']]],
@@ -181,9 +181,12 @@ test('一段一段的专项不先开画板，由各段自己开；段经 stage �
   const whole = await walk()
   assert.equal(await whole.run, true)
   assert.deepEqual([whole.went, whole.f.events.map(([name]) => name)], [['甲', '乙', '丙'], ['create']])
+  // The report says how many stages there are and how many of them ran, for the check to hold its own count against.
+  assert.deepEqual((await whole.f.report()).stages, { asked: 3, ran: 3 })
   const second = await walk('2/2')
   await second.run
-  assert.deepEqual([second.went, (await second.f.report()).samples.length], [['乙'], 2])
+  const { samples, stages } = await second.f.report()
+  assert.deepEqual([second.went, samples.length, stages], [['乙'], 2, { asked: 3, ran: 1 }])
   const idle = await walk('4/4')
   await assert.rejects(idle.run, /fixture 只有 3 段，分成 4 份，第 4 份什么都没跑。/)
   await assert.rejects(idle.f.report, { code: 'ENOENT' })

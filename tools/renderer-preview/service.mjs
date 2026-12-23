@@ -12,13 +12,14 @@ import { createSlidesFixture, slidesFixtureCases } from './slides-fixture.js'
 import { createFlattenFixture, flattenFixtureCases } from './flatten-fixture.js'
 import { createBookmarkMediaFixture, createBookmarkMediaBoundary } from './bookmark-media-fixtures.mjs'
 import { listen, pageAnswers, shut } from '../page-server.mjs'
+import { mayListen } from './native-lane.mjs'
 import { fontWarningPath, takeFontWarning } from './font-warning.mjs'
 
 const root = fileURLToPath(new URL('../../', import.meta.url))
 // Separate development host: production service and user data are never used.
 // A browser reload preserves records on disk. Undo/redo reuse the #82 host routes and actor-owned history.
 export async function startInteractionPreview({ port = 0, dataDir = resolve(root, '.scratch/interaction-preview'), watch = true } = {}) {
-  if (port !== 0 && (!Number.isInteger(port) || port < 43300 || port > 65535)) throw new Error('隔离预览端口须在 43300–65535。')
+  if (!mayListen(port)) throw new Error('隔离预览端口须在 43300–65535。')
   const base = await scratchPath(dataDir, root)
   const paths = { PROJECT_DIR: base, CANVAS_DIR: join(base, 'canvas'), SETTINGS_DIR: join(base, 'settings'), DESKTOP_CONFIG_DIR: join(base, 'desktop-config') }
   for (const [key, path] of Object.entries(paths)) {

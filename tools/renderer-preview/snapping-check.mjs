@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { startRendererPreview } from '../renderer-preview.mjs'
 import { partFolder } from './native-part.mjs'
-import { runWebKitSuite } from './webkit-suite.mjs'
+import { runWebKitSuite } from './webkit-process.mjs'
 
 // Snapping to objects, gaps and the grid while dragging, in WebKit (#622).
 const root = fileURLToPath(new URL('../../', import.meta.url)), output = partFolder(join(root, '.scratch/snapping-smoke'))

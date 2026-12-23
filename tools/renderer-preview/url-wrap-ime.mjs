@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 
 // #730 in the Swift shell, with the system's own input method, which Playwright's WebKit has not:
 // words composed on either side of a line-break hint, at the two ends of a wrapped address. Run by
-// ./shell-input-check.mjs before anything else, on a note of its own that it takes away again.
+// ./shell-key-steps.mjs early on, on a note of its own that it takes away again.
 const ADDRESS = 'https://example.com/articles/canvas-guide'
 // The first line of the address in a note is `https://`: the hint there is at position 9.
 const COMPOSED = 'https://你example.com/articles/canvas-guide'

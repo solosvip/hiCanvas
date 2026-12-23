@@ -16,7 +16,10 @@ import { holdMachine, localConfig, whileLocked } from './native-lease.mjs'
 import { coverageStore, fingerprint, keepRecord, markFull, readCoverage, recordingEnv, recordPath } from './native-coverage.mjs'
 import { recordSlot, saveRecord, snapshot } from './native-coverage.mjs'
 import { selectChecks } from './native-select.mjs'
+import { selectLater } from './native-later.mjs'
 import { cloudRules } from './native-select-rules.mjs'
+import { haveCommits } from './record-commits.mjs'
+import { firstPort } from './renderer-preview/native-lane.mjs'
 import { sectionsOf, shareSeconds } from './renderer-preview/smoke-sections.mjs'
 import { runQueue } from './work-queue.mjs'
 import { portVariable, readingParts } from './ui-preview/readings-parts.mjs'
@@ -39,14 +42,22 @@ function shares(name, count, file = name, args = []) {
 // What takes long goes in shares of about 20 s (#883), so that the machines end together.
 // The interface in English with nothing cut off or sticking out (#539), every part walked by its
 // own steps, in shares as long as its longest part; in WebKit (#622).
-const english = shares('english-layout', 14)
+const english = shares('english-layout', 50)
 // The interface's parts, each compared with readings of the old one taken on this Mac, text widths included (#437, #438,
 // #442, #439, #457, #458, #459, #440, #441, #443, #510, #447, #498, #446). What WebKit reads otherwise is listed path by
 // path in tools/ui-preview/webkit-differences/ (#716), and what Linux reads otherwise again in linux-differences/ (#886).
-const readings = ['ui-kit', 'toolbar', 'navigation', 'quick-actions', 'main-menu', 'preferences', 'shortcuts-dialog', 'context-menu',
+const readingNames = ['ui-kit', 'toolbar', 'navigation', 'quick-actions', 'main-menu', 'preferences', 'shortcuts-dialog', 'context-menu',
   'style-panel', 'image-toolbar', 'video-toolbar', 'page-toolbar', 'slides-toolbar', 'link-dialog', 'film-bar', 'generation-panel',
   'screen-reader', 'host-menu', 'slides-show', 'draft-panel', 'film-panel', 'slides-panel', 'embed-dialog']
-// shell, shell-input and shell-sharp start the Swift shell itself (#621), which only a Mac runs: on one of GitHub's by
+const reading = name => ['ui-kit', 'toolbar'].includes(name) ? [name] : [name, 'readings', [name]]
+// The longest are read in stages (tools/ui-preview/stages.mjs), the others one theme in each share, the shortest whole.
+const readingShares = { 'ui-kit': 1, 'main-menu': 8, preferences: 6, 'shortcuts-dialog': 1, 'context-menu': 6, 'style-panel': 4,
+  'image-toolbar': 4, 'page-toolbar': 6, 'slides-toolbar': 3, 'host-menu': 1 }
+const readings = readingNames.flatMap(name => {
+  const [id, file = id, args = []] = reading(name), count = readingShares[name] ?? 2
+  return count === 1 ? [reading(name)] : shares(id, count, file, args)
+})
+// Those named `shell…` start the Swift shell itself (#621), which only a Mac runs: on one of GitHub's by
 // themselves, one after the other, its screen made big enough for the window (tools/cloud-screen.swift, #733). They time
 // frames and clicks, and beside another check on that machine they fail now and then.
 // video-frames runs on the Macs: the first frame is missing only in a Mac's WebKit (#661); video too, as it
@@ -56,50 +67,39 @@ const readings = ['ui-kit', 'toolbar', 'navigation', 'quick-actions', 'main-menu
 const places = {
   mac: ['video', 'video-frames', 'film-export'],
   local: [],
-  shell: ['shell', 'shell-input', 'shell-sharp'],
+  shell: ['shell', 'shell-keys', 'shell-video', 'shell-saving'],
 }
 const placeOf = id => Object.keys(places).find(where => places[where].includes(id)) ?? 'linux'
 // What each opens: a page in Playwright's WebKit (#618, ADR 0025), or the Swift shell itself (#621), which
 // needs no browser. The cloud installs only what a machine's checks need (--browsers).
-const swift = ['shell', 'shell-input', 'shell-sharp']
+const swift = places.shell
 // Of those on Linux, these run on a Mac as well, under a name of their own, once a change is merged (#883): they lay
 // words out, and only there with the fonts people see, or hold pixels to a Mac's (outlines, details, #893; controls, how
-// WebKit draws a control nobody styled, #772). Main's round sees to it; no pull request waits for a Mac's time. In fewer
-// shares where they can be: two run at a time there, and each takes its time to start.
+// WebKit draws a control nobody styled, #772). Main's round sees to it; no pull request waits for a Mac's time. Of them
+// it runs those the change reaches, all once a day (--later, #906). In fewer shares where they can be: two run at a time
+// there, and each takes its time to start.
 const onMacToo = checks => [
-  ...checks.filter(([id]) => [...readings, 'controls'].includes(id)), ...english, ...shares('renderer-smoke', 6),
+  ...checks.filter(([id]) => id === 'controls'), ...readingNames.map(reading), ...shares('english-layout', 14), ...shares('renderer-smoke', 6),
   ...shares('text', 2), ...shares('outlines', 3), ...shares('details', 2), ...shares('export', 2), ...shares('flatten', 2),
 ]
 const listed = [
   ...shares('selection-semantics', 6), ...shares('outlines', 12), ...shares('details', 9), ...shares('theme', 5), ['image', 'image', ['--port']],
-  ...shares('text', 4), ['text-format', 'text', ['--format']], ...shares('typing', 20, 'text', ['--typing']),
-  ...shares('command', 14, 'text', ['--command']), ['note'], ['minimap'], ...shares('frame', 4), ['embeds'], ['bookmark-media'], ['shape-links'],
-  ...shares('connection', 8), ['eraser'], ...shares('laser', 3), ...shares('snapping', 3), ['draw'],
+  ...shares('text', 4), ...shares('text-format', 4, 'text', ['--format']), ...shares('typing', 20, 'text', ['--typing']),
+  ...shares('command', 14, 'text', ['--command']), ...shares('note', 2), ['minimap'], ...shares('frame', 4), ...shares('embeds', 5),
+  ['bookmark-media'], ...shares('shape-links', 2), ...shares('connection', 8), ['eraser'], ...shares('laser', 3), ...shares('snapping', 3), ['draw'],
   ['video', 'video', ['--port']], ['video-frames', 'video', ['--port', '--frames']],
   ['film-export', 'film-export', ['--export']], ['film-failures', 'film-export', ['--failures']],
-  ['content-channel'], ['handles'], ['controls'], ['dark-windows'],
-  ['copy-image'], ['print'], ['annotation'], ['recorder'],
-  ['slides'], ['actions'], ...shares('focus', 7), ...shares('export', 3), ...shares('flatten', 3),
+  ...shares('content-channel', 2), ['handles'], ['controls'], ...shares('dark-windows', 2),
+  ['copy-image'], ['print'], ...shares('annotation', 3), ['recorder'],
+  ['slides'], ...shares('actions', 2), ...shares('focus', 7), ...shares('export', 3), ...shares('flatten', 3),
   // The app itself opened, by what is done there (#884).
   ['host', 'host', ['opening', 'clipboard']], ['host-saving', 'host', ['saving', 'requests']],
   ['host-hands', 'host', ['hands']], ['host-built', 'host', ['built']],
-  ['clipboard'], ['control-clipboard'], ['record-conflicts'], ['resource-conflicts'], ['ui-kit'], ['toolbar'],
-  ['navigation', 'readings', ['navigation']], ['quick-actions', 'readings', ['quick-actions']], ['main-menu', 'readings', ['main-menu']],
-  ['preferences', 'readings', ['preferences']],
-  ['shortcuts-dialog', 'readings', ['shortcuts-dialog']], ['context-menu', 'readings', ['context-menu']], ['style-panel', 'readings', ['style-panel']],
-  ['image-toolbar', 'readings', ['image-toolbar']], ['video-toolbar', 'readings', ['video-toolbar']], ['page-toolbar', 'readings', ['page-toolbar']],
-  ['slides-toolbar', 'readings', ['slides-toolbar']],
-  ['link-dialog', 'readings', ['link-dialog']],
-  ['film-bar', 'readings', ['film-bar']],
-  ['generation-panel', 'readings', ['generation-panel']],
-  ['screen-reader', 'readings', ['screen-reader']],
-  ['host-menu', 'readings', ['host-menu']],
-  ['slides-show', 'readings', ['slides-show']],
-  ['draft-panel', 'readings', ['draft-panel']],
-  ['film-panel', 'readings', ['film-panel']],
-  ['slides-panel', 'readings', ['slides-panel']],
-  ['embed-dialog', 'readings', ['embed-dialog']],
-  ['shell'], ['shell-input'], ['shell-sharp'],
+  ...shares('clipboard', 3), ...shares('control-clipboard', 3), ['record-conflicts'], ...shares('resource-conflicts', 3), ...readings,
+  // One for each of the shell's machines, their parts about as long together (NATIVE-CASE shell in the logs): the app is
+  // opened once for all of a machine's, which takes some seven seconds with the board's server (#884).
+  ['shell', 'shell', ['window', 'unsaved']], ['shell-keys', 'shell', ['panels', 'keys', 'sharp']],
+  ['shell-video', 'shell', ['frames', 'paused', 'playing']], ['shell-saving', 'shell', ['paste', 'late', 'saving']],
   ...shares('renderer-smoke', 14), ...english,
 ]
 const native = ([id, file = id, args = [], part]) => ({ id, file, args, part, where: placeOf(id), browser: swift.includes(id) ? 'swift' : 'webkit' })
@@ -122,8 +122,9 @@ const source = () => {
   return `工作区 ${basename(root)}，分支 ${git(['rev-parse', '--abbrev-ref', 'HEAD'])}，提交 ${git(['rev-parse', '--short', 'HEAD'])}`
 }
 const logs = join(root, '.scratch/native-checks')
-// The pages the checks open, each bundled by the first that opens it (page-bundle.mjs); made anew by every run.
-const bundles = join(logs, 'bundles')
+// The pages the checks open, each bundled by the first that opens it (page-bundle.mjs); made anew by every run, but for
+// those a cloud machine made of this very code while it was being set up (bundle-ahead.mjs, #906).
+const ahead = process.env.HICANVAS_PAGE_BUNDLES, bundles = ahead || join(logs, 'bundles')
 // The last lines of a failed check's output, without terminal colours.
 const tail = id => readFileSync(join(logs, `${id}.log`), 'utf8').replace(/\x1b\[[0-9;]*m/g, '').trimEnd().split('\n').slice(-12).map(line => `    ${line.slice(0, 300)}`).join('\n')
 
@@ -139,9 +140,10 @@ const valued = {
   '--only': '名字,名字：只跑这几项（不按改动挑）',
   '--shard': '第几份/共几份：云端分机器时跑自己那份',
   '--lanes': '几路：同时跑几项',
-  '--port': '端口：各路从这个端口往上用（默认 43400）',
+  '--port': `端口：各路从这个端口往上用（默认 ${firstPort}）`,
   '--select': '记录的文件夹：云端按 main 的执行记录挑检查',
   '--record': '记录的文件夹：边跑边记执行了哪些代码，存到这里',
+  '--later': '记录的文件夹：合并后在 GitHub 的 Mac 上再看一遍的，只跑改动碰得到的和一天没跑过的',
 }
 const flags = {
   '--all': '本机不按改动挑，全跑',
@@ -295,7 +297,8 @@ async function run(check, env, recording) {
   return new Promise(resolve => {
     const log = createWriteStream(join(logs, `${check.id}.log`))
     const recorded = recording ? recordingEnv(recording, env) : {}
-    const child = spawn(process.execPath, [script, ...args], { cwd: root, env: { ...env, ...recorded, ...check.part && { HICANVAS_NATIVE_PART: check.part } }, stdio: ['ignore', 'pipe', 'pipe'] })
+    const own = { ...env, ...recorded, ...check.part && { HICANVAS_NATIVE_PART: check.part } }
+    const child = spawn(process.execPath, [script, ...args], { cwd: root, env: own, stdio: ['ignore', 'pipe', 'pipe'] })
     child.stdout.pipe(log, { end: false }); child.stderr.pipe(log, { end: false })
     // A check that hangs is a failure, not a stuck machine.
     const timer = setTimeout(() => child.kill('SIGKILL'), 10 * 60 * 1000)
@@ -327,15 +330,24 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   }
   if (!option('--where') && whereGiven() === 'local') console.log('本机默认只跑上不了云端的几项，按改动挑（全跑加 --all）。')
   if ((cloud || store && whereGiven() === 'local' && !option('--shard')) && !option('--only') && !process.argv.includes('--all')) {
+    if (cloud) await haveCommits(root, cloud, checks.map(check => check.id))
     const { ids, lines, held } = selectChecks(root, cloud ?? store, checks, cloud ? { rules: cloudRules } : {})
     console.log(`按改动挑${cloud ? '云端' : '本机'}真机检查（--all 全跑）：\n${lines.map(line => `  ${line}`).join('\n')}\n要跑：${ids.length ? ids.join('、') : '不用跑'}\n`)
     checks = checks.filter(check => ids.includes(check.id))
     if (!cloud && slot && !listing) keepHeld(store, slot, held)
   }
+  // After a merge, of those a Mac goes through a second time (#906).
+  if (option('--later')) {
+    const pieces = check => timedShares[check.file]?.pieces(...check.part.split('/').map(Number)) ?? null, later = checks.filter(check => check.merged)
+    await haveCommits(root, option('--later'), nativeChecks.filter(check => !check.merged).map(check => check.id))
+    const { ids, lines } = selectLater(root, option('--later'), later, nativeChecks, { rules: cloudRules, pieces })
+    console.log(`合并后在 GitHub 的 Mac 上再看一遍的：\n${lines.map(line => `  ${line}`).join('\n')}\n`)
+    checks = checks.filter(check => !check.merged || ids.includes(check.id))
+  }
   if (process.argv.includes('--browsers')) { console.log(browsersFor(checks).join(' ')); process.exit(0) }
   if (listing || !checks.length) { console.log(checks.map(check => check.id).join(' ')); process.exit(0) }
   const full = localChecks.length > 0 && localChecks.every(check => checks.includes(check))
-  const base = Number(option('--port') || 43400), count = laneCount(checks, { lanes: option('--lanes'), shard: option('--shard') })
+  const base = Number(option('--port') || firstPort), count = laneCount(checks, { lanes: option('--lanes'), shard: option('--shard') })
   if (!(Number.isInteger(count) && count >= 1)) throw new Error('--lanes 写成同时跑几路，比如 4。')
   const times = checkTimes(), order = queueOrder(checks, times), used = Math.min(count, checks.length)
   // Off the cloud the run queues on this machine's whiteboard first and lets it go however
@@ -363,7 +375,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     child.once('error', error => resolve(`清理主目录 .scratch 没跑成：${error.message}`)); child.once('close', code => resolve(`${Buffer.concat(out).toString().trim()}${code ? `\n清理主目录 .scratch 出错（退出码 ${code}），这次没清完。` : ''}`))
   }) : null
   const started = performance.now(), results = []
-  rmSync(bundles, { recursive: true, force: true })
+  if (!ahead) rmSync(bundles, { recursive: true, force: true })
   mkdirSync(bundles, { recursive: true })
   await runQueue(order, used, async (check, i) => {
     const port = String(base + i)

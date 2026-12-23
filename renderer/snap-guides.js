@@ -44,8 +44,7 @@ export function checkedSnapGuides(item) {
     lines: Object.freeze(lines)
   });
 }
-// Drawn at the size it shows, in a layer of its own: the overlays are scaled by the camera, and what WebKit
-// paints into a layer under that scale is a drawing at 100% magnified, a soft band for a line (#846).
+// Drawn at the size it shows (overlays.js), in a layer of its own.
 export function SnapGuides({
   item,
   zoom
@@ -66,7 +65,7 @@ export function SnapGuides({
     'data-overlay-kind': 'snap-guides',
     style: {
       ...style,
-      transform: `translate3d(0,0,0) scale(${1 / zoom})`
+      transform: 'translate3d(0,0,0)'
     }
   }, item.lines.map((line, i) => {
     const dx = line.end.x - line.start.x,

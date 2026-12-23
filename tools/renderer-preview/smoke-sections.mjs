@@ -17,14 +17,14 @@ export const editingGalleries = ['creation', 'connection-editing', 'note-editing
 export const strokeGalleries = ['stroke-styles', 'stroke-details', 'stroke-highlights', 'stroke-transforms']
 const allGalleries = [...Object.keys(galleryCounts), ...editingGalleries, ...strokeGalleries]
 
-// Seconds each took on a Linux machine with four other checks beside it, on 2026-12-23 (#883), each section printing its
+// Seconds each took on a Linux machine with four other checks beside it, on 2026-12-23 (#906), each section printing its
 // own (NATIVE-CASE renderer-smoke). A new one counts as 6 until it is measured.
 const seconds = {
-  styles: 50, 'count-5000': 36, 'count-5000-titles': 27, 'note-editing': 25, 'count-2000': 24, 'count-500-keys': 21, 'count-5000-selected': 18,
-  'connection-editing': 16, 'count-500': 16, 'count-500-camera': 15, 'count-5000-painting': 15, 'count-500-layout': 14, 'count-5000-still': 13,
-  embeds: 13, images: 13, content: 11, 'count-500-selection': 10, shapes: 10, bindings: 9, creation: 9, draw: 9, 'count-500-words': 8, external: 8,
-  'metrics-long': 8, 'note-fonts': 8, routes: 8, arrows: 7, 'count-500-scaling': 7, 'note-text': 7, 'metrics-curves': 5, 'note-whitespace': 5,
-  'stroke-details': 5, 'stroke-highlights': 4,
+  styles: 56, 'count-5000': 34, 'note-editing': 34, 'count-5000-titles': 33, 'count-2000': 20, 'count-5000-still': 18,
+  'connection-editing': 16, 'count-5000-selected': 15, 'count-500-keys': 14, images: 14, 'count-500': 13, embeds: 13, 'count-5000-painting': 12,
+  content: 11, 'count-500-camera': 10, 'count-500-layout': 10, creation: 10, 'note-fonts': 10, bindings: 9, 'count-500-selection': 9, shapes: 9,
+  'stroke-styles': 9, external: 8, routes: 8, 'stroke-details': 8, 'stroke-transforms': 8, videos: 8, arrows: 7, 'frame-titles': 7, 'metrics-long': 7,
+  'note-layout': 7, 'note-text': 7, 'count-500-words': 4, 'draw-filled': 4, 'metrics-curves': 4,
 }
 
 export function smokeSections() {

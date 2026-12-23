@@ -1,43 +1,51 @@
-import { focusSmoke } from './focus-smoke.mjs'
-import { prepareSlidesProbe, slidesSmoke } from './slides-smoke.mjs'
-import { frameSmoke } from './frame-smoke.mjs'
-import { prepareVideoProbe, videoSmoke } from './video-smoke.mjs'
-import { videoFramesSmoke } from './video-frames-smoke.mjs'
-import { mediaCleanupSmoke } from './media-cleanup-smoke.mjs'
-import { bandsSmoke } from './bands-smoke.mjs'
-import { imageImportSmoke, prepareImageProbe } from './image-smoke.mjs'
-import { svgImportSmoke, svgSecuritySmoke } from './svg-smoke.mjs'
-import { snappingSmoke } from './snapping-smoke.mjs'
-import { noteSmoke } from './note-smoke.mjs'
-import { connectionSmoke } from './connection-smoke.mjs'
-import { targetsSmoke } from './targets-smoke.mjs'
-import { placesSmoke } from './places-smoke.mjs'
-import { elbowSmoke } from './elbow-smoke.mjs'
-import { textEditingSmoke } from './text-editing-smoke.mjs'
-import { richTextSmoke } from './rich-text-smoke.mjs'
-import { prepareTextFormatProbe, textFormatSmoke } from './text-format-smoke.mjs'
-import { reclickSmoke } from './reclick-smoke.mjs'
-import { typingPressSmoke } from './typing-press-smoke.mjs'
-import { commandSmoke } from './command-smoke.mjs'
-import { themeSmoke } from './theme-smoke.mjs'
-import { detailsSmoke } from './details-smoke.mjs'
-import { hintsSmoke } from './hints-smoke.mjs'
-import { cropSmoke } from './crop-smoke.mjs'
-import { outlinesSmoke } from './outlines-smoke.mjs'
-import { actionsSmoke } from './actions-smoke.mjs'
-import { duplicateSmoke } from './duplicate-smoke.mjs'
-import { laserSmoke } from './laser-smoke.mjs'
-import { eraserSmoke } from './eraser-smoke.mjs'
-import { drawSmoke } from './draw-smoke.mjs'
-import { creationSmoke } from './creation-smoke.mjs'
-import { selectionSemanticsSmoke } from './selection-semantics-smoke.mjs'
-import { selectionContextSmoke } from './selection-context-smoke.mjs'
-import { pickSmoke } from './pick-smoke.mjs'
-import { keyboardSmoke } from './keyboard-smoke.mjs'
-import { minimapSmoke } from './minimap-smoke.mjs'
-import { handleSmoke } from './handle-smoke.mjs'
-import { cameraSmoke } from './camera-smoke.mjs'
-import { bookmarkMediaSmoke, prepareBookmarkMediaProbe } from './bookmark-media-smoke.mjs'
+// Each suite's steps are read when they run, not with the table: a check runs one suite of forty (#906).
+const later = (read, name) => async (...given) => (await read())[name](...given)
+const focusSmoke = later(() => import('./focus-smoke.mjs'), 'focusSmoke')
+const prepareSlidesProbe = later(() => import('./slides-smoke.mjs'), 'prepareSlidesProbe')
+const slidesSmoke = later(() => import('./slides-smoke.mjs'), 'slidesSmoke')
+const frameSmoke = later(() => import('./frame-smoke.mjs'), 'frameSmoke')
+const prepareVideoProbe = later(() => import('./video-smoke.mjs'), 'prepareVideoProbe')
+const videoSmoke = later(() => import('./video-smoke.mjs'), 'videoSmoke')
+const videoFramesSmoke = later(() => import('./video-frames-smoke.mjs'), 'videoFramesSmoke')
+const mediaCleanupSmoke = later(() => import('./media-cleanup-smoke.mjs'), 'mediaCleanupSmoke')
+const bandsSmoke = later(() => import('./bands-smoke.mjs'), 'bandsSmoke')
+const imageImportSmoke = later(() => import('./image-smoke.mjs'), 'imageImportSmoke')
+const prepareImageProbe = later(() => import('./image-smoke.mjs'), 'prepareImageProbe')
+const svgImportSmoke = later(() => import('./svg-smoke.mjs'), 'svgImportSmoke')
+const svgSecuritySmoke = later(() => import('./svg-smoke.mjs'), 'svgSecuritySmoke')
+const snappingSmoke = later(() => import('./snapping-smoke.mjs'), 'snappingSmoke')
+const noteSmoke = later(() => import('./note-smoke.mjs'), 'noteSmoke')
+const connectionSmoke = later(() => import('./connection-smoke.mjs'), 'connectionSmoke')
+const targetsSmoke = later(() => import('./targets-smoke.mjs'), 'targetsSmoke')
+const placesSmoke = later(() => import('./places-smoke.mjs'), 'placesSmoke')
+const elbowSmoke = later(() => import('./elbow-smoke.mjs'), 'elbowSmoke')
+const textEditingSmoke = later(() => import('./text-editing-smoke.mjs'), 'textEditingSmoke')
+const richTextSmoke = later(() => import('./rich-text-smoke.mjs'), 'richTextSmoke')
+const prepareTextFormatProbe = later(() => import('./text-format-smoke.mjs'), 'prepareTextFormatProbe')
+const textFormatSmoke = later(() => import('./text-format-smoke.mjs'), 'textFormatSmoke')
+const reclickSmoke = later(() => import('./reclick-smoke.mjs'), 'reclickSmoke')
+const typingPressSmoke = later(() => import('./typing-press-smoke.mjs'), 'typingPressSmoke')
+const commandSmoke = later(() => import('./command-smoke.mjs'), 'commandSmoke')
+const themeSmoke = later(() => import('./theme-smoke.mjs'), 'themeSmoke')
+const detailsSmoke = later(() => import('./details-smoke.mjs'), 'detailsSmoke')
+const hintsSmoke = later(() => import('./hints-smoke.mjs'), 'hintsSmoke')
+const cropSmoke = later(() => import('./crop-smoke.mjs'), 'cropSmoke')
+const outlinesSmoke = later(() => import('./outlines-smoke.mjs'), 'outlinesSmoke')
+const actionsSmoke = later(() => import('./actions-smoke.mjs'), 'actionsSmoke')
+const duplicateSmoke = later(() => import('./duplicate-smoke.mjs'), 'duplicateSmoke')
+const laserSmoke = later(() => import('./laser-smoke.mjs'), 'laserSmoke')
+const eraserSmoke = later(() => import('./eraser-smoke.mjs'), 'eraserSmoke')
+const drawSmoke = later(() => import('./draw-smoke.mjs'), 'drawSmoke')
+const creationSmoke = later(() => import('./creation-smoke.mjs'), 'creationSmoke')
+const selectionSemanticsSmoke = later(() => import('./selection-semantics-smoke.mjs'), 'selectionSemanticsSmoke')
+const selectionContextSmoke = later(() => import('./selection-context-smoke.mjs'), 'selectionContextSmoke')
+const pickSmoke = later(() => import('./pick-smoke.mjs'), 'pickSmoke')
+const keyboardSmoke = later(() => import('./keyboard-smoke.mjs'), 'keyboardSmoke')
+const minimapSmoke = later(() => import('./minimap-smoke.mjs'), 'minimapSmoke')
+const handleSmoke = later(() => import('./handle-smoke.mjs'), 'handleSmoke')
+const cameraSmoke = later(() => import('./camera-smoke.mjs'), 'cameraSmoke')
+const bookmarkMediaSmoke = later(() => import('./bookmark-media-smoke.mjs'), 'bookmarkMediaSmoke')
+const prepareBookmarkMediaProbe = later(() => import('./bookmark-media-smoke.mjs'), 'prepareBookmarkMediaProbe')
 
 const sample = (key, run, args = () => []) => ({
   [key]: context => run(context.window, context.manifest.output, ...args(context)),
@@ -51,9 +59,11 @@ const staged = (flag, key, samples, options) =>
 
 // The order is the priority: a manifest with two flags takes the earlier row's.
 const suites = [
-  suite('resourceConflictsOnly', 'resource-conflicts', 'gallery=image-import&edgeScrolling=0&reduceMotion=1&resourceConflicts=1', [{
-    resourceConflicts: async context => (await import('./resource-conflicts-smoke.mjs')).resourceConflictsSmoke(context.window, context.manifest.output, context.prepared, context.manifest.url),
+  suite('resourceConflictsOnly', 'resource-conflicts', null, [{
+    resourceConflicts: async ({ window, manifest, prepared, stage }) =>
+      (await import('./resource-conflicts-smoke.mjs')).resourceConflictsSmoke(window, manifest.output, prepared, manifest.url, stage),
   }], {
+    shares: true,
     open: async context => {
       const { prepareResourceConflictsProbe } = await import('./resource-conflicts-smoke.mjs')
       const prepared = await prepareResourceConflictsProbe({ createWindow: context.createWindow, errors: context.errors })
@@ -101,9 +111,11 @@ const suites = [
     open: async context => (await import('./flatten-smoke.mjs')).prepareFlattenProbe(context),
     ...source, shares: true, guardCalls: context => context.prepared.blocked,
   }),
-  suite('shapeLinksOnly', 'shape-links', 'gallery=shape-links&edgeScrolling=0', [{
-    shapeLinks: async context => (await import('./shape-links-smoke.mjs')).shapeLinksSmoke(context.window, context.manifest.output, context.prepared),
+  suite('shapeLinksOnly', 'shape-links', null, [{
+    shapeLinks: async ({ window, manifest, prepared, stage }) =>
+      (await import('./shape-links-smoke.mjs')).shapeLinksSmoke(window, manifest.output, prepared, manifest.url, stage),
   }], {
+    shares: true,
     // In WebKit only (#622): its window is opened and guarded by its preparation (shape-links-smoke.mjs).
     open: async context => {
       const { prepareShapeLinksProbe } = await import('./shape-links-smoke.mjs')
@@ -115,12 +127,13 @@ const suites = [
   }),
   // In WebKit only (#622, #717): its window is opened and guarded by its preparation (embeds-smoke.mjs);
   // its Gist walk opens a side window of its own that counts every request (an audit).
-  suite('embedsOnly', 'embeds', 'gallery=embed-editing&edgeScrolling=0', [{
-    embeds: async context => {
+  suite('embedsOnly', 'embeds', null, [{
+    embeds: async ({ window, manifest, prepared, stage, createWindow }) => {
       const { embedsSmoke } = await import('./embeds-smoke.mjs'), { gistSecuritySmoke } = await import('./gist-security-smoke.mjs')
-      return embedsSmoke(context.window, context.manifest.output, context.prepared, { createWindow: context.createWindow, runGist: gistSecuritySmoke })
+      return embedsSmoke(window, manifest.output, prepared, { origin: manifest.url, stage, createWindow, runGist: gistSecuritySmoke })
     },
   }], {
+    shares: true,
     open: async context => {
       const prepared = await (await import('./embeds-smoke.mjs')).prepareEmbedsCheck(context)
       return { window: prepared.window, prepared }
@@ -169,18 +182,20 @@ const suites = [
     sample('bands', bandsSmoke),
   ], { prepare: context => prepareVideoProbe(context.window) }),
   staged('snappingOnly', 'snapping', [['snapping', snappingSmoke]]),
-  suite('notesOnly', 'note-editing', 'gallery=note-editing&edgeScrolling=0', [sample('notes', noteSmoke)]),
+  staged('notesOnly', 'note-editing', [['notes', noteSmoke]]),
   staged('connectionsOnly', 'connection-editing', [
     ['connections', connectionSmoke], ['targets', targetsSmoke], ['places', placesSmoke], ['elbow', elbowSmoke],
   ]),
   staged('textEditingOnly', 'text-editing', [['textEditing', textEditingSmoke], ['richText', richTextSmoke]]),
-  suite('textFormatOnly', 'text-format', 'gallery=text-format&edgeScrolling=0', [sample('textFormat', textFormatSmoke, context => [context.prepared])], { prepare: context => prepareTextFormatProbe(context.window) }),
+  suite('textFormatOnly', 'text-format', null, [sample('textFormat', textFormatSmoke, context => [context.prepared, context.stage])], {
+    shares: true, prepare: context => prepareTextFormatProbe(context.window),
+  }),
   staged('typingOnly', 'typing', [['reclick', reclickSmoke], ['typingPress', typingPressSmoke]]),
   staged('commandOnly', 'command', [['command', commandSmoke]]),
   staged('themeOnly', 'theme', [['theme', themeSmoke]]),
   staged('detailsOnly', 'details', [['details', detailsSmoke]]),
   staged('outlinesOnly', 'outlines', [['outlines', outlinesSmoke], ['hints', hintsSmoke], ['crop', cropSmoke]]),
-  suite('actionsOnly', 'selection-actions', 'gallery=selection-actions&edgeScrolling=0&reduceMotion=1', [sample('actions', actionsSmoke), sample('duplicates', duplicateSmoke)]),
+  staged('actionsOnly', 'selection-actions', [['actions', actionsSmoke], ['duplicates', duplicateSmoke]]),
   staged('lasersOnly', 'laser', [['laser', laserSmoke]], source),
   suite('erasersOnly', 'eraser', 'gallery=eraser&edgeScrolling=0', [sample('eraser', eraserSmoke, context => [context.manifest.eraserColorOnly])]),
   suite('drawOnly', 'draw-input', 'gallery=draw-input', [sample('draw', drawSmoke)]),

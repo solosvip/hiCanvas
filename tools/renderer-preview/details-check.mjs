@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { startRendererPreview } from '../renderer-preview.mjs'
 import { partFolder } from './native-part.mjs'
-import { runWebKitSuite } from './webkit-suite.mjs'
+import { runWebKitSuite } from './webkit-process.mjs'
 
 // The board's details (lines, words, cards, placeholders) and real exports of them read back as
 // pixels, in WebKit on a Mac (#622): the system draws there, as it does in the shell (#623).

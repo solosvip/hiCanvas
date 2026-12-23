@@ -101,7 +101,7 @@ test('音轨与帧共用实例1和页面2额度，取消后必须等实际结束
 })
 
 test('首帧完成后出现的视频使用当前帧信号，取消立即中止新媒体等待',{timeout:5000},async t=>{
-  const {createFilmVideoFrames}=await import('../content-channel/index.js')
+  const {createFilmVideoFrames}=await import('../content-channel/film-video-frames.js')
   const first=new AbortController(),second=new AbortController(),decoder=createFilmVideoFrames({signal:first.signal})
   t.after(()=>{decoder.dispose();first.abort()})
   assert.equal((await decoder.render({querySelectorAll:()=>[]})).size,0)
@@ -198,7 +198,7 @@ for(const sources of [0,64])test('合法阶段独立有界，不挤掉'+(sources
 })
 
 test('已声明视频换DOM顺序仍按声明序号处理，新插入的隐藏视频也拒绝',{timeout:5000},async t=>{
-  const {createFilmVideoFrames}=await import('../content-channel/index.js')
+  const {createFilmVideoFrames}=await import('../content-channel/film-video-frames.js')
   const declared=[{src:'data:video/mp4,A'},{src:'data:video/mp4,B'}],abort=new AbortController(),decoder=createFilmVideoFrames()
   t.after(()=>{abort.abort();decoder.dispose()})
   let fetched

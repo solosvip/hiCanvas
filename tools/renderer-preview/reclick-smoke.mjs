@@ -1,3 +1,4 @@
+import { inTime } from './in-time.mjs'
 import { ALL, BLANK, SHIFT, arrow, createTypingProbe, doc, frame, geo, group, label, note, text } from './typing-probe.mjs'
 
 // Clicking what is selected, through real mouse and touch events, against readings
@@ -219,19 +220,38 @@ export async function reclickSmoke(target, output, stage) {
       await click(BLANK)
     }
 
-    // An arrow by its words.
+    // An arrow by its words. A press held still for half a second (HELD) takes the arrow itself: one that a busy machine
+    // held as long, before its first move, is let go and done again.
     if (stage('拿着字拖箭头的字')) {
-      await load(arrow('a', 300, 300, 400, 0, label('Lab')))
-      await camera(0, 0, 1)
-      const lab = [484, 308]
+      const lab = [484, 308], HELD = 500
+      const open = async () => {
+        await load(arrow('a', 300, 300, 400, 0, label('Lab')))
+        await camera(0, 0, 1)
+      }
+      await open()
       equal([await hover(lab), await cursor()], ['a', 'default'], '文字上的光标')
       for (const chosen of [false, true]) {
-        if (chosen) await click([320, 300])
-        await apart()
-        await move(lab)
-        await down(lab)
-        equal([await selection(), await cursor()], [[['a'], 'page:page'], 'default'], `${chosen} 按住文字`)
-        await move([494, 308], { buttons: 1, button: 'left' })
+        let holding = false
+        const { pressed } = await inTime(async () => {
+          const from = performance.now()
+          await down(lab)
+          holding = true
+          const pressed = [await selection(), await cursor()]
+          await move([494, 308], { buttons: 1, button: 'left' })
+          return { pressed, held: performance.now() - from }
+        }, HELD, {
+          took: read => read.held,
+          before: async () => {
+            if (holding) {
+              await up([494, 308])
+              await open()
+            }
+            if (chosen) await click([320, 300])
+            await apart()
+            await move(lab)
+          },
+        })
+        equal(pressed, [[['a'], 'page:page'], 'default'], `${chosen} 按住文字`)
         await move([604, 308], { buttons: 1, button: 'left' })
         equal([await cursor(), Math.round((await record('a')).props.labelPosition * 1e4) / 1e4], ['grabbing', .8], `${chosen} 沿箭头移动`)
         if (!chosen) await shot('reclick-label')

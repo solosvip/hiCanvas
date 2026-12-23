@@ -32,3 +32,25 @@ test('检查打开的应用：页面打好了包，接口照常答，别的文�
     await rm(folder, { recursive: true, force: true })
   }
 })
+
+test('检查要服务慢一拍或存不进时，先问它：它答了就不往下走，不管的照旧到接口，过一会儿再放行也行（#884）', async () => {
+  const folder = await mkdtemp(join(tmpdir(), 'page-server-first-')), asked = []
+  const data = { workspace: createConversations(join(folder, 'canvas')), settingsDir: join(folder, 'settings') }
+  const first = (request, response, next) => {
+    asked.push(request.url)
+    if (request.url.startsWith('/api/canvas')) return response.writeHead(500).end('存不进')
+    if (request.url === '/api/health') return setTimeout(next, 50)
+    return next()
+  }
+  const app = await startAppPage({ root, data, first })
+  try {
+    const refused = await fetch(`${app.url}/api/canvas?conversation=a`)
+    assert.deepEqual([refused.status, await refused.text()], [500, '存不进'])
+    assert.ok((await (await fetch(`${app.url}/api/health`)).json()).contentHost.port > 0)
+    assert.equal((await fetch(`${app.url}/brand/favicon.svg`)).status, 200)
+    assert.deepEqual(asked, ['/api/canvas?conversation=a', '/api/health', '/brand/favicon.svg'])
+  } finally {
+    await app.close()
+    await rm(folder, { recursive: true, force: true })
+  }
+})

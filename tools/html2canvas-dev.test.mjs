@@ -11,7 +11,7 @@ import { createServer } from 'vite'
 import { build } from 'esbuild'
 
 test('裁剪修补保留祖先变换后裁剪的顺序及当前层效果', async () => {
-  await import('../content-channel/index.js')
+  await import('../content-channel/capture-clip-fix.js')
   const { ElementPaint } = await import('html2canvas/dist/lib/render/stacking-context.js')
   const { ClipEffect, TransformEffect, OpacityEffect } = await import('html2canvas/dist/lib/render/effects.js')
   const transform = new TransformEffect(40, 30, [1, 0, 0, 1, -40, -30])
@@ -53,7 +53,7 @@ test('真实 Vite 开发转换后的 HTML 捕获入口可加载，裁剪与克�
     root: fileURLToPath(new URL('../', import.meta.url)),
     cacheDir,
     logLevel: 'silent',
-    optimizeDeps: { entries: ['content-channel/index.js'] },
+    optimizeDeps: { entries: ['content-channel/capture-render.js'] },
     server: { middlewareMode: true, hmr: false },
   })
   http = createHttpServer(server.middlewares)
@@ -63,7 +63,7 @@ test('真实 Vite 开发转换后的 HTML 捕获入口可加载，裁剪与克�
   // output preserves Vite's interop expressions; bundling the source directly
   // would skip the development-only bug and give a false green result.
   const result = await build({
-    entryPoints: [base + '/content-channel/index.js'],
+    entryPoints: [base + '/content-channel/capture-render.js'],
     bundle: true, write: false, format: 'cjs', platform: 'browser', logLevel: 'silent',
     plugins: [{
       name: 'served-vite-modules',

@@ -30,29 +30,29 @@ test('激光最多32个不同ID，每段1024个有限点；坏值不越过覆盖
   assert.throws(() => checkedOverlays(many), { code: 'overlays', detail: /^There can be at most 32 laser/ })
 })
 
-test('激光圆头路径使用设计令牌反缩放线宽，单击留点，空尾迹不绘制', async () => {
+test('激光圆头路径按显示的大小画，线宽就是设计令牌，单击留点，空尾迹不绘制', async () => {
   const { LaserOverlay } = await import('../renderer/laser-overlay.js')
   const [item] = checkedOverlays([{ kind: 'laser', id: 'laser:1', points: [{ x: 20, y: 30 }] }])
   for (const zoom of [.5, 1, 2]) {
     const html = renderToStaticMarkup(createElement(LaserOverlay, { item, zoom }))
     assert.match(html, /data-overlay-kind="laser"/)
-    assert.ok(html.includes(`d="M20,30 L${20 + .01 / zoom},30"`), html)
+    assert.ok(html.includes(`translate3d(${20 * zoom}px,${30 * zoom}px,0)"><path d="M0,0 L0.01,0"`), html)
     assert.match(html, /stroke-linecap="round"/)
     assert.match(html, /var\(--color-overlay-laser-stroke\)/)
-    assert.ok(html.includes(`calc(var(--spacing-overlay-laser-stroke) * 1 / ${zoom})`))
+    assert.ok(html.includes('calc(var(--spacing-overlay-laser-stroke) * 1)'))
     assert.doesNotMatch(html, /opacity=|mask=|data-shape-id/)
   }
   assert.equal(renderToStaticMarkup(createElement(LaserOverlay, { item: { ...item, points: [] }, zoom: 1 })), '')
 })
 
-test('多个激光覆盖层随共同世界视角投影，保持各自稳定ID与原坐标', () => {
+test('多个激光跟着同一个视角，各在自己的位置，保持各自稳定的 ID', () => {
   const items = checkedOverlays([
     { kind: 'laser', id: 'laser:1', points: [{ x: 200, y: 440 }, { x: 360, y: 440 }] },
     { kind: 'laser', id: 'laser:2', points: [{ x: 200, y: 560 }, { x: 360, y: 560 }] },
   ])
   const html = renderToStaticMarkup(createElement(CanvasOverlays, { camera: atom('laser camera', { x: 100, y: -40, z: 2 }), overlays: atom('laser overlays', items) }))
   assert.equal((html.match(/data-overlay-kind="laser"/g) || []).length, 2)
-  assert.ok(html.includes('scale(2) translate3d(100px,-40px,0)'))
-  assert.ok(html.includes('M200,440 L360,440')); assert.ok(html.includes('M200,560 L360,560'))
+  assert.ok(html.includes('translate3d(200px,-80px,0)'))
+  assert.ok(html.includes('translate3d(400px,880px,0)"><path d="M0,0 L320,0"')); assert.ok(html.includes('translate3d(400px,1120px,0)"><path d="M0,0 L320,0"'))
   assert.match(html, /data-overlay-id="laser:1"/); assert.match(html, /data-overlay-id="laser:2"/)
 })

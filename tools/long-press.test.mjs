@@ -10,20 +10,29 @@ import { arrow, board, create, doc, geo, group, name } from './words-fixture.mjs
 const a = geo('a', 300, 200, 300, 160, { richText: doc('Plenty') }), b = geo('b', 760, 200, 100, 100), meta = { metaKey: true }
 const B = geo('B', 250, 180, 200, 160), X = arrow('X', 100, 230, 200, 0, { richText: doc('') })
 
+// Time goes by as the host's frames bring it: one that comes much later than the last was held up (#909).
+const pass = (f, ms) => { for (; ms > 0; ms -= 100) f.frame(Math.min(ms, 100)) }
+
 async function holding(commands, chosen, run) {
   await board(commands, async found => {
     const { f, state } = found
     for (const [i, id] of chosen.entries()) { f.wait(); await found.click(...{ a: [330, 230], b: [790, 230], X: [150, 230], n: [350, 250], g: [330, 230], h: [302, 300] }[id], { shiftKey: i > 0 }) }
     const before = structuredClone(f.current().store), commits = f.commits.length
     // Pressed and held for ms, with host frames on the way.
-    const hold = (x, y, ms = 600, extra = {}) => { f.wait(); f.pointer('move', x, y, { buttons: 0, ...extra }); f.pointer('down', x, y, extra); for (let t = 100; t <= ms; t += 100) f.frame(100); return state().mode }
+    const hold = (x, y, ms = 600, extra = {}) => {
+      f.wait()
+      f.pointer('move', x, y, { buttons: 0, ...extra })
+      f.pointer('down', x, y, extra)
+      pass(f, ms)
+      return state().mode
+    }
     await run({ ...found, hold, mode: () => state().mode, selected: () => state().selectedIds.map(name), unchanged: () => isDeepStrictEqual(f.current().store, before), saved: () => f.commits.length - commits })
   })
 }
 
 test('按住不动：不到半秒还是按着，到半秒开始拖，什么都没动；松手什么都不存，不算点一下', async () => {
   await holding([a, b], [], async ({ f, state, mode, selected, unchanged, saved }) => {
-    f.wait(); f.pointer('move', 330, 230, { buttons: 0 }); f.pointer('down', 330, 230); f.frame(499)
+    f.wait(); f.pointer('move', 330, 230, { buttons: 0 }); f.pointer('down', 330, 230); pass(f, 499)
     assert.deepEqual([mode(), selected(), state().needsFrame], ['pointing', ['a'], true], '不到半秒')
     f.frame(1); assert.deepEqual([mode(), selected(), state().needsFrame], ['dragging', ['a'], false], '到半秒')
     await f.pointer('up', 330, 230); assert.deepEqual([mode(), selected(), unchanged(), saved(), state().textEditing], ['idle', ['a'], true, 0, null])
@@ -42,8 +51,18 @@ test('按住半秒以后再挪：从按下的地方算，挪多少动多少；�
   })
   // Moved 2 px on the way: still half a second from the press, and the 2 px count.
   await holding([a, b], [], async ({ f, mode, shape }) => {
-    f.wait(); f.pointer('move', 330, 230, { buttons: 0 }); f.pointer('down', 330, 230); f.frame(150); f.pointer('move', 332, 231); assert.equal(mode(), 'pointing')
-    f.frame(348); assert.equal(mode(), 'pointing'); f.frame(1); assert.equal(mode(), 'dragging'); await f.pointer('up', 332, 231); assert.deepEqual([shape('a').x, shape('a').y], [302, 201])
+    f.wait()
+    f.pointer('move', 330, 230, { buttons: 0 })
+    f.pointer('down', 330, 230)
+    pass(f, 150)
+    f.pointer('move', 332, 231)
+    assert.equal(mode(), 'pointing')
+    pass(f, 348)
+    assert.equal(mode(), 'pointing')
+    f.frame(2)
+    assert.equal(mode(), 'dragging')
+    await f.pointer('up', 332, 231)
+    assert.deepEqual([shape('a').x, shape('a').y], [302, 201])
   })
   // Past the drag distance it is a drag already: no frames are asked for.
   await holding([a, b], [], async ({ f, state }) => { f.wait(); f.pointer('down', 330, 230); f.pointer('move', 340, 230); assert.deepEqual([state().mode, state().needsFrame], ['dragging', false]); await f.pointer('up', 340, 230) })
@@ -53,7 +72,11 @@ test('按住半秒以后再挪：从按下的地方算，挪多少动多少；�
 test('按着 Command、Option、在组里：Command 也拿起按着的那个；Option 半秒就复制一份叠在原处；组整个拖，选着的组松手不进组', async () => {
   for (const chosen of [[], ['a']]) {
     await holding([a, b], chosen, async ({ f, mode, selected, shape }) => {
-      f.wait(); f.pointer('move', 330, 230, { buttons: 0, ...meta }); f.pointer('down', 330, 230, meta); f.frame(499); assert.deepEqual([mode(), selected()], ['pointing', chosen], `Command ${chosen}`)
+      f.wait()
+      f.pointer('move', 330, 230, { buttons: 0, ...meta })
+      f.pointer('down', 330, 230, meta)
+      pass(f, 499)
+      assert.deepEqual([mode(), selected()], ['pointing', chosen], `Command ${chosen}`)
       f.frame(1); assert.deepEqual([mode(), selected()], ['dragging', ['a']]); f.pointer('move', 380, 260, meta); await f.pointer('up', 380, 260, meta); assert.deepEqual([shape('a').x, shape('a').y], [350, 230])
     })
   }
@@ -159,11 +182,63 @@ test('两个都选着：按住框里的空白处，两个一起拖；松手什�
 })
 
 test('手指按住一样；右键、小地图、松手和取消以后都不算，也不要帧', async () => {
-  await holding([a, b], [], async ({ f, mode }) => { f.wait(); f.pointer('down', 330, 230, { pointerType: 'touch' }); f.frame(500); assert.equal(mode(), 'dragging'); await f.pointer('up', 330, 230, { pointerType: 'touch' }) })
-  await holding([a, b], [], async ({ f, mode, state }) => { f.wait(); f.pointer('down', 330, 230, { button: 2, buttons: 2 }); assert.equal(state().needsFrame, false); f.frame(800); assert.deepEqual([mode(), state().needsFrame], ['idle', false]); await f.pointer('up', 330, 230, { button: 2 }) })
-  await holding([a, b], [], async ({ f, mode, state, unchanged }) => { f.wait(); f.pointer('down', 330, 230); f.frame(100); f.pointer('cancel', 330, 230); assert.equal(state().needsFrame, false); f.frame(800); assert.deepEqual([mode(), unchanged()], ['idle', true]) })
+  await holding([a, b], [], async ({ f, mode }) => {
+    f.wait()
+    f.pointer('down', 330, 230, { pointerType: 'touch' })
+    pass(f, 500)
+    assert.equal(mode(), 'dragging')
+    await f.pointer('up', 330, 230, { pointerType: 'touch' })
+  })
+  await holding([a, b], [], async ({ f, mode, state }) => {
+    f.wait()
+    f.pointer('down', 330, 230, { button: 2, buttons: 2 })
+    assert.equal(state().needsFrame, false)
+    pass(f, 800)
+    assert.deepEqual([mode(), state().needsFrame], ['idle', false])
+    await f.pointer('up', 330, 230, { button: 2 })
+  })
+  await holding([a, b], [], async ({ f, mode, state, unchanged }) => {
+    f.wait()
+    f.pointer('down', 330, 230)
+    f.frame(100)
+    f.pointer('cancel', 330, 230)
+    assert.equal(state().needsFrame, false)
+    pass(f, 800)
+    assert.deepEqual([mode(), unchanged()], ['idle', true])
+  })
   // Another tool chosen on the way ends the wait; nothing reaches that tool.
-  for (const key of ['r', 'a']) await holding([a, b], [], async ({ f, state, unchanged }) => { f.wait(); f.pointer('down', 330, 230); f.frame(100); f.key(key); assert.equal(state().needsFrame, false, key); f.frame(800); assert.equal(state().needsFrame, false, key); await f.pointer('up', 330, 230); assert.equal(unchanged(), true) })
+  for (const key of ['r', 'a']) await holding([a, b], [], async ({ f, state, unchanged }) => {
+    f.wait()
+    f.pointer('down', 330, 230)
+    f.frame(100)
+    f.key(key)
+    assert.equal(state().needsFrame, false, key)
+    pass(f, 800)
+    assert.equal(state().needsFrame, false, key)
+    await f.pointer('up', 330, 230)
+    assert.equal(unchanged(), true)
+  })
   await holding([a, b], [], async ({ f, state }) => { f.interaction.setMinimap({ w: 152, h: 88 }); f.wait(); f.pointer('down', 76, 44, { target: 'minimap' }); assert.equal(state().needsFrame, false); await f.pointer('up', 76, 44, { target: 'minimap' }) })
-  await holding([a, b], [], async ({ f, mode, state }) => { f.wait(); f.pointer('down', 330, 230); await f.pointer('up', 330, 230); assert.equal(state().needsFrame, false); f.frame(800); assert.deepEqual([mode(), state().needsFrame], ['idle', false]) })
+  await holding([a, b], [], async ({ f, mode, state }) => {
+    f.wait()
+    f.pointer('down', 330, 230)
+    await f.pointer('up', 330, 230)
+    assert.equal(state().needsFrame, false)
+    pass(f, 800)
+    assert.deepEqual([mode(), state().needsFrame], ['idle', false])
+  })
+})
+
+// On a busy cloud machine, 2026-12-23: a click on a link of the board opened nothing, one beside what was edited left it
+// selected. The page had been stuck between the press and its release, and took that time for time held.
+test('按着时页面卡住了一下，手其实早松开了：不算按住不放，照点一下办（#909）', async () => {
+  await holding([a, b], [], async ({ f, mode, selected, unchanged }) => {
+    f.wait()
+    f.pointer('down', 330, 230)
+    f.frame(16)
+    f.frame(900)
+    assert.equal(mode(), 'pointing')
+    await f.pointer('up', 330, 230)
+    assert.deepEqual([mode(), selected(), unchanged()], ['idle', ['a'], true])
+  })
 })
