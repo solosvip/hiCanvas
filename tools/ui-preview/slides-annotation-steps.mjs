@@ -1,4 +1,4 @@
-import { centre, still } from './steps.mjs'
+import { centre, over, still, underPointer } from './steps.mjs'
 
 // A slide set's 按标注修改 (#443 part 5b), met as a person meets it, after the slides toolbar's other
 // steps (slides-toolbar-scenario.mjs) on the same board, whose set of two pages has a red note below
@@ -25,7 +25,8 @@ export async function readSlidesAnnotation(driver, { read, choose, press, steps 
   // Pressed: as it is once sent (or not), and after its time.
   const pressed = async () => {
     await press(id)
-    for (let tries = 0; tries < 80 && await status() === 'sending'; tries++) await driver.wait(100)
+    await over(driver, async () => await status() === 'sending')
+    await underPointer(driver, id)
     const done = await look()
     await steps.move(away); await driver.wait(2400); await still(driver)
     return { done, after: await look() }

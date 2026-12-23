@@ -12,6 +12,7 @@ import { selectNativeSuite } from './renderer-preview/native-suites.mjs'
 import { sectionsOf, smokeSections, smokeShare } from './renderer-preview/smoke-sections.mjs'
 import { englishParts, englishShare } from './ui-preview/english-parts.mjs'
 import { fileTimes, shareOf } from './run-test-shard.mjs'
+import { shareOf as piecesIn } from './ui-preview/stages.mjs'
 
 // The whole check runs on several CI machines at once (#316). These keep the shares
 // together equal to the whole, so nothing drops out when a machine is added or a
@@ -88,11 +89,14 @@ test('拆成几份的真机检查：份数从 1 数到总份数，每份都分�
   }
   // And those with an entry of their own, which ask for them there.
   const own = ['export', 'clipboard', 'control-clipboard', 'content-channel', 'dark-windows', 'annotation']
+  const stagedOf = name => name === 'toolbar' ? name : name.match(/^readings (.+)$/)?.[1]
   for (const [where, checks] of groups) {
     const parts = checks.map(check => check.part.split('/').map(Number)), count = parts[0][1], name = where.slice(where.indexOf(' ') + 1)
     assert.deepEqual(parts, Array.from({ length: count }, (_, i) => [i + 1, count]), where)
     if (timedShares[name]) for (let part = 1; part <= count; part++) assert.ok(timedShares[name].pieces(part, count).length > 0, `${where} 第 ${part} 份`)
-    else if (staged[name]) {
+    else if (stagedOf(name)) {
+      for (let part = 1; part <= count; part++) assert.ok(piecesIn(stagedOf(name), { part, parts: count }).length > 0, `${where} 第 ${part} 份`)
+    } else if (staged[name]) {
       const suite = selectNativeSuite({ [staged[name]]: true })
       assert.deepEqual([suite.shares, suite.query], [true, null], where)
     } else {
@@ -316,7 +320,7 @@ test('WebKit 只装在要用它的机器上，经 install-webkit.mjs（Linux 连
     assert.deepEqual([...new Set(all.map(check => `${check.merged ? '合并后' : '每次'} ${check.where}`))].sort(), ['合并后 mac', '每次 linux'], name)
   }
   const held = nativeChecks.filter(check => ['ui-kit', 'toolbar', 'readings'].includes(check.file))
-  assert.ok(held.length === 46 && held.every(check => check.browser === 'webkit' && check.where === (check.merged ? 'mac' : 'linux')))
+  assert.ok(held.length === 89 && held.every(check => check.browser === 'webkit' && check.where === (check.merged ? 'mac' : 'linux')))
   assert.deepEqual(nativeChecks.filter(check => check.where === 'mac' && !check.merged).map(check => check.id), ['video', 'video-frames', 'film-export'])
   assert.deepEqual(nativeChecks.filter(check => check.where === 'local'), [])
   // The Swift shell's own checks (#621) need no browser.

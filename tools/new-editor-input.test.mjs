@@ -279,7 +279,6 @@ test('页面卡住以后才收到的按下，不把卡住的时间算成按住�
     assert.equal(press.waiting, false)
     clock = 20000
     give('pointerdown', 19999)
-    assert.equal(press.due(20499), false)
-    assert.equal(press.due(20500), true)
+    assert.deepEqual([20100, 20200, 20300, 20400, 20499, 20500].map(press.due), [false, false, false, false, false, true])
   } finally { f.dispose() }
 })

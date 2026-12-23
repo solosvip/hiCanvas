@@ -132,3 +132,16 @@ test('按键一起发：按下还没回话，松开已经发出；平时等回�
   await apart
   assert.deepEqual(sent, ['rawKeyDown', 'keyUp'])
 })
+
+test('点和按键之后的停顿走 rest，默认就是固定等待；aside 失败不拖累后面的（#733）', async () => {
+  const rested = [], page = { debugger: { sendCommand: async () => {} }, settled: async () => {} }
+  const playwright = { evaluate: async script => { if (script === 'gone') throw new Error('页面换了'); return script } }
+  const driver = webKitDriver({ page, playwright }, { close: () => {} })
+  assert.equal(driver.rest, driver.wait)
+  driver.rest = async ms => rested.push(ms)
+  await driver.click(1, 2)
+  await driver.key('a', 'KeyA')
+  assert.deepEqual(rested, [250, 250])
+  await assert.rejects(driver.aside('gone'))
+  assert.equal(await driver.aside('next'), 'next')
+})

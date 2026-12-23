@@ -41,13 +41,21 @@ function shares(name, count, file = name, args = []) {
 // What takes long goes in shares of about 20 s (#883), so that the machines end together.
 // The interface in English with nothing cut off or sticking out (#539), every part walked by its
 // own steps, in shares as long as its longest part; in WebKit (#622).
-const english = shares('english-layout', 14)
+const english = shares('english-layout', 50)
 // The interface's parts, each compared with readings of the old one taken on this Mac, text widths included (#437, #438,
 // #442, #439, #457, #458, #459, #440, #441, #443, #510, #447, #498, #446). What WebKit reads otherwise is listed path by
 // path in tools/ui-preview/webkit-differences/ (#716), and what Linux reads otherwise again in linux-differences/ (#886).
-const readings = ['ui-kit', 'toolbar', 'navigation', 'quick-actions', 'main-menu', 'preferences', 'shortcuts-dialog', 'context-menu',
+const readingNames = ['ui-kit', 'toolbar', 'navigation', 'quick-actions', 'main-menu', 'preferences', 'shortcuts-dialog', 'context-menu',
   'style-panel', 'image-toolbar', 'video-toolbar', 'page-toolbar', 'slides-toolbar', 'link-dialog', 'film-bar', 'generation-panel',
   'screen-reader', 'host-menu', 'slides-show', 'draft-panel', 'film-panel', 'slides-panel', 'embed-dialog']
+const reading = name => ['ui-kit', 'toolbar'].includes(name) ? [name] : [name, 'readings', [name]]
+// The longest are read in stages (tools/ui-preview/stages.mjs), the others one theme in each share, the shortest whole.
+const readingShares = { 'ui-kit': 1, 'main-menu': 8, preferences: 6, 'shortcuts-dialog': 1, 'context-menu': 6, 'style-panel': 4,
+  'image-toolbar': 4, 'page-toolbar': 6, 'slides-toolbar': 3, 'host-menu': 1 }
+const readings = readingNames.flatMap(name => {
+  const [id, file = id, args = []] = reading(name), count = readingShares[name] ?? 2
+  return count === 1 ? [reading(name)] : shares(id, count, file, args)
+})
 // Those named `shell…` start the Swift shell itself (#621), which only a Mac runs: on one of GitHub's by
 // themselves, one after the other, its screen made big enough for the window (tools/cloud-screen.swift, #733). They time
 // frames and clicks, and beside another check on that machine they fail now and then.
@@ -70,7 +78,7 @@ const swift = places.shell
 // it runs those the change reaches, all once a day (--later, #906). In fewer shares where they can be: two run at a time
 // there, and each takes its time to start.
 const onMacToo = checks => [
-  ...checks.filter(([id]) => [...readings, 'controls'].includes(id)), ...english, ...shares('renderer-smoke', 6),
+  ...checks.filter(([id]) => id === 'controls'), ...readingNames.map(reading), ...shares('english-layout', 14), ...shares('renderer-smoke', 6),
   ...shares('text', 2), ...shares('outlines', 3), ...shares('details', 2), ...shares('export', 2), ...shares('flatten', 2),
 ]
 const listed = [
@@ -86,22 +94,7 @@ const listed = [
   // The app itself opened, by what is done there (#884).
   ['host', 'host', ['opening', 'clipboard']], ['host-saving', 'host', ['saving', 'requests']],
   ['host-hands', 'host', ['hands']], ['host-built', 'host', ['built']],
-  ...shares('clipboard', 3), ...shares('control-clipboard', 3), ['record-conflicts'], ...shares('resource-conflicts', 3), ['ui-kit'], ['toolbar'],
-  ['navigation', 'readings', ['navigation']], ['quick-actions', 'readings', ['quick-actions']], ['main-menu', 'readings', ['main-menu']],
-  ['preferences', 'readings', ['preferences']],
-  ['shortcuts-dialog', 'readings', ['shortcuts-dialog']], ['context-menu', 'readings', ['context-menu']], ['style-panel', 'readings', ['style-panel']],
-  ['image-toolbar', 'readings', ['image-toolbar']], ['video-toolbar', 'readings', ['video-toolbar']], ['page-toolbar', 'readings', ['page-toolbar']],
-  ['slides-toolbar', 'readings', ['slides-toolbar']],
-  ['link-dialog', 'readings', ['link-dialog']],
-  ['film-bar', 'readings', ['film-bar']],
-  ['generation-panel', 'readings', ['generation-panel']],
-  ['screen-reader', 'readings', ['screen-reader']],
-  ['host-menu', 'readings', ['host-menu']],
-  ['slides-show', 'readings', ['slides-show']],
-  ['draft-panel', 'readings', ['draft-panel']],
-  ['film-panel', 'readings', ['film-panel']],
-  ['slides-panel', 'readings', ['slides-panel']],
-  ['embed-dialog', 'readings', ['embed-dialog']],
+  ...shares('clipboard', 3), ...shares('control-clipboard', 3), ['record-conflicts'], ...shares('resource-conflicts', 3), ...readings,
   // One for each of the shell's machines, their parts about as long together (NATIVE-CASE shell in the logs): the app is
   // opened once for all of a machine's, which takes some seven seconds with the board's server (#884).
   ['shell', 'shell', ['window', 'late', 'unsaved']], ['shell-keys', 'shell', ['panels', 'keys', 'sharp']],

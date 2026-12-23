@@ -1,37 +1,44 @@
 // The pointer and the keys as a person uses them, shared by the scenarios that read a part of the
 // interface against the old one (#471). Each scenario gives how long it lets the page settle after a
 // key, a letter and a left press, as its old readings were taken; the driver's key itself waits too.
+import { underWay } from './under-way.mjs'
+
 export const centre = b => [b[0] + b[2] / 2, b[1] + b[3] / 2]
 
 // Until the page holds still (#480): nothing in it has changed and nothing has been animating (what
-// loops for ever aside) for `quiet` ms; true then, false after `most` ms. A step that waits on this
-// rather than a fixed time waits longer on a busy machine and no longer than it needs on an idle one.
+// loops for ever aside) for `quiet` ms. A step that waits on this rather than a fixed time waits longer on
+// a busy machine and no longer than it needs on an idle one. A page not still after `most` ms fails the
+// step, saying what it was at (#886): read then, a colour half way to another would be taken for the page's own.
 // Then two frames more are drawn: a field that is switched off keeps the focus until one is, an animation of
 // the app's own (the board zooming) stands where it was, and what it puts in a frame is in the page only a task
 // after it. On a busy machine the next frame came more than half a second later (#871). A page that is not
 // shown draws none: half a second at most.
-export const still = (driver, { quiet = 120, most = 3000 } = {}) => driver.run(`new Promise(done => {
+export async function still(driver, { quiet = 120, most = 10000 } = {}) {
+  const held = await (driver.still ? driver.still({ quiet, most }) : driver.run(untilStill(quiet, most)))
+  if (held !== true) throw new Error(`等了 ${most / 1000} 秒页面还没停稳：${held}`)
+}
+const untilStill = (quiet, most) => `new Promise(done => {
   const start = performance.now()
-  let last = start
-  const seen = new MutationObserver(() => { last = performance.now() })
+  let last = start, change = null
+  const seen = new MutationObserver(records => { last = performance.now(); change = records.at(-1) })
   seen.observe(document, { subtree: true, childList: true, attributes: true, characterData: true })
-  const moving = () => document.getAnimations().some(a => a.playState === 'running' && a.effect?.getComputedTiming().iterations !== Infinity)
+  const moving = () => document.getAnimations().filter(a => a.playState === 'running' && a.effect?.getComputedTiming().iterations !== Infinity)
   const frame = () => new Promise(drawn => {
     requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(drawn)))
     setTimeout(drawn, document.hidden ? 500 : ${most})
   })
   const look = async () => {
     const now = performance.now()
-    if (moving()) last = now
+    if (moving().length) last = now
     const held = now - last >= ${quiet}, late = () => performance.now() - start >= ${most}
     if (!held && !late()) return setTimeout(look, 16)
     await frame()
     if (held && last > now && !late()) return look()
     seen.disconnect()
-    done(held)
+    done(held || (${underWay})(moving(), change))
   }
   setTimeout(look, 16)
-})`)
+})`
 
 // What `look` finds, once it is there. The part a key or a press opens can come after the page has already
 // looked still, on a busy machine (#733): so what is to be pressed is waited for, and the page left to settle
@@ -53,6 +60,24 @@ export async function undone(driver, look, { most = 5000, now = Date.now } = {})
   for (const until = now() + most; !await look() && now() < until;) await driver.wait(30)
   await still(driver)
 }
+
+// Until `going` is false: something the app works at (a note's picture being drawn and sent), which takes the
+// time it takes however fast the page's clock goes (page-clock.mjs), so it is given `most` ms by the wall's.
+// One still going then is read as it stands, and the reading says so.
+export async function over(driver, going, { most = 8000, now = Date.now } = {}) {
+  for (const until = now() + most; await going() && now() < until;) await driver.wait(100)
+}
+
+// WebKit at times leaves a part of a gesture half way for good once the page's clock has set it ahead (an icon in the
+// film panel, now and then on a crowded machine, #886): it works it out again when something else of that part moves.
+// So each of `parts` (a selector) is given a movement of nothing, called off at once, before it is read.
+export const workedOut = (driver, parts) => driver.run(
+  `document.querySelectorAll(${JSON.stringify(parts)}).forEach(part => part.animate({ opacity: [1, 1] }, 1).cancel())`)
+
+// The button `id` under the pointer, once the browser has seen that it is: one let go again after what it sent is made
+// anew, and has nothing of the pointer until the browser looks where that is, which no clock of the page tells (#886).
+export const underPointer = (driver, id) => appeared(driver,
+  () => driver.run(`!!document.querySelector('[data-testid="${id}"]')?.matches(':hover')`), `鼠标停在「${id}」上，它却没认出来`)
 
 // The page told to load again, then waited for until `ready` (an expression) holds on the new one. A busy
 // machine can take the old page away before the telling is answered (#840): that answer, and no other
@@ -83,6 +108,10 @@ const codes = {
 export function pointerSteps(driver, { key: afterKey = 0, letter: afterLetter = 0, choose: afterChoose = 400 } = {}) {
   const settle = async ms => { if (ms) await driver.wait(ms) }
   const move = async ([x, y], ms = 250) => { await driver.mouse('mouseMoved', x, y); await driver.wait(ms) }
+  // What was under the still pointer has moved away: once all has come to rest, the pointer is stirred where it is.
+  // The old interface showed at once what is under it now, WebKit does only now and then until the pointer moves
+  // (#716); stirred before the page was laid out anew, it stayed on what had been there (#886).
+  const stir = async at => { await still(driver); await move(at) }
   // A named key (an arrow, Esc, Enter, Tab, Home, End, Page Up/Down, Backspace, '.', '/'), with keys held.
   const key = async (name, modifiers = 0) => {
     if (!codes[name]) throw new Error(`没有登记的键：${name}`)
@@ -105,12 +134,12 @@ export function pointerSteps(driver, { key: afterKey = 0, letter: afterLetter = 
     for (;;) {
       await driver.key(name, code, 0, { vk, together: true })
       // A longer scroll comes to rest first, or it would go on from where it is put back.
-      await driver.wait(600)
+      await (driver.sleep ?? driver.wait)(600)
       went.push(Math.abs(await driver.run(top) - from))
       const least = Math.min(...went)
       if (went.filter(by => by - least <= 2).length === 2 && went.at(-1) - least <= 2 || went.length === tries) break
       await driver.run(`void (${top} = ${from})`)
-      await driver.wait(300)
+      await (driver.sleep ?? driver.wait)(300)
     }
     if (went.length > 2) say(`${name} 每次滚得不一样远，按两次相同的最近的算：${went.map(Math.round).join('、')}`)
     await settle(afterKey)
@@ -157,5 +186,5 @@ export function pointerSteps(driver, { key: afterKey = 0, letter: afterLetter = 
     }
     await move(away)
   }
-  return { move, key, tapToScroll, letter, choose, drag, fixedText, rightClick, start }
+  return { move, stir, key, tapToScroll, letter, choose, drag, fixedText, rightClick, start }
 }

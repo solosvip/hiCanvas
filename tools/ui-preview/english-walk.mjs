@@ -20,10 +20,7 @@ const reload = "location.replace(location.href + (location.search ? '&' : '?') +
 export function englishWalk(driver, { name, shots, most = 40 }) {
   const findings = new Map(), seen = new Set(), pictures = []
   const scan = () => driver.run(`(${scanPage})(${JSON.stringify({ skip, pending })})`)
-  // `atOnce`: right after a release, where the page is read as it is that moment, a list still loading or a
-  // zoom not yet moved; elsewhere what the whole waits would have seen by now is let happen first (english-pace.mjs).
-  async function look(step, { picture = false, atOnce = false } = {}) {
-    if (!atOnce) await driver.pay?.()
+  async function look(step, { picture = false } = {}) {
     let { findings: found, shown } = await scan()
     if (found.length) {
       await still(driver)
@@ -46,10 +43,10 @@ export function englishWalk(driver, { name, shots, most = 40 }) {
     } else fresh.forEach(text => seen.add(text))
   }
   let steps = 0
-  const after = async (what, done, how) => {
+  const after = async (what, done) => {
     await done
     steps++
-    await look(`${steps} ${what}`, how)
+    await look(`${steps} ${what}`)
   }
   const walked = {
     ...driver,
@@ -60,10 +57,10 @@ export function englishWalk(driver, { name, shots, most = 40 }) {
       }
     },
     click: (x, y) => after(`点 ${Math.round(x)},${Math.round(y)}`, driver.click(x, y)),
-    doubleClick: (x, y) => after(`双击 ${Math.round(x)},${Math.round(y)}`, driver.doubleClick(x, y), { atOnce: true }),
+    doubleClick: (x, y) => after(`双击 ${Math.round(x)},${Math.round(y)}`, driver.doubleClick(x, y)),
     key: (...args) => after(`键 ${args[0]}`, driver.key(...args)),
     mouse: (type, x, y, extra) => type === 'mouseReleased'
-      ? after(`松开 ${Math.round(x)},${Math.round(y)}`, driver.mouse(type, x, y, extra), { atOnce: true }) : driver.mouse(type, x, y, extra),
+      ? after(`松开 ${Math.round(x)},${Math.round(y)}`, driver.mouse(type, x, y, extra)) : driver.mouse(type, x, y, extra),
     wait: ms => ms >= 200 ? after(`等 ${ms}ms`, driver.wait(ms)) : driver.wait(ms),
   }
   return {

@@ -2,9 +2,12 @@ import './test-sandbox.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync, readdirSync } from 'node:fs'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { nativeChecks } from './run-native-checks.mjs'
 import { oldOf } from './ui-preview/walks.mjs'
-import { batchWhy, listWithin } from './ui-preview/register-webkit.mjs'
+import { batchWhy, listWithin, readResult } from './ui-preview/register-webkit.mjs'
 import { farthest, listLinux, reasons } from './ui-preview/register-linux.mjs'
 import { against, apart, asOld, describe, fromMac, geometry, listed, missing, registered, written } from './ui-preview/webkit-differences.mjs'
 
@@ -81,7 +84,7 @@ test('清单里每一处都和旧版读数不同；批量登记的只有 1 像�
   const folder = new URL('./ui-preview/webkit-differences/', import.meta.url)
   for (const file of existsSync(folder) ? readdirSync(folder) : []) {
     const check = file.replace(/\.json$/, ''), groups = await listed(check)
-    assert.ok(nativeChecks.some(item => item.id === check), `${file} 没有对应的检查`)
+    assert.ok(nativeChecks.some(item => item.id.replace(/-\d+$/, '') === check), `${file} 没有对应的检查`)
     for (const theme of ['light', 'dark']) {
       const old = await oldOf(check, theme)
       for (const [path, { value, batch }] of registered(groups, theme)) {
@@ -138,7 +141,7 @@ test('Linux 的清单里每一处都和 Mac 上该读到的不同；算在字宽
   const folder = new URL('./ui-preview/linux-differences/', import.meta.url)
   for (const file of existsSync(folder) ? readdirSync(folder) : []) {
     const check = file.replace(/\.json$/, ''), own = await listed(check, 'linux'), macs = await listed(check)
-    assert.ok(nativeChecks.some(item => item.id === check), `${file} 没有对应的检查`)
+    assert.ok(nativeChecks.some(item => item.id.replace(/-\d+$/, '') === check), `${file} 没有对应的检查`)
     for (const theme of ['light', 'dark']) {
       const old = await oldOf(check, theme), mac = registered(macs, theme)
       for (const [path, { value, why }] of registered(own, theme)) {
@@ -168,4 +171,22 @@ test('WebKit 对同一个值的不同写法先改成 Chromium 的写法：系统
   assert.equal(written('Arial'), 'Arial')
   assert.equal(written('Segoe UI'), 'Segoe UI')
   assert.deepEqual(written([1.200001, null, true, 'auto', undefined]), [1.200001, null, true, 'auto', undefined])
+})
+
+test('登记读的是上一次的结果：整份的、或浅色深色两份合起来的；少一份、没走完都不登记（#886）', async () => {
+  const folder = await mkdtemp(join(tmpdir(), 'hicanvas-readings-'))
+  const put = async (name, themes, error) => {
+    await mkdir(join(folder, name), { recursive: true })
+    await writeFile(join(folder, name, 'result.json'), JSON.stringify({ themes, refused: [], error }))
+  }
+  try {
+    await assert.rejects(readResult(folder, 'navigation'), /没有 navigation/)
+    await put('navigation-check-1-of-2', { light: { found: [1], actual: { rest: 1 } } })
+    await assert.rejects(readResult(folder, 'navigation'), /没有 navigation/)
+    await put('navigation-check-2-of-2', { light: { found: [3], actual: { open: 3 } }, dark: { found: [2], actual: { rest: 2 } } })
+    assert.deepEqual(await readResult(folder, 'navigation'), { light: { found: [1, 3], actual: { rest: 1, open: 3 } },
+      dark: { found: [2], actual: { rest: 2 } } })
+    await put('toolbar-check', { light: { found: [] }, dark: { found: [] } }, 'Error: 页面没有准备好')
+    await assert.rejects(readResult(folder, 'toolbar'), /没走完.*页面没有准备好/)
+  } finally { await rm(folder, { recursive: true, force: true }) }
 })
