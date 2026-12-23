@@ -9,7 +9,9 @@ import { validateRelationships } from '../relationships.js'
 import { restoreCanvasRecords } from './restore.js'
 import { executeLiveCommands } from './live-commands.js'
 import { MAX_REPLAYS, emptyChanges, changedIds, changesToCommands, netChanges, alreadySaved, replayOnto, errorData } from './changes.js'
+import { MAX_WAITING, layOnto, serverDelta, rebased } from './waiting.js'
 export { MAX_REPLAYS } from './changes.js'
+export { MAX_WAITING } from './waiting.js'
 
 /**
  * transport: read({actor}) → {snapshot, revision, history?}; commit({expectedRevision,commands,actor,recordBasis?})
@@ -22,6 +24,10 @@ export { MAX_REPLAYS } from './changes.js'
  * 广播只需通知有变化，运行时再读服务端；冲突抛 code='conflict'；撤销重做到头抛 code='history-empty'，
  * 这时画面本来就是最新的，运行时不读回、不记错误（#415）。
  * store 供渲染层只读挂载。手势走 preview + commitGesture；离散语义命令走 commitCommands。
+ * 上一笔没存完就能接着做下一笔（ADR 0026）：commitGesture 当场把手势记进队，画面照样带着它，按先后一笔一笔发；
+ * 服务端整理过的结果只挪给后面排着的和手上的，不当成别人的改动。排着的被拒或和别人冲突时，建在它上面的
+ * 一起放弃，只说一次。命令排在手势后面发。state.queued 是排着几笔；state.isBlocked 时不接新改动：
+ * 命令、撤销重做、重试还没回来（结果画面上看不见），或排队到了 MAX_WAITING。
  * 没保存上的手势（#394，ADR 0018）：通道报告服务端没给答复（错误 code 'unreachable'）时，
  * 手势留在画面上，state.pending = {reason:'unsaved', records, error}，commitGesture 照常完成并带 unsaved；
  * 之后的手势、命令、撤销重做都先把它一起存上。retry() 重新提交，discardPending() 放弃并回到
@@ -35,7 +41,8 @@ export async function createEditorSession({ transport, actor }) {
   }
   const store = createCanvasStore()
   const state = atom('hiCanvas editor session', Object.freeze({
-    revision: null, isGestureActive: false, isSubmitting: false, lastError: null, pending: null, history: Object.freeze({ undo: false, redo: false }),
+    revision: null, isGestureActive: false, isSubmitting: false, isBlocked: false, queued: 0, lastError: null, pending: null,
+    history: Object.freeze({ undo: false, redo: false }),
   }))
   const read = () => transport.read({ actor })
   // Whether this editor has anything left to undo and to redo, as the host last said (#439).
@@ -44,6 +51,12 @@ export async function createEditorSession({ transport, actor }) {
   let confirmed
   let pageId
   let gesture = null
+  // Finished gestures the server has not answered yet, oldest first: { changes, lost? }.
+  let waiting = []
+  // Writes whose result is not shown until the answer (commands, undo, redo, retry).
+  let unseen = 0
+  // This window's saves while more was queued: the version each was sent on → the one it made.
+  const ours = new Map()
   // Gestures the server has not taken yet: { changes, reason: 'unsaved' | 'conflict' | 'rejected', error }.
   // `savedFrom`: the version the last successful save was sent on.
   let pending = null
@@ -57,12 +70,22 @@ export async function createEditorSession({ transport, actor }) {
   let unsubscribe = () => {}
 
   const pendingState = () => pending && Object.freeze({ reason: pending.reason, records: changedIds(pending.changes).length, error: pending.error })
-  function status(patch) { state.set(Object.freeze({ ...state.get(), ...patch, pending: pendingState() })) }
+  function status(patch) {
+    const isBlocked = unseen > 0 || waiting.length >= MAX_WAITING
+    state.set(Object.freeze({ ...state.get(), ...patch, isBlocked, queued: waiting.length, pending: pendingState() }))
+  }
   function open() { if (closed) throw editError('runtime.closed', [], { code: 'disposed' }) }
+  const busy = () => editError('runtime.submitting', [], { code: 'busy' })
   function idle() {
     open()
-    if (state.get().isSubmitting) throw editError('runtime.submitting', [], { code: 'busy' })
+    if (state.get().isBlocked) throw busy()
   }
+  // Nothing on its way at all: what trying again or giving up unsaved work needs.
+  function still() {
+    open()
+    if (state.get().isSubmitting) throw busy()
+  }
+  const forget = entry => { waiting = waiting.filter(other => other !== entry) }
   function schedule(fn) {
     const next = queue.then(() => { open(); return fn() })
     queue = next.catch(() => {})
@@ -86,8 +109,72 @@ export async function createEditorSession({ transport, actor }) {
   // The gesture ended before it was saved: why, as the runtime last said it.
   const gestureOver = last => last ? saidError(saidOf(last), 'conflict')
     : editError('runtime.gestureOver', [], { code: 'conflict' })
-  // `retryStuck`: unsaved work stuck in a conflict is tried again on the server's latest.
-  function receive(value, { retryStuck = false } = {}) {
+  // Gestures that cannot be saved any more, what was built on them included: one message for all.
+  function giveUp(entries, cause) {
+    const shapes = new Set(entries.flatMap(entry => changedIds(entry.changes)).filter(id => id.startsWith('shape:')))
+    const error = entries.length > 1
+      ? editError('runtime.lostSteps', [entries.length, shapes.size, saidOf(cause)], { code: cause.code || 'conflict', cause }) : cause
+    for (const entry of entries) { entry.lost = error; forget(entry) }
+    return error
+  }
+  // What the window shows on the server's copy: unsaved work, then what waits its turn, then the
+  // gesture under way. `own`: that copy is what this window just saved, so what waits sits on the
+  // very records it was made on and needs no second check. `failed` and `cause`: gestures already
+  // known to be lost. `retryStuck`: unsaved work stuck in a conflict is tried again.
+  function compose(base, { own = false, retryStuck = false, failed = [], cause = null } = {}) {
+    // `reported`: what the state says went wrong. Work stuck in a conflict carries the very same
+    // object, so a host tells its own notice's error from any other by identity.
+    let display = base, conflict = null, reported = null
+    // Work stuck in a conflict keeps the shown records as they are until it is tried again or given up.
+    if (pending && (!stuck() || retryStuck)) {
+      try {
+        const replay = replayOnto(display, pending.changes)
+        display = replay.snapshot
+        pending = { ...pending, changes: replay.changes, reason: 'unsaved' }
+      } catch (error) {
+        conflict = conflictOf(error, 'runtime.unsavedConflict')
+        reported = errorData(conflict)
+        pending = { ...pending, reason: 'conflict', error: reported }
+      }
+    }
+    const lost = [...failed]
+    let why = cause, store = null
+    // Saved by this window: written into one copy of the records, made when first needed.
+    const lay = own ? (snapshot, changes) => {
+      store ||= { ...snapshot.store }
+      layOnto(store, changes)
+      return { snapshot: { ...snapshot, store }, changes }
+    } : replayOnto
+    if (!stuck()) {
+      for (const entry of waiting.filter(other => !lost.includes(other))) {
+        try {
+          const replay = lay(display, entry.changes)
+          display = replay.snapshot
+          entry.changes = replay.changes
+        } catch (error) {
+          why ||= conflictOf(error, 'runtime.gestureConflict')
+          lost.push(entry)
+        }
+      }
+      if (gesture && changedIds(gesture).length) {
+        try {
+          const replay = lay(display, gesture)
+          display = replay.snapshot
+          gesture = replay.changes
+        } catch (error) {
+          why ||= conflictOf(error, 'runtime.gestureConflict')
+          gesture = null
+        }
+      }
+    }
+    if (why) {
+      conflict = lost.length ? giveUp(lost, why) : why
+      reported = errorData(conflict)
+    }
+    return { display, conflict, reported }
+  }
+  // `sent`: the changes this window's save carried, when `value` is the answer to it.
+  function receive(value, { retryStuck = false, sent = null } = {}) {
     open()
     if (typeof value?.revision !== 'string' || !value.revision) throw editFault('runtime', 'The service answered without a valid revision.')
     const loaded = loadValidatedCanvasSnapshot(value.snapshot)
@@ -96,40 +183,36 @@ export async function createEditorSession({ transport, actor }) {
       validateRelationships(loaded.store, loaded.pageId)
       checked = structuredClone(loaded.store.getStoreSnapshot())
     } finally { loaded.store.dispose() }
-    let display = checked
-    // `reported`: what the state says went wrong. Work stuck in a conflict carries the very same
-    // object, so a host tells its own notice's error from any other by identity.
-    let conflict = null, reported = null
     // Work the server already holds (its reply was lost) is saved, not in conflict.
     if (pending && alreadySaved(checked.store, pending.changes)) pending = null
-    // Unsaved work first, then the gesture on top. Work stuck in a conflict keeps the
-    // shown records as they are until it is tried again or given up.
-    if (pending && (!stuck() || retryStuck)) {
-      try {
-        const replay = replayOnto(display, pending.changes)
-        display = replay.snapshot
-        pending = { ...pending, changes: replay.changes, reason: 'unsaved' }
-      } catch (cause) {
-        conflict = conflictOf(cause, 'runtime.unsavedConflict')
-        reported = errorData(conflict)
-        pending = { ...pending, reason: 'conflict', error: reported }
-      }
+    // What the server tidied in this window's own save is not somebody else's change.
+    if (sent && (waiting.length || gesture)) {
+      const touched = new Set([...waiting.map(entry => entry.changes), ...(gesture ? [gesture] : [])].flatMap(changedIds))
+      const delta = serverDelta(confirmed.snapshot, sent, checked, touched)
+      for (const entry of waiting) entry.changes = rebased(entry.changes, delta)
+      if (gesture) gesture = rebased(gesture, delta)
     }
-    if (gesture && changedIds(gesture).length && !stuck()) {
-      try {
-        const replay = replayOnto(display, gesture)
-        display = replay.snapshot
-        gesture = replay.changes
-      } catch (cause) {
-        conflict = conflictOf(cause, 'runtime.gestureConflict')
-        reported = errorData(conflict)
-        gesture = null
-      }
-    }
+    // The answer to this window's save, or a read that found nothing new (the service announces
+    // every save): the records are the ones what waits was made on.
+    const own = Boolean(sent) || value.revision === confirmed?.revision
+    const { display, conflict, reported } = compose(checked, { own, retryStuck })
     confirmed = { snapshot: checked, revision: value.revision }
     pageId = Object.values(checked.store).find(record => record.typeName === 'page').id
     if (!stuck()) restore(display)
     status({ revision: value.revision, isGestureActive: gesture !== null, ...historyOf(value.history), ...(reported && { lastError: reported }) })
+    return conflict
+  }
+  // The shown copy again from the confirmed one, after what was on it changed.
+  function show(options) {
+    const shown = compose(confirmed.snapshot, options)
+    if (!stuck()) restore(shown.display)
+    return shown
+  }
+  // Gives `entry` up: what was built on it goes too, in the one message returned.
+  function drop(entry, cause) {
+    forget(entry)
+    const { conflict, reported } = show({ failed: entry ? [entry] : [], cause })
+    status({ isGestureActive: gesture !== null, lastError: reported })
     return conflict
   }
   async function refreshNow() {
@@ -158,15 +241,18 @@ export async function createEditorSession({ transport, actor }) {
   function cancelGesture() {
     idle()
     if (!gesture) return
-    if (pending) revert(gesture)
+    if (pending || waiting.length) revert(gesture)
     else restore(confirmed.snapshot)
     gesture = null
     status({ isGestureActive: false })
   }
-  // Sends the gesture together with any unsaved work before it, as one transaction.
-  // `keptIsDone`: a gesture left unsaved still ends, as a gesture that took effect.
-  const unsavedWork = () => netChanges([pending?.changes || emptyChanges(), gesture || emptyChanges()])
-  async function save({ keptIsDone }) {
+  // Sends a waiting gesture, or with none the unsaved work alone, together with any unsaved work
+  // before it, as one transaction. `keptIsDone`: a gesture left unsaved still ends, as one that took effect.
+  const unsavedWork = entry => netChanges([pending?.changes || emptyChanges(), entry?.changes || emptyChanges()])
+  const nothingDone = () => ({ revision: confirmed.revision, changes: emptyChanges(), results: [] })
+  async function save({ entry = null, keptIsDone }) {
+    // Given up with what it was built on while it waited its turn.
+    if (entry?.lost) throw entry.lost
     const carried = pending !== null
     savedFrom = null
     try {
@@ -176,64 +262,68 @@ export async function createEditorSession({ transport, actor }) {
         const conflict = receive(latest, { retryStuck: true })
         if (conflict) throw conflict
       }
-      if (!gesture && !pending) throw gestureOver(state.get().lastError)
-      const commands = changesToCommands(unsavedWork())
+      if (!entry && !pending) throw gestureOver(state.get().lastError)
+      const commands = changesToCommands(unsavedWork(entry))
       if (!commands.length) {
-        gesture = null
+        forget(entry)
         pending = null
-        status({ isGestureActive: false, lastError: null })
-        return { revision: confirmed.revision, changes: emptyChanges(), results: [] }
+        status({ lastError: null })
+        return nothingDone()
       }
       if (commands.length > MAX_TRANSACTION_COMMANDS) throw editError('runtime.tooMuch', [], { code: 'limit' })
       for (let replay = 0; ; replay++) {
         try {
-          const sentOn = confirmed.revision
-          const reply = await transport.commit({ expectedRevision: sentOn, commands: structuredClone(changesToCommands(unsavedWork())), actor })
+          const sentOn = confirmed.revision, sent = unsavedWork(entry)
+          const reply = await transport.commit({ expectedRevision: sentOn, commands: structuredClone(changesToCommands(sent)), actor })
           open()
           const snapshot = reply.snapshot || executeCanvasTransaction(confirmed.snapshot, changesToCommands(reply.changes)).snapshot
-          gesture = null
+          forget(entry)
           pending = null
           savedFrom = sentOn
-          receive({ snapshot, revision: reply.revision, history: reply.history })
-          status({ lastError: null })
+          ours.set(sentOn, reply.revision)
+          if (!receive({ snapshot, revision: reply.revision, history: reply.history }, { sent })) status({ lastError: null })
           return structuredClone(reply)
         } catch (error) {
           open()
           if (error.code !== 'conflict') throw error
           const conflict = await refreshNow()
-          if (conflict) throw conflict
+          if (entry?.lost) throw entry.lost
+          if (conflict && (!entry || stuck())) throw conflict
           if (replay >= MAX_REPLAYS) throw editError('runtime.replayLimit', [], { code: 'conflict' })
         }
       }
     } catch (error) {
-      const outcome = closed ? 'dropped' : await settle(error, carried)
-      if (outcome === 'dropped' || outcome === 'kept' && !keptIsDone) throw error
-      return { revision: confirmed.revision, changes: emptyChanges(), results: [], ...(outcome === 'kept' && { unsaved: pending.error }) }
+      // Already given up: said, and the shown copy rebuilt without it.
+      if (!closed && entry?.lost) throw entry.lost
+      const settled = closed ? { outcome: 'dropped', error } : await settle(error, carried, entry)
+      if (settled.outcome === 'dropped' || settled.outcome === 'kept' && !keptIsDone) throw settled.error
+      return { ...nothingDone(), ...(settled.outcome === 'kept' && { unsaved: pending.error }) }
     }
   }
-  // After a failed commit: 'saved', 'kept' (unsaved, still shown) or 'dropped'.
-  // A conflict or a refusal gives up this one gesture (ADR 0009); earlier unsaved work that
-  // no longer fits, or that the server refused along with it, stays as shown for the host
-  // to back up. Any other failure may have come after the server saved: read again first.
+  // After a failed commit: 'saved', 'kept' (unsaved, still shown) or 'dropped', and the error to say.
+  // A conflict or a refusal gives up this gesture and what was built on it (ADR 0009, 0026); earlier
+  // unsaved work that no longer fits, or that the server refused along with it, stays as shown for
+  // the host to back up. Any other failure may have come after the server saved: read again first.
   // Only a channel that reports no answer ('unreachable') keeps a lone gesture unsaved.
-  async function settle(error, carried) {
+  async function settle(error, carried, entry) {
     if (error.code === 'conflict' || error.code === 'limit') {
       const outcome = carried && pending && (stuck() || error.code !== 'conflict') ? 'kept' : 'dropped'
-      const reported = errorData(error)
-      if (outcome === 'kept') pending = { changes: unsavedWork(), reason: error.code === 'conflict' ? 'conflict' : 'rejected', error: reported }
-      else if (gesture) revert(gesture)
-      gesture = null
-      status({ isGestureActive: false, lastError: reported })
-      return outcome
+      if (outcome === 'dropped') return { outcome, error: drop(entry, error) }
+      pending = { changes: unsavedWork(entry), reason: error.code === 'conflict' ? 'conflict' : 'rejected', error: errorData(error) }
+      forget(entry)
+      status({ lastError: pending.error })
+      return { outcome, error }
     }
-    const unsaved = unsavedWork(), stuckReason = stuck() && pending.reason, unanswered = error.code === 'unreachable'
-    gesture = null
+    const unsaved = unsavedWork(entry), stuckReason = stuck() && pending.reason, unanswered = error.code === 'unreachable'
     let latest = null
     try { latest = await read() } catch { /* 读不到：留着没保存的改动，或退回最后确认的版本。 */ }
-    if (closed) return 'dropped'
+    if (closed) return { outcome: 'dropped', error }
     let outcome = 'dropped'
     if (latest && !stuckReason && alreadySaved(latest.snapshot?.store || {}, unsaved)) outcome = 'saved'
     else if (unanswered || carried) outcome = 'kept'
+    let said = null
+    if (outcome === 'dropped') said = drop(entry, error)
+    forget(entry)
     pending = outcome === 'kept' ? { changes: unsaved, reason: stuckReason || (unanswered ? 'unsaved' : 'rejected'), error: errorData(error) } : null
     try {
       // A lone gesture that no longer fits the server is given up, as any conflict is;
@@ -246,16 +336,23 @@ export async function createEditorSession({ transport, actor }) {
     }
     if (outcome === 'dropped') {
       pending = null
-      restore(confirmed.snapshot)
+      said ||= drop(entry, error)
+      show()
     }
-    status({ isGestureActive: false, lastError: outcome === 'saved' ? null : pending?.error || errorData(error) })
-    return outcome
+    status({ isGestureActive: gesture !== null, lastError: outcome === 'saved' ? null : pending?.error || errorData(said || error) })
+    return { outcome, error: said || error }
   }
-  function submitting(fn) {
+  function submitting(fn, hidden = true) {
     writing += 1
+    if (hidden) unseen += 1
     status({ isSubmitting: true })
     const write = schedule(async () => {
-      try { return await fn() } finally { writing -= 1; if (!closed && !writing) status({ isSubmitting: false }) }
+      try { return await fn() } finally {
+        writing -= 1
+        if (hidden) unseen -= 1
+        if (!writing) ours.clear()
+        if (!closed) status({ isSubmitting: writing > 0 })
+      }
     })
     // Nothing left to undo is no failure: the board is as the person expects it.
     lastWrite = write.then(reply => !reply?.skipped, error => error.code === 'history-empty')
@@ -264,18 +361,22 @@ export async function createEditorSession({ transport, actor }) {
   function commitGesture() {
     idle()
     if (!gesture) return Promise.reject(editFault('runtime', 'No gesture is in progress.'))
-    return submitting(() => save({ keptIsDone: true }))
+    const entry = { changes: gesture }
+    gesture = null
+    waiting.push(entry)
+    status({ isGestureActive: false })
+    return submitting(() => save({ entry, keptIsDone: true }), false)
   }
   // Unsaved work, sent again on the server's latest version; fails while it stays unsaved.
   function retry() {
-    idle()
+    still()
     if (gesture) throw editError('runtime.finishBeforeRetry', [], { code: 'busy' })
     if (!pending) return Promise.resolve(null)
     return submitting(() => save({ keptIsDone: false }))
   }
   // Gives up the unsaved work and shows the server's version.
   function discardPending() {
-    idle()
+    still()
     if (gesture) throw editError('runtime.finishBeforeDiscard', [], { code: 'busy' })
     if (!pending) return
     pending = null
@@ -305,16 +406,24 @@ export async function createEditorSession({ transport, actor }) {
       throw editError('runtime.commandLimit', [], { code: 'limit' })
     }
     const input = structuredClone(commands), basis = recordBasis === undefined ? undefined : structuredClone(recordBasis)
+    // Queued behind this window's gestures: written against what they make, checked once they are saved.
+    const behind = waiting.length ? [...waiting] : null
+    const followed = revision => {
+      while (revision !== confirmed.revision && ours.has(revision)) revision = ours.get(revision)
+      return revision
+    }
     const check = expected => {
       if (basis !== undefined) assertRecordBasis(confirmed.snapshot, basis, getRecordDependencies(confirmed.snapshot, input))
       else if (expected !== confirmed.revision) throw editError('runtime.revisionChanged', [], { code: 'conflict' })
     }
-    if (!pending) check(expectedRevision)
+    if (!pending && !behind) check(expectedRevision)
     status({ lastError: null })
     return submitting(async () => {
       let expected = expectedRevision
       try {
-        expected = await saveUnsavedFirst(expectedRevision)
+        // Written while a gesture that was then given up was on screen: it would bring that back.
+        if (behind?.some(entry => entry.lost)) throw editError('runtime.builtOnLost', [], { code: 'conflict' })
+        expected = await saveUnsavedFirst(behind ? followed(expectedRevision) : expectedRevision)
         check(expected)
         const reply = await transport.commit({ expectedRevision: basis === undefined ? expected : confirmed.revision, commands: input, actor,
           ...(basis !== undefined && { recordBasis: basis }) })
@@ -336,10 +445,9 @@ export async function createEditorSession({ transport, actor }) {
   }
   async function moveHistory(direction) {
     open()
-    // Pressed while a save is under way (the gesture still here is the one being saved): queued
-    // behind it rather than refused, which lost the press (#804).
+    // Pressed while a save is under way: queued behind it rather than refused, which lost the press (#804).
     const behind = state.get().isSubmitting ? lastWrite : null
-    if (gesture && !behind) throw editError('runtime.finishBeforeHistory', [], { code: 'busy' })
+    if (gesture) throw editError('runtime.finishBeforeHistory', [], { code: 'busy' })
     notStuck()
     if (typeof transport[direction] !== 'function') {
       const error = editFault('unsupported', `The host cannot ${direction}.`)
@@ -374,6 +482,7 @@ export async function createEditorSession({ transport, actor }) {
     if (closed) return
     closed = true
     gesture = null
+    waiting = []
     pending = null
     unsubscribe()
     store.dispose()

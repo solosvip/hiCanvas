@@ -196,7 +196,7 @@ export function createTextEditing(context) {
   }
   function cancel() {
     if (!active) return false
-    if (session.state.get().isGestureActive && !session.state.get().isSubmitting) session.cancelGesture()
+    if (session.state.get().isGestureActive) session.cancelGesture()
     active = null; publish(); releaseContext()
     return true
   }

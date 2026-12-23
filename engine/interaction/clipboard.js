@@ -47,7 +47,7 @@ export function createClipboardActions({ session, read, change, report, boardId,
     const state = read(), runtime = session.state.get()
     if (disposed) return 'disposed'
     if (pending && !own) return 'clipboard-busy'
-    if (runtime.isSubmitting) return 'submitting'
+    if (runtime.isBlocked) return 'submitting'
     if (!menu && !canvasOwnsFocus(state.inputContext) || state.inputContext.isComposing || state.textEditing || state.imageAltEditing || state.embedEditing || state.bookmarkEditing) return 'input-context'
     if (state.croppingId) return 'cropping'
     if (runtime.isGestureActive || state.mode !== 'idle' || state.temporaryTool) return 'pointer-gesture'
@@ -83,6 +83,8 @@ export function createClipboardActions({ session, read, change, report, boardId,
           ids = structuredClone(ids)
           token.commands = [{ type: 'copy_content', ids }, ...(action === 'cut' ? [{ type: 'delete', ids }] : [])]
           token.recordBasis = captureRecordBasis(snapshot, getRecordDependencies(snapshot, token.commands))
+          // The service copies from what it has: what this window drew a moment ago gets there first.
+          if (port.copyContent) { await session.whenIdle(); check(token) }
           const content = port.copyContent ? await port.copyContent({ snapshot, ids, expectedRevision: token.revision, recordBasis: token.recordBasis, boardId }) : createClipboardContent(snapshot, ids, { boardId })
           check(token)
           await port.write(encodeClipboardContent(content))

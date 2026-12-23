@@ -228,13 +228,13 @@ test('重复报告同一控件不丢Z松键；焦点变更和229清理临时状�
   } finally { f.close() }
 })
 
-test('提交中未处理的工具栏Esc不回焦；省略回调仍返回原有布尔结果', async () => {
+test('提交中的工具栏Esc照样回到画板；省略回调仍返回原有布尔结果', async () => {
   const requests = [], f = await fixture({ onRequestFocus: target => requests.push(target) })
   try {
     f.interaction.select('all'); f.interaction.setInputContext({ owner: 'toolbar-button' })
     const saving = f.key('d', { metaKey: true })
     assert.equal(f.session.state.get().isSubmitting, true)
-    assert.ok(!f.key('Escape')); assert.deepEqual(requests, [])
+    assert.equal(f.key('Escape'), true); assert.deepEqual(requests, ['canvas'])
     await saving
   } finally { f.close() }
   const old = await fixture()

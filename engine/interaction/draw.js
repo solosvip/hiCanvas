@@ -19,7 +19,7 @@ function createStrokeTool({ session, index, targets, pick, read, change, report,
     continuation = null; generation++
     if (!gesture) return
     gesture = null
-    if (session.state.get().isGestureActive && !session.state.get().isSubmitting) session.cancelGesture()
+    if (session.state.get().isGestureActive) session.cancelGesture()
     change({ mode: 'idle' })
   }
   function localPoint(input, shape) {
@@ -82,10 +82,11 @@ function createStrokeTool({ session, index, targets, pick, read, change, report,
     const finished = gesture.shape, token = generation; gesture = null; change({ mode: 'idle' })
     // Legacy isComplete appeared ~6–15ms after native release, unchanged at
     // 350ms. That is observation delay, not a timer: commit immediately.
-    return session.commitGesture().then(result => {
-      if (token === generation && input.shiftKey && index.getRecord(finished.id)) continuation = { id: finished.id, record: JSON.stringify(index.getRecord(finished.id)) }
-      return result
-    }).catch(error => { continuation = null; report(error); throw error })
+    const saved = session.commitGesture()
+    if (token === generation && input.shiftKey && index.getRecord(finished.id)) {
+      continuation = { id: finished.id, record: JSON.stringify(index.getRecord(finished.id)) }
+    }
+    return saved.catch(error => { continuation = null; report(error); throw error })
   }
   return { cancel, releaseKey, dispatch(input) {
     if (input.type === 'pointer_down') return down(input)

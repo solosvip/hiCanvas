@@ -15,7 +15,7 @@ export function createStyleSession({ read, change, targets, session, report, tex
     if (changedGeo && read().toolId === 'geo') creation.toolChanged('geo')
   }
   function blocked() {
-    if (session.state.get().isSubmitting) return 'submitting'
+    if (session.state.get().isBlocked) return 'submitting'
     if (read().croppingId) return 'cropping'
     if (read().textEditing) return null
     if (textOwnsFocus(read().inputContext)) return 'text-editing'
@@ -40,11 +40,18 @@ export function createStyleSession({ read, change, targets, session, report, tex
     try {
       session.beginGesture(); ownsGesture = true
       session.preview(plan.commands)
-      const reply = await session.commitGesture()
+      const saved = session.commitGesture(), before = read().styles.next
       adopt(plan.adopted)
+      const adopted = read().styles.next
+      // Refused: the next shape's styles are as they were, unless chosen again since.
+      saved.catch(() => {
+        const mine = Object.keys(plan.adopted).filter(key => read().styles.next[key] === adopted[key])
+        adopt(Object.fromEntries(mine.map(key => [key, before[key]])))
+      })
+      const reply = await saved
       return { status: 'applied', reply }
     } catch (error) {
-      if (ownsGesture && session.state.get().isGestureActive && !session.state.get().isSubmitting) session.cancelGesture()
+      if (ownsGesture && session.state.get().isGestureActive) session.cancelGesture()
       if (!disposed) { change({ selectedIds }); report(error) }
       throw error
     }

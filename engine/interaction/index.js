@@ -209,7 +209,7 @@ export function createCanvasInteraction({
   const setSnapping = patch => {
     snaps.setPreferences(patch)
     try {
-      if (!session.state.get().isSubmitting) { connectionEditing.refreshSnapping(); tool.refreshSnapping?.() }
+      if (!session.state.get().isBlocked) { connectionEditing.refreshSnapping(); tool.refreshSnapping?.() }
     } catch (error) { cancelTool(); report(error); throw error }
     change()
   }
@@ -268,7 +268,7 @@ export function createCanvasInteraction({
   keyboard = createKeyboardInput({ read, change, releaseKeys: () => { cancelTool(); navigation.releaseKeys() },
     releaseKey: key => tool.releaseKey?.(key),
     cancelPointer: () => { cancelTool(); cropTool.cancel(); minimap.cancel(); navigation.cancelPan() }, dispatchPointer: dispatchCore,
-    isBusy: () => session.state.get().isGestureActive || session.state.get().isSubmitting })
+    isBusy: () => session.state.get().isGestureActive || session.state.get().isBlocked })
   const stop = session.store.addHistoryInterceptor(({ changes }) => {
     const checkBasis = !session.state.get().isGestureActive && read().selectionRotation !== null
     const before = checkBasis && selection.expected(read().selectedIds)
@@ -302,7 +302,7 @@ export function createCanvasInteraction({
     if (matchesCanvasShortcut('history', input)) return stepHistory(input.shiftKey ? 'redo' : 'undo')
     // A preference owns no gesture and no transaction, so it never waits for one.
     if (themes.handle(input) || preferences.handle(input) || dialogs.handle(input) || contextMenu.handle(input)) return true
-    if (session.state.get().isSubmitting) {
+    if (session.state.get().isBlocked) {
       // Laser owns no document gesture: a pending undo must not swallow its physical release/cancel, leaving a permanently held session overlay.
       if (tool === laserTool && (['pointer_up', 'pointer_cancel'].includes(input.type) || input.type === 'key_down' && matchesCanvasShortcut('escape', input))) return tool.dispatch(input)
       if (input.type === 'frame') navigation.finishFrame()
@@ -435,7 +435,7 @@ export function createCanvasInteraction({
     pressToolbarButton(button) { assertActive(); return toolbarButtons.press(button) },
     numberToolbarButtons(buttons) { assertActive(); toolbarButtons.number(buttons) },
     setWrapMode(enabled) { assertActive(); change({ isWrapMode: Boolean(enabled) }) },
-    select(action) { assertActive(); if (session.state.get().isSubmitting) return false; navigation.cancel(); cancelTool(); return selectionNavigation.run(action) },
+    select(way) { assertActive(); if (session.state.get().isBlocked) return false; navigation.cancel(); cancelTool(); return selectionNavigation.run(way) },
     // 跳到画布内容 (I01): the first object in reading order chosen and brought into view, and the keys to the board, empty or not.
     skipToContent() { const chosen = api.select('first'); onRequestFocus?.('canvas'); return chosen },
     setInputContext(value) { assertActive(); keyboard.context(value); return textInput.contextChanged() },

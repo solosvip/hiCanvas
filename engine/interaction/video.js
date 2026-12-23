@@ -6,7 +6,7 @@ export function createVideoInteraction({ session, index, targets, pick, read, ch
   const assetPlayback = new Map()
   const finish = () => { if (read().interactingVideoId) change({ interactingVideoId: null }) }
   function begin(id) {
-    if (session.state.get().isSubmitting || !targets.isSelectable(id) || session.store.get(id)?.type !== 'video') return false
+    if (session.state.get().isBlocked || !targets.isSelectable(id) || session.store.get(id)?.type !== 'video') return false
     prepare(); change({ interactingVideoId: id, selectedIds: [id], mode: 'idle' }); return true
   }
   return {

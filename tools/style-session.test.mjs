@@ -149,7 +149,7 @@ test('整份patch先验证，非法值不部分写入；空动作和不适用动
   } finally { f.close() }
 })
 
-test('保存失败恢复选择和文档，不采纳默认；成功前也不暴露半成功默认', async () => {
+test('保存中接着改样式照样改；前一步没存上时两步一起退回，选择、文档和默认都还原', async () => {
   let release, entered
   const started = new Promise(resolve => { entered = resolve })
   const waiting = new Promise(resolve => { release = resolve })
@@ -159,11 +159,12 @@ test('保存失败恢复选择和文档，不采纳默认；成功前也不暴�
     const before = f.current(), defaults = f.interaction.getStyles().next
     const pending = f.interaction.setStyles({ color: 'red' })
     await started
-    assert.equal((await f.interaction.setStyles({ fill: 'solid' })).reason, 'submitting')
-    assert.equal(f.session.store.get('shape:a').props.color, 'red')
-    assert.deepEqual(f.interaction.getStyles().next, defaults)
+    const second = f.interaction.setStyles({ fill: 'solid' })
+    assert.deepEqual([f.session.store.get('shape:a').props.color, f.session.store.get('shape:a').props.fill], ['red', 'solid'])
+    assert.deepEqual([f.interaction.getStyles().next.color, f.interaction.getStyles().next.fill], ['red', 'solid'])
     release()
-    await assert.rejects(pending, /synthetic style failure/)
+    await assert.rejects(pending, /2 步.*synthetic style failure/)
+    await assert.rejects(second, /2 步.*synthetic style failure/)
     assert.deepEqual(f.current(), before)
     assert.equal(f.session.store.get('shape:a').props.color, 'black')
     assert.deepEqual(f.interaction.state.get().selectedIds, ['shape:a'])

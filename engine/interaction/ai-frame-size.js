@@ -27,7 +27,7 @@ function dimensions(patch, draft, shape) {
 export function createAiFrameSize({ session, read, targets, selection, change, report }) {
   let active = null, pending = null, disposed = false
   function blocked(state) {
-    if (session.state.get().isSubmitting) return 'submitting'
+    if (session.state.get().isBlocked) return 'submitting'
     if (state.textEditing || textOwnsFocus(state.inputContext)) return 'text-editing'
     if (state.croppingId) return 'cropping'
     if (state.imageAltEditing || state.interactingVideoId) return 'other-editing'

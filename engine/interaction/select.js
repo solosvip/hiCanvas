@@ -44,11 +44,11 @@ export function createSelectionTool(context) {
     handles.cancel()
     if (!gesture) return
     const previous = gesture; gesture = null
-    if (previous.made && session.state.get().isGestureActive && !session.state.get().isSubmitting) {
+    if (previous.made && session.state.get().isGestureActive) {
       change({ mode: 'idle', marquee: null, needsFrame: false, selectedIds: [previous.made], handleCursor: null })
       return session.commitGesture().catch(report)
     }
-    if (session.state.get().isGestureActive && !session.state.get().isSubmitting) session.cancelGesture()
+    if (session.state.get().isGestureActive) session.cancelGesture()
     if (previous.cloned) previous.restoreDuplicate()
     change({ mode: 'idle', marquee: null, scribble: null, needsFrame: false, selectedIds: previous.base, ...(previous.kind === 'dragging' && { handleCursor: null }), ...(previous.brush && previous.base.length && { focusedGroupId: targets.commonScope(previous.base) }) })
   }
@@ -58,7 +58,7 @@ export function createSelectionTool(context) {
     return expected
   }
   function down(input) {
-    if (gesture || handles.active || session.state.get().isSubmitting || ![0, 2].includes(input.button)) return
+    if (gesture || handles.active || session.state.get().isBlocked || ![0, 2].includes(input.button)) return
     const state = read(), start = screenToCanvas(input.point, state.camera), overlay = state.overlays.find(o => o.kind === 'selection')
     if (input.button === 2) return menu(start, state, overlay)
     const command = holdsCommand(input, context)
