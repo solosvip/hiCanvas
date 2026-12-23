@@ -16,3 +16,4 @@ export {isInteractiveSlideClick} from './slides.js'
 // What the channel says, in the 界面语言 (also its own light entry, words.js).
 export {describeContent,recognizedSaid} from './words.js'
 export {contentSandbox,isolatedContentSandbox} from './content-policy.js'
+export {CONTENT_DEFAULT_MARK} from './edit-protocol.js'
