@@ -66,6 +66,7 @@ test('桌面固定模块白名单随打包服务运行，不借源码目录或�
   const offline=new Map(await readChannelAssets()).get('offline-slides.js').toString('utf8')
   assert.equal(await readFile(join(stage,'content-channel/offline-slides.js'),'utf8'),offline)
   assert.match(offline,/hiCanvas offline-slides-bundle sha256:[a-f0-9]{64}/)
+  assert.doesNotMatch(offline,/hicanvas-default|cowart-dom-editor/,'导出的幻灯片播放脚本不带保存网页时才用的规则（#774）')
 })
 
 // #545: the player is written into every exported slides page; the channel's words, which it never
