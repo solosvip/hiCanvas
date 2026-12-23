@@ -41,7 +41,12 @@ export async function assertRing(shell) {
   const at = await shell.evaluate(FOCUS, { id: TOOL })
   const { png } = await shell.snapshot()
   const got = await shell.evaluate(MEASURE, { png: png.toString('base64'), at })
+  // One ring only: the app's own styles drew another round its settings button (#817).
+  const second = await shell.evaluate(`document.querySelector('[data-testid="hicanvas.settings-button"]').focus()
+    const { outlineStyle, outlineWidth } = getComputedStyle(document.activeElement)
+    return { focus: document.activeElement.dataset.testid, outline: outlineStyle === 'none' ? 'none' : outlineStyle + ' ' + outlineWidth }`)
   await shell.evaluate('document.activeElement.blur()')
+  assert.deepEqual(second, { focus: 'hicanvas.settings-button', outline: 'none' }, '「设置」按钮套了两圈（#817）')
   assert.ok(Math.abs(got.starts - got.expected) <= 1.2, `键盘焦点圈的拐角半径不是 ${at.radius}px（#775）：${JSON.stringify(got)}`)
   return got
 }
