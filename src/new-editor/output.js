@@ -1,5 +1,6 @@
 import { createCanvasExport } from '../../engine/index.js'
 import { renderCanvasExport } from '../../renderer/index.js'
+import { createAsPressed } from './as-pressed.js'
 import { createCopyImageClipboard } from './copy-image-clipboard.js'
 import { createBrowserPrint } from './print.js'
 import { saveFile } from './save-file.js'
@@ -13,7 +14,7 @@ import { appFault } from '../app-language.js'
 // interface (#457). `canvas` is the board's element, where the pictures are laid out to be drawn;
 // `render`, `clipboard` and `printer` stand in for the browser's in tests.
 export function createCanvasOutputPort({
-  canvas, clipboard = createCopyImageClipboard(),
+  canvas, clipboard = createCopyImageClipboard({ asPressed: createAsPressed(canvas.ownerDocument.defaultView ?? {}) }),
   printer = createBrowserPrint({ document: canvas.ownerDocument, shellPrint: canvas.ownerDocument.defaultView?.hiCanvasDesktop?.print }),
   render = (snapshot, options) => renderCanvasExport(snapshot, { ...options, document: canvas.ownerDocument, host: canvas }),
 }) {

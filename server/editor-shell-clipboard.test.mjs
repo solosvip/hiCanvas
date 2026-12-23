@@ -9,7 +9,7 @@ import { memoryHost, shape } from './fixtures/editor-session-fixture.mjs'
 // The board's clipboard in the Swift shell (#635), on a stand-in window: WebKit gives the page what
 // is on the clipboard only in the paste event of the system's paste, so the page never reads it
 // itself; the page's own 粘贴 asks the shell for the system's paste, ⌘V is left to the menu's.
-function shellWindow(t, { shellPaste = async () => {}, copies = true } = {}) {
+function shellWindow(t, { shellPaste = async () => {}, asPressed, copies = true } = {}) {
   const view = new EventTarget(), doc = new EventTarget(), timers = [], put = []
   let htmlRead = 0
   view.navigator = Object.defineProperty({}, 'clipboard', { get() { throw new Error('the page must not read the clipboard itself') } })
@@ -36,8 +36,9 @@ function shellWindow(t, { shellPaste = async () => {}, copies = true } = {}) {
   }
   const reached = []
   for (const type of ['copy', 'paste']) doc.addEventListener(type, () => reached.push(type))
-  const adapter = createWindowClipboard({ host: { ownerDocument: doc }, transport: {}, shellPaste: () => shellPaste({ fire, clipboardEvent }) })
-  return { adapter, view, doc, fire, clipboardEvent, timers, put, reached, htmlRead: () => htmlRead }
+  const page = { view, doc, fire, clipboardEvent, timers, put, reached, htmlRead: () => htmlRead, let: value => { copies = value } }
+  const shell = { shellPaste: () => shellPaste(page), ...asPressed && { asPressed: act => asPressed(act, page) } }
+  return { ...page, adapter: createWindowClipboard({ host: { ownerDocument: doc }, transport: {}, ...shell }) }
 }
 
 async function board(t, adapter) {
@@ -99,6 +100,24 @@ test('Swift 外壳：复制把格式原样放进页面自己的复制事件；We
   other.ui.select('all')
   await assert.rejects(other.ui.runAction('copy'), /再复制一次/)
   assert.deepEqual(late.put, [])
+})
+
+test('过了 WebKit 给的那一秒才拿到要复制的内容：请外壳代按一下，照样进剪贴板（#835）', async t => {
+  // The page may copy only while the shell runs its script.
+  const pressing = async (act, page) => {
+    await null
+    page.let(true)
+    try { return act() } finally { page.let(false) }
+  }
+  const late = shellWindow(t, { copies: false, asPressed: pressing })
+  const { ui } = await board(t, late.adapter)
+  ui.select('all')
+  assert.equal((await ui.runAction('copy')).status, 'copied')
+  assert.deepEqual(late.put.map(([type]) => type), ['text/plain', 'text/html'])
+  assert.deepEqual(late.reached, [])
+  const failed = await board(t, shellWindow(t, { asPressed: async () => { throw new Error('synthetic') } }).adapter)
+  failed.ui.select('all')
+  await assert.rejects(failed.ui.runAction('copy'), /再复制一次/)
 })
 
 test('⌘V、⌘⇧V 留给外壳的菜单；⌘⇧V 后一秒内的粘贴事件只贴字；菜单的复制、剪切、粘贴一直可用', async t => {

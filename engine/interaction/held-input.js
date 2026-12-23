@@ -280,8 +280,10 @@ export function createHeldInput({ session, read, change, report, pick, boundsOf,
           later(() => api.setTool(id))
           return true
         },
-        // For what the host was handed and cannot be asked for again, a paste.
         isHolding: holding,
+        // For what the host was handed and cannot be asked for again, a paste or a menu's copy or cut: whether it
+        // waits here. In a field of the page it is the field's (#835).
+        holdsClipboard: () => holding() && boardKey({ key: 'v' }),
         later,
         dispose() {
           disposed = true

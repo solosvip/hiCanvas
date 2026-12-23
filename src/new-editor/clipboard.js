@@ -12,20 +12,21 @@ import { appError } from '../app-language.js'
 // only in the paste event of the system's paste, and cleans the HTML put through the clipboard
 // API of what hiCanvas keeps in it. There ⌘V (⌘⇧V as plain text) is left to the menu's 粘贴
 // (`leavesKey`), the page's own 粘贴 asks the shell for the system's paste and takes what comes
-// in its paste event, and a copy puts its formats as they are in a copy event of its own; the
-// menu's 复制, 剪切 and 粘贴 stay on for the board, as Electron's are.
-export function createWindowClipboard({ host, transport, sandbox = false, shellPaste = null, onError = () => {} }) {
+// in its paste event, and a copy puts its formats as they are in a copy event of its own (`asPressed`,
+// ./as-pressed.js); the menu's 复制, 剪切 and 粘贴 stay on for the board, as Electron's are.
+export function createWindowClipboard({ host, transport, sandbox = false, shellPaste = null, asPressed = act => act(), onError = () => {} }) {
   const doc = host.ownerDocument, view = doc.defaultView
   let formats = {}, active = null, reads = 0, writes = 0, waiting = null, pasteKey = null
   const readTransfer = transfer => Object.fromEntries(['text/plain', 'text/html'].filter(type => transfer.types.includes(type)).map(type => [type, transfer.getData(type)]))
   const leavesKey = event => Boolean(shellPaste) && event.metaKey && !event.ctrlKey && !event.altKey && event.key?.toLowerCase() === 'v'
   // ⌘⇧V: the paste event that follows it, within a second, is plain text.
   const plainKey = event => Boolean(pasteKey?.shift && event.timeStamp - pasteKey.time <= 1000)
-  // What a paste carries, taken now: the event does not last (#819).
-  function keptPaste({ timeStamp, clipboardData }) {
+  // The event for later, with what a paste carries, taken now: the event does not last (#819).
+  function kept({ type, timeStamp, clipboardData }) {
+    const event = { type, timeStamp, defaultPrevented: false, preventDefault() {} }
+    if (type !== 'paste') return event
     const text = clipboardData ? readTransfer(clipboardData) : {}, files = [...clipboardData?.files || []]
-    const carried = { types: Object.keys(text), getData: type => text[type], files }
-    return { type: 'paste', timeStamp, defaultPrevented: false, preventDefault() {}, clipboardData: carried }
+    return { ...event, clipboardData: { types: Object.keys(text), getData: type => text[type], files } }
   }
   const port = {
     copyContent: transport.copyContent || (({ snapshot, ids, boardId }) => createClipboardContent(snapshot, ids, { boardId })),
@@ -62,9 +63,8 @@ export function createWindowClipboard({ host, transport, sandbox = false, shellP
       await clipboard.write([new view.ClipboardItem(data)])
     },
   }
-  // A copy event of the page's own, with `value` as it is; WebKit fires it within a second of the
-  // person's input only (a script the shell runs in the page counts as such).
-  function copyNow(value) {
+  // A copy event of the page's own, with `value` as it is: WebKit fires it as the person's input only.
+  async function copyNow(value) {
     let put = false
     const fill = event => {
       event.stopImmediatePropagation(); event.preventDefault()
@@ -72,7 +72,7 @@ export function createWindowClipboard({ host, transport, sandbox = false, shellP
       put = true
     }
     view.addEventListener('copy', fill, true)
-    try { doc.execCommand('copy') } finally { view.removeEventListener('copy', fill, true) }
+    try { await asPressed(() => doc.execCommand('copy')) } catch { /* said below: nothing was put */ } finally { view.removeEventListener('copy', fill, true) }
     if (!put) throw appError('clipboardCopyLate')
   }
   // The system's paste, asked of the shell: what is on the clipboard comes in its paste event.
@@ -93,11 +93,11 @@ export function createWindowClipboard({ host, transport, sandbox = false, shellP
     attach(interaction, { onFiles } = {}) {
       const handle = event => {
         if (active || event.defaultPrevented) return
-        // While a result is still to be seen a paste waits its turn.
-        if (event.type === 'paste' && interaction.isHolding?.()) {
-          const kept = keptPaste(event)
+        // While a result is still to be seen it waits its turn.
+        if (interaction.holdsClipboard?.()) {
+          const later = kept(event)
           event.preventDefault()
-          interaction.later(() => handle(kept))
+          interaction.later(() => handle(later))
           return
         }
         const files = event.type === 'paste' && onFiles && [...(event.clipboardData?.files || [])]

@@ -7,6 +7,7 @@ import { videoSeek } from './shell-video-seek.mjs'
 import { overFrames } from './shell-over-frames.mjs'
 import { syntheticPng } from '../perf/fixture.mjs'
 import { checkUrlComposing } from './url-wrap-ime.mjs'
+import { checkLateCopy } from './shell-late-copy.mjs'
 import { checkListEscape } from './shell-list-escape.mjs'
 
 // #621: the keyboard, the mouse wheel and the trackpad as the Swift shell itself hands them to the
@@ -106,6 +107,7 @@ try {
   await press('z', 6, ['command'])
   await until(shapesSaved, n => n === 2, '再按 ⌘Z 撤销剪切')
   await until(it.shapes, n => n === 2, '页面上两个方块回来')
+  await checkLateCopy(it, { press, onBoard, shapesSaved })
   await onBoard()
   await shell.click(101, 140)
   await settle()
