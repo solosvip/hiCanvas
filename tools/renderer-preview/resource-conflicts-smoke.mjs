@@ -4,7 +4,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import assert from 'node:assert/strict'
 import { rasterFiles } from './image-fixtures.js'
 import { videoData } from './video-fixtures.js'
-import { stepLimits } from './resource-conflicts-steps.mjs'
+import { pageDoing, stepLimits } from './resource-conflicts-steps.mjs'
 
 const check = (value, message) => { if (!value) throw new Error(message) }
 export async function prepareResourceConflictsProbe(context) {
@@ -207,9 +207,10 @@ export async function resourceConflictsSmoke(window, output, probe, origin) {
   } catch (error) {
     // What can still be learnt. The page's own thread is asked past the queue a stuck step holds.
     const ask = (step, work) => within(step, work, 5000).catch(late => late.message)
-    const alive = await ask('页面主线程', page.evaluate(() => document.visibilityState))
-    const left = { state: await ask('读状态', wc.executeJavaScript(stateCode)), gate: await ask('读闸门', wc.executeJavaScript(`${gate}?.inspect()`)) }
-    const found = { message: error.message, alive, samples, requests, ...left, native: probe.blocked, opens: probe.opens }
+    const doing = await ask('页面在做什么', page.evaluate(pageDoing()))
+    const left = { state: await ask('读状态', page.evaluate(stateCode)), gate: await ask('读闸门', page.evaluate(`${gate}?.inspect()`)) }
+    error.message += `；这时页面：${JSON.stringify(doing)}`
+    const found = { message: error.message, doing, samples, requests, ...left, native: probe.blocked, opens: probe.opens }
     await writeFile(join(output, 'failure-state.json'), JSON.stringify(found, null, 2))
     throw error
   } finally {
