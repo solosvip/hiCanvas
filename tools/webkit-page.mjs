@@ -480,8 +480,8 @@ export async function launchWebKit() {
 // A page of its own on `browser` (its own storage, as each Electron window had its own partition),
 // `width` by `height` at one pixel per point. `close` ends it; the record, when the check is
 // recorded, is written as it closes.
-export async function newWebKitPage(browser, { width = 1200, height = 800, record = process.env.HICANVAS_NATIVE_COVERAGE } = {}) {
-  const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, acceptDownloads: true })
+export async function newWebKitPage(browser, { width = 1200, height = 800, locale, record = process.env.HICANVAS_NATIVE_COVERAGE } = {}) {
+  const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, acceptDownloads: true, locale })
   try {
     pageRecord(record, context)
     const page = await context.newPage()

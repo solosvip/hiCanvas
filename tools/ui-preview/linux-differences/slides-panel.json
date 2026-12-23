@@ -1,0 +1,83 @@
+{
+  "groups": [
+    {
+      "why": "Linux 上的字和 Mac 不是同一套，字宽、行高不同：位置和大小差 1 像素以内",
+      "batch": true,
+      "both": {
+        "/focusMode/pages/actions/at/0": 322.5938,
+        "/focusMode/pages/actions/at/2": 180.4063,
+        "/focusMode/pages/trigger/at/0": 322.5938,
+        "/focusMode/pages/trigger/at/2": 100.4063,
+        "/focusMode/pages/trigger/width": "100.4063px",
+        "/focusMode/status/at/2": 295.5938,
+        "/hover/pages/pages/actions/at/0": 442.5938,
+        "/hover/pages/pages/actions/at/2": 180.4063,
+        "/hover/pages/pages/trigger/at/0": 442.5938,
+        "/hover/pages/pages/trigger/at/2": 100.4063,
+        "/hover/pages/pages/trigger/width": "100.4063px",
+        "/hover/pages/status/at/2": 415.5938,
+        "/hover/reference/pages/actions/at/0": 442.5938,
+        "/hover/reference/pages/actions/at/2": 180.4063,
+        "/hover/reference/pages/trigger/at/0": 442.5938,
+        "/hover/reference/pages/trigger/at/2": 100.4063,
+        "/hover/reference/pages/trigger/width": "100.4063px",
+        "/hover/reference/status/at/2": 415.5938,
+        "/hover/send/pages/actions/at/0": 442.5938,
+        "/hover/send/pages/actions/at/2": 180.4063,
+        "/hover/send/pages/trigger/at/0": 442.5938,
+        "/hover/send/pages/trigger/at/2": 100.4063,
+        "/hover/send/pages/trigger/width": "100.4063px",
+        "/hover/send/status/at/2": 415.5938,
+        "/opened/pages/actions/at/0": 442.5938,
+        "/opened/pages/actions/at/2": 180.4063,
+        "/opened/pages/trigger/at/0": 442.5938,
+        "/opened/pages/trigger/at/2": 100.4063,
+        "/opened/pages/trigger/width": "100.4063px",
+        "/opened/status/at/2": 415.5938,
+        "/optionHover/pages/actions/at/0": 442.5938,
+        "/optionHover/pages/actions/at/2": 180.4063,
+        "/optionHover/pages/trigger/at/0": 442.5938,
+        "/optionHover/pages/trigger/at/2": 100.4063,
+        "/optionHover/pages/trigger/width": "100.4063px",
+        "/optionHover/status/at/2": 415.5938,
+        "/shown/pages/actions/at/0": 442.5938,
+        "/shown/pages/actions/at/2": 180.4063,
+        "/shown/pages/trigger/at/0": 442.5938,
+        "/shown/pages/trigger/at/2": 100.4063,
+        "/shown/pages/trigger/width": "100.4063px",
+        "/shown/status/at/2": 415.5938,
+        "/small/pages/actions/at/0": 322.5938,
+        "/small/pages/actions/at/2": 180.4063,
+        "/small/pages/trigger/at/0": 322.5938,
+        "/small/pages/trigger/at/2": 100.4063,
+        "/small/pages/trigger/width": "100.4063px",
+        "/small/status/at/2": 295.5938
+      }
+    },
+    {
+      "why": "Linux 上的字和 Mac 不是同一套，字宽、行高不同：跟着一整行字或好几行字走的位置和大小",
+      "both": {
+        "/outside/pages/actions/at/0": 434.3125,
+        "/outside/pages/actions/at/2": 188.6875,
+        "/outside/pages/trigger/at/0": 434.3125,
+        "/outside/pages/trigger/at/2": 108.6875,
+        "/outside/pages/trigger/width": "108.6875px",
+        "/outside/status/at/2": 407.3125,
+        "/ten/pages/actions/at/0": 434.3125,
+        "/ten/pages/actions/at/2": 188.6875,
+        "/ten/pages/trigger/at/0": 434.3125,
+        "/ten/pages/trigger/at/2": 108.6875,
+        "/ten/pages/trigger/width": "108.6875px",
+        "/ten/status/at/2": 407.3125
+      }
+    },
+    {
+      "why": "Linux 的 WebKit 点了按钮会把焦点给它，和旧版一样，按钮收起后焦点落到页面上；Mac 的不给",
+      "both": {
+        "/chosen/focus": "〈和旧版一样〉",
+        "/opened/focus": "〈和旧版一样〉",
+        "/optionHover/focus": "〈和旧版一样〉"
+      }
+    }
+  ]
+}

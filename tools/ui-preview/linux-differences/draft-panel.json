@@ -1,0 +1,18 @@
+{
+  "groups": [
+    {
+      "why": "Linux 上的字和 Mac 不是同一套，字宽、行高不同：跟着一整行字或好几行字走的位置和大小",
+      "both": {
+        "/refused/status/at/2": 211.625,
+        "/tooMany/status/at/2": 141.8125
+      }
+    },
+    {
+      "why": "Linux 的 WebKit 点了按钮会把焦点给它，和旧版一样，按钮收起后焦点落到页面上；Mac 的不给",
+      "both": {
+        "/chosen/focus": "〈和旧版一样〉",
+        "/hoverRemove/focus": "〈和旧版一样〉"
+      }
+    }
+  ]
+}
