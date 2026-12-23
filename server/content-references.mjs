@@ -1,6 +1,14 @@
 import {parse} from '@babel/parser'
 import {serviceError} from './words.mjs'
 
+// A comment, a raw-text element with what is in it, or any other tag.
+const attribute = /(?:"[^"]*"|'[^']*'|[^'">])/.source
+const markup = new RegExp([
+  /<!--[\s\S]*?(?:-->|$)/.source,
+  `<(script|style|textarea|title|xmp|iframe|noembed|noframes|plaintext)\\b(${attribute}*?)>([\\s\\S]*?)(?:<\\/\\1\\s*>|$)`,
+  `<\\/?[a-z][^\\s/>]*${attribute}*>`,
+].join('|'), 'dgi')
+
 // Literal dependency enumeration, never a sanitizer. HTML raw-text contexts
 // stay separate from JS; Babel supplies real import ranges, not prose matches.
 function spans(text,{modules=false,kind='html'}={}){
@@ -28,8 +36,7 @@ function spans(text,{modules=false,kind='html'}={}){
   if(kind==='css')css(text,0)
   else if(kind==='javascript')javascript(text,0)
   else{
-    const tokens=/<!--[\s\S]*?(?:-->|$)|<(script|style|textarea|title|xmp|iframe|noembed|noframes|plaintext)\b((?:"[^"]*"|'[^']*'|[^'">])*?)>([\s\S]*?)(?:<\/\1\s*>|$)|<\/?[a-z][^\s/>]*(?:"[^"]*"|'[^']*'|[^'">])*>/dgi
-    for(const token of text.matchAll(tokens)){
+    for(const token of text.matchAll(markup)){
       if(token[0].startsWith('<!--')||token[0].startsWith('</'))continue
       const tag=(token[1]||token[0].match(/^<([^\s/>]+)/)[1]).toLowerCase(),header=token[1]?token[0].slice(0,token.indices[3][0]-token.index):token[0],attributes={}
       for(const match of header.matchAll(/\s([^\s/>=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/dg)){
@@ -55,6 +62,10 @@ const decode=value=>value.replace(/&(?:amp|quot|apos|lt|gt|#\d+|#x[\da-f]+);/gi,
   const number=entity.toLowerCase().startsWith('&#x')?parseInt(entity.slice(3,-1),16):Number(entity.slice(2,-1))
   return number>=0&&number<=0x10ffff?String.fromCodePoint(number):entity
 })
+// Whether the page states a language on an <html> of its own (the parser merges them all).
+export function authoredLanguage(text){
+  return [...text.matchAll(markup)].some(token=>/^<html[\s/>]/i.test(token[0])&&/\s+lang(?=[\s=/>])/i.test(token[0].replace(/"[^"]*"|'[^']*'/g,'""')))
+}
 export function contentBase(text,base){
   const ref=spans(text).find(item=>item.tag==='base'&&item.attribute==='href')
   try{return ref?new URL(decode(ref.raw),base).href:base}catch{return base}
