@@ -27,7 +27,9 @@ export async function runExternalProbe() {
     check(host.querySelectorAll('iframe').length === 17, '17 项普通嵌入没有全部显示')
     const identities = new Map(bases.map(sample => [sample.id, { node: iframe(sample.id), instance: instance(iframe(sample.id)) }]))
     for (const sample of bases) {
-      const node = iframe(sample.id), attrs = sample.attributes
+      // A word this browser does not know is not written (#693).
+      const words = sample.attributes.sandbox.split(' ').filter(word => document.createElement('iframe').sandbox.supports(word)).join(' ')
+      const node = iframe(sample.id), attrs = { ...sample.attributes, sandbox: words }
       let expected = sample.src
       if (sample.id === 'G06') {
         const encoded = new URL('https://www.figma.com/embed')
