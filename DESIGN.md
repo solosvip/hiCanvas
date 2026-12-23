@@ -39,7 +39,12 @@ colors:
   film-bar-hover: "#f0f3f8"
   film-bar-hover-dark: "#ffffff0d"
   film-bar-progress: "#2878df"
+  film-bar-progress-edge: "#4f77aa"
   film-bar-track: "#efefef"
+  film-bar-track-edge: "#b2b2b2"
+  film-bar-track-disabled: "#fafafa"
+  film-bar-track-edge-disabled: "#d2d2d2"
+  film-bar-thumb-disabled: "#cbcbcb"
   film-bar-track-dark: "#ffffff1a"
   film-bar-error: "#bd492e"
   film-bar-error-dark: "#fb923c"
@@ -644,6 +649,7 @@ spacing:
   film-bar-progress-width: 60px
   film-bar-progress-min: 30px
   film-bar-track: 8px
+  film-bar-track-edge: 1px
   film-bar-thumb: 15px
   film-bar-range: 16px
   film-bar-shadow-y: 3px
@@ -1098,7 +1104,7 @@ Cowart 的既有组件是本轮沿用的上游界面。`src/styles/cowart-1.css`
 
 生成的网页（连同幻灯片的每一页）不画投影，导出的范围就是它自己。影片有一层自己的投影（#512，2026-12-05 对照旧版实测）：颜色 film-shadow（深蓝灰，两套主题同一个值），往下 film-shadow-fall、模糊 film-shadow-blur，跟着画布缩放；它是影片自己的，影片转了角度投影跟着转（不像卡片投影永远朝下）。还没加载出来的影片、网页只有占位，不画投影。导出画同样的投影，输出范围把它包进去。
 
-影片播放条（`renderer/film-bar.js`、`renderer/film-bar-style.js`，#510，2026-12-06 对照旧版实测，浅色深色读数相等，读数在 `tools/ui-preview/film-bar-readings.json`；浅色截图除旧版画板错开 1/8 点带来的边缘抗锯齿外相同）：在影片下面 film-bar-offset、和影片同宽，跟着画布缩放，不进导出。底 film-bar-surface，film-bar-border 宽的 film-bar-border 色边，圆角 md，往下 film-bar-shadow-y、模糊 film-bar-shadow-blur 的 film-bar-shadow 投影；上下内边距 film-bar-padding-y、左右 film-bar-padding-x，几样东西隔 film-bar-gap，字色 film-bar-ink。两个按钮 film-bar-button-width × film-bar-button-height、圆角 sm、图标 film-bar-icon，悬停底 film-bar-hover，用 Tab 走到时有 overlay-selection-stroke 宽的 primary 色焦点框（旧版没有）；不能按时按钮 film-bar-disabled 透明。进度条占剩下的地方（不窄于 film-bar-progress-min），已播的部分 film-bar-progress：浅色是浏览器自己的进度条；深色由播放条自己画，高 film-bar-range，轨道 film-bar-track 高、颜色 film-bar-track（半透明的浅线，同界面别的滑块），圆点 film-bar-thumb，不能拖时同按钮一样变淡。时间用 film-bar-time 字、等宽数字；放不了时下面一行说明，同样大小，颜色 film-bar-error，最宽 film-bar-error-width。窗口不宽于 film-bar-breakpoint 时不写时间，间隔收成 film-bar-gap-narrow。深色下整条跟着变深（旧版仍是白的）。
+影片播放条（`renderer/film-bar.js`、`renderer/film-bar-style.js`，#510，2026-12-06 对照旧版实测，浅色深色读数相等，读数在 `tools/ui-preview/film-bar-readings.json`；浅色截图除旧版画板错开 1/8 点带来的边缘抗锯齿外相同）：在影片下面 film-bar-offset、和影片同宽，跟着画布缩放，不进导出。底 film-bar-surface，film-bar-border 宽的 film-bar-border 色边，圆角 md，往下 film-bar-shadow-y、模糊 film-bar-shadow-blur 的 film-bar-shadow 投影；上下内边距 film-bar-padding-y、左右 film-bar-padding-x，几样东西隔 film-bar-gap，字色 film-bar-ink。两个按钮 film-bar-button-width × film-bar-button-height、圆角 sm、图标 film-bar-icon，悬停底 film-bar-hover，用 Tab 走到时有 overlay-selection-stroke 宽的 primary 色焦点框（旧版没有）；不能按时按钮 film-bar-disabled 透明。进度条占剩下的地方（不窄于 film-bar-progress-min），两色都由播放条自己画（浏览器自带的进度条在 WebKit 上是一颗几乎看不见的白圆点，#815）：高 film-bar-range，轨道 film-bar-track 高，圆点 film-bar-thumb 大、film-bar-progress 色，已播的部分同色。浅色照旧版：轨道 film-bar-track 色、film-bar-track-edge 宽的 film-bar-track-edge 色边，已播部分的边 film-bar-progress-edge；不能拖时圆点和已播部分 film-bar-thumb-disabled，轨道 film-bar-track-disabled、边 film-bar-track-edge-disabled。深色轨道 film-bar-track（半透明的浅线，同界面别的滑块），不加边，不能拖时同按钮一样变淡。时间用 film-bar-time 字、等宽数字；放不了时下面一行说明，同样大小，颜色 film-bar-error，最宽 film-bar-error-width。窗口不宽于 film-bar-breakpoint 时不写时间，间隔收成 film-bar-gap-narrow。深色下整条跟着变深（旧版仍是白的）。
 
 ## Shapes
 
