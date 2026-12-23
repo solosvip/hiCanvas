@@ -59,6 +59,47 @@ test('加载完以前就在：按钮灰着，读得出名字、图标和影片�
   assert.deepEqual([Play, VolumeX, Pause, Volume2].map(drawn), [true, true, false, false])
 })
 
+// What the bar draws, with its own handlers on it: the component run inside a render, no window.
+function drawnBar(props) {
+  let element
+  const Probe = () => { element = FilmBar(props); return null }
+  renderToStaticMarkup(createElement(Probe))
+  return element
+}
+
+test('按下播放键、进度条、声音键，按下的那个拿到焦点：空格和方向键归影片（#720）', t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const bar = drawnBar({ channel: null, duration: 3, muted: false, editing: false, locked: false, onMute() {} }), focused = []
+  const page = { activeElement: null }
+  const made = (name, takes = true) => ({ name, dataset: {}, ownerDocument: page,
+    focus(options) { focused.push([name, options]); if (takes) page.activeElement = this } })
+  // The press lands on a control or on something drawn in it (an icon), or on the card itself.
+  const press = (control, over = {}) => bar.props.onPointerDown({ button: 0, ctrlKey: false, ...over,
+    target: { closest: selector => selector === 'button, input' ? control : null } })
+  const [play, progress, mute] = ['play', 'progress', 'mute'].map(name => made(name))
+  press(play)
+  assert.deepEqual(focused, [], '等按下自己的事做完再拿：当场拿，会被画板拿走')
+  t.mock.timers.tick(1)
+  press(progress); press(mute); t.mock.timers.tick(1)
+  assert.deepEqual(focused, ['play', 'progress', 'mute'].map(name => [name, { preventScroll: true }]))
+  press(play, { button: 2 }); press(play, { button: 1 }); press(play, { ctrlKey: true }); press(null)
+  t.mock.timers.tick(1)
+  assert.equal(focused.length, 3, '右键（含按住 Control）开的是画板菜单，中键、按在空处也都不拿')
+
+  // Marked while it has that focus, which the stylesheet leaves unringed: WebKit would ring it at the next key.
+  assert.equal(mute.dataset.filmPressed, '')
+  page.activeElement = mute
+  bar.props.onBlur({ target: mute })
+  assert.equal(mute.dataset.filmPressed, '', '切走窗口：控件还是焦点所在，记号留着')
+  page.activeElement = play
+  bar.props.onBlur({ target: mute })
+  assert.equal(mute.dataset.filmPressed, undefined, '焦点去了别处：记号去掉，键盘再走回来照样画圈')
+  const off = made('off', false)
+  press(off); t.mock.timers.tick(1)
+  assert.equal(off.dataset.filmPressed, undefined, '没拿到焦点（灰着的）不打记号')
+  assert.match(filmBarStyle, /button:focus-visible:not\(\[data-film-pressed\]\) \{ outline:/)
+})
+
 // Drawn by the renderer below every film, before it has loaded too (its place then holds the words
 // 内容加载中); not below a web page.
 test('影片下面有播放条，加载完以前也有；网页没有', () => {

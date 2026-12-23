@@ -30,6 +30,26 @@ export function filmBarLook(status, { editing = false, locked = false, language 
   }
 }
 
+// The control pressed takes the focus, so that Space and the arrows are the film's (#720). WebKit
+// gives none to a button or a slider on a press (Chromium does), and the board, which can be
+// focused, takes it instead. So the control takes it once the press has had its own way: taken at
+// once it goes to the board again, and the press cannot be held back, for the slider is dragged by
+// it. It is marked as taken by a press while it has it: WebKit rings such a control at the next key,
+// where Chromium and the old app do not (film-bar-style.js). A right press (Control held too) is the
+// board's menu's.
+function holdFocus(event) {
+  const control = event.button === 0 && !event.ctrlKey && event.target.closest('button, input')
+  if (control) setTimeout(() => {
+    control.focus({ preventScroll: true })
+    if (control.ownerDocument.activeElement === control) control.dataset.filmPressed = ''
+  })
+}
+// The mark goes as the focus goes elsewhere on the page; the window losing the keys leaves the
+// control focused, and marked.
+function letGo(event) {
+  if (event.target.ownerDocument.activeElement !== event.target) delete event.target.dataset.filmPressed
+}
+
 // The play bar under a film hiCanvas made (#510, Cowart C22–C24), as the old app's on 2026-12-06:
 // under every film all the time, in the film's own layer (a shape made after the film covers it, a
 // frame the film is in cuts it off) and growing with the view. It speaks to the film through the
@@ -57,7 +77,7 @@ export function FilmBar({ channel, duration, muted, editing, locked, onMute }) {
     control?.command('mute', next)
     onMute(next)
   }
-  return h('div', { 'data-film-bar': '', 'data-canvas-input-owner': 'film' },
+  return h('div', { 'data-film-bar': '', 'data-canvas-input-owner': 'film', onPointerDown: holdFocus, onBlur: letGo },
     h('button', { type: 'button', 'aria-label': look.play.label, title: look.play.title, disabled: look.play.disabled,
       onClick: () => control?.command(status.playing ? 'pause' : 'play') }, h(Icon, { icon: look.play.playing ? Pause : Play })),
     h('input', { type: 'range', 'data-film-progress': '', 'aria-label': renderWords(language).film.progress, min: '0', max: look.progress.max, step: 'any',
