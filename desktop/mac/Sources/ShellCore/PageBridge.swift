@@ -53,7 +53,7 @@ public enum PageBridge {
   }
 
   /// Run in the page when it asks for `asPressed` (src/new-editor/as-pressed.js): what WebKit lets a page do as the
-  /// person's input only, a copy, it refuses a second after the key, and a script of the shell's counts as such
+  /// person's input only, a copy, it refuses soon after the key, and a script of the shell's counts as such
   /// input (#835). The page does then what it has ready. It learns nothing by it that it could not read before: a
   /// paste stays behind its gate.
   public static let pressed = "window.dispatchEvent(new Event('hicanvas-pressed'))"

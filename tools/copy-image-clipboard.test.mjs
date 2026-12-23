@@ -39,7 +39,7 @@ test('适配器等待实际write履约，异步拒绝原样返回且只调用一
   await assert.rejects(pending, e => e === error); assert.equal(finished, true); assert.equal(count, 1)
 })
 
-test('画图比人按键后许写的那一秒还久：写剪贴板交给 asPressed 去做，结果和拒绝照旧（#835）', async () => {
+test('画图比人按键后许写的那一会儿还久：写剪贴板交给 asPressed 去做，结果和拒绝照旧（#835）', async () => {
   const calls = [], write = async () => { calls.push('png'); throw new Error('Write refused') }
   const navigator = { clipboard: { writeText: async () => calls.push('svg'), write } }
   const asPressed = async act => { calls.push('pressed'); return act() }

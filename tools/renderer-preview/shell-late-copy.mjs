@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict'
 
 // #835: what is copied reaches the page late, as large pictures do, or the picture of the board takes long to draw.
-// WebKit lets the page put it on the clipboard only within a second of the person's key, so the shell runs that in
+// WebKit lets the page put it on the clipboard only for a while after the person's key, so the shell runs that in
 // the page (src/new-editor/as-pressed.js); and the edit menu's 剪切, which comes with no key, waits its turn behind an
 // undo still on its way as ⌘X does. On the board of the check that runs it (./shell-input-check.mjs), two boxes,
-// which are there again at the end.
-const LATE = 1600
+// which are there again at the end. How late: without the shell's help a copy of objects 1.6 seconds after the key
+// was refused, and a picture six seconds after it, though not one three seconds after.
+const LATE = 1600, LONG = 7000
 // What WebKit keeps of a page's copy for the page's own origin, the board's objects in it as they are.
 const boardsOwn = 'com.apple.WebKit.custom-pasteboard-data'
 
@@ -38,9 +39,9 @@ export async function checkLateCopy(it, { press, onBoard, shapesSaved }) {
     HTMLCanvasElement.prototype.toBlob = function (done, ...rest) {
       HTMLCanvasElement.prototype.toBlob = own
       own.call(this, blob => setTimeout(done, late, blob), ...rest)
-    }`, { late: LATE })
+    }`, { late: LONG })
   await press('C', 8, ['command', 'shift'])
-  await until(() => shell.clipboard(), board => board.png, '画图晚了 1.6 秒，⌘⇧C 照样把图放上剪贴板')
+  await until(() => shell.clipboard(), board => board.png, '画图用了 7 秒，⌘⇧C 照样把图放上剪贴板')
 
   // Both cut, and the undo that brings them back answered late: chosen and cut from the menu meanwhile.
   await press('x', 7, ['command'])

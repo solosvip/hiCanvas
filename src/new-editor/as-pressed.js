@@ -1,10 +1,11 @@
 import { appFault } from '../app-language.js'
 
-// What the page may do only as the person's input, such as put something on the clipboard, WebKit refuses a second
-// after the key or the click (#835): too soon for a copy of large pictures, which the service packs first, for one
-// that waits behind an undo, and for a picture of the board that is drawn first. A script the Swift shell runs in
-// the page counts as such input whenever it is, so `act` is run in one, asked for through the bridge (`asPressed`,
-// desktop/mac PageBridge). Where there is no shell it is run as it is. Returns what `act` does.
+// What the page may do only as the person's input, such as put something on the clipboard, WebKit refuses a while
+// after the key or the click (#835): a second for `execCommand`, a few for `navigator.clipboard`. That is too soon
+// for a copy of large pictures, which the service packs first, for one that waits behind an undo, and for a picture
+// of a large board, drawn first. A script the Swift shell runs in the page counts as such input whenever it is, so
+// `act` is run in one, asked for through the bridge (`asPressed`, desktop/mac PageBridge). Where there is no shell it
+// is run as it is. Returns what `act` does.
 const pressed = 'hicanvas-pressed'
 
 export function createAsPressed(view) {
