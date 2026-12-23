@@ -2,8 +2,7 @@ import '../test-sandbox.mjs'
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { createServer } from 'vite'
-import { previewCacheDir } from './native-lane.mjs'
+import { startAppPage } from '../page-server.mjs'
 import { runWalk } from './ui-walk.mjs'
 import { describe } from '../ui-preview/webkit-differences.mjs'
 
@@ -13,13 +12,8 @@ import { describe } from '../ui-preview/webkit-differences.mjs'
 const root = fileURLToPath(new URL('../../', import.meta.url)), output = join(root, '.scratch/toolbar-check')
 await mkdir(output, { recursive: true })
 const run = await mkdtemp(join(output, 'run-')), report = join(output, 'result.json')
-const server = await createServer({
-  root, configFile: join(root, 'vite.config.js'), cacheDir: previewCacheDir(root, 'toolbar'), logLevel: 'warn',
-  server: { port: Number(process.env.HICANVAS_TOOLBAR_PORT || 43405), strictPort: true, hmr: false, watch: null },
-})
+const server = await startAppPage({ root, port: Number(process.env.HICANVAS_TOOLBAR_PORT || 43405) }), base = server.url
 try {
-  await server.listen()
-  const base = `http://127.0.0.1:${server.config.server.port}`
   const open = async title => (await (await fetch(`${base}/api/conversations/open`, {
     method: 'POST', headers: { 'x-hicanvas-client': '1', 'content-type': 'application/json' }, body: JSON.stringify({ createNew: true, title }),
   })).json()).conversation.id

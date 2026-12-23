@@ -69,6 +69,12 @@ async function openWindow(browser, { origin, contentPort, errors, blocked, guard
     if (detail.level === 'error') (audit?.errors || errors).push(detail.message.slice(0, 500))
   })
   contents.on('render-process-gone', (_event, detail) => errors.push(`renderer gone: ${detail.reason}`))
+  // Before a page is opened, where the preview's are: a check goes on from there to its first board.
+  const { getURL } = contents
+  contents.getURL = () => {
+    const at = getURL()
+    return at === 'about:blank' ? `${origin}/` : at
+  }
   let closed = false
   return {
     webContents: contents,
@@ -77,8 +83,9 @@ async function openWindow(browser, { origin, contentPort, errors, blocked, guard
     loadURL: url => contents.loadURL(url),
     isDestroyed: () => closed,
     destroy: () => { closed = true; return opened.close() },
-    // The size of the page, as Electron's setContentSize: once what was asked before it is done.
-    setContentSize: (width, height) => { contents.settled().then(() => opened.playwright.setViewportSize({ width, height })).catch(() => {}) },
+    // The size of the page, as Electron's setContentSize. Nobody has to wait for it: what comes after it does, and says
+    // so if it failed.
+    setContentSize: (width, height) => contents.resize(width, height).catch(() => {}),
     // The system's light or dark ('system' for neither), as Electron's nativeTheme.themeSource.
     systemTheme: source => contents.settled().then(() => opened.playwright.emulateMedia({ colorScheme: source === 'system' ? null : source })),
   }

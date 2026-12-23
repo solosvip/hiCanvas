@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createServer } from 'vite'
 import { previewCacheDir } from './native-lane.mjs'
+import { bundledPage } from '../page-bundle.mjs'
 import { runWalk } from './ui-walk.mjs'
 import { nativePart, partFolder } from './native-part.mjs'
 import { boardApi, readingBoard } from './readings-boards.mjs'
@@ -34,7 +35,7 @@ async function namedInEnglish(api, id) {
 }
 const server = await createServer({
   root, configFile: join(root, 'vite.config.js'), cacheDir: previewCacheDir(root, `english-layout-${part}`), logLevel: 'warn',
-  server: { port: Number(process.env.HICANVAS_NATIVE_PORT || 43480), strictPort: true, hmr: false, watch: null },
+  server: { port: Number(process.env.HICANVAS_NATIVE_PORT || 43480), strictPort: true, hmr: false, watch: null }, plugins: [bundledPage(root)],
 })
 try {
   await server.listen()

@@ -26,39 +26,35 @@ import { keepFailure } from './native-failures.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 
+// One long check in shares, which can run on several machines at once (#321, #328).
+function shares(name, count, file = name, args = []) {
+  return Array.from({ length: count }, (_, i) => [`${name}-${i + 1}`, file, args, `${i + 1}/${count}`])
+}
+
 // [id, check file in tools/renderer-preview, arguments, which share of it]; renderer-smoke
 // is the browser regression. Where each runs: on GitHub's Linux machines unless named here.
-// On GitHub's Macs those that need a Mac's WebKit or fonts (#368, #369, #716; the machine made to be
-// in Chinese and to have the PingFang every Mac installs with its system, #754). None is left for the
-// Mac that does the work; a check that passes nowhere in the cloud goes in `local`.
-// The browser regression in shares about as long as its longest section (#368), by the
-// times in tools/renderer-preview/smoke-sections.mjs.
-const smokeShares = 6
-const smokeIds = Array.from({ length: smokeShares }, (_, i) => `renderer-smoke-${i + 1}`)
+// On GitHub's Macs those that need a Mac's WebKit (#368, #369) and, after a merge, those that lay words out with its
+// fonts (`onMacToo`; the machine made to be in Chinese and to have the PingFang every Mac installs with its system,
+// #754). None is left for the Mac that does the work; a check that passes nowhere in the cloud goes in `local`.
+// What takes long goes in shares of about 20 s (#883), so that the machines end together.
 // The interface in English with nothing cut off or sticking out (#539), every part walked by its
-// own steps: on a Mac, where its fonts are, in shares as long as its longest part; in WebKit (#622).
-const englishShares = 6
-const englishIds = Array.from({ length: englishShares }, (_, i) => `english-layout-${i + 1}`)
-// ui-kit, toolbar, navigation, quick-actions, main-menu, preferences, shortcuts-dialog, context-menu,
-// style-panel, image-toolbar, video-toolbar, page-toolbar, slides-toolbar, link-dialog, film-bar,
-// generation-panel, screen-reader, host-menu, slides-show, draft-panel, film-panel, slides-panel and embed-dialog compare
-// the interface with readings of the old one taken on this Mac, text widths included, so they run where its fonts are
-// (#437, #438, #442, #439, #457, #458, #459, #440, #441, #443, #510, #447, #498, #446), in WebKit, with what WebKit
-// reads otherwise listed path by path (tools/ui-preview/webkit-differences/, #716). shell, shell-input and shell-sharp
-// start the Swift shell itself (#621), which only a Mac runs: on one of GitHub's by themselves, one after the
-// other, its screen made big enough for the window (tools/cloud-screen.swift, #733). They time frames and clicks,
-// and beside another check on that machine they fail now and then.
+// own steps, in shares as long as its longest part; in WebKit (#622).
+const english = shares('english-layout', 14)
+// The interface's parts, each compared with readings of the old one taken on this Mac, text widths included (#437, #438,
+// #442, #439, #457, #458, #459, #440, #441, #443, #510, #447, #498, #446). What WebKit reads otherwise is listed path by
+// path in tools/ui-preview/webkit-differences/ (#716), and what Linux reads otherwise again in linux-differences/ (#886).
+const readings = ['ui-kit', 'toolbar', 'navigation', 'quick-actions', 'main-menu', 'preferences', 'shortcuts-dialog', 'context-menu',
+  'style-panel', 'image-toolbar', 'video-toolbar', 'page-toolbar', 'slides-toolbar', 'link-dialog', 'film-bar', 'generation-panel',
+  'screen-reader', 'host-menu', 'slides-show', 'draft-panel', 'film-panel', 'slides-panel', 'embed-dialog']
+// shell, shell-input and shell-sharp start the Swift shell itself (#621), which only a Mac runs: on one of GitHub's by
+// themselves, one after the other, its screen made big enough for the window (tools/cloud-screen.swift, #733). They time
+// frames and clicks, and beside another check on that machine they fail now and then.
 // video-frames runs on the Macs: the first frame is missing only in a Mac's WebKit (#661); video too, as it
 // clicks the video's own controls where WebKit puts them on the Mac (#622). film-export too: only a Mac's WebKit
-// has the H.264 and AAC encoders the export needs, as the app's (#728).
-// outlines-1～3 and details read the canvas's pixels as the system draws them in a Mac's WebKit (#622, #623).
-// renderer-smoke, text and english-layout lay words out with a Mac's fonts in its WebKit (#733).
-// controls reads how a Mac's WebKit draws a control nobody styled, pixels too (#772).
+// has the H.264 and AAC encoders the export needs, as the app's (#728); film-failures, where an export is stopped or
+// runs out of time, runs on Linux (#884).
 const places = {
-  mac: ['outlines-1', 'outlines-2', 'outlines-3', 'video', 'video-frames', 'details', 'film-export', 'text', 'controls', ...smokeIds, ...englishIds,
-    'ui-kit', 'toolbar', 'navigation', 'quick-actions', 'main-menu', 'preferences', 'shortcuts-dialog', 'context-menu', 'style-panel', 'image-toolbar',
-    'video-toolbar', 'page-toolbar', 'slides-toolbar', 'link-dialog', 'film-bar', 'generation-panel', 'screen-reader', 'host-menu', 'slides-show',
-    'draft-panel', 'film-panel', 'slides-panel', 'embed-dialog'],
+  mac: ['video', 'video-frames', 'film-export'],
   local: [],
   shell: ['shell', 'shell-input', 'shell-sharp'],
 }
@@ -66,18 +62,27 @@ const placeOf = id => Object.keys(places).find(where => places[where].includes(i
 // What each opens: a page in Playwright's WebKit (#618, ADR 0025), or the Swift shell itself (#621), which
 // needs no browser. The cloud installs only what a machine's checks need (--browsers).
 const swift = ['shell', 'shell-input', 'shell-sharp']
-export const nativeChecks = [
-  ['selection-semantics-1', 'selection-semantics', [], '1/2'], ['selection-semantics-2', 'selection-semantics', [], '2/2'], ['outlines-1', 'outlines', [], '1/3'], ['outlines-2', 'outlines', [], '2/3'], ['outlines-3', 'outlines', [], '3/3'], ['details'], ['theme'], ['image', 'image', ['--port']],
-  ['text'], ['text-format', 'text', ['--format']], ...[1, 2, 3, 4, 5, 6, 7].map(part => [`typing-${part}`, 'text', ['--typing'], `${part}/7`]),
-  // The longest, in shares that can run on several machines at once, by the cloud's times
-  // for each case (#328).
-  ['command-1', 'text', ['--command'], '1/4'], ['command-2', 'text', ['--command'], '2/4'], ['command-3', 'text', ['--command'], '3/4'], ['command-4', 'text', ['--command'], '4/4'],
-  ['note'], ['minimap'], ['frame'], ['embeds'], ['bookmark-media'], ['shape-links'],
-  ['connection-1', 'connection', [], '1/4'], ['connection-2', 'connection', [], '2/4'], ['connection-3', 'connection', [], '3/4'], ['connection-4', 'connection', [], '4/4'], ['eraser'],
-  ['laser'], ['snapping'], ['draw'], ['video', 'video', ['--port']], ['video-frames', 'video', ['--port', '--frames']],
-  ['film-export'], ['content-channel'], ['handles'], ['controls'], ['dark-windows'],
+// Of those on Linux, these run on a Mac as well, under a name of their own, once a change is merged (#883): they lay
+// words out, and only there with the fonts people see, or hold pixels to a Mac's (outlines, details, #893; controls, how
+// WebKit draws a control nobody styled, #772). Main's round sees to it; no pull request waits for a Mac's time. In fewer
+// shares where they can be: two run at a time there, and each takes its time to start.
+const onMacToo = checks => [
+  ...checks.filter(([id]) => [...readings, 'controls'].includes(id)), ...english, ...shares('renderer-smoke', 6),
+  ...shares('text', 2), ...shares('outlines', 3), ...shares('details', 2), ...shares('export', 2), ...shares('flatten', 2),
+]
+const listed = [
+  ...shares('selection-semantics', 6), ...shares('outlines', 12), ...shares('details', 9), ...shares('theme', 5), ['image', 'image', ['--port']],
+  ...shares('text', 4), ['text-format', 'text', ['--format']], ...shares('typing', 20, 'text', ['--typing']),
+  ...shares('command', 14, 'text', ['--command']), ['note'], ['minimap'], ...shares('frame', 4), ['embeds'], ['bookmark-media'], ['shape-links'],
+  ...shares('connection', 8), ['eraser'], ...shares('laser', 3), ...shares('snapping', 3), ['draw'],
+  ['video', 'video', ['--port']], ['video-frames', 'video', ['--port', '--frames']],
+  ['film-export', 'film-export', ['--export']], ['film-failures', 'film-export', ['--failures']],
+  ['content-channel'], ['handles'], ['controls'], ['dark-windows'],
   ['copy-image'], ['print'], ['annotation'], ['recorder'],
-  ['slides'], ['actions'], ['host'], ['focus-1', 'focus', [], '1/2'], ['focus-2', 'focus', [], '2/2'],
+  ['slides'], ['actions'], ...shares('focus', 7), ...shares('export', 3), ...shares('flatten', 3),
+  // The app itself opened, by what is done there (#884).
+  ['host', 'host', ['opening', 'clipboard']], ['host-saving', 'host', ['saving', 'requests']],
+  ['host-hands', 'host', ['hands']], ['host-built', 'host', ['built']],
   ['clipboard'], ['control-clipboard'], ['record-conflicts'], ['resource-conflicts'], ['ui-kit'], ['toolbar'],
   ['navigation', 'readings', ['navigation']], ['quick-actions', 'readings', ['quick-actions']], ['main-menu', 'readings', ['main-menu']],
   ['preferences', 'readings', ['preferences']],
@@ -95,9 +100,11 @@ export const nativeChecks = [
   ['slides-panel', 'readings', ['slides-panel']],
   ['embed-dialog', 'readings', ['embed-dialog']],
   ['shell'], ['shell-input'], ['shell-sharp'],
-  ...smokeIds.map((id, i) => [id, 'renderer-smoke', [], `${i + 1}/${smokeShares}`]),
-  ...englishIds.map((id, i) => [id, 'english-layout', [], `${i + 1}/${englishShares}`]),
-].map(([id, file = id, args = [], part]) => ({ id, file, args, part, where: placeOf(id), browser: swift.includes(id) ? 'swift' : 'webkit' }))
+  ...shares('renderer-smoke', 14), ...english,
+]
+const native = ([id, file = id, args = [], part]) => ({ id, file, args, part, where: placeOf(id), browser: swift.includes(id) ? 'swift' : 'webkit' })
+const later = check => ({ ...check, id: `${check.id}-mac`, where: 'mac', merged: true })
+export const nativeChecks = [...listed.map(native), ...onMacToo(listed).map(native).map(later)]
 // The browsers some checks need, for the cloud to install only then.
 export const browsersFor = checks => ['webkit'].filter(browser => checks.some(check => check.browser === browser))
 
@@ -115,6 +122,8 @@ const source = () => {
   return `工作区 ${basename(root)}，分支 ${git(['rev-parse', '--abbrev-ref', 'HEAD'])}，提交 ${git(['rev-parse', '--short', 'HEAD'])}`
 }
 const logs = join(root, '.scratch/native-checks')
+// The pages the checks open, each bundled by the first that opens it (page-bundle.mjs); made anew by every run.
+const bundles = join(logs, 'bundles')
 // The last lines of a failed check's output, without terminal colours.
 const tail = id => readFileSync(join(logs, `${id}.log`), 'utf8').replace(/\x1b\[[0-9;]*m/g, '').trimEnd().split('\n').slice(-12).map(line => `    ${line.slice(0, 300)}`).join('\n')
 
@@ -163,9 +172,10 @@ const whereGiven = () => whereFor({ where: option('--where'), only: option('--on
 // Longest first, each to the machine with the least so far.
 export function shard(checks, times, index, count) {
   const loads = Array.from({ length: count }, () => ({ total: 0, ids: [] }))
-  for (const check of [...checks].sort((a, b) => (times[b.id] ?? 60) - (times[a.id] ?? 60) || a.id.localeCompare(b.id))) {
+  const cost = check => times[check.id] ?? 60
+  for (const check of [...checks].sort((a, b) => cost(b) - cost(a) || a.id.localeCompare(b.id))) {
     const least = loads.reduce((best, load) => load.total < best.total ? load : best)
-    least.total += times[check.id] ?? 60; least.ids.push(check.id)
+    least.total += cost(check); least.ids.push(check.id)
   }
   return checks.filter(check => loads[index - 1].ids.includes(check.id))
 }
@@ -207,7 +217,8 @@ function chosen() {
     if (unknown.length) throw new Error(`没有这些真机检查：${unknown.join('、')}`)
     return nativeChecks.filter(check => ids.includes(check.id))
   }
-  const checks = where ? nativeChecks.filter(check => check.where === where) : nativeChecks
+  // Those that wait for the merge are none of a pull request's, which chooses by its change.
+  const checks = nativeChecks.filter(check => (!where || check.where === where) && !(check.merged && option('--select')))
   if (!part) return checks
   const [index, count] = part.split('/').map(Number)
   if (!(count >= 1 && index >= 1 && index <= count)) throw new Error('--shard 写成「第几份/共几份」，比如 2/4。')
@@ -352,14 +363,16 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     child.once('error', error => resolve(`清理主目录 .scratch 没跑成：${error.message}`)); child.once('close', code => resolve(`${Buffer.concat(out).toString().trim()}${code ? `\n清理主目录 .scratch 出错（退出码 ${code}），这次没清完。` : ''}`))
   }) : null
   const started = performance.now(), results = []
-  mkdirSync(logs, { recursive: true })
+  rmSync(bundles, { recursive: true, force: true })
+  mkdirSync(bundles, { recursive: true })
   await runQueue(order, used, async (check, i) => {
     const port = String(base + i)
     const env = {
-      ...process.env, HICANVAS_NATIVE_PORT: port, ...used > 1 && { HICANVAS_NATIVE_LANE: String(i + 1) },
+      ...process.env, HICANVAS_NATIVE_PORT: port, HICANVAS_PAGE_BUNDLES: bundles, ...used > 1 && { HICANVAS_NATIVE_LANE: String(i + 1) },
       ...Object.fromEntries(ports.map(variable => [variable, port])),
     }
-    const recording = keep && (option('--record') || check.where === 'local') ? join(root, '.scratch/native-coverage-run', check.id) : null
+    // No pull request chooses by what those waiting for the merge ran: no record of it.
+    const recording = keep && !check.merged && (option('--record') || check.where === 'local') ? join(root, '.scratch/native-coverage-run', check.id) : null
     const { result, output } = await attempt(check, env, recording, { fallback: Boolean(option('--record')) })
     if (recording && result.code === 0 && !result.unrecorded) await record(check, recording, keep, before, slot)
     else if (recording) rmSync(recording, { recursive: true, force: true })

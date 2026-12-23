@@ -53,21 +53,26 @@ test('开头切深色：按了 ⌘/ 没切过去就再按，直到画板是深�
 })
 
 // #480: a page the stillness wait runs in, whose animations and changes the test drives.
-const page = ({ frame = 16 } = {}) => {
-  const watchers = [], animations = []
+// A frame is drawn `frame` ms after one is asked for, and runs all that asked by then; none is when that is 0.
+const page = ({ frame = 16, hidden = false } = {}) => {
+  const watchers = [], animations = [], asked = []
+  const requestAnimationFrame = call => {
+    if (asked.push(call) === 1 && p.frame) setTimeout(() => asked.splice(0).forEach(one => one()), p.frame)
+  }
   const context = {
-    setTimeout, performance, requestAnimationFrame: call => frame && setTimeout(call, frame),
-    document: { getAnimations: () => animations },
+    setTimeout, performance, requestAnimationFrame,
+    document: { hidden, getAnimations: () => animations },
     MutationObserver: class {
       constructor(call) { this.call = call }
       observe() { watchers.push(this) }
       disconnect() { watchers.splice(watchers.indexOf(this), 1) }
     },
   }
-  return {
-    animations, watchers, driver: { run: script => runInNewContext(script, context) },
+  const p = {
+    frame, requestAnimationFrame, animations, watchers, driver: { run: script => runInNewContext(script, context) },
     change: () => watchers.forEach(w => w.call([{}])),
   }
+  return p
 }
 const pause = ms => new Promise(done => setTimeout(done, ms))
 
@@ -112,7 +117,26 @@ test('等页面静下来：之后还要画过一帧才算，这一帧里又变�
   setTimeout(p.change, 120)
   assert.equal(await still(p.driver, { quiet: 60 }), true)
   assert.ok(performance.now() - begun >= 180 && !p.watchers.length)
-  assert.equal(await still(page({ frame: 0 }).driver, { quiet: 60 }), true)
+  assert.equal(await still(page({ frame: 0, hidden: true }).driver, { quiet: 60 }), true)
+})
+
+// The board zooming: a step at each frame, put in the page a task later.
+test('等页面静下来：画板自己的动画两帧隔得再久，也等它走完才算（#871）', async () => {
+  const p = page({ frame: 90 }), zoom = [106, 160, 190, 200], shown = [100]
+  const step = () => {
+    const next = zoom.shift()
+    setTimeout(() => { shown.push(next); p.change() }, 5)
+    if (zoom.length) p.requestAnimationFrame(step)
+  }
+  p.requestAnimationFrame(step)
+  assert.equal(await still(p.driver, { quiet: 60 }), true)
+  assert.deepEqual(shown, [100, 106, 160, 190, 200])
+
+  const stuck = page({ frame: 650 })
+  let drawn = false
+  stuck.requestAnimationFrame(() => { drawn = true; stuck.frame = 16 })
+  assert.equal(await still(stuck.driver, { quiet: 60 }), true)
+  assert.ok(drawn, '卡了半秒多的那一帧也要等到')
 })
 
 // A page whose scroll goes so far at each tap, in turn, and the last of them ever after.

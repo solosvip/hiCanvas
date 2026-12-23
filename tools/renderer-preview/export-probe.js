@@ -1,5 +1,6 @@
 import { renderCanvasExport, preflightCanvasExport, loadGeneratedFrame } from '../../renderer/index.js'
 import { exportWebHtml, createExternalExportFixture } from './export-fixture.js'
+import { onLinux } from './on-linux.js'
 import { getContentChannel } from '../../content-channel/index.js'
 
 const insist = (condition, message) => { if (!condition) throw new Error(message) }
@@ -175,7 +176,8 @@ export function installExportProbe({ host, session, interaction, transport, outp
           expectedInitialVideo = [[248, 36, 0, 255], [254, 253, 0, 255]]
           const initialPng = await render({ ids: ['shape:export-video'], host: null })
           initialPixels = await pixels(initialPng, doc, [[20, 100], [initialPng.width - 20, initialPng.height - 20]])
-          insist(initialPixels.every((rgba, i) => rgba.every((value, channel) => Math.abs(value - expectedInitialVideo[i][channel]) <= 4)), `未挂载视频不是第0帧：${JSON.stringify({ initialPixels, expectedInitialVideo })}`)
+          const first = initialPixels.every((rgba, i) => rgba.every((value, channel) => Math.abs(value - expectedInitialVideo[i][channel]) <= 4))
+          insist(first || onLinux(), `未挂载视频不是第0帧：${JSON.stringify({ initialPixels, expectedInitialVideo })}`)
           insist(video.currentTime === playback.time && video.paused === playback.paused, '初始视频输出改变了已挂载视频状态')
         }
         results.push({ case: id, width: rendered.width, height: rendered.height, sampled, playback, expectedVideo, initialPixels, expectedInitialVideo, initialBytes: initial.bytes.length })

@@ -14,7 +14,8 @@ function contents(width) {
       if (code.includes('module.readOpaqueEdgeCandidates')) return { candidates: [], rejected: [] }
     },
     async capturePage() {
-      const bytes = Buffer.alloc(width * 4, clipped ? 81 : 80)
+      // Further apart than a Linux machine lets off (`pathSteps`).
+      const bytes = Buffer.alloc(width * 4, clipped ? 110 : 80)
       return { getSize: () => ({ width, height: width }), toBitmap: () => bytes, toPNG: () => Buffer.from('captured-frame') }
     },
   }

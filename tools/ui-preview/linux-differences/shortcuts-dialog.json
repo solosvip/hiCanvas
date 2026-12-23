@@ -1,0 +1,34 @@
+{
+  "groups": [
+    {
+      "why": "Linux 上的字和 Mac 不是同一套，字宽、行高不同：位置和大小差 1 像素以内",
+      "batch": true,
+      "both": {
+        "/dialog/body/0/2": 748.72,
+        "/dialog/box/0": 345.64,
+        "/dialog/box/2": 748.72,
+        "/dialog/close/0/0": 708.72,
+        "/dialog/columns/1": 274.91,
+        "/dialog/columns/2": 537.81,
+        "/dialog/group/0/2": 198.91,
+        "/dialog/header/0/2": 748.72,
+        "/dialog/heading/0/2": 198.91,
+        "/dialog/keys/0/0": 188.23,
+        "/dialog/keys/0/2": 10.67,
+        "/dialog/keys/1/0/0/2": 10.67,
+        "/dialog/row/2": 198.91,
+        "/dialog/title/0/2": 696.72,
+        "/dialog/words/0/2": 164.23
+      }
+    },
+    {
+      "why": "按一下 ↓ 滚多远由系统定：Linux 的 WebKit 滚 78，Mac 上滚 40",
+      "both": {
+        "/steps/5/4/0": 278,
+        "/steps/6/4/0": 278,
+        "/steps/7/4/0": 278,
+        "/steps/8/4/0": 278
+      }
+    }
+  ]
+}

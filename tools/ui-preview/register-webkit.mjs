@@ -5,12 +5,21 @@
 // node tools/ui-preview/register-webkit.mjs <check>
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
+import { isDeepStrictEqual } from 'node:util'
 import { against, describe, geometry, listFile, listed } from './webkit-differences.mjs'
 
 export const batchWhy = '字宽、行高：位置和大小差 1 像素以内'
 export const resultFile = check => `.scratch/${check === 'ui-kit' ? 'ui-kit-smoke' : `${check}-check`}/result.json`
 const themes = ['light', 'dark']
 const sorted = entries => Object.fromEntries(Object.entries(entries).sort(([a], [b]) => a.localeCompare(b, 'en', { numeric: true })))
+
+// A group of `head` (its reason) with what each theme's list holds, what is the same in both once; null if there is nothing.
+export function gathered(head, { light, dark }) {
+  const both = Object.fromEntries(Object.entries(light).filter(([path, value]) => isDeepStrictEqual(dark[path], value)))
+  const rest = theme => sorted(Object.fromEntries(Object.entries(theme).filter(([path]) => !(path in both))))
+  const held = Object.entries({ both: sorted(both), light: rest(light), dark: rest(dark) }).filter(([, paths]) => Object.keys(paths).length)
+  return held.length ? { ...head, ...Object.fromEntries(held) } : null
+}
 
 // The groups with the batch group made anew from each theme's differences `found`.
 export function listWithin(found, groups) {
@@ -20,11 +29,7 @@ export function listWithin(found, groups) {
       .filter(({ path, actual, expected, problem }) => problem === 'unlisted' && geometry(path, expected, actual))
       .map(({ path, actual }) => [path, actual]))
   }
-  const both = Object.fromEntries(Object.entries(batch.light).filter(([path, value]) => batch.dark[path] === value))
-  const rest = theme => sorted(Object.fromEntries(Object.entries(batch[theme]).filter(([path]) => !(path in both))))
-  const group = { why: batchWhy, batch: true, both: sorted(both), light: rest('light'), dark: rest('dark') }
-  for (const key of ['both', ...themes]) if (!Object.keys(group[key]).length) delete group[key]
-  return ['both', ...themes].some(key => group[key]) ? [...byHand, group] : byHand
+  return [...byHand, gathered({ why: batchWhy, batch: true }, batch)].filter(Boolean)
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

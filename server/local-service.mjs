@@ -7,8 +7,7 @@ import { createCanvasMiddleware } from './routes.mjs'
 import { createImageMiddleware } from './image-routes.mjs'
 import { requireLocalRead } from './local-request.mjs'
 import { sendJson } from './protocol.mjs'
-
-const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.woff2': 'font/woff2', '.woff': 'font/woff', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.mp4': 'video/mp4' }
+import { fileTypes } from './file-types.mjs'
 
 // 桌面版和 MCP 使用与 Vite 插件完全相同的接口，只替换静态文件宿主。
 // `version`：应用的版本（默认读程序旁边的 package.json，打包后是应用里 app/ 的那份），后台连同进程号在
@@ -27,7 +26,10 @@ export function createHiCanvasService({ distDir, canvasDir, settingsDir, version
       const path = resolve(root, `.${pathname === '/' ? '/index.html' : pathname}`)
       if (!path.startsWith(root + sep) || !(await stat(path)).isFile()) { res.writeHead(404); res.end(); return }
       const bytes = await readFile(path)
-      res.writeHead(200, { 'content-type': types[extname(path)] || 'application/octet-stream', 'content-length': bytes.length, 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' })
+      res.writeHead(200, {
+        'content-type': fileTypes[extname(path)] || 'application/octet-stream', 'content-length': bytes.length,
+        'cache-control': 'no-cache', 'x-content-type-options': 'nosniff',
+      })
       res.end(req.method === 'HEAD' ? undefined : bytes)
     } catch (error) {
       res.writeHead(error.status || (error.code === 'ENOENT' ? 404 : 400)); res.end()

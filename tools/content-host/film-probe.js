@@ -1,6 +1,7 @@
 import {ALL_FORMATS,AudioBufferSink,AudioBufferSource,BlobSource,Input,Output,VideoSampleSink} from 'mediabunny'
 import {renderCowartFilmMp4} from '../../src/filmExport.js'
-import {filmFixture,faultFilm,delayedFilm,delayedAudioFilm,legacyAudioFilm} from './film-fixture.js'
+import {loadGeneratedFrame} from '../../renderer/index.js'
+import {filmFixture,faultFilm,delayedFilm,delayedAudioFilm,legacyAudioFilm,systemFontFilm,SYSTEM_FONT_FILM} from './film-fixture.js'
 
 const asData=blob=>new Promise(resolve=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.readAsDataURL(blob)})
 function bytesBase64(values){let text='';const bytes=new Uint8Array(values.buffer,values.byteOffset,values.byteLength);for(let index=0;index<bytes.length;index+=4096)text+=String.fromCharCode(...bytes.subarray(index,index+4096));return btoa(text)}
@@ -27,14 +28,33 @@ async function decodedSound(track){
   const all=(hz,from,to)=>sound.map(data=>level(data,hz,from,to))
   return{samples,music:all(220,.1,.4),effectBefore:all(880,.1,.4),effect:all(880,.56,.64),effectHeardAt:Math.round(heard*1000)/1000}
 }
+// A film as the board shows it, drawn as large as its exported frames (twice over), at a place of the page.
+async function showFilm(html,{left,top}){
+  const publication=await loadGeneratedFrame(html)
+  const iframe=document.createElement('iframe')
+  iframe.setAttribute('sandbox',publication.attributes.sandbox)
+  iframe.style.cssText=`position:fixed;left:${left}px;top:${top}px;width:160px;height:90px;border:0;transform:scale(2);transform-origin:0 0`
+  await new Promise(resolve=>{
+    iframe.addEventListener('load',resolve,{once:true})
+    iframe.src=publication.attributes.src
+    document.body.append(iframe)
+  })
+  return{
+    at:{x:left,y:top,width:320,height:180},
+    async dispose(){
+      iframe.remove()
+      await publication.dispose()
+    },
+  }
+}
 // A busy Mac can take more than a second over one step (loading the page, starting the encoder), and a step
 // limit covers every step of an export. So a case sets one only when it waits a limit out on purpose, long
-// enough for the other steps. The audio case waits out seven of them, so its step is shorter (#840).
+// enough for the other steps. The case of the sound's total limit waits out seven of them, so its step is shorter (#840).
 const STEP_LIMIT=8000,HARD_STEP=3000
 window.startFilmPreview=async({font})=>{
   const checks=[],artifacts={},html=await filmFixture(font)
   const check=(name,value)=>{checks.push({name,pass:!!value});if(!value)throw new Error(name)}
-  let pcm,cancels=0
+  let pcm,cancels=0,hideShown
   const add=AudioBufferSource.prototype.add,cancel=Output.prototype.cancel
   AudioBufferSource.prototype.add=function(buffer){pcm=Array.from({length:buffer.numberOfChannels},(_,index)=>bytesBase64(buffer.getChannelData(index)));return add.call(this,buffer)}
   Output.prototype.cancel=async function(){await cancel.call(this);check('失败的真实编码器进入canceled状态',this.state==='canceled');cancels++}
@@ -107,18 +127,23 @@ window.startFilmPreview=async({font})=>{
       try{await renderCowartFilmMp4({html:timed,width:160,height:90,duration:1,taskTimeout:STEP_LIMIT})}catch(value){error=value}
       check('自定义taskTimeout确实到达真实子页定位步骤（'+error?.message+'）',/内容导出步骤超时/.test(error?.message))
     },
-    async audio(){
+    async slowAudio(){
       const start=performance.now(),blob=await renderCowartFilmMp4({html:delayedAudioFilm(html),width:160,height:90,duration:1})
       artifacts.slowAudio={elapsed:performance.now()-start,bytes:blob.size}
       check('音轨各步骤6秒，总18秒的真实隔离路径成功',blob.size>1000&&artifacts.slowAudio.elapsed>=18000)
-      {
-        let result,error;const before=cancels
-        const stalled={html:faultFilm('audio-hard',HARD_STEP),width:160,height:90,duration:1,taskTimeout:HARD_STEP}
-        try{result=await renderCowartFilmMp4(stalled)}catch(value){error=value}
-        artifacts.audioHardError=error?.message
-        check('音轨持续合法进展也无法超过7T硬上限（'+error?.message+'）',!result&&/总时限/.test(error?.message))
-        check('音轨初始化硬超时不创建编码器或遗留iframe',cancels===before&&document.querySelectorAll('iframe').length===0)
+    },
+    async audioLimit(){
+      let result,error
+      const before=cancels
+      const stalled={html:faultFilm('audio-hard',HARD_STEP),width:160,height:90,duration:1,taskTimeout:HARD_STEP}
+      try{
+        result=await renderCowartFilmMp4(stalled)
+      }catch(value){
+        error=value
       }
+      artifacts.audioHardError=error?.message
+      check('音轨持续合法进展也无法超过7T硬上限（'+error?.message+'）',!result&&/总时限/.test(error?.message))
+      check('音轨初始化硬超时不创建编码器或遗留iframe',cancels===before&&document.querySelectorAll('iframe').length===0)
     },
     async phaseFailures(){
       const descriptor=Object.getOwnPropertyDescriptor(MessagePort.prototype,'onmessage')
@@ -151,11 +176,33 @@ window.startFilmPreview=async({font})=>{
       check('没有renderAudio的旧Web Audio影片仍完整导出',blob.size>1000&&document.querySelectorAll('iframe').length===0)
       artifacts.legacy={bytes:blob.size,pcm}
     },
+    // The words as the film has them, and as the page shows them: slanted, and upright to tell the two apart (film-smoke.mjs).
+    async systemFont(){
+      const blob=await renderCowartFilmMp4({html:systemFontFilm('italic'),...SYSTEM_FONT_FILM})
+      const input=new Input({source:new BlobSource(blob),formats:ALL_FORMATS})
+      const canvas=document.createElement('canvas')
+      try{
+        const sample=await new VideoSampleSink(await input.getPrimaryVideoTrack()).getSample(0)
+        canvas.width=sample.displayWidth
+        canvas.height=sample.displayHeight
+        sample.draw(canvas.getContext('2d'),0,0,canvas.width,canvas.height)
+        sample.close()
+      }finally{input.dispose()}
+      const slanted=await showFilm(systemFontFilm('italic'),{left:0,top:400})
+      const upright=await showFilm(systemFontFilm('normal'),{left:400,top:400})
+      hideShown=()=>Promise.all([slanted.dispose(),upright.dispose()])
+      artifacts.systemFont={film:canvas.toDataURL(),slanted:slanted.at,upright:upright.at}
+    },
   }
   for(const [key,run]of Object.entries(controls)){
     const button=document.createElement('button');button.id=key;button.textContent=key
     button.onclick=async()=>{try{await run();window.__filmSmoke.completed.push(key)}catch(error){window.__filmSmoke.error=error.message+'\n'+error.stack}}
     document.querySelector('#controls').append(button)
   }
-  window.__filmSmoke={checks,artifacts,completed:[],error:null,dispose(){AudioBufferSource.prototype.add=add;Output.prototype.cancel=cancel}}
+  const dispose=async()=>{
+    await hideShown?.()
+    AudioBufferSource.prototype.add=add
+    Output.prototype.cancel=cancel
+  }
+  window.__filmSmoke={checks,artifacts,completed:[],error:null,dispose}
 }
