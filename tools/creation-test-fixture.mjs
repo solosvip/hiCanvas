@@ -6,7 +6,7 @@ import {
 
 // An in-memory host boundary, using the same public command/history contracts
 // as HTTP. Tests drive the public interaction API and inspect saved records.
-export async function creationFixture({ commands = [], beforeCommit, ...options } = {}) {
+export async function creationFixture({ commands = [], beforeCommit, beforeStep, ...options } = {}) {
   const initial = commands.length ? executeCanvasCommands(createCanvasSnapshot(), commands).snapshot : createCanvasSnapshot()
   let current = initial, revision = 0, history, time = 0
   const commits = []
@@ -26,11 +26,13 @@ export async function creationFixture({ commands = [], beforeCommit, ...options 
       return { ...accept(result), history: left(request.actor) }
     },
     undo: async ({ actor }) => {
+      await beforeStep?.()
       const result = undoCanvasTransaction(current, history, actor)
       history = result.history
       return { ...accept(result), history: left(actor) }
     },
     redo: async ({ actor }) => {
+      await beforeStep?.()
       const result = redoCanvasTransaction(current, history, actor)
       history = result.history
       return { ...accept(result), history: left(actor) }
@@ -41,6 +43,7 @@ export async function creationFixture({ commands = [], beforeCommit, ...options 
   const key = (key, extra = {}, type = 'key_down') => interaction.dispatch({ type, time: ++time, key, ...extra })
   return {
     initial, session, interaction, commits, pointer, key,
+    menu: (x, y) => interaction.dispatch({ type: 'context_menu', time: ++time, point: { x, y } }),
     click: async (x, y, extra) => { pointer('down', x, y, extra); return pointer('up', x, y, extra) },
     // Clicks this far apart are not the two of a double click.
     wait: (ms = 1000) => { time += ms },

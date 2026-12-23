@@ -98,17 +98,18 @@ test('快捷键关闭时保留 Escape 取消通路，空闲清选择交给总开
   assert.equal(keys.handle(escape), true); assert.deepEqual(actions, ['clear'])
 })
 
-test('结果还看不见的写入期间点击不参与连击，回来后的第一次组点击保持单击', async () => {
+test('结果还看不见的写入没成：期间的点击丢掉、不参与连击，之后的第一次组点击保持单击', async () => {
   let release
-  const gate = new Promise(resolve => { release = resolve })
+  const gate = new Promise((resolve, reject) => { release = () => reject(new Error('拒收')) })
+  gate.catch(() => {})
   const f = await selectionFixture(commands, { beforeCommit: () => gate })
   try {
     const saving = f.session.commitCommands([{ type: 'update', id: 'shape:a', changes: { x: 130, y: 120 } }])
     assert.equal(f.session.state.get().isBlocked, true)
-    f.pointer('down', 620, 320); await f.pointer('up', 620, 320)
-    release(); await saving
+    f.pointer('down', 620, 320); f.pointer('up', 620, 320)
+    release(); await assert.rejects(saving); await new Promise(done => setTimeout(done))
     f.pointer('down', 620, 320); await f.pointer('up', 620, 320)
     assert.deepEqual(f.selected(), ['shape:g']); assert.equal(f.state().focusedGroupId, 'page:page')
-    assert.equal(f.commits.length, 1)
+    assert.equal(f.commits.length, 0)
   } finally { release(); f.close() }
 })
