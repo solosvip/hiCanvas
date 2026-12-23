@@ -97,8 +97,8 @@ const listed = [
   ...shares('clipboard', 3), ...shares('control-clipboard', 3), ['record-conflicts'], ...shares('resource-conflicts', 3), ...readings,
   // One for each of the shell's machines, their parts about as long together (NATIVE-CASE shell in the logs): the app is
   // opened once for all of a machine's, which takes some seven seconds with the board's server (#884).
-  ['shell', 'shell', ['window', 'late', 'unsaved']], ['shell-keys', 'shell', ['panels', 'keys', 'sharp']],
-  ['shell-video', 'shell', ['paused', 'playing']], ['shell-saving', 'shell', ['frames', 'paste', 'saving']],
+  ['shell', 'shell', ['window', 'unsaved']], ['shell-keys', 'shell', ['panels', 'keys', 'sharp']],
+  ['shell-video', 'shell', ['frames', 'paused', 'playing']], ['shell-saving', 'shell', ['paste', 'late', 'saving']],
   ...shares('renderer-smoke', 14), ...english,
 ]
 const native = ([id, file = id, args = [], part]) => ({ id, file, args, part, where: placeOf(id), browser: swift.includes(id) ? 'swift' : 'webkit' })

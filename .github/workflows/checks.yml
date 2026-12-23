@@ -247,8 +247,7 @@ jobs:
             env:
               WEBKIT_ARCHIVE: ${{ runner.temp }}/webkit-installed
           # The pages the checks open.
-          - if: env.NATIVE_WHERE != 'shell'
-            run: node tools/bundle-ahead.mjs .scratch/native-checks/bundles
+          - run: node tools/bundle-ahead.mjs .scratch/native-checks/bundles
           # The app's window is bigger than the screen a GitHub Mac has (#733).
           - if: runner.os == 'macOS' && (env.NATIVE_WHERE == 'shell' || contains(inputs.try, 'shell'))
             run: |

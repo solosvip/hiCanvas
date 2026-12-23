@@ -25,7 +25,7 @@ test('页面在机器做别的准备时先打好包：检查从那里拿现成�
   } finally { rmSync(root, { recursive: true, force: true }) }
 })
 
-test('先打好包的页面都在；Linux 和 GitHub 的 Mac 各打各自检查要开的', () => {
-  assert.deepEqual(Object.keys(pagesAhead), ['linux', 'darwin'])
+test('先打好包的页面都在；Linux、GitHub 的 Mac 和开应用的 Mac 各打各自检查要开的', () => {
+  assert.deepEqual(Object.keys(pagesAhead), ['linux', 'mac', 'shell'])
   for (const [page] of Object.values(pagesAhead).flat()) assert.ok(existsSync(new URL(`../${page}`, import.meta.url)), page)
 })

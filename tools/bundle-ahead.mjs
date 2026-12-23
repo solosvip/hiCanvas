@@ -9,13 +9,16 @@ import { sharedBundle } from './page-bundle.mjs'
 import { geometryFixture } from './renderer-preview/geometry-fixture.mjs'
 
 const preview = 'tools/renderer-preview/index.html'
-// Where most of a kind of machine's checks begin; one that is not here is bundled by the first that opens it.
+// Where most checks of a kind of machine (`NATIVE_WHERE` in checks.yml; run-native-checks.mjs's `where`) begin; a page that
+// is not here is bundled by the first check that opens it.
 export const pagesAhead = Object.freeze({
   linux: [[preview], [preview, { change: geometryFixture }], ['index.html']],
-  darwin: [[preview], ['tools/content-host/film.html']],
+  mac: [[preview], ['tools/content-host/film.html']],
+  shell: [['index.html']],
 })
+const kind = process.env.NATIVE_WHERE || (process.platform === 'darwin' ? 'mac' : 'linux')
 
-export async function bundleAhead(root, folder, pages = pagesAhead[process.platform], { told = process.env.GITHUB_ENV } = {}) {
+export async function bundleAhead(root, folder, pages = pagesAhead[kind], { told = process.env.GITHUB_ENV } = {}) {
   mkdirSync(folder, { recursive: true })
   await Promise.all(pages.map(([page, given]) => sharedBundle(root, page, given, { folder })))
   if (told) appendFileSync(told, `HICANVAS_PAGE_BUNDLES=${folder}\n`)
