@@ -36,10 +36,12 @@ await u.step('打开面板马上打字', async () => {
   await u.clear()
   u.is(
     '界面没被推歪',
-    await u.run(
-      () => [...document.querySelectorAll('.st-app, .st-root, .st-host, body, html')].filter(one => one.scrollLeft || one.scrollTop).length,
+    await u.run(() =>
+      [...document.querySelectorAll('html, body, .st-app, .st-root, .st-stage, .st-board, .st-canvas, .st-agent, .st-drawer')]
+        .filter(one => one.scrollLeft || one.scrollTop)
+        .map(one => `${one.className || one.tagName} ${one.scrollLeft} ${one.scrollTop}`),
     ),
-    0,
+    [],
   )
   await u.key('Meta+j')
   u.is('再按收起，回画板', await u.focus(), '画板')

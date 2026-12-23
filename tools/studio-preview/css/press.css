@@ -1,0 +1,113 @@
+/* What is held down shows it, all of it here: its fill one step firmer than under the pointer, a picture or a colour a
+   little smaller, the knob of a switch a little longer. Loaded last, over what each part says of itself. */
+.st-btn:active:not(:disabled),
+.st-segment:active:not([aria-checked="true"], [aria-selected="true"]),
+.st-row:active:not([aria-selected="true"], :has(button:active)),
+.st-row-fold:active,
+.st-flyout-row:active,
+.st-pick-row:active,
+.st-chat-row:active:not(:has(.st-btn:active)),
+.st-hello-row:active,
+.st-settings-tab:active:not([aria-selected="true"]),
+.st-steps-fold:active,
+.st-root .ui-menu-item:active:not([data-disabled]),
+.st-root .ui-dialog-header .ui-button:active::before {
+  background: var(--st-press);
+}
+
+.st-btn:active:not(:disabled) > svg {
+  transform: scale(0.94);
+}
+
+/* What is chosen, and what turns blue under the pointer. */
+.st-btn:is([aria-pressed="true"], [data-on]):active:not(:disabled),
+.st-row[aria-selected="true"]:active:not(:has(button:active)),
+.st-settings-tab[aria-selected="true"]:active,
+.st-idea:active,
+.st-board-new:active {
+  background: var(--st-brand-held);
+}
+
+.st-btn[data-tone="brand"]:active:not(:disabled),
+.st-dock .st-btn[aria-pressed="true"]:active:not(:disabled) {
+  background: var(--st-brand-press);
+}
+
+.st-dock .st-btn[data-tool="mark"][aria-pressed="true"]:active:not(:disabled) {
+  background: var(--st-seal-press);
+}
+
+.st-btn[data-tone="danger"]:active:not(:disabled),
+.st-root .ui-menu-item[data-danger]:active:not([data-disabled]) {
+  background: var(--st-red-hover);
+}
+
+/* Over the board they are never seen through. */
+.st-btn:is(.st-agent-open, .st-to-end):active:not(:disabled) {
+  background: var(--st-sunk);
+  box-shadow: var(--st-shadow-1);
+}
+
+.st-way:active {
+  background: var(--st-sunk);
+  box-shadow: var(--st-shadow-1);
+  transform: none;
+}
+
+/* On what is dark. */
+.st-toast .st-btn:active:not(:disabled) {
+  background: var(--st-tip-held);
+}
+
+.st-show-bar .st-btn:active:not(:disabled) {
+  background: var(--st-stage-held);
+}
+
+.st-pill:active {
+  background: var(--st-tip-press);
+}
+
+.st-frame-name:active {
+  color: var(--st-brand-ink);
+}
+
+/* References among the words. */
+.st-chip:active {
+  background: var(--st-line-firm);
+}
+
+.st-chip[data-kind="mark"]:active {
+  background: var(--st-red-line);
+}
+
+/* Pushed in: a seal, a colour, a picture. */
+.st-pin .st-seal:active {
+  transform: scale(1.04);
+}
+
+.st-swatch:active:not([aria-checked="true"]) > i {
+  transform: scale(0.94);
+}
+
+.st-swatch[aria-checked="true"]:active > i {
+  transform: scale(0.74);
+}
+
+.st-kept-picture:active img,
+.st-result-picture:active img,
+.st-board-open:active .st-look {
+  transform: scale(0.985);
+}
+
+/* The knob, longer toward where it will go. */
+.st-switch:active::after {
+  width: calc(var(--st-switch-knob) + var(--st-knob-held));
+}
+
+.st-switch[aria-checked="true"]:active::after {
+  transform: translateX(calc(var(--st-switch) - var(--st-switch-knob) - var(--st-knob-held) - 2 * var(--st-gap-tight)));
+}
+
+.st-slider:active::-webkit-slider-thumb {
+  box-shadow: var(--st-rim), var(--st-shadow-knob), var(--st-halo-held);
+}

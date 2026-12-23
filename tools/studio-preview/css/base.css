@@ -1,8 +1,9 @@
 /* The page the interface fills, and its small parts: buttons, menus, fields, hints. */
+/* The page. It is cut, not scrolled: writing in a panel that is still sliding in would push all of it aside. */
 .st-app {
   position: fixed;
   inset: var(--spacing-none);
-  overflow: hidden;
+  overflow: clip;
   background: var(--st-board);
   transition: background-color var(--st-mid) var(--st-ease);
 }
@@ -15,7 +16,7 @@
 .st-canvas {
   position: absolute;
   inset: var(--spacing-none);
-  overflow: hidden;
+  overflow: clip;
   outline: none;
 }
 
@@ -42,7 +43,7 @@
 .st-root {
   position: absolute;
   inset: var(--spacing-none);
-  overflow: hidden;
+  overflow: clip;
   pointer-events: none;
   font-family: var(--st-font);
   font-size: var(--st-text);
@@ -97,14 +98,6 @@
   background: var(--st-hover);
 }
 
-.st-btn:active {
-  background: var(--st-press);
-}
-
-.st-btn:active > svg {
-  transform: scale(0.94);
-}
-
 .st-btn > svg {
   transition: transform var(--st-fast) var(--st-ease);
 }
@@ -149,10 +142,6 @@
 
 .st-btn[data-tone="brand"]:hover {
   background: var(--st-brand-hover);
-}
-
-.st-btn[data-tone="brand"]:active {
-  background: var(--st-brand-press);
 }
 
 .st-btn[data-tone="line"] {
@@ -361,6 +350,10 @@
   transition: background-color var(--st-mid) var(--st-ease);
 }
 
+.st-switch:hover {
+  background: var(--st-track-over);
+}
+
 .st-switch::after {
   content: "";
   position: absolute;
@@ -371,11 +364,17 @@
   border-radius: var(--radius-full);
   background: var(--st-knob);
   box-shadow: var(--st-shadow-knob);
-  transition: transform var(--st-mid) var(--st-ease);
+  transition:
+    transform var(--st-mid) var(--st-ease),
+    width var(--st-mid) var(--st-ease);
 }
 
 .st-switch[aria-checked="true"] {
   background: var(--st-brand);
+}
+
+.st-switch[aria-checked="true"]:hover {
+  background: var(--st-brand-hover);
 }
 
 .st-switch[aria-checked="true"]::after {
@@ -412,6 +411,11 @@
   border-radius: var(--radius-full);
   background: var(--st-knob);
   box-shadow: var(--st-rim), var(--st-shadow-knob);
+  transition: box-shadow var(--st-fast) var(--st-ease);
+}
+
+.st-slider:hover::-webkit-slider-thumb {
+  box-shadow: var(--st-rim), var(--st-shadow-knob), var(--st-halo-over);
 }
 
 .st-slider:focus {

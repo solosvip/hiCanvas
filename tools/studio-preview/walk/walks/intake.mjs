@@ -1,4 +1,5 @@
 // Bringing files in: picked, dragged, pasted, into a frame, into the message; what cannot go in; another picture in place.
+import { readFileSync } from 'node:fs'
 import { samples } from '../samples.mjs'
 import { start } from '../stage.mjs'
 
@@ -90,6 +91,7 @@ await u.step('换一张图', async () => {
   u.is('换了图，框没变', [after.name, after.props.w, after.props.h], ['横图.jpg', before.props.w, before.props.h])
   await u.shot('replaced')
   await u.press('更多')
-  u.is('下载原图是换上的那张', await u.saved(() => u.item('下载原图')), /横图\.jpg$/)
+  const kept = await u.saved(() => u.item('下载原图'))
+  u.is('下载原图是换上的那张', readFileSync(kept).equals(picked('横图')[0].buffer), true)
 })
 await u.end()

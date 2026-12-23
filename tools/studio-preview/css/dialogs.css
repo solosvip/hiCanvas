@@ -320,7 +320,9 @@
   width: 100%;
   height: var(--st-card-board-tall);
   border-radius: var(--radius-lg);
-  transition: box-shadow var(--st-mid) var(--st-ease);
+  transition:
+    box-shadow var(--st-mid) var(--st-ease),
+    transform var(--st-fast) var(--st-ease);
 }
 
 .st-board-card:hover .st-look {

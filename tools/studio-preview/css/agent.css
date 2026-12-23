@@ -414,3 +414,8 @@
   box-shadow: var(--st-shadow-2);
   animation: st-fade var(--st-mid) var(--st-ease);
 }
+
+.st-btn.st-to-end:hover,
+.st-fault .st-btn[data-tone="line"]:hover {
+  background: var(--st-sunk);
+}

@@ -41,21 +41,27 @@ await u.step('多选', async () => {
   await u.key('Escape')
 })
 await u.step('调色', async () => {
-  const before = (await u.run(() => window.studio.current.get().picture('shape:dashu'))).src
+  const now = async () => (await u.run(() => window.studio.current.get().picture('shape:dashu'))).src,
+    before = await now()
+  const turn = async () => {
+    await u.press('调色')
+    await page.locator('.st-tune input[type="range"]').first().focus()
+    await u.key('ArrowRight', 12, 60)
+    await u.wait(900)
+  }
   await u.click('shape:dashu')
-  await u.press('调色')
+  await turn()
   await u.shot('tune')
-  const line = page.locator('.st-tune input[type="range"]').first()
-  await line.focus()
-  await u.key('ArrowRight', 12, 60)
-  await u.wait(900)
-  await u.key('Escape')
-  await u.wait(300)
+  await u.key('Escape', 1, 300)
+  u.is('没点「用上」就关掉，图还是原来的', (await now()) === before, true)
+  await turn()
+  await u.press('用上')
+  await u.wait(600)
   await u.shot('tuned')
-  u.is('画面真的变了', (await u.run(() => window.studio.current.get().picture('shape:dashu'))).src !== before, true)
+  u.is('点「用上」，画面真的变了', (await now()) !== before, true)
   await u.toBoard()
   await u.key('Meta+z', 1, 500)
-  u.is('撤得回来', (await u.run(() => window.studio.current.get().picture('shape:dashu'))).src === before, true)
+  u.is('撤得回来', (await now()) === before, true)
 })
 await u.step('裁剪', async () => {
   await u.click('shape:dashu')
