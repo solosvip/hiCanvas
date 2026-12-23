@@ -43,31 +43,51 @@ async function systemFontWords(contents,{film,slanted,upright},save){
   return words
 }
 
+// The film page opened and `steps` (film-probe.js's controls, by name) gone through in turn; what they left is written
+// beside the check's other files under the sample's name.
 export async function filmSmoke(window,manifest){
-  const contents=window.webContents,evaluate=code=>contents.executeJavaScript(code)
-  const until=async predicate=>{const end=Date.now()+90000;while(Date.now()<end){const result=await predicate();if(result)return result;await delay(20)}throw new Error('影片原生回归等待超时')}
+  const contents=window.webContents,evaluate=code=>contents.executeJavaScript(code),{steps,sample:key}=manifest
+  const until=async predicate=>{
+    const end=Date.now()+90000
+    while(Date.now()<end){
+      if(await predicate())return
+      await delay(20)
+    }
+    throw new Error('影片原生回归等待超时')
+  }
+  const write=(name,bytes)=>writeFile(join(manifest.output,key+name),bytes)
   await window.loadURL(manifest.url+'/tools/content-host/film.html')
   await until(()=>evaluate('typeof window.startFilmPreview==="function"'))
   await evaluate(`window.startFilmPreview(${JSON.stringify({font:manifest.captureFont})})`)
   await evaluate('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))')
-  await contents.capturePage();await delay(100)
-  const clicks=[]
-  for(const key of ['render','slow','audio','failures','customTimeout','phaseFailures','legacy','systemFont']){
-    const point=await evaluate(`(()=>{const r=document.querySelector('#${key}').getBoundingClientRect();return{x:Math.round(r.x+r.width/2),y:Math.round(r.y+r.height/2)}})()`)
+  const seconds={}
+  for(const step of steps){
+    const started=performance.now()
+    const point=await evaluate(`(r=>({x:Math.round(r.x+r.width/2),y:Math.round(r.y+r.height/2)}))(
+      document.querySelector('#${step}').getBoundingClientRect())`)
     contents.sendInputEvent({type:'mouseMove',...point})
     for(const type of ['mouseDown','mouseUp'])contents.sendInputEvent({type,...point,button:'left',clickCount:1})
-    await until(async()=>{const state=await evaluate('({done:window.__filmSmoke.completed,error:window.__filmSmoke.error,elapsed:window.__filmSmoke.artifacts.elapsed,slow:window.__filmSmoke.artifacts.slow,slowAudio:window.__filmSmoke.artifacts.slowAudio})');if(state.error)throw new Error(key+' '+state.error+' '+JSON.stringify(state));return state.done.includes(key)})
-    clicks.push(key)
+    await until(async()=>{
+      const {completed,error,times}=await evaluate(`(({completed,error,artifacts:{elapsed,slow,slowAudio}})=>
+        ({completed,error,times:{elapsed,slow,slowAudio}}))(window.__filmSmoke)`)
+      if(error)throw new Error(step+' '+error+' '+JSON.stringify({completed,times}))
+      return completed.includes(step)
+    })
+    seconds[step]=Math.round((performance.now()-started)/100)/10
   }
-  const state=await evaluate('({checks:window.__filmSmoke.checks,artifacts:window.__filmSmoke.artifacts})'),key=manifest.sample
-  for(const [index,frame]of state.artifacts.frames.entries())await writeFile(join(manifest.output,key+'-frame-'+index+'.png'),Buffer.from(frame.png.split(',')[1],'base64'))
-  for(const [index,channel]of state.artifacts.pcm.entries())await writeFile(join(manifest.output,key+'-pcm-'+index+'.f32'),Buffer.from(channel,'base64'))
-  for(const [index,channel]of state.artifacts.legacy.pcm.entries())await writeFile(join(manifest.output,key+'-legacy-pcm-'+index+'.f32'),Buffer.from(channel,'base64'))
-  state.artifacts.legacy={bytes:state.artifacts.legacy.bytes}
-  const saveWords=(name,png)=>writeFile(join(manifest.output,key+'-system-font-'+name+'.png'),png)
-  state.artifacts.systemFont=await systemFontWords(contents,state.artifacts.systemFont,saveWords)
-  await writeFile(join(manifest.output,key+'.mp4'),Buffer.from(state.artifacts.mp4.split(',')[1],'base64'))
-  const {mp4,pcm,frames,...artifacts}=state.artifacts
+  const left=await evaluate('({checks:window.__filmSmoke.checks,artifacts:window.__filmSmoke.artifacts})')
+  const {checks,artifacts:{mp4,pcm,frames,legacy,systemFont,...artifacts}}=left
+  const asBytes=text=>Buffer.from(text.split(',').at(-1),'base64')
+  if(mp4){
+    for(const [index,frame]of frames.entries())await write('-frame-'+index+'.png',asBytes(frame.png))
+    for(const [index,channel]of pcm.entries())await write('-pcm-'+index+'.f32',asBytes(channel))
+    await write('.mp4',asBytes(mp4))
+  }
+  if(legacy){
+    for(const [index,channel]of legacy.pcm.entries())await write('-legacy-pcm-'+index+'.f32',asBytes(channel))
+    artifacts.legacy={bytes:legacy.bytes}
+  }
+  if(systemFont)artifacts.systemFont=await systemFontWords(contents,systemFont,(name,png)=>write('-system-font-'+name+'.png',png))
   await evaluate('window.__filmSmoke.dispose()')
-  return{checks:state.checks,artifacts,frames:frames.map(({time})=>time),clicks}
+  return{checks,artifacts,frames:frames?.map(({time})=>time),steps,seconds}
 }

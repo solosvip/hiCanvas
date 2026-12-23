@@ -49,7 +49,7 @@ async function showFilm(html,{left,top}){
 }
 // A busy Mac can take more than a second over one step (loading the page, starting the encoder), and a step
 // limit covers every step of an export. So a case sets one only when it waits a limit out on purpose, long
-// enough for the other steps. The audio case waits out seven of them, so its step is shorter (#840).
+// enough for the other steps. The case of the sound's total limit waits out seven of them, so its step is shorter (#840).
 const STEP_LIMIT=8000,HARD_STEP=3000
 window.startFilmPreview=async({font})=>{
   const checks=[],artifacts={},html=await filmFixture(font)
@@ -127,18 +127,23 @@ window.startFilmPreview=async({font})=>{
       try{await renderCowartFilmMp4({html:timed,width:160,height:90,duration:1,taskTimeout:STEP_LIMIT})}catch(value){error=value}
       check('自定义taskTimeout确实到达真实子页定位步骤（'+error?.message+'）',/内容导出步骤超时/.test(error?.message))
     },
-    async audio(){
+    async slowAudio(){
       const start=performance.now(),blob=await renderCowartFilmMp4({html:delayedAudioFilm(html),width:160,height:90,duration:1})
       artifacts.slowAudio={elapsed:performance.now()-start,bytes:blob.size}
       check('音轨各步骤6秒，总18秒的真实隔离路径成功',blob.size>1000&&artifacts.slowAudio.elapsed>=18000)
-      {
-        let result,error;const before=cancels
-        const stalled={html:faultFilm('audio-hard',HARD_STEP),width:160,height:90,duration:1,taskTimeout:HARD_STEP}
-        try{result=await renderCowartFilmMp4(stalled)}catch(value){error=value}
-        artifacts.audioHardError=error?.message
-        check('音轨持续合法进展也无法超过7T硬上限（'+error?.message+'）',!result&&/总时限/.test(error?.message))
-        check('音轨初始化硬超时不创建编码器或遗留iframe',cancels===before&&document.querySelectorAll('iframe').length===0)
+    },
+    async audioLimit(){
+      let result,error
+      const before=cancels
+      const stalled={html:faultFilm('audio-hard',HARD_STEP),width:160,height:90,duration:1,taskTimeout:HARD_STEP}
+      try{
+        result=await renderCowartFilmMp4(stalled)
+      }catch(value){
+        error=value
       }
+      artifacts.audioHardError=error?.message
+      check('音轨持续合法进展也无法超过7T硬上限（'+error?.message+'）',!result&&/总时限/.test(error?.message))
+      check('音轨初始化硬超时不创建编码器或遗留iframe',cancels===before&&document.querySelectorAll('iframe').length===0)
     },
     async phaseFailures(){
       const descriptor=Object.getOwnPropertyDescriptor(MessagePort.prototype,'onmessage')
