@@ -25,6 +25,10 @@
   padding: var(--st-gap-row) var(--st-gap-card) var(--spacing-none);
 }
 
+.st-ghosts .st-chip {
+  margin-block: var(--spacing-none);
+}
+
 /* Two lines to begin with. */
 .st-write {
   min-height: calc(2 * var(--st-lead-chips) + var(--st-gap-row) + var(--st-gap-words));
@@ -82,7 +86,7 @@
   gap: var(--spacing-xs);
   max-width: var(--st-chip-most);
   height: var(--st-chip);
-  margin: var(--spacing-none) var(--st-gap-tight);
+  margin: calc((var(--st-lead-chips) - var(--st-chip)) / 2) var(--st-gap-tight);
   padding: var(--spacing-none) var(--spacing-sm) var(--spacing-none) var(--st-chip-inset);
   border-radius: var(--radius-md);
   outline: none;
@@ -90,7 +94,7 @@
   color: var(--st-ink);
   font-size: var(--st-text-small);
   line-height: var(--st-chip);
-  vertical-align: middle;
+  vertical-align: top;
   white-space: nowrap;
   box-shadow: var(--st-rim-in);
   cursor: pointer;

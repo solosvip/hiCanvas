@@ -24,8 +24,13 @@ for (const place of places)
     const [, open, fresh] = states.find(([name]) => name === place)
     await clean(u, fresh || place === places[0])
     await open(u)
-    // The pointer goes out of the way: what it rests on would look hovered from the start.
-    await u.page.mouse.move(u.width / 2, 2)
+    // The pointer goes out of the way: what it rests on would look hovered from the start. A list that is open only while
+    // the pointer is there keeps it, on its rim.
+    const rim = await u.run(() => {
+      const { left, top } = document.querySelector('.st-flyout')?.getBoundingClientRect() ?? {}
+      return left === undefined ? null : [left + 3, top + 14]
+    })
+    await u.page.mouse.move(...(rim ?? [u.width / 2, 2]))
     await u.wait(60)
     const all = await u.run(() => {
       document.querySelectorAll('[data-walk]').forEach(one => one.removeAttribute('data-walk'))
@@ -44,7 +49,7 @@ for (const place of places)
           i,
           name: `${kind}「${one.getAttribute('aria-label') ?? one.textContent.trim().slice(0, 12)}」`,
           box: [left - 10, top - 10, width + 20, height + 20],
-          on: one.matches(chosen) || Boolean(one.closest('.st-board-card[data-on], [data-highlighted]')),
+          on: one.matches(chosen) || Boolean(one.closest('.st-board-card[data-on], .st-chat-row[data-on], [data-highlighted]')),
         }
       })
     })

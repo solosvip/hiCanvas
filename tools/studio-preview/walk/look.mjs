@@ -116,12 +116,25 @@ export function look() {
   }
   const step = 1 / devicePixelRatio,
     between = n => Math.abs(n / step - Math.round(n / step)) > 0.04
+  // In a line with words a thing begins where they end, whatever that comes to, and the browser draws its edge on the next
+  // pixel. Down the page, in a grid and for what has a place of its own only a wrong size puts an edge between two.
+  const afterWords = one => {
+    for (let at = one; at.parentElement; at = at.parentElement) {
+      const style = getComputedStyle(at),
+        row = getComputedStyle(at.parentElement)
+      if (/absolute|fixed/.test(style.position)) return false
+      if (/^inline/.test(style.display) && row.display === 'block') return true
+      if (/flex/.test(row.display) && !/column/.test(row.flexDirection) && at.parentElement.textContent.trim()) return true
+    }
+    return false
+  }
   for (const one of parts) {
     if (!/^(st|ui)-/.test(one.classList[0] ?? '') || one.closest('.st-marks, .st-making, .st-flyout, .st-peek')) continue
-    const { left, top } = one.getBoundingClientRect(),
+    const { left, right, top } = one.getBoundingClientRect(),
       style = getComputedStyle(one)
     if (style.backgroundColor === 'rgba(0, 0, 0, 0)' && style.boxShadow === 'none' && style.borderTopWidth === '0px') continue
-    if (between(left) || between(top)) found.push(`边落在两个像素中间 ${name(one)} 左 ${round(left)} 上 ${round(top)}`)
+    const across = between(left) && !(one.textContent.trim() && !between(right)) && !afterWords(one)
+    if (across || between(top)) found.push(`边落在两个像素中间 ${name(one)} 左 ${round(left)} 上 ${round(top)}`)
   }
 
   // Words cut, things over one another, things out of the window.
