@@ -93,12 +93,12 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+      # Today's main with nothing but this branch's new files laid over it: the branch began at an unmerged batch.
       - run: |
-          git config user.name walk && git config user.email walk@localhost
           git log --oneline -1 origin/main
-          git checkout -q origin/main -- .github
-          git commit -q -m workflow
-          git merge --no-edit origin/main
+          git checkout -q origin/main
+          git checkout ${{ github.sha }} -- ui/studio tools/studio-preview tools/studio-preview.mjs
+          git status --short | cut -c1-3 | sort | uniq -c
       - *key
       - *node
       - *modules
@@ -128,7 +128,7 @@ jobs:
           defaults write -g AppleLocale zh-Hans_US
           node tools/cloud-pingfang.mjs
       - run: |
-          for set in $PICTURES; do sets="$sets pictures:$set"; done
+          for set in $PICTURES; do [ "$set" = none ] || sets="$sets pictures:$set"; done
           node tools/studio-preview/walk/run.mjs walks:webkit $sets --only "$WALKS" --lanes 3
         env:
           WALKS: ${{ inputs.walks }}

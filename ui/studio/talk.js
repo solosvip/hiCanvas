@@ -393,7 +393,7 @@ function Result({ one, studio, small, onSize }) {
     { className: 'st-result', 'data-before': before || undefined },
     h(
       'button',
-      { type: 'button', className: 'st-result-picture', onClick: find, 'aria-label': said.locateNamed(one.name) },
+      { type: 'button', className: 'st-result-picture', style: { '--tall': one.h / one.w }, onClick: find, 'aria-label': said.locateNamed(one.name) },
       h('img', { src: one.src, alt: one.name, width: Math.round(one.w), height: Math.round(one.h), draggable: false, onLoad: onSize }),
       one.fromSrc && h('img', { src: one.fromSrc, alt: '', draggable: false }),
       before && h('span', { className: 'st-result-tag' }, said.before),

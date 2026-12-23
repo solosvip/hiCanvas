@@ -154,7 +154,7 @@
   --st-logo-hello: 40px;
   --st-quick: 520px;
   --st-quick-tall: 126px; /* with one line written: what the picture over it makes room for */
-  --st-empty: 560px;
+  --st-empty: 564px;
   --st-made-field: 256px;
   --st-crop-slider: 116px;
   --st-idea-wait: 104px;
@@ -170,6 +170,8 @@
   --st-peek: 196px;
   --st-peek-most: 216px;
   --st-result-one: 216px;
+  --st-own-wide: 100cqw; /* as wide as the nearest box that says it is measured */
+  --st-whole: 1px; /* what a size that comes of a division is rounded to */
   --st-result-many: 176px;
   --st-bullet: 4px;
   --st-thumb: 22px;
@@ -196,8 +198,8 @@
   --st-key: 22px;
   --st-window-small: 420px;
   --st-window-settings: 720px;
-  --st-window-boards: 880px;
-  --st-window-library: 960px;
+  --st-window-boards: 882px;
+  --st-window-library: 964px;
   --st-window-keys: 1080px;
   --st-window-most: min(880px, calc(100vh - 48px));
   --st-settings-tabs: 168px;

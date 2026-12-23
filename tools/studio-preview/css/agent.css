@@ -202,8 +202,10 @@
   box-shadow: var(--st-rim-lift);
 }
 
+/* The picture is as tall as its shape asks, on a whole pixel: what is under it stands on one too. */
 .st-result-picture {
   position: relative;
+  container-type: inline-size;
   display: grid;
   align-items: center;
   width: 100%;
@@ -218,7 +220,7 @@
 .st-result-picture img {
   display: block;
   width: 100%;
-  height: auto;
+  height: round(calc(var(--st-own-wide) * var(--tall)), var(--st-whole));
   max-height: var(--st-result-one);
   object-fit: contain;
   transition:

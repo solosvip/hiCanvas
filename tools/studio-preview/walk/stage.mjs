@@ -28,6 +28,7 @@ export async function start({ quick = true, calm = false, at = given.at, ask = '
     viewport: { width, height },
     deviceScaleFactor: 2,
     colorScheme: theme,
+    locale: 'zh-CN',
     reducedMotion: calm ? 'reduce' : 'no-preference',
     acceptDownloads: true,
     ...(engine === 'chromium' && { permissions: ['clipboard-read', 'clipboard-write'] }),
