@@ -68,7 +68,7 @@ test('撤销和重做接口可选，旧宿主照常提交，调用缺失接口�
   assert.equal(session.state.get().isSubmitting, false)
 })
 
-test('运行时撤销不抢占手势，执行时拒绝其他写入；关闭后迟到结果不再写存储', async t => {
+test('运行时撤销不抢占手势，执行时拒绝其他写入、下一次撤销排队等；关闭后迟到结果不再写存储', async t => {
   const host = memoryHost(), entered = Promise.withResolvers(), release = Promise.withResolvers()
   let calls = 0
   const session = await createEditorSession({ actor: 'ui:busy', transport: {
@@ -85,9 +85,10 @@ test('运行时撤销不抢占手势，执行时拒绝其他写入；关闭后�
   await entered.promise
   assert.equal(session.state.get().isSubmitting, true)
   assert.throws(() => session.beginGesture(), { code: 'busy' })
-  await assert.rejects(session.undo(), { code: 'busy' })
+  const queued = session.undo()
   session.dispose(); release.resolve()
   await assert.rejects(pending, { code: 'disposed' })
+  await assert.rejects(queued, { code: 'disposed' })
   assert.equal(calls, 1)
 })
 

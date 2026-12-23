@@ -6,7 +6,7 @@ import { join, resolve } from 'node:path'
 import { selectNativeSuite } from './renderer-preview/native-suites.mjs'
 import { runNativeSuite } from './renderer-preview/native-suite-runner.mjs'
 import { quietPage } from './renderer-preview/frame-title-performance.mjs'
-import { appeared, middle } from './ui-preview/steps.mjs'
+import { appeared, middle, undone } from './ui-preview/steps.mjs'
 
 // The priority and report contracts below come from the pre-refactor entry,
 // not from iterating the new registry and accepting whatever it contains.
@@ -427,3 +427,13 @@ test('量按下位置的脚本：要按的东西还没在页面上时接着等�
   assert.deepEqual(await middle(driver, "document.querySelector('button')"), [14, 23])
 })
 
+
+test('撤销要等前一次存完才做：读之前等它撤掉，一直没撤掉就照原样读（#804）', async () => {
+  const answers = [false, false, true], waits = []
+  const driver = { run: async () => true, wait: async ms => { waits.push(ms) } }
+  await undone(driver, async () => answers.shift())
+  assert.deepEqual([answers.length, waits], [0, [30, 30]])
+  let time = 0, looked = 0
+  await undone(driver, async () => { looked++; time += 2000; return false }, { now: () => time })
+  assert.ok(looked > 1 && looked < 5, `到时限就不再等：看了 ${looked} 次`)
+})
