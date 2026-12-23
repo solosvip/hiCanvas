@@ -32,10 +32,13 @@ export function attachCanvasInput(host, interaction, { onError = () => {}, mac, 
   let lastTime = 0, animation = null, disposed = false, composing = false
   // A window lying open over the board: 设置, the board menu. What was pressed in it without taking the keys (its
   // ground, a form no longer to be used while it is saved) leaves them with the page, not with the board
-  // behind it, where Backspace deleted what was selected (#723).
-  const windowOpen = () => Boolean(document?.querySelector?.('[role="dialog"][aria-modal="true"], [role="dialog"]:popover-open'))
+  // behind it, where Backspace deleted what was selected (#723). So with a list or a menu dropped from a button
+  // (a generation panel's models and number of pages, #447): WebKit gives a button no focus on a press, and the
+  // Esc meant to shut the list alone was the board's too, which let the frame go and its panel with it (#814).
+  const lyingOpen = () => Boolean(document?.querySelector?.('[role="dialog"][aria-modal="true"], [role="dialog"]:popover-open, '
+    + '[aria-haspopup="listbox"][aria-expanded="true"], [aria-haspopup="menu"][aria-expanded="true"]'))
   const owner = target => {
-    if ((!target || target === document?.body) && windowOpen()) return { owner: 'menu' }
+    if ((!target || target === document?.body) && lyingOpen()) return { owner: 'menu' }
     if (target?.closest?.('[data-canvas-input-owner="video"], [data-canvas-input-owner="embed"], [data-canvas-input-owner="film"]')) return { owner: 'form' }
     if (target?.closest?.('[data-canvas-input-owner="text-editing"]')) return { owner: 'text-editing' }
     if (target?.closest?.('[data-canvas-input-owner="text-tools"]')) return { owner: 'text-tools' }
