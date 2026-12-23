@@ -53,9 +53,10 @@ import WebKit
   }
 
   /// Done as an event's work is, from the run loop: quitting waits for the board to be saved in a run
-  /// loop of its own, where work on the main queue (as a request's) would wait for it in turn.
-  static func fromRunLoop(_ work: @escaping @MainActor () -> Void) {
-    RunLoop.main.perform { MainActor.assumeIsolated(work) }
+  /// loop of its own, where work on the main queue (as a request's) would wait for it in turn. Work
+  /// that must be done while it waits (a press on what it asks, #907) takes the common modes.
+  static func fromRunLoop(in modes: [RunLoop.Mode] = [.default], _ work: @escaping @MainActor () -> Void) {
+    RunLoop.main.perform(inModes: modes) { MainActor.assumeIsolated(work) }
   }
 
   /// A failure the shell would have shown in a dialog of its own.
