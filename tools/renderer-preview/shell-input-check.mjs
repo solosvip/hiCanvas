@@ -34,6 +34,17 @@ try {
   // What the board tells screen readers of the selection (ui/text.js screenReader).
   const told = () => shell.evaluate(`return [...document.querySelectorAll('[role=status]')].map(region => region.textContent).join(' ')`)
 
+  // The pointer moved over a tool's button and off it, no button held (#780): the page hears it, the
+  // button is under the pointer and then is not. The presses and drags below act as before after it.
+  await shell.evaluate(`window.moves = 0; addEventListener('pointermove', () => moves++, true)`)
+  const hovered = () => shell.evaluate(`return [moves, document.querySelector('[data-testid="tools.hand"]').matches(':hover')]`)
+  const tool = await shell.evaluate(`const r = document.querySelector('[data-testid="tools.hand"]').getBoundingClientRect()
+    return [r.x + r.width / 2, r.y + r.height / 2]`)
+  await shell.mouse('move', ...tool)
+  report.hover = await until(hovered, ([moves, over]) => moves > 0 && over, '指针移到工具按钮上：页面收到移动、按钮在指针下')
+  await shell.mouse('move', 700, 500)
+  await until(hovered, ([, over]) => !over, '指针移开：按钮不在指针下了')
+
   // An input method in a shape's text, as Chinese is typed: the letters marked and not yet chosen, ⌘Enter
   // meanwhile kept for the input method rather than ending the editing, then the character chosen, and
   // the text saved as chosen (the IME steps of text-editing-smoke.mjs, here with the system's own input).
