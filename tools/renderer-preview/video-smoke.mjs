@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { pausedFrames, putFile } from './video-frames-smoke.mjs'
 import { startSlowForwarder } from './slow-forward.mjs'
+import { chooserOpenedBy } from './file-chooser.mjs'
 
 const check = (condition, message) => { if (!condition) throw new Error(message) }
 // Where a video's own controls are, on its box `b` (#622), in WebKit on the Mac, at the 320 points
@@ -142,10 +143,17 @@ export async function videoSmoke(window, output, files = null) {
     await until(async () => (await state()).videoRecords.find(r=>r.id===subject)?.props.altText === '合成彩色格视频', 'TL-F21替代文字')
     check(await evaluate(`document.querySelector('[data-shape-id="${subject}"] video').getAttribute('aria-label') === '合成彩色格视频'`), '替代文字没有提供无障碍名称')
     await record('alt-text')
-    const button = await evaluate("(() => {const b=document.querySelector('[data-video-action=replace]').getBoundingClientRect();return {x:Math.round(b.x+b.width/2),y:Math.round(b.y+b.height/2)}})()")
-    const chooser = new Promise(resolve => { const listener = (_event, method, params) => { if (method !== 'Page.fileChooserOpened') return; debug.removeListener('message', listener); resolve(params.backendNodeId) }; debug.on('message', listener) })
-    await click(button.x, button.y)
-    await debug.sendCommand('DOM.setFileInputFiles', { files: [files.portrait], backendNodeId: await chooser })
+    // The page shuts 替换 while the text just saved is still on its way to the board, and a press on it then is
+    // lost: the board shows the new text before it has saved it (#840).
+    await until(() => evaluate("!document.querySelector('[data-video-action=replace]').disabled"), '替代文字存好，「替换视频」可点')
+    const replaceButton = () => evaluate(`(() => { const b = document.querySelector('[data-video-action=replace]'), r = b.getBoundingClientRect()
+      const x = Math.round(r.x + r.width / 2), y = Math.round(r.y + r.height / 2), hit = document.elementFromPoint(x, y)
+      return { x, y, shut: b.disabled, saving: window.__HICANVAS_RENDERER_PREVIEW__.getState().submitting,
+        under: hit === b ? '这个按钮' : hit?.outerHTML.slice(0, 80) } })()`)
+    const button = await replaceButton()
+    const chooser = await chooserOpenedBy(debug, () => click(button.x, button.y), { what: '点「替换视频」',
+      seen: async () => `点之前 ${JSON.stringify(button)}，现在 ${JSON.stringify(await replaceButton())}` })
+    await debug.sendCommand('DOM.setFileInputFiles', { files: [files.portrait], backendNodeId: chooser })
     await until(async () => (await state()).selectedShapes[0]?.w === 160, 'F20 替换')
     const replaced = await record('replaced'), next = replaced.videoRecords.find(r => r.id === subject)
     check(next.x === original.x && next.y === original.y && next.id === original.id && next.props.h === 320 && next.props.assetId !== original.props.assetId && next.props.time === 0, 'F20 替换位置/尺寸/资源身份不符')
