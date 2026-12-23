@@ -1,6 +1,5 @@
 import { createElement as h, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useValue } from '@tldraw/state-react'
-import { Crosshair, X } from 'lucide-react'
 import { Menu } from '../kit/index.js'
 import { NameField, Row, Rows } from './parts.js'
 import { words } from './words.js'
@@ -139,7 +138,11 @@ export function MarkMenu({ studio }) {
       ? h(
           Rows,
           { title: `${words.mark.as}…` },
-          h('div', { className: 'st-menu-field' }, h(NameField, { className: 'st-field', label: words.mark.other, value: '', onDone: done })),
+          h(
+            'div',
+            { className: 'st-menu-field' },
+            h(NameField, { className: 'st-field', label: words.mark.other, hint: words.mark.yours, value: '', onDone: done }),
+          ),
         )
       : [
           h(
@@ -159,14 +162,13 @@ export function MarkMenu({ studio }) {
             Rows,
             { key: 'more' },
             h(Row, {
-              icon: Crosshair,
               label: words.mark.find,
               onPick: () => {
                 ui.active.set(mark.id)
                 void studio.here().reveal([mark.shapeId])
               },
             }),
-            h(Row, { icon: X, label: words.mark.remove, danger: true, onPick: () => marks.remove([mark.id]) }),
+            h(Row, { label: words.mark.remove, danger: true, onPick: () => marks.remove([mark.id]) }),
           ),
         ],
   )

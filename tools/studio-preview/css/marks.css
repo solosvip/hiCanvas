@@ -63,6 +63,11 @@
   cursor: grabbing;
 }
 
+/* Carried off the pictures: let go here, it goes back. */
+.st-pin[data-loose] .st-seal {
+  opacity: 0.5;
+}
+
 .ui-focus-rings .st-seal:focus-visible {
   box-shadow:
     0 0 0 2px var(--st-surface),

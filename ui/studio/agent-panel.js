@@ -1,9 +1,8 @@
 import { createElement as h, useState } from 'react'
 import { useValue } from '@tldraw/state-react'
-import { History, MessageCirclePlus, PanelRightClose, Trash2 } from 'lucide-react'
+import { History, MessageCircle, MessageCirclePlus, PanelRightClose, Trash2 } from 'lucide-react'
 import { Popover } from '../kit/index.js'
 import { Compose, put } from './compose.js'
-import { Spark } from './icons.js'
 import { DropHint } from './over-board.js'
 import { Button } from './parts.js'
 import { Talk } from './talk.js'
@@ -70,7 +69,7 @@ export function AgentButton({ studio }) {
     Button,
     {
       className: 'st-agent-open',
-      icon: busy ? null : Spark,
+      icon: busy ? null : MessageCircle,
       label: said.open,
       keys: '⌘J',
       side: 'bottom',
@@ -91,7 +90,7 @@ function Chats({ studio }) {
     today = new Date().setHours(0, 0, 0, 0)
   const groups = [
     [said.today, chats.filter(one => one.at >= today)],
-    [said.before, chats.filter(one => one.at < today)],
+    [said.earlier, chats.filter(one => one.at < today)],
   ].filter(([, list]) => list.length)
   return h(
     Popover,

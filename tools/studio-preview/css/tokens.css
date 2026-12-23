@@ -37,7 +37,7 @@
   --st-stage-bar: #242a33eb;
   --st-stage-ink: #ffffff;
   --st-stage-hover: #ffffff1f;
-  --st-glass: #f2f4f6c7;
+  --st-glass: color-mix(in srgb, var(--st-board) 94%, transparent);
   --st-shimmer-1: #dfe6f1;
   --st-shimmer-2: #f3f6fb;
   --st-shimmer-3: #cfdcf3;
@@ -100,7 +100,7 @@
   --st-tip-ink: #18202c;
   --st-tip-ink-2: #18202ca8;
   --st-veil: #00000080;
-  --st-glass: #14171cc7;
+  --st-frame: #1b1f25;
   --st-shimmer-1: #252b35;
   --st-shimmer-2: #303845;
   --st-shimmer-3: #2b3c5c;

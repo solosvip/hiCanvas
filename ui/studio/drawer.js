@@ -7,6 +7,7 @@ import {
   Frame,
   Group,
   Highlighter,
+  History,
   Image,
   Layers,
   Lock,
@@ -20,7 +21,7 @@ import {
   StickyNote,
   Type,
 } from 'lucide-react'
-import { Button, NameField, Segments, glyph } from './parts.js'
+import { Button, Edges, NameField, Segments, glyph } from './parts.js'
 import { words } from './words.js'
 
 const said = words.drawer,
@@ -319,6 +320,7 @@ function LayerList({ studio, board }) {
               drag.where !== 'into' &&
               h('i', { className: 'st-drop-line', style: { '--depth': drag.depth, top: (drag.at + (drag.where === 'below' ? 1 : 0)) * tall - 1 } }),
           ),
+          h(Edges),
         )
       : h(
           'div',
@@ -345,7 +347,7 @@ function Steps({ board }) {
       }
     }
   if (!list.length)
-    return h('div', { className: 'st-none' }, h(Layers, { size: 22, strokeWidth: 1.6 }), h('b', null, said.steps), h('span', null, said.stepsHint))
+    return h('div', { className: 'st-none' }, h(History, { size: 22, strokeWidth: 1.6 }), h('b', null, said.steps), h('span', null, said.stepsHint))
   const row = (key, label, time, index) =>
     h(
       'div',
@@ -373,5 +375,6 @@ function Steps({ board }) {
     { className: 'st-rows st-scroll', role: 'listbox', 'aria-label': said.history },
     list.map((step, i) => row(step.id, step.label, step.at, i + 1)).reverse(),
     row('start', said.start, null, 0),
+    h(Edges),
   )
 }

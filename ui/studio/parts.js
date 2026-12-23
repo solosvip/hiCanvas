@@ -1,6 +1,7 @@
 import { createElement as h, Fragment, forwardRef, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { DropdownMenu } from 'radix-ui'
 import { Check, ChevronDown } from 'lucide-react'
+import { colorPaint } from '../../renderer/geometry.js'
 import { MenuSub, Tooltip } from '../kit/index.js'
 
 // The studio's small parts. Icons are Lucide's, or this interface's own (icons.js), 1.5 pixels thick at any size.
@@ -159,7 +160,7 @@ export function useArrows(selector = 'button:not(:disabled)') {
 }
 
 // A name edited in its place: Enter or leaving keeps it, Esc does not.
-export function NameField({ value, onDone, className, label }) {
+export function NameField({ value, onDone, className, label, hint }) {
   const field = useRef(null),
     done = useRef(false),
     [text, setText] = useState(value)
@@ -184,6 +185,7 @@ export function NameField({ value, onDone, className, label }) {
     ref: field,
     className,
     'aria-label': label,
+    placeholder: hint,
     value: text,
     maxLength: 60,
     spellCheck: false,
@@ -201,8 +203,37 @@ export function NameField({ value, onDone, className, label }) {
   })
 }
 
-// What a board looks like, small.
-export function Look({ shapes }) {
+// Last in a place that scrolls: tells the place where there is more beyond its edges, for them to fade there.
+const watchEdges = mark => {
+  const place = mark.parentElement,
+    look = () => {
+      const { scrollTop, scrollHeight, clientHeight } = place
+      place.toggleAttribute('data-above', scrollTop > 2)
+      place.toggleAttribute('data-below', scrollHeight - scrollTop - clientHeight > 2)
+    },
+    sizes = new ResizeObserver(look),
+    rows = new MutationObserver(look)
+  place.addEventListener('scroll', look, { passive: true })
+  place.addEventListener('load', look, true)
+  sizes.observe(place)
+  rows.observe(place, { childList: true, subtree: true, characterData: true })
+  return () => {
+    place.removeEventListener('scroll', look)
+    place.removeEventListener('load', look, true)
+    sizes.disconnect()
+    rows.disconnect()
+  }
+}
+export const Edges = () => h('i', { ref: watchEdges, hidden: true })
+
+// What a board looks like, small: its things as blocks in the colours they have there.
+function dress({ type, src, color, fill }, theme) {
+  if (src) return { backgroundImage: `url("${src}")` }
+  const paint = colorPaint({ color }, theme)
+  if (type === 'note') return { '--fill': paint.note }
+  return type === 'geo' ? { '--paint': paint.stroke, '--fill': fill === 'none' ? undefined : (paint[fill] ?? paint.solid) } : {}
+}
+export function Look({ shapes, theme }) {
   if (!shapes.length) return h('span', { className: 'st-look', 'aria-hidden': true })
   const x = Math.min(...shapes.map(s => s.x)),
     y = Math.min(...shapes.map(s => s.y)),
@@ -221,12 +252,13 @@ export function Look({ shapes }) {
         h('i', {
           key: i,
           'data-type': s.type,
+          'data-round': s.geo === 'ellipse' || undefined,
           style: {
             left: `${((s.x - left) / wide) * 100}%`,
             top: `${((s.y - top) / high) * 100}%`,
             width: `${(s.w / wide) * 100}%`,
             height: `${(s.h / high) * 100}%`,
-            ...(s.src && { backgroundImage: `url("${s.src}")` }),
+            ...dress(s, theme),
           },
         }),
       ),

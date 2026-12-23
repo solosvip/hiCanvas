@@ -2,8 +2,9 @@ import { random } from './brush.js'
 
 // A picture that looks like a photograph, computed: a range of forested ridges at sunrise with fog in
 // the valleys, seen as a camera sees a height map (near to far, each column painted upwards). Slow
-// (seconds), so tools/studio-preview/paint.mjs runs it once and keeps the picture.
-export function mountains(width, height) {
+// (seconds), so tools/studio-preview/paint.mjs runs it once and keeps the picture; without its sun and without its
+// mist as well, for when they are wished away.
+export function mountains(width, height, { sun: shining = 1, mist = 1 } = {}) {
   const N = 1536,
     fine = new Float32Array(N * N),
     plain = new Float32Array(N * N),
@@ -92,8 +93,8 @@ export function mountains(width, height) {
   const haze = (px, py) => {
     const d = Math.hypot((px - sunX) / width, (py - sunY) / width),
       up = Math.min(1, Math.max(0, 1 - py / horizon)),
-      near = Math.exp(-d * d * 7),
-      core = Math.exp(-d * d * 60)
+      near = Math.exp(-d * d * 7) * shining,
+      core = Math.exp(-d * d * 60) * shining
     return [0.93 - up * 0.36 + near * 0.12 + core * 0.16, 0.815 - up * 0.2 + near * 0.05 + core * 0.16, 0.735 - up * 0.02 - near * 0.09 + core * 0.12]
   }
   for (let py = 0; py < height; py++)
@@ -137,7 +138,7 @@ export function mountains(width, height) {
         b = (0.095 + sun * 0.2) * speck + sky * 0.088
       const wisp = fbm((wx * 1.5) / (1 + z * 0.06) + 4, z * 1.2, 5),
         low = Math.exp(-(tall - 0.2) * 5.4),
-        fog = 1 - Math.exp(-(Math.max(0, z - 0.8) * 0.15 + smooth(1.0, 3.2, z) * low * Math.max(0.1, 1.15 + wisp * 2.6)))
+        fog = 1 - Math.exp(-(Math.max(0, z - 0.8) * 0.15 + smooth(1.0, 3.2, z) * low * mist * Math.max(0.1, 1.15 + wisp * 2.6)))
       const from = Math.max(0, Math.ceil(y)),
         to = Math.min(height, Math.ceil(floor[px]))
       for (let py = from; py < to; py++) {
@@ -161,7 +162,7 @@ export function mountains(width, height) {
       const i = (py * width + px) * 3,
         o = (py * width + px) * 4,
         d = Math.hypot((px - sunX) / width, (py - sunY) / width),
-        flare = Math.exp(-d * 4.6) * 0.15
+        flare = Math.exp(-d * 4.6) * 0.15 * shining
       const edge = 1 - 0.24 * Math.pow(Math.hypot(px / width - 0.5, (py / height - 0.5) * 1.05) * 1.36, 3),
         film = (next() + next() - 1) * 0.03
       data[o] = curve(rgb[i] * edge + flare) * 255 + film * 255

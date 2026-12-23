@@ -48,10 +48,12 @@ export function createEdits({
   paper,
   api,
 }) {
-  // The free place for a box, nearest to where it is wanted: there, or beside what lies there, far enough off for a
-  // frame's name, which is as large on the screen from however far the board is seen.
-  function freePlace(w, h, middle, { lead = w, except = null } = {}) {
-    const gap = Math.max(40, Math.min(240, 44 / interaction.state.get().camera.z)),
+  // The free place for a box, nearest to where it is wanted: there, or beside what lies there. Over a frame there is
+  // room for its name, as large on the screen from wherever it is seen: from here, or from where all of it is in view.
+  function freePlace(w, h, middle, { lead = w, except = null, named = false } = {}) {
+    const { z } = interaction.state.get().camera,
+      gap = 40,
+      over = named ? Math.max(gap, Math.min(320, 44 / Math.min(z, api().fitted({ x: 0, y: 0, w, h }, roomy).z))) : gap,
       taken = topLevel()
         .filter(shape => shape.id !== except)
         .map(shape => boxOf(shape.id))
@@ -59,19 +61,20 @@ export function createEdits({
     const away = box => Math.hypot(box.x + box.w / 2 - middle.x, box.y + box.h / 2 - middle.y),
       near = [...taken].sort((a, b) => away(a) - away(b)).slice(0, 40)
     const xs = [middle.x - lead / 2, ...near.flatMap(box => [box.x + box.w + gap, box.x - gap - w])],
-      ys = [middle.y - h / 2, ...near.flatMap(box => [box.y + box.h + gap, box.y - gap - h])]
+      ys = [middle.y - h / 2, ...near.flatMap(box => [box.y + box.h + over, box.y - over - h])]
     let best = null
     for (const x of xs)
       for (const y of ys) {
         const far = Math.hypot(x + lead / 2 - middle.x, y + h / 2 - middle.y) * (y < ys[0] - 1 || x < xs[0] - 1 ? 1.25 : 1)
         if (
           (best && far >= best.far) ||
-          taken.some(box => x < box.x + box.w + gap - 1 && x + w > box.x - gap + 1 && y < box.y + box.h + gap - 1 && y + h > box.y - gap + 1)
+          taken.some(box => x < box.x + box.w + gap - 1 && x + w > box.x - gap + 1 && y < box.y + box.h + over - 1 && y + h > box.y - over + 1)
         )
           continue
         best = { x, y, far }
       }
-    return best ?? { x: xs[0], y: ys[0] }
+    const { x, y } = best ?? { x: xs[0], y: ys[0] }
+    return { x: Math.round(x), y: Math.round(y) }
   }
   // Drawn whole or not at all: a picture the renderer could not read would be left out without a word. A board
   // too wide for one picture is drawn smaller.
@@ -87,9 +90,11 @@ export function createEdits({
     if (one.blockedResources || one.failedResources) throw new Error('A picture on the board could not be read.')
     return one
   }
-  // Several things on the board's colour have some of it around them; one alone is cut to itself.
+  // Several things on the board's colour have some of it around them; one alone is cut to itself, a frame without its name.
   const written = async (ids, { format, behind }) => {
-    const one = await drawn(ids, { format, background: behind ? paper() : null, padding: behind && ids.length > 1 ? 40 : 0 })
+    const alone = ids.length === 1 ? store.get(ids[0]) : null,
+      bounds = alone?.type === 'frame' && !alone.rotation ? boxOf(alone.id) : undefined
+    const one = await drawn(ids, { format, bounds, background: behind ? paper() : null, padding: behind && !alone ? 40 : 0 })
     return one.status === 'complete' ? { bytes: new Uint8Array(one.bytes), mime: one.mime } : null
   }
   const filmIn = id => (store.get(id)?.type === 'video' ? store.get(id) : childrenOf(id).find(one => one.type === 'video'))
@@ -105,7 +110,7 @@ export function createEdits({
         } = interaction.state.get(),
         middle = at ?? screenToCanvas({ x: across / 2, y: down / 2 }, camera),
         [w, h] = frames[tool]
-      const place = freePlace(tool === 'ai-slides' ? longest(4) : w, h, middle, { lead: w }),
+      const place = freePlace(tool === 'ai-slides' ? longest(4) : w, h, middle, { lead: w, named: true }),
         before = new Set(interaction.state.get().selectedIds)
       interaction.setCamera({ ...camera, x: across / 2 / camera.z - place.x - w / 2, y: down / 2 / camera.z - place.y - h / 2 })
       const made = interaction.pressToolbarButton({ toolId: tool }),
@@ -140,12 +145,17 @@ export function createEdits({
         if (old.length) commands.push({ type: 'delete', ids: old })
         const meta = { studioMade: { asked, words: made.words } },
           changes = { meta }
-        if (ai === 'page') lay(made.picture, id, 0, 0, w, h)
+        // A page is as long as it is, and its frame with it.
+        if (ai === 'page') {
+          const long = Math.round((w * made.picture.h) / made.picture.w)
+          Object.assign(changes, { props: { h: long } })
+          lay(made.picture, id, 0, 0, w, long)
+        }
         if (ai === 'slides') {
           const long = longest(made.pages.length),
             tall = slide.pad * 2 + slide.h,
             onBoard = topLevel().some(shape => shape.id === id)
-          const place = onBoard ? freePlace(long, tall, { x: frame.x + w / 2, y: frame.y + tall / 2 }, { lead: w, except: id }) : frame
+          const place = onBoard ? freePlace(long, tall, { x: frame.x + w / 2, y: frame.y + tall / 2 }, { lead: w, except: id, named: true }) : frame
           Object.assign(changes, { x: place.x, y: place.y, props: { w: long, h: tall } })
           made.pages.forEach((page, i) => lay(page, id, slide.pad + i * (slide.w + slide.gap), slide.pad, slide.w, slide.h))
         }

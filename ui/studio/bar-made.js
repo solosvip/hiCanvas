@@ -1,6 +1,6 @@
 import { createElement as h, Fragment, useEffect, useRef, useState } from 'react'
 import { useValue } from '@tldraw/state-react'
-import { ArrowDownToLine, Pause, Play, Type } from 'lucide-react'
+import { ArrowDownToLine, ImageDown, Pause, Play, Type } from 'lucide-react'
 import { Popover } from '../kit/index.js'
 import { line } from './bar-parts.js'
 import { Spark } from './icons.js'
@@ -69,12 +69,7 @@ export function Made({ studio, board, id, ai }) {
         film && h(PlayFilm, { board, id, film }),
         pages > 0 &&
           h(Button, { icon: Play, label: words.show.play, tip: false, disabled: busy, onClick: () => studio.ui.show.set(id) }, words.show.play),
-        h(Button, {
-          icon: ArrowDownToLine,
-          label: said.export,
-          disabled: busy,
-          onClick: () => studio.ui.dialog.set({ name: 'export', what: 'chosen' }),
-        }),
+        h(Button, { icon: ImageDown, label: said.export, disabled: busy, onClick: () => studio.ui.dialog.set({ name: 'export', what: 'chosen' }) }),
       ),
   )
 }

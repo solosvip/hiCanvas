@@ -78,17 +78,20 @@ export function createMakers({ pictures }) {
     return x
   }
 
-  // Four slides, 16 to 9: the title, the set, one looked at closely, the last word.
+  // Four slides, 16 to 9: the title, the set, one looked at closely, the last word. Drawn at twice their size, to be
+  // sharp over a whole screen.
   async function slides(asked, { words = {} } = {}) {
     const id = seasonOf(asked),
       one = themes[id ?? 'lichun'],
       W = 1536,
       H = 864,
+      fine = 2,
       pages = []
     const say = { title: id ? one.name : '二十四节气', small: cut(asked, 20), set: '四张一套', end: '一年四帖，慢慢做', ...words }
     const page = name => {
-      const canvas = surface(W, H),
+      const canvas = surface(W * fine, H * fine),
         ctx = canvas.getContext('2d')
+      ctx.scale(fine, fine)
       ctx.textBaseline = 'alphabetic'
       pages.push([canvas, name])
       return ctx

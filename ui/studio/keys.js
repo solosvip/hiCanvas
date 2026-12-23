@@ -47,6 +47,12 @@ export function createKeys(studio) {
         void studio.act('copy-as-png')
         return take(event)
       }
+      if (key === 'enter' && event.shiftKey) {
+        const seal = event.target?.closest?.('[data-mark]')
+        if (!seal) return false
+        seal.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))
+        return take(event)
+      }
       // There is no web page to put in here yet: its key does nothing rather than something unseen.
       if (key === 'i' && !event.shiftKey) return take(event)
       return false
@@ -63,6 +69,11 @@ export function createKeys(studio) {
       return take(event)
     }
     if (event.key === 'Escape') {
+      if (marks.moving.get()) {
+        marks.moving.set(null)
+        ui.region.set(null)
+        return take(event)
+      }
       if (ui.quick.get()) {
         studio.closeQuick()
         return take(event)

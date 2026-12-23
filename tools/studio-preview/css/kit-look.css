@@ -121,7 +121,7 @@
 
 .st-root .ui-dialog {
   min-width: 0;
-  max-height: min(720px, calc(100vh - 48px));
+  max-height: min(880px, calc(100vh - 48px));
   border: 0;
   border-radius: 18px;
   outline: none;
@@ -166,6 +166,22 @@
   scrollbar-width: thin;
   scrollbar-color: var(--st-line-firm) transparent;
   overscroll-behavior: contain;
+}
+
+/* Its edge fades where there is more beyond it (Edges in parts.js). */
+.st-scroll:is([data-above], [data-below]) {
+  --above: 0px;
+  --below: 0px;
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 var(--above) calc(100% - var(--below)), transparent);
+  mask-image: linear-gradient(to bottom, transparent, #000 var(--above) calc(100% - var(--below)), transparent);
+}
+
+.st-scroll[data-above] {
+  --above: 20px;
+}
+
+.st-scroll[data-below] {
+  --below: 28px;
 }
 
 @keyframes st-spin {

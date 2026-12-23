@@ -24,6 +24,11 @@
   --color-canvas-background: var(--st-board);
 }
 
+/* The renderer makes a frame black in the dark; here it is a sheet a little lighter than the board. */
+.st-app[data-studio-theme="dark"] .st-canvas [data-shape-type="frame"] [data-frame-line] + svg > rect {
+  fill: var(--st-frame);
+}
+
 .st-canvas [data-frame-title] > div {
   background: var(--st-board) !important;
   box-shadow: none !important;
@@ -250,6 +255,11 @@
 
 .st-field[aria-invalid="true"] {
   box-shadow: inset 0 0 0 1.5px var(--st-red);
+}
+
+/* The dots of a key: in the letters of the system, those of the interface make bars of them. */
+.st-field[type="password"]:not(:placeholder-shown) {
+  font-family: -apple-system, system-ui, sans-serif;
 }
 
 .st-root ::placeholder {

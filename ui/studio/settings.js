@@ -1,6 +1,6 @@
 import { createElement as h, Fragment, useEffect, useRef, useState } from 'react'
 import { useValue } from '@tldraw/state-react'
-import { Plus, Settings as Gear, SlidersHorizontal, Trash2 } from 'lucide-react'
+import { Cpu, Plus, Settings as Gear, Trash2 } from 'lucide-react'
 import { Button, Segments, Switch, glyph } from './parts.js'
 import { Window } from './window.js'
 import { words } from './words.js'
@@ -29,7 +29,7 @@ export function Settings({ studio, board, open, shut }) {
         { className: 'st-settings-tabs', role: 'tablist', 'aria-orientation': 'vertical', onKeyDown: move },
         [
           ['general', said.general, Gear],
-          ['models', said.models, SlidersHorizontal],
+          ['models', said.models, Cpu],
         ].map(([id, name, icon]) =>
           h(
             'button',

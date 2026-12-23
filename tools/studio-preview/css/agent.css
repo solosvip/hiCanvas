@@ -59,11 +59,6 @@
   padding: 4px 16px 20px;
 }
 
-.st-talk[data-faded] {
-  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 18px);
-  mask-image: linear-gradient(to bottom, transparent, #000 18px);
-}
-
 .st-said {
   display: grid;
   justify-items: end;

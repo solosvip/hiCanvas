@@ -12,13 +12,14 @@ import {
   Layers2,
   Replace,
   RotateCw,
-  Scissors,
   SlidersHorizontal,
   Type,
+  ZoomIn,
+  ZoomOut,
 } from 'lucide-react'
 import { Menu, Popover } from '../kit/index.js'
 import { act, line, useBusy } from './bar-parts.js'
-import { Spark } from './icons.js'
+import { Cutout, Spark } from './icons.js'
 import { Button, Row, Rows, Slider, SubMenu } from './parts.js'
 import { words } from './words.js'
 
@@ -49,7 +50,7 @@ export function Picture({ studio, board, id }) {
     h(Button, { icon: Spark, label: said.quick, tip: false, onClick: () => studio.openQuick(id) }, said.quick, h('kbd', null, 'Tab')),
     line('a'),
     one(ImageUpscale, said.sharp, () => ask(said.sharp)),
-    one(Scissors, said.cutout, () => ask(said.cutout)),
+    one(Cutout, said.cutout, () => ask(said.cutout)),
     h(Button, { icon: Crop, label: said.crop, onClick: () => board.interaction.cropImage({ type: 'start', id }) }),
     h(Tune, { studio, board, id, picture, open: tuning }),
     line('b'),
@@ -224,11 +225,21 @@ export function Cropping({ board }) {
         held.current = false
         interaction.cropImage({ type: 'zoom_end' })
       }
+    },
+    by = step => {
+      move(Math.max(0, Math.min(100, Math.round(zoom * 100) + step)))
+      end()
     }
   return h(
     Fragment,
     null,
-    h('div', { className: 'st-crop-zoom' }, h(Slider, { label: words.strip.zoom, value: Math.round(zoom * 100), onMove: move, onDone: end })),
+    h(
+      'div',
+      { className: 'st-crop-zoom' },
+      h(Button, { icon: ZoomOut, label: words.menu.zoomOut, size: 'small', quiet: true, disabled: zoom <= 0, onClick: () => by(-10) }),
+      h(Slider, { label: words.strip.zoom, value: Math.round(zoom * 100), onMove: move, onDone: end }),
+      h(Button, { icon: ZoomIn, label: words.menu.zoomIn, size: 'small', quiet: true, disabled: zoom >= 1, onClick: () => by(10) }),
+    ),
     line('a'),
     h(
       Menu,

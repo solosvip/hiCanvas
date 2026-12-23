@@ -1,5 +1,5 @@
 import { createElement as h, useState } from 'react'
-import { ArrowDownToLine } from 'lucide-react'
+import { ImageDown } from 'lucide-react'
 import { Button, Segments, Switch } from './parts.js'
 import { Window } from './window.js'
 import { words } from './words.js'
@@ -82,10 +82,6 @@ export function Export({ studio, board, open, shut }) {
       ),
       drawn && h('div', null, said.background, h(Switch, { label: said.background, on: behind, onTurn: setBehind })),
     ),
-    h(
-      'div',
-      { className: 'st-dialog-foot' },
-      h(Button, { icon: ArrowDownToLine, label: said.go, tip: false, tone: 'brand', busy, onClick: go }, said.go),
-    ),
+    h('div', { className: 'st-dialog-foot' }, h(Button, { icon: ImageDown, label: said.go, tip: false, tone: 'brand', busy, onClick: go }, said.go)),
   )
 }

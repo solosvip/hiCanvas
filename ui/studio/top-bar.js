@@ -1,23 +1,6 @@
 import { createElement as h, Fragment, useState } from 'react'
 import { useValue } from '@tldraw/state-react'
-import {
-  ChevronDown,
-  Copy,
-  Download,
-  Grid3x3,
-  Images,
-  Keyboard,
-  LayoutGrid,
-  Magnet,
-  Map,
-  Monitor,
-  Moon,
-  PenLine,
-  Plus,
-  Settings,
-  SlidersHorizontal,
-  Sun,
-} from 'lucide-react'
+import { ChevronDown, Copy, Cpu, ImageDown, Images, Keyboard, LayoutGrid, Monitor, Moon, Plus, Settings, SquarePen, Sun, View } from 'lucide-react'
 import { Menu } from '../kit/index.js'
 import { Button, Look, NameField, Row, Rows, SubMenu } from './parts.js'
 import { words } from './words.js'
@@ -89,15 +72,15 @@ function MainMenu({ studio, board, logo }) {
       Rows,
       null,
       h(Row, { icon: Images, label: said.library, onPick: open('library') }),
-      h(Row, { icon: SlidersHorizontal, label: said.models, onPick: open('settings', 'models') }),
-      h(Row, { icon: Download, label: said.export, keys: '⌘⇧E', disabled: !now.hasContent, onPick: open('export') }),
+      h(Row, { icon: Cpu, label: said.models, onPick: open('settings', 'models') }),
+      h(Row, { icon: ImageDown, label: said.export, keys: '⌘⇧E', disabled: !now.hasContent, onPick: open('export') }),
     ),
     h(
       Rows,
       null,
       h(
         SubMenu,
-        { icon: PenLine, label: said.edit },
+        { icon: SquarePen, label: said.edit },
         h(
           Rows,
           null,
@@ -121,7 +104,7 @@ function MainMenu({ studio, board, logo }) {
       ),
       h(
         SubMenu,
-        { icon: Grid3x3, label: said.view },
+        { icon: View, label: said.view },
         h(
           Rows,
           null,
@@ -134,16 +117,9 @@ function MainMenu({ studio, board, logo }) {
         h(
           Rows,
           null,
-          h(Row, {
-            icon: Grid3x3,
-            label: said.grid,
-            keys: "⌘'",
-            ticked: now.grid,
-            stays: true,
-            onPick: () => host.setPreferences({ grid: !now.grid }),
-          }),
-          h(Row, { icon: Magnet, label: said.snap, ticked: now.snap, stays: true, onPick: () => host.setPreferences({ snapMode: !now.snap }) }),
-          h(Row, { icon: Map, label: said.map, ticked: now.map, stays: true, onPick: () => ui.map.turn() }),
+          h(Row, { label: said.grid, keys: "⌘'", ticked: now.grid, stays: true, onPick: () => host.setPreferences({ grid: !now.grid }) }),
+          h(Row, { label: said.snap, ticked: now.snap, stays: true, onPick: () => host.setPreferences({ snapMode: !now.snap }) }),
+          h(Row, { label: said.map, ticked: now.map, stays: true, onPick: () => ui.map.turn() }),
         ),
       ),
       h(
@@ -235,7 +211,7 @@ function BoardsMenu({ studio, board }) {
           h(Row, {
             key: one.id,
             className: 'ui-menu-item st-board-row',
-            picture: h(Look, { shapes: host.boards.look(one) }),
+            picture: h(Look, { shapes: host.boards.look(one), theme: board.theme() }),
             label: one.name.get(),
             note: one.id === board.id ? words.board.now : words.ago(one.at),
             ticked: one.id === board.id,

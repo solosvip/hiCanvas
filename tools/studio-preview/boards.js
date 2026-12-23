@@ -138,6 +138,9 @@ export function createBoards({ pictures }) {
           w: record.props.w ?? 200,
           h: record.props.h ?? 200,
           type: record.type,
+          color: record.props.color,
+          fill: record.props.fill,
+          geo: record.props.geo,
           src: record.type === 'image' ? store[record.props.assetId]?.props.src : null,
         }))
         .sort((a, b) => (b.type === 'frame') - (a.type === 'frame'))

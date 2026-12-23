@@ -29,6 +29,15 @@ function Pin({ mark, studio, board, lit, active, past }) {
   const { ui, marks } = studio,
     seal = useRef(null),
     held = useRef(null)
+  // Gone from under the pointer (undone, sent) it is not left by it: what it had lit goes with it.
+  useEffect(
+    () => () => {
+      if (ui.lit.get() !== mark.id) return
+      ui.lit.set(null)
+      ui.region.set(null)
+    },
+    [ui, mark.id],
+  )
   const at = mark.loose ? board.onScreen(mark.loose) : board.toScreen(mark.shapeId, mark)
   if (!at) return null
   const flip = at.x > board.interaction.state.get().viewport.w - 170
@@ -46,6 +55,11 @@ function Pin({ mark, studio, board, lit, active, past }) {
   const move = event => {
     if (!held.current || (mark.name === null && !held.current.moved)) return
     if (!held.current.moved && Math.hypot(event.clientX - held.current.x, event.clientY - held.current.y) < 4) return
+    // Esc put it back while it was being moved: the rest of the drag is nothing.
+    if (held.current.moved && !marks.moving.get()) {
+      held.current = null
+      return
+    }
     held.current.moved = true
     marks.carry(mark.id, point(event))
     marks.hint(point(event))
@@ -86,11 +100,12 @@ function Pin({ mark, studio, board, lit, active, past }) {
     if (held.current) return
     ui.lit.set(on ? mark.id : null)
     if (on)
-      void marks
-        .lookup(mark.id)
-        .then(
-          seen => seen && ui.lit.get() === mark.id && ui.region.set({ shapeId: mark.shapeId, outline: seen.outline, name: mark.name, how: 'ghost' }),
-        )
+      void marks.lookup(mark.id).then(seen => {
+        const now = marks.get(mark.id)
+        // Just put there, it is being said what it is on: that is not cut short.
+        if (seen && now && ui.lit.get() === mark.id && ui.region.get()?.how !== 'flash')
+          ui.region.set({ shapeId: now.shapeId, outline: seen.outline, name: now.name, how: 'ghost' })
+      })
     else if (ui.region.get()?.how === 'ghost') ui.region.set(null)
   }
   return h(
@@ -102,6 +117,7 @@ function Pin({ mark, studio, board, lit, active, past }) {
       'data-chosen': active ? '' : undefined,
       'data-past': past ? '' : undefined,
       'data-flip': flip ? '' : undefined,
+      'data-loose': mark.loose ? '' : undefined,
       style: { transform: `translate(${at.x}px, ${at.y}px)` },
     },
     h(

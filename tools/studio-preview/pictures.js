@@ -6,6 +6,7 @@ import { lichun } from './scenes/lichun.js'
 import { photo } from './scenes/photo.js'
 import { adjust, boundsOf, colourWord, retouch, surface } from './scenes/retouch.js'
 import { circle } from './scenes/brush.js'
+import { look } from './scenes/outline.js'
 
 // The preview's pictures and what may be asked of them, standing in for the image model and for the
 // service that says what is where in a picture. A sample picture is a scene that can be painted again
@@ -19,6 +20,14 @@ const shapes = new Map(),
     if (!shapes.has(d)) shapes.set(d, new Path2D(d))
     return shapes.get(d)
   }
+// Beside something small it is meant as well: between the birds of a flock, along a stalk.
+const beside = 44,
+  hit = document.createElement('canvas').getContext('2d')
+hit.lineWidth = beside
+const shows = ({ d, little, matrix: [a, , , f, e, g] }, x, y) => {
+  const [px, py] = [(x - e) / a, (y - g) / f]
+  return hit.isPointInPath(shape(d), px, py) || (little && hit.isPointInStroke(shape(d), px, py))
+}
 // The same object for the same outline, so that what shows it knows it has not changed.
 const outlines = new WeakMap(),
   outlineOf = (region, w, h) => {
@@ -29,8 +38,7 @@ const outlines = new WeakMap(),
 export function createPictures() {
   const known = new Map(),
     areas = new Map(),
-    looking = new Map(),
-    test = document.createElement('canvas').getContext('2d')
+    looking = new Map()
   for (const scene of Object.values(scenes)) known.set(startFile(scene), { scene, state: {}, name: scene.name, w: scene.w, h: scene.h })
   const loaded = new Map()
   const load = src => {
@@ -54,7 +62,7 @@ export function createPictures() {
       ctx = canvas.getContext('2d', { willReadFrequently: Boolean(state.adjust) })
     await pause()
     if (scene) {
-      await scene.prepare?.()
+      await scene.prepare?.(state)
       ctx.scale(scale, scale)
       scene.paint(ctx, state)
       ctx.setTransform(1, 0, 0, 1, 0, 0)
@@ -96,29 +104,32 @@ export function createPictures() {
       known.set(src, entry)
       return entry
     },
-    // What is at a point (in fractions of the picture): the topmost part with that outline, and what else it might be.
+    // What is at a point (in fractions of the picture): what shows there, and what else it might be, as what lies under it.
     async at(src, name, { x, y }) {
-      // The service this stands in for takes about this long.
-      const [entry] = await Promise.all([this.meet(src, name), wait(420)]),
-        { w, h } = entry
-      if (!areas.has(src)) {
+      const seen = async () => {
+        const entry = await this.meet(src, name)
         if (entry.scene) await this.look(src)
         else areas.set(src, entry.regions)
+        return entry
       }
-      const under = areas
-        .get(src)
-        .filter(({ d, matrix: [a, , , f, e, g] }) => test.isPointInPath(shape(d), (x * w - e) / a, (y * h - g) / f))
-        .reverse()
-      if (under.length)
+      // The service this stands in for takes about this long.
+      const [entry] = await Promise.all([seen(), wait(420)]),
+        { w, h } = entry
+      const here = areas
+          .get(src)
+          .filter(region => region.covers?.(x * w, y * h) || shows(region, x * w, y * h))
+          .reverse(),
+        top = here.find(region => shows(region, x * w, y * h)) ?? here[0]
+      if (top)
         return {
-          part: under[0].id,
-          name: under[0].name,
-          outline: outlineOf(under[0], w, h),
-          others: [...under.slice(1).map(region => ({ name: region.name, part: region.id })), { name: '整张图', part: 'whole' }],
+          part: top.id,
+          name: top.name,
+          outline: outlineOf(top, w, h),
+          others: [...here.filter(region => region !== top).map(({ name, id }) => ({ name, part: id })), { name: '整张图', part: 'whole' }],
         }
       const image = await load(src),
-        look = surface(9, 9),
-        ctx = look.getContext('2d', { willReadFrequently: true }),
+        few = surface(9, 9),
+        ctx = few.getContext('2d', { willReadFrequently: true }),
         r = Math.min(w, h) * 0.09
       ctx.drawImage(image, x * w - r / 2, y * h - r / 2, r, r, 0, 0, 9, 9)
       const sum = [0, 0, 0],
@@ -160,7 +171,7 @@ export function createPictures() {
         return null
       }
       const { w, h } = entry,
-        region = seen.findLast(({ d, matrix: [a, , , f, e, g] }) => test.isPointInPath(shape(d), (x * w - e) / a, (y * h - g) / f))
+        region = seen.findLast(one => shows(one, x * w, y * h))
       return region ? { name: region.name, outline: outlineOf(region, w, h) } : null
     },
     look(src) {
@@ -168,12 +179,10 @@ export function createPictures() {
         looking.set(
           src,
           (async () => {
-            const entry = info(src)
-            await entry.scene.prepare?.()
-            const small = surface(entry.w / 8, entry.h / 8),
-              ctx = small.getContext('2d')
-            ctx.scale(1 / 8, 1 / 8)
-            areas.set(src, entry.scene.paint(ctx, entry.state))
+            const { scene, state } = info(src)
+            await scene.prepare?.(state)
+            // An interface is made of boxes and the photograph's lines are known; a painting is looked at.
+            areas.set(src, scene.exact ? scene.paint(surface(1, 1).getContext('2d'), state) : await look(scene, state))
           })(),
         )
       return looking.get(src)
@@ -181,7 +190,7 @@ export function createPictures() {
     parts: async src => {
       const entry = info(src)
       if (!entry?.scene) return []
-      await entry.scene.prepare?.()
+      await entry.scene.prepare?.(entry.state)
       return entry.scene.paint(surface(1, 1).getContext('2d'), entry.state)
     },
     // The same picture with a wish carried out, as a new picture.
@@ -237,8 +246,9 @@ export function createPictures() {
     async split(src) {
       const entry = info(src),
         out = []
-      for (const region of await this.parts(src)) {
-        const box = boundsOf(region.d),
+      if (entry.scene) await this.look(src)
+      for (const region of entry.scene ? areas.get(src) : []) {
+        const box = region.all ?? boundsOf(region.d),
           pad = 24,
           x = Math.max(0, box.x - pad),
           y = Math.max(0, box.y - pad)

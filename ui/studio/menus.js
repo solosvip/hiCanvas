@@ -1,19 +1,24 @@
 import { createElement as h, Fragment, useEffect, useRef } from 'react'
 import { useValue } from '@tldraw/state-react'
 import {
+  ArrowDownToLine,
+  BringToFront,
   ClipboardPaste,
   Copy,
   CopyPlus,
-  Download,
   Eye,
   Frame,
+  Fullscreen,
   Group,
+  Image,
+  ImageDown,
   ImageUp,
-  Layers2,
   Lock,
   LockOpen,
+  MessageCircle,
   PenLine,
   Scissors,
+  SquareDashedMousePointer,
   StickyNote,
   Trash2,
   Type,
@@ -104,9 +109,9 @@ export function BoardMenu({ studio, board }) {
                 h(
                   Rows,
                   null,
-                  h(Row, { icon: Spark, label: said.ask, onPick: then(() => studio.askAbout(now.pictures)) }),
+                  h(Row, { icon: MessageCircle, label: said.ask, onPick: then(() => studio.askAbout(now.pictures)) }),
                   now.pictures.length === 1 &&
-                    h(Row, { icon: PenLine, label: words.quick.label, keys: 'Tab', onPick: then(() => studio.openQuick(now.pictures[0])) }),
+                    h(Row, { icon: Spark, label: words.quick.label, keys: 'Tab', onPick: then(() => studio.openQuick(now.pictures[0])) }),
                 ),
               h(
                 Rows,
@@ -122,7 +127,7 @@ export function BoardMenu({ studio, board }) {
                 orders.some(([id]) => can(id)) &&
                   h(
                     SubMenu,
-                    { icon: Layers2, label: said.order },
+                    { icon: BringToFront, label: said.order },
                     h(
                       Rows,
                       null,
@@ -154,11 +159,11 @@ export function BoardMenu({ studio, board }) {
               h(
                 Rows,
                 null,
-                h(Row, { icon: Copy, label: said.copyAs, keys: '⌘⇧C', onPick: act('copy-as-png') }),
-                h(Row, { icon: Download, label: `${said.export}…`, onPick: then(() => studio.ui.dialog.set({ name: 'export', what: 'chosen' })) }),
+                h(Row, { icon: Image, label: said.copyAs, keys: '⌘⇧C', onPick: act('copy-as-png') }),
+                h(Row, { icon: ImageDown, label: `${said.export}…`, onPick: then(() => studio.ui.dialog.set({ name: 'export', what: 'chosen' })) }),
                 now.pictures.length === 1 &&
                   h(Row, {
-                    icon: Download,
+                    icon: ArrowDownToLine,
                     label: words.bar.download,
                     onPick: then(() => {
                       const picture = board.picture(now.pictures[0])
@@ -182,9 +187,9 @@ export function BoardMenu({ studio, board }) {
                 h(
                   Rows,
                   null,
-                  h(Row, { label: all.all, keys: '⌘A', onPick: then(() => interaction.select('all')) }),
-                  h(Row, { label: all.fit, keys: '⇧1', onPick: then(() => board.navigate('fit-all')) }),
-                  h(Row, { icon: Download, label: `${said.export}…`, onPick: then(() => studio.ui.dialog.set({ name: 'export', what: 'all' })) }),
+                  h(Row, { icon: SquareDashedMousePointer, label: all.all, keys: '⌘A', onPick: then(() => interaction.select('all')) }),
+                  h(Row, { icon: Fullscreen, label: all.fit, keys: '⇧1', onPick: then(() => board.navigate('fit-all')) }),
+                  h(Row, { icon: ImageDown, label: `${said.export}…`, onPick: then(() => studio.ui.dialog.set({ name: 'export', what: 'all' })) }),
                 ),
             ),
         ),

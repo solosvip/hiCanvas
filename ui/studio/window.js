@@ -1,5 +1,6 @@
 import { createElement as h } from 'react'
 import { Dialog } from '../kit/index.js'
+import { Edges } from './parts.js'
 import { Toasts } from './toasts.js'
 import { words } from './words.js'
 
@@ -20,4 +21,5 @@ export const Window = ({ studio, title, className, shut, children }) =>
     },
     children,
     h(Toasts, { studio, inWindow: true }),
+    h(Edges),
   )

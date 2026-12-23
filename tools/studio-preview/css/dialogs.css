@@ -259,17 +259,14 @@
 }
 
 .st-shortcuts {
-  width: min(760px, 100%);
+  width: min(1080px, 100%);
 }
 
+/* All of them at a glance: a column for each group where there is room. */
 .st-shortcut-groups {
-  columns: 2;
-  column-gap: 40px;
-}
-
-.st-shortcut-groups section {
-  break-inside: avoid;
-  padding-bottom: 18px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(216px, 1fr));
+  gap: 20px 40px;
 }
 
 .st-shortcut-groups h3 {

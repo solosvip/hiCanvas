@@ -28,4 +28,10 @@ export const Seal = Object.freeze([
   ['rect', { x: 4, y: 4, width: 16, height: 16, rx: 5.2 }],
   ['path', { d: 'm10.5 9.6 2-1.4v7.6' }],
 ])
+// A picture's subject kept, what was round it gone.
+export const Cutout = Object.freeze([
+  ['path', { d: 'M3 7.5V5a2 2 0 0 1 2-2h2.5M11 3h2M16.5 3H19a2 2 0 0 1 2 2v2.5M21 11v2M3 11v2M3 16.5V19a2 2 0 0 0 2 2M21 16.5V19a2 2 0 0 1-2 2' }],
+  ['circle', { cx: 12, cy: 10.2, r: 2.9 }],
+  ['path', { d: 'M6.6 21v-.6a5.4 5.4 0 0 1 10.8 0v.6' }],
+])
 export const Spark = Object.freeze([['path', { d: 'M12 3c1.1 5.9 3.1 7.9 9 9-5.9 1.1-7.9 3.1-9 9-1.1-5.9-3.1-7.9-9-9 5.9-1.1 7.9-3.1 9-9z' }]])

@@ -1,4 +1,4 @@
-import { mix, noise } from './brush.js'
+import { grain, mix } from './brush.js'
 import { weather } from './poster.js'
 
 // Changing a picture that is only pixels (a photograph, a picture from outside): a part tinted, taken
@@ -20,50 +20,97 @@ export function boundsOf(d) {
   svg.remove()
   return { x, y, w: width, h: height }
 }
-// The outline as a mask, its edge `soft` wide: drawn small, then large.
-function mask(d, w, h, soft) {
-  const scale = 1 / Math.max(2, soft / 2),
+// The outline as a mask, its edge `soft` wide: drawn small, then large. `grow` widens it, `to` lays it elsewhere.
+function mask(d, w, h, soft, { grow = 0, to = [1, 0, 0, 1, 0, 0] } = {}) {
+  const scale = 1 / Math.max(1, soft / 2),
     small = surface(w * scale, h * scale),
-    ctx = small.getContext('2d')
+    ctx = small.getContext('2d'),
+    path = new Path2D(d)
   ctx.scale(scale, scale)
-  ctx.fill(new Path2D(d))
+  ctx.transform(...to)
+  ctx.fill(path)
+  if (grow) {
+    ctx.lineWidth = grow * 2
+    ctx.lineJoin = 'round'
+    ctx.stroke(path)
+  }
   const full = surface(w, h),
     out = full.getContext('2d')
   out.imageSmoothingQuality = 'high'
   out.drawImage(small, 0, 0, w, h)
   return full
 }
-function through(ctx, w, h, shape, paint) {
+function through(ctx, w, h, shapes, paint) {
   const layer = surface(w, h),
     on = layer.getContext('2d')
   paint(on)
   on.globalCompositeOperation = 'destination-in'
-  on.drawImage(shape, 0, 0)
+  for (const shape of shapes) on.drawImage(shape, 0, 0)
   ctx.drawImage(layer, 0, 0)
 }
 
-// Each row filled from the colours left and right of the part, as the sky goes on behind the sun.
-function healed(on, source, box, w) {
-  const left = Math.max(0, Math.floor(box.x) - 6),
-    right = Math.min(w - 1, Math.ceil(box.x + box.w) + 6),
-    from = Math.max(0, Math.floor(box.y))
-  const tall = Math.max(1, Math.min(source.height - from, Math.ceil(box.h))),
-    a = source.getContext('2d').getImageData(left, from, 1, tall).data
-  const b = source.getContext('2d').getImageData(right, from, 1, tall).data,
-    data = on.createImageData(right - left, tall),
-    rough = noise(5)
-  for (let y = 0; y < tall; y++)
-    for (let x = 0; x < right - left; x++) {
-      const t = x / (right - left),
-        i = (y * (right - left) + x) * 4,
-        film = rough(x * 3.7 + y * 91.3, 1) * 5
-      for (let k = 0; k < 3; k++) data.data[i + k] = a[y * 4 + k] * (1 - t) + b[y * 4 + k] * t + film
-      data.data[i + 3] = 255
+// What may lie behind something taken away: the hole filled in evenly from all round it, small, to be drawn large.
+function behind(source, hole) {
+  const k = Math.min(1, 200 / Math.max(source.width, source.height)),
+    [w, h] = [Math.max(2, Math.round(source.width * k)), Math.max(2, Math.round(source.height * k))]
+  const read = (from, out = surface(w, h)) => {
+    const ctx = out.getContext('2d', { willReadFrequently: true })
+    ctx.imageSmoothingQuality = 'high'
+    ctx.drawImage(from, 0, 0, w, h)
+    return ctx.getImageData(0, 0, w, h)
+  }
+  const picture = read(source),
+    { data } = picture,
+    { data: gone } = read(hole),
+    value = Float32Array.from(data),
+    open = []
+  for (let i = 0; i < w * h; i++) if (gone[i * 4 + 3] > 6) open.push(i)
+  const at = i => i * 4,
+    around = i => {
+      const x = i % w
+      return [x ? i - 1 : i, x < w - 1 ? i + 1 : i, i >= w ? i - w : i, i < w * (h - 1) ? i + w : i]
     }
-  on.putImageData(data, left, from)
+  // To begin with, what is to the left of it or above; then every place the mean of the four beside it.
+  for (const i of open) for (let c = 0; c < 3; c++) value[at(i) + c] = value[at(i % w ? i - 1 : Math.max(0, i - w)) + c]
+  const beside = open.map(around)
+  for (let round = 0; round < 220; round++)
+    open.forEach((i, n) => {
+      const [a, b, c, d] = beside[n]
+      for (let k = 0; k < 3; k++) {
+        const mean = (value[at(a) + k] + value[at(b) + k] + value[at(c) + k] + value[at(d) + k]) / 4
+        value[at(i) + k] += (mean - value[at(i) + k]) * 1.88
+      }
+    })
+  data.set(value)
+  const out = surface(w, h)
+  out.getContext('2d').putImageData(picture, 0, 0)
+  return out
 }
 
-export function retouch(ctx, image, w, h, state, regions = []) {
+// What a part is coloured with: its light and shade stay, a dark colour makes it darker.
+function tinted(on, w, h, shape, color) {
+  const layer = surface(w, h),
+    paint = layer.getContext('2d'),
+    [r, g, b] = [1, 3, 5].map(i => parseInt(color.slice(i, i + 2), 16)),
+    light = (r * 0.3 + g * 0.59 + b * 0.11) / 255
+  paint.fillStyle = color
+  paint.fillRect(0, 0, w, h)
+  paint.globalCompositeOperation = 'destination-in'
+  paint.drawImage(shape, 0, 0)
+  on.save()
+  for (const [how, alpha] of [
+    ['color', 0.72],
+    [light < 0.6 ? 'multiply' : 'soft-light', light < 0.6 ? (0.6 - light) * 1.25 : 0.6],
+  ]) {
+    on.globalCompositeOperation = how
+    on.globalAlpha = Math.min(1, alpha)
+    on.drawImage(layer, 0, 0)
+  }
+  on.restore()
+}
+
+// `lit` is asked to add its light once night or day has come over the picture.
+export function retouch(ctx, image, w, h, state, regions = [], lit = () => {}) {
   const base = surface(w, h),
     on = base.getContext('2d', { willReadFrequently: true })
   on.drawImage(image, 0, 0, w, h)
@@ -71,46 +118,29 @@ export function retouch(ctx, image, w, h, state, regions = []) {
     const wish = state.parts?.[region.id]
     if (!wish) continue
     const box = boundsOf(region.d),
-      near = Math.min(box.w, box.h) * 0.22,
-      cx = box.x + box.w / 2,
-      cy = box.y + box.h / 2
-    if (wish.hidden) {
-      const wide = { x: box.x - near * 3, y: box.y - near * 3, w: box.w + near * 6, h: box.h + near * 6 }
-      const area = `M${wide.x} ${cy}a${wide.w / 2} ${wide.h / 2} 0 1 0 ${wide.w} 0a${wide.w / 2} ${wide.h / 2} 0 1 0 ${-wide.w} 0Z`
-      through(on, w, h, mask(area, w, h, near * 2), layer => healed(layer, base, wide, w))
-      continue
-    }
-    if (wish.scale && wish.scale !== 1) {
-      const grown = [
-        `M${cx - (box.w / 2) * wish.scale} ${cy}`,
-        `a${(box.w / 2) * wish.scale} ${(box.h / 2) * wish.scale} 0 1 0 ${box.w * wish.scale} 0`,
-        `a${(box.w / 2) * wish.scale} ${(box.h / 2) * wish.scale} 0 1 0 ${-box.w * wish.scale} 0Z`,
-      ].join('')
-      const before = surface(w, h)
-      before.getContext('2d').drawImage(base, 0, 0)
-      through(on, w, h, mask(grown, w, h, near * 1.4), layer => {
-        layer.translate(cx, cy)
-        layer.scale(wish.scale, wish.scale)
-        layer.drawImage(before, -cx, -cy)
+      near = Math.min(90, Math.min(box.w, box.h) * 0.22),
+      { scale = 1, dx = 0, dy = 0 } = wish,
+      moved = scale !== 1 || dx || dy
+    const before = moved && surface(w, h)
+    if (before) before.getContext('2d').drawImage(base, 0, 0)
+    if (wish.hidden || (moved && (scale < 1 || dx || dy))) {
+      const rest = behind(base, mask(region.d, w, h, near / 2, { grow: near }))
+      through(on, w, h, [mask(region.d, w, h, near / 2, { grow: near * 0.7 })], layer => {
+        layer.imageSmoothingQuality = 'high'
+        layer.drawImage(rest, 0, 0, w, h)
+        layer.globalCompositeOperation = 'source-atop'
+        grain(layer, w, h, 0.05)
       })
     }
-    if (wish.tint) {
-      const shape = mask(region.d, w, h, Math.min(46, near)),
-        layer = surface(w, h),
-        paint = layer.getContext('2d')
-      paint.fillStyle = wish.tint
-      paint.fillRect(0, 0, w, h)
-      paint.globalCompositeOperation = 'destination-in'
-      paint.drawImage(shape, 0, 0)
-      on.save()
-      on.globalCompositeOperation = 'color'
-      on.globalAlpha = 0.82
-      on.drawImage(layer, 0, 0)
-      on.globalCompositeOperation = 'soft-light'
-      on.globalAlpha = 0.5
-      on.drawImage(layer, 0, 0)
-      on.restore()
-    }
+    if (wish.hidden) continue
+    const [cx, cy] = [box.x + box.w / 2, box.y + box.h / 2],
+      to = [scale, 0, 0, scale, cx * (1 - scale) + dx, cy * (1 - scale) + dy]
+    if (moved)
+      through(on, w, h, [mask(region.d, w, h, near / 2, { to })], layer => {
+        layer.transform(...to)
+        layer.drawImage(before, 0, 0)
+      })
+    if (wish.tint) tinted(on, w, h, mask(region.d, w, h, Math.min(20, near), { to }), wish.tint)
   }
   if (state.time === 'night') {
     on.save()
@@ -135,7 +165,21 @@ export function retouch(ctx, image, w, h, state, regions = []) {
     on.fillRect(0, 0, w, h)
     on.restore()
   }
-  weather(on, w, h, state)
+  lit(on)
+  const snow = state.weather === 'snow'
+  weather(on, w, h, snow ? { ...state, weather: null } : state)
+  if (snow) {
+    // Out of focus, as a lens sees it.
+    const layer = surface(w / 3, h / 3),
+      flakes = layer.getContext('2d')
+    flakes.scale(1 / 3, 1 / 3)
+    weather(flakes, w, h, { weather: 'snow', seed: state.seed })
+    on.save()
+    on.imageSmoothingQuality = 'high'
+    on.globalAlpha = 0.86
+    on.drawImage(layer, 0, 0, w, h)
+    on.restore()
+  }
   if (state.cutout)
     cutOut(
       on,

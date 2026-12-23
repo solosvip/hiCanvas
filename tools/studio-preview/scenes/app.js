@@ -38,6 +38,7 @@ export const app = {
   name: '节气历 · 界面',
   ...size,
   season: '界面',
+  exact: true,
   paint(ctx, state) {
     const { w, h } = size,
       p = state.time === 'night' ? dark : c,
@@ -81,10 +82,24 @@ export const app = {
         )
       })
     })
-    hand.part('heading', '标题', box(336, 34, 420, 70), [336, 70], (_, wish) => {
-      text(say.heading, 340, 70, `700 44px ${serif}`, wish.tint ?? p.ink)
-      text(say.sub, 368 + ctx.measureText(say.heading).width, 76, `500 19px ${sans}`, p.soft)
-    })
+    const wide = (string, font) => {
+      ctx.font = font
+      return ctx.measureText(string).width
+    }
+    const large = `700 44px ${serif}`,
+      small = `500 19px ${sans}`,
+      after = 368 + wide(say.heading, large)
+    hand.part(
+      'heading',
+      '标题',
+      box(324, 36, after + wide(say.sub, small) - 324 + 16, 68, 12),
+      [336, 70],
+      (_, wish) => {
+        text(say.heading, 340, 70, large, wish.tint ?? p.ink)
+        text(say.sub, after, 76, small, p.soft)
+      },
+      { words: true },
+    )
     hand.part('button', '添加提醒按钮', box(1412, 44, 148, 48, 12), [1486, 68], (path, wish) => {
       ctx.fillStyle = wish.tint ?? p.green
       ctx.fill(path)

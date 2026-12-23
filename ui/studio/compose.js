@@ -1,18 +1,18 @@
 import { createElement as h, Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { react } from '@tldraw/state'
 import { useValue } from '@tldraw/state-react'
-import { ArrowUp, BookOpen, Bot, GalleryVertical, Lightbulb, MessageCircle, Plus, Scissors, Square, SunMoon } from 'lucide-react'
+import { ArrowUp, Bot, GalleryVertical, Lightbulb, MessageCircle, Plus, Square, SunMoon, WandSparkles } from 'lucide-react'
 import { Menu } from '../kit/index.js'
 import { Chip, drawChip, peekAt } from './chips.js'
 import { createComposer } from './composer.js'
-import { AiImage, Spark } from './icons.js'
+import { AiImage, Cutout, Spark } from './icons.js'
 import { Button, Row, glyph } from './parts.js'
 import { newId, plainMark } from './state.js'
 import { words } from './words.js'
 
 const said = words.agent
 const modeIcons = { agent: Bot, ask: MessageCircle, image: Spark },
-  skillIcons = { poster: AiImage, cover: GalleryVertical, night: SunMoon, clean: Scissors }
+  skillIcons = { poster: AiImage, cover: GalleryVertical, night: SunMoon, clean: Cutout }
 const blockOfMark = ({ id, n, name, src, x, y, shapeId, picture }) => ({ kind: 'mark', id, n, name, src, x, y, shapeId, picture })
 const blockOfPicture = ({ id, name, src }) => ({ kind: 'picture', shapeId: id, name, src })
 const same = (a, b) => a && a.n === b.n && a.name === b.name && a.x === b.x && a.y === b.y && a.src === b.src
@@ -386,7 +386,7 @@ function Foot({ studio, write }) {
     h(Button, { icon: Plus, label: said.add, size: 'small', quiet: true, onClick: () => files.current.click() }),
     h(
       Menu,
-      { ...low, className: 'st-rich', trigger: h(Button, { icon: BookOpen, label: said.skill, keys: '/', size: 'small', quiet: true }) },
+      { ...low, className: 'st-rich', trigger: h(Button, { icon: WandSparkles, label: said.skill, keys: '/', size: 'small', quiet: true }) },
       agent.skills.map(one =>
         h(Row, {
           key: one.id,

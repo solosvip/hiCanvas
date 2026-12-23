@@ -1,6 +1,6 @@
 import { createElement as h } from 'react'
 import { useValue } from '@tldraw/state-react'
-import { Spark } from './icons.js'
+import { MessageCircle } from 'lucide-react'
 import { Button } from './parts.js'
 import { words } from './words.js'
 
@@ -11,4 +11,4 @@ export const useBusy = (studio, id) => useValue('picture busy', () => studio.ui.
 export const act = (studio, id) => () => {
   void studio.act(id)
 }
-export const Ask = ({ studio, ids }) => h(Button, { icon: Spark, label: said.ask, onClick: () => studio.askAbout(ids) }, said.ask)
+export const Ask = ({ studio, ids }) => h(Button, { icon: MessageCircle, label: said.ask, onClick: () => studio.askAbout(ids) }, said.ask)

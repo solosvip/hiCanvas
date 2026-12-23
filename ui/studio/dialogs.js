@@ -153,7 +153,7 @@ function Boards({ studio, board, shut }) {
                 void host.boards.open(one.id)
               },
             },
-            h(Look, { shapes }),
+            h(Look, { shapes, theme: board.theme() }),
           ),
           h(
             'div',

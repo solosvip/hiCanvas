@@ -7,6 +7,7 @@ import {
   Check,
   ChevronRight,
   CircleAlert,
+  Clock3,
   Copy,
   LocateFixed,
   RotateCcw,
@@ -16,8 +17,8 @@ import {
 } from 'lucide-react'
 import { Chip, peekAt } from './chips.js'
 import { peekOf } from './compose.js'
-import { Seal, Spark } from './icons.js'
-import { Button, glyph } from './parts.js'
+import { Seal } from './icons.js'
+import { Button, Edges, glyph } from './parts.js'
 import { words } from './words.js'
 
 const said = words.agent
@@ -26,8 +27,7 @@ export function Talk({ studio, logo }) {
   const { agent } = studio,
     place = useRef(null),
     end = useRef(true),
-    [away, setAway] = useState(false),
-    [faded, setFaded] = useState(false)
+    [away, setAway] = useState(false)
   const chat = useValue(
     'open chat',
     () => {
@@ -40,7 +40,6 @@ export function Talk({ studio, logo }) {
     const { scrollTop, scrollHeight, clientHeight } = place.current
     end.current = scrollHeight - scrollTop - clientHeight < 48
     setAway(!end.current)
-    setFaded(scrollTop > 4)
   }
   const toEnd = smooth => place.current.scrollTo({ top: place.current.scrollHeight, behavior: smooth ? 'smooth' : 'auto' })
   useLayoutEffect(() => {
@@ -53,25 +52,27 @@ export function Talk({ studio, logo }) {
     if (end.current) toEnd()
     look()
   }, [chat.messages])
+  // The box below grows and shrinks: at its end the conversation stays there.
+  useEffect(() => {
+    const watch = new ResizeObserver(() => {
+      if (end.current) toEnd()
+      look()
+    })
+    watch.observe(place.current)
+    return () => watch.disconnect()
+  }, [])
   return h(
     Fragment,
     null,
     h(
       'div',
-      {
-        ref: place,
-        className: 'st-talk st-scroll',
-        'data-faded': faded || undefined,
-        onScroll: look,
-        role: 'log',
-        'aria-label': said.label,
-        tabIndex: -1,
-      },
+      { ref: place, className: 'st-talk st-scroll', onScroll: look, role: 'log', 'aria-label': said.label, tabIndex: -1 },
       chat.messages.length
         ? chat.messages.map(message =>
             h(message.from === 'user' ? Said : Reply, { key: message.id, message, studio, onSize: () => end.current && toEnd() }),
           )
         : h(Hello, { studio, logo }),
+      h(Edges),
     ),
     h(
       'div',
@@ -193,7 +194,7 @@ function Reply({ message, studio, onSize }) {
         h(
           'div',
           null,
-          h('span', null, glyph(Spark, 14)),
+          h('span', null, glyph(Clock3, 14)),
           said.queued,
           h(Button, { size: 'small', quiet: true, tip: false, label: said.unqueue, onClick: () => agent.unqueue(id) }, said.unqueue),
         ),
