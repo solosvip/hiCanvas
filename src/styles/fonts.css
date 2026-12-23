@@ -27,4 +27,28 @@
     font-weight: 600;
     unicode-range: U+2E80-2FDF, U+3000-303F, U+3100-312F, U+31C0-31EF, U+3400-4DBF, U+4E00-9FFF, U+F900-FAFF, U+FE30-FE6F, U+FF00-FFEF;
   }
+  /* The system font, last in the family, for how high its lines are (#778). WebKit takes a line's
+     height from the first name in the list, and that name's Chinese ranges hold no space, so it
+     falls back on the face declared last: without these, a line of Latin letters only came out as
+     high as PingFang (20 px for 17 at 14 px) and its letters sat apart from the old engine's.
+     U+10FFFD is no character, so no letter is ever drawn from them. One per weight above: a face
+     for a weight they do not have would be chosen over the Chinese one of the nearest weight. */
+  @font-face {
+    font-family: "hiCanvas CJK";
+    src: local("System Font");
+    font-weight: 400;
+    unicode-range: U+10FFFD;
+  }
+  @font-face {
+    font-family: "hiCanvas CJK";
+    src: local("System Font");
+    font-weight: 500;
+    unicode-range: U+10FFFD;
+  }
+  @font-face {
+    font-family: "hiCanvas CJK";
+    src: local("System Font");
+    font-weight: 600;
+    unicode-range: U+10FFFD;
+  }
 }
