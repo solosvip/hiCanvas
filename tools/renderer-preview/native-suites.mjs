@@ -31,6 +31,7 @@ import { eraserSmoke } from './eraser-smoke.mjs'
 import { drawSmoke } from './draw-smoke.mjs'
 import { creationSmoke } from './creation-smoke.mjs'
 import { selectionSemanticsSmoke } from './selection-semantics-smoke.mjs'
+import { selectionContextSmoke } from './selection-context-smoke.mjs'
 import { pickSmoke } from './pick-smoke.mjs'
 import { keyboardSmoke } from './keyboard-smoke.mjs'
 import { minimapSmoke } from './minimap-smoke.mjs'
@@ -43,6 +44,10 @@ const sample = (key, run, args = () => []) => ({
 })
 const suite = (flag, key, query, samples, options = {}) => ({ flag, key, query, samples, report: ['runtime'], ...options })
 const source = { report: ['runtime', 'sourceHash'] }
+// A suite of stages (native-part.mjs), which the machines that share it take in turn (#316, #883). Each stage opens a
+// board of its own, so none is opened before them and the suite has no address.
+const staged = (flag, key, samples, options) =>
+  suite(flag, key, null, samples.map(([name, run]) => sample(name, run, ({ stage }) => [stage])), { shares: true, ...options })
 
 // The order is the priority: a manifest with two flags takes the earlier row's.
 const suites = [
@@ -90,9 +95,11 @@ const suites = [
     guardCalls: context => context.prepared.blocked,
   }),
   // In WebKit only (#622, #719): its window is opened and guarded by its preparation (flatten-smoke.mjs).
-  suite('flattenOnly', 'flatten', 'gallery=flatten&case=static&edgeScrolling=0', [{ flatten: async context => (await import('./flatten-smoke.mjs')).flattenSmoke(context.window, context.manifest.output, context.prepared) }], {
+  suite('flattenOnly', 'flatten', null, [{
+    flatten: async context => (await import('./flatten-smoke.mjs')).flattenSmoke(context.window, context.manifest.output, context.prepared, context.stage),
+  }], {
     open: async context => (await import('./flatten-smoke.mjs')).prepareFlattenProbe(context),
-    ...source, guardCalls: context => context.prepared.blocked,
+    ...source, shares: true, guardCalls: context => context.prepared.blocked,
   }),
   suite('shapeLinksOnly', 'shape-links', 'gallery=shape-links&edgeScrolling=0', [{
     shapeLinks: async context => (await import('./shape-links-smoke.mjs')).shapeLinksSmoke(context.window, context.manifest.output, context.prepared),
@@ -130,7 +137,7 @@ const suites = [
     },
     guardCalls: context => context.prepared.calls,
   }),
-  suite('focusOnly', 'focus-keys', 'gallery=focus-keys&edgeScrolling=0', [sample('focus', focusSmoke)], source),
+  staged('focusOnly', 'focus-keys', [['focus', focusSmoke]], source),
   suite('slidesOnly', 'slides', 'gallery=slides&edgeScrolling=0', [{
     ...sample('slides', slidesSmoke), guards: context => context.prepared.negative,
   }], {
@@ -138,7 +145,7 @@ const suites = [
     ...source, prepare: context => prepareSlidesProbe(context.window),
     guardCalls: context => context.prepared.calls,
   }),
-  suite('framesOnly', 'frames', 'gallery=frame-interaction&edgeScrolling=0', [sample('frames', frameSmoke)]),
+  staged('framesOnly', 'frames', [['frames', frameSmoke]]),
   // Its SVG security sample opens a window of its own that counts every request (an audit), as the
   // legacy branch did; the image window stays the one a failure pictures.
   suite('imagesOnly', 'image-import', 'gallery=image-import&edgeScrolling=0', [
@@ -161,26 +168,28 @@ const suites = [
     // Last: it adds to the board.
     sample('bands', bandsSmoke),
   ], { prepare: context => prepareVideoProbe(context.window) }),
-  suite('snappingOnly', 'snapping', 'gallery=snapping&snapping=1&edgeScrolling=0', [sample('snapping', snappingSmoke)]),
+  staged('snappingOnly', 'snapping', [['snapping', snappingSmoke]]),
   suite('notesOnly', 'note-editing', 'gallery=note-editing&edgeScrolling=0', [sample('notes', noteSmoke)]),
-  suite('connectionsOnly', 'connection-editing', 'gallery=connection-editing&edgeScrolling=0', [sample('connections', connectionSmoke), sample('targets', targetsSmoke), sample('places', placesSmoke), sample('elbow', elbowSmoke)], { shares: true }),
-  suite('textEditingOnly', 'text-editing', 'gallery=text-editing&edgeScrolling=0', [sample('textEditing', textEditingSmoke), sample('richText', richTextSmoke)]),
+  staged('connectionsOnly', 'connection-editing', [
+    ['connections', connectionSmoke], ['targets', targetsSmoke], ['places', placesSmoke], ['elbow', elbowSmoke],
+  ]),
+  staged('textEditingOnly', 'text-editing', [['textEditing', textEditingSmoke], ['richText', richTextSmoke]]),
   suite('textFormatOnly', 'text-format', 'gallery=text-format&edgeScrolling=0', [sample('textFormat', textFormatSmoke, context => [context.prepared])], { prepare: context => prepareTextFormatProbe(context.window) }),
-  suite('typingOnly', 'typing', 'gallery=text-format&edgeScrolling=0', [...[1, 2, 3].map(part => sample(`reclick${part}`, reclickSmoke, () => [part])), ...[1, 2, 3, 4].map(part => sample(`typingPress${part}`, typingPressSmoke, () => [part]))], { shares: true }),
-  suite('commandOnly', 'command', 'gallery=text-format&edgeScrolling=0', [sample('command', commandSmoke)]),
-  suite('themeOnly', 'theme', 'gallery=theme&theme=light&edgeScrolling=0', [sample('theme', themeSmoke)]),
-  suite('detailsOnly', 'details', 'gallery=details&theme=light&edgeScrolling=0', [sample('details', detailsSmoke)]),
-  suite('outlinesOnly', 'outlines', 'gallery=outlines&theme=light&edgeScrolling=0', [
-    sample('outlines', outlinesSmoke), sample('hints', hintsSmoke), sample('crop', cropSmoke),
-  ], { shares: true }),
+  staged('typingOnly', 'typing', [['reclick', reclickSmoke], ['typingPress', typingPressSmoke]]),
+  staged('commandOnly', 'command', [['command', commandSmoke]]),
+  staged('themeOnly', 'theme', [['theme', themeSmoke]]),
+  staged('detailsOnly', 'details', [['details', detailsSmoke]]),
+  staged('outlinesOnly', 'outlines', [['outlines', outlinesSmoke], ['hints', hintsSmoke], ['crop', cropSmoke]]),
   suite('actionsOnly', 'selection-actions', 'gallery=selection-actions&edgeScrolling=0&reduceMotion=1', [sample('actions', actionsSmoke), sample('duplicates', duplicateSmoke)]),
-  suite('lasersOnly', 'laser', 'gallery=laser&edgeScrolling=0', [sample('laser', laserSmoke)], source),
+  staged('lasersOnly', 'laser', [['laser', laserSmoke]], source),
   suite('erasersOnly', 'eraser', 'gallery=eraser&edgeScrolling=0', [sample('eraser', eraserSmoke, context => [context.manifest.eraserColorOnly])]),
   suite('drawOnly', 'draw-input', 'gallery=draw-input', [sample('draw', drawSmoke)]),
   suite('creationOnly', 'creation', 'gallery=creation&edgeScrolling=0', [sample('creation', creationSmoke)]),
   // The original shared branch prefers selectionSemanticsOnly when both flags
   // are truthy. Their adjacent rows preserve that choice and all other ranks.
-  suite('selectionSemanticsOnly', 'selection-semantics', 'gallery=selection-semantics', [sample('selectionSemantics', selectionSemanticsSmoke), sample('pick', pickSmoke)], { shares: true }),
+  staged('selectionSemanticsOnly', 'selection-semantics', [
+    ['selectionSemantics', selectionSemanticsSmoke], ['inputContexts', selectionContextSmoke], ['pick', pickSmoke],
+  ]),
   suite('keyboardOnly', 'keyboard', 'count=500', [sample('keyboard', keyboardSmoke)]),
   suite('minimapOnly', 'minimap', 'count=500', [sample('minimap', minimapSmoke)]),
   suite('handlesOnly', 'handles', 'count=500', [sample('handles', handleSmoke)]),

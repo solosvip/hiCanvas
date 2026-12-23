@@ -3,8 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdir, mkdtemp, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { createServer } from 'vite'
-import { previewCacheDir } from './native-lane.mjs'
+import { startAppPage } from '../page-server.mjs'
 import { launchWebKit, newWebKitPage } from '../webkit-page.mjs'
 import { pagePicturesSteps } from './page-pictures-steps.mjs'
 
@@ -44,14 +43,9 @@ addEventListener('message',event=>{
   status()});
 setInterval(()=>{if(playing)status()},100);status();`),
 }
-const server = await createServer({
-  root, configFile: join(root, 'vite.config.js'), cacheDir: previewCacheDir(root, 'channel'), logLevel: 'warn',
-  server: { port, strictPort: true, hmr: false, watch: null },
-})
+const server = await startAppPage({ root, port }), { url } = server
 let browser
 try {
-  await server.listen()
-  const url = `http://127.0.0.1:${port}`
   const api = async (path, body) => {
     const headers = { 'x-hicanvas-client': '1', 'content-type': 'application/json' }
     const answer = await fetch(url + path, { method: body ? 'POST' : 'GET', headers, body: body && JSON.stringify(body) })

@@ -5,7 +5,8 @@ import { existsSync, readdirSync } from 'node:fs'
 import { nativeChecks } from './run-native-checks.mjs'
 import { oldOf } from './ui-preview/walks.mjs'
 import { batchWhy, listWithin } from './ui-preview/register-webkit.mjs'
-import { against, describe, geometry, listed, missing, registered, written } from './ui-preview/webkit-differences.mjs'
+import { farthest, listLinux, reasons } from './ui-preview/register-linux.mjs'
+import { against, apart, asOld, describe, fromMac, geometry, listed, missing, registered, written } from './ui-preview/webkit-differences.mjs'
 
 // #716: the old interface's readings stay as they are; where WebKit reads otherwise, what it
 // should read is listed, and the check holds each reading to the old value or to the listed one.
@@ -87,6 +88,65 @@ test('清单里每一处都和旧版读数不同；批量登记的只有 1 像�
         const before = at(old, path)
         assert.notDeepEqual(before === undefined ? missing : before, value, `${check} ${theme}${path} 和旧版一样`)
         if (batch) assert.ok(geometry(path, before, value), `${check} ${theme}${path} 超出 1 像素或不是位置大小，不能批量登记`)
+      }
+    }
+  }
+})
+
+// #886: GitHub's Linux machines lay the page out with other fonts. What is read there otherwise than on a Mac is listed
+// apart, and held to as exactly; what the Mac's list accounts for on Linux too is not listed again.
+test('Linux 上读的：先按 Mac 的清单比，剩下的再按 Linux 自己的一份，都是一处不差才算过', () => {
+  const read = [{ path: '/menu/box/2', actual: 118, expected: 121 }, { path: '/menu/ring', actual: undefined, expected: { outline: '2px' } },
+    { path: '/menu/close/1', actual: 7, expected: 8 }]
+  const left = fromMac(against(read, groups, 'light'))
+  assert.deepEqual(left, [
+    { path: '/menu/box/2', actual: 118, expected: 120.5 }, { path: '/menu/close/1', actual: 7, expected: 8 },
+    { path: '/menu/words/text-rendering', actual: asOld, expected: 'auto' }])
+  const linux = [{ why: '字不同', both: { '/menu/box/2': 118, '/menu/close/1': 7, '/menu/words/text-rendering': asOld } }]
+  assert.deepEqual(against(left, linux, 'light'), [])
+  assert.deepEqual(against(left.slice(1), linux, 'light').map(p => [p.path, p.problem]), [['/menu/box/2', 'stale']])
+  assert.deepEqual(against([{ ...left[0], actual: 118.01 }, ...left.slice(1)], linux, 'light').map(p => p.problem), ['changed'])
+  assert.deepEqual(against([...left, { path: '/menu/color', actual: 'red', expected: 'blue' }], linux, 'light').map(p => p.problem), ['unlisted'])
+})
+
+test('Linux 的清单由脚本从云端那次的结果写：字宽、焦点、文字渲染各归各的原因，别的说不出原因就不收', () => {
+  const old = { menu: { focus: 'more', words: { 'text-rendering': 'optimizelegibility' }, rows: [['x', 'auto optimizelegibility']] } }
+  const each = [
+    { path: '/menu/box/2', actual: 120, expected: 120.5 }, { path: '/menu/box/3', actual: 182, expected: 190 },
+    { path: '/menu/focus', actual: asOld, expected: 'body' }, { path: '/menu/words/text-rendering', actual: asOld, expected: 'auto' },
+    { path: '/menu/rows/0/1', actual: asOld, expected: 'auto auto' },
+  ]
+  const { groups: made, left } = listLinux({ light: [...each, { path: '/only', actual: 2, expected: 1 }], dark: each }, { light: old, dark: old })
+  assert.deepEqual(left, [])
+  assert.deepEqual(made, [
+    { why: reasons[0].why, batch: true, both: { '/menu/box/2': 120 }, light: { '/only': 2 } },
+    { why: reasons[1].why, both: { '/menu/box/3': 182 } },
+    { why: reasons[2].why, both: { '/menu/rows/0/1': asOld, '/menu/words/text-rendering': asOld } },
+    { why: reasons[3].why, both: { '/menu/focus': asOld } }])
+  const odd = [{ path: '/menu/box/1', actual: 40, expected: 20 }, { path: '/menu/words/text', actual: 'Exit', expected: '退出' },
+    { path: '/menu/words/color', actual: 'red', expected: 'blue' }, { path: '/menu/open', actual: false, expected: true },
+    { path: '/menu/hint', actual: undefined, expected: { box: [1, 2] } }]
+  assert.deepEqual(listLinux({ light: odd, dark: [] }, { light: old, dark: old }).left.map(line => line.split(':')[0]),
+    ['light/menu/box/1', 'light/menu/words/text', 'light/menu/words/color', 'light/menu/open', 'light/menu/hint'])
+  // Looked into and given its reason, it is listed with the value read.
+  const why = 'Linux 上滚一下的远近是系统定的', given = [{ why, is: ({ path }) => path.endsWith('/box/1') }]
+  assert.deepEqual(listLinux({ light: odd.slice(0, 1), dark: [] }, { light: old, dark: old }, given),
+    { groups: [{ why, light: { '/menu/box/1': 40 } }], left: [] })
+})
+
+test('Linux 的清单里每一处都和 Mac 上该读到的不同；算在字宽头上的只有位置和大小，差得再多也有个头', async () => {
+  const folder = new URL('./ui-preview/linux-differences/', import.meta.url)
+  for (const file of existsSync(folder) ? readdirSync(folder) : []) {
+    const check = file.replace(/\.json$/, ''), own = await listed(check, 'linux'), macs = await listed(check)
+    assert.ok(nativeChecks.some(item => item.id === check), `${file} 没有对应的检查`)
+    for (const theme of ['light', 'dark']) {
+      const old = await oldOf(check, theme), mac = registered(macs, theme)
+      for (const [path, { value, why }] of registered(own, theme)) {
+        const before = at(old, path) ?? missing, now = value === asOld ? before : value
+        const wanted = mac.has(path) ? mac.get(path).value : before
+        assert.notDeepEqual(now, wanted, `${check} ${theme}${path} 和 Mac 上一样`)
+        const off = apart(path, wanted, now), most = { [reasons[0].why]: 1, [reasons[1].why]: farthest }[why]
+        if (most) assert.ok(off !== null && off <= most, `${check} ${theme}${path} 差 ${off}，不能算在字宽头上`)
       }
     }
   }

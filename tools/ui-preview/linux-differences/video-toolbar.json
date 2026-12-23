@@ -1,0 +1,20 @@
+{
+  "groups": [
+    {
+      "why": "Linux 上的字和 Mac 不是同一套，字宽、行高不同：位置和大小差 1 像素以内",
+      "batch": true,
+      "both": {
+        "/menu/menu/width": 118
+      }
+    },
+    {
+      "why": "Linux 的 WebKit 不认苹果的系统字样，样式表里只给苹果的那一段不生效：文字的渲染方式和旧版一样（#708）",
+      "both": {
+        "/alt/again/text-rendering": "〈和旧版一样〉",
+        "/alt/field/text-rendering": "〈和旧版一样〉",
+        "/alt/kept/text-rendering": "〈和旧版一样〉",
+        "/alt/typed/text-rendering": "〈和旧版一样〉"
+      }
+    }
+  ]
+}

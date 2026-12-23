@@ -9,8 +9,13 @@
 // speed went from 13 seconds to past the shard's 10 minutes in one run (#679). So the workflow keeps
 // them between runs: it restores the folder WEBKIT_DEB_CACHE names before this runs and saves it
 // after. apt takes a package it already has from its archive folder and downloads only what changed.
-import { execFileSync } from 'node:child_process'
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync } from 'node:fs'
+//
+// Unpacking and setting up the 190 packages still takes each machine 20 seconds to two minutes (#883).
+// So what the installation put on a machine, the browser included, is kept as one archive in the folder
+// WEBKIT_ARCHIVE names, for machines of the very same image: put back, it takes seconds.
+import { execFileSync, spawnSync } from 'node:child_process'
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -81,6 +86,29 @@ function keepDebs(dir) {
   console.log(`存下 ${fresh.length} 个新的系统库安装包`)
 }
 
+// The files an installation wrote under `folders`, for find: those whose entry changed after `since` was written.
+// Their own dates say nothing, as dpkg keeps the ones they were packed with.
+export const installedFiles = (since, folders) => [...folders, '-cnewer', since, '(', '-type', 'f', '-o', '-type', 'l', ')', '-print0']
+// Where the libraries, their settings, the fonts' index and the browser go.
+const installedIn = () => ['/etc', '/usr', '/var/cache/fontconfig', join(homedir(), '.cache/ms-playwright')]
+const packed = dir => join(dir, 'webkit.tar.zst')
+const tar = (...args) => ['tar', '--use-compress-program=zstd -T0', '--absolute-names', ...args]
+
+function pack(dir, since) {
+  const files = execFileSync('sudo', ['find', ...installedFiles(since, installedIn())], { maxBuffer: 64 * 1024 * 1024 })
+  const all = tar('--null', '--no-recursion', '--files-from=-', '--create', '--file', packed(dir))
+  execFileSync('sudo', all, { input: files, stdio: ['pipe', 'inherit', 'inherit'] })
+}
+
+// Whether the browser opens from the archive put back: one that is missing something is as good as none, and
+// everything is installed as if there were no archive.
+function unpack(dir) {
+  if (!existsSync(packed(dir))) return false
+  try { execFileSync('sudo', tar('--extract', '--file', packed(dir)), { stdio: 'inherit' }) } catch { return false }
+  const open = "require('playwright-core').webkit.launch().then(browser => browser.close())"
+  return spawnSync(process.execPath, ['-e', open], { stdio: 'inherit', timeout: 60000 }).status === 0
+}
+
 // Each part's seconds go in the log, so a slow install shows which part was slow (#679).
 function timed(name, work) {
   const start = Date.now()
@@ -92,10 +120,16 @@ function timed(name, work) {
 }
 
 function main() {
-  const linux = process.platform === 'linux'
+  const linux = process.platform === 'linux', archive = linux && process.env.WEBKIT_ARCHIVE
+  if (archive) {
+    if (timed('解开上次装好的', () => unpack(archive))) return
+    mkdirSync(archive, { recursive: true })
+  }
+  const since = archive && join(archive, 'before')
+  if (since) writeFileSync(since, '')
   if (linux) {
     timed('停用用不上的软件源', setAsideUnused)
-    timed('更新软件源列表',() => execFileSync('sudo', ['apt-get', 'update', '-qq'], { stdio: 'inherit' }))
+    timed('更新软件源列表', () => execFileSync('sudo', ['apt-get', 'update', '-qq'], { stdio: 'inherit' }))
     if (hasUbuntuArchive(execFileSync('apt-cache', ['policy'], { encoding: 'utf8' }))) console.log('apt 的源里有 Ubuntu 软件源，照用')
     else {
       const source = archiveSource(codenameOf(readFileSync('/etc/os-release', 'utf8')))
@@ -108,6 +142,7 @@ function main() {
   // Playwright updates apt's lists again before it installs the libraries.
   timed(linux ? '装系统库和 WebKit' : '装 WebKit', () => execFileSync(process.execPath, playwrightArgs(linux), { stdio: 'inherit' }))
   if (debCache) timed('存下系统库', () => keepDebs(debCache))
+  if (archive) timed('打包装好的', () => pack(archive, since))
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) main()

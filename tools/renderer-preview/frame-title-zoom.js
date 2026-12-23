@@ -5,8 +5,6 @@ import { createFrameTitleFixture } from './frame-title-fixture.js'
 let workload
 const settle = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
 
-// Same 5000 records and mounted frame bodies in both cases. Hiding titles
-// removes their layout/paint only; their 50 subscriptions remain in the baseline.
 export async function mountTitleWorkload() {
   const fixture = await (await fetch('/__renderer_fixture?count=5000')).json()
   const store = createCanvasStore(), { snapshot } = createFrameTitleFixture(fixture)
@@ -24,22 +22,17 @@ export async function mountTitleWorkload() {
   const view = mountCanvasRenderer(host, { store: tracked, camera: { x: 20, y: 60, z: .25 } })
   await Promise.all([...host.querySelectorAll('img')].map(image => image.decode()))
   const titles = [...host.querySelectorAll('[data-frame-title]')]
-  if (titles.length !== 50 || host.querySelectorAll('[data-shape-id]').length !== 5000) throw new Error('标题性能合成规模不符')
+  if (titles.length !== 50 || host.querySelectorAll('[data-shape-id]').length !== 5000) throw new Error('标题缩放合成规模不符')
   await settle(); reads.clear()
-  workload = { host, view, titles, store, reads, snapshot: JSON.stringify(store.getStoreSnapshot()), preview, previousDisplay }
+  workload = { host, view, store, reads, snapshot: JSON.stringify(store.getStoreSnapshot()), preview, previousDisplay }
   return { shapes: 5000, titles: titles.length, ordinaryShapes: 4950 }
 }
 
-export async function prepareTitleFrames(hidden) {
-  const { titles, view } = workload
-  titles.forEach(title => { title.style.display = hidden ? 'none' : '' })
-  view.setCamera({ x: 20, y: 60, z: .25 }); await settle()
-}
+const home = async () => { workload.view.setCamera({ x: 20, y: 60, z: .25 }); await settle() }
 
-export async function runTitleFrames({ hidden = false, frames = 120, prepared = false } = {}) {
+// The camera moves and zooms a little on every frame, and goes back where it was.
+export async function zoomTitles(frames = 24) {
   const { view, reads } = workload
-  if (!prepared) await prepareTitleFrames(hidden)
-  reads.clear()
   let titleWidthWrites = 0
   const changes = new Set(), observer = new MutationObserver(records => records.forEach(record => {
     const element = record.target.nodeType === Node.ELEMENT_NODE ? record.target : record.target.parentElement
@@ -51,30 +44,26 @@ export async function runTitleFrames({ hidden = false, frames = 120, prepared = 
       changes.add(element.closest('[data-shape-id]')?.dataset.shapeId || element.tagName)
     }
   }))
+  reads.clear()
   observer.observe(workload.host, { attributes: true, childList: true, characterData: true, subtree: true })
-  const times = []
   try {
-    await new Promise(resolve => {
-      let step = 0, previous
-      const tick = time => {
-        if (previous !== undefined) times.push(time - previous)
-        previous = time
-        view.setCamera({ x: 20 + Math.sin(step / 12) * 5, y: 60, z: .25 * Math.exp(Math.sin(step / 20) * .15) })
-        if (++step <= frames) requestAnimationFrame(tick)
-        else resolve()
-      }
-      requestAnimationFrame(tick)
-    })
+    for (let step = 1; step <= frames; step++) {
+      await new Promise(requestAnimationFrame)
+      view.setCamera({ x: 20 + Math.sin(step / 12) * 5, y: 60, z: .25 * Math.exp(Math.sin(step / 20) * .15) })
+    }
     await settle()
     if (reads.size || changes.size) throw new Error(`标题缩放触及普通记录/DOM：${[...reads]} / ${[...changes]}`)
-    const ordered = [...times].sort((a, b) => a - b)
-    return { hidden, frames: times.length, fps: 1000 * times.length / times.reduce((a, b) => a + b, 0), p95FrameMs: ordered[Math.floor(ordered.length * .95)], shapeReads: reads.size, ordinaryDOMChanges: changes.size, titleWidthWrites, titleWidthWritesPerFrame: titleWidthWrites / times.length }
-  } finally { observer.disconnect() }
+    if (titleWidthWrites < frames) throw new Error(`缩放了 ${frames} 帧，标题只跟着改了 ${titleWidthWrites} 次宽度`)
+    return { frames, titleWidthWrites }
+  } finally {
+    observer.disconnect()
+    await home()
+  }
 }
 
 export function unmountTitleWorkload() {
   if (!workload) return
   const { view, host, store, snapshot, preview, previousDisplay } = workload
   view.unmount(); host.remove(); preview.style.display = previousDisplay; workload = undefined
-  if (JSON.stringify(store.getStoreSnapshot()) !== snapshot) throw new Error('标题性能探针改写了画板')
+  if (JSON.stringify(store.getStoreSnapshot()) !== snapshot) throw new Error('标题缩放的合成画板被改写了')
 }

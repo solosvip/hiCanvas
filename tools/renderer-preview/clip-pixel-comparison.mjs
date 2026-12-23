@@ -4,6 +4,21 @@ const samePixel = (a, b, offset) => a.subarray(offset, offset + 4).equals(b.suba
 
 export const pixelResponds = (states, offset) => states.some(([black, white, black2, white2]) => !samePixel(black, white, offset) && samePixel(black, black2, offset) && samePixel(white, white2, offset))
 
+// How many steps of 255 the same paint may come out apart when the clipped board is drawn by another path. On GitHub's
+// Linux machines WebKit's is up to 10 off, over whole areas, at the same places every time (#885), so there such a place
+// counts as unchanged; something left out is much further off. On a Mac nothing is let off.
+export const pathSteps = process.platform === 'linux' ? 12 : 0
+
+export function evened(before, clipped, steps = pathSteps) {
+  const bytes = Buffer.from(clipped.bytes)
+  for (let offset = 0; offset < bytes.length; offset += 4) {
+    let apart = 0
+    for (let channel = offset; channel < offset + 4; channel++) apart = Math.max(apart, Math.abs(bytes[channel] - before.bytes[channel]))
+    if (apart && apart <= steps) before.bytes.copy(bytes, offset, offset, offset + 4)
+  }
+  return { ...clipped, bytes }
+}
+
 // Uncertain opaque coverage cannot grant translucent permission. Even an
 // unstable repeat excludes the pixel, rather than pretending it has no ink.
 export const opaquePixelMayPaint = (states, offset) => states.some(([first, ...rest]) => rest.some(image => !samePixel(first, image, offset)))

@@ -13,7 +13,7 @@ import { englishParts, englishTheme } from './english-parts.mjs'
 import { putModels } from './english-models.mjs'
 import { englishWalk } from './english-walk.mjs'
 import { paced, pendingScript } from './english-pace.mjs'
-import { against, listed, written } from './webkit-differences.mjs'
+import { against, fromMac, listed, written } from './webkit-differences.mjs'
 
 const themes = ['light', 'dark']
 const legacy = async file => JSON.parse(await readFile(new URL(file, import.meta.url), 'utf8')).readings
@@ -37,19 +37,20 @@ export function withoutFace(reading) {
 }
 
 // Each theme in a page of its own, closed before the next; the result as the checks write it: what
-// differs from the old readings (`found`) and what of that the list for `check` does not account for
-// (`differences`, webkit-differences.mjs).
-async function walk(open, read, { check, compare, refuses = () => false }) {
+// differs from the old readings (`found`) and what of that the lists for `check` do not account for
+// (`differences`, webkit-differences.mjs): the Mac's, and on Linux its own after it.
+async function walk(open, read, { check, compare, refuses = () => false, linux = process.platform === 'linux' }) {
   const result = { themes: {}, refused: [] }
   try {
-    const groups = await listed(check)
+    const groups = await listed(check), onLinux = linux && await listed(check, 'linux')
     for (const theme of themes) {
       const driver = await open(theme)
       try {
         const actual = await read(driver, theme)
         result.refused.push(...driver.refused.filter(url => !refuses(url)))
         const found = compare(actual, theme)
-        result.themes[theme] = { differences: against(found, groups, theme), found, actual }
+        const left = against(found, groups, theme)
+        result.themes[theme] = { differences: onLinux ? against(fromMac(left), onLinux, theme) : left, found, actual }
       } finally { await driver.close() }
     }
     result.ok = !result.refused.length && Object.values(result.themes).every(theme => !theme.differences.length)

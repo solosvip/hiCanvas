@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
-import { compareClipPixels, assertClipPixels, pixelResponds, opaquePixelMayPaint } from './clip-pixel-comparison.mjs'
+import { compareClipPixels, assertClipPixels, evened, pixelResponds, opaquePixelMayPaint } from './clip-pixel-comparison.mjs'
 import { classifyClipRegions } from './clip-pixel-regions.mjs'
 import { collectOpaqueEdgeProofs } from './opaque-edge-probe.mjs'
 import { classifyOpaqueEdges } from './opaque-edge-rules.mjs'
@@ -90,6 +90,7 @@ async function checkClipRound(contents, evidence) {
     assert.ok(width > 0 && height > 0 && Number.isFinite(scale) && scale > 0, '裁剪像素检查没有非空截图')
     assert.equal(height / metadata.viewport.height, scale, '裁剪像素检查的截图比例不一致')
     const bitmaps = Object.fromEntries(Object.entries(images).map(([name, image]) => [name, { ...image.getSize(), bytes: image.toBitmap() }]))
+    bitmaps.clipped = evened(bitmaps.before, bitmaps.clipped)
     for (const bitmap of Object.values(bitmaps)) {
       assert.equal(bitmap.width, width); assert.equal(bitmap.height, height)
       assert.equal(bitmap.bytes.length, width * height * 4)

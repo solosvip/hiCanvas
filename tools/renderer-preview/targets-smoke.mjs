@@ -19,19 +19,24 @@ const stops = [
   ['三折', [{ type: 'create_shape', id: 'shape:b', shapeType: 'line', x: 400, y: 200, props: { dash: 'solid', size: 'm', points: { a1: { id: 'a1', index: 'a1', x: 0, y: 0 }, a2: { id: 'a2', index: 'a2', x: 160, y: 40 }, a3: { id: 'a3', index: 'a3', x: 0, y: 80 }, a4: { id: 'a4', index: 'a4', x: 160, y: 120 } } } }], [500, 222], [440.2, 302.85]],
 ]
 
-export async function targetsSmoke(target, output) {
-  const { evaluate, send, equal, rows: readings, state, flush, move, down, up, apart, click, press, camera, shot, selection, load, run } = createTypingProbe(target, output)
+export async function targetsSmoke(target, output, stage) {
+  const { evaluate, send, equal, state, flush, move, down, up, click, press, camera, shot, selection, load, run } = createTypingProbe(target, output)
   const hint = async () => (await state()).overlays.find(item => item.kind === 'hints')?.targetId?.replace('shape:', '') ?? null
   const key = async (name, on, modifiers) => { await send('Input.dispatchKeyEvent', { type: on ? 'rawKeyDown' : 'keyUp', key: name, code: `${name}Left`, windowsVirtualKeyCode: { Meta: 91, Alt: 18, Control: 17 }[name], modifiers }); await flush() }
+  // What is painted, from the bottom up; an arrow drawn here is an A.
+  const ids = () => evaluate(`[...document.querySelectorAll('[data-shape-id]')].map(n => n.dataset.shapeId.replace('shape:', ''))
+    .map(id => id.length > 1 ? 'A' : id).join(' ')`)
   const held = { buttons: 1, button: 'left' }, tip = async () => evaluate(`(() => { const path = document.querySelector('[data-shape-id="shape:x"] path[data-connection-body], [data-shape-id="shape:x"] svg path'), p = path.getPointAtLength(path.getTotalLength()), m = path.getScreenCTM(); return [m.a * p.x + m.c * p.y + m.e, m.b * p.x + m.d * p.y + m.f] })()`)
   const open = async shapes => { await load(...shapes, arrow('x', 200, 620, 40, 0, { dash: 'solid', size: 'm' })); await camera(0, 0, 1); await click([220, 620]); equal((await selection())[0], ['x'], '选中箭头'); await move([240, 620]); await down([240, 620]) }
   const over = async (point, modifiers = 0) => { await move([point[0] - 2, point[1]], { ...held, modifiers }); await move(point, { ...held, modifiers }); return hint() }
   return run('targets', async () => {
     for (const [name, shapes, points] of rows) {
+      if (!stage(`连着什么：${name}`)) continue
       await open(shapes); for (const [x, y, id] of points) equal(await over([x, y]), id, `${name} ${x},${y}`)
       await press('Escape'); await up(points.at(-1).slice(0, 2))
     }
     for (const [name, shapes, point, end] of stops) {
+      if (!stage(`停在哪里：${name}`)) continue
       await open(shapes); equal(await over(point), 'b', `${name} 连上`); await up(point); await move(BLANK); const at = await tip()
       equal(at.every((value, i) => Math.abs(value - end[i]) < .6), true, `${name} 停在 ${at} 而不是 ${end}`)
       await shot(`targets-${{ 线条: 'line', 折线: 'zigzag', 三折: 'legs' }[name] || 'group'}`)
@@ -40,26 +45,72 @@ export async function targetsSmoke(target, output) {
     // #295 (legacy K03, N16): drawn from one member of a group to another, the arrow is in
     // the group, just above the higher one and under w, in the group above them, and under
     // z, above the group; and it is there while the end is still held.
-    const painted = () => evaluate("[...document.querySelectorAll('[data-shape-id]')].map(n => n.dataset.shapeId.replace('shape:', '')).filter(id => id !== 'g').map(id => id.length > 1 ? 'A' : id).join(' ')")
-    await load(...pair, geo('w', 720, 200, 100, 100), geo('z', 300, 330, 560, 60), group('g', 'b', 'c', 'w')); await camera(0, 0, 1); equal(await painted(), 'b c w z', '画之前')
-    await evaluate("document.querySelector('[data-creation-toolbar] [data-tool=arrow]').click()"); await flush()
-    await move([450, 250]); await down([450, 250]); await move([460, 254], held); await move([600, 250], held); await move([610, 250], held)
-    equal(await painted(), 'b c A w z', '拖着时箭头已经夹在 c 和 w 之间'); await up([610, 250]); equal(await painted(), 'b c A w z', '松手后箭头夹在 c 和 w 之间')
-    await shot('targets-layer'); await press('z', ['meta']); equal(await painted(), 'b c w z', '撤销一次箭头没了')
+    if (stage('从组里的一个画到另一个')) {
+      const painted = async () => (await ids()).split(' ').filter(id => id !== 'g').join(' ')
+      await load(...pair, geo('w', 720, 200, 100, 100), geo('z', 300, 330, 560, 60), group('g', 'b', 'c', 'w'))
+      await camera(0, 0, 1)
+      equal(await painted(), 'b c w z', '画之前')
+      await evaluate("document.querySelector('[data-creation-toolbar] [data-tool=arrow]').click()")
+      await flush()
+      await move([450, 250])
+      await down([450, 250])
+      await move([460, 254], held)
+      await move([600, 250], held)
+      await move([610, 250], held)
+      equal(await painted(), 'b c A w z', '拖着时箭头已经夹在 c 和 w 之间')
+      await up([610, 250])
+      equal(await painted(), 'b c A w z', '松手后箭头夹在 c 和 w 之间')
+      await shot('targets-layer')
+      await press('z', ['meta'])
+      equal(await painted(), 'b c w z', '撤销一次箭头没了')
+    }
     // Command and Control, pressed on the way and let go again; Option.
-    await open([big('b')]); equal(await over([450, 250]), 'b', '连着')
-    for (const [name, bit] of [['Meta', 4], ['Control', 2]]) { await key(name, true, bit); equal(await hint(), null, `按下 ${name}`); await key(name, false, 0); equal(await hint(), 'b', `放开 ${name}`) }
-    await key('Alt', true, 1); equal(await hint(), 'b', 'Option 还连着'); await key('Alt', false, 0); await press('Escape'); await up([450, 250])
+    if (stage('途中按 Command、Control、Option')) {
+      await open([big('b')])
+      equal(await over([450, 250]), 'b', '连着')
+      for (const [name, bit] of [['Meta', 4], ['Control', 2]]) {
+        await key(name, true, bit)
+        equal(await hint(), null, `按下 ${name}`)
+        await key(name, false, 0)
+        equal(await hint(), 'b', `放开 ${name}`)
+      }
+      await key('Alt', true, 1)
+      equal(await hint(), 'b', 'Option 还连着')
+      await key('Alt', false, 0)
+      await press('Escape')
+      await up([450, 250])
+    }
     // #298 (legacy N21): Option held as the end of the selected arrow is pressed copies the
     // whole arrow and moves the copy; pressed once the end is dragged, the end goes on.
-    const ids = () => evaluate("[...document.querySelectorAll('[data-shape-id]')].map(n => n.dataset.shapeId.replace('shape:', '')).map(id => id.length > 1 ? 'A' : id).join(' ')")
-    const near = async ([x, y]) => { const [a, b] = await tip(); return Math.hypot(a - x, b - y) < 3 }, alt = { ...held, modifiers: 1 }
-    await load(big('b'), arrow('x', 200, 620, 40, 0, { dash: 'solid', size: 'm' })); await camera(0, 0, 1); await click([220, 620]); equal((await selection())[0], ['x'], '选中箭头')
-    await key('Alt', true, 1); await move([240, 620], { modifiers: 1 }); await down([240, 620], { modifiers: 1 }); await move([246, 623], alt); await move([300, 660], alt); await up([300, 660], { modifiers: 1 }); await key('Alt', false, 0)
-    equal([await ids(), await near([240, 620]), (await selection())[0].length], ['b x A', true, 1], 'Option 按着按在端点上：复制整条，原来的不动')
-    await shot('targets-option-copy'); await press('z', ['meta']); equal([await ids(), (await selection())[0]], ['b x', ['x']], '撤销一次复制的没了')
-    await move([240, 620]); await down([240, 620]); await move([246, 623], held); await key('Alt', true, 1); await move([300, 660], alt); await up([300, 660], { modifiers: 1 }); await key('Alt', false, 0)
-    equal([await ids(), await near([300, 660])], ['b x', true], '拖着端点途中才按 Option：还是拖端点')
-    await apart(); equal(readings.length > 60, true, '读数够多')
+    if (stage('按着 Option 拖端点')) {
+      const near = async ([x, y]) => {
+        const [a, b] = await tip()
+        return Math.hypot(a - x, b - y) < 3
+      }
+      const alt = { ...held, modifiers: 1 }
+      await load(big('b'), arrow('x', 200, 620, 40, 0, { dash: 'solid', size: 'm' }))
+      await camera(0, 0, 1)
+      await click([220, 620])
+      equal((await selection())[0], ['x'], '选中箭头')
+      await key('Alt', true, 1)
+      await move([240, 620], { modifiers: 1 })
+      await down([240, 620], { modifiers: 1 })
+      await move([246, 623], alt)
+      await move([300, 660], alt)
+      await up([300, 660], { modifiers: 1 })
+      await key('Alt', false, 0)
+      equal([await ids(), await near([240, 620]), (await selection())[0].length], ['b x A', true, 1], 'Option 按着按在端点上：复制整条，原来的不动')
+      await shot('targets-option-copy')
+      await press('z', ['meta'])
+      equal([await ids(), (await selection())[0]], ['b x', ['x']], '撤销一次复制的没了')
+      await move([240, 620])
+      await down([240, 620])
+      await move([246, 623], held)
+      await key('Alt', true, 1)
+      await move([300, 660], alt)
+      await up([300, 660], { modifiers: 1 })
+      await key('Alt', false, 0)
+      equal([await ids(), await near([300, 660])], ['b x', true], '拖着端点途中才按 Option：还是拖端点')
+    }
   })
 }
