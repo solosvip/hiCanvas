@@ -73,8 +73,9 @@ async function add(it, [width, height]) {
     inside('faded-film', 'video', 5, 5, { w: 50, h: 28, ...film }),
     inside('faded-box', 'geo', 30, 10, { w: 50, h: 15, dash: 'solid', fill: 'fill', color: 'green' }),
     { type: 'update', id: 'shape:faded', changes: { opacity: .5 } },
-    // One with a link, and one a little lower that its top can be lined up with, and nothing else of it.
-    shape('linked', 'geo', width / 2 - 100, 270, { w: 24, h: 30, dash: 'solid', url: 'https://example.invalid/link' }),
+    // One with a link, longer than its link can be pressed, and one a little lower that its top can be lined up
+    // with, and nothing else of it.
+    shape('linked', 'geo', width / 2 - 120, 270, { w: 24, h: 60, dash: 'solid', url: 'https://example.invalid/link' }),
     shape('beside', 'geo', width / 2 + 40, 270 + lower * zoom, { w: 24, h: 21, dash: 'solid' }),
   ]
   const { revision } = await it.api(`/api/canvas${it.board}`)
@@ -162,9 +163,9 @@ async function iconEdges(it, shot) {
 async function guide(it) {
   const box = id => it.shell.evaluate(`const { left, top, right, height } = document.querySelector('[data-shape-id="shape:${id}"]').getBoundingClientRect()
     return { left, top, right, height }`)
-  const { left, top, right, height } = await box('linked'), beside = await box('beside'), held = { modifiers: ['command'] }
-  // By its edge at the left: it has no fill, and the link is at the other side.
-  const x = left + 1, y = top + height / 2, far = lower * zoom
+  const { top, right, height } = await box('linked'), beside = await box('beside'), held = { modifiers: ['command'] }
+  // By the foot of its edge: it has no fill, and higher up a press is on the link.
+  const x = right - 1, y = top + height - 5 * zoom, far = lower * zoom
   await it.shell.mouse('move', x, y)
   await it.shell.mouse('down', x, y)
   for (let step = 1; step <= 8; step++) {
