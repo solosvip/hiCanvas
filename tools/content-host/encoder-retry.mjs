@@ -2,7 +2,8 @@
 // just before and after. The film export check does such a sample over, in a new page, which asks afresh (the
 // export's library keeps a page's first answer). Only that answer is done over: any other failure, and a
 // machine that still has none after the last try, fail the check.
-const none = /is not supported in this environment|不支持 (H\.264 MP4|AAC 音频) ?编码|can(’|')t encode (H\.264 MP4|AAC audio)/
+const none = new RegExp(['is not supported in this environment', '不支持 (?:H\\.264 MP4|AAC 音频) ?编码', '腾不出编码器',
+  "can[’']t encode (?:H\\.264 MP4|AAC audio)", 'no encoder free'].join('|'))
 
 export const noEncoder = error => none.test(String(error?.message ?? error))
 

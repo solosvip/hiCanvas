@@ -159,6 +159,7 @@ export const appText = Object.freeze({
     printUnreadable: '打印画面无法读取。',
     // Exporting a film (src/filmExport.js, src/filmExportSession.js).
     filmVideoCodec: '当前浏览器不支持 H.264 MP4 编码，请使用支持 WebCodecs 的新版浏览器导出。',
+    filmEncoderBusy: '系统这会儿腾不出编码器，过一会儿再导出一次。',
     filmAudioCodec: '当前浏览器不支持 AAC 音频编码，无法导出带音乐的 MP4。', filmCancelled: '已取消影片导出。',
     filmSoundtrackInvalid: '影片音轨无效或时长不匹配。', filmSilent: '未获得影片音乐或音效，请重新生成包含完整 renderAudio 音轨的影片。',
     filmPageReloaded: '影片导出页已重新加载，请重新导出。', filmPageGone: '影片导出页已卸载。', filmPageNavigated: '影片导出页已导航，请重新导出。',

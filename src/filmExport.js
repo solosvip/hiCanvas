@@ -1,5 +1,6 @@
 import {filmAborted,openFilmExportSession} from './filmExportSession.js'
-import { AudioBufferSource, BufferTarget, CanvasSource, Mp4OutputFormat, Output, Quality, canEncodeAudio, canEncodeVideo } from 'mediabunny'
+import { saidOfEncoder, videoEncoderReady } from './filmEncoder.js'
+import { AudioBufferSource, BufferTarget, CanvasSource, Mp4OutputFormat, Output, Quality, canEncodeAudio } from 'mediabunny'
 import { legacyAudioScript, waitForFilmTask } from '../content-channel/index.js'
 import { COWART_FILM_FPS } from './filmTimeline.js'
 import { COWART_FILM_EXPORT_PIXEL_RATIO, filmExportDimensions } from './filmExportSize.js'
@@ -22,12 +23,10 @@ const cancelled = () => filmAborted('filmCancelled')
 export async function renderCowartFilmMp4({ html, width, height, duration, onProgress = () => {}, signal, taskTimeout = 15000, sourceUrl }) {
   if (!Number.isFinite(duration) || duration <= 0 || duration > 120) throw appFault('film', 'A film must be 1 to 120 seconds long.')
   const size = filmExportDimensions(width, height)
-  const videoQuality = new Quality({ bitrate: 5_000_000 * COWART_FILM_EXPORT_PIXEL_RATIO ** 2 })
+  const bitrate = 5_000_000 * COWART_FILM_EXPORT_PIXEL_RATIO ** 2, videoQuality = new Quality({ bitrate })
   const audioQuality = new Quality({ bitrate: 192_000 })
   let options = { signal, timeout: taskTimeout }
-  if (!await waitForFilmTask(() => canEncodeVideo('avc', { ...size, frameRate: COWART_FILM_FPS, quality: videoQuality }), options)) {
-    throw appError('filmVideoCodec')
-  }
+  await videoEncoderReady({ ...size, frameRate: COWART_FILM_FPS, bitrate }, options)
   if (!await waitForFilmTask(() => canEncodeAudio('aac', { numberOfChannels: 2, sampleRate: 48000, quality: audioQuality }), options)) {
     throw appError('filmAudioCodec')
   }
@@ -91,7 +90,7 @@ export async function renderCowartFilmMp4({ html, width, height, duration, onPro
   } catch (error) {
     if (output && output.state !== 'finalized') await output.cancel().catch(() => {})
     session?.check()
-    throw error
+    throw saidOfEncoder(error)
   } finally {
     try{videoSource?.close()}catch{/* Already closed. */}
     try{audioSource?.close()}catch{/* Already closed. */}
