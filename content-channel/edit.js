@@ -1,5 +1,6 @@
 import {createCowartHtmlDraftDomEditorSession,serializeCowartHtmlDraftDocument,COWART_DOM_EDITOR_HOVER_ATTRIBUTE,COWART_DOM_EDITOR_SELECTED_ATTRIBUTE,COWART_DOM_EDITOR_EDITABLE_ATTRIBUTE,COWART_DOM_EDITOR_ADDED_CONTENTEDITABLE_ATTRIBUTE} from './dom-editor.js'
 import {MAX_EDIT_HTML_BYTES,CONTENT_DEFAULT_MARK,cleanEditHtml} from './edit-protocol.js'
+import {writtenFonts} from './system-fonts.js'
 import {contentError,contentFault} from './words.js'
 
 // All DOM parsing stays in this instance's realm. Never ask the parent to parse
@@ -47,6 +48,12 @@ export async function createContentEditController(host,{instanceId,parentOrigin,
       if(root.hasAttribute(CONTENT_DEFAULT_MARK)){
         root.removeAttribute(CONTENT_DEFAULT_MARK)
         root.removeAttribute('lang')
+      }
+      // The page's font names go back to the author's spelling (#848), also before the pairing below.
+      for(const node of root.querySelectorAll('style'))if(writtenFonts(node.textContent)!==node.textContent)node.textContent=writtenFonts(node.textContent)
+      for(const node of root.querySelectorAll('[style],[font-family]'))for(const name of ['style','font-family']){
+        const value=node.getAttribute(name)
+        if(value!==null&&writtenFonts(value)!==value)node.setAttribute(name,writtenFonts(value))
       }
       for(const attribute of [COWART_DOM_EDITOR_HOVER_ATTRIBUTE,COWART_DOM_EDITOR_SELECTED_ATTRIBUTE,COWART_DOM_EDITOR_EDITABLE_ATTRIBUTE,COWART_DOM_EDITOR_ADDED_CONTENTEDITABLE_ATTRIBUTE])root.removeAttribute(attribute)
       restoreResources(original,root,parentOrigin)

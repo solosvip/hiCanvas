@@ -4,7 +4,7 @@ import { createServer } from 'node:http'
 import { randomBytes, timingSafeEqual } from 'node:crypto'
 import {readChannelAssets} from './content-channel-assets.mjs'
 import {createGistPublication} from './content-gist.mjs'
-import {contentDefaults} from './content-defaults.mjs'
+import {contentDefaults,shownFontsIn} from './content-defaults.mjs'
 import { serviceError } from './words.mjs'
 
 // Read-only, disposable publications; no canvas API, file system or network proxy.
@@ -76,7 +76,8 @@ export function createContentHost({now=Date.now,ttl=30*60*1000,maxHtmlBytes=5*10
       const script=`<script type="module" src="${source}"></script>`
       const original=document.bytes.toString('utf8')
       const first=script+contentDefaults(original,language)
-      const injected=/^\s*<!doctype[^>]*>/i.test(original)?original.replace(/^(\s*<!doctype[^>]*>)/i,'$1'+first):first+original
+      const shown=shownFontsIn(original,language)
+      const injected=/^\s*<!doctype[^>]*>/i.test(shown)?shown.replace(/^(\s*<!doctype[^>]*>)/i,'$1'+first):first+shown
       files.set(prepared.path,{...document,bytes:Buffer.from(injected)})
       }
       // User-content quota is unchanged. The finite bridge is shared host code.
