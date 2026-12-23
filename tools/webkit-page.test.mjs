@@ -403,12 +403,12 @@ test('调试命令：拖文件进来，在页面里放进 DataTransfer、发到�
     ['image/apng', 'image/jpeg', 'image/svg+xml', 'video/quicktime', 'text/plain', ''])
 })
 
-test('嵌入框权限里的 allow-presentation：WebKit 不认识、记成出错的那条不算（Chromium 认识它，什么也不说）；别的权限照算（#693）', () => {
+test('框的权限里写了浏览器不认识的词，记成的出错照算：嵌入框现在不写它了（#693）', () => {
   const fake = fakePage(), page = electronPage(fake), heard = []
   page.on('console-message', detail => heard.push(detail.message))
   const flag = name => `Error while parsing the 'sandbox' attribute: '${name}' is an invalid sandbox flag.`
   for (const name of ['allow-presentation', 'allow-everything']) fake.fire('console', { type: () => 'error', text: () => flag(name) })
-  assert.deepEqual(heard, [flag('allow-everything')])
+  assert.deepEqual(heard, [flag('allow-presentation'), flag('allow-everything')])
 })
 
 test('页面换页时被取消的本应用 /api/ 读取，WebKit 记成的出错不算；没在换页、别的来源、别的路径、别的话照算（#622）', () => {

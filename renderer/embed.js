@@ -2,7 +2,8 @@ import { createElement as h, useEffect, useRef, useState } from 'react'
 import { useValue } from '@tldraw/state-react'
 import { describeEmbed, embedAsCard, embedShadow, loadEmbedHtml, resolveExternalEmbed, EMBED_FRAME_ATTRIBUTES } from './embed-content.js'
 import { Bookmark } from './bookmark.js'
-import {loadGeneratedFrame,loadGistFrame} from './content-host.js'
+import {loadGeneratedFrame,loadGistFrame,embedRelayFrame} from './content-host.js'
+import {embedRelayed} from '../content-channel/index.js'
 import {resolveEmbedUrl} from '../model/index.js'
 import { useShadow } from './card-shadow.js'
 import { FilmBar } from './film-bar.js'
@@ -15,10 +16,26 @@ export function ContentPlaceholder({ shape, title, message, shadow }) {
 
 function InteractiveFrame({ shape, scene, interacting, frame, serviceId, title, shadow }) {
   const src = frame.src || frame.attributes.src
-  return h('iframe', { ...EMBED_FRAME_ATTRIBUTES, ...frame.attributes, key: src, src, 'data-embed-content': shape.id, 'data-external-service': serviceId, ...(interacting && { 'data-canvas-input-owner': 'embed' }), tabIndex: interacting ? 0 : -1, title,
-    onLoad: event => { if (event.currentTarget.isConnected) scene.onEmbedInput?.({ type: 'frame-load', id: shape.id, url: shape.props.url }) },
+  return h('iframe', { ...EMBED_FRAME_ATTRIBUTES, ...frame.attributes, key: frame.key ?? src, src,
+    'data-embed-content': shape.id, 'data-external-service': serviceId, ...(interacting && { 'data-canvas-input-owner': 'embed' }),
+    tabIndex: interacting ? 0 : -1, title,
+    onLoad: event => { if (src && event.currentTarget.isConnected) scene.onEmbedInput?.({ type: 'frame-load', id: shape.id, url: shape.props.url }) },
     onError: event => { if (event.currentTarget.isConnected) scene.onEmbedInput?.({ type: 'frame-error', id: shape.id, url: shape.props.url }) },
     width: shape.props.w, height: shape.props.h, style: { display: 'block', pointerEvents: interacting ? 'auto' : 'none', borderRadius: 'var(--radius-md)', boxShadow: shadow, background: 'var(--color-surface)' } })
+}
+
+// The address the frame of an outside page is to show: null for the page's own; for a player framed by a page
+// of the content host's (#781), that page's, and '' until the host has said where it is.
+function useRelayAddress(external) {
+  const relayed = external && embedRelayed(external.src) ? external.src : null
+  const [asked, setAsked] = useState(null)
+  useEffect(() => {
+    if (!relayed) return undefined
+    let current = true
+    embedRelayFrame(relayed).then(address => { if (current) setAsked({ source: relayed, address }) })
+    return () => { current = false }
+  }, [relayed])
+  return relayed && (asked?.source === relayed ? asked.address : '')
 }
 
 export function Embed({ shape, scene, theme }) {
@@ -38,6 +55,7 @@ export function Embed({ shape, scene, theme }) {
   const duration=Number(shape.meta?.cowartFilmDuration)
   const filmDuration=Number.isFinite(duration)&&duration>0?Math.min(120,Math.max(1,duration)):15
   const external = !source && !draft ? resolveExternalEmbed(shape.props.url) : null
+  const relay = useRelayAddress(external)
   const resolved = !source && !draft ? resolveEmbedUrl(shape.props.url) : null
   const gist = resolved?.mode === 'isolated-gist' ? resolved : null
   const loadKey = gist ? `gist:${gist.gistId}` : source
@@ -71,7 +89,9 @@ export function Embed({ shape, scene, theme }) {
     : h(ContentPlaceholder, { shape, title: 'GitHub Gist', message: current?.error ? say(current.error) : words.content.loading, shadow })
   if (embedAsCard(shape)) return h(Bookmark, { shape, scene, theme })
   if (!source && !draft) {
-    return h(InteractiveFrame, { shape, scene, interacting, frame: external, serviceId: external.service.id, title: external.service.name, shadow })
+    // One frame for one player, empty until its address is known: keyed on the player, not the address.
+    const frame = relay === null ? external : { ...external, key: external.src, src: relay || undefined }
+    return h(InteractiveFrame, { shape, scene, interacting, frame, serviceId: external.service.id, title: external.service.name, shadow })
   }
   const film = { film: kind === 'film', duration: filmDuration, muted: shape.meta?.cowartFilmMuted === true }
   // What stands for a page or a film not yet there casts no shadow, as the old one's.
