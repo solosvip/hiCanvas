@@ -8,6 +8,26 @@
         "/board/closed/active": "body",
         "/results/after/active": "body"
       }
+    },
+    {
+      "why": "画板名的上限比旧版宽 4px：新内核的苹方中黑每个汉字宽 2%，旧版正好放得下的十二个汉字会被截掉（#777）。名字到了上限时，后面的按钮跟着右移 4px",
+      "both": {
+        "/row/undo/0": 324,
+        "/row/board/rest/box/2": 220,
+        "/row/board/rest/placed/1/4": 148,
+        "/row/board/rest/placed/2/2": 192,
+        "/row/board/hovered/box/2": 220,
+        "/row/board/hovered/placed/1/4": 148,
+        "/row/board/hovered/placed/2/2": 192,
+        "/row/results/rest/box/0": 288,
+        "/row/results/hovered/box/0": 288,
+        "/board/trigger/box/2": 220,
+        "/board/trigger/placed/1/4": 148,
+        "/board/trigger/placed/2/2": 192,
+        "/board/closed/trigger/box/2": 220,
+        "/board/closed/trigger/placed/1/4": 148,
+        "/board/closed/trigger/placed/2/2": 192
+      }
     }
   ]
 }
