@@ -6,9 +6,6 @@
         "/looks/cannot/kids/1/6/color": "rgb(144, 144, 144)",
         "/looks/plays/kids/1/6/color": "rgb(144, 144, 144)",
         "/tabs/0/1/outline-color": "rgb(144, 144, 144)"
-      },
-      "light": {
-        "/looks/cannot/kids/1/6/background-color": "rgb(255, 255, 255)"
       }
     }
   ]
