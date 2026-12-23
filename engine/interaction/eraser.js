@@ -29,7 +29,7 @@ export function createEraserTool({ session, index, targets, read, change, report
     change({ mode, erasingIds: ids, eraser: gesture || tail ? describe(ids) : null })
   }
   function cancel() {
-    if (gesture && session.state.get().isGestureActive && !session.state.get().isSubmitting) session.cancelGesture()
+    if (gesture && session.state.get().isGestureActive) session.cancelGesture()
     gesture = tail = null; publish([], 'idle')
   }
   function down(input) {
@@ -62,7 +62,7 @@ export function createEraserTool({ session, index, targets, read, change, report
     if (!ids.length) { session.cancelGesture(); publish([], 'idle'); return }
     session.preview([{ type: 'delete', ids }])
     publish([], 'idle')
-    return session.commitGesture().catch(error => { tail = null; publish([], 'idle'); report(error); throw error })
+    return session.commitGesture().catch(error => { if (!gesture) { tail = null; publish([], 'idle') } report(error); throw error })
   }
   return { cancel, get needsFrame() { return Boolean(tail && (tail.points.length > 1 || tail.ended !== null)) },
     frame(time) { age(time); publish() },

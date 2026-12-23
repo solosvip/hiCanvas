@@ -22,7 +22,7 @@ export function createConnectionEditing(context) {
     const active = gesture; gesture = null
     if (!active) return
     context.snapping.clear()
-    if (session.state.get().isGestureActive && !session.state.get().isSubmitting) session.cancelGesture()
+    if (session.state.get().isGestureActive) session.cancelGesture()
     change({ mode: 'idle', handleCursor: null, bindingTargetId: null, needsFrame: false })
   }
   function preview(input) {

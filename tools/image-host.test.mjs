@@ -24,7 +24,11 @@ async function setup(t, mode = '') {
   t.after(() => { if (reader) Object.defineProperty(globalThis, 'FileReader', reader); else delete globalThis.FileReader })
   const saved = new Map(), errors = [], requests = [], decodedSources = [], snapshot = createCanvasSnapshot()
   let count = 0, state = { selectedIds: [], camera: { x: 0, y: 0, z: 1 } }, release
-  const session = await createEditorSession({ transport: memoryTransport(snapshot), actor: 'image-host' })
+  const transport = memoryTransport(snapshot), commit = transport.commit
+  let saveNow
+  const saving = new Promise(resolve => { saveNow = resolve })
+  if (mode === 'slow-save') transport.commit = async request => { await saving; return commit(request) }
+  const session = await createEditorSession({ transport, actor: 'image-host' })
   const interaction = { state: { get: () => state } }
   const gate = new Promise(resolve => { release = resolve })
   t.mock.method(globalThis, 'fetch', async (_url, options) => {
@@ -49,9 +53,9 @@ async function setup(t, mode = '') {
   })
   const samples = { ...rasterFiles, ...svgFiles, gif: { base64: animatedImage.split(',')[1], name: 'animated.gif', mimeType: 'image/gif' } }
   const files = keys => keys.map(key => new File([Buffer.from(samples[key].base64, 'base64')], samples[key].name, { type: samples[key].mimeType }))
-  t.after(() => { release(); upload.dispose(); session.dispose() })
+  t.after(() => { release(); saveNow(); upload.dispose(); session.dispose() })
   return {
-    upload, busy, errors, requests, decodedSources, saved, files, session, release,
+    upload, busy, errors, requests, decodedSources, saved, files, session, release, saveNow,
     select: () => { state = { ...state, selectedIds: ['shape:changed'] } },
     shapes: () => session.store.allRecords().filter(r => r.typeName === 'shape'),
   }
@@ -68,6 +72,20 @@ test('宿主上传六格式实际字节，专用用途，元数据交公共事�
   assert.ok(f.requests.every(request => request.purpose === 'file-import'))
   assert.match(f.errors[0], /过滤/)
   await f.session.undo(); assert.equal(f.shapes().length, 0)
+})
+// The service checks the files against the board it has (#805): what is still being saved goes first.
+test('上一步还没存完时放进图片：等它存完再上传，不丢不报错', async t => {
+  const f = await setup(t, 'slow-save')
+  f.session.beginGesture()
+  f.session.preview([{ type: 'create_shape', id: 'shape:drawn', shapeType: 'geo' }])
+  const drawn = f.session.commitGesture()
+  const imported = f.upload.importFiles(f.files(['png']), { x: 100, y: 100 })
+  for (let step = 0; step < 20; step++) await turn()
+  assert.equal(f.requests.length, 0, '等着')
+  f.saveNow()
+  await drawn
+  assert.equal(await imported, true)
+  assert.deepEqual([f.shapes().length, f.errors], [2, []])
 })
 // Dropped again while a batch uploads: the next waits for it and its clean-up (#324) and is not
 // lost (#400); busy from the first until the last is on the board.

@@ -8,14 +8,54 @@ import { editError } from '../words.js'
 export function createStyleSession({ read, change, targets, session, report, textEditing, creation }) {
   let disposed = false
   change({ styles: freezeStyles({ next: { ...initialStyles } }) })
-  const adopt = values => {
+  // How many choices have been made, and the latest one of each style. A style chosen along with a
+  // save is shown as the next shape's at once; `out` keeps, while such saves are not answered, the
+  // value it stands at should they all fail.
+  let made = 0
+  const touched = new Map(), out = new Map()
+  const show = (values, also) => {
     if (disposed) return
     const changedGeo = Object.hasOwn(values, 'geo') && values.geo !== read().styles.next.geo
-    change({ styles: freezeStyles({ next: { ...read().styles.next, ...values } }), lastError: null })
+    change({ styles: freezeStyles({ next: { ...read().styles.next, ...values } }), ...also })
     if (changedGeo && read().toolId === 'geo') creation.toolChanged('geo')
   }
+  // Chosen outright: nothing still out can take it back.
+  const adopt = values => {
+    if (disposed) return
+    made += 1
+    for (const key of Object.keys(values)) { touched.set(key, made); out.delete(key) }
+    show(values, { lastError: null })
+  }
+  function adoptWith(values, saved) {
+    const nth = ++made, keys = Object.keys(values)
+    for (const key of keys) {
+      touched.set(key, nth)
+      if (!out.has(key)) out.set(key, { stands: read().styles.next[key], since: nth })
+    }
+    show(values, { lastError: null })
+    saved.then(() => {
+      for (const key of keys) {
+        const held = out.get(key)
+        if (held && held.since <= nth) held.stands = values[key]
+        if (touched.get(key) === nth) out.delete(key)
+      }
+    }, () => {
+      const back = keys.filter(key => touched.get(key) === nth && out.has(key))
+      show(Object.fromEntries(back.map(key => [key, out.get(key).stands])))
+      for (const key of back) out.delete(key)
+    })
+  }
+  // Styles to take once a save lands, taken from now: whatever is chosen meanwhile wins.
+  const adoptLater = values => {
+    const from = made
+    return () => {
+      const still = Object.entries(values).filter(([key]) => !(touched.get(key) > from))
+      for (const [key] of still) out.delete(key)
+      show(Object.fromEntries(still))
+    }
+  }
   function blocked() {
-    if (session.state.get().isSubmitting) return 'submitting'
+    if (session.state.get().isBlocked) return 'submitting'
     if (read().croppingId) return 'cropping'
     if (read().textEditing) return null
     if (textOwnsFocus(read().inputContext)) return 'text-editing'
@@ -40,12 +80,14 @@ export function createStyleSession({ read, change, targets, session, report, tex
     try {
       session.beginGesture(); ownsGesture = true
       session.preview(plan.commands)
-      const reply = await session.commitGesture()
-      adopt(plan.adopted)
+      const saved = session.commitGesture()
+      adoptWith(plan.adopted, saved)
+      const reply = await saved
       return { status: 'applied', reply }
     } catch (error) {
-      if (ownsGesture && session.state.get().isGestureActive && !session.state.get().isSubmitting) session.cancelGesture()
-      if (!disposed) { change({ selectedIds }); report(error) }
+      if (ownsGesture && session.state.get().isGestureActive) session.cancelGesture()
+      // Chosen as before, unless something else has been chosen since.
+      if (!disposed) { if (read().selectedIds.every(id => selectedIds.includes(id))) change({ selectedIds }); report(error) }
       throw error
     }
   }
@@ -79,7 +121,7 @@ export function createStyleSession({ read, change, targets, session, report, tex
       const binding = findCanvasShortcut('style', input)
       return binding ? { handled: true, result: set(binding.patch) } : { handled: false }
     },
-    adopt,
+    adopt, adoptLater,
     dispose() { disposed = true },
   }
 }

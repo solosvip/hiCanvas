@@ -128,7 +128,19 @@ test('裁剪中转到一半：别的手柄、按键、工具、远端锁定和�
   await turning(async b => { await b.remote({ isLocked: true }); assert.equal(b.state().croppingId, null); b.drag(340, 140); await b.release(340, 140); assert.deepEqual([b.shape().rotation, b.commits.length, b.state().mode, b.session.state.get().isGestureActive], [0, 0, 'idle', false], '锁定'); await b.remote({ isLocked: false }); b.crop(); b.press(300, 200); b.drag(320, 212); await b.release(320, 212); assert.equal(b.commits.length, 1) })
   await turning(async b => { await b.remote({ x: 500 }); assert.throws(() => b.drag(340, 140), error => error.code === 'conflict'); assert.deepEqual([b.shape().x, b.shape().rotation, b.commits.length], [500, 0, 0], '远端移走') })
   await board([picture()], async b => { b.press(500, 280); b.drag(470, 280); await b.remote({ isLocked: true }); b.drag(460, 280); assert.deepEqual([b.session.state.get().isGestureActive, b.state().mode, b.commits.length], [false, 'idle', 0], '裁到一半被锁定') })
-  await board([picture()], async b => { b.press(400, 280); b.drag(410, 290); const resume = b.hold(), saving = b.release(410, 290); b.press(290, 190); b.drag(330, 150); assert.equal(b.shape().rotation, 0, '保存时不转'); resume(); await saving; assert.equal(b.state().mode, 'cropping') })
+  await board([picture()], async b => {
+    b.press(400, 280)
+    b.drag(410, 290)
+    const resume = b.hold(), saving = b.release(410, 290)
+    b.press(290, 190)
+    b.drag(330, 150)
+    assert.notEqual(b.shape().rotation, 0, '保存中接着转')
+    const next = b.release(330, 150)
+    resume()
+    await saving
+    await next
+    assert.deepEqual([b.commits.length, b.state().mode], [2, 'cropping'])
+  })
 })
 
 test('按住 Command：角外的旋转区当成没在裁剪，框选；角和边照样裁剪；和选中时 Command 按旋转区一样', async () => {

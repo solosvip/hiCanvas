@@ -14,7 +14,7 @@ export const mediaImportWaits = state => Boolean(state.textEditing || state.imag
 
 export function createMediaImport({ session, interaction, pageId }) {
   if (!session?.store || !interaction?.state || !pageId) throw editFault('media', 'Media import needs a session, an interaction and a page.')
-  const blocked = state => session.state.get().isSubmitting || session.state.get().isGestureActive || mediaImportWaits(state)
+  const blocked = state => session.state.get().isBlocked || session.state.get().isGestureActive || mediaImportWaits(state)
   return Object.freeze({
     begin({ point, replaceId = null }) {
       if (!point || ![point.x, point.y].every(Number.isFinite)) throw editFault('media', 'Where media lands needs finite coordinates.')

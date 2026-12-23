@@ -16,7 +16,7 @@ export function createAnnotationTool(context) {
   function cancel() {
     const current = gesture; gesture = null
     if (current) {
-      if (session.state.get().isGestureActive && !session.state.get().isSubmitting) session.cancelGesture()
+      if (session.state.get().isGestureActive) session.cancelGesture()
       change({ mode: 'idle', selectedIds: current.before })
     }
     source = 'canvas'; context.creation.endToolbar()
