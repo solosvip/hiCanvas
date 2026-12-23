@@ -8,6 +8,7 @@ import { shellBoard } from './shell-board.mjs'
 import { assertMenu } from './shell-menu.mjs'
 import { assertLines } from './shell-lines.mjs'
 import { assertRing } from './shell-ring.mjs'
+import { assertArrowHint } from './shell-arrows.mjs'
 import { checkUnsaved, refusableSaves } from './shell-unsaved.mjs'
 import { attackServer, writeAttackFiles } from '../content-host/attack-pages.mjs'
 import { desktopWords } from '../../desktop/words.mjs'
@@ -82,6 +83,7 @@ try {
   writeFileSync(join(output, 'opened.png'), (await shell.snapshot()).png)
   report.text = await assertLines(shell)
   report.ring = await assertRing(shell)
+  report.arrows = await assertArrowHint(shell)
 
   // The page's bridge to the shell, `window.hiCanvasDesktop`: the names, the
   // Skill as the shell set it up, and a frame inside the page refused. Two more, the shell's own, which
