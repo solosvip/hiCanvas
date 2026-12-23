@@ -13,6 +13,7 @@ import { videoSteps } from './shell-video-seek.mjs'
 import { sharpSteps } from './shell-sharp-steps.mjs'
 import { savingSteps } from './shell-saving-steps.mjs'
 import { unsavedSteps } from './shell-unsaved.mjs'
+import { heldExports, exportSteps } from './shell-export-steps.mjs'
 
 // #621: the Swift shell itself (desktop/mac), started as the person starts it and worked as they work
 // it, under its control port (tools/shell-control.mjs), on synthetic boards (./shell-board.mjs); the
@@ -32,6 +33,7 @@ const parts = {
   playing: { steps: videoSteps('playing') },
   // Its window has to be seen: in the cloud only, never over what someone is doing.
   sharp: { steps: sharpSteps, seen: true },
+  exporting: { steps: it => exportSteps(held)(it) },
   // The last two leave the app with no window, and ended.
   unsaved: { steps: unsavedSteps },
   saving: { steps: savingSteps, anew: true },
@@ -45,8 +47,10 @@ if (!process.env.GITHUB_ACTIONS && chosen.some(name => parts[name].seen)) {
 }
 
 const seconds = since => Math.round((performance.now() - since) / 100) / 10
-const saves = awkwardSaves(), port = Number(process.env.HICANVAS_SHELL_PORT || 43472), report = {}
-const it = await shellBoard({ name: 'shell-check', run: chosen.join('-'), port, title: '合成外壳检查', first: saves.first })
+const held = heldExports(), saves = awkwardSaves(), port = Number(process.env.HICANVAS_SHELL_PORT || 43472), report = {}
+// What the board's server asks first: the saves' trouble, then the exports held.
+const first = (request, response, next) => saves.first(request, response, () => held.first(request, response, next))
+const it = await shellBoard({ name: 'shell-check', run: chosen.join('-'), port, title: '合成外壳检查', first })
 console.log(`NATIVE-CASE shell 服务和画板备好 ${seconds(0)} 秒`)
 try {
   for (const name of chosen) {
