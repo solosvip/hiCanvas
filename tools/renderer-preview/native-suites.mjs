@@ -1,43 +1,51 @@
-import { focusSmoke } from './focus-smoke.mjs'
-import { prepareSlidesProbe, slidesSmoke } from './slides-smoke.mjs'
-import { frameSmoke } from './frame-smoke.mjs'
-import { prepareVideoProbe, videoSmoke } from './video-smoke.mjs'
-import { videoFramesSmoke } from './video-frames-smoke.mjs'
-import { mediaCleanupSmoke } from './media-cleanup-smoke.mjs'
-import { bandsSmoke } from './bands-smoke.mjs'
-import { imageImportSmoke, prepareImageProbe } from './image-smoke.mjs'
-import { svgImportSmoke, svgSecuritySmoke } from './svg-smoke.mjs'
-import { snappingSmoke } from './snapping-smoke.mjs'
-import { noteSmoke } from './note-smoke.mjs'
-import { connectionSmoke } from './connection-smoke.mjs'
-import { targetsSmoke } from './targets-smoke.mjs'
-import { placesSmoke } from './places-smoke.mjs'
-import { elbowSmoke } from './elbow-smoke.mjs'
-import { textEditingSmoke } from './text-editing-smoke.mjs'
-import { richTextSmoke } from './rich-text-smoke.mjs'
-import { prepareTextFormatProbe, textFormatSmoke } from './text-format-smoke.mjs'
-import { reclickSmoke } from './reclick-smoke.mjs'
-import { typingPressSmoke } from './typing-press-smoke.mjs'
-import { commandSmoke } from './command-smoke.mjs'
-import { themeSmoke } from './theme-smoke.mjs'
-import { detailsSmoke } from './details-smoke.mjs'
-import { hintsSmoke } from './hints-smoke.mjs'
-import { cropSmoke } from './crop-smoke.mjs'
-import { outlinesSmoke } from './outlines-smoke.mjs'
-import { actionsSmoke } from './actions-smoke.mjs'
-import { duplicateSmoke } from './duplicate-smoke.mjs'
-import { laserSmoke } from './laser-smoke.mjs'
-import { eraserSmoke } from './eraser-smoke.mjs'
-import { drawSmoke } from './draw-smoke.mjs'
-import { creationSmoke } from './creation-smoke.mjs'
-import { selectionSemanticsSmoke } from './selection-semantics-smoke.mjs'
-import { selectionContextSmoke } from './selection-context-smoke.mjs'
-import { pickSmoke } from './pick-smoke.mjs'
-import { keyboardSmoke } from './keyboard-smoke.mjs'
-import { minimapSmoke } from './minimap-smoke.mjs'
-import { handleSmoke } from './handle-smoke.mjs'
-import { cameraSmoke } from './camera-smoke.mjs'
-import { bookmarkMediaSmoke, prepareBookmarkMediaProbe } from './bookmark-media-smoke.mjs'
+// Each suite's steps are read when they run, not with the table: a check runs one suite of forty (#906).
+const later = (read, name) => async (...given) => (await read())[name](...given)
+const focusSmoke = later(() => import('./focus-smoke.mjs'), 'focusSmoke')
+const prepareSlidesProbe = later(() => import('./slides-smoke.mjs'), 'prepareSlidesProbe')
+const slidesSmoke = later(() => import('./slides-smoke.mjs'), 'slidesSmoke')
+const frameSmoke = later(() => import('./frame-smoke.mjs'), 'frameSmoke')
+const prepareVideoProbe = later(() => import('./video-smoke.mjs'), 'prepareVideoProbe')
+const videoSmoke = later(() => import('./video-smoke.mjs'), 'videoSmoke')
+const videoFramesSmoke = later(() => import('./video-frames-smoke.mjs'), 'videoFramesSmoke')
+const mediaCleanupSmoke = later(() => import('./media-cleanup-smoke.mjs'), 'mediaCleanupSmoke')
+const bandsSmoke = later(() => import('./bands-smoke.mjs'), 'bandsSmoke')
+const imageImportSmoke = later(() => import('./image-smoke.mjs'), 'imageImportSmoke')
+const prepareImageProbe = later(() => import('./image-smoke.mjs'), 'prepareImageProbe')
+const svgImportSmoke = later(() => import('./svg-smoke.mjs'), 'svgImportSmoke')
+const svgSecuritySmoke = later(() => import('./svg-smoke.mjs'), 'svgSecuritySmoke')
+const snappingSmoke = later(() => import('./snapping-smoke.mjs'), 'snappingSmoke')
+const noteSmoke = later(() => import('./note-smoke.mjs'), 'noteSmoke')
+const connectionSmoke = later(() => import('./connection-smoke.mjs'), 'connectionSmoke')
+const targetsSmoke = later(() => import('./targets-smoke.mjs'), 'targetsSmoke')
+const placesSmoke = later(() => import('./places-smoke.mjs'), 'placesSmoke')
+const elbowSmoke = later(() => import('./elbow-smoke.mjs'), 'elbowSmoke')
+const textEditingSmoke = later(() => import('./text-editing-smoke.mjs'), 'textEditingSmoke')
+const richTextSmoke = later(() => import('./rich-text-smoke.mjs'), 'richTextSmoke')
+const prepareTextFormatProbe = later(() => import('./text-format-smoke.mjs'), 'prepareTextFormatProbe')
+const textFormatSmoke = later(() => import('./text-format-smoke.mjs'), 'textFormatSmoke')
+const reclickSmoke = later(() => import('./reclick-smoke.mjs'), 'reclickSmoke')
+const typingPressSmoke = later(() => import('./typing-press-smoke.mjs'), 'typingPressSmoke')
+const commandSmoke = later(() => import('./command-smoke.mjs'), 'commandSmoke')
+const themeSmoke = later(() => import('./theme-smoke.mjs'), 'themeSmoke')
+const detailsSmoke = later(() => import('./details-smoke.mjs'), 'detailsSmoke')
+const hintsSmoke = later(() => import('./hints-smoke.mjs'), 'hintsSmoke')
+const cropSmoke = later(() => import('./crop-smoke.mjs'), 'cropSmoke')
+const outlinesSmoke = later(() => import('./outlines-smoke.mjs'), 'outlinesSmoke')
+const actionsSmoke = later(() => import('./actions-smoke.mjs'), 'actionsSmoke')
+const duplicateSmoke = later(() => import('./duplicate-smoke.mjs'), 'duplicateSmoke')
+const laserSmoke = later(() => import('./laser-smoke.mjs'), 'laserSmoke')
+const eraserSmoke = later(() => import('./eraser-smoke.mjs'), 'eraserSmoke')
+const drawSmoke = later(() => import('./draw-smoke.mjs'), 'drawSmoke')
+const creationSmoke = later(() => import('./creation-smoke.mjs'), 'creationSmoke')
+const selectionSemanticsSmoke = later(() => import('./selection-semantics-smoke.mjs'), 'selectionSemanticsSmoke')
+const selectionContextSmoke = later(() => import('./selection-context-smoke.mjs'), 'selectionContextSmoke')
+const pickSmoke = later(() => import('./pick-smoke.mjs'), 'pickSmoke')
+const keyboardSmoke = later(() => import('./keyboard-smoke.mjs'), 'keyboardSmoke')
+const minimapSmoke = later(() => import('./minimap-smoke.mjs'), 'minimapSmoke')
+const handleSmoke = later(() => import('./handle-smoke.mjs'), 'handleSmoke')
+const cameraSmoke = later(() => import('./camera-smoke.mjs'), 'cameraSmoke')
+const bookmarkMediaSmoke = later(() => import('./bookmark-media-smoke.mjs'), 'bookmarkMediaSmoke')
+const prepareBookmarkMediaProbe = later(() => import('./bookmark-media-smoke.mjs'), 'prepareBookmarkMediaProbe')
 
 const sample = (key, run, args = () => []) => ({
   [key]: context => run(context.window, context.manifest.output, ...args(context)),

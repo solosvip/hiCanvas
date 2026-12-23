@@ -6,6 +6,7 @@ import { createFixture } from './perf/fixture.mjs'
 import {createContentRoutes} from '../server/content-routes.mjs'
 import { requireLocalRequest, requireLocalRead } from '../server/local-request.mjs'
 import { listen, pageAnswers, shut } from './page-server.mjs'
+import { geometryFixture } from './renderer-preview/geometry-fixture.mjs'
 import { fontWarningPath, takeFontWarning } from './renderer-preview/font-warning.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
@@ -46,14 +47,6 @@ function previewRoutes(fixtures, content) {
   }
 }
 
-// Test-only geometry registration: prove that a geometry provider alone never opts a new type into
-// drawing. Production modules remain untouched.
-function withGeometryFixture(source) {
-  const anchor = 'const geometryByType = Object.freeze({'
-  if (!source.includes(anchor)) throw new Error('合成几何注册入口已变化，请更新绘制分派守卫。')
-  return source.replace(anchor, anchor + '\n  synthetic_geometry_only: boxType(stored),')
-}
-
 // watch: false is for automated runs. A merge pipeline rebases files seconds before the run, and
 // macOS can report those writes late; a watching server then reloads the page under test
 // mid-assertion (#123 smoke). They get `page` bundled as it is when they start, and no Vite (page-server.mjs).
@@ -67,7 +60,7 @@ export async function startRendererPreview({ port = 0, geometryFixtures = false,
     if (watch) {
       vite = await (await import('./renderer-preview/live-modules.mjs')).liveModules(root, http, 'renderer')
       rest = vite.middlewares
-    } else rest = await pageAnswers(root, page, { change: geometryFixtures ? { 'renderer/bounds.js': withGeometryFixture } : {} })
+    } else rest = await pageAnswers(root, page, { change: geometryFixtures ? geometryFixture : {} })
   } catch (error) { http.close(); await content.close(); throw error }
   return { url, async close() { await vite?.close(); await content.close(); await shut(http) } }
 }

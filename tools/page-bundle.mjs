@@ -76,7 +76,8 @@ export async function bundlePage(root, page, { change = {}, define = {}, also = 
 }
 
 // The same, bundled once for all the checks of one run (#883): the first to need a page writes its bundle in `folder`,
-// which the runner empties before it starts any (run-native-checks.mjs), and the others take it from there.
+// which the runner empties before it starts any (run-native-checks.mjs), and the others take it from there. A cloud machine
+// has the ones most checks open written there before (bundle-ahead.mjs, #906).
 export async function sharedBundle(root, page, given = {}, { folder = process.env.HICANVAS_PAGE_BUNDLES, wait = 30000 } = {}) {
   if (!folder) return bundlePage(root, page, given)
   const name = join(folder, [page, ...Object.keys(given.change ?? {})].join('+').replaceAll('/', '~')), written = `${name}.json`

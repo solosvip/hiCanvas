@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { partFolder } from './native-part.mjs'
 import { startInteractionPreview } from './service.mjs'
-import { runWebKitSuite } from './webkit-suite.mjs'
+import { runWebKitSuite } from './webkit-process.mjs'
 
 // Selection actions with native keys and pointer, in WebKit (#622).
 const root = fileURLToPath(new URL('../../', import.meta.url)), output = partFolder(join(root, '.scratch/actions-smoke'))

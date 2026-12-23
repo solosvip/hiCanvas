@@ -1,6 +1,6 @@
 // The checks of the shared suite table (native-suites.mjs) in WebKit (#622, ADR 0025). Run as a
 // script, it runs the suite one manifest names, with a WebKit page standing in for each window; a
-// check starts it with runWebKitSuite. A manifest that names none refuses to run.
+// check starts it with runWebKitSuite (webkit-process.mjs). A manifest that names none refuses to run.
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -9,7 +9,6 @@ import { resolveEmbedUrl } from '../../model/index.js'
 import { externalSamples } from './external-samples.js'
 import { selectNativeSuite } from './native-suites.mjs'
 import { runNativeSuite } from './native-suite-runner.mjs'
-import { runWebKitProcess } from './webkit-process.mjs'
 import { prepareNodeTextLayout } from '../../server/text-layout.mjs'
 import { EMBED_RELAY_HOST } from '../../content-channel/index.js'
 
@@ -30,9 +29,6 @@ function providerFrame(request, page) {
     return null
   }
 }
-
-// Runs the suite `manifest` (a file) names in its own process to its end: its exit code.
-export const runWebKitSuite = (manifest, options) => runWebKitProcess(here, manifest, options)
 
 // A window of the checks: 1280 by 800, its own storage, no permissions (WebKit gives
 // none unless asked), requests only to the preview and what it serves, and what goes wrong in its

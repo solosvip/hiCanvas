@@ -12,13 +12,19 @@
 //
 // Unpacking and setting up the 190 packages still takes each machine 20 seconds to two minutes (#883).
 // So what the installation put on a machine, the browser included, is kept as one archive in the folder
-// WEBKIT_ARCHIVE names, for machines of the very same image: put back, it takes seconds.
+// WEBKIT_ARCHIVE names, for machines of the very same image: put back, it takes seconds. The browser is opened
+// once before it is packed, so that what its libraries find out as they start comes along (#906).
+//   node tools/install-webkit.mjs           installs it, and packs it where WEBKIT_ARCHIVE names a folder
+//   node tools/install-webkit.mjs --back    puts back what was kept, beside the machine's other preparations: the step's
+//                                           output `ready` says whether the browser opened (#906)
 import { execFileSync, spawnSync } from 'node:child_process'
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { launchWebKit } from './webkit-page.mjs'
 
+const here = fileURLToPath(import.meta.url)
 const APT_ARCHIVE = '/var/cache/apt/archives'
 
 // `apt-cache policy` lists each source it read, e.g.
@@ -87,26 +93,46 @@ function keepDebs(dir) {
 }
 
 // The files an installation wrote under `folders`, for find: those whose entry changed after `since` was written.
-// Their own dates say nothing, as dpkg keeps the ones they were packed with.
-export const installedFiles = (since, folders) => [...folders, '-cnewer', since, '(', '-type', 'f', '-o', '-type', 'l', ')', '-print0']
-// Where the libraries, their settings, the fonts' index and the browser go.
-const installedIn = () => ['/etc', '/usr', '/var/cache/fontconfig', join(homedir(), '.cache/ms-playwright')]
+// Their own dates say nothing, as dpkg keeps the ones they were packed with. The folders they are in come along by
+// themselves, for their dates: the fonts' index holds only while a folder of fonts has the one it was made at (#906).
+// `never`: a folder no package writes in, passed over.
+export const installedFiles = (since, folders, never = '/usr/local') =>
+  [...folders, '-path', never, '-prune', '-o', '-cnewer', since, '(', '-type', 'f', '-o', '-type', 'l', '-o', '-type', 'd', ')', '-print0']
+// Where the libraries, their settings, the fonts' index, the browser and what it keeps beside itself go. Not /usr/local,
+// where a cloud machine has large tools of its own.
+const installedIn = () => ['/etc', '/usr', '/var/cache/fontconfig', join(homedir(), '.cache')]
 const packed = dir => join(dir, 'webkit.tar.zst')
 const tar = (...args) => ['tar', '--use-compress-program=zstd -T0', '--absolute-names', ...args]
 
-function pack(dir, since) {
-  const files = execFileSync('sudo', ['find', ...installedFiles(since, installedIn())], { maxBuffer: 64 * 1024 * 1024 })
+function packInto(dir, since) {
+  const files = timed('找出装了哪些文件', () => execFileSync('sudo', ['find', ...installedFiles(since, installedIn())], { maxBuffer: 64 * 1024 * 1024 }))
   const all = tar('--null', '--no-recursion', '--files-from=-', '--create', '--file', packed(dir))
   execFileSync('sudo', all, { input: files, stdio: ['pipe', 'inherit', 'inherit'] })
 }
 
-// Whether the browser opens from the archive put back: one that is missing something is as good as none, and
-// everything is installed as if there were no archive.
-function unpack(dir) {
-  if (!existsSync(packed(dir))) return false
-  try { execFileSync('sudo', tar('--extract', '--file', packed(dir)), { stdio: 'inherit' }) } catch { return false }
-  const open = "require('playwright-core').webkit.launch().then(browser => browser.close())"
-  return spawnSync(process.execPath, ['-e', open], { stdio: 'inherit', timeout: 60000 }).status === 0
+// Opens the browser as a check does, with words in the system's fonts and a video: its libraries look up what the
+// machine has, and keep it beside the browser (webkit-page.mjs).
+async function open() {
+  const browser = await launchWebKit()
+  try {
+    const page = await browser.newPage()
+    const words = ['system-ui', 'serif', 'monospace', 'cursive'].map(font => `<p style="font-family:${font}">Aa 天あｱ한😀。<b>Bb</b> <i>Ii</i></p>`)
+    await page.setContent(`${words.join('')}<video controls></video>`)
+    await page.evaluate(() => document.querySelector('video').canPlayType('video/mp4; codecs="avc1.42E01E"'))
+    await page.screenshot()
+  } finally { await browser.close() }
+}
+const opens = () => spawnSync(process.execPath, [here, '--open'], { stdio: 'inherit', timeout: 60000 }).status === 0
+
+// Whether the browser opens from what was kept: one that is missing something is as good as none, and everything is
+// installed as if nothing had been. On a Mac the browser's own folder is kept, and is in its place already.
+const extract = file => execFileSync('sudo', tar('--extract', '--file', file), { stdio: 'inherit' })
+export function putBack({ linux, dir, unpack = extract, open = opens }) {
+  if (linux) {
+    if (!dir || !existsSync(packed(dir))) return false
+    try { unpack(packed(dir)) } catch { return false }
+  }
+  return open()
 }
 
 // Each part's seconds go in the log, so a slow install shows which part was slow (#679).
@@ -121,11 +147,16 @@ function timed(name, work) {
 
 function main() {
   const linux = process.platform === 'linux', archive = linux && process.env.WEBKIT_ARCHIVE
-  if (archive) {
-    if (timed('解开上次装好的', () => unpack(archive))) return
-    mkdirSync(archive, { recursive: true })
+  if (process.argv[2] === '--back') {
+    const ready = timed('放回上次装好的', () => putBack({ linux, dir: archive }))
+    if (!ready) console.log('上次装好的打不开，要重装')
+    if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `ready=${ready}\n`)
+    return
   }
-  const since = archive && join(archive, 'before')
+  // One that was put back and did not open is not packed again: GitHub keeps the first under a name.
+  const pack = archive && !existsSync(packed(archive))
+  if (pack) mkdirSync(archive, { recursive: true })
+  const since = pack && join(archive, 'before')
   if (since) writeFileSync(since, '')
   if (linux) {
     timed('停用用不上的软件源', setAsideUnused)
@@ -142,7 +173,13 @@ function main() {
   // Playwright updates apt's lists again before it installs the libraries.
   timed(linux ? '装系统库和 WebKit' : '装 WebKit', () => execFileSync(process.execPath, playwrightArgs(linux), { stdio: 'inherit' }))
   if (debCache) timed('存下系统库', () => keepDebs(debCache))
-  if (archive) timed('打包装好的', () => pack(archive, since))
+  if (pack) {
+    timed('打开一次', opens)
+    timed('打包装好的', () => packInto(archive, since))
+  }
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) main()
+if (process.argv[1] === here) {
+  if (process.argv[2] === '--open') await open()
+  else main()
+}

@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto'
 import { channel } from 'node:diagnostics_channel'
 import { startInteractionPreview } from './service.mjs'
 import { partFolder } from './native-part.mjs'
-import { runWebKitSuite } from './webkit-suite.mjs'
+import { runWebKitSuite } from './webkit-process.mjs'
 
 const root = fileURLToPath(new URL('../../', import.meta.url))
 async function runFlattenSmoke({ port = Number(process.env.HICANVAS_FLATTEN_PORT || 43392) } = {}) {

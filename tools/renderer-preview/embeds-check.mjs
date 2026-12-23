@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { partFolder } from './native-part.mjs'
 import { startInteractionPreview } from './service.mjs'
-import { runWebKitSuite } from './webkit-suite.mjs'
+import { runWebKitSuite } from './webkit-process.mjs'
 
 // In WebKit (#622, #717): the shared suite's embeds walk, in a Node process of its own (webkit-suite.mjs).
 const root = fileURLToPath(new URL('../../', import.meta.url)), base = partFolder(join(root, '.scratch/embeds-smoke'))

@@ -25,8 +25,8 @@ function owned(pid, runner) {
 export function createTestWatchdog(env = process.env) {
   const limits = watchdogLimits(env), directory = mkdtempSync(join(tmpdir(), 'hicanvas-watch-'))
   // `stuck`: test files killed after all their tests ran, for run-tests.mjs to run again.
-  const known = new Map(), failures = [], stuck = []
-  let slowest = null, runner, timer
+  const known = new Map(), failures = [], stuck = [], times = []
+  let runner, timer
   // 时间取标记文件的修改时间：很快结束的文件在两次轮询之间就退出了，也能算进最慢文件。
   function scan() {
     let names
@@ -43,7 +43,7 @@ export function createTestWatchdog(env = process.env) {
       } catch (error) { if (error.code === 'ENOENT') continue; throw error }
       if (!alive(pid)) {
         const elapsed = (info.exit ?? Date.now()) - info.start
-        if (pid !== runner && elapsed > (slowest?.elapsed ?? -1)) slowest = { file: info.file, elapsed }
+        if (pid !== runner) times.push({ file: info.file, seconds: Math.round(elapsed / 100) / 10 })
         rmSync(path, { force: true }); rmSync(exitPath, { force: true }); known.delete(pid)
         continue
       }
@@ -65,8 +65,8 @@ export function createTestWatchdog(env = process.env) {
     stop() {
       clearInterval(timer); scan()
       rmSync(directory, { recursive: true, force: true })
-      // 供调整时限时看余量：从进程登记到开始退出，不含 Node 启动。
-      return { failures, stuck, slowest: slowest && { file: slowest.file, seconds: Math.round(slowest.elapsed / 100) / 10 }, limits }
+      // 每个文件的用时，最慢的在前：从进程登记到开始退出，不含 Node 启动。供调整时限、给几台机器分份时看。
+      return { failures, stuck, times: times.sort((a, b) => b.seconds - a.seconds || a.file.localeCompare(b.file)), limits }
     },
   }
 }

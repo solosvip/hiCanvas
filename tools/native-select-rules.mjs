@@ -12,7 +12,7 @@ export const selectRules = [
   [/^tools\/(webkit-page|page-record|stuck-videos|png-pixels)\.mjs$/, 'all', '跑真机检查的工具本身'],
   [/^tools\/renderer-preview\/(coverage-node|page-scripts|native-part|native-lane|smoke-sections)\.mjs$/, 'all', '跑真机检查的工具本身'],
   [/^tools\/native-local-times\.json$/, 'none', '只影响怎么分路'],
-  [/^tools\/native-check-times\.json$/, 'none', '云端检查的用时表'],
+  [/^tools\/(native-check|test-file)-times\.json$/, 'none', '云端检查的用时表'],
   [/(^|\/)[^/]+\.md$/, 'none', '文档'],
   [/^(docs|licenses|skills)\//, 'none', '文档与许可'],
   [/^(LICENSE|\.gitignore|\.gitattributes)$/, 'none', '仓库设置'],

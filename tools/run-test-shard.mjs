@@ -1,17 +1,19 @@
 #!/usr/bin/env node
-// One share of the tests for one CI machine: node tools/run-test-shard.mjs 2/3 runs every
-// third test file, from the second on, through run-tests.mjs with the files named. The
-// shares together are every test file, the same files run-tests.mjs finds by itself.
+// One share of the tests for one CI machine: node tools/run-test-shard.mjs 2/3 runs one of three about
+// as long as each other, through run-tests.mjs with the files named. The shares together are every test
+// file, the same files run-tests.mjs finds by itself.
 import { spawn } from 'node:child_process'
-import { readdirSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { shareOut } from './renderer-preview/native-part.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 
-export function shareOf(files, index, count) {
-  return [...files].sort().filter((_, at) => at % count === index - 1)
-}
+// The files that take two seconds or more on a cloud machine, as run-tests.mjs says at its end (#906). Any other counts
+// for one: most of it is the start of its process.
+export const fileTimes = JSON.parse(readFileSync(join(root, 'tools/test-file-times.json'), 'utf8'))
+export const shareOf = (files, index, count) => shareOut(files.map(id => ({ id, seconds: fileTimes[id] ?? 1 })), index, count).ids
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const [index, count] = (process.argv[2] || '').split('/').map(Number)

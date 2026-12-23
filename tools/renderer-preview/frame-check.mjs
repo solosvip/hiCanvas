@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { startInteractionPreview } from './service.mjs'
 import { partFolder } from './native-part.mjs'
-import { runWebKitSuite } from './webkit-suite.mjs'
+import { runWebKitSuite } from './webkit-process.mjs'
 
 // Frames entered, snapped and resized with native input, in WebKit (#622). Stopped while the
 // preview starts, it says so and still cleans up; while the page runs, runWebKitSuite stops it.
