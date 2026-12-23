@@ -646,7 +646,7 @@ spacing:
   toast-close: 40px
   toast-close-line: 19.2px
   toast-title-line: 16px
-  toast-body-line: 16.8px
+  toast-body-line: 17px
   toast-rim: 1px
   toast-shadow-near-blur: 2px
   toast-shadow-mid-y: 2px
@@ -1168,7 +1168,7 @@ AI 影片框下面的面板（`ui/film-options.js`、`ui/film-options.css`，#44
 
 读屏与键盘（`ui/screen-reader.js`，#498）：「将焦点移至画布」平时在窗口左边 ui-skip-away 之外看不见，Tab 停到它才出现在左上角：离窗口左边 sm、上边 ui-button 加 sm；ui-zone 底色、圆角 ui-skip，左右内边距 lg，字用 ui-button-label；悬停、按下时里面浮出同按钮一样的 ui-tile，键盘的焦点环在悬停时也不收（同旧版）；它出现时，同一处的「返回内容」先让开、焦点离开再回来（同旧版）。播报选中的状态区在窗口左上 ui-announcer-away 之外，看不见。
 
-画板请求的提示条（#399，2026-12-04 对照旧版实测，逐像素一致）：右下角，离右边 sm、离底边 toast-bottom，几条之间隔 sm，新的排在下面。底 toast-surface、字 toast-ink、圆角 toast，投影由近到远是 toast-shadow-near、toast-shadow-mid、toast-shadow-far 三层，再加 toast-rim 宽的 toast-rim 色内描边。左边 toast-icon 大的图标，离顶 toast-icon-top、离左 md：一般是蓝色 toast-info 的圆圈 i，失败是红色 toast-error 的圆圈 ×。字区内边距 md、最宽 toast-text-column，标题 toast-title（行高 toast-title-line），说明 toast-body（行高 toast-body-line），两行隔 sm；整条至少 toast-min-width 宽。「关闭」高 toast-close、左右内边距 md，贴着右下角，悬停或键盘停在上面时铺一块 toast-tile 色的底（内缩 xs、圆角 sm）。字用细字渲染，和旧版一样。新出现的一条用 motion 里的 toast-in 时长从窗口右边外滑进来；系统要求减少动态效果时不滑。设计令牌没有时长一类，这个时长只写在这里和 `src/new-editor/new-editor.css`。
+画板请求的提示条（#399，2026-12-04 对照旧版实测，逐像素一致）：右下角，离右边 sm、离底边 toast-bottom，几条之间隔 sm，新的排在下面。底 toast-surface、字 toast-ink、圆角 toast，投影由近到远是 toast-shadow-near、toast-shadow-mid、toast-shadow-far 三层，再加 toast-rim 宽的 toast-rim 色内描边。左边 toast-icon 大的图标，离顶 toast-icon-top、离左 md：一般是蓝色 toast-info 的圆圈 i，失败是红色 toast-error 的圆圈 ×。字区内边距 md、最宽 toast-text-column，标题 toast-title（行高 toast-title-line），说明 toast-body（行高 toast-body-line：旧版是 16.8px，系统 WebKit 把每行的小数抹掉，三行就矮 2px，取整数 17，#778），两行隔 sm；整条至少 toast-min-width 宽。「关闭」高 toast-close、左右内边距 md，贴着右下角，悬停或键盘停在上面时铺一块 toast-tile 色的底（内缩 xs、圆角 sm）。字用细字渲染，和旧版一样。新出现的一条用 motion 里的 toast-in 时长从窗口右边外滑进来；系统要求减少动态效果时不滑。设计令牌没有时长一类，这个时长只写在这里和 `src/new-editor/new-editor.css`。
 
 ## Do's and Don'ts
 
