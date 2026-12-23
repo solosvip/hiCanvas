@@ -1,6 +1,6 @@
 import { writeFile } from 'node:fs/promises'
 import { setTimeout as delay } from 'node:timers/promises'
-import { caseClock, nativePart } from './native-part.mjs'
+import { nativePart, stages } from './native-part.mjs'
 
 async function waitUntilReady(contents) {
   const end = Date.now() + 30000
@@ -29,21 +29,23 @@ export async function runNativeSuite(suite, context) {
     execution.prepared = await suite.prepare?.(execution)
   }
   const { window } = execution
-  await window.loadURL(`${manifest.url}/?${suite.query}`)
-  await waitUntilReady(window.webContents)
-  // A suite marked shares runs every n-th of its samples on each machine (#316); each
-  // of those opens its own board.
-  const share = suite.shares ? nativePart() : null, clock = caseClock(suite.key)
+  if (suite.query !== null) {
+    await window.loadURL(`${manifest.url}/?${suite.query}`)
+    await waitUntilReady(window.webContents)
+  }
+  // The machines that share a suite take its stages in turn, those its samples ask for (native-part.mjs); a sample of
+  // any other is a stage by itself.
+  const stage = stages(suite.key, suite.shares ? nativePart() : { mine: () => true })
+  execution.stage = stage
   for (const [index, fields] of suite.samples.entries()) {
-    if (share && !share.mine(index)) continue
-    clock.start(`${index}:${Object.keys(fields).join(',')}`)
+    if (!suite.shares) stage(`${index}:${Object.keys(fields).join(',')}`)
     const sample = {}
     for (const [key, run] of Object.entries(fields)) sample[key] = await run(execution)
     // Push each completed sample now. Never lose an earlier successful stage
     // when a later one fails, nor publish half an object before all its fields.
     samples.push(sample)
   }
-  clock.done()
+  stage.done()
   const failures = { errors, blocked }
   if (suite.guardCalls) failures[suite.guardKey || 'calls'] = suite.guardCalls(execution)
   if (Object.values(failures).some(calls => calls.length)) throw new Error(JSON.stringify(failures))

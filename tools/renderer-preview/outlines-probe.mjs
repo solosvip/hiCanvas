@@ -60,7 +60,17 @@ export function createOutlinesProbe(target, output) {
   // from a copy: a canvas that is read itself is rasterised differently from then
   // on (a corner 163 instead of 202), and nobody sees that one.
   const READ = `const canvas=document.querySelector('[data-canvas-outlines]'),shown=getComputedStyle(canvas).visibility==='visible',copy=shown?Object.assign(document.createElement('canvas'),{width:canvas.width,height:canvas.height}).getContext('2d',{willReadFrequently:true}):null,image=copy?(copy.drawImage(canvas,0,0),copy.getImageData(0,0,canvas.width,canvas.height)):null,at=(x,y)=>image?image.data[(y*image.width+x)*4+3]:0`
-  const alphas = points => evaluate(`(()=>{${READ};return ${JSON.stringify(points)}.map(([x,y])=>at(x,y))})()`)
+  // Of a few pixels, only the part they lie in is copied: whole, at four pixels to the CSS pixel, it is 65 MB each time.
+  const alphas = points => evaluate(`(() => {
+    const points = ${JSON.stringify(points)}, canvas = document.querySelector('[data-canvas-outlines]')
+    if (getComputedStyle(canvas).visibility !== 'visible') return points.map(() => 0)
+    const [xs, ys] = [points.map(([x]) => x), points.map(([, y]) => y)], left = Math.min(...xs), top = Math.min(...ys)
+    const width = Math.max(...xs) - left + 1, height = Math.max(...ys) - top + 1
+    const copy = Object.assign(document.createElement('canvas'), { width, height }).getContext('2d', { willReadFrequently: true })
+    copy.drawImage(canvas, -left, -top)
+    const { data } = copy.getImageData(0, 0, width, height)
+    return points.map(([x, y]) => data[((y - top) * width + x - left) * 4 + 3])
+  })()`)
   const ink = (x0 = 0, y0 = 0, x1 = VIEW.width, y1 = VIEW.height) => evaluate(`(()=>{${READ};let sum=0;if(image)for(let y=${y0};y<${y1};y++)for(let x=${x0};x<${x1};x++)sum+=at(x,y);return sum/255})()`)
   // Colours too: 'offset:red,green,blue,alpha', a run of alike ones as 'first-last',
   // empty ones left out. The readings were taken in the same words.
@@ -119,13 +129,11 @@ export function createOutlinesProbe(target, output) {
   const tap = async (x, y) => { await touch('touchStart', [[x, y]]); await touch('touchEnd', []); await delay(320); await flush() }
   async function attached(work) {
     contents.debugger.attach('1.3')
-    const painting = setInterval(() => contents.invalidate(), 30)
     try {
       await contents.debugger.sendCommand('Emulation.setFocusEmulationEnabled', { enabled: true }); await metrics(1)
       await contents.debugger.sendCommand('Performance.enable')
       return await work()
     } finally {
-      clearInterval(painting)
       await contents.debugger.sendCommand('Emulation.setTouchEmulationEnabled', { enabled: false }).catch(() => {})
       await contents.debugger.sendCommand('Emulation.clearDeviceMetricsOverride').catch(() => {}); contents.debugger.detach()
     }

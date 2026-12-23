@@ -3,9 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdir, mkdtemp, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { createServer } from 'vite'
-import { previewCacheDir } from './native-lane.mjs'
-import { bundledPage } from '../page-bundle.mjs'
+import { startAppPage } from '../page-server.mjs'
 import { launchWebKit } from '../webkit-page.mjs'
 import { hostWindow } from './host-window.mjs'
 import { opening } from './host-opening-steps.mjs'
@@ -49,13 +47,9 @@ async function onBoard(browser, name) {
 }
 
 async function pages(list) {
-  const server = await createServer({
-    root, configFile: join(root, 'vite.config.js'), cacheDir: previewCacheDir(root, 'host'), logLevel: 'warn',
-    server: { port, strictPort: true, hmr: false, watch: null }, plugins: [bundledPage(root)],
-  })
+  const server = await startAppPage({ root, port })
   let browser, timer
   try {
-    await server.listen()
     browser = await launchWebKit()
     console.log(`NATIVE-CASE host 服务和浏览器起来 ${Math.round(performance.now() / 100) / 10} 秒`)
     const late = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`宿主检查 ${LONGEST / 1000} 秒还没走完。`)), LONGEST) })

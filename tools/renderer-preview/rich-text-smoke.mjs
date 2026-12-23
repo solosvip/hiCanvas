@@ -19,20 +19,36 @@ const thickOf = process.platform === 'linux'
 const limitsOf = ({ type, font }) => thickOf[`${type}/${font}`].map(count => count + 100)
 
 // Formatted text (#262): Node against the browser bit for bit, the board against
-// the real editing view letter by letter, and whole screens pixel by pixel.
-export async function richTextSmoke(target, output) {
-  prepareNodeTextLayout()
-  const contents = target.webContents, expected = richTextCorpus({ textLayout, getShapeTextLayout })
+// the real editing view letter by letter, and whole screens pixel by pixel. Each stage from a page of its own (#883).
+export async function richTextSmoke(target, output, stage) {
+  const contents = target.webContents
+  const open = async () => {
+    await target.loadURL(`${new URL(contents.getURL()).origin}/?gallery=text-editing&edgeScrolling=0`)
+    for (const end = Date.now() + 30000; ; await delay(20)) {
+      const state = await contents.executeJavaScript('window.__HICANVAS_RENDERER_PREVIEW__?.getState()')
+      if (state?.error || Date.now() > end) throw new Error(state?.error ?? '预览未就绪')
+      if (state?.ready) return
+    }
+  }
   const call = code => contents.executeJavaScript(`import('/tools/renderer-preview/rich-text-probe.js').then(module => ${code})`)
   const capture = async () => { await delay(150); return contents.capturePage() }
   // WebKit stands its letters on the pixels of a 2x screen, the one the shell runs on, and exports
   // follow it there (#709): the sheets are compared on one.
   const metrics = deviceScaleFactor => contents.debugger.sendCommand('Emulation.setDeviceMetricsOverride',
     { width: 1280, height: 800, deviceScaleFactor, mobile: false })
-  const result = { ...await call(`module.runRichTextProbe(${JSON.stringify(expected)})`), sheets: [] }
+  const result = { sheets: [] }
+  if (stage('排版和编辑框')) {
+    await open()
+    prepareNodeTextLayout()
+    const expected = JSON.stringify(richTextCorpus({ textLayout, getShapeTextLayout }))
+    Object.assign(result, await call(`module.runRichTextProbe(${expected})`))
+  }
   const apart = []
-  contents.debugger.attach('1.3'); await metrics(2)
+  contents.debugger.attach('1.3')
   for (const type of ['text', 'geo', 'note']) for (const font of ['draw', 'sans']) {
+    if (!stage(`整屏对照 ${type} ${font}`)) continue
+    await open()
+    await metrics(2)
     await call(`module.showRichSheet('${type}', '${font}')`)
     try {
       const board = await capture()

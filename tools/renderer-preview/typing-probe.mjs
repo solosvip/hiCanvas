@@ -93,18 +93,22 @@ export function createTypingProbe(target, output) {
       }
       return [...${JSON.stringify(text)}].map((_, i) => { const range = document.createRange(); range.setStart(node, at + i); range.setEnd(node, at + i + 1); const r = range.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom] }) }
     return null })()`)
-  // Runs the readings and writes them down; what does not match fails them all.
+  // Runs the readings, each stage of which opens a board of its own, and writes them down; what does not match fails
+  // them all.
   async function run(name, readings) {
-    await load()
     contents.debugger.attach('1.3')
-    const painting = setInterval(() => contents.invalidate(), 30)
     try {
       await send('Emulation.setDeviceMetricsOverride', { ...VIEW, deviceScaleFactor: 1, mobile: false })
       await readings()
       await writeFile(join(output, `${name}.json`), JSON.stringify(rows, null, 2))
       if (failures.length) throw new Error(`${failures.length} 处不符：\n${failures.join('\n')}`)
       return { readings: rows.length }
-    } catch (error) { await writeFile(join(output, `${name}-failure.json`), JSON.stringify({ message: error.message, failures, rows: rows.slice(-12), state: await state() }, null, 2)); await shot(`${name}-failure`); throw error } finally { clearInterval(painting); contents.debugger.detach() }
+    } catch (error) {
+      const evidence = { message: error.message, failures, rows: rows.slice(-12), state: await state() }
+      await writeFile(join(output, `${name}-failure.json`), JSON.stringify(evidence, null, 2))
+      await shot(`${name}-failure`)
+      throw error
+    } finally { contents.debugger.detach() }
   }
   return { evaluate, send, rows, failures, state, flush, short, equal, mouse, move, down, up, apart, press, type, click, double, tap, camera, cursor, cursorAt, shot, selection, record, edits, hover, load, all, calm, caret, letters, run }
 }

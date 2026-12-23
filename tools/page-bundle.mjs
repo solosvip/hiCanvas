@@ -4,9 +4,9 @@
 // 2 s and a cloud Mac 6 to 8, and one check opens up to forty. Bundled by esbuild, in under a second, a page is some
 // thirty files, much as in the app that ships. A person's preview (`watch`) still gets the modules themselves.
 import { mkdirSync, writeFileSync } from 'node:fs'
-import { readFile } from 'node:fs/promises'
+import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { dirname, join, relative, sep } from 'node:path'
-import { build } from 'esbuild'
+import { setTimeout as delay } from 'node:timers/promises'
 
 // What is loaded by its address once a page is open: by a check's steps (`import('/renderer/index.js')`), and by the
 // code itself (a worker; the frame a page is captured in). In one bundle with the page's own script, so that each
@@ -14,7 +14,7 @@ import { build } from 'esbuild'
 export const loadedByAddress = Object.freeze([
   'renderer/index.js', 'renderer/graphics-worker.js', 'model/index.js', 'content-channel/index.js', 'content-channel/capture.js',
   'src/new-editor/print.js', 'src/new-editor/save-file.js', 'src/filmExport.js', 'src/filmExportSession.js', 'tools/content-host/probe.js',
-  ...['theme-fixture', 'details-fixture', 'opaque-edge-candidates', 'clip-pixel-mask', 'frame-title-performance', 'probe', 'arrow-probe',
+  ...['theme-fixture', 'details-fixture', 'opaque-edge-candidates', 'clip-pixel-mask', 'frame-title-zoom', 'probe', 'arrow-probe',
     'bookmark-probe', 'embed-probe', 'external-probe', 'font-probe', 'geo-probe', 'hand-drawn-probe', 'image-probe', 'note-probe', 'rich-text-probe',
     'scale-render-probe', 'snapping-probe', 'stroke-probe', 'text-layout-probe', 'text-lifecycle-probe', 'text-probe', 'url-wrap-probe',
   ].map(name => `tools/renderer-preview/${name}.js`),
@@ -28,7 +28,7 @@ const options = root => ({
 })
 
 // What Vite does to a module and esbuild does not. `sources`: the files behind a stylesheet, by the stylesheet.
-const asVite = (root, change, sources) => ({
+const asVite = (build, root, change, sources) => ({
   name: 'as-vite',
   setup(bundler) {
     bundler.onResolve({ filter: /^\// }, ({ path, kind }) => kind === 'entry-point' ? null : { path: join(root, path) })
@@ -54,13 +54,14 @@ const asVite = (root, change, sources) => ({
 // The files of a page's bundle by address, each with its text and the project's files in it. `change` gives a
 // module another text, by its path; `define`, what the page's Vite settings define.
 export async function bundlePage(root, page, { change = {}, define = {}, also = loadedByAddress } = {}) {
+  const { build } = await import('esbuild')
   const html = await readFile(join(root, page), 'utf8'), script = /<script type="module" src="([^"]+)"/.exec(html)?.[1]
   if (!script) throw new Error(`${page} 里没有页面自己的脚本，打不了包。`)
   const entry = slashed(relative(root, script.startsWith('/') ? join(root, script) : join(root, dirname(page), script)))
   const outdir = join(root, '.bundle'), sheets = new Map()
   const { outputFiles, metafile } = await build({
     ...options(root), entryPoints: [entry, ...also], outbase: root, outdir, splitting: true, format: 'esm', jsx: 'automatic',
-    chunkNames: '@bundle/[name]-[hash]', define: { 'process.env.NODE_ENV': '"development"', ...define }, plugins: [asVite(root, change, sheets)],
+    chunkNames: '@bundle/[name]-[hash]', define: { 'process.env.NODE_ENV': '"development"', ...define }, plugins: [asVite(build, root, change, sheets)],
   })
   // By its full address, wherever the page itself is opened at.
   const files = new Map([[`/${page}`, { text: html.replace(`src="${script}"`, `src="/${entry}"`), type: 'text/html', sources: [] }]])
@@ -70,6 +71,32 @@ export async function bundlePage(root, page, { change = {}, define = {}, also = 
     files.set(address, file)
     // An entry is asked for by its own name (main.jsx), which esbuild's differs from.
     if (entryPoint) files.set(`/${entryPoint}`, file)
+  }
+  return files
+}
+
+// The same, bundled once for all the checks of one run (#883): the first to need a page writes its bundle in `folder`,
+// which the runner empties before it starts any (run-native-checks.mjs), and the others take it from there.
+export async function sharedBundle(root, page, given = {}, { folder = process.env.HICANVAS_PAGE_BUNDLES, wait = 30000 } = {}) {
+  if (!folder) return bundlePage(root, page, given)
+  const name = join(folder, [page, ...Object.keys(given.change ?? {})].join('+').replaceAll('/', '~')), written = `${name}.json`
+  const take = () => readFile(written, 'utf8').then(text => new Map(JSON.parse(text)), error => {
+    if (error.code === 'ENOENT') return null
+    throw error
+  })
+  const first = await mkdir(`${name}.making`).then(() => true, error => {
+    if (error.code === 'EEXIST') return false
+    throw error
+  })
+  // Whoever was first may have died over it: then each makes its own.
+  for (const end = performance.now() + wait; !first && performance.now() < end; await delay(50)) {
+    const files = await take()
+    if (files) return files
+  }
+  const files = await bundlePage(root, page, given)
+  if (first) {
+    await writeFile(`${written}.part`, JSON.stringify([...files]))
+    await rename(`${written}.part`, written)
   }
   return files
 }

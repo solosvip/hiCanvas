@@ -7,7 +7,7 @@ import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { bundlePage, loadedByAddress, serveBundle } from './page-bundle.mjs'
+import { bundlePage, loadedByAddress, serveBundle, sharedBundle } from './page-bundle.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 
@@ -94,6 +94,25 @@ test('打好包的页面按地址答：没打进去的脚本当场说清要加�
       assert.deepEqual(said, [refused.text])
     } finally { console.error = error }
   } finally { await rm(folder, { recursive: true, force: true }) }
+})
+
+test('同时跑的几项检查共用一份打好的页面：只打一次；换过内容的另算；先动手的那个没打成，后面的自己打', async () => {
+  const folder = await project(small), kept = await project({}), made = []
+  const given = who => ({ also: [], define: { __VERSION__: '""' }, change: { 'lib/count.js': text => { made.push(who); return text } } })
+  const text = (files, page = 'index') => files.get(`/page/${page}.html`).text
+  try {
+    const all = await Promise.all(['甲', '乙', '丙'].map(who => sharedBundle(folder, 'page/index.html', given(who), { folder: kept })))
+    assert.equal(made.length, 1, `打了几次包：${made.join('、')}`)
+    const alone = await bundlePage(folder, 'page/index.html', given('自己'))
+    for (const files of all) assert.deepEqual([...files], [...alone])
+    const plain = await sharedBundle(folder, 'page/index.html', { ...given('不换'), change: {} }, { folder: kept })
+    assert.equal(text(plain), text(alone))
+    assert.equal(readdirSync(kept).filter(name => name.endsWith('.json')).length, 2, '换过内容的和没换的各存一份')
+    await mkdir(join(kept, 'page~late.html.making'))
+    await writeFile(join(folder, 'page/late.html'), small['page/index.html'])
+    const own = await sharedBundle(folder, 'page/late.html', { ...given('等不到'), change: {} }, { folder: kept, wait: 100 })
+    assert.equal(text(own, 'late'), text(alone))
+  } finally { for (const gone of [folder, kept]) await rm(gone, { recursive: true, force: true }) }
 })
 
 test('要按改动挑检查时，服务进程一结束就写下页面用过哪些文件', async () => {

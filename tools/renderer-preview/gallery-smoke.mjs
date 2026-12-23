@@ -5,19 +5,18 @@ import { resolveEmbedUrl } from '../../model/index.js'
 import { layoutText, measureText } from '../../renderer/geometry.js'
 import { pngPixels, bgra } from '../png-pixels.mjs'
 import { externalSamples } from './external-samples.js'
-import { caseClock } from './native-part.mjs'
-import { editingGalleries, galleryCounts, strokeGalleries } from './smoke-sections.mjs'
+import { caseClock, everyStage } from './native-part.mjs'
+import { countSections, editingGalleries, galleryCounts, strokeGalleries } from './smoke-sections.mjs'
 import { cameraLayoutProbe } from './camera-layout-guard.mjs'
 import { checkCameraGeometry } from './camera-geometry-guard.mjs'
 import { checkOpaqueBorderCut } from './clip-negative-guard.mjs'
 import { textLayoutCorpus } from './text-layout-corpus.js'
-import { richTextSmoke } from './rich-text-smoke.mjs'
 import { cameraSmoke } from './camera-smoke.mjs'
 import { selectionSmoke } from './selection-smoke.mjs'
 import { minimapSmoke } from './minimap-smoke.mjs'
 import { keyboardSmoke } from './keyboard-smoke.mjs'
 import { checkShapeCompositing } from './compositing-guard.mjs'
-import { measureFrameTitlePerformance } from './frame-title-performance.mjs'
+import { frameTitlesFollowZoom } from './frame-title-zoom.mjs'
 import { imageSmoke } from './image-smoke.mjs'
 import { creationSmoke } from './creation-smoke.mjs'
 import { connectionSmoke } from './connection-smoke.mjs'
@@ -42,22 +41,6 @@ const ready = window => until(async () => { const value = await state(window); i
 const picture = async (window, output, name) => writeFile(join(output, name), (await window.webContents.capturePage()).toPNG())
 
 const screenshot = png => { const image = pngPixels(png); return { toBitmap: () => bgra(image) } }
-
-// What the 500 board is asked besides what every count is: its text, its camera, selection, minimap and keys.
-async function probesOf500(window, output) {
-  const corpus = textLayoutCorpus(measureText, layoutText)
-  const scalingDispatch = await probe(window, 'scale-render-probe', 'runScaleRenderProbe()')
-  const lifecycle = await probe(window, 'probe', 'runLifecycleProbe()')
-  const text = await probe(window, 'text-probe', 'runTextProbe()')
-  const fonts = await probe(window, 'font-probe', 'runFontProbe()')
-  const textLayout = await probe(window, 'text-layout-probe', `runTextLayoutProbe(${JSON.stringify(corpus)})`)
-  const richText = await richTextSmoke(window, output)
-  const camera = await cameraSmoke(window, output)
-  const selection = await selectionSmoke(window, output)
-  const minimap = await minimapSmoke(window, output)
-  const keyboard = await keyboardSmoke(window, output)
-  return { scalingDispatch, lifecycle, text, fonts, textLayout, richText, camera, selection, minimap, keyboard }
-}
 
 // The size of the page, waited for: WebKit's window does not say when it has drawn at the new one.
 async function resize(window, width, height) {
@@ -132,16 +115,29 @@ async function countSection(window, initial, count, output) {
   const pan = await until(async () => { const value = await state(window); return value.camera.x !== initial.camera.x && value })
   window.webContents.sendInputEvent({ type: 'mouseWheel', x: 640, y: 400, deltaX: 0, deltaY: -40, modifiers: ['control'], canScroll: true })
   const zoom = await until(async () => { const value = await state(window); return value.camera.z !== pan.camera.z && value })
-  let cameraLayout, compositing, frameTitles
-  if (count === 5000) {
-    cameraLayout = { empty: await cameraLayoutProbe(window), selected: await cameraLayoutProbe(window, true) }
-    await run(window, `window.__HICANVAS_RENDERER_PREVIEW__.resetCamera(${JSON.stringify(initial.camera)});void 0`)
-    compositing = await checkShapeCompositing(window, count)
-    frameTitles = await measureFrameTitlePerformance(window, output)
-  }
-  const probes = count === 500 ? await probesOf500(window, output) : {}
   console.log(`${count} 元素与 ${initial.decodedImages} 张图片通过；真实滚轮平移/缩放通过。`)
-  return { count, initial, pan: pan.camera, zoom: zoom.camera, cameraLayout, frameTitles, compositing, cameraGeometry, opaqueBorderCut, ...probes }
+  return { initial, pan: pan.camera, zoom: zoom.camera, cameraGeometry, opaqueBorderCut }
+}
+// What a section asks of its board of so many elements (smoke-sections.mjs `countSections`).
+const asked = {
+  board: countSection,
+  // Its words: how they are scaled, drawn and laid out. Formatted ones are the text check's (rich-text-smoke.mjs), which
+  // runs wherever this does.
+  scaling: async window => ({
+    scalingDispatch: await probe(window, 'scale-render-probe', 'runScaleRenderProbe()'), lifecycle: await probe(window, 'probe', 'runLifecycleProbe()'),
+  }),
+  words: async window => ({ text: await probe(window, 'text-probe', 'runTextProbe()'), fonts: await probe(window, 'font-probe', 'runFontProbe()') }),
+  layout: async window => {
+    const corpus = JSON.stringify(textLayoutCorpus(measureText, layoutText))
+    return { textLayout: await probe(window, 'text-layout-probe', `runTextLayoutProbe(${corpus})`) }
+  },
+  camera: async (window, initial, count, output) => ({ camera: await cameraSmoke(window, output) }),
+  selection: async (window, initial, count, output) => ({ selection: await selectionSmoke(window, output) }),
+  keys: async (window, initial, count, output) => ({ minimap: await minimapSmoke(window, output), keyboard: await keyboardSmoke(window, output) }),
+  still: async window => ({ cameraLayout: await cameraLayoutProbe(window) }),
+  selected: async window => ({ cameraLayout: await cameraLayoutProbe(window, true) }),
+  painting: async (window, initial, count) => ({ compositing: await checkShapeCompositing(window, count) }),
+  titles: async window => ({ frameTitles: await frameTitlesFollowZoom(window) }),
 }
 
 async function gallerySection({ createWindow, errors, providerOrigins, simulated }, window, initial, gallery, output) {
@@ -213,7 +209,7 @@ async function strokeSection(window, initial, gallery, output) {
 // The editing galleries: each one's own walk over its board.
 const editing = {
   creation: async (window, output) => ({ creation: await creationSmoke(window, output) }),
-  'connection-editing': async (window, output) => ({ connections: await connectionSmoke(window, output) }),
+  'connection-editing': async (window, output) => ({ connections: await connectionSmoke(window, output, everyStage) }),
   'note-editing': async (window, output) => ({ notes: await noteSmoke(window, output) }),
   videos: async (window, output) => ({ videos: await videoSmoke(window, output, null, 'webkit') }),
 }
@@ -233,7 +229,10 @@ export async function gallerySmoke({ createWindow, manifest, samples, errors }) 
     samples.push(await work(window, await ready(window)))
     await window.destroy()
   }
-  for (const count of counts) await section(`count-${count}`, `count=${count}`, (window, initial) => countSection(window, initial, count, output))
+  for (const name of counts) {
+    const [count, what] = countSections[name]
+    await section(name, `count=${count}`, async (window, initial) => ({ name, count, ...await asked[what](window, initial, count, output) }))
+  }
   for (const gallery of Object.keys(galleryCounts).filter(name => galleries.includes(name))) {
     await section(gallery, `gallery=${gallery}`, (window, initial) => gallerySection(shared, window, initial, gallery, output))
   }
