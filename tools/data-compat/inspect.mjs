@@ -13,6 +13,13 @@ export function recordCounts(snapshot) {
 
 export const shapeCount = snapshot => Object.values(snapshot?.store ?? {}).filter(record => record?.typeName === 'shape').length
 
+// How many shapes the arrow keys can move: neither they nor anything they are in is locked (#857).
+export function movableShapes(snapshot) {
+  const store = snapshot?.store ?? {}
+  const locked = record => Boolean(record) && (record.isLocked === true || locked(store[record.parentId]))
+  return Object.values(store).filter(record => record?.typeName === 'shape' && !locked(record)).length
+}
+
 // Where a reference is: a file the board's service hands out (`path`, to ask it for), inside the
 // record (`inline`), on the internet (`external`, never fetched), or written some other way.
 export function place(value, boardId) {

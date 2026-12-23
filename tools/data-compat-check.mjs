@@ -1,11 +1,11 @@
 // The data check before the switch (#583): does the new version open every board of a copy of the
-// person's data folder, keep every file, save without changing anything, and can the old app they
-// use now (0.0.16) still open what the new version saved, so the trial can always go back?
+// person's data folder, keep every file, save without changing anything, and can the app they use now
+// (--old) still open what the new version saved, so the trial can always go back?
 //
 //   node tools/data-compat-check.mjs --copy <copy of the data folder, inside the main .scratch>
 //   node tools/data-compat-check.mjs --synthetic [--break]   (a made-up folder; --break loses one file)
 //
-// Options: --old <0.0.16 zip or .app> (default build/hiCanvas-0.0.16-mac-arm64.zip of the main
+// Options: --old <zip or .app of that app> (default build/hiCanvas-0.0.320-mac-arm64.zip of the main
 // checkout), --skip-old, --report <file> (default <main .scratch>/data-compat-report.json), --keep.
 // It writes into the copy (the round trip, the old app opening it) and nowhere else: both services
 // run with their own home, settings and connection folders in a run folder that goes at the end,
@@ -17,7 +17,7 @@ import { execFileSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { mkdir, mkdtemp, rm, unlink, writeFile } from 'node:fs/promises'
 import { createServer as listenOnce } from 'node:net'
-import { dirname, join, resolve } from 'node:path'
+import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { checkCopyFolder } from './data-compat/guard.mjs'
 import { mainScratch } from './scratch-prune.mjs'
@@ -26,7 +26,7 @@ const root = fileURLToPath(new URL('../', import.meta.url))
 const argv = process.argv.slice(2), option = name => { const i = argv.indexOf(name); return i < 0 ? undefined : argv[i + 1] }
 const flag = name => argv.includes(name)
 const scratch = mainScratch(root), mainRoot = dirname(scratch)
-const oldPath = resolve(option('--old') ?? join(mainRoot, 'build/hiCanvas-0.0.16-mac-arm64.zip'))
+const oldPath = resolve(option('--old') ?? join(mainRoot, 'build/hiCanvas-0.0.320-mac-arm64.zip'))
 const reportPath = resolve(option('--report') ?? join(scratch, 'data-compat-report.json'))
 if (!flag('--synthetic') && !option('--copy')) throw new Error('用法：--copy <资料副本> 或 --synthetic，见文件开头。')
 await mkdir(scratch, { recursive: true })
@@ -48,7 +48,7 @@ for (const folder of ['home', 'settings', 'desktop-config']) await mkdir(join(ru
 const { openBoards } = await import('./data-compat/webkit.mjs')
 const { launchDesktopProcess } = await import('./content-host/desktop-process.mjs')
 const { checkBoardFiles } = await import('./data-compat/fetch-files.mjs')
-const { countDifference, recordCounts, snapshotDifference } = await import('./data-compat/inspect.mjs')
+const { recordCounts, snapshotDifference } = await import('./data-compat/inspect.mjs')
 const { report } = await import('./data-compat/report.mjs')
 
 const freePort = () => new Promise((yes, no) => {
@@ -76,7 +76,7 @@ async function servesCopy(base, alive = () => {}) {
 const windows = (mode, base, boards) => openBoards({ mode, base, boards })
 
 const boards = [], finalSnapshots = new Map()
-let oldVersion = '0.0.16', skippedOld = flag('--skip-old') ? '用了 --skip-old' : null, problems = []
+let oldVersion = '旧版', skippedOld = flag('--skip-old') ? '用了 --skip-old' : null, problems = []
 try {
   // The new version: the app as `npm run dev` serves it, on the copy.
   const { createServer } = await import('vite')
@@ -109,7 +109,7 @@ try {
   if (!skippedOld) {
     let app = oldPath
     if (oldPath.endsWith('.zip')) {
-      const unpacked = join(scratch, 'data-compat-old-app')
+      const unpacked = join(scratch, 'data-compat-old-app', basename(oldPath, '.zip'))
       if (!existsSync(join(unpacked, 'hiCanvas.app'))) execFileSync('/usr/bin/ditto', ['-x', '-k', oldPath, unpacked])
       app = join(unpacked, 'hiCanvas.app')
     }
@@ -129,8 +129,7 @@ try {
       const opened = await windows('old', base, boards.filter(board => !board.old.error).map(({ n, id }) => ({ n, id })))
       for (const found of opened) {
         const board = boards.find(item => item.id === found.id)
-        board.old = found.error ? { error: found.error } : { ...board.old, ready: found.ready,
-          counts: countDifference(found.want, found.editorCounts ?? {}), openWrites: found.openWrites, seen: found.seen }
+        board.old = found.error ? { error: found.error } : { ...board.old, ...found }
       }
     } finally { await service.stop() }
   }
