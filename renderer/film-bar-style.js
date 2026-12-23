@@ -65,9 +65,10 @@ ${bar} svg { width: var(--spacing-film-bar-icon); height: var(--spacing-film-bar
 
 // The progress is drawn here in both themes: the browser's own is, on a Mac's WebKit, a white knob that can
 // hardly be seen on the white card (#815). As the old app's (measured 2026-12-06): 16 high, an 8 track
-// with a 1 edge and a 15 thumb (drawn inside a 16 box, which the browser centres on whole pixels where
-// it would set a 15 one half a pixel low; inset by padding, as a border that thin is rounded up to a
-// whole pixel), the played part up to the thumb's centre (--film-progress, 0 to 1, set by the bar);
+// with a 1 edge and a 15 thumb (its box 15 wide, so it travels as the old one's, and 16 high, which
+// the browser centres on whole pixels where it would set a 15 one half a pixel low; inset by padding,
+// as a border that thin is rounded up to a whole pixel), the played part up to the thumb's centre
+// (--film-progress, 0 to 1, set by the bar);
 // one that cannot be dragged is grey. In the dark the part not yet played is a quiet line with no edge,
 // as the dark sliders of the interface (ui-slider-line-dark), and greyed by opacity as the buttons.
 const progress = '[data-film-progress]', dark = `[data-canvas-theme="dark"] ${progress}`
@@ -104,20 +105,22 @@ ${progress}::-webkit-slider-runnable-track {
 ${progress}::-webkit-slider-thumb {
   appearance: none;
   box-sizing: border-box;
-  width: var(--spacing-film-bar-range);
+  width: var(--spacing-film-bar-thumb);
   height: var(--spacing-film-bar-range);
   margin-top: calc((var(--spacing-film-bar-track) - var(--spacing-film-bar-range)) / 2 - var(--spacing-film-bar-track-edge));
-  padding: calc((var(--spacing-film-bar-range) - var(--spacing-film-bar-thumb)) / 2);
+  padding: calc((var(--spacing-film-bar-range) - var(--spacing-film-bar-thumb)) / 2) var(--spacing-none);
   border: none;
-  border-radius: var(--radius-full);
+  border-radius: 50%;
   background: var(--film-played) content-box;
+  /* The browser keeps the thumb inside the track's edge, a pixel short at each end: put back. */
+  transform: translateX(calc((var(--film-progress, 0) * 2 - 1) * var(--spacing-film-bar-track-edge)));
 }
 ${dark} {
   --film-played: var(--color-film-bar-progress);
   --film-track: var(--color-film-bar-track-dark);
 }
 ${dark}::-webkit-slider-runnable-track { border: none; background: ${upTo('--film-played', '--film-track')}; }
-${dark}::-webkit-slider-thumb { margin-top: calc((var(--spacing-film-bar-track) - var(--spacing-film-bar-range)) / 2); }
+${dark}::-webkit-slider-thumb { margin-top: calc((var(--spacing-film-bar-track) - var(--spacing-film-bar-range)) / 2); transform: none; }
 ${dark}:disabled { opacity: var(--opacity-film-bar-disabled); }
 `
 export const filmBarStyle = `${barStyle}${progressStyle}`

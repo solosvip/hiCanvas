@@ -124,6 +124,8 @@ test('播放条的样式只用令牌；窄窗口不写时间', () => {
 test('进度条的圆点自己画、用进度色：浅色深色都不交给浏览器（#815）', () => {
   assert.match(filmBarStyle, /\n\[data-film-progress\] \{[^}]*appearance: none;[^}]*--film-played: var\(--color-film-bar-progress\);/)
   assert.match(filmBarStyle, /\n\[data-film-progress\]::-webkit-slider-thumb \{[^}]*appearance: none;[^}]*background: var\(--film-played\) content-box;/)
+  // Its box as wide as the thumb, not the 16 it stands in: it travels end to end as the old one's.
+  assert.match(filmBarStyle, /\n\[data-film-progress\]::-webkit-slider-thumb \{[^}]*width: var\(--spacing-film-bar-thumb\);/)
 })
 
 // The film's sound written from its bar: kept with it as the old one's (cowartFilmMuted), one step to
