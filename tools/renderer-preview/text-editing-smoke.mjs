@@ -2,6 +2,7 @@ import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { getShapeTextLayout, createConnectionContext } from '../../renderer/geometry.js'
+import { urlWrapSmoke } from './url-wrap-smoke.mjs'
 
 // Native input only. DOM geometry/selection and the synthetic preview's
 // public read-only state observe the result; no editor/Store mutation via JS.
@@ -186,7 +187,8 @@ export async function textEditingSmoke(target, output) {
     check(JSON.stringify(shape(await state(), 'shape:formatted').props.richText) === JSON.stringify(original), '格式文字撤销未完整恢复原JSON')
     await remember('schema-edited-roundtrip')
     const lifecycle = await evaluate("import('/tools/renderer-preview/text-lifecycle-probe.js').then(m=>m.textLifecycleProbe())")
-    await writeFile(join(output, 'text-editing.json'), JSON.stringify({ samples, lifecycle, nativeInput: true, systemIme: false }, null, 2))
+    const urlWrap = await urlWrapSmoke(target, output)
+    await writeFile(join(output, 'text-editing.json'), JSON.stringify({ samples, lifecycle, urlWrap, nativeInput: true, systemIme: false }, null, 2))
     return { cases: samples.map(sample => sample.label), lifecycle, nativeInput: true, systemIme: false }
   } finally { clearInterval(painting); contents.debugger.detach() }
 }
