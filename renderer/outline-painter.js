@@ -66,6 +66,14 @@ export function createOutlinePainter(canvas) {
     if (points) paintPoints(context, step, points)
   }
   return {
+    // For outline-warm-up.js: two frames with a clear stroke on it, nothing to see. Not needed once something is drawn.
+    warmUp() {
+      const { requestAnimationFrame } = canvas.ownerDocument.defaultView
+      if (!blank || !(size.w > 0 && size.h > 0)) return
+      canvas.style.visibility = ''
+      context.fillStyle = 'transparent'; context.fillRect(0, 0, 1, 1)
+      requestAnimationFrame(() => requestAnimationFrame(() => { if (blank) canvas.style.visibility = 'hidden' }))
+    },
     paint(next) {
       if (last && layers.every(key => last[key] === next[key])) return
       last = next; draw(next)

@@ -2,6 +2,7 @@ import { createElement as h, useCallback, useEffect, useLayoutEffect, useRef, us
 import { useValue } from '@tldraw/state-react'
 import { connectionView } from './connection-view.js'
 import { createOutlinePainter } from './outline-painter.js'
+import { warmUpOutlines } from './outline-warm-up.js'
 import { connected, createOutlinePaths, outlineIds } from './outline-paths.js'
 import { createAnchorLines } from './anchor-painter.js'
 import { renderFault } from './words.js'
@@ -108,7 +109,8 @@ export function CanvasOutlines({ scene, camera, overlays, theme }) {
     const watch = () => { scale = window.matchMedia(`(resolution: ${window.devicePixelRatio || 1}dppx)`); scale.addEventListener('change', rescale, { once: true }) }
     const rescale = () => { measure(); watch() }
     observer.observe(host); watch()
-    return () => { observer.disconnect(); scale.removeEventListener('change', rescale); painter.current = null }
+    const stopWarmUp = warmUpOutlines(window, () => painter.current.warmUp())
+    return () => { stopWarmUp(); observer.disconnect(); scale.removeEventListener('change', rescale); painter.current = null }
   }, [])
   useLayoutEffect(() => { painter.current.paint({ view, entries, groups, box, handles, points, taking, places: hints?.places || null, anchors, marks: Boolean(hints?.marks), theme: colors }) })
   useEffect(() => () => { read(null); readFrame(null); readAnchors(null) }, [read, readFrame, readAnchors])
