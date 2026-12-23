@@ -42,6 +42,7 @@ export function report({ boards, oldVersion, skippedOld }) {
         if (current.seen.crashed) problems.push(`${at(board)}：新版页面崩溃`)
         if (current.seen.exceptions.length) problems.push(`${at(board)}：新版页面报错 ${thrown(current.seen)}`)
         const trip = current.roundTrip?.difference
+        if (current.roundTrip?.stuck) problems.push(`${at(board)}：全选后按方向键，画板没有存上`)
         if (trip && !trip.same) problems.push(`${at(board)}：保存往返后和原来不同：${changes(trip)}`)
       }
     }
@@ -57,6 +58,7 @@ export function report({ boards, oldVersion, skippedOld }) {
         }
         if (!old.ready) problems.push(`${at(board)}：${oldVersion} 打不开`)
         else if (Object.keys(old.counts).length) problems.push(`${at(board)}：${oldVersion} 编辑器里记录数不同：${pairs(old.counts)}`)
+        else if (old.drawn !== old.shapes) problems.push(`${at(board)}：${oldVersion} 只画出 ${old.drawn}/${old.shapes} 个形状`)
         if (!old.openWrites.same && (Object.keys(old.openWrites.removed).length || old.openWrites.schema)) {
           problems.push(`${at(board)}：${oldVersion} 一打开就改了画板：${changes(old.openWrites)}`)
         }
@@ -69,7 +71,8 @@ export function report({ boards, oldVersion, skippedOld }) {
   const trips = boards.filter(board => board.current?.roundTrip?.difference?.same).length
   const skipped = boards.filter(board => board.current?.roundTrip?.skipped)
   const reasons = skipped.map(board => `#${board.n} ${board.current.roundTrip.skipped}`).join('；')
-  const oldOpened = boards.filter(board => board.old?.ready && board.old.read.same && !Object.keys(board.old.counts).length).length
+  const whole = old => old?.ready && old.read.same && !Object.keys(old.counts).length && old.drawn === old.shapes
+  const oldOpened = boards.filter(board => whole(board.old)).length
   const oldFiles = boards.reduce((sum, board) => sum + (board.old?.files?.local ?? 0), 0)
   const oldMissing = boards.reduce((sum, board) => sum + (board.old?.files?.missing?.length ?? 0), 0)
   const notes = boards.filter(board => board.old && !board.old.error && !board.old.openWrites.same && !problems.some(line => line.startsWith(at(board))))
@@ -81,7 +84,7 @@ export function report({ boards, oldVersion, skippedOld }) {
     `新版打开：${opened}/${boards.length} 块打开、形状全部画出`,
     `保存往返（全选、右移一步、左移一步）：${trips} 块和原来相同${skipped.length ? `；跳过 ${skipped.length} 块（${reasons}）` : ''}`,
     skippedOld ? `${oldVersion}：没有检查（${skippedOld}）`
-      : `${oldVersion} 打开新版存过的画板：${oldOpened}/${boards.length} 块读到的和新版存的相同、编辑器里记录数一致；`
+      : `${oldVersion} 打开新版存过的画板：${oldOpened}/${boards.length} 块读到的和新版存的相同、东西一样不少；`
         + `本机文件 ${oldFiles} 个，取不到 ${oldMissing} 个`,
     ...notes.map(board => `说明：画板 #${board.n} 在 ${oldVersion} 打开后被它改写（不少记录）：${changes(board.old.openWrites)}`),
     `页面控制台错误 ${consoleErrors} 条（多是拦下外网请求的提示），拦下的外网请求 ${refused} 个`,
