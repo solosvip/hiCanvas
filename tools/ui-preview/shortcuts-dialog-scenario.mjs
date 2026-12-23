@@ -43,7 +43,10 @@ export async function readShortcutsDialog(driver, { theme = 'light' } = {}) {
   // rest on 239 or 240 of the 240 by chance (#716). The old one's readings are all even.
   const scroll = "t => (b => b ? [2 * Math.round(b.scrollTop / 2), b.clientHeight] : null)(document.querySelector('[role=\"dialog\"]')?.children[1])"
   // How the focus shows on what has it: its ring, if any (the old one shows none until the keys move the focus).
-  const ring = "t => (s => [s.outlineStyle, s.outlineWidth, s.outlineColor, s.outlineOffset])(getComputedStyle(document.activeElement))"
+  const ring = `t => {
+    const at = document.activeElement, own = getComputedStyle(at), drawn = t.drawnRing(at)
+    return drawn ? [drawn.style, drawn.width, drawn.color, drawn.offset] : [own.outlineStyle, own.outlineWidth, own.outlineColor, own.outlineOffset]
+  }`
   const state = async () => [await s.read("t => Boolean(document.querySelector('[role=\"dialog\"]'))"), await s.read('t => t.active()'),
     await s.read(tool), await s.read(scroll), await s.read(ring)]
   await s.start(theme)
