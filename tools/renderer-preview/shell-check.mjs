@@ -95,7 +95,7 @@ try {
   const bridge = await shell.evaluate(`const desktop = window.hiCanvasDesktop
     return { names: Object.keys(desktop), languages: desktop.systemLanguages, status: await desktop.skillStatus() }`)
   report.bridge = { names: bridge.names, status: bridge.status.status }
-  assert.deepEqual(bridge.names, ['systemLanguages', 'skillStatus', 'chooseSkillDirectory', 'copySkillPrompt', 'setLanguage', 'paste', 'print'])
+  assert.deepEqual(bridge.names, ['systemLanguages', 'skillStatus', 'chooseSkillDirectory', 'copySkillPrompt', 'setLanguage', 'paste', 'asPressed', 'print'])
   assert.ok(bridge.languages.length && bridge.languages.every(tag => typeof tag === 'string'), '没给页面电脑的语言')
   assert.equal(bridge.status.status, 'installed')
   assert.equal(bridge.status.directory, realpathSync(it.skills))

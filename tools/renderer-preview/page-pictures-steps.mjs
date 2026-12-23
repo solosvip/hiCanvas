@@ -8,6 +8,7 @@ import { newWebKitPage } from '../webkit-page.mjs'
 // one an earlier version wrote into the page. All that are there show, and a picture taken of the page (导出为图片,
 // 复制为, an annotation) has them. One word edited and saved, every address is as its author wrote it and no picture is
 // in the HTML. And a film's frames, each drawn in a document of its own, have every picture read from disk once.
+// #873: pasted on a third board, the page shows there what it showed, from files of that board.
 const size = { width: 440, height: 320 }, side = 80
 const colours = {
   bare: [230, 30, 30], host: [30, 180, 60], set: [40, 70, 230], css: [20, 190, 200], script: [240, 200, 20], other: [190, 40, 190], inside: [250, 130, 20],
@@ -78,10 +79,14 @@ export async function pagePicturesSteps({ api, url, browser }) {
     await view.goto(`${url}/?conversation=${board}&lang=zh-cn`)
     const frame = view.frameLocator('iframe[data-embed-content]')
     await frame.locator('#by img').waitFor({ timeout: 90000 })
-    const shown = () => frame.locator('body').evaluate(() => [...document.images].map(image => image.naturalWidth))
-    for (const end = Date.now() + 15000; Date.now() < end && (await shown()).filter(Boolean).length < 6; await view.waitForTimeout(100));
     // Six are <img>s, the seventh a background; the one that is not there leaves its place blank.
-    assert.deepEqual((await shown()).sort((a, b) => a - b), [0, ...Array(6).fill(side)], '网页里的图该都出来，只空缺的那一张')
+    const allShown = async said => {
+      const shown = () => frame.locator('body').evaluate(() => [...document.images].map(image => image.naturalWidth))
+      for (const end = Date.now() + 15000; Date.now() < end && (await shown()).filter(Boolean).length < 6; await view.waitForTimeout(100));
+      assert.deepEqual((await shown()).sort((a, b) => a - b), [0, ...Array(6).fill(side)], said)
+    }
+    await allShown('网页里的图该都出来，只空缺的那一张')
+    const content = await put(board, 'clipboard/copy', { ids: [shapeId] })
     const taken = await view.evaluate(async ({ size, points }) => {
       const channel = await import('/content-channel/index.js')
       const canvas = await channel.renderContentCapture(document.querySelector('iframe[data-embed-content]'), { ...size, pixelRatio: 1 },
@@ -122,6 +127,14 @@ export async function pagePicturesSteps({ api, url, browser }) {
     }, { html: pageOf({ ...address, gone: address.bare, inside: address.bare }, film), sourceUrl: `/c/${board}/assets/film.html`, size })
     const read = asked.filter(one => one.host === host).map(one => one.url.split('-').at(-1)).sort()
     assert.deepEqual(read, ['bare.png', 'css.png', 'host.png', 'other.png', 'script.png', 'set.png'], '画影片的每一格时，每张图只该读一次')
+
+    const third = await open('粘贴到的画板')
+    await put(third, 'clipboard/paste', { commands: [{ type: 'paste_content', content }] })
+    asked.length = 0
+    await view.goto(`${url}/?conversation=${third}&lang=zh-cn`)
+    await frame.locator('#by img').waitFor({ timeout: 90000 })
+    await allShown('复制到别的画板，网页里的图该都在，还是只空缺的那一张')
+    assert.deepEqual([...new Set(asked.map(one => one.url.split('/')[2]))], [third], '粘贴过来的网页只该用这块画板自己的图')
   } finally {
     Server.prototype.emit = emit
     await opened.close()

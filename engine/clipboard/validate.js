@@ -22,7 +22,7 @@ export function clipboardJson(value) {
 export function validateClipboardContent(value) {
   if (!value || value.type !== CLIPBOARD_TYPE || value.version !== CLIPBOARD_VERSION) throw editError('clipboard.unsupportedFormat')
   for (const key of ['shapes', 'bindings', 'assets', 'rootIds', 'resources']) if (!Array.isArray(value[key])) throw editError('clipboard.badLists')
-  validateClipboardResources(value.resources)
+  validateClipboardResources(value.resources, value.missing)
   const count = value.shapes.length + value.bindings.length + value.assets.length
   if (!value.shapes.length || count > MAX_CLIPBOARD_RECORDS || !value.rootIds.length || value.rootIds.length > value.shapes.length) {
     throw editError('clipboard.badCount')

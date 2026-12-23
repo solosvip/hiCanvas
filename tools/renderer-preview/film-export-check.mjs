@@ -10,14 +10,14 @@ import { compareFilms } from '../content-host/film-compare.mjs'
 import { overWithoutEncoder } from '../content-host/encoder-retry.mjs'
 
 // #728: a film's MP4 export, the product's own code (src/filmExport.js) in WebKit as the app ships
-// (ADR 0025), every film a synthetic one with sound (content-host/film-probe.js), gone through twice. In two parts, each
-// alone by its flag and without one both:
+// (ADR 0025), every film a synthetic one with sound (content-host/film-probe.js). In two parts, each alone by its flag and
+// without one both:
 // --export, for the Mac, whose WebKit has the H.264 and AAC encoders of the app's own: a film exported twice, each time
 //   in a page of its own, its frames and sound read back from the MP4 and set against each other; the old way of giving
 //   the sound; words in the system's font.
 // --failures, for Linux, whose WebKit encodes too though it reads the sound back as silence: the failures that must
 //   leave no half a file, and the films so slow that a limit runs out or must not. These mostly wait, so each kind has a
-//   page of its own, all at the same time.
+//   page of its own, all at the same time; once each, as every page more takes an encoder and its time from the others (#899).
 const asked = process.argv.slice(2), parts = asked.length ? asked : ['--export', '--failures']
 const unknown = parts.filter(part => !['--export', '--failures'].includes(part))
 if (unknown.length) throw new Error(`影片导出检查不认识：${unknown.join('、')}（只有 --export、--failures）。`)
@@ -55,14 +55,13 @@ try {
     assert.deepEqual(blocked, [], '影片导出不该请求外面的地址')
     assert.deepEqual(errors, [], '影片导出页面报了错')
   }
-  const rounds = ['first', 'repeat']
   if (parts.includes('--failures')) {
-    const pages = rounds.flatMap(round => waiting.map(steps => [`${round}-${steps[0]}`, steps]))
-    const failed = (await Promise.allSettled(pages.map(page => overWithoutEncoder(() => throughPage(...page))))).filter(end => end.status === 'rejected')
+    const ends = await Promise.allSettled(waiting.map(steps => overWithoutEncoder(() => throughPage(steps[0], steps))))
+    const failed = ends.filter(end => end.status === 'rejected')
     if (failed.length) throw new AggregateError(failed.map(end => end.reason), failed.map(end => end.reason.message).join('\n'))
   }
   if (parts.includes('--export')) {
-    for (const round of rounds) await overWithoutEncoder(() => throughPage(round, ['render', 'legacy', 'systemFont']))
+    for (const round of ['first', 'repeat']) await overWithoutEncoder(() => throughPage(round, ['render', 'legacy', 'systemFont']))
     const { file, decoded, colours, elapsed } = await compareFilms(output)
     console.log(JSON.stringify({ output, file, decoded, worstColour: Math.max(...colours.map(colour => colour.off)), elapsed }))
   }

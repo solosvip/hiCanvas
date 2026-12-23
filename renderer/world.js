@@ -6,6 +6,7 @@ import { Children, drawings } from './shapes.js'
 import { outlineRest } from './text-outline.js'
 import { layersOf, levelsOf, paintBands, sameBands, sameLevels } from './paint-bands.js'
 import { createPaintReach } from './paint-reach.js'
+import { wholePixel } from './whole-pixel.js'
 
 // The board's world under the camera. WebKit lays the page out and paints everything in sight again
 // for each change of a transform that has no layer of its own: about 35 ms a frame with 5000 shapes,
@@ -24,7 +25,7 @@ const reach = 1.5
 // there already; the world is drawn anew when `now` is zoomed too far from it (reaches).
 export function carried(drawn, now, ratio = 1) {
   if (drawn.x === now.x && drawn.y === now.y && drawn.z === now.z) return null
-  const scale = now.z / drawn.z, whole = value => scale === 1 ? Math.round(value * ratio) / ratio : value
+  const scale = now.z / drawn.z, whole = value => scale === 1 ? wholePixel(value, ratio) : value
   return `translate(${whole(now.z * (now.x - drawn.x))}px, ${whole(now.z * (now.y - drawn.y))}px) scale(${scale})`
 }
 export const reaches = (drawn, now) => now.z / drawn.z <= reach && drawn.z / now.z <= reach

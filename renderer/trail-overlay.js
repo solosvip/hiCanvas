@@ -15,17 +15,19 @@ export function checkedTrailPoints(value, maxPoints, label) {
   return { points, bounds: Object.freeze(bounds) }
 }
 
+const place = Object.freeze({ position: 'absolute', left: 'var(--spacing-none)', top: 'var(--spacing-none)', overflow: 'visible', pointerEvents: 'none' })
+// The trail of the laser, the eraser or the scribble, as large as it shows (overlays.js), in a layer that is no larger.
+// The layer's corner is on a whole pixel, so that the trail does not tremble as it grows to the left.
 export function TrailOverlay({ item, zoom, checkPaint }) {
   if (!item.points.length) return null
-  const first = item.points[0], path = item.points.map((p, i) => `${i ? 'L' : 'M'}${p.x},${p.y}`).join(' ')
-  // A trail still on one spot is a round dot. WebKit paints a path of no length with round caps
-  // twice over, its colour twice as strong (tried 2026-12-10, #622), so the dot is a segment too
-  // short to see: a hundredth of a screen pixel.
-  const still = item.points.every(p => p.x === first.x && p.y === first.y)
-  const d = still ? `M${first.x},${first.y} L${first.x + 0.01 / zoom},${first.y}` : path
-  const width = `calc(var(--spacing-overlay-${item.kind}-stroke) * ${item.tailScale ?? 1} / ${zoom})`
-  return h('svg', { ref: checkPaint, 'data-overlay-kind': item.kind, 'data-overlay-id': item.id, 'aria-hidden': true, width: '100%', height: '100%', style: { position: 'absolute', left: 'var(--spacing-none)', top: 'var(--spacing-none)', overflow: 'visible', pointerEvents: 'none' } },
-    h('path', {
-      d, fill: 'none', stroke: `var(--color-overlay-${item.kind}-stroke)`, strokeLinecap: 'round', strokeLinejoin: 'round', style: { strokeWidth: width },
-    }))
+  const left = Math.floor(item.bounds.x * zoom), top = Math.floor(item.bounds.y * zoom)
+  const [first, ...rest] = item.points.map(p => ({ x: p.x * zoom - left, y: p.y * zoom - top }))
+  // Still on one spot it is a round dot. WebKit paints a path of no length with round caps twice over, its colour twice
+  // as strong (tried 2026-12-10, #622), so the dot is a segment too short to see: a hundredth of a pixel.
+  const next = rest.some(p => p.x !== first.x || p.y !== first.y) ? rest : [{ x: first.x + 0.01, y: first.y }]
+  return h('svg', { ref: checkPaint, 'data-overlay-kind': item.kind, 'data-overlay-id': item.id, 'aria-hidden': true,
+    width: Math.ceil(item.bounds.w * zoom) + 1, height: Math.ceil(item.bounds.h * zoom) + 1,
+    style: { ...place, transform: `translate3d(${left}px,${top}px,0)` } },
+  h('path', { d: `M${first.x},${first.y} L${next.map(p => `${p.x},${p.y}`).join(' ')}`, fill: 'none', stroke: `var(--color-overlay-${item.kind}-stroke)`,
+    strokeLinecap: 'round', strokeLinejoin: 'round', style: { strokeWidth: `calc(var(--spacing-overlay-${item.kind}-stroke) * ${item.tailScale ?? 1})` } }))
 }

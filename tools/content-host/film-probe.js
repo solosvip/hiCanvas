@@ -165,7 +165,9 @@ window.startFilmPreview=async({font})=>{
         for(const phase of ['seek','paint','assets','video-source','video-decode','capture'])for(const mode of ['cancel','unload']){
           const before=cancels;fault={phase,mode,abort:new AbortController(),observed:false};let result,error
           try{result=await renderCowartFilmMp4({html,width:160,height:90,duration:1,signal:fault.abort.signal})}catch(value){error=value}
-          check(phase+' '+mode+'：真实阶段操作中止且不返回MP4',fault.observed&&!!error&&!result)
+          // Its own words, so that an encoder that was not to be had is told from a stop that did not work (encoder-retry.mjs).
+          check(phase+' '+mode+'：到了这一步才中止（'+error?.message+'）',fault.observed)
+          check(phase+' '+mode+'：中止后不返回MP4',!!error&&!result)
           check(phase+' '+mode+'：真实编码器中止并移除iframe',cancels===before+1&&document.querySelectorAll('iframe').length===0)
           artifacts.phaseFailures.push({phase,mode,error:error.message,canceled:true});fault=null
         }

@@ -234,6 +234,42 @@ for (const [name, data] of [
   else assert.equal(files.length, 1)
 })
 
+// The menu's 复制 and 剪切 come as the page's own events, with no key before them (#835).
+async function clipboardEvents(t) {
+  const document = new EventTarget(), written = []
+  document.defaultView = {}
+  const adapter = createWindowClipboard({ host: { ownerDocument: document }, transport: {}, sandbox: false })
+  const held = await board(t, { clipboard: { ...adapter.port, write: async value => { written.push(value) } } })
+  t.after(adapter.attach(held.f.interaction))
+  // Whether the board took it.
+  const fire = type => {
+    const event = new Event(type, { cancelable: true })
+    if (type === 'paste') Object.defineProperty(event, 'clipboardData', { value: { types: ['text/plain'], getData: () => '贴进来的字', files: [] } })
+    document.dispatchEvent(event)
+    return event.defaultPrevented
+  }
+  return { ...held, written, fire }
+}
+
+test('撤销没回来时从菜单点复制、剪切：回来后照做', async t => {
+  const { at, click, undoing, open, written, fire } = await clipboardEvents(t)
+  await undoing()
+  click(340, 130)
+  assert.deepEqual([fire('copy'), fire('cut')], [true, true])
+  assert.deepEqual([Boolean(at('b')), written.length], [true, 0], '还没回来，先不动')
+  await open()
+  assert.deepEqual([Boolean(at('b')), written.length], [false, 2])
+})
+
+test('撤销没回来时在输入框里复制、剪切、粘贴：归输入框，画板不拿', async t => {
+  const { f, undoing, open, written, fire } = await clipboardEvents(t)
+  await undoing()
+  f.interaction.setInputContext({ owner: 'form' })
+  assert.deepEqual([fire('copy'), fire('cut'), fire('paste')], [false, false, false])
+  await open()
+  assert.deepEqual([f.shapes().length, written.length], [3, 0])
+})
+
 test('撤销没回来时从工具条拖出一个图形：排在后面做', async t => {
   const { f, at, drag, undoing, open } = await board(t)
   await undoing()

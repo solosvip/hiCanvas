@@ -2,6 +2,7 @@ import { mkdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createServer } from 'vite'
+import { drawOnBoard } from './board-draw.mjs'
 import { previewCacheDir } from './native-lane.mjs'
 import { bundledPage } from '../page-bundle.mjs'
 import { openShell, shellRecord } from '../shell-control.mjs'
@@ -38,10 +39,10 @@ export async function shellBoard({ name, port, title, plugins = [] }) {
       method, headers: { 'x-hicanvas-client': '1', 'content-type': 'application/json' }, body: body && JSON.stringify(body),
     })).json()
     const { conversation } = await it.api('/api/conversations/open', 'POST', { createNew: true, title })
-    const board = `?conversation=${conversation.id}`, { revision } = await it.api(`/api/canvas${board}`)
+    const board = `?conversation=${conversation.id}`
+    it.draw = operations => drawOnBoard(it.api, board, operations)
     const geo = (id, x, y) => ({ type: 'create_shape', id: `shape:${id}`, shapeType: 'geo', x, y, props: { w: 100, h: 80 } })
-    const drawn = await it.api(`/api/canvas/operations${board}`, 'POST', { expectedRevision: revision, operations: [geo('a', 100, 100), geo('b', 400, 120)] })
-    if (!drawn.revision) throw new Error(`合成画板没画上：${JSON.stringify(drawn)}`)
+    await it.draw([geo('a', 100, 100), geo('b', 400, 120)])
     it.url = url
     it.board = board
     // The board as the service has it, saved.

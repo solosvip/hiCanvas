@@ -7,6 +7,7 @@ import { videoSeek } from './shell-video-seek.mjs'
 import { overFrames } from './shell-over-frames.mjs'
 import { syntheticPng } from '../perf/fixture.mjs'
 import { checkUrlComposing } from './url-wrap-ime.mjs'
+import { checkLateCopy } from './shell-late-copy.mjs'
 import { checkListEscape } from './shell-list-escape.mjs'
 import { checkFirstSelection } from './shell-first-selection.mjs'
 
@@ -110,6 +111,7 @@ try {
   await press('z', 6, ['command'])
   await until(shapesSaved, n => n === 2, '再按 ⌘Z 撤销剪切')
   await until(it.shapes, n => n === 2, '页面上两个方块回来')
+  await checkLateCopy(it, { press, onBoard, shapesSaved })
   await onBoard()
   await shell.click(101, 140)
   await settle()
@@ -299,11 +301,8 @@ try {
 
   // Tab walks the board's controls as in Electron's (#688): a toolbar button and a shape's link each get the
   // focus in turn. WebKit's Tab stops on fields only, unless the window lets it on links and controls.
-  const { revision } = await it.api(`/api/canvas${it.board}`)
   const url = 'https://hicanvas.invalid/tab-check', props = { w: 100, h: 80, url }
-  const linked = await it.api(`/api/canvas/operations${it.board}`, 'POST', { expectedRevision: revision,
-    operations: [{ type: 'create_shape', id: 'shape:linked', shapeType: 'geo', x: 700, y: 120, props }] })
-  assert.ok(linked.revision, `带链接的方块没画上：${JSON.stringify(linked)}`)
+  await it.draw([{ type: 'create_shape', id: 'shape:linked', shapeType: 'geo', x: 700, y: 120, props }])
   await until(() => shell.evaluate(`return Boolean(document.querySelector('a[data-shape-link="shape:linked"]'))`), Boolean, '带链接的方块画出来')
   await onBoard()
   report.tabbed = []
