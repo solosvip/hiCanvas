@@ -80,10 +80,12 @@ const catchSaves = () => {
     await hold
     const body = JSON.parse(init.body)
     if (path === '/api/content-host/slides-export') {
-      const entry = { prepare: body.pages.map(page => [own(page.html).length, page.sourceUrl ? own(page.sourceUrl) : null]) }
-      window.__saves.push(entry)
+      // Asked for page after page (#874), and read as the set the old one asked for at once.
+      let entry = window.__saves.find(save => save.prepare)
+      if (!entry) window.__saves.push(entry = { prepare: [], online: [] })
+      entry.prepare.push([own(body.page.html).length, body.page.sourceUrl ? own(body.page.sourceUrl) : null])
       const answer = await real(input, init)
-      entry.online = (await answer.clone().json()).externalResources ?? null
+      entry.online.push(...(await answer.clone().json()).externalResources ?? [])
       return answer
     }
     const entry = { directoryName: body.directoryName, subdirectory: body.subdirectory ?? null, fileName: body.fileName, mimeType: body.mimeType,

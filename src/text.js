@@ -152,7 +152,13 @@ export const appText = Object.freeze({
     otherScreenshot: '另一张标注截图还在生成，请稍后再试。', chooseImage: '请选择一张图片后再按标注生成网页。',
     chooseWebPage: '请选择一个已生成网页的 AI 网页。', chooseFilm: '请选择 AI 影片。', chooseSlides: '请选择一个 AI 幻灯片。',
     chooseFilledSlides: '请选择一个已有内容的 AI 幻灯片。', slidesEmpty: '当前 AI 幻灯片还没有可导出的页面。',
-    slidesTooLarge: '离线幻灯片超过200页或20 MiB原始HTML。', originalMissing: '当前图片没有可读取的原始文件。',
+    slidesTooMany: most => `一套幻灯片最多导出 ${most} 页。`, slidePageTooLarge: '这一页超过 32 MiB。',
+    // One page of a set exported as HTML failed (#874), `why` said in full: the first; a later one, those before it saved
+    // in `folder`; and Play.html, which turns them, when all are there.
+    slidePageNotExported: (page, why) => `第 ${page} 页没有导出来：${why}`,
+    slidePartExported: (page, folder, why) => `第 ${page} 页没有导出来，「${folder}」文件夹里只有前 ${page - 1} 页，不是完整的一套。原因：${why}`,
+    slidesNotPlayable: (folder, why) => `每一页都存进「${folder}」文件夹了，翻页用的 Play.html 没有存下：${why}`,
+    originalMissing: '当前图片没有可读取的原始文件。',
     originalUnreadable: status => `读取当前图片失败：${status}`, slidePageNotDrawn: '图片页没有画出来。', downloadFailed: status => `读取原图失败：${status}`,
     pageChanged: '这个网页已在别处修改，这次的文字修改没有保存。', pageNotReady: '网页编辑通道尚未就绪，请稍后重试。',
     printClosed: '打印已关闭。', printBusy: '上一次打印正在准备。', printIncomplete: '打印画面不完整。', printTimeout: '准备打印画面超时。',

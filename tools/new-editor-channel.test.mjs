@@ -125,9 +125,8 @@ test('幻灯片导出的两个请求在真的本机服务上：文件存进画�
   const host = await service(t)
   const channel = createCanvasChannel({ url: host.url, board: () => host.id, ...quiet })
   const html = '<!doctype html><html><body><img src="https://pictures.example/a.png"><p>页</p></body></html>'
-  const prepared = await channel.prepareSlides([{ html }])
-  assert.equal(prepared.pages.length, 1)
-  assert.match(prepared.pages[0], /<p>页<\/p>/)
+  const prepared = await channel.prepareSlide({ html })
+  assert.match(prepared.page, /<p>页<\/p>/)
   assert.match(prepared.playerScript, /hiCanvasOfflineSlides/)
   assert.deepEqual(prepared.externalResources, ['https://pictures.example/a.png'])
   const file = { dataUrl: `data:text/html;base64,${Buffer.from('<p>1</p>').toString('base64')}`, directoryName: '发布会', fileName: 'page-01.html',

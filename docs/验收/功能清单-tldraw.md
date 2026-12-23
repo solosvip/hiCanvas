@@ -2119,7 +2119,7 @@ F23/F24在独立export合成预览由编辑动作表登记，右键/编辑菜单
 | 条目 | 新编辑器上的覆盖 | 守卫 |
 | --- | --- | --- |
 | C35（Cowart 清单） | 导出为图片：每页一张 `page-01.png`……；生成的网页照它自己的「导出为图片」截（每点 2 个像素，长边过 1000 点 1.5 个，过 1600 点 1 个），图片页按画板上的样子每点 1 个像素、带画板底色 | `tools/new-editor-slides-export.test.mjs`、原生 `slides-toolbar` 检查（两边存下的每个文件名字、类型、尺寸相同） |
-| C36（Cowart 清单） | 导出为 HTML：网页照存着的原样、图片页包成单独一页，交给本机服务打包成 `pages/page-01.html`……，再存翻页用的 `Play.html`（和旧版同一份写法，挪到 `src/slides-export-html.js` 两边共用）；最多 200 页、20 MiB | `tools/new-editor-slides-export.test.mjs`、`tools/new-editor-channel.test.mjs`（真的本机服务）、原生 `slides-toolbar` 检查（每个文件内容的摘要相同） |
+| C36（Cowart 清单） | 导出为 HTML：网页照存着的原样、图片页包成单独一页，交给本机服务打包成 `pages/page-01.html`……，再存翻页用的 `Play.html`（和旧版同一份写法，挪到 `src/slides-export-html.js` 两边共用）；一页一页打包、存盘，最多 200 页，每页最多 32 MiB，整套不限（#874） | `tools/new-editor-slides-export.test.mjs`、`tools/new-editor-channel.test.mjs`（真的本机服务）、原生 `slides-toolbar` 检查（每个文件内容的摘要相同） |
 | C28（Cowart 清单） | 导出中、完成、失败的样子同网页的「导出」；导出中按「导出」不再开菜单（网页、影片的也一起改了） | `tools/ui-image-toolbar.test.mjs`、原生 `slides-toolbar` 检查 |
 
 与旧版的有意差异：同网页的「导出」（菜单开着时接过键盘；深色下菜单和小箭头跟着变深）。
