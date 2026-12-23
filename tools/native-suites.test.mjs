@@ -24,7 +24,7 @@ const contracts = [
   ['slidesOnly', 'slides', 'gallery=slides&edgeScrolling=0', [['slides', 'guards']], ['runtime', 'sourceHash']],
   ['framesOnly', 'frames', 'gallery=frame-interaction&edgeScrolling=0', [['frames']]],
   ['imagesOnly', 'image-import', 'gallery=image-import&edgeScrolling=0', [['images'], ['svg', 'svgSecurity'], ['mediaCleanup']]],
-  ['videosOnly', 'videos', 'gallery=videos&edgeScrolling=0', [['videos'], ['mediaCleanup']]],
+  ['videosOnly', 'videos', 'gallery=videos&edgeScrolling=0', [['videos'], ['mediaCleanup'], ['bands']]],
   ['snappingOnly', 'snapping', 'gallery=snapping&snapping=1&edgeScrolling=0', [['snapping']]],
   ['notesOnly', 'note-editing', 'gallery=note-editing&edgeScrolling=0', [['notes']]],
   ['connectionsOnly', 'connection-editing', 'gallery=connection-editing&edgeScrolling=0', [['connections'], ['targets'], ['places'], ['elbow']]],

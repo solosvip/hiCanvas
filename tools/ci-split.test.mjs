@@ -205,7 +205,7 @@ test('WebKit 只装在要用它的机器上，经 install-webkit.mjs（Linux 连
   for (const name of readdirSync(folder).filter(name => /\.m?js$/.test(name))) {
     assert.doesNotMatch(readFileSync(new URL(name, folder), 'utf8'), /from 'electron'|import\('electron'\)|spawnElectron|HICANVAS_TEST_ELECTRON/, name)
   }
-  assert.ok(nativeChecks.every(check => check.browser === (['shell', 'shell-input'].includes(check.id) ? 'swift' : 'webkit')))
+  assert.ok(nativeChecks.every(check => check.browser === (['shell', 'shell-input', 'shell-sharp'].includes(check.id) ? 'swift' : 'webkit')))
   // What lays words out with a Mac's fonts is on GitHub's Macs, made like the one the work is done on (#733,
   // #754), the interface's parts held to the old one's readings among them (#716). Nothing is left for
   // the Mac that does the work.
@@ -216,7 +216,7 @@ test('WebKit 只装在要用它的机器上，经 install-webkit.mjs（Linux 连
   assert.deepEqual(nativeChecks.filter(check => check.where === 'local'), [])
   // The Swift shell's own checks (#621) need no browser.
   assert.deepEqual(nativeChecks.filter(check => check.browser === 'swift').map(check => [check.id, check.where]),
-    [['shell', 'shell'], ['shell-input', 'shell']])
+    [['shell', 'shell'], ['shell-input', 'shell'], ['shell-sharp', 'shell']])
   assert.deepEqual(browsersFor(nativeChecks.filter(check => check.browser === 'swift')), [])
   assert.deepEqual(browsersFor(nativeChecks), ['webkit'])
   assert.deepEqual(browsersFor(nativeChecks.filter(check => check.id === 'host')), ['webkit'])

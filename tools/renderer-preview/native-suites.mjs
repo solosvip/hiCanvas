@@ -4,6 +4,7 @@ import { frameSmoke } from './frame-smoke.mjs'
 import { prepareVideoProbe, videoSmoke } from './video-smoke.mjs'
 import { videoFramesSmoke } from './video-frames-smoke.mjs'
 import { mediaCleanupSmoke } from './media-cleanup-smoke.mjs'
+import { bandsSmoke } from './bands-smoke.mjs'
 import { imageImportSmoke, prepareImageProbe } from './image-smoke.mjs'
 import { svgImportSmoke, svgSecuritySmoke } from './svg-smoke.mjs'
 import { snappingSmoke } from './snapping-smoke.mjs'
@@ -157,6 +158,8 @@ const suites = [
   suite('videosOnly', 'videos', 'gallery=videos&edgeScrolling=0', [
     sample('videos', videoSmoke, context => [context.manifest.videoFiles]),
     sample('mediaCleanup', mediaCleanupSmoke, context => [context.manifest.videoFiles, 'video']),
+    // Last: it adds to the board.
+    sample('bands', bandsSmoke),
   ], { prepare: context => prepareVideoProbe(context.window) }),
   suite('snappingOnly', 'snapping', 'gallery=snapping&snapping=1&edgeScrolling=0', [sample('snapping', snappingSmoke)]),
   suite('notesOnly', 'note-editing', 'gallery=note-editing&edgeScrolling=0', [sample('notes', noteSmoke)]),

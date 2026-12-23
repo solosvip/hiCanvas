@@ -3,6 +3,17 @@ import { compositedLayers } from '../webkit-inspect.mjs'
 
 const nextFrames = 'new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))'
 
+// #836: a drawing of the board under the camera's scale that is a layer of its own is made at 100% and magnified,
+// so what is on it turns soft when zoomed in: only one that holds nothing but videos and framed pages may be. For
+// a board with a video on it; the video's layer is found too, or finding no drawing among the layers would prove
+// nothing.
+export async function checkWorldsNotLayered(window) {
+  const layers = await compositedLayers(window.playwright)
+  assert.ok(layers.some(layer => layer.tag === 'VIDEO'), `没有取得视频的合成层，拒绝空测通过：${JSON.stringify(layers)}`)
+  const worlds = layers.filter(layer => layer.mixed)
+  assert.equal(worlds.length, 0, `装着别的东西的带缩放层单独成层了，放大后会糊：${JSON.stringify(worlds)}`)
+}
+
 // Static geo/text/image fixtures should share their paint layer. A trivial 3D
 // camera translation can promote the first shape and a chain of overlapping
 // siblings even though their computed transforms still look two-dimensional.
