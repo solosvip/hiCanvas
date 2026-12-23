@@ -5,6 +5,8 @@ import assert from 'node:assert/strict'
 // styles read as they should, and Playwright's newer WebKit draws it right). Measured in the
 // pixels of a snapshot, on a tool of the toolbar.
 const TOOL = 'tools.hand' // not the tool in hand, whose tile is filled
+// How far from where it should its colour may start, in points.
+const OFF = 1.2
 
 // The keys first (a modifier alone does not count), so the focus put on the tool is the keyboard's.
 const FOCUS = `const tool = document.querySelector('[data-testid="' + id + '"]')
@@ -38,15 +40,21 @@ const MEASURE = `const picture = new Image()
 
 export async function assertRing(shell) {
   await shell.press('\t', 48)
-  const at = await shell.evaluate(FOCUS, { id: TOOL })
-  const { png } = await shell.snapshot()
-  const got = await shell.evaluate(MEASURE, { png: png.toString('base64'), at })
+  // A Mac that is busy may get to the key after the focus is put, or draw the ring later: looked at again until it is
+  // there, for some three seconds.
+  let at, got
+  for (let time = 0; time < 12; time++) {
+    at = await shell.evaluate(FOCUS, { id: TOOL })
+    const { png } = await shell.snapshot()
+    got = await shell.evaluate(MEASURE, { png: png.toString('base64'), at })
+    if (Math.abs(got.starts - got.expected) <= OFF) break
+  }
   // One ring only: the app's own styles drew another round its settings button (#817).
   const second = await shell.evaluate(`document.querySelector('[data-testid="hicanvas.settings-button"]').focus()
     const { outlineStyle, outlineWidth } = getComputedStyle(document.activeElement)
     return { focus: document.activeElement.dataset.testid, outline: outlineStyle === 'none' ? 'none' : outlineStyle + ' ' + outlineWidth }`)
   await shell.evaluate('document.activeElement.blur()')
   assert.deepEqual(second, { focus: 'hicanvas.settings-button', outline: 'none' }, '「设置」按钮套了两圈（#817）')
-  assert.ok(Math.abs(got.starts - got.expected) <= 1.2, `键盘焦点圈的拐角半径不是 ${at.radius}px（#775）：${JSON.stringify(got)}`)
+  assert.ok(Math.abs(got.starts - got.expected) <= OFF, `键盘焦点圈的拐角半径不是 ${at.radius}px（#775）：${JSON.stringify(got)}`)
   return got
 }

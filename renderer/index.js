@@ -18,6 +18,7 @@
 export { canvasToScreen, screenToCanvas } from './geometry.js'
 export { mountCanvasRenderer } from './mount.js'
 export { prepareCanvasFonts } from './fonts/prepare.js'
+export { checkTextCalibration } from './fonts/calibration.js'
 export { canvasFontStyle } from './font-families.js'
 export { canvasCursorStyle, canvasCursorKinds } from './cursors.js'
 export { loadGeneratedFrame, loadGistFrame } from './content-host.js'

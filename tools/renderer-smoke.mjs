@@ -6,7 +6,7 @@ import { runContentHostSmoke } from './content-host-smoke.mjs'
 import { startRendererPreview } from './renderer-preview.mjs'
 import { caseClock, partFolder } from './renderer-preview/native-part.mjs'
 import { smokeShare } from './renderer-preview/smoke-sections.mjs'
-import { runWebKitSuite } from './renderer-preview/webkit-suite.mjs'
+import { runWebKitSuite } from './renderer-preview/webkit-process.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const output = partFolder(join(root, '.scratch/renderer-smoke')), share = smokeShare()

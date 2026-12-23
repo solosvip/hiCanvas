@@ -203,7 +203,7 @@ export async function laserSmoke(window, output, stage) {
       equal(adjacent, background === 'white' ? [255, 255, 255] : [0, 0, 0], '颜色对照背景不符')
       check(center.every((v, i) => Math.abs(v - expected[i]) <= 3), `激光合成色不符：${JSON.stringify({ center, expected, z })}`)
       const width = await evaluate("parseFloat(getComputedStyle(document.querySelector('[data-overlay-kind=laser] path')).strokeWidth)")
-      check(Math.abs(width * z - 4) < .001, '缩放改变屏幕线宽。')
+      check(Math.abs(width - 4) < .001, '缩放改变屏幕线宽。')
       const s = await remember(`${background}-width-${z}`)
       equal(trails(s)[0].points[0], { x: 200 / z, y: 440 / z }, '输入点没有转换成世界坐标')
       await mouse('mouseUp', 360, 440)

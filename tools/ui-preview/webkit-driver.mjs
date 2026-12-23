@@ -99,7 +99,7 @@ export function webKitDriver({ page, playwright }, { refused = [], close, asReco
 
 // A page on `browser` (Playwright's WebKit) opened at `url`: `width` by `height` at one pixel per
 // point, no permissions (WebKit gives none unless asked), ready once `ready` (a script) is true. `init` is a
-// script added before the page loads, `pace` changes how the driver waits (english-pace.mjs).
+// script added before the page loads, `pace` changes how the driver waits (page-clock.mjs).
 export async function openWebKitDriver(browser, { url, base, width = 1440, height = 900, ready, pages = false, asRecorded = false, init, pace }) {
   // The old readings are in Chinese, and a page loaded again asks the machine for its language: Chinese, whichever that is.
   const opened = await newWebKitPage(browser, { width, height, ...asRecorded && { locale: 'zh-CN' } }), refused = []

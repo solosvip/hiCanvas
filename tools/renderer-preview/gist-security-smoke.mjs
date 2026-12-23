@@ -45,10 +45,11 @@ const sent = headers => Object.fromEntries(Object.entries(headers).filter(([name
 // execute in our fixed fake script's own realm, never by parent DOM access.
 // In WebKit (#622, #717): the browser is headless, so no window of it can be shown or take the system's
 // focus, and Electron's hidden-and-unfocused audit of its offscreen window has nothing to look at.
-export async function gistSecuritySmoke(parentWindow, output, createWindow, prepareBrowserBoundary) {
+// `address` gives that of a board of the gallery's, by its query.
+export async function gistSecuritySmoke(address, output, createWindow, prepareBrowserBoundary) {
   check(typeof createWindow === 'function', 'Gist专项缺少显式可选宿主钩子')
   check(typeof prepareBrowserBoundary === 'function', 'Gist专项缺少独立窗口浏览器剪贴板守卫')
-  const origin = new URL(parentWindow.webContents.getURL()).origin
+  const fixtureURL = new URL(address({ embedCase: 'gist' })), { origin } = fixtureURL
   const audit = { requests: [], blocked: [], errors: [], executions: [] }
   const probeWindow = await createWindow('gist-security', audit)
   const wc = probeWindow.webContents, page = probeWindow.playwright, context = probeWindow.context, evaluate = code => wc.executeJavaScript(code)
@@ -78,7 +79,6 @@ export async function gistSecuritySmoke(parentWindow, output, createWindow, prep
   })
   wc.setWindowOpenHandler(() => { popupCount++; return { action: 'deny' } })
   page.on('download', download => { downloadCount++; download.cancel().catch(() => {}) })
-  const fixtureURL = new URL(parentWindow.webContents.getURL()); fixtureURL.searchParams.set('embedCase', 'gist'); fixtureURL.searchParams.set('edgeScrolling', '0')
   const frameSelector = id => `[data-embed-content="${id}"]`
   const frameURL = id => evaluate(`document.querySelector(${JSON.stringify(frameSelector(id))})?.src`)
   const child = id => until(async () => { const url = await frameURL(id); return url && page.frames().find(frame => frame.url() === url) }, '合成Gist子上下文')

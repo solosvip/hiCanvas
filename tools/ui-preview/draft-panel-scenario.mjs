@@ -90,9 +90,7 @@ export async function readDraftPanel(driver, { theme, out = {} }) {
   await steps.choose(add)
   out.chooser = await driver.run('window.__chooser')
   await driver.run('window.__choose(2, "image/png")')
-  // The row has moved under a still pointer: stirred where it is, as the old one showed that at once and WebKit
-  // does only now and then until the pointer moves (#716).
-  await steps.move(add)
+  await steps.stir(add)
   out.chosen = await settle()
   out.hoverRemove = await hover('移除参考图 1')
   const off = await point('移除参考图 1')
@@ -102,7 +100,7 @@ export async function readDraftPanel(driver, { theme, out = {} }) {
   out.notPicture = await settle()
   // Pasted: one; then eleven at once, more than it holds; a letter clears the warning.
   await driver.run('window.__paste(1)')
-  await steps.move(off)
+  await steps.stir(off)
   out.pasted = await settle()
   await driver.run('window.__paste(11)')
   out.tooMany = await settle()

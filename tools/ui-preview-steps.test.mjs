@@ -2,7 +2,7 @@ import './test-sandbox.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { runInNewContext } from 'node:vm'
-import { centre, pointerSteps, reloaded, still } from './ui-preview/steps.mjs'
+import { centre, over, pointerSteps, reloaded, still, underPointer, workedOut } from './ui-preview/steps.mjs'
 
 // #471: the pointer and keys the interface scenarios share send what each of them sent before, and
 // wait as long after as the scenario says (its old readings were taken so).
@@ -42,6 +42,14 @@ test('不给时长就不另等；左键、右键、开头的主题照原来的�
   assert.deepEqual(centre([10, 20, 30, 40]), [25, 40])
 })
 
+test('鼠标底下的东西挪走以后：等页面停稳了，才在原地动一下鼠标（#886）', async () => {
+  const { calls, driver } = recorder(), steps = pointerSteps({ ...driver, still: async () => { calls.push(['still']); return true } })
+  await steps.stir([10, 20])
+  assert.deepEqual(calls, [['still'], ['mouse', 'mouseMoved', 10, 20], ['wait', 250]])
+  await assert.rejects(pointerSteps({ ...driver, still: async () => '还在变' }).stir([10, 20]), /还没停稳：还在变/)
+  assert.equal(calls.length, 3, '没停稳就不动鼠标')
+})
+
 test('开头切深色：按了 ⌘/ 没切过去就再按，直到画板是深色；按 4 次还不是就报错（#441）', async () => {
   const { calls, driver } = recorder({ missed: 2 })
   await pointerSteps(driver).start('dark', [1300, 300])
@@ -70,16 +78,17 @@ const page = ({ frame = 16, hidden = false } = {}) => {
   }
   const p = {
     frame, requestAnimationFrame, animations, watchers, driver: { run: script => runInNewContext(script, context) },
-    change: () => watchers.forEach(w => w.call([{}])),
+    change: () => watchers.forEach(w => w.call([{ type: 'attributes', attributeName: 'class', target: { nodeType: 1, localName: 'button',
+      dataset: { testid: 'save' } } }])),
   }
   return p
 }
 const pause = ms => new Promise(done => setTimeout(done, ms))
 
-test('等页面静下来：没有变化、没有在动的动画满一段时间才算；一直循环的动画不算；最多等到上限，超了答 false', async () => {
+test('等页面静下来：没有变化、没有在动的动画满一段时间才算；一直循环的动画不算；最多等到上限，超了就报错、说清在等什么', async () => {
   let p = page()
   let begun = performance.now()
-  assert.equal(await still(p.driver, { quiet: 60 }), true)
+  await still(p.driver, { quiet: 60 })
   assert.ok(performance.now() - begun >= 60 && !p.watchers.length, '静满 60 毫秒，看完不再盯着页面')
   // A change at 40 ms puts it off: still 60 ms after that.
   p = page()
@@ -87,7 +96,7 @@ test('等页面静下来：没有变化、没有在动的动画满一段时间�
   const waiting = still(p.driver, { quiet: 60 })
   await pause(40)
   p.change()
-  assert.equal(await waiting, true)
+  await waiting
   assert.ok(performance.now() - begun >= 100)
   // An animation running for 100 ms holds it; one that loops for ever does not.
   p = page()
@@ -95,29 +104,31 @@ test('等页面静下来：没有变化、没有在动的动画满一段时间�
   const opening = { playState: 'running', effect: { getComputedTiming: () => ({ iterations: 1 }) } }
   p.animations.push(opening, { playState: 'running', effect: { getComputedTiming: () => ({ iterations: Infinity }) } })
   setTimeout(() => { opening.playState = 'finished' }, 100)
-  assert.equal(await still(p.driver, { quiet: 60 }), true)
+  await still(p.driver, { quiet: 60 })
   // Not before the animation ends; how long after depends on when the wait last saw it running,
   // which a busy machine puts off (the whole suite once answered at 156 ms).
   assert.ok(performance.now() - begun >= 100)
-  // A page that never holds still: false at the most.
+  // A page that never holds still fails at the most, saying what goes on in it.
   p = page()
   begun = performance.now()
   const busy = setInterval(p.change, 10)
-  try { assert.equal(await still(p.driver, { quiet: 60, most: 200 }), false) } finally { clearInterval(busy) }
+  try {
+    await assert.rejects(still(p.driver, { quiet: 60, most: 200 }), /等了 0\.2 秒页面还没停稳：<button save> 一直在变（class）/)
+  } finally { clearInterval(busy) }
   assert.ok(performance.now() - begun < 400)
 })
 
 test('等页面静下来：之后还要画过一帧才算，这一帧里又变了就接着等；不画的页面最多多等半秒（#871）', async () => {
   let p = page({ frame: 150 }), left = false
   setTimeout(() => { left = true }, 200)
-  assert.equal(await still(p.driver, { quiet: 60 }), true)
+  await still(p.driver, { quiet: 60 })
   assert.ok(left, '不能用了的输入框，要到这一帧画完才交出焦点')
   p = page({ frame: 100 })
   const begun = performance.now()
   setTimeout(p.change, 120)
-  assert.equal(await still(p.driver, { quiet: 60 }), true)
+  await still(p.driver, { quiet: 60 })
   assert.ok(performance.now() - begun >= 180 && !p.watchers.length)
-  assert.equal(await still(page({ frame: 0, hidden: true }).driver, { quiet: 60 }), true)
+  await still(page({ frame: 0, hidden: true }).driver, { quiet: 60 })
 })
 
 // The board zooming: a step at each frame, put in the page a task later.
@@ -129,13 +140,13 @@ test('等页面静下来：画板自己的动画两帧隔得再久，也等它�
     if (zoom.length) p.requestAnimationFrame(step)
   }
   p.requestAnimationFrame(step)
-  assert.equal(await still(p.driver, { quiet: 60 }), true)
+  await still(p.driver, { quiet: 60 })
   assert.deepEqual(shown, [100, 106, 160, 190, 200])
 
   const stuck = page({ frame: 650 })
   let drawn = false
   stuck.requestAnimationFrame(() => { drawn = true; stuck.frame = 16 })
-  assert.equal(await still(stuck.driver, { quiet: 60 }), true)
+  await still(stuck.driver, { quiet: 60 })
   assert.ok(drawn, '卡了半秒多的那一帧也要等到')
 })
 
@@ -194,6 +205,37 @@ function reloading(answer, after = 1) {
   }
   return { driver, now: () => clock }
 }
+
+test('等应用忙完：它要多久就等多久，页面的钟走得再快也不提前放弃；墙上过了时限还没完，照当时的样子读（#886）', async () => {
+  let wall = 0, left = 200
+  const driver = { wait: async () => { wall += 20 } }
+  await over(driver, async () => --left > 0, { now: () => wall })
+  assert.equal(left, 0)
+  assert.equal(wall, 199 * 20)
+  wall = 0
+  await over(driver, async () => true, { now: () => wall })
+  assert.equal(wall, 8000)
+})
+
+test('鼠标底下的按钮重新生成以后，等浏览器认出鼠标在它上面再读；一直认不出就红，说是哪个按钮（#886）', async () => {
+  let looks = 0
+  const driver = { still: async () => true, wait: async () => {}, run: async () => ++looks > 3 }
+  await underPointer(driver, 'tool.send')
+  assert.ok(looks > 3)
+  let now = 0
+  const never = { still: async () => true, wait: async ms => { now += ms }, run: async () => false }
+  const clock = Date.now
+  Date.now = () => now
+  try { await assert.rejects(underPointer(never, 'tool.send'), /「tool\.send」/) } finally { Date.now = clock }
+})
+
+test('读之前叫浏览器重算：给选中的每一块放一段空动画，马上取消（#886）', async () => {
+  const run = []
+  await workedOut({ run: async script => run.push(script) }, 'button svg g[class]')
+  const moved = [], part = { animate: (frames, ms) => ({ cancel: () => moved.push([Object.keys(frames), ms]) }) }
+  new Function('document', run[0])({ querySelectorAll: which => (assert.equal(which, 'button svg g[class]'), [part, part]) })
+  assert.deepEqual(moved, [[['opacity'], 1], [['opacity'], 1]])
+})
 
 test('重新载入：叫它的那句回话被页面带走不算错，别的报错照旧抛出', async () => {
   const lost = reloading('page.evaluate: Execution context was destroyed, most likely because of a navigation')

@@ -1,6 +1,7 @@
 // A check's page work in WebKit runs in a Node process of its own (#622), as Electron's ran in its
 // app: webkit-suite.mjs for the shared suite table, ui-walk-webkit.mjs for the interface's walks.
 import { spawn } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
 
 // Runs `script` on `manifest` in a Node process of its own to its end: its exit code. One still
 // running after `timeout` ms, or when this process is told to stop, is stopped (Playwright closes
@@ -34,3 +35,7 @@ export function runWebKitProcess(script, manifest, { timeout, late, started, tol
     })
   })
 }
+
+// Runs the suite `manifest` (a file) names (webkit-suite.mjs) in its own process to its end: its exit code. Started
+// from here, so that a check does not read what only that process needs: seven hundred files, half a second (#906).
+export const runWebKitSuite = (manifest, options) => runWebKitProcess(fileURLToPath(new URL('./webkit-suite.mjs', import.meta.url)), manifest, options)

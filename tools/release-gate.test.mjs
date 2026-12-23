@@ -13,19 +13,28 @@ import { asRollup, releaseVerdict } from './release-gate.mjs'
 const green = asRollup([{ name: '规则与构建', status: 'completed', conclusion: 'success' }, { name: '真机检查 1/18', status: 'completed', conclusion: 'skipped' }])
 
 test('发版闸门：有没提交的改动、没全部通过过、全部通过是在别的代码上、云端没全绿，都不发版', () => {
-  const stamp = { at: '2026-12-02T20:00:00.000Z', code: 'abc' }
-  assert.equal(releaseVerdict({ dirty: '', stamp, code: 'abc', checks: green }), null)
-  assert.match(releaseVerdict({ dirty: ' M package.json', stamp, code: 'abc', checks: green }), /没提交的改动/)
-  assert.match(releaseVerdict({ dirty: '', stamp: null, code: 'abc', checks: green }), /还没有在这份代码上全部通过过/)
-  assert.match(releaseVerdict({ dirty: '', stamp: { at: stamp.at }, code: 'abc', checks: green }), /还没有在这份代码上全部通过过/, '旧记录没有指纹')
-  assert.match(releaseVerdict({ dirty: '', stamp, code: 'abd', checks: green }), /是在别的代码上/)
+  const stamp = { at: '2026-12-02T20:00:00.000Z', code: 'abc' }, rounds = [{ display_title: '整轮 full', conclusion: 'success' }]
+  assert.equal(releaseVerdict({ dirty: '', stamp, code: 'abc', checks: green, rounds }), null)
+  assert.match(releaseVerdict({ dirty: ' M package.json', stamp, code: 'abc', checks: green, rounds }), /没提交的改动/)
+  assert.match(releaseVerdict({ dirty: '', stamp: null, code: 'abc', checks: green, rounds }), /还没有在这份代码上全部通过过/)
+  assert.match(releaseVerdict({ dirty: '', stamp: { at: stamp.at }, code: 'abc', checks: green, rounds }), /还没有在这份代码上全部通过过/, '旧记录没有指纹')
+  assert.match(releaseVerdict({ dirty: '', stamp, code: 'abd', checks: green, rounds }), /是在别的代码上/)
   // With no check left for this Mac (#716) no full pass is asked for; the cloud still is.
-  assert.equal(releaseVerdict({ dirty: '', stamp: null, code: 'abc', checks: green, local: false }), null)
-  assert.equal(releaseVerdict({ dirty: '', stamp, code: 'abd', checks: green, local: false }), null)
+  assert.equal(releaseVerdict({ dirty: '', stamp: null, code: 'abc', checks: green, rounds, local: false }), null)
+  assert.equal(releaseVerdict({ dirty: '', stamp, code: 'abd', checks: green, rounds, local: false }), null)
   assert.match(releaseVerdict({ dirty: '', stamp: null, code: 'abc', checks: [], local: false }), /云端检查还没开始/)
   assert.match(releaseVerdict({ dirty: '', stamp, code: 'abc', checks: [] }), /当前提交上云端检查还没开始.*再发版/)
   assert.match(releaseVerdict({ dirty: '', stamp, code: 'abc', checks: asRollup([{ name: '单元测试 2/3', status: 'completed', conclusion: 'failure' }]) }), /没全过：单元测试 2\/3/)
   assert.match(releaseVerdict({ dirty: '', stamp, code: 'abc', checks: asRollup([{ name: '规则与构建', status: 'in_progress', conclusion: null }]) }), /没跑完/)
+})
+
+test('发版闸门：合并后那一轮不是每项都跑（#906），发版前要有手动的整轮全跑过一次', () => {
+  const asked = rounds => releaseVerdict({ dirty: '', stamp: null, code: 'abc', checks: green, rounds, local: false })
+  const round = (title, conclusion) => ({ display_title: title, conclusion })
+  assert.equal(asked([round('Merge pull request #1 from x/y', 'success'), round('整轮 full', 'success')]), null)
+  const short = [[], [round('Merge pull request #1 from x/y', 'success')], [round('整轮 full', 'failure')], [round('整轮 full', null)],
+    [round('整轮 record', 'success')]]
+  for (const rounds of short) assert.match(asked(rounds), /整轮全跑、全过的一次：先运行 gh workflow run checks\.yml --ref main -f mode=full/)
 })
 
 test('发版闸门：全部通过的记录带上那份代码的指纹——和文件先后无关，任何一个文件变了就不同', () => {

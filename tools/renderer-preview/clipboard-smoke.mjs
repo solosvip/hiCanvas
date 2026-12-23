@@ -9,6 +9,8 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { prepareNodeTextLayout } from '../../server/text-layout.mjs'
 import { getShapeTextLayout } from '../../renderer/geometry.js'
 import { launchWebKit, newWebKitPage } from '../webkit-page.mjs'
+import { externalClipboardCases } from './clipboard-fixture.js'
+import { stages } from './native-part.mjs'
 
 const manifest = JSON.parse(await readFile(process.argv.at(-1), 'utf8'))
 const origin = new URL(manifest.url).origin
@@ -18,7 +20,7 @@ const controlledErrors = [], controlledResponses = []
 const externalRequests = []
 const guarded = ['browser.clipboard', 'browser.execCommand', 'trusted-copy', 'trusted-cut', 'trusted-paste']
 let expectingRuntimeFailure = false
-let target, browser
+let target, browser, went = null
 const check = (value, message) => { if (!value) throw new Error(message) }
 const evaluate = code => target.webContents.executeJavaScript(code)
 const state = () => evaluate('window.__HICANVAS_RENDERER_PREVIEW__?.getState()')
@@ -41,6 +43,11 @@ async function open(board) {
   await target.loadURL(`${manifest.url}/?gallery=clipboard&board=${board}&edgeScrolling=0&reduceMotion=1`)
   await until(s => s?.ready); target.webContents.focus()
   await evaluate('document.querySelector("#canvas").focus();void 0')
+  check(await evaluate('globalThis.__HICANVAS_CLIPBOARD_BOUNDARY__?.check()'), '回归页面的剪贴板守卫未安装。')
+}
+async function selectBoth() {
+  await key('A', [mod])
+  return until(s => s.selectedIds.length === 2)
 }
 
 const inspectExternal = () => evaluate('window.__HICANVAS_EXTERNAL_CLIPBOARD_PROBE__.inspect()')
@@ -96,22 +103,96 @@ async function externalPaste(fixture) {
 }
 
 const shots = ['html-marks', 'excal-convert-skip', 'format-seven', 'format-blocks', 'format-right-to-left', 'format-long', 'format-code-block']
-async function externalSmoke() {
-  prepareNodeTextLayout()
-  const cases = await evaluate('window.__HICANVAS_EXTERNAL_CLIPBOARD_PROBE__.cases()')
-  await key('A', [mod]); await until(s => s.selectedIds.length === 2)
-  const failCommit = async () => {
-    const before = await inspectExternal(), responses = controlledResponses.length, errorCount = controlledErrors.length
-    expectingRuntimeFailure = true
-    try {
-      const result = await evaluate('window.__HICANVAS_EXTERNAL_CLIPBOARD_PROBE__.failCommit()')
-      await flush()
-      const after = await inspectExternal()
-      check(result.runtimeError && (await state()).lastError && after.signature === before.signature && after.revision === before.revision, '受控提交失败没有留下真实runtime错误或修改了画板。')
-      check(controlledResponses.length === responses + 1 && controlledResponses.at(-1).status === 400, '未收到本次合成update的确切400回执。')
-      check(controlledErrors.slice(errorCount).every(error => error.url === controlledResponses.at(-1).url), '受控错误不是本次提交请求。')
-    } finally { expectingRuntimeFailure = false }
+// The middle of the button that has pastes go to the pointer.
+const atPointerButton = () => evaluate(`(()=>{const r=document.querySelector('[data-selection-action=paste-at-cursor]').getBoundingClientRect()
+  return{x:Math.round(r.x+r.width/2),y:Math.round(r.y+r.height/2)}})()`)
+// Copied, cut and pasted on the board, and onto another one.
+async function ownSmoke() {
+  await open('source')
+  let before = await selectBoth(), dispatched = await event('copy')
+  check(!dispatched.trusted && dispatched.prevented, '复制必须经过合成ClipboardEvent边界。')
+  let s = await until(s => !s.clipboardBusy && s.privateClipboard.writes === 1)
+  check(s.revision === before.revision, '复制改了画板版本。')
+  const formats = s.privateClipboard.formats
+  for (let i = 0; i < 2; i++) {
+    const revision = s.revision
+    await event('paste', formats); s = await until(s => !s.clipboardBusy && !s.submitting && s.revision !== revision)
+    check(JSON.stringify(pose(s)) === '[[100,160],[340,260]]', '默认/重复粘贴没有原位重叠。')
   }
+  await remember('repeat-original-position')
+  let revision = s.revision; await key('Z', [mod]); s = await until(s => s.revision !== revision && !s.submitting && s.renderedShapes === 4)
+  check(s.renderedShapes === 4, '一次撤销没有移除整次两项粘贴。')
+  revision = s.revision; await key('Z', [mod, 'shift']); await until(s => s.revision !== revision && !s.submitting)
+  const button = await atPointerButton()
+  await click(button.x, button.y); await until(s => s.pasteAtCursor)
+  await input({ type: 'mouseMove', x: 800, y: 550 })
+  revision = (await state()).revision; await event('paste', formats)
+  s = await until(s => s.revision !== revision && !s.clipboardBusy && !s.submitting)
+  check(JSON.stringify(pose(s)) === '[[640,440],[880,540]]', '光标偏好没有把整体中心放在指针处。')
+  await remember('cursor-preference-native-button')
+  await evaluate(`(()=>{const e=document.createElement('input');e.id='clipboard-input'
+    e.style='position:fixed;left:20px;top:500px;z-index:20;width:200px;height:44px';document.body.append(e)})();void 0`)
+  await click(70, 520); before = await remember('native-form-focused')
+  check(await evaluate('document.activeElement?.id === "clipboard-input"'), `原生点击没有聚焦表单：${JSON.stringify(before.inputContext)}`)
+  check(before.inputContext.owner === 'form', `表单焦点没有转交输入归属：${JSON.stringify(before.inputContext)}`)
+  for (const type of ['copy', 'cut', 'paste']) check(!(await event(type, formats)).prevented, '表单中的剪贴板事件被画布截获。')
+  s = await state(); check(JSON.stringify(s.privateClipboard) === JSON.stringify(before.privateClipboard) && s.revision === before.revision, '表单触发了剪贴板IO或修改。')
+  await evaluate(`document.querySelector('#canvas').focus()
+    document.querySelector('#canvas').dispatchEvent(new CompositionEvent('compositionstart',{bubbles:true}));void 0`)
+  for (const type of ['copy', 'cut', 'paste']) check(!(await event(type, formats)).prevented, '组字中截获了剪贴板事件。')
+  await evaluate('document.querySelector("#canvas").dispatchEvent(new CompositionEvent("compositionend",{bubbles:true}));void 0')
+  await remember('native-form-focus-synthetic-composition-no-io')
+  before = await state(); await event('cut')
+  s = await until(s => !s.clipboardBusy && !s.submitting && s.revision !== before.revision && s.renderedShapes === before.renderedShapes - 2)
+  check(!s.selectedIds.length && s.renderedShapes === before.renderedShapes - 2, '剪切没有删除一次选择。')
+  await key('Z', [mod]); await until(s => s.renderedShapes === before.renderedShapes && !s.submitting)
+  await writeFile(join(manifest.output, 'clipboard-source.png'), (await target.webContents.capturePage()).toPNG())
+  await open('target'); revision = (await state()).revision
+  // Canonical records arrive before the renderer's next frame. Require the
+  // actual DOM count too, rather than mistaking a committed receipt for paint.
+  await event('paste', formats); s = await until(s => !s.clipboardBusy && !s.submitting && s.revision !== revision && s.renderedShapes === 2)
+  samples.push({ label: 'cross-board-receipt', ...s })
+  check(JSON.stringify(pose(s)) === '[[100,160],[340,260]]' && s.renderedShapes === 2,
+    `跨板没有保留内容和世界落点：${JSON.stringify({ pose: pose(s), rendered: s.renderedShapes, selected: s.selectedIds })}`)
+  await remember('cross-board'); await open('target')
+  check((await until(s => s.renderedShapes === 2)).renderedShapes === 2, '刷新后粘贴丢失。')
+  await writeFile(join(manifest.output, 'clipboard-target.png'), (await target.webContents.capturePage()).toPNG())
+  filled = true
+}
+
+// The board pasted into: the two shapes of the other one, copied and pasted there, both selected. The first stage that
+// needs it in a share fills it, and leaves it so for the next.
+let filled = false
+async function openFilled() {
+  if (!filled) {
+    await open('source')
+    await selectBoth()
+    await event('copy')
+    const { privateClipboard: { formats } } = await until(s => !s.clipboardBusy && s.privateClipboard.writes === 1)
+    await open('target')
+    await event('paste', formats)
+    await until(s => !s.clipboardBusy && !s.submitting && s.renderedShapes === 2)
+    filled = true
+  }
+  await open('target')
+  await selectBoth()
+}
+async function failCommit() {
+  const before = await inspectExternal(), responses = controlledResponses.length, errorCount = controlledErrors.length
+  expectingRuntimeFailure = true
+  try {
+    const result = await evaluate('window.__HICANVAS_EXTERNAL_CLIPBOARD_PROBE__.failCommit()')
+    await flush()
+    const after = await inspectExternal()
+    check(result.runtimeError && (await state()).lastError && after.signature === before.signature && after.revision === before.revision,
+      '受控提交失败没有留下真实runtime错误或修改了画板。')
+    check(controlledResponses.length === responses + 1 && controlledResponses.at(-1).status === 400, '未收到本次合成update的确切400回执。')
+    check(controlledErrors.slice(errorCount).every(error => error.url === controlledResponses.at(-1).url), '受控错误不是本次提交请求。')
+  } finally { expectingRuntimeFailure = false }
+}
+// What the page says when a save fails, when all of a paste is skipped, and after a copy that worked.
+async function noticesSmoke(cases) {
+  await openFilled()
   await failCommit()
   await externalPaste(cases.find(item => item.name === 'excal-all-skipped'))
   check((await inspectExternal()).runtimeError, '显示层不应篡改runtime错误状态。')
@@ -126,41 +207,59 @@ async function externalSmoke() {
   await evaluate('window.__HICANVAS_EXTERNAL_CLIPBOARD_PROBE__.reportHostError()')
   await input({ type: 'mouseMove', x: 120, y: 180 })
   check((await inspectExternal()).status.includes('Synthetic host feedback failure'), '持续存在的旧通知清掉了新宿主错误。')
-  for (const fixture of cases) {
-    const { before, after } = await externalPaste(fixture)
-    if (fixture.rejected || fixture.empty) continue
-    if (shots.includes(fixture.name)) {
-      const camera = (await state()).camera
-      if (fixture.name === 'html-marks') await evaluate('window.__HICANVAS_RENDERER_PREVIEW__.resetCamera({x:160,y:140,z:1})')
-      await flush()
-      await writeFile(join(manifest.output, `${fixture.name}.png`), (await target.webContents.capturePage()).toPNG())
-      if (fixture.name === 'html-marks') await evaluate(`window.__HICANVAS_RENDERER_PREVIEW__.resetCamera(${JSON.stringify(camera)})`)
-    }
-    let revision = after.revision
-    await key('Z', [mod]); await until(s => !s.submitting && s.revision !== revision)
-    check((await inspectExternal()).signature === before.signature, `${fixture.name}: 一次原生撤销没恢复整板。`)
-    if (fixture.name === 'html-marks') {
-      // Rejected/empty pastes must preserve an existing redo branch too.
-      await externalPaste(cases.find(item => item.name === 'excal-bad-json'))
-      await externalPaste(cases.find(item => item.name === 'excal-all-skipped'))
-    }
-    revision = (await state()).revision
-    await key('Z', [mod, 'shift']); await until(s => !s.submitting && s.revision !== revision)
-    check((await inspectExternal()).signature === after.signature, `${fixture.name}: 拒绝后重做分支或内容丢失。`)
-    revision = (await state()).revision
-    await key('Z', [mod]); await until(s => !s.submitting && s.revision !== revision)
-    check((await inspectExternal()).signature === before.signature, `${fixture.name}: 下一夹具前未恢复初态。`)
+}
+// Pasted, taken back, done again and taken back, so that the next begins with the board as it was.
+async function caseSmoke(fixture, cases) {
+  const { before, after } = await externalPaste(fixture)
+  if (fixture.rejected || fixture.empty) return
+  if (shots.includes(fixture.name)) {
+    const camera = (await state()).camera
+    if (fixture.name === 'html-marks') await evaluate('window.__HICANVAS_RENDERER_PREVIEW__.resetCamera({x:160,y:140,z:1})')
+    await flush()
+    await writeFile(join(manifest.output, `${fixture.name}.png`), (await target.webContents.capturePage()).toPNG())
+    if (fixture.name === 'html-marks') await evaluate(`window.__HICANVAS_RENDERER_PREVIEW__.resetCamera(${JSON.stringify(camera)})`)
   }
+  let revision = after.revision
+  await key('Z', [mod]); await until(s => !s.submitting && s.revision !== revision)
+  check((await inspectExternal()).signature === before.signature, `${fixture.name}: 一次原生撤销没恢复整板。`)
+  if (fixture.name === 'html-marks') {
+    // Rejected/empty pastes must preserve an existing redo branch too.
+    await externalPaste(cases.find(item => item.name === 'excal-bad-json'))
+    await externalPaste(cases.find(item => item.name === 'excal-all-skipped'))
+  }
+  revision = (await state()).revision
+  await key('Z', [mod, 'shift']); await until(s => !s.submitting && s.revision !== revision)
+  check((await inspectExternal()).signature === after.signature, `${fixture.name}: 拒绝后重做分支或内容丢失。`)
+  revision = (await state()).revision
+  await key('Z', [mod]); await until(s => !s.submitting && s.revision !== revision)
+  check((await inspectExternal()).signature === before.signature, `${fixture.name}: 下一夹具前未恢复初态。`)
+}
+// Into a group gone into, at the pointer, with the board moved and zoomed out. It leaves the board changed: last.
+async function containersSmoke(cases) {
+  await openFilled()
   await evaluate('window.__HICANVAS_EXTERNAL_CLIPBOARD_PROBE__.prepareContainers()')
   await click(120, 120); await delay(430); await click(120, 120)
   await until(s => s.focusedGroupId === 'shape:external-group')
-  const button = await evaluate('(()=>{const r=document.querySelector("[data-selection-action=paste-at-cursor]").getBoundingClientRect();return{x:r.x+r.width/2,y:r.y+r.height/2}})()')
-  if (!(await state()).pasteAtCursor) await click(Math.round(button.x), Math.round(button.y))
+  const button = await atPointerButton()
+  if (!(await state()).pasteAtCursor) await click(button.x, button.y)
   await input({ type: 'mouseMove', x: 700, y: 420 })
   const rotation = cases.find(item => item.name === 'excal-rotation')
   await externalPaste(rotation)
   await evaluate('window.__HICANVAS_RENDERER_PREVIEW__.resetCamera({x:-200,y:-100,z:.5})')
   await externalPaste({ ...rotation, poses: rotation.poses.map(([x, y, angle]) => [x + 700, y + 450, angle]) })
+}
+// How many of the cases go in a stage: a few seconds of them.
+const together = 12
+async function externalSmoke(stage) {
+  const cases = externalClipboardCases(origin)
+  if (stage('保存失败、全跳过和复制后的提示')) await noticesSmoke(cases)
+  for (let first = 0; first < cases.length; first += together) {
+    if (stage(`从别处粘贴，从第 ${first + 1} 样起`)) {
+      await openFilled()
+      for (const fixture of cases.slice(first, first + together)) await caseSmoke(fixture, cases)
+    }
+  }
+  if (stage('粘贴进组里、按指针粘贴')) await containersSmoke(cases)
 }
 
 function browserGuard() {
@@ -186,7 +285,7 @@ async function run() {
   // opens has the focus, so pointer clicks move it as the host's focus routing expects.
   const opened = await newWebKitPage(browser, { width: 1000, height: 700 }), page = opened.playwright
   target = { webContents: opened.page, loadURL: url => opened.page.loadURL(url) }
-  const contents = target.webContents
+  const contents = opened.page
   // What the page says in error, and what it throws (the driver passes both on as errors). WebKit's own
   // line for an answer of 400 or more stays out of it (webkit-page.mjs): the answer is counted below.
   contents.on('console-message', details => { if (details.level === 'error') errors.push(details.message) })
@@ -208,57 +307,14 @@ async function run() {
   })
   await opened.context.exposeBinding('__clipboardViolation', (_source, path) => { violations.push(path) })
   await opened.context.addInitScript(`(${browserGuard.toString()})();`)
-  await open('source')
+  if (manifest.mode !== 'smoke') await open('source')
   if (manifest.mode === 'browser-red') { await evaluate('(()=>{if(!globalThis.__HICANVAS_CLIPBOARD_BOUNDARY__?.check())throw new Error("Missing own browser guard");return navigator.clipboard})()'); throw new Error('浏览器守卫没有报错。') }
   if (manifest.mode === 'frame-red') { await evaluate('(async()=>{const f=document.createElement("iframe");await new Promise(r=>{f.onload=r;f.src="about:blank";document.body.append(f)});if(!f.contentWindow.__HICANVAS_CLIPBOARD_BOUNDARY__?.check())throw new Error("Missing own child guard");f.contentWindow.document.execCommand("copy")})()'); throw new Error('子框守卫没有报错。') }
-  check(await evaluate('globalThis.__HICANVAS_CLIPBOARD_BOUNDARY__?.check()'), '回归页面的剪贴板守卫未安装。')
-  await key('A', [mod]); await until(s => s.selectedIds.length === 2)
-  let before = await state(), dispatched = await event('copy')
-  check(!dispatched.trusted && dispatched.prevented, '复制必须经过合成ClipboardEvent边界。')
-  let s = await until(s => !s.clipboardBusy && s.privateClipboard.writes === 1)
-  check(s.revision === before.revision, '复制改了画板版本。')
-  const formats = s.privateClipboard.formats
-  for (let i = 0; i < 2; i++) {
-    const revision = s.revision
-    await event('paste', formats); s = await until(s => !s.clipboardBusy && !s.submitting && s.revision !== revision)
-    check(JSON.stringify(pose(s)) === '[[100,160],[340,260]]', '默认/重复粘贴没有原位重叠。')
-  }
-  await remember('repeat-original-position')
-  let revision = s.revision; await key('Z', [mod]); s = await until(s => s.revision !== revision && !s.submitting && s.renderedShapes === 4)
-  check(s.renderedShapes === 4, '一次撤销没有移除整次两项粘贴。')
-  revision = s.revision; await key('Z', [mod, 'shift']); await until(s => s.revision !== revision && !s.submitting)
-  const box = await evaluate('(()=>{const r=document.querySelector("[data-selection-action=paste-at-cursor]").getBoundingClientRect();return{x:r.x+r.width/2,y:r.y+r.height/2}})()')
-  await click(Math.round(box.x), Math.round(box.y)); await until(s => s.pasteAtCursor)
-  await input({ type: 'mouseMove', x: 800, y: 550 })
-  revision = (await state()).revision; await event('paste', formats)
-  s = await until(s => s.revision !== revision && !s.clipboardBusy && !s.submitting)
-  check(JSON.stringify(pose(s)) === '[[640,440],[880,540]]', '光标偏好没有把整体中心放在指针处。')
-  await remember('cursor-preference-native-button')
-  await evaluate('(()=>{const e=document.createElement("input");e.id="clipboard-input";e.style="position:fixed;left:20px;top:500px;z-index:20;width:200px;height:44px";document.body.append(e)})();void 0')
-  await click(70, 520); before = await remember('native-form-focused')
-  check(await evaluate('document.activeElement?.id === "clipboard-input"'), `原生点击没有聚焦表单：${JSON.stringify(before.inputContext)}`)
-  check(before.inputContext.owner === 'form', `表单焦点没有转交输入归属：${JSON.stringify(before.inputContext)}`)
-  for (const type of ['copy', 'cut', 'paste']) check(!(await event(type, formats)).prevented, '表单中的剪贴板事件被画布截获。')
-  s = await state(); check(JSON.stringify(s.privateClipboard) === JSON.stringify(before.privateClipboard) && s.revision === before.revision, '表单触发了剪贴板IO或修改。')
-  await evaluate('document.querySelector("#canvas").focus();document.querySelector("#canvas").dispatchEvent(new CompositionEvent("compositionstart",{bubbles:true}));void 0')
-  for (const type of ['copy', 'cut', 'paste']) check(!(await event(type, formats)).prevented, '组字中截获了剪贴板事件。')
-  await evaluate('document.querySelector("#canvas").dispatchEvent(new CompositionEvent("compositionend",{bubbles:true}));void 0')
-  await remember('native-form-focus-synthetic-composition-no-io')
-  before = await state(); await event('cut')
-  s = await until(s => !s.clipboardBusy && !s.submitting && s.revision !== before.revision && s.renderedShapes === before.renderedShapes - 2)
-  check(!s.selectedIds.length && s.renderedShapes === before.renderedShapes - 2, '剪切没有删除一次选择。')
-  await key('Z', [mod]); await until(s => s.renderedShapes === before.renderedShapes && !s.submitting)
-  await writeFile(join(manifest.output, 'clipboard-source.png'), (await contents.capturePage()).toPNG())
-  await open('target'); revision = (await state()).revision
-  // Canonical records arrive before the renderer's next frame. Require the
-  // actual DOM count too, rather than mistaking a committed receipt for paint.
-  await event('paste', formats); s = await until(s => !s.clipboardBusy && !s.submitting && s.revision !== revision && s.renderedShapes === 2)
-  samples.push({ label: 'cross-board-receipt', ...s })
-  check(JSON.stringify(pose(s)) === '[[100,160],[340,260]]' && s.renderedShapes === 2, `跨板没有保留内容和世界落点：${JSON.stringify({ pose: pose(s), rendered: s.renderedShapes, selected: s.selectedIds })}`)
-  await remember('cross-board'); await open('target')
-  check((await until(s => s.renderedShapes === 2)).renderedShapes === 2, '刷新后粘贴丢失。')
-  await writeFile(join(manifest.output, 'clipboard-target.png'), (await contents.capturePage()).toPNG())
-  await externalSmoke()
+  prepareNodeTextLayout()
+  const stage = stages('clipboard')
+  if (stage('在画板里复制、剪切和粘贴')) await ownSmoke()
+  await externalSmoke(stage)
+  went = stage.done()
   check(!violations.length && !errors.length, JSON.stringify({ violations, errors }))
   check(await evaluate('globalThis.__HICANVAS_CLIPBOARD_BOUNDARY__?.check()'), '剪贴板守卫被替换。')
 }
@@ -269,7 +325,7 @@ async function main() {
     await run()
     const report = { ok: true, mode: manifest.mode, fingerprint: manifest.fingerprint, pid: process.pid, boundary, samples, guarded, violations, errors }
     const requests = { controlledErrors, controlledResponses, pasteRequests, trapRequests }
-    await writeFile(manifest.result, JSON.stringify({ ...report, ...requests, runtime: process.versions }, null, 2))
+    await writeFile(manifest.result, JSON.stringify({ ...report, ...requests, stages: went, runtime: process.versions }, null, 2))
     return 0
   } catch (error) {
     // A red proof's refusal reaches the page's binding before its throw reaches here, but is told after.

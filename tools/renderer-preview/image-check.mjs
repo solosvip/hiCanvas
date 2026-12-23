@@ -6,7 +6,7 @@ import { startInteractionPreview } from './service.mjs'
 import { rasterFiles, animatedImage } from './image-fixtures.js'
 import { base64 as webm } from './video-data-grid-webm.js'
 import { svgFiles, svg } from './svg-fixtures.js'
-import { runWebKitSuite } from './webkit-suite.mjs'
+import { runWebKitSuite } from './webkit-process.mjs'
 
 const root = fileURLToPath(new URL('../../', import.meta.url)), output = resolve(root, '.scratch/image-check')
 const args = process.argv.slice(2)

@@ -2,7 +2,7 @@ import '../test-sandbox.mjs'
 import { mkdir, mkdtemp, writeFile, readFile, rm } from 'node:fs/promises'
 import { resolve, join } from 'node:path'
 import { startRendererPreview } from '../renderer-preview.mjs'
-import { runWebKitSuite } from './webkit-suite.mjs'
+import { runWebKitSuite } from './webkit-process.mjs'
 
 // Own #98 entry, never changes tools/perf shared files; all service/storage/profile paths are isolated by
 // test-sandbox. The minimap's own check runs in WebKit (#622).

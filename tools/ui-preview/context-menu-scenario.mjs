@@ -17,9 +17,9 @@ import { pointerSteps } from './steps.mjs'
 const first = [300, 260], second = [560, 280], third = [420, 480], beside = [1000, 600]
 const right = [1430, 300], low = [1200, 800]
 
-export async function readContextMenu(driver, { theme = 'light' } = {}) {
+export async function readContextMenu(driver, { theme = 'light', stage }) {
   const r = {}, s = menuSteps(driver)
-  const { read, move, at, choose } = s
+  const { read, move, at } = s
   const { key, letter, rightClick, fixedText } = pointerSteps(driver, { key: 300, letter: 400 })
   // Where the focus is, either board read as one (the old one's has the role application, the
   // new one's is the canvas element).
@@ -45,17 +45,25 @@ export async function readContextMenu(driver, { theme = 'light' } = {}) {
     return result
   }
   await s.start(theme)
+  await contextMenuStages[stage].walk(r, { ...s, driver, key, letter, rightClick, fixedText, active, shapes, chosen, open, top, sub, survey })
+  return r
+}
+
+async function readMenus(r, { away, choose, letter, open, chosen, active, survey }) {
   r.beside = await survey(beside, ['copy-as-button', 'export-as-button'])
   r.one = await survey(first, ['edit-button', 'reorder-button'])
   // Shut by Esc: what is chosen stays chosen, the focus back on the board.
   r.escaped = [await open(), await chosen(), await active()]
-  await choose(s.away); await choose(first); await choose(second, 8)
+  await choose(away); await choose(first); await choose(second, 8)
   r.two = await survey(first, ['edit-button', 'arrange-button'])
   await choose(third, 8)
   r.three = await survey(first, ['arrange-button'])
   await letter('g', 4)
   r.group = await survey(first, ['edit-button', 'arrange-button'])
-  await letter('g', 4 | 8); await choose(s.away)
+}
+
+async function readPlacesAndRows(r, s) {
+  const { driver, read, move, at, click, choose, away, key, letter, rightClick, fixedText, active, shapes, chosen, open, survey } = s
   r.edge = (await survey(right, [])).top
   r.low = (await survey(low, [])).top
   // A text of fixed width below the shapes (#549, E07): its 编辑 has 自动大小; Esc leaves it chosen,
@@ -67,9 +75,9 @@ export async function readContextMenu(driver, { theme = 'light' } = {}) {
 
   // A row chosen: 复制副本 on the first shape.
   await rightClick(first)
-  await move(await at('context-menu.duplicate'), 300); await s.click('context-menu.duplicate'); await driver.wait(300)
+  await move(await at('context-menu.duplicate'), 300); await click('context-menu.duplicate'); await driver.wait(300)
   r.duplicated = [await open(), await active(), await shapes()]
-  await letter('z', 4); await choose(s.away)
+  await letter('z', 4); await choose(away)
 
   // The keys: ⌘⇧Enter on the second shape, then down a row, into 编辑's menu and back, Esc.
   await choose(second)
@@ -80,38 +88,46 @@ export async function readContextMenu(driver, { theme = 'light' } = {}) {
     await key(name); r.keys.steps.push([name, await active(), await open()])
   }
   r.keys.chosen = await chosen()
-  await choose(s.away)
+  await choose(away)
   await key('Enter', 4 | 8)
   r.noneByKeys = [await open(), await active()]
+}
 
+async function readLockedAndEmpty(r, s) {
+  const { driver, move, at, click, choose, away, key, letter, rightClick, active, shapes, chosen, open, top, sub, survey } = s
   // What is locked (#482): ⇧L on the first shape; a right press on it chooses it for a menu of its
   // own (its 编辑 not read: the old one's 扁平化 is left out on purpose), which Esc shuts, letting
   // it go; 锁定/解锁 from 编辑 unlocks it, chosen still.
-  await choose(first); await letter('L', 8); await choose(s.away)
+  await choose(first); await letter('L', 8); await choose(away)
   r.locked = (await survey(first, [])).top
   r.lockedEscaped = [await open(), await chosen(), await shapes()]
   await rightClick(first); await sub('edit-button')
-  await move(await at('context-menu.toggle-lock'), 300); await s.click('context-menu.toggle-lock'); await driver.wait(400)
+  await move(await at('context-menu.toggle-lock'), 300); await click('context-menu.toggle-lock'); await driver.wait(400)
   r.unlocked = [await open(), await chosen(), await active(), await shapes()]
-  await choose(s.away)
+  await choose(away)
 
   // While it is open, a right press on a shape opens it there.
   await rightClick(beside); await rightClick(first)
   r.again = [await open(), (await top(first))?.rows.length, await chosen()]
-  await key('Escape'); await choose(s.away)
+  await key('Escape'); await choose(away)
   // The board emptied: only 粘贴.
   await letter('a', 4); await driver.key('Backspace', 'Backspace', 0, { vk: 8 }); await driver.wait(400)
   r.empty = [await shapes(), (await survey(beside, [])).top]
-  await letter('z', 4); await choose(s.away)
+  await letter('z', 4); await choose(away)
   // With the pen in hand, nothing opens. Last: the old one is left holding an empty menu of its
   // own, which keeps the next right press from opening anything.
   await letter('d'); await rightClick(first)
   r.pen = [await open(), await chosen()]
-  await key('Escape'); await letter('v'); await choose(s.away)
+  await key('Escape'); await letter('v'); await choose(away)
   // While it is open, a left press only shuts it. Last: after that the old one opens no more
   // (a difference on purpose, the new one opens again).
   await rightClick(beside); await choose(first)
   r.leftBeside = [await open(), await chosen()]
-  await choose(s.away)
-  return r
+  await choose(away)
+}
+
+export const contextMenuStages = {
+  menus: { seconds: 12, walk: readMenus, gives: ['beside', 'one', 'escaped', 'two', 'three', 'group'] },
+  rows: { seconds: 10, walk: readPlacesAndRows, gives: ['edge', 'low', 'fixedText', 'textRemoved', 'duplicated', 'keys', 'noneByKeys'] },
+  locked: { seconds: 9, walk: readLockedAndEmpty, gives: ['locked', 'lockedEscaped', 'unlocked', 'again', 'empty', 'pen', 'leftBeside'] },
 }

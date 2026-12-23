@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createHash } from 'node:crypto'
 import { startInteractionPreview } from './service.mjs'
-import { runWebKitSuite } from './webkit-suite.mjs'
+import { runWebKitSuite } from './webkit-process.mjs'
 
 // Which keys the board takes and which the focused control keeps, with real keys, in WebKit (#622).
 // What the page does outside itself (a dialog, printing, a download) is stopped and fails it, as the
