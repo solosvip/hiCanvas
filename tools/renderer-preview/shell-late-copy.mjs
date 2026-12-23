@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 // WebKit lets the page put it on the clipboard only for a while after the person's key, so the shell runs that in
 // the page (src/new-editor/as-pressed.js); and the edit menu's 剪切, which comes with no key, waits its turn behind an
 // undo still on its way as ⌘X does; and ⌘V pressed while the copy is still on its way pastes that copy, not what the
-// clipboard had before. On the board of the check that runs it (./shell-input-check.mjs), two boxes, which are there
+// clipboard had before. On the board of the check that runs it (./shell-check.mjs), two boxes, which are there
 // again at the end. How late: without the shell's help a copy of objects 1.6 seconds after the key
 // was refused, and a picture six seconds after it, though not one three seconds after.
 const LATE = 1600, LONG = 7000
