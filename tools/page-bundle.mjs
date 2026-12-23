@@ -20,6 +20,7 @@ export const loadedByAddress = Object.freeze([
 ])
 
 const slashed = path => path.split(sep).join('/')
+const packageLater = /\bimport\((['"])[^./'"][^'"]*\1\)/g
 const options = root => ({
   absWorkingDir: root, bundle: true, write: false, metafile: true, target: 'esnext', conditions: ['module', 'development'],
   charset: 'utf8', legalComments: 'none', logLevel: 'error',
@@ -30,14 +31,15 @@ const asVite = (root, change, sources) => ({
   name: 'as-vite',
   setup(bundler) {
     bundler.onResolve({ filter: /^\// }, ({ path, kind }) => kind === 'entry-point' ? null : { path: join(root, path) })
-    // A module still finds the files beside it (fonts, its worker) from its own address, not from its bundle's.
+    // A module still finds the files beside it (fonts, its worker) from its own address, not from its bundle's; and a
+    // CommonJS package loaded later has its names (react-dom/server.browser's renderToStaticMarkup), not just `default`.
     bundler.onLoad({ filter: /\.(m?js|jsx)$/ }, async ({ path }) => {
       const name = slashed(relative(root, path))
       if (name.startsWith('..') || name.includes('node_modules/')) return null
       const text = await readFile(path, 'utf8'), changed = change[name]?.(text) ?? text
-      if (changed === text && !text.includes('import.meta.url')) return null
       const contents = changed.replaceAll('import.meta.url', `new URL(${JSON.stringify(`/${name}`)}, import.meta.url).href`)
-      return { contents, loader: name.endsWith('x') ? 'jsx' : 'js' }
+        .replace(packageLater, '$&.then(found => ({ ...found.default, ...found }))')
+      return contents === text ? null : { contents, loader: name.endsWith('x') ? 'jsx' : 'js' }
     })
     // A stylesheet goes into the page when the module that asks for it runs, in that order.
     bundler.onLoad({ filter: /\.css$/ }, async ({ path }) => {

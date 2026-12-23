@@ -28,7 +28,8 @@ const small = {
   'page/last.css': '.last { color: lime }',
   'lib/count.js': 'export const count = { n: 0 }',
   'lib/asked.js': "import { count } from './count.js'\nexport const add = () => ++count.n",
-  'lib/late.js': "export const font = new URL('./files/a.woff2', import.meta.url).href",
+  'lib/late.js': "export const font = new URL('./files/a.woff2', import.meta.url).href\nexport const old = async () => (await import('old')).greet()",
+  'node_modules/old/index.js': "module.exports = { greet: () => 'hello' }",
   'lib/unused.js': 'export const unused = 1',
 }
 // The page as a browser opens it, and then a module by its address, as a check's step does.
@@ -36,10 +37,11 @@ const opens = `const sheets = []
 globalThis.document = { createElement: name => ({ name }), head: { append: sheet => sheets.push(sheet) } }
 const page = await import('./page/main.js'), asked = await import('./lib/asked.js')
 asked.add()
-console.log(JSON.stringify({ n: page.n(), version: page.version, font: (await page.late()).font, sheets }))
+const { font, old } = await page.late()
+console.log(JSON.stringify({ n: page.n(), version: page.version, font, old: await old(), sheets }))
 `
 
-test('页面打好包：按地址取的模块和页面用的是同一份，样式按先后进页面，文件旁边的字体还按原来的地址找', async () => {
+test('页面打好包：按地址取的模块和页面用的是同一份，样式按先后进页面，旁边的字体、后来才取的包照样找得到', async () => {
   const folder = await project(small), out = await project({ 'package.json': '{"type":"module"}', 'open.js': opens })
   try {
     const change = { 'lib/count.js': text => text.replace('n: 0', 'n: 40') }
@@ -51,14 +53,15 @@ test('页面打好包：按地址取的模块和页面用的是同一份，样�
     }
     const opened = spawnSync(process.execPath, [join(out, 'open.js')], { encoding: 'utf8' })
     assert.equal(opened.status, 0, opened.stderr)
-    const { n, version, font, sheets } = JSON.parse(opened.stdout)
+    const { n, version, font, old, sheets } = JSON.parse(opened.stdout)
     assert.equal(n, 41, '换过内容的模块只有一份，按地址取的那个改的就是页面看到的')
     assert.equal(version, '1.2')
     assert.equal(new URL(font).pathname, '/lib/files/a.woff2')
+    assert.equal(old, 'hello', '老式的包后来才取，名字也拿得到')
     assert.deepEqual(sheets.map(({ name, textContent }) => [name, [...textContent.matchAll(/\.(\w+) \{/g)].map(match => match[1])]),
       [['style', ['inner', 'outer']], ['style', ['last']]])
     assert.equal(files.get('/page/main.jsx'), files.get('/page/main.js'), '页面按源文件的名字要自己的脚本')
-    const sources = new Set([...files.values()].flatMap(file => file.sources))
+    const sources = new Set([...files.values()].flatMap(file => file.sources).filter(name => !name.startsWith('node_modules/')))
     assert.deepEqual([...sources].sort(),
       ['lib/asked.js', 'lib/count.js', 'lib/late.js', 'page/inner.css', 'page/last.css', 'page/main.jsx', 'page/outer.css'])
   } finally { for (const made of [folder, out]) await rm(made, { recursive: true, force: true }) }
