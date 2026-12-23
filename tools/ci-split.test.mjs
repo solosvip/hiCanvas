@@ -188,17 +188,21 @@ test('WebKit 只装在要用它的机器上，经 install-webkit.mjs（Linux 连
   assert.match(job('native'), new RegExp(`if \\[ -n "\\$ids" \\]; then ${listed.source}`))
   assert.match(job('native'), new RegExp(`- if: contains\\(steps\\.pick\\.outputs\\.browsers, 'webkit'\\)\\n\\s+run: ${install}`))
   assert.match(job('try'), new RegExp(`node tools/run-native-checks\\.mjs --only "\\$TRY" --browsers \\| grep -qw webkit; then\\n\\s+${install}`))
-  // Both places keep the Linux libraries' packages between runs (#679): a cache keyed by runner
-  // image and Playwright version, and the installer told where it is.
+  // Both places keep what installing put on a Linux machine as one archive (#883), for the same runner image,
+  // Playwright and installer only; without one, the libraries' packages (#679), from an older image too. The
+  // installer is told where both are.
   for (const name of ['native', 'try']) {
     const steps = job(name)
-    const key = /id: debs\n\s+run: echo "key=webkit-debs-\$ImageOS-\$ImageVersion-/.source +
+    const versions = /id: versions\n\s+run: echo "of=\$ImageOS-\$ImageVersion-/.source +
       /\$\(node -p "require\('\.\/node_modules\/playwright-core\/package\.json'\)\.version"\)" >> "\$GITHUB_OUTPUT"\n/.source
-    assert.match(steps, new RegExp(key), name)
-    const cache = /uses: actions\/cache@v6\n\s+with:\n\s+path: \$\{\{ runner\.temp \}\}\/webkit-debs\n/.source +
-      /\s+key: \$\{\{ steps\.debs\.outputs\.key \}\}\n\s+restore-keys: webkit-debs-\n/.source
-    assert.match(steps, new RegExp(cache), name)
-    assert.match(steps, /WEBKIT_DEB_CACHE: \$\{\{ runner\.temp \}\}\/webkit-debs\n/, name)
+    assert.match(steps, new RegExp(versions), name)
+    const archive = /id: installed\n\s+uses: actions\/cache@v6\n\s+with:\n\s+path: \$\{\{ runner\.temp \}\}\/webkit-installed\n/.source +
+      /\s+key: webkit-installed-\$\{\{ steps\.versions\.outputs\.of \}\}-\$\{\{ hashFiles\('tools\/install-webkit\.mjs'\) \}\}\n(?!\s+restore-keys)/.source
+    assert.match(steps, new RegExp(archive), name)
+    const debs = /steps\.installed\.outputs\.cache-hit != 'true'\n\s+uses: actions\/cache@v6\n\s+with:\n/.source +
+      /\s+path: \$\{\{ runner\.temp \}\}\/webkit-debs\n\s+key: webkit-debs-\$\{\{ steps\.versions\.outputs\.of \}\}\n\s+restore-keys: webkit-debs-\n/.source
+    assert.match(steps, new RegExp(debs), name)
+    assert.match(steps, /WEBKIT_ARCHIVE: \$\{\{ runner\.temp \}\}\/webkit-installed\n\s+WEBKIT_DEB_CACHE: \$\{\{ runner\.temp \}\}\/webkit-debs\n/, name)
   }
   // Every check's own files too: nothing of Electron, the engine they ran in before (#624).
   const folder = new URL('./renderer-preview/', import.meta.url)

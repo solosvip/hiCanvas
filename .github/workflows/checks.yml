@@ -194,20 +194,28 @@ jobs:
           NATIVE_SELECT: ${{ env.NATIVE_MODE == 'select' && '--select .scratch/cloud-records' || '' }}
       # Playwright's WebKit, in its own cache outside the project; on Linux with the system's
       # libraries it needs, after putting back the Ubuntu archive a machine may lack (#648).
-      # The system libraries' packages, kept between runs (#679): one cache per runner image and
-      # Playwright version, starting from an older one when either moved on.
+      # All of it as installed, in one archive (#883), for machines of the same image and Playwright only:
+      # there it takes seconds. Without one, the system libraries' packages kept between runs (#679), from
+      # an older image or Playwright when either moved on.
       - if: contains(steps.pick.outputs.browsers, 'webkit') && runner.os == 'Linux'
-        id: debs
-        run: echo "key=webkit-debs-$ImageOS-$ImageVersion-$(node -p "require('./node_modules/playwright-core/package.json').version")" >> "$GITHUB_OUTPUT"
+        id: versions
+        run: echo "of=$ImageOS-$ImageVersion-$(node -p "require('./node_modules/playwright-core/package.json').version")" >> "$GITHUB_OUTPUT"
       - if: contains(steps.pick.outputs.browsers, 'webkit') && runner.os == 'Linux'
+        id: installed
+        uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/webkit-installed
+          key: webkit-installed-${{ steps.versions.outputs.of }}-${{ hashFiles('tools/install-webkit.mjs') }}
+      - if: contains(steps.pick.outputs.browsers, 'webkit') && runner.os == 'Linux' && steps.installed.outputs.cache-hit != 'true'
         uses: actions/cache@v6
         with:
           path: ${{ runner.temp }}/webkit-debs
-          key: ${{ steps.debs.outputs.key }}
+          key: webkit-debs-${{ steps.versions.outputs.of }}
           restore-keys: webkit-debs-
       - if: contains(steps.pick.outputs.browsers, 'webkit')
         run: node tools/install-webkit.mjs
         env:
+          WEBKIT_ARCHIVE: ${{ runner.temp }}/webkit-installed
           WEBKIT_DEB_CACHE: ${{ runner.temp }}/webkit-debs
       # A Mac of GitHub's is unlike the one the app is made on in two ways (#754): it is in English, so the words
       # the system itself says are, and it lacks the PingFang a Mac installs with its system, so Chinese comes
@@ -327,13 +335,19 @@ jobs:
       - if: steps.modules.outputs.cache-hit != 'true'
         run: npm ci --ignore-scripts --no-audit --no-fund
       - if: runner.os == 'Linux'
-        id: debs
-        run: echo "key=webkit-debs-$ImageOS-$ImageVersion-$(node -p "require('./node_modules/playwright-core/package.json').version")" >> "$GITHUB_OUTPUT"
+        id: versions
+        run: echo "of=$ImageOS-$ImageVersion-$(node -p "require('./node_modules/playwright-core/package.json').version")" >> "$GITHUB_OUTPUT"
       - if: runner.os == 'Linux'
+        id: installed
+        uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/webkit-installed
+          key: webkit-installed-${{ steps.versions.outputs.of }}-${{ hashFiles('tools/install-webkit.mjs') }}
+      - if: runner.os == 'Linux' && steps.installed.outputs.cache-hit != 'true'
         uses: actions/cache@v6
         with:
           path: ${{ runner.temp }}/webkit-debs
-          key: ${{ steps.debs.outputs.key }}
+          key: webkit-debs-${{ steps.versions.outputs.of }}
           restore-keys: webkit-debs-
       - run: |
           if node tools/run-native-checks.mjs --only "$TRY" --browsers | grep -qw webkit; then
@@ -341,6 +355,7 @@ jobs:
           fi
         env:
           TRY: ${{ inputs.try }}
+          WEBKIT_ARCHIVE: ${{ runner.temp }}/webkit-installed
           WEBKIT_DEB_CACHE: ${{ runner.temp }}/webkit-debs
       - *mac-like-ours
       - *screen-for-shell

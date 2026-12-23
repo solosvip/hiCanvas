@@ -1,7 +1,12 @@
 import './test-sandbox.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { archiveSource, codenameOf, hasUbuntuArchive, newDebs, playwrightArgs, unusedSources } from './install-webkit.mjs'
+import { execFileSync } from 'node:child_process'
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { setTimeout as wait } from 'node:timers/promises'
+import { archiveSource, codenameOf, hasUbuntuArchive, installedFiles, newDebs, playwrightArgs, unusedSources } from './install-webkit.mjs'
 
 // Trimmed `apt-cache policy` from two machines of the same cloud run (#648): one that installed
 // WebKit, and one that had only Microsoft's source and found no library.
@@ -100,4 +105,26 @@ test('Microsoft\'s own sources are put aside before apt reads them; Ubuntu\'s an
   ]
   assert.deepEqual(unusedSources(files), ['microsoft-prod.list', 'azure-cli.sources'])
   assert.deepEqual(unusedSources([]), [])
+})
+
+test('the archive holds what installing wrote, links too, whatever date a file was packed with, and nothing that was there before (#883)', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'hicanvas-installed-')), at = name => join(folder, name)
+  try {
+    for (const dir of ['usr', 'usr/lib', 'browser', 'elsewhere']) mkdirSync(at(dir))
+    writeFileSync(at('usr/lib/old.so'), 'old')
+    writeFileSync(at('usr/lib/upgraded.so'), 'first')
+    await wait(50)
+    writeFileSync(at('before'), '')
+    await wait(50)
+    writeFileSync(at('usr/lib/libgtk.so.1.2'), 'new')
+    // dpkg keeps the date in the package, here long before the machine started.
+    utimesSync(at('usr/lib/libgtk.so.1.2'), new Date('2026-01-02'), new Date('2026-01-02'))
+    symlinkSync('libgtk.so.1.2', at('usr/lib/libgtk.so'))
+    writeFileSync(at('usr/lib/upgraded.so'), 'second')
+    writeFileSync(at('browser/MiniBrowser'), 'new')
+    writeFileSync(at('elsewhere/log'), 'new')
+    const found = execFileSync('find', installedFiles(at('before'), [at('usr'), at('browser')]), { encoding: 'utf8' })
+    const names = found.split('\0').filter(Boolean).map(name => name.slice(folder.length + 1))
+    assert.deepEqual(names.sort(), ['browser/MiniBrowser', 'usr/lib/libgtk.so', 'usr/lib/libgtk.so.1.2', 'usr/lib/upgraded.so'])
+  } finally { rmSync(folder, { recursive: true, force: true }) }
 })
