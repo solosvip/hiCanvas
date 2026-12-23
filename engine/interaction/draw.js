@@ -9,6 +9,11 @@ const toLocal = (point, r) => {
   return { x: x * c + y * s, y: -x * s + y * c }
 }
 
+// A pen line is one object up to this many points, then another takes over from its last point, as
+// in legacy (read off its saved lines: 1,804 points made 600 + 600 + 600 + 4, each begun on the
+// last one's end). What every move works out and paints again stays that short (#837).
+const PIECE = 600
+
 export const createDrawTool = context => createStrokeTool(context, 'draw')
 export const createHighlightTool = context => createStrokeTool(context, 'highlight')
 
@@ -42,6 +47,20 @@ function createStrokeTool({ session, index, targets, pick, read, change, report,
     gesture.shape = structuredClone(index.getRecord(shape.id))
     gesture.parents = targets.lineage(gesture.shape.parentId).map(r => [r.id, JSON.stringify(r)])
   }
+  const newId = () => `shape:${globalThis.crypto.randomUUID()}`
+  const above = parentId => {
+    const taken = targets.records.childIds(parentId).map(id => index.getRecord(id)?.index).filter(Boolean).sort()
+    return getIndexAbove(taken.at(-1) || 'a0')
+  }
+  // The line drawn so far is finished as it stands, and another begins where it ends.
+  function carryOn(input) {
+    preview(true)
+    // The end as it is saved, a hair off the pointer's: the two lines then meet exactly.
+    const done = gesture.shape, end = b64Vecs.decodePoints(done.props.segments.at(-1).path).at(-1), c = Math.cos(done.rotation), s = Math.sin(done.rotation)
+    gesture.shape = { ...done, id: newId(), x: done.x + end.x * c - end.y * s, y: done.y + end.x * s + end.y * c, index: above(done.parentId),
+      props: { ...done.props, segments: [], isComplete: false, ...(type === 'draw' && { isClosed: false }) } }
+    gesture.path = createStrokeInput({ x: 0, y: 0, z: end.z }, input.shiftKey)
+  }
   function down(input) {
     if (gesture || input.button !== 0 || read().isPenMode && input.pointerType !== 'pen') return
     const state = read(), page = screenToCanvas(input.point, state.camera)
@@ -56,9 +75,9 @@ function createStrokeTool({ session, index, targets, pick, read, change, report,
       // on page. Choose once in paint order, then retain local coordinates.
       const parentId = pick.frameAt(page) || state.focusedGroupId
       const origin = targets.lineage(parentId).reverse().reduce(toLocal, page)
-      const siblings = targets.records.childIds(parentId).map(id => index.getRecord(id)?.index).filter(Boolean).sort()
       const styles = creationStyles(type)
-      shape = { id: `shape:${globalThis.crypto.randomUUID()}`, typeName: 'shape', type, parentId, x: origin.x, y: origin.y, rotation: 0, index: getIndexAbove(siblings.at(-1) || 'a0'), isLocked: false, opacity: styles.opacity, meta: {},
+      shape = { id: newId(), typeName: 'shape', type, parentId, x: origin.x, y: origin.y, rotation: 0,
+        index: above(parentId), isLocked: false, opacity: styles.opacity, meta: {},
         props: { ...styles.props, segments: [], isComplete: false, isPen: input.pointerType === 'pen', scale: 1, scaleX: 1, scaleY: 1, ...(type === 'draw' && { isClosed: false }) } }
       first = { x: 0, y: 0, z: strokePressure(input) }
     }
@@ -71,7 +90,10 @@ function createStrokeTool({ session, index, targets, pick, read, change, report,
   }
   function move(input) {
     if (!gesture || input.pointerId !== gesture.pointerId) return
-    gesture.last = input; gesture.path.move(localPoint(input, gesture.shape), input.shiftKey); preview()
+    gesture.last = input
+    // A straight run moves its end about rather than adding points.
+    if (type === 'draw' && !input.shiftKey && gesture.path.size() >= PIECE && gesture.path.adds(localPoint(input, gesture.shape))) carryOn(input)
+    gesture.path.move(localPoint(input, gesture.shape), input.shiftKey); preview()
   }
   function up(input) {
     if (!gesture || input.pointerId !== gesture.pointerId) return
