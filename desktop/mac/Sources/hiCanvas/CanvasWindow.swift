@@ -17,17 +17,6 @@ import WebKit
   func bridge(_ method: String, value: String?) async throws -> Any?
 }
 
-/// What the page asks before it is left, in its own words and its two buttons'.
-struct LeaveQuestion {
-  let message: String, leave: String, stay: String
-
-  init?(_ answer: Any?) {
-    guard let said = answer as? [String: Any], let message = said["message"] as? String,
-      let leave = said["leave"] as? String, let stay = said["stay"] as? String else { return nil }
-    (self.message, self.leave, self.stay) = (message, leave, stay)
-  }
-}
-
 /// The person will not leave yet: nothing went wrong, and nothing is said.
 struct Stayed: Error {}
 

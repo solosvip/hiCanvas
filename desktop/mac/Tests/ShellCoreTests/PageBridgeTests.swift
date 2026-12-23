@@ -26,6 +26,19 @@ import Testing
     #expect(PageBridge.allowed(ownWindow: true, mainFrame: true, scheme: "http", host: "[::1]", port: 0, service: URL(string: "http://[::1]")!))
   }
 
+  @Test func theShellAsksOnlyWhatThePageAsks() {
+    let said: [String: Any] = ["message": "正在导出，现在离开会中断。仍要离开？", "leave": "离开", "stay": "取消"]
+    let question = LeaveQuestion(said)
+    #expect(question?.message == "正在导出，现在离开会中断。仍要离开？")
+    #expect(question?.leave == "离开")
+    #expect(question?.stay == "取消")
+    // Saved with nothing to ask (null comes over as NSNull), no guard on the page, or half an answer: no box.
+    #expect(LeaveQuestion(nil) == nil)
+    #expect(LeaveQuestion(NSNull()) == nil)
+    #expect(LeaveQuestion(true) == nil)
+    #expect(LeaveQuestion(["message": "正在导出", "leave": "离开"]) == nil)
+  }
+
   @Test func eachCallAsksTheHelperWhatElectronsShellDid() {
     #expect(PageBridge.calls["skillStatus"] == .init(method: "skill.status", sendsValue: false))
     #expect(PageBridge.calls["chooseSkillDirectory"] == .init(method: "skill.choose", sendsValue: false))
