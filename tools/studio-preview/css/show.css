@@ -1,0 +1,77 @@
+/* A slide set over the whole window. */
+.st-show {
+  position: absolute;
+  inset: 0;
+  z-index: 90;
+  overflow: hidden;
+  outline: none;
+  background: var(--st-stage);
+  color: var(--st-stage-ink);
+  animation: st-fade var(--st-mid) var(--st-ease);
+}
+
+.st-show > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(24px);
+  transition:
+    opacity var(--st-slow) var(--st-ease),
+    transform var(--st-slow) var(--st-ease);
+}
+
+.st-show > img[data-past] {
+  transform: translateX(-24px);
+}
+
+.st-show > img[data-on] {
+  opacity: 1;
+  pointer-events: auto;
+  transform: none;
+}
+
+.st-show[data-still] {
+  cursor: none;
+}
+
+.st-show-bar {
+  position: absolute;
+  bottom: 24px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--st-stage-bar);
+  box-shadow: var(--st-shadow-2);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  transform: translateX(-50%);
+  transition: opacity var(--st-slow) var(--st-ease);
+}
+
+.st-show-bar > span {
+  min-width: 48px;
+  text-align: center;
+}
+
+.st-show-bar .st-btn {
+  color: inherit;
+}
+
+.st-show-bar .st-btn:hover:not(:disabled) {
+  background: var(--st-stage-hover);
+}
+
+.st-show-bar .st-btn:disabled {
+  opacity: 0.36;
+}
+
+.st-show[data-still] .st-show-bar:not(:hover, :focus-within) {
+  opacity: 0;
+}

@@ -1,0 +1,10 @@
+/* The renderer writes an unnamed frame's name in English; until it takes it from its word table, the name is
+   put over it here. */
+[data-frame-title] span[title="Frame"] {
+  font-size: 0 !important;
+}
+
+[data-frame-title] span[title="Frame"]::after {
+  content: "画框";
+  font-size: 12px;
+}

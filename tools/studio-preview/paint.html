@@ -1,0 +1,18 @@
+<!doctype html><meta charset="utf-8"><title>样图</title><script type="module">
+import { scenes } from './pictures.js'
+import { mountains } from './scenes/mountains.js'
+window.paint = async id => {
+  const scene = scenes[id], c = document.createElement('canvas'); c.width = scene.w; c.height = scene.h; const ctx = c.getContext('2d')
+  if (id === 'photo') {
+    const big = document.createElement('canvas')
+    big.width = scene.w * 2
+    big.height = scene.h * 2
+    big.getContext('2d').putImageData(mountains(big.width, big.height), 0, 0)
+    ctx.imageSmoothingQuality = 'high'
+    ctx.drawImage(big, 0, 0, scene.w, scene.h)
+  }
+  else scene.paint(ctx, {})
+  return c.toDataURL('image/jpeg', .9).split(',')[1]
+}
+window.ready = Object.keys(scenes)
+</script>

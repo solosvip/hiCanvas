@@ -1,0 +1,238 @@
+/* The drawer: what is on the board, and what was done to it. */
+.st-drawer {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 25;
+  display: flex;
+  flex-direction: column;
+  width: var(--st-drawer);
+  padding-top: 56px;
+  background: var(--st-surface);
+  box-shadow: 1px 0 0 var(--st-line);
+  transition:
+    transform var(--st-slow) var(--st-ease),
+    visibility var(--st-slow);
+}
+
+.st-drawer[data-shut] {
+  visibility: hidden;
+  transform: translateX(calc(-100% - 1px));
+}
+
+.st-drawer-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 8px 8px 12px;
+}
+
+.st-drawer-head .st-segments {
+  flex: 1;
+}
+
+.st-drawer-find {
+  position: relative;
+  padding: 0 12px 8px;
+}
+
+.st-drawer-find > svg {
+  position: absolute;
+  top: 10px;
+  left: 21px;
+  color: var(--st-ink-3);
+  pointer-events: none;
+}
+
+.st-drawer-find .st-field {
+  padding-left: 31px;
+}
+
+.st-rows {
+  flex: 1;
+  min-height: 0;
+  padding: 0 8px 16px;
+}
+
+.st-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 4px 0 calc(var(--gutter, 6px) + var(--depth, 0) * 16px);
+  border-radius: 9px;
+  outline: none;
+  cursor: default;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: background-color var(--st-fast) var(--st-ease);
+}
+
+.st-row:hover,
+.st-row[data-over] {
+  background: var(--st-hover);
+}
+
+.st-row[aria-selected="true"] {
+  background: var(--st-brand-soft);
+}
+
+.st-row[data-faint] > :is(.st-thumb, .st-row-name) {
+  opacity: 0.42;
+}
+
+.ui-focus-rings .st-row:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--st-brand);
+}
+
+/* With something to fold in the list every row leaves room for the arrow, so that the pictures stand in line. */
+.st-rows[data-folds] {
+  --gutter: 22px;
+}
+
+.st-row-fold {
+  position: absolute;
+  left: calc(3px + var(--depth, 0) * 16px);
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--st-ink-3);
+  cursor: pointer;
+}
+
+.st-row-fold > svg {
+  transition: transform var(--st-mid) var(--st-ease);
+}
+
+.st-row-fold[aria-expanded="true"] > svg {
+  transform: rotate(90deg);
+}
+
+.st-thumb {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  overflow: hidden;
+  border-radius: 5px;
+  background: var(--st-sunk) center / cover no-repeat;
+  color: var(--st-ink-2);
+}
+
+.st-thumb[data-picture] {
+  box-shadow: inset 0 0 0 1px #0000001a;
+}
+
+.st-row-name {
+  flex: 1;
+}
+
+.st-row-tools {
+  display: none;
+  flex: none;
+}
+
+.st-row:is(:hover, :focus-within) .st-row-tools,
+.st-row .st-row-tools:has([data-stays]) {
+  display: flex;
+}
+
+.st-row:not(:hover, :focus-within) .st-row-tools > :not([data-stays]) {
+  display: none;
+}
+
+.st-row-tools .st-btn {
+  min-width: 24px;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+}
+
+.st-row-input {
+  flex: 1;
+  min-width: 0;
+  height: 26px;
+  padding: 0 6px;
+  margin-left: -6px;
+  border: 0;
+  border-radius: 7px;
+  outline: none;
+  background: var(--st-surface);
+  box-shadow: inset 0 0 0 1.5px var(--st-brand);
+}
+
+.st-drop-line {
+  position: absolute;
+  right: 6px;
+  left: calc(var(--gutter, 6px) + var(--depth, 0) * 16px);
+  height: 2px;
+  border-radius: 1px;
+  background: var(--st-brand);
+  pointer-events: none;
+}
+
+.st-row[data-drop="into"] {
+  box-shadow: inset 0 0 0 1.5px var(--st-brand);
+}
+
+.st-step {
+  gap: 10px;
+  padding-left: 8px;
+  cursor: pointer;
+}
+
+.st-step[data-undone] {
+  color: var(--st-ink-3);
+}
+
+.st-step time {
+  margin-left: auto;
+  padding-right: 6px;
+  color: var(--st-ink-3);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.st-step::before {
+  content: "";
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin: 0 5px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px var(--st-ink-3);
+}
+
+.st-step[aria-current="step"]::before {
+  background: var(--st-brand);
+  box-shadow: 0 0 0 3px var(--st-brand-soft);
+}
+
+.st-none {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 48px 24px;
+  color: var(--st-ink-3);
+  text-align: center;
+}
+
+.st-none > svg {
+  margin-bottom: 6px;
+}
+
+.st-none b {
+  color: var(--st-ink-2);
+  font-weight: 500;
+}
+
+.st-none span {
+  text-wrap: balance;
+}

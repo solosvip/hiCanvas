@@ -1,0 +1,224 @@
+/* The kit's menus, panels, hints and dialogs in this interface's look. */
+.st-root .ui-menu {
+  min-width: 208px;
+  padding: 6px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--st-surface);
+  box-shadow: var(--st-shadow-2);
+  color: var(--st-ink);
+  font: inherit;
+  animation: st-pop var(--st-mid) var(--st-ease);
+  transform-origin: var(--radix-dropdown-menu-content-transform-origin, var(--radix-popover-content-transform-origin, center));
+}
+
+.st-root .ui-menu-group {
+  padding: 0;
+  border: 0;
+}
+
+.st-root .ui-menu-group:not(:last-child) {
+  padding-bottom: 6px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid var(--st-line);
+}
+
+.st-root .ui-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: auto;
+  min-height: 34px;
+  margin: 0;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 9px;
+  outline: none;
+  background: transparent;
+  color: var(--st-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--st-fast) var(--st-ease);
+}
+
+.st-root .ui-menu-item::before,
+.st-root .ui-menu-item::after {
+  content: none;
+}
+
+.st-root .ui-menu-item:is(:hover, [data-highlighted], [data-state="open"]):not([data-disabled]) {
+  background: var(--st-hover);
+}
+
+.st-root .ui-menu-item[data-disabled] {
+  color: var(--st-ink-off);
+  cursor: default;
+}
+
+.st-root .ui-menu-item[data-danger] {
+  color: var(--st-red-ink);
+}
+
+.st-root .ui-menu-item[data-danger][data-highlighted] {
+  background: var(--st-red-soft);
+}
+
+.st-root .ui-menu-label {
+  line-height: 20px;
+}
+
+.st-keys {
+  flex: none;
+  margin-left: auto;
+  padding-left: 16px;
+  color: var(--st-ink-3);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+}
+
+.st-root [data-disabled] .st-keys {
+  color: inherit;
+}
+
+.st-menu-title {
+  padding: 4px 10px 6px;
+  color: var(--st-ink-3);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.st-root .ui-tooltip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 260px;
+  padding: 5px 9px;
+  border-radius: 8px;
+  background: var(--st-tip);
+  color: var(--st-tip-ink);
+  font: 400 12px/16px var(--st-font);
+  box-shadow: 0 4px 14px #0000002e;
+  animation: st-fade var(--st-fast) var(--st-ease);
+}
+
+.st-root .ui-tooltip-arrow {
+  display: none;
+}
+
+.st-root .ui-tooltip .st-tip-keys {
+  color: var(--st-tip-ink-2);
+  letter-spacing: 0.04em;
+}
+
+.st-root .ui-dialog-overlay {
+  z-index: 60;
+  padding: 24px;
+  background: var(--st-veil);
+  animation: st-fade var(--st-mid) var(--st-ease);
+}
+
+.st-root .ui-dialog {
+  min-width: 0;
+  max-height: min(720px, calc(100vh - 48px));
+  border: 0;
+  border-radius: 18px;
+  outline: none;
+  background: var(--st-surface);
+  box-shadow: var(--st-shadow-3);
+  color: var(--st-ink);
+  animation: st-rise var(--st-slow) var(--st-ease);
+}
+
+.st-root .ui-dialog-header {
+  height: 56px;
+  padding: 0 12px 0 20px;
+  border: 0;
+}
+
+.st-root .ui-dialog-title {
+  font: 600 15px/22px var(--st-font);
+}
+
+.st-root .ui-dialog-header .ui-button {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  color: var(--st-ink-2);
+}
+
+.st-root .ui-dialog-header .ui-button::before {
+  inset: 0;
+  border-radius: 9px;
+}
+
+.st-root .ui-dialog-body {
+  padding: 4px 20px 20px;
+}
+
+.st-root [data-radix-popper-content-wrapper] {
+  z-index: 70 !important;
+}
+
+.st-scroll {
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--st-line-firm) transparent;
+  overscroll-behavior: contain;
+}
+
+@keyframes st-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@keyframes st-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes st-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.97) translateY(3px);
+  }
+}
+
+@keyframes st-up {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
+
+@keyframes st-rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.985);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .st-app *,
+  .st-app *::before,
+  .st-app *::after {
+    animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
+    transition-duration: 1ms !important;
+  }
+}
+
+.st-sub {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* Where a menu opens from that has no button of its own. */
+.st-point {
+  position: absolute;
+  pointer-events: none !important;
+}

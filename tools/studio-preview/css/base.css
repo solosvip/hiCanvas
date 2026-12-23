@@ -1,0 +1,376 @@
+/* The page the interface fills, and its small parts: buttons, menus, fields, hints. */
+.st-app {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: var(--st-board);
+  transition: background-color var(--st-mid) var(--st-ease);
+}
+
+.st-board {
+  position: absolute;
+  inset: 0;
+}
+
+.st-canvas {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  outline: none;
+}
+
+/* The board's own colour, light or dark, behind what is on it and behind a frame's name. */
+.st-canvas[data-canvas-theme] {
+  --color-canvas-background: var(--st-board);
+}
+
+.st-canvas [data-frame-title] > div {
+  background: var(--st-board) !important;
+  box-shadow: none !important;
+}
+
+.st-root {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  font: 400 13px/20px var(--st-font);
+  color: var(--st-ink);
+  font-synthesis: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+.st-root > * {
+  pointer-events: auto;
+}
+
+:where(.st-root) :where(button, input, textarea) {
+  margin: 0;
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+}
+
+.st-root svg {
+  display: block;
+  flex: none;
+}
+
+.st-btn {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: var(--st-button);
+  height: var(--st-button);
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--st-ink);
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: var(--st-fast) var(--st-ease);
+  transition-property: background-color, color, box-shadow, transform;
+}
+
+.st-btn:hover,
+.st-btn[data-state="open"],
+.st-btn[aria-expanded="true"] {
+  background: var(--st-hover);
+}
+
+.st-btn:active {
+  background: var(--st-press);
+}
+
+.st-btn:active > svg {
+  transform: scale(0.94);
+}
+
+.st-btn > svg {
+  transition: transform var(--st-fast) var(--st-ease);
+}
+
+.st-btn[data-words] {
+  padding: 0 10px;
+}
+
+.st-btn[data-words]:has(> svg:first-child) {
+  padding-left: 8px;
+}
+
+.st-btn[data-size="small"] {
+  min-width: var(--st-small);
+  height: var(--st-small);
+  border-radius: 8px;
+}
+
+.st-btn[data-size="tool"] {
+  width: var(--st-tool);
+  height: var(--st-tool);
+  border-radius: 10px;
+}
+
+.st-btn[data-quiet] {
+  color: var(--st-ink-2);
+}
+
+.st-btn[data-quiet]:is(:hover, [data-state="open"]) {
+  color: var(--st-ink);
+}
+
+.st-btn[aria-pressed="true"],
+.st-btn[data-on] {
+  background: var(--st-brand-soft);
+  color: var(--st-brand-ink);
+}
+
+.st-btn[data-tone="brand"] {
+  background: var(--st-brand);
+  color: var(--st-on-brand);
+}
+
+.st-btn[data-tone="brand"]:hover {
+  background: var(--st-brand-hover);
+}
+
+.st-btn[data-tone="brand"]:active {
+  background: var(--st-brand-press);
+}
+
+.st-btn[data-tone="line"] {
+  box-shadow: inset 0 0 0 1px var(--st-line-firm);
+}
+
+.st-btn[data-tone="danger"] {
+  color: var(--st-red-ink);
+}
+
+.st-btn[data-tone="danger"]:hover {
+  background: var(--st-red-soft);
+}
+
+.st-btn:disabled {
+  background: transparent;
+  color: var(--st-ink-off);
+  cursor: default;
+}
+
+.st-btn[data-tone="brand"]:disabled {
+  background: var(--st-press);
+  color: var(--st-ink-off);
+}
+
+.st-btn[data-tone="line"]:disabled {
+  box-shadow: inset 0 0 0 1px var(--st-line);
+}
+
+.st-btn[data-busy] {
+  pointer-events: none;
+}
+
+.st-caret {
+  margin: 0 -2px 0 -3px;
+  color: var(--st-ink-3);
+}
+
+.st-root :is(.st-btn, .st-focus):focus {
+  outline: none;
+}
+
+.ui-focus-rings :is(.st-btn, .st-focus):focus-visible {
+  box-shadow: var(--st-ring);
+  z-index: 1;
+}
+
+.st-line-y {
+  flex: none;
+  width: 1px;
+  height: 20px;
+  margin: 0 5px;
+  background: var(--st-line-firm);
+}
+
+.st-line-x {
+  flex: none;
+  height: 1px;
+  margin: 6px 8px;
+  background: var(--st-line);
+}
+
+.st-spin {
+  width: 14px;
+  height: 14px;
+  border: 1.5px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: st-spin 720ms linear infinite;
+}
+
+.st-mute {
+  color: var(--st-ink-3);
+}
+
+.st-cut {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Fields. */
+.st-field {
+  width: 100%;
+  min-width: 0;
+  height: 34px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 9px;
+  outline: none;
+  background: var(--st-sunk);
+  box-shadow: inset 0 0 0 1px transparent;
+  transition:
+    box-shadow var(--st-fast) var(--st-ease),
+    background-color var(--st-fast) var(--st-ease);
+}
+
+.st-field:hover {
+  box-shadow: inset 0 0 0 1px var(--st-line-firm);
+}
+
+.st-field:focus {
+  background: var(--st-surface);
+  box-shadow: inset 0 0 0 1.5px var(--st-brand);
+}
+
+.st-field[aria-invalid="true"] {
+  box-shadow: inset 0 0 0 1.5px var(--st-red);
+}
+
+.st-root ::placeholder {
+  color: var(--st-ink-3);
+  opacity: 1;
+}
+
+/* A choice of a few, side by side. */
+.st-segments {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 10px;
+  background: var(--st-sunk);
+}
+
+.st-segment {
+  flex: 1;
+  height: 28px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--st-ink-2);
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--st-fast) var(--st-ease),
+    color var(--st-fast) var(--st-ease);
+}
+
+.st-segment:hover {
+  color: var(--st-ink);
+}
+
+.st-segment[aria-checked="true"],
+.st-segment[aria-selected="true"] {
+  background: var(--st-surface);
+  color: var(--st-ink);
+  font-weight: 500;
+  box-shadow:
+    0 0 0 1px var(--st-line),
+    0 1px 2px var(--st-line);
+}
+
+.st-app[data-studio-theme="dark"] .st-segment:is([aria-checked="true"], [aria-selected="true"]) {
+  background: #3a424e;
+}
+
+.st-switch {
+  position: relative;
+  flex: none;
+  width: 34px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: var(--st-line-firm);
+  cursor: pointer;
+  transition: background-color var(--st-mid) var(--st-ease);
+}
+
+.st-switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 8px;
+  background: #ffffff;
+  box-shadow: 0 1px 2px #00000040;
+  transition: transform var(--st-mid) var(--st-ease);
+}
+
+.st-switch[aria-checked="true"] {
+  background: var(--st-brand);
+}
+
+.st-switch[aria-checked="true"]::after {
+  transform: translateX(14px);
+}
+
+/* A slider: its line filled to the thumb. */
+.st-slider {
+  --from: 0%;
+  --to: 50%;
+  appearance: none;
+  -webkit-appearance: none;
+  width: 100%;
+  height: 20px;
+  margin: 0;
+  background: linear-gradient(
+    to right,
+    var(--st-line-firm) var(--from),
+    var(--st-brand) var(--from) var(--to),
+    var(--st-line-firm) var(--to)
+  );
+  background-position: center;
+  background-size: 100% 3px;
+  background-repeat: no-repeat;
+  cursor: pointer;
+}
+
+.st-slider::-webkit-slider-thumb {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 16px;
+  height: 16px;
+  border: 0;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow:
+    0 0 0 1px var(--st-line-firm),
+    0 1px 4px #00000040;
+}
+
+.st-slider:focus {
+  outline: none;
+}
+
+.ui-focus-rings .st-slider:focus-visible::-webkit-slider-thumb {
+  box-shadow: var(--st-ring);
+}

@@ -1,0 +1,13 @@
+/* The studio interface's styles, loaded by the preview page with ui/kit/kit.css: here, not in ui/studio/, until
+   the look is settled and its values are in DESIGN.md. */
+@import "./css/tokens.css";
+@import "./css/base.css";
+@import "./css/kit-look.css";
+@import "./css/chrome.css";
+@import "./css/drawer.css";
+@import "./css/marks.css";
+@import "./css/canvas.css";
+@import "./css/agent.css";
+@import "./css/composer.css";
+@import "./css/dialogs.css";
+@import "./css/show.css";

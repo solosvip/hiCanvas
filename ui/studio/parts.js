@@ -1,0 +1,244 @@
+import { createElement as h, Fragment, forwardRef, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { DropdownMenu } from 'radix-ui'
+import { Check, ChevronDown } from 'lucide-react'
+import { MenuSub, Tooltip } from '../kit/index.js'
+
+// The studio's small parts. Icons are Lucide's, or this interface's own (icons.js), 1.5 pixels thick at any size.
+const named = values => Object.fromEntries(Object.entries(values).map(([key, value]) => [key.replace(/-([a-z])/g, (_, c) => c.toUpperCase()), value]))
+export function glyph(icon, size = 18) {
+  const thick = (1.5 * 24) / size
+  if (!Array.isArray(icon)) return h(icon, { size, strokeWidth: thick, 'aria-hidden': true, focusable: false })
+  return h(
+    'svg',
+    {
+      width: size,
+      height: size,
+      viewBox: '0 0 24 24',
+      fill: 'none',
+      stroke: 'currentColor',
+      strokeWidth: thick,
+      strokeLinecap: 'round',
+      strokeLinejoin: 'round',
+      'aria-hidden': true,
+    },
+    icon.map(([tag, values], i) => h(tag, { key: i, ...named(values) })),
+  )
+}
+
+export const Button = forwardRef(function Button(
+  { icon, label, keys, side = 'top', tip = true, size, tone, quiet, on, caret, busy, children, className, iconSize, ...rest },
+  ref,
+) {
+  const worded = children != null && children !== false
+  const button = h(
+    'button',
+    {
+      type: 'button',
+      draggable: false,
+      ...rest,
+      ref,
+      className: className ? `st-btn ${className}` : 'st-btn',
+      'aria-label': label,
+      'data-words': worded || undefined,
+      'data-size': size,
+      'data-tone': tone,
+      'data-quiet': quiet || undefined,
+      'data-busy': busy || undefined,
+      ...(on !== undefined && { 'aria-pressed': Boolean(on) }),
+    },
+    busy ? h('i', { className: 'st-spin', 'aria-hidden': true }) : icon && glyph(icon, iconSize ?? (size === 'small' ? 16 : 18)),
+    children,
+    caret && h(ChevronDown, { className: 'st-caret', size: 14, strokeWidth: 2.4, 'aria-hidden': true }),
+  )
+  if (!tip || !label || rest.disabled) return button
+  return h(Tooltip, { content: h(Fragment, null, label, keys && h('span', { className: 'st-tip-keys' }, keys)), side }, button)
+})
+
+// A row of a menu: an icon, its name with a line under it, its keys or a tick.
+export function Row({ icon, picture, label, note, keys, ticked, onPick, disabled, danger, stays, ...rest }) {
+  return h(
+    DropdownMenu.Item,
+    {
+      className: 'ui-menu-item',
+      disabled,
+      'data-danger': danger || undefined,
+      onSelect: event => {
+        if (stays) event.preventDefault()
+        onPick?.(event)
+      },
+      ...rest,
+    },
+    icon && glyph(icon, 16),
+    picture,
+    h('span', { className: 'ui-menu-label' }, label, note && h('small', null, note)),
+    ticked ? h(Check, { className: 'st-tick', size: 16, strokeWidth: 2 }) : keys && h('span', { className: 'st-keys' }, keys),
+  )
+}
+export const Rows = ({ title, children, className }) =>
+  h(
+    'div',
+    { className: className ? `ui-menu-group ${className}` : 'ui-menu-group', role: 'group', 'aria-label': title },
+    title && h('div', { className: 'st-menu-title' }, title),
+    children,
+  )
+export const SubMenu = ({ icon, label, children, disabled }) =>
+  h(MenuSub, { label: h('span', { className: 'st-sub' }, icon && glyph(icon, 16), label), disabled }, children)
+
+export function Segments({ label, options, value, onPick, role = 'radio' }) {
+  const move = event => {
+    const by = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key]
+    if (!by) return
+    event.preventDefault()
+    const all = [...event.currentTarget.children],
+      next = all[(all.indexOf(event.target) + by + all.length) % all.length]
+    next.focus()
+    next.click()
+  }
+  return h(
+    'div',
+    { className: 'st-segments', role: role === 'tab' ? 'tablist' : 'radiogroup', 'aria-label': label, onKeyDown: move },
+    options.map(([id, name]) =>
+      h(
+        'button',
+        {
+          key: id,
+          type: 'button',
+          role,
+          className: 'st-segment st-focus',
+          tabIndex: id === value ? 0 : -1,
+          [role === 'tab' ? 'aria-selected' : 'aria-checked']: id === value,
+          onClick: () => onPick(id),
+        },
+        name,
+      ),
+    ),
+  )
+}
+export const Switch = ({ label, on, onTurn }) =>
+  h('button', {
+    type: 'button',
+    role: 'switch',
+    className: 'st-switch st-focus',
+    'aria-label': label,
+    'aria-checked': Boolean(on),
+    onClick: () => onTurn(!on),
+  })
+// Filled from where it rests: its middle when it goes both ways.
+const share = (value, min, max) => ((value - min) / (max - min)) * 100
+export const Slider = ({ label, value, min = 0, max = 100, rest = min < 0 ? 0 : min, step = 1, onMove, onDone }) =>
+  h('input', {
+    type: 'range',
+    className: 'st-slider',
+    'aria-label': label,
+    value,
+    min,
+    max,
+    step,
+    style: { '--from': `${share(Math.min(value, rest), min, max)}%`, '--to': `${share(Math.max(value, rest), min, max)}%` },
+    onChange: event => onMove(Number(event.target.value)),
+    onPointerUp: () => onDone?.(),
+    onKeyUp: () => onDone?.(),
+    onDoubleClick: () => {
+      onMove((min + max) / 2)
+      onDone?.()
+    },
+  })
+
+// A row of buttons the arrows move along, one stop of Tab for all.
+export function useArrows(selector = 'button:not(:disabled)') {
+  return event => {
+    const by = { ArrowRight: 1, ArrowLeft: -1 }[event.key]
+    if (!by || event.metaKey || event.altKey) return
+    const all = [...event.currentTarget.querySelectorAll(selector)].filter(one => one.offsetParent !== null),
+      at = all.indexOf(event.target.closest('button'))
+    if (at < 0) return
+    event.preventDefault()
+    event.stopPropagation()
+    all[(at + by + all.length) % all.length].focus()
+  }
+}
+
+// A name edited in its place: Enter or leaving keeps it, Esc does not.
+export function NameField({ value, onDone, className, label }) {
+  const field = useRef(null),
+    done = useRef(false),
+    [text, setText] = useState(value)
+  // In a panel still on its way in, the field cannot have the keys yet: it asks again.
+  useLayoutEffect(() => {
+    let turn = 0,
+      tries = 0
+    const take = () => {
+      field.current.focus()
+      if (field.current.ownerDocument.activeElement === field.current) field.current.select()
+      else if (tries++ < 40) turn = requestAnimationFrame(take)
+    }
+    take()
+    return () => cancelAnimationFrame(turn)
+  }, [])
+  const end = keep => {
+    if (done.current) return
+    done.current = true
+    onDone(keep && text.trim() && text.trim() !== value ? text.trim() : null)
+  }
+  return h('input', {
+    ref: field,
+    className,
+    'aria-label': label,
+    value: text,
+    maxLength: 60,
+    spellCheck: false,
+    onChange: event => setText(event.target.value),
+    onBlur: () => end(true),
+    onKeyDown: event => {
+      event.stopPropagation()
+      if (event.nativeEvent.isComposing || event.keyCode === 229) return
+      if (event.key === 'Enter') end(true)
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        end(false)
+      }
+    },
+  })
+}
+
+// What a board looks like, small.
+export function Look({ shapes }) {
+  if (!shapes.length) return h('span', { className: 'st-look', 'aria-hidden': true })
+  const x = Math.min(...shapes.map(s => s.x)),
+    y = Math.min(...shapes.map(s => s.y)),
+    w = Math.max(...shapes.map(s => s.x + s.w)) - x,
+    tall = Math.max(...shapes.map(s => s.y + s.h)) - y
+  const wide = Math.max(w, tall * 1.5) * 1.12,
+    high = wide / 1.5,
+    left = x - (wide - w) / 2,
+    top = y - (high - tall) / 2
+  return h(
+    'span',
+    { className: 'st-look', 'aria-hidden': true },
+    shapes
+      .slice(0, 40)
+      .map((s, i) =>
+        h('i', {
+          key: i,
+          'data-type': s.type,
+          style: {
+            left: `${((s.x - left) / wide) * 100}%`,
+            top: `${((s.y - top) / high) * 100}%`,
+            width: `${(s.w / wide) * 100}%`,
+            height: `${(s.h / high) * 100}%`,
+            ...(s.src && { backgroundImage: `url("${s.src}")` }),
+          },
+        }),
+      ),
+  )
+}
+
+// Runs once the place is there, and takes it down when it goes.
+export function Place({ attach, ...rest }) {
+  const ref = useRef(null)
+  useEffect(() => {
+    const made = attach(ref.current)
+    return () => made?.unmount?.()
+  }, [attach])
+  return h('div', { ...rest, ref })
+}

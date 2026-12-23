@@ -1,0 +1,300 @@
+/* What lies on the board and moves with it: marks, and pictures being made. */
+.st-marks {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none !important;
+}
+
+.st-marking .st-canvas,
+.st-marking .st-canvas * {
+  cursor: var(--st-seal-cursor, crosshair) !important;
+}
+
+.st-pin {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+}
+
+/* A mark is a small vermilion seal: pressed on the picture, its ink spreading a little. */
+.st-seal {
+  position: absolute;
+  top: calc(var(--st-seal) / -2);
+  left: calc(var(--st-seal) / -2);
+  display: grid;
+  place-items: center;
+  width: var(--st-seal);
+  height: var(--st-seal);
+  padding: 0;
+  border: 2px solid var(--st-seal-rim);
+  border-radius: 8px;
+  outline: none;
+  background: var(--st-red);
+  color: var(--st-on-red);
+  font: 700 12px/1 var(--st-font);
+  font-variant-numeric: tabular-nums;
+  box-shadow: var(--st-shadow-seal);
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  transition:
+    transform var(--st-mid) var(--st-ease),
+    box-shadow var(--st-mid) var(--st-ease),
+    opacity var(--st-mid) var(--st-ease);
+}
+
+.st-seal:hover,
+.st-pin[data-lit] .st-seal {
+  transform: scale(1.16);
+}
+
+.st-pin[data-chosen] .st-seal {
+  box-shadow:
+    0 0 0 3px var(--st-red-line),
+    var(--st-shadow-seal);
+}
+
+.st-seal:active {
+  cursor: grabbing;
+}
+
+.ui-focus-rings .st-seal:focus-visible {
+  box-shadow:
+    0 0 0 2px var(--st-surface),
+    0 0 0 5px var(--st-brand);
+}
+
+.st-pin[data-new] .st-seal {
+  animation: st-stamp 360ms var(--st-ease) backwards;
+}
+
+.st-pin[data-new]::before {
+  content: "";
+  position: absolute;
+  top: calc(var(--st-seal) / -2);
+  left: calc(var(--st-seal) / -2);
+  width: var(--st-seal);
+  height: var(--st-seal);
+  border-radius: 8px;
+  box-shadow: 0 0 0 2px var(--st-red);
+  opacity: 0;
+  pointer-events: none;
+  animation: st-ink 620ms 130ms var(--st-ease);
+}
+
+.st-pin[data-past] .st-seal {
+  opacity: 0.92;
+}
+
+@keyframes st-stamp {
+  0% {
+    opacity: 0;
+    transform: scale(2.1) rotate(-9deg);
+  }
+  42% {
+    opacity: 1;
+    transform: scale(0.86) rotate(0deg);
+  }
+  68% {
+    transform: scale(1.07);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes st-ink {
+  0% {
+    opacity: 0.85;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(2.3);
+  }
+}
+
+.st-pill {
+  position: absolute;
+  top: -15px;
+  left: 20px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 9px;
+  outline: none;
+  background: var(--st-tip);
+  color: var(--st-tip-ink);
+  white-space: nowrap;
+  box-shadow: 0 4px 16px #00000033;
+  cursor: pointer;
+  pointer-events: auto;
+  animation: st-pill var(--st-mid) 160ms var(--st-ease) backwards;
+}
+
+.st-pin[data-flip] .st-pill {
+  right: 20px;
+  left: auto;
+}
+
+.st-pill > kbd {
+  color: var(--st-tip-ink-2);
+  font: inherit;
+  font-size: 12px;
+}
+
+@keyframes st-pill {
+  from {
+    opacity: 0;
+    transform: translateX(-6px);
+  }
+}
+
+/* The outline of what a mark is on. */
+.st-region {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.st-region path {
+  fill: none;
+  stroke: var(--st-seal-rim);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.st-region path + path {
+  stroke: var(--st-red);
+  stroke-width: 1.5px;
+}
+
+.st-region[data-ghost] path {
+  stroke-opacity: 0.9;
+}
+
+.st-region[data-ghost] {
+  animation: st-fade var(--st-fast) var(--st-ease);
+}
+
+.st-region[data-flash] {
+  animation: st-flash 1100ms var(--st-ease) forwards;
+}
+
+.st-region[data-flash] path + path {
+  fill: var(--st-red);
+  fill-opacity: 0.16;
+}
+
+@keyframes st-flash {
+  0% {
+    opacity: 0;
+  }
+  12%,
+  55% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.st-region-name {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 3px 8px;
+  border-radius: 7px;
+  background: var(--st-red);
+  color: var(--st-on-red);
+  font-size: 12px;
+  line-height: 16px;
+  white-space: nowrap;
+  box-shadow: 0 2px 8px #00000033;
+  pointer-events: none;
+}
+
+/* A picture being made: its place on the board held, light passing over it. */
+.st-making {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 4;
+  overflow: hidden;
+  border-radius: 3px;
+  background: linear-gradient(110deg, var(--st-shimmer-1) 20%, var(--st-shimmer-2) 38%, var(--st-shimmer-3) 52%, var(--st-shimmer-1) 76%) 0
+    0 / 240% 100%;
+  box-shadow: 0 0 0 1.5px var(--st-brand);
+  pointer-events: none !important;
+  animation: st-shine 2.2s linear infinite;
+}
+
+.st-making[data-done] {
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0 33.3%, #000 66.6% 100%);
+  mask-image: linear-gradient(to bottom, transparent 0 33.3%, #000 66.6% 100%);
+  -webkit-mask-size: 100% 300%;
+  mask-size: 100% 300%;
+  animation: st-reveal 760ms var(--st-ease) forwards;
+}
+
+.st-making-words {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 12px;
+  color: var(--st-brand-ink);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.st-making-words > span:last-child {
+  margin-left: auto;
+}
+
+.st-making-bar {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 3px;
+  background: var(--st-brand);
+  transform-origin: 0 0;
+}
+
+@keyframes st-shine {
+  from {
+    background-position: 120% 0;
+  }
+  to {
+    background-position: -120% 0;
+  }
+}
+
+@keyframes st-reveal {
+  from {
+    -webkit-mask-position: 0 100%;
+    mask-position: 0 100%;
+  }
+  to {
+    -webkit-mask-position: 0 0;
+    mask-position: 0 0;
+    opacity: 0.4;
+  }
+}

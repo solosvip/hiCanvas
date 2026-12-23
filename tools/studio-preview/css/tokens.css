@@ -1,0 +1,110 @@
+/* The studio interface's values, the only place that writes them. Blue (the brand's) is what is chosen and
+   what the agent does; vermilion is a mark, a seal put on a picture. */
+.st-app {
+  --st-paper: #f2f4f6;
+  --st-board: var(--st-paper);
+  --st-surface: #ffffff;
+  --st-sunk: #f5f6f8;
+  --st-hover: #1a26380d;
+  --st-press: #1a26381a;
+  --st-line: #1a263817;
+  --st-line-firm: #1a26382b;
+  --st-ink: #18202c;
+  --st-ink-2: #566172;
+  --st-ink-3: #6d7887;
+  --st-ink-off: #a4adb8;
+  --st-brand: #1f66e0;
+  --st-brand-hover: #1a59c6;
+  --st-brand-press: #164dad;
+  --st-brand-ink: #1a59c6;
+  --st-brand-soft: #1f66e017;
+  --st-brand-line: #1f66e052;
+  --st-on-brand: #ffffff;
+  --st-red: #d13b25;
+  --st-red-ink: #b22f1c;
+  --st-red-soft: #d13b2514;
+  --st-red-line: #d13b2547;
+  --st-on-red: #ffffff;
+  --st-seal-rim: #ffffff;
+  --st-good: #17805a;
+  --st-warn: #9a6200;
+  --st-warn-soft: #e6a11a24;
+  --st-tip: #1b2330;
+  --st-tip-ink: #ffffff;
+  --st-tip-ink-2: #ffffffa8;
+  --st-veil: #0f172533;
+  --st-stage: #0b0d11;
+  --st-stage-bar: #242a33eb;
+  --st-stage-ink: #ffffff;
+  --st-stage-hover: #ffffff1f;
+  --st-glass: #f2f4f6c7;
+  --st-shimmer-1: #dfe6f1;
+  --st-shimmer-2: #f3f6fb;
+  --st-shimmer-3: #cfdcf3;
+  --st-shadow-1: 0 0 0 1px #1a263812, 0 1px 2px #1a26380d, 0 4px 12px -2px #1a263814;
+  --st-shadow-2: 0 0 0 1px #1a263814, 0 2px 6px #1a26380d, 0 14px 36px -8px #1a263829;
+  --st-shadow-3: 0 0 0 1px #1a263814, 0 24px 72px -12px #1a26384d;
+  --st-shadow-seal: 0 1px 2px #0000004d, 0 2px 8px #00000040;
+  --st-ring: 0 0 0 2px var(--st-surface), 0 0 0 4px var(--st-brand);
+
+  --st-font: "hiCanvas CJK", -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", sans-serif;
+  --st-ease: cubic-bezier(0.2, 0, 0, 1);
+  --st-back: cubic-bezier(0.3, 1.5, 0.5, 1);
+  --st-fast: 120ms;
+  --st-mid: 200ms;
+  --st-slow: 320ms;
+
+  --st-drawer: 280px;
+  --st-agent: 392px;
+  --st-dock: 48px;
+  --st-edge: 12px;
+  --st-tool: 36px;
+  --st-button: 32px;
+  --st-small: 28px;
+  --st-seal: 24px;
+
+  /* The board's own colours, as this interface wants them (the renderer's tokens). */
+  --color-canvas-background: var(--st-board);
+  --color-overlay-selection: var(--st-brand);
+  --color-overlay-brush-stroke: var(--st-brand);
+  --color-overlay-brush-fill: var(--st-brand-soft);
+}
+
+.st-app[data-studio-theme="dark"] {
+  color-scheme: dark;
+  --st-paper: #14171c;
+  --st-surface: #1e2228;
+  --st-sunk: #272c34;
+  --st-hover: #ffffff12;
+  --st-press: #ffffff21;
+  --st-line: #ffffff17;
+  --st-line-firm: #ffffff2e;
+  --st-ink: #eef1f5;
+  --st-ink-2: #aeb7c3;
+  --st-ink-3: #8f99a7;
+  --st-ink-off: #626c79;
+  --st-brand: #2f72e6;
+  --st-brand-hover: #4682ec;
+  --st-brand-press: #2563cc;
+  --st-brand-ink: #83b2ff;
+  --st-brand-soft: #4b8bf52b;
+  --st-brand-line: #5c97f773;
+  --st-red: #d9442d;
+  --st-red-ink: #ff9682;
+  --st-red-soft: #e2553d2b;
+  --st-red-line: #e2553d73;
+  --st-good: #56c79a;
+  --st-warn: #e6b04a;
+  --st-warn-soft: #e6a11a29;
+  --st-tip: #f2f4f7;
+  --st-tip-ink: #18202c;
+  --st-tip-ink-2: #18202ca8;
+  --st-veil: #00000080;
+  --st-glass: #14171cc7;
+  --st-shimmer-1: #252b35;
+  --st-shimmer-2: #303845;
+  --st-shimmer-3: #2b3c5c;
+  --st-shadow-1: 0 0 0 1px #ffffff14, 0 4px 14px -2px #00000080;
+  --st-shadow-2: 0 0 0 1px #ffffff17, 0 14px 40px -8px #000000b3;
+  --st-shadow-3: 0 0 0 1px #ffffff1c, 0 24px 80px -12px #000000d9;
+}

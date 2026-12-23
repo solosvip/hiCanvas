@@ -1,0 +1,482 @@
+/* What lies round the board: the bar at the top left, the dock, the strip at the bottom left. */
+.st-stage {
+  position: absolute;
+  inset: 0 var(--st-right, 0px) 0 var(--st-left, 0px);
+  overflow: hidden;
+  pointer-events: none !important;
+  transition:
+    left var(--st-slow) var(--st-ease),
+    right var(--st-slow) var(--st-ease);
+}
+
+.st-stage > * {
+  pointer-events: auto;
+}
+
+.st-glass {
+  background: var(--st-glass);
+  -webkit-backdrop-filter: blur(16px) saturate(1.4);
+  backdrop-filter: blur(16px) saturate(1.4);
+}
+
+.st-top {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  height: 40px;
+  padding: 0 4px;
+  border-radius: 12px;
+}
+
+.st-root:has(.st-drawer:not([data-shut])) .st-top {
+  background: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.st-brand {
+  gap: 1px;
+  padding: 0 5px 0 4px;
+}
+
+.st-brand img {
+  display: block;
+  width: 24px;
+  height: 24px;
+}
+
+.st-title {
+  position: relative;
+  max-width: 232px;
+  padding: 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.st-title-input {
+  width: 100%;
+  height: var(--st-button);
+  padding: 0 8px;
+  border: 0;
+  border-radius: 9px;
+  outline: none;
+  background: var(--st-surface);
+  font-size: 14px;
+  font-weight: 600;
+  box-shadow: inset 0 0 0 1.5px var(--st-brand);
+}
+
+.st-title-edit {
+  position: relative;
+  display: inline-grid;
+  max-width: 300px;
+}
+
+.st-title-edit > span {
+  height: var(--st-button);
+  padding: 0 9px;
+  visibility: hidden;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: pre;
+  overflow: hidden;
+}
+
+.st-title-edit > .st-title-input {
+  position: absolute;
+  inset: 0;
+}
+
+/* The list of boards under the title. */
+.st-boards {
+  width: 300px;
+}
+
+.st-root .st-boards .ui-menu-item.st-board-row {
+  height: 48px;
+  gap: 10px;
+  padding: 0 8px;
+}
+
+.st-board-row .st-look {
+  width: 52px;
+  height: 36px;
+  border-radius: 7px;
+}
+
+.st-board-row small {
+  display: block;
+  color: var(--st-ink-3);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.st-look {
+  position: relative;
+  display: block;
+  flex: none;
+  overflow: hidden;
+  background: var(--st-board);
+  box-shadow: inset 0 0 0 1px var(--st-line);
+}
+
+.st-look > i {
+  position: absolute;
+  display: block;
+  background: var(--st-line-firm) center / cover no-repeat;
+}
+
+.st-look > i[data-type="frame"] {
+  background-color: var(--st-surface);
+  box-shadow: 0 0 0 1px var(--st-line-firm);
+}
+
+.st-look > i[data-type="note"] {
+  background-color: #f7dc85;
+}
+
+/* The dock. */
+.st-dock {
+  position: absolute;
+  bottom: var(--st-edge);
+  left: 50%;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: var(--st-dock);
+  padding: 6px;
+  border-radius: 16px;
+  background: var(--st-surface);
+  box-shadow: var(--st-shadow-2);
+  transform: translateX(calc(-50% + var(--st-dock-shift, 0px)));
+  transition:
+    transform var(--st-slow) var(--st-ease),
+    opacity var(--st-mid) var(--st-ease);
+}
+
+.st-dock .st-line-y {
+  height: 22px;
+}
+
+.st-group {
+  position: relative;
+  display: flex;
+}
+
+.st-group > .st-btn::after {
+  content: "";
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  width: 0;
+  height: 0;
+  border: 2.5px solid transparent;
+  border-right-color: currentColor;
+  border-bottom-color: currentColor;
+  opacity: 0.45;
+}
+
+.st-dock .st-btn[aria-pressed="true"] {
+  background: var(--st-brand);
+  color: var(--st-on-brand);
+}
+
+.st-dock .st-btn[aria-pressed="true"]:hover {
+  background: var(--st-brand-hover);
+}
+
+.st-dock .st-btn[data-tool="mark"][aria-pressed="true"] {
+  background: var(--st-red);
+  color: var(--st-on-red);
+}
+
+.st-flyout {
+  position: absolute;
+  bottom: calc(100% + 12px);
+  left: 50%;
+  z-index: 40;
+  min-width: 172px;
+  padding: 6px;
+  border-radius: 14px;
+  background: var(--st-surface);
+  box-shadow: var(--st-shadow-2);
+  transform: translateX(-50%);
+  animation: st-flyout var(--st-mid) var(--st-ease);
+}
+
+.st-flyout:has(> .st-flyout-grid) {
+  min-width: 0;
+}
+
+.st-flyout::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  right: 0;
+  left: 0;
+  height: 14px;
+}
+
+.st-flyout-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 34px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 9px;
+  outline: none;
+  background: transparent;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--st-fast) var(--st-ease);
+}
+
+.st-flyout-row:hover {
+  background: var(--st-hover);
+}
+
+.st-flyout-row[aria-checked="true"] {
+  color: var(--st-brand-ink);
+}
+
+.st-flyout-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 36px);
+  gap: 2px;
+}
+
+.st-flyout-grid .st-btn {
+  width: 36px;
+  height: 36px;
+}
+
+/* The colour and width of what is about to be drawn. */
+.st-pen {
+  position: absolute;
+  bottom: calc(var(--st-edge) + var(--st-dock) + 10px);
+  left: 50%;
+  z-index: 19;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 40px;
+  padding: 4px 6px;
+  border-radius: 13px;
+  background: var(--st-surface);
+  box-shadow: var(--st-shadow-2);
+  transform: translateX(calc(-50% + var(--st-dock-shift, 0px)));
+  animation: st-flyout var(--st-mid) var(--st-ease);
+}
+
+.st-swatch {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.st-swatch > i {
+  display: block;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--paint);
+  box-shadow: inset 0 0 0 1px #0000001f;
+  transition:
+    transform var(--st-fast) var(--st-ease),
+    box-shadow var(--st-fast) var(--st-ease);
+}
+
+.st-app[data-studio-theme="dark"] .st-swatch > i {
+  box-shadow: inset 0 0 0 1px #ffffff2e;
+}
+
+.st-swatch:hover > i {
+  transform: scale(1.12);
+}
+
+.st-swatch[aria-checked="true"] > i {
+  transform: scale(0.8);
+  box-shadow:
+    0 0 0 3px var(--st-surface),
+    0 0 0 5px var(--st-brand);
+}
+
+.st-weight > i {
+  display: block;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+/* The strip at the bottom left. */
+.st-strip {
+  position: absolute;
+  bottom: calc(var(--st-edge) + 6px);
+  left: var(--st-edge);
+  z-index: 18;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 36px;
+  padding: 4px;
+  border-radius: 12px;
+  transition: bottom var(--st-slow) var(--st-ease);
+}
+
+.st-strip[data-raised] {
+  bottom: calc(var(--st-edge) + var(--st-dock) + 10px);
+}
+
+.st-zoom {
+  min-width: 52px !important;
+  padding: 0 8px !important;
+  color: var(--st-ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.st-dot {
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: var(--paint, var(--st-board));
+  box-shadow:
+    0 0 0 1.5px var(--st-surface),
+    0 0 0 2.5px var(--st-line-firm);
+}
+
+.st-map {
+  position: absolute;
+  bottom: calc(var(--st-edge) + 52px);
+  left: var(--st-edge);
+  z-index: 17;
+  width: 192px;
+  height: 124px;
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--st-surface);
+  box-shadow: var(--st-shadow-2);
+  animation: st-up var(--st-mid) var(--st-ease);
+  transition: bottom var(--st-slow) var(--st-ease);
+}
+
+.st-map[data-raised] {
+  bottom: calc(var(--st-edge) + var(--st-dock) + 56px);
+}
+
+.st-map > * {
+  width: 100%;
+  height: 100%;
+}
+
+.st-map canvas {
+  outline: none;
+}
+
+.st-colours {
+  width: 236px;
+  padding: 12px !important;
+}
+
+.st-colour-grid {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 6px 4px;
+  margin-top: 8px;
+}
+
+/* Short notices, over the dock. */
+.st-toasts {
+  position: absolute;
+  bottom: calc(var(--st-edge) + var(--st-dock) + 14px);
+  left: 50%;
+  z-index: 50;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  pointer-events: none !important;
+  transform: translateX(-50%);
+}
+
+/* In a window they lie under it, over the dimmed board. */
+.st-toasts[data-window] {
+  position: fixed;
+  bottom: 28px;
+}
+
+/* Over the colours of the tool in hand as well, while they show. */
+.st-pen ~ .st-toasts {
+  bottom: calc(var(--st-edge) + var(--st-dock) + 62px);
+}
+
+.st-toast {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 460px;
+  min-height: 38px;
+  padding: 5px 6px 5px 14px;
+  border-radius: 12px;
+  background: var(--st-tip);
+  color: var(--st-tip-ink);
+  box-shadow: 0 8px 28px #00000038;
+  pointer-events: auto;
+  animation: st-toast var(--st-slow) var(--st-ease);
+}
+
+.st-toast[data-leaving] {
+  opacity: 0;
+  transform: translateY(6px);
+  transition:
+    opacity var(--st-mid) var(--st-ease),
+    transform var(--st-mid) var(--st-ease);
+}
+
+.st-toast > span {
+  padding-right: 8px;
+}
+
+.st-toast .st-btn {
+  height: 28px;
+  color: inherit;
+  font-weight: 500;
+}
+
+.st-toast .st-btn:hover {
+  background: color-mix(in srgb, currentColor 14%, transparent);
+}
+
+.st-toast[data-tone="warn"] > svg {
+  color: #f0b24a;
+}
+
+.st-toast[data-tone="good"] > svg {
+  color: #4cc292;
+}
+
+@keyframes st-flyout {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+    scale: 0.98;
+  }
+}
+
+@keyframes st-toast {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.97);
+  }
+}
