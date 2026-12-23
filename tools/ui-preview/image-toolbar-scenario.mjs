@@ -1,5 +1,5 @@
 import { measure } from './scenario.mjs'
-import { centre, pointerSteps, still } from './steps.mjs'
+import { centre, pointerSteps, still, undone } from './steps.mjs'
 import { menuSteps } from './main-menu-scenario.mjs'
 
 // The toolbar over a chosen image (#443), met the way a person meets it, on the board
@@ -236,7 +236,7 @@ export async function readImageToolbar(driver, { theme = 'light' } = {}) {
   r.crop.held = [...await zoomed(), await read('t => t.active()')]
   await driver.mouse('mouseReleased', track[0] + track[2] / 2, thumb[1]); await still(driver)
   r.crop.dragged = await zoomed()
-  await steps.letter('z', 4); await still(driver)
+  await steps.letter('z', 4); await undone(driver, async () => (await zoomed())[0] === 0)
   r.crop.undone = await zoomed()
   await press('tool.image-aspect-ratio')
   r.crop.menu = await read('t => t.menu()')
@@ -314,7 +314,8 @@ export async function readImageToolbar(driver, { theme = 'light' } = {}) {
   r.dragged = [await read('t => t.shown()')]
   await driver.mouse('mouseReleased', grip[0] + 40, grip[1]); await still(driver)
   r.dragged.push(await read('t => t.shown()'))
-  await steps.letter('z', 4); await still(driver)
+  const moved = await read('t => t.imageBox()')
+  await steps.letter('z', 4); await undone(driver, async () => (await read('t => t.imageBox()'))[0] !== moved[0])
 
   // What 下载原图 and 替换 hand the window, for each picture (the second's name has no ending).
   await read('t => t.catchHandOffs()')

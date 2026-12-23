@@ -34,6 +34,15 @@ export async function appeared(driver, look, missing, { most = 5000, now = Date.
   return found
 }
 
+// Until what ⌘Z takes back has gone: pressed while the save before it is under way, it is done once
+// that save is in (#804), after the page has looked still. One never undone is read as it stands, and
+// the reading says so.
+export async function undone(driver, look, { most = 5000, now = Date.now } = {}) {
+  await still(driver)
+  for (const until = now() + most; !await look() && now() < until;) await driver.wait(30)
+  await still(driver)
+}
+
 // The middle of what `expression` finds, once it is there: where a pointer goes to press it.
 export const middle = (driver, expression, options) => appeared(driver, () => driver.run(`(e => e && (r => [Math.round(r.x + r.width / 2),
   Math.round(r.y + r.height / 2)])(e.getBoundingClientRect()))(${expression})`), `找不到 ${expression}`, options)
