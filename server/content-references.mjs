@@ -12,8 +12,8 @@ const markup = new RegExp([
 
 // Literal dependency enumeration, never a sanitizer. HTML raw-text contexts
 // stay separate from JS; Babel supplies real import ranges, not prose matches.
-// `pictures`: also a board's picture whose address is written out anywhere else in a page, as in a script's list of them;
-// one that a script puts together is not guessed.
+// `pictures`: also a board's picture whose address is written out anywhere else in a page, as in a script's list of them
+// (a `mention`); one that a script puts together is not guessed.
 function spans(text,{modules=false,kind='html',pictures=false}={}){
   const result=[]
   const capture=(source,offset,patterns)=>{
@@ -56,9 +56,11 @@ function spans(text,{modules=false,kind='html',pictures=false}={}){
       if(tag==='style')css(token[3]||'',token.indices[3][0])
       if(tag==='script'&&!attributes.src&&(!attributes.type||/^(?:module|(?:text|application)\/(?:java|ecma)script)$/i.test(attributes.type)))javascript(token[3]||'',token.indices[3][0])
     }
-    if(pictures)for(const {0:raw,index} of text.matchAll(PICTURE_ADDRESS))result.push({start:index,end:index+raw.length,raw})
+    if(pictures)for(const {0:raw,index} of text.matchAll(PICTURE_ADDRESS))result.push({start:index,end:index+raw.length,raw,decoded:raw,mention:true})
   }
-  return result.sort((a,b)=>a.start-b.start).filter((value,index,all)=>!index||value.start>=all[index-1].end)
+  // One within another goes with it.
+  let end=0
+  return result.sort((a,b)=>a.start-b.start).filter(item=>{if(item.start<end)return false;end=item.end;return true})
 }
 const decode=value=>value.replace(/&(?:amp|quot|apos|lt|gt|#\d+|#x[\da-f]+);/gi,entity=>{
   const named={'&amp;':'&','&quot;':'"','&apos;':"'",'&lt;':'<','&gt;':'>'}
