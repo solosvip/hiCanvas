@@ -55,7 +55,8 @@ export async function checkUrlComposing(it) {
     else {
       await place(1)
       await command('\uF703', 124)
-      assert.equal(await head(), 9, '⌘右没有到第一行末尾')
+      // The system moves the caret and the editor hears of it afterwards (#807).
+      await until(head, at => at === 9, '⌘右到第一行末尾')
     }
     await shell.evaluate('window.composed.length = 0')
     await shell.ime('mark', 'ni', { selected: [0, 2] })
