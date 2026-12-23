@@ -51,58 +51,85 @@ test('真实渲染入口可浏览器打包，几何入口独立且没有 React/D
   assert.ok(pure.some(path => path.includes('node_modules/unicode-segmenter/')))
   assert.deepEqual(pure.filter(path => /node_modules\/(?:react|react-dom)\//.test(path)), [])
 })
-test('共用通道只经公开入口使用，内部不得反向依赖旧界面、渲染、编辑、Node或React',async()=>{
-  const root=await mkdtemp(join(tmpdir(),'channel-boundary-'))
-  try{
-    await mkdir(join(root,'renderer'));await mkdir(join(root,'content-channel'))
-    await writeFile(join(root,'renderer/index.js'),"export * from '../content-channel/index.js'")
-    await writeFile(join(root,'content-channel/index.js'),"export * from './protocol.js'")
-    await writeFile(join(root,'content-channel/protocol.js'),'export const protocol=1')
-    await checkRendererBoundary({root})
-    for(const dependency of ['../src/filmPlayback.js','../renderer/index.js','../engine/index.js','node:fs','react','tldraw','html2canvas/dist/lib/index.js','mediabunny']){
-      await writeFile(join(root,'content-channel/protocol.js'),`import ${JSON.stringify(dependency)}`)
-      await assert.rejects(checkRendererBoundary({root}),/内容通道越界/,dependency)
+
+// A project with nothing but a content channel the renderer uses: `write` puts a file in it, `check`
+// runs the boundary check on it. In several tests, since each check bundles the project anew and some
+// thirty of them took one test past its limit on a busy machine (#824).
+async function channelProject(t) {
+  const root = await mkdtemp(join(tmpdir(), 'channel-boundary-'))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  const write = (file, source) => writeFile(join(root, file), source)
+  const check = options => checkRendererBoundary({ root, ...options })
+  await mkdir(join(root, 'renderer')); await mkdir(join(root, 'content-channel'))
+  await write('renderer/index.js', "export * from '../content-channel/index.js'")
+  await write('content-channel/index.js', "export * from './protocol.js'")
+  await write('content-channel/protocol.js', 'export const protocol=1')
+  return { root, write, check }
+}
+const importing = dependency => `import ${JSON.stringify(dependency)}`
+
+test('共用通道内部不得反向依赖旧界面、渲染、编辑、Node 或 React', async t => {
+  const { write, check } = await channelProject(t)
+  await check()
+  for (const dependency of ['../src/filmPlayback.js', '../renderer/index.js', '../engine/index.js', 'node:fs', 'react',
+    'tldraw', 'html2canvas/dist/lib/index.js', 'mediabunny']) {
+    await write('content-channel/protocol.js', importing(dependency))
+    await assert.rejects(check(), /内容通道越界/, dependency)
+  }
+})
+
+test('共用通道转出、按需载入和拼出来的引用也拦得住，子文件夹里的也算', async t => {
+  const { root, write, check } = await channelProject(t)
+  for (const source of ["export { x } from 'react'", "const load=()=>import('react')", 'const load=name=>import(name)']) {
+    await write('content-channel/protocol.js', source)
+    await assert.rejects(check(), /内容通道越界/, source)
+  }
+  await write('content-channel/protocol.js', 'export const protocol=1')
+  await mkdir(join(root, 'content-channel/nested'))
+  await write('content-channel/nested/hidden.js', "import 'react'")
+  await assert.rejects(check(), /内容通道越界/)
+  await write('content-channel/nested/hidden.js', "export * from '../protocol.js'")
+  await check()
+})
+
+test('共用通道的例外只认登记的文件和登记的路径，不认整个包', async t => {
+  const { write, check } = await channelProject(t)
+  // Filename- and exact-path-specific, never a package prefix that could later admit unrelated internals.
+  for (const [file, dependencies] of [
+    ['capture-clip-fix.js', ['html2canvas', 'html2canvas/dist/lib/other.js', 'react', 'node:fs', 'tldraw']],
+    ['film-video-frames.js', ['mediabunny/internal', 'node:fs', 'react', 'tldraw']],
+  ]) {
+    for (const dependency of dependencies) {
+      await write(`content-channel/${file}`, importing(dependency))
+      await assert.rejects(check(), /内容通道越界/, `${file} ${dependency}`)
     }
-    for(const source of ["export { x } from 'react'","const load=()=>import('react')","const load=name=>import(name)"]){
-      await writeFile(join(root,'content-channel/protocol.js'),source)
-      await assert.rejects(checkRendererBoundary({root}),/内容通道越界/,source)
-    }
-    await writeFile(join(root,'content-channel/protocol.js'),'export const protocol=1')
-    // The exception is both filename- and exact-path-specific, never a package
-    // prefix allowlist that could later admit unrelated internals.
-    for(const dependency of ['html2canvas','html2canvas/dist/lib/other.js','react','node:fs','tldraw']){
-      await writeFile(join(root,'content-channel/capture-clip-fix.js'),`import ${JSON.stringify(dependency)}`)
-      await assert.rejects(checkRendererBoundary({root}),/内容通道越界/)
-    }
-    await writeFile(join(root,'content-channel/capture-clip-fix.js'),'export const capture=1')
-    for(const dependency of ['mediabunny/internal','node:fs','react','tldraw']){
-      await writeFile(join(root,'content-channel/film-video-frames.js'),`import ${JSON.stringify(dependency)}`)
-      await assert.rejects(checkRendererBoundary({root}),/内容通道越界/)
-    }
-    await writeFile(join(root,'content-channel/film-video-frames.js'),'export const video=1')
-    for(const [file,dependency]of [
-      ['protocol.js','html2canvas/dist/lib/render/font-metrics.js'],
-      ['capture-clip-fix.js','html2canvas/dist/lib/render/font-metrics.js'],
-      ['capture-render.js','html2canvas/dist/lib/render/other.js'],
-      ['capture-render.js','html2canvas/dist/lib/render/canvas/canvas-renderer.js'],
-    ]){
-      await writeFile(join(root,'content-channel',file),`import ${JSON.stringify(dependency)}`)
-      await assert.rejects(checkRendererBoundary({root}),/内容通道越界/)
-      await writeFile(join(root,'content-channel',file),'export const clean=1')
-    }
-    await writeFile(join(root,'content-channel/capture-render.js'),"import 'html2canvas/dist/lib/render/font-metrics.js'")
-    await checkRendererBoundary({root})
-    await mkdir(join(root,'content-channel/nested'))
-    await writeFile(join(root,'content-channel/nested/hidden.js'),"import 'react'")
-    await assert.rejects(checkRendererBoundary({root}),/内容通道越界/)
-    await writeFile(join(root,'content-channel/nested/hidden.js'),"export * from '../protocol.js'")
-    await checkRendererBoundary({root})
-    await writeFile(join(root,'renderer/index.js'),"export * from '../content-channel/protocol.js'")
-    await assert.rejects(checkRendererBoundary({root}),/渲染层越界/)
-    await writeFile(join(root,'renderer/geometry.js'),"export * from '../content-channel/index.js'")
-    await writeFile(join(root,'content-channel/protocol.js'),'export const doc=window.document')
-    await assert.rejects(checkRendererBoundary({root,geometry:true}),/几何/)
-  }finally{await rm(root,{recursive:true,force:true})}
+    await write(`content-channel/${file}`, 'export const clean=1')
+  }
+})
+
+test('共用通道借用 html2canvas 的那几条路径，换个文件或换条路径就拦', async t => {
+  const { write, check } = await channelProject(t)
+  for (const [file, dependency] of [
+    ['protocol.js', 'html2canvas/dist/lib/render/font-metrics.js'],
+    ['capture-clip-fix.js', 'html2canvas/dist/lib/render/font-metrics.js'],
+    ['capture-render.js', 'html2canvas/dist/lib/render/other.js'],
+    ['capture-render.js', 'html2canvas/dist/lib/render/canvas/canvas-renderer.js'],
+  ]) {
+    await write(`content-channel/${file}`, importing(dependency))
+    await assert.rejects(check(), /内容通道越界/, `${file} ${dependency}`)
+    await write(`content-channel/${file}`, 'export const clean=1')
+  }
+  await write('content-channel/capture-render.js', "import 'html2canvas/dist/lib/render/font-metrics.js'")
+  await check()
+})
+
+test('渲染只经共用通道的公开入口用它，几何入口不能带进网页对象', async t => {
+  const { write, check } = await channelProject(t)
+  await write('renderer/index.js', "export * from '../content-channel/protocol.js'")
+  await assert.rejects(check(), /渲染层越界/)
+  await write('renderer/geometry.js', "export * from '../content-channel/index.js'")
+  await write('content-channel/protocol.js', 'export const doc=window.document')
+  await assert.rejects(check({ geometry: true }), /几何/)
 })
 
 test('渲染经模型公开入口读取内部数据，模型不能反向导入渲染且渲染不能直达模型内部', async () => {

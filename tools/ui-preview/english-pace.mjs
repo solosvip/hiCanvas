@@ -82,7 +82,9 @@ export const pendingScript = `(() => {
 // `pay` to call before the page is read. While a mouse button is held a wait stays whole: what a held press does
 // is timed by frames (a long press, scrolling at the edge), which leave nothing to wait on. Two presses on one
 // spot within 400 ms count as a double click (engine/interaction/click-count.js), so presses that the whole
-// waits would have set further apart than that are still set further apart.
+// waits would have set further apart than that are still set further apart. The gap is counted from when a press
+// has gone to the page: sent late, as on a busy machine just after a page opens, it would otherwise be a double
+// click with the next, which opens a text on the board (#812).
 export function paced(driver, { now = () => performance.now() } = {}) {
   const sleep = driver.wait, mouse = driver.mouse, key = driver.key, cdp = driver.cdp
   // `saved`: how much shorter the waits have been than asked, so far.
@@ -109,11 +111,12 @@ export function paced(driver, { now = () => performance.now() } = {}) {
         const gap = now() - press.at
         if (gap < 420 && gap + saved - press.saved > 400) await sleep(420 - gap)
       }
-      press = { x, y, at: now(), saved }
       held = true
     }
     if (type === 'mouseReleased') held = false
-    return mouse(type, x, y, extra)
+    const sent = await mouse(type, x, y, extra)
+    if (type === 'mousePressed') press = { x, y, at: now(), saved }
+    return sent
   }
   driver.key = async (...args) => { await pay(); return key(...args) }
   driver.cdp = async (method, ...args) => { if (method.startsWith('Input.')) await pay(); return cdp(method, ...args) }

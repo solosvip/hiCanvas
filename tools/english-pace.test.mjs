@@ -80,6 +80,20 @@ test('英文排版检查的等待：原来隔得够开的两次点同一处，�
   assert.equal(whole().length, 1)
 })
 
+test('英文排版检查的等待：第一下发得晚（机器忙），两次单击到了页面仍隔开 400 毫秒以上，不算连点（#812）', async () => {
+  const { driver, now, pass } = fakeDriver(), happened = []
+  // The first press is 40 ms in the sending and reaches the page at its end; the second reaches it at once.
+  driver.mouse = async type => {
+    if (type !== 'mousePressed') return
+    if (!happened.length) pass(40)
+    happened.push(now())
+  }
+  paced(driver, { now })
+  const press = async () => { await driver.mouse('mousePressed', 10, 10); await driver.mouse('mouseReleased', 10, 10) }
+  await press(); await driver.rest(250); await driver.wait(250); await press()
+  assert.ok(happened[1] - happened[0] > 400, `两下到页面只隔 ${happened[1] - happened[0]} 毫秒`)
+})
+
 test('英文排版走查：松开鼠标后照那一刻的样子扫字，别的步骤扫之前先结账（#733）', async () => {
   const done = []
   const driver = { run: async () => ({ findings: [], shown: [] }), pay: async () => done.push('结账'),

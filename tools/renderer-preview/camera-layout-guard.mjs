@@ -7,7 +7,9 @@ const check = (condition, message) => { if (!condition) throw new Error(message)
 // pointer's events, a few milliseconds each on the 5000 board, and how many it records varies with
 // timing (#718). So: none while the board rests, no shape is written to, and a pass costs on average
 // less than a third of laying the board out again (measured in the same window, so a busy machine
-// slows both).
+// slows both). The two are timed one after the other, though, and a machine busy in the first and not
+// in the second makes a pass look dear (#824): over the line, both are measured again. A board that
+// is laid out again costs about as much as laying it out every time.
 const watchShapes = `(() => {
   const written = []
   const observer = new MutationObserver(records => records.forEach(record => {
@@ -41,26 +43,37 @@ export async function boardAtRest(layouts, { limit = 5000, wait = delay, now = D
   }
 }
 
-// Holds what `steps` does to the camera to the rule above; says what it saw. `window.webContents` has
+// What `go` measured, once a pass is cheap beside laying the board out; fails if it is in none of `goes`.
+export async function cheapPass(go, goes = 3) {
+  const seen = []
+  while (seen.length < goes) {
+    const times = await go()
+    if (times.boardLayoutMs > 0 && times.passMs < times.boardLayoutMs / 3) return times
+    seen.push(`单次 ${times.passMs.toFixed(1)} 毫秒，整板重排 ${times.boardLayoutMs.toFixed(1)} 毫秒`)
+  }
+  check(false, `相机平移缩放把画板重排了，量了 ${goes} 轮都是：${seen.join('；')}`)
+}
+
+// Holds what `steps` does to the camera to the rule above, doing it again if it must; says what it saw. `window.webContents` has
 // its debugger attached and Performance enabled.
 export async function holdCameraLayouts(window, steps) {
   const contents = window.webContents, evaluate = code => contents.executeJavaScript(code)
   const read = async () => (await contents.debugger.sendCommand('Performance.getMetrics')).metrics
   const metrics = async () => Object.fromEntries((await read()).map(({ name, value }) => [name, value]))
-  await boardAtRest(async () => (await metrics()).LayoutCount)
-  await evaluate(watchShapes)
-  const before = await metrics()
-  await steps()
-  const after = await metrics(), layouts = after.LayoutCount - before.LayoutCount
-  const written = await evaluate('window.__hicanvasShapeWrites()')
-  check(written.length === 0, `相机平移缩放改写了画板元素：${JSON.stringify(written)}`)
-  const start = await metrics()
-  await evaluate(layOutBoard)
-  const boardLayoutMs = ((await metrics()).LayoutDuration - start.LayoutDuration) * 1000
-  const passMs = (after.LayoutDuration - before.LayoutDuration) * 1000 / Math.max(1, layouts)
-  const cheap = boardLayoutMs > 0 && passMs < boardLayoutMs / 3
-  check(cheap, `相机平移缩放把画板重排了：单次 ${passMs.toFixed(1)} 毫秒，整板重排 ${boardLayoutMs.toFixed(1)} 毫秒`)
-  return { cameraLayouts: layouts, passMs, boardLayoutMs }
+  return cheapPass(async () => {
+    await boardAtRest(async () => (await metrics()).LayoutCount)
+    await evaluate(watchShapes)
+    const before = await metrics()
+    await steps()
+    const after = await metrics(), layouts = after.LayoutCount - before.LayoutCount
+    const written = await evaluate('window.__hicanvasShapeWrites()')
+    check(written.length === 0, `相机平移缩放改写了画板元素：${JSON.stringify(written)}`)
+    const start = await metrics()
+    await evaluate(layOutBoard)
+    const boardLayoutMs = ((await metrics()).LayoutDuration - start.LayoutDuration) * 1000
+    const passMs = (after.LayoutDuration - before.LayoutDuration) * 1000 / Math.max(1, layouts)
+    return { cameraLayouts: layouts, passMs, boardLayoutMs }
+  })
 }
 
 export async function cameraLayoutProbe(window, selected = false) {
