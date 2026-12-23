@@ -5,6 +5,7 @@ import {mkdir,mkdtemp,writeFile,rm,readdir} from 'node:fs/promises'
 import {fileURLToPath} from 'node:url'
 import {join} from 'node:path'
 import {prepareOfflineSlides} from './slides-export.mjs'
+import {shownFontsIn} from './content-defaults.mjs'
 import {contentSandbox,isolatedContentSandbox,CONTENT_CAPABILITIES} from '../content-channel/content-policy.js'
 const badHostAddress={code:'content-host',detail:/^The content host address is not valid/}
 
@@ -62,6 +63,14 @@ test('正文引语、textarea里的标签与JS字符串不当作模块；外部b
   const result=await prepareOfflineSlides(workspace,{...context,pages:[{html}]})
   assert.ok(result.pages[0].endsWith(html))
   assert.deepEqual(result.externalResources,['https://cdn.example.invalid/deck/','https://cdn.example.invalid/deck/logo.png'])
+})
+test('离线幻灯片里的字体名照作者写的，不带画板上显示时换上的（#848）',async t=>{
+  const {workspace}=await fixture(t),fonts='font:600 40px -apple-system, BlinkMacSystemFont, sans-serif'
+  const html=`<style>h1{${fonts}}</style><h1 style="font-family:system-ui">标题</h1>`
+  assert.notEqual(shownFontsIn(html,'zh-cn'),html)
+  const [page]=(await prepareOfflineSlides(workspace,{...context,pages:[{html}]})).pages
+  assert.ok(page.endsWith(html))
+  assert.doesNotMatch(page,/hicanvas-(?:system|chinese|no-apple|ui|sans)/)
 })
 test('同一大资源重复内联及无环分叉在分配超限产物前失败',async t=>{
   const {workspace,assets,directory}=await fixture(t)

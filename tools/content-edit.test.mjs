@@ -40,6 +40,9 @@ for(const [name,html] of [
   ['编辑标记','<p data-cowart-dom-editor-selected="true">字</p>'],
   ['截图运行层','<iframe data-hicanvas-capture-realm></iframe>'],
   ['显示用的默认值','<html lang="zh-CN" '+CONTENT_DEFAULT_MARK+'><body></body></html>'],
+  ['显示时换上的字体名','<p style="font-family:hicanvas-system,system-ui">字</p>'],
+  ['显示时换上的中文字体名','<p style="font-family:hicanvas-chinese,system-ui">字</p>'],
+  ['顶掉苹果字体的名字','<style>p{font-family:hicanvas-no-apple-system,serif}</style>'],
   ['UTF-8字节超限','<p>'+ '字'.repeat(Math.ceil(5*1024*1024/3))+'</p>'],
 ])test('拒绝保存残留或超限：'+name,async t=>{
   const remote=peer(t),result=remote.channel.request('edit-snapshot')
