@@ -4,6 +4,7 @@ import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { shellBoard } from './shell-board.mjs'
 import { videoSeek } from './shell-video-seek.mjs'
+import { overFrames } from './shell-over-frames.mjs'
 import { syntheticPng } from '../perf/fixture.mjs'
 import { checkUrlComposing } from './url-wrap-ime.mjs'
 
@@ -16,8 +17,10 @@ import { checkUrlComposing } from './url-wrap-ime.mjs'
 const port = Number(process.env.HICANVAS_SHELL_INPUT_PORT || 43473)
 // Quick clicks on a video's timeline, first and on a board of their own (#757).
 const videoTimeline = await videoSeek(port)
+// The right press and the rest on a frame and what lies beside it (#813), on a board of their own.
+const onFrames = await overFrames(port)
 const it = await shellBoard({ name: 'shell-input-check', port, title: '合成外壳输入检查' })
-const { until, canvasWindow } = it, report = { videoTimeline }
+const { until, canvasWindow } = it, report = { videoTimeline, onFrames }
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
 try {
   const shell = await it.open()
