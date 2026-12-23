@@ -17,6 +17,15 @@ export function layOnto(store, changes) {
   for (const id of Object.keys(changes.removed)) delete store[id]
 }
 
+// Undoes one gesture on the shown records, back to what it found.
+export function revert(store, changes) {
+  const back = [...Object.values(changes.updated).map(([before]) => before), ...Object.values(changes.removed)].map(record => structuredClone(record))
+  store.atomic(() => {
+    if (Object.keys(changes.added).length) store.remove(Object.keys(changes.added))
+    if (back.length) store.put(back)
+  }, false)
+}
+
 // What the server made different from what was sent to it (arrow layers, group and slide
 // tidying, asset addresses), for the records named: what was sent and what came back.
 export function serverDelta(before, sent, after, ids) {

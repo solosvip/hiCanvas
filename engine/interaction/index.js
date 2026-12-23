@@ -233,7 +233,7 @@ export function createCanvasInteraction({
   context.navigation = navigation
   const prepareText = () => { cancelTool(); cropTool.cancel(); navigation.cancel() }
   context.creationStyles = type => styles.creation(type)
-  const textEditing = createTextEditing({ ...context, prepare: prepareText, inputContext: value => keyboard.context(value), setStyles: (patch, ids) => styles.set(patch, ids), stylesCommitted: patch => styles.adopt(patch) })
+  const textEditing = createTextEditing({ ...context, prepare: prepareText, inputContext: value => keyboard.context(value), styles: () => styles })
   context.textEditing = textEditing
   const styles = createStyleSession({ ...context, textEditing })
   aiFrameSize = createAiFrameSize(context)
@@ -283,10 +283,10 @@ export function createCanvasInteraction({
   function assertActive() { if (disposed) throw editError('interaction.closed', [], { code: 'interaction' }) }
   // Undo or redo, by ⌘Z and ⇧⌘Z or by a button (#439): the selection follows what came back (copies, groups #460).
   function stepHistory(direction) {
-    const selected = [...read().selectedIds]
+    const selected = [...read().selectedIds], said = read().lastError
     return session[direction]().then(result => {
       const ids = duplicates.followHistory(result.changes, selected) ?? followGrouping(result.changes)
-      change({ lastError: null, ...(ids && { selectedIds: ids }) })
+      change({ ...(read().lastError === said && { lastError: null }), ...(ids && { selectedIds: ids }) })
       return result
     }, error => {
       // Nothing left to undo or redo: nothing happens, as in the old app (#415).

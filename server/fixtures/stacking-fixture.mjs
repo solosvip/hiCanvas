@@ -28,7 +28,8 @@ export function stackingHost(snapshot, { normalise } = {}) {
     accepted.push({ actor, records, removed: Object.keys(removed) })
     // As the real service does, every save is announced, the editor's own included.
     for (const listener of [...listeners]) listener()
-    return structuredClone(state())
+    // With what it changed, as the real service answers a write.
+    return structuredClone({ ...state(), changes: result.changes })
   }
   function write({ expectedRevision, commands, actor, recordBasis }) {
     if (recordBasis !== undefined) assertRecordBasis(current, recordBasis, getRecordDependencies(current, commands))

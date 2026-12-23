@@ -123,7 +123,7 @@ export function createTextEditing(context) {
       throw editFault('text', 'Text style takes only a size, font and alignment that apply.')
     }
     if (active && active.id !== id) throw editError('text.finishFirst', [], { code: 'busy' })
-    return context.setStyles(values, [id])
+    return context.styles().set(values, [id])
   }
   function applyStyles(values, ids) {
     if (!active || ids && (ids.length !== 1 || ids[0] !== active.id)) return { status: 'unavailable', reason: 'text-editing' }
@@ -178,10 +178,11 @@ export function createTextEditing(context) {
         if (extra.length) session.preview(extra)
         active.saving = true; publish()
         try {
+          const saved = context.styles().adoptLater(editing.styles)
           const result = await session.commitGesture()
           if (active !== editing) return result
           active = null; publish(); releaseContext()
-          context.stylesCommitted(editing.styles)
+          saved()
           return result
         } catch (error) {
           if (active !== editing) throw error

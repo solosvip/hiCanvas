@@ -168,10 +168,10 @@ test('命令排在手势后面发；中间别人插了一手照旧拒；前一�
   assert.deepEqual([stored('b').x, stored('b').y, stored('c').x], [200, 0, 4])
 })
 
-// How many sequences each comparison runs, in four tests so that none takes long on a busy machine.
+// How many sequences each comparison runs, in eight tests so that none takes long on a busy machine.
 // STACK_SEEDS widens it for a longer hunt (4000 take about two minutes each).
 const SEEDS = Number(process.env.STACK_SEEDS) || 160
-const blocks = [0, 1, 2, 3].map(part => [Math.floor(SEEDS * part / 4) + 1, Math.floor(SEEDS * (part + 1) / 4)])
+const blocks = Array.from({ length: 8 }, (_, part) => [Math.floor(SEEDS * part / 8) + 1, Math.floor(SEEDS * (part + 1) / 8)])
 // Random actions against a slow or failing service (#805). Each action stamps the record it
 // writes, so that what the service took can be told apart afterwards.
 function random(seed) {
@@ -181,7 +181,7 @@ function random(seed) {
 }
 const names = ['a', 'b', 'c']
 function actionsFor(rng, length) {
-  const kinds = ['move', 'move', 'move', 'colour', 'type', 'delete', 'create', 'undo', 'redo', 'command']
+  const kinds = ['move', 'move', 'move', 'colour', 'type', 'delete', 'create', 'undo', 'redo', 'command', 'cancel']
   return Array.from({ length }, (_, n) => ({ n, kind: rng.pick(kinds), which: rng.next(), by: 1 + Math.floor(rng.next() * 40) }))
 }
 function commandsFor(session, action) {
@@ -194,6 +194,13 @@ function commandsFor(session, action) {
   const changes = action.kind === 'colour' ? { props: { color: 'red' } }
     : action.kind === 'type' ? { props: { richText: words(`t${action.n}`) } } : { x: target.x + action.by }
   return [{ type: 'update', id: target.id, changes: { ...changes, meta } }]
+}
+// As the real service tidies what it is sent: in fields no action reads, so that slow and fast still
+// ask for the same things.
+const tidy = record => {
+  if (record.typeName !== 'shape') return
+  record.y = Math.ceil(record.y / 10) * 10
+  record.meta = { ...record.meta, tidied: true }
 }
 const words = text => ({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] })
 // Issues one action if it can be taken now; the promise of its save, boxed, or nothing. A gesture
@@ -208,6 +215,13 @@ async function issue(session, action, meanwhile) {
   if (action.kind === 'command') return { saved: session.commitCommands(commands) }
   const [command] = commands
   session.beginGesture()
+  // Dragged half way and let go of with Esc: nothing of it is saved, and what waits stays.
+  if (action.kind === 'cancel') {
+    session.preview([{ type: 'update', id: command.id, changes: { x: command.changes.x + 1 } }])
+    await meanwhile()
+    if (session.state.get().isGestureActive) session.cancelGesture()
+    return null
+  }
   // Half way there first: a drag under way, a word half typed.
   if (action.kind === 'move') session.preview([{ type: 'update', id: command.id, changes: { x: command.changes.x + 1 } }])
   else if (action.kind === 'type') session.preview([{ type: 'update', id: command.id, changes: { props: { richText: words('t') } } }])
@@ -225,7 +239,7 @@ const shown = store => shapesOf(store).map(looks)
 
 async function run(seed, { stacked }) {
   const rng = random(seed), pace = random(seed + 1)
-  const host = stackingHost(board(names))
+  const host = stackingHost(board(names), { normalise: seed % 2 ? tidy : undefined })
   const session = await createEditorSession({ transport: host.transport, actor: ME })
   for (const action of actionsFor(rng, 8)) {
     // What the editing layer does: nothing new while a result is still to be seen.
@@ -258,10 +272,12 @@ for (const [from, to] of blocks) {
 
 async function chaos(seed) {
   const rng = random(seed), pace = random(seed + 1)
-  const host = stackingHost(board(names))
+  const normalise = seed % 2 ? tidy : undefined
+  const host = stackingHost(board(names), { normalise })
   const session = await createEditorSession({ transport: host.transport, actor: ME })
   const note = `seed ${seed}`, outcomes = [], foreign = []
-  const fate = () => pace.pick(['ok', 'ok', 'ok', 'ok', 'refused', 'unanswered', 'lost'])
+  // A tidied save whose reply is lost is still told as not saved (#821, from before this change).
+  const fate = () => pace.pick(['ok', 'ok', 'ok', 'ok', 'refused', 'unanswered', normalise ? 'ok' : 'lost'])
   for (const action of actionsFor(rng, 10)) {
     while (session.state.get().isBlocked) await host.release(fate())
     if (pace.under(0.2)) {
@@ -322,5 +338,144 @@ async function chaos(seed) {
 for (const [from, to] of blocks) {
   test(`随机对照 ${from}–${to}：服务拒收、没答复、回执丢失、别人插手时，不丢不重、不盖别人的（#805）`, async () => {
     for (let seed = from; seed <= to; seed++) await chaos(seed)
+  })
+}
+
+test('命令带的版本号已经旧了：就算前面还排着自己的几笔，也照旧按冲突处理（#805）', async t => {
+  const { host, session, gesture, stored, all } = await open(t)
+  const before = session.state.get().revision
+  gesture([update('a', { x: 10 })])
+  gesture([update('b', { x: 20 })])
+  await host.release()
+  const late = session.commitCommands([update('c', { x: 5 })], { expectedRevision: before })
+  late.catch(() => {})
+  await all()
+  await assert.rejects(late, error => error.code === 'conflict')
+  assert.deepEqual([stored('a').x, stored('b').x, stored('c').x], [10, 20, 400])
+})
+
+// A save far enough back that no press below can mean it.
+async function savedFirst(t) {
+  const opened = await open(t)
+  const first = opened.gesture([update('c', { x: 777 })])
+  await opened.all()
+  await first
+  return opened
+}
+for (const [fate, what] of [['refused', '前一笔被拒、后一笔存上'], ['unanswered', '前一笔没得到答复、和后一笔合成一笔存上']]) {
+  test(`连按两下撤销：${what}，不会多退到更早存好的那一笔（#805）`, async t => {
+    const { host, session, gesture, stored, all } = await savedFirst(t)
+    gesture([update('a', { x: 10 })])
+    gesture([update('b', { x: 20 })])
+    const presses = [session.undo(), session.undo()]
+    await host.release(fate)
+    await all()
+    await Promise.all(presses)
+    assert.deepEqual([stored('a').x, stored('b').x, stored('c').x], [0, 200, 777])
+  })
+}
+
+test('几笔合成一笔存上、都停下以后连按两下撤销，第二下不会撤到更早那一笔（#805）', async t => {
+  const { host, session, gesture, stored, all } = await savedFirst(t)
+  const merged = [gesture([update('a', { x: 10 })]), gesture([update('b', { x: 20 })])]
+  await host.release('unanswered')
+  await all()
+  await Promise.all(merged)
+  const presses = [session.undo(), session.undo()]
+  await all()
+  await Promise.all(presses)
+  assert.deepEqual([stored('a').x, stored('b').x, stored('c').x], [0, 200, 777])
+  // Seen taken back, the next press means the one before.
+  const again = session.undo()
+  await all()
+  await again
+  assert.equal(stored('c').x, 400)
+})
+
+test('排着的一笔什么也没改到、不占撤销步数：连按两下撤销不会多退（#805）', async t => {
+  const { session, gesture, stored, all } = await savedFirst(t)
+  gesture([update('a', { x: 10 })])
+  const same = session.commitCommands([update('b', { x: 200 })])
+  const presses = [session.undo(), session.undo()]
+  await all()
+  await Promise.all([same, ...presses])
+  assert.deepEqual([stored('a').x, stored('c').x], [0, 777])
+})
+
+test('连按两下撤销再连按两下重做：两笔合成一笔时，回到按之前的样子（#805）', async t => {
+  const { host, session, gesture, stored, all } = await savedFirst(t)
+  gesture([update('a', { x: 10 })])
+  gesture([update('b', { x: 20 })])
+  const presses = [session.undo(), session.undo(), session.redo(), session.redo()]
+  await host.release('unanswered')
+  await all()
+  await Promise.all(presses)
+  assert.deepEqual([stored('a').x, stored('b').x, stored('c').x], [10, 20, 777])
+})
+
+// Every gesture draws a shape of its own, so what each press did can be read off the board. A press
+// of undo means the newest drawing that is on the board, or on its way there, once the presses
+// before it are through. What no press means, and was not saved together with something one means,
+// must still be there at the end.
+async function presses(seed) {
+  const rng = random(seed), pace = random(seed + 1)
+  const host = stackingHost(board(['base']))
+  const session = await createEditorSession({ transport: host.transport, actor: ME })
+  const fate = () => pace.pick(['ok', 'ok', 'ok', 'refused', 'unanswered', 'lost'])
+  const has = (store, name) => Boolean(store[`shape:${name}`])
+  const everSaved = name => host.accepted.some(entry => entry.records.some(record => record.id === `shape:${name}`))
+  let pending = [], undone = []
+  const drawn = [], meant = new Set()
+  const draw = name => {
+    session.beginGesture()
+    session.preview([shape(name)])
+    session.commitGesture().catch(() => {})
+    drawn.push(name)
+    undone = []
+  }
+  const staying = name => {
+    const onScreen = Boolean(session.store.get(`shape:${name}`))
+    const last = pending.findLast(press => press.name === name)
+    // A redo still on its way cannot bring back a drawing that was never saved.
+    return last ? last.direction === 'redo' && (onScreen || everSaved(name)) : onScreen
+  }
+  const press = direction => {
+    const name = direction === 'undo' ? drawn.findLast(staying) : undone.pop()
+    if (name && direction === 'undo') {
+      undone.push(name)
+      meant.add(name)
+    }
+    const mine = { direction, name }
+    pending.push(mine)
+    const through = () => { pending = pending.filter(other => other !== mine) }
+    session[direction]().then(through, through)
+  }
+  draw('first')
+  while (await host.release()) { /* saved */ }
+  for (let step = 0; step < 14; step++) {
+    const stuck = () => session.state.get().pending && session.state.get().pending.reason !== 'unsaved'
+    if (stuck()) { while (await host.release()) { /* drain */ } await session.whenIdle(); if (stuck()) session.discardPending() }
+    const kind = rng.pick(['draw', 'draw', 'undo', 'undo', 'redo', 'reply', 'reply'])
+    if (kind === 'draw' && !session.state.get().isBlocked) draw(`d${step}`)
+    else if (kind === 'undo' || kind === 'redo') press(kind)
+    else await host.release(fate())
+  }
+  while (await host.release()) { /* drain */ }
+  await session.whenIdle()
+  // One step holds what the service first saw in the same write.
+  const together = name => {
+    const write = host.accepted.find(entry => entry.records.some(record => record.id === `shape:${name}`))
+    return drawn.filter(other => write?.records.some(record => record.id === `shape:${other}`))
+  }
+  for (const name of drawn.filter(everSaved)) {
+    if (together(name).some(other => meant.has(other))) continue
+    assert.ok(has(host.current().store, name), `seed ${seed}: ${name} was taken back by a press that did not mean it`)
+  }
+  session.dispose()
+}
+
+for (const [from, to] of blocks) {
+  test(`随机对照 ${from}–${to}：连着撤销重做、前面的被拒或没答复时，撤销不越过按下时认准的那一笔（#805）`, async () => {
+    for (let seed = from; seed <= to; seed++) await presses(seed)
   })
 }

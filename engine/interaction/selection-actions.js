@@ -106,9 +106,15 @@ export function createSelectionActions({ session, targets, selection, duplicates
     // A parent can change after the last repeated down but before keyup.
     // Validate its coordinate basis here too; another preview is not required.
     try { checkHeldBasis() } catch (error) { cancel(); report(error); throw error }
-    const previous = held.selectedIds; held = null
+    const previous = held.selectedIds, left = [...read().selectedIds]; held = null
     if (!session.state.get().isGestureActive) return unavailable('conflict')
-    return session.commitGesture().then(reply => { if (!disposed) change({ lastError: null }); return { status: 'applied', reply } }).catch(error => { if (!disposed) { change({ selectedIds: previous }); report(error) }; throw error })
+    change({ lastError: null })
+    return session.commitGesture().then(reply => ({ status: 'applied', reply }))
+      // Given up: chosen as before, unless something else has been chosen since.
+      .catch(error => {
+        if (!disposed) { if (read().selectedIds.every(id => left.includes(id))) change({ selectedIds: previous }); report(error) }
+        throw error
+      })
   }
   return {
     run, cancel,

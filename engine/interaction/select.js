@@ -240,10 +240,15 @@ export function createSelectionTool(context) {
     change({ mode: 'idle', marquee: null, scribble: null, needsFrame: false, ...(previous.kind === 'dragging' && { handleCursor: null }), ...(click && clicked(previous, input)) })
     const followed = click && context.textLinks.open(input)
     if (previous.made && session.state.get().isGestureActive) return keep(previous.made)
+    const left = read().selectedIds
     if (previous.kind === 'dragging' && session.state.get().isGestureActive) return previous.frames.commit(previous.copy?.starts || previous.starts).then(reply => {
       if (previous.copy) context.duplicates.remember(previous.base, previous.copy.idMap, previous.delta)
       return reply
-    }).catch(error => { if (previous.cloned) { previous.restoreDuplicate(); change({ selectedIds: previous.base }) }; report(error); throw error })
+    }).catch(error => {
+      // The copies are gone: the originals are chosen again, unless something else has been since.
+      if (previous.cloned) { previous.restoreDuplicate(); if (read().selectedIds.every(id => left.includes(id))) change({ selectedIds: previous.base }) }
+      report(error); throw error
+    })
     if (session.state.get().isGestureActive) session.cancelGesture()
     if (click && input.clickCount === 2 && !holdsCommand(input, context)) return context.doubleClick.at(input)
     const { selectedIds: [id], camera } = read()

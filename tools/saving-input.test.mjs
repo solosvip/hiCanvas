@@ -151,3 +151,162 @@ test('画完一笔马上按 N：工具当场换成便签（#794）', async t => 
   await saved
   assert.equal(f.commits.length, 1)
 })
+
+// Saves answered one at a time: `gates[n].ok()` lets the nth through, `gates[n].fail()` refuses it.
+function oneByOne() {
+  const gates = []
+  return { gates, beforeCommit: () => new Promise((ok, fail) => gates.push({ ok, fail: () => fail(new Error('拒收')) })) }
+}
+const soon = () => new Promise(done => setImmediate(done))
+async function answer(gates, n, how = 'ok') {
+  // Bounded: a commit that never comes must fail the test, not hang its process.
+  for (const until = Date.now() + 5000; !gates[n]; await soon()) assert.ok(Date.now() < until, `等不到第 ${n + 1} 笔提交`)
+  gates[n][how]()
+  await soon()
+}
+
+test('改颜色还没存完、换一个按方向键、颜色那笔被拒：提示留着', async t => {
+  const { gates, beforeCommit } = oneByOne()
+  const { f } = await selecting(t, { beforeCommit })
+  await f.click(140, 130)
+  f.interaction.setStyles({ color: 'red' }).catch(() => {})
+  await f.click(340, 130)
+  f.input({ type: 'key_down', key: 'ArrowRight' })
+  f.input({ type: 'key_up', key: 'ArrowRight' })
+  await answer(gates, 0, 'fail')
+  await answer(gates, 1)
+  await f.session.whenIdle()
+  assert.equal(stored(f, 'b').x, 301)
+  assert.ok(f.interaction.state.get().lastError, '编辑层的提示')
+  assert.ok(f.session.state.get().lastError, '运行时的提示')
+})
+
+test('拖完马上剪切别的框、拖的那笔被拒：剪切照做，提示留着', async t => {
+  const { gates, beforeCommit } = oneByOne()
+  const clipboard = { read: async () => null, write: async () => {},
+    copyContent: async ({ snapshot, ids, boardId }) => createClipboardContent(snapshot, ids, { boardId }) }
+  const { f } = await selecting(t, { beforeCommit, clipboard })
+  drag(f, 140, 130, 30, 0).catch(() => {})
+  await f.click(340, 130)
+  const cut = f.interaction.runAction('cut')
+  await answer(gates, 0, 'fail')
+  await answer(gates, 1)
+  await cut.result
+  await f.session.whenIdle()
+  assert.equal(stored(f, 'b'), undefined)
+  assert.ok(f.interaction.state.get().lastError, '编辑层的提示')
+})
+
+test('拖完马上粘贴、读剪贴板时拖的那笔被拒：粘贴照做，提示留着', async t => {
+  const { gates, beforeCommit } = oneByOne()
+  let copied, open
+  const reading = new Promise(done => { open = done })
+  const clipboard = { write: async value => { copied = value }, read: async () => { await reading; return copied } }
+  const { f } = await selecting(t, { beforeCommit, clipboard })
+  await f.click(340, 130)
+  await f.interaction.runAction('copy').result
+  drag(f, 140, 130, 30, 0).catch(() => {})
+  const pasted = f.interaction.runAction('paste')
+  await answer(gates, 0, 'fail')
+  open()
+  await answer(gates, 1)
+  await pasted.result
+  await f.session.whenIdle()
+  assert.equal(Object.values(f.current().store).filter(record => record.typeName === 'shape').length, 4)
+  assert.ok(f.interaction.state.get().lastError, '编辑层的提示')
+})
+
+test('拖完按撤销、拖的那笔被拒：撤销什么也不做，提示留着', async t => {
+  const { gates, beforeCommit } = oneByOne()
+  // This fixture's service can undo.
+  const f = await creationFixture({ commands: [shape('a', 100, 100)], beforeCommit })
+  t.after(() => f.close())
+  f.interaction.select('first')
+  const dragged = drag(f, 140, 130, 30, 0)
+  dragged.catch(() => {})
+  const undone = f.key('z', { metaKey: true })
+  await answer(gates, 0, 'fail')
+  await undone
+  await f.session.whenIdle()
+  assert.equal(stored(f, 'a').x, 100)
+  assert.ok(f.interaction.state.get().lastError)
+  assert.ok(f.session.state.get().lastError)
+})
+
+const nextColour = f => f.interaction.state.get().styles.next.color
+// Box a is chosen and painted one colour after another while nothing is answered yet.
+async function painting(t, colours) {
+  const { gates, beforeCommit } = oneByOne()
+  const { f } = await selecting(t, { beforeCommit })
+  await f.click(140, 130)
+  for (const color of colours) f.interaction.setStyles({ color }).catch(() => {})
+  return { f, gates }
+}
+
+test('同一样式连改两次都被拒：下一个图形回到原来的颜色', async t => {
+  const { f, gates } = await painting(t, ['red', 'blue'])
+  assert.equal(nextColour(f), 'blue')
+  await answer(gates, 0, 'fail')
+  await f.session.whenIdle()
+  assert.deepEqual([at(f, 'a').props.color, nextColour(f)], ['black', 'black'])
+})
+
+test('同一样式第一次存上、第二次被拒：下一个图形停在第一次的颜色', async t => {
+  const { f, gates } = await painting(t, ['red', 'blue'])
+  await answer(gates, 0)
+  await answer(gates, 1, 'fail')
+  await f.session.whenIdle()
+  assert.deepEqual([at(f, 'a').props.color, nextColour(f)], ['red', 'red'])
+})
+
+test('存着的时候另选了下一个图形的颜色：先前那笔成不成都不改它', async t => {
+  const { f, gates } = await painting(t, ['red'])
+  f.interaction.setNextStyles({ color: 'green' })
+  f.interaction.setStyles({ color: 'blue' }).catch(() => {})
+  await answer(gates, 0)
+  await answer(gates, 1, 'fail')
+  await f.session.whenIdle()
+  assert.equal(nextColour(f), 'green')
+})
+
+// Something done to box a whose save is still out, box b chosen meanwhile, then the save refused.
+async function refusedAfterChoosingAnother(t, act) {
+  const { gates, beforeCommit } = oneByOne()
+  const { f } = await selecting(t, { beforeCommit })
+  await act(f)
+  await f.click(340, 130)
+  await answer(gates, 0, 'fail')
+  await f.session.whenIdle()
+  assert.deepEqual([f.selected(), Object.keys(f.current().store).filter(id => id.startsWith('shape:')).length], [['shape:b'], 3])
+}
+
+test('方向键那笔没存上：中间换选的不被改回去', t => refusedAfterChoosingAnother(t, async f => {
+  await f.click(140, 130)
+  f.input({ type: 'key_down', key: 'ArrowRight' })
+  Promise.resolve(f.input({ type: 'key_up', key: 'ArrowRight' })).catch(() => {})
+}))
+
+test('改样式那笔没存上：中间换选的不被改回去', t => refusedAfterChoosingAnother(t, async f => {
+  await f.click(140, 130)
+  f.interaction.setStyles({ color: 'red' }).catch(() => {})
+}))
+
+test('按住 Alt 拖出的副本没存上：中间换选的不被改回去', t => refusedAfterChoosingAnother(t, async f => {
+  f.pointer('down', 140, 130, { altKey: true })
+  f.pointer('move', 140, 230, { altKey: true })
+  Promise.resolve(f.pointer('up', 140, 230, { altKey: true })).catch(() => {})
+}))
+
+test('打字时改的字号还在存、另选了下一个的字号：存上以后不盖掉另选的', async t => {
+  const held = hold()
+  const f = await creationFixture({ beforeCommit: held.beforeCommit, commands: [{ type: 'create_shape', id: 'shape:text', shapeType: 'text', text: 'Alpha' }] })
+  t.after(() => { held.open(); f.close() })
+  f.interaction.editText({ type: 'begin', id: 'shape:text' })
+  await f.interaction.setStyles({ size: 'l' })
+  const saved = f.interaction.editText({ type: 'finish' })
+  f.interaction.setNextStyles({ size: 's' })
+  held.open()
+  await saved
+  await f.session.whenIdle()
+  assert.equal(f.interaction.state.get().styles.next.size, 's')
+})
