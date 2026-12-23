@@ -5,6 +5,21 @@ import { strokeOutlines } from './stroke-outline.js'
 import { pathDistance } from './shape-hit.js'
 
 const byProps = new WeakMap(), shared = new Map()
+// Which records of a stroke hold its geometry: the last two it was asked of. The store keeps the
+// last thousand versions of the records, a line being drawn makes one for every move, and with
+// each of them holding its own a long line took gigabytes (#837).
+const holders = new Map()
+
+function hold(id, props) {
+  const held = holders.get(id)
+  if (held && held[0].deref() === props) return
+  const next = [new WeakRef(props), ...(held || []).filter(ref => ref.deref() && ref.deref() !== props)]
+  for (const ref of next.splice(2)) {
+    const old = ref.deref()
+    if (old) byProps.delete(old)
+  }
+  holders.set(id, next)
+}
 const geometryProps = ['size', 'isPen', 'dash', 'isClosed', 'fill', 'scale', 'scaleX', 'scaleY']
 // Copies of identical ink can share work too. Bound the strong cache by entries,
 // coordinate count and key length; live records use weak keys and need no cleanup.
@@ -31,7 +46,10 @@ export function getStrokeGeometry(shape) {
   const inputs = [shape.type, ...geometryProps.map(key => props[key]), props.isComplete !== false, tapped(props) ? shape.id : null]
   for (const segment of props.segments || []) inputs.push(segment.type, segment.path)
   const before = byProps.get(props)
-  if (before && before.inputs.length === inputs.length && inputs.every((value, i) => Object.is(value, before.inputs[i]))) return before.value
+  if (before && before.inputs.length === inputs.length && inputs.every((value, i) => Object.is(value, before.inputs[i]))) {
+    hold(shape.id, props)
+    return before.value
+  }
   const simple = inputs.every(value => value == null || ['string', 'boolean'].includes(typeof value) || typeof value === 'number' && Number.isFinite(value))
   const key = simple ? JSON.stringify(inputs) : ''
   let value
@@ -40,7 +58,9 @@ export function getStrokeGeometry(shape) {
   } else {
     value = readonlyGeometry(buildStrokeGeometry(shape))
     const points = value ? value.outline.length + value.center.length + value.outlines.reduce((sum, list) => sum + list.length, 0) : 0
-    if (key && key.length <= sharedKeyLimit && points <= sharedPointLimit) {
+    // Ink still being drawn is not met again as a copy, and kept here for some dozens of moves it
+    // lived long enough to be slow to collect: the memory went up threefold (#837).
+    if (key && props.isComplete !== false && key.length <= sharedKeyLimit && points <= sharedPointLimit) {
       shared.set(key, { value, points }); sharedPoints += points
       while (shared.size > sharedLimit || sharedPoints > sharedPointLimit) {
         const oldest = shared.keys().next().value
@@ -49,6 +69,7 @@ export function getStrokeGeometry(shape) {
     }
   }
   byProps.set(props, { inputs, value })
+  hold(shape.id, props)
   return value
 }
 

@@ -62,6 +62,9 @@ export function createStrokeInput(initial, straight, existing = []) {
     } else if (!same(endpoint(), point) || endpoint().z !== point.z) current.points.push(copy(point))
   }
   return { move, mode, endpoint,
+    size: () => segments.reduce((sum, s) => sum + s.points.length, 0),
+    // Whether a free move to `point` adds to the line.
+    adds: point => !same(endpoint(), point) || endpoint().z !== point.z,
     encode: () => segments.filter(s => s.points.length).map(s => ({ type: s.type, path: encodePath(s.points) })),
     closed(zoom) {
       const points = segments.flatMap(s => s.points)
