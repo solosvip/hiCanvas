@@ -7,7 +7,9 @@ export function look() {
     seen = one => {
       const box = one.getBoundingClientRect(),
         style = getComputedStyle(one)
-      return box.width > 0.5 && box.height > 0.5 && style.visibility === 'visible' && !one.closest('[aria-hidden="true"] .st-made, .st-canvas')
+      // Not what is one pixel large, there for screen readers only.
+      if (Math.max(box.width, box.height) <= 1 || Math.min(box.width, box.height) <= 0.5) return false
+      return style.visibility === 'visible' && !one.closest('[aria-hidden="true"] .st-made, .st-canvas')
     },
     name = one => {
       const own = one.getAttribute('aria-label') ?? one.textContent.trim().slice(0, 14),
@@ -59,10 +61,12 @@ export function look() {
   }
   const off = one => one.closest(':disabled, [aria-disabled="true"], [data-disabled], [data-ghost], .st-ghosts, [data-loading]')
   const faint = (one, colour, least, what) => {
-    const under = paper(one)
-    if (!under) return
+    const under = paper(one),
+      there = strength(one)
+    // Let through wholly: a button that shows when the pointer comes.
+    if (!under || there < 0.02) return
     const ink = rgba(colour),
-      ratio = contrast(over([...ink.slice(0, 3), ink[3] * strength(one)], under), under)
+      ratio = contrast(over([...ink.slice(0, 3), ink[3] * there], under), under)
     if (ratio < least) found.push(`字色太淡 ${name(one)} ${what} ${round(ratio)}（至少 ${least}）`)
   }
   for (const one of parts) {
