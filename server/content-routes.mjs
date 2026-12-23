@@ -4,10 +4,12 @@ import {createContentAssets} from './content-assets.mjs'
 import {jsonBody} from './local-request.mjs'
 import {sendJson} from './protocol.mjs'
 import {requestLanguage,serviceError} from './words.mjs'
+import {pageLanguageOf} from './page-language.mjs'
 
 // Called only after the main service's unchanged read AND client guards.
 export function createContentRoutes(workspace) {
   const host=createContentHost({prepare:createContentAssets(workspace)})
+  const pageLanguage=pageLanguageOf(workspace)
   return {
     info:()=>host.info(),
     close:()=>host.close(),
@@ -23,7 +25,7 @@ export function createContentRoutes(workspace) {
           if(body.kind!=='gist'||Object.keys(body).some(key=>!['kind','gistId'].includes(key)))throw serviceError('content.gistFields')
           return sendJson(res,201,await host.registerGist({gistId:body.gistId,parentOrigin,language:requestLanguage(req)}))
         }
-        return sendJson(res,201,await host.register({...body,parentOrigin}))
+        return sendJson(res,201,await host.register({...body,parentOrigin,language:pageLanguage.last()}))
       }
       if(req.method==='DELETE'){host.revoke(body.id,body.revokeToken);return sendJson(res,200,{ok:true})}
       if(req.method==='PUT')return sendJson(res,200,host.renew(body.id,body.revokeToken))

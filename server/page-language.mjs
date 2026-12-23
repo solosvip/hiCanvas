@@ -22,6 +22,8 @@ function createPageLanguage() {
     hear(req) {
       if (['en', 'zh-cn'].includes(said(req))) heard = said(req)
     },
+    // The page's last, for what it is shown (#774: a generated page is given this one's ways).
+    last: () => heard || 'zh-cn',
     // The language a request's default names are in: its own when it says one; MCP's, the page's last.
     namesFor(req) {
       if (said(req)) return requestLanguage(req)
