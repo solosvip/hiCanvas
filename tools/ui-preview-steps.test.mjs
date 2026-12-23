@@ -101,3 +101,32 @@ test('等页面静下来：没有变化、没有在动的动画满一段时间�
   try { assert.equal(await still(p.driver, { quiet: 60, most: 200 }), false) } finally { clearInterval(busy) }
   assert.ok(performance.now() - begun < 400)
 })
+
+// A page that says how long each press was down, in turn, and what was run in it.
+function scrolling(...downs) {
+  const calls = []
+  const driver = {
+    wait: async () => {}, key: async (name, _code, _modifiers, extra) => { calls.push([name, extra.together]) },
+    run: async script => {
+      if (script.startsWith('window.__tap.keyup')) return downs.shift()
+      calls.push([script.includes('scrollTop = window.__tap.top') ? '退回原处' : '记下位置'])
+    },
+  }
+  return { calls, driver }
+}
+
+test('滚动键：按下松开一起发；按住太久的那一下退回原处重按（#840）', async () => {
+  const { calls, driver } = scrolling(130, 6), said = []
+  await pointerSteps(driver).tapToScroll('ArrowDown', 'body', { say: line => said.push(line) })
+  assert.deepEqual(calls, [['记下位置'], ['ArrowDown', true], ['退回原处'], ['记下位置'], ['ArrowDown', true]])
+  assert.match(said.join(), /按住了 130 毫秒/)
+})
+
+test('滚动键：轻按只按一次，滚多远它不看；一直按不轻也只按到上限', async () => {
+  const light = scrolling(6)
+  await pointerSteps(light.driver).tapToScroll('ArrowDown', 'body')
+  assert.deepEqual(light.calls, [['记下位置'], ['ArrowDown', true]])
+  const heavy = scrolling(90, 90, 90, 90, 90)
+  await pointerSteps(heavy.driver).tapToScroll('ArrowDown', 'body', { say: () => {} })
+  assert.equal(heavy.calls.filter(([what]) => what === 'ArrowDown').length, 4)
+})

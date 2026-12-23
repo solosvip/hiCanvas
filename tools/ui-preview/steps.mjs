@@ -68,6 +68,27 @@ export function pointerSteps(driver, { key: afterKey = 0, letter: afterLetter = 
     await driver.key(k, /\d/.test(k) ? `Digit${k}` : `Key${k.toUpperCase()}`, modifiers, { vk: k.toUpperCase().charCodeAt(0) })
     await settle(afterLetter)
   }
+  // A key that scrolls (↓) goes on scrolling for as long as it is held down: let go within 50 ms it moves one
+  // step, by 60 to 80 ms already more (measured in a Mac's WebKit, #840). So down and up are sent together,
+  // not one after the other's answer, and the page times how long the key was down: a press that a busy
+  // machine held for longer than a tap is done over from where the scroll was. How far it scrolled is not
+  // looked at, so a key that scrolls too far of itself still reads so. `target` gives the scrolled element.
+  const tapToScroll = async (name, target, { held = 50, tries = 4, say = console.log } = {}) => {
+    const [vk, code] = codes[name]
+    for (let attempt = 1; ; attempt++) {
+      await driver.run(`(() => { const tap = window.__tap = { top: (${target}).scrollTop }
+        for (const type of ['keydown', 'keyup']) addEventListener(type, () => { tap[type] = performance.now() }, { capture: true, once: true }) })()`)
+      await driver.key(name, code, 0, { vk, together: true })
+      const down = await driver.run('window.__tap.keyup - window.__tap.keydown')
+      if (!(down > held) || attempt === tries) break
+      say(`${name} 按住了 ${Math.round(down)} 毫秒，不算轻按，退回原处重按（第 ${attempt + 1} 次）`)
+      // The longer scroll comes to rest first, or it would go on from where it is put back.
+      await driver.wait(600)
+      await driver.run(`void ((${target}).scrollTop = window.__tap.top)`)
+      await driver.wait(300)
+    }
+    await settle(afterKey)
+  }
   // A left press at a point, with keys held.
   const choose = async (point, modifiers = 0) => {
     await driver.mouse('mouseMoved', ...point)
@@ -110,5 +131,5 @@ export function pointerSteps(driver, { key: afterKey = 0, letter: afterLetter = 
     }
     await move(away)
   }
-  return { move, key, letter, choose, drag, fixedText, rightClick, start }
+  return { move, key, tapToScroll, letter, choose, drag, fixedText, rightClick, start }
 }
