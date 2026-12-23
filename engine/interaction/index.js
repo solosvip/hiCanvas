@@ -254,12 +254,12 @@ export function createCanvasInteraction({
   change({ bookmarkJobs: Object.freeze([]), bookmarkEditing: null })
   embeds = createEmbedEditing({ ...context, prepare: prepareText }); context.embeds = embeds
   const links = createShapeLinkEditing({ ...context, initial, prepare: prepareText })
-  const textInput = createTextInput({ ...context, replay: input => held.through(input, dispatchCore) }, textEditing)
+  const textInput = createTextInput({ ...context, finishText: (saving, first) => held.finishText(saving, first) }, textEditing)
   const selectionNavigation = createSelectionNavigation(context)
   context.select = selectionNavigation.run
   context.doubleClick = createDoubleClick({ ...context, canCreate: () => toolIds.includes('text') })
   clipboard = createClipboardActions({ ...context, boardId }, clipboardPort); context.clipboard = clipboard
-  const held = createHeldInput({ session, read, pick, boundsOf: index.getBounds, navigation, minimap, clipboard })
+  const held = createHeldInput({ session, read, change, report, pick, boundsOf: index.getBounds, navigation, minimap, clipboard })
   flatten = createFlatten(context, flattenPort)
   change({ pasteAtCursor: false, clipboardBusy: false })
   selectionKeys = createSelectionShortcuts(context)

@@ -49,5 +49,6 @@ export function normalizeInput(input) {
   return {
     ...result, pointerId: input.pointerId ?? 1, pointerType: input.pointerType || 'mouse', pressure: Math.min(1, Math.max(0, Number(input.pressure) || 0)),
     button: input.button ?? 0, buttons: input.buttons ?? 0, ...(Number.isFinite(input.eventTime) && { eventTime: input.eventTime }),
+    ...(input.afterText === true && { afterText: true }),
   }
 }

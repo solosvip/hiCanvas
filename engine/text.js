@@ -212,6 +212,8 @@ export const engineText = Object.freeze({
     'ai-film': 'AI 影片',
     'ai-slides': 'AI 幻灯片',
   }),
+  // Input kept while a result is still to be seen (interaction/held-input.js).
+  held: Object.freeze({ overflow: '等结果时做的操作太多，这几步没有做，请等画面更新后重做。' }),
   clipboard: Object.freeze({
     changed: '剪贴板操作期间会话、输入归属或画板已变化。',
     nothing: '没有可导入的内容',

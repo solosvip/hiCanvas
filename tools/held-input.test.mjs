@@ -5,58 +5,8 @@ import './renderer-test-fonts.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { toRichText } from '@tldraw/tlschema'
-import { creationFixture } from './creation-test-fixture.mjs'
+import { board, box, turn } from './held-input-fixture.mjs'
 import { createWindowClipboard } from '../src/new-editor/clipboard.js'
-
-const box = (id, x, y, extra = {}) => ({ type: 'create_shape', id: `shape:${id}`, shapeType: 'geo', x, y, props: { w: 80, h: 60, fill: 'solid' }, ...extra })
-const boxes = [box('a', 100, 100), box('b', 300, 100), box('c', 200, 260)]
-const turn = () => new Promise(done => setTimeout(done, 0))
-
-// Replies held one by one once `hold()` is called: `open()` lets them all go, `refuse()` fails them.
-async function board(t, { commands = boxes, ...options } = {}) {
-  let held = null
-  const gate = () => held?.promise
-  const f = await creationFixture({ commands, beforeCommit: gate, beforeStep: gate, ...options })
-  const hold = () => {
-    let open, refuse
-    const promise = new Promise((ok, fail) => { open = ok; refuse = () => fail(new Error('拒收')) })
-    promise.catch(() => {})
-    held = { promise, open, refuse }
-  }
-  // Until nothing is kept and nothing is on its way.
-  const done = async () => {
-    for (let n = 0; n < 20; n++) { await f.session.whenIdle(); await turn() }
-  }
-  // What was sent gets to the gate first: a step is handed to the service a moment after it is asked.
-  const release = async how => { await turn(); const last = held; held = null; last[how](); await done() }
-  const open = () => release('open'), refuse = () => release('refuse')
-  t.after(() => { held?.open(); f.close() })
-  const at = id => f.session.store.get(`shape:${id}`)
-  const chosen = () => f.interaction.state.get().selectedIds.map(id => id.slice(6))
-  const drag = (x, y, dx, dy) => {
-    f.wait()
-    f.pointer('down', x, y)
-    f.pointer('move', x + dx, y + dy)
-    const up = f.pointer('up', x + dx, y + dy)
-    Promise.resolve(up).catch(() => {})
-  }
-  const click = (x, y) => drag(x, y, 0, 0)
-  const press = (key, extra) => {
-    const result = f.key(key, extra)
-    Promise.resolve(result).catch(() => {})
-    f.key(key, extra, 'key_up')
-    return result
-  }
-  const undo = () => press('z', { metaKey: true })
-  // A box dragged and saved, then taken back with the reply held.
-  const undoing = async () => {
-    drag(140, 130, 30, 0)
-    await done()
-    hold()
-    undo()
-  }
-  return { f, at, chosen, drag, click, press, undo, undoing, hold, open, refuse, done }
-}
 
 test('拖完、⌘Z、马上点另一个框：选中的是后点的那个', async t => {
   const { at, chosen, click, undoing, open } = await board(t)
@@ -348,4 +298,3 @@ test('复制没写进剪贴板时，后面留着的粘贴不做：不把上一�
   await open()
   assert.equal(f.shapes().length, 3)
 })
-
