@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createServer } from 'vite'
 import { previewCacheDir } from './native-lane.mjs'
+import { bundledPage } from '../page-bundle.mjs'
 import { launchWebKit, newWebKitPage } from '../webkit-page.mjs'
 import { pagePicturesSteps } from './page-pictures-steps.mjs'
 
@@ -46,7 +47,7 @@ setInterval(()=>{if(playing)status()},100);status();`),
 }
 const server = await createServer({
   root, configFile: join(root, 'vite.config.js'), cacheDir: previewCacheDir(root, 'channel'), logLevel: 'warn',
-  server: { port, strictPort: true, hmr: false, watch: null },
+  server: { port, strictPort: true, hmr: false, watch: null }, plugins: [bundledPage(root)],
 })
 let browser
 try {

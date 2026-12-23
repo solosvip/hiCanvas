@@ -1,66 +1,30 @@
 import './test-sandbox.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtemp, readFile, readdir, writeFile, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises'
 import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { setTimeout as delay } from 'node:timers/promises'
 import { startInteractionPreview } from './renderer-preview/service.mjs'
 
-async function connect(url) {
-  const socket = new WebSocket(url.replace(/^http/, 'ws'), 'vite-hmr'), messages = [], errors = []
-  try {
-    await new Promise((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error('预览热更新连接超时。')), 5000)
-      socket.addEventListener('message', event => {
-        try {
-          const message = JSON.parse(event.data); messages.push(message)
-          if (message.type === 'connected') { clearTimeout(timer); resolve() }
-        } catch (error) { errors.push(error.message); clearTimeout(timer); reject(error) }
-      })
-      socket.addEventListener('error', () => { errors.push('连接失败'); clearTimeout(timer); reject(new Error('预览热更新连接失败。')) })
-      socket.addEventListener('close', () => { clearTimeout(timer); reject(new Error('预览热更新连接提前关闭。')) }, { once: true })
-    })
-    return { socket, messages, errors, close: () => socket.close() }
-  } catch (error) { socket.close(); throw error }
-}
-
-// Use a real Vite connection and a positive control: a disabled watcher must
-// not turn an unrelated scratch HTML write into a page reload during a check.
-test('交互预览：人工默认响应文件改动，自动检查关闭监听后不再重载', { timeout: 60000 }, async () => {
-  const scratch = fileURLToPath(new URL('../.scratch/', import.meta.url))
-  const dir = await mkdtemp(join(scratch, 'interaction-watch-')), page = join(dir, 'probe.html')
-  let serial = 0
-  const writeUntilReload = async (channel, duration) => {
-    for (const end = Date.now() + duration; Date.now() < end;) {
-      await writeFile(page, `<!doctype html><p>${++serial}</p>`)
-      await delay(200)
-      if (channel.messages.some(message => message.type === 'full-reload')) return true
-    }
-    return false
+// A person's preview follows the files, through the client Vite puts in its page. A check's gets its page bundled
+// (page-bundle.mjs), without that client: nothing written while it runs can reload it, and nothing is watched.
+test('交互预览：人看的跟着文件改动更新；自动检查的页面打好了包，没有热更新，也不监听文件', { timeout: 60000 }, async () => {
+  const dir = await mkdtemp(join(fileURLToPath(new URL('../.scratch/', import.meta.url)), 'interaction-watch-'))
+  const open = async (name, options, enough) => {
+    const preview = await startInteractionPreview({ dataDir: join(dir, name), ...options })
+    try {
+      const page = await (await fetch(preview.url)).text(), end = Date.now() + 15000
+      while (preview.getWatchedPaths().length < enough && Date.now() < end) await delay(50)
+      return { page, watched: preview.getWatchedPaths().length }
+    } finally { await preview.close() }
   }
   try {
-    await writeFile(page, '<!doctype html><p>control</p>')
-    const manual = await startInteractionPreview({ dataDir: join(dir, 'manual') })
-    let channel, controlDuration
-    try {
-      channel = await connect(manual.url)
-      const started = Date.now()
-      assert.equal(await writeUntilReload(channel, 15000), true, '默认预览未收到文件变更，本次对照无效。')
-      controlDuration = Date.now() - started
-      assert.ok(manual.getWatchedPaths().length > 0, '默认人工预览没有实际监听文件。')
-    } finally { channel?.close(); await manual.close() }
-    const automated = await startInteractionPreview({ dataDir: join(dir, 'automated'), watch: false })
-    channel = undefined
-    try {
-      channel = await connect(automated.url)
-      assert.deepEqual(automated.getWatchedPaths(), [], '自动检查仍存在文件监听。')
-      assert.equal(await writeUntilReload(channel, Math.max(3000, 2 * controlDuration)), false, '自动检查仍因写入 scratch HTML 而重载。')
-      assert.deepEqual(automated.getWatchedPaths(), [], '写入文件后自动检查重新开始监听。')
-      assert.deepEqual(channel.messages.map(message => message.type), ['connected'], '自动检查推送了重载、更新或其他变更事件。')
-      assert.deepEqual(channel.errors, [])
-      assert.equal(channel.socket.readyState, WebSocket.OPEN, '通道提前断开，本次无事件结论无效。')
-    } finally { channel?.close(); await automated.close() }
+    const manual = await open('manual', {}, 1), automated = await open('automated', { watch: false }, 0)
+    assert.match(manual.page, /\/@vite\/client/, '默认预览没有热更新，本次对照无效。')
+    assert.ok(manual.watched > 0, '默认人工预览没有实际监听文件。')
+    assert.doesNotMatch(automated.page, /\/@vite\/client/, '自动检查的页面还会被热更新重载。')
+    assert.equal(automated.watched, 0, '自动检查仍存在文件监听。')
   } finally { await rm(dir, { recursive: true, force: true }) }
 })
 

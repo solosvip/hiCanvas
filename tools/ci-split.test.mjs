@@ -1,7 +1,11 @@
 import './test-sandbox.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { browsersFor, checkTimes, laneCount, nativeChecks, queueOrder, shard, timedShares, whereFor } from './run-native-checks.mjs'
 import { selectNativeSuite } from './renderer-preview/native-suites.mjs'
 import { sectionsOf, smokeSections, smokeShare } from './renderer-preview/smoke-sections.mjs'
@@ -62,9 +66,11 @@ test('默认几路：只有本机实测过能并排跑的才默认分路，核�
 })
 
 test('拆成几份的真机检查：份数从 1 数到总份数，每份都分得到东西，不会什么都不跑也算通过 (#321)', () => {
-  const groups = Map.groupBy(nativeChecks.filter(check => check.part), check => [check.file, ...check.args].join(' '))
+  const groups = Map.groupBy(nativeChecks.filter(check => check.part && !check.merged), check => [check.file, ...check.args].join(' '))
   // Suites shared sample by sample, and a check whose cases are shared one by one.
-  const suites = { outlines: 'outlinesOnly', connection: 'connectionsOnly', 'text --typing': 'typingOnly', 'selection-semantics': 'selectionSemanticsOnly' }, byCase = ['text --command', 'focus']
+  const byCase = ['text --command', 'focus'], suites = {
+    outlines: 'outlinesOnly', connection: 'connectionsOnly', 'text --typing': 'typingOnly', 'selection-semantics': 'selectionSemanticsOnly', theme: 'themeOnly',
+  }
   for (const [name, checks] of groups) {
     const parts = checks.map(check => check.part.split('/').map(Number)), count = parts[0][1]
     assert.deepEqual(parts, Array.from({ length: count }, (_, i) => [i + 1, count]), name)
@@ -100,6 +106,27 @@ test('单元测试：几份合起来正好是全部测试文件，不漏不重',
   }
 })
 
+test('在 Linux 上跑、又要看 Mac 字体的检查：合并后在 Mac 上再跑一遍，PR 不等它们（#883）', () => {
+  const later = nativeChecks.filter(check => check.merged), plain = ({ file, args, part }) => ({ file, args, part })
+  assert.ok(later.length > 0)
+  for (const check of later) {
+    const first = nativeChecks.find(other => `${other.id}-mac` === check.id)
+    assert.deepEqual([check.where, first.where, first.merged, plain(check)], ['mac', 'linux', undefined, plain(first)], check.id)
+  }
+  const none = mkdtempSync(join(tmpdir(), 'no-records-')), runner = fileURLToPath(new URL('./run-native-checks.mjs', import.meta.url))
+  const listed = (...more) => {
+    const asked = [runner, '--where', 'mac', '--list', ...more], env = { ...process.env, CI: '1' }
+    const { status, stdout, stderr } = spawnSync(process.execPath, asked, { encoding: 'utf8', env })
+    assert.equal(status, 0, stderr)
+    return stdout.trim().split('\n').at(-1).split(/[、，,\s]|要跑：/).filter(Boolean).sort()
+  }
+  try {
+    const all = nativeChecks.filter(check => check.where === 'mac').map(check => check.id)
+    assert.deepEqual(listed(), all.sort(), 'main 和手动跑的整轮')
+    assert.deepEqual(listed('--select', none), all.filter(id => !later.some(check => check.id === id)), 'PR')
+  } finally { rmSync(none, { recursive: true, force: true }) }
+})
+
 test('CI 跑的就是完整检查的全部：护栏、规则与构建、每一份单元测试、每一台的真机检查', () => {
   assert.equal(scripts.check, 'python3 scripts/check.py --base HEAD && npm test && npm run check:rules --')
   assert.equal(scripts.test, 'node tools/check.mjs && node tools/run-tests.mjs')
@@ -121,16 +148,18 @@ test('CI 跑的就是完整检查的全部：护栏、规则与构建、每一�
   assert.ok(job('native').includes('node tools/run-native-checks.mjs --where "$NATIVE_WHERE" --shard "$NATIVE_SHARE" $NATIVE_SELECT --list '))
   assert.ok(job('native').includes('node tools/run-native-checks.mjs --only "$NATIVE_IDS" --shard "$NATIVE_SHARE" $NATIVE_RECORD '
     + '${NATIVE_LANES:+--lanes $NATIVE_LANES}\n'))
-  // The Macs run two at a time; Linux, told nothing, one (#733).
+  // Several at a time on each machine, by what its cores hold (#733, #883).
   assert.match(job('native-mac'), /\n\s+NATIVE_LANES: '2'\n/)
-  assert.doesNotMatch(job('native'), /\n\s+NATIVE_LANES: /)
+  assert.match(job('native'), /\n\s+NATIVE_LANES: '3'\n/)
   assert.equal(job('native').split('NATIVE_SHARE: ${{ matrix.part }}/${{ strategy.job-total }}\n').length, 3, '挑的和跑的是同一份')
   assert.ok(job('native').includes('NATIVE_IDS: ${{ steps.pick.outputs.ids }}\n'), '挑出的名字经环境变量传，不拼进命令')
   assert.match(job('native'), /\n\s+runs-on: ubuntu-latest\n[\s\S]*\n\s+NATIVE_WHERE: linux\n[\s\S]*\n\s+steps: &native-steps\n/)
   assert.match(job('native-mac'), /\n\s+runs-on: macos-[\d.]+\n[\s\S]*\n\s+NATIVE_WHERE: mac\n[\s\S]*\n\s+steps: \*native-steps\n/)
   assert.deepEqual([...new Set(nativeChecks.map(check => check.where))].sort(), ['linux', 'mac', 'shell'])
   // The checks in the app's own window have a Mac to themselves, one at a time, its screen made big enough first (#733).
-  assert.match(job('native-shell'), /\n\s+runs-on: macos-26\n[\s\S]*\n\s+NATIVE_WHERE: shell\n[\s\S]*\n\s+part: \[1\]\n\s+steps: \*native-steps\n/)
+  assert.match(job('native-shell'), /\n\s+runs-on: macos-26\n[\s\S]*\n\s+NATIVE_WHERE: shell\n[\s\S]*\n\s+steps: \*native-steps\n/)
+  assert.deepEqual(parts('native-shell'), counting(parts('native-shell')))
+  assert.ok(job('native-shell').includes(`name: 真机检查 外壳 \${{ matrix.part }}/${parts('native-shell').length}\n`))
   assert.doesNotMatch(job('native-shell'), /NATIVE_LANES/)
   assert.match(job('native'), /- &screen-for-shell\n\s+if: runner\.os == 'macOS' && contains\([^\n]+, 'shell'\)\n\s+run: swift tools\/cloud-screen\.swift\n/)
   assert.match(job('try'), /- \*screen-for-shell\n/)
@@ -188,17 +217,21 @@ test('WebKit 只装在要用它的机器上，经 install-webkit.mjs（Linux 连
   assert.match(job('native'), new RegExp(`if \\[ -n "\\$ids" \\]; then ${listed.source}`))
   assert.match(job('native'), new RegExp(`- if: contains\\(steps\\.pick\\.outputs\\.browsers, 'webkit'\\)\\n\\s+run: ${install}`))
   assert.match(job('try'), new RegExp(`node tools/run-native-checks\\.mjs --only "\\$TRY" --browsers \\| grep -qw webkit; then\\n\\s+${install}`))
-  // Both places keep the Linux libraries' packages between runs (#679): a cache keyed by runner
-  // image and Playwright version, and the installer told where it is.
+  // Both places keep what installing put on a Linux machine as one archive (#883), for the same runner image,
+  // Playwright and installer only; without one, the libraries' packages (#679), from an older image too. The
+  // installer is told where both are.
   for (const name of ['native', 'try']) {
     const steps = job(name)
-    const key = /id: debs\n\s+run: echo "key=webkit-debs-\$ImageOS-\$ImageVersion-/.source +
+    const versions = /id: versions\n\s+run: echo "of=\$ImageOS-\$ImageVersion-/.source +
       /\$\(node -p "require\('\.\/node_modules\/playwright-core\/package\.json'\)\.version"\)" >> "\$GITHUB_OUTPUT"\n/.source
-    assert.match(steps, new RegExp(key), name)
-    const cache = /uses: actions\/cache@v6\n\s+with:\n\s+path: \$\{\{ runner\.temp \}\}\/webkit-debs\n/.source +
-      /\s+key: \$\{\{ steps\.debs\.outputs\.key \}\}\n\s+restore-keys: webkit-debs-\n/.source
-    assert.match(steps, new RegExp(cache), name)
-    assert.match(steps, /WEBKIT_DEB_CACHE: \$\{\{ runner\.temp \}\}\/webkit-debs\n/, name)
+    assert.match(steps, new RegExp(versions), name)
+    const archive = /id: installed\n\s+uses: actions\/cache@v6\n\s+with:\n\s+path: \$\{\{ runner\.temp \}\}\/webkit-installed\n/.source +
+      /\s+key: webkit-installed-\$\{\{ steps\.versions\.outputs\.of \}\}-\$\{\{ hashFiles\('tools\/install-webkit\.mjs'\) \}\}\n(?!\s+restore-keys)/.source
+    assert.match(steps, new RegExp(archive), name)
+    const debs = /steps\.installed\.outputs\.cache-hit != 'true'\n\s+uses: actions\/cache@v6\n\s+with:\n/.source +
+      /\s+path: \$\{\{ runner\.temp \}\}\/webkit-debs\n\s+key: webkit-debs-\$\{\{ steps\.versions\.outputs\.of \}\}\n\s+restore-keys: webkit-debs-\n/.source
+    assert.match(steps, new RegExp(debs), name)
+    assert.match(steps, /WEBKIT_ARCHIVE: \$\{\{ runner\.temp \}\}\/webkit-installed\n\s+WEBKIT_DEB_CACHE: \$\{\{ runner\.temp \}\}\/webkit-debs\n/, name)
   }
   // Every check's own files too: nothing of Electron, the engine they ran in before (#624).
   const folder = new URL('./renderer-preview/', import.meta.url)
@@ -207,11 +240,11 @@ test('WebKit 只装在要用它的机器上，经 install-webkit.mjs（Linux 连
   }
   assert.ok(nativeChecks.every(check => check.browser === (['shell', 'shell-input', 'shell-sharp'].includes(check.id) ? 'swift' : 'webkit')))
   // What lays words out with a Mac's fonts is on GitHub's Macs, made like the one the work is done on (#733,
-  // #754), the interface's parts held to the old one's readings among them (#716). Nothing is left for
-  // the Mac that does the work.
-  const lays = nativeChecks.filter(check => ['english-layout', 'renderer-smoke', 'text'].includes(check.id.replace(/-\d+$/, '')))
-  assert.ok(lays.length === 13 && lays.every(check => check.where === 'mac'))
-  const held = nativeChecks.filter(check => ['ui-kit', 'toolbar', 'readings'].includes(check.file))
+  // #754), the interface's parts held to the old one's readings among them (#716): in every round, or after a
+  // merge (#883). Nothing is left for the Mac that does the work.
+  const lays = nativeChecks.filter(check => ['renderer-smoke', 'text'].includes(check.id.replace(/-\d+$/, '')))
+  assert.ok(lays.length === 7 && lays.every(check => check.where === 'mac'))
+  const held = nativeChecks.filter(check => check.where === 'mac' && ['ui-kit', 'toolbar', 'readings'].includes(check.file))
   assert.ok(held.length === 23 && held.every(check => check.browser === 'webkit' && check.where === 'mac'))
   assert.deepEqual(nativeChecks.filter(check => check.where === 'local'), [])
   // The Swift shell's own checks (#621) need no browser.
@@ -245,15 +278,15 @@ test('试跑 (#345)：手动点名几项真机检查，只开一台试跑机器�
   assert.match(trial, /\n\s+if: \$\{\{ inputs\.try \}\}\n\s+runs-on: \$\{\{ inputs\.runner \}\}\n/)
   assert.match(trial, new RegExp(/for i in \$\(seq "\$REPEAT"\); do[\s\S]*\n\s+/.source +
     /node tools\/run-native-checks\.mjs --only "\$TRY" \$\{NATIVE_LANES:\+--lanes \$NATIVE_LANES\} \|\| exit 1\n/.source))
-  // A trial on a Mac runs them two at a time, as the Mac jobs do (#733).
-  assert.match(trial, /NATIVE_LANES: \$\{\{ runner\.os == 'macOS' && '2' \|\| '' \}\}\n/)
+  // A trial runs as many at a time as the round's own machines do (#733), or as told.
+  assert.match(trial, /NATIVE_LANES: \$\{\{ inputs\.lanes \|\| '3' \}\}\n/)
   assert.match(trial, /TRY: \$\{\{ inputs\.try \}\}\n\s+REPEAT: \$\{\{ inputs\.repeat \}\}\n/, '点名经环境变量传，不拼进命令')
   assert.match(trial, /- if: always\(\)\n\s+uses: actions\/upload-artifact@v7\n\s+with:\n\s+name: try\n\s+path: \.scratch\n/)
   assert.match(workflow, /group: checks-\$\{\{ github\.ref \}\}\$\{\{ inputs\.try && format\('-try-\{0\}-\{1\}', inputs\.runner, inputs\.try\) \|\| '' \}\}\n/, 'Linux 和 Mac 的试跑可以同时跑')
 })
 
 test('英文排版检查的几份合起来正好是每个部件和窄窗口各走一遍，不漏不重（#539）', () => {
-  const count = nativeChecks.filter(check => check.file === 'english-layout').length
+  const count = nativeChecks.filter(check => check.file === 'english-layout' && !check.merged).length
   const walked = Array.from({ length: count }, (_, i) => englishShare(i + 1, count).ids).flat()
   assert.deepEqual(walked.sort(), Object.keys(englishParts).sort())
 })

@@ -32,7 +32,7 @@ const contracts = [
   ['textFormatOnly', 'text-format', 'gallery=text-format&edgeScrolling=0', [['textFormat']]],
   ['typingOnly', 'typing', 'gallery=text-format&edgeScrolling=0', [['reclick1'], ['reclick2'], ['reclick3'], ['typingPress1'], ['typingPress2'], ['typingPress3'], ['typingPress4']]],
   ['commandOnly', 'command', 'gallery=text-format&edgeScrolling=0', [['command']]],
-  ['themeOnly', 'theme', 'gallery=theme&theme=light&edgeScrolling=0', [['theme']]],
+  ['themeOnly', 'theme', 'gallery=theme&theme=light&edgeScrolling=0', [['boards'], ['editing'], ['around']]],
   ['detailsOnly', 'details', 'gallery=details&theme=light&edgeScrolling=0', [['details']]],
   ['outlinesOnly', 'outlines', 'gallery=outlines&theme=light&edgeScrolling=0', [['outlines'], ['hints'], ['crop']]],
   ['actionsOnly', 'selection-actions', 'gallery=selection-actions&edgeScrolling=0&reduceMotion=1', [['actions'], ['duplicates']]],

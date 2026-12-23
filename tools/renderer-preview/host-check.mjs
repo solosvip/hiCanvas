@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createServer } from 'vite'
 import { previewCacheDir } from './native-lane.mjs'
+import { bundledPage } from '../page-bundle.mjs'
 import { cursorKinds, cursorNames } from './host-cursor-steps.mjs'
 import { hasChinese } from '../check-language.mjs'
 
@@ -53,7 +54,7 @@ await mkdir(base, { recursive: true })
 const output = await mkdtemp(join(base, 'run-'))
 const server = await createServer({
   root, configFile: join(root, 'vite.config.js'), cacheDir: previewCacheDir(root, 'host'), logLevel: 'warn',
-  server: { port, strictPort: true, hmr: false, watch: null },
+  server: { port, strictPort: true, hmr: false, watch: null }, plugins: [bundledPage(root)],
 })
 let child, report
 try {

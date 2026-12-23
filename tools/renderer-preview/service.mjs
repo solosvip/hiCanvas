@@ -14,6 +14,7 @@ import { createSlidesFixture, slidesFixtureCases } from './slides-fixture.js'
 import { createFlattenFixture, flattenFixtureCases } from './flatten-fixture.js'
 import { createBookmarkMediaFixture, createBookmarkMediaBoundary } from './bookmark-media-fixtures.mjs'
 import { previewCacheDir } from './native-lane.mjs'
+import { bundledPage } from '../page-bundle.mjs'
 import { fontWarningPath, takeFontWarning } from './font-warning.mjs'
 
 const root = fileURLToPath(new URL('../../', import.meta.url))
@@ -126,9 +127,22 @@ export async function startInteractionPreview({ port = 0, dataDir = resolve(root
   const http = createHttpServer((req, res) => { void handle(req, res) })
   await new Promise((yes, no) => { http.once('error', no); http.listen(port, '127.0.0.1', yes) })
   try {
-    // Keep the Vite connection on this HTTP port; disabling its watcher stops
-    // updates without making the browser retry a missing WebSocket server.
-    vite = await createViteServer({ root, cacheDir: previewCacheDir(root, 'interaction'), configFile: false, publicDir: false, appType: 'mpa', optimizeDeps: { entries: ['tools/renderer-preview/index.html'], noDiscovery: true, include: [...captureLibraryImports, 'react', 'react-dom', 'react-dom/client', 'react-dom/server.browser', '@tldraw/state', '@tldraw/state-react', '@tldraw/store', '@tldraw/tlschema', '@tldraw/utils', 'fontkit/core', 'fontkit/formats/WOFF2Font', 'fontkit/shapers/DefaultShaper', 'linebreak', 'unicode-segmenter/grapheme', 'unicode-segmenter/emoji', 'lucide'] }, server: { middlewareMode: true, ...(!watch && { watch: null }), hmr: { server: http, host: '127.0.0.1', clientPort: http.address().port } } })
+    // Checks (`watch` false) get the page bundled as it is when they start (page-bundle.mjs); a person's
+    // preview its modules, the Vite connection for their updates on this HTTP port.
+    vite = await createViteServer({
+      root, cacheDir: previewCacheDir(root, 'interaction'), configFile: false, publicDir: false, appType: 'mpa',
+      optimizeDeps: {
+        entries: ['tools/renderer-preview/index.html'], noDiscovery: true,
+        include: [
+          ...captureLibraryImports, 'react', 'react-dom', 'react-dom/client', 'react-dom/server.browser',
+          '@tldraw/state', '@tldraw/state-react', '@tldraw/store', '@tldraw/tlschema', '@tldraw/utils',
+          'fontkit/core', 'fontkit/formats/WOFF2Font', 'fontkit/shapers/DefaultShaper',
+          'linebreak', 'unicode-segmenter/grapheme', 'unicode-segmenter/emoji', 'lucide',
+        ],
+      },
+      server: { middlewareMode: true, ...(!watch && { watch: null }), hmr: { server: http, host: '127.0.0.1', clientPort: http.address().port } },
+      plugins: watch ? [] : [bundledPage(root, 'tools/renderer-preview/index.html')],
+    })
   } catch (error) { http.closeAllConnections(); http.close(); throw error }
   // A read-only diagnostic snapshot lets checks distinguish no watchers from a
   // broken update connection. Do not expose the mutable Vite server or watcher.
