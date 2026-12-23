@@ -12,15 +12,16 @@ export function ImageResultsDialog({ open, onClose, insert }) {
   const words = useAppWords().results
   const dialog = useRef(null)
   const [images, setImages] = useState([])
-  const [loading, setLoading] = useState(false)
+  // Loading from the first frame of an opening until its answer is in, so that it never says there are none
+  // before it has looked (#795).
+  const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(false)
   useEffect(() => {
-    if (!open) { dialog.current?.close(); return }
+    // Closed, it goes back to where an opening starts, the last one's trouble with it.
+    if (!open) { dialog.current?.close(); setLoading(true); setError(null); return }
     dialog.current?.showModal()
     let active = true
-    setLoading(true)
-    setError(null)
     imageApi('/api/images/results')
       .then(data => { if (active) setImages(data.images) })
       .catch(e => { if (active) setError(e) })
