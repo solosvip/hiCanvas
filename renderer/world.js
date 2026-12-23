@@ -4,7 +4,8 @@ import { useValue } from '@tldraw/state-react'
 import { BackgroundLayer } from './backgrounds.js'
 import { Children, drawings } from './shapes.js'
 import { outlineRest } from './text-outline.js'
-import { layersOf, paintBands, sameBands } from './paint-bands.js'
+import { layersOf, levelsOf, paintBands, sameBands, sameLevels } from './paint-bands.js'
+import { createPaintReach } from './paint-reach.js'
 
 // The board's world under the camera. WebKit lays the page out and paints everything in sight again
 // for each change of a transform that has no layer of its own: about 35 ms a frame with 5000 shapes,
@@ -44,16 +45,22 @@ export function standing(order, list) {
 }
 
 const uncut = Object.freeze([{ key: 'below' }])
-// The bands of the page, and apart from them the list of bands, which changes only when the cut does.
+// The bands of the page, and apart from them the list of bands, which changes only when the cut does. How high up each
+// shape goes is asked by itself: of something dragged at every frame, and the answer is seldom another one.
+export function cutSignals(scene) {
+  const layers = layersOf(scene.store), reach = createPaintReach(scene)
+  const levels = computed('paint levels', () => {
+    const isLayer = layers()
+    return isLayer ? levelsOf(scene.ids, isLayer, scene.pageId, reach) : null
+  }, { isEqual: sameLevels })
+  const bands = computed('paint bands', () => {
+    const isLayer = layers()
+    return isLayer ? paintBands(scene.ids, isLayer, scene.pageId, levels.get()) : null
+  })
+  return { bands, list: computed('paint band list', () => bands.get()?.bands ?? uncut, { isEqual: sameBands }) }
+}
 function useBands(scene) {
-  const signals = useMemo(() => {
-    const layers = layersOf(scene.store)
-    const bands = computed('paint bands', () => {
-      const isLayer = layers()
-      return isLayer ? paintBands(scene.ids, isLayer, scene.pageId) : null
-    })
-    return { bands, list: computed('paint band list', () => bands.get()?.bands ?? uncut, { isEqual: sameBands }) }
-  }, [scene])
+  const signals = useMemo(() => cutSignals(scene), [scene])
   return [signals.bands, useValue(signals.list)]
 }
 

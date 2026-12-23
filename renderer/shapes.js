@@ -15,7 +15,7 @@ import { Stroke } from './stroke.js'
 import { BackgroundLayer } from './backgrounds.js'
 import { ImageShape as Image } from './image.js'
 import { Video } from './video.js'
-import { partIn } from './paint-bands.js'
+import { isIn, partIn } from './paint-bands.js'
 
 export const drawings = Object.freeze({ draw: { body: Stroke }, highlight: { body: Stroke, background: Stroke } })
 
@@ -25,8 +25,8 @@ const connectionTypes = { line: Connection, arrow: Connection }
 // of it is drawn here.
 export const Children = memo(function Children({ scene, parentId, camera, bands, band }) {
   const ids = useValue('child ids', () => {
-    const all = scene.ids(parentId), span = bands?.get()?.span
-    return span ? all.filter(id => span.get(id)?.has(band)) : all
+    const all = scene.ids(parentId), cut = bands?.get()
+    return cut ? all.filter(id => isIn(cut, id, band)) : all
   }, [scene, parentId, bands, band])
   return ids.map(id => h(Shape, { scene, id, camera, bands, band, key: id }))
 })
