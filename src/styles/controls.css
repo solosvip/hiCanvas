@@ -1,0 +1,32 @@
+/* Controls nobody styled (#772, #773, #779). WebKit's own looks differ from the old kernel's (11px system
+   type, a paler bevel and placeholder, number arrows always out), so the old ones are written out here.
+   Zero specificity: whatever a part writes for itself wins. */
+:where(button, input, select) {
+  font: var(--font-weight-control) var(--text-control) var(--font-control);
+}
+
+:where(textarea) {
+  font: var(--font-weight-control-multiline) var(--text-control-multiline) var(--font-control-multiline);
+}
+
+:where(button) {
+  padding: var(--spacing-control-pad-y) var(--spacing-control-pad-x);
+  color: var(--color-control-ink);
+  background-color: var(--color-control-face);
+  border: var(--spacing-control-edge) solid;
+  border-color: var(--color-control-edge-lit) var(--color-control-edge) var(--color-control-edge) var(--color-control-edge-lit);
+}
+
+:where(button:disabled) {
+  color: var(--color-control-off-ink);
+  background-color: var(--color-control-off-face);
+  border-color: var(--color-control-off-edge-lit) var(--color-control-off-edge) var(--color-control-off-edge) var(--color-control-off-edge-lit);
+}
+
+:where(input, textarea)::placeholder {
+  color: var(--color-control-placeholder);
+}
+
+input[type='number']:where(:not(:enabled:hover, :focus))::-webkit-inner-spin-button {
+  opacity: var(--opacity-control-spin-hidden);
+}
