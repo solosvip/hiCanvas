@@ -1,5 +1,5 @@
 import {createCowartHtmlDraftDomEditorSession,serializeCowartHtmlDraftDocument,COWART_DOM_EDITOR_HOVER_ATTRIBUTE,COWART_DOM_EDITOR_SELECTED_ATTRIBUTE,COWART_DOM_EDITOR_EDITABLE_ATTRIBUTE,COWART_DOM_EDITOR_ADDED_CONTENTEDITABLE_ATTRIBUTE} from './dom-editor.js'
-import {MAX_EDIT_HTML_BYTES,cleanEditHtml} from './edit-protocol.js'
+import {MAX_EDIT_HTML_BYTES,CONTENT_DEFAULT_MARK,cleanEditHtml} from './edit-protocol.js'
 import {contentError,contentFault} from './words.js'
 
 // All DOM parsing stays in this instance's realm. Never ask the parent to parse
@@ -40,6 +40,13 @@ export async function createContentEditController(host,{instanceId,parentOrigin,
         let url
         try{url=new URL(script.getAttribute('src'),host.location.href)}catch{continue}
         if(url.origin===host.location.origin&&url.pathname==='/.hicanvas-channel/'+instanceId+'/bootstrap.js')script.remove()
+      }
+      // The host's defaults, put in to show the page, are not the page's; before restoreResources,
+      // which pairs the elements with the source's by their place.
+      root.querySelectorAll('style['+CONTENT_DEFAULT_MARK+']').forEach(node=>node.remove())
+      if(root.hasAttribute(CONTENT_DEFAULT_MARK)){
+        root.removeAttribute(CONTENT_DEFAULT_MARK)
+        root.removeAttribute('lang')
       }
       for(const attribute of [COWART_DOM_EDITOR_HOVER_ATTRIBUTE,COWART_DOM_EDITOR_SELECTED_ATTRIBUTE,COWART_DOM_EDITOR_EDITABLE_ATTRIBUTE,COWART_DOM_EDITOR_ADDED_CONTENTEDITABLE_ATTRIBUTE])root.removeAttribute(attribute)
       restoreResources(original,root,parentOrigin)
