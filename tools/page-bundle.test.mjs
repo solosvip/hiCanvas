@@ -114,12 +114,15 @@ test('要按改动挑检查时，服务进程一结束就写下页面用过哪�
 
 test('检查按地址取的每个模块都在清单里，清单里的文件都还在', async () => {
   for (const name of loadedByAddress) assert.ok(existsSync(join(root, name)), `${name} 不在了，从清单里拿掉。`)
-  const asked = new Map()
+  // Wherever its address stands, not only inside `import('…')`: a check may keep it in a constant first.
+  const asked = new Map(), quoted = /['"`]\/((?:renderer|model|engine|ui|content-channel|src|tools|server)\/[\w/.-]+\.js)['"`]/g
   for (const file of await readdir(join(root, 'tools'), { recursive: true })) {
     if (!/\.m?js$/.test(file) || file.endsWith('.test.mjs') || file.startsWith('perf')) continue
     const text = await readFile(join(root, 'tools', file), 'utf8')
-    for (const [, address] of text.matchAll(/import\(\s*['"`]\/([\w/.-]+\.js)['"`]\s*\)/g)) asked.set(address, file)
+    for (const [, address] of text.matchAll(quoted)) asked.set(address, file)
   }
-  assert.ok(asked.has('renderer/index.js') && asked.has('tools/renderer-preview/theme-fixture.js'), '没有认出按地址取的模块，扫描失效了。')
+  for (const known of ['renderer/index.js', 'tools/renderer-preview/theme-fixture.js', 'tools/renderer-preview/clip-pixel-mask.js']) {
+    assert.ok(asked.has(known), `没有认出按地址取的 /${known}，扫描失效了。`)
+  }
   for (const [address, file] of asked) assert.ok(loadedByAddress.includes(address), `${file} 按地址取 /${address}，清单里没有。`)
 })
