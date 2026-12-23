@@ -17,8 +17,9 @@ export const given = {
 }
 const mac = process.platform === 'darwin'
 
-// `quick`: the stand-in for the agent answers fast. `calm`: the system asks for less motion.
-export async function start({ quick = true, calm = false } = {}) {
+// `quick`: the stand-in for the agent answers fast. `calm`: the system asks for less motion. `at`, `ask`: another
+// place to open, what more to ask of it, and what is there once it is open.
+export async function start({ quick = true, calm = false, at = given.at, ask = '', there = 'body[data-ready]' } = {}) {
   const { engine, theme, width, out } = given,
     height = talls[width] ?? 900
   mkdirSync(out, { recursive: true })
@@ -40,8 +41,8 @@ export async function start({ quick = true, calm = false } = {}) {
     errors.push(`浏览器自己的弹窗：${dialog.message()}`)
     void dialog.dismiss()
   })
-  const ready = () => page.waitForSelector('body[data-ready]', { state: 'attached', timeout: 60000 })
-  await page.goto(`${given.at}${quick ? '?quick' : ''}`, { waitUntil: 'load', timeout: 90000 })
+  const ready = () => page.waitForSelector(there, { state: 'attached', timeout: 60000 })
+  await page.goto(`${at}?${[quick && 'quick', ask].filter(Boolean).join('&')}`, { waitUntil: 'load', timeout: 90000 })
   await ready()
   await page.waitForTimeout(300)
 
