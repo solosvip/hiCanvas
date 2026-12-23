@@ -17,16 +17,20 @@ import { appError } from '../app-language.js'
 export function createWindowClipboard({ host, transport, sandbox = false, shellPaste = null, asPressed = act => act(), onError = () => {} }) {
   const doc = host.ownerDocument, view = doc.defaultView
   let formats = {}, active = null, reads = 0, writes = 0, waiting = null, pasteKey = null
+  // What the board last put on the clipboard, and how often it has put something there.
+  let ours = null, puts = 0
   const readTransfer = transfer => Object.fromEntries(['text/plain', 'text/html'].filter(type => transfer.types.includes(type)).map(type => [type, transfer.getData(type)]))
   const leavesKey = event => Boolean(shellPaste) && event.metaKey && !event.ctrlKey && !event.altKey && event.key?.toLowerCase() === 'v'
   // ⌘⇧V: the paste event that follows it, within a second, is plain text.
   const plainKey = event => Boolean(pasteKey?.shift && event.timeStamp - pasteKey.time <= 1000)
-  // The event for later, with what a paste carries, taken now: the event does not last (#819).
+  // The event for later, with what a paste carries, taken now: the event does not last (#819). Pressed behind a copy
+  // still on its way it carries what was there before: by its turn that copy is what it pastes (#835).
   function kept({ type, timeStamp, clipboardData }) {
     const event = { type, timeStamp, defaultPrevented: false, preventDefault() {} }
     if (type !== 'paste') return event
-    const text = clipboardData ? readTransfer(clipboardData) : {}, files = [...clipboardData?.files || []]
-    return { ...event, clipboardData: { types: Object.keys(text), getData: type => text[type], files } }
+    const carried = clipboardData ? readTransfer(clipboardData) : {}, files = [...clipboardData?.files || []], before = puts
+    const now = (text, files) => ({ types: Object.keys(text), getData: type => text[type], files })
+    return { ...event, get clipboardData() { return puts === before ? now(carried, files) : now(ours, []) } }
   }
   const port = {
     copyContent: transport.copyContent || (({ snapshot, ids, boardId }) => createClipboardContent(snapshot, ids, { boardId })),
@@ -50,30 +54,37 @@ export function createWindowClipboard({ host, transport, sandbox = false, shellP
     },
     async write(value) {
       writes++
-      if (sandbox) {
-        formats = structuredClone(value)
-        if (active?.clipboardData) for (const [type, text] of Object.entries(value)) active.clipboardData.setData(type, text)
-        return
-      }
-      if (shellPaste) return copyNow(value)
-      const clipboard = view.navigator.clipboard
-      if (!clipboard) throw appError('clipboardWriteUnsupported')
-      if (!clipboard.write) return clipboard.writeText(value['text/plain'])
-      const data = Object.fromEntries(Object.entries(value).map(([type, text]) => [type, new view.Blob([text], { type })]))
-      await clipboard.write([new view.ClipboardItem(data)])
+      await put(value)
+      ours = value
+      puts++
     },
+  }
+  async function put(value) {
+    if (sandbox) {
+      formats = structuredClone(value)
+      if (active?.clipboardData) for (const [type, text] of Object.entries(value)) active.clipboardData.setData(type, text)
+      return
+    }
+    if (shellPaste) return copyNow(value)
+    const clipboard = view.navigator.clipboard
+    if (!clipboard) throw appError('clipboardWriteUnsupported')
+    if (!clipboard.write) return clipboard.writeText(value['text/plain'])
+    const data = Object.fromEntries(Object.entries(value).map(([type, text]) => [type, new view.Blob([text], { type })]))
+    await clipboard.write([new view.ClipboardItem(data)])
   }
   // A copy event of the page's own, with `value` as it is: WebKit fires it as the person's input only.
   async function copyNow(value) {
-    let put = false
+    let filled = false
     const fill = event => {
       event.stopImmediatePropagation(); event.preventDefault()
       for (const [type, text] of Object.entries(value)) event.clipboardData.setData(type, text)
-      put = true
+      filled = true
     }
-    view.addEventListener('copy', fill, true)
-    try { await asPressed(() => doc.execCommand('copy')) } catch { /* said below: nothing was put */ } finally { view.removeEventListener('copy', fill, true) }
-    if (!put) throw appError('clipboardCopyLate')
+    // Written out: Node's events, which the tests stand on, do not take the short `true` for a listener's removal.
+    const first = { capture: true }
+    view.addEventListener('copy', fill, first)
+    try { await asPressed(() => doc.execCommand('copy')) } catch { /* said below: nothing was put */ } finally { view.removeEventListener('copy', fill, first) }
+    if (!filled) throw appError('clipboardCopyLate')
   }
   // The system's paste, asked of the shell: what is on the clipboard comes in its paste event.
   function pasteByShell() {
@@ -92,25 +103,28 @@ export function createWindowClipboard({ host, transport, sandbox = false, shellP
     inspect: () => sandbox ? { reads, writes, formats: structuredClone(formats) } : null,
     attach(interaction, { onFiles } = {}) {
       const handle = event => {
-        if (active || event.defaultPrevented) return
-        // While a result is still to be seen it waits its turn.
+        if (event.defaultPrevented) return
+        // While a result is still to be seen, or another copy, cut or paste is at work, it waits its turn.
         if (interaction.holdsClipboard?.()) {
           const later = kept(event)
           event.preventDefault()
           interaction.later(() => handle(later))
           return
         }
+        if (active) return
         const files = event.type === 'paste' && onFiles && [...(event.clipboardData?.files || [])]
-        active = event
         try {
-          let result
           if (files?.length) {
             const target = interaction.getFilePasteTarget()
-            if (target.status === 'unavailable') { active = null; return }
-            // Files stay in the host. The editing layer owns focus/IME gates
-            // and the same cursor preference as ordinary clipboard actions.
-            result = onFiles(files, target.point)
-          } else result = interaction.runAction(event.type)
+            if (target.status === 'unavailable') return
+            event.preventDefault()
+            // Files stay in the host, which takes one batch after another: the next paste need not wait for them. The
+            // editing layer owns focus/IME gates and the same cursor preference as ordinary clipboard actions.
+            Promise.resolve(onFiles(files, target.point)).catch(onError)
+            return
+          }
+          active = event
+          const result = interaction.runAction(event.type)
           if (result?.status === 'unavailable') { active = null; return }
           event.preventDefault()
           Promise.resolve(result).catch(onError).finally(() => { if (active === event) active = null })
