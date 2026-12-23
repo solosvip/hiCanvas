@@ -11,9 +11,10 @@ const check = (condition, message, seen) => { if (!condition) throw new Error(`�
 const asset = (id, type, props) => ({ type: 'put', record: { id: `asset:${id}`, typeName: 'asset', type, meta: {}, props } })
 const shape = (id, shapeType, x, y, more) => ({ type: 'create_shape', id: `shape:${id}`, shapeType, x, y, ...more })
 const stopped = { time: 0, playing: false, autoplay: false }
-// A one-pixel GIF said to be animated, shown stopped, and a one-pixel PNG shown cropped.
+// A one-pixel GIF said to be animated, shown stopped, a one-pixel PNG shown cropped, and one that nothing shows through.
 const gif = 'data:image/gif;base64,R0lGODlhAQABAIAAAP8AAAAAACH5BAAAAAAALAAAAAABAAEAAAICRAEAOw=='
 const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
+const plain = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR42mN4FiUHAAOIAV/RqflZAAAAAElFTkSuQmCC'
 
 async function openBoard(window) {
   const wc = window.webContents, evaluate = code => wc.executeJavaScript(code), origin = new URL(wc.getURL()).origin
@@ -32,10 +33,12 @@ async function openBoard(window) {
     return value
   }
   const revision = () => evaluate('window.__HICANVAS_RENDERER_PREVIEW__.getState().revision')
+  // Without a purpose the service takes videos and the three still formats an Agent may refer to, no GIF.
+  const upload = async (dataUrl, purpose) => (await api('/api/canvas/reference', { dataUrl, ...(purpose && { purpose }) })).assetUrl
   return {
-    wc, evaluate, until,
-    // Without a purpose the service takes videos and the three still formats an Agent may refer to, no GIF.
-    upload: async (dataUrl, purpose) => (await api('/api/canvas/reference', { dataUrl, ...(purpose && { purpose }) })).assetUrl,
+    wc, evaluate, until, upload,
+    picture: async (id, src, mimeType, isAnimated) =>
+      asset(id, 'image', { src: await upload(src, 'file-import'), name: id, w: 80, h: 80, mimeType, isAnimated }),
     change: async operations => {
       const saved = await api('/api/canvas/operations', { expectedRevision: (await api('/api/canvas')).revision, operations })
       await until(async () => await revision() === saved.revision, '别人的改动传到页面')
@@ -44,12 +47,10 @@ async function openBoard(window) {
   }
 }
 
-// A video added by someone else moves what lies above it into another band: its elements are made anew there.
+// A video put under them by someone else moves what lies on it into another band: its elements are made anew there.
 // Text being typed goes on as it was, for its editor is no part of the bands; a stopped animated picture and a
 // cropped one are drawn as they are put there, not a frame later.
-async function moved(window, { wc, evaluate, until, upload, change, look }) {
-  const picture = async (id, src, mimeType, isAnimated) =>
-    asset(id, 'image', { src: await upload(src, 'file-import'), name: id, w: 80, h: 80, mimeType, isAnimated })
+async function moved(window, { wc, evaluate, until, upload, picture, change, look }) {
   await change([await picture('band-gif', gif, 'image/gif', true), await picture('band-png', png, 'image/png', false),
     shape('band-gif', 'image', 4000, 4000, { props: { assetId: 'asset:band-gif', w: 80, h: 80, playing: false } }),
     shape('band-crop', 'image', 4120, 4000, { props: { assetId: 'asset:band-png', w: 80, h: 80,
@@ -92,9 +93,9 @@ async function moved(window, { wc, evaluate, until, upload, change, look }) {
   })()`)
   await change([asset('band-film', 'video', { src: await upload(`data:video/mp4;base64,${film}`), name: 'band.mp4', w: 160, h: 90,
     mimeType: 'video/mp4', isAnimated: true }),
-    shape('band-film', 'video', 4300, 4000, { props: { assetId: 'asset:band-film', w: 160, h: 90, ...stopped } }),
+    shape('band-film', 'video', 3980, 3980, { props: { assetId: 'asset:band-film', w: 320, h: 280, ...stopped } }),
     { type: 'reorder_shapes', ids: ['shape:band-gif', 'shape:band-crop', 'shape:band-words'], operation: 'front' }])
-  await until(() => evaluate(`document.querySelector('[data-renderer-band="above:shape:band-film"] [data-shape-id="shape:band-words"]') !== null`),
+  await until(() => evaluate(`document.querySelector('[data-renderer-band="above:1"] [data-shape-id="shape:band-words"]') !== null`),
     '字换到新加的视频上面那段')
   await delay(200)
   const after = await evaluate(`(() => {
@@ -155,7 +156,69 @@ async function faded({ wc, evaluate, until, change, look }, output) {
   return { ...read, nodes }
 }
 
+// A picture, then a plain box, dragged by hand from beside a video over it and on (#853). Beside it they are at the
+// bottom of the board, whatever was put there first; over the video each goes into the band above, seen there while
+// the hand still holds it, the picture with its pixels from the start; and nothing of the video is put in the page anew.
+async function dragged({ wc, evaluate, until, picture, change, look }, output) {
+  await change([await picture('band-plain', plain, 'image/png', false),
+    shape('band-still', 'video', 4200, 4800, { props: { assetId: 'asset:band-film', w: 160, h: 90, ...stopped } }),
+    shape('band-photo', 'image', 4000, 4815, { props: { assetId: 'asset:band-plain', w: 60, h: 60 } }),
+    shape('band-hand', 'geo', 4000, 5015, { props: { w: 60, h: 60, dash: 'solid', fill: 'fill', color: 'violet' } })])
+  await look({ x: -3900, y: -4700, z: 1 })
+  await until(() => evaluate(`document.querySelector('[data-shape-id="shape:band-still"] video')?.readyState >= 2
+    && document.querySelector('[data-shape-id="shape:band-photo"] img')?.naturalWidth > 0`), '要拖的图和视频画出来')
+  const seen = []
+  for (const id of ['shape:band-photo', 'shape:band-hand']) {
+    const read = await across(id)
+    check(read.bands.join() === 'below,above:1,below', '拖着的东西该在视频上时才上去一段', read)
+    check(read.beside.every((value, channel) => Math.abs(value - read.over[channel]) <= 4), '拖到视频上时没盖在视频上', read)
+    check(read.films === 0, '拖过去时视频被拿掉或重放了', read)
+    check(read.empty === 0, '图换段时是空的（会闪一下）', read)
+    seen.push(read)
+  }
+  return seen
+
+  async function across(id) {
+    const state = () => evaluate(`(() => {
+      const shown = id => document.querySelector('[data-shape-id="' + id + '"]'), at = shown('${id}').getBoundingClientRect()
+      return { band: shown('${id}').closest('[data-renderer-band]').dataset.rendererBand, x: at.x + at.width / 2, y: at.y + at.height / 2,
+        film: shown('shape:band-still').getBoundingClientRect().y + 45, wide: innerWidth }
+    })()`)
+    const color = async (name, { x, y, wide }) => {
+      const shot = (await wc.capturePage()).toPNG(), { width, data } = pngPixels(shot), pixel = value => Math.round(value * width / wide)
+      await writeFile(join(output, `bands-${id.split(':')[1]}-${name}.png`), shot)
+      const at = (pixel(y) * width + pixel(x)) * 4
+      return [...data.subarray(at, at + 3)]
+    }
+    const start = await state(), beside = await color('beside', start)
+    await evaluate(`window.__bandFilms = window.__bandEmpty = 0
+      window.__bandObserver = new MutationObserver(list => {
+        const has = (node, what) => node.matches?.(what) ? [node] : [...node.querySelectorAll?.(what) ?? []]
+        for (const { addedNodes, removedNodes } of list) {
+          window.__bandFilms += [...addedNodes, ...removedNodes].flatMap(node => has(node, 'video')).length
+          window.__bandEmpty += [...addedNodes].flatMap(node => has(node, 'img')).filter(img => !img.complete || !img.naturalWidth).length
+        }
+      })
+      window.__bandObserver.observe(document.querySelector('[data-renderer-held]'), { childList: true, subtree: true })`)
+    const hand = (type, x, y) => wc.sendInputEvent({ type, x: Math.round(x), y: Math.round(y), button: 'left', clickCount: 1,
+      ...(type === 'mouseMove' && { modifiers: ['leftButtonDown'] }) })
+    const to = async (from, x, label) => {
+      for (let i = 1; i <= 8; i++) {
+        hand('mouseMove', from.x + (x - from.x) * i / 8, from.y + (start.film - from.y) * i / 8)
+        await delay(20)
+      }
+      await until(async () => Math.abs((await state()).x - x) < 2, label)
+      return state()
+    }
+    hand('mouseDown', start.x, start.y)
+    const on = await to(start, start.x + 250, '拖到视频上'), over = await color('over', on), past = await to(on, start.x + 480, '拖过视频')
+    hand('mouseUp', past.x, past.y)
+    const { films, empty } = await evaluate('window.__bandObserver.disconnect(); ({ films: window.__bandFilms, empty: window.__bandEmpty })')
+    return { id, bands: [start.band, on.band, past.band], beside, over, films, empty }
+  }
+}
+
 export async function bandsSmoke(window, output) {
   const board = await openBoard(window)
-  return { moved: await moved(window, board), faded: await faded(board, output) }
+  return { moved: await moved(window, board), faded: await faded(board, output), dragged: await dragged(board, output) }
 }

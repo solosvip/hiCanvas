@@ -7,7 +7,7 @@ import { atom } from '@tldraw/state'
 import { createCanvasSnapshot, createCanvasStore } from '../model/index.js'
 import { executeCanvasCommands } from '../engine/index.js'
 import { createScene } from '../renderer/scene.js'
-import { layersOf, paintBands } from '../renderer/paint-bands.js'
+import { paintBands } from '../renderer/paint-bands.js'
 import { ThemeProvider } from '../renderer/theme.js'
 import { CanvasWorld, carried, isHeavy, manyShapes, reaches, standing } from '../renderer/world.js'
 
@@ -71,20 +71,20 @@ const keys = bands => bands.map(band => band.bands ? { [band.key]: keys(band.ban
 
 test('画板按会单独成层的东西切成段：它下面、它自己、它上面各画各的，画框里的也切开（#836）', () => {
   const { own, span, last, bands } = cut({ page: ['under', 'video', 'words', 'frame', 'top'], frame: ['beside', 'video2', 'inner'] })
-  assert.deepEqual(keys(bands), ['below', 'video', 'above:video', { frame: ['in:frame', 'video2', 'above:video2'] }, 'above:frame'])
-  assert.deepEqual(Object.fromEntries(own), { under: 'below', video: 'video', words: 'above:video', frame: 'in:frame', beside: 'in:frame',
-    video2: 'video2', inner: 'above:video2', top: 'above:frame' })
-  assert.deepEqual([...span.get('frame')], ['in:frame', 'video2', 'above:video2'], '画框的外壳在装着它内容的每一段里')
-  assert.equal(last.get('frame'), 'above:video2', '盖在画框内容上面的东西画在最上面那段')
+  assert.deepEqual(keys(bands), ['below', 'video', 'above:1', { frame: ['in:frame', 'video2', 'above:1:frame'] }, 'above:2'])
+  assert.deepEqual(Object.fromEntries(own), { under: 'below', video: 'video', words: 'above:1', frame: 'in:frame', beside: 'in:frame',
+    video2: 'video2', inner: 'above:1:frame', top: 'above:2' })
+  assert.deepEqual([...span.get('frame')], ['in:frame', 'video2', 'above:1:frame'], '画框的外壳在装着它内容的每一段里')
+  assert.equal(last.get('frame'), 'above:1:frame', '盖在画框内容上面的东西画在最上面那段')
 })
 
 test('里面有视频的画框自成一个盒子，一层套一层也是；里面没有的照旧和别的画在一起（#836）', () => {
   const { bands } = cut({ page: ['frame', 'framed', 'words'], frame: ['beside', 'frame2'], frame2: ['video', 'over'], framed: ['alone'] })
-  assert.deepEqual(keys(bands), ['below', { frame: ['in:frame', { frame2: ['in:frame2', 'video', 'above:video'] }] }, 'above:frame'])
+  assert.deepEqual(keys(bands), ['below', { frame: ['in:frame', { frame2: ['in:frame2', 'video', 'above:1:frame2'] }] }, 'above:1'])
 })
 
 test('两个挨着的中间没有东西就没有中间那段；没有这类东西只有一段（#836）', () => {
-  assert.deepEqual(keys(cut({ page: ['video', 'embed', 'words'] }).bands), ['below', 'video', 'embed', 'above:embed'])
+  assert.deepEqual(keys(cut({ page: ['video', 'embed', 'words'] }).bands), ['below', 'video', 'embed', 'above:1'])
   assert.deepEqual(keys(cut({ page: ['under', 'words'] }).bands), ['below'])
 })
 
@@ -133,7 +133,7 @@ const owned = html => [...html.matchAll(/data-shape-id="shape:([\w-]+)"/g)].map(
 test('带缩放的画面里只装视频自己或别的东西，不混装；每样只画一次，画框的裁剪每段都带着（#836）', () => {
   const html = boardWith([shape('under', 'geo', 0, { w: 50, h: 50 }), video('video', 10), shape('over', 'geo', 20, { w: 50, h: 50 }),
     shape('frame', 'frame', 100, { w: 300, h: 200 }), video('inside', 5, { parentId: 'shape:frame' }),
-    shape('words', 'geo', 120, { w: 50, h: 50 }, { parentId: 'shape:frame' })])
+    shape('words', 'geo', 20, { w: 50, h: 50 }, { parentId: 'shape:frame' })])
   const bands = bandsOf(html)
   assert.equal(bands.length, 6)
   for (const band of bands) if (band.html.includes('<video')) assert.equal(owned(band.html).filter(name => name !== band.key.slice(6)).length, 0, band.key)
@@ -146,7 +146,7 @@ test('带缩放的画面里只装视频自己或别的东西，不混装；每�
   assert.doesNotMatch(bands.find(one => one.key === 'below').html.slice(0, 120), /z-index|will-change/)
   assert.match(html, /data-renderer-carrier="" style="[^"]*z-index:0"/)
   // The bottom of the board is the first in the page, and the others stand in the order they are painted.
-  assert.deepEqual(bands.map(band => band.key), ['below', 'shape:video', 'above:shape:video', 'in:shape:frame', 'shape:inside', 'above:shape:inside'])
+  assert.deepEqual(bands.map(band => band.key), ['below', 'shape:video', 'above:1', 'in:shape:frame', 'shape:inside', 'above:1:shape:frame'])
   // The box round it all is a layer of one size that clips: what is drawn after it stays above it.
   assert.match(html, /^<div data-renderer-held="" style="[^"]*right:0;bottom:0;overflow:hidden;will-change:transform">/)
 })
@@ -212,21 +212,4 @@ test('没有视频和网页框的画板只有一段，画法和原来一样（#8
   assert.deepEqual(bandsOf(html).map(band => band.key), ['below'])
   assert.doesNotMatch(html, /z-index|will-change|data-shape-part|data-renderer-box/)
   assert.match(html, /^<div data-renderer-held="" style="display:contents">/)
-})
-
-test('切段一条记录都不读：改一样东西不会把别的重读一遍（#836）', () => {
-  const store = stored([shape('under', 'geo', 0, { w: 50, h: 50 }), shape('frame', 'frame', 100, { w: 300, h: 200 }),
-    video('inside', 5, { parentId: 'shape:frame' })])
-  const reads = [], counted = new Proxy(store, { get: (target, key) => {
-    if (key === 'get') return id => { reads.push(id); return target.get(id) }
-    const value = Reflect.get(target, key)
-    return typeof value === 'function' ? value.bind(target) : value
-  } })
-  const scene = createScene(counted)
-  try {
-    const isLayer = layersOf(counted)()
-    const { bands } = paintBands(scene.ids, isLayer, scene.pageId)
-    assert.deepEqual(keys(bands), ['below', { 'shape:frame': ['in:shape:frame', 'shape:inside'] }])
-    assert.deepEqual(reads, [])
-  } finally { scene.dispose() }
 })
