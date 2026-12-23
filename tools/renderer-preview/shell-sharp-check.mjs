@@ -10,8 +10,9 @@ import { base64 } from './video-data-grid-mp4.js'
 
 // #836: zoomed in, a board with a video or a web page on it is drawn at the size it shows, not magnified from a
 // drawing at 100%, its pictures, the video among them, stay under the interface, and a frame that is faded is
-// faded as one. Only the window itself shows any of it: a picture the web view takes of its page draws it anew,
-// not as the system puts the layers together, and so do Playwright's.
+// faded as one. What lies over the shapes is as sharp (#846): the icon of a link, and the line that shows what a
+// shape dragged is in line with. Only the window itself shows any of it: a picture the web view takes of its page
+// draws it anew, not as the system puts the layers together, and so do Playwright's.
 // The board is opened at 100% with everything in the middle and zoomed four times about the middle, so that
 // what then covers the window lay clear of the toolbars before.
 // The window has to be seen for that: in the cloud only, never over what someone is doing.
@@ -19,7 +20,7 @@ if (!process.env.GITHUB_ACTIONS) {
   console.error('shell-sharp（放大后清不清、画面盖没盖住工具条）：本机不跑，没验。要开一个看得见的窗口，只在云端机器上做。')
   process.exit(1)
 }
-const zoom = 4, side = 100, stripe = 2
+const zoom = 4, side = 100, stripe = 2, lower = 6
 
 const chunk = (kind, data) => {
   const out = Buffer.alloc(data.length + 12)
@@ -72,6 +73,10 @@ async function add(it, [width, height]) {
     inside('faded-film', 'video', 5, 5, { w: 50, h: 28, ...film }),
     inside('faded-box', 'geo', 30, 10, { w: 50, h: 15, dash: 'solid', fill: 'fill', color: 'green' }),
     { type: 'update', id: 'shape:faded', changes: { opacity: .5 } },
+    // One with a link, longer than its link can be pressed, and one a little lower that its top can be lined up
+    // with, and nothing else of it.
+    shape('linked', 'geo', width / 2 - 120, 270, { w: 24, h: 60, dash: 'solid', url: 'https://example.invalid/link' }),
+    shape('beside', 'geo', width / 2 + 40, 270 + lower * zoom, { w: 24, h: 21, dash: 'solid' }),
   ]
   const { revision } = await it.api(`/api/canvas${it.board}`)
   const done = await it.api(`/api/canvas/operations${it.board}`, 'POST', { expectedRevision: revision, operations })
@@ -136,6 +141,53 @@ async function showsThrough(it, shot) {
   return { through: far(along(25, 50)), video: far(along(0, 25)), even: far(rest) }
 }
 
+// The icon of the link: the steepest step in each row across it, as a share of how far its darkest and lightest are
+// apart. At its size the edge of a stroke takes one or two pixels; magnified from 100% it takes four or more.
+async function iconEdges(it, shot) {
+  const { left, top, width, height } = await it.shell.evaluate(`const icon = document.querySelector('[data-shape-link="shape:linked"] svg')
+    const { left, top, width, height } = icon.getBoundingClientRect()
+    return { left, top, width, height }`)
+  const across = Math.floor((width - 4) * shot.scale), shares = []
+  const light = at => shot.data[at] * .3 + shot.data[at + 1] * .59 + shot.data[at + 2] * .11
+  for (let y = top + 2; y < top + height - 2; y += 1 / shot.scale) {
+    const from = shot.at(left + 2, y), row = Array.from({ length: across }, (_, x) => light(from + x * 4))
+    const range = Math.max(...row) - Math.min(...row)
+    if (range > 60) shares.push(Math.max(...row.slice(1).map((value, x) => Math.abs(value - row[x]))) / range)
+  }
+  assert.ok(shares.length > 20, '量不到链接图标：它没画出来，或者不在窗口里')
+  return Math.round(shares.reduce((sum, share) => sum + share, 0) / shares.length * 100) / 100
+}
+
+// `linked` dragged down until its top is in line with `beside`, and held: across the line between the two, how wide
+// it is in points, all its rows together, and how much of its colour the strongest row has.
+async function guide(it) {
+  const box = id => it.shell.evaluate(`const { left, top, right, height } = document.querySelector('[data-shape-id="shape:${id}"]').getBoundingClientRect()
+    return { left, top, right, height }`)
+  const { top, right, height } = await box('linked'), beside = await box('beside'), held = { modifiers: ['command'] }
+  // By the foot of its edge: it has no fill, and higher up a press is on the link.
+  const x = right - 1, y = top + height - 5 * zoom, far = lower * zoom
+  await it.shell.mouse('move', x, y)
+  await it.shell.mouse('down', x, y)
+  for (let step = 1; step <= 8; step++) {
+    await it.shell.mouse('drag', x, y + far * step / 8, held)
+    await pause(60)
+  }
+  await it.until(() => it.shell.evaluate(`return document.querySelectorAll('[data-snap-guide]').length`), count => count > 0, '拖着对齐时画出吸附线')
+  await pause(1000)
+  const shot = await shoot(it, 'guide'), ink = await it.shell.evaluate(`const line = document.querySelector('[data-snap-guide]')
+    return getComputedStyle(line).backgroundColor.match(/[0-9.]+/g).slice(0, 3).map(Number)`)
+  await it.shell.mouse('up', x, y + far, held)
+  const reach = 5 * shot.scale, column = Math.round(((right + beside.left) / 2) * shot.scale) / shot.scale
+  const rows = Array.from({ length: reach * 2 + 1 }, (_, i) => {
+    const at = shot.at(column, beside.top + (i - reach) / shot.scale)
+    return [...shot.data.subarray(at, at + 3)]
+  })
+  const along = ink.map((value, channel) => value - rows[0][channel]), long = along.reduce((sum, value) => sum + value * value, 0)
+  const shares = rows.map(row => row.reduce((sum, value, channel) => sum + (value - rows[0][channel]) * along[channel], 0) / long)
+  const two = value => Math.round(value * 100) / 100
+  return { wide: two(shares.reduce((sum, share) => sum + share, 0) / shot.scale), strongest: two(Math.max(...shares)) }
+}
+
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms))
 
 const port = Number(process.env.HICANVAS_SHELL_SHARP_PORT || 43479)
@@ -169,13 +221,17 @@ try {
   await pause(2000)
   const after = await shoot(it, 'at-400')
   const read = { under: await steepest(it, after, 'shape:under'), over: await steepest(it, after, 'shape:over'),
-    covered: changed(before, after, buttons), buttons: buttons.length, faded: await showsThrough(it, after) }
+    covered: changed(before, after, buttons), buttons: buttons.length, faded: await showsThrough(it, after),
+    link: await iconEdges(it, after), guide: await guide(it) }
   for (const where of ['under', 'over']) {
     assert.ok(read[where] > 100, `${where}：放大到 ${zoom} 倍后图是糊的，边缘最陡处只有 ${read[where]}`)
   }
   assert.ok(read.covered < .02, `放大后画面盖住了工具条：按钮上有 ${read.covered} 的像素变了`)
   assert.ok(read.faded.video > 30 && read.faded.even <= 6, `半透明画框里的视频或盖着它的色块没画出来，量不到 ${JSON.stringify(read.faded)}`)
   assert.ok(read.faded.through <= 6, `半透明画框里，盖住视频的色块后面透出了视频 ${JSON.stringify(read.faded)}`)
+  assert.ok(read.link > .5, `放大到 ${zoom} 倍后链接图标是糊的：边缘最陡的一步只有深浅差的 ${read.link}`)
+  assert.ok(read.guide.wide > 1.3 && read.guide.wide < 1.7 && read.guide.strongest > .7,
+    `吸附线该是清楚的 1.5 像素宽，量到 ${JSON.stringify(read.guide)}`)
   assert.equal(await it.shell.quit(), 0)
   console.log(JSON.stringify({ output: it.output, ...read }))
 } finally {

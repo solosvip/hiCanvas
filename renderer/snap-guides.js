@@ -7,6 +7,10 @@ const style = Object.freeze({
   transformOrigin: '0 0',
   pointerEvents: 'none'
 });
+// A line 1.5 pixels wide, centred. WebKit paints a box in whole pixels (one 1.5 high is painted 2 high, and
+// -50% of it is 1), so the box is made four times as high as the line and scaled down to it.
+const thickness = 'var(--spacing-overlay-outline-stroke)', boxHeight = `calc(${thickness} * 4)`;
+const centred = `translateY(calc(${thickness} / -2)) scaleY(.25)`;
 const point = p => {
   if (!p || ![p.x, p.y].every(Number.isFinite)) throw renderFault('overlays', 'Snap guides need finite canvas coordinates.');
   return Object.freeze({
@@ -40,6 +44,8 @@ export function checkedSnapGuides(item) {
     lines: Object.freeze(lines)
   });
 }
+// Drawn at the size it shows, in a layer of its own: the overlays are scaled by the camera, and what WebKit
+// paints into a layer under that scale is a drawing at 100% magnified, a soft band for a line (#846).
 export function SnapGuides({
   item,
   zoom
@@ -51,14 +57,17 @@ export function SnapGuides({
     style: {
       ...style,
       width: 'var(--spacing-xs)',
-      height: 'var(--spacing-overlay-brush-stroke)',
+      height: boxHeight,
       backgroundColor: 'var(--color-error)',
-      transform: `rotate(${angle}rad) translate(-50%,-50%)`
+      transform: `rotate(${angle}rad) translateX(-50%) ${centred}`
     }
   });
   return h('div', {
     'data-overlay-kind': 'snap-guides',
-    style
+    style: {
+      ...style,
+      transform: `translate3d(0,0,0) scale(${1 / zoom})`
+    }
   }, item.lines.map((line, i) => {
     const dx = line.end.x - line.start.x,
       dy = line.end.y - line.start.y,
@@ -71,17 +80,17 @@ export function SnapGuides({
       'data-snap-guide': '',
       style: {
         ...style,
-        width: Math.hypot(dx, dy),
-        height: 'var(--spacing-overlay-brush-stroke)',
+        width: Math.hypot(dx, dy) * zoom,
+        height: boxHeight,
         backgroundColor: 'var(--color-error)',
-        transform: `translate3d(${line.start.x}px,${line.start.y}px,0) rotate(${angle}rad) scaleY(${1 / zoom}) translateY(-50%)`
+        transform: `translate(${line.start.x * zoom}px,${line.start.y * zoom}px) rotate(${angle}rad) ${centred}`
       }
     }), (line.ticks || []).map((p, n) => h('div', {
       key: n,
       'data-snap-tick': '',
       style: {
         ...style,
-        transform: `translate3d(${p.x}px,${p.y}px,0) scale(${1 / zoom})`
+        transform: `translate(${p.x * zoom}px,${p.y * zoom}px)`
       }
     }, bar('tick', angle + Math.PI / 2))));
   }), [...marks.values()].map((p, i) => h('div', {
@@ -89,7 +98,7 @@ export function SnapGuides({
     'data-snap-marker': '',
     style: {
       ...style,
-      transform: `translate3d(${p.x}px,${p.y}px,0) scale(${1 / zoom})`
+      transform: `translate(${p.x * zoom}px,${p.y * zoom}px)`
     }
   }, bar('a', Math.PI / 4), bar('b', -Math.PI / 4))));
 }

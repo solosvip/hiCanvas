@@ -11,7 +11,13 @@ import { useRenderWords } from './language.js'
 const positioned = Object.freeze({ position: 'absolute', left: 'var(--spacing-none)', top: 'var(--spacing-none)', transformOrigin: '0 0' })
 const style = `.hicanvas-shape-link { color: var(--color-shape-link-ink); }
 .hicanvas-shape-link[data-selected="true"], .hicanvas-shape-link:hover { color: var(--color-shape-link-selected); }
-.hicanvas-shape-link:focus-visible { outline: var(--spacing-overlay-selection-stroke) solid var(--color-primary); border-radius: var(--radius-xs); }`
+.hicanvas-shape-link:focus-visible {
+  outline: calc(var(--spacing-overlay-selection-stroke) * var(--shape-link-zoom)) solid var(--color-primary);
+  border-radius: calc(var(--radius-xs) * var(--shape-link-zoom));
+}`
+// Lengths on the board, at the size they show. Laid out that size rather than scaled up by the layer: WebKit paints
+// a layer under a scale at 100% and magnifies that, and the icon turned soft (#846).
+const onBoard = length => `calc(${length} * var(--shape-link-zoom))`, px = value => onBoard(`${value}px`), size = name => onBoard(`var(--${name})`)
 
 export function checkedShapeLinks(value) {
   if (!Array.isArray(value)) throw renderFault('links', 'Links need a list of descriptions.')
@@ -70,17 +76,19 @@ const Link = memo(function Link({ item, hitSize }) {
   const area = visible.reduce((sum, p, i) => { const next = visible[(i + 1) % visible.length]; return sum + p.x * next.y - next.x * p.y }, 0)
   if (Math.abs(area) < 1e-9) return null
   const stopPointer = event => event.stopPropagation()
-  return h('div', { 'data-shape-link-container': item.id, style: { ...positioned, width: b.w, height: b.h, opacity: item.opacity,
-    transform: `translate3d(${item.origin.x}px,${item.origin.y}px,0) rotate(${item.rotation}rad)`,
-    ...(clip && { clipPath: `polygon(${clip.map(p => `${p.x}px ${p.y}px`).join(',')})` }) } },
+  return h('div', { 'data-shape-link-container': item.id, style: { ...positioned, width: px(b.w), height: px(b.h), opacity: item.opacity,
+    transform: `translate(${px(item.origin.x)},${px(item.origin.y)}) rotate(${item.rotation}rad)`,
+    ...(clip && { clipPath: `polygon(${clip.map(p => `${px(p.x)} ${px(p.y)}`).join(',')})` }) } },
   h('a', { href: item.url, target: '_blank', rel: 'noopener noreferrer', referrerPolicy: 'no-referrer', 'aria-label': board.openLink, title: item.url,
     className: 'hicanvas-shape-link', 'data-shape-link': item.id, 'data-selected': item.selected, draggable: false,
     onPointerDown: stopPointer, onPointerUp: stopPointer, onDoubleClick: stopPointer,
-    style: { position: 'absolute', left: `calc(${b.x + b.w}px - var(--spacing-shape-link-hit))`, top: b.y, pointerEvents: 'auto', display: 'grid', placeItems: 'center',
-      width: 'var(--spacing-shape-link-hit)', height: 'var(--spacing-shape-link-hit)', cursor: 'pointer' } },
-    h('span', { 'aria-hidden': true, style: { position: 'absolute', right: 'var(--spacing-shape-link-inset)', top: 'var(--spacing-shape-link-inset)',
-      width: 'var(--spacing-shape-link-tile)', height: 'var(--spacing-shape-link-tile)', backgroundColor: 'var(--color-shape-link-background)', borderRadius: 'var(--radius-xs)', display: 'grid', placeItems: 'center', pointerEvents: 'none' } },
-      h(Icon, { icon: LinkGlyph, style: { width: 'var(--spacing-shape-link-icon)', height: 'var(--spacing-shape-link-icon)' } }))))
+    style: { position: 'absolute', left: onBoard(`(${b.x + b.w}px - var(--spacing-shape-link-hit))`), top: px(b.y),
+      width: size('spacing-shape-link-hit'), height: size('spacing-shape-link-hit'),
+      pointerEvents: 'auto', display: 'grid', placeItems: 'center', cursor: 'pointer' } },
+    h('span', { 'aria-hidden': true, style: { position: 'absolute', right: size('spacing-shape-link-inset'), top: size('spacing-shape-link-inset'),
+      width: size('spacing-shape-link-tile'), height: size('spacing-shape-link-tile'), borderRadius: size('radius-xs'),
+      backgroundColor: 'var(--color-shape-link-background)', display: 'grid', placeItems: 'center', pointerEvents: 'none' } },
+      h(Icon, { icon: LinkGlyph, style: { width: size('spacing-shape-link-icon'), height: size('spacing-shape-link-icon') } }))))
 })
 
 function LinkWorld({ camera, items, hitSize }) {
@@ -88,7 +96,7 @@ function LinkWorld({ camera, items, hitSize }) {
   const view = useValue(camera)
   return h('div', {
     'data-shape-links': '', role: 'group', 'aria-label': board.links,
-    style: { ...positioned, pointerEvents: 'none', transform: `scale(${view.z}) translate3d(${view.x}px,${view.y}px,0)` },
+    style: { ...positioned, pointerEvents: 'none', '--shape-link-zoom': view.z, transform: `translate3d(${view.x * view.z}px,${view.y * view.z}px,0)` },
   },
     h('style', null, style), items.map(item => h(Link, { key: item.id, item, hitSize })))
 }
