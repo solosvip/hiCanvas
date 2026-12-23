@@ -7,6 +7,7 @@ import { videoSeek } from './shell-video-seek.mjs'
 import { overFrames } from './shell-over-frames.mjs'
 import { syntheticPng } from '../perf/fixture.mjs'
 import { checkUrlComposing } from './url-wrap-ime.mjs'
+import { checkListEscape } from './shell-list-escape.mjs'
 
 // #621: the keyboard, the mouse wheel and the trackpad as the Swift shell itself hands them to the
 // board's page, from its control port (tools/shell-control.mjs) on a synthetic board (./shell-board.mjs):
@@ -24,6 +25,9 @@ const { until, canvasWindow } = it, report = { videoTimeline, onFrames }
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
 try {
   const shell = await it.open()
+  // Esc with a list dropped in a generation panel (the models, the number of pages) shuts the list alone (#814):
+  // first, on the board as it is opened, with the two squares; what it adds it takes away again.
+  await checkListEscape(it)
   report.urlComposing = await checkUrlComposing(it)
   const press = (key, code, modifiers = []) => shell.press(key, code, modifiers)
   const editing = () => shell.evaluate(`return Boolean(document.querySelector('[data-canvas-text-editor]'))`)
