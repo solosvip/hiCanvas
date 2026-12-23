@@ -210,6 +210,11 @@
   font-size: var(--text-ui-show-status);
 }
 
+/* In the list it stands on a card of white paper, on a dark board too. */
+.ui-show-shell .ui-show-page {
+  color: var(--color-ui-show-page-ink);
+}
+
 .ui-show-page-canvas {
   position: absolute;
   display: block;
@@ -260,7 +265,7 @@
   padding: var(--spacing-ui-show-empty-pad-y) var(--spacing-ui-show-empty-pad-x);
   color: var(--color-ui-show-muted);
   font-size: var(--text-ui-show-status);
-  background: var(--color-ui-show-page);
+  background: var(--color-ui-show-card);
   border-radius: var(--radius-ui-show-empty);
   box-shadow: var(--spacing-none) var(--spacing-ui-show-empty-y) var(--spacing-ui-show-empty-blur) var(--color-ui-show-empty-shadow);
 }
