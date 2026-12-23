@@ -258,6 +258,11 @@ export function createHeldInput({ session, read, change, report, pick, boundsOf,
           const input = normalizeInput(value)
           if (input.time < latest) throw editFault('input', 'Input time must never go back.')
           latest = input.time
+          // A new press of a pointer whose release was never heard: the old press is over.
+          if (input.type === 'pointer_down') {
+            if (input.pointerId === looking) looking = null
+            if (input.pointerId === given && !queue.length) given = null
+          }
           if (!holding() || passes(input)) return direct(value, input, api.dispatch)
           // Which keys are held is followed also for what is kept.
           clipboard.observeKeys(input)

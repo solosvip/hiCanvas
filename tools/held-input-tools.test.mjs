@@ -303,3 +303,23 @@ test('撤销掉一笔、马上从它上面拉箭头：箭头从按下的地方�
   assert.deepEqual([arrow.x + arrow.props.start.x, arrow.y + arrow.props.start.y], [600, 500])
 })
 
+
+test('抓手按着、松手信号整个丢了：之后的点击照常，不卡住也不当成拖动', async t => {
+  const { f, at, chosen, press, drag, click, undo, hold, open, done } = await board(t)
+  drag(140, 130, 30, 0)
+  await done()
+  press('h')
+  f.wait()
+  f.pointer('down', 700, 500)
+  f.interaction.setTool('select')
+  hold()
+  undo()
+  click(340, 130)
+  click(240, 290)
+  await open()
+  assert.equal(f.interaction.isHolding(), false)
+  assert.deepEqual(chosen(), ['c'])
+  drag(340, 130, 20, 0)
+  await done()
+  assert.deepEqual([at('b').x, at('c').x], [320, 200])
+})
