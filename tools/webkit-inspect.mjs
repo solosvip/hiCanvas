@@ -1,6 +1,7 @@
 // What the checks ask of WebKit's own inspector about a page of webkit-page.mjs (#718): the layers it
 // composites and what its timeline records.
 import { pageInside } from './webkit-page.mjs'
+import { counted } from './webkit-layouts.mjs'
 
 // The layers WebKit composites the page into, each with the board shape it belongs to, if any (#718):
 // what the Chromium checks asked of its LayerTree, asked of WebKit's inspector.
@@ -41,8 +42,7 @@ export async function timelineDuring(page, work) {
     await session.send('Timeline.setInstruments', { instruments: ['Timeline'] })
     await session.send('Timeline.start', {})
     await work()
-    await page.evaluate(() => new Promise(done => requestAnimationFrame(() => setTimeout(done, 0))))
-    await new Promise(done => setTimeout(done, 50))
+    await counted(page, () => records.filter(record => record.type === 'Layout').length)
   } finally {
     session.off('Timeline.eventRecorded', recorded)
     if (ours) {

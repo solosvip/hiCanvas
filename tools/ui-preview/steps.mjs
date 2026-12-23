@@ -6,18 +6,29 @@ export const centre = b => [b[0] + b[2] / 2, b[1] + b[3] / 2]
 // Until the page holds still (#480): nothing in it has changed and nothing has been animating (what
 // loops for ever aside) for `quiet` ms; true then, false after `most` ms. A step that waits on this
 // rather than a fixed time waits longer on a busy machine and no longer than it needs on an idle one.
+// Then two frames more are drawn: a field that is switched off keeps the focus until one is, an animation of
+// the app's own (the board zooming) stands where it was, and what it puts in a frame is in the page only a task
+// after it. On a busy machine the next frame came more than half a second later (#871). A page that is not
+// shown draws none: half a second at most.
 export const still = (driver, { quiet = 120, most = 3000 } = {}) => driver.run(`new Promise(done => {
   const start = performance.now()
   let last = start
   const seen = new MutationObserver(() => { last = performance.now() })
   seen.observe(document, { subtree: true, childList: true, attributes: true, characterData: true })
   const moving = () => document.getAnimations().some(a => a.playState === 'running' && a.effect?.getComputedTiming().iterations !== Infinity)
-  const look = () => {
+  const frame = () => new Promise(drawn => {
+    requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(drawn)))
+    setTimeout(drawn, document.hidden ? 500 : ${most})
+  })
+  const look = async () => {
     const now = performance.now()
     if (moving()) last = now
-    if (now - last < ${quiet} && now - start < ${most}) return setTimeout(look, 16)
+    const held = now - last >= ${quiet}, late = () => performance.now() - start >= ${most}
+    if (!held && !late()) return setTimeout(look, 16)
+    await frame()
+    if (held && last > now && !late()) return look()
     seen.disconnect()
-    done(now - last >= ${quiet})
+    done(held)
   }
   setTimeout(look, 16)
 })`)
@@ -83,25 +94,25 @@ export function pointerSteps(driver, { key: afterKey = 0, letter: afterLetter = 
     await driver.key(k, /\d/.test(k) ? `Digit${k}` : `Key${k.toUpperCase()}`, modifiers, { vk: k.toUpperCase().charCodeAt(0) })
     await settle(afterLetter)
   }
-  // A key that scrolls (↓) goes on scrolling for as long as it is held down: let go within 50 ms it moves one
-  // step, by 60 to 80 ms already more (measured in a Mac's WebKit, #840). So down and up are sent together,
-  // not one after the other's answer, and the page times how long the key was down: a press that a busy
-  // machine held for longer than a tap is done over from where the scroll was. How far it scrolled is not
-  // looked at, so a key that scrolls too far of itself still reads so. `target` gives the scrolled element.
-  const tapToScroll = async (name, target, { held = 50, tries = 4, say = console.log } = {}) => {
-    const [vk, code] = codes[name]
-    for (let attempt = 1; ; attempt++) {
-      await driver.run(`(() => { const tap = window.__tap = { top: (${target}).scrollTop }
-        for (const type of ['keydown', 'keyup']) addEventListener(type, () => { tap[type] = performance.now() }, { capture: true, once: true }) })()`)
+  // A key that scrolls (↓) goes on scrolling for as long as the system takes it to be held down: let go at once it
+  // moves one step, 60 to 80 ms later already more (measured in a Mac's WebKit, #840). Down and up are sent together,
+  // but a busy machine may still hold up the scrolling, which goes on beside the page: 68 for 40 was read with the
+  // key down for less than 50 ms by the page's clock (#871). It only ever makes it longer. So the key is
+  // tapped from the same place until two taps went equally far and none less far; one that scrolls too far of itself
+  // does so every time, and still reads so. `target` gives the scrolled element.
+  const tapToScroll = async (name, target, { tries = 6, say = console.log } = {}) => {
+    const [vk, code] = codes[name], top = `(${target}).scrollTop`, from = await driver.run(top), went = []
+    for (;;) {
       await driver.key(name, code, 0, { vk, together: true })
-      const down = await driver.run('window.__tap.keyup - window.__tap.keydown')
-      if (!(down > held) || attempt === tries) break
-      say(`${name} 按住了 ${Math.round(down)} 毫秒，不算轻按，退回原处重按（第 ${attempt + 1} 次）`)
-      // The longer scroll comes to rest first, or it would go on from where it is put back.
+      // A longer scroll comes to rest first, or it would go on from where it is put back.
       await driver.wait(600)
-      await driver.run(`void ((${target}).scrollTop = window.__tap.top)`)
+      went.push(Math.abs(await driver.run(top) - from))
+      const least = Math.min(...went)
+      if (went.filter(by => by - least <= 2).length === 2 && went.at(-1) - least <= 2 || went.length === tries) break
+      await driver.run(`void (${top} = ${from})`)
       await driver.wait(300)
     }
+    if (went.length > 2) say(`${name} 每次滚得不一样远，按两次相同的最近的算：${went.map(Math.round).join('、')}`)
     await settle(afterKey)
   }
   // A left press at a point, with keys held.

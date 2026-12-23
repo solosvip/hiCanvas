@@ -53,21 +53,26 @@ test('开头切深色：按了 ⌘/ 没切过去就再按，直到画板是深�
 })
 
 // #480: a page the stillness wait runs in, whose animations and changes the test drives.
-const page = () => {
-  const watchers = [], animations = []
+// A frame is drawn `frame` ms after one is asked for, and runs all that asked by then; none is when that is 0.
+const page = ({ frame = 16, hidden = false } = {}) => {
+  const watchers = [], animations = [], asked = []
+  const requestAnimationFrame = call => {
+    if (asked.push(call) === 1 && p.frame) setTimeout(() => asked.splice(0).forEach(one => one()), p.frame)
+  }
   const context = {
-    setTimeout, performance,
-    document: { getAnimations: () => animations },
+    setTimeout, performance, requestAnimationFrame,
+    document: { hidden, getAnimations: () => animations },
     MutationObserver: class {
       constructor(call) { this.call = call }
       observe() { watchers.push(this) }
       disconnect() { watchers.splice(watchers.indexOf(this), 1) }
     },
   }
-  return {
-    animations, watchers, driver: { run: script => runInNewContext(script, context) },
+  const p = {
+    frame, requestAnimationFrame, animations, watchers, driver: { run: script => runInNewContext(script, context) },
     change: () => watchers.forEach(w => w.call([{}])),
   }
+  return p
 }
 const pause = ms => new Promise(done => setTimeout(done, ms))
 
@@ -102,33 +107,78 @@ test('等页面静下来：没有变化、没有在动的动画满一段时间�
   assert.ok(performance.now() - begun < 400)
 })
 
-// A page that says how long each press was down, in turn, and what was run in it.
-function scrolling(...downs) {
-  const calls = []
-  const driver = {
-    wait: async () => {}, key: async (name, _code, _modifiers, extra) => { calls.push([name, extra.together]) },
-    run: async script => {
-      if (script.startsWith('window.__tap.keyup')) return downs.shift()
-      calls.push([script.includes('scrollTop = window.__tap.top') ? '退回原处' : '记下位置'])
-    },
-  }
-  return { calls, driver }
-}
-
-test('滚动键：按下松开一起发；按住太久的那一下退回原处重按（#840）', async () => {
-  const { calls, driver } = scrolling(130, 6), said = []
-  await pointerSteps(driver).tapToScroll('ArrowDown', 'body', { say: line => said.push(line) })
-  assert.deepEqual(calls, [['记下位置'], ['ArrowDown', true], ['退回原处'], ['记下位置'], ['ArrowDown', true]])
-  assert.match(said.join(), /按住了 130 毫秒/)
+test('等页面静下来：之后还要画过一帧才算，这一帧里又变了就接着等；不画的页面最多多等半秒（#871）', async () => {
+  let p = page({ frame: 150 }), left = false
+  setTimeout(() => { left = true }, 200)
+  assert.equal(await still(p.driver, { quiet: 60 }), true)
+  assert.ok(left, '不能用了的输入框，要到这一帧画完才交出焦点')
+  p = page({ frame: 100 })
+  const begun = performance.now()
+  setTimeout(p.change, 120)
+  assert.equal(await still(p.driver, { quiet: 60 }), true)
+  assert.ok(performance.now() - begun >= 180 && !p.watchers.length)
+  assert.equal(await still(page({ frame: 0, hidden: true }).driver, { quiet: 60 }), true)
 })
 
-test('滚动键：轻按只按一次，滚多远它不看；一直按不轻也只按到上限', async () => {
-  const light = scrolling(6)
-  await pointerSteps(light.driver).tapToScroll('ArrowDown', 'body')
-  assert.deepEqual(light.calls, [['记下位置'], ['ArrowDown', true]])
-  const heavy = scrolling(90, 90, 90, 90, 90)
-  await pointerSteps(heavy.driver).tapToScroll('ArrowDown', 'body', { say: () => {} })
-  assert.equal(heavy.calls.filter(([what]) => what === 'ArrowDown').length, 4)
+// The board zooming: a step at each frame, put in the page a task later.
+test('等页面静下来：画板自己的动画两帧隔得再久，也等它走完才算（#871）', async () => {
+  const p = page({ frame: 90 }), zoom = [106, 160, 190, 200], shown = [100]
+  const step = () => {
+    const next = zoom.shift()
+    setTimeout(() => { shown.push(next); p.change() }, 5)
+    if (zoom.length) p.requestAnimationFrame(step)
+  }
+  p.requestAnimationFrame(step)
+  assert.equal(await still(p.driver, { quiet: 60 }), true)
+  assert.deepEqual(shown, [100, 106, 160, 190, 200])
+
+  const stuck = page({ frame: 650 })
+  let drawn = false
+  stuck.requestAnimationFrame(() => { drawn = true; stuck.frame = 16 })
+  assert.equal(await still(stuck.driver, { quiet: 60 }), true)
+  assert.ok(drawn, '卡了半秒多的那一帧也要等到')
+})
+
+// A page whose scroll goes so far at each tap, in turn, and the last of them ever after.
+function scrolling(...lengths) {
+  let top = 200, taps = 0
+  const driver = {
+    wait: async () => {},
+    key: async (_name, _code, _modifiers, { together }) => {
+      assert.equal(together, true, '按下、松开一起发')
+      top += lengths[Math.min(taps++, lengths.length - 1)]
+    },
+    run: async script => {
+      const put = script.match(/scrollTop = ([\d.]+)\)$/)
+      if (put) top = Number(put[1])
+      return top
+    },
+  }
+  return { driver, seen: () => ({ top, taps }) }
+}
+
+test('滚动键：每次从原处轻按，两次滚得一样远才算；机器忙时多滚的那次不算（#840、#871）', async () => {
+  const said = [], tap = async (...lengths) => {
+    const page = scrolling(...lengths)
+    await pointerSteps(page.driver).tapToScroll('ArrowDown', 'body', { say: line => said.push(line) })
+    return page.seen()
+  }
+  assert.deepEqual(await tap(40, 40), { top: 240, taps: 2 })
+  assert.deepEqual(await tap(40, 39), { top: 239, taps: 2 }, '差一两点算一样')
+  assert.deepEqual(said, [])
+  assert.deepEqual(await tap(68, 40, 40), { top: 240, taps: 3 })
+  assert.deepEqual(await tap(40, 68, 40), { top: 240, taps: 3 })
+  assert.deepEqual(await tap(68, 40, 68, 40), { top: 240, taps: 4 }, '停在两次相同的最近那次上')
+  assert.match(said[0], /ArrowDown .*68、40、40$/)
+})
+
+test('滚动键：自己就滚过头的，次次都过头，照样读得出来；怎么按都不一样远，按到上限为止', async () => {
+  const far = scrolling(80)
+  await pointerSteps(far.driver).tapToScroll('ArrowDown', 'body')
+  assert.deepEqual(far.seen(), { top: 280, taps: 2 })
+  const never = scrolling(90, 85, 80, 75, 70, 65, 60)
+  await pointerSteps(never.driver).tapToScroll('ArrowDown', 'body', { say: () => {} })
+  assert.deepEqual(never.seen(), { top: 265, taps: 6 })
 })
 
 // A page that is told to reload: the telling answers or fails as said, then the new page is ready after `after` asks.
