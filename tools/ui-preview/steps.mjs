@@ -43,6 +43,21 @@ export async function undone(driver, look, { most = 5000, now = Date.now } = {})
   await still(driver)
 }
 
+// The page told to load again, then waited for until `ready` (an expression) holds on the new one. A busy
+// machine can take the old page away before the telling is answered (#840): that answer, and no other
+// failure, is expected to be lost.
+export async function reloaded(driver, ready, { most = 30000, now = Date.now } = {}) {
+  await driver.run('window.__reloading = true; setTimeout(() => location.reload(), 0); true').catch(error => {
+    if (!/Execution context was destroyed/.test(String(error?.message))) throw error
+  })
+  const loaded = `!window.__reloading && Boolean(${ready})`
+  // While the new page is on its way, asking it fails: asked again.
+  for (const until = now() + most; !await driver.run(loaded).catch(() => false); await driver.wait(150)) {
+    if (now() >= until) throw new Error(`页面重新载入后 ${most / 1000} 秒还没好，在等：${ready}`)
+  }
+  await driver.wait(800)
+}
+
 // The middle of what `expression` finds, once it is there: where a pointer goes to press it.
 export const middle = (driver, expression, options) => appeared(driver, () => driver.run(`(e => e && (r => [Math.round(r.x + r.width / 2),
   Math.round(r.y + r.height / 2)])(e.getBoundingClientRect()))(${expression})`), `找不到 ${expression}`, options)
@@ -67,6 +82,27 @@ export function pointerSteps(driver, { key: afterKey = 0, letter: afterLetter = 
   const letter = async (k, modifiers = 0) => {
     await driver.key(k, /\d/.test(k) ? `Digit${k}` : `Key${k.toUpperCase()}`, modifiers, { vk: k.toUpperCase().charCodeAt(0) })
     await settle(afterLetter)
+  }
+  // A key that scrolls (↓) goes on scrolling for as long as it is held down: let go within 50 ms it moves one
+  // step, by 60 to 80 ms already more (measured in a Mac's WebKit, #840). So down and up are sent together,
+  // not one after the other's answer, and the page times how long the key was down: a press that a busy
+  // machine held for longer than a tap is done over from where the scroll was. How far it scrolled is not
+  // looked at, so a key that scrolls too far of itself still reads so. `target` gives the scrolled element.
+  const tapToScroll = async (name, target, { held = 50, tries = 4, say = console.log } = {}) => {
+    const [vk, code] = codes[name]
+    for (let attempt = 1; ; attempt++) {
+      await driver.run(`(() => { const tap = window.__tap = { top: (${target}).scrollTop }
+        for (const type of ['keydown', 'keyup']) addEventListener(type, () => { tap[type] = performance.now() }, { capture: true, once: true }) })()`)
+      await driver.key(name, code, 0, { vk, together: true })
+      const down = await driver.run('window.__tap.keyup - window.__tap.keydown')
+      if (!(down > held) || attempt === tries) break
+      say(`${name} 按住了 ${Math.round(down)} 毫秒，不算轻按，退回原处重按（第 ${attempt + 1} 次）`)
+      // The longer scroll comes to rest first, or it would go on from where it is put back.
+      await driver.wait(600)
+      await driver.run(`void ((${target}).scrollTop = window.__tap.top)`)
+      await driver.wait(300)
+    }
+    await settle(afterKey)
   }
   // A left press at a point, with keys held.
   const choose = async (point, modifiers = 0) => {
@@ -110,5 +146,5 @@ export function pointerSteps(driver, { key: afterKey = 0, letter: afterLetter = 
     }
     await move(away)
   }
-  return { move, key, letter, choose, drag, fixedText, rightClick, start }
+  return { move, key, tapToScroll, letter, choose, drag, fixedText, rightClick, start }
 }

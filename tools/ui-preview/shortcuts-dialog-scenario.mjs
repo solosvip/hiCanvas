@@ -36,7 +36,7 @@ function dialogReading(t) {
 }
 
 export async function readShortcutsDialog(driver, { theme = 'light' } = {}) {
-  const s = menuSteps(driver), r = {}, { key: bare } = pointerSteps(driver)
+  const s = menuSteps(driver), r = {}, { key: bare, tapToScroll } = pointerSteps(driver)
   const toggle = async () => { await bare('/', 1 | 4); await driver.wait(700) }
   const tool = "t => [...document.querySelectorAll('[data-testid^=\"tools.\"][aria-pressed=\"true\"]')].map(e => e.dataset.testid)"
   // How far the body has scrolled, to the nearest 2: WebKit's scroll to a key is animated and comes to
@@ -60,7 +60,9 @@ export async function readShortcutsDialog(driver, { theme = 'light' } = {}) {
   await step('wheel', async () => {
     await driver.cdp('Input.dispatchMouseEvent', { type: 'mouseWheel', x: 720, y: 500, deltaX: 0, deltaY: 200 }); await driver.wait(500)
   })
-  await step('↓', async () => { await s.key('ArrowDown'); await driver.wait(500) })
+  await step('↓', async () => {
+    await tapToScroll('ArrowDown', "document.querySelector('[role=\"dialog\"]').children[1]"); await driver.wait(500)
+  })
   await step('R', () => s.letter('r'))
   await step('⌘⌥/', toggle)
   await step('⌘.', () => s.key('.', 4))

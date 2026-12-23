@@ -3,10 +3,12 @@ import {mountCanvasRenderer,loadGeneratedFrame} from '../../renderer/index.js'
 import {getContentChannel} from '../../content-channel/index.js'
 import {createEmbedGallery} from '../renderer-preview/embed-gallery.js'
 import {runContentEscapes} from './security-escapes.js'
+import {gateWait} from './gate-wait.js'
 
-const until=async predicate=>{const deadline=Date.now()+8000;while(Date.now()<deadline){if(predicate())return;await new Promise(resolve=>setTimeout(resolve,20))}throw new Error('内容安全门禁等待超时')}
 export async function runContentSecurity({scriptUrl,desktop=false}){
   const checks=[],check=(name,value)=>{checks.push({name,pass:!!value});if(!value)throw new Error(name)}
+  // Every wait and how long it took, in ms: what a busy machine does to the gate is read off a passing run.
+  const waits=[],until=async(what,ready,seen)=>{waits.push([what,await gateWait(what,ready,{seen})])}
   if(desktop)check('实际桌面主框架加载了生产preload',typeof hiCanvasDesktop?.skillStatus==='function')
   window.__contentHostSecret='synthetic-parent'
   localStorage.setItem('content-host-secret','synthetic-storage')
@@ -57,7 +59,7 @@ export async function runContentSecurity({scriptUrl,desktop=false}){
   const renderer=mountCanvasRenderer(host,{store:raw,pageId:fixture.viewState.currentPageId,camera:{x:0,y:0,z:.4},loadGeneratedFrame:loadFrame})
   let urls=[]
   try{
-    await until(()=>loaded.size===3)
+    await until('三个内容页载入',()=>loaded.size===3,()=>`载入了 ${loaded.size}/3`)
     const frames=[...host.querySelectorAll('iframe[data-embed-content]')]
     urls=frames.map(frame=>frame.src)
     check('网页、影片及Slides三类已执行脚本并显示',frames.length===3)
@@ -71,11 +73,13 @@ export async function runContentSecurity({scriptUrl,desktop=false}){
     globalThis.fetch=(url,options)=>{if(url==='/api/health')startupRequests++;return originalFetch(url,options)}
     const independent=mountCanvasRenderer(independentHost,{store:raw,pageId:fixture.viewState.currentPageId})
     try{
-      await until(()=>independentHost.querySelectorAll('iframe[src]').length===3&&[...independentHost.querySelectorAll('iframe')].every(frame=>getContentChannel(frame)))
+      await until('独立挂载的三个内容页接上',()=>independentHost.querySelectorAll('iframe[src]').length===3&&
+        [...independentHost.querySelectorAll('iframe')].every(frame=>getContentChannel(frame)),
+        ()=>`有内容地址的 ${independentHost.querySelectorAll('iframe[src]').length}/3`)
       check('独立挂载未传加载器也只经宿主，每页启动信息共用一次',startupRequests===1&&[...independentHost.querySelectorAll('iframe')].every(frame=>!frame.hasAttribute('srcdoc')&&/^[a-f0-9]{48}\.localhost$/.test(new URL(frame.src).hostname)))
     }finally{independent.unmount();independentHost.remove();globalThis.fetch=originalFetch}
     for(const frame of frames)frame.contentWindow.postMessage('security-probe',new URL(frame.src).origin)
-    await until(()=>reports.size===3)
+    await until('内容页回探测结果',()=>reports.size===3,()=>`回了 ${reports.size}/3`)
     for(const result of reports.values()){
       check(result.kind+'：第三来源经典脚本可运行',result.thirdParty)
       check(result.kind+'：内容页没有Node运行权限',result.nodeDisabled)
@@ -83,7 +87,7 @@ export async function runContentSecurity({scriptUrl,desktop=false}){
       for(const name of ['window','storage','sibling','domain'])check(result.kind+'：'+name+'读取／放宽被拒绝',result[name].blocked)
     }
     {
-      await until(()=>frames.every(frame=>!!getContentChannel(frame)))
+      await until('内容页的通道接上',()=>frames.every(frame=>!!getContentChannel(frame)))
       frames[0].contentWindow.postMessage('capture-hold',new URL(frames[0].src).origin)
       const abort=new AbortController(),capture=getContentChannel(frames[0]).request('capture',{width:320,height:180,pixelRatio:1},{signal:abort.signal})
       capture.catch(()=>{})
@@ -93,7 +97,9 @@ export async function runContentSecurity({scriptUrl,desktop=false}){
         // The two others' answers count once they were sent with the capture frame there: one sent before it is a TypeError,
         // not a refusal (#453).
         const settled=()=>[...captureReports.values()].filter(result=>!result.captureFrame).every(result=>result.captureReady)
-        await until(()=>captureReports.size===3&&[...captureReports.values()].some(result=>result.captureFrame)&&settled())
+        await until('截图停在等待点时回话',
+          ()=>captureReports.size===3&&[...captureReports.values()].some(result=>result.captureFrame)&&settled(),
+          ()=>`回了 ${captureReports.size}/3`)
         check('截图停在受控等待点，未释放RAF不能自然完成',[...captureReports.values()].some(result=>result.captureFrame&&result.captureHeld))
         let blocked=false
         try{void frames[0].contentWindow.frames[0].document}catch(error){blocked=error.name==='SecurityError'}
@@ -103,7 +109,8 @@ export async function runContentSecurity({scriptUrl,desktop=false}){
       }finally{clearInterval(poll);abort.abort();await capture.then(()=>check('取消请求必须拒绝',false),error=>check('取消请求明确AbortError',error.name==='AbortError'))}
       captureReports.clear();poll=setInterval(ask,50)
       try{
-        await until(()=>captureReports.size===3&&[...captureReports.values()].every(result=>!result.captureFrame))
+        await until('取消后截图框移除',()=>captureReports.size===3&&[...captureReports.values()].every(result=>!result.captureFrame),
+          ()=>`回了 ${captureReports.size}/3`)
         check('取消截图后中性iframe已全部移除',true)
       }finally{clearInterval(poll);frames[0].contentWindow.postMessage('capture-release',new URL(frames[0].src).origin)}
     }
@@ -119,7 +126,7 @@ export async function runContentSecurity({scriptUrl,desktop=false}){
       try{
         // No iframe sandbox attribute: the resource response must enforce isolation itself.
         direct.src='/assets/direct.'+extension;host.append(direct)
-        await until(()=>result)
+        await until('直接打开 '+extension,()=>result)
         for(const name of ['window','storage','domain'])check('直接打开'+extension+'：'+name+'被响应沙箱拒绝',result[name])
       }finally{direct.remove();removeEventListener('message',receiveDirect)}
     }
@@ -128,7 +135,7 @@ export async function runContentSecurity({scriptUrl,desktop=false}){
     await Promise.all(revocations)
     const output=document.querySelector('#result')
     if(output)output.textContent=JSON.stringify({checks,reports:[...reports.values()]},null,2)
-    return {checks,reports:[...reports.values()],urls,escapes:escapes.observations}
+    return {checks,reports:[...reports.values()],urls,escapes:escapes.observations,waits}
   }finally{
     renderer.unmount();removeEventListener('message',receive);host.remove()
     localStorage.removeItem('content-host-secret');delete window.__contentHostSecret

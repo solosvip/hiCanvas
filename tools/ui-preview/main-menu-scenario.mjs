@@ -1,5 +1,5 @@
 import { measure } from './scenario.mjs'
-import { appeared, centre, pointerSteps, still } from './steps.mjs'
+import { appeared, centre, pointerSteps, reloaded, still } from './steps.mjs'
 
 // The main menu (#457), met the way a person meets it: its button at rest, under the pointer and
 // with its hint; the menu and each of its submenus opened by the pointer with nothing chosen, and
@@ -168,12 +168,7 @@ export function menuSteps(driver) {
   // The board chosen away from the shapes, made dark by ⌘/ for the dark readings, the pointer away.
   const start = async theme => { await steps.start(theme, away); await still(driver) }
   // The page loaded again, until `ready` (an expression) holds.
-  const reload = async ready => {
-    await driver.run('window.__menuReloading = true; setTimeout(() => location.reload(), 0); true')
-    const loaded = `!window.__menuReloading && Boolean(${ready})`
-    for (let i = 0; i < 100 && !(await driver.run(loaded).catch(() => false)); i++) await driver.wait(150)
-    await driver.wait(800)
-  }
+  const reload = ready => reloaded(driver, ready)
   return { read, move, at, click, key, letter, choose, drag, fixedText, closeMenu, openMenu, rest, through, start, reload, centre, away }
 }
 
