@@ -4,6 +4,7 @@ import { mkdir, mkdtemp, readFile, writeFile, rm } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createHash } from 'node:crypto'
+import { mayListen } from './native-lane.mjs'
 import { startInteractionPreview } from './service.mjs'
 import { runWebKitSuite } from './webkit-process.mjs'
 
@@ -19,7 +20,7 @@ export async function launchSlidesBrowser({ manifest, data, signal, writeManifes
 async function run() {
   const root = fileURLToPath(new URL('../../', import.meta.url)), output = join(root, '.scratch/slides-native')
   const port = Number(process.env.HICANVAS_SLIDES_PORT)
-  if (!Number.isInteger(port) || port < 43300 || port > 65535 || port === 43398) throw new Error('先登记白板并指定专用 HICANVAS_SLIDES_PORT，避开43398。')
+  if (!port || !mayListen(port) || port === 43398) throw new Error('先登记白板并指定专用 HICANVAS_SLIDES_PORT，避开43398。')
   await mkdir(output, { recursive: true })
   const run = await mkdtemp(join(output, 'run-')), result = join(run, 'result.json')
   const engine = ['slides-layout.js', 'slides-consistency.js', 'execute.js', 'index.js', 'clipboard/placement.js', 'interaction/frame-interaction.js',

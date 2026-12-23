@@ -61,9 +61,10 @@ jobs:
   # The project guard kit (scripts/check.py, sxx-project-init), line count and width, secrets and
   # kept documents commit by commit since the base, the document map, rule files, hook register,
   # lock contract and its own tests, which is plain Python; and beside it on the same machine
-  # hiCanvas's own rules and the build (#906).
+  # hiCanvas's own rules and the build (#906). The name is the one the lock contract asks for
+  # (scripts/github/main-protection.json).
   rules:
-    name: 护栏、规则与构建
+    name: 护栏
     if: ${{ !inputs.try }}
     runs-on: ubuntu-latest
     timeout-minutes: 5

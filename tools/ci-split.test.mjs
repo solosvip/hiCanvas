@@ -409,6 +409,10 @@ test('真机检查用的端口不在系统自己往外连要用的那一段里�
   const lanes = Array.from({ length: 16 }, (_, i) => firstPort + i)
   assert.ok(lanes.every(mayListen) && mayListen(0) && !mayListen(43218), '预览认这几个端口，不认应用自己的')
   assert.ok(lanes.every(port => port > 1024 && port < (process.platform === 'linux' ? 32768 : 49152)), String(firstPort))
+  // Asked in one place: a check with a range of its own refused the machine's (幻灯片, #906).
+  const checks = new URL('./renderer-preview/', import.meta.url)
+  const own = readdirSync(checks).filter(file => file.endsWith('.mjs') && /\bport < \d{5}/.test(readFileSync(new URL(file, checks), 'utf8')))
+  assert.deepEqual(own, ['native-lane.mjs'])
   if (process.platform !== 'linux') return
   const [low] = readFileSync('/proc/sys/net/ipv4/ip_local_port_range', 'utf8').trim().split(/\s+/).map(Number)
   assert.ok(lanes.every(port => port < low), `这台机器从 ${low} 往上给`)
