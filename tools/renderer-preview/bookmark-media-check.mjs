@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { createHash } from 'node:crypto'
 import assert from 'node:assert/strict'
 import { startInteractionPreview } from './service.mjs'
-import { runWebKitSuite } from './webkit-suite.mjs'
+import { runWebKitSuite } from './webkit-process.mjs'
 
 // In WebKit (#622): the shared suite's bookmark-media walk, in a Node process of its own (webkit-suite.mjs).
 const root = fileURLToPath(new URL('../../', import.meta.url)), base = join(root, '.scratch/bookmark-media-smoke')

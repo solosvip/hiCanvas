@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto'
 import { channel } from 'node:diagnostics_channel'
 import assert from 'node:assert/strict'
 import { startInteractionPreview } from './service.mjs'
-import { runWebKitSuite } from './webkit-suite.mjs'
+import { runWebKitSuite } from './webkit-process.mjs'
 
 const root = fileURLToPath(new URL('../../', import.meta.url))
 

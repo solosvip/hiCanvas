@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { startRendererPreview } from '../renderer-preview.mjs'
 import { partFolder } from './native-part.mjs'
-import { runWebKitSuite } from './webkit-suite.mjs'
+import { runWebKitSuite } from './webkit-process.mjs'
 
 // Words on the board, in WebKit (#622). --format: editing formats, the format bar and links instead
 // of plain editing. --typing: clicks that begin editing, and presses while it lasts. --command: with

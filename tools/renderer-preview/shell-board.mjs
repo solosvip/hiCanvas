@@ -1,10 +1,8 @@
 import { mkdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { createServer } from 'vite'
 import { drawOnBoard } from './board-draw.mjs'
-import { previewCacheDir } from './native-lane.mjs'
-import { bundledPage } from '../page-bundle.mjs'
+import { startAppPage } from '../page-server.mjs'
 import { makeApp, openShell, shellRecord } from '../shell-control.mjs'
 import { canvasDeepLink } from '../../mcp/connection.mjs'
 import { workspaceIdentity } from '../../server/workspace-identity.mjs'
@@ -16,8 +14,8 @@ const LOOK = 25
 // two squares on it, a (100, 100) and b (400, 120), each 100 by 80, served as `npm run dev` serves it on
 // a port of its own, and the development shell opened on its hicanvas: link as the system hands one to
 // the app, in 简体中文 whatever the computer's language (#548). `name` is the check's folder in .scratch
-// and `run` the run's own in it, emptied each time; `plugins` go to the board's server.
-export async function shellBoard({ name, run, port, title, plugins = [] }) {
+// and `run` the run's own in it, emptied each time; `first` is the board's server's (../page-server.mjs).
+export async function shellBoard({ name, run, port, title, first }) {
   if (process.platform !== 'darwin') throw new Error('外壳检查只在 Mac 上跑（Swift 外壳只有 Mac 版）。')
   const root = fileURLToPath(new URL('../../', import.meta.url))
   const output = join(root, '.scratch', name, run)
@@ -30,23 +28,19 @@ export async function shellBoard({ name, run, port, title, plugins = [] }) {
   const environment = {
     HICANVAS_DESKTOP_CONFIG_DIR, HICANVAS_PROJECT_DIR, HICANVAS_CANVAS_DIR, HICANVAS_SETTINGS_DIR, HICANVAS_URL: url, HICANVAS_SKILL_HOME: skillHome,
   }
-  // Meanwhile the board's server starts. What goes wrong with it is said when the app is opened.
+  // Packed while the board's server starts. What goes wrong with it is said when the app is opened.
   const app = join(output, 'hiCanvas.app'), packed = makeApp({ app, environment }).catch(error => error)
-  const server = await createServer({
-    root, configFile: join(root, 'vite.config.js'), cacheDir: previewCacheDir(root, name), logLevel: 'warn',
-    server: { port, strictPort: true, hmr: false, watch: null }, plugins: [bundledPage(root), ...plugins],
-  })
   const record = shellRecord(), loaded = new Set()
-  let told = 0
+  let server = null, told = 0
   const it = { output, url, skills, shell: null, board: null }
   it.finish = async () => {
     it.shell?.kill()
-    await server.close()
+    await server?.close()
     if (record) { record.write([...loaded]); await record.settled() }
     rmSync(app, { recursive: true, force: true })
   }
   try {
-    await server.listen()
+    server = await startAppPage({ root, port, first })
     it.api = async (path, method = 'GET', body) => (await fetch(url + path, {
       method, headers: { 'x-hicanvas-client': '1', 'content-type': 'application/json' }, body: body && JSON.stringify(body),
     })).json()
@@ -104,8 +98,8 @@ export async function shellBoard({ name, run, port, title, plugins = [] }) {
       throw new Error(`等不到：${what}（最后读到 ${last}）\n${JSON.stringify(it.shell?.events)}\n${it.shell?.said() ?? ''}`)
     }
   }
-  // The scripts the page loaded (the styles Vite serves as modules among them), for the record
-  // (tools/shell-control.mjs shellRecord).
+  // The scripts the page loaded, for the record (tools/shell-control.mjs shellRecord); those of its bundle the server
+  // has noted itself (tools/page-bundle.mjs).
   it.noteScripts = async () => {
     const urls = await it.shell.evaluate(`return performance.getEntriesByType('resource')
       .filter(entry => entry.initiatorType === 'script').map(entry => entry.name)`)

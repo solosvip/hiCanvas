@@ -28,18 +28,18 @@ export const englishParts = Object.freeze({
   ...narrow,
 })
 export const englishTheme = id => englishParts[id]?.theme
-// Seconds each takes on GitHub's Linux with three checks at once, its page's opening with them, measured 2026-12-23
-// (#886); a new one counts as 15 until it is.
+// Seconds each takes on GitHub's Linux with four other checks beside it, its page's opening with them, measured 2026-12-23
+// (#906); a new one counts as 15 until it is.
 const seconds = {
-  'narrow-620-2': 19, navigation: 19, 'narrow-820-4': 18, 'narrow-1000-2': 17, 'toolbar-moved': 17, 'link-dialog': 16, 'narrow-1000-1': 16,
-  'narrow-1000-3': 16, 'narrow-1000-4': 16, 'narrow-560-2': 16, 'narrow-560-4': 16, 'narrow-820-2': 16, 'quick-actions': 16, 'film-bar': 15,
-  'narrow-560-1': 15, 'narrow-560-3': 15, 'narrow-820-1': 15, 'page-toolbar-annotations': 15, 'slides-show': 15, 'slides-toolbar-notes': 15,
-  'narrow-620-1': 14, 'narrow-620-3': 14, 'narrow-820-3': 14, 'image-toolbar-crop': 13, 'preferences-choices': 13, 'preferences-remembered': 13,
-  'style-panel-note': 13, 'draft-panel': 12, 'film-panel': 12, 'narrow-620-4': 12, 'page-toolbar-web': 12, 'slides-panel': 12,
-  'context-menu-menus': 11, 'context-menu-rows': 11, 'embed-dialog': 11, 'image-toolbar-handed': 11, 'main-menu-several': 11, 'main-menu-texts': 11,
-  'slides-toolbar-exports': 11, 'style-panel-chosen': 11, 'generation-panel': 10, 'main-menu-emptied': 10, 'screen-reader': 10, 'video-toolbar': 10,
-  'host-dialogs': 9, 'image-toolbar-words': 9, 'page-toolbar-editing': 9, 'preferences-switches': 9, 'context-menu-locked': 8, 'main-menu-rows': 8,
-  'preferences-focus': 8, 'style-panel-tools': 8, 'host-menu': 7, 'page-toolbar-film': 7, 'shortcuts-dialog': 7, 'toolbar-bar': 7,
+  'link-dialog': 29, navigation: 29, 'narrow-1000-1': 26, 'narrow-820-2': 26, 'quick-actions': 26, 'narrow-820-1': 25, 'narrow-820-4': 25,
+  'slides-toolbar-notes': 24, 'narrow-820-3': 22, 'slides-show': 22, 'narrow-560-3': 21, 'narrow-620-4': 21, 'page-toolbar-annotations': 21,
+  'toolbar-moved': 21, 'narrow-1000-3': 20, 'narrow-1000-4': 20, 'narrow-560-4': 20, 'narrow-620-2': 20, 'style-panel-note': 20, 'embed-dialog': 19,
+  'narrow-620-3': 19, 'preferences-choices': 19, 'film-bar': 18, 'narrow-1000-2': 18, 'narrow-620-1': 18, 'style-panel-chosen': 18,
+  'narrow-560-1': 17, 'narrow-560-2': 16, 'page-toolbar-editing': 16, 'image-toolbar-words': 14, 'main-menu-emptied': 14, 'page-toolbar-web': 14,
+  'preferences-remembered': 14, 'style-panel-tools': 14, 'image-toolbar-handed': 13, 'main-menu-rows': 13, 'preferences-switches': 13,
+  'screen-reader': 13, 'shortcuts-dialog': 13, 'context-menu-rows': 12, 'page-toolbar-film': 12, 'slides-panel': 12, 'film-panel': 11,
+  'video-toolbar': 11, 'context-menu-locked': 10, 'main-menu-several': 10, 'preferences-focus': 10, 'slides-toolbar-exports': 10, 'draft-panel': 9,
+  'main-menu-texts': 9, 'toolbar-bar': 9, 'host-menu': 8,
 }
 const pieces = () => Object.keys(englishParts).map(id => ({ id, seconds: seconds[id] ?? 15 }))
 

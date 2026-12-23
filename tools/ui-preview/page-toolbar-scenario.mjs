@@ -98,15 +98,15 @@ export async function readPageToolbar(driver, { theme = 'light', stage }) {
       [...document.querySelectorAll('[role="menuitem"]')].find(e => e.textContent === ${JSON.stringify(words)}))`), `菜单里没有「${words}」`)
   // A format chosen from the menu: how 导出 goes on (each change, until it is as it was or 15 s: a
   // picture of a page takes seconds on a busy Mac, and 导出完成 stays a while after), and the files
-  // handed.
-  const exported = async words => {
+  // handed. One that is over `at once` may be met still on its way or not, by chance: left out.
+  const exported = async (words, { atOnce = true } = {}) => {
     await pressExport()
     const at = await rowAt(words)
     await driver.mouse('mouseMoved', ...at); await driver.click(...at)
     const seen = []
     for (const end = Date.now() + 15000; Date.now() < end;) {
-      const now = await button()
-      if (JSON.stringify(seen.at(-1)) !== JSON.stringify(now)) seen.push(now)
+      const now = await button(), passing = atOnce && now?.status === 'sending'
+      if (!passing && JSON.stringify(seen.at(-1)) !== JSON.stringify(now)) seen.push(now)
       if (seen.length > 1 && now?.status === 'idle' || now?.status === 'error') break
       await driver.wait(50)
     }
@@ -148,7 +148,7 @@ async function readWebPage(r, driver, { read, steps, key, choose, page, button, 
   // 导出为 HTML, then 导出为图片.
   await choose(web); await steps.move(away); await still(driver)
   r.html = await exported('导出为 HTML')
-  r.image = await exported('导出为图片')
+  r.image = await exported('导出为图片', { atOnce: false })
 }
 
 async function readFilm(r, driver, { read, steps, choose, page, button, menu, pressExport, exported }) {

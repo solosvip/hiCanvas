@@ -16,7 +16,10 @@ import { holdMachine, localConfig, whileLocked } from './native-lease.mjs'
 import { coverageStore, fingerprint, keepRecord, markFull, readCoverage, recordingEnv, recordPath } from './native-coverage.mjs'
 import { recordSlot, saveRecord, snapshot } from './native-coverage.mjs'
 import { selectChecks } from './native-select.mjs'
+import { selectLater } from './native-later.mjs'
 import { cloudRules } from './native-select-rules.mjs'
+import { haveCommits } from './record-commits.mjs'
+import { firstPort } from './renderer-preview/native-lane.mjs'
 import { sectionsOf, shareSeconds } from './renderer-preview/smoke-sections.mjs'
 import { runQueue } from './work-queue.mjs'
 import { portVariable, readingParts } from './ui-preview/readings-parts.mjs'
@@ -72,8 +75,9 @@ const placeOf = id => Object.keys(places).find(where => places[where].includes(i
 const swift = places.shell
 // Of those on Linux, these run on a Mac as well, under a name of their own, once a change is merged (#883): they lay
 // words out, and only there with the fonts people see, or hold pixels to a Mac's (outlines, details, #893; controls, how
-// WebKit draws a control nobody styled, #772). Main's round sees to it; no pull request waits for a Mac's time. In fewer
-// shares where they can be: two run at a time there, and each takes its time to start.
+// WebKit draws a control nobody styled, #772). Main's round sees to it; no pull request waits for a Mac's time. Of them
+// it runs those the change reaches, all once a day (--later, #906). In fewer shares where they can be: two run at a time
+// there, and each takes its time to start.
 const onMacToo = checks => [
   ...checks.filter(([id]) => id === 'controls'), ...readingNames.map(reading), ...shares('english-layout', 14), ...shares('renderer-smoke', 6),
   ...shares('text', 2), ...shares('outlines', 3), ...shares('details', 2), ...shares('export', 2), ...shares('flatten', 2),
@@ -94,8 +98,8 @@ const listed = [
   ...shares('clipboard', 3), ...shares('control-clipboard', 3), ['record-conflicts'], ...shares('resource-conflicts', 3), ...readings,
   // One for each of the shell's machines, their parts about as long together (NATIVE-CASE shell in the logs): the app is
   // opened once for all of a machine's, which takes some seven seconds with the board's server (#884).
-  ['shell', 'shell', ['window', 'late', 'unsaved']], ['shell-keys', 'shell', ['panels', 'keys', 'sharp']],
-  ['shell-video', 'shell', ['paused', 'playing']], ['shell-saving', 'shell', ['frames', 'paste', 'saving']],
+  ['shell', 'shell', ['window', 'unsaved']], ['shell-keys', 'shell', ['panels', 'keys', 'sharp']],
+  ['shell-video', 'shell', ['frames', 'paused', 'playing']], ['shell-saving', 'shell', ['paste', 'late', 'saving']],
   ...shares('renderer-smoke', 14), ...english,
 ]
 const native = ([id, file = id, args = [], part]) => ({ id, file, args, part, where: placeOf(id), browser: swift.includes(id) ? 'swift' : 'webkit' })
@@ -118,8 +122,9 @@ const source = () => {
   return `工作区 ${basename(root)}，分支 ${git(['rev-parse', '--abbrev-ref', 'HEAD'])}，提交 ${git(['rev-parse', '--short', 'HEAD'])}`
 }
 const logs = join(root, '.scratch/native-checks')
-// The pages the checks open, each bundled by the first that opens it (page-bundle.mjs); made anew by every run.
-const bundles = join(logs, 'bundles')
+// The pages the checks open, each bundled by the first that opens it (page-bundle.mjs); made anew by every run, but for
+// those a cloud machine made of this very code while it was being set up (bundle-ahead.mjs, #906).
+const ahead = process.env.HICANVAS_PAGE_BUNDLES, bundles = ahead || join(logs, 'bundles')
 // The last lines of a failed check's output, without terminal colours.
 const tail = id => readFileSync(join(logs, `${id}.log`), 'utf8').replace(/\x1b\[[0-9;]*m/g, '').trimEnd().split('\n').slice(-12).map(line => `    ${line.slice(0, 300)}`).join('\n')
 
@@ -135,9 +140,10 @@ const valued = {
   '--only': '名字,名字：只跑这几项（不按改动挑）',
   '--shard': '第几份/共几份：云端分机器时跑自己那份',
   '--lanes': '几路：同时跑几项',
-  '--port': '端口：各路从这个端口往上用（默认 43400）',
+  '--port': `端口：各路从这个端口往上用（默认 ${firstPort}）`,
   '--select': '记录的文件夹：云端按 main 的执行记录挑检查',
   '--record': '记录的文件夹：边跑边记执行了哪些代码，存到这里',
+  '--later': '记录的文件夹：合并后在 GitHub 的 Mac 上再看一遍的，只跑改动碰得到的和一天没跑过的',
 }
 const flags = {
   '--all': '本机不按改动挑，全跑',
@@ -324,15 +330,24 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   }
   if (!option('--where') && whereGiven() === 'local') console.log('本机默认只跑上不了云端的几项，按改动挑（全跑加 --all）。')
   if ((cloud || store && whereGiven() === 'local' && !option('--shard')) && !option('--only') && !process.argv.includes('--all')) {
+    if (cloud) await haveCommits(root, cloud, checks.map(check => check.id))
     const { ids, lines, held } = selectChecks(root, cloud ?? store, checks, cloud ? { rules: cloudRules } : {})
     console.log(`按改动挑${cloud ? '云端' : '本机'}真机检查（--all 全跑）：\n${lines.map(line => `  ${line}`).join('\n')}\n要跑：${ids.length ? ids.join('、') : '不用跑'}\n`)
     checks = checks.filter(check => ids.includes(check.id))
     if (!cloud && slot && !listing) keepHeld(store, slot, held)
   }
+  // After a merge, of those a Mac goes through a second time (#906).
+  if (option('--later')) {
+    const pieces = check => timedShares[check.file]?.pieces(...check.part.split('/').map(Number)) ?? null, later = checks.filter(check => check.merged)
+    await haveCommits(root, option('--later'), nativeChecks.filter(check => !check.merged).map(check => check.id))
+    const { ids, lines } = selectLater(root, option('--later'), later, nativeChecks, { rules: cloudRules, pieces })
+    console.log(`合并后在 GitHub 的 Mac 上再看一遍的：\n${lines.map(line => `  ${line}`).join('\n')}\n`)
+    checks = checks.filter(check => !check.merged || ids.includes(check.id))
+  }
   if (process.argv.includes('--browsers')) { console.log(browsersFor(checks).join(' ')); process.exit(0) }
   if (listing || !checks.length) { console.log(checks.map(check => check.id).join(' ')); process.exit(0) }
   const full = localChecks.length > 0 && localChecks.every(check => checks.includes(check))
-  const base = Number(option('--port') || 43400), count = laneCount(checks, { lanes: option('--lanes'), shard: option('--shard') })
+  const base = Number(option('--port') || firstPort), count = laneCount(checks, { lanes: option('--lanes'), shard: option('--shard') })
   if (!(Number.isInteger(count) && count >= 1)) throw new Error('--lanes 写成同时跑几路，比如 4。')
   const times = checkTimes(), order = queueOrder(checks, times), used = Math.min(count, checks.length)
   // Off the cloud the run queues on this machine's whiteboard first and lets it go however
@@ -360,7 +375,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     child.once('error', error => resolve(`清理主目录 .scratch 没跑成：${error.message}`)); child.once('close', code => resolve(`${Buffer.concat(out).toString().trim()}${code ? `\n清理主目录 .scratch 出错（退出码 ${code}），这次没清完。` : ''}`))
   }) : null
   const started = performance.now(), results = []
-  rmSync(bundles, { recursive: true, force: true })
+  if (!ahead) rmSync(bundles, { recursive: true, force: true })
   mkdirSync(bundles, { recursive: true })
   await runQueue(order, used, async (check, i) => {
     const port = String(base + i)

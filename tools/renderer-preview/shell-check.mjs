@@ -46,7 +46,7 @@ if (!process.env.GITHUB_ACTIONS && chosen.some(name => parts[name].seen)) {
 
 const seconds = since => Math.round((performance.now() - since) / 100) / 10
 const saves = awkwardSaves(), port = Number(process.env.HICANVAS_SHELL_PORT || 43472), report = {}
-const it = await shellBoard({ name: 'shell-check', run: chosen.join('-'), port, title: '合成外壳检查', plugins: [saves.plugin] })
+const it = await shellBoard({ name: 'shell-check', run: chosen.join('-'), port, title: '合成外壳检查', first: saves.first })
 console.log(`NATIVE-CASE shell 服务和画板备好 ${seconds(0)} 秒`)
 try {
   for (const name of chosen) {
