@@ -34,7 +34,7 @@ test('WebKit 自带的视频控件不接空格：按一下播放，再按一下�
   assert.equal(video.paused, true)
 })
 
-test('Chromium 的控件自己接了空格，就不再多切一次（Electron 照旧）', () => {
+test('Chromium 的控件自己接了空格，就不再多切一次（在 Chrome 里打开画板时）', () => {
   const video = new Video(true), after = later()
   playOnSpace(video, after.put)
   video.press(); after.run()

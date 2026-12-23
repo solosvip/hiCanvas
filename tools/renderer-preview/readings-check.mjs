@@ -1,11 +1,11 @@
 import '../test-sandbox.mjs'
-import { access, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
-import { constants } from 'node:fs'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createServer } from 'vite'
 import { previewCacheDir } from './native-lane.mjs'
 import { runWalk } from './ui-walk.mjs'
+import { describe } from '../ui-preview/webkit-differences.mjs'
 import { boardApi, readingBoard } from './readings-boards.mjs'
 import { portVariable, readingParts } from '../ui-preview/readings-parts.mjs'
 
@@ -17,9 +17,7 @@ import { portVariable, readingParts } from '../ui-preview/readings-parts.mjs'
 const name = process.argv[2], part = readingParts[name]
 if (!part) throw new Error(`不认识的界面部分：${name}。`)
 const root = fileURLToPath(new URL('../../', import.meta.url)), output = join(root, `.scratch/${name}-check`)
-const executable = process.env.HICANVAS_TEST_ELECTRON
-if (!executable) throw new Error('先设置 HICANVAS_TEST_ELECTRON，复用已有 Electron。')
-await access(executable, constants.X_OK); await mkdir(output, { recursive: true })
+await mkdir(output, { recursive: true })
 const run = await mkdtemp(join(output, 'run-')), report = join(output, 'result.json')
 const server = await createServer({
   root, configFile: join(root, 'vite.config.js'), cacheDir: previewCacheDir(root, name), logLevel: 'warn',
@@ -32,10 +30,9 @@ try {
   const boards = { light: await board(`${part.name}检查（浅色）`), dark: await board(`${part.name}检查（深色）`) }
   const manifest = join(run, 'manifest.json')
   await writeFile(manifest, JSON.stringify({ walk: 'readings', part: name, base, boards, profile: join(run, 'profile'), result: report }))
-  const code = await runWalk(manifest, { electron: executable, timeout: 240000, late: `${name} 离屏验证超时。` })
+  const code = await runWalk(manifest, { timeout: 240000, late: `${name} 离屏验证超时。` })
   const result = await readFile(report, 'utf8').then(text => JSON.parse(text)).catch(() => ({ error: `退出码 ${code}，没有写出结果。` }))
-  const differ = Object.entries(result.themes ?? {}).flatMap(([theme, { differences }]) =>
-    differences.map(d => `${theme}${d.path}: ${JSON.stringify(d.actual)} ≠ 旧版 ${JSON.stringify(d.expected)}`))
+  const differ = Object.entries(result.themes ?? {}).flatMap(([theme, { differences }]) => differences.map(d => describe(theme, d)))
   const problems = [result.error, ...(result.refused ?? []), ...differ].filter(Boolean)
   if (code !== 0) throw new Error(`${part.name}和旧版不一致，见 .scratch/${name}-check/result.json：\n${problems.join('\n')}`)
   console.log(`${part.name}和旧版一致：浅色、深色各走一遍同样的步骤，读数全部相等（有意不比的见 readings-parts.mjs）。`)

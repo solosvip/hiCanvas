@@ -31,7 +31,7 @@ const svg = (richText, rest) => renderToStaticMarkup(createElement('svg', null, 
 const count = (markup, pattern) => (markup.match(pattern) || []).length
 const tags = (markup, name) => [...markup.matchAll(new RegExp(`<${name}\\b[^>]*>`, 'g'))].map(([tag]) => tag)
 const value = (tag, name) => Number(tag.match(new RegExp(`\\s${name}="([^"]*)"`))[1])
-// Electron's pages until it goes: the same layout with Chromium's placement (#709).
+// A board opened in Chrome: the same layout with Chromium's placement (#709).
 const inChromium = run => { prepareNodeTextLayout({ engine: 'chromium' }); try { return run() } finally { prepareNodeTextLayout({ engine: 'webkit' }) } }
 
 test('画面与导出都不产生可点击的链接，也不写出链接地址', () => {
@@ -60,7 +60,8 @@ test('普通从左到右的行由浏览器连续排字，带右到左文字的�
   const plain = page(doc(p(t('abc '), t('def', 'bold'))))
   assert.equal(count(plain, /position:absolute/g), 1); assert.doesNotMatch(plain, /bidi-override/)
   const mixed = page(doc(p(t('abc שלום '), t('סוף', 'highlight')))), groups = tags(mixed, 'span').filter(tag => tag.includes('bidi-override'))
-  assert.deepEqual(groups.map(tag => tag.match(/direction:(\w+)/)[1]), ['ltr', 'rtl'])
+  // The space before the marked word is an element of its own.
+  assert.deepEqual(groups.map(tag => tag.match(/direction:(\w+)/)[1]), ['ltr', 'rtl', 'rtl'])
   assert.equal(count(mixed, /data-text-highlight/g), 1); assert.equal(count(mixed, /background:/g), 1)
   // 希伯来片段不做字偶距，其余照常。
   assert.equal(count(mixed, /font-kerning:none/g), 2)
@@ -145,12 +146,19 @@ test('导出的高亮落在画面画它的像素上，移动文字时基线、�
 })
 
 test('带行内代码的文字导出时一并内联等宽字体，没有代码的不内联', async () => {
-  const load = async (...marks) => {
-    const { snapshot } = executeCanvasCommands(createCanvasSnapshot(), [{ type: 'create_shape', id: 'shape:t', shapeType: 'text', text: 'abc', props: { font: 'sans' } }])
-    snapshot.store['shape:t'].props.richText = doc(p(t('a '), t('b', ...marks)))
+  const load = async (mark, font = 'sans') => {
+    const text = { type: 'create_shape', id: 'shape:t', shapeType: 'text', text: 'abc', props: { font } }
+    const { snapshot } = executeCanvasCommands(createCanvasSnapshot(), [text])
+    snapshot.store['shape:t'].props.richText = doc(p(t('a '), t('b', mark)))
     return new TextDecoder().decode((await renderCanvasExport(snapshot, { format: 'svg', readAsset: async url => ({ bytes: new Uint8Array(await readFile(url)), type: 'font/woff2' }) })).bytes)
   }
   assert.match(await load('code'), /@font-face\{font-family:"hiCanvas Mono"/)
+  // The hand-drawn faces carry their own weight, as the page registers them.
+  const drawn = [...(await load('bold', 'draw')).matchAll(/"hiCanvas Draw";font-weight:(\d+)/g)].map(match => match[1])
+  assert.deepEqual(drawn.sort(), ['598', '608', '780', '794'])
+  // And the picture names the system's Hebrew and Arabic beside them, only where that font is used.
+  assert.equal((await load('bold', 'draw')).match(/"hiCanvas Draw System";[^}]*src:local\("[A-Za-z-]+"\);unicode-range:U\+/g).length, 4)
+  assert.doesNotMatch(await load('bold'), /"hiCanvas Draw System"/)
   assert.doesNotMatch(await load('bold'), /hiCanvas Mono/)
 })
 
@@ -169,4 +177,7 @@ test('编辑样式与排版用同一组比例：标题、列表缩进、代码�
   assert.match(textEditingStyle, /code \{[^}]*font-size: inherit;[^}]*line-height: 0;/)
   assert.match(textEditingStyle, /mark \{[^}]*var\(--color-text-highlight\)/)
   assert.match(textEditingStyle, / a \{ color: var\(--color-text-link\); text-decoration: underline; \}/)
+  // WebKit sets a list's bullet on the side its first line begins: a Hebrew one stood at the far
+  // right while it was edited, and at the left on the board. Now that line is an empty one (#709).
+  assert.match(textEditingStyle, / li::before \{ content: '\\a0'; display: block; height: var\(--spacing-none\); pointer-events: none; \}/)
 })

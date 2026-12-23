@@ -1,0 +1,28 @@
+{
+  "groups": [
+    {
+      "why": "链接框里输入框的字有意挪半个像素，让它落在旧版的位置（#708，用户选定）",
+      "both": {
+        "/looks/input/2/padding": "0px 12px 1px 11.5px"
+      }
+    },
+    {
+      "why": "字宽、行高：位置和大小差 1 像素以内",
+      "batch": true,
+      "both": {
+        "/looks/buttons/0/0/1": 136.5,
+        "/looks/buttons/1/0/1": 136.5,
+        "/looks/close/0": 0.5,
+        "/looks/close/1": -0.5,
+        "/looks/closeIcon/0": -12,
+        "/looks/closeIcon/1": 12,
+        "/looks/header/1": -0.5,
+        "/looks/input/0/0": 48.0156,
+        "/looks/input/0/2": 239.9844,
+        "/looks/label/0/1": 66,
+        "/looks/title/1": 11,
+        "/looks/top": 362
+      }
+    }
+  ]
+}

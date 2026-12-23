@@ -1,12 +1,12 @@
 #!/usr/bin/env node
-// Native checks: offscreen Electron driven with real input events.
+// Native checks: pages in WebKit, and the Swift shell itself, driven with real input events.
 // Most run on GitHub's Linux machines and a few on its Macs (#369), split over several with
 // --where linux --shard 2/4 and balanced by the times measured there in
 // tools/native-check-times.json; the rest pass on neither and run on the Mac that does the
 // work (#316, #368), several at once, longest first by tools/native-local-times.json.
 // While working, --only runs the few a change touches. Each check's output and evidence stay under
 // .scratch/native-checks and its own .scratch folder; only the results are printed.
-import { execFileSync, spawn } from 'node:child_process'
+import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { appendFileSync, createWriteStream, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { availableParallelism } from 'node:os'
 import { basename, join, relative } from 'node:path'
@@ -17,7 +17,6 @@ import { coverageStore, fingerprint, keepRecord, markFull, readCoverage, recordi
 import { recordSlot, saveRecord, snapshot } from './native-coverage.mjs'
 import { selectChecks } from './native-select.mjs'
 import { cloudRules } from './native-select-rules.mjs'
-import { allowedRetries, retriesIn } from './renderer-preview/capture-retry.mjs'
 import { sectionsOf, shareSeconds } from './renderer-preview/smoke-sections.mjs'
 import { runQueue } from './work-queue.mjs'
 import { portVariable, readingParts } from './ui-preview/readings-parts.mjs'
@@ -29,49 +28,43 @@ const root = fileURLToPath(new URL('../', import.meta.url))
 
 // [id, check file in tools/renderer-preview, arguments, which share of it]; renderer-smoke
 // is the browser regression. Where each runs: on GitHub's Linux machines unless named here.
-// On GitHub's Macs those whose corners read otherwise on Linux; on the Mac that does the
-// work those whose text, pixels or timing differ on both (tried 2026-12-03, #368, #369).
-// clip-visibility is not here: it
-// compares with a copy from before its fix that is kept only locally, a one-time
-// red-green proof rather than a regression.
+// On GitHub's Macs those that need a Mac's WebKit or fonts (#368, #369, #716; the machine made to be
+// in Chinese and to have the PingFang every Mac installs with its system, #754). None is left for the
+// Mac that does the work; a check that passes nowhere in the cloud goes in `local`.
 // The browser regression in shares about as long as its longest section (#368), by the
-// times in tools/renderer-preview/smoke-sections.mjs. The Mac's CPU is full while the local
-// checks run, so more shares only add their start-up: with the queue 6 kept every lane busy.
+// times in tools/renderer-preview/smoke-sections.mjs.
 const smokeShares = 6
 const smokeIds = Array.from({ length: smokeShares }, (_, i) => `renderer-smoke-${i + 1}`)
 // The interface in English with nothing cut off or sticking out (#539), every part walked by its
-// own steps: on the Mac, where its fonts are, in shares as long as its longest part; in WebKit (#622).
+// own steps: on a Mac, where its fonts are, in shares as long as its longest part; in WebKit (#622).
 const englishShares = 6
 const englishIds = Array.from({ length: englishShares }, (_, i) => `english-layout-${i + 1}`)
 // ui-kit, toolbar, navigation, quick-actions, main-menu, preferences, shortcuts-dialog, context-menu,
 // style-panel, image-toolbar, video-toolbar, page-toolbar, slides-toolbar, link-dialog, film-bar,
 // generation-panel, screen-reader, host-menu, slides-show, draft-panel, film-panel, slides-panel and embed-dialog compare
 // the interface with readings of the old one taken on this Mac, text widths included, so they run where its fonts are
-// (#437, #438, #442, #439, #457, #458, #459, #440, #441, #443, #510, #447, #498, #446), in Electron: WebKit lays words
-// out up to a few pixels apart, which the user is to see first (#622, #623). shell and shell-input
-// start the Swift shell itself (#621), which only a Mac runs and only the Mac that does the work builds now.
+// (#437, #438, #442, #439, #457, #458, #459, #440, #441, #443, #510, #447, #498, #446), in WebKit, with what WebKit
+// reads otherwise listed path by path (tools/ui-preview/webkit-differences/, #716). shell and shell-input
+// start the Swift shell itself (#621), which only a Mac runs: on one of GitHub's by themselves, one after the
+// other, its screen made big enough for the window (tools/cloud-screen.swift, #733). They time frames and clicks,
+// and beside another check on that machine they fail now and then.
 // video-frames runs on the Macs: the first frame is missing only in a Mac's WebKit (#661); video too, as it
-// clicks the video's own controls where WebKit puts them on the Mac (#622).
-// outlines-1～3 read the canvas's pixels as the system draws them in a Mac's WebKit (#622, #623).
+// clicks the video's own controls where WebKit puts them on the Mac (#622). film-export too: only a Mac's WebKit
+// has the H.264 and AAC encoders the export needs, as the app's (#728).
+// outlines-1～3 and details read the canvas's pixels as the system draws them in a Mac's WebKit (#622, #623).
+// renderer-smoke, text and english-layout lay words out with a Mac's fonts in its WebKit (#733).
 const places = {
-  mac: ['outlines-1', 'outlines-2', 'outlines-3', 'video', 'video-frames'],
-  local: ['text', 'details', 'ui-kit', 'toolbar', 'navigation', 'quick-actions', 'main-menu', 'preferences', 'shortcuts-dialog', 'context-menu',
-    'style-panel', 'image-toolbar', 'video-toolbar', 'page-toolbar', 'slides-toolbar', 'link-dialog', 'film-bar', 'generation-panel',
-    'screen-reader', 'host-menu', 'slides-show', 'draft-panel', 'film-panel', 'slides-panel', 'embed-dialog', ...smokeIds, ...englishIds,
-    'shell', 'shell-input'],
+  mac: ['outlines-1', 'outlines-2', 'outlines-3', 'video', 'video-frames', 'details', 'film-export', 'text', ...smokeIds, ...englishIds,
+    'ui-kit', 'toolbar', 'navigation', 'quick-actions', 'main-menu', 'preferences', 'shortcuts-dialog', 'context-menu', 'style-panel', 'image-toolbar',
+    'video-toolbar', 'page-toolbar', 'slides-toolbar', 'link-dialog', 'film-bar', 'generation-panel', 'screen-reader', 'host-menu', 'slides-show',
+    'draft-panel', 'film-panel', 'slides-panel', 'embed-dialog'],
+  local: [],
+  shell: ['shell', 'shell-input'],
 }
 const placeOf = id => Object.keys(places).find(where => places[where].includes(id)) ?? 'linux'
-// The page each opens: Electron's, or WebKit's for those moved to it (#618, ADR 0025; the rest
-// follow in #622), or the Swift shell's own (#621), which needs no browser. The cloud installs only
-// what a machine's checks need (--browsers).
-const webkit = ['host', 'frame', 'eraser', 'actions', 'snapping', 'note', 'laser', 'theme', 'selection-semantics-1', 'selection-semantics-2',
-  'connection-1', 'connection-2', 'connection-3', 'connection-4', 'draw', 'command-1', 'command-2', 'command-3', 'command-4',
-  ...[1, 2, 3, 4, 5, 6, 7].map(part => `typing-${part}`), 'focus-1', 'focus-2', 'minimap', 'copy-image', 'print', 'clipboard', 'control-clipboard',
-  'shape-links', 'record-conflicts', 'resource-conflicts',
-  'embeds', 'bookmark-media', 'annotation', 'slides', 'recorder', 'image', 'video', 'video-frames', 'outlines-1', 'outlines-2', 'outlines-3', 'details',
-  ...englishIds]
+// What each opens: a page in Playwright's WebKit (#618, ADR 0025), or the Swift shell itself (#621), which
+// needs no browser. The cloud installs only what a machine's checks need (--browsers).
 const swift = ['shell', 'shell-input']
-const browserOf = id => webkit.includes(id) ? 'webkit' : swift.includes(id) ? 'swift' : 'electron'
 export const nativeChecks = [
   ['selection-semantics-1', 'selection-semantics', [], '1/2'], ['selection-semantics-2', 'selection-semantics', [], '2/2'], ['outlines-1', 'outlines', [], '1/3'], ['outlines-2', 'outlines', [], '2/3'], ['outlines-3', 'outlines', [], '3/3'], ['details'], ['theme'], ['image', 'image', ['--port']],
   ['text'], ['text-format', 'text', ['--format']], ...[1, 2, 3, 4, 5, 6, 7].map(part => [`typing-${part}`, 'text', ['--typing'], `${part}/7`]),
@@ -81,6 +74,7 @@ export const nativeChecks = [
   ['note'], ['minimap'], ['frame'], ['embeds'], ['bookmark-media'], ['shape-links'],
   ['connection-1', 'connection', [], '1/4'], ['connection-2', 'connection', [], '2/4'], ['connection-3', 'connection', [], '3/4'], ['connection-4', 'connection', [], '4/4'], ['eraser'],
   ['laser'], ['snapping'], ['draw'], ['video', 'video', ['--port']], ['video-frames', 'video', ['--port', '--frames']],
+  ['film-export'], ['content-channel'], ['handles'],
   ['copy-image'], ['print'], ['annotation'], ['recorder'],
   ['slides'], ['actions'], ['host'], ['focus-1', 'focus', [], '1/2'], ['focus-2', 'focus', [], '2/2'],
   ['clipboard'], ['control-clipboard'], ['record-conflicts'], ['resource-conflicts'], ['ui-kit'], ['toolbar'],
@@ -102,15 +96,16 @@ export const nativeChecks = [
   ['shell'], ['shell-input'],
   ...smokeIds.map((id, i) => [id, 'renderer-smoke', [], `${i + 1}/${smokeShares}`]),
   ...englishIds.map((id, i) => [id, 'english-layout', [], `${i + 1}/${englishShares}`]),
-].map(([id, file = id, args = [], part]) => ({ id, file, args, part, where: placeOf(id), browser: browserOf(id) }))
-// The browsers some checks need, in a fixed order, for the cloud to install those only.
-export const browsersFor = checks => ['electron', 'webkit'].filter(browser => checks.some(check => check.browser === browser))
+].map(([id, file = id, args = [], part]) => ({ id, file, args, part, where: placeOf(id), browser: swift.includes(id) ? 'swift' : 'webkit' }))
+// The browsers some checks need, for the cloud to install only then.
+export const browsersFor = checks => ['webkit'].filter(browser => checks.some(check => check.browser === browser))
 
 // One port for all the checks of a lane: they run one after another in it. The parts compared
 // with the old interface's readings are told theirs by name, every part on the list (#457).
-const ports = ['SELECTION', 'DETAILS', 'OUTLINES', 'THEME', 'BOOKMARK_MEDIA', 'ACTION', 'ANNOTATION', 'CLIPBOARD', 'CONNECTION', 'CLIP',
+const ports = ['SELECTION', 'DETAILS', 'OUTLINES', 'THEME', 'BOOKMARK_MEDIA', 'ACTION', 'ANNOTATION', 'CLIPBOARD', 'CONNECTION',
   'EMBED', 'COPY_IMAGE', 'DRAW', 'ERASER', 'EXPORT', 'FLATTEN', 'SHAPE_LINK', 'LASER', 'PRINT', 'FRAME', 'MINIMAP', 'SLIDES', 'FOCUS',
-  'SNAPPING', 'NOTE', 'TEXT', 'CONTROL_CLIPBOARD', 'RECORD_CONFLICTS', 'RESOURCE_CONFLICTS', 'HOST', 'UI_KIT', 'TOOLBAR', 'SHELL', 'SHELL_INPUT']
+  'SNAPPING', 'NOTE', 'TEXT', 'CONTROL_CLIPBOARD', 'RECORD_CONFLICTS', 'RESOURCE_CONFLICTS', 'HOST', 'UI_KIT', 'TOOLBAR', 'SHELL', 'SHELL_INPUT',
+  'FILM', 'CHANNEL', 'HANDLES']
   .map(name => `HICANVAS_${name}_PORT`).concat(Object.keys(readingParts).map(portVariable))
 const system = process.platform === 'darwin' ? 'mac' : 'linux'
 // Which work copy, branch and commit a run was on, for the evidence a failure keeps.
@@ -130,7 +125,7 @@ function option(name) {
 // What the runner takes. Anything else stops it before it starts a check (#622): it used to pass
 // over what it did not know, so `--help` set off the whole local run.
 const valued = {
-  '--where': 'linux、mac 或 local：只跑在那里跑的检查（本机默认 local，按改动挑）',
+  '--where': 'linux、mac、shell 或 local：只跑在那里跑的检查（本机默认 local，按改动挑）',
   '--only': '名字,名字：只跑这几项（不按改动挑）',
   '--shard': '第几份/共几份：云端分机器时跑自己那份',
   '--lanes': '几路：同时跑几项',
@@ -205,7 +200,7 @@ export const checkTimes = () => ({
 
 function chosen() {
   const only = option('--only'), part = option('--shard'), where = whereGiven()
-  if (where && !['linux', 'mac', 'local'].includes(where)) throw new Error('--where 只能是 linux、mac 或 local。')
+  if (where && !['linux', 'mac', 'shell', 'local'].includes(where)) throw new Error('--where 只能是 linux、mac、shell 或 local。')
   if (only) {
     const ids = only.split(','), unknown = ids.filter(id => !nativeChecks.some(check => check.id === id))
     if (unknown.length) throw new Error(`没有这些真机检查：${unknown.join('、')}`)
@@ -244,14 +239,6 @@ function keepHeld(store, slot, held) {
   if (kept.length) console.log(`本分支（${slot}）沿用别的分支对得上的记录：${kept.map(({ id, record }) => `${id}（${record.slot ?? '旧记录'}）`).join('、')}\n`)
 }
 
-// A check whose screenshots had to be taken again more than once in the run failed, whatever
-// it said itself (#337): one retry is the busy machine, more a page to look at.
-export function settle(result, output) {
-  const retries = retriesIn(output)
-  if (!retries) return result
-  return retries > allowedRetries && result.code === 0 ? { ...result, code: 1, retries } : { ...result, retries }
-}
-
 // A check run while recording what it runs is slowed by about half, and one that hangs on
 // timing can then fail where it passes unrecorded (#329). So a recorded check that fails is
 // run once more, recording again, and that run decides; the first one's output is kept
@@ -265,14 +252,14 @@ export async function attempt(check, env, recording, { fallback = false, start =
   // Emptied first too: a run stopped halfway leaves its processes' marks there with no record
   // beside them, which would read as this run's process not writing its own (#486).
   if (recording) clear(recording)
-  const first = await start(check, env, recording), output = read(check.id), result = settle(first, output)
-  if (!recording || result.code === 0) return { result, output }
+  const first = await start(check, env, recording), output = read(check.id)
+  if (!recording || first.code === 0) return { result: first, output }
   aside(check.id, 'recorded'); clear(recording)
-  const second = await start(check, env, recording), again = read(check.id), next = settle(second, again)
-  if (next.code === 0 || !fallback) return { result: { ...next, seconds: result.seconds + second.seconds, rerun: true }, output: again }
+  const second = await start(check, env, recording), again = read(check.id)
+  if (second.code === 0 || !fallback) return { result: { ...second, seconds: first.seconds + second.seconds, rerun: true }, output: again }
   aside(check.id, 'recorded-again'); clear(recording)
   const third = await start(check, env, null), last = read(check.id)
-  return { result: { ...settle(third, last), seconds: result.seconds + second.seconds + third.seconds, rerun: true, unrecorded: true }, output: last }
+  return { result: { ...third, seconds: first.seconds + second.seconds + third.seconds, rerun: true, unrecorded: true }, output: last }
 }
 
 // Its output goes to its own file: some checks print what cuts GitHub's log short. The Swift shell's
@@ -318,6 +305,14 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const store = system === 'mac' && !process.env.CI ? coverageStore(root) : null, localChecks = nativeChecks.filter(check => check.where === 'local')
   const cloud = option('--select'), keep = option('--record') ?? store, slot = store && keep === store ? recordSlot(root) : null
   const listing = process.argv.includes('--list')
+  // Nothing is left that only this Mac can run (#716): say so and end well, the main checkout's
+  // .scratch still cleared once a day (#325). merge-pr.mjs reads the line printed for --list.
+  if (!localChecks.length && whereGiven() === 'local' && !option('--only') && !process.argv.includes('--browsers')) {
+    const prune = [join(root, 'tools/scratch-prune.mjs'), '--daily']
+    if (!listing && store && due(mainScratch(root))) spawnSync(process.execPath, prune, { cwd: root, stdio: 'inherit' })
+    console.log(listing ? '要跑：不用跑\n' : '没有要在本机跑的。')
+    process.exit(0)
+  }
   if (!option('--where') && whereGiven() === 'local') console.log('本机默认只跑上不了云端的几项，按改动挑（全跑加 --all）。')
   if ((cloud || store && whereGiven() === 'local' && !option('--shard')) && !option('--only') && !process.argv.includes('--all')) {
     const { ids, lines, held } = selectChecks(root, cloud ?? store, checks, cloud ? { rules: cloudRules } : {})
@@ -327,7 +322,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   }
   if (process.argv.includes('--browsers')) { console.log(browsersFor(checks).join(' ')); process.exit(0) }
   if (listing || !checks.length) { console.log(checks.map(check => check.id).join(' ')); process.exit(0) }
-  const full = localChecks.every(check => checks.includes(check))
+  const full = localChecks.length > 0 && localChecks.every(check => checks.includes(check))
   const base = Number(option('--port') || 43400), count = laneCount(checks, { lanes: option('--lanes'), shard: option('--shard') })
   if (!(Number.isInteger(count) && count >= 1)) throw new Error('--lanes 写成同时跑几路，比如 4。')
   const times = checkTimes(), order = queueOrder(checks, times), used = Math.min(count, checks.length)
@@ -355,14 +350,12 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     child.stdout.on('data', part => out.push(part)); child.stderr.on('data', part => out.push(part))
     child.once('error', error => resolve(`清理主目录 .scratch 没跑成：${error.message}`)); child.once('close', code => resolve(`${Buffer.concat(out).toString().trim()}${code ? `\n清理主目录 .scratch 出错（退出码 ${code}），这次没清完。` : ''}`))
   }) : null
-  const electron = browsersFor(checks).includes('electron') ? process.env.HICANVAS_TEST_ELECTRON || config?.electron
-    || join(root, 'node_modules/electron/dist', readFileSync(join(root, 'node_modules/electron/path.txt'), 'utf8').trim()) : null
   const started = performance.now(), results = []
   mkdirSync(logs, { recursive: true })
   await runQueue(order, used, async (check, i) => {
     const port = String(base + i)
     const env = {
-      ...process.env, ...electron && { HICANVAS_TEST_ELECTRON: electron }, HICANVAS_NATIVE_PORT: port, ...used > 1 && { HICANVAS_NATIVE_LANE: String(i + 1) },
+      ...process.env, HICANVAS_NATIVE_PORT: port, ...used > 1 && { HICANVAS_NATIVE_LANE: String(i + 1) },
       ...Object.fromEntries(ports.map(variable => [variable, port])),
     }
     const recording = keep && (option('--record') || check.where === 'local') ? join(root, '.scratch/native-coverage-run', check.id) : null
@@ -374,12 +367,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     if (result.unrecorded) {
       console.log(`  ${result.id} 边记录边跑两次都没过，不记录跑${passed ? '通过：跟时机有关，这次没存它的记录，PR 上照跑它' : '也没过'}（记录时的输出在 ${logged}*.log）`)
     } else if (result.rerun) console.log(`  ${result.id} 边记录边跑没过，又跑了一次${passed ? '，通过' : '，还是没过'}（第一次的输出在 ${logged}.log）`)
-    // Every screenshot taken again (#331), and on the cloud machines how long each case
-    // took (#328).
-    for (const line of output.split('\n')) {
-      const shown = line.startsWith('NATIVE-RETRY ') || (process.env.CI && line.startsWith('NATIVE-CASE '))
-      if (shown) console.log(`  ${result.id} ${line.slice(line.indexOf(' ') + 1)}`)
-    }
+    // On the cloud machines how long each case took (#328).
+    const cases = process.env.CI ? output.split('\n').filter(line => line.startsWith('NATIVE-CASE ')) : []
+    for (const line of cases) console.log(`  ${result.id} ${line.slice(line.indexOf(' ') + 1)}`)
     writeFileSync(join(logs, 'results.json'), JSON.stringify({ system, results }, null, 2))
     console.log(`NATIVE ${result.id} ${result.code === 0 ? '通过' : '失败'} ${result.seconds} 秒${used > 1 ? `（第 ${i + 1} 路）` : ''}`)
     // Off the cloud a failure, or a pass only on its second run, keeps its evidence in the main
@@ -388,11 +378,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       const kept = keepFailure({ root, id: result.id, scratch: mainScratch(root), note: source() })
       console.log(`    （这次的输出和它提到的截图另存在主目录 .scratch/${relative(mainScratch(root), kept)}，14 天后自动清）`)
     }
-    if (result.code !== 0) {
-      const retried = result.retries > allowedRetries
-        ? `    截图重试了 ${result.retries} 次（一次运行里最多容 ${allowedRetries} 次），不像机器忙的偶发：页面可能真画不出来，要查。\n` : ''
-      console.log(`${retried}${tail(result.id)}\n    （全部输出：.scratch/native-checks/${result.id}.log）`)
-    }
+    if (result.code !== 0) console.log(`${tail(result.id)}\n    （全部输出：.scratch/native-checks/${result.id}.log）`)
   })
   const failed = results.filter(result => result.code !== 0), total = results.reduce((sum, result) => sum + result.seconds, 0)
   const together = used > 1 ? `，分 ${used} 路同时跑，实际 ${Math.round((performance.now() - started) / 1000)} 秒` : ''
@@ -400,12 +386,11 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `| 检查 | 结果 | 秒 |\n| --- | --- | --- |\n${results.map(r => `| ${r.id} | ${r.code === 0 ? '通过' : '**失败**'} | ${r.seconds} |`).join('\n')}\n`)
   // All the local ones passed in one go: the next 24 hours choose by the change.
   if (store && full && !failed.length) { const code = fingerprint(before); markFull(store, code === fingerprint(snapshot(root)) ? code : null) }
-  // How often each retried its screenshots or ran again, for main's run to count over its
-  // last runs (#337, tools/cloud-records.mjs).
+  // Which ran again, for main's run to count over its last runs (#337, tools/cloud-records.mjs).
   if (option('--record')) {
-    const retried = Object.fromEntries(results.map(result => [result.id, (result.retries ?? 0) + (result.rerun && !result.unrecorded ? 1 : 0)]))
+    const retried = Object.fromEntries(results.map(result => [result.id, result.rerun && !result.unrecorded ? 1 : 0]))
     mkdirSync(keep, { recursive: true })
-    writeFileSync(join(keep, retriesFile(system, option('--shard') ?? undefined)), JSON.stringify(retried))
+    writeFileSync(join(keep, retriesFile(checks, option('--shard') ?? undefined)), JSON.stringify(retried))
   }
   const cleared = await pruned
   if (cleared) console.log(`\n${cleared}`)

@@ -1,0 +1,53 @@
+{
+  "groups": [
+    {
+      "why": "Mac 上新内核点按钮不把焦点给按钮（和 Safari 一样），焦点留在页面上",
+      "both": {
+        "/chosen/focus": "body",
+        "/hoverRemove/focus": "body",
+        "/menu/focus": "body",
+        "/menuHover/focus": "body"
+      }
+    },
+    {
+      "why": "输入框没有另设指针样子：两个内核自带样式写法不同（text 和 auto），指到输入框上都是打字的竖线",
+      "both": {
+        "/afterSent/prompt/cursor": "auto",
+        "/again/prompt/cursor": "auto",
+        "/chosen/prompt/cursor": "auto",
+        "/cleared/prompt/cursor": "auto",
+        "/done/prompt/cursor": "auto",
+        "/dragging/prompt/cursor": "auto",
+        "/dropped/prompt/cursor": "auto",
+        "/focused/prompt/cursor": "auto",
+        "/focusMode/prompt/cursor": "auto",
+        "/focusModeLeft/prompt/cursor": "auto",
+        "/hover/reference/prompt/cursor": "auto",
+        "/hover/send/prompt/cursor": "auto",
+        "/hover/trigger/prompt/cursor": "auto",
+        "/hoverRemove/prompt/cursor": "auto",
+        "/letters/prompt/cursor": "auto",
+        "/menu/prompt/cursor": "auto",
+        "/menuHover/prompt/cursor": "auto",
+        "/notPicture/prompt/cursor": "auto",
+        "/pasted/prompt/cursor": "auto",
+        "/picked/prompt/cursor": "auto",
+        "/refused/prompt/cursor": "auto",
+        "/refusedTyped/prompt/cursor": "auto",
+        "/removed/prompt/cursor": "auto",
+        "/sent/prompt/cursor": "auto",
+        "/shown/prompt/cursor": "auto",
+        "/small/prompt/cursor": "auto",
+        "/tooMany/prompt/cursor": "auto",
+        "/typed/prompt/cursor": "auto"
+      }
+    },
+    {
+      "why": "发送中输入框变灰：旧内核自带样式给它指定箭头指针，新内核不指定，由内核自己定",
+      "both": {
+        "/running/prompt/cursor": "auto",
+        "/sending/prompt/cursor": "auto"
+      }
+    }
+  ]
+}

@@ -5,8 +5,9 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSyn
 import { userInfo } from 'node:os'
 import { join } from 'node:path'
 import { shellBoard } from './shell-board.mjs'
+import { assertMenu } from './shell-menu.mjs'
+import { checkUnsaved, refusableSaves } from './shell-unsaved.mjs'
 import { attackServer, writeAttackFiles } from '../content-host/attack-pages.mjs'
-import { menuTemplate } from '../../desktop/menu.mjs'
 import { desktopWords } from '../../desktop/words.mjs'
 
 // #621: the Swift shell itself (desktop/mac), started as the person starts it and worked as they work
@@ -15,7 +16,7 @@ import { desktopWords } from '../../desktop/words.mjs'
 // active one, a crash ending it quietly). What the WebKit pages of #618 cannot show: the window, the
 // menu, a hicanvas: link, the page's bridge to the shell, the dialogs and panels it shows over the board,
 // the addresses it hands to the browser, the board's print, and the board saved before the window closes
-// or the app quits.
+// or the app quits (./shell-unsaved.mjs: what happens while it cannot be).
 // The keyboard, the mouse wheel and the trackpad are ./shell-input-check.mjs's.
 // A slow local service, while `slow` is set: each board save held this long, and dropped when what sent
 // it has gone meanwhile. A shell that quits or closes the window without waiting for the save loses it.
@@ -28,7 +29,9 @@ const holdSaves = (request, response, next) => {
   setTimeout(() => gone ? request.socket.destroy() : next(), SLOW_MS)
 }
 const slowSaves = { name: 'shell-check-slow-saves', enforce: 'pre', configureServer: server => { server.middlewares.use(holdSaves) } }
-const it = await shellBoard({ name: 'shell-check', port: Number(process.env.HICANVAS_SHELL_PORT || 43472), title: '合成外壳检查', plugins: [slowSaves] })
+const refusable = refusableSaves()
+const port = Number(process.env.HICANVAS_SHELL_PORT || 43472), plugins = [slowSaves, refusable.plugin]
+const it = await shellBoard({ name: 'shell-check', port, title: '合成外壳检查', plugins })
 const { output, until, canvasWindow } = it, report = {}
 let attack
 // Where a shape's top left is drawn in the page, as the view opened (the board at 100%, its origin at the page's).
@@ -58,11 +61,14 @@ try {
   // Electron's opened (the middle of the main screen, #628), titled as the page is, drawn and running.
   let shell = await it.open()
   const opened = await canvasWindow(), [main] = await shell.screens()
-  const seen = await shell.evaluate(`let frames = 0
-    const tick = () => { frames++; requestAnimationFrame(tick) }
+  // Behind other windows WebKit would hold the page hidden and draw nothing (#630). A slow machine draws
+  // little while the board is still opening (#733): half a second with ten frames has to come, not at once.
+  const seen = await until(() => shell.evaluate(`let frames = 0, on = true
+    const tick = () => { frames++; if (on) requestAnimationFrame(tick) }
     requestAnimationFrame(tick)
     await new Promise(resolve => setTimeout(resolve, 500))
-    return { title: document.title, visible: document.visibilityState, frames }`)
+    on = false
+    return { title: document.title, visible: document.visibilityState, frames }`), now => now.frames >= 10, '页面半秒里画够 10 帧')
   report.opened = { url: opened.url, frame: opened.frame, title: opened.title, ...seen }
   // The page takes the board's own address once it has read the language asked of it (src/new-editor/opening.js).
   assert.equal(opened.url, `${it.url}/${it.board}`, '打开的不是链接里的画板')
@@ -70,12 +76,10 @@ try {
   assert.deepEqual(opened.frame, [left + Math.round((width - 1440) / 2), top + Math.round((height - 940) / 2), 1440, 940], '窗口没开在主屏幕正中')
   assert.equal(opened.title, seen.title, '窗口标题不是页面的标题')
   assert.match(seen.title, /^合成外壳检查/)
-  // Behind other windows WebKit would hold the page hidden and draw nothing (#630).
   assert.equal(seen.visible, 'visible')
-  assert.ok(seen.frames >= 10, `半秒只画了 ${seen.frames} 帧`)
   writeFileSync(join(output, 'opened.png'), (await shell.snapshot()).png)
 
-  // The page's bridge to the shell, as Electron's preload gave it (desktop/preload.cjs): the names, the
+  // The page's bridge to the shell, `window.hiCanvasDesktop`: the names, the
   // Skill as the shell set it up, and a frame inside the page refused. Two more, the shell's own, which
   // Electron needed not: the system's paste for the page's own 粘贴 (#635, ./shell-input-check.mjs), and
   // the page's print (#644, below).
@@ -95,8 +99,7 @@ try {
     catch (error) { return String(error?.message ?? error) } finally { frame.remove() }`)
   assert.equal(refused, desktopWords('zh-cn').notAllowed, '页面里的框也拿到了外壳的回答')
 
-  // The content attack suite (tools/content-host/probe.js), as Electron's packaged app ran it in its own
-  // window (tools/content-desktop-smoke.mjs, which goes with Electron, #624): web, film and slides pages
+  // The content attack suite (tools/content-host/probe.js) in the shell's own window: web, film and slides pages
   // each on an origin of its own, none reaching the board's page, its storage, a sibling, the service's
   // API or the shell's bridge, which the main frame alone is given (CanvasWindow.swift).
   const boards = await it.api('/api/conversations')
@@ -109,7 +112,7 @@ try {
   assert.ok(security.checks > 40 && security.pages === 3, `内容攻击没跑全：${JSON.stringify(security)}`)
   assert.deepEqual(await it.api('/api/conversations'), boards, '内容页的攻击建了画板')
 
-  // The menu: Electron's template in the 界面语言, followed when the page tells another.
+  // The menu: the listed items in the 界面语言, followed when the page tells another.
   const menus = { 'zh-cn': await shell.menu() }
   assertMenu(menus['zh-cn'], 'zh-cn')
   await shell.evaluate(`await window.hiCanvasDesktop.setLanguage('en')`)
@@ -178,8 +181,10 @@ try {
   await shell.pressAlert(skill.change)
   await until(async () => panels().length, count => count === 4, '再换一次目录的面板')
   assert.deepEqual(panels()[3].answer, { cancel: true })
-  // Cancelled, as in Electron (desktop/skill-setup.mjs): the Skill left where it is, counted skipped until the app next opens.
-  assert.equal((await until(skillStatus, status => status.status !== 'installed', '在面板里取消')).status, 'deferred')
+  // Cancelled (desktop/skill-setup.mjs, #647): the Skill left where it is and still said to be deployed.
+  await new Promise(resolve => setTimeout(resolve, 500))
+  const kept = await skillStatus()
+  assert.deepEqual([kept.status, kept.directory], ['installed', moved], '在面板里取消后 Skill 的状态变了')
   assert.ok(existsSync(join(moved, 'hicanvas', 'SKILL.md')), '取消后 Skill 不在原处了')
 
   // New windows: none in the app; a web address goes to the browser, told here rather than opened; any
@@ -259,6 +264,10 @@ try {
   report.closeEvents = told()
   assert.deepEqual(report.closeEvents, [], '关窗时外壳报了错')
 
+  // And when the board cannot be saved at all (./shell-unsaved.mjs): nothing goes through until it is.
+  report.unsaved = await checkUnsaved(it, refusable)
+  shell = it.shell
+
   // A crash of the development shell in a check ends it quietly (ControlSystem.swift): 128 and the signal,
   // its line said, and no report kept or reopening asked on the person's screen. The app, with no
   // window left, ends so; its quitting is ⌘Q's above.
@@ -273,32 +282,3 @@ try {
   await it.finish()
 }
 console.log(JSON.stringify({ output, ...report }))
-
-// Electron's keys for the roles the template uses. Full screen shows the Globe key's on macOS 26, the
-// system's own for it, with Electron's ⌃⌘F kept beside it hidden; the system does so for both shells.
-function roleKey(role) {
-  const keys = { hide: 'command+h', hideOthers: 'option+command+h', quit: 'command+q', undo: 'command+z', redo: 'shift+command+z', cut: 'command+x',
-    copy: 'command+c', paste: 'command+v', selectAll: 'command+a', reload: 'command+r', resetZoom: 'command+0', zoomIn: 'command++',
-    zoomOut: 'command+-', togglefullscreen: 'function+f', minimize: 'command+m', close: 'command+w' }
-  return keys[role] ?? ''
-}
-// The menu as the shell shows it against Electron's template (desktop/menu.mjs): each menu's items in
-// order, titles and keys, items the system shows on its own (dictation, emoji, AutoFill) only after
-// them in the edit menu, and no item greyed.
-function assertMenu(menu, language) {
-  const template = menuTemplate(desktopWords(language).menu, { connection: 'connection', licenses: 'licenses' })
-  const key = item => item.key ? `${item.modifiers.join('+')}${item.modifiers.length ? '+' : ''}${item.key}` : ''
-  const shown = items => items.filter(item => !item.hidden && !item.alternate)
-  const system = item => ['startDictation:', 'orderFrontCharacterPalette:'].includes(item.action)
-    || item.items?.every(inner => inner.action?.startsWith('_handleInsertFrom'))
-  assert.deepEqual(menu.map(entry => entry.title), template.map(entry => entry.label), `${language} 菜单栏`)
-  template.forEach((entry, index) => {
-    const items = shown(menu[index].items), extra = items.slice(entry.submenu.length)
-    const expected = entry.submenu.map(item => item.type === 'separator' ? '—' : `${item.label} [${roleKey(item.role)}]`)
-    const named = items.slice(0, entry.submenu.length).map(item => item.separator ? '—' : `${item.title} [${key(item)}]`)
-    assert.deepEqual(named, expected, `${language}「${entry.label}」`)
-    assert.ok(items.every(item => item.separator || item.enabled), `${language}「${entry.label}」有灰掉的项`)
-    const added = index === 1 && extra[0]?.separator ? extra.slice(1) : extra
-    assert.ok(added.every(system), `${language}「${entry.label}」多出：${JSON.stringify(added.map(item => item.title))}`)
-  })
-}

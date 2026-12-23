@@ -1,7 +1,6 @@
 // The checks of the shared suite table (native-suites.mjs) in WebKit (#622, ADR 0025). Run as a
-// script, it does for one manifest what electron.mjs does in Electron, with a WebKit page standing
-// in for each window; a check starts it with runWebKitSuite. Suites move over a few at a time:
-// one that has not refuses to run here.
+// script, it runs the suite one manifest names, with a WebKit page standing in for each window; a
+// check starts it with runWebKitSuite. A manifest that names none refuses to run.
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -34,16 +33,14 @@ function providerFrame(request, page) {
 // Runs the suite `manifest` (a file) names in its own process to its end: its exit code.
 export const runWebKitSuite = (manifest, options) => runWebKitProcess(here, manifest, options)
 
-// A window as electron.mjs makes one: 1280 by 800, its own storage, no permissions (WebKit gives
+// A window of the checks: 1280 by 800, its own storage, no permissions (WebKit gives
 // none unless asked), requests only to the preview and what it serves, and what goes wrong in its
 // page counted as an error. With `guardEffects` what the page would do outside itself (a dialog,
-// printing, a download) is stopped and counted with the blocked, as the focus check's Electron
-// launch stopped the native ones. With an `audit` (the SVG security sample's) every request but
+// printing, a download) is stopped and counted with the blocked. With an `audit` (the SVG security sample's) every request but
 // its expected document is counted there, and what the page says and stops goes there, not to the
-// suite's: as electron.mjs's createWindow with one. A frame's ask for a provider's page is turned
-// down too, but noted in its `providerFrames`, not counted with the blocked: electron.mjs sends it
-// to the local fake page instead, which Playwright cannot (it will not answer an ask with a
-// redirect); the checks here so far only need to know it was asked for.
+// suite's. A frame's ask for a provider's page is turned down too, but noted in its
+// `providerFrames`, not counted with the blocked: Playwright will not answer an ask with a redirect
+// to a local page, and the checks here only need to know it was asked for.
 async function openWindow(browser, { origin, contentPort, errors, blocked, guardEffects, audit = null }) {
   const opened = await newWebKitPage(browser, { width: 1280, height: 800 }), contents = opened.page
   if (guardEffects) {
@@ -90,7 +87,7 @@ async function run(file) {
   const manifest = JSON.parse(await readFile(file, 'utf8')), origin = new URL(manifest.url).origin
   if (!origin.startsWith('http://127.0.0.1:')) throw new Error('仅允许本机合成预览。')
   const suite = selectNativeSuite(manifest)
-  if (!suite || suite.legacy) throw new Error(`这项检查还没搬到 WebKit：${JSON.stringify(Object.keys(manifest).filter(key => key.endsWith('Only')))}`)
+  if (!suite) throw new Error(`这项检查还没搬到 WebKit：${JSON.stringify(Object.keys(manifest).filter(key => key.endsWith('Only')))}`)
   // Only the full renderer preview hosts isolated content; the interaction previews refuse to say.
   let { contentPort } = manifest
   if (!contentPort) { const health = await fetch(`${origin}/api/health`); if (health.ok) contentPort = (await health.json()).contentHost?.port }
@@ -98,7 +95,7 @@ async function run(file) {
   let window = null
   try {
     await runNativeSuite(suite, {
-      manifest, samples, errors, blocked, engine: 'webkit',
+      manifest, samples, errors, blocked,
       // A window with an audit is a side window its sample closes; the suite's stays the one pictured.
       createWindow: async (_key, audit) => {
         const opened = await openWindow(browser, { origin, contentPort, errors, blocked, guardEffects: manifest.guardEffects, audit })

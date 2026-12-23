@@ -3,7 +3,7 @@
 // shell's) stops there, idle with nothing drawn, and the shape stays blank. Asking such a video
 // for where it already is makes WebKit fetch and draw that frame, as a seek does. Only a video in
 // that state is asked, once: one still loading, one with a frame, one playing or seeking is left
-// alone, so Chromium's (Electron's) are never touched. WebKit fetches the file from the local
+// alone, so Chromium's are never touched. WebKit fetches the file from the local
 // service whether asked or not, so this adds no reading, only the one frame drawn.
 const HAVE_METADATA = 1, NETWORK_IDLE = 1
 

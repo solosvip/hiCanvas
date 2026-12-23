@@ -19,6 +19,10 @@ test('发版闸门：有没提交的改动、没全部通过过、全部通过�
   assert.match(releaseVerdict({ dirty: '', stamp: null, code: 'abc', checks: green }), /还没有在这份代码上全部通过过/)
   assert.match(releaseVerdict({ dirty: '', stamp: { at: stamp.at }, code: 'abc', checks: green }), /还没有在这份代码上全部通过过/, '旧记录没有指纹')
   assert.match(releaseVerdict({ dirty: '', stamp, code: 'abd', checks: green }), /是在别的代码上/)
+  // With no check left for this Mac (#716) no full pass is asked for; the cloud still is.
+  assert.equal(releaseVerdict({ dirty: '', stamp: null, code: 'abc', checks: green, local: false }), null)
+  assert.equal(releaseVerdict({ dirty: '', stamp, code: 'abd', checks: green, local: false }), null)
+  assert.match(releaseVerdict({ dirty: '', stamp: null, code: 'abc', checks: [], local: false }), /云端检查还没开始/)
   assert.match(releaseVerdict({ dirty: '', stamp, code: 'abc', checks: [] }), /当前提交上云端检查还没开始.*再发版/)
   assert.match(releaseVerdict({ dirty: '', stamp, code: 'abc', checks: asRollup([{ name: '单元测试 2/3', status: 'completed', conclusion: 'failure' }]) }), /没全过：单元测试 2\/3/)
   assert.match(releaseVerdict({ dirty: '', stamp, code: 'abc', checks: asRollup([{ name: '规则与构建', status: 'in_progress', conclusion: null }]) }), /没跑完/)
@@ -38,7 +42,8 @@ test('发版闸门：全部通过的记录带上那份代码的指纹——和�
 
 test('发版闸门：打包先过闸门；会话里手动建 GitHub 发布也先过闸门', () => {
   const scripts = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).scripts
-  for (const pack of ['desktop:pack', 'desktop:pack-swift']) assert.match(scripts[pack], /^node tools\/release-gate\.mjs && /, pack)
+  assert.match(scripts['desktop:pack-swift'], /^node tools\/release-gate\.mjs && /)
+  assert.equal(scripts['desktop:pack'], 'npm run desktop:pack-swift')
   const branch = () => 'main'
   assert.match(stopped('gh release create v0.1.0 --notes x', branch, () => '本机还没有在这份代码上全部通过过真机检查'), /^不发版：本机还没有/)
   assert.equal(stopped('gh release create v0.1.0 --notes x', branch, () => null), null)

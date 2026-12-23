@@ -1,0 +1,12 @@
+{
+  "groups": [
+    {
+      "why": "新内核里界面文字的渲染方式有意改设成自动：原来的设法在新内核只会改掉中文字距，让字和旧版对不上（#708）",
+      "both": {
+        "/pickers/geo/4/words/text-rendering": "auto",
+        "/pickers/kind/4/words/text-rendering": "auto",
+        "/pickers/spline/4/words/text-rendering": "auto"
+      }
+    }
+  ]
+}

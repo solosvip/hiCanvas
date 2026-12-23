@@ -1,0 +1,32 @@
+{
+  "groups": [
+    {
+      "why": "纯图标按钮和进度滑条没设字体：两个内核给它们的默认字体不同，里面没有字，看不出",
+      "both": {
+        "/looks/cannot/kids/0/6/font-family": "system-ui",
+        "/looks/cannot/kids/0/6/font-size": "11px",
+        "/looks/cannot/kids/1/6/font-family": "system-ui",
+        "/looks/cannot/kids/1/6/font-size": "11px",
+        "/looks/cannot/kids/3/6/font-family": "system-ui",
+        "/looks/cannot/kids/3/6/font-size": "11px",
+        "/looks/plays/kids/0/6/font-family": "system-ui",
+        "/looks/plays/kids/0/6/font-size": "11px",
+        "/looks/plays/kids/1/6/font-family": "system-ui",
+        "/looks/plays/kids/1/6/font-size": "11px",
+        "/looks/plays/kids/3/6/font-family": "system-ui",
+        "/looks/plays/kids/3/6/font-size": "11px"
+      }
+    },
+    {
+      "why": "进度滑条用内核自带的默认颜色（文字色、底色、没画出来的描边色），两个内核默认值不同，滑条本身按强调色画",
+      "both": {
+        "/looks/cannot/kids/1/6/color": "rgb(144, 144, 144)",
+        "/looks/plays/kids/1/6/color": "rgb(144, 144, 144)",
+        "/tabs/0/1/outline-color": "rgb(144, 144, 144)"
+      },
+      "light": {
+        "/looks/cannot/kids/1/6/background-color": "rgb(255, 255, 255)"
+      }
+    }
+  ]
+}

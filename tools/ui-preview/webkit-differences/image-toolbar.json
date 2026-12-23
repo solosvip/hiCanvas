@@ -1,0 +1,14 @@
+{
+  "groups": [
+    {
+      "why": "新内核里界面文字的渲染方式有意改设成自动：原来的设法在新内核只会改掉中文字距，让字和旧版对不上（#708）",
+      "both": {
+        "/chosen/looks/3/1/mark/font/5": "auto",
+        "/alt/field/text-rendering": "auto",
+        "/alt/typed/text-rendering": "auto",
+        "/alt/again/text-rendering": "auto",
+        "/alt/kept/text-rendering": "auto"
+      }
+    }
+  ]
+}

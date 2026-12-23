@@ -1,6 +1,6 @@
 import { fontMetrics, lineBaseline, measureText, textEngine } from './text-measure.js'
 import { wrapText } from './text-wrap.js'
-import { HEADING_MARGIN, HEADING_SCALE, lineTextRuns, richTextRuns, runFace, sameMetrics, splitByDirection } from './text-runs.js'
+import { HEADING_MARGIN, HEADING_SCALE, lineTextRuns, richTextRuns, runFace, shapedTogether, splitByDirection } from './text-runs.js'
 import { bidiLevels, hasRightToLeft, visualOrder } from './text-bidi.js'
 import { renderFault } from './words.js'
 
@@ -15,13 +15,13 @@ export const stackedHeight = size => Math.floor(size * LINE_HEIGHT * 64) / 64
 export const listDigit = font => font === 'draw' ? 0.68 : 0.6
 export const listIndent = (digits, digitWidth) => (digits + 2.25) * digitWidth
 
-// Width of formatted text. Runs that differ only in colour or decoration are
-// shaped together, so kerning crosses them exactly as it does in the browser.
+// Width of formatted text. Runs the browser shapes together are measured together,
+// so kerning crosses them exactly where it does in the browser.
 export function measureRuns(runs, { size, font = 'sans', weight, style }, offset = 0, unknown) {
   let width = 0
   for (let i = 0; i < runs.length;) {
     let text = runs[i].text, next = i + 1
-    while (next < runs.length && sameMetrics(runs[i], runs[next])) text += runs[next++].text
+    while (next < runs.length && shapedTogether(runs[i], runs[next])) text += runs[next++].text
     const result = measureText(text, { ...runFace(runs[i], font), size, offset: offset + width, base: { font, weight, style } })
     width += result.width; result.unknown.forEach(c => unknown?.add(c))
     i = next

@@ -45,7 +45,7 @@ export async function svgSecuritySmoke(createWindow, origin, config, output) {
   } finally { await window.destroy() }
 }
 
-export async function svgImportSmoke(window, output, files, engine) {
+export async function svgImportSmoke(window, output, files) {
   const wc = window.webContents, debug = wc.debugger, evaluate = code => wc.executeJavaScript(code)
   const state = () => evaluate('window.__HICANVAS_RENDERER_PREVIEW__.getState()')
   const shapes = value => value.imageRecords.filter(record => record.typeName === 'shape')
@@ -84,7 +84,7 @@ export async function svgImportSmoke(window, output, files, engine) {
   await writeFile(join(output, 'svg-renderer-pixels.png'), (await wc.capturePage()).toPNG())
   for (const sample of svgDimensions) {
     const [shape] = await insert([files['svg-' + sample.name]])
-    const w = engine === 'webkit' ? sample.webkitW ?? sample.w : sample.w
+    const w = sample.w
     check(shape.props.w === w && shape.props.h === sample.h, `SVG ${sample.name}自然尺寸不符：${shape.props.w}×${shape.props.h}`)
     dimensions.push({ name: sample.name, w: shape.props.w, h: shape.props.h })
   }

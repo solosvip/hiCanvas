@@ -35,7 +35,7 @@ test('父能力接口和通道窗口身份/握手可用，子内捕获不等于�
   assert.deepEqual(check('const doc=iframe.contentDocument;iframe.contentWindow.__hicanvasCaptureRender(doc)','content-channel/capture-realm.js'),[])
 })
 test('父生产文件中的新旧渲染代码都受同一检查约束，合成测试反例可独立保留',()=>{
-  for(const path of ['src/editor/shapes.jsx','renderer/embed.js','desktop/main.mjs'])assert.ok(check('iframe.contentDocument',path).length,path)
+  for(const path of ['src/editor/shapes.jsx','renderer/embed.js','desktop/helper.mjs'])assert.ok(check('iframe.contentDocument',path).length,path)
   assert.deepEqual(check('iframe.contentDocument','tools/security-probe.js'),[])
   assert.deepEqual(check('iframe.contentDocument','server/security.test.mjs'),[])
 })

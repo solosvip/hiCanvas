@@ -78,7 +78,7 @@ export function pointerSteps(driver, { key: afterKey = 0, letter: afterLetter = 
   // interface's root says so, the old one's board is of the dark theme), or it fails (#441).
   const start = async (theme, away) => {
     await driver.click(...away)
-    const dark = `Boolean(document.querySelector('[data-canvas-theme="dark"], .tl-theme__dark'))`
+    const dark = `Boolean(document.querySelector('[data-canvas-theme="dark"]'))`
     for (let tries = 0; theme === 'dark' && !(await driver.run(dark)); tries++) {
       if (tries === 4) throw new Error('按了 4 次 ⌘/ 画板还不是深色。')
       await driver.key('/', 'Slash', 4, { vk: 191 }); await driver.wait(600)
