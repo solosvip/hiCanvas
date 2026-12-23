@@ -1,6 +1,8 @@
-import { createElement as h } from 'react'
+import { createElement as h, useState } from 'react'
 import { useValue } from '@tldraw/state-react'
+import { FittedPicture } from './fitted-picture.js'
 import { StaticFrame } from './image.js'
+import { ownSize } from './picture-copies.js'
 import { checkedScribble, ScribbleOverlay } from './scribble-overlay.js'
 import { checkedConnectionOverlay, SnapPoint } from './connection-overlay.js'
 import { checkedSnapGuides, SnapGuides } from './snap-guides.js'
@@ -51,16 +53,21 @@ export function checkedOverlays(value) {
 }
 
 // The whole picture, pale, round what is left of it.
-function CropSource({ image, zoom, reduceMotion }) {
-  if (!image?.src) return null
-  const style = { position: 'absolute', left: image.x * zoom, top: image.y * zoom, width: image.w * zoom, height: image.h * zoom,
+function CropSource({ image, zoom, reduceMotion, pictureScale }) {
+  // The picture it is cut from is on the board, drawn from copies when it has some: so is this, from the first and
+  // for as long as the crop lasts, that nothing is put in its place under the hand.
+  const [own] = useState(() => pictureScale && ownSize(image.src))
+  if (!image.src) return null
+  const size = { width: image.w * zoom, height: image.h * zoom }
+  const style = { position: 'absolute', left: image.x * zoom, top: image.y * zoom, ...size,
     maskImage: 'linear-gradient(var(--color-overlay-crop-ghost),var(--color-overlay-crop-ghost))',
     transform: `scale(${image.flipX ? -1 : 1},${image.flipY ? -1 : 1})` }
-  return image.isAnimated && (reduceMotion || !image.playing)
-    ? h(StaticFrame, { src: image.src, alt: '', style }) : h('img', { src: image.src, alt: '', draggable: false, style })
+  if (image.isAnimated && (reduceMotion || !image.playing)) return h(StaticFrame, { src: image.src, alt: '', style })
+  if (!own) return h('img', { src: image.src, alt: '', draggable: false, style })
+  return h('div', { style }, h(FittedPicture, { scale: pictureScale, source: image.src, own, alt: '', long: Math.max(image.w, image.h), ...size }))
 }
 
-export function CanvasOverlays({ camera, overlays, reduceMotion }) {
+export function CanvasOverlays({ camera, overlays, reduceMotion, pictureScale }) {
   const { x, y, z: zoom } = useValue(camera), items = useValue(overlays)
   const still = useValue('crop image motion', () => reduceMotion?.get() || false, [reduceMotion])
   // The layer follows the camera by whole pixels and is never scaled: what lies in it is laid out as large as it shows.
@@ -84,7 +91,7 @@ export function CanvasOverlays({ camera, overlays, reduceMotion }) {
       if (kind === 'crop') {
         const turned = `translate(${bounds.x * zoom}px,${bounds.y * zoom}px) rotate(${item.rotation || 0}rad)`
         return h('div', { ...named, style: { ...itemStyle, width: bounds.w * zoom, height: bounds.h * zoom, transform: turned } },
-          h(CropSource, { image: item.image, zoom, reduceMotion: still }))
+          h(CropSource, { key: item.image.src, image: item.image, zoom, pictureScale, reduceMotion: still }))
       }
       // Each edge on a whole pixel by itself: the one that stays does not tremble while the other is dragged.
       const [left, top, right, bottom] = [bounds.x, bounds.y, bounds.x + bounds.w, bounds.y + bounds.h].map(value => wholePixel(value * zoom))

@@ -9,8 +9,10 @@ const videoSmoke = later(() => import('./video-smoke.mjs'), 'videoSmoke')
 const videoFramesSmoke = later(() => import('./video-frames-smoke.mjs'), 'videoFramesSmoke')
 const mediaCleanupSmoke = later(() => import('./media-cleanup-smoke.mjs'), 'mediaCleanupSmoke')
 const bandsSmoke = later(() => import('./bands-smoke.mjs'), 'bandsSmoke')
+const copiesSmoke = later(() => import('./copies-smoke.mjs'), 'copiesSmoke')
 const imageImportSmoke = later(() => import('./image-smoke.mjs'), 'imageImportSmoke')
 const prepareImageProbe = later(() => import('./image-smoke.mjs'), 'prepareImageProbe')
+const picturesSmoke = later(() => import('./pictures-smoke.mjs'), 'picturesSmoke')
 const svgImportSmoke = later(() => import('./svg-smoke.mjs'), 'svgImportSmoke')
 const svgSecuritySmoke = later(() => import('./svg-smoke.mjs'), 'svgSecuritySmoke')
 const snappingSmoke = later(() => import('./snapping-smoke.mjs'), 'snappingSmoke')
@@ -168,6 +170,8 @@ const suites = [
       svgSecurity: ({ createWindow, manifest }) => svgSecuritySmoke(createWindow, new URL(manifest.url).origin, manifest.svgSecurity, manifest.output),
     },
     sample('mediaCleanup', mediaCleanupSmoke, context => [context.manifest.imageFiles]),
+    // Last: it adds to the board.
+    sample('pictures', picturesSmoke),
   ], { prepare: context => prepareImageProbe(context.window) }),
   // The first frames alone, in WebKit (#661): video-check.mjs --frames.
   suite('videoFramesOnly', 'video-frames', 'gallery=videos&edgeScrolling=0', [
@@ -178,8 +182,10 @@ const suites = [
   suite('videosOnly', 'videos', 'gallery=videos&edgeScrolling=0', [
     sample('videos', videoSmoke, context => [context.manifest.videoFiles]),
     sample('mediaCleanup', mediaCleanupSmoke, context => [context.manifest.videoFiles, 'video']),
-    // Last: it adds to the board.
+    // Last: these add to the board.
     sample('bands', bandsSmoke),
+    // Pictures, among the videos for its machine alone: a Mac (#809).
+    sample('copies', copiesSmoke),
   ], { prepare: context => prepareVideoProbe(context.window) }),
   staged('snappingOnly', 'snapping', [['snapping', snappingSmoke]]),
   staged('notesOnly', 'note-editing', [['notes', noteSmoke]]),

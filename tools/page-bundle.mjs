@@ -12,7 +12,8 @@ import { setTimeout as delay } from 'node:timers/promises'
 // code itself (a worker; the frame a page is captured in). In one bundle with the page's own script, so that each
 // module is there once, as when Vite serves them. A script asked for that is not here is refused, naming this list.
 export const loadedByAddress = Object.freeze([
-  'renderer/index.js', 'renderer/graphics-worker.js', 'model/index.js', 'content-channel/index.js', 'content-channel/capture.js',
+  'renderer/index.js', 'renderer/graphics-worker.js', 'renderer/picture-worker.js', 'model/index.js', 'content-channel/index.js',
+  'content-channel/capture.js',
   'src/new-editor/print.js', 'src/new-editor/save-file.js', 'src/filmExport.js', 'src/filmExportSession.js', 'tools/content-host/probe.js',
   ...['theme-fixture', 'details-fixture', 'opaque-edge-candidates', 'clip-pixel-mask', 'frame-title-zoom', 'probe', 'arrow-probe',
     'bookmark-probe', 'embed-probe', 'external-probe', 'font-probe', 'geo-probe', 'hand-drawn-probe', 'image-probe', 'note-probe', 'rich-text-probe',
