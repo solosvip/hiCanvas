@@ -72,8 +72,12 @@ test('拆成几份的真机检查：份数从 1 数到总份数，每份都分�
   const staged = {
     outlines: 'outlinesOnly', connection: 'connectionsOnly', 'text --typing': 'typingOnly', 'text --command': 'commandOnly', focus: 'focusOnly',
     'selection-semantics': 'selectionSemanticsOnly', theme: 'themeOnly', details: 'detailsOnly', flatten: 'flattenOnly',
-    text: 'textEditingOnly', frame: 'framesOnly', laser: 'lasersOnly', snapping: 'snappingOnly',
+    text: 'textEditingOnly', frame: 'framesOnly', laser: 'lasersOnly', snapping: 'snappingOnly', note: 'notesOnly',
+    'text --format': 'textFormatOnly', actions: 'actionsOnly', 'resource-conflicts': 'resourceConflictsOnly', embeds: 'embedsOnly',
+    'shape-links': 'shapeLinksOnly',
   }
+  // And those with an entry of their own, which ask for them there.
+  const own = ['export', 'clipboard', 'control-clipboard', 'content-channel', 'dark-windows', 'annotation']
   for (const [where, checks] of groups) {
     const parts = checks.map(check => check.part.split('/').map(Number)), count = parts[0][1], name = where.slice(where.indexOf(' ') + 1)
     assert.deepEqual(parts, Array.from({ length: count }, (_, i) => [i + 1, count]), where)
@@ -81,7 +85,11 @@ test('拆成几份的真机检查：份数从 1 数到总份数，每份都分�
     else if (staged[name]) {
       const suite = selectNativeSuite({ [staged[name]]: true })
       assert.deepEqual([suite.shares, suite.query], [true, null], where)
-    } else assert.equal(name, 'export', `${name} 拆份方式没有登记`)
+    } else {
+      assert.ok(own.includes(name), `${name} 拆份方式没有登记`)
+      const entry = ['check', 'smoke'].map(kind => new URL(`./renderer-preview/${name}-${kind}.mjs`, import.meta.url)).filter(existsSync)
+      assert.ok(entry.some(file => readFileSync(file, 'utf8').includes(`stages('${name}')`)), `${name} 没有一段一段地拿`)
+    }
   }
 })
 
@@ -90,7 +98,7 @@ test('一段一段的检查：几份合起来正好是全部各段，不漏不�
   for (const count of [1, 2, 3, 5]) {
     const shares = Array.from({ length: count }, (_, i) => {
       const stage = stages('试', { part: i + 1, parts: count, mine: index => index % count === i }), went = walk(stage)
-      stage.done()
+      assert.deepEqual(stage.done(), { asked: 5, ran: went.length })
       return went
     })
     assert.deepEqual(shares.flat().sort(), ['丁', '丙', '乙', '戊', '甲'].sort(), `${count} 份`)

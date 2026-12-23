@@ -45,13 +45,13 @@ export async function runNativeSuite(suite, context) {
     // when a later one fails, nor publish half an object before all its fields.
     samples.push(sample)
   }
-  stage.done()
+  const went = stage.done()
   const failures = { errors, blocked }
   if (suite.guardCalls) failures[suite.guardKey || 'calls'] = suite.guardCalls(execution)
   if (Object.values(failures).some(calls => calls.length)) throw new Error(JSON.stringify(failures))
   const reportValue = field => field === 'runtime' ? process.versions : field === 'pid' ? process.pid : manifest[field]
   const report = Object.fromEntries((suite.reportBefore || []).map(field => [field, reportValue(field)]))
-  Object.assign(report, { samples, errors, blocked })
+  Object.assign(report, { samples, ...suite.shares && { stages: went }, errors, blocked })
   for (const field of suite.report) report[field] = reportValue(field)
   await writeFile(manifest.result, JSON.stringify(report, null, 2))
   return true

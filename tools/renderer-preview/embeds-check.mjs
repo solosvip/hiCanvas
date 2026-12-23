@@ -4,11 +4,12 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
+import { partFolder } from './native-part.mjs'
 import { startInteractionPreview } from './service.mjs'
 import { runWebKitSuite } from './webkit-suite.mjs'
 
 // In WebKit (#622, #717): the shared suite's embeds walk, in a Node process of its own (webkit-suite.mjs).
-const root = fileURLToPath(new URL('../../', import.meta.url)), base = join(root, '.scratch/embeds-smoke')
+const root = fileURLToPath(new URL('../../', import.meta.url)), base = partFolder(join(root, '.scratch/embeds-smoke'))
 await mkdir(base, { recursive: true })
 const output = await mkdtemp(join(base, 'run-')), result = join(output, 'result.json')
 async function sourceFingerprint() {
@@ -32,6 +33,24 @@ async function sourceFingerprint() {
     hash.update(path).update(await readFile(join(root, path)))
   }
   return hash.digest('hex')
+}
+// The walks there are: how many records each that ran leaves, and its last.
+const whole = {
+  interaction: [23, 'undo-delete-mounts-passive-frame'], gist: [24, 'unmount-revokes-all'], dialog: [4, 'converted-embed'],
+  bookmarks: [17, 'paste-two-undo-boundaries'], pastes: [14, 'complete'],
+}
+function gistKept(gist) {
+  assert.equal(gist.stages[0].label, 'independent-window-clipboard-boundary')
+  assert.equal(gist.parentApiAccepted, 0); assert.equal(gist.syntheticResponsesOnly, true)
+  assert.equal(gist.onlineCompatibility, 'unknown'); assert.deepEqual(gist.unexpected, [])
+  assert.equal(typeof gist.nativeInputVerified, 'boolean')
+  assert.equal(gist.manualTypingRequired, !gist.nativeInputVerified)
+  const evidence = label => gist.stages.find(row => row.label === label).evidence, input = evidence('native-input-in-child')
+  assert.equal(input.parentFocus, 'IFRAME'); assert.equal(input.childFocus, 'INPUT')
+  if (!gist.nativeInputVerified) assert.deepEqual(evidence('child-shortcuts-do-not-edit-canvas').keys.map(row => row[0]), ['Delete', 'Z', 'H'])
+  assert.equal(gist.nodeDenied.length, 1)
+  assert.ok(gist.fixtures.fulfilled.length > 0 && gist.fixtures.fulfilled.every(row => /^[a-f0-9]{64}$/.test(row.sha256)))
+  assert.ok(gist.completions.some(row => row.url.includes('second-gate-') && row.status === 403))
 }
 const fingerprint = await sourceFingerprint(), stop = new AbortController()
 let preview, closing, report
@@ -57,27 +76,13 @@ try {
   assertRunning()
   if (code !== 0) throw new Error(`网址嵌入原生检查失败，见 ${result}。`)
   report = JSON.parse(await readFile(result, 'utf8'))
-  assert.equal(report.samples[0].embeds.stages.length, 18, '原创建/转换/粘贴阶段没有完整执行。')
-  assert.equal(report.samples[0].embeds.stages.at(-1).label, 'complete')
-  assert.equal(report.samples[0].embeds.interaction.stages.length, 23, '嵌入互动原生阶段没有完整执行。')
-  assert.equal(report.samples[0].embeds.interaction.stages.at(-1).label, 'undo-delete-mounts-passive-frame')
-  assert.equal(report.samples[0].embeds.bookmarks.stages.length, 17, '书签信息原生阶段没有完整执行。')
-  assert.equal(report.samples[0].embeds.bookmarks.stages.at(-1).label, 'paste-two-undo-boundaries')
-
-  const gist = report.samples[0].embeds.gist
-  assert.equal(gist.stages.length, 24, 'Gist原生阶段没有完整执行。')
-  assert.equal(gist.stages[0].label, 'independent-window-clipboard-boundary')
-  assert.equal(gist.stages.at(-1).label, 'unmount-revokes-all')
-  assert.equal(gist.parentApiAccepted, 0); assert.equal(gist.syntheticResponsesOnly, true)
-  assert.equal(gist.onlineCompatibility, 'unknown'); assert.deepEqual(gist.unexpected, [])
-  assert.equal(typeof gist.nativeInputVerified, 'boolean')
-  assert.equal(gist.manualTypingRequired, !gist.nativeInputVerified)
-  const input = gist.stages.find(row => row.label === 'native-input-in-child').evidence
-  assert.equal(input.parentFocus, 'IFRAME'); assert.equal(input.childFocus, 'INPUT')
-  if (!gist.nativeInputVerified) assert.deepEqual(gist.stages.find(row => row.label === 'child-shortcuts-do-not-edit-canvas').evidence.keys.map(row => row[0]), ['Delete', 'Z', 'H'])
-  assert.equal(gist.nodeDenied.length, 1)
-  assert.ok(gist.fixtures.fulfilled.length > 0 && gist.fixtures.fulfilled.every(row => /^[a-f0-9]{64}$/.test(row.sha256)))
-  assert.ok(gist.completions.some(row => row.url.includes('second-gate-') && row.status === 403))
+  const { walks } = report.samples[0].embeds
+  assert.equal(report.stages.asked, Object.keys(whole).length)
+  assert.equal(Object.keys(walks).length, report.stages.ran)
+  for (const [name, walk] of Object.entries(walks)) {
+    assert.deepEqual([walk.stages.length, walk.stages.at(-1).label], whole[name], `网址嵌入的 ${name} 没有走完。`)
+  }
+  if (walks.gist) gistKept(walks.gist)
   assert.equal(report.pid, childPid); assert.equal(report.fingerprint, fingerprint)
   assert.equal(await sourceFingerprint(), fingerprint, '原生检查期间源码发生变化。')
 } finally { await cleanup() }

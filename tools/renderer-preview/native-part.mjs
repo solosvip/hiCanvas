@@ -33,7 +33,8 @@ export function caseClock(check) {
 
 // The stages of a check that several machines go through together (#883), each begun on a board of its own, as the one
 // before it may run elsewhere. Asked before every stage, in the order they are written: true when it is this share's,
-// every n-th, which is then timed. `done` at the end; a share that got none has checked nothing, and fails.
+// every n-th, which is then timed. `done` at the end says how many were asked for and how many of them it ran; a share
+// that got none has checked nothing, and fails.
 export function stages(check, { part, parts, mine } = nativePart()) {
   const clock = caseClock(check)
   let asked = 0, ran = 0
@@ -46,6 +47,7 @@ export function stages(check, { part, parts, mine } = nativePart()) {
   stage.done = () => {
     clock.done()
     if (asked && !ran) throw new Error(`${check} 只有 ${asked} 段，分成 ${parts} 份，第 ${part} 份什么都没跑。`)
+    return { asked, ran }
   }
   return stage
 }

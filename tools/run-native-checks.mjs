@@ -72,18 +72,18 @@ const onMacToo = checks => [
 ]
 const listed = [
   ...shares('selection-semantics', 6), ...shares('outlines', 12), ...shares('details', 9), ...shares('theme', 5), ['image', 'image', ['--port']],
-  ...shares('text', 4), ['text-format', 'text', ['--format']], ...shares('typing', 20, 'text', ['--typing']),
-  ...shares('command', 14, 'text', ['--command']), ['note'], ['minimap'], ...shares('frame', 4), ['embeds'], ['bookmark-media'], ['shape-links'],
-  ...shares('connection', 8), ['eraser'], ...shares('laser', 3), ...shares('snapping', 3), ['draw'],
+  ...shares('text', 4), ...shares('text-format', 4, 'text', ['--format']), ...shares('typing', 20, 'text', ['--typing']),
+  ...shares('command', 14, 'text', ['--command']), ...shares('note', 2), ['minimap'], ...shares('frame', 4), ...shares('embeds', 5),
+  ['bookmark-media'], ...shares('shape-links', 2), ...shares('connection', 8), ['eraser'], ...shares('laser', 3), ...shares('snapping', 3), ['draw'],
   ['video', 'video', ['--port']], ['video-frames', 'video', ['--port', '--frames']],
   ['film-export', 'film-export', ['--export']], ['film-failures', 'film-export', ['--failures']],
-  ['content-channel'], ['handles'], ['controls'], ['dark-windows'],
-  ['copy-image'], ['print'], ['annotation'], ['recorder'],
-  ['slides'], ['actions'], ...shares('focus', 7), ...shares('export', 3), ...shares('flatten', 3),
+  ...shares('content-channel', 2), ['handles'], ['controls'], ...shares('dark-windows', 2),
+  ['copy-image'], ['print'], ...shares('annotation', 3), ['recorder'],
+  ['slides'], ...shares('actions', 2), ...shares('focus', 7), ...shares('export', 3), ...shares('flatten', 3),
   // The app itself opened, by what is done there (#884).
   ['host', 'host', ['opening', 'clipboard']], ['host-saving', 'host', ['saving', 'requests']],
   ['host-hands', 'host', ['hands']], ['host-built', 'host', ['built']],
-  ['clipboard'], ['control-clipboard'], ['record-conflicts'], ['resource-conflicts'], ['ui-kit'], ['toolbar'],
+  ...shares('clipboard', 3), ...shares('control-clipboard', 3), ['record-conflicts'], ...shares('resource-conflicts', 3), ['ui-kit'], ['toolbar'],
   ['navigation', 'readings', ['navigation']], ['quick-actions', 'readings', ['quick-actions']], ['main-menu', 'readings', ['main-menu']],
   ['preferences', 'readings', ['preferences']],
   ['shortcuts-dialog', 'readings', ['shortcuts-dialog']], ['context-menu', 'readings', ['context-menu']], ['style-panel', 'readings', ['style-panel']],
@@ -295,7 +295,8 @@ async function run(check, env, recording) {
   return new Promise(resolve => {
     const log = createWriteStream(join(logs, `${check.id}.log`))
     const recorded = recording ? recordingEnv(recording, env) : {}
-    const child = spawn(process.execPath, [script, ...args], { cwd: root, env: { ...env, ...recorded, ...check.part && { HICANVAS_NATIVE_PART: check.part } }, stdio: ['ignore', 'pipe', 'pipe'] })
+    const own = { ...env, ...recorded, ...check.part && { HICANVAS_NATIVE_PART: check.part } }
+    const child = spawn(process.execPath, [script, ...args], { cwd: root, env: own, stdio: ['ignore', 'pipe', 'pipe'] })
     child.stdout.pipe(log, { end: false }); child.stderr.pipe(log, { end: false })
     // A check that hangs is a failure, not a stuck machine.
     const timer = setTimeout(() => child.kill('SIGKILL'), 10 * 60 * 1000)

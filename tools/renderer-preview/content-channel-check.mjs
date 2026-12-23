@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { startAppPage } from '../page-server.mjs'
 import { launchWebKit, newWebKitPage } from '../webkit-page.mjs'
+import { partFolder, stages } from './native-part.mjs'
 import { pagePicturesSteps } from './page-pictures-steps.mjs'
 
 // #728: the board's play bar drives a film in its isolated page through the instance channel, in
@@ -13,7 +14,8 @@ import { pagePicturesSteps } from './page-pictures-steps.mjs'
 // check holds the looks and the gestures, the unit tests the protocol; this one that the real channel
 // reaches a message film too. The page is served as `npm run dev` serves it. Also what the content host
 // puts before a generated page to show it (#774), and a page's pictures (page-pictures-steps.mjs).
-const root = fileURLToPath(new URL('../../', import.meta.url)), base = join(root, '.scratch/content-channel-check')
+// Each part makes a board of its own, so the machines that share the check take them in turn (native-part.mjs).
+const root = fileURLToPath(new URL('../../', import.meta.url)), base = partFolder(join(root, '.scratch/content-channel-check'))
 const port = Number(process.env.HICANVAS_CHANNEL_PORT || 43467)
 await mkdir(base, { recursive: true })
 const output = await mkdtemp(join(base, 'run-'))
@@ -43,7 +45,7 @@ addEventListener('message',event=>{
   status()});
 setInterval(()=>{if(playing)status()},100);status();`),
 }
-const server = await startAppPage({ root, port }), { url } = server
+const server = await startAppPage({ root, port }), { url } = server, stage = stages('content-channel')
 let browser
 try {
   const api = async (path, body) => {
@@ -55,6 +57,7 @@ try {
   const { contentHost } = await api('/api/health')
   browser = await launchWebKit()
   for (const [kind, htmlContent] of Object.entries(films)) {
+    if (!stage(`影片通道 ${kind}`)) continue
     const { conversation } = await api('/api/conversations/open', { createNew: true, title: `合成影片通道检查 ${kind}` })
     const board = `?conversation=${conversation.id}`, { revision } = await api(`/api/canvas${board}`)
     const { shapeId } = await api(`/api/canvas/html${board}`, {
@@ -111,7 +114,7 @@ try {
   // #774: a page that states no language, with a bare button, is shown as the old kernel showed it (lang,
   // font, the button's size: what the content host puts before it), and what is saved back once its words
   // are edited carries none of that.
-  {
+  if (stage('没写语言的网页')) {
     const { conversation } = await api('/api/conversations/open', { createNew: true, title: '默认字体检查' })
     const board = `?conversation=${conversation.id}`, { revision } = await api(`/api/canvas${board}`)
     const htmlContent = '<!doctype html><html><head><meta charset="utf-8"><title>默认字体</title></head>'
@@ -171,8 +174,8 @@ try {
       assert.deepEqual(english, { lang: '', family: false, button: '13.3333px' }, '英文界面下不该给网页加中文')
     } finally { await opened.close() }
   }
-  await pagePicturesSteps({ api, url, browser })
-  console.log(JSON.stringify({ output, films: Object.keys(films) }))
+  if (stage('网页里的图片')) await pagePicturesSteps({ api, url, browser })
+  console.log(JSON.stringify({ output, ...stage.done() }))
 } finally {
   await browser?.close()
   await server.close()

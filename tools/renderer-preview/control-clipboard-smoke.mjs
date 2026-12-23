@@ -8,10 +8,14 @@ import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { launchWebKit, newWebKitPage } from '../webkit-page.mjs'
+import { stages } from './native-part.mjs'
 import { prepareEmbedsProbeWebKit } from './embeds-smoke.mjs'
 
 let browser, target, manifest, finishing = false
 const errors = [], violations = [], samples = [], commits = [], proof = {}
+// Each control and each protected owner of the keys from a board of its own, shared by several machines (#883).
+const stage = stages('control-clipboard')
+let went = null
 const boundary = 'WebKit pointer/focus/history/text; untrusted private ClipboardEvent only. Page clipboard denied.'
 async function finish(error) {
   if (finishing) return
@@ -25,7 +29,7 @@ async function finish(error) {
   } catch (failure) { errors.push(`Failure capture: ${failure.stack || failure}`) }
   try {
     if (manifest) await writeFile(manifest.result, JSON.stringify({ ok: !errors.length && !violations.length, pid: process.pid,
-      fingerprint: manifest.fingerprint, boundary, samples, proof, errors, violations, commits, runtime: process.versions }, null, 2))
+      fingerprint: manifest.fingerprint, boundary, stages: went, samples, proof, errors, violations, commits, runtime: process.versions }, null, 2))
     else process.stderr.write(`${errors.join('\n')}\n`)
   } catch (failure) { process.stderr.write(`${failure.stack || failure}\n`) }
   await browser?.close().catch(() => {})
@@ -228,8 +232,14 @@ async function run() {
     check(errors.length === before, `${marker}期间有非预期异常`)
   }
   proof.quietExceptions = true
-  for (const owner of ['button', 'toolbar-button', 'anchor', 'menu-trigger']) { await clipboardCases(owner); await noteCase(owner) }
-  for (const kind of ['input', 'textarea', 'contenteditable', 'text-editing', 'menu', 'select', 'video', 'composition']) await protectedCase(kind)
+  for (const owner of ['button', 'toolbar-button', 'anchor', 'menu-trigger']) {
+    if (stage(`${owner} 复制剪切粘贴`)) await clipboardCases(owner)
+    if (stage(`${owner} 续建便签`)) await noteCase(owner)
+  }
+  for (const kind of ['input', 'textarea', 'contenteditable', 'text-editing', 'menu', 'select', 'video', 'composition']) {
+    if (stage(`${kind} 不被抢`)) await protectedCase(kind)
+  }
+  went = stage.done()
   await pageBoundary()
   check(!errors.length && !violations.length, '原生边界异常')
 }
