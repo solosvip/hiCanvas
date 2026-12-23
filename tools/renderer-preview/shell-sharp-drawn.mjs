@@ -39,13 +39,8 @@ export async function drawnForAMoment(it, shoot) {
   const { shell, until } = it, count = selector => shell.evaluate(`return document.querySelectorAll('${selector}').length`)
   const boxOf = selector => shell.evaluate(`const { left, top, right, bottom, width, height } = document.querySelector('${selector}').getBoundingClientRect()
     return { left, top, right, bottom, width, height }`)
-  const draw = async operations => {
-    const { revision } = await it.api(`/api/canvas${it.board}`)
-    const done = await it.api(`/api/canvas/operations${it.board}`, 'POST', { expectedRevision: revision, operations })
-    assert.ok(done.revision, `内容没画上：${JSON.stringify(done)}`)
-  }
   // Empty board to begin on, below the picture on the right.
-  await draw([{ type: 'delete', ids: ['shape:ground'] }])
+  await it.draw([{ type: 'delete', ids: ['shape:ground'] }])
   await until(() => count('[data-shape-id="shape:ground"]'), number => number === 0, '垫底的大块拿掉')
   const wide = await shell.evaluate('return innerWidth'), from = [wide - 480.5, 540.5], read = {}
   const drag = async (to, steps, held, look) => {
@@ -80,7 +75,7 @@ export async function drawnForAMoment(it, shoot) {
 
   // Half of the striped picture cut away all round, and the crop opened: the stripes beside what is left are pale.
   const crop = { topLeft: { x: .25, y: .25 }, bottomRight: { x: .75, y: .75 } }
-  await draw([{ type: 'update', id: 'shape:under', changes: { props: { w: 50, h: 50, crop } } }])
+  await it.draw([{ type: 'update', id: 'shape:under', changes: { props: { w: 50, h: 50, crop } } }])
   await pause(900)
   const under = await boxOf('[data-shape-id="shape:under"]')
   await shell.click(under.left + 100, under.top + 100, { count: 2 })
@@ -91,7 +86,7 @@ export async function drawnForAMoment(it, shoot) {
 
   // Words, as they stand and then as they are being written.
   const { store } = (await it.api(`/api/canvas${it.board}`)).snapshot, picture = store['shape:over']
-  await draw([{ type: 'create_shape', id: 'shape:words', shapeType: 'text', x: picture.x, y: picture.y + 120, props: { size: 'm' }, text: '写字' }])
+  await it.draw([{ type: 'create_shape', id: 'shape:words', shapeType: 'text', x: picture.x, y: picture.y + 120, props: { size: 'm' }, text: '写字' }])
   await until(() => count('[data-shape-id="shape:words"]'), number => number === 1, '文字画出来')
   await pause(900)
   const words = await boxOf('[data-shape-id="shape:words"]')

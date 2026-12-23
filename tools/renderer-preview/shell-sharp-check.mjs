@@ -80,9 +80,7 @@ async function add(it, [width, height]) {
     shape('linked', 'geo', width / 2 - 120, 270, { w: 24, h: 60, dash: 'solid', url: 'https://example.invalid/link' }),
     shape('beside', 'geo', width / 2 + 40, 270 + lower * zoom, { w: 24, h: 21, dash: 'solid' }),
   ]
-  const { revision } = await it.api(`/api/canvas${it.board}`)
-  const done = await it.api(`/api/canvas/operations${it.board}`, 'POST', { expectedRevision: revision, operations })
-  assert.ok(done.revision, `内容没画上：${JSON.stringify(done)}`)
+  await it.draw(operations)
 }
 
 // The window as it is on the screen, and where a point of its page is in that picture.
