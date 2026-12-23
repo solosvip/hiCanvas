@@ -1,4 +1,5 @@
 import { writeFile, readFile } from 'node:fs/promises'
+import { checkWorldsNotLayered } from './compositing-guard.mjs'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { pausedFrames, putFile } from './video-frames-smoke.mjs'
@@ -77,6 +78,7 @@ export async function videoSmoke(window, output, files = null) {
   const initialFrames = await pausedFrames(wc, validIds, '#186 三个暂停视频')
   await writeFile(join(output, 'video-initial-ready.json'), JSON.stringify({ opened, initialFrames, preloadTrial: 'metadata' }, null, 2))
   await writeFile(join(output, 'video-initial-frames.png'), (await wc.capturePage()).toPNG())
+  await checkWorldsNotLayered(window)
   const before = await record('initial'), original = before.videoRecords.find(r => r.id === subject)
   check((await videoState()).fit === 'cover' && (await videoState()).box.w === 320, 'F19 视频外框或 cover 不符')
   check(await evaluate("document.querySelectorAll('[data-video-state=missing]').length === 2"), '缺资源/外链占位未显示')
