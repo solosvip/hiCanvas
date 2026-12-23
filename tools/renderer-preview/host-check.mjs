@@ -178,8 +178,13 @@ try {
   assert.deepEqual(requests.failed.map(edges), [{ words: ['画板任务未完成', '合成失败原因。'], live: 'assertive', box: [1192, 736, 65], closeRight: 1192 }])
   assert.ok(requests.failed[0].box[2] < requests.working[0].box[2], '字少的窄')
   assert.deepEqual(requests.closed, [])
-  // It looks as the old app's: the same places for its words and 「关闭」, type, colours and shadow.
-  assert.deepEqual(unlike(upright(requestNotice), upright(old.requestLooks)), [], '和旧版的提示一样')
+  // It looks as the old app's: the same places for its words and 「关闭」, type, colours and shadow. One
+  // value is meant to differ (#778): the description's line is a whole 17px, not 16.8px, since the
+  // system's WebKit drops a line height's fraction and three lines came out 2px short.
+  const [descriptionBox, descriptionType] = old.requestLooks.description
+  assert.ok(descriptionType.includes('| 16.8px |'), '旧版读数里提示正文的行高不是 16.8px，上面那条有意差别要重看')
+  const oldRequestNotice = { ...old.requestLooks, description: [descriptionBox, descriptionType.replace('| 16.8px |', '| 17px |')] }
+  assert.deepEqual(unlike(upright(requestNotice), upright(oldRequestNotice)), [], '和旧版的提示一样')
   assert.ok(report.timing.requestToast >= 3800 && report.timing.requestToast <= 4600, `提示停了 ${report.timing.requestToast} 毫秒`)
   // Someone else's change shows at once, and the board deleted elsewhere while it is open takes
   // the window to the start page, which says so (H16).
