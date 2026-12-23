@@ -34,6 +34,7 @@ export function createOutlinesProbe(target, output) {
   const down = async (x, y, extra) => { await mouse('mousePressed', x, y, { buttons: 1, ...extra }); await flush() }
   const up = async (x, y, extra) => { await mouse('mouseReleased', x, y, extra); await flush() }
   const click = async (x, y, extra) => { await move(x, y, extra); await down(x, y, extra); await up(x, y, extra) }
+  const double = async (x, y) => { await contents.doubleClick(x, y); await flush() }
   const drag = async points => { for (const [x, y] of points) await move(x, y, { button: 'left', buttons: 1 }) }
   const key = async (type, keyCode, modifiers = []) => { contents.sendInputEvent({ type, keyCode, modifiers }); await delay(20); await flush() }
   const press = async (keyCode, modifiers) => { await key('keyDown', keyCode, modifiers); await key('keyUp', keyCode, modifiers) }
@@ -115,5 +116,8 @@ export function createOutlinesProbe(target, output) {
     }
   }
   const fingers = enabled => contents.debugger.sendCommand('Emulation.setTouchEmulationEnabled', { enabled })
-  return { contents, evaluate, results, READ, flush, state, check, equal, near, metrics, mouse, move, down, up, click, drag, key, press, wheel, camera, alphas, ink, row, strengths, across, drawn, box, blank, shows, reset, load, shot, seen, touch, tap, fingers, attached }
+  return {
+    contents, evaluate, results, READ, flush, state, check, equal, near, metrics, mouse, move, down, up, click, double, drag, key, press, wheel, camera,
+    alphas, ink, row, strengths, across, drawn, box, blank, shows, reset, load, shot, seen, touch, tap, fingers, attached,
+  }
 }

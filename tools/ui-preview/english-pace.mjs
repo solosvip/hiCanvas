@@ -86,7 +86,7 @@ export const pendingScript = `(() => {
 // has gone to the page: sent late, as on a busy machine just after a page opens, it would otherwise be a double
 // click with the next, which opens a text on the board (#812).
 export function paced(driver, { now = () => performance.now() } = {}) {
-  const sleep = driver.wait, mouse = driver.mouse, key = driver.key, cdp = driver.cdp
+  const sleep = driver.wait, mouse = driver.mouse, double = driver.doubleClick, key = driver.key, cdp = driver.cdp
   // `saved`: how much shorter the waits have been than asked, so far.
   let held = false, press = null, saved = 0
   // Runs a wait in the page; false if the page went away under it (a step that loads it again).
@@ -104,19 +104,23 @@ export function paced(driver, { now = () => performance.now() } = {}) {
     await inPage(`window.__pay(${quiet}, ${Math.round(saved)})`)
     saved = Math.max(0, saved - (now() - from))
   }
+  const apart = async (x, y) => {
+    if (!press || Math.hypot(x - press.x, y - press.y) >= 16) return
+    const gap = now() - press.at
+    if (gap < 420 && gap + saved - press.saved > 400) await sleep(420 - gap)
+  }
   driver.mouse = async (type, x, y, extra) => {
     if (type !== 'mouseReleased') await pay()
-    if (type === 'mousePressed') {
-      if (press && Math.hypot(x - press.x, y - press.y) < 16) {
-        const gap = now() - press.at
-        if (gap < 420 && gap + saved - press.saved > 400) await sleep(420 - gap)
-      }
-      held = true
-    }
+    if (type === 'mousePressed') { await apart(x, y); held = true }
     if (type === 'mouseReleased') held = false
     const sent = await mouse(type, x, y, extra)
     if (type === 'mousePressed') press = { x, y, at: now(), saved }
     return sent
+  }
+  driver.doubleClick = async (x, y) => {
+    await pay(); await apart(x, y)
+    await double(x, y)
+    press = { x, y, at: now(), saved }
   }
   driver.key = async (...args) => { await pay(); return key(...args) }
   driver.cdp = async (method, ...args) => { if (method.startsWith('Input.')) await pay(); return cdp(method, ...args) }

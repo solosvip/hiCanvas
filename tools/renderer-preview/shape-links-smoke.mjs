@@ -107,7 +107,7 @@ export async function shapeLinksSmoke(window, output, probe) {
     for (const type of ['mouseMove', 'mouseDown', 'mouseUp']) wc.sendInputEvent({ type, ...p, button: 'left', clickCount: 1 })
     await flush()
   }
-  async function point(x, y, count = 1) { for (const type of ['mouseDown', 'mouseUp']) wc.sendInputEvent({ type, x, y, button: 'left', clickCount: count }); await flush() }
+  async function point(x, y) { for (const type of ['mouseDown', 'mouseUp']) wc.sendInputEvent({ type, x, y, button: 'left', clickCount: 1 }); await flush() }
   async function typeUrl(value) {
     // The field's words all chosen, then gone: Home and End scroll in WebKit on a Mac, as in Safari.
     await key('A', [mod])
@@ -179,11 +179,11 @@ export async function shapeLinksSmoke(window, output, probe) {
     await point(860, 480); check(!(await state()).links.canEdit, '锁定对象不得编辑')
     await point(1100, 470); check(!(await state()).links.canEdit, '普通文字不得编辑附加链接')
     await capture('locks-unsupported')
-    await load(); await point(180, 160); await point(180, 160, 2)
+    await load(); await wc.doubleClick(180, 160, { clickCount: 2 })
     await until(s => Boolean(s.textEditing), '本体文字双击')
     await key('K', [], 'k'); check((await state()).toolId === 'select' && await opened(0) === 0, '文字输入抢键或误打开链接')
     await key('Escape'); await capture('text-coexist')
-    await load(); await point(1020, 180); await point(1020, 180, 2)
+    await load(); await wc.doubleClick(1020, 180, { clickCount: 2 })
     await until(s => s.interactingVideoId === 'shape:link-video', '本地视频互动')
     await evaluate("document.querySelector('video').focus();void 0")
     check(await evaluate('document.querySelector("video").readyState>=2&&document.querySelector("video").paused'), '视频保护没有已解码/暂停前提')

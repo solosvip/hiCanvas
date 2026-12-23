@@ -19,6 +19,7 @@ export async function imageSmoke(window, output) {
   // reaches the editor's input adapter.
   const pointer = async (type, x, y) => { contents.sendInputEvent({ type, x, y, button: 'left', clickCount: 1, ...(type === 'mouseMove' && { modifiers: ['leftButtonDown'] }) }); await frame() }
   const click = async (x, y) => { await pointer('mouseMove', x, y); await pointer('mouseDown', x, y); await pointer('mouseUp', x, y) }
+  const double = async (x, y) => { await contents.doubleClick(x, y); await frame() }
   const key = async keyCode => { for (const type of ['keyDown', 'keyUp']) contents.sendInputEvent({ type, keyCode }); await frame() }
   const control = async name => {
     const b = await evaluate(`(()=>{const b=document.querySelector('[data-image-action="${name}"]').getBoundingClientRect();return{x:Math.round(b.x+b.width/2),y:Math.round(b.y+b.height/2)}})()`)
@@ -57,7 +58,7 @@ export async function imageSmoke(window, output) {
   const playing = await evaluate("import('/tools/renderer-preview/image-probe.js').then(m=>m.runImagePlayingProbe())")
   await click(220,210); await delay(425); await click(220,210)
   check(!(await state()).croppingId,'超时的两次原生点击被误识别成双击')
-  await click(220,210)
+  await delay(425); await double(220,210)
   check((await state()).croppingId === 'shape:image-0','真实两次按下松开未进入裁剪')
   await control('finish'); await control('crop')
   check((await state()).croppingId === 'shape:image-0', '裁剪按钮未进入编辑层状态')
@@ -73,7 +74,7 @@ export async function imageSmoke(window, output) {
   check(Number((await state()).revision) === Number(revision) + 1, '裁剪没有恰好提交一次')
   check((await state()).snapshotReads === snapshotReads, '裁剪帧取了完整快照')
   await writeFile(join(output, 'image-crop-handles.png'), (await contents.capturePage()).toPNG())
-  await click(280,210); await click(280,210)
+  await double(280,210)
   await until(async () => (await state()).selectedShapes[0].w > 239)
   await control('aspect-square')
   await until(async () => (await state()).selectedShapes[0].w === 180)

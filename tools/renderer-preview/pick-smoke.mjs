@@ -25,7 +25,7 @@ export async function pickSmoke(target, output) {
   const press = async (key, modifiers = []) => { for (const type of ['keyDown', 'keyUp']) { contents.sendInputEvent({ type, keyCode: key, modifiers }); await delay(20) } await flush() }
   const clear = async () => { for (let i = 0; i < 4 && ((await state()).selectedIds.length || (await state()).focusedGroupId !== 'page:page'); i++) await press('Escape'); equal(await selected(), [], '清空选择') }
   const click = async (point, extra) => { await apart(); await move(point, extra); await down(point, extra); await up(point, extra); return selected() }
-  const double = async point => { await apart(); for (const clickCount of [1, 2]) { await move(point); await down(point, { clickCount }); await up(point, { clickCount }) } await flush(); return state() }
+  const double = async point => { await apart(); await move(point); await contents.doubleClick(...point, { clickCount: 2 }); await flush(); return state() }
   const hover = async (point, extra) => { await move(point, extra); return short((await state()).hoveredId) }
   const pressed = async (point, extra) => { await clear(); await apart(); await move(point, extra); await down(point, extra); const ids = await selected(); await press('Escape'); await up(point, extra); await clear(); return ids }
   const drag = async ([x, y], dx = 40, dy = 30, extra) => {

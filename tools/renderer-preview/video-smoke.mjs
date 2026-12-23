@@ -28,27 +28,21 @@ export async function videoSmoke(window, output, files = null) {
   const wc = window.webContents, evaluate = code => wc.executeJavaScript(code), debug = wc.debugger
   const state = () => evaluate('window.__HICANVAS_RENDERER_PREVIEW__.getState()')
   const until = async (predicate, label = '视频操作') => { const end = Date.now() + 20000; while (Date.now() < end) { const value = await predicate(); if (value) return value; await delay(30) } throw new Error(`${label}超时`) }
-  const click = async (x, y, count = 1) => { wc.sendInputEvent({ type: 'mouseMove', x, y }); for (const type of ['mouseDown', 'mouseUp']) wc.sendInputEvent({ type, x, y, button: 'left', clickCount: count }); await delay(80) }
-  // A video's own controls take a double-click, which the board counts itself: two presses within 400 ms (click-count.js).
-  // On GitHub's slower Macs a click that ended another video's turn came in late (#622): the second press missed it,
-  // or it made a pair with a press meant as the first of the next two, and the one after landed on the video's own
-  // controls and changed what they show. So: choose the video, wait till the board has it, then press twice, and
-  // again after a pause if that did not take. Which video counts is told by `chosen`; the one let in is returned.
+  const click = async (x, y) => {
+    wc.sendInputEvent({ type: 'mouseMove', x, y })
+    for (const type of ['mouseDown', 'mouseUp']) wc.sendInputEvent({ type, x, y, button: 'left', clickCount: 1 })
+    await delay(80)
+  }
+  // Into a video, by a double click. A click that ends another video's turn can come in late on GitHub's slower Macs
+  // (#622): it then made a pair with a press meant as the first of the two, and the one after landed on the video's
+  // own controls and changed what they show. So the video is chosen first, and pressed twice once the board has it.
+  // Which video counts is told by `chosen`; the one let in is returned.
   const enter = async (x, y, chosen) => {
     await click(x, y)
     await until(async () => { const ids = (await state()).selectedIds; return ids.length === 1 && chosen(ids[0]) }, '选中视频')
-    for (let attempt = 0; attempt < 3; attempt++) {
-      await delay(450)
-      await click(x, y)
-      await click(x, y, 2)
-      const end = Date.now() + 2000
-      while (Date.now() < end) {
-        const id = (await state()).interactingVideoId
-        if (chosen(id)) return id
-        await delay(30)
-      }
-    }
-    throw new Error('双击进视频超时')
+    await delay(450)
+    await wc.doubleClick(x, y, { clickCount: 2 })
+    return until(async () => { const id = (await state()).interactingVideoId; return chosen(id) && id }, '双击进视频')
   }
   const subject = 'shape:video-0'
   const videoState = (id = subject) => evaluate(`(() => {

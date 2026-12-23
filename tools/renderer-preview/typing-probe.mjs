@@ -39,13 +39,11 @@ export function createTypingProbe(target, output) {
   const press = async (key, modifiers = []) => { for (const type of ['keyDown', 'keyUp']) { contents.sendInputEvent({ type, keyCode: key, modifiers }); await delay(20) } await flush() }
   const type = async text => { for (const char of text) contents.sendInputEvent({ type: 'char', keyCode: char }); await flush() }
   const click = async (point, extra) => { await apart(point); await move(point, extra); await down(point, extra); await up(point, extra) }
-  // Both clicks sent at once: each event has the time it was sent, so they are a double
-  // click however long a busy machine then takes over them (#321).
-  const double = async place => {
-    const point = whole(place)
-    await apart(); await move(point)
-    for (const clickCount of [1, 2]) for (const type of ['mouseDown', 'mouseUp']) contents.sendInputEvent({ type, x: point[0], y: point[1], button: 'left', clickCount })
-    last = { x: point[0], y: point[1], time: Date.now() }; await flush()
+  const double = async (place, { modifiers } = {}) => {
+    const [x, y] = whole(place)
+    await apart(); await move([x, y])
+    await contents.doubleClick(x, y, { modifiers, clickCount: 2 })
+    last = { x, y, time: Date.now() }; await flush()
   }
   const camera = async (x, y, z) => { await evaluate(`window.__HICANVAS_RENDERER_PREVIEW__.resetCamera({x:${x},y:${y},z:${z}});void 0`); await flush() }
   const cursor = async () => cursorName(await evaluate("getComputedStyle(document.querySelector('#canvas')).cursor"))

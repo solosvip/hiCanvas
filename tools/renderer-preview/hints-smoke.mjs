@@ -60,8 +60,8 @@ const elbow = {
 export async function hintsSmoke(target, output) {
   const probe = createOutlinesProbe(target, output)
   const {
-    contents, evaluate, flush, state, check, equal, near, metrics, move, down, up, click, drag, key, press, alphas, ink, row, strengths, drawn,
-    blank, shows, reset, load, shot, seen, tap, fingers, results
+    contents, evaluate, flush, state, check, equal, near, metrics, move, down, up, click, double, drag, key, press, alphas, ink, row, strengths,
+    drawn, blank, shows, reset, load, shot, seen, tap, fingers, results
   } = probe
   const look = async k => { await reset(); await probe.camera(-1000 * k, 0, 1) }
   const pick = async (k, x, y) => { await look(k); await click(x, y); await move(...BOARD); equal((await state()).selectedIds, [`shape:${k}`], `选中 ${k}`) }
@@ -185,11 +185,18 @@ export async function hintsSmoke(target, output) {
     const colours = async (z, theme, y, expected) => { const image = await shot(`hints-group-${theme}-${z}`), { width } = image.getSize(), bitmap = image.toBitmap(), at = i => { const p = (Math.floor(y * 4) * width + 1536 + i) * 4; return bitmap[p + 1] }, wanted = expected.split(' ').flatMap(run => { const [value, count] = run.split('*'); return Array(Number(count)).fill(parseInt(value, 16)) }); results.pixels += wanted.length; wanted.forEach((value, i) => { const near = [-2, -1, 0, 1, 2].map(by => at(i + by)); check(value >= Math.min(...near) - 8 && value <= Math.max(...near) + 8, `${theme} 编组框 缩放 ${z} 第 ${i} 个：应为 ${value}，实为 ${at(i)}（${wanted.map((_, n) => at(n).toString(16)).join(' ')}）`) }) }
     await metrics(4)
     for (const [theme, z, y, expected] of [['light', 1, 200.1, '7d*5 bb*1 fa*12 da*1 7d*19 9c*1 fa*12 da*1 7d*19 9c*1 fa*12 da*1 7d*20 fa*12 da*1 7d*20 fa*13 7d*20 da*1 fa*12'], ['light', 2, 199.85, '7d*4 bb*1 fa*12 da*1 7d*19 bb*1 fa*12 da*1 7d*19 9c*1 fa*12 da*1 7d*20 fa*12 da*1 7d*11'], ['light', .5, 199.85, '7d*4 fa*13 9c*1 7d*19 fa*13 9c*1 7d*19 fa*13 9c*1 7d*19 fa*13 9c*1 7d*11'], ['dark', 1, 200.1, '85*5 4a*1 10*12 2d*1 85*19 69*1 10*12 2d*1 85*19 69*1 10*12 2d*1 85*20 10*12 2d*1 85*20 10*13']]) {
-      await load(`focus${z}`, theme); await click(310, 210); await click(310, 210); await delay(60); equal([(await state()).focusedGroupId, (await state()).selectedIds], ['shape:g', ['shape:a']], '进到组里'); await probe.camera(300 / z - 300, 200 / z - 200, z); await evaluate("document.querySelectorAll('[data-shape-id=\"shape:a\"],[data-shape-id=\"shape:b\"]').forEach(e=>e.style.visibility='hidden');document.querySelector('[data-canvas-outlines]').style.opacity='0';void 0")
+      await load(`focus${z}`, theme); await double(310, 210); await delay(60)
+      equal([(await state()).focusedGroupId, (await state()).selectedIds], ['shape:g', ['shape:a']], '进到组里')
+      await probe.camera(300 / z - 300, 200 / z - 200, z)
+      await evaluate(`document.querySelectorAll('[data-shape-id="shape:a"],[data-shape-id="shape:b"]').forEach(e => { e.style.visibility = 'hidden' })
+        document.querySelector('[data-canvas-outlines]').style.opacity = '0';void 0`)
       // Only the dash which is under the corner's own pixels may differ: the first is skipped in legacy too.
       await colours(z, theme, y, expected)
     }
-    await metrics(1); await load('focus'); await click(340, 230); await click(340, 230); check(await evaluate("Boolean(document.querySelector('[data-shape-id=\"shape:g\"] [data-group-frame]'))"), '框画在组里'); check(await evaluate("(()=>{const f=document.querySelector('[data-group-frame]'),a=document.querySelector('[data-shape-id=\"shape:a\"]');return Boolean(f.compareDocumentPosition(a)&Node.DOCUMENT_POSITION_FOLLOWING)})()"), '框在组员下面')
+    await metrics(1); await load('focus'); await double(340, 230)
+    check(await evaluate("Boolean(document.querySelector('[data-shape-id=\"shape:g\"] [data-group-frame]'))"), '框画在组里')
+    check(await evaluate(`Boolean(document.querySelector('[data-group-frame]').compareDocumentPosition(
+      document.querySelector('[data-shape-id="shape:a"]')) & Node.DOCUMENT_POSITION_FOLLOWING)`), '框在组员下面')
     await press('d'); equal(await evaluate("document.querySelectorAll('[data-group-frame]').length"), 1, '别的工具也在'); await press('v'); await move(340, 230); await down(340, 230); await drag([[346, 236], [380, 260]]); equal(await evaluate("document.querySelectorAll('[data-group-frame]').length"), 1, '移动时也在'); await press('Escape'); await up(380, 260); await reset(); equal(await evaluate("document.querySelectorAll('[data-group-frame]').length"), 0, '出了组就没有')
 
     // A finger. What it has selected has a handle to turn it, and points of its own.

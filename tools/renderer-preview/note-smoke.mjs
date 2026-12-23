@@ -70,7 +70,7 @@ export async function noteSmoke(target, output) {
     s=await state();check(notes(s)===before&&!s.textEditing&&s.revision==='0','按住 Option 点圆点不该长出便签')
     await remember('dot-drag')
 
-    await load();await click(400,400);await click(400,400);await until(s=>s.textEditing?.id==='shape:note','源编辑')
+    await load();await contents.doubleClick(400,400);await until(s=>s.textEditing?.id==='shape:note','源编辑')
     await text('Source native');await key('Tab');s=await until(s=>s.revision==='1'&&s.textEditing?.id!=='shape:note','Tab续建')
     id=s.textEditing.id;check(record(s,id).x===510,'Tab不是向右续建')
     await text('Next native');await key('Enter',['meta']);s=await until(s=>s.revision==='2'&&s.textEditing?.id!==id,'ModEnter续建')
@@ -78,12 +78,12 @@ export async function noteSmoke(target, output) {
     await key('Escape');await remember('tab-mod-enter-continuation')
     await writeFile(join(output,'notes.png'),(await contents.capturePage()).toPNG())
 
-    await load();await click(850,600);await click(850,600);await until(s=>s.textEditing?.id==='shape:scaled','缩放便签编辑')
+    await load();await contents.doubleClick(850,600);await until(s=>s.textEditing?.id==='shape:scaled','缩放便签编辑')
     const layout=await evaluate("(()=>{const n=document.querySelector('[data-canvas-text-editor]');return{left:parseFloat(n.style.left),top:parseFloat(n.style.top),transform:n.style.transform,width:parseFloat(n.style.width)}})()")
     check(layout.left===808&&Math.abs(layout.top-592.578125)<.001&&layout.width===168&&layout.transform.includes('0.5'),`缩放便签编辑区与纸面文字偏移：${JSON.stringify(layout)}`)
     await writeFile(join(output,'scaled-note.png'),(await contents.capturePage()).toPNG());await key('Escape');await remember('scaled-editor-layout')
 
-    await load();await click(400,650);await click(400,650);await key('Tab')
+    await load();await contents.doubleClick(400,650);await until(s=>s.textEditing?.id==='shape:rtl','RTL源编辑');await key('Tab')
     s=await until(s=>s.revision==='1'&&s.textEditing?.id!=='shape:rtl','RTL续建');check(record(s,s.textEditing.id).x===90,'RTL Tab没有向左续建');await key('Escape');await remember('rtl-continuation')
 
     await load();await mouse('mouseDown',950,400);await mouse('mouseMove',619,400)

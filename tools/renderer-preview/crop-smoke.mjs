@@ -11,7 +11,7 @@ const within = { tolerance: 26 }
 export async function cropSmoke(target, output) {
   const probe = createOutlinesProbe(target, output)
   const {
-    evaluate, flush, state, check, near, metrics, move, down, up, click, drag, key, press, alphas, ink, row, strengths, load, shot, seen, tap,
+    evaluate, flush, state, check, near, metrics, move, down, up, click, double, drag, key, press, alphas, ink, row, strengths, load, shot, seen, tap,
     fingers, results
   } = probe
   const equal = (...values) => { results.states++; return probe.equal(...values) }
@@ -84,7 +84,8 @@ export async function cropSmoke(target, output) {
     await move(290, 190); await down(290, 190); equal((await state()).mode, 'pointing', '按住旋转区'); near([await ink()], [0], '按住旋转区', 0); check(!await ghost(), '按住旋转区时没有原图'); await drag([[310, 170], [330, 150]]); equal((await state()).mode, 'rotating', '转'); near([await ink()], [0], '转', 0); equal(await evaluate("document.querySelectorAll('[data-overlay-kind=crop]').length"), 0, '转的时候没有原图'); await shot('crop-turning')
     await up(330, 150); await saved(); const { rotation, w, h, crop } = await shape(); check(rotation > .1 && rotation < 1.2, `转了 ${rotation}`); equal([w, h, crop.topLeft.x, crop.bottomRight.y], [200, 160, .25, .75], '裁剪的范围没变'); equal([Number((await state()).revision) - Number(revision), (await state()).croppingId, (await state()).mode], [1, 'shape:0', 'cropping'], '转一次'); await inks(full(200, 160), '转完'); await shot('crop-turned-once')
     await press('z', ['meta']); await saved(); await until(async () => !(await shape())?.rotation, '撤销'); equal((await state()).croppingId, 'shape:0', '撤销以后还在裁剪'); await inks(full(200, 160), '撤销以后')
-    await load('crops'); await open(0, 400, 280); await move(290, 190); await down(290, 190); await up(290, 190); await down(290, 190); await up(290, 190); await saved(); equal([(await shape()).w, (await shape()).h, (await state()).croppingId], [400, 320, 'shape:0'], '双击旋转区恢复整张')
+    await load('crops'); await open(0, 400, 280); await double(290, 190); await saved()
+    equal([(await shape()).w, (await shape()).h, (await state()).croppingId], [400, 320, 'shape:0'], '双击旋转区恢复整张')
     await load('crops'); await open(0, 400, 280); await move(290, 190); await down(290, 190); await drag([[310, 170], [330, 150]]); await press('Escape'); equal([(await shape()).rotation, (await state()).croppingId], [0, 'shape:0'], '转到一半取消'); await up(330, 150); await inks(full(200, 160), '取消以后'); await press('Enter'); equal((await state()).croppingId, null, 'Enter 结束')
     await open(0, 400, 280); await key('keyDown', 'Meta', ['meta']); await move(290, 190, { modifiers: 4 }); await down(290, 190, { modifiers: 4 }); equal([(await state()).croppingId, (await state()).mode], [null, 'marquee'], 'Command 按旋转区'); await up(290, 190, { modifiers: 4 }); await key('keyUp', 'Meta')
 

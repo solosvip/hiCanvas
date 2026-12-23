@@ -144,7 +144,7 @@ export async function themeSmoke(target, output) {
     for (const [id, x, y, light, dark] of [['shape:text', 1112, 203, '#1d1d1d', '#f2f2f2'], ['shape:geo', 1175, 335, '#e03131', '#e03131'], ['shape:note', 960, 270, '#000000', '#f2f2f2'], ['shape:frame-red', 1100, 26, '#000000', '#f2f2f2']]) {
       await system('light')
       await load('theme=system')
-      await click(x, y); await click(x, y); await until(value => value.textEditing?.id === id, `编辑 ${id}`); await flush()
+      await contents.doubleClick(x, y); await until(value => value.textEditing?.id === id, `编辑 ${id}`); await flush()
       const editor = '[data-canvas-text-editor]'
       // → closes what the double click selected to a caret (#622: End only scrolls in a Mac's WebKit).
       await key('Right')
@@ -162,7 +162,7 @@ export async function themeSmoke(target, output) {
 
     // The format bar and the selected words, both themes.
     for (const theme of ['light', 'dark']) {
-      await load(`theme=${theme}`); await click(1112, 203); await click(1112, 203); await until(value => value.textEditing, '编辑'); await flush()
+      await load(`theme=${theme}`); await contents.doubleClick(1112, 203); await until(value => value.textEditing, '编辑'); await flush()
       const expected = { light: ['rgb(46, 46, 46)', 'rgb(252, 252, 252)', 'rgba(0, 0, 0, 0.28) 0px 1px 2px 0px, rgba(0, 0, 0, 0.14) 0px 2px 6px 0px, rgb(255, 255, 255) 0px 0px 0px 1px inset'], dark: ['rgb(217, 217, 217)', 'rgb(32, 32, 37)', 'rgba(0, 0, 0, 0.5) 0px 1px 3px 0px, rgba(0, 0, 0, 0.5) 0px 2px 12px 0px, rgb(53, 52, 66) 0px 0px 0px 1px inset'] }[theme]
       equal(await style('[data-canvas-text-editor]', 'color'), [{ light: 'rgb(29, 29, 29)', dark: 'rgb(242, 242, 242)' }[theme]], `${theme} 直接打开后编辑`)
       equal(await style('[data-text-toolbar]', 'color', 'background-color', 'box-shadow'), expected, `${theme} 格式栏`)

@@ -67,6 +67,12 @@ test('驱动：鼠标、点、键照 Electron 版的调试命令发；框的会�
   driver.close(); assert.equal(closed, true)
 })
 
+test('驱动：双击交给网页替身一起发，第二下说是第二下（#852）', async () => {
+  const asked = [], page = { doubleClick: async (...args) => { asked.push(args) } }
+  await webKitDriver({ page, playwright: {} }, { close: () => {} }).doubleClick(5, 6)
+  assert.deepEqual(asked, [[5, 6, { clickCount: 2 }]])
+})
+
 test('照录旧版读数时的按法（#716）：会打字的键只按不打字，带 ⌘、⌃、⌥ 的和别的键照发；Mac 上 Tab 带 ⌥ 发，好走到按钮和链接', async () => {
   const sent = [], quieted = [], settled = []
   const sendCommand = async (method, params) => { sent.push([params.type, params.key, params.modifiers]) }
