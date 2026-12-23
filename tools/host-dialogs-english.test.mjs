@@ -58,7 +58,7 @@ test('宿主的对话框在英文下画出来没有一个中文字，中文下�
     aiInDesktop: h(p.AIConnection, {}),
   }
   const english = {
-    home: 'No boards yet', list: 'Loading boards…', create: 'Board name', actions: 'Rename', results: 'No images generated yet.',
+    home: 'No boards yet', list: 'Loading boards…', create: 'Board name', actions: 'Rename', results: 'Loading images…',
     picker: 'Loading models…', add: 'Add Model', edit: 'Clear the saved key', aiWithoutDesktop: 'Deploy the Skill',
     aiInDesktop: 'Checking the Skill…',
   }
@@ -72,6 +72,16 @@ test('宿主的对话框在英文下画出来没有一个中文字，中文下�
       assert.ok(inEnglish.includes(english[name]), `${name} 在英文下要有「${english[name]}」`)
       assert.match(renderToStaticMarkup(h(p.AppLanguage, { language: 'zh-cn' }, element)), chinese, `${name} 在中文下照旧是中文`)
     }
+  } finally { Object.assign(globalThis, before) }
+})
+
+test('图片结果弹窗打开的第一眼是「正在读取图片」，不先说还没有图片（#795）', async () => {
+  const p = await parts(), before = { window: globalThis.window, document: globalThis.document }
+  Object.assign(globalThis, { window: {}, document: { body: {} } })
+  try {
+    const drawn = renderToStaticMarkup(h(p.ImageResultsDialog, { open: true, onClose() {}, insert() {} }))
+    assert.match(drawn, /<p role="status">正在读取图片…<\/p>/)
+    assert.doesNotMatch(drawn, /还没有生成图片/)
   } finally { Object.assign(globalThis, before) }
 })
 
