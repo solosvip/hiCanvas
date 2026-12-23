@@ -134,17 +134,14 @@ export const serverText = Object.freeze({
     gistLoading: 'Gist 内容加载中。',
     gistFailed: 'Gist 内容加载失败。',
   }),
-  // A slide set packed to work offline (slides-export.mjs, content-references.mjs).
+  // A page of a slide set packed to work offline (slides-export.mjs, content-references.mjs).
   offline: Object.freeze({
-    pageCount: '离线导出需要1至200页。',
-    pageTooLarge: '幻灯片HTML为空或超过5 MiB。',
-    resourcesTooLarge: '整套离线幻灯片资源超过32 MiB。',
+    pageTooLarge: '这一页没有内容，或超过32 MiB。',
     addressInvalid: '离线资源地址无效。',
     needsService: '离线页面仍依赖本机服务。',
     unpackable: path => `本机引用无法离线打包：${path}`,
     loop: '离线资源有循环引用，无法封装。',
-    expandedTooLarge: '离线资源展开超过32 MiB。',
-    setExpandedTooLarge: '整套离线幻灯片展开超过32 MiB。',
+    expandedTooLarge: '这一页连同用到的文件，展开后超过32 MiB。',
   }),
   // Requests to the Agent and handing them over through REX.
   agent: Object.freeze({

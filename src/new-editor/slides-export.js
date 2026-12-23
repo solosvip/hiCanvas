@@ -5,7 +5,8 @@ import { bytesDataUrl } from './data-url.js'
 import { pageAddress, pagePixelRatio } from './page-export.js'
 import { appError, appWords } from '../app-language.js'
 
-const most = { pages: 200, bytes: 20 * 1024 * 1024 }
+// As the service takes them (server/slides-export.mjs): a set has no size of its own, only each of its pages has.
+const most = { pages: 200, pageBytes: 32 * 1024 * 1024 }
 const pageName = (index, ending) => `page-${String(index + 1).padStart(2, '0')}.${ending}`
 const textUrl = (text, type) => bytesDataUrl(type, new TextEncoder().encode(text))
 
@@ -15,8 +16,8 @@ const textUrl = (text, type) => bytesDataUrl(type, new TextEncoder().encode(text
 // 'image': page-01.png and on, a page hiCanvas made as its own 导出为图片 makes it, a picture as the
 // board draws it in its `theme()`, a pixel to a point on the board's colour.
 // 'html': pages/page-01.html and on (a picture as a page of its own), with what they use put in them
-// by the service (`channel.prepareSlides`), then Play.html, which turns them; it says which online
-// addresses they still need (`online`). At most 200 pages and 20 MiB of HTML, as the old one's.
+// by the service (`channel.prepareSlide`) one after another (#874), then Play.html, which turns them; it
+// says which online addresses they still need (`online`). At most 200 pages, each of 32 MiB at most.
 // What a person reads in the files is in the 界面语言 at the moment of the export, `language()`
 // (#547): a set with no name is exported as「AI 幻灯片」or「AI Slides」, and the pages are marked so.
 // `render`, `capture`, `read` and `fetch` stand in for the renderer's and the browser's in tests.
@@ -24,8 +25,8 @@ export function createSlidesExport({
   session, channel, document, host, theme, language = () => 'zh-cn', render = renderCanvasExport, capture = captureGeneratedPage,
   read = readGeneratedPage, fetch = (...args) => globalThis.fetch(...args),
 }) {
-  async function imageUrl(shape, signal) {
-    const src = shape.props.assetId ? session.store.get(shape.props.assetId)?.props.src : null
+  const sourceOf = shape => shape.props.assetId ? session.store.get(shape.props.assetId)?.props.src : null
+  async function imageUrl(src, signal) {
     if (!src) throw appError('originalMissing')
     if (src.startsWith('data:')) return src
     const response = await fetch(src, { signal })
@@ -62,25 +63,33 @@ export function createSlidesExport({
       }
       return {}
     }
-    const written = []
-    let bytes = 0
-    for (const [index, shape] of pages.entries()) {
-      const generated = isGeneratedHtmlEmbed(shape)
-      const html = generated ? await read(shape, { signal })
-        : cowartImageSlideHtml(await imageUrl(shape, signal), `${directoryName} · ${index + 1}`, said)
-      bytes += new TextEncoder().encode(html).length
-      if (written.length >= most.pages || bytes > most.bytes) throw appError('slidesTooLarge')
-      written.push({ html, sourceUrl: generated ? pageAddress(shape) ?? undefined : undefined })
+    if (pages.length > most.pages) throw appError('slidesTooMany', [most.pages])
+    // Page by page, each packed and saved before the next is read (#874): however many there are, one is held at a time.
+    // What is on the board when 导出 is pressed is what is exported, whatever is done to it meanwhile.
+    const contents = pages.map(shape => isGeneratedHtmlEmbed(shape) ? { shape, sourceUrl: pageAddress(shape) ?? undefined } : { src: sourceOf(shape) })
+    const title = directoryName, files = [], online = new Set()
+    let playerScript = ''
+    for (const [index, { shape, src, sourceUrl }] of contents.entries()) {
+      try {
+        const html = shape ? await read(shape, { signal }) : cowartImageSlideHtml(await imageUrl(src, signal), `${title} · ${index + 1}`, said)
+        if (new Blob([html]).size > most.pageBytes) throw appError('slidePageTooLarge')
+        signal?.throwIfAborted()
+        const packed = await channel.prepareSlide({ html, sourceUrl })
+        const file = { subdirectory: 'pages', fileName: pageName(index, 'html'), mimeType: 'text/html' }
+        await save({ dataUrl: textUrl(packed.page, 'text/html'), ...file }, index === 0)
+        files.push(`pages/${file.fileName}`)
+        playerScript = packed.playerScript
+        for (const address of packed.externalResources ?? []) online.add(address)
+      } catch (error) {
+        if (signal?.aborted) throw error
+        // Those saved stay, and without Play.html: said, so that nobody takes them for the whole set.
+        if (index) throw appError('slidePartExported', [index + 1, directoryName, error], { cause: error })
+        throw appError('slidePageNotExported', [1, error], { cause: error })
+      }
     }
-    signal?.throwIfAborted()
-    const prepared = await channel.prepareSlides(written)
-    const files = []
-    for (const [index, html] of prepared.pages.entries()) {
-      files.push(`pages/${pageName(index, 'html')}`)
-      await save({ dataUrl: textUrl(html, 'text/html'), subdirectory: 'pages', fileName: pageName(index, 'html'), mimeType: 'text/html' }, index === 0)
-    }
-    const player = cowartSlidesPlayerHtml(directoryName, files, prepared.playerScript, said)
-    await save({ dataUrl: textUrl(player, 'text/html'), fileName: 'Play.html', mimeType: 'text/html' })
-    return { online: prepared.externalResources ?? [] }
+    const player = cowartSlidesPlayerHtml(directoryName, files, playerScript, said)
+    try { await save({ dataUrl: textUrl(player, 'text/html'), fileName: 'Play.html', mimeType: 'text/html' }) }
+    catch (error) { throw signal?.aborted ? error : appError('slidesNotPlayable', [directoryName, error], { cause: error }) }
+    return { online: [...online].sort() }
   }
 }
