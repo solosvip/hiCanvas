@@ -19,7 +19,7 @@ import { prepareTextFormatProbe, textFormatSmoke } from './text-format-smoke.mjs
 import { reclickSmoke } from './reclick-smoke.mjs'
 import { typingPressSmoke } from './typing-press-smoke.mjs'
 import { commandSmoke } from './command-smoke.mjs'
-import { themeSmoke } from './theme-smoke.mjs'
+import { themeAround, themeBoards, themeEditing } from './theme-smoke.mjs'
 import { detailsSmoke } from './details-smoke.mjs'
 import { hintsSmoke } from './hints-smoke.mjs'
 import { cropSmoke } from './crop-smoke.mjs'
@@ -168,7 +168,9 @@ const suites = [
   suite('textFormatOnly', 'text-format', 'gallery=text-format&edgeScrolling=0', [sample('textFormat', textFormatSmoke, context => [context.prepared])], { prepare: context => prepareTextFormatProbe(context.window) }),
   suite('typingOnly', 'typing', 'gallery=text-format&edgeScrolling=0', [...[1, 2, 3].map(part => sample(`reclick${part}`, reclickSmoke, () => [part])), ...[1, 2, 3, 4].map(part => sample(`typingPress${part}`, typingPressSmoke, () => [part]))], { shares: true }),
   suite('commandOnly', 'command', 'gallery=text-format&edgeScrolling=0', [sample('command', commandSmoke)]),
-  suite('themeOnly', 'theme', 'gallery=theme&theme=light&edgeScrolling=0', [sample('theme', themeSmoke)]),
+  suite('themeOnly', 'theme', 'gallery=theme&theme=light&edgeScrolling=0', [
+    sample('boards', themeBoards), sample('editing', themeEditing), sample('around', themeAround),
+  ], { shares: true }),
   suite('detailsOnly', 'details', 'gallery=details&theme=light&edgeScrolling=0', [sample('details', detailsSmoke)]),
   suite('outlinesOnly', 'outlines', 'gallery=outlines&theme=light&edgeScrolling=0', [
     sample('outlines', outlinesSmoke), sample('hints', hintsSmoke), sample('crop', cropSmoke),

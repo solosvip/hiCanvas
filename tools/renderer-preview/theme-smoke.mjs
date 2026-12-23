@@ -10,9 +10,13 @@ const blend = (under, over, alpha) => under.map((value, i) => value + (over[i] -
 const cardCopy = { light: detailsReadings.light.card.copy, dark: detailsReadings.dark.card.copy }
 const css = hex => `rgb(${rgb(hex).join(', ')})`
 
-// Native keys, clicks and a real change of the computer's theme (this test
-// process only). Pixels are read from the window and from a real export.
-export async function themeSmoke(target, output) {
+// Native keys, clicks and a real change of the computer's theme (this test process only). Pixels are read from the
+// window and from a real export. In three shares, each on boards it opens itself, so that they can run at once (#883).
+export const themeBoards = (target, output) => themeSmoke(target, output, 'boards')
+export const themeEditing = (target, output) => themeSmoke(target, output, 'editing')
+export const themeAround = (target, output) => themeSmoke(target, output, 'around')
+
+async function themeSmoke(target, output, share) {
   const contents = target.webContents, evaluate = code => contents.executeJavaScript(code), shots = [], results = { pixels: 0, exported: 0 }
   // The computer's light or dark (#622: WebKit's page is told; Electron's nativeTheme was set).
   const system = source => target.systemTheme(source)
@@ -77,10 +81,10 @@ export async function themeSmoke(target, output) {
       const ids=Object.values(snapshot.store).filter(r=>r.typeName==='shape'&&r.parentId.startsWith('page:')&&!['shape:missing-video','shape:embed'].includes(r.id)).map(r=>r.id)
       const {bytes}=await renderCanvasExport(snapshot,{theme:${JSON.stringify(theme)},background:'board',format:'png',scale:1,ids,bounds:{x:0,y:0,w:1280,h:800},document,host:document.querySelector('#canvas')})
       const bitmap=await createImageBitmap(new Blob([bytes])),canvas=new OffscreenCanvas(1280,800),context=canvas.getContext('2d');context.drawImage(bitmap,0,0)
-      let binary='';for(let i=0;i<bytes.length;i+=32768)binary+=String.fromCharCode(...bytes.subarray(i,i+32768))
-      return {png:btoa(binary),pixels:Array.from(context.getImageData(0,0,1280,800).data)}})()`)
+      const text=bytes=>{let binary='';for(let i=0;i<bytes.length;i+=32768)binary+=String.fromCharCode(...bytes.subarray(i,i+32768));return btoa(binary)}
+      return {png:text(bytes),pixels:text(context.getImageData(0,0,1280,800).data)}})()`)
     shots.push(`theme-export-${theme}`); await writeFile(join(output, `theme-export-${theme}.png`), Buffer.from(data.png, 'base64'))
-    const color = (x, y) => data.pixels.slice((y * 1280 + x) * 4, (y * 1280 + x) * 4 + 3)
+    const pixels = Buffer.from(data.pixels, 'base64'), color = (x, y) => [...pixels.subarray((y * 1280 + x) * 4, (y * 1280 + x) * 4 + 3)]
     checkBoard(color, cells, theme, '导出'); results.exported++
     // Outside the rounded corners of the card lies its shadow on the board, never a
     // light sheet behind it. And no shadow is painted inside it.
@@ -88,12 +92,7 @@ export async function themeSmoke(target, output) {
     const card = rgb(cardCopy[theme]), border = rgb(themeCard[theme].border)
     for (const y of [470, 560]) for (const [x, expected] of [[880, border], [881, card], [884, card], [1048, card], [1049, border]]) near(color(x, y), expected, `导出 ${theme} 书签边缘 ${x},${y}`)
   }
-  contents.debugger.attach('1.3')
-  const painting = setInterval(() => contents.invalidate(), 30)
-  try {
-    await contents.debugger.sendCommand('Emulation.setFocusEmulationEnabled', { enabled: true })
-    await contents.debugger.sendCommand('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 2, mobile: false })
-
+  async function boards() {
     // Both themes, pixel for pixel, switched by the real key and back again.
     const { themeCells } = await load(), before = await state()
     for (const [theme, name] of [['light', 'theme-light'], ['dark', 'theme-dark'], ['light', null]]) {
@@ -125,10 +124,11 @@ export async function themeSmoke(target, output) {
       await mouse('mouseUp', 1160, 640); await key('/', ['meta'])
     }
     equal((await state()).theme, 'light', '切两次回到浅色')
-
+  }
+  async function editing() {
     // The computer's own theme, followed until somebody chooses.
     await system('light')
-    await load('theme=system')
+    const before = await load('theme=system'), { themeCells } = before
     equal([(await state()).theme, (await state()).themePreference], ['light', 'system'], '跟随系统，浅色')
     await system('dark')
     await until(value => value.theme === 'dark', '跟随系统变深')
@@ -159,7 +159,8 @@ export async function themeSmoke(target, output) {
       await capture(`theme-editing-${id.slice(6)}`)
       await key('Escape'); await until(value => !value.textEditing, '退出编辑'); equal((await state()).revision, before.revision, `${id} 没有改动`)
     }
-
+  }
+  async function around() {
     // The format bar and the selected words, both themes.
     for (const theme of ['light', 'dark']) {
       await load(`theme=${theme}`); await contents.doubleClick(1112, 203); await until(value => value.textEditing, '编辑'); await flush()
@@ -196,9 +197,14 @@ export async function themeSmoke(target, output) {
       view.setTextEditing({id:'shape:note',epoch:1,kind:'note',content:store.get('shape:note').props.richText});const seen=[ink()];view.setTheme('dark');seen.push(ink());view.unmount();element.remove();return seen})()`)
     equal(inks, ['rgb(0, 0, 0)', 'rgb(242, 242, 242)'], '单独切换主题')
     equal(mounted, ['light', 'refused', 'light', 'unmarked', 0, 'light', 'refused', 'light', 'unmarked', 0, 'dark', 'refused', 'dark', 'unmarked', 0, 'refused', 'unmarked', 0], '挂载、拒绝与卸载')
+  }
+  contents.debugger.attach('1.3')
+  try {
+    await contents.debugger.sendCommand('Emulation.setFocusEmulationEnabled', { enabled: true })
+    await contents.debugger.sendCommand('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 2, mobile: false })
+    await { boards, editing, around }[share]()
     return { ...results, shots }
   } finally {
-    clearInterval(painting)
     await system('system')
     await contents.debugger.sendCommand('Emulation.clearDeviceMetricsOverride').catch(() => {})
     contents.debugger.detach()
