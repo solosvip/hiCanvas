@@ -1,6 +1,6 @@
 import { menuSteps } from './main-menu-scenario.mjs'
 import { measure } from './scenario.mjs'
-import { centre, pointerSteps, still } from './steps.mjs'
+import { appeared, centre, pointerSteps, still } from './steps.mjs'
 
 // The style panel at the top right (#441), met the way a person meets it: which tools show it (the
 // pen, the highlighter, the frame, text, the note, the rectangle, the line, the arrow) and which do
@@ -158,11 +158,14 @@ export async function readStylePanel(driver, { theme = 'light' } = {}) {
   const steps = pointerSteps(driver, { key: 0, letter: 0, choose: 0 })
   const settled = step => async (...args) => { await step(...args); await still(driver) }
   const letter = settled(steps.letter), key = settled(steps.key), choose = settled(steps.choose)
-  const at = async id => {
-    const found = await read(`t => t.box(t.find(${JSON.stringify(id)}))`)
-    if (!found) throw new Error(`找不到 ${id}`)
-    return centre(found)
+  // A control that never came: the failure says what the page was like then (#733).
+  const missing = async error => {
+    const seen = await driver.run(`[[...document.querySelectorAll('[data-testid^="tools."][aria-pressed="true"]')].map(e => e.dataset.testid),
+      document.activeElement?.outerHTML.slice(0, 120), document.querySelectorAll('[role="dialog"]').length,
+      Boolean(document.querySelector('[data-testid="style.panel"]'))]`)
+    throw new Error(`${error.message}；这时按着的工具、焦点、开着的弹窗数、样式面板在不在：${JSON.stringify(seen)}`)
   }
+  const at = async id => centre(await appeared(driver, () => read(`t => t.box(t.find(${JSON.stringify(id)}))`), `找不到 ${id}`).catch(missing))
   // A control under the pointer for its hover, read once its look has settled, and whether a hint
   // shows after the pointer has rested there (a hint comes after a timer).
   const hovered = async id => {
@@ -296,11 +299,7 @@ export async function readStylePanel(driver, { theme = 'light' } = {}) {
   await letter('r')
   await steps.move(away)
   await still(driver)
-  const aiAt = async which => {
-    const found = await read(`t => t.aiAt(${JSON.stringify(which)})`)
-    if (!found) throw new Error(`找不到 AI 框的 ${which}`)
-    return centre(found)
-  }
+  const aiAt = async which => centre(await appeared(driver, () => read(`t => t.aiAt(${JSON.stringify(which)})`), `找不到 AI 框的 ${which}`))
   const aiNow = async () => { await steps.move(away); await still(driver); return read('t => t.ai()') }
   r.ai.rest = await read('t => t.ai()')
   await steps.move(await aiAt('lock'), 400); await still(driver)
