@@ -3,35 +3,24 @@ import { textOwnsFocus } from './keyboard-input.js'
 // Shared frame input and completion policy. No native event, view or DOM is
 // accepted here. The adapter supplies focus/composition through #122.
 export function createTextInput(context, editing) {
-  const { read, replay } = context
-  let pending = null, disposed = false
+  const { read, finishText } = context
+  // What is done while the words are being saved comes after them (held-input.js).
+  const finishThen = (first = null) => finishText(editing.finish(), first)
   function beforeKeyboard(input) {
-    if (pending && input.type.startsWith('pointer_')) {
-      if (input.type === 'pointer_move' && pending.at(-1)?.type === 'pointer_move') pending[pending.length - 1] = input
-      else pending.push(input)
-      return { handled: true }
-    }
+    const composing = input.isComposing || input.keyCode === 229
     const state = read()
     if (!state.textEditing) return { handled: false }
     // A left or right press ends the editing first, then counts (a right press opens the menu on
     // what is under it); a middle press pans and leaves the editing on (old app, #400).
-    if (input.type === 'pointer_down' && (input.button === 0 || input.button === 2)) {
-      pending = [input]
-      const result = editing.finish().then(async saved => {
-        const inputs = pending; pending = null
-        // afterText: whatever there was to grab of the object was not there for this press.
-        if (saved && !disposed && !read().textEditing) for (const event of inputs) await replay(event === input ? { ...event, afterText: true } : event)
-        return saved
-      }).finally(() => { pending = null })
-      return { handled: true, result }
-    }
+    if (input.type === 'pointer_down' && (input.button === 0 || input.button === 2)) return { handled: true, result: finishThen(input) }
     if (!input.type.startsWith('key_') || state.inputContext.owner !== 'text-editing') return { handled: false }
-    if (state.inputContext.isComposing || input.isComposing || input.keyCode === 229) return { handled: false }
+    if (state.inputContext.isComposing || composing) return { handled: false }
     // 2026-11-26 native Mod+Enter on notes finishes the source and continues
     // below (handled by note editing). Ordinary text still had no legacy
     // completion positive; retain E21's explicit Mod+Enter finish contract.
     const complete = input.key === 'Escape' || input.key === 'Enter' && (state.textEditing.kind === 'frame' || input.metaKey || input.ctrlKey)
-    return complete ? { handled: true, result: input.type === 'key_down' && !input.repeat ? editing.finish() : true } : { handled: false }
+    if (!complete) return { handled: false }
+    return { handled: true, result: input.type === 'key_down' && !input.repeat ? finishThen() : true }
   }
   function handle(input) {
     const state = read()
@@ -54,5 +43,6 @@ export function createTextInput(context, editing) {
       // The format bar belongs to the text it edits; its own keys stay with it.
       if (!textOwnsFocus(input) && !input.isComposing) return Promise.resolve(editing.blur(input.owner)).catch(() => false)
     },
-    dispose() { disposed = true; pending = null } }
+    // Holds nothing of its own: what is kept meanwhile is held-input's.
+    dispose() {} }
 }

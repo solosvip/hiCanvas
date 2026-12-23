@@ -16,7 +16,12 @@ async function setup(commands = [], options = {}) {
   const click = async (x, y) => { pointer('down', x, y); await pointer('up', x, y) }
   return { session, interaction, pointer, key, click, commits, input: value => interaction.dispatch({ ...value, time: ++time }), shape: () => session.store.get('shape:image-0'),
     pause: milliseconds => { time += milliseconds },
-    holdCommit: () => { let resume; commitGate=new Promise(resolve=>{resume=resolve}); return ()=>{resume();commitGate=null} },
+    holdCommit: () => {
+      let resume
+      commitGate=new Promise((resolve,reject)=>{resume=refused=>refused?reject(new Error('拒收')):resolve()})
+      commitGate.catch(()=>{})
+      return refused=>{resume(refused);commitGate=null}
+    },
     crop: action => interaction.cropImage(action), snapshot: () => snapshot,
     remote: async commands => { snapshot = executeCanvasCommands(snapshot, commands).snapshot; revision++; await session.refresh() },
     close: () => { interaction.dispose(); session.dispose() } }
@@ -109,18 +114,19 @@ test('双击来自两次真实点击，超过400毫秒或16屏幕像素重新计
   }
 })
 
-test('结果还看不见的写入期间被忽略的点击不参与计数，回来后的单击不会误进裁剪', async () => {
+test('结果还看不见的写入没成：期间的点击丢掉、不参与计数，之后的单击不会误进裁剪', async () => {
   const f=await setup(); let resume, saving
   try {
     f.crop({type:'start',id:'shape:image-0'}); f.pointer('down',340,210); f.pointer('move',280,210)
     await f.pointer('up',280,210)
     resume=f.holdCommit(); saving=f.session.commitCommands([{type:'update',id:'shape:image-0',changes:{meta:{note:'held'}}}])
     assert.equal(f.session.state.get().isBlocked,true)
-    await f.click(220,210)
-    resume(); await saving; f.key('Enter')
+    f.click(220,210)
+    await new Promise(done=>setTimeout(done)); resume(true)
+    await assert.rejects(saving); await new Promise(done=>setTimeout(done)); f.key('Enter')
     await f.click(220,210)
     assert.ok(!f.interaction.state.get().croppingId)
-    assert.equal(f.commits.length,2)
+    assert.equal(f.commits.length,1)
   } finally { resume?.(); await saving?.catch(()=>{}); f.close() }
 })
 

@@ -21,6 +21,12 @@ export function createWindowClipboard({ host, transport, sandbox = false, shellP
   const leavesKey = event => Boolean(shellPaste) && event.metaKey && !event.ctrlKey && !event.altKey && event.key?.toLowerCase() === 'v'
   // ⌘⇧V: the paste event that follows it, within a second, is plain text.
   const plainKey = event => Boolean(pasteKey?.shift && event.timeStamp - pasteKey.time <= 1000)
+  // What a paste carries, taken now: the event does not last (#819).
+  function keptPaste({ timeStamp, clipboardData }) {
+    const text = clipboardData ? readTransfer(clipboardData) : {}, files = [...clipboardData?.files || []]
+    const carried = { types: Object.keys(text), getData: type => text[type], files }
+    return { type: 'paste', timeStamp, defaultPrevented: false, preventDefault() {}, clipboardData: carried }
+  }
   const port = {
     copyContent: transport.copyContent || (({ snapshot, ids, boardId }) => createClipboardContent(snapshot, ids, { boardId })),
     async read({ plainText = false } = {}) {
@@ -87,6 +93,13 @@ export function createWindowClipboard({ host, transport, sandbox = false, shellP
     attach(interaction, { onFiles } = {}) {
       const handle = event => {
         if (active || event.defaultPrevented) return
+        // While a result is still to be seen a paste waits its turn.
+        if (event.type === 'paste' && interaction.isHolding?.()) {
+          const kept = keptPaste(event)
+          event.preventDefault()
+          interaction.later(() => handle(kept))
+          return
+        }
         const files = event.type === 'paste' && onFiles && [...(event.clipboardData?.files || [])]
         active = event
         try {
