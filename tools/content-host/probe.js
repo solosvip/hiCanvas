@@ -4,6 +4,7 @@ import {getContentChannel} from '../../content-channel/index.js'
 import {createEmbedGallery} from '../renderer-preview/embed-gallery.js'
 import {runContentEscapes} from './security-escapes.js'
 import {gateWait} from './gate-wait.js'
+import {openManyFrames} from './many-frames.js'
 
 export async function runContentSecurity({scriptUrl,desktop=false}){
   const checks=[],check=(name,value)=>{checks.push({name,pass:!!value});if(!value)throw new Error(name)}
@@ -78,6 +79,7 @@ export async function runContentSecurity({scriptUrl,desktop=false}){
         ()=>`有内容地址的 ${independentHost.querySelectorAll('iframe[src]').length}/3`)
       check('独立挂载未传加载器也只经宿主，每页启动信息共用一次',startupRequests===1&&[...independentHost.querySelectorAll('iframe')].every(frame=>!frame.hasAttribute('srcdoc')&&/^[a-f0-9]{48}\.localhost$/.test(new URL(frame.src).hostname)))
     }finally{independent.unmount();independentHost.remove();globalThis.fetch=originalFetch}
+    await openManyFrames({until,check})
     for(const frame of frames)frame.contentWindow.postMessage('security-probe',new URL(frame.src).origin)
     await until('内容页回探测结果',()=>reports.size===3,()=>`回了 ${reports.size}/3`)
     for(const result of reports.values()){
@@ -89,8 +91,10 @@ export async function runContentSecurity({scriptUrl,desktop=false}){
     {
       await until('内容页的通道接上',()=>frames.every(frame=>!!getContentChannel(frame)))
       frames[0].contentWindow.postMessage('capture-hold',new URL(frames[0].src).origin)
+      // How the picture ended: it must not before it is called off, and what a failed wait says names it.
+      let ended=null
       const abort=new AbortController(),capture=getContentChannel(frames[0]).request('capture',{width:320,height:180,pixelRatio:1},{signal:abort.signal})
-      capture.catch(()=>{})
+        .then(()=>{ended='画完了'},error=>{ended=`${error.name} ${error.message}`})
       const ask=()=>{for(const frame of frames)frame.contentWindow.postMessage('capture-security-probe',new URL(frame.src).origin)}
       let poll=setInterval(ask,50)
       try{
@@ -99,14 +103,16 @@ export async function runContentSecurity({scriptUrl,desktop=false}){
         const settled=()=>[...captureReports.values()].filter(result=>!result.captureFrame).every(result=>result.captureReady)
         await until('截图停在等待点时回话',
           ()=>captureReports.size===3&&[...captureReports.values()].some(result=>result.captureFrame)&&settled(),
-          ()=>`回了 ${captureReports.size}/3`)
+          ()=>`回了 ${captureReports.size}/3，截图框${[...captureReports.values()].some(result=>result.captureFrame)?'在':'不在'}，截图：${ended||'还停着'}`)
         check('截图停在受控等待点，未释放RAF不能自然完成',[...captureReports.values()].some(result=>result.captureFrame&&result.captureHeld))
         let blocked=false
         try{void frames[0].contentWindow.frames[0].document}catch(error){blocked=error.name==='SecurityError'}
         check('实际截图中性iframe存在时父页仍不可访问',blocked)
         const peers=[...captureReports.values()].filter(result=>!result.captureFrame)
         check('其他实例不可访问截图中性iframe',peers.length===2&&peers.every(result=>result.captureSibling.error==='SecurityError'))
-      }finally{clearInterval(poll);abort.abort();await capture.then(()=>check('取消请求必须拒绝',false),error=>check('取消请求明确AbortError',error.name==='AbortError'))}
+        check(`截图被取消前一直停着（${ended||'是'}）`,ended===null)
+      }finally{clearInterval(poll);abort.abort();await capture}
+      check(`取消请求明确AbortError（${ended}）`,ended.startsWith('AbortError '))
       captureReports.clear();poll=setInterval(ask,50)
       try{
         await until('取消后截图框移除',()=>captureReports.size===3&&[...captureReports.values()].every(result=>!result.captureFrame),

@@ -260,34 +260,43 @@ export async function gistSecuritySmoke(parentWindow, output, createWindow, prep
     await until(async () => (await readPublication(cancelled.url)).status === 403, '取消迟到实例撤销')
     await observe('cancelled-late-registration-revoked', cancelled)
 
-    // Shorten only this test's response DTO, then fail the real PUT response.
-    // The actual server TTL and renewal implementation remain unchanged.
-    let renewDenied = 0
-    const leaseResponses = []
+    // Reports are made every two seconds here instead of every minute, by this test's response DTO alone; the
+    // server's own are unchanged. A report that does not get through loses nothing; when the service says it no
+    // longer has a frame, the frame is loaded again by itself, one in use only when it is let go of (#854).
+    let away = true, refused = 0
+    const leaseResponses = [], instances = {}
     const stopLease = await intercept(context, url => url.origin === origin && url.pathname === '/api/content-host/instances', async route => {
       const method = route.request().method()
       const record = async status => {
-        leaseResponses.push({ method, status, action: method === 'PUT' ? 'network-refused' : 'response' })
+        leaseResponses.push({ method, status, action: status === null ? 'network-refused' : 'response' })
         await writeFile(join(output, 'gist-lease-responses.json'), JSON.stringify(leaseResponses, null, 2))
       }
-      if (method === 'PUT') { renewDenied++; await record(null); return route.abort('blockedbyclient') }
+      if (method === 'PUT' && away) { refused++; await record(null); return route.abort('blockedbyclient') }
       if (method !== 'POST') return route.fallback()
       const response = await route.fetch(), status = response.status()
       await record(status)
       if (status !== 201) return route.fulfill({ response })
-      const value = await response.json(); value.leaseMs = 4000
+      const value = await response.json(); instances[value.id] = value.revokeToken; value.leaseMs = 4000
       await route.fulfill({ response, body: JSON.stringify(value) })
     })
     try {
       await probeWindow.loadURL(fixtureURL.href)
-      await until(() => readChild(a, 'window.__gistFixture?.css'), '续租失败夹具正常显示')
-      const beforeLease = await state(), leaseURLs = [await frameURL(a), await frameURL(b)]
+      await until(() => readChild(a, 'window.__gistFixture?.css'), '报到夹具正常显示')
+      const before = await state(), urls = [await frameURL(a), await frameURL(b)]
+      const again = async (id, url) => ![null, undefined, url].includes(await frameURL(id))
       await enter(a)
-      await until(async () => renewDenied > 0 && !await frameURL(a) && !(await state()).interactingEmbedId, '续租失败移除iframe并退出互动')
-      check(signature((await state()).embedRecords) === signature(beforeLease.embedRecords) && (await state()).revision === beforeLease.revision, '续租失败改写文档')
-      check(await evaluate('document.querySelector("[data-shape-id=\\"shape:gist-a\\"] [data-content-placeholder]")?.textContent.includes("失效")'), '续租失败没有明确占位提示')
-      for (const url of leaseURLs) await until(async () => (await readPublication(url)).status === 403, '续租失败撤销实例')
-      await observe('lease-failure-removes-frame-and-owner', { renewDenied, leaseURLs, failure: 'actual PUT response refused by controlled browser network boundary' })
+      await until(() => refused >= 2, '两次报到没送到')
+      check(await frameURL(a) === urls[0] && await frameURL(b) === urls[1] && (await state()).interactingEmbedId === a, '一时连不上就丢了Gist')
+      const headers = { 'content-type': 'application/json', 'x-hicanvas-client': '1' }, body = JSON.stringify({ instances })
+      await evaluate(`fetch('/api/content-host/instances',${JSON.stringify({ method: 'DELETE', headers, body })}).then(()=>true)`)
+      away = false
+      await until(() => again(b, urls[1]), '服务没有了的Gist自己重新载入')
+      check(await frameURL(a) === urls[0] && (await state()).interactingEmbedId === a, '正在用的Gist被重新载入')
+      await click('[data-embed-action=finish-interaction]')
+      await until(() => again(a, urls[0]), '用完以后重新载入')
+      const after = await state()
+      check(signature(after.embedRecords) === signature(before.embedRecords) && after.revision === before.revision, '重新载入改写文档')
+      await observe('lost-frames-load-again-by-themselves', { refused, urls, now: [await frameURL(a), await frameURL(b)] })
     } finally { await stopLease() }
     await probeWindow.loadURL(fixtureURL.href)
     await until(() => frameURL(a), '卸载前重新挂载')

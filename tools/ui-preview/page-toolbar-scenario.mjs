@@ -3,6 +3,7 @@ import { appeared, centre, still } from './steps.mjs'
 import { readToolbarPage, toolbarSteps } from './image-toolbar-scenario.mjs'
 import { readPageAnnotations } from './page-annotation-steps.mjs'
 import { readPageEditing } from './page-edit-steps.mjs'
+import { renderWords } from '../../renderer/words.js'
 
 // The toolbar over a web page and over a film hiCanvas made (#443), met the way a person meets it,
 // on the board readings-check.mjs lays out with pages (`pages`: a web page right of the shapes and a
@@ -175,13 +176,17 @@ export async function readPageToolbar(driver, { theme = 'light' } = {}) {
 // one also letting it go; opened, the menu takes the keys, so the arrows go through its rows, where
 // the old one leaves them on the board; in the dark the menu, its rows, the chevron and the box saying
 // why keep to the dark, the old one's staying as in the light; once pressed, the old 按标注 buttons come
-// into the Tab order, this one's staying out of it as the rest of the toolbar (as the image's).
+// into the Tab order, this one's staying out of it as the rest of the toolbar (as the image's); why a page has no
+// place to run in is said in plain words, not as an 「实例」 and a number (#854).
 const dark = { surface: 'rgb(32, 32, 37)', border: 'rgb(51, 51, 61)', ink: 'rgb(217, 217, 217)', hover: 'rgba(255, 255, 255, 0.05)',
   chevron: 'rgb(189, 192, 194)', failure: 'rgb(251, 146, 60)', shadow: 'rgba(0, 0, 0, 0.5) 0px 10px 30px 0px, rgba(0, 0, 0, 0.5) 0px 2px 8px 0px',
   failureShadow: 'rgba(0, 0, 0, 0.5) 0px 3px 12px 0px' }
 export function adjustPageToolbar(reading, old, theme) {
   if (!old) return
   if (reading.escaped?.[1] === false) reading.escaped[1] = true
+  if (reading.filmVideo) {
+    reading.filmVideo = JSON.parse(JSON.stringify(reading.filmVideo).replaceAll('内容实例请求失败：403', renderWords('zh-cn').content.failed))
+  }
   for (const { done, after } of Object.values(reading.annotations?.pressed ?? {})) {
     for (const look of [done?.[1], after?.[1]]) if (look?.tab === 0) look.tab = -1
   }
