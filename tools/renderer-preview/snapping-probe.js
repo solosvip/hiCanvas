@@ -23,7 +23,8 @@ export async function snappingOverlayProbe() {
     const before=line().style.transform
     input.lines[0].start.x=900;input.lines[0].ticks.push({x:1,y:1})
     view.setCamera({x:0,y:0,z:2});await settle()
-    check(line().style.transform.includes('10px')&&!line().style.transform.includes('900px'),'覆盖层保留宿主坐标引用')
+    // Drawn at the size it shows: 10 on the board is 20px at 200% (#846).
+    check(line().style.transform.includes('(20px')&&!line().style.transform.includes('1800px'),'覆盖层保留宿主坐标引用')
     check(host.querySelectorAll('[data-snap-tick]').length===1,'覆盖层保留宿主刻度数组引用')
     for(const patch of [null,{start:{x:NaN,y:0}},{end:{x:Infinity,y:0}},{points:null},{ticks:{}},{gap:'yes'},{start:{x:-Number.MAX_VALUE,y:0},end:{x:Number.MAX_VALUE,y:0}}]){
       const invalid=guide();invalid.lines[0]=patch===null?null:{...invalid.lines[0],...patch}
