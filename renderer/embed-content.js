@@ -2,6 +2,7 @@ import { EMBED_SERVICES, resolveEmbedUrl, getEmbedServiceConstraints } from '../
 import {contentSandbox} from '../content-channel/index.js'
 import { shadows } from './card-shadow.js'
 import { renderError } from './words.js'
+import { serviceAway } from './content-turns.js'
 
 // Until a validated publication supplies its own attributes, the frame is opaque.
 export const EMBED_FRAME_ATTRIBUTES = Object.freeze({ sandbox: contentSandbox(), referrerPolicy: 'no-referrer', tabIndex: -1, draggable: false, frameBorder: '0' })
@@ -97,6 +98,7 @@ export function embedShadow(shape) {
 
 async function readAsset(url, { fetcher, signal }, image = false) {
   const response = await fetcher(url, { method: 'GET', mode: 'same-origin', credentials: 'same-origin', redirect: 'error', signal })
+    .catch(error => { throw signal?.aborted ? error : serviceAway(error) })
   if (!response.ok) throw renderError('content.loadFailed', [response.status])
   const type = (response.headers.get('content-type') || '').split(';')[0].trim().toLowerCase()
   if (image ? !/^image\/(?:png|jpe?g|gif|webp|avif|apng|svg\+xml)$/i.test(type) : type !== 'text/html') throw renderError('content.wrongType')

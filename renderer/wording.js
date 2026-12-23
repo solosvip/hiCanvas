@@ -30,11 +30,10 @@ export const rendererText = Object.freeze({
     unreadable: 'HTML 内容无法解析。',
     notOwn: '仅允许当前文档引用的本机 HTML 内容。',
     empty: 'HTML 内容为空。',
-    hostUnknown: '无法读取内容宿主启动信息。',
-    hostNotReady: '内容宿主尚未就绪，无法加载生成网页。',
-    requestFailed: status => `内容实例请求失败：${status}`,
-    invalidatedReload: '内容实例已失效，请重新加载。',
-    invalidated: '内容实例已失效。',
+    away: '暂时连不上 hiCanvas 的后台服务，连上后会自己显示。',
+    full: '画板上的网页太多，这个放不下了。少放几个，它会自己显示出来。',
+    tooLarge: '这个网页太大，放不下。',
+    failed: '内容没能加载，重新打开画板再试试。',
   }),
   // An AI frame's generation, as its status says (frame-state.js).
   generation: Object.freeze({

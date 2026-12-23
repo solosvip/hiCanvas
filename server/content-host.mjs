@@ -6,13 +6,30 @@ import {readChannelAssets} from './content-channel-assets.mjs'
 import {createGistPublication} from './content-gist.mjs'
 import {contentDefaults,shownFontsIn} from './content-defaults.mjs'
 import { serviceError } from './words.mjs'
+import { awakeTime } from './awake-time.mjs'
+import { createWaitingLine } from './waiting-line.mjs'
+
+const onePage=html=>({path:'/document.html',files:new Map([['/document.html',{bytes:Buffer.from(html),type:'text/html; charset=utf-8'}]])})
 
 // Read-only, disposable publications; no canvas API, file system or network proxy.
-export function createContentHost({now=Date.now,ttl=30*60*1000,maxHtmlBytes=5*1024*1024,maxTotalBytes=128*1024*1024,maxInstances=64,prepare=async html=>({path:'/document.html',files:new Map([['/document.html',{bytes:Buffer.from(html),type:'text/html; charset=utf-8'}]])})} = {}) {
+// A publication lasts `ttl` from the last word of the page that shows it, in the time `now` counts (the service's
+// waking time); that page says every minute that it is still there (renderer/content-lease.js). What limits them is
+// `maxTotalBytes`. When there is no room, those not heard of for `silence` go first, the longest silent before the
+// others: their pages were closed without a word (#854).
+export function createContentHost({now=awakeTime(),ttl=30*60*1000,silence=150*1000,maxHtmlBytes=5*1024*1024,maxTotalBytes=128*1024*1024,maxInstances=512,
+  wait=10000,maxWaiting=16,prepare=async html=>onePage(html)} = {}) {
   const instances=new Map()
-  let listening,closed=false,usedBytes=0,preparing=0
+  // Four are made ready at a time: more come at once when a board opens, or two windows do.
+  const inTurn=createWaitingLine({atOnce:4,wait,most:maxWaiting,refuse:()=>serviceError('content.hostBusy',[],429)})
+  let listening,closed=false,usedBytes=0
   function remove(instance) { if(instances.delete(instance.hostname)) usedBytes-=instance.size }
-  function sweep() { for(const instance of instances.values()) if(instance.expiresAt<=now())remove(instance) }
+  function sweep() { const time=now();for(const instance of instances.values()) if(time-instance.heardAt>=ttl)remove(instance) }
+  function makeRoom(size) {
+    const time=now(),full=()=>instances.size>=maxInstances||usedBytes+size>maxTotalBytes
+    const silent=[...instances.values()].filter(instance=>time-instance.heardAt>=silence).sort((one,other)=>one.heardAt-other.heardAt)
+    while(full()&&silent.length)remove(silent.shift())
+    if(full())throw serviceError('content.hostFull',[],507)
+  }
   const timer=setInterval(sweep,Math.min(ttl,60000));timer.unref()
   const server=createServer((req,res)=>{
     sweep()
@@ -52,9 +69,7 @@ export function createContentHost({now=Date.now,ttl=30*60*1000,maxHtmlBytes=5*10
       if(typeof parentOrigin!=='string'||!/^http:\/\/(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?$/.test(parentOrigin)){
         throw serviceError('content.parentInvalid',[],403)
       }
-      if(preparing>=4)throw serviceError('content.hostBusy',[],429)
-      preparing++
-      try {
+      return inTurn(async()=>{
       const {port}=await info()
       const prepared=publication||await prepare(html,{...context,parentOrigin})
       const assets=publication?null:await readChannelAssets()
@@ -65,7 +80,7 @@ export function createContentHost({now=Date.now,ttl=30*60*1000,maxHtmlBytes=5*10
       const size=[...prepared.files.values()].reduce((sum,file)=>sum+file.bytes.length,0)+(publication?0:editSource.length)
       sweep()
       if(closed)throw serviceError('content.hostClosed',[],503)
-      if(instances.size>=maxInstances||size+usedBytes>maxTotalBytes)throw serviceError('content.hostFull',[],413)
+      makeRoom(size)
       const id=randomBytes(24).toString('hex'),hostname=`${id}.localhost:${port}`,revokeToken=randomBytes(24).toString('hex')
       const prefix='/.hicanvas-channel/'+id+'/',files=new Map(prepared.files)
       if(!publication){
@@ -81,10 +96,10 @@ export function createContentHost({now=Date.now,ttl=30*60*1000,maxHtmlBytes=5*10
       files.set(prepared.path,{...document,bytes:Buffer.from(injected)})
       }
       // User-content quota is unchanged. The finite bridge is shared host code.
-      const instance={id,hostname,parentOrigin,revokeToken,files,size,expiresAt:now()+ttl,kind:publication?'gist':'generated',policy:publication?.policy}
+      const instance={id,hostname,parentOrigin,revokeToken,files,size,heardAt:now(),kind:publication?'gist':'generated',policy:publication?.policy}
       instances.set(hostname,instance);usedBytes+=size
-      return {id,url:`http://${hostname}${prepared.path}`,revokeToken,expiresAt:instance.expiresAt,leaseMs:ttl}
-      }finally{preparing--}
+      return {id,url:`http://${hostname}${prepared.path}`,revokeToken,leaseMs:ttl}
+      })
   }
   return {
     info,
@@ -99,7 +114,7 @@ export function createContentHost({now=Date.now,ttl=30*60*1000,maxHtmlBytes=5*10
       return registerPublication({parentOrigin:options.parentOrigin,publication:createGistPublication(options.gistId,options.language)})
     },
     revoke(id,token){remove(authorize(id,token))},
-    renew(id,token){const instance=authorize(id,token);instance.expiresAt=now()+ttl;return {expiresAt:instance.expiresAt}},
+    renew(id,token){authorize(id,token).heardAt=now()},
     async close(){if(closed)return;closed=true;clearInterval(timer);instances.clear();usedBytes=0;if(listening){await listening;server.closeAllConnections();await new Promise(resolve=>server.close(resolve))}}
   }
 }
