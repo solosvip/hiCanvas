@@ -13,6 +13,19 @@ export function countLayouts(record, into = { count: 0, seconds: 0 }) {
   return into
 }
 
+// Until all the layouts there were are in `count()`: after a frame, and then until a frame more adds none. On a busy
+// machine the timeline's records come after the frame they are of, and were counted for what was measured next, or
+// for nothing (#871). A page that keeps laying out is waited for `most` ms.
+export async function counted(page, count, most = 1000) {
+  const afterFrame = async () => {
+    await page.evaluate(() => new Promise(done => requestAnimationFrame(() => setTimeout(done, 0))))
+    await new Promise(done => setTimeout(done, 50))
+    return count()
+  }
+  const until = Date.now() + most
+  for (let last = await afterFrame(), next; (next = await afterFrame()) !== last && Date.now() < until;) last = next
+}
+
 // Over the inspector's session of a page (`session`, Playwright's own) and the page, which is asked
 // to finish a frame before the counts are read: the timeline sends a frame's records once it is done.
 export function layoutTimeline(session, page) {
@@ -34,10 +47,9 @@ export function layoutTimeline(session, page) {
       await session.send('Timeline.stop', {})
       session.off('Timeline.eventRecorded', recorded)
     },
-    async metrics() {
+    async metrics({ most = 1000 } = {}) {
       if (!counting) throw new Error('先发 Performance.enable，才数得到排版。')
-      await page.evaluate(() => new Promise(done => requestAnimationFrame(() => setTimeout(done, 0))))
-      await new Promise(done => setTimeout(done, 50))
+      await counted(page, () => total.count, most)
       return { metrics: [{ name: 'LayoutCount', value: total.count }, { name: 'LayoutDuration', value: total.seconds }] }
     },
   }

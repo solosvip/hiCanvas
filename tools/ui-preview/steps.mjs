@@ -6,18 +6,24 @@ export const centre = b => [b[0] + b[2] / 2, b[1] + b[3] / 2]
 // Until the page holds still (#480): nothing in it has changed and nothing has been animating (what
 // loops for ever aside) for `quiet` ms; true then, false after `most` ms. A step that waits on this
 // rather than a fixed time waits longer on a busy machine and no longer than it needs on an idle one.
+// Then a frame more is drawn: a field that is switched off keeps the focus until one is, and on a busy
+// machine that took longer than `quiet` (#871). A page that is not shown draws none: half a second at most.
 export const still = (driver, { quiet = 120, most = 3000 } = {}) => driver.run(`new Promise(done => {
   const start = performance.now()
   let last = start
   const seen = new MutationObserver(() => { last = performance.now() })
   seen.observe(document, { subtree: true, childList: true, attributes: true, characterData: true })
   const moving = () => document.getAnimations().some(a => a.playState === 'running' && a.effect?.getComputedTiming().iterations !== Infinity)
-  const look = () => {
+  const frame = () => new Promise(drawn => { requestAnimationFrame(() => setTimeout(drawn)); setTimeout(drawn, 500) })
+  const look = async () => {
     const now = performance.now()
     if (moving()) last = now
-    if (now - last < ${quiet} && now - start < ${most}) return setTimeout(look, 16)
+    const held = now - last >= ${quiet}, late = () => performance.now() - start >= ${most}
+    if (!held && !late()) return setTimeout(look, 16)
+    await frame()
+    if (held && last > now && !late()) return look()
     seen.disconnect()
-    done(now - last >= ${quiet})
+    done(held)
   }
   setTimeout(look, 16)
 })`)

@@ -53,10 +53,10 @@ test('开头切深色：按了 ⌘/ 没切过去就再按，直到画板是深�
 })
 
 // #480: a page the stillness wait runs in, whose animations and changes the test drives.
-const page = () => {
+const page = ({ frame = 16 } = {}) => {
   const watchers = [], animations = []
   const context = {
-    setTimeout, performance,
+    setTimeout, performance, requestAnimationFrame: call => frame && setTimeout(call, frame),
     document: { getAnimations: () => animations },
     MutationObserver: class {
       constructor(call) { this.call = call }
@@ -100,6 +100,19 @@ test('等页面静下来：没有变化、没有在动的动画满一段时间�
   const busy = setInterval(p.change, 10)
   try { assert.equal(await still(p.driver, { quiet: 60, most: 200 }), false) } finally { clearInterval(busy) }
   assert.ok(performance.now() - begun < 400)
+})
+
+test('等页面静下来：之后还要画过一帧才算，这一帧里又变了就接着等；不画的页面最多多等半秒（#871）', async () => {
+  let p = page({ frame: 150 }), left = false
+  setTimeout(() => { left = true }, 200)
+  assert.equal(await still(p.driver, { quiet: 60 }), true)
+  assert.ok(left, '不能用了的输入框，要到这一帧画完才交出焦点')
+  p = page({ frame: 100 })
+  const begun = performance.now()
+  setTimeout(p.change, 120)
+  assert.equal(await still(p.driver, { quiet: 60 }), true)
+  assert.ok(performance.now() - begun >= 180 && !p.watchers.length)
+  assert.equal(await still(page({ frame: 0 }).driver, { quiet: 60 }), true)
 })
 
 // A page that says how long each press was down, in turn, and what was run in it.
