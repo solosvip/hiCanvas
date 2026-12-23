@@ -1,5 +1,5 @@
 import { measure } from './scenario.mjs'
-import { centre, pointerSteps } from './steps.mjs'
+import { appeared, centre, pointerSteps } from './steps.mjs'
 
 // The quick buttons at the top left and the 操作 panel (#439), met the way a person meets them: the
 // row at rest in the zone it lies in, with nothing to undo yet; something changed and then nothing,
@@ -107,7 +107,7 @@ const first = [300, 300], second = [600, 300]
 
 export async function readQuickActions(driver, { theme = 'light' } = {}) {
   const r = {}, { move, key, letter, choose, start } = pointerSteps(driver, { key: 200, letter: 500, choose: 400 })
-  const at = async id => centre(await read(driver, `t => t.box(t.find(${JSON.stringify(id)}))`))
+  const at = async id => centre(await appeared(driver, () => read(driver, `t => t.box(t.find(${JSON.stringify(id)}))`), `找不到 ${id}`))
   const press = async id => { await driver.click(...await at(id)); await driver.wait(600) }
   // The row's greying, and the panel's opened and then closed again by its button.
   const greying = async () => {

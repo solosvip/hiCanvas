@@ -1,5 +1,5 @@
 import { measure } from './scenario.mjs'
-import { centre, pointerSteps } from './steps.mjs'
+import { appeared, centre, pointerSteps } from './steps.mjs'
 
 // The bottom toolbar, met the way a person meets it (#438): at rest and under the pointer, its
 // hints, every button's key in its name, 标注 and the tool lock, the panel of more tools by pointer
@@ -74,7 +74,7 @@ const away = [1300, 300]
 
 export async function readToolbar(driver, { theme = 'light' } = {}) {
   const r = {}, { move, key, letter, start } = pointerSteps(driver)
-  const at = async name => centre(await read(driver, `t => t.box(t.find(${JSON.stringify(name)}))`))
+  const at = async name => centre(await appeared(driver, () => read(driver, `t => t.box(t.find(${JSON.stringify(name)}))`), `找不到 ${name}`))
   // The keys belong to the board: a click on an empty place, with the select tool, gives it the focus.
   await start(theme, away)
   r.rest = { items: await read(driver, 't => t.items()'), ...await read(driver, 't => t.looks()'), words: await read(driver, 't => t.words()') }

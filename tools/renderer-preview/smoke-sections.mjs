@@ -8,14 +8,15 @@ export const editingGalleries = ['creation', 'connection-editing', 'note-editing
 export const strokeGalleries = ['stroke-styles', 'stroke-details', 'stroke-highlights', 'stroke-transforms']
 export const allGalleries = [...Object.keys(galleryCounts), ...editingGalleries, ...strokeGalleries]
 
-// Seconds each took on the Mac (M1 Max) with the other local checks running beside it in
-// 8 lanes, 2026-12-03 (#368): each section prints its own (NATIVE-CASE renderer-smoke).
-// A new one counts as 6 until it is measured.
+// Seconds each took on a cloud Mac with another check beside it: the middle of six green rounds on
+// 2026-12-22 (#793), each section printing its own (NATIVE-CASE renderer-smoke). A new one counts as 6
+// until it is measured.
 const seconds = {
-  export: 87, flatten: 65, 'count-500': 61, 'count-5000': 44, styles: 31, 'note-editing': 22, 'count-2000': 15, images: 13,
-  'connection-editing': 12, creation: 11, embeds: 10, shapes: 8, 'bound-elbows': 8, draw: 8, 'note-colors': 8, 'frame-titles': 8,
-  content: 7, external: 7, bindings: 7, 'note-text': 7, 'note-layout': 7, 'note-fonts': 7, 'note-whitespace': 7,
-  'stroke-styles': 7, 'stroke-details': 7, 'stroke-highlights': 7, 'stroke-transforms': 7, videos: 4,
+  'count-5000': 187, export: 99, 'count-500': 93, flatten: 79, 'note-editing': 49, styles: 40, 'connection-editing': 25, creation: 17,
+  'count-2000': 15, images: 11, 'stroke-highlights': 11, external: 11, embeds: 10, shapes: 9, videos: 9, bookmarks: 8, draw: 8, 'frame-titles': 8,
+  content: 7, metrics: 7, arrows: 7, 'note-text': 7, 'note-layout': 7, 'note-fonts': 7, 'stroke-styles': 7, 'stroke-transforms': 7,
+  'metrics-long': 6, 'metrics-curves': 6, bindings: 6, 'bound-elbows': 6, routes: 6, 'draw-filled': 6, 'note-colors': 6, 'note-whitespace': 6,
+  'stroke-details': 6, lines: 5,
 }
 
 export function smokeSections() {
