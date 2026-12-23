@@ -9,7 +9,15 @@ const virtualOrigin = 'https://cowart.local'
 
 // Second approved constructor: resolveExternalEmbed only attaches these to
 // model's HTTPS provider whitelist. Preserve the observed #83 permissions.
-const frame = extra => Object.freeze({ sandbox: `allow-popups ${extra ? extra + ' ' : ''}allow-scripts allow-same-origin allow-forms`, referrerPolicy: 'strict-origin-when-cross-origin', allowFullScreen: true, tabIndex: -1, draggable: false, frameBorder: '0' })
+// A word the browser does not know is left out: it would be ignored all the same, and WebKit says on the
+// console, at every frame, that it knows no allow-presentation (casting, which Chromium has) (#693).
+const known = word => globalThis.document?.createElement?.('iframe').sandbox?.supports?.(word) !== false
+const frame = extra => {
+  const words = `allow-popups ${extra ? extra + ' ' : ''}allow-scripts allow-same-origin allow-forms`.split(' ').filter(known).join(' ')
+  return Object.freeze({
+    sandbox: words, referrerPolicy: 'strict-origin-when-cross-origin', allowFullScreen: true, tabIndex: -1, draggable: false, frameBorder: '0',
+  })
+}
 const entry = (id, minimumObserved, extra = {}) => {
   const { name, size } = EMBED_SERVICES.find(service => service.id === id)
   const constraints = getEmbedServiceConstraints(id)

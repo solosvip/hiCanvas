@@ -264,11 +264,9 @@ export function electronPage(page) {
   page.on('request', request => { if (going(request)) leaving = new URL(page.url()).origin })
   page.on('requestfailed', request => { if (going(request)) leaving = null })
   page.on('load', () => { leaving = null })
-  // And it says it does not know the embed frames' allow-presentation (#693), which Chromium does.
-  const presentation = "Error while parsing the 'sandbox' attribute: 'allow-presentation' is an invalid sandbox flag."
   page.on('console', message => {
     const text = message.text()
-    if (text.startsWith('Failed to load resource: ') || cutShort(text, leaving) || text === presentation) return
+    if (text.startsWith('Failed to load resource: ') || cutShort(text, leaving)) return
     emit('console-message', { level: levels[message.type()] ?? 'info', message: text })
   })
   // It may say that one as an error nothing caught, which Playwright splits at its first colon.
