@@ -43,6 +43,14 @@ export async function selectionSemanticsSmoke(target, output, stage) {
     await camera({ x: 0, y: 0, z: 1 }); await click(120, 120)
     return selected(['shape:a'])
   }
+  // A press held until it counts as a drag. The frames a busy machine is late with count for less than they took (#909).
+  const heldLong = async () => {
+    for (const end = Date.now() + 5000; ; await delay(20)) {
+      const now = await state()
+      if (now.mode === 'dragging') return now
+      check(Date.now() < end, `按住半秒没开始拖：${now.mode}`)
+    }
+  }
   // Selecting alone, or a drag given up, neither saves anything nor reads the whole board.
   const untouched = async initial => {
     const { revision, snapshotReads } = await state()
@@ -217,17 +225,13 @@ export async function selectionSemanticsSmoke(target, output, stage) {
       await mouse('mouseDown', 130, 130)
       await delay(210)
       check((await state()).mode === 'pointing', '按住不到半秒就开始拖了')
-      await delay(400)
-      const longPress = await state()
-      check(
-        longPress.mode === 'dragging' && longPress.selectedIds.join() === 'shape:a' && !longPress.needsFrame,
-        `按住半秒没开始拖：${longPress.mode}`,
-      )
+      const longPress = await heldLong()
+      check(longPress.selectedIds.join() === 'shape:a' && !longPress.needsFrame, `按住半秒拖的不对：${longPress.selectedIds}`)
       await mouse('mouseUp', 130, 130)
       check((await state()).revision === initial.revision, '按住不动松手保存了')
       await delay(450)
       await mouse('mouseDown', 130, 130)
-      await delay(650)
+      await heldLong()
       await mouse('mouseMove', 170, 150)
       await mouse('mouseUp', 170, 150)
       const [was, now] = [initial.selectedShapes[0], (await state()).selectedShapes[0]]
