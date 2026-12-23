@@ -178,8 +178,21 @@ try {
   assert.deepEqual(requests.failed.map(edges), [{ words: ['画板任务未完成', '合成失败原因。'], live: 'assertive', box: [1192, 736, 65], closeRight: 1192 }])
   assert.ok(requests.failed[0].box[2] < requests.working[0].box[2], '字少的窄')
   assert.deepEqual(requests.closed, [])
-  // It looks as the old app's: the same places for its words and 「关闭」, type, colours and shadow.
-  assert.deepEqual(unlike(upright(requestNotice), upright(old.requestLooks)), [], '和旧版的提示一样')
+  // It looks as the old app's: the same places for its words and 「关闭」, type, colours and shadow. Two
+  // values are meant to differ. The description's line is a whole 17px, not 16.8px, since the system's
+  // WebKit drops a line height's fraction and three lines came out 2px short (#778). And the Mac's asks
+  // no optimizeLegibility of the words, which there only gives the interface's Chinese face its own
+  // tracking (new-editor.css, #708); Linux's reads as the old one.
+  const { title, description, close } = old.requestLooks
+  assert.ok(description[1].includes('| 16.8px |'), '旧版读数里提示正文的行高不是 16.8px，上面那条有意差别要重看')
+  assert.ok([title[1], description[1], close[2]].every(type => type.endsWith('| optimizelegibility')),
+    '旧版读数里提示的字不是 optimizelegibility，上面那条有意差别要重看')
+  const untracked = type => widths ? type.replace(/optimizelegibility$/, 'auto') : type
+  const oldRequestNotice = {
+    ...old.requestLooks, title: [title[0], untracked(title[1])], close: [close[0], close[1], untracked(close[2])],
+    description: [description[0], untracked(description[1]).replace('| 16.8px |', '| 17px |')],
+  }
+  assert.deepEqual(unlike(upright(requestNotice), upright(oldRequestNotice)), [], '和旧版的提示一样')
   assert.ok(report.timing.requestToast >= 3800 && report.timing.requestToast <= 4600, `提示停了 ${report.timing.requestToast} 毫秒`)
   // Someone else's change shows at once, and the board deleted elsewhere while it is open takes
   // the window to the start page, which says so (H16).
