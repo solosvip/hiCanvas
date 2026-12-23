@@ -28,7 +28,7 @@ const tool = `t => [...document.querySelectorAll('[data-testid^="tools."][aria-p
 // The button left at the top left in 专注模式, marked so that it can be read as the others are.
 const mark = `t => { const e = document.elementFromPoint(21, 20)?.closest('button'); if (!e) return null; e.dataset.testid = 'focus-button'; return true }`
 
-export async function readPreferences(driver, { theme = 'light' } = {}) {
+export async function readPreferences(driver, { theme = 'light', stage }) {
   const s = menuSteps(driver), r = {}
   // A row of the menu at the end of `path`, by its place, pressed: whether the menus stay open,
   // where the keys are, and how each row of it shows afterwards.
@@ -41,48 +41,73 @@ export async function readPreferences(driver, { theme = 'light' } = {}) {
     await s.closeMenu()
     return value
   }
-  const each = async () => {
-    const found = {}
-    for (const path of [prefs, ...Object.values(subs)]) {
-      await s.through(path, { keepOpen: true }); found[path.join(' > ')] = await s.read(states); await s.closeMenu()
-    }
-    return found
+  // The switches an earlier stage pressed, pressed again in one opening of their menu, not read.
+  const pressed = async (path, places) => {
+    await s.through(path, { keepOpen: true })
+    for (const place of places) await s.click(s.centre(await s.read(`t => t.box([...t.menus().at(-1).querySelectorAll('[role^="menuitem"]')][${place}])`)))
+    await s.closeMenu()
   }
   await s.start(theme)
+  await preferencesStages[stage].walk(r, { ...s, press, pressed }, theme)
+  return r
+}
+
+async function readSwitches(r, { through, press }) {
   r.menus = {}
-  for (const path of [prefs, ...Object.values(subs)]) r.menus[path.join(' > ')] = await s.through(path)
+  for (const path of [prefs, ...Object.values(subs)]) r.menus[path.join(' > ')] = await through(path)
   r.switches = []
   for (const place of switches) r.switches.push(await press(prefs, place))
+}
+
+const inputs = [2, 3, 1, 0, 2]
+async function readChoices(r, { press, pressed }) {
+  await pressed(prefs, switches)
   r.accessibility = [await press(subs.accessibility, 0), await press(subs.accessibility, 2)]
   r.input = []
-  for (const place of [2, 3, 1, 0, 2]) r.input.push(await press(subs.input, place))
+  for (const place of inputs) r.input.push(await press(subs.input, place))
+}
+
+async function readRemembered(r, { through, read, closeMenu, reload, press, pressed }, theme) {
+  await pressed(prefs, switches); await pressed(subs.accessibility, [0, 2]); await pressed(subs.input, inputs)
   const own = theme === 'dark' ? 1 : 0
   r.theme = [await press(subs.theme, 2), await press(subs.theme, 1 - own), await press(subs.theme, own)]
 
   // What the page remembers once loaded again.
-  await s.reload(`document.querySelector('[data-testid="main-menu.button"]')`)
-  r.remembered = await each()
+  await reload(`document.querySelector('[data-testid="main-menu.button"]')`)
+  r.remembered = {}
+  for (const path of [prefs, ...Object.values(subs)]) {
+    await through(path, { keepOpen: true }); r.remembered[path.join(' > ')] = await read(states); await closeMenu()
+  }
+}
 
+async function readShortcutsAndFocus(r, { read, move, click, key, letter, choose, centre, away, press, pressed }) {
+  await pressed(subs.accessibility, [0, 2])
   // 键盘快捷方式 off: R and ⌘. do nothing; then on again.
   r.shortcutsOff = await press(subs.accessibility, 1)
-  await s.choose(s.away); await s.letter('r'); await s.key('.', 4)
-  r.shortcutsOff.push(await s.read(tool), (await s.read(shown)).length)
+  await choose(away); await letter('r'); await key('.', 4)
+  r.shortcutsOff.push(await read(tool), (await read(shown)).length)
   r.shortcutsOn = await press(subs.accessibility, 1)
 
   // 专注模式 from its row, then the button left at the top left.
   r.focus = await press(prefs, focusRow)
-  r.focus.push(await s.read(shown), await s.read(mark))
+  r.focus.push(await read(shown), await read(mark))
   if (r.focus.at(-1)) {
-    await s.move(s.away)
-    r.focusButton = { ...await s.read("t => t.look('focus-button')"), title: await s.read("t => t.find('focus-button').title") }
-    const button = s.centre(await s.read("t => t.box(t.find('focus-button'))"))
-    await s.move(button, 900)
-    r.focusHovered = { look: await s.read("t => t.look('focus-button')"), hint: await s.read("t => t.tooltip('focus-button')") }
-    await s.click(button)
-    r.focusOff = [(await s.read(shown)).length, await s.read('t => t.active()')]
+    await move(away)
+    r.focusButton = { ...await read("t => t.look('focus-button')"), title: await read("t => t.find('focus-button').title") }
+    const button = centre(await read("t => t.box(t.find('focus-button'))"))
+    await move(button, 900)
+    r.focusHovered = { look: await read("t => t.look('focus-button')"), hint: await read("t => t.tooltip('focus-button')") }
+    await click(button)
+    r.focusOff = [(await read(shown)).length, await read('t => t.active()')]
   }
-  await s.choose(s.away)
-  await s.key('.', 4); r.focusKey = [(await s.read(shown)).length]
-  await s.key('.', 4); r.focusKey.push((await s.read(shown)).length)
-  return r
+  await choose(away)
+  await key('.', 4); r.focusKey = [(await read(shown)).length]
+  await key('.', 4); r.focusKey.push((await read(shown)).length)
+}
+
+export const preferencesStages = {
+  switches: { seconds: 8, walk: readSwitches, gives: ['menus', 'switches'] },
+  choices: { seconds: 14, walk: readChoices, gives: ['accessibility', 'input'] },
+  remembered: { seconds: 13, walk: readRemembered, gives: ['theme', 'remembered'] },
+  focus: { seconds: 8, walk: readShortcutsAndFocus, gives: ['shortcutsOff', 'shortcutsOn', 'focus', 'focusButton', 'focusHovered', 'focusOff', 'focusKey'] },
 }

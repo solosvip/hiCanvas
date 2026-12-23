@@ -1,5 +1,5 @@
 import { measure } from './scenario.mjs'
-import { centre, pointerSteps, still, undone } from './steps.mjs'
+import { centre, over, pointerSteps, still, underPointer, undone } from './steps.mjs'
 import { menuSteps } from './main-menu-scenario.mjs'
 
 // The toolbar over a chosen image (#443), met the way a person meets it, on the board
@@ -188,9 +188,14 @@ const photo = [920, 710], other = [1240, 682], away = [700, 120]
 const annotations = ['tool.cowart-annotation-edit', 'tool.cowart-annotation-html']
 const buttons = ['tool.image-replace', 'tool.image-crop', 'tool.image-download', 'tool.image-alt-text', ...annotations]
 
-export async function readImageToolbar(driver, { theme = 'light' } = {}) {
-  const r = {}, { read, steps, key, choose, at, press } = toolbarSteps(driver)
-  await steps.start(theme, away); await still(driver)
+export async function readImageToolbar(driver, { theme = 'light', stage }) {
+  const r = {}, s = toolbarSteps(driver)
+  await s.steps.start(theme, away); await still(driver)
+  await imageToolbarStages[stage].walk(r, driver, s)
+  return r
+}
+
+async function readCropping(r, driver, { read, steps, key, choose, at, press }) {
   r.none = await read('t => t.bar()')
   await choose(photo)
   r.chosen = { bar: await read('t => t.bar()'), looks: await read('t => t.looks()') }
@@ -264,8 +269,10 @@ export async function readImageToolbar(driver, { theme = 'light' } = {}) {
   await press('tool.image-crop')
   await key('Escape')
   r.crop.escaped = { shown: await read('t => t.shown()'), active: await read('t => t.active()') }
-  await choose(away); await choose(photo)
+}
 
+async function readWordsAndPlaces(r, driver, { read, steps, key, choose, press }) {
+  await choose(photo)
   // The description: written and kept by Enter, then written again and left by Esc.
   await press('tool.image-alt-text')
   r.alt = { bar: await read('t => t.bar()'), field: await read('t => t.field()') }
@@ -316,7 +323,9 @@ export async function readImageToolbar(driver, { theme = 'light' } = {}) {
   r.dragged.push(await read('t => t.shown()'))
   const moved = await read('t => t.imageBox()')
   await steps.letter('z', 4); await undone(driver, async () => (await read('t => t.imageBox()'))[0] !== moved[0])
+}
 
+async function readHandedOver(r, driver, { read, steps, key, choose, press }) {
   // What 下载原图 and 替换 hand the window, for each picture (the second's name has no ending).
   await read('t => t.catchHandOffs()')
   for (const point of [photo, other]) {
@@ -341,7 +350,8 @@ export async function readImageToolbar(driver, { theme = 'light' } = {}) {
   r.annotations = {}
   for (const id of [...annotations].reverse()) {
     await press(id)
-    for (let tries = 0; tries < 50 && await status(id) === 'sending'; tries++) await driver.wait(100)
+    await over(driver, async () => await status(id) === 'sending')
+    await underPointer(driver, id)
     const done = await look(id)
     await steps.move(away); await driver.wait(2400); await still(driver)
     r.annotations[id] = { done, after: await look(id) }
@@ -355,5 +365,10 @@ export async function readImageToolbar(driver, { theme = 'light' } = {}) {
   await steps.rightClick(photo); await still(driver)
   r.locked.push(await read('t => t.shown()'))
   await key('Escape'); await choose(away)
-  return r
+}
+
+export const imageToolbarStages = {
+  crop: { seconds: 14, walk: readCropping, gives: ['none', 'chosen', 'hints', 'crop'] },
+  words: { seconds: 10, walk: readWordsAndPlaces, gives: ['alt', 'places', 'dragged'] },
+  handed: { seconds: 10, walk: readHandedOver, gives: ['handed', 'handedActive', 'menu', 'annotations', 'locked'] },
 }

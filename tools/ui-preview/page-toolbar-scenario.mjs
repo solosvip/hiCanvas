@@ -1,8 +1,8 @@
 import { measure } from './scenario.mjs'
-import { appeared, centre, still } from './steps.mjs'
+import { appeared, centre, over, still } from './steps.mjs'
 import { readToolbarPage, toolbarSteps } from './image-toolbar-scenario.mjs'
 import { readPageAnnotations } from './page-annotation-steps.mjs'
-import { readPageEditing } from './page-edit-steps.mjs'
+import { editPageOnce, readPageEditing } from './page-edit-steps.mjs'
 import { renderWords } from '../../renderer/words.js'
 
 // The toolbar over a web page and over a film hiCanvas made (#443), met the way a person meets it,
@@ -90,8 +90,8 @@ const readPage = async (driver, expression) => {
   return answer.value
 }
 
-export async function readPageToolbar(driver, { theme = 'light' } = {}) {
-  const r = {}, { read, steps, key, choose, press } = toolbarSteps(driver), page = expression => readPage(driver, expression)
+export async function readPageToolbar(driver, { theme = 'light', stage }) {
+  const r = {}, s = toolbarSteps(driver), { steps } = s, page = expression => readPage(driver, expression)
   const button = () => page('t => t.button()'), menu = () => page('t => t.menu()')
   const pressExport = async () => { await driver.click(...centre(await page('t => t.trigger()'))); await driver.wait(300); await still(driver) }
   const rowAt = words => appeared(driver, () => driver.run(`(e => e && (r => [r.x + r.width / 2, r.y + r.height / 2])(e.getBoundingClientRect()))(
@@ -112,14 +112,19 @@ export async function readPageToolbar(driver, { theme = 'light' } = {}) {
     }
     await steps.move(away)
     let files = null
-    for (let tries = 0; tries < 40 && !(files = await page('t => t.files()')); tries++) await driver.wait(100)
+    await over(driver, async () => !(files = await page('t => t.files()')), { most: 4000 })
     const failure = await page('t => t.failure()')
     await page('t => t.catchFiles()')
     return { seen, files, failure }
   }
   await steps.start(theme, away); await still(driver)
   await page('t => t.catchFiles()')
+  await pageToolbarStages[stage].walk(r, driver, { ...s, page, button, menu, pressExport, rowAt, exported })
+  return JSON.parse(JSON.stringify(r).replaceAll(/tool\.cowart-export-html-shape:[\w-]+/g, 'tool.cowart-export')
+    .replaceAll(/"name":"[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}-/g, '"name":"'))
+}
 
+async function readWebPage(r, driver, { read, steps, key, choose, page, button, menu, pressExport, rowAt, exported }) {
   // The web page chosen: the toolbar, 导出 and the hint over it.
   await choose(web); await steps.move(away); await still(driver)
   r.bar = await read('t => t.bar()')
@@ -144,9 +149,11 @@ export async function readPageToolbar(driver, { theme = 'light' } = {}) {
   await choose(web); await steps.move(away); await still(driver)
   r.html = await exported('导出为 HTML')
   r.image = await exported('导出为图片')
+}
 
+async function readFilm(r, driver, { read, steps, choose, page, button, menu, pressExport, exported }) {
   // The film: its toolbar and menu, 导出为 HTML, and 导出为影片.
-  await choose(away); await choose(film); await steps.move(away); await still(driver)
+  await choose(film); await steps.move(away); await still(driver)
   r.filmBar = await read('t => t.bar()')
   r.filmLooks = await read('t => t.looks()')
   await pressExport()
@@ -163,12 +170,17 @@ export async function readPageToolbar(driver, { theme = 'light' } = {}) {
   // The box saying why stays while the film is chosen; another choice takes it away.
   await choose(away); await choose(film); await steps.move(away); await still(driver)
   r.filmAgain = [await page('t => t.failure()'), await button()]
+}
+
+export const pageToolbarStages = {
+  web: { seconds: 12, walk: readWebPage, gives: ['bar', 'looks', 'button', 'hint', 'open', 'again', 'escaped', 'pressedAway', 'html', 'image'] },
+  film: { seconds: 8, walk: readFilm, gives: ['filmBar', 'filmLooks', 'filmMenu', 'filmHtml', 'filmVideo', 'filmAgain'] },
   // 编辑文本 on both (page-edit-steps.mjs).
-  Object.assign(r, await readPageEditing(driver, { read, choose, press, steps }))
-  // The web page's 按标注修改 and 按标注生图 (page-annotation-steps.mjs).
-  r.annotations = await readPageAnnotations(driver, { read, choose, press, steps })
-  return JSON.parse(JSON.stringify(r).replaceAll(/tool\.cowart-export-html-shape:[\w-]+/g, 'tool.cowart-export')
-    .replaceAll(/"name":"[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}-/g, '"name":"'))
+  editing: { seconds: 10, walk: async (r, driver, s) => { Object.assign(r, await readPageEditing(driver, s)) },
+    gives: ['edit', 'editing', 'done', 'doubled', 'editEscaped', 'editLeft', 'filmEditing', 'filmDone'] },
+  // The web page's 按标注修改 and 按标注生图 (page-annotation-steps.mjs), on a page edited before: the request names its file.
+  annotations: { seconds: 14, gives: ['annotations'],
+    walk: async (r, driver, s) => { await editPageOnce(driver, s); r.annotations = await readPageAnnotations(driver, s) } },
 }
 
 // What is left out of the comparison on purpose (readings-parts.mjs), in the old one's readings.
