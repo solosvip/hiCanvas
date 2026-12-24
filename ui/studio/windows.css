@@ -1,0 +1,291 @@
+/* The windows over everything (#947): all the boards, the pictures kept, the settings, the keys. Each is as wide as what it
+   holds asks for, and no wider than there is room. */
+.st-small-dialog {
+  width: min(var(--spacing-ui-studio-window-small), 100%);
+}
+
+/* As tall whatever it shows, so that nothing moves from one section to the next or when a form opens in it. */
+.st-settings {
+  width: min(var(--spacing-ui-studio-window-settings), 100%);
+  height: min(var(--spacing-ui-studio-settings-tall), 100%);
+}
+
+.st-all-boards {
+  width: min(var(--spacing-ui-studio-window-boards), 100%);
+}
+
+.st-library {
+  width: min(var(--spacing-ui-studio-window-library), 100%);
+}
+
+.st-shortcuts {
+  width: min(var(--spacing-ui-studio-window-keys), 100%);
+}
+
+.st-scroll {
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-ui-studio-line-firm) transparent;
+  overscroll-behavior: contain;
+}
+
+/* Its edge fades where there is more beyond it (watchEdges in window.js). */
+.st-scroll:is([data-above], [data-below]) {
+  --above: var(--spacing-none);
+  --below: var(--spacing-none);
+  --fade: linear-gradient(to bottom, transparent, black var(--above) calc(100% - var(--below)), transparent);
+  -webkit-mask-image: var(--fade);
+  mask-image: var(--fade);
+}
+
+.st-scroll[data-above] {
+  --above: var(--spacing-xl);
+}
+
+.st-scroll[data-below] {
+  --below: var(--spacing-xl);
+}
+
+/* Words to read through, and what went wrong. */
+.st-read,
+.st-wrong {
+  margin: var(--spacing-none);
+  line-height: var(--leading-ui-studio-read);
+}
+
+.st-wrong {
+  margin-bottom: var(--spacing-ui-studio-gap-card);
+  padding: var(--spacing-ui-studio-gap-words) var(--spacing-ui-studio-gap-row);
+  border-radius: var(--radius-md);
+  background: var(--color-ui-studio-red-soft);
+  color: var(--color-ui-studio-red-ink);
+}
+
+.st-read + .st-wrong {
+  margin: var(--spacing-ui-studio-gap-card) var(--spacing-none) var(--spacing-none);
+}
+
+.st-dialog-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--spacing-sm);
+  padding-top: var(--spacing-ui-studio-gap-part);
+}
+
+/* A name that has a note under it. */
+.st-model-head b,
+.st-board-words b,
+.st-none b {
+  display: block;
+  font-weight: var(--font-weight-ui-studio-name);
+}
+
+/* Nothing to list yet: what would be here, and how it comes. */
+.st-none {
+  display: grid;
+  justify-items: center;
+  gap: var(--spacing-xs);
+  padding: var(--spacing-ui-studio-gap-none) var(--spacing-xl);
+  color: var(--color-ui-studio-ink-3);
+  text-align: center;
+}
+
+.st-none > svg {
+  margin-bottom: var(--spacing-ui-studio-gap-words);
+}
+
+.st-none b {
+  color: var(--color-ui-studio-ink-2);
+}
+
+.st-none span {
+  text-wrap: balance;
+}
+
+/* The boards. */
+.st-board-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--spacing-ui-studio-card-board), 1fr));
+  gap: var(--spacing-ui-studio-gap-part) var(--spacing-lg);
+}
+
+.st-board-card {
+  position: relative;
+  min-width: var(--spacing-none);
+}
+
+.st-board-open {
+  display: block;
+  width: 100%;
+  padding: var(--spacing-none);
+  border: none;
+  border-radius: var(--radius-lg);
+  outline: none;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.st-board-open .st-look {
+  width: 100%;
+  height: var(--spacing-ui-studio-card-board-tall);
+  border-radius: var(--radius-lg);
+  transition:
+    box-shadow var(--motion-ui-studio-mid) var(--ease-ui-studio-ease),
+    transform var(--motion-ui-studio-fast) var(--ease-ui-studio-ease);
+}
+
+.st-board-card:hover .st-look {
+  box-shadow: var(--shadow-ui-studio-lift);
+}
+
+.st-board-card[data-on] .st-look {
+  box-shadow: var(--shadow-ui-studio-on);
+}
+
+.ui-focus-rings .st-board-open:focus-visible .st-look {
+  box-shadow: var(--shadow-ui-studio-ring);
+}
+
+.st-board-words {
+  display: flex;
+  align-items: center;
+  margin-top: var(--spacing-sm);
+  padding-left: var(--spacing-xs);
+}
+
+.st-board-words > div {
+  flex: auto;
+  min-width: var(--spacing-none);
+}
+
+.st-board-new {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--spacing-ui-studio-gap-words);
+  width: 100%;
+  height: var(--spacing-ui-studio-card-board-tall);
+  border: none;
+  border-radius: var(--radius-lg);
+  background: var(--color-ui-studio-sunk);
+  color: var(--color-ui-studio-ink-2);
+  cursor: pointer;
+  transition: var(--motion-ui-studio-fast) var(--ease-ui-studio-ease);
+  transition-property: background-color, color;
+}
+
+.st-board-new:hover:not(:disabled) {
+  background: var(--color-ui-studio-brand-soft);
+  color: var(--color-ui-studio-brand-ink);
+}
+
+/* The pictures that were kept. */
+.st-library-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--spacing-ui-studio-card-library), 1fr));
+  gap: var(--spacing-lg);
+}
+
+.st-kept {
+  position: relative;
+}
+
+.st-kept-picture {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: var(--spacing-ui-studio-card-library-tall);
+  padding: var(--spacing-none);
+  border: none;
+  border-radius: var(--radius-lg);
+  outline: none;
+  overflow: hidden;
+  background: var(--color-ui-studio-sunk);
+  box-shadow: var(--shadow-ui-studio-in);
+  cursor: pointer;
+}
+
+.st-kept-picture img {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  padding: var(--spacing-ui-studio-gap-row);
+  object-fit: contain;
+  animation: st-fade var(--motion-ui-studio-mid) var(--ease-ui-studio-ease);
+  transition: transform var(--motion-ui-studio-slow) var(--ease-ui-studio-ease);
+}
+
+.st-kept-picture:hover:not(:disabled) img {
+  transform: scale(var(--scale-ui-studio-picture-over));
+}
+
+.ui-focus-rings .st-kept-picture:focus-visible {
+  box-shadow: var(--shadow-ui-studio-ring);
+}
+
+.st-kept-tools {
+  position: absolute;
+  top: var(--spacing-ui-studio-gap-words);
+  right: var(--spacing-ui-studio-gap-words);
+  display: flex;
+  gap: var(--spacing-ui-studio-gap-tight);
+  padding: var(--spacing-ui-studio-gap-tight);
+  border-radius: var(--radius-ui-studio-tool);
+  background: var(--color-ui-studio-surface);
+  box-shadow: var(--shadow-ui-studio-card);
+  opacity: var(--opacity-ui-studio-unseen);
+  transition: opacity var(--motion-ui-studio-fast) var(--ease-ui-studio-ease);
+}
+
+.st-kept:is(:hover, :focus-within) .st-kept-tools {
+  opacity: var(--opacity-ui-studio-seen);
+}
+
+.st-kept p {
+  margin: var(--spacing-sm) var(--spacing-xs) var(--spacing-none);
+  color: var(--color-ui-studio-ink-3);
+  font-size: var(--text-ui-studio-small);
+  line-height: var(--leading-ui-studio-small);
+}
+
+/* All the keys at a glance: a column for each group where there is room. */
+.st-shortcut-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(var(--spacing-ui-studio-card-keys), 1fr));
+  gap: var(--spacing-ui-studio-gap-part) var(--spacing-ui-studio-gap-far);
+}
+
+.st-shortcut-groups h3 {
+  margin: var(--spacing-none) var(--spacing-none) var(--spacing-xs);
+  color: var(--color-ui-studio-ink-3);
+  font-size: var(--text-ui-studio-small);
+  font-weight: var(--font-weight-ui-studio-text);
+}
+
+.st-shortcut-groups div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: var(--spacing-ui-studio-button);
+}
+
+.st-cap {
+  display: flex;
+  gap: var(--spacing-xs);
+}
+
+.st-root .st-cap > kbd {
+  display: grid;
+  box-sizing: border-box;
+  place-items: center;
+  min-width: var(--spacing-ui-studio-key);
+  height: var(--spacing-ui-studio-key);
+  padding: var(--spacing-none) var(--spacing-ui-studio-gap-words);
+  border-radius: var(--radius-sm);
+  background: var(--color-ui-studio-sunk);
+  color: var(--color-ui-studio-ink-2);
+  line-height: normal;
+  box-shadow: var(--shadow-ui-studio-in);
+}

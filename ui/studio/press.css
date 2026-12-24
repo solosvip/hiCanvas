@@ -1,7 +1,10 @@
 /* What is held down shows it, over what each part says of itself. */
 .st-btn:active:not(:disabled),
+.st-segment:active:not([aria-checked="true"]),
 .st-flyout-row:active,
-.st-root .ui-menu-item:active:not([data-disabled]) {
+.st-settings-tab:active:not([aria-selected="true"]),
+.st-root .ui-menu-item:active:not([data-disabled]),
+.st-root .ui-dialog-header .ui-button:active::before {
   background: var(--color-ui-studio-press);
 }
 
@@ -9,12 +12,20 @@
   transform: scale(var(--scale-ui-studio-held));
 }
 
-.st-btn[aria-pressed="true"]:active:not(:disabled) {
+.st-btn[aria-pressed="true"]:active:not(:disabled),
+.st-settings-tab[aria-selected="true"]:active,
+.st-board-new:active:not(:disabled) {
   background: var(--color-ui-studio-brand-held);
 }
 
+.st-btn[data-tone="brand"]:active:not(:disabled),
 .st-dock .st-btn[aria-pressed="true"]:active:not(:disabled) {
   background: var(--color-ui-studio-brand-press);
+}
+
+.st-btn[data-tone="danger"]:active:not(:disabled),
+.st-root .ui-menu-item[data-danger]:active:not([data-disabled]) {
+  background: var(--color-ui-studio-red-hover);
 }
 
 .st-swatch:active:not([aria-checked="true"]) > i {
@@ -23,6 +34,27 @@
 
 .st-swatch[aria-checked="true"]:active > i {
   transform: scale(var(--scale-ui-studio-chosen-held));
+}
+
+.st-kept-picture:active:not(:disabled) img,
+.st-board-open:active:not(:disabled) .st-look {
+  transform: scale(var(--scale-ui-studio-picture-held));
+}
+
+/* The knob, longer toward where it will go. */
+.st-switch:active::after {
+  width: calc(var(--spacing-ui-studio-switch-knob) + var(--spacing-ui-studio-knob-held));
+}
+
+.st-switch[aria-checked="true"]:active::after {
+  transform: translateX(calc(var(--spacing-ui-studio-switch) - var(--spacing-ui-studio-switch-knob) - var(--spacing-ui-studio-knob-held)
+    - 2 * var(--spacing-ui-studio-gap-tight)));
+}
+
+@keyframes st-spin {
+  to {
+    transform: rotate(1turn);
+  }
 }
 
 @keyframes st-fade {
@@ -44,6 +76,14 @@
   from {
     opacity: var(--opacity-ui-studio-unseen);
     translate: var(--spacing-none) var(--spacing-ui-studio-rise);
+  }
+}
+
+/* A whole window. */
+@keyframes st-rise {
+  from {
+    opacity: var(--opacity-ui-studio-unseen);
+    transform: translateY(var(--spacing-ui-studio-rise-far)) scale(var(--scale-ui-studio-window));
   }
 }
 

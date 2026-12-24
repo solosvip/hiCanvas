@@ -1,7 +1,7 @@
 import './test-sandbox.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { shortcutGroups } from '../ui/shortcuts-dialog.js'
+import { shortcutGroups } from '../ui/shortcut-groups.js'
 import { shortcutKeys } from '../ui/kit/index.js'
 import { uiText } from '../ui/text.js'
 import { creationFixture } from './creation-test-fixture.mjs'

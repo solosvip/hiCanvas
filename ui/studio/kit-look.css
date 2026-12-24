@@ -1,4 +1,4 @@
-/* The kit's menus and hints in this interface's look. */
+/* The kit's menus, hints and windows in this interface's look. */
 .st-root .ui-menu {
   min-width: var(--spacing-ui-studio-menu);
   padding: var(--spacing-ui-studio-gap-words);
@@ -10,6 +10,15 @@
   font: inherit;
   animation: st-pop var(--motion-ui-studio-mid) var(--ease-ui-studio-ease);
   transform-origin: var(--radix-dropdown-menu-content-transform-origin, var(--radix-popover-content-transform-origin, center));
+}
+
+/* A submenu begins where the row that opened it ends, clear of the keys written in the rows around it. */
+.st-root .ui-menu[data-side="right"] {
+  margin-left: var(--spacing-ui-studio-gap-words);
+}
+
+.st-root .ui-menu[data-side="left"] {
+  margin-right: var(--spacing-ui-studio-gap-words);
 }
 
 .st-root .ui-menu-group {
@@ -48,13 +57,21 @@
   content: none;
 }
 
-.st-root .ui-menu-item:is(:hover, [data-highlighted]):not([data-disabled]) {
+.st-root .ui-menu-item:is(:hover, [data-highlighted], [data-state="open"]):not([data-disabled]) {
   background: var(--color-ui-studio-hover);
 }
 
 .st-root .ui-menu-item[data-disabled] {
   color: var(--color-ui-studio-ink-off);
   cursor: default;
+}
+
+.st-root .ui-menu-item[data-danger]:not([data-disabled]) {
+  color: var(--color-ui-studio-red-ink);
+}
+
+.st-root .ui-menu-item[data-danger][data-highlighted]:not([data-disabled]) {
+  background: var(--color-ui-studio-red-soft);
 }
 
 .st-root .ui-menu-label {
@@ -72,6 +89,26 @@
 
 .st-root [data-disabled] .st-keys {
   color: inherit;
+}
+
+.st-tick {
+  margin-left: auto;
+  color: var(--color-ui-studio-brand-ink);
+}
+
+.st-menu-title {
+  margin: var(--spacing-none);
+  padding: var(--spacing-ui-studio-gap-words) var(--spacing-ui-studio-gap-row);
+  color: var(--color-ui-studio-ink-3);
+  font-size: var(--text-ui-studio-small);
+  line-height: var(--leading-ui-studio-small);
+}
+
+/* An icon and its words in a row that opens more. */
+.st-sub {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-ui-studio-gap-row);
 }
 
 .st-root .ui-tooltip {
@@ -98,6 +135,55 @@
 .st-root .ui-tooltip .st-tip-keys {
   color: var(--color-ui-studio-tip-ink-2);
   letter-spacing: var(--tracking-ui-studio-small);
+}
+
+.st-root .ui-dialog-overlay {
+  z-index: var(--layer-ui-studio-window);
+  grid-template-rows: 100%;
+  padding: var(--spacing-xl);
+  background: var(--color-ui-studio-veil);
+  animation: st-fade var(--motion-ui-studio-mid) var(--ease-ui-studio-ease);
+}
+
+.st-root .ui-dialog {
+  min-width: var(--spacing-none);
+  max-height: min(var(--spacing-ui-studio-window-most), 100%);
+  border: none;
+  border-radius: var(--radius-ui-studio-window);
+  outline: none;
+  background: var(--color-ui-studio-surface);
+  box-shadow: var(--shadow-ui-studio-window);
+  color: var(--color-ui-studio-ink);
+  animation: st-rise var(--motion-ui-studio-slow) var(--ease-ui-studio-ease);
+}
+
+.st-root .ui-dialog-header {
+  height: var(--spacing-ui-studio-head);
+  padding: var(--spacing-none) var(--spacing-md) var(--spacing-none) var(--spacing-ui-studio-gap-part);
+  border: none;
+}
+
+.st-root .ui-dialog-title {
+  font-family: var(--font-ui-studio-window);
+  font-size: var(--text-ui-studio-window);
+  font-weight: var(--font-weight-ui-studio-window);
+  line-height: var(--leading-ui-studio-window);
+}
+
+.st-root .ui-dialog-header .ui-button {
+  width: var(--spacing-ui-studio-button);
+  height: var(--spacing-ui-studio-button);
+  border-radius: var(--radius-md);
+  color: var(--color-ui-studio-ink-2);
+}
+
+.st-root .ui-dialog-header .ui-button::before {
+  inset: var(--spacing-none);
+  border-radius: var(--radius-md);
+}
+
+.st-root .ui-dialog-body {
+  padding: var(--spacing-xs) var(--spacing-ui-studio-gap-part) var(--spacing-ui-studio-gap-part);
 }
 
 .st-root [data-radix-popper-content-wrapper] {

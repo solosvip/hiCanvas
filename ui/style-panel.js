@@ -9,7 +9,7 @@ import { OpacitySlider } from './opacity-slider.js'
 import { alignRow, panelStyles } from './style-panel-model.js'
 import { styleIcons as icons } from './style-icons.js'
 import { StylePicker } from './style-picker.js'
-import { press } from './row-button.js'
+import { press } from './after-close.js'
 import { useUiText } from './language.js'
 
 // The fills in the row; the others are in the menu of more fills, whose button shows the one in use,

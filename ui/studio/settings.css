@@ -1,0 +1,191 @@
+/* The settings (#947): the sections at the left, one of them at the right. */
+.st-settings-body {
+  display: grid;
+  grid-template-columns: var(--spacing-ui-studio-settings-tabs) minmax(var(--spacing-none), 1fr);
+  gap: var(--spacing-ui-studio-gap-part);
+}
+
+/* They stay while the section scrolls. */
+.st-settings-tabs {
+  position: sticky;
+  top: var(--spacing-none);
+  display: grid;
+  align-self: start;
+  gap: var(--spacing-ui-studio-gap-tight);
+}
+
+.st-settings-tab {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-ui-studio-gap-row);
+  height: var(--spacing-ui-studio-row);
+  padding: var(--spacing-none) var(--spacing-ui-studio-gap-row);
+  border: none;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--color-ui-studio-ink-2);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--motion-ui-studio-fast) var(--ease-ui-studio-ease);
+}
+
+.st-settings-tab:hover {
+  background: var(--color-ui-studio-hover);
+}
+
+.st-settings-tab[aria-selected="true"] {
+  background: var(--color-ui-studio-brand-soft);
+  color: var(--color-ui-studio-brand-ink);
+  font-weight: var(--font-weight-ui-studio-name);
+}
+
+.st-settings-page {
+  display: grid;
+  grid-template-columns: minmax(var(--spacing-none), 1fr);
+  align-content: start;
+}
+
+.st-root .st-settings-foot {
+  margin-top: var(--spacing-ui-studio-gap-card);
+  line-height: var(--leading-ui-studio-note);
+}
+
+.st-setting {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-lg);
+  box-sizing: border-box;
+  min-height: var(--spacing-ui-studio-setting);
+  padding: var(--spacing-ui-studio-gap-row) var(--spacing-none);
+}
+
+.st-setting + .st-setting {
+  border-top: var(--spacing-ui-pixel) solid var(--color-ui-studio-line);
+}
+
+.st-setting > div:first-child {
+  flex: auto;
+  min-width: var(--spacing-none);
+}
+
+.st-root .st-setting small {
+  line-height: var(--leading-ui-studio-note);
+}
+
+.st-setting .st-segments {
+  flex: none;
+}
+
+/* The models that make the pictures, each a card. */
+.st-model {
+  display: grid;
+  grid-template-columns: minmax(var(--spacing-none), 1fr);
+  gap: var(--spacing-ui-studio-gap-row);
+  padding: var(--spacing-ui-studio-gap-card);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-ui-studio-in-firm);
+  transition: box-shadow var(--motion-ui-studio-mid) var(--ease-ui-studio-ease);
+}
+
+.st-model + .st-model,
+.st-model + .st-model-add {
+  margin-top: var(--spacing-ui-studio-gap-row);
+}
+
+.st-model[data-on] {
+  box-shadow: var(--shadow-ui-studio-on);
+}
+
+.st-model .st-wrong {
+  margin: var(--spacing-none);
+}
+
+.st-model-head {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-ui-studio-gap-row);
+}
+
+.st-model-head > div {
+  flex: auto;
+}
+
+.st-badge {
+  flex: none;
+  padding: var(--spacing-ui-studio-gap-tight) var(--spacing-sm);
+  border-radius: var(--radius-sm);
+  background: var(--color-ui-studio-brand-soft);
+  color: var(--color-ui-studio-brand-ink);
+  font-size: var(--text-ui-studio-small);
+  line-height: var(--leading-ui-studio-small);
+}
+
+.st-badge[data-tone="warn"] {
+  background: var(--color-ui-studio-warn-soft);
+  color: var(--color-ui-studio-warn);
+}
+
+.st-btn.st-model-add {
+  justify-self: start;
+  color: var(--color-ui-studio-brand-ink);
+}
+
+.st-model-add + small {
+  margin-top: var(--spacing-sm);
+}
+
+/* The form of one: its words at the left, the field beside them. */
+.st-model-form > :is(label, div):not(.st-model-foot) {
+  display: grid;
+  grid-template-columns: var(--spacing-ui-studio-label) minmax(var(--spacing-none), 1fr);
+  align-items: center;
+}
+
+.st-model-form > small {
+  margin-left: var(--spacing-ui-studio-label);
+  padding-left: var(--spacing-ui-studio-gap-row);
+}
+
+.st-model-foot {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-sm);
+}
+
+.st-model-foot > small {
+  flex: auto;
+}
+
+.st-root .st-model-form .st-model-foot > small {
+  color: var(--color-ui-studio-red-ink);
+}
+
+/* How an AI outside comes to the boards: whether it can, and what it is sent. */
+.st-connection {
+  display: grid;
+  grid-template-columns: minmax(var(--spacing-none), 1fr);
+  gap: var(--spacing-ui-studio-gap-card);
+  margin-top: var(--spacing-ui-studio-gap-card);
+  padding: var(--spacing-ui-studio-gap-card);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-ui-studio-in-firm);
+}
+
+.st-connection p {
+  margin: var(--spacing-none);
+}
+
+.st-connection-state,
+.st-connection-does {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-ui-studio-gap-row);
+}
+
+.st-connection-state > svg {
+  color: var(--color-ui-studio-warn);
+}
+
+.st-connection-state[data-good] > svg {
+  color: var(--color-ui-studio-brand-ink);
+}

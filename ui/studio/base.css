@@ -34,7 +34,7 @@
   pointer-events: auto;
 }
 
-:where(.st-root) :where(button) {
+:where(.st-root) :where(button, input) {
   margin: var(--spacing-none);
   font: inherit;
   color: inherit;
@@ -111,6 +111,41 @@
   color: var(--color-ui-studio-brand-ink);
 }
 
+.st-btn[data-tone="brand"] {
+  background: var(--color-ui-studio-brand);
+  color: var(--color-ui-studio-on-brand);
+}
+
+.st-btn[data-tone="brand"]:hover {
+  background: var(--color-ui-studio-brand-hover);
+}
+
+.st-btn[data-tone="line"] {
+  box-shadow: var(--shadow-ui-studio-in-firm);
+}
+
+.st-btn[data-tone="danger"] {
+  color: var(--color-ui-studio-red-ink);
+}
+
+.st-btn[data-tone="danger"]:hover:not(:disabled) {
+  background: var(--color-ui-studio-red-soft);
+}
+
+.st-btn:disabled {
+  background: transparent;
+  color: var(--color-ui-studio-ink-off);
+  cursor: default;
+}
+
+.st-btn[data-tone="brand"]:disabled {
+  background: var(--color-ui-studio-press);
+}
+
+.st-btn[data-tone="line"]:disabled {
+  box-shadow: var(--shadow-ui-studio-in);
+}
+
 /* The arrow of a button that opens a menu, a little nearer its words than an icon would be. */
 .st-caret {
   margin: var(--spacing-none) calc(-1 * var(--spacing-ui-studio-gap-tight));
@@ -124,6 +159,39 @@
 .ui-focus-rings :is(.st-btn, .st-focus):focus-visible {
   box-shadow: var(--shadow-ui-studio-ring);
   z-index: var(--layer-ui-studio-ring);
+}
+
+/* What is being done. */
+.st-spin {
+  flex: none;
+  width: var(--spacing-ui-studio-spin);
+  height: var(--spacing-ui-studio-spin);
+  border: var(--spacing-ui-studio-spin-line) solid currentColor;
+  border-right-color: transparent;
+  border-radius: var(--radius-full);
+  animation: st-spin var(--motion-ui-studio-turn) linear infinite;
+}
+
+/* Words that end in dots where there is no room for them. */
+.st-cut {
+  min-width: var(--spacing-none);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The smaller words: a note under a name, a time, the keys. */
+.st-root small {
+  display: block;
+  color: var(--color-ui-studio-ink-3);
+  font-size: var(--text-ui-studio-small);
+  line-height: var(--leading-ui-studio-small);
+}
+
+.st-root kbd {
+  color: var(--color-ui-studio-ink-3);
+  font: inherit;
+  font-size: var(--text-ui-studio-small);
 }
 
 .st-line-y {

@@ -180,15 +180,17 @@ export async function mountNewEditor(host, {
       session, toasts: shortNotices, page: createPageExport({ session, document, host: canvas }),
       slides: createSlidesExport({ session, channel, document, host: canvas, theme: () => interaction.state.get().theme, language }),
     })
-    const menuExtras = h(MenuExtras, {
+    const own = {
       language,
       onModelsChanged: () => generation.models.refresh(),
       prepareNavigation: () => saveGuard ? saveGuard.prepareNavigation() : Promise.reject(appError('notReady')),
       insertImage: createResultInsert({ session, interaction, pageId, measure: measureInWindow(view) }),
-    })
+    }
+    // What goes over the board beside the interface's own: the default's buttons, or what the studio makes its own of.
+    const beside = mountStudio ? { own: { ...own, boardId, focusBoard: () => canvas.focus({ preventScroll: true }) } } : { menuExtras: h(MenuExtras, own) }
     // Or the minimal one (#444): the same interaction, nothing else of the host's.
     ui = minimalUi ? mountMinimalUi(host, { interaction, onError: report }) : (mountStudio ?? mountCanvasUi)(host, {
-      interaction, onError: report, menuExtras, describe,
+      interaction, onError: report, ...beside, describe,
       beginToolDrag: (event, options) => input.beginToolDrag(event, options),
       navigate: action => input.navigate(action, null, view.performance.now()),
       attachMinimap: place => attachMinimap(place, interaction, { store: session.store, pageId, host: canvas, dispatch: input.dispatch }),

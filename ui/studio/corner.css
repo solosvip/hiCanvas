@@ -1,0 +1,126 @@
+/* The bar at the top left (#947): the mark with its menu, the open board's name, the way to the others. */
+.st-top {
+  position: absolute;
+  top: var(--spacing-sm);
+  left: var(--spacing-sm);
+  z-index: var(--layer-ui-studio-top);
+  display: flex;
+  align-items: center;
+  height: var(--spacing-ui-studio-bar);
+  padding: var(--spacing-none) var(--spacing-xs);
+  border-radius: var(--radius-lg);
+}
+
+.st-brand {
+  gap: var(--spacing-ui-studio-gap-tight);
+}
+
+.st-brand img {
+  display: block;
+  width: var(--spacing-ui-studio-logo);
+  height: var(--spacing-ui-studio-logo);
+}
+
+.st-title,
+.st-title-input,
+.st-title-edit > span {
+  height: var(--spacing-ui-studio-button);
+  padding: var(--spacing-none) var(--spacing-ui-studio-gap-row);
+  font-size: var(--text-ui-studio-title);
+  font-weight: var(--font-weight-ui-studio-title);
+}
+
+.st-title {
+  max-width: var(--spacing-ui-studio-title-most);
+}
+
+.st-title:disabled {
+  color: inherit;
+}
+
+.st-title-input {
+  position: absolute;
+  inset: var(--spacing-none);
+  width: 100%;
+  border: none;
+  border-radius: var(--radius-md);
+  outline: none;
+  background: var(--color-ui-studio-surface);
+  box-shadow: var(--shadow-ui-studio-on);
+}
+
+/* As wide as what is written in it: the same words, unseen, hold the place open, with room for the caret. */
+.st-title-edit {
+  position: relative;
+  display: inline-grid;
+  max-width: var(--spacing-ui-studio-title-edit-most);
+}
+
+.st-title-edit > span {
+  visibility: hidden;
+  line-height: var(--spacing-ui-studio-button);
+  white-space: pre;
+  overflow: hidden;
+}
+
+/* The list of boards under the name. */
+.st-root .ui-menu.st-boards {
+  width: var(--spacing-ui-studio-menu-list);
+}
+
+.st-root .ui-menu-item.st-board-row {
+  height: calc(var(--spacing-ui-studio-look-tall) + 2 * var(--spacing-ui-studio-gap-words));
+  padding: var(--spacing-none) var(--spacing-sm) var(--spacing-none) var(--spacing-ui-studio-gap-words);
+}
+
+.st-board-row .st-look {
+  width: var(--spacing-ui-studio-look-wide);
+  height: var(--spacing-ui-studio-look-tall);
+  border-radius: var(--radius-sm);
+}
+
+/* What a board looks like, small (look.js): in that list and in the window of all boards. */
+.st-look {
+  position: relative;
+  display: block;
+  flex: none;
+  overflow: hidden;
+  background: var(--color-ui-studio-paper);
+  box-shadow: var(--shadow-ui-studio-in);
+  container-type: size;
+}
+
+/* All that is on the board, as wide or as tall as the frame has room for, in the middle of it. */
+.st-look-all {
+  --wide: calc(100cqw * var(--scale-ui-studio-look));
+  --tall: calc(100cqh * var(--scale-ui-studio-look));
+  position: absolute;
+  inset: var(--spacing-none);
+  width: min(var(--wide), var(--tall) * var(--st-look-ratio));
+  height: min(var(--tall), var(--wide) / var(--st-look-ratio));
+  margin: auto;
+}
+
+.st-look-all > i {
+  --fill: var(--color-ui-studio-line-firm);
+  position: absolute;
+  display: block;
+  background-color: var(--fill);
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
+}
+
+.st-look-all > i[data-type="geo"] {
+  --fill: transparent;
+  border: var(--spacing-ui-pixel) solid var(--paint);
+}
+
+.st-look-all > i[data-round] {
+  border-radius: var(--radius-full);
+}
+
+.st-look-all > i[data-type="frame"] {
+  --fill: var(--color-ui-studio-surface);
+  box-shadow: var(--shadow-ui-studio-rim);
+}

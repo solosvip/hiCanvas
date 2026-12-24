@@ -6,7 +6,7 @@ import { ContextToolbar } from './context-toolbar.js'
 import { ExportMenu } from './export-menu.js'
 import { PageEditButton } from './page-edit-button.js'
 import { CropParts, ImageParts, toolbarButton as button } from './image-toolbar.js'
-import { press } from './row-button.js'
+import { press } from './after-close.js'
 import { Icon, IconButton, unmasked } from './kit/index.js'
 import { useUiText } from './language.js'
 

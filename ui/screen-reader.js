@@ -1,6 +1,6 @@
 import { createElement as h } from 'react'
 import { useValue } from '@tldraw/state-react'
-import { press } from './row-button.js'
+import { press } from './after-close.js'
 import { useUiText } from './language.js'
 
 // What only the keys and a screen reader meet (#498), as the old interface's on 2026-12-06.

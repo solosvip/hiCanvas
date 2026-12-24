@@ -4,7 +4,8 @@ import { useValue } from '@tldraw/state-react'
 import { Copy, Redo2, Trash2, Undo2 } from 'lucide-react'
 import { canvasShortcutFor } from '../engine/index.js'
 import { ActionsMenu } from './actions-menu.js'
-import { press, rowButton } from './row-button.js'
+import { press } from './after-close.js'
+import { rowButton } from './row-button.js'
 import { useUiText } from './language.js'
 
 // The quick buttons in the row at the top left (#439), as the old ones: undo, redo, delete and
