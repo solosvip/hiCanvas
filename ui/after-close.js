@@ -23,3 +23,19 @@ export function useAfterClose(opener, onError) {
     },
   }
 }
+
+// The same for the right-click menu, which the editing layer holds open: shut to run a row, it stays held for it (what
+// is locked stays chosen, #482) and is let go once the row has run.
+export function useAfterContextMenu(interaction, onError) {
+  const pending = useRef(null)
+  return {
+    later: act => { pending.current = act },
+    onOpenChange: open => { if (!open) interaction.closeContextMenu({ running: Boolean(pending.current) }) },
+    onCloseAutoFocus: () => {
+      const act = pending.current
+      pending.current = null
+      if (!act) return
+      try { press(act, onError) } finally { interaction.closeContextMenu() }
+    },
+  }
+}

@@ -43,6 +43,10 @@
   --color-ui-studio-tip-ink-dark: #18202c;
   --color-ui-studio-tip-ink-2: #ffffffa8;
   --color-ui-studio-tip-ink-2-dark: #18202ca8;
+  --color-ui-studio-tip-hover: #ffffff24;
+  --color-ui-studio-tip-hover-dark: #18202c1a;
+  --color-ui-studio-tip-warn: #f0b24a;
+  --color-ui-studio-tip-warn-dark: #9a6200;
   --color-ui-studio-sunk: #f5f6f8;
   --color-ui-studio-sunk-dark: #272c34;
   --color-ui-studio-veil: #0f172533;
@@ -118,6 +122,7 @@
   --spacing-ui-studio-menu: 208px;
   --spacing-ui-studio-menu-shapes: 172px;
   --spacing-ui-studio-tip-most: 260px;
+  --spacing-ui-studio-notice-most: 460px;
   --spacing-ui-studio-nib-s: 4px;
   --spacing-ui-studio-nib-m: 6px;
   --spacing-ui-studio-nib-l: 9px;
@@ -182,6 +187,7 @@
   --layer-ui-studio-top: 30;
   --layer-ui-studio-window: 60;
   --layer-ui-studio-bar: 12;
+  --layer-ui-studio-notice: 80;
   --shadow-ui-studio-float: 0 0 0 1px #1a263814, 0 2px 6px #1a26380d, 0 14px 36px -8px #1a263829;
   --shadow-ui-studio-float-dark: 0 0 0 1px #ffffff17, 0 14px 40px -8px #000000b3;
   --shadow-ui-studio-tip: 0 4px 16px #00000033;
@@ -244,6 +250,8 @@
   --color-ui-studio-tip: var(--color-ui-studio-tip-dark);
   --color-ui-studio-tip-ink: var(--color-ui-studio-tip-ink-dark);
   --color-ui-studio-tip-ink-2: var(--color-ui-studio-tip-ink-2-dark);
+  --color-ui-studio-tip-hover: var(--color-ui-studio-tip-hover-dark);
+  --color-ui-studio-tip-warn: var(--color-ui-studio-tip-warn-dark);
   --color-ui-studio-sunk: var(--color-ui-studio-sunk-dark);
   --color-ui-studio-veil: var(--color-ui-studio-veil-dark);
   --color-ui-studio-red-ink: var(--color-ui-studio-red-ink-dark);

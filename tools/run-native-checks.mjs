@@ -101,6 +101,7 @@ const listed = [
   // The studio interface behind `?ui=studio` (#946), its parts about as long together.
   ['studio', 'studio', ['shapes', 'pens']], ['studio-view', 'studio', ['view', 'keys']], ['studio-looks', 'studio', ['looks', 'off']],
   ['studio-corner', 'studio', ['menu', 'settings', 'library']], ['studio-boards', 'studio', ['boards']],
+  ['studio-menus', 'studio', ['right', 'right-out', 'notices']],
   ['studio-bar', 'studio', ['bar-shapes', 'bar-words', 'bar-pictures', 'bar-things', 'bar-media']],
   ...shares('clipboard', 3), ...shares('control-clipboard', 4), ['record-conflicts'], ...shares('resource-conflicts', 3), ...readings,
   // One for each of the shell's machines, their parts about as long together (NATIVE-CASE shell in the logs): the app is
