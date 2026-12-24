@@ -1,7 +1,8 @@
 // The conversation at its real pace: the steps, one more behind it, stopping, trying again.
 import { start } from '../stage.mjs'
 
-const u = await start({ quick: false }),
+// Slowed: a shot and its checks take seconds on a busy machine, and the first job must still be going after them.
+const u = await start({ quick: false, ask: 'slow' }),
   { page } = u
 const now = async () => {
   const { messages, queue, working, title } = await u.chat()
