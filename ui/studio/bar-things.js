@@ -1,10 +1,11 @@
-import { createElement as h, Fragment, useState } from 'react'
+import { createElement as h, Fragment, useRef, useState } from 'react'
 import { useValue } from '@tldraw/state-react'
 import {
   AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignHorizontalDistributeCenter, AlignStartHorizontal,
   AlignStartVertical, AlignVerticalDistributeCenter, Combine, Group, ImageDown, LayoutDashboard, LockOpen, Shrink, Ungroup,
 } from 'lucide-react'
 import { canvasShortcutFor } from '../../engine/index.js'
+import { useAfterClose } from '../after-close.js'
 import { Menu, Popover } from '../kit/index.js'
 import { useUiText } from '../language.js'
 import { followed, line } from './bar-parts.js'
@@ -45,17 +46,19 @@ function Merge({ interaction, run }) {
   return h(Button, { icon: Combine, label: text.merge, busy, disabled: busy, 'data-testid': 'bar.merge', onClick: () => run(merge) })
 }
 
-// 导出: the chosen as a picture, with or without the board behind it, as the board's menus have it.
-function Save({ interaction, run }) {
+// 导出: the chosen as a picture, with or without the board behind it, as the board's menus have it; as
+// theirs, it is made once the menu has closed, for the board takes no picture while a menu has the keys.
+function Save({ interaction, run, onError }) {
   const text = useStudioText().bar, all = useUiText()
   const background = useValue('studio bar background', () => interaction.getOutputBackground(), [interaction])
+  const opener = useRef(null), after = useAfterClose(opener, onError)
   return h(Menu, {
-    ...followed, align: 'end',
-    trigger: h(Button, { icon: ImageDown, label: text.export, 'data-testid': 'bar.export' }),
+    ...followed, align: 'end', onCloseAutoFocus: after.onCloseAutoFocus,
+    trigger: h(Button, { ref: opener, icon: ImageDown, label: text.export, 'data-testid': 'bar.export' }),
   },
   h(Rows, null, ['png', 'svg'].map(format => h(Row, {
-    key: format, label: text.exportAs(format.toUpperCase()), keys: keys(`export-as-${format}`), 'data-testid': `bar.export-as-${format}`,
-    onPick: () => run(() => interaction.runAction(`export-as-${format}`)),
+    key: format, label: text.exportAs(format.toUpperCase()), 'data-testid': `bar.export-as-${format}`,
+    onPick: () => after.later(() => interaction.runAction(`export-as-${format}`)),
   }))),
   h(Rows, null, h(Row, {
     label: all.mainMenu.transparent, ticked: background === false, disabled: background == null, stays: true, 'data-testid': 'bar.transparent',
@@ -63,7 +66,7 @@ function Save({ interaction, run }) {
   })))
 }
 
-export function Many({ interaction, ids, run }) {
+export function Many({ interaction, ids, run, onError }) {
   const text = useStudioText().bar, names = useUiText().actions
   const can = useValue('studio bar arrange', () => [...sides, ...spread].filter(([id]) => interaction.canRunAction(id)).map(([id]) => id).join(' '),
     [interaction]).split(' ')
@@ -82,19 +85,19 @@ export function Many({ interaction, ids, run }) {
     h(Act, { interaction, id: 'group', icon: Group, label: text.group, run }),
     h(Merge, { interaction, run }),
     line('export'),
-    h(Save, { interaction, run }))
+    h(Save, { interaction, run, onError }))
 }
 
-export const Framed = ({ interaction, run }) => {
+export const Framed = ({ interaction, run, onError }) => {
   const text = useStudioText().bar
   return h(Fragment, null,
     h(Act, { interaction, id: 'fit-frame', icon: Shrink, label: text.fit, run }),
     h(Act, { interaction, id: 'remove-frame', icon: Ungroup, label: text.unframe, run }),
     h(Merge, { interaction, run }),
-    h(Save, { interaction, run }))
+    h(Save, { interaction, run, onError }))
 }
 
-export function Grouped({ interaction, run }) {
+export function Grouped({ interaction, run, onError }) {
   const text = useStudioText().bar
   return h(Fragment, null,
     h(Button, {
@@ -103,7 +106,7 @@ export function Grouped({ interaction, run }) {
     }, text.ungroup),
     line('merge'),
     h(Merge, { interaction, run }),
-    h(Save, { interaction, run }))
+    h(Save, { interaction, run, onError }))
 }
 
 export function Locked({ interaction, run }) {
@@ -115,4 +118,4 @@ export function Locked({ interaction, run }) {
     }, text.unlock))
 }
 
-export const Other = ({ interaction, run }) => h(Save, { interaction, run })
+export const Other = ({ interaction, run, onError }) => h(Save, { interaction, run, onError })

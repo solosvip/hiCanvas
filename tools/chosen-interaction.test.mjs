@@ -32,8 +32,8 @@ test('选中的每一样是哪一种、里面有没有字、能不能改；幻�
     assert.deepEqual(chosen(f).map(one => [one.id, one.written]), [['shape:words', true], ['shape:blank', false]])
     press(f, 900, 90)
     assert.equal(chosen(f), null, '点空处放掉')
-    press(f, 510, 320)
-    assert.deepEqual(chosen(f).map(one => one.type), ['slides'])
+    press(f, 500, 400)
+    assert.deepEqual(chosen(f).map(one => one.type), ['slides'], '按画框的边选中它')
   } finally { f.close() }
 })
 
@@ -47,6 +47,8 @@ test('拿着别的工具、正在写字时没有；锁着的照实说不能改',
     f.interaction.editText({ type: 'begin', id: 'shape:words' })
     assert.equal(chosen(f), null)
     await f.interaction.editText({ type: 'finish' })
+    // Chosen afresh: a second press on what is chosen would open its words again.
+    press(f, 900, 90)
     press(f, 150, 140)
     await f.interaction.runAction('toggle-lock')
     press(f, 150, 140, { button: 2 })

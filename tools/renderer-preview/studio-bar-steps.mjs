@@ -325,8 +325,10 @@ async function thingsPart(it, report) {
   await click(button('bar.ungroup'))
   await there(button('bar.arrange'))
 
+  // 透明 stays as it is set, the menu up; the picture is made once the menu has closed.
   await click(button('bar.export'))
   await click(button('bar.transparent'))
+  await there(`${button('bar.transparent')}[aria-checked="true"]`)
   const downloaded = it.downloads.length
   await click(button('bar.export-as-png'))
   await it.until(() => it.downloads.length, count => count > downloaded, '导出下载下来')
