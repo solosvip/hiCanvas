@@ -1,64 +1,41 @@
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
+import { syntheticPng } from '../perf/fixture.mjs'
 import { pngPixels } from '../png-pixels.mjs'
 import { compositedLayers } from '../webkit-inspect.mjs'
+import { asset, otherHand, shape } from './other-hand.mjs'
 import { base64 as film } from './video-data-grid-mp4.js'
 
 // #836: a board with a video on it is drawn in bands (renderer/paint-bands.js), looked at while someone else, an
 // Agent say, changes it: saved there, then heard by the page.
 const check = (condition, message, seen) => { if (!condition) throw new Error(`分段检查：${message}${seen ? ` ${JSON.stringify(seen)}` : ''}`) }
-const asset = (id, type, props) => ({ type: 'put', record: { id: `asset:${id}`, typeName: 'asset', type, meta: {}, props } })
-const shape = (id, shapeType, x, y, more) => ({ type: 'create_shape', id: `shape:${id}`, shapeType, x, y, ...more })
 const stopped = { time: 0, playing: false, autoplay: false }
 // A one-pixel GIF said to be animated, shown stopped, a one-pixel PNG shown cropped, and one that nothing shows through.
 const gif = 'data:image/gif;base64,R0lGODlhAQABAIAAAP8AAAAAACH5BAAAAAAALAAAAAABAAEAAAICRAEAOw=='
 const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
 const plain = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR42mN4FiUHAAOIAV/RqflZAAAAAElFTkSuQmCC'
 
-async function openBoard(window) {
-  const wc = window.webContents, evaluate = code => wc.executeJavaScript(code), origin = new URL(wc.getURL()).origin
-  const board = await (await fetch(`${origin}/__renderer_fixture?gallery=videos`)).json()
-  const headers = { 'x-hicanvas-client': '1', 'content-type': 'application/json', 'x-hicanvas-actor': 'native-bands:other' }
-  const until = async (predicate, label) => {
-    const end = Date.now() + 20000
-    while (Date.now() < end) { const value = await predicate(); if (value) return value; await delay(30) }
-    throw new Error(`分段检查超时：${label}`)
-  }
-  const api = async (path, body) => {
-    const post = body && { method: 'POST', body: JSON.stringify(body) }
-    const response = await fetch(`${origin}${path}?conversation=${board.conversationId}`, { headers, ...post })
-    const value = await response.json()
-    check(response.ok, path, value)
-    return value
-  }
-  const revision = () => evaluate('window.__HICANVAS_RENDERER_PREVIEW__.getState().revision')
-  // Without a purpose the service takes videos and the three still formats an Agent may refer to, no GIF.
-  const upload = async (dataUrl, purpose) => (await api('/api/canvas/reference', { dataUrl, ...(purpose && { purpose }) })).assetUrl
-  return {
-    wc, evaluate, until, upload,
-    picture: async (id, src, mimeType, isAnimated) =>
-      asset(id, 'image', { src: await upload(src, 'file-import'), name: id, w: 80, h: 80, mimeType, isAnimated }),
-    change: async operations => {
-      const saved = await api('/api/canvas/operations', { expectedRevision: (await api('/api/canvas')).revision, operations })
-      await until(async () => await revision() === saved.revision, '别人的改动传到页面')
-    },
-    look: camera => evaluate(`window.__HICANVAS_RENDERER_PREVIEW__.resetCamera(${JSON.stringify(camera)}); void 0`),
-  }
-}
+const picture = async ({ upload }, id, src, mimeType, isAnimated, side = 80) =>
+  asset(id, 'image', { src: await upload(src, 'file-import'), name: id, w: side, h: side, mimeType, isAnimated })
 
 // A video put under them by someone else moves what lies on it into another band: its elements are made anew there.
-// Text being typed goes on as it was, for its editor is no part of the bands; a stopped animated picture and a
-// cropped one are drawn as they are put there, not a frame later.
-async function moved(window, { wc, evaluate, until, upload, picture, change, look }) {
-  await change([await picture('band-gif', gif, 'image/gif', true), await picture('band-png', png, 'image/png', false),
+// Text being typed goes on as it was, for its editor is no part of the bands; a stopped animated picture, a cropped
+// one and one drawn from a copy that fits (renderer/picture-copies.js) are drawn as they are put there, not a frame later.
+async function moved(window, board) {
+  const { wc, evaluate, until, upload, change, look } = board
+  const large = `data:image/png;base64,${syntheticPng(6, 480, 480).toString('base64')}`
+  await change([await picture(board, 'band-gif', gif, 'image/gif', true), await picture(board, 'band-png', png, 'image/png', false),
+    await picture(board, 'band-large', large, 'image/png', false, 480),
+    shape('band-copy', 'image', 4240, 4100, { props: { assetId: 'asset:band-large', w: 80, h: 80 } }),
     shape('band-gif', 'image', 4000, 4000, { props: { assetId: 'asset:band-gif', w: 80, h: 80, playing: false } }),
     shape('band-crop', 'image', 4120, 4000, { props: { assetId: 'asset:band-png', w: 80, h: 80,
       crop: { topLeft: { x: 0, y: 0 }, bottomRight: { x: .5, y: .5 } } } }),
     shape('band-words', 'text', 4000, 4160, { text: '正在打的字换了地方' })])
   await look({ x: -3900, y: -3900, z: 1 })
   await until(() => evaluate(`document.querySelector('[data-shape-id="shape:band-gif"] canvas')?.dataset.imageStatic === 'ready'
-    && document.querySelector('[data-shape-id="shape:band-crop"] img')?.naturalWidth > 0`), '两张图画出来')
+    && document.querySelector('[data-shape-id="shape:band-crop"] img')?.naturalWidth > 0
+    && document.querySelector('[data-shape-id="shape:band-copy"] img')?.naturalWidth < 480`), '三张图画出来')
   // A stopped animated picture is a canvas, which WebKit would draw in a layer of its own, soft once zoomed.
   const layers = await compositedLayers(window.playwright)
   check(layers.some(layer => layer.tag === 'VIDEO'), '层里没有视频，取到的层不可信', layers)
@@ -84,7 +61,7 @@ async function moved(window, { wc, evaluate, until, upload, picture, change, loo
         for (const one of [node, ...node.querySelectorAll('canvas, img')]) {
           const id = one.closest('[data-shape-id]')?.dataset.shapeId
           if (id === 'shape:band-gif' && one.tagName === 'CANVAS') window.__bandDrawn.push([id, one.dataset.imageStatic === 'ready'])
-          if (id === 'shape:band-crop' && one.tagName === 'IMG') window.__bandDrawn.push([id, one.complete && one.naturalWidth > 0])
+          if (id !== 'shape:band-gif' && one.tagName === 'IMG') window.__bandDrawn.push([id, one.complete && one.naturalWidth > 0])
         }
       }
     })
@@ -94,7 +71,7 @@ async function moved(window, { wc, evaluate, until, upload, picture, change, loo
   await change([asset('band-film', 'video', { src: await upload(`data:video/mp4;base64,${film}`), name: 'band.mp4', w: 160, h: 90,
     mimeType: 'video/mp4', isAnimated: true }),
     shape('band-film', 'video', 3980, 3980, { props: { assetId: 'asset:band-film', w: 320, h: 280, ...stopped } }),
-    { type: 'reorder_shapes', ids: ['shape:band-gif', 'shape:band-crop', 'shape:band-words'], operation: 'front' }])
+    { type: 'reorder_shapes', ids: ['shape:band-gif', 'shape:band-crop', 'shape:band-copy', 'shape:band-words'], operation: 'front' }])
   await until(() => evaluate(`document.querySelector('[data-renderer-band="above:1"] [data-shape-id="shape:band-words"]') !== null`),
     '字换到新加的视频上面那段')
   await delay(200)
@@ -107,7 +84,8 @@ async function moved(window, { wc, evaluate, until, upload, picture, change, loo
   })()`)
   check(after.sameEditor && after.focused, '打字框被换掉或丢了焦点', after)
   check(after.sameWords && after.selected === before.selected && before.selected.length === 3, '选区变了', { before, after })
-  check(['shape:band-gif', 'shape:band-crop'].every(id => after.drawn.some(([shown]) => shown === id)), '两张图没有重新放进页面，量不到', after.drawn)
+  check(['gif', 'crop', 'copy'].every(id => after.drawn.some(([shown]) => shown === `shape:band-${id}`)), '三张图没有都重新放进页面，量不到',
+    after.drawn)
   check(after.drawn.every(([, ready]) => ready), '图放进页面时还是空的（会闪一下）', after.drawn)
   return { before, after }
 }
@@ -159,8 +137,9 @@ async function faded({ wc, evaluate, until, change, look }, output) {
 // A picture, then a plain box, dragged by hand from beside a video over it and on (#853). Beside it they are at the
 // bottom of the board, whatever was put there first; over the video each goes into the band above, seen there while
 // the hand still holds it, the picture with its pixels from the start; and nothing of the video is put in the page anew.
-async function dragged({ wc, evaluate, until, picture, change, look }, output) {
-  await change([await picture('band-plain', plain, 'image/png', false),
+async function dragged(board, output) {
+  const { wc, evaluate, until, change, look } = board
+  await change([await picture(board, 'band-plain', plain, 'image/png', false),
     shape('band-still', 'video', 4200, 4800, { props: { assetId: 'asset:band-film', w: 160, h: 90, ...stopped } }),
     shape('band-photo', 'image', 4000, 4815, { props: { assetId: 'asset:band-plain', w: 60, h: 60 } }),
     shape('band-hand', 'geo', 4000, 5015, { props: { w: 60, h: 60, dash: 'solid', fill: 'fill', color: 'violet' } })])
@@ -219,6 +198,6 @@ async function dragged({ wc, evaluate, until, picture, change, look }, output) {
 }
 
 export async function bandsSmoke(window, output) {
-  const board = await openBoard(window)
+  const board = await otherHand(window, 'videos')
   return { moved: await moved(window, board), faded: await faded(board, output), dragged: await dragged(board, output) }
 }

@@ -52,6 +52,8 @@ export async function recordConflictsSmoke(window, output, probe, origin) {
     }
     throw new Error(`${label}超时：${JSON.stringify(await state()).slice(0, 1200)}`)
   }
+  // An embedding's frame asks for its page some time after it is drawn, and never if it is gone by then.
+  const framed = count => until(() => window.providerFrames.length === count, `嵌入的框架第 ${count} 次去要网页`)
   async function key(keyCode, modifiers = []) {
     wc.sendInputEvent({ type: 'keyDown', keyCode, modifiers }); await flush()
     if (keyCode === 'Enter' && !await evaluate('Boolean(window.__shapeLinkLastKey?.defaultPrevented)')) { wc.sendInputEvent({ type: 'char', keyCode: '\r', modifiers }); await flush() }
@@ -113,7 +115,11 @@ export async function recordConflictsSmoke(window, output, probe, origin) {
         check(record(saved.snapshot, otherId).x === 456, '本地确认覆盖了远端记录')
         if (kind === 'alt') check(record(saved.snapshot, 'shape:image-0').props.altText === text, '描述未保存')
         if (kind === 'link') check(record(saved.snapshot, 'shape:image-0').props.url === 'https://example.invalid/confirmed231', '链接未保存')
-        if (kind === 'embed') { insertedId = Object.keys(saved.snapshot.store).find(id => !oldIds.has(id) && saved.snapshot.store[id].type === 'embed'); check(insertedId, '嵌入没有落盘') }
+        if (kind === 'embed') {
+          insertedId = Object.keys(saved.snapshot.store).find(id => !oldIds.has(id) && saved.snapshot.store[id].type === 'embed')
+          check(insertedId, '嵌入没有落盘')
+          await framed(1)
+        }
         assert.deepEqual(Object.fromEntries(finished.imageRecords.map(r => [r.id, r])), Object.fromEntries(Object.values(saved.snapshot.store).filter(r => ['shape', 'asset'].includes(r.typeName)).map(r => [r.id, r])), '窗口未显示实际保存的快照')
         await evaluate("document.querySelector('#canvas').focus();void 0"); await key('Z', [mod])
         const undone = await until(s => s.revision !== saved.revision && !s.submitting, '本人撤销'), undoSaved = await read()
@@ -121,6 +127,7 @@ export async function recordConflictsSmoke(window, output, probe, origin) {
         check(kind === 'alt' ? record(undoSaved.snapshot, 'shape:image-0').props.altText === '原有合成描述' : kind === 'link' ? record(undoSaved.snapshot, 'shape:image-0').props.url === '' : !record(undoSaved.snapshot, insertedId), '撤销没有恢复本人的改动')
         await key('Z', [mod, 'shift']); await until(s => s.revision !== undone.revision && !s.submitting, '本人重做')
         const redone = await read(); assert.deepEqual(redone.snapshot, saved.snapshot, '重做没有恢复实际保存快照')
+        if (kind === 'embed') await framed(2)
       }
       const label = `${kind}-${related ? 'related-rejected' : 'unrelated-saved'}`
       const boundary = await evaluate('({clipboard:window.__embedClipboardViolations,blocked:window.__shapeLinkAudit.blocked,opens:window.__shapeLinkAudit.opens})')

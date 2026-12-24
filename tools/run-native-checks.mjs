@@ -84,13 +84,13 @@ const onMacToo = checks => [
   ...shares('text', 2), ...shares('outlines', 3), ...shares('details', 2), ...shares('export', 2), ...shares('flatten', 2),
 ]
 const listed = [
-  ...shares('selection-semantics', 6), ...shares('outlines', 12), ...shares('details', 9), ...shares('theme', 5), ['image', 'image', ['--port']],
+  ...shares('selection-semantics', 6), ...shares('outlines', 12), ...shares('details', 9), ...shares('theme', 5), ...shares('image', 2, 'image', ['--port']),
   ...shares('text', 4), ...shares('text-format', 4, 'text', ['--format']), ...shares('typing', 20, 'text', ['--typing']),
   ...shares('command', 14, 'text', ['--command']), ...shares('note', 2), ['minimap'], ...shares('frame', 4), ...shares('embeds', 5),
   ['bookmark-media'], ...shares('shape-links', 2), ...shares('connection', 8), ['eraser'], ...shares('laser', 3), ...shares('snapping', 3), ['draw'],
   ['video', 'video', ['--port']], ['video-frames', 'video', ['--port', '--frames']],
   ['film-export', 'film-export', ['--export']], ['film-failures', 'film-export', ['--failures']],
-  ...shares('content-channel', 2), ['handles'], ['controls'], ...shares('dark-windows', 2),
+  ...shares('content-channel', 2), ['handles'], ['controls'], ...shares('dark-windows', 2), ...shares('sharp-pages', 3),
   ['copy-image'], ['print'], ...shares('annotation', 3), ['recorder'],
   ['slides'], ...shares('actions', 2), ...shares('focus', 7), ...shares('export', 3), ...shares('flatten', 3),
   // The app itself opened, by what is done there (#884).

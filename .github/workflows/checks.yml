@@ -138,6 +138,10 @@ jobs:
       # idle. The same 24 checks took 785 seconds in all four at a time, 657 five at a time, and longer again seven at a
       # time (#883).
       NATIVE_LANES: '5'
+      # The checks' pages as the app ships them: over all the checks a tenth less work than as it is developed (#918).
+      # After a merge the latter, where React says on the console what is wrong with what it is given, and a check that
+      # finds an error there fails.
+      HICANVAS_PAGES: &pages ${{ github.event_name != 'push' && inputs.mode != 'record' && 'shipped' || '' }}
     strategy:
       fail-fast: false
       matrix:
@@ -291,6 +295,7 @@ jobs:
       NATIVE_WHERE: mac
       # Two at a time: three took each half as long again, so as long in all, and a step was read too late (#883).
       NATIVE_LANES: '2'
+      HICANVAS_PAGES: *pages
     strategy:
       fail-fast: false
       matrix:
@@ -306,6 +311,7 @@ jobs:
     timeout-minutes: 12
     env:
       NATIVE_WHERE: shell
+      HICANVAS_PAGES: *pages
     strategy:
       fail-fast: false
       matrix:
@@ -364,6 +370,8 @@ jobs:
     if: ${{ inputs.try }}
     runs-on: ${{ inputs.runner }}
     timeout-minutes: 60
+    env:
+      HICANVAS_PAGES: *pages
     steps:
       # Set up as the round's own machines are.
       - *checkout

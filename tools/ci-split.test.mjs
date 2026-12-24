@@ -88,6 +88,10 @@ test('拆成几份的真机检查：份数从 1 数到总份数，每份都分�
     'text --format': 'textFormatOnly', actions: 'actionsOnly', 'resource-conflicts': 'resourceConflictsOnly', embeds: 'embedsOnly',
     'shape-links': 'shapeLinksOnly',
   }
+  // Those whose samples are the stages, taken in turn (`inTurns`): no more shares than samples.
+  const turns = { 'image --port': 'imagesOnly' }
+  // Those that deal their own list out by the share, and fail when theirs is empty.
+  const dealt = ['sharp-pages']
   // And those with an entry of their own, which ask for them there.
   const own = ['export', 'clipboard', 'control-clipboard', 'content-channel', 'dark-windows', 'annotation']
   const stagedOf = name => name === 'toolbar' ? name : name.match(/^readings (.+)$/)?.[1]
@@ -100,6 +104,12 @@ test('拆成几份的真机检查：份数从 1 数到总份数，每份都分�
     } else if (staged[name]) {
       const suite = selectNativeSuite({ [staged[name]]: true })
       assert.deepEqual([suite.shares, suite.query], [true, null], where)
+    } else if (turns[name]) {
+      const suite = selectNativeSuite({ [turns[name]]: true })
+      assert.ok(suite.inTurns && suite.samples.length >= count, where)
+    } else if (dealt.includes(name)) {
+      const entry = readFileSync(new URL(`./renderer-preview/${name}-check.mjs`, import.meta.url), 'utf8')
+      assert.ok(entry.includes('HICANVAS_NATIVE_PART') && entry.includes('什么都分不到'), `${name} 没按份分`)
     } else {
       assert.ok(own.includes(name), `${name} 拆份方式没有登记`)
       const entry = ['check', 'smoke'].map(kind => new URL(`./renderer-preview/${name}-${kind}.mjs`, import.meta.url)).filter(existsSync)
@@ -208,6 +218,10 @@ test('CI 跑的就是完整检查的全部：护栏、规则与构建、每一�
   assert.match(job('native-mac'), /\n\s+NATIVE_LANES: '2'\n/)
   assert.match(job('native'), /\n\s+NATIVE_LANES: '5'\n/)
   assert.equal(job('native').split('NATIVE_SHARE: ${{ matrix.part }}/${{ strategy.job-total }}\n').length, 3, '挑的和跑的是同一份')
+  // The pages as the app ships them, but after a merge, when every check runs and is recorded, as it is developed (#918).
+  const pages = "HICANVAS_PAGES: &pages ${{ github.event_name != 'push' && inputs.mode != 'record' && 'shipped' || '' }}\n"
+  assert.ok(job('native').includes(pages))
+  for (const name of ['native-mac', 'native-shell', 'try']) assert.match(job(name), /\n {4}env:\n(?: {6}[^\n]+\n)* {6}HICANVAS_PAGES: \*pages\n/, name)
   assert.ok(job('native').includes('NATIVE_IDS: ${{ steps.pick.outputs.ids }}\n'), '挑出的名字经环境变量传，不拼进命令')
   assert.match(job('native'), /\n\s+runs-on: ubuntu-latest\n[\s\S]*\n\s+NATIVE_WHERE: linux\n[\s\S]*\n\s+steps: &native-steps\n/)
   assert.match(job('native-mac'), /\n\s+runs-on: macos-[\d.]+\n[\s\S]*\n\s+NATIVE_WHERE: mac\n[\s\S]*\n\s+steps: \*native-steps\n/)

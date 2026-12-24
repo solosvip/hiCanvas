@@ -55,8 +55,9 @@ function pageBoundary(printSandbox) {
   const recorded = printSandbox && location.href === 'about:srcdoc' && window.frameElement?.getAttribute('sandbox') === printSandbox
   const shut = ['alert', 'confirm', 'prompt', 'open', 'showOpenFilePicker', 'showSaveFilePicker', 'showDirectoryPicker', 'SharedWorker']
   for (const name of recorded ? shut : ['print', ...shut]) set(window, name, function () { return denied(`window.${name}`) })
-  // The board's own worker only draws (renderer/graphics-worker.js, #845). Any other is a way out of what is sealed here.
-  const OwnWorker = window.Worker, own = url => /\/renderer\/graphics-worker\.js$/.test(new URL(url, location.href).pathname)
+  // The board's own workers draw (renderer/graphics-worker.js, #845) and make smaller copies of its pictures
+  // (picture-worker.js, #809). Any other is a way out of what is sealed here.
+  const OwnWorker = window.Worker, own = url => /\/renderer\/(graphics|picture)-worker\.js$/.test(new URL(url, location.href).pathname)
   set(window, 'Worker', function (url, options) { return own(url) ? new OwnWorker(url, options) : denied('window.Worker') })
   if (typeof HTMLInputElement.prototype.showPicker === 'function') set(HTMLInputElement.prototype, 'showPicker', () => denied('file-picker'))
   document.addEventListener('click', event => {

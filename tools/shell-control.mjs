@@ -113,14 +113,15 @@ export async function openShell({ app, environment, args = [], env = process.env
     // A menu bar item by its titles, as chosen with the shell's window in front.
     perform: path => request('menu.perform', { path }),
     mouse: (type, x, y, { window = 'canvas', modifiers = [] } = {}) => request('mouse', { ...at(window, x, y), type, modifiers }),
-    // Over the point, then down and up `count` times, as a person clicks or double-clicks.
-    click: async (x, y, { count = 1, ...options } = {}) => {
+    // Over the point, then down and up `count` times, as a person clicks or double-clicks. `asks`: the click opens a
+    // box that must be answered, and is not taken until then: nothing is waited for, the caller waits for the box.
+    click: async (x, y, { count = 1, asks = false, ...options } = {}) => {
       await shellMouse(request, 'move', [x, y], options)
       for (let clickCount = 1; clickCount <= count; clickCount++) {
         await shellMouse(request, 'down', [x, y], { ...options, clickCount })
         await shellMouse(request, 'up', [x, y], { ...options, clickCount })
       }
-      await taken(request, options)
+      if (!asks) await taken(request, options)
     },
     // Down at the first point, through the rest held, up at the last.
     drag: async (points, options) => {

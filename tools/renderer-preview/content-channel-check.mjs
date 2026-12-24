@@ -7,6 +7,7 @@ import { startAppPage } from '../page-server.mjs'
 import { launchWebKit, newWebKitPage } from '../webkit-page.mjs'
 import { partFolder, stages } from './native-part.mjs'
 import { pagePicturesSteps } from './page-pictures-steps.mjs'
+import { pageSharpSteps } from './page-sharp-steps.mjs'
 
 // #728: the board's play bar drives a film in its isolated page through the instance channel, in
 // WebKit as the app ships (ADR 0025), for both kinds of film an agent may write (src/agent-prompts.js):
@@ -175,6 +176,7 @@ try {
     } finally { await opened.close() }
   }
   if (stage('网页里的图片')) await pagePicturesSteps({ api, url, browser })
+  if (stage('放大时的网页')) await pageSharpSteps({ api, url, browser })
   console.log(JSON.stringify({ output, ...stage.done() }))
 } finally {
   await browser?.close()

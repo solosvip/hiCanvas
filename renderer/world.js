@@ -65,6 +65,16 @@ function useBands(scene) {
   return [signals.bands, useValue(signals.list)]
 }
 
+// Has the world around this element drawn once more, as a move of the camera would. A page in a frame that has given up
+// its layers (content-channel/sharp.js) WebKit goes on showing as it drew it with them, magnified, until the `transform`
+// around it is another one (27.2, seen in the app's own window; #847, 2026-12-23). So it is said with a hair more, of
+// a hundredth of a pixel at 400%, or without it again; the camera's next move says it anew.
+const hair = ' translateX(0.0025px)'
+export function drawOnceMore(element) {
+  const { style } = element.closest('[data-renderer-world]') ?? {}
+  if (style) style.transform = style.transform.endsWith(hair) ? style.transform.slice(0, -hair.length) : style.transform + hair
+}
+
 const corner = Object.freeze({ position: 'absolute', left: 0, top: 0 })
 
 // One cut of the board: its bands, each above the one before by its zIndex. Each but the bottom of the board is
