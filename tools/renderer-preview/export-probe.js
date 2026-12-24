@@ -41,7 +41,8 @@ export function installExportProbe({ host, session, interaction, transport, outp
   // `media-show` what is in a frame, `media` the video and the picture, `media-failures` a capture stopped on the way.
   const mediaItems = { media: ['video', 'image'], 'media-web': ['web', 'film'], 'media-show': ['slide'] }
   async function verify(kind) {
-    if (kind === 'media') {
+    // Once the board's video is where it starts, it tells the editor so (renderer/video.js): not half way through (#935).
+    if (kind.startsWith('media')) {
       const video = host.querySelector('[data-shape-id="shape:export-video"] video'), end = Date.now() + 10000
       while (video && (video.readyState < 2 || video.seeking)) {
         insist(Date.now() < end, '合成视频初始帧尚未就绪')
