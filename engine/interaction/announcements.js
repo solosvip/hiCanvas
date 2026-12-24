@@ -1,4 +1,4 @@
-import { EMBED_SERVICES, getEmbedService } from '../../model/index.js'
+import { linkedWords, richTextWords } from './shape-words.js'
 import { matchesCanvasShortcut } from './shortcuts.js'
 
 // What a screen reader is told of the selection (I07, I08), as the old one tells it on 2026-12-06 (seen on
@@ -16,26 +16,14 @@ import { matchesCanvasShortcut } from './shortcuts.js'
 // On purpose unlike the old one: a web page's or film's address (its whole page, written out) is not
 // its label; an object outside what Tab goes through (in a frame) has no position, where the old one
 // says 0; and one just drawn is told once, with its place, where the old one first says only its kind.
-const blocks = new Set(['paragraph', 'heading', 'bulletList', 'orderedList', 'listItem', 'codeBlock', 'blockquote'])
-// The words of rich text: text as written; a line break, or each block after the first, starts a new line.
-function words(node) {
-  if (node.type === 'text') return node.text || ''
-  if (node.type === 'hardBreak') return '\n'
-  const content = node.content || []
-  return content.map(words).join(content.some(child => blocks.has(child.type)) ? '\n' : '')
-}
-
 export function createAnnouncements({ session, targets, read, change }) {
   let repeats = 0
   function label(record) {
     const { type, props = {} } = record
-    if (props.richText) return words(props.richText)
+    if (props.richText) return richTextWords(props.richText)
     if (type === 'frame') return props.name || ''
     if (type === 'image' || type === 'video') return props.altText || ''
-    if (type === 'bookmark') return session.store.get(props.assetId)?.props?.title || props.url || ''
-    if (type !== 'embed' || !props.url || props.url.startsWith('data:')) return ''
-    const service = getEmbedService(props.url)
-    return EMBED_SERVICES.find(entry => entry.id === service?.id)?.name || props.url
+    return linkedWords(record, session.store.get(props.assetId)) ?? ''
   }
   function describe({ selectedIds: ids, focusedGroupId }) {
     if (ids.length > 1) return { count: ids.length }
