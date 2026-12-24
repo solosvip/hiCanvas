@@ -39,12 +39,11 @@ export async function hostWindow({ browser, url, output, query = '' }) {
   // apart, for the check to hold them to the ones it brings about; and which request each answered (#711).
   const errors = [], failedLoads = [], answers = []
   playwright.on('console', message => {
-    if (message.type() !== 'error') return
     const text = message.text().slice(0, 500)
-    const list = text.startsWith('Failed to load resource: ') ? failedLoads : errors
-    list.push(text)
+    if (message.type() === 'error' && text.startsWith('Failed to load resource: ')) failedLoads.push(text)
   })
-  playwright.on('pageerror', error => errors.push(String(error).slice(0, 500)))
+  // Whatever else it says went wrong, but for a read that going to another page cut short (webkit-page.mjs).
+  page.on('console-message', ({ level, message }) => { if (level === 'error') errors.push(message.slice(0, 500)) })
   playwright.on('response', response => {
     if (response.status() < 400) return
     answers.push(`${response.status()} ${response.request().method()} ${new URL(response.url()).pathname}`)
