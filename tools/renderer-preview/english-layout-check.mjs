@@ -2,8 +2,7 @@ import '../test-sandbox.mjs'
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { createServer } from 'vite'
-import { previewCacheDir } from './native-lane.mjs'
+import { startAppPage } from '../page-server.mjs'
 import { runWalk } from './ui-walk.mjs'
 import { nativePart, partFolder } from './native-part.mjs'
 import { boardApi, readingBoard } from './readings-boards.mjs'
@@ -32,13 +31,9 @@ async function namedInEnglish(api, id) {
   if (operations.length) await api(`/api/canvas/operations?conversation=${id}`, 'POST', { expectedRevision: revision, operations })
   return id
 }
-const server = await createServer({
-  root, configFile: join(root, 'vite.config.js'), cacheDir: previewCacheDir(root, `english-layout-${part}`), logLevel: 'warn',
-  server: { port: Number(process.env.HICANVAS_NATIVE_PORT || 43480), strictPort: true, hmr: false, watch: null },
-})
+const server = await startAppPage({ root, port: Number(process.env.HICANVAS_NATIVE_PORT || 43480) }), base = server.url
 try {
-  await server.listen()
-  const base = `http://127.0.0.1:${server.config.server.port}`, api = boardApi(base, 'en'), boards = {}
+  const api = boardApi(base, 'en'), boards = {}
   const settings = join(process.env.HICANVAS_SETTINGS_DIR, 'image-models.json'), models = {}
   // Named short: a long name is shortened on purpose where the board's name shows.
   for (const id of ids) models[id] = await ownModels(settings, async () => {

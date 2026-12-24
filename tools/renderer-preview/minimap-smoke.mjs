@@ -10,8 +10,8 @@ export async function minimapSmoke(window, output) {
   async function until(predicate) { for (let i = 0; i < 200; i++) { const value = await predicate(); if (value) return value; await delay(20) }; throw new Error('小地图状态等待超时') }
   const frames = () => evaluate('new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))')
   const input = async event => { contents.sendInputEvent(event); await frames() }
-  const mouse = (type, point, modifiers = [], count = 1) => input({ type, x: Math.round(point.x), y: Math.round(point.y), button: 'left', clickCount: count, modifiers })
-  const click = async (point, count = 1) => { await mouse('mouseMove', point); await mouse('mouseDown', point, [], count); await mouse('mouseUp', point, [], count) }
+  const mouse = (type, point, modifiers = []) => input({ type, x: Math.round(point.x), y: Math.round(point.y), button: 'left', clickCount: 1, modifiers })
+  const click = async point => { await mouse('mouseMove', point); await mouse('mouseDown', point); await mouse('mouseUp', point) }
   const rect = selector => evaluate(`(()=>{const b=document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();return{x:b.x,y:b.y,w:b.width,h:b.height}})()`)
   const center = box => ({ x: Math.round(box.x + box.w / 2), y: Math.round(box.y + box.h / 2) })
   const reset = async camera => { await evaluate(`window.__HICANVAS_RENDERER_PREVIEW__.resetCamera(${JSON.stringify(camera)});void 0`); await frames() }
@@ -53,8 +53,8 @@ export async function minimapSmoke(window, output) {
     before = await state(); map = await rect(canvas)
     const p = { x: Math.round(map.x + map.w - 3), y: Math.round(map.y + 3) }, layout = before.minimap.layout
     const target = { x: (p.x - map.x - layout.offset.x) / layout.scale, y: (p.y - map.y - layout.offset.y) / layout.scale }
-    await click(p)
-    if (double) await click(p, 2)
+    if (double) { await contents.doubleClick(p.x, p.y, { clickCount: 2 }); await frames() }
+    else await click(p)
     await until(async () => !(await state()).needsFrame)
     const value = await state(), viewport = await evaluate('({w:document.querySelector("#canvas").clientWidth,h:document.querySelector("#canvas").clientHeight})')
     near(viewport.w / (2 * value.camera.z) - value.camera.x, target.x, '点击/双击目标 x')

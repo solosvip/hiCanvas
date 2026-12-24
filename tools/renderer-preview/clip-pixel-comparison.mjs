@@ -1,8 +1,27 @@
 import assert from 'node:assert/strict'
 
-const samePixel = (a, b, offset) => a.subarray(offset, offset + 4).equals(b.subarray(offset, offset + 4))
+// The four bytes of a pixel, compared in place: a view a side and a call to compare them, millions of times over, took
+// most of this check's own time (#918).
+export const samePixel = (a, b, offset) => a[offset] === b[offset] && a[offset + 1] === b[offset + 1]
+  && a[offset + 2] === b[offset + 2] && a[offset + 3] === b[offset + 3]
 
 export const pixelResponds = (states, offset) => states.some(([black, white, black2, white2]) => !samePixel(black, white, offset) && samePixel(black, black2, offset) && samePixel(white, white2, offset))
+
+// How many steps of 255 the same paint may come out apart when the clipped board is drawn by another path. On GitHub's
+// Linux machines WebKit's is up to 10 off, over whole areas, at the same places every time (#885), so there such a place
+// counts as unchanged; something left out is much further off. On a Mac nothing is let off.
+export const pathSteps = process.platform === 'linux' ? 12 : 0
+
+export function evened(before, clipped, steps = pathSteps) {
+  const bytes = Buffer.from(clipped.bytes)
+  for (let offset = 0; offset < bytes.length; offset += 4) {
+    if (samePixel(bytes, before.bytes, offset)) continue
+    let apart = 0
+    for (let channel = offset; channel < offset + 4; channel++) apart = Math.max(apart, Math.abs(bytes[channel] - before.bytes[channel]))
+    if (apart && apart <= steps) before.bytes.copy(bytes, offset, offset, offset + 4)
+  }
+  return { ...clipped, bytes }
+}
 
 // Uncertain opaque coverage cannot grant translucent permission. Even an
 // unstable repeat excludes the pixel, rather than pretending it has no ink.
@@ -19,13 +38,15 @@ export function compareClipPixels(before, clipped, repeated, translucentInk) {
   assert.equal(translucentInk.length, width * height)
   const empty = () => ({ changedPixels: 0, maximumChannelDelta: 0 })
   const result = { clipped: { opaque: empty(), translucent: empty(), edge: empty(), opaqueEdge: empty() }, repeated: { opaque: empty(), translucent: empty(), edge: empty(), opaqueEdge: empty() } }
+  const regions = ['opaque', 'translucent', 'edge', 'opaqueEdge'], against = [['clipped', clipped], ['repeated', repeated]]
   for (let pixel = 0; pixel < width * height; pixel++) {
-    const region = ['opaque', 'translucent', 'edge', 'opaqueEdge'][translucentInk[pixel]]
-    assert.ok(region, '未知裁剪像素区域')
-    for (const [name, image] of [['clipped', clipped], ['repeated', repeated]]) {
+    const region = regions[translucentInk[pixel]]
+    if (!region) assert.fail('未知裁剪像素区域')
+    for (const [name, image] of against) {
+      if (samePixel(before.bytes, image.bytes, pixel * 4)) continue
       let delta = 0
       for (let channel = 0; channel < 4; channel++) delta = Math.max(delta, Math.abs(before.bytes[pixel * 4 + channel] - image.bytes[pixel * 4 + channel]))
-      result[name][region].changedPixels += Number(delta > 0)
+      result[name][region].changedPixels++
       result[name][region].maximumChannelDelta = Math.max(result[name][region].maximumChannelDelta, delta)
     }
   }

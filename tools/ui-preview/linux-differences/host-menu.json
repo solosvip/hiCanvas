@@ -1,0 +1,47 @@
+{
+  "groups": [
+    {
+      "why": "Linux 上的字和 Mac 不是同一套，字宽、行高不同：位置和大小差 1 像素以内",
+      "batch": true,
+      "both": {
+        "/board/menu/rows/0/2/1": 11
+      }
+    },
+    {
+      "why": "Linux 上的字和 Mac 不是同一套，字宽、行高不同：跟着一整行字或好几行字走的位置和大小",
+      "both": {
+        "/board/menu/add/1": 137,
+        "/board/menu/add/3": 28,
+        "/board/menu/box/3": 182,
+        "/board/menu/rows/0/0/3": 36,
+        "/board/menu/rows/0/1/3": 36,
+        "/board/menu/rows/1/0/1": 49,
+        "/board/menu/rows/1/0/3": 36,
+        "/board/menu/rows/1/1/1": 49,
+        "/board/menu/rows/1/1/3": 36,
+        "/board/menu/rows/1/2/1": 51,
+        "/board/menu/rows/2/0/1": 89,
+        "/board/menu/rows/2/0/3": 36,
+        "/board/menu/rows/2/1/1": 89,
+        "/board/menu/rows/2/1/3": 36,
+        "/board/menu/rows/2/2/1": 91,
+        "/results/panel/box/1": 265,
+        "/results/panel/box/3": 370,
+        "/results/panel/inside/2/5": 18,
+        "/results/panel/inside/3/3": 141,
+        "/results/panel/inside/4/3": 317,
+        "/results/panel/inside/4/5": 28,
+        "/results/panel/inside/5/3": 322
+      }
+    },
+    {
+      "why": "Linux 的 WebKit 点了按钮会把焦点给它，和旧版一样，按钮收起后焦点落到页面上；Mac 的不给",
+      "both": {
+        "/board/closed/active": "〈和旧版一样〉",
+        "/results/after/active": "〈和旧版一样〉",
+        "/settings/active": "〈和旧版一样〉",
+        "/settings/closed/active": "〈和旧版一样〉"
+      }
+    }
+  ]
+}

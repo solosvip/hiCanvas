@@ -9,6 +9,7 @@ import { checkIconLibrary, checkIconSources } from './check-icon-library.mjs'
 import { checkImportCycles } from './check-import-cycles.mjs'
 import { checkVisibleChinese } from './check-language.mjs'
 import { checkOldClasses } from './check-old-classes.mjs'
+import { stagedReader } from './git-contents.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const staged = process.argv.includes('--staged')
@@ -38,10 +39,6 @@ function listFiles() {
     if (staged || existsSync(join(root, '.git'))) throw error
     return walk()
   }
-}
-
-function read(path) {
-  return staged ? git(['show', `:${path}`]) : readFileSync(join(root, path), 'utf8')
 }
 
 function resolveBaseline() {
@@ -189,9 +186,11 @@ try {
   baseline = resolveBaseline()
   const files = listFiles()
   const contents = new Map()
+  const isText = path => /\.(?:[cm]?js|jsx|tsx?|py|sh|swift|rs|css|html|md|json|ya?ml)$/.test(path)
+  const read = staged ? stagedReader(files.filter(isText), { cwd: root }) : path => readFileSync(join(root, path), 'utf8')
   for (const path of files) {
     checkPrivateFile(path)
-    if (/\.(?:[cm]?js|jsx|tsx?|py|sh|swift|rs|css|html|md|json|ya?ml)$/.test(path)) {
+    if (isText(path)) {
       const content = read(path)
       contents.set(path, content)
       checkTestSandbox(path, content)

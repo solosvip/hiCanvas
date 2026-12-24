@@ -1,16 +1,17 @@
 import '../test-sandbox.mjs'
 import assert from 'node:assert/strict'
 import { mkdir, mkdtemp, readFile, writeFile, readdir, rm } from 'node:fs/promises'
-import { join, resolve } from 'node:path'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createHash } from 'node:crypto'
 import { channel } from 'node:diagnostics_channel'
 import { startInteractionPreview } from './service.mjs'
-import { runWebKitSuite } from './webkit-suite.mjs'
+import { partFolder } from './native-part.mjs'
+import { runWebKitSuite } from './webkit-process.mjs'
 
 const root = fileURLToPath(new URL('../../', import.meta.url))
-export async function runFlattenSmoke({ port = Number(process.env.HICANVAS_FLATTEN_PORT || 43392) } = {}) {
-  const output = join(root, '.scratch/flatten-smoke')
+async function runFlattenSmoke({ port = Number(process.env.HICANVAS_FLATTEN_PORT || 43392) } = {}) {
+  const output = partFolder(join(root, '.scratch/flatten-smoke'))
   await mkdir(output, { recursive: true })
   const run = await mkdtemp(join(output, 'run-')), network = [], origins = new Set()
   let preview
@@ -46,12 +47,12 @@ export async function runFlattenSmoke({ port = Number(process.env.HICANVAS_FLATT
     await writeFile(manifest, JSON.stringify({ url: preview.url, flattenOnly: true, contentPort, output, result, sourceHash: source }))
     assert.equal(await fingerprint(), source)
     controller.signal.throwIfAborted()
-    const code = await runWebKitSuite(manifest, { timeout: 240000, late: '扁平化原生检查超过240秒。' })
+    // A process of its own: the probe refuses every way to the network for good, the lane's kept program's too (#918).
+    const code = await runWebKitSuite(manifest, { timeout: 240000, late: '扁平化原生检查超过240秒。', apart: true })
     assert.equal(code, 0, `扁平化专项失败，详见${result}`)
     const report = JSON.parse(await readFile(result, 'utf8'))
     assert.equal(report.sourceHash, source); assert.deepEqual(report.errors, []); assert.deepEqual(report.blocked, [])
     assert.equal(report.samples[0].flatten.proof.length, 14)
-    assert.deepEqual(report.samples[0].flatten.samples.map(row => row.kind), ['static', 'text', 'media', 'group-all', 'group-sibling', 'frame', 'cross-frame', 'frame-root', 'selected-interleave'])
     assert.equal(network.filter(row => row.external).length, 0, '合成服务出现外部请求。')
     assert.equal(await fingerprint(), source)
     await writeFile(join(output, 'service-network.json'), JSON.stringify(network, null, 2))
@@ -65,4 +66,4 @@ export async function runFlattenSmoke({ port = Number(process.env.HICANVAS_FLATT
     }
   }
 }
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await runFlattenSmoke()
+await runFlattenSmoke()

@@ -1,9 +1,11 @@
 import { writeFile, readFile } from 'node:fs/promises'
+import { checkWorldsNotLayered } from './compositing-guard.mjs'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { pausedFrames, putFile } from './video-frames-smoke.mjs'
 import { startSlowForwarder } from './slow-forward.mjs'
 import { chooserOpenedBy } from './file-chooser.mjs'
+import { untilDrawn } from './wait-ready.mjs'
 
 const check = (condition, message) => { if (!condition) throw new Error(message) }
 // Where a video's own controls are, on its box `b` (#622), in WebKit on the Mac, at the 320 points
@@ -28,27 +30,21 @@ export async function videoSmoke(window, output, files = null) {
   const wc = window.webContents, evaluate = code => wc.executeJavaScript(code), debug = wc.debugger
   const state = () => evaluate('window.__HICANVAS_RENDERER_PREVIEW__.getState()')
   const until = async (predicate, label = '视频操作') => { const end = Date.now() + 20000; while (Date.now() < end) { const value = await predicate(); if (value) return value; await delay(30) } throw new Error(`${label}超时`) }
-  const click = async (x, y, count = 1) => { wc.sendInputEvent({ type: 'mouseMove', x, y }); for (const type of ['mouseDown', 'mouseUp']) wc.sendInputEvent({ type, x, y, button: 'left', clickCount: count }); await delay(80) }
-  // A video's own controls take a double-click, which the board counts itself: two presses within 400 ms (click-count.js).
-  // On GitHub's slower Macs a click that ended another video's turn came in late (#622): the second press missed it,
-  // or it made a pair with a press meant as the first of the next two, and the one after landed on the video's own
-  // controls and changed what they show. So: choose the video, wait till the board has it, then press twice, and
-  // again after a pause if that did not take. Which video counts is told by `chosen`; the one let in is returned.
+  const click = async (x, y) => {
+    wc.sendInputEvent({ type: 'mouseMove', x, y })
+    for (const type of ['mouseDown', 'mouseUp']) wc.sendInputEvent({ type, x, y, button: 'left', clickCount: 1 })
+    await delay(80)
+  }
+  // Into a video, by a double click. A click that ends another video's turn can come in late on GitHub's slower Macs
+  // (#622): it then made a pair with a press meant as the first of the two, and the one after landed on the video's
+  // own controls and changed what they show. So the video is chosen first, and pressed twice once the board has it.
+  // Which video counts is told by `chosen`; the one let in is returned.
   const enter = async (x, y, chosen) => {
     await click(x, y)
     await until(async () => { const ids = (await state()).selectedIds; return ids.length === 1 && chosen(ids[0]) }, '选中视频')
-    for (let attempt = 0; attempt < 3; attempt++) {
-      await delay(450)
-      await click(x, y)
-      await click(x, y, 2)
-      const end = Date.now() + 2000
-      while (Date.now() < end) {
-        const id = (await state()).interactingVideoId
-        if (chosen(id)) return id
-        await delay(30)
-      }
-    }
-    throw new Error('双击进视频超时')
+    await delay(450)
+    await wc.doubleClick(x, y, { clickCount: 2 })
+    return until(async () => { const id = (await state()).interactingVideoId; return chosen(id) && id }, '双击进视频')
   }
   const subject = 'shape:video-0'
   const videoState = (id = subject) => evaluate(`(() => {
@@ -83,6 +79,7 @@ export async function videoSmoke(window, output, files = null) {
   const initialFrames = await pausedFrames(wc, validIds, '#186 三个暂停视频')
   await writeFile(join(output, 'video-initial-ready.json'), JSON.stringify({ opened, initialFrames, preloadTrial: 'metadata' }, null, 2))
   await writeFile(join(output, 'video-initial-frames.png'), (await wc.capturePage()).toPNG())
+  await checkWorldsNotLayered(window)
   const before = await record('initial'), original = before.videoRecords.find(r => r.id === subject)
   check((await videoState()).fit === 'cover' && (await videoState()).box.w === 320, 'F19 视频外框或 cover 不符')
   check(await evaluate("document.querySelectorAll('[data-video-state=missing]').length === 2"), '缺资源/外链占位未显示')
@@ -216,7 +213,7 @@ export async function videoSmoke(window, output, files = null) {
       await window.playwright.route(url => url.href === address.href, forward)
       // WebKit asks again at the new address, which the suite's guard would stop as another origin.
       await window.playwright.route(url => url.origin === slow.url, route => route.continue())
-      await window.playwright.reload(); await until(async () => (await state())?.ready, '大视频重载')
+      await window.playwright.reload(); await untilDrawn(evaluate)
       await evaluate(`window.__HICANVAS_RENDERER_PREVIEW__.resetCamera({x:${100-large.x},y:${100-large.y},z:1});void 0`); await delay(80)
       await enter(300, 200, id => id === largeId)
       if (!(await videoState(largeId)).paused) await toggle(largeId)

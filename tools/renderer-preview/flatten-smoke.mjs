@@ -13,6 +13,7 @@ import tls from 'node:tls'
 import { setTimeout as delay } from 'node:timers/promises'
 import { pngPixels } from '../png-pixels.mjs'
 import { lockFunctions } from './copy-image-smoke.mjs'
+import { untilDrawn } from './wait-ready.mjs'
 
 const check = (value, message) => { if (!value) throw new Error(message) }
 async function until(predicate, label, duration = 30000) {
@@ -141,7 +142,8 @@ export async function prepareFlattenProbe({ createWindow, manifest, errors }) {
   return { window, prepared: { blocked, network, frames, proof, redErrors, save, assertGuards } }
 }
 
-export async function flattenSmoke(window, output, probe) {
+// Each stage from a board of its own (#883).
+export async function flattenSmoke(window, output, probe, stage) {
   const wc = window.webContents, evaluate = code => wc.executeJavaScript(code), mod = process.platform === 'darwin' ? 'meta' : 'control'
   const read = () => evaluate('window.__HICANVAS_FLATTEN_PROBE__.read()'), samples = [], origin = new URL(wc.getURL()).origin
   const flush = () => evaluate('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))')
@@ -155,7 +157,7 @@ export async function flattenSmoke(window, output, probe) {
   const capture = () => evaluate('window.__HICANVAS_FLATTEN_PROBE__.capture()')
   async function load(kind) {
     await window.loadURL(`${origin}/?gallery=flatten&case=${kind}&edgeScrolling=0&reduceMotion=1`)
-    await until(async () => { const state = await evaluate('window.__HICANVAS_RENDERER_PREVIEW__?.getState()'); if (state?.error) throw new Error(state.error); return state?.ready }, '预览')
+    await untilDrawn(evaluate, 30000)
     await until(() => evaluate('window.__HICANVAS_FLATTEN_PROBE__.mediaReady()'), '媒体通道')
     await evaluate("document.querySelector('#canvas').focus();void 0")
     check(await evaluate('window.__HICANVAS_FLATTEN_GUARD__.intact()'), '主框保护失效')
@@ -166,7 +168,7 @@ export async function flattenSmoke(window, output, probe) {
   const counts = { static: 2, text: 2, media: 1, 'group-all': 1, 'group-sibling': 1, frame: 1, 'cross-frame': 2, 'frame-root': 2, 'selected-interleave': 2 }
   const others = { 'group-sibling': 2, 'cross-frame': 2, 'frame-root': 1 }
   for (const kind of Object.keys(counts)) {
-    console.log(`FLATTEN_STAGE case-${kind}`)
+    if (!stage(kind)) continue
     const before = await load(kind), original = await capture()
     if (['cross-frame', 'frame-root'].includes(kind)) {
       const [first, second] = kind === 'cross-frame' ? [[200, 260], [700, 260]] : [[200, 260], [760, 250]]
@@ -210,13 +212,26 @@ export async function flattenSmoke(window, output, probe) {
     await probe.save('flatten-progress.json', JSON.stringify({ samples, proof: probe.proof, frames: probe.frames }, null, 2))
     await probe.assertGuards()
   }
-  const single = await load('image'); await key('a', [mod]); await key('f', ['shift']); await delay(100)
-  check((await read()).commits === single.commits && snapshot(await read()) === snapshot(single), '孤立图片发生替换')
-  const unsupported = await load('interleaved'); await click(210, 280); await click(440, 300, ['shift'])
-  const unavailable = await read()
-  check(unavailable.state.selectedIds.length === 2 && unavailable.availability.status === 'unavailable' && unavailable.availability.message?.includes('夹有未选对象'), '夹层拒绝格缺少真实前置')
-  await key('f', ['shift']); await delay(100)
-  check((await read()).commits === unsupported.commits && snapshot(await read()) === snapshot(unsupported), '夹层选择产生了部分替换')
+  if (stage('孤立图片')) {
+    const single = await load('image')
+    await key('a', [mod])
+    await key('f', ['shift'])
+    await delay(100)
+    check((await read()).commits === single.commits && snapshot(await read()) === snapshot(single), '孤立图片发生替换')
+  }
+  if (stage('夹着没选的')) {
+    const unsupported = await load('interleaved')
+    await click(210, 280)
+    await click(440, 300, ['shift'])
+    const unavailable = await read()
+    check(
+      unavailable.state.selectedIds.length === 2 && unavailable.availability.status === 'unavailable' && unavailable.availability.message?.includes('夹有未选对象'),
+      '夹层拒绝格缺少真实前置',
+    )
+    await key('f', ['shift'])
+    await delay(100)
+    check((await read()).commits === unsupported.commits && snapshot(await read()) === snapshot(unsupported), '夹层选择产生了部分替换')
+  }
   await probe.save('flatten-native.json', JSON.stringify({ proof: probe.proof, redErrors: probe.redErrors, samples, network: probe.network, frames: probe.frames }, null, 2))
   return { samples, proof: probe.proof, network: probe.network, frames: probe.frames }
 }

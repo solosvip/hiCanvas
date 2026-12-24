@@ -3,10 +3,13 @@ import { useValue } from '@tldraw/state-react'
 import { describeEmbed, embedAsCard, embedShadow, loadEmbedHtml, resolveExternalEmbed, EMBED_FRAME_ATTRIBUTES } from './embed-content.js'
 import { Bookmark } from './bookmark.js'
 import {loadGeneratedFrame,loadGistFrame,embedRelayFrame} from './content-host.js'
+import { contentTurns } from './content-turns.js'
+import { useHostedFrame } from './hosted-frame.js'
 import {embedRelayed} from '../content-channel/index.js'
 import {resolveEmbedUrl} from '../model/index.js'
 import { useShadow } from './card-shadow.js'
 import { FilmBar } from './film-bar.js'
+import { useSharpPage } from './sharp-pages.js'
 import { useRenderLanguage, useRenderWords, useSay } from './language.js'
 
 export function ContentPlaceholder({ shape, title, message, shadow }) {
@@ -70,28 +73,21 @@ export function Embed({ shape, scene, theme }) {
   const resolved = !source && !draft ? resolveEmbedUrl(shape.props.url) : null
   const gist = resolved?.mode === 'isolated-gist' ? resolved : null
   const loadKey = gist ? `gist:${gist.gistId}` : source
-  const [loaded, setLoaded] = useState(null)
-  useEffect(() => {
-    if (!loadKey) return undefined
-    const controller = new AbortController()
-    let frame
-    const invalidated = error => { if (!controller.signal.aborted) setLoaded({ source: loadKey, revision, error }) }
-    const pending = gist
+  const current = useHostedFrame({
+    source: loadKey, revision, busy: interacting || held,
+    load: options => contentTurns.take(async () => {
       // In the 界面语言 it is loaded in; a switch later does not load it again (#571).
-      ? loadGistFrame(gist.gistId, { signal: controller.signal, onInvalidated: invalidated, language }).then(frame => ({ frame }))
-      : loadEmbedHtml(source, { signal: controller.signal }).then(async html => ({ html, frame: await (scene.loadGeneratedFrame || loadGeneratedFrame)(html, { sourceUrl: source.startsWith('/') ? source : undefined, signal: controller.signal }) }))
-    pending.then(result => {
-        frame = result.frame
-        if (controller.signal.aborted) { frame.dispose(); return }
-        setLoaded({ source: loadKey, revision, ...result })
-      })
-      .catch(error => { if (!controller.signal.aborted) setLoaded({ source: loadKey, revision, error }) })
-    return () => { controller.abort(); frame?.dispose() }
-  }, [loadKey, revision])
-  const current = loaded?.source === loadKey && loaded?.revision === revision ? loaded : null
+      if (gist) return loadGistFrame(gist.gistId, { ...options, language })
+      const html = await loadEmbedHtml(source, options)
+      return (scene.loadGeneratedFrame || loadGeneratedFrame)(html, { sourceUrl: source.startsWith('/') ? source : undefined, ...options })
+    }, options),
+  })
   // The content channel a film's frame was bound to once it loaded, for its play bar (#510).
   const [bound, setBound] = useState(null)
   const channel = bound && bound.frame === current?.frame ? bound.channel : null
+  // Drawn at the size it shows while the board is zoomed in; not while someone is at work in it, and not yet a film.
+  const frame = useRef(null)
+  useSharpPage({ scene, channel: interacting || kind === 'film' ? null : channel, frame })
   useEffect(() => {
     if (gist && current?.error) scene.onEmbedInput?.({ type: 'frame-error', id: shape.id, url: shape.props.url })
   }, [gist?.gistId, current?.error, scene, shape.id, shape.props.url])
@@ -106,9 +102,9 @@ export function Embed({ shape, scene, theme }) {
   }
   const film = { film: kind === 'film', duration: filmDuration, muted: shape.meta?.cowartFilmMuted === true }
   // What stands for a page or a film not yet there casts no shadow, as the old one's.
-  const content = current?.html ? covered(shape, interacting, h('iframe', {
+  const content = current?.frame ? covered(shape, interacting, h('iframe', {
     ...EMBED_FRAME_ATTRIBUTES, 'data-embed-content': shape.id, title: words.kinds[kind], ...current.frame.attributes,
-    onLoad: event => { const { frame } = current; setBound({ frame, channel: frame.bind(event.currentTarget, film) }) },
+    ref: frame, onLoad: event => { const { frame } = current; setBound({ frame, channel: frame.bind(event.currentTarget, film) }) },
     allow: kind === 'film' ? 'autoplay' : undefined,
     // Its words edited in place (#443), it takes the pointer and the keys, as an outside page in use does.
     ...(interacting && { 'data-canvas-input-owner': 'embed' }), tabIndex: interacting ? 0 : -1,

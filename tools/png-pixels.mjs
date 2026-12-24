@@ -24,30 +24,42 @@ export function pngPixels(png) {
   const raw = inflateSync(Buffer.concat(parts)), stride = width * channels
   if (raw.length < (stride + 1) * height) throw new Error('PNG 图片的像素数据不完整。')
   const rows = Buffer.alloc(stride * height)
-  for (let y = 0, at = 0; y < height; y++, at += stride + 1) unfilter(raw[at], raw.subarray(at + 1, at + 1 + stride), rows, y * stride, stride, channels)
-  const data = Buffer.alloc(width * height * 4)
+  for (let y = 0, at = 0; y < height; y++, at += stride + 1) unfilter(raw, at, rows, y * stride, stride, channels)
+  if (channels === 4) return { width, height, data: rows }
+  const data = Buffer.alloc(width * height * 4), grey = channels < 3
   for (let i = 0, o = 0; i < rows.length; i += channels, o += 4) {
-    const grey = channels < 3
     data[o] = rows[i]; data[o + 1] = rows[grey ? i : i + 1]; data[o + 2] = rows[grey ? i : i + 2]
-    data[o + 3] = channels === 4 ? rows[i + 3] : channels === 2 ? rows[i + 1] : 255
+    data[o + 3] = channels === 2 ? rows[i + 1] : 255
   }
   return { width, height, data }
 }
 
-// One row back from its filter, written into `out` at `start`; the row above is already there.
-function unfilter(filter, row, out, start, stride, step) {
-  for (let x = 0; x < stride; x++) {
-    const left = x >= step ? out[start + x - step] : 0, up = start ? out[start + x - stride] : 0
-    const corner = start && x >= step ? out[start + x - stride - step] : 0
-    const guess = filter === 0 ? 0 : filter === 1 ? left : filter === 2 ? up : filter === 3 ? (left + up) >> 1 : filter === 4 ? paeth(left, up, corner) : NaN
-    if (Number.isNaN(guess)) throw new Error(`PNG 图片的行过滤方式不认识：${filter}。`)
-    out[start + x] = (row[x] + guess) & 255
-  }
-}
-
-function paeth(left, up, corner) {
-  const p = left + up - corner, a = Math.abs(p - left), b = Math.abs(p - up), c = Math.abs(p - corner)
-  return a <= b && a <= c ? left : b <= c ? up : corner
+// The row at `at` of `raw` (its filter, then its bytes) back from that filter, written into `out` at `start`; the row
+// above is already there. A loop a filter: asking which at every byte took most of the time of reading a screenshot
+// (#918). A byte keeps what it is given modulo 256.
+function unfilter(raw, at, out, start, stride, step) {
+  const filter = raw[at], end = start + stride, first = start + Math.min(step, stride), from = at + 1 - start
+  const top = start === 0
+  // The first row has nothing above: up is nothing, and Paeth is left.
+  if (filter === 0 || (filter === 2 && top)) raw.copy(out, start, at + 1, at + 1 + stride)
+  else if (filter === 1 || (filter === 4 && top)) {
+    for (let i = start; i < first; i++) out[i] = raw[i + from]
+    for (let i = first; i < end; i++) out[i] = raw[i + from] + out[i - step]
+  } else if (filter === 2) {
+    for (let i = start; i < end; i++) out[i] = raw[i + from] + out[i - stride]
+  } else if (filter === 3) {
+    for (let i = start; i < first; i++) out[i] = raw[i + from] + (top ? 0 : out[i - stride] >> 1)
+    if (top) for (let i = first; i < end; i++) out[i] = raw[i + from] + (out[i - step] >> 1)
+    else for (let i = first; i < end; i++) out[i] = raw[i + from] + ((out[i - step] + out[i - stride]) >> 1)
+  } else if (filter === 4) {
+    for (let i = start; i < first; i++) out[i] = raw[i + from] + out[i - stride]
+    for (let i = first; i < end; i++) {
+      // Paeth, written out: of left, up and the corner, the nearest to left + up - corner.
+      const left = out[i - step], up = out[i - stride], corner = out[i - stride - step]
+      const p = up - corner, q = left - corner, a = p < 0 ? -p : p, b = q < 0 ? -q : q, c = p + q < 0 ? -p - q : p + q
+      out[i] = raw[i + from] + (a <= b && a <= c ? left : b <= c ? up : corner)
+    }
+  } else if (stride) throw new Error(`PNG 图片的行过滤方式不认识：${filter}。`)
 }
 
 // The same pixels in Electron's order for a screenshot's bitmap: blue, green, red, alpha.

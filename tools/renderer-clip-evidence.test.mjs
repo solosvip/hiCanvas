@@ -8,13 +8,14 @@ function contents(width) {
   let clipped = false
   return {
     async executeJavaScript(code) {
-      if (code.includes('module.beginClipPixelProbe')) return { viewport: { width: 1, height: 1 }, semiShapes: [], opaqueBoxes: [] }
+      if (code.includes('module.beginClipPixelProbe')) return { viewport: { width: 1, height: 1 }, rasters: 0, semiShapes: [], opaqueBoxes: [] }
       if (code.includes('module.endClipPixelProbe')) return true
       if (code.includes('module.setClipPixelMode')) clipped = code.includes('"clipped":true')
       if (code.includes('module.readOpaqueEdgeCandidates')) return { candidates: [], rejected: [] }
     },
     async capturePage() {
-      const bytes = Buffer.alloc(width * 4, clipped ? 81 : 80)
+      // Further apart than a Linux machine lets off (`pathSteps`).
+      const bytes = Buffer.alloc(width * 4, clipped ? 110 : 80)
       return { getSize: () => ({ width, height: width }), toBitmap: () => bytes, toPNG: () => Buffer.from('captured-frame') }
     },
   }

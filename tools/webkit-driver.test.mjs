@@ -45,7 +45,7 @@ test('驱动：鼠标、点、键照 Electron 版的调试命令发；框的会�
   const sent = [], page = { debugger: { sendCommand: async (method, params) => { sent.push([method, params]); return { ok: method } } } }
   let closed = false
   const driver = webKitDriver({ page, playwright: fakeFrames() }, { close: () => { closed = true } })
-  driver.wait = async () => {}
+  driver.rest = async () => {}
   await driver.mouse('mouseMoved', 1, 2)
   await driver.key('Escape', 'Escape', 8, { vk: 27 })
   assert.deepEqual(sent.splice(0), [
@@ -67,6 +67,12 @@ test('驱动：鼠标、点、键照 Electron 版的调试命令发；框的会�
   driver.close(); assert.equal(closed, true)
 })
 
+test('驱动：双击交给网页替身一起发，第二下说是第二下（#852）', async () => {
+  const asked = [], page = { doubleClick: async (...args) => { asked.push(args) } }
+  await webKitDriver({ page, playwright: {} }, { close: () => {} }).doubleClick(5, 6)
+  assert.deepEqual(asked, [[5, 6, { clickCount: 2 }]])
+})
+
 test('照录旧版读数时的按法（#716）：会打字的键只按不打字，带 ⌘、⌃、⌥ 的和别的键照发；Mac 上 Tab 带 ⌥ 发，好走到按钮和链接', async () => {
   const sent = [], quieted = [], settled = []
   const sendCommand = async (method, params) => { sent.push([params.type, params.key, params.modifiers]) }
@@ -74,7 +80,7 @@ test('照录旧版读数时的按法（#716）：会打字的键只按不打字�
   const open = platform => {
     const driver = webKitDriver({ page, playwright: fakeFrames() }, { close: () => {}, asRecorded: true, platform,
       quiet: async (_playwright, key) => { quieted.push(key) } })
-    driver.wait = async () => {}
+    driver.rest = async () => {}
     return driver
   }
   const driver = open('darwin')
@@ -125,4 +131,17 @@ test('按键一起发：按下还没回话，松开已经发出；平时等回�
   answers.shift()()
   await apart
   assert.deepEqual(sent, ['rawKeyDown', 'keyUp'])
+})
+
+test('点和按键之后的停顿走 rest，默认就是固定等待；aside 失败不拖累后面的（#733）', async () => {
+  const rested = [], page = { debugger: { sendCommand: async () => {} }, settled: async () => {} }
+  const playwright = { evaluate: async script => { if (script === 'gone') throw new Error('页面换了'); return script } }
+  const driver = webKitDriver({ page, playwright }, { close: () => {} })
+  assert.equal(driver.rest, driver.wait)
+  driver.rest = async ms => rested.push(ms)
+  await driver.click(1, 2)
+  await driver.key('a', 'KeyA')
+  assert.deepEqual(rested, [250, 250])
+  await assert.rejects(driver.aside('gone'))
+  assert.equal(await driver.aside('next'), 'next')
 })

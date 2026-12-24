@@ -7,6 +7,7 @@ import { copyFile, mkdir, readFile, readdir, rename, stat, writeFile } from 'nod
 import { basename, dirname, extname, join, relative, resolve, sep } from 'node:path'
 import { homedir } from 'node:os'
 import { serviceFailure } from './words.mjs'
+import { askedRange } from './send-file.mjs'
 const projectDir = resolve(process.env.HICANVAS_PROJECT_DIR ?? process.env.COWART_PROJECT_DIR ?? join(homedir(), 'Documents', 'hiCanvas'))
 const defaultCanvasDir = resolve(process.env.HICANVAS_CANVAS_DIR ?? process.env.COWART_CANVAS_DIR ?? join(projectDir, 'canvas'))
 function createCanvasStorage(canvasDir = defaultCanvasDir) {
@@ -357,18 +358,14 @@ async function serveCanvasAsset(req, res, next) {
     let range
     if (['.mp4', '.mov', '.webm'].includes(extname(filePath).toLowerCase())) {
       res.setHeader('accept-ranges', 'bytes')
-      if (req.headers.range) {
-        const match = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range)
-        let start = NaN, end = NaN
-        if (match && (match[1] || match[2])) {
-          start = match[1] ? Number(match[1]) : Math.max(0, fileStat.size - Number(match[2]))
-          end = match[1] ? match[2] ? Math.min(Number(match[2]), fileStat.size - 1) : fileStat.size - 1 : fileStat.size - 1
-        }
-        if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start < 0 || start > end || start >= fileStat.size) {
-          res.statusCode = 416; res.setHeader('content-range', `bytes */${fileStat.size}`); res.setHeader('content-length', '0'); res.end(); return
-        }
-        range = { start, end }; res.statusCode = 206
-        res.setHeader('content-range', `bytes ${start}-${end}/${fileStat.size}`); res.setHeader('content-length', String(end - start + 1))
+      range = askedRange(req.headers.range, fileStat.size)
+      if (range === null) {
+        res.statusCode = 416; res.setHeader('content-range', `bytes */${fileStat.size}`); res.setHeader('content-length', '0'); res.end(); return
+      }
+      if (range) {
+        res.statusCode = 206
+        res.setHeader('content-range', `bytes ${range.start}-${range.end}/${fileStat.size}`)
+        res.setHeader('content-length', String(range.end - range.start + 1))
       }
     }
     if (req.method === 'HEAD') { res.end(); return }

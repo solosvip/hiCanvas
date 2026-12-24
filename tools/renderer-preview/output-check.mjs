@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto'
 import { channel } from 'node:diagnostics_channel'
 import assert from 'node:assert/strict'
 import { startInteractionPreview } from './service.mjs'
-import { runWebKitSuite } from './webkit-suite.mjs'
+import { runWebKitSuite } from './webkit-process.mjs'
 
 const root = fileURLToPath(new URL('../../', import.meta.url))
 
@@ -53,7 +53,8 @@ export async function runOutputCheck({ name, label, flag, sample, port, minStage
     const manifest = join(output, 'manifest.json')
     await writeFile(manifest, JSON.stringify({ url: preview.url, profile: join(output, 'profile'), output, result, fingerprint: source, [flag]: true }))
     let childPid
-    const code = await runWebKitSuite(manifest, { timeout: 180000, late: `${label}原生检查超时。`, started: pid => { childPid = pid } })
+    // Apart: the suite shuts the network of its whole process for good (lockNodeNetwork).
+    const code = await runWebKitSuite(manifest, { timeout: 180000, late: `${label}原生检查超时。`, started: pid => { childPid = pid }, apart: true })
     stop.signal.throwIfAborted()
     report = JSON.parse(await readFile(result, 'utf8'))
     await writeFile(join(output, 'service-network.json'), JSON.stringify(serviceNetwork, null, 2))

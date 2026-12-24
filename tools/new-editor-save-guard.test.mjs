@@ -24,7 +24,7 @@ const unanswered = { reason: 'unsaved', records: 1, error: { message: '本机服
 // same work kept (a new pending state) or saved.
 // The 界面语言 the guard is told, changed by a test as it goes.
 let language = 'zh-cn'
-function harness(t) {
+function harness(t, options = {}) {
   t.mock.timers.enable({ apis: ['setTimeout'] })
   const document = { defaultView: new EventTarget(), createElement() { return new Element(this) } }
   // The notice goes into the column the page gives it, not into the editor's own element.
@@ -44,7 +44,7 @@ function harness(t) {
       throw new Error('还是没有答复')
     },
   }
-  const guard = guardSaves({ host, notices, session, onRetry: () => { calls.side++ }, language: () => language })
+  const guard = guardSaves({ host, notices, session, onRetry: () => { calls.side++ }, language: () => language, ...options })
   t.after(() => guard.dispose())
   const notice = () => notices.children[0]?.children[0].textContent ?? null
   const button = () => notices.children[0].children[1]
@@ -172,4 +172,45 @@ test('切换画板、关窗口前（hiCanvasPrepareNavigation）：等排队的�
   saves.guard.dispose()
   assert.equal(saves.document.defaultView.hiCanvasPrepareNavigation, undefined)
   assert.deepEqual([saves.notices.children.length, saves.host.children.length], [0, 0])
+})
+
+test('正在导出时离开（#907）：外壳问得到话和两个按钮的字；页面自己问，说取消就留下、什么错都不报；没存上的先说没存上', async t => {
+  let under = true, broken = 0
+  const saves = harness(t, { exporting: () => under, breakOff: () => { broken += 1 } })
+  const { defaultView: view } = saves.document, prepare = view.hiCanvasPrepareNavigation, asked = []
+  let answer = false
+  view.confirm = message => (asked.push(message), answer)
+  const question = { message: '正在导出，现在离开会中断。仍要离开？', leave: '离开', stay: '取消' }
+  assert.deepEqual(await prepare({ asked: true }), question, '外壳自己弹框')
+  language = 'en'
+  assert.deepEqual(Object.values(await prepare({ asked: true })).slice(1), ['Leave', 'Cancel'])
+  language = 'zh-cn'
+  assert.deepEqual(asked, [])
+  const refused = await saves.guard.prepareNavigation().catch(error => error)
+  assert.deepEqual([asked, refused.stayed], [[question.message], true])
+  // Closing the tab asks in the browser's own words.
+  const leave = () => {
+    const event = new Event('beforeunload', { cancelable: true })
+    view.dispatchEvent(event)
+    return event.defaultPrevented
+  }
+  assert.equal(leave(), true)
+  answer = true
+  await saves.guard.prepareNavigation()
+  assert.equal(leave(), false, '刚答应离开，浏览器不再问第二遍')
+  view.dispatchEvent(new Event('pointerdown'))
+  assert.equal(leave(), true, '又在页面上做了别的事（比如取消删画板）：离开时照样问')
+  assert.equal(broken, 0, '页面自己问到「好」不用中断：换走时页面本身就没了')
+  view.hiCanvasLeave()
+  assert.deepEqual([broken, leave()], [1, false], '外壳里点了「离开」：正在导出的中断，不再问')
+  view.dispatchEvent(new Event('pointerdown'))
+  saves.set({ pending: unanswered })
+  asked.length = 0
+  await assert.rejects(saves.guard.prepareNavigation(), /画板修改尚未保存/)
+  await assert.rejects(prepare({ asked: true }), /画板修改尚未保存/)
+  assert.deepEqual(asked, [], '两样都有时只说没保存的那句')
+  saves.service.saves = true
+  under = false
+  assert.equal(await prepare({ asked: true }), undefined)
+  assert.equal(leave(), false)
 })

@@ -8,6 +8,7 @@ import { spawn } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { Worker } from 'node:worker_threads'
 import { buildDevApp } from './swift-shell.mjs'
 import { contentScript, ownScript } from './renderer-preview/page-scripts.mjs'
 
@@ -15,10 +16,13 @@ const root = resolve(fileURLToPath(new URL('..', import.meta.url)))
 
 // The port's switch, which only a program with the port names.
 export const controlMarker = 'HICANVAS_SHELL_CONTROL'
-export const controlPort = bytes => Buffer.from(bytes).includes(controlMarker)
+// The one method that would show a window the port keeps clear: a release build names neither it nor the switch.
+export const opaqueMethod = 'window.showOpaque'
+export const controlPort = bytes => [controlMarker, opaqueMethod].some(name => Buffer.from(bytes).includes(name))
 
 export function holdControlPort(program, wanted) {
-  if (controlPort(readFileSync(program)) === wanted) return
+  const bytes = readFileSync(program)
+  if (wanted ? [controlMarker, opaqueMethod].every(name => bytes.includes(name)) : !controlPort(bytes)) return
   throw new Error(wanted ? `${program} 里没有控制口：标记 ${controlMarker} 改了名，检查就成了空过，要和 ControlPort.swift 一起改。`
     : `${program} 里有检查用的控制口（${controlMarker}）：正式版只能是 release 构建，控制口只在 #if DEBUG 里。`)
 }
@@ -36,10 +40,31 @@ export function lineReader(take) {
   }
 }
 
+// What `promise` comes to, or null once `ms` have passed. The clock alone does not keep the check from ending: each
+// of these went on for its half a minute after the last step (#884).
+const within = (promise, ms) => Promise.race([promise, new Promise(done => setTimeout(done, ms, null).unref())])
+
+// The bundles this process has made, and what for: opened again, a shell is not made again.
+const made = new Map()
+
+// Makes a shell's bundle meanwhile (#884): copying and signing it takes some two seconds, in which a check can have its
+// board served. `openShell` with the same two then finds it made.
+export const makeApp = ({ app, environment }) => new Promise((done, fail) => {
+  const worker = new Worker(new URL('./shell-app-worker.mjs', import.meta.url), { workerData: { app, environment } })
+  worker.once('error', fail)
+  worker.once('exit', code => {
+    if (code) return fail(new Error(`外壳没有打好包（${code}）。`))
+    made.set(app, JSON.stringify(environment))
+    done(app)
+  })
+})
+
 // The development shell started under the port: `app` its bundle, `environment` its shell.json (the
 // check's folders and port), `args` its own (a hicanvas: link). Resolves once the port is open.
 export async function openShell({ app, environment, args = [], env = process.env, timeout = 60000 }) {
-  buildDevApp({ app, environment })
+  const wanted = JSON.stringify(environment)
+  if (made.get(app) !== wanted || !existsSync(app)) buildDevApp({ app, environment })
+  made.set(app, wanted)
   // Started without the windows of last time, so that after a kill macOS does not ask on the
   // person's screen whether to reopen them.
   const program = join(app, 'Contents', 'MacOS', 'hiCanvas')
@@ -69,7 +94,7 @@ export async function openShell({ app, environment, args = [], env = process.env
   const event = (name, ms = timeout) => new Promise((resolveIt, reject) => {
     const found = events.find(message => message.event === name)
     if (found) return resolveIt(found)
-    const timer = setTimeout(() => { listeners.delete(listen); reject(new Error(`等不到外壳的 ${name}。\n${said}`)) }, ms)
+    const timer = setTimeout(() => { listeners.delete(listen); reject(new Error(`等不到外壳的 ${name}。\n${said}`)) }, ms).unref()
     const listen = message => { if (message.event === name) { clearTimeout(timer); listeners.delete(listen); resolveIt(message) } }
     listeners.add(listen)
   })
@@ -77,22 +102,26 @@ export async function openShell({ app, environment, args = [], env = process.env
   const at = (window, x, y) => ({ window, x, y })
   return {
     pid: child.pid, events, exited, request, event, said: () => said,
+    // What it ended with, or null when it has not within `ms`.
+    ended: (ms = 30000) => within(exited, ms),
     windows: () => request('windows'),
     screens: () => request('screens'),
     evaluate: (script, args = {}, window = 'canvas', ms) => request('evaluate', { window, script, args }, ms),
+    showOpaque: (window = 'canvas') => request('window.showOpaque', { window }),
     snapshot: (window = 'canvas') => request('snapshot', { window }).then(({ png, ...size }) => ({ ...size, png: Buffer.from(png, 'base64') })),
     menu: () => request('menu'),
     // A menu bar item by its titles, as chosen with the shell's window in front.
     perform: path => request('menu.perform', { path }),
     mouse: (type, x, y, { window = 'canvas', modifiers = [] } = {}) => request('mouse', { ...at(window, x, y), type, modifiers }),
-    // Over the point, then down and up `count` times, as a person clicks or double-clicks.
-    click: async (x, y, { count = 1, ...options } = {}) => {
+    // Over the point, then down and up `count` times, as a person clicks or double-clicks. `asks`: the click opens a
+    // box that must be answered, and is not taken until then: nothing is waited for, the caller waits for the box.
+    click: async (x, y, { count = 1, asks = false, ...options } = {}) => {
       await shellMouse(request, 'move', [x, y], options)
       for (let clickCount = 1; clickCount <= count; clickCount++) {
         await shellMouse(request, 'down', [x, y], { ...options, clickCount })
         await shellMouse(request, 'up', [x, y], { ...options, clickCount })
       }
-      await taken(request, options)
+      if (!asks) await taken(request, options)
     },
     // Down at the first point, through the rest held, up at the last.
     drag: async (points, options) => {
@@ -126,7 +155,7 @@ export async function openShell({ app, environment, args = [], env = process.env
     // Ends the shell as a crash does, and waits for it to end: what it ended with (128 and the signal).
     crash: async (ms = 10000) => {
       request('crash').catch(() => {})
-      const ended = await Promise.race([exited, new Promise(done => setTimeout(() => done(null), ms))])
+      const ended = await within(exited, ms)
       if (ended === null) { child.kill('SIGKILL'); throw new Error(`外壳 ${ms} 毫秒内没有崩掉。\n${said}`) }
       return ended
     },
@@ -134,7 +163,7 @@ export async function openShell({ app, environment, args = [], env = process.env
     // Quit as the menu's Quit does, and wait for the shell to end; a kill when it does not.
     quit: async (ms = 30000) => {
       await request('quit').catch(() => {})
-      const ended = await Promise.race([exited, new Promise(done => setTimeout(() => done(null), ms))])
+      const ended = await within(exited, ms)
       if (ended === null) { child.kill('SIGKILL'); throw new Error(`外壳 ${ms} 毫秒内没有退出。\n${said}`) }
       return ended
     },

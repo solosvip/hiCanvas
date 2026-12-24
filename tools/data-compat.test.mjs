@@ -7,10 +7,11 @@ import test from 'node:test'
 import { fixture } from '../server/test-helpers.mjs'
 import { checkBoardFiles } from './data-compat/fetch-files.mjs'
 import { checkCopyFolder } from './data-compat/guard.mjs'
-import { boardReferences, changedFields, countDifference, recordCounts, snapshotDifference } from './data-compat/inspect.mjs'
+import { boardReferences, changedFields, countDifference, movableShapes, recordCounts, snapshotDifference } from './data-compat/inspect.mjs'
 import { report } from './data-compat/report.mjs'
 import { makeSyntheticData, secrets } from './data-compat/synthetic.mjs'
-import { thrownAt } from './data-compat/webkit.mjs'
+import { savedAfter, thrownAt } from './data-compat/webkit.mjs'
+import { withoutWaiting } from './virtual-time.mjs'
 
 const scratchOf = async t => {
   const scratch = new URL('../.scratch/', import.meta.url).pathname
@@ -81,6 +82,28 @@ test('比较两次读到的画板：数字在容差内算相同，只报字段�
   assert.deepEqual(recordCounts(before), { 'shape:text': 2 })
 })
 
+test('能不能用方向键挪动：看记录，锁定的和装在锁定画框里的不算（#857）', () => {
+  const shape = (id, parentId, isLocked = false) => ({ id, typeName: 'shape', type: 'geo', parentId, isLocked })
+  const store = Object.fromEntries([{ id: 'page:p', typeName: 'page' }, shape('shape:free', 'page:p'), shape('shape:locked', 'page:p', true),
+    shape('shape:inside', 'shape:locked'), shape('shape:deeper', 'shape:inside')].map(record => [record.id, record]))
+  assert.equal(movableShapes({ store }), 1)
+  delete store['shape:free']
+  assert.equal(movableShapes({ store }), 0)
+})
+
+test('电脑忙、存得慢时照样等到存上；一直没存上就说出来，不当成没东西可动（#857）', async t => {
+  let revision = 7
+  const read = async () => revision, quick = { every: 5 }
+  // Later than the two quiet seconds that used to be taken for "nothing to move".
+  const slow = async () => { setTimeout(() => { revision = 8 }, 2300) }
+  assert.equal(await withoutWaiting(t, () => savedAfter(slow, read, quick)), 8)
+  assert.equal(await withoutWaiting(t, () => savedAfter(async () => {}, read, { ...quick, timeout: 60 })), null)
+  const same = snapshotDifference({ store: {} }, { store: {} }), seen = { exceptions: [], consoleErrors: 0, refused: 0, crashed: false }
+  const current = { ready: true, shapes: 1, drawn: 1, openWrites: same, roundTrip: { stuck: true }, seen }
+  const { problems } = report({ boards: [{ n: 1, id: 'board-1', current }], oldVersion: '0.0.16', skippedOld: '测试' })
+  assert.deepEqual(problems, ['画板 #1（board-1）：全选后按方向键，画板没有存上'])
+})
+
 test('认出画板指向的文件：本机、内嵌、外部各归各类，指向不存在的资源记录单列', () => {
   const store = {
     'asset:i': { id: 'asset:i', typeName: 'asset', type: 'image', props: { src: '/page-assets/p/a.png' } },
@@ -132,4 +155,9 @@ test('合成资料经本机服务：每个文件都取得到；丢一个文件�
   assert.ok(oldOnly.some(line => line.includes('0.0.16 取不到文件（video，asset:clip-file）')))
   const both = report({ boards: [{ ...boards[0], current: undefined, old: old(lost) }], oldVersion: '0.0.16' }).problems
   assert.deepEqual(both.filter(line => line.includes('取不到文件')).length, 1)
+  // An old app with our own editor is judged by what it draws, not by its editor's records (#857).
+  const drew = drawn => report({ boards: [{ n: 1, id: 'board-1', old: { ...old([]), drawn, shapes: 3 } }], oldVersion: '0.0.320' })
+  assert.deepEqual(drew(2).problems, ['画板 #1（board-1）：0.0.320 只画出 2/3 个形状'])
+  assert.deepEqual(drew(3).problems, [])
+  assert.ok(drew(3).lines.some(line => line.includes('0.0.320 打开新版存过的画板：1/1 块')))
 })

@@ -2,22 +2,23 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { gitContents, stagedReader } from './git-contents.mjs'
 import { checkRestrictedImports, sourceFile } from './restricted-imports.mjs'
 
 const baselinePath = 'tools/restricted-imports-baseline.json'
 export function checkRepositoryImports({ root, staged = false, base = 'HEAD', env = process.env }) {
   const git = args => execFileSync('git', args, { cwd: root, env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
-  const read = path => staged ? git(['show', `:${path}`]) : readFileSync(resolve(root, path), 'utf8')
   const files = [...new Set(git(['ls-files', '--cached', ...(staged ? [] : ['--others', '--exclude-standard']), '-z']).split('\0').filter(Boolean))]
     .filter(path => sourceFile(path) && (staged || existsSync(resolve(root, path))))
+  const read = staged ? stagedReader([baselinePath, ...files], { cwd: root, env }) : path => readFileSync(resolve(root, path), 'utf8')
   const contents = new Map(files.map(path => [path, read(path)]))
   const baseline = JSON.parse(read(baselinePath))
+  const pages = files.filter(path => path.startsWith('src/')), before = path => `${base}:${path}`
+  const previous = gitContents([baselinePath, ...pages].map(before), { cwd: root, env })
   let previousBaseline
-  try { previousBaseline = JSON.parse(git(['show', `${base}:${baselinePath}`])) } catch { /* 首次建立基线。 */ }
-  const previousFiles = new Map()
-  for (const path of files.filter(path => path.startsWith('src/'))) {
-    try { previousFiles.set(path, git(['show', `${base}:${path}`])) } catch { /* 新界面文件没有继承许可。 */ }
-  }
+  try { previousBaseline = JSON.parse(previous.get(before(baselinePath))) } catch { /* 首次建立基线。 */ }
+  // 新界面文件没有继承许可。
+  const previousFiles = new Map(pages.filter(path => previous.has(before(path))).map(path => [path, previous.get(before(path))]))
   return checkRestrictedImports(contents, baseline, { previousBaseline, previousFiles })
 }
 

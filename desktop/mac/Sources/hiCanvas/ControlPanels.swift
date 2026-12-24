@@ -27,7 +27,8 @@ import ShellCore
   static func press(_ window: NSWindow, _ title: String) throws {
     guard let sheet = window.attachedSheet, let button = buttons(in: all(in: sheet.contentView)).first(where: { $0.title == title })
     else { throw HelperError("No alert with a button \(title).") }
-    ControlPort.fromRunLoop { button.performClick(nil) }
+    // Also while the app waits to quit, in AppKit's own run loop mode, where a real click is taken too.
+    ControlPort.fromRunLoop(in: [.common]) { button.performClick(nil) }
   }
 
   /// How the next panels are answered, one each in turn: `paths` what the panel chooses (whole paths:

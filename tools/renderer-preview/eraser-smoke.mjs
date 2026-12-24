@@ -1,6 +1,7 @@
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
+import { untilDrawn } from './wait-ready.mjs'
 
 // All edits use native input. JS sets up only synthetic camera/background and
 // reads state/DOM. Color expectations come from an independent legacy capture.
@@ -33,7 +34,7 @@ export async function eraserSmoke(window, output, colorOnly = false) {
   const click = async (x, y, modifiers = []) => { await mouse('mouseDown', x, y, modifiers); await mouse('mouseUp', x, y, modifiers); await until(s => !s.submitting) }
   const load = async (mode = 'multi', query = '') => {
     await window.loadURL(`${origin}/?gallery=eraser&eraseCase=${mode}&edgeScrolling=0${query}`)
-    await until(s => s?.ready)
+    await untilDrawn(evaluate)
     await evaluate("document.querySelector('[data-canvas-renderer]').style.backgroundColor='#fff';document.querySelector('#canvas').focus();void 0")
     await flush(); held = false
   }

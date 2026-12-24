@@ -12,7 +12,8 @@ export async function prepareResourceConflictsProbe(context) {
   return prepareShapeLinksProbe(context)
 }
 
-export async function resourceConflictsSmoke(window, output, probe, origin) {
+// Each case is a stage (native-part.mjs), on the board made ready anew.
+export async function resourceConflictsSmoke(window, output, probe, origin, stage) {
   const wc = window.webContents, requests = [], samples = [], { within, at, here } = stepLimits()
   const evaluate = (code, step = code) => within(`页面脚本 ${step.replace(/\s+/g, ' ').slice(0, 80)}`, wc.executeJavaScript(code))
   const stateCode = 'window.__HICANVAS_RENDERER_PREVIEW__?.getState()'
@@ -131,16 +132,19 @@ export async function resourceConflictsSmoke(window, output, probe, origin) {
   try {
     for (const action of ['copy', 'cut', 'paste']) for (const related of [false, true]) {
       const label = `${action}-${related ? 'related-rejected' : 'unrelated-saved'}`
+      if (!stage(label)) continue
       at(label)
       await load()
       let formats
       if (action === 'paste') { await clipboard('copy'); const copied = await until(s => !s.clipboardBusy && s.privateClipboard.writes === 1, '准备私有内容'); formats = copied.privateClipboard.formats }
-      const stage = action === 'copy' ? 'copy' : 'commit'
-      await arm(stage); await clipboard(action, formats); await paused(stage)
+      const held = action === 'copy' ? 'copy' : 'commit'
+      await arm(held)
+      await clipboard(action, formats)
+      await paused(held)
       const changed = await remote([{ type: 'update', id: related ? action === 'paste' ? pageId : targetId : otherId, changes: related && action === 'paste' ? { name: '远端目标画布' } : { x: 444 } }])
       // A runtime commit serializes its SSE refresh behind the pending save.
       // The confirmed HTTP remote write is enough to create the final race.
-      if (stage !== 'commit') await until(s => s.revision === changed.revision, '远端广播')
+      if (held !== 'commit') await until(s => s.revision === changed.revision, '远端广播')
       await release()
       const finished = await until(s => !s.clipboardBusy && !s.submitting && (action === 'copy' || related ? related ? Boolean(s.lastError) : true : s.revision !== changed.revision), '剪贴板完成')
       const saved = await read()
@@ -150,25 +154,36 @@ export async function resourceConflictsSmoke(window, output, probe, origin) {
       if (action === 'copy') check(finished.privateClipboard.writes === (related ? 0 : 1), '复制拒绝后仍输出内容')
       await remember(label, { commits: action === 'copy' ? 0 : 1, undoRedo: !related && action !== 'copy', privateEvent: true })
     }
-    at('cut-private-write-failed')
-    await load(); const before = await read()
-    await arm('write', true); await clipboard('cut'); await paused('write'); await release()
-    await until(s => !s.clipboardBusy && Boolean(s.lastError), '私有写失败')
-    check(commits().length === 0, '写剪贴板失败仍发送了删除'); assert.deepEqual(await read(), before)
-    await remember('cut-private-write-failed', { commits: 0, originalRetained: true })
+    if (stage('cut-private-write-failed')) {
+      at('cut-private-write-failed')
+      await load()
+      const before = await read()
+      await arm('write', true)
+      await clipboard('cut')
+      await paused('write')
+      await release()
+      await until(s => !s.clipboardBusy && Boolean(s.lastError), '私有写失败')
+      check(commits().length === 0, '写剪贴板失败仍发送了删除')
+      assert.deepEqual(await read(), before)
+      await remember('cut-private-write-failed', { commits: 0, originalRetained: true })
+    }
 
     for (const kind of ['image', 'video']) for (const replace of [false, true]) for (const mode of ['unrelated', 'upload-related', 'commit-related', 'lost-receipt']) {
       const label = `${kind}-${replace ? 'replace' : 'insert'}-${mode}`
+      if (!stage(label)) continue
       at(label)
       await load(kind)
-      const beforeFiles = await files(), related = mode.endsWith('-related'), lost = mode === 'lost-receipt', stage = mode === 'upload-related' ? 'upload' : 'commit'
-      await arm(stage, lost); await privateFile(kind, replace); await paused(stage)
+      const beforeFiles = await files(), related = mode.endsWith('-related'), lost = mode === 'lost-receipt'
+      const held = mode === 'upload-related' ? 'upload' : 'commit'
+      await arm(held, lost)
+      await privateFile(kind, replace)
+      await paused(held)
       const id = related ? replace ? targetId : pageId : otherId
       const changes = related && !replace ? { name: `Changed page: ${mode}` } : { x: 456 }
       const prior = (await read()).snapshot.store[id]
       const changed = await remote([{ type: 'update', id, changes }])
       check(Object.keys(changes).some(key => prior[key] !== changed.snapshot.store[id][key]), '远端竞态必须实际改变目标字段')
-      if (stage !== 'commit') await until(s => s.revision === changed.revision, '媒体准备期间远端广播')
+      if (held !== 'commit') await until(s => s.revision === changed.revision, '媒体准备期间远端广播')
       await release()
       const finished = await until(async s => !s.submitting && (related ? await evaluate("document.querySelector('#status').textContent.includes('变化')") : s.revision !== changed.revision) && (!lost || s.lastError?.message.includes('synthetic commit receipt lost')), '媒体完成')
       const saved = await read()

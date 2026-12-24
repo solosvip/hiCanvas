@@ -3,9 +3,10 @@ import Foundation
 /// What the board's page may ask the shell through `window.hiCanvasDesktop`, as Electron's preload
 /// gave it (the same names and answers): the computer's languages, given with
 /// the bridge; the Skill's state, a folder chosen again and its instruction copied; the page's
-/// 界面语言. Each call goes to the helper, by the method `calls` names for it; two Electron's had no
-/// need of the shell answers itself: `paste` (PasteGate) and `print`, the page's print port's sheet
-/// printed from a page of the shell's own (#644), as the system's WebKit hears nothing of a frame's print().
+/// 界面语言. Each call goes to the helper, by the method `calls` names for it; three Electron's had no
+/// need of the shell answers itself: `paste` (PasteGate), `asPressed` (`pressed`), and `print`, the
+/// page's print port's sheet printed from a page of the shell's own (#644), as the system's WebKit hears
+/// nothing of a frame's print().
 public enum PageBridge {
   public struct Call: Equatable, Sendable {
     public let method: String
@@ -24,7 +25,8 @@ public enum PageBridge {
   public static let calls: [String: Call] = [
     "skillStatus": Call(method: "skill.status", sendsValue: false), "chooseSkillDirectory": Call(method: "skill.choose", sendsValue: false),
     "copySkillPrompt": Call(method: "skill.copy", sendsValue: false), "setLanguage": Call(method: "language", sendsValue: true),
-    "paste": Call(method: "paste", sendsValue: false, byShell: true), "print": Call(method: "print", sendsValue: true, byShell: true),
+    "paste": Call(method: "paste", sendsValue: false, byShell: true), "asPressed": Call(method: "asPressed", sendsValue: false, byShell: true),
+    "print": Call(method: "print", sendsValue: true, byShell: true),
   ]
 
   /// The page's own 粘贴, from its menus (#635). WebKit gives a page what is on the clipboard only in
@@ -49,6 +51,12 @@ public enum PageBridge {
       return time - pressed <= Self.within
     }
   }
+
+  /// Run in the page when it asks for `asPressed` (src/new-editor/as-pressed.js): what WebKit lets a page do as the
+  /// person's input only, a copy, it refuses soon after the key, and a script of the shell's counts as such
+  /// input (#835). The page does then what it has ready. It learns nothing by it that it could not read before: a
+  /// paste stays behind its gate.
+  public static let pressed = "window.dispatchEvent(new Event('hicanvas-pressed'))"
 
   /// Only the board's own page, as Electron allowed it: the main frame of the board's window, on the
   /// origin of the board's service. A frame inside it, or any other page, is refused.
@@ -80,9 +88,22 @@ public enum PageBridge {
           copySkillPrompt: () => call('copySkillPrompt'),
           setLanguage: language => call('setLanguage', language),
           paste: () => call('paste'),
+          asPressed: () => call('asPressed'),
           print: sheet => call('print', sheet),
         }) })
       })()
       """
+  }
+}
+
+/// What the page asks before it is left (save-guard.js, #907), in its own words and its two buttons';
+/// none when it saved and has nothing to ask, or answered anything else.
+public struct LeaveQuestion: Equatable, Sendable {
+  public let message: String, leave: String, stay: String
+
+  public init?(_ answer: Any?) {
+    guard let said = answer as? [String: Any], let message = said["message"] as? String,
+      let leave = said["leave"] as? String, let stay = said["stay"] as? String else { return nil }
+    (self.message, self.leave, self.stay) = (message, leave, stay)
   }
 }

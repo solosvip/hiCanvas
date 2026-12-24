@@ -9,6 +9,10 @@ import { centre, pointerSteps, still } from './steps.mjs'
 // there that opens something is opened, with its submenus, and the right-click menu too. Then the
 // slides shown, and the keyboard shortcuts. english-walk.mjs reads the page after each step.
 export const narrowWidths = [1000, 820, 620, 560]
+// Each of those starts from the board as it was opened, so a width goes in pieces: everything chosen is the first
+// round, each kind of thing one, and the slides shown with the shortcuts the last; a piece takes every so many-th.
+export const narrowPieces = 6
+export const roundsOf = (rounds, piece, pieces = narrowPieces) => rounds.filter((_, index) => index % pieces === piece - 1)
 
 // The board: the three shapes (readings-boards.mjs), and a picture, a video, a web page, a film and
 // the slide sets (slides-toolbar-scenario.mjs), none over another.
@@ -40,7 +44,7 @@ const pressAt = id => `(set => {
   return title ? [r.x + 8, r.y + r.height / 2] : [r.x + r.width / 2, r.y + r.height / 2]
 })(${id === 'shape:probe-slides'})`
 
-export async function walkNarrow(walk, driver, { theme }) {
+export const walkNarrow = piece => async (walk, driver, { theme }) => {
   const steps = pointerSteps(walk.driver, { key: 150, letter: 150 })
   const press = async point => {
     await walk.driver.click(...point)
@@ -78,43 +82,44 @@ export async function walkNarrow(walk, driver, { theme }) {
       await shut()
     }
   }
-  await steps.start(theme, aside)
-  await walk.driver.key('a', 'KeyA', 4, { vk: 65 })
-  await still(driver)
-  await openEach()
-  for (const id of await driver.run(things)) {
+  const everything = async () => {
+    await walk.driver.key('a', 'KeyA', 4, { vk: 65 })
+    await still(driver)
+    await openEach()
+  }
+  const thing = id => async () => {
     await steps.key('Escape')
     await view('1')
     const point = await driver.run(pressAt(id))
-    if (!point) continue
+    if (!point) return
     await press(point)
     await view('2')
     await walk.look(`选中 ${id}`, { picture: true })
     await openEach()
     const at = await driver.run(pressAt(id))
-    if (!at) continue
+    if (!at) return
     await steps.rightClick(at)
     await walk.look(`${id} 的右键菜单`, { picture: true })
     await openSubmenus(`${id} 右键`)
     await shut()
   }
-  // The slides shown, from their set's toolbar.
-  await steps.key('Escape')
-  await view('1')
-  const set = await driver.run(pressAt('shape:probe-slides'))
-  if (set) {
-    await press(set)
-    const present = await driver.run(boxOf('[data-testid="tool.cowart-slides-present"]'))
-    if (present) {
-      await press(centre(present))
-      await walk.look('幻灯片演示', { picture: true })
-      await steps.key('Escape')
-      await still(driver)
+  // The slides shown, from their set's toolbar; then the keyboard shortcuts, from the main menu.
+  const shown = async () => {
+    await steps.key('Escape')
+    await view('1')
+    const set = await driver.run(pressAt('shape:probe-slides'))
+    if (set) {
+      await press(set)
+      const present = await driver.run(boxOf('[data-testid="tool.cowart-slides-present"]'))
+      if (present) {
+        await press(centre(present))
+        await walk.look('幻灯片演示', { picture: true })
+        await steps.key('Escape')
+        await still(driver)
+      }
     }
-  }
-  // The keyboard shortcuts, from the main menu.
-  const menu = await driver.run(boxOf('[data-testid="main-menu.button"]'))
-  if (menu) {
+    const menu = await driver.run(boxOf('[data-testid="main-menu.button"]'))
+    if (!menu) return
     await press(centre(menu))
     const row = await driver.run(boxOf('[data-testid="main-menu.keyboard-shortcuts-button"]'))
     if (row) {
@@ -123,4 +128,7 @@ export async function walkNarrow(walk, driver, { theme }) {
     }
     await shut()
   }
+  await steps.start(theme, aside)
+  const rounds = [everything, ...(await driver.run(things)).map(thing), shown]
+  for (const round of roundsOf(rounds, piece)) await round()
 }

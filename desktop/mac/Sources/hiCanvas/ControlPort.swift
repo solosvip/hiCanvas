@@ -53,9 +53,10 @@ import WebKit
   }
 
   /// Done as an event's work is, from the run loop: quitting waits for the board to be saved in a run
-  /// loop of its own, where work on the main queue (as a request's) would wait for it in turn.
-  static func fromRunLoop(_ work: @escaping @MainActor () -> Void) {
-    RunLoop.main.perform { MainActor.assumeIsolated(work) }
+  /// loop of its own, where work on the main queue (as a request's) would wait for it in turn. Work
+  /// that must be done while it waits (a press on what it asks, #907) takes the common modes.
+  static func fromRunLoop(in modes: [RunLoop.Mode] = [.default], _ work: @escaping @MainActor () -> Void) {
+    RunLoop.main.perform(inModes: modes) { MainActor.assumeIsolated(work) }
   }
 
   /// A failure the shell would have shown in a dialog of its own.
@@ -93,6 +94,9 @@ import WebKit
       guard let script = params["script"] as? String else { throw HelperError("evaluate needs a script.") }
       return try await webView(params).callAsyncJavaScript(script, arguments: params["args"] as? [String: Any] ?? [:], contentWorld: .page)
     case "snapshot": return try await snapshot(webView(params))
+    // For a check that reads the window as the screen has it (tools/renderer-preview/shell-sharp-check.mjs), which a
+    // clear window does not show. Asked for in the cloud only, where nobody sits at the screen.
+    case "window.showOpaque": try window(params).alphaValue = 1
     case "menu": return NSApp.mainMenu.map(tree) ?? []
     case "menu.perform": try performMenu(params["path"] as? [String] ?? [])
     case "close":

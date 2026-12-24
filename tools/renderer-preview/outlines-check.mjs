@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { startRendererPreview } from '../renderer-preview.mjs'
 import { partFolder } from './native-part.mjs'
-import { runWebKitSuite } from './webkit-suite.mjs'
+import { runWebKitSuite } from './webkit-process.mjs'
 
 // Outlines, hints and cropping read back off the canvas, in WebKit on a Mac (#622): the system draws
 // there, so its pixels are the ones the user sees in the shell (accepted on 2026-12-16, #623).

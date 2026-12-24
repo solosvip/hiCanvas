@@ -18,13 +18,14 @@ export async function board(t, { commands = boxes, ...options } = {}) {
     promise.catch(() => {})
     held = { promise, open, refuse }
   }
-  // Until nothing is kept and nothing is on its way.
-  const done = async () => {
-    for (let n = 0; n < 20 || f.interaction.isHolding() && n < 2000; n++) { await f.session.whenIdle(); await turn() }
+  // Until nothing is kept and nothing is on its way, or for `most` turns: what is kept while a key or a button is
+  // down stays so until it is let go.
+  const done = async (most = 2000) => {
+    for (let n = 0; n < 20 || f.interaction.isHolding() && n < most; n++) { await f.session.whenIdle(); await turn() }
   }
   // What was sent gets to the gate first: a step is handed to the service a moment after it is asked.
-  const release = async how => { await turn(); const last = held; held = null; last[how](); await done() }
-  const open = () => release('open'), refuse = () => release('refuse')
+  const release = async (how, most) => { await turn(); const last = held; held = null; last[how](); await done(most) }
+  const open = most => release('open', most), refuse = () => release('refuse')
   // The held reply let go without waiting for what follows.
   const letGo = async () => { await turn(); const last = held; held = null; last.open() }
   t.after(() => { held?.open(); f.close() })

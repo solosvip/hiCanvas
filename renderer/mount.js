@@ -4,7 +4,7 @@ import { flushSync } from 'react-dom'
 import { atom } from '@tldraw/state'
 import { checkedCamera } from './geometry.js'
 import { createScene } from './scene.js'
-import { CanvasWorld } from './world.js'
+import { CanvasWorld, drawOnceMore } from './world.js'
 import { CanvasOverlays, checkedOverlays } from './overlays.js'
 import { CanvasGrid } from './grid.js'
 import { CanvasOutlines } from './outlines.js'
@@ -13,7 +13,9 @@ import { textEditingStyle } from './text-editing-style.js'
 import { textToolbarStyle } from './text-toolbar-style.js'
 import { filmBarStyle } from './film-bar-style.js'
 import { createEraserPreview } from './eraser-preview.js'
+import { createPictureScale } from './picture-scale.js'
 import { ShapeLinks, createShapeLinkState, shapeLinkHitSize } from './shape-links.js'
+import { createSharpPages } from './sharp-pages.js'
 import { checkedTheme } from './palette.js'
 import { ThemeProvider } from './theme.js'
 import { TextOutline, nextOutlineBoard } from './text-outline.js'
@@ -50,10 +52,13 @@ export function mountCanvasRenderer(element, {
   scene.embedInteraction = atom('renderer embed interaction', null)
   scene.heldEmbeds = atom('renderer held embeds', Object.freeze([]))
   scene.onEmbedInput = onEmbedInput
+  const sharpPages = scene.sharpPages = createSharpPages(element.ownerDocument.defaultView, () => view.get().z, drawOnceMore)
   scene.eraserPreview = eraserPreview
   const textView = createTextEditingView(element, store, textEditing, theme, language)
   scene.loadGeneratedFrame = loadGeneratedFrame
   scene.reduceMotion = atom('renderer image motion', reduceMotion)
+  const pictures = createPictureScale(view, element.ownerDocument.defaultView)
+  scene.pictureScale = pictures.scale
   let active = true, editingDescription = null
   function setFocusedGroup(items) {
     const next = items.find(item => item.kind === 'focused-group') || null, { id, bounds } = scene.focusedGroup.get() || {}
@@ -62,11 +67,12 @@ export function mountCanvasRenderer(element, {
   const unmount = () => {
     if (!active) return
     active = false
+    sharpPages.stop()
     try { textView.dispose() }
     finally {
       try { flushSync(() => root.unmount()) }
       finally {
-        try { scene.eraserPreview.dispose(); scene.dispose() }
+        try { pictures.dispose(); scene.eraserPreview.dispose(); scene.dispose() }
         finally { host.remove(); delete element.dataset.canvasTheme; element.style.removeProperty('cursor') }
       }
     }
@@ -78,14 +84,22 @@ export function mountCanvasRenderer(element, {
     createElement(CanvasGrid, { camera: view, overlays }),
     createElement(ThemeProvider, { theme: paints }, createElement(CanvasWorld, { scene, camera: view })),
     createElement(CanvasOutlines, { scene, camera: view, overlays, theme: paints }),
-    createElement(CanvasOverlays, { camera: view, overlays, reduceMotion: scene.reduceMotion }),
+    createElement(CanvasOverlays, { camera: view, overlays, reduceMotion: scene.reduceMotion, pictureScale: scene.pictureScale }),
     createElement(ShapeLinks, { camera: view, links: links.state }))))) }
   catch (error) { unmount(); throw error }
   const assertActive = () => { if (!active) throw renderFault('renderer', 'The renderer has been unmounted.') }
   let cursor = null
   return Object.freeze({
     getCamera() { assertActive(); return { ...view.get() } },
-    setCamera(value) { assertActive(); const next = checkedCamera(value), previous = view.get(); if (next.x !== previous.x || next.y !== previous.y || next.z !== previous.z) view.set(next); if (editingDescription) textView.update(editingDescription, view.get()) },
+    setCamera(value) {
+      assertActive()
+      const next = checkedCamera(value), previous = view.get()
+      if (next.x !== previous.x || next.y !== previous.y || next.z !== previous.z) {
+        view.set(next)
+        sharpPages.moved()
+      }
+      if (editingDescription) textView.update(editingDescription, view.get())
+    },
     setTextEditing(value) {
       assertActive()
       if (value && typeof textEditing?.onChange !== 'function') throw renderFault('renderer', 'The text view needs the host’s draft callback.')

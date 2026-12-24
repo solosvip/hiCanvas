@@ -1,3 +1,4 @@
+import { onLinux } from './on-linux.js'
 import { grown, paintsOutside } from './paint-extent.js'
 
 let active
@@ -59,11 +60,21 @@ export function beginClipPixelProbe({ overflowProbe = true } = {}) {
     }
     const targets = [...new Set([...semiNodes, ...opaqueNodes])]
     if (targets.some(node => node.hasAttribute('data-clip-pixel-mask'))) throw new Error('裁剪掩码属性已被占用')
-    const style = document.createElement('style')
+    const style = document.createElement('style'), ground = document.createElement('style')
     const transform = world.attributeStyleMap.get('transform')
     if (!transform?.toMatrix) throw new Error('裁剪像素检查需要CSS Typed OM保留相机精度')
-    active = { world, transform, svgs, clips: svgs.map(svg => svg.style.clipPath), semiNodes, opaqueNodes, targets, style, probe, camera: window.__HICANVAS_RENDERER_PREVIEW__.getCamera() }
-    return { viewport: { width: innerWidth, height: innerHeight }, geoCount: svgs.length, semiShapes, opaqueBoxes, probe: probe && { x: 20.5, y: innerHeight / 2 + 5.5, htmlY: innerHeight / 2 - 13.5, id: 'shape:clip-mask-semi-probe' } }
+    const clips = svgs.map(svg => svg.style.clipPath), camera = window.__HICANVAS_RENDERER_PREVIEW__.getCamera()
+    // The strokes of a hatched fill: on Linux WebKit keeps a picture of them, made for whichever part of the page it paints
+    // first, and painted again they stand elsewhere (#893). Of such a fill only the ground is compared there.
+    if (onLinux()) {
+      ground.textContent = 'svg pattern path { display: none }'
+      document.head.append(ground)
+    }
+    active = { world, transform, svgs, clips, semiNodes, opaqueNodes, targets, style, ground, probe, camera }
+    const rasters = document.querySelectorAll('[data-renderer-world] :is(img, image, video, canvas, iframe)').length
+    const viewport = { width: innerWidth, height: innerHeight }
+    return { viewport, geoCount: svgs.length, rasters, semiShapes, opaqueBoxes,
+      probe: probe && { x: 20.5, y: innerHeight / 2 + 5.5, htmlY: innerHeight / 2 - 13.5, id: 'shape:clip-mask-semi-probe' } }
   } catch (error) { probe?.remove(); throw error }
 }
 
@@ -86,6 +97,7 @@ export function endClipPixelProbe() {
   const state = active
   active = undefined
   state.style.remove()
+  state.ground.remove()
   state.probe?.remove()
   for (const node of state.targets) node.removeAttribute('data-clip-pixel-mask')
   state.world.attributeStyleMap.set('transform', state.transform)

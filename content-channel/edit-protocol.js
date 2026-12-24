@@ -14,12 +14,14 @@ export const CONTENT_DEFAULT_MARK='data-hicanvas-default'
 // at. Written out whole: put together at load, it would go into every exported slide set's player too.
 const ours =
   /\.hicanvas-channel|data-(?:cowart-dom-editor|hicanvas-capture)-|data-hicanvas-default|cowart-dom-editor-style|[a-f0-9]{48}\.localhost|blob:|\0/i
+// The font names the host shows in place of the page's (#848).
+const ourFonts = /hicanvas-no-apple-system|hicanvas-(?:system|chinese|ui|sans),/i
 
 export function cleanEditHtml(html,instance=''){
   if(typeof html!=='string'||!html.trim()||html.length>MAX_EDIT_HTML_BYTES||new TextEncoder().encode(html).byteLength>MAX_EDIT_HTML_BYTES)return false
   // Reject leftovers at the receiving boundary too: the child is untrusted.
   // This is a persistence invariant, not a script/content sanitizer.
-  return !ours.test(html)&&(!instance||!html.includes(instance))
+  return !ours.test(html)&&!ourFonts.test(html)&&(!instance||!html.includes(instance))
 }
 export function validEditState(value){
   return exact(value,['revision','savedRevision','dirty'])&&editRevision(value.revision)&&editRevision(value.savedRevision)&&value.savedRevision<=value.revision&&value.dirty===(value.revision>value.savedRevision)

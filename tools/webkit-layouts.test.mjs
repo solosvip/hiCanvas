@@ -36,3 +36,18 @@ test('数排版：开始以后才数，读数照 Chromium 的 Performance.getMet
   await timeline.start()
   assert.equal((await timeline.metrics()).metrics[0].value, 1, '停了以后的不数')
 })
+
+test('数排版：上一段的记录晚到，不算到下一段头上；一直在排的页面最多等到上限（#871）', async () => {
+  const session = Object.assign(new EventEmitter(), { send: async () => {} }), layout = { type: 'Layout', startTime: 1, endTime: 2 }
+  const timeline = layoutTimeline(session, { evaluate: async () => {} })
+  await timeline.start()
+  const count = async options => (await timeline.metrics(options)).metrics[0].value
+  setTimeout(() => session.emit('Timeline.eventRecorded', { record: layout }), 20)
+  setTimeout(() => session.emit('Timeline.eventRecorded', { record: layout }), 75)
+  const before = await count()
+  assert.equal(before, 2)
+  assert.equal(await count() - before, 0)
+  const laying = setInterval(() => session.emit('Timeline.eventRecorded', { record: layout }), 10), begun = Date.now()
+  try { assert.ok(await count({ most: 200 }) > 2) } finally { clearInterval(laying) }
+  assert.ok(Date.now() - begun < 1000)
+})

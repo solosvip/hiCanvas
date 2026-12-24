@@ -4,11 +4,12 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createHash } from 'node:crypto'
 import assert from 'node:assert/strict'
+import { partFolder } from './native-part.mjs'
 import { startInteractionPreview } from './service.mjs'
 import { runWebKitProcess } from './webkit-process.mjs'
 
 // In WebKit (#622): control-clipboard-smoke.mjs runs in a Node process of its own.
-const root = fileURLToPath(new URL('../../', import.meta.url)), base = join(root, '.scratch/control-clipboard-smoke')
+const root = fileURLToPath(new URL('../../', import.meta.url)), base = partFolder(join(root, '.scratch/control-clipboard-smoke'))
 await mkdir(base, { recursive: true })
 const output = await mkdtemp(join(base, 'run-')), result = join(output, 'result.json')
 async function sourceFingerprint() {
@@ -43,7 +44,8 @@ try {
   assert.equal(report.pid, childPid); assert.equal(report.fingerprint, fingerprint)
   assert.equal(await sourceFingerprint(), fingerprint, '原生检查期间源码发生变化。')
   assert.equal(code, 0, `控件剪贴板原生检查失败，见 ${result}`)
-  assert.equal(report.ok, true); assert.equal(report.samples.length, 16)
+  // All the stages there are; each that this share took left its sample.
+  assert.equal(report.ok, true); assert.equal(report.stages.asked, 16); assert.equal(report.samples.length, report.stages.ran)
   assert.deepEqual(report.errors, []); assert.deepEqual(report.violations, [])
 } finally { await cleanup() }
 stop.signal.throwIfAborted()

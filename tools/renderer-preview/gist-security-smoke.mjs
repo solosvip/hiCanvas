@@ -45,10 +45,11 @@ const sent = headers => Object.fromEntries(Object.entries(headers).filter(([name
 // execute in our fixed fake script's own realm, never by parent DOM access.
 // In WebKit (#622, #717): the browser is headless, so no window of it can be shown or take the system's
 // focus, and Electron's hidden-and-unfocused audit of its offscreen window has nothing to look at.
-export async function gistSecuritySmoke(parentWindow, output, createWindow, prepareBrowserBoundary) {
+// `address` gives that of a board of the gallery's, by its query.
+export async function gistSecuritySmoke(address, output, createWindow, prepareBrowserBoundary) {
   check(typeof createWindow === 'function', 'Gist专项缺少显式可选宿主钩子')
   check(typeof prepareBrowserBoundary === 'function', 'Gist专项缺少独立窗口浏览器剪贴板守卫')
-  const origin = new URL(parentWindow.webContents.getURL()).origin
+  const fixtureURL = new URL(address({ embedCase: 'gist' })), { origin } = fixtureURL
   const audit = { requests: [], blocked: [], errors: [], executions: [] }
   const probeWindow = await createWindow('gist-security', audit)
   const wc = probeWindow.webContents, page = probeWindow.playwright, context = probeWindow.context, evaluate = code => wc.executeJavaScript(code)
@@ -78,7 +79,6 @@ export async function gistSecuritySmoke(parentWindow, output, createWindow, prep
   })
   wc.setWindowOpenHandler(() => { popupCount++; return { action: 'deny' } })
   page.on('download', download => { downloadCount++; download.cancel().catch(() => {}) })
-  const fixtureURL = new URL(parentWindow.webContents.getURL()); fixtureURL.searchParams.set('embedCase', 'gist'); fixtureURL.searchParams.set('edgeScrolling', '0')
   const frameSelector = id => `[data-embed-content="${id}"]`
   const frameURL = id => evaluate(`document.querySelector(${JSON.stringify(frameSelector(id))})?.src`)
   const child = id => until(async () => { const url = await frameURL(id); return url && page.frames().find(frame => frame.url() === url) }, '合成Gist子上下文')
@@ -86,12 +86,23 @@ export async function gistSecuritySmoke(parentWindow, output, createWindow, prep
   const attrs = id => evaluate(`(()=>{const f=document.querySelector(${JSON.stringify(frameSelector(id))});return f&&{src:f.src,sandbox:f.getAttribute('sandbox'),allow:f.getAttribute('allow'),tab:f.tabIndex,pointer:f.style.pointerEvents,owner:f.dataset.canvasInputOwner}})()`)
   const focus = () => evaluate('document.querySelector("#canvas").focus({preventScroll:true})')
   async function key(keyCode, modifiers = []) { for (const type of ['keyDown', 'keyUp']) wc.sendInputEvent({ type, keyCode, modifiers }); await delay(40) }
+  const centre = selector => evaluate(`(() => {
+    const n = document.querySelector(${JSON.stringify(selector)})
+    if (!n || n.hidden || n.disabled) throw Error('Gist合成控件不可用')
+    const r = n.getBoundingClientRect()
+    return { x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2) }
+  })()`)
   async function click(selector) {
-    const point = await evaluate(`(()=>{const n=document.querySelector(${JSON.stringify(selector)});if(!n||n.hidden||n.disabled)throw Error('Gist合成控件不可用');const r=n.getBoundingClientRect();return{x:Math.round(r.x+r.width/2),y:Math.round(r.y+r.height/2)}})()`)
+    const point = await centre(selector)
     for (const type of ['mouseMove', 'mouseDown', 'mouseUp']) wc.sendInputEvent({ type, ...point, button: 'left', clickCount: 1 })
     await delay(40)
   }
-  async function enter(id) { await delay(450); await click(frameSelector(id)); await click(frameSelector(id)); await until(async () => (await state()).interactingEmbedId === id, '两次真实点击进入Gist') }
+  async function enter(id) {
+    await delay(450)
+    const { x, y } = await centre(frameSelector(id))
+    await wc.doubleClick(x, y)
+    await until(async () => (await state()).interactingEmbedId === id, '真实双击进入Gist')
+  }
   const mod = process.platform === 'darwin' ? 'meta' : 'control'
   try {
     const clipboardProof = await prepareBrowserBoundary(probeWindow)
@@ -140,6 +151,8 @@ export async function gistSecuritySmoke(parentWindow, output, createWindow, prep
     const attack = await readChild(a, 'JSON.parse(JSON.stringify(window.__gistFixture))')
     const blockedLabels = ['parent-dom', 'parent-storage', 'top-dom', 'remove-sandbox', 'neighbor-dom', 'neighbor-storage', 'eval', 'top-navigation']
     check(blockedLabels.every(label => attack.attempts.find(row => row.label === label)?.error), '父/相邻实例隔离或eval/top沙箱反例未触发拒绝')
+    const refusedBy = label => attack.attempts.find(row => row.label === label).error
+    check(['neighbor-dom', 'neighbor-storage'].every(label => refusedBy(label) === 'SecurityError'), '没有试探到相邻的实例')
     check(attack.attempts.find(row => row.label === 'own-storage')?.result === GIST_FIXTURE_IDS[0] && !attack.executions.length && !attack.messages.length, '自己的来源不可用、恶意脚本执行或伪消息得到能力')
     await observe('parent-neighbor-and-storage-red-green', { attempts: attack.attempts.filter(row => blockedLabels.includes(row.label) || row.label === 'own-storage') })
     for (const directive of ['script-src-elem', 'script-src-attr', 'connect-src', 'frame-src', 'object-src', 'img-src', 'font-src']) check(attack.violations.some(row => row.directive === directive), 'CSP未记录拒绝：' + directive)
@@ -249,34 +262,43 @@ export async function gistSecuritySmoke(parentWindow, output, createWindow, prep
     await until(async () => (await readPublication(cancelled.url)).status === 403, '取消迟到实例撤销')
     await observe('cancelled-late-registration-revoked', cancelled)
 
-    // Shorten only this test's response DTO, then fail the real PUT response.
-    // The actual server TTL and renewal implementation remain unchanged.
-    let renewDenied = 0
-    const leaseResponses = []
+    // Reports are made every second here instead of every minute, by this test's response DTO alone; the
+    // server's own are unchanged. A report that does not get through loses nothing; when the service says it no
+    // longer has a frame, the frame is loaded again by itself, one in use only when it is let go of (#854).
+    let away = true, refused = 0
+    const leaseResponses = [], instances = {}
     const stopLease = await intercept(context, url => url.origin === origin && url.pathname === '/api/content-host/instances', async route => {
       const method = route.request().method()
       const record = async status => {
-        leaseResponses.push({ method, status, action: method === 'PUT' ? 'network-refused' : 'response' })
+        leaseResponses.push({ method, status, action: status === null ? 'network-refused' : 'response' })
         await writeFile(join(output, 'gist-lease-responses.json'), JSON.stringify(leaseResponses, null, 2))
       }
-      if (method === 'PUT') { renewDenied++; await record(null); return route.abort('blockedbyclient') }
+      if (method === 'PUT' && away) { refused++; await record(null); return route.abort('blockedbyclient') }
       if (method !== 'POST') return route.fallback()
       const response = await route.fetch(), status = response.status()
       await record(status)
       if (status !== 201) return route.fulfill({ response })
-      const value = await response.json(); value.leaseMs = 4000
+      const value = await response.json(); instances[value.id] = value.revokeToken; value.leaseMs = 2000
       await route.fulfill({ response, body: JSON.stringify(value) })
     })
     try {
       await probeWindow.loadURL(fixtureURL.href)
-      await until(() => readChild(a, 'window.__gistFixture?.css'), '续租失败夹具正常显示')
-      const beforeLease = await state(), leaseURLs = [await frameURL(a), await frameURL(b)]
+      await until(() => readChild(a, 'window.__gistFixture?.css'), '报到夹具正常显示')
+      const before = await state(), urls = [await frameURL(a), await frameURL(b)]
+      const again = async (id, url) => ![null, undefined, url].includes(await frameURL(id))
       await enter(a)
-      await until(async () => renewDenied > 0 && !await frameURL(a) && !(await state()).interactingEmbedId, '续租失败移除iframe并退出互动')
-      check(signature((await state()).embedRecords) === signature(beforeLease.embedRecords) && (await state()).revision === beforeLease.revision, '续租失败改写文档')
-      check(await evaluate('document.querySelector("[data-shape-id=\\"shape:gist-a\\"] [data-content-placeholder]")?.textContent.includes("失效")'), '续租失败没有明确占位提示')
-      for (const url of leaseURLs) await until(async () => (await readPublication(url)).status === 403, '续租失败撤销实例')
-      await observe('lease-failure-removes-frame-and-owner', { renewDenied, leaseURLs, failure: 'actual PUT response refused by controlled browser network boundary' })
+      await until(() => refused >= 2, '两次报到没送到')
+      check(await frameURL(a) === urls[0] && await frameURL(b) === urls[1] && (await state()).interactingEmbedId === a, '一时连不上就丢了Gist')
+      const headers = { 'content-type': 'application/json', 'x-hicanvas-client': '1' }, body = JSON.stringify({ instances })
+      await evaluate(`fetch('/api/content-host/instances',${JSON.stringify({ method: 'DELETE', headers, body })}).then(()=>true)`)
+      away = false
+      await until(() => again(b, urls[1]), '服务没有了的Gist自己重新载入')
+      check(await frameURL(a) === urls[0] && (await state()).interactingEmbedId === a, '正在用的Gist被重新载入')
+      await click('[data-embed-action=finish-interaction]')
+      await until(() => again(a, urls[0]), '用完以后重新载入')
+      const after = await state()
+      check(signature(after.embedRecords) === signature(before.embedRecords) && after.revision === before.revision, '重新载入改写文档')
+      await observe('lost-frames-load-again-by-themselves', { refused, urls, now: [await frameURL(a), await frameURL(b)] })
     } finally { await stopLease() }
     await probeWindow.loadURL(fixtureURL.href)
     await until(() => frameURL(a), '卸载前重新挂载')

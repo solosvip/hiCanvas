@@ -1,4 +1,4 @@
-// Runs in the page (dark-windows-check.mjs hands it to evaluateAll, so it names nothing outside itself).
+// Runs in the page (`look` below sends it there, so it names nothing outside itself).
 // For each window: how bright its ground is (0 black, 1 white), how many pieces of words and icons it
 // holds, and those that do not stand out enough from what they lie on.
 export function judge(windows) {
@@ -40,3 +40,7 @@ export function judge(windows) {
     return { ground: Number(bright(groundOf(window)).toFixed(3)), faint, count }
   })
 }
+
+// Finds the windows at `selector` and looks at them in one go. Found first and handed over after, a window the
+// page put another in the place of meanwhile was looked at off the page, where nothing has a ground: white (#861).
+export const look = (page, selector) => page.evaluate(`(${judge})([...document.querySelectorAll(${JSON.stringify(selector)})])`)

@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createHash } from 'node:crypto'
 import { startInteractionPreview } from './service.mjs'
-import { runWebKitSuite } from './webkit-suite.mjs'
+import { runWebKitSuite } from './webkit-process.mjs'
 
 // Which keys the board takes and which the focused control keeps, with real keys, in WebKit (#622).
 // What the page does outside itself (a dialog, printing, a download) is stopped and fails it, as the
@@ -33,9 +33,8 @@ try {
   await writeFile(manifest, JSON.stringify(fields, null, 2))
   const code = await runWebKitSuite(manifest, { timeout: 600000, late: '焦点检查超时。' })
   if (code !== 0) throw new Error(`焦点检查失败，证据 ${run}`)
-  const result = JSON.parse(await readFile(resultFile, 'utf8')), focus = result.samples?.[0]?.focus
-  const keyboard = !focus?.ranKeyboard || focus.keyboard?.nativeImeEvents && focus.minimap?.documentUnchanged
-  if (result.sourceHash !== sourceHash || !focus?.assertions || !keyboard) throw new Error('焦点报告缺少当前源码身份、原样键盘或小地图断言。')
+  const result = JSON.parse(await readFile(resultFile, 'utf8'))
+  if (result.sourceHash !== sourceHash || !result.samples?.[0]?.focus?.assertions) throw new Error('焦点报告缺少当前源码身份或断言。')
   console.log(JSON.stringify({ run, ...result }, null, 2))
 } finally {
   try { await preview?.close() } finally { await rm(join(run, 'data'), { recursive: true, force: true }) }

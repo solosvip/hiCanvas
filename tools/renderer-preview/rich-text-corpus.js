@@ -42,6 +42,9 @@ export const richWrapSamples = {
 }
 
 export const richFonts = ['draw', 'sans', 'serif', 'mono'], richAligns = ['start', 'middle', 'end']
+// What the browser probe (rich-text-probe.js) compares with the editing view: every font with every kind of object it has
+// there, each pair a stage of its own: all of them took 52 s in one (#918).
+export const richParts = richFonts.flatMap(font => (['draw', 'sans'].includes(font) ? ['text', 'geo', 'note', 'arrow'] : ['text']).map(type => [font, type]))
 export const richCases = () => richFonts.flatMap(font => [
   ...Object.entries(richSamples).flatMap(([name, richText]) => [{ font, name, richText, w: null }, { font, name, richText, w: 420 }]),
   ...Object.entries(richWrapSamples).flatMap(([name, richText]) => [140, 220].map(w => ({ font, name, richText, w }))),

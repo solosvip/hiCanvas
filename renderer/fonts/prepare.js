@@ -1,7 +1,6 @@
 import { canvasFontFaces } from './manifest.js'
 import { canvasFaceWeight, canvasFontStyle, drawSystemFaces } from '../font-families.js'
 import { prepareTextLayout } from '../text-measure.js'
-import { checkTextCalibration } from './calibration.js'
 import { renderError, saidOf } from '../words.js'
 
 const preparations = new WeakMap()
@@ -11,7 +10,7 @@ const engineOf = target => /\bChrome\//.test(target.defaultView?.navigator?.user
 
 // Call before mounting. Layout must never measure a transient system fallback
 // while the local faces are still loading. Failure is retryable per document.
-export function prepareCanvasFonts(target = globalThis.document, { onWarning } = {}) {
+export function prepareCanvasFonts(target = globalThis.document) {
   const Face = target?.defaultView?.FontFace
   if (!Face || !target.fonts?.add || !target.fonts?.delete) throw renderError('fonts.unsupported')
   if (preparations.has(target)) return preparations.get(target)
@@ -34,7 +33,6 @@ export function prepareCanvasFonts(target = globalThis.document, { onWarning } =
       const system = engine === 'webkit' ? drawSystemFaces.map(({ family, source, ...as }) => new Face(family, source, as).load().catch(() => null)) : []
       const faces = [...prepared.map(item => item.face), ...(await Promise.all(system)).filter(Boolean)]
       for (const face of faces) { target.fonts.add(face); added.push(face) }
-      if (target.createElement) checkTextCalibration(target, onWarning)
     }).catch(error => {
       for (const face of added) target.fonts.delete(face)
       preparations.delete(target)

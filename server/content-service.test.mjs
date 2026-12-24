@@ -34,7 +34,13 @@ test('启动信息始终提供内容宿主运行时端口，只有父来源可�
   const html=(await contentGet(created.body.url)).text
   assert.match(html,/^<script type="module" src="\/\.hicanvas-channel\//)
   assert.ok(html.endsWith('<h1>x</h1>'))
-  assert.equal((await on.api('/api/content-host/instances','DELETE',created.body)).status,200)
+  // A page speaks for all its frames at once: what the host does not have for it is named, and a wrong token undoes nothing.
+  const tell=(method,instances)=>on.api('/api/content-host/instances',method,{instances})
+  const {id,revokeToken}=created.body,stranger='c'.repeat(48)
+  assert.deepEqual((await tell('PUT',{[id]:revokeToken,[stranger]:revokeToken})).body,{gone:[stranger]})
+  assert.deepEqual((await tell('DELETE',{[id]:'wrong'})).body,{gone:[id]})
+  assert.equal((await contentGet(created.body.url)).status,200)
+  assert.deepEqual(await tell('DELETE',{[id]:revokeToken}),{status:200,body:{gone:[]}})
   assert.equal((await contentGet(created.body.url)).status,403)
 })
 
@@ -51,8 +57,8 @@ test('Gist HTTP只接固定发布参数，不把坏kind或额外能力降级成�
   }
   for(const body of [{kind:'unknown',html:'fallback'},{kind:null,html:'fallback'},{kind:'gist',gistId:'abc012.js'},{kind:'gist',gistId:'abc012\n'},{kind:'gist'}])assert.equal((await on.api('/api/content-host/instances','POST',body)).status,400,JSON.stringify(body))
   assert.equal((await on.api('/api/content-host/instances','POST',{kind:'gist',gistId:'abc012'},{origin:'http://attacker.localhost:1'})).status,403)
-  assert.equal((await on.api('/api/content-host/instances','PUT',{id:created.body.id,revokeToken:created.body.revokeToken})).status,200)
-  assert.equal((await on.api('/api/content-host/instances','DELETE',{id:created.body.id,revokeToken:created.body.revokeToken})).status,200)
+  const instances={[created.body.id]:created.body.revokeToken}
+  for(const method of ['PUT','DELETE'])assert.deepEqual((await on.api('/api/content-host/instances',method,{instances})).body,{gone:[]})
   assert.equal((await contentGet(created.body.url)).status,403)
 })
 test('仅发布本页授权素材及其CSS依赖，禁止越画板、路径和符号链接，直接HTML与SVG带沙箱',async t=>{
@@ -87,11 +93,11 @@ test('关闭主服务同时停止内容端口',async t=>{
 })
 
 test('离线准备接口仅接受父客户端，不给子来源读取资源',async t=>{
-  const payload={pages:[{html:'<p>合成离线页</p>'}]}
+  const payload={page:{html:'<p>合成离线页</p>'}}
   const on=await setup(t)
   for(const headers of [{origin:'http://attacker.localhost:1'},{'x-hicanvas-client':'0'}])assert.equal((await on.api('/api/content-host/slides-export','POST',payload,headers)).status,403)
   const result=await on.api('/api/content-host/slides-export','POST',payload)
-  assert.equal(result.status,200);assert.ok(result.body.pages[0].endsWith(payload.pages[0].html));assert.deepEqual(result.body.externalResources,[])
+  assert.equal(result.status,200);assert.ok(result.body.page.endsWith(payload.page.html));assert.deepEqual(result.body.externalResources,[])
 })
 
 

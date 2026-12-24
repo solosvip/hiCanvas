@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import { createHash } from 'node:crypto'
 import { setTimeout as delay } from 'node:timers/promises'
 import { pngPixels } from '../png-pixels.mjs'
+import { untilDrawn } from './wait-ready.mjs'
 
 const check = (condition, message) => { if (!condition) throw new Error(message) }
 const lock = (object, name, value) => Object.defineProperty(object, name, { value, configurable: false, writable: false })
@@ -52,7 +53,12 @@ function pageBoundary(printSandbox) {
   // unrelated uncaught error. Listeners cancel the event and report the denial.
   for (const type of ['copy', 'cut', 'paste']) document.addEventListener(type, event => { if (event.isTrusted) { event.preventDefault(); event.stopImmediatePropagation(); record(`trusted.${type}`) } }, true)
   const recorded = printSandbox && location.href === 'about:srcdoc' && window.frameElement?.getAttribute('sandbox') === printSandbox
-  for (const name of [...recorded ? [] : ['print'], 'alert', 'confirm', 'prompt', 'open', 'showOpenFilePicker', 'showSaveFilePicker', 'showDirectoryPicker', 'Worker', 'SharedWorker']) set(window, name, function () { return denied(`window.${name}`) })
+  const shut = ['alert', 'confirm', 'prompt', 'open', 'showOpenFilePicker', 'showSaveFilePicker', 'showDirectoryPicker', 'SharedWorker']
+  for (const name of recorded ? shut : ['print', ...shut]) set(window, name, function () { return denied(`window.${name}`) })
+  // The board's own workers draw (renderer/graphics-worker.js, #845) and make smaller copies of its pictures
+  // (picture-worker.js, #809). Any other is a way out of what is sealed here.
+  const OwnWorker = window.Worker, own = url => /\/renderer\/(graphics|picture)-worker\.js$/.test(new URL(url, location.href).pathname)
+  set(window, 'Worker', function (url, options) { return own(url) ? new OwnWorker(url, options) : denied('window.Worker') })
   if (typeof HTMLInputElement.prototype.showPicker === 'function') set(HTMLInputElement.prototype, 'showPicker', () => denied('file-picker'))
   document.addEventListener('click', event => {
     if (event.target?.closest?.('a[download],input[type=file]')) { event.preventDefault(); event.stopImmediatePropagation(); record('file-or-download') }
@@ -257,7 +263,7 @@ export async function copyImageSmoke(window, output, prepared, url) {
   check((await state()).commitCalls === locked.commitCalls, 'Letting the locked choice go committed')
   await record('locked-right-click')
   await window.loadURL(`${url}/?gallery=export&case=empty&edgeScrolling=0`)
-  await until(async () => (await state())?.ready, 'empty fixture')
+  await untilDrawn(evaluate)
   for (const opener of ['[data-copy-image=edit]', '#canvas']) {
     if (opener === '#canvas') await pointClick({ x: 300, y: 280 }, 'right'); else await click(opener)
     check(await evaluate('document.querySelector("[data-copy-image=open]").disabled && document.activeElement === document.querySelector(".copy-image-menu")'), 'Disabled menu did not retain keyboard focus')

@@ -98,7 +98,7 @@ test('导入沙箱时建好仓库 .scratch，干净检出里的测试可以直�
   const checkout = mkdtempSync(join(tmpdir(), 'hicanvas-clean-checkout-'))
   try {
     mkdirSync(join(checkout, 'tools'))
-    writeFileSync(join(checkout, 'tools', 'test-sandbox.mjs'), readFileSync(new URL('./test-sandbox.mjs', import.meta.url)))
+    for (const name of ['test-sandbox.mjs', 'cloud-only.mjs']) writeFileSync(join(checkout, 'tools', name), readFileSync(new URL(name, import.meta.url)))
     assert.equal(existsSync(join(checkout, '.scratch')), false)
     const probe = `await import(${JSON.stringify(new URL('file://' + join(checkout, 'tools', 'test-sandbox.mjs')).href)}); const { mkdtempSync } = await import('node:fs'); mkdtempSync(${JSON.stringify(join(checkout, '.scratch', 'probe-'))})`
     const result = spawnSync(process.execPath, ['--input-type=module', '-e', probe], { encoding: 'utf8' })

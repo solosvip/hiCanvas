@@ -5,7 +5,7 @@ import { centre, pointerSteps, still } from './steps.mjs'
 // and their picker open, a model's form added (its format's list open, then Gemini's help) and
 // edited (its key kept), the AI 接入 tab; the board menu, a board's actions, the rename, delete and
 // new board forms; 图片结果; the board menu and 图片结果 also while their lists are still loading (their
-// requests held, english-pace.mjs). english-walk.mjs reads the page after each step. The home page (no
+// requests held, page-clock.mjs). english-walk.mjs reads the page after each step. The home page (no
 // board open) is held by tools/host-dialogs-english.test.mjs.
 
 // The board: the host menu check's (a generated picture, a made-up model), and a model with its key kept.
@@ -39,10 +39,10 @@ export async function walkHost(walk, driver, { theme }) {
   }
   // Opens what `element` finds with the list it asks for (`path`) held: read as it loads, then loaded.
   const loading = async (path, element, what) => {
-    await walk.driver.run(`window.__hold(${JSON.stringify(path)})`)
+    await walk.driver.run(`window.__clock.hold(${JSON.stringify(path)})`)
     await press(element)
     await walk.look(`${what}：载入中`, { picture: true })
-    await walk.driver.run('window.__release()')
+    await walk.driver.run('window.__clock.release()')
     await still(driver)
     await walk.look(what, { picture: true })
   }

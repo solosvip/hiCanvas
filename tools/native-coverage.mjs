@@ -1,7 +1,7 @@
 // Which lines of the project's own files each native check runs (#322), so that a change
 // runs only the checks that run what it changed. A check run with recording on leaves V8
 // coverage of its Node processes (NODE_V8_COVERAGE, tools/renderer-preview/coverage-node.mjs)
-// and of its pages (tools/webkit-page.mjs pageRecord); this turns it into a record per check,
+// and of its pages (tools/page-record.mjs); this turns it into a record per check,
 // kept with the version of every file in it.
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'

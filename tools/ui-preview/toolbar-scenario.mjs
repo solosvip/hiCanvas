@@ -72,11 +72,16 @@ async function read(driver, expression) {
 }
 const away = [1300, 300]
 
-export async function readToolbar(driver, { theme = 'light' } = {}) {
-  const r = {}, { move, key, letter, start } = pointerSteps(driver)
+export async function readToolbar(driver, { theme = 'light', stage }) {
+  const r = {}, steps = pointerSteps(driver)
   const at = async name => centre(await appeared(driver, () => read(driver, `t => t.box(t.find(${JSON.stringify(name)}))`), `找不到 ${name}`))
   // The keys belong to the board: a click on an empty place, with the select tool, gives it the focus.
-  await start(theme, away)
+  await steps.start(theme, away)
+  await toolbarStages[stage].walk(r, driver, { ...steps, at }, theme)
+  return r
+}
+
+async function readBar(r, driver, { move, key, letter, at }, theme) {
   r.rest = { items: await read(driver, 't => t.items()'), ...await read(driver, 't => t.looks()'), words: await read(driver, 't => t.words()') }
   for (const name of ['handle', 'annotation', 'select', 'hand', 'more-button']) r.rest[name] = await read(driver, `t => t.look('${name}')`)
   if (theme === 'light') r.rest.icons = await read(driver, 't => t.items().map(([id]) => id === "separator" ? null : [id, t.shape(t.find(id))])')
@@ -102,7 +107,7 @@ export async function readToolbar(driver, { theme = 'light' } = {}) {
   r.open = {
     panel: await read(driver, 't => t.panel()'), more: await read(driver, "t => t.look('more-button')"), active: await read(driver, 't => t.active()'),
   }
-  if (theme === 'dark') return r
+  if (theme === 'dark') return
   r.open.keysNamed = await read(driver, 't => t.keysNamed()')
   await move(await at('note'), 900)
   r.open.hovered = await read(driver, "t => [t.look('note'), t.hint('note')]")
@@ -129,7 +134,9 @@ export async function readToolbar(driver, { theme = 'light' } = {}) {
     r.widths.push([width, await read(driver, 't => t.items()')])
   }
   await driver.cdp('Emulation.clearDeviceMetricsOverride', {}); await driver.wait(400)
+}
 
+async function readMoved(r, driver, { move, key, letter, at }) {
   // The handle by keys (after Tab, so the ring is the keyboard's), then dragged with a lock showing.
   await key('Tab')
   await read(driver, "t => t.find('handle').focus()"); await driver.wait(200)
@@ -191,8 +198,19 @@ export async function readToolbar(driver, { theme = 'light' } = {}) {
   await key('ArrowRight'); await driver.wait(80)
   r.keyWalk.push(['→', ...await read(driver, 't => [t.stop(), t.hinting()]')])
   r.narrow = await readNarrow(driver, { key, letter, at })
-  await driver.cdp('Emulation.clearDeviceMetricsOverride', {}); await driver.wait(400)
-  return r
+}
+
+export const toolbarStages = {
+  // In the light only: the old readings in the dark stop once the panel is open.
+  moved: {
+    seconds: 13, walk: readMoved, only: 'light',
+    gives: ['handleFocused', 'handleMoved', 'dragging', 'draggedFar', 'draggedBack', 'released', 'made', 'lockFor', 'keyWalk', 'narrow'],
+  },
+  bar: {
+    seconds: 5, walk: readBar,
+    gives: ['rest', 'handleHovered', 'selectHint', 'more-buttonHint', 'annotationHint', 'annotation', 'lockHovered', 'locked', 'selectAgain', 'open',
+      'picked', 'numbers', 'widths'],
+  },
 }
 
 // In a narrow window (#451), read alike in both: the quick buttons' tab standing on the bar (its

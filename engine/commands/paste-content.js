@@ -6,7 +6,7 @@ import { editError } from '../words.js'
 
 export function pasteContent(store, { content, parentId, offset = { x: 0, y: 0 } }) {
   content = validateClipboardContent(content)
-  if (content.resources.length) throw editError('clipboard.prepareFiles')
+  if (content.resources.length || content.missing) throw editError('clipboard.prepareFiles')
   if (!offset || ![offset.x, offset.y].every(Number.isFinite)) throw editError('clipboard.badOffset')
   const parent = store.get(parentId || store.allRecords().find(r => r.typeName === 'page')?.id)
   if (!parent || parent.typeName !== 'page' && !['frame', 'group'].includes(parent.type)) throw editError('clipboard.badParent')
