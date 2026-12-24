@@ -39,9 +39,9 @@ test('the page that frames an expected player is expected with it, and nothing e
 })
 
 test('读数检查分几份走：每一份几块，合起来不多不少；不分就都走，分得比块数还多明说不行（#886）', () => {
-  assert.deepEqual(shareOf('navigation', { part: 1, parts: 1 }), [{ theme: 'light' }, { theme: 'dark' }])
-  assert.deepEqual([1, 2].map(part => shareOf('navigation', { part, parts: 2 }).map(pieceName)).sort(), [['dark'], ['light']])
-  assert.throws(() => shareOf('navigation', { part: 1, parts: 3 }), /只有 2 块/)
+  assert.deepEqual(shareOf('quick-actions', { part: 1, parts: 1 }), [{ theme: 'light' }, { theme: 'dark' }])
+  assert.deepEqual([1, 2].map(part => shareOf('quick-actions', { part, parts: 2 }).map(pieceName)).sort(), [['dark'], ['light']])
+  assert.throws(() => shareOf('quick-actions', { part: 1, parts: 3 }), /只有 2 块/)
   const names = Array.from({ length: 3 }, (_, i) => shareOf('main-menu', { part: i + 1, parts: 3 }).map(pieceName)).flat()
   assert.deepEqual(names.sort(), piecesOf('main-menu').map(pieceName).sort())
   assert.equal(new Set(names).size, names.length)

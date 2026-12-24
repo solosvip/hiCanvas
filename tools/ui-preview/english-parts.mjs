@@ -31,7 +31,8 @@ export const englishTheme = id => englishParts[id]?.theme
 // Seconds each takes on GitHub's Linux with four other checks beside it, its page's opening with them, measured 2026-12-23
 // (#906); a new one counts as 15 until it is.
 const seconds = {
-  'link-dialog': 29, navigation: 29, 'narrow-1000-1': 26, 'narrow-820-2': 26, 'quick-actions': 26, 'narrow-820-1': 25, 'narrow-820-4': 25,
+  'navigation-menu': 8, 'navigation-zoom': 9, 'navigation-away': 9, 'navigation-pen': 7,
+  'link-dialog': 29, 'narrow-1000-1': 26, 'narrow-820-2': 26, 'quick-actions': 26, 'narrow-820-1': 25, 'narrow-820-4': 25,
   'slides-toolbar-notes': 24, 'narrow-820-3': 22, 'slides-show': 22, 'narrow-560-3': 21, 'narrow-620-4': 21, 'page-toolbar-annotations': 21,
   'toolbar-moved': 21, 'narrow-1000-3': 20, 'narrow-1000-4': 20, 'narrow-560-4': 20, 'narrow-620-2': 20, 'style-panel-note': 20, 'embed-dialog': 19,
   'narrow-620-3': 19, 'preferences-choices': 19, 'film-bar': 18, 'narrow-1000-2': 18, 'narrow-620-1': 18, 'style-panel-chosen': 18,
