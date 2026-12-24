@@ -30,8 +30,11 @@ test('苹方下载断网、答错时再试两次，第三次拿到就照常装�
   assert.deepEqual(f.said, ['苹方下载第 1 次没成（断网），再试。', '苹方下载第 2 次没成（状态 503），再试。'])
 })
 
-test('三次都没拿到对的字体就报下载没成，校验值不对的也算没拿到（#754）', async () => {
-  const f = server(answer(Buffer.from('cut off')), new Error('断网'), answer(Buffer.from('cut off')), answer(font))
-  await assert.rejects(downloadChecked('https://fonts.example/pingfang.zip', sum, f.options), /苹方下载没成（试了 3 次，最后一次：和记下的校验值不一致）/)
-  assert.equal(f.asked.length, 3)
+test('断了一分钟都没拿到对的字体才报下载没成，校验值不对的也算没拿到（#754、#935）', async () => {
+  const cut = answer(Buffer.from('cut off')), waited = []
+  const f = server(cut, new Error('断网'), new Error('断网'), new Error('断网'), cut, answer(font))
+  await assert.rejects(downloadChecked('https://fonts.example/pingfang.zip', sum, { ...f.options, wait: async ms => { waited.push(ms) } }),
+    /苹方下载没成（试了 5 次，最后一次：和记下的校验值不一致）/)
+  assert.equal(f.asked.length, 5)
+  assert.deepEqual(waited, [5000, 10000, 20000, 40000])
 })

@@ -30,6 +30,12 @@ export async function urlWrapSmoke(target, output, part) {
     for (const type of ['keyDown', 'keyUp']) contents.sendInputEvent({ type, keyCode, modifiers })
     await flush()
   }
+  // The editor takes the focus a frame later and puts the caret where it knows it to be: a key pressed before that is
+  // undone (#935).
+  const place = async at => {
+    await board(`place(${at})`)
+    await flush()
+  }
   const sameLines = async what => equal(await board('editorLines()'), await board('modelLines()'), `${what}：编辑框的行`)
   const open = async (words = WORDS) => {
     await board(`edit('note', ${JSON.stringify(words)})`)
@@ -51,7 +57,7 @@ export async function urlWrapSmoke(target, output, part) {
     await open()
     const first = (await board('modelLines()'))[0].length + 1
     const hints = await board('hints()'), inside = WORDS.indexOf('articles') + 4
-    await board(`place(${inside + 1})`)
+    await place(inside + 1)
     contents.insertText('x'); await flush()
     equal(await board('words()'), `${WORDS.slice(0, inside)}x${WORDS.slice(inside)}`, '在网址中间打一个字')
     await sameLines('打字以后')
@@ -61,7 +67,7 @@ export async function urlWrapSmoke(target, output, part) {
     await sameLines('撤销以后')
 
     // Composing beside a hint: at the place the second line starts.
-    await board(`place(${first})`)
+    await place(first)
     await contents.debugger.sendCommand('Input.imeSetComposition', { text: 'ni', selectionStart: 2, selectionEnd: 2 })
     await flush()
     await contents.debugger.sendCommand('Input.insertText', { text: '你' })
@@ -92,25 +98,25 @@ export async function urlWrapSmoke(target, output, part) {
     return seen
   }
   const to = first + lines[1].length + 3, steps = Array.from({ length: to - 1 }, (_, i) => i + 2)
-  await board('place(1)')
+  await place(1)
   equal((await walk('Right', [], steps.length)).map(at => at.head), steps, '右方向键一次走一个字')
   equal((await walk('Left', [], steps.length)).map(at => at.head), steps.map(at => to + 1 - at), '左方向键一次走一个字')
   const extended = await walk('Right', ['shift'], steps.length)
   equal([extended.map(at => at.anchor), extended.map(at => at.head)], [steps.map(() => 1), steps], 'Shift＋右方向键一次多选一个字')
   equal(await board('selected()'), WORDS.slice(0, steps.length), '按住 Shift 选中的字')
-  await board(`place(${first + 2})`)
+  await place(first + 2)
   await key(...editingKeys.lineEnd)
   equal((await board('selection()')).head, first + lines[1].length, '到这一行末尾')
   // Where a line ends the next one starts, and on Linux the caret there is that one's.
-  if (process.platform === 'linux') await board(`place(${first + 2})`)
+  if (process.platform === 'linux') await place(first + 2)
   await key(...editingKeys.lineStart)
   equal((await board('selection()')).head, first, '到这一行开头')
-  await board('place(3)')
+  await place(3)
   await key('Down')
   const below = (await board('selection()')).head
   check(below >= first && below <= first + lines[1].length, `下方向键没有到第二行：${below}`)
 
-  await board('place(1)')
+  await place(1)
   await key(...editingKeys.all)
   // A copy made in the page (#622): the account's real clipboard is never touched.
   const copied = await evaluate(`(() => { const data = new DataTransfer()
@@ -128,12 +134,12 @@ export async function urlWrapSmoke(target, output, part) {
     return picked
   }
   await open()
-  await board('place(1)')
+  await place(1)
   const picked = await doubled()
   // The same words in a box with no width to keep, so with no hints.
   await board(`edit('text', ${JSON.stringify(WORDS)}, { props: { autoSize: true } })`)
   equal(await board('hints()'), 0, '不限宽的文字框不该有换行提示')
-  await board('place(1)')
+  await place(1)
   equal(picked, await doubled(), '双击选中的词和没有提示时一样')
   await board('close()')
   return report
