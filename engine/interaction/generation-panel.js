@@ -8,7 +8,7 @@ import { getSlidesPages, isSlidesContainer } from '../slides-layout.js'
 // about its top left corner) and what the board says of its generation (the local service writes it),
 // and whether one is under way; a film frame's style and length too (`film`), as the old one reads them
 // (src/filmConfig.js): a style it does not know is the first, a length it cannot read 15 seconds, one
-// out of range brought into 1 to 120. `filled` where something is in the frame already. A slide set's panel
+// out of range brought into 1 to 120. `filled` where a page or film made before is in the frame. A slide set's panel
 // goes once it has a page.
 export function describeGenerationPanel({ session, read, selection, targets }) {
   const ids = read().selectedIds
@@ -24,19 +24,19 @@ export function describeGenerationPanel({ session, read, selection, targets }) {
     bounds: Object.freeze({ x: frame.x, y: frame.y, w: frame.w, h: frame.h }), rotation: frame.rotation,
     generation: typeof status === 'string' ? status : null, generating: underWay.has(status),
     ...(kind === 'film' && { film: Object.freeze(filmOptions(shape.meta)) }),
-    ...(targets.records.childIds(shape.id).length > 0 && { filled: true }),
+    ...(targets.records.childIds(shape.id).some(id => isMade(session.store.get(id))) && { filled: true }),
   })
 }
 
 // The AI frames whose generation is under way, for a look of its own over each (#963): its id and kind, its
 // name, what the board says of it, its box, turned by `rotation` about its top left corner, and the boxes of
-// what is drawn over it (`over`), which its look is to leave free.
-export function describeBeingMade({ selection, targets }, frames) {
+// what is drawn over it (`over`), in it or not, which its look is to leave free: all but what was made before.
+export function describeBeingMade({ session, selection, targets }, frames) {
   return Object.freeze(frames.flatMap(shape => {
     const status = shape.meta.hicanvasGeneration?.status, kind = underWay.has(status) && kindOf(shape), box = kind && selection.get([shape.id])
     return box ? [Object.freeze({
       id: shape.id, kind, name: shape.props.name, status, bounds: Object.freeze({ x: box.x, y: box.y, w: box.w, h: box.h }), rotation: box.rotation,
-      over: Object.freeze(targets.over(shape.id)),
+      over: Object.freeze(targets.over(shape.id, id => !isMade(session.store.get(id)))),
     })] : []
   }))
 }
@@ -75,6 +75,9 @@ function kindOf(shape) {
   if (shape.meta?.cowartAiDraftHolder !== true) return null
   return shape.meta.cowartAiFilmHolder === true ? 'film' : 'page'
 }
+
+// A web page or film: what was made for the frame it is in, and gives way to the next one made for it.
+const isMade = shape => shape?.type === 'embed'
 
 const hasPages = (session, targets, shape) =>
   getSlidesPages(shape, targets.records.childIds(shape.id).map(id => session.store.get(id)).filter(Boolean)).length > 0

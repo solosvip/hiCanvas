@@ -72,8 +72,8 @@ test('选中空的 AI 图片框：一行字、参考图、模型、比例、生�
   } finally { f.close() }
 })
 
-test('影片框带风格和秒数，网页框两样都没有；里面有东西了就是重新生成；正在做时写不了、按不了', async () => {
-  const child = { type: 'create_shape', id: 'shape:in', shapeType: 'geo', parentId: 'shape:page', x: 10, y: 10, props: { w: 50, h: 50 } }
+test('影片框带风格和秒数，网页框两样都没有；里面有做好的网页就是重新生成；正在做时写不了、按不了', async () => {
+  const child = { type: 'create_shape', id: 'shape:in', shapeType: 'embed', parentId: 'shape:page', x: 0, y: 0, props: { w: 240, h: 320, url: '' } }
   const f = await creationFixture({ commands: [frame('film', 100), frame('page', 500), child] })
   try {
     f.interaction.select('first')
@@ -98,12 +98,13 @@ test('秒数收在 1 到 120 之间，认不出的不改', () => {
   assert.deepEqual([filmSeconds('24', 15), filmSeconds('0.4', 15), filmSeconds('900', 15), filmSeconds('', 15), filmSeconds('字', 15)], [24, 1, 120, 15, 15])
 })
 
-test('压在正在做的框上面的东西，扫光让开；垫在下面的、框里的、藏起来的不算', async () => {
+test('压在正在做的框上面的东西，扫光让开；框里别人放的也让开；垫在下面的、上次做的网页不算', async () => {
   const box = (name, x, more = {}) => ({
     type: 'create_shape', id: `shape:${name}`, shapeType: 'geo', x, y: 100, props: { w: 50, h: 40 }, ...more,
   })
   const f = await creationFixture({ commands: [
-    box('below', 110), frame('image', 100, says('running')), box('in', 10, { parentId: 'shape:image' }), box('above', 200), box('beside', 700),
+    box('below', 110), frame('image', 100, says('running')), box('above', 200), box('beside', 700),
+    { type: 'create_shape', id: 'shape:old', shapeType: 'embed', parentId: 'shape:image', x: 0, y: 0, props: { w: 240, h: 320, url: '' } },
   ] })
   try {
     const [one] = f.interaction.getBeingMade()
@@ -114,6 +115,8 @@ test('压在正在做的框上面的东西，扫光让开；垫在下面的、�
     assert.equal(f.interaction.getBeingMade()[0].over.length, 1, '锁住的也让开')
     await f.session.commitCommands([{ type: 'delete', ids: ['shape:above'] }])
     assert.deepEqual(f.interaction.getBeingMade()[0].over, [])
+    await f.session.commitCommands([box('in', 10, { parentId: 'shape:image' })])
+    assert.equal(f.interaction.getBeingMade()[0].over.length, 1)
   } finally { f.close() }
 })
 
