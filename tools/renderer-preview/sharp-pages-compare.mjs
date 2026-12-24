@@ -146,8 +146,10 @@ export async function compareStaying(context, name, { before, steps = [], pinned
   for (const [i, step] of [null, ...steps].entries()) {
     if (step) {
       for (const tab of pair) await tab.evaluate(step)
-      // It is looked over anew within half a second.
+      // It is looked over anew within half a second; on a machine with much to do that comes later (#965).
       await changed.waitForTimeout(900)
+      await changed.waitForFunction(count => document.querySelectorAll('[data-hicanvas-pin]').length === count, pinned[i], { timeout: 5000 })
+        .catch(() => {})
     }
     const count = await changed.evaluate(pins)
     if (count !== pinned[i]) wrong.push(`第 ${i} 步该换 ${pinned[i]} 个，换了 ${count} 个`)
