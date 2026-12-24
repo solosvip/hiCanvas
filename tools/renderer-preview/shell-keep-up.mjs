@@ -12,7 +12,9 @@ const page = `<!doctype html><meta charset="utf-8"><style>html,body{margin:0;hei
 body{background:repeating-linear-gradient(90deg,#000 0 2px,#fff 2px 4px)}
 button{position:absolute;left:50px;top:25px;width:60px;height:40px;border:0;background:#c00}</style>
 <button></button><script>const button=document.querySelector('button')
-button.onclick=()=>{button.style.background='#00c'};addEventListener('keydown',()=>{button.style.background='#0a0'})</script>`
+// Heard before anything else does: a double click on a page of this kind goes into it to edit its words, and a press or a
+// key still reaches it there.
+for (const [type, colour] of [['pointerdown','#00c'],['keydown','#0a0']]) addEventListener(type,()=>{button.style.background=colour},true)</script>`
 const pause = ms => new Promise(done => setTimeout(done, ms))
 
 // `count` frames, the camera dragged in each: there and back every 40 of them, so that a run of whole forties ends where
