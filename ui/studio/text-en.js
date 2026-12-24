@@ -8,7 +8,7 @@ const themes = Object.freeze({ light: 'Light', dark: 'Dark', system: 'System' })
 export const studioTextEn = Object.freeze({
   dock: toolbar.name,
   tools: Object.freeze({
-    select: tools.select, hand: tools.hand, asset: tools.asset, frame: tools.frame,
+    select: tools.select, hand: tools.hand, asset: 'Add Pictures', frame: tools.frame,
     rectangle: tools.rectangle, ellipse: tools.ellipse, triangle: tools.triangle, diamond: tools.diamond, hexagon: tools.hexagon, star: tools.star,
     cloud: tools.cloud, heart: tools.heart, arrow: tools.arrow, line: tools.line,
     draw: tools.draw, highlight: tools.highlight, eraser: tools.eraser, laser: tools.laser, text: tools.text, note: tools.note,

@@ -73,7 +73,7 @@
 }
 
 .st-way small {
-  color: var(--color-ui-studio-ink-2);
+  color: var(--color-ui-studio-ink-3);
   font-size: var(--text-ui-studio-small);
   line-height: var(--leading-ui-studio-small);
 }
