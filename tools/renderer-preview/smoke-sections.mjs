@@ -7,7 +7,7 @@ import { nativePart, shareOut } from './native-part.mjs'
 export const countSections = Object.freeze({
   'count-500': [500, 'board'], 'count-500-scaling': [500, 'scaling'], 'count-500-words': [500, 'words'],
   'count-500-layout': [500, 'layout'], 'count-500-camera': [500, 'camera'], 'count-500-selection': [500, 'selection'],
-  'count-500-keys': [500, 'keys'],
+  'count-500-keys': [500, 'keys'], 'count-500-minimap': [500, 'minimap'], 'count-500-cut': [500, 'cut'],
   'count-2000': [2000, 'board'],
   'count-5000': [5000, 'board'], 'count-5000-still': [5000, 'still'], 'count-5000-selected': [5000, 'selected'],
   // The titles' workload mounts five thousand of its own over the preview, hidden: the preview's own board is small (#918).
