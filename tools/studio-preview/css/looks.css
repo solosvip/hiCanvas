@@ -1,0 +1,46 @@
+/* What a board looks like, small: in the list under the title and in the window of all boards. */
+.st-board-row .st-look {
+  width: var(--st-look-wide);
+  height: var(--st-look-tall);
+  border-radius: var(--radius-sm);
+}
+
+.st-look {
+  position: relative;
+  display: block;
+  flex: none;
+  overflow: hidden;
+  background: var(--st-board);
+  box-shadow: var(--st-rim-in);
+  container-type: size;
+}
+
+/* All that is on the board, as wide or as tall as the frame has room for, in the middle of it. */
+.st-look-all {
+  position: absolute;
+  inset: var(--spacing-none);
+  width: min(var(--st-look-most-wide), var(--st-look-most-tall) * var(--st-look-ratio));
+  height: min(var(--st-look-most-tall), var(--st-look-most-wide) / var(--st-look-ratio));
+  margin: auto;
+}
+
+.st-look-all > i {
+  --fill: var(--st-line-firm);
+  position: absolute;
+  display: block;
+  background-color: var(--fill);
+}
+
+.st-look-all > i[data-type="geo"] {
+  --fill: transparent;
+  border: var(--spacing-ui-pixel) solid var(--paint);
+}
+
+.st-look-all > i[data-round] {
+  border-radius: var(--radius-full);
+}
+
+.st-look-all > i[data-type="frame"] {
+  --fill: var(--st-surface);
+  box-shadow: var(--st-rim);
+}

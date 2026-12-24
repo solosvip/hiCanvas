@@ -209,7 +209,7 @@
 
 /* A picture shown small, as the ground of something. */
 .st-thumb,
-.st-look > i,
+.st-look-all > i,
 .st-chip > i,
 .st-pick-row > i {
   background-position: center;

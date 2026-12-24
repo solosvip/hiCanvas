@@ -68,8 +68,13 @@ export function Strip({ studio, board }) {
           trigger: h(
             Button,
             { label: said.zoom, size: 'small', className: 'st-zoom' },
-            `${zoom}%`,
-            glyph(ChevronDown, 14, { className: 'st-caret' }),
+            // It takes the room of the longest it can say: the strip and the dock beside it stay put.
+            h(
+              'span',
+              { className: 'st-zoom-room' },
+              h('span', null, `${zoom}%`, glyph(ChevronDown, 14, { className: 'st-caret' })),
+              h('span', { 'aria-hidden': true }, '100%', glyph(ChevronDown, 14, { className: 'st-caret' })),
+            ),
           ),
           side: 'top',
           align: 'start',

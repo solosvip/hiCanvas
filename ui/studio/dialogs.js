@@ -172,7 +172,7 @@ function Boards({ studio, board, shut }) {
                   'div',
                   null,
                   h('b', { className: 'st-cut' }, h(Name, { board: one })),
-                  h('small', null, `${one.id === board.id ? words.board.now : words.ago(one.at)} · ${said.items(shapes.length)}`),
+                  h('small', null, `${one.id === board.id ? words.board.now : words.ago(one.at)} · ${said.items(host.boards.count(one))}`),
                 ),
             h(Button, { icon: PenLine, label: said.rename, size: 'small', quiet: true, onClick: () => setNaming(one.id) }),
             h(Button, {

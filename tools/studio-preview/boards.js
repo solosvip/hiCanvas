@@ -66,6 +66,11 @@ function starting(pictures) {
   }
 }
 
+const storeOf = board => {
+  const snapshot = board.memory.snapshot()
+  return snapshot.document?.store ?? snapshot.store
+}
+
 export function createBoards({ pictures }) {
   const empty = name => ({ name, commands: [], into: {} }),
     now = Date.now()
@@ -118,9 +123,11 @@ export function createBoards({ pictures }) {
     putBack(board) {
       if (!list.get().includes(board)) list.set([board, ...list.get()].sort((a, b) => b.at - a.at))
     },
+    // How many things are on a board: every one, whether the small picture of it draws them or not.
+    count: board => Object.values(storeOf(board)).filter(record => record.typeName === 'shape').length,
     // What a board looks like, small: its pictures and blocks where they lie.
     look(board) {
-      const { store } = { store: board.memory.snapshot().document?.store ?? board.memory.snapshot().store },
+      const store = storeOf(board),
         records = Object.values(store).filter(record => record.typeName === 'shape' && record.opacity !== 0)
       const place = record => {
         let x = record.x,
