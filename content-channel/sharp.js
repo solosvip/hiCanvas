@@ -41,7 +41,7 @@ export function createSharpDrawing(host, told = () => {}) {
   const { worn, keyOf, wear, takeOff, dress, leave } = createWardrobe(document, sheet, () => { news = true })
   // Has the style of the whole page worked out now; returns the animations there are.
   const settle = () => document.getAnimations()
-  const scrolling = createScrolling(host, { worn, keyOf, wear, takeOff, dress, settle }, () => { news = true })
+  const scrolling = createScrolling(host, { worn, keyOf, wear, takeOff, dress, settle, quietly }, () => { news = true })
   // What in the page's rules, and in style attributes, asks for a layer.
   const rules = createPageRules(host, sheet, scrolling.sheet), inline = createInlineRules()
   const keyFor = ({ effect }) => keyOf(effect.target, effect.pseudoElement ?? '')
@@ -339,7 +339,7 @@ export function createSharpDrawing(host, told = () => {}) {
         if (!flat) scrolling.look(suspects)
         if (!flat || fresh.length || gone.length) quietly(() => sayAll(drawn, fresh, gone))
         // What stays is written last, when nothing else of the page is to move by what we do.
-        quietly(() => { blocked = !scrolling.write() })
+        blocked = !scrolling.write()
         if (blocked) { dirty = true; quietly(goBack) }
         // The page may have put its own list of them.
         if (!document.adoptedStyleSheets.includes(sheet)) dress()

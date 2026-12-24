@@ -20,7 +20,8 @@ const MOST = 3000
 // A box that says one of these holds what is placed in it.
 const HOLDS = ['transform', 'translate', 'rotate', 'scale', 'perspective', 'filter', 'backdropFilter', 'webkitBackdropFilter']
 
-// `outer`: the wardrobe of ./sharp.js, and `settle()` that has the style of the page worked out. `changed()`: as there.
+// `outer`: the wardrobe of ./sharp.js, `settle()` that has the style of the page worked out, and `quietly(change)` that
+// keeps what moves in place while the sheets say something else. `changed()`: as in ./worn-rules.js.
 export function createScrolling(host, outer, changed) {
   const { document } = host, root = document.documentElement, sheet = new host.CSSStyleSheet()
   const own = createWardrobe(document, sheet, changed, 'data-hicanvas-pin')
@@ -101,6 +102,25 @@ export function createScrolling(host, outer, changed) {
     outer.dress()
   }
 
+  // Writes those looked at, leaving as it is one out of sight that it cannot be done to. False where it cannot be done.
+  function writeSeen(seen) {
+    // How far the page scrolls as it is now: none of what is written here is to change it.
+    const scrolls = size()
+    let pins = seen.list, placed = []
+    while (pins.length) {
+      placed = write(pins, seen)
+      if (placed && same(size(), scrolls)) break
+      clear()
+      // One out of sight has no layer: it may stay as it is.
+      const near = pins.filter(inSight)
+      if (near.length === pins.length) { refused = seen.name; return false }
+      pins = near
+      placed = []
+    }
+    written = { name: seen.name, list: pins, left: seen.list.filter(one => !pins.includes(one)), placed, places: places(pins) }
+    return true
+  }
+
   // Writes these another way. Returns those placed by numbers of ours, each with where it is to be; null where anything
   // in them is then not as it was.
   function write(pins, { rects, looks }) {
@@ -160,21 +180,11 @@ export function createScrolling(host, outer, changed) {
       if (seen.many || seen.name === refused) { refused = seen.name; return false }
       // Once what passes in one of them is over.
       if (seen.list.some(passing)) return false
-      // How far the page scrolls as it is now: none of what is written here is to change it.
-      const scrolls = size()
-      let pins = seen.list, placed = []
-      while (pins.length) {
-        placed = write(pins, seen)
-        if (placed && same(size(), scrolls)) break
-        clear()
-        // One out of sight has no layer: it may stay as it is.
-        const near = pins.filter(inSight)
-        if (near.length === pins.length) { refused = seen.name; return false }
-        pins = near
-        placed = []
-      }
-      written = { name: seen.name, list: pins, left: seen.list.filter(one => !pins.includes(one)), placed, places: places(pins) }
-      return true
+      // Where nothing stays nothing is done to the page.
+      let done = true
+      if (seen.list.length) outer.quietly(() => { done = writeSeen(seen) })
+      else written = { name: seen.name, list: [], left: [], placed: [], places: places([]) }
+      return done
     },
     // All as the page has it.
     off() {
