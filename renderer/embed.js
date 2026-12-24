@@ -85,9 +85,10 @@ export function Embed({ shape, scene, theme }) {
   // The content channel a film's frame was bound to once it loaded, for its play bar (#510).
   const [bound, setBound] = useState(null)
   const channel = bound && bound.frame === current?.frame ? bound.channel : null
-  // Drawn at the size it shows while the board is zoomed in; not while someone is at work in it, and not yet a film.
+  // Drawn at the size it shows while the board is zoomed in, a film's too, and its play bar with it: they share a band
+  // (paint-bands.js). Not while someone is at work in it.
   const frame = useRef(null)
-  useSharpPage({ scene, channel: interacting || kind === 'film' ? null : channel, frame })
+  useSharpPage({ scene, channel: interacting ? null : channel, frame })
   useEffect(() => {
     if (gist && current?.error) scene.onEmbedInput?.({ type: 'frame-error', id: shape.id, url: shape.props.url })
   }, [gist?.gistId, current?.error, scene, shape.id, shape.props.url])

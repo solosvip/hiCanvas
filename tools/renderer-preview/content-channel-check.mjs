@@ -7,7 +7,7 @@ import { startAppPage } from '../page-server.mjs'
 import { launchWebKit, newWebKitPage } from '../webkit-page.mjs'
 import { partFolder, stages } from './native-part.mjs'
 import { pagePicturesSteps } from './page-pictures-steps.mjs'
-import { pageSharpSteps } from './page-sharp-steps.mjs'
+import { filmSharpSteps, pageSharpSteps } from './page-sharp-steps.mjs'
 import { pageSourceSteps } from './page-source-steps.mjs'
 import { pageWordsSteps } from './page-words-steps.mjs'
 
@@ -180,6 +180,7 @@ try {
   }
   if (stage('网页里的图片')) await pagePicturesSteps({ api, url, browser })
   if (stage('放大时的网页')) await pageSharpSteps({ api, url, browser })
+  if (stage('放大时的影片')) await filmSharpSteps({ api, url, browser })
   if (stage('改字存回画板上')) await pageSourceSteps({ api, url, browser })
   if (stage('改字小网页')) await pageWordsSteps({ browser })
   console.log(JSON.stringify({ output, ...stage.done() }))
