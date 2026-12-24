@@ -225,7 +225,7 @@ async function createPart(it, report) {
   const list = '[data-testid="create-menu"]', where = [900, 500]
   const twice = async ([x, y] = where) => {
     it.page.sendInputEvent({ type: 'mouseMove', x, y })
-    for (const type of ['mouseDown', 'mouseUp', 'mouseDown', 'mouseUp']) it.page.sendInputEvent({ type, x, y, button: 'left', clickCount: 1 })
+    await it.page.doubleClick(x, y)
     await it.settle()
     await there(list)
   }
@@ -256,12 +256,11 @@ async function createPart(it, report) {
     await it.settle()
     key('Escape')
     await there('[contenteditable="true"]', 0)
-    const shape = await get()
-    assert.equal(shape.type, type)
+    assert.equal((await get()).type, type)
+    // Taken away again: the next double press is at the same point.
+    it.undo()
+    await it.until(shapes, all => all.length === 3, `撤销${kind}`)
   }
-  it.undo()
-  it.undo()
-  await it.until(shapes, all => all.length === 3, '撤销便签和文字')
 
   const frame = await (await made('frame', '画框'))()
   assert.equal(frame.type, 'frame')
