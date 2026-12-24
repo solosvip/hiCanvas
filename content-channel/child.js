@@ -10,13 +10,36 @@ import {contentText} from './text.js'
 // This code runs in the content realm. It never receives a parent object or a
 // callable capability over the wire; CowartFilm and DOM stay in this realm.
 export function installContentChild(host,{instanceId,parentOrigin}){
-  let current=null,disposed=false,capturing=false
+  let current=null,disposed=false,capturing=false,drawing=null,most,held=0
   const allowConnect=createRateLimit()
+  // How it is drawn while it is shown larger than it was laid out (sharp.js), fetched when that is first asked for: with
+  // `value` things moving in it at most, nothing for as the page has it. Returns how many move, nothing where it is left
+  // as it is. For its words to be edited or a picture to be taken it is that too: hold(), until what that returns is called.
+  async function sharpen(value){
+    most=value
+    if(most!==undefined&&!drawing)try{
+      const module=await import('./sharp.js')
+      drawing??=module.createSharpDrawing(host,()=>current?.drawn())
+    }catch{/* It stays soft. */}
+    return draw()
+  }
+  function draw(){
+    if(most===undefined||held||disposed){drawing?.stop();return most===undefined?undefined:0}
+    const moving=drawing?.start(most)
+    if(moving===undefined)most=undefined
+    return moving
+  }
+  function hold(){
+    let over=false
+    held++;draw()
+    return ()=>{if(over)return;over=true;held--;draw()}
+  }
   function disconnect(){
     const session=current
     if(!session)return
-    current=null;clearTimeout(session.statusTimer);clearTimeout(session.editTimer);clearInterval(session.legacyTimer)
-    session.stopSlides?.();session.editAbort.abort();session.editController?.dispose()
+    current=null;clearTimeout(session.statusTimer);clearTimeout(session.editTimer);clearTimeout(session.drawnTimer);clearInterval(session.legacyTimer)
+    session.stopSlides?.();session.editAbort.abort();session.editController?.dispose();session.endEdit?.()
+    most=undefined;draw()
     for(const task of session.pending.values())task.abort?.abort()
     session.pending.clear();session.controller?.dispose();session.filmExport?.disposeFilmExport(host)
     try{session.port.postMessage({...session.base,type:'close'})}catch{/* Port already detached. */}
@@ -27,7 +50,11 @@ export function installContentChild(host,{instanceId,parentOrigin}){
     if(disposed||event.source!==host.parent||event.origin!==parentOrigin||!allowConnect()||messageSize(data)>MAX_MESSAGE_BYTES||!validMessage(data,instanceId)||data.type!=='connect'||event.ports?.length!==1)return
     disconnect()
     const port=event.ports[0],base={protocol:PROTOCOL_VERSION,instance:instanceId,generation:data.generation}
-    const session={port,base,pending:new Map(),statusTimer:null,editTimer:null,editAbort:new AbortController(),legacyTimer:null,lastStatusAt:-Infinity,controller:null,status:null,legacy:false,receiveLegacy:null,captures:0}
+    const session={
+      port,base,pending:new Map(),
+      statusTimer:null,editTimer:null,legacyTimer:null,lastStatusAt:-Infinity,lastDrawnAt:-Infinity,
+      editAbort:new AbortController(),controller:null,status:null,legacy:false,receiveLegacy:null,captures:0,
+    }
     current=session
     const allow=createRateLimit(),allowLegacy=createRateLimit(),allowPoll=createRateLimit(1)
     const post=message=>{if(current===session)port.postMessage({...base,...message})}
@@ -46,7 +73,22 @@ export function installContentChild(host,{instanceId,parentOrigin}){
       if(current!==session||session.editTimer!==null)return
       session.editTimer=setTimeout(()=>{session.editTimer=null;post({type:'edit-status',value:session.editState})},100)
     }
+    // Once the frame it was drawn another way in is over: only then has the engine let go of the layers it had. What
+    // begins and ends all the time is told of a few times a second: the board draws all that is around it for it.
+    session.drawn=()=>{
+      session.drawnTimer??=setTimeout(()=>{
+        session.drawnTimer=null;session.lastDrawnAt=Date.now()
+        post({type:'drawn'})
+      },Math.max(50,300-(Date.now()-session.lastDrawnAt)))
+    }
     async function editing(command,value){
+      if(command==='edit-start')session.endEdit??=hold()
+      let going=command!=='edit-stop'
+      try{return await edited(command,value)}
+      catch(error){going&&=command!=='edit-start';throw error}
+      finally{if(!going){session.endEdit?.();session.endEdit=null}}
+    }
+    async function edited(command,value){
       if(!session.editController){
         if(command!=='edit-start'&&!session.editStarting)throw contentError('edit.notStarted')
         session.editStarting ||= import('./edit.js').then(module=>module.createContentEditController(host,{instanceId,parentOrigin,onChange:publishEdit,onRequestExit:()=>post({type:'edit-exit'}),signal:session.editAbort.signal})).then(controller=>{
@@ -70,6 +112,7 @@ export function installContentChild(host,{instanceId,parentOrigin}){
       if(message.type!=='request'||session.pending.has(message.id))return
       if(largeResultCommand(message.command)){
         if(capturing){post({type:'response',id:message.id,ok:false,error:contentText.capture.busy});post({type:'capture-end',id:message.id});return}
+        const release=hold()
         capturing=true;session.captures++
         const task={abort:new AbortController()};session.pending.set(message.id,task)
         let timer,stopStep=()=>{}
@@ -101,7 +144,7 @@ export function installContentChild(host,{instanceId,parentOrigin}){
           if(current===session&&!task.abort.signal.aborted&&session.pending.get(message.id)===task)post({type:'response',id:message.id,ok:false,error:String(error.message||error).slice(0,256)})
         }).finally(()=>{
           clearTimeout(timer);stopStep();if(session.pending.get(message.id)===task)session.pending.delete(message.id)
-          capturing=false;session.captures--
+          capturing=false;session.captures--;release()
           // Retired sessions send only this receipt. No old pixels or status can
           // cross back after close; the parent keeps its memory lease until here.
           try{port.postMessage({...base,type:'capture-end',id:message.id})}catch{/* Detached. */}
@@ -113,13 +156,15 @@ export function installContentChild(host,{instanceId,parentOrigin}){
       const task={};session.pending.set(message.id,task)
       Promise.resolve().then(()=>{
         if(current!==session||session.pending.get(message.id)!==task)return
+        if(message.command==='sharp')return sharpen(message.value)
         return editCommand(message.command)?editing(message.command,message.value):session.controller?.command(message.command,message.value)
       }).then(result=>{
         if(current!==session||session.pending.get(message.id)!==task)return
         session.pending.delete(message.id)
         const failed={type:'response',id:message.id,ok:false,error:contentText.film.notReady}
         const done=result===true?{type:'response',id:message.id,ok:true,value:true}:failed
-        post(editCommand(message.command)?{type:'edit-state-result',id:message.id,value:result}:done)
+        if(message.command==='sharp')post({type:'sharp-result',id:message.id,...result!==undefined&&{value:result}})
+        else post(editCommand(message.command)?{type:'edit-state-result',id:message.id,value:result}:done)
       },error=>{
         if(current!==session||session.pending.get(message.id)!==task)return
         session.pending.delete(message.id);post({type:'response',id:message.id,ok:false,error:String(error.message||error).slice(0,256)})

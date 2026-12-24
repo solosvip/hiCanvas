@@ -9,6 +9,7 @@ import {embedRelayed} from '../content-channel/index.js'
 import {resolveEmbedUrl} from '../model/index.js'
 import { useShadow } from './card-shadow.js'
 import { FilmBar } from './film-bar.js'
+import { useSharpPage } from './sharp-pages.js'
 import { useRenderLanguage, useRenderWords, useSay } from './language.js'
 
 export function ContentPlaceholder({ shape, title, message, shadow }) {
@@ -84,6 +85,9 @@ export function Embed({ shape, scene, theme }) {
   // The content channel a film's frame was bound to once it loaded, for its play bar (#510).
   const [bound, setBound] = useState(null)
   const channel = bound && bound.frame === current?.frame ? bound.channel : null
+  // Drawn at the size it shows while the board is zoomed in; not while someone is at work in it, and not yet a film.
+  const frame = useRef(null)
+  useSharpPage({ scene, channel: interacting || kind === 'film' ? null : channel, frame })
   useEffect(() => {
     if (gist && current?.error) scene.onEmbedInput?.({ type: 'frame-error', id: shape.id, url: shape.props.url })
   }, [gist?.gistId, current?.error, scene, shape.id, shape.props.url])
@@ -100,7 +104,7 @@ export function Embed({ shape, scene, theme }) {
   // What stands for a page or a film not yet there casts no shadow, as the old one's.
   const content = current?.frame ? covered(shape, interacting, h('iframe', {
     ...EMBED_FRAME_ATTRIBUTES, 'data-embed-content': shape.id, title: words.kinds[kind], ...current.frame.attributes,
-    onLoad: event => { const { frame } = current; setBound({ frame, channel: frame.bind(event.currentTarget, film) }) },
+    ref: frame, onLoad: event => { const { frame } = current; setBound({ frame, channel: frame.bind(event.currentTarget, film) }) },
     allow: kind === 'film' ? 'autoplay' : undefined,
     // Its words edited in place (#443), it takes the pointer and the keys, as an outside page in use does.
     ...(interacting && { 'data-canvas-input-owner': 'embed' }), tabIndex: interacting ? 0 : -1,

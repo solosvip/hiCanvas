@@ -93,6 +93,35 @@ function peer(t){
   t.after(()=>{channel.dispose();connection.port.close()})
   return {channel,iframe,host,messages,reply,get connection(){return connection}}
 }
+test('放大时的画法：只收非负整数或不带值，回的是几样在动；换过画法只告诉还在听的',async t=>{
+  const remote=peer(t),told=[]
+  remote.reply({type:'ready'})
+  for(const value of [-1,1.5,Infinity,'3',{},null])await assert.rejects(remote.channel.request('sharp',value),badCommand)
+  const asked=remote.channel.request('sharp',40)
+  while(!remote.messages.some(message=>message.command==='sharp'))await flush()
+  const {id,value}=remote.messages.find(message=>message.command==='sharp')
+  assert.equal(value,40)
+  for(const wrong of [-1,'12',{},null])remote.reply({type:'sharp-result',id,value:wrong})
+  remote.reply({type:'sharp-result',id:'other',value:1})
+  remote.reply({type:'sharp-result',id,value:12})
+  assert.equal(await asked,12)
+  const off=remote.channel.subscribeDrawn(()=>told.push('换过了'))
+  remote.reply({type:'drawn',value:1})
+  remote.reply({type:'drawn'})
+  await flush();await flush()
+  assert.deepEqual(told,['换过了'])
+  off()
+  remote.reply({type:'drawn'})
+  await flush();await flush()
+  assert.deepEqual(told,['换过了'])
+})
+test('换不了画法的网页回一个空的，之后照样听命令',async t=>{
+  const {channel,api}=fixture(t)
+  assert.equal(await channel.request('sharp',5),undefined)
+  assert.equal(await channel.request('sharp'),undefined)
+  assert.equal(await channel.request('seek',.5),true)
+  assert.equal(api.currentTime,.5)
+})
 test('错误版本、旧实例和未知请求号的回复全部丢弃，合法回复只结算一次',async t=>{
   const remote=peer(t)
   remote.reply({type:'ready'})

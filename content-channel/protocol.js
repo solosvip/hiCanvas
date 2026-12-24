@@ -10,12 +10,14 @@ export const REQUEST_TIMEOUT=3000
 export const CHILD_ASSETS=Object.freeze([
   'bootstrap.js','child.js','protocol.js','film-controller.js','film-time.js','capture-protocol.js','capture.js','film-export-protocol.js','film-export.js',
   'edit-protocol.js','edit.js','slides.js','content-policy.js','offline-slides.js','words.js','text.js','text-en.js',
+  'sharp.js','flat-motion.js','page-acts.js','page-rules.js','worn-rules.js','layer-needs.js',
 ])
 
 const plain=value=>value!==null&&typeof value==='object'&&[Object.prototype,null].includes(Object.getPrototypeOf(value))
 const exact=(value,keys)=>plain(value)&&Object.keys(value).every(key=>keys.includes(key))
 const identifier=value=>typeof value==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(value)
 const finite=value=>typeof value==='number'&&Number.isFinite(value)
+const count=value=>value===undefined||Number.isSafeInteger(value)&&value>=0
 export function validCommand(command,value){
   if(['edit-start','edit-snapshot'].includes(command))return value===undefined
   if(command==='edit-stop')return value===undefined||value===false
@@ -26,6 +28,7 @@ export function validCommand(command,value){
   if(command==='film-frame')return filmFrameSize(value)!==null
   if(command==='film-audio')return validFilmAudio(value)
   if(command==='mute')return typeof value==='boolean'
+  if(command==='sharp')return count(value)
   return false
 }
 export function validStatus(value){
@@ -39,11 +42,12 @@ export function validMessage(value,instance,generation){
   if(value.protocol!==PROTOCOL_VERSION||value.instance!==instance||!identifier(value.generation)||generation!==undefined&&value.generation!==generation)return false
   const base=['protocol','instance','generation','type']
   if(value.type==='ready')return exact(value,[...base,'legacy'])&&(value.legacy===undefined||typeof value.legacy==='boolean')
-  if(['close','pause','legacy-poll','edit-exit'].includes(value.type))return exact(value,base)
+  if(['close','pause','legacy-poll','edit-exit','drawn'].includes(value.type))return exact(value,base)
   if(value.type==='legacy-status')return exact(value,[...base,'value'])&&validLegacyStatus(value.value)
   if(value.type==='connect')return exact(value,[...base,'options'])&&exact(value.options,['duration','muted','film','slides'])&&finite(value.options.duration)&&value.options.duration>0&&value.options.duration<=86400&&typeof value.options.muted==='boolean'&&typeof value.options.film==='boolean'&&(value.options.slides===undefined||typeof value.options.slides==='boolean')
   if(value.type==='request')return exact(value,[...base,'id','command','value'])&&identifier(value.id)&&validCommand(value.command,value.value)
   if(['cancel','capture-end'].includes(value.type))return exact(value,[...base,'id'])&&identifier(value.id)
+  if(value.type==='sharp-result')return exact(value,[...base,'id','value'])&&identifier(value.id)&&count(value.value)
   if(value.type==='slide-nav')return exact(value,[...base,'value'])&&['next','previous'].includes(value.value)
   if(value.type==='status')return exact(value,[...base,'value'])&&validStatus(value.value)
   if(value.type==='edit-status')return exact(value,[...base,'value'])&&validEditState(value.value)
