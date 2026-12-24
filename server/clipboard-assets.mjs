@@ -8,9 +8,14 @@ import { createClipboardContent, validateClipboardContent, MAX_CLIPBOARD_BYTES, 
 import { serviceError, serviceSaid } from './words.mjs'
 
 // Copying and pasting with the files that go along. A copy has every file its shapes and pages are shown with on the
-// board, another board's pictures too, and says which of the addresses in it had nothing there (#873). The files are in
-// it whole, so that it can be pasted when the board is gone or in another hiCanvas; when they are too much for the
-// clipboard, the pictures, films, sound and fonts are told by where and what they are, and a paste takes them from there.
+// board, another board's pictures too, and says which of the addresses in it had nothing there (#873). Small ones are in
+// it whole, so that it can be pasted when the board is gone or in another hiCanvas; larger ones, the pictures, films,
+// sound and fonts, are told by where and what they are, and a paste takes them from there.
+//
+// How much of those goes whole, all together: the user chose copies that are made and pasted at once over large pictures
+// that can be pasted on another computer (#959). A paste still takes as much as the clipboard holds: a copy an earlier
+// version made has it whole.
+const wholeBytes = 1024 * 1024
 const virtual = 'http://cowart.local'
 const limits = {
   maxFileBytes: MAX_CLIPBOARD_FILE_BYTES, maxBytes: MAX_CLIPBOARD_RESOURCE_BYTES, maxFiles: MAX_CLIPBOARD_FILES,
@@ -139,7 +144,7 @@ export function createClipboardAssets(workspace) {
 
     const words = Buffer.byteLength(JSON.stringify(content))
     if (words > MAX_CLIPBOARD_BYTES || missing.size > MAX_CLIPBOARD_FILES) throw serviceError('clipboard.tooMuch', [], 413)
-    const whole = kept.every(one => one.size <= MAX_CLIPBOARD_FILE_BYTES) && weight <= MAX_CLIPBOARD_RESOURCE_BYTES
+    const whole = sum(kept.map(one => one.size)) <= wholeBytes && weight <= MAX_CLIPBOARD_RESOURCE_BYTES
       && words + sum(kept.map(one => 4 * Math.ceil(one.size / 3) + one.url.length + one.type.length + 50)) <= MAX_CLIPBOARD_BYTES
     for (const { url, type, size, open } of kept) {
       const opened = await open()

@@ -7,6 +7,7 @@ import { atom } from '@tldraw/state'
 import { createCanvasSnapshot, createCanvasStore } from '../model/index.js'
 import { executeCanvasCommands } from '../engine/index.js'
 import { createScene } from '../renderer/scene.js'
+import { FRAMES, LOOKS, SKIP, createJudge, watchMoves } from '../renderer/keep-up.js'
 import { paintBands } from '../renderer/paint-bands.js'
 import { ThemeProvider } from '../renderer/theme.js'
 import { CanvasWorld, carried, isHeavy, manyShapes, reaches, standing } from '../renderer/world.js'
@@ -212,4 +213,79 @@ test('没有视频和网页框的画板只有一段，画法和原来一样（#8
   assert.deepEqual(bandsOf(html).map(band => band.key), ['below'])
   assert.doesNotMatch(html, /z-index|will-change|data-shape-part|data-renderer-box/)
   assert.match(html, /^<div data-renderer-held="" style="display:contents">/)
+})
+
+// So many frames that paid for a move, each as long as that.
+const told = (judge, time, count) => {
+  let held
+  for (let i = 0; i < count; i++) held = judge(time)
+  return held
+}
+
+test('跟得上的画板从头到尾不换画法；偶尔慢一两组、中间有一组快的也不换（#943）', () => {
+  const judge = createJudge()
+  assert.equal(told(judge, 17, FRAMES * 20), false)
+  for (let i = 0; i < 4; i++) {
+    assert.equal(told(judge, 40, FRAMES * (LOOKS - 1)), false, '慢的组数不够')
+    assert.equal(told(judge, 17, FRAMES), false, '中间一组快的，从头数')
+  }
+  // A few long frames in a look leave its middle one short.
+  for (let i = 0; i < LOOKS * 2; i++) {
+    told(judge, 300, 3)
+    assert.equal(told(judge, 17, FRAMES - 3), false)
+  }
+})
+
+test('连着三组超过 20 毫秒才换上；换的那几帧不算；快回来了就一直托着（#943）', () => {
+  const judge = createJudge()
+  assert.equal(told(judge, 33, FRAMES * LOOKS - 1), false)
+  assert.equal(judge(33), true, '第三组量完当场换')
+  assert.equal(told(judge, 300, SKIP), true)
+  assert.equal(told(judge, 17, FRAMES), true)
+  assert.equal(told(judge, 300, FRAMES * 10), true, '定下来以后不换回去')
+})
+
+test('换了没变快就换回来，这块画板本次打开不再试：每两帧才画一次的机器走这条（#943）', () => {
+  const judge = createJudge()
+  told(judge, 33, FRAMES * LOOKS + SKIP)
+  assert.equal(told(judge, 33, FRAMES - 1), true)
+  assert.equal(judge(33), false)
+  assert.equal(told(judge, 100, FRAMES * 10), false)
+})
+
+test('换上后快到八成以下，或者已经不超过 20 毫秒，都算变快了（#943）', () => {
+  const after = (before, held) => {
+    const judge = createJudge()
+    told(judge, before, FRAMES * LOOKS + SKIP)
+    return told(judge, held, FRAMES)
+  }
+  assert.equal(after(40, 32), true, '八成')
+  assert.equal(after(40, 33), false, '不到八成、还是慢')
+  assert.equal(after(21, 19), true, '没到八成，但不慢了')
+})
+
+test('只量画板动过之后画它的那一帧，停着的不量（#943）', () => {
+  let asked = null
+  const host = { requestAnimationFrame: tick => { asked = tick; return 1 }, cancelAnimationFrame: () => { asked = null } }
+  const frame = at => {
+    const tick = asked
+    asked = null
+    tick?.(at)
+  }
+  const paid = [], watch = watchMoves(host, time => paid.push(time))
+  watch.moved()
+  frame(100)
+  watch.moved()
+  frame(140)
+  frame(157)
+  assert.deepEqual(paid, [40, 17])
+  assert.equal(asked, null, '没再动就停下')
+  // Long after: what lies between is no frame's time.
+  watch.moved()
+  frame(900)
+  frame(917)
+  assert.deepEqual(paid, [40, 17, 17])
+  watch.moved()
+  watch.stop()
+  assert.equal(asked, null)
 })

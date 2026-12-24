@@ -48,7 +48,7 @@ async function reloadWith(it, count) {
 // The tools that make a shape: by its key and by a press, one thing drawn each way and saved.
 async function shapesPart(it, report) {
   await it.load()
-  const { key, click, taken, fromGroup, added, drag, shapes } = hands(it)
+  const { key, click, taken, fromGroup, added, drag, shapes, attribute } = hands(it)
   const made = []
   const draw = async (id, check, { words } = {}) => {
     await taken(id)
@@ -82,6 +82,8 @@ async function shapesPart(it, report) {
     await click(tool(id))
     await draw(id, type(id), options)
   }
+  // Other tools have been in hand since: the shape button still shows the last shape drawn with.
+  assert.equal(await attribute(groupButton('shape'), 'data-testid'), 'tools.arrow')
   report.made = made
   await it.picture('shapes-drawn')
   assert.equal((await shapes()).length, 3 + made.length)
@@ -94,23 +96,16 @@ async function pensPart(it, report, output) {
   await it.load()
   const { key, click, taken, fromGroup, shapes, added, drag, there, attribute } = hands(it)
   const place = () => it.place('.hicanvas-new-editor [data-shape-id="shape:a"]')
-  // Choosing: by V a press on a rectangle picks it; by the group, the same.
+  // The two of the first button, by key and by press; then a press on the edge of a hollow rectangle picks it.
   key('h')
   await taken('hand')
-  const still = await place()
-  it.press([700, 300], [[760, 330], [800, 350]])
-  await it.until(place, at => Math.abs(at[0] - still[0] - 100) <= 2 && Math.abs(at[1] - still[1] - 50) <= 2, '抓手拖动画板')
   key('v')
   await taken('select')
   await fromGroup('hand', 'hand')
   await taken('hand')
-  it.press([800, 350], [[740, 320], [700, 300]])
-  await it.until(place, at => Math.abs(at[0] - still[0]) <= 2 && Math.abs(at[1] - still[1]) <= 2, '抓手拖回来')
   await fromGroup('hand', 'select')
   await taken('select')
-  it.press(await it.centre('.hicanvas-new-editor [data-shape-id="shape:a"]'))
-  // A hollow rectangle is chosen by its edge.
-  const [left, top] = still
+  const [left, top] = await place()
   it.press([left + 1, top + 40])
   await it.until(() => it.beside('selection'), value => value?.selectedShapes?.[0]?.id === 'shape:a', '点中矩形 a')
 
@@ -176,10 +171,19 @@ async function pensPart(it, report, output) {
     assert.equal(image.type, 'image')
   }
 
-  // 1–7 press what the dock shows, from the left; 2 is the pictures'.
+  // The hand drags the board, which slides on after a quick release; nothing below needs a place on it.
+  key('h')
+  await taken('hand')
+  const still = await place()
+  it.press([700, 300], [[760, 330], [800, 350]])
+  await it.until(place, at => at[0] - still[0] >= 98 && at[1] - still[1] >= 48, '抓手拖动画板')
+
+  // 1–7 press what the dock shows, from the left: a group's button is what was last taken from it (the hand
+  // above, for the first), and 2 is the pictures'.
   const face = async name => (await attribute(groupButton(name), 'data-testid')).slice('tools.'.length)
-  const faces = [await face('shape'), await face('pen')]
-  for (const [number, id] of [['6', 'text'], ['7', 'note'], ['3', 'frame'], ['4', faces[0]], ['5', faces[1]], ['1', 'select']]) {
+  const faces = [await face('hand'), await face('shape'), await face('pen')]
+  assert.equal(faces[0], 'hand')
+  for (const [number, id] of [['6', 'text'], ['7', 'note'], ['3', 'frame'], ['4', faces[1]], ['5', faces[2]], ['1', faces[0]]]) {
     key(number)
     await taken(id)
   }
@@ -190,10 +194,10 @@ async function pensPart(it, report, output) {
   report.numbered = faces
 }
 
-// The zoom's menu, the minimap, what 专注模式 leaves.
+// The zoom's menu, the minimap, the tools left alone as the board moves, what 专注模式 leaves.
 async function viewPart(it, report) {
   await it.load()
-  const { key, click, there, attribute, taken } = hands(it)
+  const { key, click, there, attribute, move, taken } = hands(it)
   const said = () => attribute(zoomButton, 'aria-label')
   const zoom = name => it.until(said, value => value === `缩放 — ${name}`, `缩放到 ${name}`)
   const box = selector => it.run(`(r => r && [r.left, r.width])(document.querySelector('${selector}')?.getBoundingClientRect())`)
@@ -222,11 +226,7 @@ async function viewPart(it, report) {
   await there('.ui-menu')
   key('Escape')
   await there('.ui-menu', 0)
-  const [x, y] = await it.centre(zoomButton)
-  for (const clickCount of [1, 2]) {
-    it.page.sendInputEvent({ type: 'mouseDown', x, y, button: 'left', clickCount })
-    it.page.sendInputEvent({ type: 'mouseUp', x, y, button: 'left', clickCount })
-  }
+  it.page.doubleClick(...await it.centre(zoomButton), { clickCount: 2 })
   await zoom('100%')
   key('Escape')
   const [ax, ay] = await it.place('.hicanvas-new-editor [data-shape-id="shape:a"]')
@@ -251,6 +251,19 @@ async function viewPart(it, report) {
   await there('.st-map')
   await click(mapButton)
   await there('.st-map', 0)
+
+  // Zooming and moving about the board draw the percentage again and none of the tools.
+  move([600, 300])
+  await it.run(`window.__drawn = 0
+    new MutationObserver(list => { window.__drawn += list.length })
+      .observe(document.querySelector('.st-dock'), { subtree: true, childList: true, attributes: true, characterData: true })`)
+  const before = await said()
+  for (const modifiers of [['control'], []]) {
+    it.page.sendInputEvent({ type: 'mouseWheel', x: 600, y: 300, deltaX: 0, deltaY: -120, canScroll: true, modifiers })
+  }
+  await it.until(said, value => value !== before, '滚轮缩放')
+  await it.settle()
+  assert.equal(await it.run('window.__drawn'), 0, '缩放和移动画板时工具条不重画')
 
   key('.', ['meta'])
   await there('.st-dock', 0)
@@ -285,16 +298,17 @@ async function keysPart(it, report) {
   await it.until(focused, value => value === 'tools.rectangle', '焦点到形状')
   await moved(() => key('Up'), 'tools.more.rectangle')
   await moved(() => key('Right'), 'tools.more.ellipse')
-  await moved(() => key('Down'), 'tools.more.cloud')
+  // ↓ goes to the one under it: four across.
+  await moved(() => key('Down'), 'tools.more.star')
   key('Return')
   await there('.st-flyout', 0)
-  await taken('cloud')
-  await moved(() => it.run(`document.querySelector('[data-group="shape"] > button').focus()`), 'tools.cloud')
+  await taken('star')
+  await moved(() => it.run(`document.querySelector('[data-group="shape"] > button').focus()`), 'tools.star')
   await moved(() => key('Up'), 'tools.more.rectangle')
-  await moved(() => key('Escape'), 'tools.cloud')
+  await moved(() => key('Escape'), 'tools.star')
   await there('.st-flyout', 0)
   // Esc shut what had come up and nothing else: the tool in hand is still the one taken.
-  await taken('cloud')
+  await taken('star')
   await moved(() => it.run(`document.querySelector('${zoomButton}').focus()`), 'minimap.zoom-menu-button')
   key('Return')
   await there('.ui-menu-item', 5)
