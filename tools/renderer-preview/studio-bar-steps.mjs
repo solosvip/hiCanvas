@@ -110,6 +110,14 @@ async function shapesPart(it, report) {
   await became('g', one => one.opacity, 0.5, '不透明度存下')
   it.undo()
   await became('g', one => one.opacity, 1, '⌘Z 退回不透明度')
+  // The link window opens once the menu has closed, with the caret in it.
+  await from('bar.more', button('bar.link'))
+  await it.until(() => it.run('document.activeElement?.className'), name => name === 'st-field', '链接框里有光标')
+  it.page.insertText('https://example.com/a')
+  await it.settle()
+  key('Enter')
+  await became('g', prop('url'), 'https://example.com/a', '链接存下')
+  await there('.st-link', 0)
 
   // Zoomed and moved, it goes with the shape, and its buttons are not drawn again.
   await it.run(`window.__drawn = 0

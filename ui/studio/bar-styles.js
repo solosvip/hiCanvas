@@ -1,13 +1,14 @@
-import { createElement as h, Fragment } from 'react'
+import { createElement as h, Fragment, useRef } from 'react'
 import { useValue } from '@tldraw/state-react'
 import { Blend } from 'lucide-react'
 import { colorPaint } from '../../renderer/geometry.js'
 import { ArrowheadTriangle, DashDotted, DashDraw, FillNone, FillSolid } from '../../renderer/icons.js'
 import { Popover } from '../kit/index.js'
+import { useAfterClose } from '../after-close.js'
 import { styleIcons } from '../style-icons.js'
 import { alignRow, orderedChoices } from '../style-panel-model.js'
 import { styledParts } from './bar-model.js'
-import { BarMenu, line, More } from './bar-parts.js'
+import { BarMenu, line, LinkRow, More } from './bar-parts.js'
 import { useStudioText } from './language.js'
 import { Row, Rows, SubMenu } from './menu-parts.js'
 import { Button } from './parts.js'
@@ -43,7 +44,7 @@ function useStyles(interaction) {
   return JSON.parse(shown)
 }
 
-export function Styled({ interaction, type, written, run }) {
+export function Styled({ interaction, type, written, ids, run, onError }) {
   const text = useStudioText().bar
   const { styles, theme } = useStyles(interaction)
   const parts = styledParts(type, written)
@@ -70,7 +71,7 @@ export function Styled({ interaction, type, written, run }) {
     parts.spline && styles.spline && h(Fragment, null, line('spline'), pick('spline', styles.spline.choices, splineIcons, text.splines)),
     parts.arrow && h(Fragment, null, line('arrows'), h(Arrows, { styles, text, set })),
     line('more'),
-    h(Rest, { styles, parts, text, set }))
+    h(Rest, { styles, parts, text, set, interaction, id: ids[0], onError }))
 }
 
 // The dot of the colour in use, every colour where they differ, and the palette it opens.
@@ -111,17 +112,19 @@ function Arrows({ styles, text, set }) {
     rows('arrowheadStart', text.from, text.heads), rows('arrowheadEnd', text.to, text.heads), rows('arrowKind', text.path, text.paths))
 }
 
-// What the bar has no room for: every filling, where words stand up and down, the shape, how solid.
-function Rest({ styles, parts, text, set }) {
+// What the bar has no room for: every filling, where words stand up and down, the shape, how solid, the link.
+function Rest({ styles, parts, text, set, interaction, id, onError }) {
+  const opener = useRef(null), after = useAfterClose(opener, onError)
   // A list of one style's choices, under the icon of the one in use.
   const sub = (key, title, name, face = styleIcons[key]?.[styles[key]?.value] ?? styleIcons[key]?.[styles[key]?.choices[0]]) => styles[key]
     && h(SubMenu, { icon: face, label: title }, h(Rows, null, styles[key].choices.map(choice => h(Row, {
       key: choice, icon: styleIcons[key]?.[choice], label: name(choice), ticked: styles[key].value === choice, 'data-testid': `style.${key}.${choice}`,
       onPick: () => set({ [key]: choice }),
     }))))
-  return h(More, { label: text.more },
+  return h(More, { label: text.more, opener, onCloseAutoFocus: after.onCloseAutoFocus },
     parts.fill && sub('fill', text.fill, choice => text.fills[choice]),
     parts.upDown && sub('verticalAlign', text.upDown, choice => text.upDowns[choice]),
     parts.shape && sub('geo', text.shape, choice => text.shapes[choice]),
-    sub('opacity', text.opacity, value => `${value * 100}%`, Blend))
+    sub('opacity', text.opacity, value => `${value * 100}%`, Blend),
+    h(LinkRow, { interaction, id, after }))
 }
