@@ -9,8 +9,10 @@ export { normalizeBookmarkMedia } from './bookmark-media.js'
 export { PICTURE_ADDRESS } from './picture-address.js'
 
 // 界面与服务端共用的快照入口；只依赖 MIT 数据层，保留旧格式和校验行为。
+// 记录结构建一次要排一遍全部迁移，里面不放任何画板的数据：全进程共用一份，第一次建仓库时才建（#918）。
+let schema
 export function createCanvasStore() {
-  return new Store({ schema: createTLSchema(), props: { defaultName: '' } })
+  return new Store({ schema: schema ??= createTLSchema(), props: { defaultName: '' } })
 }
 
 export function createCanvasSnapshot(snapshot) {
