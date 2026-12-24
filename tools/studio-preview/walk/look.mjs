@@ -108,10 +108,19 @@ export function look() {
   for (const button of parts.filter(one => one.tagName === 'BUTTON' || /^menuitem/.test(one.getAttribute('role') ?? ''))) {
     const icon = button.querySelector(':scope > svg')
     if (!icon || !seen(icon)) continue
-    const a = middle(icon.getBoundingClientRect()),
+    const drawn = icon.getBoundingClientRect(),
+      a = middle(drawn),
       b = middle(button.getBoundingClientRect()),
       alone = !button.textContent.trim() && button.children.length === 1
-    if (Math.abs(a.y - b.y) > 0.5) found.push(`图标上下不居中 ${name(button)} 差 ${round(a.y - b.y)}`)
+    // A card with its icon over its words: the two together belong in the middle, not the icon by itself.
+    const rest = document.createRange()
+    rest.setStartAfter(icon)
+    rest.setEnd(button, button.childNodes.length)
+    const words = rest.getBoundingClientRect()
+    if (button.textContent.trim() && words.top >= drawn.bottom - 0.5) {
+      const off = (drawn.top + words.bottom) / 2 - b.y
+      if (Math.abs(off) > 0.5) found.push(`图标和字合起来上下不居中 ${name(button)} 差 ${round(off)}`)
+    } else if (Math.abs(a.y - b.y) > 0.5) found.push(`图标上下不居中 ${name(button)} 差 ${round(a.y - b.y)}`)
     if (alone && Math.abs(a.x - b.x) > 0.5) found.push(`图标左右不居中 ${name(button)} 差 ${round(a.x - b.x)}`)
   }
   const step = 1 / devicePixelRatio,
