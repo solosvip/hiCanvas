@@ -371,6 +371,10 @@ async function thingsPart(it, report) {
   it.press([900, 640])
   await there(bar, 0)
   for (const type of ['mouseDown', 'mouseUp']) it.page.sendInputEvent({ type, x: 620, y: 300, button: 'right', clickCount: 1 })
+  // The menu of the right press is put away, and the choice stays.
+  await there('[role="menu"]')
+  key('Escape')
+  await there('[role="menu"]', 0)
   await there(button('bar.unlock'))
   await it.settle()
   await it.picture('bar-locked')
