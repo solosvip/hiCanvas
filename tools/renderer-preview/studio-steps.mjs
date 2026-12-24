@@ -190,10 +190,10 @@ async function pensPart(it, report, output) {
   report.numbered = faces
 }
 
-// The zoom's menu, the minimap, what 专注模式 leaves.
+// The zoom's menu, the minimap, the tools left alone as the board moves, what 专注模式 leaves.
 async function viewPart(it, report) {
   await it.load()
-  const { key, click, there, attribute, taken } = hands(it)
+  const { key, click, there, attribute, move, taken } = hands(it)
   const said = () => attribute(zoomButton, 'aria-label')
   const zoom = name => it.until(said, value => value === `缩放 — ${name}`, `缩放到 ${name}`)
   const box = selector => it.run(`(r => r && [r.left, r.width])(document.querySelector('${selector}')?.getBoundingClientRect())`)
@@ -247,6 +247,19 @@ async function viewPart(it, report) {
   await there('.st-map')
   await click(mapButton)
   await there('.st-map', 0)
+
+  // Zooming and moving about the board draw the percentage again and none of the tools.
+  move([600, 300])
+  await it.run(`window.__drawn = 0
+    new MutationObserver(list => { window.__drawn += list.length })
+      .observe(document.querySelector('.st-dock'), { subtree: true, childList: true, attributes: true, characterData: true })`)
+  const before = await said()
+  for (const modifiers of [['control'], []]) {
+    it.page.sendInputEvent({ type: 'mouseWheel', x: 600, y: 300, deltaX: 0, deltaY: -120, canScroll: true, modifiers })
+  }
+  await it.until(said, value => value !== before, '滚轮缩放')
+  await it.settle()
+  assert.equal(await it.run('window.__drawn'), 0, '缩放和移动画板时工具条不重画')
 
   key('.', ['meta'])
   await there('.st-dock', 0)
