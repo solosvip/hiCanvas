@@ -31,18 +31,22 @@ export const englishTheme = id => englishParts[id]?.theme
 // Seconds each takes on GitHub's Linux with four other checks beside it, its page's opening with them, measured 2026-12-23
 // (#906); a new one counts as 15 until it is, as the narrow windows' pieces do.
 const seconds = {
-  'link-dialog': 29, 'quick-actions': 26, 'slides-toolbar-notes': 24, 'slides-show': 22, 'page-toolbar-annotations': 21, 'toolbar-moved': 21,
-  'style-panel-note': 20, 'embed-dialog': 19, 'preferences-choices': 19, 'film-bar': 18, 'style-panel-chosen': 18, 'page-toolbar-editing': 16,
-  'image-toolbar-words': 14, 'main-menu-emptied': 14, 'page-toolbar-web': 14, 'preferences-remembered': 14, 'style-panel-tools': 14,
-  'image-toolbar-handed': 13, 'main-menu-rows': 13, 'preferences-switches': 13, 'screen-reader': 13, 'shortcuts-dialog': 13, 'context-menu-rows': 12,
-  'page-toolbar-film': 12, 'slides-panel': 12, 'film-panel': 11, 'video-toolbar': 11, 'context-menu-locked': 10, 'main-menu-several': 10,
-  'preferences-focus': 10, 'slides-toolbar-exports': 10, 'navigation-zoom': 9, 'navigation-away': 9, 'draft-panel': 9, 'main-menu-texts': 9,
-  'toolbar-bar': 9, 'navigation-menu': 8, 'host-menu': 8, 'navigation-pen': 7,
+  'slides-show': 18, 'toolbar-moved': 17, 'preferences-remembered': 16, 'quick-actions': 16, 'narrow-620-2': 14, 'screen-reader': 14,
+  'narrow-1000-2': 13, 'narrow-1000-3': 13, 'narrow-560-1': 13, 'narrow-820-1': 13, 'narrow-820-3': 13, 'preferences-switches': 13,
+  'slides-toolbar-notes': 13, 'main-menu-rows': 12, 'narrow-1000-1': 12, 'narrow-620-1': 12, 'style-panel-chosen': 12, 'film-bar': 11,
+  'host-dialogs': 11, 'image-toolbar-crop': 11, 'narrow-560-2': 11, 'narrow-560-3': 11, 'style-panel-note': 11, 'generation-panel': 10,
+  'narrow-560-5': 10, 'narrow-620-3': 10, 'narrow-820-5': 10, 'toolbar-bar': 10, 'context-menu-menus': 9, 'embed-dialog': 9, 'film-panel': 9,
+  'main-menu-emptied': 9, 'main-menu-several': 9, 'main-menu-texts': 9, 'narrow-1000-6': 9, 'narrow-620-5': 9, 'narrow-820-4': 9, 'narrow-820-6': 9,
+  'page-toolbar-editing': 9, 'page-toolbar-web': 9, 'preferences-choices': 9, 'narrow-1000-4': 8, 'narrow-1000-5': 8, 'narrow-560-4': 8,
+  'narrow-620-6': 8, 'navigation-zoom': 8, 'slides-panel': 8, 'slides-toolbar-exports': 8, 'style-panel-tools': 8, 'context-menu-rows': 7,
+  'host-menu': 7, 'image-toolbar-handed': 7, 'image-toolbar-words': 7, 'narrow-560-6': 7, 'narrow-620-4': 7, 'navigation-away': 7,
+  'page-toolbar-film': 7, 'video-toolbar': 7, 'context-menu-locked': 6, 'draft-panel': 6, 'preferences-focus': 6, 'shortcuts-dialog': 6,
+  'navigation-menu': 5, 'navigation-pen': 5,
 }
 const pieces = () => Object.keys(englishParts).map(id => ({ id, seconds: seconds[id] ?? 15 }))
 
-// The pieces of one share of the check, and its seconds with about 5 to start.
+// The pieces of one share of the check, and its seconds with about 2 to start.
 export function englishShare(part, parts) {
   const { ids, seconds } = shareOut(pieces(), part, parts)
-  return { ids, seconds: seconds + 5 }
+  return { ids, seconds: seconds + 2 }
 }

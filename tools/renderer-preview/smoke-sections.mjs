@@ -25,11 +25,11 @@ const allGalleries = [...Object.keys(galleryCounts), ...editingGalleries, ...str
 // Seconds each took on a Linux machine with four other checks beside it, on 2026-12-23 (#906), each section printing its
 // own (NATIVE-CASE renderer-smoke). A new one counts as 6 until it is measured.
 const seconds = {
-  styles: 56, 'count-5000': 34, 'note-editing': 34, 'count-5000-titles': 33, 'count-2000': 20, 'count-5000-still': 18,
-  'connection-editing': 16, 'count-5000-selected': 15, 'count-500-keys': 14, images: 14, 'count-500': 13, embeds: 13, 'count-5000-painting': 12,
-  content: 11, 'count-500-camera': 10, 'count-500-layout': 10, creation: 10, 'note-fonts': 10, bindings: 9, 'count-500-selection': 9, shapes: 9,
-  'stroke-styles': 9, external: 8, routes: 8, 'stroke-details': 8, 'stroke-transforms': 8, videos: 8, arrows: 7, 'frame-titles': 7, 'metrics-long': 7,
-  'note-layout': 7, 'note-text': 7, 'count-500-words': 4, 'draw-filled': 4, 'metrics-curves': 4,
+  'count-5000': 25, 'count-2000': 13, 'count-5000-still': 11, styles: 11, 'count-5000-selected': 10, images: 10, 'count-500': 7, 'count-500-keys': 7,
+  'count-500-layout': 7, creation: 7, embeds: 7, bindings: 4, content: 4, 'count-500-cut': 4, 'count-500-scaling': 4, draw: 4, external: 4,
+  'note-colors': 4, 'note-layout': 4, routes: 4, shapes: 4, 'bound-elbows': 3, 'note-fonts': 3, 'note-whitespace': 3, 'stroke-highlights': 3,
+  'stroke-transforms': 3, arrows: 2, 'count-500-words': 2, 'draw-filled': 2, 'frame-titles': 2, lines: 2, metrics: 2, 'metrics-curves': 2,
+  'metrics-long': 2, 'note-text': 2, 'stroke-styles': 2, 'stroke-details': 1,
 }
 
 export function smokeSections() {
@@ -42,10 +42,10 @@ export function sectionsOf(part, parts) {
   return new Set(shareOut(smokeSections(), part, parts).ids)
 }
 
-// How long a share takes: its sections, and about 8 s to start its processes and window.
+// How long a share takes: its sections, and about 3 s to start its server and page.
 export function shareSeconds(part, parts) {
   const times = new Map(smokeSections().map(section => [section.id, section.seconds]))
-  return [...sectionsOf(part, parts)].reduce((total, id) => total + times.get(id), 8)
+  return [...sectionsOf(part, parts)].reduce((total, id) => total + times.get(id), 3)
 }
 
 // What the share runs: the smoke outside the gallery window, and which counts and galleries
