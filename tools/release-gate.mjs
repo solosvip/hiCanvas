@@ -32,6 +32,17 @@ export function releaseVerdict({ dirty, stamp, code, checks, rounds, local = tru
 // GitHub's check runs of a commit, in the shape cloudVerdict reads.
 export const asRollup = runs => runs.map(run => ({ name: run.name, status: run.status.toUpperCase(), conclusion: run.conclusion?.toUpperCase() ?? null }))
 
+// Every check run of a commit, page after page: a round is 45 of them, and a page holds 100 (#937).
+export function everyCheck(ask, commit) {
+  const all = []
+  for (let page = 1; ; page++) {
+    const { total_count: total, check_runs: some } = ask(`commits/${commit}/check-runs?per_page=100&page=${page}`)
+    all.push(...some)
+    if (all.length >= total) return all
+    if (!some.length) throw new Error(`GitHub 说有 ${total} 条检查结果，只给了 ${all.length} 条`)
+  }
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const root = process.cwd(), git = args => execFileSync('git', args, { cwd: root, encoding: 'utf8' })
   const store = coverageStore(root), stamp = existsSync(fullStamp(store)) ? JSON.parse(readFileSync(fullStamp(store), 'utf8')) : null
@@ -39,7 +50,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     JSON.parse(execFileSync('gh', ['api', `repos/{owner}/{repo}/${path}`], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }))
   let checks, rounds
   try {
-    checks = asRollup(ask(`commits/${commit}/check-runs?per_page=100`).check_runs)
+    checks = asRollup(everyCheck(ask, commit))
     rounds = ask(`actions/workflows/checks.yml/runs?head_sha=${commit}`).workflow_runs
   } catch (error) {
     console.error(`不发版：问不到 GitHub 上这个提交的云端检查（${error.message.split('\n')[0]}）。`)
