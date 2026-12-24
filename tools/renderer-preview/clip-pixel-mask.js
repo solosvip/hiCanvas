@@ -71,7 +71,10 @@ export function beginClipPixelProbe({ overflowProbe = true } = {}) {
       document.head.append(ground)
     }
     active = { world, transform, svgs, clips, semiNodes, opaqueNodes, targets, style, ground, probe, camera }
-    return { viewport: { width: innerWidth, height: innerHeight }, geoCount: svgs.length, semiShapes, opaqueBoxes, probe: probe && { x: 20.5, y: innerHeight / 2 + 5.5, htmlY: innerHeight / 2 - 13.5, id: 'shape:clip-mask-semi-probe' } }
+    const rasters = world.querySelectorAll('img, image, video, canvas, iframe').length
+    const viewport = { width: innerWidth, height: innerHeight }
+    return { viewport, geoCount: svgs.length, rasters, semiShapes, opaqueBoxes,
+      probe: probe && { x: 20.5, y: innerHeight / 2 + 5.5, htmlY: innerHeight / 2 - 13.5, id: 'shape:clip-mask-semi-probe' } }
   } catch (error) { probe?.remove(); throw error }
 }
 
