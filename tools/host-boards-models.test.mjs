@@ -23,6 +23,17 @@ function host(t, answers = {}) {
   return { asked, page, saved: async () => { asked.push(['等存好']) } }
 }
 
+test('画板清单：按新建的先后、按最近改过的，还有每块的小样，各要各的', async t => {
+  const f = host(t, {
+    'GET /api/conversations': { conversations: [{ id: 'b' }, { id: 'a' }] }, 'GET /api/conversations/recent': { conversations: [{ id: 'a' }, { id: 'b' }] },
+    'GET /api/conversations/a/look': { look: { count: 1, things: [] } },
+  })
+  const boards = createBoards({ page: f.page })
+  assert.deepEqual(await boards.list(), [{ id: 'b' }, { id: 'a' }])
+  assert.deepEqual(await boards.recent(), [{ id: 'a' }, { id: 'b' }])
+  assert.deepEqual(await boards.look('a'), { count: 1, things: [] })
+})
+
 test('换到另一块画板：先等这块存好，存不上就不走', async t => {
   const f = host(t)
   await createBoards({ currentId: 'a', beforeLeaving: f.saved, page: f.page }).open('b 1')

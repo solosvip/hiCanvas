@@ -19,6 +19,10 @@ export function createBoards({
     currentId,
     // Newest first: { id, title, createdAt }.
     list: async () => (await conversationApi('/api/conversations')).conversations,
+    // The same, the one changed last first: `changedAt` says when.
+    recent: async () => (await conversationApi('/api/conversations/recent')).conversations,
+    // What one looks like, small (server/board-look.mjs): { count, things: [{ type, x, y, w, h, … }] }, back to front.
+    look: async id => (await conversationApi(`/api/conversations/${id}/look`)).look,
     async open(id) {
       await beforeLeaving()
       go(id)
