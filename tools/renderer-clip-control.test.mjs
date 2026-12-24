@@ -1,7 +1,7 @@
 import './test-sandbox.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { checkClipPixels } from './renderer-preview/clip-pixel-guard.mjs'
+import { checkClipPixels, waits } from './renderer-preview/clip-pixel-guard.mjs'
 
 // A one-pixel page whose rounds are scripted: what the clipped frame and the control (the
 // same frame drawn again) show against the first frame, which is always 80 (#283). They stand further from it than a
@@ -71,4 +71,8 @@ test('a pass is a pass even when the control moved; one round can be asked for',
   const once = scripted([{ clipped: 110, control: 120 }])
   await assert.rejects(checkClipPixels(once, undefined, { rounds: 1 }), error => error.unstable === true && !!error.clipPixels)
   assert.equal(once.rounds(), 1)
+})
+
+test('画板上没有图片时，Linux 上每张截图前不等；GitHub 的 Mac 上照旧等，那里刚重画过的图案填充会来回变 (#918)', () => {
+  assert.deepEqual([waits(0, 'linux'), waits(3, 'linux'), waits(0, 'darwin'), waits(undefined, 'linux')], [false, true, true, true])
 })

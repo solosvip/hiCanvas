@@ -31,6 +31,10 @@ export async function checkClipPixels(contents, evidence, { rounds = 3 } = {}) {
   }
 }
 
+// A board with no picture on it has nothing that comes late: two frames are enough (43 captures waited 17 s, #918).
+// Not on a Mac: there a pattern fill that was just painted again comes out in two ways by turns until it is left alone.
+export const waits = (rasters, platform = process.platform) => rasters !== 0 || platform === 'darwin'
+
 const controlMoved = result => Object.values(result.repeated).some(region => region.changedPixels > 0)
 
 async function checkClipRound(contents, evidence) {
@@ -42,9 +46,8 @@ async function checkClipRound(contents, evidence) {
   const captureStill = async name => {
     // Small-scale image tiles can finish rasterizing after the camera settles.
     // Require two identical captures; an unsettled image cannot become an A/A
-    // allowance for changed opaque content. A board with no picture on it has
-    // nothing that comes late: two frames are enough (43 captures waited 17 s, #918).
-    const quiet = ms => metadata.rasters === 0 ? 0 : ms
+    // allowance for changed opaque content.
+    const quiet = ms => waits(metadata.rasters) ? ms : 0
     await settle(quiet(300))
     let previous = await contents.capturePage()
     for (let attempt = 0; attempt < 6; attempt++) {
