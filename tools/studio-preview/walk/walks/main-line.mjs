@@ -27,8 +27,9 @@ await u.step('接着写一句，发出去', async () => {
   await u.shot('4-done')
 })
 await u.step('改好的图', async () => {
-  const { messages } = await u.chat(),
+  const { messages, title } = await u.chat(),
     last = messages.at(-1)
+  u.is('标题只取写的话，不堆标注名', title, '换成月亮，标题放大 20%')
   u.is('做完了', last.state, 'done')
   u.is('照两处分别说清改了什么', last.text, '改好了，新图在这一排的最右边，原图没动。\n- ① 太阳换成月亮\n- 标题放大到 120%')
   u.is(
