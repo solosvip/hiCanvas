@@ -78,6 +78,7 @@ export function createSelectionTool(context) {
     session.beginGesture()
     const label = hit && index.getRecord(picked.object).type === 'arrow' && pick.words(picked.object, start) ? picked.object : null
     gesture = { picked, words, label, chosen, press: input, lastInput: input, kind: 'pointing', pointerId: input.pointerId, startScreen: input.point, start, before, scope: brushes ? state.focusedGroupId : picked.focusedGroupId, hit, inside, moves: brushes ? held && !hit && !inside : Boolean(hit) || held }
+    gesture.answerDue = session.state.get().queued > 0
     let selectedIds = before
     if (chosen) selectedIds = input.shiftKey ? [...before, hit] : [hit]
     if (!held && !hit && !input.shiftKey && !brushes) selectedIds = []
@@ -184,7 +185,12 @@ export function createSelectionTool(context) {
     // A refresh before the first preview has no runtime diff to conflict with.
     // Verify only captured targets/ancestors before using their old start poses;
     // unrelated remote records may change without cancelling this gesture.
-    if (!session.state.get().isGestureActive || [...gesture.expected].some(([id, value]) => JSON.stringify(index.getRecord(id)) !== value)) {
+    const altered = () => [...gesture.expected].some(([id, value]) => JSON.stringify(index.getRecord(id)) !== value)
+    // Pressed while an earlier move was still being saved, and that move given up since: nothing is
+    // dragged yet, so this drag starts from where things are now (#827).
+    const left = gesture.kind === 'pointing' && gesture.answerDue && altered() ? gesture.base.filter(id => index.getRecord(id)) : []
+    if (left.length) prepare(left)
+    if (!session.state.get().isGestureActive || altered()) {
       throw editError('changed.drag', [], { code: 'conflict' })
     }
     gesture.kind = 'dragging'
