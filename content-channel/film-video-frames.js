@@ -26,6 +26,31 @@ export function drawFittedVideo(sample, canvas, style, pixelRatio = 1) {
     position(offsets[1] || '50%', height - dh) * pixelRatio, dw * pixelRatio, dh * pixelRatio)
 }
 
+// On a busy machine the decoder the system has just given falls over now and then (EncodingError, 「Decoder
+// failure」 in WebKit), or it has none to give (NotSupportedError). Every frame is decoded by one of its own
+// (getSample), so the same frame is asked for again, resting this long in between (milliseconds) (#931).
+const RESTS = [100, 500]
+const LOST = ['EncodingError', 'NotSupportedError']
+
+export async function decodeFrame(sink, seconds, cancelled, rests = RESTS) {
+  for (let times = 0; ; times++) {
+    let sample, failure
+    try {
+      sample = await sink.getSample(seconds)
+    } catch (error) {
+      failure = error
+    }
+    if (cancelled()) {
+      sample?.close()
+      throw contentAbort('film.cancelled')
+    }
+    if (!failure) return sample
+    if (!LOST.includes(failure.name)) throw failure
+    if (times === rests.length) throw contentError('film.videoDecoderLost')
+    await new Promise(done => setTimeout(done, rests[times]))
+  }
+}
+
 export function createFilmVideoFrames(options = {}) {
   const sources = new Map()
   const pixelRatio = options.pixelRatio ?? 1
@@ -67,13 +92,8 @@ export function createFilmVideoFrames(options = {}) {
           if (disposed) throw contentAbort('film.cancelled')
           const seconds = video.loop ? video.currentTime % duration : video.currentTime
           active.onStage?.('video-decode',media)
-          const decoding = sink.getSample(Math.max(0, Math.min(seconds, duration - 0.000001))).then((sample) => {
-            if (disposed || active.signal?.aborted) {
-              sample?.close()
-              throw contentAbort('film.cancelled')
-            }
-            return sample
-          })
+          const decoding = decodeFrame(sink, Math.max(0, Math.min(seconds, duration - 0.000001)),
+            () => disposed || active.signal?.aborted)
           const sample = await waitForFilmTask(decoding,
             { ...active, step: 'videoFrame' })
           if (!sample) throw contentError('film.videoFrameMissing')
