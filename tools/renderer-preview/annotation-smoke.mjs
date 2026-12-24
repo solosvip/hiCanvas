@@ -129,7 +129,8 @@ export async function annotationSmoke(manifest) {
       await untilDrawn(evaluate)
       check(await evaluate('window.__HICANVAS_ANNOTATION_GUARD__.intact()'),'主文档守卫被覆盖')
     }
-    if(manifest.mode!=='smoke'){
+    // What is done with the tool: `smoke` writes labels, `output` makes the pictures of them; the rest are guard cases.
+    if(!['smoke','output'].includes(manifest.mode)){
       await target.loadURL(`${origin}/__export_guard`)
       const [scope,probe]=manifest.mode.split('-')
       // A frame of another origin (localhost for 127.0.0.1) with its own guard, probed in itself.
@@ -147,7 +148,7 @@ export async function annotationSmoke(manifest) {
       }catch{}
       await delay(150)
       if(manifest.mode==='green')check(intact===true&&evidence.frames.some(row=>row.url===child),'子框守卫没有完整确认')
-    }else{
+    }else if(manifest.mode==='smoke'){
       await load('drawing');await click(1100,300);await key('C')
       check((await state()).toolId==='annotation','原生C没有进入标注')
       await mouse('mouseDown',600,280);await mouse('mouseMove',607,280);await mouse('mouseUp',607,280)
@@ -183,6 +184,8 @@ export async function annotationSmoke(manifest) {
       check(blurred.commits===2&&focused,'失焦未干净保存/抢走按钮焦点')
       check(text(blurred.document.store[id].props.richText)==='失焦保存','再次改字失焦保存丢字')
       evidence.samples.push({case:'native-drawing-history-composition-blur',first,blurred})
+      check(!evidence.violations.length,'专项产生了外部作用')
+    }else{
       let reference
       for(const [zoom,dpr]of [[1,1],[.5,2],[2,1]]){
         await debug.sendCommand('Emulation.setDeviceMetricsOverride',{width:1280,height:800,deviceScaleFactor:dpr,mobile:false})
@@ -206,7 +209,7 @@ export async function annotationSmoke(manifest) {
       }
       check(!evidence.violations.length,'专项产生了外部作用')
     }
-    if(manifest.mode==='green'||manifest.mode==='smoke')check(!evidence.errors.length,`浏览器异常：${JSON.stringify(evidence.errors)}`)
+    if(['green','smoke','output'].includes(manifest.mode))check(!evidence.errors.length,`浏览器异常：${JSON.stringify(evidence.errors)}`)
     evidence.ok=!evidence.violations.length
   }catch(error){
     evidence.error=String(error.stack||error)

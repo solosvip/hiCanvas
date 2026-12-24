@@ -44,7 +44,7 @@ export async function runAnnotationSmoke({port=Number(process.env.HICANVAS_ANNOT
     const response=await fetch(preview.url+'/api/health'),health=response.ok?await response.json():null
     const contentPort=health?.contentHost?.port
     if(contentPort)origins.add(`http://127.0.0.1:${contentPort}`)
-    for(const [mode,expected]of [['smoke'],...red,['green']]){
+    for(const [mode,expected]of [['smoke'],['output'],...red,['green']]){
       if(!stage(mode))continue
       controller.signal.throwIfAborted();assert.equal(await fingerprint(),source,'守卫证明和专项之间源码发生变化。')
       const manifest=join(run,`${mode}.json`),result=join(run,`${mode}-result.json`),refused=join(root,'.scratch',`annotation-refused-${basename(run)}.json`)
