@@ -270,6 +270,9 @@
   border: none;
   border-radius: var(--radius-sm);
   outline: none;
+  /* It lies over whatever has scrolled under it, so it brings its own ground. */
+  background: var(--st-surface);
+  box-shadow: var(--st-shadow-1);
   color: var(--st-ink-2);
   font-size: var(--st-text-small);
   line-height: var(--st-tiny);
