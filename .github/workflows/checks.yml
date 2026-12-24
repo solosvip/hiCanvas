@@ -180,6 +180,7 @@ jobs:
               key: webkit-installed-${{ steps.of.outputs.webkit }}-${{ hashFiles('tools/install-webkit.mjs') }}
           # What the shell's checks build in Swift, kept for as long as its sources and the machines' Swift are the same (#883).
           - if: runner.os == 'macOS' && (env.NATIVE_WHERE == 'shell' || contains(inputs.try, 'shell'))
+            id: built
             uses: actions/cache@v6
             with:
               path: ${{ runner.temp }}/swift-built
@@ -198,6 +199,22 @@ jobs:
       # Out of the way of those this round makes, which go in that folder.
       - if: env.NATIVE_MODE == 'record' && env.NATIVE_WHERE == 'mac'
         run: mkdir -p .scratch/cloud-records && mv .scratch/cloud-records .scratch/last-records
+      # No program is kept for these sources: what was last built of them, by the Swift tests of a machine of the same image,
+      # is brought back, and only the changed files are compiled, seconds instead of most of a minute (#918).
+      - &swift-image
+        if: steps.built.outcome == 'success' && steps.built.outputs.cache-hit != 'true'
+        id: image
+        run: echo "image=$ImageOS-$ImageVersion" >> "$GITHUB_OUTPUT"
+      - &swift-before
+        if: steps.image.outcome == 'success'
+        uses: actions/cache/restore@v6
+        with:
+          path: desktop/mac/.build
+          key: swift-debug-${{ steps.image.outputs.image }}-${{ hashFiles('desktop/mac/Package.swift', 'desktop/mac/Sources/**') }}
+          restore-keys: swift-debug-${{ steps.image.outputs.image }}-
+      - &swift-times
+        if: steps.image.outcome == 'success'
+        run: node tools/shell-source-times.mjs
       # All that this machine works out or puts back, at the same time (#906).
       - &prepared
         parallel:
@@ -346,10 +363,39 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: '24'
-      - run: swift test --package-path desktop/mac
-      # The checks' control port (#621): in the development build, and none of it in the release build packing ships.
-      - run: swift build --package-path desktop/mac && node tools/shell-control.mjs --present desktop/mac/.build/debug/hiCanvas
-      - run: swift build -c release --package-path desktop/mac && node tools/shell-control.mjs --absent desktop/mac/.build/release/hiCanvas
+      - id: image
+        run: |
+          echo "image=$ImageOS-$ImageVersion" >> "$GITHUB_OUTPUT"
+          node tools/shell-source-times.mjs
+      # After a merge both are built from their start and kept; elsewhere only the files changed since are compiled (#918).
+      - if: github.event_name != 'push'
+        uses: actions/cache/restore@v6
+        with: &swift-debug
+          path: desktop/mac/.build
+          key: swift-debug-${{ steps.image.outputs.image }}-${{ hashFiles('desktop/mac/Package.swift', 'desktop/mac/Sources/**') }}
+          restore-keys: swift-debug-${{ steps.image.outputs.image }}-
+      - if: github.event_name != 'push'
+        uses: actions/cache/restore@v6
+        with: &swift-release
+          path: ${{ runner.temp }}/swift-release
+          key: swift-release-${{ steps.image.outputs.image }}-${{ hashFiles('desktop/mac/Package.swift', 'desktop/mac/Sources/**') }}
+          restore-keys: swift-release-${{ steps.image.outputs.image }}-
+      # At the same time, the release build in a folder of its own: after the tests it took a quarter minute more (#918).
+      # The checks' control port (#621) is in the development build, and none of it in the release build packing ships.
+      - parallel:
+          - run: |
+              swift test --package-path desktop/mac
+              swift build --package-path desktop/mac
+              node tools/shell-control.mjs --present desktop/mac/.build/debug/hiCanvas
+          - run: |
+              swift build -c release --package-path desktop/mac --scratch-path "$RUNNER_TEMP/swift-release"
+              node tools/shell-control.mjs --absent "$RUNNER_TEMP/swift-release/release/hiCanvas"
+      - if: github.event_name != 'pull_request'
+        uses: actions/cache/save@v6
+        with: *swift-debug
+      - if: github.event_name != 'pull_request'
+        uses: actions/cache/save@v6
+        with: *swift-release
       - run: mkdir -p .scratch && date > .scratch/swift-passed
       - uses: actions/cache/save@v6
         with:
@@ -372,6 +418,9 @@ jobs:
       - *like-ours
       - *fetched
       - *packages
+      - *swift-image
+      - *swift-before
+      - *swift-times
       - *prepared
       - *debs
       - *install

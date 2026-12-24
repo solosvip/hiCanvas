@@ -11,7 +11,7 @@ import { appeared, middle, undone } from './ui-preview/steps.mjs'
 // The priority and report contracts below come from the pre-refactor entry,
 // not from iterating the new registry and accepting whatever it contains.
 const priority = [
-  'shapeLinksOnly', 'embedsOnly', 'focusOnly', 'slidesOnly', 'framesOnly', 'imagesOnly', 'videosOnly', 'snappingOnly', 'notesOnly',
+  'shapeLinksOnly', 'embedsOnly', 'focusOnly', 'slidesOnly', 'framesOnly', 'imagesOnly', 'videosOnly', 'videoBoardOnly', 'snappingOnly', 'notesOnly',
   'connectionsOnly', 'textEditingOnly', 'textFormatOnly', 'typingOnly', 'commandOnly', 'themeOnly', 'detailsOnly', 'outlinesOnly', 'actionsOnly',
   'lasersOnly', 'erasersOnly', 'drawOnly', 'creationOnly', 'selectionSemanticsOnly', 'keyboardOnly', 'handlesOnly',
   'galleryOnly', 'contentSecurityOnly', 'cameraOnly'
@@ -25,7 +25,8 @@ const contracts = [
   ['slidesOnly', 'slides', 'gallery=slides&edgeScrolling=0', [['slides', 'guards']], ['runtime', 'sourceHash']],
   ['framesOnly', 'frames', null, [['frames']]],
   ['imagesOnly', 'image-import', 'gallery=image-import&edgeScrolling=0', [['images'], ['svg', 'svgSecurity'], ['mediaCleanup'], ['pictures']]],
-  ['videosOnly', 'videos', 'gallery=videos&edgeScrolling=0', [['videos'], ['mediaCleanup'], ['bands'], ['copies']]],
+  ['videosOnly', 'videos', 'gallery=videos&edgeScrolling=0', [['videos'], ['copies']]],
+  ['videoBoardOnly', 'video-board', 'gallery=videos&edgeScrolling=0', [['mediaCleanup'], ['bands']]],
   ['snappingOnly', 'snapping', null, [['snapping']]],
   ['notesOnly', 'note-editing', null, [['notes']]],
   ['connectionsOnly', 'connection-editing', null, [['connections'], ['targets'], ['places'], ['elbow']]],

@@ -90,7 +90,7 @@ const listed = [
   ...shares('text', 7), ...shares('text-format', 4, 'text', ['--format']), ...shares('typing', 25, 'text', ['--typing']),
   ...shares('command', 14, 'text', ['--command']), ...shares('note', 2), ['minimap'], ...shares('frame', 4), ...shares('embeds', 5),
   ['bookmark-media'], ...shares('shape-links', 3), ...shares('connection', 9), ['eraser'], ...shares('laser', 3), ...shares('snapping', 3), ['draw'],
-  ['video', 'video', ['--port']], ['video-frames', 'video', ['--port', '--frames']],
+  ['video', 'video', ['--port']], ['video-frames', 'video', ['--port', '--frames']], ['video-board', 'video', ['--port', '--board']],
   ['film-export', 'film-export', ['--export']], ['film-failures', 'film-export', ['--failures']],
   ...shares('content-channel', 2), ['handles'], ['controls'], ...shares('dark-windows', 2), ...shares('sharp-pages', 3),
   ['copy-image'], ['print'], ...shares('annotation', 3), ['recorder'],
