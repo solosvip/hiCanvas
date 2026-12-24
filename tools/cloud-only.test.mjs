@@ -7,9 +7,9 @@ import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
-// As on the person's own computer: nothing there says GitHub.
+// As on the person's own computer: nothing there says GitHub, and no test runner stands around what is started.
 const here = { ...process.env }
-delete here.GITHUB_ACTIONS
+for (const name of ['GITHUB_ACTIONS', 'NODE_TEST_CONTEXT']) delete here[name]
 const run = args => spawnSync(process.execPath, args, { cwd: root, env: here, encoding: 'utf8' })
 
 test('不在 GitHub 的机器上：单条测试、整套测试、真机检查、试打好的应用，都在第一步停下，说清改到哪里跑（#882）', () => {
