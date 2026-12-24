@@ -1,6 +1,7 @@
 // The checks of the shared suite table (native-suites.mjs) in WebKit (#622, ADR 0025). Run as a
 // script, it runs the suite one manifest names, with a WebKit page standing in for each window; a
-// check starts it with runWebKitSuite (webkit-process.mjs). A manifest that names none refuses to run.
+// check starts it with runWebKitSuite (webkit-process.mjs), or has its lane's program run it (webkit-lane.mjs).
+// A manifest that names none refuses to run.
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -87,7 +88,8 @@ async function openWindow(browser, { origin, contentPort, errors, blocked, guard
   }
 }
 
-async function run(file) {
+// `kept`: a browser that stays open, whose pages the caller closes; else one opened for this suite alone.
+export async function runSuite(file, kept) {
   // The text layout the checks compare the page with, WebKit's (#709).
   prepareNodeTextLayout({ engine: 'webkit' })
   const manifest = JSON.parse(await readFile(file, 'utf8')), origin = new URL(manifest.url).origin
@@ -97,7 +99,7 @@ async function run(file) {
   // Only the full renderer preview hosts isolated content; the interaction previews refuse to say.
   let { contentPort } = manifest
   if (!contentPort) { const health = await fetch(`${origin}/api/health`); if (health.ok) contentPort = (await health.json()).contentHost?.port }
-  const samples = [], errors = [], blocked = [], browser = await launchWebKit()
+  const samples = [], errors = [], blocked = [], browser = kept ?? await launchWebKit()
   let window = null
   try {
     await runNativeSuite(suite, {
@@ -115,8 +117,8 @@ async function run(file) {
     await picture.then(image => writeFile(join(manifest.output, 'failure.png'), image.toPNG())).catch(() => {})
     console.error(error)
     return 1
-  } finally { await browser.close() }
+  } finally { if (!kept) await browser.close() }
 }
 
 // Ends at once with the result written, as Electron's app.exit does, whatever a suite left waiting.
-if (process.argv[1] === here) process.exit(await run(process.argv.at(-1)))
+if (process.argv[1] === here) process.exit(await runSuite(process.argv.at(-1)))

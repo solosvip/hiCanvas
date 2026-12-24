@@ -13,6 +13,7 @@ import { basename, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { retriesFile } from './cloud-records.mjs'
 import { holdMachine, localConfig, whileLocked } from './native-lease.mjs'
+import { keepBrowser, mayAsk } from './native-browser.mjs'
 import { coverageStore, fingerprint, keepRecord, markFull, readCoverage, recordingEnv, recordPath } from './native-coverage.mjs'
 import { recordSlot, saveRecord, snapshot } from './native-coverage.mjs'
 import { selectChecks } from './native-select.mjs'
@@ -147,6 +148,7 @@ const valued = {
 }
 const flags = {
   '--all': '本机不按改动挑，全跑',
+  '--apart': '每项自己开浏览器，不和同一路的别的检查共用（查一项没过是不是共用惹的）',
   '--list': '只列出要跑哪几项，不跑',
   '--browsers': '只列出这些检查要开哪几种浏览器',
   '--help': '打印这段用法',
@@ -280,7 +282,7 @@ export async function attempt(check, env, recording, { fallback = false, start =
 // checks first wait while the screen is locked (#690): its window takes no focus then. Once one has
 // waited in vain, the others of the run (and its reruns) fail at once, for the same reason.
 let locked = null
-async function run(check, env, recording) {
+async function run(check, env, recording, browser = null) {
   if (check.browser === 'swift') {
     try {
       if (locked) throw locked
@@ -297,9 +299,10 @@ async function run(check, env, recording) {
   return new Promise(resolve => {
     const log = createWriteStream(join(logs, `${check.id}.log`))
     const recorded = recording ? recordingEnv(recording, env) : {}
-    const own = { ...env, ...recorded, ...check.part && { HICANVAS_NATIVE_PART: check.part } }
-    const child = spawn(process.execPath, [script, ...args], { cwd: root, env: own, stdio: ['ignore', 'pipe', 'pipe'] })
+    const own = { ...env, ...recorded, ...check.part && { HICANVAS_NATIVE_PART: check.part }, ...browser && mayAsk }
+    const child = spawn(process.execPath, [script, ...args], { cwd: root, env: own, stdio: ['ignore', 'pipe', 'pipe', ...browser ? ['ipc'] : []] })
     child.stdout.pipe(log, { end: false }); child.stderr.pipe(log, { end: false })
+    browser?.serve(child, said => log.write(said))
     // A check that hangs is a failure, not a stuck machine.
     const timer = setTimeout(() => child.kill('SIGKILL'), 10 * 60 * 1000)
     const done = code => { clearTimeout(timer); log.end(() => resolve({ id: check.id, code, seconds: Math.round((performance.now() - started) / 1000) })) }
@@ -377,15 +380,21 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const started = performance.now(), results = []
   if (!ahead) rmSync(bundles, { recursive: true, force: true })
   mkdirSync(bundles, { recursive: true })
+  const laneEnv = i => ({
+    ...process.env, HICANVAS_NATIVE_PORT: String(base + i), HICANVAS_PAGE_BUNDLES: bundles, ...used > 1 && { HICANVAS_NATIVE_LANE: String(i + 1) },
+    ...Object.fromEntries(ports.map(variable => [variable, String(base + i)])),
+  })
+  // On the cloud's Linux the checks of a lane share a browser, open before the first asks for it (#918). Not while they
+  // are recorded: what a process ran is told by its own coverage.
+  const sharing = system === 'linux' && !keep && !process.argv.includes('--apart')
+  const browsers = Array.from({ length: sharing ? used : 0 }, (_, i) => keepBrowser(laneEnv(i)))
   await runQueue(order, used, async (check, i) => {
-    const port = String(base + i)
-    const env = {
-      ...process.env, HICANVAS_NATIVE_PORT: port, HICANVAS_PAGE_BUNDLES: bundles, ...used > 1 && { HICANVAS_NATIVE_LANE: String(i + 1) },
-      ...Object.fromEntries(ports.map(variable => [variable, port])),
-    }
+    const env = laneEnv(i)
     // No pull request chooses by what those waiting for the merge ran: no record of it.
     const recording = keep && !check.merged && (option('--record') || check.where === 'local') ? join(root, '.scratch/native-coverage-run', check.id) : null
-    const { result, output } = await attempt(check, env, recording, { fallback: Boolean(option('--record')) })
+    const { result, output } = await attempt(check, env, recording, {
+      fallback: Boolean(option('--record')), start: (...given) => run(...given, browsers[i]),
+    })
     if (recording && result.code === 0 && !result.unrecorded) await record(check, recording, keep, before, slot)
     else if (recording) rmSync(recording, { recursive: true, force: true })
     results.push(result)
@@ -406,6 +415,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     }
     if (result.code !== 0) console.log(`${tail(result.id)}\n    （全部输出：.scratch/native-checks/${result.id}.log）`)
   })
+  for (const browser of browsers) browser.stop()
   const failed = results.filter(result => result.code !== 0), total = results.reduce((sum, result) => sum + result.seconds, 0)
   const together = used > 1 ? `，分 ${used} 路同时跑，实际 ${Math.round((performance.now() - started) / 1000)} 秒` : ''
   console.log(`\n真机检查 ${results.length} 项，失败 ${failed.length} 项，共 ${total} 秒${together}。`)
