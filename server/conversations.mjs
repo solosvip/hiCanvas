@@ -3,8 +3,10 @@ import { CanvasEditError, executeCanvasCommands, getRecordDependencies, assertRe
 import { isEqual } from '@tldraw/utils'
 import { documentRecordTypes } from './canvas-documents.mjs'
 import { createHash, randomUUID } from 'node:crypto'
+import { stat } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { createCanvasStorage, canvasDir as defaultRoot, readJsonFile, writeJsonAtomic } from './storage.mjs'
+import { boardLook } from './board-look.mjs'
 import { withFileLock } from './file-lock.mjs'
 import { mergeLegacyPages, restoreSingleCanvasView, singlePageId } from './single-canvas.mjs'
 import { createCanvasHistory } from './canvas-history.mjs'
@@ -221,6 +223,23 @@ export function createConversations(root = defaultRoot) {
       return { ...result, ...(changes && { changes, results: edit.results }), previousRevision: current.revision, conversationId: id, storage: 'conversation', ok: true }
     })
   }
+  // When a board was last written, in ms; null for one nobody has opened yet.
+  async function writtenAt(id) {
+    try { return (await stat(stateFile(id))).mtimeMs } catch (error) { if (error.code !== 'ENOENT') throw error }
+    return null
+  }
+  // What a board looks like, small (board-look.mjs), as it was last written: only read, an old one is not brought up to
+  // date for it, and worked out once for each time it is written.
+  const looks = new Map()
+  async function look(id) {
+    await requireConversation(id)
+    const at = await writtenAt(id), known = looks.get(id)
+    if (known && known.at === at) return known.look
+    const snapshot = at === null ? id === 'legacy' && (await storageFor(id).loadCanvasSnapshot()).snapshot : (await readJsonFile(stateFile(id))).snapshot
+    const made = snapshot ? boardLook(mergeLegacyPages(snapshot)?.snapshot ?? snapshot) : { count: 0, things: [] }
+    if (at !== null) looks.set(id, { at, look: made })
+    return made
+  }
   async function sidecar(id, type, value) {
     await requireConversation(id)
     const store = createCanvasStorage(join(directory, id))
@@ -238,7 +257,7 @@ export function createConversations(root = defaultRoot) {
     return null
   }
   return {
-    root, open, requireConversation, read, sidecar, inspectCommands,
+    root, open, requireConversation, read, look, sidecar, inspectCommands,
     submitCommands(id, expectedRevision, actor, createCommands, { recordBasis, prepareResources } = {}) {
       let commands, edit
       const basis = recordBasis === undefined ? undefined : structuredClone(recordBasis)
@@ -281,6 +300,14 @@ export function createConversations(root = defaultRoot) {
     async list({ language } = {}) {
       return (await index(language)).conversations.filter(c => !c.deletedAt).toSorted((a, b) => b.createdAt.localeCompare(a.createdAt))
     },
+    // The same boards, the one changed last first, each with when that was (`changedAt`).
+    async recent({ language } = {}) {
+      const boards = await Promise.all((await this.list({ language })).map(async board => {
+        const at = await writtenAt(board.id)
+        return { ...board, changedAt: at === null ? board.createdAt : new Date(at).toISOString() }
+      }))
+      return boards.sort((a, b) => b.changedAt.localeCompare(a.changedAt))
+    },
     async remove(id, expectedRevision) {
       validId(id)
       if (!expectedRevision) throw serviceError('boards.readBeforeDelete', [], 428)
@@ -298,6 +325,7 @@ export function createConversations(root = defaultRoot) {
           await writeJsonAtomic(indexFile, data)
         }
         history.forget(id)
+        looks.delete(id)
         const next = data.conversations.filter(c => !c.deletedAt).toSorted((a, b) => b.createdAt.localeCompare(a.createdAt))[0]
         return { ok: true, conversationId: id, nextConversationId: next?.id || null }
       })))

@@ -21,7 +21,7 @@ let bundle
 const parts = () => bundle ??= (async () => {
   const entry = `export { AppLanguage } from './src/app-language-react.js'
     export { describe } from './src/app-language.js'
-    export { newBoardTitle } from './src/conversations/boardName.js'
+    export { newBoardTitle } from './src/conversations/boards.js'
     export { conversationApi } from './src/conversations/client.js'
     export { serviceJson } from './src/local-service.js'
     export { imageApi } from './src/image-models/client.js'

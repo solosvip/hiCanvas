@@ -14,7 +14,7 @@ const sections = [{ key: 'models', tab: 'hc-tab-models', Icon: Image }, { key: '
 // opens it, the old editor's in its menu row or the new one's (#446). Its size is fixed (settings.css):
 // a section chosen or a form opened scrolls inside it and never makes it grow (#607).
 export function SettingsDialog() {
-  const { models, activeModelId, loading, error: loadError, reload, update, open, setOpen } = useModels()
+  const { models, activeModelId, loading, error: loadError, kept, open, setOpen } = useModels()
   const say = useDescribe()
   const allWords = useAppWords(), words = allWords.settings
   const panelRef = useRef(null)
@@ -74,7 +74,7 @@ export function SettingsDialog() {
     if (!window.confirm(words.confirmRemove(model.name))) return
     setBusy(true)
     try {
-      await update(`/api/image-models/${model.id}`, 'DELETE')
+      await kept.remove(model.id)
       setError(null)
     } catch (removeError) {
       setError(removeError)
@@ -121,7 +121,7 @@ export function SettingsDialog() {
               <p className="hc-settings-help" id="hc-model-help">{words.help}</p>
               {loading ? <p role="status">{words.loading}</p> : loadError
                 ? <div role="alert"><p>{say(loadError)}</p><div className="hc-model-actions hc-settings-retry">
-                  <button onClick={reload} type="button">{words.reload}</button>
+                  <button onClick={kept.refresh} type="button">{words.reload}</button>
                 </div></div> : editing
                 ? <ModelForm key={editing.id || 'new'} model={editing.id ? editing : null} onSaved={() => setEditing(null)} onCancel={() => setEditing(null)} />
                 : <>

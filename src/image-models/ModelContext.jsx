@@ -1,39 +1,21 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
+import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Check, ChevronDown } from 'lucide-react'
-import { imageApi } from './client.js'
+import { createImageModels } from './models.js'
 import { useAppWords, useDescribe } from '../app-language-react.js'
 const ModelContext = createContext(null)
 
 export function ModelProvider({ children }) {
-  const [config, setConfig] = useState({ models: [], activeModelId: null })
-  // What went wrong reading them (app-language.js: said in the 界面语言 where it is shown).
-  const [error, setError] = useState(null)
-  const [loading, setLoading] = useState(true)
+  const [kept] = useState(() => createImageModels())
+  // `error`: what went wrong reading them (app-language.js: said in the 界面语言 where it is shown).
+  const { models, activeModelId, loading, error } = useSyncExternalStore(kept.subscribe, kept.get, kept.get)
   const [open, setOpen] = useState(false)
-  const reload = useCallback(async () => {
-    setLoading(true)
-    try {
-      setConfig(await imageApi('/api/image-models'))
-      setError(null)
-    } catch (error) {
-      setError(error)
-    } finally {
-      setLoading(false)
-    }
-  }, [])
-  useEffect(() => { reload() }, [reload])
-  async function update(path, method, body) {
-    const result = await imageApi(path, method, body)
-    setConfig(result)
-    setError(null)
-    return result
-  }
-  return <ModelContext.Provider value={{ ...config, loading, error, reload, update, open, setOpen }}>{children}</ModelContext.Provider>
+  useEffect(() => { void kept.refresh() }, [kept])
+  return <ModelContext.Provider value={{ models, activeModelId, loading, error, kept, open, setOpen }}>{children}</ModelContext.Provider>
 }
 export function useModels() { return useContext(ModelContext) }
 
 export function ModelPicker({ disabled = false }) {
-  const { models, activeModelId, loading, error, update } = useModels()
+  const { models, activeModelId, loading, error, kept } = useModels()
   const say = useDescribe()
   const words = useAppWords().settings
   const [failure, setFailure] = useState(null)
@@ -41,7 +23,7 @@ export function ModelPicker({ disabled = false }) {
   async function select(modelId) {
     setBusy(true)
     try {
-      await update('/api/image-models/active', 'PUT', { modelId })
+      await kept.choose(modelId)
       setFailure(null)
     } catch (error) {
       setFailure(error)

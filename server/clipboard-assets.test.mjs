@@ -252,6 +252,36 @@ test('粘出来的网页里，跳到本页某处的链接、空着的地址照�
   assert.match(html, new RegExp(`<img src="/c/${f.target}/assets/[\\w-]+-picture\\.png">`))
 })
 
+test('图加起来到 1 MB 都整张装，再大就只记在哪；以前整张装的大图照样能贴（#959）', async t => {
+  const f = await fixture(t), size = async (...weights) => {
+    for (const [n, weight] of weights.entries()) await writeFile(join(f.assets, `own-${n}.png`), Buffer.alloc(weight, n + 1))
+    await page(f, weights.map((_, n) => `<img src="own-${n}.png">`).join(''))
+    const content = await copy(f)
+    return { content, pictures: content.resources.filter(one => one.url.endsWith('.png')) }
+  }
+  for (const weights of [[MB], [MB / 2, MB / 2]]) {
+    const { content, pictures } = await size(...weights)
+    assert.deepEqual(pictures.map(one => Buffer.from(one.data, 'base64').length), weights)
+    const elsewhere = await fixture(t)
+    await paste(elsewhere, content)
+    assert.equal((await files(elsewhere)).length, weights.length + 1, '换一台电脑也贴得上')
+  }
+  for (const weights of [[MB + 1], [MB / 2, MB / 2 + 1]]) {
+    const { content, pictures } = await size(...weights)
+    assert.deepEqual(pictures.map(one => [one.size, one.data]), weights.map(weight => [weight, undefined]))
+    assert.ok(content.resources.find(one => one.url.endsWith('draft.html')).data, '网页本身总是整个带着')
+  }
+  // As the version before this one made it: three pictures of 3.6 MB whole.
+  const { content, pictures } = await size(3.6 * MB, 3.6 * MB, 3.6 * MB), earlier = await fixture(t)
+  for (const [n, one] of pictures.entries()) {
+    delete one.size
+    delete one.sha256
+    one.data = Buffer.alloc(3.6 * MB, n + 1).toString('base64')
+  }
+  await paste(earlier, content)
+  assert.equal((await files(earlier)).length, 4)
+})
+
 test('图太大放不进剪贴板时只记它们在哪，粘贴时由服务拷，原画板删了也行；原来的没了、变了整包拒绝（#873）', async t => {
   const f = await fixture(t), names = Array.from({ length: 7 }, (_, n) => `big-${n}.png`)
   for (const [n, name] of names.entries()) await writeFile(join(f.assets, name), Buffer.alloc(3.6 * MB, n + 1))
