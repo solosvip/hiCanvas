@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { readdirSync } from 'node:fs'
 import { sep } from 'node:path'
 import { slidesBoard } from '../ui-preview/slides-toolbar-scenario.mjs'
+import { pressable } from './shell-rest.mjs'
 
 // #907: an export goes on once its button is gone and is told by a short notice; while one is under way ⌘W, ⌘Q,
 // 重新加载 and another board all ask first. 取消 keeps the window, the page and the export, and nothing else is said;
@@ -48,12 +49,8 @@ export const exportSteps = held => async it => {
   // Time for what is not to happen: a second box, a window that did not wait to be gone, another board. Once it may,
   // each is there within 0.1 s on a Mac of GitHub's (./shell-unsaved.mjs).
   const meanwhile = () => pause(500)
-  // The same for the menu item that says `text`.
-  const choice = text => it.shell.evaluate(`const found = [...document.querySelectorAll('[role="menuitem"]')]
-    .find(element => element.textContent.trim() === text)
-    if (!found) return null
-    const r = found.getBoundingClientRect()
-    return [r.left + r.width / 2, r.top + r.height / 2]`, { text })
+  // Where the menu item that says `text` is.
+  const choice = text => pressable(it.shell, '[role="menuitem"]', text, { whole: true })
 
   const button = '[data-testid^="tool.cowart-export-slides"]'
   const state = () => it.shell.evaluate(`return document.querySelector(selector)?.dataset.status ?? null`, { selector: button })

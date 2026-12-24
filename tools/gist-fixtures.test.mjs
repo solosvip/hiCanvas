@@ -14,8 +14,9 @@ function attempts(mineFirst) {
     localStorage: { getItem: () => null, setItem: () => {} }, MessageChannel: class { port1 = {}; port2 = {} },
   }
   frame.window = frame
-  const page = createContext(frame)
-  frame.parent = { frames: mineFirst ? [page, neighbour] : [neighbour, page], postMessage: () => {} }
+  // What the script itself has for `window`, and only that, is the same as it.
+  const page = createContext(frame), own = runInContext('window', page)
+  frame.parent = { frames: mineFirst ? [own, neighbour] : [neighbour, own], postMessage: () => {} }
   const url = `https://gist.github.com/${GIST_FIXTURE_IDS[0]}.js`
   runInContext(createGistFixtures().serve({ url, method: 'GET', resourceType: 'script' }).body, page)
   heard.message({ data: { kind: 'gist-fixture-attacks', parentOrigin: 'http://parent' } })

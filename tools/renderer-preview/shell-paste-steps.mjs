@@ -3,6 +3,7 @@ import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { syntheticPng } from '../perf/fixture.mjs'
 import { handsOn } from './shell-hands.mjs'
+import { pressable } from './shell-rest.mjs'
 
 // Pasting on the board (#635) and files dragged in from the Finder, in the Swift shell itself (./shell-check.mjs); and
 // Tab along the board's controls. The clipboard is the shell's own
@@ -67,9 +68,7 @@ export async function pasteSteps(it) {
     await shell.mouse('move', 700, 500)
     await shell.mouse('down', 700, 500, { modifiers: ['control'] })
     await shell.mouse('up', 700, 500, { modifiers: ['control'] })
-    const row = await until(() => shell.evaluate(`const rows = [...document.querySelectorAll('[role=menuitem]')]
-      const box = rows.find(item => item.textContent.startsWith('粘贴'))?.getBoundingClientRect()
-      return box ? [box.x + box.width / 2, box.y + box.height / 2] : null`), Boolean, '右键菜单打开')
+    const row = await until(() => pressable(shell, '[role=menuitem]', '粘贴'), Boolean, '右键菜单打开')
     await shell.click(...row)
   }, '右键菜单「粘贴」贴上别的应用的字')
   assert.ok(words(byMenu).includes('右键菜单贴的字'), `右键菜单贴上的字不对：${words(byMenu)}`)
