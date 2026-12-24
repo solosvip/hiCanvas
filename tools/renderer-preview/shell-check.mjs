@@ -14,6 +14,7 @@ import { sharpSteps } from './shell-sharp-steps.mjs'
 import { savingSteps } from './shell-saving-steps.mjs'
 import { unsavedSteps } from './shell-unsaved.mjs'
 import { heldExports, exportSteps } from './shell-export-steps.mjs'
+import { noteRequests, standing } from './shell-standing.mjs'
 
 // #621: the Swift shell itself (desktop/mac), started as the person starts it and worked as they work
 // it, under its control port (tools/shell-control.mjs), on synthetic boards (./shell-board.mjs); the
@@ -46,19 +47,11 @@ if (!process.env.GITHUB_ACTIONS && chosen.some(name => parts[name].seen)) {
   process.exit(1)
 }
 
-// How the page stands with its frames: whether it counts as seen, and how long the next one takes, a second at most.
-const drawing = async it => {
-  const page = await it.shell.evaluate(`const from = performance.now()
-    const frame = await Promise.race([new Promise(done => requestAnimationFrame(() => done(performance.now() - from))),
-      new Promise(done => setTimeout(done, 1000, null))])
-    return { page: document.visibilityState, frame }`)
-  return JSON.stringify({ ...page, windows: await it.shell.windows() })
-}
-
 const seconds = since => Math.round((performance.now() - since) / 100) / 10
 const held = heldExports(), saves = awkwardSaves(), port = Number(process.env.HICANVAS_SHELL_PORT || 43472), report = {}
 // What the board's server asks first: the saves' trouble, then the exports held.
 const first = (request, response, next) => saves.first(request, response, () => held.first(request, response, next))
+noteRequests()
 const it = await shellBoard({ name: 'shell-check', run: chosen.join('-'), port, title: '合成外壳检查', first })
 console.log(`NATIVE-CASE shell 服务和画板备好 ${seconds(0)} 秒`)
 try {
@@ -73,10 +66,7 @@ try {
       await it.open()
     } else await it.next()
     const opened = seconds(started)
-    // What fails for want of a drawn frame fails anywhere: with it, whether the page still gets its frames (#948).
-    report[name] = await steps(it, saves).catch(async error => {
-      throw new Error(`${error.message}\n画面：${await drawing(it).catch(other => other.message)}`, { cause: error })
-    })
+    report[name] = await steps(it, saves).catch(async error => { console.error(await standing(it)); throw error })
     console.log(`NATIVE-CASE shell ${name} ${seconds(started)} 秒，其中打开 ${opened} 秒`)
   }
   if (await it.shell.ended(0) === null) {
