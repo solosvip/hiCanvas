@@ -29,7 +29,10 @@ function literal(node){
   }
 }
 const key=node=>node?.computed?literal(node.property):node?.property?.name
-const childOnly=new Set(['installContentChild','attachCowartFilmController','renderHtmlDraftDocument','captureHtml2Canvas','createFilmVideoFrames','drawFittedVideo','seekFilmFrame','prepareFilmAssets','waitForFilmAPI','createCowartHtmlDraftDomEditorSession','serializeHtmlDoctype','serializeCowartHtmlDraftDocument','isCowartDomTextElement','cowartDomSelectionTarget','placeCowartDomCaret','captureCowartDomTextSelection','restoreCowartDomTextSelection'])
+const childOnly=new Set([
+  'installContentChild','attachCowartFilmController','renderHtmlDraftDocument','captureHtml2Canvas','createFilmVideoFrames','drawFittedVideo',
+  'seekFilmFrame','prepareFilmAssets','waitForFilmAPI','createCowartHtmlDraftDomEditorSession','readPageWords',
+])
 
 // Operates on supplied file text so working-tree and staged checks use exactly
 // the same boundary. Test fixtures live outside these production roots.

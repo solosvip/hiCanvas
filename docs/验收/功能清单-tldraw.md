@@ -2088,12 +2088,14 @@ F23/F24在独立export合成预览由编辑动作表登记，右键/编辑菜单
 
 | 条目 | 新编辑器上的覆盖 | 守卫 |
 | --- | --- | --- |
-| C14（Cowart 清单） | 网页的「编辑文本」：点字改，存时去掉编辑用的标记；存不上留在编辑并提示，存上后网页显示改过的内容 | `tools/new-editor-page-edit.test.mjs`、`tools/image-toolbar.test.mjs`、`tools/ui-image-toolbar.test.mjs`、原生 `page-toolbar` 检查 |
+| C14（Cowart 清单） | 网页的「编辑文本」：点字改，存的是作者的原文、只换改过的字；点到网页自己算出来的字当场说改不了；存不上留在编辑并提示，存上后网页显示改过的内容 | 原生 `content-channel` 检查（`page-source-steps.mjs`、`page-words-steps.mjs`）、`tools/content-places.test.mjs`、`tools/new-editor-page-edit.test.mjs`、`tools/image-toolbar.test.mjs`、`tools/ui-image-toolbar.test.mjs`、原生 `page-toolbar` 检查 |
 | C25（Cowart 清单） | 影片的「编辑文本」：先停下再改，存法同 C14 | `tools/new-editor-page-edit.test.mjs`、原生 `page-toolbar` 检查 |
 | C22（Cowart 清单，部分） | 文字编辑期间影片停着；播放、暂停按钮本身随 #510 做 | `tools/new-editor-page-edit.test.mjs` |
 
 与旧版的有意差异：
 - 编辑中这个网页被别处（比如 Agent）改了一版：不覆盖对方，放下这次的文字修改，提示「这个网页已在别处修改，这次的文字修改没有保存。」，正常退出；旧版一直存不上，也退不出编辑。由用户在决策页确认。
+- 存回的是作者的原文，只换改过的字；旧版存的是网页当时的样子，脚本画出来的列表、卡片每改一次就多一份，标题动到一半的样子也写死在文件里（#876）。
+- 网页自己算出来的字（脚本加的列表项、算出来的数、从模板拼出来的卡片）点上去不能改，当场提示「这段字是网页自己算出来的，要改请让 Agent 改。」；旧版能改，重新打开就乱（#876）。
 
 还差：网页的「按标注修改」「按标注生图」见下一节；影片播放条见「新界面影片下方的播放条（#510）」一节；投影已按旧版画（#512，见「画面细节」一节的表）。
 

@@ -8,13 +8,16 @@ import { launchWebKit, newWebKitPage } from '../webkit-page.mjs'
 import { partFolder, stages } from './native-part.mjs'
 import { pagePicturesSteps } from './page-pictures-steps.mjs'
 import { pageSharpSteps } from './page-sharp-steps.mjs'
+import { pageSourceSteps } from './page-source-steps.mjs'
+import { pageWordsSteps } from './page-words-steps.mjs'
 
 // #728: the board's play bar drives a film in its isolated page through the instance channel, in
 // WebKit as the app ships (ADR 0025), for both kinds of film an agent may write (src/agent-prompts.js):
 // one with the CowartFilm interface and one that speaks the older cowart-film messages. The film-bar
 // check holds the looks and the gestures, the unit tests the protocol; this one that the real channel
 // reaches a message film too. The page is served as `npm run dev` serves it. Also what the content host
-// puts before a generated page to show it (#774), and a page's pictures (page-pictures-steps.mjs).
+// puts before a generated page to show it (#774), a page's pictures (page-pictures-steps.mjs), and what is
+// saved once its words are edited (page-source-steps.mjs on the board, page-words-steps.mjs page by page).
 // Each part makes a board of its own, so the machines that share the check take them in turn (native-part.mjs).
 const root = fileURLToPath(new URL('../../', import.meta.url)), base = partFolder(join(root, '.scratch/content-channel-check'))
 const port = Number(process.env.HICANVAS_CHANNEL_PORT || 43467)
@@ -177,6 +180,8 @@ try {
   }
   if (stage('网页里的图片')) await pagePicturesSteps({ api, url, browser })
   if (stage('放大时的网页')) await pageSharpSteps({ api, url, browser })
+  if (stage('改字存回画板上')) await pageSourceSteps({ api, url, browser })
+  if (stage('改字小网页')) await pageWordsSteps({ browser })
   console.log(JSON.stringify({ output, ...stage.done() }))
 } finally {
   await browser?.close()

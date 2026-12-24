@@ -2,7 +2,7 @@ import '../tools/test-sandbox.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { contentDefaults, shownFontsIn } from './content-defaults.mjs'
-import { shownFontList, writtenFonts } from '../content-channel/index.js'
+import { shownFontList } from '../content-channel/index.js'
 import { authoredLanguage } from './content-references.mjs'
 
 test('中文界面下没写语言的网页补上中文、默认黑体和旧版的控件字号（#774）', () => {
@@ -47,11 +47,10 @@ const lists = [
   ['"PingFang SC", sans-serif', null, null],
 ]
 
-test('字体名按表换：中文、英文界面各一列，拿掉换上去的就和原来一字不差（#848）', () => {
+test('字体名按表换：中文、英文界面各一列（#848）', () => {
   for (const [written, chinese, english] of lists) {
     for (const [language, shown] of [['zh-cn', chinese], ['en', english]]) {
       assert.equal(shownFontList(written, language), shown ?? written, `${language} ${written}`)
-      assert.equal(writtenFonts(shownFontList(written, language)), written)
     }
   }
 })
@@ -68,7 +67,7 @@ test('只换样式里的字体声明：正文、脚本、注释、content 字符
   for (const html of left) assert.equal(shownFontsIn(html, 'zh-cn'), html, html)
 })
 
-test('样式块、简写、变量、style 属性（含实体引号）和 SVG 的字体属性都换，换回来一字不差', () => {
+test('样式块、简写、变量、style 属性（含实体引号）和 SVG 的字体属性都换，别的一字不动', () => {
   const pages = [
     ['<style>body{color:red;font:400 14px/1.5 -apple-system,sans-serif}</style>', 'font:400 14px/1.5 hicanvas-no-apple-system,sans-serif'],
     ['<style>:root{--sans: -apple-system, BlinkMacSystemFont}</style>', '--sans: hicanvas-system,hicanvas-chinese,-apple-system'],
@@ -81,14 +80,9 @@ test('样式块、简写、变量、style 属性（含实体引号）和 SVG 的
   for (const [html, part] of pages) {
     const shown = shownFontsIn(html, 'zh-cn')
     assert.ok(shown.includes(part), shown)
-    assert.equal(writtenFonts(shown), html)
+    const written = ['hicanvas-system,hicanvas-chinese,', 'system-ui,hicanvas-ui,'].reduce((text, added) => text.replace(added, ''), shown)
+    assert.equal(written.replace('hicanvas-no-apple-system', '-apple-system'), html)
   }
-})
-
-test('引擎重新写过的声明（逗号后多了空格）也换得回去', () => {
-  const shown = 'font-family: hicanvas-system, hicanvas-chinese, system-ui, hicanvas-ui, BlinkMacSystemFont'
-  assert.equal(writtenFonts(shown), 'font-family: BlinkMacSystemFont')
-  assert.equal(writtenFonts('font: 1em hicanvas-no-apple-system, hicanvas-sans, sans-serif'), 'font: 1em -apple-system')
 })
 
 // Which face the old kernel drew each weight with, as it answered on 2026-12-23 (CSS.getPlatformFontsForNode).
