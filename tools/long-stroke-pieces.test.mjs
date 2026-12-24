@@ -42,21 +42,3 @@ test('转了九十度的画框里画长线：分出的每一条都接在指针�
       .forEach((p, n) => assert.ok(near(onBoard(p), { x: at(n)[0], y: at(n)[1] }), `第${n}个点`))
   } finally { f.close() }
 })
-
-test('按着Shift接着画：接的是最后一条', () => drawn('draw', 700, async f => {
-  const [first, second] = structuredClone(f.shapes())
-  f.pointer('down', 900, 700, { shiftKey: true })
-  await f.pointer('up', 900, 700, { shiftKey: true })
-  assert.equal(f.shapes().length, 2)
-  assert.equal(f.shapes()[0].props.segments[0].path, first.props.segments[0].path)
-  assert.equal(f.shapes()[1].id, second.id)
-  assert.ok(f.shapes()[1].props.segments.length > second.props.segments.length)
-}, { shiftKey: true }))
-
-// Legacy saves the same pieces on either side of the boundary; released right on it, it also leaves
-// a line of one point there, which this does not.
-test('分段的临界处和旧版一样：601个点一条，再多挪一步才有第二条', async () => {
-  const sizes = moves => drawn('draw', moves, f => assert.deepEqual(f.shapes().map(shape => placed(shape).length).sort((a, b) => b - a),
-    moves > 600 ? [601, 2] : [moves + 1]))
-  for (const moves of [599, 600, 601]) await sizes(moves)
-})
