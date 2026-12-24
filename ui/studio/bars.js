@@ -1,4 +1,4 @@
-import { createElement as h, useLayoutEffect, useRef } from 'react'
+import { createElement as h, useLayoutEffect, useMemo, useRef } from 'react'
 import { react } from '@tldraw/state'
 import { useValue } from '@tldraw/state-react'
 import { press } from '../after-close.js'
@@ -15,15 +15,23 @@ import { useRow } from './parts.js'
 const inners = Object.freeze({ styled: Styled, image: Picture, crop: Cropping, alt: Describing })
 
 export function Bars({ interaction, media, onError }) {
+  // What is said of one choosing is worked out once: the board's steps ask at every one of them, and
+  // thousands may be chosen.
+  const known = useMemo(() => new WeakMap(), [interaction])
   const shown = useValue('studio bar', () => {
     // Gone while what is chosen is dragged, resized or written in, back when it is let go.
     if (!chosenBox(interaction.state.get())) return null
     const chosen = interaction.getChosen(), toolbar = interaction.getMediaToolbar()
     const kind = barKind(chosen, toolbar)
-    return kind && JSON.stringify({ kind, ids: chosen.map(one => one.id), type: chosen[0].type, written: chosen.some(one => one.written), toolbar })
-  }, [interaction])
+    if (!kind) return null
+    if (!known.has(chosen)) {
+      known.set(chosen, JSON.stringify({ ids: chosen.map(one => one.id), type: chosen[0].type, written: chosen.some(one => one.written) }))
+    }
+    return JSON.stringify({ kind, about: known.get(chosen), toolbar })
+  }, [interaction, known])
   if (!shown) return null
-  const { kind, ids, type, written, toolbar } = JSON.parse(shown)
+  const { kind, about, toolbar } = JSON.parse(shown)
+  const { ids, type, written } = JSON.parse(about)
   const Inner = inners[kind]
   if (!Inner) return null
   const run = act => press(act, onError)

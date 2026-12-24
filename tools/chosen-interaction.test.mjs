@@ -48,3 +48,17 @@ test('拿着别的工具、正在写字时没有；锁着的照实说不能改',
     assert.deepEqual(chosen(f), [{ id: 'shape:words', type: 'geo', written: true, editable: false }])
   } finally { f.close() }
 })
+
+test('画板只是挪动时给的还是同一份；选中的东西变了重新说', async () => {
+  const f = await creationFixture({ commands: shapes })
+  try {
+    press(f, 350, 140)
+    const first = chosen(f)
+    f.interaction.navigate('zoom-in')
+    assert.equal(chosen(f), first)
+    f.interaction.editText({ type: 'begin', id: 'shape:blank' })
+    f.interaction.editText({ type: 'update', content: toRichText('新写的') })
+    await f.interaction.editText({ type: 'finish' })
+    assert.deepEqual(chosen(f).map(one => [one.id, one.written]), [['shape:blank', true]])
+  } finally { f.close() }
+})
