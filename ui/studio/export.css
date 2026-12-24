@@ -1,13 +1,18 @@
 /* The window a picture of the board is made in (#949, export-window.js): a line for each choice, its word beside it. */
 .st-export {
   display: grid;
-  gap: var(--spacing-ui-studio-gap-row);
-}
-
-.st-export > div {
-  display: grid;
-  grid-template-columns: var(--spacing-ui-studio-label) minmax(var(--spacing-none), 1fr);
+  grid-template-columns: minmax(var(--spacing-ui-studio-label), max-content) minmax(var(--spacing-none), 1fr);
+  grid-auto-rows: minmax(var(--spacing-ui-studio-button), auto);
   align-items: center;
   justify-items: start;
-  min-height: var(--spacing-ui-studio-button);
+  gap: var(--spacing-ui-studio-gap-row) var(--spacing-none);
+}
+
+/* One column of words for the three lines: as wide as the longest of them (English), and clear of what it names. */
+.st-export > div {
+  display: contents;
+}
+
+.st-export > div > span:first-child {
+  padding-right: var(--spacing-sm);
 }
