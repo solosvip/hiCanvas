@@ -218,6 +218,10 @@ test('CI 跑的就是完整检查的全部：护栏、规则与构建、每一�
   assert.match(job('native-mac'), /\n\s+NATIVE_LANES: '2'\n/)
   assert.match(job('native'), /\n\s+NATIVE_LANES: '5'\n/)
   assert.equal(job('native').split('NATIVE_SHARE: ${{ matrix.part }}/${{ strategy.job-total }}\n').length, 3, '挑的和跑的是同一份')
+  // The pages as the app ships them, but after a merge, when every check runs and is recorded, as it is developed (#918).
+  const pages = "HICANVAS_PAGES: &pages ${{ github.event_name != 'push' && inputs.mode != 'record' && 'shipped' || '' }}\n"
+  assert.ok(job('native').includes(pages))
+  for (const name of ['native-mac', 'native-shell', 'try']) assert.match(job(name), /\n {4}env:\n(?: {6}[^\n]+\n)* {6}HICANVAS_PAGES: \*pages\n/, name)
   assert.ok(job('native').includes('NATIVE_IDS: ${{ steps.pick.outputs.ids }}\n'), '挑出的名字经环境变量传，不拼进命令')
   assert.match(job('native'), /\n\s+runs-on: ubuntu-latest\n[\s\S]*\n\s+NATIVE_WHERE: linux\n[\s\S]*\n\s+steps: &native-steps\n/)
   assert.match(job('native-mac'), /\n\s+runs-on: macos-[\d.]+\n[\s\S]*\n\s+NATIVE_WHERE: mac\n[\s\S]*\n\s+steps: \*native-steps\n/)

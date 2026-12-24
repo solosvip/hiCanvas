@@ -108,11 +108,35 @@ test('同时跑的几项检查共用一份打好的页面：只打一次；换�
     const plain = await sharedBundle(folder, 'page/index.html', { ...given('不换'), change: {} }, { folder: kept })
     assert.equal(text(plain), text(alone))
     assert.equal(readdirSync(kept).filter(name => name.endsWith('.json')).length, 2, '换过内容的和没换的各存一份')
-    await mkdir(join(kept, 'page~late.html.making'))
+    await mkdir(join(kept, 'page~late.html+development.making'))
     await writeFile(join(folder, 'page/late.html'), small['page/index.html'])
     const own = await sharedBundle(folder, 'page/late.html', { ...given('等不到'), change: {} }, { folder: kept, wait: 100 })
     assert.equal(text(own, 'late'), text(alone))
   } finally { for (const gone of [folder, kept]) await rm(gone, { recursive: true, force: true }) }
+})
+
+test('页面按发布的样子打包，或按开发的样子，各存各的（#918）', async () => {
+  const says = "export const built = process.env.NODE_ENV\nexport { which } from 'two'"
+  const two = { exports: { production: './shipped.js', development: './own.js' } }
+  const folder = await project({
+    'page/index.html': small['page/index.html'], 'page/main.jsx': says, 'node_modules/two/package.json': JSON.stringify(two),
+    'node_modules/two/shipped.js': "export const which = '发布'", 'node_modules/two/own.js': "export const which = '开发'",
+    'kept/说明.txt': '',
+  })
+  const { HICANVAS_PAGES } = process.env, texts = []
+  try {
+    for (const pages of ['', 'shipped', '']) {
+      process.env.HICANVAS_PAGES = pages
+      texts.push((await sharedBundle(folder, 'page/index.html', { also: [] }, { folder: join(folder, 'kept') })).get('/page/main.js').text)
+    }
+  } finally {
+    if (HICANVAS_PAGES === undefined) delete process.env.HICANVAS_PAGES
+    else process.env.HICANVAS_PAGES = HICANVAS_PAGES
+    await rm(folder, { recursive: true, force: true })
+  }
+  for (const [i, words] of [['"development"', '开发'], ['"production"', '发布'], ['"development"', '开发']].entries()) {
+    for (const word of words) assert.ok(texts[i].includes(word), `第 ${i + 1} 次少了${word}：${texts[i]}`)
+  }
 })
 
 test('要按改动挑检查时，服务进程一结束就写下页面用过哪些文件', async () => {
