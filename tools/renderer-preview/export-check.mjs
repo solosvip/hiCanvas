@@ -18,7 +18,7 @@ const red = [
 // The boards the walk exports, a process for each lot: none longer than about 12 s, so that a round's machines can share
 // them out (#918).
 const lots = [['static'], ['animation'], ['text'], ['decorations', 'external'], ['network'],
-  ['media-web'], ['media'], ['media-failures'], ['empty', 'static-2x']]
+  ['media-web'], ['media-show'], ['media'], ['media-failures'], ['empty', 'static-2x']]
 async function runCanvasExportSmoke({ port = Number(process.env.HICANVAS_EXPORT_PORT || 43392) } = {}) {
   const output = partFolder(join(root, '.scratch/export-smoke')), stage = stages('export')
   await mkdir(output, { recursive: true })

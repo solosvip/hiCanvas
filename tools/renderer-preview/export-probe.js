@@ -37,8 +37,9 @@ export function installExportProbe({ host, session, interaction, transport, outp
     return iframe && !!getContentChannel(iframe)
   })
   let results = []
-  // The media board is asked three things, each on a page of its own (export-check.mjs): `media-web` what is in a
-  // frame, `media` the video and the picture, `media-failures` a capture that is stopped on the way.
+  // The media board is asked four things, each on a page of its own (export-check.mjs): `media-web` and
+  // `media-show` what is in a frame, `media` the video and the picture, `media-failures` a capture stopped on the way.
+  const mediaItems = { media: ['video', 'image'], 'media-web': ['web', 'film'], 'media-show': ['slide'] }
   async function verify(kind) {
     if (kind === 'media') {
       const video = host.querySelector('[data-shape-id="shape:export-video"] video'), end = Date.now() + 10000
@@ -140,8 +141,8 @@ export function installExportProbe({ host, session, interaction, transport, outp
         insist(JSON.stringify(status) === beforePlayback, '临时初始影片改变了已挂载影片状态')
         results.push({ case: 'animation', final, moving, initialPixels, playback: status })
       } finally { unsubscribe() }
-    } else if (kind === 'media' || kind === 'media-web') {
-      for (const id of kind === 'media' ? ['video', 'image'] : ['web', 'film', 'slide']) {
+    } else if (mediaItems[kind]) {
+      for (const id of mediaItems[kind]) {
         const video = id === 'video' ? host.querySelector('[data-shape-id="shape:export-video"] video') : null
         const playback = video && { time: video.currentTime, paused: video.paused }
         let expectedVideo
