@@ -52,7 +52,8 @@ export function Bars({ interaction, media, onPresent, onError }) {
   const Inner = inners[kind]
   if (!Inner) return null
   const run = act => press(act, onError)
-  return h(Bar, { key: `${kind} ${ids.join(' ')}`, interaction, framed: type === 'frame' },
+  // A frame and a slide set have their names over them.
+  return h(Bar, { key: `${kind} ${ids.join(' ')}`, interaction, framed: type === 'frame' || type === 'slides' },
     h(Inner, { interaction, media, ids, type, written, chosen: toolbar, run, onPresent, onError }))
 }
 

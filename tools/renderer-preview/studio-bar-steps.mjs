@@ -372,7 +372,7 @@ async function thingsPart(it, report) {
 // A video, a web page hiCanvas made and a slide set with a page.
 async function mediaPart(it, report, output) {
   await it.load()
-  const { click, there, key, shapes, added, saved, nameless } = walking(it)
+  const { click, there, key, shapes, added, saved, nameless, box } = walking(it)
   const files = ['film.mp4', 'again.mp4'].map(name => join(output, name))
   for (const file of files) await writeFile(file, Buffer.from(mp4, 'base64'))
   const give = async act => {
@@ -430,6 +430,8 @@ async function mediaPart(it, report, output) {
 
   it.press([761, 590])
   await chosen('shape:deck')
+  // Over the frame's name, not on it.
+  assert.ok((await box(bar))[3] <= (await box(onBoard('deck')))[1] - 24, '幻灯片的工具条压着名字')
   await it.picture('bar-slides')
   await there(button('tool.cowart-export-slides-shape:deck'))
   await there(button('tool.cowart-slides-present'), 0)
