@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import './cloud-only.mjs'
 import { spawn } from 'node:child_process'
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { availableParallelism, tmpdir } from 'node:os'

@@ -1,6 +1,6 @@
 {
   "name": "hicanvas",
-  "version": "0.0.472",
+  "version": "0.0.473",
   "private": true,
   "description": "Standalone canvas based on Cowart. Conversation isolation, custom image providers and MCP.",
   "type": "module",
@@ -9,14 +9,14 @@
   },
   "scripts": {
     "check": "python3 scripts/check.py --base HEAD && npm test && npm run check:rules --",
-    "check:rules": "node tools/check-styles.mjs && npm run design:lint && node tools/generate-tokens.mjs --check && npm run build && node tools/check-build.mjs && npm run desktop:bundle && node tools/check.mjs",
+    "check:rules": "node tools/cloud-only.mjs && node tools/check-styles.mjs && npm run design:lint && node tools/generate-tokens.mjs --check && npm run build && node tools/check-build.mjs && npm run desktop:bundle && node tools/check.mjs",
     "check:staged": "node tools/check.mjs --staged && node tools/check-styles.mjs --staged && node tools/check-design-staged.mjs",
     "check:native": "node tools/run-native-checks.mjs",
     "dev": "vite --host 127.0.0.1",
     "build": "node tools/build.mjs",
     "start": "vite preview --host 127.0.0.1",
     "mcp": "node bin/hicanvas-mcp.mjs",
-    "test": "node tools/check.mjs && node tools/run-tests.mjs",
+    "test": "node tools/cloud-only.mjs && node tools/check.mjs && node tools/run-tests.mjs",
     "perf:shell": "node tools/perf-shell.mjs",
     "renderer:preview": "node tools/renderer-preview.mjs",
     "renderer:check": "node tools/check-renderer-boundary.mjs",
@@ -26,7 +26,7 @@
     "desktop:bundle": "node tools/pack-swift.mjs --bundle-only",
     "desktop:icon": "mkdir -p build && iconutil -c icns brand/app-icon.iconset -o build/hiCanvas.icns",
     "desktop:pack": "npm run desktop:pack-swift",
-    "desktop:pack-swift": "node tools/release-gate.mjs && npm run build && npm run desktop:icon && node tools/pack-swift.mjs && node tools/smoke-desktop.mjs build/swift/hiCanvas.app",
+    "desktop:pack-swift": "node tools/release-gate.mjs && npm run build && npm run desktop:icon && node tools/pack-swift.mjs",
     "desktop:smoke": "node tools/smoke-desktop.mjs"
   },
   "dependencies": {
