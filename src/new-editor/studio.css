@@ -1,0 +1,22 @@
+/* The board's own look while the studio interface is up (#946): its paper, the brand's blue for what
+   is chosen, and in the dark a frame a sheet a little lighter than the board, with the thin line
+   everything else has. Loaded with the studio (studio.js), not before. */
+.st-app .hicanvas-new-editor-canvas[data-canvas-theme] {
+  --color-canvas-background: var(--color-ui-studio-paper);
+  --color-overlay-selection: var(--color-ui-studio-brand);
+  --color-overlay-brush-stroke: var(--color-ui-studio-brand);
+  --color-overlay-brush-fill: var(--color-ui-studio-brand-soft);
+}
+
+.st-app .hicanvas-new-editor-canvas [data-frame-line] {
+  background: var(--color-ui-studio-line-firm) !important;
+}
+
+.st-app .hicanvas-new-editor-canvas [data-frame-line] + svg > rect {
+  fill: var(--color-ui-studio-frame);
+}
+
+.st-app .hicanvas-new-editor-canvas [data-frame-title] > div {
+  background: var(--color-ui-studio-paper) !important;
+  box-shadow: none !important;
+}

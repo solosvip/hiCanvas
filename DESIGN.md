@@ -400,6 +400,49 @@ colors:
   window-dark-success: "#5fd08e"
   window-dark-placeholder: "#9a9da1"
   window-dark-primary-pressed: "#a9acae"
+  ui-studio-paper: "#f2f4f6"
+  ui-studio-paper-dark: "#14171c"
+  ui-studio-surface: "#ffffff"
+  ui-studio-surface-dark: "#1e2228"
+  ui-studio-frame: "#ffffff"
+  ui-studio-frame-dark: "#1b1f25"
+  ui-studio-glass: "#f2f4f6f0"
+  ui-studio-glass-dark: "#14171cf0"
+  ui-studio-hover: "#1a26380d"
+  ui-studio-hover-dark: "#ffffff12"
+  ui-studio-press: "#1a26381a"
+  ui-studio-press-dark: "#ffffff21"
+  ui-studio-line: "#1a263817"
+  ui-studio-line-dark: "#ffffff17"
+  ui-studio-line-firm: "#1a26382b"
+  ui-studio-line-firm-dark: "#ffffff2e"
+  ui-studio-ink: "#18202c"
+  ui-studio-ink-dark: "#eef1f5"
+  ui-studio-ink-2: "#566172"
+  ui-studio-ink-2-dark: "#aeb7c3"
+  ui-studio-ink-3: "#646f7e"
+  ui-studio-ink-3-dark: "#929caa"
+  ui-studio-ink-off: "#a4adb8"
+  ui-studio-ink-off-dark: "#626c79"
+  ui-studio-brand: "#1f66e0"
+  ui-studio-brand-dark: "#2d70e4"
+  ui-studio-brand-hover: "#1a59c6"
+  ui-studio-brand-hover-dark: "#4682ec"
+  ui-studio-brand-press: "#164dad"
+  ui-studio-brand-press-dark: "#2563cc"
+  ui-studio-brand-ink: "#1a59c6"
+  ui-studio-brand-ink-dark: "#83b2ff"
+  ui-studio-brand-soft: "#1f66e017"
+  ui-studio-brand-soft-dark: "#4b8bf52b"
+  ui-studio-brand-held: "#1f66e02e"
+  ui-studio-brand-held-dark: "#4b8bf54d"
+  ui-studio-on-brand: "#ffffff"
+  ui-studio-tip: "#1b2330"
+  ui-studio-tip-dark: "#f2f4f7"
+  ui-studio-tip-ink: "#ffffff"
+  ui-studio-tip-ink-dark: "#18202c"
+  ui-studio-tip-ink-2: "#ffffffa8"
+  ui-studio-tip-ink-2-dark: "#18202ca8"
 typography:
   control:
     fontFamily: Arial
@@ -580,6 +623,17 @@ typography:
     fontSize: 12px
     fontWeight: 400
     lineHeight: 18px
+  ui-studio-text:
+    fontFamily: '"hiCanvas CJK", -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", sans-serif'
+    fontSize: 13px
+    fontWeight: 400
+    lineHeight: 20px
+  ui-studio-small:
+    fontFamily: '"hiCanvas CJK", -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", sans-serif'
+    fontSize: 12px
+    fontWeight: 400
+    lineHeight: 16px
+    letterSpacing: 0.04em
 spacing:
   control-edge: 2px
   control-pad-y: 1px
@@ -979,6 +1033,31 @@ spacing:
   settings-close: 28px
   settings-button: 32px
   settings-control: 36px
+  ui-studio-gap-tight: 2px
+  ui-studio-gap-words: 6px
+  ui-studio-gap-row: 10px
+  ui-studio-edge: 12px
+  ui-studio-tool: 36px
+  ui-studio-button: 32px
+  ui-studio-small: 28px
+  ui-studio-row: 34px
+  ui-studio-bar: 40px
+  ui-studio-divider: 20px
+  ui-studio-dock: 48px
+  ui-studio-dock-more: 2.5px
+  ui-studio-strip: 36px
+  ui-studio-map-wide: 192px
+  ui-studio-map-tall: 124px
+  ui-studio-swatch: 28px
+  ui-studio-swatch-dot: 18px
+  ui-studio-menu: 208px
+  ui-studio-menu-shapes: 172px
+  ui-studio-tip-most: 260px
+  ui-studio-nib-s: 4px
+  ui-studio-nib-m: 6px
+  ui-studio-nib-l: 9px
+  ui-studio-nib-xl: 13px
+  ui-studio-rise: 6px
 rounded:
   text-highlight: 2px
   toast: 9px
@@ -1024,6 +1103,8 @@ rounded:
   minimap-viewport: 3.6px
   settings-glyph: 9px
   settings-tag: 5px
+  ui-studio-tool: 10px
+  ui-studio-menu: 14px
 motion:
   toast-in: 200ms
   ui-tooltip-delay: 700ms
@@ -1037,6 +1118,10 @@ motion:
   ui-gen-film-clap: 580ms
   ui-gen-film-flow: 620ms
   ui-gen-pages-turn: 120ms
+  ui-studio-fast: 120ms
+  ui-studio-mid: 200ms
+  ui-studio-slow: 320ms
+  ui-studio-at-once: 1ms
 opacity:
   ui-sending: 0.65
   control-spin-hidden: 0
@@ -1051,11 +1136,42 @@ opacity:
   ui-gen-pages-unticked: 0
   ui-gen-pages-ticked: 1
   settings-disabled: 0.45
+  ui-studio-unseen: 0
+  ui-studio-half: 0.5
+  ui-studio-seen: 1
 layer:
   ui-gen-menu: 1
   ui-gen-pages: 20
   ui-show: 10000
   ui-show-header: 2
+  ui-studio-ring: 1
+  ui-studio-map: 17
+  ui-studio-strip: 18
+  ui-studio-pen: 19
+  ui-studio-dock: 20
+  ui-studio-list: 40
+  ui-studio-menu: 70
+shadow:
+  ui-studio-float: "0 0 0 1px #1a263814, 0 2px 6px #1a26380d, 0 14px 36px -8px #1a263829"
+  ui-studio-float-dark: "0 0 0 1px #ffffff17, 0 14px 40px -8px #000000b3"
+  ui-studio-tip: "0 4px 16px #00000033"
+  ui-studio-card: "0 0 0 1px #1a263812, 0 1px 2px #1a26380d, 0 4px 12px -2px #1a263814"
+  ui-studio-card-dark: "0 0 0 1px #ffffff14, 0 4px 14px -2px #00000080"
+  ui-studio-swatch: "inset 0 0 0 1px #0000001f"
+  ui-studio-swatch-dark: "inset 0 0 0 1px #ffffff2e"
+  ui-studio-ring: "0 0 0 2px #ffffff, 0 0 0 4px #1f66e0"
+  ui-studio-ring-dark: "0 0 0 2px #1e2228, 0 0 0 4px #2d70e4"
+  ui-studio-chosen: "0 0 0 3px #ffffff, 0 0 0 5px #1f66e0"
+  ui-studio-chosen-dark: "0 0 0 3px #1e2228, 0 0 0 5px #2d70e4"
+easing:
+  ui-studio-ease: cubic-bezier(0.2,0,0,1)
+scale:
+  ui-studio-over: 1.12
+  ui-studio-chosen: 0.8
+  ui-studio-held: 0.94
+  ui-studio-chosen-held: 0.74
+  ui-studio-pop: 0.97
+  ui-studio-saturate: 1.4
 components:
   toolbar-handle:
     width: 28px
@@ -1243,3 +1359,7 @@ AI 影片框下面的面板（`ui/film-options.js`、`ui/film-options.css`，#44
 ## 画板管理
 
 画板列表每行右侧使用紧凑的「⋯」图标按钮，打开包含重命名和删除的浮动菜单，删除项使用错误色文字。确认删除时在同一浮层展示画板名称与影响，取消在左、删除在右，默认焦点在取消；删除按钮使用错误色实底，复用现有间距、圆角和字体令牌。最后一个画板删除后显示居中空状态、新建入口；已有其他画板时提供选择入口。浮动菜单可通过方向键、Tab、Escape 操作，不将整行按钮与菜单按钮嵌套。
+
+## 工作室界面（正在做，#955）
+
+样子来自用户认可的原型（2026-12-23）：暖白的纸、近黑的字、青绿的强调色，工具条和左下角浮在画板上。它的值都是 `ui-studio-` 开头的令牌，另写成 `src/styles/ui-tokens-studio.css`，只在打开它时载入；默认界面和极简界面不引用。公用零件在它里面换样子，规则一律关在 `.st-root` 下。浅色、深色都要给值。阴影整条登记在 `shadow:`（深色另起一条，名字加 `-dark`），缓动和无单位的倍数在 `easing:`、`scale:`。

@@ -1,0 +1,197 @@
+/* The dock. */
+.st-dock {
+  position: absolute;
+  right: var(--spacing-none);
+  bottom: var(--spacing-ui-studio-edge);
+  left: var(--spacing-none);
+  z-index: var(--layer-ui-studio-dock);
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-ui-studio-gap-tight);
+  width: fit-content;
+  height: var(--spacing-ui-studio-dock);
+  margin-inline: auto;
+  padding: var(--spacing-ui-studio-gap-words);
+  border-radius: var(--radius-xl);
+  background: var(--color-ui-studio-surface);
+  box-shadow: var(--shadow-ui-studio-float);
+  transition:
+    transform var(--motion-ui-studio-slow) var(--ease-ui-studio-ease),
+    opacity var(--motion-ui-studio-mid) var(--ease-ui-studio-ease);
+}
+
+.st-dock,
+.st-pen {
+  transform: translateX(var(--st-dock-shift, var(--spacing-none)));
+}
+
+.st-group {
+  position: relative;
+  display: flex;
+  justify-content: center;
+}
+
+/* The corner that says there is more under a tool. */
+.st-group > .st-btn::after {
+  content: "";
+  position: absolute;
+  right: var(--spacing-xs);
+  bottom: var(--spacing-xs);
+  width: var(--spacing-none);
+  height: var(--spacing-none);
+  border: var(--spacing-ui-studio-dock-more) solid transparent;
+  border-right-color: currentColor;
+  border-bottom-color: currentColor;
+  opacity: var(--opacity-ui-studio-half);
+}
+
+.st-dock .st-btn[aria-pressed="true"] {
+  background: var(--color-ui-studio-brand);
+  color: var(--color-ui-studio-on-brand);
+}
+
+.st-dock .st-btn[aria-pressed="true"]:hover {
+  background: var(--color-ui-studio-brand-hover);
+}
+
+/* What more there is under a tool, over it and in the middle of it; between the two the pointer
+   stays on both. */
+.st-flyout {
+  position: absolute;
+  bottom: calc(100% + var(--spacing-ui-studio-gap-words) + var(--spacing-sm));
+  z-index: var(--layer-ui-studio-list);
+  min-width: var(--spacing-ui-studio-menu-shapes);
+  padding: var(--spacing-ui-studio-gap-words);
+  border-radius: var(--radius-ui-studio-menu);
+  background: var(--color-ui-studio-surface);
+  box-shadow: var(--shadow-ui-studio-float);
+  animation: st-up var(--motion-ui-studio-mid) var(--ease-ui-studio-ease);
+}
+
+.st-flyout:has(> .st-flyout-grid) {
+  min-width: var(--spacing-none);
+}
+
+.st-flyout::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  right: var(--spacing-none);
+  left: var(--spacing-none);
+  height: calc(var(--spacing-ui-studio-gap-words) + var(--spacing-sm));
+}
+
+.st-flyout-row {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-ui-studio-gap-row);
+  width: 100%;
+  height: var(--spacing-ui-studio-row);
+  padding: var(--spacing-none) var(--spacing-ui-studio-gap-row);
+  border: none;
+  border-radius: var(--radius-md);
+  outline: none;
+  background: transparent;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--motion-ui-studio-fast) var(--ease-ui-studio-ease);
+}
+
+.st-flyout-row:hover {
+  background: var(--color-ui-studio-hover);
+}
+
+.st-flyout-row[aria-checked="true"] {
+  color: var(--color-ui-studio-brand-ink);
+}
+
+.st-flyout-grid {
+  display: grid;
+  grid-template-columns: repeat(4, var(--spacing-ui-studio-tool));
+  gap: var(--spacing-ui-studio-gap-tight);
+}
+
+.st-flyout-grid .st-btn {
+  width: var(--spacing-ui-studio-tool);
+  height: var(--spacing-ui-studio-tool);
+}
+
+/* The colour, weight and filling of what is about to be drawn, over the dock. */
+.st-pen {
+  position: absolute;
+  right: var(--spacing-none);
+  bottom: calc(var(--spacing-ui-studio-edge) + var(--spacing-ui-studio-dock) + var(--spacing-ui-studio-edge));
+  left: var(--spacing-none);
+  z-index: var(--layer-ui-studio-pen);
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-ui-studio-gap-tight);
+  width: fit-content;
+  height: var(--spacing-ui-studio-bar);
+  margin-inline: auto;
+  padding: var(--spacing-xs);
+  border-radius: var(--radius-lg);
+  background: var(--color-ui-studio-surface);
+  box-shadow: var(--shadow-ui-studio-float);
+  animation: st-up var(--motion-ui-studio-mid) var(--ease-ui-studio-ease);
+}
+
+.st-row {
+  display: flex;
+}
+
+.st-swatch {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--spacing-ui-studio-swatch);
+  height: var(--spacing-ui-studio-button);
+  padding: var(--spacing-none);
+  border: none;
+  border-radius: var(--radius-md);
+  background: transparent;
+  cursor: pointer;
+}
+
+.st-swatch > i {
+  display: block;
+  width: var(--spacing-ui-studio-swatch-dot);
+  height: var(--spacing-ui-studio-swatch-dot);
+  border-radius: var(--radius-full);
+  background: var(--paint);
+  box-shadow: var(--shadow-ui-studio-swatch);
+  transition:
+    transform var(--motion-ui-studio-fast) var(--ease-ui-studio-ease),
+    box-shadow var(--motion-ui-studio-fast) var(--ease-ui-studio-ease);
+}
+
+.st-swatch:hover > i {
+  transform: scale(var(--scale-ui-studio-over));
+}
+
+.st-swatch[aria-checked="true"] > i {
+  transform: scale(var(--scale-ui-studio-chosen));
+  box-shadow: var(--shadow-ui-studio-chosen);
+}
+
+.st-weight > i {
+  --nib: var(--spacing-ui-studio-nib-m);
+  display: block;
+  width: var(--nib);
+  height: var(--nib);
+  border-radius: var(--radius-full);
+  background: currentColor;
+}
+
+.st-weight > i[data-weight="s"] {
+  --nib: var(--spacing-ui-studio-nib-s);
+}
+
+.st-weight > i[data-weight="l"] {
+  --nib: var(--spacing-ui-studio-nib-l);
+}
+
+.st-weight > i[data-weight="xl"] {
+  --nib: var(--spacing-ui-studio-nib-xl);
+}

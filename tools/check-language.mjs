@@ -10,6 +10,7 @@ import { parse } from '@babel/parser'
 // Each layer's words: the Chinese original and the English, by file and export.
 export const textTables = Object.freeze([
   { name: '界面层', original: ['ui/text.js', 'uiText'], english: ['ui/text-en.js', 'uiTextEn'], complete: true },
+  { name: '工作室界面', original: ['ui/studio/text.js', 'studioText'], english: ['ui/studio/text-en.js', 'studioTextEn'], complete: true },
   { name: '应用层（宿主、首页、设置）', original: ['src/text.js', 'appText'], english: ['src/text-en.js', 'appTextEn'], complete: true },
   { name: '编辑层', original: ['engine/text.js', 'engineText'], english: ['engine/text-en.js', 'engineTextEn'], complete: true },
   { name: '渲染层', original: ['renderer/wording.js', 'rendererText'], english: ['renderer/wording-en.js', 'rendererTextEn'], complete: true },

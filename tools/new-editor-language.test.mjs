@@ -80,8 +80,8 @@ test('页面根元素的语言标记跟着界面语言，停下时放回原来�
 })
 
 test('开发版地址：?lang=en 预览英文、?ui=minimal 换极简界面，只认这几个值', () => {
-  assert.deepEqual(openingOptions({ search: '?conversation=a&lang=en' }), { minimalUi: false, previewLanguage: 'en' })
-  assert.deepEqual(openingOptions({ search: '?lang=zh-cn&ui=minimal' }), { minimalUi: true, previewLanguage: 'zh-cn' })
-  assert.deepEqual(openingOptions({ search: '?lang=fr&ui=plain' }), { minimalUi: false, previewLanguage: null })
-  assert.deepEqual(openingOptions(), { minimalUi: false, previewLanguage: null })
+  assert.deepEqual(openingOptions({ search: '?conversation=a&lang=en' }), { minimalUi: false, studioUi: false, previewLanguage: 'en' })
+  assert.deepEqual(openingOptions({ search: '?lang=zh-cn&ui=minimal' }), { minimalUi: true, studioUi: false, previewLanguage: 'zh-cn' })
+  assert.deepEqual(openingOptions({ search: '?lang=fr&ui=plain' }), { minimalUi: false, studioUi: false, previewLanguage: null })
+  assert.deepEqual(openingOptions(), { minimalUi: false, studioUi: false, previewLanguage: null })
 })
