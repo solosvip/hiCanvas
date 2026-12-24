@@ -4,40 +4,12 @@
 import assert from 'node:assert/strict'
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { groupButton, hands, tool } from './studio-hands.mjs'
 
-const tool = id => `[data-testid="tools.${id}"]`, more = id => `[data-testid="tools.more.${id}"]`
-const groupButton = name => `[data-group="${name}"] > button`
 const zoomButton = '[data-testid="minimap.zoom-menu-button"]', mapButton = '[data-testid="minimap.toggle-button"]'
 // A free place on the board for the n-th thing drawn: five across, then the next row.
 const slot = n => [640 + (n % 5) * 112, 60 + Math.floor(n / 5) * 108]
 const picture = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg=='
-
-function hands(it) {
-  const attribute = (selector, name) => it.run(`document.querySelector(${JSON.stringify(selector)})?.getAttribute(${JSON.stringify(name)}) ?? null`)
-  const key = (keyCode, modifiers = []) => { for (const type of ['keyDown', 'keyUp']) it.page.sendInputEvent({ type, keyCode, modifiers }) }
-  const there = (selector, n = 1) => it.until(() => it.count(selector), count => count === n, `${selector} ${n} 个`)
-  const click = async selector => { await there(selector); it.press(await it.centre(selector)); await it.settle() }
-  const move = ([x, y]) => it.page.sendInputEvent({ type: 'mouseMove', x, y })
-  const taken = id => it.until(() => attribute(tool(id), 'aria-pressed'), value => value === 'true', `拿起 ${id}`)
-  // What more a group has comes up while it is pointed at: the pointer goes elsewhere first, so that it arrives.
-  const fromGroup = async (name, id) => {
-    move([600, 620])
-    await there('.st-flyout', 0)
-    move(await it.centre(groupButton(name)))
-    await click(more(id))
-    await there('.st-flyout', 0)
-  }
-  const shapes = async () => Object.values((await it.api('/api/canvas')).snapshot.store).filter(record => record.typeName === 'shape')
-  // The one shape an act adds, once the local service has it.
-  const added = async (act, what) => {
-    const before = new Set((await shapes()).map(shape => shape.id))
-    await act()
-    const list = await it.until(async () => (await shapes()).filter(shape => !before.has(shape.id)), found => found.length === 1, `${what}存进画板`)
-    return list[0]
-  }
-  const drag = async ([x, y], by = 56) => { it.press([x, y], [[x + by / 2, y + by / 2], [x + by, y + by]]); await it.settle() }
-  return { attribute, key, there, click, move, taken, fromGroup, shapes, added, drag }
-}
 
 async function reloadWith(it, count) {
   await it.page.loadURL(`${it.url}/?conversation=${it.board}&lang=zh-cn&ui=studio`)
@@ -281,9 +253,10 @@ async function keysPart(it, report) {
   const { key, there, taken } = hands(it)
   const focused = () => it.run(`(e => e?.getAttribute('data-testid') ?? e?.tagName ?? null)(document.activeElement)`)
   const moved = async (press, what) => { press(); await it.settle(); return it.until(focused, value => value === what, `焦点到 ${what}`) }
-  await moved(() => key('Tab'), 'minimap.toggle-button')
-  await moved(() => key('Tab'), 'minimap.zoom-menu-button')
-  await moved(() => key('Tab'), 'tools.select')
+  // The top left first: the mark, the board's name, the other boards (#947).
+  for (const stop of ['main-menu.button', 'BUTTON', 'studio.boards', 'minimap.toggle-button', 'minimap.zoom-menu-button', 'tools.select']) {
+    await moved(() => key('Tab'), stop)
+  }
   const along = []
   for (let at = 0; at < 7; at += 1) {
     along.push(await focused())
@@ -361,7 +334,8 @@ async function looksPart(it, report) {
   await it.page.loadURL(`${it.url}/?conversation=${it.board}&lang=en&ui=studio`)
   await there('.st-dock')
   await it.until(() => it.count('.hicanvas-new-editor-cover'), n => n === 0, '英文打开')
-  const cut = () => it.run(`[...document.querySelectorAll('.st-root button, .st-root .ui-menu-item')]
+  // The board's name is its own, in whatever language it was given.
+  const cut = () => it.run(`[...document.querySelectorAll('.st-root button:not(.st-title), .st-root .ui-menu-item')]
     .map(e => [e, e.textContent || e.getAttribute('aria-label')])
     .filter(([e, said]) => e.scrollWidth > e.clientWidth + 1 || /[\\u3400-\\u9fff]/.test(said + e.getAttribute('aria-label')))
     .map(([, said]) => said)`)
