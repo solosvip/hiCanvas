@@ -238,8 +238,8 @@ async function createPart(it, report) {
     await shut()
     return async () => (await it.until(async () => (await shapes()).filter(shape => !before.has(shape.id)), found => found.length === 1, what))[0]
   }
-  const centred = (shape, w, h, what) =>
-    assert.ok(Math.abs(shape.x + w / 2 - where[0]) <= 1 && Math.abs(shape.y + h / 2 - where[1]) <= 1, `${what} 在按下的那一点 ${shape.x},${shape.y}`)
+  const centred = (shape, w, h, what, [x, y] = where) =>
+    assert.ok(Math.abs(shape.x + w / 2 - x) <= 1 && Math.abs(shape.y + h / 2 - y) <= 1, `${what} 在按下的那一点 ${shape.x},${shape.y}`)
 
   await twice()
   report.create = await it.run(`[...document.querySelectorAll('${list} .ui-menu-label')].map(e => e.textContent)`)
@@ -269,11 +269,6 @@ async function createPart(it, report) {
   centred(frame, frame.props.w, frame.props.h, '画框')
   it.undo()
   await it.until(shapes, all => all.length === 3, '撤销画框')
-  const holder = await (await made('ai-image', 'AI 图片框'))()
-  assert.ok(holder.meta.cowartAiImageHolder, 'AI 图片框')
-  centred(holder, holder.props.w, holder.props.h, 'AI 图片框')
-  it.undo()
-  await it.until(shapes, all => all.length === 3, '撤销 AI 图片框')
 
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')
   it.playwright.on('filechooser', chooser => chooser.setFiles({ name: '合成.png', mimeType: 'image/png', buffer: png }))
@@ -293,7 +288,18 @@ async function createPart(it, report) {
   await it.until(() => it.run('document.activeElement?.getAttribute("data-testid")'), id => id === 'create-menu.ai-image', '键盘走到 AI 图片')
   key('Return')
   await shut()
-  await it.until(shapes, all => all.some(shape => shape.meta.cowartAiImageHolder), '键盘放下 AI 图片框')
+  const [holder] = await it.until(async () => (await shapes()).filter(shape => shape.meta.cowartAiImageHolder), found => found.length === 1, '键盘放下 AI 图片框')
+  centred(holder, holder.props.w, holder.props.h, 'AI 图片框', [700, 650])
+  // It reaches out of the window there: the view draws back to show it whole, with room for its line.
+  const seen = () => it.run(`(() => {
+    const r = document.querySelector('[data-shape-id="${holder.id}"]').getBoundingClientRect()
+    return [r.top, innerHeight - r.bottom]
+  })()`)
+  await it.until(seen, ([top, under]) => top >= 140 && under >= 90, 'AI 图片框整个露出来')
+  // The keys are in its line, where nothing is written yet: ⌘Z takes the frame back.
+  await it.until(() => it.run('document.activeElement?.dataset.testid'), id => id === 'make.prompt', '光标进了那一行')
+  it.undo()
+  await it.until(shapes, all => all.length === 4, '撤销 AI 图片框')
 }
 
 // The export window (⌘⇧E): the whole board or what is chosen, PNG or SVG, with and without the board's colour, and

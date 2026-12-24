@@ -1,5 +1,5 @@
 import { cameraActionFor, matchesCanvasShortcut, findCanvasShortcut } from './shortcuts.js'
-import { anchoredZoom, centerOf, checkedViewport, fitCamera, stepZoom } from './camera-math.js'
+import { anchoredZoom, centerOf, checkedViewport, fitBetween, fitCamera, liesBetween, stepZoom } from './camera-math.js'
 import { createCameraMotion } from './camera-motion.js'
 import { createCameraPan } from './camera-pan.js'
 import { createZoomTool } from './camera-zoom-tool.js'
@@ -32,6 +32,17 @@ export function createCameraNavigation({ session, read, change, content, cancelT
   function navigate(action, anchor = null, time = 0) {
     const state = read(), at = anchor?.atPointer ? point || centerOf(viewport()) : anchor || centerOf(viewport())
     motion.animate(move(action).to(state, at), time)
+  }
+  // What an interface keeps free round an AI frame just made (#949): one that does not lie between the edges of `seen`
+  // has the view drawn back until it lies between those of `fit`. Without it the view stays, as the old one's.
+  let room = null
+  function roomForMade(value) {
+    room = value
+    return () => { if (room === value) room = null }
+  }
+  function showMade(id) {
+    const bounds = room && content.bounds([id]), { camera } = read()
+    if (bounds && !liesBetween(bounds, camera, viewport(), room.seen)) motion.animate(fitBetween(bounds, viewport(), room.fit, camera.z), null)
   }
   const can = action => move(action).can(read())
   const pan = createCameraPan({ read, change, motion, cancelTool, navigate })
@@ -112,7 +123,7 @@ export function createCameraNavigation({ session, read, change, content, cancelT
     if (['pointer_up', 'pointer_cancel'].includes(input.type)) edgePointer = null
     return { handled: false }
   }
-  return { handle, navigate, can, cancel, releaseKeys, pan: pan.pan, cancelPan: pan.cancel,
+  return { handle, navigate, can, cancel, roomForMade, showMade, releaseKeys, pan: pan.pan, cancelPan: pan.cancel,
     centerOn(point, time) { const camera = read().camera, v = viewport(); motion.animate({ ...camera, x: v.w / (2 * camera.z) - point.x, y: v.h / (2 * camera.z) - point.y }, time) },
     reset: () => { cancel(); lastFrame = null },
     finishFrame() {

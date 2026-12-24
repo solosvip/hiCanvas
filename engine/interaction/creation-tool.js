@@ -101,7 +101,9 @@ export function createCreationTool(context, definition) {
     cancel()
     start(screenPoint, null, true)
     preview(defaultBounds(gesture.point))
-    return finish()
+    const { id: made, definition: { immediateAtCenter } } = gesture, saved = finish()
+    if (immediateAtCenter) context.navigation.showMade(made)
+    return saved
   }
   function activateAtCenter() {
     const { w, h } = read().viewport

@@ -27,6 +27,14 @@ export function fitCamera(bounds, viewport, maxZoom = 8, padding = 64) {
   const z = clampZoom(Math.min(maxZoom, Math.max(1, viewport.w - padding * 2) / Math.max(1, bounds.w), Math.max(1, viewport.h - padding * 2) / Math.max(1, bounds.h)))
   return { x: viewport.w / (2 * z) - bounds.x - bounds.w / 2, y: viewport.h / (2 * z) - bounds.y - bounds.h / 2, z }
 }
+// Where the view is for `bounds` to lie in the middle of what `edges` (top, right, bottom, left, on the screen) leave.
+export function fitBetween(bounds, viewport, edges, maxZoom) {
+  const w = Math.max(1, viewport.w - edges.left - edges.right), h = Math.max(1, viewport.h - edges.top - edges.bottom)
+  const z = clampZoom(Math.min(maxZoom, w / Math.max(1, bounds.w), h / Math.max(1, bounds.h)))
+  return { x: (edges.left + w / 2) / z - bounds.x - bounds.w / 2, y: (edges.top + h / 2) / z - bounds.y - bounds.h / 2, z }
+}
+export const liesBetween = (bounds, { x, y, z }, viewport, edges) => (bounds.x + x) * z >= edges.left && (bounds.y + y) * z >= edges.top
+  && (bounds.x + bounds.w + x) * z <= viewport.w - edges.right && (bounds.y + bounds.h + y) * z <= viewport.h - edges.bottom
 export function unionBounds(bounds) {
   const boxes = bounds.filter(Boolean)
   if (!boxes.length) return null
