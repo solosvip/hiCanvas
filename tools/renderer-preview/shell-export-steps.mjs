@@ -45,7 +45,16 @@ export const exportSteps = held => async it => {
     if (!found) return null
     const r = found.getBoundingClientRect()
     return [r.left + r.width / 2, r.top + r.height / 2]`, { selector })
-  const click = async (selector, what, options) => it.shell.click(...await it.until(() => middle(selector), Boolean, what), options)
+  // Pressed once it stands still: a toolbar just come up is still being put in its place, and the press would miss it.
+  const still = selector => {
+    let last = null
+    return async () => {
+      const now = await middle(selector), same = now && last && now.every((value, i) => value === last[i])
+      last = now
+      return same ? now : null
+    }
+  }
+  const click = async (selector, what, options) => it.shell.click(...await it.until(still(selector), Boolean, what), options)
   // Time for what is not to happen: a second box, a window that did not wait to be gone, another board. Once it may,
   // each is there within 0.1 s on a Mac of GitHub's (./shell-unsaved.mjs).
   const meanwhile = () => pause(500)
