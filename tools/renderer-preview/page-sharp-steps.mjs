@@ -8,6 +8,12 @@ function sharpOn(view, name) {
   return {
     frame, drawn,
     whole: () => frame.locator('html').evaluate(element => element.outerHTML),
+    // The frame's picture as copying and exporting take it; how wide it came.
+    capture: () => view.evaluate(async () => {
+      const channel = await import('/content-channel/index.js'), shown = document.querySelector('iframe[data-embed-content]')
+      const { width } = await channel.renderContentCapture(shown, { width: 640, height: 360, pixelRatio: 1 }, { signal: new AbortController().signal })
+      return width
+    }),
     async until(count, what) {
       for (const end = Date.now() + 30000; Date.now() < end; await view.waitForTimeout(100)) if (await drawn.count().catch(() => -1) === count) return
       throw new Error(`${name}：等不到${what}，这样画着的有 ${await drawn.count()} 个`)
@@ -38,7 +44,7 @@ export async function pageSharpSteps({ api, url, browser }) {
   const opened = await newWebKitPage(browser), view = opened.playwright
   try {
     await view.goto(`${url}/${board}&lang=zh-cn`)
-    const { frame, drawn, whole, until, zoom } = sharpOn(view, '会动的网页')
+    const { frame, drawn, whole, capture, until, zoom } = sharpOn(view, '会动的网页')
     await frame.locator('h1').waitFor({ timeout: 90000 })
     await view.waitForTimeout(1000)
     const original = await whole()
@@ -51,12 +57,7 @@ export async function pageSharpSteps({ api, url, browser }) {
     assert.equal(await whole(), original, '缩回后网页该一个字不差')
     await zoom(-8)
     await until(1, '再放大后换画法')
-    const picture = await view.evaluate(async () => {
-      const channel = await import('/content-channel/index.js'), shown = document.querySelector('iframe[data-embed-content]')
-      const { width } = await channel.renderContentCapture(shown, { width: 640, height: 360, pixelRatio: 1 }, { signal: new AbortController().signal })
-      return width
-    })
-    assert.equal(picture, 640, '放大着也能截图')
+    assert.equal(await capture(), 640, '放大着也能截图')
     await until(1, '截完图接着换画法')
     const at = await view.locator('iframe[data-embed-content]').boundingBox()
     await view.mouse.click(at.x + at.width / 2, at.y + at.height / 2)
@@ -92,7 +93,7 @@ export async function filmSharpSteps({ api, url, browser }) {
   const opened = await newWebKitPage(browser), view = opened.playwright
   try {
     await view.goto(`${url}/${board}&lang=zh-cn`)
-    const { frame, whole, until, zoom } = sharpOn(view, '会动的影片')
+    const { frame, whole, capture, until, zoom } = sharpOn(view, '会动的影片')
     const button = name => view.locator(`button[aria-label="${name}"]`), range = view.locator('input[aria-label="影片进度"]')
     const left = () => frame.locator('.m').evaluate(element => element.getBoundingClientRect().left)
     const settled = async (done, what) => {
@@ -115,6 +116,9 @@ export async function filmSharpSteps({ api, url, browser }) {
     }
     const sharp = await seek()
     await until(1, '播过拖过还这样画着')
+    assert.equal(await capture(), 640, '放大着的影片也能截图')
+    await until(1, '截完图接着换画法')
+    assert.ok(Math.abs(await left() - sharp) < 1, '截完图影片该停在同一刻')
     assert.ok(await zoom(8) < 1.05, '没缩回去')
     await until(0, '缩回后放回原样')
     assert.ok(Math.abs(await left() - sharp) < 1, '缩回后影片该停在同一刻')
