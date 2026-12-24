@@ -339,6 +339,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   try {
     if (readArguments(process.argv.slice(2)) === 'help') { console.log(usage); process.exit(0) }
   } catch (error) { console.error(`${error.message}\n\n${usage}`); process.exit(2) }
+  if (!process.argv.includes('--list')) await import('./cloud-only.mjs')
   let checks = chosen()
   // On the Mac the local ones run as the change needs, unless --all (#322); on the cloud a
   // pull request's run so by the records main's run left there (--select, #329). Records

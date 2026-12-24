@@ -1,5 +1,6 @@
 // 必须是测试的第一条导入：ES 静态导入先于文件正文执行，正文里改环境已太晚。
 // 先隔离主目录和资料路径，避免业务模块缓存真实默认路径后被测试读取或删除。
+import './cloud-only.mjs'
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'

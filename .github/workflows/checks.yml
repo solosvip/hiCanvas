@@ -410,6 +410,22 @@ jobs:
           path: .scratch/swift-passed
           key: swift-passed-${{ needs.swift-inputs.outputs.number }}
 
+  # Before a release (#882): the app as packing makes it, signed for this machine alone, starts its service and answers
+  # through its own MCP. The person's computer then only builds and signs the one they get.
+  packed-app:
+    name: 打好的应用
+    if: ${{ inputs.mode == 'full' && !inputs.try }}
+    runs-on: macos-26
+    timeout-minutes: 12
+    steps:
+      - *checkout
+      - *keys
+      - *modules
+      - *fetched
+      - *packages
+      - run: npm run build && npm run desktop:icon && node tools/pack-swift.mjs
+      - run: node tools/smoke-desktop.mjs build/swift/hiCanvas.app
+
   # One machine for the checks named by hand (#345), to chase one that fails now and then, set up as the
   # round's own machines are. The rest of the run is left out.
   try:

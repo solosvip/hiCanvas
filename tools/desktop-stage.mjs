@@ -57,9 +57,11 @@ export async function stageApp({ root, stage, notices }) {
 }
 
 // The Developer ID the app is signed with (`HICANVAS_SIGN_IDENTITY` for another); without it on this
-// Mac nothing is packed, rather than an app nobody else can open.
+// Mac nothing is packed, rather than an app nobody else can open. GitHub's Macs have none: there it is signed for that
+// machine alone, tried and thrown away (#882).
 export function signingIdentity() {
   if (process.platform !== 'darwin' || process.arch !== 'arm64') throw new Error('当前安装包仅支持 Apple 芯片 Mac。')
+  if (process.env.GITHUB_ACTIONS === 'true') return '-'
   const identity = process.env.HICANVAS_SIGN_IDENTITY || 'Developer ID Application: Feng Shu (5QS2RDW5AK)'
   const identities = execFileSync('/usr/bin/security', ['find-identity', '-v', '-p', 'codesigning'], { encoding: 'utf8' })
   if (!identities.includes(`"${identity}"`)) throw new Error('找不到指定 Developer ID 签名，未生成未签名安装包。')
