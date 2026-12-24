@@ -424,7 +424,10 @@ async function mediaPart(it, report, output) {
     { ...shape('deck', 'frame', 760, 480, { w: 360, h: 220 }), meta: { cowartAiSlides: true } },
     made('slide', 20, 20, { w: 320, h: 180 }, { parentId: 'shape:deck' }),
   ])
-  await it.until(() => saved('slide'), Boolean, '网页和幻灯片放上去')
+  // Drawn, not merely saved: a press before the window has them chooses nothing.
+  await there(onBoard('page'))
+  await there(onBoard('slide'))
+  await it.settle()
   it.press([250, 530])
   await chosen('shape:page')
   await it.picture('bar-page')
