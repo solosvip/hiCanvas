@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
-import { imageApi } from '../image-models/client.js'
+import { listImageResults } from './results.js'
 import { useAppWords, useDescribe } from '../app-language-react.js'
 
 // The board's generated pictures, open while `open`: each can be put on the board (`insert(image)`, which
@@ -22,8 +22,8 @@ export function ImageResultsDialog({ open, onClose, insert }) {
     if (!open) { dialog.current?.close(); setLoading(true); setError(null); return }
     dialog.current?.showModal()
     let active = true
-    imageApi('/api/images/results')
-      .then(data => { if (active) setImages(data.images) })
+    listImageResults()
+      .then(found => { if (active) setImages(found) })
       .catch(e => { if (active) setError(e) })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
