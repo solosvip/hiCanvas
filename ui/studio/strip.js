@@ -1,12 +1,12 @@
 import { createElement as h, Fragment, useEffect, useRef } from 'react'
 import { react } from '@tldraw/state'
 import { useValue } from '@tldraw/state-react'
-import { DropdownMenu } from 'radix-ui'
 import { Map as MapIcon } from 'lucide-react'
 import { canvasShortcutFor } from '../../engine/index.js'
 import { Menu } from '../kit/index.js'
 import { viewRows, zoomPercent } from '../view-rows.js'
 import { useStudioText } from './language.js'
+import { Row, Rows } from './menu-parts.js'
 import { Button, caret, keyText } from './parts.js'
 
 // Zooming in and out keeps the menu open, to go on.
@@ -46,12 +46,11 @@ function ZoomRows({ interaction, go }) {
   const text = useStudioText()
   const possible = new Set(useValue('studio zoom possible',
     () => viewRows.filter(([action]) => interaction.canNavigate(action)).map(([action]) => action).join(' '), [interaction]).split(' '))
-  const row = ([action, id]) => h(DropdownMenu.Item, {
-    key: action, className: 'ui-menu-item', disabled: !possible.has(action), 'data-testid': `zoom-menu.${id}`,
-    onSelect: event => { if (stays.has(action)) event.preventDefault(); go(action) },
-  }, h('span', { className: 'ui-menu-label' }, text.zoomRows[action]),
-  h('span', { className: 'st-keys' }, keyText(canvasShortcutFor({ navigate: action }))))
-  const rows = list => h('div', { className: 'ui-menu-group', role: 'group' }, list.map(row))
+  const row = ([action, id]) => h(Row, {
+    key: action, label: text.zoomRows[action], keys: keyText(canvasShortcutFor({ navigate: action })), disabled: !possible.has(action),
+    stays: stays.has(action), 'data-testid': `zoom-menu.${id}`, onPick: () => go(action),
+  })
+  const rows = list => h(Rows, null, list.map(row))
   return h(Fragment, null, rows(viewRows.filter(([action]) => stays.has(action))), rows(viewRows.filter(([action]) => !stays.has(action))))
 }
 
