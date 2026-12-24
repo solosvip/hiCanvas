@@ -1,5 +1,5 @@
 // The parts of the studio interface's check (./studio-check.mjs) for the bar over what is chosen (#948): each kind of
-// thing chosen (drawn things, words, pictures; several, a frame, a group, a locked one; a video, a web page, slides),
+// thing chosen (drawn things, words, pictures; several, a frame, a group; a video, a web page, slides; none for a locked one),
 // its buttons pressed, and what the local service then keeps. The three hollow rectangles of the board are joined by
 // things of their own (another hand's).
 import assert from 'node:assert/strict'
@@ -295,7 +295,7 @@ async function picturesPart(it, report, output) {
   report.alt = (await now()).props.altText
 }
 
-// Several things: lined up, tidied, grouped and taken apart, made one picture, saved. Then a frame and a locked one.
+// Several things: lined up, tidied, grouped and taken apart, made one picture, saved. Then a frame, and a locked one.
 async function thingsPart(it, report) {
   const solid = (id, x, y) => shape(id, 'geo', x, y, { w: 120, h: 80, fill: 'solid' })
   await drawnWith(it, [
@@ -365,21 +365,19 @@ async function thingsPart(it, report) {
   it.undo()
   await it.until(async () => (await shapes()).some(one => one.id === 'shape:f'), Boolean, '⌘Z 退回画框')
 
-  // Locked (by another hand): the right press chooses it, and the bar unlocks it.
+  // Locked (by another hand): no bar comes up over it, with its menu open or put away (#482: it is chosen only
+  // while the menu is open, and the menu unlocks it).
   await it.elsewhere([{ type: 'toggle_lock', ids: ['shape:p'] }])
   await became('p', one => one.isLocked, true, '锁上')
   it.press([900, 640])
   await there(bar, 0)
   for (const type of ['mouseDown', 'mouseUp']) it.page.sendInputEvent({ type, x: 620, y: 300, button: 'right', clickCount: 1 })
-  // The menu of the right press is put away, and the choice stays.
   await there('[role="menu"]')
+  await it.settle()
+  await there(bar, 0)
   key('Escape')
   await there('[role="menu"]', 0)
-  await there(button('bar.unlock'))
-  await it.settle()
-  await it.picture('bar-locked')
-  await click(button('bar.unlock'))
-  await became('p', one => one.isLocked, false, '解锁存下')
+  await there(bar, 0)
   report.things = true
 }
 

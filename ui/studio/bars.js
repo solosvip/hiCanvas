@@ -2,13 +2,13 @@ import { createElement as h, useLayoutEffect, useMemo, useRef } from 'react'
 import { react } from '@tldraw/state'
 import { useValue } from '@tldraw/state-react'
 import { press } from '../after-close.js'
-import { chosenBox, screenBox } from '../context-toolbar-place.js'
+import { chosenBox } from '../context-toolbar-place.js'
 import { barKind } from './bar-model.js'
 import { Page, Slides, Video } from './bar-made.js'
 import { Cropping, Describing, Picture } from './bar-picture.js'
 import { barPlace } from './bar-place.js'
 import { Styled } from './bar-styles.js'
-import { Framed, Grouped, Locked, Many, Other } from './bar-things.js'
+import { Framed, Grouped, Many, Other } from './bar-things.js'
 import { useStudioText } from './language.js'
 import { useRow } from './parts.js'
 
@@ -17,19 +17,11 @@ import { useRow } from './parts.js'
 // Nothing yet for an AI frame with nothing in it.
 const inners = Object.freeze({
   styled: Styled, image: Picture, crop: Cropping, alt: Describing, video: Video, page: Page, slides: Slides,
-  many: Many, frame: Framed, group: Grouped, locked: Locked, other: Other,
+  many: Many, frame: Framed, group: Grouped, other: Other,
 })
 
-// While these, a locked choice stays where it is.
-const still = new Set(['idle', 'pointing', 'panning'])
-
-// The box on the screen that the bar stands on: the chosen's, or a locked choice's.
-function boxOf(interaction) {
-  const state = interaction.state.get(), box = chosenBox(state)
-  if (box) return box
-  const frame = still.has(state.mode) && interaction.getLockedFrame()
-  return frame ? screenBox(frame.bounds, frame.rotation, state.camera) : null
-}
+// The box on the screen that the bar stands on.
+const boxOf = interaction => chosenBox(interaction.state.get())
 
 export function Bars({ interaction, media, onPresent, onError }) {
   // What is said of one choosing is worked out once: the board's steps ask at every one of them, and

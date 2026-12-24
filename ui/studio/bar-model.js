@@ -3,16 +3,17 @@ import { mediaPartsOf, mediaShown } from '../media-parts.js'
 // Which bar stands over what is chosen (#948), by what the editing layer says of it: `chosen` is each
 // thing's kind (getChosen), `media` what the toolbar over a picture, video, page or slide set works
 // on (getMediaToolbar), and `panel` what there is to write an AI frame's request in
-// (getGenerationPanel). Null where there is none. An AI frame with nothing in it is 'ai'. It draws
+// (getGenerationPanel). Null where there is none, and over what is locked: the board keeps a locked choice only while
+// the right-click menu is open (#482), and that menu unlocks it. An AI frame with nothing in it is 'ai'. It draws
 // nothing.
 const styled = new Set(['geo', 'arrow', 'line', 'draw', 'highlight', 'text', 'note'])
 export function barKind(chosen, media, panel) {
   if (!chosen?.length) return null
   if (chosen.length > 1) return 'many'
   const [one] = chosen
-  if (media) return mediaShown(media) ? mediaPartsOf(media) : 'locked'
+  if (media) return mediaShown(media) ? mediaPartsOf(media) : null
   if (panel) return 'ai'
-  if (!one.editable) return 'locked'
+  if (!one.editable) return null
   if (styled.has(one.type)) return 'styled'
   if (one.type === 'frame' || one.type === 'group') return one.type
   return 'other'

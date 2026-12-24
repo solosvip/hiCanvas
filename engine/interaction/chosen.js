@@ -32,18 +32,9 @@ export function chosenReaders(context, open) {
     context.session.store.history.get()
     return describeChosen(context, ids.get())
   })
-  // Where what is chosen stands, when it is locked: nothing takes hold of it, so it has no box of its
-  // own for a toolbar to stand on.
-  const locked = computed('locked frame', () => {
-    context.session.store.history.get()
-    const { selectionLocked, selectionRotation } = context.read(), list = ids.get()
-    const frame = selectionLocked && list?.length ? context.selection.get(list, selectionRotation) : null
-    return frame && Object.freeze({ bounds: Object.freeze({ x: frame.x, y: frame.y, w: frame.w, h: frame.h }), rotation: frame.rotation })
-  })
   return {
     // Each chosen thing's kind, for a toolbar over them (#948).
     getChosen() { open(); return chosen.get() },
-    getLockedFrame() { open(); return locked.get() },
     getMediaToolbar() { open(); return describeMediaToolbar(context) },
     getGenerationPanel() { open(); return describeGenerationPanel(context) },
     setFilmOptions(options) { open(); return setFilmOptions(context, options) },

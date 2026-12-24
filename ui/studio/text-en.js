@@ -97,7 +97,7 @@ export const studioTextEn = Object.freeze({
     flipX: 'Flip horizontal', flipY: 'Flip vertical', turn: 'Rotate 90°', download: imageToolbar.download,
     alt: imageToolbar.alt,
     arrange: 'Align', tidy: 'Tidy up', group: 'Group', ungroup: 'Ungroup', merge: 'Merge into one image', fit: 'Fit to content',
-    unframe: 'Remove frame', count: n => `${n} items`, export: 'Export', exportAs: format => `Export as ${format}`, locked: 'Locked',
-    unlock: 'Unlock', rewrite: 'Edit text', present: 'Present', replaceVideo: 'Replace video', downloadVideo: 'Download video',
+    unframe: 'Remove frame', count: n => `${n} items`, export: 'Export', exportAs: format => `Export as ${format}`,
+    rewrite: 'Edit text', present: 'Present', replaceVideo: 'Replace video', downloadVideo: 'Download video',
   }),
 })
