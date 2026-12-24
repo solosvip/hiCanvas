@@ -6,7 +6,8 @@ import { useSliderSteps } from './slider-steps.js'
 // One step to undo for each drag of it or each key (the old one lets the first change after cropping
 // starts go by: here each one counts); Enter there ends cropping, and so does Esc, the keys then going
 // back to the board (the old one also lets the picture go: here Esc ends one thing). `run` runs a change,
-// telling what fails. Returns the value to show, the handlers of a slider and of its thumb's keys.
+// telling what fails. Returns the value to show, the handlers of a slider and of its thumb's keys, and `step(by)` for a
+// button either side of it.
 export function useCropZoom(interaction, run) {
   const zoom = useValue('crop zoom', () => interaction.state.get().cropZoom, [interaction])
   const [moving, setMoving] = useState(null)
@@ -30,5 +31,7 @@ export function useCropZoom(interaction, run) {
     event.preventDefault()
     run(() => interaction.cropImage({ type: 'finish', toBoard: event.key === 'Escape' }))
   }
-  return { value: moving ?? zoom, slide, keys }
+  // One step to undo, by so much from where it is.
+  const step = by => run(() => { move([Math.max(0, Math.min(100, Math.round(zoom) + by))]); return stop('zoom_end') })
+  return { value: moving ?? zoom, slide, keys, step }
 }

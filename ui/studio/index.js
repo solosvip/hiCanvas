@@ -14,6 +14,7 @@ import { Button, keyText } from './parts.js'
 import { Pen } from './pen.js'
 import { Strip } from './strip.js'
 import { Windows, useWindows } from './windows.js'
+import { Bars } from './bars.js'
 
 // The studio interface (#946, #955): a third one over the same editing layer as the default and the
 // minimal (ADR 0021), opened by `?ui=studio` in the development build until it takes the default's
@@ -31,7 +32,8 @@ import { Windows, useWindows } from './windows.js'
 // - `connection`: the desktop app, which connects an AI outside, { skillStatus(), copySkillPrompt(),
 //   chooseSkillDirectory() }, or null in a browser;
 // - `logo`, an address, and `focusBoard()`, which gives the keys back to the board.
-export function StudioUi({ interaction, beginToolDrag, navigate, attachMinimap, app = null, onError = () => {}, describe }) {
+// `media` is what the bar over a chosen picture, video, page or slide set does with it (#948, bars.js).
+export function StudioUi({ interaction, beginToolDrag, navigate, attachMinimap, app = null, media = {}, onError = () => {}, describe }) {
   const theme = useValue('studio theme', () => interaction.state.get().theme, [interaction])
   const calm = useValue('studio less motion', () => Boolean(interaction.state.get().reduceMotion), [interaction])
   const language = useValue('studio language', () => interaction.state.get().language, [interaction])
@@ -47,7 +49,8 @@ export function StudioUi({ interaction, beginToolDrag, navigate, attachMinimap, 
         app && h(Corner, { interaction, navigate, map, theme, app, onOpen: open, onError }),
         h(Strip, { interaction, navigate, attachMinimap, map, raised, onError }),
         h(Pen, { interaction, onError }),
-        h(Dock, { interaction, beginToolDrag, onRaised: setRaised, onError }))),
+        h(Dock, { interaction, beginToolDrag, onRaised: setRaised, onError }),
+        h(Bars, { interaction, media, onError }))),
       app && h(Windows, { interaction, window, app, theme, onClose: () => open(null), onError }))))
 }
 
@@ -60,13 +63,13 @@ function Back({ interaction, onError }) {
   }, text.showTools)
 }
 
-export function mountStudioUi(host, { interaction, beginToolDrag, navigate, attachMinimap, app, onError, describe }) {
+export function mountStudioUi(host, { interaction, beginToolDrag, navigate, attachMinimap, app, media, onError, describe }) {
   const element = host.ownerDocument.createElement('div')
   element.className = 'st-host'
   // The board takes the studio's paper and blue (the host's sheet), only while it is up.
   host.classList.add('st-app')
   host.append(element)
   const root = createRoot(element)
-  root.render(h(StrictMode, null, h(StudioUi, { interaction, beginToolDrag, navigate, attachMinimap, app, onError, describe })))
+  root.render(h(StrictMode, null, h(StudioUi, { interaction, beginToolDrag, navigate, attachMinimap, app, media, onError, describe })))
   return { unmount: () => { root.unmount(); element.remove(); host.classList.remove('st-app') } }
 }

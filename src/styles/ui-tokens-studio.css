@@ -156,6 +156,14 @@
   --spacing-ui-studio-spin: 14px;
   --spacing-ui-studio-spin-line: 1.5px;
   --spacing-ui-studio-rise-far: 12px;
+  --spacing-ui-studio-name-tag: 24px;
+  --spacing-ui-studio-dot: 16px;
+  --spacing-ui-studio-rim-gap: 1.5px;
+  --spacing-ui-studio-rim-line: 2.5px;
+  --spacing-ui-studio-colours: 236px;
+  --spacing-ui-studio-crop-slider: 116px;
+  --spacing-ui-studio-slider-line: 3px;
+  --spacing-ui-studio-alt-field: 256px;
   --motion-ui-studio-fast: 120ms;
   --motion-ui-studio-mid: 200ms;
   --motion-ui-studio-slow: 320ms;
@@ -173,6 +181,7 @@
   --layer-ui-studio-menu: 70;
   --layer-ui-studio-top: 30;
   --layer-ui-studio-window: 60;
+  --layer-ui-studio-bar: 12;
   --shadow-ui-studio-float: 0 0 0 1px #1a263814, 0 2px 6px #1a26380d, 0 14px 36px -8px #1a263829;
   --shadow-ui-studio-float-dark: 0 0 0 1px #ffffff17, 0 14px 40px -8px #000000b3;
   --shadow-ui-studio-tip: 0 4px 16px #00000033;

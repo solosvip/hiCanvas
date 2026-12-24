@@ -22,7 +22,8 @@ const entries = new Set(['ui/index.js', 'ui/kit/index.js', 'ui/kit/kit.css', 'ui
   'ui/studio/index.js', 'ui/studio/studio.css'])
 const minimalReach = new Set(['ui/kit/index.js', 'ui/language.js'])
 const studioReach = new Set(['ui/kit/index.js', 'ui/language.js', 'ui/toolbar-items.js', 'ui/view-rows.js', 'ui/style-panel-model.js',
-  'ui/remembered.js', 'ui/focus-mode.js', 'ui/main-menu-state.js', 'ui/shortcut-groups.js', 'ui/after-close.js', 'ui/language-names.js'])
+  'ui/remembered.js', 'ui/focus-mode.js', 'ui/main-menu-state.js', 'ui/shortcut-groups.js', 'ui/after-close.js', 'ui/language-names.js',
+  'ui/context-toolbar-place.js', 'ui/media-parts.js', 'ui/annotation-send.js', 'ui/export-job.js', 'ui/page-edit.js', 'ui/crop-zoom.js', 'ui/style-icons.js'])
 // Each pair of word tables, and the one file that reads it.
 const wordTables = new Map([['ui/text.js', 'ui/language.js'], ['ui/text-en.js', 'ui/language.js'],
   ['ui/studio/text.js', 'ui/studio/language.js'], ['ui/studio/text-en.js', 'ui/studio/language.js']])

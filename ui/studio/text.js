@@ -4,7 +4,7 @@ import { uiText } from '../text.js'
 // the same names. The words are those of the approved prototype; where the default interface says the
 // same thing the same way they are taken from its table (ui/text.js), not written again. Read through
 // language.js.
-const { tools, stylePanel, navigation, toolbar } = uiText
+const { tools, stylePanel, navigation, toolbar, imageToolbar } = uiText
 const themes = Object.freeze({ light: '浅色', dark: '深色', system: '跟随系统' })
 
 export const studioText = Object.freeze({
@@ -68,5 +68,21 @@ export const studioText = Object.freeze({
     }),
     copy: '复制接入指令', change: '换个目录', choose: '选目录', desktopOnly: '在 hiCanvas 桌面应用里才能复制接入指令。',
     foot: '技能跟着应用更新；找不到该放哪时由你选。AI 用应用自带的运行环境，不用另装 Node。',
+  }),
+  // The bar over what is chosen (#948), as the approved prototype's words.
+  bar: Object.freeze({
+    name: '选中后的工具', more: '更多', named: (what, now) => `${what}：${now}`, mixed: '不一样',
+    colour: stylePanel.color, colours: stylePanel.colors, fill: stylePanel.fill, fills: stylePanel.fills, opacity: stylePanel.opacity,
+    weight: '粗细', weights: Object.freeze({ s: '细', m: '中', l: '粗', xl: '特粗' }), size: '大小', sizes: stylePanel.sizes,
+    font: stylePanel.font, fonts: Object.freeze({ draw: '手写', sans: '黑体', serif: '宋体', mono: '等宽' }),
+    align: stylePanel.align, aligns: stylePanel.aligns, upDown: stylePanel.verticalAlign, upDowns: stylePanel.verticalAligns,
+    dash: stylePanel.dash, dashes: stylePanel.dashes, shape: stylePanel.geo, shapes: Object.freeze({ ...tools, ...stylePanel.geos }),
+    arrows: stylePanel.arrowheads, heads: stylePanel.heads, from: stylePanel.arrowheadStart, to: stylePanel.arrowheadEnd,
+    path: stylePanel.arrowKind, paths: stylePanel.arrowKinds, spline: '走线', splines: stylePanel.splines,
+    replace: '换一张图', crop: imageToolbar.crop, done: '完成', ratio: '比例', reset: '还原',
+    ratios: Object.freeze({ original: '原比例', square: '方形 1:1', circle: '圆形', landscape: '横 4:3', portrait: '竖 3:4', wide: '宽屏 16:9' }),
+    zoom: imageToolbar.zoom, zoomIn: navigation.actions['zoom-in'], zoomOut: navigation.actions['zoom-out'],
+    flipX: '左右翻转', flipY: '上下翻转', turn: '转 90°', download: imageToolbar.download,
+    alt: imageToolbar.alt,
   }),
 })

@@ -1140,6 +1140,14 @@ spacing:
   ui-studio-spin: 14px
   ui-studio-spin-line: 1.5px
   ui-studio-rise-far: 12px
+  ui-studio-name-tag: 24px
+  ui-studio-dot: 16px
+  ui-studio-rim-gap: 1.5px
+  ui-studio-rim-line: 2.5px
+  ui-studio-colours: 236px
+  ui-studio-crop-slider: 116px
+  ui-studio-slider-line: 3px
+  ui-studio-alt-field: 256px
 rounded:
   text-highlight: 2px
   toast: 9px
@@ -1237,6 +1245,7 @@ layer:
   ui-studio-menu: 70
   ui-studio-top: 30
   ui-studio-window: 60
+  ui-studio-bar: 12
 shadow:
   ui-studio-float: "0 0 0 1px #1a263814, 0 2px 6px #1a26380d, 0 14px 36px -8px #1a263829"
   ui-studio-float-dark: "0 0 0 1px #ffffff17, 0 14px 40px -8px #000000b3"

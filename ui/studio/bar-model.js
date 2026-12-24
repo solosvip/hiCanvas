@@ -1,0 +1,32 @@
+import { mediaPartsOf, mediaShown } from '../media-parts.js'
+
+// Which bar stands over what is chosen (#948), by what the editing layer says of it: `chosen` is each
+// thing's kind (getChosen) and `media` what the toolbar over a picture, video, page or slide set works
+// on (getMediaToolbar). Null where there is none. It draws nothing.
+const styled = new Set(['geo', 'arrow', 'line', 'draw', 'highlight', 'text', 'note'])
+export function barKind(chosen, media) {
+  if (!chosen?.length) return null
+  if (chosen.length > 1) return 'many'
+  const [one] = chosen
+  if (media) return mediaShown(media) ? mediaPartsOf(media) : 'locked'
+  if (!one.editable) return 'locked'
+  if (styled.has(one.type)) return 'styled'
+  if (one.type === 'frame' || one.type === 'group') return one.type
+  return 'other'
+}
+
+// What the bar over a drawn thing or words offers, by its kind: the styles it has and, for a shape
+// with words in it (`written`), the words' too.
+export function styledParts(type, written) {
+  const text = type === 'text' || type === 'note'
+  return {
+    fill: type === 'geo' || type === 'draw' || type === 'arrow',
+    dash: type === 'geo' || type === 'arrow' || type === 'line' || type === 'draw',
+    words: text || written,
+    align: text || (type === 'geo' && written),
+    upDown: type === 'note' || (type === 'geo' && written),
+    shape: type === 'geo',
+    arrow: type === 'arrow',
+    spline: type === 'line',
+  }
+}

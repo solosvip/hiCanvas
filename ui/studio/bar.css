@@ -1,0 +1,99 @@
+/* The bar over what is chosen (#948). It stands by the two numbers bars.js gives it. */
+.st-bar {
+  position: absolute;
+  top: var(--spacing-none);
+  left: var(--spacing-none);
+  z-index: var(--layer-ui-studio-bar);
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-ui-studio-gap-tight);
+  width: var(--st-bar-wide, max-content);
+  height: var(--spacing-ui-studio-bar);
+  padding: var(--spacing-xs);
+  border-radius: var(--radius-lg);
+  background: var(--color-ui-studio-surface);
+  box-shadow: var(--shadow-ui-studio-float);
+  white-space: nowrap;
+  transform: translate(var(--st-bar-x, var(--spacing-none)), var(--st-bar-y, var(--spacing-none)));
+  animation: st-up var(--motion-ui-studio-mid) var(--ease-ui-studio-ease);
+}
+
+.st-bar[data-away] {
+  visibility: hidden;
+}
+
+/* The colour in use. */
+.st-dot {
+  width: var(--spacing-ui-studio-dot);
+  height: var(--spacing-ui-studio-dot);
+  border-radius: var(--radius-full);
+  background: var(--paint);
+  box-shadow: var(--spacing-none) var(--spacing-none) var(--spacing-none) var(--spacing-ui-studio-rim-gap) var(--color-ui-studio-surface),
+    var(--spacing-none) var(--spacing-none) var(--spacing-none) var(--spacing-ui-studio-rim-line) var(--color-ui-studio-line-firm);
+}
+
+/* The palette it opens, six to a line. */
+.st-root .ui-menu.st-colour-pop {
+  width: var(--spacing-ui-studio-colours);
+  min-width: var(--spacing-none);
+  padding: var(--spacing-md);
+}
+
+.st-colour-pop .st-row {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  justify-items: center;
+  gap: var(--spacing-xs);
+}
+
+/* The slider of the size a picture is cropped at. */
+.st-crop-zoom {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-xs);
+}
+
+.st-crop-zoom .st-slider {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: var(--spacing-ui-studio-crop-slider);
+  height: var(--spacing-ui-studio-switch-knob);
+  cursor: pointer;
+  touch-action: none;
+}
+
+.st-slider-track {
+  position: relative;
+  flex: auto;
+  height: var(--spacing-ui-studio-slider-line);
+  border-radius: var(--radius-full);
+  background: var(--color-ui-studio-line-firm);
+}
+
+.st-slider-range {
+  position: absolute;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--color-ui-studio-brand);
+}
+
+.st-slider-thumb {
+  display: block;
+  width: var(--spacing-ui-studio-switch-knob);
+  height: var(--spacing-ui-studio-switch-knob);
+  border-radius: var(--radius-full);
+  background: var(--color-ui-studio-knob);
+  box-shadow: var(--shadow-ui-studio-knob);
+  outline: none;
+}
+
+.ui-focus-rings .st-slider-thumb:focus-visible {
+  box-shadow: var(--shadow-ui-studio-ring);
+}
+
+/* The line a description is written in. */
+.st-bar .st-alt-field {
+  width: var(--spacing-ui-studio-alt-field);
+  margin-right: var(--spacing-xs);
+}
