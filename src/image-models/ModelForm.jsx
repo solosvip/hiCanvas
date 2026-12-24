@@ -4,7 +4,7 @@ import { useAppWords, useDescribe } from '../app-language-react.js'
 import { keysBack } from './keys-back.js'
 
 export function ModelForm({ model, onSaved, onCancel }) {
-  const { update } = useModels()
+  const { kept } = useModels()
   const say = useDescribe()
   const words = useAppWords().model
   const [form, setForm] = useState({
@@ -24,7 +24,7 @@ export function ModelForm({ model, onSaved, onCancel }) {
     setBusy(true)
     setError(null)
     try {
-      await update(`/api/image-models${model ? '/' + model.id : ''}`, model ? 'PUT' : 'POST', form)
+      await kept.save(form, model?.id)
       setForm(current => ({ ...current, apiKey: '' }))
       onSaved()
     } catch (error) {
