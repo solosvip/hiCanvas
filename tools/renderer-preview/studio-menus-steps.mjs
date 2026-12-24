@@ -1,7 +1,9 @@
 // The parts of the studio interface's check (./studio-check.mjs) for what comes up over the board (#949): the menu of a
-// right press, row by row, the window a link is written in, and the notices. Each on a board of its own
-// (./host-window.mjs). The clipboard the rows write and read is one in the page, never the computer's.
+// right press, row by row, the window a link is written in, the menu of a double press on nothing, and the notices.
+// Each on a board of its own (./host-window.mjs). The clipboard the rows write and read is one in the page, never the
+// computer's.
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { hands } from './studio-hands.mjs'
 
 const menu = '[data-testid="context-menu"]', row = id => `[data-testid="context-menu.${id}"]`
@@ -65,7 +67,7 @@ async function rightPart(it, report) {
   report.rectangle = await labels()
   assert.deepEqual(report.rectangle, [
     '剪切', '复制', '粘贴', '再制一份', '全选', '上下顺序', '扁平化成图片', '编辑链接', '锁定',
-    '复制为图片', '复制为 SVG', '导出为', '删除'])
+    '复制为图片', '复制为 SVG', '导出…', '删除'])
   await picture('menu-chosen')
   await pick('duplicate')
   await count(4, '再制一份')
@@ -90,7 +92,7 @@ async function rightPart(it, report) {
   await pick('toggle-lock')
   await it.until(() => one('a'), shape => shape.isLocked, '锁定')
   await rightAt(edgeA)
-  assert.deepEqual(await labels(), ['复制', '粘贴', '全选', '解锁', '复制为图片', '复制为 SVG', '导出为'])
+  assert.deepEqual(await labels(), ['复制', '粘贴', '全选', '解锁', '复制为图片', '复制为 SVG', '导出…'])
   await pick('toggle-lock')
   await it.until(() => one('a'), shape => !shape.isLocked, '解锁')
 
@@ -142,13 +144,31 @@ async function rightOutPart(it, report) {
   await rightAt(edgeA)
   await pick('copy-as-svg')
   await it.until(heldText, written => written?.includes('<svg'), '复制为 SVG')
-  for (const format of ['svg', 'png']) {
-    await rightAt(edgeA)
-    await press(sub('export-as'))
-    await pick(`export-as-${format}`)
-    await it.until(() => it.downloads.map(file => file.name.split('.').pop()), made => made.includes(format), `导出 ${format}`)
-  }
-  report.downloads = it.downloads.map(file => [file.name, file.state])
+  // 导出… opens its window, on what was pressed.
+  await rightAt(edgeA)
+  await pick('export')
+  await there('.st-export')
+  assert.equal(await it.run(`document.querySelector('.st-segment[aria-checked="true"]').textContent`), '选中的')
+  key('Escape')
+  await there('.ui-dialog', 0)
+
+  // Three chosen: grouping and arranging.
+  key('a', ['meta'])
+  await it.until(() => it.beside('selection'), value => value?.selectedShapes?.length === 3, '全选')
+  await rightAt(edgeA)
+  const three = await labels()
+  assert.ok(['上下顺序', '排列', '组合'].every(name => three.includes(name)), three.join())
+  await pick('group')
+  await count(4, '组合')
+  await rightAt(edgeA)
+  await pick('ungroup')
+  await count(3, '解组')
+  await rightAt(edgeA)
+  await press(sub('arrange'))
+  await pick('align-left')
+  await it.until(shapes, list => new Set(list.map(shape => Math.round(shape.x))).size === 1, '左对齐')
+  it.undo()
+  await it.until(shapes, list => new Set(list.map(shape => Math.round(shape.x))).size === 3, '撤销左对齐')
 
   // The link, written in a window of the studio's.
   it.press([900, 500])
@@ -179,7 +199,7 @@ async function rightOutPart(it, report) {
   await it.until(async () => (await it.beside('view-state'))?.camera, Boolean, '视角存下')
   await rightAt(blank)
   report.blank = await labels()
-  assert.deepEqual(report.blank, ['粘贴', '放图片', '全选', '看全部内容', '复制为图片', '复制为 SVG', '导出为'])
+  assert.deepEqual(report.blank, ['粘贴', '放图片', '全选', '看全部内容', '复制为图片', '复制为 SVG', '导出…'])
   await picture('menu-blank')
   let choosers = 0
   it.playwright.on('filechooser', () => { choosers++ })
@@ -195,6 +215,160 @@ async function rightOutPart(it, report) {
   await rightAt(blank)
   await pick('fit-all')
   await it.until(camera, now => now.x !== moved.x, '看全部内容')
+}
+
+// The menu of a double press on nothing: what it offers, and each thing made where the press was.
+async function createPart(it, report) {
+  await ready(it)
+  const { press, shut, picture } = menus(it)
+  const { key, shapes, there } = hands(it)
+  const list = '[data-testid="create-menu"]', where = [900, 500]
+  const twice = async ([x, y] = where) => {
+    it.page.sendInputEvent({ type: 'mouseMove', x, y })
+    await it.page.doubleClick(x, y)
+    await it.settle()
+    await there(list)
+  }
+  const made = async (kind, what) => {
+    const before = new Set((await shapes()).map(shape => shape.id))
+    await twice()
+    await press(`[data-testid="create-menu.${kind}"]`)
+    await shut()
+    return async () => (await it.until(async () => (await shapes()).filter(shape => !before.has(shape.id)), found => found.length === 1, what))[0]
+  }
+  const centred = (shape, w, h, what) =>
+    assert.ok(Math.abs(shape.x + w / 2 - where[0]) <= 1 && Math.abs(shape.y + h / 2 - where[1]) <= 1, `${what} 在按下的那一点 ${shape.x},${shape.y}`)
+
+  await twice()
+  report.create = await it.run(`[...document.querySelectorAll('${list} .ui-menu-label')].map(e => e.textContent)`)
+  assert.deepEqual(report.create, ['文字', '放图片', 'AI 图片', '画框', '便签', '粘贴'])
+  assert.equal(await it.run(`document.querySelector('${list} .st-menu-title').textContent`), '在这里新建')
+  assert.equal((await shapes()).length, 3, '弹菜单时没有先打出字')
+  await picture('create-menu')
+  key('Escape')
+  await shut()
+
+  // 便签 and 文字 are typed in at once; Escape leaves the words.
+  for (const [kind, type] of [['note', 'note'], ['text', 'text']]) {
+    const get = await made(kind, type)
+    await there('[contenteditable="true"]')
+    it.page.insertText('合成')
+    await it.settle()
+    key('Escape')
+    await there('[contenteditable="true"]', 0)
+    assert.equal((await get()).type, type)
+    // Taken away again: the next double press is at the same point.
+    it.undo()
+    await it.until(shapes, all => all.length === 3, `撤销${kind}`)
+  }
+
+  const frame = await (await made('frame', '画框'))()
+  assert.equal(frame.type, 'frame')
+  centred(frame, frame.props.w, frame.props.h, '画框')
+  it.undo()
+  await it.until(shapes, all => all.length === 3, '撤销画框')
+  const holder = await (await made('ai-image', 'AI 图片框'))()
+  assert.ok(holder.meta.cowartAiImageHolder, 'AI 图片框')
+  centred(holder, holder.props.w, holder.props.h, 'AI 图片框')
+  it.undo()
+  await it.until(shapes, all => all.length === 3, '撤销 AI 图片框')
+
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')
+  it.playwright.on('filechooser', chooser => chooser.setFiles({ name: '合成.png', mimeType: 'image/png', buffer: png }))
+  const image = await (await made('picture', '放图片'))()
+  assert.equal(image.type, 'image')
+  centred(image, image.props.w, image.props.h, '图片')
+
+  // By the keys: the menu is up, down twice from its first row is AI 图片.
+  it.press([60, 700])
+  await it.settle()
+  await twice([700, 650])
+  key('Down')
+  key('Down')
+  key('Down')
+  await it.until(() => it.run('document.activeElement?.getAttribute("data-testid")'), id => id === 'create-menu.ai-image', '键盘走到 AI 图片')
+  key('Return')
+  await shut()
+  await it.until(shapes, all => all.some(shape => shape.meta.cowartAiImageHolder), '键盘放下 AI 图片框')
+}
+
+// The export window (⌘⇧E): the whole board or what is chosen, PNG or SVG, with and without the board's colour, and
+// what each file turns out to be.
+async function exportPart(it, report) {
+  await ready(it)
+  const { press, picture } = menus(it)
+  const { key, there } = hands(it)
+  const segment = (label, n) => `.st-segments[aria-label="${label}"] .st-segment:nth-child(${n})`
+  const open = async () => {
+    key('e', ['meta', 'shift'])
+    await there('.st-export')
+    await it.steady(() => it.centre('.ui-dialog'), '导出窗口停稳')
+  }
+  let made = 0
+  const saved = async () => {
+    await there('.ui-dialog', 0)
+    const file = (await it.until(() => it.downloads, list => list.length > made && list[made].state === 'completed', '文件存下'))[made++]
+    return { name: file.name, bytes: readFileSync(file.path) }
+  }
+  const go = () => press('.ui-dialog .st-btn[data-tone="brand"]')
+  // A PNG says its size in its head; a corner of it says whether there is colour behind.
+  const size = bytes => [bytes.readUInt32BE(16), bytes.readUInt32BE(20)]
+  const corner = bytes => it.run(`(async () => {
+    const image = new Image()
+    image.src = 'data:image/png;base64,${bytes.toString('base64')}'
+    await image.decode()
+    const canvas = Object.assign(document.createElement('canvas'), { width: image.width, height: image.height }), pen = canvas.getContext('2d')
+    pen.drawImage(image, 0, 0)
+    return pen.getImageData(0, 0, 1, 1).data[3]
+  })()`)
+  const rects = bytes => bytes.toString('utf8').split('<rect').length
+
+  // Nothing chosen: the whole board is all there is to say. By the keys alone, the button has them.
+  await open()
+  assert.equal(await it.run(`document.querySelector('.st-segments[aria-label="导出什么"]')`), null)
+  await picture('export-window')
+  await it.until(() => it.run('document.activeElement?.dataset.tone'), tone => tone === 'brand', '焦点在导出钮')
+  key('Return')
+  const wholePng = await saved()
+  await open()
+  await press(segment('格式', 2))
+  await go()
+  const wholeSvg = await saved()
+
+  it.press(edgeA)
+  await it.until(() => it.beside('selection'), value => value?.selectedShapes?.[0]?.id === 'shape:a', '点中矩形 a')
+  await open()
+  await press(segment('导出什么', 2))
+  await picture('export-window-chosen')
+  await go()
+  const chosenPng = await saved()
+  await open()
+  await press(segment('导出什么', 2))
+  await press(segment('格式', 2))
+  await go()
+  const chosenSvg = await saved()
+  await open()
+  await press('.ui-dialog [role="switch"]')
+  await go()
+  const clearPng = await saved()
+  await open()
+  await press(segment('格式', 2))
+  await go()
+  const clearSvg = await saved()
+
+  const files = [wholePng, wholeSvg, chosenPng, chosenSvg, clearPng, clearSvg]
+  report.files = files.map(file => [file.name, file.bytes.length])
+  assert.deepEqual(files.map(file => file.name.split('.').pop()), ['png', 'svg', 'png', 'svg', 'png', 'svg'])
+  assert.ok(size(chosenPng.bytes)[0] < size(wholePng.bytes)[0] && size(chosenPng.bytes)[1] < size(wholePng.bytes)[1], '选中的那张小')
+  assert.deepEqual(size(clearPng.bytes), size(wholePng.bytes))
+  assert.ok(chosenSvg.bytes.length < wholeSvg.bytes.length, '选中的那份 SVG 短')
+  assert.deepEqual([await corner(wholePng.bytes), await corner(clearPng.bytes)], [255, 0], '带底色和不带')
+  assert.equal(rects(wholeSvg.bytes) - rects(clearSvg.bytes), 1, '底色是一个矩形')
+  // The switch stays as turned, for the menus' 复制为图片 as well.
+  await open()
+  assert.equal(await it.run(`document.querySelector('.ui-dialog [role="switch"]').getAttribute('aria-checked')`), 'false')
+  key('Escape')
+  await there('.ui-dialog', 0)
 }
 
 // The short notices over the dock, the long one of what is not saved, and both over an open window.
@@ -248,5 +422,6 @@ async function noticesPart(it, report) {
 }
 
 export const studioMenuParts = Object.freeze({
-  right: { steps: rightPart }, 'right-out': { steps: rightOutPart }, notices: { steps: noticesPart },
+  right: { steps: rightPart }, 'right-out': { steps: rightOutPart }, create: { steps: createPart }, 'export': { steps: exportPart },
+  notices: { steps: noticesPart },
 })

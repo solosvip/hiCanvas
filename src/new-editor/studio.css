@@ -52,6 +52,7 @@
   font-family: var(--font-ui-studio-text);
   font-size: var(--text-ui-studio-text);
   line-height: var(--leading-ui-studio-text);
+  text-wrap: pretty;
   animation: st-notice-in var(--motion-ui-studio-slow) var(--ease-ui-studio-ease);
 }
 
@@ -141,7 +142,7 @@
 .st-app ~ .hicanvas-new-editor-alerts :is(.hicanvas-save-feedback, .hicanvas-conflict-notice) {
   box-sizing: border-box;
   flex-wrap: nowrap;
-  text-wrap: balance;
+  text-wrap: pretty;
   width: fit-content;
   max-width: min(var(--spacing-ui-studio-notice-most), calc(100% - 2 * var(--spacing-ui-studio-edge)));
   padding: var(--spacing-sm) var(--spacing-sm) var(--spacing-sm) var(--spacing-md);

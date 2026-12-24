@@ -6,6 +6,12 @@ import { createElement as h } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { arrangeGroups, contextMenuState, reorderRows } from '../ui/context-menu-state.js'
 import { boardRows } from '../ui/studio/board-menu.js'
+import { createRows } from '../ui/studio/create-menu.js'
+import { exportAction } from '../ui/studio/export-window.js'
+import { canvasToolRegistry } from '../engine/index.js'
+import { toolbarItems } from '../ui/toolbar-items.js'
+import { uiText } from '../ui/text.js'
+import { studioText } from '../ui/studio/text.js'
 import { StudioUi } from '../ui/studio/index.js'
 import { creationFixture } from './creation-test-fixture.mjs'
 
@@ -115,5 +121,27 @@ test('右键菜单关着时只画它开的那个点', async () => {
     const markup = renderToStaticMarkup(h(StudioUi, { interaction: f.interaction, navigate: () => {}, attachMinimap: () => {} }))
     assert.doesNotMatch(markup, /role="menu"/)
     assert.match(markup, /class="ui-context-point"/)
+  } finally { f.close() }
+})
+
+test('双击小菜单：原型的次序，每一行的工具开着、有名字', () => {
+  assert.deepEqual(createRows.map(([kind]) => kind), ['text', 'picture', 'ai-image', 'frame', 'note'])
+  for (const [kind, , word, item] of createRows) {
+    assert.ok(kind === 'picture' || Object.hasOwn(canvasToolRegistry, kind), kind)
+    assert.ok(studioText.create[word], word)
+    assert.ok(toolbarItems.some(entry => entry.id === item), item)
+  }
+  assert.equal(studioText.create.label, '在这里新建')
+  assert.ok(uiText.actions.paste)
+})
+
+test('导出窗口：挑什么、什么格式就走哪个现成的导出动作，整块和选中的都能按', async () => {
+  assert.deepEqual([exportAction('chosen', 'png'), exportAction('all', 'svg')], ['export-as-png', 'export-all-as-svg'])
+  const f = await fixture()
+  try {
+    press(f, 150, 150)
+    for (const what of ['all', 'chosen']) for (const format of ['png', 'svg']) {
+      assert.ok(f.interaction.canRunAction(exportAction(what, format)), `${what} ${format}`)
+    }
   } finally { f.close() }
 })
