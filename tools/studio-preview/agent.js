@@ -79,14 +79,18 @@ export function createAgent({ pictures, board, library, speed = 1 }) {
             },
       ),
     }))
-  const titleOf = parts =>
-    (
+  // The words, with the names of what they point at. Several marks' names heaped before the words read as nonsense: then
+  // the words alone.
+  const titleOf = parts => {
+    const several = parts.filter(part => part.mark).length > 1 && parts.some(part => part.text?.trim())
+    return (
       parts
-        .map(part => part.text ?? ` ${(part.mark ?? part.picture ?? part.file)?.name ?? ''} `)
+        .map(part => part.text ?? (several && part.mark ? '' : ` ${(part.mark ?? part.picture ?? part.file)?.name ?? ''} `))
         .join('')
         .replace(/\s+/g, ' ')
         .trim() || '看图'
     ).slice(0, 60)
+  }
   const modelOf = id => state.get().models.find(model => model.id === id),
     ready = id => modelOf(id)?.ready || Boolean(state.get().keys[id])
   // What went wrong, in words meant to be read; anything else is not.
