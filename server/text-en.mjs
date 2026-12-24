@@ -96,8 +96,8 @@ export const serverTextEn = Object.freeze({
     pathInvalid: 'A clipboard file’s path isn’t valid.',
     typeMismatch: 'A clipboard file isn’t the kind it says.',
     missing: 'The clipboard is missing a file on this computer.',
-    sourceGone: 'The pictures or videos were too large for the clipboard, which only says where they are. '
-      + 'Those files aren’t on this computer any more: copy again from their board.',
+    sourceGone: 'The clipboard only says where the pictures and videos are, and the original files can’t be found on this computer. '
+      + 'Copy them again on their board; to move them to another computer, export them first.',
     tooMuch: 'That’s too much for the clipboard. Copy it in a few goes.',
     temporary: 'The clipboard holds temporary files.',
     unreferenced: 'The clipboard holds attachments nothing uses.',

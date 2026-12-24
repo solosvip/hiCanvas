@@ -2,8 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Check, Plus, X } from 'lucide-react'
 import { BoardActions } from './BoardActions.jsx'
-import { conversationApi, conversationUrl } from './client.js'
-import { newBoardTitle } from './boardName.js'
+import { createBoards } from './boards.js'
 import { useAppLanguage, useAppWords, useDescribe } from '../app-language-react.js'
 
 export function BoardPopover({ anchor, currentId = null, onClose, beforeNavigate = async () => {}, onRename = () => {}, startCreating = false }) {
@@ -18,7 +17,8 @@ export function BoardPopover({ anchor, currentId = null, onClose, beforeNavigate
   const [loaded, setLoaded] = useState(false)
   const [form, setForm] = useState(startCreating ? { type: 'new' } : null)
   const [title, setTitle] = useState('')
-  const reload = async () => { const data = await conversationApi('/api/conversations'); setBoards(data.conversations); setLoaded(true) }
+  const kept = createBoards({ currentId, beforeLeaving: beforeNavigate, onRenamed: onRename, language: () => language })
+  const reload = async () => { setBoards(await kept.list()); setLoaded(true) }
   useEffect(() => {
     const node = dialog.current, previous = document.activeElement
     node.showPopover()
@@ -51,39 +51,29 @@ export function BoardPopover({ anchor, currentId = null, onClose, beforeNavigate
       setBusy(false)
     }
   }
-  const navigate = id => run(async () => { await beforeNavigate(); location.assign(conversationUrl(id)) })
+  const navigate = id => run(() => kept.open(id))
   function edit(board) {
     setForm({ type: 'rename', board })
     setTitle(board.title)
     setError(null)
   }
   function requestDelete(board) {
-    run(async () => {
-      if (board.id === currentId) await beforeNavigate()
-      const state = await conversationApi(`/api/canvas?conversation=${encodeURIComponent(board.id)}`)
-      setForm({ type: 'delete', board, revision: state.revision })
-    })
+    run(async () => setForm({ type: 'delete', board, revision: await kept.revision(board.id) }))
   }
   function save(event) {
     event.preventDefault()
     run(async () => {
-      if (form.type === 'rename') {
-        const { conversation } = await conversationApi(`/api/conversations/${form.board.id}`, 'PUT', { title })
-        if (conversation.id === currentId) { document.title = `${conversation.title} · hiCanvas`; onRename(conversation.title) }
-        await reload(); setForm(null)
-      } else {
-        await beforeNavigate()
-        const { conversation } = await conversationApi('/api/conversations/open', 'POST', { title: newBoardTitle(title, language) })
-        await beforeNavigate()
-        location.assign(conversationUrl(conversation.id))
-      }
+      if (form.type !== 'rename') return kept.create(title)
+      await kept.rename(form.board.id, title)
+      await reload()
+      setForm(null)
     })
   }
   function remove() {
     run(async () => {
-      const result = await conversationApi(`/api/conversations/${form.board.id}`, 'DELETE', { expectedRevision: form.revision })
-      if (form.board.id === currentId) location.replace(result.nextConversationId ? conversationUrl(result.nextConversationId) : '/')
-      else { await reload(); setForm(null) }
+      if (await kept.remove(form.board.id, form.revision)) return
+      await reload()
+      setForm(null)
     })
   }
   const back = () => {

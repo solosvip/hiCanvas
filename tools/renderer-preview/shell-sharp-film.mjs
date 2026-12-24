@@ -7,6 +7,14 @@ import { edgeShare } from './shell-sharp-drawn.mjs'
 // 1 to 2 pixels from one colour to the other at its size, four or more magnified from 100%.
 const wide = 160, high = 90, at = [100, 80]
 
+// Zoomed four times about the middle of the window, as with two fingers.
+export const zoomIn = it => it.shell.evaluate(`const board = document.querySelector('.hicanvas-new-editor-canvas')
+    for (let step = 0; step < 18; step++) {
+      const middle = { bubbles: true, cancelable: true, clientX: innerWidth / 2, clientY: innerHeight / 2 }
+      board.dispatchEvent(new WheelEvent('wheel', { ...middle, ctrlKey: true, deltaY: -8 }))
+      await new Promise(requestAnimationFrame)
+    }`)
+
 export async function filmSharp(it, { page, zoom, shoot, shootUntil, steepest }) {
   await it.next()
   const [width, height] = await it.shell.evaluate('return [innerWidth, innerHeight]')
@@ -19,12 +27,7 @@ export async function filmSharp(it, { page, zoom, shoot, shootUntil, steepest })
   const button = () => it.shell.evaluate(`const one = document.querySelector('[data-film-bar] button')
     return one && !one.disabled ? one.getAttribute('aria-label') : null`)
   await it.until(button, Boolean, '影片可以播', 60000)
-  await it.shell.evaluate(`const board = document.querySelector('.hicanvas-new-editor-canvas')
-    for (let step = 0; step < 18; step++) {
-      const middle = { bubbles: true, cancelable: true, clientX: innerWidth / 2, clientY: innerHeight / 2 }
-      board.dispatchEvent(new WheelEvent('wheel', { ...middle, ctrlKey: true, deltaY: -8 }))
-      await new Promise(requestAnimationFrame)
-    }`)
+  await zoomIn(it)
   const read = name => shootUntil(it, name, async shot => ({
     frame: await steepest(it, shot, shapeId, [wide * zoom, high * zoom]),
     icon: edgeShare(shot, await it.shell.evaluate(`return document.querySelector('[data-film-bar] button svg')

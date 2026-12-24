@@ -104,11 +104,15 @@ export async function pageSourceSteps({ api, url, browser }) {
     await view.keyboard.press('ControlOrMeta+a')
     await view.keyboard.press('Backspace')
     assert.match(await frame.locator('#sum').innerText(), /共 12 单/, '网页算的数夹在句子里，不该连着删掉')
+    // What is shown now says the same words as what will be shown from the file: a mark tells them apart.
+    await frame.locator('body').evaluate(() => { window.shownBefore = true })
     const once = withWords(authored, '改')
     assert.equal(await finish(page, authored), once, '存回的该是作者的原文，只差改过的字')
 
     // Shown again from that file, the page adds its items to the author's two once more, and only once.
-    await until(async () => await frame.locator('#title').innerText().catch(() => '') === '今日订单改', '网页照新文件重新显示')
+    const anew = () => frame.locator('body').evaluate(() => !window.shownBefore && document.readyState === 'complete').catch(() => false)
+    await until(anew, '网页照新文件重新显示')
+    assert.equal(await frame.locator('#title').innerText(), '今日订单改')
     assert.deepEqual(await frame.locator('#list li').allInnerTexts(), ['作者写的一项', '作者写的二项改', '苹果', '香蕉', '橙子'], '脚本加的列表项不该翻倍')
     assert.equal(await frame.locator('#split').innerText(), '逐字\u00a0标题改', '改过的字该照样被脚本拆开显示')
     frame = await begin(page)

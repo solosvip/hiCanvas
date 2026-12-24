@@ -68,6 +68,11 @@ export function createCanvasMiddleware({ root, workspace = root ? createConversa
       if (path === '/api/bookmark/preview') return await bookmarks.handle(req,res,{preview:true})
       if (['/api/content-host/instances','/api/content-host/slides-export'].includes(path)) return await content.handle(req, res)
       if (path === '/api/conversations' && req.method === 'GET') return sendJson(res, 200, { conversations: await workspace.list({ language: names }) })
+      if (path === '/api/conversations/recent' && req.method === 'GET') {
+        return sendJson(res, 200, { conversations: await workspace.recent({ language: names }) })
+      }
+      const small = path.match(/^\/api\/conversations\/([^/]+)\/look$/)
+      if (small && req.method === 'GET') return sendJson(res, 200, { look: await workspace.look(small[1]) })
       if (path === '/api/conversations/open' && req.method === 'POST') {
         const conversation = await workspace.open(await jsonBody(req), { language: names })
         await workspace.read(conversation.id)

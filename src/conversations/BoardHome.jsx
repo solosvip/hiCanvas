@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react'
 import { LayoutDashboard, Plus } from 'lucide-react'
 import { BoardPopover } from './BoardPopover.jsx'
-import { conversationApi } from './client.js'
+import { createBoards } from './boards.js'
 import { useAppWords } from '../app-language-react.js'
 
 export function BoardHome({ message }) {
   const words = useAppWords().home
   const [form, setForm] = useState(null)
   const [hasBoards, setHasBoards] = useState(false)
-  useEffect(() => { conversationApi('/api/conversations').then(data => setHasBoards(data.conversations.length > 0)).catch(() => {}) }, [form])
+  useEffect(() => { createBoards().list().then(boards => setHasBoards(boards.length > 0)).catch(() => {}) }, [form])
   const open = type => event => setForm({ type, anchor: event.currentTarget })
   return <main className="hc-board-home"><div className="hc-board-welcome hc-model-dialog">
     <LayoutDashboard className="hc-board-home-icon" aria-hidden="true" />
