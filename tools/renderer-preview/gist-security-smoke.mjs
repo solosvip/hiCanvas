@@ -260,7 +260,7 @@ export async function gistSecuritySmoke(address, output, createWindow, prepareBr
     await until(async () => (await readPublication(cancelled.url)).status === 403, '取消迟到实例撤销')
     await observe('cancelled-late-registration-revoked', cancelled)
 
-    // Reports are made every two seconds here instead of every minute, by this test's response DTO alone; the
+    // Reports are made every second here instead of every minute, by this test's response DTO alone; the
     // server's own are unchanged. A report that does not get through loses nothing; when the service says it no
     // longer has a frame, the frame is loaded again by itself, one in use only when it is let go of (#854).
     let away = true, refused = 0
@@ -276,7 +276,7 @@ export async function gistSecuritySmoke(address, output, createWindow, prepareBr
       const response = await route.fetch(), status = response.status()
       await record(status)
       if (status !== 201) return route.fulfill({ response })
-      const value = await response.json(); instances[value.id] = value.revokeToken; value.leaseMs = 4000
+      const value = await response.json(); instances[value.id] = value.revokeToken; value.leaseMs = 2000
       await route.fulfill({ response, body: JSON.stringify(value) })
     })
     try {
