@@ -35,20 +35,20 @@ export function Bars({ interaction, media, onError }) {
 const distance = (styles, name) => Number.parseFloat(styles.getPropertyValue(`--spacing-ui-studio-${name}`))
 
 // It follows the board as it is moved and zoomed by moving itself alone: its buttons are not drawn
-// again for that. `framed`: a frame's name stands over what is chosen.
+// again for that. What is in it may grow wider or taller, and it is measured again. `framed`: a
+// frame's name stands over what is chosen.
 function Bar({ interaction, framed, children }) {
   const text = useStudioText().bar
-  const node = useRef(null), row = useRow(node)
+  const node = useRef(null), held = useRef(null), row = useRow(node)
   useLayoutEffect(() => {
-    const element = node.current, view = element.ownerDocument.defaultView
+    const element = node.current, inside = held.current, view = element.ownerDocument.defaultView
     const styles = view.getComputedStyle(element)
     const edge = distance(styles, 'edge'), gap = distance(styles, 'gap-card'), top = distance(styles, 'head')
     const foot = edge + distance(styles, 'dock') + edge, name = framed ? distance(styles, 'name-tag') : 0
     let size = null
     const place = () => {
       const state = interaction.state.get(), box = chosenBox(state)
-      // The panel under an AI frame keeps that place to itself.
-      const at = box && size && barPlace(box, size, state.viewport, { edge, gap, top, foot, name, under: !interaction.getGenerationPanel() })
+      const at = box && size && barPlace(box, size, state.viewport, { edge, gap, top, foot, name })
       element.toggleAttribute('data-away', !at)
       if (!at) return
       element.style.setProperty('--st-bar-x', `${at.x}px`)
@@ -56,21 +56,21 @@ function Bar({ interaction, framed, children }) {
     }
     // Words make it some fraction of a pixel wide: up to a whole one, so that its right side falls on
     // whole pixels as its left side does.
+    const sides = Number.parseFloat(styles.paddingLeft) + Number.parseFloat(styles.paddingRight)
     const measure = () => {
-      element.style.removeProperty('--st-bar-wide')
-      const wide = Math.ceil(Number.parseFloat(view.getComputedStyle(element).width))
-      element.style.setProperty('--st-bar-wide', `${wide}px`)
-      size = { w: wide, h: element.offsetHeight }
+      element.style.setProperty('--st-bar-wide', `${Math.ceil(inside.offsetWidth + sides)}px`)
+      size = { w: element.offsetWidth, h: element.offsetHeight }
       place()
     }
     measure()
-    const watched = new view.MutationObserver(measure)
-    watched.observe(element, { childList: true, characterData: true, subtree: true })
+    const watched = new view.ResizeObserver(measure)
+    watched.observe(inside)
     const stop = react('studio bar place', place)
     return () => {
       stop()
       watched.disconnect()
     }
   }, [interaction, framed])
-  return h('div', { ...row, className: 'st-bar', role: 'toolbar', 'aria-label': text.name, 'data-testid': 'studio.bar' }, children)
+  return h('div', { ...row, className: 'st-bar', role: 'toolbar', 'aria-label': text.name, 'data-testid': 'studio.bar' },
+    h('div', { ref: held, className: 'st-bar-in' }, children))
 }

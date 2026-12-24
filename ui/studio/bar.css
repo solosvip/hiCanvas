@@ -6,9 +6,8 @@
   z-index: var(--layer-ui-studio-bar);
   display: flex;
   align-items: center;
-  gap: var(--spacing-ui-studio-gap-tight);
   width: var(--st-bar-wide, max-content);
-  height: var(--spacing-ui-studio-bar);
+  min-height: var(--spacing-ui-studio-bar);
   padding: var(--spacing-xs);
   border-radius: var(--radius-lg);
   background: var(--color-ui-studio-surface);
@@ -20,6 +19,15 @@
 
 .st-bar[data-away] {
   visibility: hidden;
+}
+
+/* What it holds, as wide as it needs: the bar is measured by it. */
+.st-bar-in {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--spacing-ui-studio-gap-tight);
+  width: max-content;
 }
 
 /* The colour in use. */

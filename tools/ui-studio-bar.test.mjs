@@ -54,9 +54,10 @@ test('放在哪：上面居中；上面放不下到下面；左右不出屏幕�
   assert.deepEqual(at({ x: 500.4, y: 300.6, w: 201, h: 100 }), { x: 451, y: 247 }, '整像素')
 })
 
-test('放在哪：盖满屏幕时贴着顶；下面要留给 AI 框的面板时不到下面；整个出屏就没有', () => {
+test('放在哪：盖满屏幕时贴着顶；长高了往上长；整个出屏就没有', () => {
   assert.deepEqual(at({ x: 0, y: -100, w: 1280, h: 1100 }), { x: 490, y: 56 })
-  assert.equal(at({ x: 500, y: 60, w: 200, h: 100 }, { under: false }).y, 56, '面板在下面：贴顶，不叠它')
+  const tall = barPlace({ x: 500, y: 300, w: 200, h: 100 }, { w: 300, h: 120 }, view, spacing)
+  assert.equal(tall.y + 120, 286, '下边对着框不动')
   assert.equal(at({ x: 500, y: 650, w: 200, h: 100 }).y, 596, '靠底的东西照样在上面')
   for (const box of [{ x: 1280, y: 300, w: 10, h: 10 }, { x: -50, y: 300, w: 50, h: 10 }, { x: 500, y: 800, w: 10, h: 10 }, { x: 500, y: -20, w: 10, h: 20 }]) {
     assert.equal(at(box), null, JSON.stringify(box))
