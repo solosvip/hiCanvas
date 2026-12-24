@@ -1,0 +1,59 @@
+/* What is held down shows it, over what each part says of itself. */
+.st-btn:active:not(:disabled),
+.st-flyout-row:active,
+.st-root .ui-menu-item:active:not([data-disabled]) {
+  background: var(--color-ui-studio-press);
+}
+
+.st-btn:active:not(:disabled) > svg {
+  transform: scale(var(--scale-ui-studio-held));
+}
+
+.st-btn[aria-pressed="true"]:active:not(:disabled) {
+  background: var(--color-ui-studio-brand-held);
+}
+
+.st-dock .st-btn[aria-pressed="true"]:active:not(:disabled) {
+  background: var(--color-ui-studio-brand-press);
+}
+
+.st-swatch:active:not([aria-checked="true"]) > i {
+  transform: scale(var(--scale-ui-studio-held));
+}
+
+.st-swatch[aria-checked="true"]:active > i {
+  transform: scale(var(--scale-ui-studio-chosen-held));
+}
+
+@keyframes st-fade {
+  from {
+    opacity: var(--opacity-ui-studio-unseen);
+  }
+}
+
+/* A menu, out of where it was opened. */
+@keyframes st-pop {
+  from {
+    opacity: var(--opacity-ui-studio-unseen);
+    transform: scale(var(--scale-ui-studio-pop));
+  }
+}
+
+/* What comes up from below. */
+@keyframes st-up {
+  from {
+    opacity: var(--opacity-ui-studio-unseen);
+    translate: var(--spacing-none) var(--spacing-ui-studio-rise);
+  }
+}
+
+/* Less motion, as the system or the settings ask: no transition at all, not a very short one, which
+   would make each change of a size late. */
+.st-root[data-calm] *,
+.st-root[data-calm] *::before,
+.st-root[data-calm] *::after {
+  animation-duration: var(--motion-ui-studio-at-once) !important;
+  animation-delay: 0s !important;
+  animation-iteration-count: initial !important;
+  transition: none !important;
+}

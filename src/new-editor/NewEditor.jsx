@@ -17,9 +17,10 @@ const tabStorage = () => { try { return window.sessionStorage } catch { return n
 // mounted at all. Opening, failing to open and failing to save look as they do in the old
 // app (.cowart-status, .hicanvas-save-feedback); notices that stay up stack in one column.
 // `minimalUi`: the minimal interface over the board in place of the default one (#444);
-// `previewLanguage`: the interface in that language before it is released (#537). Its own words are
-// in the 界面语言: the one it starts in while the board opens, then the editor's (#540).
-export default function NewEditor({ minimalUi = false, previewLanguage = null }) {
+// `studioUi`: the studio one (#946), its code and styles read only then; `previewLanguage`: the
+// interface in that language before it is released (#537). Its own words are in the 界面语言: the
+// one it starts in while the board opens, then the editor's (#540).
+export default function NewEditor({ minimalUi = false, studioUi = false, previewLanguage = null }) {
   const area = useRef(null), host = useRef(null), notices = useRef(null), toasts = useRef(null)
   const [status, setStatus] = useState({ opening: true })
   const [attempt, setAttempt] = useState(0)
@@ -30,12 +31,15 @@ export default function NewEditor({ minimalUi = false, previewLanguage = null })
     let dispose = null
     const boardId = currentConversationId()
     setStatus({ opening: true })
-    mountNewEditor(host.current, {
+    // The places are taken now: by the time the studio's code has come, the editor may be gone.
+    const place = host.current, around = { notices: notices.current, toasts: toasts.current, dropArea: area.current }
+    const mount = async () => mountNewEditor(place, {
       channel: createCanvasChannel(), actor: editorActor(boardId, tabStorage()), boardId, signal: abandoned.signal,
-      notices: notices.current, toasts: toasts.current, dropArea: area.current, minimalUi, previewLanguage,
+      ...around, minimalUi, mountStudio: studioUi ? (await import('./studio.js')).mountStudioUi : null, previewLanguage,
       onStatus: next => { if (!abandoned.signal.aborted) setStatus(next) },
       onLanguage: next => { if (!abandoned.signal.aborted) setLanguage(next) },
-    }).then(release => {
+    })
+    mount().then(release => {
       if (abandoned.signal.aborted) return release()
       dispose = release
       setStatus(current => current.opening ? {} : current)
@@ -47,7 +51,7 @@ export default function NewEditor({ minimalUi = false, previewLanguage = null })
       abandoned.abort()
       if (dispose) queueMicrotask(dispose)
     }
-  }, [attempt, minimalUi, previewLanguage])
+  }, [attempt, minimalUi, studioUi, previewLanguage])
   return (
     <main className="hicanvas-new-editor" aria-label={words.name} ref={area}>
       <div className="hicanvas-new-editor-host" ref={host} />

@@ -32,6 +32,13 @@ test('界面层只经编辑层入口、图标和纯几何、允许的包往外�
     'ui/minimal/index.js': ["import { ToolButton } from '../kit/index.js'", "import { useUiText } from '../language.js'",
       "import { canvasShortcutFor } from '../../engine/index.js'", "import { bar } from './bar.js'"].join('\n'),
     'ui/minimal/bar.js': 'export const bar = 1',
+    // The studio (#946): a look of its own, the listed files of the default interface that draw nothing, its own words.
+    'ui/studio/index.js': ["import { UiRoot } from '../kit/index.js'", "import { useUiText } from '../language.js'",
+      "import { toolbarItems } from '../toolbar-items.js'", "import { useStudioText } from './language.js'"].join('\n'),
+    'ui/studio/language.js': "import { studioText } from './text.js'",
+    'ui/studio/text.js': "import { uiText } from '../text.js'\nexport const studioText = uiText",
+    'ui/toolbar-items.js': 'export const toolbarItems = []',
+    'src/studio.js': "import '../ui/studio/studio.css'\nexport { mountStudioUi } from '../ui/studio/index.js'",
     'src/app.jsx': ["import { Menu } from '../ui/kit/index.js'", "import '../ui/kit/kit.css'", "import { CanvasUi } from '../ui/index.js'",
       "import { mountMinimalUi } from '../ui/minimal/index.js'", "import '../ui/minimal/minimal.css'"].join('\n'),
   }
@@ -53,6 +60,11 @@ test('界面层只经编辑层入口、图标和纯几何、允许的包往外�
     // #538: a part that read the tables itself would stay in Chinese in English.
     [{ 'ui/index.js': "import { uiText } from './text.js'" }, /ui\/index\.js 直接引用了文字表 ui\/text\.js/],
     [{ 'ui/index.js': "import { uiTextEn } from './text-en.js'" }, /直接引用了文字表 ui\/text-en\.js/],
+    [{ 'ui/studio/index.js': "import { Toolbar } from '../toolbar.js'" }, /是工作室界面.*不能引用 ui\/toolbar\.js/],
+    [{ 'ui/studio/index.js': "import { studioText } from './text.js'" }, /直接引用了文字表 ui\/studio\/text\.js.*ui\/studio\/language\.js 的 useStudioText/],
+    [{ 'src/studio.js': "import { Dock } from '../ui/studio/dock.js'" }, /没经公开入口引用了界面层内部的 ui\/studio\/dock\.js/],
+    // A studio table borrows from the default one of its own language, not of the other.
+    [{ 'ui/studio/text.js': "import { uiTextEn } from '../text-en.js'" }, /ui\/studio\/text\.js 直接引用了文字表 ui\/text-en\.js/],
   ]
   for (const [files, message] of cases) {
     const bad = await board({ ...fine, ...files })

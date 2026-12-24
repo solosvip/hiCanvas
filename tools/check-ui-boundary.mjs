@@ -8,15 +8,25 @@ import { importSpecifiers } from './source-imports.mjs'
 // packages only React, the MIT state packages, the locked Lucide and Radix (never tldraw's
 // restricted ones); outside the parts' own folder (ui/kit/) it reaches them only through their
 // entry (#442). The minimal interface (ui/minimal/, #444) reaches of ui/ only the parts' entry and
-// the words, none of the default interface. The words' two tables are read only by ui/language.js,
-// so that every part takes them in the 界面语言 (#538). The product (src/) reaches ui/ only through
+// the words, none of the default interface. The studio (ui/studio/, #946) has a look of its own and
+// takes from the default interface only what draws nothing of its own: the tools and their keys, the
+// moves of the view, the styles offered, what is remembered, the focus mode and the words. The words'
+// two tables are read only by ui/language.js, and the studio's own two only by ui/studio/language.js,
+// so that every part takes them in the 界面语言 (#538); a studio table may take from the default one of
+// the same language the words it already has. The product (src/) reaches ui/ only through
 // its entries and the style sheets.
 const projectRoot = fileURLToPath(new URL('../', import.meta.url))
 const reachable = new Set(['engine/index.js', 'renderer/icons.js', 'renderer/geometry.js'])
 const packages = /^(?:react|react-dom|@tldraw\/state|@tldraw\/state-react|lucide-react|radix-ui)(?:\/|$)/
-const entries = new Set(['ui/index.js', 'ui/kit/index.js', 'ui/kit/kit.css', 'ui/ui.css', 'ui/minimal/index.js', 'ui/minimal/minimal.css'])
+const entries = new Set(['ui/index.js', 'ui/kit/index.js', 'ui/kit/kit.css', 'ui/ui.css', 'ui/minimal/index.js', 'ui/minimal/minimal.css',
+  'ui/studio/index.js', 'ui/studio/studio.css'])
 const minimalReach = new Set(['ui/kit/index.js', 'ui/language.js'])
-const wordTables = new Set(['ui/text.js', 'ui/text-en.js'])
+const studioReach = new Set(['ui/kit/index.js', 'ui/language.js', 'ui/toolbar-items.js', 'ui/view-rows.js', 'ui/style-panel-model.js',
+  'ui/remembered.js', 'ui/focus-mode.js'])
+// Each pair of word tables, and the one file that reads it.
+const wordTables = new Map([['ui/text.js', 'ui/language.js'], ['ui/text-en.js', 'ui/language.js'],
+  ['ui/studio/text.js', 'ui/studio/language.js'], ['ui/studio/text-en.js', 'ui/studio/language.js']])
+const borrows = new Map([['ui/studio/text.js', 'ui/text.js'], ['ui/studio/text-en.js', 'ui/text-en.js']])
 
 async function files(root, folder) {
   const found = []
@@ -43,14 +53,18 @@ export async function checkUiBoundary({ root = projectRoot } = {}) {
         continue
       }
       const target = relative(root, resolve(root, dirname(file), specifier)).split('\\').join('/')
+      if (borrows.get(file) === target) continue
       if (!target.startsWith('ui/') && !reachable.has(target)) problems.push(`${file} 越过界面层的边界引用了 ${target}`)
-      else if (wordTables.has(target) && file !== 'ui/language.js') {
-        problems.push(`${file} 直接引用了文字表 ${target}：界面上的字要经 ui/language.js 的 useUiText 按界面语言取`)
+      else if (wordTables.has(target) && file !== wordTables.get(target)) {
+        const by = wordTables.get(target)
+        problems.push(`${file} 直接引用了文字表 ${target}：界面上的字要经 ${by} 的 ${by === 'ui/language.js' ? 'useUiText' : 'useStudioText'} 按界面语言取`)
       }
       else if (target.startsWith('ui/kit/') && !file.startsWith('ui/kit/') && target !== 'ui/kit/index.js') {
         problems.push(`${file} 没经零件入口 ui/kit/index.js 引用了零件内部的 ${target}`)
       } else if (file.startsWith('ui/minimal/') && target.startsWith('ui/') && !target.startsWith('ui/minimal/') && !minimalReach.has(target)) {
         problems.push(`${file} 是极简界面，只能用零件入口和界面语言的字，不能引用默认界面的 ${target}`)
+      } else if (file.startsWith('ui/studio/') && target.startsWith('ui/') && !target.startsWith('ui/studio/') && !studioReach.has(target)) {
+        problems.push(`${file} 是工作室界面，默认界面里只能用列明的几个不画东西的文件（tools/check-ui-boundary.mjs），不能引用 ${target}`)
       }
     }
   }

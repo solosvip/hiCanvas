@@ -34,6 +34,14 @@ test('官方同次导出生成CSS与宿主数值令牌；任一产物漂移都�
     assert.match(genCss, /--color-ui-gen-surface: #fffffff5;/)
     assert.doesNotMatch(uiCss, /--[a-z]+-ui-gen-/); assert.doesNotMatch(genCss, /--color-ui-surface:/)
     await writeFile(genPath, genCss + '/* drift */\n'); assert.throws(() => run('--check'), /ui-tokens-gen.css/); await writeFile(genPath, genCss)
+    // An interface loaded only when asked for has its own sheet, which ui-tokens.css leaves to it (#946); the
+    // groups the official format has none for are written too, a shadow going dark with the board.
+    const studio = await readFile(join(root, 'src/styles/ui-tokens-studio.css'), 'utf8')
+    assert.doesNotMatch(uiCss, /ui-studio/)
+    for (const line of [
+      /--shadow-ui-studio-float: 0 0 0 1px #1a263814, /, /--ease-ui-studio-ease: cubic-bezier\(0\.2,0,0,1\);/, /--scale-ui-studio-over: 1\.12;/,
+      /\[data-canvas-theme="dark"\] \{[^}]*--shadow-ui-studio-float: var\(--shadow-ui-studio-float-dark\);/,
+    ]) assert.match(studio, line)
     const stale = join(root, 'src/styles/ui-tokens-gone.css')
     await writeFile(stale, ':root {}\n'); assert.throws(() => run('--check'), /ui-tokens-gone\.css 已不由 DESIGN\.md 生成/)
     run(); await assert.rejects(readFile(stale, 'utf8'), /ENOENT/)

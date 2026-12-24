@@ -3,3 +3,5 @@
 export const viewRows = Object.freeze([
   ['zoom-in', 'zoom-in'], ['zoom-out', 'zoom-out'], ['reset-zoom', 'zoom-to-100'], ['fit-all', 'zoom-to-fit'], ['fit-selection', 'zoom-to-selection'],
 ])
+// And how the zoom they change is said.
+export const zoomPercent = z => `${Math.round(z * 100)}%`
