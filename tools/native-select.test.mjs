@@ -390,7 +390,7 @@ test('执行记录：检查当文字塞进页面运行的函数，那几行算�
 test('规则表：每条「全跑」的规则都还对得上仓库里的文件（改名后不会悄悄失去保护）', () => {
   const root = new URL('../', import.meta.url).pathname, files = git(root, 'ls-files').split('\n')
   for (const [pattern, choice] of selectRules.filter(([, choice]) => choice === 'all')) assert.ok(files.some(path => pattern.test(path)), `${pattern} 没对上任何文件`)
-  const own = ['tools/run-native-checks.mjs', 'tools/webkit-page.mjs', 'tools/webkit-on-linux.mjs', 'tools/page-record.mjs',
+  const own = ['tools/run-native-checks.mjs', 'tools/webkit-page.mjs', 'tools/webkit-on-linux.mjs', 'tools/webkit-requests.mjs', 'tools/page-record.mjs',
     'tools/stuck-videos.mjs', 'tools/renderer-preview/coverage-node.mjs', 'tools/native-select-rules.mjs',
     'tools/native-select.mjs', 'tools/native-coverage.mjs', 'tools/native-browser.mjs',
     'tools/renderer-preview/webkit-lane.mjs', 'tools/renderer-preview/webkit-process.mjs']

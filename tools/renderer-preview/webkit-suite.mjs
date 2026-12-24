@@ -6,6 +6,7 @@ import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { launchWebKit, newWebKitPage } from '../webkit-page.mjs'
+import { askOutside } from '../webkit-requests.mjs'
 import { resolveEmbedUrl } from '../../model/index.js'
 import { externalSamples } from './external-samples.js'
 import { selectNativeSuite } from './native-suites.mjs'
@@ -49,18 +50,19 @@ async function openWindow(browser, { origin, contentPort, errors, blocked, guard
   }
   const providerFrames = []
   const expected = request => request.isNavigationRequest() && request.frame() === opened.playwright.mainFrame() && request.url() === audit.expectedDocument
-  await opened.context.route(() => true, route => {
+  // The preview's own, and where it hosts content its publications and its page that frames a player (#781).
+  const hosted = `http://(?:[a-f0-9]{48}\\.localhost|${RegExp.escape(EMBED_RELAY_HOST)}):${contentPort}/`
+  const inside = [`${RegExp.escape(origin)}/`, ...contentPort ? [hosted] : []].join('|'), own = new RegExp(`^(?:${inside})`)
+  const decide = route => {
     const url = new URL(route.request().url())
-    // Its publications, and its page that frames a player (#781).
-    const named = /^[a-f0-9]{48}\.localhost$/.test(url.hostname) || url.hostname === EMBED_RELAY_HOST
-    const content = named && Number(url.port) === contentPort
     if (audit && ['http:', 'https:', 'file:', 'ws:', 'wss:'].includes(url.protocol) && !expected(route.request())) audit.requests.push(url.href)
-    if (url.origin === origin || content) return route.continue()
+    if (own.test(url.href)) return route.continue()
     const service = providerFrame(route.request(), opened.playwright)
     if (service) providerFrames.push({ service, url: url.href })
     else (audit?.blocked || blocked).push(url.href)
     return route.abort()
-  })
+  }
+  await (audit ? opened.context.route(() => true, decide) : askOutside(opened, inside, decide))
   contents.on('console-message', detail => {
     if (audit && detail.message.includes('HICANVAS_SVG_EXEC')) audit.executions.push(detail.message)
     if (detail.level === 'error') (audit?.errors || errors).push(detail.message.slice(0, 500))
