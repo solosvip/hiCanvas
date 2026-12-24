@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { useValue } from '@tldraw/state-react'
+import { aiMark, aiMarkMin } from './kit/index.js'
 
 // How big a chosen AI frame is and how that is changed (#441, 功能清单 C05), apart from how it is drawn.
 
@@ -8,6 +9,12 @@ export const typedSize = typed => { const n = Number(typed); return typed.trim()
 // What leaving a field does with its draft: Esc, or something typed that is not a size, puts it back;
 // otherwise it is kept (nothing typed keeps nothing).
 export const leaving = (typed, putBack) => putBack || (typed !== null && typedSize(typed) === null) ? 'cancel' : 'finish'
+
+// A proportion's mark: its frame drawn in at most ui-ai-mark, its shorter side at least ui-ai-mark-min.
+export const ratioMark = ({ w, h: height }) => {
+  const scale = Math.min(aiMark / w, aiMark / height), side = n => `${Math.max(aiMarkMin, Math.round(n * scale))}px`
+  return { width: side(w), height: side(height) }
+}
 
 // What a field of one of the sizes does: pressed, it starts a draft the frame shows as it is typed (the
 // other size follows while the proportion is locked); Enter or leaving it keeps the draft, Esc puts it

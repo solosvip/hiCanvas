@@ -15,6 +15,7 @@ export const studioText = Object.freeze({
     rectangle: tools.rectangle, ellipse: '圆形', triangle: tools.triangle, diamond: tools.diamond, hexagon: tools.hexagon, star: tools.star,
     cloud: '云朵', heart: tools.heart, arrow: tools.arrow, line: tools.line,
     draw: tools.draw, highlight: tools.highlight, eraser: tools.eraser, laser: tools.laser, text: '文字', note: tools.note,
+    'ai-image': tools['ai-image'], 'ai-draft': tools['ai-draft'], 'ai-film': tools['ai-film'], 'ai-slides': tools['ai-slides'],
   }),
   // What is chosen beside them for what is about to be drawn. Of words and notes it is a size, of the
   // rest a weight.
@@ -87,5 +88,14 @@ export const studioText = Object.freeze({
     arrange: '对齐', tidy: '整理', group: '编组', ungroup: '解组', merge: '合成一张图', fit: '贴合内容', unframe: '拆掉画框',
     count: n => `${n} 样`, export: '导出', exportAs: format => `导出为 ${format}`, locked: '已锁定', unlock: '解锁',
     rewrite: '改文字', present: '演示', replaceVideo: '换一个视频', downloadVideo: '下载视频',
+  }),
+  // Over an AI frame (#963): the line that says what to fill it with, what goes with it, and how it goes.
+  make: Object.freeze({
+    names: Object.freeze({ image: tools['ai-image'], page: tools['ai-draft'], film: tools['ai-film'], slides: tools['ai-slides'] }),
+    hints: Object.freeze({ image: '画一张什么样的图', page: '做一个什么样的网页', film: '做一段什么样的影片', slides: '做一套讲什么的幻灯片' }),
+    change: '想怎么改，再说一句', make: '生成', again: '重新生成', sending: '正在发出去',
+    named: (what, now) => `${what}：${now}`, model: '模型', loading: '正在读模型', addModel: '添加模型',
+    style: '风格', length: '时长', seconds: n => `${n} 秒`, pages: '页数', count: n => `${n} 页`, own: '自己填', size: '尺寸',
+    states: Object.freeze({ queued: '排队中', running: '正在生成', pending: '已经交给 AI', working: 'AI 正在做', waiting: '等 AI 接上' }),
   }),
 })

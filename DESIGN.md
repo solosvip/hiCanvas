@@ -462,6 +462,13 @@ colors:
   ui-studio-knob: "#ffffff"
   ui-studio-track-over: "#1a263842"
   ui-studio-track-over-dark: "#ffffff45"
+  ui-studio-shine-1: "#dfe6f1"
+  ui-studio-shine-1-dark: "#252b35"
+  ui-studio-shine-2: "#f3f6fb"
+  ui-studio-shine-2-dark: "#303845"
+  ui-studio-shine-3: "#cfdcf3"
+  ui-studio-shine-3-dark: "#2b3c5c"
+  ui-studio-drop: "#18202cb3"
 typography:
   control:
     fontFamily: Arial
@@ -1148,6 +1155,29 @@ spacing:
   ui-studio-crop-slider: 116px
   ui-studio-slider-line: 3px
   ui-studio-alt-field: 256px
+  ui-studio-prompt: 256px
+  ui-studio-prompt-room: 236px
+  ui-studio-prompt-line: 20px
+  ui-studio-prompt-pad: 6px
+  ui-studio-prompt-most: 132px
+  ui-studio-make-wide: 520px
+  ui-studio-make-model: 120px
+  ui-studio-make-picture: 44px
+  ui-studio-make-drop: 18px
+  ui-studio-count: 252px
+  ui-studio-count-own: 72px
+  ui-studio-size: 228px
+  ui-studio-ratio: 48px
+  ui-studio-shine-size: 220%
+  ui-studio-shine-from: 120%
+  ui-studio-shine-to: -120%
+  ui-studio-shine-dim: 20%
+  ui-studio-shine-light: 38%
+  ui-studio-shine-blue: 52%
+  ui-studio-shine-end: 76%
+  ui-studio-reveal-size: 300%
+  ui-studio-reveal-gone: 33.3%
+  ui-studio-reveal-left: 66.6%
 rounded:
   text-highlight: 2px
   toast: 9px
@@ -1214,6 +1244,8 @@ motion:
   ui-studio-slow: 320ms
   ui-studio-at-once: 1ms
   ui-studio-turn: 720ms
+  ui-studio-shining: 2200ms
+  ui-studio-revealing: 760ms
 opacity:
   ui-sending: 0.65
   control-spin-hidden: 0
@@ -1246,6 +1278,7 @@ layer:
   ui-studio-top: 30
   ui-studio-window: 60
   ui-studio-bar: 12
+  ui-studio-making: 4
 shadow:
   ui-studio-float: "0 0 0 1px #1a263814, 0 2px 6px #1a26380d, 0 14px 36px -8px #1a263829"
   ui-studio-float-dark: "0 0 0 1px #ffffff17, 0 14px 40px -8px #000000b3"
@@ -1274,6 +1307,8 @@ shadow:
   ui-studio-segment: "0 0 0 1px #1a263817, 0 1px 2px #1a263817"
   ui-studio-segment-dark: "0 0 0 1px #ffffff17, 0 1px 2px #ffffff17"
   ui-studio-knob: "0 1px 3px #00000040"
+  ui-studio-making: "0 0 0 1.5px #1f66e0"
+  ui-studio-making-dark: "0 0 0 1.5px #2d70e4"
 easing:
   ui-studio-ease: cubic-bezier(0.2,0,0,1)
 scale:

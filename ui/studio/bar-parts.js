@@ -13,9 +13,9 @@ export const line = key => h('i', { key, className: 'st-line-y' })
 export const followed = { side: 'bottom', modal: false, updatePositionStrategy: 'always' }
 
 // A button of the bar that says what something is at and opens a menu of the ways it may be.
-export const BarMenu = ({ label, now, said, testId, children }) => h(Menu, {
+export const BarMenu = ({ label, now, said, testId, disabled, children }) => h(Menu, {
   ...followed, align: 'start',
-  trigger: h(Button, { label, 'aria-label': said, 'data-testid': testId }, now, caret()),
+  trigger: h(Button, { label, 'aria-label': said, 'data-testid': testId, disabled }, now, caret()),
 }, children)
 
 // What does not fit on the bar.

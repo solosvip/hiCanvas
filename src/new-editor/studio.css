@@ -20,3 +20,9 @@
   background: var(--color-ui-studio-paper) !important;
   box-shadow: none !important;
 }
+
+/* While an AI frame is being filled the studio says so over it (making.js), not the frame. */
+.st-app .hicanvas-new-editor-canvas [data-generation-status]:is([data-generation-status="queued"], [data-generation-status="running"],
+  [data-generation-status="pending"], [data-generation-status="working"], [data-generation-status="waiting"]) {
+  visibility: hidden;
+}

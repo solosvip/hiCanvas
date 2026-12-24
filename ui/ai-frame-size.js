@@ -1,15 +1,10 @@
 import { createElement as h } from 'react'
 import { Lock, LockOpen } from 'lucide-react'
-import { useAiFrame, useSizeField } from './ai-frame-edit.js'
-import { Icon, aiMark, aiMarkMin, unmasked } from './kit/index.js'
+import { ratioMark, useAiFrame, useSizeField } from './ai-frame-edit.js'
+import { Icon, unmasked } from './kit/index.js'
 import { useUiText } from './language.js'
 
 const letters = Object.freeze({ w: 'W', h: 'H' })
-// A proportion's mark: its frame drawn in at most ui-ai-mark, its shorter side at least ui-ai-mark-min.
-const mark = ({ w, h: height }) => {
-  const scale = Math.min(aiMark / w, aiMark / height), side = n => `${Math.max(aiMarkMin, Math.round(n * scale))}px`
-  return { width: side(w), height: side(height) }
-}
 
 // One of the frame's sizes: its letter, then the number. Pressed, it starts a draft the frame shows
 // as it is typed (the other size follows while the proportion is locked); Enter or leaving it keeps
@@ -48,5 +43,5 @@ export function AiFrameSize({ interaction, onError }) {
       h('div', { className: 'ui-ai-presets' }, q.presets.map(preset => h('button', {
         key: preset.id, type: 'button', className: 'ui-ai-preset', 'data-testid': `style.ai.${preset.id}`, 'aria-pressed': preset.id === marked,
         disabled, onClick: () => edit({ type: 'preset', preset: preset.id }),
-      }, h('span', { className: 'ui-ai-mark', style: mark(preset) }), h('span', null, preset.id))))))
+      }, h('span', { className: 'ui-ai-mark', style: ratioMark(preset) }), h('span', null, preset.id))))))
 }

@@ -10,14 +10,14 @@ import { barPlace } from './bar-place.js'
 import { Styled } from './bar-styles.js'
 import { Framed, Grouped, Locked, Many, Other } from './bar-things.js'
 import { useStudioText } from './language.js'
+import { Make, useMake } from './make-bar.js'
 import { useRow } from './parts.js'
 
 // The bar over what is chosen (#948): which one there is by what is chosen, and where it stands.
 
-// Nothing yet for an AI frame with nothing in it.
 const inners = Object.freeze({
   styled: Styled, image: Picture, crop: Cropping, alt: Describing, video: Video, page: Page, slides: Slides,
-  many: Many, frame: Framed, group: Grouped, locked: Locked, other: Other,
+  many: Many, frame: Framed, group: Grouped, locked: Locked, other: Other, ai: Make,
 })
 
 // While these, a locked choice stays where it is.
@@ -31,7 +31,10 @@ function boxOf(interaction) {
   return frame ? screenBox(frame.bounds, frame.rotation, state.camera) : null
 }
 
-export function Bars({ interaction, media, onPresent, onError }) {
+// `generation` is what an AI frame is filled with (generation-request.js; without it such a frame has no
+// bar), `onSettings` opens the models' settings, `onLeave` gives the keys back to the board.
+export function Bars({ interaction, media, generation, onPresent, onSettings, onLeave, onError }) {
+  const make = useMake({ interaction, generation })
   // What is said of one choosing is worked out once: the board's steps ask at every one of them, and
   // thousands may be chosen.
   const known = useMemo(() => new WeakMap(), [interaction])
@@ -50,11 +53,14 @@ export function Bars({ interaction, media, onPresent, onError }) {
   const { kind, about, toolbar } = JSON.parse(shown)
   const { ids, type, written } = JSON.parse(about)
   const Inner = inners[kind]
-  if (!Inner) return null
+  if (!Inner || (kind === 'ai' && !make.panel)) return null
   const run = act => press(act, onError)
   // A frame and a slide set have their names over them.
   return h(Bar, { key: `${kind} ${ids.join(' ')}`, interaction, framed: type === 'frame' || type === 'slides' },
-    h(Inner, { interaction, media, ids, type, written, chosen: toolbar, run, onPresent, onError }))
+    h(Inner, {
+      interaction, media, ids, type, written, chosen: toolbar, run, onPresent, onError,
+      ...(kind === 'ai' && { make, generation, onSettings, onLeave }),
+    }))
 }
 
 // The look's own distances, as the sheet has them.
