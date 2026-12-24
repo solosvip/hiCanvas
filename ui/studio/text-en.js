@@ -79,6 +79,10 @@ export const studioTextEn = Object.freeze({
     foot: 'The skill updates with the app; if its folder can’t be found, you choose one. The AI uses the app’s own runtime, so there is no Node to install.',
   }),
   create: Object.freeze({ label: 'New Here', text: 'Text', picture: 'Add Pictures', ai: 'AI Image', frame: 'Frame', note: 'Note' }),
+  export: Object.freeze({
+    title: 'Export', what: 'What', all: 'Whole board', chosen: 'Selection', format: 'Format', background: 'Background', go: 'Export',
+    none: 'Nothing on the board to export yet',
+  }),
   boardMenu: Object.freeze({
     order: 'Order', front: 'Bring to Front', forward: 'Bring Forward', backward: 'Send Backward', back: 'Send to Back', arrange: uiTextEn.contextMenu.arrange,
     lock: 'Lock', unlock: 'Unlock', copyImage: 'Copy as Image', copySvg: 'Copy as SVG',

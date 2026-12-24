@@ -58,7 +58,7 @@ export function StudioUi({ interaction, beginToolDrag, navigate, attachMinimap, 
         h(Dock, { interaction, beginToolDrag, onRaised: stand, onError }))),
       app && h(Windows, { interaction, window, app, theme, onClose: () => open(null), onError }),
       // The menu of a right press, and the window a link is written in (#949).
-      h(BoardMenu, { interaction, navigate, media, onError }), h(CreateMenu, { interaction, onError }),
+      h(BoardMenu, { interaction, navigate, media, onOpen: open, onError }), h(CreateMenu, { interaction, onError }),
       h(AfterWindow.Provider, { value: app?.focusBoard ?? (() => {}) }, h(LinkWindow, { interaction })))))
 }
 

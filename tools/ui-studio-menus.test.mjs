@@ -7,6 +7,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { arrangeGroups, contextMenuState, reorderRows } from '../ui/context-menu-state.js'
 import { boardRows } from '../ui/studio/board-menu.js'
 import { createRows } from '../ui/studio/create-menu.js'
+import { exportAction } from '../ui/studio/export-window.js'
 import { canvasToolRegistry } from '../engine/index.js'
 import { toolbarItems } from '../ui/toolbar-items.js'
 import { uiText } from '../ui/text.js'
@@ -132,4 +133,15 @@ test('双击小菜单：原型的次序，每一行的工具开着、有名字',
   }
   assert.equal(studioText.create.label, '在这里新建')
   assert.ok(uiText.actions.paste)
+})
+
+test('导出窗口：挑什么、什么格式就走哪个现成的导出动作，整块和选中的都能按', async () => {
+  assert.deepEqual([exportAction('chosen', 'png'), exportAction('all', 'svg')], ['export-as-png', 'export-all-as-svg'])
+  const f = await fixture()
+  try {
+    press(f, 150, 150)
+    for (const what of ['all', 'chosen']) for (const format of ['png', 'svg']) {
+      assert.ok(f.interaction.canRunAction(exportAction(what, format)), `${what} ${format}`)
+    }
+  } finally { f.close() }
 })
