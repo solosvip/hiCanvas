@@ -1,4 +1,4 @@
-import { createElement as h, Fragment, StrictMode, useRef, useState } from 'react'
+import { createElement as h, Fragment, StrictMode, useCallback, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { useValue } from '@tldraw/state-react'
 import { Minimize } from 'lucide-react'
@@ -33,7 +33,8 @@ import { Windows, useWindows } from './windows.js'
 // - `holdPicture(address, points)`: a small copy of a picture, { file, letGo() };
 // - `connection`: the desktop app, which connects an AI outside, { skillStatus(), copySkillPrompt(),
 //   chooseSkillDirectory() }, or null in a browser;
-// - `logo`, an address, and `focusBoard()`, which gives the keys back to the board.
+// - `logo`, an address, and `focusBoard()`, which gives the keys back to the board;
+// - `stand({ theme, shift })`, told the theme and the dock's step aside, for what of its own it stands beside.
 export function StudioUi({ interaction, beginToolDrag, navigate, attachMinimap, media, app = null, onError = () => {}, describe }) {
   const theme = useValue('studio theme', () => interaction.state.get().theme, [interaction])
   const calm = useValue('studio less motion', () => Boolean(interaction.state.get().reduceMotion), [interaction])
@@ -41,6 +42,9 @@ export function StudioUi({ interaction, beginToolDrag, navigate, attachMinimap, 
   const alone = useFocusMode(interaction)
   // Whether the strip stands over the dock, where the two do not fit side by side (the dock says).
   const [raised, setRaised] = useState(false)
+  // What of the editor's stands outside the interface is told the theme and how far the dock has stepped aside.
+  const stand = useCallback((next, shift) => { setRaised(next); app?.stand?.({ shift }) }, [app])
+  useEffect(() => { app?.stand?.({ theme }) }, [app, theme])
   // The minimap is up or not as last left, here or in the default interface.
   const [folded, setFolded] = useRemembered('minimap', true), map = { open: !folded, turn: () => setFolded(!folded) }
   const stage = useRef(null), { window, open } = useWindows(interaction, stage)
@@ -50,7 +54,7 @@ export function StudioUi({ interaction, beginToolDrag, navigate, attachMinimap, 
         app && h(Corner, { interaction, navigate, map, theme, app, onOpen: open, onError }),
         h(Strip, { interaction, navigate, attachMinimap, map, raised, onError }),
         h(Pen, { interaction, onError }),
-        h(Dock, { interaction, beginToolDrag, onRaised: setRaised, onError }))),
+        h(Dock, { interaction, beginToolDrag, onRaised: stand, onError }))),
       app && h(Windows, { interaction, window, app, theme, onClose: () => open(null), onError }),
       // The menu of a right press, and the window a link is written in (#949).
       h(BoardMenu, { interaction, navigate, media, onError }),
