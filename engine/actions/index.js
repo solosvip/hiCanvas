@@ -65,6 +65,9 @@ export const canvasActions = Object.freeze([
   ...[1, -1].flatMap(direction => [false, true].map(fine => entry(`rotate-${direction === 1 ? 'clockwise' : 'counterclockwise'}${fine ? '-fine' : ''}`, 1,
     context => ({ commands: [{ type: 'rotate_shapes', ids: context.ids, origin: frameCenter(context.frame), step: Math.PI / (fine ? 192 : 12), direction, referenceAngle: context.frame.rotation || 0 }], selectedIds: context.ids, resetRotation: true }),
     shortcut(direction === 1 ? ['.', '>'] : [',', '<'], { shift: true, alt: fine, codes: [direction === 1 ? 'Period' : 'Comma'] }), rotatable))),
+  // 转 90° (#948): a quarter turn clockwise, one step to undo.
+  entry('rotate-quarter', 1, context => ({ commands: [{ type: 'rotate_shapes', ids: context.ids, origin: frameCenter(context.frame), angle: Math.PI / 2 }],
+    selectedIds: context.ids, resetRotation: true }), null, rotatable),
   ...[true, false].map(enlarge => entry(enlarge ? 'enlarge' : 'shrink', 1,
     context => ({ commands: [{ type: 'scale_shapes', ids: context.ids, origin: frameCenter(context.frame), scale: { x: enlarge ? 1.1 : 1 / 1.1, y: enlarge ? 1.1 : 1 / 1.1 } }], selectedIds: context.ids }),
     shortcut(enlarge ? ['=', '+'] : ['-', '_'], { mod: true, alt: true, shift: true, codes: [enlarge ? 'Equal' : 'Minus'] }), scalable)),
