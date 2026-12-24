@@ -11,7 +11,7 @@ const zoomButton = '[data-testid="minimap.zoom-menu-button"]', mapButton = '[dat
 const slot = n => [640 + (n % 5) * 112, 60 + Math.floor(n / 5) * 108]
 const picture = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg=='
 
-async function reloadWith(it, count) {
+export async function reloadWith(it, count) {
   await it.page.loadURL(`${it.url}/?conversation=${it.board}&lang=zh-cn&ui=studio`)
   await it.until(async () => [await it.count('.hicanvas-new-editor-cover'), await it.count('.hicanvas-new-editor [data-shape-id]')],
     ([covered, drawn]) => !covered && drawn === count, `刷新后画板上有 ${count} 个形状`)
@@ -258,12 +258,13 @@ async function keysPart(it, report) {
     await moved(() => key('Tab'), stop)
   }
   const along = []
-  for (let at = 0; at < 7; at += 1) {
+  for (let at = 0; at < 11; at += 1) {
     along.push(await focused())
     key('Right')
     await it.settle()
   }
-  assert.deepEqual(along, ['select', 'asset', 'frame', 'rectangle', 'draw', 'text', 'note'].map(id => `tools.${id}`))
+  const stops = ['select', 'asset', 'frame', 'rectangle', 'draw', 'text', 'note', 'ai-image', 'ai-draft', 'ai-film', 'ai-slides']
+  assert.deepEqual(along, stops.map(id => `tools.${id}`))
   assert.equal(await focused(), 'tools.select')
   const nameless = await it.run(`[...document.querySelectorAll('.st-root button')].filter(b => !b.getAttribute('aria-label') && !b.textContent.trim()).length`)
   assert.equal(nameless, 0)

@@ -5,12 +5,12 @@
 // ones, those with more corners, the leaning ones, the arrows, the rest.
 export function panelStyles(styles, toolId) {
   const keys = toolId === 'select' || toolId?.startsWith('ai-') ? [] : styles.toolKeys
-  return Object.fromEntries(keys.map(key => [key, { choices: ordered(key, styles.styles[key].choices), value: styles.next[key] ?? null }]))
+  return Object.fromEntries(keys.map(key => [key, { choices: orderedChoices(key, styles.styles[key].choices), value: styles.next[key] ?? null }]))
 }
 
 const geoOrder = ['rectangle', 'ellipse', 'triangle', 'diamond', 'star', 'pentagon', 'hexagon', 'octagon', 'rhombus', 'rhombus-2', 'oval', 'trapezoid',
   'arrow-left', 'arrow-up', 'arrow-down', 'arrow-right', 'cloud', 'x-box', 'check-box', 'heart']
-const ordered = (key, choices) => key !== 'geo' ? choices
+export const orderedChoices = (key, choices) => key !== 'geo' ? choices
   : [...geoOrder.filter(geo => choices.includes(geo)), ...choices.filter(geo => !geoOrder.includes(geo))]
 
 // The one alignment row (#441): plain text's alignment and a label's (shapes, notes) share it, so a

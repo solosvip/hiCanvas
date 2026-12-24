@@ -466,6 +466,13 @@ colors:
   ui-studio-knob: "#ffffff"
   ui-studio-track-over: "#1a263842"
   ui-studio-track-over-dark: "#ffffff45"
+  ui-studio-shine-1: "#dfe6f1"
+  ui-studio-shine-1-dark: "#252b35"
+  ui-studio-shine-2: "#f3f6fb"
+  ui-studio-shine-2-dark: "#303845"
+  ui-studio-shine-3: "#cfdcf3"
+  ui-studio-shine-3-dark: "#2b3c5c"
+  ui-studio-drop: "#18202cb3"
   ui-studio-stage: "#0b0d11"
   ui-studio-stage-bar: "#242a33eb"
   ui-studio-stage-ink: "#ffffff"
@@ -1154,9 +1161,40 @@ spacing:
   ui-studio-spin: 14px
   ui-studio-spin-line: 1.5px
   ui-studio-rise-far: 12px
+  ui-studio-name-tag: 24px
+  ui-studio-dot: 16px
+  ui-studio-rim-gap: 1.5px
+  ui-studio-rim-line: 2.5px
+  ui-studio-colours: 236px
+  ui-studio-crop-slider: 116px
+  ui-studio-slider-line: 3px
+  ui-studio-alt-field: 256px
+  ui-studio-prompt: 256px
+  ui-studio-prompt-room: 236px
+  ui-studio-prompt-line: 20px
+  ui-studio-prompt-pad: 6px
+  ui-studio-prompt-most: 132px
+  ui-studio-make-wide: 520px
+  ui-studio-make-model: 120px
+  ui-studio-make-picture: 44px
+  ui-studio-make-drop: 18px
+  ui-studio-count: 252px
+  ui-studio-count-own: 72px
+  ui-studio-size: 228px
+  ui-studio-ratio: 48px
+  ui-studio-shine-size: 220%
+  ui-studio-shine-from: 120%
+  ui-studio-shine-to: -120%
+  ui-studio-shine-dim: 20%
+  ui-studio-shine-light: 38%
+  ui-studio-shine-blue: 52%
+  ui-studio-shine-end: 76%
+  ui-studio-reveal-size: 300%
+  ui-studio-reveal-gone: 33.3%
+  ui-studio-reveal-left: 66.6%
   ui-studio-way: 180px
   ui-studio-frame-name-most: 240px
-  ui-studio-count: 48px
+  ui-studio-show-count: 48px
   ui-studio-slide: 24px
   ui-studio-thumb-tall: 72px
 rounded:
@@ -1225,6 +1263,8 @@ motion:
   ui-studio-slow: 320ms
   ui-studio-at-once: 1ms
   ui-studio-turn: 720ms
+  ui-studio-shining: 2200ms
+  ui-studio-revealing: 760ms
 opacity:
   ui-sending: 0.65
   control-spin-hidden: 0
@@ -1256,6 +1296,8 @@ layer:
   ui-studio-menu: 70
   ui-studio-top: 30
   ui-studio-window: 60
+  ui-studio-bar: 12
+  ui-studio-making: 4
   ui-studio-show: 75
   ui-studio-notice: 80
 shadow:
@@ -1286,6 +1328,8 @@ shadow:
   ui-studio-segment: "0 0 0 1px #1a263817, 0 1px 2px #1a263817"
   ui-studio-segment-dark: "0 0 0 1px #ffffff17, 0 1px 2px #ffffff17"
   ui-studio-knob: "0 1px 3px #00000040"
+  ui-studio-making: "0 0 0 1.5px #1f66e0"
+  ui-studio-making-dark: "0 0 0 1.5px #2d70e4"
 easing:
   ui-studio-ease: cubic-bezier(0.2,0,0,1)
 scale:
@@ -1490,3 +1534,5 @@ AI 影片框下面的面板（`ui/film-options.js`、`ui/film-options.css`，#44
 ## 工作室界面（正在做，#955）
 
 样子来自用户认可的原型（2026-12-23）：冷灰白的纸、近黑的字、蓝的强调色（朱红只给标注），工具条和左下角浮在画板上。它的值都是 `ui-studio-` 开头的令牌，另写成 `src/styles/ui-tokens-studio.css`，只在打开它时载入；默认界面和极简界面不引用。公用零件在它里面换样子，规则一律关在 `.st-root` 下。浅色、深色都要给值。阴影整条登记在 `shadow:`（深色另起一条，名字加 `-dark`），缓动和无单位的倍数在 `easing:`、`scale:`。
+
+AI 框（#963）：选中一个空的，上方那条的第一样就是写字的地方，「生成」是条里唯一的实心蓝钮；字写长了、带了参考图或没发出去时，条变成上下两排，小钮都到下面一排。正在做的框上盖一层斜着扫过的光（`shine-*`），左下写它叫什么、右下写到哪一步，不编百分比；做好了从上往下揭开，没成就撤掉扫光、由框自己写原因。

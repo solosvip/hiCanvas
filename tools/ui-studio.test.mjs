@@ -27,7 +27,7 @@ test('只有地址里写 ?ui=studio 才用工作室界面', () => {
   for (const search of ['', '?ui=default', '?ui=minimal', '?ui=Studio']) assert.equal(openingOptions({ search }).studioUi, false, search)
 })
 
-test('工具条从左到右：选择、放图片、画框、矩形、画笔、文字、便签；还没做到的标注和四个 AI 框不摆按钮', async () => {
+test('工具条从左到右：选择、放图片、画框、矩形、画笔、文字、便签、四个 AI 框；还没做到的标注不摆按钮', async () => {
   const f = await creationFixture()
   try {
     const markup = draw(f)
@@ -36,8 +36,9 @@ test('工具条从左到右：选择、放图片、画框、矩形、画笔、�
     assert.deepEqual(dock(markup).map(item => [item.id, item.name]), [
       ['tools.select', '选择'], ['tools.asset', '放图片'], ['tools.frame', '画框'], ['tools.rectangle', '矩形'], ['tools.draw', '画笔'],
       ['tools.text', '文字'], ['tools.note', '便签'],
+      ['tools.ai-image', 'AI 图片'], ['tools.ai-draft', 'AI 网页'], ['tools.ai-film', 'AI 影片'], ['tools.ai-slides', 'AI 幻灯片'],
     ])
-    assert.doesNotMatch(markup, /annotation|ai-image|ai-draft|ai-film|ai-slides/)
+    assert.doesNotMatch(markup, /annotation/)
     assert.deepEqual(dock(markup).filter(item => item.chosen).map(item => item.id), ['tools.select'])
     f.interaction.setTheme({ preference: 'dark' })
     assert.match(draw(f), /data-canvas-theme="dark"/)
@@ -63,10 +64,11 @@ test('记住上次用的：手里换到别的组以后，这一组的钮还是�
   assert.deepEqual(shownMembers(shownMembers(star, 'highlight'), 'text'), { hand: 'select', shape: 'star', pen: 'highlight' })
 })
 
-test('数字键 1–7 按工具条从左到右摆着的钮，成组的按它摆着的那个', () => {
-  assert.deepEqual(numberedIds(shownMembers(null, 'select')), ['select', 'asset', 'frame', 'rectangle', 'draw', 'text', 'note'])
+test('数字键 1–9 和 0 按工具条从左到右前十个钮，成组的按它摆着的那个', () => {
+  assert.deepEqual(numberedIds(shownMembers(null, 'select')),
+    ['select', 'asset', 'frame', 'rectangle', 'draw', 'text', 'note', 'ai-image', 'ai-draft', 'ai-film'])
   assert.deepEqual(numberedIds(shownMembers({ hand: 'hand', shape: 'arrow', pen: 'laser' }, 'note')),
-    ['hand', 'asset', 'frame', 'arrow', 'laser', 'text', 'note'])
+    ['hand', 'asset', 'frame', 'arrow', 'laser', 'text', 'note', 'ai-image', 'ai-draft', 'ai-film'])
 })
 
 test('工具条站在中间；左下角那条挡着就往右让；两个并排放不下时回到中间，那条挪到上面', () => {

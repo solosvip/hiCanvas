@@ -11,9 +11,10 @@ export const groups = Object.freeze({
 })
 
 // The dock from left to right: a group, a button of its own ('asset' chooses pictures and videos),
-// or a dividing line. What the board cannot do yet has no button (标注, the AI frames).
+// or a dividing line. What the board cannot do yet has no button (标注).
 export const dockOrder = Object.freeze([
   { group: 'hand' }, { line: 'first' }, { item: 'asset' }, { item: 'frame' }, { group: 'shape' }, { group: 'pen' }, { item: 'text' }, { item: 'note' },
+  { line: 'ai' }, { item: 'ai-image' }, { item: 'ai-draft' }, { item: 'ai-film' }, { item: 'ai-slides' },
 ])
 
 // What each group shows: the member in hand, or else the one in hand last (at first its first).

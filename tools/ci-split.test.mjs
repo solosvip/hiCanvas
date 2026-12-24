@@ -334,6 +334,12 @@ test('云端按改动挑 (#329)：PR 按 main 的记录挑，main 全跑并记�
   assert.match(alarm, /issues: write[\s\S]*node tools\/main-alarm\.mjs "\$NEEDS"\n\s+env:\n\s+NEEDS: \$\{\{ toJSON\(needs\) \}\}/)
 })
 
+// Two checks of one name: the record, the times and a run asked for by name each know only one of them (#963).
+test('真窗口检查的名字各不相同', () => {
+  const ids = nativeChecks.map(check => check.id)
+  assert.deepEqual(ids.filter((id, i) => ids.indexOf(id) !== i), [])
+})
+
 test('WebKit 只装在要用它的机器上，经 install-webkit.mjs（Linux 连系统库、缺 Ubuntu 源先补，#648）；真机检查不是在 WebKit 里开页面，就是起 Swift 外壳，没有别的内核（#624）', () => {
   // A machine keeps what installing put on it, on Linux as one archive (#883), for the same runner image, Playwright and
   // installer only; without it, the libraries' packages (#679), from an older image too. Does what was put back lack

@@ -16,3 +16,8 @@
 .st-export > div > span:first-child {
   padding-right: var(--spacing-sm);
 }
+
+/* The choices side by side take the whole column. */
+.st-export .st-segments {
+  justify-self: stretch;
+}

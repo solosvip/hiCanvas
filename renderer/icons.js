@@ -105,12 +105,17 @@ export const ColorSwatch = Object.freeze([['circle', { cx: '12', cy: '12', r: '9
 // The dot that runs along Lucide's workflow line when the data flow film style is hovered.
 export const FlowPacket = Object.freeze([['circle', { cx: '7', cy: '11', r: '.5', ...solid }]])
 
-// The studio's AI icons (#949): what the agent makes has one frame with its corner open for a spark.
-const openCorner = ['path', { d: 'M21 12.2V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h6.8' }]
-const spark = ['path', {
-  d: 'M18.5 1.6c.5 2.6 1.3 3.4 3.9 3.9-2.6.5-3.4 1.3-3.9 3.9-.5-2.6-1.3-3.4-3.9-3.9 2.6-.5 3.4-1.3 3.9-3.9z',
-  ...solid, stroke: 'none',
-}]
+// What AI makes: a picture, a web page, a film and slides, in one frame with its corner open for a
+// spark; and the spark alone, for making it (#963).
+const openFrame = ['path', { d: 'M21 12.2V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h6.8' }]
+const spark = ['path', { d: 'M18.5 1.6c.5 2.6 1.3 3.4 3.9 3.9-2.6.5-3.4 1.3-3.9 3.9-.5-2.6-1.3-3.4-3.9-3.9 2.6-.5 3.4-1.3 3.9-3.9z', ...solid, stroke: 'none' }]
 export const AiImage = Object.freeze([
-  openCorner, ['path', { d: 'm3.6 17.6 4.3-4.2a2 2 0 0 1 2.8 0l7 7' }], ['circle', { cx: '8.3', cy: '8.2', r: '1.1' }], spark,
+  openFrame, ['path', { d: 'm3.6 17.6 4.3-4.2a2 2 0 0 1 2.8 0l7 7' }], ['circle', { cx: '8.3', cy: '8.2', r: '1.1' }], spark,
 ])
+export const AiPage = Object.freeze([openFrame, ['path', { d: 'M3 9h8.4' }], ['path', { d: 'M9 9v12' }], spark])
+export const AiFilm = Object.freeze([openFrame, ['path', { d: 'M10 9.4v6.2l5.2-3.1z' }], spark])
+export const AiSlides = Object.freeze([
+  ['path', { d: 'M21 12.2V15a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h6.8' }], ['path', { d: 'M12 17v4M8 21h8' }],
+  ['path', { d: 'M8 13v-2.5M12 13V8M16 13v-1.4' }], spark,
+])
+export const Spark = Object.freeze([['path', { d: 'M12 3c1.1 5.9 3.1 7.9 9 9-5.9 1.1-7.9 3.1-9 9-1.1-5.9-3.1-7.9-9-9 5.9-1.1 7.9-3.1 9-9z' }]])

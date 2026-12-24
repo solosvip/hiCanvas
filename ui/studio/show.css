@@ -77,7 +77,7 @@
 }
 
 .st-root .st-show-bar .st-btn[data-words] {
-  min-width: var(--spacing-ui-studio-count);
+  min-width: var(--spacing-ui-studio-show-count);
   justify-content: center;
 }
 

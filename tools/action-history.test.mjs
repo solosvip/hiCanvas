@@ -36,7 +36,7 @@ test('层序动作使用重叠模式，不重叠不保存，置顶置底仍跨�
 for (const id of [
   'align-left', 'align-center-horizontal', 'align-right', 'align-top', 'align-center-vertical', 'align-bottom',
   'stretch-x', 'stretch-y', 'distribute-x', 'distribute-y', 'stack-x', 'stack-y', 'pack', 'flip-x', 'flip-y',
-  'rotate-clockwise', 'rotate-counterclockwise', 'rotate-clockwise-fine', 'rotate-counterclockwise-fine', 'enlarge', 'shrink',
+  'rotate-clockwise', 'rotate-counterclockwise', 'rotate-clockwise-fine', 'rotate-counterclockwise-fine', 'rotate-quarter', 'enlarge', 'shrink',
   'nudge-left', 'nudge-right', 'nudge-up', 'nudge-down', 'group', 'toggle-lock', 'delete',
 ]) test(`动作 ${id} 一次保存、一次撤销完整还原，重做相同`, async () => {
   const f = await fixture(base())

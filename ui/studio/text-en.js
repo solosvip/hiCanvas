@@ -12,6 +12,7 @@ export const studioTextEn = Object.freeze({
     rectangle: tools.rectangle, ellipse: tools.ellipse, triangle: tools.triangle, diamond: tools.diamond, hexagon: tools.hexagon, star: tools.star,
     cloud: tools.cloud, heart: tools.heart, arrow: tools.arrow, line: tools.line,
     draw: tools.draw, highlight: tools.highlight, eraser: tools.eraser, laser: tools.laser, text: tools.text, note: tools.note,
+    'ai-image': tools['ai-image'], 'ai-draft': tools['ai-draft'], 'ai-film': tools['ai-film'], 'ai-slides': tools['ai-slides'],
   }),
   color: stylePanel.color, weight: stylePanel.size,
   colors: Object.freeze({
@@ -85,6 +86,35 @@ export const studioTextEn = Object.freeze({
   boardMenu: Object.freeze({
     order: 'Order', front: 'Bring to Front', forward: 'Bring Forward', backward: 'Send Backward', back: 'Send to Back', arrange: uiTextEn.contextMenu.arrange,
     lock: 'Lock', unlock: 'Unlock', copyImage: 'Copy as Image', copySvg: 'Copy as SVG',
+  }),
+  bar: Object.freeze({
+    name: 'Selection tools', more: 'More', named: (what, now) => `${what}: ${now}`, mixed: 'Mixed',
+    colour: stylePanel.color, colours: stylePanel.colors, fill: stylePanel.fill, fills: stylePanel.fills, opacity: stylePanel.opacity,
+    weight: stylePanel.size, weights: stylePanel.sizes, size: stylePanel.size, sizes: stylePanel.sizes,
+    font: stylePanel.font, fonts: stylePanel.fonts,
+    align: stylePanel.align, aligns: stylePanel.aligns, upDown: stylePanel.verticalAlign, upDowns: stylePanel.verticalAligns,
+    dash: stylePanel.dash, dashes: stylePanel.dashes, shape: stylePanel.geo, shapes: Object.freeze({ ...tools, ...stylePanel.geos }),
+    arrows: stylePanel.arrowheads, heads: stylePanel.heads, from: stylePanel.arrowheadStart, to: stylePanel.arrowheadEnd,
+    path: stylePanel.arrowKind, paths: stylePanel.arrowKinds, spline: stylePanel.spline, splines: stylePanel.splines,
+    replace: imageToolbar.replace, crop: imageToolbar.crop, done: imageToolbar.done, ratio: imageToolbar.aspect, reset: 'Reset',
+    ratios: imageToolbar.aspects,
+    zoom: imageToolbar.zoom, zoomIn: navigation.actions['zoom-in'], zoomOut: navigation.actions['zoom-out'],
+    flipX: 'Flip horizontal', flipY: 'Flip vertical', turn: 'Rotate 90°', download: imageToolbar.download,
+    alt: imageToolbar.alt,
+    arrange: 'Align', tidy: 'Tidy up', group: 'Group', ungroup: 'Ungroup', merge: 'Merge into one image', fit: 'Fit to content',
+    unframe: 'Remove frame', count: n => `${n} items`, export: 'Export',
+    rewrite: 'Edit text', present: 'Present', replaceVideo: 'Replace video', downloadVideo: 'Download video',
+  }),
+  make: Object.freeze({
+    names: Object.freeze({ image: tools['ai-image'], page: tools['ai-draft'], film: tools['ai-film'], slides: tools['ai-slides'] }),
+    hints: Object.freeze({
+      image: 'What should it show?', page: 'What page should it be?', film: 'What should happen in it?',
+      slides: 'What are the slides about?',
+    }),
+    change: 'Say what to change', make: 'Generate', again: 'Regenerate', sending: 'Sending',
+    named: (what, now) => `${what}: ${now}`, model: 'Model', loading: 'Loading models', addModel: 'Add a model',
+    style: 'Style', length: 'Length', seconds: n => `${n} s`, pages: 'Pages', count: n => n === 1 ? '1 page' : `${n} pages`, own: 'Custom', size: 'Size',
+    states: Object.freeze({ queued: 'Queued', running: 'Generating', pending: 'Sent to AI', working: 'AI is working', waiting: 'Waiting for AI' }),
   }),
   hints: Object.freeze({
     away: 'Nothing here', back: 'Back to content', title: 'Start with a picture', text: 'Drag pictures in, or pick a way',

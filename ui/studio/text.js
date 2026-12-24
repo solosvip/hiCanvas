@@ -4,7 +4,7 @@ import { uiText } from '../text.js'
 // the same names. The words are those of the approved prototype; where the default interface says the
 // same thing the same way they are taken from its table (ui/text.js), not written again. Read through
 // language.js.
-const { tools, stylePanel, navigation, toolbar } = uiText
+const { tools, stylePanel, navigation, toolbar, imageToolbar } = uiText
 const themes = Object.freeze({ light: '浅色', dark: '深色', system: '跟随系统' })
 
 export const studioText = Object.freeze({
@@ -15,6 +15,7 @@ export const studioText = Object.freeze({
     rectangle: tools.rectangle, ellipse: '圆形', triangle: tools.triangle, diamond: tools.diamond, hexagon: tools.hexagon, star: tools.star,
     cloud: '云朵', heart: tools.heart, arrow: tools.arrow, line: tools.line,
     draw: tools.draw, highlight: tools.highlight, eraser: tools.eraser, laser: tools.laser, text: '文字', note: tools.note,
+    'ai-image': tools['ai-image'], 'ai-draft': tools['ai-draft'], 'ai-film': tools['ai-film'], 'ai-slides': tools['ai-slides'],
   }),
   // What is chosen beside them for what is about to be drawn. Of words and notes it is a size, of the
   // rest a weight.
@@ -77,6 +78,34 @@ export const studioText = Object.freeze({
   boardMenu: Object.freeze({
     order: '上下顺序', front: '移到最上', forward: '上移一层', backward: '下移一层', back: '移到最下', arrange: uiText.contextMenu.arrange,
     lock: '锁定', unlock: '解锁', copyImage: '复制为图片', copySvg: '复制为 SVG',
+  }),
+  // The bar over what is chosen (#948), as the approved prototype's words.
+  bar: Object.freeze({
+    name: '选中后的工具', more: '更多', named: (what, now) => `${what}：${now}`, mixed: '不一样',
+    colour: stylePanel.color, colours: stylePanel.colors, fill: stylePanel.fill, fills: stylePanel.fills, opacity: stylePanel.opacity,
+    weight: '粗细', weights: Object.freeze({ s: '细', m: '中', l: '粗', xl: '特粗' }), size: '大小', sizes: stylePanel.sizes,
+    font: stylePanel.font, fonts: Object.freeze({ draw: '手写', sans: '黑体', serif: '宋体', mono: '等宽' }),
+    align: stylePanel.align, aligns: stylePanel.aligns, upDown: stylePanel.verticalAlign, upDowns: stylePanel.verticalAligns,
+    dash: stylePanel.dash, dashes: stylePanel.dashes, shape: stylePanel.geo, shapes: Object.freeze({ ...tools, ...stylePanel.geos }),
+    arrows: stylePanel.arrowheads, heads: stylePanel.heads, from: stylePanel.arrowheadStart, to: stylePanel.arrowheadEnd,
+    path: stylePanel.arrowKind, paths: stylePanel.arrowKinds, spline: '走线', splines: stylePanel.splines,
+    replace: '换一张图', crop: imageToolbar.crop, done: '完成', ratio: '比例', reset: '还原',
+    ratios: Object.freeze({ original: '原比例', square: '方形 1:1', circle: '圆形', landscape: '横 4:3', portrait: '竖 3:4', wide: '宽屏 16:9' }),
+    zoom: imageToolbar.zoom, zoomIn: navigation.actions['zoom-in'], zoomOut: navigation.actions['zoom-out'],
+    flipX: '左右翻转', flipY: '上下翻转', turn: '转 90°', download: imageToolbar.download,
+    alt: imageToolbar.alt,
+    arrange: '对齐', tidy: '整理', group: '编组', ungroup: '解组', merge: '合成一张图', fit: '贴合内容', unframe: '拆掉画框',
+    count: n => `${n} 样`, export: '导出',
+    rewrite: '改文字', present: '演示', replaceVideo: '换一个视频', downloadVideo: '下载视频',
+  }),
+  // Over an AI frame (#963): the line that says what to fill it with, what goes with it, and how it goes.
+  make: Object.freeze({
+    names: Object.freeze({ image: tools['ai-image'], page: tools['ai-draft'], film: tools['ai-film'], slides: tools['ai-slides'] }),
+    hints: Object.freeze({ image: '画一张什么样的图', page: '做一个什么样的网页', film: '做一段什么样的影片', slides: '做一套讲什么的幻灯片' }),
+    change: '想怎么改，再说一句', make: '生成', again: '重新生成', sending: '正在发出去',
+    named: (what, now) => `${what}：${now}`, model: '模型', loading: '正在读模型', addModel: '添加模型',
+    style: '风格', length: '时长', seconds: n => `${n} 秒`, pages: '页数', count: n => `${n} 页`, own: '自己填', size: '尺寸',
+    states: Object.freeze({ queued: '排队中', running: '正在生成', pending: '已经交给 AI', working: 'AI 正在做', waiting: '等 AI 接上' }),
   }),
   // What is said over an empty board, or one dragged out of view (#949).
   hints: Object.freeze({

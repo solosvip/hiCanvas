@@ -34,7 +34,7 @@
   pointer-events: auto;
 }
 
-:where(.st-root) :where(button, input) {
+:where(.st-root) :where(button, input, textarea) {
   margin: var(--spacing-none);
   font: inherit;
   color: inherit;

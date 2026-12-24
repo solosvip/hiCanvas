@@ -31,6 +31,18 @@ export function createSelectionTargets(index, pageId, initial = []) {
   function isShownTarget(id) { return isShown(lineage(id)) }
   // An arrow can hold on to it: what it is in may be locked, only it itself may not.
   function isHoldable(id) { const chain = lineage(id); return isShown(chain) && !chain[0].isLocked }
+  // The boxes of what is drawn over a thing where it stands, locked or not, what is in it too (#963); `counts(id)`
+  // says which of them do.
+  function over(id, counts) {
+    const own = lineage(id).reverse(), box = index.getBounds(id)
+    return !box ? [] : index.query(box).filter(key => {
+      const chain = lineage(key)
+      if (key === id || !isShown(chain) || !counts(key)) return false
+      chain.reverse()
+      const parts = own.findIndex((record, i) => record !== chain[i])
+      return parts < 0 || parts < chain.length && order(chain[parts], own[parts]) > 0
+    }).map(key => index.getBounds(key))
+  }
   function validScope(id) { return id !== pageId && index.getRecord(id)?.type === 'group' && isSelectable(id) ? id : pageId }
   function target(id, scope = pageId) {
     let result = id
@@ -102,9 +114,8 @@ export function createSelectionTargets(index, pageId, initial = []) {
   const shownFrame = r => r?.type === 'frame' && r.opacity !== 0
   const frames = () => framed ??= records.childIds(pageId).map(key => index.getRecord(key)).filter(shownFrame)
     .map(r => ({ id: r.id, name: r.props.name, box: index.getBounds(r.id) }))
-  return { frames,
-    pageId, records, lineage, isSelectable, isShownTarget, isHoldable, validScope, scopeFor, commonScope, children, roots, target, query, readingOrder,
-    neighbor,
+  return { frames, pageId, records, lineage, isSelectable, isShownTarget, isHoldable, over, validScope, scopeFor, commonScope, children, roots, target, query,
+    readingOrder, neighbor,
     apply(changes) {
       records.applyChanges(changes); framed = null
       for (const id of new Set([...Object.keys(changes.added || {}), ...Object.keys(changes.updated || {}), ...Object.keys(changes.removed || {})])) if (index.getRecord(id)?.typeName === 'shape' || widths.has(id)) updateWidth(id, index.getRecord(id))
