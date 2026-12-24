@@ -17,7 +17,7 @@ const tabStorage = () => { try { return window.sessionStorage } catch { return n
 // mounted at all. Opening, failing to open and failing to save look as they do in the old
 // app (.cowart-status, .hicanvas-save-feedback); notices that stay up stack in one column.
 // `minimalUi`: the minimal interface over the board in place of the default one (#444);
-// `studioUi`: the studio one (#946), in the development build only, its code and styles read only then; `previewLanguage`: the
+// `studioUi`: the studio one (#946), its code and styles read only then; `previewLanguage`: the
 // interface in that language before it is released (#537). Its own words are in the 界面语言: the
 // one it starts in while the board opens, then the editor's (#540).
 export default function NewEditor({ minimalUi = false, studioUi = false, previewLanguage = null }) {
@@ -35,7 +35,7 @@ export default function NewEditor({ minimalUi = false, studioUi = false, preview
     const place = host.current, around = { notices: notices.current, toasts: toasts.current, dropArea: area.current }
     const mount = async () => mountNewEditor(place, {
       channel: createCanvasChannel(), actor: editorActor(boardId, tabStorage()), boardId, signal: abandoned.signal,
-      ...around, minimalUi, mountStudio: import.meta.env.DEV && studioUi ? (await import('./studio.js')).mountStudioUi : null, previewLanguage,
+      ...around, minimalUi, mountStudio: studioUi ? (await import('./studio.js')).mountStudioUi : null, previewLanguage,
       onStatus: next => { if (!abandoned.signal.aborted) setStatus(next) },
       onLanguage: next => { if (!abandoned.signal.aborted) setLanguage(next) },
     })
