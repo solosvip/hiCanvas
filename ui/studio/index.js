@@ -7,12 +7,15 @@ import { UiRoot } from '../kit/index.js'
 import { UiLanguage } from '../language.js'
 import { useFocusMode } from '../focus-mode.js'
 import { useRemembered } from '../remembered.js'
+import { BoardMenu } from './board-menu.js'
 import { Corner } from './corner.js'
 import { Dock } from './dock.js'
 import { StudioLanguage, useStudioText } from './language.js'
+import { LinkWindow } from './link-window.js'
 import { Button, keyText } from './parts.js'
 import { Pen } from './pen.js'
 import { Strip } from './strip.js'
+import { AfterWindow } from './window.js'
 import { Windows, useWindows } from './windows.js'
 
 // The studio interface (#946, #955): a third one over the same editing layer as the default and the
@@ -31,7 +34,7 @@ import { Windows, useWindows } from './windows.js'
 // - `connection`: the desktop app, which connects an AI outside, { skillStatus(), copySkillPrompt(),
 //   chooseSkillDirectory() }, or null in a browser;
 // - `logo`, an address, and `focusBoard()`, which gives the keys back to the board.
-export function StudioUi({ interaction, beginToolDrag, navigate, attachMinimap, app = null, onError = () => {}, describe }) {
+export function StudioUi({ interaction, beginToolDrag, navigate, attachMinimap, media, app = null, onError = () => {}, describe }) {
   const theme = useValue('studio theme', () => interaction.state.get().theme, [interaction])
   const calm = useValue('studio less motion', () => Boolean(interaction.state.get().reduceMotion), [interaction])
   const language = useValue('studio language', () => interaction.state.get().language, [interaction])
@@ -48,7 +51,10 @@ export function StudioUi({ interaction, beginToolDrag, navigate, attachMinimap, 
         h(Strip, { interaction, navigate, attachMinimap, map, raised, onError }),
         h(Pen, { interaction, onError }),
         h(Dock, { interaction, beginToolDrag, onRaised: setRaised, onError }))),
-      app && h(Windows, { interaction, window, app, theme, onClose: () => open(null), onError }))))
+      app && h(Windows, { interaction, window, app, theme, onClose: () => open(null), onError }),
+      // The menu of a right press, and the window a link is written in (#949).
+      h(BoardMenu, { interaction, navigate, media, onError }),
+      h(AfterWindow.Provider, { value: app?.focusBoard ?? (() => {}) }, h(LinkWindow, { interaction })))))
 }
 
 // What 专注模式 leaves: one button that brings the tools back.
@@ -60,13 +66,13 @@ function Back({ interaction, onError }) {
   }, text.showTools)
 }
 
-export function mountStudioUi(host, { interaction, beginToolDrag, navigate, attachMinimap, app, onError, describe }) {
+export function mountStudioUi(host, { interaction, beginToolDrag, navigate, attachMinimap, media, app, onError, describe }) {
   const element = host.ownerDocument.createElement('div')
   element.className = 'st-host'
   // The board takes the studio's paper and blue (the host's sheet), only while it is up.
   host.classList.add('st-app')
   host.append(element)
   const root = createRoot(element)
-  root.render(h(StrictMode, null, h(StudioUi, { interaction, beginToolDrag, navigate, attachMinimap, app, onError, describe })))
+  root.render(h(StrictMode, null, h(StudioUi, { interaction, beginToolDrag, navigate, attachMinimap, media, app, onError, describe })))
   return { unmount: () => { root.unmount(); element.remove(); host.classList.remove('st-app') } }
 }

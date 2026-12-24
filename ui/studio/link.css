@@ -1,0 +1,23 @@
+/* The window a link is written in (#949, link-window.js): its word beside the field, the line under it, then what is
+   to be done with it. */
+.st-link {
+  display: grid;
+  grid-template-columns: minmax(var(--spacing-none), 1fr);
+  gap: var(--spacing-ui-studio-gap-row);
+}
+
+.st-link > label {
+  display: grid;
+  grid-template-columns: var(--spacing-ui-studio-label) minmax(var(--spacing-none), 1fr);
+  align-items: center;
+}
+
+.st-link > small {
+  margin-left: var(--spacing-ui-studio-label);
+  padding-left: var(--spacing-ui-studio-gap-row);
+  color: var(--color-ui-studio-ink-3);
+}
+
+.st-root .st-link[data-wrong] > small {
+  color: var(--color-ui-studio-red-ink);
+}

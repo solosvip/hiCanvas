@@ -13,11 +13,11 @@
 }
 
 /* A submenu begins where the row that opened it ends, clear of the keys written in the rows around it. */
-.st-root .ui-menu[data-side="right"] {
+.st-root .ui-menu[data-side="right"]:not(.st-at-point) {
   margin-left: var(--spacing-ui-studio-gap-words);
 }
 
-.st-root .ui-menu[data-side="left"] {
+.st-root .ui-menu[data-side="left"]:not(.st-at-point) {
   margin-right: var(--spacing-ui-studio-gap-words);
 }
 

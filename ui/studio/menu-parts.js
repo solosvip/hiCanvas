@@ -21,4 +21,5 @@ export function Row({ icon, picture, label, note, keys, ticked, onPick, danger, 
 }
 export const Rows = ({ title, children }) => h('div', { className: 'ui-menu-group', role: 'group', 'aria-label': title },
   title && h('div', { className: 'st-menu-title' }, title), children)
-export const SubMenu = ({ icon, label, children }) => h(MenuSub, { label: h('span', { className: 'st-sub' }, glyph(icon, 16), label) }, children)
+export const SubMenu = ({ icon, label, testId, children }) =>
+  h(MenuSub, { testId, label: h('span', { className: 'st-sub' }, glyph(icon, 16), label) }, children)
