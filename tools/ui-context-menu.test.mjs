@@ -5,7 +5,8 @@ import assert from 'node:assert/strict'
 import { createElement as h } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { UiRoot } from '../ui/kit/index.js'
-import { CanvasContextMenu, contextMenuState } from '../ui/context-menu.js'
+import { CanvasContextMenu } from '../ui/context-menu.js'
+import { contextMenuState } from '../ui/context-menu-state.js'
 import { creationFixture } from './creation-test-fixture.mjs'
 
 // #440: which rows the old right-click menu showed on 2026-12-05, on the empty board, on a spot
