@@ -327,7 +327,8 @@ test('导出和扁平化的页面只在 WebKit 里开（#719），不再起 Elec
     assert.doesNotMatch(await read(name), /from 'electron'|spawnElectron|HICANVAS_TEST_ELECTRON|electron\.mjs/, name)
   }
   assert.match(await read('export-check.mjs'), /runWebKitProcess\(/)
-  assert.match(await read('flatten-check.mjs'), /runWebKitSuite\(/)
+  // Its probe takes the network from its process for good: never the one a lane keeps for the checks after it (#918).
+  assert.match(await read('flatten-check.mjs'), /runWebKitSuite\([^\n]*apart: true/)
 })
 
 test('printOnly先装守卫和外壳打印替身；框没守住就拒绝调用，框自己打印和其余打印入口一律拒绝', async () => {
