@@ -2,6 +2,8 @@ import './test-sandbox.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { runInNewContext } from 'node:vm'
+import { englishWalk } from './ui-preview/english-walk.mjs'
+import { englishOf } from './ui-preview/english-words.mjs'
 import { centre, over, pointerSteps, reloaded, still, underPointer, workedOut } from './ui-preview/steps.mjs'
 import { withoutWaiting } from './virtual-time.mjs'
 
@@ -193,18 +195,20 @@ test('滚动键：自己就滚过头的，次次都过头，照样读得出来�
   assert.deepEqual(never.seen(), { top: 265, taps: 6 })
 })
 
-// A page that is told to reload: the telling answers or fails as said, then the new page is ready after `after` asks.
+// A page that is told to reload: the telling answers or fails as said, then the new page is ready after `after` asks. One
+// `run` that fails fails every one after it, as the driver's does (webkit-page.mjs); what is asked aside fails alone.
 function reloading(answer, after = 1) {
-  let clock = 0, asks = 0
-  const driver = {
-    run: async script => {
-      if (script.startsWith('window.__reloading = true')) { if (answer) throw new Error(answer); return true }
-      if (++asks <= after) throw new Error('page.evaluate: Execution context was destroyed')
-      return true
-    },
-    wait: async ms => { clock += ms },
+  let clock = 0, asks = 0, failed = null
+  const aside = async script => {
+    if (script.startsWith('window.__reloading = true')) { if (answer) throw new Error(answer); return true }
+    if (++asks <= after) throw new Error('page.evaluate: Execution context was destroyed')
+    return true
   }
-  return { driver, now: () => clock }
+  const run = async script => {
+    if (failed) throw failed
+    return aside(script).catch(error => { throw failed = error })
+  }
+  return { driver: { run, aside, wait: async ms => { clock += ms } }, now: () => clock }
 }
 
 test('等应用忙完：它要多久就等多久，页面的钟走得再快也不提前放弃；墙上过了时限还没完，照当时的样子读（#886）', async () => {
@@ -238,9 +242,10 @@ test('读之前叫浏览器重算：给选中的每一块放一段空动画，�
   assert.deepEqual(moved, [[['opacity'], 1], [['opacity'], 1]])
 })
 
-test('重新载入：叫它的那句回话被页面带走不算错，别的报错照旧抛出', async () => {
+test('重新载入：叫它的那句回话被页面带走不算错，别的报错照旧抛出；新页面好了以后驱动照样能用（#918）', async () => {
   const lost = reloading('page.evaluate: Execution context was destroyed, most likely because of a navigation')
   await reloaded(lost.driver, 'true', { now: lost.now })
+  assert.equal(await lost.driver.run('next'), true)
   const broken = reloading('page.evaluate: ReferenceError: x is not defined')
   await assert.rejects(reloaded(broken.driver, 'true', { now: broken.now }), /ReferenceError/)
 })
@@ -252,8 +257,16 @@ test('重新载入：新页面到时限还没好就红，说清在等什么、�
     window: {}, performance: { getEntriesByType: () => [{ name: 'a.js' }] },
     document: { readyState: 'loading', body: { innerText: '载入中' }, querySelectorAll: () => [{ src: 'a.js' }, { href: 'b.css' }] },
   }
-  const half = { ...never.driver, run: async script => script.startsWith('(() =>') &&
+  const half = { ...never.driver, aside: async script => script.startsWith('(() =>') &&
     new Function(...Object.keys(page), `return ${script}`)(...Object.values(page)) }
   await assert.rejects(reloaded(half, 'window.button', { most: 3000, now: never.now }),
     /"旧页面还在":false,"读到":"loading","显示":"载入中","来了的文件":1,"没来的":\["b\.css"\]/)
+})
+
+test('英文走查时重新载入：叫它和等它的话照样换成英文，新页面照样开成英文（#918）', async () => {
+  const [chinese, english] = englishOf.entries().next().value, asked = []
+  const driver = { run: async () => ({ findings: [], shown: [] }), aside: async script => asked.push(script), wait: async () => {} }
+  await reloaded(englishWalk(driver, { name: 'probe', shots: '' }).driver, `find('${chinese}')`)
+  assert.match(asked[0], /location\.replace\(.*lang=en/)
+  assert.ok(asked[1].includes(`find('${english}')`), asked[1])
 })

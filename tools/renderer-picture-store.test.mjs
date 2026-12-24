@@ -2,13 +2,21 @@ import './test-sandbox.mjs'
 import assert from 'node:assert/strict'
 import test, { mock } from 'node:test'
 import { days, dropCopy, isStill, keepCopy, keptCopy, most, room, tidyCopies } from '../renderer/picture-store.js'
+import { kept as keptNow } from './renderer-preview/pictures-smoke.mjs'
 
 // The browser's cache as far as it is used here: found without what stands behind the question mark, the newest last.
 const bare = url => url.split('?')[0]
 class Shelf {
   entries = []
-  async match(url, { ignoreSearch }) { return this.entries.find(one => ignoreSearch ? bare(one.url) === bare(url) : one.url === url)?.response.clone() }
-  async put(url, response) { if (this.full) throw new DOMException('full', 'QuotaExceededError'); this.entries.push({ url, response }) }
+  async match(from, { ignoreSearch } = {}) {
+    const url = from.url ?? from
+    return this.entries.find(one => ignoreSearch ? bare(one.url) === bare(url) : one.url === url)?.response.clone()
+  }
+  async put(from, response) {
+    if (this.full) throw new DOMException('full', 'QuotaExceededError')
+    const url = from.url ?? from
+    this.entries = [...this.entries.filter(one => one.url !== url), { url, response }]
+  }
   async delete(from, { ignoreSearch } = {}) {
     const url = from.url ?? from
     this.entries = this.entries.filter(one => ignoreSearch ? bare(one.url) !== bare(url) : one.url !== url)
@@ -132,4 +140,19 @@ test('放了一个月的清掉，一共太大、太多的从最早的清起（#8
   for (let i = 1; i < most; i++) shelf.entries.push({ url: url.replace('0.jpg', `${i}.jpg`) })
   await tidyCopies()
   assert.deepEqual([names().length, names()[0]], [most, '/0.jpg'], '留得越多，下次打开越慢')
+})
+
+test('真机检查只看一眼存着的小图时，什么都不写回去：应用这时正好存了新的，不会被刚读到的旧的盖掉（#918）', async () => {
+  const run = script => (0, eval)(script)
+  const source = '/c/1/assets/a.png', length = async () => (await keptCopy(source, 362)).file
+  fresh()
+  await keepCopy(source, 362, made())
+  await run(keptNow(`({ headers, body }) => ({ headers: { ...headers, 'x-file': '1' }, body })`))
+  assert.equal(await length(), 1, '要改的照改')
+  const { match } = shelf
+  shelf.match = async (...all) => { const answer = await match.apply(shelf, all); await keepCopy(source, 362, made()); return answer }
+  const [seen] = await run(keptNow())
+  delete shelf.match
+  assert.equal(seen['x-file'], '1', '看到的是当时的')
+  assert.equal(await length(), 5000)
 })
