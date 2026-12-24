@@ -69,7 +69,7 @@ test('名为 X-dark 的令牌在深色画板上换掉 X；没有浅色对应的�
     const [light] = sheets[0], dark = sheets.map(([, part]) => part).join('')
     assert.match(light, /--color-canvas-background: #f9fafb;/); assert.match(light, /--color-canvas-background-dark: #101012;/)
     assert.equal(dark.split('\n').filter(line => line.startsWith('  --')).length, declared.length, '每个 -dark 令牌正好一行')
-    for (const name of declared) assert.match(dark, new RegExp(`--(color|spacing)-${name.slice(0, -5)}: var\\(--\\1-${name}\\);`))
+    for (const name of declared) assert.match(dark, new RegExp(`--(color|spacing|shadow)-${name.slice(0, -5)}: var\\(--\\1-${name}\\);`))
     assert.match(await readFile(join(root, 'renderer/text-tokens.js'), 'utf8'), /canvasBackgrounds = Object\.freeze\(\{ light: '#f9fafb', dark: '#101012' \}\)/)
     await writeFile(join(root, 'DESIGN.md'), design.replace('canvas-background-dark:', 'canvas-ground-dark:')); assert.throws(run, /深色令牌没有对应的浅色令牌：color-canvas-ground/)
   } finally { await rm(root, { recursive: true, force: true }) }

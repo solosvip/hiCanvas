@@ -6,6 +6,8 @@ import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import * as zhUi from '../ui/text.js'
 import * as enUi from '../ui/text-en.js'
+import * as zhStudio from '../ui/studio/text.js'
+import * as enStudio from '../ui/studio/text-en.js'
 import * as zhApp from '../src/text.js'
 import * as enApp from '../src/text-en.js'
 import * as zhEngine from '../engine/text.js'
@@ -28,7 +30,8 @@ const root = fileURLToPath(new URL('../', import.meta.url))
 // Each table's module, imported by name (the restricted-import check wants literal targets); a
 // table added to the list is added here too.
 const modules = {
-  'ui/text.js': zhUi, 'ui/text-en.js': enUi, 'src/text.js': zhApp, 'src/text-en.js': enApp, 'engine/text.js': zhEngine, 'engine/text-en.js': enEngine,
+  'ui/text.js': zhUi, 'ui/text-en.js': enUi, 'ui/studio/text.js': zhStudio, 'ui/studio/text-en.js': enStudio,
+  'src/text.js': zhApp, 'src/text-en.js': enApp, 'engine/text.js': zhEngine, 'engine/text-en.js': enEngine,
   'renderer/wording.js': zhRenderer, 'renderer/wording-en.js': enRenderer,
   'content-channel/text.js': zhContent, 'content-channel/text-en.js': enContent,
   'desktop/text.mjs': zhDesktop, 'desktop/text-en.mjs': enDesktop,
