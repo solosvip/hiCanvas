@@ -174,13 +174,19 @@ test('单元测试：几份合起来正好是全部测试文件，不漏不重�
 
 test('一轮的机器共用的单子 (#918)：Linux 的真机检查和每一份单元测试都在上面；先长后短，各台开头领的有长有短', () => {
   assert.deepEqual(testShares.map(({ args }) => args), testShares.map((_, i) => [`${i + 1}/${testShares.length}`]))
-  const env = { ...process.env, CI: '1' }, runner = fileURLToPath(new URL('./run-native-checks.mjs', import.meta.url))
-  const listed = part => spawnSync(process.execPath, [runner, '--where', 'linux', '--shard', part, '--together', '--list'], { encoding: 'utf8', env })
-    .stdout.trimEnd().split('\n').at(-1).split(' ')
+  const runner = fileURLToPath(new URL('./run-native-checks.mjs', import.meta.url))
+  const listed = (part, attempt = '1') => {
+    const env = { ...process.env, CI: '1', GITHUB_RUN_ATTEMPT: attempt }
+    const { stdout } = spawnSync(process.execPath, [runner, '--where', 'linux', '--shard', part, '--together', '--list'], { encoding: 'utf8', env })
+    return stdout.trimEnd().split('\n').at(-1).split(' ')
+  }
   const all = [...nativeChecks.filter(check => check.where === 'linux'), ...testShares].map(check => check.id)
   assert.deepEqual(listed('3/33'), all, '每台都知道整张单子')
-  // One that would have nothing of its own is not started: there are more machines than things to run.
-  assert.deepEqual(listed(`${all.length + 1}/${all.length + 1}`), [''])
+  // One that would have nothing of its own is not started: there are more machines than things to run. Run again it is, as
+  // it may have taken something the first time.
+  const spare = `${all.length + 1}/${all.length + 1}`
+  assert.deepEqual(listed(spare), [''])
+  assert.deepEqual(listed(spare, '2'), all)
   const order = Array.from({ length: 11 }, (_, i) => i)
   assert.deepEqual(dealt(order, 3, 2), [0, 3, 1, 4, 2, 5, 6, 7, 8, 9, 10])
   assert.deepEqual(dealt(order, 4, 5), [0, 4, 8, 1, 5, 9, 2, 6, 10, 3, 7])
