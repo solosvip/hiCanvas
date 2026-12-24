@@ -432,14 +432,12 @@ async function hintsPart(it) {
   const wheel = (deltaX, deltaY) => it.page.sendInputEvent({ type: 'mouseWheel', x: 600, y: 400, deltaX, deltaY })
   const box = selector => it.run(`(() => { const r = document.querySelector('${selector}').getBoundingClientRect(); return [r.left, r.top] })()`)
   const at = (x, y) => found => Math.abs(found[0] - x) < 2 && Math.abs(found[1] - y) < 2
+  await it.load()
   await there(hint('empty'), 0)
 
   // A frame drawn, then dragged so that its top is above the window: its name stays under the bar, at its left side.
   key('f')
-  it.page.sendInputEvent({ type: 'mouseMove', x: 700, y: 200 })
-  it.page.sendInputEvent({ type: 'mouseDown', x: 700, y: 200, button: 'left', clickCount: 1 })
-  it.page.sendInputEvent({ type: 'mouseMove', x: 1100, y: 700, button: 'left' })
-  it.page.sendInputEvent({ type: 'mouseUp', x: 1100, y: 700, button: 'left', clickCount: 1 })
+  it.press([700, 200], [[900, 450], [1100, 700]])
   await count(4)
   await there(hint('frame'), 0)
   wheel(0, -300)
