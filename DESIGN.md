@@ -466,6 +466,10 @@ colors:
   ui-studio-knob: "#ffffff"
   ui-studio-track-over: "#1a263842"
   ui-studio-track-over-dark: "#ffffff45"
+  ui-studio-stage: "#0b0d11"
+  ui-studio-stage-bar: "#242a33eb"
+  ui-studio-stage-ink: "#ffffff"
+  ui-studio-stage-hover: "#ffffff1f"
 typography:
   control:
     fontFamily: Arial
@@ -1152,6 +1156,9 @@ spacing:
   ui-studio-rise-far: 12px
   ui-studio-way: 180px
   ui-studio-frame-name-most: 240px
+  ui-studio-count: 48px
+  ui-studio-slide: 24px
+  ui-studio-thumb-tall: 72px
 rounded:
   text-highlight: 2px
   toast: 9px
@@ -1249,6 +1256,7 @@ layer:
   ui-studio-menu: 70
   ui-studio-top: 30
   ui-studio-window: 60
+  ui-studio-show: 75
   ui-studio-notice: 80
 shadow:
   ui-studio-float: "0 0 0 1px #1a263814, 0 2px 6px #1a26380d, 0 14px 36px -8px #1a263829"

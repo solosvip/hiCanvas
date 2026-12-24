@@ -9,6 +9,7 @@ import { boardRows } from '../ui/studio/board-menu.js'
 import { createRows } from '../ui/studio/create-menu.js'
 import { exportAction } from '../ui/studio/export-window.js'
 import { emptiness, frameNames } from '../ui/studio/over-board.js'
+import { showKey } from '../ui/studio/show.js'
 import { canvasToolRegistry } from '../engine/index.js'
 import { toolbarItems } from '../ui/toolbar-items.js'
 import { uiText } from '../ui/text.js'
@@ -181,4 +182,17 @@ test('编辑层给得出画板上看得见的画框：锁住的算，藏起来�
     await f.remote([set('a', { x: 40 })])
     assert.equal(f.interaction.getFrames().find(one => one.name === 'a').box.x, 40)
   } finally { f.close() }
+})
+
+test('演示的按键：左右上下和翻页键翻一页、不出头尾，Home、End 到两头，空格回车往后（按钮上归按钮自己），Esc 退出', () => {
+  assert.deepEqual(['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter'].map(key => showKey(key, 1, 4)), [2, 2, 2, 2, 2])
+  assert.deepEqual(['ArrowLeft', 'ArrowUp', 'PageUp'].map(key => showKey(key, 1, 4)), [0, 0, 0])
+  assert.equal(showKey('ArrowLeft', 0, 4), 0)
+  assert.equal(showKey('ArrowRight', 3, 4), 3)
+  assert.equal(showKey('Home', 2, 4), 0)
+  assert.equal(showKey('End', 0, 4), 3)
+  assert.equal(showKey('Escape', 0, 4), 'leave')
+  assert.equal(showKey(' ', 0, 4, true), null)
+  assert.equal(showKey('Enter', 0, 4, true), null)
+  assert.equal(showKey('a', 0, 4), null)
 })

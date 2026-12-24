@@ -66,6 +66,10 @@
   --color-ui-studio-knob: #ffffff;
   --color-ui-studio-track-over: #1a263842;
   --color-ui-studio-track-over-dark: #ffffff45;
+  --color-ui-studio-stage: #0b0d11;
+  --color-ui-studio-stage-bar: #242a33eb;
+  --color-ui-studio-stage-ink: #ffffff;
+  --color-ui-studio-stage-hover: #ffffff1f;
   --font-ui-studio-text: "hiCanvas CJK", -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", sans-serif;
   --font-ui-studio-small: "hiCanvas CJK", -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", sans-serif;
   --font-ui-studio-title: "hiCanvas CJK", -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", sans-serif;
@@ -167,6 +171,9 @@
   --spacing-ui-studio-rise-far: 12px;
   --spacing-ui-studio-way: 180px;
   --spacing-ui-studio-frame-name-most: 240px;
+  --spacing-ui-studio-count: 48px;
+  --spacing-ui-studio-slide: 24px;
+  --spacing-ui-studio-thumb-tall: 72px;
   --motion-ui-studio-fast: 120ms;
   --motion-ui-studio-mid: 200ms;
   --motion-ui-studio-slow: 320ms;
@@ -184,6 +191,7 @@
   --layer-ui-studio-menu: 70;
   --layer-ui-studio-top: 30;
   --layer-ui-studio-window: 60;
+  --layer-ui-studio-show: 75;
   --layer-ui-studio-notice: 80;
   --shadow-ui-studio-float: 0 0 0 1px #1a263814, 0 2px 6px #1a26380d, 0 14px 36px -8px #1a263829;
   --shadow-ui-studio-float-dark: 0 0 0 1px #ffffff17, 0 14px 40px -8px #000000b3;

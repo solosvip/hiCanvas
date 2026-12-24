@@ -90,4 +90,5 @@ export const studioTextEn = Object.freeze({
     away: 'Nothing here', back: 'Back to content', title: 'Start with a picture', text: 'Drag pictures in, or pick a way',
     upload: 'Add pictures', uploadNote: 'Drag them in, or choose files', library: 'From the results', libraryNote: 'Every picture made before',
   }),
+  show: Object.freeze({ full: 'Full screen', unfull: 'Exit full screen', leave: 'Exit slide show' }),
 })
