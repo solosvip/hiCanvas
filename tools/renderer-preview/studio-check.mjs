@@ -6,13 +6,14 @@ import { fileURLToPath } from 'node:url'
 import { startAppPage } from '../page-server.mjs'
 import { launchWebKit } from '../webkit-page.mjs'
 import { hostWindow } from './host-window.mjs'
+import { studioBarParts } from './studio-bar-steps.mjs'
 import { studioCornerParts } from './studio-corner-steps.mjs'
 import { studioParts } from './studio-steps.mjs'
 
 // #946: the studio interface (`?ui=studio`) in the product app as `npm run dev` serves it, on the test
 // sandbox's data, in WebKit. In parts, each on a synthetic board and a page of its own (host-window.mjs),
 // at the same time in one browser: `node studio-check.mjs shapes pens` runs those two, no names all.
-const parts = { ...studioParts, ...studioCornerParts }
+const parts = { ...studioParts, ...studioCornerParts, ...studioBarParts }
 const names = Object.keys(parts), asked = process.argv.slice(2), unknown = asked.filter(name => !names.includes(name))
 if (unknown.length) throw new Error(`工作室界面检查没有这几段：${unknown.join('、')}（有 ${names.join('、')}）。`)
 const chosen = asked.length ? asked : names, LONGEST = 120000
