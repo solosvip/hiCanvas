@@ -11,10 +11,12 @@ import { BoardMenu } from './board-menu.js'
 import { CreateMenu } from './create-menu.js'
 import { Corner } from './corner.js'
 import { Dock } from './dock.js'
+import { OverBoard } from './over-board.js'
 import { StudioLanguage, useStudioText } from './language.js'
 import { LinkWindow } from './link-window.js'
 import { Button, keyText } from './parts.js'
 import { Pen } from './pen.js'
+import { Show } from './show.js'
 import { Strip } from './strip.js'
 import { AfterWindow } from './window.js'
 import { Windows, useWindows } from './windows.js'
@@ -55,22 +57,27 @@ export function StudioUi({
   // The minimap is up or not as last left, here or in the default interface.
   const [folded, setFolded] = useRemembered('minimap', true), map = { open: !folded, turn: () => setFolded(!folded) }
   const stage = useRef(null), { window, open } = useWindows(interaction, stage)
+  // The slide set being shown over everything, by id (#949).
+  const [showing, setShowing] = useState(null)
+  const leave = () => app ? app.focusBoard() : stage.current.ownerDocument.activeElement?.blur()
   return h(UiRoot, { theme, className: 'st-root', 'data-calm': calm || undefined },
     h(UiLanguage, { interaction, describe }, h(StudioLanguage.Provider, { value: language },
       h('div', { ref: stage, className: 'st-stage' }, alone ? h(Back, { interaction, onError }) : h(Fragment, null,
+        h(OverBoard, { interaction, navigate, app, onOpen: open, onError }),
         app && h(Corner, { interaction, navigate, map, theme, app, onOpen: open, onError }),
         h(Strip, { interaction, navigate, attachMinimap, map, raised, onError }),
         h(Pen, { interaction, onError }),
         h(Dock, { interaction, beginToolDrag, onRaised: stand, onError }),
         h(Making, { interaction }),
         h(Bars, {
-          interaction, media, generation, onSettings: app && (() => open({ name: 'settings', tab: 'models' })),
-          onLeave: () => app ? app.focusBoard() : stage.current.ownerDocument.activeElement?.blur(), onError,
+          interaction, media, generation, onPresent: setShowing, onExport: app && (() => open({ name: 'export', what: 'chosen' })),
+          onSettings: app && (() => open({ name: 'settings', tab: 'models' })), onLeave: leave, onError,
         }))),
       app && h(Windows, { interaction, window, app, theme, onClose: () => open(null), onError }),
       // The menu of a right press, and the window a link is written in (#949).
       h(BoardMenu, { interaction, navigate, media, onOpen: open, onError }), h(CreateMenu, { interaction, onError }),
-      h(AfterWindow.Provider, { value: app?.focusBoard ?? (() => {}) }, h(LinkWindow, { interaction })))))
+      h(AfterWindow.Provider, { value: app?.focusBoard ?? (() => {}) }, h(LinkWindow, { interaction })),
+      showing && h(Show, { key: showing, interaction, id: showing, media, onClose: () => { setShowing(null); leave() } }))))
 }
 
 // What 专注模式 leaves: one button that brings the tools back.

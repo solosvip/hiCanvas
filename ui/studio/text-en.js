@@ -8,7 +8,7 @@ const themes = Object.freeze({ light: 'Light', dark: 'Dark', system: 'System' })
 export const studioTextEn = Object.freeze({
   dock: toolbar.name,
   tools: Object.freeze({
-    select: tools.select, hand: tools.hand, asset: tools.asset, frame: tools.frame,
+    select: tools.select, hand: tools.hand, asset: 'Add Pictures', frame: tools.frame,
     rectangle: tools.rectangle, ellipse: tools.ellipse, triangle: tools.triangle, diamond: tools.diamond, hexagon: tools.hexagon, star: tools.star,
     cloud: tools.cloud, heart: tools.heart, arrow: tools.arrow, line: tools.line,
     draw: tools.draw, highlight: tools.highlight, eraser: tools.eraser, laser: tools.laser, text: tools.text, note: tools.note,
@@ -102,7 +102,7 @@ export const studioTextEn = Object.freeze({
     flipX: 'Flip horizontal', flipY: 'Flip vertical', turn: 'Rotate 90°', download: imageToolbar.download,
     alt: imageToolbar.alt,
     arrange: 'Align', tidy: 'Tidy up', group: 'Group', ungroup: 'Ungroup', merge: 'Merge into one image', fit: 'Fit to content',
-    unframe: 'Remove frame', count: n => `${n} items`, export: 'Export', exportAs: format => `Export as ${format}`,
+    unframe: 'Remove frame', count: n => `${n} items`, export: 'Export',
     rewrite: 'Edit text', present: 'Present', replaceVideo: 'Replace video', downloadVideo: 'Download video',
   }),
   make: Object.freeze({
@@ -116,4 +116,9 @@ export const studioTextEn = Object.freeze({
     style: 'Style', length: 'Length', seconds: n => `${n} s`, pages: 'Pages', count: n => n === 1 ? '1 page' : `${n} pages`, own: 'Custom', size: 'Size',
     states: Object.freeze({ queued: 'Queued', running: 'Generating', pending: 'Sent to AI', working: 'AI is working', waiting: 'Waiting for AI' }),
   }),
+  hints: Object.freeze({
+    away: 'Nothing here', back: 'Back to content', title: 'Start with a picture', text: 'Drag pictures in, or pick a way',
+    upload: 'Add pictures', uploadNote: 'Drag them in, or choose files', library: 'From the results', libraryNote: 'Every picture made before',
+  }),
+  show: Object.freeze({ full: 'Full screen', unfull: 'Exit full screen', leave: 'Exit slide show' }),
 })

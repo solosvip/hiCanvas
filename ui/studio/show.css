@@ -1,0 +1,130 @@
+/* 演示: a slide set over the whole window (#949), dark whatever the theme. */
+.st-root .st-show {
+  position: absolute;
+  inset: var(--spacing-none);
+  z-index: var(--layer-ui-studio-show);
+  overflow: hidden;
+  outline: none;
+  background: var(--color-ui-studio-stage);
+  color: var(--color-ui-studio-stage-ink);
+  pointer-events: auto;
+  animation: st-fade var(--motion-ui-studio-mid) var(--ease-ui-studio-ease);
+}
+
+.st-root .st-show[data-still] {
+  cursor: none;
+}
+
+.st-show-page {
+  position: absolute;
+  inset: var(--spacing-none);
+  opacity: var(--opacity-ui-studio-unseen);
+  pointer-events: none;
+  transform: translateX(var(--spacing-ui-studio-slide));
+  transition: opacity var(--motion-ui-studio-slow) var(--ease-ui-studio-ease), transform var(--motion-ui-studio-slow) var(--ease-ui-studio-ease);
+}
+
+.st-show-page[data-past] {
+  transform: translateX(calc(-1 * var(--spacing-ui-studio-slide)));
+}
+
+.st-show-page[data-on] {
+  opacity: var(--opacity-ui-studio-seen);
+  pointer-events: auto;
+  transform: none;
+}
+
+.st-show-canvas {
+  position: absolute;
+  transform-origin: 0 0;
+}
+
+.st-root .st-show-none {
+  position: absolute;
+  inset: var(--spacing-none);
+  display: grid;
+  place-items: center;
+  margin: var(--spacing-none);
+}
+
+/* The bar at the foot, and the pages' list over it. */
+.st-root .st-show-bar,
+.st-root .st-show-all {
+  position: absolute;
+  right: var(--spacing-none);
+  left: var(--spacing-none);
+  display: flex;
+  align-items: center;
+  width: fit-content;
+  max-width: calc(100% - 2 * var(--spacing-xl));
+  margin-inline: auto;
+  border-radius: var(--radius-lg);
+  background: var(--color-ui-studio-stage-bar);
+  box-shadow: var(--shadow-ui-studio-float);
+}
+
+.st-root .st-show-bar {
+  bottom: var(--spacing-xl);
+  gap: var(--spacing-ui-studio-gap-tight);
+  height: var(--spacing-ui-studio-bar);
+  padding: var(--spacing-xs);
+  font-variant-numeric: tabular-nums;
+  transition: opacity var(--motion-ui-studio-slow) var(--ease-ui-studio-ease);
+}
+
+.st-root .st-show-bar .st-btn {
+  color: inherit;
+}
+
+.st-root .st-show-bar .st-btn[data-words] {
+  min-width: var(--spacing-ui-studio-show-count);
+  justify-content: center;
+}
+
+.st-root .st-show-bar .st-btn:is(:hover, [aria-expanded="true"]):not(:disabled) {
+  background: var(--color-ui-studio-stage-hover);
+}
+
+.st-root .st-show-bar .st-btn:disabled {
+  opacity: var(--opacity-ui-studio-half);
+}
+
+.st-root .st-show[data-still] .st-show-bar:not(:hover, :focus-within) {
+  opacity: var(--opacity-ui-studio-unseen);
+}
+
+.st-root .st-show-all {
+  bottom: calc(var(--spacing-xl) + var(--spacing-ui-studio-bar) + var(--spacing-sm));
+  gap: var(--spacing-sm);
+  overflow-x: auto;
+  padding: var(--spacing-sm);
+  animation: st-up var(--motion-ui-studio-mid) var(--ease-ui-studio-ease);
+}
+
+.st-root .st-show-thumb {
+  flex: none;
+  padding: var(--spacing-none);
+  border: none;
+  border-radius: var(--radius-sm);
+  outline: none;
+  background: var(--color-ui-studio-stage-hover);
+  cursor: pointer;
+}
+
+.st-show-thumb-box {
+  position: relative;
+  display: block;
+  height: var(--spacing-ui-studio-thumb-tall);
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  pointer-events: none;
+}
+
+.st-root .st-show-thumb[aria-current] {
+  box-shadow: var(--shadow-ui-studio-ring-dark);
+}
+
+/* Its hints lie over the stage too. */
+.st-root:has(.st-show) .ui-tooltip {
+  z-index: var(--layer-ui-studio-show);
+}

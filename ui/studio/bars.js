@@ -24,8 +24,9 @@ const inners = Object.freeze({
 const boxOf = interaction => chosenBox(interaction.state.get())
 
 // `generation` is what an AI frame is filled with (generation-request.js; without it such a frame has no
-// bar), `onSettings` opens the models' settings, `onLeave` gives the keys back to the board.
-export function Bars({ interaction, media, generation, onPresent, onSettings, onLeave, onError }) {
+// bar), `onPresent(id)` shows a slide set, `onExport` opens the window what is chosen is exported in,
+// `onSettings` the models' settings, and `onLeave` gives the keys back to the board.
+export function Bars({ interaction, media, generation, onPresent, onExport, onSettings, onLeave, onError }) {
   const make = useMake({ interaction, generation })
   // What is said of one choosing is worked out once: the board's steps ask at every one of them, and
   // thousands may be chosen.
@@ -50,7 +51,7 @@ export function Bars({ interaction, media, generation, onPresent, onSettings, on
   // A frame and a slide set have their names over them.
   return h(Bar, { key: `${kind} ${ids.join(' ')}`, interaction, framed: type === 'frame' || type === 'slides' },
     h(Inner, {
-      interaction, media, ids, type, written, chosen: toolbar, run, onPresent, onError,
+      interaction, media, ids, type, written, chosen: toolbar, run, onPresent, onExport, onError,
       ...(kind === 'ai' && { make, generation, onSettings, onLeave }),
     }))
 }

@@ -8,6 +8,8 @@ import { arrangeGroups, contextMenuState, reorderRows } from '../ui/context-menu
 import { boardRows } from '../ui/studio/board-menu.js'
 import { createRows } from '../ui/studio/create-menu.js'
 import { exportAction } from '../ui/studio/export-window.js'
+import { emptiness, frameNames } from '../ui/studio/over-board.js'
+import { showKey } from '../ui/studio/show.js'
 import { canvasToolRegistry } from '../engine/index.js'
 import { toolbarItems } from '../ui/toolbar-items.js'
 import { uiText } from '../ui/text.js'
@@ -144,4 +146,53 @@ test('导出窗口：挑什么、什么格式就走哪个现成的导出动作�
       assert.ok(f.interaction.canRunAction(exportAction(what, format)), `${what} ${format}`)
     }
   } finally { f.close() }
+})
+
+test('空板说从哪开始，东西都拖出视野说回到内容；拿着别的工具、正在拖时不说', () => {
+  const state = extra => ({ toolId: 'select', hasContent: true, contentOffscreen: false, mode: 'idle', ...extra })
+  assert.equal(emptiness(state({ hasContent: false })), 'empty')
+  assert.equal(emptiness(state({ contentOffscreen: true })), 'away')
+  assert.equal(emptiness(state()), '')
+  assert.equal(emptiness(state({ contentOffscreen: true, mode: 'panning' })), '')
+  assert.equal(emptiness(state({ hasContent: false, toolId: 'draw' })), '')
+})
+
+test('画框顶边出了视野、人在框里时名字贴边：贴在框左边或窗口边，最多四个，露得太少的不贴', () => {
+  const view = { camera: { x: 0, y: 0, z: 1 }, viewport: { w: 1200, h: 800 } }
+  const frame = (id, x, y, w = 600, h = 500) => ({ id, name: id, box: { x, y, w, h } })
+  assert.deepEqual(frameNames([frame('a', 200, -100)], view), [{ id: 'a', name: 'a', x: 200, room: 600 }])
+  assert.deepEqual(frameNames([frame('left', -300, -100)], view), [{ id: 'left', name: 'left', x: 12, room: 288 }])
+  assert.deepEqual(frameNames([frame('below', 200, 100), frame('gone', 200, -600), frame('sliver', 1150, -100), frame('thin', -540, -100)], view), [])
+  const five = [0, 1, 2, 3, 4].map(n => frame(`f${n}`, n * 100, -100))
+  assert.deepEqual(frameNames(five, view).map(one => one.id), ['f0', 'f1', 'f2', 'f3'])
+  // Seen at twice the size, the frame's place is on the screen's points.
+  assert.deepEqual(frameNames([frame('b', 100, -100, 200, 500)], { ...view, camera: { x: -20, y: 0, z: 2 } }),
+    [{ id: 'b', name: 'b', x: 160, room: 400 }])
+})
+
+test('编辑层给得出画板上看得见的画框：锁住的算，藏起来的和框里的框不算，改了就跟着变', async () => {
+  const props = id => ({ w: 300, h: 200, name: id })
+  const made = (id, extra = {}) => ({ type: 'create_shape', id: `shape:${id}`, shapeType: 'frame', x: 10, y: 20, props: props(id), ...extra })
+  const set = (id, changes) => ({ type: 'update', id: `shape:${id}`, changes })
+  const f = await fixture([made('a'), made('locked'), set('locked', { isLocked: true }), made('hidden'), set('hidden', { opacity: 0 }),
+    made('inner', { parentId: 'shape:a' }), geo('box', 0, 0)])
+  try {
+    assert.deepEqual(f.interaction.getFrames().map(one => one.name).sort(), ['a', 'locked'])
+    assert.deepEqual(f.interaction.getFrames().find(one => one.name === 'a').box, { x: 10, y: 20, w: 300, h: 200 })
+    await f.remote([set('a', { x: 40 })])
+    assert.equal(f.interaction.getFrames().find(one => one.name === 'a').box.x, 40)
+  } finally { f.close() }
+})
+
+test('演示的按键：左右上下和翻页键翻一页、不出头尾，Home、End 到两头，空格回车往后（按钮上归按钮自己），Esc 退出', () => {
+  assert.deepEqual(['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter'].map(key => showKey(key, 1, 4)), [2, 2, 2, 2, 2])
+  assert.deepEqual(['ArrowLeft', 'ArrowUp', 'PageUp'].map(key => showKey(key, 1, 4)), [0, 0, 0])
+  assert.equal(showKey('ArrowLeft', 0, 4), 0)
+  assert.equal(showKey('ArrowRight', 3, 4), 3)
+  assert.equal(showKey('Home', 2, 4), 0)
+  assert.equal(showKey('End', 0, 4), 3)
+  assert.equal(showKey('Escape', 0, 4), 'leave')
+  assert.equal(showKey(' ', 0, 4, true), null)
+  assert.equal(showKey('Enter', 0, 4, true), null)
+  assert.equal(showKey('a', 0, 4), null)
 })

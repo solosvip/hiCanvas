@@ -109,10 +109,15 @@ export function createSelectionTargets(index, pageId, initial = []) {
       .filter(r => (r.point[axis] - origin[axis]) * sign > 0)
       .sort((a, b) => Math.hypot(a.point.x - origin.x, a.point.y - origin.y) - Math.hypot(b.point.x - origin.x, b.point.y - origin.y))[0]?.id || null
   }
-  return { pageId, records, lineage, isSelectable, isShownTarget, isHoldable, over, validScope, scopeFor, commonScope, children, roots, target, query,
+  // The frames on the board itself that show, locked or not, with their names and boxes, read again after a change (#949).
+  let framed = null
+  const shownFrame = r => r?.type === 'frame' && r.opacity !== 0
+  const frames = () => framed ??= records.childIds(pageId).map(key => index.getRecord(key)).filter(shownFrame)
+    .map(r => ({ id: r.id, name: r.props.name, box: index.getBounds(r.id) }))
+  return { frames, pageId, records, lineage, isSelectable, isShownTarget, isHoldable, over, validScope, scopeFor, commonScope, children, roots, target, query,
     readingOrder, neighbor,
     apply(changes) {
-      records.applyChanges(changes)
+      records.applyChanges(changes); framed = null
       for (const id of new Set([...Object.keys(changes.added || {}), ...Object.keys(changes.updated || {}), ...Object.keys(changes.removed || {})])) if (index.getRecord(id)?.typeName === 'shape' || widths.has(id)) updateWidth(id, index.getRecord(id))
     },
     // Connection index bounds describe the center path. Expand the coarse query

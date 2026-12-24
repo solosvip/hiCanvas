@@ -95,7 +95,7 @@ export const studioText = Object.freeze({
     flipX: '左右翻转', flipY: '上下翻转', turn: '转 90°', download: imageToolbar.download,
     alt: imageToolbar.alt,
     arrange: '对齐', tidy: '整理', group: '编组', ungroup: '解组', merge: '合成一张图', fit: '贴合内容', unframe: '拆掉画框',
-    count: n => `${n} 样`, export: '导出', exportAs: format => `导出为 ${format}`,
+    count: n => `${n} 样`, export: '导出',
     rewrite: '改文字', present: '演示', replaceVideo: '换一个视频', downloadVideo: '下载视频',
   }),
   // Over an AI frame (#963): the line that says what to fill it with, what goes with it, and how it goes.
@@ -107,4 +107,11 @@ export const studioText = Object.freeze({
     style: '风格', length: '时长', seconds: n => `${n} 秒`, pages: '页数', count: n => `${n} 页`, own: '自己填', size: '尺寸',
     states: Object.freeze({ queued: '排队中', running: '正在生成', pending: '已经交给 AI', working: 'AI 正在做', waiting: '等 AI 接上' }),
   }),
+  // What is said over an empty board, or one dragged out of view (#949).
+  hints: Object.freeze({
+    away: '这里没有内容', back: '回到内容', title: '从一张图开始', text: '把图片拖进来，或者选一种方式',
+    upload: '放图片', uploadNote: '拖进来，或从电脑选', library: '从结果库挑', libraryNote: '之前出过的图都在',
+  }),
+  // The slide show (#949); its other words are the default interface's.
+  show: Object.freeze({ full: '全屏', unfull: '退出全屏', leave: '退出演示' }),
 })

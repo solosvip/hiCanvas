@@ -73,6 +73,10 @@
   --color-ui-studio-shine-3: #cfdcf3;
   --color-ui-studio-shine-3-dark: #2b3c5c;
   --color-ui-studio-drop: #18202cb3;
+  --color-ui-studio-stage: #0b0d11;
+  --color-ui-studio-stage-bar: #242a33eb;
+  --color-ui-studio-stage-ink: #ffffff;
+  --color-ui-studio-stage-hover: #ffffff1f;
   --font-ui-studio-text: "hiCanvas CJK", -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", sans-serif;
   --font-ui-studio-small: "hiCanvas CJK", -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", sans-serif;
   --font-ui-studio-title: "hiCanvas CJK", -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", sans-serif;
@@ -81,6 +85,7 @@
   --font-ui-studio-note: "hiCanvas CJK", -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", sans-serif;
   --font-ui-studio-read: "hiCanvas CJK", -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", sans-serif;
   --font-ui-studio-dots: -apple-system, system-ui, sans-serif;
+  --font-ui-studio-empty: "hiCanvas CJK", -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", sans-serif;
   --text-ui-studio-text: 13px;
   --text-ui-studio-small: 12px;
   --text-ui-studio-title: 14px;
@@ -89,6 +94,7 @@
   --text-ui-studio-note: 12px;
   --text-ui-studio-read: 13px;
   --text-ui-studio-dots: 13px;
+  --text-ui-studio-empty: 20px;
   --leading-ui-studio-text: 20px;
   --leading-ui-studio-small: 16px;
   --leading-ui-studio-title: 20px;
@@ -97,6 +103,7 @@
   --leading-ui-studio-note: 18px;
   --leading-ui-studio-read: 22px;
   --leading-ui-studio-dots: 20px;
+  --leading-ui-studio-empty: 28px;
   --tracking-ui-studio-small: 0.04em;
   --font-weight-ui-studio-text: 400;
   --font-weight-ui-studio-small: 400;
@@ -106,6 +113,7 @@
   --font-weight-ui-studio-note: 400;
   --font-weight-ui-studio-read: 400;
   --font-weight-ui-studio-dots: 400;
+  --font-weight-ui-studio-empty: 600;
   --radius-ui-studio-tool: 10px;
   --radius-ui-studio-menu: 14px;
   --radius-ui-studio-window: 20px;
@@ -199,6 +207,11 @@
   --spacing-ui-studio-reveal-size: 300%;
   --spacing-ui-studio-reveal-gone: 33.3%;
   --spacing-ui-studio-reveal-left: 66.6%;
+  --spacing-ui-studio-way: 180px;
+  --spacing-ui-studio-frame-name-most: 240px;
+  --spacing-ui-studio-show-count: 48px;
+  --spacing-ui-studio-slide: 24px;
+  --spacing-ui-studio-thumb-tall: 72px;
   --motion-ui-studio-fast: 120ms;
   --motion-ui-studio-mid: 200ms;
   --motion-ui-studio-slow: 320ms;
@@ -220,6 +233,7 @@
   --layer-ui-studio-window: 60;
   --layer-ui-studio-bar: 12;
   --layer-ui-studio-making: 4;
+  --layer-ui-studio-show: 75;
   --layer-ui-studio-notice: 80;
   --shadow-ui-studio-float: 0 0 0 1px #1a263814, 0 2px 6px #1a26380d, 0 14px 36px -8px #1a263829;
   --shadow-ui-studio-float-dark: 0 0 0 1px #ffffff17, 0 14px 40px -8px #000000b3;

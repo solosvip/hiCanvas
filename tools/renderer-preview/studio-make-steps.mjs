@@ -65,7 +65,8 @@ const image = {
       await hand.there('[role="dialog"]', 0)
       // Esc in the line gives the board the keys, and the frame stays chosen; another thing chosen, then the frame again.
       await it.api('/api/image-models', 'POST', { name: '合成模型', protocol: 'openai-images', baseUrl: answers.address, model: 'made-up', apiKey: 'none' })
-      it.press([140, 102])
+      const [left, top] = await hand.box('[data-shape-id="shape:a"]')
+      it.press([left + 30, top + 1])
       await it.until(() => it.count(prompt), count => count === 0, '换选别的，那一行走了')
       await hand.click(`[data-shape-id="${frame.id}"] [data-frame-title]`)
       await hand.writes('再选中它')

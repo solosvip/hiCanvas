@@ -473,6 +473,10 @@ colors:
   ui-studio-shine-3: "#cfdcf3"
   ui-studio-shine-3-dark: "#2b3c5c"
   ui-studio-drop: "#18202cb3"
+  ui-studio-stage: "#0b0d11"
+  ui-studio-stage-bar: "#242a33eb"
+  ui-studio-stage-ink: "#ffffff"
+  ui-studio-stage-hover: "#ffffff1f"
 typography:
   control:
     fontFamily: Arial
@@ -694,6 +698,11 @@ typography:
     fontSize: 13px
     fontWeight: 400
     lineHeight: 20px
+  ui-studio-empty:
+    fontFamily: '"hiCanvas CJK", -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", sans-serif'
+    fontSize: 20px
+    fontWeight: 600
+    lineHeight: 28px
 spacing:
   control-edge: 2px
   control-pad-y: 1px
@@ -1183,6 +1192,11 @@ spacing:
   ui-studio-reveal-size: 300%
   ui-studio-reveal-gone: 33.3%
   ui-studio-reveal-left: 66.6%
+  ui-studio-way: 180px
+  ui-studio-frame-name-most: 240px
+  ui-studio-show-count: 48px
+  ui-studio-slide: 24px
+  ui-studio-thumb-tall: 72px
 rounded:
   text-highlight: 2px
   toast: 9px
@@ -1284,6 +1298,7 @@ layer:
   ui-studio-window: 60
   ui-studio-bar: 12
   ui-studio-making: 4
+  ui-studio-show: 75
   ui-studio-notice: 80
 shadow:
   ui-studio-float: "0 0 0 1px #1a263814, 0 2px 6px #1a26380d, 0 14px 36px -8px #1a263829"

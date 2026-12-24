@@ -11,6 +11,9 @@ import { Button } from './parts.js'
 // and how that went are the default panel's (generation-request.js).
 
 const manyPages = 5
+// What stands round a new frame on the screen: seen whole between the first, it stays where it is; else the view draws
+// back until it lies between the second, with room for its line over it and the tools under it.
+const room = { seen: { top: 56, right: 24, bottom: 76, left: 24 }, fit: { top: 146, right: 48, bottom: 96, left: 48 } }
 // How long after the bar has come its line takes the keys.
 const settles = 60
 const undoes = event => (event.metaKey || event.ctrlKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 'z'
@@ -21,6 +24,7 @@ export function useMake({ interaction, generation }) {
     const panel = generation ? interaction.getGenerationPanel() : null
     return panel && JSON.stringify({ ...panel, bounds: null })
   }, [interaction, generation])
+  useEffect(() => interaction.roomForMade(room), [interaction])
   const panel = useMemo(() => shown ? JSON.parse(shown) : null, [shown]), id = panel?.id
   const request = useGenerationRequest({ panel, generation })
   const [pages, setPages] = useState({ of: null, count: manyPages })

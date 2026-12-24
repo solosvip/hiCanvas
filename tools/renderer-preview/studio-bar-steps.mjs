@@ -333,14 +333,14 @@ async function thingsPart(it, report) {
   await click(button('bar.ungroup'))
   await there(button('bar.arrange'))
 
-  // 透明 stays as it is set, the menu up; the picture is made once the menu has closed.
+  // 导出 opens its window at what is chosen; the picture is made once the window has shut.
   await click(button('bar.export'))
-  await click(button('bar.transparent'))
-  await there(`${button('bar.transparent')}[aria-checked="true"]`)
+  await there('.st-export .st-segments[aria-label="导出什么"] .st-segment:nth-child(2)[aria-checked="true"]')
+  await it.steady(() => it.centre('.ui-dialog'), '导出窗口停稳')
   const downloaded = it.downloads.length
-  await click(button('bar.export-as-png'))
+  await click('.ui-dialog .st-btn[data-tone="brand"]')
   await it.until(() => it.downloads.length, count => count > downloaded, '导出下载下来')
-  await there('[role="menu"]', 0)
+  await there('.ui-dialog', 0)
   await click(button('bar.merge'))
   await it.until(async () => (await shapes()).filter(one => one.type === 'image').length, count => count === 1, '合成一张图')
   it.undo()
@@ -449,7 +449,7 @@ async function mediaPart(it, report, output) {
   assert.ok((await box(bar))[3] <= (await box(onBoard('deck')))[1] - 24, '幻灯片的工具条压着名字')
   await it.picture('bar-slides')
   await there(button('tool.cowart-export-slides-shape:deck'))
-  await there(button('tool.cowart-slides-present'), 0)
+  await there(button('tool.cowart-slides-present'))
   await click(button('bar.more'))
   await there('[role="menu"] [data-testid^="tool.cowart-"]', 1)
   report.media = true
