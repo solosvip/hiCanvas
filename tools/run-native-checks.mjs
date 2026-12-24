@@ -87,18 +87,18 @@ const onMacToo = checks => [
 ]
 const listed = [
   ...shares('selection-semantics', 6), ...shares('outlines', 12), ...shares('details', 9), ...shares('theme', 5), ...shares('image', 2, 'image', ['--port']),
-  ...shares('text', 4), ...shares('text-format', 4, 'text', ['--format']), ...shares('typing', 20, 'text', ['--typing']),
+  ...shares('text', 7), ...shares('text-format', 4, 'text', ['--format']), ...shares('typing', 25, 'text', ['--typing']),
   ...shares('command', 14, 'text', ['--command']), ...shares('note', 2), ['minimap'], ...shares('frame', 4), ...shares('embeds', 5),
-  ['bookmark-media'], ...shares('shape-links', 2), ...shares('connection', 8), ['eraser'], ...shares('laser', 3), ...shares('snapping', 3), ['draw'],
+  ['bookmark-media'], ...shares('shape-links', 3), ...shares('connection', 9), ['eraser'], ...shares('laser', 3), ...shares('snapping', 3), ['draw'],
   ['video', 'video', ['--port']], ['video-frames', 'video', ['--port', '--frames']],
   ['film-export', 'film-export', ['--export']], ['film-failures', 'film-export', ['--failures']],
   ...shares('content-channel', 2), ['handles'], ['controls'], ...shares('dark-windows', 2), ...shares('sharp-pages', 3),
   ['copy-image'], ['print'], ...shares('annotation', 3), ['recorder'],
-  ['slides'], ...shares('actions', 2), ...shares('focus', 7), ...shares('export', 3), ...shares('flatten', 3),
+  ['slides'], ...shares('actions', 2), ...shares('focus', 8), ...shares('export', 5), ...shares('flatten', 3),
   // The app itself opened, by what is done there (#884).
   ['host', 'host', ['opening', 'clipboard']], ['host-saving', 'host', ['saving', 'requests']],
   ['host-hands', 'host', ['hands']], ['host-built', 'host', ['built']],
-  ...shares('clipboard', 3), ...shares('control-clipboard', 3), ['record-conflicts'], ...shares('resource-conflicts', 3), ...readings,
+  ...shares('clipboard', 3), ...shares('control-clipboard', 4), ['record-conflicts'], ...shares('resource-conflicts', 3), ...readings,
   // One for each of the shell's machines, their parts about as long together (NATIVE-CASE shell in the logs): the app is
   // opened once for all of a machine's, which takes some seven seconds with the board's server (#884).
   ['shell', 'shell', ['window', 'exporting', 'unsaved']], ['shell-keys', 'shell', ['panels', 'keys', 'sharp']],
