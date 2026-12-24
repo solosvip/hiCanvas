@@ -51,9 +51,7 @@ import { createLongPress } from './long-press.js'
 import { createPreferences } from './preferences.js'
 import { createDialogs } from './dialogs.js'
 import { createContextMenu } from './context-menu.js'
-import { describeMediaToolbar } from './media-toolbar.js'
-import { describeGenerationPanel, setFilmOptions } from './generation-panel.js'
-import { describeSlidesShow } from './slides-show.js'
+import { chosenReaders } from './chosen.js'
 import { editError, editFault } from '../words.js'
 
 const same = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b)
@@ -396,10 +394,8 @@ export function createCanvasInteraction({
     getStyles() { assertActive(); return styles.get() },
     // Single editable AI frame only; drafts are immutable state outside Store. Host owns Enter/blur/Escape, finish saves once.
     getAiFrameSize() { assertActive(); return aiFrameSize.get() },
-    getMediaToolbar() { assertActive(); return describeMediaToolbar(context) },
-    getGenerationPanel() { assertActive(); return describeGenerationPanel(context) },
-    setFilmOptions(options) { assertActive(); return setFilmOptions(context, options) },
-    getSlidesShow(id) { assertActive(); return describeSlidesShow(context, id) },
+    // What is chosen, as its toolbar, its panel and the slides' show need it (chosen.js).
+    ...chosenReaders(context, assertActive),
     editAiFrameSize(action) { assertActive(); return aiFrameSize.action(action) },
     // The chosen's styles, or with nothing chosen the next shape's (style-session.js); setNextStyles: the next shape's only (#435).
     setStyles(patch) { assertActive(); return styles.set(patch) },

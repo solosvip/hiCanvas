@@ -11,7 +11,7 @@ const zoomButton = '[data-testid="minimap.zoom-menu-button"]', mapButton = '[dat
 const slot = n => [640 + (n % 5) * 112, 60 + Math.floor(n / 5) * 108]
 const picture = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg=='
 
-async function reloadWith(it, count) {
+export async function reloadWith(it, count) {
   await it.page.loadURL(`${it.url}/?conversation=${it.board}&lang=zh-cn&ui=studio`)
   await it.until(async () => [await it.count('.hicanvas-new-editor-cover'), await it.count('.hicanvas-new-editor [data-shape-id]')],
     ([covered, drawn]) => !covered && drawn === count, `刷新后画板上有 ${count} 个形状`)

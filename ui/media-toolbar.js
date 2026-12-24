@@ -5,6 +5,7 @@ import { AnnotationButtons } from './annotation-buttons.js'
 import { ContextToolbar } from './context-toolbar.js'
 import { ExportMenu } from './export-menu.js'
 import { PageEditButton } from './page-edit-button.js'
+import { annotationsOf, exportFormats, mediaPartsOf, mediaShown } from './media-parts.js'
 import { CropParts, ImageParts, toolbarButton as button } from './image-toolbar.js'
 import { press } from './after-close.js'
 import { Icon, IconButton, unmasked } from './kit/index.js'
@@ -28,14 +29,16 @@ export function MediaToolbar({ interaction, media, onPresent, onError }) {
   const words = wordsOf(useUiText())
   const shown = useValue('media toolbar', () => JSON.stringify(interaction.getMediaToolbar()), [interaction])
   const chosen = JSON.parse(shown)
-  if (!chosen || !chosen.editable && chosen.kind !== 'slides') return null
+  if (!mediaShown(chosen)) return null
   const run = act => press(act, onError)
-  const parts = chosen.alt != null ? h(AltParts, { interaction, chosen, run })
-    : chosen.kind === 'slides' ? h(SlidesParts, { chosen, media, onPresent })
-    : chosen.kind === 'video' ? h(VideoParts, { interaction, chosen, media, run })
-    : chosen.kind === 'web' || chosen.kind === 'film' ? h(PageParts, { chosen, media })
-    : chosen.cropping ? h(CropParts, { interaction, image: chosen, run })
-    : h(ImageParts, { interaction, image: chosen, media, run })
+  const parts = ({
+    alt: () => h(AltParts, { interaction, chosen, run }),
+    slides: () => h(SlidesParts, { chosen, media, onPresent }),
+    video: () => h(VideoParts, { interaction, chosen, media, run }),
+    page: () => h(PageParts, { chosen, media }),
+    crop: () => h(CropParts, { interaction, image: chosen, run }),
+    image: () => h(ImageParts, { interaction, image: chosen, media, run }),
+  })[mediaPartsOf(chosen)]()
   return h(ContextToolbar, { interaction, label: words[chosen.kind].name, testId: `${chosen.kind}-toolbar` }, parts)
 }
 
@@ -57,8 +60,8 @@ function PageParts({ chosen, media }) {
   if (chosen.editing) return edit
   return h(Fragment, null, h(ExportMenu, {
     key: chosen.id, id: chosen.id, exports: media.exports, testId: `tool.cowart-export-html-${chosen.id}`,
-    formats: chosen.kind === 'film' ? ['film', 'html'] : ['image', 'html'],
-  }), edit, chosen.kind === 'web' && h(AnnotationButtons, { targetId: chosen.id, shown: ['page-edit', 'page-image'], send: media.annotate }))
+    formats: exportFormats(chosen.kind),
+  }), edit, chosen.kind === 'web' && h(AnnotationButtons, { targetId: chosen.id, shown: annotationsOf('web'), send: media.annotate }))
 }
 
 // A slide set's parts (#443), as the old one's on 2026-12-05: 导出, to pictures or HTML, its pages
@@ -70,12 +73,12 @@ function SlidesParts({ chosen, media, onPresent }) {
   const words = useUiText().slidesToolbar
   return h(Fragment, null, h(ExportMenu, {
     key: chosen.id, id: chosen.id, exports: media.exports, testId: `tool.cowart-export-slides-${chosen.id}`,
-    formats: ['image', 'html'], disabled: !chosen.pages,
+    formats: exportFormats('slides'), disabled: !chosen.pages,
   }), h(IconButton, {
     'data-testid': 'tool.cowart-slides-present', className: 'ui-tool-labelled ui-slides-present', label: words.present, tooltipSide: 'top',
     tabIndex: -1, onClick: () => onPresent(chosen.id),
   }, h(Icon, { icon: present, small: true }), h('span', { className: 'ui-annotation-name' }, words.present)),
-  chosen.pages > 0 && h(AnnotationButtons, { targetId: chosen.id, shown: ['slides-edit'], send: media.annotate }))
+  chosen.pages > 0 && h(AnnotationButtons, { targetId: chosen.id, shown: annotationsOf('slides'), send: media.annotate }))
 }
 const present = unmasked(Play)
 

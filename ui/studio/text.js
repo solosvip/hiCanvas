@@ -4,7 +4,7 @@ import { uiText } from '../text.js'
 // the same names. The words are those of the approved prototype; where the default interface says the
 // same thing the same way they are taken from its table (ui/text.js), not written again. Read through
 // language.js.
-const { tools, stylePanel, navigation, toolbar } = uiText
+const { tools, stylePanel, navigation, toolbar, imageToolbar } = uiText
 const themes = Object.freeze({ light: '浅色', dark: '深色', system: '跟随系统' })
 
 export const studioText = Object.freeze({
@@ -77,5 +77,24 @@ export const studioText = Object.freeze({
   boardMenu: Object.freeze({
     order: '上下顺序', front: '移到最上', forward: '上移一层', backward: '下移一层', back: '移到最下', arrange: uiText.contextMenu.arrange,
     lock: '锁定', unlock: '解锁', copyImage: '复制为图片', copySvg: '复制为 SVG',
+  }),
+  // The bar over what is chosen (#948), as the approved prototype's words.
+  bar: Object.freeze({
+    name: '选中后的工具', more: '更多', named: (what, now) => `${what}：${now}`, mixed: '不一样',
+    colour: stylePanel.color, colours: stylePanel.colors, fill: stylePanel.fill, fills: stylePanel.fills, opacity: stylePanel.opacity,
+    weight: '粗细', weights: Object.freeze({ s: '细', m: '中', l: '粗', xl: '特粗' }), size: '大小', sizes: stylePanel.sizes,
+    font: stylePanel.font, fonts: Object.freeze({ draw: '手写', sans: '黑体', serif: '宋体', mono: '等宽' }),
+    align: stylePanel.align, aligns: stylePanel.aligns, upDown: stylePanel.verticalAlign, upDowns: stylePanel.verticalAligns,
+    dash: stylePanel.dash, dashes: stylePanel.dashes, shape: stylePanel.geo, shapes: Object.freeze({ ...tools, ...stylePanel.geos }),
+    arrows: stylePanel.arrowheads, heads: stylePanel.heads, from: stylePanel.arrowheadStart, to: stylePanel.arrowheadEnd,
+    path: stylePanel.arrowKind, paths: stylePanel.arrowKinds, spline: '走线', splines: stylePanel.splines,
+    replace: '换一张图', crop: imageToolbar.crop, done: '完成', ratio: '比例', reset: '还原',
+    ratios: Object.freeze({ original: '原比例', square: '方形 1:1', circle: '圆形', landscape: '横 4:3', portrait: '竖 3:4', wide: '宽屏 16:9' }),
+    zoom: imageToolbar.zoom, zoomIn: navigation.actions['zoom-in'], zoomOut: navigation.actions['zoom-out'],
+    flipX: '左右翻转', flipY: '上下翻转', turn: '转 90°', download: imageToolbar.download,
+    alt: imageToolbar.alt,
+    arrange: '对齐', tidy: '整理', group: '编组', ungroup: '解组', merge: '合成一张图', fit: '贴合内容', unframe: '拆掉画框',
+    count: n => `${n} 样`, export: '导出', exportAs: format => `导出为 ${format}`,
+    rewrite: '改文字', present: '演示', replaceVideo: '换一个视频', downloadVideo: '下载视频',
   }),
 })

@@ -84,7 +84,9 @@ export async function openShell({ app, environment, args = [], env = process.env
     const entry = waiting.get(message.id)
     if (!entry) return
     waiting.delete(message.id)
-    if (message.error) entry.reject(new Error(`${entry.method}：${message.error.message}`)); else entry.resolve(message.result)
+    // With what the shell has told so far: the page's process ending under a step looks like the step's own fault (#948).
+    if (message.error) entry.reject(new Error(`${entry.method}：${message.error.message}\n${JSON.stringify(events)}`))
+    else entry.resolve(message.result)
   }))
   const request = (method, params = {}, ms = 30000) => new Promise((resolveIt, reject) => {
     const id = next++, timer = setTimeout(() => { waiting.delete(id); reject(new Error(`${method} 超过 ${ms} 毫秒没有回答。`)) }, ms)

@@ -82,7 +82,8 @@ async function menuPart(it, report) {
   await type('二十四节气')
   key('Return')
   await it.until(() => titleOf(it, it.board), value => value === '二十四节气', '新名字存下')
-  assert.deepEqual([await name(), await it.run('document.title')], ['二十四节气', '二十四节气 · hiCanvas'])
+  // The service has it first; the page takes it up a moment after.
+  await it.until(async () => [await name(), await it.run('document.title')].join(), value => value === '二十四节气,二十四节气 · hiCanvas', '页面换上新名字')
   await boardHears(it)
 
   const rows = () => it.run(`[...document.querySelectorAll('.ui-menu .ui-menu-label')].map(e => e.firstChild.textContent)`)

@@ -19,3 +19,15 @@ export function screenBox(bounds, rotation, camera) {
   const xs = corners.map(([x]) => x), ys = corners.map(([, y]) => y)
   return { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) }
 }
+
+// While these, the chosen stays where it is and the toolbar over it shows (zoomed from its own
+// slider, it stays: the slider is in it); dragged, resized, turned or cropped by the pointer, it goes
+// until let go, as the old one does.
+const resting = new Set(['idle', 'cropping', 'crop-zooming', 'pointing', 'panning'])
+
+// The chosen's box on the screen (the crop's while cropping), or none while it moves or is boxless.
+export function chosenBox(state) {
+  const { overlays, camera, mode } = state, item = overlays[0]
+  if (!resting.has(mode) || !item || !['selection', 'crop'].includes(item.kind)) return null
+  return screenBox(item.bounds, item.rotation, camera)
+}

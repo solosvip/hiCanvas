@@ -122,9 +122,11 @@ async function rightPart(it, report) {
   key('Return', ['meta', 'shift'])
   await there(menu)
   await it.until(() => it.run('document.activeElement?.getAttribute("data-testid")'), id => id === 'context-menu.cut', '键盘打开停在第一行')
-  key('Down')
-  key('Down')
-  key('Down')
+  // A menu moves its focus a moment after the key: the next one once it has.
+  for (let n = 0; n < 3; n++) {
+    key('Down')
+    await it.settle()
+  }
   await it.until(() => it.run('document.activeElement?.getAttribute("data-testid")'), id => id === 'context-menu.duplicate', '下到再制一份')
   key('Return')
   await shut()
@@ -283,9 +285,11 @@ async function createPart(it, report) {
   it.press([60, 700])
   await it.settle()
   await twice([700, 650])
-  key('Down')
-  key('Down')
-  key('Down')
+  // A menu moves its focus a moment after the key: the next one once it has.
+  for (let n = 0; n < 3; n++) {
+    key('Down')
+    await it.settle()
+  }
   await it.until(() => it.run('document.activeElement?.getAttribute("data-testid")'), id => id === 'create-menu.ai-image', '键盘走到 AI 图片')
   key('Return')
   await shut()
