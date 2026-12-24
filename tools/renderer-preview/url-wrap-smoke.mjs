@@ -11,7 +11,13 @@ const editingKeys = process.platform === 'linux'
   : { lineEnd: ['Right', ['meta']], lineStart: ['Left', ['meta']], all: ['A', ['meta']], undo: ['Z', ['meta']] }
 const WORDS = 'https://example.com/articles/canvas-guide 看完再说'
 
-export async function urlWrapSmoke(target, output) {
+// Each part from a page of its own: all of them took 30 s in one (#918). The line by line comparison is one part for
+// every kind of object the page's side has.
+const kinds = ['note', 'text', 'geo', 'arrow']
+export const urlWrapParts = Object.freeze({ ...Object.fromEntries(kinds.map(kind => [kind, `逐份比行 ${kind}`])),
+  caret: '光标、选中和复制', typing: '打字、撤销和组字' })
+
+export async function urlWrapSmoke(target, output, part) {
   const contents = target.webContents, report = {}
   const evaluate = code => contents.executeJavaScript(code)
   const probe = code => evaluate(`import('/tools/renderer-preview/url-wrap-probe.js').then(probe => ${code})`)
@@ -32,12 +38,49 @@ export async function urlWrapSmoke(target, output) {
     }
   }
 
-  report.lines = await probe('probe.compareUrlLines()')
-  await writeFile(join(output, 'url-wrap.json'), JSON.stringify(report, null, 1))
-  console.log(`URL_WRAP 网址 ${report.lines.total} 份，换行的 ${report.lines.wrapped} 份，和画板不同 ${report.lines.differing.length} 份`)
-  check(report.lines.differing.length === 0, `编辑框和画板折行不同：${JSON.stringify(report.lines.differing.slice(0, 6))}`)
+  if (kinds.includes(part)) {
+    report.lines = await probe(`probe.compareUrlLines(${json(part)})`)
+    await writeFile(join(output, `url-wrap-${part}.json`), JSON.stringify(report, null, 1))
+    console.log(`URL_WRAP 网址 ${report.lines.total} 份，换行的 ${report.lines.wrapped} 份，和画板不同 ${report.lines.differing.length} 份`)
+    check(report.lines.differing.length === 0, `编辑框和画板折行不同：${JSON.stringify(report.lines.differing.slice(0, 6))}`)
+    return report
+  }
 
   await probe('probe.openUrlWrapBoard().then(() => true)')
+  if (part === 'typing') {
+    await open()
+    const first = (await board('modelLines()'))[0].length + 1
+    const hints = await board('hints()'), inside = WORDS.indexOf('articles') + 4
+    await board(`place(${inside + 1})`)
+    contents.insertText('x'); await flush()
+    equal(await board('words()'), `${WORDS.slice(0, inside)}x${WORDS.slice(inside)}`, '在网址中间打一个字')
+    await sameLines('打字以后')
+    await key(...editingKeys.undo)
+    equal(await board('words()'), WORDS, '撤销后的字')
+    equal(await board('hints()'), hints, '撤销后的换行提示')
+    await sameLines('撤销以后')
+
+    // Composing beside a hint: at the place the second line starts.
+    await board(`place(${first})`)
+    await contents.debugger.sendCommand('Input.imeSetComposition', { text: 'ni', selectionStart: 2, selectionEnd: 2 })
+    await flush()
+    await contents.debugger.sendCommand('Input.insertText', { text: '你' })
+    await delay(150)
+    await flush()
+    equal(await board('words()'), `${WORDS.slice(0, first - 1)}你${WORDS.slice(first - 1)}`, '在换行处组字')
+    await sameLines('组字以后')
+
+    await open('')
+    const typed = 'https://example.com/articles/canvas-guide'
+    for (let i = 0; i < typed.length; i++) {
+      contents.insertText(typed[i]); await flush()
+      await sameLines(`打到第 ${i + 1} 个字`)
+    }
+    equal(await board('words()'), typed, '逐字打出的网址')
+    await board('close()')
+    return report
+  }
+
   await open()
   await sameLines('便签里的网址')
   check(await board('hints()') >= 3, '网址便签里没有换行提示')
@@ -92,35 +135,6 @@ export async function urlWrapSmoke(target, output) {
   equal(await board('hints()'), 0, '不限宽的文字框不该有换行提示')
   await board('place(1)')
   equal(picked, await doubled(), '双击选中的词和没有提示时一样')
-
-  await open()
-  const hints = await board('hints()'), inside = WORDS.indexOf('articles') + 4
-  await board(`place(${inside + 1})`)
-  contents.insertText('x'); await flush()
-  equal(await board('words()'), `${WORDS.slice(0, inside)}x${WORDS.slice(inside)}`, '在网址中间打一个字')
-  await sameLines('打字以后')
-  await key(...editingKeys.undo)
-  equal(await board('words()'), WORDS, '撤销后的字')
-  equal(await board('hints()'), hints, '撤销后的换行提示')
-  await sameLines('撤销以后')
-
-  // Composing beside a hint: at the place the second line starts.
-  await board(`place(${first})`)
-  await contents.debugger.sendCommand('Input.imeSetComposition', { text: 'ni', selectionStart: 2, selectionEnd: 2 })
-  await flush()
-  await contents.debugger.sendCommand('Input.insertText', { text: '你' })
-  await delay(150)
-  await flush()
-  equal(await board('words()'), `${WORDS.slice(0, first - 1)}你${WORDS.slice(first - 1)}`, '在换行处组字')
-  await sameLines('组字以后')
-
-  await open('')
-  const typed = 'https://example.com/articles/canvas-guide'
-  for (let i = 0; i < typed.length; i++) {
-    contents.insertText(typed[i]); await flush()
-    await sameLines(`打到第 ${i + 1} 个字`)
-  }
-  equal(await board('words()'), typed, '逐字打出的网址')
   await board('close()')
   return report
 }

@@ -4,8 +4,9 @@ name: hiCanvas checks
 run-name: "${{ github.event_name == 'workflow_dispatch' && (inputs.try && format('试跑 {0}', inputs.try) || format('整轮 {0}', inputs.mode)) || '' }}"
 
 # The whole check, split over machines that run at once (#316, #328, #329): the guard, the rules
-# and the build on one, the tests in four shares, the native checks on twenty-eight Linux machines, five
-# at a time on each (#883), and those that only pass on a Mac on GitHub's Macs (#369), of
+# and the build on one; the unit tests, in small shares, and the native checks on thirty-three Linux
+# machines that take them from one list, each the next whenever one of its five lanes is free (#918);
+# and those that only pass on a Mac on GitHub's Macs (#369), of
 # which it runs five at once, with forty machines in all. Some that run on Linux run on a
 # Mac too once a change that reaches them is merged, and once a day (#906), and no pull request
 # waits for them. A pull request's native checks run only what its change touches, by the records
@@ -108,27 +109,12 @@ jobs:
           - run: python3 scripts/check.py --base "$HICANVAS_CHECK_BASE"
           - run: npm run check:rules -- --base "$HICANVAS_CHECK_BASE"
 
-  tests:
-    name: 单元测试 ${{ matrix.part }}/4
-    if: ${{ !inputs.try }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    strategy:
-      fail-fast: false
-      matrix:
-        part: [1, 2, 3, 4]
-    steps:
-      - uses: actions/checkout@v7
-      - *keys
-      - *modules
-      - *packages
-      - run: node tools/run-test-shard.mjs ${{ matrix.part }}/4
-
-  # The Linux machines' native checks; native-mac below runs the same steps on the Macs
-  # (#369). Each machine lists its share of the checks for its place (--where), one of as
-  # many shares as its job has machines.
+  # The unit tests and the Linux machines' native checks; native-mac below runs the same steps on the Macs
+  # (#369). The machines share one list and take from it (--together, tools/round-list.mjs), so that one that comes late or
+  # is slow does less and none waits for it (#918). Where there is no list each runs a share of its own, one of as
+  # many as its job has machines, as the Macs do.
   native:
-    name: 真机检查 ${{ matrix.part }}/28
+    name: 单元测试和真机检查 ${{ matrix.part }}/33
     if: ${{ !inputs.try }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -138,6 +124,7 @@ jobs:
       # idle. The same 24 checks took 785 seconds in all four at a time, 657 five at a time, and longer again seven at a
       # time (#883).
       NATIVE_LANES: '5'
+      NATIVE_ROUND: --together
       # The checks' pages as the app ships them: over all the checks a tenth less work than as it is developed (#918).
       # After a merge the latter, where React says on the console what is wrong with what it is given, and a check that
       # finds an error there fails.
@@ -145,7 +132,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28]
+        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33]
     steps: &native-steps
       # Only the commit it checks, by git itself: with the whole history and all it sees to besides, actions/checkout takes
       # a Mac five seconds. The commit main's records were made on, which choosing compares with, is fetched by itself
@@ -198,6 +185,10 @@ jobs:
             with:
               path: ${{ runner.temp }}/swift-built
               key: swift-built-${{ steps.of.outputs.swift }}
+          # What the round's list is asked for with.
+          - if: env.NATIVE_ROUND != ''
+            id: round
+            uses: ./.github/actions/cache-access
       - *packages
       # Linux's are saved by rules; the Macs save their own, as rules does.
       - if: runner.os == 'macOS' && github.event_name != 'pull_request' && steps.modules.outputs.cache-hit != 'true'
@@ -234,7 +225,7 @@ jobs:
           - id: pick
             run: |
               if [ -n "$TRY" ]; then ids=$TRY; else
-                node tools/run-native-checks.mjs --where "$NATIVE_WHERE" --shard "$NATIVE_SHARE" $NATIVE_SELECT --list | tee .scratch/pick.txt
+                node tools/run-native-checks.mjs --where "$NATIVE_WHERE" --shard "$NATIVE_SHARE" $NATIVE_ROUND $NATIVE_SELECT --list | tee .scratch/pick.txt
                 ids=$(tail -n 1 .scratch/pick.txt | tr ' ' ',')
               fi
               echo "ids=$ids" >> "$GITHUB_OUTPUT"
@@ -279,8 +270,10 @@ jobs:
       - &ready
         wait-all:
       - if: steps.pick.outputs.ids != ''
-        run: node tools/run-native-checks.mjs --only "$NATIVE_IDS" --shard "$NATIVE_SHARE" $NATIVE_RECORD ${NATIVE_LANES:+--lanes $NATIVE_LANES}
+        run: node tools/run-native-checks.mjs --only "$NATIVE_IDS" --shard "$NATIVE_SHARE" $NATIVE_ROUND $NATIVE_RECORD ${NATIVE_LANES:+--lanes $NATIVE_LANES}
         env:
+          HICANVAS_ROUND_URL: ${{ steps.round.outputs.url }}
+          HICANVAS_ROUND_TOKEN: ${{ steps.round.outputs.token }}
           NATIVE_IDS: ${{ steps.pick.outputs.ids }}
           NATIVE_SHARE: ${{ matrix.part }}/${{ strategy.job-total }}
           NATIVE_RECORD: ${{ env.NATIVE_MODE == 'record' && '--record .scratch/cloud-records' || '' }}
@@ -484,7 +477,7 @@ jobs:
   # Main's run failing opens an issue that stops other merges; passing again closes it.
   alarm:
     name: main 兜底
-    needs: [rules, tests, native, native-mac, native-shell, swift-inputs, swift-shell, records]
+    needs: [rules, native, native-mac, native-shell, swift-inputs, swift-shell, records]
     if: always() && github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 3

@@ -64,8 +64,9 @@ async function read(driver, expression) {
 }
 const away = [1300, 300]
 
-export async function readNavigation(driver, { theme = 'light' } = {}) {
-  const r = {}, { move, key, letter: digit, start } = pointerSteps(driver)
+// What the steps of every stage use.
+function navigationSteps(driver) {
+  const { move, key, letter: digit, start } = pointerSteps(driver)
   const at = async id => centre(await appeared(driver, () => read(driver, `t => t.box(t.find(${JSON.stringify(id)}))`), `找不到 ${id}`))
   const farAway = async () => {
     await driver.click(...away)
@@ -76,7 +77,30 @@ export async function readNavigation(driver, { theme = 'light' } = {}) {
   }
   const all = async () => ({ panel: await read(driver, 't => t.panel()'), buttons: await read(driver, 't => t.buttons()'),
     minimap: await read(driver, 't => t.minimap()'), zoom: await read(driver, 't => t.zoom()') })
-  await start(theme, away)
+  // The minimap as the walk has it from the first stage on, without reading anything.
+  const opened = async () => {
+    if (await read(driver, 't => Boolean(t.minimap())')) return
+    await driver.click(...await at('minimap.toggle-button')); await move(away, 600)
+  }
+  return { move, key, digit, start, at, farAway, all, opened }
+}
+
+// The stages (stages.mjs): each on a board of its own just opened, giving the readings it names.
+export const navigationStages = {
+  menu: { seconds: 8, walk: readMenu, gives: ['rest', 'zoomHovered', 'menu', 'toggleHint', 'open', 'zoomInHint'] },
+  zoom: { seconds: 9, walk: readZooming, gives: ['zooms', 'fitted', 'shiftZoom'] },
+  away: { seconds: 9, walk: readFarAway, gives: ['far', 'backHovered', 'returned', 'widths', 'remembered'] },
+  pen: { seconds: 7, walk: readPen, gives: ['pen'] },
+}
+
+export async function readNavigation(driver, { theme = 'light', stage }) {
+  const r = {}, s = navigationSteps(driver)
+  await s.start(theme, away)
+  await navigationStages[stage].walk(r, driver, s)
+  return r
+}
+
+async function readMenu(r, driver, { move, key, at, all }) {
   r.rest = { ...await all(), zoomLook: await read(driver, "t => t.look('minimap.zoom-menu-button')"),
     toggle: await read(driver, "t => t.look('minimap.toggle-button')") }
   await move(await at('minimap.zoom-menu-button'), 900)
@@ -97,6 +121,10 @@ export async function readNavigation(driver, { theme = 'light' } = {}) {
   await move(await at('minimap.zoom-in'), 900)
   r.zoomInHint = await read(driver, "t => t.hint('minimap.zoom-in')")
   await move(away, 400)
+}
+
+async function readZooming(r, driver, { move, key, digit, at, opened }) {
+  await opened()
   // The zoom by its buttons, a double click on the percentage, and the menu.
   r.zooms = []
   for (const id of ['minimap.zoom-in', 'minimap.zoom-in', 'minimap.zoom-out', 'minimap.zoom-out', 'minimap.zoom-out']) {
@@ -120,7 +148,10 @@ export async function readNavigation(driver, { theme = 'light' } = {}) {
     await driver.key(name, code, 8, { vk }); await driver.wait(800); r.shiftZoom.push([name, await read(driver, 't => t.zoom()')])
   }
   await digit('0', 8); await driver.wait(800)
+}
 
+async function readFarAway(r, driver, { move, at, farAway, opened }) {
+  await opened()
   // Far away from the content, then back to it.
   await farAway()
   r.far = { back: await read(driver, 't => t.back()'), minimap: await read(driver, 't => t.minimap()') }
@@ -145,7 +176,9 @@ export async function readNavigation(driver, { theme = 'light' } = {}) {
   r.remembered = [await remembered()]
   await driver.click(...await at('minimap.toggle-button')); await move(away, 400)
   r.remembered.push(await remembered())
+}
 
+async function readPen(r, driver, { move, digit, at, farAway }) {
   // Drawn with a pen (#550, H28): 退出手写笔模式 shows in the column at the top left and a mouse
   // no longer draws; with the board far away it is above 返回内容; pressed, it goes and a mouse
   // draws again. How many strokes each draws is read in one place, before and after it.
@@ -189,5 +222,4 @@ export async function readNavigation(driver, { theme = 'light' } = {}) {
   await driver.click(...await at(exit))
   await move(away, 600)
   r.pen.exited = [await read(driver, 't => t.helpers()'), await stroke([300, 600], 'mouse')]
-  return r
 }

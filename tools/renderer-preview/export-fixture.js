@@ -34,7 +34,7 @@ export function createExportFixture(initial = createCanvasSnapshot(), kind = 'st
     add('child', 'geo', 150, 30, { w: 120, h: 80, dash: 'draw', fill: 'pattern' })
     add('opacity', 'geo', 900, 600, { w: 40, h: 40, dash: 'solid' })
     add('label', 'arrow', 400, 500, { start: { x: 0, y: 0 }, end: { x: 240, y: 80 }, color: 'green' })
-  } else if (kind === 'media') {
+  } else if (kind.startsWith('media')) {
     commands.push({ type: 'put', record: { id: 'asset:export-image', typeName: 'asset', type: 'image', meta: {}, props: { name: 'Synthetic quadrant', src: 'data:image/svg+xml,' + encodeURIComponent(quadrants), w: 240, h: 180, mimeType: 'image/svg+xml', isAnimated: false } } })
     commands.push({ type: 'put', record: { id: 'asset:export-video', typeName: 'asset', type: 'video', meta: {}, props: { name: 'Synthetic video', src: videoData.mp4, w: 320, h: 180, mimeType: 'video/mp4', isAnimated: true } } })
     add('image', 'image', 70, 420, { w: 180, h: 180, assetId: 'asset:export-image', flipX: true, crop: { topLeft: { x: .25, y: 0 }, bottomRight: { x: 1, y: 1 } } })

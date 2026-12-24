@@ -23,6 +23,8 @@ import { haveCommits } from './record-commits.mjs'
 import { firstPort } from './renderer-preview/native-lane.mjs'
 import { sectionsOf, shareSeconds } from './renderer-preview/smoke-sections.mjs'
 import { runQueue } from './work-queue.mjs'
+import { joinRound } from './round-list.mjs'
+import { testShares, testTimes } from './run-test-shard.mjs'
 import { portVariable, readingParts } from './ui-preview/readings-parts.mjs'
 import { englishShare } from './ui-preview/english-parts.mjs'
 import { due, mainScratch } from './scratch-prune.mjs'
@@ -149,6 +151,7 @@ const valued = {
 const flags = {
   '--all': '本机不按改动挑，全跑',
   '--apart': '每项自己开浏览器，不和同一路的别的检查共用（查一项没过是不是共用惹的）',
+  '--together': '云端一轮的机器从同一张单子上领，谁空了谁领下一件；单元测试分成小份也在单子上（--shard 说这是第几台）',
   '--list': '只列出要跑哪几项，不跑',
   '--browsers': '只列出这些检查要开哪几种浏览器',
   '--help': '打印这段用法',
@@ -198,6 +201,12 @@ export function laneCount(checks, { lanes, shard } = {}, cores = availableParall
 export function queueOrder(checks, times) {
   return [...checks].sort((a, b) => (times[b.id] ?? 60) - (times[a.id] ?? 60) || a.id.localeCompare(b.id))
 }
+// The order the machines of a round take them in from their list (#918): longest first too, but what each takes at the
+// start, one for every lane, is one from each part of them, or the first machine there would have the longest at once.
+export function dealt(order, machines, lanes) {
+  const first = order.slice(0, machines * lanes)
+  return [...Array.from({ length: machines }, (_, i) => first.filter((_, at) => at % machines === i)).flat(), ...order.slice(first.length)]
+}
 // The checks shared out piece by piece, each share taking what its pieces take (#368, #539): the
 // browser regression's sections and the English layout's parts, each share's and its seconds.
 export const timedShares = Object.freeze({
@@ -211,22 +220,37 @@ export const checkTimes = () => ({
   ...JSON.parse(readFileSync(join(root, 'tools/native-check-times.json'), 'utf8')),
   ...JSON.parse(readFileSync(join(root, 'tools/native-local-times.json'), 'utf8')),
   ...shareTimes(),
+  ...testTimes(),
 })
 
-function chosen() {
-  const only = option('--only'), part = option('--shard'), where = whereGiven()
-  if (where && !['linux', 'mac', 'shell', 'local'].includes(where)) throw new Error('--where 只能是 linux、mac、shell 或 local。')
-  if (only) {
-    const ids = only.split(','), unknown = ids.filter(id => !nativeChecks.some(check => check.id === id))
-    if (unknown.length) throw new Error(`没有这些真机检查：${unknown.join('、')}`)
-    return nativeChecks.filter(check => ids.includes(check.id))
-  }
-  // Those that wait for the merge are none of a pull request's, which chooses by its change.
-  const checks = nativeChecks.filter(check => (!where || check.where === where) && !(check.merged && option('--select')))
-  if (!part) return checks
-  const [index, count] = part.split('/').map(Number)
+const everything = [...nativeChecks, ...testShares], together = () => process.argv.includes('--together')
+function machineShare(checks) {
+  const [index, count] = option('--shard').split('/').map(Number)
   if (!(count >= 1 && index >= 1 && index <= count)) throw new Error('--shard 写成「第几份/共几份」，比如 2/4。')
   return shard(checks, checkTimes(), index, count)
+}
+
+function chosen() {
+  const only = option('--only'), where = whereGiven()
+  if (where && !['linux', 'mac', 'shell', 'local'].includes(where)) throw new Error('--where 只能是 linux、mac、shell 或 local。')
+  if (only) {
+    const ids = only.split(','), unknown = ids.filter(id => !everything.some(check => check.id === id))
+    if (unknown.length) throw new Error(`没有这些真机检查：${unknown.join('、')}`)
+    return everything.filter(check => ids.includes(check.id))
+  }
+  // Those that wait for the merge are none of a pull request's, which chooses by its change.
+  const checks = (together() ? everything : nativeChecks).filter(check => (!where || check.where === where) && !(check.merged && option('--select')))
+  return option('--shard') && !together() ? machineShare(checks) : checks
+}
+
+// What this machine is to run, handed out by the list its round shares (#918, tools/round-list.mjs), or null where there
+// is none to be had. Nothing this starts is told what GitHub gives for asking.
+async function fromRound(order, lanes) {
+  const { HICANVAS_ROUND_URL: url, HICANVAS_ROUND_TOKEN: token, GITHUB_RUN_ID: run, GITHUB_RUN_ATTEMPT: attempt } = process.env
+  for (const name of ['HICANVAS_ROUND_URL', 'HICANVAS_ROUND_TOKEN']) delete process.env[name]
+  const [part, machines] = option('--shard').split('/').map(Number), items = dealt(order, machines, lanes).map(check => check.id)
+  const round = url && token || attempt > 1 ? await joinRound({ url, token, run, attempt: Number(attempt), part, items }) : null
+  return round && (async function* () { for await (const id of round.mine) yield everything.find(check => check.id === id) })()
 }
 
 // What a local check runs on the Mac is recorded every time it runs, for choosing by the
@@ -293,7 +317,8 @@ async function run(check, env, recording, browser = null) {
       return { id: check.id, code: 1, seconds: 0 }
     }
   }
-  const script = check.file === 'renderer-smoke' ? 'tools/renderer-smoke.mjs' : `tools/renderer-preview/${check.file}-check.mjs`
+  const script = check.tests ? 'tools/run-test-shard.mjs'
+    : check.file === 'renderer-smoke' ? 'tools/renderer-smoke.mjs' : `tools/renderer-preview/${check.file}-check.mjs`
   const args = check.args.flatMap(arg => arg === '--port' ? [arg, env.HICANVAS_NATIVE_PORT] : [arg])
   const started = performance.now()
   return new Promise(resolve => {
@@ -333,10 +358,11 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   }
   if (!option('--where') && whereGiven() === 'local') console.log('本机默认只跑上不了云端的几项，按改动挑（全跑加 --all）。')
   if ((cloud || store && whereGiven() === 'local' && !option('--shard')) && !option('--only') && !process.argv.includes('--all')) {
-    if (cloud) await haveCommits(root, cloud, checks.map(check => check.id))
-    const { ids, lines, held } = selectChecks(root, cloud ?? store, checks, cloud ? { rules: cloudRules } : {})
+    const natives = checks.filter(check => !check.tests)
+    if (cloud) await haveCommits(root, cloud, natives.map(check => check.id))
+    const { ids, lines, held } = selectChecks(root, cloud ?? store, natives, cloud ? { rules: cloudRules } : {})
     console.log(`按改动挑${cloud ? '云端' : '本机'}真机检查（--all 全跑）：\n${lines.map(line => `  ${line}`).join('\n')}\n要跑：${ids.length ? ids.join('、') : '不用跑'}\n`)
-    checks = checks.filter(check => ids.includes(check.id))
+    checks = checks.filter(check => check.tests || ids.includes(check.id))
     if (!cloud && slot && !listing) keepHeld(store, slot, held)
   }
   // After a merge, of those a Mac goes through a second time (#906).
@@ -348,11 +374,19 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     checks = checks.filter(check => !check.merged || ids.includes(check.id))
   }
   if (process.argv.includes('--browsers')) { console.log(browsersFor(checks).join(' ')); process.exit(0) }
+  // Of a round that shares a list, the machine's own share is what it runs without one: of all there is, and then of what
+  // was chosen, so that machines choosing by different records leave nothing out. One with none is not needed, unless it is
+  // run again: then it may have taken something the time before.
+  const own = together() ? machineShare(everything.filter(check => check.where === checks[0]?.where)).filter(check => checks.includes(check)) : checks
+  if (listing && !own.length && !(process.env.GITHUB_RUN_ATTEMPT > 1)) checks = own
   if (listing || !checks.length) { console.log(checks.map(check => check.id).join(' ')); process.exit(0) }
   const full = localChecks.length > 0 && localChecks.every(check => checks.includes(check))
   const base = Number(option('--port') || firstPort), count = laneCount(checks, { lanes: option('--lanes'), shard: option('--shard') })
   if (!(Number.isInteger(count) && count >= 1)) throw new Error('--lanes 写成同时跑几路，比如 4。')
-  const times = checkTimes(), order = queueOrder(checks, times), used = Math.min(count, checks.length)
+  const times = checkTimes(), round = together() ? await fromRound(queueOrder(checks, times), count) : null
+  if (together() && !round) console.log('::warning::领不到这一轮共用的单子，这一台照事先分好的跑。')
+  if (!round) checks = own
+  const order = queueOrder(checks, times), used = round ? count : Math.min(count, checks.length)
   // Off the cloud the run queues on this machine's whiteboard first and lets it go however
   // it ends (#335, tools/native-lease.mjs).
   const config = process.env.CI ? null : localConfig(mainScratch(root)), seconds = order.map(check => times[check.id] ?? 60)
@@ -380,20 +414,23 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const started = performance.now(), results = []
   if (!ahead) rmSync(bundles, { recursive: true, force: true })
   mkdirSync(bundles, { recursive: true })
+  // The unit tests are told of no lane, port or page of the checks beside them, and run one file at a time.
+  const testEnv = { ...Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^(HICANVAS|NATIVE)_/.test(name))), HICANVAS_TESTS_AT_ONCE: '1' }
   const laneEnv = i => ({
     ...process.env, HICANVAS_NATIVE_PORT: String(base + i), HICANVAS_PAGE_BUNDLES: bundles, ...used > 1 && { HICANVAS_NATIVE_LANE: String(i + 1) },
     ...Object.fromEntries(ports.map(variable => [variable, String(base + i)])),
   })
   // On the cloud's Linux the checks of a lane share a browser, open before the first asks for it (#918). Not while they
   // are recorded: what a process ran is told by its own coverage.
-  const sharing = system === 'linux' && !keep && !process.argv.includes('--apart')
+  const sharing = system === 'linux' && !keep && !process.argv.includes('--apart') && browsersFor(checks).length > 0
   const browsers = Array.from({ length: sharing ? used : 0 }, (_, i) => keepBrowser(laneEnv(i)))
-  await runQueue(order, used, async (check, i) => {
-    const env = laneEnv(i)
-    // No pull request chooses by what those waiting for the merge ran: no record of it.
-    const recording = keep && !check.merged && (option('--record') || check.where === 'local') ? join(root, '.scratch/native-coverage-run', check.id) : null
+  const broken = await runQueue(round ?? order, used, async (check, i) => {
+    const env = check.tests ? testEnv : laneEnv(i)
+    // No pull request chooses by what those waiting for the merge ran: no record of it. Nor are the unit tests chosen.
+    const recorded = keep && !check.merged && !check.tests && (option('--record') || check.where === 'local')
+    const recording = recorded ? join(root, '.scratch/native-coverage-run', check.id) : null
     const { result, output } = await attempt(check, env, recording, {
-      fallback: Boolean(option('--record')), start: (...given) => run(...given, browsers[i]),
+      fallback: Boolean(option('--record')), start: (...given) => run(...given, check.tests ? null : browsers[i]),
     })
     if (recording && result.code === 0 && !result.unrecorded) await record(check, recording, keep, before, slot)
     else if (recording) rmSync(recording, { recursive: true, force: true })
@@ -403,8 +440,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       console.log(`  ${result.id} 边记录边跑两次都没过，不记录跑${passed ? '通过：跟时机有关，这次没存它的记录，PR 上照跑它' : '也没过'}（记录时的输出在 ${logged}*.log）`)
     } else if (result.rerun) console.log(`  ${result.id} 边记录边跑没过，又跑了一次${passed ? '，通过' : '，还是没过'}（第一次的输出在 ${logged}.log）`)
     // On the cloud machines how long each case took (#328).
-    const cases = process.env.CI ? output.split('\n').filter(line => line.startsWith('NATIVE-CASE ')) : []
-    for (const line of cases) console.log(`  ${result.id} ${line.slice(line.indexOf(' ') + 1)}`)
+    const cases = process.env.CI ? output.split('\n').filter(line => /^(NATIVE-CASE |看门狗：最慢|其余两秒以上的)/.test(line)) : []
+    for (const line of cases) console.log(`  ${result.id} ${line.replace(/^NATIVE-CASE /, '')}`)
     writeFileSync(join(logs, 'results.json'), JSON.stringify({ system, results }, null, 2))
     console.log(`NATIVE ${result.id} ${result.code === 0 ? '通过' : '失败'} ${result.seconds} 秒${used > 1 ? `（第 ${i + 1} 路）` : ''}`)
     // Off the cloud a failure, or a pass only on its second run, keeps its evidence in the main
@@ -413,15 +450,17 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       const kept = keepFailure({ root, id: result.id, scratch: mainScratch(root), note: source() })
       console.log(`    （这次的输出和它提到的截图另存在主目录 .scratch/${relative(mainScratch(root), kept)}，14 天后自动清）`)
     }
-    if (result.code !== 0) console.log(`${tail(result.id)}\n    （全部输出：.scratch/native-checks/${result.id}.log）`)
-  })
+    const told = check.tests ? output.split('\n').filter(line => !line.startsWith('✔ ')).join('\n') : tail(result.id)
+    if (result.code !== 0) console.log(`${told}\n    （全部输出：.scratch/native-checks/${result.id}.log）`)
+  }).then(() => null, error => error)
   for (const browser of browsers) browser.stop()
   const failed = results.filter(result => result.code !== 0), total = results.reduce((sum, result) => sum + result.seconds, 0)
-  const together = used > 1 ? `，分 ${used} 路同时跑，实际 ${Math.round((performance.now() - started) / 1000)} 秒` : ''
-  console.log(`\n真机检查 ${results.length} 项，失败 ${failed.length} 项，共 ${total} 秒${together}。`)
+  const abreast = used > 1 ? `，分 ${used} 路同时跑，实际 ${Math.round((performance.now() - started) / 1000)} 秒` : ''
+  console.log(`\n真机检查 ${results.length} 项，失败 ${failed.length} 项，共 ${total} 秒${abreast}。`)
+  if (broken) console.error(`\n没有跑完：${broken.stack}`)
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `| 检查 | 结果 | 秒 |\n| --- | --- | --- |\n${results.map(r => `| ${r.id} | ${r.code === 0 ? '通过' : '**失败**'} | ${r.seconds} |`).join('\n')}\n`)
   // All the local ones passed in one go: the next 24 hours choose by the change.
-  if (store && full && !failed.length) { const code = fingerprint(before); markFull(store, code === fingerprint(snapshot(root)) ? code : null) }
+  if (store && full && !failed.length && !broken) { const code = fingerprint(before); markFull(store, code === fingerprint(snapshot(root)) ? code : null) }
   // Which ran again, for main's run to count over its last runs (#337, tools/cloud-records.mjs).
   if (option('--record')) {
     const retried = Object.fromEntries(results.map(result => [result.id, result.rerun && !result.unrecorded ? 1 : 0]))
@@ -430,5 +469,5 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   }
   const cleared = await pruned
   if (cleared) console.log(`\n${cleared}`)
-  process.exitCode = failed.length ? 1 : 0
+  process.exitCode = failed.length || broken ? 1 : 0
 }

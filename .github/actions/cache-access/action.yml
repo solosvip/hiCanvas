@@ -1,0 +1,10 @@
+name: GitHub 缓存的地址和通行字
+description: GitHub 只把它们给 action；这里转给后面点名要的那一步（tools/round-list.mjs，#918）。通行字只管这一轮的缓存和产物，日志里由 GitHub 盖掉
+outputs:
+  url:
+    description: 地址
+  token:
+    description: 通行字
+runs:
+  using: node24
+  main: main.mjs

@@ -5,9 +5,11 @@ import { createFrameTitleFixture } from './frame-title-fixture.js'
 let workload
 const settle = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
 
+// 50 titles among 450 other shapes. What is held here is which records are read and which elements written, the same on
+// any board; with 5000 shapes laying it out alone took 15 s of the stage (#918).
 export async function mountTitleWorkload() {
-  const fixture = await (await fetch('/__renderer_fixture?count=5000')).json()
-  const store = createCanvasStore(), { snapshot } = createFrameTitleFixture(fixture)
+  const fixture = await (await fetch('/__renderer_fixture?count=500')).json()
+  const store = createCanvasStore(), { snapshot } = createFrameTitleFixture(fixture, true, 500)
   const reads = new Set()
   const tracked = new Proxy(store, { get(target, key) {
     if (key === 'get') return id => { reads.add(id); return target.get(id) }
@@ -22,10 +24,10 @@ export async function mountTitleWorkload() {
   const view = mountCanvasRenderer(host, { store: tracked, camera: { x: 20, y: 60, z: .25 } })
   await Promise.all([...host.querySelectorAll('img')].map(image => image.decode()))
   const titles = [...host.querySelectorAll('[data-frame-title]')]
-  if (titles.length !== 50 || host.querySelectorAll('[data-shape-id]').length !== 5000) throw new Error('标题缩放合成规模不符')
+  if (titles.length !== 50 || host.querySelectorAll('[data-shape-id]').length !== 500) throw new Error('标题缩放合成规模不符')
   await settle(); reads.clear()
   workload = { host, view, store, reads, snapshot: JSON.stringify(store.getStoreSnapshot()), preview, previousDisplay }
-  return { shapes: 5000, titles: titles.length, ordinaryShapes: 4950 }
+  return { shapes: 500, titles: titles.length, ordinaryShapes: 450 }
 }
 
 const home = async () => { workload.view.setCamera({ x: 20, y: 60, z: .25 }); await settle() }
@@ -39,7 +41,9 @@ export async function zoomTitles(frames = 24) {
     if (element.matches('[data-frame-title]') && record.attributeName === 'style') titleWidthWrites++
     // A frame's line is one screen pixel at any zoom; it follows by its style alone.
     const line = record.type === 'attributes' && record.attributeName === 'style' && element.matches('[data-frame-line]')
-    const moved = element.matches('[data-renderer-carrier], [data-renderer-world], [data-canvas-overlays]')
+    // The outline canvas is an overlay too: once a page, at rest, it is shown and hidden again (outline-warm-up.js), which
+    // on a small board can fall among these frames.
+    const moved = element.matches('[data-renderer-carrier], [data-renderer-world], [data-canvas-overlays], [data-canvas-outlines]')
     if (!line && !moved && !element.closest('[data-frame-title-root]')) {
       changes.add(element.closest('[data-shape-id]')?.dataset.shapeId || element.tagName)
     }

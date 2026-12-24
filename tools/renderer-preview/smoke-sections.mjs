@@ -7,14 +7,18 @@ import { nativePart, shareOut } from './native-part.mjs'
 export const countSections = Object.freeze({
   'count-500': [500, 'board'], 'count-500-scaling': [500, 'scaling'], 'count-500-words': [500, 'words'],
   'count-500-layout': [500, 'layout'], 'count-500-camera': [500, 'camera'], 'count-500-selection': [500, 'selection'],
-  'count-500-keys': [500, 'keys'],
+  'count-500-keys': [500, 'keys'], 'count-500-minimap': [500, 'minimap'], 'count-500-cut': [500, 'cut'],
   'count-2000': [2000, 'board'],
   'count-5000': [5000, 'board'], 'count-5000-still': [5000, 'still'], 'count-5000-selected': [5000, 'selected'],
   // The titles' workload mounts five thousand of its own over the preview, hidden: the preview's own board is small (#918).
   'count-5000-painting': [5000, 'painting'], 'count-5000-titles': [500, 'titles'],
 })
 export const galleryCounts = { images: 6, shapes: 20, styles: 82, metrics: 22, 'metrics-long': 22, 'metrics-curves': 10, embeds: null, bookmarks: null, external: null, arrows: null, routes: null, lines: null, bindings: null, 'bound-elbows': null, draw: 16, 'draw-filled': 16, 'note-colors': 13, 'note-text': 12, 'note-layout': 15, 'note-fonts': 4, 'note-whitespace': 4, 'frame-titles': 7 }
-export const editingGalleries = ['creation', 'connection-editing', 'note-editing', 'videos']
+// Two walks have a check of their own that runs all of them, `connection` and `note` (tools/run-native-checks.mjs): on
+// Linux, where those are in the same round, the regression does not walk them a second time (#918). The Mac's round
+// has no such checks, so there it still does.
+export const walkedByOwnCheck = process.platform === 'linux' ? ['connection-editing', 'note-editing'] : []
+export const editingGalleries = ['creation', 'connection-editing', 'note-editing', 'videos'].filter(id => !walkedByOwnCheck.includes(id))
 export const strokeGalleries = ['stroke-styles', 'stroke-details', 'stroke-highlights', 'stroke-transforms']
 const allGalleries = [...Object.keys(galleryCounts), ...editingGalleries, ...strokeGalleries]
 

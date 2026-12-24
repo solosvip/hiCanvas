@@ -6,7 +6,7 @@ import { layoutText, measureText } from '../../renderer/geometry.js'
 import { pngPixels, bgra } from '../png-pixels.mjs'
 import { externalSamples } from './external-samples.js'
 import { caseClock, everyStage } from './native-part.mjs'
-import { countSections, editingGalleries, galleryCounts, strokeGalleries } from './smoke-sections.mjs'
+import { countSections, editingGalleries, galleryCounts, strokeGalleries, walkedByOwnCheck } from './smoke-sections.mjs'
 import { cameraLayoutProbe } from './camera-layout-guard.mjs'
 import { checkCameraGeometry } from './camera-geometry-guard.mjs'
 import { checkOpaqueBorderCut } from './clip-negative-guard.mjs'
@@ -111,14 +111,12 @@ async function countSection(window, initial, count, output) {
   check(initial.renderedShapes === count && initial.imageCount === images && initial.decodedImages === images, `元素/图片数量不符：${JSON.stringify(initial)}`)
   await picture(window, output, `${count}-elements.png`)
   const cameraGeometry = await checkCameraGeometry(window.webContents, count, { directory: output, label: `${count}-clip`, failureOnly: true })
-  const cut = { directory: output, label: 'opaque-one-css-cut', failureOnly: true }
-  const opaqueBorderCut = count === 500 ? await checkOpaqueBorderCut(window.webContents, cut, screenshot) : undefined
   window.webContents.sendInputEvent({ type: 'mouseWheel', x: 640, y: 400, deltaX: 20, deltaY: 30, canScroll: true })
   const pan = await until(async () => { const value = await camera(window); return value.x !== initial.camera.x && value })
   window.webContents.sendInputEvent({ type: 'mouseWheel', x: 640, y: 400, deltaX: 0, deltaY: -40, modifiers: ['control'], canScroll: true })
   const zoom = await until(async () => { const value = await camera(window); return value.z !== pan.z && value })
   console.log(`${count} 元素与 ${initial.decodedImages} 张图片通过；真实滚轮平移/缩放通过。`)
-  return { initial, pan, zoom, cameraGeometry, opaqueBorderCut }
+  return { initial, pan, zoom, cameraGeometry }
 }
 // What a section asks of its board of so many elements (smoke-sections.mjs `countSections`).
 const asked = {
@@ -135,7 +133,12 @@ const asked = {
   },
   camera: async (window, initial, count, output) => ({ camera: await cameraSmoke(window, output) }),
   selection: async (window, initial, count, output) => ({ selection: await selectionSmoke(window, output) }),
-  keys: async (window, initial, count, output) => ({ minimap: await minimapSmoke(window, output), keyboard: await keyboardSmoke(window, output) }),
+  keys: async (window, initial, count, output) => ({ keyboard: await keyboardSmoke(window, output) }),
+  minimap: async (window, initial, count, output) => ({ minimap: await minimapSmoke(window, output) }),
+  // The pixel gate refuses one CSS pixel really cut off: the proof that its passes mean something.
+  cut: async (window, initial, count, output) => ({
+    opaqueBorderCut: await checkOpaqueBorderCut(window.webContents, { directory: output, label: 'opaque-one-css-cut', failureOnly: true }, screenshot),
+  }),
   still: async window => ({ cameraLayout: await cameraLayoutProbe(window) }),
   selected: async window => ({ cameraLayout: await cameraLayoutProbe(window, true) }),
   painting: async (window, initial, count) => ({ compositing: await checkShapeCompositing(window, count) }),
@@ -247,7 +250,7 @@ export async function gallerySmoke({ createWindow, manifest, samples, errors }) 
   // smoke-sections.mjs, or a split run would leave it out: one that is not stops the run.
   for (const gallery of editingGalleries) check(editing[gallery], `${gallery} 不知道怎么跑`)
   for (const gallery of Object.keys(editing)) {
-    check(editingGalleries.includes(gallery), `${gallery} 没有登记在 smoke-sections.mjs`)
+    check(editingGalleries.includes(gallery) || walkedByOwnCheck.includes(gallery), `${gallery} 没有登记在 smoke-sections.mjs`)
     if (!galleries.includes(gallery)) continue
     await section(gallery, `gallery=${gallery}&edgeScrolling=0`, window => editing[gallery](window, output),
       gallery === 'videos' ? prepareVideoProbe : undefined)
