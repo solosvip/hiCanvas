@@ -98,6 +98,8 @@ const listed = [
   // The app itself opened, by what is done there (#884).
   ['host', 'host', ['opening', 'clipboard']], ['host-saving', 'host', ['saving', 'requests']],
   ['host-hands', 'host', ['hands']], ['host-built', 'host', ['built']],
+  // The studio interface behind `?ui=studio` (#946), its parts about as long together.
+  ['studio', 'studio', ['shapes', 'pens']], ['studio-view', 'studio', ['view', 'keys']], ['studio-looks', 'studio', ['looks', 'off']],
   ...shares('clipboard', 3), ...shares('control-clipboard', 4), ['record-conflicts'], ...shares('resource-conflicts', 3), ...readings,
   // One for each of the shell's machines, their parts about as long together (NATIVE-CASE shell in the logs): the app is
   // opened once for all of a machine's, which takes some seven seconds with the board's server (#884).
@@ -116,7 +118,7 @@ export const browsersFor = checks => ['webkit'].filter(browser => checks.some(ch
 const ports = ['SELECTION', 'DETAILS', 'OUTLINES', 'THEME', 'BOOKMARK_MEDIA', 'ACTION', 'ANNOTATION', 'CLIPBOARD', 'CONNECTION',
   'EMBED', 'COPY_IMAGE', 'DRAW', 'ERASER', 'EXPORT', 'FLATTEN', 'SHAPE_LINK', 'LASER', 'PRINT', 'FRAME', 'MINIMAP', 'SLIDES', 'FOCUS',
   'SNAPPING', 'NOTE', 'TEXT', 'CONTROL_CLIPBOARD', 'RECORD_CONFLICTS', 'RESOURCE_CONFLICTS', 'HOST', 'UI_KIT', 'TOOLBAR', 'SHELL', 'SHELL_INPUT', 'SHELL_SHARP',
-  'FILM', 'CHANNEL', 'HANDLES', 'CONTROLS']
+  'FILM', 'CHANNEL', 'HANDLES', 'CONTROLS', 'STUDIO']
   .map(name => `HICANVAS_${name}_PORT`).concat(Object.keys(readingParts).map(portVariable))
 const system = process.platform === 'darwin' ? 'mac' : 'linux'
 // Which work copy, branch and commit a run was on, for the evidence a failure keeps.

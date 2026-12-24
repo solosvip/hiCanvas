@@ -21,7 +21,8 @@ const headers = { 'x-hicanvas-client': '1', 'content-type': 'application/json' }
 export const toBoard = list => list.filter(write => !/ \/api\/(selection|view-state)$/.test(write))
 export const selected = value => value?.selectedShapes?.map(shape => shape.id).join() ?? null
 
-export async function hostWindow({ browser, url, output }) {
+// `query` adds to the address the app is opened at (as `&ui=studio`, #946).
+export async function hostWindow({ browser, url, output, query = '' }) {
   const ask = (path, method = 'GET', body, more) => fetch(url + path, { method, headers: { ...headers, ...more }, body: body && JSON.stringify(body) })
   const { conversation } = await (await ask('/api/conversations/open', 'POST', { createNew: true, title: '合成宿主检查' })).json()
   const board = conversation.id, onBoard = (path, ...rest) => ask(`${path}?conversation=${board}`, ...rest)
@@ -123,7 +124,7 @@ export async function hostWindow({ browser, url, output }) {
     // twice and drops the first, which can already show the board and even save what is selected on it, and a press it
     // takes is lost (#466): only the one that stays takes the cover away.
     async load() {
-      await page.loadURL(`${url}/?conversation=${board}&lang=zh-cn`)
+      await page.loadURL(`${url}/?conversation=${board}&lang=zh-cn${query}`)
       const [, shapes] = await until(async () => [await it.count('.hicanvas-new-editor-cover'), await it.count('.hicanvas-new-editor [data-shape-id]')],
         ([covered, drawn]) => !covered && drawn === 3, '新编辑器画出三个形状')
       return shapes

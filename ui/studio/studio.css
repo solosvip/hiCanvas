@@ -1,0 +1,9 @@
+/* The studio interface (#946), from the approved prototype. Its values are the studio's tokens
+   (ui-tokens-studio.css, made from DESIGN.md) and the project's own scale; all of it keeps inside
+   .st-root, so the other interfaces stay as they are. Loaded with the interface, not before.
+   In this order, as each may say something over what the ones before it say. */
+@import './base.css';
+@import './dock.css';
+@import './strip.css';
+@import './kit-look.css';
+@import './press.css';

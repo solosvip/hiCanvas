@@ -45,12 +45,13 @@ import { askServiceIn } from '../service-language.js'
 // `onStatus` hears what went wrong or what the editor wants to say, as { error, notice }; the
 // notice of what is not saved yet goes into `notices`, short notices into the list `toasts`.
 // Files dropped anywhere on `dropArea` (the whole editor, its notices too) come onto the board.
-// `minimalUi` lays the minimal interface over the board in place of the default one (#444);
+// `minimalUi` lays the minimal interface over the board in place of the default one (#444), and
+// `mountStudio`, where given, the studio one (#946, studio.js), which takes what the default does;
 // `previewLanguage` shows the interface in that language before it is released (language.js);
 // `onLanguage` hears the 界面语言 as it starts and changes, for the words around the editor.
 export async function mountNewEditor(host, {
-  channel, actor, boardId, signal, notices = host, toasts = host, dropArea = host, minimalUi = false, previewLanguage = null, onStatus = () => {},
-  onLanguage = () => {},
+  channel, actor, boardId, signal, notices = host, toasts = host, dropArea = host, minimalUi = false, mountStudio = null,
+  previewLanguage = null, onStatus = () => {}, onLanguage = () => {},
 }) {
   const document = host.ownerDocument, view = document.defaultView, disposers = []
   const dispose = () => {
@@ -186,7 +187,7 @@ export async function mountNewEditor(host, {
       insertImage: createResultInsert({ session, interaction, pageId, measure: measureInWindow(view) }),
     })
     // Or the minimal one (#444): the same interaction, nothing else of the host's.
-    ui = minimalUi ? mountMinimalUi(host, { interaction, onError: report }) : mountCanvasUi(host, {
+    ui = minimalUi ? mountMinimalUi(host, { interaction, onError: report }) : (mountStudio ?? mountCanvasUi)(host, {
       interaction, onError: report, menuExtras, describe,
       beginToolDrag: (event, options) => input.beginToolDrag(event, options),
       navigate: action => input.navigate(action, null, view.performance.now()),

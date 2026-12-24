@@ -1,0 +1,135 @@
+/* What every part of the studio interface stands on: where it is, its type and its buttons. */
+.st-host {
+  position: absolute;
+  inset: var(--spacing-none);
+  pointer-events: none;
+}
+
+.ui-root.st-root {
+  position: absolute;
+  inset: var(--spacing-none);
+  overflow: clip;
+  pointer-events: none;
+  font-family: var(--font-ui-studio-text);
+  font-size: var(--text-ui-studio-text);
+  font-weight: var(--font-weight-ui-studio-text);
+  line-height: var(--leading-ui-studio-text);
+  color: var(--color-ui-studio-ink);
+  font-synthesis: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+.st-root > * {
+  pointer-events: auto;
+}
+
+.st-root .st-stage {
+  position: absolute;
+  inset: var(--spacing-none);
+  overflow: clip;
+  pointer-events: none;
+}
+
+.st-stage > * {
+  pointer-events: auto;
+}
+
+:where(.st-root) :where(button) {
+  margin: var(--spacing-none);
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+}
+
+.st-root svg {
+  display: block;
+  flex: none;
+}
+
+/* Buttons. */
+.st-btn {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: var(--spacing-ui-studio-gap-words);
+  min-width: var(--spacing-ui-studio-button);
+  height: var(--spacing-ui-studio-button);
+  padding: var(--spacing-none);
+  border: none;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-ui-studio-ink);
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: var(--motion-ui-studio-fast) var(--ease-ui-studio-ease);
+  transition-property: background-color, color, transform;
+}
+
+.st-btn:hover,
+.st-btn[data-state="open"],
+.st-btn[aria-expanded="true"] {
+  background: var(--color-ui-studio-hover);
+}
+
+.st-btn > svg {
+  transition: transform var(--motion-ui-studio-fast) var(--ease-ui-studio-ease);
+}
+
+.st-btn[data-words] {
+  padding: var(--spacing-none) var(--spacing-ui-studio-gap-row);
+}
+
+.st-btn[data-words]:has(> svg:first-child) {
+  padding-left: var(--spacing-sm);
+}
+
+.st-btn[data-size="small"] {
+  min-width: var(--spacing-ui-studio-small);
+  height: var(--spacing-ui-studio-small);
+}
+
+.st-btn[data-size="tool"] {
+  width: var(--spacing-ui-studio-tool);
+  height: var(--spacing-ui-studio-tool);
+  border-radius: var(--radius-ui-studio-tool);
+}
+
+.st-btn[data-quiet] {
+  color: var(--color-ui-studio-ink-2);
+}
+
+.st-btn[data-quiet]:is(:hover, [data-state="open"]) {
+  color: var(--color-ui-studio-ink);
+}
+
+.st-btn[aria-pressed="true"] {
+  background: var(--color-ui-studio-brand-soft);
+  color: var(--color-ui-studio-brand-ink);
+}
+
+/* The arrow of a button that opens a menu, a little nearer its words than an icon would be. */
+.st-caret {
+  margin: var(--spacing-none) calc(-1 * var(--spacing-ui-studio-gap-tight));
+  color: var(--color-ui-studio-ink-3);
+}
+
+.st-root :is(.st-btn, .st-focus):focus {
+  outline: none;
+}
+
+.ui-focus-rings :is(.st-btn, .st-focus):focus-visible {
+  box-shadow: var(--shadow-ui-studio-ring);
+  z-index: var(--layer-ui-studio-ring);
+}
+
+.st-line-y {
+  flex: none;
+  width: var(--spacing-ui-pixel);
+  height: var(--spacing-ui-studio-divider);
+  margin: var(--spacing-none) var(--spacing-xs);
+  background: var(--color-ui-studio-line-firm);
+}

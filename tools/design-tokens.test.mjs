@@ -34,6 +34,14 @@ test('官方同次导出生成CSS与宿主数值令牌；任一产物漂移都�
     assert.match(genCss, /--color-ui-gen-surface: #fffffff5;/)
     assert.doesNotMatch(uiCss, /--[a-z]+-ui-gen-/); assert.doesNotMatch(genCss, /--color-ui-surface:/)
     await writeFile(genPath, genCss + '/* drift */\n'); assert.throws(() => run('--check'), /ui-tokens-gen.css/); await writeFile(genPath, genCss)
+    // An interface loaded only when asked for has its own sheet, which ui-tokens.css leaves to it (#946); the
+    // groups the official format has none for are written too, a shadow going dark with the board.
+    const studio = await readFile(join(root, 'src/styles/ui-tokens-studio.css'), 'utf8')
+    assert.doesNotMatch(uiCss, /ui-studio/)
+    for (const line of [
+      /--shadow-ui-studio-float: 0 0 0 1px #1a263814, /, /--ease-ui-studio-ease: cubic-bezier\(0\.2,0,0,1\);/, /--scale-ui-studio-over: 1\.12;/,
+      /\[data-canvas-theme="dark"\] \{[^}]*--shadow-ui-studio-float: var\(--shadow-ui-studio-float-dark\);/,
+    ]) assert.match(studio, line)
     const stale = join(root, 'src/styles/ui-tokens-gone.css')
     await writeFile(stale, ':root {}\n'); assert.throws(() => run('--check'), /ui-tokens-gone\.css 已不由 DESIGN\.md 生成/)
     run(); await assert.rejects(readFile(stale, 'utf8'), /ENOENT/)
@@ -61,7 +69,7 @@ test('名为 X-dark 的令牌在深色画板上换掉 X；没有浅色对应的�
     const [light] = sheets[0], dark = sheets.map(([, part]) => part).join('')
     assert.match(light, /--color-canvas-background: #f9fafb;/); assert.match(light, /--color-canvas-background-dark: #101012;/)
     assert.equal(dark.split('\n').filter(line => line.startsWith('  --')).length, declared.length, '每个 -dark 令牌正好一行')
-    for (const name of declared) assert.match(dark, new RegExp(`--(color|spacing)-${name.slice(0, -5)}: var\\(--\\1-${name}\\);`))
+    for (const name of declared) assert.match(dark, new RegExp(`--(color|spacing|shadow)-${name.slice(0, -5)}: var\\(--\\1-${name}\\);`))
     assert.match(await readFile(join(root, 'renderer/text-tokens.js'), 'utf8'), /canvasBackgrounds = Object\.freeze\(\{ light: '#f9fafb', dark: '#101012' \}\)/)
     await writeFile(join(root, 'DESIGN.md'), design.replace('canvas-background-dark:', 'canvas-ground-dark:')); assert.throws(run, /深色令牌没有对应的浅色令牌：color-canvas-ground/)
   } finally { await rm(root, { recursive: true, force: true }) }
