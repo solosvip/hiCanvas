@@ -6,6 +6,7 @@ import { crc32, deflateSync } from 'node:zlib'
 import { pngPixels } from '../png-pixels.mjs'
 import { drawnForAMoment, edgeShare } from './shell-sharp-drawn.mjs'
 import { filmSharp } from './shell-sharp-film.mjs'
+import { keptUp } from './shell-keep-up.mjs'
 import { stayingSharp } from './shell-sharp-staying.mjs'
 import { base64 } from './video-data-grid-mp4.js'
 
@@ -265,5 +266,6 @@ export async function sharpSteps(it) {
   assert.ok(writing > words * .8, `放大到 ${zoom} 倍后正在改的字比放着的糊：${JSON.stringify(read.moment)}`)
   read.film = await filmSharp(it, { page: moving, zoom, shoot, shootUntil, steepest })
   read.staying = await stayingSharp(it, { zoom, shootUntil, steepest })
+  read.kept = await keptUp(it, { zoom, shoot, shootUntil })
   return read
 }

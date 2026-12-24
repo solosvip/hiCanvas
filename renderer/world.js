@@ -2,6 +2,7 @@ import { createElement as h, useEffect, useMemo, useReducer, useRef } from 'reac
 import { computed } from '@tldraw/state'
 import { useValue } from '@tldraw/state-react'
 import { BackgroundLayer } from './backgrounds.js'
+import { useKeepUp } from './keep-up.js'
 import { Children, drawings } from './shapes.js'
 import { outlineRest } from './text-outline.js'
 import { layersOf, levelsOf, paintBands, sameBands, sameLevels } from './paint-bands.js'
@@ -15,7 +16,8 @@ import { wholePixel } from './whole-pixel.js'
 // made at the size of the whole board. So a board with many shapes has a carrier around the world: the
 // world stays as it was last drawn, the carrier alone follows the camera, and once the camera has
 // rested the world is drawn again where it is, sharp: at the moment the text's outline follows the
-// zoom (outlineRest), so that both are one drawing. Boards with fewer are drawn anew each frame.
+// zoom (outlineRest), so that both are one drawing. Boards with fewer are drawn anew each frame, and carried too only
+// where they are seen not to keep up that way (keep-up.js).
 export const manyShapes = 1000
 const reach = 1.5
 
@@ -98,7 +100,9 @@ function Box({ scene, id, depth, children }) {
 }
 
 export function CanvasWorld({ scene, camera }) {
-  const now = useValue(camera), heavy = useValue('many shapes', () => isHeavy(scene.children.get()), [scene])
+  const now = useValue(camera), many = useValue('many shapes', () => isHeavy(scene.children.get()), [scene])
+  // Held for its shapes, or for how slow it is seen to be.
+  const slow = useKeepUp(camera, many), heavy = many || slow
   const [bands, list] = useBands(scene)
   const last = useRef(now), [, drawAgain] = useReducer(count => count + 1, 0)
   if (!heavy || !reaches(last.current, now)) last.current = now
