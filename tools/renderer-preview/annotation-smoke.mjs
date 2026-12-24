@@ -6,6 +6,7 @@ import { resolve, relative, isAbsolute, join, dirname, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { setTimeout as delay } from 'node:timers/promises'
 import { launchWebKit, newWebKitPage } from '../webkit-page.mjs'
+import { untilDrawn } from './wait-ready.mjs'
 
 // Installed before loading the synthetic editor, in every document, child frames' too (WebKit runs
 // a context's scripts in each). No original clipboard getter/native method is called.
@@ -125,7 +126,7 @@ export async function annotationSmoke(manifest) {
     }
     async function load(kind,zoom=1){
       await target.loadURL(`${origin}/?gallery=annotation&case=${kind}&zoom=${zoom}&edgeScrolling=0`)
-      await until(async()=>{const s=await state();if(s?.error)throw new Error(s.error);return s?.ready},'预览就绪')
+      await untilDrawn(evaluate)
       check(await evaluate('window.__HICANVAS_ANNOTATION_GUARD__.intact()'),'主文档守卫被覆盖')
     }
     if(manifest.mode!=='smoke'){

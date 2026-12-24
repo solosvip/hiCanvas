@@ -1,6 +1,7 @@
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
+import { untilDrawn } from './wait-ready.mjs'
 
 // Native input changes tools/documents. JS only initializes synthetic views,
 // focuses test fields and reads public state/DOM. No real clipboard or canvas. Each stage from a board of its own (#883).
@@ -49,7 +50,7 @@ export async function laserSmoke(window, output, stage) {
   }
   async function load(mode = 'empty', query = '') {
     await window.loadURL(`${origin}/?gallery=laser&laserCase=${mode}&edgeScrolling=0${query}`)
-    await until(s => s?.ready)
+    await untilDrawn(evaluate)
     await evaluate(`document.querySelector('[data-canvas-renderer]').style.backgroundColor='#ffffff';document.querySelector('#canvas').focus();
       window.__laserRuntimeErrors=[];window.__laserEvents=[];window.__laserExpectedTokenErrors=[];
       window.addEventListener('error',e=>{

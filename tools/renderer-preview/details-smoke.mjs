@@ -6,6 +6,7 @@ import { detailsPicture, detailsReadings } from './details-fixture.js'
 import { outlineRest } from '../../renderer/text-outline.js'
 import { selectionCorner } from './outlines-probe.mjs'
 import { themeBoard, themeFrame, themeReadings } from './theme-readings.js'
+import { untilDrawn } from './wait-ready.mjs'
 
 const rgb = hex => [0, 2, 4].map(i => Number.parseInt(hex.replace('#', '').slice(i, i + 2), 16))
 const apart = (a, b) => Math.max(...a.map((value, i) => Math.abs(value - b[i])))
@@ -94,7 +95,7 @@ export async function detailsSmoke(target, output, stage) {
   async function load(name, theme) {
     const url = new URL(contents.getURL()); url.search = `?gallery=details&detailsCase=${name}&theme=${theme}&edgeScrolling=0&reduceMotion=1`
     await target.loadURL(url.href)
-    for (const end = Date.now() + 15000; ;) { const value = await state(); if (value?.error) throw new Error(value.error); if (value?.ready) break; check(Date.now() < end, `${name} 未就绪`); await delay(20) }
+    await untilDrawn(evaluate)
     await evaluate("document.head.append(Object.assign(document.createElement('style'),{textContent:'body > :not(#canvas):not([data-details-export]){visibility:hidden}'}));document.querySelector('#canvas').focus();void 0")
     await delay(300)
   }

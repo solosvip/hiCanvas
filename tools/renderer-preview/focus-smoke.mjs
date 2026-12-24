@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { keyboardSmoke } from './keyboard-smoke.mjs'
 import { minimapSmoke } from './minimap-smoke.mjs'
+import { untilDrawn } from './wait-ready.mjs'
 
 // Programmatic setup only creates/focuses temporary controls. Canvas edits,
 // shortcuts, native activation and text use trusted Chromium input throughout.
@@ -26,7 +27,7 @@ export async function focusSmoke(target, output, stage) {
   wc.setWindowOpenHandler(({ url }) => { navigation.push(url); return { action: 'deny' } })
   async function load(query = 'gallery=focus-keys') {
     const url = new URL(wc.getURL()); url.search = `?${query}&edgeScrolling=0&reduceMotion=1`
-    await target.loadURL(url.href); await until(s => s?.ready, 'ready')
+    await target.loadURL(url.href); await untilDrawn(evaluate)
     await evaluate(`document.querySelector('#canvas').focus();window.__focusEvents=[];window.__focusLast=null;
       for(const type of ['keydown','keyup','click','input','change']) document.addEventListener(type,e=>{
         if(type==='keydown')window.__focusLast=e;

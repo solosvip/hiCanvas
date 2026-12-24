@@ -2,6 +2,7 @@ import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { selectionCorner } from './outlines-probe.mjs'
+import { untilDrawn } from './wait-ready.mjs'
 
 const check = (value, message) => { if (!value) throw new Error(message) }
 const until = async predicate => {
@@ -96,7 +97,8 @@ export async function selectionSmoke(target, output, { persistent = false } = {}
     await delay(250)
     const reloaded = new Promise(resolve => target.webContents.once('did-finish-load', resolve))
     target.webContents.reload(); await reloaded
-    const loaded = await until(async () => { const s = await state(); return s?.ready && s })
+    await untilDrawn(evaluate)
+    const loaded = await state()
     const c = loaded.camera
     await click(Math.round((50 + 40 + c.x) * c.z), Math.round((25 + 40 + c.y) * c.z))
     const restored = await selected(['shape:perf-0'])

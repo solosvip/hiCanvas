@@ -1,6 +1,7 @@
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
+import { untilDrawn } from './wait-ready.mjs'
 
 // Every document change below is native pointer/key/text input. Script only
 // reads the public preview state and DOM positions, or focuses the host.
@@ -41,7 +42,7 @@ export async function noteSmoke(target, output, stage) {
     const url = new URL(contents.getURL())
     url.search = `?gallery=${gallery}&edgeScrolling=0&displayName=${encodeURIComponent(name)}`
     await target.loadURL(url.href)
-    await until(s => s.ready, '就绪')
+    await untilDrawn(evaluate)
     await evaluate("document.querySelector('#canvas').focus();void 0")
   }
 

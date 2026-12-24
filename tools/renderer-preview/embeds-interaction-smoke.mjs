@@ -2,6 +2,7 @@ import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { resizePage, tabModifiers as tab } from './embeds-page.mjs'
+import { untilDrawn } from './wait-ready.mjs'
 
 // Native interaction regression; uses only this run's guarded local fake pages.
 // Called by embeds-smoke.mjs with the address of its board. Uses the existing
@@ -59,7 +60,8 @@ export async function embedsInteractionSmoke(window, output, address) {
   const exit = async () => { await click('[data-embed-action=finish-interaction]'); await until(s => !s.interactingEmbedId, '父侧退出按钮') }
 
   await window.loadURL(address)
-  const initial = await until(s => s.ready, '互动夹具')
+  await untilDrawn(evaluate)
+  const initial = await state()
   const a = initial.embedRecords.find(r => r.type === 'embed' && r.props.url.includes('youtu'))?.id
   const b = initial.embedRecords.find(r => r.type === 'embed' && r.props.url.includes('figma'))?.id
   const video = initial.embedRecords.find(r => r.type === 'video')?.id

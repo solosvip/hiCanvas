@@ -1,6 +1,7 @@
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
+import { untilDrawn } from './wait-ready.mjs'
 
 // All edits use real pointer/key events. Page script only reads the public preview state / DOM, focuses the canvas, or
 // sets the public camera. Each stage from a board of its own (#883).
@@ -59,7 +60,7 @@ export async function snappingSmoke(target, output, stage) {
     const url = new URL(contents.getURL());
     url.search = `?gallery=snapping&snapCase=${mode}&snapping=${Number(enabled)}&grid=${Number(grid)}&edgeScrolling=0`;
     await target.loadURL(url.href);
-    await until(s => s?.ready, '就绪');
+    await untilDrawn(evaluate);
     // The preview's own bar of buttons is not part of this check. Out of the way, as the other checks
     // that press near the bottom put it: on Linux, WebKit's Chinese fonts are wider, and the bar wraps
     // onto a second row over the shapes pressed at 200% (#622).

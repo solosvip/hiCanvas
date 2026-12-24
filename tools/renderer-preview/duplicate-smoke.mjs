@@ -1,6 +1,7 @@
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
+import { untilDrawn } from './wait-ready.mjs'
 
 const check = (value, message) => { if (!value) throw new Error(message) }
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
@@ -41,7 +42,7 @@ export async function duplicateSmoke(target, output, stage) {
   }
   const reset = async () => {
     await target.loadURL(new URL('/?gallery=selection-actions&edgeScrolling=0&reduceMotion=1', contents.getURL()).href)
-    await until(s => s.ready && !s.error, '合成小板'); contents.focus()
+    await untilDrawn(evaluate); contents.focus()
     await evaluate(`document.querySelector('#canvas').focus();window.__duplicateKeys=[];document.addEventListener('keydown',e=>
       window.__duplicateKeys.push({key:e.key,code:e.code,meta:e.metaKey,ctrl:e.ctrlKey,alt:e.altKey,target:e.target?.id}),true);void 0`)
     await click(140, 240)

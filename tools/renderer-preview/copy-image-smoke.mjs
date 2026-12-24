@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import { createHash } from 'node:crypto'
 import { setTimeout as delay } from 'node:timers/promises'
 import { pngPixels } from '../png-pixels.mjs'
+import { untilDrawn } from './wait-ready.mjs'
 
 const check = (condition, message) => { if (!condition) throw new Error(message) }
 const lock = (object, name, value) => Object.defineProperty(object, name, { value, configurable: false, writable: false })
@@ -261,7 +262,7 @@ export async function copyImageSmoke(window, output, prepared, url) {
   check((await state()).commitCalls === locked.commitCalls, 'Letting the locked choice go committed')
   await record('locked-right-click')
   await window.loadURL(`${url}/?gallery=export&case=empty&edgeScrolling=0`)
-  await until(async () => (await state())?.ready, 'empty fixture')
+  await untilDrawn(evaluate)
   for (const opener of ['[data-copy-image=edit]', '#canvas']) {
     if (opener === '#canvas') await pointClick({ x: 300, y: 280 }, 'right'); else await click(opener)
     check(await evaluate('document.querySelector("[data-copy-image=open]").disabled && document.activeElement === document.querySelector(".copy-image-menu")'), 'Disabled menu did not retain keyboard focus')

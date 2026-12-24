@@ -11,6 +11,7 @@ import { getShapeTextLayout } from '../../renderer/geometry.js'
 import { launchWebKit, newWebKitPage } from '../webkit-page.mjs'
 import { externalClipboardCases } from './clipboard-fixture.js'
 import { stages } from './native-part.mjs'
+import { untilDrawn } from './wait-ready.mjs'
 
 const manifest = JSON.parse(await readFile(process.argv.at(-1), 'utf8'))
 const origin = new URL(manifest.url).origin
@@ -41,7 +42,7 @@ async function event(type, formats = {}) {
 }
 async function open(board) {
   await target.loadURL(`${manifest.url}/?gallery=clipboard&board=${board}&edgeScrolling=0&reduceMotion=1`)
-  await until(s => s?.ready); target.webContents.focus()
+  await untilDrawn(evaluate); target.webContents.focus()
   await evaluate('document.querySelector("#canvas").focus();void 0')
   check(await evaluate('globalThis.__HICANVAS_CLIPBOARD_BOUNDARY__?.check()'), '回归页面的剪贴板守卫未安装。')
 }
