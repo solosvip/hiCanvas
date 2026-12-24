@@ -6,6 +6,7 @@ import { crc32, deflateSync } from 'node:zlib'
 import { pngPixels } from '../png-pixels.mjs'
 import { drawnForAMoment, edgeShare } from './shell-sharp-drawn.mjs'
 import { filmSharp } from './shell-sharp-film.mjs'
+import { stayingSharp } from './shell-sharp-staying.mjs'
 import { base64 } from './video-data-grid-mp4.js'
 
 // #836: zoomed in, a board with a video or a web page on it is drawn at the size it shows, not magnified from a
@@ -263,5 +264,6 @@ export async function sharpSteps(it) {
   assert.ok(crop > .5, `放大到 ${zoom} 倍后裁剪时外面的淡图是糊的：${JSON.stringify(read.moment)}`)
   assert.ok(writing > words * .8, `放大到 ${zoom} 倍后正在改的字比放着的糊：${JSON.stringify(read.moment)}`)
   read.film = await filmSharp(it, { page: moving, zoom, shoot, shootUntil, steepest })
+  read.staying = await stayingSharp(it, { zoom, shootUntil, steepest })
   return read
 }

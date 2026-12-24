@@ -35,9 +35,11 @@ function sharpOn(view, name) {
 export async function pageSharpSteps({ api, url, browser }) {
   const { conversation } = await api('/api/conversations/open', { createNew: true, title: '放大时的网页检查' })
   const board = `?conversation=${conversation.id}`, { revision } = await api(`/api/canvas${board}`)
+  // With a header fixed to its window (#930): written another way with what moves, and given back with it.
   const style = '.m{width:50px;height:30px;background:red;animation:go 1s infinite alternate}@keyframes go{to{transform:translateX(70px)}}'
+    + 'header{position:fixed;top:0;right:0;width:60px;height:20px;background:#246}'
   const htmlContent = `<!doctype html><html lang="zh"><head><meta charset="utf-8"><title>会动的网页</title><style>${style}</style></head>`
-    + '<body><h1 style="margin:0;font-size:40px">会动的网页</h1><div class="m"></div></body></html>'
+    + '<body><header></header><h1 style="margin:0;font-size:40px">会动的网页</h1><div class="m"></div></body></html>'
   const { shapeId } = await api(`/api/canvas/html${board}`, {
     expectedRevision: revision, htmlContent, fileName: 'moving.html', x: 150, y: 100, displayWidth: 640, displayHeight: 360, avoidOverlap: false,
   })
@@ -52,6 +54,7 @@ export async function pageSharpSteps({ api, url, browser }) {
     const near = await zoom(-8)
     assert.ok(near > 1.3, `没放大：${near}`)
     await until(1, '放大后换画法')
+    assert.equal(await frame.locator('[data-hicanvas-pin]').count(), 1, '固定的页头没换写法')
     assert.ok(await zoom(8) < 1.05, '没缩回去')
     await until(0, '缩回后放回原样')
     assert.equal(await whole(), original, '缩回后网页该一个字不差')
