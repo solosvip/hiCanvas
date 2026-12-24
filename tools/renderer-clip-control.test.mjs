@@ -6,6 +6,7 @@ import { checkClipPixels } from './renderer-preview/clip-pixel-guard.mjs'
 // A one-pixel page whose rounds are scripted: what the clipped frame and the control (the
 // same frame drawn again) show against the first frame, which is always 80 (#283). They stand further from it than a
 // Linux machine lets off (`pathSteps`), so the tests say the same on any machine.
+// The page has no picture on it (`rasters: 0`), so the guard waits for nothing to arrive late.
 function scripted(plan) {
   let round = -1, mode = -1
   return {
@@ -13,7 +14,7 @@ function scripted(plan) {
     async executeJavaScript(code) {
       if (code.includes('module.beginClipPixelProbe')) {
         round++; mode = -1
-        return { viewport: { width: 1, height: 1 }, semiShapes: [], opaqueBoxes: [] }
+        return { viewport: { width: 1, height: 1 }, rasters: 0, semiShapes: [], opaqueBoxes: [] }
       }
       if (code.includes('module.endClipPixelProbe')) return true
       if (code.includes('module.setClipPixelMode')) mode++
