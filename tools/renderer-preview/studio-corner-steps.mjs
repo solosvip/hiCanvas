@@ -135,9 +135,14 @@ async function menuPart(it, report) {
   key('Tab')
   await it.until(() => focused(it), value => value === 'main-menu.button', 'Tab 先到标志')
   key('Return')
-  await there('.ui-menu')
-  key('Down')
-  key('Down')
+  // Each key once the one before it has moved the focus.
+  const at = name => it.until(() => it.run(`document.activeElement?.querySelector('.ui-menu-label')?.firstChild.textContent ?? null`),
+    value => value === name, `走到「${name}」`)
+  await at('所有画板')
+  for (const name of ['新建画板', '图片结果库']) {
+    key('Down')
+    await at(name)
+  }
   key('Return')
   await it.until(() => windowNow(it), value => value === '图片结果库', '回车打开图片结果库')
   key('Escape')
@@ -156,9 +161,11 @@ async function menuPart(it, report) {
   report.left = written
 }
 
-// The other boards: the list under the name, the window of all of them, and the switch that stays with the window. It
-// counts the boards there are, so it has the service to itself (run-native-checks.mjs).
+// The other boards: the list under the name, the window of all of them, and the switch that stays with the window. The
+// list shows the five changed last, so this part has the service to itself (run-native-checks.mjs); there is one more
+// board, which the service makes itself.
 async function boardsPart(it, report) {
+  const own = list => list.filter(([title]) => ['第一块', '第二块', '第三块', '改过的'].includes(title))
   const geo = (name, x) => ({ type: 'create_shape', id: `shape:${name}`, shapeType: 'geo', x, y: 0, props: { w: 100, h: 80 } })
   await it.ask(`/api/conversations/${it.board}`, 'PUT', { title: '第一块' })
   await it.load()
@@ -166,8 +173,8 @@ async function boardsPart(it, report) {
   const second = await another(it, '第二块', [geo('p', 0), geo('q', 300)])
   await press('.st-top', '换一块画板')
   await there('.st-board-row .st-look [data-type]', 5)
-  const listed = await it.run(`[...document.querySelectorAll('.st-board-row')].map(e => [e.querySelector('.ui-menu-label').firstChild.textContent,
-    e.querySelector('small').textContent, e.querySelectorAll('.st-look [data-type]').length])`)
+  const listed = own(await it.run(`[...document.querySelectorAll('.st-board-row')].map(e => [e.querySelector('.ui-menu-label').firstChild.textContent,
+    e.querySelector('small').textContent, e.querySelectorAll('.st-look [data-type]').length])`))
   assert.deepEqual(listed.sort(), [['第一块', '正在看', 3], ['第二块', '刚刚', 2]])
   await it.picture('boards-list')
   await press('.ui-menu', '第二块')
@@ -176,8 +183,8 @@ async function boardsPart(it, report) {
   assert.equal(await read('.st-title'), '第二块', '换过去还是新界面')
 
   const third = await another(it, '第三块')
-  const cards = () => it.run(`[...document.querySelectorAll('.st-board-card')].map(e => [e.querySelector('b, input').textContent || null,
-    e.hasAttribute('data-on')])`)
+  const cards = async () => own(await it.run(`[...document.querySelectorAll('.st-board-card')]
+    .map(e => [e.querySelector('.st-board-open').getAttribute('aria-label'), e.hasAttribute('data-on')])`))
   const card = title => `.st-board-card:has([aria-label="${title}"])`
   await press('.st-top', '换一块画板')
   await press('.ui-menu', '查看全部')

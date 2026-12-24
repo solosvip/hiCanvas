@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { createElement as h } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { atom } from '@tldraw/state'
+import { UiRoot } from '../ui/kit/index.js'
 import { StudioUi } from '../ui/studio/index.js'
 import { ago } from '../ui/studio/ago.js'
 import { StudioLanguage } from '../ui/studio/language.js'
@@ -98,8 +99,8 @@ test('模型：在用的那个标出来，别的能换上；没填密钥的提�
   const model = (id, more) => ({
     id, name: `模型 ${id}`, protocol: 'openai-images', baseUrl: 'https://api.example.com/v1', model: 'image-1', hasApiKey: true, ...more,
   })
-  const page = (state, language = 'zh-cn') => renderToStaticMarkup(h(StudioLanguage.Provider, { value: language },
-    h(Models, { models: { ...known({ models: [], activeModelId: null, loading: false, error: null, ...state }), refresh() {} } })))
+  const page = (state, language = 'zh-cn') => renderToStaticMarkup(h(UiRoot, {}, h(StudioLanguage.Provider, { value: language },
+    h(Models, { models: { ...known({ models: [], activeModelId: null, loading: false, error: null, ...state }), refresh() {} } }))))
   const cards = page({ activeModelId: 'a', models: [
     model('a'), model('b', { hasApiKey: false }), model('c', { hasApiKey: false, baseUrl: 'http://127.0.0.1:8188/v1' }),
   ] }).split('class="st-model"').slice(1)
