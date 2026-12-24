@@ -36,6 +36,11 @@ function menus(it) {
     await there(menu)
   }
   const shut = () => there('.ui-menu', 0)
+  // A picture of a menu or a window that has finished coming up.
+  const picture = async name => {
+    await it.until(() => it.run('document.getAnimations().filter(a => a.playState === "running").length'), n => n === 0, `${name} 停稳`)
+    await it.picture(name)
+  }
   const pick = async id => { await press(row(id)); await shut() }
   const labels = () => it.run(`[...document.querySelectorAll('${menu} .ui-menu-label')].map(e => e.textContent)`)
   const count = (n, what) => it.until(shapes, list => list.length === n, what)
@@ -43,7 +48,7 @@ function menus(it) {
   const heldText = () => it.run(`(async () => window.heldItems?.[0]?.types.includes('text/plain')
     ? (await (await window.heldItems[0].getType('text/plain')).text()).slice(0, 200) : null)()`)
   const one = async name => (await shapes()).find(shape => shape.id === `shape:${name}`)
-  return { press, rightAt, shut, pick, labels, count, heldTypes, heldText, one }
+  return { press, rightAt, shut, pick, labels, count, heldTypes, heldText, one, picture }
 }
 
 async function ready(it) {
@@ -54,14 +59,14 @@ async function ready(it) {
 // One shape chosen: every row of the first two groups and the last, each with what it does.
 async function rightPart(it, report) {
   await ready(it)
-  const { rightAt, press, pick, labels, count, heldTypes, one, shut } = menus(it)
+  const { rightAt, press, pick, labels, count, heldTypes, one, shut, picture } = menus(it)
   const { key, shapes, there, taken } = hands(it)
   await rightAt(edgeA)
   report.rectangle = await labels()
   assert.deepEqual(report.rectangle, [
     '剪切', '复制', '粘贴', '再制一份', '全选', '上下顺序', '扁平化成图片', '编辑链接', '锁定',
     '复制为图片', '复制为 SVG', '导出为', '删除'])
-  await it.picture('menu-chosen')
+  await picture('menu-chosen')
   await pick('duplicate')
   await count(4, '再制一份')
   it.undo()
@@ -94,7 +99,7 @@ async function rightPart(it, report) {
   await there(row('bring-to-front'))
   assert.deepEqual(await it.run(`[...document.querySelectorAll('.ui-menu:not(.st-at-point) .ui-menu-label')].map(e => e.textContent)`),
     ['移到最上', '上移一层', '下移一层', '移到最下'])
-  await it.picture('menu-order')
+  await picture('menu-order')
   await pick('bring-to-front')
   await it.until(async () => [await one('a'), await one('b'), await one('c')], ([a, b, c]) => a.index > b.index && a.index > c.index, '移到最上')
   await rightAt(edgeA)
@@ -129,7 +134,7 @@ async function rightPart(it, report) {
 // The rows that take what is chosen elsewhere, the ones for more than one, the empty board's and the link.
 async function rightOutPart(it, report) {
   await ready(it)
-  const { rightAt, press, pick, labels, count, heldTypes, heldText, one, shut } = menus(it)
+  const { rightAt, press, pick, labels, count, heldTypes, heldText, one, shut, picture } = menus(it)
   const { key, shapes, there } = hands(it)
   await rightAt(edgeA)
   await pick('copy-as-png')
@@ -153,17 +158,18 @@ async function rightOutPart(it, report) {
   await there('.ui-dialog .st-field')
   assert.equal(await it.run(`document.querySelector('.ui-dialog-title').textContent`), '编辑链接')
   await it.until(() => it.run('document.activeElement?.className'), name => name === 'st-field', '链接框里有光标')
-  await it.picture('link-window')
+  await picture('link-window')
   it.page.insertText('https://example.com/a')
   await it.settle()
   key('Return')
   await there('.ui-dialog', 0)
   await it.until(() => one('a'), shape => shape.props.url === 'https://example.com/a', '链接存下')
-  // Opened again with the address chosen: emptied, it offers to take the link away.
+  // Opened again with the address chosen: what will not do as one leaves the link to be taken away.
   await rightAt(edgeA)
   await pick('edit-link')
   await there('.ui-dialog .st-field')
-  key('Backspace')
+  await it.until(() => it.run('document.activeElement?.className'), name => name === 'st-field', '再开时链接框里有光标')
+  it.page.insertText('ftp://example.com')
   await press('.ui-dialog .st-btn[data-tone="danger"]')
   await there('.ui-dialog', 0)
   await it.until(() => one('a'), shape => shape.props.url === '', '链接去掉')
@@ -174,7 +180,7 @@ async function rightOutPart(it, report) {
   await rightAt(blank)
   report.blank = await labels()
   assert.deepEqual(report.blank, ['粘贴', '放图片', '全选', '看全部内容', '复制为图片', '复制为 SVG', '导出为'])
-  await it.picture('menu-blank')
+  await picture('menu-blank')
   let choosers = 0
   it.playwright.on('filechooser', () => { choosers++ })
   await pick('picture')
@@ -229,8 +235,8 @@ async function noticesPart(it, report) {
   await there('.hicanvas-save-feedback')
   await it.steady(() => box('.hicanvas-save-feedback'), '长提示停稳')
   assert.equal(await style('.hicanvas-save-feedback', 'backgroundColor'), 'rgb(255, 255, 255)')
-  const card = await box('.hicanvas-save-feedback')
-  assert.ok(Math.abs((card[0] + card[2]) / 2 - 640) <= 1 && card[1] >= 64, `长提示居中、在上面那条下面 ${card}`)
+  const [card, wide] = [await box('.hicanvas-save-feedback'), await it.run('innerWidth')]
+  assert.ok(Math.abs((card[0] + card[2]) / 2 - wide / 2) <= 1 && card[1] >= 64, `长提示居中、在上面那条下面 ${card} ${wide}`)
   await it.picture('notice-unsaved')
   it.block([])
   it.press(await it.centre('.hicanvas-save-feedback button'))
