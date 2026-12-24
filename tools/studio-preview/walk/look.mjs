@@ -118,10 +118,20 @@ export function look() {
     rest.setEnd(button, button.childNodes.length)
     const words = rest.getBoundingClientRect()
     if (button.textContent.trim() && words.top >= drawn.bottom - 0.5) {
-      const off = (drawn.top + words.bottom) / 2 - b.y
+      // Of the icon only its strokes count: a plus carries far more empty room about it than the words under it do.
+      const strokes = icon.getBBox(),
+        unit = drawn.height / (icon.viewBox.baseVal?.height || drawn.height),
+        top = drawn.top + (strokes.y - parseFloat(getComputedStyle(icon).strokeWidth) / 2) * unit,
+        off = (top + words.bottom) / 2 - b.y
       if (Math.abs(off) > 0.5) found.push(`图标和字合起来上下不居中 ${name(button)} 差 ${round(off)}`)
     } else if (Math.abs(a.y - b.y) > 0.5) found.push(`图标上下不居中 ${name(button)} 差 ${round(a.y - b.y)}`)
     if (alone && Math.abs(a.x - b.x) > 0.5) found.push(`图标左右不居中 ${name(button)} 差 ${round(a.x - b.x)}`)
+  }
+  // A button nobody gave a ground still wears the browser's own, a grey slab in the dark.
+  for (const button of parts.filter(one => one.tagName === 'BUTTON')) {
+    const ground = getComputedStyle(button).backgroundColor
+    if (['rgb(239, 239, 239)', 'rgb(107, 107, 107)', 'rgba(239, 239, 239, 0.3)'].includes(ground))
+      found.push(`按钮还是浏览器默认底色 ${name(button)} ${ground}`)
   }
   const step = 1 / devicePixelRatio,
     between = n => Math.abs(n / step - Math.round(n / step)) > 0.04
