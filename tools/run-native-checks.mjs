@@ -74,7 +74,7 @@ const places = {
 }
 const placeOf = id => Object.keys(places).find(where => places[where].includes(id)) ?? 'linux'
 // What each opens: a page in Playwright's WebKit (#618, ADR 0025), or the Swift shell itself (#621), which
-// needs no browser. The cloud installs only what a machine's checks need (--browsers).
+// needs no browser. The cloud installs only what a machine's checks need (--list tells its step).
 const swift = places.shell
 // Of those on Linux, these run on a Mac as well, under a name of their own, once a change is merged (#883): they lay
 // words out, and only there with the fonts people see, or hold pixels to a Mac's (outlines, details, #893; controls, how
@@ -152,8 +152,7 @@ const flags = {
   '--all': '本机不按改动挑，全跑',
   '--apart': '每项自己开浏览器，不和同一路的别的检查共用（查一项没过是不是共用惹的）',
   '--together': '云端一轮的机器从同一张单子上领，谁空了谁领下一件；单元测试分成小份也在单子上（--shard 说这是第几台）',
-  '--list': '只列出要跑哪几项，不跑',
-  '--browsers': '只列出这些检查要开哪几种浏览器',
+  '--list': '只列出要跑哪几项，不跑；在云端的步骤里，名字和要开的浏览器也记成那一步的输出 ids、browsers',
   '--help': '打印这段用法',
 }
 export const usage = ['用法：node tools/run-native-checks.mjs [选项]（npm run check:native -- [选项]）',
@@ -350,7 +349,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const listing = process.argv.includes('--list')
   // Nothing is left that only this Mac can run (#716): say so and end well, the main checkout's
   // .scratch still cleared once a day (#325). merge-pr.mjs reads the line printed for --list.
-  if (!localChecks.length && whereGiven() === 'local' && !option('--only') && !process.argv.includes('--browsers')) {
+  if (!localChecks.length && whereGiven() === 'local' && !option('--only')) {
     const prune = [join(root, 'tools/scratch-prune.mjs'), '--daily']
     if (!listing && store && due(mainScratch(root))) spawnSync(process.execPath, prune, { cwd: root, stdio: 'inherit' })
     console.log(listing ? '要跑：不用跑\n' : '没有要在本机跑的。')
@@ -373,13 +372,14 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     console.log(`合并后在 GitHub 的 Mac 上再看一遍的：\n${lines.map(line => `  ${line}`).join('\n')}\n`)
     checks = checks.filter(check => !check.merged || ids.includes(check.id))
   }
-  if (process.argv.includes('--browsers')) { console.log(browsersFor(checks).join(' ')); process.exit(0) }
   // Of a round that shares a list, the machine's own share is what it runs without one: of all there is, and then of what
   // was chosen, so that machines choosing by different records leave nothing out. One with none is not needed, unless it is
   // run again: then it may have taken something the time before.
   const own = together() ? machineShare(everything.filter(check => check.where === checks[0]?.where)).filter(check => checks.includes(check)) : checks
   if (listing && !own.length && !(process.env.GITHUB_RUN_ATTEMPT > 1)) checks = own
-  if (listing || !checks.length) { console.log(checks.map(check => check.id).join(' ')); process.exit(0) }
+  const names = checks.map(check => check.id), told = listing && process.env.GITHUB_OUTPUT
+  if (told) appendFileSync(told, `ids=${names.join(',')}\nbrowsers=${browsersFor(checks).join(' ')}\n`)
+  if (listing || !checks.length) { console.log(names.join(' ')); process.exit(0) }
   const full = localChecks.length > 0 && localChecks.every(check => checks.includes(check))
   const base = Number(option('--port') || firstPort), count = laneCount(checks, { lanes: option('--lanes'), shard: option('--shard') })
   if (!(Number.isInteger(count) && count >= 1)) throw new Error('--lanes 写成同时跑几路，比如 4。')

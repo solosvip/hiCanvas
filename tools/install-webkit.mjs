@@ -12,17 +12,19 @@
 //
 // Unpacking and setting up the 190 packages still takes each machine 20 seconds to two minutes (#883).
 // So what the installation put on a machine, the browser included, is kept as one archive in the folder
-// WEBKIT_ARCHIVE names, for machines of the very same image: put back, it takes seconds. The browser is opened
-// once before it is packed, so that what its libraries find out as they start comes along (#906).
-//   node tools/install-webkit.mjs           installs it, and packs it where WEBKIT_ARCHIVE names a folder
+// WEBKIT_ARCHIVE names, for machines of the very same image: put back, it takes a second. The browser is opened
+// once before it is packed, so that what its libraries find out as they start comes along (#906), and one that does not
+// open is not kept.
+//   node tools/install-webkit.mjs           installs it, and packs it where WEBKIT_ARCHIVE names a folder: the step's
+//                                           output `kept` says whether there is something to keep
 //   node tools/install-webkit.mjs --back    puts back what was kept, beside the machine's other preparations: the step's
-//                                           output `ready` says whether the browser opened (#906)
+//                                           output `ready` says whether all the browser needs is there (#906)
 import { execFileSync, spawnSync } from 'node:child_process'
 import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { launchWebKit } from './webkit-page.mjs'
+import { browserCache, launchWebKit } from './webkit-page.mjs'
 
 const here = fileURLToPath(import.meta.url)
 const APT_ARCHIVE = '/var/cache/apt/archives'
@@ -95,18 +97,25 @@ function keepDebs(dir) {
 // The files an installation wrote under `folders`, for find: those whose entry changed after `since` was written.
 // Their own dates say nothing, as dpkg keeps the ones they were packed with. The folders they are in come along by
 // themselves, for their dates: the fonts' index holds only while a folder of fonts has the one it was made at (#906).
-// `never`: a folder no package writes in, passed over.
-export const installedFiles = (since, folders, never = '/usr/local') =>
-  [...folders, '-path', never, '-prune', '-o', '-cnewer', since, '(', '-type', 'f', '-o', '-type', 'l', '-o', '-type', 'd', ')', '-print0']
-// Where the libraries, their settings, the fonts' index, the browser and what it keeps beside itself go. Not /usr/local,
-// where a cloud machine has large tools of its own.
+// `never`: what is passed over, by its path.
+export const installedFiles = (since, folders, never = unused) => {
+  const passed = never.flatMap((path, i) => [...(i ? ['-o'] : []), '-path', path])
+  const kinds = ['f', 'l', 'd'].flatMap((kind, i) => [...(i ? ['-o'] : []), '-type', kind])
+  return [...folders, '(', ...passed, ')', '-prune', '-o', '-cnewer', since, '(', ...kinds, ')', '-print0']
+}
+// No package writes in /usr/local, where a cloud machine has large tools of its own. The browser's other build, for a
+// screen, and what a plugin that recognises things in pictures brings are never opened: a third of the whole, which
+// every machine fetched and unpacked (#918).
+const unused = ['/usr/local', '*/minibrowser-gtk', '/usr/lib/*/libdnnl.so*', '/usr/lib/*/libonnxruntime*']
+// Where the libraries, their settings, the fonts' index, the browser and what it keeps beside itself go.
 const installedIn = () => ['/etc', '/usr', '/var/cache/fontconfig', join(homedir(), '.cache')]
 const packed = dir => join(dir, 'webkit.tar.zst')
-const tar = (...args) => ['tar', '--use-compress-program=zstd -T0', '--absolute-names', ...args]
+const tar = (zstd, ...args) => ['tar', `--use-compress-program=${zstd}`, '--absolute-names', ...args]
 
 function packInto(dir, since) {
   const files = timed('找出装了哪些文件', () => execFileSync('sudo', ['find', ...installedFiles(since, installedIn())], { maxBuffer: 64 * 1024 * 1024 }))
-  const all = tar('--null', '--no-recursion', '--files-from=-', '--create', '--file', packed(dir))
+  // One machine packs it, for a new image, and all others fetch it: a third smaller in eight seconds instead of one (#918).
+  const all = tar('zstd -T0 -12 --long=27', '--null', '--no-recursion', '--files-from=-', '--create', '--file', packed(dir))
   execFileSync('sudo', all, { input: files, stdio: ['pipe', 'inherit', 'inherit'] })
 }
 
@@ -124,15 +133,28 @@ async function open() {
 }
 const opens = () => spawnSync(process.execPath, [here, '--open'], { stdio: 'inherit', timeout: 60000 }).status === 0
 
-// Whether the browser opens from what was kept: one that is missing something is as good as none, and everything is
-// installed as if nothing had been. On a Mac the browser's own folder is kept, and is in its place already.
-const extract = file => execFileSync('sudo', tar('--extract', '--file', file), { stdio: 'inherit' })
-export function putBack({ linux, dir, unpack = extract, open = opens }) {
+// Whether all the browser needs is there: itself, and on Linux every library it is linked with, as the system's own
+// loader finds them. Opened to see (#906), it cost every machine a second or two while that built the checks' pages (#918).
+const linkedWith = (library, own) => spawnSync('ldd', [library], { env: { ...process.env, LD_LIBRARY_PATH: own }, encoding: 'utf8' }).stdout
+export function allThere({ linux, cache = browserCache(), loader = linkedWith }) {
+  const whole = name => /^webkit\w*-\d+$/.test(name) && existsSync(join(cache, name, 'INSTALLATION_COMPLETE'))
+  const folder = existsSync(cache) && readdirSync(cache).find(whole)
+  if (!folder || !linux) return Boolean(folder)
+  const own = ['lib', 'sys/lib'].map(name => join(cache, folder, 'minibrowser-wpe', name))
+  const library = existsSync(own[0]) && readdirSync(own[0]).find(name => /^libWPEWebKit-[\d.]+\.so\.\d+$/.test(name))
+  const found = library ? loader(join(own[0], library), own.join(':')) : ''
+  return found.includes('=>') && !found.includes('not found')
+}
+
+// One that is missing something is as good as none, and everything is installed as if nothing had been. On a Mac the
+// browser's own folder is kept, and is in its place already.
+const extract = file => execFileSync('sudo', tar('zstd', '--extract', '--file', file), { stdio: 'inherit' })
+export function putBack({ linux, dir, unpack = extract, whole = allThere }) {
   if (linux) {
     if (!dir || !existsSync(packed(dir))) return false
     try { unpack(packed(dir)) } catch { return false }
   }
-  return open()
+  return whole({ linux })
 }
 
 // Each part's seconds go in the log, so a slow install shows which part was slow (#679).
@@ -147,13 +169,13 @@ function timed(name, work) {
 
 function main() {
   const linux = process.platform === 'linux', archive = linux && process.env.WEBKIT_ARCHIVE
+  const say = output => { if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `${output}\n`) }
   if (process.argv[2] === '--back') {
     const ready = timed('放回上次装好的', () => putBack({ linux, dir: archive }))
-    if (!ready) console.log('上次装好的打不开，要重装')
-    if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `ready=${ready}\n`)
-    return
+    if (!ready) console.log('上次装好的缺东西，要重装')
+    return say(`ready=${ready}`)
   }
-  // One that was put back and did not open is not packed again: GitHub keeps the first under a name.
+  // One that was put back and lacked something is not packed again: GitHub keeps the first under a name.
   const pack = archive && !existsSync(packed(archive))
   if (pack) mkdirSync(archive, { recursive: true })
   const since = pack && join(archive, 'before')
@@ -173,10 +195,9 @@ function main() {
   // Playwright updates apt's lists again before it installs the libraries.
   timed(linux ? '装系统库和 WebKit' : '装 WebKit', () => execFileSync(process.execPath, playwrightArgs(linux), { stdio: 'inherit' }))
   if (debCache) timed('存下系统库', () => keepDebs(debCache))
-  if (pack) {
-    timed('打开一次', opens)
-    timed('打包装好的', () => packInto(archive, since))
-  }
+  const kept = linux ? pack && timed('打开一次', opens) : Boolean(process.env.WEBKIT_ARCHIVE)
+  if (pack && kept) timed('打包装好的', () => packInto(archive, since))
+  say(`kept=${Boolean(kept)}`)
 }
 
 if (process.argv[1] === here) {
