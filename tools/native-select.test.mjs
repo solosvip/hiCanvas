@@ -392,7 +392,8 @@ test('规则表：每条「全跑」的规则都还对得上仓库里的文件�
   for (const [pattern, choice] of selectRules.filter(([, choice]) => choice === 'all')) assert.ok(files.some(path => pattern.test(path)), `${pattern} 没对上任何文件`)
   const own = ['tools/run-native-checks.mjs', 'tools/webkit-page.mjs', 'tools/webkit-on-linux.mjs', 'tools/page-record.mjs',
     'tools/stuck-videos.mjs', 'tools/renderer-preview/coverage-node.mjs', 'tools/native-select-rules.mjs',
-    'tools/native-select.mjs', 'tools/native-coverage.mjs']
+    'tools/native-select.mjs', 'tools/native-coverage.mjs', 'tools/native-browser.mjs',
+    'tools/renderer-preview/webkit-lane.mjs', 'tools/renderer-preview/webkit-process.mjs']
   for (const path of own) {
     assert.ok(files.includes(path), path)
     assert.equal(selectRules.find(([pattern]) => pattern.test(path))?.[1], 'all', path)

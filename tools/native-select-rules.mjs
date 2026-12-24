@@ -8,9 +8,10 @@
 export const packageFiles = /^package(-lock)?\.json$/
 export const selectRules = [
   [packageFiles, 'all', '依赖变了'],
-  [/^tools\/(run-native-checks|native-coverage|native-select|native-select-rules|test-sandbox|scratch-prune)\.mjs$/, 'all', '跑真机检查的工具本身'],
+  [/^tools\/(run-native-checks|native-browser|native-coverage|native-select|native-select-rules|test-sandbox|scratch-prune)\.mjs$/, 'all', '跑真机检查的工具本身'],
   [/^tools\/(webkit-page|webkit-on-linux|page-record|stuck-videos|png-pixels)\.mjs$/, 'all', '跑真机检查的工具本身'],
-  [/^tools\/renderer-preview\/(coverage-node|page-scripts|native-part|native-lane|smoke-sections)\.mjs$/, 'all', '跑真机检查的工具本身'],
+  // What a check does in a browser its lane shares is in no record: those are made of checks that open their own.
+  [/^tools\/renderer-preview\/(coverage-node|page-scripts|native-part|native-lane|smoke-sections|webkit-lane|webkit-process)\.mjs$/, 'all', '跑真机检查的工具本身'],
   [/^tools\/native-local-times\.json$/, 'none', '只影响怎么分路'],
   [/^tools\/(native-check|test-file)-times\.json$/, 'none', '云端检查的用时表'],
   [/(^|\/)[^/]+\.md$/, 'none', '文档'],
