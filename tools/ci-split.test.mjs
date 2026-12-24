@@ -88,6 +88,10 @@ test('拆成几份的真机检查：份数从 1 数到总份数，每份都分�
     'text --format': 'textFormatOnly', actions: 'actionsOnly', 'resource-conflicts': 'resourceConflictsOnly', embeds: 'embedsOnly',
     'shape-links': 'shapeLinksOnly',
   }
+  // Those whose samples are the stages, taken in turn (`inTurns`): no more shares than samples.
+  const turns = { 'image --port': 'imagesOnly' }
+  // Those that deal their own list out by the share, and fail when theirs is empty.
+  const dealt = ['sharp-pages']
   // And those with an entry of their own, which ask for them there.
   const own = ['export', 'clipboard', 'control-clipboard', 'content-channel', 'dark-windows', 'annotation']
   const stagedOf = name => name === 'toolbar' ? name : name.match(/^readings (.+)$/)?.[1]
@@ -100,6 +104,12 @@ test('拆成几份的真机检查：份数从 1 数到总份数，每份都分�
     } else if (staged[name]) {
       const suite = selectNativeSuite({ [staged[name]]: true })
       assert.deepEqual([suite.shares, suite.query], [true, null], where)
+    } else if (turns[name]) {
+      const suite = selectNativeSuite({ [turns[name]]: true })
+      assert.ok(suite.inTurns && suite.samples.length >= count, where)
+    } else if (dealt.includes(name)) {
+      const entry = readFileSync(new URL(`./renderer-preview/${name}-check.mjs`, import.meta.url), 'utf8')
+      assert.ok(entry.includes('HICANVAS_NATIVE_PART') && entry.includes('什么都分不到'), `${name} 没按份分`)
     } else {
       assert.ok(own.includes(name), `${name} 拆份方式没有登记`)
       const entry = ['check', 'smoke'].map(kind => new URL(`./renderer-preview/${name}-${kind}.mjs`, import.meta.url)).filter(existsSync)

@@ -11,6 +11,7 @@ import { readFile } from 'node:fs/promises'
 import { userInfo } from 'node:os'
 import { basename, dirname, extname, join } from 'node:path'
 import { bgra, pngPixels } from './png-pixels.mjs'
+import { cutShort } from './webkit-cut-short.mjs'
 import { layoutTimeline } from './webkit-layouts.mjs'
 import { pageRecord } from './page-record.mjs'
 import { askStuckVideosAgain } from './stuck-videos.mjs'
@@ -221,14 +222,6 @@ export function dragScript({ type, x, y, files = [], items = [] }) {
 })()`
 }
 
-// Whether `text` is WebKit's word for a read of the app's own under /api/ at `origin` (the page being
-// left; none when no page is) that leaving the page cut short (#622).
-export function cutShort(text, origin) {
-  const [, address] = /^Fetch API cannot load (\S+) due to access control checks\.?$/.exec(text) ?? []
-  if (!origin || !address) return false
-  try { const url = new URL(address); return url.origin === origin && url.pathname.startsWith('/api/') } catch { return false }
-}
-
 // Electron's names for the levels of a console message.
 const levels = { error: 'error', warning: 'warning', debug: 'debug' }
 
@@ -256,10 +249,10 @@ export function electronPage(page) {
   // What the page says, as Electron passes it on. WebKit also writes each answer of 400 or more
   // there ("Failed to load resource: …"), which Chromium keeps to itself: those are left out, as
   // the answers themselves are there to see (session.webRequest.onCompleted).
-  // WebKit also writes a read of the app's own (/api/) that leaving the page cut short as an error
-  // ("Fetch API cannot load … due to access control checks"), where Chromium says nothing; the app
-  // takes the failure itself (side-state.js). Only that one is left out: while the main frame is going
-  // to another page (from its request to its load), same origin as the page being left, under /api/.
+  // WebKit also writes a read of the app's own that leaving the page cut short as an error ("Fetch
+  // API cannot load … due to access control checks"), where Chromium says nothing; the app takes the
+  // failure itself (side-state.js, picture-store.js). Only that one is left out: while the main frame
+  // is going to another page (from its request to its load), and only what cutShort knows.
   // A going stopped on its way (will-navigate prevented it, say) leaves the page where it was.
   let leaving = null
   const going = request => request.isNavigationRequest() && request.frame() === page.mainFrame()

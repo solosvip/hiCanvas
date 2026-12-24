@@ -1,6 +1,8 @@
 import { createElement as h, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useValue } from '@tldraw/state-react'
+import { FittedPicture } from './fitted-picture.js'
 import { MediaPlaceholder } from './media-placeholder.js'
+import { canCopy, worthCopies } from './picture-copies.js'
 import { sharePicture } from './shared-picture.js'
 import { useRenderWords } from './language.js'
 
@@ -58,10 +60,13 @@ export function ImageShape({ scene, props }) {
   // Nothing to show: the box is drawn as it is, without the picture's crop or turn.
   const missing = !source || failed === source
   if (missing) return h(MediaPlaceholder, { kind: 'image', label: source ? media.imageFailed(alt) : alt || media.imageMissing, w: props.w, h: props.h })
-  const image = asset?.props.isAnimated && (reduceMotion || !props.playing)
-    ? h(StaticFrame, { src: source, alt, width, height, style, onError: () => setFailed(source) })
-    : h('img', { src: source, alt, width, height, draggable: false, decoding, onLoad: () => loaded.add(source), onError: () => setFailed(source),
-      ...((crop || reflected) && { style }) })
+  const picture = { alt, width, height, onError: () => setFailed(source) }
+  let image
+  if (asset?.props.isAnimated && (reduceMotion || !props.playing)) image = h(StaticFrame, { src: source, style, ...picture })
+  else if (scene.pictureScale && canCopy() && worthCopies(asset?.props)) image = h(FittedPicture, {
+    scale: scene.pictureScale, source, own: Math.max(asset.props.w, asset.props.h), style, ...picture,
+  })
+  else image = h('img', { src: source, draggable: false, decoding, onLoad: () => loaded.add(source), ...picture, ...((crop || reflected) && { style }) })
   // The ordinary-image path retains the old element and attributes byte for
   // byte, so enabling crop support does not change its baseline/border pixels.
   // This is document geometry: each radius is half its own viewport axis.

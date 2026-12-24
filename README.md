@@ -54,6 +54,8 @@ export PATH="/opt/homebrew/opt/node@24/bin:$PATH"
 
 实例通道的原生回归：`npm run check:native -- --only content-channel-1,content-channel-2`（WebKit，云端 Linux 上跑）。合成画板上两种影片——实现 CowartFilm 接口的、只发 cowart-film 消息的——各用播放条播放、暂停、定位、静音，静音写进画板；带图的网页（合计超过 5 MB、缺一张、别的画板的、只写在脚本里的、以前被塞进网页的）都显示、截图里都有，改一个字存回去地址一字不差，逐格画影片时每张图只读一次（#859，`page-pictures-steps.mjs`）；播放条的外观与手势另由 `film-bar` 检查守，协议、限额、重载和启动信息共用由 `tools/content-channel.test.mjs`、`tools/content-host-client.test.mjs` 守。证据在 `.scratch/content-channel-check/`。消息接受四个播放命令、截图、影片导出、编辑会话命令及纯值状态，普通消息单条最多4 KiB、每秒最多60条请求及120条普通回复/状态、同时最多32个请求；握手与普通播放请求最多3秒。合法匹配的导出阶段、二进制结果、编辑状态／整页结果和结束回执有各自的每请求保留额度，避免垃圾消息挤掉在途结果；未知、迟到消息继续占普通额度。时间轴合并高频定位并保留最后位置，取消会撤回未执行请求，已开始的播放操作由暂停命令停止。既有仅实现 cowart-film 消息的影片保留一条严格绑定窗口与来源、校验字段和额度的状态兼容入口；控制和导出命令仍走Port。
 
+放大时网页框里也清楚（#847）：`npm run check:native -- --only sharp-pages-1,sharp-pages-2,sharp-pages-3`（WebKit，云端 Linux 上跑）。系统 WebKit 会把框里有东西在动的网页按原来的大小画好再放大，整页发糊；画板放大、停下来以后，`renderer/sharp-pages.js` 挑出窗口中间的几页，叫框里的 `content-channel/sharp.js` 不用图层画它们，在动的合起来不超过一个上限，拖慢画板的放回原样。这项检查把同一个网页开两份逐刻对照：各种动画写法在每一刻、会变的网页在每一步都和原样一致，换着时框里一层不剩，放回去一个字不差。真画板上放大、缩回、改字、截图由 `content-channel` 检查守；清不清只有真窗口看得出来，由 `shell-sharp` 检查守。
+
 截图等待素材和旧版2秒稳定期，单独限时30秒；像素通过 transfer 传RGBA，整数边长各不超过4096、总计不超过1600万像素（64MB），超限明确报错。每实例最多1张、整页最多2张同时截图，忙时立即拒绝；取消／超时先撤回等待，无法中止的渲染完成后丢弃，确认结束再释放额度。父页恢复canvas后立即释放像素缓冲，不缓存截图。内容页在同实例来源的中性iframe里运行原helper，避免全局img/span样式污染字体测量；每次结束、失败或取消后清理，旧版本来就有的自定义字体回退由#153另行处理。内容宿主只额外发布固定 `capture.js`：源码首次使用在内存打包，桌面构建预先打包；按锁定html2canvas版本与捕获源码哈希缓存，不联网，桌面运行不依赖esbuild或源码目录。无桥接时只有选中的单个隔离网页改走父页Clipboard API，其他选择原样交给旧编辑器。
 
 影片导出原生回归分两份（#884），都调用真实 MP4 导出入口，不写名字直接跑 `node tools/renderer-preview/film-export-check.mjs` 是两份都走：`npm run check:native -- --only film-export` 在 Mac 上跑（`--export`；导出用的是和应用一样的 H.264、AAC 编码器，Linux 的 WebKit 编得出来，声音却读回一片安静，听不了）；`film-failures` 在 Linux 上跑（`--failures`）。前一份把同一支合成影片导出两次，各在一页自己的存储里；从 MP4 读回全部30帧按上述像素门槛对照，核对 H.264、AAC 48kHz 双声道、320×180、每秒30帧、画面1秒，解出的声音里听得出音乐（偏左）和0.5秒起的音效（偏右），几处纯色块与原色每通道差不超过10；比较编码前双声道PCM，要求最大采样差为0。合成影片包括背景、伪元素、字体、逐帧移动的视频及BGM/SFX；另外验证旧Web Audio音轨兼容，和用系统字体写的粗斜体字导得出来、是斜的、和页面上画的一样（#888，拿正着写的比）。后一份看分步骤长等待、自定义超时、音轨总时限，以及取消、超时、重载、卸载、坏像素时实际编码器中止且不返回半截文件：多半在等时限走完，所以每一类各开一页同时走，也走两遍。证据在 `.scratch/film-export-check/`，不写真实画板或下载目录。
@@ -85,7 +87,7 @@ export PATH="/opt/homebrew/opt/node@24/bin:$PATH"
 
 ## 画板保存在哪里
 
-默认在 `~/Documents/hiCanvas/canvas/`。画板索引在 `conversations/index.json`，各画板的 `state.json` 一起保存画板文档与版本；图片、选择项、视角也归各自画板。保存锁由 Node 24 内置 SQLite 管理，进程异常退出后自动释放，不需安装数据库；画板内容仍保存在 JSON。备份时复制整个 `canvas/` 文件夹。
+默认在 `~/Documents/hiCanvas/canvas/`。画板索引在 `conversations/index.json`，各画板的 `state.json` 一起保存画板文档与版本；图片、选择项、视角也归各自画板。保存锁由 Node 24 内置 SQLite 管理，进程异常退出后自动释放，不需安装数据库；画板内容仍保存在 JSON。备份时复制整个 `canvas/` 文件夹。画板上的图照显示的大小画，做好的小图存在应用自己的浏览器缓存里，不进这个文件夹，不用备份，丢了会照原图重做（#809；怎么清见 `docs/安全清单.md`）。
 
 旧 Cowart 画板在首次打开“我的画板”时读入新的画板格式，原页面及图片文件保持不变；之后以新的画板快照为准，旧文件不会跟着继续更新。回退旧版代码只能读到导入前的旧画板，回退前先备份新画板资料夹。不要同时用旧版和新版编辑同一份资料。
 
@@ -427,7 +429,7 @@ SVG单份输入/输出各2 MiB、单批原始合计8 MiB；树10000节点/64层�
 
 `interaction.imageAlt({ type: 'start' | 'update' | 'finish' | 'cancel', text? })` 持有图片描述草稿；Enter或外点确认，Escape取消，临时内容不写画板。替换继续保留ID、位置、外框、镜像与描述，按新图居中裁剪。隔离预览 `/?gallery=image-import` 提供选择文件、拖入、替换与描述编辑；文件粘贴复用#136公开宿主适配器，系统权限与跨应用互通需正式界面接入后集中体验。
 
-登记专用端口及全量检查时段后运行 `node tools/renderer-preview/image-check.mjs --port 43397`（页面在 Playwright 的 WebKit 里，#622）；入口显式 `watch: false`，只用 `.scratch` 合成资料，报告和截图在 `.scratch/image-check/`。永久逻辑回归并入 `npm run check`。本轮代码仍是新底座与临时宿主，正式应用尚未切换。
+登记专用端口及全量检查时段后运行 `node tools/renderer-preview/image-check.mjs --port 43397`（页面在 Playwright 的 WebKit 里，#622）；入口显式 `watch: false`，只用 `.scratch` 合成资料，报告和截图在 `.scratch/image-check/`。其中 `pictures` 一段守照显示大小画的小图（#809）：第一次打开、再打开、原图换过、存着的坏了，一帧都不空；放大缩小、裁剪、横着存的照片都对。小图清不清楚在 Mac 上量（`video` 检查的 `copies` 一段：同一张图用小图画和用原图画，屏上逐点比）：Linux 的 WebKit 缩图会漏点，量不准。永久逻辑回归并入 `npm run check`。本轮代码仍是新底座与临时宿主，正式应用尚未切换。
 
 ## 上游与许可
 
