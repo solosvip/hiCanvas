@@ -151,6 +151,24 @@ async function rightOutPart(it, report) {
   }
   report.downloads = it.downloads.map(file => [file.name, file.state])
 
+  // Three chosen: grouping and arranging.
+  key('a', ['meta'])
+  await it.until(() => it.beside('selection'), value => value?.selectedShapes?.length === 3, '全选')
+  await rightAt(edgeA)
+  const three = await labels()
+  assert.ok(['上下顺序', '排列', '组合'].every(name => three.includes(name)), three.join())
+  await pick('group')
+  await count(4, '组合')
+  await rightAt(edgeA)
+  await pick('ungroup')
+  await count(3, '解组')
+  await rightAt(edgeA)
+  await press(sub('arrange'))
+  await pick('align-left')
+  await it.until(shapes, list => new Set(list.map(shape => Math.round(shape.x))).size === 1, '左对齐')
+  it.undo()
+  await it.until(shapes, list => new Set(list.map(shape => Math.round(shape.x))).size === 3, '撤销左对齐')
+
   // The link, written in a window of the studio's.
   it.press([900, 500])
   await it.settle()
