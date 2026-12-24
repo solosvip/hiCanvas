@@ -19,7 +19,7 @@ export const chosenRowsFor = interaction => [
 
 // The rows the main menu and the right-click menu are made of (#457, #440), each under the old
 // app's test id with the menu's own `prefix` ('main-menu' or 'context-menu'): `row` runs what it
-// does once the menu has closed (`afterClose.later`, row-button.js), greyed while `lit` is false;
+// does once the menu has closed (`afterClose.later`, after-close.js), greyed while `lit` is false;
 // `action` is an action's row, by its name and its keys; `sub` opens a menu of its own beside it;
 // `formats` is 复制为's or 导出为's menu: SVG, PNG, then 透明, which stays as chosen for all of them
 // and leaves the menu open, at least ui-menu-group-wide across where `wide` (the main menu's two

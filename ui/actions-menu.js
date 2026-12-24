@@ -9,7 +9,8 @@ import {
 } from 'lucide-react'
 import { canvasShortcutFor } from '../engine/index.js'
 import { Popover, menuOffset } from './kit/index.js'
-import { press, rowButton, useAfterClose } from './row-button.js'
+import { press, useAfterClose } from './after-close.js'
+import { rowButton } from './row-button.js'
 import { useUiText } from './language.js'
 
 // The panel's buttons in the old one's order, four to a row, each by the old app's test id (which

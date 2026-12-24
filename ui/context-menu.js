@@ -3,7 +3,7 @@ import { useValue } from '@tldraw/state-react'
 import { canvasShortcutFor } from '../engine/index.js'
 import { ContextMenu, MenuGroup } from './kit/index.js'
 import { chosenRowsFor, useMenuRows } from './menu-rows.js'
-import { press } from './row-button.js'
+import { press } from './after-close.js'
 import { useUiText } from './language.js'
 
 // 排列's rows in its groups, each by the old menu's test id and the action it runs: lining up,

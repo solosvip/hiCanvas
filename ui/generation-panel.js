@@ -7,7 +7,7 @@ import { ModelPicker } from './model-select.js'
 import { FilmLength, FilmStyles } from './film-options.js'
 import { ReferenceRow, useReferences } from './reference-images.js'
 import { SlidesPages, freshPages, pageCount } from './slides-pages.js'
-import { press } from './row-button.js'
+import { press } from './after-close.js'
 import { useDescribe, useUiText } from './language.js'
 
 // How long 已提交生成任务 stays, as the old one's.

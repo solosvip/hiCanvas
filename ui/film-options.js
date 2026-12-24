@@ -2,7 +2,7 @@ import { createElement as h } from 'react'
 import { ALargeSmall, Atom, Clapperboard, Rocket, Workflow } from 'lucide-react'
 import { FlowPacket } from '../renderer/icons.js'
 import { partsOf } from './kit/index.js'
-import { press } from './row-button.js'
+import { press } from './after-close.js'
 import { useUiText } from './language.js'
 
 // An AI film frame's options in its panel (#447 part 2), as the old one's (src/FilmStyleButtons.jsx,

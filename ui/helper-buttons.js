@@ -3,7 +3,7 @@ import { useValue } from '@tldraw/state-react'
 import { ArrowLeft, X } from 'lucide-react'
 import { Icon } from './kit/index.js'
 import { useUiText } from './language.js'
-import { press } from './row-button.js'
+import { press } from './after-close.js'
 
 // The helper buttons in the column at the top left, as the old ones (#442, #550): each shows only
 // while it has something to do, its words naming it without a hint; 退出手写笔模式 above 返回内容.
