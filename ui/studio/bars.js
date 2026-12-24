@@ -79,6 +79,11 @@ export function Bars({ studio, board }) {
       setAt(null)
       return
     }
+    // Words make it some fraction of a pixel wide: up to a whole one, so that its right side, and what hangs from
+    // there, fall on whole pixels as its left side does.
+    bar.current.style.width = ''
+    const wide = `${Math.ceil(parseFloat(getComputedStyle(bar.current).width))}px`
+    bar.current.style.width = wide
     const { offsetWidth: w, offsetHeight: tall } = bar.current,
       { box } = now,
       { edge, apart: gap, head: top, foot, tag } = studio.sizes,
@@ -90,7 +95,7 @@ export function Bars({ studio, board }) {
     const y =
       above >= top ? above : below + tall <= low ? below : box.top < top && box.bottom > low ? top : Math.max(top, Math.min(low - tall, above))
     const away = box.right < 0 || box.left > view.w || box.bottom < 0 || box.top > view.h
-    setAt({ transform: `translate(${Math.round(x)}px, ${Math.round(y)}px)`, ...(away && { visibility: 'hidden' }) })
+    setAt({ width: wide, transform: `translate(${Math.round(x)}px, ${Math.round(y)}px)`, ...(away && { visibility: 'hidden' }) })
   }, [text, view, key])
   const row = useRow('.st-btn:not(:disabled)', bar)
   if (!now) return null
