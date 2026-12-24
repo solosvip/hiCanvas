@@ -41,7 +41,9 @@ export async function zoomTitles(frames = 24) {
     if (element.matches('[data-frame-title]') && record.attributeName === 'style') titleWidthWrites++
     // A frame's line is one screen pixel at any zoom; it follows by its style alone.
     const line = record.type === 'attributes' && record.attributeName === 'style' && element.matches('[data-frame-line]')
-    const moved = element.matches('[data-renderer-carrier], [data-renderer-world], [data-canvas-overlays]')
+    // The outline canvas is an overlay too: once a page, at rest, it is shown and hidden again (outline-warm-up.js), which
+    // on a small board can fall among these frames.
+    const moved = element.matches('[data-renderer-carrier], [data-renderer-world], [data-canvas-overlays], [data-canvas-outlines]')
     if (!line && !moved && !element.closest('[data-frame-title-root]')) {
       changes.add(element.closest('[data-shape-id]')?.dataset.shapeId || element.tagName)
     }
