@@ -161,7 +161,7 @@ export function createSharpDrawing(host, told = () => {}) {
   const caseOf = ({ moves }, css) => likeOf([css, ...moves.filter(isOn).map(move => [move.way.flat.frames, compositeOf(move)])])
   function prove({ moves, like }) {
     proven.add(like)
-    for (const { way } of moves) proven.add(likeOf(way.flat.frames))
+    for (const { way } of moves.filter(isOn)) proven.add(likeOf(way.flat.frames))
   }
   function refuse(moves) {
     for (const { animation } of moves) refused.add(animation)
@@ -242,8 +242,9 @@ export function createSharpDrawing(host, told = () => {}) {
     return batch.every((one, i) => {
       const now = look(one), group = groups.get(one.key)
       if (!alike(was[i], now)) return refuse(one.moves)
-      // At its very start nothing is seen of whether it moves: looked at once more when it should have.
-      if (one.moves.every(underWay)) prove(group)
+      // At its very start nothing is seen of whether it moves: looked at once more when it should have. Where nothing
+      // of it is on any more, what is seen now is all there is to it.
+      if (allUnderWay(one.moves)) prove(group)
       else group.start = now
       return true
     })
@@ -251,6 +252,8 @@ export function createSharpDrawing(host, told = () => {}) {
   const underWay = ({ animation: { pending, effect } }) => !pending && effect.getComputedTiming().progress > 0
   // Not over, or seen though it is.
   const isOn = ({ animation: { playState, effect } }) => playState !== 'finished' || effect.getComputedTiming().progress !== null
+  // What is over, kept in its place for a page that turns it back, is not waited for.
+  const allUnderWay = moves => moves.filter(isOn).every(underWay)
   function register(name) {
     try { host.CSS.registerProperty(registration(name)) } catch { /* Said once before on this page. */ }
   }
@@ -259,7 +262,7 @@ export function createSharpDrawing(host, told = () => {}) {
     const group = groups.get(key)
     if (!group || group.stale || group.moves.length !== moves.length) return false
     if (!group.moves.every(({ animation, way }, i) => animation === moves[i].animation && way === moves[i].way)) return false
-    if (!group.start || !moves.every(underWay)) return true
+    if (!group.start || !moves.some(isOn) || !allUnderWay(moves)) return true
     const { start } = group
     group.start = null
     if (alike(start, look(group))) return false

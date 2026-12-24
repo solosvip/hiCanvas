@@ -380,6 +380,15 @@ setInterval(() => {
   const frames = [{ transform: 'scale(0)' }, { transform: \`translateX(\${count++ % 9}px) scale(1)\` }]
   document.querySelector('.m').animate(frames, { duration: 300 })
 }, 400)`,
+    steady: true,
+  },
+  '用脚本两种动法轮着来': {
+    before: `let count = 0
+setInterval(() => {
+  const frames = count++ % 2 ? [{ opacity: .2 }, { opacity: 1 }] : [{ transform: 'scale(0)' }, { transform: 'scale(1)' }]
+  document.querySelector('.m').animate(frames, { duration: 300 })
+}, 400)`,
+    steady: true,
   },
   '用脚本冒一个、动一个': {
     css: '.p{position:absolute;left:300px;width:20px;height:20px;background:blue}',

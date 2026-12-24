@@ -272,15 +272,19 @@ export async function compareGoing(context, name, page) {
     window.sharp.start()
   })
   await tab.waitForTimeout(page.restless ? 5000 : 2000)
-  // How often it was told, and how many are drawn flat at most, for three seconds.
+  // How often it was told, and how many are drawn flat at most and at least. What is new to it is compared once, and
+  // on a busy machine that may come at any moment: one of three spans of three seconds is to pass without it.
   const [first, told, count, least] = await tab.evaluate(async () => {
-    const { told: first } = window, until = performance.now() + 3000
-    let count = 0, least = Infinity
-    while (performance.now() < until) {
-      await new Promise(requestAnimationFrame)
-      const flat = document.querySelectorAll('[data-hicanvas-flat]').length
-      count = Math.max(count, flat)
-      least = Math.min(least, flat)
+    let first, count = 0, least = Infinity
+    for (let span = 0; span < 3 && window.told !== first; span++) {
+      first = window.told
+      const until = performance.now() + 3000
+      while (performance.now() < until) {
+        await new Promise(requestAnimationFrame)
+        const flat = document.querySelectorAll('[data-hicanvas-flat]').length
+        count = Math.max(count, flat)
+        least = Math.min(least, flat)
+      }
     }
     return [first, window.told, count, least]
   })
