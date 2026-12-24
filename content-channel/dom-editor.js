@@ -13,46 +13,8 @@ const COWART_DOM_EDITOR_SELECTED_ATTRIBUTE = 'data-cowart-dom-editor-selected'
 const COWART_DOM_EDITOR_EDITABLE_ATTRIBUTE = 'data-cowart-dom-editor-editable'
 const COWART_DOM_EDITOR_ADDED_CONTENTEDITABLE_ATTRIBUTE =
   'data-cowart-dom-editor-added-contenteditable'
-function cowartHtmlDraftDataUrl(htmlContent) {
-  const bytes = new TextEncoder().encode(String(htmlContent || ''))
-  const chunks = []
-  const chunkSize = 8192
-  for (let offset = 0; offset < bytes.length; offset += chunkSize) {
-    chunks.push(String.fromCharCode(...bytes.subarray(offset, offset + chunkSize)))
-  }
-  return `data:text/html;base64,${window.btoa(chunks.join(''))}`
-}
-function serializeHtmlDoctype(doctype) {
-  if (!doctype) return '<!doctype html>'
-  let result = `<!DOCTYPE ${doctype.name}`
-  if (doctype.publicId) result += ` PUBLIC "${doctype.publicId}"`
-  if (doctype.systemId) result += doctype.publicId ? ` "${doctype.systemId}"` : ` SYSTEM "${doctype.systemId}"`
-  return `${result}>`
-}
-function serializeCowartHtmlDraftDocument(iframeDocument, transformRoot) {
-  const root = iframeDocument.documentElement.cloneNode(true)
-  root.removeAttribute(COWART_DOM_EDITOR_ACTIVE_ATTRIBUTE)
-  root.querySelector(`#${COWART_DOM_EDITOR_STYLE_ID}`)?.remove()
-  for (const element of root.querySelectorAll(
-    `[${COWART_DOM_EDITOR_HOVER_ATTRIBUTE}],` +
-      `[${COWART_DOM_EDITOR_SELECTED_ATTRIBUTE}],` +
-      `[${COWART_DOM_EDITOR_EDITABLE_ATTRIBUTE}],` +
-      `[${COWART_DOM_EDITOR_ADDED_CONTENTEDITABLE_ATTRIBUTE}]`
-  )) {
-    element.removeAttribute(COWART_DOM_EDITOR_HOVER_ATTRIBUTE)
-    element.removeAttribute(COWART_DOM_EDITOR_SELECTED_ATTRIBUTE)
-    element.removeAttribute(COWART_DOM_EDITOR_EDITABLE_ATTRIBUTE)
-    if (element.hasAttribute(COWART_DOM_EDITOR_ADDED_CONTENTEDITABLE_ATTRIBUTE)) {
-      element.removeAttribute('contenteditable')
-      element.removeAttribute('spellcheck')
-      element.removeAttribute(COWART_DOM_EDITOR_ADDED_CONTENTEDITABLE_ATTRIBUTE)
-    }
-  }
-  transformRoot?.(root)
-  return `${serializeHtmlDoctype(iframeDocument.doctype)}\n${root.outerHTML}`
-}
 function isCowartDomTextElement(element) {
-  if (!element || ['HTML', 'BODY', 'SCRIPT', 'STYLE', 'SVG', 'CANVAS', 'IMG', 'VIDEO'].includes(element.tagName)) {
+  if (!element || ['HTML', 'BODY', 'SCRIPT', 'STYLE', 'SVG', 'CANVAS', 'IMG', 'VIDEO', 'TEXTAREA'].includes(element.tagName)) {
     return false
   }
   if (!element.textContent?.trim()) return false
@@ -112,7 +74,10 @@ function restoreCowartDomTextSelection(iframeDocument, selectionSnapshot) {
   for (const range of selectionSnapshot.ranges) selection.addRange(range)
   return selection.rangeCount > 0 && !selection.isCollapsed
 }
-function createCowartHtmlDraftDomEditorSession(iframeDocument, { onSave, onRequestExit, onChange = () => {}, serialize = serializeCowartHtmlDraftDocument, protectUnsaved = false }) {
+// `words` (page-words.js) knows which words are the author's: only those are made editable, and it takes down what is
+// written in them. Pressing on words that the page made itself, or trying to take them out of a sentence, is refused:
+// the state says so (`refused`) until something else is pressed or written.
+function createCowartHtmlDraftDomEditorSession(iframeDocument, { words, onRequestExit, onChange = () => {} }) {
   const style = iframeDocument.createElement('style')
   style.id = COWART_DOM_EDITOR_STYLE_ID
   style.textContent = `
@@ -132,9 +97,17 @@ function createCowartHtmlDraftDomEditorSession(iframeDocument, { onSave, onReque
   iframeDocument.documentElement.setAttribute(COWART_DOM_EDITOR_ACTIVE_ATTRIBUTE, 'true')
   let selectedElement = null
   let hoveredElement = null
+  let editing = false
+  let refused = false
+  let writing = 0
+  let frozen = []
   let revision = 0
   let savedRevision = 0
-  let savePromise = null
+  function refuse(value) {
+    if (value === refused) return
+    refused = value
+    onChange(getState())
+  }
   function clearHoveredElement() {
     hoveredElement?.removeAttribute(COWART_DOM_EDITOR_HOVER_ATTRIBUTE)
     hoveredElement = null
@@ -148,19 +121,41 @@ function createCowartHtmlDraftDomEditorSession(iframeDocument, { onSave, onReque
       selectedElement.removeAttribute('spellcheck')
       selectedElement.removeAttribute(COWART_DOM_EDITOR_ADDED_CONTENTEDITABLE_ATTRIBUTE)
     }
+    for (const element of frozen) element.removeAttribute('contenteditable')
+    frozen = []
+    editing = false
     selectedElement = null
   }
-  function selectElement(element, event) {
+  // The part around a place that the author made editable, whole; not what is editable because it is being edited.
+  function authorRegion(target) {
+    const ours = selectedElement?.hasAttribute(COWART_DOM_EDITOR_ADDED_CONTENTEDITABLE_ATTRIBUTE) && selectedElement.contains(target)
+    if (ours || !target.isContentEditable) return null
+    while (target.parentElement?.isContentEditable) target = target.parentElement
+    return target
+  }
+  function selectElement(target, event) {
     const textSelection = captureCowartDomTextSelection(iframeDocument)
+    const region = authorRegion(target)
+    const asked = region || isCowartDomTextElement(target) || target.textContent?.trim() && words.says(target)
+    const host = asked ? words.host(target, region) : null
+    const element = host ?? target
     if (selectedElement !== element) clearSelectedElement()
     selectedElement = element
     selectedElement.setAttribute(COWART_DOM_EDITOR_SELECTED_ATTRIBUTE, 'true')
-    if (!isCowartDomTextElement(selectedElement)) return
+    // Also a word in a drawing that the page made; those the author drew are not edited here.
+    refuse(Boolean(asked) && !host || event.target !== target && isCowartDomTextElement(event.target) && words.isMade(event.target))
+    if (!host) return
+    editing = true
     selectedElement.setAttribute(COWART_DOM_EDITOR_EDITABLE_ATTRIBUTE, 'true')
     if (!selectedElement.hasAttribute('contenteditable')) {
       selectedElement.setAttribute('contenteditable', 'plaintext-only')
       selectedElement.setAttribute('spellcheck', 'false')
       selectedElement.setAttribute(COWART_DOM_EDITOR_ADDED_CONTENTEDITABLE_ATTRIBUTE, 'true')
+    }
+    for (const island of words.islands(selectedElement)) {
+      if (island.hasAttribute('contenteditable')) continue
+      island.setAttribute('contenteditable', 'false')
+      frozen.push(island)
     }
     selectedElement.focus({ preventScroll: true })
     if (!restoreCowartDomTextSelection(iframeDocument, textSelection)) {
@@ -186,8 +181,29 @@ function createCowartHtmlDraftDomEditorSession(iframeDocument, { onSave, onReque
     clearHoveredElement()
     selectElement(element, event)
   }
+  // Before anything typed, deleted or pasted takes effect. One thing a person does, as pasting some lines, can be several
+  // of these, all before the first of what came of them is told: what has changed by the later ones is not the page's.
+  function handleBeforeInput(event) {
+    const isChanged = !writing && words.isChanged(event.target)
+    writing ||= iframeDocument.defaultView.setTimeout(() => { writing = 0 })
+    if (!editing || !selectedElement.contains(event.target)) return
+    const islands = words.islands(selectedElement).filter(island => island.textContent.trim())
+    const covers = ({ startContainer, startOffset, endContainer, endOffset }) => {
+      const range = iframeDocument.createRange()
+      range.setStart(startContainer, startOffset)
+      range.setEnd(endContainer, endOffset)
+      return islands.some(island => range.collapsed ? island.contains(startContainer) : range.intersectsNode(island))
+    }
+    // A word being composed cannot be stopped, and goes in as it is.
+    const isStale = isChanged && !event.isComposing && !/composition/i.test(event.inputType)
+    if (!isStale && !event.getTargetRanges().some(covers)) return
+    event.preventDefault()
+    if (isStale) clearSelectedElement()
+    refuse(true)
+  }
   function handleInput(event) {
-    if (!selectedElement || !selectedElement.contains(event.target)) return
+    if (!words.accept(event.target, event)) return
+    refuse(false)
     revision += 1
     onChange(getState())
   }
@@ -203,43 +219,27 @@ function createCowartHtmlDraftDomEditorSession(iframeDocument, { onSave, onReque
   }
   // Guard locally: the coalesced parent dirty notification may still be queued
   // when the user closes the page immediately after a keystroke.
-  if (protectUnsaved) iframeDocument.defaultView.addEventListener('beforeunload', beforeUnload)
+  iframeDocument.defaultView.addEventListener('beforeunload', beforeUnload)
   iframeDocument.addEventListener('pointerover', handlePointerOver, true)
   iframeDocument.addEventListener('pointerout', handlePointerOut, true)
   iframeDocument.addEventListener('click', handleClick, true)
+  iframeDocument.addEventListener('beforeinput', handleBeforeInput, true)
   iframeDocument.addEventListener('input', handleInput, true)
   iframeDocument.addEventListener('keydown', handleKeyDown, true)
-  async function flush() {
-    if (savePromise) await savePromise
-    if (revision === savedRevision) return null
-    const targetRevision = revision
-    const htmlContent = serialize(iframeDocument)
-    savePromise = Promise.resolve(onSave(htmlContent))
-    try {
-      const result = await savePromise
-      savedRevision = targetRevision
-      if (revision > savedRevision) return flush()
-      return result
-    } finally {
-      savePromise = null
-    }
-  }
-  function dispose({ save = true } = {}) {
-    const pendingSave = save ? flush() : Promise.resolve(null)
-    if (protectUnsaved) iframeDocument.defaultView.removeEventListener('beforeunload', beforeUnload)
+  function dispose() {
+    iframeDocument.defaultView.removeEventListener('beforeunload', beforeUnload)
     iframeDocument.removeEventListener('pointerover', handlePointerOver, true)
     iframeDocument.removeEventListener('pointerout', handlePointerOut, true)
     iframeDocument.removeEventListener('click', handleClick, true)
+    iframeDocument.removeEventListener('beforeinput', handleBeforeInput, true)
     iframeDocument.removeEventListener('input', handleInput, true)
     iframeDocument.removeEventListener('keydown', handleKeyDown, true)
     clearHoveredElement()
     clearSelectedElement()
     iframeDocument.documentElement.removeAttribute(COWART_DOM_EDITOR_ACTIVE_ATTRIBUTE)
     style.remove()
-    return pendingSave
   }
-  function getState() { return { revision, savedRevision, dirty: revision > savedRevision } }
-  function snapshot() { return { revision, savedRevision, html: serialize(iframeDocument) } }
+  function getState() { return { revision, savedRevision, dirty: revision > savedRevision, refused } }
   function acknowledge(targetRevision) {
     if (!Number.isSafeInteger(targetRevision) || targetRevision < savedRevision || targetRevision > revision) {
       throw contentFault('page-edit', 'The revision to save is not valid.')
@@ -248,6 +248,6 @@ function createCowartHtmlDraftDomEditorSession(iframeDocument, { onSave, onReque
     onChange(getState())
     return getState()
   }
-  return { dispose, flush, snapshot, acknowledge, getState }
+  return { dispose, acknowledge, getState }
 }
-export { COWART_DOM_EDITOR_STYLE_ID, COWART_DOM_EDITOR_ACTIVE_ATTRIBUTE, COWART_DOM_EDITOR_HOVER_ATTRIBUTE, COWART_DOM_EDITOR_SELECTED_ATTRIBUTE, COWART_DOM_EDITOR_EDITABLE_ATTRIBUTE, COWART_DOM_EDITOR_ADDED_CONTENTEDITABLE_ATTRIBUTE, cowartHtmlDraftDataUrl, serializeHtmlDoctype, serializeCowartHtmlDraftDocument, isCowartDomTextElement, cowartDomSelectionTarget, placeCowartDomCaret, captureCowartDomTextSelection, restoreCowartDomTextSelection, createCowartHtmlDraftDomEditorSession }
+export { createCowartHtmlDraftDomEditorSession }

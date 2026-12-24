@@ -2,6 +2,8 @@ import './test-sandbox.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
+import { contentText } from '../content-channel/text.js'
+import { contentTextEn } from '../content-channel/text-en.js'
 import { noEncoder, overWithoutEncoder } from './content-host/encoder-retry.mjs'
 
 // What a busy Mac answered in the run that went red (#840).
@@ -37,5 +39,16 @@ test('影片导出检查：应用自己说没有编码器的那几句话也认�
       const said = words.match(new RegExp(`${key}: '([^']*)'`))?.[1]
       assert.ok(said && noEncoder(new Error(said)), `${file} ${key}：${said}`)
     }
+  }
+})
+
+test('影片导出检查：把影片读回来核对时解码器倒下，也再来一遍（#931）', async () => {
+  // What the check said in the run that went red.
+  const said = [], export_ = answers(new Error('legacy Decoder failure {"completed":["render"]}'), 'mp4')
+  assert.equal(await overWithoutEncoder(export_.run, quick(said)), 'mp4')
+  assert.equal(export_.asked(), 2)
+  for (const words of [contentText, contentTextEn]) {
+    assert.ok(noEncoder(new Error(words.film.videoDecoderLost)), words.film.videoDecoderLost)
+    assert.ok(!noEncoder(new Error(words.film.videoUndecodable)), words.film.videoUndecodable)
   }
 })

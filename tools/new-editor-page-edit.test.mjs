@@ -32,7 +32,7 @@ async function setup({ refuse = [] } = {}) {
   const interaction = createCanvasInteraction({ session, edgeScrolling: false })
   let time = 0, saves = 0
   const input = value => interaction.dispatch({ time: ++time, ...value })
-  const calls = [], told = [], held = [], film = []
+  const calls = [], told = [], held = [], film = [], refusals = []
   // The local service's PUT /api/html-draft (server/canvas-media.mjs insertHtml): the page made anew
   // from what was written, on the version asked for. `refuse` lists what the next saves meet first.
   const channel = {
@@ -63,7 +63,8 @@ async function setup({ refuse = [] } = {}) {
     channelOf: element => element.ready ? { attachFilmController: () => ({ command: name => film.push(name), dispose: () => film.push('dispose') }) } : null,
     async startEditor(element, handlers) {
       const editor = { element, handlers, written: null, dirty: false, stopped: false, discarded: false, finishing: null }
-      editor.type = text => { editor.written = text; editor.dirty = true; handlers.onState({ dirty: true }) }
+      editor.type = text => { editor.written = text; editor.dirty = true; handlers.onState({ dirty: true, refused: false }) }
+      editor.press = refused => handlers.onState({ dirty: editor.dirty, refused })
       editor.finish = () => editor.finishing ||= (async () => {
         if (editor.dirty) await handlers.onSave(editor.written)
         editor.dirty = false
@@ -80,11 +81,12 @@ async function setup({ refuse = [] } = {}) {
   const edit = createPageEditing({
     session, interaction, renderer: { setHeldEmbeds: ids => held.push(ids) }, canvas, channel, actor: 'page-edit', content,
     onFailed: error => told.push(['failed', error.message]), onSaved: () => told.push(['saved']), onDropped: error => told.push(['dropped', error.message]),
+    onRefused: refused => { if (refused !== (refusals.at(-1) ?? false)) refusals.push(refused) },
   })
   const state = () => interaction.state.get()
   const shape = id => session.store.get(id)
   const close = () => { edit.dispose(); interaction.dispose(); session.dispose() }
-  return { session, interaction, input, edit, frame, editors, calls, told, held, film, state, shape, reads: () => reads, close }
+  return { session, interaction, input, edit, frame, editors, calls, told, held, film, refusals, state, shape, reads: () => reads, close }
 }
 
 test('编辑文本：网页框就绪才开始、拿到按键，影片先停；完成编辑先按当时的版本存，再结束编辑，还选着，不再留住网页框', async () => {
@@ -169,6 +171,32 @@ test('画板版本变了：先读最新，再按新版本存一次；网页本�
     assert.deepEqual(f.told.slice(1), [['saved'], ['dropped', '这个网页已在别处修改，这次的文字修改没有保存。']])
     assert.deepEqual([f.calls.length, f.editors[1].discarded, f.shape('shape:web').meta.cowartHtmlDraftContentHash], [2, true, 'theirs'], '没有覆盖')
     assert.deepEqual([f.state().interactingEmbedId, f.held.at(-1), f.edit.unsaved()], [null, [], false])
+  } finally { f.close() }
+})
+
+// #876: said while those words are the ones pressed, and by no page but the one being edited.
+test('点到网页自己算出来的字：当场告诉画板，点别处、打字、结束编辑就收回；已经结束的那个网页再说什么都不算', async () => {
+  const f = await setup()
+  try {
+    for (const id of ['shape:web', 'shape:film']) f.frame(id).ready = true
+    f.interaction.embed({ type: 'interact', id: 'shape:web' })
+    await until(() => f.editors.length === 1, '开始编辑')
+    f.editors[0].press(true)
+    assert.deepEqual([f.refusals, f.edit.unsaved()], [[true], false])
+    f.editors[0].press(false)
+    f.editors[0].press(true)
+    f.editors[0].type('<p>g</p>')
+    assert.deepEqual([f.refusals, f.edit.unsaved()], [[true, false, true, false], true])
+    f.editors[0].press(true)
+    await f.edit.finish('shape:web')
+    assert.deepEqual([f.refusals.at(-1), f.calls.length], [false, 1], '结束编辑就收回')
+    f.interaction.embed({ type: 'interact', id: 'shape:film' })
+    await until(() => f.editors.length === 2, '开始编辑影片')
+    f.editors[0].press(true)
+    assert.equal(f.refusals.at(-1), false, '前一个网页已经不在编辑了')
+    f.editors[1].press(true)
+    f.interaction.embed({ type: 'finish-interaction' })
+    await until(() => f.refusals.at(-1) === false, '点画板结束也收回')
   } finally { f.close() }
 })
 
