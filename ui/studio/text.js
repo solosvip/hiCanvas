@@ -73,7 +73,6 @@ export const studioText = Object.freeze({
   create: Object.freeze({ label: '在这里新建', text: '文字', picture: '放图片', ai: 'AI 图片', frame: '画框', note: '便签' }),
   export: Object.freeze({
     title: '导出', what: '导出什么', all: '整块画板', chosen: '选中的', format: '格式', background: '带底色', go: '导出',
-    none: '画板上还没有东西可以导出',
   }),
   boardMenu: Object.freeze({
     order: '上下顺序', front: '移到最上', forward: '上移一层', backward: '下移一层', back: '移到最下', arrange: uiText.contextMenu.arrange,

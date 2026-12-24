@@ -11,8 +11,3 @@
   justify-items: start;
   min-height: var(--spacing-ui-studio-button);
 }
-
-.st-root .st-export-note {
-  margin: var(--spacing-ui-studio-gap-row) var(--spacing-none) var(--spacing-none);
-  color: var(--color-ui-studio-red-ink);
-}
