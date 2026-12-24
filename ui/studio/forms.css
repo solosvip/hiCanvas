@@ -1,0 +1,116 @@
+/* What is filled in or picked (form-parts.js): a field, a choice of a few, a switch. */
+.st-field {
+  width: 100%;
+  min-width: var(--spacing-none);
+  height: var(--spacing-ui-studio-button);
+  padding: var(--spacing-none) var(--spacing-ui-studio-gap-row);
+  border: none;
+  border-radius: var(--radius-md);
+  outline: none;
+  background: var(--color-ui-studio-sunk);
+  box-shadow: var(--shadow-ui-studio-none);
+  transition: var(--motion-ui-studio-fast) var(--ease-ui-studio-ease);
+  transition-property: box-shadow, background-color;
+}
+
+.st-field:hover {
+  box-shadow: var(--shadow-ui-studio-in-firm);
+}
+
+.st-field:focus {
+  background: var(--color-ui-studio-surface);
+  box-shadow: var(--shadow-ui-studio-on);
+}
+
+.st-field:disabled {
+  color: var(--color-ui-studio-ink-off);
+  box-shadow: var(--shadow-ui-studio-none);
+}
+
+/* The dots of a key: in the letters of the system, those of the interface make bars of them. */
+.st-field[type="password"]:not(:placeholder-shown) {
+  font-family: var(--font-ui-studio-dots);
+}
+
+.st-root ::placeholder {
+  color: var(--color-ui-studio-ink-3);
+  opacity: var(--opacity-ui-studio-seen);
+}
+
+/* A choice of a few, side by side, each as wide as the widest. */
+.st-segments {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  gap: var(--spacing-ui-studio-gap-tight);
+  padding: var(--spacing-ui-studio-gap-tight);
+  border-radius: var(--radius-md);
+  background: var(--color-ui-studio-sunk);
+}
+
+.st-segment {
+  height: var(--spacing-ui-studio-small);
+  padding: var(--spacing-none) var(--spacing-md);
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-ui-studio-ink-2);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: var(--motion-ui-studio-fast) var(--ease-ui-studio-ease);
+  transition-property: background-color, color;
+}
+
+.st-segment:hover {
+  color: var(--color-ui-studio-ink);
+}
+
+.st-segment[aria-checked="true"] {
+  background: var(--color-ui-studio-segment);
+  color: var(--color-ui-studio-ink);
+  font-weight: var(--font-weight-ui-studio-name);
+  box-shadow: var(--shadow-ui-studio-segment);
+}
+
+.st-switch {
+  position: relative;
+  flex: none;
+  width: var(--spacing-ui-studio-switch);
+  height: calc(var(--spacing-ui-studio-switch-knob) + 2 * var(--spacing-ui-studio-gap-tight));
+  padding: var(--spacing-none);
+  border: none;
+  border-radius: var(--radius-full);
+  background: var(--color-ui-studio-line-firm);
+  cursor: pointer;
+  transition: background-color var(--motion-ui-studio-mid) var(--ease-ui-studio-ease);
+}
+
+.st-switch:hover {
+  background: var(--color-ui-studio-track-over);
+}
+
+.st-switch::after {
+  content: "";
+  position: absolute;
+  top: var(--spacing-ui-studio-gap-tight);
+  left: var(--spacing-ui-studio-gap-tight);
+  width: var(--spacing-ui-studio-switch-knob);
+  height: var(--spacing-ui-studio-switch-knob);
+  border-radius: var(--radius-full);
+  background: var(--color-ui-studio-knob);
+  box-shadow: var(--shadow-ui-studio-knob);
+  transition: var(--motion-ui-studio-mid) var(--ease-ui-studio-ease);
+  transition-property: transform, width;
+}
+
+.st-switch[aria-checked="true"] {
+  background: var(--color-ui-studio-brand);
+}
+
+.st-switch[aria-checked="true"]:hover {
+  background: var(--color-ui-studio-brand-hover);
+}
+
+.st-switch[aria-checked="true"]::after {
+  transform: translateX(calc(var(--spacing-ui-studio-switch) - var(--spacing-ui-studio-switch-knob) - 2 * var(--spacing-ui-studio-gap-tight)));
+}

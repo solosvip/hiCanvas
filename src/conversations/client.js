@@ -1,8 +1,10 @@
 import { appError } from '../app-language.js'
 import { serviceJson } from '../local-service.js'
 
-let conversationId = null
+let conversationId = null, conversationName = null
 export function currentConversationId() { return conversationId }
+// The open board's name as it was when it was opened.
+export function currentConversationName() { return conversationName }
 export function conversationUrl(id) { return `/?conversation=${encodeURIComponent(id)}` }
 export function canvasApiUrl(path) {
   if (!conversationId) throw appError('boardNotLoaded')
@@ -28,6 +30,7 @@ export async function initializeConversation() {
   }
   const { conversation } = await conversationApi('/api/conversations/open', 'POST', { conversationId: id })
   conversationId = conversation.id
+  conversationName = conversation.title
   history.replaceState(null, '', conversationUrl(conversationId))
   document.title = `${conversation.title} · hiCanvas`
   try { localStorage.setItem('hicanvas:last-conversation', conversationId) } catch { /* URL 仍可恢复。 */ }

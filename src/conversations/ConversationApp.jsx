@@ -11,7 +11,8 @@ import { askServiceIn } from '../service-language.js'
 // The board opens in hiCanvas's own editor (#587). What the address asks of this opening is read before
 // the board's address replaces the page's, which drops `?ui=` and `?lang=` (opening.js).
 const NewEditor = lazy(() => import('../new-editor/NewEditor.jsx'))
-const openWith = openingOptions({ search: window.location.search })
+const windowStorage = () => { try { return window.sessionStorage } catch { return null } }
+const openWith = openingOptions({ search: window.location.search, storage: windowStorage() })
 // In the 界面语言 the editor will open in (#540): what is shown before a board is, and the home page when
 // there is none (#541). The local service answers it in that language too (#544): why it turns a request
 // down, the first board's name.

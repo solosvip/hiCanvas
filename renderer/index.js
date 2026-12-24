@@ -27,5 +27,8 @@ export { readTextHtml } from './text-schema.js'
 export { measureFrameTitle } from './frame-title-measure.js'
 export { preflightCanvasExport, renderCanvasExport, CANVAS_EXPORT_LIMITS } from './export.js'
 export { readGeneratedPage, captureGeneratedPage } from './export-page.js'
+// holdSmallPicture(address, points) → { file, letGo() }: `file` (an atom) holds the address of a small copy to draw a
+// picture from in the interface, nothing until there is one (#947).
+export { holdSmallPicture } from './picture-copies.js'
 // mountSlidePage(element, {store,id,title?,onUnhandledClick?,loading?}) draws one page of a slide set for its show (#447).
 export { mountSlidePage } from './slide-page.js'

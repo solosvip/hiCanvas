@@ -443,6 +443,25 @@ colors:
   ui-studio-tip-ink-dark: "#18202c"
   ui-studio-tip-ink-2: "#ffffffa8"
   ui-studio-tip-ink-2-dark: "#18202ca8"
+  ui-studio-sunk: "#f5f6f8"
+  ui-studio-sunk-dark: "#272c34"
+  ui-studio-veil: "#0f172533"
+  ui-studio-veil-dark: "#00000080"
+  ui-studio-red-ink: "#b22f1c"
+  ui-studio-red-ink-dark: "#ff9682"
+  ui-studio-red-soft: "#d13b2514"
+  ui-studio-red-soft-dark: "#e2553d2b"
+  ui-studio-red-hover: "#d13b252b"
+  ui-studio-red-hover-dark: "#e2553d47"
+  ui-studio-warn: "#9a6200"
+  ui-studio-warn-dark: "#e6b04a"
+  ui-studio-warn-soft: "#e6a11a24"
+  ui-studio-warn-soft-dark: "#e6a11a29"
+  ui-studio-segment: "#ffffff"
+  ui-studio-segment-dark: "#3a424e"
+  ui-studio-knob: "#ffffff"
+  ui-studio-track-over: "#1a263842"
+  ui-studio-track-over-dark: "#ffffff45"
 typography:
   control:
     fontFamily: Arial
@@ -634,6 +653,36 @@ typography:
     fontWeight: 400
     lineHeight: 16px
     letterSpacing: 0.04em
+  ui-studio-title:
+    fontFamily: '"hiCanvas CJK", -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", sans-serif'
+    fontSize: 14px
+    fontWeight: 600
+    lineHeight: 20px
+  ui-studio-window:
+    fontFamily: '"hiCanvas CJK", -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", sans-serif'
+    fontSize: 15px
+    fontWeight: 600
+    lineHeight: 22px
+  ui-studio-name:
+    fontFamily: '"hiCanvas CJK", -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", sans-serif'
+    fontSize: 13px
+    fontWeight: 500
+    lineHeight: 20px
+  ui-studio-note:
+    fontFamily: '"hiCanvas CJK", -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", sans-serif'
+    fontSize: 12px
+    fontWeight: 400
+    lineHeight: 18px
+  ui-studio-read:
+    fontFamily: '"hiCanvas CJK", -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", sans-serif'
+    fontSize: 13px
+    fontWeight: 400
+    lineHeight: 22px
+  ui-studio-dots:
+    fontFamily: '-apple-system, system-ui, sans-serif'
+    fontSize: 13px
+    fontWeight: 400
+    lineHeight: 20px
 spacing:
   control-edge: 2px
   control-pad-y: 1px
@@ -1058,6 +1107,39 @@ spacing:
   ui-studio-nib-l: 9px
   ui-studio-nib-xl: 13px
   ui-studio-rise: 6px
+  ui-studio-gap-card: 14px
+  ui-studio-gap-part: 20px
+  ui-studio-gap-far: 40px
+  ui-studio-gap-none: 48px
+  ui-studio-head: 56px
+  ui-studio-logo: 24px
+  ui-studio-title-most: 232px
+  ui-studio-title-edit-most: 300px
+  ui-studio-menu-list: 300px
+  ui-studio-look-wide: 52px
+  ui-studio-look-tall: 36px
+  ui-studio-window-small: 420px
+  ui-studio-window-settings: 720px
+  ui-studio-window-boards: 882px
+  ui-studio-window-library: 964px
+  ui-studio-window-keys: 1080px
+  ui-studio-window-most: 880px
+  ui-studio-settings-tabs: 168px
+  ui-studio-settings-tall: 560px
+  ui-studio-setting: 52px
+  ui-studio-label: 76px
+  ui-studio-card-library: 168px
+  ui-studio-card-library-tall: 208px
+  ui-studio-card-board: 232px
+  ui-studio-card-board-tall: 152px
+  ui-studio-card-keys: 216px
+  ui-studio-key: 22px
+  ui-studio-switch: 34px
+  ui-studio-switch-knob: 16px
+  ui-studio-knob-held: 4px
+  ui-studio-spin: 14px
+  ui-studio-spin-line: 1.5px
+  ui-studio-rise-far: 12px
 rounded:
   text-highlight: 2px
   toast: 9px
@@ -1105,6 +1187,7 @@ rounded:
   settings-tag: 5px
   ui-studio-tool: 10px
   ui-studio-menu: 14px
+  ui-studio-window: 20px
 motion:
   toast-in: 200ms
   ui-tooltip-delay: 700ms
@@ -1122,6 +1205,7 @@ motion:
   ui-studio-mid: 200ms
   ui-studio-slow: 320ms
   ui-studio-at-once: 1ms
+  ui-studio-turn: 720ms
 opacity:
   ui-sending: 0.65
   control-spin-hidden: 0
@@ -1151,6 +1235,8 @@ layer:
   ui-studio-dock: 20
   ui-studio-list: 40
   ui-studio-menu: 70
+  ui-studio-top: 30
+  ui-studio-window: 60
 shadow:
   ui-studio-float: "0 0 0 1px #1a263814, 0 2px 6px #1a26380d, 0 14px 36px -8px #1a263829"
   ui-studio-float-dark: "0 0 0 1px #ffffff17, 0 14px 40px -8px #000000b3"
@@ -1163,6 +1249,22 @@ shadow:
   ui-studio-ring-dark: "0 0 0 2px #1e2228, 0 0 0 4px #2d70e4"
   ui-studio-chosen: "0 0 0 3px #ffffff, 0 0 0 5px #1f66e0"
   ui-studio-chosen-dark: "0 0 0 3px #1e2228, 0 0 0 5px #2d70e4"
+  ui-studio-window: "0 0 0 1px #1a263814, 0 24px 72px -12px #1a26384d"
+  ui-studio-window-dark: "0 0 0 1px #ffffff1c, 0 24px 80px -12px #000000d9"
+  ui-studio-rim: "0 0 0 1px #1a26382b"
+  ui-studio-rim-dark: "0 0 0 1px #ffffff2e"
+  ui-studio-in: "inset 0 0 0 1px #1a263817"
+  ui-studio-in-dark: "inset 0 0 0 1px #ffffff17"
+  ui-studio-in-firm: "inset 0 0 0 1px #1a26382b"
+  ui-studio-in-firm-dark: "inset 0 0 0 1px #ffffff2e"
+  ui-studio-on: "inset 0 0 0 1.5px #1f66e0"
+  ui-studio-on-dark: "inset 0 0 0 1.5px #2d70e4"
+  ui-studio-none: "inset 0 0 0 1px #00000000"
+  ui-studio-lift: "0 0 0 1px #1a26382b, 0 8px 24px -8px #1a263838"
+  ui-studio-lift-dark: "0 0 0 1px #ffffff2e, 0 8px 24px -8px #1a263838"
+  ui-studio-segment: "0 0 0 1px #1a263817, 0 1px 2px #1a263817"
+  ui-studio-segment-dark: "0 0 0 1px #ffffff17, 0 1px 2px #ffffff17"
+  ui-studio-knob: "0 1px 3px #00000040"
 easing:
   ui-studio-ease: cubic-bezier(0.2,0,0,1)
 scale:
@@ -1172,6 +1274,10 @@ scale:
   ui-studio-chosen-held: 0.74
   ui-studio-pop: 0.97
   ui-studio-saturate: 1.4
+  ui-studio-look: 0.89
+  ui-studio-picture-over: 1.03
+  ui-studio-picture-held: 0.985
+  ui-studio-window: 0.985
 components:
   toolbar-handle:
     width: 28px

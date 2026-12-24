@@ -5,7 +5,6 @@ import { DropdownMenu } from 'radix-ui'
 import { Map as MapIcon } from 'lucide-react'
 import { canvasShortcutFor } from '../../engine/index.js'
 import { Menu } from '../kit/index.js'
-import { useRemembered } from '../remembered.js'
 import { viewRows, zoomPercent } from '../view-rows.js'
 import { useStudioText } from './language.js'
 import { Button, caret, keyText } from './parts.js'
@@ -13,17 +12,15 @@ import { Button, caret, keyText } from './parts.js'
 // Zooming in and out keeps the menu open, to go on.
 const stays = new Set(['zoom-in', 'zoom-out'])
 
-// What concerns the whole view, at the bottom left: the small map and the zoom. The map is open or
-// not as last left, here or in the default interface.
-export function Strip({ interaction, navigate, attachMinimap, raised, onError }) {
+// What concerns the whole view, at the bottom left: the small map, up or not (`map`: { open, turn }),
+// and the zoom.
+export function Strip({ interaction, navigate, attachMinimap, map, raised, onError }) {
   const text = useStudioText()
-  const [folded, setFolded] = useRemembered('minimap', true)
   return h(Fragment, null,
-    !folded && h(Minimap, { interaction, attachMinimap, raised, label: text.map, onError }),
+    map.open && h(Minimap, { interaction, attachMinimap, raised, label: text.map, onError }),
     h('div', { className: 'st-strip st-glass', 'data-raised': raised || undefined, role: 'group', 'aria-label': text.zoom },
       h(Button, {
-        icon: MapIcon, label: text.minimap, size: 'small', quiet: true, on: !folded, 'data-testid': 'minimap.toggle-button',
-        onClick: () => setFolded(!folded),
+        icon: MapIcon, label: text.minimap, size: 'small', quiet: true, on: map.open, 'data-testid': 'minimap.toggle-button', onClick: map.turn,
       }),
       h(Zoom, { interaction, navigate, onError })))
 }

@@ -35,7 +35,7 @@ export default function NewEditor({ minimalUi = false, studioUi = false, preview
     const place = host.current, around = { notices: notices.current, toasts: toasts.current, dropArea: area.current }
     const mount = async () => mountNewEditor(place, {
       channel: createCanvasChannel(), actor: editorActor(boardId, tabStorage()), boardId, signal: abandoned.signal,
-      ...around, minimalUi, mountStudio: studioUi ? (await import('./studio.js')).mountStudioUi : null, previewLanguage,
+      ...around, minimalUi, mountStudio: studioUi ? (await import('./studio.js')).mountStudio : null, previewLanguage,
       onStatus: next => { if (!abandoned.signal.aborted) setStatus(next) },
       onLanguage: next => { if (!abandoned.signal.aborted) setLanguage(next) },
     })

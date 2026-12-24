@@ -17,14 +17,17 @@ export function glyph(icon, size = 18, rest) {
 // The marks of a key as the studio writes them, close together, the minus as a minus sign.
 export const keyText = shortcut => shortcutKeys(shortcut).join('').replace('-', '−')
 
-// A button with an icon or words; its name (and key) in a hint over it.
-export const Button = forwardRef(function Button({ icon, label, keys, side = 'top', tip = true, size, quiet, on, children, className, ...rest }, ref) {
+// A button with an icon or words; its name (and key) in a hint over it. `tone`: brand for what a window is for, line for
+// what stands beside it, danger for what takes something away; `busy` while what it does is being done.
+export const Button = forwardRef(function Button({
+  icon, label, keys, side = 'top', tip = true, size, tone, quiet, on, busy, children, className, ...rest
+}, ref) {
   const worded = children != null && children !== false
   const button = h('button', {
     type: 'button', draggable: false, ...rest, ref, className: className ? `st-btn ${className}` : 'st-btn', 'aria-label': rest['aria-label'] ?? label,
-    'data-words': worded || undefined, 'data-size': size, 'data-quiet': quiet || undefined,
+    'data-words': worded || undefined, 'data-size': size, 'data-tone': tone, 'data-quiet': quiet || undefined, 'aria-busy': busy || undefined,
     ...(on !== undefined && { 'aria-pressed': Boolean(on) }),
-  }, icon && glyph(icon, size === 'small' ? 16 : 18), children)
+  }, busy ? h('span', { className: 'st-spin', 'aria-hidden': true }) : icon && glyph(icon, size === 'small' ? 16 : 18), children)
   if (!tip) return button
   return h(Tooltip, { content: h(Fragment, null, label, keys && h('span', { className: 'st-tip-keys' }, keys)), side }, button)
 })

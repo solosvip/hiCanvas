@@ -96,6 +96,12 @@ export function holdCopy(source, size, ahead = false) {
     else copy.timer = globalThis.setTimeout(() => { copies.delete(size); forget(copy) }, keep)
   } }
 }
+// A picture shown small in the interface, `points` across on the screen: a board among the others, a result (#947). Its
+// own file where there can be no copy.
+export function holdSmallPicture(source, points) {
+  if (!canCopy() || !readable(source)) return { file: atom('small picture', source), letGo() {} }
+  return holdCopy(source, sizeFor(points * globalThis.devicePixelRatio))
+}
 // Wanted now: looked for here, past the line, and only when there is none has the worker to make it. While the cache
 // is late to say so the worker is asked, and the picture drawn from its own file; what then comes is still used, as
 // long as the worker has not begun.

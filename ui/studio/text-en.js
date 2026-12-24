@@ -3,6 +3,7 @@ import { uiTextEn } from '../text-en.js'
 // The English of the studio's words (text.js): what the default interface calls each thing
 // (ui/text-en.js).
 const { tools, stylePanel, navigation, toolbar, preferences, imageToolbar } = uiTextEn
+const themes = Object.freeze({ light: 'Light', dark: 'Dark', system: 'System' })
 
 export const studioTextEn = Object.freeze({
   dock: toolbar.name,
@@ -26,4 +27,55 @@ export const studioTextEn = Object.freeze({
     'reset-zoom': navigation.actions['reset-zoom'], 'fit-all': navigation.actions['fit-all'], 'fit-selection': navigation.actions['fit-selection'],
   }),
   showTools: preferences.leaveFocus,
+  close: 'Close',
+  menu: Object.freeze({
+    name: 'hiCanvas menu', boards: 'All Boards', create: 'New Board', library: 'Image Results', models: 'Image Models', edit: 'Edit', view: 'View',
+    theme: 'Appearance', settings: 'Preferences', shortcuts: 'Keyboard Shortcuts', duplicate: 'Duplicate', all: 'Select All', grid: 'Show Grid',
+    snapMode: 'Snap to Objects', themes,
+  }),
+  boards: Object.freeze({
+    title: 'All Boards', unnamed: 'Board', rename: 'Rename Board', renameShort: 'Rename', switch: 'Switch Board', recent: 'Recent boards', all: 'Show All',
+    create: 'New Board', here: 'Open now', count: n => n ? `${n} ${n === 1 ? 'item' : 'items'}` : 'Empty', cancel: 'Cancel', remove: 'Delete',
+    removeTitle: name => `Delete “${name}”?`,
+    removeHint: 'It leaves the list, an AI connected to it can no longer read or change it, and image requests not sent yet are stopped. '
+      + 'Your work files on this computer are kept.',
+  }),
+  ago: Object.freeze({
+    now: 'Just now', minutes: n => `${n} min ago`, hours: n => `${n} hr ago`, yesterday: 'Yesterday', days: n => `${n} days ago`,
+    date: (year, month, day) => new Date(year, month - 1, day).toLocaleDateString('en', { year: 'numeric', month: 'short', day: 'numeric' }),
+  }),
+  library: Object.freeze({
+    title: 'Image Results', put: 'Place on Board', download: 'Download', none: 'No images yet', noneHint: 'Every image generated on this board is kept here',
+  }),
+  settings: Object.freeze({
+    title: 'Settings', general: 'General', models: 'Models', connection: 'AI Access',
+    theme: 'Appearance', themeNote: 'System follows your computer', themes,
+    language: 'Language', languageNote: 'What menus, buttons and hints are written in',
+    wheel: 'Scroll wheel', wheelNote: 'With a mouse, zooming with the wheel is handier',
+    wheels: Object.freeze({ auto: 'Auto', trackpad: 'Pan', mouse: 'Zoom' }),
+    snap: 'Snap to Objects', snapNote: 'While you drag, edges and centers of other objects attract',
+    grid: 'Show Grid', gridNote: 'Dots across the board', motion: 'Less Motion', motionNote: 'Panels and views change without sliding',
+    use: 'Use', using: 'In use', noKey: 'No key', edit: 'Edit', drop: 'Delete Model', dropShort: 'Delete',
+    dropHint: 'Its settings and key are deleted; images already generated are kept',
+    none: 'No models yet. Once you add one, AI image frames can generate and edit images.',
+    modelsFoot: 'Keys stay on this computer. Nothing here calls an image service.',
+    add: 'Add Model', cancel: 'Cancel', save: 'Save', name: 'Name', nameHint: 'For example: Work model', protocol: 'API format',
+    protocols: Object.freeze({ 'openai-images': 'OpenAI Images', gemini: 'Gemini' }), address: 'Address', addressHint: 'https://',
+    addressNotes: Object.freeze({
+      'openai-images': 'Usually ends in /v1; the rest is added for you', gemini: 'Usually ends in /v1beta; the rest is added for you',
+    }),
+    model: 'Model ID', modelHint: 'The ID your provider gives', key: 'API key', keyHint: 'Paste the key; a local service may need none',
+    keyKept: 'Saved; leave empty to keep it', clear: 'Clear key',
+  }),
+  connection: Object.freeze({
+    help: 'Copy the setup instruction and send it to the AI in Rex or another client. It reads the notes on this computer, connects to your boards '
+      + 'and checks that it works.',
+    states: Object.freeze({
+      installed: 'Skill in place', conflict: 'The skill you changed was kept, not updated', checking: 'Checking the skill…', missing: 'Skill not in place yet',
+      error: 'Couldn’t check the skill',
+    }),
+    copy: 'Copy Setup Instruction', change: 'Change Folder', choose: 'Choose Folder',
+    desktopOnly: 'The setup instruction can be copied in the hiCanvas desktop app.',
+    foot: 'The skill updates with the app; if its folder can’t be found, you choose one. The AI uses the app’s own runtime, so there is no Node to install.',
+  }),
 })

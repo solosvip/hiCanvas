@@ -11,16 +11,18 @@ import { usePortalContainer } from './portal.js'
 // (#459); the close button keeps the old one's test id. A short dialog of a few fields draws no line
 // under its title (`line: false`, as the old 编辑链接's), its buttons in a `footer` row at the
 // bottom right; where the focus goes on opening and closing is the dialog's to say
-// (`onOpenAutoFocus`, `onCloseAutoFocus`, as Radix's).
+// (`onOpenAutoFocus`, `onCloseAutoFocus`, as Radix's), and whether an Escape is its own or that of
+// something in it (`onEscapeKeyDown`, as Radix's: heard first, prevented it stays open).
 export function Dialog({
-  open, onOpenChange, title, closeLabel, className, bodyClassName, scrolls = false, line = true, footer, onOpenAutoFocus, onCloseAutoFocus, children,
+  open, onOpenChange, title, closeLabel, className, bodyClassName, scrolls = false, line = true, footer,
+  onOpenAutoFocus, onCloseAutoFocus, onEscapeKeyDown, children,
 }) {
   const container = usePortalContainer()
   const names = ['ui-dialog', !line && 'ui-dialog-lineless', className].filter(Boolean).join(' ')
   return h(D.Root, { open, onOpenChange },
     h(D.Portal, { container },
       h(D.Overlay, { className: 'ui-dialog-overlay' },
-        h(D.Content, { className: names, 'aria-describedby': undefined, onOpenAutoFocus, onCloseAutoFocus },
+        h(D.Content, { className: names, 'aria-describedby': undefined, onOpenAutoFocus, onCloseAutoFocus, onEscapeKeyDown },
           h('div', { className: 'ui-dialog-header' },
             h(D.Title, { className: 'ui-dialog-title' }, title),
             h(D.Close, { className: 'ui-button', 'aria-label': closeLabel, 'data-testid': 'dialog.close' }, h(Icon, { icon: X, small: true }))),
