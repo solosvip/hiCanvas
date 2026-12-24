@@ -78,6 +78,7 @@ export const studioTextEn = Object.freeze({
     desktopOnly: 'The setup instruction can be copied in the hiCanvas desktop app.',
     foot: 'The skill updates with the app; if its folder can’t be found, you choose one. The AI uses the app’s own runtime, so there is no Node to install.',
   }),
+  create: Object.freeze({ label: 'New Here', text: 'Text', picture: 'Add Pictures', ai: 'AI Image', frame: 'Frame', note: 'Note' }),
   boardMenu: Object.freeze({
     order: 'Order', front: 'Bring to Front', forward: 'Bring Forward', backward: 'Send Backward', back: 'Send to Back', arrange: uiTextEn.contextMenu.arrange,
     lock: 'Lock', unlock: 'Unlock', copyImage: 'Copy as Image', copySvg: 'Copy as SVG',

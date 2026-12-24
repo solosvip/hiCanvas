@@ -70,6 +70,7 @@ export const studioText = Object.freeze({
     foot: '技能跟着应用更新；找不到该放哪时由你选。AI 用应用自带的运行环境，不用另装 Node。',
   }),
   // The right-click menu (#949), where its words are not the default menu's.
+  create: Object.freeze({ label: '在这里新建', text: '文字', picture: '放图片', ai: 'AI 图片', frame: '画框', note: '便签' }),
   boardMenu: Object.freeze({
     order: '上下顺序', front: '移到最上', forward: '上移一层', backward: '下移一层', back: '移到最下', arrange: uiText.contextMenu.arrange,
     lock: '锁定', unlock: '解锁', copyImage: '复制为图片', copySvg: '复制为 SVG',

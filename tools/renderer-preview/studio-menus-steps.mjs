@@ -1,6 +1,7 @@
 // The parts of the studio interface's check (./studio-check.mjs) for what comes up over the board (#949): the menu of a
-// right press, row by row, the window a link is written in, and the notices. Each on a board of its own
-// (./host-window.mjs). The clipboard the rows write and read is one in the page, never the computer's.
+// right press, row by row, the window a link is written in, the menu of a double press on nothing, and the notices.
+// Each on a board of its own (./host-window.mjs). The clipboard the rows write and read is one in the page, never the
+// computer's.
 import assert from 'node:assert/strict'
 import { hands } from './studio-hands.mjs'
 
@@ -197,6 +198,82 @@ async function rightOutPart(it, report) {
   await it.until(camera, now => now.x !== moved.x, '看全部内容')
 }
 
+// The menu of a double press on nothing: what it offers, and each thing made where the press was.
+async function createPart(it, report) {
+  await ready(it)
+  const { press, shut, picture } = menus(it)
+  const { key, shapes, there } = hands(it)
+  const list = '[data-testid="create-menu"]', where = [900, 500]
+  const twice = async ([x, y] = where) => {
+    it.page.sendInputEvent({ type: 'mouseMove', x, y })
+    for (const type of ['mouseDown', 'mouseUp', 'mouseDown', 'mouseUp']) it.page.sendInputEvent({ type, x, y, button: 'left', clickCount: 1 })
+    await it.settle()
+    await there(list)
+  }
+  const made = async (kind, what) => {
+    const before = new Set((await shapes()).map(shape => shape.id))
+    await twice()
+    await press(`[data-testid="create-menu.${kind}"]`)
+    await shut()
+    return async () => (await it.until(async () => (await shapes()).filter(shape => !before.has(shape.id)), found => found.length === 1, what))[0]
+  }
+  const centred = (shape, w, h, what) =>
+    assert.ok(Math.abs(shape.x + w / 2 - where[0]) <= 1 && Math.abs(shape.y + h / 2 - where[1]) <= 1, `${what} 在按下的那一点 ${shape.x},${shape.y}`)
+
+  await twice()
+  report.create = await it.run(`[...document.querySelectorAll('${list} .ui-menu-label')].map(e => e.textContent)`)
+  assert.deepEqual(report.create, ['文字', '放图片', 'AI 图片', '画框', '便签', '粘贴'])
+  assert.equal(await it.run(`document.querySelector('${list} .st-menu-title').textContent`), '在这里新建')
+  assert.equal((await shapes()).length, 3, '弹菜单时没有先打出字')
+  await picture('create-menu')
+  key('Escape')
+  await shut()
+
+  // 便签 and 文字 are typed in at once; Escape leaves the words.
+  for (const [kind, type] of [['note', 'note'], ['text', 'text']]) {
+    const get = await made(kind, type)
+    await there('[contenteditable="true"]')
+    it.page.insertText('合成')
+    await it.settle()
+    key('Escape')
+    await there('[contenteditable="true"]', 0)
+    const shape = await get()
+    assert.equal(shape.type, type)
+  }
+  it.undo()
+  it.undo()
+  await it.until(shapes, all => all.length === 3, '撤销便签和文字')
+
+  const frame = await (await made('frame', '画框'))()
+  assert.equal(frame.type, 'frame')
+  centred(frame, frame.props.w, frame.props.h, '画框')
+  it.undo()
+  await it.until(shapes, all => all.length === 3, '撤销画框')
+  const holder = await (await made('ai-image', 'AI 图片框'))()
+  assert.ok(holder.meta.cowartAiImageHolder, 'AI 图片框')
+  centred(holder, holder.props.w, holder.props.h, 'AI 图片框')
+  it.undo()
+  await it.until(shapes, all => all.length === 3, '撤销 AI 图片框')
+
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')
+  it.playwright.on('filechooser', chooser => chooser.setFiles({ name: '合成.png', mimeType: 'image/png', buffer: png }))
+  const image = await (await made('picture', '放图片'))()
+  assert.equal(image.type, 'image')
+  centred(image, image.props.w, image.props.h, '图片')
+
+  // By the keys: the menu is up, down twice from its first row is AI 图片.
+  it.press([60, 700])
+  await it.settle()
+  await twice([700, 650])
+  key('Down')
+  key('Down')
+  key('Down')
+  await it.until(() => it.run('document.activeElement?.getAttribute("data-testid")'), id => id === 'create-menu.ai-image', '键盘走到 AI 图片')
+  key('Return')
+  await shut()
+  await it.until(shapes, all => all.some(shape => shape.meta.cowartAiImageHolder), '键盘放下 AI 图片框')
+}
+
 // The short notices over the dock, the long one of what is not saved, and both over an open window.
 async function noticesPart(it, report) {
   await ready(it)
@@ -248,5 +325,5 @@ async function noticesPart(it, report) {
 }
 
 export const studioMenuParts = Object.freeze({
-  right: { steps: rightPart }, 'right-out': { steps: rightOutPart }, notices: { steps: noticesPart },
+  right: { steps: rightPart }, 'right-out': { steps: rightOutPart }, create: { steps: createPart }, notices: { steps: noticesPart },
 })
