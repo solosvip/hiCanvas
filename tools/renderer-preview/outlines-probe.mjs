@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
+import { untilDrawn } from './wait-ready.mjs'
 
 // Native input on the board of outlines, and its canvas of lines and handles read
 // back. Every number the checks compare with is a pixel of the legacy overlay
@@ -10,12 +11,13 @@ import { setTimeout as delay } from 'node:timers/promises'
 // read 2026-12-16 (the user took its drawing that day, #623). SHARED is one of them:
 // lines that lie on each other in one path add up there, so the edge two touching
 // objects share is full where one line is LINE.
-// The cloud's Linux machines draw as the legacy canvas did (Skia, #893): lines on each other add nothing there, and round
-// edges are a little softer or harder. Its pixels, each under the name of its row, are in outlines-on-linux.json, read
-// 2026-12-23; a place not written there is as on the Mac. After a merge the same checks run on a Mac too.
+// The cloud's Linux machines draw this canvas with the processor (#918), and a few pixels come out otherwise: round and
+// slanting edges are a little softer or harder, and lines that lie on each other in one path add nothing there. Where that
+// changes a reading, here() gives Linux's own, and outlines-on-linux.json the pixels of a row, under its name: read
+// 2026-12-23, only those outside the row's tolerance. After a merge the same checks run on a Mac too.
 const linux = process.platform === 'linux'
 export const here = (onMac, onLinux) => linux ? onLinux : onMac
-export const LINE = 191, LINE_AND_BOX = here(239, LINE), SHARED = here(255, LINE)
+export const LINE = 191, LINE_AND_BOX = 239, SHARED = here(255, LINE)
 const ownRows = linux ? JSON.parse(readFileSync(new URL('./outlines-on-linux.json', import.meta.url), 'utf8')) : {}
 
 // 'offset:red,green,blue,alpha', a run of alike ones as 'first-last': pixel → colour.
@@ -113,7 +115,7 @@ export function createOutlinesProbe(target, output) {
   async function load(name, theme = 'light') {
     const url = new URL(contents.getURL()); url.search = `?gallery=outlines&outlinesCase=${name}&theme=${theme}&edgeScrolling=0&reduceMotion=1`
     await target.loadURL(url.href)
-    for (const end = Date.now() + 15000; ;) { const value = await state(); if (value?.error) throw new Error(value.error); if (value?.ready) break; check(Date.now() < end, `${name} 未就绪`); await delay(20) }
+    await untilDrawn(evaluate)
     await evaluate("document.head.append(Object.assign(document.createElement('style'),{textContent:'body > :not(#canvas):not([data-outlines-keep]){visibility:hidden}'}));document.querySelector('#canvas').focus();void 0"); await reset()
   }
   async function shot(name) {

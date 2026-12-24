@@ -11,6 +11,7 @@ import { boardReferences, changedFields, countDifference, movableShapes, recordC
 import { report } from './data-compat/report.mjs'
 import { makeSyntheticData, secrets } from './data-compat/synthetic.mjs'
 import { savedAfter, thrownAt } from './data-compat/webkit.mjs'
+import { withoutWaiting } from './virtual-time.mjs'
 
 const scratchOf = async t => {
   const scratch = new URL('../.scratch/', import.meta.url).pathname
@@ -90,13 +91,13 @@ test('能不能用方向键挪动：看记录，锁定的和装在锁定画框�
   assert.equal(movableShapes({ store }), 0)
 })
 
-test('电脑忙、存得慢时照样等到存上；一直没存上就说出来，不当成没东西可动（#857）', async () => {
+test('电脑忙、存得慢时照样等到存上；一直没存上就说出来，不当成没东西可动（#857）', async t => {
   let revision = 7
   const read = async () => revision, quick = { every: 5 }
   // Later than the two quiet seconds that used to be taken for "nothing to move".
   const slow = async () => { setTimeout(() => { revision = 8 }, 2300) }
-  assert.equal(await savedAfter(slow, read, quick), 8)
-  assert.equal(await savedAfter(async () => {}, read, { ...quick, timeout: 60 }), null)
+  assert.equal(await withoutWaiting(t, () => savedAfter(slow, read, quick)), 8)
+  assert.equal(await withoutWaiting(t, () => savedAfter(async () => {}, read, { ...quick, timeout: 60 })), null)
   const same = snapshotDifference({ store: {} }, { store: {} }), seen = { exceptions: [], consoleErrors: 0, refused: 0, crashed: false }
   const current = { ready: true, shapes: 1, drawn: 1, openWrites: same, roundTrip: { stuck: true }, seen }
   const { problems } = report({ boards: [{ n: 1, id: 'board-1', current }], oldVersion: '0.0.16', skippedOld: '测试' })

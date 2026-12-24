@@ -203,16 +203,17 @@ const record = `(() => {
   look()
 })()`
 const recorded = '(() => { const frames = window.__pictureFrames; window.__pictureFrames = null; return frames })()'
-// The copies kept from one opening to the next, each put back as `change` makes it. One the page is just replacing is
-// not there.
-const kept = (change = '({ headers, body }) => ({ headers, body })') => `(async () => {
+// The copies kept from one opening to the next, each put back as `change` makes it. Without one they are only looked at
+// and nothing is put: the page may have made one anew since it was read, and the old one would take its place (#918).
+// One the page is just replacing is not there.
+export const kept = change => `(async () => {
   const cache = await caches.open('hicanvas-picture-copies'), seen = []
   for (const request of await cache.keys()) {
     const answer = await cache.match(request)
     if (!answer) continue
     const was = { headers: Object.fromEntries(answer.headers), body: await answer.blob() }
-    const { headers, body } = (${change})(was)
-    await cache.put(request, new Response(body, { headers }))
+    const { headers, body } = ${change ? `(${change})(was)` : 'was'}
+    ${change ? 'await cache.put(request, new Response(body, { headers }))' : ''}
     seen.push({ ...headers, url: request.url, bytes: body.size ?? body.length })
   }
   return seen

@@ -48,14 +48,16 @@ export function englishWalk(driver, { name, shots, most = 40 }) {
     steps++
     await look(`${steps} ${what}`)
   }
+  const asks = way => async script => {
+    const english = inEnglish(script).replaceAll('location.reload()', reload)
+    try { return await driver[way](english) } catch (error) {
+      throw new Error(`${error.message}\n走到的脚本（换成英文后）：${english.replace(/\s+/g, ' ').slice(0, 400)}`, { cause: error })
+    }
+  }
   const walked = {
     ...driver,
-    run: async script => {
-      const english = inEnglish(script).replaceAll('location.reload()', reload)
-      try { return await driver.run(english) } catch (error) {
-        throw new Error(`${error.message}\n走到的脚本（换成英文后）：${english.replace(/\s+/g, ' ').slice(0, 400)}`, { cause: error })
-      }
-    },
+    run: asks('run'),
+    aside: asks('aside'),
     click: (x, y) => after(`点 ${Math.round(x)},${Math.round(y)}`, driver.click(x, y)),
     doubleClick: (x, y) => after(`双击 ${Math.round(x)},${Math.round(y)}`, driver.doubleClick(x, y)),
     key: (...args) => after(`键 ${args[0]}`, driver.key(...args)),

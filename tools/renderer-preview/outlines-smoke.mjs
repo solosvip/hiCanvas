@@ -1,7 +1,9 @@
 import { setTimeout as delay } from 'node:timers/promises'
 import { BOARD, createOutlinesProbe, here, LINE, LINE_AND_BOX, SHARED } from './outlines-probe.mjs'
 
-const CORNERS = here([139, 139, 139, 139], [64, 64, 96, 64]), BLUE = [49, 130, 237]
+const CORNERS = here([139, 139, 139, 139], [102, 102, 102, 102]), BLUE = [49, 130, 237]
+// An edge two objects share, one of them hovered: the Mac's is full already; on Linux the hover's own line adds to it.
+const HOVERED_SHARED = here(SHARED, LINE_AND_BOX)
 // rect (120,120) 160×100, ell (340,120) 160×100, star (560,120) 160×100.
 const RECT = [200, 170], ELL = [420, 170], STAR = [640, 170]
 
@@ -22,7 +24,7 @@ export async function outlinesSmoke(target, output, stage) {
       const still = (await metric()).LayoutCount; await move(...RECT); results.layouts = (await metric()).LayoutCount - still; check(results.layouts === 0, `${theme} 第一次画线引起 ${results.layouts} 次排版`); equal((await state()).hoveredId, 'shape:rect', `${theme} 悬停`)
       await box([120, 120, 160, 100], LINE, `${theme} 悬停方框`)
       near(await alphas([[119, 119], [280, 119], [119, 220], [280, 220]]), CORNERS, `${theme} 圆角`)
-      near([await ink()], [here(779.9, 777.9)], `${theme} 悬停的总墨量`, 2)
+      near([await ink()], [here(779.9, 782.4)], `${theme} 悬停的总墨量`, 2)
       await shows(`${theme} 悬停没有选择框`, { box: 0, handles: 0, points: 0 })
       equal((await evaluate(`(()=>{${READ};const i=(119*image.width+200)*4;return [...image.data.slice(i,i+3)]})()`)).map((value, i) => Math.abs(value - BLUE[i]) <= 1), [true, true, true], `${theme} 蓝`)
       await move(...BOARD); await blank(`${theme} 移开`)
@@ -168,7 +170,7 @@ export async function outlinesSmoke(target, output, stage) {
       await click(420, 550)
       equal((await state()).selectedIds, ['shape:line'], '选中线条')
       await move(...BOARD)
-      near([await ink(380, 500, 460, 600)], [Math.hypot(80, 30) * 1.5], '线条只有中线', 4)
+      near([await ink(380, 500, 460, 600)], [here(Math.hypot(80, 30) * 1.5, 136.2)], '线条只有中线', 4)
       await move(340, 520)
       await down(340, 520)
       equal((await drawn()).points, 2, '按住端点')
@@ -237,7 +239,7 @@ export async function outlinesSmoke(target, output, stage) {
       await reset()
       await move(905, 230)
       equal((await state()).hoveredId, 'shape:tilt', '转过的对象')
-      near([await ink(700, 100, 1120, 400)], [2 * (160 + 100) * 1.5], '转过的轮廓', 4)
+      near([await ink(700, 100, 1120, 400)], [here(2 * (160 + 100) * 1.5, 798.7)], '转过的轮廓', 4)
       await camera(.5, .5, 1)
       await move(201, 171)
       near(await across(200, 120, 0, 1, 6), [0, 0, 64, 255, 64, 0], '半个像素处不取整', 2)
@@ -281,7 +283,7 @@ export async function outlinesSmoke(target, output, stage) {
     }
 
     // Objects that touch share one line, hovered or selected: one path, where WebKit's shared edge is
-    // full (SHARED); drawn twice it would be LINE_AND_BOX. Hovered as well, it is full already.
+    // full (SHARED); drawn twice it would be LINE_AND_BOX. Hovered as well, it is as HOVERED_SHARED says.
     if (stage('外框：挨着的')) {
       await load('edges')
       await press('a', ['meta'])
@@ -290,7 +292,7 @@ export async function outlinesSmoke(target, output, stage) {
       await reset()
       await click(180, 150)
       await move(340, 150)
-      near(await across(260, 160, 1, 0), [0, SHARED, SHARED, 0], '悬停相邻的对象，共用的边不加重')
+      near(await across(260, 160, 1, 0), [0, HOVERED_SHARED, HOVERED_SHARED, 0], '悬停相邻的对象，共用的边不加重')
     }
 
     // Groups: dashes instead of a box, and one box round several.
@@ -302,11 +304,11 @@ export async function outlinesSmoke(target, output, stage) {
         const line = await alphas(Array.from({ length: 364 }, (_, i) => [108 + i, row]))
         return [line.filter((value, i) => value > 96 && !(line[i - 1] > 96)).length, line.reduce((a, b) => a + b) / 47]
       }
-      // 380 px: 47 dashes, one every 8.085 px; legacy has 909–913 of ink to a dash, WebKit on a Mac 1035 (#623), on Linux 907.
+      // 380 px: 47 dashes, one every 8.085 px; legacy has 909–913 of ink to a dash, WebKit on a Mac 1035 (#623), on Linux 971.
       for (const label of ['悬停编组', '选中编组']) {
         const [count, amount] = await dashes(99)
         check(count === 45 || count === 46, `${label}每边虚线 ${count} 段`)
-        check(Math.abs(amount * 380 / 364 - here(1035, 907)) < 12, `${label}每段墨量 ${amount}`)
+        check(Math.abs(amount * 380 / 364 - here(1035, 971)) < 12, `${label}每段墨量 ${amount}`)
         const corners = await alphas([[99, 99], [480, 99], [99, 200], [480, 200]])
         results.pixels += 4
         check(corners.every(value => value >= 60), `${label}的四个角都连着：${corners}`)

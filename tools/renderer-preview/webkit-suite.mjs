@@ -1,10 +1,13 @@
 // The checks of the shared suite table (native-suites.mjs) in WebKit (#622, ADR 0025). Run as a
 // script, it runs the suite one manifest names, with a WebKit page standing in for each window; a
-// check starts it with runWebKitSuite (webkit-process.mjs). A manifest that names none refuses to run.
+// check starts it with runWebKitSuite (webkit-process.mjs), or has its lane's program run it (webkit-lane.mjs).
+// A manifest that names none refuses to run.
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { launchWebKit, newWebKitPage } from '../webkit-page.mjs'
+import { askOutside } from '../webkit-requests.mjs'
 import { resolveEmbedUrl } from '../../model/index.js'
 import { externalSamples } from './external-samples.js'
 import { selectNativeSuite } from './native-suites.mjs'
@@ -48,18 +51,20 @@ async function openWindow(browser, { origin, contentPort, errors, blocked, guard
   }
   const providerFrames = []
   const expected = request => request.isNavigationRequest() && request.frame() === opened.playwright.mainFrame() && request.url() === audit.expectedDocument
-  await opened.context.route(() => true, route => {
+  // The preview's own, with what its page makes itself (blob:), and where it hosts content its publications and its page that
+  // frames a player (#781).
+  const hosted = `http://(?:[a-f0-9]{48}\\.localhost|${RegExp.escape(EMBED_RELAY_HOST)}):${contentPort}/`
+  const inside = [`(?:blob:)?${RegExp.escape(origin)}/`, ...contentPort ? [hosted] : []].join('|'), own = new RegExp(`^(?:${inside})`)
+  const decide = route => {
     const url = new URL(route.request().url())
-    // Its publications, and its page that frames a player (#781).
-    const named = /^[a-f0-9]{48}\.localhost$/.test(url.hostname) || url.hostname === EMBED_RELAY_HOST
-    const content = named && Number(url.port) === contentPort
     if (audit && ['http:', 'https:', 'file:', 'ws:', 'wss:'].includes(url.protocol) && !expected(route.request())) audit.requests.push(url.href)
-    if (url.origin === origin || content) return route.continue()
+    if (own.test(url.href)) return route.continue()
     const service = providerFrame(route.request(), opened.playwright)
     if (service) providerFrames.push({ service, url: url.href })
     else (audit?.blocked || blocked).push(url.href)
     return route.abort()
-  })
+  }
+  await (audit ? opened.context.route(() => true, decide) : askOutside(opened, inside, decide))
   contents.on('console-message', detail => {
     if (audit && detail.message.includes('HICANVAS_SVG_EXEC')) audit.executions.push(detail.message)
     if (detail.level === 'error') (audit?.errors || errors).push(detail.message.slice(0, 500))
@@ -87,7 +92,8 @@ async function openWindow(browser, { origin, contentPort, errors, blocked, guard
   }
 }
 
-async function run(file) {
+// `kept`: a browser that stays open, whose pages the caller closes; else one opened for this suite alone.
+export async function runSuite(file, kept) {
   // The text layout the checks compare the page with, WebKit's (#709).
   prepareNodeTextLayout({ engine: 'webkit' })
   const manifest = JSON.parse(await readFile(file, 'utf8')), origin = new URL(manifest.url).origin
@@ -97,7 +103,7 @@ async function run(file) {
   // Only the full renderer preview hosts isolated content; the interaction previews refuse to say.
   let { contentPort } = manifest
   if (!contentPort) { const health = await fetch(`${origin}/api/health`); if (health.ok) contentPort = (await health.json()).contentHost?.port }
-  const samples = [], errors = [], blocked = [], browser = await launchWebKit()
+  const samples = [], errors = [], blocked = [], browser = kept ?? await launchWebKit()
   let window = null
   try {
     await runNativeSuite(suite, {
@@ -111,12 +117,14 @@ async function run(file) {
     return 0
   } catch (error) {
     await writeFile(manifest.result, JSON.stringify({ error: error.stack, samples, errors, blocked }, null, 2))
-    const picture = window && !window.isDestroyed() ? window.webContents.capturePage() : Promise.reject()
-    await picture.then(image => writeFile(join(manifest.output, 'failure.png'), image.toPNG())).catch(() => {})
     console.error(error)
+    // A page that answers nothing any more gives no picture either: it is not waited for until the check's time is up.
+    const picture = window && !window.isDestroyed() ? window.webContents.capturePage() : Promise.reject()
+    const kept = picture.then(image => writeFile(join(manifest.output, 'failure.png'), image.toPNG())).catch(() => {})
+    await Promise.race([kept, delay(10000)])
     return 1
-  } finally { await browser.close() }
+  } finally { if (!kept) await browser.close() }
 }
 
 // Ends at once with the result written, as Electron's app.exit does, whatever a suite left waiting.
-if (process.argv[1] === here) process.exit(await run(process.argv.at(-1)))
+if (process.argv[1] === here) process.exit(await runSuite(process.argv.at(-1)))

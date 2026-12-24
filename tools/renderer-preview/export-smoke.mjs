@@ -31,6 +31,8 @@ process.on('uncaughtException', stop); process.on('unhandledRejection', stop)
 const manifest = JSON.parse(readFileSync(process.argv.at(-1), 'utf8'))
 const root = realpathSync(resolve(dirname(fileURLToPath(import.meta.url)), '../..'))
 const scratch = join(root, '.scratch')
+// Asked of the preview alone, for it reads no board (#918); the wait around it watches the guards meanwhile.
+const isDrawn = '(()=>{const s=window.__HICANVAS_RENDERER_PREVIEW__?.readiness();if(s?.error)throw Error(s.error);return s?.ready})()'
 function inside(base, value) {
   const full = resolve(value), part = relative(base, full)
   if (!part || part === '..' || part.startsWith('..' + sep) || isAbsolute(part)) throw new Error('EXPORT_DENIED:download-path')
@@ -208,7 +210,7 @@ async function run() {
     for (const kind of manifest.cases.filter(name => name !== 'static-2x')) {
       networkCase = kind; networkPhase = 'display'; displayedTargets = new Set()
       await wc.loadURL(`${manifest.url}/?gallery=export&case=${kind}&edgeScrolling=0&reduceMotion=1`)
-      await until('window.__HICANVAS_RENDERER_PREVIEW__?.getState().ready || (()=>{const s=window.__HICANVAS_RENDERER_PREVIEW__?.getState();if(s?.error)throw Error(s.error);return false})()')
+      await until(isDrawn)
       await until('window.__HICANVAS_EXPORT_PROBE__.mediaReady()')
       await guards()
       if (kind === 'network') {
@@ -267,7 +269,7 @@ async function run() {
     if (manifest.cases.includes('static-2x')) {
       await wc.debugger.sendCommand('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 2, mobile: false })
       await wc.loadURL(`${manifest.url}/?gallery=export&case=static&edgeScrolling=0&reduceMotion=1`)
-      await until('window.__HICANVAS_RENDERER_PREVIEW__?.getState().ready')
+      await until(isDrawn)
       evidence.samples.push({ dpr: 2, result: await evaluate("window.__HICANVAS_EXPORT_PROBE__.verify('static')") })
     }
     await Promise.all(saving)

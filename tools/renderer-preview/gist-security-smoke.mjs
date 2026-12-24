@@ -151,6 +151,8 @@ export async function gistSecuritySmoke(address, output, createWindow, prepareBr
     const attack = await readChild(a, 'JSON.parse(JSON.stringify(window.__gistFixture))')
     const blockedLabels = ['parent-dom', 'parent-storage', 'top-dom', 'remove-sandbox', 'neighbor-dom', 'neighbor-storage', 'eval', 'top-navigation']
     check(blockedLabels.every(label => attack.attempts.find(row => row.label === label)?.error), '父/相邻实例隔离或eval/top沙箱反例未触发拒绝')
+    const refusedBy = label => attack.attempts.find(row => row.label === label).error
+    check(['neighbor-dom', 'neighbor-storage'].every(label => refusedBy(label) === 'SecurityError'), '没有试探到相邻的实例')
     check(attack.attempts.find(row => row.label === 'own-storage')?.result === GIST_FIXTURE_IDS[0] && !attack.executions.length && !attack.messages.length, '自己的来源不可用、恶意脚本执行或伪消息得到能力')
     await observe('parent-neighbor-and-storage-red-green', { attempts: attack.attempts.filter(row => blockedLabels.includes(row.label) || row.label === 'own-storage') })
     for (const directive of ['script-src-elem', 'script-src-attr', 'connect-src', 'frame-src', 'object-src', 'img-src', 'font-src']) check(attack.violations.some(row => row.directive === directive), 'CSP未记录拒绝：' + directive)
@@ -260,7 +262,7 @@ export async function gistSecuritySmoke(address, output, createWindow, prepareBr
     await until(async () => (await readPublication(cancelled.url)).status === 403, '取消迟到实例撤销')
     await observe('cancelled-late-registration-revoked', cancelled)
 
-    // Reports are made every two seconds here instead of every minute, by this test's response DTO alone; the
+    // Reports are made every second here instead of every minute, by this test's response DTO alone; the
     // server's own are unchanged. A report that does not get through loses nothing; when the service says it no
     // longer has a frame, the frame is loaded again by itself, one in use only when it is let go of (#854).
     let away = true, refused = 0
@@ -276,7 +278,7 @@ export async function gistSecuritySmoke(address, output, createWindow, prepareBr
       const response = await route.fetch(), status = response.status()
       await record(status)
       if (status !== 201) return route.fulfill({ response })
-      const value = await response.json(); instances[value.id] = value.revokeToken; value.leaseMs = 4000
+      const value = await response.json(); instances[value.id] = value.revokeToken; value.leaseMs = 2000
       await route.fulfill({ response, body: JSON.stringify(value) })
     })
     try {

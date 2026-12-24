@@ -1,6 +1,7 @@
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
+import { untilDrawn } from './wait-ready.mjs'
 
 const check = (value, message) => { if (!value) throw new Error(message) }
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
@@ -44,7 +45,7 @@ export async function actionsSmoke(target, output, stage) {
   const undo = () => edit(() => press('Z', [mod]))
   const reset = async () => {
     await target.loadURL(new URL('/?gallery=selection-actions&edgeScrolling=0&reduceMotion=1', target.webContents.getURL()).href)
-    await until(s => s.ready && !s.error, '初始小板'); contents.focus()
+    await untilDrawn(evaluate); contents.focus()
     await evaluate(`document.querySelector('#canvas').focus();window.__actionKeys=[];document.addEventListener('keydown',e=>
       window.__actionKeys.push({key:e.key,code:e.code,repeat:e.repeat,alt:e.altKey,targetAction:e.target?.dataset.action}),true);void 0`)
   }

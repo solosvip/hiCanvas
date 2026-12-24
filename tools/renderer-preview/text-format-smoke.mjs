@@ -5,6 +5,7 @@ import { prepareNodeTextLayout } from '../../server/text-layout.mjs'
 import { getShapeTextLayout } from '../../renderer/geometry.js'
 import { doc, formatCases, h, link, p, pasteCases, show, t } from './text-format-cases.js'
 import { formattedPastes } from './clipboard-formats.js'
+import { untilDrawn } from './wait-ready.mjs'
 
 // Nothing may open: new windows and navigations are recorded and refused.
 export async function prepareTextFormatProbe(window) {
@@ -105,7 +106,7 @@ export async function textFormatSmoke(target, output, { opened }, stage) {
     const url = new URL(contents.getURL())
     url.search = `?gallery=text-format&edgeScrolling=0&commands=${encodeURIComponent(JSON.stringify(commands))}`
     await target.loadURL(url.href)
-    await until(value => value.ready, '就绪')
+    await untilDrawn(evaluate)
     // Nothing but the board: the preview's own controls would cover its edges.
     await evaluate(`document.head.append(Object.assign(document.createElement('style'),{textContent:'body > :not(#canvas){visibility:hidden}'}))
       document.querySelector('#canvas').focus();void 0`)

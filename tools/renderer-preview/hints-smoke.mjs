@@ -1,6 +1,6 @@
 import { setTimeout as delay } from 'node:timers/promises'
 import { anchors } from './outlines-fixture.js'
-import { BOARD, createOutlinesProbe, here, LINE } from './outlines-probe.mjs'
+import { BOARD, createOutlinesProbe, LINE } from './outlines-probe.mjs'
 import { cursorName } from './cursor-name.mjs'
 
 // Handles, points and what a gesture is about to do, against pixels of the isolated
@@ -173,7 +173,7 @@ export async function hintsSmoke(target, output, stage) {
       await look(3)
       await click(400, 300)
       await move(...BOARD)
-      await strengths(1600, 1568, 0, 1, `0*29 255*14 ${here(242, 223)} 0*20`, '四倍屏便签', 12)
+      await strengths(1600, 1568, 0, 1, '0*29 255*14 242 0*20', '四倍屏便签', 12)
       await metrics(1)
     }
 
@@ -463,7 +463,7 @@ export async function hintsSmoke(target, output, stage) {
       }
       await finger(1, 340, 200)
       const added = await alphas([[421, 200], [423, 200], [424, 200], [420, 203], [420, 204]])
-      near(added, here([255, 234, LINE, 171, 0], [255, 225, LINE, 136, 0]), '新增点的圈半径 3', 12)
+      near(added, [255, 234, LINE, 171, 0], '新增点的圈半径 3', 12)
       await finger(4, 340, 270)
       near(await alphas([[299, 270], [300, 270], [301, 270], [298, 270]]), [255, 255, 255, 255], '横条', 2)
       // How far a finger takes hold (22 px, the corners a quarter of a small object inwards) and its wider

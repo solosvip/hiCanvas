@@ -4,6 +4,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { detailsReadings } from './details-fixture.js'
 import { selectionCorner } from './outlines-probe.mjs'
 import { themeBoard, themeCard, themeFrame, themePaper, themeReadings } from './theme-readings.js'
+import { untilDrawn } from './wait-ready.mjs'
 
 const rgb = hex => [1, 3, 5].map(i => Number.parseInt(hex.slice(i, i + 2), 16))
 const blend = (under, over, alpha) => under.map((value, i) => value + (over[i] - value) * alpha)
@@ -67,16 +68,19 @@ export async function themeSmoke(target, output, stage) {
   }
   async function load(query = 'theme=light') {
     const url = new URL(contents.getURL()); url.search = `?gallery=theme&edgeScrolling=0&${query}`
-    await target.loadURL(url.href); const value = await until(value => value.ready, '就绪')
+    await target.loadURL(url.href); await untilDrawn(evaluate); const value = await state()
     await evaluate("document.head.append(Object.assign(document.createElement('style'),{textContent:'body > :not(#canvas){visibility:hidden}'}));document.querySelector('#canvas').focus();void 0")
     return value
   }
   async function exported(theme, cells) {
     const data = await evaluate(`(async()=>{
-      const [{renderCanvasExport},{createThemeFixture}]=await Promise.all([import('/renderer/index.js'),import('/tools/renderer-preview/theme-fixture.js')]),{snapshot}=createThemeFixture()
+      const [{ renderCanvasExport }, { createThemeFixture }, { pictureCanvas }] = await Promise.all([
+        import('/renderer/index.js'), import('/tools/renderer-preview/theme-fixture.js'), import('/tools/renderer-preview/picture-canvas.js'),
+      ])
+      const { snapshot } = createThemeFixture()
       const ids=Object.values(snapshot.store).filter(r=>r.typeName==='shape'&&r.parentId.startsWith('page:')&&!['shape:missing-video','shape:embed'].includes(r.id)).map(r=>r.id)
       const {bytes}=await renderCanvasExport(snapshot,{theme:${JSON.stringify(theme)},background:'board',format:'png',scale:1,ids,bounds:{x:0,y:0,w:1280,h:800},document,host:document.querySelector('#canvas')})
-      const bitmap=await createImageBitmap(new Blob([bytes])),canvas=new OffscreenCanvas(1280,800),context=canvas.getContext('2d');context.drawImage(bitmap,0,0)
+      const context=await pictureCanvas(bytes,'image/png')
       const text=bytes=>{let binary='';for(let i=0;i<bytes.length;i+=32768)binary+=String.fromCharCode(...bytes.subarray(i,i+32768));return btoa(binary)}
       return {png:text(bytes),pixels:text(context.getImageData(0,0,1280,800).data)}})()`)
     shots.push(`theme-export-${theme}`); await writeFile(join(output, `theme-export-${theme}.png`), Buffer.from(data.png, 'base64'))

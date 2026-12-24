@@ -43,7 +43,7 @@ async function isolation(window, evaluate) {
   return { isolatedTitles: asked.length, titleLayouts: layouts }
 }
 
-// 50 frame titles over 5000 shapes while the camera zooms: the titles follow by their own writes (the page's guard
+// 50 frame titles among 500 shapes while the camera zooms: the titles follow by their own writes (the page's guard
 // throws if a shape is read or anything else written), and a title written alone lays out nothing outside itself.
 export async function frameTitlesFollowZoom(window) {
   const evaluate = code => window.webContents.executeJavaScript(code)

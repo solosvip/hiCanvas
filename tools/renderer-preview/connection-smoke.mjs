@@ -1,6 +1,7 @@
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
+import { untilDrawn } from './wait-ready.mjs'
 
 // All changes below originate in native mouse/key/text events. JavaScript
 // only focuses the synthetic host and reads public state/DOM geometry.
@@ -24,7 +25,7 @@ export async function connectionSmoke(target, output, stage) {
   const key = async (keyCode, modifiers = []) => { for (const type of ['keyDown','keyUp']) contents.sendInputEvent({ type, keyCode, modifiers }); await flush() }
   async function load(gallery = 'connection-editing', extra = '') {
     const url = new URL(contents.getURL()); url.search = `?gallery=${gallery}&edgeScrolling=0${extra}`
-    await target.loadURL(url.href); await until(s => s.ready, '就绪')
+    await target.loadURL(url.href); await untilDrawn(evaluate)
     await evaluate("document.querySelector('#canvas').focus();void 0")
   }
   const remember = async label => { const s = await state(); samples.push({ label, ...s }); return s }

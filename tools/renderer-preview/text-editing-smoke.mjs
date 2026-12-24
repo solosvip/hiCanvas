@@ -2,7 +2,8 @@ import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { getShapeTextLayout, createConnectionContext } from '../../renderer/geometry.js'
-import { urlWrapSmoke } from './url-wrap-smoke.mjs'
+import { urlWrapParts, urlWrapSmoke } from './url-wrap-smoke.mjs'
+import { untilDrawn } from './wait-ready.mjs'
 
 // Native input only. DOM geometry/selection and the synthetic preview's
 // public read-only state observe the result; no editor/Store mutation via JS. Each stage from a board of its own (#883).
@@ -34,7 +35,7 @@ export async function textEditingSmoke(target, output, stage) {
   const box = selector => evaluate(`(()=>{const r=document.querySelector(${JSON.stringify(selector)})?.getBoundingClientRect();return r&&{x:r.x,y:r.y,w:r.width,h:r.height}})()`)
   async function load(gallery = 'text-editing', extra = '') {
     const url = new URL(contents.getURL()); url.search = `?gallery=${gallery}&edgeScrolling=0${extra}`
-    await target.loadURL(url.href); await until(s => s.ready, '就绪')
+    await target.loadURL(url.href); await untilDrawn(evaluate)
     await evaluate("document.querySelector('#canvas').focus();void 0")
   }
   const remember = async label => {
@@ -285,9 +286,11 @@ export async function textEditingSmoke(target, output, stage) {
       await load('text-formatted')
       probes.lifecycle = await evaluate("import('/tools/renderer-preview/text-lifecycle-probe.js').then(m=>m.textLifecycleProbe())")
     }
-    if (stage('网址折行')) {
+    probes.urlWrap = {}
+    for (const [part, name] of Object.entries(urlWrapParts)) {
+      if (!stage(`网址折行：${name}`)) continue
       await load()
-      probes.urlWrap = await urlWrapSmoke(target, output)
+      probes.urlWrap[part] = await urlWrapSmoke(target, output, part)
     }
     await writeFile(join(output, 'text-editing.json'), JSON.stringify({ samples, ...probes, nativeInput: true, systemIme: false }, null, 2))
     return { cases: samples.map(sample => sample.label), lifecycle: probes.lifecycle, nativeInput: true, systemIme: false }

@@ -2,6 +2,7 @@ import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { cursorName } from './cursor-name.mjs'
+import { untilDrawn } from './wait-ready.mjs'
 
 // Real mouse and keys on boards of objects with words, and what is read back of them.
 const VIEW = { width: 1280, height: 800 }
@@ -62,7 +63,7 @@ export function createTypingProbe(target, output) {
   async function load(...commands) {
     const url = new URL(contents.getURL()); url.search = `?gallery=text-format&edgeScrolling=0&reduceMotion=1&commands=${encodeURIComponent(JSON.stringify(commands))}`
     await target.loadURL(url.href)
-    for (const end = Date.now() + 15000; ;) { const value = await state(); if (value?.error) throw new Error(value.error); if (value?.ready) break; if (Date.now() > end) throw new Error('预览未就绪'); await delay(20) }
+    await untilDrawn(evaluate)
     await evaluate("document.head.append(Object.assign(document.createElement('style'),{textContent:'body > :not(#canvas){visibility:hidden}'}));document.querySelector('#canvas').focus();void 0"); await flush()
   }
   const all = async () => { await press('a', ['meta']); if (!(await state()).selectedIds.length) throw new Error('没有选中') }

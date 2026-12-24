@@ -8,7 +8,7 @@ function contents(width) {
   let clipped = false
   return {
     async executeJavaScript(code) {
-      if (code.includes('module.beginClipPixelProbe')) return { viewport: { width: 1, height: 1 }, semiShapes: [], opaqueBoxes: [] }
+      if (code.includes('module.beginClipPixelProbe')) return { viewport: { width: 1, height: 1 }, rasters: 0, semiShapes: [], opaqueBoxes: [] }
       if (code.includes('module.endClipPixelProbe')) return true
       if (code.includes('module.setClipPixelMode')) clipped = code.includes('"clipped":true')
       if (code.includes('module.readOpaqueEdgeCandidates')) return { candidates: [], rejected: [] }

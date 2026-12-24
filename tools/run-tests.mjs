@@ -25,12 +25,14 @@ function run(list) {
     ...process.env, NODE_ENV: 'development', ...watchdog.env, HICANVAS_TEST_ENTRY_FILES: JSON.stringify(list), HICANVAS_TEST_RESULT_FILE: verdictFile,
   }
   delete env.NODE_TEST_CONTEXT // 回归测试可以创建独立运行器，不能继承当前 worker 标记。
+  delete env.HICANVAS_TESTS_AT_ONCE
   child = spawn(process.execPath, [
     '--import', resolve(root, 'tools/test-sandbox.mjs'),
     '--import', resolve(root, 'tools/test-report-preload.mjs'),
     '--import', resolve(root, 'tools/test-watchdog-preload.mjs'),
-    // As many files at once as there are cores: by itself Node leaves one idle, a quarter of a cloud machine (#906).
-    '--test', '--test-force-exit', '--test-timeout=15000', `--test-concurrency=${availableParallelism()}`,
+    // As many files at once as there are cores: by itself Node leaves one idle, a quarter of a cloud machine (#906). Fewer
+    // where other things run beside them (run-native-checks.mjs).
+    '--test', '--test-force-exit', '--test-timeout=15000', `--test-concurrency=${process.env.HICANVAS_TESTS_AT_ONCE || availableParallelism()}`,
     `--test-reporter=${resolve(root, 'tools/test-reporter.mjs')}`, ...list,
   ], { cwd: root, env, stdio: 'inherit' })
   watchdog.start(child.pid)

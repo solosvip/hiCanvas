@@ -79,17 +79,29 @@ export const workedOut = (driver, parts) => driver.run(
 export const underPointer = (driver, id) => appeared(driver,
   () => driver.run(`!!document.querySelector('[data-testid="${id}"]')?.matches(':hover')`), `鼠标停在「${id}」上，它却没认出来`)
 
+// How far a page is that does not come, for the report: whether the old one is still there, what the new one has read
+// and shows, and which of the files it names have not arrived.
+const halfway = `(() => {
+  const come = new Set(performance.getEntriesByType('resource').map(entry => entry.name))
+  const named = [...document.querySelectorAll('script[src], link[href], img[src], iframe[src]')].map(part => part.src || part.href)
+  return { 旧页面还在: window.__reloading === true, 读到: document.readyState, 显示: (document.body?.innerText ?? '').slice(0, 200),
+    来了的文件: come.size, 没来的: named.filter(name => !come.has(name)).slice(0, 8) }
+})()`
+
 // The page told to load again, then waited for until `ready` (an expression) holds on the new one. A busy
 // machine can take the old page away before the telling is answered (#840): that answer, and no other
-// failure, is expected to be lost.
+// failure, is expected to be lost. All of it is asked aside: a `run` that fails fails every one after it, and the
+// page that had come long since was never seen (#918).
 export async function reloaded(driver, ready, { most = 30000, now = Date.now } = {}) {
-  await driver.run('window.__reloading = true; setTimeout(() => location.reload(), 0); true').catch(error => {
+  await driver.aside('window.__reloading = true; setTimeout(() => location.reload(), 0); true').catch(error => {
     if (!/Execution context was destroyed/.test(String(error?.message))) throw error
   })
   const loaded = `!window.__reloading && Boolean(${ready})`
   // While the new page is on its way, asking it fails: asked again.
-  for (const until = now() + most; !await driver.run(loaded).catch(() => false); await driver.wait(150)) {
-    if (now() >= until) throw new Error(`页面重新载入后 ${most / 1000} 秒还没好，在等：${ready}`)
+  for (const until = now() + most; !await driver.aside(loaded).catch(() => false); await driver.wait(150)) {
+    if (now() < until) continue
+    const shown = await driver.aside(halfway).catch(error => String(error?.message).slice(0, 200))
+    throw new Error(`页面重新载入后 ${most / 1000} 秒还没好，在等：${ready}；页面现在：${JSON.stringify(shown)}`)
   }
   await driver.wait(800)
 }

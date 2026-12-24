@@ -1,22 +1,19 @@
 import { renderCanvasExport, preflightCanvasExport, loadGeneratedFrame } from '../../renderer/index.js'
 import { exportWebHtml, createExternalExportFixture } from './export-fixture.js'
 import { onLinux } from './on-linux.js'
+import { pictureCanvas } from './picture-canvas.js'
 import { getContentChannel } from '../../content-channel/index.js'
 
 const insist = (condition, message) => { if (!condition) throw new Error(message) }
 async function pixels(result, doc, points) {
-  const bitmap = await createImageBitmap(new Blob([result.bytes], { type: result.mime })), canvas = doc.createElement('canvas')
-  canvas.width = bitmap.width; canvas.height = bitmap.height
+  const context = await pictureCanvas(result.bytes, result.mime, doc)
   try {
-    const context = canvas.getContext('2d'); context.drawImage(bitmap, 0, 0)
     return points.map(([x, y]) => [...context.getImageData(x, y, 1, 1).data])
-  } finally { bitmap.close(); canvas.width = canvas.height = 0 }
+  } finally { context.canvas.width = context.canvas.height = 0 }
 }
 async function countPixels(result, doc, regions, colour) {
-  const bitmap = await createImageBitmap(new Blob([result.bytes], { type: result.mime })), canvas = doc.createElement('canvas')
-  canvas.width = bitmap.width; canvas.height = bitmap.height
+  const context = await pictureCanvas(result.bytes, result.mime, doc)
   try {
-    const context = canvas.getContext('2d'); context.drawImage(bitmap, 0, 0)
     return regions.map(region => {
       const [x, y, w, height] = region.map(value => Math.round(value * result.scale))
       const { data } = context.getImageData(x, y, w, height)
@@ -24,7 +21,7 @@ async function countPixels(result, doc, regions, colour) {
       for (let i = 0; i < data.length; i += 4) if (data[i + 3] > 200 && (colour ? colour.every((value, channel) => Math.abs(data[i + channel] - value) <= 3) : data[i] < 100 && data[i + 1] < 100 && data[i + 2] < 100)) count++
       return count
     })
-  } finally { bitmap.close(); canvas.width = canvas.height = 0 }
+  } finally { context.canvas.width = context.canvas.height = 0 }
 }
 
 export function installExportProbe({ host, session, interaction, transport, output }) {
@@ -40,6 +37,9 @@ export function installExportProbe({ host, session, interaction, transport, outp
     return iframe && !!getContentChannel(iframe)
   })
   let results = []
+  // The media board is asked four things, each on a page of its own (export-check.mjs): `media-web` and
+  // `media-show` what is in a frame, `media` the video and the picture, `media-failures` a capture stopped on the way.
+  const mediaItems = { media: ['video', 'image'], 'media-web': ['web', 'film'], 'media-show': ['slide'] }
   async function verify(kind) {
     if (kind === 'media') {
       const video = host.querySelector('[data-shape-id="shape:export-video"] video'), end = Date.now() + 10000
@@ -141,8 +141,8 @@ export function installExportProbe({ host, session, interaction, transport, outp
         insist(JSON.stringify(status) === beforePlayback, '临时初始影片改变了已挂载影片状态')
         results.push({ case: 'animation', final, moving, initialPixels, playback: status })
       } finally { unsubscribe() }
-    } else if (kind === 'media') {
-      for (const id of ['web', 'film', 'slide', 'video', 'image']) {
+    } else if (mediaItems[kind]) {
+      for (const id of mediaItems[kind]) {
         const video = id === 'video' ? host.querySelector('[data-shape-id="shape:export-video"] video') : null
         const playback = video && { time: video.currentTime, paused: video.paused }
         let expectedVideo
@@ -182,6 +182,7 @@ export function installExportProbe({ host, session, interaction, transport, outp
         }
         results.push({ case: id, width: rendered.width, height: rendered.height, sampled, playback, expectedVideo, initialPixels, expectedInitialVideo, initialBytes: initial.bytes.length })
       }
+    } else if (kind === 'media-failures') {
       for (const failure of ['dispose', 'cancel', 'timeout']) {
         const frame = await loadGeneratedFrame(exportWebHtml), container = doc.createElement('div'), iframe = doc.createElement('iframe')
         container.dataset.shapeId = 'shape:export-web'; iframe.dataset.embedContent = 'shape:export-web'

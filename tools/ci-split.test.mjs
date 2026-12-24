@@ -6,13 +6,13 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { browsersFor, checkTimes, laneCount, nativeChecks, queueOrder, shard, timedShares, whereFor } from './run-native-checks.mjs'
+import { browsersFor, checkTimes, dealt, laneCount, nativeChecks, queueOrder, shard, timedShares, whereFor } from './run-native-checks.mjs'
 import { firstPort, mayListen } from './renderer-preview/native-lane.mjs'
 import { everyStage, stages } from './renderer-preview/native-part.mjs'
 import { selectNativeSuite } from './renderer-preview/native-suites.mjs'
-import { sectionsOf, smokeSections, smokeShare } from './renderer-preview/smoke-sections.mjs'
+import { sectionsOf, smokeSections, smokeShare, walkedByOwnCheck } from './renderer-preview/smoke-sections.mjs'
 import { englishParts, englishShare } from './ui-preview/english-parts.mjs'
-import { fileTimes, shareOf } from './run-test-shard.mjs'
+import { fileTimes, shareOf, testShares } from './run-test-shard.mjs'
 import { shareOf as piecesIn } from './ui-preview/stages.mjs'
 
 // The whole check runs on several CI machines at once (#316). These keep the shares
@@ -33,6 +33,7 @@ const job = name => {
   return text.replace(/- &[a-z-]+\n +/g, '- ')
 }
 const parts = name => job(name).match(/part: \[([\d, ]+)\]/)[1].split(',').map(Number)
+const stepsOf = name => job(name).replace(/\n *#[^\n]*/g, '').split('\n      - ').slice(1)
 
 test('真机检查：Linux 和 Mac 各自分到几台机器的合起来正好是那边的全部，不漏不重；每台和最多的那台差不到一项', () => {
   for (const where of ['linux', 'mac', 'shell']) {
@@ -134,6 +135,14 @@ test('一段一段的检查：几份合起来正好是全部各段，不漏不�
   assert.deepEqual(walk(everyStage), ['甲', '乙', '丙', '丁', '戊'])
 })
 
+test('总回归里不再走的整套走查，每一套都有自己那项检查在同一轮的 Linux 上跑 (#918)', () => {
+  const own = { 'connection-editing': 'connection', 'note-editing': 'note' }
+  assert.deepEqual(walkedByOwnCheck, process.platform === 'linux' ? Object.keys(own) : [])
+  for (const check of Object.values(own)) {
+    assert.ok(nativeChecks.some(({ id, where }) => id === `${check}-1` && where === 'linux'), `${check} 不在 Linux 那轮里`)
+  }
+})
+
 test('渲染总回归拆成几份：合起来正好是全部各段，不漏不重；不拆就是原来的整组 (#321)', () => {
   const all = smokeSections().map(section => section.id), saved = process.env.HICANVAS_NATIVE_PART
   assert.equal(new Set(all).size, all.length)
@@ -156,11 +165,37 @@ test('单元测试：几份合起来正好是全部测试文件，不漏不重�
   const files = ['tools', 'server'].flatMap(dir => readdirSync(new URL(`../${dir}/`, import.meta.url)).filter(name => name.endsWith('.test.mjs')).map(name => `${dir}/${name}`))
   assert.deepEqual(Object.keys(fileTimes).filter(file => !files.includes(file)), [], '用时表里已经没有的文件')
   const seconds = file => fileTimes[file] ?? 1, sum = share => share.reduce((total, file) => total + seconds(file), 0)
-  for (const count of [1, 2, 5]) {
+  for (const count of [1, 2, 5, testShares.length]) {
     const shares = Array.from({ length: count }, (_, i) => shareOf(files, i + 1, count)), long = shares.map(sum)
     assert.deepEqual(shares.flat().sort(), [...files].sort(), `${count} 份`)
     assert.ok(Math.max(...long) - Math.min(...long) <= Math.max(...files.map(seconds)), `${count} 份：${long}`)
   }
+})
+
+test('一轮的机器共用的单子 (#918)：Linux 的真机检查和每一份单元测试都在上面；先长后短，各台开头领的有长有短', () => {
+  assert.deepEqual(testShares.map(({ args }) => args), testShares.map((_, i) => [`${i + 1}/${testShares.length}`]))
+  const runner = fileURLToPath(new URL('./run-native-checks.mjs', import.meta.url))
+  const listed = (part, attempt = '1') => {
+    const env = { ...process.env, CI: '1', GITHUB_RUN_ATTEMPT: attempt }
+    const { stdout } = spawnSync(process.execPath, [runner, '--where', 'linux', '--shard', part, '--together', '--list'], { encoding: 'utf8', env })
+    return stdout.trimEnd().split('\n').at(-1).split(' ')
+  }
+  const all = [...nativeChecks.filter(check => check.where === 'linux'), ...testShares].map(check => check.id)
+  assert.deepEqual(listed('3/33'), all, '每台都知道整张单子')
+  // One that would have nothing of its own is not started: there are more machines than things to run. Run again it is, as
+  // it may have taken something the first time.
+  const spare = `${all.length + 1}/${all.length + 1}`
+  assert.deepEqual(listed(spare), [''])
+  assert.deepEqual(listed(spare, '2'), all)
+  const order = Array.from({ length: 11 }, (_, i) => i)
+  assert.deepEqual(dealt(order, 3, 2), [0, 3, 1, 4, 2, 5, 6, 7, 8, 9, 10])
+  assert.deepEqual(dealt(order, 4, 5), [0, 4, 8, 1, 5, 9, 2, 6, 10, 3, 7])
+  // What GitHub gives for asking goes to the step that takes from the list, and to no other.
+  const native = job('native')
+  assert.match(native, /\n\s+NATIVE_ROUND: --together\n/)
+  assert.match(native, /- if: env\.NATIVE_ROUND != ''\n\s+id: round\n\s+background: true\n\s+uses: \.\/\.github\/actions\/cache-access\n/)
+  assert.deepEqual([workflow.split('steps.round.outputs').length, workflow.split('NATIVE_ROUND: ').length], [3, 2])
+  assert.match(native, / \$NATIVE_ROUND \$NATIVE_RECORD [^\n]+\n\s+env:\n\s+HICANVAS_ROUND_URL: [^\n]+\n\s+HICANVAS_ROUND_TOKEN: /)
 })
 
 test('在 Linux 上跑、又要看 Mac 字体的检查：合并后在 Mac 上再跑一遍，PR 不等它们（#883）', () => {
@@ -192,12 +227,9 @@ test('CI 跑的就是完整检查的全部：护栏、规则与构建、每一�
   const both = [/ {6}- parallel:\n {10}- run: python3 scripts\/check\.py --base "\$HICANVAS_CHECK_BASE"\n/,
     / {10}- run: npm run check:rules -- --base "\$HICANVAS_CHECK_BASE"\n/].map(part => part.source).join('')
   assert.match(job('rules'), new RegExp(`HICANVAS_CHECK_BASE: [^\n]+\\n[\\s\\S]*fetch-depth: 0\\n[\\s\\S]*${both}`))
-  const tests = parts('tests'), native = parts('native'), counting = list => Array.from({ length: list.length }, (_, i) => i + 1)
-  assert.deepEqual(tests, counting(tests))
-  assert.ok(job('tests').includes(`node tools/run-test-shard.mjs \${{ matrix.part }}/${tests.length}\n`))
-  assert.ok(job('tests').includes(`name: 单元测试 \${{ matrix.part }}/${tests.length}\n`))
+  const native = parts('native'), counting = list => Array.from({ length: list.length }, (_, i) => i + 1)
   assert.deepEqual(native, counting(native))
-  assert.ok(job('native').includes(`name: 真机检查 \${{ matrix.part }}/${native.length}\n`))
+  assert.ok(job('native').includes(`name: 单元测试和真机检查 \${{ matrix.part }}/${native.length}\n`))
   // A pull request's Macs, and those of a round after a merge (#884).
   const mac = job('native-mac').match(/part: \$\{\{ fromJSON\(github\.event_name == 'pull_request' && '(\[[\d, ]+\])' \|\| '(\[[\d, ]+\])'\) \}\}\n/)
   const macs = mac.slice(1).map(text => JSON.parse(text))
@@ -206,18 +238,26 @@ test('CI 跑的就是完整检查的全部：护栏、规则与构建、每一�
   assert.ok(macs[0].length + parts('native-shell').length <= 5, 'GitHub 同时最多开 5 台 Mac，PR 一次用的不能超过')
   // And forty machines in all: one more, and the last waits for the first to be done (#906). The Swift tests come after
   // the machine that says whether they are needed.
-  const alone = ['rules', 'swift-inputs'], all = alone.length + tests.length + native.length + macs[0].length + parts('native-shell').length
+  const alone = ['rules', 'swift-inputs'], all = alone.length + native.length + macs[0].length + parts('native-shell').length
   assert.ok(all <= 40, `PR 一次开 ${all} 台，GitHub 同时最多给 40 台`)
   // Each machine lists its own share of its place's checks (chosen by the change on a pull
   // request) and runs that, one of as many shares as its job has machines; the Macs run the
   // very same steps (#369).
-  assert.ok(job('native').includes('node tools/run-native-checks.mjs --where "$NATIVE_WHERE" --shard "$NATIVE_SHARE" $NATIVE_SELECT --list '))
-  assert.ok(job('native').includes('node tools/run-native-checks.mjs --only "$NATIVE_IDS" --shard "$NATIVE_SHARE" $NATIVE_RECORD '
+  const picks = stepsOf('native').find(step => step.startsWith('id: pick\n'))
+  assert.ok(picks.includes('\n        run: node tools/run-native-checks.mjs $NATIVE_CHOICE --list\n'))
+  const choice = picks.split('NATIVE_CHOICE: ')[1].replace(/\s+/g, ' ')
+  assert.ok(choice.startsWith("${{ inputs.try && format('--only {0}', inputs.try) || format('--where {0} --shard {1}/{2} {3} {4}', "
+    + 'env.NATIVE_WHERE, matrix.part, strategy.job-total, env.NATIVE_ROUND, '), choice)
+  assert.ok(job('native').includes('node tools/run-native-checks.mjs --only "$NATIVE_IDS" --shard "$NATIVE_SHARE" $NATIVE_ROUND $NATIVE_RECORD '
     + '${NATIVE_LANES:+--lanes $NATIVE_LANES}\n'))
   // Several at a time on each machine, by what its cores hold (#733, #883).
   assert.match(job('native-mac'), /\n\s+NATIVE_LANES: '2'\n/)
   assert.match(job('native'), /\n\s+NATIVE_LANES: '5'\n/)
-  assert.equal(job('native').split('NATIVE_SHARE: ${{ matrix.part }}/${{ strategy.job-total }}\n').length, 3, '挑的和跑的是同一份')
+  assert.ok(job('native').includes('NATIVE_SHARE: ${{ matrix.part }}/${{ strategy.job-total }}\n'), '挑的和跑的是同一份')
+  // The pages as the app ships them, but after a merge, when every check runs and is recorded, as it is developed (#918).
+  const pages = "HICANVAS_PAGES: &pages ${{ github.event_name != 'push' && inputs.mode != 'record' && 'shipped' || '' }}\n"
+  assert.ok(job('native').includes(pages))
+  for (const name of ['native-mac', 'native-shell', 'try']) assert.match(job(name), /\n {4}env:\n(?: {6}[^\n]+\n)* {6}HICANVAS_PAGES: \*pages\n/, name)
   assert.ok(job('native').includes('NATIVE_IDS: ${{ steps.pick.outputs.ids }}\n'), '挑出的名字经环境变量传，不拼进命令')
   assert.match(job('native'), /\n\s+runs-on: ubuntu-latest\n[\s\S]*\n\s+NATIVE_WHERE: linux\n[\s\S]*\n\s+steps: &native-steps\n/)
   assert.match(job('native-mac'), /\n\s+runs-on: macos-[\d.]+\n[\s\S]*\n\s+NATIVE_WHERE: mac\n[\s\S]*\n\s+steps: \*native-steps\n/)
@@ -228,33 +268,30 @@ test('CI 跑的就是完整检查的全部：护栏、规则与构建、每一�
   assert.ok(job('native-shell').includes(`name: 真机检查 外壳 \${{ matrix.part }}/${parts('native-shell').length}\n`))
   assert.doesNotMatch(job('native-shell'), /NATIVE_LANES/)
   // The small program that makes the screen bigger is built once and kept with the shell (#892).
-  const forShell = /- if: runner\.os == 'macOS' && \(env\.NATIVE_WHERE == 'shell' \|\| contains\(inputs\.try, 'shell'\)\)\n\s+run: \|\n((?: {14}[^\n]+\n)+)/
-  for (const name of ['native', 'try']) {
-    const screen = job(name).match(forShell)?.[1]
-    assert.match(screen, /\[ -x cloud-screen \] \|\| swiftc -o cloud-screen "\$GITHUB_WORKSPACE\/tools\/cloud-screen\.swift"\n\s+\.\/cloud-screen\n/)
-    assert.match(screen, /HICANVAS_SHELL_BINARY=/)
-  }
+  const forShell = "if: runner.os == 'macOS' && (env.NATIVE_WHERE == 'shell' || contains(inputs.try, 'shell'))\n"
+  const screen = stepsOf('native').find(step => step.startsWith(forShell) && step.includes('\n        run: |\n'))
+  assert.match(screen, /\[ -x cloud-screen \] \|\| swiftc -o cloud-screen "\$GITHUB_WORKSPACE\/tools\/cloud-screen\.swift"\n\s+\.\/cloud-screen\n/)
+  assert.match(screen, /HICANVAS_SHELL_BINARY=/)
   // The rules job also runs check.mjs, which npm test begins with.
   assert.match(scripts['check:rules'], /node tools\/check\.mjs$/)
 })
 
 test('缓存：每台机器直接恢复装好的依赖，认法不看版本号，只在没恢复到时安装、只由 main 存 (#318, #327, #329)', () => {
   const key = `jq 'del(.version, .packages[""].version)' package-lock.json > .scratch/npm-cache-key.json`
-  const restore = new RegExp(/uses: actions\/cache\/restore@v6\n\s+id: modules\n\s+with:\n\s+path: node_modules\n/.source +
+  const restore = new RegExp(/uses: actions\/cache\/restore@v6\n\s+id: modules\n\s+background: true\n\s+with:\n\s+path: node_modules\n/.source +
     /\s+key: modules-\$\{\{ runner\.os \}\}-\$\{\{ runner\.arch \}\}-\$\{\{ hashFiles\('\.scratch\/npm-cache-key\.json'\) \}\}\n/.source)
-  for (const name of ['rules', 'tests', 'native', 'try']) {
+  // Main or a round started by hand keeps them, not a pull request; Linux's from one machine, the Macs' from their own.
+  const saves = "if: github.event_name != 'pull_request' && steps.modules.outputs.cache-hit != 'true' && (github.job == 'rules' || runner.os == 'macOS')\n"
+  for (const name of ['rules', 'native']) {
     const block = job(name), at = block.search(restore)
     assert.ok(at > 0, `${name} 用不看版本号的认法恢复同一份`)
     assert.ok(block.includes(key) && block.indexOf(key) < at, `${name} 先算好不含版本号的缓存认法`)
     assert.match(block.slice(at), /if: steps\.modules\.outputs\.cache-hit != 'true'\n\s+run: npm ci /, `${name} 没恢复到才安装`)
     assert.doesNotMatch(block, /cache: npm/, `${name} 不再另存 npm 下载缓存`)
-    assert.equal(block.includes('actions/cache/save'), ['rules', 'native'].includes(name), 'rules 存 Linux 的，Mac 的由真机检查存')
+    const save = stepsOf(name).find(step => step.startsWith(saves))
+    assert.match(save, /uses: actions\/cache\/save@v6\n\s+with:\n\s+path: node_modules\n/, name)
+    assert.ok(block.indexOf(saves) > block.indexOf('run: npm ci '), name)
   }
-  const own = job('native'), macSave = own.slice(own.indexOf('actions/cache/save') - 160, own.indexOf('actions/cache/save'))
-  const macOnly = /- if: runner\.os == 'macOS' && github\.event_name != 'pull_request' && steps\.modules\.outputs\.cache-hit != 'true'\n\s+uses: $/
-  assert.match(macSave, macOnly, 'Linux 的由 rules 存')
-  const rules = job('rules'), save = rules.slice(rules.indexOf('actions/cache/save') - 120, rules.indexOf('actions/cache/save'))
-  assert.match(save, /github\.event_name != 'pull_request' && steps\.modules\.outputs\.cache-hit != 'true'/, 'PR 不存，main 或手动跑才存')
 })
 
 test('云端按改动挑 (#329)：PR 按 main 的记录挑，main 全跑并记下、合起来存进缓存，失败自动开工单；什么都不跑的机器不装 WebKit、不起检查', () => {
@@ -267,26 +304,26 @@ test('云端按改动挑 (#329)：PR 按 main 的记录挑，main 全跑并记�
   const fetching = new RegExp(/for try in 1 2 3; do\n\s+git fetch -q --no-tags --depth=1 origin "\$GITHUB_SHA" && break\n/.source +
     /\s+\[ "\$try" = 3 \] && exit 1\n\s+sleep \$\(\(try \* 10\)\)\n\s+done\n\s+git checkout -q --detach FETCH_HEAD\n/.source)
   assert.match(native, fetching, '只取要检查的提交，没成隔几秒再试，共三次，三次都不行才报红')
-  const restoring = /\n\s+uses: actions\/cache\/restore@v6\n\s+with:\n\s+path: \.scratch\/cloud-records\n/.source
+  const restoring = /\n\s+id: records\n\s+background: true\n\s+uses: actions\/cache\/restore@v6\n\s+with:\n\s+path: \.scratch\/cloud-records\n/.source
     + /\s+key: native-records-\$\{\{ github\.event\.pull_request\.base\.sha \|\| github\.sha \}\}\n\s+restore-keys: native-records-\n/.source
   assert.match(native, new RegExp(`- if: ${select} \\|\\| ${later}${restoring}`))
   const aside = native.indexOf('run: mkdir -p .scratch/cloud-records && mv .scratch/cloud-records .scratch/last-records\n')
   assert.ok(aside > native.indexOf('restore-keys: native-records-') && aside < native.indexOf('id: pick'), '上一轮的记录先挪开，不和这一轮记下的混在一起')
-  const given = [/NATIVE_SELECT: \$\{\{ env\.NATIVE_MODE == 'select' && '--select \.scratch\/cloud-records'\n/,
-    /\s+\|\| env\.NATIVE_MODE == 'record' && env\.NATIVE_WHERE == 'mac' && '--later \.scratch\/last-records' \|\| '' \}\}\n/]
+  const given = [/ env\.NATIVE_MODE == 'select' && '--select \.scratch\/cloud-records'\n/,
+    /\s+\|\| env\.NATIVE_MODE == 'record' && env\.NATIVE_WHERE == 'mac' && '--later \.scratch\/last-records' \|\| ''\) \}\}\n/]
   assert.match(native, new RegExp(given.map(part => part.source).join('')))
   assert.match(native, /NATIVE_RECORD: \$\{\{ env\.NATIVE_MODE == 'record' && '--record \.scratch\/cloud-records' \|\| '' \}\}\n/)
   const after = native.slice(native.indexOf('id: pick'))
-  assert.match(after, /- if: steps\.pick\.outputs\.ids != ''\n\s+run: node tools\/run-native-checks\.mjs --only "\$NATIVE_IDS" /, '只在有要跑的时候跑')
+  assert.match(after, /- if: steps\.pick\.outputs\.ids != '' && !inputs\.try\n\s+run: node tools\/run-native-checks\.mjs --only "\$NATIVE_IDS" /, '只在有要跑的时候跑')
   const needed = /if: contains\(steps\.pick\.outputs\.browsers, 'webkit'\) && steps\.webkit\.outputs\.ready != 'true'\n/.source
-  assert.match(after, new RegExp(needed + /\s+run: node tools\/install-webkit\.mjs\n/.source), '挑出来的没有要用它的就不装，放回了上次装好的也不装')
+  assert.match(after, new RegExp(needed + /\s+id: install\n\s+run: node tools\/install-webkit\.mjs\n/.source), '挑出来的没有要用它的就不装，放回了上次装好的也不装')
   const upload = new RegExp([/- if: env\.NATIVE_MODE == 'record' && steps\.pick\.outputs\.ids != ''\n\s+uses: actions\/upload-artifact@v7\n\s+with:\n/,
     /\s+name: native-records-\$\{\{ env\.NATIVE_WHERE \}\}-\$\{\{ matrix\.part \}\}\n/].map(part => part.source).join(''))
   assert.match(native, upload, 'Linux 和 Mac 同号的两台不重名')
   const records = job('records'), alarm = job('alarm')
   assert.match(records, /needs: \[native, native-mac, native-shell\]\n\s+if: github\.event_name == 'push' \|\| inputs\.mode == 'record'\n/, '真机检查全过才存记录')
   assert.match(records, /pattern: native-records-\*[\s\S]*merge-multiple: true[\s\S]*node tools\/cloud-records\.mjs settle \.scratch\/cloud-records[\s\S]*actions\/cache\/save@v6[\s\S]*key: native-records-\$\{\{ github\.sha \}\}/)
-  assert.match(alarm, /needs: \[rules, tests, native, native-mac, native-shell, swift-inputs, swift-shell, records\]\n/)
+  assert.match(alarm, /needs: \[rules, native, native-mac, native-shell, swift-inputs, swift-shell, records\]\n/)
   assert.match(alarm, /\n\s+if: always\(\) && github\.event_name == 'push'\n/)
   // The Swift tests stay out only of a pull request, and only when all they run on has passed (#883).
   const [inputs, shell] = [job('swift-inputs'), job('swift-shell')]
@@ -298,27 +335,24 @@ test('云端按改动挑 (#329)：PR 按 main 的记录挑，main 全跑并记�
 })
 
 test('WebKit 只装在要用它的机器上，经 install-webkit.mjs（Linux 连系统库、缺 Ubuntu 源先补，#648）；真机检查不是在 WebKit 里开页面，就是起 Swift 外壳，没有别的内核（#624）', () => {
-  const listed = /echo "browsers=\$\(node tools\/run-native-checks\.mjs --only "\$ids" --browsers\)" >> "\$GITHUB_OUTPUT"; fi\n/
   // A machine keeps what installing put on it, on Linux as one archive (#883), for the same runner image, Playwright and
-  // installer only; without it, the libraries' packages (#679), from an older image too. Put back it opens once (#906), and
-  // does it not, everything is installed. Of a job's machines the first packs it: the others' would not be kept.
-  for (const name of ['native', 'try']) {
-    const steps = job(name), has = (...parts) => assert.match(steps, new RegExp(parts.map(part => part.source).join('')), name)
-    has(/if \[ -n "\$TRY" \]; then ids=\$TRY; else\n/)
-    has(/if \[ -n "\$ids" \]; then /, listed)
-    has(/echo "webkit=\$ImageOS-\$ImageVersion-\$\(jq -r '\.packages\["node_modules\/playwright-core"\]\.version' package-lock\.json\)" >> "\$GITHUB_OUTPUT"\n/)
-    has(/- if: env\.NATIVE_WHERE != 'shell'\n\s+id: installed\n\s+uses: actions\/cache@v6\n\s+with:\n/,
-      /\s+path: \$\{\{ runner\.os == 'macOS' && '~\/Library\/Caches\/ms-playwright' \|\| format\('\{0\}\/webkit-installed', runner\.temp\) \}\}\n/,
-      /\s+key: webkit-installed-\$\{\{ steps\.of\.outputs\.webkit \}\}-\$\{\{ hashFiles\('tools\/install-webkit\.mjs'\) \}\}\n(?!\s+restore-keys)/)
-    has(/- if: steps\.installed\.outputs\.cache-hit == 'true'\n\s+id: webkit\n\s+run: node tools\/install-webkit\.mjs --back\n/,
-      /\s+env:\n\s+WEBKIT_ARCHIVE: \$\{\{ runner\.temp \}\}\/webkit-installed\n/)
-    has(/if: contains\(steps\.pick\.outputs\.browsers, 'webkit'\) && steps\.webkit\.outputs\.ready != 'true' && runner\.os == 'Linux'\n/,
-      /\s+uses: actions\/cache@v6\n\s+with:\n\s+path: \$\{\{ runner\.temp \}\}\/webkit-debs\n/,
-      /\s+key: webkit-debs-\$\{\{ steps\.of\.outputs\.webkit \}\}\n\s+restore-keys: webkit-debs-\n/)
-    has(/run: node tools\/install-webkit\.mjs\n\s+env:\n/,
-      /\s+WEBKIT_ARCHIVE: \$\{\{ strategy\.job-index == 0 && format\('\{0\}\/webkit-installed', runner\.temp\) \|\| '' \}\}\n/,
-      /\s+WEBKIT_DEB_CACHE: \$\{\{ runner\.temp \}\}\/webkit-debs\n/)
-  }
+  // installer only; without it, the libraries' packages (#679), from an older image too. Does what was put back lack
+  // anything, everything is installed. Of a job's machines the first packs it: the others' would not be kept.
+  const steps = job('native'), has = (...parts) => assert.match(steps, new RegExp(parts.map(part => part.source).join('')))
+  const browser = /\$\{\{ runner\.os == 'macOS' && '~\/Library\/Caches\/ms-playwright' \|\| format\('\{0\}\/webkit-installed', runner\.temp\) \}\}\n/
+  has(/echo "webkit=\$ImageOS-\$ImageVersion-\$\(jq -r '\.packages\["node_modules\/playwright-core"\]\.version' package-lock\.json\)" >> "\$GITHUB_OUTPUT"\n/)
+  has(/- if: env\.NATIVE_WHERE != 'shell'\n\s+id: installed\n\s+background: true\n\s+uses: actions\/cache\/restore@v6\n\s+with:\n\s+path: &browser /, browser,
+    /\s+key: webkit-installed-\$\{\{ steps\.of\.outputs\.webkit \}\}-\$\{\{ hashFiles\('tools\/install-webkit\.mjs'\) \}\}\n(?!\s+restore-keys)/)
+  has(/- if: steps\.installed\.outputs\.cache-hit == 'true'\n\s+id: webkit\n\s+background: true\n\s+run: node tools\/install-webkit\.mjs --back\n/,
+    /\s+env:\n\s+WEBKIT_ARCHIVE: \$\{\{ runner\.temp \}\}\/webkit-installed\n/)
+  has(/if: contains\(steps\.pick\.outputs\.browsers, 'webkit'\) && steps\.webkit\.outputs\.ready != 'true' && runner\.os == 'Linux'\n/,
+    /\s+uses: actions\/cache@v6\n\s+with:\n\s+path: \$\{\{ runner\.temp \}\}\/webkit-debs\n/,
+    /\s+key: webkit-debs-\$\{\{ steps\.of\.outputs\.webkit \}\}\n\s+restore-keys: webkit-debs-\n/)
+  has(/run: node tools\/install-webkit\.mjs\n\s+env:\n/,
+    /\s+WEBKIT_ARCHIVE: \$\{\{ strategy\.job-index == 0 && format\('\{0\}\/webkit-installed', runner\.temp\) \|\| '' \}\}\n/,
+    /\s+WEBKIT_DEB_CACHE: \$\{\{ runner\.temp \}\}\/webkit-debs\n/)
+  has(/- if: steps\.install\.outputs\.kept == 'true'\n\s+background: true\n\s+uses: actions\/cache\/save@v6\n\s+with:\n\s+path: \*browser\n/,
+    /\s+key: \$\{\{ steps\.installed\.outputs\.cache-primary-key \}\}\n/)
   // Every check's own files too: nothing of Electron, the engine they ran in before (#624).
   const folder = new URL('./renderer-preview/', import.meta.url)
   for (const name of readdirSync(folder).filter(name => /\.m?js$/.test(name))) {
@@ -353,27 +387,46 @@ test('云端 Mac 开跑前设成中文系统、装上苹方（#754）：整轮�
   const step = new RegExp(/- if: runner\.os == 'macOS'\n\s+id: ours\n\s+background: true\n\s+run: \|\n/.source +
     /\s+defaults write -g AppleLanguages -array zh-Hans-US en-US\n\s+defaults write -g AppleLocale zh-Hans_US\n/.source +
     /\s+node tools\/cloud-pingfang\.mjs\n/.source)
-  for (const name of ['native', 'try']) assert.match(job(name), step)
-  assert.match(job('native-mac'), /steps: \*native-steps/)
+  assert.match(job('native'), step)
+  for (const name of ['native-mac', 'try']) assert.match(job(name), /steps: \*native-steps\n/)
 })
 
-test('一台机器的准备分两批，每批里同时做：先是从别处取的，再是自己算的和放回去的；同一批里谁也不等谁的结果（#906）', () => {
-  for (const name of ['native', 'try']) {
-    const groups = [...job(name).matchAll(/\n {6}- parallel:\n((?: {10}[^\n]*\n)+)/g)].map(group => group[1])
-    assert.equal(groups.length, 2, name)
-    const [fetched, prepared] = groups
-    const from = ['id: modules', 'native-records-', 'id: installed', 'swift-built-']
-    const here = ['id: pick', 'install-webkit.mjs --back', 'bundle-ahead.mjs .scratch/native-checks/bundles', './cloud-screen']
-    for (const part of from) assert.ok(fetched.includes(part), part)
-    for (const part of here) assert.ok(prepared.includes(part), part)
-    // What a step puts out is there only once its whole group is done: read earlier it is empty, and says nothing.
-    for (const group of groups) for (const [, id] of group.matchAll(/ id: ([a-z]+)\n/g)) assert.ok(!group.includes(`steps.${id}.`), `${id} 的结果在同一批里读不到`)
-    // Beside them all a Mac gets its Chinese font: the checks begin once that is there too.
-    const steps = job(name), last = steps.lastIndexOf('run-native-checks.mjs --only')
-    assert.ok(steps.indexOf('background: true') < steps.indexOf('\n      - wait-all:\n') && steps.indexOf('\n      - wait-all:\n') < last, name)
-    // GitHub's own steps that read what it is told of the run do now and then read it half written there.
-    assert.doesNotMatch(groups.join(''), /uses: actions\/(?!cache(?:\/restore)?@)/, '同时做的步骤里只能用取缓存的那一种')
+test('一台机器的准备：各步在后台同时做，谁要用什么才等什么；一步的结果没等到之前谁也不读（#906、#918）', () => {
+  for (const name of ['rules', 'native', 'swift-shell']) {
+    const running = new Map()
+    for (const step of stepsOf(name)) {
+      if (step.startsWith('wait-all:')) running.clear()
+      for (const id of step.match(/^wait: \[?([a-z, ]+)/)?.[1].split(', ') ?? []) assert.ok(running.delete(id), `${name}：等的 ${id} 不在后台`)
+      // What a step puts out is there only once it has been waited for: read earlier it is empty, and says nothing.
+      for (const [, id] of step.matchAll(/steps\.([a-z]+)\./g)) assert.ok(!running.has(id), `${name}：${id} 的结果还没等到就读了`)
+      // The checks begin once all is there; only what is kept for later rounds is still on its way.
+      if (step.includes('run-native-checks.mjs --only')) assert.ok([...running.values()].every(left => left.includes('uses: actions/cache/save@v6')))
+      if (!step.includes('\n        background: true\n')) continue
+      running.set(step.match(/(?:^|\n {8})id: ([a-z]+)\n/)?.[1] ?? step, step)
+      // GitHub's own steps that read what it is told of the run do now and then read it half written there.
+      assert.doesNotMatch(step, /uses: actions\/(?!cache(?:\/restore|\/save)?@)/, '同时做的步骤里只能用存取缓存的那几种')
+    }
   }
+  // The pages are bundled from the moment the packages are there, and the checks chosen; neither waits for the browser.
+  const native = job('native'), browser = native.indexOf('- wait: [installed, built]\n')
+  for (const early of ['bundle-ahead.mjs .scratch/native-checks/bundles', 'id: pick']) assert.ok(native.indexOf(early) < browser, early)
+  assert.ok(native.indexOf('bundle-ahead.mjs') > native.indexOf('run: npm ci ') && native.indexOf('install-webkit.mjs --back') > browser)
+})
+
+test('Swift 改过的那一轮不从头编（#918）：主线从头编并存下产物，别处拿回来、按内容定源码时间后只编改过的', () => {
+  const swift = job('swift-shell'), stamp = 'node tools/shell-source-times.mjs'
+  // Stamped before anything is built, after a merge too: what is kept then knows the sources by the same times.
+  assert.ok(swift.indexOf(stamp) > 0 && swift.indexOf(stamp) < swift.indexOf('swift test'), '编之前先定时间')
+  assert.equal(swift.split("- if: github.event_name != 'push'\n        uses: actions/cache/restore@v6\n").length, 3, '主线从头编')
+  const save = /- if: github\.event_name != 'pull_request'\n\s+uses: actions\/cache\/save@v6\n\s+with: \*swift-(?:debug|release)\n/g
+  assert.equal([...swift.matchAll(save)].length, 2)
+  assert.ok(swift.search(save) > swift.lastIndexOf('swift build'), '编完才存')
+  // A cache is found by its paths as much as by its key: what the shell's machines ask for has to be what the tests keep.
+  const steps = job('native')
+  assert.match(steps, /with: &swift-debug\n\s+path: desktop\/mac\/\.build\n\s+key: swift-debug-[^\n]+\n\s+restore-keys: swift-debug-\$\{\{ steps\.of\./)
+  assert.equal(swift.split('with: *swift-debug\n').length, 3, '取的和存的是同一份')
+  assert.match(steps, /- if: steps\.built\.outcome == 'success' && steps\.built\.outputs\.cache-hit != 'true'\n\s+id: before\n/, '只在没有现成程序时')
+  assert.ok(steps.indexOf(stamp) > 0 && steps.indexOf(stamp) < steps.lastIndexOf('run-native-checks.mjs --only'))
 })
 
 test('调大屏幕的小工具只在 GitHub 的机器上动手：先查在不在那里，再碰显示设置（#733）', () => {
@@ -384,16 +437,17 @@ test('调大屏幕的小工具只在 GitHub 的机器上动手：先查在不在
 
 test('试跑 (#345)：手动点名几项真机检查，只开一台试跑机器跑它们，整轮的机器都不开；遇到没过就停，不论成败都留现场', () => {
   assert.match(workflow, /workflow_dispatch:\n\s+inputs:[\s\S]*\n\s+try:\n\s+description: [^\n]+\n\s+type: string\n[\s\S]*\n\s+runner:\n[\s\S]*options: \[ubuntu-latest, macos-26, macos-15\][\s\S]*\n\s+repeat:\n[^\n]+\n\s+type: number\n/)
-  const whole = ['rules', 'tests', 'native', 'native-mac', 'native-shell']
+  const whole = ['rules', 'native', 'native-mac', 'native-shell']
   for (const name of whole) assert.match(job(name), /\n\s+if: \$\{\{ !inputs\.try \}\}\n/, `${name} 试跑时不开`)
-  const trial = job('try')
-  assert.match(trial, /\n\s+if: \$\{\{ inputs\.try \}\}\n\s+runs-on: \$\{\{ inputs\.runner \}\}\n/)
-  assert.match(trial, new RegExp(/for i in \$\(seq "\$REPEAT"\); do[\s\S]*\n\s+/.source +
-    /node tools\/run-native-checks\.mjs --only "\$TRY" \$\{NATIVE_LANES:\+--lanes \$NATIVE_LANES\} \|\| exit 1\n/.source))
+  // Its machine goes through the very steps the round's own do.
+  assert.match(job('try'), /\n\s+if: \$\{\{ inputs\.try \}\}\n\s+runs-on: \$\{\{ inputs\.runner \}\}\n[\s\S]*\n {4}steps: \*native-steps\n/)
+  const trial = stepsOf('native').find(step => step.startsWith('if: inputs.try\n'))
+  assert.match(trial, /for i in \$\(seq "\$REPEAT"\); do[\s\S]*\n\s+node tools\/run-native-checks\.mjs --only "\$TRY" --lanes "\$TRY_LANES" \|\| exit 1\n/)
   // A trial runs as many at a time as the round's own machines do (#733), or as told.
-  assert.match(trial, /NATIVE_LANES: \$\{\{ inputs\.lanes \|\| \(runner\.os == 'Linux' && '5' \|\| '2'\) \}\}\n/)
+  assert.match(trial, /TRY_LANES: \$\{\{ inputs\.lanes \|\| \(runner\.os == 'Linux' && '5' \|\| '2'\) \}\}$/)
   assert.match(trial, /TRY: \$\{\{ inputs\.try \}\}\n\s+REPEAT: \$\{\{ inputs\.repeat \}\}\n/, '点名经环境变量传，不拼进命令')
-  assert.match(trial, /- if: always\(\)\n\s+uses: actions\/upload-artifact@v7\n\s+with:\n\s+name: try\n\s+path: \.scratch\n/)
+  const evidence = stepsOf('native').find(step => step.startsWith('if: failure() || inputs.try && always()\n'))
+  assert.match(evidence, /name: \$\{\{ inputs\.try && 'try' \|\| format\('native-\{0\}-\{1\}', env\.NATIVE_WHERE, matrix\.part\) \}\}\n\s+path: \.scratch\n/)
   assert.match(workflow, /group: checks-\$\{\{ github\.ref \}\}\$\{\{ inputs\.try && format\('-try-\{0\}-\{1\}', inputs\.runner, inputs\.try\) \|\| '' \}\}\n/, 'Linux 和 Mac 的试跑可以同时跑')
 })
 

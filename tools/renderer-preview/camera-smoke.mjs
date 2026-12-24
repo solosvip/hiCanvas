@@ -2,6 +2,7 @@ import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { holdCameraLayouts } from './camera-layout-guard.mjs'
+import { untilDrawn } from './wait-ready.mjs'
 const check = (condition, message) => { if (!condition) throw new Error(message) }
 const until = async predicate => {
   const deadline = Date.now() + 15000
@@ -100,7 +101,7 @@ export async function cameraSmoke(target, output, { persistent = false } = {}) {
     await pointer('mouseUp', 60, 50); await until(async () => !(await state()).submitting)
     const saved = await state(), x = saved.selectedShapes[0].x
     check(x === 20, '撤销被拒后松手没有保存原拖动')
-    await new Promise(resolve => { contents.once('did-finish-load', resolve); contents.reload() }); await until(async () => (await state())?.ready)
+    await new Promise(resolve => { contents.once('did-finish-load', resolve); contents.reload() }); await untilDrawn(evaluate)
     await key('z', ['meta']); await until(async () => (await state()).revision !== saved.revision && !(await state()).submitting)
     await reset(); await pointer('mouseDown', 40, 40); await pointer('mouseUp', 40, 40)
     check((await state()).selectedShapes[0].x === 0, '页面刷新后撤销未恢复之前位置')

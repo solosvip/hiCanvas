@@ -47,7 +47,8 @@ async function runFlattenSmoke({ port = Number(process.env.HICANVAS_FLATTEN_PORT
     await writeFile(manifest, JSON.stringify({ url: preview.url, flattenOnly: true, contentPort, output, result, sourceHash: source }))
     assert.equal(await fingerprint(), source)
     controller.signal.throwIfAborted()
-    const code = await runWebKitSuite(manifest, { timeout: 240000, late: '扁平化原生检查超过240秒。' })
+    // A process of its own: the probe refuses every way to the network for good, the lane's kept program's too (#918).
+    const code = await runWebKitSuite(manifest, { timeout: 240000, late: '扁平化原生检查超过240秒。', apart: true })
     assert.equal(code, 0, `扁平化专项失败，详见${result}`)
     const report = JSON.parse(await readFile(result, 'utf8'))
     assert.equal(report.sourceHash, source); assert.deepEqual(report.errors, []); assert.deepEqual(report.blocked, [])

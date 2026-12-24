@@ -8,7 +8,7 @@ import { hasRightToLeft } from '../../renderer/text-bidi.js'
 import { textEngine } from '../../renderer/text-measure.js'
 import { canvasTextExtensions } from '../../renderer/text-schema.js'
 import { createTextEditingView } from '../../renderer/text-editing-view.js'
-import { richAligns, richCases, richFonts, richSamples, richTextCorpus, richWrapSamples } from './rich-text-corpus.js'
+import { richAligns, richCases, richParts, richSamples, richTextCorpus, richWrapSamples } from './rich-text-corpus.js'
 import { comparable } from './on-linux.js'
 
 const settle = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
@@ -118,11 +118,11 @@ function edited(shape, store, host, refuses) {
   return result
 }
 
-// Node and browser layout bit for bit, then for every sample: line breaks, letter
-// positions and highlights on the board, in the editing view and in SVG exports.
-export async function runRichTextProbe(expectedCorpus) {
-  const corpus = richTextCorpus({ textLayout, getShapeTextLayout })
-  check(JSON.stringify(corpus) === JSON.stringify(expectedCorpus), '浏览器与Node的带格式文字排版未逐位相同')
+// Node and browser layout bit for bit, asked with the first part; then for every sample of `part` (richParts): line
+// breaks, letter positions and highlights on the board, in the editing view and in SVG exports.
+export async function runRichTextProbe(expectedCorpus, part) {
+  const corpus = expectedCorpus && richTextCorpus({ textLayout, getShapeTextLayout })
+  check(!corpus || JSON.stringify(corpus) === JSON.stringify(expectedCorpus), '浏览器与Node的带格式文字排版未逐位相同')
   const counts = { cases: 0, lines: 0, letters: 0, marks: 0 }, failures = []
   const worst = { board: 0, svg: 0, vertical: 0, height: 0, mark: 0, snappedMark: 0, ends: 0 }
   const limits = letterLimits()
@@ -175,29 +175,32 @@ export async function runRichTextProbe(expectedCorpus) {
   // One exported picture may not exceed 16 megapixels.
   const cell = { w: 690, h: 630, columns: 6 }, page = 36
   try {
-    for (const font of richFonts) for (const type of ['draw', 'sans'].includes(font) ? ['text', 'geo', 'note', 'arrow'] : ['text']) {
-      const all = richCases().filter(item => item.font === font).map((item, i) => ({ ...item, align: type === 'arrow' ? 'middle' : richAligns[i % 3] }))
-        .filter(item => comparable(JSON.stringify(item.richText)))
-      for (let from = 0; from < all.length; from += page) {
-        const cases = all.slice(from, from + page).map((item, i) => ({ ...item, command: { type: 'create_shape', id: `shape:rich-${i}`, shapeType: type, x: i % cell.columns * cell.w, y: Math.floor(i / cell.columns) * cell.h, props: {
+    const [font, type] = richParts[part]
+    const all = richCases().filter(item => item.font === font).map((item, i) => ({ ...item, align: type === 'arrow' ? 'middle' : richAligns[i % 3] }))
+      .filter(item => comparable(JSON.stringify(item.richText)))
+    for (let from = 0; from < all.length; from += page) {
+      const place = i => ({ x: i % cell.columns * cell.w, y: Math.floor(i / cell.columns) * cell.h })
+      const cases = all.slice(from, from + page).map((item, i) => ({ ...item,
+        command: { type: 'create_shape', id: `shape:rich-${i}`, shapeType: type, ...place(i), props: {
           text: { font, size: 'm', autoSize: !item.w, w: item.w || 100, textAlign: item.align },
           geo: { font, size: 'm', w: item.w ? item.w + 32 : 460, h: 300, align: item.align, verticalAlign: 'middle' },
           note: { font, size: 'm', align: item.align, verticalAlign: 'start' },
           arrow: { font, size: 'm', kind: 'arc', start: { x: 0, y: 300 }, end: { x: 600, y: 300 } },
         }[type] } }))
-        const { snapshot, store } = boardOf(cases), view = mountCanvasRenderer(host, { store })
-        const exported = await renderCanvasExport(snapshot, { format: 'svg', document, host })
-        const svg = document.importNode(new DOMParser().parseFromString(new TextDecoder().decode(exported.bytes), 'image/svg+xml').documentElement, true)
-        svg.querySelectorAll('style,[data-text-outline-copy]').forEach(node => node.remove()); scratch.append(svg)
-        await settle()
-        const box = svg.getBoundingClientRect(), [x, y] = svg.getAttribute('viewBox').split(' ').map(Number), offset = { x: box.x - x, y: box.y - y }
-        for (const { command, name, w, align } of cases) compareShape(`${font}/${type}/${name}/${w || '自动'}/${align} `, store.get(command.id), store, host, svg, offset, refused.has(name))
-        view.unmount(); svg.remove()
+      const { snapshot, store } = boardOf(cases), view = mountCanvasRenderer(host, { store })
+      const exported = await renderCanvasExport(snapshot, { format: 'svg', document, host })
+      const svg = document.importNode(new DOMParser().parseFromString(new TextDecoder().decode(exported.bytes), 'image/svg+xml').documentElement, true)
+      svg.querySelectorAll('style,[data-text-outline-copy]').forEach(node => node.remove()); scratch.append(svg)
+      await settle()
+      const box = svg.getBoundingClientRect(), [x, y] = svg.getAttribute('viewBox').split(' ').map(Number), offset = { x: box.x - x, y: box.y - y }
+      for (const { command, name, w, align } of cases) {
+        compareShape(`${font}/${type}/${name}/${w || '自动'}/${align} `, store.get(command.id), store, host, svg, offset, refused.has(name))
       }
+      view.unmount(); svg.remove()
     }
   } finally { host.remove(); scratch.remove() }
   check(!failures.length, `带格式文字与浏览器排版有 ${failures.length} 处不同：${failures.slice(0, 8).join('；')}`)
-  return { bitExact: true, corpus: corpus.length, ...counts, worst }
+  return { ...corpus && { bitExact: true, corpus: corpus.length }, ...counts, worst }
 }
 
 // One screen of samples. The same screen is captured from the board, the real

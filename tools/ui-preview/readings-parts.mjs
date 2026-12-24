@@ -1,5 +1,5 @@
 import { uiText } from '../../ui/text.js'
-import { readNavigation } from './navigation-scenario.mjs'
+import { navigationStages, readNavigation } from './navigation-scenario.mjs'
 import { readQuickActions } from './quick-actions-scenario.mjs'
 import { mainMenuStages, readMainMenu } from './main-menu-scenario.mjs'
 import { preferencesStages, readPreferences } from './preferences-scenario.mjs'
@@ -56,6 +56,7 @@ export const readingParts = Object.freeze({
   // says 退出钢笔模式: its words are held to that name, its width to its own.
   navigation: {
     name: '导航', read: readNavigation, readings: 'navigation-readings.json', ready: '[data-testid="minimap.zoom-menu-button"]', port: 43406,
+    stages: navigationStages,
     adjust: (reading, old) => {
       const menu = reading.menu?.menu
       if (menu) {

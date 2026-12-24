@@ -16,15 +16,19 @@ export const loadedByAddress = Object.freeze([
   'content-channel/capture.js',
   'src/new-editor/print.js', 'src/new-editor/save-file.js', 'src/filmExport.js', 'src/filmExportSession.js', 'tools/content-host/probe.js',
   ...['theme-fixture', 'details-fixture', 'opaque-edge-candidates', 'clip-pixel-mask', 'frame-title-zoom', 'probe', 'arrow-probe',
-    'bookmark-probe', 'embed-probe', 'external-probe', 'font-probe', 'geo-probe', 'hand-drawn-probe', 'image-probe', 'note-probe', 'rich-text-probe',
-    'scale-render-probe', 'snapping-probe', 'stroke-probe', 'text-layout-probe', 'text-lifecycle-probe', 'text-probe', 'url-wrap-probe',
+    'bookmark-probe', 'embed-probe', 'external-probe', 'font-probe', 'geo-probe', 'hand-drawn-probe', 'image-probe', 'note-probe', 'picture-canvas',
+    'rich-text-probe', 'scale-render-probe', 'snapping-probe', 'stroke-probe', 'text-layout-probe', 'text-lifecycle-probe', 'text-probe', 'url-wrap-probe',
   ].map(name => `tools/renderer-preview/${name}.js`),
 ])
+
+// As the app ships, or as it is developed: then React looks over what it is given and says on the console what is wrong with it,
+// which fails a check, and takes a tenth longer over all of them (#918). checks.yml has them so after a merge.
+const mode = () => process.env.HICANVAS_PAGES === 'shipped' ? 'production' : 'development'
 
 const slashed = path => path.split(sep).join('/')
 const packageLater = /\bimport\((['"])[^./'"][^'"]*\1\)/g
 const options = root => ({
-  absWorkingDir: root, bundle: true, write: false, metafile: true, target: 'esnext', conditions: ['module', 'development'],
+  absWorkingDir: root, bundle: true, write: false, metafile: true, target: 'esnext', conditions: ['module', mode()],
   charset: 'utf8', legalComments: 'none', logLevel: 'error',
 })
 
@@ -62,7 +66,7 @@ export async function bundlePage(root, page, { change = {}, define = {}, also = 
   const outdir = join(root, '.bundle'), sheets = new Map()
   const { outputFiles, metafile } = await build({
     ...options(root), entryPoints: [entry, ...also], outbase: root, outdir, splitting: true, format: 'esm', jsx: 'automatic',
-    chunkNames: '@bundle/[name]-[hash]', define: { 'process.env.NODE_ENV': '"development"', ...define }, plugins: [asVite(build, root, change, sheets)],
+    chunkNames: '@bundle/[name]-[hash]', define: { 'process.env.NODE_ENV': JSON.stringify(mode()), ...define }, plugins: [asVite(build, root, change, sheets)],
   })
   // By its full address, wherever the page itself is opened at.
   const files = new Map([[`/${page}`, { text: html.replace(`src="${script}"`, `src="/${entry}"`), type: 'text/html', sources: [] }]])
@@ -81,7 +85,7 @@ export async function bundlePage(root, page, { change = {}, define = {}, also = 
 // has the ones most checks open written there before (bundle-ahead.mjs, #906).
 export async function sharedBundle(root, page, given = {}, { folder = process.env.HICANVAS_PAGE_BUNDLES, wait = 30000 } = {}) {
   if (!folder) return bundlePage(root, page, given)
-  const name = join(folder, [page, ...Object.keys(given.change ?? {})].join('+').replaceAll('/', '~')), written = `${name}.json`
+  const name = join(folder, [page, ...Object.keys(given.change ?? {}), mode()].join('+').replaceAll('/', '~')), written = `${name}.json`
   const take = () => readFile(written, 'utf8').then(text => new Map(JSON.parse(text)), error => {
     if (error.code === 'ENOENT') return null
     throw error

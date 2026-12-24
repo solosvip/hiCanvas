@@ -11,7 +11,7 @@ import { centre, pointerSteps, still } from './steps.mjs'
 export const narrowWidths = [1000, 820, 620, 560]
 // Each of those starts from the board as it was opened, so a width goes in pieces: everything chosen is the first
 // round, each kind of thing one, and the slides shown with the shortcuts the last; a piece takes every so many-th.
-export const narrowPieces = 4
+export const narrowPieces = 6
 export const roundsOf = (rounds, piece, pieces = narrowPieces) => rounds.filter((_, index) => index % pieces === piece - 1)
 
 // The board: the three shapes (readings-boards.mjs), and a picture, a video, a web page, a film and

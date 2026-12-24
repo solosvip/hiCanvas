@@ -27,13 +27,14 @@ function probe(setup) {
   const navigation = new Element({ box: { x: 8, y: 8, width: 20, height: 20 } })
   const transform = { toMatrix: () => ({ toFloat64Array: () => [1, 0, 0, 1, 0, 0] }) }
   const world = { attributeStyleMap: new Map([['transform', transform]]) }
-  const fixture = setup(navigation), { target = fixture, svgs = [], shapes = [] } = fixture, styles = []
+  const fixture = setup(navigation), { target = fixture, svgs = [], shapes = [], rasters = [] } = fixture, styles = []
   Object.assign(globalThis, {
     HTMLElement: Element, getComputedStyle: node => node.paint, innerWidth: 1280, innerHeight: 800,
     window: { __HICANVAS_RENDERER_PREVIEW__: { getCamera: () => ({ x: 0, y: 0, z: 1 }) } },
     document: {
       querySelector: () => world, createElement: () => new Element(), head: { append: node => styles.push(node) },
-      querySelectorAll: selector => selector === '#status, #navigation' ? [navigation] : selector === '[data-shape-type=geo] > svg' ? svgs : shapes,
+      querySelectorAll: selector => selector === '#status, #navigation' ? [navigation] : selector === '[data-shape-type=geo] > svg' ? svgs
+        : selector.includes(':is(img') ? rasters : shapes,
     },
   })
   try {
@@ -49,6 +50,12 @@ function probe(setup) {
 
 const covers = (box, point) => box.width > 0 && box.height > 0 && box.x <= point.x && point.x < box.x + box.width && box.y <= point.y && point.y < box.y + box.height
 const farPoint = { x: 1000, y: 700 }
+
+// The guard waits before a picture only for a board that has something rasterised late on it (#918).
+test('画板上图片和视频有几个，跟着元数据报出来', () => {
+  assert.equal(probe(() => ({ target: null })).metadata.rasters, 0)
+  assert.equal(probe(() => ({ target: null, rasters: [{}, {}] })).metadata.rasters, 2)
+})
 
 test('closed shadow dialog does not reject unrelated viewport pixels', () => {
   const { metadata } = probe(parent => new Element({ parent, paint: { display: 'none', boxShadow: '0 8px 20px black' }, box: { x: 0, y: 0, width: 0, height: 0 }, rects: false }))

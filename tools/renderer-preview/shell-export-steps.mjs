@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { readdirSync } from 'node:fs'
 import { sep } from 'node:path'
 import { slidesBoard } from '../ui-preview/slides-toolbar-scenario.mjs'
+import { pressable } from './shell-rest.mjs'
 
 // #907: an export goes on once its button is gone and is told by a short notice; while one is under way ⌘W, ⌘Q,
 // 重新加载 and another board all ask first. 取消 keeps the window, the page and the export, and nothing else is said;
@@ -44,13 +45,12 @@ export const exportSteps = held => async it => {
     if (!found) return null
     const r = found.getBoundingClientRect()
     return [r.left + r.width / 2, r.top + r.height / 2]`, { selector })
-  const click = async (selector, what) => it.shell.click(...await it.until(() => middle(selector), Boolean, what))
-  // The same for the menu item that says `text`.
-  const choice = text => it.shell.evaluate(`const found = [...document.querySelectorAll('[role="menuitem"]')]
-    .find(element => element.textContent.trim() === text)
-    if (!found) return null
-    const r = found.getBoundingClientRect()
-    return [r.left + r.width / 2, r.top + r.height / 2]`, { text })
+  const click = async (selector, what, options) => it.shell.click(...await it.until(() => middle(selector), Boolean, what), options)
+  // Time for what is not to happen: a second box, a window that did not wait to be gone, another board. Once it may,
+  // each is there within 0.1 s on a Mac of GitHub's (./shell-unsaved.mjs).
+  const meanwhile = () => pause(500)
+  // Where the menu item that says `text` is.
+  const choice = text => pressable(it.shell, '[role="menuitem"]', text, { whole: true })
 
   const button = '[data-testid^="tool.cowart-export-slides"]'
   const state = () => it.shell.evaluate(`return document.querySelector(selector)?.dataset.status ?? null`, { selector: button })
@@ -74,8 +74,7 @@ export const exportSteps = held => async it => {
     await asked(what)
     await it.shell.pressAlert('取消')
     await it.until(() => it.shell.alert(), value => value === null, `${what}：取消后框收起`)
-    // Time for a second box, or for a window that did not wait to be gone.
-    await pause(1000)
+    await meanwhile()
     assert.equal(await it.shell.alert(), null, `${what}：取消以后又弹了别的框`)
     assert.equal(await windowOpen(), true, `${what}：取消了，窗口却不在了`)
     assert.deepEqual(errors(), [], `${what}：取消不是出错`)
@@ -102,12 +101,12 @@ export const exportSteps = held => async it => {
 
   // Another board from the board menu: the page asks, in the shell's confirm box.
   await click('.hc-conversation-trigger', '画板菜单按钮')
-  await click('.hc-board-open:not([aria-current])', '菜单里的另一块画板')
+  await click('.hc-board-open:not([aria-current])', '菜单里的另一块画板', { asks: true })
   const confirm = await it.until(() => it.shell.alert(), Boolean, '换画板：问要不要离开')
   assert.deepEqual(confirm.texts.filter(Boolean), [MESSAGE])
   report.confirm = confirm.buttons
   await it.shell.pressAlert('取消')
-  await pause(1000)
+  await meanwhile()
   assert.equal(await it.shell.evaluate(`return document.querySelector('.hc-board-popover .hc-model-error') !== null`), false, '取消了却显示出错')
   assert.equal(await it.shell.evaluate(`return location.search.includes(id)`, { id }), true, '取消了却换了画板')
   await it.shell.press('\u{1b}', 53)
