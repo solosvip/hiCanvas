@@ -14,6 +14,7 @@ import { bgra, pngPixels } from './png-pixels.mjs'
 import { layoutTimeline } from './webkit-layouts.mjs'
 import { pageRecord } from './page-record.mjs'
 import { askStuckVideosAgain } from './stuck-videos.mjs'
+import { canvasesByProcessor, linuxSettings } from './webkit-on-linux.mjs'
 
 export function browserCache({ platform = process.platform, home = userInfo().homedir, env = process.env } = {}) {
   if (platform === 'darwin') return join(home, 'Library/Caches/ms-playwright')
@@ -449,16 +450,14 @@ export function electronPage(page) {
   }
 }
 
-// Playwright's WebKit, from its cache (see the top). On Linux the pages are drawn by the processor itself: the cloud's
-// machines have no graphics card, and going through a graphics library that imitates one cost half as much again (#883).
-// What its libraries find out as they start (the fonts there are, the video plugins) they keep where the browser itself
-// is, filled as it was installed (install-webkit.mjs): in the sandbox's home, new for every check, each found it all out
-// again, five at once on a machine and four seconds each (#906).
-const byProcessor = { WEBKIT_SKIA_ENABLE_CPU_RENDERING: '1', LP_NUM_THREADS: '1' }
+// Playwright's WebKit, from its cache (see the top). On Linux, what its libraries find out as they start (the fonts
+// there are, the video plugins) they keep where the browser itself is, filled as it was installed (install-webkit.mjs):
+// in the sandbox's home, new for every check, each found it all out again, five at once on a machine and four seconds
+// each (#906).
 export async function launchWebKit() {
   const browsers = process.env.PLAYWRIGHT_BROWSERS_PATH ||= browserCache()
   const { webkit } = await import('playwright-core')
-  return webkit.launch(process.platform === 'linux' ? { env: { ...process.env, ...byProcessor, XDG_CACHE_HOME: dirname(browsers) } } : {})
+  return webkit.launch(process.platform === 'linux' ? { env: { ...process.env, ...linuxSettings, XDG_CACHE_HOME: dirname(browsers) } } : {})
 }
 
 // A page of its own on `browser` (its own storage, as each Electron window had its own partition),
@@ -472,6 +471,7 @@ export async function newWebKitPage(browser, { width = 1200, height = 800, local
       // For the page's side of the checks (renderer-preview/on-linux.js).
       await context.addInitScript(() => { window.__HICANVAS_LINUX__ = true })
       await context.addInitScript(askStuckVideosAgain)
+      await context.addInitScript(canvasesByProcessor)
     }
     const page = await context.newPage()
     return { context, playwright: page, page: electronPage(page), close: () => context.close() }

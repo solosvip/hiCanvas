@@ -1,22 +1,19 @@
 import { renderCanvasExport, preflightCanvasExport, loadGeneratedFrame } from '../../renderer/index.js'
 import { exportWebHtml, createExternalExportFixture } from './export-fixture.js'
 import { onLinux } from './on-linux.js'
+import { pictureCanvas } from './picture-canvas.js'
 import { getContentChannel } from '../../content-channel/index.js'
 
 const insist = (condition, message) => { if (!condition) throw new Error(message) }
 async function pixels(result, doc, points) {
-  const bitmap = await createImageBitmap(new Blob([result.bytes], { type: result.mime })), canvas = doc.createElement('canvas')
-  canvas.width = bitmap.width; canvas.height = bitmap.height
+  const context = await pictureCanvas(result.bytes, result.mime, doc)
   try {
-    const context = canvas.getContext('2d'); context.drawImage(bitmap, 0, 0)
     return points.map(([x, y]) => [...context.getImageData(x, y, 1, 1).data])
-  } finally { bitmap.close(); canvas.width = canvas.height = 0 }
+  } finally { context.canvas.width = context.canvas.height = 0 }
 }
 async function countPixels(result, doc, regions, colour) {
-  const bitmap = await createImageBitmap(new Blob([result.bytes], { type: result.mime })), canvas = doc.createElement('canvas')
-  canvas.width = bitmap.width; canvas.height = bitmap.height
+  const context = await pictureCanvas(result.bytes, result.mime, doc)
   try {
-    const context = canvas.getContext('2d'); context.drawImage(bitmap, 0, 0)
     return regions.map(region => {
       const [x, y, w, height] = region.map(value => Math.round(value * result.scale))
       const { data } = context.getImageData(x, y, w, height)
@@ -24,7 +21,7 @@ async function countPixels(result, doc, regions, colour) {
       for (let i = 0; i < data.length; i += 4) if (data[i + 3] > 200 && (colour ? colour.every((value, channel) => Math.abs(data[i + channel] - value) <= 3) : data[i] < 100 && data[i + 1] < 100 && data[i + 2] < 100)) count++
       return count
     })
-  } finally { bitmap.close(); canvas.width = canvas.height = 0 }
+  } finally { context.canvas.width = context.canvas.height = 0 }
 }
 
 export function installExportProbe({ host, session, interaction, transport, output }) {

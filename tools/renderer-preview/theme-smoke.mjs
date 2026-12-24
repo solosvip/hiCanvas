@@ -73,10 +73,13 @@ export async function themeSmoke(target, output, stage) {
   }
   async function exported(theme, cells) {
     const data = await evaluate(`(async()=>{
-      const [{renderCanvasExport},{createThemeFixture}]=await Promise.all([import('/renderer/index.js'),import('/tools/renderer-preview/theme-fixture.js')]),{snapshot}=createThemeFixture()
+      const [{ renderCanvasExport }, { createThemeFixture }, { pictureCanvas }] = await Promise.all([
+        import('/renderer/index.js'), import('/tools/renderer-preview/theme-fixture.js'), import('/tools/renderer-preview/picture-canvas.js'),
+      ])
+      const { snapshot } = createThemeFixture()
       const ids=Object.values(snapshot.store).filter(r=>r.typeName==='shape'&&r.parentId.startsWith('page:')&&!['shape:missing-video','shape:embed'].includes(r.id)).map(r=>r.id)
       const {bytes}=await renderCanvasExport(snapshot,{theme:${JSON.stringify(theme)},background:'board',format:'png',scale:1,ids,bounds:{x:0,y:0,w:1280,h:800},document,host:document.querySelector('#canvas')})
-      const bitmap=await createImageBitmap(new Blob([bytes])),canvas=new OffscreenCanvas(1280,800),context=canvas.getContext('2d');context.drawImage(bitmap,0,0)
+      const context=await pictureCanvas(bytes,'image/png')
       const text=bytes=>{let binary='';for(let i=0;i<bytes.length;i+=32768)binary+=String.fromCharCode(...bytes.subarray(i,i+32768));return btoa(binary)}
       return {png:text(bytes),pixels:text(context.getImageData(0,0,1280,800).data)}})()`)
     shots.push(`theme-export-${theme}`); await writeFile(join(output, `theme-export-${theme}.png`), Buffer.from(data.png, 'base64'))
