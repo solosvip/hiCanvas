@@ -72,7 +72,15 @@ export function Bars({ studio, board }) {
     [at, setAt] = useState(null)
   const now = text && JSON.parse(text),
     key = now && `${now.kind} ${now.ids.join(' ')}`
-  const view = useValue('view', () => board.interaction.state.get().viewport, [board])
+  const view = useValue('view', () => board.interaction.state.get().viewport, [board]),
+    [changed, setChanged] = useState(0)
+  // What a bar holds may arrive after it has been measured (a film's player, a moment late): measured again then.
+  useLayoutEffect(() => {
+    if (!bar.current) return
+    const watch = new MutationObserver(() => setChanged(times => times + 1))
+    watch.observe(bar.current, { childList: true, characterData: true, subtree: true })
+    return () => watch.disconnect()
+  }, [key])
   // Over what is chosen; under it where there is no room; on it, near the top of the view, when it fills the view.
   useLayoutEffect(() => {
     if (!now || !bar.current) {
@@ -96,7 +104,7 @@ export function Bars({ studio, board }) {
       above >= top ? above : below + tall <= low ? below : box.top < top && box.bottom > low ? top : Math.max(top, Math.min(low - tall, above))
     const away = box.right < 0 || box.left > view.w || box.bottom < 0 || box.top > view.h
     setAt({ width: wide, transform: `translate(${Math.round(x)}px, ${Math.round(y)}px)`, ...(away && { visibility: 'hidden' }) })
-  }, [text, view, key])
+  }, [text, view, key, changed])
   const row = useRow('.st-btn:not(:disabled)', bar)
   if (!now) return null
   const Inner = inners[now.kind] ?? Other
