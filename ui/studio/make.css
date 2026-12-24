@@ -1,0 +1,282 @@
+/* The line over an AI frame that says what to fill it with (#963, make-bar.js). At rest it is one row;
+   where the words are longer than their line, or there are pictures, it is as wide as make-wide, the
+   pictures and the words above, each over the whole of it, and the buttons at its foot. */
+.st-make,
+.st-make-foot {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-xs);
+}
+
+.st-make[data-tall] {
+  flex-direction: column;
+  align-items: stretch;
+  width: var(--spacing-ui-studio-make-wide);
+}
+
+/* What is written stands under the field in the same words, unseen, and gives it its height. */
+.st-make-line {
+  position: relative;
+  display: grid;
+  grid-template-areas: "words";
+  width: var(--spacing-ui-studio-prompt);
+  min-width: var(--spacing-none);
+}
+
+.st-make-line::after,
+.st-make-line > .st-field {
+  grid-area: words;
+  height: auto;
+  min-height: var(--spacing-ui-studio-button);
+  max-height: var(--spacing-ui-studio-prompt-most);
+  padding: var(--spacing-ui-studio-prompt-pad) var(--spacing-ui-studio-gap-row);
+  overflow: hidden auto;
+  line-height: var(--spacing-ui-studio-prompt-line);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  resize: none;
+}
+
+.st-make-line::after {
+  content: attr(data-value) " ";
+  visibility: hidden;
+}
+
+.st-make:not([data-tall]) .st-make-line > .st-field {
+  overflow: hidden;
+  white-space: pre;
+}
+
+.st-make-measure {
+  position: absolute;
+  width: max-content;
+  visibility: hidden;
+  white-space: pre;
+  pointer-events: none;
+}
+
+.st-make[data-tall] .st-make-line {
+  width: 100%;
+}
+
+.st-make[data-tall] .st-btn[type="submit"] {
+  margin-left: auto;
+}
+
+.st-make-add,
+.st-make-model {
+  display: inline-flex;
+  align-items: center;
+}
+
+.st-make-model .st-cut {
+  max-width: var(--spacing-ui-studio-make-model);
+}
+
+/* A film style and what it is good for, in two lines. */
+.st-root .st-make-style {
+  padding-block: var(--spacing-ui-studio-gap-words);
+}
+
+/* The pictures to go by. */
+.st-make-pictures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-ui-studio-gap-words);
+}
+
+.st-make-picture {
+  position: relative;
+  width: var(--spacing-ui-studio-make-picture);
+  height: var(--spacing-ui-studio-make-picture);
+}
+
+.st-make-picture img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--radius-md);
+  object-fit: cover;
+}
+
+.st-make-drop {
+  position: absolute;
+  top: var(--spacing-ui-studio-gap-tight);
+  right: var(--spacing-ui-studio-gap-tight);
+  display: grid;
+  place-items: center;
+  width: var(--spacing-ui-studio-make-drop);
+  height: var(--spacing-ui-studio-make-drop);
+  padding: var(--spacing-none);
+  border: none;
+  border-radius: var(--radius-full);
+  background: var(--color-ui-studio-drop);
+  color: var(--color-ui-studio-on-brand);
+  cursor: pointer;
+}
+
+/* Why it could not be sent, on a row of its own. */
+.st-make-said {
+  margin: var(--spacing-none);
+  padding: var(--spacing-ui-studio-gap-tight) var(--spacing-ui-studio-gap-row);
+  color: var(--color-ui-studio-red-ink);
+  font-size: var(--text-ui-studio-small);
+  line-height: var(--leading-ui-studio-small);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.st-make-said:empty {
+  display: none;
+}
+
+/* How many seconds or pages. */
+.st-root .ui-menu:is(.st-count, .st-size) {
+  display: grid;
+  gap: var(--spacing-md);
+  min-width: var(--spacing-none);
+  padding: var(--spacing-md);
+}
+
+.st-root .ui-menu.st-count {
+  width: var(--spacing-ui-studio-count);
+}
+
+.st-count-own {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--color-ui-studio-ink-2);
+}
+
+.st-count-own > .st-field {
+  width: var(--spacing-ui-studio-count-own);
+}
+
+/* The frame's size. */
+.st-root .ui-menu.st-size {
+  width: var(--spacing-ui-studio-size);
+}
+
+.st-size-sides {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-xs);
+}
+
+.st-size-side {
+  display: flex;
+  flex: auto;
+  align-items: center;
+  gap: var(--spacing-ui-studio-gap-words);
+  min-width: var(--spacing-none);
+  color: var(--color-ui-studio-ink-3);
+}
+
+.st-size-side > .st-field {
+  font-variant-numeric: tabular-nums;
+}
+
+.st-size-ratios {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--spacing-xs);
+}
+
+.st-size-ratio {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  place-items: center;
+  height: var(--spacing-ui-studio-ratio);
+  padding: var(--spacing-xs);
+  border: none;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-ui-studio-ink-2);
+  font-size: var(--text-ui-studio-small);
+  line-height: var(--leading-ui-studio-small);
+  cursor: pointer;
+}
+
+.st-size-ratio:hover {
+  background: var(--color-ui-studio-hover);
+}
+
+.st-size-ratio[aria-pressed="true"] {
+  background: var(--color-ui-studio-brand-soft);
+  color: var(--color-ui-studio-brand-ink);
+}
+
+.st-size-ratio > i {
+  border: var(--spacing-ui-studio-spin-line) solid currentColor;
+  border-radius: var(--spacing-ui-studio-gap-tight);
+}
+
+/* An AI frame being filled (making.js): its place on the board held, light passing over it. */
+.st-making {
+  position: absolute;
+  top: var(--spacing-none);
+  left: var(--spacing-none);
+  z-index: var(--layer-ui-studio-making);
+  overflow: hidden;
+  background-image: linear-gradient(110deg,
+    var(--color-ui-studio-shine-1) var(--spacing-ui-studio-shine-dim), var(--color-ui-studio-shine-2) var(--spacing-ui-studio-shine-light),
+    var(--color-ui-studio-shine-3) var(--spacing-ui-studio-shine-blue), var(--color-ui-studio-shine-1) var(--spacing-ui-studio-shine-end));
+  background-size: var(--spacing-ui-studio-shine-size) 100%;
+  box-shadow: var(--shadow-ui-studio-making);
+  transform-origin: 0 0;
+  pointer-events: none;
+  animation: st-shine var(--motion-ui-studio-shining) linear infinite;
+}
+
+.st-making[data-done] {
+  --reveal: linear-gradient(to bottom, transparent 0 var(--spacing-ui-studio-reveal-gone), black var(--spacing-ui-studio-reveal-left) 100%);
+
+  -webkit-mask-image: var(--reveal);
+  mask-image: var(--reveal);
+  -webkit-mask-size: 100% var(--spacing-ui-studio-reveal-size);
+  mask-size: 100% var(--spacing-ui-studio-reveal-size);
+  animation: st-reveal var(--motion-ui-studio-revealing) var(--ease-ui-studio-ease) forwards;
+}
+
+.st-making-words {
+  position: absolute;
+  right: var(--spacing-none);
+  bottom: var(--spacing-none);
+  left: var(--spacing-none);
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-ui-studio-gap-words);
+  padding: var(--spacing-ui-studio-gap-row) var(--spacing-md);
+  color: var(--color-ui-studio-brand-ink);
+  font-size: var(--text-ui-studio-small);
+  font-weight: var(--font-weight-ui-studio-name);
+  line-height: var(--leading-ui-studio-small);
+}
+
+.st-making-words > span:last-child {
+  flex: none;
+  margin-left: auto;
+}
+
+@keyframes st-shine {
+  from {
+    background-position: left var(--spacing-ui-studio-shine-from) top;
+  }
+  to {
+    background-position: left var(--spacing-ui-studio-shine-to) top;
+  }
+}
+
+@keyframes st-reveal {
+  from {
+    -webkit-mask-position: left bottom;
+    mask-position: left bottom;
+  }
+  to {
+    -webkit-mask-position: left top;
+    mask-position: left top;
+    opacity: var(--opacity-ui-studio-half);
+  }
+}

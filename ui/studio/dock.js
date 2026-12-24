@@ -5,7 +5,7 @@ import {
   StickyNote, Triangle, Type,
 } from 'lucide-react'
 import { canvasShortcutFor, creationToolIds } from '../../engine/index.js'
-import { Laser } from '../../renderer/icons.js'
+import { AiFilm, AiImage, AiPage, AiSlides, Laser } from '../../renderer/icons.js'
 import { allowedItems, currentItemId, toolbarItems } from '../toolbar-items.js'
 import { dockOrder, dockPlace, groups, numberedIds, shownMembers } from './dock-model.js'
 import { useStudioText } from './language.js'
@@ -16,6 +16,7 @@ const icons = Object.freeze({
   select: MousePointer2, hand: Hand, asset: ImageUp, frame: Frame, rectangle: Square, ellipse: Circle, triangle: Triangle, diamond: Diamond,
   hexagon: Hexagon, star: Star, cloud: Cloud, heart: Heart, arrow: MoveUpRight, line: Slash, draw: Pencil, highlight: Highlighter,
   eraser: Eraser, laser: Laser, text: Type, note: StickyNote,
+  'ai-image': AiImage, 'ai-draft': AiPage, 'ai-film': AiFilm, 'ai-slides': AiSlides,
 })
 const byId = new Map(toolbarItems.filter(item => !item.separator).map(item => [item.id, item]))
 const keysOf = id => keyText(canvasShortcutFor(byId.get(id).button))

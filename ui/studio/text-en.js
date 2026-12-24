@@ -12,6 +12,7 @@ export const studioTextEn = Object.freeze({
     rectangle: tools.rectangle, ellipse: tools.ellipse, triangle: tools.triangle, diamond: tools.diamond, hexagon: tools.hexagon, star: tools.star,
     cloud: tools.cloud, heart: tools.heart, arrow: tools.arrow, line: tools.line,
     draw: tools.draw, highlight: tools.highlight, eraser: tools.eraser, laser: tools.laser, text: tools.text, note: tools.note,
+    'ai-image': tools['ai-image'], 'ai-draft': tools['ai-draft'], 'ai-film': tools['ai-film'], 'ai-slides': tools['ai-slides'],
   }),
   color: stylePanel.color, weight: stylePanel.size,
   colors: Object.freeze({
@@ -103,5 +104,16 @@ export const studioTextEn = Object.freeze({
     arrange: 'Align', tidy: 'Tidy up', group: 'Group', ungroup: 'Ungroup', merge: 'Merge into one image', fit: 'Fit to content',
     unframe: 'Remove frame', count: n => `${n} items`, export: 'Export', exportAs: format => `Export as ${format}`,
     rewrite: 'Edit text', present: 'Present', replaceVideo: 'Replace video', downloadVideo: 'Download video',
+  }),
+  make: Object.freeze({
+    names: Object.freeze({ image: tools['ai-image'], page: tools['ai-draft'], film: tools['ai-film'], slides: tools['ai-slides'] }),
+    hints: Object.freeze({
+      image: 'What should it show?', page: 'What page should it be?', film: 'What should happen in it?',
+      slides: 'What are the slides about?',
+    }),
+    change: 'Say what to change', make: 'Generate', again: 'Regenerate', sending: 'Sending',
+    named: (what, now) => `${what}: ${now}`, model: 'Model', loading: 'Loading models', addModel: 'Add a model',
+    style: 'Style', length: 'Length', seconds: n => `${n} s`, pages: 'Pages', count: n => n === 1 ? '1 page' : `${n} pages`, own: 'Custom', size: 'Size',
+    states: Object.freeze({ queued: 'Queued', running: 'Generating', pending: 'Sent to AI', working: 'AI is working', waiting: 'Waiting for AI' }),
   }),
 })

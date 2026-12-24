@@ -1,8 +1,10 @@
 import { computed } from '@tldraw/state'
-import { describeGenerationPanel, setFilmOptions } from './generation-panel.js'
+import { describeBeingMade, describeGenerationPanel, hasCome, setFilmOptions } from './generation-panel.js'
 import { describeMediaToolbar } from './media-toolbar.js'
 import { describeSlidesShow } from './slides-show.js'
 import { isSlidesContainer } from '../slides-layout.js'
+
+const nothing = Object.freeze([])
 
 // Whether a shape has words written in it.
 const written = shape => Boolean(shape?.props.richText?.content?.some(block => block.content?.length))
@@ -32,11 +34,23 @@ export function chosenReaders(context, open) {
     context.session.store.history.get()
     return describeChosen(context, ids.get())
   })
+  // The frames being filled: looked for again only when a frame has changed, and where they stand only
+  // while there are some.
+  const frames = context.session.store.query.records('shape', () => ({ type: { eq: 'frame' } }), 'frames being filled')
+  const making = computed('being made', () => {
+    const busy = frames.get().filter(shape => shape.meta.hicanvasGeneration)
+    if (!busy.length) return nothing
+    context.session.store.history.get()
+    return describeBeingMade(context, busy)
+  })
   return {
     // Each chosen thing's kind, for a toolbar over them (#948).
     getChosen() { open(); return chosen.get() },
     getMediaToolbar() { open(); return describeMediaToolbar(context) },
     getGenerationPanel() { open(); return describeGenerationPanel(context) },
+    // The AI frames being filled, and whether what was made for one has come (#963).
+    getBeingMade() { open(); return making.get() },
+    hasCome(one) { open(); return hasCome(context, one) },
     setFilmOptions(options) { open(); return setFilmOptions(context, options) },
     getSlidesShow(id) { open(); return describeSlidesShow(context, id) },
   }
