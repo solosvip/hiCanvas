@@ -6,7 +6,7 @@ import { layoutText, measureText } from '../../renderer/geometry.js'
 import { pngPixels, bgra } from '../png-pixels.mjs'
 import { externalSamples } from './external-samples.js'
 import { caseClock, everyStage } from './native-part.mjs'
-import { countSections, editingGalleries, galleryCounts, strokeGalleries } from './smoke-sections.mjs'
+import { countSections, editingGalleries, galleryCounts, strokeGalleries, walkedByOwnCheck } from './smoke-sections.mjs'
 import { cameraLayoutProbe } from './camera-layout-guard.mjs'
 import { checkCameraGeometry } from './camera-geometry-guard.mjs'
 import { checkOpaqueBorderCut } from './clip-negative-guard.mjs'
@@ -247,7 +247,7 @@ export async function gallerySmoke({ createWindow, manifest, samples, errors }) 
   // smoke-sections.mjs, or a split run would leave it out: one that is not stops the run.
   for (const gallery of editingGalleries) check(editing[gallery], `${gallery} 不知道怎么跑`)
   for (const gallery of Object.keys(editing)) {
-    check(editingGalleries.includes(gallery), `${gallery} 没有登记在 smoke-sections.mjs`)
+    check(editingGalleries.includes(gallery) || walkedByOwnCheck.includes(gallery), `${gallery} 没有登记在 smoke-sections.mjs`)
     if (!galleries.includes(gallery)) continue
     await section(gallery, `gallery=${gallery}&edgeScrolling=0`, window => editing[gallery](window, output),
       gallery === 'videos' ? prepareVideoProbe : undefined)

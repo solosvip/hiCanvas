@@ -10,7 +10,7 @@ import { browsersFor, checkTimes, laneCount, nativeChecks, queueOrder, shard, ti
 import { firstPort, mayListen } from './renderer-preview/native-lane.mjs'
 import { everyStage, stages } from './renderer-preview/native-part.mjs'
 import { selectNativeSuite } from './renderer-preview/native-suites.mjs'
-import { sectionsOf, smokeSections, smokeShare } from './renderer-preview/smoke-sections.mjs'
+import { sectionsOf, smokeSections, smokeShare, walkedByOwnCheck } from './renderer-preview/smoke-sections.mjs'
 import { englishParts, englishShare } from './ui-preview/english-parts.mjs'
 import { fileTimes, shareOf } from './run-test-shard.mjs'
 import { shareOf as piecesIn } from './ui-preview/stages.mjs'
@@ -132,6 +132,14 @@ test('一段一段的检查：几份合起来正好是全部各段，不漏不�
   assert.deepEqual(walk(idle), [])
   assert.throws(() => idle.done(), /试 只有 5 段，分成 6 份，第 6 份什么都没跑。/)
   assert.deepEqual(walk(everyStage), ['甲', '乙', '丙', '丁', '戊'])
+})
+
+test('总回归里不再走的整套走查，每一套都有自己那项检查在同一轮的 Linux 上跑 (#918)', () => {
+  const own = { 'connection-editing': 'connection', 'note-editing': 'note' }
+  assert.deepEqual(walkedByOwnCheck, process.platform === 'linux' ? Object.keys(own) : [])
+  for (const check of Object.values(own)) {
+    assert.ok(nativeChecks.some(({ id, where }) => id === `${check}-1` && where === 'linux'), `${check} 不在 Linux 那轮里`)
+  }
 })
 
 test('渲染总回归拆成几份：合起来正好是全部各段，不漏不重；不拆就是原来的整组 (#321)', () => {
