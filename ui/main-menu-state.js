@@ -1,9 +1,9 @@
-import { chosenRowsFor } from './menu-rows.js'
+import { chosenRowsFor } from './chosen-rows.js'
 import { viewRows } from './view-rows.js'
 
 // What the menu shows and what can be pressed now, by name: the history ('undo', 'redo'), the
 // actions on what is chosen, the moves of the view, whether there is anything on the board
-// ('content') and anything chosen ('chosen'), the rows that fit only some chosen objects (menu-rows.js,
+// ('content') and anything chosen ('chosen'), the rows that fit only some chosen objects (chosen-rows.js,
 // chosenRowsFor), and the row the chosen objects get next to 扁平化成图片 ('pair:…'): 解组
 // for one group, as ⌘G would do it, 组合 for more than one object, 编辑链接 for one other object. As in the old menu, 粘贴 and the output rows are never greyed
 // (the outputs could not tell while the menu holds the keys whether they will run once it
