@@ -33,8 +33,10 @@ export async function askOutside({ context, playwright: page }, inside, decide) 
     return begin.call(delegate, session, ...given)
   }
   // One that is not held is announced as it is sent, as on a page where none is: Playwright would wait to hear that it is.
+  // What is no request at all (a picture written into its address) it passes over by itself.
   delegate._onRequestWillBeSent = (session, event) => {
-    if (all || event.redirectResponse || !own.test(event.request.url)) return announce.call(delegate, session, event)
+    const { redirectResponse, request: { url } } = event
+    if (all || redirectResponse || /^(?:data|about):/.test(url) || !own.test(url)) return announce.call(delegate, session, event)
     return delegate._onRequest(session, event, false)
   }
   await context.route(() => true, decide)

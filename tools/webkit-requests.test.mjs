@@ -3,7 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { askOutside } from './webkit-requests.mjs'
 
-const own = 'http://127.0.0.1:43405/', inside = RegExp.escape(own)
+const own = 'http://127.0.0.1:43405/', inside = `${RegExp.escape(own)}|data:`
 // Stands in for a page and what is behind it in Playwright (webkit-page.mjs pageInside): what WebKit is told, by session, and
 // which requests are announced at once, or wait to hear whether they are held. The first route has a page held, as there.
 function fakePage(without = []) {
@@ -40,13 +40,13 @@ test('检查的页面只有往外面去的请求才停下来问，读过的脚�
   ]) assert.equal(heldBy(fake.said).test(url), held, url)
 })
 
-test('不用停的请求一发出就报，和没人拦时一样；要停的、转过来的照 Playwright 原来的办法（#918）', async () => {
+test('不用停的请求一发出就报，和没人拦时一样；别的照 Playwright 原来的办法（#918）', async () => {
   const fake = fakePage()
   await askOutside(fake.opened, inside, () => {})
-  fake.asks(`${own}a.js`, 'https://example.com/')
+  fake.asks(`${own}a.js`, 'https://example.com/', 'data:image/png;base64,AA')
   fake.delegate._onRequestWillBeSent(fake.delegate._session, { request: { url: `${own}b.js` }, redirectResponse: {} })
   assert.deepEqual(fake.announced, [[`${own}a.js`, false]])
-  assert.deepEqual(fake.waiting, ['https://example.com/', `${own}b.js`])
+  assert.deepEqual(fake.waiting, ['https://example.com/', 'data:image/png;base64,AA', `${own}b.js`], '写在地址里的图不算请求，由它自己略过')
 })
 
 test('哪项检查自己再拦请求，页面自己的就也全停下来问，换了程序也一样（#918）', async () => {
