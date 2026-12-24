@@ -118,42 +118,6 @@
   padding: var(--spacing-none) var(--spacing-sm) var(--spacing-none) var(--st-gap-words);
 }
 
-.st-board-row .st-look {
-  width: var(--st-look-wide);
-  height: var(--st-look-tall);
-  border-radius: var(--radius-sm);
-}
-
-.st-look {
-  position: relative;
-  display: block;
-  flex: none;
-  overflow: hidden;
-  background: var(--st-board);
-  box-shadow: var(--st-rim-in);
-}
-
-.st-look > i {
-  --fill: var(--st-line-firm);
-  position: absolute;
-  display: block;
-  background-color: var(--fill);
-}
-
-.st-look > i[data-type="geo"] {
-  --fill: transparent;
-  border: var(--spacing-ui-pixel) solid var(--paint);
-}
-
-.st-look > i[data-round] {
-  border-radius: var(--radius-full);
-}
-
-.st-look > i[data-type="frame"] {
-  --fill: var(--st-surface);
-  box-shadow: var(--st-rim);
-}
-
 /* The dock. */
 .st-dock {
   position: absolute;
@@ -376,10 +340,26 @@
 }
 
 .st-btn.st-zoom {
-  min-width: var(--st-zoom);
   padding: var(--spacing-none) var(--spacing-sm);
   color: var(--st-ink-2);
   font-variant-numeric: tabular-nums;
+}
+
+/* What it says and, unseen under it, the longest it can say. */
+.st-zoom-room {
+  display: grid;
+  justify-items: center;
+}
+
+.st-zoom-room > span {
+  display: flex;
+  grid-area: 1 / 1;
+  align-items: center;
+  gap: var(--st-gap-words);
+}
+
+.st-zoom-room > [aria-hidden] {
+  visibility: hidden;
 }
 
 .st-dot {

@@ -133,7 +133,6 @@
   --st-dock: 48px;
   --st-dock-more: 2.5px; /* the corner that says there is more under a tool */
   --st-strip: 36px;
-  --st-zoom: 52px;
   --st-dot: 16px;
   --st-map-wide: 192px;
   --st-map-tall: 124px;
@@ -215,6 +214,8 @@
   --st-card-keys: 216px;
   --st-look-wide: 52px;
   --st-look-tall: 36px;
+  --st-look-most-wide: 89cqw; /* how much of its frame the small picture of a board may take */
+  --st-look-most-tall: 89cqh;
 
   /* rounded, beside the project's steps. A corner inside another is rounder by the room between the two:
      a button 8, the bar round it 12; a tool 10, the dock 16; a row 8, its menu 14; a window's button 8, the window 20. */

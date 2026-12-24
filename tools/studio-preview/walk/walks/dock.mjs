@@ -120,4 +120,26 @@ await u.step('方向键走工具条', async () => {
   await u.key('Escape', 1, 200)
   u.is('关掉后焦点还在', await u.focus(), '选择')
 })
+await u.step('缩放数字变长变短', async () => {
+  const at = []
+  for (const z of [0.58, 1, 4]) {
+    await u.run(z => {
+      const { interaction } = window.studio.current.get()
+      interaction.setCamera({ ...interaction.state.get().camera, z })
+    }, z)
+    // The bar of tools takes its place again when the window's width changes.
+    await page.setViewportSize({ width: 1279, height: 800 })
+    await u.wait(300)
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await u.wait(600)
+    at.push(
+      await u.run(() => ({
+        strip: document.querySelector('.st-strip').getBoundingClientRect().width,
+        dock: document.querySelector('.st-dock').getBoundingClientRect().left,
+      })),
+    )
+  }
+  u.say(JSON.stringify(at))
+  u.is('58%、100%、400%：左下那条一样宽，工具条一个像素不动', new Set(at.map(one => JSON.stringify(one))).size, 1)
+})
 await u.end()

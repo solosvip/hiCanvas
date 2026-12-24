@@ -272,29 +272,30 @@ export function Look({ shapes, theme }) {
     y = Math.min(...shapes.map(s => s.y)),
     w = Math.max(...shapes.map(s => s.x + s.w)) - x,
     tall = Math.max(...shapes.map(s => s.y + s.h)) - y
-  const wide = Math.max(w, tall * 1.5) * 1.12,
-    high = wide / 1.5,
-    left = x - (wide - w) / 2,
-    top = y - (high - tall) / 2
+  // The things keep the shape they have together, whatever the frame's is: the style sheet fits it in.
   return h(
     'span',
     { className: 'st-look', 'aria-hidden': true },
-    shapes
-      .slice(0, 40)
-      .map((s, i) =>
-        h('i', {
-          key: i,
-          'data-type': s.type,
-          'data-round': s.geo === 'ellipse' || undefined,
-          style: {
-            left: `${((s.x - left) / wide) * 100}%`,
-            top: `${((s.y - top) / high) * 100}%`,
-            width: `${(s.w / wide) * 100}%`,
-            height: `${(s.h / high) * 100}%`,
-            ...dress(s, theme),
-          },
-        }),
-      ),
+    h(
+      'span',
+      { className: 'st-look-all', style: { '--st-look-ratio': w / tall } },
+      shapes
+        .slice(0, 40)
+        .map((s, i) =>
+          h('i', {
+            key: i,
+            'data-type': s.type,
+            'data-round': s.geo === 'ellipse' || undefined,
+            style: {
+              left: `${((s.x - x) / w) * 100}%`,
+              top: `${((s.y - y) / tall) * 100}%`,
+              width: `${(s.w / w) * 100}%`,
+              height: `${(s.h / tall) * 100}%`,
+              ...dress(s, theme),
+            },
+          }),
+        ),
+    ),
   )
 }
 
