@@ -1,7 +1,7 @@
 import './test-sandbox.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { barKind, styledParts } from '../ui/studio/bar-model.js'
+import { barKind, orderedColours, styledParts } from '../ui/studio/bar-model.js'
 import { barPlace } from '../ui/studio/bar-place.js'
 
 // #948: the bar over what is chosen in the studio interface. Which one there is, what it offers and
@@ -30,17 +30,25 @@ test('哪种选中出哪一条：图形和文字一条，图片、裁剪、描�
   assert.equal(barKind([one('slides')], media('slides'), { id: 'shape:slides' }), 'slides', '还没有页的幻灯片照出它那几个钮')
 })
 
-test('图形、线、画笔、文字各有哪几样样式；图形里有字的多字体和对齐', () => {
+test('图形、线、画笔、文字各有哪几样样式；图形里有字的多字体和对齐，粗细照旧是那四个点', () => {
   const has = (type, written) => Object.entries(styledParts(type, written)).filter(([, on]) => on).map(([part]) => part)
   assert.deepEqual(has('geo', false), ['fill', 'dash', 'shape'])
   assert.deepEqual(has('geo', true), ['fill', 'dash', 'words', 'align', 'upDown', 'shape'])
-  assert.deepEqual(has('text', false), ['words', 'align'])
-  assert.deepEqual(has('note', true), ['words', 'align', 'upDown'])
+  assert.deepEqual(has('text', false), ['words', 'sizeMenu', 'align'])
+  assert.deepEqual(has('note', true), ['words', 'sizeMenu', 'align', 'upDown'])
   assert.deepEqual(has('arrow', false), ['fill', 'dash', 'arrow'])
   assert.deepEqual(has('arrow', true), ['fill', 'dash', 'words', 'arrow'])
   assert.deepEqual(has('line', false), ['dash', 'spline'])
   assert.deepEqual(has('draw', false), ['fill', 'dash'])
   assert.deepEqual(has('highlight', false), [])
+})
+
+test('颜色照原型排：先八个，浅的四个在下面；多出来没见过的放最后', () => {
+  // As the editing layer lists them.
+  const listed = ['black', 'grey', 'light-violet', 'violet', 'blue', 'light-blue', 'yellow', 'orange', 'green', 'light-green', 'light-red', 'red', 'white']
+  assert.deepEqual(orderedColours(listed), ['black', 'grey', 'red', 'orange', 'yellow', 'green', 'blue', 'violet',
+    'light-red', 'light-green', 'light-blue', 'light-violet', 'white'])
+  assert.deepEqual(orderedColours(['red', 'black']), ['black', 'red'])
 })
 
 const view = { w: 1280, h: 800 }, bar = { w: 300, h: 40 }

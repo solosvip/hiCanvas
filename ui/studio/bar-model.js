@@ -19,14 +19,20 @@ export function barKind(chosen, media, panel) {
   return 'other'
 }
 
+// The colours as the approved prototype laid them out: eight to the first line, the pale four under them.
+const colours = ['black', 'grey', 'red', 'orange', 'yellow', 'green', 'blue', 'violet', 'light-red', 'light-green', 'light-blue', 'light-violet']
+export const orderedColours = choices => [...colours.filter(colour => choices.includes(colour)), ...choices.filter(colour => !colours.includes(colour))]
+
 // What the bar over a drawn thing or words offers, by its kind: the styles it has and, for a shape
-// with words in it (`written`), the words' too.
+// with words in it (`written`), the words' too. Words of their own have their size in a menu (`sizeMenu`);
+// a drawn thing has it as the four weights, with words in it or not.
 export function styledParts(type, written) {
   const text = type === 'text' || type === 'note'
   return {
     fill: type === 'geo' || type === 'draw' || type === 'arrow',
     dash: type === 'geo' || type === 'arrow' || type === 'line' || type === 'draw',
     words: text || written,
+    sizeMenu: text,
     align: text || (type === 'geo' && written),
     upDown: type === 'note' || (type === 'geo' && written),
     shape: type === 'geo',

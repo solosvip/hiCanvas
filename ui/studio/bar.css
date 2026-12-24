@@ -40,18 +40,14 @@
     var(--spacing-none) var(--spacing-none) var(--spacing-none) var(--spacing-ui-studio-rim-line) var(--color-ui-studio-line-firm);
 }
 
-/* The palette it opens, six to a line. */
+/* The palette it opens, eight to a line. */
 .st-root .ui-menu.st-colour-pop {
   width: var(--spacing-ui-studio-colours);
   min-width: var(--spacing-none);
-  padding: var(--spacing-md);
 }
 
 .st-colour-pop .st-row {
-  display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  justify-items: center;
-  gap: var(--spacing-xs);
+  flex-wrap: wrap;
 }
 
 /* The slider of the size a picture is cropped at. */

@@ -3,12 +3,12 @@ import { useValue } from '@tldraw/state-react'
 import { Blend } from 'lucide-react'
 import { colorPaint } from '../../renderer/geometry.js'
 import { ArrowheadTriangle, DashDotted, DashDraw, FillNone, FillSolid } from '../../renderer/icons.js'
-import { Popover } from '../kit/index.js'
+import { Menu, Popover } from '../kit/index.js'
 import { useAfterClose } from '../after-close.js'
 import { styleIcons } from '../style-icons.js'
 import { alignRow, orderedChoices } from '../style-panel-model.js'
-import { styledParts } from './bar-model.js'
-import { BarMenu, line, LinkRow, More } from './bar-parts.js'
+import { orderedColours, styledParts } from './bar-model.js'
+import { BarMenu, followed, line, LinkRow, More } from './bar-parts.js'
 import { useStudioText } from './language.js'
 import { Row, Rows, SubMenu } from './menu-parts.js'
 import { Button } from './parts.js'
@@ -59,10 +59,10 @@ export function Styled({ interaction, type, written, ids, run, onError }) {
     styles.color && h(Colour, { style: styles.color, theme, text, set }),
     parts.fill && styles.fill && pick('fill', ['none', 'solid'], fillIcons, text.fills),
     line('size'),
-    parts.words && styles.font ? h(Lettering, { styles, text, set })
-      : styles.size && h(Weights, {
-        label: text.weight, choices: styles.size.choices, value: styles.size.value, names: text.weights, onPick: size => set({ size }),
-      }),
+    parts.words && styles.font && h(Font, { style: styles.font, text, set }),
+    styles.size && (parts.sizeMenu ? h(Sizes, { style: styles.size, text, set }) : h(Weights, {
+      label: text.weight, choices: styles.size.choices, value: styles.size.value, names: text.weights, onPick: size => set({ size }),
+    })),
     parts.align && align && h(Fragment, null, line('align'), align.choices.map(choice => h(Button, {
       key: choice, icon: styleIcons.align[choice], label: text.aligns[choice], on: align.value === choice, 'data-testid': `style.align.${choice}`,
       onClick: () => set(align.patch(choice)),
@@ -82,18 +82,16 @@ function Colour({ style, theme, text, set }) {
     trigger: h(Button, {
       label: text.colour, 'aria-label': text.named(text.colour, style.value ? text.colours[style.value] : text.mixed), 'data-testid': 'bar.colour',
     }, h('i', { className: 'st-dot', style: { '--paint': style.value ? paint(style.value) : `conic-gradient(${rainbow.map(paint).join(', ')})` } })),
-  }, h(Swatches, { label: text.colour, choices: style.choices, value: style.value, theme, names: text.colours, onPick: color => set({ color }) }))
+  }, h(Swatches, {
+    label: text.colour, choices: orderedColours(style.choices), value: style.value, theme, names: text.colours, onPick: color => set({ color }),
+  }))
 }
 
-// The font and the size of words.
-const Lettering = ({ styles, text, set }) => h(Fragment, null,
-  h(BarMenu, {
-    label: text.font, now: text.fonts[styles.font.value] ?? text.font, testId: 'bar.font',
-    said: text.named(text.font, text.fonts[styles.font.value] ?? text.mixed),
-  }, styles.font.choices.map(font => h(Row, {
-    key: font, label: text.fonts[font], ticked: styles.font.value === font, 'data-testid': `style.font.${font}`, onPick: () => set({ font }),
-  }))),
-  styles.size && h(Sizes, { style: styles.size, text, set }))
+const Font = ({ style, text, set }) => h(BarMenu, {
+  label: text.font, now: text.fonts[style.value] ?? text.font, testId: 'bar.font', said: text.named(text.font, text.fonts[style.value] ?? text.mixed),
+}, style.choices.map(font => h(Row, {
+  key: font, label: text.fonts[font], ticked: style.value === font, 'data-testid': `style.font.${font}`, onPick: () => set({ font }),
+})))
 
 const Sizes = ({ style, text, set }) => h(BarMenu, {
   label: text.size, now: text.sizes[style.value] ?? text.size, testId: 'bar.size', said: text.named(text.size, text.sizes[style.value] ?? text.mixed),
@@ -108,7 +106,7 @@ function Arrows({ styles, text, set }) {
       key: choice, icon: styleIcons[key][choice], label: names[choice], ticked: styles[key].value === choice,
       'data-testid': `style.${key}.${choice}`, onPick: () => set({ [key]: choice }),
     }))))
-  return h(BarMenu, { label: text.arrows, said: text.arrows, now: text.arrows, testId: 'bar.arrows' },
+  return h(Menu, { ...followed, align: 'start', trigger: h(Button, { icon: ArrowheadTriangle, label: text.arrows, 'data-testid': 'bar.arrows' }) },
     rows('arrowheadStart', text.from, text.heads), rows('arrowheadEnd', text.to, text.heads), rows('arrowKind', text.path, text.paths))
 }
 
