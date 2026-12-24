@@ -94,23 +94,16 @@ async function pensPart(it, report, output) {
   await it.load()
   const { key, click, taken, fromGroup, shapes, added, drag, there, attribute } = hands(it)
   const place = () => it.place('.hicanvas-new-editor [data-shape-id="shape:a"]')
-  // Choosing: by V a press on a rectangle picks it; by the group, the same.
+  // The two of the first button, by key and by press; then a press on the edge of a hollow rectangle picks it.
   key('h')
   await taken('hand')
-  const still = await place()
-  it.press([700, 300], [[760, 330], [800, 350]])
-  await it.until(place, at => Math.abs(at[0] - still[0] - 100) <= 2 && Math.abs(at[1] - still[1] - 50) <= 2, '抓手拖动画板')
   key('v')
   await taken('select')
   await fromGroup('hand', 'hand')
   await taken('hand')
-  it.press([800, 350], [[740, 320], [700, 300]])
-  await it.until(place, at => Math.abs(at[0] - still[0]) <= 2 && Math.abs(at[1] - still[1]) <= 2, '抓手拖回来')
   await fromGroup('hand', 'select')
   await taken('select')
-  it.press(await it.centre('.hicanvas-new-editor [data-shape-id="shape:a"]'))
-  // A hollow rectangle is chosen by its edge.
-  const [left, top] = still
+  const [left, top] = await place()
   it.press([left + 1, top + 40])
   await it.until(() => it.beside('selection'), value => value?.selectedShapes?.[0]?.id === 'shape:a', '点中矩形 a')
 
@@ -176,6 +169,13 @@ async function pensPart(it, report, output) {
     assert.equal(image.type, 'image')
   }
 
+  // The hand drags the board, which slides on after a quick release; nothing below needs a place on it.
+  key('h')
+  await taken('hand')
+  const still = await place()
+  it.press([700, 300], [[760, 330], [800, 350]])
+  await it.until(place, at => at[0] - still[0] >= 98 && at[1] - still[1] >= 48, '抓手拖动画板')
+
   // 1–7 press what the dock shows, from the left; 2 is the pictures'.
   const face = async name => (await attribute(groupButton(name), 'data-testid')).slice('tools.'.length)
   const faces = [await face('shape'), await face('pen')]
@@ -222,11 +222,7 @@ async function viewPart(it, report) {
   await there('.ui-menu')
   key('Escape')
   await there('.ui-menu', 0)
-  const [x, y] = await it.centre(zoomButton)
-  for (const clickCount of [1, 2]) {
-    it.page.sendInputEvent({ type: 'mouseDown', x, y, button: 'left', clickCount })
-    it.page.sendInputEvent({ type: 'mouseUp', x, y, button: 'left', clickCount })
-  }
+  it.page.doubleClick(...await it.centre(zoomButton))
   await zoom('100%')
   key('Escape')
   const [ax, ay] = await it.place('.hicanvas-new-editor [data-shape-id="shape:a"]')
@@ -285,16 +281,17 @@ async function keysPart(it, report) {
   await it.until(focused, value => value === 'tools.rectangle', '焦点到形状')
   await moved(() => key('Up'), 'tools.more.rectangle')
   await moved(() => key('Right'), 'tools.more.ellipse')
-  await moved(() => key('Down'), 'tools.more.cloud')
+  // ↓ goes to the one under it: four across.
+  await moved(() => key('Down'), 'tools.more.star')
   key('Return')
   await there('.st-flyout', 0)
-  await taken('cloud')
-  await moved(() => it.run(`document.querySelector('[data-group="shape"] > button').focus()`), 'tools.cloud')
+  await taken('star')
+  await moved(() => it.run(`document.querySelector('[data-group="shape"] > button').focus()`), 'tools.star')
   await moved(() => key('Up'), 'tools.more.rectangle')
-  await moved(() => key('Escape'), 'tools.cloud')
+  await moved(() => key('Escape'), 'tools.star')
   await there('.st-flyout', 0)
   // Esc shut what had come up and nothing else: the tool in hand is still the one taken.
-  await taken('cloud')
+  await taken('star')
   await moved(() => it.run(`document.querySelector('${zoomButton}').focus()`), 'minimap.zoom-menu-button')
   key('Return')
   await there('.ui-menu-item', 5)
