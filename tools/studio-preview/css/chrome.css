@@ -181,6 +181,13 @@
   transform: translateX(var(--st-dock-shift, var(--spacing-none)));
 }
 
+/* The notices, and the word that nothing is here, sit right over the dock: on its axis, wherever it has stepped to. */
+.st-away,
+.st-toasts:not([data-window]) {
+  translate: var(--st-dock-shift, var(--spacing-none));
+  transition: translate var(--st-slow) var(--st-ease);
+}
+
 .st-group {
   position: relative;
   display: flex;

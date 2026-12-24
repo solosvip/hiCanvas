@@ -208,5 +208,12 @@ export function look() {
       if (wide > 0.5 && tall > 0.5) found.push(`叠在一起 ${name(one)} 和 ${name(other)}：${round(wide)}×${round(tall)}`)
     }
   })
+  // What sits right over the dock keeps to its axis, wherever the dock has stepped to.
+  const dock = [...document.querySelectorAll('.st-dock')].find(seen)
+  if (dock)
+    for (const one of document.querySelectorAll('.st-away, .st-toasts:not([data-window]) > *')) {
+      const off = middle(one.getBoundingClientRect()).x - middle(dock.getBoundingClientRect()).x
+      if (seen(one) && Math.abs(off) > 1) found.push(`和工具条不在一条中线上 ${name(one)} 差 ${round(off)}`)
+    }
   return [...new Set(found)]
 }
