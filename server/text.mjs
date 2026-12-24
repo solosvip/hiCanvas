@@ -103,7 +103,7 @@ export const serverText = Object.freeze({
     pathInvalid: '剪贴板资源路径无效。',
     typeMismatch: '剪贴板资源格式与文件类型不一致。',
     missing: '剪贴板缺少本地资源。',
-    sourceGone: '复制的图片、视频太大，剪贴板里只记了它们在哪；原来的文件在这台电脑上找不到了，请回原画板再复制一次。',
+    sourceGone: '剪贴板里只记了图片、视频在哪，原来的文件在这台电脑上找不到了。请回原画板再复制一次；要搬到另一台电脑，请先导出成文件。',
     tooMuch: '选中的东西太多，剪贴板放不下，请分几次复制。',
     temporary: '剪贴板含临时资源。',
     unreferenced: '剪贴板含未引用的附件。',
